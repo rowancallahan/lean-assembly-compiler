@@ -580,7 +580,7 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
   refine ⟨?_, allC_piX hc _ _⟩
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have hmono : ∀ c, CQ cx c = true → P c = true := by
     intro c hq
@@ -595,9 +595,9 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
     split at h
     · cases h
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+    rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
       simp only at h
     · cases h
     split at h
@@ -610,7 +610,7 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
       simp [allC_apps, allC, allC_shTy hc, hN, hNc, h1, h2]
     · cases h
   · simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -1348,29 +1348,29 @@ name in self-call form, given that the body makes no `.call` to a def of that na
 emitter constant (only `instDecidableEqBool` is a possible clash: it is not `reserved`) -/
 theorem emitDef_loop_selfOk {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
     (hN : ∀ c ∈ emitConsts, (c != nameS di.name) = true)
-    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
         .lam (.c "Nat" []) sx]) ∧ selfOk (nameS di.name) sx 0 = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h hnc
   have hself : cx.self.1 = nameS di.name := by rw [← hcx]
   have hN' : ∀ c ∈ emitConsts, (c != cx.self.1) = true := by rw [hself]; exact hN
   simp only [bind, Option.bind] at h
   split at h
   · cases h
-  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
   · cases h
-  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+  rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
     simp only at h
   · cases h
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
     refine ⟨zx, sx, _, rfl, ?_⟩
-    have := emit_sk hN' s hnc ((0, .fuel) :: binders 0 di.params []) 0 _ _ _ ⟨[], binders 0 di.params [], rfl, by simp, rfl⟩ hs'
+    have := emit_sk hN' s hnc ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) 0 _ _ _ ⟨[], binders 0 di.params [], rfl, by simp, rfl⟩ hs'
     rwa [hself] at this
   · cases h
 
@@ -1443,11 +1443,11 @@ theorem selfOk_renX (D : List String) (n : String) (hn : Okc n = true) :
 theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} {P : String → Bool}
     (hc : ∀ c ∈ emitConsts, P c = true) (hd : ∀ d ∈ ds, P (nameS d.name) = true) (hs : P (nameS di.name) = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
         .lam (.c "Nat" []) sx]) ∧ allC P sx = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have hmono : ∀ c, CQ cx c = true → P c = true := by
     intro c hq
@@ -1460,9 +1460,9 @@ theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s
   simp only [bind, Option.bind] at h
   split at h
   · cases h
-  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
   · cases h
-  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+  rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
     simp only at h
   · cases h
   split at h
@@ -1477,9 +1477,9 @@ parser only resolves calls to EARLIER defs, `TyDef`/`pDefs_ok`) and `hne` (own n
 theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} (D : List String)
     (hD : ∀ d ∈ ds, DotFree (nameS d.name)) (hdi : DotFree (nameS di.name))
     (hr : reserved (nameS di.name) = false) (hne : nameS di.name ≠ "instDecidableEqBool")
-    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
         .lam (.c "Nat" []) sx]) ∧ selfOk (renN D (nameS di.name)) (renX D sx) 0 = true := by
   obtain ⟨zx, sx, k, hv, hsk⟩ := emitDef_loop_selfOk (hN_of_reserved hr hne) hnc h
   obtain ⟨zx', sx', k', hv', hok⟩ := emitDef_loop_allC (P := Okc)

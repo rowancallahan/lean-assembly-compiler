@@ -66,16 +66,50 @@ import Nano.SelfHost.SrcLink.Data63
 import Nano.SelfHost.SrcLink.Data64
 import Nano.SelfHost.SrcLink.Data65
 import Nano.SelfHost.SrcLink.Data66
+import Nano.SelfHost.SrcLink.Data67
+import Nano.SelfHost.SrcLink.Data68
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 527768
-def T479 : List Tok := []
-def X478 : List UInt8 := x478
-def W478 : List UInt64 := w478
-def Ls479 : List DefA := []
+def F : Nat := 530360
+def T487 : List Tok := []
+def X486 : List UInt8 := x486
+def W486 : List UInt64 := w486
+def Ls487 : List DefA := []
+def T486 : List Tok := S486 ++ T487
+def Ls486 : List DefA := d486 :: Ls487
+def T485 : List Tok := S485 ++ T486
+def Ls485 : List DefA := d485 :: Ls486
+def X485 : List UInt8 := x485 ++ X486
+def W485 : List UInt64 := w485 ++ W486
+def T484 : List Tok := S484 ++ T485
+def Ls484 : List DefA := d484 :: Ls485
+def X484 : List UInt8 := x484 ++ X485
+def W484 : List UInt64 := w484 ++ W485
+def T483 : List Tok := S483 ++ T484
+def Ls483 : List DefA := d483 :: Ls484
+def X483 : List UInt8 := x483 ++ X484
+def W483 : List UInt64 := w483 ++ W484
+def T482 : List Tok := S482 ++ T483
+def Ls482 : List DefA := d482 :: Ls483
+def X482 : List UInt8 := x482 ++ X483
+def W482 : List UInt64 := w482 ++ W483
+def T481 : List Tok := S481 ++ T482
+def Ls481 : List DefA := d481 :: Ls482
+def X481 : List UInt8 := x481 ++ X482
+def W481 : List UInt64 := w481 ++ W482
+def T480 : List Tok := S480 ++ T481
+def Ls480 : List DefA := d480 :: Ls481
+def X480 : List UInt8 := x480 ++ X481
+def W480 : List UInt64 := w480 ++ W481
+def T479 : List Tok := S479 ++ T480
+def Ls479 : List DefA := d479 :: Ls480
+def X479 : List UInt8 := x479 ++ X480
+def W479 : List UInt64 := w479 ++ W480
 def T478 : List Tok := S478 ++ T479
 def Ls478 : List DefA := d478 :: Ls479
+def X478 : List UInt8 := x478 ++ X479
+def W478 : List UInt64 := w478 ++ W479
 def T477 : List Tok := S477 ++ T478
 def Ls477 : List DefA := d477 :: Ls478
 def X477 : List UInt8 := x477 ++ X478
@@ -2468,5 +2502,13 @@ def D476 : List DefI := D475 ++ [di475]
 def D477 : List DefI := D476 ++ [di476]
 def D478 : List DefI := D477 ++ [di477]
 def D479 : List DefI := D478 ++ [di478]
+def D480 : List DefI := D479 ++ [di479]
+def D481 : List DefI := D480 ++ [di480]
+def D482 : List DefI := D481 ++ [di481]
+def D483 : List DefI := D482 ++ [di482]
+def D484 : List DefI := D483 ++ [di483]
+def D485 : List DefI := D484 ++ [di484]
+def D486 : List DefI := D485 ++ [di485]
+def D487 : List DefI := D486 ++ [di486]
 
 end SrcGen

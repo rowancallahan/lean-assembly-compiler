@@ -93,188 +93,121 @@ theorem defEq_plain_ok {sig : String → Option (List Sh × Sh)} {ph : List (Nam
 
 theorem natC_eq : trS .nt = Tiny.natC := rfl
 
-theorem inf_lhs_zero {ph : List (Name × Head)} {k : Name} {rest : List Sh} {res : Sh}
-    (hk : fragTab ph k = some ⟨[], (Sh.nt :: rest).map trS, trS res⟩) :
-    Inf (fragTab ph) fragEqs (rest.reverse.map trS)
-      (Engine.apps (.const k []) (.lit (.natVal 0) :: bvarsE rest.length)) (trS res) := by
-  refine inf_apps hk rfl ?_ (substB_inst_trS _ _)
-  refine chk_consB inf_lit (by rw [substB_inst_trS]; decide) ?_
-  simpa using chk_envAll (tab := fragTab ph) (eqs := fragEqs) (Γ := rest.reverse) (Ts := []) (as := [])
-    (fun _ => chk_nil) [.lit (.natVal 0)]
+/-- an argument list at closed types, argument by argument -/
+theorem chk_zip {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} : ∀ {Ts as done : List Expr}, Ts.length = as.length →
+    (∀ x ∈ List.zip Ts as, ∃ s, x.1 = trS s ∧ Inf tab eqs Γ x.2 x.1) → Chk tab eqs Γ [] [] Ts as done
+  | [], [], _, _, _ => chk_nil
+  | T :: Ts, a :: as, _, hl, h => by
+    obtain ⟨s, e, h1⟩ := h (T, a) (by simp)
+    simp only at e h1
+    subst e
+    exact chk_consB h1 (by rw [substB_inst_trS]; simp) (chk_zip (by simpa using hl) fun x hx => h x (List.mem_cons_of_mem _ hx))
+  | [], _ :: _, _, hl, _ | _ :: _, [], _, hl, _ => by simp at hl
 
-theorem hσ_zero {ph : List (Name × Head)} (rest : List Sh) :
-    ∀ i T, (((Sh.nt :: rest).reverse).map trS)[i]? = some T →
-      Inf (fragTab ph) fragEqs (rest.reverse.map trS)
-        (((List.range rest.length).map Expr.bvar ++ [(Expr.lit (.natVal 0))]).getD i (.bvar 0)) T := by
+theorem zip_bvars {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} : ∀ {rest : List Sh},
+    (∀ (j : Nat) (T : Expr), (rest.reverse.map trS)[j]? = some T → Γ[j]? = some T) →
+    ∀ x ∈ List.zip (rest.map trS) (bvarsE rest.length), ∃ s, x.1 = trS s ∧ Inf tab eqs Γ x.2 x.1
+  | [], _, x, hx => by simp at hx
+  | r :: rest, h, x, hx => by
+    simp only [List.map_cons, List.length_cons, bvarsE, List.zip_cons_cons, List.mem_cons] at hx
+    rcases hx with rfl | hx
+    · exact ⟨r, rfl, inf_bvar (h _ _ (by simp))⟩
+    · refine zip_bvars (fun j T hj => h j T ?_) x hx
+      rw [List.reverse_cons, List.map_append, List.getElem?_append_left (List.getElem?_eq_some_iff.1 hj).1]; exact hj
+
+/-- the counter's argument `e` at place `c`, variables elsewhere -/
+theorem inf_lhs_ctr {ph : List (Name × Head)} {Γ : List Expr} {k : Name} {c : Nat} {rest : List Sh} {res : Sh} {e : Expr}
+    (hk : fragTab ph k = some ⟨[], (mv c (Sh.nt :: rest)).map trS, trS res⟩) (he : Inf (fragTab ph) fragEqs Γ e Tiny.natC)
+    (h : ∀ (j : Nat) (T : Expr), (rest.reverse.map trS)[j]? = some T → Γ[j]? = some T) :
+    Inf (fragTab ph) fragEqs Γ (Engine.apps (.const k []) (mv c (e :: bvarsE rest.length))) (trS res) := by
+  have hb : ∀ m, (bvarsE m).length = m := by intro m; induction m <;> simp [bvarsE, *]
+  refine inf_apps hk rfl (chk_zip ?_ fun x hx => ?_) (substB_inst_trS _ _)
+  · simp [mv_length, hb]
+  · simp only at hx
+    rw [← mv_map, mv_zip _ _ _ (by simp [hb]), mv_mem, List.map_cons, List.zip_cons_cons, List.mem_cons] at hx
+    rcases hx with rfl | hx
+    · exact ⟨.nt, rfl, he⟩
+    · exact zip_bvars h x hx
+
+/-- the substitution of a loop's equation, position by position -/
+theorem hσ_ctr {ph : List (Name × Head)} {Γ : List Expr} {fi : Nat} {rest : List Sh} {e : Expr} (hf : fi ≤ rest.length)
+    (he : Inf (fragTab ph) fragEqs Γ e Tiny.natC) (h : ∀ (j : Nat) (T : Expr), (rest.reverse.map trS)[j]? = some T → Γ[j]? = some T) :
+    ∀ i T, ((mv fi (Sh.nt :: rest.reverse)).map trS)[i]? = some T → Inf (fragTab ph) fragEqs Γ ((ctrSub fi rest.length e).getD i (.bvar 0)) T := by
   intro i T hT
-  simp only [List.reverse_cons, List.map_append, List.map_cons, List.map_nil] at hT
-  by_cases hi : i < rest.length
-  · rw [List.getElem?_append_left (by simpa using hi)] at hT
-    have : ((List.range rest.length).map Expr.bvar ++ [(Expr.lit (.natVal 0))]).getD i (.bvar 0) = .bvar i := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hi)]
-      simp [hi]
-    rw [this]
-    exact inf_bvar hT
-  · by_cases he : i = rest.length
-    · subst he
-      rw [List.getElem?_append_right (by simp)] at hT
-      simp at hT
-      subst hT
-      have : ((List.range rest.length).map Expr.bvar ++ [(Expr.lit (.natVal 0))]).getD rest.length (.bvar 0) = Expr.lit (.natVal 0) := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp)]
-        simp
-      rw [this]
-      exact inf_lit
-    · rw [List.getElem?_append_right (by simp; omega)] at hT
-      simp at hT
-      rw [show i - rest.length = (i - rest.length - 1) + 1 by omega] at hT
-      simp at hT
+  rw [← mv_map, List.map_cons] at hT
+  have hfr : fi ≤ (rest.reverse.map trS).length := by simpa using hf
+  have hfb : fi ≤ ((List.range rest.length).map Expr.bvar).length := by simpa using hf
+  have hbv : ∀ j, j < rest.length → ((List.range rest.length).map Expr.bvar)[j]? = some (.bvar j) := fun j hj => by simp [hj]
+  rw [List.getD_eq_getElem?_getD, ctrSub]
+  rcases Nat.lt_trichotomy i fi with hi | hi | hi
+  · rw [Gen.mv_get_lt hfr hi] at hT
+    rw [Gen.mv_get_lt hfb hi, hbv i (by omega)]; exact inf_bvar (h _ _ hT)
+  · subst hi
+    rw [Gen.mv_get hfr] at hT; cases hT
+    rw [Gen.mv_get hfb]; exact he
+  · obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+    rw [Gen.mv_get_gt hfr (by omega)] at hT
+    have hj : j < rest.length := by have := (List.getElem?_eq_some_iff.1 hT).1; simpa using this
+    rw [Gen.mv_get_gt hfb (by omega), hbv j hj]; exact inf_bvar (h _ _ hT)
+
+theorem sc_ctr {n c m : Nat} {e : Expr} {L : List Expr} (hL : ∀ a ∈ L, sc m a = true) (hn : m ≤ n) (he : sc n e = true) :
+    ∀ a ∈ mv c (e :: L), sc n a = true := fun a ha => by
+  rcases List.mem_cons.1 (mv_mem.1 ha) with rfl | ha
+  · exact he
+  · exact Engine.sc_mono hn (hL a ha)
 
 theorem defEq_zero_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name × Head)} {kf : Nat}
     (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hsig : SigFlat sig)
     (hph : ∀ p ∈ ph, headSc p.2 = true)
-    {n : String} {rest : List Sh} {res : Sh} {z : X} {zP : Nat} (hsn : sig n = some (Sh.nt :: rest, res))
-    (hx : xsh sig kf (Sh.nt :: rest).reverse z = some res) (hnc : noNC z = true)
-    (hK : KTab sig ph kf (trName n) zP (Sh.nt :: rest).reverse z)
-    (hsc : sc (Sh.nt :: rest).length (N (trName n) zP (Sh.nt :: rest).reverse z) = true) :
+    {n : String} {c fi : Nat} {rest : List Sh} (hc : c + fi = rest.length) {res : Sh} {z : X} {zP : Nat} (hsn : sig n = some (mv c (Sh.nt :: rest), res))
+    (hx : xsh sig kf (mv c (Sh.nt :: rest)).reverse z = some res) (hnc : noNC z = true)
+    (hK : KTab sig ph kf (trName n) zP (mv c (Sh.nt :: rest)).reverse z)
+    (hsc : sc (mv c (Sh.nt :: rest)).length (N (trName n) zP (mv c (Sh.nt :: rest)).reverse z) = true) :
     ThmE ph ⟨(trName n).str "zero", rest.map trS, AddOne.L1, trS res,
-      Engine.apps (.const (trName n) []) (.lit (.natVal 0) :: bvarsE rest.length),
-      substB ((List.range rest.length).map Expr.bvar ++ [Expr.lit (.natVal 0)])
-        (N (trName n) zP (Sh.nt :: rest).reverse z)⟩ := by
+      Engine.apps (.const (trName n) []) (mv c (.lit (.natVal 0) :: bvarsE rest.length)),
+      substB (ctrSub fi rest.length (.lit (.natVal 0))) (N (trName n) zP (mv c (Sh.nt :: rest)).reverse z)⟩ := by
   refine thm_assemble (hsig n _ res hsn).2 ?_ ?_ ?_ ?_
-  · refine (sc_apps_iff _ _ _).2 ⟨rfl, fun a ha => ?_⟩
-    rcases List.mem_cons.1 ha with rfl | ha
-    · rfl
-    · exact sc_bvarsE _ a ha
-  · refine sc_substB (m := rest.length) ?_ (by simpa using hsc)
-    intro a ha
-    simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at ha
-    rcases ha with ⟨j, hj, rfl⟩ | rfl
-    · simpa [sc] using hj
-    · rfl
-  · simpa using inf_lhs_zero (ph := ph) (k := trName n) (rest := rest) (res := res) (hdef n _ res hsn)
-  · exact inf_subst_N hph (inferN hdef hres kf (trName n) zP (Sh.nt :: rest).reverse z res (Nat.le_refl _) hx hnc hK)
-      (hσ_zero rest)
+  · exact (sc_apps_iff _ _ _).2 ⟨rfl, sc_ctr (sc_bvarsE _) (Nat.le_refl _) rfl⟩
+  · refine sc_substB (m := rest.length) ?_ (by simpa [ctrSub, mv_length] using hsc)
+    exact sc_ctr (m := rest.length) (by simp [sc]) (Nat.le_refl _) rfl
+  · exact inf_lhs_ctr (hdef n _ res hsn) inf_lit fun _ _ h => h
+  · refine inf_subst_N hph (inferN hdef hres kf (trName n) zP (mv c (Sh.nt :: rest)).reverse z res (Nat.le_refl _) hx hnc hK) ?_
+    rw [Gen.mv_reverse hc]; exact hσ_ctr (by omega) inf_lit fun _ _ h => h
 
 theorem inf_succ_bvar {ph : List (Name × Head)} {Γ : List Expr} {j : Nat} (h : Γ[j]? = some Tiny.natC) :
     Inf (fragTab ph) fragEqs Γ (.app Tiny.succC (.bvar j)) Tiny.natC :=
   inf_apps (h := _) (as := [.bvar j]) rfl rfl (chk_consB (inf_bvar h) (by decide) chk_nil) rfl
 
-theorem inf_lhs_succ {ph : List (Name × Head)} {k : Name} {rest : List Sh} {res : Sh}
-    (hk : fragTab ph k = some ⟨[], (Sh.nt :: rest).map trS, trS res⟩) :
-    Inf (fragTab ph) fragEqs ((Sh.nt :: rest).reverse.map trS)
-      (Engine.apps (.const k []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length)) (trS res) := by
-  refine inf_apps hk rfl ?_ (substB_inst_trS _ _)
-  have hl : ((Sh.nt :: rest).reverse.map trS)[rest.length]? = some Tiny.natC := by
-    simp [natC_eq]
-  refine chk_consB (inf_succ_bvar hl) (by rw [substB_inst_trS]; decide) ?_
-  have e : ((Sh.nt :: rest).reverse).take rest.length = rest.reverse := by
-    simp
-  have := chk_env (tab := fragTab ph) (eqs := fragEqs) (Γ := (Sh.nt :: rest).reverse) (Ts := []) (as := [])
-    (fun _ => chk_nil) rest.length (by simp) [.app Tiny.succC (.bvar rest.length)]
-  rw [e] at this
-  simpa using this
-
-theorem hσ_succ {ph : List (Name × Head)} (rest : List Sh) :
-    ∀ i T, ((Sh.nt :: (Sh.nt :: rest).reverse).map trS)[i]? = some T →
-      Inf (fragTab ph) fragEqs ((Sh.nt :: rest).reverse.map trS)
-        ((loopSub (Sh.nt :: rest).length).getD i (.bvar 0)) T := by
-  intro i T hT
-  have hlen : (Sh.nt :: rest).length - 1 = rest.length := by simp
-  have hG : ((Sh.nt :: rest).reverse.map trS) = rest.reverse.map trS ++ [Tiny.natC] := by
-    simp [natC_eq]
-  simp only [loopSub, hlen]
-  cases i with
-  | zero =>
-    simp only [List.getD_cons_zero, List.map_cons, List.getElem?_cons_zero, Option.some.injEq] at hT ⊢
-    subst hT
-    exact inf_bvar (by rw [hG, List.getElem?_append_right (by simp)]; simp [natC_eq])
-  | succ i =>
-    simp only [List.getD_cons_succ, List.map_cons, List.getElem?_cons_succ] at hT ⊢
-    rw [hG] at hT ⊢
-    by_cases hi : i < rest.length
-    · have e : ((List.range rest.length).map Expr.bvar ++ [Expr.app Tiny.succC (.bvar rest.length)]).getD i (.bvar 0)
-          = .bvar i := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hi)]
-        simp [hi]
-      rw [e]
-      exact inf_bvar (by rw [List.getElem?_append_left (by simpa using hi)] ; rw [List.getElem?_append_left (by simpa using hi)] at hT; exact hT)
-    · by_cases he : i = rest.length
-      · subst he
-        rw [List.getElem?_append_right (by simp)] at hT
-        simp at hT
-        subst hT
-        have e : ((List.range rest.length).map Expr.bvar ++ [Expr.app Tiny.succC (.bvar rest.length)]).getD rest.length (.bvar 0)
-            = .app Tiny.succC (.bvar rest.length) := by
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp)]
-          simp
-        rw [e]
-        exact inf_succ_bvar (by rw [List.getElem?_append_right (by simp)]; simp)
-      · rw [List.getElem?_append_right (by simp; omega)] at hT
-        simp at hT
-        rw [show i - rest.length = (i - rest.length - 1) + 1 by omega] at hT
-        simp at hT
-
 theorem defEq_succ_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name × Head)} {kf : Nat}
     (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hsig : SigFlat sig)
     (hph : ∀ p ∈ ph, headSc p.2 = true)
-    {n : String} {rest : List Sh} {res : Sh} {s : X} {sP : Nat} (hsn : sig n = some (Sh.nt :: rest, res))
-    (hx : xsh sig kf (Sh.nt :: (Sh.nt :: rest).reverse) s = some res) (hnc : noNC s = true)
-    (hK : KTab sig ph kf (trName n) sP (Sh.nt :: (Sh.nt :: rest).reverse) s)
-    (hsc : sc ((Sh.nt :: rest).length + 1) (N (trName n) sP (Sh.nt :: (Sh.nt :: rest).reverse) s) = true) :
+    {n : String} {c fi : Nat} {rest : List Sh} (hc : c + fi = rest.length) {res : Sh} {s : X} {sP : Nat} (hsn : sig n = some (mv c (Sh.nt :: rest), res))
+    (hx : xsh sig kf (Sh.nt :: (mv c (Sh.nt :: rest)).reverse) s = some res) (hnc : noNC s = true)
+    (hK : KTab sig ph kf (trName n) sP (Sh.nt :: (mv c (Sh.nt :: rest)).reverse) s)
+    (hsc : sc ((mv c (Sh.nt :: rest)).length + 1) (N (trName n) sP (Sh.nt :: (mv c (Sh.nt :: rest)).reverse) s) = true) :
     ThmE ph ⟨(trName n).str "succ", (Sh.nt :: rest).map trS, AddOne.L1, trS res,
-      Engine.apps (.const (trName n) []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length),
-      substB (loopSub (Sh.nt :: rest).length) (N (trName n) sP (Sh.nt :: (Sh.nt :: rest).reverse) s)⟩ := by
+      Engine.apps (.const (trName n) []) (mv c (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length)),
+      substB (loopSub fi rest.length) (N (trName n) sP (Sh.nt :: (mv c (Sh.nt :: rest)).reverse) s)⟩ := by
+  have hG : ((Sh.nt :: rest).reverse.map trS) = rest.reverse.map trS ++ [Tiny.natC] := by simp [natC_eq]
+  have hbig : ∀ (j : Nat) (T : Expr), (rest.reverse.map trS)[j]? = some T → ((Sh.nt :: rest).reverse.map trS)[j]? = some T := fun j T h => by
+    rw [hG, List.getElem?_append_left (List.getElem?_eq_some_iff.1 h).1]; exact h
+  have hl : ((Sh.nt :: rest).reverse.map trS)[rest.length]? = some Tiny.natC := by simp [natC_eq]
   refine thm_assemble (hsig n _ res hsn).2 ?_ ?_ ?_ ?_
-  · refine (sc_apps_iff _ _ _).2 ⟨rfl, fun a ha => ?_⟩
-    rcases List.mem_cons.1 ha with rfl | ha
-    · simp [sc, Tiny.succC]
-    · exact Engine.sc_mono (by simp) (sc_bvarsE _ a ha)
-  · have hlen : (Sh.nt :: rest).length - 1 = rest.length := by simp
-    refine sc_substB (m := (Sh.nt :: rest).length) ?_ (by simpa [loopSub, hlen] using hsc)
+  · exact (sc_apps_iff _ _ _).2 ⟨rfl, sc_ctr (sc_bvarsE _) (by simp) (by simp [sc, Tiny.succC])⟩
+  · refine sc_substB (m := (Sh.nt :: rest).length) ?_ (by simpa [loopSub, ctrSub, mv_length] using hsc)
     intro a ha
-    simp only [loopSub, hlen, List.mem_cons, List.mem_append, List.mem_map, List.mem_range] at ha
-    rcases ha with rfl | ⟨j, hj, rfl⟩ | rfl | h
+    rcases List.mem_cons.1 ha with rfl | ha
     · simp [sc]
-    · simp only [sc, decide_eq_true_eq]; simp; omega
-    · simp [sc, Tiny.succC]
-    · simp at h
-  · simpa using inf_lhs_succ (ph := ph) (k := trName n) (rest := rest) (res := res) (hdef n _ res hsn)
-  · exact inf_subst_N hph (inferN hdef hres kf (trName n) sP (Sh.nt :: (Sh.nt :: rest).reverse) s res (Nat.le_refl _) hx hnc hK)
-      (hσ_succ rest)
-
-/-! ## the def's own equations (without the aux equations of `defEqs`) -/
-
-/-- the def's own equation(s): `defEqs` without the appended aux equations -/
-def ownEqs : String × X × X → List Thm
-  | (n, ty, val) =>
-    match sigTy ty with
-    | none => []
-    | some (ps, res) =>
-      match strip ps.length val with
-      | none => []
-      | some b =>
-        let name := trName n
-        match b with
-        | .app (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) (.lam T s) =>
-          let zP := 2 + size (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi))
-          let sP := 1 + size (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) + 1 + size T
-          if fi + 1 = ps.length ∧ ps.head? = some .nt then
-            let rest := ps.tail
-            let zSub := (List.range rest.length).map .bvar ++ [.lit (.natVal 0)]
-            [⟨name.str "zero", rest.map trS, AddOne.L1, trS res,
-                Engine.apps (.const name []) (.lit (.natVal 0) :: bvarsE rest.length),
-                substB zSub (N name zP ps.reverse z)⟩,
-             ⟨name.str "succ", (Sh.nt :: rest).map trS, AddOne.L1, trS res,
-                Engine.apps (.const name []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length),
-                substB (loopSub ps.length) (N name sP (.nt :: ps.reverse) s)⟩]
-          else []
-        | _ =>
-          [⟨name.str "eq", ps.map trS, AddOne.L1, trS res, Engine.apps (.const name []) (bvarsE ps.length),
-            N name 0 ps.reverse b⟩]
-
-
-/-! ## the def's own equations pass `Thm.ok` -/
-
+    · exact sc_ctr (m := rest.length) (by simp [sc]) (by simp) (by simp [sc, Tiny.succC]) a ha
+  · exact inf_lhs_ctr (hdef n _ res hsn) (inf_succ_bvar hl) hbig
+  · refine inf_subst_N hph (inferN hdef hres kf (trName n) sP (Sh.nt :: (mv c (Sh.nt :: rest)).reverse) s res (Nat.le_refl _) hx hnc hK) ?_
+    intro i T hT
+    cases i with
+    | zero =>
+      simp only [List.map_cons, List.getElem?_cons_zero, Option.some.injEq] at hT; subst hT
+      exact inf_bvar hl
+    | succ i =>
+      rw [List.map_cons, List.getElem?_cons_succ, Gen.mv_reverse hc] at hT
+      exact hσ_ctr (by omega) (inf_succ_bvar hl) hbig i T hT
 
 end Bridge.Gen.InferN

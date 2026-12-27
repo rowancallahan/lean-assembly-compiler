@@ -17,6 +17,7 @@ The generator exports, per `t ∈ allEqs`, `thmDecl ⟨t.n, [], t.stmt⟩ (Eq.re
 import Bridge.Real.VType
 import Bridge.Real.Conv
 import Bridge.Real.NanoLDen
+import Bridge.Gen.Place
 
 namespace Bridge.GenNorm
 open ConLeche Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real.VType
@@ -203,11 +204,12 @@ where
 def sigOf (o : List (String × X × X)) (n : String) : Option (List Sh × Sh) :=
   (o.lookup n).bind fun p => sigTy p.1
 
-/-- substitute for the fuel loop's discriminant and binder (see `defEqs`) -/
-def loopSub (len : Nat) : List Expr :=
-  -- the succ minor's body lives in `.nt :: ps.reverse`: bvar 0 = the predecessor, bvar (i+1) = param i (innermost
-  -- first), the fuel at bvar len. In `n_succ`'s telescope (pred :: rest), pred = bvar (len-1), rest = bvar (len-2..0).
-  .bvar (len - 1) :: ((List.range (len - 1)).map .bvar ++ [.app Tiny.succC (.bvar (len - 1))])
+/-- in a body whose counter is bvar `fi`: the counter is replaced by `e`, the other parameters are the `m` variables of the equation -/
+def ctrSub (fi m : Nat) (e : Expr) : List Expr := mv fi (e :: (List.range m).map .bvar)
+
+/-- substitute for the fuel loop's discriminant and binder (see `defEqs`).  The succ minor's body lives in `.nt :: ps.reverse`: bvar 0 = the
+predecessor, then the parameters, innermost first, the counter at `fi`.  In `n_succ`'s telescope (pred :: rest), pred = bvar `m`. -/
+def loopSub (fi m : Nat) : List Expr := .bvar m :: ctrSub fi m (.app Tiny.succC (.bvar m))
 
 /-- per emitted def: its equation(s) -/
 def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × X → List Thm
@@ -223,16 +225,16 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
         | .app (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) (.lam T s) =>
           let zP := 2 + size (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi))
           let sP := 1 + size (.app (.app (.app (.c "Nat.casesOn" ls) M) (.bv fi)) z) + 1 + size T
-          if fi + 1 = ps.length ∧ ps.head? = some .nt then
-            let rest := ps.tail
-            -- n_zero : ∀ rest, n 0 rest = z[fuel := 0]  (the literal `0`, as the value encodings)
-            let zSub := (List.range rest.length).map .bvar ++ [.lit (.natVal 0)]
+          if ps.reverse[fi]? = some .nt then
+            let c := Gen.placeOf ps fi
+            let rest := ps.eraseIdx c
+            -- n_zero : ∀ rest, n rest… 0 …rest = z[fuel := 0]  (the literal `0`, as the value encodings; at the counter's place `c`)
             [⟨name.str "zero", rest.map trS, AddOne.L1, trS res,
-                apps (.const name []) (.lit (.natVal 0) :: bvarsE rest.length),
-                substB zSub (N name zP ps.reverse z)⟩,
+                apps (.const name []) (mv c (.lit (.natVal 0) :: bvarsE rest.length)),
+                substB (ctrSub fi rest.length (.lit (.natVal 0))) (N name zP ps.reverse z)⟩,
              ⟨name.str "succ", (Sh.nt :: rest).map trS, AddOne.L1, trS res,
-                apps (.const name []) (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length),
-                substB (loopSub ps.length) (N name sP (.nt :: ps.reverse) s)⟩] ++
+                apps (.const name []) (mv c (.app Tiny.succC (.bvar rest.length) :: bvarsE rest.length)),
+                substB (loopSub fi rest.length) (N name sP (.nt :: ps.reverse) s)⟩] ++
             auxEqs sig k name zP ps.reverse z ++ auxEqs sig k name sP (.nt :: ps.reverse) s
           else []
         | _ =>

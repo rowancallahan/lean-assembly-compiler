@@ -61,13 +61,13 @@ variable {sig : String → Option (List Sh × Sh)}
 
 /-- one def -/
 theorem emitDef_shapeB {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X} (n : String)
-    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res))
-    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some (di.params.map psSh, di.res))
+    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
     (h : emitDef ds nat di b = some (ty, v)) : Form (n, ty, v) := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -77,15 +77,15 @@ theorem emitDef_shapeB {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na
     · rw [hps] at hl; cases hl
     · rw [hps] at hl; cases hl
       rw [hps] at hself
-      exact ⟨hself.1, by simpa [psSh] using hself.2⟩
+      exact ⟨hself.1, by rw [hself.2, ← mv_map]; rfl⟩
   split at h
   · -- fuel loop: the head is literally `Nat.casesOn.{1} (λ Nat. shTy res) (bv _) zx (λ Nat. sx)`
     split at h
     · cases h
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) _ with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) _ with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) _ with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+    rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) _ with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
       simp only at h
     · cases h
     split at h
@@ -96,7 +96,7 @@ theorem emitDef_shapeB {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na
     · cases h
   · -- a plain body: `noNC` from `emit_ok`
     simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -112,7 +112,7 @@ theorem emitAllL_shapeB {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
     (hres : ∀ e ∈ o, reserved e.1 = false) : ∀ e ∈ o, Form e := by
   obtain ⟨hol, hspec⟩ := emitAllL_spec he
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
     obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil

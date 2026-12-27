@@ -14,14 +14,14 @@ open Bridge.GenR Bridge.GenCases Bridge.Gen.XshOk Bridge.Gen.XshProg Bridge.Gen.
 theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List DefI} {nat : Nat → Bool} {di : DefI}
     {b : Na} {ty v : X}
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-      nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res))
-    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some (di.params.map psSh, di.res))
+      nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
     (hb : ∀ z s, b ≠ .loop z s)
-    (h : emitDef ds nat di b = some (ty, v)) : ∃ bx, v = lamX di.params bx ∧ noNC bx = true := by
+    (h : emitDef ds nat di b = some (ty, v)) : ∃ bx, v = lamX (mv di.cj di.params) bx ∧ noNC bx = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -37,7 +37,7 @@ theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List 
   | _ =>
     all_goals
       simp only [bind, Option.bind] at h
-      rcases hz : emit cx (binders 0 di.params []) (some di.res) _ with _ | ⟨bx, bsh⟩ <;> rw [hz] at h <;>
+      rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) _ with _ | ⟨bx, bsh⟩ <;> rw [hz] at h <;>
         simp only at h
       all_goals first | (cases h; done) | skip
       split at h
@@ -48,7 +48,7 @@ theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List 
 
 
 theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX di.params (shTy di.res) ∧ e0.2.2 = lamX di.params bx ∧
+    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX (mv di.cj di.params) (shTy di.res) ∧ e0.2.2 = lamX (mv di.cj di.params) bx ∧
       EngineLam.wfk di.params.length (tr bx) = true ∧
       (noNC bx = true ∨ ∃ zx sx, bx = ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
           .bv (di.params.length - 1), zx, .lam (.c "Nat" []) sx] ∧
@@ -58,7 +58,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
       = some o := he
   obtain ⟨hol, hspec⟩ := emitAllL_spec he'
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
     obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
@@ -80,7 +80,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
   obtain ⟨-, rfl, rfl⟩ := e2
   have hty := emitDef_ty e3
   obtain ⟨bx, hv, hw, -⟩ := emitDef_scope e3
-  have hbl : (binders 0 di.params []).length = di.params.length := by simp [binders_len]
+  have hbl : (srcV di.cj (binders 0 di.params [])).length = di.params.length := by simp [binders_len]
   refine ⟨di, bx, hty, hv, hw, ?_⟩
   by_cases hl : ∀ z s, b ≠ .loop z s
   · obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD (hD _ _ e1) hP hl e3
@@ -148,7 +148,7 @@ theorem loop_minor_scope {o : List (String × X × X)} {kf : Nat} {e : String ×
   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
   obtain ⟨rfl, rfl⟩ := hsig
   rw [lamX_eq, renX_lamX' hD] at hbody
-  have hst := strip_lamX' (renX (renDom o) bx) ((di.params.map psSh).map shTy)
+  have hst := strip_lamX' (renX (renDom o) bx) (((mv di.cj di.params).map psSh).map shTy)
   rw [List.length_map] at hst
   rw [hst] at hbody
   simp only [Option.some.injEq] at hbody

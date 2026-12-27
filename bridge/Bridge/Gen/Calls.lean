@@ -542,7 +542,7 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     · exact hb
   call := by
     intro bs exp i as d xs h1 _ _ na
-    refine Cn_apps ?_ (fun y hy => Cn_mono (na y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+    refine Cn_apps ?_ (fun y hy => Cn_mono (na y (mv_mem.1 hy)) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
     intro m hm
     simp only [consts, List.mem_singleton] at hm
     exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
@@ -554,7 +554,7 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
       simp only [consts, List.mem_singleton] at hm
       exact Or.inr (Or.inl ⟨i, by simp [Na.erase, callIds], d, h1, hm⟩)
     · intro y hy
-      simp only [List.mem_cons] at hy
+      simp only [mv_mem, List.mem_cons] at hy
       rcases hy with rfl | hy
       · intro m hm; simp [consts] at hm
       · exact Cn_mono (na y hy)
@@ -573,7 +573,7 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     · simp only [consts, List.mem_singleton] at hm
       exact Or.inr (Or.inr ⟨hm, rfl⟩)
     intro y hy
-    simp only [List.mem_cons] at hy
+    simp only [mv_mem, List.mem_cons] at hy
     rcases hy with rfl | hy
     · intro m hm; simp [consts] at hm
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
@@ -586,7 +586,7 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     · simp only [consts, List.mem_singleton] at hm
       exact Or.inr (Or.inr ⟨hm, rfl⟩)
     intro y hy
-    simp only [List.mem_cons] at hy
+    simp only [mv_mem, List.mem_cons] at hy
     rcases hy with rfl | hy
     · intro m hm; simp [consts] at hm
     · exact Cn_mono (na y hy) (L' := callIds (Na.cont (.pair cs)).erase) (nc' := noCont (.cont (.pair cs)))
@@ -647,7 +647,7 @@ theorem emitDef_calls_plain {defs : List DefI} {nat : Nat → Bool} {di : DefI} 
     Cn defs (nameS di.name) (callIds b.erase) true v := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have conv : ∀ L nc x, Cn cx.defs cx.self.1 L nc x → Cn defs (nameS di.name) L nc x := by
     intro L nc x hx; rw [← hcx] at hx; exact hx
@@ -656,7 +656,7 @@ theorem emitDef_calls_plain {defs : List DefI} {nat : Nat → Bool} {di : DefI} 
   | _ =>
     all_goals
       simp only [bind, Option.bind] at h
-      rcases hz : emit cx (binders 0 di.params []) (some di.res) _ with _ | ⟨bx, bsh⟩ <;> rw [hz] at h <;>
+      rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) _ with _ | ⟨bx, bsh⟩ <;> rw [hz] at h <;>
         simp only at h
       all_goals first | (cases h; done) | skip
       split at h
@@ -668,23 +668,23 @@ theorem emitDef_calls_plain {defs : List DefI} {nat : Nat → Bool} {di : DefI} 
 /-- a fuel loop's value: the zero arm calls only its calls' names (no CONTINUE); the succ arm may also name the loop -/
 theorem emitDef_calls_loop {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
     (h : emitDef defs nat di (.loop z s) = some (ty, v)) (hz : noCont z = true) :
-    ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
-        .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
+    ∃ zx sx, v = lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
+        .bv ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx]) ∧
       Cn defs (nameS di.name) (callIds z.erase) true zx ∧
       Cn defs (nameS di.name) (callIds (Na.loop z s).erase) false v := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have conv : ∀ L nc x, Cn cx.defs cx.self.1 L nc x → Cn defs (nameS di.name) L nc x := by
     intro L nc x hx; rw [← hcx] at hx; exact hx
   split at h
   · cases h
   simp only [bind, Option.bind] at h
-  rcases hz' : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz'] at h <;>
+  rcases hz' : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz'] at h <;>
     simp only at h
   · cases h
-  rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+  rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
     simp only at h
   · cases h
   split at h
@@ -823,7 +823,7 @@ theorem emitAll_calls {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd
           have hdj := (Option.some.inj hd).symm
           rw [hdj] at hmd
           right
-          refine ⟨hmd, di.params, _, _, zx, sx, hv, ?_⟩
+          refine ⟨hmd, mv di.cj di.params, _, _, zx, sx, hv, ?_⟩
           intro m' hm'
           rw [mem_callNames] at hm'
           obtain ⟨hm', hfm'⟩ := hm'
@@ -833,7 +833,7 @@ theorem emitAll_calls {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd
           · subst hmd; exact earlier j _ (hzl i hi) d hd (Nat.le_of_lt hjl)
           · cases h
     · right
-      refine ⟨hmn, di.params, _, _, zx, sx, hv, ?_⟩
+      refine ⟨hmn, mv di.cj di.params, _, _, zx, sx, hv, ?_⟩
       intro m' hm'
       rw [mem_callNames] at hm'
       obtain ⟨hm', hfm'⟩ := hm'

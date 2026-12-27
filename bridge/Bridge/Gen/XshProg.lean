@@ -31,32 +31,51 @@ theorem ctx_binders : ∀ (s : Nat) (ps : List Ps) (bs : Bs), ctx (binders s ps 
   | _, [], bs => by simp [binders]
   | s, p :: ps, bs => by rw [binders, ctx_binders]; simp [ctx]
 
+/-- the binder stack in the order of the source: the shapes and the length -/
+theorem ctx_src (j : Nat) (ps : List Ps) : ctx (srcV j (binders 0 ps [])) = ((mv j ps).map psSh).reverse := by
+  have h : ctx (srcV j (binders 0 ps [])) = srcV j (ctx (binders 0 ps [])) := by
+    simp only [ctx, srcV, List.map_reverse, ← mv_map]
+  rw [h, ctx_binders]; simp [ctx, srcV, mv_map]
+theorem src_len (j : Nat) (ps : List Ps) : (srcV j (binders 0 ps [])).length = ps.length := by simp [srcV, mv_length, binders_len]
+
+/-- a loop's parameters in the order of the source -/
+theorem loop_ps {j : Nat} {ps : List Ps} (h : ps.head? = some .fuel) : (((mv j ps).map psSh).reverse)[ps.length - 1 - j]? = some .nt ∧ 0 < ps.length := by
+  cases ps with
+  | nil => cases h
+  | cons p rest =>
+    cases h
+    refine ⟨?_, by simp⟩
+    rw [← mv_map, List.map_cons]
+    have := srcV_idx j (rest.map psSh).reverse.reverse (psSh .fuel)
+    simp only [srcV, List.reverse_append, List.reverse_reverse, List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.length_map] at this
+    simpa [psSh] using this
+
 /-! ## one def -/
 
 section
 variable {sig : String → Option (List Sh × Sh)}
 
 theorem emitDef_ty {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (h : emitDef ds nat di b = some (ty, v)) : ty = piX di.params (shTy di.res) := by
+    (h : emitDef ds nat di b = some (ty, v)) : ty = piX (mv di.cj di.params) (shTy di.res) := by
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   split at h
   · rename_i z s
     split at h
     · cases h
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+    rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
       simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; exact h.1.symm
     · cases h
   · simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; exact h.1.symm
@@ -64,14 +83,14 @@ theorem emitDef_ty {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
 
 /-- **one def**: its table entry passes `entryOkB` from some fuel on -/
 theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res))
-    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some (di.params.map psSh, di.res))
+    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
     (h : emitDef ds nat di b = some (ty, v)) :
     ∃ k, ∀ k', k ≤ k' → Gen.entryOkB sig k' (nameS di.name, ty, v) = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -81,10 +100,10 @@ theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
     · rw [hps] at hl; cases hl
     · rw [hps] at hl; cases hl
       rw [hps] at hself
-      exact ⟨hself.1, by simpa [psSh] using hself.2⟩
+      exact ⟨hself.1, by rw [hself.2, ← mv_map]; rfl⟩
   have hres : cx.res = di.res := by subst hcx; rfl
-  have hctx : ctx (binders 0 di.params []) = (di.params.map psSh).reverse := by
-    rw [ctx_binders]; simp [ctx]
+  have hctx : ctx (srcV di.cj (binders 0 di.params [])) = ((mv di.cj di.params).map psSh).reverse := by
+    exact ctx_src _ _
   split at h
   · -- fuel loop
     rename_i z s
@@ -92,9 +111,9 @@ theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
     · cases h
     rename_i hhead
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+    rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
       simp only at h
     · cases h
     split at h
@@ -107,30 +126,28 @@ theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
       have ez : zs.getD cx.res = di.res := by cases zs <;> simp_all [agree]
       have es : ss.getD cx.res = di.res := by cases ss <;> simp_all [agree]
       rw [ez] at hkz; rw [hctx] at hkz sz; rw [es] at hks
-      have hctx' : ctx ((0, .fuel) :: binders 0 di.params []) = .nt :: (di.params.map psSh).reverse := by
-        show psSh Ps.fuel :: ctx (binders 0 di.params []) = _
+      have hctx' : ctx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) = .nt :: ((mv di.cj di.params).map psSh).reverse := by
+        show psSh Ps.fuel :: ctx (srcV di.cj (binders 0 di.params [])) = _
         rw [hctx]; rfl
       rw [hctx'] at hks ss'
-      obtain ⟨rest, hps⟩ : ∃ rest, di.params = .fuel :: rest := by
-        cases hp : di.params with
-        | nil => rw [hp] at hhead; simp at hhead
-        | cons p rest => rw [hp] at hhead; simp at hhead; subst hhead; exact ⟨rest, rfl⟩
-      have hbl : (binders 0 di.params []).length = di.params.length := by simp [binders_len]
+      have hhd : di.params.head? = some .fuel := by simpa using hhead
+      obtain ⟨hh, h0l⟩ := loop_ps (j := di.cj) hhd
+      have hbl := src_len di.cj di.params
       refine ⟨max kz ks + 1, fun k' hk => ?_⟩
       obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
       have e1 := hkz k (by omega); have e2 := hks k (by omega); have e3 := hkz (k + 1) (by omega)
       have e4 := hks (k + 1) (by omega)
       simp only [List.length_reverse, List.length_map, List.length_cons] at sz ss'
-      have hlen : (binders 0 di.params []).length - 1 + 1 = di.params.length := by rw [hbl, hps]; simp
-      have hh : (di.params.map psSh).head? = some .nt := by rw [hps]; rfl
       simp only [Gen.entryOkB, sigTy_piX, List.length_map, strip_lamX]
       rw [xsh_apps]
       simp only [xshApp, spine_c]
-      simp [Gen.bodyOkB, ExprSpec.apps, List.foldl, e1, e2, e3, e4, nz, ns, sz, ss', hlen, hh, noNC, outside]
+      have hbl' : (mv di.cj (binders 0 di.params []).reverse).reverse.length = di.params.length := hbl
+      rw [hbl']
+      simp [Gen.bodyOkB, ExprSpec.apps, List.foldl, e1, e2, e3, e4, nz, ns, sz, ss', hh, noNC, outside]
     · cases h
   · -- a plain body
     simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · rename_i hbs
@@ -222,7 +239,7 @@ theorem progOk_emitAllL {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
   obtain ⟨hol, hspec⟩ := emitAllL_spec he
   -- every header's signature is in the table
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
     obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
@@ -356,7 +373,7 @@ theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emit
 /-- a header's signature is in the emitted table -/
 theorem sigOf_hdr {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
     (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
-    {i : Nat} {d : DefI} (hi : ds[i]? = some d) : sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+    {i : Nat} {d : DefI} (hi : ds[i]? = some d) : sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
   obtain ⟨-, hspec⟩ := emitAllL_spec he
   have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
   obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil

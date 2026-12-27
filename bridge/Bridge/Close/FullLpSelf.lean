@@ -35,13 +35,13 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
   obtain ⟨rfl, rfl⟩ := hsig
   rw [lamX_eq, renX_lamX' hD] at hbody
-  have hst := strip_lamX' (renX (renDom o) bx) ((di.params.map psSh).map shTy)
+  have hst := strip_lamX' (renX (renDom o) bx) (((mv di.cj di.params).map psSh).map shTy)
   rw [List.length_map] at hst
   rw [hst] at hbody
   simp only [Option.some.injEq] at hbody
   by_cases hl : ∀ z s, b ≠ .loop z s
   · have hD2 : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-        nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+        nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
       intro i d hi
       have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
       obtain ⟨di, ty, v, nat, b, f1, f2, f3⟩ := hspec i hil

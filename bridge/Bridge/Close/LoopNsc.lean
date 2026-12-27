@@ -113,7 +113,7 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
     ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧ ds.length = as.length ∧
       ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
         emitDef ds nat di b = some (ty, v) ∧
-        ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1])
+        ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1])
           [.lam (.c "Nat" []) (shTy di.res), .bv k, zx, .lam (.c "Nat" []) sx]) ∧
           selfOk (renN (renDom o) (nameS di.name)) (renX (renDom o) sx) 0 = true := by
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
@@ -140,7 +140,7 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
     have := (hdf j di e1).2
     rw [heq, reserved_inst] at this; cases this
   -- the call fact
-  have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s
+  have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s
   exact loop_succ_selfOk_ren (renDom o) hD (hdf j di e1).1 (hdf j di e1).2 hne hnc e3 |>.elim fun zx ⟨sx, k, hv, hok⟩ => ⟨zx, sx, k, hv, hok⟩
 
 end Bridge.Close

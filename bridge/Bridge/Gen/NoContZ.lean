@@ -310,7 +310,7 @@ theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : L
     (he' : emitAllL ds 0 ns as st = some o) (hnd : (o.map (·.1)).Nodup) :
     ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
       emitDef ds nat di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
-        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true := by
+        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) z = true := by
   intro j hjl
   obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
   obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
