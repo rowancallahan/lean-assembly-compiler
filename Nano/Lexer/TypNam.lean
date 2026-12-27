@@ -33,7 +33,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have c6 : pt + 1 + 6 = pt + 7 := by rw [UInt64.add_assoc]; rfl
     have c7 : pt + 1 + 7 = pt + 8 := by rw [UInt64.add_assoc]; rfl
     have c1 : pt + 1 - 1 = pt := by simp
-    simp only [T2, beq_iff_eq, n0, n1, ite_false, bne_iff_ne, ne_eq, not_true_eq_false, c6, c7, c1, w7, w8]
+    simp only [T2, beq_iff_eq, n0, n1, ite_false, show ¬ ((0 : UInt64) = 1) by decide, c6, c7, c1, w7, w8]
     rw [t208_eq L (by omega) ⟨m, _, rfl, hm⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← valW_eq (nam_of ht hm)]
     exact fin_ok hu Wd H T1 hij hj o _
   | none =>
@@ -42,7 +42,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     rcases e : pieces m with _ | ⟨n, ps⟩
     · exact absurd e (pieces_ne m)
     rcases T with ⟨T1, T2⟩ | ⟨T1, T2⟩
-    · simp only [T1, show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true, show ((0 : UInt64) != 0) = false from rfl]
+    · simp only [T1, show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true, show ((0 : UInt64) == 1) = false from rfl]
       exact step_rej (t212_rej _ _ _ _)
     · have el := T2 n ps e
       simp only [T1, beq_self_eq_true, ite_true]
@@ -52,11 +52,11 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         rw [et] at TC; obtain ⟨C1, C2, C3, C4, C5⟩ := TC
         simp only at C1 C2 C3
         have := nc_le Wd C2 C5
-        simp only [bne_iff_ne, ne_eq, C1, not_false_eq_true, ite_true, C3, t275_ok (show k ≤ 62 by omega)]
+        simp only [beq_iff_eq, C1, show k1 = 1 from rfl, ite_false, ite_true, C3, t275_ok (show k ≤ 62 by omega)]
         exact fin_ok hu Wd H C2 hij hj o _
       | none =>
       rw [et] at TC; simp only [CtrOk] at TC
-      simp only [TC, show ((0 : UInt64) != 0) = false from rfl, Bool.false_eq_true, ite_false]
+      simp only [TC, beq_self_eq_true, ite_true, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false]
       have SC := scope_ok L (by omega) (i := i + 1) (by omega) hm e S hh
       have T3 := t201_ok L 16777216 (i + 1) m _ (by omega) hm
       rw [el] at SC; simp only at SC

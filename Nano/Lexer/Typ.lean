@@ -177,7 +177,8 @@ def t273 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
   | n + 1, t, u, h, c, i, m =>
     let j := t0 t i;
     let (d, x) := t272 t u h c (i + 1);
-    let k := if bget t i == 14 then (if d == 0 then 0 else if d == c then (if (m >>> x) &&& 1 == 0 then bget t j else 0) else 0) else 0;
+    let y := (m >>> x) &&& 1;
+    let k := if bget t i == 14 then (if d == 0 then 0 else if d == c then (if y == 0 then bget t j else 0) else 0) else 0;
     let a := m ||| (k1 <<< x);
     if k == 33 then (j + 1, a) else if k == 18 then t273 n t u h c (j + 1) a else (0, m)
 
@@ -245,7 +246,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
       let e := if c == 0 then 0 else t271 u c;
-      let m := if e == 1 then 1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (y + 1) == 14 then 0 else 2) else 0) else 0) else 0;
+      let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (y + 1) == 14 then 0 else 2) else 0) else 0) else 0;
       let o1 := bpush (t6 16777216 t i x o) 9;
       (t209 u r 2 (g + 1) m 0 c (1 - e) (if z == 9 then y + 1 else 0), if e == 1 then t260 5 412333638158 o1 else o1)
   else (bpush u 0, o)
@@ -291,7 +292,7 @@ def t220 (t u : Buf) (r i j w ia : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let c := t216 t u h (i + 1);
   let (e, x) := t272 t u h w (i + 1);
-  if (if c == 0 then e else 0) != 0 then
+  if (if c == 0 then (if e == 0 then 0 else k1) else 0) == 1 then
     let o1 := t275 x o;
     t212 u r e j o1
   else if c == 0 then
@@ -372,7 +373,7 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
       else if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
   else if y == 12 then
     let p := bget u (r + 4);
-    if (if q == 110 then (if p == 0 then 1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)
+    if (if q == 110 then (if p == 0 then k1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)
     else if bget t j == 34 then (t209 u s 6 cu 0 0 e (bget u (s + 7)) (j + 1), bpush o 34)
     else t278 t u s a j b cu o
   else t226 t u s i q y a b (bget u (r + 4)) (t222 u r s o)

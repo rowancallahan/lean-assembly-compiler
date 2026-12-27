@@ -335,6 +335,10 @@ s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, abo
   Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
   grep -q '^structnative: OK$' "$W/structnative.out"
 }
+s_enumnative() {  # enums in nano's own front end vs Lean, the rules and B2.bin, about 10 min (Testing/notes/ENUM_DESIGN.md)
+  Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
+  grep -q '^enumnative: OK$' "$W/enumnative.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -406,6 +410,7 @@ step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step numrule s_numrule
 step structnative s_structnative
+step enumnative s_enumnative
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

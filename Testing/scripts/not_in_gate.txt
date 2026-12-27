@@ -122,6 +122,7 @@ Testing/nano/v2self/native_arm/spec/spec_cmp.lean | delete | compares the transl
 Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks the J -> ARM translator; step fuzz_j does the same build and fuzzes it
 Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
 Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
+Testing/nano/enumnative/code.lean | part | built and run by enumnative/run.sh (through a variable)
 Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
 Testing/nano/v2self/own/own_dbg.lean | tool | debugging aid
 Testing/nano/v2self/own/own_run.lean | tool | debugging aid
@@ -162,8 +163,3 @@ Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs th
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
 Testing/nano/boolnative/facts.py | tool | design of Bool (BOOL_DESIGN.md): what Lean accepts; nothing is built yet
 Testing/nano/boolnative/grid.py | tool | design of Bool: the planned rewriting against Lean; joins the gate with the feature
-Testing/nano/enumnative/both.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
-Testing/nano/enumnative/names.py | tool | enums: names of binders; nano's rules against Lean; joins the gate when the code of the rules is written
-Testing/nano/enumnative/cases.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
-Testing/nano/enumnative/grid.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
-Testing/nano/enumnative/mut.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written

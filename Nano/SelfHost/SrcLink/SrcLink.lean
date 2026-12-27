@@ -291,14 +291,14 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
     have h10 : (10 : UInt8) ∈ c :: r0 := List.mem_of_getLast? hl
     simp only [step] at h ⊢
     simp only [List.cons_append]
-    have hst : (c == 32 || c == 10 || (c == 13 && (r0 ++ m).head? == some 10)) =
-        (c == 32 || c == 10 || (c == 13 && r0.head? == some 10)) := by
+    have hst : ((c == 32 && (r0 ++ m).head? != some 46) || c == 10 || (c == 13 && (r0 ++ m).head? == some 10)) =
+        ((c == 32 && r0.head? != some 46) || c == 10 || (c == 13 && r0.head? == some 10)) := by
       rcases r0 with _ | ⟨a, r1⟩
       · simp at hl; subst hl; rfl
       · rfl
     rw [hst]
     -- `by_cases` + `rw`, not `split at h`: the merged `step` makes `split`'s internal simp exceed its step bound
-    by_cases hw : (c == 32 || c == 10 || (c == 13 && r0.head? == some 10)) = true
+    by_cases hw : ((c == 32 && r0.head? != some 46) || c == 10 || (c == 13 && r0.head? == some 10)) = true
     · rw [ite_eq_left hw] at h; rw [ite_eq_left hw]; cases h
       exact ⟨rfl, suf _ (List.suffix_cons _ _)⟩
     rw [ite_eq_right hw] at h; rw [ite_eq_right hw]

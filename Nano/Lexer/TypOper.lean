@@ -413,7 +413,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     obtain ⟨x1, x2, x3⟩ := word_at q (by decide) L
     simp only [q, ite_true, ite_false, show ARN = 110 from rfl, ne_eq, not_true_eq_false, false_or]
     rw [ite_eq_right (show ¬ (¬ ty = 0 ∧ ¬ ty = s.c) from hty)]
-    rcases C.2 hty with z | z <;> simp only [z, ite_true, ite_self, show ¬ ((1 : UInt64) = 0) by decide, ite_false]
+    rcases C.2 hty with z | z <;> simp only [z, show k1 = 1 from rfl, ite_true, ite_self, show ¬ ((1 : UInt64) = 0) by decide, ite_false]
     all_goals
       simp only [head_drop (t := t) (i := i + 1) (k := 34) (by decide)]
       by_cases k34 : bget t (i + 1) = 34
