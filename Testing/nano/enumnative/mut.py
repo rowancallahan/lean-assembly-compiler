@@ -12,7 +12,7 @@ ARM = (["_", "true", "false", "x", "0"], ["a", "1", "true", "a < b", "a == b"]) 
 isn = lambda x: re.fullmatch(r"[A-Za-z_][A-Za-z0-9_']*", x) is not None
 def mutate(g, src):
     k0 = g.randrange(12)
-    if k0 < 4:   # arms
+    if k0 < 4 and "| " in src:   # arms
         p = re.split(r"(?=\| )", src); i, j = g.randrange(1, len(p)), g.randrange(1, len(p))
         if k0 == 0: p[i] = ""
         elif k0 == 1: p.insert(j, p[i])
