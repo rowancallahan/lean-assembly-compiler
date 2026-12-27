@@ -270,3 +270,16 @@ and Lean's `m` on the program, Lean's `m` on the lowered text and the run of nan
 | Lean's kernel proves the lowered text (`prove.py 82000 160`) | 173 | 43, all proved | 0 |
 
 The code never refused a program that the rules accept.
+
+More random modes on the same code: `fuzz.py 730000 400 small` 109 accepted, `fuzz.py 740000 400 mut` 28 accepted, 0 wrong.
+
+**Gap: compiled, but outside the headline theorem.** The theorem assumes `emitXs src = .ok o`. The compiler does not check that, and for some programs `emitXs` refuses: a plain
+number in a part of a pair that nobody reads as a `UInt64`. It exists without structures: `let (x, y) := (a, 7); 1`. Structures make it a little more frequent, because a field
+written `(7)` or `2 + 3` gets no `$u`: `let q : P := ⟨a, (7)⟩; q.y`. In 1,200 random programs 236 were accepted and 16 more fell in this gap (with hand-made ones; `uncovered.py`: all 16 give Lean's result).
+Fix, if wanted: refuse such a pair in the number rule (numfix), or wrap every field that is only a number expression.
+
+**Checks run** (container without the Sail RISC-V, ARM and Kraken models and without con-leche): the 714 modules of `Nano/` and `Spec/` that need none of them build, no `sorry`; `compiler_correctG`,
+`t10_sound`, `SrcFacts.noTy` have the three standard axioms. main_checks steps `generated`, `spec`, `selfhost`, `fuzz_lean`, `fuzz_qemu`, `varshift`, `fuzz_j`, `fuzz_feat`, `kernels`, `cleanstop`, `leanc`,
+`terms` pass; `native_x86/test_jx86.sh` passes. `terms` leaves out programs with a `structure` (its two sides have different types); `prove.py` checks those.
+**Not run here:** `joint`, `bridge`, `rv`, `arm`, `x86` proofs, `root`, `leanchecker`, `review_axioms`. `Nano/Main/SelfC.lean` was changed (one more argument) but could not be built.
+`SrcFacts` takes 620 s and 7.8 GB with other jobs beside it; the new fact `noTy` alone 50 s.
