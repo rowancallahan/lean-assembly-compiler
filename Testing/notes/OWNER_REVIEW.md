@@ -19,7 +19,7 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
 | `Nano/Lexer/FunSpec.lean` | 156, new | `def f : T → U := fun x => …` and definitions by cases become plain definitions | are names and types paired in the right order; which names a pattern may bind |
-| `Nano/Lexer/NameSpec.lean`, `NameData.lean` | 45 new; 2,108 new, generated | names Lean already uses can't be defined | read the 45 lines; the data is a list made by Lean |
+| `Nano/Lexer/NameSpec.lean`, `NameData.lean` | 45 new; 2,108 new, generated | names Lean already uses can't be defined | read the 45 lines; the data is a list made by Lean, plus `bgetN` and `bsetN` by hand: names of nano's own helpers in the term (`ACCEPT.md`) |
 | `Nano/SelfHost/Bridge/SemX.lean` (`svF`, `stF`, `rightF`), `Nano/Run/NdSem.lean` (`leafR`) and `sv`, `st`, `rightS` | about 10 lines | how much memory a program is said to need | old and new side by side in `CODE_LIMIT.md`; `AuditSpace.spaceC_ex1_eq` went from 16777328 to 16777320 bytes |
 | `Nano/Expr/ExprSpec.lean` | 8 lines | `emitXs` reads text with the new `let` rule | uses `lexN` |
 
