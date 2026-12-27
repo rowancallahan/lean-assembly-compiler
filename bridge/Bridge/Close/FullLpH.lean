@@ -109,7 +109,7 @@ theorem lpH_dot {o : List (String × X × X)} {kf : Nat} {e : String × X × X} 
 
 theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
-    ∀ m, (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+    ∀ m, (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
       (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG).contains m = true → closeName m = true := by
   intro m hm
   obtain ⟨a, hea, hdot⟩ := lpH_dot hc
@@ -117,7 +117,7 @@ theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   obtain ⟨r0, hr0, hr0'⟩ := root_ren hdot
   have hd : trName (Gen.renS a) ≠ .anonymous := by
     rw [Gen.trName_renS hdot]; split <;> exact Name.noConfusion
-  have hL : gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+  have hL : gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
       (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG = trName e.1 ::
       (((lpSAux o kf e ps ls Mo fi z T0 s).map RK.toG).flatten.map Ent.name ++
         [(trName e.1).str "zero", (trName e.1).str "succ"]) := by
@@ -155,7 +155,7 @@ theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × 
 theorem lpPartsH_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsH (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   have hG := lpH_closeG hc
   have hF : ∀ n, (fun _ : Name => false) n = true → closeName n = true := fun n h => by cases h
   obtain ⟨K1, hK1⟩ := lpH_fuel (res :: ps.tail)

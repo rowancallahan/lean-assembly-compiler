@@ -1,7 +1,7 @@
 /- Bridge.Close.LoopNoC: the two non-equation `noC` conjuncts of `lpB` (`Close/LoopGroup.lean`) for a fuel loop of the
 (renamed) program:
-  (1) `noC (trName nS) (tr (sRemap nS rest.length s)) = true`   from `selfOk nS s` (every `nS` is a self-call head)
-  (2) `noCs (· ∈ recNames Rs) (tr (sRemap nS rest.length s)) = true`   from `allC nmOk s` (no constant of `s` has an
+  (1) `noC (trName nS) (tr (sRemap nS cj rest.length s)) = true`   from `selfOk nS s` (every `nS` is a self-call head)
+  (2) `noCs (· ∈ recNames Rs) (tr (sRemap nS cj rest.length s)) = true`   from `allC nmOk s` (no constant of `s` has an
       aux-shaped `trName`) and `Rs = sAux.map RK.toG` with `sAux` made of `thmRK` kinds (as `defRecs` makes it). -/
 import Bridge.Close.Common
 import Bridge.Close.Gen

@@ -161,7 +161,7 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     (hddz : DdAll z) (hdds : DdAll s)
     (hite : AuxIte (sigOf (renameProg o)) kf (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsT (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
   obtain ⟨n, ty, v⟩ := e
   cases ps with

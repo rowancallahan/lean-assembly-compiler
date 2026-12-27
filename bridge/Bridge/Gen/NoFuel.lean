@@ -8,16 +8,6 @@ import Nano.Expr.EmitInduct
 namespace Bridge.Gen.NoFuel
 open ExprSpec ParSpec
 
-/-- free occurrence of de Bruijn index `j` -/
-def mentions : Nat → X → Bool
-  | j, .bv i => i == j
-  | j, .app f a => mentions j f || mentions j a
-  | j, .lam t b => mentions j t || mentions (j + 1) b
-  | j, .pi t b => mentions j t || mentions (j + 1) b
-  | j, .lt _ t v b => mentions j t || mentions j v || mentions (j + 1) b
-  | _, .c _ _ => false
-  | _, .nat _ => false
-
 -- no CONTINUE anywhere
 mutual
 def noCont : Na → Bool

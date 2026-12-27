@@ -191,7 +191,7 @@ theorem headSc_def (qs : List Sh) (r : Sh) : headSc ⟨[], qs.map trS, trS r⟩ 
 theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsN (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   refine ⟨0, fun K _ => ?_⟩
   obtain ⟨src, hsrc⟩ := hc.emit
   obtain ⟨hnd, hres⟩ := Gen.ProgAll.emitXs_names hsrc
@@ -226,7 +226,7 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     rw [this]; rfl
   have hmain := Gen.MainSig.emitXs_main hsrc
   have hhead : (match lpT o kf (trName e.1) with
-      | some h => h.ps.isEmpty && piV h.Ts h.B == piV ((Sh.nt :: ps.tail).map trS) (trS res) && headSc h
+      | some h => h.ps.isEmpty && piV h.Ts h.B == piV ((mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi)).map trS) (trS res) && headSc h
       | none => true) = true := by
     by_cases hm : a.1 = "m"
     · exfalso
@@ -276,11 +276,11 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
       rw [hL]
       simp only [hps]
       simp [headSc_def]
-  have hnodup : decide (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+  have hnodup : decide (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
       (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG).Nodup = true := by
     apply decide_eq_true
     have hsp := auxNames_spec (sigOf (renameProg o)) kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s
-    have hnm : gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+    have hnm : gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
         (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG =
         trName e.1 :: (((AN (auxEqs (sigOf (renameProg o)) kf (trName e.1) (loopSPos ls Mo fi z T0)
           (.nt :: ps.reverse) s)).reverse.flatMap fun k => [k, k.str "eq"]) ++

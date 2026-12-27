@@ -96,9 +96,9 @@ structure DefI where
   cj : Nat := 0
 
 /-- internal order (the counter first) to source order (the counter at place `j`) -/
-def mv {α : Type} (j : Nat) : List α → List α | [] => [] | x :: xs => xs.take j ++ x :: xs.drop j
+def mv.{u} {α : Type u} (j : Nat) : List α → List α | [] => [] | x :: xs => xs.take j ++ x :: xs.drop j
 /-- source order to internal order -/
-def fr {α : Type} (j : Nat) (l : List α) : List α :=
+def fr.{u} {α : Type u} (j : Nat) (l : List α) : List α :=
   let j := min j (l.length - 1)
   match l[j]? with | some x => x :: l.eraseIdx j | none => l
 

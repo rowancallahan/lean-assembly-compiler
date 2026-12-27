@@ -77,8 +77,8 @@ theorem xcs_sub {x y : X} (h : ∀ L : Name → Bool, avoidX L x = true → avoi
 theorem lpPre_close : lpPre.all (fun n => !closeName n) = true := by decide +kernel
 
 theorem lp_in_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : String × X × X} {Aj Bj : List RK}
-    {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK} {hint : ReducibilityHint}
-    (hd : defRecs sig kf e = Aj ++ .lp nS rest res z s iz isu sAux hint :: Bj) :
+    {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK} {hint : ReducibilityHint}
+    (hd : defRecs sig kf e = Aj ++ .lp nS cj rest res z s iz isu sAux hint :: Bj) :
     nS = e.1 ∧ Bj = [] ∧ ∃ ps res' ls Mo fi T0, sigTy e.2.1 = some (ps, res') ∧
       strip ps.length e.2.2 = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) ∧
       sAux = (auxEqs sig kf (trName e.1) isu (.nt :: ps.reverse) s).reverse.filterMap thmRK := by
@@ -101,7 +101,7 @@ theorem lp_in_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : 
       · rename_i ls Mo fi z' T0 s'
         split at hd
         · rcases append_split hd with ⟨P1, P2, h1, -⟩ | ⟨Q1, hl⟩
-          · have hm : RK.lp nS rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
+          · have hm : RK.lp nS cj rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
             rcases List.mem_append.mp hm with hm | hm
             · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _)
             · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _)
@@ -113,7 +113,7 @@ theorem lp_in_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : 
           | cons y Q2 => simp at hl
         · simp at hd
       · rcases append_split hd with ⟨P1, P2, h1, -⟩ | ⟨Q1, hl⟩
-        · have hm : RK.lp nS rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
+        · have hm : RK.lp nS cj rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
           rcases List.mem_append.mp hm with hm | hm
           · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _)
           · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _)
@@ -134,7 +134,7 @@ no record name of the records after it -/
 theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) (kf : Nat) :
     ∀ x ys, x :: ys <:+ genClose kf (renameProg o) → ∀ nS rest res z s iz isu sAux hint,
-      x = .lp nS rest res z s iz isu sAux hint →
+      x = .lp nS cj rest res z s iz isu sAux hint →
       LpAv (fun n => (recNames (ys.map RK.toG)).contains n) (sigOf (renameProg o)) kf nS rest res z s iz isu sAux
         hint := by
   intro x ys hsx nS rest res z s iz isu sAux hint hx
@@ -254,7 +254,7 @@ open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
 avoidance at every suffix (`lpAv_emitXs`) -/
 theorem hlp_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) (kf K : Nat)
-    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
+    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
       lpB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) nS rest res z s iz isu sAux hint = true) :
     ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
@@ -273,7 +273,7 @@ theorem allSuf_emitXs_full {src : List UInt8} {o : List (String × X × X)} (h :
     (hk : ∀ x ∈ genClose kf (renameProg o), x.isLp = false →
       kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) x = true)
-    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
+    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
       lpB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) nS rest res z s iz isu sAux hint = true)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) :

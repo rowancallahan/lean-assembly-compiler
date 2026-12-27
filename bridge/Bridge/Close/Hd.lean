@@ -399,7 +399,7 @@ theorem own_d (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) 
     unfold Gen.bodyOkB at hbo
     split
     · rename_i ls Mo fi z T s
-      have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+      have hc : ps.reverse[fi]? = some Sh.nt := by
         simp [GenR.noNC, GenR.outside] at hbo
         exact hbo.1.1.1.1.1.1
       rw [ite_eq_left hc]
@@ -487,7 +487,7 @@ theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
         · rename_i hx; exact (hx _ _ _ _ _ _ rfl).elim
         rename_i heq
         cases heq
-        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        by_cases hc : ps.reverse[fi]? = some Sh.nt
         · rw [ite_eq_left hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht

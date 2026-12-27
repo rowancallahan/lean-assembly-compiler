@@ -58,11 +58,11 @@ def defRecs (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × 
     | some b => match b with
       | .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s) =>
         -- a fuel loop: z's aux records, then ONE group (def, s's aux records, n.zero, n.succ)
-        if fi + 1 = ps.length ∧ ps.head? = some .nt then
+        if ps.reverse[fi]? = some Sh.nt then
           let zE := auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z
           let sE := auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s
           (zE ++ sE).filterMap itRK ++ zE.reverse.filterMap thmRK ++
-            [.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (sE.reverse.filterMap thmRK) (.regular 1)]
+            [.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (sE.reverse.filterMap thmRK) (.regular 1)]
         else []
       | _ => (auxEqs sig kf (trName e.1) 0 ps.reverse b).filterMap itRK ++
         (auxEqs sig kf (trName e.1) 0 ps.reverse b).reverse.filterMap thmRK ++
@@ -94,7 +94,7 @@ def allSuf (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → 
     (R : List (List Ent)) : List RK → Bool
   | [] => true
   | x :: xs => (match x with
-      | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
+      | .lp nS cj rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint
       | _ => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x) && allSuf tabF eqs K sig kf R xs
 
 /-- `t` is a theorem record of `R` -/

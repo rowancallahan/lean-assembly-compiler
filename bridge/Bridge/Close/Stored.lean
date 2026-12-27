@@ -165,9 +165,9 @@ theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
 
 /-! ## the main lemma -/
 
-theorem lp_has {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK}
+theorem lp_has {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK}
     {hint : ReducibilityHint} {x : RK} (hx : x ∈ sAux) {t : Thm} (h : HasT x t) :
-    HasT (.lp nS rest res z s iz isu sAux hint) t := by
+    HasT (.lp nS cj rest res z s iz isu sAux hint) t := by
   obtain ⟨pf, hm⟩ := h
   refine ⟨pf, ?_⟩
   simp only [RK.toG, List.mem_cons, List.mem_append, List.mem_flatten, List.mem_map]
@@ -212,7 +212,7 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
         · rename_i hx; exact (hx _ _ _ _ _ _ rfl).elim
         rename_i heq
         cases heq
-        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        by_cases hc : ps.reverse[fi]? = some Sh.nt
         · rw [ite_eq_left hc] at ht ⊢
           obtain ⟨hfi, hhd⟩ := hc
           cases ps with

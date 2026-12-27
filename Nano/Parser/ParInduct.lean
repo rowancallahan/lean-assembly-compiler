@@ -521,7 +521,8 @@ theorem NdCl.mkPairFlat {P : Nd → Prop} (c : NdCl P) (cs : List Nd) (h : ∀ x
 
 /-! ### the counter's place: `mv` (inside → source) and `fr` (source → inside) -/
 section
-variable {α β : Type}
+universe u v
+variable {α : Type u} {β : Type v}
 theorem mv_mem {j : Nat} {l : List α} {x : α} : x ∈ mv j l ↔ x ∈ l := by
   cases l with
   | nil => simp [mv]

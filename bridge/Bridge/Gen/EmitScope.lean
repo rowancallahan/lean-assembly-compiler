@@ -343,6 +343,6 @@ theorem emitXs_scope {src : List UInt8} {o : List (String × X × X)} (h : emitX
   cases hs
   rw [List.length_map, strip_lamX] at hb
   cases hb
-  simpa using hw
+  simpa [mv_length] using hw
 
 end Bridge.Gen.EmitScope

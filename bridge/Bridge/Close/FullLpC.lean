@@ -34,7 +34,7 @@ theorem lpPartsC_of_selfOk {o : List (String × X × X)} {kf : Nat} {e : String 
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
     (hself : selfOk e.1 s 0 = true) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsC (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   refine ⟨0, fun K _ => ⟨lp_noC _ _ hself, lp_noCs ?_ _ _ (loopCtx_allC hc)⟩⟩
   intro r hr
   simp only [lpSAux, List.mem_filterMap] at hr

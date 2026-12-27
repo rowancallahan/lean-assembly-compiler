@@ -1,17 +1,20 @@
 /- Bridge.Gen.Prog: an emitted program `o` ↦ the generator's defs and raw stored equations.
 
 * a plain def `n := lamX ps b` is stored with its ORIGINAL value; raw equation `n_eq : ∀ ps, n ps = b`;
-* a fuel loop `n := lamX (fuel :: ps) (Nat.casesOn M (bv fuel) z (λ k. s))`, where `s` calls `n k …` itself
-  (`emit`'s `.cont`), CANNOT be stored as is (con-leche has no recursive defs). It is stored as the `Nat.rec`
-  translation `lamX (fuel :: ps) (Nat.rec (λ _. Π ps, R) (λ ps. z) (λ k ih ps. s[n k ↦ ih]) fuel ps)`, with raw
-  equations `n_zero : ∀ ps, n Nat.zero ps = z[fuel := Nat.zero]` and
-  `n_succ : ∀ k ps, n (Nat.succ k) ps = s[fuel := Nat.succ k]` — both by `rfl` (iota), checked by con-leche.
+* a loop `n := lamX (xs, counter, ys) (Nat.casesOn M (bv counter) z (λ k. s))`, where `s` calls `n xs' k ys'` itself
+  (`emit`'s `.cont`), CANNOT be stored as is (con-leche has no recursive defs). It is stored as the `Nat.rec` translation
+  `lamX (xs, counter, ys) (Nat.rec (λ _. Π xs ys, R) (λ xs ys. z) (λ k ih xs ys. s[n xs' k ↦ ih xs']) counter xs ys)`, with raw
+  equations `n_zero : ∀ xs ys, n xs Nat.zero ys = z[counter := Nat.zero]` and
+  `n_succ : ∀ k xs ys, n xs (Nat.succ k) ys = s[counter := Nat.succ k]` — both by `rfl` (iota), checked by con-leche.
+  The counter may stand at any place `c` among the parameters (`mv c`, ParSpec.lean: put the head of a list at place `c`).
 A raw equation's rhs may hold `let`s / `Prod.casesOn`; the normalizer `N` (DENOTES-3) lifts those into aux defs.
 `liftId` here is the identity normalizer for λ-free right-hand sides. -/
 import Bridge.Gen.Gen
+import Bridge.Gen.Place
 
 namespace Bridge.Gen
 open ExprSpec
+open ParSpec (mv)
 
 /-- the λ telescope of a term: (binder types outermost first, body) -/
 def lamTele : X → List X × X
@@ -24,30 +27,45 @@ def lamFree : X → Bool
   | .lam .. | .pi .. | .lt .. => false
   | _ => true
 
-/-- a self-call head `n (bv (k+d))` at depth `d` (`self = (n, k, ih)`) -/
-def isSelf : Option (String × Nat × Nat) → Nat → X → X → Bool
-  | some (n, k, _), d, .c n' [], .bv j => n' == n && j == k + d
+/-- how many arguments a call of `n` has -/
+def callArgs (n : String) : X → Option Nat
+  | .c n' [] => if n' == n then some 0 else none
+  | .app g _ => (callArgs n g).map (· + 1)
+  | _ => none
+
+/-- `g a` at depth `d` is a self-call up to its counter: `g = n x₁ … x_c` and `a = bv (k+d)` (`self = (n, k, ih, c)`) -/
+def isSelf : Option (String × Nat × Nat × Nat) → Nat → X → X → Bool
+  | some (n, k, _, c), d, g, .bv j => callArgs n g == some c && j == k + d
   | _, _, _, _ => false
 
-/-- rename free variables `i ≥ d` (relative to depth `d`) by `f`; with `self = (n, k, ih)`, a self-call
-`n (bv k) x₁ … xₘ` becomes `ih x₁ … xₘ` (its head `n (bv k)` ↦ `bv ih`). Structural. -/
-def remap (self : Option (String × Nat × Nat)) (f : Nat → X) (d : Nat) : X → X
-  | .bv i => if i < d then .bv i else (f (i - d)).lift d 0
-  | .app g a =>
-    if isSelf self d g a then .bv ((self.map fun s => s.2.2).getD 0 + d)
-    else .app (remap self f d g) (remap self f d a)
-  | .lam t b => .lam (remap self f d t) (remap self f (d + 1) b)
-  | .pi t b => .pi (remap self f d t) (remap self f (d + 1) b)
-  | .lt nd t v b => .lt nd (remap self f d t) (remap self f d v) (remap self f (d + 1) b)
-  | e => e
+/-- rename free variables `i ≥ d` (relative to depth `d`) by `f`; with `self = (n, k, ih, c)`, a self-call
+`n x₁ … x_c (bv k) y₁ … yₘ` becomes `ih x₁ … x_c y₁ … yₘ`. With `hd = true` the term is `n x₁ … xᵢ`, the front of such a call. Structural. -/
+def remapH (self : Option (String × Nat × Nat × Nat)) (f : Nat → X) : Bool → Nat → X → X
+  | _, d, .bv i => if i < d then .bv i else (f (i - d)).lift d 0
+  | hd, d, .app g a =>
+    if hd then .app (remapH self f true d g) (remapH self f false d a)
+    else if isSelf self d g a then remapH self f true d g
+    else .app (remapH self f false d g) (remapH self f false d a)
+  | _, d, .lam t b => .lam (remapH self f false d t) (remapH self f false (d + 1) b)
+  | _, d, .pi t b => .pi (remapH self f false d t) (remapH self f false (d + 1) b)
+  | _, d, .lt nd t v b => .lt nd (remapH self f false d t) (remapH self f false d v) (remapH self f false (d + 1) b)
+  | hd, d, .c n ls => if hd then .bv ((self.map fun s => s.2.2.1).getD 0 + d) else .c n ls
+  | _, _, .nat k => .nat k
 
-/-- the loop shape of a def value: (param types with fuel first, result motive, z, s) -/
-def loopShape (val : X) : Option (List X × X × X × X) :=
+abbrev remap (self : Option (String × Nat × Nat × Nat)) (f : Nat → X) (d : Nat) (e : X) : X := remapH self f false d e
+
+/-- the loop shape of a def value: (param types in the order of the source, the counter's index `fi`, result motive, z, s) -/
+def loopShape (val : X) : Option (List X × Nat × X × X × X) :=
   let (ts, b) := lamTele val
   match spine b with
-  | (.c "Nat.casesOn" [1], [.lam _ R, .bv j, z, .lam _ s]) =>
-    if j + 1 == ts.length && ts.head? == some (.c "Nat" []) then some (ts, R, z, s) else none
+  | (.c "Nat.casesOn" [1], [.lam _ R, .bv fi, z, .lam _ s]) =>
+    if ts.reverse[fi]? == some (.c "Nat" []) then some (ts, fi, R, z, s) else none
   | _ => none
+
+/-- the renaming of the zero minor: from the def's binders (counter at `fi`, `p` others) to the `p` others with the def's binders around them -/
+def zIx (fi p i : Nat) : Nat := if i < fi then i else if i = fi then p + fi else i - 1
+/-- the renaming of the succ minor: from (predecessor, the def's binders) to (`p` others, `ih`, predecessor) with the def's binders around them -/
+def sIx (fi p i : Nat) : Nat := if i = 0 then p + 1 else if i ≤ fi then i - 1 else if i = fi + 1 then p + 2 + fi else i - 2
 
 /-- a raw stored equation: name, ctx (outermost first), result type, lhs, rhs (may hold lets / casesOn) -/
 abbrev RawEq := Eqn
@@ -58,30 +76,24 @@ def natS (x : X) : X := .app (.c "Nat.succ" []) x
 /-- one emitted def ↦ its stored def and raw equations -/
 def genDef (n : String) (ty val : X) : Defn × List RawEq :=
   match loopShape val with
-  | some (ts, R, z, s) =>
-    let rest := ts.drop 1
-    let p := rest.length
+  | some (ts, fi, R, z, s) =>
+    let p := ts.length - 1
+    let c := p - fi          -- the counter's place among the parameters
+    let rest := ts.eraseIdx c
+    let vars : List X := (List.range p).map fun i => .bv (p - 1 - i)
     let motive : X := .lam (.c "Nat" []) (piX' rest R)
-    -- z: ctx (rest_inner…, fuel) → under λ fuel ps (outer) then λ ps' (minor): rest i ↦ i, fuel ↦ fuel + p
-    let z' := remap none (fun i => .bv (if i < p then i else i + p)) 0 z
-    -- s: ctx (k, rest…, fuel) → under outer (fuel, ps) then minor λ k ih ps':
-    --   k ↦ p + 1, rest j (1..p) ↦ j - 1, fuel ↦ 2p + 2; self-calls `n k xs` ↦ `ih xs` (ih at p)
-    let fs : Nat → X := fun i => .bv (if i = 0 then p + 1 else if i ≤ p then i - 1 else i + p + 1)
-    let s' := remap (some (n, 0, p)) fs 0 s
-    let zMin := lamX' rest z'
-    let sMin := .lam (.c "Nat" []) (.lam (piX' rest R) (lamX' rest s'))
-    let body := ((List.range p).foldl (fun g i => .app g (.bv (p - 1 - i)))
-      (apps (.c "Nat.rec" [1]) [motive, zMin, sMin, .bv p]))
+    let zMin := lamX' rest (remap none (fun i => .bv (zIx fi p i)) 0 z)
+    -- self-calls `n xs k ys` ↦ `ih xs ys` (`ih` at `p`)
+    let sMin := .lam (.c "Nat" []) (.lam (piX' rest R) (lamX' rest (remap (some (n, 0, p, c)) (fun i => .bv (sIx fi p i)) 0 s)))
+    let body := apps (apps (.c "Nat.rec" [1]) [motive, zMin, sMin, .bv fi]) (((List.range (p + 1)).eraseIdx c).map fun i => .bv (p - i))
     let dv : Defn := ⟨n, ty, lamX' ts body⟩
-    -- n_zero: ctx rest; z with fuel ↦ Nat.zero
-    let zr := remap none (fun i => if i < p then .bv i else if i = p then natZ else .bv (i - 1)) 0 z
-    -- n_succ: ctx (k, rest) outermost first, i.e. innermost-first (rest…, k): k ↦ p, rest j ↦ j - 1,
-    --   fuel ↦ Nat.succ k
-    let sr := remap none (fun i => if i = 0 then .bv p else if i ≤ p then .bv (i - 1) else if i = p + 1 then natS (.bv p)
-      else .bv (i - 1)) 0 s
-    let lhsZ := (List.range p).foldl (fun g i => .app g (.bv (p - 1 - i))) (.app (.c n []) natZ)
-    let lhsS := (List.range p).foldl (fun g i => .app g (.bv (p - 1 - i))) (.app (.c n []) (natS (.bv p)))
-    (dv, [⟨n ++ "_zero", rest, R, lhsZ, zr⟩, ⟨n ++ "_succ", .c "Nat" [] :: rest, R, lhsS, sr⟩])
+    -- n_zero: ctx rest; z with the counter ↦ Nat.zero
+    let zr := remap none (fun i => if i < fi then .bv i else if i = fi then natZ else .bv (i - 1)) 0 z
+    -- n_succ: ctx (k, rest) outermost first, i.e. innermost-first (rest…, k): k ↦ p, the counter ↦ Nat.succ k
+    let sr := remap none (fun i => if i = 0 then .bv p else if i ≤ fi then .bv (i - 1) else if i = fi + 1 then natS (.bv p)
+      else .bv (i - 2)) 0 s
+    (dv, [⟨n ++ "_zero", rest, R, apps (.c n []) (mv c (natZ :: vars)), zr⟩,
+      ⟨n ++ "_succ", .c "Nat" [] :: rest, R, apps (.c n []) (mv c (natS (.bv p) :: vars)), sr⟩])
   | none =>
     let (ts, b) := lamTele val
     let (_, R) := piTele ty

@@ -1,5 +1,5 @@
 /- Bridge.Close.LoopGen (CLOSE-B-LOOPS): **the loop step's value IS the generator's.**
-`tr (Gen.genDef nS ty val).1.val = loopValX nS rest res z s` for a loop-shaped `val`
+`tr (Gen.genDef nS ty val).1.val = loopValX nS cj rest res z s` for a loop-shaped `val`
 (`λ nt rest. Nat.casesOn (λ _. res) fuel z (λ k. s)`). -/
 import Bridge.Close.Loop
 
@@ -37,12 +37,12 @@ theorem tr_foldl_app : ∀ (p : Nat) (g : X),
 
 /-- **the generator's stored value of a loop def is `loopValX`** -/
 theorem genDef_loopVal (nS : String) (ty : X) (rest : List Sh) (res : Sh) (M0 T0 z s : X) :
-    tr (genDef nS ty (((Sh.nt :: rest).map shTy).foldr .lam
+    tr (genDef nS ty (((mv cj (Sh.nt :: rest)).map shTy).foldr .lam
       (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z) (.lam T0 s)))).1.val =
-      loopValX nS rest res z s := by
-  have hs : loopShape (((Sh.nt :: rest).map shTy).foldr .lam
+      loopValX nS cj rest res z s := by
+  have hs : loopShape (((mv cj (Sh.nt :: rest)).map shTy).foldr .lam
       (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z) (.lam T0 s))) =
-      some ((Sh.nt :: rest).map shTy, shTy res, z, s) := by
+      some ((mv cj (Sh.nt :: rest)).map shTy, shTy res, z, s) := by
     simp only [loopShape, lamTele_foldr]
     simp [Gen.spine, shTy]
   simp only [genDef, hs]
@@ -57,8 +57,8 @@ theorem defEqs_loop (sig : String → Option (List Sh × Sh)) (k : Nat) (nS : St
     (hb : strip (rest.length + 1) val =
       some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv rest.length)) z) (.lam T0 s))) :
     ∃ tz tsu aux, defEqs sig k (nS, ty, val) = tz :: tsu :: aux ∧ tz.n = (trName nS).str "zero" ∧
-      tsu.n = (trName nS).str "succ" ∧ tz.stmt = stmtZ nS rest res z (loopZPos ls Mo rest.length) ∧
-      tsu.stmt = stmtS nS rest res s (loopSPos ls Mo rest.length z T0) := by
+      tsu.n = (trName nS).str "succ" ∧ tz.stmt = stmtZ nS cj rest res z (loopZPos ls Mo rest.length) ∧
+      tsu.stmt = stmtS nS cj rest res s (loopSPos ls Mo rest.length z T0) := by
   simp only [defEqs, hs, List.length_cons, hb, List.head?_cons, and_self, ite_true, List.tail_cons,
     List.cons_append, List.nil_append]
   exact ⟨_, _, _, rfl, rfl, rfl, rfl, rfl⟩

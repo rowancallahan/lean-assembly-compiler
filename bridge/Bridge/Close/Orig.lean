@@ -53,7 +53,7 @@ theorem own_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
       unfold Gen.bodyOkB at hbo
       split
       · rename_i ls Mo fi z T s
-        have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+        have hc : ps.reverse[fi]? = some Sh.nt := by
           simp [GenR.noNC, GenR.outside] at hbo
           exact hbo.1.1.1.1.1.1
         rw [ite_eq_left hc]
@@ -72,15 +72,15 @@ theorem own_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
             simp only [loopHeadB, Bool.and_eq_true, beq_iff_eq] at hlh
             obtain ⟨rfl, rfl⟩ := hlh
             rw [hval, hty]
-            have hv : tr (Gen.genDef n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res))
-                (Gen.genDef.lamX' ((Sh.nt :: rest).map shTy)
+            have hv : tr (Gen.genDef n (Gen.genDef.piX' ((mv cj (Sh.nt :: rest)).map shTy) (shTy res))
+                (Gen.genDef.lamX' ((mv cj (Sh.nt :: rest)).map shTy)
                   (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z)
                     (.lam T s)))).1.val = loopValX n rest res z s :=
-              genDef_loopVal n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res)) rest res M0 T z s
-            have hgt : (Gen.genDef n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res))
-                (Gen.genDef.lamX' ((Sh.nt :: rest).map shTy)
+              genDef_loopVal n (Gen.genDef.piX' ((mv cj (Sh.nt :: rest)).map shTy) (shTy res)) rest res M0 T z s
+            have hgt : (Gen.genDef n (Gen.genDef.piX' ((mv cj (Sh.nt :: rest)).map shTy) (shTy res))
+                (Gen.genDef.lamX' ((mv cj (Sh.nt :: rest)).map shTy)
                   (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z)
-                    (.lam T s)))).1.ty = Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res) := by
+                    (.lam T s)))).1.ty = Gen.genDef.piX' ((mv cj (Sh.nt :: rest)).map shTy) (shTy res) := by
               simp only [Gen.genDef]; split <;> rfl
             refine ⟨.regular 1, ?_⟩
             rw [hv, hgt, tr_ty]

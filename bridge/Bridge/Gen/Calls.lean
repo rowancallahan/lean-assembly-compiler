@@ -60,73 +60,9 @@ theorem armsOk_of_ncN {b : Nd} (h : ncN b = true) : armsOk b := by
 
 theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : da.id = defs.length ∧ armsOk da.body := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · simp at h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        split at h
-        · try dsimp only at h
-          split at h
-          · simp at h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              split at h
-              · simp at h
-              · obtain ⟨envZ, h3, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                obtain ⟨⟨z', tz, r4, nx1⟩, h4, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have hz := (pAll fuel).1 _ _ _ _ _ rfl h4
-                split at h
-                · simp at h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
-                    try dsimp only at h
-                    split at h
-                    · simp at h
-                    · obtain ⟨envS, h6, h⟩ := Option.bind_eq_some_iff.1 h
-                      try dsimp only at h
-                      obtain ⟨⟨s', ts', r7, nx2⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
-                      try dsimp only at h
-                      split at h
-                      · split at h
-                        · simp at h
-                        · have h' := Option.some.inj h
-                          simp only [Prod.mk.injEq] at h'
-                          obtain ⟨-, rfl, -⟩ := h'
-                          exact ⟨rfl, hz⟩
-                      · simp at h
-                  · simp at h
-            · simp at h
-        · simp at h
-      · obtain ⟨⟨groups, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-          try dsimp only at h
-          split at h
-          · try dsimp only at h
-            split at h
-            · simp at h
-            · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              have hb' := (pAll fuel).1 _ _ _ _ _ rfl h3
-              split at h
-              · simp at h
-              · split at h
-                · simp at h
-                · have h' := Option.some.inj h
-                  simp only [Prod.mk.injEq] at h'
-                  obtain ⟨-, rfl, -⟩ := h'
-                  exact ⟨rfl, armsOk_of_ncN hb'⟩
-          · simp at h
-        · simp at h
-  · simp at h
-
+  cases pDef_inv h
+  case loop => rename_i hz _ _ _ _ _ _ _ _ _; exact ⟨rfl, (pAll fuel).1 _ _ _ _ _ rfl hz⟩
+  case plain => exact ⟨rfl, armsOk_of_ncN ((pAll fuel).1 _ _ _ _ _ rfl ‹pExpr _ _ _ _ _ = some _›)⟩
 
 /-- **parser side**: in the def list `pDefs` returns (from `defs`), def `k`'s body only calls defs with smaller ids
 (self calls are CONTINUEs, not calls), and has no CONTINUE except in a loop's succ arm -/

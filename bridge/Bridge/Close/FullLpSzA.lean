@@ -11,10 +11,10 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real
 theorem lpCtx_hz {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ∀ n, RDn (trName e.1) (loopZPos ls Mo fi) z n →
-      (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+      (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
         (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG).contains n = false := by
   intro n hn
-  cases hcn : (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+  cases hcn : (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
         (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG).contains n with
   | false => rfl
   | true =>

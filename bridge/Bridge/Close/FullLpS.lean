@@ -363,9 +363,9 @@ theorem lpS_GP_trs (l : List Sh) : ∀ T ∈ l.map trS, GP T := by
   obtain ⟨a, -, rfl⟩ := List.mem_map.1 hT
   exact GP_trS a
 
-theorem lpS_stmtZ (nS : String) (rest : List Sh) (res : Sh) (z : X) (iz : Nat)
-    (hsc : sc (rest.length + 1) (N (trName nS) iz (Sh.nt :: rest).reverse z) = true) :
-    EngineLam.wfk 0 (stmtZ nS rest res z iz) = true ∧ GP (stmtZ nS rest res z iz) := by
+theorem lpS_stmtZ (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z : X) (iz : Nat)
+    (hsc : sc (rest.length + 1) (N (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) = true) :
+    EngineLam.wfk 0 (stmtZ nS cj rest res z iz) = true ∧ GP (stmtZ nS cj rest res z iz) := by
   have hl : (List.map (fun i => Expr.bvar i) (List.range rest.length) ++ [Expr.lit (.natVal 0)]).length
       = rest.length + 1 := by simp
   constructor
@@ -419,16 +419,16 @@ theorem lpS_loopSub_GP (p : Nat) : ∀ a ∈ loopSub (p + 1), GP a := by
   · exact GP_bvar _
   · rw [GP_app]; exact ⟨GP_const.2 rfl, GP_bvar _⟩
 
-theorem lpS_stmtS (nS : String) (rest : List Sh) (res : Sh) (s : X) (isu : Nat)
-    (hsc : sc (rest.length + 2) (N (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s) = true) :
-    EngineLam.wfk 0 (stmtS nS rest res s isu) = true ∧ GP (stmtS nS rest res s isu) := by
-  have hl : (loopSub (Sh.nt :: rest).length).length = rest.length + 2 := by
+theorem lpS_stmtS (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (s : X) (isu : Nat)
+    (hsc : sc (rest.length + 2) (N (trName nS) isu (.nt :: (mv cj (Sh.nt :: rest)).reverse) s) = true) :
+    EngineLam.wfk 0 (stmtS nS cj rest res s isu) = true ∧ GP (stmtS nS cj rest res s isu) := by
+  have hl : (loopSub (mv cj (Sh.nt :: rest)).length).length = rest.length + 2 := by
     simp [loopSub]
   constructor
   · unfold stmtS
     refine wfk_piV_aux _ 0 (lpS_wfk_trs 0 _) ?_
     simp only [List.length_map, List.length_cons, Nat.zero_add]
-    have hb := lpS_wfk_substB (rest.length + 1) (loopSub (Sh.nt :: rest).length)
+    have hb := lpS_wfk_substB (rest.length + 1) (loopSub (mv cj (Sh.nt :: rest)).length)
       (lpS_loopSub_wfk rest.length) (rest.length + 2) _ (by omega) hsc
     simp only [eqE, EngineLam.wfk, Bool.and_eq_true]
     refine ⟨⟨⟨trivial, wfk_trS _ res⟩, ?_⟩, hb⟩
@@ -452,7 +452,7 @@ open Bridge.Real.Tiny (natC) in
 theorem lpPartsS_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsS (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   obtain ⟨hfi, hhd⟩ := hc.shape
   obtain ⟨rest, rfl⟩ : ∃ rest, ps = .nt :: rest := by
     cases ps with
@@ -479,7 +479,7 @@ theorem lpPartsS_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     refine ⟨0, fun K _ => ?_⟩
     have hscz : scX rest.length z = true := by rw [← tr_wfk]; exact hwz
     have hscs : scX (rest.length + 1) s = true := by rw [← tr_wfk]; exact hws
-    have hzR : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap rest.length z))) = true :=
+    have hzR : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap cj rest.length z))) = true :=
       wfk_lamV _ (lpS_wfk_trs 0 rest) (by rw [List.length_map, tr_wfk]; exact scX_zRemap _ hscz)
     have hnat : EngineLam.wfk 0 natC = true := rfl
     have hpiR : EngineLam.wfk 0 (piV (rest.map trS) (trS res)) = true :=
@@ -494,9 +494,9 @@ theorem lpPartsS_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
           · exact lpS_wfk_trs 0 rest T hT
       · have := scX_sRemap e.1 rest.length hscs
         rw [tr_wfk]; simpa using this
-    have hpiT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true :=
+    have hpiT : EngineLam.wfk 0 (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true :=
       wfk_piV' _ (lpS_wfk_trs 0 _) (wfk_trS 0 res)
-    have hGPT : GP (piV ((Sh.nt :: rest).map trS) (trS res)) :=
+    have hGPT : GP (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) :=
       (GP_piV _ _).2 ⟨lpS_GP_trs _, GP_trS res⟩
     have hGPV : GP (loopValX e.1 rest res z s) :=
       lpS_GP_loopVal _ _ _ _ (lpS_GP_trs rest) (GP_trS res) (GP_tr _) (GP_tr _)

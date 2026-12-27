@@ -8,7 +8,7 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ParSpec
 theorem allSuf_at {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
     {kf : Nat} {R : List (List Ent)} : ∀ {L : List RK}, allSuf tabF eqs K sig kf R L = true →
     ∀ {x xs}, (x :: xs) <:+ L → (match x with
-      | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
+      | .lp nS cj rest res z s iz isu sAux hint => lpB (tabB tabF (xs.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint
       | _ => kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf R x) = true
   | [], _, _, _, h => by simp at h
   | y :: L, hA, x, xs, h => by

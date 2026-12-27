@@ -17,9 +17,9 @@ open Bridge.Close.NokC Bridge.GenCases Bridge.GenR
 
 theorem lpCtx_hauxZ {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
-    (hite : AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (Sh.nt :: ps.tail).reverse z) :
+    (hite : AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi)).reverse z) :
     auxInB (lpT o kf) (groupsOf kf (renameProg o))
-      (auxRecs (sigOf (renameProg o)) kf (trName e.1) (loopZPos ls Mo fi) (Sh.nt :: ps.tail).reverse z) = true := by
+      (auxRecs (sigOf (renameProg o)) kf (trName e.1) (loopZPos ls Mo fi) (mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi)).reverse z) = true := by
   obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
   obtain ⟨n, ty, v⟩ := e
   cases ps with

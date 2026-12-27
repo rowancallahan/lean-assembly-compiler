@@ -16,14 +16,17 @@ open Bridge.Real.NanoDen (nm nm2)
 universe w
 variable {V : Type w} [SetTheory V]
 
+/-- the parameters of a loop without its counter, which is `fi` from the inside -/
+abbrev restOf (ps : List Sh) (fi : Nat) : List Sh := ps.eraseIdx (Gen.placeOf ps fi)
+
 inductive RK where
   | aux (t : Thm) (k : Name) (hint : ReducibilityHint)
   | cs (envTs : List Expr) (A B S rhs a0 b0 : Expr) (k n : Name) (hint : ReducibilityHint)
   | pd (ps : List Sh) (res : Sh) (b : X) (n en : Name) (hint : ReducibilityHint)
   /-- the six `ite` equations at a result shape the prelude lacks (`Close.Ite`) -/
   | it (s : Sh)
-  /-- a fuel loop `nS` (`Close.Loop`): its def, the aux records of its succ body `sAux`, then `n.zero`, `n.succ` -/
-  | lp (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint)
+  /-- a loop `nS` (`Close.Loop`) with its counter at place `cj`, `rest` the other parameters: its def, the aux records of its succ body `sAux`, then `n.zero`, `n.succ` -/
+  | lp (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint)
 
 def csStmt (envTs : List Expr) (A B S rhs : Expr) (k : Name) : Expr :=
   piV (envTs ++ [A, B]) (eqE L1 S (apps (.const k []) (GenNorm.bvarsE2 envTs.length ++ [mkTe A B (.bvar 1) (.bvar 0)])) rhs)
@@ -39,11 +42,11 @@ def RK.toG : RK → List Ent
   | .pd ps res b n en hint =>
     [.d n (piV (ps.map trS) (trS res)) (Gen.lamV (ps.map trS) (tr b)) hint, .t en (pdStmt ps res b n) (.bvar 0)]
   | .it s => (iteRecs s).map fun p => .t p.1 p.2 (.bvar 0)
-  | .lp nS rest res z s iz isu sAux hint =>
-    .d (trName nS) (piV ((Sh.nt :: rest).map trS) (trS res)) (loopValX nS rest res z s) hint ::
+  | .lp nS cj rest res z s iz isu sAux hint =>
+    .d (trName nS) (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) (loopValX nS cj rest res z s) hint ::
       ((sAux.map RK.toG).flatten ++
-        [.t ((trName nS).str "zero") (stmtZ nS rest res z iz) (.bvar 0),
-         .t ((trName nS).str "succ") (stmtS nS rest res s isu) (.bvar 0)])
+        [.t ((trName nS).str "zero") (stmtZ nS cj rest res z iz) (.bvar 0),
+         .t ((trName nS).str "succ") (stmtS nS cj rest res s isu) (.bvar 0)])
 
 /-- `deq_u64_eq` / `deq_nat_eq` typed at `tab` (the `==` instances, `Close.Ite`) -/
 def deqB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) : Bool :=
@@ -173,7 +176,7 @@ theorem kind_step {tab : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : Strin
     rw [RK.toG]; exact pairOut (pdef_step hb.hP hb.hnat htab hb.heqs hst hthms hPr hfC hlC hb.hEq sig kf K
       ps res b n en hint n 0 hk hn hne hnF hnE heF heE (ne_found hfC hk) hok hadel (fun p hp => (hdel p hp).1) hty hT hres
       hw hwT hwS he heT heS (fun p hp => by simpa using hno p hp))
-  | .lp nS rest res z s iz isu sAux hint, hx, _ => simp [kindB] at hx
+  | .lp nS cj rest res z s iz isu sAux hint, hx, _ => simp [kindB] at hx
   | .it s, hx, hfr =>
     simp only [kindB, itB, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
     obtain ⟨⟨⟨⟨hdq, hU⟩, hSty⟩, hrec⟩, hnd⟩ := hx

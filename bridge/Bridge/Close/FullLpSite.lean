@@ -297,7 +297,7 @@ theorem lpCtx_ite {o : List (String × X × X)} {kf : Nat} {e : String × X × X
 /-- the zero arm's `AuxIte` (as `FullLpSzX` takes it) -/
 theorem lpCtx_iteZ {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
-    AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (Sh.nt :: ps.tail).reverse z := by
+    AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi)).reverse z := by
   obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
   obtain ⟨n, ty, v⟩ := e
   have hsr := Gen.RenProg.emitXs_sig_res_ren hsrc

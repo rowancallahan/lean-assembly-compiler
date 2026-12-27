@@ -70,7 +70,7 @@ theorem iteN_ne_defStr {r : String} (hr : r ∈ iteRootL) {x s : String} {n : Na
 /-- the def's own group: `.pd` or `.lp` (whose `sAux` comes from `A1`) -/
 def IsMain (d : Name) (A1 : List Thm) (r : RK) : Prop :=
   (∃ ps res b h, r = .pd ps res b d (d.str "eq") h) ∨
-  (∃ nS rest res z s iz isu h, trName nS = d ∧ r = .lp nS rest res z s iz isu (A1.reverse.filterMap thmRK) h)
+  (∃ nS rest res z s iz isu h, trName nS = d ∧ r = .lp nS cj rest res z s iz isu (A1.reverse.filterMap thmRK) h)
 
 /-- **the records of def `e`**: `ite` groups and aux records from its aux equations `A0 ++ A1` (distinct aux names,
 all at `trName e.1`), aux records from `A0` only, and one main group -/
@@ -220,7 +220,7 @@ theorem rec_names {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : Stri
       · exact .inr (.inl rfl)
     · simp only [RK.toG, gNames, List.map_cons, List.map_append, List.map_nil, List.mem_cons, List.mem_append,
         List.not_mem_nil, or_false, Ent.name] at hn
-      have hm : IsMain (trName e.1) (cA1 sig kf e) (.lp nS rest res z s iz isu ((cA1 sig kf e).reverse.filterMap thmRK) h) :=
+      have hm : IsMain (trName e.1) (cA1 sig kf e) (.lp nS cj rest res z s iz isu ((cA1 sig kf e).reverse.filterMap thmRK) h) :=
         .inr ⟨nS, rest, res, z, s, iz, isu, h, hd, rfl⟩
       rcases hn with rfl | hn | rfl | rfl
       · exact .inr (.inr ⟨hm, .inl hd⟩)

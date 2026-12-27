@@ -1,7 +1,8 @@
 /- Bridge.Close.LoopTemp (CLOSE-B-LOOPS): **`SuccTyped` from CLOSE-B's record fold, run in a temp model.**
 
 `Loop.SuccTyped` asks that the succ minor's body of a fuel loop be typed at every `ih`. Here it is derived:
-for each `ih`, the loop name is added as a constant valued by `λ _ ∈ ⟦Nat⟧. ih` (`val_step`; NOT its δ-value), the
+for each `ih`, the loop name is added as a constant valued by `ih` with one more argument (the counter) that it ignores
+(`ins_exists`, `val_step`; NOT its δ-value), the
 aux records of the succ body are added by `rec_fold` / `kind_step` (they are typed against the loop's HEAD only, so
 they do not care), `succ_body` types the body there, and `den_restrict` + `den_back` bring its value back.
 
@@ -76,16 +77,16 @@ theorem mem_recDs {x : Declaration} : ∀ {L : List (List Ent)} {ds : Array Decl
 /-- **`SuccTyped` from the fold.** `Ls`: the record kinds of the succ body's aux defs, deps first; `tabF`: a table
 holding the loop's head and theirs (CLOSE-B's table at the loop's position). -/
 theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (Expr × Expr)} (tabF : Tab)
-    {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String} {rest : List Sh} {res : Sh} {s : X}
+    {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {s : X}
     (v : Expr) (hint : ReducibilityHint) (Ls : List RK)
     (hb : Base eqs M) (hst : Stores ds env) (hthms : DeqOk ds tabF eqs)
     (htab : TabOk M (tabOff tabF fun m => m == trName nS || (recNames (Ls.map RK.toG)).contains m))
     (hhN : ∀ h, tabF (trName nS) = some h →
-      h.ps = [] ∧ piV h.Ts h.B = piV ((Sh.nt :: rest).map trS) (trS res) ∧ headSc h = true)
+      h.ps = [] ∧ piV h.Ts h.B = piV ((mv cj (Sh.nt :: rest)).map trS) (trS res) ∧ headSc h = true)
     (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
-    (hwT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
-    (heT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
-    (hlT : letFree (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (hwT : EngineLam.wfk 0 (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true)
+    (heT : ecl (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true)
+    (hlT : letFree (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true)
     (hnoC : ∀ p ∈ eqs, noC (trName nS) p.1 = true)
     (hfr : ∀ m ∈ recNames (Ls.map RK.toG), env.find? m = none)
     (hnd : (trName nS :: recNames (Ls.map RK.toG)).Nodup)
@@ -96,28 +97,29 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
     (hall : ∀ x xs, (x :: xs) <:+ Ls →
       kindB (tabB tabF ((x :: xs).map RK.toG)) eqs K sig kf (Ls.map RK.toG) x = true)
     (hPr : tabF (nm "Prod") = some GenIte.prodHead)
-    (hoks : nok sig kf K tabF eqs (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s = true)
-    (htys : tyOk tabF eqs ((.nt :: (Sh.nt :: rest).reverse).map trS) K (N (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s)
+    (hoks : nok sig kf K tabF eqs (trName nS) isu (.nt :: (mv cj (Sh.nt :: rest)).reverse) s = true)
+    (htys : tyOk tabF eqs ((.nt :: (mv cj (Sh.nt :: rest)).reverse).map trS) K (N (trName nS) isu (.nt :: (mv cj (Sh.nt :: rest)).reverse) s)
       (trS res) = true)
-    (haux : ∀ p ∈ auxRecs sig kf (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s,
+    (haux : ∀ p ∈ auxRecs sig kf (trName nS) isu (.nt :: (mv cj (Sh.nt :: rest)).reverse) s,
       (∃ h, tabF p.1 = some h ∧ h.ps = []) ∧ ∃ g ∈ Ls.map RK.toG, p ∈ defsOf g)
-    (hws : EngineLam.wfk (rest.length + 1) (tr s) = true)
-    (hnoN : noC (trName nS) (tr (sRemap nS rest.length s)) = true)
-    (hnoR : noCs (fun m => (recNames (Ls.map RK.toG)).contains m) (tr (sRemap nS rest.length s)) = true) :
-    SuccTyped M nS rest res s := by
-  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) (isu := isu) hws (fun φ NV P RV ih hN hPi hR hih => ?_)
+    (hcl : ∀ (φ : LevelParam → Nat), ∀ T ∈ rest.map trS, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A)
+    (hcj : cj ≤ rest.length) (hws : EngineLam.wfk (rest.length + 2) (tr s) = true)
+    (hms : Gen.NoFuel.mentions (rest.length - cj + 1) s = false)
+    (hnoN : noC (trName nS) (tr (sRemap nS cj rest.length s)) = true)
+    (hnoR : noCs (fun m => (recNames (Ls.map RK.toG)).contains m) (tr (sRemap nS cj rest.length s)) = true) :
+    SuccTyped M nS cj rest res s := by
+  refine succTyped_of_temp (sig := sig) (kf := kf) (K := K) (isu := isu) hcj hws hms (fun φ NV P RV ih hN hPi hR hih => ?_)
   let R := Ls.map RK.toG
-  let T := piV ((Sh.nt :: rest).map trS) (trS res)
+  let T := piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)
   let ρ0 : BVarIdx → V := fun _ => empty
   obtain ⟨hk_notin, hndR⟩ := List.nodup_cons.mp hnd
-  -- the loop name, valued by `λ _. ih`
-  have hXm : lamR 1 NV (fun _ => ih) ∈ˢ piR 1 NV (fun _ => P) := lamR_mem (fun _ _ => hih)
-  have dT : Denotes M.cval env φ ρ0 T (piR 1 NV (fun _ => P)) := by
-    have := Denotes.pi (m := ⟨.never⟩) (hN ρ0) (B := fun _ => P) (fun x _ => hPi (push x ρ0))
-      (by rw [EngineLam.regime_never]; intro h; cases h)
-    rwa [EngineLam.regime_never] at this
+  -- the loop name, valued by `ih` with one more argument that it ignores
+  obtain ⟨PF, F, dPF, hXm, hFi⟩ := ins_exists hR hN cj (rest.map trS) P ih (by simpa using hcj) (hcl φ) hPi hih
+  have dT : Denotes M.cval env φ ρ0 T PF := by
+    show Denotes M.cval env φ ρ0 (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) PF
+    rw [← mv_map]; exact dPF ρ0
   obtain ⟨M1, hP1, hnat1, htab1, heqs1, hcv1, htr1, hk1, hback1⟩ := val_step hb.hP hb.hnat htab hb.heqs (trName nS)
-    T v hint hfn hnF hnE hwT heT hnoC (lamR 1 NV (fun _ => ih)) ⟨_, den_phi hb.hP dT heT, hXm⟩
+    T v hint hfn hnF hnE hwT heT hnoC F ⟨_, den_phi hb.hP dT heT, hXm⟩
   have hst1 : Stores (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint)) (ext env (.defnInfo ⟨trName nS, [], T⟩ v hint)) :=
     stores_ext hst (c := .defnInfo ⟨trName nS, [], T⟩ v hint) hfn (pd := .defnDecl ⟨trName nS, [], T⟩ v hint)
       (fun cv hcv => by
@@ -181,7 +183,7 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
   obtain ⟨cC', hfC', -, hlC'⟩ := hb'.fC
   obtain ⟨NV', Z0, SU, hN'⟩ := natSem hb'.hP hb'.hnat
   obtain rfl := Denotes_functional ((hN' φ).dN ρ0) (htr' φ ρ0 _ _ (htr1 φ ρ0 _ _ (hN ρ0)))
-  have hadel : ADel M' sig kf (trName nS) isu (.nt :: (Sh.nt :: rest).reverse) s := by
+  have hadel : ADel M' sig kf (trName nS) isu (.nt :: (mv cj (Sh.nt :: rest)).reverse) s := by
     intro p hp
     obtain ⟨⟨h, ht, hps⟩, g, hg, hpg⟩ := haux p hp
     have hs := htab' _ _ ht
@@ -203,9 +205,9 @@ theorem succTyped_fold {M : Model V env} {ds : Array Declaration} {eqs : List (E
       | true => rw [hfr1 _ (by simpa using hc)] at h3; cases h3
   have hthms' : DeqOk (recDs (ds.push (.defnDecl ⟨trName nS, [], T⟩ v hint)) R) tabF eqs := fun t ht =>
     ⟨(hthms t ht).1.imp fun w hw => mem_recDs (Array.mem_push_of_mem _ hw), (hthms t ht).2⟩
-  refine ⟨_, M', tabF, eqs, cC', lamR 1 NV' (fun _ => ih), Z0, SU, _, hb'.hP, hb'.hnat, htab', hb'.heqs, hst', hthms',
+  refine ⟨_, M', tabF, eqs, cC', F, Z0, SU, _, hb'.hP, hb'.hnat, htab', hb'.heqs, hst', hthms',
     hPr, hfC', hlC', hoks, hadel, htys, hN' φ, fun ρ => htr' φ ρ _ _ (htr1 φ ρ _ _ (hR ρ)),
-    fun ρ Yc hY => Denotes_functional hY (htr' φ ρ _ _ (hk1 φ ρ)), fun k hk => app_lamR_pos Nat.one_ne_zero hk,
+    fun ρ Yc hY => Denotes_functional hY (htr' φ ρ _ _ (hk1 φ ρ)), fun k hk => hFi k hk,
     fun xs hm => MemL.fwd (fun ρ e x h => htr' φ ρ e x (htr1 φ ρ e x h)) hm, fun ρ Y h => ?_⟩
   refine hback1 φ ρ _ _ hnoN (den_restrict (fun m => (recNames R).contains m)
     (fun m hm => find_extL_ne R _ (by simpa using hm)) (fun m hm => hsame' m (by simpa using hm))
@@ -217,19 +219,19 @@ section out
 variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
   (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
   {ds : Array Declaration} (acc : Stores ds env) (hthms : DeqOk ds tab eqs)
-  {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {rest : List Sh} {res : Sh} {z s : X}
+  {sig : String → Option (List Sh × Sh)} {kf K : Nat} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X}
   {ru : Name} {cR cC cn cZ cS : ConstantInfo}
 include hP hnat htab heqs acc hthms
 
 /-- **the loop def group** `[.d n T v hint]` -/
-theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz) (hint : ReducibilityHint)
+theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS cj rest res z s ru cR cC iz) (hint : ReducibilityHint)
     (hfn : env.find? (trName nS) = none) (hnF : trName nS ≠ falseName) (hnE : trName nS ≠ eqName)
-    (hw : EngineLam.wfk 0 (loopValX nS rest res z s) = true)
-    (hwT : EngineLam.wfk 0 (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
-    (he : ecl (loopValX nS rest res z s) = true) (heT : ecl (piV ((Sh.nt :: rest).map trS) (trS res)) = true)
+    (hw : EngineLam.wfk 0 (loopValX nS cj rest res z s) = true)
+    (hwT : EngineLam.wfk 0 (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true)
+    (he : ecl (loopValX nS cj rest res z s) = true) (heT : ecl (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true)
     (hnoC : ∀ p ∈ eqs, noC (trName nS) p.1 = true) :
     StepOut tab eqs M
-      [.d (trName nS) (piV ((Sh.nt :: rest).map trS) (trS res)) (loopValX nS rest res z s) hint] := by
+      [.d (trName nS) (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) (loopValX nS cj rest res z s) hint] := by
   obtain ⟨M1, h1, h2, h3, h4, h5, h6, -, h8⟩ :=
     loop_def_step hP hnat htab heqs acc hthms c hint hfn hnF hnE hw hwT he heT hnoC
   refine ⟨M1, h1, h2, h3, h4, fun m hm => h5 m ?_, h6, fun p hp => ?_⟩
@@ -238,14 +240,14 @@ theorem loop_def_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz)
     subst hp; exact h8
 
 /-- **the loop equations group** `[.t n.zero stmtZ pf, .t n.succ stmtS pf']` -/
-theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS rest res z s ru cR cC iz)
-    (q : LoopEq M tab eqs sig kf K nS rest res z s cn cZ cS iz isu) (zn sn : Name) (pfZ pfS : Expr)
+theorem loop_eqs_out (c : LoopCk M tab eqs sig kf K nS cj rest res z s ru cR cC iz)
+    (q : LoopEq M tab eqs sig kf K nS cj rest res z s cn cZ cS iz isu) (zn sn : Name) (pfZ pfS : Expr)
     (hfz : env.find? zn = none) (hfs : env.find? sn = none) (hzs : sn ≠ zn)
     (hzF : zn ≠ falseName) (hzE : zn ≠ eqName) (hsF : sn ≠ falseName) (hsE : sn ≠ eqName)
-    (hwZ : EngineLam.wfk 0 (stmtZ nS rest res z iz) = true) (hwS : EngineLam.wfk 0 (stmtS nS rest res s isu) = true)
-    (heZ : ecl (stmtZ nS rest res z iz) = true) (heS : ecl (stmtS nS rest res s isu) = true)
+    (hwZ : EngineLam.wfk 0 (stmtZ nS cj rest res z iz) = true) (hwS : EngineLam.wfk 0 (stmtS nS cj rest res s isu) = true)
+    (heZ : ecl (stmtZ nS cj rest res z iz) = true) (heS : ecl (stmtS nS cj rest res s isu) = true)
     (hnoC : ∀ p ∈ eqs, noC zn p.1 = true ∧ noC sn p.1 = true) :
-    StepOut tab eqs M [.t zn (stmtZ nS rest res z iz) pfZ, .t sn (stmtS nS rest res s isu) pfS] := by
+    StepOut tab eqs M [.t zn (stmtZ nS cj rest res z iz) pfZ, .t sn (stmtS nS cj rest res s isu) pfS] := by
   obtain ⟨M2, h1, h2, h3, h4, h5, h6⟩ :=
     loop_eqs_step hP hnat htab heqs acc hthms c q zn sn hfz hfs hzs hzF hzE hsF hsE hwZ hwS heZ heS hnoC
   refine ⟨M2, h1, h2, h3, h4, fun m hm => ?_, h6, fun p hp => by simp [defsOf] at hp⟩

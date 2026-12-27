@@ -19,7 +19,7 @@ theorem lpParts_ctx2 {o : List (String × X × X)} {kf : Nat} {e : String × X �
     (hkS : ∃ K0, ∀ K, K0 ≤ K → ∀ x ∈ lpSAux o kf e ps ls Mo fi z T0 s,
       kindB (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) x = true) :
     ∃ K0, ∀ K, K0 ≤ K → LpParts (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) :=
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) :=
   lpParts_ctx hc hself haz has (lpCtx_dd hc).1 (lpCtx_dd hc).2 (lpCtx_ite hc)
     (lpCtx_hauxZ hc (lpCtx_iteZ hc)) (lpCtx_hz hc) hkS (lpCtx_hdBs hc)
 
