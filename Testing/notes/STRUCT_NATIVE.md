@@ -222,7 +222,16 @@ So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
 | `TypWf.lean` | an invariant of the rules: no argument list directly in another one, a condition expects a plain type |
 | `TypOper.lean` | `t226`, `t228_ok`: every step after an operand |
 | `TypLoop.lean` | `t230_ok`: **the loop is `expr`, or it rejects** |
+| `TypBody.lean` | `t239_ok`: a body with its parameters |
+| `TypDecl.lean` | names, groups of parameters, arrows, patterns: `t234` to `t238` |
+| `TypClause.lean` | `t241_ok`: a clause of a fuel loop |
+| `TypTmpl.lean` | the templates of a new structure (`t243`, `t247` to `t250`) against `mkS` |
+| `TypFlds.lean` | `t246_ok`: the fields of a declaration |
+| `TypTab.lean` | a new structure or def in the tables; `t252_ok` |
+| `TypTop.lean` | `t253_ok`: **the declarations are `top`, or nothing is written** |
 
-Still to do: the declarations (`t234` to `t253`), the templates of a new structure, the stage.
+Still to do: the stage itself (`t254`, `t256`, `t257`, `t255` against `tyDs`).
+Open there: `t255` checks the size of its output only at the end, and a size is taken modulo 2^64. So the proof needs a bound on the output of the rules (planned: a potential argument on `expr`; a field's value costs at most the template's length times the name's).
+And the text with the 0 in front must be shorter than 2^24, which `t255` does not check for an input of exactly 2^24 - 1 words.
 `StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
 One assumption: every word of the text is a byte, and the first is 0 (`Txt`). The 0 is written by the stage itself; the bytes must be shown from the lexer's output through the stages between, or checked in the stage. It must not reach a top-level theorem.

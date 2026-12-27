@@ -4,8 +4,10 @@ namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
-/-- the last word is 0: rejected -/
-def Bad (u : Buf) : Prop := ∃ v, u = v ++ [0]
+/-- the last word is 0: rejected (and the buffer is shorter than `B`, so that its size is one) -/
+def BadB (B : Nat) (u : Buf) : Prop := (∃ v, u = v ++ [0]) ∧ u.length < B
+abbrev Bad (u : Buf) : Prop := BadB (2 ^ 56) u
+theorem bad_push {B : Nat} {u : Buf} (h : u.length + 1 < B) : BadB B (bpush u 0) := ⟨⟨u, rfl⟩, by simp [bpush]; omega⟩
 /-- the step of the loop -/
 def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let r := bsize u - 10
@@ -33,12 +35,12 @@ theorem bad_last {v : W} (h : 10 ≤ (v ++ [0]).length) (hu : (v ++ [(0 : UInt64
     rw [toU] <;> rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, e]; simp; omega), e] <;> simp <;> omega
   rw [BufL.bget_eq_getD, this]; simp
 /-- a rejected state stays one -/
-theorem t230_bad (n : Nat) (u o : Buf) (h : Bad u) (h10 : 10 ≤ u.length) (hu : u.length < 33554432) : Bad (t230 n t u o).1 := by
+theorem t230_bad {B : Nat} (n : Nat) (u o : Buf) (h : ∃ v, u = v ++ [0]) (h10 : 10 ≤ u.length) (hu : u.length < 33554432) (hB : u.length + 1 < B) : BadB B (t230 n t u o).1 := by
   cases n with
-  | zero => exact ⟨u, rfl⟩
+  | zero => exact bad_push hB
   | succ n =>
     obtain ⟨v, rfl⟩ := h
-    rw [t230_eq, bad_last h10 hu]; exact ⟨_, rfl⟩
+    rw [t230_eq, bad_last h10 hu]; exact bad_push hB
 
 /-! ### the rules -/
 theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k = 0 ∨ k = 18 ∨ k = 1 ∨ k = STR) : oper ss s k r = none := by
@@ -98,11 +100,11 @@ theorem t217_end (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss 
 
 /-- **the loop**: it rejects, or it does what `expr` does -/
 def LoopOk (t : Buf) (ss : List S) (ds : List D) (u : Buf) (o : W) (i : UInt64) (res : Option (W × W)) (p : Buf × Buf) : Prop :=
-  Bad p.1 ∨ ∃ w ext v j, res = some (w, t.drop j.toNat) ∧ p.2 = o ++ w ∧ p.1 = u ++ ext ∧ p.1 = v ++ [j] ∧ p.1.length < 33553000 ∧ i.toNat ≤ j.toNat ∧ j.toNat ≤ t.length
+  Bad p.1 ∨ ∃ w ext v j, res = some (w, t.drop j.toNat) ∧ p.2 = o ++ w ∧ p.1 = u ++ ext ∧ p.1 = v ++ [j] ∧ p.1.length ≤ 16777226 ∧ i.toNat ≤ j.toNat ∧ j.toNat ≤ t.length
 
 theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UInt64) (f : Nat), World t ss P u → Rep t ss P ds u s i → Wf s → u.length < 33553000 →
     i.toNat ≤ t.length → t.length - i.toNat < f → LoopOk t ss ds u o i (expr ss ds f s (t.drop i.toNat)) (t230 n t u o)
-  | 0, u, o, _, _, _, _, _, _, _, _, _ => .inl ⟨u, rfl⟩
+  | 0, u, o, _, _, _, _, _, _, hu, _, _ => .inl (bad_push (by omega))
   | n + 1, u, o, s, i, f, Wd, R, hw, hu, hi, hf => by
     have L := ht.1
     obtain ⟨h10, r, cu, hr, H, hc, A8⟩ := R
@@ -117,9 +119,9 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       rw [BufL.bget_eq_getD, rr 9 (by decide)]; exact A8.get 1 (by simp)
     rw [t230_eq]; simp only [er, r8, r9, beq_iff_eq]
     by_cases i0 : i = 0
-    · simp only [i0, ite_true]; exact .inl ⟨u, rfl⟩
+    · simp only [i0, ite_true]; exact .inl (bad_push (by omega))
     by_cases big : 16777216 < r
-    · simp only [big, i0, ite_false, ite_true]; exact .inl ⟨u, rfl⟩
+    · simp only [big, i0, ite_false, ite_true]; exact .inl (bad_push (by omega))
     simp only [i0, big, ite_false, show ¬ ((0 : Nat) = 1) by decide]
     have small : u.length ≤ 16777226 := by
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
@@ -134,7 +136,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       intro p res f' hf' St wf
       have bad : Rej u p.1 → LoopOk t ss ds u o i (res.bind fun (w, s', r) => (expr ss ds f' s' r).map fun (o, r') => (w ++ o, r')) (t230 n t p.1 p.2) := by
         rintro ⟨⟨w, h1, h2⟩, h3⟩
-        exact .inl (t230_bad n _ _ h3 (by rw [h1]; simp; omega) (by rw [h1]; simp; omega))
+        exact .inl (t230_bad n _ _ h3 (by rw [h1]; simp; omega) (by rw [h1]; simp; omega) (by rw [h1]; simp; omega))
       cases res with
       | none => exact bad St
       | some q =>
@@ -291,7 +293,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           have yn : y = [] := by
             have := congrArg List.length h1; simp at this
             exact List.eq_nil_of_length_eq_zero (by omega)
-          refine .inr ⟨[], [], x ++ [cu], i, ?_, by simp, by simp, by rw [yn] at h1; simp only [h1]; simp, hu, Nat.le_refl _, hi⟩
+          refine .inr ⟨[], [], x ++ [cu], i, ?_, by simp, by simp, by rw [yn] at h1; simp only [h1]; simp, small, Nat.le_refl _, hi⟩
           obtain ⟨k, e, m, l⟩ := fr
           simp only at hb; subst hb
           have C := close_id ne; rw [es] at C
@@ -344,6 +346,6 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         · have : ¬ a = cu := fun h => ec (ac.1 h).symm
           simp only [this, ite_false]
           obtain ⟨⟨w', g1, g2⟩, g3⟩ := t210_sh u r' h' ex' cu
-          exact .inl (t230_bad n _ _ g3 (by rw [g1]; simp; omega) (by rw [g1]; simp; omega))
+          exact .inl (t230_bad n _ _ g3 (by rw [g1]; simp; omega) (by rw [g1]; simp; omega) (by rw [g1]; simp; omega))
       | _ => exact absurd rfl ne
 end TypSound
