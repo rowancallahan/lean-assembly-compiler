@@ -5,7 +5,8 @@
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
 #                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
-#                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
+#                Main/: `lake build Nano.Expr.NoCapIff Nano.Expr.AcceptP`, `#print axioms` of ExprSpec.noCap_iff, emitXs_of_accept (every
+#                program the compiler accepts has a term), emitXs_of_compile = the 3 standard axioms
 #                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
 #                here only with ARM=1
 #                RISC-V (ROOT=1, needs ../deps/sail-riscv-lean-435): root `lake build JointCloseRV`, the headline
@@ -106,12 +107,12 @@ s_joint() {
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
   echo "Joint + JointLean + CleanStop build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
-s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
-  ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
-  printf 'import Nano.Expr.NoCapIff\n#print axioms ExprSpec.noCap_iff\n' > "$W/AxN.lean"
-  ( cd Main && lake env lean "$W/AxN.lean" ) | tr -d '\n' | tee "$W/axn.txt"; echo
-  grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axn.txt"
-  echo "ExprSpec.noCap_iff builds; axioms $STD"
+s_nocap() {  # noCap_iff (NoCap ↔ NoCap'), emitXs_of_accept (Testing/notes/ACCEPT.md): nothing imports them yet, so build them explicitly
+  ( cd Main && lake build Nano.Expr.NoCapIff Nano.Expr.AcceptP > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
+  { echo "import Nano.Expr.NoCapIff"; echo "import Nano.Expr.AcceptP"; for t in noCap_iff emitXs_of_accept emitXs_of_compile; do echo "#print axioms ExprSpec.$t"; done; } > "$W/AxN.lean"
+  ( cd Main && lake env lean "$W/AxN.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c | tee "$W/axn.txt"
+  [ "$(wc -l < "$W/axn.txt")" = 1 ] && grep -q " 3 depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axn.txt"
+  echo "ExprSpec.noCap_iff, emitXs_of_accept, emitXs_of_compile build; axioms $STD"
 }
 s_leanchecker() {  # two independent single-core replays, side by side
   ( cd Main && lake env leanchecker --fresh Joint ) & local ck=$!
