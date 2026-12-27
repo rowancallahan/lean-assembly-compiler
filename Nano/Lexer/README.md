@@ -48,7 +48,7 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
 | ascription (keep_round1_ascribe) | t132–t139 | 74–77 |
-| types (structures; `t255`, Typ.lean, not in the compiler yet) | t160– (used: t200–t260) | 78–89 (used: 82–88) |
+| types (structures; `t255`, Typ.lean, not in the compiler yet) | t160– (used: t200–t262) | 78–89 (used: 82–88) |
 | free | t105–t111 | 56–59, 67–70 |
 | next free | t140–t159 | – (90–99: lexer-internal kinds) |
 

@@ -23,7 +23,8 @@ def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
         else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) c (if a == c then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o
 theorem t230_eq (n : Nat) (t u o : Buf) : t230 (n + 1) t u o =
-    if (if bget u (bsize u - 10 + 9) == 0 then 1 else if 16777216 < bsize u - 10 then 1 else 0) == 1 then (bpush u 0, o)
+    if bget u (bsize u - 10 + 9) == 0 then (bpush u 0, o)
+    else if 16777216 < bsize u - 10 then (bpush u 0, o)
     else if (if bget u (bsize u - 10 + 8) == 0 then 0 else if t225 (bget t (bget u (bsize u - 10 + 9))) == 1 then 0
       else if bget u (bsize u - 10 + 1) == 1 then t229 t (bget u (bsize u - 10 + 9)) (bget t (bget u (bsize u - 10 + 9))) else 0) == 1 then (u, o)
     else t230 n t (stepC t u o).1 (stepC t u o).2 := rfl
@@ -122,7 +123,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
     · simp only [i0, ite_true]; exact .inl (bad_push (by omega))
     by_cases big : 16777216 < r
     · simp only [big, i0, ite_false, ite_true]; exact .inl (bad_push (by omega))
-    simp only [i0, big, ite_false, show ¬ ((0 : Nat) = 1) by decide]
+    simp only [i0, big, ite_false]
     have small : u.length ≤ 16777226 := by
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega

@@ -293,7 +293,8 @@ def t230 : Nat → Buf → Buf → Buf → Buf × Buf
     let a := bget u (r + 2);
     let c := bget u (r + 8);
     let s := bget u r;
-    if (if i == 0 then 1 else if 16777216 < r then 1 else 0) == 1 then (bpush u 0, o)
+    if i == 0 then (bpush u 0, o)
+    else if 16777216 < r then (bpush u 0, o)
     else if (if c == 0 then 0 else if t225 q == 1 then 0 else if y == 1 then t229 t i q else 0) == 1 then (u, o)
     else
       let (u1, o1) := if c == 0 then t224 t u r i (t0 t i) o
@@ -437,6 +438,32 @@ def t252 (t : Buf) (h x a b : UInt64) (u : Buf) : Buf :=
   let r := bsize u3;
   t205 (t205 (bpush (bpush u3 h) x) 2 r a b) b p q r
 
+-- the fuel loop at i, `j` after its name: the rows (the last word: the position after it, 0: reject), the text, the new h
+def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=
+  let a := bsize u;
+  let (r, z) := t237 16777216 t h (j + 3) (bpush (bpush u 0) 10) (t6 16777216 t i (j + 3) o);
+  let (u1, o1) := z;
+  let b := bsize u1 - 2;
+  let v := bget u1 (b + 1);
+  let (u2, o2) := t241 t h r 0 (a + 2) b v u1 o1;
+  let d := bsize u2;
+  let r2 := bget u2 (d - 1);
+  let (u3, o3) := t241 t d r2 1 (a + 2) b v (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2;
+  (u3, o3, d)
+
+-- any other def at i: the rows, the text, the new h, the position after it (0: reject)
+def t262 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 × UInt64 :=
+  let a := bsize u;
+  let (r, z) := t236 16777216 t h j u (t6 16777216 t i j o);
+  let (u1, o1) := z;
+  let b := bsize u1;
+  let (s, v) := t232 t u1 h (r + 1);
+  let o3 := bpush (t233 t u1 (r + 1) s v (bpush o1 8)) 9;
+  let (u2, o2) := t239 16777216 t h a b v (if bget t r == 8 then (if bget t s == 9 then s + 1 else 0) else 0) u1 o3;
+  let d := bsize u2;
+  let r2 := bget u2 (d - 1);
+  (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b, o2, d, r2)
+
 -- the declarations from i on (0: reject)
 def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
   | 0, t, h, i, u, o => bnew
@@ -456,25 +483,14 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0) u2 o
       else if q == 1 then
         if (if bget t j == 8 then (if bget t (j + 1) == 35 then bget t (j + 2) else 0) else 0) == 17 then
-          let (r, z) := t237 16777216 t h (j + 3) (bpush (bpush u 0) 10) (t6 16777216 t i (j + 3) o);
-          let (u1, o1) := z;
-          let b := bsize u1 - 2;
-          let v := bget u1 (b + 1);
-          let (u2, o2) := t241 t h r 0 (a + 2) b v u1 o1;
-          let d := bsize u2;
-          let r2 := bget u2 (d - 1);
-          let (u3, o3) := t241 t d r2 1 (a + 2) b v (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2;
-          t253 n t d (bget u3 (bsize u3 - 1)) u3 o3
+          let (u1, z) := t261 t h i j u o;
+          let (o1, d) := z;
+          t253 n t d (bget u1 (bsize u1 - 1)) u1 o1
         else
-          let (r, z) := t236 16777216 t h j u (t6 16777216 t i j o);
-          let (u1, o1) := z;
-          let b := bsize u1;
-          let (s, v) := t232 t u1 h (r + 1);
-          let o3 := bpush (t233 t u1 (r + 1) s v (bpush o1 8)) 9;
-          let (u2, o2) := t239 16777216 t h a b v (if bget t r == 8 then (if bget t s == 9 then s + 1 else 0) else 0) u1 o3;
-          let d := bsize u2;
-          let r2 := bget u2 (d - 1);
-          t253 n t d r2 (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2
+          let (u1, z) := t262 t h i j u o;
+          let (o1, y) := z;
+          let (d, r) := y;
+          t253 n t d r u1 o1
       else bnew
     else o
 

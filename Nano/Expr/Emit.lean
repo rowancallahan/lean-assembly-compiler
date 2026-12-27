@@ -7,7 +7,8 @@ Shapes: 0 none, 1 UInt64, 2 Buf, 3 List UInt8, 4 Nat, k ≥ 5 a pair (h[1 + 3(k-
 Parameter codes: 2 * shape + 1 for the input. Work items (4 words): 1 phrase, 2 type, 3 node (p, exp, depth),
 4 bvar, 5 nat literal, 6 node with leading unused `have`s dropped, 7 identifier at a token position. -/
 import Nano.Lexer.Lex2
-import Nano.Lexer.Dsg
+import Nano.Lexer.Lay
+import Nano.Lexer.Typ
 import Nano.Parser.Par1
 import Nano.Parser.NumC
 import Nano.Expr.EmitStr
