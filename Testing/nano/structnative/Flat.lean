@@ -12,7 +12,8 @@ def rules (x : List UInt8) : Except String (List UInt64) := do
   if !LaySpec.layOk x then throw "layout"
   let ts ← if LexSpec.bal t0 then pure t0 else match LexSpec.lexS x.length (x.length + (LaySpec.sites x).length + 2) (LaySpec.sites x) x with
     | some t => pure t | none => throw "sites"
-  let some a := DsSpec.dsN ts | throw "desugar"
+  let some a := PropSpec.props ts | throw "spellings"
+  let some a := DsSpec.dsN a | throw "desugar"
   let some a := AscSpec.dsA a | throw "typedlet"
   let some a := NameSpec.keep a | throw "defnames"
   let some o := TypSpec.tyDs a | throw "types"

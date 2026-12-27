@@ -27,6 +27,7 @@ theorem all_parts {α : Type} {l : List α} {f : α → Bool}
   all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (all_part h6 (all_part h7 (h8))))))))
 
 /-- **C's numerals mean what Lean's mean** (NumSpec, on its AST) -/
-theorem num_ok : NumSpec.numOkP PC.all = true := all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6 num_7 num_8
+theorem num_ok : NumSpec.numOkP PC.all = true := by
+  rw [NumSpec.numOkP, all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6 num_7 num_8]; decide +kernel
 
 end Cert

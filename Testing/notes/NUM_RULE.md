@@ -12,6 +12,7 @@ Lean decides late whether a plain number is a `Nat` or a `UInt64`; nano always c
 3. Everywhere else it is a `Nat`, at once: after `let k := 3`, `k` is a `Nat` for good.
 4. `Nat` and `UInt64` never mix. No arithmetic on `Nat`, no `Nat` in a tuple.
 5. A block (`let`, `match`) is accepted only where its type is known from outside.
+6. `let v : UInt64 := match E with …` is refused if E contains an operator with a plain number as an operand (`b + 1`), or an `if` with one as a branch. Write `let s : UInt64 := E` first.
 
 An `if` whose type is not known may have one plain-number branch. If that is the `then` branch, the `else` branch must not contain a shift, `let` or `match`.
 The rule about the type of `[]` (`nilOk`) stays.
@@ -105,3 +106,30 @@ The list is `Testing/nano/v2self/numrule/refused.txt`, made by `refused.py`. The
 ## After a Lean update
 
 Testing/notes/LEAN_UPDATE.md.
+
+## For authors of new syntax
+
+Whoever adds syntax adds a row to `Testing/nano/v2self/numrule/grid.py` (scrutinee x form x place x use) and runs it: a new operator or comparison in S and U, a new block or binding in M and P.
+Reason: the written type on a `let` came after the random tests were made. None of them put a `match` in such a let, and a wrong accept went through (rule 6).
+
+## Rule 6: how it was found, and why rule 5 cannot be relaxed
+
+    let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b
+
+Lean rejects this ("typeclass instance problem is stuck"): it postpones the match until the 1 has its type and meets `1 < v` while v's value is open. The compiler accepted it; no wrong
+value was seen. The random test for the `Nat` prototype found it. `openP` refuses the let itself, whatever follows, so new comparisons need no change. It is a check of its own beside the types
+(`C.u127`, proof `NumOpen.lean`); only programs with a typed let are looked at.
+
+| test | before | with rule 6 |
+|---|--:|--:|
+| `grid.py`, 56,644 programs: wrong accepts | 2,160 | 0 |
+| `blk.py`, seed 4, 6,000 programs: accepted | 1,658 | 1,382 |
+| 3,252 fixed texts: accepted ones lost | | 0 |
+
+**Do not try to accept untyped blocks** such as `let u := (match a with | 0 => b | _ => c); u + 1`, although everything in them is a `UInt64`. It was tried and given up. The idea was: a block counts as
+`UInt64` if its scrutinees and results are certain by themselves. After three repairs `blk.py` still found 46 wrong accepts in 6,000 programs. The reason is this one:
+
+    let v := (match b with | 1 => a | _ => b); let (p, q) := (b, a); if v < 5 then a else b
+
+Lean rejects it, and accepts it without the unrelated `let (p, q)`. Whether v is a `UInt64` depends on Lean's order of work in the text around the block, so no test of the block alone can decide it.
+At most 14 of 120 programs of fuzz_syntax and 12 of the 3,252 fixed texts were to be won.

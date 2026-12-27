@@ -265,7 +265,8 @@ theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠
   obtain ⟨d, -, hd⟩ := Option.bind_eq_some_iff.1 hb
   obtain ⟨b', -, hb'⟩ := Option.bind_eq_some_iff.1 hd
   obtain ⟨p, -, hp⟩ := Option.bind_eq_some_iff.1 hb'
-  obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 (by unfold dsQ at hp; exact hp)
+  obtain ⟨p', -, hp'⟩ := Option.bind_eq_some_iff.1 hp
+  obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 (by unfold dsQ at hp'; exact hp')
   obtain ⟨c', -, hc'⟩ := Option.bind_eq_some_iff.1 hc
   have l30 := ds0_len hc'
   have hs := t58_sound _ (by omega) h38

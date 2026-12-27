@@ -38,7 +38,7 @@ as05 rej acc
 as06 acc acc
 as07 rej acc
 as08 rej rej
-as09 acc acc
+as09 rej acc
 as10 rej acc
 as11 acc acc
 as12 acc acc
@@ -462,7 +462,7 @@ d18 rej rej
 d19 rej rej
 d20 rej rej
 d21 acc acc
-d22 rej acc
+d22 acc acc
 d23 rej rej
 d24 acc acc
 e01 rej acc
@@ -837,7 +837,7 @@ wk02 acc acc
 wk03 rej rej
 wk04 rej rej
 wk05 rej rej
-wk06 rej acc
+wk06 acc acc
 wk07 rej rej
 wk08 rej rej
 wk09 rej rej
