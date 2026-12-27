@@ -34,6 +34,7 @@
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
+#                stages: stage/stages.py: every must-reject program is refused by the stage it was written for (stages.txt)
 #                regress: Testing/scripts/test_registry.py (every test script is in a step, or listed with a reason) and regress.sh: the
 #                regression scripts no other step runs; regress_slow (opt-in, FEAT=1): the long ones; Testing/notes/TEST_AUDIT.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
@@ -310,6 +311,10 @@ s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-r
   $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
   grep -q '^numrule: OK$' "$W/numrule.out"
 }
+s_stages() {  # every must-reject program is refused by the stage it was written for (Testing/notes/TEST_AUDIT.md, section 6)
+  local k=""; [ ! -d "$W/numrule/rule/.lake" ] || k="$W/numrule/rule/.lake"
+  python3 $V/stage/stages.py check "$W/stages" $k
+}
 s_regress() {  # the regression scripts no other step runs, about 80 s (Testing/notes/TEST_AUDIT.md); every test script must be in a step
   python3 Testing/scripts/test_registry.py
   Testing/scripts/regress.sh "$W/regress" "$W/gate/fp/B1" "$W/gate/na"
@@ -388,6 +393,7 @@ bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step numrule s_numrule
+step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j

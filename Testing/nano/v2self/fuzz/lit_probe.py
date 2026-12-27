@@ -13,7 +13,7 @@ CTX = []   # bodies of `g (a b : UInt64) : UInt64`, @ = the literal
 for op in [">", ">=", "<=", "!=", "<", "=="]:
     CTX += [c.replace("OP", op) for c in ["if @ OP 1 then 111 else 222", "if 1 OP @ then 111 else 222", "if @ OP b then 111 else 222", "if b OP @ then 111 else 222",
       "if @ OP 1 && b == 0 then 111 else 222", "if b == 0 && @ OP 1 then 111 else 222", "if b == 0 || @ OP 1 then 111 else 222", "if !(@ OP 1) then 111 else 222",
-      "if !(@ OP 1 && b == 0) || a < b then 111 else 222", "if (@ OP 1 || a > b) && b < 9 then 111 else 222", "if decide (@ OP 1) && b == 0 then 111 else 222",
+      "if !(@ OP 1 && b == 0) || a < b then 111 else 222", "if (@ OP 1 || a > b) && b < 9 then 111 else 222", "if (@ OP 1) && b == 0 then 111 else 222",
       "(if @ OP 1 then 5 else 6) + b", "let c := @; if c OP 1 && b == 0 then 111 else 222", "let c := @; if c OP b then 111 else 222"]]
 CTX += ["match @ with | 0 => 111 | _ => 222", "match @ with | 0 | 1 => 111 | _ => 222", "match @ with | x => x + b", "match @ with | x => if x > 0 then 111 else 222",
   "match @, b with | 0, _ => 111 | _, 0 => 5 | _, _ => 222", "match b, @ with | 0, _ => 111 | _, 0 => 5 | _, _ => 222",
