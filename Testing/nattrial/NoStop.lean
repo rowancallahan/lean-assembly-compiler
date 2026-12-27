@@ -195,23 +195,28 @@ theorem ite_any {T c d t e : X} {ls} {venv : List V} (h : ∀ q, PEvB P venv c q
   .ite' (fun hP h' => by cases h false hP _ h') fun hP h' => by cases h true hP _ h'
 
 /-- the test of an emitted `if`, from what is known of its operands -/
-theorem iteX_bad {r n cmp} {xa xb xt xe : X} {venv : List V} (h : Any P venv xa ∨ Any P venv xb) : Any P venv (iteX r n cmp xa xb xt xe) := by
-  unfold iteX; dsimp only
+theorem iteC_bad {r n cmp} {xa xb xt xe : X} {venv : List V} (h : Any P venv xa ∨ Any P venv xb) : Any P venv (iteC r n cmp xa xb xt xe) := by
+  unfold iteC; dsimp only
   split
   · refine ite_any fun q => .eq' (fun hP _ _ h1 h2 => ?_) fun hP _ _ h1 h2 => ?_ <;>
       (rcases h with h | h; exact (h.no hP h1).elim; exact (h.no hP h2).elim)
   · refine ite_any fun q => .lt' (fun hP _ _ h1 h2 => ?_) fun hP _ _ h1 h2 => ?_ <;>
       (rcases h with h | h; exact (h.no hP h1).elim; exact (h.no hP h2).elim)
 
-theorem iteX_arm {r n cmp x y} {xa xb xt xe : X} {venv : List V} (hx : Cap.Ev P venv xa (Cap.nv n x)) (hy : Cap.Ev P venv xb (Cap.nv n y))
-    (hc : CmpTab.CmpOk cmp) (h : Any P venv (if CmpTab.sem cmp x y then xt else xe)) : Any P venv (iteX r n cmp xa xb xt xe) := by
+theorem iteX_bad {r n cmp} {xa xb xt xe : X} {venv : List V} (h : Any P venv xa ∨ Any P venv xb) : Any P venv (iteX r n cmp xa xb xt xe) := by
+  unfold iteX; split
+  · exact iteC_bad h.symm
+  · exact iteC_bad h
+
+theorem iteC_arm {r n cmp x y} {xa xb xt xe : X} {venv : List V} (hx : Cap.Ev P venv xa (Cap.nv n x)) (hy : Cap.Ev P venv xb (Cap.nv n y))
+    (hc : cmp = 1 ∨ cmp = 2) (h : Any P venv (if CmpTab.sem cmp x y then xt else xe)) : Any P venv (iteC r n cmp xa xb xt xe) := by
   have arm {T c d : X} {q : Bool} {ls} (hq : PEvB P venv c q) (h : Any P venv (if q then xt else xe)) : Any P venv (apps (.c "ite" ls) [T, c, d, xt, xe]) := fun r => by
     cases q
     · exact .iteF hq (h r)
     · exact .iteT hq (h r)
   have h21 : ((2 : Nat) = 1) = False := by decide
   rcases hc with rfl | rfl <;> cases n <;> simp only [Cap.nv, Bool.false_eq_true, ↓reduceIte] at hx hy <;>
-    simp only [iteX, Bool.false_eq_true, h21, ↓reduceIte]
+    simp only [iteC, Bool.false_eq_true, h21, ↓reduceIte]
   · refine arm (.eq hx.pev hy.pev) ?_
     rwa [show (x == y) = CmpTab.sem 1 x y by by_cases h' : x = y <;> simp [CmpTab.sem, h']]
   · refine arm (.eqN hx.pev hy.pev) ?_
@@ -220,6 +225,14 @@ theorem iteX_arm {r n cmp x y} {xa xb xt xe : X} {venv : List V} (hx : Cap.Ev P 
     rwa [show decide (x < y) = CmpTab.sem 2 x y by simp [CmpTab.sem]]
   · refine arm (.ltN hx.pev hy.pev) ?_
     rwa [show decide (x.toNat < y.toNat) = CmpTab.sem 2 x y by simp [CmpTab.sem, UInt64.lt_iff_toNat_lt]]
+
+theorem iteX_arm {r n cmp x y} {xa xb xt xe : X} {venv : List V} (hx : Cap.Ev P venv xa (Cap.nv n x)) (hy : Cap.Ev P venv xb (Cap.nv n y))
+    (hc : CmpTab.CmpOk cmp) (h : Any P venv (if CmpTab.sem cmp x y then xt else xe)) : Any P venv (iteX r n cmp xa xb xt xe) := by
+  unfold iteX
+  rcases hc with rfl | rfl | rfl
+  · exact iteC_arm hx hy (.inl rfl) h
+  · exact iteC_arm hx hy (.inr rfl) h
+  · exact iteC_arm hy hx (.inr rfl) (by rwa [CmpTab.sem_2, ← CmpTab.sem_4])
 
 theorem ite_node {c a b t e} (H : Hyp P cx cxe res k Kont N) (ha : Node P cx cxe k Kont N a) (hb : Node P cx cxe k Kont N b)
     (ht : Node P cx cxe k Kont N t) (hel : Node P cx cxe k Kont N e) : Node P cx cxe k Kont N (.ite c a b t e) := by
