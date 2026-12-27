@@ -25,9 +25,22 @@ Hand-written Lean: 1,661 lines added, 667 removed. No target proof (Sail, DeepMi
 A group runs what the single pushes ran: `svLF_ld` proves that its semantics is the operand-by-operand one, so memory needs stay. A new kind of
 leaf word is one more constructor of `PushW.PW` and one case each in `pwB`, `pwJ`, `pwV`, `leafN`; a new prim needs nothing.
 
-@KERNEL@
+## 2. Speed
 
-@CHECKS@
+x86-64 kernel times on the final set: PENDING (measured when the machine is idle).
+
+ARM (the proved path: JArm on Gen's output; instruction counts under qemu, hardware times NOT measured), 28 kernels: step A −1.4 %, A and B −2.8 %
+(geometric mean); code −5.8 %. Best kadane −12 %, sieve −9 %. Worst: **fnv1a +10.0 %**, adler32 +5.3 %, crc32 +1.8 %: JArm turned Gen's old 17-instruction
+constant into one to four `movz` / `movk`; it does not know the new pieces, so a constant above 2047 now costs 3 to 11 instructions there.
+Teaching JArm's atom `li` (`e31`..`e34`) the new form would fix that: about 200 lines, and `LiBytes.lean` could go.
+Self-compile on ARM: PENDING.
+
+`wc` (x86-64, +11 to +15 % in phase 1) is code alignment: with 0 to 56 bytes of padding the same code varies by 15 to 17 %; the means are −3 % (A) and
+−5 % (A and B).
+
+## 3. Checks
+
+PENDING: the full gate is still running.
 
 ## 4. Considered and not built
 
