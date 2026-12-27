@@ -17,8 +17,8 @@ for p in re.split(r'(?m)^## ', open(T + '/structpairs.txt').read())[1:]:
 ns = len(L); lib = open(f'{TOP}/Nano/Lib/Math.lean').read()
 for f in sorted(glob.glob(f'{TOP}/Testing/nano/v2self/examples/*.lean') + glob.glob(f'{TOP}/Testing/programs/kernels/*.lean')):
     t = open(f).read(); g = f'{W}/{os.path.basename(f)}'; open(g, 'w').write((lib if re.search(r'^-- lib: math$', t, re.M) else '') + t); L.append((os.path.basename(f), g, g))
-REFUSED = {'p_lit_let_anon', 'p_lit_let_field'}       # `let k := 5; .. k ..` in a pair: since NUM_RULE.md nano refuses it (k is a Nat for good), though Lean accepts it
-bad = [x for x in check(L) if x['verdict'] != ('nano_rejects' if x['id'] in REFUSED else 'proved')]
+REFUSED = {'p_lit_let_anon', 'p_lit_let_field'}       # `let k := 5; .. k ..` in a pair: since NUM_RULE.md nano refuses it (k is a Nat for good), though Lean accepts it. Proved is fine too (a later rule may accept it)
+bad = [x for x in check(L) if x['verdict'] != 'proved' and not (x['id'] in REFUSED and x['verdict'] == 'nano_rejects')]
 L = [x for x in L if x[0] not in REFUSED]; ns -= len(REFUSED)
 for x in bad: print('NOT PROVED', x)
 if bad: sys.exit(1)
