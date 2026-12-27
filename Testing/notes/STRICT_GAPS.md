@@ -253,4 +253,33 @@ itself, which rejects every ascribed let of these probes (w03–w05 are Lean-val
 
 ## Checks (final tree)
 
-CHECKS_PLACEHOLDER
+Tree 3758a5e (wave1 c20cb51 merged; af27f20 adds probes and this note only).
+`ROOT=1 ROOT_JOBS=1 PROBES=full FEAT=1 Testing/scripts/main_checks.sh`: exit 0.
+
+| step | result |
+|---|---|
+| generated, spec, nocap | PASS (Spec/ matches FROZEN.sha256) |
+| joint | PASS 514 s (12 finals, standard 3 axioms) |
+| bridge | PASS 307 s |
+| close_e2e, prelude | PASS (16/16; 2892 constants) |
+| leanchecker | PASS 1188 s |
+| rv, rv_leanchecker | PASS 659 s (77 axioms as pinned), 614 s |
+| root | PASS 412 s (8 theorems, axioms as pinned; under the ~450 s mark) |
+| selfhost | PASS 129 s (RISC-V, ARM fixpoints) |
+| fuzz_lean | PASS 611 s (match_probe, lit_probe, cmp_probe, kw_probe 0 FAIL; kw_probe 2 narrow) |
+| fuzz_qemu, fuzz_j, varshift, mathlib, cleanstop | PASS |
+| fuzz_feat | PASS (1028 programs, rv + arm, 0 violations, 0 mismatches) |
+| leanc, terms | PASS (terms: 0 different, 0 programs Lean rejects) |
+| probes | PASS (408/525, 0 violations, 0 miscompiles) |
+| prelude_reexport, arm, x86, kernels, nk_lean | SKIP (tools / ARM=1 / X86=1 not available here) |
+
+Also: Testing/nano/v2self/native_x86/test_jx86.sh all PASS (x86 self-host source compiles and its fixpoint holds
+under nanorun); strictgaps/run.sh 526 probes, 0 violations. A from-scratch `lake build` of the root after
+regeneration takes 26–29 min here (all of Cert and SrcLink rebuild).
+
+Not run here: X86=1 and ARM=1. Files of this branch in the ARM / x86 closure: Nano/Parser/NumSpec, NumC, NumPEv,
+NumPNil, NumPDef, NumPClass, NumSound; Nano/Lexer/NameData, NameTab, NameTabP, NameSpec, NameC, NameSound, Dsg,
+DsSpec, DsTok, HoleSound; Nano/Expr/SrcFacts; the generated Cert, SrcLink, CData, LeanC.
+
+wave1 moved to dcf2e6f (codelimit d1, a code generator change) after this gate; its merge conflicts only in
+generated files.
