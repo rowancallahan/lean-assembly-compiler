@@ -7,21 +7,26 @@ To test one: apply it, build `../check.lean`, with `NumSpec.kinds p` in place of
 
     def g (a b : UInt64) : UInt64 := let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b
 
-Needed: a let with a written type, directly a `match`, a waiting plain number in the scrutinee, and a `<` later. Lean postpones the match, and `<` finds v's value open
-("typeclass instance problem is stuck"). No wrong value was seen.
+Needed: a let with a written type, directly a `match` (in parentheses too, also through `let w := v`), a plain number in the scrutinee that waits for its type (`b + 1`, `h (b + 1)`,
+`if a < b then 3 else b`), and later an ordered comparison of v. Lean postpones the match, and the comparison finds v's value open ("typeclass instance problem is stuck"). No wrong value was seen.
 
-`fix.patch` refuses such a let when any `<` follows in its scope.
+`fix.patch` refuses the let itself, whatever follows, so new comparisons (`=`, `≤`) need no change. Way out for users: `let s : UInt64 := b + 1; let v : UInt64 := match s with ..`.
 
 | | today's rule | with the fix |
 |---|---|---|
-| `blk.py`, seeds 1 and 2 (12,000 programs) | 41 wrong accepts | 0 |
-| `blk.py`, seeds 3 and 4 (12,000 more) | not run | 0 |
-| `hole_grid.py` (7,007 programs) | 45 wrong accepts | 0 |
-| the 3,252 fixed texts | | none lost, none new |
+| `../grid.py` (56,644 programs) | 2,160 wrong accepts | 0 |
+| `blk.py` seeds 1 and 2 (12,000 programs) | 41 wrong accepts | 0 (*) |
+| `blk.py` seeds 3 and 4 (12,000 more) | not run | 0 (*) |
 | the 85 old wrong accepts | | all refused |
-| `../dense.py` seed 601 (3,600 programs) | not run | 0 wrong accepts, 0 wrong values |
+| the 3,252 fixed texts | | none lost, none new |
+| fuzz_syntax, seed 5, 120 valid programs | 59 accepted | 59 accepted |
 
-Price: it also refuses valid programs, 54 of the 1,612 valid ones accepted before in seed 1, 61 of 1,595 in seed 2.
+(*) Run with an earlier form that refused the let only when a `<` followed. The present form refuses all that one refuses; on seed 4 (6,000 programs) it accepts nothing more.
+
+Price: valid programs that are now refused. `blk.py` seed 4: 267 of 1,658 accepted before are refused, valid and invalid together (107 with the earlier form).
+`have v : UInt64 := ..` and `let z : UInt64 := b + 1` inside the block are refused or accepted as the tree says: `have` is a let here.
+
+`../grid.py` is to become a step of `../run.sh` when the fix lands (before, it fails).
 
 ## The extension: accept `let u := (match a with | 0 => b | _ => c); u + 1`
 
