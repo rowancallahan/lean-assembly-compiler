@@ -13,7 +13,7 @@ def r1 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf 
   | 0, x, c, j, e, o, p, q => q
   | n + 1, x, c, j, e, o, p, q =>
     if e < j then q else
-    let s := if rd x (o + j) == c then 0 else 1;
+    let s : UInt64 := if rd x (o + j) == c then 0 else 1;
     r1 n x c (j + 1) e o p (bpush q (m3 (bget p j + 1) (bget q (j - 1) + 1) (bget p (j - 1) + s)))
 def r2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, a, e, p => p
