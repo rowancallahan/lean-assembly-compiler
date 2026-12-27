@@ -67,12 +67,25 @@ Tests (compiler `B2` under qemu, Lean as the oracle; "rules" with declared `Buf`
 | 500 defs that only pass a buffer on | 0.45 s |
 | 1,000 such defs (refused: one run too few) | 2.2 s |
 | nano's own source (0.28 s) with 1 / 20 / 100 such defs at its end | 0.32 / 0.95 / 3.6 s |
+| 300 / 3,000 lines with 20 such helpers called from one def (without them) | 0.05 / 0.46 s (0.02 / 0.14 s) |
 
   So about 33 ms per parameter in a program as large as nano, and about half a minute in the worst case there (1,000 runs; computed, not measured).
   Programs accepted before need no rerun.
 
-## 5. The test (`pass.py`, 85 s)
+**Found later (fixed on keep_round1_own2):** the first version still refused a def that binds the result of such a helper and then uses it as a buffer,
+`let (c, k) := f b n; k + bsize c`. The search raised `c` to "buffer" because of its use, while its value was still a word, so the check failed before a caller
+could show the buffer. Now a `let` slot is raised only if its value is a variable (`o16`, kind 3 = open; `o50` closes what is left): +652 B, one more proof line.
+The random programs had missed it: they rarely bound such a result outside `m`. They do now, and the test reports every program that the rules allow and
+only this stage refuses: none in 1,300.
 
-34 programs must be accepted with Lean's output, 10 aliasing programs must be refused, 200 random programs are compared with the rules and with Lean,
-on RISC-V, ARM and x86-64. Self-test: with the final check removed from the compiler, all 10 and 99 of the random programs are reported, 83 of them with
-a wrong output. It also found that `alias/same_var.lean` tested nothing any more: the number rule refused its `let b := bnew`. It uses `bpush bnew 3` now.
+Build time, cold, `Joint JointLean CleanStop JointAccept`: 468 s before the ownership change, 459 s with its first version (one run each: noise).
+
+**One run that finds all parameters at once: not built.** Defs are checked first to last, but the information goes from a caller back to earlier defs, so a chain
+gives one link per run. And a run returns one number, because only then its buffers (about 100 MB) are released. Both would need changing: my estimate is 60 to
+80 lines and 4 to 6 KB. Handing the declared types to the search (option B) removes the reruns altogether for about the same size.
+
+## 5. The test (`pass.py`)
+
+37 programs must be accepted with Lean's output, 10 aliasing programs must be refused, 200 random programs are compared with the rules and with Lean,
+on RISC-V, ARM and x86-64. Self-test: with the final check removed from the compiler, all 10 and many of the random programs are reported (99 of 200, 83 of
+them with a wrong output, in the first version). It also found that `alias/same_var.lean` tested nothing any more: the number rule refused its `let b := bnew`. It uses `bpush bnew 3` now.
