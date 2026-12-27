@@ -44,7 +44,9 @@ from an older green, so they accept fewer programs):
 * **20 programs nano accepts and Lean rejects.** 15 are numeral or `_` gaps that are being fixed on another branch. 5 are a
   gap this check found: `noNilLet` rejects only the literal form `let t := []`, so `let t := (if 1 == 1 then [] else []);`
   and `let t := (let j := 1; []);` are compiled, and Lean rejects them. (compare has 3 more numeral ones in its fuzz.)
-* `emitXs` and the compiler B2 were run once on 4941 of the texts: B2 never accepts a text that `emitXs` rejects.
+* **Correction.** This note said that B2 never accepts a text that `emitXs` rejects (run once on 4941 texts). That was wrong: TRIAL-EXPORT found 538 such programs
+  among 13,431 dense ones, all with a number in a pair (`let k := (b, 1); 3`). No theorem covered their code. The number rule of NUM_RULE.md refuses all 538, and the step `numrule` now
+  runs both front ends on every text and fails if only the compiler accepts one (`Testing/nano/v2self/numrule/accept.py`).
 
 ## 2. What the normaliser does, and what is trusted
 
@@ -63,8 +65,8 @@ work limit, reached for 11 of the 8968 defs (10 in C, 1 in the fuzz); there the 
 
 **The rules for source rewrites** are lemmas in `terms_lemmas.lean`, one line per feature in `term_rules`. Both terms are
 turned into the same tree of tests, and the kernel checks the resulting proof, so a wrong rule cannot pass a def. Covered:
-`match` on numbers; `> >= <= != && ! decide` and "or"; ascription (`UInt64.or_zero`, the entry to change if the form becomes a
-typed zero); or-patterns; two scrutinees (nested 0/1 tests, as `&&`). If the tests come in another order, a second tactic splits on them.
+`match` on numbers; `> >= <= != && ! decide` and "or"; ascription (`idU_eq`: nano's def `@` is checked to be `TermCheck.idU`, the identity, and a
+call of it is unfolded); or-patterns; two scrutinees (nested 0/1 tests, as `&&`). If the tests come in another order, a second tactic splits on them.
 
 Trusted: Lean's front end and kernel; `ofExpr`, which copies a Lean term into nano's term type and fails on anything outside
 the fragment; that both sides use the same `Prelude.lean`; the script. "Equal by proof" is weaker than "same term": it says

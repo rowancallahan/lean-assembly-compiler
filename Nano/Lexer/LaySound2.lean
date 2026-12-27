@@ -339,7 +339,7 @@ theorem l13_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (arg te
     have p3 : bget h 3 = bv s.adj := E.adj
     simp only [p7, p3, l12_eq E Bd, l11_eq E Bd, bvb0, bvb1]
     cases s.ok <;> cases rhs s <;> cases arg <;> cases r1 s <;> cases s.adj <;> rfl
-  unfold l13; simp only [v]
+  unfold l13; simp only [k1, v]
   apply Enc_of (s' := tok s arg te c) E rfl (by simp [BufL.length_bset])
   · intro n hn; simp only [wd_bset', BufL.length_bset, UInt64.reduceToNat]; grind
   all_goals simp only [tok]; slots
@@ -377,11 +377,16 @@ theorem l15_eq {h : Buf} {s : St} (E : Enc h s) (c : Nat) : Enc (l15 h c.toUInt6
   · exact ⟨(h.length - 9) / 4, by obtain ⟨w, hw, _⟩ := E.len; omega, by simp⟩
 
 /-- `l16` is `opTok` -/
-theorem l16_eq {h : Buf} {s : St} (E : Enc h s) (k c : Nat) : Enc (l16 h k.toUInt64 c.toUInt64) (opTok s k c) := by
+theorem l16_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (k c : Nat) :
+    Enc (l16 h k.toUInt64 c.toUInt64) (opTok s k c) := by
   have L := len9 E
   have e0 := E.col; have e1 := E.bol; have e2 := E.pk; have e3 := E.adj; have e4 := E.hdr; have e5 := E.dcol
   have e6 := E.depth; have e7 := E.ok; have e8 := E.sp
-  unfold l16
+  have v : (if bget h 7 == 0 then (0 : UInt64) else if l12 h == 0 then 0 else 1) = bv (s.ok && rhs s) := by
+    have p7 : bget h 7 = bv s.ok := E.ok
+    simp only [p7, l12_eq E Bd, bvb0]
+    cases s.ok <;> cases rhs s <;> rfl
+  unfold l16; simp only [v]
   apply Enc_of (s' := opTok s k c) E rfl (by simp [BufL.length_bset])
   · intro n hn; simp only [wd_bset', BufL.length_bset, UInt64.reduceToNat]; grind
   all_goals simp only [opTok]; slots

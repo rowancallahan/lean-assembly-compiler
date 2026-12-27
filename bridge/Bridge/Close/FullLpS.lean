@@ -54,7 +54,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
           .bv (di.params.length - 1), zx, .lam (.c "Nat" []) sx] ∧
         mentions (di.params.length - 1) zx = false ∧ mentions di.params.length sx = false) := by
   obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
-  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)) (as.map (·.nres)))) as (sideLets toks, sideNils toks)
+  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)))) as (sideLets toks, sideNils toks)
       = some o := he
   obtain ⟨hol, hspec⟩ := emitAllL_spec he'
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →

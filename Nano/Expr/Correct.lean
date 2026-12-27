@@ -1352,10 +1352,10 @@ theorem eval_emitL {ds : List DefI} {ns : List (List Nat)} {p : List DefA} {st :
   rw [← hs, ho]
   exact Ev.call (as := [.bv 0]) (.cons (.bv rfl) .nil) hl hst hev
 
-/-- **eval_emit**: the same for `emitAll` (each def's Nat slots from `NumSpec.slotNat`) -/
-theorem eval_emit {ds : List DefI} {ks ws : List Nat} {p : List DefA} {st : Sd} {o : List (String × X × X)}
+/-- **eval_emit**: the same for `emitAll` (each def's Nat slots from `NumSpec.natsD`) -/
+theorem eval_emit {ds : List DefI} {ks : List Nat} {p : List DefA} {st : Sd} {o : List (String × X × X)}
     {inp : List UInt8} {κ : Nat} {out : List UInt8} {dm : DefI}
-    (he : emitAll ds ks ws 0 p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : inp.length < 2 ^ 64)
+    (he : emitAll ds ks 0 p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : inp.length < 2 ^ 64)
     (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109]) (hmp : dm.params = [.inp]) (hmr : dm.res = .ls)
     (hs : Sem κ p inp = .ok out) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) :=
   eval_emitL he hnd hin hm hmn hmp hmr hs

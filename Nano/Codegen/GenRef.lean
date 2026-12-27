@@ -584,9 +584,7 @@ theorem g73_len (d v : UInt64) : ∀ (n : Nat) (b : UInt64) (o : Buf), (g73 n o 
     · have := g73_len d v n (b - 11) (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047)))
       simp only [bpush, List.length_append, List.length_singleton] at this ⊢; omega
 theorem g23_len (o : Buf) (d v : UInt64) : (g23 o d v).length ≤ o.length + 17 := by
-  have := g73_len d v 5 (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
-    else if v < 36028797018963968 then 44 else 55) (bpush o (g10 d 0 (v >>> (if v < 2048 then 0 else if v < 4194304 then 11
-    else if v < 8589934592 then 22 else if v < 17592186044416 then 33 else if v < 36028797018963968 then 44 else 55))))
+  have := g73_len d v 5 (g79 v) (bpush o (g10 d 0 (v >>> g79 v)))
   simp only [bpush, List.length_append, List.length_singleton] at this
   unfold g23; simp only [bpush]; omega
 

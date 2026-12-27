@@ -51,7 +51,7 @@ for f in sorted(glob.glob(f"{V}/fuzz/feat_hand/*.txt")):
             + F.WR("[]") + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
         add("base-gaps" if "base_gaps" in f else "hand-probes", f"{os.path.basename(f)[:-4]}{i}", t)
 # the probe scripts of the features (their list `P` of (name, text, ..)), if they are there; only the lists are used
-for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "fun_probe"):
+for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "fun_probe", "op_probe"):
     g = f"{SRC}/Testing/nano/v2self/fuzz/{f}.py"
     if not os.path.exists(g): continue
     ns = {"__file__": g, "__name__": f}; argv, sys.argv = sys.argv, [f, O]
@@ -71,8 +71,24 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
     e = f"{O}/E.src"; subprocess.run([sys.executable, f"{H}/build_E.py", e], check=True, stdout=subprocess.DEVNULL); add("E", "E", rd(e))
     add("C", "self_S_input", rd(f"{V}/self_S_input.txt"))
 
+# programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
+GEN = ("C", "E", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
+if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
+    for s, n, t in P:
+        if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
+    sys.exit(0)
+sys.path.insert(0, f"{V}/numrule"); import refused as RF
+REF = RF.load(); Q = []; here = set()
+for s, n, t in P:
+    h = RF.sha(t)
+    if s in GEN or h not in REF: Q.append((s, n, t)); continue
+    here.add(h); Q.append(("refused-on-purpose", f"{s}/{n}", t))
+    if REF[h][1] is not None: Q.append((s, n + "+types", RF.typed(t, REF[h][1])))
+assert here == set(REF), f"numrule/refused.txt lists programs that are no longer in the sets (rerun refused.py): {sorted(REF[h][0] for h in set(REF) - here)[:5]}"
+P = Q; print(f"valid Lean, refused on purpose by the number rule: {sum(s == 'refused-on-purpose' for s, _, _ in P)} programs of the fixed sets, {sum(k is None for _, k in REF.values())} of them not helped by a written type")
+
 # ---------------------------------------------------------------- self-test texts: one token of the program changed
-TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
+TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
 OPS = [b"+", b"-", b"*", b"/", b"%", b"&&&", b"|||", b"^^^"]
 def sabotage(r, t):
     k = TOK.findall(t); c = [i for i, x in enumerate(k) if x in OPS + [b"<<<", b">>>", b"==", b"<"] or (x.isdigit() and k[i-2:i-1] != [b"|"] and k[i+1:i+2] != [b","])]
@@ -102,10 +118,15 @@ MATCH = [("match a with | 3 => b | _ => 9", lambda a, b: b if a == 3 else 9), ("
   (two("| 3 , _ => 2 | _ , 7 => 1 | _ , _ => 3"), lambda a, b: 2 if a == 3 else 1 if b == 7 else 3)]
 ASC = [(f"let y{t} := {e}; y * 2", g) for t in ("", " : UInt64") for e, g in [("a + b", lambda a, b: (a + b) * 2 & M64), ("a - b", lambda a, b: (a - b) * 2 & M64),
   ("a + b ||| 1", lambda a, b: ((a + b & M64) | 1) * 2 & M64), ("a + b &&& 0", lambda a, b: 0)]]
+UN = [("-a", lambda a, b: -a & M64), ("~~~a", lambda a, b: a ^ M64), ("a", lambda a, b: a), ("- -a", lambda a, b: a), ("-a + b", lambda a, b: b - a & M64), ("-(a + b)", lambda a, b: -(a + b) & M64),
+  ("~~~a &&& b", lambda a, b: (a ^ M64) & b), ("~~~(a &&& b)", lambda a, b: (a & b) ^ M64), ("-a <<< 3", lambda a, b: -(a << 3) & M64), ("(-a) <<< 3", lambda a, b: -(a << 3) & M64),
+  ("~~~a <<< 3", lambda a, b: (a ^ M64) << 3 & M64), ("~~~(a <<< 3)", lambda a, b: (a << 3 & M64) ^ M64), ("a * -b", lambda a, b: -a * b & M64), ("-a >>> 3", lambda a, b: -(a >> 3) & M64), ("(-a) >>> 3", lambda a, b: (-a & M64) >> 3),
+  ("UInt64.sub a b", lambda a, b: a - b & M64), ("UInt64.sub b a", lambda a, b: b - a & M64), ("a - b", lambda a, b: a - b & M64), ("UInt64.shiftLeft a 3", lambda a, b: a << 3 & M64), ("UInt64.shiftRight a 3", lambda a, b: a >> 3), ("UInt64.mod a b", lambda a, b: a % b if b else a), ("UInt64.div a b", lambda a, b: a // b if b else 0),
+  ("max a b", max), ("max b a", max), ("min a b", min), ("min a 3", lambda a, b: min(a, 3)), ("min a 4", lambda a, b: min(a, 4)), ("if a < b then b else a", max)]
 VS = [0, 1, 2, 3, 4, 7, 8, 9, X63 - 1, X63, X63 + 1, M64 - 1, M64]
 wrap = lambda b: f"def g (a b : UInt64) : UInt64 := {b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n".encode()
 def pairs():
-    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], MATCH, ASC):
+    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], MATCH, ASC, UN):
         for i, (x, f) in enumerate(fam):
             for j, (y, g) in enumerate(fam):
                 yield x, y, all(f(a, b) == g(a, b) for a in VS for b in VS), i == j or max(i, j) < 8 or str(M64) in x + y or str(X63) in x + y
@@ -190,6 +211,7 @@ if UPD:
     open(BASE, "w").write("# terms.py: known differences (`TEXTHASH def kind TERMSHASH`) and floors (`floor MODE set compared equal`). TERM_CHECK.md\n"
                           + "\n".join(floor + sorted(seen.values(), key=lambda l: (l.split("# ")[1], l))) + "\n")
     print("baseline rewritten:", BASE)
+if C["refused-on-purpose"]["compared"]: raise SystemExit(f"terms: nano accepts {C['refused-on-purpose']['compared']} programs of numrule/refused.txt: rerun refused.py")
 B = [l.split("  #")[0].strip() for l in open(BASE) if not l.startswith("#")]; known = set(B); fail = False
 new = [e for e in diffs if line(e) not in known]
 if SAB:   # nano's table is of the original text, Lean's of the changed one
