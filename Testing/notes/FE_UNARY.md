@@ -70,3 +70,11 @@ C has 449 defs (437 before). `Cert.all_ok` needs more heartbeats than Lean's def
 A user definition called `max` or `min` was accepted before this branch and is a strictness gap (Lean: ambiguous name).
 `keep_round1_strictgaps` closes it (`NameData.lean`). After that merge, re-run `op_probe.py`: its rule on default events
 may reject more programs that contain a `<<< 0` of a receiver.
+
+## Gate
+
+`ROOT=1 main_checks.sh` with defaults: all steps pass except `bridge` and `close_e2e`, which failed because
+`bridge/lakefile.toml` did not list `Nano.Lexer.OpSpec`. After that one-line fix both were run again alone and pass (789 jobs;
+16 of 16 fragments). Also run: `test_jx86.sh` (x86-64 fixpoint), the kernels, `terms.py full`. Skipped: `arm` (JointCloseDM),
+`x86` (Kraken headline), `prelude_reexport` (no leanexport here), `fuzz_feat` (run by hand for `uop`, `nam`, `lit`, `mix`),
+`probes` (run by hand), `nk_lean`. Clean Main build: 532 s, base 575 s.
