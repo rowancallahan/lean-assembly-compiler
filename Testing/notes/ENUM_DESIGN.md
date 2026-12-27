@@ -1,0 +1,59 @@
+# Enums in nano: design (nothing built yet)
+
+Every statement about Lean below was tried with Lean 4.35.0-rc3 on 2026-12-27.
+
+## What is accepted
+
+    inductive Color where          -- `where` may be missing; doc comments allowed
+      | red | green | blue
+      deriving DecidableEq         -- optional: DecidableEq, BEq or both
+
+    match c with | .red => 1 | Color.green => 2 | .blue => 3        -- every constructor
+    match c with | .red | .green => 1 | _ => 2                      -- or `_` / a name at the end
+
+An enum is allowed as parameter, result, structure field, loop state and `let`. 1 to 255 constructors. No arguments, no `Type` parameters, no `open`, no `C.red` as a def's name.
+
+## Encoding
+
+A value is **a `UInt64`, the constructor's place in the declaration, from 0** (`c.ctorIdx`). One word: no new code in the back end, and the proofs below the types stage do not change.
+
+* A constructor becomes `( @ ( 1 ) )`, never a plain `1`: in `let c := if a < 3 then C.red else C.green` plain numbers would be Nats.
+* `match` becomes the tests nano has for number arms: `let # := c; if 0 == # then … else …`. The literal stands left, as today.
+* Without `_` the last arm needs no test: it becomes the last `else`.
+* **For the oracle:** `enc c = UInt64.ofNat c.ctorIdx`, inside structures field by field; then `f c = f' (enc c)`.
+  For an enum RESULT: `enc (f x) = f' (enc x)`. nano's program never makes a tag that is no constructor; a tester who calls `f'` with one tests nothing.
+
+## An enum is never a number
+
+The types stage already gives every type a code: 1 plain, `k + 2` the declaration `k`. Enums get codes from the same table, and the same check
+(`done`: the codes must be equal) refuses `c + 1`, `f 0` for a `Color`, `match c with | 0 => …`, and one enum for another. Lean refuses all four.
+**The parser cannot catch an error here**, because after this stage both are `UInt64`. So the mutation test must cover it: swap types and constructors between two enums.
+
+## Exhaustive matches
+
+Lean refuses a missing constructor, a constructor used twice and an arm that can never match (`_` after all constructors). The types stage checks all three, because only it
+knows the enum. The `match` stage before it only passes `.red` and `C.red` through as patterns, and marks a match without `_`. In a pattern, `red` without a dot is a new variable, in Lean too.
+
+## Traps
+
+1. **A match that Lean postpones.** `let v : UInt64 := match g (b + 1) with | .red => 1 | _ => b; if 1 < v …` is refused by Lean. That is the hole which numfix2 closes; its rule must be in the
+   base before enums are built.
+2. **The same without any number**, which numfix2 does not see: scrutinee `(if b < 3 then .red else C.green)`. Lean waits for the type of `.red`.
+   Rule: **`.red` only where the type is known from outside** (argument, field, result, `let c : C`, operand of `==` after an enum); elsewhere `C.red`. A scrutinee is such an "elsewhere".
+   This also refuses `let c := .red`, as Lean does, and some valid programs, such as `match .red with | C.red => …`.
+3. **Numbers in the arms** follow the rules of today's `match`, since the text after this stage is the same. A field whose value is a `match` stays refused (`wrap`).
+4. **`==`** needs `deriving BEq` or `DecidableEq`, `=` needs `DecidableEq`. The derived functions are equality of `ctorIdx`: checked for all pairs of a 2-constructor enum; the oracle can prove it per program.
+   Without `deriving`, `c == d` is refused, as in Lean. I would build this last.
+5. **Constructor names Lean refuses:** `rec` `recOn` `casesOn` `ctorIdx` `noConfusion` `noConfusionType` `ctorElim` `ctorElimType` `_sizeOf_1` `_sizeOf_inst`.
+   Accepted by Lean, so allowed here: `mk` `ofNat` `below` `elim`.
+6. **Root names** (`Bool`, …) are refused by the same table as for structures.
+7. **A local named like the enum** hides it: with a parameter `C`, the type `C` is an error in Lean. nano refuses such a parameter already (`okVar`).
+
+## Cost (estimates)
+
+45 to 60 lines of rules (types stage, match stage, two tokens, layout of `inductive`), about 10 KB of nano code, no change to the number rule.
+
+## Tests before code
+
+`grid.py` gets scrutinee (parameter, call, `if`, field, constructor) x arms (all, `_`, or-pattern, variable) x place (argument, result, typed and untyped `let`, field, loop state) x later use (`<`, `==`, shift, match).
+`mut.py` gets two enums that share constructor names, so that `.red` alone does not say which one is meant.
