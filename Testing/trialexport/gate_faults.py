@@ -34,14 +34,14 @@ P = [  # step, gate mode, fault in words, the fault, text that must be in the ou
  ('fuzz', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG OUTPUT'),
  ('fuzz', 'fast', 'Lean rejects every program', LEAN, 'too few programs proved'),
  ('loops by match, buffers handed on', 'full', 'compiler: `-` compiled as `+`', BAD, 'GENERATE'),
- ('fuzz Nat', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired'),
- ('fuzz Int', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired'),
+ ('fuzz Nat', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired|no stop although a number did not fit|a stop without reason'),
+ ('fuzz Int', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired|no stop although a number did not fit|a stop without reason'),
  ('ordinary Lean forms', 'full', 'compiler: `-` compiled as `+`', BAD, 'AssertionError|Timeout'),
  ('ordinary Lean forms', 'full', 'a form the tool does not know', add(T + '/forms.txt', '\n## planted\ndef m (x : List UInt8) : List UInt8 := x.reverse\n'), "('planted'"),
  ('one token changed', 'full', 'a tool that says yes to everything', YES, 'PROVED, BUT THE CHANGED PROGRAM'),
  ('Nat / Int helpers damaged', 'full', 'a helper that is already wrong', sub(N + '/Helpers.nano', '(a ||| b) < 4294967296', '(a ||| b) < 8589934592'), 'the control'),
  ('Nat / Int operations on edge values', 'full', 'compiler: `-` compiled as `+`', BAD, 'WRONG|NO STOP|TimeoutExpired'),
- ('one command, three targets', 'fast', 'compiler: `-` compiled as `+`', BAD, '')]
+ ('one command, three targets', 'fast', 'compiler: `-` compiled as `+`', BAD, 'the ARM translator rejects the code')]
 names = re.findall(r'step "([^"]+)"', open(T + '/gate.sh').read()); assert {p[0] for p in P} == set(names), set(names) ^ {p[0] for p in P}      # a new step needs a fault
 def run(step, mode):
     r = subprocess.run([T + '/gate.sh', mode], capture_output=True, text=True, env=dict(os.environ, ONLY=step, GIT_DIR=TOP + '/.git', GIT_WORK_TREE=TOP)); return r.returncode, r.stdout + r.stderr

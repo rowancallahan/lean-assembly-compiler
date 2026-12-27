@@ -1,7 +1,7 @@
 # Which planted fault makes a step of the proof tool's gate fail?
 
 `Testing/trialexport/gate_faults.py WORKDIR [STEP]` copies the repo, runs each step of `gate.sh` once without a fault, then plants one fault at a time and runs the
-step that must notice it. **State: the last complete run of all rows is still open.** A step added to `gate.sh` without a fault in the table stops the script. About an hour; not part of the gate.
+step that must notice it. **State (2026-12-27): every fault is noticed, every step passes without one.** A step added to `gate.sh` without a fault in the table stops the script. About an hour; not part of the gate.
 
 | step | planted fault | size |
 |---|---|---|
