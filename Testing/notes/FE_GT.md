@@ -19,7 +19,18 @@ The operands stay in the order of the source, which the number rule needs.
 ## What a user gains
 
 * Programs that were refused only because of the xor: after `let k := 3`, now also `k > 2`, `2 <= k`, `3 > 2`. Of the fixed test programs 49 more are accepted, none fewer.
-* Speed and size: MEASURE
+* Speed and size (RISC-V, a loop of 100,000 rounds with the test in it; the whole loop is counted):
+
+| test | instructions per round, before | now | bytes of code less |
+|---|--:|--:|--:|
+| `a > s`, `a > 7` | 73 | 41 | 132 |
+| `a <= s` | 78 | 46 | 132 |
+| `a > s && a <= 900` | 119 | 55 | 264 |
+| `a < s`, `a >= s` | 37, 50 | 37, 50 | 0 |
+
+So 32 instructions less per `>` or `<=`: the constant 2^64 - 1 was built twice, and two xors went through the stack. `NAT_PLAN.md` said "two instructions"; that was wrong.
+
+* The compiler compiling itself: 1,731,279,945 -> 1,722,768,130 instructions (-0.5 %), 594,124 -> 590,616 bytes. Its source has no `>`, so this is only the smaller source.
 
 ## Next
 
