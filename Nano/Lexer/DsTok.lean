@@ -608,7 +608,7 @@ theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, Pr
       simp only [List.cons_append, PropSpec.go, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
         Option.map_some, Option.bind_some] at h
       match nm, hne with
-      | [], hne => exact absurd rfl hne.1
+      | [], hne => exact absurd rfl hne.1.1
       | x :: nm, hne =>
         simp only [List.flatMap_cons, List.cons_append, PropSpec.one, Option.bind_some] at h
         obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -2177,7 +2177,7 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) (hm : no
   unfold dsN; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
 
 /-- a token buffer has no propositional tokens: the pass leaves it unchanged -/
-theorem props_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
+theorem props_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) :
     ∀ f, ts.length < f → ∀ d, PropSpec.go f ts d 0 = some ts := by
   induction ht with
   | nil => intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [PropSpec.go]
