@@ -5,6 +5,8 @@ a UInt64 in Lean) through oracle.py: PROVED equal to Lean's `m`, not compared on
   t  telltales, for the case we fear: Lean and nano both accept and mean different values. For up to 2 lets of every program that nano accepts, the rest of `f` after the let is
      replaced by an expression that gives 1 if the let's variable is a Nat in Lean and 2 if it is a UInt64 (Nat: `k - 1 - k` is 0). If nano takes a Nat for a UInt64 and
      accepts, the verdict is `different`.
+  n  the neighbours of every wrong accept, 150 each: a let at any depth, some variables of its value replaced by numbers (Lean gave an error because it wanted a Nat
+     there: with numbers there Lean may accept), then a telltale in place of the rest of its scope
 Exit 1 on `different` or `tool_bug`; `wrong_accept` is counted."""
 import collections, importlib.util, json, os, random, re, sys
 FF, D, SEED, N = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); JOBS = int(sys.argv[5]) if len(sys.argv) > 5 else 4
@@ -15,17 +17,21 @@ sys.argv = [FF, D, str(SEED), str(N), 'dense']; os.environ['NANORUN'] = 'unused'
 sp = importlib.util.spec_from_file_location('feat_fuzz', FF); ff = importlib.util.module_from_spec(sp); sp.loader.exec_module(ff)
 TELL = ['if {0} - 1 - {0} < 1 then 1 else 2', 'match {0} - 1 - {0} with | 0 => 1 | _ => 2', 'if 0 - 1 < {0} - {0} + 1 then 1 else 2', 'if ({0} - {0}) - 1 == 0 then 1 else 2',
         'if (let z := {0}; z - 1 - z) < 1 then 1 else 2']
-def tells(rng, src):
-    i = src.index('def f '); i = src.index(':=', i) + 2; j = src.index('\ndef w ', i); body = src[i:j]; d = 0; out = []   # the lets at the start of f's body, outside ( )
-    for m in re.finditer(r'[()]|(?<!\w)(?:let|have) (k\d+|a|b|\((k\d+(?:, k\d+)+)\))(?: : [^:]*?)? := ', body):
-        if m[0] == '(': d += 1
-        elif m[0] == ')': d -= 1
-        elif d == 0:
-            e, k = m.end(), 0
-            while e < len(body) and not (k == 0 and (body[e] == ';' or body.startswith('\n', e))): k += (body[e] == '(') - (body[e] == ')'); e += 1
-            vs = m[2].split(', ') if m[2] else [m[1]]; v = rng.choice(vs); v = v if m[2] or not body[m.end():e].startswith('(') or rng.random() < .5 else v + '.1'
-            out.append(src[:i] + body[:e] + ';\n  ' + rng.choice(TELL).format(v) + src[j:])
-    return rng.sample(out, min(2, len(out)))
+LET = re.compile(r'(?<!\w)(?:let|have) (k\d+|a|b|\((k\d+(?:, k\d+)+)\))(?: : [^:]*?)? := ')
+def end(b, e, stop):   # from e, the first character of `stop` or closing bracket outside brackets
+    k = 0
+    while e < len(b) and not (k == 0 and b[e] in stop + ')'): k += (b[e] == '(') - (b[e] == ')'); e += 1
+    return e
+def lets(src):         # every let of f's body: its variables, start and end of its value, end of its scope, depth
+    i = src.index('def f '); i = src.index(':=', i) + 2; j = src.index('\ndef w ', i); b = src[:j]
+    return [((m[2].split(', ') if m[2] else [m[1]]), m.end(), end(b, m.end(), ';\n'), end(b, m.end(), ''), b.count('(', i, m.start()) - b.count(')', i, m.start())) for m in LET.finditer(b, i)]
+def tell(rng, src, l, lits=False):
+    vs, a, e, z, _ = l; v = rng.choice(vs); val = src[a:e]
+    if len(vs) == 1 and val.startswith('(') and rng.random() < .5: v += '.1'
+    if lits: val = re.sub(r'(?<![\w.])(?:a|b|k\d+|q\d+)(?![\w.])(?! :=)(?! =>)', lambda m: rng.choice(['0', '1', '3', '64']) if rng.random() < .6 else m[0], val)
+    return src[:a] + val + ';\n  ' + rng.choice(TELL).format(v) + src[z:]
+def tells(rng, src): ls = [l for l in lets(src) if l[4] == 0]; return [tell(rng, src, l) for l in rng.sample(ls, min(2, len(ls)))]
+def near(rng, src): ls = lets(src); return list(dict.fromkeys(tell(rng, src, rng.choice(ls), rng.random() < .8) for _ in range(150))) if ls else []
 def stage(name, srcs, log):
     items = []
     for k, s in enumerate(srcs):
@@ -35,7 +41,7 @@ def stage(name, srcs, log):
 rng = random.Random(f'{SEED}/dense'); ps = [ff.program(rng, 'dense')[0] for _ in range(N)]
 with open(f'{D}/{SEED}.jsonl', 'w') as log:
     a = stage('p', ps, log); ts = [t for p, x in zip(ps, a) if x['verdict'] not in ('nano_rejects', 'lean_rejects') for t in tells(rng, p)]
-    b = stage('t', ts, log)
+    b = stage('t', ts, log); b += stage('n', [t for p, x in zip(ps + ts, a + b) if x['verdict'] == 'wrong_accept' for t in near(rng, p)], log)
 bad = [x for x in a + b if x['verdict'] in ('different', 'tool_bug')]
 for x in bad[:20]: print(x)
 sys.exit(1 if bad else 0)

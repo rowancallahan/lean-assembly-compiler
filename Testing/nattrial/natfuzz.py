@@ -95,7 +95,9 @@ class E:
         if s.steps > 300000: raise Slow
         if s.off == 0 and closed(e):
             s.off += 1; v = s.ev(e, env); s.off -= 1; return v
-        return s.ev1(e, env)
+        v = s.ev1(e, env)
+        if v.bit_length() > 100000: raise Slow      # numbers that square themselves in a loop
+        return v
     def ev1(s, e, env):
         t = e[0]
         if t == 'v': return env[e[1]]
