@@ -4,18 +4,18 @@ Bug: nano accepted Lean keywords (`fun`, `do`, `Type`, `sorry`, `with`, ...) as 
 names, and it accepted `'x` names, `_` as an expression (`let _ := a ; _ + b`), and the match patterns `| match =>` and `| with =>`. Lean
 rejects every one of these, so nano was not a strict subset of Lean.
 
-## The word list (166 words)
+## The word list (164 words)
 Testing/scripts/kwres_gen.py holds the list. It was derived from Lean 4.35.0-rc3: every identifier-shaped token in
 Lean's token table (dumped with `import Lean`) was probed with plain `lean` (no import, as a nano program is) as a `let`
 name, a parameter name and a def name. 181 words are rejected in all three positions. The list leaves out `_` and the
 words nano already lexes as keywords (def let if then else end namespace section open private match with), which
 leaves 168; since then `have` and `fun` became nano keywords and `rfl` (a `match_pattern`, so no pattern variable) was added: 167. For enums and `Bool`, `true` and `false` were added
-(Lean accepts them as local names, nano refuses them: they are values of `Bool`) and `inductive` became a nano keyword: 166. Lean accepts these, and nano keeps them as names: `this`, `fun_prop`, `only`, and
+(Lean accepts them as local names, nano refuses them: they are values of `Bool`) and `inductive` became a nano keyword: 166; since `Bool`, `true` and `false` are nano keywords, too: 164. Lean accepts these, and nano keeps them as names: `this`, `fun_prop`, `only`, and
 keyword-prefixed words (`fun1`, `doit`, `inx`). Words starting with `'` are also rejected.
 
 ## Rules
 - Lexer spec (Nano/Lexer/Lex2Spec.lean `step`): the identifier rule fails on `KwRes.reserved w`, which holds for
-  any of the 166 words and for any word starting with `'`. The list is in its own file, Nano/Lexer/KwRes.lean (trusted
+  any of the 164 words and for any word starting with `'`. The list is in its own file, Nano/Lexer/KwRes.lean (trusted
   spec, generated).
 - Lexer code (Nano/Lexer/Lex2.lean): `s84` (the `'` test, then the keyword table `s83` = s85 + s86 + s87 + s88) runs on
   the word as 4 packed 8-byte words (`s82`/`s81`). The table is split into parts of 4000 bytes or less: a single s83

@@ -59,11 +59,12 @@ knows the enum. The `match` stage before it only passes `.red` and `C.red` throu
 
 Enums without `==`: rules, nano code (types stage: `t310` to `t321`, Typ.lean) and the proof that the code follows the rules, from the lexer to the types stage (`DsTop`).
 The counter of `match n with | 0 => … | k + 1 => …` may not be named like an enum or a structure (`CtrSpec.isStr`): that stage drops the name before the types stage can check it.
-Not built yet: `==` with `deriving`, and `Bool`.
+`Bool` is such an enum, put before the text (BOOL_DESIGN.md). Not built yet: `==` with `deriving`.
+The scrutinee may stand in parentheses: `match (f a) with …`. Any other scrutinee that is not a name or a call is refused; the way out is a typed `let`: `let z : C := …; match z with …`.
 
 ## Tests
 
-Gate step `enumnative` (`Testing/nano/enumnative/run.sh`): every program goes to real Lean, to the rules, to the stages in nano code and to `B2.bin`; accepted ones run and must give Lean's values.
+Gate step `enumnative` (`Testing/nano/enumnative/run.sh`; it also runs the tests of `Bool`, `Testing/nano/boolnative`): every program goes to real Lean, to the rules, to the stages in nano code and to `B2.bin`; accepted ones run and must give Lean's values.
 `cases.py`: one program per rule and trap. `names.py`: a binder whose name also means something else, in every place that binds a name. `mut.py`: random changes. `grid.py`: all combinations (below).
 
 ## Tests before code

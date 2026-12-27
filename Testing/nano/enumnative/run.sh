@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# enumnative/run.sh OUTDIR [SEED] : enums in nano's front end (Testing/notes/ENUM_DESIGN.md) against REAL Lean, against its rules, and in the binary B2.bin.  UNPROVEN test glue.
-# cases.py (one program per rule and trap), names.py (binders whose name also means something else), mut.py (random changes), grid.py (every combination; EVERY=n: every n-th), then binary.py on all their texts.
+# enumnative/run.sh OUTDIR [SEED] : enums and `Bool` in nano's front end (Testing/notes/ENUM_DESIGN.md, BOOL_DESIGN.md) against REAL Lean, against its rules, and in the binary B2.bin.  UNPROVEN test glue.
+# cases.py (one program per rule and trap), names.py (binders whose name also means something else), mut.py (random changes), grid.py (every combination; EVERY=n: every n-th), then the same for `Bool` (../boolnative: cases.py, mut.py, real.py), then binary.py on all their texts.
 set -euo pipefail
 O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd); cd "$R"
 pkg() { mkdir -p "$O/$1"; cp lean-toolchain "$O/$1/"
@@ -14,5 +14,8 @@ run cases python3 "$H/cases.py" "$CH" "$O/cases"
 run names python3 "$H/names.py" "$CH" "$O/names"
 run mut python3 "$H/mut.py" "$CH" "$O/mut" "$SEED" "${MUT:-2000}"
 run grid env EVERY="${EVERY:-7}" python3 "$H/grid.py" "$CH" "$O/grid"
-for d in cases names mut grid; do echo "== binary: $d"; python3 "$H/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
+run bcases python3 "$H/../boolnative/cases.py" "$CH" "$O/bcases"
+run bmut python3 "$H/mut.py" "$CH" "$O/bmut" "$SEED" "${MUT:-2000}" "$H/../boolnative"
+run breal python3 "$H/../boolnative/real.py" "$CH" "$O/breal" "${EVERY:-7}"
+for d in cases names mut grid bcases bmut breal/facts breal/names breal/grid; do echo "== binary: $d"; python3 "$H/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
 echo "enumnative: OK"
