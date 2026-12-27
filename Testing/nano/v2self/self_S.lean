@@ -1755,20 +1755,20 @@ def t114 : Nat → Buf → UInt64 → UInt64
     if p < bsize t then if bget t p == 17 then p else if t112 (bget t p) == 1 then t114 n t (p + 1) else 0 else 0
 
 /-- 1 iff one of the types at `p` before an `→` is a bare `Nat` (`FunSpec.hasNat`); `s` = 1: a type starts at `p` -/
-def t154 : Nat → Buf → UInt64 → UInt64 → UInt64
+def t157 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, t, p, s => 0
   | n + 1, t, p, s =>
     if p < bsize t then
       if t112 (bget t p) == 1 then
         if (if s == 1 then (if bget t p == 35 then (if bget t (p + 1) == 17 then 1 else 0) else 0) else 0) == 1 then 1
-        else t154 n t (p + 1) (if bget t p == 17 then 1 else 0)
+        else t157 n t (p + 1) (if bget t p == 17 then 1 else 0)
       else 0
     else 0
 
 def t115 (t : Buf) (i : UInt64) : UInt64 :=
   let j := t113 16777216 t i;
   if bget t j == 9 then (if 71 < bget t (j + 1) then 1 else 0)
-  else if bget t j == 18 then (if t154 16777216 t i 1 == 1 then 0 else 1) else 0
+  else if bget t j == 18 then (if t157 16777216 t i 1 == 1 then 0 else 1) else 0
 
 def t116 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
@@ -2094,11 +2094,11 @@ def t54 (t : Buf) : Buf :=
   if bsize o < 16777216 then o else bnew
 
 /-- 1 iff the pattern at `i` (up to its `=>`) holds a `+` (`DsSpec.plusP`) -/
-def t155 : Nat → Buf → UInt64 → UInt64
+def t158 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i =>
     if i < bsize t then
-      if t0 t i == 0 then 0 else if bget t i == 10 then 1 else if bget t i == 19 then 0 else t155 n t (t0 t i)
+      if t0 t i == 0 then 0 else if bget t i == 10 then 1 else if bget t i == 19 then 0 else t158 n t (t0 t i)
     else 0
 
 def t55 : Nat → Buf → UInt64 → UInt64 → UInt64
@@ -2107,7 +2107,7 @@ def t55 : Nat → Buf → UInt64 → UInt64 → UInt64
     if i < bsize t then
       if t0 t i == 0 then 0
       else if bget t i == 18 then
-        if a == 1 then if t155 16777216 t (t0 t i) == 1 then 0 else t55 n t (t0 t i) 0 else t55 n t (t0 t i) 0
+        if a == 1 then if t158 16777216 t (t0 t i) == 1 then 0 else t55 n t (t0 t i) 0 else t55 n t (t0 t i) 0
       else if bget t i == 17 then t55 n t (t0 t i) 1
       else t55 n t (t0 t i) a
     else 1
@@ -2128,7 +2128,7 @@ def t57 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
       if e == 0 then bnew
       else if k == 18 then
         if a == 1 then
-          if t155 16777216 t e == 1 then
+          if t158 16777216 t e == 1 then
             let b := t56 16777216 t e;
             if b == 0 then bnew else if b < bsize t then if bget t b == 18 then
               let c := t56 16777216 t (b + 1);

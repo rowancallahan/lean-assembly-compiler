@@ -11,13 +11,13 @@ theorem head_drop (t : Buf) (e x : UInt64) (hx : x ≠ 0) : (t.drop e.toNat).hea
   | none => simp; exact fun e' => hx e'.symm
   | some y => simp
 
-/-- a step pattern: a `+` before the `=>` (t155) -/
-theorem t155_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f →
-    t.length - i.toNat < n → (t155 n t i == 1) = plusP f (t.drop i.toNat)
+/-- a step pattern: a `+` before the `=>` (t158) -/
+theorem t158_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f →
+    t.length - i.toNat < n → (t158 n t i == 1) = plusP f (t.drop i.toNat)
   | 0, _, _, _, _, _, _, h => by omega
   | n + 1, f, t, i, ht, hi, hf, hn => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-    simp only [t155, plusP]
+    simp only [t158, plusP]
     by_cases hlt : i < bsize t
     case neg =>
       have := (not_congr (lt_bsize ht)).1 hlt
@@ -40,7 +40,7 @@ theorem t155_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 �
       rw [ite_eq_left (bT h19), this]; rfl
     have n19 := (not_congr (a.one 19 (by decide) (by decide))).2 h19
     have := a.lt; have := a.le
-    rw [ite_eq_right (bN h19), t155_eq n f t _ ht a.le (by omega) (by omega)]
+    rw [ite_eq_right (bN h19), t158_eq n f t _ ht a.le (by omega) (by omega)]
     rw [beq_eq_false_iff_ne.2 n10, bne_iff_ne.2 n19]; rfl
 
 /-- `plusP` does not depend on its fuel where the text has tokens to the end -/
@@ -99,7 +99,7 @@ theorem t55_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 1677721
         have IH := t55_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
         simp only [b01] at IH
         simp [IH]
-      · simp only [b11, ite_true, t155_eq 16777216 f t E ht e2 (by omega) (by omega)] at h
+      · simp only [b11, ite_true, t158_eq 16777216 f t E ht e2 (by omega) (by omega)] at h
         by_cases k14 : plusP f (t.drop E.toNat) = true
         · rw [ite_eq_left k14] at h; cases h
         rw [ite_eq_right k14] at h
@@ -253,7 +253,7 @@ theorem t57_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
       · simp only [b01, Bool.false_eq_true, ite_false, ite_false, false_and] at h ⊢
         exact plain h
       simp only [b11, ite_true, ite_true, true_and] at h ⊢
-      simp only [t155_eq 16777216 f t E ht e2 (by omega) (by omega)] at h ⊢
+      simp only [t158_eq 16777216 f t E ht e2 (by omega) (by omega)] at h ⊢
       by_cases k14 : plusP f (t.drop E.toNat) = true
       case neg =>
         simp only [k14, Bool.false_eq_true, ite_false, ite_false] at h ⊢
