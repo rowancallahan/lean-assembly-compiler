@@ -15,11 +15,27 @@ def dec(w):
     if op == 0x67: return ("jalr", rd, a, i)
     if w == 0: return ("zero",)
     assert 0, hex(w)
-def split(ws):
+def x86len(t):  # bytes of the x86-64 block of one J instruction (C.e140, Testing/x86/X86K/JX86.lean)
+    k = t[0]
+    if k == "addi": return 7 if t[2] == 0 else 8
+    if k in ("slli", "srli"): return 7
+    if k == "ld": return 8
+    if k == "lbu": return 9
+    if k in ("sd", "sb"): return 12 if t[1] == 0 else 8
+    if k == "br": return 13 if t[3] == 0 else 9
+    if k == "jal": return 5 if t[1] == 0 else 12
+    if k == "jalr": return 3
+    assert k == "alu"; op, d, a, b = t[1:]
+    if op in (13, 15): return 150                       # divu, remu
+    if op == 8: return (7 if d == a else 4) if d == b else 7
+    if op in (1, 5): return 6
+    return (6 if d == a or op == 256 else 3) if d == b else 6
+def split(ws, wt=None):
+    wt = wt or [1] * len(ws)
     I = [dec(w) for w in ws]; n = len(I); C = collections.Counter(); N = collections.Counter(); D = []
     def push(i, r): return i + 3 < n and I[i] == ("addi", 31, 31, -8) and I[i+1] == ("br", 7, 31, 30, 8) and I[i+2] == ("jal", 0, 1 - (i + 2)) and I[i+3] == ("sd", r, 31, 0)
     def lilong(i): return i + 16 < n and I[i][0] == "addi" and I[i][2:] == (0, 0) and all(I[i+1+2*k] == ("slli", I[i][1], I[i][1], 8) and I[i+2+2*k][:3] == ("addi", I[i][1], I[i][1]) for k in range(8))
-    def add(k, i, m): C[k] += m; N[k] += 1; return i + m
+    def add(k, i, m): C[k] += sum(wt[i:i+m]); N[k] += 1; return i + m
     LD = lambda i, r, a, o: I[i] == ("ld", r, a, o)
     i = add("start stubs", 0, 11)
     def leaf(i):  # the load of a right operand to t1 (Gen's g72): number of words before `ld t0, 0(t6)`, else 0
@@ -67,7 +83,7 @@ def split(ws):
         if t[0] == "sd" and t[2] == 5: i = add("bnew", i, 2 if I[i+1][0] == "sd" else 1); continue
         if t == ("addi", 30, 6, 0): i = add("bnew", i, 1); continue
         assert 0, (i, I[i-3:i+6])
-    assert sum(C.values()) == n
+    assert sum(C.values()) == sum(wt)
     pushes = sum(1 for j in range(n - 3) if I[j] == ("addi", 31, 31, -8))
     return C, N, D, pushes, n
 def words(f):
@@ -76,4 +92,5 @@ for f in sys.argv[1:] if __name__ == "__main__" else []:
     C, N, D, p, n = split(words(f))
     big = max((y - x, x) for x, y in zip(D, D[1:] + [n]))
     print(f"\n{f}: {4*n} bytes, {len(D)} defs, largest def {4*big[0]} bytes; {p} pushes; stack check (br + jal per push) = {8*p} bytes = {800*p/(4*n):.1f} %")
-    for k, c in C.most_common(): print(f"  {k:48s} {N[k]:7d} x {4*c:8d} B {100*c/n:5.1f} %")
+    L = [x86len(dec(w)) for w in words(f)]; X = split(words(f), L)[0]; m = sum(L); print(f"  (count, RISC-V bytes, x86-64 bytes; x86-64 in all: {m})")
+    for k, c in C.most_common(): print(f"  {k:48s} {N[k]:7d} x {4*c:8d} B {100*c/n:5.1f} % {X[k]:8d} B {100*X[k]/m:5.1f} %")

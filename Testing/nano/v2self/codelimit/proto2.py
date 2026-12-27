@@ -7,6 +7,7 @@
  L    `let x := constant or one-word local`: no push and pop
  T    one-word results in t0; pushed only when something must be kept (contains L)
  CO   one room check for a run of constant / local operands (of a call, a prim or a tuple; also a local of several words)
+ N    name table j9: one test of 6 constants per call (j6), not 6 nested calls of j5
  X    x86: no `mov r, r` before a shift in place, `mov` / `xor` for register copies and zero
 Output: S.txt (C), X.txt (C + x86 back end in one program), A.txt (C + ARM back end), JX.txt / JA.txt (the translators alone)."""
 import re, sys, os
@@ -15,7 +16,7 @@ P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/La
      "Dsg": "Nano/Lexer/Dsg", "Par1": "Nano/Parser/Par1", "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Gen": "Nano/Codegen/Gen",
      "JArm": "Nano/Codegen/JArm", "JArmTop": "Nano/Codegen/JArmTop", "JX86": "Testing/x86/X86K/JX86", "JX86Top": "Testing/x86/X86K/JX86Top"}
 O = sys.argv[1]; F = set(sys.argv[2].split(",")) - {"none"}
-assert F <= {"HP", "HR", "K", "PRO", "L", "T", "X", "CO"}, F
+assert F <= {"HP", "HR", "K", "PRO", "L", "T", "X", "CO", "N"}, F
 assert "T" not in F or "HR" in F, "T is written for the prim helpers"
 assert not {"T", "L"} <= F
 def sub(t, *prs):
@@ -233,7 +234,11 @@ def jx86(t):
         ("e113 (e106 o 137 t2 t1) 4 t1 x", "e113 (if g == b then o else e106 o 137 t2 t1) 4 t1 x"),
         ("e113 (e106 o 137 t2 t1) 5 t1 x", "e113 (if g == b then o else e106 o 137 t2 t1) 5 t1 x"))
 def jarmtop(t): return sub(t, ("(g34 bnew)", "(g76 (g34 bnew) u)")) if "HP" in F or "HR" in F else t
-FX = {"Gen": gen, "JX86": jx86, "JArmTop": jarmtop}
+def nametab(t):
+    if "N" not in F: return t
+    t, n = re.subn(r"\(j5 \(j5 \(j5 \(j5 \(j5 \(j5 \(0\) g (\d+)\) g (\d+)\) g (\d+)\) g (\d+)\) g (\d+)\) g (\d+)\)", r"(j6 g \1 \2 \3 \4 \5 \6)", t); assert n > 50, n
+    return sub(t, ("def j9 (h : UInt64)", "def j6 (g a b c d e f : UInt64) : UInt64 := j5 (j5 (j5 (j5 (j5 (j5 0 g a) g b) g c) g d) g e) g f\ndef j9 (h : UInt64)"))
+FX = {"NameTab": nametab, "Gen": gen, "JX86": jx86, "JArmTop": jarmtop}
 def stage(p):
     t = FX.get(p, lambda q: q)(open(f"{R}/{P[p]}.lean").read()); t = re.sub(r"/-.*?-/", "", t, flags=re.S)
     return "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter."))) + "\n"
