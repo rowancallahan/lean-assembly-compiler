@@ -238,3 +238,35 @@ For it `t255` got one more check: the input must leave room for the 0 in front (
 A trap in these proofs: the kernel counts a literal fuel (16777216) down if it must compare two calls whose arguments differ only by unfolding. Make the fuel a variable (`defC F`) and take pairs apart before unfolding `let`s.
 `StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
 The two hypotheses must come from the stages before: the size from their own checks, the bytes from the lexer (name characters and number bytes are bytes, tags are below 89). They must not reach a top-level theorem.
+
+## Phase 2, step 4: in the compiler (2026-12-27)
+
+nano now reads and compiles structures itself. Base: keep_round1_feunary @ 4ae8e5c8.
+
+* **Order of the stages:** lexer, layout, frame, **names with dots (`DotSpec`)**, operators, `fun`, pipes, conditions, `match`, fuel loops, `_`, def names, **types (`TypSpec`)**.
+  `t10` in `Typ.lean` is `t92`, `j10`, `t255`; a stage before the types is one more call there and one more `bind` in `DsSpec.ds`.
+* **New trusted text:** `DotSpec.lean`; in the lexer six tokens (`{ } ⟨ ⟩ structure where`) and "a doc comment may come before `structure`"; in the layout rules the column rules for fields.
+* **Both hypotheses of `t255_ok` are proved** from the lexer and the stages before (`DsTop.t10_sound`); no theorem above has a new one.
+* **Layout is stricter than Lean on purpose:** the fields of a declaration stand right of the column of `structure`, all in one column; in braces, a new line does not replace the `,`.
+* **Refused, although Lean accepts:** `(f a).x`, `x.1`, `{}`, a `,` after the last field, a field called like a nano keyword (`len`), a doc comment on a field.
+
+**Size (M): +73,792 bytes** (816,792 to 890,584) for everything here. Keywords are now compared eight bytes at a time, which saved about 14 KB. The largest self-compiled program, self_X (the compiler with the x86
+translator), is at 1,846,683 of 2,097,152 bytes: 88 %, and the gate warns at 90 %.
+
+**Found by the tests of this step, all fixed:**
+* Each operand allocated a new 16 MB buffer (`t210`); a 37-line program needed more than 2 GB. Now it needs as much as its lowered text.
+* `t253` was so large that Lean needed more than 8 minutes for its certificate; it is three defs now.
+* `fun` was recognised by a tag above 70, so the new tokens would have been read as `fun`.
+
+The test glue has no lexer of its own any more. `chk.py` checks for each program: rules, code (in Lean) and the compiler itself (`B2.bin`) agree on accept or refuse; if accepted, Lean accepts,
+and Lean's `m` on the program, Lean's `m` on the lowered text and the run of nano's RISC-V code agree on 6 inputs.
+
+| test (M) | programs | accepted by nano | wrong |
+|---|--:|--:|--:|
+| named cases / traps | 118 / 58 | 35 / 13 | 0 |
+| random edits of tokens and layout (`mut.py 51 1500`) | 1,500 | 240 | 0 |
+| random programs (`fuzz.py 710000 400`) | 400 | 99 | 0 |
+| rules, code and compiler, no Lean (`code.py`) | 1,800 | 284 | 0 |
+| Lean's kernel proves the lowered text (`prove.py 82000 160`) | 173 | 43, all proved | 0 |
+
+The code never refused a program that the rules accept.
