@@ -76,6 +76,7 @@ term with Lean's. `kw_probe.py` rejects `fun`, `λ`, `rfl` as names.
   (`t131`) 1.7 KB, constructor names (`t124`, `t125`) 1.7 KB, repeated names (`t122`) 1.0 KB.
 - `SrcFacts.noFun` (C's own text has no `fun`) adds about 110 s of kernel time to SrcFacts, outside the Joint build.
 - bridge/lakefile.toml lists Nano modules by hand: a new spec file must be added there (`FunSpec` is).
-- Probe set (before the merge): 525 programs, 0 lost, 0 violations, 0 miscompiles.
-- terms (full, before the merge): every def of fun_probe's accepted programs is Lean's term, or equal by proof.
-- Fuzz on the merge: 350 programs (`fun` 230, `match` 60, `fuel` 60) and 137 mutants, 0 findings.
+- Probe set on the merge: 525 programs, 410 accepted (strictgaps 408: p168, p169 gained), 0 lost, 0 violations, 0 miscompiles.
+- terms (full, on the merge): 14,176 defs, 13,106 the same term as Lean's, 1,070 equal by proof, 0 different; every line of the baseline that
+  allowed a program Lean rejects is gone (strictgaps closes them).
+- Fuzz on the merge: 470 programs (`fun` 350, `match` 60, `fuel` 60) and 196 mutants, 0 findings (179 of these texts also on ARM and x86-64).
