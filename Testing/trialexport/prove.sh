@@ -20,10 +20,13 @@ ins = [[], [0], [7], [255] * 9, list(range(40))] + [[random.randrange(256) for _
 open('ev.lean', 'w').write(f'import P_{n}\n' + ''.join(f'#eval IO.println s!"OUT {{{mn} {i}}}"\n' for i in ins))
 r = subprocess.run(['lean', '-j1', 'ev.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH='.:' + os.environ['LEAN_PATH'])); assert r.returncode == 0, 'lean ev.lean failed: ' + r.stdout[-300:] + r.stderr[-300:]
 want = [eval(l) for l in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; assert len(want) == len(ins)
+nat = '; MODE nat' in open('prove.log').read(); stops = 0
 for i, w in zip(ins, want):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')
-    subprocess.run(['./nanorun', n + '.bin', 'in', 'out'], capture_output=True, check=True)
+    st = int(re.search(r'a0 = (-?\d+)', subprocess.run(['./nanorun', n + '.bin', 'in', 'out'], capture_output=True, text=True).stderr)[1])
+    if st == -2: assert nat and not os.path.exists('out'), (i, st, w); stops += 1; continue     # a number that does not fit
+    assert st >= 0, (i, st, w)
     got = list(open('out', 'rb').read()); assert got == w, (i, got, w)
-print(f'run: {len(ins)} inputs, RISC-V output = Lean output on all; e.g. {want[5]}')
+print(f'run: {len(ins)} inputs, RISC-V output = Lean output on {len(ins) - stops}, {stops} clean stops; e.g. {want[5]}')
 P

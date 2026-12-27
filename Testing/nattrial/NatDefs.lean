@@ -28,7 +28,7 @@ elab "nano_reads " ns:ident f:str : command => do
   let nn := (← getCurrNamespace) ++ ns.getId
   Command.liftTermElabM <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do
     let tab := mkConst (nn ++ `table)
-    let some h ← TextCheck.check nn bytes.toList tab addThm | throwError "nano_reads: this text needs the slow check"
+    let h ← TextCheck.check nn bytes.toList tab addThm
     let xx := mkApp2 (mkConst ``Prod [0, 0]) xT xT
     let row := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``String) xx
     addThm (nn ++ `reads) (← mkEq (mkApp (mkConst ``ExprSpec.emitXs) (mkConst (nn ++ `src)))

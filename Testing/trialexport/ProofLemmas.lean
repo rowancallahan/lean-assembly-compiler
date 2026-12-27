@@ -32,15 +32,6 @@ theorem codeComputesLoaded {src : List UInt8} {o : List (String × X × X)} {f :
   fun _ _ _ _ H _ input _ _ hr => entrySrc_loaded H he hr.1 (Nat.lt_of_le_of_lt hr.2.2.1.inputSmall (by decide)) hr.2.1 (hev input) hr.2.2.1
     hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
 
-def reads (t : List UInt8) (o : List (String × X × X)) : Bool :=
-  match emitXs t with | .ok o' => o' == o | .error _ => false
-
-theorem reads_ok {t : List UInt8} {o : List (String × X × X)} (h : reads t o = true) : emitXs t = .ok o := by
-  unfold reads at h
-  split at h
-  · rename_i he; rw [he, eq_of_beq h]
-  · cases h
-
 variable {P : Prog} {env : List V}
 
 /-- a literal that nano's reader must not take for a `Nat` (used as a def of the generated text) -/

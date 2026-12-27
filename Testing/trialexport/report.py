@@ -2,7 +2,7 @@
 import os, random, re, subprocess, sys
 H, O, n, B, U, K = sys.argv[1:]; K = int(K); os.chdir(O); random.seed(20261226)
 log = open('prove.log').read(); ok = re.search(r'nano_prove ok: ([^;]*); m = ([^;]*); (\d+) defs, (\d+) bytes;.*?axioms \[(.*?)\]', log, re.S); assert ok
-thm, m, defs, size, ax = ok.groups(); ax = [a.strip() for a in ax.split(',')]; full = thm.endswith('.correct')
+thm, m, defs, size, ax = ok.groups(); ax = [a.strip() for a in ax.split(',')]; full = thm.endswith('.correct'); nat = '; MODE nat' in log
 st = dict(re.findall(r'^STATEMENT (\S+)\n(.*?)\nEND$', log, re.S | re.M)); assert thm in st
 ins = [[], [0], [7], [255] * 9, list(range(40))] + [[random.randrange(256) for _ in range(random.randrange(1, 60))] for _ in range(K - 5)]
 open('ev.lean', 'w').write(f'import P_{n}\n' + ''.join(f'#eval IO.println s!"OUT {{{m} {i}}}"\n' for i in ins))
@@ -12,17 +12,24 @@ want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; asse
 def rv(i):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')
-    subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out'], capture_output=True, check=True); return list(open('out', 'rb').read())
-def shim(cmd): return lambda i: list(subprocess.run(cmd, input=bytes(i), capture_output=True).stdout)
+    st = int(re.search(r'a0 = (-?\d+)', subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out'], capture_output=True, text=True).stderr)[1])
+    return st, list(open('out', 'rb').read()) if os.path.exists('out') else []
+def shim(cmd):
+    def f(i): r = subprocess.run(cmd, input=bytes(i), capture_output=True); return int(re.search(rb'status (-?\d+)', r.stderr)[1]), list(r.stdout)
+    return f
 runs = [('RISC-V (RV64)', 'rv64', 'the C interpreter nanorun', rv),
         ('ARM (AArch64)', 'arm64', 'qemu-aarch64', shim(['qemu-aarch64', B + '/shim_arm', n + '.arm64.bin']) if os.path.exists(B + '/shim_arm') else None),
         ('x86-64', 'x86_64', 'this machine', shim([B + '/shim_x86', n + '.x86_64.bin']) if os.path.exists(B + '/shim_x86') else None)]
 res = []
 for name, ext, how, f in runs:
     if f is None: res.append((name, ext, 'NOT RUN (no emulator or compiler for it on this host)')); continue
-    for i, w in zip(ins, want): got = f(i); assert got == w, f'WRONG OUTPUT, {name}: input {i}, code {got}, Lean {w}'
-    res.append((name, ext, f'run on {how}: equal to Lean\'s `{m}` on {len(ins)} of {len(ins)} inputs'))
-short = lambda s: re.sub(r'\b(Proven\.Top\.Alloc|Proven\.Top|NanoMain|ExprSpec|Trial)\.', '', s)
+    stops = 0
+    for i, w in zip(ins, want):
+        status, got = f(i)
+        if status == -2: assert nat and not got, f'STOP, {name}: input {i}, Lean {w}'; stops += 1; continue
+        assert status >= 0 and got == w, f'WRONG OUTPUT, {name}: input {i}, status {status}, code {got}, Lean {w}'
+    res.append((name, ext, f'run on {how}: equal to Lean\'s `{m}` on {len(ins) - stops} of {len(ins)} inputs' + (f', a clean stop (-2, no output) on {stops}' if nat else '')))
+short = lambda s: re.sub(r'\b(Proven\.Top\.Alloc|Proven\.Top|NanoMain|ExprSpec|Trial|NatTrial)\.', '', s)
 print(f'''nanoc report for {os.path.basename(U)}
 
 WHAT WAS MADE (in {O})
@@ -46,6 +53,12 @@ IN WORDS
     RISC-V   NanoMain.C_correctLO                                (Nano/Main/RvTop.lean)
     ARM      Proven.Apc.Blocks.C_correct_native_release_armDM    (Arm/apc/Blocks/ArmDMRelease.lean)
     x86-64   X86K.C_correct_release_x86K                         (Testing/x86/X86K/XRelease.lean)''')
+if nat: print(f'''
+THIS PROGRAM COMPUTES WITH `Nat` / `Int`, OR RECURSES IN A WAY NANO HAS NO LOOP FOR
+  Each number is one 64-bit word. If a result does not fit, or a recursion takes 2^64 steps, the program stops with status -2 and no output.
+  The second part of the theorem says: a correctly started run stops with -1 (too little work memory), or stops with -2 (`NoCap` fails), or ends
+  with exactly `{m} input` (if that fits the output block). So an output is never wrong.
+  NOT PROVED: that it stops with -2 only when a number does not fit. A program that always stops would satisfy the theorem too.''')
 if not full: print(f'''
 NOT PROVED: THE TEXT CHECK
   The theorem above has a hypothesis `text_is_read_as_table`: that nano's front end reads {n}.nano as the program the proof is about.

@@ -6,6 +6,7 @@ kernel as written, and are replaced by functions proved equal to them for EVERY 
 * the lexer runs in chunks (`lex_ok`).
 The step function `stp` is `LaySpec.go`'s body without its recursion (same rules, same order).  Nothing here is trusted: all are theorems. -/
 import Nano.Expr.ExprSpec
+import Nano.Main.Sem
 namespace TextFast
 open LaySpec
 
@@ -294,17 +295,247 @@ theorem lex_ok {f : Nat} {x : List UInt8} {w : List UInt64} (H : Lx f x w) (hf :
   rw [show f + (x.length + 1 - f) = x.length + 1 by have := Nat.le_of_ble_eq_true hf; omega] at h
   exact h
 
+/-! ## a `let` ended by its line break: the positions where the lexer puts a `;` (`LaySpec.sites`), and the lexer with them (`LexSpec.lexS`) -/
+theorem con_snd (b : Bool) (i : Nat) (r : Bool × List Nat) : (con b i r).2 = if b then i :: r.2 else r.2 := by unfold con; split <;> rfl
+
+/-- whether the token at `i` starts the body of a `let` without `;` -/
+def sit (N L : Nat) (i : Nat) (s : St) : Bool :=
+  let c := byt N i
+  if c == 10 then false else if c == 32 then false else if c == 13 then false else if c == 45 then false else if c == 47 then false
+  else if c == 124 then false else if c == 60 then false else if c == 64 then false
+  else if c == 40 then (nlR s false).isSome else if c == 41 then false else if c == 91 then (nlR s false).isSome
+  else if c == 93 then false else if c == 59 then false else if c == 61 then false
+  else if isWn (byt N i) then (nlWN N L i (wordEndN N L L i) s).isSome else false
+
+/-- the positions found in `k` steps -/
+def sitL (N L : Nat) : Nat → Nat × St → List Nat
+  | 0, _ => []
+  | k + 1, p => if p.1 < L then (if sit N L p.1 p.2 then p.1 :: sitL N L k (stp N L p.1 p.2) else sitL N L k (stp N L p.1 p.2)) else []
+
+theorem nlW_eq (x : List UInt8) (i j : Nat) (s : St) : nlWN (num x) x.length i j s = nlW x i j s := by simp only [nlWN, nlW, wordNl_eq]
+
+/-- one step of the scan -/
+theorem go_one (x : List UInt8) (f i : Nat) (s : St) (h : i < x.length) :
+    go (f + 1) x i s = con (sit (num x) x.length i s) i (go f x (stp (num x) x.length i s).1 (stp (num x) x.length i s).2) := by
+  by_cases h10 : (byte x i == 10) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h32 : (byte x i == 32) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h13 : (byte x i == 13) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h45 : (byte x i == 45) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  by_cases h47 : (byte x i == 47) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+    all_goals rfl
+  by_cases h124 : (byte x i == 124) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+    all_goals rfl
+  by_cases h60 : (byte x i == 60) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+    all_goals rfl
+  by_cases h64 : (byte x i == 64) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  by_cases h40 : (byte x i == 40) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h41 : (byte x i == 41) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h91 : (byte x i == 91) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h93 : (byte x i == 93) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h59 : (byte x i == 59) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h61 : (byte x i == 61) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
+  split <;> rfl
+
+theorem go_sites (x : List UInt8) : ∀ (f i : Nat) (s : St), (go f x i s).2 = sitL (num x) x.length f (i, s)
+  | 0, i, s => rfl
+  | f + 1, i, s => by
+    by_cases h : i < x.length
+    · rw [go_one x f i s h, con_snd, go_sites x f]; simp only [sitL, ite_eq_left h]
+    · simp only [go, sitL, ite_eq_right h]
+
+theorem run_end {N L : Nat} : ∀ (k : Nat) (p : Nat × St), ¬ p.1 < L → sitL N L k p = []
+  | 0, _, _ => rfl
+  | _ + 1, _, h => by simp only [sitL, ite_eq_right h]
+
+theorem sitL_add (N L : Nat) : ∀ (a b : Nat) (p : Nat × St), sitL N L (a + b) p = sitL N L a p ++ sitL N L b (run N L a p)
+  | 0, b, p => by rw [Nat.zero_add]; rfl
+  | a + 1, b, p => by
+    rw [Nat.succ_add]; simp only [sitL, run]
+    by_cases h : p.1 < L
+    · simp only [ite_eq_left h]; rw [sitL_add N L a b]; split <;> rfl
+    · simp only [ite_eq_right h, List.nil_append]
+      have hr : ∀ a, run N L a p = p := fun a => by
+        induction a with
+        | zero => rfl
+        | succ a ih => simp only [run, ite_eq_right h]; exact ih
+      rw [hr, run_end b p h]
+
+theorem sit_step {N L a b c : Nat} {p q : Nat × St} {s t u : List Nat} (h : run N L a p = q) (hs : sitL N L a p = s) (ht : sitL N L b q = t)
+    (hu : s ++ t = u) (hc : a + b = c) : sitL N L c p = u := by subst hc hu; rw [sitL_add, hs, h, ht]
+
+/-- **the insertion points** -/
+theorem sites_ok {x : List UInt8} {N L : Nat} {s : List Nat} (hN : num x = N) (hL : x.length = L) (h : sitL N L L s0 = s) : sites x = s := by
+  subst hN hL; unfold sites; rw [go_sites]; exact h
+
+open LexSpec (lexS)
+/-- the rest `l` of a text of length `n` lexes to `w` with a `;` at each of `s` -/
+def LxS (n f : Nat) (s : List Nat) (l : List UInt8) (w : List UInt64) : Prop := ∀ d, lexS n (f + d + 1) s l = some w
+
+theorem lexS_cons (n f : Nat) (s : List Nat) (c : UInt8) (r : List UInt8) (h : (s.head?.any fun i => i + (c :: r).length == n) = false) :
+    lexS n (f + 1) s (c :: r) = (LexSpec.step (c :: r)).bind fun p => (lexS n f s p.2).map (p.1 ++ ·) := by
+  simp only [lexS, h, Bool.false_eq_true, ite_false]
+theorem lexS_site (n f i : Nat) (s : List Nat) (l : List UInt8) (h : i + l.length = n) : lexS n (f + 1) (i :: s) l = (lexS n f s l).map (13 :: ·) := by
+  subst h; cases l <;> simp [lexS]
+
+theorem lxS_nil (n : Nat) : LxS n 0 [] [] [] := fun d => by simp [lexS]
+
+theorem step_lt {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec.step l = some (e, r)) : r.length < l.length := by
+  match l, h with
+  | [], h => simp [LexSpec.step] at h
+  | c :: rr, h =>
+    -- as `NanoMain.step_len` (Nano/Main/Sem.lean)
+    simp only [LexSpec.step] at h
+    have htl : rr.tail.length ≤ rr.length := by cases rr <;> simp
+    have htt : rr.tail.tail.length ≤ rr.tail.length := by cases rr.tail <;> simp
+    by_cases i1 : (c == 32 || c == 10 || (c == 13 && rr.head? == some 10)) = true
+    · rw [ite_eq_left i1] at h; cases h; simp
+    rw [ite_eq_right i1] at h
+    by_cases i2 : (c == 45 && rr.head? == some 45) = true
+    · rw [ite_eq_left i2] at h; cases h; have := NanoMain.dw_len (p := (· != 10)) rr.tail; simp only [List.length_cons]; omega
+    rw [ite_eq_right i2] at h
+    by_cases i3 : (c == 45 && rr.head? == some 62) = true
+    · rw [ite_eq_left i3] at h; cases h; simp only [List.length_cons]; omega
+    rw [ite_eq_right i3] at h
+    split at h
+    · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
+      have he' : r = t := by split at he <;> simp_all
+      subst he'
+      split at hb
+      · obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 hb
+        have := NanoMain.docWs_len _ _ _ hu; have := LexSpec.blockEnd_le 0 _ _ hd; simp only [List.length_cons]; omega
+      · have := LexSpec.blockEnd_le 0 _ _ hb; simp only [List.length_cons]; omega
+    split at h
+    · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
+      have he' : r = t := by split at he <;> simp_all
+      subst he'
+      have := NanoMain.attrEnd_len _ _ _ _ hb; simp only [List.length_cons]; omega
+    split at h
+    · rename_i s k hf
+      cases h
+      have h1 := NanoMain.op_ne _ (List.mem_of_find?_eq_some hf)
+      simp only [List.length_drop, List.length_cons] at h1 ⊢; omega
+    · have hw : ((c :: rr).takeWhile LexSpec.isW).length + ((c :: rr).dropWhile LexSpec.isW).length = rr.length + 1 := by
+        have := List.takeWhile_append_dropWhile (p := LexSpec.isW) (l := c :: rr)
+        have := congrArg List.length this; simp only [List.length_append] at this; simpa using this
+      have hc : ∀ hc : LexSpec.isW c = true, ((c :: rr).dropWhile LexSpec.isW).length < (c :: rr).length := by
+        intro hc
+        have : ((c :: rr).takeWhile LexSpec.isW).length ≥ 1 := by simp [hc]
+        simp only [List.length_cons]; omega
+      split at h
+      · rename_i hd
+        have := hc (NanoMain.isD_isW c hd)
+        split at h
+        · cases h; exact this
+        · split at h
+          · cases h; exact this
+          · cases h
+      · split at h
+        · have := hc ‹_›
+          split at h
+          · cases h
+          split at h
+          · obtain ⟨⟨n, e'⟩, hs, he⟩ := Option.map_eq_some_iff.1 h
+            cases he
+            have := NanoMain.scopeLine_len _ _ _ _ hs
+            show e'.length < _; omega
+          split at h
+          · split at h
+            · cases h; exact this
+            · cases h
+          split at h
+          · cases h
+          cases h; exact this
+        · cases h
+
+theorem lexK_len : ∀ {k : Nat} {l r : List UInt8} {e : List UInt64}, lexK k l = some (e, r) → r.length ≤ l.length
+  | 0, l, r, e, h => by simp only [lexK, Option.some.injEq, Prod.mk.injEq] at h; rw [h.2]; exact Nat.le_refl _
+  | k + 1, [], r, e, h => by simp only [lexK, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.2]; exact Nat.le_refl _
+  | k + 1, c :: l, r, e, h => by
+    simp only [lexK, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at h
+    obtain ⟨⟨e1, r1⟩, hs, ⟨e2, r2⟩, hk, -, h2⟩ := h
+    simp only at hk h2; subst h2
+    have := step_lt hs; have := lexK_len hk; omega
+
+/-- a chunk that ends at or before the next insertion point -/
+theorem lxS_chunk {n : Nat} {s : List Nat} : ∀ {k f : Nat} {l r : List UInt8} {e w : List UInt64}, lexK k l = some (e, r) →
+    (∀ i, s.head? = some i → n ≤ i + r.length) → LxS n f s r w → LxS n (k + f) s l (e ++ w)
+  | 0, f, l, r, e, w, h, _, H => by
+    simp only [lexK, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; rw [Nat.zero_add]; exact H
+  | k + 1, f, [], r, e, w, h, _, H => by
+    simp only [lexK, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    intro d; have := H (k + 1 + d); rw [show f + (k + 1 + d) + 1 = k + 1 + f + d + 1 by omega] at this; exact this
+  | k + 1, f, c :: l, r, e, w, h, hi, H => by
+    simp only [lexK, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at h
+    obtain ⟨⟨e1, r1⟩, hs, ⟨e2, r2⟩, hk, h1, h2⟩ := h
+    simp only at hk h1 h2; subst h1 h2
+    have ih := lxS_chunk hk hi H
+    intro d
+    have hl := step_lt hs; have hl2 := lexK_len hk
+    have hne : (s.head?.any fun i => i + (c :: l).length == n) = false := by
+      cases hh : s.head? with
+      | none => rfl
+      | some i => have := hi i hh; simp only [Option.any_some, beq_eq_false_iff_ne]; omega
+    rw [show k + 1 + f + d + 1 = (k + f + d + 1) + 1 by omega]
+    rw [lexS_cons _ _ _ _ _ hne, hs, Option.bind_some, ih d, List.append_assoc]; rfl
+
+theorem lxS_site {n f i : Nat} {s : List Nat} {l : List UInt8} {w : List UInt64} (hi : i + l.length = n) (H : LxS n f s l w) :
+    LxS n (f + 1) (i :: s) l (13 :: w) := by
+  intro d
+  rw [show f + 1 + d + 1 = (f + d + 1) + 1 by omega]
+  rw [lexS_site _ _ _ _ _ hi, H d]; rfl
+
+/-- `(e ++ r).length` from `r.length` -/
+theorem len_app {c r l : List UInt8} {a b : Nat} (hr : r.length = a) (hl : c ++ r = l) (h : c.length + a = b) : l.length = b := by
+  subst hl hr h; exact List.length_append
+
+/-- a chunk as the tool states it (`m`: the length of the rest) -/
+theorem lxS_step {n k f g m : Nat} {s : List Nat} {l r : List UInt8} {e w' w : List UInt64} (H : LxS n f s r w') (h : lexK k l = some (e, r))
+    (hm : r.length = m) (hi : (s.head?.all fun i => Nat.ble n (i + m)) = true) (hw : e ++ w' = w) (hg : k + f = g) : LxS n g s l w := by
+  subst hw hg hm
+  refine lxS_chunk h (fun i hh => ?_) H
+  rw [hh] at hi; exact Nat.le_of_ble_eq_true hi
+
+theorem lxS_put {n f g i m : Nat} {s : List Nat} {l : List UInt8} {w' w : List UInt64} (H : LxS n f s l w') (hm : l.length = m)
+    (hi : Nat.beq (i + m) n = true) (hw : 13 :: w' = w) (hg : f + 1 = g) : LxS n g (i :: s) l w := by
+  subst hw hg hm; exact lxS_site (Nat.eq_of_beq_eq_true hi) H
+
+/-- **the lexer with inserted `;`**, from its chunks -/
+theorem lexN_nl {f L : Nat} {x : List UInt8} {w0 w : List UInt64} {s : List Nat} (h0 : lexAll (x.length + 1) x = some w0) (hb : LexSpec.bal w0 = false)
+    (hs : sites x = s) (hL : x.length = L) (H : LxS L f s x w) (hf : Nat.ble f (2 * L + 1) = true) : ExprSpec.lexN x = some w := by
+  unfold ExprSpec.lexN
+  rw [h0, Option.bind_some, hb, hs, hL]
+  have h := H (2 * L + 1 - f)
+  rw [show f + (2 * L + 1 - f) + 1 = 2 * L + 2 by have := Nat.le_of_ble_eq_true hf; omega] at h
+  exact h
+
+theorem lexN_plain {x : List UInt8} {w : List UInt64} (h0 : lexAll (x.length + 1) x = some w) (hb : LexSpec.bal w = true) : ExprSpec.lexN x = some w := by
+  unfold ExprSpec.lexN; rw [h0, Option.bind_some, hb]; rfl
+
 /-! ## `emitXs` from its stages -/
 open ExprSpec ParSpec
 theorem reads_of {src : List UInt8} {w ts : List UInt64} {k : List Tok} {ds : List DefI} {as : List DefA} {o : List (String × X × X)}
-    (hx : lexAll (src.length + 1) src = some w) (hb : LexSpec.bal w = true) (hd : DsSpec.ds w = some ts) (ht : tokens ts = some k)
+    (hx' : lexN src = some w) (hd : DsSpec.ds w = some ts) (ht : tokens ts = some k)
     (hp : pDefs (8 * k.length + 8) (k.length + 1) [] k = some (ds, as))
     (hm : (match ds.getLast? with | some d => isMain d | none => false) = true) (hn : NumSpec.numOkP as = true)
     (he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets k, sideNils k) = some o)
     (hs : (Nat.beq (o.map (·.1)).eraseDups.length (o.map (·.1)).length && !(o.map (·.1)).any reserved) = true) (hf : namesB o = true)
     (hg : ((ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true)
     (ha : (o.all fun e => ddAllB e.2.2) = true) (hl : LaySpec.layOk src = true) : emitXs src = .ok o := by
-  have hx' : lexN src = some w := by unfold lexN; rw [hx, Option.bind_some, hb]; rfl
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
   have h1 := Nat.eq_of_beq_eq_true hs.1
   unfold emitXs
