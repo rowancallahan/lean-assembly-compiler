@@ -121,6 +121,24 @@ def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
     else (0, bnew)
   else (0, bnew)
 
+-- the characters of a name from i on have a dot
+def t165 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if bget t i == 1 then (if bget t (i + 1) == 46 then 1 else t165 n t (i + 2)) else 0
+-- at j a constructor `.red`, `C.red`
+def t166 (t : Buf) (j : UInt64) : UInt64 := if bget t j == 14 then t165 16777216 t (j + 1) else 0
+
+-- the constructors `C.red | .green … =>` from j on
+def t167 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+  | 0, t, j, o => (0, bnew)
+  | n + 1, t, j, o =>
+    let e := t0 t j;
+    if (if e == 0 then 0 else t166 t j) == 1 then
+      if bget t e == 19 then ((e + 1) * 4, bpush (t6 16777216 t j e o) 33)
+      else if bget t e == 18 then t167 n t (e + 1) (bpush (t6 16777216 t j e o) 18)
+      else (0, bnew)
+    else (0, bnew)
+
 def t7 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   let e := t0 t j;
   if j < bsize t then
@@ -130,12 +148,22 @@ def t7 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
       else t60 16777216 t j (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6)
     else if t4 t j e == 1 then if bget t e == 19 then ((e + 1) * 4 + 2, if f == 1 then o else bpush o 34) else (0, bnew)
     else if bget t j == 14 then if bget t e == 19 then
-        if t2 t j e == 1 then (0, bnew) else if t3 t j e == 1 then (0, bnew) else
+        if t2 t j e == 1 then (0, bnew) else if t3 t j e == 1 then (0, bnew) else if t166 t j == 1 then (0, bnew) else
         ((e + 1) * 4 + 2, bpush (t5 (bpush (t6 16777216 t j e (bpush (if f == 1 then o else bpush o 34) 2)) 9)) 13)
       else (0, bnew)
     else if bget t j == 6 then if f == 1 then t8 t j o else (0, bnew)
     else (0, bnew)
   else (0, bnew)
+
+-- an arm of a match on an enum (cell 0 in the result), or the first arm (f = 1) of any match
+def t164 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
+  if t166 t j == 1 then t167 16777216 t j (bpush o (if f == 1 then 109 else 110))
+  else if f == 1 then t7 t j 1 o
+  else
+    let (q, o1) := t7 t j 0 (bpush o 110);
+    if (q &&& 3) == 2 then (q, o1) else (0, bnew)
+-- the cell of the result q
+def t168 (q : UInt64) : UInt64 := if (q &&& 3) == 0 then 6 else q &&& 3
 
 def t9 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | 0, t, i, d, s, c, o => bnew
@@ -148,8 +176,8 @@ def t9 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
         if t3 t i e == 1 then
           if bget t e == 18 then
             if bget s d == 4 then
-              let (q, o1) := t7 t (e + 1) 1 (bpush o 13);
-              if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
+              let (q, o1) := t164 t (e + 1) 1 (bpush o 13);
+              if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (t168 q)) 0 o1
             else if bget s d == 5 then
               let (q, o1) := t64 t (e + 1) 1 (bpush o 13);
               if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
@@ -177,6 +205,9 @@ def t9 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           let (q, o1) := t64 t e 0 o;
           if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (q &&& 3)) 0 o1
         else if bget s d == 2 then bnew
+        else if bget s d == 6 then
+          let (q, o1) := t164 t e 0 o;
+          if q == 0 then bnew else t9 n t (q >>> 2) d (bset s d (t168 q)) 0 o1
         else t9 n t e d s 0 (bpush o 18)
       else if k == 6 then t9 n t e (d + 1) (if d + 1 < bsize s then bset s (d + 1) 0 else bpush s 0) 0 (bpush o 6)
       else if k == 7 then
@@ -265,7 +296,7 @@ def t12 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 → UInt6
                 if q == 0 then 0 else t12 n t q d (bset s d (m + 1)) u1 (m + 1) 0
               else 0
             else
-              let (q, o1) := t7 t (e + 1) 1 bnew;
+              let (q, o1) := t164 t (e + 1) 1 bnew;
               if q == 0 then 0 else t12 n t (q >>> 2) d (bset s d 0) u (m + 1) 0
           else 0
         else t12 n t e d s u m 1
@@ -1135,6 +1166,14 @@ def t160 : Nat → Buf → UInt64 → UInt64
       if e == 0 then 0 else if bget t e == 55 then t160 n t (e + 1) else t3 t e (t0 t e)
     else 0
 
+-- `| red | green …` from i on: the position after it, the names at the end of o
+def t163 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+  | 0, t, i, o => (0, o)
+  | n + 1, t, i, o =>
+    let e := t0 t (i + 1);
+    if (if bget t i == 18 then if e == 0 then 0 else bget t (i + 1) else 0) == 14 then t163 n t e (t6 16777216 t (i + 1) e o)
+    else (i, o)
+
 -- the rewrite.  q: 1 a name continues after its `.`, + 2 in the name before a `with`
 def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, q, o => bnew
@@ -1148,7 +1187,16 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         if bget t e == 55 then t161 n t (e + 1) (q ||| 1) (bpush (bpush (t6 16777216 t a (e - 1) o) 1) 46)
         else t161 n t (if q < 2 then e else t0 t e) 0 (t6 16777216 t a e o)
       else if q == 0 then
-        if k == 100 then
+        if k == 107 then
+          let a := t0 t e;
+          let p := bpush (t6 16777216 t e a (bpush o 107)) 106;
+          let (j, r) := t163 16777216 t (if bget t a == 106 then a + 1 else a) p;
+          if (if bget t e == 14 then if a == 0 then 14 else bget t j else 14) == 14 then bnew else t161 n t j 0 r
+        else if (if k == 55 then k1 else if k == 108 then 1 else 0) == 1 then t161 n t e 1 (bpush (bpush (bpush o 14) 1) 46)
+        else if (if bget t e == 55 then (if k == 3 then k1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (bpush (bpush o 3) 55)
+        else if (if bget t e == 55 then (if k == 5 then k1 else if k == 7 then 1 else if k == 31 then 1 else if k == 101 then 1
+          else if k == 103 then 1 else 0) else 0) == 1 then bnew
+        else if k == 100 then
           let w := t160 16777216 t e;
           t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 104 else 100))
         else

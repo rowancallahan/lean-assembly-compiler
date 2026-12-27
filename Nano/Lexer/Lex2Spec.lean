@@ -31,7 +31,7 @@ def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then
 after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
 54: `~~~`, 55: the `.` of `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`;
 71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`); 100 to 103: `{` `}` `⟨` `⟩` (`DotSpec.dots`, `TypSpec.tyDs`);
-108 (in `step`): a `.` after a space. -/
+108: a space and a `.` (a constructor `.red`). -/
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
@@ -39,7 +39,7 @@ def opTable : List (List UInt8 × UInt64) :=
    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([61], 83), ([123], 100), ([125], 101),
-   ([226, 159, 168], 102), ([226, 159, 169], 103)]
+   ([226, 159, 168], 102), ([226, 159, 169], 103), ([32, 46], 108)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
@@ -223,8 +223,7 @@ def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
-    if c == 32 && r.head? == some 46 then some ([108], r.tail)   -- the `.` of a constructor after a space
-    else if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
+    if (c == 32 && r.head? != some 46) || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 45 && r.head? == some 62 then some ([17], r.tail)
     else if c == 47 && r.head? == some 45 then

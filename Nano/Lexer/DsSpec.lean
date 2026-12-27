@@ -90,11 +90,12 @@ def ctrs : Nat → List UInt64 → Option (List UInt64 × List UInt64)
 
 def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
   (splitTok ts).bind fun (a, r) =>
-    if a.head? = some 14 ∧ hasDot a.tail = true then (ctrs ts.length ts).map fun (ws, r2) => (.ctr ws, r2) else
     if a.head? = some 5 then
       (match r with | 19 :: r' => some (.lit a, r') | _ => (lits ts.length ts).map fun (ws, r2) => (.or ws, r2))
     else if a = WILD then (match r with | 19 :: r' => some (.wild, r') | _ => none)
-    else if a.head? = some 14 then (match r with | 19 :: r' => some (.var a, r') | _ => none)
+    else if a.head? = some 14 then
+      if hasDot a.tail = true then (ctrs ts.length ts).map fun (ws, r2) => (.ctr ws, r2)
+      else (match r with | 19 :: r' => some (.var a, r') | _ => none)
     else if a = [6] then
       (splitTok r).bind fun (x, r1) =>
         if x.head? = some 14 then
@@ -193,12 +194,12 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
       if cs.head? = some 1 then
         (pat r).bind fun (p, r2) => (armCode false p).bind fun (w, c) =>
           (go f r2 (cell c :: cs.tail) false).map (w ++ ·)
-      else if cs.head? = some 6 then
-        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go f r2 (c :: cs.tail) false).map (w ++ ·)
       else if cs.head? = some 3 then
         (pat2 r).bind fun (p, q, r2) =>
           (go f r2 (cell2 (armCode2 false p q).2 :: cs.tail) false).map ((armCode2 false p q).1 ++ ·)
       else if cs.head? = some 2 then none
+      else if cs.head? = some 6 then
+        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go f r2 (c :: cs.tail) false).map (w ++ ·)
       else (go f r cs false).map (18 :: ·)
     else if a = [6] then (go f r (0 :: cs) false).map (6 :: ·)
     else if a = [7] then

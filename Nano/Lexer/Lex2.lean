@@ -51,14 +51,14 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
   else if d == 6 then (if a == 57408486263125 then 3 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
-  else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else 14)
   else 14
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
     let d := rd x (p + 1);
     let f := rd x (p + 2);
-    if c == 32 then 90
+    if c == 32 then if d == 46 then 108 else 90
     else if c == 10 then 90
     else if c == 13 then if d == 10 then 90 else 0
     else if c == 40 then 6
@@ -101,6 +101,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
 
 def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   if k == 9 then p + 2
+  else if k == 108 then p + 2
   else if k == 16 then p + 2
   else if k == 19 then p + 2
   else if k == 23 then p + 2
@@ -299,14 +300,14 @@ def s17 (x : List UInt8) (i k : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
   if j == 0 then 0
   else if k == 2 then if rd x j == 64 then if rd x (j + 1) == 91 then 1 else s18 x j k
-    else if s45 x j == 105 then 1 else s18 x j k
+    else if s45 x j == 105 then 1 else if s45 x j == 107 then 1 else s18 x j k
   else s18 x j k
 
 def s23 (k : UInt64) : UInt64 := if k == 92 then 1 else if k == 97 then 1 else if k == 98 then 1 else 0
 
 def s25 (x : List UInt8) (j : UInt64) : UInt64 :=
   let k := s45 x j;
-  if k == 105 then 1 else s23 k
+  if k == 105 then 1 else if k == 107 then 1 else s23 k
 
 def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
