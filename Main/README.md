@@ -12,6 +12,7 @@ statement. `packagesDir = ../bridge/.lake/packages` (shares con-leche's build wi
 | `JointCloseDM.lean` | proof (statements restated on `armDM`) | the headline on DeepMind AArch64: `nano_theorem_dm`, `nano_correct_dm`, `joint_close_dm` (from `Arm/apc` `C_correct_native_release_armDM`) |
 | `JointCloseX86.lean` | proof (statements restated on `x86K`) | **opt-in** headline on x86-64: `nano_theorem_x86` (from `X86K.C_correct_release_x86K`, `Testing/x86/X86K/XRelease.lean`). Uses the PROPOSED Spec file `Testing/x86/Spec/X86/Kraken.lean` (pending owner review; Testing/notes/TRUST_READ.md, X86_STATUS.md). Built only by `lakefile-x86.toml` |
 | `JointCloseRV.lean` | proof (statement restated on `riscv`) | the headline on Sail RISC-V: `nano_theorem_rv` (`Joint.nano_theorem` with `compileC`, `H := NanoMain.C_correctLO`). Built by the ROOT package only (`../lakefile.toml`, lib `JointRV`: it needs the Sail RV model at `../deps/sail-riscv-lean-435`); `main_checks.sh` step `rv` (`ROOT=1`) |
+| `JointAccept.lean`, `AcceptPin.lean`, `JointAcceptRV.lean` | proof (statements: PROPOSAL, Testing/notes/ACCEPT.md) | `nano_theorem` from the compiler's answer alone: `nano_theorem_compiled`, `_loaded`, `_rv`; `AcceptPin` writes the statements out again, so a change is noticed |
 | `Side/Corollaries/Joint.lean` | proof | earlier forms (`joint_gen`, `joint_gen_loaded`, `joint_close`, …); lib `Side`, not imported by the main line |
 | `lakefile.toml` | build | libs NanoSrc, BridgeSrc, Joint (roots Joint, JointLean, CleanStop), Side |
 | `lakefile-arm.toml`, `lake-packages-arm.json`, `ARM_BUILD.md` | build | the ARM build (adds DeepMind's `arm64`; `JointCloseDM`) |
@@ -27,5 +28,5 @@ Checked by `Testing/scripts/main_checks.sh` (steps joint, leanchecker, arm, x86)
 
 | kind | files | lines |
 |---|--:|--:|
-| proof | 5 | 652 |
+| proof | 8 | 787 |
 | total | 5 | 652 |
