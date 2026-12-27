@@ -11,11 +11,16 @@ one.  It knows the type of every name and removes user structures: the parser re
 THE TABLE.  A type is a code: 1 every type without a structure (the parser checks those), `k + 2` structure `k`; 0: not known.
 `ss` has a row per structure, `ds` the codes of each def's parameters and result, `env` the code of each local name.
 TYPING IS NOMINAL: where one of two types that must agree is a structure the codes must be equal, so two structures with the
-same fields stay different and a structure is never a pair or a word.  `⟨ ⟩` and `{ }` need a known expected type.
+same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`, `{ }` and `{ p with }` need a known expected type:
+`let q : P := { p with x := 1 }`.  Without the `: P` Lean accepts it, but finds the type of `q` so late that in a later
+`match 64 + q.y with` the 64 is a Nat.
 WHAT IT MAY ASSUME: `match`, `fun`, the conditions, pipes and `_` are gone (the stages before), so an expression is one of
 the parser's forms or a new one.  It need not check the grammar: a text it reads differently from the parser has no parse.
-PLAIN NUMBERS.  A field gives a number its type, a pair does not.  A number that is a field inside a `let` value (`l`) is
-written as a use of the identity def `UID`, whose parameter has type `UInt64`; `NumSpec` then types it as Lean does.
+PLAIN NUMBERS.  A field gives a number its type, a pair does not.  A number that is the whole value of a field inside a `let`
+value (`l`) is written as a use of the identity def `UID`, whose parameter has type `UInt64`: Lean gives it that type at once.
+Every other number (in an operator, in parentheses, in an `if`) stays plain, and the stage relies on `NumSpec`, which reads it
+as a pair's field: a number that Lean would type by the field alone is a Nat there, and is then rejected or has the same value.
+A number in an operator must stay plain: Lean makes the 7 in `7 + (a <<< 3)` a Nat and rejects it, even as a field.
 Stricter than Lean: fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
 import Nano.Lexer.TokSplit
 import Nano.Lexer.NameSpec
@@ -113,10 +118,18 @@ def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option Nat :=
   | b :: r => (env.lookup b).bind fun c => path ss c r
   | [] => none
 
-/-- `mk`, and the names Lean makes for every structure: no field may have them -/
+/-- `mk`, and the names of what Lean itself defines for every structure (`rec` `recOn` `casesOn` `ctorIdx` `noConfusion`
+`noConfusionType` `_sizeOf_1` `_sizeOf_inst`): Lean refuses a field with such a name -/
 def MK : W := [14, 1, 109, 1, 107, 0]
-def badFld : List W := [MK] ++ ["rec", "recOn", "casesOn", "noConfusion", "noConfusionType", "ctorIdx", "toCtorIdx", "ctorElim",
-  "ctorElimType", "sizeOf_spec", "ext", "ext_iff"].map fun s => 14 :: (s.toUTF8.toList.flatMap fun b => [1, b.toUInt64]) ++ [0]
+def badFld : List W := [MK,
+  [14, 1, 114, 1, 101, 1, 99, 0],
+  [14, 1, 114, 1, 101, 1, 99, 1, 79, 1, 110, 0],
+  [14, 1, 99, 1, 97, 1, 115, 1, 101, 1, 115, 1, 79, 1, 110, 0],
+  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 73, 1, 100, 1, 120, 0],
+  [14, 1, 110, 1, 111, 1, 67, 1, 111, 1, 110, 1, 102, 1, 117, 1, 115, 1, 105, 1, 111, 1, 110, 0],
+  [14, 1, 110, 1, 111, 1, 67, 1, 111, 1, 110, 1, 102, 1, 117, 1, 115, 1, 105, 1, 111, 1, 110, 1, 84, 1, 121, 1, 112, 1, 101, 0],
+  [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 49, 0],
+  [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 105, 1, 110, 1, 115, 1, 116, 0]]
 
 /-! ## expressions -/
 /-- the parts of an expression that are open, innermost first.  Every one saves the expected type `e` of the expression
@@ -156,6 +169,10 @@ def push (s : St) (k : K) (e : Nat) (l : Bool) : St :=
 def back (s : St) (f : Fr) (stk : List Fr) : St :=
   { env := s.env.drop (s.env.length - f.n), stk := stk, e := f.e, c := 0, l := f.l }
 
+/-- the state after a `let` value.  If no type is expected of the `let` itself (it ends the value of another `let`), only a
+type without a structure may follow: Lean postpones such a value, and a structure's type would not be known in time -/
+def after (s : St) (env : List (W × Nat)) : St := { s with env := env ++ s.env, e := if s.e = 0 then 1 else s.e }
+
 /-- the expected type of the operand that comes next -/
 def want (s : St) : Nat := match s.stk with | ⟨.args (p :: _) _ _, _, _, _⟩ :: _ => p | _ => s.e
 def inArgs (s : St) : Bool := match s.stk with | ⟨.args _ _ _, _, _, _⟩ :: _ => true | _ => false
@@ -192,6 +209,8 @@ def UID : W := [14, 1, 36, 1, 117, 0]
 
 /-- the values of the fields from `i` up to `j` of variable `p`, a `,` after each -/
 def keep (s : S) (p : W) (i j : Nat) : W := ((s.flds.drop i).take (j - i)).flatMap fun f => sub p f.val ++ [15]
+/-- the values of the fields from `i` on, a `,` before each -/
+def tail (s : S) (p : W) (i : Nat) : W := (s.flds.drop i).flatMap fun f => [15] ++ sub p f.val
 
 /-- `x :=` where field `x` of type `c` must come -/
 def fldEq (ss : List S) (c : Nat) (r : W) : Option (Nat × Fld × W) :=
@@ -227,11 +246,11 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
         if i ≠ 0 then none else some ([6], push s (.recd (want s) 0) f.ty s.l, r2)
       else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun c =>
-        if want s ≠ 0 ∧ want s ≠ c then none else
+        if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) => ([6] ++ keep t p 0 i, push s (.wth c i p) f.ty s.l, r3)
       else some ([6], push s .par (want s) s.l, r)
     | [] => none
-  else if a.head? = some 5 then fin (if inFld s && s.l then [6] ++ UID ++ a ++ [7] else a) s 1 r
+  else if a.head? = some 5 then fin (if inFld s && s.l && !isOp (r.headD 0) then [6] ++ UID ++ a ++ [7] else a) s 1 r
   else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] s 1 r1 | _ => none)
   else if a.head? = some 14 then
     match local? ss s.env a with
@@ -263,10 +282,10 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     /- the end `w` of a `( … )` whose value has type `t` -/
     let fin (w : W) (t : Nat) (r : W) : Option (W × St × W) := (done s1 t).map fun (w', s2) => (w ++ w', s2, r)
     match f.k with
-    | .letv x => if k = 13 then some ([13] ++ splitW ss s.c x, { s1 with env := (x, s.c) :: s1.env }, r) else none
-    | .letp x y => if k = 13 then some ([13], { s1 with env := (y, 1) :: (x, 1) :: s1.env }, r) else none
+    | .letv x => if k = 13 then some ([13] ++ splitW ss s.c x, after s1 [(x, s.c)], r) else none
+    | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
     | .cond =>
-      if k = 23 ∨ k = 20 then some ([k], { s with c := 0 }, r)
+      if k = 23 ∨ k = 20 then some ([k], { s with c := 0, env := s1.env }, r)
       else if k = 33 then some ([33], push s1 .thn s1.e s1.l, r) else none
     | .thn => if k = 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r) else none
     | .par =>
@@ -284,7 +303,7 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
         if i < j then some ([15] ++ keep t p (i + 1) j, push s1 (.wth c j p) g.ty s1.l, r1) else none
       else if k = RB then
         match r with
-        | 7 :: r1 => fin ((if i + 1 < t.flds.length then ([15] ++ keep t p (i + 1) t.flds.length).dropLast else []) ++ [7]) c r1
+        | 7 :: r1 => fin (tail t p (i + 1) ++ [7]) c r1
         | _ => none
       else none
     | _ => none

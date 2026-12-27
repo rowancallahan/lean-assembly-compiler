@@ -139,3 +139,29 @@ rejected by the checked-in compiler (dcf2e6f8). With `bpush b 1` as the body, or
 * Where: I think the ownership stage (`Nano/Ownership/Own.lean`), not confirmed. It seems to mark a parameter as read-only when nothing in the def changes it.
 * Why it may be small: `OwnSpec.progOk` asks only that some assignment of kinds exists, and "owned" looks valid here. Then only the search changes, not the rules.
 * First step: run the stages one by one on `f bnew` and see which one returns the empty buffer.
+
+## Phase 2, step 2: the code, two wrong accepts, and a size problem (2026-12-27)
+
+**Correction.** The rules of step 1 (a7c18fc2) and the prototype accepted programs that Lean rejects. My tests had not found them; both are fixed now:
+
+| program (`p : P`) | cause | rule now |
+|---|---|---|
+| `let q : P := ⟨7 + (a <<< 3), 1⟩; …`, also `5 <<< 3` as a field | the number was wrapped in `$u`, which hid Lean's rule for a number left of a shift | only a number that is the whole field is wrapped |
+| `let q := { p with x := a }; match 64 + q.y with …`, also `q.y >>> 1`, and `q.y < 5` in a match arm | Lean finds the type of `q` too late; the 64 is then a `Nat` | `{ p with … }` needs a known type: `let q : P := { p with … }`. The same after a `match` or `let` inside such a value |
+
+The first came from following up a review question on numbers in parentheses, the second from a new fuzz mode: one short def, dense in numbers, shifts and `match`. The second rule
+also costs valid programs: `let q := { p with x := 1 }` without the type is common Lean, and is now refused.
+
+**Code.** `Nano/Lexer/Typ.lean`, 58 defs, no proof yet. Today's compiler accepts it. It gave the same result as the rules on every program tried (4,500, half of them mutants). A compiler
+with the stage in it gives the checked-in `B2.bin` on the compiler's old source.
+
+| test of the present rules and code against Lean (M) | programs | accepted | wrong |
+|---|--:|--:|--:|
+| dense small programs, three versions of the generator | 4,100 | 1,409 | 0 |
+| large random programs / with one targeted error | 1,300 | 206 | 0 |
+| random edits | 1,500 | 275 | 0 |
+
+`fldnames.py` compares `badFld` with the names Lean itself defines for a structure.
+
+**Problem: the stage adds 100,848 bytes** (760,436 to 861,284). The estimate was 55 KB, the agreed stop limit is 65 KB. The two loops take 25 KB; the rest is spread over 56 small defs.
+A `bget` costs 100 bytes, a test in an `if` 64, opening an 8-part result 1,276. No proof is started until this is settled.

@@ -1,4 +1,4 @@
-"""fuzz.py SEED N [mut]: random structure programs, many literals; accepted ones must be valid Lean with equal outputs, and the
+"""fuzz.py SEED N [mut | small]: random structure programs, many literals; accepted ones must be valid Lean with equal outputs, and the
 code B2.bin makes from the lowered text must give Lean's output on nanorun.  TIMEOUT: Lean needed more than 8 s."""
 import sys,os,random,subprocess,shutil
 from multiprocessing import Pool
@@ -107,6 +107,36 @@ def mach(W,n,want):
         if r.returncode!=0: return "MACHINE-STATUS"
         if list(open(b+".out","rb").read())!=w: return "MACHINE-VALUE"
     return "ok"
+def small(seed):
+    """one def, dense in plain numbers, shifts and fields, whose result tells a Nat from a UInt64"""
+    r=random.Random(seed); n=lambda:r.choice("0 1 2 3 5 7 64".split()); L=["p.x","p.y"]; b=""; M=lambda d:f"match {pe(d-1)} with | {n()} => {{}} | _ => {{}}"
+    def pe(d):
+        t=e(d); return t if " " not in t else "("+t+")"
+    def e(d):
+        k=r.random()
+        if d<=0 or k<.25: return n() if r.random()<.6 else r.choice(["a","b"]+L)
+        if k<.6: return f"{pe(d-1)} {r.choice(['+','-','-','*','<<<','>>>','&&&','/'])} {pe(d-1)}"
+        if k<.75: return f"if {pe(d-1)} < {pe(d-1)} then {e(d-1)} else {e(d-1)}"
+        if k<.85: return f"(let j := {e(d-1)}; {r.choice(['j','j + '+n(),'a'])})"
+        if k<.93: return "("+M(d).format(e(d-1),e(d-1))+")"
+        return "("+e(d-1)+")"
+    for i in range(r.choice([1,1,2,3])):
+        k=r.random(); v=f"k{i}"; d=r.choice([0,1,1,2])
+        if k<.3: b+=f"let {v} := {e(d)}; "; L.append(v); continue
+        t=r.choice("PPW"); F=[("x","y"),("v",)][t=="W"]; q=[w[:-2] for w in L if w.endswith(".x")]
+        if t=="P" and q and k<.5: c=f"{{ {r.choice(q)} with {r.choice(['x','y'])} := {e(d)} }}"
+        elif k<.6: c="{ "+", ".join(f"{f} := {e(d)}" for f in F)+" }"
+        elif k<.8: c="⟨"+", ".join(e(d) for f in F)+"⟩"
+        else: c=f"{t}.mk "+" ".join(pe(d) for f in F)
+        z=r.random()
+        if z<.2: c=f"({c})"
+        elif t=="P" and z<.3: c="("+M(1).format("p",c)+")"
+        elif t=="P" and z<.4: c=f"if {pe(0)} < {pe(1)} then {r.choice(['p','P.mk a b'])} else {c}"
+        elif t=="P" and z<.45: c=r.choice(["p","P.mk a 1","(p)"])
+        b+=f"let {v} : {t} := {c}; " if r.random()<.75 else f"let {v} := {c}; "
+        L+=[f"{v}.{f}" for f in F]
+    use=r.choice([f"if {pe(1)} < {pe(1)} then 1 else 2",f"({e(1)}) >>> 60",e(1),f"match {e(1)} with | 0 => 1 | _ => {r.choice(L)}",f"match {e(1)} with | {n()} => {e(2)} | _ => {e(1)}",f"let j := {e(1)}; {e(2)}"])
+    return D+f"def f (p : P) (a b : UInt64) : UInt64 := {b}{use}\ndef m (x : List UInt8) : List UInt8 := put (put [] (f ⟨rd x 1, 9⟩ (rd x 0) (rd x 1))) (f ⟨1, 0⟩ 0 0 >>> 8)\n"
 def tmut(r,s):
     """one targeted change: fields swapped, another field after `with` or in `{ }`, a nested structure or a type exchanged"""
     import re
@@ -141,11 +171,11 @@ def lean1(a):
         if k!="ok": return n,k,"" 
     return n, "ok" if ": error" not in o and o.count("EQ true")==len(chk.INS) else "ORIG" if oe else "LOW" if ": error" in o else "VALUE", (oe[0]+"\n" if oe else "")+o
 if __name__=="__main__":
-    s0,N=int(sys.argv[1]),int(sys.argv[2]); MUT=len(sys.argv)>3; W=f"{S}/fz{s0}"
+    s0,N=int(sys.argv[1]),int(sys.argv[2]); MODE=(sys.argv+["",""])[3]; W=f"{S}/fz{s0}"
     shutil.rmtree(W,ignore_errors=True); 
     parts=4
     for j in range(parts): os.makedirs(f"{W}/{j}")
-    for i in range(N): open(f"{W}/{i%parts}/f{i}.src","w").write(tmut(random.Random(s0+i),prog(s0+i)) if MUT else prog(s0+i))
+    for i in range(N): open(f"{W}/{i%parts}/f{i}.src","w").write(tmut(random.Random(s0+i),prog(s0+i)) if MODE=="mut" else small(s0+i) if MODE=="small" else prog(s0+i))
     with Pool(parts) as p: vs=p.map(chk.nano,[f"{W}/{j}" for j in range(parts)])
     from collections import Counter
     print(Counter(v for d in vs for v in d.values()))
@@ -153,4 +183,4 @@ if __name__=="__main__":
     with Pool(4) as p: R=p.map(lean1,acc,chunksize=1)
     bad=[(n,k+' '+o) for n,k,o in R if k not in('ok','TIMEOUT')]; print(Counter(k for _,k,_ in R)); print("accepted",len(acc),"BAD",len(bad))
     for n,o in bad[:6]:
-        i=int(n[1:]); print("=====",n,"\n",open(f"{W}/{i%parts}/{n}.src").read().split("def fu")[1][:1800],"\n",o[:700])
+        i=int(n[1:]); print("=====",n,"\n",open(f"{W}/{i%parts}/{n}.src").read().split(D)[-1][:900],"\n",o[:700])

@@ -3,6 +3,7 @@ text with StructSpec's test lexer, runs the real desugar stages and the real typ
 import StructSpec
 import Nano.Expr.ExprSpec
 import Nano.Lexer.TypSpec
+import Nano.Lexer.Typ
 namespace Flat
 def toW : StructSpec.Tok → List UInt64
   | .k 100 => [100] | .k 101 => [82] | .k 102 => [83] | .k 103 => [84] | .k 104 => [85] | .k 105 => [86]
@@ -63,7 +64,11 @@ def lower (src : List UInt8) : Except String (List Tok) := do
   let pts := norm (2 * pts.length + 2) (merge (pts.length + 2) pts)
   if pts.any (fun p => p.t == .k 100) then throw "dot"
   let some ws := DsSpec.ds (pts.flatMap fun p => toW p.t) | throw "desugar"
-  let some o := TypSpec.tyDs ws | throw "types"
+  -- the stage's code and its rules must agree; the code may only refuse more
+  let c := C.t255 ws
+  let some o := TypSpec.tyDs ws | (if c = [] then throw "types" else throw "DISAGREE code accepts")
+  if c = [] then throw "CODE refuses"
+  if c ≠ o then throw s!"DISAGREE output at {(c.zip o).findIdx? (fun e => e.1 != e.2)}: code {(c.drop (((c.zip o).findIdx? (fun e => e.1 != e.2)).getD 0 - 12)).take 40} rules {(o.drop (((c.zip o).findIdx? (fun e => e.1 != e.2)).getD 0 - 12)).take 40}"
   let some toks := ParSpec.tokens o | throw "tokens"
   pure toks
 def fin2 (toks : List Tok) : Except String Nat := do
