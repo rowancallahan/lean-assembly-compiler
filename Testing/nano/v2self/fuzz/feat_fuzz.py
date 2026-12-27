@@ -287,8 +287,8 @@ def WR(nil): return ("def w (x : List UInt8) (v : UInt64) : List UInt8 :=\n  put
                      " v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n")
 TRIV = ["-- a comment", "/- a block\n   comment -/", "/- nested /- block -/ comment -/", "/-! module doc -/", "-- def z : UInt64 := 1"] * 4 + [
         "section", "section S1", "namespace N1", "open Nat", "set_option maxRecDepth 1000", "#eval 1 + 1", "example : 1 = 1 := rfl", "open Nat in"]
-ATTR = ["@[inline] ", "@[noinline] ", "@[reducible] ", "@[inline, reducible] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "@[inline, inline] ",
-        "@[noinline] ", "@[specialize] ", "@[specialize, noinline] ", "@[ specialize , noinline , inline ]\n", "@[specialize] private ", "private ", "@[reducible, noinline]\n"] * 3 + ["@[simp] ",
+ATTR = ["@[inline] ", "@[noinline] ", "@[specialize] ", "@[inline, specialize] ", "private ", "/-- doc -/\n", "/-- doc\n  two lines -/\n", "@[inline]\n", "@[inline, inline] ",
+        "@[noinline] ", "@[specialize] ", "@[specialize, noinline] ", "@[ specialize , noinline , inline ]\n", "@[specialize] private ", "private ", "@[inline, noinline]\n"] * 3 + ["@[simp] ", "@[reducible] ",
         "@[reducible, reducible] ", "@[simp ←] ", "@[always_inline] ", "@[irreducible] ", "@[macro_inline] ", "protected ", "@[simp 100] ", "@[local simp] ", "@[inline] @[simp] ",
         "noncomputable ", "partial ", "unsafe ", "@[semireducible] ", "@[specialize a] "]
 
