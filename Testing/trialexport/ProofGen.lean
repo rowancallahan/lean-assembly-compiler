@@ -7,6 +7,7 @@ words `.w`, `UIntN` / `Int64` by `.toUInt64`, a type with one constructor = its 
 The normaliser idea (matchers unfolded, loops read from `eq_def`) and `toExpr` / `proveEq` are Testing/nano/expr/{lean_expr,terms_main}.lean's. -/
 import ProofLemmas
 import TextCheck
+import Names
 import Nano.Expr.DecSpec
 import terms_lemmas
 import Lean
@@ -15,19 +16,21 @@ open ExprSpec (X)
 namespace ProofGen
 
 /-! ## nano terms with their quotation -/
+/-- a nano term, as data and as a Lean term, and its binders' names (only for the text) -/
 structure T where
   x : X
   e : Expr
+  n : Names.Nm := .no
   deriving Inhabited
 
 def xc (s : String) : Expr := mkConst (``ExprSpec.X ++ Name.mkSimple s)
-def T.app (f a : T) : T := ⟨.app f.x a.x, mkApp2 (xc "app") f.e a.e⟩
-def T.c (n : String) (ls : List Nat := []) : T := ⟨.c n ls, mkApp2 (xc "c") (mkStrLit n) (toExpr ls)⟩
-def T.bv (i : Nat) : T := ⟨.bv i, mkApp (xc "bv") (mkNatLit i)⟩
-def T.nat (i : Nat) : T := ⟨.nat i, mkApp (xc "nat") (mkNatLit i)⟩
-def T.lam (t b : T) : T := ⟨.lam t.x b.x, mkApp2 (xc "lam") t.e b.e⟩
-def T.pi (t b : T) : T := ⟨.pi t.x b.x, mkApp2 (xc "pi") t.e b.e⟩
-def T.lt (nd : Bool) (t v b : T) : T := ⟨.lt nd t.x v.x b.x, mkApp4 (xc "lt") (toExpr nd) t.e v.e b.e⟩
+def T.app (f a : T) : T := ⟨.app f.x a.x, mkApp2 (xc "app") f.e a.e, .mkApp f.n a.n⟩
+def T.c (n : String) (ls : List Nat := []) : T := { x := .c n ls, e := mkApp2 (xc "c") (mkStrLit n) (toExpr ls) }
+def T.bv (i : Nat) : T := { x := .bv i, e := mkApp (xc "bv") (mkNatLit i) }
+def T.nat (i : Nat) : T := { x := .nat i, e := mkApp (xc "nat") (mkNatLit i) }
+def T.lam (t b : T) (s : String := "") : T := ⟨.lam t.x b.x, mkApp2 (xc "lam") t.e b.e, .lam s t.n b.n⟩
+def T.pi (t b : T) : T := { x := .pi t.x b.x, e := mkApp2 (xc "pi") t.e b.e }
+def T.lt (nd : Bool) (t v b : T) (s : String := "") : T := ⟨.lt nd t.x v.x b.x, mkApp4 (xc "lt") (toExpr nd) t.e v.e b.e, .lt s t.n v.n b.n⟩
 def T.apps (f : T) (as : List T) : T := as.foldl T.app f
 def ofX : X → T
   | .bv i => .bv i | .c n ls => .c n ls | .app f a => .app (ofX f) (ofX a) | .lam t b => .lam (ofX t) (ofX b)
@@ -252,6 +255,13 @@ def strOf (n : Name) : M String := do
   | some s => return s
   | none => return (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_"
 
+/-- the binder names of the arms of a def's outermost `match` -/
+partial def armNames (body : Expr) : List (List String) :=
+  let rec lams : Expr → List String | .lam n _ b _ => (if n.hasMacroScopes then "" else Names.clean n) :: lams b | .mdata _ b => lams b | _ => []
+  let rec strip : Expr → Expr | .lam _ _ b _ => strip b | .mdata _ b => strip b | e => e
+  let as := (strip body).getAppArgs
+  (as.toList.map lams).filter (!·.isEmpty)
+
 /-- Lean 4.35's helper for a `match` with a wildcard: parameters, motive, value, some arms, `else` -/
 def isSparse (n : Name) : Bool := match n with | .str _ s => s.startsWith "_sparseCasesOn" | _ => false
 
@@ -360,7 +370,7 @@ partial def tr (c : Ctx) (pl : Bool) (e0 : Expr) : M (T × Expr) := do
       let (xb, pb) ← tr (c.push (some y.fvarId!) (enc ti y)) pl (b.instantiate1 y)
       return (xb, ← mkLambdaFVars #[y] pb)
     let nd := nd || r.gen
-    return (.lt nd ti.x xv xb, ev "lt" #[P r, c.env, toExpr nd, ti.x.e, xv.e, xb.e, enc ti v, ← encOf (b.instantiate1 v), pv, mkApp pb v])
+    return (.lt nd ti.x xv xb (Names.clean n), ev "lt" #[P r, c.env, toExpr nd, ti.x.e, xv.e, xb.e, enc ti v, ← encOf (b.instantiate1 v), pv, mkApp pb v])
   | .lit (.natVal k) => return natLit r c k
   | .proj S i s =>
     let st ← whnf (← inferType s)
@@ -798,8 +808,19 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
   let body := chn[0]!
   -- the opened term: opens.(k) is under the pushes before it
   let tyFrom (i : Nat) : T := tup prodT (ts.drop i)
+  -- the names of the parts: the tag, and each field's name in its arm (or in its constructor)
+  let mut nms : Array String := if tagged then #["tag"] else #[]
+  for j in [0:iS.fields.size] do
+    let rec lams : Expr → List Name | .lam n _ b _ => n :: lams b | _ => []
+    let rec pis : Expr → List Name | .forallE n _ b _ => n :: pis b | _ => []
+    let own := if extra.isNone && x.isFVar || extra.isNone then (minors[j]?.map lams).getD [] else []
+    let ctor := (pis (← getConstInfo I.ctors[j]!).type).drop I.numParams
+    for k in [0:iS.fields[j]!.size] do
+      let a := own.getD k .anonymous
+      nms := nms.push (if a.hasMacroScopes || Names.clean a == "" then Names.clean (ctor.getD k .anonymous) else Names.clean a)
+  let nm (i : Nat) : String := nms.getD i ""
   let openX (i : Nat) (scrut inner : T) : T :=
-    .apps (.c "Prod.casesOn" [1, 0, 0]) [ts[i]!, tyFrom (i + 1), .lam (tyFrom i) iR.x, scrut, .lam ts[i]! (.lam (tyFrom (i + 1)) inner)]
+    .apps (.c "Prod.casesOn" [1, 0, 0]) [ts[i]!, tyFrom (i + 1), .lam (tyFrom i) iR.x, scrut, .lam ts[i]! (.lam (tyFrom (i + 1)) inner (if i == n - 2 then nm (n - 1) else "rest")) (nm i)]
   let mut inner := body
   let mut inners := [body]   -- innermost first
   if n ≥ 2 then
@@ -807,7 +828,7 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
       let i := n - 2 - i'
       inner := openX i (if i == 0 then xx else .bv 0) inner
       inners := inner :: inners
-  let X := if n == 1 then T.lt true ts[0]! xx body else inner
+  let X := if n == 1 then T.lt true ts[0]! xx body (nm 0) else inner
   let motive ← withLocalDeclD `y S fun y => do
     mkLambdaFVars #[y] (.forallE `h (mkApp4 (mkConst ``ExprSpec.Ev) (P r) c.env xx.e (enc iS y))
       (mkApp4 (mkConst ``ExprSpec.Ev) (P r) c.env X.e (mkApp iR.enc (F y))) .default)
@@ -881,7 +902,18 @@ partial def need (n : Name) : M Unit := do
     let c0 : Ctx := (xs.zip tys).foldl (fun c (x, t) => c.push (some x.fvarId!) (enc t x)) {}
     let vT' := listE vT ((xs.zip tys).toList.map fun (x, t) => enc t x)
     let b ← hn (body.beta xs)
-    let lam (b : T) : T := tys.foldr (fun t b => .lam t.x b) b
+    -- parameter names; those of a def by patterns are in the arms of its `match` (the last arm that names them)
+    let pn := ci.value?.elim [] fun _ => xs.toList.map fun _ => ""
+    let tn ← xs.toList.mapM fun x => do let n ← x.fvarId!.getUserName; return if n.hasMacroScopes then "" else Names.clean n
+    let arms := armNames body
+    let pick (i : Nat) : String := Id.run do
+      if tn.getD i "" != "" then return tn.getD i ""
+      for l in arms.reverse do if l.length == xs.size && l.getD i "" != "" then return l.getD i ""
+      for l in arms.reverse do if l.length + 1 == xs.size && i > 0 && l.getD (i - 1) "" != "" then return l.getD (i - 1) ""
+      return ""
+    let pn := pn.zipIdx.map fun (_, i) => pick i
+    let isLoop := xs.size > 0 && (b.isAppOf ``Nat.casesOn || b.isAppOf ``Nat.rec)
+    let lam (b : T) : T := (tys.toList.zip (if isLoop then "fuel" :: pn.drop 1 else pn)).foldr (fun (t, s) b => .lam t.x b s) b
     let nmE := mkStrLit s
     let stmt (as : Array Expr) (vs : Expr) (env asE : Expr) : Expr × Expr :=
       (mkApp4 (mkConst ``ExprSpec.EvL) (P r) env asE vs, mkApp4 (mkConst ``ExprSpec.Ev) (P r) env
@@ -898,7 +930,6 @@ partial def need (n : Name) : M Unit := do
             (mkApp4 (mkConst ``Eq.symm [1]) R (mkAppN f as) (body.beta as) (mkAppN q as)))
       ev "call" #[P r, env, nmE, asE, vs, mkConst xN, b.e, enc iR (mkAppN f as), h, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT (mkConst xN)),
         rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT b.e), pb]
-    let isLoop := xs.size > 0 && (b.isAppOf ``Nat.casesOn || b.isAppOf ``Nat.rec)
     if !isLoop then
       let (x, p) ← tr c0 false b
       let (thm, pf) ← withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
@@ -930,7 +961,7 @@ partial def need (n : Name) : M Unit := do
         if scb.find? (·.isConstOf ``False) |>.isSome then err m!"`{s}`: a recursor with an induction hypothesis"
         let (x, p) ← tr c1 false (scb.replaceFVar xs[0]! succ)
         return (x, ← mkLambdaFVars #[k, ih] p)
-    let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx]
+    let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx (if pn.getD 0 "" == "" then "n" else pn.getD 0 "")]
     let minor (kv : Expr) (mk : Expr → Expr → Expr) : M Expr := do
       -- `mk env' value`: the proof about the body
       withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
@@ -1067,7 +1098,11 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     if gen then
       let text (st : St) : MetaM (Except (Option MessageData) String) := do
         let o := table st
-        let some t := ExprSpec.decProg o | throwError "nano_prove: a term is outside nano's text"
+        let some t0 := ExprSpec.decProg o | throwError "nano_prove: a term is outside nano's text"
+        -- the readable text, if nano reads it as the same table; the plain one (names by depth) otherwise, and that is said
+        let good (t : String) := match ExprSpec.emitXs t.toUTF8.toList with | .ok o' => o' == o | _ => false
+        let t := (Names.prog o (st.outs.toList.map (·.val.n))).getD t0
+        let t ← if good t || !good t0 then pure t else do IO.println "nano_prove: NOTE: the text has generated names"; pure t0
         IO.FS.writeFile (file ++ ".nano") t
         match ExprSpec.emitXs t.toUTF8.toList with
         | .error "num" => return .error none

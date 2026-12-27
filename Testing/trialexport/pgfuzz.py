@@ -182,6 +182,7 @@ def one(a):
     if 'nano_prove ok' not in o:
         m = re.search(r'error: nano_prove: (.*)', o, re.S)
         return (seed, 'refused' if m and 'kernel refuses' not in o else 'BUG tool', re.sub(r'\s+', ' ', m[1] if m else o)[:300], g.feat)
+    if 'NOTE: the text has generated names' in o: g.feat.add('GENERATED NAMES')
     want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', o, re.M)]
     if len(want) != len(ins): return seed, 'BUG eval', o[-500:], g.feat
     subprocess.run([W + '/nanorun', V + '/B2.bin', f'{d}/N.nano', f'{d}/N.bin', '1024'], capture_output=True)
