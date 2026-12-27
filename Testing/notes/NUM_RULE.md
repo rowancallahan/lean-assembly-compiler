@@ -47,8 +47,11 @@ Where both rules accept, nano's terms are identical, in every test.
 * Rule 5 removed: 39 wrong accepts in 1,500 dense programs.
 * The left-to-right condition removed: **0 in 1,500 dense programs**, so the dense mode hardly tests rule 2. I wrote `MODE=order` for it: 44 in 800.
 
-Oracle (oracle.py, 996 programs the new rule accepts): RUNNING, no result yet.
-The `terms` step with the new rule: RUNNING, no result yet.
+**Oracle** (`oracle.py` on `keep_round1_trialexport`), on 866 programs the new rule accepts: for 696, Lean's kernel accepts a proof that nano's program computes Lean's function on every input. The other 170 were not tested,
+because that branch has an older nano that rejects them, almost all for syntax it does not know. No difference, no wrong accept.
+
+**`terms` step (fast)** with the new rule: 1,594 programs, 5,831 defs, 0 different terms, 0 programs that Lean rejects; self-test passes. **But the step fails (exit 1):** in four sets fewer programs are accepted than its floor,
+90 % of the old count: `fuzz-nanogen` 50 (floor 60), `lit_probe` 237 (280), `layout_probe` 37 (43), `fuzz-feat` 73 (81). That is the rule being stricter. The floors must be lowered in step 2.
 
 **Two mistakes on the way.** The first version accepted blocks that contain only numbers. The second seed of 7,000 found `let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2`: all numbers are
 `Nat`, and Lean rejects it. **Today's compiler rule accepts this too: an eighth cause, not in `base_gaps.txt`.** It also refuted a sentence in NAT_NATIVE.md, now corrected there.
