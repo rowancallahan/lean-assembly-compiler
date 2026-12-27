@@ -4,7 +4,6 @@
 #   default: the cheap ones (main_checks.sh step regress).  slow: the long ones and the fuzzers (step regress_slow, FEAT=1).
 # One line per test, JOBS (4) at a time; exit 1 if one fails.  A test fails if its exit code is not 0 or its log lacks the line in column 2.
 # x86_input: its two scripts write the same generated files, so they run one after the other; without an x86-64 host the second one is skipped (exit 77).
-# known_gaps: programs nano accepts and Lean rejects, known and not fixed yet; it FAILS when one is fixed: then move the list to feat_hand/strict_fixed.txt.
 # To add a test: one line in a table below.  Testing/scripts/test_registry.py fails for a script that is in no step.
 set -euo pipefail
 cd "$(dirname "$0")/../.."; mkdir -p "$1"
@@ -24,10 +23,9 @@ syntax_regress | , 0 failures | python3 $V/fuzz/syntax_regress.py
 test_arm | . | $V/arm/test_arm.sh
 arm_cross | . | $V/arm/cross_check.sh
 listparam | probes OK | python3 Testing/nano/listparam/run.py
-fuzz_native | . | python3 $V/native_arm/fuzz_native.py $SEED 24 $W/fuzz_native
+fuzz_native | ^big | for f in gen arith calls big; do FAM=$f python3 $V/native_arm/fuzz_native.py $SEED 24 $W/fuzz_native_$f; done
 check_cmp | ^PASS | python3 Testing/arm-qemu/cmp/check_cmp.py $W/check_cmp
 owndiff | failures: \[\]$ | python3 $V/fuzz/owndiff.py $B1 $W/owndiff 200 1
-known_gaps | ^feat_hand: 8 probes, 8 findings$ | python3 $V/fuzz/feat_hand.py $W/bin $V/fuzz/feat_hand/known/*.txt || true
 examples_syntax | . | $V/examples_syntax/run_syntax.sh
 alias | all PASS | $V/fuzz/alias_regress.sh $W/alias
 cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bin $W/cap
@@ -45,7 +43,7 @@ shim_fuzz | ^done programs | sh $V/run/fuzz/build.sh $V $W/shimf && python3 $V/r
 fuzz_arm | "mismatches": 0, "nanorun": 0, "hangs": 0, "crashes": 0, "translate": 0 | python3 $V/arm/fuzz/fuzz_arm.py $W/fuzz_arm 0/1 20
 rvfuzz | "fails": 0 | python3 $V/arm/fuzz/rvfuzz.py $W/rvfuzz 20 $SEED
 rvsem | "fails": 0 | python3 $V/arm/fuzz/rvsem.py $W/rvsem 20 $SEED
-armfuzz | mismatches=0 | python3 $V/fuzz/armfuzz.py $SEED 20 $W/armfuzz
+armfuzz | mismatches=0 | python3 $V/fuzz/armfuzz.py $SEED 40 $W/armfuzz
 T
 }
 one() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DEF CAP regression, compiled compiler (B2.bin on nanorun): programs with 511, 512, 513, cap-1 and cap defs compile and run right,
-cap+1 defs are rejected with empty output; the shared parameter-code list (4 * cap entries) is exact too.  The cap is read from Par1.lean.
+cap+1 defs are rejected with empty output; a def with 249 locals compiles and runs right, 250 are rejected (Gen.lean, 250 words per def); the shared parameter-code list (4 * cap entries) is exact too.  The cap is read from Par1.lean.
 usage: def_cap.py [WORKDIR]   (B2 = Testing/nano/v2self/B2.bin; about 30 s)"""
 import os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -51,8 +51,14 @@ def params(total):
     args = " ".join(str(j + 1) for j in range(last))
     return ds + out16([f"f{n-1} {args}"]), le16([1 + last * (n + 1)])
 
+def frame(k):
+    """one parameter, k lets, all used at the end"""
+    return ("def g (a : UInt64) : UInt64 :=\n" + "".join(f"  let y{i} := a + {i}\n" for i in range(k)) + "  " + " + ".join(f"y{i}" for i in range(k)) + "\n\n"
+        + out16(["g 5"])), le16([5 * k + k * (k - 1) // 2])
+
 CASES = [(f"{f.__name__} {k} defs", f, k, k <= CAP) for f in (flat, chain, loops) for k in (511, 512, 513, CAP - 1, CAP, CAP + 1)]
 CASES += [(f"{k} parameters", params, k, k <= NPAR) for k in (4096, 4097, NPAR - 1, NPAR, NPAR + 1)]
+CASES += [(f"{k} locals", frame, k, k <= 249) for k in (248, 249, 250, 251)]
 def case(i):
     name, f, k, acc = CASES[i]; src, want = f(k); b = f"{W}/c{i}"
     assert len(src) <= 2**20

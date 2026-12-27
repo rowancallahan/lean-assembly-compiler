@@ -175,7 +175,8 @@ class G:
             o.append(f'def g{i} ' + ' '.join(f'({v} : {s.sh(u)})' for v, u in zip(vs, ps)) + f' : {s.sh(t)} := {b}'); s.fns.append((f'g{i}', ps, t))
         t = s.ty(); s.feat.add('loop'); env = [('i', 'UInt64'), ('st', t), ('b', 'UInt64')]
         b = s.ex(t, env, 2); o += s.defs; s.defs = []
-        o.append(f'def lp : Nat → List UInt8 → UInt64 → {s.at(t)} → {s.at(t)}\n  | 0, _, _, st => st\n  | n + 1, x, i, st => let b := rd x i; lp n x (i + 1) ({b})')
+        if len(b) % 3: o.append(f'def lp : Nat → List UInt8 → UInt64 → {s.at(t)} → {s.at(t)}\n  | 0, _, _, st => st\n  | n + 1, x, i, st => let b := rd x i; lp n x (i + 1) ({b})')
+        else: s.feat.add('match n'); o.append(f'def lp (n : Nat) (x : List UInt8) (i : UInt64) (st : {s.sh(t)}) : {s.sh(t)} := match n with\n  | 0 => st\n  | n + 1 => let b := rd x i; lp n x (i + 1) ({b})')
         env = [('a', 'UInt64'), ('b', 'UInt64'), ('c', 'UInt64')]; outs = []
         ls = ['  let a := rd x 0', '  let b := rd x 1 * 72057594037927936 + rd x 2', '  let c := len x', f'  let z := lp (len\' x) x 0 ({s.ex(t, env, 1)})']; env.append(('z', t)); outs.append(('z', t))
         for i, (f, ps, u) in enumerate(s.fns): ls.append(f'  let r{i} := {f} ' + ' '.join(f'({s.ex(p, env, 1)})' for p in ps)); env.append((f'r{i}', u)); outs.append((f'r{i}', u))

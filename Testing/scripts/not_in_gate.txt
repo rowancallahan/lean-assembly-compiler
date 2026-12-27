@@ -38,10 +38,10 @@ Testing/nano/edge.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUF
 Testing/nano/elabb_inputs.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/elabb_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/emit_lexsplit.lean | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
-Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
+Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
+Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
 Testing/nano/expr/chk_test.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; over 20 minutes, so in no step (GATERV.md); not finished in the audit
+Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/expr/emit_lean.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
 Testing/nano/expr/run_check.py | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
 Testing/nano/expr/spot_check.sh | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
@@ -122,6 +122,7 @@ Testing/nano/v2self/native_arm/spec/spec_cmp.lean | delete | compares the transl
 Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks the J -> ARM translator; step fuzz_j does the same build and fuzzes it
 Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
 Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
+Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
 Testing/nano/v2self/own/own_dbg.lean | tool | debugging aid
 Testing/nano/v2self/own/own_run.lean | tool | debugging aid
 Testing/nano/v2self/par0_test.lean | delete | broken import, and out of date (old token list, `f n s + 1` expected to be refused); the lexer and parser are proved sound, the probes test what is accepted
@@ -162,7 +163,6 @@ Testing/scripts/nocomment.py | tool | report on the sources, no verdict
 Testing/scripts/regress_fuzz.py | tool | compares two compiler binaries, by hand, for a change that must keep the behaviour
 Testing/scripts/reindex_selfin.py | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
 Testing/scripts/selfin_update.sh | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
-Testing/scripts/sorry_scan.sh | tool | by hand after a full root build (ROOT=1): no constant of our modules reaches sorryAx; not run in the audit
 Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict

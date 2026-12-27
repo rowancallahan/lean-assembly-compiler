@@ -77,7 +77,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 91 then 30
     else if c == 93 then 31
     else if c == 58 then if d == 61 then 9 else 8
-    else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
+    else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
     else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else 20
@@ -85,7 +85,10 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
-    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else 0
+    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0
+      else if d == 137 then if f == 164 then 78 else if f == 165 then 77 else if f == 160 then 79 else 0
+      else if d == 136 then if f == 167 then 80 else if f == 168 then 81 else 0 else 0
+    else if c == 194 then if d == 172 then 82 else 0
     else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
@@ -120,6 +123,14 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 65 then p + 2
   else if k == 73 then p + 2
   else if k == 71 then p + 3
+  else if k == 77 then p + 3
+  else if k == 78 then p + 3
+  else if k == 79 then p + 3
+  else if k == 80 then p + 3
+  else if k == 81 then p + 3
+  else if k == 82 then p + 2
+  else if k == 84 then p + 2
+  else if k == 83 then p + 1
   else if k == 24 then p + 1
   else if k == 25 then p + 1
   else if k == 55 then p + 1
@@ -1894,9 +1905,158 @@ def t127 (t : Buf) : Buf :=
     let o := t126 16777216 t 0 0 0 0 bnew;
     if bsize o < 16777216 then o else bnew
 
+/-! The COUNTER stage (`t152`; specification `DsSpec.ctrDs`, `CtrSpec.go`): a def whose body is a `match` on its own `Nat` parameter becomes a fuel loop. -/
+
+-- `CtrSpec.upto`: the next token c outside parentheses (d open), the next `def` or the end (0: malformed)
+def t140 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, c, d => 0
+  | n + 1, t, i, c, d =>
+    if i < bsize t then
+      let j := t0 t i;
+      let k := bget t i;
+      if j == 0 then 0
+      else if k == 1 then i
+      else if (if k == c then d else 1) == 0 then i
+      else t140 n t j c (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d)
+    else i
+
+-- the end of the token at i (0: none)
+def t147 (t : Buf) (i : UInt64) : UInt64 := if i < bsize t then t0 t i else 0
+
+-- `CtrSpec.plus`: a name and `+` at i
+def t141 (t : Buf) (i : UInt64) : UInt64 :=
+  let j := t147 t i;
+  if j == 0 then 0 else if bget t i == 14 then (if bget t j == 10 then 1 else 0) else 0
+
+-- at p: `)`, then `(` or `:`
+def t153 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 7 then (if bget t (p + 1) == 6 then 1 else if bget t (p + 1) == 8 then 1 else 0) else 0
+
+-- `CtrSpec.tyT`: the `)` that ends the type at p (0: none)
+def t142 : Nat → Buf → UInt64 → UInt64
+  | 0, t, p => 0
+  | n + 1, t, p =>
+    if p < bsize t then
+      if t153 t p == 1 then p
+      else if t112 (bget t p) == 1 then t142 n t (p + 1) else 0
+    else 0
+
+-- the words [i, j) are the words [x, y)
+def t150 (t : Buf) (i j x y : UInt64) : UInt64 := if j - i == y - x then t17 16777216 t i j x else 0
+
+-- `CtrSpec.occ`: the name [x, y) occurs in [i, e) before the next `def` (1; also if malformed)
+def t143 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i, e => 1
+  | n + 1, t, x, y, i, e =>
+    if i < e then
+      let j := t0 t i;
+      if j == 0 then 1 else if bget t i == 1 then 0 else if t150 t i j x y == 1 then 1 else t143 n t x y j e
+    else 0
+
+-- the clause with pattern at p and body [b, e) may be used: the pattern is `n + …`, or `n` (at [x, y)) does not occur in the body
+def t145 (t : Buf) (x y p b e : UInt64) : UInt64 :=
+  if (if t17 16777216 t x y p == 1 then bget t (p + (y - x)) else 0) == 10 then 1
+  else if t143 16777216 t x y b e == 0 then 1 else 0
+
+-- `CtrSpec.hdr`: q = 0: the types with arrows; else the names with commas, the name [x, y) replaced by the words [p, q)
+def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, g, z, p, q, x, y, o => bnew
+  | n + 1, t, i, g, z, p, q, x, y, o =>
+    if i < bsize t then
+      let j := t0 t i;
+      let k := bget t i;
+      if j == 0 then bnew
+      else if g == 0 then
+        if k == 6 then (if bget t j == 14 then t144 n t j 1 z p q x y o else bnew)
+        else if k == 8 then
+          let s := t113 16777216 t j;
+          if bget t s == 9 then (if q == 0 then t6 16777216 t j s o else o) else bnew
+        else bnew
+      else if k == 14 then
+        if q == 0 then
+          let u := t116 16777216 t j;
+          if u == 0 then bnew
+          else
+            let v := t142 16777216 t u;
+            if v == 0 then bnew else t144 n t j 1 0 p q x y (bpush (t6 16777216 t u v o) 17)
+        else
+          let o1 := if z == 1 then o else bpush o 15;
+          if t150 t i j x y == 1 then t144 n t j 1 0 p q x y (t6 16777216 t p q o1)
+          else t144 n t j 1 0 p q x y (t6 16777216 t i j o1)
+      else if k == 8 then
+        let v := t142 16777216 t j;
+        if v == 0 then bnew else t144 n t (v + 1) 0 z p q x y o
+      else bnew
+    else bnew
+
+-- `CtrSpec.form`: r: the header, [x, y): the counter, the patterns [p, e) and [u + 1, v), the bodies [e + 1, u) and from v + 1 on.  (0, _): rejected
+def t149 (t : Buf) (r x y p e u v : UInt64) (o : Buf) : UInt64 × Buf :=
+  if (if bget t x == 14 then t4 t x y else 1) == 1 then (0, o)
+  else if t145 t x y p (e + 1) u == 0 then (0, o)
+  else if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then (0, o)
+  else
+    let o := t144 16777216 t r 0 1 0 0 x y (bpush o 8);
+    if bsize o == 0 then (0, o) else
+    let o := t144 16777216 t r 0 1 p e x y (bpush o 18);
+    if bsize o == 0 then (0, o) else
+    let o := t144 16777216 t r 0 1 (u + 1) v x y (bpush (t6 16777216 t (e + 1) u (bpush o 19)) 18);
+    if bsize o == 0 then (0, o) else (v + 1, bpush o 19)
+
+-- the clauses from p on (after the first `|`): (0, _) rejected, (1, o) not this form, else the def is written and its rest starts there
+def t148 (t : Buf) (r x y p : UInt64) (o : Buf) : UInt64 × Buf :=
+  let e := t140 16777216 t p 19 0;
+  if e == 0 then (0, o)
+  else if bget t e == 19 then
+    let u := t140 16777216 t (e + 1) 18 0;
+    if u == 0 then (0, o)
+    else if bget t u == 18 then
+      let v := t140 16777216 t (u + 1) 19 0;
+      if v == 0 then (0, o)
+      else if (if bget t v == 19 then (if t141 t p == 1 then 1 else t141 t (u + 1)) else 0) == 1 then t149 t r x y p e u v o
+      else (1, o)
+    else (1, o)
+  else (1, o)
+
+-- the def whose header starts at r (after its name): `CtrSpec.parts`, then `form`
+def t146 (t : Buf) (r : UInt64) (o : Buf) : UInt64 × Buf :=
+  let e := t140 16777216 t r 9 0;
+  if e == 0 then (0, o)
+  else if bget t e == 9 then
+    let x := t147 t (e + 1);
+    if x == 0 then (0, o)
+    else if t2 t (e + 1) x == 1 then
+      let y := t147 t x;
+      let w := t147 t y;
+      if y == 0 then (0, o)
+      else if w == 0 then (0, o)
+      else if (if t3 t y w == 1 then bget t w else 0) == 18 then t148 t r x y (w + 1) o
+      else (1, o)
+    else (1, o)
+  else (1, o)
+
+-- `CtrSpec.go`
+def t151 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    if bsize o < 16777216 then
+      if i < bsize t then
+        let j := t0 t i;
+        if j == 0 then bnew
+        else if bget t i == 1 then
+          let r := t147 t j;
+          if r == 0 then bnew
+          else
+            let (b, o1) := t146 t r (t6 16777216 t i r o);
+            if b == 0 then bnew else t151 n t (if b == 1 then r else b) o1
+        else t151 n t j (t6 16777216 t i j o)
+      else o
+    else bnew
+
+def t152 (t : Buf) : Buf := if t11 16777216 t 0 == 1 then t else t151 16777216 t 0 bnew
+
 -- the stages between the scope frame and the fuel loops (`DsSpec.dsQ` after `FunSpec.fnDs`): the definition forms `t127`,
--- the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
-def t128 (t : Buf) : Buf := t20 (t41 (t30 (t127 t)))
+-- the counter stage `t152`, the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
+def t128 (t : Buf) : Buf := t20 (t41 (t30 (t152 (t127 t))))
 
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
@@ -2042,9 +2202,31 @@ def t137 (t : Buf) : Buf :=
     let o := t135 16777216 t 0 1 (t136 bnew);
     if bsize o == bsize t + 20 then bnew else if bsize o < 16777216 then o else bnew
 
-/-- the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean) -/
+/-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in
+the condition (1: `&&` `||`, 2: `∧` `∨`), `t139` a token's family -/
+def t139 (k : UInt64) : UInt64 := if k == 64 then 1 else if k == 65 then 1 else if k == 80 then 2 else if k == 81 then 2 else 0
+
+def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
+  | 0, t, i, d, m => bnew
+  | n + 1, t, i, d, m =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 6 then t138 n t e (d + 1) m
+      else if k == 7 then t138 n t e (if d == 0 then 0 else d - 1) m
+      else if k == 1 then t138 n t e 0 0
+      else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
+      else if k < 64 then t138 n t e d m
+      else if t139 k + m == 3 then bnew
+      else if k < 77 then t138 n t e d (if t139 k == 0 then m else t139 k)
+      else if 83 < k then bnew
+      else t138 n (bset t i (if k == 83 then 23 else k - 16)) e d (if t139 k == 0 then m else t139 k)
+    else t
+
+/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t137 (t92 t);
+  let o := t137 (t92 (t138 16777216 t 0 0 0));
   if j10 o == 1 then o else bnew
 
 -- ===== Par1 =====
@@ -3479,6 +3661,12 @@ def o12 (s f : Buf) (e d : UInt64) : UInt64 :=
     else if k == 2 then (if d == 2 then 1 else if d == 3 then 1 else 0)
     else 0
 
+/-- INFERENCE: register 14 := the table offset of a callee's parameter kind that is a word (0) and gets a buffer (entry e, offset o) -/
+def o49 (s t : Buf) (e d o c : UInt64) : Buf :=
+  let k := e &&& 3;
+  if c == 3 then (if d == 0 then (if k == 0 then s else if k == 3 then s else
+    (let a := bget t (o1 s 6); bset s 14 (a + 2 + bget t a + o))) else s) else s
+
 /-- INFERENCE (mode 1): entry e at destination d, offset o, source c.  Strong evidence `g` (a prim's buffer argument, an
 owned callee parameter / CONTINUE state) makes a parameter borrowed (2) or owned (1) and a let slot owned; a word
 destination or a pair field makes an unused (3) parameter a word; a read-only parameter transferred becomes owned;
@@ -3506,7 +3694,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
        else if d == 0 then 0
        else if c == 0 then 0
        else if g == 0 then k else g)
-      else if k == 0 then (if g == 0 then 0 else 1) else k);
+      else if k == 3 then (if g == 0 then 3 else 1) else k);
     let s1 := (if u == k then s else bset s 9 1);
     let f1 := (if u == k then f else bset f x u);
     if cs == 1 then
@@ -3529,7 +3717,7 @@ def o14 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × B
         (if o12 s f e d == 1 then o14 n s f v t (q + 1) b else (bset s 1 1, f))
       else
         let c := o1 s 3;
-        let (s1, f1) := o13 s f t e d o c;
+        let (s1, f1) := o13 (o49 s t e d o c) f t e d o c;
         o14 n s1 f1 v t (q + 1) b
     else (s, f)
 
@@ -3553,7 +3741,7 @@ def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × (Buf × B
       else if k == 2 then
         (if x < bget s 2 then o15 n (bset s 9 1) (bset f x 1) (bset v q 1) (q + 1) b else o15 n s f (bset v q 1) (q + 1) b)
       else if x < bget s 2 then o15 n (bset s 9 1) (bset f x 0) (bset v q 0) (q + 1) b
-      else o15 n s f (bset v q 1) (q + 1) b
+      else o15 n s f (bset v q 0) (q + 1) b
     else (s, (f, v))
 
 /-- inference (mode 1) only: `o15`'s effects on the registers and kinds, the entries [q, b) left as they are (a loop's zero arm,
@@ -3685,10 +3873,11 @@ def o26 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt6
       if bget s 8 == 0 then
         (if e == bget f (x + j) then (if o7 s f (x + j) == 0 then o26 n s f v x (j + 1) w a else (bset s 1 1, f))
          else (bset s 1 1, f))
-      else o26 n s (bset f (x + j) (if e < bget f (x + j) then bget f (x + j) else e)) v x (j + 1) w a
+      else o26 n s (bset f (x + j) (if e == 1 then 1 else bget f (x + j))) v x (j + 1) w a
     else (s, f)
 
-/-- INFERENCE (mode 1), a `let` whose value is a LOCAL: a let slot known to hold a buffer makes its source one -/
+/-- INFERENCE (mode 1), a `let` whose value is a LOCAL: a let slot known to hold a buffer makes its source one; else the slot is open (3): a use
+can still make it a buffer.  Any other value has its kind already: a word (0) stays one, whatever the uses -/
 def o16 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, s, f, v, x, j, w, a => (s, f)
   | n + 1, s, f, v, x, j, w, a =>
@@ -3698,7 +3887,7 @@ def o16 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt6
       if e < 4 then o16 n s f v x (j + 1) w a
       else if bget f (x + j) == 1 then
         (if bget f y == 1 then o16 n s f v x (j + 1) w a else o16 n (bset s 9 1) (bset f y 1) v x (j + 1) w a)
-      else o16 n s f v x (j + 1) w a
+      else o16 n s (bset f (x + j) 3) v x (j + 1) w a
     else (s, f)
 
 /-- the entries of `LOCAL x w` -/
@@ -3939,9 +4128,24 @@ def o42 : Nat → Buf → Buf → UInt64 → UInt64 → Buf
        o42 m (o0 y j (if j < n then (if e < 2 then e else 2) else 0)) f (j + 1) n)
     else y
 
+/-- the parameters (table offsets h[j ..]) that an earlier run found to be buffers: their kinds, from offset u, start as owned -/
+def o46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf
+  | 0, f, h, j, u, p => f
+  | n + 1, f, h, j, u, p =>
+    if j < bsize h then
+      (let q := bget h j - u;
+       if q < p then o46 n (bset f q 1) h (j + 1) u p else o46 n f h (j + 1) u p)
+    else f
+
+/-- the let slots still open (3) after the inference are words -/
+def o50 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, f, j, n => f
+  | m + 1, f, j, n =>
+    if j < n then (if bget f j == 3 then o50 m (bset f j 0) (j + 1) n else o50 m f (j + 1) n) else f
+
 /-- one def (the cursor at its DEF word, in the verify registers a): kinds by inference (mode 1, a black box on its own
 s / f / v; only its kinds f2[0, n) are read, clamped to ≤ 2), then verify (mode 0) on a / b / c, table entry -/
-def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))) :=
+def o38 (x s f v a b c t h : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))) :=
   let i := bget a 0;
   let p := bget x (i + 2);
   let n := bget x (i + 3);
@@ -3951,9 +4155,10 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
   if d < 4096 then
   let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
-  let (s2, z) := o36 1000 x s1 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) v t;
-  let (f2, v2) := z;
   let u := bsize t;
+  let (s2, z) := o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t;
+  let (f0, v2) := z;
+  let f2 := o50 16777216 f0 p n;
   let t1 := o37 16777216 (bpush (bpush (bset t d u) p) r) f2 0 p 1;
   let b1 := o42 2097152 b f2 0 n;
   let a1 := bset (bset (bset (bset a 1 0) 2 p) 6 n) 12 (i + 6);
@@ -3968,27 +4173,38 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   else (s2, (f2, (v2, (o5 s3, (f3, (v3, t1))))))
   else (s, (f, (v, (o5 a, (b, (c, t))))))
 
-/-- the defs in order; 1 = all accepted (control in the verify registers a) -/
-def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64
-  | 0, x, s, f, v, a, b, c, t => 0
-  | n + 1, x, s, f, v, a, b, c, t =>
+/-- the defs in order; 1 = all accepted (control in the verify registers a); else register 14 of the inference (0: refused) -/
+def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64
+  | 0, x, s, f, v, a, b, c, t, h => 0
+  | n + 1, x, s, f, v, a, b, c, t, h =>
     let i := bget a 0;
-    if bget a 1 == 1 then 0
+    if bget a 1 == 1 then (let k := bget s 14; if k == 1 then 0 else k)
     else if i < bsize x then
       (if bget x i == 20 then
-        (let (s1, z) := o38 x s f v a b c t;
+        (let (s1, z) := o38 x s f v a b c t h;
          let (f1, z1) := z;
          let (v1, z2) := z1;
          let (a1, z3) := z2;
          let (b1, z4) := z3;
          let (c1, t1) := z4;
-         o39 n x s1 f1 v1 a1 b1 c1 t1)
+         o39 n x s1 f1 v1 a1 b1 c1 t1 h)
        else 0)
     else 1
 
+/-- one run over all defs with the parameters h known to be buffers: a buffer, so that `bget (o48 x h) 0` releases the run's memory -/
+def o48 (x h : Buf) : Buf :=
+  bpush bnew (o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096) h)
+
+/-- 1 = accepted: runs, each with one more parameter known to be a buffer (register 14 of the refused run) -/
+def o47 : Nat → Buf → Buf → UInt64
+  | 0, x, h => 0
+  | n + 1, x, h =>
+    let r := bget (o48 x h) 0;
+    if r < 2 then r else o47 n x (bpush h r)
+
 /-- **the ownership stage**: the AST back if every def passes `OwnSpec.chk` with the inferred kinds, else empty -/
 def o41 (x : Buf) : Buf :=
-  let r := (if bget x 0 == 2 then (if bsize x < 1099511627776 then o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096) else 0) else 0);
+  let r := (if bget x 0 == 2 then (if bsize x < 1099511627776 then o47 1000 x bnew else 0) else 0);
   if r == 1 then x else bnew
 
 -- ===== Gen =====
@@ -4664,6 +4880,65 @@ def u96 : Nat → Buf → UInt64 → UInt64 → UInt64
       (if u117 x i == 1 then (let (i1, k1) := u77 x i k; u96 n x i1 k1) else 0)
     else (let (i1, k1) := u77 x i k; u96 n x i1 k1)
 
+-- the node at i is an operator (no shift) with a plain number as an operand, or an `if` with one as a branch (`numN`): 1
+def u121 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 3 then
+    (if u34 x i == 1 then 0
+     else if bget x (i + 2) == 1 then 1
+     else (let q := u15 x (i + 2); if q == 0 then 1 else if bget x q == 1 then 1 else 0))
+  else if bget x i == 4 then
+    (let q := u15 x (u15 x (i + 2));
+     if q == 0 then 1
+     else if bget x q == 1 then 1
+     else (let r := u15 x q; if r == 0 then 1 else if bget x r == 1 then 1 else 0))
+  else 0
+
+-- such a node is among the next k nodes from i (pre-order), or out of fuel: 1
+def u122 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 1
+  | n + 1, x, i, k =>
+    if k == 0 then 0
+    else if u121 x i == 1 then 1
+    else (let (i1, k1) := u77 x i k; u122 n x i1 k1)
+
+-- the block at i waits (`waits`), or an error: 1
+def u123 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 1
+  | n + 1, x, i =>
+    if bget x i == 5 then
+      (if u122 16777216 x (i + 3) 1 == 0 then (let q := u15 x (i + 3); if q == 0 then 1 else u123 n x q) else 1)
+    else 0
+
+-- the node at i is no let of `@` (def 0) on a block that waits (`openN`): 1
+def u124 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 5 then
+    (if bget x (i + 3) == 8 then
+       (if bget x (i + 4) == 0 then
+          (if bget x (i + 5) == 1 then (if u123 16777216 x (i + 6) == 0 then 1 else 0) else 1)
+        else 1)
+     else 1)
+  else 1
+
+-- all of the next k nodes from i are so (pre-order): 1
+def u125 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 0
+  | n + 1, x, i, k =>
+    if k == 0 then 1
+    else if u124 x i == 1 then (let (i1, k1) := u77 x i k; u125 n x i1 k1)
+    else 0
+
+-- all nodes of the defs from the one at i on are so: 1
+def u126 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 0
+  | n + 1, x, i =>
+    if i < bsize x then
+      (if u125 16777216 x (i + 6) 1 == 1 then (let e := u15 x (i + 6); if e == 0 then 0 else u126 n x (e + 1)) else 0)
+    else 1
+
+-- no let with a written type has an open value (`openP`: 1); only looked at if def 0 is `@`
+def u127 (x : Buf) : UInt64 :=
+  if bget x 7 == 2 then (if bget x 8 == 0 then (if bget x 9 == 1 then u126 16777216 x 1 else 1) else 1) else 1
+
 -- slot s is among the words lo..j of b (1; 0 no, 2 out of fuel)
 def k15 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, b, lo, j, s => 2
@@ -4809,10 +5084,10 @@ def u11 (x : Buf) : UInt64 × Buf :=
      else (0, bnew))
   else (0, bnew)
 
-/-- **the number rule**: the AST back if `NumLoc.numOkP`, else empty -/
+/-- **the number rule**: the AST back if `NumSpec.numOkP`, else empty -/
 def u10 (x : Buf) : Buf :=
   let (ok, b) := u11 x;
-  if ok == 1 then x else bnew
+  if ok == 1 then (if u127 x == 1 then x else bnew) else bnew
 
 -- ===== driver =====
 def m (x : List UInt8) : List UInt8 := if l10 x == 1 then g41 x (o41 (u10 (y16 (t10 (s10 x))))) else []

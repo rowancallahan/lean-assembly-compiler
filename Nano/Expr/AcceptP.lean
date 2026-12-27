@@ -76,14 +76,17 @@ structure NameGood (n : List Nat) : Prop where
   pre : n ∉ preW.map (·.map UInt8.toNat)
   root : n ∉ NameSpec.rootNames
 
-theorem nmOK_good {nm : List UInt64} (h : NmOK nm) (hr : nm.map UInt64.toNat ∉ NameSpec.rootNames) : NameGood (nm.map UInt64.toNat) := by
+theorem nmOK_good {nm : List UInt64} (h : NmND nm) (hr : nm.map UInt64.toNat ∉ NameSpec.rootNames) : NameGood (nm.map UInt64.toNat) := by
   refine ⟨fun c hc => ?_, fun hd => ?_, fun hp => ?_, hr⟩
-  · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hc; exact (h.2.1 u hu).1
-  · obtain ⟨u, hu, e⟩ := List.mem_map.1 hd; exact (h.2.1 u hu).2 (UInt64.toNat_inj.1 e)
+  · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hc; exact h.1.2.1 u hu
+  · obtain ⟨u, hu, e⟩ := List.mem_map.1 hd; exact h.2 u hu (UInt64.toNat_inj.1 e)
   · obtain ⟨w, hw, e⟩ := List.mem_map.1 hp
-    refine h.2.2 (List.mem_map.2 ⟨w, hw, ?_⟩)
+    refine h.1.2.2 (List.mem_map.2 ⟨w, hw, ?_⟩)
     refine List.map_inj_right (f := UInt64.toNat) (fun a b h => UInt64.toNat_inj.1 h) |>.1 ?_
     rw [← e]; simp
+
+/-- the def name that the ascription stage adds (`AscSpec.dsA`) -/
+theorem nameGood_at : NameGood [64] := ⟨by decide, by decide, by decide, by decide +kernel⟩
 
 /-- the word after a `def` token -/
 def DefsGood (toks : List Tok) : Prop := ∀ n post, (Tok.k 1 :: .id n :: post) <:+ toks → NameGood n
@@ -99,7 +102,7 @@ theorem skip_flat (nm r : List UInt64) : NameSpec.skip (nm.flatMap (fun c => [1,
 
 theorem suffix_cons_cases {α : Type} {a : α} {l m : List α} (h : l <:+ a :: m) : l = a :: m ∨ l <:+ m := List.suffix_cons_iff.1 h
 
-theorem defs_good {ts : List UInt64} {toks : List Tok} (h : TokL ts toks) : ∀ f, NameSpec.okT f ts = true → DefsGood toks := by
+theorem defs_good {ts : List UInt64} {toks : List Tok} (h : TokD ts toks) : ∀ f, NameSpec.okT f ts = true → DefsGood toks := by
   induction h with
   | nil => intro f _ n post hs; have := hs.length_le; simp at this
   | @kw r toks t h5 h14 hok hr ih =>
@@ -461,19 +464,13 @@ theorem PSh.nodup {ds : List DefI} : ∀ {i as st bs}, PSh ds i as st bs → (((
     exact key hP (by omega) e he1 he2
 
 /-! ## the theorem -/
-/-- a program that the reference front end reads up to the number rule, with Lean's layout, passes the rest of `emitXs` -/
-theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hlen : x.length ≤ 2 ^ 20) (hl : DsSpec.LexesD x ts) (hp : ParsesProgram ts p)
-    (hn : NumSpec.numOkP p = true) (hy : LaySpec.layOk x = true) : ∃ o, emitXs x = .ok o := by
+/-- a program that the reference front end reads up to the number rule, with Lean's layout, passes the rest of `emitXs`, if the names are as asked: every name is
+made of bytes and is no prelude word (`TokL`), and a def's name also has no dot and is no root name of Lean (`DefsGood`) -/
+theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p : List DefA} (hl : DsSpec.LexesD x ts) (hT : TokL ts toks) (hgood : DefsGood toks)
+    (hp : ParsesProgram ts p) (hn : NumSpec.numOkP p = true) (hy : LaySpec.layOk x = true) : ∃ o, emitXs x = .ok o := by
   obtain ⟨t0, h0, hd⟩ := hl
   have hL := lexN_complete h0
-  obtain ⟨⟨toks, hT⟩, -⟩ := DsSpec.ds_tokWF (lexesN_tokWF h0) hd
   have htk := tokens_of hT
-  have hkeep : NameSpec.namesOk ts = true := by
-    obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show ((DsSpec.dsN t0).bind AscSpec.dsA).bind NameSpec.keep = some ts from hd)
-    unfold NameSpec.keep at hk; split at hk
-    · cases hk; assumption
-    · cases hk
-  have hgood : DefsGood toks := defs_good hT _ hkeep
   unfold ParsesProgram refParse at hp
   rw [htk, Option.bind_some] at hp
   simp only at hp
@@ -531,10 +528,22 @@ theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hle
   simp
   rfl
 
+/-- the same: the stages before the parser give such names -/
+theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hl : DsSpec.LexesD x ts) (hp : ParsesProgram ts p)
+    (hn : NumSpec.numOkP p = true) (hy : LaySpec.layOk x = true) : ∃ o, emitXs x = .ok o := by
+  obtain ⟨t0, h0, hd⟩ := id hl
+  obtain ⟨⟨toks, hT⟩, -⟩ := DsSpec.ds_tokWF (lexesN_tokWF h0) hd
+  have hkeep : NameSpec.namesOk ts = true := by
+    obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show (((PropSpec.props t0).bind DsSpec.dsN).bind AscSpec.dsA).bind NameSpec.keep = some ts from hd)
+    unfold NameSpec.keep at hk; split at hk
+    · cases hk; assumption
+    · cases hk
+  exact emitXs_of_toks hl (hT.mono fun _ h => h.1) (defs_good hT _ hkeep) hp hn hy
+
 /-- **what the compiler accepts has a Lean term**: if nano makes code for a text of at most 1 MiB, the reference front end reads it, so the main theorem speaks of it -/
 theorem emitXs_of_accept (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : NanoMain.mC x ≠ []) : ∃ o, emitXs x = .ok o := by
   obtain ⟨ts, p, hl, hp, hn, -, -⟩ := compiler_correctG bndStage (fun _ _ hp hts => (Templates.parsed_bnd hp hts).2) (fun _ _ => True) (fun _ _ _ _ _ _ _ => trivial) x hx h
-  exact emitXs_of_parse hx hl hp hn (LaySpec.l10_sound x (by omega) (mC_ne h).1)
+  exact emitXs_of_parse hl hp hn (LaySpec.l10_sound x (by omega) (mC_ne h).1)
 
 /-- the same from the compiler as a function -/
 theorem emitXs_of_compile {s : SrcC} {code : Proven.Top.Alloc.CompiledA} (h : compileC s = some code) : ∃ o, emitXs s.text = .ok o := by

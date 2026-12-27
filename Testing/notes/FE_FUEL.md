@@ -45,7 +45,7 @@ that is the whole body of a clause followed by another clause (nano ends a match
 
 | spelling | why not here |
 |---|---|
-| `def f (n : Nat) (a : T) : R := match n with \| 0 => .. \| k + 1 => ..` | token rewrite of binders into an arrow type plus renaming; needs a "name not used" scan and its proof. Fits as another step before `dsM`, gated on `noMatch`. Largest remaining FE item. |
+| `def f (n : Nat) (a : T) : R := match n with \| 0 => .. \| k + 1 => ..` | done since: `COUNTER.md` |
 | `Nat.succ k`, `.succ k`, `Nat.zero`, `.zero` | the lexer rejects `.`; needs Lex2Spec/Lex2/Lex2Sound first |
 | `(n)`, `(n + 1)`, `(0)` in patterns; `(Nat) →`, `(n : Nat) →` in the type | not safe as a context-free token rewrite (it would also accept texts Lean rejects); belongs in ParSpec/Par1 |
 | fuel parameter not first | the recogniser and the loop code generator fix fuel = first parameter; parser + codegen change |

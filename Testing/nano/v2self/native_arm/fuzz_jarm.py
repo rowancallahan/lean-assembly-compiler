@@ -78,17 +78,22 @@ def texts():
     seeds.append(open(os.path.join(V2, 'self_S_input.txt')).read())
     for i, f in enumerate(sorted(os.listdir(gdir))[:N]):
         t = open(os.path.join(gdir, f)).read() if i % 8 else R.choice(seeds)
-        yield i, (nf.mutate(t) if R.random() < MUT or i % 8 == 0 else t), inputs(), None
+        if R.random() < MUT or i % 8 == 0: MUTANT.add(i); t = nf.mutate(t)
+        yield i, t, inputs(), None
 
+MUTANT = set()   # the numbers of the mutated programs
 def main():
+    plain = [0, 0]
     os.makedirs(os.path.join(WORK, 'mismatch'), exist_ok=True); cnt = collections.Counter(); sz = [0, 0]
     with cf.ThreadPoolExecutor(int(os.environ.get('J', '4'))) as ex:
         for kind, i, a, b in ex.map(lambda c: case(*c), texts()):
             cnt[kind] += 1
+            if i not in MUTANT: plain[kind != 'rejected'] += 1
             if kind == 'ok': sz[0] += a; sz[1] += b
             elif kind != 'rejected':
                 open(os.path.join(WORK, 'mismatch', f'{i}.lean'), 'w').write(a); open(os.path.join(WORK, 'mismatch', f'{i}.in'), 'wb').write(b)
     print(f'{FAM} seed {SEED}: {dict(cnt)}; static words ja {sz[0]} ga {sz[1]}')
+    assert sum(plain) < 10 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
     sys.exit(1 if set(cnt) - {'ok', 'rejected'} else 0)
 
 if __name__ == '__main__': main()

@@ -4,6 +4,7 @@ all open parenthesis levels in one buffer (`flat`), the level being read last; `
 saved. -/
 import Nano.Lexer.CmpSound
 import Nano.Lexer.FunSound
+import Nano.Lexer.CtrSound
 namespace PipeSpec
 open C DsSpec
 
@@ -572,12 +573,15 @@ namespace DsSpec
 open C
 
 /-- the definition forms, the pipeline pass, the condition stage and the match desugaring -/
-theorem t128_sound (t : Buf) (ht : t.length < 16777216) (h : t128 t ≠ []) : (FunSpec.fnDs t).bind dsQ = some (t128 t) := by
+theorem t128_sound (t : Buf) (ht : t.length < 16777216) (h : t128 t ≠ []) : ((FunSpec.fnDs t).bind fun q => (ctrDs q).bind dsQ) = some (t128 t) := by
   have t20e : t20 [] = [] := by decide
   have t41e : t41 [] = [] := by decide
   have t30e : t30 [] = [] := by decide
   unfold t128 at h ⊢
-  have hf := FunSpec.t127_sound t ht (by intro e; rw [e, t30e, t41e, t20e] at h; exact h rfl)
+  have t152e : t152 [] = [] := by decide
+  have hf0 := FunSpec.t127_sound t ht (by intro e; rw [e, t152e, t30e, t41e, t20e] at h; exact h rfl)
+  rw [hf0.1, Option.bind_some]
+  have hf := CtrSpec.t152_sound _ hf0.2 (by intro e; rw [e, t30e, t41e, t20e] at h; exact h rfl)
   rw [hf.1, Option.bind_some]
   unfold dsQ
   have hp := PipeSpec.t30_sound _ hf.2 (by intro e; rw [e, t41e, t20e] at h; exact h rfl)

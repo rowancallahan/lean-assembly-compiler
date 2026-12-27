@@ -3,7 +3,7 @@
 # fast: a sample of every set, under 3 minutes on 4 cores once the modules are built. full: every set (about 45 minutes). Env: J = jobs (4).
 set -euo pipefail
 M=${1:?usage: gate.sh fast|full}; H=$(cd "$(dirname "$0")" && pwd); cd "$H"; J=${J:-4}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; T0=$SECONDS
-case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
+case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20 NW=40;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400 NW=1000;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
 step() { local t=$SECONDS n=$1; shift; if "$@" > "$W/log" 2>&1; then echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }
 refuse() { # every program here must get a clear error and no theorem
   one() { o=$(NORUN=1 ./prove.sh gen "$1" "$W/r/$(basename "$1" .lean)" 2>&1) && { echo "PROVED, must be refused: $1"; return 1; }
@@ -21,6 +21,7 @@ EVERY=$K step "kernels" python3 pgcases.py check "$W/k" "$J" kernel
 EVERY=$PR NANO_TEXT=skip step "probes" python3 pgcases.py check "$W/p" "$J" probe
 step "oracle: structure pairs, examples, kernels, damaged pairs" python3 oracle_test.py $OR
 step "fuzz" python3 pgfuzz.py "$W/f" 7 $FZ "$J"
+step "loops by match, buffers handed on" python3 newforms.py "$W/nf" 1 $NW "$J"
 step "fuzz Nat" python3 ../nattrial/natfuzz.py 1000 $NF "$J"
 step "fuzz Int" python3 ../nattrial/intfuzz.py 2000 $NF "$J"
 if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token changed" python3 sab.py "$W/s" 60
