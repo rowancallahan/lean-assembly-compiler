@@ -327,7 +327,7 @@ theorem l17_eq {h : Buf} {s : St} {i : Nat} (E : Enc h s) (Bd : Bnd s i) (hi : i
   have p8 : bget h 8 = s.ps.length.toUInt64 := E.sp
   have c1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := by
     apply UInt64.toNat_inj.1; rw [inc1 (by rw [u64_of _ (by omega)]; omega), u64_of _ (by omega), u64_of _ (by omega)]
-  have Eg := l16_eq E 0 (s.col + 1)
+  have Eg := l16_eq E Bd 0 (s.col + 1)
   have Bo := Bnd_op B1 (k := 0) (by omega) (show s.col + 1 ≤ i + 1 by omega)
   have Lg := len_l16 h 0 (s.col + 1).toUInt64
   rw [show (0 : Nat).toUInt64 = 0 from rfl] at Eg

@@ -22,6 +22,7 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
+* D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.
 * NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
   starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
   token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
@@ -140,8 +141,13 @@ def hdrTok (s : St) (c : Nat) : St :=
 def scopeTok (s : St) (c : Nat) : St :=
   { s with dcol := 0, depth := 0, ps := [], bol := false, pk := 0, adj := false, hdr := false, col := c }
 
-/-- an operator (Lean's trailing parsers check no column); `k`: 2 for `=>` -/
-def opTok (s : St) (k c : Nat) : St := { s with bol := false, pk := k, adj := false, hdr := false, col := c }
+/-- an operator (Lean's trailing parsers check no column; a prefix operator may be the token after `=>`: R3); `k`: 2 for
+`=>` -/
+def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
+
+/-- the `.` of `UInt64.add` (D): right after a token an argument can follow; `w`: a word starts right after it -/
+def dotTok (s : St) (w : Bool) : St :=
+  { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && (s.adj && w) }
 
 /-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
 checked), or it opens one -/
@@ -287,6 +293,7 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
+      else if c == 46 then go f x (i + 1) (dotTok s (LexSpec.isW (x.getD (i + 1) 0)))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))

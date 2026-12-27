@@ -4,6 +4,7 @@ NameSound.lean), in nano source: on the desugared token words, the name after ev
 NameTab.lean).  `t10` (Dsg.lean) returns nothing unless `j10 = 1`. -/
 import Nano.Lexer.NameTab
 namespace C
+set_option linter.unusedVariables false
 
 /-- the hash of the name whose words `(1 b)* 0` start at `i` -/
 def j1 : Nat → Buf → UInt64 → UInt64 → UInt64
