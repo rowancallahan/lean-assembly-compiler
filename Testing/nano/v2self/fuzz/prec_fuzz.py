@@ -43,4 +43,5 @@ for k, (e, (rv, a64)) in enumerate(zip(es, res)):
     acc += 1
     if rv != lv.get(k) or a64 != lv.get(k): bad += 1; print(f"MISMATCH {e}\n  rv {rv}\n  a64 {a64}\n  lean {lv.get(k)}")
 print(f"prec_fuzz: {N} chains, Lean accepts {len(lv)}, nano accepts {acc}, mismatches {bad}")
+assert 10 * acc >= 7 * len(lv), "nano accepts under 70 % of Lean's programs: the test covers little"
 sys.exit(1 if bad else 0)

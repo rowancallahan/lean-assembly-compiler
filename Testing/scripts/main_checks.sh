@@ -110,6 +110,7 @@ s_joint() {
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
+  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
   echo "Joint + JointLean + CleanStop + JointAccept build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
@@ -211,6 +212,7 @@ s_arm() {
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
+  ( cd Main && ../Testing/scripts/headline_pin.sh "$L" JointAcceptDM $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseDM.${m}_dm"; done) )
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointAcceptDM (covers JointCloseDM): exit 0"
 }
 s_x86() {
@@ -221,6 +223,7 @@ s_x86() {
   ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
+  ( cd Main && ../Testing/scripts/headline_pin.sh "$L" JointAcceptX86 $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseX86.${m}_x86"; done) )
   ( cd Main && replay "$L" JointAcceptX86 Joint:Joint.nano_theorem JointCloseX86:JointCloseX86.nano_theorem_x86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
@@ -264,6 +267,7 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   printf 'import JointAcceptRV\n#print axioms JointCloseRV.nano_theorem_compiled_rv\n' > "$W/AxRV.lean"   # the same from the compiler's answer alone (ACCEPT.md)
   lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "nano_theorem_compiled_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_compiled.txt"
   cmp "$W/axrv_compiled.txt" "$W/axrv.pin"
+  Testing/scripts/headline_pin.sh lake JointAcceptRV $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseRV.${m}_rv"; done)
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
 }
 s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
@@ -321,6 +325,7 @@ s_fuzz_j() {
   qemu-riscv64 "$W/gate/na/shim_rv" $V/B2.bin < $N/jarm_input.txt > "$W/gate/na/jarm_rv.bin" 2>/dev/null
   [ -s "$W/gate/na/jarm_rv.bin" ] || { echo "B2 rejects the J -> ARM translator"; exit 1; }
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
+  NA="$W/gate/na" FAM=arith python3 $N/fuzz_jarm.py "$SEED" 60 "$W/fja"   # every operator, against a model: FAM=gen's programs mostly ignore their input
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
 s_proofgen() {  # Lean's own `m` against nano's table and code, proved per program
@@ -419,6 +424,7 @@ s_generated() {
   RUN="qemu-aarch64 $W/shim_arm_gen $V/arm/rv2arm_arm.bin" $V/arm/rv2arm.sh $V/B2.bin > "$W/B2_arm.bin"
   cmp "$W/B2_arm.bin" $V/arm/B2_arm.bin
   ( cd $V/arm && sha256sum -c --quiet SHA256SUMS )
+  ( cd $N && sha256sum -c --quiet SHA256SUMS ); [ "$(cut -c1-64 $V/B2.sha256)" = "$(sha256sum < $V/B2.bin | cut -c1-64)" ]
   python3 Testing/scripts/kwres_gen.py --check
   echo "generated.py --check OK; kwres_gen --check OK; arm/B2_arm.bin = rv2arm(B2.bin), SHA256SUMS OK"
 }
