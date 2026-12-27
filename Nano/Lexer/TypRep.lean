@@ -58,6 +58,7 @@ structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
   row : ∀ k p, P[k]? = some p → 10 < p.toNat ∧ TyRow t ss P u (k + 2) p
   inj : ∀ (j k : Nat) p, P[j]? = some p → P[k]? = some p → j = k
   en : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → EnR t u p s
+  nam : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → ∃ q x, At u p.toNat [q, x] ∧ Nm t x s.name
   dot : ∀ (k : Nat) s, ss[k]? = some s → (pieces s.name.tail).length = 1
   th : ∀ (k : Nat) s, ss[k]? = some s → ∀ w ∈ s.type, w ≠ 256
   sum : ∀ (k : Nat) s, ss[k]? = some s → (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length
@@ -96,7 +97,8 @@ theorem EnR.app {p : UInt64} {s : S} (h : EnR t u p s) (w : W) : EnR t (u ++ w) 
   · exact .inl ⟨h1, h2, a, h3.app w, h4⟩
   · exact .inr ⟨h1, h2, h3.app w, a, b, h4.app w, h5, h6.app w, h7⟩
 theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
-  ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w, H.dot, H.th, H.sum⟩
+  ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
+    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.sum⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
   | nil => exact .nil

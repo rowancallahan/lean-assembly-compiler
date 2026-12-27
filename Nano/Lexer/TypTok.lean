@@ -415,6 +415,11 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
   replace H := ite_some H
   rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
+    · cases H; exact ⟨.nil, g0, ok⟩
+    · cases H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
+  · split at H
     · cases H
     · cases H; exact ⟨.kws _ (by decide), g0, push_ok ok trivial⟩
   replace H := ite_some H
@@ -561,8 +566,15 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
     · cases H
   case cond =>
     split at H
-    · rename_i hk; cases H
-      rcases hk with rfl | rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
+    · rename_i hk; subst hk
+      split at H
+      · cases H; exact ⟨(Fg.kws [23] (by decide)).app (show Fg (5 :: [1, 0, 0, 0, 0, 0, 0, 0]) from (by decide : LexSpec.le8 1 = [1, 0, 0, 0, 0, 0, 0, 0]) ▸ fg_le8 1), g_tail h0 (by decide), ok1⟩
+      · cases H
+    split at H
+    · rename_i hk; split at H
+      · cases H
+        rcases hk with rfl | rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
+      · cases H
     · split at H
       · rename_i hk; subst hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), push_ok okb trivial⟩
       · cases H

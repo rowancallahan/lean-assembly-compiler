@@ -49,7 +49,7 @@ def inl (ss : List S) (l c : Nat) (r : W) : Nat := if wrap ss l c r then 2 else 
 /-- `t257` is `wrap` -/
 theorem t257_ok {r c i : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : bget u (c + 6) = 1 ↔ cn = 1 ∨ isE ss cn = true) :
     t257 t u r c i = if wrap ss l cn (t.drop i.toNat) then 1 else 0 := by
-  simp only [t257, h, wrap, headD_drop, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true, or_assoc]
+  simp only [t257, h, wrap, PRP, headD_drop, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true, or_assoc]
   by_cases a : l = 1 <;> by_cases b : cn = 1 ∨ isE ss cn = true <;> simp only [a, b, true_and, false_and, and_false, ite_true, ite_false]
   repeat' split
   all_goals first | rfl | (exfalso; simp_all)

@@ -47,12 +47,12 @@ theorem t230_bad {B : Nat} (n : Nat) (u o : Buf) (h : ∃ v, u = v ++ [0]) (h10 
 theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k = 0 ∨ k = 18 ∨ k = 1 ∨ k = STR ∨ k = IND) : oper ss s k r = none := by
   have op : isOp k = false := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> rfl
   simp only [oper, op, Bool.false_eq_true, ite_false, close_id h, Option.bind_some]
-  have n : k ≠ 13 ∧ k ≠ 60 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB ∧ k ≠ ARN := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
-  obtain ⟨n1, n0, n2, n3, n4, n5, n6, n7, n8, n9, n10⟩ := n
+  have n : k ≠ 13 ∧ k ≠ 60 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB ∧ k ≠ ARN ∧ k ≠ TST := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
+  obtain ⟨n1, n0, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11⟩ := n
   obtain ⟨env, stk, e, c, l⟩ := s
   rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
   · rfl
-  · cases k <;> simp only [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, ne_eq, not_false_eq_true, true_or, ite_true, or_self, false_and, ite_false]
+  · cases k <;> simp only [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, ne_eq, not_false_eq_true, true_or, ite_true, or_self, false_and, ite_false]
     · rename_i c i; cases row ss c with
       | none => rfl
       | some t' => simp only [Option.bind_some]; repeat' split
@@ -205,7 +205,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           simp only [t224, r1, r3, r6, q6, beq_iff_eq, show ¬ ((6 : UInt64) = 5) by decide, show ¬ ((6 : UInt64) = 14) by decide, ite_false, ite_true]
         have St : StepOk t ss P ds u o i (some (o', push s .par (want s) l', t.drop (i + 1).toNat)) (t224 t u r i (t0 t i) o) := by
           rw [E]; exact .inr ⟨rfl, i + 1, E2, by omega, by omega, rfl⟩
-        have := rest hf St (fun w s' r h => by injection h with h; injection h with _ h; injection h with h _; subst h; exact push_wf hw (by simp) trivial)
+        have := rest hf St (fun w s' r h => by injection h with h; injection h with _ h; injection h with h _; subst h; exact push_wf hw trivial)
         simp only [Option.bind_some, e (push s .par (want s) l') rfl, Option.map_none] at this
         rcases this with this | ⟨_, _, _, _, h, _⟩
         · exact .inl this
@@ -360,7 +360,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         · simp only [ac.2 ec.symm, ec, ite_true]
           have G := goes_same (e' := (back s ⟨.els c, e, m, l⟩ fs).e) (c' := c) hu' H' S' hh' he' (.inr (ec ▸ T)) i (fun _ _ _ h => ⟨h, rfl⟩) (fun _ _ _ _ => ⟨rfl, rfl⟩)
           obtain ⟨⟨w', g1, g2⟩, -, g4⟩ := G
-          have IH := t230_ok ht n _ o _ i (f + 1) (by rw [g1]; exact Wd.app _) (g4 i0) ⟨WW.2.2, fun _ => WW.2.1⟩ (by rw [g1]; simp; omega) hi hf
+          have IH := t230_ok ht n _ o _ i (f + 1) (by rw [g1]; exact Wd.app _) (g4 i0) ⟨WW.2, fun _ => WW.1⟩ (by rw [g1]; simp; omega) hi hf
           rcases IH with IH | ⟨w2, ext, v, j', a1, a2, a3, a4, a5, a6, a7⟩
           · exact .inl IH
           · exact .inr ⟨w2, w' ++ ext, v, j', a1, a2, by rw [a3, g1]; simp, a4, a5, a6, a7⟩

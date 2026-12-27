@@ -116,7 +116,7 @@ def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7
 def mkE (n : W) (cs : List W) : S :=
   { name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
 /-- the type `Bool`: the enum `#` (`DotSpec.BOOL`) -/
-def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => s.name == [14, 1, 35, 0] | none => false
+def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.name == [14, 1, 35, 0] | none => false
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/

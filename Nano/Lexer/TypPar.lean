@@ -57,12 +57,16 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap ss s.l f.ty r3), push s (.wth c k p) f.ty (inl ss s.l f.ty r3), r3)
       else some (opn (inFld s && wrap ss s.l (want s) (t.drop i.toNat)) ++ [6], push s .par (want s) (if inFld s && wrap ss s.l (want s) (t.drop i.toNat) then 2 else s.l), t.drop (i + 1).toNat) := by
     rw [i3]; simp only [opnd, splitTok, show ¬ ((6 : UInt64) = 5) by decide, show ¬ ((6 : UInt64) = 14) by decide, ite_false, Option.bind_some]
-    simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, show ¬ (([6] : W) = [ARM]) by decide, ite_false, ite_true, d1, inl]
+    simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, show ¬ (([6] : W) = [ARM]) by decide, show ¬ (([6] : W) = [PRP]) by decide, ite_false, ite_true, d1, inl]
   rw [O]
   simp only [t217, r1, r4, r5, r7, beq_iff_eq]
-  by_cases h82 : bget t (i + 1) < 100
-  · have n1 : ∀ k : UInt64, 100 ≤ k → bget t (i + 1) ≠ k := fun k hk e => by rw [e] at h82; exact absurd h82 (UInt64.not_lt.2 hk)
-    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide), n1 100 (by decide), n1 104 (by decide), ite_false]
+  have C : ((if bget t (i + 1) < 100 then k1 else if bget t (i + 1) = 115 then 1 else 0) = 1) = (bget t (i + 1) < 100 ∨ bget t (i + 1) = 115) := by
+    by_cases x : bget t (i + 1) < 100 <;> by_cases y : bget t (i + 1) = 115 <;> simp [x, y, k1]
+  simp only [C]
+  by_cases h82 : bget t (i + 1) < 100 ∨ bget t (i + 1) = 115
+  · have n1 : ∀ k : UInt64, 100 ≤ k → k ≠ 115 → bget t (i + 1) ≠ k := fun k hk h5 e => by
+      rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) h5
+    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), ite_false]
     have w10 := word_okE (by omega) Wd hw
     have B : (if g = 8 then if p = 1 then t257 t u r w i else 0 else 0) = if (inFld s && wrap ss s.l (want s) (t.drop i.toNat)) = true then (1 : UInt64) else 0 := by
       rw [t257_ok r7 w10]
