@@ -104,13 +104,13 @@ theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
     rw [f1]; simp only [nl, ite_false]
     by_cases q15 : bget t i = 15
     · have b0 : ¬ (0 : UInt64) = b + 2 := fun e => by rw [← e] at b2; simp at b2
-      simp only [q15, ite_true, b0, ite_false, RA, show ¬ ((15 : UInt64) = 85) by decide]
+      simp only [q15, ite_true, b0, ite_false, RA, show ¬ ((15 : UInt64) = 103) by decide]
       split
       · exact t209_rej _ _ _ _ _ _ _ _
       · exact t209_rej _ _ _ _ _ _ _ _
     · have empty : ∀ (o : W), t214 16777216 t u fe fe 0 1 o = o := fun o => by simp [t214]
       simp only [q15, ite_false, ee, empty, ite_true, RA]
-      by_cases q85 : bget t i = 85
+      by_cases q85 : bget t i = 103
       · obtain ⟨x1, x2, x3⟩ := word_at q85 (by decide) L
         simp only [q85, ite_true]
         by_cases k7 : bget t (i + 1) = 7
@@ -199,7 +199,7 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       rw [this] at C6; cases C6; rfl
     have empty : ∀ (o : W), t214 16777216 t u fe fe 0 1 o = o := fun o => by simp [t214]
     rw [f1]; simp only [ee, empty, ite_true, RB]
-    by_cases q85 : bget t i = 83
+    by_cases q85 : bget t i = 101
     · obtain ⟨x1, x2, x3⟩ := word_at q85 (by decide) L
       simp only [q85, ite_true]
       by_cases k7 : bget t (i + 1) = 7
@@ -275,7 +275,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
         exact goes_push hu H (k := .wth _ _ _) ⟨rfl, hn, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
       · simp only [ej, ite_false, ite_true]; exact t209_rej _ _ _ _ _ _ _ _
   simp only [q15, ite_false, RB]
-  by_cases q83 : bget t i = 83
+  by_cases q83 : bget t i = 101
   · obtain ⟨x1, x2, x3⟩ := word_at q83 (by decide) L
     simp only [q83, ite_true]
     by_cases k7 : bget t (i + 1) = 7

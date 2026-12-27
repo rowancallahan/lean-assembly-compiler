@@ -111,6 +111,65 @@ def u96 : Nat → Buf → UInt64 → UInt64 → UInt64
       (if u117 x i == 1 then (let (i1, k1) := u77 x i k; u96 n x i1 k1) else 0)
     else (let (i1, k1) := u77 x i k; u96 n x i1 k1)
 
+-- the node at i is an operator (no shift) with a plain number as an operand, or an `if` with one as a branch (`numN`): 1
+def u121 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 3 then
+    (if u34 x i == 1 then 0
+     else if bget x (i + 2) == 1 then 1
+     else (let q := u15 x (i + 2); if q == 0 then 1 else if bget x q == 1 then 1 else 0))
+  else if bget x i == 4 then
+    (let q := u15 x (u15 x (i + 2));
+     if q == 0 then 1
+     else if bget x q == 1 then 1
+     else (let r := u15 x q; if r == 0 then 1 else if bget x r == 1 then 1 else 0))
+  else 0
+
+-- such a node is among the next k nodes from i (pre-order), or out of fuel: 1
+def u122 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 1
+  | n + 1, x, i, k =>
+    if k == 0 then 0
+    else if u121 x i == 1 then 1
+    else (let (i1, k1) := u77 x i k; u122 n x i1 k1)
+
+-- the block at i waits (`waits`), or an error: 1
+def u123 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 1
+  | n + 1, x, i =>
+    if bget x i == 5 then
+      (if u122 16777216 x (i + 3) 1 == 0 then (let q := u15 x (i + 3); if q == 0 then 1 else u123 n x q) else 1)
+    else 0
+
+-- the node at i is no let of `@` (def 0) on a block that waits (`openN`): 1
+def u124 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 5 then
+    (if bget x (i + 3) == 8 then
+       (if bget x (i + 4) == 0 then
+          (if bget x (i + 5) == 1 then (if u123 16777216 x (i + 6) == 0 then 1 else 0) else 1)
+        else 1)
+     else 1)
+  else 1
+
+-- all of the next k nodes from i are so (pre-order): 1
+def u125 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 0
+  | n + 1, x, i, k =>
+    if k == 0 then 1
+    else if u124 x i == 1 then (let (i1, k1) := u77 x i k; u125 n x i1 k1)
+    else 0
+
+-- all nodes of the defs from the one at i on are so: 1
+def u126 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 0
+  | n + 1, x, i =>
+    if i < bsize x then
+      (if u125 16777216 x (i + 6) 1 == 1 then (let e := u15 x (i + 6); if e == 0 then 0 else u126 n x (e + 1)) else 0)
+    else 1
+
+-- no let with a written type has an open value (`openP`: 1); only looked at if def 0 is `@`
+def u127 (x : Buf) : UInt64 :=
+  if bget x 7 == 2 then (if bget x 8 == 0 then (if bget x 9 == 1 then u126 16777216 x 1 else 1) else 1) else 1
+
 -- slot s is among the words lo..j of b (1; 0 no, 2 out of fuel)
 def k15 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, b, lo, j, s => 2
@@ -259,6 +318,6 @@ def u11 (x : Buf) : UInt64 × Buf :=
 /-- **the number rule**: the AST back if `NumSpec.numOkP`, else empty -/
 def u10 (x : Buf) : Buf :=
   let (ok, b) := u11 x;
-  if ok == 1 then x else bnew
+  if ok == 1 then (if u127 x == 1 then x else bnew) else bnew
 
 end C

@@ -60,9 +60,9 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, ite_false, ite_true, d1, inl]
   rw [O]
   simp only [t217, r1, r4, r5, r7, beq_iff_eq]
-  by_cases h82 : bget t (i + 1) < 82
-  · have n1 : ∀ k : UInt64, 82 ≤ k → bget t (i + 1) ≠ k := fun k hk e => by rw [e] at h82; exact absurd h82 (UInt64.not_lt.2 hk)
-    simp only [h82, ite_true, LA, LB, LW, n1 84 (by decide), n1 82 (by decide), n1 86 (by decide), ite_false]
+  by_cases h82 : bget t (i + 1) < 100
+  · have n1 : ∀ k : UInt64, 100 ≤ k → bget t (i + 1) ≠ k := fun k hk e => by rw [e] at h82; exact absurd h82 (UInt64.not_lt.2 hk)
+    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide), n1 100 (by decide), n1 104 (by decide), ite_false]
     have w10 : w = 10 ↔ want s = 1 := by
       rcases hw with ⟨e, e'⟩ | h
       · rw [e, e']; decide
@@ -91,23 +91,23 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have a0' : a' ≠ 0 := fun e => by rw [e] at ha; simp at ha
   have empty : ∀ (z : UInt64) (o : W), t214 16777216 t u a' a' z 0 o = o := fun z o => by simp [t214]
   simp only [w4]
-  by_cases k84 : bget t (i + 1) = 84
+  by_cases k84 : bget t (i + 1) = 102
   · -- ⟨
     obtain ⟨x, v, g1, g2, g3⟩ := R2.at (by omega) f0 a' (by omega)
     have v1 := g1.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
-    simp only [k84, LA, ite_true, beq_self_eq_true, S1, Option.bind_some, beq_iff_eq, a0', ite_false, show ¬ ((84 : UInt64) = 86) by decide,
-      show ¬ ((84 : UInt64) = 85) by decide, show ¬ ((84 : UInt64) = 83) by decide, show ¬ ((86 : UInt64) < 84) by decide, v1, empty]
+    simp only [k84, LA, ite_true, beq_self_eq_true, S1, Option.bind_some, beq_iff_eq, a0', ite_false, show ¬ ((102 : UInt64) = 104) by decide,
+      show ¬ ((102 : UInt64) = 103) by decide, show ¬ ((102 : UInt64) = 101) by decide, show ¬ ((104 : UInt64) < 102) by decide, v1, empty]
     have : st.flds.head? = some (flds ss (want s))[0] := by rw [← S2, List.head?_eq_getElem?, f0]
     rw [this]
     rw [t257_ok r7 (T10 g2.2.2.1), lb_add, t219_ok]
     refine .inr ⟨by simp [bpush], i + 2, ?_, by omega, by omega, rfl⟩
     exact goes_push hu H (k := .anon _ 0) ⟨rfl, rfl, Tw, q', x', k', w, a', b', _, x, v, At.left (b := [a0, a1, a2, a3]) R1, f0, by omega, g1, g2.2.2.1, g3⟩
       (by simp) (.inr g2.2.2.1) (by simp [isArg]) _ _
-  by_cases k82 : bget t (i + 1) = 82
+  by_cases k82 : bget t (i + 1) = 100
   · -- {
     have F := t213_ok ht (by omega) Wd (i := i + 2) Tw
-    simp only [k82, LA, LB, ite_true, beq_self_eq_true, beq_iff_eq, show ¬ ((82 : UInt64) = 84) by decide, ite_false, show ¬ ((82 : UInt64) = 86) by decide,
-      show ¬ ((82 : UInt64) = 85) by decide, show ¬ ((82 : UInt64) = 83) by decide, show ¬ ((86 : UInt64) < 82) by decide]
+    simp only [k82, LA, LB, ite_true, beq_self_eq_true, beq_iff_eq, show ¬ ((100 : UInt64) = 102) by decide, ite_false, show ¬ ((100 : UInt64) = 104) by decide,
+      show ¬ ((100 : UInt64) = 103) by decide, show ¬ ((100 : UInt64) = 101) by decide, show ¬ ((104 : UInt64) < 100) by decide]
     generalize t213 t u w (i + 2) = v at F ⊢
     cases e : fldEq ss (want s) (t.drop (i + 2).toNat) with
     | none => rw [e] at F; simp only at F; subst F; simp only [ite_true]; exact step_rej (t209_rej _ _ _ _ _ _ _ _)
@@ -129,10 +129,10 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         exact goes_push hu H (k := .recd _ 0) ⟨rfl, rfl, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
       · have : v ≠ a' := fun h => k0 (by rw [h] at F3; omega)
         simp only [this, ite_false, ite_true, ne_eq, k0, not_false_eq_true]; exact t209_rej _ _ _ _ _ _ _ _
-  by_cases k86 : bget t (i + 1) = 86
+  by_cases k86 : bget t (i + 1) = 104
   · -- { p with
     have j3 : i + 2 + 1 = i + 3 := by rw [UInt64.add_assoc]; rfl
-    simp only [k86, LA, LB, LW, ite_true, beq_self_eq_true, beq_iff_eq, show ¬ ((86 : UInt64) = 84) by decide, ite_false, show ¬ ((86 : UInt64) = 82) by decide]
+    simp only [k86, LA, LB, LW, ite_true, beq_self_eq_true, beq_iff_eq, show ¬ ((104 : UInt64) = 102) by decide, ite_false, show ¬ ((104 : UInt64) = 100) by decide]
     by_cases h14 : bget t (i + 2) = 14
     · rcases name_ok ht h14 with ⟨h0, hn⟩ | ⟨h0, h1, h2, h3, m, hn, hsl, hm⟩
       · have : t213 t u w 0 = 0 := by simp [t213, ht.zero]
@@ -185,10 +185,10 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · have : pt ≠ w := fun h => ew (E.1 h).symm
             simp only [this, ite_false, ite_true, ne_eq, ew, not_false_eq_true]; exact t209_rej _ _ _ _ _ _ _ _
     · simp only [h14, ite_false, ite_self, ite_true]; exact step_rej (t209_rej _ _ _ _ _ _ _ _)
-  · -- another word above 82: the code rejects
+  · -- another word above 100: the code rejects
     apply step_rej
     simp only [beq_iff_eq, k84, k82, k86, ite_false]
-    have : (if t213 t u w (i + 2) = 0 then (1 : Nat) else if t213 t u w (i + 2) = a' then (if bget t (i + 1) = 85 then 1 else if bget t (i + 1) = 83 then 1 else if 86 < bget t (i + 1) then 1 else 0) else 1) = 1 := by
+    have : (if t213 t u w (i + 2) = 0 then (1 : Nat) else if t213 t u w (i + 2) = a' then (if bget t (i + 1) = 103 then 1 else if bget t (i + 1) = 101 then 1 else if 104 < bget t (i + 1) then 1 else 0) else 1) = 1 := by
       split
       · rfl
       · split
@@ -197,7 +197,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · split
             · rfl
             · rename_i n85 n83
-              have : 86 < bget t (i + 1) := by
+              have : 104 < bget t (i + 1) := by
                 generalize bget t (i + 1) = k at *
                 rw [UInt64.lt_iff_toNat_lt] at *
                 have t1 : ∀ n : UInt64, k ≠ n → k.toNat ≠ n.toNat := fun n h e => h (UInt64.toNat_inj.1 e)

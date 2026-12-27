@@ -204,6 +204,11 @@ nano accepted those before, Lean rejects them. That the rewrite is Lean's meanin
 step compares nano's term with Lean's def by def, and `fun_probe.py` / `feat_fuzz.py` (feature `fun`) compare verdict and
 output. A text without these tokens, equations and pattern names passes unchanged (`DsSpec.ds_id`, `SrcFacts.noFun`).
 
+**Loops as a `match` on the counter (keep_round1_counter, Testing/notes/COUNTER.md):** the trusted specs gained `CtrSpec.go` (Nano/Lexer/CtrSpec.lean,
+106 lines) inside `DsSpec.ds`, after `FunSpec.fnDs`: `def f (n : Nat) (a : T) : R := match n with | 0 => Z | k + 1 => S` becomes the clause form, and the
+name `n` in an arm is rejected. That the two forms mean the same in Lean is NOT proven: the `terms` step compares nano's term with Lean's, and
+`fun_probe.py`, `numrule/grid.py` and `counter/ctr_fuzz.py` compare verdict and output. A text without `match` passes unchanged.
+
 **Keywords (keep_round1_lexkw, Testing/notes/LEX_KEYWORDS.md):** `step`'s identifier rule rejects `KwRes.reserved`
 (Nano/Lexer/KwRes.lean, trusted, 167 Lean keywords probed against Lean, and `'`-initial words), `ds0` rejects an output
 that still holds a `match` or `with` identifier (`noMatch`), and `holes` (the last step of `ds`, after the fuel-loop wildcards `dsW`) gives a `_` in binder position

@@ -101,7 +101,7 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
     rcases hw with ⟨e, e'⟩ | h
     · rw [e, e']; decide
     · exact h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
-  simp only [t217, z, show (0 : UInt64) < 82 by decide, ite_true, r7, t257_ok r7 w10]
+  simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7, t257_ok r7 w10]
   have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap s.l (want s) (t.drop i.toNat) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
     rintro b (rfl | rfl)
@@ -299,7 +299,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
             · simp [a]
             by_cases b : bget t i = 1
             · simp [b]
-            by_cases c : bget t i = 87
+            by_cases c : bget t i = 105
             · simp [c]
             · simp [a, b, c]
         rw [E9]

@@ -219,12 +219,12 @@ local macro "fuel_hide" : tactic => `(tactic| (generalize hFo35 : o35 = Fo35; ge
 set_option hygiene false in
 local macro "fuel_show" : tactic => `(tactic| (subst hFo35 hFo36 hFo37 hFo42 hFo22))
 
-theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI : VInv x ps rs a b c t i) {d : DefA}
+theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI : VInv x ps rs a b c t i) {d : DefA}
     {rest : List UInt64} (hx : x.drop i = d.ser ++ rest) (hw : WFD d)
-    (hok : bget (o38 x s f v a b c t).2.2.2.1 1 ≠ 1) :
+    (hok : bget (o38 x s f v a b c t h).2.2.2.1 1 ≠ 1) :
     ∃ K R, defOk ps rs K d = some R ∧ (∀ k ∈ K, k ≤ 2) ∧
-      VInv x (ps ++ [K.take d.npw]) (rs ++ [R]) (o38 x s f v a b c t).2.2.2.1 (o38 x s f v a b c t).2.2.2.2.1
-        (o38 x s f v a b c t).2.2.2.2.2.1 (o38 x s f v a b c t).2.2.2.2.2.2 (i + d.ser.length) := by
+      VInv x (ps ++ [K.take d.npw]) (rs ++ [R]) (o38 x s f v a b c t h).2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.1
+        (o38 x s f v a b c t h).2.2.2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.2.2 (i + d.ser.length) := by
   obtain ⟨hl, hl2, h0, h1, h13, hps, hb, hc, hx40, hT⟩ := hI
   obtain ⟨wp, wn, wr, wb⟩ := hw
   have hxl := drop_len hx (by simp [DefA.ser]); simp only [DefA.ser, List.length_append, List.length_cons] at hxl
@@ -235,7 +235,7 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
   have x5 : bget x (u i + 5) = u d.nres := by
     rw [show (5 : UInt64) = u 5 from rfl, u_add, xw hx (k := 5) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
   have e5 : ∀ {y : Buf}, 16 ≤ y.length → bget (o5 y) 1 = 1 := fun h => err_o5 (by omega)
-  generalize hO : o38 x s f v a b c t = O at hok ⊢
+  generalize hO : o38 x s f v a b c t h = O at hok ⊢
   unfold o38 at hO
   rw [h0] at hO
   revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
@@ -265,9 +265,11 @@ theorem o38_ok {x s f v a b c t : Buf} {ps rs : List (List Nat)} {i : Nat} (hI :
     · rw [ite_eq_right (show ¬ ps.length < 4096 by omega)] at hO; subst hO; exact absurd (e5 hl) hok
   rw [ite_eq_left hd] at hO
   generalize hZ : o36 1000 x (bset (bset (bset (bset (bset (bset s 1 0) 2 (u d.npw)) 3 (u d.nres)) 6 (u d.nslots)) 12
-    (u i + 6)) 13 (u ps.length)) (o22 16777216 (o22 16777216 f 0 0 0 (2 * u d.nslots) 3) 0 0 0 (u d.npw) 4) v t = Z at hO
-  obtain ⟨s2, f2, v2⟩ := Z
+    (u i + 6)) 13 (u ps.length)) (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * u d.nslots) 3) 0 0 0 (u d.npw) 4)
+    h 0 (bsize t + 2 + u d.npw) (u d.npw)) v t = Z at hO
+  obtain ⟨s2, f0, v2⟩ := Z
   revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
+  generalize o50 16777216 f0 (u d.npw) (u d.nslots) = f2 at hO
   generalize hT1 : o37 16777216 (bpush (bpush (bset t (u ps.length) (bsize t)) (u d.npw)) (u d.nres)) f2 0 (u d.npw) 1
     = T1 at hO
   generalize hB1 : o42 2097152 b f2 0 (u d.nslots) = B1 at hO
@@ -369,8 +371,8 @@ end OwnP
 namespace OwnP
 open C OwnSpec ParSpec
 
-theorem o39_ok : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ps rs : List (List Nat)) (i : Nat),
-    VInv x ps rs a b c t i → x.drop i = ds.flatMap DefA.ser → (∀ d ∈ ds, WFD d) → o39 n x s f v a b c t = 1 →
+theorem o39_ok (w : Buf) : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ps rs : List (List Nat)) (i : Nat),
+    VInv x ps rs a b c t i → x.drop i = ds.flatMap DefA.ser → (∀ d ∈ ds, WFD d) → o39 n x s f v a b c t w = 1 →
     ∃ Ks, progOk ps rs Ks ds = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
   | _, 0, x, s, f, v, a, b, c, t, ps, rs, i, _, _, _, h => by simp [o39] at h
   | [], n + 1, x, s, f, v, a, b, c, t, ps, rs, i, hI, hx, _, _ => ⟨[], by simp [progOk], by simp⟩
@@ -386,14 +388,16 @@ theorem o39_ok : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ps rs :
     simp only [h0, h1, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false,
       bsize_u, u_lt' (show i < 2 ^ 64 by omega) (show x.length < 2 ^ 64 by omega), hi, ite_true, x0,
       show ((20 : UInt64) == 20) = true from rfl] at h
-    generalize hO : o38 x s f v a b c t = O at h
+    generalize hO : o38 x s f v a b c t w = O at h
     have hok : bget O.2.2.2.1 1 ≠ 1 := by
       intro he; revert h; rcases n with _ | n
       · simp [o39]
-      · rw [o39]; simp [he]
+      · rw [o39]; simp only [he, beq_self_eq_true, ite_true]; split
+        · decide
+        · rename_i hk; exact fun e => hk (beq_iff_eq.2 e)
     obtain ⟨K, R, hd, hK, hI2⟩ := o38_ok (rest := ds.flatMap DefA.ser) hI hx' (hw d (by simp)) (by rw [hO]; exact hok)
     rw [hO] at hI2
-    obtain ⟨Ks, hp, hk⟩ := o39_ok ds n x O.1 O.2.1 O.2.2.1 O.2.2.2.1 O.2.2.2.2.1 O.2.2.2.2.2.1 O.2.2.2.2.2.2 _ _ _ hI2
+    obtain ⟨Ks, hp, hk⟩ := o39_ok w ds n x O.1 O.2.1 O.2.2.1 O.2.2.2.1 O.2.2.2.2.1 O.2.2.2.2.2.1 O.2.2.2.2.2.2 _ _ _ hI2
       (by rw [← List.drop_drop, hx', List.drop_left]) (fun d' hd' => hw d' (by simp [hd'])) h
     refine ⟨K :: Ks, ?_, ?_⟩
     · simp only [progOk, hd]; exact hp
@@ -408,14 +412,22 @@ theorem t0_len : (o40 4096 bnew 4096).length = 4096 := by
   simp only [bnew, List.length_nil] at h1 h2
   show (o40 4096 [] (u 4096)).length = 4096; omega
 
+/-- the runs `o47`: accepted (1) means that one run accepted; when the fuel is used up, the answer is 0 (refused) -/
+theorem o47_run (x : Buf) : ∀ (n : Nat) (h : Buf), o47 n x h = 1 → ∃ w, bget (o48 x w) 0 = 1
+  | 0, _, e => absurd e (by simp [o47])
+  | n + 1, h, e => by
+    rw [o47] at e
+    split at e
+    · exact ⟨h, e⟩
+    · exact o47_run x n _ e
+
 /-- **soundness of the ownership stage**: an AST of WF defs that `o41` accepts is linear, with slot kinds ≤ 2 -/
 theorem o41_sound (p : List DefA) (hw : ∀ d ∈ p, WFD d) (hlen : (serialize p).length < 2 ^ 64)
     (h : o41 (serialize p) ≠ []) :
     ∃ Ks, progOk [] [] Ks p = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2 := by
   unfold o41 at h
   generalize hr : (if bget (serialize p) 0 == 2 then (if bsize (serialize p) < 1099511627776 then
-    o39 16777216 (serialize p) (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096)
-    else 0) else 0) = r at h
+    o47 1000 (serialize p) bnew else 0) else 0) = r at h
   have hr1 : r = 1 := by
     rcases Nat.lt_or_ge 0 1 with _ | _
     · by_cases e : r = 1
@@ -432,7 +444,9 @@ theorem o41_sound (p : List DefA) (hw : ∀ d ∈ p, WFD d) (hlen : (serialize p
     · exact e
     · simp only [c40, show ¬ (serialize p).length < 2 ^ 40 by omega, ↓reduceIte] at hr; exact absurd hr (by decide)
   simp only [c40, hsz, ↓reduceIte] at hr
-  refine o39_ok p _ _ _ _ _ _ _ _ _ [] [] 1 ?_ (by simp [serialize]) hw hr
+  obtain ⟨w, hr⟩ := o47_run _ _ _ hr
+  rw [o48, show ∀ k : UInt64, bget (bpush bnew k) 0 = k from fun _ => rfl] at hr
+  refine o39_ok w p _ _ _ _ _ _ _ _ _ [] [] 1 ?_ (by simp [serialize]) hw hr
   refine ⟨?_, ?_, ?_, ?_, ?_, by simp, by simp [bnew], by simp [bnew], hsz, ⟨rfl, by rw [t0_len]; omega, by rw [t0_len]; simp,
     fun c hc => by simp at hc⟩⟩
   all_goals rw [o40_16]; decide

@@ -1012,7 +1012,7 @@ theorem emitAll_some {fuel f : Nat} {ts : List Tok} {ds : List DefI} {as : List 
     have hj : j < as.length := by have := (List.getElem?_eq_some_iff.1 hd).1; omega
     have := hP.ks j d as[j] (by simpa using hd) (List.getElem?_eq_getElem hj)
     simpa [List.getD, hj] using this
-  obtain ⟨o, h1, h2⟩ := emitAllL_some hK hI hP hn
+  obtain ⟨o, h1, h2⟩ := emitAllL_some hK hI hP (by unfold numOkP at hn; exact (Bool.and_eq_true _ _ ▸ hn).1)
   exact ⟨o, h1, by rw [h2, ← hl]; simp⟩
 
 end ExprSpec

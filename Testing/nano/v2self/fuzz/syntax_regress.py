@@ -3,13 +3,13 @@
 Each case is a program text and whether Lean accepts it (checked by hand with `lake env lean`). Both compilers
 (RISC-V B2.bin under qemu-riscv64, native ARM GA_arm.bin under qemu-aarch64) must accept exactly the Lean-accepted
 ones. Exit 1 on any difference.   usage: syntax_regress.py [--lean]   (--lean: also check each verdict with `lake env lean`, with Nano.Main.Prelude for the prims)
-env RV / ARM: other compiler binaries (default: the checked-in B2.bin, native_arm/GA_arm.bin)."""
+env RV_BIN / ARM_BIN (not RV / ARM: main_checks.sh is run with ARM=1): other compiler binaries (default: the checked-in B2.bin, native_arm/GA_arm.bin)."""
 import os, subprocess, sys, tempfile
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..'))
 V = f'{R}/Testing/nano/v2self'
 M = 'def m (x : List UInt8) : List UInt8 := []\n'
 G = 'def g (n : UInt64) : UInt64 := match n with\n  | 0 => 1\n  | {} => 2\n  | _ => 3\n'
-assert set(sys.argv[1:]) <= {'--lean'}, 'usage: syntax_regress.py [--lean]   (another compiler: RV=B2.bin ARM=GA_arm.bin)'
+assert set(sys.argv[1:]) <= {'--lean'}, 'usage: syntax_regress.py [--lean]   (another compiler: RV_BIN=B2.bin ARM_BIN=GA_arm.bin)'
 NUM, TYPED = 'num', 'typed'   # see `typed` below
 CASES = [  # (name, text, Lean accepts)
     ('plain', M, True),
@@ -141,8 +141,9 @@ CASES = [(n, typed(t) if k == TYPED else t, True if k == TYPED else k) for n, t,
 W = tempfile.mkdtemp(prefix='synreg_')
 for c, s in (('riscv64-linux-gnu-gcc', 'shim_rv'), ('aarch64-linux-gnu-gcc', 'shim_arm')):
     subprocess.run([c, '-O2', '-static', f'{V}/run/shim/{s}.c', '-o', f'{W}/{s}'], check=True)
-COMP = [('rv', ['qemu-riscv64', f'{W}/shim_rv', os.environ.get('RV', f'{V}/B2.bin')]),
-        ('arm', ['qemu-aarch64', f'{W}/shim_arm', os.environ.get('ARM', f'{V}/native_arm/GA_arm.bin')])]
+COMP = [('rv', ['qemu-riscv64', f'{W}/shim_rv', os.environ.get('RV_BIN', f'{V}/B2.bin')]),
+        ('arm', ['qemu-aarch64', f'{W}/shim_arm', os.environ.get('ARM_BIN', f'{V}/native_arm/GA_arm.bin')])]
+for _, c in COMP: assert os.path.getsize(c[2]) > 0, c   # a missing compiler would look like 'nano rejects'
 bad = 0
 if '--lean' in sys.argv:
     for name, text, lean in CASES + [(n, s, True) for n, s in REJ_NANO_ONLY]:

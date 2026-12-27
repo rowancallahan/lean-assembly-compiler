@@ -4,7 +4,7 @@ and every bracket of a structure value becomes a parenthesis, so that the stages
 
   `p . x . y`      is one identifier, its characters `p.x.y`      (the lexer's layout rule D: nothing stands between them)
   `{ … }`          is `( { … } )`,        `⟨ … ⟩` is `( ⟨ … ⟩ )`
-  `{ p with … }`   is `( W p … } )`, W the word 86; `p` may have dots
+  `{ p with … }`   is `( W p … } )`, W the word 104; `p` may have dots
 
 A `.` after a token that is no identifier stays (`UInt64.add`: `OpSpec.ops`).  A `.` after an identifier must be followed by one. -/
 import Nano.Lexer.TokSplit
@@ -30,10 +30,10 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
         else (if w then (splitTok r).map (·.2) else some r).bind fun r' =>
           (go f r' false false).map ((if c then a.tail else a) ++ ·)
       else if c || w then none
-      else if a = [82] then
-        (go f r false (isWith (r.length + 1) r)).map ([6, if isWith (r.length + 1) r then 86 else 82] ++ ·)
-      else if a = [84] then (go f r false false).map ([6, 84] ++ ·)
-      else if a = [83] ∨ a = [85] then (go f r false false).map (a ++ [7] ++ ·)
+      else if a = [100] then
+        (go f r false (isWith (r.length + 1) r)).map ([6, if isWith (r.length + 1) r then 104 else 100] ++ ·)
+      else if a = [102] then (go f r false false).map ([6, 102] ++ ·)
+      else if a = [101] ∨ a = [103] then (go f r false false).map (a ++ [7] ++ ·)
       else (go f r false false).map (a ++ ·)
 
 /-- **the stage**: fewer than 2^24 words out -/

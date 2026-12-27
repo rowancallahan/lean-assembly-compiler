@@ -57,7 +57,7 @@ def newC (t u : Buf) (h i : UInt64) : UInt64 :=
         else if t202 16777216 t u (i + 2) h == 0 then t201 16777216 t (i + 2) else 0 else 0
 /-- where the text goes on after the fields end at `r` (0: reject) -/
 def strR (t : Buf) (i j r a b : UInt64) : UInt64 :=
-  if bget t j == 88 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0
+  if bget t j == 106 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0
 def strC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
   let (r, u1) := t246 F t h (j + 1) (bsize u) u
   (strR t i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1)
@@ -115,7 +115,7 @@ theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
-      else if bget t i == 87 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then (if bget t (t0 t (i + 1) + 1) == 35 then bget t (t0 t (i + 1) + 2) else 0) else 0) == 17 then
           t253 n t (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.1
@@ -126,7 +126,7 @@ theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t 
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
-      else if bget t i == 87 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then (if bget t (t0 t (i + 1) + 1) == 35 then bget t (t0 t (i + 1) + 2) else 0) else 0) == 17 then
           t253 n t (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.1
@@ -413,7 +413,7 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   right
   have r1' := r0'
   simp only [strR, beq_iff_eq] at r1'
-  by_cases h88 : bget t j = 88
+  by_cases h88 : bget t j = 106
   rotate_left
   · rw [ite_eq_right h88] at r1'; exact absurd rfl r1'
   obtain ⟨y1, y2, y3⟩ := word_at h88 (by decide) L
@@ -452,12 +452,12 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
 /-! ### the rules at a declaration -/
 theorem top_str {F : Nat} {ts r r1 n : W} {fs : List (W × Nat)} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (e : r = WHE :: r1)
     (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : decls ss (r1.length + 1) r1 = some (fs, r2)) (h0 : fs ≠ []) :
-    top (F + 1) ss ds (87 :: ts) = top F (ss ++ [mkS ss n fs]) ds r2 := by
+    top (F + 1) ss ds (105 :: ts) = top F (ss ++ [mkS ss n fs]) ds r2 := by
   subst e
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, ite_true, hr, ne_eq, not_true_eq_false, hd, h0]
 theorem top_fuel {F : Nat} {ts r1 n : W} (hn : name ts = some (n, 8 :: 35 :: 17 :: r1)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) :
     top (F + 1) ss ds (1 :: ts) = (headFuel ss ds n r1).bind fun (ps, c, w, r4) => (top F ss (ds ++ [⟨n, 1 :: ps, c⟩]) r4).map fun o => [1] ++ n ++ [8, 35, 17] ++ w ++ o := by
-  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 87) by decide, ite_true, headFuel]
+  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 105) by decide, ite_true, headFuel]
   cases arrows ss (r1.length + 1) r1 with
   | none => rfl
   | some q =>
@@ -479,7 +479,7 @@ theorem top_def {F : Nat} {ts r n : W} (hn : name ts = some (n, r)) (ok : okVar 
             (top F ss (ds ++ [⟨n, bs.map (·.2), c⟩]) r5).map fun o' => [1] ++ n ++ w ++ [8] ++ w' ++ [9] ++ o ++ o'
           | _ => none
         | _ => none := by
-    simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 87) by decide, ite_true]
+    simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 105) by decide, ite_true]
     rfl
   rw [E, headDef]
   cases binders ss (r.length + 1) r with

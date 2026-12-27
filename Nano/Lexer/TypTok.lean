@@ -1,4 +1,4 @@
-/- Nano/Lexer/TypTok: what the types stage writes is a token buffer of the parser (`ParSpec.TokWF`): the words 82 to 88 and
+/- Nano/Lexer/TypTok: what the types stage writes is a token buffer of the parser (`ParSpec.TokWF`): the words 100 to 106 and
 the holes of the templates are gone.  Every def in it has a proper name (`DefsOk`): the coverage theorem (Nano/Expr/AcceptP.lean)
 needs that, and variables may have names with dots. -/
 import Nano.Lexer.TypStage
@@ -933,8 +933,8 @@ theorem noTy_tok {ts : W} {toks : List Tok} (h : TokT ts toks) : ∀ f, noTy f t
     | zero => cases h
     | succ f =>
       simp only [noTy, splitTok, h5, h14, ite_false, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff] at h
-      have l : k.toNat ≤ 81 := by
-        have : ¬ (81 : UInt64) < k := of_decide_eq_false h.1.1
+      have l : k.toNat ≤ 99 := by
+        have : ¬ (99 : UInt64) < k := of_decide_eq_false h.1.1
         rw [UInt64.lt_iff_toNat_lt] at this; simp only [UInt64.reduceToNat] at this; omega
       have ok : okTag k.toNat = true := by
         unfold dsTag at hk; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hk

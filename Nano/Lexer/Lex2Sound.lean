@@ -412,10 +412,10 @@ def s3' (d a b : UInt64) : UInt64 :=
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else 14)
   else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else 14)
-  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 88 else 14)
+  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
   else if d == 6 then (if a == 57408486263125 then 3 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
-  else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 87 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 105 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else 14)
   else 14
 
 /-- a chain of tests on one word -/
@@ -487,14 +487,14 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 43 then 10
     else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
-    else if c == 123 then 82
-    else if c == 125 then 83
+    else if c == 123 then 100
+    else if c == 125 then 101
     else if c == 59 then 13
     else if c == 44 then 15
     else if c == 91 then 30
     else if c == 93 then 31
     else if c == 58 then if d == 61 then 9 else 8
-    else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else 0
+    else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
     else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else 20
@@ -502,7 +502,11 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
-    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else if d == 159 then if f == 168 then 84 else if f == 169 then 85 else 0 else 0
+    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0
+      else if d == 137 then if f == 164 then 78 else if f == 165 then 77 else if f == 160 then 79 else 0
+      else if d == 136 then if f == 167 then 80 else if f == 168 then 81 else 0
+      else if d == 159 then if f == 168 then 102 else if f == 169 then 103 else 0 else 0
+    else if c == 194 then if d == 172 then 82 else 0
     else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
@@ -605,7 +609,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d61 : (d == 61) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61] <;> simp_all (config := {decide := true})
   by_cases h61 : c = 61
   · subst h61
-    cases d61 : (d == 61) <;> cases d62 : (d == 62) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61, d62] <;> simp_all (config := {decide := true})
+    cases d61 : (d == 61) <;> cases d62 : (d == 62) <;> cases d126 : (d == 126) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61, d62, d126] <;> simp_all (config := {decide := true})
   by_cases h38 : c = 38
   · subst h38
     cases d38 : (d == 38) <;> cases f38 : (f == 38) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d38, f38] <;> simp_all (config := {decide := true})
@@ -629,7 +633,26 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d151 : (d == 151) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d151] <;> simp_all (config := {decide := true})
   by_cases h226 : c = 226
   · subst h226
-    cases d134 : (d == 134) <;> cases f146 : (f == 146) <;> cases f166 : (f == 166) <;> cases d159 : (d == 159) <;> cases f168 : (f == 168) <;> cases f169 : (f == 169) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, f146, f166, d159, f168, f169] <;> simp_all (config := {decide := true})
+    by_cases d134 : d = 134
+    · subst d134
+      cases f146 : (f == 146) <;> cases f166 : (f == 166) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f146, f166] <;> simp_all (config := {decide := true})
+    by_cases d137 : d = 137
+    · subst d137
+      cases f164 : (f == 164) <;> cases f165 : (f == 165) <;> cases f160 : (f == 160) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f164, f165, f160] <;> simp_all (config := {decide := true})
+    by_cases d136 : d = 136
+    · subst d136
+      cases f167 : (f == 167) <;> cases f168 : (f == 168) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f167, f168] <;> simp_all (config := {decide := true})
+    by_cases d159 : d = 159
+    · subst d159
+      cases f168 : (f == 168) <;> cases f169 : (f == 169) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f168, f169] <;> simp_all (config := {decide := true})
+    have b159 : (d == 159) = false := by simpa using d159
+    have b134 : (d == 134) = false := by simpa using d134
+    have b137 : (d == 137) = false := by simpa using d137
+    have b136 : (d == 136) = false := by simpa using d136
+    simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, d137, d136, d159, b134, b137, b136, b159] <;> simp_all (config := {decide := true})
+  by_cases h194 : c = 194
+  · subst h194
+    cases d172 : (d == 172) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d172] <;> simp_all (config := {decide := true})
   by_cases h206 : c = 206
   · subst h206
     cases d187 : (d == 187) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d187] <;> simp_all (config := {decide := true})
@@ -672,6 +695,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b33 : (c == 33) = false := by simpa using h33
   have b195 : (c == 195) = false := by simpa using h195
   have b226 : (c == 226) = false := by simpa using h226
+  have b194 : (c == 194) = false := by simpa using h194
   have b206 : (c == 206) = false := by simpa using h206
   have b47 : (c == 47) = false := by simpa using h47
   have b64 : (c == 64) = false := by simpa using h64
@@ -680,7 +704,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b46 : (c == 46) = false := by simpa using h46
   have b126 : (c == 126) = false := by simpa using h126
   have b37 : (c == 37) = false := by simpa using h37
-  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b123, b125, h123, h125, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
+  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b123, b125, h123, h125, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
   exact tailc c A B
 
 /-! ### s4 = spec kind -/
@@ -780,13 +804,19 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     s5 x p k = s1 (len' x) x p := by
   have : k ≠ 9 ∧ k ≠ 16 ∧ k ≠ 19 ∧ k ≠ 23 ∧ k ≠ 17 ∧ k ≠ 26 ∧ k ≠ 27 ∧ k ≠ 28 ∧ k ≠ 29 ∧ k ≠ 6 ∧ k ≠ 7 ∧ k ≠ 8 ∧ k ≠ 10 ∧
       k ≠ 11 ∧ k ≠ 12 ∧ k ≠ 13 ∧ k ≠ 15 ∧ k ≠ 18 ∧ k ≠ 20 ∧ k ≠ 30 ∧ k ≠ 31 ∧ k ≠ 90 ∧ k ≠ 22 ∧ k ≠ 24 ∧ k ≠ 25 ∧ k ≠ 52 ∧ k ≠ 53 ∧
-      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 71 ∧ k ≠ 73 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 := by
+      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 71 ∧ k ≠ 73 ∧ k ≠ 100 ∧ k ≠ 101 ∧ k ≠ 102 ∧ k ≠ 103 := by
+    rcases hk with rfl | rfl | ⟨e, he, rfl⟩
+    · decide
+    · decide
+    · revert e; decide
+  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 := by
+    clear this
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide
     · decide
     · revert e; decide
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40⟩ := this
-  simp [s5, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40]
+  simp [s5, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, that]
 
 theorem lookup_mem : ∀ (L : List (List UInt8 × UInt64)) (w : List UInt8) (k : UInt64), L.lookup w = some k →
     ∃ e ∈ L, e.2 = k
@@ -1647,7 +1677,7 @@ theorem startsWord_tw (l : List UInt8) : startsWord (l.takeWhile isW) l = true :
 theorem kwX_92 : ∀ e ∈ kwX, e.2 = 92 → e.1 = NS := by decide
 theorem kwX_97 : ∀ e ∈ kwX, e.2 = 97 → e.1 = END := by decide
 theorem kwX_98 : ∀ e ∈ kwX, e.2 = 98 → e.1 = SEC := by decide
-theorem kwX_87 : ∀ e ∈ kwX, e.2 = 87 → e.1 = STRUCT := by decide
+theorem kwX_87 : ∀ e ∈ kwX, e.2 = 105 → e.1 = STRUCT := by decide
 
 /-- s45: the word at `j`, by its kind -/
 theorem s45_sound (x : List UInt8) (j k : UInt64) (w : List UInt8) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length)
@@ -1671,7 +1701,7 @@ theorem s25_sound (x : List UInt8) (j : UInt64) (hx : x.length < 2 ^ 32) (hj : j
       startsWord END (x.drop j.toNat)) = true := by
   unfold s25 at h; simp only at h
   split at h
-  · rename_i e1; simp [s45_sound x j 87 STRUCT hx hj (by decide) kwX_87 (by simpa using e1)]
+  · rename_i e1; simp [s45_sound x j 105 STRUCT hx hj (by decide) kwX_87 (by simpa using e1)]
   unfold s23 at h
   split at h
   · rename_i e1; simp [s45_sound x j 92 NS hx hj (by decide) kwX_92 (by simpa using e1)]
@@ -1736,7 +1766,7 @@ theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi :
       · exact hs h
     · split at h
       · rename_i e1
-        simp [hk, s45_sound x j 87 STRUCT hx q1 (by decide) kwX_87 (by simpa using e1)]
+        simp [hk, s45_sound x j 105 STRUCT hx q1 (by decide) kwX_87 (by simpa using e1)]
       · exact hs h
   · exact hs h
 
