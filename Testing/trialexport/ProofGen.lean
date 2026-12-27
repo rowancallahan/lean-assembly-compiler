@@ -430,6 +430,48 @@ def unfoldStep (e : Expr) : M Unit := do
   for a in as.extract ar as.size do h ← mkCongrFun h a
   step e (val.beta as) h
 
+/-- a `match` on literals, `e = K M s arms`, as a chain of `if`s, and the proof: an instance of a theorem in which `s` is a variable. For `s = a * 2^63` itself the
+kernel must not compare two forms of the `match`: it would test whether `a * 2^63` is the literal, and count to 2^63 (`Eq.ndrec_symm`, axiom K).
+`left`: the literal stands left in a test, as in nano's own terms -/
+def litStep (e : Expr) (left : Bool) : M (Option (Expr × Expr × Name)) := do
+  let f := e.getAppFn; let as := e.getAppArgs
+  let some n := f.constName? | return none
+  let some mi ← getMatcherInfo? n | return none
+  let some (.defnInfo d) := (← getEnv).find? n | return none
+  if !(d.value.getUsedConstants.contains ``Eq.ndrec_symm) || as.size < mi.arity then return none
+  let mo := mi.getMotivePos
+  let some R ← lambdaTelescope as[mo]! fun ys b => do
+    let b ← instantiateMVars b
+    return if b.hasFVar || ys.isEmpty then none else some b | return none
+  let ps := as.extract 0 mo
+  if ps.any (·.hasFVar) then return none
+  let M ← lambdaTelescope as[mo]! fun ys _ => mkLambdaFVars ys R
+  let g := mkApp (mkAppN f ps) M
+  let key := mkApp g (toExpr left)
+  let thm ← match (← get).unf[key]? with
+    | some t => pure t
+    | none => do
+      let rule := if left then ``Trial.lit_if else ``Trial.lit_if'
+      let simps ← ({} : SimpTheorems).addConst rule (post := false)
+      let ctx ← Simp.mkContext { zeta := false, ground := false } (simpTheorems := #[simps]) (congrTheorems := {})
+      let r ← forallBoundedTelescope (← inferType g) (some (mi.arity - mo - 1)) fun xs _ => do
+        let l := mkAppN g xs
+        let b ← Core.betaReduce ((d.value.instantiateLevelParams d.levelParams f.constLevels!).beta (ps ++ #[M] ++ xs))
+        let (q, _) ← simp b ctx
+        let some h := q.proof? | return none
+        if (q.expr.find? (·.isConstOf ``Eq.ndrec_symm)).isSome then return none
+        return some (← mkForallFVars xs (← mkEq l q.expr), ← mkLambdaFVars xs h)
+      let some (ty, prf) := r | return none
+      let t := (← read).ns ++ `nano ++ Name.mkSimple s!"match_{(← get).auxN}"
+      addDecl (.thmDecl { name := t, levelParams := [], type := ty, value := ← instantiateMVars prf })
+      modify fun s => { s with unf := s.unf.insert key t, auxN := s.auxN + 1 }
+      pure t
+  let mut h := mkAppN (mkConst thm) (as.extract (mo + 1) mi.arity)
+  let some (_, _, e1) := (← instantiateForall (← getConstInfo thm).type (as.extract (mo + 1) mi.arity)).eq? | return none
+  let mut e1 := e1
+  for a in as.extract mi.arity as.size do h ← mkCongrFun h a; e1 := mkApp e1 a
+  return some (e1, h, thm)
+
 /-- a type with a list in it -/
 def hasList : X → Bool | .app f a => hasList f || hasList a | .c n _ => n == "List" | _ => false
 
@@ -520,6 +562,9 @@ partial def hn (e : Expr) : M Expr := do
     modify fun s => { s with trace := t }
     if let some e' := sp then return e'
     if ← own n then return e
+    if let some (e', h, _) ← litStep e false then
+      if (← get).trace.isNone then return e
+      step e e' h; return ← hn e'
     match ← delta? e with
     | some e' => unfoldStep e; hn e'
     | none =>
@@ -1711,8 +1756,11 @@ partial def bodyOf (n : Name) (s : String) : M (Expr × Option Expr) := do
     mkLambdaFVars xs (mkApp6 (mkConst ``Eq.trans [1]) R l a b h1 (mkAppN h xs))
   return (nano, some pf)
 where
-  unfoldM (e : Expr) : MetaM Expr := Core.transform e (post := fun e => do
+  unfoldM (e : Expr) : M Expr := do
+    -- a `match` on literals stays: `proveEq` rewrites it by its theorem
+    Core.transform (m := M) e (post := fun e => do
     let f := e.getAppFn
+    if let some (_, _, _) ← litStep e true then return .done e
     if let some c := f.constName? then if e.isApp && (← isMatcher c) then
       return .visit ((← instantiateValueLevelParams (← getConstInfo c) f.constLevels!).beta e.getAppArgs).hbeta
     return .done e)
@@ -1740,6 +1788,8 @@ where
       let pf := (← instantiateMVars g).replaceLevel fun | .mvar _ => some 1 | _ => none
       if pf.hasSorry || pf.hasMVar then err m!"`{s}`: the proof of the equation has a hole"
       return pf
+    let ms := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
+    let pre := if ms.isEmpty then pre else s!"((try simp only [{", ".intercalate ms}]) <;> {pre})"
     let some gs ← go g.mvarId! s!"(intros; {pre})" false | err m!"`{s}`: the first step fails"
     if gs.isEmpty then return ← done
     let [g'] := gs | err m!"`{s}`: {gs.length} goals"

@@ -48,6 +48,12 @@ theorem E_lit {A α β : Type} (f : α → β) (s k : A) (d : Decidable (s = k))
   · simp [h]
 /-- `match` on a literal as a plain `if`. Used first: a rule that rewrites `s` only in the test would leave `▸` with the old `s` -/
 theorem lit_if {A α : Type} (s k : A) (d : Decidable (s = k)) (a b : α) :
+    @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (k = s) (@decidable_of_iff _ _ eq_comm d) a b := by   -- the literal left, as nano writes it
+  by_cases h : s = k
+  · subst h; simp
+  · simp [h, Ne.symm h]
+/-- the same with the test as Lean writes it -/
+theorem lit_if' {A α : Type} (s k : A) (d : Decidable (s = k)) (a b : α) :
     @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (s = k) d a b := by
   by_cases h : s = k
   · subst h; simp
