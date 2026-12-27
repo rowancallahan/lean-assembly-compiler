@@ -81,5 +81,5 @@ per new operator and the move to the newer base. The premise speaks of every res
 ## Limits to watch
 
 * **Code size:** the compiler is 594 KB after the counter step; the known limit is about 1.1 MB. Steps 1 to 4 together: my guess 40 to 70 KB.
-* **Memory of the build:** `Expr.SelfSrc` was the first limit once (13.8 GB at 417 definitions, before it was split); every step adds definitions (472 now).
+* **Memory of the build:** `Expr.SelfSrc` was the first limit once (13.8 GB at 417 definitions, 7.7 GB after a repair); every step adds definitions (472 now).
 * **A wrong value is the worst outcome.** It can come from two places only: the type of a number (step 3) and an operator without its check (step 4). Both have a random test with planted mistakes.
