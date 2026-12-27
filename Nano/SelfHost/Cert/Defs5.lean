@@ -60,4 +60,12 @@ theorem ok_29 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
   have h := L a0 hn (UInt64.ofNat a0) a2
   rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
 
+theorem ok_30 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 30) :
+    Spec30 inp (defMean inp κC ms PC.d30) := by
+  intro a1
+  refine defMean_den (C.s19 inp a1) PC.b30 ([.w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b30
+  den_unfold
+  den
+
 end Cert

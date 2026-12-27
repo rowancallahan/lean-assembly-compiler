@@ -233,8 +233,6 @@ def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
     if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 4 then
-    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
   else if d == 8 then
     if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 10 then

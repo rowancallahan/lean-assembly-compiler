@@ -511,8 +511,6 @@ def s16' (d c c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) : UInt64 :=
     if c == 105 then if c1 == 110 then if c2 == 108 then if c3 == 105 then if c4 == 110 then if c5 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 9 then
     if c == 114 then if c1 == 101 then if c2 == 100 then if c3 == 117 then if c4 == 99 then if c5 == 105 then if c6 == 98 then if c7 == 108 then if c8 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 4 then
-    if c == 115 then if c1 == 105 then if c2 == 109 then if c3 == 112 then 1 else 0 else 0 else 0 else 0
   else if d == 8 then
     if c == 110 then if c1 == 111 then if c2 == 105 then if c3 == 110 then if c4 == 108 then if c5 == 105 then if c6 == 110 then if c7 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 10 then
@@ -665,12 +663,11 @@ theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) (hl : 
     rw [hd, ← hN]
     rw [hd] at hl
     have hl' : N < 2 ^ 32 := by omega
-    have n4 : N.toUInt64 ≠ 4 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n6 : N.toUInt64 ≠ 6 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n8 : N.toUInt64 ≠ 8 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n9 : N.toUInt64 ≠ 9 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n10 : N.toUInt64 ≠ 10 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [attrNames, n4, n6, n8, n9, n10]
+    simp [attrNames, n6, n8, n9, n10]
 
 theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
     s16 x p e = if attrNames.contains ((x.drop p.toNat).take (e.toNat - p.toNat)) then 1 else 0 := by

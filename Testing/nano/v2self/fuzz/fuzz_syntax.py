@@ -229,8 +229,8 @@ def render_new(rng, prog, ns, rate):
             w = rng.choice([x for x in WORDS if "-" not in x and "/" not in x])
             mods.append(rng.choice(["/-- " + w + " -/", "/-- -- " + w + " -/\n " + w + " -/", "/-- /- " + w + " -/ -- -/\n -/",
                                     "/--\n -- " + w + "\n " + w + " /- " + w + " -/ -/", "/---/", "/-- " + w + " -- -/"]))
-        if rng.random() < 0.3: mods.append(rng.choice(["@[inline]", "@[reducible]", "@[inline, reducible]", "@[simp]", "@[noinline]",
-            "@[specialize]", "@[simp, inline]", "@[specialize, noinline, reducible]", "@[ noinline , inline , simp , simp ]"]))
+        if rng.random() < 0.3: mods.append(rng.choice(["@[inline]", "@[reducible]", "@[inline, reducible]", "@[noinline, reducible]", "@[noinline]",
+            "@[specialize]", "@[specialize, inline]", "@[specialize, noinline, reducible]", "@[ noinline , inline , specialize , specialize ]"]))
         if rng.random() < 0.3: mods.append("private")
         toks = deftoks(name, ps, body, True)
         s = []; inarm = 0

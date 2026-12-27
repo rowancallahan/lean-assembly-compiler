@@ -2,7 +2,7 @@
 """widen_probe.py DIR : the front-end widenings (keep_round1_frontnarrow, keep_round1_fetrivia; fuel-loop spellings, keep_round1_fefuel) vs REAL Lean.  Every probe is elaborated by Lean
 (Prelude inlined, plain `lean`, with `#eval m` on a fixed input) and compiled by B2 (RISC-V) and GA_arm (native A64)
 under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and shim_x86.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval`
-(MEANING).  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
+(MEANING), or a `simp refused:` text is accepted, or an `attr:` text (not marked narrow) is rejected.  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
 UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
 D = sys.argv[1]
@@ -133,20 +133,29 @@ P = [
  ("attr reject: @[reducible, reducible]", "@[reducible, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[reducible, inline, reducible]", "@[reducible, inline, reducible] " + "def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[ reducible , reducible ] on m", "def k : UInt64 := 5\n\n@[ reducible , reducible ] " + M("put [ ] ( k + rd x 0 )")),
- # FE_TRIVIA: attribute names `simp`, `noinline`, `specialize` (Lean accepts them on every nano definition, repeated, in any
- # order, mixed with `inline` / `reducible`); other names and attribute arguments stay rejected
- ("attr: @[simp] on every def shape", "@[simp] def k : UInt64 := 5\n\n@[simp] def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => let b := a + k ; b * 2\n\n"
+ # FE_TRIVIA: attribute names `noinline`, `specialize` (repeated, in any order, mixed with `inline` / `reducible`); other names and attribute
+ # arguments stay rejected.  `simp` is refused on purpose ("simp refused"): Lean proves equation theorems for the def, and some bodies make that fail
+ ("simp refused: @[simp] on every def shape", "@[simp] def k : UInt64 := 5\n\n@[simp] def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => let b := a + k ; b * 2\n\n"
    "@[simp] def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0 , x , i , a => a\n  | n + 1 , x , i , a => if i < len x then f n x ( i + 1 ) ( a + rd x i ) else a\n\n"
    "@[simp] def h : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => if a < 2 then a else h n ( a - 1 ) + h n ( a - 2 )\n\n"
    "@[simp] " + M("put ( put [ ] ( f ( len' x ) x 0 0 ) ) ( g ( h 5 ( rd x 0 ) ) )")),
+ ("attr: @[noinline] on every def shape", "@[noinline] def k : UInt64 := 5\n\n@[noinline] def g ( a : UInt64 ) : UInt64 := match a with\n  | 7 => 70\n  | _ => let b := a + k ; b * 2\n\n"
+   "@[noinline] def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0 , x , i , a => a\n  | n + 1 , x , i , a => if i < len x then f n x ( i + 1 ) ( a + rd x i ) else a\n\n"
+   "@[noinline] def h : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => if a < 2 then a else h n ( a - 1 ) + h n ( a - 2 )\n\n"
+   "@[noinline] " + M("put ( put [ ] ( f ( len' x ) x 0 0 ) ) ( g ( h 5 ( rd x 0 ) ) )")),
  ("attr: @[specialize]", "@[specialize] def g ( a : UInt64 ) : UInt64 := a + 1\n\n@[specialize] " + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr: @[noinline]", "@[noinline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n@[noinline] " + M("put [ ] ( g ( rd x 0 ) )")),
- ("attr: @[simp, simp]", "@[simp, simp] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("simp refused: @[simp, simp]", "@[simp, simp] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[noinline, noinline]", "@[noinline, noinline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr: @[noinline, inline] (Lean accepts both)", "@[noinline, inline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
- ("attr: @[ specialize , simp , noinline , inline , reducible ]", "@[ specialize , simp , noinline , inline , reducible ] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
- ("attr: @[simp] on a Buf def and a pair let", "@[simp] def b ( o : Buf ) ( a : UInt64 ) : Buf := bpush o a\n\n@[simp, noinline] def p ( a : UInt64 ) : UInt64 × UInt64 := ( a , a + 1 )\n\n"
+ ("simp refused: @[ specialize , simp , noinline , inline , reducible ]", "@[ specialize , simp , noinline , inline , reducible ] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[ specialize , noinline , inline , reducible ]", "@[ specialize , noinline , inline , reducible ] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("simp refused: @[simp] on a Buf def and a pair let", "@[simp] def b ( o : Buf ) ( a : UInt64 ) : Buf := bpush o a\n\n@[simp, noinline] def p ( a : UInt64 ) : UInt64 × UInt64 := ( a , a + 1 )\n\n"
    "@[specialize] def q ( a : UInt64 ) : UInt64 := let ( c , d ) := p a ; c + d + bsize ( b bnew a )\n\n" + M("put [ ] ( q ( rd x 0 ) )")),
- ("attr: /-- doc -/ @[simp] private def", "/-- doc -/ @[simp] private def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: @[noinline] on a Buf def and a pair let", "@[noinline] def b ( o : Buf ) ( a : UInt64 ) : Buf := bpush o a\n\n@[specialize, noinline] def p ( a : UInt64 ) : UInt64 × UInt64 := ( a , a + 1 )\n\n"
+   "@[specialize] def q ( a : UInt64 ) : UInt64 := let ( c , d ) := p a ; c + d + bsize ( b bnew a )\n\n" + M("put [ ] ( q ( rd x 0 ) )")),
+ ("simp refused: /-- doc -/ @[simp] private def", "/-- doc -/ @[simp] private def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: /-- doc -/ @[noinline] private def", "/-- doc -/ @[noinline] private def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[simp, reducible, reducible]", "@[simp, reducible, reducible] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[simp ←]", "@[simp ←] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("attr reject: @[specialize a] (narrow: Lean accepts a parameter name)", "@[specialize a] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
@@ -158,6 +167,12 @@ P = [
  ("attr reject: @[simp] on nothing", M("put [ ] ( rd x 0 )") + "@[simp]\n"),
  ("attr: names simp / noinline / specialize stay usable as identifiers", "def simp ( noinline : UInt64 ) : UInt64 := noinline + 1\n\n" + M("let specialize := simp ( rd x 0 ) ; put [ ] specialize")),
  ("attr: @[always_inline] (narrow: not in the list)", "@[always_inline] def g ( a : UInt64 ) : UInt64 := a + 1\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("simp refused: nested literal match (Lean: failed to generate equational theorem)", "@[simp] def g : UInt64 → UInt64\n  | 7 => 64\n  | a => match a with\n    | 7 => 1\n    | _ => a\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: noinline, specialize, reducible on: nested literal match", "@[noinline, specialize, reducible] def g : UInt64 → UInt64\n  | 7 => 64\n  | a => match a with\n    | 7 => 1\n    | _ => a\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("simp refused: 256 patterns (Lean: maximum recursion depth)", "@[simp] def g ( a : UInt64 ) : UInt64 := match a with\n  | " + " | ".join(map(str, range(256))) + " => 1\n  | _ => a\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("attr: noinline, specialize, reducible on: 256 patterns", "@[noinline, specialize, reducible] def g ( a : UInt64 ) : UInt64 := match a with\n  | " + " | ".join(map(str, range(256))) + " => 1\n  | _ => a\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
+ ("simp refused: nested literal match in a fuel loop (Lean rejects)", "@[simp] def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => match a with\n    | 7 => f n 3\n    | b => match b with\n      | 7 => 1\n      | _ => f n ( b + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
+ ("attr: noinline, specialize, reducible on: nested literal match in a fuel loop", "@[noinline, specialize, reducible] def f : Nat → UInt64 → UInt64\n  | 0 , a => a\n  | n + 1 , a => match a with\n    | 7 => f n 3\n    | b => match b with\n      | 7 => 1\n      | _ => f n ( b + 1 )\n\n" + M("put [ ] ( f 3 ( rd x 0 ) )")),
  # FE_TRIVIA: an unnamed `section` … `end` between two definitions (where Lean reads a command)
  ("sec: around a middle def", "def k : UInt64 := 5\n\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n\n" + M("put [ ] ( g ( rd x 0 ) )")),
  ("sec: nested, closed at different places", "section\ndef k : UInt64 := 5\nsection\nsection\ndef g ( a : UInt64 ) : UInt64 := a + k\nend\n"
@@ -292,6 +307,7 @@ for i, (name, src) in enumerate(P):
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
     elif name.startswith("pipe: ") and not (L == "ok" and N == "ok"): flag = f"  <== NOT ACCEPTED lean={L} nano={N}"; fails += 1
+    elif (name.startswith("attr: ") and "narrow" not in name and not (L == "ok" and N == "ok")) or (name.startswith("simp refused: ") and N != "REJ"): flag = f"  <== WRONG VERDICT lean={L} nano={N}"; fails += 1
     elif L == "ok" and N == "REJ": flag = "  (narrow)"; narrow += 1
     elif L == "ok" and N == "ok" and not all(n[t[0]] == lv for t in TARGETS): flag = f"  <== MEANING lean={lv} nano={n}"; fails += 1
     print(f"lean={L:3} nano={N:3} :: {name}{flag}")

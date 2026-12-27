@@ -10,6 +10,8 @@ Line and block comments, doc comments (`/-- -/` before a declaration, `/-! -/` b
 around the whole program (`N`: a capital letter, small letters, then digits: FRONTNARROW, archive/SYNTAX_EXP.md).
 
 ## 2. New: attribute names `simp`, `noinline`, `specialize` — DONE
+**`simp` was taken out again on 2026-12-27: section 7.  The claims about `simp` below are wrong.**
+
 `@[ name , … ]` now takes the names `inline`, `reducible`, `simp`, `noinline`, `specialize`, in any order, repeated
 (only `reducible` at most once, as before).
 * Why these: NN-10 probes `@[simp] def` and `@[specialize]`; `noinline` was named in FRONTNARROW §7.
@@ -116,3 +118,11 @@ Generated files grew by three (Cert/Defs74, SrcLink/Chk56, SrcLink/Data56). So n
 was not measured cold.
 
 Left: the "not done" table in §4; the `ARM=1` step; a cold build timing on the branch.
+
+## 7. `simp` is refused (keep_round1_nosimp, 2026-12-27)
+`@[simp] def` makes Lean prove equation theorems for the def, and for some bodies that fails: Lean rejects a program nano accepted. Found by CONSOL-A.
+* nested literal matches, also inside a fuel loop: "failed to generate equational theorem";
+* 256 and more patterns or arms: "maximum recursion depth", or a timeout.
+
+nano no longer accepts the name `simp`, whatever the body: a nano program holds no proofs, so it has no use there. widen_probe.py: `simp refused:` texts must be rejected,
+`attr:` texts must be accepted.
