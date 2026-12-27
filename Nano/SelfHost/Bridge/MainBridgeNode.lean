@@ -188,6 +188,7 @@ theorem node_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     simp only [sv, fin2S, pairS, Option.bind_eq_some_iff] at hs
     obtain ⟨⟨u, Hu⟩, ⟨⟨ua, H1⟩, hsa, ⟨ub, H2⟩, hsb, hpe⟩, hfin⟩ := hs
+    obtain ⟨_, hsb⟩ := right_run hsb
     simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
     obtain ⟨σ1, v1, eva, hA1, hR1, hE1, hCh1, hM1, h81, hb1, -, -, hG1⟩ := iha hC hK2 Γ _ F _ _ env ew σ sp H ua H1 ta hca hE hA h8 hhb hr hsa
     obtain ⟨σ2, v2, evb, hA2, hR2, hE2, hCh2, hM2, h82, hb2, -, -, hG2⟩ :=
@@ -457,12 +458,13 @@ theorem operands2 {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {a b : Pa
     (ta : TyN D Γ none a [.w]) (tb : TyN D Γ none b [.w]) {a0 b0 y : List Bool × List Nat}
     (hca : OwnSpec.chk oc a F = some a0) (hcb : OwnSpec.chk oc b a0.1 = some b0) (hy : OwnSpec.two a0 b0 = some y)
     (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
-    {u : List UInt64} {H2 : Hp} (hs : pairS 1 (sv K a) (sv K b) ew sp H = some (u, H2)) :
+    {u : List UInt64} {H2 : Hp} (hs : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (u, H2)) :
     ∃ σ2 x1 x2, ev cx a env = .ok (.inl [.w x1]) ∧ ev cx b env = .ok (.inl [.w x2]) ∧ u = [x1, x2] ∧
       AHeap K.hb K.κ H2 σ2 ∧ EnvI σ2 oc.K y.1 Γ env ew ∧ Ch σ σ2 Γ F y.1 env ew ∧ Mono F y.1 ∧
       H2.top % 8 = 0 ∧ K.hb ≤ H2.top ∧ Grow σ σ2 := by
   simp only [pairS, Option.bind_eq_some_iff] at hs
   obtain ⟨⟨ua, H1⟩, hsa, ⟨ub, H2'⟩, hsb, hpe⟩ := hs
+  obtain ⟨_, hsb⟩ := right_run hsb
   simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
   obtain ⟨σ1, v1, eva, hA1, hR1, hE1, hCh1, hM1, h81, hb1, -, -, hG1⟩ := iha hC hK2 Γ _ F _ _ env ew σ sp H ua H1 ta hca hE hA h8 hhb hr hsa
   obtain ⟨σ2, v2, evb, hA2, hR2, hE2, hCh2, hM2, h82, hb2, -, -, hG2⟩ :=
@@ -705,7 +707,7 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     simp only [pairS, Option.bind_eq_some_iff] at hp
     obtain ⟨⟨ua, H1⟩, hsa, ⟨ub, H2'⟩, hsb, hpe⟩ := hp
     obtain ⟨rfl, rfl⟩ := localS_some 1 s hsa
-    obtain ⟨rfl, rfl⟩ := localS_some 1 s' hsb
+    simp only [rightS_loc1, Option.some.injEq, Prod.mk.injEq] at hsb; obtain ⟨rfl, rfl⟩ := hsb
     simp only [Option.some.injEq, Prod.mk.injEq] at hpe; obtain ⟨rfl, rfl⟩ := hpe
     simp only [List.range_one, List.map_cons, List.map_nil, Nat.add_zero, List.cons_append, List.nil_append] at hrest
     -- the operands' ownership walk keeps the flags; their values are the slots' words plus 2^63
@@ -730,7 +732,7 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     by_cases hcmp : cmpF 3 (ew s) (ew s')
     · rw [ite_eq_left hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
-        iht hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' tt h1 hE hA h8 hhb hr hrest
+        iht hC hK2 Γ ks _ _ _ env ew σ sp _ vs H' tt h1 hE hA h8 hhb hr hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h2
       obtain ⟨hRk, hk1⟩ := resI_join hR4 r4 (tr_le1 _ _ _ _ h4) (by omega) hj
       have mo := mono_orF_l t1.1 e1.1
@@ -741,7 +743,7 @@ theorem node_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
         hG3⟩
     · rw [ite_eq_right hcmp] at hrest
       obtain ⟨σ3, v, evt, hA3, hR3, hE3, hCh3, hM3, h83, hb3, hS3, -, hG3⟩ :=
-        ihe hC hK2 Γ ks _ _ _ env ew σ sp H2' vs H' te h3 hE hA h8 hhb hr hrest
+        ihe hC hK2 Γ ks _ _ _ env ew σ sp _ vs H' te h3 hE hA h8 hhb hr hrest
       obtain ⟨m4, hR4, r4, -, -⟩ := tr_spec hK2 _ v vs _ _ _ hR3 hE3 h4
       obtain ⟨hRk, hk1⟩ := resI_join_r hR4 (tr_le1 _ _ _ _ h2) r4 (by omega) hj
       have mo := mono_orF_r t1.1 e1.1
