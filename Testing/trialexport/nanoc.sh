@@ -2,7 +2,8 @@
 # TRIAL: nanoc.sh USER.lean [OUTDIR]: one command from a Lean file with `m : List UInt8 → List UInt8` to nano text, RISC-V / ARM / x86-64 code,
 # the theorem about that text, and a report (OUTDIR/report.txt). Any failure is a non-zero exit. Env: INPUTS (default 50), SECS, MEMKB.
 # The code files are made by RUNNING nano's compiler (B2.bin, and the two translators compiled by it) on the C interpreter nanorun: that run is
-# not part of any proof (Testing/nano/v2self/run/README.md). ARM code is run on qemu-aarch64 and x86-64 code natively, if this host can.
+# not part of any proof (Testing/nano/v2self/run/README.md). ARM code is run on qemu-aarch64 (or qemu-aarch64-static) and x86-64 code natively; where
+# the host cannot, the report says so. If nano's compiler refuses the text, the report says why, and the exit code is 3: a theorem, but no program.
 set -euo pipefail
 [ $# -ge 1 ] || { echo "usage: nanoc.sh USER.lean [OUTDIR]" >&2; exit 2; }
 H=$(cd "$(dirname "$0")" && pwd); U=$(readlink -f "$1"); N=$(basename "$U" .lean); O=${2:-$PWD/$N.nanoc}; mkdir -p "$O"; O=$(readlink -f "$O"); V=$H/../nano/v2self
@@ -21,13 +22,16 @@ for p in ('native_arm/build_jarm.py', 'native_x86/build_jx86.py'):
 P
   for t in jarm jx86; do "$B/nanorun" "$V/B2.bin" "$B/${t}_input.txt" "$B/${t}_rv.bin" 1024 > "$B/$t.log" 2>&1; [ -s "$B/${t}_rv.bin" ]; done
   if [ "$(uname -m)" = x86_64 ]; then cc -O2 "$V/run/shim/shim_x86.c" -o "$B/shim_x86"; fi
-  if command -v qemu-aarch64 aarch64-linux-gnu-gcc > /dev/null; then aarch64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_arm.c" -o "$B/shim_arm"; fi
+  if command -v aarch64-linux-gnu-gcc > /dev/null; then aarch64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_arm.c" -o "$B/shim_arm"; fi
   touch "$B/done"
 fi
 STATEMENT=1 NORUN=1 "$H/prove.sh" gen "$U" "$O" > "$O/prove.out" || { cat "$O/prove.out" >&2; echo "nanoc: no theorem for $1" >&2; exit 1; }
 cd "$O"
-"$B/nanorun" "$V/B2.bin" "$N.nano" "$N.rv64.bin" 1024 > rv.log 2>&1 || { cat rv.log >&2; echo "nanoc: nano's compiler rejects the text (the theorem says nothing about code then)" >&2; exit 1; }
-[ -s "$N.rv64.bin" ] || { echo "nanoc: nano's compiler rejects the text (the theorem says nothing about code then)" >&2; exit 1; }
+rm -f ./*.bin report.txt
+if ! "$B/nanorun" "$V/B2.bin" "$N.nano" "$N.rv64.bin" 1024 > rv.log 2>&1 || [ ! -s "$N.rv64.bin" ]; then
+  WHY=$(python3 "$H/why.py" "$N.nano" "$B/nanorun" "$B"); rm -f ./*.bin
+  python3 -I "$H/report.py" "$H" "$O" "$N" "$B" "$U" 0 "$WHY"; echo "nanoc: NO CODE for $1: $WHY" >&2; exit 3
+fi
 "$B/nanorun" "$B/jarm_rv.bin" "$N.rv64.bin" "$N.arm64.bin" 1024 > arm.log 2>&1; [ -s "$N.arm64.bin" ] || { echo "nanoc: the ARM translator rejects the code" >&2; exit 1; }
 "$B/nanorun" "$B/jx86_rv.bin" "$N.rv64.bin" "$N.x86_64.bin" 1024 > x86.log 2>&1; [ -s "$N.x86_64.bin" ] || { echo "nanoc: the x86-64 translator rejects the code" >&2; exit 1; }
-python3 -I "$H/report.py" "$H" "$O" "$N" "$B" "$U" "${INPUTS:-50}" | tee report.txt
+python3 -I "$H/report.py" "$H" "$O" "$N" "$B" "$U" "${INPUTS:-50}" ""

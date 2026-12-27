@@ -6,6 +6,7 @@ nanorun equals Lean's `m` on 12 inputs, or there is a clear error (`nano_prove: 
 theorem with another output, is a BUG: printed, exit 1. The front-end check is not run in the kernel here (NANO_TEXT=skip)."""
 import collections, os, random, re, subprocess, sys, time
 from multiprocessing import Pool
+import why
 T = os.path.dirname(os.path.abspath(__file__)); V = T + '/../nano/v2self'
 WORDS = ['UInt64', 'UInt32', 'UInt16', 'UInt8', 'Int64']; BITS = dict(UInt64=64, UInt32=32, UInt16=16, UInt8=8, Int64=64)
 class G:
@@ -199,7 +200,7 @@ def one(a):
     want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', o, re.M)]
     if len(want) != len(ins): return seed, 'BUG eval', o[-500:], g.feat
     subprocess.run([W + '/nanorun', V + '/B2.bin', f'{d}/N.nano', f'{d}/N.bin', '1024'], capture_output=True)
-    if not os.path.exists(f'{d}/N.bin') or os.path.getsize(f'{d}/N.bin') == 0: return seed, 'B2 rejects', '', g.feat
+    if not os.path.exists(f'{d}/N.bin') or os.path.getsize(f'{d}/N.bin') == 0: return seed, 'B2 rejects', why.why(f'{d}/N.nano', W + '/nanorun', W), g.feat
     for i, w in zip(ins, want):
         open(f'{d}/in', 'wb').write(bytes(i))
         if os.path.exists(f'{d}/out'): os.remove(f'{d}/out')
