@@ -1,0 +1,49 @@
+diff --git a/Nano/Parser/NumSpec.lean b/Nano/Parser/NumSpec.lean
+index 637f28d8..dd2bcc55 100644
+--- a/Nano/Parser/NumSpec.lean
++++ b/Nano/Parser/NumSpec.lean
+@@ -72,6 +72,27 @@ def evs : List Nd → Bool
+   | c :: cs => ev c || evs cs
+ end
+ 
++/-- only plain numbers -/
++def pl : Nd → Bool
++  | .const _ => true
++  | .bin op a b => !isShift op && pl a && pl b
++  | .ite _ _ _ t e => pl t && pl e
++  | _ => false
++mutual
++/-- somewhere: `k` 0: a shift, 1: a `<`, 2: a plain number that waits for its operator tree or branch -/
++def has (k : Nat) : Nd → Bool
++  | .bin op a b => (k == 0 && isShift op) || (k == 2 && !isShift op && pl a != pl b) || has k a || has k b
++  | .ite c a b t e => (k == 1 && c == 2) || (k == 2 && pl t != pl e) || has k a || has k b || has k t || has k e
++  | .letE _ _ v b => has k v || has k b
++  | .pair cs | .call _ cs | .prim _ cs => hasL k cs
++  | .loop z s => has k z || has k s
++  | .cont e => has k e
++  | _ => false
++def hasL (k : Nat) : List Nd → Bool | [] => false | c :: cs => has k c || hasL k cs
++end
++/-- a block whose scrutinees hold a waiting plain number -/
++def waits : Nd → Bool | .letE _ _ v b => has 2 v || waits b | _ => false
++
+ mutual
+ /-- the type of an expression where the surroundings ask for `x`, and the Nat slots after it (`N`: before it); `none`: rejected.
+ `ks`: each def's kind (1: its first argument is a Nat) -/
+@@ -91,6 +112,8 @@ def ty (ks : List Nat) (N : List Nat) (x : T) : Nd → Option (T × List Nat)
+     let (q, N) ← ty ks N x e
+     if x = .num then (branch (ev e) p q).map (·, N) else some (q, N)
+   | .letE s _ v b => do
++    -- a block without a written type: Lean keeps the variable's type open, so no shift may follow; with one (`@`): `<` must not meet an open value
++    if (match v with | .call i [e] => ks.getD i 0 == 2 && waits e | _ => false) && has 1 b then none else
+     let (p, N) ← ty ks N .num v
+     if x = .num ∨ p = .ar then none else ty ks (if p = .num ∨ p = .nat then N ++ [s] else N) x b
+   | .pair cs => if x = .nat then none else (tys ks N x false cs).map (.u, ·)
+@@ -152,5 +175,6 @@ def natsD (ks : List Nat) (d : DefA) : Option (List Nat) :=
+ def numOkD (ks : List Nat) (d : DefA) : Bool := (natsD ks d).isSome
+ 
+ /-- **the program's plain numbers mean what Lean's mean** -/
+-def numOkP (p : List DefA) : Bool := p.all (numOkD (p.map (·.kind)))
++def kinds (p : List DefA) : List Nat := p.map fun d => match d.body with | .loc 0 1 => 2 | _ => d.kind
++def numOkP (p : List DefA) : Bool := p.all (numOkD (kinds p))
+ end NumSpec
