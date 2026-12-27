@@ -28,16 +28,17 @@ def isHex (b : UInt8) : Bool := isD b || (97 ≤ b && b ≤ 102) || (65 ≤ b &&
 def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then b.toNat - 87 else b.toNat - 55
 
 /-- operators, longest first: (bytes, tag).  52: Lean's `f <| x` and its other spelling `f $ x` (Lean wants whitespace
-after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`). -/
+after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`).
+71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`). -/
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
-   ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65),
+   ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
-last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`). -/
+last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72. -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -58,7 +59,8 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([98, 103, 101, 116], 45),
    ([98, 115, 101, 116], 46),
    ([98, 112, 117, 115, 104], 47),
-   ([104, 97, 118, 101], 2)]
+   ([104, 97, 118, 101], 2),
+   ([102, 117, 110], 72)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17

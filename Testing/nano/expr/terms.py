@@ -51,7 +51,7 @@ for f in sorted(glob.glob(f"{V}/fuzz/feat_hand/*.txt")):
             + F.WR("[]") + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
         add("base-gaps" if "base_gaps" in f else "hand-probes", f"{os.path.basename(f)[:-4]}{i}", t)
 # the probe scripts of the features (their list `P` of (name, text, ..)), if they are there; only the lists are used
-for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe"):
+for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "fun_probe"):
     g = f"{SRC}/Testing/nano/v2self/fuzz/{f}.py"
     if not os.path.exists(g): continue
     ns = {"__file__": g, "__name__": f}; argv, sys.argv = sys.argv, [f, O]

@@ -809,22 +809,115 @@ def u84 (x f w : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
      if r == 4 then (f, (w1, 0)) else if r &&& 1 == 1 then (f, (w1, 0)) else (f, (w1, 1)))
   else (f, (w, 1))
 
--- the k nodes from i, in pre-order: (f, (w, ok))
-def u73 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × (Buf × UInt64)
-  | 0, x, f, w, i, k => (f, (w, 0))
-  | n + 1, x, f, w, i, k =>
+-- the nodes of the k subtrees from i: (c + their number, the position after them); (0, 0): out of fuel
+def u105 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, x, i, k, c => (0, 0)
+  | n + 1, x, i, k, c =>
+    if k == 0 then (c, i)
+    else
+      (let (i1, k1) := u77 x i k;
+       u105 n x i1 k1 (c + 1))
+
+-- the nodes of the k subtrees from i are `if`s, literals and variables (m = 1: of slot s only): 1, else 0; 2: out of fuel
+def u106 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, k, m, s => 2
+  | n + 1, x, i, k, m, s =>
+    if k == 0 then 1
+    else
+      (let t := bget x i;
+       let (i1, k1) := u77 x i k;
+       if t == 4 then u106 n x i1 k1 m s
+       else if t == 1 then u106 n x i1 k1 m s
+       else if t == 2 then
+         (if m == 1 then (if bget x (i + 1) == s then u106 n x i1 k1 m s else 0) else u106 n x i1 k1 m s)
+       else 0)
+
+-- `u105` with full fuel, from count 0
+def u110 (x : Buf) (i k : UInt64) : UInt64 × UInt64 := u105 16777216 x i k 0
+
+-- `u106` on two subtrees with full fuel
+def u111 (x : Buf) (i m s : UInt64) : UInt64 := u106 16777216 x i 2 m s
+
+-- the node at i and all below it are an arm: (in an arm 1 / error 2, (0, (the nodes below it, (0, s))))
+def u109 (x : Buf) (i s : UInt64) : UInt64 × (UInt64 × (UInt64 × (UInt64 × UInt64))) :=
+  let (c, e) := u110 x i 1;
+  if e == 0 then (2, (0, (0, (0, s)))) else (1, (0, (c - 1, (0, s))))
+
+-- the `if` at i is a test of a `match`: (0, (the nodes of its operands, (the nodes of its then-branch, (3, s))))
+def u112 (x : Buf) (i s : UInt64) : UInt64 × (UInt64 × (UInt64 × (UInt64 × UInt64))) :=
+  let (c, e) := u110 x (i + 2) 2;
+  let (c2, e2) := u110 x e 1;
+  if e == 0 then (2, (0, (0, (0, s)))) else if e2 == 0 then (2, (0, (0, (0, s)))) else (0, (c, (c2, (3, s))))
+
+-- `armStep` at the `if` at i in mode ch (2 or 3)
+def u113 (x : Buf) (i ch s : UInt64) : UInt64 × (UInt64 × (UInt64 × (UInt64 × UInt64))) :=
+  let r := (if bget x (i + 1) == 1 then u111 x (i + 2) (if ch == 3 then 1 else 0) s else 0);
+  if r == 2 then (2, (0, (0, (0, s))))
+  else if r == 1 then u112 x i s
+  else if ch == 3 then u109 x i s
+  else (0, (0, (0, (0, s))))
+
+-- `armStep` at the `let` at i in mode 0 or 2
+def u114 (x : Buf) (i s : UInt64) : UInt64 × (UInt64 × (UInt64 × (UInt64 × UInt64))) :=
+  if bget x (i + 2) == 1 then
+    (let (c, e) := u110 x (i + 3) 1;
+     if e == 0 then (2, (0, (0, (0, s)))) else (0, (0, (c, (2, bget x (i + 1))))))
+  else
+    (let (c, e) := u110 x i 1;
+     if e == 0 then (2, (0, (0, (0, s)))) else (0, (0, (c - 1, (0, s)))))
+
+-- `armStep` at the node at i (sk: test nodes to pass, ar: arm nodes left, ch: the mode of the node after them, s: its
+-- slot): (the node is in an arm 1 / error 2, (sk, (ar, (ch, s))))
+def u107 (x : Buf) (i sk ar ch s : UInt64) : UInt64 × (UInt64 × (UInt64 × (UInt64 × UInt64))) :=
+  if 0 < sk then (0, (sk - 1, (ar, (ch, s))))
+  else if 0 < ar then (1, (0, (ar - 1, (ch, s))))
+  else
+    (let t := bget x i;
+     if t == 4 then (if ch == 0 then (0, (0, (0, (0, s)))) else u113 x i ch s)
+     else if ch == 3 then u109 x i s
+     else if t == 5 then u114 x i s
+     else (0, (0, (0, (0, s)))))
+
+-- the comparison at i (an `if`) is `lateC`, or an error: (w, 1); else (w, 0)
+def u108 (x f w : Buf) (i : UInt64) : Buf × UInt64 :=
+  if bget x i == 4 then
+    (let (w1, r1) := u83 x f w (i + 2);
+     let p := u15 x (i + 2);
+     if p == 0 then (w1, 1)
+     else
+       (let (w2, r2) := u83 x f w1 p;
+        if r1 == 4 then (w2, 1)
+        else if r2 == 4 then (w2, 1)
+        else if r1 == 0 then (w2, 0)
+        else if r2 == 0 then (w2, 0)
+        else if (r1 ||| r2) &&& 1 == 0 then (w2, 0)
+        else if (r1 ||| r2) &&& 2 == 2 then (w2, 1)
+        else
+          (let (w3, h1) := u89 x f w2 (i + 2);
+           if h1 == 0 then (let (w4, h2) := u89 x f w3 p; if h2 == 0 then (w4, 0) else (w4, 1)) else (w3, 1))))
+  else (w, 0)
+
+-- the k nodes from i, in pre-order (sk, ar, ch, s: `armStep`'s state): (f, (w, ok))
+def u73 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf × (Buf × UInt64)
+  | 0, x, f, w, i, k, sk, ar, ch, s => (f, (w, 0))
+  | n + 1, x, f, w, i, k, sk, ar, ch, s =>
     if k == 0 then (f, (w, 1))
     else
-      (let (f1, z) := u84 x f w i;
+      (let (a, z0) := u107 x i sk ar ch s;
+       let (sk1, z1) := z0;
+       let (ar1, z2) := z1;
+       let (ch1, s1) := z2;
+       let (w0, bad) := (if a == 1 then u108 x f w i else (w, a));
+       let (f1, z) := u84 x f w0 i;
        let (w1, ok) := z;
        let (i1, k1) := u77 x i k;
-       if ok == 1 then u73 n x f1 w1 i1 k1 else (f1, (w1, 0)))
+       if bad == 0 then (if ok == 1 then u73 n x f1 w1 i1 k1 sk1 ar1 ch1 s1 else (f1, (w1, 0))) else (f1, (w1, 0)))
 
 -- the late-slot check of the def at i (1): clear y2's slot marks, then scan the body
 def u79 (x y1 y2 : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
   let n := bget x (i + 3);
   let (f0, k0) := u57 16777216 y2 0 (if n < bsize y2 then bsize y2 else n);
-  if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 else (f0, (y1, 0))
+  if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 0 0 0 0 else (f0, (y1, 0))
 
 -- no group of g from j has a slot and UInt64 evidence (f: the UInt64 marks of the slots) (1)
 def u90 : Nat → Buf → Buf → UInt64 → UInt64
@@ -947,13 +1040,39 @@ def u95 : Nat → Buf → UInt64 → UInt64 → UInt64
     else if u97 x i == 1 then 1
     else (let q := u15 x i; if q == 0 then 2 else u95 n x q (k - 1))
 
+-- the prim at i has slot s as its buffer operand (`bufAt`): 1
+def u116 (x : Buf) (i s : UInt64) : UInt64 :=
+  if bget x i == 9 then
+    (if 5 < bget x (i + 1) then
+       (if bget x (i + 1) < 10 then
+          (if bget x (i + 2) == 2 then (if bget x (i + 3) == s then 1 else 0) else 0)
+        else 0)
+     else 0)
+  else 0
+
+-- a `bufAt` node among the next k nodes from i (pre-order): 1 (0 none, 2 out of fuel)
+def u115 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, k, s => 2
+  | n + 1, x, i, k, s =>
+    if k == 0 then 0
+    else if u116 x i s == 1 then 1
+    else (let (i1, k1) := u77 x i k; u115 n x i1 k1 s)
+
+-- the let at i is no nil let (`nilN`): 1
+def u117 (x : Buf) (i : UInt64) : UInt64 :=
+  if u95 16777216 x (i + 3) 1 == 0 then 1
+  else if u97 x (i + 3) == 1 then
+    (let q := u15 x (i + 3);
+     if q == 0 then 0 else (if u115 16777216 x q 1 (bget x (i + 1)) == 1 then 1 else 0))
+  else 0
+
 -- no let among the next k nodes from i (pre-order) has `[]` as a result leaf of its value (`nilOk`: 1)
 def u96 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, x, i, k => 0
   | n + 1, x, i, k =>
     if k == 0 then 1
     else if bget x i == 5 then
-      (if u95 16777216 x (i + 3) 1 == 0 then (let (i1, k1) := u77 x i k; u96 n x i1 k1) else 0)
+      (if u117 x i == 1 then (let (i1, k1) := u77 x i k; u96 n x i1 k1) else 0)
     else (let (i1, k1) := u77 x i k; u96 n x i1 k1)
 
 -- one def at i: (next: 1, stop: 0; the cursor and buffers for the next def)
