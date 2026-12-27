@@ -96,7 +96,7 @@ def pl : Nd → Bool
   | .ite _ _ _ t e => pl t && pl e
   | _ => false
 mutual
-/-- a plain number waits somewhere for the type of its operator tree or of the other branch: `n + 1` (as numrule/rule5/fix.patch) -/
+/-- a plain number waits somewhere for the type of its operator tree or of the other branch: `n + 1` (`NumSpec.openP` of keep_round1_numfix2 is a slightly coarser form) -/
 def num : Nd → Bool
   | .bin op a b => (!NumSpec.isShift op && pl a != pl b) || num a || num b
   | .ite _ a b t e => pl t != pl e || num a || num b || num t || num e

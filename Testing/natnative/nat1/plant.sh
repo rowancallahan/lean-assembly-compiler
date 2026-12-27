@@ -18,7 +18,7 @@ plant open_block order NatPass.lean '  | .prim p _ => some (.k (primInfo p).2.2)
   | .letE false l _ v b => do inf ds ((l, .sh (← inf ds bs v).dflt) :: bs) b
   | _ => none' $((N * 4))                                                                                        # rule 5
 plant mixes "" NatPass.lean 'if sh = s ∧ w = s.width' 'if ParNat.er sh = ParNat.er s ∧ w = s.width'          # rule 4
-plant sub_wraps "" NatSem.lean 'ck (a.toNat - b.toNat)' '.ok (a - b)'
+plant sub_below_zero "" NatSem.lean 'ck (a.toNat - b.toNat)' '.ok (if a < b then 1 else a - b)'   # not a - b mod 2^64: a loop would run that often
 plant mul_wraps "" NatSem.lean 'ck (a.toNat * b.toNat)' '.ok (a * b)'
 plant gt_swapped "" NatSem.lean 'if c = 5 then (if y < x' 'if c = 5 then (if x < y'
 [ $F = 0 ] && echo "plant: OK" || { echo "plant: FAILED"; exit 1; }
