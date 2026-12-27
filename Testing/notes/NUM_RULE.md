@@ -1,6 +1,7 @@
 # NUM_RULE: one simple rule for plain numbers
 
-Branch `keep_round1_numfix`, base b7e519d8, 2026-12-27, Lean 4.35.0-rc3. **Step 1, the rule only:** `Nano/Parser/NumLoc.lean`. The compiler does not use it yet; `NumSpec` and its proof are untouched.
+Branch `keep_round1_numfix`, 2026-12-27, Lean 4.35.0-rc3. Rule: `Nano/Parser/NumSpec.lean` (trusted). Code: `NumC.lean` (`C.u10`).
+Proof that the code follows the rule: `NumSound.lean` (`u10_sound`). It replaces the old rule, which was wrong in at least nine ways.
 
 ## The rule
 
@@ -15,7 +16,17 @@ Lean decides late whether a plain number is a `Nat` or a `UInt64`; nano always c
 An `if` whose type is not known may have one plain-number branch. If that is the `then` branch, the `else` branch must not contain a shift, `let` or `match`.
 The rule about the type of `[]` (`nilOk`) stays.
 
-**Trusted lines: 95 for the rule, plus about 45 kept from `NumSpec` (`reach`, `isShift`, `nilOk`), instead of 445.** It is one pass over the tree. It also returns which variables are `Nat`, so the later `Nat` pass can grow from it.
+| | old | new |
+|---|--:|--:|
+| the rule (trusted), lines | 445 | 158 with comments |
+| its code | 1,130 | @CODE@ |
+| its proof | 8,910 | @PROOF@ |
+| the Expr emitter `Emit.lean` | 704 | 562 |
+| compiler B2, bytes | 804,504 | 697,244 (-13 %) |
+| self_X, bytes | 889,984 | 782,724 (-12 %) |
+
+It is one pass over the def, in source order. It also returns which variables are `Nat`; both Expr emitters take that list, and the later `Nat` pass can grow from it.
+One list per def is enough because every variable has its own slots: proved, `ParSpec.refParse_slots` (`SlotsP.lean`).
 
 ## Why it is sound (an argument, not a proof)
 
@@ -70,7 +81,14 @@ Most likely to annoy a user:
 * `let v := match a with | 0 => b | _ => a; v + 1`.
 * `let k := 3; a + k`.
 
-**All three are fixed by writing the type: `let v : UInt64 := …`.** (`v133` binds a buffer to a `let` block, `let h := let j := …`; it needs a typed `let` for `Buf` or a small def.) So this rule should not be used before typed `let` is in (`keep_round1_ascribe`).
+**Writing the type fixes these: `let v : UInt64 := …`.** nano's own four defs use the constants `k0`, `k1`, `k14` and one small def instead.
+
+In the fixed test sets, 497 valid Lean programs are refused by the rule. The old rule refused 408 of them too, most because they compute with
+numbers only (`3 - 5` is `Nat` arithmetic in Lean, 0, and would be 2^64 - 2 in nano). **89 are new losses; a written type fixes 79.** It does not help the other 10:
+* a pair with plain numbers out of an `if` or `match`: `let (p, q) := (if a < b then (0, 0) else (1, 1)); p` (6)
+* `match 7 with | x => x + b` (4)
+
+The list is `Testing/nano/v2self/numrule/refused.txt`, made by `refused.py`. The `terms` step reports its length, checks that nano still refuses these programs, and tests them with the written types.
 
 ## Step 2, after approval
 

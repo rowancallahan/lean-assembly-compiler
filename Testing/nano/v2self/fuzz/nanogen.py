@@ -15,8 +15,9 @@ N = int(sys.argv[2]); DIR = sys.argv[3]
 ALPHA = 'abcdefghjklpqrstuvwyz'
 BIN = ['+', '-', '*', '&&&', '|||', '^^^', '/', '%']
 CMP = ['==', '<']
-# half of the lets of words have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw, so the programs keep their shape
-typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 1 else ''
+# lets of words with a written type: 7 of 8 of them; 15 of 16 where the number rule often needs one, a number or a block as the value (NUM_RULE.md: one
+# such let refuses the whole program).  No random draw, so the programs keep their shape
+typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & (15 if e.isdigit() or e.startswith('(let') else 7) else ''
 G5 = os.environ.get('G5', '1') == '1'
 
 class Gen:
