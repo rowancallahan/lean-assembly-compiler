@@ -8,6 +8,7 @@ not the listed one, if nano's differs from Lean's, or if a twin's code differs. 
 line-ending `;` removed (Lean accepts it; same code as the source itself).  Rules: NL and S of
 Nano/Lexer/LaySpec.lean.  DIR holds B2.bin GA_arm.bin shim_rv shim_arm.  UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 NATIVE = os.environ.get("NANO_NATIVE")
@@ -81,11 +82,11 @@ def lean_ok(i, src, ns=None):
 def nano(src):
     """the emitted code (b'' = rejected), the same from every compiler under test"""
     if NATIVE:
-        return subprocess.run([NATIVE], input=src.encode(), capture_output=True).stdout
+        return RC.native(NATIVE, src.encode()) or b""
     r = {}
     for tag, q, b in (("rv", "qemu-riscv64", "shim_rv"), ("arm", "qemu-aarch64", "shim_arm")):
         comp = f"{D}/B2.bin" if tag == "rv" else f"{D}/GA_arm.bin"
-        r[tag] = subprocess.run([q, f"{D}/{b}", comp], input=src.encode(), capture_output=True).stdout
+        r[tag] = RC.compiled([q, f"{D}/{b}", comp], src.encode()) or b""
     assert (r["rv"] == b"") == (r["arm"] == b""), "RV and A64 compilers disagree"
     return r["rv"]
 S = open(f"{R}/Testing/nano/v2self/self_S_input.txt").read()

@@ -11,6 +11,7 @@ against its Python model); calls = arm/fuzz/gen.py (helper DAGs, fuel recursion,
   2. accepted: run the RISC-V code and the native A64 code on edge inputs; status and output bytes must be equal.
 Needs GA_rv.bin / GA_arm.bin / shim_rv / shim_arm in $NA (default /tmp/claude-0/na; see README.md, Testing)."""
 import os, re, sys, random, subprocess, collections, concurrent.futures as cf
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 HERE = os.path.dirname(os.path.abspath(__file__)); V2 = os.path.abspath(os.path.join(HERE, '..'))
 SEED, N, WORK = int(sys.argv[1]), int(sys.argv[2]), os.path.abspath(sys.argv[3])
 MUT = float(sys.argv[4]) if len(sys.argv) > 4 else 0.5
@@ -24,10 +25,8 @@ FAM = os.environ.get('FAM', 'gen')
 QR = ['qemu-riscv64', f'{NA}/shim_rv']; QA = ['qemu-aarch64', f'{NA}/shim_arm']
 
 def run(cmd, inp, timeout=120):
-    try: p = subprocess.run(cmd, input=inp, capture_output=True, timeout=timeout)
-    except subprocess.TimeoutExpired: return ('hang', b'')
-    m = re.search(rb'status (-?\d+)', p.stderr)
-    return (int(m.group(1)) if m else ('crash', p.returncode), p.stdout)
+    try: return RC.run(cmd, inp, timeout)
+    except RC.Crash as e: return ('crash', str(e)), b''
 
 def inputs():
     ins = [b'', b'\x00', b'\xff', bytes([0xff] * 37), bytes(range(256)) * 2,
@@ -37,8 +36,7 @@ def inputs():
 
 def case(i, text, ins, want=None):
     src = text.encode()
-    _, rv = run(QR + [f'{V2}/B2.bin'], src); _, a64 = run(QA + [f'{NA}/GA_arm.bin'], src)
-    _, a64r = run(QR + [f'{NA}/GA_rv.bin'], src)
+    rv, a64, a64r = (RC.compiled(c, src) or b'' for c in (QR + [f'{V2}/B2.bin'], QA + [f'{NA}/GA_arm.bin'], QR + [f'{NA}/GA_rv.bin']))
     if a64r != a64: return ('ga_rv!=ga_arm', i, text, b'')
     if (len(rv) == 0) != (len(a64) == 0): return ('accept', i, text, b'')
     if not rv: return ('rejected', i, None, None)
@@ -46,7 +44,7 @@ def case(i, text, ins, want=None):
     open(f'{d}/rv', 'wb').write(rv); open(f'{d}/a64', 'wb').write(a64)
     for x in ins:
         r1 = run(QR + [f'{d}/rv'], x); r2 = run(QA + [f'{d}/a64'], x)
-        if r1 != r2: return ('run', i, text, x)
+        if r1 != r2 or not isinstance(r1[0], int): return ('run', i, text, x)
         if want is not None and r1 != (0 if want(x) else 1, want(x)): return ('model', i, text, x)
     return ('ok', i, len(rv) // 4, len(a64) // 4)
 

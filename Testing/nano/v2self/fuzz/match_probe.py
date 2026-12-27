@@ -8,6 +8,7 @@ FAIL (exit 1): nano accepts a text Lean rejects (GAP), nano's output differs fro
 marked `must` (Lean-valid, in the supported forms) is rejected by nano.  Lean-valid texts nano rejects are otherwise
 listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).  UNPROVEN test glue."""
 import os, random, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 D = sys.argv[1]
 SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 20261226
 N = int(sys.argv[3]) if len(sys.argv) > 3 else 150
@@ -167,10 +168,10 @@ for i, (name, src, must) in enumerate(P):
     L = "REJ" if rej else "ok"
     n = {}
     for tag, q, b, c in TARGETS:
-        code = subprocess.run(q + [f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
+        code = RC.compiled(q + [f"{D}/{b}", f"{D}/{c}"], src.encode())
         if not code: n[tag] = None; continue
         open(f"{T}/c{i}.{tag}", "wb").write(code)
-        rs = [subprocess.run(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], input=I, capture_output=True).stdout for I in INPS]
+        rs = [RC.output(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], I) for I in INPS]
         n[tag] = "[" + ",".join("[" + ",".join(str(x) for x in r) + "]" for r in rs) + "]"
     assert len({n[t[0]] is None for t in TARGETS}) == 1, f"the compilers disagree on {name}: {n}"
     NN = "REJ" if n[TARGETS[0][0]] is None else "ok"

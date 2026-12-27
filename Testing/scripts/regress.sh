@@ -13,6 +13,7 @@ export NA PATH=$HOME/.elan/bin:$PATH
 mkdir -p "$W/bin"; cp $V/B2.bin $V/native_arm/GA_arm.bin "$NA/shim_rv" "$NA/shim_arm" "$W/bin/"
 # NAME | a line its log must have (grep -E) | command
 cheap() { cat <<'T'
+runcode | ^runcode: 19 planted crashes, all seen | python3 $V/run/runcode.py --selftest
 align | . | REFPKG=${REFPKG:-$PWD} Testing/nano/align/run.sh
 examples | . | (cd "${REFPKG:-$PWD}" && "$OLDPWD/$V/examples/run_examples.sh")
 x86_input | ^PASS padded | $V/fuzz/scalar_free_regress.sh $W/scalar_free && $V/parcap/self_x_pad.sh $W/self_x_pad

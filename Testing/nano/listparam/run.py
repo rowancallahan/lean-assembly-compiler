@@ -3,7 +3,8 @@
 Every ./*.lean is compiled by the committed B2 (qemu-riscv64 + shim_rv). B2's verdict must equal EXPECT below; every
 program must be accepted by Lean (Prelude + the file); an accepted one must give Lean's `#eval m INPUT` on qemu.
 Needs riscv64-linux-gnu-gcc, qemu-riscv64(-static), lean (~/.elan/bin or PATH). About 1 min."""
-import glob, os, shutil, subprocess, tempfile
+import glob, os, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../v2self/run")); import runcode as RC   # accept / reject / crash
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -24,7 +25,7 @@ PRE = open(os.path.join(ROOT, 'Nano', 'Main', 'Prelude.lean')).read()
 
 
 def run(code, inp):
-    return subprocess.run([Q, SHIM, code], input=inp, capture_output=True, check=False).stdout
+    return RC.output([Q, SHIM, code], inp)
 
 
 files = sorted(glob.glob(os.path.join(HERE, '*.lean')))
