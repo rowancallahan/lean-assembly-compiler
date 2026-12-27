@@ -5,7 +5,7 @@ import Nano.Lexer.HoleSound
 namespace DsSpec
 open C ParSpec NanoMain
 
-/-- the stages before the def-name check: whole tokens, the words 82 to 88 still among them, every character a byte -/
+/-- the stages before the def-name check: whole tokens, the words 100 to 106 still among them, every character a byte -/
 theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : TokTW c0 ∧ c0.length < 2 ^ 24 := by
   unfold dsN at h
   obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h

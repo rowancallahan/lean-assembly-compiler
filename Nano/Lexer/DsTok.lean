@@ -754,13 +754,13 @@ theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64
       rw [ite_eq_right (by decide)] at T
       refine k6 _ ?_
       split
-      · exact kw 86 (by decide) (by decide) (by decide) _ T
-      · exact kw 82 (by decide) (by decide) (by decide) _ T
+      · exact kw 104 (by decide) (by decide) (by decide) _ T
+      · exact kw 100 (by decide) (by decide) (by decide) _ T
     split at h
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       have T := dgo_tok f _ _ _ _ hr h1
       rw [ite_eq_right (by decide)] at T
-      exact k6 _ (kw 84 (by decide) (by decide) (by decide) _ T)
+      exact k6 _ (kw 102 (by decide) (by decide) (by decide) _ T)
     split at h
     · rename_i ha
       obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -768,8 +768,8 @@ theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64
       rw [ite_eq_right (by decide)] at T
       have T7 := kw 7 (by decide) (by decide) (by decide) _ T
       rcases ha with rfl | rfl
-      · exact kw 83 (by decide) (by decide) (by decide) _ T7
-      · exact kw 85 (by decide) (by decide) (by decide) _ T7
+      · exact kw 101 (by decide) (by decide) (by decide) _ T7
+      · exact kw 103 (by decide) (by decide) (by decide) _ T7
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       have T := dgo_tok f _ _ _ _ hr h1
       rw [ite_eq_right (by decide)] at T
@@ -2041,7 +2041,7 @@ theorem dots_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
   | @kw r toks k h5 h14 hok _ ih =>
     intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have hk := okTag_le k hok
-    have n : k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 := by
+    have n : k ≠ 100 ∧ k ≠ 101 ∧ k ≠ 102 ∧ k ≠ 103 := by
       refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
     simp only [DotSpec.go, splitTok, h5, h14, ite_false, Option.bind_some]
     rw [ih f (by simp at hf; omega)]; simp [h14, n.1, n.2.1, n.2.2.1, n.2.2.2]

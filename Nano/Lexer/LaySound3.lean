@@ -103,10 +103,10 @@ theorem t2 (w : List UInt8) :
   · rintro (h | h) <;> subst h <;> rfl
 theorem t32 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 32) = decide (w = [105, 102]) :=
   kw_tag w _ 32 (by decide) (by decide) (by decide)
-theorem t87 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 87) = decide (w = LexSpec.STRUCT) :=
-  kw_tag w _ 87 (by decide) (by decide) (by decide)
-theorem t88 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 88) = decide (w = [119, 104, 101, 114, 101]) :=
-  kw_tag w _ 88 (by decide) (by decide) (by decide)
+theorem t87 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 105) = decide (w = LexSpec.STRUCT) :=
+  kw_tag w _ 105 (by decide) (by decide) (by decide)
+theorem t88 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 106) = decide (w = [119, 104, 101, 114, 101]) :=
+  kw_tag w _ 106 (by decide) (by decide) (by decide)
 theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (w = [116, 104, 101, 110]) :=
   kw_tag w _ 33 (by decide) (by decide) (by decide)
 theorem t34 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 34) = decide (w = [101, 108, 115, 101]) :=

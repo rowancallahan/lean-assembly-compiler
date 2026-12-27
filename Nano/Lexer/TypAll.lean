@@ -51,7 +51,7 @@ theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (P : List UInt64) (
     obtain ⟨small, ⟨Wd, Sc, hh⟩, m, h0, g1, g2, g3, hn, hsl, hm, Nn, hc, hd, ok, an⟩ := newC_ok ht hl h62 inv hz
     have D : t.drop i.toNat = bget t i :: t.drop (i + 1).toNat := by rw [i1, drop_cons' hl, BufL.bget_eq_getD]
     generalize t0 t (i + 1) = j at *
-    by_cases q87 : bget t i = 87
+    by_cases q87 : bget t i = 105
     · rw [ite_eq_left (by simp [q87])]
       rcases strC_ok (F := 16777216) rfl ht Wd Sc hh h20 small (i := i) g2 (by omega) Nn hm hc hd with Z | ⟨fs, r1, e1, e2, e3, e4, e5, e6, e7, e8, e9⟩
       · rw [Z, t253_zero]; exact .inl rfl
