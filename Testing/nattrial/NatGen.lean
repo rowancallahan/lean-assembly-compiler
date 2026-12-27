@@ -406,6 +406,9 @@ partial def tr (c : Ctx) (pl : Bool) (e0 : Expr) : M (T × Expr) := do
     let w := (narrowTs.lookup t.constName!).getD 64
     return ← lit c pl (k % 2 ^ w)
   if n == ``Nat.zero then return ← natLit c pl 0
+  if n == `len' then
+    let (xa, pa) ← tr c false as[0]!
+    return (.apps (.c "len") [xa], lem r c ``NatTrial.lenN #[xa.e, as[0]!, pa])
   if n == ``List.length then
     unless (← whnfR as[0]!).isConstOf ``UInt8 do err m!"the length of this list is not supported (for a `Buf` write `(bsize b).toNat`): {e}"
     let (xa, pa) ← tr c false as[1]!
