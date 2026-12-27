@@ -37,7 +37,7 @@ def prog(r):
     else: S=f"let t : UInt64 := {u(2,sc)}; {c}"
     S=wrap(S,sc)
     m=r.random(); top=""   # mutants: things Lean may reject or read differently
-    if r.random()<.08 and res=="U":   # a def named like the counter: in the arms the name means the counter
+    if r.random()<.3 and res=="U":   # a def named like the counter: in the arms the name means the counter
         top=f"def {cn} (z : UInt64) : UInt64 := z * 5 + 1\n"
         if r.random()<.7: Z=f"{cn} ({Z})" if r.random()<.5 else Z; S=f"let w := {cn} {u(0,sc)}; {S}" if r.random()<.6 else S
     if m<.05: S=S.replace("f ","f 0 ",1)
