@@ -1,0 +1,11 @@
+  let (p, q) := (match a with | 0 => (a, 0) | _ => (1, b)); p + q
+====
+  let (p, q) := (if a < b then (0, 0) else (1, 1)); p
+====
+  let (p, q) := (match a with | 0 => (0, 0) | _ => (a, b)); q
+====
+  let (p, q) := (match a with | 0 => (0, a) | _ => (1, b)); q
+====
+  let (p, q) := (match a with | 0 => (0, 0) | _ => (1, 1)); a
+====
+  let (p, q) := (let d := a; (0, 0)); q
