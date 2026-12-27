@@ -420,3 +420,17 @@ S, A, X, E, D, root `lake build` exit 0 (832 jobs), generated.py --check OK (296
 probe_count 409/525 lost 0, amount_probe 0 violations, feat_fuzz 1029 programs 0 violations, terms fast: 1425
 programs, 4969 defs, 4482 the same term, 487 equal by proof, 0 different (the counts of the commit before), self-test
 0 not reported, 0 wrong pairs.
+
+Merge of wave1 b7e519d (FE-FUN) into keep_round1_ascribe, 1e766ad, no full gate here: the ascription defs are
+`t132`–`t137` now (t93–t111 stay free for feunary); `ds_id` takes `noFun` and `noAsc`; gen_cert.py gives Specs.lean
+`maxRecDepth 100000` (`rfl` on `(specs inp)[i]?` fails at a def index near 500 with the default depth; C has 501 defs);
+bridge/lakefile.toml lists Nano.Lexer.AscSpec. RISC-V fixpoint (B2 804,504 bytes; wave1 alone 795,780), GA_arm
+fixpoint (842,672), test_arm 80 OK, test_jx86 all PASS (self_X 889,984), root `lake build` exit 0 (841 jobs; one run
+with all cores lost Cert.Defs75 to the memory limit, alone it builds in 77 s), `lake build BridgeReal` exit 0 (792
+jobs), generated.py --check OK (303), strictgaps/run.sh 955 probes (nano 566, Lean 778, 0 violations, 0 miscompiles),
+match_probe / lit_probe / cmp_probe / kw_probe / fun_probe 0 FAIL, letnl_probe 0 bad, probe_count 411/525 lost 0,
+amount_probe 0 violations, feat_fuzz 1110 programs 0 violations, terms fast: 1710 programs, 6341 defs, 0 different,
+self-test 0 not reported, 0 wrong pairs. Not checked on the merge: numOk of the A, X, E, D sources by my scratch
+checker (the interpreted spec did not finish on C's 76,081 tokens in 27 min after the merge; C's own numOk is
+`SrcFacts.num` in the root build).
+
