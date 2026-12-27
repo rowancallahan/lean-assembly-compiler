@@ -20,24 +20,25 @@ the separator; an open two-scrutinee match has cell 3; the arms of a match have 
 `dupOk` rejects an arm that an earlier arm of its match covers (`addArm2`).
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
-2. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
-3. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
-4. `ds0`: the match desugaring, or-patterns and two scrutinees included (with 1 to 3: `dsM`);
-5. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
-6. `dsW`: the wildcards of fuel clauses become fresh binders (with 1 to 5: `dsF`);
-7. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected. -/
+2. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in
+   patterns are checked;
+3. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
+4. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
+5. `ds0`: the match desugaring, or-patterns and two scrutinees included (3 to 5: `dsQ`; 1 to 5: `dsM`);
+6. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
+7. `dsW`: the wildcards of fuel clauses become fresh binders (with 1 to 6: `dsF`);
+8. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected. -/
 import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
+import Nano.Lexer.FunSpec
 import Nano.Lexer.NameSpec
 import Nano.Lexer.AscSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
 def MU : List UInt64 := [14, 1, 36, 0]
-/-- the identifier `_` (`match`, `with`: `MATCH`, `WITH` in Nano/Lexer/TokSplit.lean) -/
-def WILD : List UInt64 := [14, 1, 95, 0]
 /-- the identifier `$$` (not a Lean name): the second scrutinee's slot -/
 def MU2 : List UInt64 := [14, 1, 36, 1, 36, 0]
 /-- the numerals `0` and `1` -/
@@ -490,11 +491,13 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
     else (cgo (2 * ts.length + 2) ts [0]).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- the scope frame (`frame`), the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the
-match desugaring (`ds0`: no `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is
-unchanged; no redundant arm) -/
+/-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
+`let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
+def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
+
+/-- the scope frame (`frame`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (PipeSpec.pipe a).bind fun b => (cmpDs b).bind ds0
+  (frame (ts.length + 1) ts 0 []).bind fun a => (FunSpec.fnDs a).bind dsQ
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/
@@ -587,11 +590,11 @@ def holes : Nat → List UInt64 → Nat → Option (List UInt64)
     if a = WILD then (if p = 1 then (holes f r 1).map (HOLE ++ ·) else none)
     else (holes f r (zone a p)).map (a ++ ·)
 
-/-- stages 1-6: the scope frame, pipeline, conditions and match (`dsM`), then the clause order (`dsS`) and the wildcards
+/-- stages 1-7: the scope frame, pipeline, conditions and match (`dsM`), then the clause order (`dsS`) and the wildcards
 (`dsW`) of fuel loops -/
 def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
 
-/-- **the desugaring**: stages 1-6 (`dsF`), then the `_` binders (`holes`) -/
+/-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
 def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
 /-- **the desugaring**: `dsN`, then `let x : UInt64 :=` (`AscSpec.dsA`), and no def of the result is named like a

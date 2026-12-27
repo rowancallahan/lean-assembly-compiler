@@ -1,5 +1,5 @@
 /- Nano/Lexer/HoleSound: the `_` step `C.t80` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.holes`, and with
-`tF_sound` (WildSound.lean: stages 1-6) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
+`tF_sound` (WildSound.lean: stages 1-7) the whole stage meets `DsSpec.ds`: `t10_sound : C.t10 t ≠ [] → DsSpec.ds t = some (C.t10 t)`.
 Testing/notes/LEX_KEYWORDS.md. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.NameSound
@@ -143,17 +143,17 @@ theorem t92_sound (t : Buf) (ht : t.length < 16777216) (h : t92 t ≠ []) :
   · rw [e, holes_len _ _ _ _ g1']; exact hl
 
 /-- **the desugar stage meets its specification**: if `C.t10` accepts a token buffer (below 2^24 words), its output is
-the desugaring `ds` of the buffer: `dsN` (`t92_sound`), the ascription stage (`t105_sound`), with no def named like a
+the desugaring `ds` of the buffer: `dsN` (`t92_sound`), the ascription stage (`t137_sound`), with no def named like a
 root name (`NameSpec.j10_sound`) -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
   simp only at h ⊢
-  by_cases hj : j10 (t105 (t92 t)) = 1
+  by_cases hj : j10 (t137 (t92 t)) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
     have h92 : t92 t ≠ [] := by
-      intro e; rw [e] at h; exact h (by simp [t105, t101, bsize])
+      intro e; rw [e] at h; exact h (by simp [t137, t133, bsize])
     obtain ⟨hm, hl⟩ := t92_sound t ht h92
-    obtain ⟨ha, hl2⟩ := t105_sound (t92 t) hl h
+    obtain ⟨ha, hl2⟩ := t137_sound (t92 t) hl h
     unfold ds; rw [hm, Option.bind_some, ha, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj)]
   · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h

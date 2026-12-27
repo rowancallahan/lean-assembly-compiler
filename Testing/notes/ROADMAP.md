@@ -14,7 +14,12 @@ answer. nano is not finished until this is fixed: [MUST_FIX_NAT_64BIT.md](MUST_F
 * D4 yes: `Option` may be added to the prelude. Monads (`do`) may be added too.
 * D7 yes: ParSpec / emitXs / SemCore may change before they move into Spec/. nano's meaning must match Lean's.
 * Checking that match: self-hosting must be correct, and emitted terms are to be compared with Lean's own terms.
-* D2, D3 open: they wait for the trial that compiles a structure from Lean's exported term. D5, D6, D8 not discussed.
+* D5, D6, D8 not discussed.
+* **nano stays standalone (2026-12-27).** Programs with structures must compile with nano alone, without Lean installed.
+  So user types go into nano's own front end. The trial's proof tool (`Testing/trialexport/`, branch
+  `keep_round1_trialexport`) reads programs through Lean; it stays as an optional check and as a test oracle for nano's
+  front end. It must not become the only way to compile any feature.
+* D2, D3: decided with the design of that front end (session STRUCT-NATIVE), then shown to the owner.
 * "All checks pass" is not "finished". The owner's own review (reading Spec and proofs, fuzzing the spec) comes after.
 
 ## DESIGN DECISIONS (owner, 2026-12-04)

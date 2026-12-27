@@ -1,5 +1,5 @@
-/- Nano/Lexer/AscSound: the ascription stage `C.t105` (Nano/Lexer/Dsg.lean: `t100` … `t105`) meets its specification
-`AscSpec.dsA` (Nano/Lexer/AscSpec.lean): `t105_sound`.  Testing/notes/STRICT_GAPS.md, section 4. -/
+/- Nano/Lexer/AscSound: the ascription stage `C.t137` (Nano/Lexer/Dsg.lean: `t132` … `t137`) meets its specification
+`AscSpec.dsA` (Nano/Lexer/AscSpec.lean): `t137_sound`.  Testing/notes/STRICT_GAPS.md, section 4. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.CmpSound
 namespace DsSpec
@@ -112,40 +112,40 @@ theorem asc_len : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List 
         have := asc_len f r _ o ho
         simp only [List.length_append]; omega
 
-/-! ### the prescan: t100 (`: UInt64 :=`), t101 (any ascribed let?) -/
+/-! ### the prescan: t132 (`: UInt64 :=`), t133 (any ascribed let?) -/
 
-theorem t100_asc (t : Buf) (j : UInt64) (hj : j.toNat ≤ t.length) (ht : t.length < 16777216) :
-    (t100 t j = 1 ↔ (t.drop j.toNat).take 3 = [8, 3, 9]) := by
+theorem t132_asc (t : Buf) (j : UInt64) (hj : j.toNat ≤ t.length) (ht : t.length < 16777216) :
+    (t132 t j = 1 ↔ (t.drop j.toNat).take 3 = [8, 3, 9]) := by
   have g : ∀ k : UInt64, k.toNat < 5 → bget t (j + k) = (t.drop j.toNat).getD k.toNat 0 := fun k hk => by
     rw [BufL.bget_eq_getD, addU (by omega) (by omega)]; simp [List.getD_eq_getElem?_getD]
   have g0 : bget t j = (t.drop j.toNat).getD 0 0 := by rw [BufL.bget_eq_getD]; simp [List.getD_eq_getElem?_getD]
   have g1 := g 1 (by decide); have g2 := g 2 (by decide)
-  unfold t100
+  unfold t132
   rw [g0, g1, g2]
   generalize t.drop j.toNat = l
   rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, r⟩⟩⟩ <;> simp <;> (try intros) <;> simp_all
   by_cases h1 : a = 8 <;> by_cases h2 : b = 3 <;> by_cases h3 : c = 9 <;> simp [h1, h2, h3]
 
-theorem t101_01 : ∀ (n : Nat) (t : Buf) (i : UInt64), t101 n t i = 0 ∨ t101 n t i = 1
+theorem t133_01 : ∀ (n : Nat) (t : Buf) (i : UInt64), t133 n t i = 0 ∨ t133 n t i = 1
   | 0, _, _ => .inl rfl
   | n + 1, t, i => by
-    simp only [t101]
-    repeat (first | refine ite01 ?_ ?_ | exact t101_01 n t _ | exact .inl rfl | exact .inr rfl | split)
+    simp only [t133]
+    repeat (first | refine ite01 ?_ ?_ | exact t133_01 n t _ | exact .inl rfl | exact .inr rfl | split)
 
-theorem t101_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
-    t.length - i.toNat < f → t101 n t i = 1 → noAsc f (t.drop i.toNat) = true
-  | 0, _, _, _, _, _, _, h => by simp [t101] at h
+theorem t133_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
+    t.length - i.toNat < f → t133 n t i = 1 → noAsc f (t.drop i.toNat) = true
+  | 0, _, _, _, _, _, _, h => by simp [t133] at h
   | n + 1, f, t, i, ht, hi, hf, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
-    simp only [t101] at h
+    simp only [t133] at h
     by_cases hlt : i < bsize t
     · rw [ite_eq_left hlt] at h
       have hl := (lt_bsize ht).1 hlt
       have c1 : t0 t i ≠ 0 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
       rw [ite_eq_right (by simpa using c1)] at h
       obtain ⟨e1, e2, e3⟩ := t0_sound t i ht hl c1
-      have ih : t101 n t (t0 t i) = 1 → noAsc f (t.drop (t0 t i).toNat) = true := fun h' =>
-        t101_sound n f t (t0 t i) ht e2 (by omega) h'
+      have ih : t133 n t (t0 t i) = 1 → noAsc f (t.drop (t0 t i).toNat) = true := fun h' =>
+        t133_sound n f t (t0 t i) ht e2 (by omega) h'
       rw [drop_cons' hl] at e3 ⊢
       simp only [noAsc, e3]
       by_cases k2 : bget t i = 2
@@ -160,10 +160,10 @@ theorem t101_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216
             have c2 : t0 t (t0 t i) ≠ 0 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
             rw [ite_eq_right (by simpa using c2)] at h
             obtain ⟨f1, f2, f3⟩ := t0_sound t (t0 t i) ht hjl c2
-            have n24 : t100 t (t0 t (t0 t i)) ≠ 1 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
+            have n24 : t132 t (t0 t (t0 t i)) ≠ 1 := by intro e'; rw [ite_eq_left (by simpa using e')] at h; cases h
             rw [ite_eq_right (by simpa using n24)] at h
             have hn : ((t.drop (t0 t (t0 t i)).toNat).take 3 == [8, 3, 9]) = false := by
-              simpa using fun e => n24 ((t100_asc t _ f2 ht).2 e)
+              simpa using fun e => n24 ((t132_asc t _ f2 ht).2 e)
             simp [f3, hn, ih h]
           · rw [ite_eq_right (by simpa using k14)] at h
             have hh : ∀ n r', splitTok (t.drop (t0 t i).toNat) = some (n, r') → n.head? ≠ some 14 := fun n r' e => by
@@ -227,9 +227,9 @@ theorem enc_pop {s : UInt64} {b : Bool} {st : List Bool} (h : s.toNat = encN (b 
       | false => simp at h; omega
     · intro e1; subst e1; apply UInt64.toNat_inj.1; rw [e]; have : (1 : UInt64).toNat = 1 := rfl; simp at h; omega
 
-theorem t102_eq (o : Buf) : t102 o = o ++ IDN ++ [6] := by simp [t102, bpush, IDN]
+theorem t134_eq (o : Buf) : t134 o = o ++ IDN ++ [6] := by simp [t134, bpush, IDN]
 
-/-! ### the rewrite loop t103 -/
+/-! ### the rewrite loop t135 -/
 
 theorem ascHead_some {t : Buf} {e g : Nat} (h1 : e < g) (h2 : g ≤ t.length)
     (hs : splitTok (t.drop e) = some (slice t e g, t.drop g)) (h14 : t.getD e 0 = 14)
@@ -250,15 +250,15 @@ theorem ascHead_no {t : Buf} {e g : Nat} (h1 : e < g) (h2 : g ≤ t.length)
   · exact h b
 
 /-- **the rewrite loop is sound**: an accepted run appends the specification's output -/
-theorem t103_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List Bool) (f : Nat),
-    t.length < 16777216 → i.toNat ≤ t.length → s.toNat = encN st → t.length - i.toNat < f → t103 n t i s o ≠ [] →
-    ∃ out, asc f (t.drop i.toNat) st = some out ∧ t103 n t i s o = o ++ out
-  | 0, _, _, _, _, _, _, _, _, _, _, hne => by simp [t103, bnew] at hne
+theorem t135_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List Bool) (f : Nat),
+    t.length < 16777216 → i.toNat ≤ t.length → s.toNat = encN st → t.length - i.toNat < f → t135 n t i s o ≠ [] →
+    ∃ out, asc f (t.drop i.toNat) st = some out ∧ t135 n t i s o = o ++ out
+  | 0, _, _, _, _, _, _, _, _, _, _, hne => by simp [t135, bnew] at hne
   | n + 1, t, i, s, o, st, f, ht, hi, hs, hf, hne => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     by_cases hlt : i < bsize t
     · have hl := (lt_bsize ht).1 hlt
-      simp only [t103, ite_eq_left hlt] at hne ⊢
+      simp only [t135, ite_eq_left hlt] at hne ⊢
       have c1 : t0 t i ≠ 0 := by
         intro e'; simp only [e', beq_self_eq_true, ite_true] at hne; exact hne rfl
       simp only [bF c1, Bool.false_eq_true, ite_false] at hne ⊢
@@ -286,32 +286,32 @@ theorem t103_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
             obtain ⟨f1, f2, f3⟩ := t0_sound t E ht hjl c2
             generalize hG : t0 t E = G at *
             -- the let is not ascribed: copy `let`, continue at the name
-            have plain : ascHead (t.drop E.toNat) = none → t103 n t E (s + s) (bpush o 2) ≠ [] →
+            have plain : ascHead (t.drop E.toNat) = none → t135 n t E (s + s) (bpush o 2) ≠ [] →
                 ∃ out, (match ascHead (t.drop E.toNat) with
                   | some (n, r2) => (asc f r2 (true :: st)).map fun o => 2 :: n ++ 9 :: IDN ++ 6 :: o
                   | none => (asc f (t.drop E.toNat) (false :: st)).map (2 :: ·)) = some out ∧
-                  t103 n t E (s + s) (bpush o 2) = o ++ out := by
+                  t135 n t E (s + s) (bpush o 2) = o ++ out := by
               intro hh hne'
-              obtain ⟨out, g1, g2⟩ := t103_sound n t E (s + s) (bpush o 2) (false :: st) f ht e2 p0 (by omega) hne'
+              obtain ⟨out, g1, g2⟩ := t135_sound n t E (s + s) (bpush o 2) (false :: st) f ht e2 p0 (by omega) hne'
               refine ⟨2 :: out, ?_, by rw [g2]; simp [bpush]⟩
               rw [hh]; simp only; rw [g1]; rfl
             by_cases k14 : bget t E = 14
             · simp only [bT k14, ite_true] at hne ⊢
-              by_cases h24 : t100 t G = 1
+              by_cases h24 : t132 t G = 1
               · simp only [bT h24, ite_true] at hne ⊢
-                have h3 := (t100_asc t G f2 ht).1 h24
+                have h3 := (t132_asc t G f2 ht).1 h24
                 have hG3 : G.toNat + 3 ≤ t.length := by
                   have := congrArg List.length h3; simp only [List.length_take, List.length_drop] at this
                   simp at this; omega
                 have eG3 : (G + 3).toNat = G.toNat + 3 := addU (by omega) (by decide)
                 have hh := ascHead_some f1 f2 f3 (by rw [← BufL.bget_eq_getD]; exact k14) h3
-                rw [t6_eq _ t E G _ ht f2 (by omega) (by omega), t102_eq] at hne ⊢
-                obtain ⟨out, g1, g2⟩ := t103_sound n t (G + 3) (s + s + 1) _ (true :: st) f ht (by omega) p1 (by omega) hne
+                rw [t6_eq _ t E G _ ht f2 (by omega) (by omega), t134_eq] at hne ⊢
+                obtain ⟨out, g1, g2⟩ := t135_sound n t (G + 3) (s + s + 1) _ (true :: st) f ht (by omega) p1 (by omega) hne
                 rw [eG3] at g1
                 refine ⟨2 :: slice t E.toNat G.toNat ++ 9 :: IDN ++ 6 :: out, ?_, by rw [g2]; simp [bpush]⟩
                 rw [hh]; simp only; rw [g1]; rfl
               · simp only [bF h24, Bool.false_eq_true, ite_false] at hne ⊢
-                exact plain (ascHead_no f1 f2 f3 (.inr fun e => h24 ((t100_asc t G f2 ht).2 e))) hne
+                exact plain (ascHead_no f1 f2 f3 (.inr fun e => h24 ((t132_asc t G f2 ht).2 e))) hne
             · simp only [bF k14, Bool.false_eq_true, ite_false] at hne ⊢
               exact plain (ascHead_no f1 f2 f3 (.inl (by rw [← BufL.bget_eq_getD]; exact k14))) hne
           · simp only [hj, ite_false, bnew] at hne; exact absurd rfl hne
@@ -327,7 +327,7 @@ theorem t103_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
           · have hst := (enc_nil hs).1 s1
             subst hst
             simp only [bT s1, ite_true] at hne ⊢
-            obtain ⟨out, g1, g2⟩ := t103_sound n t E 1 (bpush o 13) [] f ht e2 rfl (by omega) hne
+            obtain ⟨out, g1, g2⟩ := t135_sound n t E 1 (bpush o 13) [] f ht e2 rfl (by omega) hne
             refine ⟨13 :: out, ?_, by rw [g2]; simp [bpush]⟩
             simp only [List.tail_nil, List.head?_nil]; rw [g1]; rfl
           · simp only [bF s1, Bool.false_eq_true, ite_false] at hne ⊢
@@ -338,7 +338,7 @@ theorem t103_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
               by_cases hb : s &&& 1 = 1
               · have hb' := q1.1 hb; subst hb'
                 simp only [bT hb, ite_true] at hne ⊢
-                obtain ⟨out, g1, g2⟩ := t103_sound n t E (s >>> 1) _ st f ht e2 q0 (by omega) hne
+                obtain ⟨out, g1, g2⟩ := t135_sound n t E (s >>> 1) _ st f ht e2 q0 (by omega) hne
                 refine ⟨[7] ++ 13 :: out, ?_, by rw [g2]; simp [bpush]⟩
                 simp only [List.tail_cons, List.head?_cons, ite_true]; rw [g1]; rfl
               · have hb' : b = false := by
@@ -347,39 +347,39 @@ theorem t103_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
                   | true => exact absurd (q1.2 rfl) hb
                 subst hb'
                 simp only [bF hb, Bool.false_eq_true, ite_false] at hne ⊢
-                obtain ⟨out, g1, g2⟩ := t103_sound n t E (s >>> 1) _ st f ht e2 q0 (by omega) hne
+                obtain ⟨out, g1, g2⟩ := t135_sound n t E (s >>> 1) _ st f ht e2 q0 (by omega) hne
                 refine ⟨13 :: out, ?_, by rw [g2]; simp [bpush]⟩
                 simp only [List.tail_cons, List.head?_cons]; rw [g1]; simp
         · have a13 : A ≠ [13] := fun e => k13 ((single 13 (by decide) (by decide)).1 e)
           simp only [bF k13, Bool.false_eq_true, ite_false] at hne ⊢
           rw [ite_eq_right a13]
           rw [t6_eq _ t i E o ht e2 (by omega) (by omega), hA] at hne ⊢
-          obtain ⟨out, g1, g2⟩ := t103_sound n t E s _ st f ht e2 hs (by omega) hne
+          obtain ⟨out, g1, g2⟩ := t135_sound n t E s _ st f ht e2 hs (by omega) hne
           exact ⟨A ++ out, by rw [g1]; rfl, by rw [g2]; simp⟩
     · have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      refine ⟨[], by rw [this]; simp [asc], by simp [t103, hlt]⟩
+      refine ⟨[], by rw [this]; simp [asc], by simp [t135, hlt]⟩
 
 /-! ### the stage -/
 
-theorem t104_eq (o : Buf) : t104 o = o ++ IDDEF := by simp [t104, bpush, IDDEF]
+theorem t136_eq (o : Buf) : t136 o = o ++ IDDEF := by simp [t136, bpush, IDDEF]
 
 /-- **the ascription stage meets its specification**, and its output is below 2^24 words -/
-theorem t105_sound (t : Buf) (ht : t.length < 16777216) (h : t105 t ≠ []) :
-    dsA t = some (t105 t) ∧ (t105 t).length < 16777216 := by
+theorem t137_sound (t : Buf) (ht : t.length < 16777216) (h : t137 t ≠ []) :
+    dsA t = some (t137 t) ∧ (t137 t).length < 16777216 := by
   unfold dsA
-  unfold t105 at h ⊢
-  by_cases h1 : t101 16777216 t 0 = 1
+  unfold t137 at h ⊢
+  by_cases h1 : t133 16777216 t 0 = 1
   · rw [ite_eq_left (bT h1)] at h ⊢
-    have hn := t101_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h1
+    have hn := t133_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h1
     simp only [UInt64.toNat_zero, List.drop_zero] at hn
     rw [ite_eq_left hn]; exact ⟨rfl, ht⟩
   · rw [ite_eq_right (bN h1)] at h ⊢
     simp only at h ⊢
-    have hne : t103 16777216 t 0 1 (t104 bnew) ≠ [] := by
+    have hne : t135 16777216 t 0 1 (t136 bnew) ≠ [] := by
       intro e; rw [e] at h; simp [bsize, bnew] at h
-    obtain ⟨out, g1, g2⟩ := t103_sound 16777216 t 0 1 (t104 bnew) [] (t.length + 1) ht (by simp) rfl (by simp) hne
+    obtain ⟨out, g1, g2⟩ := t135_sound 16777216 t 0 1 (t136 bnew) [] (t.length + 1) ht (by simp) rfl (by simp) hne
     simp only [UInt64.toNat_zero, List.drop_zero] at g1
-    rw [g2, t104_eq] at h ⊢
+    rw [g2, t136_eq] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     have hl := asc_len _ _ _ _ g1
     have hI : IDDEF.length = 20 := rfl

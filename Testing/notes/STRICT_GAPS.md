@@ -187,8 +187,8 @@ change the mirror form `v < 2 && …` was the lost one). On the 525-program prob
 
 `let x : UInt64 := E; B` is read as `let x := @ (E); B`, and `def @ (a : UInt64) : UInt64 := a` is put before the
 first def of a text that has such a let (`@`: no text can write it). Token stage `AscSpec.dsA` (new trusted file, 50
-lines), the step of `DsSpec.ds` after `dsN` and before the def-name check; code `t100`–`t105` (Dsg.lean), proof
-Nano/Lexer/AscSound.lean (`t105_sound`), `asc_tok` / `dsA_tokWF` in DsTok.lean. No parser and no NumSpec change: for
+lines), the step of `DsSpec.ds` after `dsN` and before the def-name check; code `t132`–`t137` (Dsg.lean), proof
+Nano/Lexer/AscSound.lean (`t137_sound`), `asc_tok` / `dsA_tokWF` in DsTok.lean. No parser and no NumSpec change: for
 NumSpec `E` is a call argument, which Lean also elaborates against `UInt64`. A text without `let x : UInt64 :=` is
 unchanged (C's own source: `SrcFacts.noAsc`).
 
