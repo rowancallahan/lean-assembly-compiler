@@ -159,3 +159,4 @@ Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/setup/box.sh | delete | sets up a machine for Testing/asm/triple.py, which is gone
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
+Testing/nano/v2self/counter/ctr_fuzz.py | tool | design of the counter forms; the compiler does not have them yet
