@@ -3,7 +3,8 @@
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
 NANORUN=path of the interpreter run/nanorun (built from nanorun.c) replaces qemu-riscv64 and shim_rv (RISC-V only);
 LEAN=path of lean when it is not ~/.elan/bin/lean.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop nam fun lit mix
+FEATS (comma list, default all): base cmp prop pipe letnl match shift u32 asc fuel trivia nn uop nam fun lit mix
+  prop   the conditions of cmp written with = ≠ ≤ ≥ ∧ ∨ ¬ (PropSpec), a few with both styles or without blanks
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
@@ -33,7 +34,7 @@ import json, os, random, re, subprocess, sys, zlib
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "nam", "fun", "lit", "mix"]
+ALLF = ["base", "cmp", "prop", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "nam", "fun", "lit", "mix"]
 OPT = ["dense"]   # by name only
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
@@ -67,6 +68,10 @@ def inputs(rng, feat=""):
 # ------------------------------------------------------------------ generator
 # 7 of 8 lets of the features without `asc` have a written type (the number rule refuses some without one: NUM_RULE.md); no random draw
 typ = lambda v, e: ' : UInt64' if zlib.crc32((v + e).encode()) & 7 else ''
+PROP = {"==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "&&": "∧", "||": "∨", "!": "¬"}
+def respell(t, pick=lambda: True):
+    """the operators of a condition in their propositional spelling (PropSpec), each if pick()"""
+    return re.sub(r"\|\|\||&&&|==|!=|<=|>=|&&|\|\||!", lambda m: PROP[m[0]] if m[0] in PROP and pick() else m[0], t)
 class Gen:
     def __init__(s, rng, F, ty="UInt64"):
         s.r, s.F, s.n, s.ty, s.helpers, s.loop = rng, set(F), 0, ty, [], None
@@ -178,6 +183,11 @@ class Gen:
         if s.r.random() < 0.02: neg = not neg
         return s.r.choice(["-", "-", "- ", "- -", "-~~~", "~~~", "~~~"] if neg else ["~~~", "~~~~~~"])
     def cond(s, d, vs, k=None):
+        """a condition; `prop`: the outermost one, with the conditions inside its operands, in the propositional spelling"""
+        if k is not None or not s.on("prop", 0.9 if len(s.F) < 8 else 0.4): return s.cond0(d, vs, k)
+        c = respell(s.cond0(d, vs, None), (lambda: True) if s.r.random() < 0.9 else lambda: s.r.random() < 0.5)
+        return re.sub(r" ([=≠≤≥∧∨]) ", r"\1", c) if s.r.random() < 0.1 else c
+    def cond0(s, d, vs, k):
         r = s.r
         if "cmp" not in s.F: return f"{s.expr(d - 1, vs)} {r.choice(['==', '<'])} {s.expr(d - 1, vs)}"
         if k is None: k = r.choice([0, 0, 1, 1, 2, 3])
@@ -411,7 +421,7 @@ def accepts(src):   # by the native compiler when there is one: about 40 compile
     _, qe, sh, cc = next((x for x in TARGETS if x[0] == "x86"), TARGETS[0])
     return bool(run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)[0])
 def drawn(j): return program(random.Random(f"{SEED}/{j[0]}/{j[1]}"), j[0])
-AGAIN = ("mix", "cmp", "trivia", "nam", "lit", "match", "asc")   # sets of which nano rejected about half or more: a rejected program tests nothing
+AGAIN = ("mix", "cmp", "prop", "trivia", "nam", "lit", "match", "asc")   # sets of which nano rejected about half or more: a rejected program tests nothing
 def program(rng, feat):
     """(source text, the Lean name of the entry m).  The sets in AGAIN: a def (then the main def, then the trivia) that nano rejects is drawn again,
     up to 40 times; mix takes the longest of 4 accepted ones (the first is mostly a short one).  A program is accepted only when every def is: 1 in 20
@@ -427,7 +437,7 @@ def program(rng, feat):
     use = "def m (x : List UInt8) : List UInt8 := w x (r x 0)\n"
     alone = lambda d: "\n".join(defs + [d, WR("[]"), use])
     if feat == "dense": return Dense(rng).program()
-    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop", "nam", "fun"} if feat == "lit" else {feat}
+    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "prop", "match", "pipe", "uop", "nam", "fun"} if feat == "lit" else {"cmp", "prop"} if feat == "prop" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
     assert feat != "mix" or not REDRAW or accepts(alone("")), "mix: nano rejects the plain frame"
@@ -503,7 +513,7 @@ TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\
 POOL = ["~~~", "-", ";", "|", "=>", "fun", "λ", "↦", "→", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
         "_", "0", "64", "18446744073709551616", "≤", "≠", "≥", "+", "-", "*", "<<<", ">>>", "/", "%", "&&&", "^^^", "a", "b", "x", "1", "fun", "=", ":", "UInt64",
         "UInt32", "Nat", "[]", "¬", "∧", "∨", "true", "@", "#", ".", "..", "←", "do", "in", "where", "·", "end", "--", "/-", "-/", "\t", "\r\n", "\r", "!!", "not"]
-OPSW = ["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "<|", "|>", "$"]
+OPSW = ["=", "≠", "≤", "≥", "∧", "∨", "+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "<|", "|>", "$"]
 def mutate(rng, src):
     r = rng; t = TOK.findall(src); nw = [i for i, x in enumerate(t) if not x.isspace()]
     ws = [i for i, x in enumerate(t) if x.isspace()]
