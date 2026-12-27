@@ -114,3 +114,28 @@ It can be merged on its own, after `strictgaps` and `fefun`, because it relies o
 1. May a structure program mean its version with pairs (D2, D3 in DECISIONS_TYPES.md)? I recommend yes. Without it this design does not work.
 2. May the output list contain the small helper `$u`? The alternative is a "number with a type" in `NumSpec`, which other sessions are changing now. I recommend the helper.
 3. Is stage 1 without buffer fields useful enough to merge alone? I recommend yes.
+
+## Phase 2, step 1: the rules in Lean (2026-12-27)
+
+The rules are `Nano/Lexer/TypSpec.lean` (435 lines, trusted once the compiler uses it; nothing uses it yet). They run on token words, after the real rewriting
+stages, on green b05e1272. Each structure has three word templates (its type, its value, the `let`s that split it) with a hole for the variable's name, so the
+whole lowering is one substitution. Scope: milestone 1, fields `UInt64` or an earlier structure. `p.1` moved to stage 2.
+
+| test (M) | programs | accepted | wrong |
+|---|--:|--:|--:|
+| named cases and traps | 144 | 40 | 0 |
+| random edits of tokens and layout | 2,000 | 338 | 0 |
+| random programs, also run as RISC-V code | 700 | 198 | 0 |
+| the same with one targeted error: fields swapped, `with` on another field, nested structures or types exchanged | 900 | 72 | 0 |
+
+The 72 are changes that Lean accepts too. Self-test: with the type check removed, 4 of 13 accepted programs are reported; with one field of `with` taken from the
+wrong place, 6 of 46. Lexer and layout are still test code here (`Testing/nano/structnative/`).
+
+## Separate task for stage 2: a def that returns its buffer unchanged
+
+`def f (b : Buf) : Buf := b` is accepted alone, but a program that calls `f` with a new buffer (`f bnew`, `f (bpush bnew 1)`, or `let c := bnew; f c`) is
+rejected by the checked-in compiler (dcf2e6f8). With `bpush b 1` as the body, or `if a == 0 then b else bpush b a`, it is accepted. The same happens for a pair:
+`let (b, n) := r; (b, 3)`.
+* Where: I think the ownership stage (`Nano/Ownership/Own.lean`), not confirmed. It seems to mark a parameter as read-only when nothing in the def changes it.
+* Why it may be small: `OwnSpec.progOk` asks only that some assignment of kinds exists, and "owned" looks valid here. Then only the search changes, not the rules.
+* First step: run the stages one by one on `f bnew` and see which one returns the empty buffer.

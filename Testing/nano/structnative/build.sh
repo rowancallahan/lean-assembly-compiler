@@ -1,9 +1,10 @@
 #!/bin/bash
 # OUT=/work/folder build.sh [GITREF]: the prototype as a native binary $OUT/flat, on the spec files of GITREF
-# (default origin/keep_round1_strictgaps: the coming number rule), and $OUT/nanorun.  lean, leanc, gcc on PATH.
+# (default HEAD, with the working tree's TypSpec.lean), and $OUT/nanorun.  lean, leanc, gcc on PATH.
 set -e
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd); REF=${1:-origin/keep_round1_strictgaps}
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd); REF=${1:-HEAD}
 mkdir -p $OUT/src $OUT/ol $OUT/c; git -C $ROOT archive $REF Nano | tar -x -C $OUT/src
+cp $ROOT/Nano/Lexer/TypSpec.lean $OUT/src/Nano/Lexer/
 cp $HERE/StructSpec.lean $HERE/Flat.lean $OUT/src/; cd $OUT/src; export LEAN_PATH=$OUT/ol
 order() { python3 - "$1" <<'P'
 import re,sys,os

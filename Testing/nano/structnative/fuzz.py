@@ -1,4 +1,4 @@
-"""fuzz.py SEED N: random structure programs, many literals; accepted ones must be valid Lean with equal outputs, and the
+"""fuzz.py SEED N [mut]: random structure programs, many literals; accepted ones must be valid Lean with equal outputs, and the
 code B2.bin makes from the lowered text must give Lean's output on nanorun.  TIMEOUT: Lean needed more than 8 s."""
 import sys,os,random,subprocess,shutil
 from multiprocessing import Pool
@@ -13,12 +13,16 @@ structure Q where
   z : UInt64
 structure W where
   v : UInt64
+structure T where
+  y : UInt64
+  x : UInt64
 structure R where
-  b : Buf
+  a : P
   n : UInt64
-  o : List UInt8
+  b : P
+  t : T
 """
-F={'P':[('x','U'),('y','U')],'Q':[('x','U'),('p','P'),('z','U')],'W':[('v','U')],'R':[('b','B'),('n','U'),('o','L')]}
+F={'P':[('x','U'),('y','U')],'Q':[('x','U'),('p','P'),('z','U')],'W':[('v','U')],'T':[('y','U'),('x','U')],'R':[('a','P'),('n','U'),('b','P'),('t','T')]}
 class G:
     def __init__(s,r): s.r=r; s.n=0; s.have=set()
     def fresh(s): s.n+=1; return f"v{s.n}"
@@ -30,6 +34,7 @@ class G:
         for n,ty in env.items(): w(n,ty)
         return out
     def num(s): return s.r.choice(["0","1","2","3","7","300","18446744073709551615"])
+    def fuel(s): return s.r.choice(["0","1","5"])
     def u(s,env,d):          # operand expression, U
         r=s.r; k=r.random(); ps=s.paths(env,'U')
         if d<=0 or k<.3:
@@ -71,12 +76,12 @@ class G:
         if t in F:
             if k<.7: return s.ctor(env,t,d)
             if k<.8: return f"{t}.mk "+" ".join(s.a(env,ft,d-1) for _,ft in F[t])
-            if t=='P' and k<.95 and 'lp' in s.have: return r.choice([f"fp {s.a(env,'P',d-1)} {s.a(env,'U',d-1)}",f"lp {s.num()} {s.a(env,'P',d-1)}"])
+            if t=='P' and k<.95 and 'lp' in s.have: return r.choice([f"fp {s.a(env,'P',d-1)} {s.a(env,'U',d-1)}",f"lp {s.fuel()} {s.a(env,'P',d-1)}"])
             if t=='W' and k<.95 and 'fw' in s.have: return f"fw {s.a(env,'U',d-1)}"
         return s.a(env,t,d)
     def let(s,env,t,d):
         r=s.r; v=s.fresh() if r.random()<.8 or len(env)<2 else r.choice([q for q in env if q!='x'] or ['zz'])
-        vt=r.choice("UUUPPQWR"); val=s.e(env,vt,d-1)
+        vt=r.choice("UUUPPQWTR"); val=s.e(env,vt,d-1)
         an=f" : {vt}" if vt!='U' and r.random()<.5 else ""
         kw=r.choice(["let","let","have"])
         return f"{kw} {v}{an} := {val}; {s.e({**env,v:vt},t,d-1)}"
@@ -89,8 +94,8 @@ def prog(seed):
     g.have.add('fw')
     s+=f"def lp : Nat → P → P\n  | 0, p => {E({'p':'P'},'P',1)}\n  | n + 1, p => lp n {g.a({'p':'P'},'P',d)}\n"
     g.have.add('lp')
-    s+=f"def hp (p : P) (q : Q) (a : UInt64) : P := {E({'p':'P','q':'Q','a':'U'},'P',d)}\ndef hr (r : R) (a : UInt64) : R := let r : R := {{ r with b := bpush r.b 1, o := put r.o 1 }}; {E({'r':'R','a':'U'},'R',d)}\n"
-    s+="def out (x : List UInt8) (p : P) (o : List UInt8) : List UInt8 := put (put o p.x) p.y\ndef m (x : List UInt8) : List UInt8 :=\n  let p := fp (P.mk (rd x 0) (rd x 1)) (rd x 2);\n  let q := Q.mk (rd x 3) p (rd x 4);\n  let w := fw p.y;\n  let r := hr (R.mk bnew (fu p) (out x (hp p q w.v) [])) (rd x 1);\n  let t := lp 3 p;\n  put (out x t r.o) (bget r.b 0 + r.n + hu q w.v + gu t)\n"
+    s+=f"def hp (p : P) (q : Q) (a : UInt64) : P := {E({'p':'P','q':'Q','a':'U'},'P',d)}\ndef hr (r : R) (a : UInt64) : R := {E({'r':'R','a':'U'},'R',d)}\ndef ht (r : R) (p : P) : T := {E({'r':'R','p':'P'},'T',d)}\n"
+    s+="def out (x : List UInt8) (p : P) (o : List UInt8) : List UInt8 := put (put o p.x) p.y\ndef m (x : List UInt8) : List UInt8 :=\n  let p := fp (P.mk (rd x 0) (rd x 1)) (rd x 2);\n  let q := Q.mk (rd x 3) p (rd x 4);\n  let w := fw p.y;\n  let r := hr (R.mk p (fu p) (hp p q w.v) (T.mk (rd x 1) (rd x 2))) (rd x 1);\n  let t := ht r (lp 3 p);\n  put (put (out x r.a (out x r.b [])) (r.n + hu q w.v)) (t.x + t.y * 3)\n"
     return s
 V=chk.ROOT+"/Testing/nano/v2self/B2.bin"
 def mach(W,n,want):
@@ -102,6 +107,26 @@ def mach(W,n,want):
         if r.returncode!=0: return "MACHINE-STATUS"
         if list(open(b+".out","rb").read())!=w: return "MACHINE-VALUE"
     return "ok"
+def tmut(r,s):
+    """one targeted change: fields swapped, another field after `with` or in `{ }`, a nested structure or a type exchanged"""
+    import re
+    head,body=s[:len(D)],s[len(D):]
+    def one(pat,f):
+        ms=list(re.finditer(pat,body))
+        if not ms: return None
+        m=r.choice(ms); return body[:m.start()]+f(m)+body[m.end():]
+    names=["x","y","p","z","v","a","n","b","t"]
+    c=[lambda:one(r"\b(\w+) := ([^,{}⟨⟩()]*), (\w+) := ([^,{}⟨⟩()]*)(?= [}])",lambda m:f"{m[3]} := {m[4]}, {m[1]} := {m[2]}"),
+       lambda:one(r"(?<=with )\w+(?= :=)",lambda m:r.choice(names)),
+       lambda:one(r"(?<=[{,] )\w+(?= :=)",lambda m:r.choice(names)),
+       lambda:one(r"\.(a|b|t|p)\b",lambda m:"."+r.choice("abtp")),
+       lambda:one(r"\.(x|y|z|v|n)\b",lambda m:"."+r.choice("xyzvn")),
+       lambda:one(r"\b[PQWTR]\b",lambda m:r.choice("PQWTR")),
+       lambda:one(r"⟨([^,⟨⟩{}()]*), ([^,⟨⟩{}()]*)",lambda m:f"⟨{m[2]}, {m[1]}"),
+       lambda:one(r"(?<=[ (])(p|q|r|w)(?=[ ;)},])",lambda m:r.choice("pqrw"))]
+    if r.random()<.25: # a nested field declared with another structure
+        return s.replace(*r.choice([("  a : P","  a : T"),("  b : P","  b : W"),("  t : T","  t : P"),("  p : P","  p : T"),("  n : UInt64","  n : W")]),1)
+    b=r.choice(c)(); return head+b if b else s
 def lean1(a):
     W,n=a
     b=chk.PRE+"\nset_option linter.all false\nset_option maxRecDepth 4000\nnamespace Orig\n"+open(f"{W}/{n}.src").read()+"\nend Orig\nnamespace Low\n"+open(f"{W}/{n}.low").read()+"\nend Low\n"
@@ -116,11 +141,11 @@ def lean1(a):
         if k!="ok": return n,k,"" 
     return n, "ok" if ": error" not in o and o.count("EQ true")==len(chk.INS) else "ORIG" if oe else "LOW" if ": error" in o else "VALUE", (oe[0]+"\n" if oe else "")+o
 if __name__=="__main__":
-    s0,N=int(sys.argv[1]),int(sys.argv[2]); W=f"{S}/fz{s0}"
+    s0,N=int(sys.argv[1]),int(sys.argv[2]); MUT=len(sys.argv)>3; W=f"{S}/fz{s0}"
     shutil.rmtree(W,ignore_errors=True); 
     parts=4
     for j in range(parts): os.makedirs(f"{W}/{j}")
-    for i in range(N): open(f"{W}/{i%parts}/f{i}.src","w").write(prog(s0+i))
+    for i in range(N): open(f"{W}/{i%parts}/f{i}.src","w").write(tmut(random.Random(s0+i),prog(s0+i)) if MUT else prog(s0+i))
     with Pool(parts) as p: vs=p.map(chk.nano,[f"{W}/{j}" for j in range(parts)])
     from collections import Counter
     print(Counter(v for d in vs for v in d.values()))
