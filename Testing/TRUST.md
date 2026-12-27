@@ -156,6 +156,14 @@ Lean's meaning of the three notations is NOT proven (Lean's macros are not model
 and checked by 42 probes in `widen_probe.py` and 24 in `layout_probe.py` against real Lean. A text without these
 tokens passes `pipe` unchanged (`DsSpec.ds_id`, `noPipe_tokL`).
 
+**Definition forms (keep_round1_fefun, Testing/notes/FE_FUN.md):** the trusted specs gained the tokens `↦` (71), `fun` (72)
+and `λ` (73) in `LexSpec.opTable` / `kwTable`, and `FunSpec.fnDs` inside `DsSpec.ds` (Nano/Lexer/FunSpec.lean, the first
+step after the scope frame). `fn` rewrites a def `: A → B → R := fun a b => e`, or with equations, to named parameters (and
+a `match` on them). `chk` rejects a pattern that repeats a name or uses a core constructor (`none`, `true`, …) as a name;
+nano accepted those before, Lean rejects them. That the rewrite is Lean's meaning is NOT proven here: main_checks' `terms`
+step compares nano's term with Lean's def by def, and `fun_probe.py` / `feat_fuzz.py` (feature `fun`) compare verdict and
+output. A text without these tokens, equations and pattern names passes unchanged (`DsSpec.ds_id`, `SrcFacts.noFun`).
+
 **Keywords (keep_round1_lexkw, Testing/notes/LEX_KEYWORDS.md):** `step`'s identifier rule rejects `KwRes.reserved`
 (Nano/Lexer/KwRes.lean, trusted, 167 Lean keywords probed against Lean, and `'`-initial words), `ds0` rejects an output
 that still holds a `match` or `with` identifier (`noMatch`), and `holes` (the last step of `ds`, after the fuel-loop wildcards `dsW`) gives a `_` in binder position
