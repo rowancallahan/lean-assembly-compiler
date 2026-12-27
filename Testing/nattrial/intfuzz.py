@@ -20,6 +20,7 @@ class G(F.G):
     def nat(s, d, vs):
         r = s.r
         if d <= 0 or r.random() < .12: return ('v', r.choice(vs)) if r.random() < .75 else ('lit', s.lit())
+        if r.random() < .15: return s.shape(d, vs)
         k = r.random()
         if k < .57: return (r.choice(['+', '+', '*', '*', '-', '-', '/', '/', '%', '%']), s.nat(d - 1, vs), s.nat(d - 1, vs))
         if k < .64: return ('neg', s.nat(d - 1, vs))
@@ -81,6 +82,6 @@ def program(seed):
         env = {'u': pick(b(0), b(1)), 'w': pick(b(2), b(3)), 'z': pick(b(4), b(5))}; x = E()
         vs = [x.ev(e, env) for e in es]
         return bytes(c for v in vs for c in bytes([v < 0]) + (abs(v) % B).to_bytes(8, 'little')), x.must, x.may
-    ins = [bytes(r.randrange(256) if r.random() < .85 else r.randrange(3) for _ in range(6)) for _ in range(12)]
+    ins = [bytes(r.randrange(256) if r.random() < .85 else r.randrange(3) for _ in range(6)) for _ in range(F.INPUTS)]
     return ''.join(t), want, ins
 if __name__ == '__main__': F.main(program)

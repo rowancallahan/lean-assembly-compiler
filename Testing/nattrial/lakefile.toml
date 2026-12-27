@@ -16,8 +16,8 @@ roots = ["terms_lemmas"]
 [[lean_lib]]
 name = "Trial"
 srcDir = "../trialexport"
-roots = ["Companion", "ProofLemmas", "ProofGen"]
+roots = ["Companion", "ProofLemmas", "TextFast", "TextCheck", "ProofGen"]
 
 [[lean_lib]]
 name = "NatTrial"
-roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas", "NatProg", "NatProgProof", "NatGen"]
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas", "NatProg", "NatProgProof", "NatProgConverse", "NatGen"]

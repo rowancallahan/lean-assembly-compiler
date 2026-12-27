@@ -13,7 +13,7 @@ def one(p):
     name, src = p; src = '\n'.join(l for l in src.split('\n') if not l.startswith('import '))
     with tempfile.TemporaryDirectory() as d:
         open(d + '/t.lean', 'w').write(f'import NatGen\nnamespace NanoUser\n{src}\n\nend NanoUser\nnamespace NanoUser\nnat_prove "{d}/t"\n')
-        env = dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT_LIMIT='0')
+        env = dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT='skip')
         r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', '-o', 't.olean', 't.lean'], capture_output=True, text=True, env=env, cwd=d)
         k = re.search(r'nat_prove ok: [^;]*; m = ([^;]*);', r.stdout)
         if not k: return name, 'FAILED ' + (re.search(r'error[^\n]*(\n[^\n]*)?', r.stdout) or [r.stdout[:300] + r.stderr[:300]])[0][:400]

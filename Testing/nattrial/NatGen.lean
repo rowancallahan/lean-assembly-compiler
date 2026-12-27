@@ -6,6 +6,7 @@ What differs from ProofGen:
 * any recursive def gets a counter as a new first parameter (2^64 - 1 at the first call; at 0: the stop), so that any recursion Lean accepts works;
 * only the mode `gen`. -/
 import IntLemmas
+import TextCheck
 import Nano.Expr.DecSpec
 import Lean
 open Lean Meta Elab
@@ -1206,9 +1207,6 @@ def addThm (n : Name) (type value : Expr) : MetaM Unit := do
   try withTheReader Core.Context (fun c => { c with maxRecDepth := 1000000 }) <| withOptions (fun o => maxRecDepth.set (o.setBool `Elab.async false) 1000000) <| addDecl (.thmDecl { name := n, levelParams := [], type, value }) (forceExpose := true)
   catch e => throwError "nat_prove: the kernel refuses the proof `{n}` (a bug of the tool): {e.toMessageData}"
 
-/-- above this many bytes the kernel does not run `emitXs`; `emitXs src = .ok table` is then a hypothesis of the theorem -/
-def textLimit : Nat := 800
-
 /-- the defs of a text whose numerals nano's front end refuses (`NumSpec`) -/
 def badDefs (t : String) : List String :=
   match (((ExprSpec.lexN t.toUTF8.toList).bind DsSpec.ds).bind ParSpec.tokens).bind fun toks => ParSpec.pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with
@@ -1218,7 +1216,7 @@ def badDefs (t : String) : List String :=
 def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
   let ns ← getCurrNamespace
   let t0 ← IO.monoMsNow
-  Elab.Command.liftTermElabM do
+  Elab.Command.liftTermElabM <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do   -- nprove.sh has the time limit
     let env ← getEnv
     let mine := env.constants.map₂.toList.filterMap fun (n, ci) =>
       let u := (privateToUserName? n).getD n
@@ -1304,18 +1302,17 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     addThm (nn ++ `computes) evM.1 evM.2
     let t2 ← IO.monoMsNow
     let srcN := nn ++ `src
-    addDef srcN L8 (listE (mkConst ``UInt8) (bytes.map toExpr))
+    TextCheck.addSrc nn bytes
     let srcE := mkConst srcN; let tabE := mkConst (tableN rd)
     let concl := mkApp2 (mkConst ``And) (mkApp2 (mkConst ``Trial.CodeComputes) srcE mE) (mkApp2 (mkConst ``NatTrial.RightOrStops) srcE mE)
-    -- NANO_TEXT_LIMIT (bytes) overrides the limit; the fuzzer sets 0 (the hypothesis stays in the statement)
-    let lim := ((← IO.getEnv "NANO_TEXT_LIMIT").bind (·.toNat?)).getD textLimit
-    let small := bytes.length ≤ lim
     let errT := mkConst ``String
     let readT ← mkEq (mkApp (mkConst ``ExprSpec.emitXs) srcE)
       (mkApp3 (mkConst ``Except.ok [0, 0]) errT (mkApp (mkConst ``List [0]) row) tabE)
     let fin (h : Expr) := mkAppN (mkConst ``NatTrial.both) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
-    if small then
-      let h := mkApp3 (mkConst ``Trial.reads_ok) srcE tabE (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+    -- NANO_TEXT=skip (the fuzzers): the check of the text is left as a hypothesis, which stays in the statement
+    let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else TextCheck.check nn bytes tabE addThm
+    let small := reads.isSome
+    if let some h := reads then
       addThm (nn ++ `reads) readT h
       addThm (nn ++ `correct) concl (fin (mkConst (nn ++ `reads)))
     else

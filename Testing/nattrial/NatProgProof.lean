@@ -60,8 +60,10 @@ theorem ev_m (x : List UInt8) : PEv P [.l x] mainX (.l (NatProg.m x)) := by
   · rw [ite_eq_left (of_decide_eq_true hq)]; exact conv (nadd H rfl (two (litN (by decide)) (litN (by decide)))) (eN_w (by decide)).symm
   · rw [ite_eq_right (of_decide_eq_false hq)]; exact conv (nadd H rfl (two (litN (by decide)) (litN (by decide)))) (eN_w (by decide)).symm
 
-/-- **for the hand-made program**: the right answer or a visible stop. That nano's front end reads the text as this table is a hypothesis here, checked by running `emitXs` -/
-theorem correct (h : emitXs N.src = .ok N.table) : (Trial.CodeComputes N.src NatProg.m) ∧ (RightOrStops N.src NatProg.m) :=
-  ⟨codeComputes ev_m h, rightOrStops ev_m h⟩
+nano_reads N "NatProg.nano"
+
+/-- **for the hand-made program**: the right answer or a visible stop. No hypothesis about the text is left -/
+theorem correct : (Trial.CodeComputes N.src NatProg.m) ∧ (RightOrStops N.src NatProg.m) :=
+  ⟨codeComputes ev_m N.reads, rightOrStops ev_m N.reads⟩
 end NatProgProof
 #print axioms NatProgProof.correct
