@@ -5,6 +5,45 @@
 Running list, started 2026-12-05 from green `keep_round1_final-green` @ 0d0a153; refreshed 2026-12-10 against green @ afd07e0a (x86-64 target, operator table, structure cleanups, basic heap freeing). Sources named below that are not on green (BOOK_SURVEY*, NANO_NARROWER, MEMORY_DESIGN, `Testing/nano/narrow/`) live on branches: see the "Branch-only work" table in ARCHIVE.md. Probes (book programs, lean-align kernels) are evidence only; we are not porting them.
 Counts are heuristic (regex scans, one-feature probes) and the sources use different units; every number says which. **Guess** = my estimate, not measured.
 
+## Refresh 2026-12-27 (wave1 @ b7e519d8); the older tables below keep their old counts
+Programs nano rejects and Lean accepts, each with ALL its blockers: `Testing/blockers/blockers.csv` (390 lines; README there to rerun).
+* **book** 319: functions of *Functional Programming in Lean* @ 0abeea5, as BOOK_SURVEY3 (359) minus 12 whose file and 27 whose def did not
+  elaborate alone, and 1 with no blocker left. Blockers are read from Lean's elaborated terms; 10 random rows checked by hand. The missing `m` is not counted.
+* **small** 71: 64 one-feature probes and 7 kernels in natural spelling, blockers assigned by hand. Probes are spellings, not programs people wrote.
+* The trial's "124 real programs" are not a separate set: they are the probes and natural kernels nano rejected on c20cb515 (33 of the 124 are not valid Lean).
+
+"Only blocker" = nothing else is missing once structures, enums, `Option` / `do`, written types and named operators exist (counted as done; so are `Bool`, `Except`, `Sum`). Those five alone free 11 of the 71 small programs.
+
+| feature | need it (book + small) | only blocker | | feature | need it | only blocker |
+|---|--:|--:|---|---|--:|--:|
+| polymorphism | 182 + 1 | 13 | | type classes (own classes, instance arguments) | 41 + 1 | 1 |
+| `List` of other things than input bytes | 146 + 1 | 0 | | generic monads (`m α`) | 26 | 0 |
+| `Nat` as a value | 138 + 2 | 29 | | fuel-loop spellings, fuel expressions | 0 + 22 | 22 |
+| function values (arguments, fields) | 80 + 1 | 0 | | `Array` | 16 + 2 | 1 |
+| recursive types | 62 | 9 | | `termination_by`, `partial` | 12 + 2 | 2 |
+| `String` / `Char` | 54 + 1 | 4 | | `Float` | 11 | 8 |
+| dependent types, proofs as arguments | 51 | 1 | | the number rule (strictness) | 0 + 4 | 4 |
+| `Int` | 50 + 1 | 7 | | small forms, 1 to 4 programs each | 0 + 25 | 25 |
+
+**Few book functions have one blocker: 69 of 319.** Order that frees the most each time, book programs freed so far: `Nat` 29, recursive types 44, polymorphism 66,
+`List` 113, function values 152, `String` 183.
+
+| top five | size (guess) | stage | needs the types stage? |
+|---|---|---|---|
+| 1. `Nat` as a value | L | types, numerals, then checked operations that stop above 64 bits (NAT_TRIAL.md on keep_round1_trialexport did this without a compiler change, through Lean's term) | yes |
+| 2. polymorphism | M–L | after types: one copy of the def per type used | yes |
+| 3. fuel-loop forms | S–M | desugar: `match n with`, `Nat.succ` / `.zero`, `(n + 1)`, `(n : Nat) →` (15 programs). Fuel expressions (7) are apart: they need a semantics change (row 14) | no |
+| 4. recursive types with `List` | L | types, codegen, memory (heap cells, no freeing today). `List` alone frees nothing; 102 of the 147 programs also need polymorphism | yes |
+| 5. `Int` | M | types, signed compare and division | yes |
+
+Function values are needed by more programs than `Int`, but free none alone; with polymorphism and `List` they free 39 (the step from 113 to 152).
+
+**Lost to the number rule** (valid Lean over nano's types): 4 of the 516 probes, 0 of 14 natural kernels; the adversarial sets lose more (fun_probe 21, strictgaps 172).
+Shortest per kind, in `def g (a b : UInt64) : UInt64`, `h : UInt64 → UInt64`: (A, all 4 probes) `a + (let c := b; c)`; (B) `let k := 3; let c := (match a with | 0 => b | _ => a); c + k`;
+(C) `if 7 > 1 then a else b`; (D) `let k := 3; let c := a; match c with | 0 => k | _ => b`; (E) `let k := 3; k <<< a`; (F) `let k := 1; let c := a; let d := b <<< c; d + k`;
+(G) `let c := (if a == 0 then 1 else h (b >>> 2)); c`; (H) `let v := (match a with | 0 => b | _ => a); let w := 10 - v; w`; (I) `let c := (let (p, q) := (a, 2); q); c + b`;
+(J, no numeral) `let t := (if a < b then bnew else bnew); bsize t`.
+
 ## What nano supports today
 `UInt64` scalars (`+ - * &&& ||| <<< >>> ^^^ / %`; a shift amount is any `UInt64` operand, taken mod 64 as in Lean: VAR_SHIFT.md), conditions in `if`: `== < > >= <= !=`, `&& || !`, `( )` (FEAT_COMPARE), `let x := e;`, `match` on a scalar literal (`| 0 => .. | _ => ..`), tail and non-tail self-recursion on a `Nat` fuel (G5), calls to earlier defs, `List UInt8` input and output, `Buf` (word array); prelude `rd len len' put bnew bsize bget bset bpush`; heap: a `bsize e` / `bget e i` whose buffer operand is not a variable gives its heap back (SCALAR_FREE; everything else is still a bump allocator with no freeing); entry `def m (x : List UInt8) : List UInt8`, ≤511 defs, ≤16,384 parser nodes, input ≤2^20 bytes. No user types, no `Nat`/`Bool`/`Int` outside fuel slots, no classes, no `fun`. (Sources: BOOK_SURVEY_2 probe table, NANO_NARROWER, green README, memory-design §1.) The older BOOK_SURVEY said `/ %` and non-tail fuel were rejected; BOOK_SURVEY_2 re-ran them and they are accepted.
 Back ends: RISC-V (Sail), AArch64 (DeepMind, opt-in `ARM=1` gate) and **x86-64 on Kraken: done (opt-in)**: `Main/JointCloseX86.lean` `nano_theorem_x86`, `X86=1` gate, X86_STATUS.md; the Spec file is still a proposal pending owner review (TRUST_READ.md). A feature that adds J instruction kinds or codegen forms now has THREE targets to carry (RISC-V words, rv2arm/JArm, `JX86` + `X86K` block facts); features that only change the front end, or Gen's use of existing J instructions, do not.
@@ -43,6 +82,7 @@ Category: **FE** front end only (lexer/desugar/parser + proofs, no new codegen) 
 | 25 | math library `min max pow gcd isqrt log2 mulmod powmod popcount clz` | owner request | none: nano source prepended (no import mechanism) | – | – | **on green (d2c5d0c9)** (proofs vs Lean's defs) |
 | 26 | scale limits: 2,048 defs (was 512) with 8,192 parameters in total (was 4,096), 16,384 nodes per def, input ≤2^20, frame ≤250 words | lean-align: ≈1,300 defs in part 1 alone; mapper ~600 | def cap: parser only, no SPEC change; the rest SPEC (limits) | M | – | partial: def cap raised (DEF_CAP.md); nodes, input, frame open |
 | 26a | **250 words per def**: parameters and local variables of one def together (a `UInt64` is 1 word, a pair 2, a structure one per field) | TRIAL-EXPORT: 13 of about 5,900 random programs are proved equal to Lean's `m` and accepted by every front-end stage, but get no code: they need 254 to 505 words | CG: `C.g43`, the def header check and the call / pair cases in `Nano/Codegen/Gen.lean` and `GenArm.lean`, with the proofs in `GenRef.lean` (`SlotOk`); the number 251 also stands in 23 files of `Nano/Run/`. Why 250: a slot is read with one RISC-V `ld` / `sd`, whose offset field reaches 2,047 bytes, about 255 words. A larger limit needs a second code form for far slots (address first, then load) on RISC-V, its translation on ARM and x86, and the block proofs of all three | M (E) | reusing the slot of a `let` that is no longer needed needs no new code form, but how many of these programs it would free is not measured; it changes the resolver and its proof | open, limit not raised; `Testing/trialexport/why.py TEXT` names the def and its words |
+| 27 | prefix `-a`, `~~~a`; `UInt64.add a b` (10 operators); `a.add b`; `max a b`, `min a b`; `a ^ n` | owner request (FE-UNARY) | FE | S–M | – | done on keep_round1_feunary (Testing/notes/FE_UNARY.md): one proven rewrite pass `OpSpec.ops`; `max`, `min` on one-token operands only; `a.add b` open (tried, taken out: needs a mark for "has its type now" without run-time cost, keep_round1_ascribe); `^` open (tried, stopped: the safe form rejects `2 ^ 32`) |
 | – | out of scope: dependent types (94 needers, BOOK_SURVEY3 60 rows), `Float` (6/8), `IO`/files, `Task.spawn` (replace by sequential) | | | | | not planned |
 
 ## Ranking (by programs freed; guesses where noted)

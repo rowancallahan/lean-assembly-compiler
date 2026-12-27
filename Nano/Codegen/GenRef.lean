@@ -7,6 +7,7 @@ import Nano.Run.ExprExact
 import Nano.Codegen.Fixup
 import Nano.Run.CallExact
 import Nano.Base.CmpTab
+import Nano.Base.PushW
 namespace GenRef
 open C CallProbe
 
@@ -116,7 +117,6 @@ def PI (F : Buf → Buf) : Prop := ∀ o : Buf, F o = o ++ em F o.length
 theorem pi_bpush (v : UInt64) : PI (fun o => bpush o v) := by intro o; simp [em, bpush]
 theorem pi_g21 : PI g21 := by intro o; simp [em, g21, bpush, bsize]
 theorem pi_g22 (d) : PI (fun o => g22 o d) := by intro o; simp [em, g22, bpush, bsize]
-theorem pi_g23 (d v) : PI (fun o => g23 o d v) := by intro o; unfold g23; split <;> simp [em, bpush]
 theorem pi_g31 (p) : PI (fun o => g31 o p) := by
   intro o; unfold g31; by_cases h9 : p = 9 <;> simp [h9, em, bpush]
 theorem g31_len (o : Buf) (p : UInt64) : (g31 o p).length ≤ o.length + 8 := by
@@ -127,6 +127,14 @@ theorem pi_comp {F G : Buf → Buf} (hF : PI F) (hG : PI G) : PI (fun o => G (F 
   have e3 := hF (List.replicate o.length 0); have e4 := hG (F (List.replicate o.length 0))
   simp only [em] at *
   rw [e2, e1, e4, e3]; simp [List.append_assoc]
+theorem pi_id : PI (fun o => o) := by intro o; simp [em]
+theorem pi_g73 (d v : UInt64) : ∀ (n : Nat) (b : UInt64), PI (fun o => g73 n o d v b)
+  | 0, b => pi_id
+  | n + 1, b => by
+    simp only [g73]; split
+    · exact pi_id
+    · exact pi_comp (pi_comp (pi_bpush _) (pi_bpush _)) (pi_g73 d v n _)
+theorem pi_g23 (d v) : PI (fun o => g23 o d v) := pi_comp (pi_bpush _) (pi_g73 d v 5 _)
 theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   intro o
   by_cases h1 : p = 1; · subst h1; simp [em, g32, g22, bpush, bsize]
@@ -222,8 +230,8 @@ theorem stk_set {k : Buf} {L : List Item} (hs : Stk k L) (j : Nat) (e : Item) (h
 
 `CG K d i h c i' E`: the node at AST word i, visited in value mode with d items below its visit item, emits the words c
 starting at code word h, ends at AST word i', and records the exit placeholders E (absolute word indices, in f order).
-`CT K hd …`: the same in tail mode (a loop arm; hd = the loop head).  `CGs K d i h n …`: n consecutive value nodes
-(PAIR / CALL / PRIM operands), the first visited at depth d + n − 1.  Jumps are final (patched) words; exit
+`CT K hd …`: the same in tail mode (a loop arm; hd = the loop head).  `CGs K d i h n …`: n consecutive value nodes,
+the first visited at depth d + n − 1; `CGo K d i h n …`: the n operands of a PAIR / CALL / PRIM.  Jumps are final (patched) words; exit
 placeholders stay 0 until ENDDEF. -/
 
 /-- Gen's per-def constants: the AST, npw, nslots, κ, the def-start table -/
@@ -292,6 +300,36 @@ def leafC (K : Cx) (i : Nat) (z : UInt64) (o : Buf) : Buf :=
   let o1 := (if tg K.X i == 1 then g23 o 6 (tg K.X (i + 1)) else bpush o (g11 6 8 (g24 K.p (tg K.X (i + 1)))));
   let o2 := bpush o1 (g11 5 31 0);
   if z == 16 then bpush o2 (g10 31 31 8) else o2
+/-! ### a group: the leaves at the front of an operand list, pushed with one room check (Gen's g78) -/
+open PushW
+
+instance (K : Cx) (s w : UInt64) : Decidable (SlotOk K s w) := by unfold SlotOk; infer_instance
+/-- the words that the operand at word i pushes if it is a leaf (Gen's g74 is this list's length), else [] -/
+def leafW (K : Cx) (i : Nat) : List PW :=
+  if tg K.X i = 1 then [.c (tg K.X (i + 1))]
+  else if tg K.X i = 2 ∧ SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2)) then slotsW (tg K.X (i + 1)).toNat (tg K.X (i + 2)).toNat else []
+/-- Gen's g75: the group's words, the cursor behind it, the operands left; n operands from word i on, room for b words -/
+def lead (K : Cx) : Nat → Nat → Nat → List PW × (Nat × Nat)
+  | 0, _, i => ([], (i, 0))
+  | n + 1, b, i =>
+    if leafW K i ≠ [] ∧ (leafW K i).length ≤ b then
+      let r := lead K n (b - (leafW K i).length) (i + 1 + (tg K.X i).toNat); (leafW K i ++ r.1, r.2)
+    else ([], (i, n + 1))
+/-- one word to t0 -/
+def pwB (p : UInt64) : PW → Buf → Buf
+  | .c v, o => g23 o 5 v
+  | .s k, o => bpush o (g11 5 8 (g24 p k.toUInt64))
+/-- the words ws stored downwards, the last one at offset 8 t -/
+def grpB (p : UInt64) (t : Nat) : List PW → Buf → Buf
+  | [], o => o
+  | w :: ws, o => grpB p t ws (bpush (pwB p w o) (g12 5 31 (8 * (ws.length + t)).toUInt64))
+/-- a group's code: the room check, then the stores -/
+def grpE (p : UInt64) (ws : List PW) (o : Buf) : Buf :=
+  if ws = [] then o else
+  grpB p 0 ws (bpush (bpush (bpush o (g10 31 31 (g_0 - (8 * ws.length).toUInt64))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+/-- the group code of the n operands at word i, at code word h -/
+def ldC (K : Cx) (i n h : Nat) : List UInt64 := em (grpE K.p (lead K n cap i).1) h
+
 /-- A2': the second operand of the signed IF, as `leafC` of a one-word local with z = 16 -/
 def sB (p s : UInt64) (o : Buf) : Buf := bpush (bpush (bpush o (g11 6 8 (g24 p s))) (g11 5 31 0)) (g10 31 31 8)
 
@@ -330,13 +368,13 @@ inductive CG (K : Cx) : Nat → Nat → Nat → List UInt64 → Nat → List Nat
       CG K d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length)).length) cb i2 Eb →
       CG K d i h (cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length) ++ cb) i2 (Ev ++ Eb)
   | pair {d i h c i' E} : tg K.X i = 6 → tg K.X (i + 1) < 251 →
-      CGs K d (i + 2) h (tg K.X (i + 1)).toNat c i' E → CG K d i h c i' E
+      CGo K d (i + 2) h (tg K.X (i + 1)).toNat c i' E → CG K d i h c i' E
   | call {d i h c i' E} : tg K.X i = 8 → tg K.X (i + 2) < 251 → tg K.X (i + 1) < bsize K.T →
-      CGs K (d + 1) (i + 3) h (tg K.X (i + 2)).toNat c i' E →
+      CGo K (d + 1) (i + 3) h (tg K.X (i + 2)).toNat c i' E →
       g14 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1))) = 1 →
       CG K d i h (c ++ [g13 1 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1)))]) i' E
   | prim {d i h c i' E} : tg K.X i = 9 → tg K.X (i + 1) - 1 < 9 →
-      CGs K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat c i' E →
+      CGo K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat c i' E →
       CG K d i h (rpre (rf K.X i) h ++ c ++
         em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (h + (rpre (rf K.X i) h).length + c.length)) i' E
   | loop {i h cz cs i1 i2 Ez Es} : tg K.X i = 10 →
@@ -388,6 +426,10 @@ inductive CGs (K : Cx) : Nat → Nat → Nat → Nat → List UInt64 → Nat →
   | nil {d i h} : CGs K d i h 0 [] i []
   | cons {d i h n c cs i1 i2 E Es} : CG K (d + n) i h c i1 E → CGs K d i1 (h + c.length) n cs i2 Es →
       CGs K d i h (n + 1) (c ++ cs) i2 (E ++ Es)
+/-- the n operands of a PAIR / CALL / PRIM: the leaves at the front as one group, then a visit of each other one -/
+inductive CGo (K : Cx) : Nat → Nat → Nat → Nat → List UInt64 → Nat → List Nat → Prop
+  | mk {d i h n c i' E} : CGs K d (lead K n cap i).2.1 (h + (ldC K i n h).length) (lead K n cap i).2.2 c i' E →
+      CGo K d i h n (ldC K i n h ++ c) i' E
 end
 
 
@@ -534,8 +576,17 @@ theorem pi_const (v : UInt64) : PI (fun o => g21 (g23 o 5 v)) := pi_comp (pi_g23
 theorem em_le (F : Buf → Buf) (h c : Nat) (hF : ∀ o : Buf, (F o).length ≤ o.length + c) : (em F h).length ≤ c := by
   have := hF (List.replicate h 0); simp [em] at *; omega
 
+theorem g73_len (d v : UInt64) : ∀ (n : Nat) (b : UInt64) (o : Buf), (g73 n o d v b).length ≤ o.length + 2 * n
+  | 0, b, o => by simp [g73]
+  | n + 1, b, o => by
+    simp only [g73]; split
+    · omega
+    · have := g73_len d v n (b - 11) (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047)))
+      simp only [bpush, List.length_append, List.length_singleton] at this ⊢; omega
 theorem g23_len (o : Buf) (d v : UInt64) : (g23 o d v).length ≤ o.length + 17 := by
-  unfold g23; split <;> simp [bpush]
+  have := g73_len d v 5 (g79 v) (bpush o (g10 d 0 (v >>> g79 v)))
+  simp only [bpush, List.length_append, List.length_singleton] at this
+  unfold g23; simp only [bpush]; omega
 
 theorem g21_len (o : Buf) : (g21 o).length = o.length + 4 := by simp [g21, bpush]
 
@@ -788,9 +839,14 @@ theorem pi_g30 (z : UInt64) : PI (fun o => g30 o z) := by intro o; simp [em, g30
 theorem g30_len (o : Buf) (z : UInt64) : (g30 o z).length = o.length + 3 := by simp [g30, bpush]
 theorem sB_eq (p s : UInt64) (o : Buf) : sB p s o = o ++ em (sB p s) o.length := by simp [em, sB, bpush]
 theorem pi_leafC (K : Cx) (i : Nat) (z : UInt64) : PI (leafC K i z) := by
-  intro o; unfold leafC
-  by_cases h1 : (tg K.X i == 1) = true <;> by_cases h2 : (z == 16) = true <;>
-    simp only [h1, h2, Bool.false_eq_true, ite_true, ite_false, g23] <;> (try split) <;> simp [em, bpush]
+  have a : PI (fun o => if tg K.X i == 1 then g23 o 6 (tg K.X (i + 1)) else bpush o (g11 6 8 (g24 K.p (tg K.X (i + 1))))) := by
+    split
+    · exact pi_g23 _ _
+    · exact pi_bpush _
+  have b := pi_comp a (pi_bpush (g11 5 31 0))
+  unfold leafC; dsimp only; split
+  · exact pi_comp b (pi_bpush _)
+  · exact b
 theorem leafC_len (K : Cx) (i : Nat) (z : UInt64) (o : Buf) : (leafC K i z o).length ≤ o.length + 19 := by
   have := g23_len o 6 (tg K.X (i + 1))
   unfold leafC
@@ -1748,7 +1804,7 @@ theorem v_sif {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j
 
 theorem g36_pair (x r o k : Buf) (hc : bget x (bget r 0) = 6) :
     g36 x r o k 0 = (if bget x (bget r 0 + 1) < 251 then
-      (g15 (g15 r 0 (bget r 0 + 2)) 6 (bget r 6 + bget x (bget r 0 + 1)), (o, g27 256 k (bget r 6) (bget x (bget r 0 + 1))))
+      g78 x (g15 r 0 (bget r 0 + 2)) o k (bget r 6) (bget x (bget r 0 + 1))
       else (g16 r, (o, k))) := by
   unfold g36
   extract_lets i n c0 c z b a
@@ -1759,8 +1815,7 @@ theorem g36_pair (x r o k : Buf) (hc : bget x (bget r 0) = 6) :
 
 theorem g36_call (x r o k : Buf) (hc : bget x (bget r 0) = 8) :
     g36 x r o k 0 = (if bget x (bget r 0 + 2) < 251 then
-      (g15 (g15 r 0 (bget r 0 + 3)) 6 (bget r 6 + 1 + bget x (bget r 0 + 2)),
-        (o, g27 256 (g18 k (bget r 6) 7 (bget x (bget r 0 + 1)) 0) (bget r 6 + 1) (bget x (bget r 0 + 2))))
+      g78 x (g15 r 0 (bget r 0 + 3)) o (g18 k (bget r 6) 7 (bget x (bget r 0 + 1)) 0) (bget r 6 + 1) (bget x (bget r 0 + 2))
       else (g16 r, (o, k))) := by
   unfold g36
   extract_lets i n c0 c z b a
@@ -1770,10 +1825,8 @@ theorem g36_call (x r o k : Buf) (hc : bget x (bget r 0) = 8) :
     ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_left (by simp [hc])]
 
 theorem g36_prim (x r o k : Buf) (hc : bget x (bget r 0) = 9) (hb : bget x (bget r 0 + 1) - 1 < 9) :
-    g36 x r o k 0 = (g15 (g15 r 0 (bget r 0 + 2)) 6 (bget r 6 + 1 + g33 (bget x (bget r 0 + 1))),
-        ((if g59 x (bget r 0) == 1 then g22 o 30 else o),
-          g27 256 (g18 k (bget r 6) 8 (bget x (bget r 0 + 1)) (g59 x (bget r 0))) (bget r 6 + 1)
-            (g33 (bget x (bget r 0 + 1))))) := by
+    g36 x r o k 0 = g78 x (g15 r 0 (bget r 0 + 2)) (if g59 x (bget r 0) == 1 then g22 o 30 else o)
+        (g18 k (bget r 6) 8 (bget x (bget r 0 + 1)) (g59 x (bget r 0))) (bget r 6 + 1) (g33 (bget x (bget r 0 + 1))) := by
   unfold g36
   extract_lets i n c0 c z b a
   have hc : c = 8 := by simp [c, c0, i, hc]
@@ -1875,6 +1928,254 @@ theorem seq {K i0} (hV : ∀ j, i0 ≤ j → VS K j) : ∀ (n i : Nat) (s : GS) 
 theorem u_small (q : UInt64) (h : q < 251) : q.toNat < 251 ∧ q.toNat.toUInt64 = q := by
   refine ⟨UInt64.lt_iff_toNat_lt.mp h, by simp [Nat.toUInt64]⟩
 
+/-! ## the operands' leading leaves (g74 … g78) -/
+
+theorem u8n (n : Nat) (h : n < 2 ^ 32) : ((n.toUInt64 <<< 3 : UInt64) = (8 * n).toUInt64) := by
+  apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+theorem usub (a b : Nat) (h : b ≤ a) (_ : a < 2 ^ 63) : a.toUInt64 - b.toUInt64 = (a - b).toUInt64 := by
+  apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub]; omega
+theorem u0 (n : Nat) (_ : n < 2 ^ 63) : (n.toUInt64 == 0) = decide (n = 0) := by
+  by_cases e : n = 0
+  · subst e; rfl
+  · have : n.toUInt64 ≠ 0 := fun q => e (by have := congrArg UInt64.toNat q; simp [Nat.toUInt64] at this; omega)
+    simp [this, e]
+
+theorem slotB (K : Cx) {s w : UInt64} (h : SlotOk K s w) : 1 ≤ w.toNat ∧ s.toNat < 251 ∧ w.toNat < 251 := by
+  obtain ⟨h1, h2, h3, -⟩ := h
+  have a1 : w.toNat ≠ 0 := fun q => h1 (UInt64.toNat.inj q)
+  exact ⟨by omega, UInt64.lt_iff_toNat_lt.mp h2, UInt64.lt_iff_toNat_lt.mp h3⟩
+
+/-- a leaf is a constant or a LOCAL: its AST length is 1 + its tag -/
+theorem leafW_tag {K : Cx} {i : Nat} (h : leafW K i ≠ []) : (tg K.X i = 1 ∧ leafW K i = [.c (tg K.X (i + 1))]) ∨
+    (tg K.X i = 2 ∧ SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2)) ∧ leafW K i = slotsW (tg K.X (i + 1)).toNat (tg K.X (i + 2)).toNat) := by
+  unfold leafW at h ⊢
+  by_cases h1 : tg K.X i = 1
+  · exact .inl ⟨h1, by simp [h1]⟩
+  · by_cases h2 : tg K.X i = 2 ∧ SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2))
+    · exact .inr ⟨h2.1, h2.2, by rw [ite_eq_right h1, ite_eq_left h2]⟩
+    · simp [h1, h2] at h
+
+theorem g74_eq {K : Cx} (r : Buf) (i : Nat) (hi : i + 2 < 2 ^ 64) (h7 : bget r 7 = K.ns) :
+    g74 K.X r i.toUInt64 = (leafW K i).length.toUInt64 := by
+  have e0 := tg_u K.X i (by omega)
+  have e1 : bget K.X (i.toUInt64 + 1) = tg K.X (i + 1) := tg_u1 _ i 1 (by omega)
+  have e2 : bget K.X (i.toUInt64 + 2) = tg K.X (i + 2) := tg_u1 _ i 2 (by omega)
+  unfold g74 leafW; simp only [e0, e1, e2, g43_ok _ _ _ _ h7]
+  by_cases h1 : tg K.X i = 1
+  · simp [h1]
+  by_cases h2 : tg K.X i = 2
+  · by_cases h3 : SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2))
+    · have h3' := h3; unfold SlotOk at h3'; simp [h2, h3, h3', Nat.toUInt64]
+    · have h3' := h3; unfold SlotOk at h3'; rw [ite_eq_right h3']; simp [h2, h3]
+  · simp [h1, h2]
+
+theorem leafW_len {K : Cx} (i : Nat) : (leafW K i).length < 251 := by
+  by_cases h : leafW K i = []
+  · simp [h]
+  rcases leafW_tag h with ⟨_, e⟩ | ⟨_, hs, e⟩
+  · simp [e]
+  · have := slotB K hs; rw [e, slotsW_len]; omega
+
+/-- where the group ends: behind the leaves, inside the AST, at most n operands left -/
+theorem lead_b {K : Cx} : ∀ (n b i : Nat), (lead K n b i).1.length ≤ b ∧ i ≤ (lead K n b i).2.1 ∧
+    (i ≤ K.X.length + 3 → (lead K n b i).2.1 ≤ K.X.length + 3) ∧ (lead K n b i).2.2 ≤ n
+  | 0, b, i => by simp [lead]
+  | n + 1, b, i => by
+    unfold lead
+    by_cases h : leafW K i ≠ [] ∧ (leafW K i).length ≤ b
+    · rw [ite_eq_left h]
+      obtain ⟨a1, a2, a3, a4⟩ := lead_b (K := K) n (b - (leafW K i).length) (i + 1 + (tg K.X i).toNat)
+      have hi : i < K.X.length := tg_lt K.X i (by rcases leafW_tag h.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e] <;> decide)
+      have ht : (tg K.X i).toNat ≤ 2 := by rcases leafW_tag h.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e] <;> decide
+      simp only [List.length_append]
+      exact ⟨by omega, by omega, fun _ => a3 (by omega), by omega⟩
+    · rw [ite_eq_right h]; simp
+
+theorem g75_eq {K : Cx} (hX : K.X.length < 2 ^ 31) (r : Buf) (h7 : bget r 7 = K.ns) :
+    ∀ (F n b i : Nat), n < F → n < 251 → b ≤ 240 → i ≤ K.X.length + 3 → g75 F K.X r i.toUInt64 n.toUInt64 b.toUInt64 =
+      ((b - (lead K n b i).1.length).toUInt64, ((lead K n b i).2.1.toUInt64, (lead K n b i).2.2.toUInt64))
+  | 0, n, b, i, h, _, _, _ => absurd h (by omega)
+  | F + 1, 0, b, i, _, _, _, _ => by simp [g75, lead]
+  | F + 1, n + 1, b, i, hF, hn, hb, hi => by
+    have hne : ((n + 1).toUInt64 == 0) = false := by rw [u0 _ (by omega)]; simp
+    have hl := leafW_len (K := K) i
+    have hc : ((leafW K i).length.toUInt64 - 1 < b.toUInt64) ↔ (leafW K i ≠ [] ∧ (leafW K i).length ≤ b) := by
+      rw [UInt64.lt_iff_toNat_lt, ← List.length_pos_iff]
+      simp [Nat.toUInt64, UInt64.toNat_sub]; omega
+    unfold g75 lead
+    rw [hne, g74_eq r i (by omega) h7]
+    simp only [Bool.false_eq_true, ite_false]
+    by_cases h : leafW K i ≠ [] ∧ (leafW K i).length ≤ b
+    · rw [ite_eq_left (hc.2 h), ite_eq_left h, tg_u _ _ (by omega)]
+      have ht : (tg K.X i).toNat ≤ 2 := by rcases leafW_tag h.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e] <;> decide
+      have hiX : i < K.X.length := tg_lt K.X i (by rcases leafW_tag h.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e] <;> decide)
+      have e1 : i.toUInt64 + 1 + tg K.X i = (i + 1 + (tg K.X i).toNat).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
+      have e2 : (n + 1).toUInt64 - 1 = n.toUInt64 := usub (n + 1) 1 (by omega) (by omega)
+      rw [e1, e2, usub _ _ h.2 (by omega), g75_eq hX r h7 F n _ _ (by omega) (by omega) (by omega) (by omega)]
+      simp only [List.length_append]
+      rw [Nat.sub_sub]
+    · rw [ite_eq_right (fun q => h (hc.1 q)), ite_eq_right h]; simp
+
+theorem grpB_app (p : UInt64) (t : Nat) : ∀ (a b : List PW) (o : Buf), grpB p t (a ++ b) o = grpB p t b (grpB p (b.length + t) a o)
+  | [], b, o => rfl
+  | w :: a, b, o => by simp only [List.cons_append, grpB, grpB_app p t a b, List.length_append, Nat.add_assoc]
+
+theorem g76_eq (p : UInt64) (t : Nat) (ht : t < 1000) : ∀ (n w s : Nat) (o : Buf), w ≤ n → s + w < 600 →
+    g76 n p s.toUInt64 w.toUInt64 (8 * (w + t)).toUInt64 o = grpB p t (slotsW s w) o
+  | 0, w, s, o, h, _ => by have : w = 0 := by omega
+                           subst this; simp [g76, slotsW, grpB]
+  | n + 1, 0, s, o, _, _ => by simp [g76, slotsW, grpB]
+  | n + 1, w + 1, s, o, h, hs => by
+    have hne : ((w + 1).toUInt64 == 0) = false := by rw [u0 _ (by omega)]; simp
+    have e1 : s.toUInt64 + 1 = (s + 1).toUInt64 := by simp
+    have e2 : (w + 1).toUInt64 - 1 = w.toUInt64 := usub (w + 1) 1 (by omega) (by omega)
+    have e3 : (8 * (w + 1 + t)).toUInt64 - 8 = (8 * (w + t)).toUInt64 := by
+      rw [show 8 * (w + t) = 8 * (w + 1 + t) - 8 by omega]; exact usub (8 * (w + 1 + t)) 8 (by omega) (by omega)
+    simp only [g76, hne, Bool.false_eq_true, ite_false, slotsW, grpB, slotsW_len, pwB]
+    rw [e1, e2, e3, g76_eq p t ht n w (s + 1) _ (by omega) (by omega)]
+
+theorem g77_eq {K : Cx} (hX : K.X.length < 2 ^ 31) : ∀ (F n b i : Nat) (o : Buf), n < F → b ≤ 240 →
+    i ≤ K.X.length + 3 →
+    g77 F K.X K.p i.toUInt64 (8 * (lead K n b i).1.length).toUInt64 o = grpB K.p 0 (lead K n b i).1 o
+  | 0, n, b, i, o, h, _, _ => absurd h (by omega)
+  | F + 1, 0, b, i, o, _, _, _ => by simp [g77, lead, grpB]
+  | F + 1, n + 1, b, i, o, hF, hb, hi => by
+    unfold lead
+    by_cases h : leafW K i ≠ [] ∧ (leafW K i).length ≤ b
+    rotate_left
+    · rw [ite_eq_right h]; simp [g77, grpB]
+    rw [ite_eq_left h]
+    have hiX : i < K.X.length := tg_lt K.X i (by rcases leafW_tag h.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e] <;> decide)
+    have hlb := (lead_b (K := K) n (b - (leafW K i).length) (i + 1 + (tg K.X i).toNat)).1
+    have hpos := List.length_pos_iff.mpr h.1
+    have hle := h.2
+    simp only [List.length_append]
+    unfold g77
+    rw [u0 _ (by omega), decide_eq_false (by omega), tg_u _ _ (by omega), show i.toUInt64 + 1 = i.toUInt64 + (1 : Nat).toUInt64 from rfl,
+      show i.toUInt64 + 2 = i.toUInt64 + (2 : Nat).toUInt64 from rfl, tg_u1 _ _ _ (by omega), tg_u1 _ _ _ (by omega)]
+    simp only [Bool.false_eq_true, ite_false]
+    rw [grpB_app]
+    rcases leafW_tag h.1 with ⟨e, ew⟩ | ⟨e, hs, ew⟩
+    · have IH := fun o => g77_eq hX F n (b - (leafW K i).length) (i + 1 + (tg K.X i).toNat) o (by omega) (by omega) (by rw [e]; simp; omega)
+      rw [ew, e] at IH hlb
+      simp only [List.length_cons, List.length_nil] at IH hlb
+      rw [ew, e]
+      simp only [List.length_cons, List.length_nil, grpB, pwB, beq_self_eq_true, ite_true]
+      have e2 : i.toUInt64 + (2 : Nat).toUInt64 = (i + 1 + (1 : UInt64).toNat).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]; ac_rfl
+      rw [e2, show (8 : UInt64) = (8 : Nat).toUInt64 from rfl, usub _ _ (by omega) (by omega), 
+        show 8 * (0 + 1 + (lead K n (b - (0 + 1)) (i + 1 + (1 : UInt64).toNat)).1.length) - 8 =
+          8 * (lead K n (b - (0 + 1)) (i + 1 + (1 : UInt64).toNat)).1.length by omega, IH]
+      simp
+    · have hsb := slotB K hs
+      have IH := fun o => g77_eq hX F n (b - (leafW K i).length) (i + 1 + (tg K.X i).toNat) o (by omega) (by omega) (by rw [e]; simp; omega)
+      have hw : (leafW K i).length = (tg K.X (i + 2)).toNat := by rw [ew, slotsW_len]
+      rw [hw] at IH hlb hle
+      rw [e] at IH hlb
+      rw [hw, e, ew, ite_eq_right (by decide)]
+      have q3 : (tg K.X (i + 2)) <<< 3 = (8 * (tg K.X (i + 2)).toNat).toUInt64 := by
+        rw [← u8n _ (by omega)]; simp [Nat.toUInt64]
+      have G := g76_eq K.p (lead K n (b - (tg K.X (i + 2)).toNat) (i + 1 + (2 : UInt64).toNat)).1.length (by omega) 256 (tg K.X (i + 2)).toNat
+        (tg K.X (i + 1)).toNat o (by omega) (by omega)
+      simp only [U64.toNat_toU] at G
+      have e2 : i.toUInt64 + 3 = (i + 1 + (2 : UInt64).toNat).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]; ac_rfl
+      rw [q3, usub _ _ (by omega) (by omega), ← Nat.mul_sub, Nat.add_sub_cancel_left, G, e2, IH]; rfl
+
+theorem pi_pwB (p : UInt64) : ∀ w, PI (pwB p w)
+  | .c v => pi_g23 5 v
+  | .s _ => pi_bpush _
+theorem pi_grpB (p : UInt64) (t : Nat) : ∀ ws, PI (grpB p t ws)
+  | [] => pi_id
+  | w :: ws => fun o => by
+    have := pi_comp (pi_comp (pi_pwB p w) (pi_bpush (g12 5 31 (8 * (ws.length + t)).toUInt64))) (pi_grpB p t ws) o
+    simpa only [grpB, em] using this
+theorem pi_grpE (p : UInt64) (ws : List PW) : PI (grpE p ws) := by
+  by_cases h : ws = []
+  · subst h; intro o; simp [grpE, em]
+  · have hh : PI (fun o => bpush (bpush (bpush o (g10 31 31 (g_0 - (8 * ws.length).toUInt64))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1)) := by
+      intro o; simp [em, bpush, bsize]
+    have := pi_comp hh (pi_grpB p 0 ws)
+    intro o; have e := this o; simp only [em, grpE, h, ite_false] at e ⊢; exact e
+theorem pwB_len (p : UInt64) (w : PW) (o : Buf) : (pwB p w o).length ≤ o.length + 17 := by
+  cases w with
+  | c v => exact g23_len o 5 v
+  | s k => simp [pwB, bpush]
+theorem grpB_len (p : UInt64) (t : Nat) : ∀ ws o, (grpB p t ws o).length ≤ o.length + 18 * ws.length
+  | [], o => by simp [grpB]
+  | w :: ws, o => by
+    have := grpB_len p t ws (bpush (pwB p w o) (g12 5 31 (8 * (ws.length + t)).toUInt64)); have := pwB_len p w o
+    simp only [grpB, List.length_cons, bpush, List.length_append, List.length_nil] at *; omega
+theorem grpE_len (p : UInt64) (ws : List PW) (o : Buf) : (grpE p ws o).length ≤ o.length + 18 * ws.length + 3 := by
+  unfold grpE; split
+  · omega
+  · refine Nat.le_trans (grpB_len _ _ _ _) ?_; simp [bpush]; omega
+
+/-- **g78**: the group's code, the cursor and the items of the operands left -/
+theorem g78_eq {K : Cx} (hX : K.X.length < 2 ^ 31) (r o k : Buf) (N : UInt64) (i n : Nat) (hn : n < 251)
+    (hi : i ≤ K.X.length + 3) (h0 : bget r 0 = i.toUInt64) (h1 : bget r 1 = K.p) (h7 : bget r 7 = K.ns) :
+    g78 K.X r o k N n.toUInt64 = (g15 (g15 r 0 (lead K n cap i).2.1.toUInt64) 6 (N + (lead K n cap i).2.2.toUInt64),
+      (grpE K.p (lead K n cap i).1 o, g27 256 k N (lead K n cap i).2.2.toUInt64)) := by
+  have hb := (lead_b (K := K) n cap i).1
+  unfold cap at hb ⊢
+  have E := g75_eq hX r h7 256 n 240 i (by omega) hn (by omega) hi
+  have hu : (240 : UInt64) = (240 : Nat).toUInt64 := rfl
+  unfold g78
+  simp only [h0, h1, hu, E]
+  have hd : ((240 : Nat).toUInt64 - (240 - (lead K n 240 i).1.length).toUInt64) <<< 3 = (8 * (lead K n 240 i).1.length).toUInt64 := by
+    rw [usub _ _ (by omega) (by omega), u8n _ (by omega)]; congr 1; omega
+  rw [hd, g77_eq hX 256 n 240 i _ (by omega) (by omega) hi, u0 _ (by omega)]
+  unfold grpE
+  by_cases h : (lead K n 240 i).1 = []
+  · simp [h, grpB]
+  · have := List.length_pos_iff.mpr h
+    rw [decide_eq_false (by omega)]
+    simp only [h, Bool.false_eq_true, ite_false]
+
+/-- the postcondition of n operands that start at i: the group's code and the visits' code are out, the items gone -/
+def OPost (K : Cx) (o : Buf) (r3 : UInt64) (L : List Item) (F : List UInt64) (i n : Nat) (s' : GS) : Prop :=
+  ∃ c i' E, CGo K L.length i o.length n c i' E ∧ Inv K s' L (F ++ E.map Nat.toUInt64) ∧ s'.o = o ++ c ∧
+    bget s'.r 0 = i'.toUInt64 ∧ (i ≤ i' ∧ i' ≤ K.X.length + 3) ∧ (2 ≤ L.length → E = [] ∧ bget s'.r 3 = r3)
+
+/-- **the operands of a PAIR / CALL / PRIM** (g78, then the visits it leaves): the visit wrote only r[0], r[6], k and o before -/
+theorem ops {K i0} (hX : K.X.length < 2 ^ 31) (hV : ∀ j, i0 ≤ j → VS K j) {s L0 F} (hI : Inv K s L0 F) (r o k : Buf)
+    (L : List Item) (i n : Nat) (hi : i0 ≤ i) (hiX : i ≤ K.X.length + 3) (hn : n < 251)
+    (hr : ∀ j : UInt64, j ≠ 0 → j ≠ 6 → bget r j = bget s.r j) (hrl : r.length = 10) (h0 : bget r 0 = i.toUInt64)
+    (hk : Stk k L) (hkl : k.length < 2 ^ 62) (ho : o.length < 2 ^ 25)
+    (hB : L.length + n + 300 * (K.X.length - i) + 300 < 2 ^ 60) :
+    Reach (match g78 s.x r o k L.length.toUInt64 n.toUInt64 with | (r2, (o2, k2)) => ⟨s.x, r2, o2, k2, s.t, s.f⟩)
+      (OPost K o (bget s.r 3) L F i n) := by
+  rw [hI.x, g78_eq hX r o k _ i n hn hiX h0 (by rw [hr 1 (by decide) (by decide), hI.r1]) (by rw [hr 7 (by decide) (by decide), hI.r7])]
+  obtain ⟨-, b2, b3, b4⟩ := lead_b (K := K) n cap i
+  have b1 := (lead_b (K := K) n cap i).1
+  have b3 := b3 hiX
+  have hL := grpE_len K.p (lead K n cap i).1 o
+  unfold cap at b1 hL
+  have e := pi_grpE K.p (lead K n cap i).1 o
+  simp only
+  by_cases hbig : 2 ^ 24 ≤ (grpE K.p (lead K n cap i).1 o).length
+  · exact Reach.toobig ⟨hbig, by simp only [cap]; omega⟩
+  obtain ⟨sk1, kl1⟩ := stk_g27 256 k L (lead K n cap i).2.2 (by omega) hk hkl (by omega)
+  have hr1 := rset2 _ hrl 0 6 (lead K n cap i).2.1.toUInt64 (L.length.toUInt64 + (lead K n cap i).2.2.toUInt64) (by decide) (by decide)
+  have hI1 := inv_mk hI (g15 (g15 r 0 (lead K n cap i).2.1.toUInt64) 6 (L.length.toUInt64 + (lead K n cap i).2.2.toUInt64))
+    _ (grpE K.p (lead K n cap i).1 o) (L ++ List.replicate (lead K n cap i).2.2 (1, 0, 0))
+    (fun j a b => by simp only [g15]; rw [hr1, ite_eq_right (Ne.symm b), ite_eq_right (Ne.symm a), hr j a b])
+    (len2 _ hrl _ _ _ _) (by simp only [g15]; rw [hr1, ite_eq_left rfl]; simp [Nat.toUInt64, UInt64.ofNat_add]) sk1 kl1
+    (by simp; omega) (by omega)
+  rw [hI.x] at hI1
+  have hra : bget (g15 (g15 r 0 (lead K n cap i).2.1.toUInt64) 6 (L.length.toUInt64 + (lead K n cap i).2.2.toUInt64)) 0 =
+      (lead K n cap i).2.1.toUInt64 := by
+    simp only [g15]; rw [hr1, ite_eq_right (by decide), ite_eq_left rfl]
+  have hr3 : bget (g15 (g15 r 0 (lead K n cap i).2.1.toUInt64) 6 (L.length.toUInt64 + (lead K n cap i).2.2.toUInt64)) 3 = bget s.r 3 := by
+    simp only [g15]; rw [hr1, ite_eq_right (by decide), ite_eq_right (by decide), hr 3 (by decide) (by decide)]
+  refine Reach.bind (seq hV _ (lead K n cap i).2.1 _ L F (by omega) (by omega) hI1 hra (by omega)) ?_
+  rintro s2 ⟨c, i2, E, hc, hI2, ho2, hr2, hi2, hd2⟩
+  refine Reach.done ⟨ldC K i n o.length ++ c, i2, E, .mk ?_, hI2, ?_, hr2, by omega, fun hd => ?_⟩
+  · have hl : (grpE K.p (lead K n cap i).1 o).length = o.length + (ldC K i n o.length).length := by
+      rw [e]; simp [ldC]
+    simp only [hl] at hc; exact hc
+  · rw [ho2]; simp only [ldC]; rw [← List.append_assoc, ← e]
+  · obtain ⟨e1, r3⟩ := hd2 hd
+    exact ⟨e1, by rw [r3]; exact hr3⟩
+
 /-- PAIR -/
 theorem v_pair {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j, i < j → VS K j) (ht : tg K.X i = 6) :
     VS K i := by
@@ -1891,24 +2192,14 @@ theorem v_pair {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   rw [ite_eq_left hq]
   obtain ⟨qn, qe⟩ := u_small _ hq
   have hLl := hI.Ll; simp at hLl
-  obtain ⟨sk1, kl1⟩ := stk_g27 256 s.k L (tg K.X (i + 1)).toNat (by omega) (stk_pop hI.stk) hI.kl (by omega)
-  rw [qe] at sk1 kl1
-  have hr1 := rset2 _ hl6 0 6 (i.toUInt64 + 2) (L.length.toUInt64 + tg K.X (i + 1)) (by decide) (by decide)
-  have hI1 := inv_mk hI (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + tg K.X (i + 1)))
-    _ s.o (L ++ List.replicate (tg K.X (i + 1)).toNat (1, 0, 0))
-    (fun j a b => by simp only [g15]; rw [hr1, ite_eq_right (Ne.symm b), ite_eq_right (Ne.symm a), rget _ hI.rl 6 j _ (by decide), ite_eq_right (Ne.symm b)])
-    (len2 _ hl6 _ _ _ _) (by simp only [g15]; rw [hr1, ite_eq_left rfl]; rw [← qe]; simp [Nat.toUInt64, UInt64.ofNat_add]) sk1 kl1
-    (by simp; omega) hI.ol
-  have hra : bget (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + tg K.X (i + 1))) 0 =
-      (i + 2).toUInt64 := by
-    simp only [g15]; rw [hr1, ite_eq_right (by decide), ite_eq_left rfl]; simp [Nat.toUInt64, UInt64.ofNat_add]
-  refine Reach.bind (seq (i0 := i + 2) (fun j hj => IH j (by omega)) _ (i + 2) _ L F (Nat.le_refl _) (by omega) hI1 hra (by omega)) ?_
+  obtain ⟨q1, -, q3, q4⟩ := r06 s.r hI.rl L.length.toUInt64 (i.toUInt64 + 2)
+  have hO := ops hX (i0 := i + 2) (fun j hj => IH j (by omega)) hI (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) s.o s.k L (i + 2)
+    (tg K.X (i + 1)).toNat (Nat.le_refl _) (by omega) qn q4 q1 (by simp only [g15]; rw [q3]; simp [Nat.toUInt64, UInt64.ofNat_add])
+    (stk_pop hI.stk) hI.kl (by have := hI.ol; omega) (by omega)
+  rw [qe] at hO
+  refine Reach.bind hO ?_
   rintro s2 ⟨c, i2, E, hc, hI2, ho2, hr2, hi2, hd2⟩
-  refine Reach.done ⟨c, i2, E, .pair ht hq hc, hI2, ho2, hr2, by omega, fun hd => ?_⟩
-  obtain ⟨e, r3⟩ := hd2 hd
-  refine ⟨e, ?_⟩
-  rw [r3]; simp only [g15]
-  rw [hr1, ite_eq_right (by decide), ite_eq_right (by decide), rget _ hI.rl 6 3 _ (by decide), ite_eq_right (by decide)]
+  exact Reach.done ⟨c, i2, E, .pair ht hq hc, hI2, ho2, hr2, by omega, hd2⟩
 
 
 theorem g19_eq (r o : Buf) (d b : UInt64) :
@@ -1955,20 +2246,12 @@ theorem v_call {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   obtain ⟨sk0, kl0⟩ := stk_push s.k L 7 (tg K.X (i + 1)) 0 (stk_pop hI.stk) hI.kl (by omega)
   have e1 : L.length.toUInt64 + 1 = (L ++ [(7, tg K.X (i + 1), 0)]).length.toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
   have hkl := hI.kl
-  obtain ⟨sk1, kl1⟩ := stk_g27 256 _ (L ++ [(7, tg K.X (i + 1), 0)]) (tg K.X (i + 2)).toNat (by omega) sk0 (by rw [kl0]; omega)
-    (by simp; omega)
-  rw [qe, ← e1] at sk1 kl1
-  have hr1 := rset2 _ hl6 0 6 (i.toUInt64 + 3) (L.length.toUInt64 + 1 + tg K.X (i + 2)) (by decide) (by decide)
-  have hI1 := inv_mk hI (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 3)) 6 (L.length.toUInt64 + 1 + tg K.X (i + 2)))
-    _ s.o (L ++ [(7, tg K.X (i + 1), 0)] ++ List.replicate (tg K.X (i + 2)).toNat (1, 0, 0))
-    (fun j a b => by simp only [g15]; rw [hr1, ite_eq_right (Ne.symm b), ite_eq_right (Ne.symm a), rget _ hI.rl 6 j _ (by decide), ite_eq_right (Ne.symm b)])
-    (len2 _ hl6 _ _ _ _) (by simp only [g15]; rw [hr1, ite_eq_left rfl]; rw [← qe]; simp [Nat.toUInt64, UInt64.ofNat_add]; ac_rfl) sk1 kl1
-    (by simp; omega) hI.ol
-  have hra : bget (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 3)) 6 (L.length.toUInt64 + 1 + tg K.X (i + 2))) 0 =
-      (i + 3).toUInt64 := by
-    simp only [g15]; rw [hr1, ite_eq_right (by decide), ite_eq_left rfl]; simp [Nat.toUInt64, UInt64.ofNat_add]
-  refine Reach.bind (seq (i0 := i + 3) (fun j hj => IH j (by omega)) _ (i + 3) _ (L ++ [(7, tg K.X (i + 1), 0)]) F (Nat.le_refl _) (by omega)
-    hI1 hra (by simp; omega)) ?_
+  obtain ⟨q1, -, q3, q4⟩ := r06 s.r hI.rl L.length.toUInt64 (i.toUInt64 + 3)
+  have hO := ops hX (i0 := i + 3) (fun j hj => IH j (by omega)) hI (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 3)) s.o _
+    (L ++ [(7, tg K.X (i + 1), 0)]) (i + 3) (tg K.X (i + 2)).toNat (Nat.le_refl _) (by omega) qn q4 q1
+    (by simp only [g15]; rw [q3]; simp [Nat.toUInt64, UInt64.ofNat_add]) sk0 (by rw [kl0]; omega) (by have := hI.ol; omega) (by simp; omega)
+  rw [qe, ← e1] at hO
+  refine Reach.bind hO ?_
   rintro s2 ⟨c, i2, E, hc, hI2, ho2, hr2, hi2, hd2⟩
   refine Reach.step (live_of hI2 (by simp)) ?_
   obtain ⟨n2, c2, a2, -⟩ := top_item hI2
@@ -1997,8 +2280,7 @@ theorem v_call {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   · simp only [g15]; rw [p3 0 (by decide), hr2]
   · obtain ⟨e, r3⟩ := hd2 (by simp; omega)
     refine ⟨e, ?_⟩
-    simp only [g15]; rw [p3 3 (by decide), r3]; simp only [g15]
-    rw [hr1, ite_eq_right (by decide), ite_eq_right (by decide), rget _ hI.rl 6 3 _ (by decide), ite_eq_right (by decide)]
+    simp only [g15]; rw [p3 3 (by decide), r3]
 
 
 theorem g33_lt (p : UInt64) : g33 p < 4 := by
@@ -2025,26 +2307,18 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   obtain ⟨qn, qe⟩ := u_small _ hq
   have hLl := hI.Ll; simp at hLl
   have hpl := rpre_len (rf K.X i) s.o.length
-  by_cases hbig0 : 2 ^ 24 ≤ (s.o ++ rpre (rf K.X i) s.o.length).length
-  · exact Reach.toobig ⟨hbig0, by have := hI.ol; simp at hbig0 ⊢; omega⟩
+  have hol := hI.ol
   obtain ⟨sk0, kl0⟩ := stk_push s.k L 8 (tg K.X (i + 1)) (rf K.X i) (stk_pop hI.stk) hI.kl (by omega)
   have e1 : L.length.toUInt64 + 1 = (L ++ [(8, tg K.X (i + 1), rf K.X i)]).length.toUInt64 := by
     simp [Nat.toUInt64, UInt64.ofNat_add]
   have hkl := hI.kl
-  obtain ⟨sk1, kl1⟩ := stk_g27 256 _ (L ++ [(8, tg K.X (i + 1), rf K.X i)]) (g33 (tg K.X (i + 1))).toNat (by omega) sk0
-    (by rw [kl0]; omega) (by simp; omega)
-  rw [qe, ← e1] at sk1 kl1
-  have hr1 := rset2 _ hl6 0 6 (i.toUInt64 + 2) (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1))) (by decide) (by decide)
-  have hI1 := inv_mk hI (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1))))
-    _ (s.o ++ rpre (rf K.X i) s.o.length) (L ++ [(8, tg K.X (i + 1), rf K.X i)] ++ List.replicate (g33 (tg K.X (i + 1))).toNat (1, 0, 0))
-    (fun j a b => by simp only [g15]; rw [hr1, ite_eq_right (Ne.symm b), ite_eq_right (Ne.symm a), rget _ hI.rl 6 j _ (by decide), ite_eq_right (Ne.symm b)])
-    (len2 _ hl6 _ _ _ _) (by simp only [g15]; rw [hr1, ite_eq_left rfl]; rw [← qe]; simp [Nat.toUInt64, UInt64.ofNat_add]; ac_rfl) sk1 kl1
-    (by simp; omega) (by omega)
-  have hra : bget (g15 (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2)) 6 (L.length.toUInt64 + 1 + g33 (tg K.X (i + 1)))) 0 =
-      (i + 2).toUInt64 := by
-    simp only [g15]; rw [hr1, ite_eq_right (by decide), ite_eq_left rfl]; simp [Nat.toUInt64, UInt64.ofNat_add]
-  refine Reach.bind (seq (i0 := i + 2) (fun j hj => IH j (by omega)) _ (i + 2) _ (L ++ [(8, tg K.X (i + 1), rf K.X i)]) F (Nat.le_refl _) (by omega)
-    hI1 hra (by simp; omega)) ?_
+  obtain ⟨q1, -, q3, q4⟩ := r06 s.r hI.rl L.length.toUInt64 (i.toUInt64 + 2)
+  have hO := ops hX (i0 := i + 2) (fun j hj => IH j (by omega)) hI (g15 (bset s.r 6 L.length.toUInt64) 0 (i.toUInt64 + 2))
+    (s.o ++ rpre (rf K.X i) s.o.length) _ (L ++ [(8, tg K.X (i + 1), rf K.X i)]) (i + 2) (g33 (tg K.X (i + 1))).toNat (Nat.le_refl _)
+    (by omega) qn q4 q1 (by simp only [g15]; rw [q3]; simp [Nat.toUInt64, UInt64.ofNat_add]) sk0 (by rw [kl0]; omega)
+    (by simp; omega) (by simp; omega)
+  rw [qe, ← e1] at hO
+  refine Reach.bind hO ?_
   rintro s2 ⟨c, i2, E, hc, hI2, ho2, hr2, hi2, hd2⟩
   refine Reach.step (live_of hI2 (by simp)) ?_
   obtain ⟨n2, c2, a2, y2⟩ := top_item hI2
@@ -2070,8 +2344,7 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   · simp only [g15]; rw [p3 0 (by decide), hr2]
   · obtain ⟨e, r3⟩ := hd2 (by simp; omega)
     refine ⟨e, ?_⟩
-    simp only [g15]; rw [p3 3 (by decide), r3]; simp only [g15]
-    rw [hr1, ite_eq_right (by decide), ite_eq_right (by decide), rget _ hI.rl 6 3 _ (by decide), ite_eq_right (by decide)]
+    simp only [g15]; rw [p3 3 (by decide), r3]
 
 
 /-! ## tail mode (loop arms) -/
@@ -3368,16 +3641,13 @@ theorem g37_t12 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 12) (f1 
   rw [hR']
 
 
-/-- the def prologue (g38): push ra, push s0, s0 := t6, reserve the locals, check room -/
+/-- the def prologue (g38): room for ra, s0 and the locals (one check), ra and s0 stored, s0 set -/
 def proW (p ns : UInt64) (o : Buf) : Buf :=
-  bpush (bpush (bpush (bpush (g22 (g22 o 1) 8) (g10 8 31 0)) (g10 31 31 (g_0 - ((ns - p) <<< 3)))) (g4 7 31 30 8))
-    (g13 0 (bsize (g22 (g22 o 1) 8) + 3) 1)
+  bpush (bpush (bpush (bpush (bpush (bpush o (g10 31 31 (g_0 - (((ns - p) <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+    (g12 1 31 (((ns - p) <<< 3) + 8))) (g12 8 31 ((ns - p) <<< 3))) (g10 8 31 ((ns - p) <<< 3))
 
-theorem pi_pro (p ns : UInt64) : PI (proW p ns) := by
-  have q : PI (fun o => bpush (bpush (bpush (bpush o (g10 8 31 0)) (g10 31 31 (g_0 - ((ns - p) <<< 3)))) (g4 7 31 30 8))
-      (g13 0 (bsize o + 3) 1)) := by intro o; simp [em, bpush, bsize]
-  have := pi_comp (pi_comp (pi_g22 1) (pi_g22 8)) q
-  intro o; exact this o
+theorem pi_pro (p ns : UInt64) : PI (proW p ns) := by intro o; simp [em, proW, bpush, bsize]
+theorem proW_len (p ns : UInt64) (o : Buf) : (proW p ns o).length = o.length + 6 := by simp [proW, bpush]
 
 /-- a def header DEF id npw nslots kind nres at AST word i, def number = |t| -/
 def HdOk (x t : Buf) (i : UInt64) : Prop :=

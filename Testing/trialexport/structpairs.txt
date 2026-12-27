@@ -386,10 +386,10 @@ def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) 
 structure P where
   x : UInt64
   y : UInt64
-def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if b < (5 * p.y) then P.mk a b else { x := 1 &&& 0, y := (p.y &&& 3) - (5 - p.y) }; let k1 := (k0.x + 1) - 7; match k0.y with | 2 => if (if 1 < p.y then 5 else 2) < 3 then 0 + k0.y else 2 &&& 64 | _ => 2
+def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if b < (5 * p.y) then P.mk a b else { x := p.x &&& 0, y := (p.y &&& 3) - (5 - p.y) }; let k1 := (k0.x + 1) - 7; match k0.y with | 2 => if (if 1 < p.y then p.x else 2) < 3 then 0 + k0.y else p.x &&& 64 | _ => 2
 def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1)) (rd x 2) (rd x 3))) 0
 -- nano:
-def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if b < (5 * py) then (a, b) else (1 &&& 0, (py &&& 3) - (5 - py)); let k1 := (kx + 1) - 7; let d := ky; if d == 2 then if (if 1 < py then 5 else 2) < 3 then 0 + ky else 2 &&& 64 else 2
+def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if b < (5 * py) then (a, b) else (px &&& 0, (py &&& 3) - (5 - py)); let k1 := (kx + 1) - 7; let d := ky; if d == 2 then if (if 1 < py then px else 2) < 3 then 0 + ky else px &&& 64 else 2
 def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) (rd x 3))) 0
 ## match_on_if3
 structure P where

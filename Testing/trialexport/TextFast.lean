@@ -170,6 +170,7 @@ def stp (N L : Nat) (i : Nat) (s : St) : Nat × St :=
       ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome })
   else if c == 61 then
     (if byt N (i + 1) == 62 then ((i + 2), (opTok s 2 (s.col + 2))) else ((i + 1), (opTok s 0 (s.col + 1))))
+  else if c == 46 then ((i + 1), (dotTok s (isWn (byt N (i + 1)))))
   else if isWn (byt N i) then
     let j := wordEndN N L L i
     ((j, (wordN N L i j (nlSN N L i j s))))
@@ -304,7 +305,7 @@ def sit (N L : Nat) (i : Nat) (s : St) : Bool :=
   if c == 10 then false else if c == 32 then false else if c == 13 then false else if c == 45 then false else if c == 47 then false
   else if c == 124 then false else if c == 60 then false else if c == 64 then false
   else if c == 40 then (nlR s false).isSome else if c == 41 then false else if c == 91 then (nlR s false).isSome
-  else if c == 93 then false else if c == 59 then false else if c == 61 then false
+  else if c == 93 then false else if c == 59 then false else if c == 61 then false else if c == 46 then false
   else if isWn (byt N i) then (nlWN N L i (wordEndN N L L i) s).isSome else false
 
 /-- the positions found in `k` steps -/
@@ -348,7 +349,9 @@ theorem go_one (x : List UInt8) (f i : Nat) (s : St) (h : i < x.length) :
   · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h61 : (byte x i == 61) = true
   · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
-  simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
+  by_cases h46 : (byte x i == 46) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_true, ite_false, isW_eq', con]
+  simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
   split <;> rfl
 
 theorem go_sites (x : List UInt8) : ∀ (f i : Nat) (s : St), (go f x i s).2 = sitL (num x) x.length f (i, s)
@@ -532,7 +535,7 @@ theorem reads_of {src : List UInt8} {w ts : List UInt64} {k : List Tok} {ds : Li
     (hx' : lexN src = some w) (hd : DsSpec.ds w = some ts) (ht : tokens ts = some k)
     (hp : pDefs (8 * k.length + 8) (k.length + 1) [] k = some (ds, as))
     (hm : (match ds.getLast? with | some d => isMain d | none => false) = true) (hn : NumSpec.numOkP as = true)
-    (he : emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets k, sideNils k) = some o)
+    (he : emitAll ds (as.map (·.kind)) 0 as (sideLets k, sideNils k) = some o)
     (hs : (Nat.beq (o.map (·.1)).eraseDups.length (o.map (·.1)).length && !(o.map (·.1)).any reserved) = true) (hf : namesB o = true)
     (hg : ((ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true)
     (ha : (o.all fun e => ddAllB e.2.2) = true) (hl : LaySpec.layOk src = true) : emitXs src = .ok o := by

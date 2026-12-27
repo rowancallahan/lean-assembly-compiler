@@ -24,108 +24,85 @@ theorem push_oom {C pc s r oom} (hC : At C pc (push r oom)) (h8 : 8 ≤ (s.x 31)
   simp [run, step, h0, h1, h2, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), c2, t6',
     show pc + 1 + 1 = pc + 2 by omega]
 
-/-! ## li (g23): `addi d x0 v` if v < 2048, else `addi d x0 0` then 8 × (`slli d d 8`, `addi d d byte`) from the top byte -/
-def liJ (d : Nat) (v : Nat) (j : Nat) : List J := [.slli d d 8, .addi d d (((v / 2 ^ (56 - 8 * j)) % 256 : Nat) : Int)]
-def liB (d v : Nat) : Nat → List J
+/-! ## li (g23): the value in 11-bit pieces, top piece first: `addi d x0 top`, then `slli d d 11; addi d d piece` for each further piece;
+`liN v` further pieces (0 to 5), the fewest that hold `v` -/
+def liN (v : Nat) : Nat :=
+  if v < 2048 then 0 else if v < 4194304 then 1 else if v < 8589934592 then 2 else if v < 17592186044416 then 3
+  else if v < 36028797018963968 then 4 else 5
+def liQ (d v : Nat) : Nat → List J
   | 0 => []
-  | k + 1 => liB d v k ++ liJ d v k
+  | k + 1 => .slli d d 11 :: .addi d d ((v / 2 ^ (11 * k) % 2048 : Nat) : Int) :: liQ d v k
 def liT (d : Nat) (v : UInt64) : List J :=
-  if v.toNat < 2048 then [.addi d 0 (v.toNat : Int)] else .addi d 0 0 :: liB d v.toNat 8
+  .addi d 0 ((v.toNat / 2 ^ (11 * liN v.toNat) : Nat) : Int) :: liQ d v.toNat (liN v.toNat)
 
-theorem liB_len (d v) : ∀ k, (liB d v k).length = 2 * k
+theorem liN_le (v : Nat) : liN v ≤ 5 := by unfold liN; repeat' split
+                                           all_goals omega
+/-- the top piece fits an `addi` -/
+theorem liN_top (v : Nat) (h : v < 2 ^ 64) : v / 2 ^ (11 * liN v) < 2048 := by
+  unfold liN; repeat' split
+  all_goals simp only [Nat.reduceMul, Nat.reducePow] at *; omega
+theorem liQ_len (d v) : ∀ k, (liQ d v k).length = 2 * k
   | 0 => rfl
-  | k + 1 => by simp [liB, liJ, liB_len d v k]; omega
-theorem liT_len_small (d v) (h : v.toNat < 2048) : (liT d v).length = 1 := by simp [liT, h]
-theorem liT_len_big (d v) (h : ¬ v.toNat < 2048) : (liT d v).length = 17 := by simp [liT, h, liB_len]
-
-theorem liB_prefix (d v : Nat) : ∀ n k, k ≤ n → ∃ l, liB d v n = liB d v k ++ l
-  | 0, k, h => ⟨[], by rw [show k = 0 by omega]; simp [liB]⟩
-  | n + 1, k, h => by
-    rcases Nat.lt_or_ge k (n + 1) with hk | hk
-    · obtain ⟨l, hl⟩ := liB_prefix d v n k (by omega); exact ⟨l ++ liJ d v n, by simp [liB, hl]⟩
-    · exact ⟨[], by rw [show k = n + 1 by omega]; simp⟩
-
-theorem liB_at {C pc d v n k} (h : At C pc (liB d v n)) (hk : k ≤ n) : At C pc (liB d v k) := by
-  obtain ⟨l, hl⟩ := liB_prefix d v n k hk; rw [hl] at h; exact h.left
+  | k + 1 => by simp [liQ, liQ_len d v k]; omega
+theorem liT_len (d v) : (liT d v).length = 1 + 2 * liN v.toNat := by simp [liT, liQ_len]; omega
+theorem liT_le (d : Nat) (v : UInt64) : (liT d v).length ≤ 11 := by rw [liT_len]; have := liN_le v.toNat; omega
 
 theorem At.cons_tail {C pc a l} (h : At C pc (a :: l)) : At C (pc + 1) l := by
   have := h.right (l1 := [a]); simpa using this
 
-/-- the loop of the big case: after `1 + 2j` instructions, d holds the top j bytes -/
-theorem li_loop {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (hv : ¬ v.toNat < 2048)
-    (hC : At C pc (liT d v)) :
-    ∀ j, j ≤ 8 → ∃ sj, run C (1 + 2 * j) (pc, s) = some (pc + 1 + 2 * j, sj) ∧
-      sj.x = upd s.x d (UInt64.ofNat (v.toNat / 2 ^ (64 - 8 * j))) ∧ sj.m = s.m ∧ sj.b = s.b
-  | 0, _ => by
-      have h0 := hC.at 0 (by simp [liT_len_big d v hv])
-      simp [liT, hv] at h0
-      refine ⟨⟨upd s.x d 0, s.m, s.b, s.ly⟩, ?_, ?_, rfl, rfl⟩
-      · simp [run, step, h0, wr, hd, ea, hx0]
-      · have : v.toNat / 2 ^ 64 = 0 := Nat.div_eq_of_lt v.toNat_lt
-        simp [this]
-  | j + 1, hj => by
-      obtain ⟨sj, hr, hx, hm, hbb⟩ := li_loop s hd hx0 hv hC j (by omega)
-      have hww : sj.ly = s.ly := (run_star hr).w
-      have hC' : At C pc (.addi d 0 0 :: liB d v.toNat 8) := by simpa [liT, hv] using hC
-      have hT : At C (pc + 1) (liB d v.toNat 8) := hC'.cons_tail
-      have hA := liB_at hT (show j + 1 ≤ 8 by omega)
-      have h0 : C[pc + 1 + 2 * j]? = some (.slli d d 8) := by
-        have := hA.at (2 * j) (by simp [liB_len] <;> omega); simp [liB, liJ, liB_len] at this; exact this
-      have h1 : C[pc + 1 + 2 * j + 1]? = some (.addi d d (((v.toNat / 2 ^ (56 - 8 * j)) % 256 : Nat) : Int)) := by
-        have := hA.at (2 * j + 1) (by simp [liB_len] <;> omega)
-        simp [liB, liJ, liB_len] at this; rw [← Nat.add_assoc] at this; exact this
-      have hj7 : j ≤ 7 := by omega
-      have hP : 2 ^ (64 - 8 * j) = 2 ^ (56 - 8 * j) * 256 := by
-        rw [show 64 - 8 * j = (56 - 8 * j) + 8 by omega, Nat.pow_add]
-      have hP2 : 2 ^ (64 - 8 * (j + 1)) = 2 ^ (56 - 8 * j) := by congr 1; omega
-      obtain ⟨A, hA'⟩ : ∃ A, A = v.toNat / 2 ^ (64 - 8 * j) := ⟨_, rfl⟩
-      rw [← hA'] at hx
-      have hApos : 0 < 2 ^ (56 - 8 * j) := Nat.two_pow_pos _
-      have hAlt : A < 2 ^ (8 * j) := by
-        rw [hA', Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
-        have := v.toNat_lt
-        calc v.toNat < 2 ^ 64 := this
-          _ = 2 ^ (8 * j) * 2 ^ (64 - 8 * j) := by rw [← Nat.pow_add]; congr 1; omega
-      have hA56 : A < 2 ^ 56 := Nat.lt_of_lt_of_le hAlt (Nat.pow_le_pow_right (by decide) (by omega))
-      have hdiv : v.toNat / 2 ^ (56 - 8 * j) = A * 256 + (v.toNat / 2 ^ (56 - 8 * j)) % 256 := by
-        rw [hA', hP, ← Nat.div_div_eq_div_mul]
-        have := Nat.div_add_mod (v.toNat / 2 ^ (56 - 8 * j)) 256
-        omega
-      have hb : (v.toNat / 2 ^ (56 - 8 * j)) % 256 < 256 := Nat.mod_lt _ (by decide)
-      have hshift : (UInt64.ofNat A <<< Nat.toUInt64 8) = UInt64.ofNat (A * 256) := by
-        apply UInt64.toNat.inj
-        simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]
-      have hxd : sj.x d = UInt64.ofNat A := by rw [hx, upd_same]
-      have hT : v.toNat / 2 ^ (64 - 8 * (j + 1)) = A * 256 + (v.toNat / 2 ^ (56 - 8 * j)) % 256 := by
-        rw [hP2]; exact hdiv
-      generalize (v.toNat / 2 ^ (56 - 8 * j)) % 256 = b at h1 hb hT
-      have e256 : UInt64.ofNat A * 256 = UInt64.ofNat (A * 256) := by
-        apply UInt64.toNat.inj; simp [UInt64.toNat_mul]
-      have t : (UInt64.ofNat (A * 256)).toNat = A * 256 := by simp; omega
-      have eb : ea (UInt64.ofNat (A * 256)) (b : Int) = A * 256 + b := by simp only [ea, t]; omega
-      have eb2 : UInt64.ofNat (ea (UInt64.ofNat (A * 256)) (b : Int)) = UInt64.ofNat (A * 256 + b) := by rw [eb]
-      refine ⟨⟨upd s.x d (UInt64.ofNat (A * 256 + b)), s.m, s.b, s.ly⟩, ?_, ?_, rfl, rfl⟩
-      · rw [show 1 + 2 * (j + 1) = (1 + 2 * j) + 2 by omega, run_add hr]
-        simp only [run, step, h0, h1, wr, ite_eq_right hd, Option.bind_some, hxd, hm, hshift, show pc + 1 + 2 * j + 1 + 1 = pc + 1 + 2 * (j + 1) by omega]
-        rw [upd_same, eb2]
-        congr 3
-        all_goals try exact hww
-        funext i
-        by_cases h : i = d <;> simp [upd, h, hx]
-      · rw [hT]
+/-- one more piece: `slli d d 11; addi d d piece` -/
+theorem li_piece {C pc d v k} (s : St) (hd : d ≠ 0) (hv : v < 2 ^ 64) (hx : s.x d = UInt64.ofNat (v / 2 ^ (11 * (k + 1))))
+    (hC : At C pc (liQ d v (k + 1))) :
+    (s.x d <<< Nat.toUInt64 11).toNat = v / 2 ^ (11 * (k + 1)) * 2048 ∧
+    v / 2 ^ (11 * (k + 1)) * 2048 + v / 2 ^ (11 * k) % 2048 = v / 2 ^ (11 * k) ∧
+    step C (pc, s) = some (pc + 1, wr s d (s.x d <<< Nat.toUInt64 11)) ∧
+    step C (pc + 1, wr s d (s.x d <<< Nat.toUInt64 11)) =
+      some (pc + 2, ⟨upd s.x d (UInt64.ofNat (v / 2 ^ (11 * k))), s.m, s.b, s.ly⟩) := by
+  have h0 : C[pc]? = some (.slli d d 11) := by simpa [liQ] using hC.at 0 (by simp [liQ])
+  have h1 : C[pc + 1]? = some (.addi d d ((v / 2 ^ (11 * k) % 2048 : Nat) : Int)) := by simpa [liQ] using hC.at 1 (by simp [liQ])
+  have e : v / 2 ^ (11 * (k + 1)) = v / 2 ^ (11 * k) / 2048 := by
+    rw [show 11 * (k + 1) = 11 * k + 11 by omega, Nat.pow_add, ← Nat.div_div_eq_div_mul]
+  have hB : v / 2 ^ (11 * k) < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hv
+  have sum : v / 2 ^ (11 * (k + 1)) * 2048 + v / 2 ^ (11 * k) % 2048 = v / 2 ^ (11 * k) := by rw [e]; omega
+  have sh : (s.x d <<< Nat.toUInt64 11).toNat = v / 2 ^ (11 * (k + 1)) * 2048 := by
+    rw [hx]; generalize v / 2 ^ (11 * (k + 1)) = A at *
+    simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+  refine ⟨sh, sum, by simp [step, h0], ?_⟩
+  have ee : ea (s.x d <<< Nat.toUInt64 11) ((v / 2 ^ (11 * k) % 2048 : Nat) : Int) = v / 2 ^ (11 * k) := by
+    simp only [ea, sh]; omega
+  simp only [step, h1, wr, ite_eq_right hd, upd_same, ee, upd_upd]
+
+/-- the pieces after the first -/
+theorem liQ_run {C d v} (hd : d ≠ 0) (hv : v < 2 ^ 64) : ∀ (k pc : Nat) (s : St), At C pc (liQ d v k) →
+    s.x d = UInt64.ofNat (v / 2 ^ (11 * k)) → run C (2 * k) (pc, s) = some (pc + 2 * k, ⟨upd s.x d (UInt64.ofNat v), s.m, s.b, s.ly⟩)
+  | 0, pc, s, _, hx => by
+    have : upd s.x d (UInt64.ofNat v) = s.x := by funext i; by_cases h : i = d <;> simp [upd, h, hx]
+    simp [run, this]
+  | k + 1, pc, s, hC, hx => by
+    obtain ⟨-, -, a, b⟩ := li_piece s hd hv hx hC
+    have hT : At C (pc + 2) (liQ d v k) := hC.cons_tail.cons_tail
+    have ih := liQ_run hd hv k (pc + 2) ⟨upd s.x d (UInt64.ofNat (v / 2 ^ (11 * k))), s.m, s.b, s.ly⟩ hT (upd_same _ _ _)
+    rw [show 2 * (k + 1) = 2 * k + 1 + 1 by omega]
+    simp only [run, a, b, Option.bind_some, ih, upd_upd, show pc + 2 + 2 * k = pc + (2 * k + 1 + 1) by omega]
+
+/-- the first piece -/
+theorem li_first {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (hC : At C pc (liT d v)) :
+    step C (pc, s) = some (pc + 1, ⟨upd s.x d (UInt64.ofNat (v.toNat / 2 ^ (11 * liN v.toNat))), s.m, s.b, s.ly⟩) := by
+  have h0 : C[pc]? = some (.addi d 0 ((v.toNat / 2 ^ (11 * liN v.toNat) : Nat) : Int)) := by
+    simpa [liT] using hC.at 0 (by simp [liT])
+  have e : ea 0 ((v.toNat / 2 ^ (11 * liN v.toNat) : Nat) : Int) = v.toNat / 2 ^ (11 * liN v.toNat) := by
+    generalize v.toNat / 2 ^ (11 * liN v.toNat) = A
+    simp only [ea, show (0 : UInt64).toNat = 0 from rfl]; omega
+  simp only [step, h0, wr, ite_eq_right hd, hx0, e]
 
 theorem li_run {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hx0 : s.x 0 = 0) (hC : At C pc (liT d v)) :
     ∃ s', run C (liT d v).length (pc, s) = some (pc + (liT d v).length, s') ∧ s'.x = upd s.x d v ∧ s'.m = s.m ∧ s'.b = s.b := by
-  by_cases hv : v.toNat < 2048
-  · have h0 := hC.at 0 (by simp [liT_len_small d v hv])
-    simp [liT, hv] at h0
-    refine ⟨⟨upd s.x d v, s.m, s.b, s.ly⟩, ?_, rfl, rfl, rfl⟩
-    rw [liT_len_small d v hv]
-    simp [run, step, h0, wr, hd, ea, hx0]
-  · obtain ⟨s', hr, hx, hm, hbb⟩ := li_loop s hd hx0 hv hC 8 (by omega)
-    refine ⟨s', ?_, ?_, hm, hbb⟩
-    · rw [liT_len_big d v hv]; simpa using hr
-    · rw [hx]; simp
+  have r := liQ_run hd v.toNat_lt (liN v.toNat) (pc + 1)
+    ⟨upd s.x d (UInt64.ofNat (v.toNat / 2 ^ (11 * liN v.toNat))), s.m, s.b, s.ly⟩ hC.cons_tail (upd_same _ _ _)
+  refine ⟨⟨upd s.x d v, s.m, s.b, s.ly⟩, ?_, rfl, rfl, rfl⟩
+  rw [liT_len, show 1 + 2 * liN v.toNat = 2 * liN v.toNat + 1 by omega]
+  simp only [run, li_first s hd hx0 hC, Option.bind_some, r, upd_upd, UInt64.ofNat_toNat,
+    show pc + 1 + 2 * liN v.toNat = pc + (2 * liN v.toNat + 1) by omega]
 
 /-- push at an absolute position: the capacity stub is word `tgt` -/
 def pushA (tgt q r : Nat) : List J := push r ((tgt : Int) - ((q : Int) + 2))

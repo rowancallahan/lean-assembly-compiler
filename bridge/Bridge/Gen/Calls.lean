@@ -771,12 +771,12 @@ theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
 CONTINUEs sit in succ arms), def `j`'s value only calls constants named by EARLIER defs; its own name occurs only when
 the value is a fuel loop (`lamX ps (Nat.casesOn R f zx (fun _ => sx))`), and then only in the succ arm `sx`: every
 non-fragment constant of the zero arm `zx` names an earlier def. -/
-theorem emitAll_calls {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) :
+theorem emitAll_calls {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (h : emitAll ds ks 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) :
     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∀ m ∈ callNames v,
       Earlier o j m ∨ (m = n ∧ ∃ P R f zx sx, v = lamX P (apps (.c "Nat.casesOn" [1]) [R, f, zx, .lam (.c "Nat" []) sx]) ∧
         ∀ m' ∈ callNames zx, Earlier o j m') := by
-  have he : emitAllL ds 0 (as.map (natList ks ws)) as st = some o := h
+  have he : emitAllL ds 0 (as.map (natList ks)) as st = some o := h
   have hlen := emitAllL_len he
   have spec := emitAllL_calls he hp
   -- the def at index `i` of `ds` (below `j`) is named by `o[i]`
@@ -873,11 +873,11 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
   exact ⟨CallsOk_of_SelfOK hso, e3⟩
 
 /-- a constant `fragC` names is an emitter constant (`FL`), when no def name is `fragC` -/
-theorem emitAll_FL {ds : List DefI} {ks ws : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks ws 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body)
+theorem emitAll_FL {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (h : emitAll ds ks 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body)
     (hdef : ∀ e ∈ o, fragC e.1 = false) :
     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
-  have he : emitAllL ds 0 (as.map (natList ks ws)) as st = some o := h
+  have he : emitAllL ds 0 (as.map (natList ks)) as st = some o := h
   have hlen := emitAllL_len he
   have spec := emitAllL_calls he hp
   have named : ∀ i d, ds[i]? = some d → i < as.length → fragC (nameS d.name) = false := by

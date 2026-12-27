@@ -97,6 +97,14 @@ structure X86Sem (M : Machine) (X W : M.State → Nat → Prop) : Prop where
     BlockAt M X s (bs (C.e113 (C.e106 [] 137 b.toUInt64 d.toUInt64) x.toUInt64 d.toUInt64 k.toUInt64)) →
     GoesK M X W s (setRegX (M.observe s) 7 d
       (if x = 4 then (M.observe s).register b <<< k.toUInt64 else (M.observe s).register b >>> k.toUInt64))
+  /-- `mov r64(d), r64(b)` -/
+  movR : ∀ (s : M.State) (b d : Nat), b < 16 → d < 16 → BlockAt M X s (bs (C.e106 [] 137 b.toUInt64 d.toUInt64)) →
+    GoesK M X W s (setRegX (M.observe s) 3 d ((M.observe s).register b))
+  /-- `shl / shr r64(d), k` (x = 4 / 5) -/
+  shI1 : ∀ (s : M.State) (x d k : Nat), d < 16 → (x = 4 ∨ x = 5) → k < 64 →
+    BlockAt M X s (bs (C.e113 [] x.toUInt64 d.toUInt64 k.toUInt64)) →
+    GoesK M X W s (setRegX (M.observe s) 4 d
+      (if x = 4 then (M.observe s).register d <<< k.toUInt64 else (M.observe s).register d >>> k.toUInt64))
   /-- `mov r64(d), r64(b); op r64(d), r64(c)` -/
   alu2 : ∀ (s : M.State) (p b c d : Nat), b < 16 → c < 16 → d < 16 → (p = 1 ∨ p = 9 ∨ p = 33 ∨ p = 41 ∨ p = 49) →
     BlockAt M X s (bs (C.e106 (C.e106 [] 137 b.toUInt64 d.toUInt64) p.toUInt64 c.toUInt64 d.toUInt64)) →

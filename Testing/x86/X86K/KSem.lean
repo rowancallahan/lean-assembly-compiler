@@ -18,6 +18,8 @@ theorem x86Sem : X86Sem x86K X86Executable X86Writable where
   lbu := kLbu
   sb := kSb
   shI := kShI
+  movR := kMovR
+  shI1 := kShI1
   alu2 := kAlu2
   alu1 := kAlu1
   negAdd := kNegAdd

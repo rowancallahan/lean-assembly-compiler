@@ -6,6 +6,7 @@ RoomRun for failure) and are combined here, in ONE induction on the node.  Globa
 import Nano.Run.RoomRun
 import Nano.Run.EVSRelF
 import Nano.Run.EVSRun
+import Nano.Run.GrpRun
 namespace Templates
 open CallProbe SimW SafeRun ParSpec
 
@@ -125,6 +126,28 @@ variable {K : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt64} {KL 
 /- **The node theorem, all outcomes** (`runVO` / `runTO` / `runLO`): one induction on the node; each case derives the
 node's side conditions once, then gives the success contract and, for every failure kind, the failure contract. -/
 
+/-- **an operand list**: the group (one room check), then the other operands' run `r2` -/
+theorem grpO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) {cs : List Nd} {h : Nat} (hok : OkL K cs) (hop : OpL cs)
+    (hC : At C h (tmL K cs h)) (hl : h + lnL K cs < C.length)
+    (r2 : EVO KL C (h + grpL (ldW PushW.cap cs)) (lnR K cs (ldN PushW.cap cs)) K.p K.nl (IGp IG E0 K.p) IG K.hb E0
+      (rdL (cs.drop (ldN PushW.cap cs))) (wrL K.p (cs.drop (ldN PushW.cap cs))) (wdL K (cs.drop (ldN PushW.cap cs)))
+      (svL K (cs.drop (ldN PushW.cap cs))) (svLF K fsX (cs.drop (ldN PushW.cap cs)))) :
+    EVO KL C h (lnL K cs) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL cs) (wrL K.p cs) (wdL K cs) (svL K cs) (svLF K fsX cs) := by
+  obtain ⟨b1, b2, b3, b4, b5, -, -⟩ := ld_side K cs PushW.cap hok hop
+  obtain ⟨s1, s2⟩ := svLF_ld K fsX cs PushW.cap
+  have hb : (ldW PushW.cap cs).length ≤ 250 := by unfold PushW.cap at b1 ⊢; omega
+  have g := grpX (KL := KL) (E0 := E0) (nl := K.nl) X.hI X.nl251 hb b2 hC.left
+  have hl' : h + grpL (ldW PushW.cap cs) < C.length := by unfold lnL at hl; omega
+  constructor
+  · have r := pairX g r2.ok (fun _ _ q => q)
+    rw [← olS (Y0.cx .cap (by decide)) (cs.drop _), ← oW_pair, ← s1, olS (Y0.cx .cap (by decide)) cs, ← s2] at r
+    exact r.mono (fun k q => q.elim (b3 k) (b4 k)) (fun k q => q.elim False.elim (b5 k))
+  · intro fk hk
+    rw [s1]
+    have h6 := Y0.h6
+    exact (pairCap g (grpCap (fk := fk) X.hI (fun _ q => q.1) hb hC.left Y0.hb2k (by omega) X.c18 (by omega)) (r2.fail fk hk)
+      (fun _ _ q => q)).mono (fun k q => q.elim (b3 k) (b4 k))
+
 /-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes; `runVO` wraps it for a
 releasing PRIM (SCALAR_FREE: `freeX` / `freeCap`) -/
 theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Nat) (as : List Nd) (h : Nat)
@@ -144,15 +167,15 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       by_cases p13 : pn = 1 ∨ pn = 3
       · have := h0 (p13.elim Or.inl (fun q => Or.inr (Or.inl q))); subst this
         simp only [p13, ite_true] at hU ⊢
-        simp only [lnL, rdL, wrL]
+        simp only [lnL_nil, rdL, wrL]
         exact (lenX (R := fun _ => False) (W := fun _ => False) X.hI (fun s hs => (X.inpP s hs).2.1)
-          (by simpa [lnL] using hU)).mono (fun _ q => q.elim) (fun _ q => q.elim)
+          (by simpa [lnL_nil] using hU)).mono (fun _ q => q.elim) (fun _ q => q.elim)
       simp only [p13, ite_false] at hU ⊢
       by_cases p5 : pn = 5
       · have := h0 (Or.inr (Or.inr p5)); subst this
         simp only [p5, ite_true] at hU ⊢
-        simp only [lnL, rdL, wrL]
-        refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL] using hU)).mono
+        simp only [lnL_nil, rdL, wrL]
+        refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL_nil] using hU)).mono
           (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
         simp [bnewT_len]
       simp only [p5, ite_false] at hU ⊢
@@ -193,8 +216,8 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact lenRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) (by omega) X.c18
-            (by unfold primLen at hl; simp [lnL, p13] at hl ⊢; omega)
+          exact lenRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU) (by omega) X.c18
+            (by unfold primLen at hl; simp [lnL_nil, p13] at hl ⊢; omega)
       simp only [p13, ite_false] at hU ⊢
       by_cases p5 : pn = 5
       · have := h0 (Or.inr (Or.inr p5)); subst this
@@ -207,10 +230,10 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL] using hU) Y.kap (by omega) X.c18
+          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU) Y.kap (by omega) X.c18
             (by
               have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
-              unfold primLen at hl; rw [ite_eq_right (by omega), ite_eq_left p5] at hl; simp only [lnL] at hl ⊢; omega)
+              unfold primLen at hl; rw [ite_eq_right (by omega), ite_eq_left p5] at hl; simp only [lnL_nil] at hl ⊢; omega)
       simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
       simp only [n135, ite_false] at wa
@@ -384,9 +407,9 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     rw [← ovS Y v] at hv
     exact letCap X.hI hv (rv.fail fk hk) cs (rb.fail fk hk) hk0 sc X.nl251
   | .pair cs, h, hok, hop, hC, hl => by
-    simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢; exact runLO X Y0 cs h hok hop hC hl
+    simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢; exact runLO X Y0 cs h hok hop hC hl
   | .call id as, h, hok, hop, hC, hl => by
-    simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
+    simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, hid, wa⟩ := hok
     have rA := runLO X Y0 as h oa hop hC.left (by omega)
     have hA := rA.ok.wid wa
@@ -398,7 +421,7 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     rw [← olS Y as] at hA
     exact callCap X.ig hA (rA.fail fk hk) hj (by omega) (Y.defs id hid) X.e62 hcb (X.tl id hid) X.c18
   | .prim pn as, h, hok, hop, hC, hl => by
-    simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
+    simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, wa, h0⟩ := hok
     have pl := primT_len K pn 0
     cases hb : relP pn as
@@ -559,15 +582,27 @@ theorem runLO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     ∀ (cs : List Nd) (h : Nat), OkL K cs → OpL cs → At C h (tmL K cs h) → h + lnL K cs < C.length →
     EVO KL C h (lnL K cs) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL cs) (wrL K.p cs) (wdL K cs) (svL K cs)
       (svLF K fsX cs)
-  | [], h, _, _, _, _ => by
-    simp only [lnL, rdL, wrL, wdL, svL, svLF]
+  | cs, h, hok, hop, hC, hl => by
+    obtain ⟨-, -, -, -, -, ok2, op2⟩ := ld_side K cs PushW.cap hok hop
+    have cR := hC.right
+    rw [grpT_len] at cR
+    exact grpO X Y0 hok hop hC hl (runRO X Y0 cs (ldN PushW.cap cs) _ ok2 op2 cR (by unfold lnL at hl; omega))
+termination_by cs => 2 * sizeOf cs + 1
+theorem runRO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
+    ∀ (cs : List Nd) (m h : Nat), OkL K (cs.drop m) → OpL (cs.drop m) → At C h (tmR K cs m h) → h + lnR K cs m < C.length →
+    EVO KL C h (lnR K cs m) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL (cs.drop m)) (wrL K.p (cs.drop m)) (wdL K (cs.drop m))
+      (svL K (cs.drop m)) (svLF K fsX (cs.drop m))
+  | [], m, h, _, _, _, _ => by
+    simp only [lnR, List.drop_nil, rdL, wrL, wdL, svL, svLF]
     exact ⟨nilX.mono (fun _ h => h.elim) (fun _ h => h.elim),
       fun fk hk => noCap (fun _ _ _ => by simp [nilF]) (fun _ _ _ _ _ => rfl)⟩
-  | c :: cs, h, hok, hop, hC, hl => by
-    simp only [tmL, lnL, rdL, wrL, wdL, svL, svLF, OkL, OpL] at hok hop hC hl ⊢
+  | _ :: cs, m + 1, h, hok, hop, hC, hl => by
+    simp only [tmR, lnR, List.drop_succ_cons] at hok hop hC hl ⊢; exact runRO X Y0 cs m h hok hop hC hl
+  | c :: cs, 0, h, hok, hop, hC, hl => by
+    simp only [tmR, lnR, List.drop_zero, rdL, wrL, wdL, svL, svLF, OkL, OpL] at hok hop hC hl ⊢
     obtain ⟨oc, ocs, sc⟩ := hok
     have r1 := runVO X Y0 c h oc hop.1 hC.left (by omega)
-    have r2 := runLO X Y0 cs (h + lnV K c) ocs hop.2 (by have := hC.right; rwa [tm_len] at this) (by omega)
+    have r2 := runRO X Y0 cs 0 (h + lnV K c) ocs hop.2 (by have := hC.right; rwa [tm_len] at this) (by omega)
     refine ⟨pairX r1.ok r2.ok sc, fun fk hk => ?_⟩
     have h1 := r1.ok
     rw [← ovS (Y0.cx fk hk) c] at h1

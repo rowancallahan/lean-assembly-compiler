@@ -26,11 +26,13 @@
 #                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
-#                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
+#                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
+#                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
@@ -269,6 +271,7 @@ s_fuzz_lean() {
   python3 $V/fuzz/match_probe.py "$P" "$SEED"       # `match` forms (or-patterns, two scrutinees; FE_MATCH.md): Lean's verdict and output
   python3 $V/fuzz/fun_probe.py "$P" "$SEED"         # defs written with `fun` or equations, names in patterns (FE_FUN.md): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/lit_probe.py "$P"                 # literal-only operands (3 - 5, 2^64-1 + 1, 7 / 0) in every rewritten form: Lean's output (RV + A64)
+  python3 $V/fuzz/op_probe.py "$P"                  # operator forms (OpSpec: -a, ~~~a) in every context, and at a line start: Lean's verdict and output (RV + A64)
   python3 $V/fuzz/cmp_probe.py "$P"                 # if conditions > >= <= != && || ! ( ): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/kw_probe.py "$P"                  # Lean keywords (KwRes) and match/with/_ as names: rejected as by Lean; this/true/fun1/.. kept
 }
@@ -306,6 +309,10 @@ s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated prog
   F="$W/ff"; mkdir -p "$F"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$F/"
   [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$F/"
   python3 $V/fuzz/feat_fuzz.py "$F" "$SEED" "${NF:-40}"
+}
+s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-reject list; each mode must find its planted mistake (Testing/notes/NUM_RULE.md)
+  $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
+  grep -q '^numrule: OK$' "$W/numrule.out"
 }
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
@@ -375,6 +382,7 @@ step root s_root
 bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
+step numrule s_numrule
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j

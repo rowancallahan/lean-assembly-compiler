@@ -26,7 +26,7 @@ def names(text): return re.findall(r"^(?:private )?def ([^\s(:]+)", open(text).r
 def bad_names(text):
     """defs whose name nano refuses: a root name of Lean's library, or, only in the compiler, `inst` + a capital letter or a name with the hash of a root name (Nano/Lexer/NameTab, NameC.j4)"""
     L = V + '/../../../Nano/Lexer/'; root = {bytes(map(int, m.split(', '))).decode() for m in re.findall(r'(?m)^  \[([\d, ]+)\] ::', open(L + 'NameData.lean').read())}; assert len(root) > 1900, len(root)
-    tab = {int(k) >> s & 2097151 for k in re.findall(r' g (\d+)\)', open(L + 'NameTab.lean').read()) for s in (0, 21, 42)}; assert len(tab) > 1000, len(tab)
+    tab = {int(k) >> s & 2097151 for k in re.findall(r'\b\d{16,}\b', ''.join(l for l in open(L + 'NameTab.lean') if '(j6 g' in l)) for s in (0, 21, 42)}; assert len(tab) > 1000, len(tab)
     out = []
     for n in names(text):
         h = 0

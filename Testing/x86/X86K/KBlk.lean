@@ -132,6 +132,23 @@ theorem kShI (s : X86KState) (x b d k0 : Nat) (hb : b < 16) (hd : d < 16) (hx : 
   rw [R2 k hk, R1 d hd, R1 k hk]
   by_cases e : k = d <;> simp [e]
 
+theorem kMovR (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16)
+    (hB : BlockAt x86K X86Executable s (bs (C.e106 [] 137 b.toUInt64 d.toUInt64))) :
+    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 3 d ((x86K.observe s).register b)) := by
+  have hc := block_code hB
+  obtain ⟨s1, h1, S1, -, R1⟩ := i_mov s b d hb hd (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
+  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hb]; exact obs_setU s s1 3 d hd _ S1.code S1.pc S1.dmem R1,
+    keep_dm S1.code S1.dmem⟩
+
+theorem kShI1 (s : X86KState) (x d k0 : Nat) (hd : d < 16) (hx : x = 4 ∨ x = 5) (hk0 : k0 < 64)
+    (hB : BlockAt x86K X86Executable s (bs (C.e113 [] x.toUInt64 d.toUInt64 k0.toUInt64))) :
+    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 4 d
+      (if x = 4 then (x86K.observe s).register d <<< k0.toUInt64 else (x86K.observe s).register d >>> k0.toUInt64)) := by
+  have hc := block_code hB
+  obtain ⟨s1, h1, S1, R1⟩ := i_shI s x d k0 hx hd hk0 (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
+  exact ⟨s1, runs_one h1, trivial, by rw [reg_obs s hd]; exact obs_setU s s1 4 d hd _ S1.code S1.pc S1.dmem R1,
+    keep_dm S1.code S1.dmem⟩
+
 theorem kShC (s : X86KState) (x b d : Nat) (hb : b < 16) (hd : d < 16) (hx : x = 4 ∨ x = 5)
     (hB : BlockAt x86K X86Executable s (bs (C.e111 (C.e106 [] 137 b.toUInt64 d.toUInt64) 211 x.toUInt64 d.toUInt64))) :
     GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 6 d
