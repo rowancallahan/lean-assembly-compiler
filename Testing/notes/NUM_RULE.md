@@ -46,28 +46,36 @@ Step `numrule` of `main_checks.sh` (`Testing/nano/v2self/numrule/run.sh`) and mo
 
 | test | programs | accepted |
 |---|--:|--:|
-@TAB@
+| dense, seeds 8, 91, 93 | 5,600 | 1,486 |
+| mostly plain numbers | 5,600 | 1,177 |
+| `order` | 5,600 | 1,517 |
+| attacks (`attacks.txt`) | 156 | 84 |
+| attacks of STRICT-GAPS | 235 | 195 |
+| `base_gaps.txt`, must be refused | 13 | 0 |
+| programs the old compiler accepted and Lean rejects | 85 | 0 |
+| programs the old compiler accepted without a Lean term (TERM_CHECK.md) | 538 | 0 |
 
 The rule's code gives the same verdict and the same list of `Nat` variables as the rule, in every program above.
 
 **A test must be able to find a mistake.** My first version passed 7,000 programs and was still wrong. So the step plants two mistakes and fails if they are not found:
-* rule 5 removed: 33 wrong accepts in 1,000 dense programs
-* rule 2 without its left-to-right condition: 67 in 1,000 `order` programs. The dense mode finds 0 in 1,500, which is why the `order` mode exists.
+* rule 5 removed: 22 to 33 wrong accepts in 1,000 dense programs
+* rule 2 without its left-to-right condition: 67 to 70 in 1,000 `order` programs. The dense mode finds 0 in 1,500, which is why the `order` mode exists.
 
 The old rule gives 20 wrong accepts in 3,000 dense programs.
 
-**`terms` step:** @TERMS@
+**`terms` step:** 6,810 defs, 0 different, the lower limits on the number of accepted programs unchanged.
 
-**Oracle** (TRIAL-EXPORT's, proves values instead of comparing outputs): @ORACLE@
+**Oracle** (TRIAL-EXPORT's, proves values instead of comparing outputs): 5,000 dense programs (seeds 301, 302) and 992 programs made from them to show a wrong type as a wrong value: 2,061 proved, 0 different, 0 wrong accepts. 13 not tested: Lean itself
+panics on `Nat.shiftl exponent is too big`. Of 996 older programs 867 are proved and 129 refused.
 
 **Reviews by other sessions:** STRICT-GAPS: 955 probes and 236 attacks, 0 wrong. FE-UNARY (`-a`, `~~~a`, `UInt64.op`, `max`, `min`): about 2,000 texts, 0 wrong.
 
 **A mistake on the way.** The first version accepted blocks that contain only numbers: `let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2`. All numbers are `Nat`, and Lean
 rejects it. The old rule accepted this too, and so did a sentence in NAT_NATIVE.md, now corrected.
 
-## What is lost (valid Lean, accepted today)
+## What is lost (valid Lean, accepted by the old rule)
 
-| set | accepted today | lost |
+| set | accepted before | lost |
 |---|--:|---|
 | probes, examples, kernels, natural kernels | 440 | 3: `p091`, `p092` (`let v := 5; v + a`), `p258` (`let v := match a with …; …`) |
 | nano's own source | 495 defs | 4: `s3`, `l13`, `v94`, `v133` |
