@@ -32,10 +32,9 @@ fnv1a −24 %, sieve −16 %. Native self-compile: 0.24 s → 0.22 s (A) → 0.2
 Times are means over 16 code positions, because alignment alone moves the same code by up to ±22 %. At one fixed position `wc` looks 14 % and
 collatz 12 % slower; over the positions `wc` is 4.9 % faster. So the `wc` slowdown of phase 1 is alignment, not real.
 
-ARM (the proved path: JArm on Gen's output; instruction counts under qemu, hardware times NOT measured), 28 kernels: step A −1.4 %, A and B −2.8 %
-(geometric mean); code −5.8 %. Best kadane −12 %, sieve −9 %. Worst: **fnv1a +10.0 %**, adler32 +5.3 %, crc32 +1.8 %: JArm turned Gen's old 17-instruction
-constant into one to four `movz` / `movk`; it does not know the new pieces, so a constant above 2047 now costs 3 to 11 instructions there.
-Teaching JArm's atom `li` (`e31`..`e34`) the new form would fix that: about 200 lines, and `LiBytes.lean` could go.
+ARM (the proved path: JArm on Gen's output; instruction counts under qemu, hardware times NOT measured), 28 kernels: step A −2.6 %, A and B
+**−4.0 %** (geometric means), none slower; code −8.1 %. Best sieve −12.5 %, kadane −12 %. This is with JArm's atom `li` on the 11-bit pieces
+(`e30`..`e34`; branch keep_round1_armli). Without it (d7f55da5) JArm did not turn the pieces into `movz` / `movk`: −2.8 %, fnv1a +10.0 %.
 Self-compile on ARM: 2,675 M → 2,406 M instructions (−10 %).
 
 ## 3. Checks
