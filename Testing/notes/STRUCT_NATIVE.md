@@ -180,7 +180,7 @@ The rules (TypSpec.lean) did not change. Checked for the new code: same result a
 `B2.bin` on the old source; 300 dense programs, 98 accepted, against Lean and on RISC-V: 97 right, 1 wrong accept that is a gap of nano without structures
 (FUZZ_FEATURES.md on `keep_round1_fuzzdense`, number 5).
 
-**Proof estimate.** `Nano/Lexer/TypSound.lean` proves one step completely, the end of a `let` value; it pops a part, extends the names, changes the expected type and writes a template.
+**Proof estimate.** A sample (in commit 1dbb3005, since replaced by the files below) proves one step completely, the end of a `let` value; it pops a part, extends the names, changes the expected type and writes a template.
 49 lines for the step, about 180 for the relations and shared lemmas, no `sorry`, checked in 2 s. Because `u` only grows, every relation survives a step by one short lemma each.
 From this I estimate 2,000 to 2,700 lines for the stage (guess: about 25 steps at 30 to 50 lines, 600 for the declarations, 300 for the templates, the rest shared). I have not written the
 same step for the old shape, so there is no measured comparison.
@@ -198,4 +198,21 @@ Lean's kernel prove that the text computes Lean's own `m`. For the rewritten cod
 One was refused by the tool: it could not show that Lean's `match v1.p.x with | 3 => …` (an `if` with a cast) equals nano's `if`; no difference on 48 inputs.
 The lowered text is read by nano's specification here, not by its machine code.
 
-**The proof waits.** The number rule in NumSpec is being replaced by a simpler, stricter one (`keep_round1_numfix`). It may make `$u` unnecessary where a type is written, which would change TypSpec.
+**Order of the proof.** The number rule in NumSpec is being replaced by a simpler, stricter one (`keep_round1_numfix`), which may make `$u` unnecessary where a type is written.
+So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
+
+**Wider test of the new code before the proof.** Random, targeted and mutant modes against Lean and RISC-V: 1,500 programs, 215 accepted, 0 wrong.
+`prove.py`, all runs together: 3,660 random programs, 1,046 accepted, 1,042 proved, 3 refused by the tool (`match` on a value: the `if` with a cast, as above), 1 timeout, 0 different.
+
+**State of the proof** (no `sorry`, checks in seconds; nothing uses it yet):
+
+| file | content |
+|---|---|
+| `TypName.lean` | comparing names, dots: `t200`, `t201` |
+| `TypRep.lean` | how `u` represents types, structures, defs and the scope; `scope_ok`: what a name means |
+| `TypFld.lean` | fields, paths, `okVar`, writing names and templates: `t203`, `t206` to `t208`, `t211`, `t216`, `t244` |
+| `TypPart.lean` | the open parts; field values `t214`; `t209`, `t210` |
+| `TypDone.lean` | `t212_ok`: a complete operand is what `done` says |
+
+Still to do: `t213` (`x :=`), the cases of `t224` and `t228`, the loop `t230`, the declarations (`t231` to `t253`), the templates of a new structure, the stage.
+One assumption came up: no word of the text is 256, the code of a hole (`Txt`). It holds if every character is a byte; this must be shown from the lexer's output.
