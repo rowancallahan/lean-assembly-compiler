@@ -201,7 +201,7 @@ s_x86() {
 }
 # Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
 # one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
-# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.5 GB. Nano.Expr.CExpr needs 8.6 GB and is NOT in the list
+# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.3 GB. Nano.Expr.CExpr needs 8.6 GB and is NOT in the list
 # below: it is built with the normal pool, as an import of SelfSrc. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
 # alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
