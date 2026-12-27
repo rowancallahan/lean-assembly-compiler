@@ -69,7 +69,7 @@ import Nano.SelfHost.SrcLink.Data66
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 523624
+def F : Nat := 521368
 def T472 : List Tok := []
 def X471 : List UInt8 := x471
 def W471 : List UInt64 := w471
