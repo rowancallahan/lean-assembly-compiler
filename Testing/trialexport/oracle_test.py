@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""TRIAL: oracle_test.py [N]: the gate of oracle.py.
+1. Must be proved: today's examples and kernels, and structpairs.txt: structure programs with the text that STRUCT-NATIVE's prototype
+   (branch keep_round1_structnative, a7c18fc2, Testing/nano/structnative/) makes of them for nano's parser.
+2. N damaged pairs (default 100): ONE token of the Lean side is changed, nano's text stays. The answer must not be "proved", unless the change has no
+   effect (an unused field, a branch that cannot be reached).
+Exit 1 if a program of 1 is not proved, or the tool breaks. The surviving changes are printed for the reader."""
+import collections, glob, os, random, re, sys, tempfile
+from oracle import check
+TOK = re.compile(r"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
+SW = {'+': '-', '-': '+', '*': '+', '&&&': '|||', '|||': '&&&', '^^^': '|||', '<<<': '>>>', '>>>': '<<<', '<': '==', '==': '<', '/': '%', '%': '/'}
+r = random.Random(20261227); N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
+T = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.abspath(T + '/../..'); W = tempfile.mkdtemp(); L = []; P = []; D = {}
+for p in re.split(r'(?m)^## ', open(T + '/structpairs.txt').read())[1:]:
+    n, rest = p.split('\n', 1); u, t = rest.split('\n-- nano:\n')
+    open(f'{W}/{n}.lean', 'w').write(u + '\n'); open(f'{W}/{n}.nano', 'w').write(t); L.append((n, f'{W}/{n}.lean', f'{W}/{n}.nano'))
+ns = len(L); lib = open(f'{TOP}/Nano/Lib/Math.lean').read()
+for f in sorted(glob.glob(f'{TOP}/Testing/nano/v2self/examples/*.lean') + glob.glob(f'{TOP}/Testing/programs/kernels/*.lean')):
+    t = open(f).read(); g = f'{W}/{os.path.basename(f)}'; open(g, 'w').write((lib if re.search(r'^-- lib: math$', t, re.M) else '') + t); L.append((os.path.basename(f), g, g))
+REFUSED = {'p_lit_let_anon', 'p_lit_let_field'}       # `let k := 5; .. k ..` in a pair: since NUM_RULE.md nano refuses it (k is a Nat for good), though Lean accepts it. Proved is fine too (a later rule may accept it)
+bad = [x for x in check(L) if x['verdict'] != 'proved' and not (x['id'] in REFUSED and x['verdict'] == 'nano_rejects')]
+L = [x for x in L if x[0] not in REFUSED]; ns -= len(REFUSED)
+for x in bad: print('NOT PROVED', x)
+if bad: sys.exit(1)
+L = L[:ns] * 2 + L[ns:]
+def other(x):       # another field name of the same length of path: p.x <-> p.y
+    a, _, f = x.rpartition('.'); return a + '.' + {'x': 'y', 'y': 'x', 'a': 'b', 'b': 'a', '1': '2', '2': '1'}[f]
+for n in range(100 * N):
+    if len(P) == N: break
+    i, u, t = r.choice(L); k = TOK.findall(open(u).read())
+    c = [j for j, x in enumerate(k) if x in SW and ''.join(k[j-1:j+1]) != '<-' and k[j+1:j+2] != ['>'] or x.isdigit() or re.fullmatch(r'[a-z]\w*(\.\w+)*\.[xyab]', x)]
+    if not c: continue
+    j = r.choice(c); y = SW.get(k[j]) or (str(int(k[j]) + 1) if k[j].isdigit() else other(k[j])); f = f'{W}/{len(P)}.lean'
+    open(f, 'w').write(''.join(k[:j] + [y] + k[j+1:])); D[str(len(P))] = f"{i}: {k[j]} -> {y} after {''.join(k[max(0, j-8):j])!r}"; P.append((len(P), f, t))
+res = check(P)
+for x in res:
+    if x['verdict'] in ('proved', 'tool_bug', 'timeout'): print(x['verdict'], D[x['id']], x['detail'][:150])
+print(ns, 'structure pairs and', len(L) - 2 * ns, 'programs proved;', len(P), 'damaged:', dict(collections.Counter(x['verdict'] for x in res)))
+sys.exit(any(x['verdict'] == 'tool_bug' for x in res))

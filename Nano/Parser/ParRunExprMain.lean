@@ -238,7 +238,7 @@ theorem pExpr_if {f cx tl r nx} : pExpr (f + 1) cx tl (.k 32 :: r) nx =
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
       match isU ta, r1 with
       | true, .k c :: r2 =>
-        if c = 23 ∨ c = 20 then
+        if c = 23 ∨ c = 20 ∨ c = 60 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
             match isU tb, r3 with
             | true, .k 33 :: r4 =>
@@ -246,7 +246,7 @@ theorem pExpr_if {f cx tl r nx} : pExpr (f + 1) cx tl (.k 32 :: r) nx =
                 match r5 with
                 | .k 34 :: r6 =>
                   (pExpr f cx tl r6 nx3).bind fun (e, te, r7, nx4) =>
-                    (tt.join te).map fun ty => (.ite (if c = 23 then 1 else 2) a b t e, ty, r7, nx4)
+                    (tt.join te).map fun ty => (.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a b t e, ty, r7, nx4)
                 | _ => none
             | _, _ => none
         else none
@@ -329,7 +329,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     | nE + 1, hI =>
     have hI' := binLoop_stop0 hI (by rw [hstI]; exact hstopE)
     have hsI : stI.toks = stE.toks := by rw [hstI]
-    have l1 : r2.length + 1 = stA.toks.length := by rcases hcr with ⟨h, _⟩ | ⟨h, _⟩ <;> simp [h]
+    have l1 : r2.length + 1 = stA.toks.length := by rcases hcr with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> simp [h]
     have l2 : r4.length + 1 = stB.toks.length := by simp [hr4]
     have l3 : r6.length + 1 = stT.toks.length := by simp [hr6]
     have l0 : st.toks.length = r.length + 1 := by simp [ht]
@@ -427,8 +427,13 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
       | inp => rw [htb.2] at hbu; cases hbu
       | bot => exact absurd rfl hnbB
     rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
-    rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
+    rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
     · rw [hcA]; simp only [ite_true]
+      rw [pB]; simp only [Option.bind_some, huB, hr4]
+      rw [pT]; simp only [Option.bind_some, hr6]
+      rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]
+      simp [hstI]
+    · rw [hcA]; simp only
       rw [pB]; simp only [Option.bind_some, huB, hr4]
       rw [pT]; simp only [Option.bind_some, hr6]
       rw [pE]; simp only [Option.bind_some, hjoin, Option.map_some, iteNode_toNd hna hnb hnt hne, hsI]

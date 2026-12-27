@@ -9,6 +9,7 @@ nano accept, with the same output.  FAIL (exit 1): nano accepts a text Lean reje
 stay valid, or the outputs differ (MEANING).  A reject probe Lean accepts is listed as narrow (allowed).
 DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).  UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 from multiprocessing import Pool
 D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
@@ -80,10 +81,10 @@ def lean_run(a):
 def nano(i, src):
     n = {}
     for tag, q, b, c in TARGETS:
-        code = subprocess.run(q + [f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
+        code = RC.compiled(q + [f"{D}/{b}", f"{D}/{c}"], src.encode())
         if not code: n[tag] = None; continue
         open(f"{T}/c{i}.{tag}", "wb").write(code)
-        r = subprocess.run(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], input=INP, capture_output=True).stdout
+        r = RC.output(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], INP)
         n[tag] = "[" + ",".join(str(v) for v in r) + "]"
     assert len({n[t[0]] is None for t in TARGETS}) == 1, f"the compilers disagree on {src!r}: {n}"
     return n

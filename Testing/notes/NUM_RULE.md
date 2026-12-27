@@ -97,10 +97,7 @@ numbers only (`3 - 5` is `Nat` arithmetic in Lean, 0, and would be 2^64 - 2 in n
 
 The list is `Testing/nano/v2self/numrule/refused.txt`, made by `refused.py`. The `terms` step reports its length, checks that nano still refuses these programs, and tests them with the written types.
 
-**Two refusals that come from nano, not from Lean:**
-* After `let k := 3`, `k < 5` and `k >= 3` pass, but `k > 2`, `2 <= k` and `3 > 2` do not. The desugaring writes `a > b` as `(a ^^^ M) < (b ^^^ M)`, M = 2^64 - 1, to keep the order of the
-  operands (`DsSpec.cmpDs`), and rule 4 allows no operator on a `Nat`. `^^^` would be safe there (it gives the same value below 2^64), but then both Expr emitters and their proof must
-  write a `Nat` xor. Do it together with `Nat` itself.
+**One refusal that comes from nano, not from Lean** (`k > 2` after `let k := 3` was another one until `>` got its own code, `FE_GT.md`):
 * `let k := 3; lp k a`: the parser gives `k` the shape of a `UInt64`, and a loop's counter must be a number or `len' x`. This was so before.
 
 ## After a Lean update

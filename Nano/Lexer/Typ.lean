@@ -289,7 +289,7 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
     (t209 u s (y + 1) (if y == 4 then 0 else cu) 0 0 e (bget u (s + 7)) j, bpush o q)
   else if y < 8 then
     if q == 7 then t212 u s cu (if y == 7 then j else 0) (if y == 7 then t222 u r s (bpush o 7) else bpush o 7)
-    else (t210 u r h 10 0 (if y == 4 then (if q == 23 then j else if q == 20 then j else 0)
+    else (t210 u r h 10 0 (if y == 4 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0)
       else if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
   else t226 t u s i q y a b (bget u (r + 4)) (t222 u r s o)
 

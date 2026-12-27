@@ -382,7 +382,7 @@ theorem identTok_flat (m r : List UInt64) :
   | nil => simp [identTok]
   | cons c m ih => simp [identTok, ih]
 
-theorem okTag_le (k : UInt64) (h : okTag k.toNat = true) : k.toNat ≤ 47 := by
+theorem okTag_le (k : UInt64) (h : okTag k.toNat = true) : k.toNat ≤ 47 ∨ k.toNat = 60 := by
   unfold okTag at h; simp at h; omega
 
 theorem split_sc (n : List UInt8) (r : List UInt64) :
@@ -1963,7 +1963,13 @@ theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : s
 theorem fa_new {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : ¬ isNew a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
   · exact h
-  · exact absurd (by simp [isNew, l, u]) hn
+  · by_cases e : k = 60
+    · subst e; exact emF [60] (by decide)
+    · have l2 : 61 ≤ k := by
+        rw [UInt64.le_iff_toNat_le] at l ⊢
+        have : k.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+        simp only [UInt64.reduceToNat] at l ⊢; omega
+      exact absurd (by simp [isNew, l2, u]) hn
 
 theorem fa_opnd {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : isOpnd a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
@@ -2085,9 +2091,6 @@ theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List 
     by_cases c12 : c = 1 ∨ c = 2
     · rw [ite_eq_left c12] at h; cgo_fleaf
     rw [ite_eq_right c12] at h
-    by_cases c3 : c = 3
-    · rw [ite_eq_left c3] at h; cgo_fleaf
-    rw [ite_eq_right c3] at h
     by_cases c45 : c = 4 ∨ c = 5
     · rw [ite_eq_left c45] at h; cgo_fleaf
     rw [ite_eq_right c45] at h
@@ -2130,8 +2133,15 @@ theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = tr
       have n5 : k ≠ 5 := by intro e; subst e; simp at l'
       have n14 : k ≠ 14 := by intro e; subst e; simp at l'
       have n32 : ¬ ([k] = [32]) := by intro e; simp at e; subst e; simp at l'
-      simp only [noRw, splitTok, n5, n14, ite_false, n32, isNew, l, u] at h
-      simp at h
+      simp only [noRw, splitTok, n5, n14, ite_false, n32, Bool.and_eq_true, Bool.not_eq_true'] at h
+      by_cases e : k = 60
+      · obtain ⟨toks, h'⟩ := noRw_tokL f r h0 h.2
+        exact ⟨_, .kw k n5 n14 (by rw [e]; decide) h'⟩
+      · have l2 : 61 ≤ k := by
+          rw [UInt64.le_iff_toNat_le] at l ⊢
+          have : k.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+          simp only [UInt64.reduceToNat] at l ⊢; omega
+        exact absurd h.1 (by simp [isNew, l2, u])
 
 /-- the condition stage's output is a token buffer -/
 theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : TokTW v := by
