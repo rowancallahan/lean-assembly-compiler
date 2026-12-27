@@ -202,10 +202,10 @@ s_x86() {
   echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
-# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB): three modules of the root closure need ~12.7 GB each as one Lean
-# process (the certificate of C.g56, Nano.Expr.SelfSrc, Nano.Main.SelfC), Nano.Expr.SrcFacts ~8 GB (the kernel checks on
-# C's source text, once for SelfSrc and SelfC, which then take seconds); everything else stays under 5 GB per process
-# and 5.5 GB in total with a pool of 4. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
+# one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
+# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.5 GB. Nano.Expr.CExpr needs 8.6 GB and is NOT in the list
+# below: it is built with the normal pool, as an import of SelfSrc. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
 # alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
