@@ -144,18 +144,18 @@ theorem t92_sound (t : Buf) (ht : t.length < 16777216) (h : t92 t ≠ []) :
   · rw [e, holes_len _ _ _ _ g1']; exact hl
 
 /-- **the desugar stage meets its specification**: if `C.t10` accepts a token buffer (below 2^24 words), its output is
-the desugaring `ds` of the buffer: the propositional spellings (`PropSpec.t140_props`), `dsN` (`t92_sound`), the ascription stage (`t137_sound`), with no def named like a
+the desugaring `ds` of the buffer: the propositional spellings (`PropSpec.t138_props`), `dsN` (`t92_sound`), the ascription stage (`t137_sound`), with no def named like a
 root name (`NameSpec.j10_sound`) -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢
   simp only at h ⊢
-  by_cases hj : j10 (t137 (t92 (t140 16777216 t 0 0 0))) = 1
+  by_cases hj : j10 (t137 (t92 (t138 16777216 t 0 0 0))) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
-    have h92 : t92 (t140 16777216 t 0 0 0) ≠ [] := by
+    have h92 : t92 (t138 16777216 t 0 0 0) ≠ [] := by
       intro e; rw [e] at h; exact h (by simp [t137, t133, bsize])
-    have h140 : t140 16777216 t 0 0 0 ≠ [] := by
+    have h138 : t138 16777216 t 0 0 0 ≠ [] := by
       intro e; rw [e] at h92; exact h92 (by decide)
-    obtain ⟨hp, hl0⟩ := PropSpec.t140_props t ht h140
+    obtain ⟨hp, hl0⟩ := PropSpec.t138_props t ht h138
     obtain ⟨hm, hl⟩ := t92_sound _ hl0 h92
     obtain ⟨ha, hl2⟩ := t137_sound _ hl h
     unfold ds; rw [hp, Option.bind_some, hm, Option.bind_some, ha, Option.bind_some]

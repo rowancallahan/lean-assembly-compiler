@@ -50,8 +50,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; first stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| free | t105–t111 | 56–59, 67–70 |
-| next free | t138– | 74–89 (90–99: lexer-internal kinds) |
+| propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
+| free | t105–t111 | 56–59, 67–70, 74–76 |
+| next free | t140– | 85–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

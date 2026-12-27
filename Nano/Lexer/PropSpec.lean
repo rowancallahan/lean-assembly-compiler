@@ -1,5 +1,5 @@
 /- Nano/Lexer/PropSpec: the SPECIFICATION of the propositional spellings of an `if` condition: `=` `≠` `≤` `≥` `∧` `∨` `¬` (the first part of the
-desugaring stage `C.t10`, code `C.t140`; used by `DsSpec.ds`), independent of its code.  Lean (Init/Prelude.lean, Init/Notation.lean, 4.35.0-rc3):
+desugaring stage `C.t10`, code `C.t138`; used by `DsSpec.ds`), independent of its code.  Lean (Init/Prelude.lean, Init/Notation.lean, 4.35.0-rc3):
 
     infix:50 " = "   infix:50 " ≠ "   infix:50 " ≤ "   infix:50 " ≥ "     infixr:35 " ∧ "   infixr:30 " ∨ "   notation:max "¬" p:40
     infix:50 " == "  infix:50 " != "  infix:50 " <= "  infix:50 " >= "    infixl:35 " && "  infixl:30 " || "  notation:max "!" b:40

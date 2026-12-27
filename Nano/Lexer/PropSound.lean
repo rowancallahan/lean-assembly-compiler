@@ -1,5 +1,5 @@
-/- Nano/Lexer/PropSound: the pass of the propositional spellings `C.t140` (Nano/Lexer/Dsg.lean) meets its specification `PropSpec.props`
-(Nano/Lexer/PropSpec.lean): `t140_sound`.  One word is replaced by one word, in place. -/
+/- Nano/Lexer/PropSound: the pass of the propositional spellings `C.t138` (Nano/Lexer/Dsg.lean) meets its specification `PropSpec.props`
+(Nano/Lexer/PropSpec.lean): `t138_sound`.  One word is replaced by one word, in place. -/
 import Nano.Lexer.CmpSound
 namespace PropSpec
 open C DsSpec
@@ -29,19 +29,19 @@ theorem one_id {A : List UInt64} {k : UInt64} (hh : A.head? = some k) (d m : Nat
 theorem take_set (t : List UInt64) (i : Nat) (v : UInt64) (h : i < t.length) : (t.set i v).take (i + 1) = t.take i ++ [v] := by
   rw [List.take_succ_eq_append_getElem (by simpa using h), List.take_set_of_le (Nat.le_refl i)]; simp
 
-theorem t140_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.length < 16777216 → i.toNat ≤ t.length → d.toNat ≤ i.toNat →
-    m.toNat ≤ 2 → t.length - i.toNat < f → t140 n t i d m ≠ [] →
-    ∃ out, go f (t.drop i.toNat) d.toNat m.toNat = some out ∧ t140 n t i d m = t.take i.toNat ++ out ∧ out.length = t.length - i.toNat
-  | 0, _, _, _, _, _, _, _, _, _, _, h => by simp [t140, bnew] at h
+theorem t138_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.length < 16777216 → i.toNat ≤ t.length → d.toNat ≤ i.toNat →
+    m.toNat ≤ 2 → t.length - i.toNat < f → t138 n t i d m ≠ [] →
+    ∃ out, go f (t.drop i.toNat) d.toNat m.toNat = some out ∧ t138 n t i d m = t.take i.toNat ++ out ∧ out.length = t.length - i.toNat
+  | 0, _, _, _, _, _, _, _, _, _, _, h => by simp [t138, bnew] at h
   | n + 1, t, i, d, m, f, ht, hi, hd, hm, hf, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     by_cases hlt : i < bsize t
     case neg =>
       have : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      simp only [t140, ite_eq_right hlt]
+      simp only [t138, ite_eq_right hlt]
       exact ⟨[], by rw [this]; simp [go], by rw [this]; simp, by simp [this]⟩
     have hl := (lt_bsize ht).1 hlt
-    simp only [t140, ite_eq_left hlt] at h ⊢
+    simp only [t138, ite_eq_left hlt] at h ⊢
     have c1 : t0 t i ≠ 0 := by intro e'; rw [ite_eq_left (bT e')] at h; exact h rfl
     rw [ite_eq_right (bN c1)] at h ⊢
     obtain ⟨e1, e2, e3, hsg, hh⟩ := tok_at t i ht hl c1
@@ -50,11 +50,11 @@ theorem t140_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
     -- a token that is copied, with the new depth and family
     have keep : ∀ d' m' : UInt64, d'.toNat ≤ (t0 t i).toNat → m'.toNat ≤ 2 →
         one (slice t i.toNat (t0 t i).toNat) d.toNat m.toNat = some (slice t i.toNat (t0 t i).toNat, d'.toNat, m'.toNat) →
-        t140 n t (t0 t i) d' m' ≠ [] →
-        ∃ out, go (f + 1) (t.drop i.toNat) d.toNat m.toNat = some out ∧ t140 n t (t0 t i) d' m' = t.take i.toNat ++ out ∧
+        t138 n t (t0 t i) d' m' ≠ [] →
+        ∃ out, go (f + 1) (t.drop i.toNat) d.toNat m.toNat = some out ∧ t138 n t (t0 t i) d' m' = t.take i.toNat ++ out ∧
           out.length = t.length - i.toNat := by
       intro d' m' hd' hm' ho hn
-      obtain ⟨out, g1, g2, g3⟩ := t140_sound n t (t0 t i) d' m' f ht e2 hd' hm' (by omega) hn
+      obtain ⟨out, g1, g2, g3⟩ := t138_sound n t (t0 t i) d' m' f ht e2 hd' hm' (by omega) hn
       refine ⟨slice t i.toNat (t0 t i).toNat ++ out, ?_, ?_, by simp [hln, g3]; omega⟩
       · rw [drop_cons' hl] at e3 ⊢
         simp only [go, e3, Option.bind_some, ho, g1, Option.map_some]
@@ -135,7 +135,7 @@ theorem t140_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
     generalize hw : (if (k == 83) = true then (23 : UInt64) else k - 16) = w at h ⊢
     have hst : bset t i w = t.set i.toNat w := by simp [bset]
     have hsz : (bset t i w).length = t.length := by rw [hst]; simp
-    obtain ⟨out, g1, g2, g3⟩ := t140_sound n (bset t i w) (t0 t i) d _ f (by omega) (by omega) (by omega) hm3 (by omega) h
+    obtain ⟨out, g1, g2, g3⟩ := t138_sound n (bset t i w) (t0 t i) d _ f (by omega) (by omega) (by omega) hm3 (by omega) h
     have hdr : (bset t i w).drop (t0 t i).toNat = t.drop (t0 t i).toNat := by rw [hst, List.drop_set_of_lt (by omega)]
     rw [hdr] at g1
     refine ⟨w :: out, ?_, ?_, by simp [g3, hsz]; omega⟩
@@ -145,10 +145,10 @@ theorem t140_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
     · rw [g2, hst, hE, take_set _ _ _ hl]; simp
 
 /-- **the pass meets its specification** -/
-theorem t140_props (t : Buf) (ht : t.length < 16777216) (h : t140 16777216 t 0 0 0 ≠ []) :
-    props t = some (t140 16777216 t 0 0 0) ∧ (t140 16777216 t 0 0 0).length < 16777216 := by
-  obtain ⟨out, g1, g2, g3⟩ := t140_sound 16777216 t 0 0 0 (t.length + 1) ht (by simp) (by simp) (by simp) (by simp) h
-  have e : t140 16777216 t 0 0 0 = out := by simpa using g2
+theorem t138_props (t : Buf) (ht : t.length < 16777216) (h : t138 16777216 t 0 0 0 ≠ []) :
+    props t = some (t138 16777216 t 0 0 0) ∧ (t138 16777216 t 0 0 0).length < 16777216 := by
+  obtain ⟨out, g1, g2, g3⟩ := t138_sound 16777216 t 0 0 0 (t.length + 1) ht (by simp) (by simp) (by simp) (by simp) h
+  have e : t138 16777216 t 0 0 0 = out := by simpa using g2
   exact ⟨by rw [e]; simpa [props] using g1, by rw [e, g3]; simpa using ht⟩
 
 end PropSpec

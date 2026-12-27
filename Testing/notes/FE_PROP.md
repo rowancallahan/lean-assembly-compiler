@@ -1,7 +1,7 @@
 # FE_PROP: `=` `≠` `≤` `≥` `∧` `∨` `¬` in `if` conditions
 
 Branch `keep_round1_propcond`. Why: of 50 natural programs, most refusals were spelling, and these are the forms Lean users write most.
-Specification: `Nano/Lexer/PropSpec.lean`; code: `C.t140`; proof: `PropSound.lean` (the pass), `DsTok.lean` (`props_tokWF`, `props_id`), `Lex2Sound.lean` (the lexer).
+Specification: `Nano/Lexer/PropSpec.lean`; code: `C.t138`; proof: `PropSound.lean` (the pass), `DsTok.lean` (`props_tokWF`, `props_id`), `Lex2Sound.lean` (the lexer).
 
 ## What nano accepts now
 `if a = b`, `a ≠ b`, `a ≤ b`, `a ≥ b`, `p ∧ q`, `p ∨ q`, `¬ p`, also in `else if`, in conditions inside operands, and next to the old spellings (`¬ a == b`, `!(a = b)`, `a = b && c = d`).
