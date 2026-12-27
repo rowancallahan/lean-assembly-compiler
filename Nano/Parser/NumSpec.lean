@@ -37,7 +37,7 @@ numeral as a UInt64 word, so a program is accepted only when Lean gives each num
   (`let k := 65; a <<< k`: the shift types `k`).  A `match` with a literal
   pattern whose discriminant has no type yet makes the discriminant a Nat at once (`match 31 with | 5 => a | p => p`,
   `let v := 3; match v with | 2 => a | _ => v`: Lean rejects); after desugaring that is a let whose body starts with
-  `if slot == literal` (`mLike`; also the or-pattern and two-scrutinee forms, and a later arm of the chain), so (b)
+  `if literal == slot` (`mLike`: the literal stands left in a desugared `match`, right in most hand-written tests; also the or-pattern and two-scrutinee forms, and a later arm of the chain), so (b)
   also counts such a let on the tail walk as an event unless its value is typed at once.  Comparisons shield what is
   outside them (`binrel%` runs under `withSynthesizeLight`), so the conditions on the tail walk are not searched.
   Conservative: `typedV` is a shape test, so a let of a typed local (`let c := a; …`) counts as waiting. -/
@@ -103,14 +103,15 @@ def leaves : Nat → Nd → List Nd
   | _, e => [e]
 
 /-- the operands `x`, `y` of an `==` test slot `s` against a literal, as the arms of a desugared `match` do
-(Nano/Lexer/DsSpec.lean): `s == 3`; an or-pattern `(if s == 3 then s else 7) == s`; two scrutinees
-`(if s == 3 then (if s' == 7 then 1 else 0) else 0) == 1` (`pat2`: the inner test) -/
+(Nano/Lexer/DsSpec.lean): `3 == s`; an or-pattern `(if 3 == s then s else 7) == s`; two scrutinees
+`(if 3 == s then (if 7 == s' then 1 else 0) else 0) == 1` (`pat2`: the inner test).  A hand-written `s == 3` is not
+one of these; a hand-written `3 == s` is taken for one -/
 def pat2 (s : Nat) : Nd → Bool
-  | .ite _ (.loc s' _) (.const _) _ _ => s' == s
+  | .ite _ (.const _) (.loc s' _) _ _ => s' == s
   | _ => false
 def pat (s : Nat) : Nd → Nd → Bool
-  | .loc s' _, .const _ => s' == s
-  | .ite _ (.loc s' _) (.const _) t _, _ => s' == s || pat2 s t
+  | .const _, .loc s' _ => s' == s
+  | .ite _ (.const _) (.loc s' _) t _, _ => s' == s || pat2 s t
   | _, _ => false
 /-- an `if` chain (the arms of a `match`) tests slot `s` against a literal -/
 def tst (s : Nat) : Nat → Nd → Bool
@@ -350,7 +351,7 @@ value or an operand; inside an arm of a `match` (and in the value and body of a 
 comparison of the postponed value with a literal then makes it a Nat, and the def is rejected:
 `match a with | 0 => 1 | n => let v := (match n with | 1 => a | _ => n); if v < 5 then 7 else a`.  The same lines
 directly under `def … :=`, in an `if` branch or in a fuel clause are accepted.  After desugaring a `match` is
-`let μ := E; if μ == 3 then A else if μ == 4 then B else C`, the tree of hand-written code, so the arms are found
+`let μ := E; if 3 == μ then A else if 4 == μ then B else C`, the tree of hand-written code, so the arms are found
 from the tree.  The state for the nodes in pre-order: `sk` nodes to pass (the operands of a test), then `ar` nodes
 inside an arm, then one node in mode `ch` (0: none; 2: the body of a one-word `let`; 3: the else-branch of a test),
 `s`: the slot of that `let`.

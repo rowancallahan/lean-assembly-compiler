@@ -103,8 +103,8 @@ theorem lits_frag : ∀ (f : Nat) (ts : List UInt64) (ws : List (List UInt64)) (
         cases ws' with
         | nil => exact absurd rfl g2
         | cons w2 ws' =>
-          have := frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fk [32] (by decide)) frag_MU)
-            (fk [23] (by decide))) fa) (fk [33] (by decide))) frag_MU) (frag_app (fk [34] (by decide)) g1)
+          have := frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fk [32] (by decide)) fa)
+            (fk [23] (by decide))) frag_MU) (fk [33] (by decide))) frag_MU) (frag_app (fk [34] (by decide)) g1)
           simpa [orCode] using this
       · cases h
     · rw [ite_eq_right c5] at h; cases h
@@ -154,13 +154,13 @@ theorem pat2_frag {r1 r2 : List UInt64} {p q : Option (List UInt64)} {toks : Lis
       refine ⟨?_, tokL_tail hrc (by decide) (by decide)⟩
       rcases p' with _ | x <;> rcases q' with _ | y
       · exact fpre b
-      · exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU2) (fk [23] (by decide)))
-          (fq y rfl)) (fk [33] (by decide))
-      · exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU) (fk [23] (by decide)))
-          (fp x rfl)) (fk [33] (by decide))
+      · exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) (fq y rfl)) (fk [23] (by decide)))
+          frag_MU2) (fk [33] (by decide))
+      · exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) (fp x rfl)) (fk [23] (by decide)))
+          frag_MU) (fk [33] (by decide))
       · exact frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app
-          (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32, 6, 32] (by decide))) frag_MU)
-          (fk [23] (by decide))) (fp x rfl)) (fk [33, 6, 32] (by decide))) frag_MU2) (fk [23] (by decide))) (fq y rfl))
+          (frag_app (frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32, 6, 32] (by decide))) (fp x rfl))
+          (fk [23] (by decide))) frag_MU) (fk [33, 6, 32] (by decide))) (fq y rfl)) (fk [23] (by decide))) frag_MU2)
           (fk [33] (by decide))) frag_ONE) (fk [34] (by decide))) frag_ZERO) (fk [7, 34] (by decide))) frag_ZERO)
           (fk [7, 23] (by decide))) frag_ONE) (fk [33] (by decide))
     · cases h
@@ -180,7 +180,7 @@ theorem pat_frag {r1 r2 w : List UInt64} {p : Pat} {b c : Bool} {toks : List Tok
     · simp only [Option.some.injEq, Prod.mk.injEq] at hp; obtain ⟨rfl, rfl⟩ := hp
       simp only [armCode, Option.some.injEq, Prod.mk.injEq] at ha; obtain ⟨rfl, rfl⟩ := ha
       refine ⟨?_, one _ rfl⟩
-      exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) frag_MU) (fk [23] (by decide))) fa)
+      exact frag_app (frag_app (frag_app (frag_app (frag_app (fpre b) (fk [32] (by decide))) fa) (fk [23] (by decide))) frag_MU)
         (fk [33] (by decide))
     · obtain ⟨⟨ws, r2'⟩, hl, he⟩ := Option.map_eq_some_iff.1 hp
       simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he

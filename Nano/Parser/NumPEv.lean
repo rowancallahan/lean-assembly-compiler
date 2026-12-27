@@ -89,34 +89,34 @@ theorem u103_ok {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} {a b : Nd} {r : Bu
   unfold u103
   simp only [ha]
   cases a with
-  | loc s' w' =>
+  | const k =>
     cases b with
-    | const k =>
+    | loc s' w' =>
       simp only [NumSpec.pat, beq_iff_eq] at hp
       subst hp
-      have h0 : x.drop q = [2, u s', u w', 1] ++ ([k] ++ r) := by rw [hx]; simp [Nd.ser, toU]
+      have h0 : x.drop q = [1, k, 2, u s'] ++ ([u w'] ++ r) := by rw [hx]; simp [Nd.ser, toU]
       have hl := drop_len h0 (by simp)
       simp at hl
-      have g0 : bget x (u q) = 2 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
-      have g1 : bget x (u (q + 1)) = u s' := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
-      have g3 : bget x (u (q + 3)) = 1 := by have := xw' h0 (k := 3) (by simp) (by omega); simpa using this
-      rw [g0, g1, g3]; simp
+      have g0 : bget x (u q) = 1 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
+      have g2 : bget x (u (q + 2)) = 2 := by have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
+      have g3 : bget x (u (q + 3)) = u s' := by have := xw' h0 (k := 3) (by simp) (by omega); simpa using this
+      rw [g0, g2, g3]; simp
     | _ => simp [NumSpec.pat] at hp
   | ite c a2 b2 t e =>
     cases a2 with
-    | loc s' w' =>
+    | const k =>
       cases b2 with
-      | const k =>
+      | loc s' w' =>
         simp only [NumSpec.pat, Bool.or_eq_true, beq_iff_eq] at hp
-        have h0 : x.drop q = [4, u c, 2, u s', u w', 1] ++ ([k] ++ (t.ser ++ (e.ser ++ (b.ser ++ r)))) := by
+        have h0 : x.drop q = [4, u c, 1, k, 2, u s'] ++ ([u w'] ++ (t.ser ++ (e.ser ++ (b.ser ++ r)))) := by
           rw [hx]; simp [Nd.ser, toU]
         have hl := drop_len h0 (by simp)
         simp at hl
         have g0 : bget x (u q) = 4 := by have := xw' h0 (k := 0) (by simp) (by omega); simpa using this
-        have g2 : bget x (u (q + 2)) = 2 := by have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
-        have g3 : bget x (u (q + 3)) = u s' := by have := xw' h0 (k := 3) (by simp) (by omega); simpa using this
-        have g5 : bget x (u (q + 5)) = 1 := by have := xw' h0 (k := 5) (by simp) (by omega); simpa using this
-        rw [g0, g2, g3, g5]
+        have g2 : bget x (u (q + 2)) = 1 := by have := xw' h0 (k := 2) (by simp) (by omega); simpa using this
+        have g4 : bget x (u (q + 4)) = 2 := by have := xw' h0 (k := 4) (by simp) (by omega); simpa using this
+        have g5 : bget x (u (q + 5)) = u s' := by have := xw' h0 (k := 5) (by simp) (by omega); simpa using this
+        rw [g0, g2, g4, g5]
         by_cases hu : u s' = u s
         · simp [hu]
         · rcases hp with rfl | hp
@@ -124,20 +124,20 @@ theorem u103_ok {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} {a b : Nd} {r : Bu
           · cases t with
             | ite c2 a3 b3 t2 e2 =>
               cases a3 with
-              | loc s2 w2 =>
+              | const k2 =>
                 cases b3 with
-                | const k2 =>
+                | loc s2 w2 =>
                   simp only [NumSpec.pat2, beq_iff_eq] at hp
                   subst hp
-                  have h1 : x.drop q = [4, u c, 2, u s', u w', 1, k, 4, u c2, 2, u s2, u w2, 1] ++
-                      ([k2] ++ (t2.ser ++ (e2.ser ++ (e.ser ++ (b.ser ++ r))))) := by rw [hx]; simp [Nd.ser, toU]
+                  have h1 : x.drop q = [4, u c, 1, k, 2, u s', u w', 4, u c2, 1, k2, 2, u s2] ++
+                      ([u w2] ++ (t2.ser ++ (e2.ser ++ (e.ser ++ (b.ser ++ r))))) := by rw [hx]; simp [Nd.ser, toU]
                   have hl1 := drop_len h1 (by simp)
                   simp at hl1
                   have g7 : bget x (u (q + 7)) = 4 := by have := xw' h1 (k := 7) (by simp) (by omega); simpa using this
-                  have g9 : bget x (u (q + 9)) = 2 := by have := xw' h1 (k := 9) (by simp) (by omega); simpa using this
-                  have g10 : bget x (u (q + 10)) = u s2 := by have := xw' h1 (k := 10) (by simp) (by omega); simpa using this
-                  have g12 : bget x (u (q + 12)) = 1 := by have := xw' h1 (k := 12) (by simp) (by omega); simpa using this
-                  rw [g7, g9, g10, g12]; simp
+                  have g9 : bget x (u (q + 9)) = 1 := by have := xw' h1 (k := 9) (by simp) (by omega); simpa using this
+                  have g11 : bget x (u (q + 11)) = 2 := by have := xw' h1 (k := 11) (by simp) (by omega); simpa using this
+                  have g12 : bget x (u (q + 12)) = u s2 := by have := xw' h1 (k := 12) (by simp) (by omega); simpa using this
+                  rw [g7, g9, g11, g12]; simp
                 | _ => simp [NumSpec.pat2] at hp
               | _ => simp [NumSpec.pat2] at hp
             | _ => simp [NumSpec.pat2] at hp

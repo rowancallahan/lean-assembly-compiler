@@ -159,6 +159,30 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
 | now (21-bit hashes, 3 per constant) | 526 | 792,024 (**+71,448** over wave1, all rules included) |
 
+## 1c. A desugared `match` puts the literal left (`if 3 == μ`), so a hand-written `if v == 3` is no event
+
+Rule (d) of section 1 counted every let whose body starts `if slot == literal` as a desugared literal `match`
+(`mLike`), because the desugaring wrote exactly that. Lean defaults the discriminant of such a `match` at once, but
+not the operand of a hand-written `==`, so `let v := 3; if v == 2 then a else v` (Lean-valid, the most likely loss
+of this branch) was rejected. Now `DsSpec` writes the tests of a `match` with the literal LEFT: `if 3 == μ`, the
+or-pattern value `if 3 == μ then μ else …`, the two-scrutinee test `if 3 == μ then (if 7 == μ' then 1 else 0) else 0`;
+`NumSpec.pat` / `pat2` look for that order. A hand-written `v == 3` is no longer taken for a `match`; a hand-written
+`3 == v` now is.
+
+Changed: DsSpec.lean (`orCode`, `armCode`, `armCode2`: operand order only), Dsg.lean (`t60`, `t64`, `t7`), DsTok.lean
+(5 fragment proofs; DsSound needed no change), NumSpec.lean (`pat`, `pat2`), NumC.lean (`u103`), NumPEv.lean
+(`u103_ok`), terms_lemmas.lean (`lit_T` gives `k = s`, `T_or1` / `T_or2` give `y = x`).
+Code size: B2 780,288 bytes before and after; 212 programs with a `match` (probes, probe set, examples) compile to
+the same size with both compilers. Term check: same counts (below).
+
+Probes hw01–hw28 against Lean (22 accepted, with Lean's output). Given back: u10, a18, cm02, ts15 and the hw forms
+`let v := 3; if v == 2 …`, also next to `&&`, `||`, `!=`, an alias, a tuple let, inside a match arm.
+Lost (Lean-valid, accepted before): a hand-written literal-left test of a numeral let that is used as a UInt64
+later: `let v := 3; if 2 == v then a else v` (u11, hw07, hw28), the same inside an or-pattern-like or two-test
+value (hw04, hw20), and `let v := 3; if 2 < v && v != 4 then a else v` (cm06: `&&` desugars to
+`(if 2 < v then … ) == 1`, which `pat` takes for a two-scrutinee test whatever the inner comparison is; before the
+change the mirror form `v < 2 && …` was the lost one). On the 525-program probe set nothing changes.
+
 ## 3. Type ascription on a let (AscSpec; replaces keep_round1_feascribe)
 
 `let x : UInt64 := E; B` is read as `let x := @ (E); B`, and `def @ (a : UInt64) : UInt64 := a` is put before the
@@ -207,7 +231,8 @@ checked mode fails visibly on such a text until it gets one (unfold `@`, as the 
    the AST rule cannot tell the typed `bnew` from the untyped `[]`.
    To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
    the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.
-2. (not given back by the scoped rule (b): this is rule (d), on the tail walk)
+2. (given back 2026-12-27, section 1c: the desugaring now puts the literal left, and `if 2 == v` is the form that
+   is lost instead; what follows is the state before and the general fix)
    `let v := 3; if v == 2 then a else v` (u10, a18), `let v0 := 1; if v0 == 1 then … else …` in general: a hand-written
    let + `if slot == literal`. Rule (d): after desugaring it is the tree of `match v with | 2 => a | _ => v`, which
    Lean rejects. Workaround today: `if 2 == v`.
@@ -388,3 +413,10 @@ terms fast: 1425 programs, 4969 defs, 0 different (22 programs with the entry `@
 `TermCheck.idU`), self-test 470 changed programs 0 not reported, 444 pairs 0 wrong.
 Files in the ARM / x86 closure added by these two commits: Nano/Lexer/AscSpec, AscSound, NameC (linter option only).
 
+Match-order commit (section 1c), on the ascription commit, no full gate here: RISC-V fixpoint (B2 780,288 bytes, the
+same size; C 481 defs), GA_arm fixpoint (821,072), test_arm 80 OK, test_jx86 all PASS (self_X 865,768), numOk true for
+S, A, X, E, D, root `lake build` exit 0 (832 jobs), generated.py --check OK (296), strictgaps/run.sh 955 probes (nano
+566, Lean 778, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 409/525 lost 0, amount_probe 0 violations, feat_fuzz 1029 programs 0 violations, terms fast: 1425
+programs, 4969 defs, 4482 the same term, 487 equal by proof, 0 different (the counts of the commit before), self-test
+0 not reported, 0 wrong pairs.

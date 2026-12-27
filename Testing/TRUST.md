@@ -103,7 +103,7 @@ All only REJECT more; an accepted program keeps its meaning.
    a let waits if its value is not typed at once, `typedV`; `d` = the waiting lets in scope). Off the tail walk
    (`sc` / `hit`): no let while a let waits, no tuple or match-like let with an untyped value, no shift while a let
    waits unless its amount is typed at once or is the one waiting let. On the tail walk: no let whose body starts
-   `if slot == literal` (a desugared literal `match`, `mLike`; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
+   `if literal == slot` (a desugared literal `match`, `mLike`; since 2026-12-27 the desugaring puts the literal left, and a hand-written `if slot == literal` is no event; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
    and tested, not proved: that these are all the places where Lean defaults a waiting numeral (375 probes in
    Testing/nano/v2self/strictgaps, amount_probe, feat_fuzz: 0 violations); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
    (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple

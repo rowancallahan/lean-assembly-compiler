@@ -4,7 +4,7 @@ come out as without this file). Nothing
 here is trusted: a rule is a lemma, and `term_rules` ends in a proof of `Lean's term = nano's term` that the kernel checks.
 
 `termCheckT p a b` is `if p then a else b` with no `Decidable` argument. Both terms are turned into trees of it whose
-conditions are atoms (`a < b`, `s = k`), tested in source order; equal programs then give the same tree. -/
+conditions are atoms (`a < b`, `k = s`: a `match` literal stands left, as in nano's desugaring), tested in source order; equal programs then give the same tree. -/
 noncomputable def termCheckT {α : Sort u} (p : Prop) (a b : α) : α := @ite α p (Classical.propDecidable p) a b
 namespace TermCheck
 open Classical in
@@ -14,10 +14,10 @@ theorem ite_T {α : Sort u} (p : Prop) (d : Decidable p) (a b : α) : @ite α p 
 theorem dite_T {α : Sort u} (p : Prop) (d : Decidable p) (a b : α) : @dite α p d (fun _ => a) (fun _ => b) = termCheckT p a b := by
   rw [← ite_T p d]; rfl
 theorem lit_T {A : Type} {α : Sort u} (s k : A) (d : Decidable (s = k)) (b r : α) :
-    @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) b) (fun _ => r) = termCheckT (s = k) b r := by
+    @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) b) (fun _ => r) = termCheckT (k = s) b r := by
   rw [T_eq]; by_cases h : s = k
   · subst h; simp
-  · simp [h]
+  · simp [h, Ne.symm h]
 theorem T_true {α : Sort u} (a b : α) : termCheckT True a b = a := by simp [T_eq]
 theorem T_false {α : Sort u} (a b : α) : termCheckT False a b = b := by simp [T_eq]
 theorem T_same {α : Sort u} (p : Prop) (a : α) : termCheckT p a a = a := by simp [T_eq]
@@ -36,11 +36,11 @@ theorem one_one : ((1 : Nat) = 1) = True := by simp
 theorem zero_one : ((0 : Nat) = 1) = False := by simp
 theorem one_zero : ((1 : Nat) = 0) = False := by simp
 theorem T_or1 {A : Type} {α : Sort u} (p : Prop) (x y : A) (a b : α) :
-    termCheckT (termCheckT p x y = x) a b = termCheckT p a (termCheckT (x = y) a b) := by
-  rcases Classical.propComplete p with h | h <;> subst h <;> simp [T_true, T_false, eq_comm]
-theorem T_or2 {A : Type} {α : Sort u} (p : Prop) (x y : A) (a b : α) :
-    termCheckT (x = termCheckT p x y) a b = termCheckT p a (termCheckT (x = y) a b) := by
+    termCheckT (termCheckT p x y = x) a b = termCheckT p a (termCheckT (y = x) a b) := by
   rcases Classical.propComplete p with h | h <;> subst h <;> simp [T_true, T_false]
+theorem T_or2 {A : Type} {α : Sort u} (p : Prop) (x y : A) (a b : α) :
+    termCheckT (x = termCheckT p x y) a b = termCheckT p a (termCheckT (y = x) a b) := by
+  rcases Classical.propComplete p with h | h <;> subst h <;> simp [T_true, T_false, eq_comm]
 theorem gt64 (a b : UInt64) : (a > b) = (b < a) := rfl
 theorem gtN (a b : Nat) : (a > b) = (b < a) := rfl
 theorem ge64 (a b : UInt64) : (a ≥ b) = ¬ (a < b) := by simp [UInt64.not_lt]

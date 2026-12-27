@@ -937,12 +937,12 @@ def u94 (x : Buf) (q p : UInt64) : UInt64 :=
 -- the operands at q of an `==` test slot s against a literal (`pat`: 1)
 def u103 (x : Buf) (s q : UInt64) : UInt64 :=
   let t := bget x q;
-  if t == 2 then (if bget x (q + 1) == s then (if bget x (q + 3) == 1 then 1 else 0) else 0)
+  if t == 1 then (if bget x (q + 2) == 2 then (if bget x (q + 3) == s then 1 else 0) else 0)
   else if t == 4 then
-    (if bget x (q + 2) == 2 then (if bget x (q + 5) == 1 then
-      (if bget x (q + 3) == s then 1
-       else if bget x (q + 7) == 4 then (if bget x (q + 9) == 2 then (if bget x (q + 12) == 1 then
-         (if bget x (q + 10) == s then 1 else 0) else 0) else 0) else 0)
+    (if bget x (q + 2) == 1 then (if bget x (q + 4) == 2 then
+      (if bget x (q + 5) == s then 1
+       else if bget x (q + 7) == 4 then (if bget x (q + 9) == 1 then (if bget x (q + 11) == 2 then
+         (if bget x (q + 12) == s then 1 else 0) else 0) else 0) else 0)
      else 0) else 0)
   else 0
 

@@ -1,7 +1,7 @@
 /- Nano/Lexer: the MATCH DESUGAR stage `t10` between the lexer (`s10`) and the parser (`y16`) (exp-syntax,
 Testing/notes/SYNTAX_EXP.md §2; specification: `DsSpec.ds`, Nano/Lexer/DsSpec.lean).
 Token words in, token words out (or the EMPTY Buf: reject).  `match E with | 3 => a | 7 => b | y => c` becomes
-`let μ := E; if μ == 3 then a else if μ == 7 then b else let y := μ; c` (μ = the identifier spelled `$`, not a Lean
+`let μ := E; if 3 == μ then a else if 7 == μ then b else let y := μ; c` (μ = the identifier spelled `$`, not a Lean
 name); `| _ =>` becomes `else`; a first arm `| (x, y) =>` becomes `let (x, y) := μ;`.  `match` and `with` are the
 identifiers with those spellings (Lean keywords).  Per paren depth d one cell: 0 no match, 1 a match still needing a
 catch-all arm, 2 a match with its catch-all arm.  A match ends at the `)` of its depth, at the next `def` or at the end;
@@ -18,7 +18,7 @@ is the pass (`t31` a token's class, `t36` the end of a term, `t33`/`t32` move th
 argument by three reversals in place).  `t20` is the match desugaring.
 `t12` first rejects a match with two literal arms of the same value (`DsSpec.dupOk`): each open match (per depth, `s`)
 has an id; the literals seen are appended to `u` as (id, 8 value words), `t13`/`t14` look one up, `t15` adds one.
-An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if μ == 3 then μ else if μ == 7 then μ else 9) == μ then`
+An or-pattern of literals `| 3 | 7 | 9 =>` becomes `if (if 3 == μ then μ else if 7 == μ then μ else 9) == μ then`
 (`t60`, from the first literal; `DsSpec.lits`, `orCode`); `t61` is its part of the `t12` check (each literal is looked up
 and added).
 Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): while a scrutinee is read its depth's cell is
@@ -82,7 +82,7 @@ def t60 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
       if e == 0 then (0, bnew)
       else if bget t j == 5 then
         if bget t e == 19 then ((e + 1) * 4 + 1, bpush (t5 (bpush (bpush (t6 16777216 t j e o) 7) 23)) 33)
-        else if bget t e == 18 then t60 n t (e + 1) (bpush (t5 (bpush (t6 16777216 t j e (bpush (t5 (bpush o 32)) 23)) 33)) 34)
+        else if bget t e == 18 then t60 n t (e + 1) (bpush (t5 (bpush (t5 (bpush (t6 16777216 t j e (bpush o 32)) 23)) 33)) 34)
         else (0, bnew)
       else (0, bnew)
     else (0, bnew)
@@ -106,13 +106,13 @@ def t64 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
         else if bget t g == 19 then
           if bget t j == 5 then
             if bget t (e + 1) == 5 then
-              ((g + 1) * 4 + 3, t91 (t6 16777216 t (e + 1) g (bpush (t65 (bpush (bpush (bpush (t6 16777216 t j e (bpush (t5 (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
+              ((g + 1) * 4 + 3, t91 (t65 (bpush (t6 16777216 t (e + 1) g (bpush (bpush (bpush (t5 (bpush (t6 16777216 t j e (bpush (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6) 32)) 23)) 33) 6) 32)) 23)))
             else if t4 t (e + 1) g == 1 then
-              ((g + 1) * 4 + 3, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
+              ((g + 1) * 4 + 3, bpush (t5 (bpush (t6 16777216 t j e (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
             else (0, bnew)
           else if t4 t j e == 1 then
             if bget t (e + 1) == 5 then
-              ((g + 1) * 4 + 3, bpush (t6 16777216 t (e + 1) g (bpush (t65 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
+              ((g + 1) * 4 + 3, bpush (t65 (bpush (t6 16777216 t (e + 1) g (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
             else if t4 t (e + 1) g == 1 then ((g + 1) * 4 + 2, if f == 1 then o else bpush o 34)
             else (0, bnew)
           else (0, bnew)
@@ -126,7 +126,7 @@ def t7 (t : Buf) (j f : UInt64) (o : Buf) : UInt64 × Buf :=
   if j < bsize t then
     if e == 0 then (0, bnew)
     else if bget t j == 5 then if bget t e == 19 then
-        ((e + 1) * 4 + 1, bpush (t6 16777216 t j e (bpush (t5 (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
+        ((e + 1) * 4 + 1, bpush (t5 (bpush (t6 16777216 t j e (bpush (if f == 1 then o else bpush o 34) 32)) 23)) 33)
       else t60 16777216 t j (bpush (bpush (if f == 1 then o else bpush o 34) 32) 6)
     else if t4 t j e == 1 then if bget t e == 19 then ((e + 1) * 4 + 2, if f == 1 then o else bpush o 34) else (0, bnew)
     else if bget t j == 14 then if bget t e == 19 then
