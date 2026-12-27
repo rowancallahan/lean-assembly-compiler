@@ -19,12 +19,11 @@ theorem alenL_append (a b : List NAt) : alenL (a ++ b) = alenL a + alenL b := by
   | nil => simp [alenL]
   | cons x l ih => simp only [List.cons_append, alenL, ih]; omega
 
-theorem liT8_pos (d : Nat) (v : UInt64) : 1 ≤ (liT8 d v).length := by
-  unfold liT8; split <;> simp
+theorem liT_pos (d : Nat) (v : UInt64) : 1 ≤ (liT d v).length := by rw [liT_len]; omega
 
 /-- every atom has a J instruction -/
 theorem NTm.j_pos (t : NTm) : 1 ≤ t.j.length := by
-  cases t <;> simp only [NTm.j] <;> first | exact liT8_pos _ _ | (split <;> simp) | simp
+  cases t <;> simp only [NTm.j] <;> first | exact liT_pos _ _ | (split <;> simp) | simp
 
 /-- the word count of an atom does not depend on its position -/
 theorem NTm.a_len (t : NTm) (π : Nat → Nat) (q h : Nat) : (t.a π q h).length = t.alen := by
@@ -404,29 +403,23 @@ theorem jOf_at : ∀ (tl : List NAt) (n : Nat), n < (jOf tl).length →
       obtain ⟨pre, y, suf, i, e, e2, hi⟩ := jOf_at l (n - x.t.j.length) (by omega)
       exact ⟨x :: pre, y, suf, i, by rw [e]; rfl, by rw [jOf_cons, List.length_append]; omega, hi⟩
 
-theorem liB_mem (d v : Nat) : ∀ (k : Nat) (jj : J), jj ∈ liB d v k → (∃ s, jj = .slli d d s) ∨ ∃ c, jj = .addi d d c
-  | 0, jj, h => by simp [liB] at h
+theorem liQ_mem (d v : Nat) : ∀ (k : Nat) (jj : J), jj ∈ liQ d v k → (∃ s, jj = .slli d d s) ∨ ∃ c, jj = .addi d d c
+  | 0, jj, h => by simp [liQ] at h
   | k + 1, jj, h => by
-    simp only [liB, List.mem_append] at h
-    rcases h with h | h
-    · exact liB_mem d v k jj h
-    · simp only [liJ, List.mem_cons, List.mem_nil_iff, or_false] at h
-      rcases h with rfl | rfl
-      · exact .inl ⟨_, rfl⟩
-      · exact .inr ⟨_, rfl⟩
+    simp only [liQ, List.mem_cons] at h
+    rcases h with rfl | rfl | h
+    · exact .inl ⟨_, rfl⟩
+    · exact .inr ⟨_, rfl⟩
+    · exact liQ_mem d v k jj h
 
-theorem liT8_mem {d : Nat} {v : UInt64} {jj : J} (h : jj ∈ liT8 d v) :
+theorem liT_mem {d : Nat} {v : UInt64} {jj : J} (h : jj ∈ liT d v) :
     (∃ s, jj = .slli d d s) ∨ ∃ n c, jj = .addi d n c := by
-  unfold liT8 at h
-  split at h
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
-    exact .inr ⟨_, _, h⟩
-  · simp only [List.mem_cons] at h
-    rcases h with rfl | h
+  simp only [liT, List.mem_cons] at h
+  rcases h with rfl | h
+  · exact .inr ⟨_, _, rfl⟩
+  · rcases liQ_mem _ _ _ _ h with ⟨s, rfl⟩ | ⟨c, rfl⟩
+    · exact .inl ⟨s, rfl⟩
     · exact .inr ⟨_, _, rfl⟩
-    · rcases liB_mem _ _ _ _ h with ⟨s, rfl⟩ | ⟨c, rfl⟩
-      · exact .inl ⟨s, rfl⟩
-      · exact .inr ⟨_, _, rfl⟩
 
 /-- a call (`jal` with a link register) or a `jalr` is an atom of its own -/
 theorem NTm.j_single {t : NTm} {jj : J} (h : jj ∈ t.j)
@@ -434,7 +427,7 @@ theorem NTm.j_single {t : NTm} {jj : J} (h : jj ∈ t.j)
   rcases hk with ⟨rd, off, hrd, rfl⟩ | ⟨a, b, rfl⟩ <;> cases t <;> simp only [NTm.j] at h ⊢ <;>
     first
     | rfl
-    | (rcases liT8_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
+    | (rcases liT_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
     | (cases ‹NCmp› <;> simp_all)
     | (split at h <;> simp at h)
     | simp_all
@@ -445,7 +438,7 @@ theorem NTm.j_addi0 {t : NTm} {a : Nat} {imm : Int} (hok : t.ok = true) (ha : a 
   cases t <;> simp only [NTm.j] at h ⊢ <;>
     first
     | rfl
-    | (rcases liT8_mem h with ⟨_, e⟩ | ⟨_, _, e⟩
+    | (rcases liT_mem h with ⟨_, e⟩ | ⟨_, _, e⟩
        · cases e
        · cases e; simp [NTm.ok] at hok; omega)
     | (cases ‹NCmp› <;> simp_all)
@@ -481,7 +474,7 @@ theorem natV_vis_link (C : List J) (I : Img) (n : Nat) (off : Int) (h : NatV C I
 theorem jal1_atom {t : NTm} {off : Int} (h : J.jal 1 off ∈ t.j) : t = .jal 1 off := by
   cases t <;> simp only [NTm.j] at h <;>
     first
-    | (rcases liT8_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
+    | (rcases liT_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
     | (cases ‹NCmp› <;> simp_all)
     | (split at h <;> simp_all)
     | simp_all

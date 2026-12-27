@@ -101,6 +101,23 @@ The table is the count at green @ afd07e0a (2026-12-10); the per-kind split was 
 (`git ls-files '*.lean'`, keep_round1_fixdocs): 1,051 files, 190,155 lines (Nano 582 / 123,442, bridge 219 / 43,063,
 Testing 191 / 16,941, Arm 40 / 4,849, Spec 14 / 1,208, Main 5 / 652).
 
+## Writing types on `let`
+nano refuses some valid Lean programs where it can't be sure whether Lean reads a number as `Nat` or `UInt64`
+(`Testing/notes/NUM_RULE.md`). A program that Lean accepts and nano refuses often only needs a type on a `let`:
+
+| refused | write |
+|---|---|
+| `let s := if a == b then 0 else 1; b + s` | `let s : UInt64 := if a == b then 0 else 1; b + s` |
+| `let k := 5; a + k` | `let k : UInt64 := 5; a + k` |
+| `let u := (match a with \| 0 => b \| _ => 7); u + 1` | `let u : UInt64 := (match a with \| 0 => b \| _ => 7); u + 1` |
+
+If the `match` is on an expression with a plain number in it, give that expression its own typed `let` first:
+
+    let s : UInt64 := b + 1
+    let v : UInt64 := match s with | 1 => b | _ => a
+
+Without it, Lean itself rejects a later `1 < v` ("typeclass instance problem is stuck"); nano accepts it, which is a known gap.
+
 ## Build and check
 
 ```

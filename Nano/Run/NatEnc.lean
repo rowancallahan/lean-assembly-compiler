@@ -33,14 +33,13 @@ def m28 (l : List J) (m : Nat) (p d x y : UInt64) : UInt64 := m26 l m 8 d x y * 
 def m29 (l : List J) : UInt64 := if kd l 1 == 13 then eqb (fA l 1) 0 else 0
 /-- 1 iff `v` is negative (two's complement) -/
 def sneg (v : UInt64) : UInt64 := if 9223372036854775807 < v then 1 else 0
-/-- `v` as an unsigned byte value (negative ↦ 0) -/
-def s30 (v : UInt64) : UInt64 := if sneg v == 1 then 0 else v
 
-/-- the value of the byte-wise `li` (`liT8`, 8 bytes, top first), read from the `slli; addi` pairs from instruction `j` -/
+/-- the value of an `li` (`liT`, 11-bit pieces, top first; `a` = the top piece), read from the `slli _ _ 11; addi` pairs from instruction `j` -/
 def liV : Nat → List J → Nat → UInt64 → UInt64
   | 0, _, _, a => a
   | k + 1, l, j, a =>
-    if kd l j == 2 then (if kd l (j + 1) == 1 then liV k l (j + 2) (a * 256 + s30 (fC l (j + 1))) else a) else a
+    if kd l j == 2 then (if fC l j == 11 then
+      (if kd l (j + 1) == 1 then liV k l (j + 2) (a * 2048 + fC l (j + 1)) else a) else a) else a
 
 /-- **the atom code** at the head of `l` (0: none): 1 li, 2 addi, 3 alu, 4 ld, 5 sd, 6 ldp, 7 ldp (swapped), 8 cj geu,
 9 cj ltu, 10 cj eq, 11 lpz, 12 bgeu, 13 beqz, 14 bnez, 15 ldrbx, 16 slli, 18 bpushI, 19 align8, 20 jal, 21 jalr, 22 sb,
@@ -50,7 +49,7 @@ def candC (l : List J) : UInt64 :=
   let k2 := kd l 1;
   if k == 1 then
     (if fB l 0 == 0 then
-      (if k2 == 2 then (if fC l 1 == 8 then
+      (if k2 == 2 then (if fC l 1 == 11 then
         (if eqb (fA l 1) (fA l 0) * eqb (fB l 1) (fA l 0) == 1 then 1 else 2) else 2) else 2)
      else 2)
   else if k == 4 then
@@ -95,7 +94,7 @@ def mkAtom (t : UInt64) (l : List J) : Option NTm :=
   match l with
   | [] => none
   | i :: r =>
-    if t == 1 then (match i with | .addi d _ _ => some (.li d (liV 8 l 1 0)) | _ => none)
+    if t == 1 then (match i with | .addi d _ _ => some (.li d (liV 5 l 1 (fC l 0))) | _ => none)
     else if t == 2 then (match i with | .addi d n imm => some (.addi d n imm) | _ => none)
     else if t == 3 then (match i with | .alu op d x y => some (.alu op d x y) | _ => none)
     else if t == 4 then (match i with | .ld d n off => some (.ld d n off) | _ => none)

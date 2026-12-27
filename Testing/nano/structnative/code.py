@@ -17,4 +17,4 @@ if __name__=="__main__":
     c=Counter(" ".join(v.split()[:2]) for d in vs for v in d.values()); print(c)
     bad=[(n,v) for d in vs for n,v in d.items() if "DISAGREE" in v or "CODE" in v]
     for n,v in bad[:5]: print(n,v[:700])
-    assert not any("DISAGREE" in v for _,v in bad)
+    assert not bad and c["ACCEPT"]>=N//20

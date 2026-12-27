@@ -51,7 +51,7 @@ def run(W,cases,allLean=True,verbose=True):
             bad+=1; print("BAD",n,L[n][:500],"\n",s)
         k=("acc" if a else "rej")+("/lean-ok" if ok else "/lean-rej"); st[k]=st.get(k,0)+1
         if verbose and ok and not a: print("narrow",n,v[n])
-    print(st,"BAD",bad); return v
+    print(st,"BAD",bad); assert bad==0; return v
 if __name__=="__main__":
     from cases import ACCEPT,PROBE
-    run(S+"/w1",[(c[0],c[1]) for c in ACCEPT+PROBE])
+    v=run(S+"/w1",[(c[0],c[1]) for c in ACCEPT+PROBE]); assert list(v.values()).count("ACCEPT")>=33   # nano must not get narrower unnoticed

@@ -184,3 +184,4 @@ if __name__=="__main__":
     bad=[(n,k+' '+o) for n,k,o in R if k not in('ok','TIMEOUT')]; print(Counter(k for _,k,_ in R)); print("accepted",len(acc),"BAD",len(bad))
     for n,o in bad[:6]:
         i=int(n[1:]); print("=====",n,"\n",open(f"{W}/{i%parts}/{n}.src").read().split(D)[-1][:900],"\n",o[:700])
+    assert not bad and len(acc)>=(1 if MODE=="mut" else N//8) and sum(k=="TIMEOUT" for _,k,_ in R)*20<=len(acc)   # not vacuous: enough programs accepted and compared

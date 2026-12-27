@@ -1,6 +1,7 @@
-/- T01 round 2: the atoms `li d v` and `addi d 0 imm` (J: `liT8 d v` / one `addi`; A64: `liL`, run by `n_li`). -/
+/- T01 round 2: the atoms `li d v` and `addi d 0 imm` (J: `liT d v` / one `addi`; A64: `liL`, run by `n_li`). -/
 import Nano.Run.NatA.Base
 import Nano.Run.NatT.Li
+import Nano.Run.NatImgLaws
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc
 
@@ -51,67 +52,44 @@ private theorem run_adv {C : List J} : ∀ (j : Nat) {pc : Nat} {s : CallProbe.S
         have := ih hC' hl' (by simp at hj; omega) c h
         exact ⟨by rw [this.1]; omega, by rw [this.2, wr_ly]⟩
 
-private theorem liB_kind (d v : Nat) : ∀ k, ∀ x ∈ liB d v k,
-    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := by
-  intro k
-  induction k with
-  | zero => simp [liB]
-  | succ k ih =>
-    intro x hx
-    simp only [liB, liJ, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with hx | rfl | rfl
-    · exact ih x hx
-    · right; exact ⟨_, _, _, rfl⟩
-    · left; exact ⟨_, _, _, rfl⟩
+private theorem liT_kind (d : Nat) (v : UInt64) : ∀ x ∈ liT d v,
+    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := fun _ hx => by
+  rcases liT_mem hx with ⟨s, h⟩ | ⟨n, c, h⟩
+  · exact .inr ⟨_, _, _, h⟩
+  · exact .inl ⟨_, _, _, h⟩
 
-private theorem liT8_kind (d : Nat) (v : UInt64) : ∀ x ∈ liT8 d v,
-    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := by
-  intro x hx
-  unfold liT8 at hx
-  split at hx
-  · simp at hx; left; exact ⟨_, _, _, hx⟩
-  · simp only [List.mem_cons] at hx
-    rcases hx with rfl | hx
-    · left; exact ⟨_, _, _, rfl⟩
-    · exact liB_kind d _ 8 x hx
-
-private theorem liT8_pos (d : Nat) (v : UInt64) : 1 ≤ (liT8 d v).length := by
-  by_cases h : v.toNat < 2048
-  · rw [liT8_len_small d v h]; omega
-  · rw [liT8_len_big d v h]; omega
-
-/-- **atom `li d v`** (J: `liT8 d v`, 1 or 17 steps; A64: `liL`, by `n_li`) -/
+/-- **atom `li d v`** (J: `liT d v`, 1 to 11 steps; A64: `liL`, by `n_li`) -/
 theorem asim_li (S : A64SemN M X W) {d : Nat} {val : UInt64} (hok : (NTm.li d val).ok = true) :
     ASim M X W (NTm.li d val) := by
   intro K C A s0 s v st z n π q h D hJ hA hB hL hM hag hrd hb hft hlo htg hlk hrun hz
   simp only [NTm.ok, Bool.and_eq_true, mr_iff] at hok
   obtain ⟨⟨hd, hd0⟩, -⟩ := hok
-  have hC : At C q (liT8 d val) := fun i hi => by simpa [NTm.j] using hJ i (by simpa [NTm.j] using hi)
-  obtain ⟨s1, hr, hx, hm, hbb⟩ := li8_run st hd0 hag.x0 hC
-  have hpos := liT8_pos d val
-  have hkind := liT8_kind d val
-  by_cases hlt : n + 1 < (liT8 d val).length
+  have hC : At C q (liT d val) := fun i hi => by simpa [NTm.j] using hJ i (by simpa [NTm.j] using hi)
+  obtain ⟨s1, hr, hx, hm, hbb⟩ := li_run st hd0 hag.x0 hC
+  have hpos := liT_pos d val
+  have hkind := liT_kind d val
+  by_cases hlt : n + 1 < (liT d val).length
   · have hr' := srunN_run hrun
     have := (run_adv (n + 1) hC hkind (by omega) z hr').1
     exact absurd this (hz (n + 1) (by omega) (by simpa [NTm.j] using hlt))
-  · have hge : (liT8 d val).length ≤ n + 1 := by omega
-    obtain ⟨y, h1, h2⟩ := srunN_split (liT8 d val).length (b := n + 1 - (liT8 d val).length)
-      (by rw [show (liT8 d val).length + (n + 1 - (liT8 d val).length) = n + 1 by omega]; exact hrun)
-    have hy : y = (q + (liT8 d val).length, s1) := by
+  · have hge : (liT d val).length ≤ n + 1 := by omega
+    obtain ⟨y, h1, h2⟩ := srunN_split (liT d val).length (b := n + 1 - (liT d val).length)
+      (by rw [show (liT d val).length + (n + 1 - (liT d val).length) = n + 1 by omega]; exact hrun)
+    have hy : y = (q + (liT d val).length, s1) := by
       have := srunN_run h1
       rw [hr] at this; exact (Option.some.inj this).symm
     subst hy
-    have hly := (run_adv (liT8 d val).length hC hkind (Nat.le_refl _) _ hr).2
+    have hly := (run_adv (liT d val).length hC hkind (Nat.le_refl _) _ hr).2
     have es : s1 = CallProbe.wr st d val := by
       unfold CallProbe.wr; simp only [hd0, ite_false]
       cases s1; cases st; simp_all
     have hW : LiWords A h (armReg d) val (NTm.li d val).alen :=
       ⟨by simp [NTm.alen, NTm.a], fun i hi => by simpa [NTm.a] using hA i hi⟩
     obtain ⟨s', R, N⟩ := n_li S hM hB hW hd (by omega)
-    refine ⟨(liT8 d val).length - 1, (q + (liT8 d val).length, s1), CallProbe.wr v d val, s', by omega, ?_, R, ?_, ?_, ?_, ?_, Or.inl ⟨rfl, rfl⟩⟩
-    · rw [show n - ((liT8 d val).length - 1) = n + 1 - (liT8 d val).length by omega]; exact h2
-    · have : π (q + (liT8 d val).length) = h + (NTm.li d val).alen := hft
-      show NMid X W K A s0 _ (π (q + (liT8 d val).length)) s'
+    refine ⟨(liT d val).length - 1, (q + (liT d val).length, s1), CallProbe.wr v d val, s', by omega, ?_, R, ?_, ?_, ?_, ?_, Or.inl ⟨rfl, rfl⟩⟩
+    · rw [show n - ((liT d val).length - 1) = n + 1 - (liT d val).length by omega]; exact h2
+    · have : π (q + (liT d val).length) = h + (NTm.li d val).alen := hft
+      show NMid X W K A s0 _ (π (q + (liT d val).length)) s'
       rw [this]; exact N
     · show Agree _ _ s1
       rw [es]

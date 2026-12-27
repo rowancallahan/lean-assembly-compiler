@@ -18,7 +18,7 @@
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
 #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointCloseX86)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
-#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
+#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
 #                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
 #                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
@@ -34,13 +34,15 @@
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
+#                regress: Testing/scripts/test_registry.py (every test script is in a step, or listed with a reason) and regress.sh: the
+#                regression scripts no other step runs; regress_slow (opt-in, FEAT=1): the long ones; Testing/notes/TEST_AUDIT.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #                terms: the term nano says each def means = the term Lean's elaborator makes, on the examples, kernels, probes
-#                and fuzz programs, or equal by a proof the kernel checks (about 1 min; TERMS=full: C, E, 10 times the fuzz, 9 min);
+#                and fuzz programs, or equal by a proof the kernel checks (about 1 min; TERMS=full: C, E, 10 times the fuzz, 9 min, and check_E.sh, 14 min);
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
@@ -127,13 +129,13 @@ s_bridge() {
 s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
   O="$W/close_e2e.out"
-  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 16 ] || { echo "expected 16 fragment lines"; exit 1; }
+  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 17 ] || { echo "expected 17 fragment lines"; exit 1; }
   ! grep -q "emit failed" "$O" || exit 1
   ! grep -q "false" "$O" || exit 1
-  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 16 ]
+  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 17 ]
   grep -q "^pre: .*PreOk true" "$O"
   grep -q "^closePre: .*PreOk true" "$O"
-  echo "CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)"
+  echo "CloseE2E: 17/17 fragments all true; PreOk true (prelude, closePre)"
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
@@ -306,6 +308,18 @@ s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-r
   $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
   grep -q '^numrule: OK$' "$W/numrule.out"
 }
+s_regress() {  # the regression scripts no other step runs, about 80 s (Testing/notes/TEST_AUDIT.md); every test script must be in a step
+  python3 Testing/scripts/test_registry.py
+  Testing/scripts/regress.sh "$W/regress" "$W/gate/fp/B1" "$W/gate/na"
+}
+s_regress_slow() {  # opt-in (FEAT=1), about 9 min: strictgaps probes, hand-written probes, ARM encoder check, shim and translator fuzzers
+  [ "${FEAT:-0}" = 1 ] || { echo "slow regression scripts (Testing/scripts/regress.sh .. slow): opt-in, FEAT=1"; exit 77; }
+  Testing/scripts/regress.sh "$W/regress_slow" "$W/gate/fp/B1" "$W/gate/na" slow
+}
+s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, about 8 min (Testing/notes/STRUCT_NATIVE.md)
+  Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
+  grep -q '^structnative: OK$' "$W/structnative.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -335,6 +349,7 @@ s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md);
   local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
   ( cd "$rp" && lake build Nano.Expr.ExprSpec )
   SABOTAGE=1 REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms_sab"   # self-test: every change of meaning is reported
+  [ "${TERMS:-fast}" != full ] || Testing/nano/expr/check_E.sh "$SEED" 40   # the self-hosted emitter E.bin writes what the reference emitter writes (about 14 min)
   REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms"
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
@@ -375,10 +390,13 @@ bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step numrule s_numrule
+step structnative s_structnative
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j
 step fuzz_feat s_fuzz_feat
+step regress s_regress
+step regress_slow s_regress_slow
 step mathlib s_mathlib
 step kernels s_kernels
 step cleanstop s_cleanstop

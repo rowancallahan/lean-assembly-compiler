@@ -1930,7 +1930,7 @@ theorem u_small (q : UInt64) (h : q < 251) : q.toNat < 251 ∧ q.toNat.toUInt64 
 
 /-! ## the operands' leading leaves (g74 … g78) -/
 
-theorem u8n (n : Nat) (h : n < 2 ^ 32) : ((n.toUInt64 <<< 3 : UInt64) = (8 * n).toUInt64) := by
+theorem u8n (n : Nat) (_h : n < 2 ^ 32) : ((n.toUInt64 <<< 3 : UInt64) = (8 * n).toUInt64) := by
   apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
 theorem usub (a b : Nat) (h : b ≤ a) (_ : a < 2 ^ 63) : a.toUInt64 - b.toUInt64 = (a - b).toUInt64 := by
   apply UInt64.toNat.inj; simp [Nat.toUInt64, UInt64.toNat_sub]; omega
