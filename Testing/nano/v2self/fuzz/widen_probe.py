@@ -5,6 +5,7 @@ under qemu, and by N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.b
 (MEANING), or a `attr refused:` text is accepted, or an `attr:` text (not marked narrow) is rejected.  Lean-valid texts nano rejects are listed as narrow (allowed).  DIR holds B2.bin GA_arm.bin shim_rv shim_arm (and N_x86.bin shim_x86).
 UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([7, 200, 3, 0, 255])
@@ -299,10 +300,10 @@ for i, (name, src) in enumerate(P):
     open(f"{T}/s{i}.src", "wb").write(src.encode())
     n = {}
     for tag, q, b, c in TARGETS:
-        code = subprocess.run(q + [f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
+        code = RC.compiled(q + [f"{D}/{b}", f"{D}/{c}"], src.encode())
         if not code: n[tag] = None; continue
         open(f"{T}/c{i}.{tag}", "wb").write(code)
-        r = subprocess.run(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], input=INP, capture_output=True).stdout
+        r = RC.output(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], INP)
         n[tag] = "[" + ",".join(str(v) for v in r) + "]"
     assert len({n[t[0]] is None for t in TARGETS}) == 1, f"the compilers disagree on {name}: {n}"
     N = "REJ" if n["rv"] is None else "ok"

@@ -11,6 +11,7 @@ G5: N_G5 recursive fuel-loop programs from templates (deep, shallow, out of fuel
 and (lean_check.py) against Lean.
 usage: fuzz_syntax.py DIR SEED N_VALID N_MUTANT [N_G5 = $NG or 40]   (DIR holds B2_new.bin B2_main.bin GA_new.bin GA_main.bin shim_rv shim_arm)"""
 import os, random, subprocess, sys, json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 from multiprocessing import Pool
 
 D, SEED, NV, NM = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
@@ -275,17 +276,14 @@ def render_old(prog):
     return "\n".join(" ".join(deftoks(n, p, b, False)) for n, p, b in prog) + "\n" + " ".join(LOOP) + "\n"
 
 # ---------------- running
-def q(args, inp):
-    p = subprocess.run(args, input=inp, capture_output=True, timeout=120)
-    return p.stdout, p.stderr.decode(errors="replace").strip().split("\n")[-1]
 def comp(compiler, arm, src):
     sh = f"{D}/shim_arm" if arm else f"{D}/shim_rv"
-    return q(["qemu-aarch64" if arm else "qemu-riscv64", sh, f"{D}/{compiler}"], src.encode())[0]
+    return RC.compiled(["qemu-aarch64" if arm else "qemu-riscv64", sh, f"{D}/{compiler}"], src.encode()) or b""
 def run(code, arm, inp, tmp):
     fn = f"{tmp}.{'a' if arm else 'r'}.bin"; open(fn, "wb").write(code)
     sh = f"{D}/shim_arm" if arm else f"{D}/shim_rv"
-    out, st = q(["qemu-aarch64" if arm else "qemu-riscv64", sh, fn], inp)
-    return out, st.split(":", 1)[-1].strip()
+    st, out = RC.run(["qemu-aarch64" if arm else "qemu-riscv64", sh, fn], inp)
+    return out, f"status {st}, {len(out)} output bytes"
 
 def inputs(rng): return [b"", bytes(rng.randrange(256) for _ in range(5)), bytes(rng.randrange(256) for _ in range(40))]
 

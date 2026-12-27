@@ -23,7 +23,7 @@ POS = {
  "loop-input-3": "def f : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64\n  | 0, x, a, b, c => a + b + c\n  | n + 1, x, a, b, c => f n x b c (a + 1)\n" + M + "f 3 x 0 0 0)\n",
  "call-input": "def g (x : List UInt8) (a b : UInt64) : UInt64 := a + b + rd x 0\n" + M + "g x 1 2)\n",
 }
-run = lambda s: subprocess.run([B1, "parse"], input=s.encode(), capture_output=True).stdout
+run = lambda s: subprocess.run([B1, "parse"], input=s.encode(), capture_output=True, check=True).stdout
 nok = [k for k, s in NEG.items() if not run(s)]; pok = [k for k, s in POS.items() if run(s)]
 for k, s in NEG.items():
     if run(s): print("NEGATIVE ACCEPTED:", k)
