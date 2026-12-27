@@ -1,8 +1,15 @@
-/- TRIAL PROTOTYPE: from the results of nano's stages on a text to `compileC (SrcC.mk text) = some code`. Nothing here is trusted: every step is a theorem. -/
+/- TRIAL: from the results of nano's stages on a text to `compileC (SrcC.mk text) = some code`. Nothing here is trusted: every step is a theorem. -/
 import PT
 import Nano.Main.Compile
 namespace CE
 open NanoMain Proven.Top Proven.Top.Alloc
+/-- what Mk.lean writes for the last stage of a target: the translated words and their equation (none for RISC-V), the bytes, the theorem and its compile function -/
+structure Tgt where
+  trans : Buf → Buf
+  out : Buf → List UInt8
+  hyps : List (String × String)
+  thm : String
+  comp : String
 def le4 (v : UInt64) : List UInt8 := [v.toUInt8, (v >>> 8).toUInt8, (v >>> 16).toUInt8, (v >>> 24).toUInt8]
 theorem g40_eq (c : List UInt8) (w : Buf) (hw : w.length < 2 ^ 63) : ∀ (n : Nat) (i : UInt64) (o : List UInt8), w.length ≤ i.toNat + n → i.toNat ≤ w.length →
     C.g40 n c w i o = o ++ (w.drop i.toNat).flatMap le4 := by
@@ -41,4 +48,5 @@ theorem compiled {x g : List UInt8} {a b c d e x2 o r1 : Buf} (hl : C.l10 x = 1)
       intro N hN; rw [g40_eq x o (by omega) _ _ _ (by rw [UInt64.toNat_zero]; omega) (by rw [UInt64.toNat_zero]; omega), ← h9]; rfl
     unfold mC; rw [if_pos (by rw [hl]; rfl), h1, h2, hy, h4, h5, q, z _ rfl]
   unfold compileC; simp only [hg]; rw [if_pos h10]
+def riscv : Tgt := ⟨id, fun w => w.flatMap le4, [("h12", "o = w"), ("h9", "o.flatMap CE.le4 = code")], "CE.compiled hl h1 h2 h3 h4 h5 h6 h7 h8 h9 h10", "compileC"⟩
 end CE

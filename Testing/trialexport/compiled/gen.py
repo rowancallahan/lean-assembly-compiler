@@ -1,7 +1,7 @@
 
-"""TRIAL PROTOTYPE: writes PT.lean: nano's parser (Nano/Parser/Par1.lean) once more, on a binary tree instead of a list of 201,792 words, and for each def the proof that it
+"""TRIAL: gen.py OUT.lean: writes PT.lean: nano's parser (Nano/Parser/Par1.lean) once more, on a binary tree instead of a list of 201,792 words, and for each def the proof that it
 equals the original. Nothing here is trusted."""
-import os, re
+import os, re, sys
 R=os.path.dirname(os.path.abspath(__file__))+'/../../../'; t=open(R+'Nano/Parser/Par1.lean').read()
 body=t[t.index('def y5 : Nat'):t.rindex('end C')]
 D=re.split(r'(?m)^(?=def )',body)[1:]
@@ -29,7 +29,7 @@ for n,d in defs:
         L=f'C.{n} {a}'; Rr=f'PT.{n} {q}'; Rr=f'toL ({Rr})' if res=='Buf' else Rr
         lem.append(f'theorem {n}_h {b} : {L} = {Rr} := by\n  simp only [C.{n}, PT.{n}, RULES]\n'.replace('RULES',', '.join(['bget_h','bset_h','bpush_h','bsize_h','bnew_h','ite_h']+(['zeros_h'] if 'y15' in d else [])+[p+'_h' for p in prev if re.search(r'\b'+p+r'\b',d)])))
     prev.append(n)
-open('PT.lean','w').write('''import Nano.Parser.Par1
+open(sys.argv[1],'w').write('''import Nano.Parser.Par1
 set_option linter.unusedVariables false
 namespace PT
 inductive Tr | leaf | node (l : Tr) (v : UInt64) (r : Tr)

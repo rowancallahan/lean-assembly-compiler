@@ -430,6 +430,9 @@ def unfoldStep (e : Expr) : M Unit := do
   for a in as.extract ar as.size do h ← mkCongrFun h a
   step e (val.beta as) h
 
+/-- a type with a list in it -/
+def hasList : X → Bool | .app f a => hasList f || hasList a | .c n _ => n == "List" | _ => false
+
 mutual
 /-- `hn`, with the proof of `e = hn e` when constants were unfolded (else the two are equal by β and `let`) -/
 partial def hnT (e : Expr) : M (Expr × Option Expr) := do
@@ -706,6 +709,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
   | .letE n t v b nd =>
     if (← whnf t).isForall then return ← tr c pl (b.instantiate1 v)
     let ti ← ty t
+    if r.lvl ≥ 3 && hasList ti.x.x then if let some e' ← float c n t v b nd then return ← tr c pl e'
     let (xv, pv) ← typed c ti (enc ti v) (← tr c r.gen v)
     let (xb, pb) ← withLocalDeclD n t fun y => do
       let cy := c.push (some y.fvarId!) (enc ti y)
@@ -953,8 +957,7 @@ in a call. The function is the identity; not for types with a list in them (nano
 partial def typed (c : Ctx) (t : TyI) (v : Expr) (xp : T × Expr) : M (T × Expr) := do
   let r ← read
   let rec head : X → String | .app f _ => head f | .c n _ => n | .lt .. => "let" | _ => ""
-  let rec list : X → Bool | .app f a => list f || list a | .c n _ => n == "List" | _ => false
-  if r.lvl < 3 || !["let", "ite", "Prod.casesOn", "Prod.mk"].contains (head xp.1.x) || list t.x.x then return xp
+  if r.lvl < 3 || !["let", "ite", "Prod.casesOn", "Prod.mk"].contains (head xp.1.x) || hasList t.x.x then return xp
   let n ← if t.x.x == U' then need ``Trial.lit64; pure "nano_lit" else match (← get).ids.lookup t.x.x with
     | some n => pure n
     | none =>
@@ -964,6 +967,17 @@ partial def typed (c : Ctx) (t : TyI) (v : Expr) (xp : T × Expr) : M (T × Expr
   let X := mkConst (r.ns ++ `nano ++ Name.mkSimple s!"X_{n}")
   return (.apps (.c n) [xp.1], lem r c ``Trial.ev_typed #[mkStrLit n, t.x.e, xp.1.e, v, X, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT X),
     rfl' xT X, xp.2])
+
+/-- `typed` for a `let` with a list in its type: `let b := (let c := E; F); G` is translated as `let c := E; let b := F; G` (the same value by definition).
+`F` may still be to come: `put o (if ..)` gets such a `let` from `hoist` -/
+partial def float (c : Ctx) (n : Name) (t v b : Expr) (nd : Bool) : M (Option Expr) := do
+  let v := v.consumeMData
+  let v ← if v.isLet then pure v else
+    let .const f _ := v.getAppFn | return none
+    let some v ← hoist c f v.getAppArgs | return none
+    pure v
+  let .letE m s a w md := v | return none
+  return some (.letE m s a (.letE n t w (b.liftLooseBVars 1 1) nd) md)
 
 /-- the default value of an unused field -/
 partial def dflt (c : Ctx) (pl : Bool) (t : TyI) : M (T × Expr) := do

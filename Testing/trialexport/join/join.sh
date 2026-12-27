@@ -14,7 +14,7 @@ case $T in
 esac
 [ -f "$H/$T/.lake/build/lib/lean/$J.olean" ] || { echo "first: cd $H/$T && lake build" >&2; exit 2; }
 export PGLIB=$H/$T/.lake/build/lib/lean:$DEPS
-NORUN=1 "$H/../prove.sh" gen "$U" "$O" > "$O/prove.out" || { cat "$O/prove.out" >&2; exit 1; }
+NORUN=${NORUN-1} "$H/../prove.sh" gen "$U" "$O" > "$O/prove.out" || { cat "$O/prove.out" >&2; exit 1; }
 grep -q "nano_prove ok: NanoUser.nano.correct;" "$O/prove.log"
 NAT=0; if grep -q "; MODE nat" "$O/prove.log"; then NAT=1; [ $C = nano.correct_loaded ] || C=nano.correct.1; fi
 L=; [ -z "$LD" ] || L="
