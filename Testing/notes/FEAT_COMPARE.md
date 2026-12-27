@@ -8,6 +8,8 @@ An `if` condition may now use `<`, `==` (as before), and also `>`, `>=`, `<=`, `
 that follows it (`! a < b` is `!(a < b)`), comparisons are not chained.
 Example: `if a > b && c != d || ! ( a <= d ) then 1 else 0`.
 
+The spellings `=` `≠` `≤` `≥` `∧` `∨` `¬` came later: FE_PROP.md.
+
 ## How it works: front end only
 - The lexer (Lex2 `s4`/`s5`, spec `Lex2Spec.opTable`) gives the new tokens tags 60..66 (52..58 on the branch; renumbered at the merge: fepipe uses 52, 53).
 - A new desugar stage (Dsg `t41`, spec `DsSpec.cmpDs`) runs between the scope frame and the `match` desugar. It rewrites

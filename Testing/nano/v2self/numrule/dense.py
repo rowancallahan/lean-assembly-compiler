@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """dense.py DIR SEED N [NMUT] | dense.py DIR FILE.txt : the number rule (NumSpec) against Lean.  UNPROVEN test glue.
-Programs: feat_fuzz.py's dense mode and its mutator, or the probes of a feat_hand list.  CHECK=path of the built check.lean.  A program nano's front end
+Programs: feat_fuzz.py's dense mode and its mutator, half of them with = ≠ ≤ ≥ ∧ ∨ ¬ in all conditions, or the probes of a feat_hand list, each also with the spellings = ≠ ≤ ≥ ∧ ∨ ¬.  CHECK=path of the built check.lean.  A program nano's front end
 accepts => Lean must accept it, `Sem` must give Lean's output on 6 inputs, and the rule's code must agree with the rule.  Exit 1 otherwise.
 MODE=order: programs aimed at the order of operands (class Order).  NUMS=1: most variables become plain numbers.  For a list: every verdict is printed.
 All modes and the self-tests with planted mistakes: run.sh."""
@@ -34,7 +34,7 @@ class Order:
     def val(s):
         r = s.r; k = r.random(); t = lambda: s.tree(r.choice([0, 1, 1, 2]))
         if k < .5: return t()
-        if k < .7: return f'if {t()} {r.choice(["<", "==", ">", "<=", "!="])} {t()} then {t()} else {t()}'
+        if k < .7: return f'if {t()} {r.choice(["<", "==", ">", "<=", "!=", "=", "≠", "≤", "≥"])} {t()} then {t()} else {t()}'
         if k < .8: return f'h ({t()})'
         if k < .9: return f'if a < b then {t()} else {t()}'
         return f'match {t()} with | {r.choice("035")} => {t()} | _ => {t()}'
@@ -68,13 +68,14 @@ if __name__ == '__main__':
     if len(A) == 1:
         b = [x.strip('\n') for x in open(A[0]).read().split('====\n')]; W = 'def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (rd x 2))\n'
         full = [x + '\n' if 'def m ' in x else ('def h (a : UInt64) : UInt64 := a * 3 + 1\n' + (x + '\n' if x.startswith('def ') else f'def g (a b c : UInt64) : UInt64 :=\n{x}\n') + W) for x in b]
+        full += [t for t in map(F.respell, full) if t not in full]; b += [x for x in map(F.respell, b) if x not in b]; assert len(b) == len(full)   # each probe again with = ≠ ≤ ≥ ∧ ∨ ¬
         ins = [[0] * 3, [5, 3, 1], [63, 7, 9], [64, 2, 200], [7, 7, 7], [255, 0, 1]]; items = [(f'h{i}', s) for i, s in enumerate(full)]; res, bad = job((0, items, ins, True))
         for (n, r, l), x in zip(res, b): print(f'nano {r[0]:8} Lean {"ok " if l else "REJ"} | {" ".join(x.split())[:150]}')
     else:
         seed, n = int(A[0]), int(A[1]); nm = int(A[2]) if len(A) > 2 else 0; J = []; B = 100
         for k in range(0, n + nm, B):
             r = random.Random(f'{seed}/{k}'); ins = F.inputs(r); it = []
-            for i in range(k, k + B): s = F.program(r, 'dense')[0]; it.append((f'p{i}', F.mutate(r, s) if i >= n else s))
+            for i in range(k, k + B): s = F.program(r, 'dense')[0]; s = F.respell(s) if r.random() < .5 else s; it.append((f'p{i}', F.mutate(r, s) if i >= n else s))
             J.append((k // B, it, ins, False))
         with Pool(int(os.environ.get('JOBS', '4'))) as p: out = list(p.imap_unordered(job, J))
         res = [x for o, _ in out for x in o]; bad = [x for _, b in out for x in b]; c = lambda f: sum(1 for x in res if f(x[1]))

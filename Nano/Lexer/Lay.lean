@@ -180,14 +180,14 @@ def l20 (h : Buf) (k q c : UInt64) : Buf :=
   else if k == 2 then l6 (l13 h 0 0 c) d 2 a
   else if k == 32 then l13 h 0 0 c else if k == 33 then l13 h 0 0 c else if k == 34 then l13 h 0 0 c
   else if q == 2 then (if l29 h == 1 then bset (bset (l13 h 0 0 c) 8 (s - 1)) 2 3 else l13 h 0 0 c)
-  else if k == 88 then bset (l13 h 0 0 c) 2 3 else l31 h c
+  else if k == 106 then bset (l13 h 0 0 c) 2 3 else l31 h c
 
 -- the word from i to j
 def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let k := s3 x i j;
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
-  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 87 then l14 h c
+  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 

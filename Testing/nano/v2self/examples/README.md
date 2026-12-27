@@ -80,7 +80,9 @@ on QEMU that `B2` compiles the source to `B2` again. Without QEMU, the same chec
   self call must not be a bare parameter reused elsewhere (the ownership stage rejects it).
 - The programs are also Lean: `cat Nano/Main/Prelude.lean prog.lean > t.lean && lean t.lean` checks one.
 
-## What gets rejected (tried with B2, 2026-11-19)
+## What was rejected on 2026-11-19
+
+Out of date.  Accepted since then: comments, `&&` `||` `!` and all comparisons (FEAT_COMPARE.md, FE_PROP.md), `/` `%`, `match` (FE_MATCH.md), `fun` (FE_FUN.md), `namespace`.
 
 - comments (`--`, `/- -/`): the script removes lines that start with `--`; write no other comments;
 - `&&`, `||` in conditions: nest `if`s (see `upper.lean`, `rle.lean`);

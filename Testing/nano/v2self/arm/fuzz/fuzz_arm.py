@@ -256,7 +256,7 @@ def make_case(seed):
     else:
         name, s = r.choice(BASES[:-1] if r.random() > 0.12 else BASES[-1:])
     desc = 'none'
-    if r.random() < 0.9:
+    if r.random() < 0.5:
         s, desc = mutate(s, r)
     inputs = [b'', bytes(r.randrange(256) for _ in range(r.randint(1, 40))),
               bytes(r.choice([0, 0xff, 0x10, 0x7f, 0x80, 0x14, 0x0a, 0x41]) if r.random() < 0.3 else r.randrange(256)
@@ -352,7 +352,7 @@ def main():
     os.makedirs(cd, exist_ok=True)
     cnt = dict(cases=0, accepted=0, rejected=0, programs=0, mismatches=0, nanorun=0, hangs=0, crashes=0, translate=0,
                both_trap=0)
-    t0 = last = time.time(); n = 0
+    t0 = last = time.time(); n = 0; plain = [0, 0]   # unmutated programs: rejected, accepted
     while MAX == 0 or n < MAX:
         seed = 1000003 * shard + n * nsh + shard
         srcb, name, desc, inputs = make_case(seed)
@@ -360,6 +360,7 @@ def main():
         n += 1; cnt['cases'] += 1
         if S.get('accepted'): cnt['accepted'] += 1; cnt['programs'] += 1
         elif kind is None: cnt['rejected'] += 1
+        if desc == 'none' and name != 'empty': plain[bool(S.get('accepted'))] += 1
         cnt['both_trap'] += S.get('both_trap', 0)
         if kind:
             cnt[{'compile': 'mismatches', 'program': 'mismatches', 'nanorun': 'nanorun', 'hang': 'hangs',
@@ -369,6 +370,7 @@ def main():
             last = time.time()
             print(f'STATUS shard {shard}/{nsh} {time.strftime("%H:%M:%S")} elapsed {int(last - t0)}s {json.dumps(cnt)}',
                   flush=True)
+    assert sum(plain) < 5 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
     print(f'DONE shard {shard}/{nsh} {json.dumps(cnt)}', flush=True)
 
 

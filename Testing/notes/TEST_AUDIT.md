@@ -5,8 +5,8 @@ step of `main_checks.sh` or in `Testing/scripts/not_in_gate.txt` with a reason, 
 
 | | before | now |
 |---|--:|--:|
-| test files (scripts, Lean drivers, expected-output files) | 280 | 282 |
-| run by a gate step | 82 | 124 |
+| test files (scripts, Lean drivers, expected-output files) | 280 | 283 |
+| run by a gate step | 82 | 126 |
 | not run: tool, not a test | | 87 |
 | not run: proposed for deletion (nothing deleted) | | 67 |
 | not run: data a step uses in a way the check cannot see | | 4 |
@@ -58,12 +58,49 @@ Each case is now two: the old text must be refused, the typed one accepted.
   `selfcompile.sh`, `inventory.py`, `ref_check.py`; `asm-arm/run.py`, `setup/box.sh`, `dashboard/`, `GenOkGenl.lean`, `genl/SHA256SUMS`. They tested compilers that no longer exist. For today's:
   `selfhost` (fixpoints), `fuzz_lean`, `terms`, `kernels` and `regress` test the same questions.
 * **Out of date, and the subject is proved**: `lex2_test`, `par0_test`, `par1_test`, `pardiff.py` with `specrun`/`runrun`, `parspec_diff`, `spec_cmp`.
-* **Covered by another test**: `spot_check.sh` and `run_check.py` (by `terms`), `arm/fuzz/fuzz.py` and `bufdiff.py` (by `fuzz_arm.py`, `armfuzz.py`), `boot/qemu_regress.py` and `cg_test.py`
+* **Covered by another test**: `spot_check.sh` and `run_check.py` (by `terms`), `arm/fuzz/fuzz.py` and `bufdiff.py` (by `fuzz_arm.py`, `armfuzz.py`), `boot/qemu_regress.py`
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
 
-## 5. Left open
-* The number rule makes the random generators weaker: `armfuzz.py` had 5 of 20 programs accepted, `fuzz_arm.py` 5 of 20. They should write the type on their `let`s.
+## 5. The random generators
+A refused program tests nothing, and the number rule had made some generators weak. Unmutated programs that nano accepts:
+
+| generator | used by | before | now | what was wrong |
+|---|---|--:|--:|---|
+| `fuzz/nanogen.py` | `fuzz_native`, `fuzz_jarm`, `armfuzz`, `qfuzz`, `terms`, `check_E`, `check_D` | 39 % | 75 % | blocks as operands, a number left of a shift; a helper named `rd`; `let v := []` without a use (Lean refuses it too) |
+| `arm/fuzz/gen.py` | `fuzz_native`, `fuzz_jarm` (`FAM=calls`) | 1 of 24 | 100 of 100 | no types on `let`s, open numbers (`arm/fuzz/typed.py`) |
+| `arm/fuzz/fuzz_arith.py` | the same (`FAM=arith`) | 5 of 24 | 100 of 100 | the same |
+| `feat_fuzz.py`: `cmp`, `match`, `asc`, `trivia`, `nam`, `lit` | `fuzz_feat` | 40 to 60 % | 40 of 40 each | a def that nano refuses is drawn again, as `mix` did already |
+| `fuzz/nanobig.py` | `FAM=big` | 78 % | 78 % | unchanged |
+
+`nanogen.py` wrote types on its `let`s already; missing types were not the cause there. `fuzz_native.py`, `fuzz_jarm.py`, `armfuzz.py`, `fuzz_arm.py`, `qfuzz.py` and `feat_fuzz.py` now fail if nano accepts
+less than half of their unmutated programs (from 10 programs on; `fuzz_arm.py` from 5); `run/fuzz/fuzz.py` fails under a third of all, half of which are mutants. `feat_fuzz.py`'s set `u32` is exempt: nano has no UInt32,
+the set only looks for wrong accepts. `fuzz_native.py` runs all its 4 families in `regress` now. With the new programs: 0 wrong accepts, 0 wrong values, `terms` 9,603 defs, 0 different.
+
+## 6. Must-reject tests that passed for the wrong reason (step `stages`)
+A test that only looks for "no code" also passes when another check refuses the program first. `stage/stages.py` (2 min in the gate) finds out which stage of nano refuses each fixed must-reject text, and compares it with
+`stage/stages.txt`. 3,758 different texts are refused, 35 of them safety tests (ownership, capacity, `strictgaps/g*` and `al*`); for these the stage is also written by hand (`SAFETY`). All the checks of the parsed program are
+asked, not only the first: a program refused by two of them (`number+owner`) fails the step. The capacities are asked from the compiler itself, the reference front end has none.
+
+How the masked ones were found: Lean's error against nano's stage for each text, and the stage after a type was written on every `let`. 53 were masked:
+
+| tests | meant for | refused by | now |
+|---|---|---|---|
+| `alias/same_var` (1 of 2) | ownership | number rule: `let b := bnew` with `b` only an argument | `bpush bnew 7` |
+| `strictgaps/al3` (1 of 4) | names | operator pass: `max 1 2` | `max (rd x 0) (rd x 1)` |
+| `strictgaps`: `wk04 wk05 wk06 wk10 wk12 wk14 wk17 q09 q57 q62 pm52 y05 y24 v12 d22` | number rule | forms nano does not have (`p, q` arms, `.1`, `match n` on the fuel) | the same question in forms it has; `wk06` and `d22` are accepted now, as in Lean |
+| `lit_probe`: 36 texts with `decide (…)` | number rule | the pass for conditions, always | `(…)` without `decide` |
+
+Not masked: the capacity tests and all probe scripts of the features. Missing altogether: a program over the 250 words per def (now in `parcap/def_cap.py`: 249 locals run, 250 are refused), and ownership tests besides one
+buffer passed twice: 8 pairs `alias/own_*`, each with a twin that differs only in the second use and must be accepted. One of my own first drafts was masked, the twin showed it.
+`strictgaps/q10`, `wk13` and the variable fuel in `syntax_regress.py` are refused before the number rule and cannot reach it. A new must-reject test: run `stages.py list DIR`, check its line in the diff.
+
+## 7. Left open
+* `check_D.sh` (the self-hosted decoder, 23 min) stopped with no message: C's emitted text is 601 KB now, over the decoder's buffer. Fixed: C's text goes through in two halves. All 451 defs of C, the decoder's own text,
+  9 examples and 30 fuzz programs agree with the reference.
+* `sorry_scan.sh` ran out of memory (13.8 of 15 GB). It visits each constant once now: 22 s for 630 modules, 60,226 constants, no `sorryAx`; a `sorry` in a theorem, a `decreasing_by` or an `opaque` is found, also through
+  another module. It runs in the gate's `root` step (`ROOT=1`).
+* The decoder's text of a program with a typed `let` contains the internal name `@`, which nano's lexer refuses: it cannot be read back (18 of 30 fuzz programs). The bytes are the reference's.
 * A small `match` program (`examples_syntax/matchdemo.lean`) needs more than 512 MiB of work memory to compile. It fits in the shipped 1 GiB.
-* Not tried in the audit: `sorry_scan.sh` (needs a full root build), `check_D.sh` to its end (over 20 min), `narrow/`, `blockers/`, the by-hand con-leche scripts.
+* Not tried in the audit: `narrow/`, `blockers/`, the by-hand con-leche scripts.
 * The full `main_checks.sh` was not run on this branch: the `regress` step was run with the gate's own code, `regress_slow` and `check_E.sh` directly.

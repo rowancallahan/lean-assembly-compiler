@@ -17,5 +17,13 @@ theorem lex377 : lexAll (x377.length + 1) x377 = some w377 := by decide +kernel
 theorem tok377 : tokens w377 = some S377 := by decide +kernel
 theorem nl377 : x377.getLast? = some 10 := by decide +kernel
 theorem chk377 : chkDef (pDef F D377 T377) di377 d377 T378 = true := by decide +kernel
+theorem lex378 : lexAll (x378.length + 1) x378 = some w378 := by decide +kernel
+theorem tok378 : tokens w378 = some S378 := by decide +kernel
+theorem nl378 : x378.getLast? = some 10 := by decide +kernel
+theorem chk378 : chkDef (pDef F D378 T378) di378 d378 T379 = true := by decide +kernel
+theorem lex379 : lexAll (x379.length + 1) x379 = some w379 := by decide +kernel
+theorem tok379 : tokens w379 = some S379 := by decide +kernel
+theorem nl379 : x379.getLast? = some 10 := by decide +kernel
+theorem chk379 : chkDef (pDef F D379 T379) di379 d379 T380 = true := by decide +kernel
 
 end SrcGen
