@@ -1,0 +1,25 @@
+/- PROPOSAL, NOT BUILT (NAT-TRIAL): the hand-made program on Sail RISC-V. It needs the Sail model (Nano.Main.RvTop, `C_outcomeO`, `C_correctLO`), which the
+trial package does not have; it belongs in a package that has both, next to Main/JointCloseRV.lean, with Testing/nattrial as a library.
+The proofs are plain applications. They were checked with the machine and `C_outcomeO` / `C_correctLO` as parameters (`check_proposal.sh`). -/
+import Nano.Main.RvTop
+import NatProgProof
+open NanoMain ExprSpec Proven.Top Proven.Top.Alloc
+namespace RightOrStopsRV
+
+/-- **the right answer or a visible stop, on RISC-V**: every correctly started run of the code compiled from the program's text stops with -1 (too little work
+memory), stops with -2 (the capacity), or ends with exactly `NatProg.m input` (Lean's own function, with Lean's `Nat`) if that fits the output block -/
+theorem nat_prog_rv (compiled : CompiledA) (input : List UInt8) (startState : riscv.State) (call : Call)
+    (h : (compileC (SrcC.mk NatProgProof.N.src) = some compiled) ∧ (StartCorrect riscv startState call compiled.code input)) :
+    ((call.workLength < memoryNeeded compiled input) ∧ (∃ finishState, StopsWith riscv oomFlag startState call finishState)) ∨
+    ((¬ NoCap NatProgProof.N.src input) ∧ (∃ finishState, StopsWith riscv capStatus startState call finishState)) ∨
+    (((NatProg.m input).length ≤ 2 ^ 21) ∧
+      (((NatProg.m input).length ≤ call.outputLength) → (∃ finishState, EndsWith riscv startState call (NatProg.m input) finishState))) :=
+  NatProgProof.correct.2 riscv (fun _ _ _ _ => True) compileC C_outcomeO compiled input startState call ⟨h.1, h.2, trivial⟩
+
+/-- the form of today's headline -/
+theorem nat_prog_computes_rv (compiled : CompiledA) (input : List UInt8) (startState : riscv.State) (call : Call)
+    (h : (compileC (SrcC.mk NatProgProof.N.src) = some compiled) ∧ (NoCap NatProgProof.N.src input) ∧ (StartCorrect riscv startState call compiled.code input) ∧
+      (memoryNeeded compiled input ≤ call.workLength) ∧ ((NatProg.m input).length ≤ call.outputLength)) :
+    ∃ finishState, Finishes riscv startState call (NatProg.m input) finishState :=
+  NatProgProof.correct.1 riscv compileC C_correctLO compiled input startState call h
+end RightOrStopsRV

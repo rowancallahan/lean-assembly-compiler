@@ -369,7 +369,7 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
         else ([34] ++ armW (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
     | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
     | .cond =>
-      if k = 23 ∨ k = 20 then some ([k], { s with c := 0, env := s1.env }, r)
+      if k = 23 ∨ k = 20 ∨ k = 60 then some ([k], { s with c := 0, env := s1.env }, r)
       else if k = 33 then some ([33], push s1 .thn s1.e s1.l, r) else none
     | .thn => if k = 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r) else none
     | .par =>

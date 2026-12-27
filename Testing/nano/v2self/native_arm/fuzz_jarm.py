@@ -8,6 +8,7 @@ iff rv; every input: rv (RISC-V), ja and ga (A64) give the same status and outpu
 RVDIR=dir: also keep every accepted rv there (input for the spec comparison spec_cmp.lean).
 Needs in $NA: shim_rv shim_arm GA_arm.bin jarm_rv.bin (JA_ARM: jarm_arm.bin)."""
 import os, re, sys, random, shutil, subprocess, collections, concurrent.futures as cf
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 HERE = os.path.dirname(os.path.abspath(__file__)); V2 = os.path.abspath(os.path.join(HERE, '..'))
 SEED, N, WORK = int(sys.argv[1]), int(sys.argv[2]), os.path.abspath(sys.argv[3])
 MUT = float(sys.argv[4]) if len(sys.argv) > 4 else 0.5
@@ -21,10 +22,8 @@ FAM = os.environ.get('FAM', 'gen')
 QR = ['qemu-riscv64', f'{NA}/shim_rv']; QA = ['qemu-aarch64', f'{NA}/shim_arm']
 
 def run(cmd, inp, timeout=120):
-    try: p = subprocess.run(cmd, input=inp, capture_output=True, timeout=timeout)
-    except subprocess.TimeoutExpired: return ('hang', b'')
-    m = re.search(rb'status (-?\d+)', p.stderr)
-    return (int(m.group(1)) if m else ('crash', p.returncode), p.stdout)
+    try: return RC.run(cmd, inp, timeout)
+    except RC.Crash as e: return ('crash', str(e)), b''
 
 def inputs():
     ins = [b'', b'\x00', b'\xff', bytes([0xff] * 37), bytes(range(256)) * 2,
@@ -35,11 +34,9 @@ def inputs():
 JA = QA + [f'{NA}/jarm_arm.bin'] if os.environ.get('JA_ARM') == '1' else QR + [f'{NA}/jarm_rv.bin']
 def case(i, text, ins, want=None):
     src = text.encode()
-    c1, rv = run(QR + [f'{V2}/B2.bin'], src); c2, a64 = run(QA + [f'{NA}/GA_arm.bin'], src)
-    if not all(isinstance(c, int) for c in (c1, c2)): return ('compiler_hang_or_crash', i, text, b'')
+    rv, a64 = (RC.compiled(c, src) or b'' for c in (QR + [f'{V2}/B2.bin'], QA + [f'{NA}/GA_arm.bin']))
     if rv:
-        c3, ja = run(JA, rv)
-        if not isinstance(c3, int): return ('jarm_hang_or_crash', i, text, b'')
+        ja = RC.compiled(JA, rv)
         if not ja: return ('jarm_reject', i, text, b'')
         if os.environ.get('RVDIR'): open(os.path.join(os.environ['RVDIR'], f'{FAM}{SEED}_{i}.rv'), 'wb').write(rv)
     if (len(rv) == 0) != (len(a64) == 0): return ('accept', i, text, b'')

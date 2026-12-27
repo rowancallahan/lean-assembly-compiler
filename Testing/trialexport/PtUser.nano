@@ -1,0 +1,11 @@
+def Pt_y (zzzzz0 : (UInt64 × UInt64)) : UInt64 := (let (zzzzz1, zzzzz2) := zzzzz0; zzzzz2)
+
+def bump (zzzzz0 : (UInt64 × UInt64)) (zzzzz1 : UInt64) : (UInt64 × UInt64) := (((Pt_y zzzzz0) + zzzzz1), (Pt_y zzzzz0))
+
+def walk : Nat → List UInt8 → UInt64 → (UInt64 × UInt64) → (UInt64 × UInt64)
+  | 0, zzzzz1, zzzzz2, zzzzz3 => zzzzz3
+  | zzzzz4 + 1, zzzzz1, zzzzz2, zzzzz3 => (walk zzzzz4 zzzzz1 (zzzzz2 + 1) (bump zzzzz3 (rd zzzzz1 zzzzz2)))
+
+def Pt_x (zzzzz0 : (UInt64 × UInt64)) : UInt64 := (let (zzzzz1, zzzzz2) := zzzzz0; zzzzz1)
+
+def m (zzzzz0 : List UInt8) : List UInt8 := (let zzzzz1 := (walk (len' zzzzz0) zzzzz0 0 (1, 2)); (let zzzzz2 := ((Pt_x zzzzz1), ((Pt_x zzzzz1) * 3)); (put (put [] (Pt_x zzzzz2)) (Pt_y zzzzz2))))

@@ -12,6 +12,7 @@ Not a context here: a numeral tuple field next to a shift field, `let (p, q) := 
 it and Lean rejects it (HAdd Nat UInt64), with a numeral amount and on the compiler before VAR_SHIFT too: a gap of
 NumSpec that is older than this change (VAR_SHIFT.md, "Found on the way")."""
 import itertools, os, re, shutil, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../v2self/run")); import runcode as RC   # accept / reject / crash
 from multiprocessing import Pool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -77,14 +78,13 @@ progs = progs[::STEP]
 
 def nano(k):
     d = os.path.join(W, 'p%d' % (k % 8)); os.makedirs(d, exist_ok=True)
-    r = subprocess.run([QRV, SHIM, os.path.join(V, 'B2.bin')], input=progs[k].encode(), capture_output=True)
-    if r.returncode != 0 or not r.stdout:
+    code = RC.compiled([QRV, SHIM, os.path.join(V, 'B2.bin')], progs[k].encode())
+    if code is None:
         return None
-    f = os.path.join(d, 'c%d.bin' % k); open(f, 'wb').write(r.stdout)
+    f = os.path.join(d, 'c%d.bin' % k); open(f, 'wb').write(code)
     outs = []
     for i in INS:
-        q = subprocess.run([QRV, SHIM, f], input=bytes(i), capture_output=True)
-        outs.append(q.stdout.hex() if q.returncode == 0 else 'status %d' % q.returncode)
+        outs.append(RC.output([QRV, SHIM, f], bytes(i)).hex())
     os.remove(f)
     return outs
 

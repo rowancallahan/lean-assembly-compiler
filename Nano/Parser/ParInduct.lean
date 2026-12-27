@@ -82,13 +82,13 @@ structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
   ite : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (c : Nat) (r2 : List Tok) (nx1 : Nat)
       (b : Nd) (tb : Ty) (r4 : List Tok) (nx2 : Nat) (t : Nd) (tt : Ty) (r6 : List Tok) (nx3 : Nat)
       (e : Nd) (te : Ty) (r7 : List Tok) (nx4 : Nat) (ty : Ty)
-      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isU ta = true) (hc : (c = 23) ∨ (c = 20))
+      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isU ta = true) (hc : (c = 23) ∨ (c = 20) ∨ (c = 60))
       (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hub : isU tb = true)
       (ht : pExpr f cx tl r4 nx2 = some (t, tt, .k 34 :: r6, nx3)) (he : pExpr f cx tl r6 nx3 = some (e, te, r7, nx4))
       (hj : tt.join te = some ty),
     MB f cx false 0 r nx a ta (.k c :: r2) nx1 → MB f cx false 0 r2 nx1 b tb (.k 33 :: r4) nx2 →
     ME f cx tl r4 nx2 t tt (.k 34 :: r6) nx3 → ME f cx tl r6 nx3 e te r7 nx4 →
-    ME (f + 1) cx tl (.k 32 :: r) nx (.ite (if c = 23 then 1 else 2) a b t e) ty r7 nx4
+    ME (f + 1) cx tl (.k 32 :: r) nx (.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a b t e) ty r7 nx4
   bin : ∀ (cx : Cx) (tl : Bool) (ts : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r : List Tok) (nx' : Nat)
       (hb : pBin f cx tl 0 ts nx = some (e, ty, r, nx'))
       (hft : ∀ (tl' : Bool), pExpr (f + 1) cx tl' ts nx = pBin f cx tl' 0 ts nx),

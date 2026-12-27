@@ -183,10 +183,10 @@ theorem dd_shTy : ∀ s : Sh, ddAllB (shTy s) = true
   | .uw | .bf | .nt | .ls => rfl
   | .p a b => dd_app (by decide) (by simp [dd_shTy a, dd_shTy b])
 
-theorem dd_ite {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = true) (hb : ddAllB b = true) (ht : ddAllB t = true) (he : ddAllB e = true) :
-    ddAllB (iteX r n cmp a b t e) = true := by
+theorem dd_iteC {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = true) (hb : ddAllB b = true) (ht : ddAllB t = true) (he : ddAllB e = true) :
+    ddAllB (iteC r n cmp a b t e) = true := by
   have hT : ddAllB (if n = true then X.c "Nat" [] else U) = true := by cases n <;> rfl
-  unfold iteX
+  unfold iteC
   simp only
   split
   · have hq : ddAllB (apps (.c "BEq.beq" [0]) [if n = true then X.c "Nat" [] else U, if n = true then apps (.c "instBEqOfDecidableEq" [0])
@@ -220,6 +220,12 @@ theorem dd_ite {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = tr
       rcases hx with rfl | rfl
       · exact dd_drop _ ha
       · exact dd_drop _ hb
+
+theorem dd_ite {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = true) (hb : ddAllB b = true) (ht : ddAllB t = true) (he : ddAllB e = true) :
+    ddAllB (iteX r n cmp a b t e) = true := by
+  unfold iteX; split
+  · exact dd_iteC hb ha ht he
+  · exact dd_iteC ha hb ht he
 
 theorem dd_bin {op : Nat} {a b : X} (ho : OpTab.OpOk op) (ha : ddAllB a = true) (hb : ddAllB b = true) : ddAllB (binX op a b) = true := by
   have h1 : (OpTab.row op).lc.1 ≠ "ite" ∧ (OpTab.row op).lc.2.1 ≠ "ite" := by

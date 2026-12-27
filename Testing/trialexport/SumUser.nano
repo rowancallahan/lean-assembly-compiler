@@ -1,0 +1,19 @@
+def next (zzzzzz0 : UInt64) : UInt64 := (let zzzzzz1 := zzzzzz0; (if zzzzzz1 == 0 then 1 else (if zzzzzz1 == 1 then 2 else 0)))
+
+def turn (zzzzzz0 : (UInt64 × (UInt64 × UInt64))) : (UInt64 × (UInt64 × UInt64)) := (let (zzzzzz1, zzzzzz2) := zzzzzz0; (let (zzzzzz3, zzzzzz4) := zzzzzz2; ((next zzzzzz1), (zzzzzz4, zzzzzz3))))
+
+def half (zzzzzz0 : UInt64) : (UInt64 × UInt64) := (if zzzzzz0 < 10 then (0, 0) else (1, (zzzzzz0 / 2)))
+
+def two (zzzzzz0 : UInt64) : (UInt64 × UInt64) := (let (zzzzzz1, zzzzzz2) := (half zzzzzz0); (if zzzzzz1 == 0 then (0, 0) else (let (zzzzzz3, zzzzzz4) := (half zzzzzz2); (if zzzzzz3 == 0 then (0, 0) else (1, (zzzzzz2 + zzzzzz4))))))
+
+def Pix_c (zzzzzz0 : (UInt64 × (UInt64 × UInt64))) : UInt64 := (let (zzzzzz1, zzzzzz2) := zzzzzz0; (let (zzzzzz3, zzzzzz4) := zzzzzz2; zzzzzz1))
+
+def Pix_w (zzzzzz0 : (UInt64 × (UInt64 × UInt64))) : UInt64 := (let (zzzzzz1, zzzzzz2) := zzzzzz0; (let (zzzzzz3, zzzzzz4) := zzzzzz2; zzzzzz3))
+
+def Pix_h (zzzzzz0 : (UInt64 × (UInt64 × UInt64))) : UInt64 := (let (zzzzzz1, zzzzzz2) := zzzzzz0; (let (zzzzzz3, zzzzzz4) := zzzzzz2; zzzzzz4))
+
+def code (zzzzzz0 : (UInt64 × (UInt64 × UInt64))) : UInt64 := (let zzzzzz1 := (Pix_c zzzzzz0); (if zzzzzz1 == 0 then (Pix_w zzzzzz0) else (if zzzzzz1 == 1 then ((Pix_h zzzzzz0) + 9) else ((Pix_h zzzzzz0) + 9))))
+
+def clip (zzzzzz0 : UInt64) : UInt64 := (let zzzzzz1 := (zzzzzz0 + 1); (if zzzzzz1 < 5 then (let zzzzzz2 := (zzzzzz1 * 2); zzzzzz2) else zzzzzz1))
+
+def m (zzzzzz0 : List UInt8) : List UInt8 := (let zzzzzz1 := (turn (turn (0, ((rd zzzzzz0 0), (rd zzzzzz0 1))))); (let zzzzzz2 := (let (zzzzzz2, zzzzzz3) := (two (rd zzzzzz0 0)); (if zzzzzz2 == 0 then 1 else zzzzzz3)); (put (put (put [] (code zzzzzz1)) zzzzzz2) (clip (rd zzzzzz0 1)))))

@@ -97,7 +97,7 @@ theorem inv_bin {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 3) :
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
 theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
-    ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
+    ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 4 ∧
       CG K (d + 6) (i + 2) h ca i1 Ea ∧ CR K (d + 5) i1 (h + ca.length) 16 cb i2 Eb ∧
       CG K (d + 3) i2 (h + ca.length + cb.length + 2) ct i3 Et ∧
       CG K (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧
@@ -185,7 +185,7 @@ theorem invT_cont {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 
   cases hc <;> first | exact ⟨_, by assumption, rfl, rfl⟩ | simp_all
 
 theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
-    ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
+    ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 4 ∧
       CG K (d + 6) (i + 2) h ca i1 Ea ∧ CR K (d + 5) i1 (h + ca.length) 16 cb i2 Eb ∧
       CT K hd (d + 3) i2 (h + ca.length + cb.length + 2) ct i3 Et ∧
       CT K hd (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧

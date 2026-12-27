@@ -104,7 +104,7 @@ before the bridge (below).
 
 ### The comparison table (`Nano/Base/CmpTab.lean`)
 
-One row per `.ite cmp` code (1 `==`, 2 `<`, 3 = the signed `<` that only Gen's pattern produces). Columns:
+One row per `.ite cmp` code (1 `==`, 2 `<`, 4 `>`, 3 = the signed `<` that only Gen's pattern produces). Columns:
 
 | column | read by (name kept) | meaning |
 |---|---|---|
@@ -117,8 +117,8 @@ One row per `.ite cmp` code (1 `==`, 2 `<`, 3 = the signed `<` that only Gen's p
 
 * `Sem` reads `CmpOk` and `sem` (`ev`, `Nano/Main/SemCore.lean:80`), so these two are part of the meaning of the
   source language (trusted statement).
-* `CmpOk c` is `c = 1 ∨ c = 2` (`@[simp] abbrev`; source codes need not be contiguous, 3 is machine-only).
-  `cmp_cases h` splits it; `row_cases c` covers every code (`1 | 2 | 3 | bad`).
+* `CmpOk c` is `c = 1 ∨ c = 2 ∨ c = 4` (`@[simp] abbrev`; source codes need not be contiguous, 3 is machine-only).
+  `cmp_cases h` splits it; `row_cases c` covers every code (`1 | 2 | 3 | 4 | bad`).
 * `taken_iff` is the one Sem ↔ machine fact about a comparison: the row's branch on (x5, x6) is taken iff `sem`. It is
   checked row by row inside the table; `EVX.step_cmp` is its corollary, for every row.
 * Operands are never reordered (FRONTNARROW §4): `a` is evaluated first into x5, `b` into x6. `>` and `<=` are rows

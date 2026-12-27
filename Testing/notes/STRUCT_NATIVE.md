@@ -352,3 +352,11 @@ Lean refuses this: `P` is the local there, not the structure. nano accepted it, 
 The same happened with `P` as the result type and with `P.mk` in a body. Now the counter may not be named like any declared structure (`CtrSpec.isStr`, code `t156`), even where Lean would accept it.
 **Rule for new stages:** a stage that drops a name from the text must apply this test itself. No other stage drops one.
 `names.py` (new) binds 13 names in 27 places, with 8 uses after each: 2,535 programs, Lean accepts 1,982, nano 1,208, 0 wrong. It finds the hole when the fix is taken out.
+
+### On the third batch (`keep_round1_struct1c`, merged with keep_round1_batch_next7 @ 8c5ecf9b)
+
+* That batch gives `>` a word of its own (60) after the condition stage. The types stage runs later, so it now takes 60 like `<` and `==` (`TypSpec.oper`). Without this every
+  program with a structure and a `>` would be refused.
+* `cmp.py` (new): ten ways to write a comparison, eight operands, ten places. Step 5: 1,260 programs, 700 accepted, 0 wrong. The refusals are the number rule's.
+* `names.py`, `grid.py 31` and `combo.py` give the same counts as before the merge, 0 wrong.
+* `B2.bin` is 660,488 bytes; the batch alone is 597,760, so structures cost 62,728.

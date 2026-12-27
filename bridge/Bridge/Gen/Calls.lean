@@ -448,14 +448,20 @@ theorem Cn_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : Cn defs sf L nc
   simp only [binX, hl]
   simp_all +decide [Cn, consts_apps, consts, U, or_imp]
 
-theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b)
-    (ht : Cn defs sf L nc t) (he : Cn defs sf L nc e) : Cn defs sf L nc (iteX r n cmp a b t e) := by
+theorem Cn_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b)
+    (ht : Cn defs sf L nc t) (he : Cn defs sf L nc e) : Cn defs sf L nc (iteC r n cmp a b t e) := by
   have ha' : Cn defs sf L nc a.dropHead := fun m hm => ha m (consts_dropHead _ m hm)
   have hb' : Cn defs sf L nc b.dropHead := fun m hm => hb m (consts_dropHead _ m hm)
   have hs := Cn_shTy (defs := defs) (sf := sf) (L := L) (nc := nc) r
-  unfold iteX
+  unfold iteC
   dsimp only
   by_cases hc : cmp = 1 <;> cases n <;> simp_all +decide [Cn, consts, U, or_imp, ExprSpec.beqInstU, ExprSpec.apps]
+
+theorem Cn_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b)
+    (ht : Cn defs sf L nc t) (he : Cn defs sf L nc e) : Cn defs sf L nc (iteX r n cmp a b t e) := by
+  unfold iteX; split
+  · exact Cn_iteC r n 2 hb ha ht he
+  · exact Cn_iteC r n cmp ha hb ht he
 
 end
 

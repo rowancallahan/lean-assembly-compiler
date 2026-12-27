@@ -147,8 +147,8 @@ section
 variable {P : String → Bool} (hc : ∀ c ∈ emitConsts, P c = true)
 include hc
 
-theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a = true) (hb : allC P b = true)
-    (ht : allC P t = true) (he : allC P e = true) : allC P (iteX r n cmp a b t e) = true := by
+theorem allC_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a = true) (hb : allC P b = true)
+    (ht : allC P t = true) (he : allC P e = true) : allC P (iteC r n cmp a b t e) = true := by
   have hU := allC_U hc
   have hr := allC_shTy hc r
   have hN : P "Nat" = true := hc "Nat" (by decide)
@@ -220,9 +220,16 @@ theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
   have hh_Buf : P "Buf" = true := hc "Buf" (by decide)
   have hh_Prod : P "Prod" = true := hc "Prod" (by decide)
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
-  unfold iteX
+  unfold iteC
   by_cases hcm : cmp = 1 <;> cases n <;>
     simp [beqInstU, allC_apps, allC, *]
+
+include hc in
+theorem allC_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a = true) (hb : allC P b = true)
+    (ht : allC P t = true) (he : allC P e = true) : allC P (iteX r n cmp a b t e) = true := by
+  unfold iteX; split
+  · exact allC_iteC hc r n 2 hb ha ht he
+  · exact allC_iteC hc r n cmp ha hb ht he
 end
 
 def CQ (cx : ExprSpec.Cx) (c : String) : Bool :=
@@ -868,9 +875,9 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   op_cases hop <;> simp [binX, ExprSpec.apps, selfOk, Gen.isSelf, *]
 
-theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
+theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
     (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
-    selfOk nS (iteX r n cmp a b t e) d = true := by
+    selfOk nS (iteC r n cmp a b t e) d = true := by
   have hU := sk_U hN d
   have hr := sk_shTy hN r d
   have h1 := selfOk_dropHead nS a d ha; have h2 := selfOk_dropHead nS b d hb
@@ -944,9 +951,16 @@ theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  unfold iteX
+  unfold iteC
   by_cases hcm : cmp = 1 <;> cases n <;>
     simp [beqInstU, ExprSpec.apps, selfOk, Gen.isSelf, *]
+
+theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
+    (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
+    selfOk nS (iteX r n cmp a b t e) d = true := by
+  unfold iteX; split
+  · exact sk_iteC hN r n 2 hb ha ht he
+  · exact sk_iteC hN r n cmp ha hb ht he
 end selfInd
 
 section emitSelf

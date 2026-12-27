@@ -1,0 +1,24 @@
+# TRIAL (Testing/notes/TRIAL_EXPORT.md): builds only the Nano modules the trial imports; no Sail, no con-leche.
+name = "trialexport"
+moreLeanArgs = ["--tstack=400000"]
+
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = "../.."
+roots = ["Nano.Expr.EntrySrc"]
+globs = ["Nano.+", "Spec.+"]
+
+[[lean_lib]]
+name = "TermLemmas"
+srcDir = "../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Trial"
+roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen", "Oracle"]
+
+# `Nat` and `Int` as checked words (Testing/notes/NAT_TRIAL.md)
+[[lean_lib]]
+name = "NatRules"
+srcDir = "../nattrial"
+roots = ["CapEv", "Res", "NoStop", "NatDefs", "NatLemmas", "IntLemmas", "NatProg", "NatProgProof", "NatProgConverse"]
