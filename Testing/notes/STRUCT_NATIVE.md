@@ -306,3 +306,7 @@ The new number rule refuses more: of 284 structure programs accepted in step 4, 
 * **`prove.py`, 313 programs:** 66 accepted, 65 proved. The oracle refuses one (f185): it cannot show that `x <<< 7 = 0` and `0 = x <<< 7` choose the same branch. No wrong accept.
 * **Built here:** the 683 modules that need only this repository, no failure.
 * **Not built here:** everything that needs the Sail RISC-V, ARM or x86 models or con-leche: joint, bridge, rv, arm, x86, root, leanchecker, `Nano/Main/SelfC.lean`. Build `SelfC` first: I changed the arguments of its `ds_id` without a check.
+
+**Buffer fields, next (reported by CODE-SIZE-2 on 2026-12-27, not checked here):** the ownership search is fixed on `keep_round1_own` @ 4f617e2a (gate still running, not merged; `OWN_PASS.md` there).
+Tried only with the first prototype (e95562a7), not with `Typ.lean`, which has no buffer fields: `{ r with n := k }` on a structure with a `Buf` field then compiles, with Lean's output.
+A limit that stays: `let v := r` hands over all buffers of `r`, so `r`'s buffers cannot be used afterwards, although Lean accepts that.
