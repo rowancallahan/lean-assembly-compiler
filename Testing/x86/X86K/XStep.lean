@@ -305,7 +305,9 @@ theorem step_sh (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.S
     rw [ite_eq_left e] at hB hj
     have g := S.shI1 s x (xReg rd) sh r1 hx hsh hB
     have hn : (xblk C pc).length = 4 := by rw [xblk_some A.hc, hj]; simp
-    rw [← hn, A.reg r1 h1] at g
+    rw [A.reg r1 h1] at g
+    generalize (if x = 4 then st.x rd <<< sh.toUInt64 else st.x rd >>> sh.toUInt64) = u at g ⊢
+    rw [← hn] at g
     exact rel_set A.hl A.hR A.hpcl r1 h1 g
   · rw [ite_eq_right e] at hB hj
     have g := S.shI s x (xReg rs) (xReg rd) sh r2 r1 hx hsh hB
