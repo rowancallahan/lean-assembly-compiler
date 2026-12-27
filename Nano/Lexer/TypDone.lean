@@ -103,13 +103,17 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
         simp only [x0, xc, ite_false, ne_eq, e0, ec, not_false_eq_true, and_self, ite_true]
         exact rej_same hu H _ _ _
   cases H with
-  | body B B1 B2 B3 B4 B5 =>
-    rename_i f _
-    obtain ⟨k, _, _, _⟩ := f; subst B4
+  | @body _ q a b p h ex cu i0 _ _ _ f B B1 B2 B3 B4 B5 =>
+    obtain ⟨k, _, _, _⟩ := f
+    have B4' : k = .body := B4
+    subst B4'
     have := plain B (by decide) B1 B2 B3 (by intro f fs h; injection h with h _; subst h; rfl)
+    rename_i e2 n2 l2
+    have d : done ⟨env, [⟨.body, e2, n2, l2⟩], e, c0, l⟩ cn = if e ≠ 0 ∧ e ≠ cn then none else some ([], ⟨env, [⟨.body, e2, n2, l2⟩], e, cn, l⟩) := rfl
+    rw [d]
     by_cases hb : e ≠ 0 ∧ e ≠ cn
-    · rw [ite_eq_left hb] at this; simp only [done, want]; rw [ite_eq_left hb]; exact this
-    · rw [ite_eq_right hb] at this; simp only [done, want]; rw [ite_eq_right hb]; simpa using this
+    · rw [ite_eq_left hb] at this ⊢; exact this
+    · rw [ite_eq_right hb] at this ⊢; simpa using this
   | part B B1 B2 B3 B4 B5 B6 Ba B7 =>
     rename_i r' g a b p h ex cu i0 f stk
     obtain ⟨k, e1, n1, l1⟩ := f
