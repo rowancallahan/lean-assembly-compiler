@@ -17,7 +17,7 @@ def m (x : List UInt8) : List UInt8 :=
   let e := o41 d; let e0 := dgsz e;
   dgall 16777216 x e 0 (put (put (put (put (put (put [] (l10 x)) a0) b0) c0) d0) e0)
 '''
-STAGES = ['the layout check', 'the lexer', 'the parser', 'the resolver', 'the parameter check', 'the ownership check (a `Buf` or list used twice)']
+STAGES = ['the layout check', 'the lexer', 'the desugarer, the check of the names or the parser', 'the resolver', 'the parameter check', 'the ownership check (a `Buf` or list used twice)']
 def run(nr, code, inp, out):
     if os.path.exists(out): os.remove(out)
     r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'a0 = (-?\d+)', r.stderr); assert k, r.stderr

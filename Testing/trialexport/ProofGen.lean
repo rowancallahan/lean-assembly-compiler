@@ -12,6 +12,7 @@ import ProofLemmas
 import TextCheck
 import Terms
 import NatFinal
+import Nano.Lexer.NameTab
 import terms_lemmas
 import Lean
 open Lean Meta Elab
@@ -356,8 +357,15 @@ def strOf (n : Name) : M String := do
   | some s => return s
   | none =>
     let s := (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_" |> ascii
-    -- nano refuses a def with a root name of Lean's library (`set`, `max`): then a `_` is added
-    return if NameSpec.rootNames.contains (s.toList.map Char.toNat) then s ++ "_" else s
+    return if badName s then badFix s else s
+where
+  /-- a def's name that nano refuses: a root name of Lean's library (`set`, `max`). nano's compiler refuses more than that, for speed (NameC, NameTab): `inst` + a
+  capital letter, and names whose hash is that of a root name -/
+  badName (s : String) : Bool :=
+    let w := s.toList.map Char.toNat
+    NameSpec.rootNames.contains w || w.take 4 == [105, 110, 115, 116] && (w[4]?.any fun c => 64 < c && c < 91) ||
+      C.j9 (w.foldl (fun h c => h * 257 + UInt64.ofNat c) 0) == 1
+  badFix (s : String) : String := if badName ("u_" ++ s) then "u__" ++ s else "u_" ++ s
 
 /-- the user's names for a def's parameters, when they are in the patterns of its outermost `match` (the last arm that names all) -/
 partial def argNames (body : Expr) : MetaM (List (FVarId × String)) := do

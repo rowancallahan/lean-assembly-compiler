@@ -83,7 +83,17 @@ Programs without them keep the statement above and today's proofs; every test se
 
 ## Results
 
-(the full gate is being repeated on this version; the table follows)
+Full gate on this version, 71 minutes on 4 cores. "Proved" includes: B2 makes code, and the code gives Lean's output on every input tried.
+
+| set | proved | other |
+|---|--:|---|
+| structures, enums, `Option`, `do` | 46 of 47 | 1 (a `Buf` read from a structure twice): proved, but B2's ownership check refuses the text |
+| examples, kernels, `narrow/` | 9 of 9, 34 of 34 | text check in the kernel |
+| probe set | 400 of 400 | text check by compiled code |
+| random programs | 1,436 of 1,500 | 59 are not valid Lean, 3 have no code (250 words), 2 refused by the tool |
+| random programs with `Nat` | 239 of 250 | 9 refused (constants of 2^64 or more), 2 skipped by the test |
+| ordinary Lean forms | 49 of 61 | 12 not supported, listed in `pgforms.py` |
+| one token of the Lean side changed | 1 of 60 | proved, so the change has no effect (`a + 2^63` became `a - 2^63`, the same word); 59 get no theorem |
 
 **When the tool was wrong, the kernel said no.** In the first fuzz runs Lean's kernel refused 15 proofs (an earlier report said 12; two small runs were not counted). No theorem existed, so nothing wrong was claimed. Causes, all fixed:
 
