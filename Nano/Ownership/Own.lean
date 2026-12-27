@@ -87,6 +87,12 @@ def o12 (s f : Buf) (e d : UInt64) : UInt64 :=
     else if k == 2 then (if d == 2 then 1 else if d == 3 then 1 else 0)
     else 0
 
+/-- INFERENCE: register 14 := the table offset of a callee's parameter kind that is a word (0) and gets a buffer (entry e, offset o) -/
+def o49 (s t : Buf) (e d o c : UInt64) : Buf :=
+  let k := e &&& 3;
+  if c == 3 then (if d == 0 then (if k == 0 then s else if k == 3 then s else
+    (let a := bget t (o1 s 6); bset s 14 (a + 2 + bget t a + o))) else s) else s
+
 /-- INFERENCE (mode 1): entry e at destination d, offset o, source c.  Strong evidence `g` (a prim's buffer argument, an
 owned callee parameter / CONTINUE state) makes a parameter borrowed (2) or owned (1) and a let slot owned; a word
 destination or a pair field makes an unused (3) parameter a word; a read-only parameter transferred becomes owned;
@@ -137,7 +143,7 @@ def o14 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × B
         (if o12 s f e d == 1 then o14 n s f v t (q + 1) b else (bset s 1 1, f))
       else
         let c := o1 s 3;
-        let (s1, f1) := o13 s f t e d o c;
+        let (s1, f1) := o13 (o49 s t e d o c) f t e d o c;
         o14 n s1 f1 v t (q + 1) b
     else (s, f)
 
@@ -547,9 +553,18 @@ def o42 : Nat → Buf → Buf → UInt64 → UInt64 → Buf
        o42 m (o0 y j (if j < n then (if e < 2 then e else 2) else 0)) f (j + 1) n)
     else y
 
+/-- the parameters (table offsets h[j ..]) that an earlier run found to be buffers: their kinds, from offset u, start as owned -/
+def o46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf
+  | 0, f, h, j, u, p => f
+  | n + 1, f, h, j, u, p =>
+    if j < bsize h then
+      (let q := bget h j - u;
+       if q < p then o46 n (bset f q 1) h (j + 1) u p else o46 n f h (j + 1) u p)
+    else f
+
 /-- one def (the cursor at its DEF word, in the verify registers a): kinds by inference (mode 1, a black box on its own
 s / f / v; only its kinds f2[0, n) are read, clamped to ≤ 2), then verify (mode 0) on a / b / c, table entry -/
-def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))) :=
+def o38 (x s f v a b c t h : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))) :=
   let i := bget a 0;
   let p := bget x (i + 2);
   let n := bget x (i + 3);
@@ -559,9 +574,9 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
   if d < 4096 then
   let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
-  let (s2, z) := o36 1000 x s1 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) v t;
-  let (f2, v2) := z;
   let u := bsize t;
+  let (s2, z) := o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t;
+  let (f2, v2) := z;
   let t1 := o37 16777216 (bpush (bpush (bset t d u) p) r) f2 0 p 1;
   let b1 := o42 2097152 b f2 0 n;
   let a1 := bset (bset (bset (bset a 1 0) 2 p) 6 n) 12 (i + 6);
@@ -576,27 +591,38 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   else (s2, (f2, (v2, (o5 s3, (f3, (v3, t1))))))
   else (s, (f, (v, (o5 a, (b, (c, t))))))
 
-/-- the defs in order; 1 = all accepted (control in the verify registers a) -/
-def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64
-  | 0, x, s, f, v, a, b, c, t => 0
-  | n + 1, x, s, f, v, a, b, c, t =>
+/-- the defs in order; 1 = all accepted (control in the verify registers a); else register 14 of the inference (0: refused) -/
+def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64
+  | 0, x, s, f, v, a, b, c, t, h => 0
+  | n + 1, x, s, f, v, a, b, c, t, h =>
     let i := bget a 0;
-    if bget a 1 == 1 then 0
+    if bget a 1 == 1 then (let k := bget s 14; if k == 1 then 0 else k)
     else if i < bsize x then
       (if bget x i == 20 then
-        (let (s1, z) := o38 x s f v a b c t;
+        (let (s1, z) := o38 x s f v a b c t h;
          let (f1, z1) := z;
          let (v1, z2) := z1;
          let (a1, z3) := z2;
          let (b1, z4) := z3;
          let (c1, t1) := z4;
-         o39 n x s1 f1 v1 a1 b1 c1 t1)
+         o39 n x s1 f1 v1 a1 b1 c1 t1 h)
        else 0)
     else 1
 
+/-- one run over all defs with the parameters h known to be buffers: a buffer, so that `bget (o48 x h) 0` releases the run's memory -/
+def o48 (x h : Buf) : Buf :=
+  bpush bnew (o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096) h)
+
+/-- 1 = accepted: runs, each with one more parameter known to be a buffer (register 14 of the refused run) -/
+def o47 : Nat → Buf → Buf → UInt64
+  | 0, x, h => 0
+  | n + 1, x, h =>
+    let r := bget (o48 x h) 0;
+    if r < 2 then r else o47 n x (bpush h r)
+
 /-- **the ownership stage**: the AST back if every def passes `OwnSpec.chk` with the inferred kinds, else empty -/
 def o41 (x : Buf) : Buf :=
-  let r := (if bget x 0 == 2 then (if bsize x < 1099511627776 then o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096) else 0) else 0);
+  let r := (if bget x 0 == 2 then (if bsize x < 1099511627776 then o47 1000 x bnew else 0) else 0);
   if r == 1 then x else bnew
 
 end C
