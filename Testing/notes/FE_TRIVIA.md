@@ -10,6 +10,8 @@ Line and block comments, doc comments (`/-- -/` before a declaration, `/-! -/` b
 around the whole program (`N`: a capital letter, small letters, then digits: FRONTNARROW, archive/SYNTAX_EXP.md).
 
 ## 2. New: attribute names `simp`, `noinline`, `specialize` — DONE
+**`simp` and `reducible` were taken out again on 2026-12-27: section 7.  The claims about them below are wrong.**
+
 `@[ name , … ]` now takes the names `inline`, `reducible`, `simp`, `noinline`, `specialize`, in any order, repeated
 (only `reducible` at most once, as before).
 * Why these: NN-10 probes `@[simp] def` and `@[specialize]`; `noinline` was named in FRONTNARROW §7.
@@ -116,3 +118,25 @@ Generated files grew by three (Cert/Defs74, SrcLink/Chk56, SrcLink/Data56). So n
 was not measured cold.
 
 Left: the "not done" table in §4; the `ARM=1` step; a cold build timing on the branch.
+
+## 7. `simp` and `reducible` are refused (keep_round1_nosimp, 2026-12-27)
+Both make Lean do work that fails for some programs, so nano accepted programs Lean rejects. nano now refuses both names, whatever the body: a nano program needs neither.
+
+**`simp`** (found by CONSOL-A): Lean proves equation theorems for the def.
+* nested literal matches, also inside a fuel loop: "failed to generate equational theorem";
+* 256 and more patterns or arms: "maximum recursion depth", or a timeout.
+
+**`reducible`**: Lean unfolds the def while it checks later ones. An ordinary program is enough:
+```
+@[reducible] def f : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i => if rd x i == 0 then i else f n x (i + 1)
+def g (x : List UInt8) (b : UInt64) : UInt64 := let j := f (len' x) x 0; if j < b then 1 else 2
+```
+Lean: "typeclass instance problem is stuck, Decidable (j < b)"; the same for `<=` and `b < j`, not for `==`. nano's own source with `@[reducible]` on every def fails for this reason.
+The rule "at most one `reducible` per list" (`LexSpec.attrOnce`, `C.s40`) had no other use and is deleted.
+
+**Kept: `inline`, `noinline`, `specialize`, `private`, doc comments.** Each was tried on 41 bodies (nested literal matches, or-patterns up to 600, 300 arms, fuel loops, big defs, chains of calls),
+on every def or on all but `m`; the first four also on every def of nano's own source. The only failures: long chains of `inline` defs, a resource limit (STRICT_GAPS.md). This is testing, not a proof.
+
+widen_probe.py: `attr refused:` texts must be rejected, `attr:` texts must be accepted.

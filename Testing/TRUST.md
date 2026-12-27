@@ -173,8 +173,7 @@ an arm's right-hand side, `checkWsBefore` of arguments. `layout_probe.py` (main_
 **Widenings (keep_round1_frontnarrow, Testing/notes/FRONTNARROW.md):** the trusted lexer spec `LexSpec.step` reads hex
 numerals, binary `0b` / octal `0o` numerals and `_` digit separators (`numLit`: `radix`, `sepOk` = Lean's `takeDigitsFn`,
 value `numV`; the same number token
-as the plain decimal; keep_round1_lexsmall; the same branch makes `step` reject a second `reducible` in an attribute
-list, `attrOnce`, as Lean does) and CR LF line ends (CR is whitespace only before LF, as in
+as the plain decimal; keep_round1_lexsmall) and CR LF line ends (CR is whitespace only before LF, as in
 Lean); `widen_probe.py` (main_checks) checks them against Lean.
 **`let` without `;` (keep_round1_feletnl, Testing/notes/FE_LETNL.md):** the lexer's specification is now
 `LexSpec.LexesN` (Nano/Lexer/NlSpec.lean, trusted, inside `pOf` and `emitXs`): `Lexes` when the token words have as many

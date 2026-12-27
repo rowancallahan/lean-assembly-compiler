@@ -509,10 +509,6 @@ theorem s3_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.t
 def s16' (d c c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) : UInt64 :=
   if d == 6 then
     if c == 105 then if c1 == 110 then if c2 == 108 then if c3 == 105 then if c4 == 110 then if c5 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 9 then
-    if c == 114 then if c1 == 101 then if c2 == 100 then if c3 == 117 then if c4 == 99 then if c5 == 105 then if c6 == 98 then if c7 == 108 then if c8 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 4 then
-    if c == 115 then if c1 == 105 then if c2 == 109 then if c3 == 112 then 1 else 0 else 0 else 0 else 0
   else if d == 8 then
     if c == 110 then if c1 == 111 then if c2 == 105 then if c3 == 110 then if c4 == 108 then if c5 == 105 then if c6 == 110 then if c7 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 10 then
@@ -665,12 +661,10 @@ theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) (hl : 
     rw [hd, ← hN]
     rw [hd] at hl
     have hl' : N < 2 ^ 32 := by omega
-    have n4 : N.toUInt64 ≠ 4 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n6 : N.toUInt64 ≠ 6 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n8 : N.toUInt64 ≠ 8 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n9 : N.toUInt64 ≠ 9 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
     have n10 : N.toUInt64 ≠ 10 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [attrNames, n4, n6, n8, n9, n10]
+    simp [attrNames, n6, n8, n10]
 
 theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
     s16 x p e = if attrNames.contains ((x.drop p.toNat).take (e.toNat - p.toNat)) then 1 else 0 := by
@@ -1083,7 +1077,7 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
          else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)) ∨
     (kind (c :: r) = 96 ∧ c = 64 ∧ r.head? = some 91 ∧
       step (c :: r) = (attrEnd r.tail [] false).bind fun t =>
-        if declNext 1 t && attrOnce (r.tail.take (r.tail.length - t.length)) then some ([], t) else none) ∨
+        if declNext 1 t then some ([], t) else none) ∨
     (∃ e ∈ opTable, kind (c :: r) = e.2 ∧ step (c :: r) = some ([e.2], (c :: r).drop e.1.length) ∧
         e.1.isPrefixOf (c :: r) = true) ∨
     (kind (c :: r) = 5 ∧ ((c :: r).takeWhile isW).all isD = true ∧ step (c :: r) =
@@ -2485,35 +2479,6 @@ theorem num_ok (x : List UInt8) (p ee : UInt64) (hx : x.length < 2 ^ 32) (c : UI
   exact ⟨num_step c r hD (kind0_notD c r hD hk) hnl, by rw [hv, hnv]⟩
 
 
-/-- s40 counts the bytes 98 -/
-theorem s40_eq : ∀ (n : Nat) (x : List UInt8) (i e a : UInt64), x.length < 2 ^ 32 → e.toNat ≤ x.length →
-    e.toNat - i.toNat ≤ n → a.toNat + (e.toNat - i.toNat) < 2 ^ 64 →
-    (s40 n x i e a).toNat = a.toNat + ((x.drop i.toNat).take (e.toNat - i.toNat)).count 98
-  | 0, x, i, e, a, _, _, hn, _ => by
-    have : e.toNat - i.toNat = 0 := by omega
-    simp [s40, this]
-  | n + 1, x, i, e, a, hx, he, hn, ha => by
-    simp only [s40]
-    by_cases hlt : i < e
-    · rw [ite_eq_left hlt]
-      have hl : i.toNat < e.toNat := UInt64.lt_iff_toNat_lt.1 hlt
-      have hi1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
-      have hm : e.toNat - i.toNat = (e.toNat - (i.toNat + 1)) + 1 := by omega
-      rw [hm, take_step (by omega), rd_eq]
-      generalize x.getD i.toNat 0 = bb
-      have hc : ((x.drop (i.toNat + 1)).take (e.toNat - (i.toNat + 1))).count 98 ≤ e.toNat - (i.toNat + 1) :=
-        Nat.le_trans List.count_le_length (by simp; omega)
-      have ha1 : (a + 1).toNat = a.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
-      by_cases h98 : (bb.toUInt64 == 98) = true
-      · have b98 : bb = 98 := (u64_lit bb 98).1 h98
-        rw [ite_eq_left h98, s40_eq n x (i + 1) e (a + 1) hx he (by omega) (by rw [ha1, hi1]; omega), hi1, b98,
-          List.count_cons_self, ha1]
-        omega
-      · have n98 : bb ≠ 98 := fun e' => h98 ((u64_lit bb 98).2 e')
-        rw [ite_eq_right h98, s40_eq n x (i + 1) e a hx he (by omega) (by rw [hi1]; omega), hi1, List.count_cons_of_ne n98]
-    · have : e.toNat - i.toNat = 0 := by have := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 hlt); omega
-      rw [ite_eq_right hlt, this]; simp
-
 /-- the byte at `q` is `!` exactly when the text from `q` starts with `!` -/
 theorem rd33 (x : List UInt8) (q : UInt64) : rd x q = 33 ↔ (x.drop q.toNat).head? = some 33 := by
   have e : ∀ b : UInt8, b.toUInt64 = 33 ↔ b = 33 := fun b => by
@@ -2773,22 +2738,8 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             rw [hp2, hr2] at hq2
             simp [nameAt] at hq2
             generalize hq : s14 (len' x) x (p + 2) 0 0 = q at *
-            by_cases hcnt : s40 (len' x) x (p + 2) q 0 < 2
-            · rw [ite_eq_left hcnt] at h
-              have hc := s40_eq (len' x) x (p + 2) q 0 hx hq1 (by unfold len'; omega)
-                (by rw [show (0 : UInt64).toNat = 0 from rfl]; omega)
-              rw [hp2, hr2, show (0 : UInt64).toNat = 0 from rfl, Nat.zero_add] at hc
-              have hlen : r.tail.length - (x.drop q.toNat).length = q.toNat - (p.toNat + 2) := by
-                rw [← hr2]; simp only [List.length_drop]; omega
-              have hon : attrOnce (r.tail.take (r.tail.length - (x.drop q.toNat).length)) = true := by
-                rw [hlen]; unfold attrOnce
-                have := UInt64.lt_iff_toNat_lt.1 hcnt
-                rw [hc, show (2 : UInt64).toNat = 2 from rfl] at this
-                exact decide_eq_true (by omega)
-              obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
-              exact ⟨[] ++ t', LexesS.cons NS (by rw [hst, hq2]; simp only [Option.bind_some, hdn, hon, Bool.and_true, ↓reduceIte]) hL,
-                by simpa using ht'⟩
-            · rw [ite_eq_right hcnt] at h; exact absurd (by simpa [bnew] using h.symm) ht
+            obtain ⟨t', hL, ht'⟩ := s9_sound n x _ o t sq j sl sv hw hx hq1 h ht
+            exact ⟨[] ++ t', LexesS.cons NS (by rw [hst, hq2]; simp only [Option.bind_some, hdn, ↓reduceIte]) hL, by simpa using ht'⟩
           · exact absurd (by simpa [bnew] using h.symm) ht
         · obtain ⟨h0, h5, h14, h90, h91, h256⟩ := op_props e he
           obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := op_props2 e he

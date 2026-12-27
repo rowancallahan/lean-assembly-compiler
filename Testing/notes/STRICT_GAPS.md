@@ -434,3 +434,10 @@ self-test 0 not reported, 0 wrong pairs. Not checked on the merge: numOk of the 
 checker (the interpreted spec did not finish on C's 76,081 tokens in 27 min after the merge; C's own numOk is
 `SrcFacts.num` in the root build).
 
+## Lean's resource limits (keep_round1_nosimp, 2026-12-27): known, not fixed
+nano accepts these programs, Lean stops with "maximum recursion depth has been reached". It is not a difference in meaning: Lean gives no other value, it gives up. nano has no such limits.
+1. **Inlined defs that call each other twice**, 13 deep (12 are accepted; without `@[inline]` 30 are accepted):
+   `@[inline] def g0 (a : UInt64) : UInt64 := a * 3 + 1`, then for i = 1 … 12 `@[inline] def gi (a : UInt64) : UInt64 := g(i-1) (g(i-1) a + 1)`, and `m` calls `g12`.
+   Lean's compiler inlines 2^12 copies. A chain where each def calls the one before only once is accepted at 400 defs.
+2. **An else-if chain with 200 branches**, no attribute needed (60 are accepted):
+   `def g (a : UInt64) : UInt64 := if a == 0 then 1 else if a == 1 then 2 else … else a`.
