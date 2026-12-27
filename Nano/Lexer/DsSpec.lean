@@ -19,10 +19,12 @@ depth is 4 (one scrutinee so far) or 5 (two), and parentheses inside it open cel
 the separator; an open two-scrutinee match has cell 3; the arms of a match have as many patterns as it has scrutinees.
 `dupOk` rejects an arm that an earlier arm of its match covers (`addArm2`).
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
+0. `PropSpec.props`: the spellings `=` `≠` `≤` `≥` `∧` `∨` `¬` become `==` `!=` `<=` `>=` `&&` `||` `!`;
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
 2. `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
 3. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in
    patterns are checked;
+   `ctrDs` (`CtrSpec.go`, Nano/Lexer/CtrSpec.lean): a def that is a `match` on its own `Nat` parameter becomes a fuel loop;
 4. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
 5. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
    `ds0`: the match desugaring, or-patterns and two scrutinees included (4 and 5: `dsQ`; 1 to 5: `dsM`);
@@ -34,7 +36,9 @@ import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
+import Nano.Lexer.PropSpec
 import Nano.Lexer.FunSpec
+import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
 import Nano.Lexer.AscSpec
 namespace DsSpec
@@ -497,9 +501,15 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
 def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
 
-/-- the scope frame (`frame`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
+/-- **the counter stage** (`CtrSpec.go`): `def f (n : Nat) … := match n with | 0 => … | k + 1 => …` becomes a fuel loop.  A text without `match` is
+unchanged; fewer than 2^24 words out -/
+def ctrDs (ts : List UInt64) : Option (List UInt64) :=
+  if noMatch (ts.length + 1) ts then some ts
+  else (CtrSpec.go (ts.length + 1) ts).bind fun o => if o.length < 2 ^ 24 then some o else none
+
+/-- the scope frame (`frame`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (OpSpec.ops a).bind fun p => (FunSpec.fnDs p).bind dsQ
+  (frame (ts.length + 1) ts 0 []).bind fun a => (OpSpec.ops a).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/
@@ -599,9 +609,9 @@ def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind ds
 /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
 def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
-/-- **the desugaring**: `dsN`, then `let x : UInt64 :=` (`AscSpec.dsA`), and no def of the result is named like a
+/-- **the desugaring**: the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, then `let x : UInt64 :=` (`AscSpec.dsA`), and no def of the result is named like a
 root name of Lean (`NameSpec.keep`) -/
-def ds (ts : List UInt64) : Option (List UInt64) := ((dsN ts).bind AscSpec.dsA).bind NameSpec.keep
+def ds (ts : List UInt64) : Option (List UInt64) := (((PropSpec.props ts).bind dsN).bind AscSpec.dsA).bind NameSpec.keep
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

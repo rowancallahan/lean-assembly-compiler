@@ -151,6 +151,35 @@ def natsD (ks : List Nat) (d : DefA) : Option (List Nat) :=
 
 def numOkD (ks : List Nat) (d : DefA) : Bool := (natsD ks d).isSome
 
+/-- a plain number -/
+def isC : Nd → Bool | .const _ => true | _ => false
+/-- the body of `def @ (a : UInt64) : UInt64 := a` -/
+def isId : Nd → Bool | .loc 0 1 => true | _ => false
+/-- a plain number is directly an operand of an operator (no shift) or a branch: it waits for its type (`b + 1`) -/
+def numN : Nd → Bool
+  | .bin op a b => !isShift op && (isC a || isC b)
+  | .ite _ _ _ t e => isC t || isC e
+  | _ => false
+
+/-- a block with such a number in the value of a let of its spine (`match b + 1 with …` is a let of `b + 1`) -/
+def waits (f : Nat) : Nd → Bool
+  | .letE _ _ v b => (nodes f v).any numN || waits f b
+  | _ => false
+
+/-- a node that is no `let y := @ (E); …` where `E` waits (`@`: the def 0, `openP`) -/
+def openN (f : Nat) : Nd → Bool
+  | .letE _ _ (.call i [e]) _ => !(i == 0 && waits f e)
+  | _ => true
+
+/-- OPEN LETS.  `let y : UInt64 := match b + 1 with …; if y < 5 then …` (AscSpec: `let y := @ (match …)`): Lean postpones the
+match until the 1 has its type, meets the comparison while y's value is still open, and rejects the def (`typeclass
+instance problem is stuck`).  nano rejects the let itself, whatever follows.  Way out: `let s : UInt64 := b + 1` first.
+Only a program whose def 0 is `@` is looked at (or one that starts with the same identity function) -/
+def openP (f : Nat) (p : List DefA) : Bool :=
+  match p with
+  | [] => true
+  | d :: _ => !isId d.body || p.all fun d => (nodes f d.body).all (openN f)
+
 /-- **the program's plain numbers mean what Lean's mean** -/
-def numOkP (p : List DefA) : Bool := p.all (numOkD (p.map (·.kind)))
+def numOkP (p : List DefA) : Bool := p.all (numOkD (p.map (·.kind))) && openP (2 ^ 24) p
 end NumSpec

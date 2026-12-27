@@ -3,7 +3,7 @@
 (Testing/notes/FE_FUN.md), nano vs REAL Lean.  Fixed texts (accept, reject, layout, attributes, constructor names and
 repeated names in patterns), and lit_probe.py's LITERAL-ONLY operands in every position the rewrite touches (the body of a
 `fun`, of a clause of names, of a literal clause, operands inside them, arguments at the call).  nano must reject the text
-or print what Lean's `#eval` prints, and accept the texts marked must (`+`).  STEP k: every position with every k-th
+or print what Lean's `#eval` prints, accept the texts marked must (`+`) and refuse the ones marked `-`.  STEP k: every position with every k-th
 literal (default 3).  DIR as feat_fuzz.py's.  Exit 1 on any finding.  Random programs: feat_fuzz.py, feature `fun`.
 UNPROVEN test glue."""
 import os, sys
@@ -56,7 +56,7 @@ for d, c in [("+def k (c : UInt64) : UInt64 → UInt64 := fun b => c - b", C2), 
              ("def k : (UInt64 → UInt64) → UInt64 → UInt64 := fun f b => f b", "k h a"), ("def k : UInt64 → (UInt64 → UInt64) := fun b c => b + c", C2), ("def k : UInt64 := fun b => b", C1), ("def k := fun b => b + 1", C1),
              ("def k : UInt64 × UInt64 → UInt64 | (b, b) => b - 3", "k (a, 3)"), ("def k : UInt64 × UInt64 → UInt64 := fun (b, c) => b - c", "k (a, 3)"),
              ("def k : Nat → UInt64 → UInt64 := fun n a => a", "k 3 a"), ("def k : Nat → UInt64 → UInt64 := fun | 0, a => a | n + 1, a => k n (a + 1)", "k 3 a"),
-             ("def k : Nat → UInt64 → UInt64 := fun n a => match n with | 0 => a | n + 1 => k n (a + 1)", "k 3 a"), ("def k (c : UInt64) : Nat → UInt64 → UInt64 | 0, a => c | n + 1, a => k c n (a + 1)", "k b 3 a"),
+             ("+def k : Nat → UInt64 → UInt64 := fun n a => match n with | 0 => a | n + 1 => k n (a + 1)", "k 3 a"), ("def k (c : UInt64) : Nat → UInt64 → UInt64 | 0, a => c | n + 1, a => k c n (a + 1)", "k b 3 a"),
              ("def k : UInt64 → Nat → UInt64\n  | a, 0 => a\n  | a, n + 1 => k (a + 1) n", "k a 3"), ("+def k : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => k n (a + 1)", "k 3 a"),
              ("def k : UInt64 → UInt64 → UInt64 := fun b => | 0 => b | n => n", C2), ("def k : UInt64 → Nat := fun b => 3", C1), ("def k : UInt64 → UInt32 := fun b => 3", C1), ("def k : α → UInt64 := fun b => 3", C1)]:
     add(d.lstrip("+"), c, d[0] == "+")
@@ -66,6 +66,42 @@ for at in ["@[inline] ", "private ", "@[specialize] ", "@[noinline] ", "/-- doc 
     for d in ["def k : UInt64 → UInt64 := fun b => b + 1", "def k : UInt64 → UInt64 | 0 => 5 | n => n + 1", "def k : UInt64 → UInt64 | n => n + 1"]: add(at + d, C1, True)
 add("section\ndef k : UInt64 → UInt64 | b => b + 1\nend", C1, True)
 add("def k : /- c -/ UInt64 → -- c\n  UInt64 := /- c -/ fun -- c\n  b /- c -/ => b + 1", C1, True)
+# ---- a `match` on the def's own counter (Testing/notes/COUNTER.md); mark `-`: nano must refuse it, whatever Lean says
+Z, N = "| 0 => a", "| j + 1 => k j (a + 3)"
+for mk, d, c in [
+    ("+", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} {N}", "k 3 a"), ("+", f"def k (n : Nat) (a : UInt64) : UInt64 :=\n  match n with\n  {Z}\n  {N}", "k 3 a"),
+    ("+", f"def k : Nat → UInt64 → UInt64 := fun n a => match n with {Z} {N}", "k 3 a"), ("+", f"def k (n : Nat) : UInt64 → UInt64 := fun a => match n with {Z} {N}", "k 3 a"),
+    ("+", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | n + 1 => k n (a + 3)", "k 3 a"),      # the predecessor has the counter's name
+    ("+", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {N} {Z}", "k 3 a"),                            # the step clause first: Lean reads the same function
+    ("+", "def k (n : Nat) (a b : UInt64) (c : UInt64) : UInt64 := match n with | 0 => a - b + c | j + 1 => k j b (c + 1) a", "k 4 a b 2"),
+    ("+", "def k (n : Nat) (a b c : UInt64) (d : Buf) : UInt64 := match n with | 0 => a - b + c + bget d 0 | j + 1 => k j b c a (bpush d a)", "k 4 a b 2 bnew"),
+    ("+", "def k (n : Nat) (p : UInt64 × UInt64) (a : UInt64) : UInt64 := match n with | 0 => (let (x, y) := p; x - y + a) | j + 1 => let (x, y) := p; k j (y, x + a) (a + 1)", "k 3 (a, b) 5"),
+    ("+", "def k (n : Nat) (p : (UInt64 × UInt64)) (a : UInt64) : UInt64 × UInt64 := match n with | 0 => (a, a) | j + 1 => let (x, y) := p; k j (y, x + a) (a + 1)", "let (c, d) := k 3 (a, b) 5; c - d"),
+    ("+", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => (match a with | 0 => 7 | x => x + 1) | j + 1 => if a < 5 then 9 else k j (a - 3)", "k 9 a"),
+    ("+", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => let v : UInt64 := k j (a + 1); v * 3", "k 3 a"),
+    ("+", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} {N}\ndef l (i : Nat) (a : UInt64) : UInt64 := match i with | 0 => k 2 a | j + 1 => l j (k 1 a)", "l 2 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => j + a", "k 3 a"),            # the predecessor as a number
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k j (a + j)", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => if j == 1 then 7 else k j a", "k 3 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k (j - 1) a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k (j) a", "k 3 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => let i := j; k i a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k j (UInt64.ofNat j)", "k 3 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k n (a + 1)", "k 3 a"),       # the whole counter in an arm
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => n | j + 1 => k j a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => k n a | j + 1 => k j a", "k 3 a"),
+    ("-", f"def n (a : UInt64) : UInt64 := a * 5\ndef k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => n a {N}", "k 3 a"), ("-", f"def n (a : UInt64) : UInt64 := a * 5\ndef k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} | j + 1 => k j (n a)", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match a with {Z} {N}", "k 3 a"),                              # a match on something else than the counter
+    ("-", "def k (a : UInt64) : UInt64 := match a with | 0 => 1 | j + 1 => j", "k a"), ("-", "def k (a b : UInt64) : UInt64 := match a with | 0 => b | j + 1 => k j b", "k a b"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n + 1 with | 0 => a | j + 1 => k j a", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match (n) with {Z} {N}", "k 3 a"),
+    ("-", "def k (x : List UInt8) (a : UInt64) : UInt64 := match x with | 0 => a | j + 1 => a", "a"), ("-", "def o (a : UInt64) : UInt64 := a\ndef k (a : UInt64) : UInt64 := match o with | 0 => a | j + 1 => a", "k a"),
+    ("-", f"def k (n : Nat) (n : UInt64) (a : UInt64) : UInt64 := match n with {Z} | j + 1 => k j a a", "k 3 a b"),  # the counter's name taken by another parameter
+    ("-", f"def k (n : Nat) (a : UInt64) (n : UInt64) : UInt64 := match n with {Z} | j + 1 => a", "k 3 a b"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := let n := a; match n with {Z} {N}", "k 3 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | a + 1 => a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | a + 1 => k a a", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z}", "k 3 a"),   # an arm too few, too many, of another shape
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} {N} | _ => a", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} {Z} {N}", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with | 1 => a {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} | j + 2 => k j a", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {N} {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with | j => a {N}", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n, a with | 0, a => a | j + 1, a => k j a", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} | j + 1 => k j a a", "k 3 a"),
+    ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := 1 + match n with {Z} {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := (match n with {Z} {N})", "k 3 a"),
+    ("-", f"def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 3) j", "k a 3")]:      # valid; the counter at another place is a later step
+    add(d, c, {"+": True, "-": None}[mk])
 # ---- `fun` anywhere else: closures, out of scope
 for e in ["let f := fun z => z + 1; f a", "a |> fun z => z + 1", "(fun z => z + 1) a", "(λ z ↦ z + 1) a", "h (fun z => z)", "let λ := a; a", "a ↦ a", "let fun := a; a", "if a == 1 then fun else b", "match a with | 0 => 1 | n ↦ n"]:
     add("", e, False, e)
@@ -126,7 +162,8 @@ if __name__ == "__main__":
     acc = both = fails = 0; nar = []
     for i, ((name, t, must), n) in enumerate(zip(P, nres)):
         l = lres[f"u{i}"]; x = F.verdict(n, l)
-        if x is None: acc += 1
+        if must is None and any(v is not None for v in n.values()): fails += 1; print(f"ACCEPTED (nano must refuse it): {name}")
+        elif x is None: acc += 1
         elif x != "skip": fails += 1; print(f"{x[0]}: {name}: {x[1]}")
         elif must: fails += 1; print(f"REJECTED (a supported form; Lean {'rejects it too' if l is None else 'accepts it'}): {name}")
         elif l is None: both += 1

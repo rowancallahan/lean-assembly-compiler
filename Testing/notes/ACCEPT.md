@@ -51,12 +51,13 @@ the compiler accepts: the proof that the compiler follows `ParSpec` still holds,
 * `NumSpec.lean` went from 445 lines to 156. Gone: `shapeOk`, `lateOk`, `evt`, `mixIte`, `reach`, `marked`. Of the old rule only `nilOk` is left (what type
   `[]` has); it did not change.
 * `NumLoc.lean` is deleted. Its job, telling which slots hold a `Nat`, is done by the same pass (`NumSpec.ty`), and `ExprSpec.natList` reads the
-  answer from there. One comment in `NumC.lean` still says `NumLoc.numOkP`; it means `NumSpec.numOkP`.
+  answer from there.
 * What users lose: 89 of the fixed test programs that the old rule accepted. A written type (`let v : UInt64 := …`) fixes 79 of them. The common cases are
   `let v := if c then 0 else 1; f v` and `let k := 3; a + k`.
 
-The token relations of the proofs (`NmOK` in `Nano/Lexer/ParTokWF.lean`, not trusted) now also say that a name has no dot, is made of bytes and is not a
-word of the prelude.
+Not trusted, for whoever adds a stage before the parser: `TokL` (`Nano/Lexer/ParTokWF.lean`) says that every name is made of bytes and is no word of the prelude.
+Only def names must also have no dot and be no root name of Lean (`DefsGood`, `AcceptP.lean`); variables such as `p.x` are fine. `emitXs_of_toks` is the
+coverage theorem from these two facts.
 
 ## Proposal for the owner: the headline without `emitXs` in its hypothesis
 

@@ -11,7 +11,7 @@ named-parameter form, so the later stages and the parser are unchanged.
 | header type with arrows, body `fun a b c => e`: plain, on a new line, with `->`, with `_`, with one or two typed groups, `λ`, `↦`, after a named parameter | 9 | accepted |
 | the same with other types (p168) | 1 | accepted |
 | `def g : A → B → C → R \| a, b, c => e` | 1 | accepted |
-| `def f : Nat → … := fun n x i a => match n with \| 0 => … \| n + 1 => …` (p419) | 1 | rejected: `match n with` as a fuel loop is FE_FUEL's open item |
+| `def f : Nat → … := fun n x i a => match n with \| 0 => … \| n + 1 => …` (p419) | 1 | done since: `COUNTER.md` |
 | `e \|> fun o => o` (p249) | 1 | rejected: an applied `fun`, not a definition form |
 
 ## Accepted forms

@@ -12,6 +12,8 @@ usage: fuzz_arith.py WORKDIR SEED COUNT     (WORKDIR gets: nanorun, shim_arm, lo
 needs: cc, aarch64-linux-gnu-gcc, qemu-aarch64, python3; repo layout of Testing/nano/v2self/
 """
 import json, os, random, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import typed as ty
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V2 = os.path.abspath(os.path.join(HERE, '..', '..'))      # Testing/nano/v2self
@@ -73,15 +75,15 @@ def render(e):
     if k == 'const':
         return str(e[1])
     if k == 'bin':
-        return '(%s %s %s)' % (render(e[2]), e[1], render(e[3]))
+        return '(%s)' % (ty.shift if e[1] in ('<<<', '>>>') else ty.pair)(render(e[2]), e[1], render(e[3]))
     a, b, t, f = (render(x) for x in e[2:])
     if e[1] == 'lt':
-        return '(if %s < %s then %s else %s)' % (a, b, t, f)
+        return '(if %s %s)' % (ty.pair(a, '<', b), ty.branches(t, f))
     if e[1] == 'eq':
-        return '(if %s == %s then %s else %s)' % (a, b, t, f)
+        return '(if %s %s)' % (ty.pair(a, '==', b), ty.branches(t, f))
     if e[1] == 'le':
-        return '(if %s < %s then %s else %s)' % (b, a, f, t)
-    return '(if %s == %s then %s else %s)' % (a, b, f, t)
+        return '(if %s %s)' % (ty.pair(b, '<', a), ty.branches(f, t))
+    return '(if %s %s)' % (ty.pair(a, '==', b), ty.branches(f, t))
 
 
 def program_src(lets):
@@ -91,12 +93,12 @@ def program_src(lets):
         for s in range(8):
             o = 'put (%s) %s' % (o, v if s == 0 else '(%s >>> %d)' % (v, 8 * s))
         return o
-    body = ['  let w0 := %s;' % word(0), '  let w1 := %s;' % word(1)]
-    body += ['  let t%d := %s;' % (i, render(e)) for i, e in enumerate(lets)]
+    body = ['  let w0 : UInt64 := %s;' % word(0), '  let w1 : UInt64 := %s;' % word(1)]
+    body += ['  let t%d : UInt64 := %s;' % (i, render(e)) for i, e in enumerate(lets)]
     out = '[]'
     for i in range(len(lets)):
         out = emit(out, 't%d' % i)
-    return 'def m (x : List UInt8) : List UInt8 :=\n' + '\n'.join(body) + '\n  ' + out + '\n'
+    return ty.K + 'def m (x : List UInt8) : List UInt8 :=\n' + '\n'.join(body) + '\n  ' + out + '\n'
 
 
 def expected(lets, x):
