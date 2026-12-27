@@ -31,7 +31,11 @@ About 480 of the accepted programs in each random run stop on some input, becaus
 * `let v : Nat := match n / 0 with …; if 1 < v …`: Lean rejects it, the prototype and **also the real compiler** (with `UInt64`) accepted it. Now rule 6 of `NUM_RULE.md`.
 * `(n ^^^ M) < (k ^^^ M)`, the form the desugaring gives to `>`, was read as `k < n` if the text itself holds it. The prototype refuses such a text. In the compiler, the desugaring should write a mark of its own for `>`.
 
-**Lean terms and planted mistakes:** running on the final version (45 natural programs and 68 attacks before: 0 different terms).
+**Lean's own terms** (`terms_nat.py`): of 2,000 random programs, 1,210 are accepted and compared: 10,981 defs, 10,407 the same term, 574 proved equal by Lean's kernel, 0 different.
+The 45 natural programs and the 68 accepted attacks, in the version before the last repair: 0 different. Self-test, one change in each of 1,132 programs: 686 reported, 446 proved equal in spite of
+the change (often it is in a `let` that is never used), 0 missed.
+
+**Planted mistakes** (`plant.sh`): all 7 found. The weakest signal is `mul_wraps`, with 4 wrong values.
 
 ## Natural programs
 
