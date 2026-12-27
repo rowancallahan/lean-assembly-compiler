@@ -182,6 +182,9 @@ class G:
         for i, (f, ps, u) in enumerate(s.fns): ls.append(f'  let r{i} := {f} ' + ' '.join(f'({s.ex(p, env, 1)})' for p in ps)); env.append((f'r{i}', u)); outs.append((f'r{i}', u))
         e = '[]'
         for v, u in outs: w = s.fresh('w'); ls.append(f'  let {w} : UInt64 := {s.fold(u)(v)}'); e = f'put (put (put ({e}) {w}) ({w} >>> 8)) ({w} >>> 40)'
+        for k in range(6):      # arithmetic on the input that always reaches the output, so that one wrong operator is noticed in few programs
+            a, b = r.sample(range(5), 2); op = r.choice(['+', '-', '*', '/', '%', '&&&', '|||', '^^^', '<<<', '>>>'])
+            ls.append(f'  let q{k} : UInt64 := (rd x {a}) {op} ((rd x {b}) {r.choice(["+", "-", "*", "^^^"])} {r.randrange(1, 300)})'); e = f'put (put ({e}) q{k}) (q{k} >>> 9)'
         return '\n\n'.join(o + s.defs) + '\n\ndef m (x : List UInt8) : List UInt8 :=\n' + '\n'.join(ls) + '\n  ' + e + '\n'
 def one(a):
     W, seed = a; r = random.Random(seed); g = G(r); t = g.program(); d = f'{W}/f{seed}'; os.makedirs(d, exist_ok=True)
@@ -207,7 +210,7 @@ def one(a):
     for i, w in zip(ins, want):
         open(f'{d}/in', 'wb').write(bytes(i))
         if os.path.exists(f'{d}/out'): os.remove(f'{d}/out')
-        q = subprocess.run([W + '/nanorun', f'{d}/N.bin', f'{d}/in', f'{d}/out'], capture_output=True, text=True)
+        q = subprocess.run([W + '/nanorun', f'{d}/N.bin', f'{d}/in', f'{d}/out'], capture_output=True, text=True, timeout=60)
         got = list(open(f'{d}/out', 'rb').read()) if os.path.exists(f'{d}/out') else q.stderr[-200:]
         if got != w: return seed, 'BUG WRONG OUTPUT WITH A PROOF', f'{i} code {got} lean {w}', g.feat
     subprocess.run(['rm', '-rf', d]); return seed, 'proved and equal', '', g.feat

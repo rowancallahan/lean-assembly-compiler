@@ -44,5 +44,8 @@ assert sum(x is not None for x in df.values()) * 2 >= len(df), ('the inputs of d
 print(f'proved damaged pairs: {len(pr)}, all with the outputs of the original; the same inputs show a difference for {sum(x is not None for x in df.values())} of {len(df)} pairs with the verdict different')
 print(ns, 'structure pairs and', len(L) - 2 * ns, 'programs proved;', len(P), 'damaged:', dict(collections.Counter(x['verdict'] for x in res)))
 c = collections.Counter(x['verdict'] for x in res)
+known = {l.split('\t')[0] for l in open(T + '/harmless.txt')}; new = [D[i] for i in pr if 'pair ' + D[i] not in known]
+assert not new, ('PROVED AND NOT IN harmless.txt: look at the change, then add it with the reason', new)
+assert (c['wrong_accept'] + c['lean_rejects']) * 3 <= N, 'too many damaged programs are no Lean programs'
 assert len(P) == N and c['proved'] * 15 <= max(N, 15) and c['different'] * 10 >= N and c['timeout'] * 50 <= max(N, 50), 'the damage is not noticed'
 sys.exit(c['tool_bug'] > 0)
