@@ -92,6 +92,13 @@ structure DefI where
   res : Sh
   resLst : Bool
   npw : Nat
+  /-- a loop's counter is always the first of `params` (slot 0); this is its place among the parameters in the source -/
+  cj : Nat := 0
+
+/-- internal order (the counter first) to source order (the counter at place `j`) -/
+def mv {α : Type} (j : Nat) : List α → List α | [] => [] | x :: xs => xs.take j ++ x :: xs.drop j
+/-- source order to internal order -/
+def fr {α : Type} (j : Nat) (l : List α) : List α := match l[j]? with | some x => x :: l.eraseIdx j | none => l
 
 structure Cx where
   defs : List DefI
@@ -123,10 +130,9 @@ def tyMatch : Ps → Ty → Bool
   | .fuel, .lit => true
   | _, _ => false
 
-/-- the non-input arguments, a loop's counter first, the others in order -/
+/-- keep the non-input arguments, in order -/
 def dropInp (ps : List Ps) (as : List Nd) : List Nd :=
-  ((List.zip ps as).filterMap fun (p, a) => match p with | .fuel => some a | _ => none) ++
-    (List.zip ps as).filterMap fun (p, a) => match p with | .sh _ => some a | _ => none
+  (List.zip ps as).filterMap fun (p, a) => match p with | .inp => none | _ => some a
 
 def mkPairFlat : List Nd → Nd | [c] => c | cs => .pair cs
 
@@ -247,7 +253,7 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
   | f + 1, cx, n, r, nx =>
     match findDef cx.defs n with
     | some (id, d) =>
-      (pArgs f cx d.params r nx).map fun (as, r1, nx1) => (.call id (dropInp d.params (as.map (·.1))), .s d.res, r1, nx1)
+      (pArgs f cx (mv d.cj d.params) r nx).map fun (as, r1, nx1) => (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
     | none => none
 
 /-- exactly one atom per parameter -/
@@ -446,7 +452,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
                           match ts'.join (.s res) with
                           | some (.s _) =>
                             if 2 ^ 20 ≤ nx2 ∨ 2 ^ 20 ≤ res.width then none else
-                            some ({ name, params := ps.take j ++ .fuel :: ps.drop j, res, resLst := false, npw },
+                            some ({ name, params := .fuel :: ps, res, resLst := false, npw, cj := j },
                                   { id := defs.length, npw, nslots := nx2, kind := 1, nres := res.width, body := .loop z s }, r7)
                           | _ => none
                     | _ => none
