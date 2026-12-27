@@ -25,5 +25,13 @@ theorem lex468 : lexAll (x468.length + 1) x468 = some w468 := by decide +kernel
 theorem tok468 : tokens w468 = some S468 := by decide +kernel
 theorem nl468 : x468.getLast? = some 10 := by decide +kernel
 theorem chk468 : chkDef (pDef F D468 T468) di468 d468 T469 = true := by decide +kernel
+theorem lex469 : lexAll (x469.length + 1) x469 = some w469 := by decide +kernel
+theorem tok469 : tokens w469 = some S469 := by decide +kernel
+theorem nl469 : x469.getLast? = some 10 := by decide +kernel
+theorem chk469 : chkDef (pDef F D469 T469) di469 d469 T470 = true := by decide +kernel
+theorem lex470 : lexAll (x470.length + 1) x470 = some w470 := by decide +kernel
+theorem tok470 : tokens w470 = some S470 := by decide +kernel
+theorem nl470 : x470.getLast? = some 10 := by decide +kernel
+theorem chk470 : chkDef (pDef F D470 T470) di470 d470 T471 = true := by decide +kernel
 
 end SrcGen
