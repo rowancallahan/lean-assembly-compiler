@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """NAT-TRIAL: natfuzz.py SEED COUNT [JOBS] [nat|int]: random programs on Lean's `Nat` (and `Int`), values around 0, 2^32, 2^63, 2^64 in every operation.
-Per program: NatGen proves it (the text check is left out: NANO_TEXT=skip), B2 compiles, nanorun runs it on INPUTS (12) inputs. Compared with
+Per program: ProofGen proves it (the text check is left out: NANO_TEXT=skip), B2 compiles, nanorun runs it on INPUTS (12) inputs. Compared with
  * Lean's own `m` (#eval), and
  * an evaluator here that also says whether a number left the range on the evaluated path (must stop) or only on a path not taken (may stop).
 A wrong output is an assertion failure. Counts: proved / refused by the tool / rejected by nano; runs: equal / justified stops / unneeded stops."""
@@ -150,12 +150,12 @@ def program(seed):
 def one(seed, make=program):
     text, want, ins = make(seed)
     with tempfile.TemporaryDirectory() as d:
-        open(d + '/t.lean', 'w').write(f'import NatGen\nnamespace NanoUser\n{text}\nend NanoUser\nnamespace NanoUser\nnat_prove "{d}/t"\n' + ''.join(f'#eval m {list(i)}\n' for i in ins))
+        open(d + '/t.lean', 'w').write(f'import ProofGen\nnamespace NanoUser\n{text}\nend NanoUser\nnamespace NanoUser\nnano_prove gen "{d}/t"\n' + ''.join(f'#eval m {list(i)}\n' for i in ins))
         def lim():
             import resource; resource.setrlimit(resource.RLIMIT_AS, (8 << 30, 8 << 30))
         r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, timeout=300, preexec_fn=lim,
-            env=dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT='skip'))
-        if 'nat_prove ok' not in r.stdout:
+            env=dict(os.environ, LEAN_PATH=os.environ.get('PGLIB', H + '/../trialexport/.lake/build/lib/lean'), NANO_TEXT='skip'))
+        if 'nano_prove ok' not in r.stdout:
             return ('refused', seed, (re.search(r'error[^\n]*(\n[^\n]*)?', r.stdout) or [r.stdout[:300]])[0][:400])
         lean = [bytes(eval(x)) for x in re.findall(r'^\[[^\]]*\]', r.stdout.replace('Classical', ''), re.M) if re.fullmatch(r'[\[\]\d, \n]*', x)]
         assert len(lean) == len(ins), r.stdout[:2000]

@@ -29,9 +29,9 @@ TOI = 'def toI (w : UInt64) : Int := if w < 9223372036854775808 then Int.ofNat w
 def one(c):
     name, body, vals, f, hi, lo = c
     with tempfile.TemporaryDirectory() as d:
-        open(d + '/t.lean', 'w').write(f'import NatGen\nnamespace NanoUser\n{W8}{TOI if name[0] == "I" else ""}def m (x : List UInt8) : List UInt8 := {body}{OUT}\nend NanoUser\nnamespace NanoUser\nnat_prove "{d}/t"\n')
-        r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT='skip'))
-        assert 'nat_prove ok' in r.stdout, (name, r.stdout[:1500])
+        open(d + '/t.lean', 'w').write(f'import ProofGen\nnamespace NanoUser\n{W8}{TOI if name[0] == "I" else ""}def m (x : List UInt8) : List UInt8 := {body}{OUT}\nend NanoUser\nnamespace NanoUser\nnano_prove gen "{d}/t"\n')
+        r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=os.environ.get('PGLIB', H + '/../trialexport/.lake/build/lib/lean'), NANO_TEXT='skip'))
+        assert 'nano_prove ok' in r.stdout, (name, r.stdout[:1500])
         subprocess.run([H + '/nr.sh', d + '/t.nano'], check=True, capture_output=True)
         ok = st = 0; ins = []; big = 0
         for a in vals:

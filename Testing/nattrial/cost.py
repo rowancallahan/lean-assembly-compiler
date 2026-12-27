@@ -8,7 +8,7 @@ T = {'UInt64': ('rd x i', 'a'), 'Nat': ('(rd x i).toNat', 'a.toUInt64'), 'Int': 
 def build(t, uses):
     g, o = T[t]; d = tempfile.mkdtemp()
     body = ''.join(f'let c := {u}; ' for u in uses)
-    open(d + '/t.lean', 'w').write(f'''import NatGen
+    open(d + '/t.lean', 'w').write(f'''import ProofGen
 namespace NanoUser
 def go : Nat → {t} → {t} → {t}
   | 0, a, b => a
@@ -16,10 +16,10 @@ def go : Nat → {t} → {t} → {t}
 def m (x : List UInt8) : List UInt8 := let i : UInt64 := 0; let b : {t} := {g}; let a := go 1000 (b + 40) b; put [] ({o})
 end NanoUser
 namespace NanoUser
-nat_prove "{d}/t"
+nano_prove gen "{d}/t"
 ''')
-    r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT='skip'))
-    assert 'nat_prove ok' in r.stdout, r.stdout[:1500]
+    r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', d + '/t.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=H + '/../trialexport/.lake/build/lib/lean', NANO_TEXT='skip'))
+    assert 'nano_prove ok' in r.stdout, r.stdout[:1500]
     subprocess.run([H + '/nr.sh', d + '/t.nano'], check=True, capture_output=True)
     s, n, _ = run(d + '/t.bin', bytes([1])); assert s in (0, 1), (t, uses, s)
     return n, os.path.getsize(d + '/t.bin')

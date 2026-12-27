@@ -1,11 +1,11 @@
-/- NAT-TRIAL: `nano_defs NS "FILE"` (path from the folder where lake runs): reads a nano text with nano's reference front end (`emitXs`) and defines
+/- NAT-TRIAL: `nano_defs NS "FILE"` (path from the folder of the Lean file): reads a nano text with nano's reference front end (`emitXs`) and defines
 `NS.X_f`, `NS.T_f` for each def `f`, `NS.table` and `NS.src`. Untrusted: a wrong table makes `emitXs src = .ok table` or a proof fail. -/
-import ProofGen
+import Terms
 import TextCheck
 open Lean Meta Elab ProofGen
 namespace NatTrial
 elab "nano_defs " ns:ident f:str : command => do
-  let bytes ← IO.FS.readBinFile f.getString
+  let bytes ← IO.FS.readBinFile (((← getFileName) : System.FilePath).parent.get! / f.getString)
   let o ← match ExprSpec.emitXs bytes.toList with
     | .ok o => pure o | .error w => throwError "nano_defs: nano's front end rejects {f.getString}: {w}"
   let nn := (← getCurrNamespace) ++ ns.getId
@@ -24,7 +24,7 @@ elab "nano_defs " ns:ident f:str : command => do
 
 /-- `nano_reads NS "FILE"` (after `nano_defs`): the theorem `NS.reads : emitXs NS.src = .ok NS.table`, checked by the kernel -/
 elab "nano_reads " ns:ident f:str : command => do
-  let bytes ← IO.FS.readBinFile f.getString
+  let bytes ← IO.FS.readBinFile (((← getFileName) : System.FilePath).parent.get! / f.getString)
   let nn := (← getCurrNamespace) ++ ns.getId
   Command.liftTermElabM <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do
     let tab := mkConst (nn ++ `table)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NAT-TRIAL: oldcases.py [JOBS]: ProofGen's own cases (structures, enums, Option, do, narrow words) through NatGen: proof, B2, 50 inputs against Lean's `m`"""
+"""NAT-TRIAL: oldcases.py [JOBS]: ProofGen's own cases (structures, enums, Option, do, narrow words) through ProofGen: proof, B2, 50 inputs against Lean's `m`"""
 import sys, os, re, random, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from run import run
@@ -12,10 +12,10 @@ INS = [[], [0], [7], [255] * 9, list(range(40))] + [[random.randrange(256) for _
 def one(p):
     name, src = p; src = '\n'.join(l for l in src.split('\n') if not l.startswith('import '))
     with tempfile.TemporaryDirectory() as d:
-        open(d + '/t.lean', 'w').write(f'import NatGen\nnamespace NanoUser\n{src}\n\nend NanoUser\nnamespace NanoUser\nnat_prove "{d}/t"\n')
-        env = dict(os.environ, LEAN_PATH=H + '/.lake/build/lib/lean', NANO_TEXT='skip')
+        open(d + '/t.lean', 'w').write(f'import ProofGen\nnamespace NanoUser\n{src}\n\nend NanoUser\nnamespace NanoUser\nnano_prove gen "{d}/t"\n')
+        env = dict(os.environ, LEAN_PATH=os.environ.get('PGLIB', H + '/../trialexport/.lake/build/lib/lean'), NANO_TEXT='skip')
         r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', '-o', 't.olean', 't.lean'], capture_output=True, text=True, env=env, cwd=d)
-        k = re.search(r'nat_prove ok: [^;]*; m = ([^;]*);', r.stdout)
+        k = re.search(r'nano_prove ok: [^;]*; m = ([^;]*);', r.stdout)
         if not k: return name, 'FAILED ' + (re.search(r'error[^\n]*(\n[^\n]*)?', r.stdout) or [r.stdout[:300] + r.stderr[:300]])[0][:400]
         if subprocess.run([H + '/nr.sh', d + '/t.nano'], capture_output=True).returncode: return name, 'FAILED B2 rejects the text'
         open(d + '/ev.lean', 'w').write('import t\n' + ''.join(f'#eval {k[1]} {i}\n' for i in INS))

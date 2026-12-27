@@ -4,53 +4,19 @@ uses) it makes nano's table and text (OUT.nano) and proves that the table comput
 table nano's front end reads from FILE, the program's own text.
 `tr` walks Lean's term; for a subterm `e : T` it returns nano's term `x` and a proof of `Ev P env x (enc T e)`, where `enc T : T → V`:
 words `.w`, `UIntN` / `Int64` by `.toUInt64`, a type with one constructor = its fields as nested pairs, with more = a tag, then all fields.
+A program that computes with `Nat` / `Int`, or recurses in another way than nano's loop, is done in `nat` mode (NAT-TRIAL's rules, Testing/nattrial/): a number
+is one word, an operation whose result does not fit runs into nano's capacity stop, and a recursive def counts down from 2^64 - 1. The proofs are then
+about `PEv` ("every value of a run below the capacity is v") instead of `Ev`; the rules have the same names, so `cap` renames them at the end.
 The normaliser idea (matchers unfolded, loops read from `eq_def`) and `toExpr` / `proveEq` are Testing/nano/expr/{lean_expr,terms_main}.lean's. -/
 import ProofLemmas
 import TextCheck
-import Names
-import Nano.Expr.DecSpec
+import Terms
+import NatFinal
 import terms_lemmas
 import Lean
 open Lean Meta Elab
 open ExprSpec (X)
 namespace ProofGen
-
-/-! ## nano terms with their quotation -/
-/-- a nano term, as data and as a Lean term, and its binders' names (only for the text) -/
-structure T where
-  x : X
-  e : Expr
-  n : Names.Nm := .no
-  deriving Inhabited
-
-def xc (s : String) : Expr := mkConst (``ExprSpec.X ++ Name.mkSimple s)
-def T.app (f a : T) : T := ⟨.app f.x a.x, mkApp2 (xc "app") f.e a.e, .mkApp f.n a.n⟩
-def T.c (n : String) (ls : List Nat := []) : T := { x := .c n ls, e := mkApp2 (xc "c") (mkStrLit n) (toExpr ls) }
-def T.bv (i : Nat) : T := { x := .bv i, e := mkApp (xc "bv") (mkNatLit i) }
-def T.nat (i : Nat) : T := { x := .nat i, e := mkApp (xc "nat") (mkNatLit i) }
-def T.lam (t b : T) (s : String := "") : T := ⟨.lam t.x b.x, mkApp2 (xc "lam") t.e b.e, .lam s t.n b.n⟩
-def T.pi (t b : T) : T := { x := .pi t.x b.x, e := mkApp2 (xc "pi") t.e b.e }
-def T.lt (nd : Bool) (t v b : T) (s : String := "") : T := ⟨.lt nd t.x v.x b.x, mkApp4 (xc "lt") (toExpr nd) t.e v.e b.e, .lt s t.n v.n b.n⟩
-def T.apps (f : T) (as : List T) : T := as.foldl T.app f
-def ofX : X → T
-  | .bv i => .bv i | .c n ls => .c n ls | .app f a => .app (ofX f) (ofX a) | .lam t b => .lam (ofX t) (ofX b)
-  | .pi t b => .pi (ofX t) (ofX b) | .lt nd t v b => .lt nd (ofX t) (ofX v) (ofX b) | .nat k => .nat k
-
-def xT : Expr := mkConst ``ExprSpec.X
-def vT : Expr := mkConst ``ExprSpec.V
-def U : Expr := mkConst ``UInt64
-def U' : X := .c "UInt64" []
-def tU : T := .c "UInt64"
-def tNat : T := .c "Nat"
-def listE (t : Expr) (l : List Expr) : Expr :=
-  l.foldr (fun a r => mkApp3 (mkConst ``List.cons [0]) t a r) (mkApp (mkConst ``List.nil [0]) t)
-def vp (a b : Expr) : Expr := mkApp2 (mkConst ``ExprSpec.V.p) a b
-def vw (a : Expr) : Expr := mkApp (mkConst ``ExprSpec.V.w) a
-def vn (a : Expr) : Expr := mkApp (mkConst ``ExprSpec.V.n) a
-def u64 (k : Nat) : Expr := mkApp (mkConst ``UInt64.ofNat) (mkRawNatLit k)
-def rfl' (t a : Expr) : Expr := mkApp2 (mkConst ``Eq.refl [1]) t a
-def optV (v : Expr) : Expr := mkApp2 (mkConst ``Option.some [0]) vT v
-def ev (s : String) (as : Array Expr) : Expr := mkAppN (mkConst (``ExprSpec.Ev ++ Name.mkSimple s)) as
 
 /-! ## state -/
 /-- a type: nano's type, its encoding, and a default value (term, value, proof at an environment) -/
@@ -82,6 +48,8 @@ structure St where
   -- the unfolding steps of `hn` (from, to, proof), when they are asked for (`hnT`); and the generic theorems `K xs = body xs` they use
   trace : Option (Array (Expr × Expr × Expr)) := none
   unf : ExprMap Name := {}
+  libs : List String := []       -- `nat` mode: the checked operations used (Helpers.nano)
+  recs : NameSet := {}           -- `nat` mode: the recursive defs: a counter is their first parameter
 
 structure Rd where
   ns : Name                      -- the program's namespace
@@ -92,6 +60,7 @@ structure Rd where
   lvls : List (String × Nat) := []
   lvl : Nat := 0
   names : List (Name × String)   -- checked mode: the program's defs and nano's names
+  nat : Bool := false            -- `Nat` / `Int` as checked words
 
 abbrev M := ReaderT Rd (StateRefT St MetaM)
 
@@ -103,10 +72,19 @@ structure Ctx where
 def Ctx.push (c : Ctx) (f : Option FVarId) (v : Expr) : Ctx :=
   { c with ents := f :: c.ents, env := mkApp3 (mkConst ``List.cons [0]) vT v c.env }
 
+/-- `nat` mode: the first value of a recursion's counter -/
+def fuel : Nat := 2 ^ 64 - 1
+def eN : Expr := mkConst ``NatTrial.eN
+def eI : Expr := mkConst ``NatTrial.eI
+def decT : Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+def helperText : String := include_str "../nattrial/Helpers.nano"
 def tableN (r : Rd) : Name := r.ns ++ `nano.table
 def P (r : Rd) : Expr := mkApp (mkConst ``ExprSpec.progOf) (mkConst (tableN r))
 
 def err {α : Type} (m : MessageData) : M α := throwError m!"nano_prove: {m}"
+/-- outside `nat` mode this error makes `run` start again in `nat` mode -/
+def natMark : String := "[needs Nat mode]"
+def needNat {α : Type} (m : MessageData) : M α := do if (← read).nat then err m else err m!"{natMark} {m}"
 
 /-- `Expr.headBeta` left redexes here (Lean 4.35) -/
 partial def _root_.Lean.Expr.hbeta (e : Expr) : Expr :=
@@ -165,7 +143,10 @@ where
     match t with
     | .const ``UInt64 _ => return word (mkConst ``ExprSpec.V.w)
     | .const `Buf _ => return bufI r
-    | .const ``Nat _ => return { x := tNat, enc := mkConst ``ExprSpec.V.n, dx := ofX (ExprSpec.lit .nt 0), dv := vn (mkRawNatLit 0), dp := fun env => ev "litN" #[P r, env, toExpr [0], mkNatLit 0, (T.app (.c "instOfNatNat") (.nat 0)).e] }
+    | .const ``Nat _ =>
+      if r.nat then return word eN
+      return { x := tNat, enc := mkConst ``ExprSpec.V.n, dx := ofX (ExprSpec.lit .nt 0), dv := vn (mkRawNatLit 0), dp := fun env => ev "litN" #[P r, env, toExpr [0], mkNatLit 0, (T.app (.c "instOfNatNat") (.nat 0)).e] }
+    | .const ``Int _ => if r.nat then return word eI else needNat m!"`Int`"
     | _ => pure ()
     if isWord t then
       return word (.lam `a t (vw (mkApp (mkConst (t.constName! ++ `toUInt64)) (.bvar 0))) .default)
@@ -233,6 +214,28 @@ def binOps : List (Name × String) := [(``HAdd.hAdd, "add"), (``HSub.hSub, "sub"
   (``HAnd.hAnd, "and"), (``HOr.hOr, "or"), (``HXor.hXor, "xor"), (``HShiftLeft.hShiftLeft, "shl"), (``HShiftRight.hShiftRight, "shr")]
 def prims : List Name := [`rd, `len, `len', `put, `bnew, `bsize, `bget, `bset, `bpush]
 
+/-- conversions between words and `Nat` -/
+def natConv : List Name := [``Nat.toUInt64, ``Nat.toUInt8, ``Nat.toUInt16, ``Nat.toUInt32, ``UInt64.ofNat, ``UInt8.ofNat, ``UInt16.ofNat, ``UInt32.ofNat,
+  ``UInt64.toNat, ``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat]
+/-- the functions behind the operators on `Nat` -/
+def natRaw : List (Name × (Name × Name × Name)) := [(``Nat.add, (``HAdd.hAdd, ``instHAdd, ``instAddNat)), (``Nat.sub, (``HSub.hSub, ``instHSub, ``instSubNat)),
+  (``Nat.mul, (``HMul.hMul, ``instHMul, ``instMulNat)), (``Nat.div, (``HDiv.hDiv, ``instHDiv, ``Nat.instDiv)), (``Nat.mod, (``HMod.hMod, ``instHMod, ``Nat.instMod)),
+  (``Int.add, (``HAdd.hAdd, ``instHAdd, ``Int.instAdd)), (``Int.sub, (``HSub.hSub, ``instHSub, ``Int.instSub)), (``Int.mul, (``HMul.hMul, ``instHMul, ``Int.instMul)),
+  (``Int.ediv, (``HDiv.hDiv, ``instHDiv, ``Int.instDiv)), (``Int.emod, (``HMod.hMod, ``instHMod, ``Int.instMod))]
+/-- conversions to and from `Int`, with the position of their argument -/
+def intConv : List (Name × Nat) := [(``Int.toNat, 0), (``Int.natAbs, 0), (``Int.ofNat, 0), (``Nat.cast, 2)]
+def natOp (h : Name × Name × Name) (a b : Expr) : Expr :=
+  let N := mkConst (if (``Int).isPrefixOf h.2.2 then ``Int else ``Nat)
+  mkApp6 (mkConst h.1 [0, 0, 0]) N N N (mkApp2 (mkConst h.2.1 [0]) N (mkConst h.2.2)) a b
+
+/-- `Nat.add a b` and `a + b` are the same: left to the kernel on the program's own numbers, it may compute them -/
+def natOpEq (h : Name × Name × Name) (raw : Name) (a b : Expr) : MetaM Expr := do
+  let N ← inferType a
+  let g ← withLocalDeclsD #[(`a, fun _ => pure N), (`b, fun _ => pure N)] fun xs => do
+    let l := mkApp2 (mkConst raw) xs[0]! xs[1]!
+    mkLambdaFVars xs (mkApp2 (mkConst ``id [0]) (mkApp3 (mkConst ``Eq [1]) N l (natOp h xs[0]! xs[1]!)) (rfl' N l))
+  return mkApp2 g a b
+
 /-- a conversion between words: (from, to) -/
 def conv? (n : Name) : Option (Name × Name) := do
   let .str p s := n | none
@@ -298,6 +301,12 @@ def closedWord (e : Expr) : M (Option Expr) := do
   let .ok (.lit (.natVal k)) := Kernel.whnf (← getEnv) {} w | return none
   return some (litOf n k)
 
+/-- outside `nat` mode: a closed `Nat` (`10 * 10`) is its value, which the kernel computes with its own numbers -/
+def closedNat (e : Expr) : M (Option Expr) := do
+  if e.hasFVar || e.hasMVar || !(← whnfR (← inferType e)).isConstOf ``Nat then return none
+  let .ok (.lit (.natVal k)) := Kernel.whnf (← getEnv) {} e | return none
+  return some (mkRawNatLit k)
+
 def step (e e' h : Expr) : M Unit := modify fun s => { s with trace := s.trace.map (·.push (e, e', h)) }
 
 /-- `K as = body as`, as an instance of a theorem about variables: left to the kernel, this comparison may unfold other constants instead of `K`
@@ -354,12 +363,16 @@ partial def hn (e : Expr) : M Expr := do
     hn (mkAppN s'.getAppArgs[c.numParams + i]! as)
   | .const n _ =>
     let word (i : Nat) : M Bool := do return isWord (← whnfR (as.getD i default))
-    let nat (i : Nat) : M Bool := do return (← whnfR (as.getD i default)).isConstOf ``Nat
+    let nat (i : Nat) : M Bool := do let t ← whnfR (as.getD i default); return t.isConstOf ``Nat || t.isConstOf ``Int
+    let isNat := (← read).nat
     if n == ``OfNat.ofNat && as.size == 3 && ((← word 0) || (← nat 0)) then return e
     if (binOps.any (·.1 == n)) && as.size == 6 then
       if ← word 0 then return e
-      if ← nat 0 then err m!"`Nat` arithmetic is not supported (MUST_FIX_NAT_64BIT.md): {e}"
-    if (n == ``Neg.neg || n == ``Complement.complement) && as.size == 3 then if ← word 0 then return e
+      if ← nat 0 then
+        if isNat then return e
+        if let some k ← closedNat e then return k
+        needNat m!"`Nat` arithmetic: {e}"
+    if (n == ``Neg.neg || n == ``Complement.complement) && as.size == 3 then if (← word 0) || (isNat && (← nat 0)) then return e
     if n == ``BEq.beq && as.size == 4 then if (← word 0) || (← nat 0) then return e
     if n == ``ite || n == ``dite || n == ``Decidable.decide || prims.contains n || (conv? n).isSome then return e
     if n == ``ForIn.forIn && as.size ≥ 3 then
@@ -372,15 +385,23 @@ partial def hn (e : Expr) : M Expr := do
       let e' := Expr.letE y as[2]! as[4]! b true
       step e e' (mkAppN (mkConst ``Trial.id_bind) #[as[2]!, as[3]!, as[4]!, as[5]!])
       return e'
+    if n == ``List.length && isNat then return e
     if n == ``List.length && as.size == 2 then if (← whnfR (as.getD 0 default)).isConstOf ``UInt8 then
       let e' := mkApp (mkConst `len') as[1]!
       step e e' (mkApp (mkConst ``Trial.length_len') as[1]!)
       return e'
     if n == ``Int64.abs then return e
     if n matches .str _ "ctorIdx" then return e
-    if n == ``Nat.toUInt64 || n == ``UInt64.ofNat || n == ``UInt64.toNat || n.getPrefix == ``Nat && n != ``Nat.zero && (← getConstInfo n).isDefinition && !isCasesOnRecursor (← getEnv) n then
+    if isNat then
+      if n == ``HPow.hPow && (← nat 0) then return e
+      if natConv.contains n || n == ``Int.toNat || n == ``Int.natAbs || n == ``Nat.cast && (← nat 0) then return e
+      if let some h := natRaw.lookup n then if as.size == 2 then
+        let e' := natOp h as[0]! as[1]!
+        step e e' (← natOpEq h n as[0]! as[1]!)
+        return ← hn e'
+    else if n == ``Nat.toUInt64 || n == ``UInt64.ofNat || n == ``UInt64.toNat || n.getPrefix == ``Nat && n != ``Nat.zero && (← getConstInfo n).isDefinition && !isCasesOnRecursor (← getEnv) n then
       if let some k ← closedWord e then return k
-      err m!"computing with `Nat` is not supported (MUST_FIX_NAT_64BIT.md): {e}"
+      needNat m!"computing with `Nat`: {e}"
     if n == ``Eq.ndrec_symm && as.size ≥ 5 then return e
     let env ← getEnv
     match env.find? n with
@@ -400,7 +421,7 @@ partial def hn (e : Expr) : M Expr := do
     match ← delta? e with
     | some e' => unfoldStep e; hn e'
     | none =>
-      if let some t := (env.find? n).map (·.type) then if t.getForallBody.isAppOf ``Int || n.getPrefix == ``Int then err m!"`Int` is not supported: {e}"
+      if let some t := (env.find? n).map (·.type) then if t.getForallBody.isAppOf ``Int || n.getPrefix == ``Int then needNat m!"`Int`: {e}"
       err m!"no rule for `{n}`: {e}"
   | _ => err m!"no rule (1: {e.getAppFn.ctorName}) for {e}"
 
@@ -424,8 +445,10 @@ partial def special (n : Name) (us : List Level) (as : Array Expr) : M (Option E
     let b ← hn rhs
     let mj := if b.isAppOf ``Nat.casesOn then b.getAppArgs[1]? else if b.isAppOf ``Nat.rec then b.getAppArgs[3]? else none
     return (xs.size, D, mj.bind xs.idxOf?)
-  let some j := j | if D.isEmpty then return none else err m!"`{n}`: a recursive function with a function argument (or a type or instance) is only supported when it is a loop on a `Nat`"
-  if D.isEmpty && j == 0 then return none
+  if D.isEmpty && (r.nat || j.isNone || j == some 0) then return none
+  -- in `nat` mode any parameter that is data will do as the first one
+  let j := if r.nat then (List.range ar).find? (!D.contains ·) else j
+  let some j := j | needNat m!"`{n}`: a recursive function with a function argument (or a type or instance) that is not a loop on a `Nat`"
   if as.size < ar then err m!"`{n}` without all its arguments: {mkAppN L as}"
   let ys := (D.foldl (fun s k => collectFVars s as[k]!) {}).fvarIds.map Expr.fvar
   -- the parameters: the fuel, `ys`, the other data
@@ -485,6 +508,9 @@ partial def testOperands (p : Expr) : Array Expr :=
 def operandsOf (n : Name) (as : Array Expr) : M (Array Expr) := do
   if binOps.any (·.1 == n) then return #[as[4]!, as[5]!]
   if n == ``Neg.neg || n == ``Complement.complement then return #[as[2]!]
+  if (← read).nat then
+    if let some i := intConv.lookup n then return #[as[i]!]
+    if natConv.contains n || n == ``Nat.succ then return #[as[0]!]
   if (conv? n).isSome then return #[as[0]!]
   if n == ``Int64.abs then return #[as[0]!]
   if prims.contains n || (← own n) then return as
@@ -518,6 +544,39 @@ partial def complex (e : Expr) : M Bool := do
 def lem (r : Rd) (c : Ctx) (n : Name) (as : Array Expr) : Expr := mkAppN (mkConst n) (#[P r, c.env] ++ as)
 def convTo (r : Rd) (c : Ctx) (x v v' pf h : Expr) : Expr := lem r c ``Trial.conv #[x, v, v', pf, h]
 
+/-- one step of `rec` / `casesOn` on a constructor, with the arguments after the arms -/
+partial def reduceMatch (e : Expr) : M (Option Expr) := do
+    let n := e.getAppFn.constName!
+    if isSparse n then
+      let some e' ← delta? e | return none
+      return ← reduceMatch e'.hbeta
+    let e' ← if isCasesOnRecursor (← getEnv) n then delta? e else pure (some e)
+    let some e' := e' | return none
+    reduceRecMatcher? e'.hbeta
+
+/-- a proof of `e = a` for an application `e` of a `match` / `casesOn`, `a = step e`. The kernel checks the step with the arms as variables; if it
+compared `e` with `a` itself, it could unfold the numbers in the arms instead of the `match`, in unary. `all`: the matched value is a variable too.
+`none`: no such step -/
+def stepEq (e : Expr) (step : Expr → M (Option Expr)) (all : Bool := false) : M (Option Expr) := do
+  let e := e.consumeMData
+  let .const .. := e.getAppFn | return none
+  let as := e.getAppArgs
+  -- the arms: functions whose result is not a type
+  let mut ix := #[]
+  for i in [0:as.size] do
+    let a := as[i]!.consumeMData
+    if (a.isLambda || all) && !(← forallTelescopeReducing (← inferType a) fun _ t => return t.isSort) && (← isClass? (← inferType a)).isNone then ix := ix.push i
+  let ts ← ix.mapM fun i => inferType as[i]!
+  withLocalDeclsD (ts.map fun t => (`z, fun _ => pure t)) fun zs => do
+    let mut bs := as
+    for k in [0:ix.size] do bs := bs.set! ix[k]! zs[k]!
+    let e' := mkAppN e.getAppFn bs
+    let some a' ← step e' | return none
+    let R ← inferType e'
+    let st := mkApp3 (mkConst ``Eq [1]) R e' a'
+    let h ← mkLambdaFVars zs (mkApp2 (mkConst ``id [0]) st (rfl' R a'))
+    return some (mkAppN h (ix.map fun i => as[i]!))
+
 /-- a test: nano's proposition and its instance, the Bool, the two proofs, and whether the test is the negation -/
 structure Cond where
   c : T
@@ -543,7 +602,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
   let r ← read
   match e with
   | .fvar f =>
-    let some i := c.ents.idxOf? (some f) | err m!"the variable {e} is not available here (the fuel of a loop?)"
+    let some i := c.ents.idxOf? (some f) | needNat m!"the variable {e} is not available here (the fuel of a loop?)"
     return (.bv i, bvP r c.env i (← encOf e))
   | .letE n t v b nd =>
     if (← whnf t).isForall then return ← tr c pl (b.instantiate1 v)
@@ -557,7 +616,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
       return (xb, ← mkLambdaFVars #[y] (mkApp2 (mkConst ``id [0]) st pb))
     let nd := nd || r.gen
     return (.lt nd ti.x xv xb (Names.clean n), ev "lt" #[P r, c.env, toExpr nd, ti.x.e, xv.e, xb.e, enc ti v, ← encOf (b.instantiate1 v), pv, mkApp pb v])
-  | .lit (.natVal k) => return natLit r c k
+  | .lit (.natVal k) => return ← natLit c pl k
   | .proj S i s =>
     let st ← whnf (← inferType s)
     let ctor := ConstantInfo.ctorInfo (getStructureCtor (← getEnv) S)
@@ -572,13 +631,25 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
   if n == ``OfNat.ofNat then
     let t ← whnfR as[0]!
     let some k ← lits as[1]! | err m!"literal {e}"
-    if t.isConstOf ``Nat then return natLit r c k
+    if t.isConstOf ``Nat then return ← natLit c pl k
+    if t.isConstOf ``Int then return ← intLit c pl e k
     let w := (narrowTs.lookup t.constName!).getD 64
     return ← lit c pl (k % 2 ^ w)
-  if n == ``Nat.zero then return natLit r c 0
+  if n == ``Nat.zero then return ← natLit c pl 0
+  if r.nat then if let some a ← trNat c pl R e n as then return a
   if let some h ← hoist c n as then return ← tr c pl h
   if let some op := binOps.lookup n then
     let t ← whnfR as[0]!
+    if t.isConstOf ``Int then
+      let ps := [← tr c false as[4]!, ← tr c false as[5]!]
+      let some (f, l) := (match op with
+        | "add" => some ("nano_iadd", ``NatTrial.iadd) | "sub" => some ("nano_isub", ``NatTrial.isub) | "mul" => some ("nano_imul", ``NatTrial.imul)
+        | "div" => some ("nano_idiv", ``NatTrial.idiv) | "mod" => some ("nano_imod", ``NatTrial.imod) | _ => none) | err m!"`Int` operation `{op}` is not supported: {e}"
+      return ← libCall c f l eI #[as[4]!, as[5]!] ps
+    if t.isConstOf ``Nat then
+      let (xa, pa) ← tr c false as[4]!
+      let (xb, pb) ← tr c false as[5]!
+      return ← natBin c op (xa, pa) (xb, pb) as[4]! as[5]!
     if t.isConstOf ``UInt64 then
       -- a closed operation is its value (nano's reader refuses an operation on two literals; the kernel computes it again)
       if r.gen && !e.hasFVar && !(← usesOwn e) then
@@ -599,6 +670,26 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     return ← word c pl (`Trial.nw ++ t.constName! ++ Name.mkSimple op) #[as[4]!, as[5]!] e t
   if n == ``Neg.neg then let t ← whnfR as[0]!; return ← word c pl (`Trial.nw ++ t.constName! ++ `neg) #[as[2]!] e t
   if n == ``Complement.complement then let t ← whnfR as[0]!; return ← word c pl (`Trial.nw ++ t.constName! ++ `not) #[as[2]!] e t
+  if r.nat && natConv.contains n then
+    let some (.str _ s) := some n | err m!"{n}"
+    if s == "toNat" then
+      let w := n.getPrefix
+      let (x, p) ← tr c pl as[0]!
+      let u := if w == ``UInt64 then as[0]! else mkApp (mkConst (w ++ `toUInt64)) as[0]!
+      let h := if w == ``UInt64 then rfl' (mkConst ``Nat) e else mkApp (mkConst (w ++ `toNat_toUInt64)) as[0]!
+      return (x, convTo r c x.e (vw u) (enc (← ty R) e) p (mkApp3 (mkConst ``NatTrial.eN_w) u e h))
+    if s != "toUInt64" && n != ``UInt64.ofNat then
+      let w := (← whnfR R).constName!
+      let u := mkApp (mkConst ``UInt64.ofNat) as[0]!
+      let l := match w with | ``UInt8 => ``NatTrial.ofNat8 | ``UInt16 => ``NatTrial.ofNat16 | _ => ``NatTrial.ofNat32
+      return ← via c pl e (mkApp (mkConst l) as[0]!) (mkApp (mkConst (``UInt64 ++ Name.mkSimple s!"to{w}")) u)
+    let (x, p) ← tr c false as[0]!
+    -- an operator's term can only be a word; for anything else `+ 0` makes it one
+    if let .app (.app (.app (.app (.app (.app (.c s ls) t1) t2) t3) i) a) b := x.x then
+      if ExprSpec.binNames.contains s then
+        return (x, lem r c ``NatTrial.toU_op (#[mkStrLit s, toExpr ls] ++ #[t1, t2, t3, i, a, b].map (fun t => (ofX t).e) ++ #[as[0]!, decT, p]))
+    let (z, pz) ← lit c false 0 (r.lvl ≥ 1)
+    return (ofX (ExprSpec.binX 1 x.x z.x), lem r c ``NatTrial.toU_add0 #[x.e, z.e, as[0]!, p, pz])
   if let some (p, q) := conv? n then
     let w (q : Name) := if q == ``Int64 then 64 else (narrowTs.lookup q).getD 64
     if w q ≥ w p then return ← tr c pl as[0]!      -- the same word
@@ -635,6 +726,9 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     return ← via c pl e h e'
   match (← getEnv).find? n with
   | some (.ctorInfo ci) =>
+    if r.nat && n == ``Nat.succ then
+      let one := mkApp3 (mkConst ``OfNat.ofNat [0]) (mkConst ``Nat) (mkRawNatLit 1) (mkApp (mkConst ``instOfNatNat) (mkRawNatLit 1))
+      return ← natBin c "succ" (← tr c false as[0]!) (← natLit c false 1) as[0]! one
     let t ← whnfTy R
     let i ← ty R
     if n == ``List.nil then
@@ -692,10 +786,23 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     let xs := ps.toList.map (·.1)
     let x := T.apps (.c (← strOf n)) xs
     if let some (f, k, ih) := c.self then
+      if f == n && r.nat then
+        let some i := c.ents.idxOf? (some k) | err m!"the counter of `{n}`"
+        let F := T.bv i
+        let vk := vn (.fvar k)
+        let hs := mkAppN (mkConst ``ExprSpec.EvL.cons) #[P r, c.env, F.e, listE xT (xs.map (·.e)), vk, listE vT vs.toList, bvP r c.env i vk, hs]
+        return (T.apps (.c (← strOf n)) (F :: xs), mkAppN ih (#[c.env, listE xT ((F :: xs).map (·.e))] ++ as ++ #[hs]))
       if f == n then
-        if (← hn as[0]!) != .fvar k then err m!"the recursive call does not have the predecessor as its fuel: {e}"
+        if (← hn as[0]!) != .fvar k then needNat m!"the recursive call does not have the predecessor as its fuel: {e}"
         return (x, mkAppN ih (#[c.env, listE xT (xs.map (·.e))] ++ as.extract 1 as.size ++ #[hs]))
     need n
+    let en ← evName n
+    unless (← get).outs.any fun d => d.decls.any (·.1 == en) do err m!"`{n}`: mutual recursion is not supported"
+    if (← get).recs.contains n then
+      let F := ofX (ExprSpec.lit .nt fuel)
+      let pF := ev "litN" #[P r, c.env, toExpr [0], mkRawNatLit fuel, (T.app (.c "instOfNatNat") (.nat fuel)).e]
+      let hs := mkAppN (mkConst ``ExprSpec.EvL.cons) #[P r, c.env, F.e, listE xT (xs.map (·.e)), vn (mkRawNatLit fuel), listE vT vs.toList, pF, hs]
+      return (T.apps (.c (← strOf n)) (F :: xs), mkAppN (mkConst (← evName n)) (#[mkRawNatLit fuel, c.env, listE xT ((F :: xs).map (·.e))] ++ as ++ #[hs]))
     return (x, mkAppN (mkConst (← evName n)) (#[c.env, listE xT (xs.map (·.e))] ++ as ++ #[hs]))
   let _ := us
   err m!"no rule (3: {e.getAppFn.ctorName}) for {e}"
@@ -734,9 +841,9 @@ partial def forRange (e : Expr) (as : Array Expr) : M (Expr × Expr) := do
   let e' := mkAppN (mkConst (if fold then ``Trial.rangeFold else ``Trial.rangeLoop) us) #[σ, g, k, litOf ``UInt64 a, s]
   return (pf, e')
 
-partial def lit (c : Ctx) (pl : Bool) (k : Nat) : M (T × Expr) := do
+partial def lit (c : Ctx) (pl : Bool) (k : Nat) (call : Bool := false) : M (T × Expr) := do
   let r ← read
-  if pl && r.lvl ≥ 1 || r.lvl ≥ 2 then
+  if call || pl && r.lvl ≥ 1 || r.lvl ≥ 2 then
     return ← withReader (fun r => { r with lvl := 0 }) <| tr c false (mkApp (mkConst ``Trial.lit64) (mkApp3 (mkConst ``OfNat.ofNat [0]) U (mkRawNatLit k) (mkApp (mkConst ``UInt64.instOfNat) (mkRawNatLit k))))
   return litT r c.env k pl
 
@@ -752,8 +859,99 @@ partial def usesOwn (e : Expr) : M Bool := do
   let r ← read
   return e.getUsedConstants.any fun n => r.ns.isPrefixOf ((privateToUserName? n).getD n) || prims.contains n
 
-partial def natLit (r : Rd) (c : Ctx) (k : Nat) : T × Expr :=
-  (ofX (ExprSpec.lit .nt k), ev "litN" #[P r, c.env, toExpr [0], mkNatLit k, (T.app (.c "instOfNatNat") (.nat k)).e])
+/-- the checked operation `f` of Helpers.nano is used -/
+partial def useLib (f : String) : M Unit := modify fun s => { s with libs := if s.libs.contains f then s.libs else f :: s.libs }
+partial def libP : M Expr := do return mkConst ((← read).ns ++ `nano.haslib)
+
+partial def intP : M Expr := do return mkConst ((← read).ns ++ `nano.hasint)
+/-- a call of an `Int` operation; `en` encodes the arguments -/
+partial def libCall (c : Ctx) (f : String) (l : Name) (en : Expr) (as : Array Expr) (ps : List (T × Expr)) : M (T × Expr) := do
+  let r ← read
+  useLib "int"
+  let xs := ps.map (·.1)
+  return (.apps (.c f) xs, lem r c l (#[listE xT (xs.map (·.e)), ← intP] ++ as ++ #[evL r c (ps.zip (as.toList.map (mkApp en)))]))
+
+/-- the value of a closed `Int` -/
+partial def intVal (e : Expr) : M (Option Int) := do
+  let env ← getEnv
+  let .ok v := Kernel.whnf env {} e | return none
+  if v.getAppNumArgs != 1 then return none
+  let .ok (.lit (.natVal k)) := Kernel.whnf env {} v.appArg! | return none
+  if v.isAppOf ``Int.ofNat then return some (k : Int) else if v.isAppOf ``Int.negSucc then return some (-(k : Int) - 1) else return none
+
+/-- a literal of type `Int` -/
+partial def intLit (c : Ctx) (pl : Bool) (e : Expr) (v : Int) : M (T × Expr) := do
+  let r ← read
+  if !r.nat then needNat m!"`Int`: {e}"
+  if v < -(2 ^ 63) || v ≥ 2 ^ 63 then err m!"the number {v} does not fit in 64 bits (MUST_FIX_NAT_64BIT.md)"
+  let k := (v % 2 ^ 64).toNat
+  let (x, p) ← lit c pl k
+  return (x, convTo r c x.e (vw (u64 k)) (mkApp eI e) p (mkApp3 (mkConst ``NatTrial.eI_w) (u64 k) e (rfl' (mkConst ``Int) e)))
+
+/-- a literal of type `Nat` -/
+partial def natLit (c : Ctx) (pl : Bool) (k : Nat) : M (T × Expr) := do
+  let r ← read
+  if !r.nat then return (ofX (ExprSpec.lit .nt k), ev "litN" #[P r, c.env, toExpr [0], mkNatLit k, (T.app (.c "instOfNatNat") (.nat k)).e])
+  if k ≥ 2 ^ 64 then err m!"the number {k} does not fit in 64 bits (MUST_FIX_NAT_64BIT.md)"
+  let (x, p) ← lit c pl k
+  return (x, convTo r c x.e (vw (u64 k)) (mkApp eN (mkRawNatLit k)) p (mkApp3 (mkConst ``NatTrial.eN_w) (u64 k) (mkRawNatLit k) (rfl' (mkConst ``Nat) (mkRawNatLit k))))
+
+/-- `a op b` on `Nat`, the operands translated -/
+partial def natBin (c : Ctx) (op : String) (xa xb : T × Expr) (a b : Expr) : M (T × Expr) := do
+  let r ← read
+  let call (f : String) (l : Name) (h : Bool) : M (T × Expr) := do
+    useLib f
+    let hp ← if h then pure #[← libP] else pure #[]
+    let hs := evL r c [(xa, mkApp eN a), (xb, mkApp eN b)]
+    let X := mkConst (`NatTrial.Lib ++ Name.mkSimple s!"X_{f}")
+    let hl := rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT X)
+    let as := listE xT [xa.1.e, xb.1.e]
+    return (.apps (.c f) [xa.1, xb.1], lem r c l (hp ++ #[hl, as, a, b, hs]))
+  let direct (k : Nat) (l : Name) : M (T × Expr) := do
+    let x := ofX (ExprSpec.binX k xa.1.x xb.1.x)
+    let .app (.app (.app (.app (.app (.app (.c _ ls) t1) t2) t3) i) _) _ := x.x | err m!"operator table"
+    return (x, lem r c l (#[toExpr ls] ++ #[t1, t2, t3, i].map (fun t => (ofX t).e) ++ #[xa.1.e, xb.1.e, a, b, xa.2, xb.2]))
+  match op with
+  | "add" => call "nano_nadd" ``NatTrial.nadd true
+  | "succ" =>
+    useLib "nano_nadd"
+    let hs := evL r c [(xa, mkApp eN a), (xb, mkApp eN b)]
+    let hl := rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT (mkConst ``NatTrial.Lib.X_nano_nadd))
+    return (.apps (.c "nano_nadd") [xa.1, xb.1], lem r c ``NatTrial.nsucc #[← libP, hl, listE xT [xa.1.e, xb.1.e], a, b, rfl' (mkConst ``Nat) b, hs])
+  | "mul" => call "nano_nmul" ``NatTrial.nmul true
+  | "sub" => call "nano_nsub" ``NatTrial.nsub false
+  | "div" => direct 9 ``NatTrial.divN
+  | "mod" => direct 10 ``NatTrial.modN
+  | _ => err m!"`Nat` operation `{op}` is not supported (MUST_FIX_NAT_64BIT.md)"
+
+/-- `nat` mode: the terms on `Nat` / `Int` that come before the operands are bound -/
+partial def trNat (c : Ctx) (pl : Bool) (R e : Expr) (n : Name) (as : Array Expr) : M (Option (T × Expr)) := do
+  let r ← read
+  if n == `len' then
+    let (xa, pa) ← tr c false as[0]!
+    return some ((.apps (.c "len") [xa], lem r c ``NatTrial.lenN #[xa.e, as[0]!, pa]))
+  if n == ``List.length then
+    unless (← whnfR as[0]!).isConstOf ``UInt8 do err m!"the length of this list is not supported (for a `Buf` write `(bsize b).toNat`): {e}"
+    let (xa, pa) ← tr c false as[1]!
+    return some ((.apps (.c "len") [xa], lem r c ``NatTrial.lenN #[xa.e, as[1]!, pa]))
+  -- a closed `Nat` is its value
+  if (← whnfR R).isConstOf ``Nat && !e.hasFVar && !(← usesOwn e) then
+    if let .ok (.lit (.natVal k)) := Kernel.whnf (← getEnv) {} e then return some (← natLit c pl k)
+  if (← whnfR R).isConstOf ``Int && !e.hasFVar && !(← usesOwn e) then if let some v ← intVal e then return some (← intLit c pl e v)
+  if let some i := intConv.lookup n then
+    let a := as[i]!
+    let p ← tr c false a
+    match n with
+    | ``Int.toNat => return some (← libCall c "nano_itonat" ``NatTrial.toNatI eI #[a] [p])
+    | ``Int.natAbs => return some (← libCall c "nano_iabs" ``NatTrial.natAbs eI #[a] [p])
+    | _ => return some (← libCall c "nano_ipos" ``NatTrial.ofNatI eN #[a] [p])
+  if n == ``Neg.neg && (← whnfR (as.getD 0 default)).isConstOf ``Int then
+    useLib "int"
+    let (x, p) ← tr c false as[2]!
+    let (z, pz) ← lit c false 0
+    return some ((.apps (.c "nano_isub") [z, x], lem r c ``NatTrial.ineg #[← intP, as[2]!, z.e, x.e, pz, p]))
+  if n == ``HPow.hPow then err m!"`^` on numbers that are not literals is not supported (write a loop): {e}"
+  return none
 
 partial def lits (e : Expr) : M (Option Nat) := do
   match ← instantiateMVars e.consumeMData with
@@ -767,6 +965,11 @@ partial def encOf (e : Expr) : M Expr := do return enc (← ty (← inferType e)
 partial def evL (r : Rd) (c : Ctx) : List ((T × Expr) × Expr) → Expr
   | [] => mkApp2 (mkConst ``ExprSpec.EvL.nil) (P r) c.env
   | ((x, p), v) :: l => mkAppN (mkConst ``ExprSpec.EvL.cons) #[P r, c.env, x.e, listE xT (l.map (·.1.1.e)), v, listE vT (l.map (·.2)), p, evL r c l]
+
+/-- from a proof about `a` one about `e`, by `h : e = a` -/
+partial def symConv (c : Ctx) (x : T) (R e a p h : Expr) : M Expr := do
+  let en := (← ty R).enc
+  return convTo (← read) c x.e (mkApp en a) (mkApp en e) p (mkApp6 (mkConst ``congrArg [1, 1]) R vT a e en (mkApp4 (mkConst ``Eq.symm [1]) R e a h))
 
 /-- `e = e'` (proof `h`): the term of `e'` is used for `e` -/
 partial def via (c : Ctx) (pl : Bool) (e h e' : Expr) : M (T × Expr) := do
@@ -832,23 +1035,30 @@ partial def cond (c : Ctx) (p : Expr) : M (Option Cond) := do
   let some n := p.getAppFn.constName? | return none
   let word? (t : Expr) : M (Option Name) := do
     let t ← whnfR t
-    if isWord t || t.isConstOf ``Nat then return t.constName? else return none
+    if isWord t || t.isConstOf ``Nat || (r.nat && t.isConstOf ``Int) then return t.constName? else return none
   -- compare the words `wa`, `wb` (or Nats) with `==` or `<`
   let mk2 (t : Name) (eq : Bool) (a b : Expr) (hq : Expr → Expr) (neg : Bool) (ta tb : T × Expr) : M (Option Cond) := do
+    if t == ``Int then
+      let (xa, pa) := ta
+      let (xb, pb) := tb
+      let f (x : T) : X := if eq then x.x else ExprSpec.binX 1 x.x NatTrial.lH
+      let .app (.app (.app (.app (.app _ _) cx) dx) _) _ := ExprSpec.iteX .uw false (if eq then 1 else 2) (f xa) (f xb) (.nat 0) (.nat 0) | err m!"iteX"
+      let q := mkApp2 (mkConst (if eq then ``NatTrial.eqBI else ``NatTrial.ltBI)) a b
+      return some { c := ofX cx, d := ofX dx, q, hb := lem r c (if eq then ``NatTrial.eqI' else ``NatTrial.ltI') #[xa.e, xb.e, a, b, pa, pb], hq := hq q, neg }
     let isN := t == ``Nat
     let tT := if isN then mkConst ``Nat else U
     let ((xa, pa), (xb, pb)) := (ta, tb)
-    let (cx, dx) := match ExprSpec.iteX .uw isN (if eq then 1 else 2) xa.x xb.x (.nat 0) (.nat 0) with
+    let (cx, dx) := match ExprSpec.iteX .uw (isN && !r.nat) (if eq then 1 else 2) xa.x xb.x (.nat 0) (.nat 0) with
       | .app (.app (.app (.app (.app _ _) cx) dx) _) _ => (cx, dx) | _ => (.nat 0, .nat 0)
     let q := if eq then mkApp4 (mkConst ``BEq.beq [0]) tT (beqI isN) a b
       else mkApp2 (mkConst ``Decidable.decide) (mkApp4 (mkConst ``LT.lt [0]) tT (mkConst (if isN then ``instLTNat else ``instLTUInt64)) a b)
         (mkApp2 (mkConst (if isN then ``Nat.decLt else ``UInt64.decLt)) a b)
     let hb := match cx with
       | .app (.app (.app (.c "Eq" ls) B) (.app (.app (.app (.app (.c "BEq.beq" ls') T') I) _) _)) t' =>
-        mkAppN (mkConst (if isN then ``ExprSpec.EvB.eqN else ``ExprSpec.EvB.eq))
+        mkAppN (mkConst (if isN then (if r.nat then ``NatTrial.eqN else ``ExprSpec.EvB.eqN) else ``ExprSpec.EvB.eq))
           #[P r, c.env, toExpr ls, toExpr ls', (ofX B).e, (ofX T').e, (ofX I).e, xa.e, xb.e, (ofX t').e, a, b, pa, pb]
       | .app (.app (.app (.app (.c _ ls) T') I) _) _ =>
-        mkAppN (mkConst (if isN then ``ExprSpec.EvB.ltN else ``ExprSpec.EvB.lt)) #[P r, c.env, toExpr ls, (ofX T').e, (ofX I).e, xa.e, xb.e, a, b, pa, pb]
+        mkAppN (mkConst (if isN then (if r.nat then ``NatTrial.ltN else ``ExprSpec.EvB.ltN) else ``ExprSpec.EvB.lt)) #[P r, c.env, toExpr ls, (ofX T').e, (ofX I).e, xa.e, xb.e, a, b, pa, pb]
       | _ => mkConst ``False
     return some { c := ofX cx, d := ofX dx, q, hb, hq := hq q, neg }
   let mk (t : Name) (eq : Bool) (a b : Expr) (hq : Expr → Expr) (neg : Bool) : M (Option Cond) := do
@@ -880,13 +1090,15 @@ partial def cond (c : Ctx) (p : Expr) : M (Option Cond) := do
   | ``LT.lt =>
     let some t ← word? as[0]! | return none
     let (a, b) := (as[2]!, as[3]!)
-    if t == ``UInt64 || t == ``Nat then mk t false a b (fun q => mkApp2 (mkConst ``Trial.q_dec) p q.appArg!) false
+    if t == ``Int then mk t false a b (fun _ => mkApp2 (mkConst ``NatTrial.q_ltI) a b) false
+    else if t == ``UInt64 || t == ``Nat then mk t false a b (fun q => mkApp2 (mkConst ``Trial.q_dec) p q.appArg!) false
     else if t == ``Int64 then mk ``UInt64 false (bias a) (bias b) (fun _ => nw t "lt" a b) false
     else mk ``UInt64 false (w t a) (w t b) (fun _ => nw t "lt" a b) false
   | ``LE.le =>
     let some t ← word? as[0]! | return none
     let (a, b) := (as[2]!, as[3]!)
-    if t == ``UInt64 then mk t false b a (fun _ => mkApp2 (mkConst ``Trial.q_le) a b) true
+    if t == ``Int then mk t false b a (fun _ => mkApp2 (mkConst ``NatTrial.q_leI) a b) true
+    else if t == ``UInt64 then mk t false b a (fun _ => mkApp2 (mkConst ``Trial.q_le) a b) true
     else if t == ``Nat then mk t false b a (fun _ => mkApp2 (mkConst ``Trial.q_leN) a b) true
     else if t == ``Int64 then mk ``UInt64 false (bias b) (bias a) (fun _ => nw t "le" a b) true
     else mk ``UInt64 false (w t b) (w t a) (fun _ => nw t "le" a b) true
@@ -895,6 +1107,7 @@ partial def cond (c : Ctx) (p : Expr) : M (Option Cond) := do
   | ``Eq =>
     if let some t ← word? as[0]! then
       let (a, b) := (as[1]!, as[2]!)
+      if t == ``Int then return ← mk t true a b (fun _ => mkApp2 (mkConst ``NatTrial.q_eqI) a b) false
       return ← mk (if t == ``Nat then t else ``UInt64) true (w t a) (w t b) (fun _ =>
         if t == ``UInt64 then mkApp2 (mkConst ``Trial.q_eq) a b else if t == ``Nat then mkApp2 (mkConst ``Trial.q_eqN) a b else nw t "eq" a b) false
     if let some I ← enum? as[0]! then
@@ -914,6 +1127,8 @@ partial def cond (c : Ctx) (p : Expr) : M (Option Cond) := do
       if t == ``UInt64 || t == ``Nat then return ← mk t true bs[2]! bs[3]! (fun _ => mkApp (mkConst ``Trial.q_id) b) false
       let e := mkApp3 (mkConst ``Eq [1]) bs[0]! bs[2]! bs[3]!
       let h ← mkAppOptM ``beq_iff_eq #[bs[0]!, bs[1]!, none, bs[2]!, bs[3]!]
+      if t == ``Int then return ← mk t true bs[2]! bs[3]! (fun q =>
+        mkApp5 (mkConst ``Iff.trans) (eqT q) e p (mkApp2 (mkConst ``NatTrial.q_eqI) bs[2]! bs[3]!) (mkApp3 (mkConst ``Iff.symm) p e h)) false
       return ← mk ``UInt64 true (w t bs[2]!) (w t bs[3]!) (fun q =>
         mkApp5 (mkConst ``Iff.trans) (eqT q) e p (nw t "eq" bs[2]! bs[3]!) (mkApp3 (mkConst ``Iff.symm) p e h)) false
     if b.isAppOfArity ``bne 4 then
@@ -978,18 +1193,53 @@ partial def trIte (c : Ctx) (pl : Bool) (R e p d a b : Expr) (lit : Option Expr)
 
 /-- `I.rec` / `I.casesOn` of a type that is not recursive -/
 partial def casesApp (c : Ctx) (pl : Bool) (e e0 R : Expr) (np nmo nmi ni : Nat) (cas : Bool) : M (T × Expr) := do
+  let r ← read
   let as := e.getAppArgs
   let f := e.getAppFn
   let total := np + nmo + nmi + ni + 1
   if as.size < total || ni != 0 then err m!"no rule (4: {e.getAppFn.ctorName}) for {e}"
-  if f.constName!.getPrefix == ``Nat then err m!"`match` on a `Nat` other than a loop's fuel is not supported: {e}"
+  if f.constName!.getPrefix == ``Nat && !r.nat then needNat m!"`match` on a `Nat` other than a loop's fuel: {e}"
   let (mi, minors) := if cas then (np + 1, as.extract (np + 2) (np + 2 + nmi)) else (np + 1 + nmi, as.extract (np + 1) (np + 1 + nmi))
   let x := as[mi]!
+  if f.constName!.getPrefix == ``Int then needNat m!"`match` on the constructors of `Int` is not supported (use `if x < 0`, `x.toNat`, `x.natAbs`): {e}"
+  if f.constName!.getPrefix == ``Nat then
+    let (X, p) ← natCase f as total mi x
+    -- `e0`, as written, is `e`
+    if e0.hbeta == e then return (X, p)
+    let some h ← (try stepEq e0.hbeta (fun e => return some (← hn e)) (all := true) catch _ => pure none) | return (X, p)
+    return (X, ← symConv c X R e0.hbeta e p h)
   if as.size == total then trCases c pl e0 R x (fun y => mkAppN f (as.set! mi y)) minors
   else
     -- arguments after the arms (they may mention the scrutinee, in proofs): generalize it everywhere
     let e := mkAppN f as
     trCases c pl e0 R x (fun y => e.replace fun s => if s == x then some y else none) (minors.mapIdx fun _ m => m) (extra := some e)
+where
+  natCase (f : Expr) (as : Array Expr) (total mi : Nat) (x : Expr) : M (T × Expr) := do
+    if !cas then err m!"`Nat.rec` is not supported: {e}"
+    let .fvar xf := (← hn x) | return ← tr c pl (.letE `n (mkConst ``Nat) x (mkAppN f ((as.map fun a => if a == x then .bvar 0 else a))) true)
+    let some i := c.ents.idxOf? (some xf) | err m!"the variable {x} is not available here"
+    let F (y : Expr) : Expr :=
+      if as.size == total then mkAppN f (as.set! mi y) else (mkAppN f as).replace fun s => if s == x then some y else none
+    let N := mkConst ``Nat
+    let arm (y : Expr) : M Expr := do
+      let some a ← reduceMatch (F y) | err m!"no rule (6) for {e}"
+      pure a
+    let armP (c : Ctx) (y : Expr) : M (T × Expr) := do
+      let a ← arm y
+      let (x, p) ← tr c pl a
+      let some h ← stepEq (F y) reduceMatch | return (x, p)
+      return (x, ← symConv c x R (F y) a p h)
+    let (xz, pz) ← armP c (mkConst ``Nat.zero)
+    let (xs, ps) ← withLocalDeclD `k N fun k => do
+      let (xs, p) ← armP (c.push (some k.fvarId!) (mkApp eN k)) (mkApp (mkConst ``Nat.succ) k)
+      return (xs, ← mkLambdaFVars #[k] p)
+    let iR ← ty R
+    let .app (.app (.app (.app (.app _ _) cx) dx) _) _ := ExprSpec.iteX .uw false 1 (.bv i) NatTrial.z0 (.nat 0) (.nat 0) | err m!"iteX"
+    let (o, po) ← lit c false 1 ((← read).lvl ≥ 1)
+    let X := T.apps (.c "ite" [1]) [iR.x, ofX cx, ofX dx, xz, .lt true tU (ofX (ExprSpec.binX 2 (.bv i) o.x)) xs]
+    let v := mkApp eN x
+    return (X, lem (← read) c ``NatTrial.ev_natCase #[R, iR.enc, .lam `n N (F (.bvar 0)) .default, x, mkNatLit i, (ofX dx).e, tU.e, xz.e, xs.e, iR.x.e, o.e,
+      rfl' (mkApp (mkConst ``Option [0]) vT) (optV v), po, pz, ps])
 
 /-- the value `x` of an inductive type is opened, and the arms are chosen by its tag. `F y`: the term with `y` for `x` -/
 partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (minors : Array Expr) (extra : Option Expr := none) : M (T × Expr) := do
@@ -1040,7 +1290,13 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
           let e := F0 (ctorE j ys)
           let some e' ← reduceMatch e | err m!"no rule (5: {e.getAppFn.ctorName}) for {e}"
           pure e'
-      let (x, p) ← tr (openC c vs fv) pl body
+      let cj := openC c vs fv
+      let (x, p) ← tr cj pl body
+      let p ← do
+        let e := F (ctorE j ys)
+        if extra.isSome || !r.nat then pure p else match ← (try stepEq e reduceMatch catch _ => pure none) with
+          | some h => symConv cj x R e body p h
+          | none => pure p
       return (x, ← mkLambdaFVars ys p)
     res := res.push p; offs := offs.push o; off := off + fs.size
   let _ := arms; arms := #[]
@@ -1120,17 +1376,6 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
         mkLambdaFVars (ys.push h) p
     pms := pms.push pm
   return (X, mkApp (mkAppN (mkConst (In ++ `casesOn) (0 :: us)) (ps ++ #[motive, x] ++ pms)) px)
-where
-  /-- one step of `rec` / `casesOn` on a constructor, with the arguments after the arms -/
-  reduceMatch (e : Expr) : M (Option Expr) := do
-    let n := e.getAppFn.constName!
-    if isSparse n then
-      let some e' ← delta? e | return none
-      return ← reduceMatch e'.hbeta
-    let e' ← if isCasesOnRecursor (← getEnv) n then delta? e else pure (some e)
-    let some e' := e' | return none
-    reduceRecMatcher? e'.hbeta
-
 partial def evName (n : Name) : M Name := do return (← read).ns ++ `nano ++ Name.mkSimple s!"ev_{← strOf n}"
 
 /-- the def `n`: its term and its theorem, after the defs it uses -/
@@ -1146,6 +1391,8 @@ partial def need (n : Name) : M Unit := do
   let f := mkConst n
   -- the body and, when it is not Lean's own value, the proof that the def is equal to it
   let (body, eqn) ← bodyOf n s
+  let isRec := body.getUsedConstants.contains n
+  if isRec && r.nat then modify fun s => { s with recs := s.recs.insert n }
   let (X, thm, pf) ← withTheReader Core.Context (fun c => { c with maxRecDepth := 100000 }) <| forallTelescope ci.type fun xs R => do
     let tys ← xs.mapM fun x => do ty (← inferType x)
     let iR ← ty R
@@ -1158,7 +1405,7 @@ partial def need (n : Name) : M Unit := do
     let arms ← argNames (body.beta xs)
     let pick (i : Nat) : String := if tn.getD i "" != "" then tn.getD i "" else (arms.lookup xs[i]!.fvarId!).getD ""
     let pn := pn.zipIdx.map fun (_, i) => pick i
-    let isLoop := xs.size > 0 && (b.isAppOf ``Nat.casesOn || b.isAppOf ``Nat.rec)
+    let isLoop := !r.nat && xs.size > 0 && (b.isAppOf ``Nat.casesOn || b.isAppOf ``Nat.rec)
     let lam (b : T) : T := (tys.toList.zip (if isLoop then "fuel" :: pn.drop 1 else pn)).foldr (fun (t, s) b => .lam t.x b s) b
     let nmE := mkStrLit s
     let stmt (as : Array Expr) (vs : Expr) (env asE : Expr) : Expr × Expr :=
@@ -1176,7 +1423,46 @@ partial def need (n : Name) : M Unit := do
             (mkApp4 (mkConst ``Eq.symm [1]) R (mkAppN f as) (body.beta as) (mkAppN q as)))
       ev "call" #[P r, env, nmE, asE, vs, mkConst xN, b.e, enc iR (mkAppN f as), h, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT (mkConst xN)),
         rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT b.e), pb]
-    if !isLoop then
+    if isRec && !isLoop && !r.nat then needNat m!"`{s}`: a recursion that is not nano's loop on its first parameter"
+    if isRec && r.nat then
+      -- a counter `n` is the new first parameter; at 0 the program stops
+      useLib "nano_trap"
+      let ctxAt (v : Expr) : Ctx := (xs.zip tys).foldl (fun c (x, t) => c.push (some x.fvarId!) (enc t x)) (({} : Ctx).push none v)
+      let vsAt (k : Expr) := listE vT (vn k :: (xs.zip tys).toList.map fun (x, t) => enc t x)
+      let natT := mkConst ``Nat
+      let motive ← withLocalDeclD `n natT fun k => withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
+        let (ha, hc) := stmt xs (vsAt k) env asE
+        return ← mkLambdaFVars #[k] (← mkForallFVars (#[env, asE] ++ xs) (.forallE `h ha hc .default))
+      let zero := mkConst ``Nat.zero
+      let stop := T.app (.c "nano_trap") (ofX NatTrial.z0)
+      let (dx, _) ← dflt (ctxAt (vn zero)) false iR
+      let zx := T.lt true tU stop dx
+      let ixF := xs.size
+      let M' := T.lam tNat iR.x
+      let (sx, sp) ← withLocalDeclD `k natT fun k => do
+        let succ := mkApp (mkConst ``Nat.succ) k
+        withLocalDeclD `ih (motive.beta #[k]) fun ih => do
+          let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih) }
+          let (x, p) ← tr c1 false b
+          return (x, ← mkLambdaFVars #[k, ih] p)
+      let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx "steps"]
+      let minor (kv : Expr) (mk : Expr → Expr → Expr) : M Expr := do
+        -- `mk env' value`: the proof about the body
+        withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
+          let (ha, _) := stmt xs (vsAt kv) env asE
+          withLocalDeclD `h ha fun h => do
+            let v := enc iR (body.beta xs)
+            mkLambdaFVars (#[env, asE] ++ xs ++ #[h]) (call xs (vsAt kv) env asE h bx v (mk (ctxAt (vn kv)).env v))
+      let hz ← minor zero fun env v => ev "natZ" #[P r, env, toExpr [1], M'.e, (T.bv ixF).e, zx.e, tNat.e, sx.e, v, bvP r env ixF (vn zero),
+        mkAppN (mkConst ``NatTrial.stopArm) #[P r, env, mkConst (r.ns ++ `nano.haslib), toExpr true, tU.e, dx.e, v]]
+      let hs ← withLocalDeclD `k natT fun k => withLocalDeclD `ih (motive.beta #[k]) fun ih => do
+        let succ := mkApp (mkConst ``Nat.succ) k
+        mkLambdaFVars #[k, ih] (← minor succ fun env v =>
+          ev "natS" #[P r, env, toExpr [1], M'.e, (T.bv ixF).e, zx.e, tNat.e, sx.e, k, v, bvP r env ixF (vn succ), sp.beta #[k, ih]])
+      let (thm, pf) ← withLocalDeclD `n natT fun k => do
+        return (← mkForallFVars #[k] (motive.beta #[k]), ← mkLambdaFVars #[k] (mkAppN (mkConst ``Nat.rec [0]) #[motive, hz, hs, k]))
+      return (.lam tNat (lam bx) "steps", thm, pf)
+    if !isLoop || r.nat then
       let (x, p) ← tr c0 false (body.beta xs)
       let (thm, pf) ← withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
         let (ha, hc) := stmt xs vT' env asE
@@ -1186,7 +1472,7 @@ partial def need (n : Name) : M Unit := do
       return (lam x, thm, pf)
     let bs := b.getAppArgs
     let (mj, z, sc) := if b.isAppOf ``Nat.casesOn then (bs[1]!, bs[2]!, bs[3]!) else (bs[3]!, bs[1]!, bs[2]!)
-    if bs.size != 4 || (← hn mj) != xs[0]! then err m!"`{s}`: the match on a `Nat` is not on the first parameter: {b}"
+    if bs.size != 4 || (← hn mj) != xs[0]! then needNat m!"`{s}`: the match on a `Nat` is not on the first parameter: {b}"
     let rest := xs.extract 1 xs.size
     let restT := tys.extract 1 tys.size
     let ctxAt (v : Expr) : Ctx := (rest.zip restT).foldl (fun c (x, t) => c.push (some x.fvarId!) (enc t x)) (({} : Ctx).push none v)
@@ -1204,7 +1490,7 @@ partial def need (n : Name) : M Unit := do
       withLocalDeclD `ih (motive.beta #[k]) fun ih => do
         let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih) }
         let scb := if b.isAppOf ``Nat.casesOn then sc.beta #[k] else sc.beta #[k, mkConst ``False]
-        if scb.find? (·.isConstOf ``False) |>.isSome then err m!"`{s}`: a recursor with an induction hypothesis"
+        if scb.find? (·.isConstOf ``False) |>.isSome then needNat m!"`{s}`: a recursor with an induction hypothesis"
         let (x, p) ← tr c1 false (scb.replaceFVar xs[0]! succ)
         return (x, ← mkLambdaFVars #[k, ih] p)
     let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx (if pn.getD 0 "" == "" then "n" else pn.getD 0 "")]
@@ -1232,7 +1518,7 @@ partial def need (n : Name) : M Unit := do
   let tyX ← forallTelescope ci.type fun xs R => do
     let mut t := (← ty R).x
     for x in xs.reverse do t := .pi (← ty (← inferType x)).x t
-    return t
+    return if isRec && r.nat then .pi tNat t else t
   unless r.gen do
     let some (t, v) := r.given.lookup s | err m!"`{s}` is not a def of nano's table"
     unless t == tyX.x && v == X.x do err m!"`{s}`: nano's front end reads another term\n nano: {v.ser}\n tool: {X.x.ser}"
@@ -1305,29 +1591,20 @@ where
 end
 
 /-! ## the command -/
-/-- NANO_DIAG=FILE: the kernel checks a proof's parts one by one, smallest first; the last line of FILE is the part it does not get through -/
-partial def diag (file : String) (n : Name) (e : Expr) : MetaM Unit := do
-  let say (s : String) : IO Unit := do let h ← IO.FS.Handle.mk file .append; h.putStr s; h.flush
-  match e with
-  | .lam x t b _ => withLocalDeclD x t fun y => diag file n (b.instantiate1 y)
-  | .app .. =>
-    let as := e.getAppArgs
-    for a in as do
-      let a := a.consumeMData
-      if a.isLambda || a.isApp then if a.getUsedConstants.any fun c => c.getPrefix == ``ExprSpec.Ev || c.getPrefix == ``ExprSpec.EvB || c == ``Trial.conv then diag file n a
-    if e.getAppFn.isConst || e.getAppFn.isLambda then
-      say s!"DIAG {n} {e.getAppFn.constName?} {(toString (← ppExpr (← inferType e))).length} "
-      let t ← IO.monoMsNow
-      let r := match Kernel.check (← getEnv) (← getLCtx) e with | .ok _ => "ok" | .error _ => "ERROR"
-      say s!"{r} {(← IO.monoMsNow) - t} ms\n"
-  | _ => return
+/-- the rows of Helpers.nano that `libs` needs -/
+def libRows (libs : List String) : List (String × X × X) :=
+  if libs.isEmpty then [] else
+    match ExprSpec.emitXs helperText.toUTF8.toList with
+    | .ok o => o.filter fun (n, _, _) => n == "nano_push" || n == "nano_trap" || libs.contains n || libs.contains "int" && (n == "nano_nmul" || n.startsWith "nano_i")
+    | .error _ => panic! "Helpers.nano"
 
-def addThm (n : Name) (type value : Expr) : MetaM Unit := do
-  if let some f := ← IO.getEnv "NANO_DIAG" then diag f n value
-  -- not asynchronously: the kernel's answer is waited for
-  try withTheReader Core.Context (fun c => { c with maxRecDepth := 1000000 }) <| withOptions (fun o => maxRecDepth.set (o.setBool `Elab.async false) 1000000) <| addDecl (.thmDecl { name := n, levelParams := [], type, value }) (forceExpose := true)
-  catch e => throwError "nano_prove: the kernel refuses the proof `{n}` (a bug of the tool): {e.toMessageData}"
-
+/-- a proof made of `Ev`'s rules as one made of `PEv`'s: the rules have the same names and arguments -/
+def cap (e : Expr) : Expr := e.replace fun
+  | .const n us =>
+    let sw (a b : Name) := if a.isPrefixOf n then some (Expr.const (n.replacePrefix a b) us) else none
+    (sw ``ExprSpec.EvL ``ExprSpec.PEvL).or <| (sw ``ExprSpec.EvB ``ExprSpec.PEvB).or <| (sw ``ExprSpec.Ev ``ExprSpec.PEv).or <|
+      (sw ``Trial.conv ``NatTrial.conv).or <| (sw ``Trial.ev_ifn ``NatTrial.ev_ifn).or <| (sw ``Trial.ev_if ``NatTrial.ev_if).or (sw ``Trial.ev_lit ``NatTrial.ev_lit)
+  | _ => none
 
 /-- the defs of a text whose numerals nano's front end refuses (`NumSpec`) -/
 def badDefs (t : String) : List String :=
@@ -1335,10 +1612,9 @@ def badDefs (t : String) : List String :=
   | some (ds, as) => (ds.zip as).filterMap fun (d, a) => if NumSpec.numOkD (as.map (·.kind)) (as.map (·.nres)) a then none else some (ExprSpec.nameS d.name)
   | none => []
 
-def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
-  let ns ← getCurrNamespace
+def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
   let t0 ← IO.monoMsNow
-  Elab.Command.liftTermElabM <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do   -- prove.sh has the time limit
+  withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do   -- prove.sh has the time limit
     let env ← getEnv
     let mine := env.constants.map₂.toList.filterMap fun (n, ci) =>
       let u := (privateToUserName? n).getD n
@@ -1355,11 +1631,13 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let [(m, _)] := mine.filter fun (_, u) => isM u | throwError "nano_prove: one def `m` is needed"
     let L8 := mkApp (mkConst ``List [0]) (mkConst ``UInt8)
     unless ← isDefEq (← inferType (mkConst m)) (← mkArrow L8 L8) do throwError "nano_prove: `m` is not `List UInt8 → List UInt8`"
-    let mut rd : Rd := { ns, gen, given, names := if gen then [(m, "m"), (``Trial.lit64, "nano_lit")] else names }
+    let mut rd : Rd := { ns, gen, nat, given, names := if gen then [(m, "m"), (``Trial.lit64, "nano_lit")] else names }
     let once (rd : Rd) (n0 : Nat) := (((if gen then need m else for (s, _, _) in given do
       for (n, s') in names do if s' == s then need n) : M Unit).run rd).run { auxN := n0 }
-    let table (st : St) := st.outs.toList.map fun d => (d.name, d.ty.x, d.val.x)
+    let table (st : St) := libRows st.libs ++ st.outs.toList.map fun d => (d.name, d.ty.x, d.val.x)
+    let addThm (n : Name) (t p : Expr) := if nat then addThm n (cap t) (cap p) else addThm n t p
     let mut ((), st) ← once rd 0
+    unless ((table st).map (·.1)).Nodup do throwError "nano_prove: a def of the program has the name of a helper: {(table st).map (·.1)}"
     let mut bytes := []
     if gen then
       let text (st : St) : MetaM (Except (Option MessageData) String) := do
@@ -1367,7 +1645,7 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
         let some t0 := ExprSpec.decProg o | throwError "nano_prove: a term is outside nano's text"
         -- the readable text, if nano reads it as the same table; the plain one (names by depth) otherwise, and that is said
         let good (t : String) := match ExprSpec.emitXs t.toUTF8.toList with | .ok o' => o' == o | _ => false
-        let t := (Names.prog o (st.outs.toList.map (·.val.n))).getD t0
+        let t := (Names.prog o ((libRows st.libs).map (fun (_, _, x) => (ofX x).n) ++ st.outs.toList.map (·.val.n))).getD t0
         let t ← if good t || !good t0 then pure t else do IO.println "nano_prove: NOTE: the text has generated names"; pure t0
         IO.FS.writeFile (file ++ ".nano") t
         match ExprSpec.emitXs t.toUTF8.toList with
@@ -1398,6 +1676,9 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let xx := mkApp2 (mkConst ``Prod [0, 0]) xT xT
     let row := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``String) xx
     let mut rows := []
+    for (n, _, _) in libRows st.libs do
+      let k (s : String) := mkConst (`NatTrial.Lib ++ Name.mkSimple s!"{s}_{n}")
+      rows := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``String) xx (mkStrLit n) (mkApp4 (mkConst ``Prod.mk [0, 0]) xT xT (k "T") (k "X")) :: rows
     for d in st.outs do
       addDef (nn ++ Name.mkSimple s!"T_{d.name}") xT d.ty.e
       addDef (nn ++ Name.mkSimple s!"X_{d.name}") xT d.val.e
@@ -1405,6 +1686,12 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
         (mkApp4 (mkConst ``Prod.mk [0, 0]) xT xT (mkConst (nn ++ Name.mkSimple s!"T_{d.name}")) (mkConst (nn ++ Name.mkSimple s!"X_{d.name}"))) :: rows
     addDef (tableN rd) (mkApp (mkConst ``List [0]) row) (listE row rows.reverse)
     let t1 ← IO.monoMsNow
+    unless st.libs.isEmpty do
+      let hl (n : String) := rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT (mkConst (`NatTrial.Lib ++ Name.mkSimple s!"X_{n}")))
+      addThm (nn ++ `haslib) (mkApp (mkConst ``NatTrial.HasLib) (P rd)) (mkApp3 (mkConst ``NatTrial.HasLib.mk) (P rd) (hl "nano_push") (hl "nano_trap"))
+      if st.libs.contains "int" then
+        addThm (nn ++ `hasint) (mkApp (mkConst ``NatTrial.HasInt) (P rd)) (mkAppN (mkConst ``NatTrial.HasInt.mk) (#[P rd, mkConst (nn ++ `haslib)] ++
+          #["nmul", "iabs", "ipos", "imin", "iadd", "isub", "imul", "idiv", "imod", "itonat"].map fun n => hl ("nano_" ++ n)))
     for d in st.outs do for (n, t, p) in d.decls do addThm n t p
     let mE := mkConst m
     let evM ← withLocalDeclD `input L8 fun s => do
@@ -1422,10 +1709,11 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     TextCheck.addSrc nn bytes
     let srcE := mkConst srcN; let tabE := mkConst (tableN rd)
     let concl := mkApp2 (mkConst ``Trial.CodeComputes) srcE mE
+    let concl := if nat then mkApp2 (mkConst ``And) concl (mkApp2 (mkConst ``NatTrial.RightOrStops) srcE mE) else concl
     let errT := mkConst ``String
     let readT ← mkEq (mkApp (mkConst ``ExprSpec.emitXs) srcE)
       (mkApp3 (mkConst ``Except.ok [0, 0]) errT (mkApp (mkConst ``List [0]) row) tabE)
-    let fin (h : Expr) := mkAppN (mkConst ``Trial.codeComputes) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
+    let fin (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.both else ``Trial.codeComputes)) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
     -- NANO_TEXT=skip (the fuzzer): the check of the text is left as a hypothesis, which stays in the statement
     let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else match ← TextCheck.check nn bytes tabE addThm with
       | some h => pure (some h)
@@ -1433,7 +1721,7 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
       | none => pure (if bytes.length ≤ 800 then some (mkApp3 (mkConst ``Trial.reads_ok) srcE tabE (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))) else none)
     let small := reads.isSome
     let conclL := mkApp2 (mkConst ``Trial.CodeComputesLoaded) srcE mE
-    let finL (h : Expr) := mkAppN (mkConst ``Trial.codeComputesLoaded) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
+    let finL (h : Expr) := mkAppN (mkConst (if nat then ``NatTrial.codeComputesLoaded else ``Trial.codeComputesLoaded)) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
     if let some h := reads then
       addThm (nn ++ `reads) readT h
       addThm (nn ++ `correct) concl (fin (mkConst (nn ++ `reads)))
@@ -1448,7 +1736,17 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let main := nn ++ (if small then `correct else `correct_if_read)
     let ax ← collectAxioms main
     for a in ax do unless [``propext, ``Classical.choice, ``Quot.sound].contains a do throwError "nano_prove: axiom {a}"
-    logInfo m!"nano_prove ok: {main}; m = {m}; {o.length} defs, {bytes.length} bytes; translate {t1 - t0} ms, kernel {t2 - t1} ms, text {t3 - t2} ms{if small then "" else " (text: NOT in the kernel, a hypothesis)"}; axioms {ax}"
+    logInfo m!"nano_prove ok: {main}; m = {m}; {o.length} defs, {bytes.length} bytes; translate {t1 - t0} ms, kernel {t2 - t1} ms, text {t3 - t2} ms{if small then "" else " (text: NOT in the kernel, a hypothesis)"}; axioms {ax}{if nat then "; MODE nat: a number that does not fit in 64 bits, or a recursion of 2^64 steps, stops the program" else ""}"
+
+def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
+  let ns ← getCurrNamespace
+  Elab.Command.liftTermElabM do
+    let s ← saveState
+    try runIn false gen ns file
+    catch e =>
+      unless gen && ((← e.toMessageData.toString).splitOn natMark).length > 1 do throw e
+      s.restore
+      runIn true gen ns file
 
 /-- the theorem's statement with `CodeComputes` written out, for the report -/
 elab "nano_statement" : command => do
@@ -1457,8 +1755,8 @@ elab "nano_statement" : command => do
     for s in ["correct", "correct_if_read", "correct_loaded", "correct_loaded_if_read"] do
       let n := nn ++ .mkSimple s
       let some ci := (← getEnv).find? n | continue
-      let t ← deltaExpand ci.type fun c => c == ``Trial.CodeComputes || c == ``Trial.CodeComputesLoaded
-      let f ← withOptions (fun o => (o.setBool `pp.unicode.fun true).set `pp.maxSteps (100000 : Nat)) <| ppExpr t.headBeta
+      let t ← deltaExpand ci.type fun c => c == ``Trial.CodeComputes || c == ``NatTrial.RightOrStops || c == ``Trial.CodeComputesLoaded
+      let f ← withOptions (fun o => (o.setBool `pp.unicode.fun true).set `pp.maxSteps (100000 : Nat)) <| do ppExpr (← Core.betaReduce t)
       IO.println s!"STATEMENT {n}\ntheorem {n} :\n  {(f.nest 2).pretty 120}\nEND"
 
 elab "nano_prove" k:ident f:str : command => do
