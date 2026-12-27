@@ -91,7 +91,8 @@ LAYOUT = NS + [MA + " " * k + e + "\n" for k in range(5) for e in ["a.sub b", "U
 G = lambda b: H + "def g (a b : UInt64) : UInt64 := " + b + "\n" + W
 P = [(b, G(b), True) for b in MUST] + [(b, G(b), False) for b in OTHER] + [(t, H + t + W, False) for t in LAYOUT]
 
-if __name__ == "__main__":
+def run(name, P, alone):
+    """compile and run the texts P = (name, text, must be accepted) and compare with Lean; `alone`: texts that Lean gets one by one"""
     sys.argv = ["feat_fuzz", sys.argv[1], "1", "0"]
     import feat_fuzz as F
     from multiprocessing import Pool
@@ -102,20 +103,22 @@ if __name__ == "__main__":
         lres = {}
         # accepted texts together (a file with an error: each again alone); rejected ones, statistic only, in small files
         # (a syntax error can hide the next text); a definition of `UInt64.sub` always alone, without a namespace around it
-        ns = {f"o{i}" for i, (_, t, _) in enumerate(P) if t[len(H):-len(W)] in NS}
+        ns = {f"o{i}" for i, (_, t, _) in enumerate(P) if t in alone}
         A = [x for x in items if x[4] and x[0] not in ns]; R = [x for x in items if not x[4] and x[0] not in ns]; S = [x for x in items if x[0] in ns]
         cut = lambda l, k: [(l[j][0], l[j:j + k]) for j in range(0, len(l), k)]
         one = pool.map_async(F.lean_one, [x[:4] for x in S], 1)
         for d in pool.imap_unordered(F.lean_batch, cut(A, 40) + cut(R, 8)): lres.update(d)
         lres.update({x[0]: r for x, r in zip(S, one.get())})
     acc = both = fails = 0; narrow = []
-    for i, ((name, t, must), n) in enumerate(zip(P, nres)):
+    for i, ((nm, t, must), n) in enumerate(zip(P, nres)):
         l = lres[f"o{i}"]; x = F.verdict(n, l)
         if x is None: acc += 1
-        elif x != "skip": fails += 1; print(f"{x[0]}: {name}: {x[1]}")
+        elif x != "skip": fails += 1; print(f"{x[0]}: {nm}: {x[1]}")
         elif l is None: both += 1
-        else: narrow.append(name)
-        if must and x == "skip": fails += 1; print(f"REJECTED (a supported form{', by Lean too' if l is None else ''}): {name}")
+        else: narrow.append(nm)
+        if must and x == "skip": fails += 1; print(f"REJECTED (a supported form{', by Lean too' if l is None else ''}): {nm}")
     print("narrow (Lean accepts, nano rejects): " + "; ".join(repr(s) for s in narrow))
-    print(f"op_probe: {len(P)} texts on {' '.join(t[0] for t in F.TARGETS)}: {acc} accepted with Lean's output, {len(narrow)} narrow, {both} rejected by both, {fails} FAIL")
-    sys.exit(1 if fails or acc < len(MUST) else 0)
+    print(f"{name}: {len(P)} texts on {' '.join(t[0] for t in F.TARGETS)}: {acc} accepted with Lean's output, {len(narrow)} narrow, {both} rejected by both, {fails} FAIL")
+    sys.exit(1 if fails or acc < sum(p[2] for p in P) else 0)
+
+if __name__ == "__main__": run("op_probe", P, {H + t + W for t in NS})

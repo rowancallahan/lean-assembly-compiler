@@ -51,7 +51,7 @@ for f in sorted(glob.glob(f"{V}/fuzz/feat_hand/*.txt")):
             + F.WR("[]") + "\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n")
         add("base-gaps" if "base_gaps" in f else "hand-probes", f"{os.path.basename(f)[:-4]}{i}", t)
 # the probe scripts of the features (their list `P` of (name, text, ..)), if they are there; only the lists are used
-for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "fun_probe", "op_probe"):
+for f in ("cmp_probe", "match_probe", "lit_probe", "widen_probe", "letnl_probe", "layout_probe", "fun_probe", "op_probe", "prop_probe"):
     g = f"{SRC}/Testing/nano/v2self/fuzz/{f}.py"
     if not os.path.exists(g): continue
     ns = {"__file__": g, "__name__": f}; argv, sys.argv = sys.argv, [f, O]
@@ -111,6 +111,8 @@ CONDS = [("a > b", lambda a, b: a > b), ("a < b", lambda a, b: a < b), ("a >= b"
   ("! a > b || ! b > 3", lambda a, b: not a > b or not b > 3), ("a < b || a == b", lambda a, b: a <= b),
   (f"(a ^^^ {M64}) < (b ^^^ {M64})", lambda a, b: a > b), (f"(a ^^^ {M64}) < b", lambda a, b: a ^ M64 < b),   # the mask of `>`: both sides, all bits
   (f"(a ^^^ {X63}) < (b ^^^ {X63})", lambda a, b: a ^ X63 < b ^ X63), (f"(a ^^^ {M64 - 1}) < (b ^^^ {M64 - 1})", lambda a, b: a ^ (M64 - 1) < b ^ (M64 - 1))]
+PROP = [("a = b", lambda a, b: a == b), ("a == b", lambda a, b: a == b), ("a ≠ b", lambda a, b: a != b), ("a ≤ b", lambda a, b: a <= b), ("a ≥ b", lambda a, b: a >= b), ("¬ a < b", lambda a, b: not a < b),
+  ("a > b ∧ b > 3", lambda a, b: a > b and b > 3), ("a > b ∨ b > 3", lambda a, b: a > b or b > 3), ("¬ ( a > b ∨ ¬ b = 3 )", lambda a, b: not (a > b or b != 3)), ("a ≠ b ∧ ¬ a ≤ 3 ∨ b = 3", lambda a, b: a != b and a > 3 or b == 3)]
 two = lambda f: "match a, b with " + f
 MATCH = [("match a with | 3 => b | _ => 9", lambda a, b: b if a == 3 else 9), ("match a with | 3 | 7 => b | _ => 9", lambda a, b: b if a in (3, 7) else 9),
   ("match a with | 7 | 3 => b | _ => 9", lambda a, b: b if a in (3, 7) else 9), ("match a with | 3 | 8 => b | _ => 9", lambda a, b: b if a in (3, 8) else 9),
@@ -130,7 +132,7 @@ UN = [("-a", lambda a, b: -a & M64), ("~~~a", lambda a, b: a ^ M64), ("a", lambd
 VS = [0, 1, 2, 3, 4, 7, 8, 9, X63 - 1, X63, X63 + 1, M64 - 1, M64]
 wrap = lambda b: f"def g (a b : UInt64) : UInt64 := {b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n".encode()
 def pairs():
-    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], MATCH, ASC, UN):
+    for fam in ([(f"if {c} then 1 else 2", g) for c, g in CONDS], [(f"if {c} then 1 else 2", g) for c, g in PROP], MATCH, ASC, UN):
         for i, (x, f) in enumerate(fam):
             for j, (y, g) in enumerate(fam):
                 yield x, y, all(f(a, b) == g(a, b) for a in VS for b in VS), i == j or max(i, j) < 8 or str(M64) in x + y or str(X63) in x + y

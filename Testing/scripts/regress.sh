@@ -23,7 +23,7 @@ syntax_regress | , 0 failures | python3 $V/fuzz/syntax_regress.py
 test_arm | . | $V/arm/test_arm.sh
 arm_cross | . | $V/arm/cross_check.sh
 listparam | probes OK | python3 Testing/nano/listparam/run.py
-fuzz_native | . | python3 $V/native_arm/fuzz_native.py $SEED 24 $W/fuzz_native
+fuzz_native | ^big | for f in gen arith calls big; do FAM=$f python3 $V/native_arm/fuzz_native.py $SEED 24 $W/fuzz_native_$f; done
 check_cmp | ^PASS | python3 Testing/arm-qemu/cmp/check_cmp.py $W/check_cmp
 owndiff | failures: \[\]$ | python3 $V/fuzz/owndiff.py $B1 $W/owndiff 200 1
 examples_syntax | . | $V/examples_syntax/run_syntax.sh
@@ -43,7 +43,7 @@ shim_fuzz | ^done programs | sh $V/run/fuzz/build.sh $V $W/shimf && python3 $V/r
 fuzz_arm | "mismatches": 0, "nanorun": 0, "hangs": 0, "crashes": 0, "translate": 0 | python3 $V/arm/fuzz/fuzz_arm.py $W/fuzz_arm 0/1 20
 rvfuzz | "fails": 0 | python3 $V/arm/fuzz/rvfuzz.py $W/rvfuzz 20 $SEED
 rvsem | "fails": 0 | python3 $V/arm/fuzz/rvsem.py $W/rvsem 20 $SEED
-armfuzz | mismatches=0 | python3 $V/fuzz/armfuzz.py $SEED 20 $W/armfuzz
+armfuzz | mismatches=0 | python3 $V/fuzz/armfuzz.py $SEED 40 $W/armfuzz
 T
 }
 one() {

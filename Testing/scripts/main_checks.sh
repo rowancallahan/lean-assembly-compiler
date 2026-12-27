@@ -4,7 +4,7 @@
 # below. Run from a clean checkout; it builds what it checks.
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
-#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
+#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh, sorry_scan.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
 #                joint also checks Main/JointAccept.lean and, with Main/AcceptPin.lean, the exact statements of its theorems
 #                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
@@ -27,13 +27,14 @@
 #                `leanexport` (lean4export v4.35.0-rc3) on PATH
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
-#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+#                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; prop_probe.py: conditions with = ≠ ≤ ≥ ∧ ∨ ¬ vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
 #                divrem_j.py ND inputs); fuzz_feat (opt-in, FEAT=1): feat_fuzz.py, NF programs + NF mutants per feature
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
+#                stages: stage/stages.py: every must-reject program is refused by the stage it was written for (stages.txt)
 #                regress: Testing/scripts/test_registry.py (every test script is in a step, or listed with a reason) and regress.sh: the
 #                regression scripts no other step runs; regress_slow (opt-in, FEAT=1): the long ones; Testing/notes/TEST_AUDIT.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
@@ -251,6 +252,7 @@ s_root() {
   LEAN_NUM_THREADS=$J lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
   LEAN_NUM_THREADS=$J lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
+  Testing/scripts/sorry_scan.sh   # no constant of the default root libraries reaches sorryAx, about 20 s
 }
 # root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env
 # uses the root package's .lake, so build them there first (without deps, lean_run.sh compiles them itself)
@@ -276,6 +278,7 @@ s_fuzz_lean() {
   python3 $V/fuzz/fun_probe.py "$P" "$SEED"         # defs written with `fun` or equations, names in patterns (FE_FUN.md): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/lit_probe.py "$P"                 # literal-only operands (3 - 5, 2^64-1 + 1, 7 / 0) in every rewritten form: Lean's output (RV + A64)
   python3 $V/fuzz/op_probe.py "$P"                  # operator forms (OpSpec: -a, ~~~a) in every context, and at a line start: Lean's verdict and output (RV + A64)
+  python3 $V/fuzz/prop_probe.py "$P"                # conditions with = ≠ ≤ ≥ ∧ ∨ ¬ (PropSpec): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/cmp_probe.py "$P"                 # if conditions > >= <= != && || ! ( ): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/kw_probe.py "$P"                  # Lean keywords (KwRes) and match/with/_ as names: rejected as by Lean; this/true/fun1/.. kept
 }
@@ -307,6 +310,10 @@ s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated prog
 s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-reject list; each mode must find its planted mistake (Testing/notes/NUM_RULE.md)
   $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
   grep -q '^numrule: OK$' "$W/numrule.out"
+}
+s_stages() {  # every must-reject program is refused by the stage it was written for (Testing/notes/TEST_AUDIT.md, section 6)
+  local k=""; [ ! -d "$W/numrule/rule/.lake" ] || k="$W/numrule/rule/.lake"
+  python3 $V/stage/stages.py check "$W/stages" $k
 }
 s_regress() {  # the regression scripts no other step runs, about 80 s (Testing/notes/TEST_AUDIT.md); every test script must be in a step
   python3 Testing/scripts/test_registry.py
@@ -386,6 +393,7 @@ bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step numrule s_numrule
+step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j
