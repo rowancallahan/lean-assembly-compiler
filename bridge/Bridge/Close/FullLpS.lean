@@ -229,18 +229,14 @@ theorem scX_remapH (self : Option (String × Nat × Nat × Nat)) (f : Nat → X)
 
 theorem scX_zRemap (cj p : Nat) {z : X} (h : scX (p + 1) z = true) (hu : mentions (p - cj) z = false) : scX p (zRemap cj p z) = true :=
   scX_remapH none _ (p - cj) (p + 1) p (fun i hi hne => by
-    simp only [scX, decide_eq_true_eq, Gen.zIx]; split
-    · omega
-    · split <;> omega) (fun a b c e h => by cases h) z false 0 (by simp) h hu
+    simp only [Gen.zIx]; repeat' split
+    all_goals simp only [scX, decide_eq_true_eq]; omega) (fun a b c e h => by cases h) z false 0 (by simp) h hu
 
 theorem scX_sRemap (nS : String) (cj p : Nat) {s : X} (h : scX (p + 2) s = true) (hu : mentions (p - cj + 1) s = false) :
     scX (p + 2) (sRemap nS cj p s) = true :=
   scX_remapH _ _ (p - cj + 1) (p + 2) (p + 2) (fun i hi hne => by
-    simp only [scX, decide_eq_true_eq, Gen.sIx]; split
-    · omega
-    · split
-      · omega
-      · split <;> omega) (fun a b c e h => by cases h; omega) s false 0 (by simp) h hu
+    simp only [Gen.sIx]; repeat' split
+    all_goals simp only [scX, decide_eq_true_eq]; omega) (fun a b c e h => by cases h; omega) s false 0 (by simp) h hu
 
 theorem lpS_wfk_apps (k : Nat) : ∀ (l : List Expr) (f : Expr), EngineLam.wfk k f = true →
     (∀ x ∈ l, EngineLam.wfk k x = true) → EngineLam.wfk k (Engine.apps f l) = true
@@ -352,12 +348,6 @@ theorem lpS_GP_trs (l : List Sh) : ∀ T ∈ l.map trS, GP T := by
   obtain ⟨a, -, rfl⟩ := List.mem_map.1 hT
   exact GP_trS a
 
-theorem lpS_ctrSub {fi m : Nat} {e a : Expr} (h : a ∈ ctrSub fi m e) : a = e ∨ ∃ i, i < m ∧ a = .bvar i := by
-  simp only [ctrSub, mv_mem, List.mem_cons, List.mem_map, List.mem_range] at h
-  rcases h with h | ⟨i, hi, rfl⟩
-  · exact .inl h
-  · exact .inr ⟨i, hi, rfl⟩
-
 theorem lpS_stmtZ (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z : X) (iz : Nat)
     (hsc : sc (rest.length + 1) (N (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) = true) :
     EngineLam.wfk 0 (stmtZ nS cj rest res z iz) = true ∧ GP (stmtZ nS cj rest res z iz) := by
@@ -368,7 +358,7 @@ theorem lpS_stmtZ (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z : X) (
     simp only [List.length_map, Nat.zero_add]
     have hb := lpS_wfk_substB rest.length (ctrSub (rest.length - cj) rest.length (.lit (.natVal 0)))
       (fun a ha => by
-        rcases lpS_ctrSub ha with rfl | ⟨i, hi, rfl⟩
+        rcases mem_ctrSub ha with rfl | ⟨i, hi, rfl⟩
         · rfl
         · simp [EngineLam.wfk, hi]) (rest.length + 1) _ (by omega) hsc
     simp only [eqE, EngineLam.wfk, Bool.and_eq_true]
@@ -388,7 +378,7 @@ theorem lpS_stmtZ (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z : X) (
       · exact GP_lit 0
       · exact GP_bvarsE _ x hx
     · refine lpS_GP_substB _ (fun a ha => ?_) _ (GP_N _ _ _ _)
-      rcases lpS_ctrSub ha with rfl | ⟨i, -, rfl⟩
+      rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩
       · exact GP_lit 0
       · exact GP_bvar _
 
@@ -396,7 +386,7 @@ theorem lpS_loopSub_wfk (fi p : Nat) : ∀ a ∈ loopSub fi p, EngineLam.wfk (p 
   intro a ha
   rcases List.mem_cons.1 ha with rfl | ha
   · simp [EngineLam.wfk]
-  rcases lpS_ctrSub ha with rfl | ⟨i, hi, rfl⟩
+  rcases mem_ctrSub ha with rfl | ⟨i, hi, rfl⟩
   · simp [EngineLam.wfk, Bridge.Real.Tiny.succC]
   · simp [EngineLam.wfk]; omega
 
@@ -404,7 +394,7 @@ theorem lpS_loopSub_GP (fi p : Nat) : ∀ a ∈ loopSub fi p, GP a := by
   intro a ha
   rcases List.mem_cons.1 ha with rfl | ha
   · exact GP_bvar _
-  rcases lpS_ctrSub ha with rfl | ⟨i, -, rfl⟩
+  rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩
   · rw [GP_app]; exact ⟨GP_const.2 rfl, GP_bvar _⟩
   · exact GP_bvar _
 
@@ -460,6 +450,8 @@ theorem lpPartsS_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
     refine ⟨0, fun K _ => ?_⟩
     clear hok
+    have hps : ps = mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi) := hps
+    have hcf : Gen.placeOf ps fi + fi = (restOf ps fi).length := hcf
     generalize Gen.placeOf ps fi = cj at hps hcf ⊢
     generalize restOf ps fi = rest at hps hcf ⊢
     have hfi : rest.length - cj = fi := by omega

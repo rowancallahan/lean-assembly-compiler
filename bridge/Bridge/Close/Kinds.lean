@@ -16,6 +16,13 @@ open Bridge.Real.NanoDen (nm nm2)
 universe w
 variable {V : Type w} [SetTheory V]
 
+/-- the terms of a loop equation's substitution -/
+theorem mem_ctrSub {fi m : Nat} {e a : Expr} (h : a ∈ ctrSub fi m e) : a = e ∨ ∃ i, i < m ∧ a = .bvar i := by
+  simp only [ctrSub, mv_mem, List.mem_cons, List.mem_map, List.mem_range] at h
+  rcases h with h | ⟨i, hi, rfl⟩
+  · exact .inl h
+  · exact .inr ⟨i, hi, rfl⟩
+
 /-- the parameters of a loop without its counter, which is `fi` from the inside -/
 abbrev restOf (ps : List Sh) (fi : Nat) : List Sh := ps.eraseIdx (Gen.placeOf ps fi)
 
@@ -97,7 +104,7 @@ def kindB (tab : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Op
   | .cs envTs A B S rhs a0 b0 k n _ => csB tab eqs K envTs A B S rhs a0 b0 k n
   | .pd ps res b n en _ => pdB tab eqs K sig kf L0 ps res b n en
   | .it s => itB tab eqs K s
-  | .lp _ _ _ _ _ _ _ _ _ => false
+  | .lp _ _ _ _ _ _ _ _ _ _ => false
 
 theorem ne_found {env : Env} {a b : Name} {c : ConstantInfo} (ha : env.find? a = some c) (hb : env.find? b = none) :
     a ≠ b := by rintro rfl; rw [ha] at hb; cases hb

@@ -54,7 +54,7 @@ theorem genDef_loopVal (nS : String) (ty : X) (cj fi : Nat) (rest : List Sh) (hc
   have hr : ((mv cj (Sh.nt :: rest)).map shTy).eraseIdx cj = rest.map shTy := by
     rw [← mv_map, List.map_cons]; exact mv_eraseIdx (by simp; omega)
   have hv : (((List.range (rest.length + 1)).eraseIdx cj).map (fun i => X.bv (rest.length - i))).map tr = (bvarsE (rest.length + 1)).eraseIdx cj := by
-    rw [List.map_map, ← bvarsE_range, List.eraseIdx_map]; rfl
+    rw [List.map_map, ← bvarsE_range, List.eraseIdx_eq_take_drop_succ, List.eraseIdx_eq_take_drop_succ, List.map_append, List.map_take, List.map_drop]; rfl
   have ht : ((mv cj (Sh.nt :: rest)).map shTy).map tr = mv cj (natC :: rest.map trS) := by
     rw [List.map_map, show natC = trS Sh.nt from rfl, ← List.map_cons (f := trS), mv_map]; rfl
   simp only [genDef, hs, hp, hcj, hr]
@@ -71,7 +71,9 @@ theorem defEqs_loop (sig : String → Option (List Sh × Sh)) (k : Nat) (nS : St
       tsu.n = (trName nS).str "succ" ∧ tz.stmt = stmtZ nS (placeOf ps fi) (restOf ps fi) res z (loopZPos ls Mo fi) ∧
       tsu.stmt = stmtS nS (placeOf ps fi) (restOf ps fi) res s (loopSPos ls Mo fi z T0) := by
   obtain ⟨h1, h2⟩ := at_place hc
-  have hfi : (restOf ps fi).length - placeOf ps fi = fi := by omega
+  have hfi : (restOf ps fi).length - placeOf ps fi = fi := by
+    have h2 : placeOf ps fi + fi = (restOf ps fi).length := h2
+    omega
   simp only [defEqs, hs, hb, hc, ite_true, List.cons_append, List.nil_append]
   refine ⟨_, _, _, rfl, rfl, rfl, ?_, ?_⟩
   · simp only [stmtZ, hfi, ← h1]; rfl

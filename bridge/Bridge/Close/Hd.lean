@@ -343,19 +343,18 @@ theorem ent_lf (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String 
             · exact lfree_auxRec hy en hen
             · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
                 (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
-              · rcases List.mem_cons.mp ha with rfl | ha
+              · rcases List.mem_cons.mp (mv_mem.1 ha) with rfl | ha
                 · rfl
                 · exact lfree_bvarsE _ a ha
-              · rcases List.mem_append.mp ha with ha | ha
-                · simp only [List.mem_map] at ha; obtain ⟨i, -, rfl⟩ := ha; rfl
-                · simp at ha; subst ha; rfl
+              · rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩ <;> rfl
             · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
                 (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
-              · rcases List.mem_cons.mp ha with rfl | ha
+              · rcases List.mem_cons.mp (mv_mem.1 ha) with rfl | ha
                 · rfl
                 · exact lfree_bvarsE _ a ha
-              · simp only [loopSub, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at ha
-                rcases ha with rfl | ⟨i, -, rfl⟩ | rfl <;> rfl
+              · rcases List.mem_cons.mp ha with rfl | ha
+                · rfl
+                · rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩ <;> rfl
         · simp at hx
       · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
         rcases hx with (⟨t, -, ht⟩ | hx) | rfl

@@ -368,18 +368,19 @@ theorem noC_tr_remapH (nS : String) (p cj : Nat) (f : Nat → X) (hf : ∀ j, �
     have hne : n ≠ nS := by simpa [selfOkH] using h
     simp only [Gen.remapH, Bool.false_eq_true, ite_false, tr, noC, bne_iff_ne, ne_eq]
     exact fun e => hne (trName_inj e)
-  | .app g a, hd, d, h => by
-    simp only [selfOkH] at h
-    simp only [Gen.remapH, isSelf_ih nS 0 p 0]
-    split at h
-    · simp only [Bool.and_eq_true] at h
-      simp only [*, ite_true, tr, noC, Bool.and_eq_true]
+  | .app g a, true, d, h => by
+    simp only [selfOkH, ite_true, Bool.and_eq_true] at h
+    simp only [Gen.remapH, ite_true, tr, noC, Bool.and_eq_true]
+    exact ⟨noC_tr_remapH nS p cj f hf g _ d h.1, noC_tr_remapH nS p cj f hf a _ d h.2⟩
+  | .app g a, false, d, h => by
+    simp only [selfOkH, Bool.false_eq_true, ite_false] at h
+    simp only [Gen.remapH, Bool.false_eq_true, ite_false, isSelf_ih nS 0 p 0]
+    by_cases hs : Gen.isSelf (some (nS, 0, 0, cj)) d g a = true
+    · rw [ite_eq_left hs] at h ⊢; exact noC_tr_remapH nS p cj f hf g _ d h
+    · rw [ite_eq_right hs] at h ⊢
+      simp only [Bool.and_eq_true] at h
+      simp only [tr, noC, Bool.and_eq_true]
       exact ⟨noC_tr_remapH nS p cj f hf g _ d h.1, noC_tr_remapH nS p cj f hf a _ d h.2⟩
-    · split at h
-      · simp only [*, ite_true, ite_false]; exact noC_tr_remapH nS p cj f hf g _ d h
-      · simp only [Bool.and_eq_true] at h
-        simp only [*, ite_false, tr, noC, Bool.and_eq_true]
-        exact ⟨noC_tr_remapH nS p cj f hf g _ d h.1, noC_tr_remapH nS p cj f hf a _ d h.2⟩
   | .lam t b, _, d, h => by
     simp only [selfOkH, Bool.and_eq_true] at h
     simp only [Gen.remapH, tr, noC, Bool.and_eq_true]

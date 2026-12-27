@@ -506,13 +506,13 @@ theorem bodyOkB_ren (hB : ∀ e ∈ o, e.1 ≠ "instDecidableEqBool") {kf : Nat}
     split at h
     · rename_i ls Mo fi z T s
       simp only [Bool.and_eq_true, beq_iff_eq] at h
-      obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+      obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
       simp only [renX, renN_res (renDom_res hres) (n := "Nat.casesOn") (by decide), Bool.and_eq_true, beq_iff_eq]
       have hz := xsh_prog hres hB _ _ _ _ h5
       have hs := xsh_prog hres hB _ _ _ _ h6
       have nz := noNC_renX (D := renDom o) z h3
       have ns := noNC_renX (D := renDom o) s h4
-      refine ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, nz⟩, ns⟩, hz⟩, hs⟩, ?_⟩, ?_⟩
+      refine ⟨⟨⟨⟨⟨⟨h2, nz⟩, ns⟩, hz⟩, hs⟩, ?_⟩, ?_⟩
       · have := sc_N (sigOf (renameProg o)) ⟨(sig_res_ren hres).2, (sig_res_ren hres).1⟩ kf d'
           (loopZPos ls (renX (renDom o) Mo) fi) ps.reverse (renX (renDom o) z) res hz nz
         rwa [List.length_reverse] at this

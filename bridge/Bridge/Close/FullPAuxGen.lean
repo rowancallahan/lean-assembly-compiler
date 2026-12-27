@@ -41,7 +41,7 @@ theorem thm_of_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e :
           · obtain ⟨s', rfl⟩ := itRK_it hu; exact absurd rfl (hit s')
           · exact ⟨_, _, _, _, u, hu, by
               simp only [List.mem_append, List.mem_cons]; exact .inl (.inr hu), hx⟩
-          · exact absurd rfl (hlp _ _ _ _ _ _ _ _ _)
+          · exact absurd rfl (hlp _ _ _ _ _ _ _ _ _ _)
         · cases h
       · rename_i hnl
         simp only [List.mem_append, List.mem_filterMap, List.mem_reverse, List.mem_cons, List.not_mem_nil,

@@ -79,11 +79,11 @@ theorem lpB_of_parts {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : S
     {kf : Nat} {L0 : List (List Ent)} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
     {sAux : List RK} {hint : ReducibilityHint} (h : LpParts tab2 eqs K sig kf L0 nS cj rest res z s iz isu sAux hint) :
     lpB tab2 eqs K sig kf L0 nS cj rest res z s iz isu sAux hint = true := by
-obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22,
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22,
     h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43,
     h44, h45, h46, h47, h48, h49, h50⟩ := h
   simp only [lpB, Bool.and_eq_true]
-exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨by simpa using h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, by simpa
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨by simpa using h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, by simpa
     using h7⟩, h8⟩, by simpa using h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩, h18⟩, h19⟩, h20⟩, h21⟩,
     h22⟩, h23⟩, h24⟩, by simpa using h25⟩, h26⟩, h27⟩, h28⟩, h29⟩, by simpa using h30⟩, h31⟩, h32⟩, h33⟩, h34⟩,
     h35⟩, h36⟩, h37⟩, h38⟩, h39⟩, h40⟩, h41⟩, h42⟩, h43⟩, h44⟩, h45⟩, h46⟩, h47⟩, h48⟩, h49⟩, h50⟩

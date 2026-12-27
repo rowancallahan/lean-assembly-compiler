@@ -66,6 +66,14 @@ theorem pmk_none_of_mem (a : Expr) (n : Nat) (hn : pmkArgs? a = none) :
   · exact hn
   · exact pmk_none_bvarsE n x hx
 
+/-- the last argument of a call with one argument put at place `c` is one of its arguments -/
+theorem lastApps_mv (c : Nat) (x : Expr) (l : List Expr) (f : Expr) : ∃ y ∈ x :: l, lastArg (Engine.apps f (mv c (x :: l))) = some y := by
+  cases h : mv c (x :: l) with
+  | nil => have := congrArg List.length h; simp [mv_length] at this
+  | cons a L =>
+    obtain ⟨y, hy, hl⟩ := lastApps a L f
+    exact ⟨y, mv_mem.1 (h ▸ hy), hl⟩
+
 theorem goodSc_auxEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (d : Name) :
     ∀ (i : Nat) (Γ : List Sh) (x : X), ∀ t ∈ auxEqs sig k d i Γ x, GoodSc t := by
   intro i Γ x
@@ -144,16 +152,16 @@ theorem goodSc_defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) (e : S
             · simp only [List.all_eq_true, List.mem_map]
               rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
             · intro A B h
-              obtain ⟨x, hx, hl⟩ := lastApps (.lit (.natVal 0)) (bvarsE _) (.const (trName n) [])
-              have h' : (lastArg (Engine.apps (.const (trName n) []) ((.lit (.natVal 0)) :: bvarsE _))).bind pmkArgs? = some (A, B) := h
+              obtain ⟨x, hx, hl⟩ := lastApps_mv _ (.lit (.natVal 0)) (bvarsE _) (.const (trName n) [])
+              have h' : (lastArg (Engine.apps (.const (trName n) []) (mv _ ((.lit (.natVal 0)) :: bvarsE _)))).bind pmkArgs? = some (A, B) := h
               rw [hl, Option.bind_some, pmk_none_of_mem _ _ rfl x hx] at h'
               cases h'
           · refine ⟨?_, GenNorm.sc_trS _, ?_⟩
             · simp only [List.all_eq_true, List.mem_map]
               rintro _ ⟨s, _, rfl⟩; exact GenNorm.sc_trS s
             · intro A B h
-              obtain ⟨x, hx, hl⟩ := lastApps (.app Tiny.succC (.bvar _)) (bvarsE _) (.const (trName n) [])
-              have h' : (lastArg (Engine.apps (.const (trName n) []) ((.app Tiny.succC (.bvar _)) :: bvarsE _))).bind pmkArgs? = some (A, B) := h
+              obtain ⟨x, hx, hl⟩ := lastApps_mv _ (.app Tiny.succC (.bvar _)) (bvarsE _) (.const (trName n) [])
+              have h' : (lastArg (Engine.apps (.const (trName n) []) (mv _ ((.app Tiny.succC (.bvar _)) :: bvarsE _)))).bind pmkArgs? = some (A, B) := h
               rw [hl, Option.bind_some, pmk_none_of_mem _ _ rfl x hx] at h'
               cases h'
           · exact goodSc_auxEqs sig k _ _ _ _ t ht

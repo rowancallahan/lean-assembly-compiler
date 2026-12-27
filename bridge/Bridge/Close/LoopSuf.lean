@@ -82,11 +82,11 @@ theorem lp_in_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : 
     nS = e.1 ∧ Bj = [] ∧ ∃ ps res' ls Mo fi T0, sigTy e.2.1 = some (ps, res') ∧
       strip ps.length e.2.2 = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s)) ∧
       sAux = (auxEqs sig kf (trName e.1) isu (.nt :: ps.reverse) s).reverse.filterMap thmRK := by
-  have noIt : ∀ (l : List Thm) x, x ∈ l.filterMap itRK → ∀ a b c d f g h i j, x ≠ .lp a b c d f g h i j :=
-    fun l x hx _ _ _ _ _ _ _ _ _ e' => by
+  have noIt : ∀ (l : List Thm) x, x ∈ l.filterMap itRK → ∀ a b c d f g h i j k, x ≠ .lp a b c d f g h i j k :=
+    fun l x hx _ _ _ _ _ _ _ _ _ _ e' => by
       obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hx; obtain ⟨s', rfl⟩ := itRK_it ht; cases e'
-  have noTh : ∀ (l : List Thm) x, x ∈ l.filterMap thmRK → ∀ a b c d f g h i j, x ≠ .lp a b c d f g h i j :=
-    fun l x hx _ _ _ _ _ _ _ _ _ e' => by
+  have noTh : ∀ (l : List Thm) x, x ∈ l.filterMap thmRK → ∀ a b c d f g h i j k, x ≠ .lp a b c d f g h i j k :=
+    fun l x hx _ _ _ _ _ _ _ _ _ _ e' => by
       obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hx
       obtain ⟨k, -, hr, -⟩ := thmRK_form ht; subst e'; simp [RK.rhs?] at hr
   cases hs : sigTy e.2.1 with
@@ -103,20 +103,20 @@ theorem lp_in_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : 
         · rcases append_split hd with ⟨P1, P2, h1, -⟩ | ⟨Q1, hl⟩
           · have hm : RK.lp nS cj rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
             rcases List.mem_append.mp hm with hm | hm
-            · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _)
-            · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _)
+            · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _ _)
+            · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _ _)
           cases Q1 with
           | nil =>
             simp only [List.nil_append, List.cons.injEq, RK.lp.injEq] at hl
-            obtain ⟨⟨rfl, -, -, rfl, rfl, -, rfl, rfl, -⟩, rfl⟩ := hl
+            obtain ⟨⟨rfl, -, -, -, rfl, rfl, -, rfl, rfl, -⟩, rfl⟩ := hl
             exact ⟨rfl, rfl, ps, res', ls, Mo, fi, T0, rfl, hb, rfl⟩
           | cons y Q2 => simp at hl
         · simp at hd
       · rcases append_split hd with ⟨P1, P2, h1, -⟩ | ⟨Q1, hl⟩
         · have hm : RK.lp nS cj rest res z s iz isu sAux hint ∈ _ := h1 ▸ List.mem_append_right P1 List.mem_cons_self
           rcases List.mem_append.mp hm with hm | hm
-          · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _)
-          · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _)
+          · exact absurd rfl (noIt _ _ hm _ _ _ _ _ _ _ _ _ _)
+          · exact absurd rfl (noTh _ _ hm _ _ _ _ _ _ _ _ _ _)
         cases Q1 with
         | nil => simp at hl
         | cons y Q2 => simp at hl
@@ -263,7 +263,7 @@ theorem hlp_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   intro x ys hs
   cases x with
   | lp nS cj rest res z s iz isu sAux hint =>
-    exact lpAt_of_full (hfull _ _ _ _ _ _ _ _ _ (hs.subset List.mem_cons_self))
+    exact lpAt_of_full (hfull _ _ _ _ _ _ _ _ _ _ (hs.subset List.mem_cons_self))
       (lpAv_emitXs h hFL kf _ ys hs nS cj rest res z s iz isu sAux hint rfl)
   | _ => trivial
 

@@ -819,7 +819,7 @@ theorem sk_lit (s : Sh) (n d : Nat) : selfOk nS cj (lit s n) d = true :=
 
 theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfOk nS cj a d = true) (hb : selfOk nS cj b d = true) :
     selfOk nS cj (binX op a b) d = true := by
-  have hU := sk_U hN d
+  have hU := sk_U (cj := cj) hN d
   have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
   have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
   have hh_Bool : ("Bool" != nS) = true := hN "Bool" (by decide)
@@ -890,13 +890,13 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  op_cases hop <;> simp [binX, ExprSpec.apps, selfOk_app, selfOk_c, *]
+  op_cases hop <;> simp (maxDischargeDepth := 60) [binX, ExprSpec.apps, selfOk_app, selfOk_c, *]
 
 theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS cj a d = true)
     (hb : selfOk nS cj b d = true) (ht : selfOk nS cj t d = true) (he : selfOk nS cj e d = true) :
     selfOk nS cj (iteC r n cmp a b t e) d = true := by
-  have hU := sk_U hN d
-  have hr := sk_shTy hN r d
+  have hU := sk_U (cj := cj) hN d
+  have hr := sk_shTy (cj := cj) hN r d
   have h1 := selfOk_dropHead nS cj a d ha; have h2 := selfOk_dropHead nS cj b d hb
   have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
   have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
@@ -970,7 +970,7 @@ theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   unfold iteC
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [beqInstU, ExprSpec.apps, selfOk_app, selfOk_c, *]
+    simp (maxDischargeDepth := 60) [beqInstU, ExprSpec.apps, selfOk_app, selfOk_c, *]
 
 theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS cj a d = true)
     (hb : selfOk nS cj b d = true) (ht : selfOk nS cj t d = true) (he : selfOk nS cj e d = true) :
@@ -1251,7 +1251,7 @@ theorem nil_case_s (lst : Bool) : EPs cx (.nil lst) := by
   intro _ bs d exp x os _ h
   simp only [emit, Option.some.injEq] at h
   have h1 := hN "List.nil" (by decide); have h2 := hN "UInt8" (by decide); have h3 := hN "bnew" (by decide)
-  cases lst <;> simp at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp [selfOk_app, selfOk_c, h1, h2, h3]
+  cases lst <;> simp at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp (maxDischargeDepth := 60) [selfOk_app, selfOk_c, h1, h2, h3]
 
 theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p as) := by
   intro hn bs d exp x os hbs h
@@ -1302,7 +1302,8 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
     have h' := ihe hn _ _ _ _ _ hbs hee
     rw [hn1] at h'
     have := single_s h' hm
-    rw [hn1]; exact selfOk_call n cx.j d xs (by rw [splace, hn2, mapM_len hm]) this
+    show selfOk n (splace cx) _ d = true
+    exact selfOk_call n cx.j d xs (by rw [splace, hn2, mapM_len hm]) this
   · cases e with
     | pair cs =>
       simp only at h
@@ -1310,7 +1311,8 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
       obtain ⟨rfl, rfl⟩ := h
       have := hcs cs rfl (by simpa [nsc] using hn) _ _ _ _ hbs ha
       rw [hn1] at this
-      rw [hn1]; exact selfOk_call n cx.j d xs (by rw [splace, hn2, args_len ha]) this
+      show selfOk n (splace cx) _ d = true
+      exact selfOk_call n cx.j d xs (by rw [splace, hn2, args_len ha]) this
     | _ => simp at h
 
 omit hN in
