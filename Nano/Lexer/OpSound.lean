@@ -5,10 +5,10 @@ import Nano.Lexer.PipeSound
 namespace OpSpec
 open C DsSpec
 
-/-! ### one token (`t93`), the end of a prefix operator (`t92`, `t94`) -/
+/-! ### one token (`t93`), the end of a prefix operator (`t103`, `t94`) -/
 
-theorem t92_eq (o : Buf) (k : UInt64) : t92 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] := by
-  simp [t92, bpush]
+theorem t103_eq (o : Buf) (k : UInt64) : t103 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] := by
+  simp [t103, bpush]
 
 theorem t93_eq {A : List UInt64} {k q : UInt64} (hh : A.head? = some k) (hs : k ≠ 5 → k ≠ 14 → A = [k]) :
     (t93 k q).toNat = kind A q.toNat := by
@@ -58,14 +58,14 @@ theorem t94_sound : ∀ (n : Nat) (s : Buf) (d h : UInt64) (o : Buf) (cs : List 
         rw [h3'] at IH ⊢
         simp only [pop, c1, UInt64.reduceToNat, Nat.reduceLeDiff, Bool.false_eq_true, and_false, or_false, Nat.one_ne_zero, ite_false]
         refine ⟨?_, (IH _).2⟩
-        rw [(IH _).1, t92_eq]; simp [close, uop]
+        rw [(IH _).1, t103_eq]; simp [close, uop]
     rw [ite_eq_right (bN c1)]
     have c1' : (bget s d).toNat ≠ 1 := fun e => c1 (UInt64.toNat_inj.1 e)
     by_cases c2 : bget s d = 2
     · rw [ite_eq_left (bT c2)]
       simp only [pop, c2, UInt64.reduceToNat, show ¬ (2 = 0 ∨ 3 ≤ 2 ∨ (2 = 1 ∧ (h.toNat == 3) = true)) by simp, ite_false]
       refine ⟨?_, (IH _).2⟩
-      rw [(IH _).1, t92_eq]; simp [close, uop]
+      rw [(IH _).1, t103_eq]; simp [close, uop]
     · rw [ite_eq_right (bN c2)]
       have c2' : (bget s d).toNat ≠ 2 := fun e => c2 (UInt64.toNat_inj.1 e)
       simp only [pop, show ((bget s d).toNat = 0 ∨ 3 ≤ (bget s d).toNat ∨ ((bget s d).toNat = 1 ∧ (h.toNat == 3) = true)) from
@@ -412,7 +412,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
       have hd0 := ne0 hd
       have IH := fun (d' : UInt64) (s' : Buf) (q' : UInt64) (o' : Buf) (cs' : List Nat) =>
         t95_sound n t i d' s' q' o' cs' f ht hi
-      simp only [t95, go, ite_true, hq6] at hne hf ⊢
+      simp only [t95, t104, go, ite_true, hq6] at hne hf ⊢
       have hh : cs.headD 0 = (bget s d).toNat := by rw [hcs]; rfl
       rw [hh]
       by_cases c3 : bget s d = 3
@@ -442,7 +442,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
     by_cases hlt : i < bsize t
     · have hl := (lt_bsize ht).1 hlt
       have hdne : t.drop i.toNat ≠ [] := by simp; omega
-      simp only [t95, bF hq6, Bool.false_eq_true, ite_false, ite_eq_left hlt] at hne ⊢
+      simp only [t95, t104, bF hq6, Bool.false_eq_true, ite_false, ite_eq_left hlt] at hne ⊢
       rw [ite_eq_right hdne]
       have c1 : t0 t i ≠ 0 := by intro e'; simp only [e', beq_self_eq_true, ite_true] at hne; exact hne rfl
       simp only [bF c1, Bool.false_eq_true, ite_false] at hne ⊢
@@ -514,25 +514,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
           exact ⟨[6] ++ out, by rw [show (5 : UInt64).toNat = 5 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush],
             by simp at g3 ⊢; omega⟩
         have hA3 : ¬ A = [3] := fun e => k3 ((single_iff hh hsg (by decide) (by decide)).1 e)
-        simp only [bF k3, Bool.false_eq_true, ite_false, hA3] at hne ⊢
-        by_cases k14 : bget t i = 14
-        case neg => simp only [bF k14, Bool.false_eq_true, ite_false] at hne; exact absurd rfl hne
-        -- `a.op`
-        simp only [ite_true, hh, k14, cp] at hne ⊢
-        obtain ⟨p1, p2, p3⟩ := push 3
-        by_cases m27 : 27 < M
-        · simp only [ite_eq_left m27] at hne ⊢
-          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 _ _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
-          rw [ite_eq_right (by decide)] at g3
-          refine ⟨([6] ++ A ++ [] ++ [M]) ++ out, by
-            rw [show (5 : UInt64).toNat = 5 from rfl, show (3 : UInt64).toNat = 3 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some],
-            by rw [g2]; simp [bpush], by simp at g3 ⊢; omega⟩
-        · simp only [ite_eq_right m27] at hne ⊢
-          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 _ _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
-          rw [ite_eq_right (by decide)] at g3
-          refine ⟨([6] ++ A ++ [28, 5, 0, 0, 0, 0, 0, 0, 0, 0] ++ [M]) ++ out, by
-            rw [show (5 : UInt64).toNat = 5 from rfl, show (3 : UInt64).toNat = 3 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some],
-            by rw [g2, t66_eq]; simp [bpush, ZERO], by simp at g3 ⊢; omega⟩
+        simp only [bF k3, Bool.false_eq_true, ite_false] at hne; exact absurd rfl hne
       simp only [bF k55, Bool.false_eq_true, ite_false, k55] at hne ⊢
       generalize hKK : t31 t i E = K at *
       generalize hUU : t93 (bget t i) q = U at *
@@ -660,7 +642,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
         simp at g3 ⊢; omega
     · -- the end of the text
       have hiE : i.toNat = t.length := by have := (not_congr (lt_bsize ht)).1 hlt; omega
-      simp only [t95, bF hq6, Bool.false_eq_true, ite_false, ite_eq_right hlt] at hne ⊢
+      simp only [t95, t104, bF hq6, Bool.false_eq_true, ite_false, ite_eq_right hlt] at hne ⊢
       rw [hiE, List.drop_length, ite_eq_left rfl]
       by_cases q2 : 1 < q
       · rw [ite_eq_left q2] at hne; exact absurd rfl hne

@@ -35,6 +35,7 @@ and its `=>` (`p` = 1) the `j`-th `_` becomes the identifier of `j + 2` dollar s
 after its name, from `|` to `=>`) it becomes the identifier `#` (not a Lean name; as long as `_`, so it is written in
 place), anywhere else the text is rejected. -/
 import Nano.Main.Chain
+import Nano.Lexer.NameC
 set_option linter.unusedVariables false
 namespace C
 
@@ -663,12 +664,12 @@ def t41 (t : Buf) : Buf :=
 `( E ^^^ M )` and a prefix `- E` becomes `( E * M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( A + B )`,
 `a.add B` becomes `( a <<< 0 + B )`.  `t95` is the rewrite, one token per step: the stack `s` (top at `d`) holds
 OpSpec.go's cells, `q` its state (6: an argument just ended, a step without a token), `o` the output; `t93` tells what a token
-is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t92` writes the end of one; `t99` is the
+is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes the end of one; `t99` is the
 operator of a name token (`OpSpec.mtag`; one row per operator: its name read by `t98` as a number, 6 bits per letter).
 `t96`: 1 there is no such form (the tokens pass unchanged, no allocation), 2 there is one, 0 a malformed token before one
 (`p`: the token before). -/
 
-def t92 (o : Buf) (k : UInt64) : Buf :=
+def t103 (o : Buf) (k : UInt64) : Buf :=
   bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o k) 5) 255) 255) 255) 255) 255) 255) 255) 255) 7
 
 def t93 (a q : UInt64) : UInt64 :=
@@ -680,8 +681,8 @@ def t94 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, s, d, h, o => (d, o)
   | n + 1, s, d, h, o =>
     if bget s d == 0 then (d, o)
-    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t92 o 12)
-    else if bget s d == 2 then t94 n s (d - 1) h (t92 o 22)
+    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t103 o 12)
+    else if bget s d == 2 then t94 n s (d - 1) h (t103 o 22)
     else (d, o)
 
 def t98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
@@ -734,6 +735,9 @@ def t102 (t : Buf) (i c h m : UInt64) (o : Buf) : Buf :=
   let p := if m == 186488 then t6 16777216 t c h (bpush (t6 16777216 t i c a) 20) else t6 16777216 t i c (bpush (t6 16777216 t c h a) 20);
   bpush (t6 16777216 t i c (bpush (t6 16777216 t c h (bpush p 33)) 34)) 7
 
+-- the state after an operand: 6 when a named operator waits for it
+def t104 (s : Buf) (d : UInt64) : UInt64 := if bget s d < 3 then 1 else 6
+
 def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | 0, t, i, d, s, q, o => bnew
   | n + 1, t, i, d, s, q, o =>
@@ -751,9 +755,6 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           let m := t99 t (e + 1) g;
           if g == 0 then bnew else if m == 0 then bnew
           else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (bpush o 6)
-          else if bget t i == 14 then
-            let z := t6 16777216 t i e (bpush o 6);
-            t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (if 27 < m then z else t66 (bpush z 28)) m)
           else bnew
         else bnew
       else
@@ -761,12 +762,11 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
         let u := t93 (bget t i) q;
         if k == 0 then
           let h := t101 t i e;
-          let z := if bget s d < 3 then 1 else 6;
-          if h == 2 then t95 n t e d s z (t6 16777216 t i e o)
+          if h == 2 then t95 n t e d s (t104 s d) (t6 16777216 t i e o)
           else if h < 2 then bnew
           else if q == 1 then bnew
           else if q == 5 then bnew
-          else t95 n t h d s z (t102 t e (t0 t e) h (t100 t i e) o)
+          else t95 n t h d s (t104 s d) (t102 t e (t0 t e) h (t100 t i e) o)
         else if k == 2 then t95 n t e (d + 1) (t70 3 s d 0) 0 (t6 16777216 t i e o)
         else if u == 4 then bnew
         else if u - 1 < 2 then t95 n t e (d + 1) (t70 3 s d u) (5 - u) (bpush o 6)
@@ -774,7 +774,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
         else
           let (d1, o1) := t94 16777216 s d u o;
           if k == 3 then if d1 == 0 then bnew
-            else t95 n t e (d1 - 1) s (if bget s (d1 - 1) < 3 then 1 else 6) (t6 16777216 t i e o1)
+            else t95 n t e (d1 - 1) s (t104 s (d1 - 1)) (t6 16777216 t i e o1)
           else t95 n t e d1 s (if u == 3 then 2 else 0) (t6 16777216 t i e o1)
     else if 1 < q then bnew
     else
@@ -893,6 +893,11 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t10 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
+def t10 (t : Buf) : Buf :=
+  let o := t92 t;
+  if j10 o == 1 then o else bnew
 
 end C

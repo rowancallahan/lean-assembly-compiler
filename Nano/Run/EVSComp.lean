@@ -96,15 +96,226 @@ theorem localX {KL : LayW} {C : List J} {p nl hb E0 : Nat} {Inv : St → Prop}
       (fun j q => by rcases q with e | ⟨e1, e2⟩ <;> constructor <;> omega)
       (fun j q => by rcases q with e | e <;> exact e)).len (len' := 5 * (w + 1)) (by omega) |>.wid (by omega)
 
+/-- a frame slot (Templates' address form) is a work cell, with its offset in range -/
+theorem slotT_wok {KL : LayW} {hb E0 p nl k : Nat} {s : St} (L : Lay KL hb E0 p s) (O : FrameOK p nl s)
+    (h31 : hb ≤ (s.x 31).toNat) (hk : k < nl) (hnl : nl < 251) :
+    wok KL (slotAddr p (s.x 8).toNat k) ∧ -2048 ≤ slotOff p k ∧ slotOff p k < 2048 ∧
+      0 ≤ ((s.x 8).toNat : Int) + slotOff p k := by
+  have := L.top; have := L.a8; obtain ⟨o1, o2, o3⟩ := O
+  unfold slotAddr slotOff
+  split
+  · refine ⟨L.wok (by omega) (by omega) (by omega), by omega, by omega, by omega⟩
+  · refine ⟨L.wok (by omega) (by omega) (by omega), by omega, by omega, by omega⟩
+
+/-! ## the operands of a BIN or a compare in t0, t1 -/
+
+/-- **both operands in registers**: the code at [pc, pc+len) runs a two-word semantics `S`, leaves its words in t0, t1,
+and t6 at old t6 − 8·d (d = 1 for BIN: the cell that takes the result; d = 0 for IF); the rest as in `EVHwS` -/
+structure EVR (KL : LayW) (C : List J) (pc len p nl : Nat) (Inv : St → Prop) (hb E0 : Nat) (R W : Nat → Prop)
+    (d : Nat) (S : SemW) : Prop where
+  run : ∀ (s : St) (env : Env) (H : Hp) (vs : List UInt64) (H' : Hp), Inv s → s.x 0 = 0 → Frame p nl s env →
+    FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = some (vs, H') →
+    ∃ s' env' a b, vs = [a, b] ∧ SStarX KL C (pc, s) (pc + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧
+      (s'.x 31).toNat = (s.x 31).toNat - 8 * d ∧ s'.x 5 = a ∧ s'.x 6 = b ∧ s'.x 8 = s.x 8 ∧
+      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧ HRel hb s' H' ∧ HAl H' ∧
+      ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
+  stable : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H
+
+/-- both operands pushed, then popped to t0, t1 (Gen's g30) -/
+theorem evr_push {KL : LayW} {C : List J} {pc lp z d p nl hb E0 : Nat} {Inv : St → Prop} {R W : Nat → Prop} {S : SemW}
+    (hI : InvOKH hb p Inv) (hz : z + 8 * d = 16) (hP : EVHwS KL C pc lp p nl Inv hb E0 R W 2 S)
+    (hC : At C (pc + lp) (popT z)) : EVR KL C pc (lp + 3) p nl Inv hb E0 R W d S where
+  stable := hP.stable
+  run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
+    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, m1⟩ := hP.run s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS
+    obtain ⟨o1, o2, o3⟩ := O0
+    have lt64 := (s.x 31).toNat_lt
+    have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
+    match vs, l1, v1 with
+    | [a, b], _, v1 =>
+    have va : s1.m ((s.x 31).toNat - 8) = a := by simpa using v1 0 (by omega)
+    have vb : s1.m ((s.x 31).toNat - 8 - 8) = b := by
+      have := v1 1 (by omega); rw [show (s.x 31).toNat - 8 * (1 + 1) = (s.x 31).toNat - 8 - 8 by omega] at this
+      simpa using this
+    have c0 := hC.at 0 (by simp [popT]); have c1 := hC.at 1 (by simp [popT]); have c2 := hC.at 2 (by simp [popT])
+    simp only [popT, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2
+    have sp1 := hrel_sp R1
+    have ea0 : ea (s1.x 31) 0 = (s.x 31).toNat - 8 - 8 := by simp [ea, p1]; omega
+    have ea8 : ea (s1.x 31) 8 = (s.x 31).toNat - 8 := by simp [ea, p1]; omega
+    have eaz : ea (s1.x 31) z = (s.x 31).toNat - 8 * d := by simp [ea, p1]; omega
+    let s2 : St := ⟨upd (upd (upd s1.x 6 b) 5 a) 31 (UInt64.ofNat ((s.x 31).toNat - 8 * d)), s1.m, s1.b, s1.ly⟩
+    have r2 : run C 3 (pc + lp, s1) = some (pc + lp + 3, s2) := by
+      simp [run, step, c0, c1, c2, wr, ea0, ea8, va, vb, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
+        upd_other _ _ (show (31:Nat) ≠ 5 by decide), eaz, s2]
+    have x31 : (s2.x 31).toNat = (s.x 31).toNat - 8 * d := by
+      simp only [s2, upd_same, UInt64.toNat_ofNat']; omega
+    have x8 : s2.x 8 = s.x 8 := by simp [s2, upd, e81]
+    have w1a : wok KL ((s.x 31).toNat - 8 - 8) := L1.wok (by have := R1.2.1; have := R1.2.2.1; omega)
+      (by have := L0.top; omega) (by have := L1.a31; omega)
+    have w1b : wok KL ((s.x 31).toNat - 8) := L1.wok (by have := R1.2.1; have := R1.2.2.1; omega)
+      (by have := L0.top; omega) (by have := L1.a31; omega)
+    refine ⟨s2, env1, a, b, rfl, ?_, hI s1 s2 I1 (by simp [s2, upd]) (by simp [s2, upd]) (by simp [s2, upd]) rfl rfl (fun _ _ => rfl),
+      by simp [s2, upd, z1], x31, by simp [s2, upd], by simp [s2, upd], x8,
+      fun k hk => by show s1.m (slotAddr p (s2.x 8).toNat k) = env1 k; rw [x8, ← e81]; exact F1 k hk, ag1,
+      HRel_stack R1 (by simp [s2, upd]) (by rw [x31]; have := R1.2.2.1; omega) (fun _ _ _ => rfl), A1, m1⟩
+    rw [← Nat.add_assoc]
+    refine r1.trans (sstar_of_run r2 (fun j hj c hc => ?_))
+    rcases j with _ | _ | _ | j
+    · simp [run] at hc; subst hc; simp only [SafeX, c0]; rw [ea0]
+      exact ⟨by decide, by decide, by decide, by decide, by omega, w1a⟩
+    · simp [run, step, c0, wr, ea0] at hc; subst hc; simp only [SafeX, c1]
+      refine ⟨by decide, by decide, by decide, by decide, ?_, ?_⟩
+      · simp [upd]; omega
+      · have : ea (upd s1.x 6 (s1.m ((s.x 31).toNat - 8 - 8)) 31) 8 = (s.x 31).toNat - 8 := by simpa [upd] using ea8
+        simpa [this] using w1b
+    · simp [run, step, c0, c1, wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
+    · omega
+
+/-- **a leaf's load**: t1 := V env, nothing else changes -/
+def LoadX (KL : LayW) (C : List J) (q n p nl hb E0 : Nat) (V : Env → UInt64) : Prop :=
+  ∀ (s : St) (env : Env), s.x 0 = 0 → Frame p nl s env → FrameOK p nl s → Lay KL hb E0 p s → hb ≤ (s.x 31).toNat →
+    ∃ s', SStarX KL C (q, s) (q + n, s') ∧ s'.x = upd s.x 6 (V env) ∧ s'.m = s.m
+
+theorem load_const {KL : LayW} {C : List J} {q p nl hb E0 : Nat} {v : UInt64} (hC : At C q (liT 6 v)) :
+    LoadX KL C q (liT 6 v).length p nl hb E0 (fun _ => v) := fun s _ z0 _ _ _ _ => by
+  obtain ⟨s', r, hx, hm, _⟩ := li_srun (K := KL) (d := 6) s (by decide) (by decide) z0 hC
+  exact ⟨s', r, hx, hm⟩
+
+theorem load_loc {KL : LayW} {C : List J} {q p nl hb E0 k : Nat} (hk : k < nl) (hnl : nl < 251)
+    (hC : At C q [.ld 6 8 (offOf p k)]) : LoadX KL C q 1 p nl hb E0 (fun env => env k) := fun s env _ F0 O0 L0 h31 => by
+  obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := k) L0 O0 h31 hk hnl
+  have eo : offOf p k = slotOff p k := by unfold offOf slotOff; split <;> rfl
+  have c0 := hC.at 0 (by simp)
+  simp only [Nat.add_zero, List.getElem?_cons_zero] at c0
+  rw [eo] at c0
+  have e : ea (s.x 8) (slotOff p k) = slotAddr p (s.x 8).toNat k := by
+    have := O0.fit; have := g1.2.1; have := L0.top; unfold ea slotAddr; unfold slotAddr at g1; omega
+  refine ⟨_, .head (by simp only [SafeX, c0]; rw [e]; exact ⟨by decide, by decide, g2, g3, g4, g1⟩)
+    (by simp only [step, c0]; rfl) (.refl _), ?_, by simp [wr]⟩
+  simp only [wr, e]; rw [F0 k hk]; rfl
+
+/-- **a leaf right operand** (Gen's g72): the left operand's code, the leaf's load to t1, t0 from the stack top; no room
+check for the leaf -/
+theorem evr_leaf {KL : LayW} {C : List J} {pc la n z d p nl hb E0 : Nat} {Inv : St → Prop} {RA WA RB WB : Nat → Prop}
+    {SA : SemW} {V : Env → UInt64} (hI : InvOKH hb p Inv) (hz : (z = 8 ∧ d = 1) ∨ (z = 16 ∧ d = 0))
+    (hA : EVHwS KL C pc la p nl Inv hb E0 RA WA 1 SA) (hB : LoadX KL C (pc + la) n p nl hb E0 V)
+    (hV : ∀ env env', (∀ k, RB k → env k = env' k) → V env = V env') (sB : ∀ k, RB k → ¬ WA k)
+    (hC : At C (pc + la + n) ([.ld 5 31 0] ++ (if z = 16 then [.addi 31 31 8] else []))) :
+    EVR KL C pc (la + (n + 1 + (if z = 16 then 1 else 0))) p nl Inv hb E0 (fun k => RA k ∨ RB k) (fun k => WA k ∨ WB k) d
+      (pairS 1 SA (fun env _ H => some ([V env], H))) where
+  stable := fun env env' sp H h => by
+    simp only [pairS]
+    rw [hA.stable env env' sp H (fun k hk => h k (Or.inl hk)), hV env env' (fun k hk => h k (Or.inr hk))]
+  run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
+    simp only [pairS, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at hS
+    obtain ⟨⟨u, H1⟩, hSA, ⟨w, H2⟩, ⟨rfl, rfl⟩, rfl, rfl⟩ := hS
+    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, m1⟩ := hA.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSA
+    match u, l1, v1 with
+    | [a], _, v1 =>
+    have sp1 := hrel_sp R1
+    have lt64 := (s.x 31).toNat_lt
+    have top1 := R1.topSp
+    have hbt := R1.hbTop
+    have va : s1.m (s1.x 31).toNat = a := by rw [p1]; simpa using v1 0 (by omega)
+    have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by omega)
+    have O1 : FrameOK p nl s1 := ⟨by rw [p1, e81]; have := O0.below; omega, O0.pnl, by rw [e81]; exact O0.fit⟩
+    obtain ⟨s2, r2, x2, m2⟩ := hB s1 env1 z1 F1 O1 L1 (by omega)
+    have eV : V env1 = V env := hV _ _ (fun k hk => ag1 k (sB k hk))
+    rw [eV] at x2
+    have c0 := hC.left.at 0 (by simp)
+    simp only [Nat.add_zero, List.getElem?_cons_zero] at c0
+    have e31 : s2.x 31 = s1.x 31 := by rw [x2]; exact upd_other _ _ (by decide)
+    have e0 : ea (s2.x 31) 0 = (s1.x 31).toNat := by rw [e31]; simp [ea]
+    have w1 : wok KL (s1.x 31).toNat := L1.wok (by omega) (by have := L1.top; have := O1.below; omega) L1.a31
+    let s3 : St := ⟨upd s2.x 5 a, s2.m, s2.b, s2.ly⟩
+    have r3 : SStarX KL C (pc + la + n, s2) (pc + la + n + 1, s3) :=
+      .head (by simp only [SafeX, c0]; rw [e0]; exact ⟨by decide, by decide, by decide, by decide, by omega, w1⟩)
+        (by simp only [step, c0, e0, m2, va]; rfl) (.refl _)
+    have st3 := r1.trans (r2.trans r3)
+    have x3 : ∀ r, r ≠ 5 → r ≠ 6 → s3.x r = s1.x r := fun r h5 h6 => by
+      show upd s2.x 5 a r = _; rw [upd_other _ _ h5, x2, upd_other _ _ h6]
+    have x35 : s3.x 5 = a := by simp [s3, upd]
+    have x36 : s3.x 6 = V env := by show upd s2.x 5 a 6 = _; rw [upd_other _ _ (by decide), x2, upd_same]
+    have b3 : s3.b = s1.b := r2.star.b
+    have y3 : s3.ly = s1.ly := r2.star.w
+    rcases hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · refine ⟨s3, env1, a, V env, rfl, by simpa [Nat.add_assoc] using st3, hI s1 s3 I1 (x3 8 (by decide) (by decide))
+        (x3 28 (by decide) (by decide)) (x3 29 (by decide) (by decide)) b3 y3 (fun _ _ => by show s2.m _ = _; rw [m2]),
+        by rw [x3 0 (by decide) (by decide), z1], by rw [x3 31 (by decide) (by decide), p1], x35, x36,
+        by rw [x3 8 (by decide) (by decide), e81], ?_, fun k hk => ag1 k (fun q => hk (.inl q)),
+        HRel_stack R1 (x3 30 (by decide) (by decide)) (by rw [x3 31 (by decide) (by decide)]; exact top1)
+          (fun _ _ _ => by show s2.m _ = _; rw [m2]), A1, ?_⟩
+      · intro k hk; show s2.m (slotAddr p (s3.x 8).toNat k) = env1 k
+        rw [x3 8 (by decide) (by decide), m2]; exact F1 k hk
+      · intro a' h1 h2; show s2.m a' = _; rw [m2]; exact m1 a' h1 (fun k hk q => h2 k hk (.inl q))
+    · have c1 := hC.right.at 0 (by simp)
+      simp only [ite_true, List.length_cons, List.length_nil, Nat.add_zero, Nat.zero_add, List.getElem?_cons_zero] at c1
+      have e8 : ea (s3.x 31) 8 = (s.x 31).toNat := by
+        rw [x3 31 (by decide) (by decide)]; simp only [ea, p1]; omega
+      let s4 : St := ⟨upd s3.x 31 (UInt64.ofNat (s.x 31).toNat), s3.m, s3.b, s3.ly⟩
+      have r4 : SStarX KL C (pc + la + n + 1, s3) (pc + la + n + 1 + 1, s4) :=
+        .head (by
+          simp only [SafeX, c1]; rw [x3 31 (by decide) (by decide), p1]
+          exact ⟨by decide, by decide, by decide, by decide, by omega, by omega⟩)
+          (by simp only [step, c1, e8]; rfl) (.refl _)
+      have x4 : ∀ r, r ≠ 31 → s4.x r = s3.x r := fun r h => upd_other _ _ h
+      have x431 : (s4.x 31).toNat = (s.x 31).toNat := by simp [s4, upd]
+      have x48 : s4.x 8 = s1.x 8 := by rw [x4 8 (by decide), x3 8 (by decide) (by decide)]
+      refine ⟨s4, env1, a, V env, rfl, by simpa [Nat.add_assoc] using st3.trans r4, hI s1 s4 I1 x48
+        (by rw [x4 28 (by decide), x3 28 (by decide) (by decide)]) (by rw [x4 29 (by decide), x3 29 (by decide) (by decide)])
+        b3 y3 (fun _ _ => by show s2.m _ = _; rw [m2]),
+        by rw [x4 0 (by decide), x3 0 (by decide) (by decide), z1], by rw [x431]; rfl, by rw [x4 5 (by decide), x35],
+        by rw [x4 6 (by decide), x36], by rw [x48, e81], ?_, fun k hk => ag1 k (fun q => hk (.inl q)),
+        HRel_stack R1 (by rw [x4 30 (by decide), x3 30 (by decide) (by decide)]) (by rw [x431]; show H1.top ≤ _; omega)
+          (fun _ _ _ => by show s2.m _ = _; rw [m2]), A1, ?_⟩
+      · intro k hk; show s2.m (slotAddr p (s4.x 8).toNat k) = env1 k
+        rw [x48, m2]; exact F1 k hk
+      · intro a' h1 h2; show s2.m a' = _; rw [m2]; exact m1 a' h1 (fun k hk q => h2 k hk (.inl q))
+
+/-! ## IF -/
+
+/-- the operands in t0, t1, then the branch: the run up to the first word of the chosen arm -/
+theorem ifPre {KL : LayW} {C : List J} {pc lp lt p nl hb E0 cmp : Nat} {Inv : St → Prop} {RP WP : Nat → Prop} {SP : SemW}
+    (hP : EVR KL C pc lp p nl Inv hb E0 RP WP 0 SP) (hH : At C (pc + lp) (brHd cmp lt))
+    (s : St) (env : Env) (H : Hp) (vs : List UInt64) (H1 : Hp) (I0 : Inv s) (z0 : s.x 0 = 0) (F0 : Frame p nl s env)
+    (O0 : FrameOK p nl s) (R0 : HRel hb s H) (L0 : Lay KL hb E0 p s) (A0 : HAl H)
+    (hSP : SP env (s.x 31).toNat H = some (vs, H1)) (hCl : pc + lp + 3 + lt < C.length) (hC18 : C.length < 2 ^ 18) :
+    ∃ s2 env1 a b, vs = [a, b] ∧ SStarX KL C (pc, s) (if cmpF cmp a b then pc + lp + 2 else pc + lp + 3 + lt, s2) ∧
+      Inv s2 ∧ s2.x 0 = 0 ∧
+      (s2.x 31).toNat = (s.x 31).toNat ∧ s2.x 8 = s.x 8 ∧ Frame p nl s2 env1 ∧ FrameOK p nl s2 ∧
+      HRel hb s2 H1 ∧ Lay KL hb E0 p s2 ∧ HAl H1 ∧ (∀ k, ¬ WP k → env1 k = env k) ∧
+      ∀ a', (s.x 31).toNat ≤ a' → (∀ k, k < nl → WP k → a' ≠ slotAddr p (s.x 8).toNat k) → s2.m a' = s.m a' := by
+  obtain ⟨s2, env1, a, b, rfl, r1, I2, z2, x31, x5, x6, x8, F2, ag1, R2, A1, mm⟩ := hP.run s env H vs H1 I0 z0 F0 O0 R0 L0 A0 hSP
+  obtain ⟨o1, o2, o3⟩ := O0
+  have O2 : FrameOK p nl s2 := ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩
+  have L2 : Lay KL hb E0 p s2 := L0.post' x8 r1.star.b (by rw [x31]; omega)
+  have c3 := hH.at 0 (by simp [brHd]); have c4 := hH.at 1 (by simp [brHd])
+  simp only [brHd, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c3 c4
+  have safe3 : SafeX KL C (pc + lp, s2) := safe_cmp KL s2 c3
+  have sc := step_cmp (s := s2) c3
+  rw [x5, x6] at sc
+  refine ⟨s2, env1, a, b, rfl, ?_, I2, z2, by rw [x31]; omega, x8, F2, O2, R2, L2, A1, ag1, mm⟩
+  by_cases hc : cmpF cmp a b
+  · rw [ite_eq_left hc] at sc ⊢
+    exact r1.trans (.head safe3 sc (.refl _))
+  · rw [ite_eq_right hc] at sc ⊢
+    have sj0 : step C (pc + lp + 1, s2) =
+        some (pc + lp + 3 + lt, wr s2 0 (UInt64.ofNat (s2.b + s2.lo (pc + lp + 1 + 1)))) := by
+      simp [step, c4]; omega
+    have w2 : wr s2 0 (UInt64.ofNat (s2.b + s2.lo (pc + lp + 1 + 1))) = s2 := by simp [wr]
+    rw [w2] at sj0
+    have sj2 : SafeX KL C (pc + lp + 1, s2) := by simp only [SafeX, c4]; simp; omega
+    exact r1.trans (.head safe3 sc (.head sj2 sj0 (.refl _)))
+
 theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv : St → Prop} {RP WP RT WT RE WE : Nat → Prop}
-    {SP ST SE : SemW} (hI : InvOKH hb p Inv)
-    (hP : EVHwS KL C pc lp p nl Inv hb E0 RP WP 2 SP) (hH : At C (pc + lp) (ifHeadG cmp lt))
-    (hT : EVHwS KL C (pc + lp + 5) lt p nl Inv hb E0 RT WT w ST)
-    (hJ : C[pc + lp + 5 + lt]? = some (.jal 0 ((le : Int) + 1)))
-    (hE : EVHwS KL C (pc + lp + 6 + lt) le p nl Inv hb E0 RE WE w SE)
-    (sT : ∀ k, RT k → ¬ WP k) (sE : ∀ k, RE k → ¬ WP k) (hCl : pc + (lp + 6 + lt + le) < C.length)
+    {SP ST SE : SemW}
+    (hP : EVR KL C pc lp p nl Inv hb E0 RP WP 0 SP) (hH : At C (pc + lp) (brHd cmp lt))
+    (hT : EVHwS KL C (pc + lp + 2) lt p nl Inv hb E0 RT WT w ST)
+    (hJ : C[pc + lp + 2 + lt]? = some (.jal 0 ((le : Int) + 1)))
+    (hE : EVHwS KL C (pc + lp + 3 + lt) le p nl Inv hb E0 RE WE w SE)
+    (sT : ∀ k, RT k → ¬ WP k) (sE : ∀ k, RE k → ¬ WP k) (hCl : pc + (lp + 3 + lt + le) < C.length)
     (hC18 : C.length < 2 ^ 18) :
-    EVHwS KL C pc (lp + 6 + lt + le) p nl Inv hb E0 (fun k => RP k ∨ RT k ∨ RE k) (fun k => WP k ∨ WT k ∨ WE k) w
+    EVHwS KL C pc (lp + 3 + lt + le) p nl Inv hb E0 (fun k => RP k ∨ RT k ∨ RE k) (fun k => WP k ∨ WT k ∨ WE k) w
       (ifS cmp SP ST SE) where
   stable := fun env env' sp H h => by
     simp only [ifS]
@@ -116,112 +327,41 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
       rw [hT.stable env env' sp r.2 (fun k hk => h k (Or.inr (Or.inl hk))),
         hE.stable env env' sp r.2 (fun k hk => h k (Or.inr (Or.inr hk)))]
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
-    obtain ⟨o1, o2, o3⟩ := O0
-    have lt64 := (s.x 31).toNat_lt
     simp only [ifS, Option.bind_eq_some_iff] at hS
     obtain ⟨⟨ab, H1⟩, hSP, hS⟩ := hS
-    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, m1⟩ := hP.run s env H ab H1 I0 z0 F0 ⟨o1, o2, o3⟩ R0 L0 A0 hSP
-    have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-    match ab, l1, hS, v1 with
-    | [a, b], _, hS, v1 =>
-    have va : s1.m ((s.x 31).toNat - 8) = a := by simpa using v1 0 (by omega)
-    have vb : s1.m ((s.x 31).toNat - 8 - 8) = b := by
-      have := v1 1 (by omega); rw [show (s.x 31).toNat - 8 * (1 + 1) = (s.x 31).toNat - 8 - 8 by omega] at this
-      simpa using this
+    obtain ⟨s2, env1, a, b, rfl, st2, I2, z2, x31, x8, F2, O2, R2, L2, A1, ag1, mm⟩ :=
+      ifPre hP hH s env H ab H1 I0 z0 F0 O0 R0 L0 A0 hSP (by omega) hC18
     dsimp only at hS
-    have c0 := hH.at 0 (by simp [ifHeadG]); have c1 := hH.at 1 (by simp [ifHeadG])
-    have c2 := hH.at 2 (by simp [ifHeadG]); have c3 := hH.at 3 (by simp [ifHeadG])
-    have c4 := hH.at 4 (by simp [ifHeadG])
-    simp only [ifHeadG, List.getElem?_cons_zero, List.getElem?_cons_succ, Nat.add_zero] at c0 c1 c2 c3 c4
-    have sp1 := hrel_sp R1
-    have ea0 : ea (s1.x 31) 0 = (s.x 31).toNat - 8 - 8 := by simp [ea, p1]; omega
-    have ea8 : ea (s1.x 31) 8 = (s.x 31).toNat - 8 := by simp [ea, p1]; omega
-    have ea16 : ea (s1.x 31) 16 = (s.x 31).toNat := by simp [ea, p1]; omega
-    let s2 : St := ⟨upd (upd (upd s1.x 6 b) 5 a) 31 (UInt64.ofNat (s.x 31).toNat), s1.m, s1.b, s1.ly⟩
-    have r2 : run C 3 (pc + lp, s1) = some (pc + lp + 3, s2) := by
-      simp [run, step, c0, c1, c2, wr, ea0, ea8, va, vb, upd_other _ _ (show (31:Nat) ≠ 6 by decide),
-        upd_other _ _ (show (31:Nat) ≠ 5 by decide), ea16, s2]
-    have x31 : (s2.x 31).toNat = (s.x 31).toNat := by simp [s2, upd]
-    have x8 : s2.x 8 = s.x 8 := by simp [s2, upd, e81]
-    have x30 : s2.x 30 = s1.x 30 := by simp [s2, upd]
-    have x5 : s2.x 5 = a := by simp [s2, upd]
-    have x6 : s2.x 6 = b := by simp [s2, upd]
-    have z2 : s2.x 0 = 0 := by simp [s2, upd, z1]
-    have I2 : Inv s2 := hI s1 s2 I1 (by simp [s2, upd]) (by simp [s2, upd]) (by simp [s2, upd]) rfl rfl (fun _ _ => rfl)
-    have F2 : Frame p nl s2 env1 := by
-      intro k hk; show s1.m (slotAddr p (s2.x 8).toNat k) = env1 k; rw [x8, ← e81]; exact F1 k hk
-    have O2 : FrameOK p nl s2 := ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩
-    have R2 : HRel hb s2 H1 := HRel_stack R1 x30 (by rw [x31]; have := R1.2.2.1; omega) (fun _ _ _ => rfl)
-    have w1a : wok KL ((s.x 31).toNat - 8 - 8) := L1.wok (by have := R1.2.1; have := R1.2.2.1; omega)
-      (by have := L0.top; omega) (by have := L1.a31; omega)
-    have w1b : wok KL ((s.x 31).toNat - 8) := L1.wok (by have := R1.2.1; have := R1.2.2.1; omega)
-      (by have := L0.top; omega) (by have := L1.a31; omega)
-    have st2 : SStarX KL C (pc, s) (pc + lp + 3, s2) := r1.trans (sstar_of_run r2 (fun j hj c hc => by
-      rcases j with _ | _ | _ | j
-      · simp [run] at hc; subst hc; simp only [SafeX, c0]; rw [ea0]
-        exact ⟨by decide, by decide, by decide, by decide, by omega, w1a⟩
-      · simp [run, step, c0, wr, ea0] at hc; subst hc; simp only [SafeX, c1]
-        refine ⟨by decide, by decide, by decide, by decide, ?_, ?_⟩
-        · simp [upd]; omega
-        · have : ea (upd s1.x 6 (s1.m ((s.x 31).toNat - 8 - 8)) 31) 8 = (s.x 31).toNat - 8 := by simpa [upd] using ea8
-          simpa [this] using w1b
-      · simp [run, step, c0, c1, wr, ea0, ea8, upd] at hc; subst hc; simp only [SafeX, c2]; simp [upd]; omega
-      · omega))
-    have safe3 : SafeX KL C (pc + lp + 3, s2) := safe_cmp KL s2 c3
-    have mm : ∀ a', (s.x 31).toNat ≤ a' → (∀ k, k < nl → WP k → a' ≠ slotAddr p (s.x 8).toNat k) → s2.m a' = s.m a' :=
-      fun a' h1 h2 => m1 a' h1 h2
-    have sc := step_cmp (s := s2) c3
-    rw [x5, x6] at sc
     by_cases hc : cmpF cmp a b
-    · rw [ite_eq_left hc] at hS sc
+    · rw [ite_eq_left hc] at hS st2
       have hST : ST env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
-      have L2 : Lay KL hb E0 p s2 := L0.post' x8 r1.star.b (by rw [x31])
       obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hT.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hST
-      have sj : step C (pc + lp + 5 + lt, s4) =
-          some (pc + (lp + 6 + lt + le), wr s4 0 (UInt64.ofNat (s4.b + s4.lo (pc + lp + 5 + lt + 1)))) := by
+      have sj : step C (pc + lp + 2 + lt, s4) =
+          some (pc + (lp + 3 + lt + le), wr s4 0 (UInt64.ofNat (s4.b + s4.lo (pc + lp + 2 + lt + 1)))) := by
         simp [step, hJ]; omega
-      have w4 : wr s4 0 (UInt64.ofNat (s4.b + s4.lo (pc + lp + 5 + lt + 1))) = s4 := by simp [wr]
+      have w4 : wr s4 0 (UInt64.ofNat (s4.b + s4.lo (pc + lp + 2 + lt + 1))) = s4 := by simp [wr]
       rw [w4] at sj
-      have sj4 : SafeX KL C (pc + lp + 5 + lt, s4) := by simp only [SafeX, hJ]; simp; omega
-      refine ⟨s4, env4, st2.trans (.head safe3 sc (r4.trans (.head sj4 sj (.refl _)))), I4, z4, by rw [p4, x31], l4, ?_,
+      have sj4 : SafeX KL C (pc + lp + 2 + lt, s4) := by simp only [SafeX, hJ]; simp; omega
+      refine ⟨s4, env4, st2.trans (r4.trans (.head sj4 sj (.refl _))), I4, z4, by rw [p4, x31], l4, ?_,
         by rw [e84, x8], F4, ?_, R4, A4, ?_⟩
       · intro i hi; rw [x31] at v4; exact v4 i hi
       · intro k hk; simp only [not_or] at hk; rw [ag4 k hk.2.1, ag1 k hk.1]
       · intro a' ha hW
         rw [m4 a' (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inl wk))),
           mm a' ha (fun k hk wk => hW k hk (Or.inl wk))]
-    · rw [ite_eq_right hc] at hS sc
+    · rw [ite_eq_right hc] at hS st2
       have hSE : SE env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
-      have sj0 : step C (pc + lp + 4, s2) =
-          some (pc + lp + 6 + lt, wr s2 0 (UInt64.ofNat (s2.b + s2.lo (pc + lp + 4 + 1)))) := by
-        simp [step, c4]; omega
-      have w2 : wr s2 0 (UInt64.ofNat (s2.b + s2.lo (pc + lp + 4 + 1))) = s2 := by simp [wr]
-      rw [w2] at sj0
-      have L2 : Lay KL hb E0 p s2 := L0.post' x8 r1.star.b (by rw [x31])
       obtain ⟨s5, env5, r5, I5, z5, p5, l5, v5, e85, F5, ag5, R5, A5, m5⟩ := hE.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hSE
-      have sj2 : SafeX KL C (pc + lp + 4, s2) := by simp only [SafeX, c4]; simp; omega
       refine ⟨s5, env5, ?_, I5, z5, by rw [p5, x31], l5, ?_, by rw [e85, x8], F5, ?_, R5, A5, ?_⟩
-      · have : pc + lp + 6 + lt + le = pc + (lp + 6 + lt + le) := by omega
-        rw [← this]; exact st2.trans (.head safe3 sc (.head sj2 sj0 r5))
+      · have : pc + lp + 3 + lt + le = pc + (lp + 3 + lt + le) := by omega
+        rw [← this]; exact st2.trans r5
       · intro i hi; rw [x31] at v5; exact v5 i hi
       · intro k hk; simp only [not_or] at hk; rw [ag5 k hk.2.2, ag1 k hk.1]
       · intro a' ha hW
         rw [m5 a' (by rw [x31]; exact ha) (fun k hk wk => by rw [x8]; exact hW k hk (Or.inr (Or.inr wk))),
           mm a' ha (fun k hk wk => hW k hk (Or.inl wk))]
-
-
-/-- a frame slot (Templates' address form) is a work cell, with its offset in range -/
-theorem slotT_wok {KL : LayW} {hb E0 p nl k : Nat} {s : St} (L : Lay KL hb E0 p s) (O : FrameOK p nl s)
-    (h31 : hb ≤ (s.x 31).toNat) (hk : k < nl) (hnl : nl < 251) :
-    wok KL (slotAddr p (s.x 8).toNat k) ∧ -2048 ≤ slotOff p k ∧ slotOff p k < 2048 ∧
-      0 ≤ ((s.x 8).toNat : Int) + slotOff p k := by
-  have := L.top; have := L.a8; obtain ⟨o1, o2, o3⟩ := O
-  unfold slotAddr slotOff
-  split
-  · refine ⟨L.wok (by omega) (by omega) (by omega), by omega, by omega, by omega⟩
-  · refine ⟨L.wok (by omega) (by omega) (by omega), by omega, by omega, by omega⟩
 
 theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv : St → Prop} {Rv Wv Rb Wb : Nat → Prop}
     {SV SB : SemW} (hI : InvOKH hb p Inv)

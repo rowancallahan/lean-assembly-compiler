@@ -237,7 +237,7 @@ def s20 (x : List UInt8) (a b : UInt64) : UInt64 :=
 
 def s22 (x : List UInt8) (q a b e k : UInt64) : UInt64 :=
   let v := if e < len x then (if rd x e == 10 then 1 else if rd x e == 13 then (if rd x (e + 1) == 10 then 1 else 0) else 0) else 1;
-  if v == 0 then 0
+  if 0 == v then 0
   else if a == b then if k == 92 then 0 else 1
   else if k == 98 then 0 else if rd x q == 32 then s20 x a b else 0
 
@@ -563,8 +563,8 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
       let a := s13 (len' x) x q;
       let b := s1 (len' x) x a;
       let e := s13 (len' x) x b;
-      let m := if k == 97 then 49 else 48;
-      let m2 := if k == 97 then 51 else 50;
+      let m := if k == 97 then 49 else k0 + 48;
+      let m2 := if k == 97 then 51 else k0 + 50;
       if s22 x q a b e k == 1 then
         if a == b then s9 n x e (q0 o m2) w j else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14)) w j
       else bnew

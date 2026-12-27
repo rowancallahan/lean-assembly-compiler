@@ -232,6 +232,64 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       · simp only [p7, ite_false] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2_bpushK Y.hk Y.t6 X.hI (fun _ q => q.1) hU Y.h6 X.c18 X.e62)
 
+/-- **both operands of a BIN (z = 8) or a compare (z = 16), all outcomes** (Gen's item 13): the left operand's code, then the
+right one: a leaf's load (it cannot fail), or its own code and the two pops -/
+theorem operO (Y0 : OCx K C IG E0 fsX KL) (X : RunCxS K C IG E0 c28 KL) {a b : Nd} {h z d : Nat}
+    (hz : (z = 8 ∧ d = 1) ∨ (z = 16 ∧ d = 0)) (ob : OkV K b) (wa : wd K a = 1) (wb : wd K b = 1)
+    (sc : ∀ k, rd b k → ¬ wr K.p a k)
+    (rA : EVO KL C h (lnV K a) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rd a) (wr K.p a) (wd K a) (sv K a) (svF K fsX a))
+    (hC : At C (h + lnV K a) (rightT K.p b z (tm K b (h + lnV K a))))
+    (IB : At C (h + lnV K a) (tm K b (h + lnV K a)) → rightL b z (lnV K b) = lnV K b + 3 →
+      EVO KL C (h + lnV K a) (lnV K b) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rd b) (wr K.p b) (wd K b) (sv K b) (svF K fsX b)) :
+    EVR KL C h (lnV K a + rightL b z (lnV K b)) K.p K.nl (IGp IG E0 K.p) K.hb E0 (fun k => rd a k ∨ rd b k)
+      (fun k => wr K.p a k ∨ wr K.p b k) d (pairS 1 (sv K a) (rightS b (sv K b))) ∧
+    ∀ fk, fk ≠ .stuck → CapW fk (stubW fk) KL C h K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (fun k => rd a k ∨ rd b k)
+      (pairF 1 (svF K fsX a) (rightF b (svF K fsX b))) := by
+  have hA := rA.ok.wid wa
+  -- a leaf: `n` words of load, value V
+  have leaf : ∀ (n : Nat) (V : Env → UInt64), leafR b = some V → rightL b z (lnV K b) = n + 1 + (if z = 16 then 1 else 0) →
+      LoadX KL C (h + lnV K a) n K.p K.nl K.hb E0 V → (∀ env env', (∀ k, rd b k → env k = env' k) → V env = V env') →
+      At C (h + lnV K a + n) ([.ld 5 31 0] ++ (if z = 16 then [.addi 31 31 8] else [])) →
+      EVR KL C h (lnV K a + rightL b z (lnV K b)) K.p K.nl (IGp IG E0 K.p) K.hb E0 (fun k => rd a k ∨ rd b k)
+        (fun k => wr K.p a k ∨ wr K.p b k) d (pairS 1 (sv K a) (rightS b (sv K b))) ∧
+      ∀ fk, fk ≠ .stuck → CapW fk (stubW fk) KL C h K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (fun k => rd a k ∨ rd b k)
+        (pairF 1 (svF K fsX a) (rightF b (svF K fsX b))) := by
+    intro n V hV hn hB hs hD
+    rw [hn, rightS_some hV]
+    refine ⟨evr_leaf X.hI hz hA hB hs sc hD, fun fk hk => ?_⟩
+    rw [← ovS (Y0.cx fk hk) a] at hA
+    rw [rightF_some hV]
+    exact pairCap hA (rA.fail fk hk) (noCap (fun _ _ _ => by simp) (fun env env' _ _ q => by rw [hs env env' q])) sc
+  cases hl : leafJ K.p b with
+  | none =>
+    have hl0 : leafJ 0 b = none ∧ leafR b = none := by
+      revert hl; unfold leafJ leafR; split <;> simp
+    have en : rightL b z (lnV K b) = lnV K b + 3 := by simp [rightL, hl0.1]
+    simp only [rightT, hl] at hC
+    have rB := IB hC.left en
+    have cP := hC.right
+    rw [tm_len] at cP
+    have hP := (pairX hA (rB.ok.wid wb) sc).wid (show 1 + 1 = 2 from rfl)
+    rw [en, rightS_none hl0.2, rightF_none hl0.2]
+    refine ⟨?_, fun fk hk => ?_⟩
+    · rw [← Nat.add_assoc]
+      exact evr_push X.hI (by omega) hP (At.cast cP (by omega))
+    · rw [← ovS (Y0.cx fk hk) a] at hA
+      exact pairCap hA (rA.fail fk hk) (rB.fail fk hk) sc
+  | some lf =>
+    simp only [rightT, hl, List.append_assoc] at hC
+    unfold leafJ at hl
+    split at hl
+    · rename_i u
+      obtain rfl := Option.some.inj hl
+      exact leaf _ (fun _ => u) rfl rfl (load_const hC.left) (fun _ _ _ => rfl) hC.right
+    · rename_i s
+      obtain rfl := Option.some.inj hl
+      simp only [OkV] at ob
+      exact leaf 1 (fun env => env s) rfl rfl (load_loc (by omega) X.nl251 hC.left)
+        (fun env env' q => q s (by simp [rd])) hC.right
+    · simp at hl
+
 mutual
 theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     ∀ (e : Nd) (h : Nat), OkV K e → OpV e → At C h (tm K e h) → h + lnV K e < C.length →
@@ -259,17 +317,11 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     obtain ⟨oa, ob, wa, wb, sc⟩ := hok
     obtain ⟨op1, pa, pb⟩ := hop
     obtain ⟨ca, cb, cu⟩ := At.mid hC
-    rw [tm_len] at cb cu; rw [tm_len] at cu
+    rw [tm_len] at cb cu
     have rA := runVO X Y0 a h oa pa ca (by omega)
-    have rB := runVO X Y0 b _ ob pb cb (by omega)
-    have hA := rA.ok.wid wa
-    have hB := rB.ok.wid wb
-    have hP := (pairX hA hB sc).wid (show 1 + 1 = 2 from rfl)
-    refine ⟨fin2X X.hI hP (fin2_alu (by rwa [← Nat.add_assoc]) op1), fun fk hk => ?_⟩
-    have Y := Y0.cx fk hk
-    rw [← ovS Y a, ← ovS Y b, ← oW_pair] at hP
-    rw [← ovS Y a] at hA
-    exact fin2Cap hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sc) (fin2Cap_ofO Y.hk _)
+    obtain ⟨hP, cP⟩ := operO Y0 X (.inl ⟨rfl, rfl⟩) ob wa wb sc rA cb (fun q en => runVO X Y0 b _ ob pb q (by omega))
+    refine ⟨binX X.hI hP (At.cast cu (by rw [rightT_len, tm_len]; omega)) op1, fun fk hk => ?_⟩
+    exact binCap (cP fk hk) hk
   | .ite c a b t e, h, hok, hop, hC, hl => by
     cases hsig : sigS c a b with
     | some q =>
@@ -303,25 +355,21 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     have cT := hC.left.left.right
     have cJ := At.one hC.left.right
     have cE := hC.right
-    simp only [List.length_append, tm_len, ifHeadG, List.length_cons, List.length_nil] at cB cH cT cJ cE
+    simp only [List.length_append, tm_len, rightT_len, brHd, List.length_cons, List.length_nil] at cB cH cT cJ cE
     have rA := runVO X Y0 a h oa pa cA (by omega)
-    have rB := runVO X Y0 b _ ob pb cB (by omega)
-    have rT := runVO X Y0 t _ ot pt (At.cast cT (show _ = h + lnV K a + lnV K b + 5 by omega)) (by omega)
-    have rE := runVO X Y0 e _ oe pe (At.cast cE (show _ = h + lnV K a + lnV K b + 6 + lnV K t by omega)) (by omega)
-    have hA := rA.ok.wid wa
-    have hB := rB.ok.wid wb
-    have hP := (pairX hA hB sb).wid (show 1 + 1 = 2 from rfl)
-    have e5 : h + lnV K a + lnV K b + 5 = h + (lnV K a + lnV K b) + 5 := by omega
-    have e6 : h + lnV K a + lnV K b + 6 + lnV K t = h + (lnV K a + lnV K b) + 6 + lnV K t := by omega
+    obtain ⟨hP, cP⟩ := operO Y0 X (.inr ⟨rfl, rfl⟩) ob wa wb sb rA cB (fun q en => runVO X Y0 b _ ob pb q (by omega))
+    have rT := runVO X Y0 t _ ot pt (At.cast cT (show _ = h + lnV K a + rightL b 16 (lnV K b) + 2 by omega)) (by omega)
+    have rE := runVO X Y0 e _ oe pe (At.cast cE (show _ = h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t by omega)) (by omega)
+    have e5 : h + lnV K a + rightL b 16 (lnV K b) + 2 = h + (lnV K a + rightL b 16 (lnV K b)) + 2 := by omega
+    have e6 : h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t = h + (lnV K a + rightL b 16 (lnV K b)) + 3 + lnV K t := by omega
     refine ⟨?_, fun fk hk => ?_⟩
     · have hT := rT.ok
       have hE := rE.ok.wid we
       rw [e5] at hT; rw [e6] at hE
-      exact ifX X.hI hP (At.cast cH (by omega)) hT (by rw [← cJ]; congr 1; omega) hE st' se (by omega) X.c18
+      exact ifX hP (At.cast cH (by omega)) hT (by rw [← cJ]; congr 1; omega) hE st' se (by omega) X.c18
     · have Y := Y0.cx fk hk
-      rw [← ovS Y a, ← ovS Y b, ← oW_pair] at hP
-      rw [← ovS Y a] at hA
-      exact ifCap X.hI hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sb) (At.cast cH (by omega))
+      rw [← ovS Y a, ← ovS Y b, ← oW_right, ← oW_pair] at hP
+      exact ifCap hP (cP fk hk) (At.cast cH (by omega))
         ((rT.fail fk hk).pcEq e5) ((rE.fail fk hk).pcEq e6) st' se (by omega) X.c18
   | .letE s w v b, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
@@ -430,27 +478,23 @@ theorem runTO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     have cH := hC.left.left.left.right
     have cT := hC.left.left.right
     have cE := hC.right
-    simp only [List.length_append, tm_len, tmT_len, ifHeadG, List.length_cons, List.length_nil] at cB cH cT cE
+    simp only [List.length_append, tm_len, tmT_len, rightT_len, brHd, List.length_cons, List.length_nil] at cB cH cT cE
     have l1 := lnT_pos K e
     have rA := runVO X Y0 a h oa pa cA (by omega)
-    have rB := runVO X Y0 b _ ob pb cB (by omega)
-    have rT := runTO X Y0 t _ Xt Hd w ot pt (At.cast cT (show _ = h + lnV K a + lnV K b + 5 by omega)) (by omega) hX hH
-    have rE := runTO X Y0 e _ Xt Hd w oe pe (At.cast cE (show _ = h + lnV K a + lnV K b + 6 + lnT K t by omega))
+    obtain ⟨hP, cP⟩ := operO Y0 X (.inr ⟨rfl, rfl⟩) ob wa wb sb rA cB (fun q en => runVO X Y0 b _ ob pb q (by omega))
+    have rT := runTO X Y0 t _ Xt Hd w ot pt (At.cast cT (show _ = h + lnV K a + rightL b 16 (lnV K b) + 2 by omega)) (by omega) hX hH
+    have rE := runTO X Y0 e _ Xt Hd w oe pe (At.cast cE (show _ = h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t by omega))
       (by omega) hX hH
-    have hA := rA.ok.wid wa
-    have hB := rB.ok.wid wb
-    have hP := (pairX hA hB sb).wid (show 1 + 1 = 2 from rfl)
-    have e5 : h + lnV K a + lnV K b + 5 = h + (lnV K a + lnV K b) + 5 := by omega
-    have e6 : h + lnV K a + lnV K b + 6 + lnT K t = h + (lnV K a + lnV K b) + 6 + lnT K t := by omega
+    have e5 : h + lnV K a + rightL b 16 (lnV K b) + 2 = h + (lnV K a + rightL b 16 (lnV K b)) + 2 := by omega
+    have e6 : h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t = h + (lnV K a + rightL b 16 (lnV K b)) + 3 + lnT K t := by omega
     refine ⟨?_, fun fk hk => ?_⟩
     · have hT := rT.ok
       have hE := rE.ok
       rw [e5] at hT; rw [e6] at hE
-      exact ifT X.hI hP (At.cast cH (by omega)) hT hE st' se (by omega) X.c18
+      exact ifT hP (At.cast cH (by omega)) hT hE st' se (by omega) X.c18
     · have Y := Y0.cx fk hk
-      rw [← ovS Y a, ← ovS Y b, ← oW_pair] at hP
-      rw [← ovS Y a] at hA
-      exact ifTCap X.hI hP (pairCap hA (rA.fail fk hk) (rB.fail fk hk) sb) (At.cast cH (by omega))
+      rw [← ovS Y a, ← ovS Y b, ← oW_right, ← oW_pair] at hP
+      exact ifTCap hP (cP fk hk) (At.cast cH (by omega))
         ((rT.fail fk hk).pcEq e5) ((rE.fail fk hk).pcEq e6) st' se (by omega) X.c18
   | .letE s w' v b, h, Xt, Hd, w, hok, hop, hC, hl, hX, hH => by
     simp only [tmT, rd, wr, st, stF, OkT, OpV] at hok hop hC ⊢

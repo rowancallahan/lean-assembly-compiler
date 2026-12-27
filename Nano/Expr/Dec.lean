@@ -299,7 +299,7 @@ def w32 (t r s : Buf) (q p : UInt64) : Buf × (Buf × UInt64) :=
   let (r2, z2) := w22 16777216 t body r1 k 0;
   let (h, c) := z2;
   let lp := (if bget t (5 * h + 3) == 10 then (if c == 4 then (if bget t (5 * (bget r2 (k + 2))) == 7 then
-    (if bget t (5 * (bget r2 (k))) == 3 then 1 else 0) else 0) else 0) else 0);
+    (if bget t (5 * (bget r2 (k))) == 3 then 1 else 0) else 0) else 0) else c &&& 0);
   if lp == 1 then
     (let zz := bget r2 (k + 1);
      let ss := w23 t ((bget r2 k) + 1);

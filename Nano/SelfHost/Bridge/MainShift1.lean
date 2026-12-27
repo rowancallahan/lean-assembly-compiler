@@ -142,6 +142,16 @@ theorem pairF_sim {wa : Nat} {ka kb : List Kd} {SA SA' SB SB' : SemWX} (hA : Sim
   refine out_trans (bind_sim (hB env env' _ _ H1 H1' he hH1 hB1 (spR_sub _ hS ht (by have := hB1; unfold Bnd at this; omega)))
     fun b b' H2 H2' hb' hH2 hB2 ht2 => ⟨LR.app ha hb', hH2, hB2, ht2⟩) ht
 
+/-- a right operand: a leaf's values are related, else its own simulation -/
+theorem rightF_sim {b : ParSpec.Nd} {k : Kd} {S S' : SemWX}
+    (hL : ∀ V, leafR b = some V → ∀ env env', RE env env' → WR δ k (V env) (V env'))
+    (hS : Sim δ hb RE (LR δ [k]) S S') : Sim δ hb RE (LR δ [k]) (rightF b S) (rightF b S') := by
+  cases hl : leafR b with
+  | none => rw [rightF_none hl, rightF_none hl]; exact hS
+  | some V =>
+    rw [rightF_some hl, rightF_some hl]
+    exact fun env env' _ _ _ _ he hH hB _ => ⟨⟨hL V hl env env' he, trivial⟩, hH, hB, Nat.le_refl _⟩
+
 theorem letF_sim {k0 w : Nat} {vs ks : List Kd} {RE2 : Env → Env → Prop} {SV SV' SB SB' : SemWX}
     (hV : Sim δ hb RE (LR δ vs) SV SV') (hB : Sim δ hb RE2 (LR δ ks) SB SB')
     (hE : ∀ env env' r r', RE env env' → LR δ vs r r' → RE2 (setW env k0 w r) (setW env' k0 w r')) :

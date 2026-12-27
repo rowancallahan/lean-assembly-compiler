@@ -54,20 +54,17 @@ theorem g13_enc (rd : Nat) (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
 theorem jw_enc (a b : Nat) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     jw 0 a b = encG (.jal 0 ((b : Int) - (a : Int))) := g13_enc 0 a b ha hb
 
-/-- **the IF head of every row of the comparison table** is `ifHead4 (cmpJ c)` = pop2, the row's branch `+2` -/
-theorem ifHdM_enc (c : Nat) : ifHdM c = (ifHead4 (cmpJ c)).map encG := by
-  have i8 : iu 16 = 16 := by decide
-  have i0 : iu 0 = 0 := by decide
-  have i8' : iu 8 = 8 := by decide
-  have i4 : iu (4 * 2) = 8 := by decide
+/-- **the IF head of every row of the comparison table** is `cmpJ c`, the row's branch `+2` -/
+theorem ifHdM_enc (c : Nat) : ifHdM c = [cmpJ c].map encG := by
+  have i8 : iu 8 = 8 := by decide
   unfold ifHdM cmpJ cmpR
-  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [ifHead4, encG, brJ, CmpTab.Br.f3, i8, i0, i8']
+  cases (CmpTab.row c).br <;> cases (CmpTab.row c).swap <;> simp [encG, brJ, CmpTab.Br.f3, i8]
 
-theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = (ifHead4 (cmpJ c)).map encG := by
+theorem ifHd_enc (c : Nat) (hc : c < 2 ^ 32) : ifHd c.toUInt64 = [cmpJ c].map encG := by
   rw [ifHd, U64.toU_toNat _ (by omega), ifHdM_enc]
 
-/-- A2': the signed IF's head is `ifHead4 (cmpJ 3)` = pop2, `blt t0, t1, +2` -/
-theorem ifHdS_enc : ifHdS = (ifHead4 (cmpJ 3)).map encG := ifHdM_enc 3
+/-- A2': the signed IF's head is `cmpJ 3` = `blt t0, t1, +2` -/
+theorem ifHdS_enc : ifHdS = [cmpJ 3].map encG := ifHdM_enc 3
 
 theorem lp_enc (p : Nat) (hp : p < 251) :
     lpHd p.toUInt64 = [encG (.ld 5 8 (slotOff p 0)), encG (.beq 5 0 2)] ∧
@@ -95,18 +92,18 @@ theorem inv_local {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 2) :
 
 theorem inv_bin {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 3) :
     ∃ ca cb i1 Ea Eb, tg K.X (i + 1) - 1 < 10 ∧ CG K (d + 2) (i + 2) h ca i1 Ea ∧
-      CG K (d + 1) i1 (h + ca.length) cb i' Eb ∧
+      CR K (d + 1) i1 (h + ca.length) 8 cb i' Eb ∧
       c = ca ++ cb ++ em (fun o => g31 o (tg K.X (i + 1))) (h + ca.length + cb.length) ∧ E = Ea ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
 theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
     ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
-      CG K (d + 6) (i + 2) h ca i1 Ea ∧ CG K (d + 5) i1 (h + ca.length) cb i2 Eb ∧
-      CG K (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et ∧
-      CG K (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      CG K (d + 6) (i + 2) h ca i1 Ea ∧ CR K (d + 5) i1 (h + ca.length) 16 cb i2 Eb ∧
+      CG K (d + 3) i2 (h + ca.length + cb.length + 2) ct i3 Et ∧
+      CG K (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧
       c = ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
-        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
-        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+        [jw 0 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 2 + ct.length) (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)] ++ ce ∧
       E = Ea ++ Eb ++ Et ++ Ee := by
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption,
@@ -117,12 +114,12 @@ theorem inv_ite {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hn :
 /-- A2': the signed IF's code (value mode) -/
 theorem inv_site {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hs : SPat K.X i) :
     ∃ ca cb ct ce i3 Et Ee, SlotOk K (tg K.X (i + 5)) 1 ∧ SlotOk K (tg K.X (i + 12)) 1 ∧
-      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (g25 256 K.p (tg K.X (i + 12)) 1) (h + ca.length) ∧
-      CG K (d + 3) (i + 16) (h + ca.length + cb.length + 5) ct i3 Et ∧
-      CG K (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (sB K.p (tg K.X (i + 12))) (h + ca.length) ∧
+      CG K (d + 3) (i + 16) (h + ca.length + cb.length + 2) ct i3 Et ∧
+      CG K (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧
       c = ca ++ cb ++ ifHdS ++
-        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
-        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+        [jw 0 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 2 + ct.length) (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)] ++ ce ∧
       E = Et ++ Ee := by
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
@@ -133,12 +130,12 @@ theorem inv_site {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 4) (hs 
 /-- A2': the signed IF's code (tail mode) -/
 theorem invT_site {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hs : SPat K.X i) :
     ∃ ca cb ct ce i3 Et Ee, SlotOk K (tg K.X (i + 5)) 1 ∧ SlotOk K (tg K.X (i + 12)) 1 ∧
-      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (g25 256 K.p (tg K.X (i + 12)) 1) (h + ca.length) ∧
-      CT K hd (d + 3) (i + 16) (h + ca.length + cb.length + 5) ct i3 Et ∧
-      CT K hd (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      ca = em (g25 256 K.p (tg K.X (i + 5)) 1) h ∧ cb = em (sB K.p (tg K.X (i + 12))) (h + ca.length) ∧
+      CT K hd (d + 3) (i + 16) (h + ca.length + cb.length + 2) ct i3 Et ∧
+      CT K hd (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧
       c = ca ++ cb ++ ifHdS ++
-        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
-        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+        [jw 0 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 2 + ct.length) (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)] ++ ce ∧
       E = Et ++ Ee := by
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, by assumption,
@@ -189,12 +186,12 @@ theorem invT_cont {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 
 
 theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
     ∃ ca cb ct ce i1 i2 i3 Ea Eb Et Ee, tg K.X (i + 1) - 1 < 2 ∧
-      CG K (d + 6) (i + 2) h ca i1 Ea ∧ CG K (d + 5) i1 (h + ca.length) cb i2 Eb ∧
-      CT K hd (d + 3) i2 (h + ca.length + cb.length + 5) ct i3 Et ∧
-      CT K hd (d + 1) i3 (h + ca.length + cb.length + 5 + ct.length + 1) ce i' Ee ∧
+      CG K (d + 6) (i + 2) h ca i1 Ea ∧ CR K (d + 5) i1 (h + ca.length) 16 cb i2 Eb ∧
+      CT K hd (d + 3) i2 (h + ca.length + cb.length + 2) ct i3 Et ∧
+      CT K hd (d + 1) i3 (h + ca.length + cb.length + 2 + ct.length + 1) ce i' Ee ∧
       c = ca ++ cb ++ ifHd (tg K.X (i + 1)) ++
-        [jw 0 (h + ca.length + cb.length + 4) (h + ca.length + cb.length + 5 + ct.length + 1)] ++ ct ++
-        [jw 0 (h + ca.length + cb.length + 5 + ct.length) (h + ca.length + cb.length + 5 + ct.length + 1 + ce.length)] ++ ce ∧
+        [jw 0 (h + ca.length + cb.length + 1) (h + ca.length + cb.length + 2 + ct.length + 1)] ++ ct ++
+        [jw 0 (h + ca.length + cb.length + 2 + ct.length) (h + ca.length + cb.length + 2 + ct.length + 1 + ce.length)] ++ ce ∧
       E = Ea ++ Eb ++ Et ++ Ee := by
   cases hc <;> first
     | exact ⟨_, _, _, _, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by assumption,

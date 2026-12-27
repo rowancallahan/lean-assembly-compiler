@@ -1,5 +1,5 @@
-/- Nano/Lexer/OpSpec: the SPECIFICATION of the operator forms: the prefix operators `~~~a` and `-a`, and the names
-`a.add b`, `UInt64.add a b` (part of the desugaring stage `C.t10`, code `C.t97`; used by `DsSpec.ds`), independent of its code.
+/- Nano/Lexer/OpSpec: the SPECIFICATION of the operator forms: the prefix operators `~~~a` and `-a`, the names
+`UInt64.add a b`, and `max a b`, `min a b` (part of the desugaring stage `C.t10`, code `C.t97`; used by `DsSpec.ds`), independent of its code.
 
 PREFIX OPERATORS.  Lean (Init/Notation.lean, 4.35.0-rc3):
 
@@ -23,17 +23,12 @@ Narrower than Lean on purpose (rejected, never read differently): the operand ma
 NAMES.  For the operators of `methods` (`add` is `+`, .., `shiftLeft` is `<<<`), A and B one token or a parenthesis:
 
     `UInt64.add A B`  is  `( A + B )`                 (`UInt64.add` is the instance's `+`: `rfl`)
-    `a.add B`  is  `( a <<< 0 + B )`,  `a.shiftLeft B`  is  `( a <<< B )`     (a: a name)
 
 * In Lean the arguments and the value of `UInt64.add` are `UInt64`; in the rewrite numerals may stay untyped
   (`UInt64.sub 3 5`), and then NumSpec rejects arithmetic on them: nano is narrower there, never different.
-* `a.add` means `UInt64.add` only if Lean knows that `a` is a `UInt64` when it reads the `.`; for `let a := 5` it is `Nat.add`.
-  NumSpec has this rule for the left operand of a shift (no numeral, no value whose type comes later), so the receiver
-  is written `a <<< 0`, which is `a` (`UInt64.shiftLeft_zero`).
-* An application binds tightest (`~~~a.add b * c` is `(~~~(a.add b)) * c`), and as an argument it needs parentheses.
-Narrower than Lean on purpose: a receiver in parentheses (`(a + b).add c`), an operator name without its arguments, and
-a numeral to the left of `a.add B` in the same operator tree (`a.add 1 + b.add 2`; NumSpec: a numeral left of a shift.
-`a.add 1 + UInt64.add b 2` is accepted).
+* An application binds tightest (`~~~UInt64.add a b * c` is `(~~~(UInt64.add a b)) * c`), and as an argument it needs parentheses.
+Narrower than Lean on purpose: the dot form `a.add b` (its receiver needs its type at once, which no form of the parser's
+language asks for without cost; Testing/notes/FE_UNARY.md), an operator name without its arguments.
 
 MAX, MIN.  `max P Q` is `( if P < Q then Q else P )`, `min P Q` is `( if Q < P then Q else P )` (`max_eq`, `min_eq`), P and Q
 one token (a name, a numeral); they are copied, so nothing is computed twice.  Lean's `max` has one type for both, as the
@@ -109,8 +104,6 @@ def sel (k : UInt64) (p q : List UInt64) : List UInt64 :=
 def named (a r : List UInt64) : Option (List UInt64 × List UInt64 × Nat) :=
   (splitTok r).bind fun (m, r2) => (mtag m).bind fun k =>
     if a = [3] then some ([6], r2, k.toNat + 3)
-    else if a.head? = some 14 then
-      some ([6] ++ a ++ (if 27 < k then [] else [28, 5, 0, 0, 0, 0, 0, 0, 0, 0]) ++ [k], r2, 3)
     else none
 
 /-- what a token is here (`q`: the state before it): 1 the prefix operator `-`, 2 `~~~`, 3 a shift, 4 a `~~~` or `.` where

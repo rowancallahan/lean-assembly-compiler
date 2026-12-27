@@ -105,11 +105,3 @@ theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 12 < 2 ^ 3
   simp [proA, encG, bpush, i0, i8]
 
 end CallProbe
-
-namespace Templates
-open CallProbe C
-
-/-- the first four words of the IF head: pop2, `beq`/`bltu t0, t1, +2`; word five (`jal ELSE`) is the placeholder 0, patched by g20 -/
-def ifHead4 (c : J) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 16, c]
-
-end Templates

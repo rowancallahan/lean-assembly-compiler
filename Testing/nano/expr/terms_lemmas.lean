@@ -101,7 +101,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   gt64, gtN, ge64, geN, le64, leN, ne_, bne64, bneN, and_t, or_t, not_t, dec_t,   -- comparisons: Lean's side
   T_not, T_and, T_or, T_T1, T_T1s, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values and the mask 2^64 - 1
   neg64, compl64,   -- prefix operators: `-a` is `a * M`, `~~~a` is `a ^^^ M`
-  add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64, UInt64.shiftLeft_zero,   -- names: `a.add b` is `a <<< 0 + b`
+  add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64,   -- names: `UInt64.add a b` is `a + b`
   max64, min64, maxN, minN,   -- `max a b` is `if a < b then b else a`
   UInt64.or_zero,   -- ascription: `let x : UInt64 := E` is `E ||| 0`
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above

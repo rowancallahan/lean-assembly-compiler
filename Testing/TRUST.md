@@ -96,6 +96,22 @@ result contract is the def's own. This can reject a loop def whose two arms give
 ownership tags (accepted before by `join`); not yet measured on the self-host source and the test corpus (pending:
 the A6 regeneration and the selfhost/fuzz gates).
 
+**Trusted-definition changes (strictness, STRICT_GAPS 2026-12-26, NOT yet owner-approved; Testing/notes/STRICT_GAPS.md).**
+All only REJECT more; an accepted program keeps its meaning.
+1. `NumSpec.numOkP`: (a) `reach` also holds for a let (a desugared `match`, a tuple let); (b) new conjunct of `numOkD`:
+   a def with a let-bound UInt64 numeral (a group with a slot and UInt64 evidence) has no default event that can reach a waiting let (`evt`;
+   a let waits if its value is not typed at once, `typedV`; `d` = the waiting lets in scope). Off the tail walk
+   (`sc` / `hit`): no let while a let waits, no tuple or match-like let with an untyped value, no shift while a let
+   waits unless its amount is typed at once or is the one waiting let. On the tail walk: no let whose body starts
+   `if slot == literal` (a desugared literal `match`, `mLike`; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
+   and tested, not proved: that these are all the places where Lean defaults a waiting numeral (375 probes in
+   Testing/nano/v2self/strictgaps, amount_probe, feat_fuzz: 0 violations); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
+   (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple
+   fields): Lean rejects an untyped `[]` that no later use fixes; nano rejects every such let.
+2. `DsSpec.ds` ends with `NameSpec.keep`: no def is named like a root name of Lean's initial environment
+   (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2001 names, generated from Lean 4.35.0-rc3 by
+   Testing/nano/v2self/names/gen_names.sh; `gen_names.sh check` re-derives them). New trusted data: NameData.lean.
+
 **Trusted-definition change (strictness, owner-approved 2026-12-03): `NumSpec.numOkP`** (Nano/Parser/NumSpec.lean), a
 conjunct of `pOf` (Nano/Main/Compile.lean): the numeral check only REJECTS more; every accepted program keeps its
 meaning and code (self_S, self_A, examples, edge, align: byte-identical; fixed point). Found by the strengthened
@@ -111,6 +127,13 @@ fuzz_syntax (programs nano accepted and Lean rejects).
 Narrower than Lean, intended (both over-approximations reject programs Lean accepts; never the reverse): a shift
 inside an `if` CONDITION also counts for `reach` (`1 - (if (a >>> 2) < b then a else b)` is fine in Lean); a plain
 `let w := 10 - v` with `v` late is rejected like a `match` discriminant (Lean accepts it).
+**Definition change in the closure of the per-target headlines (keep_round1_codelimit, Testing/notes/CODE_LIMIT.md, old and new text there):
+`sv`/`st` (Nano/Run/NdSem.lean) and `svF`/`stF` (Nano/SelfHost/Bridge/SemX.lean)**, read by `compileC`, which sets
+the value of `memoryNeeded` (`st`/`stF` are not reached by `nano_theorem_rv`; same change). The right operand
+of an arithmetic operation or an `if` comparison that is a constant or a one-word local is no longer pushed by the compiler, so
+these definitions have no room check for it. `memoryNeeded` gets smaller and stays the exact least memory of the emitted code
+(`nano_stop_memory`, `nano_outcome_full`, proved on all three targets). Theorem texts unchanged.
+
 **Trusted-definition extension (keep_round1_fefuel, Testing/notes/FE_FUEL.md): `DsSpec.ds`** (Nano/Lexer/DsSpec.lean, read
 by `pOf` through `LexesD`). `ds` is now the old `ds` (renamed `dsM`: scope frame + match desugaring) followed by two
 steps on fuel-loop clauses; a text they do not touch keeps its words, so every program accepted before keeps its meaning,

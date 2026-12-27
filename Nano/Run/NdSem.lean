@@ -115,10 +115,33 @@ theorem sigS_eq {c : Nat} {a b : Nd} {s s' : Nat} (h : sigS c a b = some (s, s')
     · simp at h
   · simp at h
 
-/-- the operands' template length of an IF: two one-word loads for the signed IF, else the operands' own -/
-def sigLen (c : Nat) (a b : Nd) (la lb : Nat) : Nat := match sigS c a b with | some _ => 10 | none => la + lb
+/-- a leaf right operand's load to t1 (`leafR`) -/
+def leafJ (p : Nat) : Nd → Option (List J)
+  | .const v => some (liT 6 v)
+  | .loc s 1 => some [.ld 6 8 (offOf p s)]
+  | _ => none
+/-- the right operand `b` (its pushing code `l`) and both operands brought to t0, t1 (Gen's item 13); `z` = 16: both
+popped (IF), `z` = 8: the left one's cell stays, for BIN's result -/
+def rightT (p : Nat) (b : Nd) (z : Nat) (l : List J) : List J := match leafJ p b with
+  | some lf => lf ++ [.ld 5 31 0] ++ (if z = 16 then [.addi 31 31 8] else [])
+  | none => l ++ popT z
+def rightL (b : Nd) (z n : Nat) : Nat := match leafJ 0 b with
+  | some lf => lf.length + 1 + (if z = 16 then 1 else 0)
+  | none => n + 3
+theorem rightT_len (p : Nat) (b : Nd) (z : Nat) (l : List J) : (rightT p b z l).length = rightL b z l.length := by
+  have key : ∀ q, (leafJ q b).map List.length = (leafJ 0 b).map List.length := by
+    intro q; unfold leafJ; split <;> rfl
+  have k := key p
+  unfold rightT rightL
+  cases h1 : leafJ p b <;> cases h2 : leafJ 0 b <;> rw [h1, h2] at k <;> simp at k
+  · simp [popT]
+  · by_cases hz : z = 16 <;> simp [k, hz]
+@[simp] theorem rightL_loc (s n : Nat) : rightL (.loc s 1) 16 n = 3 := rfl
+
+/-- the operands' template length of an IF: the signed IF's two one-word loads, else the operands' own -/
+def sigLen (c : Nat) (a b : Nd) (la lb : Nat) : Nat := match sigS c a b with | some _ => 5 + 3 | none => la + lb
 theorem sigLen_some {c : Nat} {a b : Nd} {la lb : Nat} {s s' : Nat} (h : sigS c a b = some (s, s')) :
-    sigLen c a b la lb = 10 := by simp [sigLen, h]
+    sigLen c a b la lb = 8 := by simp [sigLen, h]
 theorem sigLen_none {c : Nat} {a b : Nd} {la lb : Nat} (h : sigS c a b = none) : sigLen c a b la lb = la + lb := by
   simp [sigLen, h]
 
@@ -130,14 +153,27 @@ def primS (K : SC) (pn : Nat) (SA : SemW) : SemW :=
   else if pn = 8 then fin3S SA (bsetF K.hb)
   else fin2S SA (primF2 K pn)
 
+/-- **a right operand that needs no push** (Gen's g71): a constant or a one-word local; its value -/
+def leafR : Nd → Option (Env → UInt64)
+  | .const v => some (fun _ => v)
+  | .loc s 1 => some (fun env => env s)
+  | _ => none
+/-- the right operand of a BIN or a compare: a leaf goes to a register, so there is no room check -/
+def rightS (b : Nd) (S : SemW) : SemW := match leafR b with
+  | some V => fun env _ H => some ([V env], H)
+  | none => S
+theorem rightS_some {b : Nd} {S : SemW} {V : Env → UInt64} (h : leafR b = some V) :
+    rightS b S = fun env _ H => some ([V env], H) := by simp [rightS, h]
+theorem rightS_none {b : Nd} {S : SemW} (h : leafR b = none) : rightS b S = S := by simp [rightS, h]
+
 mutual
 def sv (K : SC) : Nd → SemW
   | .const v => leafS (fun _ => v)
   | .loc s w => localS s w
-  | .bin op a b => fin2S (pairS 1 (sv K a) (sv K b)) (aluF2 op)
+  | .bin op a b => fin2S (pairS 1 (sv K a) (rightS b (sv K b))) (aluF2 op)
   | .ite c a b t e => match sigS c a b with
-    | some (s, s') => ifS 3 (pairS 1 (localS s 1) (localS s' 1)) (sv K t) (sv K e)
-    | none => ifS c (pairS 1 (sv K a) (sv K b)) (sv K t) (sv K e)
+    | some (s, s') => ifS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) (sv K t) (sv K e)
+    | none => ifS c (pairS 1 (sv K a) (rightS b (sv K b))) (sv K t) (sv K e)
   | .letE s w v b => letS s w (sv K v) (sv K b)
   | .pair cs => svL K cs
   | .call id as => callS (K.npwOf id) (svL K as) (K.fs id)
@@ -146,8 +182,8 @@ def sv (K : SC) : Nd → SemW
   | .cont _ => fun _ _ _ => none
 def st (K : SC) : Nd → SemT
   | .ite c a b t e => match sigS c a b with
-    | some (s, s') => ifTS 3 (pairS 1 (localS s 1) (localS s' 1)) (st K t) (st K e)
-    | none => ifTS c (pairS 1 (sv K a) (sv K b)) (st K t) (st K e)
+    | some (s, s') => ifTS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) (st K t) (st K e)
+    | none => ifTS c (pairS 1 (sv K a) (rightS b (sv K b))) (st K t) (st K e)
   | .letE s w v b => letTS s w (sv K v) (st K b)
   | .cont e => contS (sv K e)
   | e => exitS (sv K e)
@@ -170,8 +206,8 @@ mutual
 def lnV (K : SC) : Nd → Nat
   | .const v => (liT 5 v).length + 4
   | .loc _ w => 5 * w
-  | .bin op a b => lnV K a + lnV K b + binL op
-  | .ite c a b t e => sigLen c a b (lnV K a) (lnV K b) + 6 + lnV K t + lnV K e
+  | .bin op a b => lnV K a + rightL b 8 (lnV K b) + binOL op
+  | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnV K t + lnV K e
   | .letE _ w v b => lnV K v + 3 * w + lnV K b
   | .pair cs => lnL K cs
   | .call _ as => lnL K as + 1
@@ -179,7 +215,7 @@ def lnV (K : SC) : Nd → Nat
   | .loop z s => 3 + lnT K z + 2 + lnT K s
   | .cont _ => 0
 def lnT (K : SC) : Nd → Nat
-  | .ite c a b t e => sigLen c a b (lnV K a) (lnV K b) + 6 + lnT K t + lnT K e
+  | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnT K t + lnT K e
   | .letE _ w v b => lnV K v + 3 * w + lnT K b
   | .cont e => lnV K e + 3 * (K.p - 1) + 1
   | e => lnV K e + 1
@@ -192,13 +228,13 @@ mutual
 def tm (K : SC) : Nd → Nat → List J
   | .const v, h => constT 1 h v
   | .loc s w, h => localT 1 K.p s h w
-  | .bin op a b, h => tm K a h ++ tm K b (h + lnV K a) ++ binT op
+  | .bin op a b, h => tm K a h ++ rightT K.p b 8 (tm K b (h + lnV K a)) ++ binO op
   | .ite c a b t e, h => match sigS c a b with
-    | some (s, s') => localT 1 K.p s h 1 ++ localT 1 K.p s' (h + 5) 1 ++ ifHeadG 3 (lnV K t) ++
-      tm K t (h + 10 + 5) ++ [.jal 0 ((lnV K e : Int) + 1)] ++ tm K e (h + 10 + 6 + lnV K t)
-    | none => tm K a h ++ tm K b (h + lnV K a) ++ ifHeadG c (lnV K t) ++
-      tm K t (h + lnV K a + lnV K b + 5) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
-      tm K e (h + lnV K a + lnV K b + 6 + lnV K t)
+    | some (s, s') => localT 1 K.p s h 1 ++ rightT K.p (.loc s' 1) 16 (localT 1 K.p s' (h + 5) 1) ++ brHd 3 (lnV K t) ++
+      tm K t (h + 8 + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++ tm K e (h + 8 + 3 + lnV K t)
+    | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnV K t) ++
+      tm K t (h + lnV K a + rightL b 16 (lnV K b) + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
+      tm K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t)
   | .letE s w v b, h => tm K v h ++ popN K.p s w ++ tm K b (h + lnV K v + 3 * w)
   | .pair cs, h => tmL K cs h
   | .call id as, h => tmL K as h ++ [.jal 1 ((K.T id : Int) - ((h + lnL K as : Nat) : Int))]
@@ -210,11 +246,11 @@ def tm (K : SC) : Nd → Nat → List J
   | .cont _, _ => []
 def tmT (K : SC) : Nd → Nat → Nat → Nat → List J
   | .ite c a b t e, h, X, Hd => match sigS c a b with
-    | some (s, s') => localT 1 K.p s h 1 ++ localT 1 K.p s' (h + 5) 1 ++ ifHeadG 3 (lnT K t) ++
-      tmT K t (h + 10 + 5) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++ tmT K e (h + 10 + 6 + lnT K t) X Hd
-    | none => tm K a h ++ tm K b (h + lnV K a) ++ ifHeadG c (lnT K t) ++
-      tmT K t (h + lnV K a + lnV K b + 5) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
-      tmT K e (h + lnV K a + lnV K b + 6 + lnT K t) X Hd
+    | some (s, s') => localT 1 K.p s h 1 ++ rightT K.p (.loc s' 1) 16 (localT 1 K.p s' (h + 5) 1) ++ brHd 3 (lnT K t) ++
+      tmT K t (h + 8 + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++ tmT K e (h + 8 + 3 + lnT K t) X Hd
+    | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnT K t) ++
+      tmT K t (h + lnV K a + rightL b 16 (lnV K b) + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
+      tmT K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t) X Hd
   | .letE s w v b, h, X, Hd => tm K v h ++ popN K.p s w ++ tmT K b (h + lnV K v + 3 * w) X Hd
   | .cont e, h, _, Hd => tm K e h ++ popN K.p 1 (K.p - 1) ++
       [.jal 0 ((Hd : Int) - ((h + lnV K e + 3 * (K.p - 1) : Nat) : Int))]
@@ -252,36 +288,36 @@ theorem ifHdOf_plain (c : Nat) (a b : Nd) : sigS (ifHdOf c a b).cmp (ifHdOf c a 
 /-- **semantics, template and length of an IF read only its head** (one lemma per function; the node lemmas of a
 stage use these instead of splitting on `sigS`) -/
 theorem sv_ite (K : SC) (c : Nat) (a b t e : Nd) : sv K (.ite c a b t e) =
-    ifS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (sv K (ifHdOf c a b).b)) (sv K t) (sv K e) := by
+    ifS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (rightS (ifHdOf c a b).b (sv K (ifHdOf c a b).b))) (sv K t) (sv K e) := by
   cases h : sigS c a b with
   | none => simp [sv, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [sv, h, ifHdOf_some h]
 theorem st_ite (K : SC) (c : Nat) (a b t e : Nd) : st K (.ite c a b t e) =
-    ifTS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (sv K (ifHdOf c a b).b)) (st K t) (st K e) := by
+    ifTS (ifHdOf c a b).cmp (pairS 1 (sv K (ifHdOf c a b).a) (rightS (ifHdOf c a b).b (sv K (ifHdOf c a b).b))) (st K t) (st K e) := by
   cases h : sigS c a b with
   | none => simp [st, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [st, sv, h, ifHdOf_some h]
 theorem lnV_ite (K : SC) (c : Nat) (a b t e : Nd) : lnV K (.ite c a b t e) =
-    lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnV K t + lnV K e := by
+    lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 3 + lnV K t + lnV K e := by
   cases h : sigS c a b with
   | none => simp [lnV, sigLen, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [lnV, sigLen, h, ifHdOf_some h]
 theorem lnT_ite (K : SC) (c : Nat) (a b t e : Nd) : lnT K (.ite c a b t e) =
-    lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t + lnT K e := by
+    lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 3 + lnT K t + lnT K e := by
   cases h : sigS c a b with
   | none => simp [lnT, sigLen, h, ifHdOf_none h]
   | some q => obtain ⟨s, s'⟩ := q; simp [lnT, lnV, sigLen, h, ifHdOf_some h]
 theorem tm_ite (K : SC) (c : Nat) (a b t e : Nd) (h : Nat) : tm K (.ite c a b t e) h =
-    tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnV K t) ++
-      tm K t (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 5) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
-      tm K e (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnV K t) := by
+    tm K (ifHdOf c a b).a h ++ rightT K.p (ifHdOf c a b).b 16 (tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a)) ++ brHd (ifHdOf c a b).cmp (lnV K t) ++
+      tm K t (h + lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
+      tm K e (h + lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 3 + lnV K t) := by
   cases hs : sigS c a b with
   | none => simp [tm, hs, ifHdOf_none hs]
   | some q => obtain ⟨s, s'⟩ := q; simp [tm, lnV, hs, ifHdOf_some hs]
 theorem tmT_ite (K : SC) (c : Nat) (a b t e : Nd) (h X Hd : Nat) : tmT K (.ite c a b t e) h X Hd =
-    tm K (ifHdOf c a b).a h ++ tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a) ++ ifHeadG (ifHdOf c a b).cmp (lnT K t) ++
-      tmT K t (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 5) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
-      tmT K e (h + lnV K (ifHdOf c a b).a + lnV K (ifHdOf c a b).b + 6 + lnT K t) X Hd := by
+    tm K (ifHdOf c a b).a h ++ rightT K.p (ifHdOf c a b).b 16 (tm K (ifHdOf c a b).b (h + lnV K (ifHdOf c a b).a)) ++ brHd (ifHdOf c a b).cmp (lnT K t) ++
+      tmT K t (h + lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
+      tmT K e (h + lnV K (ifHdOf c a b).a + rightL (ifHdOf c a b).b 16 (lnV K (ifHdOf c a b).b) + 3 + lnT K t) X Hd := by
   cases hs : sigS c a b with
   | none => simp [tmT, hs, ifHdOf_none hs]
   | some q => obtain ⟨s, s'⟩ := q; simp [tmT, tm, lnV, hs, ifHdOf_some hs]
@@ -331,12 +367,12 @@ mutual
 theorem tm_len (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).length = lnV K e
   | .const v, h => by simp [tm, lnV, constT, pushA, push]; try omega
   | .loc s w, h => by simp [tm, lnV, localT_len]; try omega
-  | .bin op a b, h => by simp [tm, lnV, binT_len, tm_len K a, tm_len K b]; try omega
+  | .bin op a b, h => by simp [tm, lnV, binO_len, rightT_len, tm_len K a, tm_len K b]; try omega
   | .ite c a b t e, h => by
     simp only [tm, lnV]
     split
-    next s s' hs => simp [sigLen_some hs, ifHeadG, localT_len, tm_len K t, tm_len K e]; try omega
-    next hs => simp [sigLen_none hs, ifHeadG, tm_len K a, tm_len K b, tm_len K t, tm_len K e]; try omega
+    next s s' hs => simp [sigLen_some hs, brHd, rightT_len, localT_len, tm_len K t, tm_len K e]; try omega
+    next hs => simp [sigLen_none hs, brHd, rightT_len, tm_len K a, tm_len K b, tm_len K t, tm_len K e]; try omega
   | .letE s w v b, h => by simp [tm, lnV, popN_len, tm_len K v, tm_len K b]; try omega
   | .pair cs, h => by simp [tm, lnV, tmL_len K cs]; try omega
   | .call id as, h => by simp [tm, lnV, tmL_len K as]; try omega
@@ -347,8 +383,8 @@ theorem tmT_len (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).length 
   | .ite c a b t e, h, X, Hd => by
     simp only [tmT, lnT]
     split
-    next s s' hs => simp [sigLen_some hs, ifHeadG, localT_len, tmT_len K t, tmT_len K e]; try omega
-    next hs => simp [sigLen_none hs, ifHeadG, tm_len K a, tm_len K b, tmT_len K t, tmT_len K e]; try omega
+    next s s' hs => simp [sigLen_some hs, brHd, rightT_len, localT_len, tmT_len K t, tmT_len K e]; try omega
+    next hs => simp [sigLen_none hs, brHd, rightT_len, tm_len K a, tm_len K b, tmT_len K t, tmT_len K e]; try omega
   | .letE s w v b, h, X, Hd => by simp [tmT, lnT, popN_len, tm_len K v, tmT_len K b]; try omega
   | .cont e, h, X, Hd => by simp [tmT, lnT, popN_len, tm_len K e]; try omega
   | .const v, h, X, Hd => by simp only [tmT, lnT]; simp [tm_len K (.const v)]

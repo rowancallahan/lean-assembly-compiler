@@ -23,7 +23,7 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
   `_ + 1`, fuel expressions), `trivia` (comments, attributes, section / namespace), `nn` (`->`, `have`), `lit`
   (literal-only operands such as `3 - 5`, `2^64-1 + 1`, `7 / 0` wherever an expression is allowed, with the forms of cmp,
   match and pipe: Lean reads them as Nat unless a UInt64 meets them; the fixed matrix of such forms is `lit_probe.py`, run by
-  main_checks), `uop` (prefix `-`, `~~~`), `nam` (`a.add b`, `UInt64.add a b`, `max a b`, `min a b`; matrix: `op_probe.py`),
+  main_checks), `uop` (prefix `-`, `~~~`), `nam` (`UInt64.add a b`, `max a b`, `min a b`; matrix: `op_probe.py`),
   `mix` (all but `u32` and `lit` in one program), `base` (none).
 * Strictness mutants: token edits (delete, duplicate, swap, replace or insert from a pool of operators, keywords and
   punctuation) and layout edits (indentation of a line, join / break lines, glue tokens, a space inside an operator,
