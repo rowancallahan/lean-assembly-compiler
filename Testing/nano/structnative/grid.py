@@ -40,8 +40,8 @@ def job(z):
         eq = collections.Counter(re.findall(r"EQ (\d+) true", p.stdout)); assert (p.returncode == 1) == bool(L)
         for j, a, b, c in at: r[j] = (not any(a < l <= b for l in L), not any(b < l <= c for l in L) and eq[str(j)] == len(chk.INS))
     return r
-if __name__ == "__main__":
-    W = chk.S + "/grid"; shutil.rmtree(W, ignore_errors=True); STEP = int((sys.argv + ["1"])[1]); I = IT[::STEP]; n = 4
+def main(IT, text, dir, names, skip):
+    W = chk.S + "/" + dir; shutil.rmtree(W, ignore_errors=True); STEP = int((sys.argv + ["1"])[1]); I = IT[::STEP]; n = 4
     for k in range(n): os.makedirs(f"{W}/{k}")
     for i, x in enumerate(I): open(f"{W}/{i % n}/{i}.src", "w").write(text(*x))
     with Pool(n) as pool:
@@ -50,8 +50,9 @@ if __name__ == "__main__":
         R = {}; [R.update(r) for r in pool.map(job, [z for z in Z if z[1]], chunksize=1)]
     acc = [i for i in range(len(I)) if V[str(i)] == "ACCEPT"]; bad = [i for i in acc if R[i] != (True, True)]; ok = sum(r[0] for r in R.values())
     print(f"{len(I)} programs; Lean accepts {ok}; nano accepts {len(acc)}; BAD {len(bad)}; valid ones refused", dict(collections.Counter(V[str(i)] for i in range(len(I)) if R[i][0] and V[str(i)] != "ACCEPT")))
-    for k, nm in enumerate(("value", "build", "place", "use")):
+    for k, nm in enumerate(names):
         c = collections.Counter(I[i][k] for i in range(len(I)) if R[i][0] and V[str(i)] != "ACCEPT"); print("refused by", nm, c.most_common(14))
         if bad: print("BAD by", nm, collections.Counter(I[i][k] for i in bad).most_common(8))
-    for i in bad[:4]: print(i, R[i], text(*I[i])[len(H):])
+    for i in bad[:4]: print(i, R[i], text(*I[i])[skip:])
     assert not bad and len(acc) > len(I) // 8
+if __name__ == "__main__": main(IT, text, "grid", ("value", "build", "place", "use"), len(H))

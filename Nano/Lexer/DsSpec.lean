@@ -511,7 +511,7 @@ def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun
 unchanged; fewer than 2^24 words out -/
 def ctrDs (ts : List UInt64) : Option (List UInt64) :=
   if noMatch (ts.length + 1) ts then some ts
-  else (CtrSpec.go (ts.length + 1) ts).bind fun o => if o.length < 2 ^ 24 then some o else none
+  else (CtrSpec.go ts (ts.length + 1) ts).bind fun o => if o.length < 2 ^ 24 then some o else none
 
 /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=

@@ -1057,9 +1057,19 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       else bnew
     else bnew
 
+-- `CtrSpec.isStr`: a structure is declared from i on with the name [x, y) (1; also if malformed)
+def t156 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i => 1
+  | n + 1, t, x, y, i =>
+    if i < bsize t then
+      let j := t0 t i;
+      if j == 0 then 1 else if (if bget t i == 105 then t150 t j (t147 t j) x y else 0) == 1 then 1 else t156 n t x y j
+    else 0
+
 -- `CtrSpec.form`: r: the header, [x, y): the counter, the patterns [p, e) and [u + 1, v), the bodies [e + 1, u) and from v + 1 on.  (0, _): rejected
 def t149 (t : Buf) (r x y p e u v : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t x == 14 then t4 t x y else 1) == 1 then (0, o)
+  else if t156 16777216 t x y 0 == 1 then (0, o)
   else if t145 t x y p (e + 1) u == 0 then (0, o)
   else if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then (0, o)
   else
@@ -1183,7 +1193,7 @@ def t275 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Bu
   | n + 1, t, s, i, k, o =>
     let j := t0 t i;
     let q := bget t j;
-    if (if bget t i == 14 then if j == 0 then 0 else if k < 10 then if t274 16777216 t s i == 0 then (if q == 15 then q else if q == 103 then bget t (j + 1) else 0) else 0 else 0 else 0) == (if q == 15 then q else 19) then
+    if (if bget t i == 14 then if j == 0 then 0 else if k < 10 then if t274 16777216 t s i ||| t125 t i == 0 then (if q == 15 then q else if q == 103 then bget t (j + 1) else 0) else 0 else 0 else 0) == (if q == 15 then q else 19) then
       let o1 := bpush (bpush (bpush (t260 7 19281113214360585 (t6 16777216 t i j (bpush o 2))) 46) 1) (48 + k);
       if q == 15 then t275 n t s (j + 1) (k + 1) (bpush (bpush o1 0) 13)
       else (j + 2, t260 4 1744848897 o1)

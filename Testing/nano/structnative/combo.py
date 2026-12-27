@@ -52,10 +52,10 @@ LOOP = [
  ("-", "def g (n : Nat) (p : P) : UInt64 :=\n  match n with\n  | 0 => (match p.x with | 3 => 1 | _ => p.y)\n  | k + 1 => g k (P.mk (p.x + p.y) (match p.x with | 3 => 3 - 5 | w => w))", "g 5 p"),
 ]
 BUF = [
- ("+", "def w (p : P) (o : Buf) : Buf := bpush (bpush o p.x) p.y\ndef z (p : P) (o : Buf) : Buf := w ⟨p.y, p.x⟩ (w p o)", "bget (z p bnew) 3 + bsize (z p bnew)"),
+ ("+", "def w (p : P) (o : Buf) : Buf := bpush (bpush o p.x) p.y\ndef w2 (p : P) (o : Buf) : Buf := w ⟨p.y, p.x⟩ (w p o)", "bget (w2 p bnew) 3 + bsize (w2 p bnew)"),
  ("+", "def w (n : Nat) (p : P) (o : Buf) : Buf :=\n  match n with\n  | 0 => o\n  | k + 1 => w k ⟨p.y, p.x + p.y⟩ (bpush o p.x)", "let o := w 7 p bnew; bget o 6"),
  ("-", "def w (p : P) (o : Buf) : P × Buf := (p, bpush o p.x)", "a"),
- ("+", "def w (p : P) (o : Buf) : UInt64 × Buf := (p.x + bsize o, bpush o p.y)\ndef z (p : P) (o : Buf) : Buf := let (a, u) := w p o; bpush u a", "let o := z p (z r.p bnew); bget o 1 * 7 + bget o 3"),
+ ("+", "def w (p : P) (o : Buf) : UInt64 × Buf := (p.x + bsize o, bpush o p.y)\ndef w2 (p : P) (o : Buf) : Buf := let (a, u) := w p o; bpush u a", "let o := w2 p (w2 r.p bnew); bget o 1 * 7 + bget o 3"),
  ("+", "def w (n : Nat) (r : R) (o : Buf) : UInt64 × Buf :=\n  match n with\n  | 0 => (r.z, o)\n  | k + 1 => if r.p.x ≤ r.z then w k { r with z := r.z - 1 } (bpush o r.z) else (bsize o, bset o 0 r.p.y)", "let (c, o) := w 9 { r with z := 12 } bnew; if bsize o = 0 then c else c * 100 + bget o 0"),
  ("+", "def g (o : Buf) (p : P) : UInt64 := if p.x < bsize o then bget o p.x else p.y\ndef w (p : P) (o : Buf) : Buf := let v := g o p; bset o 0 v", "let o := w p (bpush (bpush bnew 9) 8); bget o 0"),
 ]

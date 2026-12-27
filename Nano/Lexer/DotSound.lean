@@ -1,5 +1,6 @@
 /- Nano/Lexer/DotSound: the code of the stage for dotted names and brackets (`C.t160` to `C.t162`) meets `DotSpec.dots`. -/
 import Nano.Lexer.CmpSound
+import Nano.Lexer.FunSound
 import Nano.Lexer.DotSpec
 namespace DotSpec
 open C DsSpec
@@ -413,7 +414,7 @@ theorem t275_ok {t : Buf} (L : t.length < 16777216) {s : UInt64} : ∀ (n f : Na
   | _ + 1, 0, _, _, _, _, h, _, _, _, _ => by omega
   | n + 1, f + 1, i, k, o, xs, h1, hk, hi, hc, h => by
     simp only [t275] at h ⊢
-    by_cases hz : ((if (bget t i == 14) = true then if (t0 t i == 0) = true then (0 : UInt64) else if k < 10 then if (t274 16777216 t s i == 0) = true then
+    by_cases hz : ((if (bget t i == 14) = true then if (t0 t i == 0) = true then (0 : UInt64) else if k < 10 then if (t274 16777216 t s i ||| t125 t i == 0) = true then
         (if (bget t (t0 t i) == 15) = true then bget t (t0 t i) else if (bget t (t0 t i) == 103) = true then bget t (t0 t i + 1) else 0) else 0 else 0 else 0) ==
         (if (bget t (t0 t i) == 15) = true then bget t (t0 t i) else 19)) = true
     · rw [ite_eq_left hz] at h
@@ -428,18 +429,20 @@ theorem t275_ok {t : Buf} (L : t.length < 16777216) {s : UInt64} : ∀ (n f : Na
       have k9 : k < 10 := by
         apply Classical.byContradiction; intro hn; rw [ite_eq_right hn] at hz; exact nz hz
       rw [ite_eq_left k9] at hz
-      have hd : t274 16777216 t s i = 0 := by
+      have hd' : t274 16777216 t s i ||| t125 t i = 0 := by
         apply Classical.byContradiction; intro hn; rw [ite_eq_right (bn hn)] at hz; exact nz hz
-      rw [ite_eq_left (bt hd)] at hz
+      rw [ite_eq_left (bt hd')] at hz
+      obtain ⟨hd, hd2⟩ := UInt64.or_eq_zero_iff.1 hd'
       rcases tok0 L hl with ⟨h0', -⟩ | ⟨-, a1, a2, a3, a4⟩
       · exact absurd h0' h0
-      have hnd : ¬ ((slice t i.toNat (t0 t i).toNat).head? ≠ some 14 ∨ 9 < k.toNat ∨ (slice t i.toNat (t0 t i).toNat ≠ WILD ∧ slice t i.toNat (t0 t i).toNat ∈ xs)) := by
+      have hnd : ¬ ((slice t i.toNat (t0 t i).toNat).head? ≠ some 14 ∨ 9 < k.toNat ∨ (slice t i.toNat (t0 t i).toNat ≠ WILD ∧ slice t i.toNat (t0 t i).toNat ∈ xs) ∨ slice t i.toNat (t0 t i).toNat ∈ FunSpec.ctors) := by
         have := UInt64.lt_iff_toNat_lt.1 k9; simp only [UInt64.reduceToNat] at this
         rw [a4, h14]
-        rintro (h | h | ⟨h, h'⟩)
+        rintro (h | h | ⟨h, h'⟩ | h)
         · exact h rfl
         · omega
         · exact t274_ok L a1 a2 h 16777216 xs s (by omega) hc hd h'
+        · exact FunSpec.t125_sound t i _ _ L hl (slice_app (Nat.le_of_lt a1)) (by rw [hd2]; decide) h
       simp only [pat, a3, Option.bind_some, hnd, ite_false]
       have k1 : (k + 1).toNat = k.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
       have kk : UInt64.ofNat k.toNat = k := by simp

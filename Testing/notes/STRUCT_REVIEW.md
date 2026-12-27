@@ -17,9 +17,9 @@ Lines of code, without comments and blank lines; "changed" counts the added ones
 | `DsSpec.lean` | 10 changed | the order of the stages |
 | `Lex2Spec.lean` | 8 changed | the tokens `{ } ⟨ ⟩ structure where`; a doc comment before `structure` |
 | `FunSpec.lean` | 2 changed | the new tokens are not `fun` arrows |
-| `CtrSpec.lean` | 6 changed | a loop's binder and result types may be a structure's name |
+| `CtrSpec.lean` | 17 changed | a loop's binder and result types may be a structure's name; its counter may not be called like one |
 | `PropSpec.lean` | 1 changed | the structures' tokens pass through |
-| **total** | **507** | |
+| **total** | **518** | |
 
 Not to review, because proved: `Typ.lean` (the code) does what these rules say (`t10_sound`), and every accepted program has a term
 (`emitXs_of_compile`). Both use only the three standard axioms.

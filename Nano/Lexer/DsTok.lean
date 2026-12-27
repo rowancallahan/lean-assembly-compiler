@@ -1825,8 +1825,8 @@ theorem parts_tok {f : Nat} {r : List UInt64} {q : Parts} (ht : TokLP r) (h : pa
   cases h
   exact ⟨p1, p2, p3, tailLP t10 (Decidable.of_not_not fun c => c5 (.inl c)) (by decide) (by decide)⟩
 
-theorem form_tok {f : Nat} {r w : List UInt64} {q : Parts} (ht : TokLP r) (h1 : FragP q.P1) (h2 : FragP q.B1) (h3 : FragP q.P2)
-    (h : form f r q = some w) : FragP w := by
+theorem form_tok {tx : List UInt64} {f : Nat} {r w : List UInt64} {q : Parts} (ht : TokLP r) (h1 : FragP q.P1) (h2 : FragP q.B1) (h3 : FragP q.P2)
+    (h : form tx f r q = some w) : FragP w := by
   unfold form at h
   split at h
   · cases h
@@ -1842,7 +1842,7 @@ theorem form_tok {f : Nat} {r w : List UInt64} {q : Parts} (ht : TokLP r) (h1 : 
   exact fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (K 8 (by decide)) g1) (K 18 (by decide))) g2)
     (K 19 (by decide))) h2) (K 18 (by decide))) g3) (K 19 (by decide))
 
-theorem ctrGo_tok : ∀ (f : Nat) (ts o : List UInt64), TokLP ts → CtrSpec.go f ts = some o → FragP o
+theorem ctrGo_tok {tx : List UInt64} : ∀ (f : Nat) (ts o : List UInt64), TokLP ts → CtrSpec.go tx f ts = some o → FragP o
   | 0, _, _, _, h => by simp [CtrSpec.go] at h
   | f + 1, [], o, _, h => by simp only [CtrSpec.go, Option.some.injEq] at h; subst h; exact fragP_nil
   | f + 1, x :: xs, o, ht, h => by
