@@ -7,26 +7,9 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 /-! ### rejecting, whatever the arguments are -/
 theorem t209_sh (u : Buf) (r g a b p ex cl i : UInt64) : t209 u r g a b p ex cl i = u ++ [r, g, a, b, p, bget u (r + 5), ex, cl, 0, i] := by
   simp [t209, t205_eq, bpush]
-theorem t244_sh : ∀ (m k : Nat) (u : Buf) (a b : UInt64), b.toNat - a.toNat ≤ m → m ≤ k → ∃ w, t244 k bnew a b 0 u = u ++ w ∧ w.length ≤ m
-  | m, 0, u, a, b, _, _ => ⟨[], by simp [t244], by simp⟩
-  | m, k + 1, u, a, b, h, hk => by
-    by_cases hl : a < b
-    · have hl' := UInt64.lt_iff_toNat_lt.1 hl
-      have e : (a + 1).toNat = a.toNat + 1 := by have := b.toNat_lt; rw [toU (by simp; omega)]; rfl
-      obtain ⟨m, rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-      have : ∃ x, (if (bget u a == 256) = true then t204 bnew 0 (bpush u 256) else bpush u (bget u a)) = u ++ [x] := by
-        split
-        · exact ⟨256, by simp [t204, bpush]⟩
-        · exact ⟨_, rfl⟩
-      obtain ⟨x, hx⟩ := this
-      obtain ⟨w, h1, h2⟩ := t244_sh m k (u ++ [x]) (a + 1) b (by omega) (by omega)
-      exact ⟨x :: w, by simp only [t244, hl, ite_true, hx, h1]; simp, by simp; omega⟩
-    · exact ⟨[], by simp [t244, hl], by simp⟩
-theorem t210_sh (u : Buf) (r h ex cu : UInt64) : Rej u (t210 u r h ex cu 0) := by
-  have : (r + 5).toNat - r.toNat ≤ 5 := by rw [UInt64.toNat_add]; have := r.toNat_lt; simp; omega
-  obtain ⟨w, h1, h2⟩ := t244_sh 5 16777216 u r (r + 5) this (by omega)
-  simp only [t210, h1]
-  exact ⟨⟨w ++ [h, ex, bget u (r + 7), cu, 0], by simp [bpush], by simp; omega⟩, u ++ w ++ [h, ex, bget u (r + 7), cu], by simp [bpush]⟩
+theorem t210_sh (u : Buf) (r h ex cu : UInt64) : Rej u (t210 u r h ex cu 0) :=
+  ⟨⟨[bget u r, bget u (r + 1), bget u (r + 2), bget u (r + 3), bget u (r + 4), h, ex, bget u (r + 7), cu, 0], by simp [t210, t205_eq, bpush], by simp⟩,
+    u ++ [bget u r, bget u (r + 1), bget u (r + 2), bget u (r + 3), bget u (r + 4), h, ex, bget u (r + 7), cu], by simp [t210, t205_eq, bpush]⟩
 theorem t209_rej (u : Buf) (r g a b p ex cl : UInt64) : Rej u (t209 u r g a b p ex cl 0) := by
   rw [t209_sh]; exact ⟨⟨_, rfl, by simp⟩, u ++ [r, g, a, b, p, bget u (r + 5), ex, cl, 0], by simp⟩
 theorem t212_rej (u : Buf) (r c : UInt64) (o : W) : Rej u (t212 u r c 0 o).1 := by

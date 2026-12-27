@@ -85,7 +85,12 @@ def t209 (u : Buf) (r g a b p ex cl i : UInt64) : Buf :=
 -- the part of row r again: environment h, expected type ex, type cu, at i
 def t210 (u : Buf) (r h ex cu i : UInt64) : Buf :=
   let l := bget u (r + 7);
-  bpush (bpush (bpush (bpush (bpush (t244 16777216 bnew r (r + 5) 0 u) h) ex) l) cu) i
+  let q := bget u r;
+  let g := bget u (r + 1);
+  let a := bget u (r + 2);
+  let b := bget u (r + 3);
+  let p := bget u (r + 4);
+  bpush (bpush (bpush (bpush (bpush (bpush (t205 u q g a b) p) h) ex) l) cu) i
 
 -- the name at i may be bound: 1; 0: it has a dot or is a structure's name
 def t211 (t u : Buf) (h i : UInt64) : UInt64 :=

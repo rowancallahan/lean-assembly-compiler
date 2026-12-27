@@ -172,15 +172,11 @@ theorem t209_eq (hu : u.length < 33554432) {r env e l stk} (H : Stk t ss P ds u 
 theorem t210_eq (hu : u.length < 33554000) {r : UInt64} {q g a b p h0 e0 l0 c0 i0 : UInt64} (A : At u r.toNat [q, g, a, b, p, h0, e0, l0, c0, i0])
     (h ex cu i : UInt64) : t210 u r h ex cu i = u ++ [q, g, a, b, p, h, ex, l0, cu, i] := by
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
-  have A5 : At u r.toNat [q, g, a, b, p] := At.left (b := [h0, e0, l0, c0, i0]) A
-  have L := A.lt; simp only [List.length_cons, List.length_nil] at L
-  have f : ∀ T : W, fill (hole [H, 0] none) T = T := fun T => by
-    induction T with
-    | nil => rfl
-    | cons k T ih => simp only [fill, hole, suf] at ih ⊢; rw [List.flatMap_cons, ih]; by_cases c : k = 256 <;> simp [c, H]
-  have E := t244_eq (t := bnew) (by decide) (x := 0) (s := none) rfl [q, g, a, b, p] 16777216 u r (r + 5) (by simp) A5
-    (by rw [toU (by simp; omega)]; rfl) (by
-      intro T' w e; rw [f, List.length_append]; have := congrArg List.length e; simp only [List.length_append, List.length_cons, List.length_nil] at this; omega)
-  rw [f] at E
-  simp only [t210, r7, E]; simp [bpush]
+  have r0 := A.rd (by omega) 0 (by simp);
+  have r1 := A.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1
+  have r2 := A.rd (by omega) 2 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r2
+  have r3 := A.rd (by omega) 3 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r3
+  have r4 := A.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r4
+  have r0' : bget u r = q := by simpa using r0
+  simp [t210, r7, r0', r1, r2, r3, r4, t205_eq, bpush]
 end TypSound
