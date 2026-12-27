@@ -106,6 +106,12 @@ Full gate on this version, 71 minutes on 4 cores. "Proved" includes: B2 makes co
 **What a new rule in nano costs here.** Two merges of green so far. Smaller code (d1): nothing. The stricter number and name rules: nothing for the oracle; for generated text one line, because a def
 may no longer be called `set` or `max` (the tool now writes `set_`). In general the oracle needs work only when nano represents a *type* in a new way.
 
+**Names nano refuses.** A def may not have a name of Lean's library. nano's compiler compares only hashes, so it also refuses a few harmless names: 10 of 20,200 tried, about 1 in 2,000.
+`nanoc.sh` names the def and the reason; the names the tool generates avoid them.
+
+**Is the file the code of the theorem?** `compiled/` is a prototype: Lean's kernel evaluates nano's compile function on the text and proves that the bytes of the `.bin` file are its result
+(RISC-V, 5 programs of up to 777 bytes: 4 to 88 s, up to 6 GB). Next: use it in `m_on_riscv`, so that the hypothesis `compiled` disappears for small programs.
+
 ## The gate
 
 `gate.sh fast`: a sample of every set, 149 s on 4 cores after the build. `gate.sh full`: every set. Both stop at the first failure and use a copy of the build. In `main_checks.sh` it is
