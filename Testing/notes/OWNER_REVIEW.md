@@ -9,7 +9,7 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 
 | File | Size | What it decides | What to look for |
 |---|---|---|---|
-| `Nano/Lexer/DsSpec.lean` | 610 lines, was 184 | rewrites nicer syntax into simple syntax, in 7 fixed stages | Does a rewrite join two things Lean types separately? The two-value `match` did (`match 5 - 7, b with`, fixed). Read `armCode2`, `cmpDs`, the or-pattern code, `dsS`, `dsW`, `holes`. |
+| `Nano/Lexer/DsSpec.lean` | 610 lines, was 184 | rewrites nicer syntax into simple syntax, in fixed stages | Does a rewrite join two things Lean types separately? The two-value `match` did (`match 5 - 7, b with`, fixed). Read `armCode2`, `cmpDs`, the or-pattern code, `dsS`, `dsW`, `holes`. |
 | `Nano/Lexer/PipeSpec.lean` | 133, new | `<|`, `$`, `|>` | precedence; what is rejected on purpose (listed in its header) |
 | `Nano/Lexer/NlSpec.lean`, `LaySpec.lean` | 53 new, 302 (was 228) | where a `let` without `;` ends | rule NL: line and column cases |
 | `Nano/Lexer/KwRes.lean` | 185, new, generated | the 167 words that can't be names | a missing word lets nano accept what Lean rejects |
@@ -19,6 +19,7 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
 | `Nano/Lexer/FunSpec.lean` | 156, new | `def f : T → U := fun x => …` and definitions by cases become plain definitions | are names and types paired in the right order; which names a pattern may bind |
+| `Nano/Lexer/CtrSpec.lean` | 106, new | a loop written as a `match` on its counter becomes the clause form (`COUNTER.md`) | `hdr`: are names, types and patterns in the right order; `form`: the counter's name in an arm must be refused |
 | `Nano/Lexer/NameSpec.lean`, `NameData.lean` | 45 new; 2,108 new, generated | names Lean already uses can't be defined | read the 45 lines; the data is a list made by Lean, plus `bgetN` and `bsetN` by hand: names of nano's own helpers in the term (`ACCEPT.md`) |
 | `Nano/SelfHost/Bridge/SemX.lean` (`svF`, `stF`, `rightF`), `Nano/Run/NdSem.lean` (`leafR`) and `sv`, `st`, `rightS` | about 10 lines | how much memory a program is said to need | old and new side by side in `CODE_LIMIT.md`; `AuditSpace.spaceC_ex1_eq` went from 16777328 to 16777320 bytes |
 | `Nano/Expr/ExprSpec.lean` | 8 lines | `emitXs` reads text with the new `let` rule | uses `lexN` |

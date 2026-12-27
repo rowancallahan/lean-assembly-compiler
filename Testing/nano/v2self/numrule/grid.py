@@ -13,21 +13,26 @@ M = {"match": "match {s} with | 1 => b | _ => a", "numarms": "match {s} with | 1
 P = {"typed": "let v : UInt64 := {m}; {u}", "paren": "let v : UInt64 := ({m}); {u}", "have": "have v : UInt64 := {m}; {u}", "untyped": "let v := ({m}); {u}", "arg": "let v := h ({m}); {u}",
      "typedarg": "let v : UInt64 := h ({m}); {u}", "operand": "let v := a + h ({m}); {u}", "tuple": "let (v, w) := (h ({m}), a); {u}", "branch": "let v : UInt64 := if a < b then a else ({m}); {u}",
      "chain": "let k : UInt64 := {m}; let v := k; {u}", "chaintyped": "let k : UInt64 := {m}; let v : UInt64 := k; {u}", "aftertuple": "let (p, q) := (h a, a); let v : UInt64 := {m}; {u}",
-     "beforetuple": "let v : UInt64 := {m}; let (p, q) := (h a, a); {u}", "way out": "let s : UInt64 := {s}; let v : UInt64 := {m1}; {u}"}
+     "beforetuple": "let v : UInt64 := {m}; let (p, q) := (h a, a); {u}", "way out": "let s : UInt64 := {s}; let v : UInt64 := {m1}; {u}",
+     "zero arm": "match n with | 0 => let v : UInt64 := {m}; {u} | k + 1 => l k b a", "step arm": "match n with | 0 => b | k + 1 => let v : UInt64 := {m}; l k v ({u})", "whole arm": "match n with | 0 => {m} | k + 1 => l k ({m}) ({u1})"}
+LOOP = ("zero arm", "step arm", "whole arm")   # a match on the def's own counter: a loop `l`, which `g` calls
 U = {"1<v": "if 1 < v then 9 else b", "v<1": "if v < 1 then 9 else b", "v<a": "if v < a then 9 else b", "1>v": "if 1 > v then 9 else b", "v<=1": "if v <= 1 then 9 else b", "v>=a": "if v >= a then 9 else b",
      "v==1": "if v == 1 then 9 else b", "v!=1": "if v != 1 then 9 else b", "&&": "if v < 1 && 1 < a then 9 else b", "v+1": "v + 1", "v+1<a": "if v + 1 < a then 9 else b", "shift": "v >>> 1",
      "match": "match v with | 0 => 9 | _ => b", "match-": "match v - 1 with | 0 => 9 | _ => b", "unused": "a", "arg": "h (if v < 3 then 1 else 2)", "v": "v"}
 NAT = os.environ.get("NAT") == "1"   # NAT=1: all of `g` over Nat, for a CHECK that knows Nat; no bit operators
-if NAT: S = {k: s for k, s in S.items() if "&" not in s and ">>>" not in s}; U = {k: u for k, u in U.items() if ">>>" not in u}
+if NAT: S = {k: s for k, s in S.items() if "&" not in s and ">>>" not in s}; U = {k: u for k, u in U.items() if ">>>" not in u}; P = {k: p for k, p in P.items() if k not in LOOP}
 H = "def h (a : UInt64) : UInt64 := a * 3 + 1\n"; K = 1000
 if NAT: H = H.replace("UInt64", "Nat")
 EVERY = int(os.environ.get("EVERY", "1"))   # every k-th program only
 IT = [(s, m, p, u) for s in S for m in M for p in P for u in U][::EVERY]
-def text(i, g): s, m, p, u = IT[i]; t = f"def {g} (a b : UInt64) : UInt64 := " + P[p].format(m=M[m].format(s=S[s]), m1=M[m].format(s="s"), s=S[s], u=U[u]) + "\n"; return t.replace("UInt64", "Nat") if NAT else t
+def text(i, g):
+    s, m, p, u = IT[i]; t = P[p].format(m=M[m].format(s=S[s]), m1=M[m].format(s="s"), s=S[s], u=U[u], u1=re.sub(r"\bv\b", "a", U[u])) + "\n"; l = "l" + g[1:]
+    t = f"def {l} (n : Nat) (a b : UInt64) : UInt64 := {re.sub(chr(92) + 'bl k', l + ' k', t)}def {g} (a b : UInt64) : UInt64 := {l} 2 a b\n" if p in LOOP else f"def {g} (a b : UInt64) : UInt64 := " + t
+    return t.replace("UInt64", "Nat") if NAT else t
 def job(z):
     C, D, k = z; I = range(k, min(k + K, len(IT))); f = f"{D}/{k}"; open(f + ".lean", "w").write(H + "".join(text(i, f"g{i}") for i in I))
     r = subprocess.run(["lean", "-DmaxErrors=1000000", "-Dlinter.all=false", f + ".lean"], capture_output=True, text=True); assert r.returncode in (0, 1), r.stderr
-    bad = {k + int(x) - 2 for x in re.findall(r"\.lean:(\d+):\d+: error", r.stdout)}; assert (r.returncode == 1) == bool(bad)
+    ln = [i for i in I for _ in range(text(i, 'g').count(chr(10)))]; bad = {ln[int(x) - 2] for x in re.findall(r"\.lean:(\d+):\d+: error", r.stdout)}; assert (r.returncode == 1) == bool(bad)
     for i in I: open(f"{D}/p{i}", "w").write(H + text(i, "g") + "def m (x : List UInt8) : List UInt8 := put [] (" + ("ofN (g (toN (rd x 0)) (toN (rd x 1)))" if NAT else "g (rd x 0) (rd x 1)") + ")\n")
     open(f + ".list", "w").write("".join(f"{D}/p{i}\n" for i in I))
     v = [l.split(" ")[1].strip() for l in subprocess.run([C, f + ".list"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(v) == len(I)
@@ -41,4 +46,5 @@ if __name__ == "__main__":
         if W: print(" wrong by", n, dict(collections.Counter(IT[i][k] for i in W)))
     for i in W[:5]: print(text(i, "g"), end="")
     assert sum(v == "ok" for _, _, v in R) > 10000 // EVERY, "the test lost its programs"
+    ok = collections.Counter(IT[i][2] for i, _, v in R if v == "ok"); assert all(ok[p] * 10 > len(S) * len(M) * len(U) // EVERY for p in P), f"a place without accepted programs tests nothing: {ok}"
     sys.exit(1 if W else 0)

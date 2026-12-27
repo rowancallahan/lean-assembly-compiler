@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""ctr_fuzz.py CHECK DIR SEED N : fuel loops with the counter at any place, as clauses, as `match` on the parameter, as `fun`; mutants too.  Accepted => Lean accepts, same outputs."""
+"""ctr_fuzz.py CHECK DIR SEED N : loops with the counter at any place, as clauses, as `match` on the parameter, as `fun`; mutants too, and defs named like the counter.
+Accepted => Lean accepts, same outputs.  CHECK: numrule/check.lean's program.  A step of numrule/run.sh; its generator is also used by Testing/nano/expr/terms.py.  Testing/notes/COUNTER.md"""
 import os,random,re,subprocess,sys,collections
 from multiprocessing import Pool
 PRE=open(os.path.dirname(os.path.abspath(__file__))+"/../../../../Nano/Main/Prelude.lean").read()+"\n"; B=100
@@ -35,7 +36,10 @@ def prog(r):
     elif q<.9 and res=="U": S=f"let t := {c}; t * 3 + {u(1,sc)}"
     else: S=f"let t : UInt64 := {u(2,sc)}; {c}"
     S=wrap(S,sc)
-    m=r.random()   # mutants: things Lean may reject or read differently
+    m=r.random(); top=""   # mutants: things Lean may reject or read differently
+    if r.random()<.08 and res=="U":   # a def named like the counter: in the arms the name means the counter
+        top=f"def {cn} (z : UInt64) : UInt64 := z * 5 + 1\n"
+        if r.random()<.7: Z=f"{cn} ({Z})" if r.random()<.5 else Z; S=f"let w := {cn} {u(0,sc)}; {S}" if r.random()<.6 else S
     if m<.05: S=S.replace("f ","f 0 ",1)
     elif m<.10: Z=Z+" + "+cn if res=="U" else Z
     elif m<.15 and res=="U": S=f"({S}) + {pn}" if r.random()<.5 else S.replace(" "+pn," "+cn)
@@ -62,7 +66,7 @@ def prog(r):
         else: d=f"def f {g} : {' → '.join(ty[h:]+[R])}\n"+(cl(z[h:],Z)+cl(s[h:],S))
     a=[{"U":"(rd x 1)","P":"(rd x 2, 5)","L":"x","B":"(bpush bnew (rd x 0))"}[t] for t in st]; cnt=r.choice(["5","1","0","(len' x)","len9 x","3"]) ; cnt="(len' x)" if "len" in cnt else cnt; a.insert(j,cnt); e="f "+" ".join(a)
     b=e if res=="U" else f"let (p, q) := {e}; p * 7 + q"
-    return d+f"def m (x : List UInt8) : List UInt8 := let r := ({b}); put (put (put [] r) (r >>> 8)) (r >>> 60)\n",form,j
+    return top+d+f"def m (x : List UInt8) : List UInt8 := let r := ({b}); put (put (put [] r) (r >>> 8)) (r >>> 60)\n",form,j
 INS=[[],[1,2,3],[7,0,9,4,4],[255,3,200,1,1,1,1,9]]
 def job(z):
     C,D,seed,k=z; P=[prog(random.Random(f"{seed}/{i}")) for i in range(k,k+B)]; F=f"{D}/{k}"; open(F+".ins","w").write("\n".join(" ".join(map(str,i)) for i in INS)+"\n")

@@ -25,7 +25,7 @@ Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): wh
 4 (one scrutinee) or 5 (two), `(`/`)` inside it open and close cells, a `,` at cell 4 emits `; let μ' :=` (`t65`: μ' is
 `$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed; `t91`: the end of the nested test of `p , q`, `t90`: the numeral 1); `t62` is its part of the `t12` check
 (`DsSpec.add2`; `t63`: the key of a pair of literals; `t67`: a `,` follows the arm's first token).
-`t10` = `t80` after `t54` after `t58` after `t50` (frame, operator forms `t97`, then `t128`: definition forms, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
+`t10` = `t80` after `t54` after `t58` after `t50` (frame, operator forms `t97`, then `t128`: definition forms, counter, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
 `| n + 1, … => …` comes first gets its two clauses exchanged.  `a` = 1 after a `→` until the next `|` (that `|` starts
 the first clause of a loop); `t56` finds the next `|` or `def`; `t55`: no loop has its step clause first (the tokens
 pass unchanged, no allocation).  `t54`: the wildcards of a fuel clause (`DsSpec.wild`).  Between a clause's `|`

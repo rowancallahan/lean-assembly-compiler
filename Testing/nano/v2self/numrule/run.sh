@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # numrule/run.sh OUTDIR [SEED] [N] : the number rule (Nano/Parser/NumSpec.lean) against REAL Lean.  UNPROVEN test glue.
 # 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt;
-#    grid.py: a block as the value of a let, every combination of scrutinee, form, place and later use (new syntax: a new row there); blk.py: random blocks in lets.
+#    grid.py: a block as the value of a let, every combination of scrutinee, form, place and later use (new syntax: a new row there); blk.py: random blocks in lets;
+#    ../counter/ctr_fuzz.py: loops written as a `match` on the counter (Testing/notes/COUNTER.md), verdicts and values.
 # 2. Self-tests: the rule with a planted mistake must give wrong accepts: `event` (rule 5: a block may stand anywhere) in the dense mode,
 #    `open` (`openP` off) in grid.py,
+#    `occ` (the counter's name may stand in an arm, Nano/Lexer/CtrSpec.lean) in ctr_fuzz.py,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -17,9 +19,9 @@ pkg() { # pkg NAME SRC : a lake package that builds check.lean on the modules in
   printf 'name = "%s"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "%s"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n[[lean_exe]]\nname = "check"\nsrcDir = "%s"\nroot = "check"\n' "$1" "$2" "$H" > "$O/$1/lakefile.toml"
   ( cd "$O/$1" && lake build check > build.log 2>&1 ) || { tail -20 "$O/$1/build.log"; exit 1; }
 }
-plant() { # plant NAME OLD NEW : a copy of the modules with one changed line of the rule
+plant() { # plant NAME OLD NEW [FILE] : a copy of the modules with one changed line of the rule (or of FILE)
   mkdir -p "$O/src_$1"; cp -r Nano Spec "$O/src_$1/"
-  python3 - "$O/src_$1/Nano/Parser/NumSpec.lean" "$2" "$3" <<'PY'
+  python3 - "$O/src_$1/${4:-Nano/Parser/NumSpec.lean}" "$2" "$3" <<'PY'
 import sys
 p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; open(p, 'w').write(s.replace(a, b))
 PY
@@ -53,6 +55,7 @@ run "attacks of STRICT-GAPS" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d6" "$
 echo "$(grep -c '^nano .*Lean ' "$O/run.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/run.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/run.out" || true
 run "typed lets and blocks, every combination" python3 "$H/grid.py" "$O/rule/$C" "$O/grid"; cat "$O/run.out"
 run "random blocks in lets" python3 "$H/blk.py" "$O/rule/$C" "$O/blk" "$SEED" "$N"; head -40 "$O/run.out"
+run "loops, a match on the counter" python3 "$H/../counter/ctr_fuzz.py" "$O/rule/$C" "$O/ctr" "$SEED" "$N"; head -40 "$O/run.out"
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
 selftest() { # selftest NAME MODE
@@ -64,6 +67,9 @@ plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; self
 plant open '!isId d.body || p.all' 'true || p.all'
 if EVERY=11 python3 "$H/grid.py" "$O/open/$C" "$O/p_open" > "$O/p_open.out" 2>&1; then echo "FAIL: grid.py does not find the planted mistake \`open\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped for another reason"; tail -5 "$O/p_open.out"; F=1; }; echo "== planted mistake \`open\`: $(head -1 "$O/p_open.out")"
+plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
+if python3 "$H/../counter/ctr_fuzz.py" "$O/occ/$C" "$O/p_occ" "$SEED" 1000 > "$O/p_occ.out" 2>&1; then echo "FAIL: ctr_fuzz.py does not find the planted mistake \`occ\`"; F=1; fi
+grep -q "wrong accepts [1-9]" "$O/p_occ.out" || { echo "FAIL: ctr_fuzz.py stopped for another reason"; tail -5 "$O/p_occ.out"; F=1; }; echo "== planted mistake \`occ\`: $(head -1 "$O/p_occ.out")"
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'

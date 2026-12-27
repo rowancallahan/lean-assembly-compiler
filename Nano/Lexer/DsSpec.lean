@@ -23,6 +23,7 @@ STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the ear
 2. `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
 3. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in
    patterns are checked;
+   `ctrDs` (`CtrSpec.go`, Nano/Lexer/CtrSpec.lean): a def that is a `match` on its own `Nat` parameter becomes a fuel loop;
 4. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
 5. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
    `ds0`: the match desugaring, or-patterns and two scrutinees included (4 and 5: `dsQ`; 1 to 5: `dsM`);
