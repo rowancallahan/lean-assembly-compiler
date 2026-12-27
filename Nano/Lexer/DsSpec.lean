@@ -23,6 +23,7 @@ STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the ear
 2. `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
 3. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in
    patterns are checked;
+   `ctrDs` (`CtrSpec.go`, Nano/Lexer/CtrSpec.lean): a def that is a `match` on its own `Nat` parameter becomes a fuel loop;
 4. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
 5. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
    `ds0`: the match desugaring, or-patterns and two scrutinees included (4 and 5: `dsQ`; 1 to 5: `dsM`);
@@ -35,6 +36,7 @@ import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
 import Nano.Lexer.FunSpec
+import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
 import Nano.Lexer.AscSpec
 namespace DsSpec
@@ -497,9 +499,15 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
 def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
 
-/-- the scope frame (`frame`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
+/-- **the counter stage** (`CtrSpec.go`): `def f (n : Nat) … := match n with | 0 => … | k + 1 => …` becomes a fuel loop.  A text without `match` is
+unchanged; fewer than 2^24 words out -/
+def ctrDs (ts : List UInt64) : Option (List UInt64) :=
+  if noMatch (ts.length + 1) ts then some ts
+  else (CtrSpec.go (ts.length + 1) ts).bind fun o => if o.length < 2 ^ 24 then some o else none
+
+/-- the scope frame (`frame`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (OpSpec.ops a).bind fun p => (FunSpec.fnDs p).bind dsQ
+  (frame (ts.length + 1) ts 0 []).bind fun a => (OpSpec.ops a).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/

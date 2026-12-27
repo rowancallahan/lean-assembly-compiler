@@ -12,12 +12,14 @@
 | `NlSound.lean` | `s10_sound`: `s10 x = t`, `t ≠ []`, `x.length < 2^31` ⇒ `LexesN x t`; `s10_len`; `lexS_sound` (the computed `lexS`) |
 | `ParTokWF.lean` | `TokWF ts` (= `∃ toks, TokL ts toks`): token-buffer well-formedness, hypothesis of `ParInv.ParserSound`; `tokens_of` |
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`, `lexesN_tokWF` (the same for `LexesN`). `TokLM` = a token buffer that may still hold the lexer's scope markers and pipeline tokens (52, 53), operator tokens (54, 55), condition tokens (60-66) and `fun` tokens (71-73); it is not yet `TokWF` |
-| `DsSpec.lean` | `DsSpec.ds` = `dsF` then `holes`; `dsF` = `dsM` (scope frame, `OpSpec.ops`, `FunSpec.fnDs`, `PipeSpec.pipe`, `cmpDs`, `ds0`), `dsS`, `dsW` (Testing/notes/FE_FUEL.md); `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`); the stage order is in its header |
+| `DsSpec.lean` | `DsSpec.ds` = `dsF` then `holes`; `dsF` = `dsM` (scope frame, `OpSpec.ops`, `FunSpec.fnDs`, `ctrDs` = `CtrSpec.go`, `PipeSpec.pipe`, `cmpDs`, `ds0`), `dsS`, `dsW` (Testing/notes/FE_FUEL.md); `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`); the stage order is in its header |
 | `TokSplit.lean` | `splitTok`, `identTok`, `MATCH`, `WITH`: the first token of a token-word list (shared by `DsSpec` and `PipeSpec`) |
 | `OpSpec.lean` | `OpSpec.ops`: the prefix operators `~~~ E`, `- E` rewritten to `( E ^^^ M )`, `( E * M )`, M = 2^64-1, and the names `UInt64.add A B` (one table row per operator, `methods`) to `( A + B )`, and `max P Q`, `min P Q` (P, Q one token) to an `if`, on token words (trusted, part of `ds`; Testing/notes/FE_UNARY.md) |
 | `OpSound.lean` | `t99_sound` (a name's operator), `t101_sound`, `t102_eq` (`max`, `min`), `t95_sound` (the pass's loop against `OpSpec.go`), `t97_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
 | `FunSpec.lean` | `FunSpec.fnDs`: defs written with `fun` / `λ` or with equations rewritten to named parameters, on token words, and the check of the names in patterns (trusted, part of `ds`; Testing/notes/FE_FUN.md) |
 | `FunSound.lean` | `t127_sound`: `t.length < 2^24`, `t127 t ≠ []` ⇒ `fnDs t = some (t127 t)` (`t123_sound` the scan, `t126_sound` the rewrite loop) |
+| `CtrSpec.lean` | `CtrSpec.go`: a def whose body is a `match` on its own `Nat` parameter rewritten to a fuel loop, on token words (trusted, part of `ds`; Testing/notes/COUNTER.md) |
+| `CtrSound.lean` | `t152_sound`: `t.length < 2^24`, `t152 t ≠ []` ⇒ `ctrDs t = some (t152 t)` (`t140_sound` the scanner, `t144_sound` the header, `t146_sound` one def, `t151_sound` the walk) |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
 | `AscSpec.lean` | `AscSpec.dsA`: `let x : UInt64 := E; B` rewritten to `let x := @ (E); B` after the def `def @ (a : UInt64) : UInt64 := a` on token words (trusted, the step of `ds` before `NameSpec.keep`; Testing/notes/STRICT_GAPS.md section 4) |
 | `AscSound.lean` | `t135_sound` (the loop against `AscSpec.asc`), `t137_sound`: `t.length < 2^24`, `t137 t ≠ []` ⇒ `dsA t = some (t137 t)` |
@@ -50,8 +52,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; first stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| free | t105–t111 | 56–59, 67–70 |
-| next free | t138– | 74–89 (90–99: lexer-internal kinds) |
+| counter match (`t152`; `CtrSpec`) | t140–t153 | – |
+| free | t138, t139, t105–t111 | 56–59, 67–70 |
+| next free | t154– | 74–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

@@ -5,17 +5,21 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex327 : lexAll (x327.length + 1) x327 = some w327 := by decide +kernel
-theorem tok327 : tokens w327 = some S327 := by decide +kernel
-theorem nl327 : x327.getLast? = some 10 := by decide +kernel
-theorem chk327 : chkDef (pDef F D327 T327) di327 d327 T328 = true := by decide +kernel
-theorem lex328 : lexAll (x328.length + 1) x328 = some w328 := by decide +kernel
-theorem tok328 : tokens w328 = some S328 := by decide +kernel
-theorem nl328 : x328.getLast? = some 10 := by decide +kernel
-theorem chk328 : chkDef (pDef F D328 T328) di328 d328 T329 = true := by decide +kernel
-theorem lex329 : lexAll (x329.length + 1) x329 = some w329 := by decide +kernel
-theorem tok329 : tokens w329 = some S329 := by decide +kernel
-theorem nl329 : x329.getLast? = some 10 := by decide +kernel
-theorem chk329 : chkDef (pDef F D329 T329) di329 d329 T330 = true := by decide +kernel
+theorem lex336 : lexAll (x336.length + 1) x336 = some w336 := by decide +kernel
+theorem tok336 : tokens w336 = some S336 := by decide +kernel
+theorem nl336 : x336.getLast? = some 10 := by decide +kernel
+theorem chk336 : chkDef (pDef F D336 T336) di336 d336 T337 = true := by decide +kernel
+theorem lex337 : lexAll (x337.length + 1) x337 = some w337 := by decide +kernel
+theorem tok337 : tokens w337 = some S337 := by decide +kernel
+theorem nl337 : x337.getLast? = some 10 := by decide +kernel
+theorem chk337 : chkDef (pDef F D337 T337) di337 d337 T338 = true := by decide +kernel
+theorem lex338 : lexAll (x338.length + 1) x338 = some w338 := by decide +kernel
+theorem tok338 : tokens w338 = some S338 := by decide +kernel
+theorem nl338 : x338.getLast? = some 10 := by decide +kernel
+theorem chk338 : chkDef (pDef F D338 T338) di338 d338 T339 = true := by decide +kernel
+theorem lex339 : lexAll (x339.length + 1) x339 = some w339 := by decide +kernel
+theorem tok339 : tokens w339 = some S339 := by decide +kernel
+theorem nl339 : x339.getLast? = some 10 := by decide +kernel
+theorem chk339 : chkDef (pDef F D339 T339) di339 d339 T340 = true := by decide +kernel
 
 end SrcGen

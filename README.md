@@ -110,13 +110,11 @@ nano refuses some valid Lean programs where it can't be sure whether Lean reads 
 | `let s := if a == b then 0 else 1; b + s` | `let s : UInt64 := if a == b then 0 else 1; b + s` |
 | `let k := 5; a + k` | `let k : UInt64 := 5; a + k` |
 | `let u := (match a with \| 0 => b \| _ => 7); u + 1` | `let u : UInt64 := (match a with \| 0 => b \| _ => 7); u + 1` |
+| `let v : UInt64 := match b + 1 with \| 1 => b \| _ => a; v` | `let s : UInt64 := b + 1; let v : UInt64 := match s with \| 1 => b \| _ => a; v` |
 
-If the `match` is on an expression with a plain number in it, give that expression its own typed `let` first:
-
-    let s : UInt64 := b + 1
-    let v : UInt64 := match s with | 1 => b | _ => a
-
-Without it, Lean itself rejects a later `1 < v` ("typeclass instance problem is stuck"); nano accepts it, which is a known gap.
+The last line: a `match` on an operator with a plain number in it (`b + 1`) needs its own typed `let`, even though `v` has a type.
+Without it, nano refuses the program. Lean does too if `v` is compared later, as in `1 < v`: it does the `match` only after the `1` in `b + 1` has its type,
+and when it reaches `1 < v`, the value of `v` is still open ("typeclass instance problem is stuck").
 
 ## Build and check
 

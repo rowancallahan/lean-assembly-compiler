@@ -1,6 +1,6 @@
 /- Nano/Parser/NumSound: the code of the number rule is sound: `C.k10` (Nano/Parser/NumC.lean) accepts a body only if `NumSpec.ty` does.
 One invariant: running the machine on a node is computing `ty` and handing the type to the top task (`ty_ok`). -/
-import Nano.Parser.NumBase
+import Nano.Parser.NumOpen
 set_option linter.unusedSectionVars false
 namespace NumP
 open C ParSpec OwnP NumSpec
@@ -899,7 +899,7 @@ theorem len_le_ser : ∀ p : List DefA, p.length ≤ (p.flatMap DefA.ser).length
   | df :: p => by have := len_le_ser p; simp [DefA.ser] at this ⊢; omega
 
 theorem u11_ok (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hlen : (serialize p).length < 2 ^ 64) :
-    (u11 (serialize p)).1 = 1 → numOkP p = true := by
+    (u11 (serialize p)).1 = 1 → p.all (numOkD (p.map (·.kind))) = true ∧ (serialize p).length < 2 ^ 23 := by
   unfold u11
   rw [ite_eq_left (by show (bget (2 :: p.flatMap DefA.ser) 0 == 2) = true; rfl)]
   by_cases hs : bsize (serialize p) < 8388608
@@ -931,9 +931,62 @@ theorem u11_ok (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hlen : (seri
     · simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_none (Nat.le_of_not_lt h), Option.map_none, Option.getD_none]
       rfl
   intro h
-  unfold numOkP
+  refine ⟨?_, hxl⟩
   rw [List.all_eq_true]
   exact k12_ok hxl K 16777216 p 1 bnew bnew hx1 hdb (by omega) (by simp [bnew]) (by simp [bnew]) h
+
+/-- `u126`: every node of every def is `openN` -/
+theorem u126_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List DefA) (i : Nat),
+    x.drop i = q.flatMap DefA.ser → (∀ df ∈ q, Templates.DB df) → u126 n x (u i) = 1 →
+    (q.all fun d => (nodes (2 ^ 24) d.body).all (openN (2 ^ 24))) = true
+  | 0, _, _, _, _, h => absurd h (show (0 : UInt64) ≠ 1 by decide)
+  | n + 1, [], _, _, _, _ => rfl
+  | n + 1, df :: q, i, hx, hdb, h => by
+    have n01 : (0 : UInt64) ≠ 1 := by decide
+    obtain ⟨hx1, hx2⟩ := drop_defs hx
+    obtain ⟨hcl, hlt, -, -, hx6, -, e6, e1⟩ := def_rd hx1 hxl
+    obtain ⟨-, -, -, -, -, hnb⟩ := hdb df (by simp)
+    have hl := ser_def_len df
+    rw [u126, ite_eq_left hlt, e6] at h
+    by_cases g : (u125 16777216 x (u (i + 6)) 1 == 1) = true
+    case neg => rw [ite_eq_right g] at h; exact absurd h n01
+    rw [ite_eq_left g] at h
+    dsimp only at h
+    have hb := u125_ok hxl (2 ^ 24) 16777216 [(df.body, 2 ^ 24)] _ (i + 6) (by simpa [serL] using hx6)
+      (by intro p hp; simp only [List.mem_singleton] at hp; subst hp; exact ⟨hnb, by simp only; omega⟩) (by omega)
+      (by rw [show u [(df.body, 2 ^ 24)].length = 1 from rfl]; simpa using g)
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hb
+    rcases u15_ok (by omega) hx6 hnb with h15 | ⟨h15, _⟩
+    · rw [h15, ite_eq_left (by decide)] at h; exact absurd h n01
+    rw [h15] at h
+    by_cases hq : (u (i + 6 + df.body.ser.length) == 0) = true
+    · rw [ite_eq_left hq] at h; exact absurd h n01
+    rw [ite_eq_right hq, e1] at h
+    rw [List.all_cons, hb, u126_ok hxl n q _ hx2 (fun d hd => hdb d (by simp [hd])) h]; rfl
+
+/-- `u127`: no let with a written type has an open value -/
+theorem u127_ok (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hxl : (serialize p).length < 2 ^ 23)
+    (h : u127 (serialize p) = 1) : openP (2 ^ 24) p = true := by
+  cases p with
+  | nil => rfl
+  | cons d q =>
+    simp only [openP]
+    by_cases hid : isId d.body = true
+    case neg => simp [hid]
+    have hx : (serialize (d :: q)).drop 1 = (d :: q).flatMap DefA.ser := by simp [serialize]
+    have hx1 := drop_defs hx
+    obtain ⟨-, -, -, -, hx6, -, -, -⟩ := def_rd hx1.1 hxl
+    have hb : d.body = .loc 0 1 := by revert hid; unfold isId; split <;> simp_all
+    rw [hb] at hx6
+    have a7 : bget (serialize (d :: q)) 7 = 2 := by
+      have := rdh hx6 (by omega) (k := 0) (by simp [hdr]); simp [hdr] at this; exact this
+    have a8 : bget (serialize (d :: q)) 8 = 0 := by
+      have := rdh hx6 (by omega) (k := 1) (by simp [hdr]); simp [hdr] at this; exact this
+    have a9 : bget (serialize (d :: q)) 9 = 1 := by
+      have := rdh hx6 (by omega) (k := 2) (by simp [hdr]); simp [hdr] at this; exact this
+    unfold u127 at h
+    rw [a7, a8, a9, ite_eq_left (by decide), ite_eq_left (by decide), ite_eq_left (by decide)] at h
+    rw [u126_ok hxl 16777216 (d :: q) 1 hx hdb h, Bool.or_true]
 
 /-- **the number rule's code is sound**: if `C.u10` accepts the serialized program, every def's plain numbers mean what Lean's mean
 (`NumSpec.numOkP`), and `C.u10` returns its input unchanged -/
@@ -945,7 +998,12 @@ theorem u10_sound (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hlen : (s
   obtain ⟨ok, b⟩ := V
   iota_only at h ⊢
   by_cases h1 : (ok == 1) = true
-  · rw [ite_eq_left h1]; exact ⟨hk (by simpa using h1), rfl⟩
+  · rw [ite_eq_left h1] at h ⊢
+    obtain ⟨hty, hxl⟩ := hk (by simpa using h1)
+    by_cases h2 : (u127 (serialize p) == 1) = true
+    · rw [ite_eq_left h2]
+      exact ⟨by unfold numOkP; rw [hty, u127_ok p hdb hxl (by simpa using h2)]; rfl, rfl⟩
+    · rw [ite_eq_right h2] at h; exact absurd rfl h
   · rw [ite_eq_right h1] at h; exact absurd rfl h
 
 end NumP

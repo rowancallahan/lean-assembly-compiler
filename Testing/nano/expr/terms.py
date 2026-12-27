@@ -62,6 +62,10 @@ if os.path.exists(g):
     ns = {"__file__": g, "__name__": "asc_fuzz"}; argv, sys.argv = sys.argv, ["asc_fuzz", O, "1", "1"]
     exec(re.split(r"(?m)^def rewrite", open(g).read())[0], ns); sys.argv = argv; r = random.Random(SEED)
     for i in range(150): add("asc_fuzz", f"p{i}", ns["program"](r))
+g = f"{SRC}/Testing/nano/v2self/counter/ctr_fuzz.py"   # its generator
+if os.path.exists(g):
+    ns = {"__file__": g, "__name__": "ctr_fuzz"}; exec(re.split(r"(?m)^INS=", open(g).read())[0], ns)
+    for i in range(300): add("ctr_fuzz", f"p{i}", ns["prog"](random.Random(f"{SEED}/{i}"))[0])
 for feat in F.ALLF:
     r = random.Random(f"{SEED}/{feat}"); ps = [F.program(r, feat)[0] for _ in range(100 if FULL else NP)]
     for i, t in enumerate(ps): add("fuzz-feat", f"{feat}{i}", t)

@@ -25,7 +25,7 @@ Two scrutinees `match E , F with | p , q => …` (`DsSpec.pat2`, `armCode2`): wh
 4 (one scrutinee) or 5 (two), `(`/`)` inside it open and close cells, a `,` at cell 4 emits `; let μ' :=` (`t65`: μ' is
 `$$`); `t64` is an arm's patterns and code (cell 3: open, 2: closed; `t91`: the end of the nested test of `p , q`, `t90`: the numeral 1); `t62` is its part of the `t12` check
 (`DsSpec.add2`; `t63`: the key of a pair of literals; `t67`: a `,` follows the arm's first token).
-`t10` = `t80` after `t54` after `t58` after `t50` (frame, operator forms `t97`, then `t128`: definition forms, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
+`t10` = `t80` after `t54` after `t58` after `t50` (frame, operator forms `t97`, then `t128`: definition forms, counter, pipeline, conditions, match).  `t58` (`DsSpec.swap`): a fuel loop whose step clause
 `| n + 1, … => …` comes first gets its two clauses exchanged.  `a` = 1 after a `→` until the next `|` (that `|` starts
 the first clause of a loop); `t56` finds the next `|` or `def`; `t55`: no loop has its step clause first (the tokens
 pass unchanged, no allocation).  `t54`: the wildcards of a fuel clause (`DsSpec.wild`).  Between a clause's `|`
@@ -962,9 +962,158 @@ def t127 (t : Buf) : Buf :=
     let o := t126 16777216 t 0 0 0 0 bnew;
     if bsize o < 16777216 then o else bnew
 
+/-! The COUNTER stage (`t152`; specification `DsSpec.ctrDs`, `CtrSpec.go`): a def whose body is a `match` on its own `Nat` parameter becomes a fuel loop. -/
+
+-- `CtrSpec.upto`: the next token c outside parentheses (d open), the next `def` or the end (0: malformed)
+def t140 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, c, d => 0
+  | n + 1, t, i, c, d =>
+    if i < bsize t then
+      let j := t0 t i;
+      let k := bget t i;
+      if j == 0 then 0
+      else if k == 1 then i
+      else if (if k == c then d else 1) == 0 then i
+      else t140 n t j c (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d)
+    else i
+
+-- the end of the token at i (0: none)
+def t147 (t : Buf) (i : UInt64) : UInt64 := if i < bsize t then t0 t i else 0
+
+-- `CtrSpec.plus`: a name and `+` at i
+def t141 (t : Buf) (i : UInt64) : UInt64 :=
+  let j := t147 t i;
+  if j == 0 then 0 else if bget t i == 14 then (if bget t j == 10 then 1 else 0) else 0
+
+-- at p: `)`, then `(` or `:`
+def t153 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 7 then (if bget t (p + 1) == 6 then 1 else if bget t (p + 1) == 8 then 1 else 0) else 0
+
+-- `CtrSpec.tyT`: the `)` that ends the type at p (0: none)
+def t142 : Nat → Buf → UInt64 → UInt64
+  | 0, t, p => 0
+  | n + 1, t, p =>
+    if p < bsize t then
+      if t153 t p == 1 then p
+      else if t112 (bget t p) == 1 then t142 n t (p + 1) else 0
+    else 0
+
+-- the words [i, j) are the words [x, y)
+def t150 (t : Buf) (i j x y : UInt64) : UInt64 := if j - i == y - x then t17 16777216 t i j x else 0
+
+-- `CtrSpec.occ`: the name [x, y) occurs in [i, e) before the next `def` (1; also if malformed)
+def t143 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i, e => 1
+  | n + 1, t, x, y, i, e =>
+    if i < e then
+      let j := t0 t i;
+      if j == 0 then 1 else if bget t i == 1 then 0 else if t150 t i j x y == 1 then 1 else t143 n t x y j e
+    else 0
+
+-- the clause with pattern at p and body [b, e) may be used: the pattern is `n + …`, or `n` (at [x, y)) does not occur in the body
+def t145 (t : Buf) (x y p b e : UInt64) : UInt64 :=
+  if (if t17 16777216 t x y p == 1 then bget t (p + (y - x)) else 0) == 10 then 1
+  else if t143 16777216 t x y b e == 0 then 1 else 0
+
+-- `CtrSpec.hdr`: q = 0: the types with arrows; else the names with commas, the name [x, y) replaced by the words [p, q)
+def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, g, z, p, q, x, y, o => bnew
+  | n + 1, t, i, g, z, p, q, x, y, o =>
+    if i < bsize t then
+      let j := t0 t i;
+      let k := bget t i;
+      if j == 0 then bnew
+      else if g == 0 then
+        if k == 6 then (if bget t j == 14 then t144 n t j 1 z p q x y o else bnew)
+        else if k == 8 then
+          let s := t113 16777216 t j;
+          if bget t s == 9 then (if q == 0 then t6 16777216 t j s o else o) else bnew
+        else bnew
+      else if k == 14 then
+        if q == 0 then
+          let u := t116 16777216 t j;
+          if u == 0 then bnew
+          else
+            let v := t142 16777216 t u;
+            if v == 0 then bnew else t144 n t j 1 0 p q x y (bpush (t6 16777216 t u v o) 17)
+        else
+          let o1 := if z == 1 then o else bpush o 15;
+          if t150 t i j x y == 1 then t144 n t j 1 0 p q x y (t6 16777216 t p q o1)
+          else t144 n t j 1 0 p q x y (t6 16777216 t i j o1)
+      else if k == 8 then
+        let v := t142 16777216 t j;
+        if v == 0 then bnew else t144 n t (v + 1) 0 z p q x y o
+      else bnew
+    else bnew
+
+-- `CtrSpec.form`: r: the header, [x, y): the counter, the patterns [p, e) and [u + 1, v), the bodies [e + 1, u) and from v + 1 on.  (0, _): rejected
+def t149 (t : Buf) (r x y p e u v : UInt64) (o : Buf) : UInt64 × Buf :=
+  if (if bget t x == 14 then t4 t x y else 1) == 1 then (0, o)
+  else if t145 t x y p (e + 1) u == 0 then (0, o)
+  else if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then (0, o)
+  else
+    let o := t144 16777216 t r 0 1 0 0 x y (bpush o 8);
+    if bsize o == 0 then (0, o) else
+    let o := t144 16777216 t r 0 1 p e x y (bpush o 18);
+    if bsize o == 0 then (0, o) else
+    let o := t144 16777216 t r 0 1 (u + 1) v x y (bpush (t6 16777216 t (e + 1) u (bpush o 19)) 18);
+    if bsize o == 0 then (0, o) else (v + 1, bpush o 19)
+
+-- the clauses from p on (after the first `|`): (0, _) rejected, (1, o) not this form, else the def is written and its rest starts there
+def t148 (t : Buf) (r x y p : UInt64) (o : Buf) : UInt64 × Buf :=
+  let e := t140 16777216 t p 19 0;
+  if e == 0 then (0, o)
+  else if bget t e == 19 then
+    let u := t140 16777216 t (e + 1) 18 0;
+    if u == 0 then (0, o)
+    else if bget t u == 18 then
+      let v := t140 16777216 t (u + 1) 19 0;
+      if v == 0 then (0, o)
+      else if (if bget t v == 19 then (if t141 t p == 1 then 1 else t141 t (u + 1)) else 0) == 1 then t149 t r x y p e u v o
+      else (1, o)
+    else (1, o)
+  else (1, o)
+
+-- the def whose header starts at r (after its name): `CtrSpec.parts`, then `form`
+def t146 (t : Buf) (r : UInt64) (o : Buf) : UInt64 × Buf :=
+  let e := t140 16777216 t r 9 0;
+  if e == 0 then (0, o)
+  else if bget t e == 9 then
+    let x := t147 t (e + 1);
+    if x == 0 then (0, o)
+    else if t2 t (e + 1) x == 1 then
+      let y := t147 t x;
+      let w := t147 t y;
+      if y == 0 then (0, o)
+      else if w == 0 then (0, o)
+      else if (if t3 t y w == 1 then bget t w else 0) == 18 then t148 t r x y (w + 1) o
+      else (1, o)
+    else (1, o)
+  else (1, o)
+
+-- `CtrSpec.go`
+def t151 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    if bsize o < 16777216 then
+      if i < bsize t then
+        let j := t0 t i;
+        if j == 0 then bnew
+        else if bget t i == 1 then
+          let r := t147 t j;
+          if r == 0 then bnew
+          else
+            let (b, o1) := t146 t r (t6 16777216 t i r o);
+            if b == 0 then bnew else t151 n t (if b == 1 then r else b) o1
+        else t151 n t j (t6 16777216 t i j o)
+      else o
+    else bnew
+
+def t152 (t : Buf) : Buf := if t11 16777216 t 0 == 1 then t else t151 16777216 t 0 bnew
+
 -- the stages between the scope frame and the fuel loops (`DsSpec.dsQ` after `FunSpec.fnDs`): the definition forms `t127`,
--- the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
-def t128 (t : Buf) : Buf := t20 (t41 (t30 (t127 t)))
+-- the counter stage `t152`, the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
+def t128 (t : Buf) : Buf := t20 (t41 (t30 (t152 (t127 t))))
 
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
