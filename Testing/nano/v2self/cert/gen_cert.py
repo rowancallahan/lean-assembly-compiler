@@ -63,7 +63,8 @@ theorem all_parts {{α : Type}} {{l : List α}} {{f : α → Bool}}
   {pf}
 
 /-- **C's numerals mean what Lean's mean** (NumSpec, on its AST) -/
-theorem num_ok : NumSpec.numOkP PC.all = true := all_parts {" ".join(f"num_{k}" for k in range(m))}
+theorem num_ok : NumSpec.numOkP PC.all = true := by
+  rw [NumSpec.numOkP, all_parts {" ".join(f"num_{k}" for k in range(m))}]; decide +kernel
 
 end {NS}
 """)

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # numrule/run.sh OUTDIR [SEED] [N] : the number rule (Nano/Parser/NumSpec.lean) against REAL Lean.  UNPROVEN test glue.
-# 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt.
+# 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt;
+#    grid.py: a block as the value of a let, every combination of scrutinee, form, place and later use (new syntax: a new row there); blk.py: random blocks in lets.
 # 2. Self-tests: the rule with a planted mistake must give wrong accepts: `event` (rule 5: a block may stand anywhere) in the dense mode,
+#    `open` (`openP` off) in grid.py,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -49,6 +51,8 @@ open(sys.argv[2], "w").write("\n====\n".join(P % x for x in b))
 PY
 run "attacks of STRICT-GAPS" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d6" "$O/sg.txt"
 echo "$(grep -c '^nano .*Lean ' "$O/run.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/run.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/run.out" || true
+run "typed lets and blocks, every combination" python3 "$H/grid.py" "$O/rule/$C" "$O/grid"; cat "$O/run.out"
+run "random blocks in lets" python3 "$H/blk.py" "$O/rule/$C" "$O/blk" "$SEED" "$N"; head -40 "$O/run.out"
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
 selftest() { # selftest NAME MODE
@@ -57,6 +61,9 @@ selftest() { # selftest NAME MODE
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
 plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
+plant open '!isId d.body || p.all' 'true || p.all'
+if EVERY=11 python3 "$H/grid.py" "$O/open/$C" "$O/p_open" > "$O/p_open.out" 2>&1; then echo "FAIL: grid.py does not find the planted mistake \`open\`"; F=1; fi
+grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped for another reason"; tail -5 "$O/p_open.out"; F=1; }; echo "== planted mistake \`open\`: $(head -1 "$O/p_open.out")"
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'

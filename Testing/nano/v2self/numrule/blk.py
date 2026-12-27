@@ -3,7 +3,7 @@
 that need or fix a type (shifts, `<`, plain numbers, telltales).  Accepted => Lean accepts, same outputs."""
 import os,random,re,subprocess,sys
 from multiprocessing import Pool
-PRE=open(os.path.dirname(os.path.abspath(__file__))+"/../../../../../Nano/Main/Prelude.lean").read()+"\n"; B=250
+PRE=open(os.path.dirname(os.path.abspath(__file__))+"/../../../../Nano/Main/Prelude.lean").read()+"\n"; B=250
 HELP="def h (c : UInt64) : UInt64 := c * 3 + 1\ndef hp (c d : UInt64) : UInt64 × UInt64 := (d - c, c)\n"
 MAIN="\ndef w8 : Nat → List UInt8 → List UInt8 → UInt64 → List UInt8\n  | 0, x, o, v => o\n  | n + 1, x, o, v => w8 n x (put o v) (v >>> 8)\ndef m (x : List UInt8) : List UInt8 := w8 8 x [] (g (rd x 0) (rd x 1 <<< 57))\n"
 class G:
@@ -66,3 +66,4 @@ with Pool(int(os.environ.get("JOBS","4"))) as p: o=p.map(job,[(C,D,seed,k) for k
 res=[x for a,_ in o for x in a]; bad=[x for _,b in o for x in b]
 print(f"{len(res)} programs; Lean accepts {sum(not r for _,r in res)}; the rule accepts {sum(k for k,_ in res)}; wrong accepts {sum(b[0][0]=='L' for b in bad)}, wrong values {sum(b[0][0]=='W' for b in bad)}")
 for b in sorted(bad,key=lambda b:len(b[1]))[:int(os.environ.get("SHOW","10"))]: print(b[0]); print(b[1])
+sys.exit(1 if bad else 0)

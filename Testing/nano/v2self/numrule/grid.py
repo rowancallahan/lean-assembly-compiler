@@ -21,7 +21,8 @@ NAT = os.environ.get("NAT") == "1"   # NAT=1: all of `g` over Nat, for a CHECK t
 if NAT: S = {k: s for k, s in S.items() if "&" not in s and ">>>" not in s}; U = {k: u for k, u in U.items() if ">>>" not in u}
 H = "def h (a : UInt64) : UInt64 := a * 3 + 1\n"; K = 1000
 if NAT: H = H.replace("UInt64", "Nat")
-IT = [(s, m, p, u) for s in S for m in M for p in P for u in U]
+EVERY = int(os.environ.get("EVERY", "1"))   # every k-th program only
+IT = [(s, m, p, u) for s in S for m in M for p in P for u in U][::EVERY]
 def text(i, g): s, m, p, u = IT[i]; t = f"def {g} (a b : UInt64) : UInt64 := " + P[p].format(m=M[m].format(s=S[s]), m1=M[m].format(s="s"), s=S[s], u=U[u]) + "\n"; return t.replace("UInt64", "Nat") if NAT else t
 def job(z):
     C, D, k = z; I = range(k, min(k + K, len(IT))); f = f"{D}/{k}"; open(f + ".lean", "w").write(H + "".join(text(i, f"g{i}") for i in I))
@@ -39,5 +40,5 @@ if __name__ == "__main__":
     for k, n in enumerate(("scrutinee", "form", "place", "use")):
         if W: print(" wrong by", n, dict(collections.Counter(IT[i][k] for i in W)))
     for i in W[:5]: print(text(i, "g"), end="")
-    assert sum(v == "ok" for _, _, v in R) > 10000, "the test lost its programs"
+    assert sum(v == "ok" for _, _, v in R) > 10000 // EVERY, "the test lost its programs"
     sys.exit(1 if W else 0)

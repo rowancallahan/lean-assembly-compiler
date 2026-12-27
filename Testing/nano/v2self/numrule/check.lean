@@ -22,7 +22,7 @@ def run (src : List UInt8) (rule : List DefA → Option (List (List Nat))) : Exc
   unless o.all (fun e => ddAllB e.2.2) do throw "dd"
   unless LaySpec.layOk src do throw "layout"
   pure o
-def new (p : List DefA) : Option (List (List Nat)) := p.mapM (NumSpec.natsD (p.map (·.kind)))
+def new (p : List DefA) : Option (List (List Nat)) := if !NumSpec.openP (2 ^ 24) p then none else p.mapM (NumSpec.natsD (p.map (·.kind)))
 /-- the rule's code (`C.u11`) says the same as the rule -/
 def codeOk (p : List DefA) : Bool :=
   let (ok, b) := C.u11 (serialize p)

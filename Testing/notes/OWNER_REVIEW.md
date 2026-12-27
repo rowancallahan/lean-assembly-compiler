@@ -27,10 +27,9 @@ What stands behind these rules today: tests only. The `terms` step compares nano
 functions (0 different), and fuzzing compares outputs. Programs of a shape nobody generated are not covered.
 
 ## 2. Known gaps
-* The 85 programs about plain numbers that nano accepted and Lean rejects are refused now. **One pattern is left** (found
-  2026-12-27, no wrong value known): a `let` with a written type whose value is directly a `match` on something with a plain
-  number in it, compared with `<` later:
-  `let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b`. Fix: next change of `NumSpec.lean`.
+* The 85 programs about plain numbers that nano accepted and Lean rejects are refused now. So is the pattern found on
+  2026-12-27 (no wrong value known): `let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b`. It adds
+  `openP` and four small functions, about 40 lines, to the trusted `NumSpec.lean`; please read them (`NUM_RULE.md`, rule 6).
 * **Accepted means covered.** The headline assumes `emitXs src = .ok o`. Until this batch the compiler accepted some programs
   without such a term. Now `emitXs_of_compile` proves there always is one (`ACCEPT.md`). The comments in `Main/Joint.lean`
   that call the assumption "the compiler accepts the source" were wrong before; they are yours to change.
