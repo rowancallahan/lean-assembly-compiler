@@ -298,3 +298,11 @@ Merged: `keep_round1_wave1` @ 4742ef34 (new number rule, typed `let`, smaller co
 The new number rule refuses more: of 284 structure programs accepted in step 4, it keeps 223 (79 %; the tests are dense in plain numbers on purpose). `let p := P.mk 5 7; …` and
 `let p : P := ⟨a, 2 + 3⟩` still work: the last number of an operator chain gets the `@`. Refused, although Lean accepts: `⟨a, (7)⟩`, `⟨a, if a < 3 then 5 else 7⟩`, and
 `let k := 5; let p := P.mk k a`. `@` around such a field would win some back; not done.
+
+**Then merged:** `keep_round1_batch_next3` @ a2e0c40e (a candidate, not gated when merged). No conflict; C's code and every generated file stay the same.
+
+* **Standing test:** step `structnative` of `main_checks.sh` (`Testing/nano/structnative/run.sh`, about 5 min). The scripts now exit 1 on every finding and when too few programs are accepted. `prove.py` stays by hand.
+* **`accept.py` on 6,176 structure programs and mutants:** the compiler accepts 1,065, `emitXs` accepts 1,065, the same ones.
+* **`prove.py`, 313 programs:** 66 accepted, 65 proved. The oracle refuses one (f185): it cannot show that `x <<< 7 = 0` and `0 = x <<< 7` choose the same branch. No wrong accept.
+* **Built here:** the 683 modules that need only this repository, no failure.
+* **Not built here:** everything that needs the Sail RISC-V, ARM or x86 models or con-leche: joint, bridge, rv, arm, x86, root, leanchecker, `Nano/Main/SelfC.lean`. Build `SelfC` first: I changed the arguments of its `ds_id` without a check.
