@@ -81,18 +81,16 @@ def g21 (o : Buf) : Buf :=
 def g22 (o : Buf) (d : UInt64) : Buf :=
   let h := bsize o;
   bpush (bpush (bpush (bpush o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
-/-- li d, v -/
+/-- li's pieces after the first: `slli d d 11; addi d d piece` for the 11-bit pieces of v below bit b, top first -/
+def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
+  | 0, o, d, v, b => o
+  | n + 1, o, d, v, b =>
+    if b == 0 then o else g73 n (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
+/-- li d, v: the value in 11-bit pieces, as many as it needs -/
 def g23 (o : Buf) (d v : UInt64) : Buf :=
-  if v < 2048 then bpush o (g10 d 0 v) else
-  let o1 := bpush o (g10 d 0 0);
-  let o2 := bpush (bpush o1 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 56) &&& g_255));
-  let o3 := bpush (bpush o2 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 48) &&& g_255));
-  let o4 := bpush (bpush o3 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 40) &&& g_255));
-  let o5 := bpush (bpush o4 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 32) &&& g_255));
-  let o6 := bpush (bpush o5 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 24) &&& g_255));
-  let o7 := bpush (bpush o6 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 16) &&& g_255));
-  let o8 := bpush (bpush o7 (g2 g_19 1 d d 8)) (g10 d d ((v >>> 8) &&& g_255));
-  bpush (bpush o8 (g2 g_19 1 d d 8)) (g10 d d (v &&& g_255))
+  let b := (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+    else if v < 36028797018963968 then 44 else 55);
+  g73 5 (bpush o (g10 d 0 (v >>> b))) d v b
 /-- the s0 offset of slot `s` -/
 def g24 (p s : UInt64) : UInt64 :=
   if s < p then ((p - 1 - s) <<< 3) + g_16 else g_0 - ((s - p + 1) <<< 3)
@@ -223,6 +221,43 @@ def g72 (x r o : Buf) (z : UInt64) : Buf :=
   let o2 := bpush o1 (g11 5 31 0);
   if z == 16 then bpush o2 (g10 31 31 8) else o2
 
+/-- the words that the operand at word i pushes if it is a leaf (constant, LOCAL inside the frame), else 0 -/
+def g74 (x r : Buf) (i : UInt64) : UInt64 :=
+  let c := bget x i;
+  if c == 1 then 1 else
+  if c == 2 then (if g43 r (bget x (i + 1)) (bget x (i + 2)) == 1 then 0 else bget x (i + 2)) else 0
+/-- skip the leaves at the front of the `c` operands at word i while they fit in `b` words: words left, cursor, operands left -/
+def g75 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 × (UInt64 × UInt64)
+  | 0, x, r, i, c, b => (b, (i, c))
+  | n + 1, x, r, i, c, b =>
+    if c == 0 then (b, (i, c)) else
+    let q := g74 x r i;
+    if q - 1 < b then g75 n x r (i + 1 + bget x i) (c - 1) (b - q) else (b, (i, c))
+/-- store the slots s … s+w−1 below offset d of the stack top -/
+def g76 : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, p, s, w, d, o => o
+  | n + 1, p, s, w, d, o =>
+    if w == 0 then o else g76 n p (s + 1) (w - 1) (d - 8) (bpush (bpush o (g11 5 8 (g24 p s))) (g12 5 31 (d - 8)))
+/-- store the leaves from word i on below offset d, down to offset 0 -/
+def g77 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, x, p, i, d, o => o
+  | n + 1, x, p, i, d, o =>
+    if d == 0 then o else
+    if bget x i == 1 then g77 n x p (i + 2) (d - 8) (bpush (g23 o 5 (bget x (i + 1))) (g12 5 31 (d - 8))) else
+    let w := bget x (i + 2);
+    g77 n x p (i + 3) (d - (w <<< 3)) (g76 256 p (bget x (i + 1)) w d o)
+/-- the `c` operands at the cursor, items from `n` on: the leaves at the front are pushed at once (one room check, at most 240
+words), the others are visited -/
+def g78 (x r o k : Buf) (n c : UInt64) : Buf × (Buf × Buf) :=
+  let i := bget r 0;
+  let p := bget r 1;
+  let (b, y) := g75 256 x r i c 240;
+  let (j, a) := y;
+  let d := (240 - b) <<< 3;
+  let h := bsize o;
+  let o1 := (if d == 0 then o else bpush (bpush (bpush o (g10 31 31 (g_0 - d))) (g4 7 31 30 8)) (g13 0 (h + 2) 1));
+  (g15 (g15 r 0 j) 6 (n + a), (g77 256 x p i d o1, g27 256 k n a))
+
 /-- A2' (signed compare): 1 when the IF at word i is `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63)) (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`,
 the fixed 16-word head of the idiom `if a + 2^63 < b + 2^63 then …` on two one-word locals; words past the AST read 0 -/
 def g57 (x : Buf) (i : UInt64) : UInt64 :=
@@ -287,17 +322,17 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if c == 6 then
     let q := bget x (i + 1);
     if q < 251 then
-    (g15 (g15 r 0 (i + 2)) 6 (n + q), (o, g27 256 k n q)) else (g16 r, (o, k)) else
+    g78 x (g15 r 0 (i + 2)) o k n q else (g16 r, (o, k)) else
   if c == 7 then
     let q := bget x (i + 2);
     if q < 251 then
-    (g15 (g15 r 0 (i + 3)) 6 (n + 1 + q), (o, g27 256 (g18 k n 7 (bget x (i + 1)) 0) (n + 1) q)) else (g16 r, (o, k)) else
+    g78 x (g15 r 0 (i + 3)) o (g18 k n 7 (bget x (i + 1)) 0) (n + 1) q else (g16 r, (o, k)) else
   if c == 8 then
     let p := bget x (i + 1);
     let q := g33 p;
     let e := g59 x i;
     let o1 := (if e == 1 then g22 o 30 else o);
-    (g15 (g15 r 0 (i + 2)) 6 (n + 1 + q), (o1, g27 256 (g18 k n 8 p e) (n + 1) q)) else
+    g78 x (g15 r 0 (i + 2)) o1 (g18 k n 8 p e) (n + 1) q else
   if c == 9 then
     if n == 1 then
     let h := bsize o;
@@ -370,7 +405,8 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let o4 := g29 512 p q 0 (bpush (bpush o3 (g11 14 8 8)) (g11 15 8 0));
   (g15 r3 8 0, (o4, (k, f1)))
 
-/-- a def header at the cursor: `DEF id npw nslots kind nres`, then the prologue -/
+/-- a def header at the cursor: `DEF id npw nslots kind nres`, then the prologue: t6 down by the locals, s0 and ra, one room check, ra and s0
+stored above the locals, s0 := their address -/
 def g38 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let i := bget r 0;
   let d := bget x (i + 1);
@@ -386,10 +422,9 @@ def g38 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if z4 == 0 then (g16 r, (o, (k, t))) else
   let r1 := g15 (g15 (g15 (g15 (g15 r 0 (i + 6)) 1 p) 7 s) 2 q) 6 2;
   let h := bsize o;
-  let o1 := g22 (g22 o 1) 8;
-  let h1 := bsize o1;
-  let o2 := bpush (bpush (bpush (bpush o1 (g10 8 31 0)) (g10 31 31 (g_0 - ((s - p) <<< 3)))) (g4 7 31 30 8))
-    (g13 0 (h1 + 3) 1);
+  let j := (s - p) <<< 3;
+  let o1 := bpush (bpush (bpush o (g10 31 31 (g_0 - (j + 16)))) (g4 7 31 30 8)) (g13 0 (h + 2) 1);
+  let o2 := bpush (bpush (bpush o1 (g12 1 31 (j + 8))) (g12 8 31 j)) (g10 8 31 j);
   (r1, (o2, (g18 (g18 k 0 12 0 0) 1 1 0 0, bpush t h)))
 
 /-- one step of the main loop: a def header (no pending items) or one work item -/

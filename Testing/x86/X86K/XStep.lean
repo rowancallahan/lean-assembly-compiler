@@ -36,7 +36,9 @@ theorem xok_ld {N i d n : Nat} {off : Int} (h : xok N i (.ld d n off)) :
   exact e102_both (by simpa using h)
 
 theorem xb_addi (z : Buf) (i d n : Nat) (imm : Int) :
-    xb z i (.addi d n imm) = if n.toUInt64 = 0 then C.e112 [] 199 0 (xReg d).toUInt64 (iu imm)
+    xb z i (.addi d n imm) = if iu imm = 0 then
+        (if n.toUInt64 = 0 then C.e106 [] 49 (xReg d).toUInt64 (xReg d).toUInt64 else C.e106 [] 137 (xReg n).toUInt64 (xReg d).toUInt64)
+      else if n.toUInt64 = 0 then C.e112 [] 199 0 (xReg d).toUInt64 (iu imm)
       else C.e107 [] 141 (xReg d).toUInt64 (xReg n).toUInt64 (iu imm) := by
   simp [xb, C.e141, jk, jA, jB, jC, xReg_toU]
 
@@ -76,11 +78,13 @@ theorem xok_sb {N i t n : Nat} {off : Int} (h : xok N i (.sb t n off)) :
   exact e102_both (by simpa using h)
 
 theorem xb_slli (z : Buf) (i d n sh : Nat) :
-    xb z i (.slli d n sh) = C.e113 (C.e106 [] 137 (xReg n).toUInt64 (xReg d).toUInt64) 4 (xReg d).toUInt64 sh.toUInt64 := by
+    xb z i (.slli d n sh) = C.e113 (if d.toUInt64 = n.toUInt64 then [] else C.e106 [] 137 (xReg n).toUInt64 (xReg d).toUInt64) 4 (xReg d).toUInt64
+      sh.toUInt64 := by
   simp [xb, C.e141, jk, jA, jB, jC, xReg_toU]
 
 theorem xb_srli (z : Buf) (i d n sh : Nat) :
-    xb z i (.srli d n sh) = C.e113 (C.e106 [] 137 (xReg n).toUInt64 (xReg d).toUInt64) 5 (xReg d).toUInt64 sh.toUInt64 := by
+    xb z i (.srli d n sh) = C.e113 (if d.toUInt64 = n.toUInt64 then [] else C.e106 [] 137 (xReg n).toUInt64 (xReg d).toUInt64) 5 (xReg d).toUInt64
+      sh.toUInt64 := by
   simp [xb, C.e141, jk, jA, jB, jC, xReg_toU]
 
 theorem xok_slli {N i d n sh : Nat} (h : xok N i (.slli d n sh)) : C.e102 d.toUInt64 = 1 ∧ C.e102 n.toUInt64 = 1 := by
@@ -174,6 +178,31 @@ theorem toU_eq0 {n : Nat} (h : n < 32) : n.toUInt64 = 0 ↔ n = 0 := by
   · intro e; have := congrArg UInt64.toNat e; simp at this; omega
   · intro e; subst e; rfl
 
+/-- the block of `addi rd, rs, imm` (a `mov`, `xor`, `mov imm32` or `lea`) writes rs + imm (x0 reads 0) -/
+theorem blk_addi (S : X86Sem M X W) {s : M.State} {z : Buf} {i rd rs : Nat} {imm : Int} (r1 : xReg rd < 16)
+    (r2 : ¬ rs.toUInt64 = 0 → xReg rs < 16) (hB : BlockAt M X s (bs (xb z i (.addi rd rs imm)))) :
+    GoesK M X W s (setRegX (M.observe s) (xb z i (.addi rd rs imm)).length (xReg rd)
+      ((if rs.toUInt64 = 0 then 0 else (M.observe s).register (xReg rs)) + sx (iu imm))) := by
+  rw [xb_addi] at hB ⊢
+  by_cases h0 : iu imm = 0
+  · have e : sx (iu imm) = 0 := by rw [h0]; decide
+    simp only [ite_eq_left h0] at hB ⊢
+    by_cases z0 : rs.toUInt64 = 0
+    · simp only [ite_eq_left z0] at hB ⊢
+      have g := S.alu1 s 49 (xReg rd) (xReg rd) r1 r1 (by decide) hB
+      rw [e]; simpa [opX] using g
+    · simp only [ite_eq_right z0] at hB ⊢
+      have g := S.movR s (xReg rs) (xReg rd) (r2 z0) r1 hB
+      rw [e]; simpa using g
+  · simp only [ite_eq_right h0] at hB ⊢
+    by_cases z0 : rs.toUInt64 = 0
+    · simp only [ite_eq_left z0] at hB ⊢
+      have g := S.movI s (xReg rd) (iu imm) r1 hB
+      simpa using g
+    · simp only [ite_eq_right z0] at hB ⊢
+      have g := S.lea s (xReg rd) (xReg rs) (iu imm) r1 (r2 z0) hB
+      simpa using g
+
 theorem step_addi (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {rd rs : Nat} {imm : Int} (A : At S K C I s0 s pc st (.addi rd rs imm))
     (hS : rd < 32 ∧ rs < 32 ∧ -2048 ≤ imm ∧ imm < 2048 ∧ 0 ≤ ((st.x rs).toNat : Int) + imm ∧
@@ -182,25 +211,14 @@ theorem step_addi (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hS
   obtain ⟨e1, e2⟩ := xok_addi A.ok
   have r1 := acc h1 e1
-  have hB := A.blk; rw [xb_addi] at hB
-  by_cases z : rs = 0
-  · subst z
-    have hx0 : st.x 0 = 0 := A.hR.x0
-    rw [ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)] at hB
-    have g := S.movI s (xReg rd) (iu imm) r1 hB
-    have hn : (xblk C pc).length = 7 := by rw [xblk_some A.hc, xb_addi, ite_eq_left (show (0 : Nat).toUInt64 = 0 from rfl)]; simp
-    rw [← hn, sx_iu imm (by omega) (by omega)] at g
-    have ev : UInt64.ofNat (CallProbe.ea (st.x 0) imm) = UInt64.ofInt imm := by
-      rw [hx0, ea_wrap 0 imm (by simpa [hx0] using h5) (by simpa [hx0] using h6)]; simp
-    rw [ev]
-    exact rel_set A.hl A.hR A.hpcl r1 h1 g
-  · have hz : ¬ rs.toUInt64 = 0 := fun e => z ((toU_eq0 h2).1 e)
-    have r2 := acc h2 (e2.resolve_left hz)
-    rw [ite_eq_right hz] at hB
-    have g := S.lea s (xReg rd) (xReg rs) (iu imm) r1 r2 hB
-    have hn : (xblk C pc).length = 8 := by rw [xblk_some A.hc, xb_addi, ite_eq_right hz]; simp
-    rw [← hn, A.reg r2 h2, sx_iu imm (by omega) (by omega), ← ea_wrap _ _ h5 h6] at g
-    exact rel_set A.hl A.hR A.hpcl r1 h1 g
+  have g := blk_addi S r1 (fun hz => acc h2 (e2.resolve_left hz)) A.blk
+  have hv : (if rs.toUInt64 = 0 then 0 else (M.observe s).register (xReg rs)) = st.x rs := by
+    split
+    · rename_i z; rw [(toU_eq0 h2).1 z]; exact A.hR.x0.symm
+    · rename_i z; exact A.reg (acc h2 (e2.resolve_left z)) h2
+  have hn : (xblk C pc).length = (xb (ztab C) pc (.addi rd rs imm)).length := by rw [xblk_some A.hc]
+  rw [← hn, hv, sx_iu imm (by omega) (by omega), ← ea_wrap _ _ h5 h6] at g
+  exact rel_set A.hl A.hR A.hpcl r1 h1 g
 
 theorem step_sd (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {r2 r1 : Nat} {off : Int} (A : At S K C I s0 s pc st (.sd r2 r1 off))
@@ -274,16 +292,28 @@ theorem step_sb (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.S
 
 theorem step_sh (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {rd rs sh x : Nat} {j : J} (A : At S K C I s0 s pc st j) (hx : x = 4 ∨ x = 5)
-    (hj : xb (ztab C) pc j = _root_.C.e113 (_root_.C.e106 [] 137 (xReg rs).toUInt64 (xReg rd).toUInt64) x.toUInt64 (xReg rd).toUInt64 sh.toUInt64)
+    (hj : xb (ztab C) pc j = _root_.C.e113 (if rd.toUInt64 = rs.toUInt64 then [] else _root_.C.e106 [] 137 (xReg rs).toUInt64 (xReg rd).toUInt64)
+      x.toUInt64 (xReg rd).toUInt64 sh.toUInt64)
     (e1 : _root_.C.e102 rd.toUInt64 = 1) (e2 : _root_.C.e102 rs.toUInt64 = 1) (h1 : rd < 32) (h2 : rs < 32) (hsh : sh < 64) :
     ∃ s', Runs M s s' ∧ (x86Target M X W).Rel K C I s0 (pc + 1, CallProbe.wr st rd
       (if x = 4 then st.x rs <<< sh.toUInt64 else st.x rs >>> sh.toUInt64)) s' := by
   have r1 := acc h1 e1; have r2 := acc h2 e2
   have hB := A.blk; rw [hj] at hB
-  have g := S.shI s x (xReg rs) (xReg rd) sh r2 r1 hx hsh hB
-  have hn : (xblk C pc).length = 7 := by rw [xblk_some A.hc, hj]; simp
-  rw [← hn, A.reg r2 h2] at g
-  exact rel_set A.hl A.hR A.hpcl r1 h1 g
+  by_cases e : rd.toUInt64 = rs.toUInt64
+  · have ed : rd = rs := by have := congrArg UInt64.toNat e; simp at this; omega
+    subst ed
+    rw [ite_eq_left e] at hB hj
+    have g := S.shI1 s x (xReg rd) sh r1 hx hsh hB
+    have hn : (xblk C pc).length = 4 := by rw [xblk_some A.hc, hj]; simp
+    rw [A.reg r1 h1] at g
+    generalize (if x = 4 then st.x rd <<< sh.toUInt64 else st.x rd >>> sh.toUInt64) = u at g ⊢
+    rw [← hn] at g
+    exact rel_set A.hl A.hR A.hpcl r1 h1 g
+  · rw [ite_eq_right e] at hB hj
+    have g := S.shI s x (xReg rs) (xReg rd) sh r2 r1 hx hsh hB
+    have hn : (xblk C pc).length = 7 := by rw [xblk_some A.hc, hj]; simp
+    rw [← hn, A.reg r2 h2] at g
+    exact rel_set A.hl A.hR A.hpcl r1 h1 g
 
 theorem step_jalr (S : X86Sem M X W) {K : LayW} {C : List J} {I : Img} {s0 s : M.State} {pc : Nat} {st : CallProbe.St}
     {rd rs : Nat} (A : At S K C I s0 s pc st (.jalr rd rs))

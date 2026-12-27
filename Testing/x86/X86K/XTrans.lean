@@ -58,7 +58,7 @@ theorem xb_le (z : Buf) (i : Nat) (j : J) : (xb z i j).length ≤ 150 := by
     e113_len, e114_len, e116_len, e117_len, e130_len, e135_len, bpush, List.length_append, List.length_cons,
     List.length_nil, len_ite]
   repeat' apply le_ite
-  all_goals omega
+  all_goals first | omega | (split <;> omega)
 
 theorem xoffs_bound (C : List J) : ∀ i, xoffs C i ≤ 150 * i
   | 0 => Nat.le_refl _

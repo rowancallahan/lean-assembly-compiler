@@ -61,11 +61,6 @@ theorem g32_bpush (o : Buf) (u : UInt64) (ho : o.length + 6 < 2 ^ 32) : g32 o 9 
 theorem g32_put (o : Buf) (u : UInt64) (ho : o.length + 6 < 2 ^ 32) : g32 o 4 u = o ++ (bpushT 6 o.length).map encG :=
   g32_bpush_any o 4 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
 
-theorem liT_le (d : Nat) (v : UInt64) : (liT d v).length ≤ 17 := by
-  by_cases hv : v.toNat < 2048
-  · rw [liT_len_small _ _ hv]; omega
-  · rw [liT_len_big _ _ hv]; omega
-
 theorem jal1 (q : Nat) (hq : q < 2 ^ 32) :
     g13 0 (UInt64.ofNat q + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((q : Int) + 2))) := by
   unfold g13; show g5 0 _ = g5 0 _; rw [jal_off q hq]

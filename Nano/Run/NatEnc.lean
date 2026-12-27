@@ -36,7 +36,7 @@ def sneg (v : UInt64) : UInt64 := if 9223372036854775807 < v then 1 else 0
 /-- `v` as an unsigned byte value (negative ↦ 0) -/
 def s30 (v : UInt64) : UInt64 := if sneg v == 1 then 0 else v
 
-/-- the value of Gen's long `li` (`liT`, 8 bytes, top first), read from the `slli; addi` pairs from instruction `j` -/
+/-- the value of the byte-wise `li` (`liT8`, 8 bytes, top first), read from the `slli; addi` pairs from instruction `j` -/
 def liV : Nat → List J → Nat → UInt64 → UInt64
   | 0, _, _, a => a
   | k + 1, l, j, a =>

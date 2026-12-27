@@ -15,15 +15,15 @@ theorem cgV (hS : SK S K) : ∀ e : Nd, CGV S K e
   | .bin op a b => cgV_bin hS op a b (cgV hS a) (cgV hS b)
   | .ite cm a b t e => cgV_ite hS cm a b t e (cgV hS a) (cgV hS b) (cgV hS t) (cgV hS e)
   | .letE s w v b => cgV_letE hS s w v b (cgV hS v) (cgV hS b)
-  | .pair cs => cgV_pair cs (cgL hS cs)
-  | .call n as => cgV_call hS n as (cgL hS as)
-  | .prim pn as => cgV_prim hS pn as (cgL hS as)
+  | .pair cs => cgV_pair cs (cgL_of hS cs (cgO hS cs))
+  | .call n as => cgV_call hS n as (cgL_of hS as (cgO hS as))
+  | .prim pn as => cgV_prim hS pn as (cgL_of hS as (cgO hS as))
   | .loop z s => cgV_loop hS z s (cgT hS z) (cgT hS s)
   | .cont e => cgV_cont e
 termination_by e => 3 * sizeOf e
-theorem cgL (hS : SK S K) : ∀ cs : List Nd, CGL S K cs
-  | [] => cgL_nil
-  | x :: xs => cgL_cons x xs (cgV hS x) (cgL hS xs)
+theorem cgO (hS : SK S K) : ∀ cs : List Nd, CGO S K cs
+  | [] => cgO_nil
+  | x :: xs => cgO_cons x xs (cgV hS x) (cgO hS xs)
 termination_by cs => 3 * sizeOf cs
 theorem cgT (hS : SK S K) : ∀ e : Nd, CGT S K e
   | .ite cm a b t e => cgT_ite hS cm a b t e (cgV hS a) (cgV hS b) (cgT hS t) (cgT hS e)
