@@ -75,6 +75,21 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
 # Testing/nano/structnative/prove.py proves for such programs that nano's text computes Lean's `m`
 ST = [n for _, n, t in P if re.search(rb"(?m)^\s*structure\b", t)]; P = [p for p in P if p[1] not in ST]
 print("not compared (structures):", *ST)
+# programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
+GEN = ("C", "E", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
+if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
+    for s, n, t in P:
+        if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
+    sys.exit(0)
+sys.path.insert(0, f"{V}/numrule"); import refused as RF
+REF = RF.load(); Q = []; here = set()
+for s, n, t in P:
+    h = RF.sha(t)
+    if s in GEN or h not in REF: Q.append((s, n, t)); continue
+    here.add(h); Q.append(("refused-on-purpose", f"{s}/{n}", t))
+    if REF[h][1] is not None: Q.append((s, n + "+types", RF.typed(t, REF[h][1])))
+assert here == set(REF), f"numrule/refused.txt lists programs that are no longer in the sets (rerun refused.py): {sorted(REF[h][0] for h in set(REF) - here)[:5]}"
+P = Q; print(f"valid Lean, refused on purpose by the number rule: {sum(s == 'refused-on-purpose' for s, _, _ in P)} programs of the fixed sets, {sum(k is None for _, k in REF.values())} of them not helped by a written type")
 
 # ---------------------------------------------------------------- self-test texts: one token of the program changed
 TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
@@ -200,6 +215,7 @@ if UPD:
     open(BASE, "w").write("# terms.py: known differences (`TEXTHASH def kind TERMSHASH`) and floors (`floor MODE set compared equal`). TERM_CHECK.md\n"
                           + "\n".join(floor + sorted(seen.values(), key=lambda l: (l.split("# ")[1], l))) + "\n")
     print("baseline rewritten:", BASE)
+if C["refused-on-purpose"]["compared"]: raise SystemExit(f"terms: nano accepts {C['refused-on-purpose']['compared']} programs of numrule/refused.txt: rerun refused.py")
 B = [l.split("  #")[0].strip() for l in open(BASE) if not l.startswith("#")]; known = set(B); fail = False
 new = [e for e in diffs if line(e) not in known]
 if SAB:   # nano's table is of the original text, Lean's of the changed one

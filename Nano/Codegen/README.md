@@ -31,6 +31,7 @@ Where it sits: fed by the parser (the buffer `x` it serialized, `x.length < 2^31
 | `GenRef.lean:em` | the words an append-only emitter adds at position `h` |
 | `GenRef.lean:Cx`, `JOk` | per-def constants (AST, npw, nslots, def-start table); `JOk a b`: Gen's jump range check `g14` passes |
 | `GenRef.lean:CG`, `CT`, `CGs` | words of a value node / a tail node / an operand sequence: `CG K d i h c i' E` = node at AST index `i`, code position `h`, emits `c`, ends at `i'`, exits `E` |
+| `GenRef.lean:CGo`, `lead`, `grpE`, `ops` | the operands of a PAIR / CALL / PRIM (`g78`): the leaves at the front as one group (one room check, at most 240 words; `lead` = the scan `g75`, `grpE` = the code), then `CGs` for the others |
 | `GenRef.lean:Inv`, `Bnd`, `DefC` | invariant between items; state at a def boundary; the code of one def |
 | `GenRef.lean` `v_*`, `t_*`, `g36_*`, `g37_t*` | per node kind: the visit / the item runs to a state satisfying `CG`/`CT` |
 | `GenTop.lean:def_run`, `DefsC`, `prog_run` | one def (header `g38`, root visit, ENDDEF) and the chain of defs |

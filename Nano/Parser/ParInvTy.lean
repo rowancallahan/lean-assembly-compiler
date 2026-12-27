@@ -141,7 +141,7 @@ theorem h_tyAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.tyA
       exact ⟨[.tyCross], _, by simp [stepF, et1], ty_leaf R1 3 .ls .ls 3 _ tr hs⟩
     · rw [ite_eq_right c38] at hs; exact (dead _ hs).elim
   · have ev : step h = bset (bset g 31 0) 0 0 := by
-      rw [E]; simp [v96, v128, v94, c6, c3, c36, c35, c37, bb31 g hl31]
+      rw [E]; simp [v96, v128, v94, c6, c3, c36, c35, c37, k0, bb31 g hl31]
     rw [ev] at hs; exact (dead _ hs).elim
 
 end ParInv

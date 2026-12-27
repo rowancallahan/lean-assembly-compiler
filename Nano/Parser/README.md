@@ -10,8 +10,8 @@
 * **proof** — layer 2, Par1's task machine on abstract data: `ParRun*.lean` (35 files; `ParRunWF*` well-formedness, `ParRunExprMain`).
 * **proof** — layer 3, the real machine's memory ↔ layer 2: `ParInv*.lean` (48 files; the statement `ParserSound` is in
   `ParInv.lean`, the theorem `ParInv.parserSound` in `ParInvRun.lean`).
-* **proof** — the numeral check: `NumP*.lean` (7 files: `NumPBase`, `Lw`, `Main`, `Col`, `Walk`, `Class`, `Def`) and
-  `NumSound.lean` (`u10_sound`: `C.u10` accepts only if `NumSpec.numOkP` holds, and then returns its input).
+* **proof** — the number rule: `NumBase.lean` (reading the serialization, the type of `[]`) and `NumSound.lean` (`u10_sound`: `C.u10` accepts
+  only if `NumSpec.numOkP` holds, and then returns its input). `SlotsP.lean`: every variable has its own slots (`refParse_slots`).
 * **proof** — facts other stages take: `ParSerLen`, `NdSerLen`, `MainTyP`, `DBPar`, `ParTreeOK`, `ParRep`, `SelfOKP`.
 * Entry point for the rest of the proof: `ParInv.parserSound` (`ParInvRun.lean`; used by `Nano/Main/Compile.lean` `parStage`).
 
@@ -48,7 +48,7 @@ bounds / typing / operand-count facts about `p`.
 ## Files
 * `Par1.lean` — the parser `y16` (code, part of C's source). `NumC.lean` — the numeral typing stage `u10` (code).
 * `ParSpec.lean` — reference grammar `refParse`, `serialize`, resolved program `List DefA`.
-* `NumSpec.lean` — the numeral typing check `numOkP` (trusted). `NumSound.lean`, `NumP*.lean` — `u10` is sound for it. `NumPEv.lean`: the default-event conjunct (`evt`, code `u90`–`u94`, `u98`–`u104`). `NumPNil.lean`: the nil-let conjunct (`nilOk`, code `u95`–`u97`, `u115`–`u117`). `NumPDef.lean`: the late-slot check `lateOk` (code `u73`–`u89`) with its arm rule (`armStep`, `lateC`; code `u105`–`u114`).
+* `NumSpec.lean` — the number rule `numOkP` (trusted): which plain numbers are UInt64 and which Nat. `NumSound.lean`: `u10` is sound for it. Testing/notes/NUM_RULE.md.
 * `ParInduct.lean` — the induction principle over the grammar's 8 mutual functions (`p_induct`, `p_fuel`, `p_fuel_le`).
 * `ParSpecLen.lean`, `ParSpecTail.lean` — small spec-side facts (`len'` has type Nat; the tail flag only admits self-calls).
 * `ParSerLen.lean` — `ser_len`: serialization is linear in the tokens.

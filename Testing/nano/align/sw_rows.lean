@@ -15,7 +15,7 @@ def r1 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf 
   | 0, x, c, j, e, o, p, q, t => (q, t)
   | n + 1, x, c, j, e, o, p, q, t =>
     if e < j then (q, t) else
-    let s := if rd x (o + j) == c then 2 else 0 - 1;
+    let s : UInt64 := if rd x (o + j) == c then 2 else 0 - 1;
     let v := x4 0 (bget p j - 2) (bget q (j - 1) - 2) (bget p (j - 1) + s);
     r1 n x c (j + 1) e o p (bpush q v) (if t < v then v else t)
 def r2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → UInt64 → UInt64

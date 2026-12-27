@@ -51,7 +51,7 @@ theorem ok_59 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
 theorem ok_60 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 60) :
     Spec60 inp (defMean inp κC ms PC.d60) := by
   intro a0 a1 a2
-  refine defMean_den (C.l16 a0 a1 a2) PC.b60 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.l16 a0 a1 a2) PC.b60 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b60
   den_unfold
   den

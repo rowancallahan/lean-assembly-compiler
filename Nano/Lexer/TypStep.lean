@@ -17,7 +17,7 @@ theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
 /-- **`$u`**: `t222` writes the number at `i`, in `( UID … )` if `z` is 1 (the only place that knows how a number in a field is written) -/
 theorem t222_ok (ht : Txt t) {i j z : UInt64} {b : Bool} (h1 : i.toNat ≤ j.toNat) (h2 : j.toNat ≤ t.length) (hz : z = 1 ↔ b = true) (o : W) :
     t222 t i j z o = o ++ if b then [6] ++ UID ++ slice t i.toNat j.toNat ++ [7] else slice t i.toNat j.toNat := by
-  have U : ∀ o : W, t260 7 4116645085977606 o = o ++ ([6] ++ UID) := fun o => by simp [t260, bpush]; decide
+  have U : ∀ o : W, t260 5 8590203910 o = o ++ ([6] ++ UID) := fun o => by simp [t260, bpush]; decide
   simp only [t222, beq_iff_eq, hz, U, copy_ok ht h1 h2]
   cases b <;> simp [bpush]
 

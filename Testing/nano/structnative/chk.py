@@ -13,10 +13,10 @@ def nano(W):
     o=subprocess.run([S+"/flat",W],capture_output=True,text=True,env=ENV,timeout=1200)
     assert o.returncode==0,(o.stdout+o.stderr)[-2000:]
     v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))
-    # the compiler itself (B2.bin on nanorun): it accepts exactly what the rules accept
+    # the compiler itself (B2.bin on nanorun): it accepts exactly the programs that have a term (`emitXs`)
     for n,x in v.items():
         p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.src",f"{W}/{n}.bin","1900"],capture_output=True,text=True)
-        if ("a0 = 0 " in p.stderr)!=(x=="ACCEPT") and x not in("REJECT2 emit","REJECT2 names") or "a0 =" not in p.stderr: v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
+        if ("a0 = 0 " in p.stderr)!=(x=="ACCEPT") or "a0 =" not in p.stderr: v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
     bad=[(n,x) for n,x in v.items() if "DISAGREE" in x]; assert not bad,(W,bad[:5])
     return v
 def machine(W,n):

@@ -163,7 +163,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
         else 0 else 0 else 0 else 0;
       (t209 u r 3 (g + 1) (x + 2) 0 10 1 (if z == 1 then y + 2 else 0), t6 16777216 t i (y + 2) o)
     else
-      let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, 0);
+      let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
       (t209 u r 2 (g + 1) 0 0 c 1 (if z == 9 then y + 1 else 0), bpush (t6 16777216 t i x o) 9)
   else (bpush u 0, o)
@@ -223,7 +223,7 @@ def t221 (q : UInt64) : UInt64 :=
 
 -- `( UID` and `)` around the number at i
 def t222 (t : Buf) (i j z : UInt64) (o : Buf) : Buf :=
-  if z == 1 then bpush (t6 16777216 t i j (t260 7 4116645085977606 o)) 7 else t6 16777216 t i j o
+  if z == 1 then bpush (t6 16777216 t i j (t260 5 8590203910 o)) 7 else t6 16777216 t i j o
 
 -- a binary operator
 def t225 (q : UInt64) : UInt64 :=
@@ -390,7 +390,7 @@ def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Bu
     let j := t0 t i;
     if (if bget t i == 14 then bget t j else 0) == 8 then
       let k := bget t (j + 1);
-      let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, 10);
+      let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, k0 + 10);
       let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t245 t (i + 1) == 1 then 0
         else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t201 16777216 t (i + 1) else 0 else 0;
       if z == 1 then t246 n t h r a (bpush (bpush u (i + 1)) c) else (0, u)
@@ -508,19 +508,16 @@ def t254 : Nat → Buf → UInt64 → UInt64
       else if (if bget t i == 14 then t201 16777216 t (i + 1) else 1) == 1 then t254 n t (t0 t i) else 0
     else 1
 
--- `UID` occurs
+-- `UID` (the name `@`) occurs
 def t256 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i =>
     if i < bsize t then
       let j := t0 t i;
       if j == 0 then 0
-      else if (if j == i + 6 then (if bget t i == 14 then (if bget t (i + 2) == 36 then bget t (i + 4) else 0) else 0) else 0) == 117 then 1
+      else if (if j == i + 4 then (if bget t i == 14 then bget t (i + 2) else 0) else 0) == 64 then 1
       else t256 n t j
     else 0
-
--- `def UID ( # : UInt64 ) : UInt64 := #`
-def t257 (o : Buf) : Buf := t260 1 0 (t260 7 630540095485382663 (t260 7 54324675203046406 (t260 7 4116645085977601 o)))
 
 -- the row of the plain types: templates `3`, `H`, none; three field rows for the arguments of the primitives
 def t259 : Buf := t260 6 141012634965002 (t260 7 180460644446240778 (t260 7 351843787998720 bnew))
@@ -530,13 +527,13 @@ def t255 (t : Buf) : Buf :=
   if t254 16777216 t 0 == 1 then t
   else
     let o := t253 16777216 (t6 16777216 t 0 (bsize t) (bpush bnew 0)) 0 1 t259 bnew;
-    let r := if t256 16777216 o 0 == 1 then t6 16777216 o 0 (bsize o) (t257 bnew) else o;
+    let r := if (if t256 16777216 t 0 == 1 then 0 else t256 16777216 o 0) == 1 then t6 16777216 o 0 (bsize o) (t136 bnew) else o;
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
-/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
+/-- the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
 more call: `t255 (… a)` -/
 def t10 (t : Buf) : Buf :=
-  let a := t92 t;
+  let a := t137 (t92 t);
   if j10 a == 1 then t255 a else bnew
 
 end C

@@ -3,6 +3,7 @@
 Testing/notes/LEX_KEYWORDS.md. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.NameSound
+import Nano.Lexer.AscSound
 namespace DsSpec
 open C
 

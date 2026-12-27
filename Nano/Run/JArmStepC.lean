@@ -222,7 +222,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
   rw [h32] at h34
   -- the J list
   have hlist : ∃ n imm, (Cj.drop q)[0]? = some (.addi d n imm) ∧
-      (Cj.drop q).take (liT d (liV 8 (Cj.drop q) 1 0)).length = liT d (liV 8 (Cj.drop q) 1 0) := by
+      (Cj.drop q).take (liT8 d (liV 8 (Cj.drop q) 1 0)).length = liT8 d (liV 8 (Cj.drop q) 1 0) := by
     unfold e34 at h34
     by_cases hv : liV 8 (Cj.drop q) 1 0 < 2048
     · rw [ite_eq_left hv, e0] at h34
@@ -233,7 +233,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       refine ⟨_, _, g, ?_⟩
       have hc := c_drop_cons g
       rw [List.drop_zero] at hc
-      rw [liT, ite_eq_left hv']
+      rw [liT8, ite_eq_left hv']
       exact c_take1 hc
     · rw [ite_eq_right hv] at h34
       obtain ⟨c1, c2⟩ := U64.mul_ne _ _ h34
@@ -247,7 +247,7 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
       rw [c_s1 q (by omega)] at c2
       have hp := c_e33 hJ hl q d hd32 8 1 _ (by omega) c2
       rw [c_liF8] at hp
-      rw [liT_len_big d _ hv', liT, ite_eq_right hv']
+      rw [liT8_len_big d _ hv', liT8, ite_eq_right hv']
       exact c_take17 hc hp
   obtain ⟨n, imm, g, htake⟩ := hlist
   refine ⟨.li d (liV 8 (Cj.drop q) 1 0), c_mkAtom g, htake, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
@@ -256,10 +256,10 @@ private theorem c_core (q : Nat) (hq : q < Cj.length) (d : Nat) (hd : d = 5 ∨ 
   · unfold e36
     simp only [show ((1 : UInt64) == 1) = true from rfl, ite_true]
     rw [h32]
-    show _ = (liT d (liV 8 (Cj.drop q) 1 0)).length.toUInt64
+    show _ = (liT8 d (liV 8 (Cj.drop q) 1 0)).length.toUInt64
     by_cases hv : liV 8 (Cj.drop q) 1 0 < 2048
-    · rw [ite_eq_left hv, liT_len_small d _ (UInt64.lt_iff_toNat_lt.1 hv)]; rfl
-    · rw [ite_eq_right hv, liT_len_big d _ (fun h => hv (UInt64.lt_iff_toNat_lt.2 h))]; rfl
+    · rw [ite_eq_left hv, liT8_len_small d _ (UInt64.lt_iff_toNat_lt.1 hv)]; rfl
+    · rw [ite_eq_right hv, liT8_len_big d _ (fun h => hv (UInt64.lt_iff_toNat_lt.2 h))]; rfl
   · intro p hp
     simp [NTm.tg] at hp
   · intro z o

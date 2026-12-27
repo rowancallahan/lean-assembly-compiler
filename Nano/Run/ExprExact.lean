@@ -86,66 +86,56 @@ end prims
 theorem iu_nat (n : Nat) (h : n < 2 ^ 64) : iu (n : Int) = UInt64.ofNat n := by
   unfold iu; congr 1; omega
 
-theorem sh8 (v : UInt64) (j : Nat) (m : UInt64) (hm : m.toNat = 8 * j) (hj : j < 8) :
-    (v >>> m) &&& 255 = UInt64.ofNat ((v.toNat / 2 ^ (8 * j)) % 256) := by
+theorem sh11 (v b : UInt64) (k : Nat) (hb : b.toNat = 11 * k) (hk : k < 6) :
+    v >>> b = UInt64.ofNat (v.toNat / 2 ^ (11 * k)) := by
   apply UInt64.toNat.inj
-  have h8 : 8 * j % 64 = 8 * j := Nat.mod_eq_of_lt (by omega)
-  rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hm, h8]
-  simp only [UInt64.toNat_ofNat']
-  have h255 : (255 : UInt64).toNat = 255 := rfl
-  rw [h255, U64.land255, Nat.shiftRight_eq_div_pow]
-  have : v.toNat / 2 ^ (8 * j) % 256 < 2 ^ 64 := by omega
-  rw [Nat.mod_eq_of_lt this]
+  have : v.toNat / 2 ^ (11 * k) < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) v.toNat_lt
+  rw [UInt64.toNat_shiftRight, hb, Nat.mod_eq_of_lt (show 11 * k < 64 by omega), Nat.shiftRight_eq_div_pow,
+    UInt64.toNat_ofNat_of_lt' this]
 
-theorem g23_small (o : Buf) (d : Nat) (v : UInt64) (hv : v.toNat < 2048) :
-    g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
-  have hv' : v < 2048 := by rw [UInt64.lt_iff_toNat_lt]; simpa using hv
-  have : iu (v.toNat : Int) = v := by rw [iu_nat _ v.toNat_lt]; simp
-  simp [g23, hv', liT, hv, encG, bpush, this]
+theorem li_and (A : Nat) (h : A < 2 ^ 64) : UInt64.ofNat A &&& 2047 = UInt64.ofNat (A % 2048) := by
+  apply UInt64.toNat.inj
+  rw [UInt64.toNat_and, UInt64.toNat_ofNat_of_lt' h, UInt64.toNat_ofNat_of_lt' (show A % 2048 < 2 ^ 64 by omega)]
+  exact Nat.and_two_pow_sub_one_eq_mod A 11
 
-theorem g23_big (o : Buf) (d : Nat) (v : UInt64) (hv : ¬ v.toNat < 2048) :
-    g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
-  have hv' : ¬ v < 2048 := by rw [UInt64.lt_iff_toNat_lt]; simpa using hv
-  have b56 : (v >>> 56) &&& g_255 = UInt64.ofNat ((v.toNat / 72057594037927936) % 256) := by
-    have := sh8 v 7 56 rfl (by omega); simpa [g_255] using this
-  have b48 : (v >>> 48) &&& g_255 = UInt64.ofNat ((v.toNat / 281474976710656) % 256) := by
-    have := sh8 v 6 48 rfl (by omega); simpa [g_255] using this
-  have b40 : (v >>> 40) &&& g_255 = UInt64.ofNat ((v.toNat / 1099511627776) % 256) := by
-    have := sh8 v 5 40 rfl (by omega); simpa [g_255] using this
-  have b32 : (v >>> 32) &&& g_255 = UInt64.ofNat ((v.toNat / 4294967296) % 256) := by
-    have := sh8 v 4 32 rfl (by omega); simpa [g_255] using this
-  have b24 : (v >>> 24) &&& g_255 = UInt64.ofNat ((v.toNat / 16777216) % 256) := by
-    have := sh8 v 3 24 rfl (by omega); simpa [g_255] using this
-  have b16 : (v >>> 16) &&& g_255 = UInt64.ofNat ((v.toNat / 65536) % 256) := by
-    have := sh8 v 2 16 rfl (by omega); simpa [g_255] using this
-  have b8 : (v >>> 8) &&& g_255 = UInt64.ofNat ((v.toNat / 256) % 256) := by
-    have := sh8 v 1 8 rfl (by omega); simpa [g_255] using this
-  have b0 : (v >>> 0) &&& g_255 = UInt64.ofNat ((v.toNat / 1) % 256) := by
-    have := sh8 v 0 0 rfl (by omega); simpa [g_255] using this
-  have i0 : iu 0 = 0 := by decide
-  have hb : ∀ n : Nat, n < 256 → iu (n : Int) = UInt64.ofNat n := fun n hn => iu_nat n (by omega)
-  simp [g23, hv', liT, hv, liB, liJ, encG, bpush, i0, b56, b48, b40, b32, b24, b16, b8]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> congr 1
-  all_goals apply UInt64.toNat.inj
-  all_goals rw [iu_toNat]
-  all_goals simp only [UInt64.toNat_ofNat', UInt64.toNat_and, show g_255.toNat = 255 from rfl, U64.land255]
-  all_goals omega
+/-- li's further pieces -/
+theorem g73_exact (d : Nat) (v : UInt64) : ∀ (n k : Nat) (o : Buf) (b : UInt64), k ≤ n → k < 6 → b.toNat = 11 * k →
+    g73 n o d.toUInt64 v b = o ++ (liQ d v.toNat k).map encG
+  | 0, k, o, b, h, _, _ => by have : k = 0 := by omega
+                              subst this; simp [g73, liQ]
+  | n + 1, 0, o, b, _, _, hb => by
+    have : b = 0 := UInt64.toNat.inj (by simpa using hb)
+    subst this; simp [g73, liQ]
+  | n + 1, k + 1, o, b, h, hk, hb => by
+    have b0 : ¬ (b == 0) = true := by
+      intro e; have := eq_of_beq e; subst this; simp at hb
+    have b1 : (b - 11).toNat = 11 * k := by
+      rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp only [hb, UInt64.reduceToNat]; omega
+    simp only [g73, ite_eq_right b0]
+    rw [g73_exact d v n k _ _ (by omega) (by omega) b1, sh11 v _ k b1 (by omega),
+      li_and _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) v.toNat_lt)]
+    simp only [liQ, List.map_cons, encG, bpush, iu_nat _ (show v.toNat / 2 ^ (11 * k) % 2048 < 2 ^ 64 by omega)]
+    simp
 
 /-! ### CONST, LOCAL -/
 theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
 
 theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
-  by_cases hv : v.toNat < 2048
-  · exact g23_small o d v hv
-  · exact g23_big o d v hv
+  obtain ⟨b, hb, e⟩ : ∃ b : UInt64, b.toNat = 11 * liN v.toNat ∧ g23 o d.toUInt64 v = g73 5 (bpush o (g10 d.toUInt64 0 (v >>> b))) d.toUInt64 v b := by
+    refine ⟨_, ?_, rfl⟩
+    simp only [g79, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat, liN]
+    repeat' split
+    all_goals rfl
+  have hk := liN_le v.toNat
+  rw [e, g73_exact d v 5 (liN v.toNat) _ b hk (by omega) hb, sh11 v b _ hb (by omega)]
+  simp only [liT, List.map_cons, encG, bpush,
+    iu_nat _ (Nat.lt_of_le_of_lt (Nat.div_le_self v.toNat (2 ^ (11 * liN v.toNat))) v.toNat_lt)]
+  simp
 
 theorem const_exact (o : Buf) (v : UInt64) (ho : o.length + 17 + 4 < 2 ^ 32) :
     g21 (g23 o 5 v) = o ++ (constT 1 o.length v).map encG := by
   have h1 : g23 o (5 : Nat).toUInt64 v = o ++ (liT 5 v).map encG := g23_exact o 5 v
-  have hl : (liT 5 v).length ≤ 17 := by
-    by_cases hv : v.toNat < 2048
-    · rw [liT_len_small _ _ hv]; omega
-    · rw [liT_len_big _ _ hv]; omega
+  have hl := liT_le 5 v
   rw [g21_eq]
   have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl
   rw [e5, h1, g22_exact _ 5 (by simp; omega)]

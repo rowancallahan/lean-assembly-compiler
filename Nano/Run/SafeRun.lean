@@ -129,44 +129,36 @@ theorem bsize_srun {K : LayW} {C pc} (s : St) (hC : At C pc bsizeT) (w0 : wok K 
 
 /-! ## li -/
 
+theorem liQ_sr {K : LayW} {C d v} (hd : d ≠ 0) (hd32 : d < 32) (hv : v < 2 ^ 64) : ∀ (k pc : Nat) (s : St), At C pc (liQ d v k) →
+    s.x d = UInt64.ofNat (v / 2 ^ (11 * k)) → SR K C (2 * k) (pc, s)
+  | 0, _, _, _, _ => fun j hj => absurd hj (by omega)
+  | k + 1, pc, s, hC, hx => by
+    obtain ⟨sh, sum, a, b⟩ := li_piece s hd hv hx hC
+    have h0 : C[pc]? = some (.slli d d 11) := by simpa [liQ] using hC.at 0 (by simp [liQ])
+    have h1 : C[pc + 1]? = some (.addi d d ((v / 2 ^ (11 * k) % 2048 : Nat) : Int)) := by simpa [liQ] using hC.at 1 (by simp [liQ])
+    have hB : v / 2 ^ (11 * k) < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hv
+    have hT : At C (pc + 2) (liQ d v k) := hC.cons_tail.cons_tail
+    have s0 : SafeX K C (pc, s) := by simp only [SafeX, h0]; exact ⟨hd32, hd32, by omega⟩
+    have s1 : SafeX K C (pc + 1, wr s d (s.x d <<< Nat.toUInt64 11)) := by
+      simp only [SafeX, h1, wr, ite_eq_right hd, upd_same, sh]
+      exact ⟨hd32, hd32, by omega, by omega, by omega, by omega⟩
+    rw [show 2 * (k + 1) = 1 + (1 + 2 * k) by omega]
+    exact (SR.one s0).add (b := (pc + 1, wr s d (s.x d <<< Nat.toUInt64 11))) (by simp only [run, a, Option.bind_some])
+      ((SR.one s1).add (b := (pc + 2, ⟨upd s.x d (UInt64.ofNat (v / 2 ^ (11 * k))), s.m, s.b, s.ly⟩))
+        (by simp only [run, b, Option.bind_some]) (liQ_sr hd hd32 hv k (pc + 2) _ hT (upd_same _ _ _)))
+
 theorem li_sr {K : LayW} {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hd32 : d < 32) (hx0 : s.x 0 = 0)
     (hC : At C pc (liT d v)) : SR K C (liT d v).length (pc, s) := by
-  intro i hi c hc
-  by_cases hv : v.toNat < 2048
-  · have h0 := hC.at 0 (by simp [liT_len_small d v hv])
-    simp [liT, hv] at h0
-    rw [liT_len_small d v hv] at hi
-    have : i = 0 := by omega
-    subst this; simp [run] at hc; subst hc; simp [SafeX, h0, hd32, hx0]; omega
-  rw [liT_len_big d v hv] at hi
-  have hC' : At C pc (.addi d 0 0 :: liB d v.toNat 8) := by simpa [liT, hv] using hC
-  have hT : At C (pc + 1) (liB d v.toNat 8) := hC'.cons_tail
-  rcases Nat.eq_zero_or_pos i with rfl | hpos
-  · have h0 := hC'.at 0 (by simp); simp at h0
-    simp [run] at hc; subst hc; simp [SafeX, h0, hd32, hx0]
-  obtain ⟨j, hj⟩ : ∃ j, i = 1 + 2 * j ∨ i = 2 + 2 * j := ⟨(i - 1) / 2, by omega⟩
-  have hj7 : j ≤ 7 := by omega
-  have hA := liB_at hT (show j + 1 ≤ 8 by omega)
-  have h0 : C[pc + 1 + 2 * j]? = some (.slli d d 8) := by
-    have := hA.at (2 * j) (by simp [liB_len] <;> omega); simp [liB, liJ, liB_len] at this; exact this
-  have h1 : C[pc + 1 + 2 * j + 1]? = some (.addi d d (((v.toNat / 2 ^ (56 - 8 * j)) % 256 : Nat) : Int)) := by
-    have := hA.at (2 * j + 1) (by simp [liB_len] <;> omega)
-    simp [liB, liJ, liB_len] at this; rw [← Nat.add_assoc] at this; exact this
-  obtain ⟨sj, hrj, hxj, -, -⟩ := li_loop s hd hx0 hv hC j (by omega)
-  rcases hj with rfl | rfl
-  · rw [hrj] at hc; simp at hc; subst hc; simp [SafeX, h0, hd32]
-  · rw [show 2 + 2 * j = (1 + 2 * j) + 1 by omega, run_add hrj] at hc
-    simp [run, step, h0, wr, hd] at hc; subst hc
-    simp only [SafeX, h1, upd_same, hxj]
-    have hAlt : v.toNat / 2 ^ (64 - 8 * j) < 2 ^ 56 := by
-      rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
-      calc v.toNat < 2 ^ 64 := v.toNat_lt
-        _ ≤ 2 ^ 56 * 2 ^ (64 - 8 * j) := by rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by decide) (by omega)
-    have hb : (v.toNat / 2 ^ (56 - 8 * j)) % 256 < 256 := Nat.mod_lt _ (by decide)
-    have hs : (UInt64.ofNat (v.toNat / 2 ^ (64 - 8 * j)) <<< 8).toNat = v.toNat / 2 ^ (64 - 8 * j) * 256 := by
-      simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-    rw [hs]
-    refine ⟨hd32, hd32, by omega, by omega, by omega, by omega⟩
+  have h0 : C[pc]? = some (.addi d 0 ((v.toNat / 2 ^ (11 * liN v.toNat) : Nat) : Int)) := by
+    simpa [liT] using hC.at 0 (by simp [liT])
+  have ht := liN_top v.toNat v.toNat_lt
+  have s0 : SafeX K C (pc, s) := by
+    simp only [SafeX, h0, hx0, show (0 : UInt64).toNat = 0 from rfl]
+    generalize v.toNat / 2 ^ (11 * liN v.toNat) = A at ht
+    exact ⟨hd32, by omega, by omega, by omega, by omega, by omega⟩
+  rw [liT_len]
+  exact (SR.one s0).add (b := (pc + 1, ⟨upd s.x d (UInt64.ofNat (v.toNat / 2 ^ (11 * liN v.toNat))), s.m, s.b, s.ly⟩)) (by simp only [run, li_first s hd hx0 hC, Option.bind_some])
+    (liQ_sr hd hd32 v.toNat_lt _ (pc + 1) _ hC.cons_tail (upd_same _ _ _))
 
 theorem li_srun {K : LayW} {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hd32 : d < 32) (hx0 : s.x 0 = 0)
     (hC : At C pc (liT d v)) :
@@ -303,51 +295,29 @@ theorem popN_srun {K : LayW} {C : List J} {p k0 : Nat} : ∀ (w pc : Nat) (s : S
     rw [t1, x81]
     exact ⟨by rw [show (s.x 31).toNat + 8 + 8 * j = (s.x 31).toNat + 8 * (j + 1) by omega]; exact b0, c1, c2, c3, c4⟩
 
-/-! ## the prologue (proA): push ra, push s0, s0 := t6, t6 -= 8r, room check -/
+/-! ## the prologue (proA): t6 -= 8r + 16, room check, store ra and s0, s0 := t6 + 8r -/
 
 theorem pro_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C f (proA tgt f r))
-    (hlt : (s.x 31).toNat < 2 ^ 63) (hh : (s.x 30).toNat + 16 + 8 * r ≤ (s.x 31).toNat) (hr : r ≤ 256)
+    (hlt : (s.x 31).toNat < 2 ^ 63) (hh : (s.x 30).toNat + 16 + 8 * r ≤ (s.x 31).toNat) (hr : r < 251)
     (w1 : wok K ((s.x 31).toNat - 8)) (w2 : wok K ((s.x 31).toNat - 16)) :
-    ∃ s1, SStarX K C (f, s) (f + 12, s1) ∧
+    ∃ s1, SStarX K C (f, s) (f + 6, s1) ∧
       (s1.x 31).toNat = (s.x 31).toNat - 16 - 8 * r ∧ (s1.x 8).toNat = (s.x 31).toNat - 16 ∧
       (∀ i, i ≠ 31 → i ≠ 8 → s1.x i = s.x i) ∧
       s1.m = upd (upd s.m ((s.x 31).toNat - 8) (s.x 1)) ((s.x 31).toNat - 16) (s.x 8) := by
-  obtain ⟨s1, hr9, p1, p2, p3, p4⟩ := pro_runA hC hlt hh
-  refine ⟨s1, sstar_of_run hr9 ?_, p1, p2, p3, p4⟩
-  have A1 : At C f (push 1 ((tgt : Int) - ((f : Int) + 2))) := hC.left
-  have R1 : At C (f + 4) (push 8 ((tgt : Int) - (((f + 4 : Nat) : Int) + 2)) ++
-      [.addi 8 31 0, .addi 31 31 (-8 * (r : Int)), .bgeu 31 30 2, .jal 0 ((tgt : Int) - ((f : Int) + 11))]) := by
-    simpa [proA, pushA, push] using hC.right
-  have A2 : At C (f + 4) (push 8 ((tgt : Int) - (((f + 4 : Nat) : Int) + 2))) := R1.left
-  have A3 : At C (f + 8) [.addi 8 31 0, .addi 31 31 (-8 * (r : Int)), .bgeu 31 30 2, .jal 0 ((tgt : Int) - ((f : Int) + 11))] := by
-    simpa [push] using R1.right
-  have r1 := push_run (s := s) A1 (by decide) (by decide) (by omega)
-  have q1 := push_sr (K := K) (s := s) A1 (by decide) (by omega) w1
-  have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
-  have t8 : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
-  have t16' : (UInt64.ofNat ((s.x 31).toNat - 16)).toNat = (s.x 31).toNat - 16 := by simp; omega
-  let sA : St := ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x 1), s.b, s.ly⟩
-  have xA31 : (sA.x 31).toNat = (s.x 31).toNat - 8 := by simp [sA, upd_same, t8]
-  have xA30 : sA.x 30 = s.x 30 := by simp [sA, upd_other _ _ (show (30:Nat) ≠ 31 by decide)]
-  have r2 := push_run (s := sA) A2 (by decide) (by decide) (by rw [xA30, xA31]; omega)
-  have q2 := push_sr (K := K) (s := sA) A2 (by decide) (by rw [xA30, xA31]; omega)
-    (by rw [xA31, show (s.x 31).toNat - 8 - 8 = (s.x 31).toNat - 16 by omega]; exact w2)
-  have b0 := A3.at 0 (by simp); have b1 := A3.at 1 (by simp); have b2 := A3.at 2 (by simp)
-  simp at b0 b1 b2
-  let sB : St := ⟨upd sA.x 31 (UInt64.ofNat ((sA.x 31).toNat - 8)), upd sA.m ((sA.x 31).toNat - 8) (sA.x 8), sA.b, sA.ly⟩
-  have xB31 : (sB.x 31).toNat = (s.x 31).toNat - 16 := by simp [sB, upd_same, xA31]; omega
-  have q3 : SR K C 3 (f + 8, sB) := by
-    intro j hj c hc
-    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
-    · simp [run] at hc; subst hc; simp [SafeX, b0]; omega
-    · simp [run, step, b0] at hc; subst hc
-      simp [SafeX, b1, wr]
-      rw [upd_other _ _ (show (31:Nat) ≠ 8 by decide), xB31]
-      have := (s.x 31).toNat_lt
-      omega
-    · simp [run, step, b0, b1] at hc; subst hc; simp [SafeX, b2]
-  have hsum := (q1.add r1 (q2.add r2 q3))
-  exact hsum
+  obtain ⟨-, p1, p2, p3, p4⟩ := pro_runA hC hlt hh
+  obtain ⟨h0, h1, -, h3, h4, h5⟩ := proA_at hC
+  obtain ⟨a3, a4, a5⟩ := pro_run3 hC (s := s) (by omega)
+  have e31 := proS_31 s r
+  have e8 : ea ((proS s r).x 31) (8 * (r : Int) + 8) = (s.x 31).toNat - 8 := by unfold ea; rw [e31]; omega
+  have e0 : ea ((proS s r).x 31) (8 * (r : Int)) = (s.x 31).toNat - 16 := by unfold ea; rw [e31]; omega
+  have lt := (s.x 31).toNat_lt
+  refine ⟨proS3 s r, .head ?_ (pro_s0 hC (by omega)) (.head ?_ (pro_s1 hC (by omega)) (.head ?_ a3 (.head ?_ a4 (.head ?_ a5 (.refl _))))),
+    p1, p2, p3, p4⟩
+  · simp only [SafeX, h0]; omega
+  · simp only [SafeX, h1]; decide
+  · simp only [SafeX, h3, e8]; exact ⟨by decide, by decide, by omega, by omega, by omega, w1⟩
+  · simp only [SafeX, h4, proS1, e0]; exact ⟨by decide, by decide, by omega, by omega, by omega, w2⟩
+  · simp only [SafeX, h5, proS2, e31]; omega
 
 /-! ## the epilogue (epi): ld a4/a5, copy the q result words up, t6 := s0 + 8p + 16 − 8q, s0 := a5, jalr a4 -/
 

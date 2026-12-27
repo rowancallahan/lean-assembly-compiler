@@ -32,9 +32,9 @@ theorem lnV_fs : ∀ e, lnV { K with fs := g } e = lnV K e
   | .bin _ a b => by simp only [lnV, lnV_fs a, lnV_fs b]
   | .ite _ a b t e => by simp only [lnV, lnV_fs a, lnV_fs b, lnV_fs t, lnV_fs e]
   | .letE _ _ v b => by simp only [lnV, lnV_fs v, lnV_fs b]
-  | .pair cs => by simp only [lnV, lnL_fs cs]
-  | .call _ as => by simp only [lnV, lnL_fs as]
-  | .prim _ as => by simp only [lnV, lnL_fs as]; rfl
+  | .pair cs => by simp only [lnV, lnR_fs cs]
+  | .call _ as => by simp only [lnV, lnR_fs as]
+  | .prim _ as => by simp only [lnV, lnR_fs as]; rfl
   | .loop z s => by simp only [lnV, lnT_fs z, lnT_fs s]
   | .cont _ => by simp only [lnV]
 theorem lnT_fs : ∀ e, lnT { K with fs := g } e = lnT K e
@@ -48,10 +48,12 @@ theorem lnT_fs : ∀ e, lnT { K with fs := g } e = lnT K e
   | .call i as => by simp only [lnT, lnV_fs (.call i as)]
   | .prim pn as => by simp only [lnT, lnV_fs (.prim pn as)]
   | .loop z s => by simp only [lnT, lnV_fs (.loop z s)]
-theorem lnL_fs : ∀ es, lnL { K with fs := g } es = lnL K es
-  | [] => by first | rfl | simp only [lnL]
-  | c :: cs => by simp only [lnL, lnV_fs c, lnL_fs cs]
+theorem lnR_fs : ∀ es m, lnR { K with fs := g } es m = lnR K es m
+  | [], _ => by first | rfl | simp only [lnR]
+  | _ :: cs, m + 1 => by simp only [lnR, lnR_fs cs]
+  | c :: cs, 0 => by simp only [lnR, lnV_fs c, lnR_fs cs]
 end
+theorem lnL_fs (es : List Nd) : lnL { K with fs := g } es = lnL K es := by simp only [lnL, lnR_fs]
 
 mutual
 theorem tm_fs : ∀ e h, tm { K with fs := g } e h = tm K e h
@@ -61,9 +63,9 @@ theorem tm_fs : ∀ e h, tm { K with fs := g } e h = tm K e h
   | .ite c a b t e, h => by
     simp only [tm, tm_fs a, tm_fs b, tm_fs t, tm_fs e, lnV_fs]
   | .letE _ _ v b, h => by simp only [tm, tm_fs v, tm_fs b, lnV_fs]
-  | .pair cs, h => by simp only [tm, tmL_fs cs]
-  | .call _ as, h => by simp only [tm, tmL_fs as, lnL_fs]
-  | .prim _ as, h => by simp only [tm, tmL_fs as, lnL_fs]; rfl
+  | .pair cs, h => by simp only [tm, tmR_fs cs]
+  | .call _ as, h => by simp only [tm, tmR_fs as, lnL_fs]
+  | .prim _ as, h => by simp only [tm, tmR_fs as, lnL_fs]; rfl
   | .loop z s, h => by simp only [tm, tmT_fs z, tmT_fs s, lnT_fs]
   | .cont _, _ => by simp only [tm]
 theorem tmT_fs : ∀ e h X Hd, tmT { K with fs := g } e h X Hd = tmT K e h X Hd
@@ -78,9 +80,10 @@ theorem tmT_fs : ∀ e h X Hd, tmT { K with fs := g } e h X Hd = tmT K e h X Hd
   | .call i as, h, X, Hd => by simp only [tmT, tm_fs (.call i as) h, lnV_fs]
   | .prim pn as, h, X, Hd => by simp only [tmT, tm_fs (.prim pn as) h, lnV_fs]
   | .loop z s, h, X, Hd => by simp only [tmT, tm_fs (.loop z s) h, lnV_fs]
-theorem tmL_fs : ∀ es h, tmL { K with fs := g } es h = tmL K es h
-  | [], _ => by first | rfl | simp only [tmL]
-  | c :: cs, h => by simp only [tmL, tm_fs c, tmL_fs cs, lnV_fs]
+theorem tmR_fs : ∀ es m h, tmR { K with fs := g } es m h = tmR K es m h
+  | [], _, _ => by first | rfl | simp only [tmR]
+  | _ :: cs, m + 1, h => by simp only [tmR, tmR_fs cs]
+  | c :: cs, 0, h => by simp only [tmR, tm_fs c, tmR_fs cs, lnV_fs]
 end
 
 mutual

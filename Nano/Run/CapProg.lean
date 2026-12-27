@@ -15,11 +15,11 @@ theorem defRunO {S : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt6
     DefO KL C f S.p q IG S.hb E0 (defS S.p S.nl (sv S e)) (defSF S.p S.nl (svF S fsX e)) := by
   have hl := At.len hC (defT_ne S e f q)
   obtain ⟨hP, hB, hE⟩ := At.mid hC
-  have lp : (proA 1 f (S.nl - S.p)).length = 12 := by simp [proA, pushA, push]
+  have lp : (proA 1 f (S.nl - S.p)).length = 6 := rfl
   rw [lp] at hB hE; rw [tm_len] at hE
   have le : 1 ≤ (epi S.p q).length := by simp [epi]
   simp only [defT, List.length_append, lp, tm_len] at hl
-  have r := runVO X Y0 e (f + 12) ok hop hB (by omega)
+  have r := runVO X Y0 e (f + 6) ok hop hB (by omega)
   refine ⟨defXS X.ig hP (r.ok.wid hw) hE hpn hR X.nl251 (by omega), fun fk hk => ?_⟩
   have Y := Y0.cx fk hk
   exact defCapK X.ig hP (r.fail fk hk) Y.t1 Y.hb2k (by have := Y.h6; omega) X.c18 (by omega) hpn hR X.nl251

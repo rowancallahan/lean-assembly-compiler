@@ -35,7 +35,7 @@ theorem Fg.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && okTag k.toNat) = tru
     · exact ((h a (by simp)).app (.kw k hk)).app (Fg.sep k hk (b :: l) fun a ha => h a (by simp [ha]))
     · simp
 
-theorem fg_uid : Fg UID := .id ⟨[36, 117], by decide, by decide, rfl⟩
+theorem fg_uid : Fg UID := .id ⟨[64], by decide, by decide, rfl⟩
 
 /-! ### templates -/
 theorem sub_app (n a b : W) : sub n (a ++ b) = sub n a ++ sub n b := by simp [sub]
@@ -825,14 +825,14 @@ theorem tyDs_tokWF {ts o : W} (ht : TokGW ts) (hl : ts.length < 2 ^ 24) (h : tyD
   · obtain ⟨o1, h1, h⟩ := Option.bind_eq_some_iff.1 h
     have g := top_g _ (fun s hs => by simp at hs) ht h1
     simp only at h
-    have G : Fg (if occurs UID (o1.length + 1) o1 = true then uidDef ++ o1 else o1) := by
+    have G : Fg (if (occurs UID (o1.length + 1) o1 && !occurs UID (ts.length + 1) ts) = true then AscSpec.IDDEF ++ o1 else o1) := by
       split
       · refine Fg.app ?_ g
-        unfold uidDef
-        have i : Fg [14, 1, 35, 0] := .id ⟨[35], by decide, by decide, rfl⟩
+        have i : Fg [14, 1, 97, 0] := .id ⟨[97], by decide, by decide, rfl⟩
+        show Fg ([1] ++ UID ++ ([6] ++ ([14, 1, 97, 0] ++ ([8, 3, 7, 8, 3, 9] ++ [14, 1, 97, 0]))))
         exact ((Fg.kws [1] (by decide)).app fg_uid).app ((Fg.kws [6] (by decide)).app (i.app ((Fg.kws [8, 3, 7, 8, 3, 9] (by decide)).app i)))
       · exact g
-    generalize (if occurs UID (o1.length + 1) o1 = true then uidDef ++ o1 else o1) = q at h G
+    generalize (if (occurs UID (o1.length + 1) o1 && !occurs UID (ts.length + 1) ts) = true then AscSpec.IDDEF ++ o1 else o1) = q at h G
     split at h
     · rename_i hs; cases h
       have := G [] ⟨_, .nil⟩; rw [List.append_nil] at this; exact ⟨this, hs⟩

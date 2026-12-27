@@ -19,7 +19,9 @@
 | `FunSpec.lean` | `FunSpec.fnDs`: defs written with `fun` / `λ` or with equations rewritten to named parameters, on token words, and the check of the names in patterns (trusted, part of `ds`; Testing/notes/FE_FUN.md) |
 | `FunSound.lean` | `t127_sound`: `t.length < 2^24`, `t127 t ≠ []` ⇒ `fnDs t = some (t127 t)` (`t123_sound` the scan, `t126_sound` the rewrite loop) |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
-| `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound` |
+| `AscSpec.lean` | `AscSpec.dsA`: `let x : UInt64 := E; B` rewritten to `let x := @ (E); B` after the def `def @ (a : UInt64) : UInt64 := a` on token words (trusted, the step of `ds` before `NameSpec.keep`; Testing/notes/STRICT_GAPS.md section 4) |
+| `AscSound.lean` | `t135_sound` (the loop against `AscSpec.asc`), `t137_sound`: `t.length < 2^24`, `t137 t ≠ []` ⇒ `dsA t = some (t137 t)` |
+| `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
 | `DsSound.lean` | the parts of `t50_sound` (`t20_sound`, `t19_sound`, `t16_sound`) |
 | `SwapSound.lean` | `t58_sound`: the clause-order step of fuel loops, `t58 t ≠ []` ⇒ `dsS t = some (t58 t)`; `dsS_len` |
 | `WildSound.lean` | `t54_sound`: the wildcard step of fuel clauses meets `dsW`; `tF_sound`: stages 1-6 meet `dsF` |
@@ -51,10 +53,10 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
-| ascription (keep_round1_ascribe) | t132–t139 | 74–77 |
+| ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
 | types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t262) | 78–89 (used: 82–88) |
 | free | t105–t111 | 56–59, 67–70 |
-| next free | t140–t159 | – (90–99: lexer-internal kinds) |
+| next free | t138–t159 | 74–77 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 
@@ -84,7 +86,7 @@ Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 
 Trivia (Testing/notes/archive/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
-Lean's whitespace skip after the opener (`docWs`); `@[inline|reducible|simp|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
+Lean's whitespace skip after the opener (`docWs`); `@[inline|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
 where Lean's `declModifiers` allows it (`declNext`), a module doc only before a command (`cmdNext`). Scope lines
 `namespace N`/`section`/`end [N]` (`scopeLine`, `nsName`) become marker tokens (48-51) that `DsSpec.frame` (stage `t10`,
 Nano/Lexer/Dsg.lean `t16`/`t19`) allows around the whole program; an unnamed `section` … `end` also between two definitions (`DsSpec.bnd`: the next

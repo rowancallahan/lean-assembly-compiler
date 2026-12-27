@@ -11,7 +11,7 @@ section Letters
 @[inline] private def r (c b : UInt64) : UInt64 :=
   if c - b < 13 then c + 13 else c - 13 -- the second half wraps back
 
-@[simp, inline]
+@[specialize, inline]
 def u (c : UInt64) : UInt64 := if 96 < c then if c < 123 then r c 97 else c
   else if 64 < c then if c < 91 then r c 65 else c else c
 

@@ -8,6 +8,7 @@ offsets = prefix sums of the lengths.
 * pass 1 `e122`: the offset table z (z[i] = byte offset of J pc i, i = 0..n), rejecting invalid instructions
   (`e120` = 0) and jump targets outside [0, n]; pass 2 `e123`: the bytes (`e121`).
 * branches (kinds 9..12 and 15 = `blt`, signed): `cmp; jcc rel32` (`e128`: je, jne, jb, jae, jl);
+* `addi` with immediate 0 is a `mov` (or `xor r, r` for x0), a shift in place has no `mov` before it;
 * divu / remu: the D1 block `e117` (shift-subtract on fixed registers, operands and spills in xmm1..xmm7).
 Lines are nano (B2 compiles them) and valid Lean. -/
 import Nano.Codegen.JArm
@@ -103,9 +104,9 @@ def e119 (p : UInt64) : UInt64 :=
 def e127 (n i x : UInt64) : UInt64 := if n < i + x then 0 else 1
 /-- the length of the block of J instruction (kind k, fields g b x, ALU op p) at i of n, 0: rejected -/
 def e140 (n i k g b x p : UInt64) : UInt64 :=
-  if k == 1 then (if e102 g == 1 then (if b == 0 then 7 else if e102 b == 1 then 8 else 0) else 0)
-  else if k == 2 then e102 g * e102 b * 7
-  else if k == 3 then e102 g * e102 b * 7
+  if k == 1 then (if e102 g == 1 then (if b == 0 then (if x == 0 then 3 else 7) else if e102 b == 1 then (if x == 0 then 3 else 8) else 0) else 0)
+  else if k == 2 then e102 g * e102 b * (if g == b then 4 else 7)
+  else if k == 3 then e102 g * e102 b * (if g == b then 4 else 7)
   else if k == 4 then e102 g * e102 b * 8
   else if k == 7 then e102 g * e102 b * 9
   else if k == 5 then (if e102 b == 1 then (if g == 0 then 12 else e102 g * 8) else 0)
@@ -137,9 +138,11 @@ def e141 (z o : Buf) (i k g b x p : UInt64) : Buf :=
   let t2 := e101 b;
   let t3 := e101 x;
   let h := e129 z i;
-  if k == 1 then (if b == 0 then e112 o 199 0 t1 x else e107 o 141 t1 t2 x)
-  else if k == 2 then e113 (e106 o 137 t2 t1) 4 t1 x
-  else if k == 3 then e113 (e106 o 137 t2 t1) 5 t1 x
+  if k == 1 then
+    (if x == 0 then (if b == 0 then e106 o 49 t1 t1 else e106 o 137 t2 t1)
+     else if b == 0 then e112 o 199 0 t1 x else e107 o 141 t1 t2 x)
+  else if k == 2 then e113 (if g == b then o else e106 o 137 t2 t1) 4 t1 x
+  else if k == 3 then e113 (if g == b then o else e106 o 137 t2 t1) 5 t1 x
   else if k == 4 then e107 o 139 t1 t2 x
   else if k == 7 then e108 o t1 t2 x
   else if k == 5 then (if g == 0 then e110 o t2 x else e107 o 137 t1 t2 x)

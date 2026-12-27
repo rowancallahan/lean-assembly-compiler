@@ -32,8 +32,9 @@ theorem keep_eq {a b : List UInt64} (h : NameSpec.keep a = some b) : b = a := by
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨a', hA, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.1 h
-  obtain ⟨g, l⟩ := dsN_tokG ht ha
+  obtain ⟨g, l⟩ := dsA_tokWF (dsN_tokG ht ha) hA
   cases keep_eq hb
   exact TypSound.tyDs_tokWF g l h
 
@@ -41,11 +42,13 @@ theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') :
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢; simp only at h ⊢
   have z : t255 [] = [] := by decide
-  by_cases hj : j10 (t92 t) = 1
+  by_cases hj : j10 (t137 (t92 t)) = 1
   · rw [ite_eq_left (by simp [hj])] at h ⊢
-    obtain ⟨hm, hl⟩ := t92_sound t ht (fun e => h (by rw [e]; exact z))
-    have hb := tokG_byte (dsN_tokG hT hm).1.choose_spec
-    unfold ds; rw [hm, Option.bind_some]
+    have hA : t137 (t92 t) ≠ [] := fun e => h (by rw [e]; exact z)
+    obtain ⟨hm, hl92⟩ := t92_sound t ht (fun e => hA (by rw [e]; decide))
+    obtain ⟨ha, hl⟩ := t137_sound (t92 t) hl92 hA
+    have hb := tokG_byte (dsA_tokWF (dsN_tokG hT hm) ha).1.choose_spec
+    unfold ds; rw [hm, Option.bind_some, ha, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj), Option.bind_some]
     exact (TypSound.t255_ok hl hb).resolve_left h
   · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h
@@ -55,9 +58,11 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
-    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hk : NameSpec.namesOk ts = true)
+    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) 
+    (ha : AscSpec.noAsc (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) : ds ts = some ts := by
   unfold ds; rw [dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
+  unfold AscSpec.dsA; rw [ite_eq_left ha, Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   unfold TypSpec.tyDs; rw [ite_eq_left hy]
 

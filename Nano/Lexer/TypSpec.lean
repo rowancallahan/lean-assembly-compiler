@@ -17,12 +17,12 @@ same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`
 WHAT IT MAY ASSUME: `match`, `fun`, the conditions, pipes and `_` are gone (the stages before), so an expression is one of
 the parser's forms or a new one.  It need not check the grammar: a text it reads differently from the parser has no parse.
 PLAIN NUMBERS.  A field gives a number its type, a pair does not.  A number that is the whole value of a field inside a `let`
-value (`l`) is written as a use of the identity def `UID`, whose parameter has type `UInt64`: Lean gives it that type at once.
+value (`l`) is written as a use of the identity def `@` (`UID`, `AscSpec.IDN`), whose parameter has type `UInt64`: Lean gives it that type at once.
 Every other number (in an operator, in parentheses, in an `if`) stays plain, and the stage relies on `NumSpec`, which reads it
 as a pair's field: a number that Lean would type by the field alone is a Nat there, and is then rejected or has the same value.
 A number in an operator must stay plain: Lean makes the 7 in `7 + (a <<< 3)` a Nat and rejects it, even as a field.
 Stricter than Lean: fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
-import Nano.Lexer.TokSplit
+import Nano.Lexer.AscSpec
 import Nano.Lexer.NameSpec
 namespace TypSpec
 open DsSpec
@@ -205,7 +205,7 @@ def arity (k : UInt64) : Option Nat :=
   else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
 
 /-- the identity def on `UInt64` (no Lean name) -/
-def UID : W := [14, 1, 36, 1, 117, 0]
+def UID : W := AscSpec.IDN
 
 /-- the values of the fields from `i` up to `j` of variable `p`, a `,` after each -/
 def keep (s : S) (p : W) (i j : Nat) : W := ((s.flds.drop i).take (j - i)).flatMap fun f => sub p f.val ++ [15]
@@ -441,14 +441,12 @@ def occurs (n : W) : Nat → W → Bool
   | 0, _ => false
   | f + 1, ts => match splitTok ts with | some (a, r) => a == n || occurs n f r | none => false
 
-/-- `def UID ( # : UInt64 ) : UInt64 := #` -/
-def uidDef : W := [1] ++ UID ++ [6, 14, 1, 35, 0, 8, 3, 7, 8, 3, 9, 14, 1, 35, 0]
-
-/-- **the types stage**: a text without structures is unchanged; fewer than 2^24 words out -/
+/-- **the types stage**: a text without structures is unchanged; the def of `@` is put first if this stage is the first to use
+`@` (`AscSpec.dsA` has put it there if the text has a `let x : UInt64 :=`); fewer than 2^24 words out -/
 def tyDs (ts : W) : Option W :=
   if noTy (ts.length + 1) ts then some ts else
   (top (ts.length + 1) [] [] ts).bind fun o =>
-    let o' := if occurs UID (o.length + 1) o then uidDef ++ o else o
+    let o' := if occurs UID (o.length + 1) o && !occurs UID (ts.length + 1) ts then AscSpec.IDDEF ++ o else o
     if o'.length < 2 ^ 24 then some o' else none
 
 end TypSpec

@@ -8,7 +8,7 @@ open CallProbe SimW SafeRun
 /-- **a def**: prologue (`proA 1 f r`, Gen's g38) ++ body ++ epilogue (`epi p q`) satisfies `DefXS` -/
 theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Prop} {Rb Wb : Nat → Prop} {Sb : SemW}
     (hIG : IGOK hb E0 IG) (hP : At C f (proA 1 f (nl - p)))
-    (hB : EVHwS KL C (f + 12) lb p nl (IGp IG E0 p) hb E0 Rb Wb q Sb) (hE : At C (f + 12 + lb) (epi p q))
+    (hB : EVHwS KL C (f + 6) lb p nl (IGp IG E0 p) hb E0 Rb Wb q Sb) (hE : At C (f + 6 + lb) (epi p q))
     (hpn : p ≤ nl) (hR : ∀ k, Rb k → k < p) (hnl : nl < 251) (hq : 8 * q < 2048) :
     DefXS KL C f p q IG hb E0 (defS p nl Sb) where
   run := fun s args H vs H' ret I0 z0 R0 hl ha hE0 hE62 hx1 hret hlo hhi hbase ha31 A0 hS => by

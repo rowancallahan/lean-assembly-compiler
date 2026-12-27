@@ -1,0 +1,240 @@
+# attacks_strictgaps.txt: 236 hand-made bodies from STRICT-GAPS against the number rule (1a108c53): 0 wrong accepts, 0 wrong values.
+# Each line is the body of `def g (a : UInt64) (b : UInt64) : UInt64 :=`; helpers: h (c) = c + 1, h2 (c) (d) = c + d,
+# pr (p : UInt64 × UInt64) = let (c, d) := p; c + d, lp : Nat → UInt64 → UInt64 (| 0, a => a | n + 1, a => lp n (a + 3)).
+# Columns: nano's verdict, Lean's verdict (4.35.0-rc3), body.
+acc acc a <<< (1 - 2)
+acc acc a >>> (0 - 1)
+acc acc a >>> (if a < b then 1 else 2)
+acc acc a <<< (if 1 < 2 then 1 else 2)
+acc acc if (a <<< 1) < 5 then a else b
+acc acc if a <<< 1 < 5 then a else b
+acc acc a + (if 1 < 2 then a else b)
+acc acc 1 + (if 1 < 2 then a else b)
+acc acc 1 + (if a < 2 then 3 else b)
+acc acc 1 + (if a < 2 then 3 else 4) + a
+acc acc let c := a + (if a < b then 3 else 4); c + (b <<< 2)
+acc acc let c := (if a < b then 3 else 4) + a; (b <<< 2) + c
+acc acc if (if a < b then 3 else 4) < a then a else b
+acc acc if a < (if a < b then 3 else 4) then a <<< 1 else b
+acc acc h (if a < b then 3 else 4)
+acc acc (if a < b then 3 else 4) + (if a < b then a else 5)
+acc acc (if a < b then 3 else 4) + (if a < b then 5 else 6) + a
+acc acc a + ((if a < b then 3 else 4) + (if a < b then 5 else 6))
+acc acc a <<< (b <<< 1)
+acc acc a <<< (1 + (if a < b then 1 else 2))
+acc acc let c := a <<< (if a < b then 1 else 2); c
+acc acc if a < b then 1 else (if b < a then 2 else h (b <<< 1))
+acc acc let c := (if a < b then 1 else (if b < a then 2 else a)); c + (a <<< 1)
+acc acc let c := (if a < b then 1 else (if b < a then 2 else h b)); c
+acc acc let c := (if a < b then 1 else h 2); c + b
+acc acc let c := (if a < b then 1 else bget (bpush bnew a) 0); c
+acc acc let c := (if 1 < 2 then 1 else a); c + b
+acc acc let c := (if a < b then 1 else a + (if b < a then 2 else 3)); c
+acc acc let c := (if a < b then 1 else a) + (if a < b then 2 else 3); (c <<< 1)
+acc acc if 1 < 2 && a < b then a else b
+acc acc if a < b && 1 < 2 then a else b
+acc acc let k := 3; if k < 5 && a < b then a else b
+acc acc let k := 3; if a < b || k == 3 then a <<< 1 else b
+acc acc if a < 3 && (b >>> 1) < 2 then a else b
+acc acc if (a <<< 1) < 3 && (b >>> 1) < 2 then a else b
+acc acc let k := 3; if k < 5 then a else b
+acc acc let k := 3; let j := k; if j == k then a else b
+acc acc let k := 3; if k == 3 then (a <<< 1) else b
+acc acc let k := (if a < b then 3 else 4); if k < 5 then a <<< 2 else b
+acc acc let k := (if 1 < 2 then 3 else 4); if 5 < k then a else b
+acc acc let k := (if a < b then 3 else 4); let j := (if k < 4 then k else 5); if j == 3 then a else b
+acc acc if (if a < b then 3 else 4) < 5 then a else b
+acc acc if (if a < b then 3 else 4) == (if b < a then 3 else 4) then a else b
+acc acc let k := 3; if (if a < b then k else 4) < 5 then a else b
+acc acc let k := 3; let c := a <<< 1; if k < 5 then c else b
+acc acc let k := 3; if k != 3 then a else b
+acc acc let k := 3; if k >= 3 then a else b
+rej acc let k := 3; if k > 2 then a else b
+rej acc let k := 3; if 2 <= k && k < 5 then a else b
+acc acc let k := 3; if 2 < k then (if k < 5 then a >>> 1 else 7) else b
+acc acc match 3 with | 3 => a | _ => b
+acc acc match a, 3 with | 0, 3 => a | _, _ => b
+acc acc match 3, a with | 3, 0 => a | _, _ => b
+acc acc match a with | 0 | 1 => 1 | _ => (b <<< 1)
+acc acc let k := 3; match k with | 3 => a | _ => b
+acc acc match (if a < b then 3 else 4) with | 3 => a | _ => b
+acc acc match a with | 0 => (match 3 with | 3 => 1 | _ => 2) | _ => b
+acc acc h (match a with | 0 => 1 | _ => b <<< 1)
+acc acc match a with | c => c + 1
+acc acc match 3 with | c => a
+acc acc match a + 1 with | 2 => (b <<< 1) + 1 | _ => b
+acc acc let k := 3; (match a with | 0 => b | _ => a)
+acc acc let k := 3; let c := a; (match c with | 0 => (if k < 4 then 1 else 2) | _ => b)
+acc acc match (a <<< 1) with | 2 => 1 | _ => 2
+acc acc match a with | 0 => (let k := 3; if k < 4 then a else b) | _ => b
+acc acc match a with | 0 => 7 | c => (match c with | 1 => 8 | d => d <<< 1)
+acc acc match a, b with | 0, 1 => 1 | 2, _ => b <<< 1 | _, _ => 3
+acc acc let c : UInt64 := 1; c + a
+acc acc let c : UInt64 := (if a < b then 1 else 2); c <<< 1
+acc acc let c : UInt64 := (match a with | 0 => 1 | _ => 2); a <<< c
+acc acc let c : UInt64 := (let k := 3; if k < 4 then 1 else 2); c
+acc acc let k := 3; let c : UInt64 := (if k < 4 then 1 else 2); c
+acc acc let c : UInt64 := 1 - 2; a >>> c
+acc acc let c : UInt64 := (let d : UInt64 := 1; d + 1); c + a
+acc acc let k := 3; let c : UInt64 := (match k with | 3 => 1 | _ => a); c
+acc acc let c : UInt64 := (if a < b then 1 else a <<< 1); c
+acc acc let c : UInt64 := (a <<< 1) + 1; c
+acc acc let c : UInt64 := (if 1 < 2 then b >>> 1 else 5); let k := 3; if k < 4 then c else 9
+acc acc let (p, q) := (a, b + 1); p + q
+acc acc let (p, q) := (a, if a < b then 1 else b); p + q
+acc acc let (p, q) := (a + 1, a <<< 1); p + q
+acc acc let (p, q) := (1 + a, b <<< 1); p + q
+acc acc let (p, q) := (if a < b then 1 else a, b <<< 1); p + q
+acc acc let c := h (1 + a) + (b <<< 1); c
+acc acc let (p, q) := (h 1, h (2 + 3)); p + q
+acc acc let (p, q) := (a, (if a < b then 3 else 4) + a); p <<< q
+acc acc let (p, q) := (a + (if b < a then 3 else 4), b); let (r, s) := (p <<< 1, q); r + s
+acc acc let (p, q) := (h (if a < b then 1 else 2), a >>> 3); (match p with | 2 => q | _ => p)
+acc acc let c := a + (if a < b then 3 else 4); (match b with | 0 => c | _ => 2)
+acc acc let c := (if a < b then 3 else 4) + a; (let (p, q) := (a, b); p + q + c)
+acc acc let c := a * (if a < b then 3 else 4); h (let d := c; d <<< 1)
+acc acc let c := a + (if a < b then 3 else 4); if c < 5 then 1 else 2
+acc acc let c := a + (if a < b then 3 else 4); (match c with | 0 => a | _ => b)
+acc acc if a < (if a < b then 3 else 4) then (b <<< 1) else b
+acc acc let c := (if a == (if a < b then 3 else 4) then 1 else a); c + (b >>> 1)
+acc acc a + (1 - 2)
+acc acc (1 - 2) + a
+acc acc if 1 - 2 < a then a else b
+acc acc h (1 - 2)
+acc acc (if a < b then 1 - 2 else a) >>> 60
+acc acc let c := (if a < b then 0 - 1 else a); c >>> 60
+acc acc let c := (if a < b then a else 0 - 1); (b <<< 1) + (c >>> 60)
+acc acc if a < 1 - 2 then 1 else 2
+acc acc a + (2 - 3) * (if a < b then 1 - 2 else 3 - 5)
+acc acc let c := a + (if a < b then 0 - 1 else 2 - 5); (c >>> 60) + (b <<< 1)
+acc acc let c := a + (0 - 1) / 2; (c >>> 60) + (b <<< 1)
+acc acc let c := (0 - 1) / 2 + a; (c >>> 60) + (b <<< 1)
+acc acc if 3 > a then 1 else b <<< 1
+acc acc let c := (if a > 3 then 1 else a); c
+acc acc if 3 >= (if a < b then a else 4) then a else b
+rej acc let c := (if 5 > 3 then 1 else a); c + (b <<< 1)
+rej rej if 3 > (a >>> 1) then 1 else 2
+acc acc if (if a < b then 3 else a) < (a >>> 1) then a else b
+rej rej if (if a < b then 3 else 4) < (a >>> 1) then a else b
+acc acc let d := (if a < b then a + (if b < a then 3 else 4) else (b <<< 1)); d
+acc acc let d := a + (if b < a then 3 else 4); let e := b <<< 1; d + e
+acc acc let d := (if b < a then 3 else 4) * a; (match b with | 0 => d | _ => b <<< 1)
+acc acc let k := 3; h (if k < 4 then 1 else 2)
+acc acc let k := 3; h (if k < 4 then 1 else (b <<< 1)) + (if k == 3 then a else 2)
+rej acc let k := 3; lp k a
+rej acc let k := 3; lp k (if k < 4 then a else b)
+acc acc lp 3 1 + (b <<< 1)
+rej acc lp (if a < b then 3 else 4) a
+rej acc let k := (if a < b then 3 else 4); lp k (b <<< 1)
+rej acc let k := 3; lp k a + (if k < 2 then 1 else b)
+rej acc let k := 3; let j := (if a < b then k else 5); lp j (lp k a)
+rej acc lp (let c := a; 3) b
+rej acc lp (match a with | 0 => 3 | _ => 4) b
+rej acc let k := 3; let c := lp k a; if k < 5 then c <<< 1 else 2
+acc acc if a == 3 then 1 else if 3 == b then 2 else b >>> 1
+acc acc if 3 == a then (if 4 == 4 then 1 else 2) else b
+acc acc let c := (if 3 == a then 1 else b); (c <<< 1) + 1
+acc acc let c := (if a == b then 1 else 2) + a; c
+acc acc let c := a + 1 + (if a == b then 1 else 2); c <<< 1
+acc acc let c := a + 1; let d := c + (if a < 2 then 1 else 2); (a >>> 1) + d
+acc acc let c := (a, b); let (p, q) := c; p + q + 1
+acc acc let c := (a + 1, if a < b then 1 else b); let (p, q) := c; (p <<< 1) + q
+acc acc let (p, q) := (a, b); let (r, s) := (q + 1, if p < 2 then 1 else p); r + (s <<< 1)
+acc acc let c := bget (bpush bnew 1) (if a < b then 0 else 1); c + (b <<< 1)
+acc acc let t := bpush (bpush bnew (1 + a)) (if a < b then 3 else 4); bget t 1 + (b >>> 1)
+acc acc let t := bpush bnew 5; let k := 0; if k < 1 then bget t 0 else 7
+acc acc bget (bpush bnew (if 1 < 2 then 5 else 6)) 0 + (a <<< (if 2 < 1 then 5 else 6))
+acc acc let c := h (if 1 < 2 then 5 else 6); let d := (if 1 < 2 then c else 6); d <<< 1
+acc acc let c := (if a < b then (if b < 3 then 1 else 2) else (if a < 3 then b else 4)); c + (a <<< 1)
+acc acc let c := (if a < b then (if b < 3 then 1 else 2) else (if a < 3 then 3 else 4)); if c < 2 then a else b
+acc acc let c := (if a < b then (if b < 3 then 1 else a) else (if a < 3 then 3 else 4)); c >>> 1
+acc acc let c := a + (if a < b then (if b < 3 then 1 else 2) else (if a < 3 then 3 else 4)); (c >>> 1) + (b <<< 1)
+rej acc if 18446744073709551616 < 5 then a else b
+rej acc let k := 18446744073709551617; if k == 1 then a else b
+rej acc match 18446744073709551616 with | 0 => a | _ => b
+acc acc let k := 18446744073709551615; if k < 18446744073709551615 then a else b
+acc acc if 18446744073709551615 < 18446744073709551614 then a else b
+rej acc a + 18446744073709551616
+rej acc let k := 99999999999999999999999; if k < 5 then a else b
+rej acc if 36893488147419103232 == 0 then a else b
+rej acc lp 18446744073709551616 a
+rej rej match a with | 0 => 1 | 0 => 2 | _ => 3
+rej rej match a with | 0 | 0 => 1 | _ => 3
+rej rej match a with | c => 1 | _ => 2
+rej rej match a with | _ => 1 | 0 => 2
+rej rej match a, b with | 0, _ => 1 | 0, 1 => 2 | _, _ => 3
+rej rej match a, b with | _, _ => 1 | 0, 1 => 2
+rej rej match a, b with | 0, _ => 1 | _, 0 => 2 | 0, 0 => 4 | _, _ => 3
+rej acc match a, b with | 0, 1 => 1 | c, d => c + d
+rej acc match a, b with | c, 1 => c | 0, d => d | _, _ => 3
+rej rej match a, b with | c, 1 => c | 0, 1 => 9 | _, _ => 3
+rej rej match a with | 0 | 1 => 1 | 1 | 2 => 5 | _ => 3
+rej rej match a with | 0 | 1 => 1 | 1 => 5 | _ => 3
+rej rej match 3 with | 3 => a | 4 => b | 3 => 7 | _ => 1
+rej rej match 3 with | c => a | _ => b
+rej rej match a with | 1 => 2 | c => c | d => d + 1
+acc acc match 3 with | k => (match a with | 0 => (if k < 4 then 1 else 2) | _ => b)
+acc acc match a with | 0 => 1 | k => (let j := 3; if j < 4 then k else 2)
+acc acc match 3 with | 0 => a | c => if c == 3 then b else a
+acc acc if 5 > (if a < b then a else 3) then a else b
+acc acc let c := (if a < b then 1 else a); if 3 > c then c <<< 1 else b
+rej rej (if 3 > a then 1 else 2) + (b <<< 1)
+rej rej (if a < b then 1 else 2) > (a >>> 1)
+rej rej if (if a < b then 1 else 2) >= (a >>> 1) then a else b
+acc acc if (a >>> 1) >= (if a < b then 1 else 2) then a else b
+rej rej if (a >>> 1) > 3 && 3 > (b >>> 1) then a else b
+rej rej if 2 != (b >>> 1) then a else b
+acc acc if 3 < 5 && (a <<< 1) < b then a else b
+acc acc if (a <<< 1) < b && 3 < 5 then a else b
+rej rej if 3 < 5 || 2 < (a <<< 1) then a else b
+acc acc let (p, q) := (if a < b then (a, b) else (b, a <<< 1)); p + q + 1
+acc acc pr (if a < b then (1, 2) else (a, b <<< 1))
+acc acc pr (1, a <<< 1)
+acc acc let (p, q) := (pr (a, 1 + 2), 5 + a); p + q
+acc acc let c := pr (if 1 < 2 then (1, a) else (2, 3)); c <<< 1
+acc acc let a := 3; if a < 5 then b else b + 1
+acc acc let k := 3; let k := a; k + 1
+acc acc let k := a; let k := 3; if k < 4 then b else a
+acc acc let k := 3; let j := k; let k := a; if j < 4 then k <<< 1 else b
+acc acc let (p, q) := (a + (if a < b then 1 else 2), b <<< 1); p + q
+acc acc h2 (a + (if a < b then 1 else 2)) (b <<< 1)
+acc acc h2 (if a < b then 1 else 2) (b <<< 1)
+acc acc h2 (1 + 2) (let c := b; c <<< 1)
+acc acc (a + (if a < b then 1 else 2)) <<< b
+acc acc (a + (if a < b then 1 else 2)) <<< (b <<< 1)
+acc acc (1 + a) <<< (b <<< 1)
+acc acc a <<< (if a < b then b <<< 1 else 1)
+acc acc (if a < b then 1 else a) <<< (b >>> 1)
+acc acc a <<< (if 1 < 2 then 1 else 2) <<< (b >>> 1)
+acc acc (a <<< 1) + (b <<< 2)
+acc acc (a <<< (1 + 1)) + (b <<< (2 * 3)) + 1
+acc acc let c := a <<< 1; let d := (if c < 3 then 1 else 2) + c; d + (b >>> 1)
+acc acc let c := (if a < 3 then 1 else 2) + (if b < 3 then a else 2); c + (b >>> 1)
+acc acc let c := (if a < 3 then 1 else 2) * (if b < 3 then 3 else 2) + a; c + (b >>> 1)
+acc acc let c := a + (if a < 3 then 1 else 2) * (if b < 3 then 3 else 2); (b >>> 1) + c
+acc acc let c := a + (if a < 3 then 1 else 2) * (if b < 3 then 3 else 2); let (p, q) := (c, b <<< 1); p + q
+acc acc if a + (if a < 3 then 1 else 2) < b then b <<< 1 else 3
+acc acc if (if a < 3 then 1 else 2) + a < (if a < 3 then 1 else 2) then b <<< 1 else 3
+acc acc let c := (if (if a < 3 then 1 else 2) < a then 5 else b); c + (a <<< 1)
+acc acc let c := (if (if a < 3 then 1 else 2) < 2 then a else b); c + (a <<< 1)
+acc acc let c := (if (if a < 3 then 1 else 2) < 2 then 5 else b); c + (a <<< 1)
+acc acc let c := (if 1 < 2 then (if 3 < 4 then 5 else a) else 6); c + (a <<< 1)
+acc acc let c := (if a < b then (if a < 4 then 5 else 6) else (if b < 4 then a else 6)); (a <<< 1) + c
+acc acc let c := (if a < b then (if a < 4 then 5 else 6) else (if b < 4 then 7 else (if a < 1 then 8 else b))); (a <<< 1) + c
+rej acc let c := (if a < b then a else (if b < 4 then 7 else h (let d := a; d))); c
+acc acc let c := (if a < b then (if a < 4 then a else 6) else h (let d := a; d)); c
+acc acc let c := (if a < b then 6 else h a); (match c with | 6 => 1 | _ => c <<< 1)
+acc acc let c := h (if a < b then 6 else 7) + 1; (match c with | 6 => 1 | d => d <<< 1)
+acc acc let c := (if a < b then 1 else a); let d := (if a < b then c else 2); let e := (if a < b then 3 else d); e + (b <<< 1)
+acc acc let k := 1; let c := (if a < b then a else 2); let j := (if k < 2 then 3 else 4); if j < 4 then c <<< 1 else c
+acc acc let k := 1; let j := (if a < b then k else 4); let i := (if j == 1 then j else k); if i < 4 then a <<< 1 else b
+acc acc let k := 1; (if k < 2 then (if a < b then 1 else a <<< 1) else (match a with | 0 => 1 | _ => 2))
+acc acc let c := a + 1; let k := 2; let d := c + (if k < 3 then 1 else 2); (match d with | 3 => (if k == 2 then 1 else b) | _ => d)
+acc acc let c := a &&& 255; let d := c ||| (if c < 3 then 256 else 512); let e := d ^^^ (b >>> (if c < 9 then 1 else 2)); e
+acc acc let c := (a >>> 1, if a < b then 1 else b); let (p, q) := c; if q < 3 then p else q <<< 1
+rej rej let c := a / (if b < 3 then 1 else b); let d := c % (if c < 3 then 7 else 9); d - (if d < 3 then 1 else 2) * (b <<< 1)
+acc acc (if a < b then a else 1) - (if b < a then 2 else b) * (if a == b then 3 else 4)
+acc acc (if a < b then 1 else 2) - (if b < a then 2 else b) * (if a == b then 3 else 4)
+acc acc (if a < b then 1 else 2) - (if b < a then 2 else 3) * (if a == b then 3 else a)
+acc acc (if a < b then 1 else 2) - (if b < a then 2 else 3) * (if a == b then 3 else 4) + a
+acc acc a - (if a < b then 1 else 2) - (if b < a then 2 else 3) * (if a == b then 3 else 4)

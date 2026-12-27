@@ -39,7 +39,7 @@ theorem t246_ok (ht : Txt t) {h a : UInt64} (hh : h.toNat < 33554432) (ha : 0 < 
     have stop : decls ss (F + 1) (t.drop i.toNat) = some ([], t.drop i.toNat) → ∃ fs w', decls ss (F + 1) (t.drop i.toNat) = some (fs, t.drop i.toNat) ∧ u = u ++ w' ∧
       Rows (FldR t ss P) (u ++ w') a (bsize (u ++ w')) (fl ++ fs.map (mkF ss)) ∧ i.toNat ≤ t.length ∧ cost (fs.map (mkF ss)) + i.toNat ≤ i.toNat ∧
       w'.length + i.toNat ≤ i.toNat ∧ ∀ q ∈ fs, ∀ f ∈ fl, f.name ≠ q.1 := fun h => ⟨[], [], h, by simp, by simpa using R, hi, by simp [cost], by simp, by simp⟩
-    simp only [t246, beq_iff_eq]
+    simp only [t246, show k0 + 10 = 10 from rfl, beq_iff_eq]
     by_cases h14 : bget t i = 14
     rotate_left
     · simp only [h14, ite_false, show ¬ ((0 : UInt64) = 8) by decide]

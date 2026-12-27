@@ -62,7 +62,7 @@ for d, c in [("+def k (c : UInt64) : UInt64 → UInt64 := fun b => c - b", C2), 
     add(d.lstrip("+"), c, d[0] == "+")
 for d in ["def m : List UInt8 → List UInt8 := fun x => put [] (rd x 0)", "def m : List UInt8 → List UInt8 | x => put [] (rd x 0)",
           "def k : List UInt8 → UInt64 → UInt64 := fun x i => rd x i + 1\ndef m (x : List UInt8) : List UInt8 := put [] (k x 1)"]: add(d, None, True)   # (whole programs)
-for at in ["@[inline] ", "@[simp] ", "@[reducible] ", "private ", "@[specialize] ", "@[noinline] ", "/-- doc -/\n"]:
+for at in ["@[inline] ", "private ", "@[specialize] ", "@[noinline] ", "/-- doc -/\n"]:
     for d in ["def k : UInt64 → UInt64 := fun b => b + 1", "def k : UInt64 → UInt64 | 0 => 5 | n => n + 1", "def k : UInt64 → UInt64 | n => n + 1"]: add(at + d, C1, True)
 add("section\ndef k : UInt64 → UInt64 | b => b + 1\nend", C1, True)
 add("def k : /- c -/ UInt64 → -- c\n  UInt64 := /- c -/ fun -- c\n  b /- c -/ => b + 1", C1, True)

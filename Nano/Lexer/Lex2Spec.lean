@@ -8,7 +8,7 @@ it is a numeral with `_` separators or a base prefix `0x` / `0X`, `0b` / `0B`, `
 Trivia (no tokens; Testing/notes/archive/SYNTAX_EXP.md): two dashes up to the newline; a nested block comment
 (slash-dash ... dash-slash; unterminated: rejected); a doc comment (slash-dash-dash or slash-dash-bang): as Lean, the
 whitespace, line comments and plain block comments right after the opener are skipped before its nested body; an
-attribute `@[ name, … ]` (names `inline`, `reducible`, `simp`, `noinline`, `specialize`; `reducible` at most once: `attrOnce`); the word `private`.  A slash-dash-dash doc comment, an
+attribute `@[ name, … ]` (names `inline`, `noinline`, `specialize`); the word `private`.  A slash-dash-dash doc comment, an
 attribute and `private` must be followed (after whitespace and comments) by what Lean allows after them: `@[`, `private`,
 `def` or, after a doc comment, `structure` (`declNext`); a slash-dash-bang module doc by a command (`cmdNext`), so nano accepts no modifier Lean
 rejects.  Scope lines `namespace N`, `section`, `end`, `end N` (`scopeLine`, `nsName`) become marker tokens
@@ -134,10 +134,9 @@ def scopeLine (k : Nat) (r : List UInt8) : Option (List UInt8 × List UInt8) :=
     (if n = [] then k ≠ 0 else k ≠ 1 ∧ r.head? = some 32 ∧ nsName n = true)
   then some (n, e) else none
 
-/-- the attribute names accepted: `inline`, `reducible`, `simp`, `noinline`, `specialize` (Testing/notes/FE_TRIVIA.md:
-Lean 4.35 accepts the last three on every nano definition, in any order, repeated, and mixed with the first two) -/
-def attrNames : List (List UInt8) := [[105, 110, 108, 105, 110, 101], [114, 101, 100, 117, 99, 105, 98, 108, 101],
-  [115, 105, 109, 112], [110, 111, 105, 110, 108, 105, 110, 101], [115, 112, 101, 99, 105, 97, 108, 105, 122, 101]]
+/-- the attribute names accepted: `inline`, `noinline`, `specialize`, in any order, repeated.  Not `simp` and not `reducible`:
+Lean does work for them that fails for some programs (Testing/notes/FE_TRIVIA.md section 7) -/
+def attrNames : List (List UInt8) := [[105, 110, 108, 105, 110, 101], [110, 111, 105, 110, 108, 105, 110, 101], [115, 112, 101, 99, 105, 97, 108, 105, 122, 101]]
 
 /-- the contents of `@[` … `]` as Lean's grammar, names from `attrNames`: `name (, name)*`, spaces around; the rest after
 the `]`.  `w`: the name being read (reversed); `d`: a name has been read since the start or the last comma -/
@@ -152,11 +151,6 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
       else if b == 44 then (if d' then attrEnd r [] false else none)
       else if b == 93 then (if d' then some r else none)
       else none
-
-/-- no repeated `reducible` in the attribute text `a` (the bytes between `@[` and `]`): Lean rejects a second one
-("failed to set `[reducible]`": the declaration is no longer `[semireducible]`), while a repeated `inline` is fine.
-Of the names in `attrNames` only `reducible` has a `b` (98), and exactly one (`simp`, `noinline`, `specialize` have none) -/
-def attrOnce (a : List UInt8) : Bool := decide (a.count 98 ≤ 1)
 
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
@@ -235,7 +229,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
         else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)
     else if c == 64 && r.head? == some 91 then
       (attrEnd r.tail [] false).bind fun t =>
-        if declNext 1 t && attrOnce (r.tail.take (r.tail.length - t.length)) then some ([], t) else none
+        if declNext 1 t then some ([], t) else none
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
       | some (s, k) => some ([k], (c :: r).drop s.length)
       | none =>

@@ -210,7 +210,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
   split at H
   · refine fin_step ok H (by omega) ?_
     split
-    · simp [UID]; omega
+    · simp [UID, AscSpec.IDN]; omega
     · omega
   split at H
   · split at H
