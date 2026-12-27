@@ -410,10 +410,9 @@ def step (e e' h : Expr) : M Unit := modify fun s => { s with trace := s.trace.m
 
 /-- `K as = body as`, as an instance of a theorem about variables: left to the kernel, this comparison may unfold other constants instead of `K`
 and then evaluate the program's tests -/
-def unfoldStep (e : Expr) : M Unit := do
-  if (← get).trace.isNone then return
+def unfoldEq (e : Expr) : M (Option (Expr × Expr)) := do
   let f := e.getAppFn; let as := e.getAppArgs
-  let some (.defnInfo d) := (← getEnv).find? f.constName! | return
+  let some (.defnInfo d) := (← getEnv).find? f.constName! | return none
   let val := d.value.instantiateLevelParams d.levelParams f.constLevels!
   let (ar, ty, prf) ← forallBoundedTelescope (← inferType f) (some as.size) fun xs _ => do
     let l := mkAppN f xs
@@ -428,7 +427,11 @@ def unfoldStep (e : Expr) : M Unit := do
       pure n
   let mut h := mkAppN (mkConst n) (as.extract 0 ar)
   for a in as.extract ar as.size do h ← mkCongrFun h a
-  step e (val.beta as) h
+  return some (val.beta as, h)
+
+def unfoldStep (e : Expr) : M Unit := do
+  if (← get).trace.isNone then return
+  if let some (e', h) ← unfoldEq e then step e e' h
 
 /-- a `match` on literals, `e = K M s arms`, as a chain of `if`s, and the proof: an instance of a theorem in which `s` is a variable. For `s = a * 2^63` itself the
 kernel must not compare two forms of the `match`: it would test whether `a * 2^63` is the literal, and count to 2^63 (`Eq.ndrec_symm`, axiom K).
@@ -1740,8 +1743,8 @@ partial def bodyOf (n : Name) (s : String) : M (Expr × Option Expr) := do
     let C ← inferType c
     let hole ← withLocalDeclD `r C fun z => do mkLambdaFVars #[z] (b.replace fun e => if e == c then some z else none)
     let fb' ← zetaReduce (← strip (← Core.betaReduce (← unfoldM (fb.beta c.getAppArgs))))
-    let h := match q with | some q => mkAppN (mkConst q) c.getAppArgs | none => mkApp2 (mkConst ``Eq.refl [1]) C c
-    let h ← mkAppM ``congrArg #[hole, h]
+    let h ← match q with | some q => pure (mkAppN (mkConst q) c.getAppArgs) | none => pure (((← unfoldEq c).map (·.2)).getD (mkApp2 (mkConst ``Eq.refl [1]) C c))
+    let h ← mkEqTrans (← mkAppM ``congrArg #[hole, h]) (← mkAppM ``Trial.E_rfl #[hole, fb'])
     return (← mkLambdaFVars ys (← mkAppM ``Trial.E #[hole, fb']), some (← mkLambdaFVars ys h))
   let some (_, x) := r.given.lookup s | err m!"`{s}` is not a def of nano's table"
   let nano := toE r x
