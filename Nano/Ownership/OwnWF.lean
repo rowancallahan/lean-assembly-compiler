@@ -66,16 +66,9 @@ theorem pExpr_ar {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, 
   pExpr_nd ndAr_cl h
 
 theorem pDef_ar {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) : NdAr da.body := by
-  unfold pDef at h
-  repeat' (first
-    | (cases h; done)
-    | (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl, -⟩ := h
-       first
-       | exact ⟨pExpr_ar (by assumption), pExpr_ar (by assumption)⟩
-       | exact pExpr_ar (by assumption))
-    | split at h
-    | (simp only [Option.bind_eq_some_iff, Prod.exists] at h
-       repeat (obtain ⟨_, h⟩ := h)))
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact ⟨pExpr_ar hz, pExpr_ar hs⟩
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 => exact pExpr_ar hb
 
 theorem pDefs_ar (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∀ a ∈ as, NdAr a.body

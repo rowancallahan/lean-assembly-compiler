@@ -6,64 +6,9 @@ open ParSpec NanoMain
 
 theorem pDef_cap (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : da.nslots < 2 ^ 20 ∧ da.nres < 2 ^ 20 := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · cases h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                      simp only at h
-                      split at h
-                      · split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h
-                        obtain ⟨rfl, rfl, rfl⟩ := h
-                        simp only [not_or, Nat.not_le] at *; omega
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h
-                obtain ⟨rfl, rfl, rfl⟩ := h
-                simp only [not_or, Nat.not_le] at *; omega
-          · cases h
-        · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact ⟨hb1, hb2⟩
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 => exact ⟨hb1, hb2⟩
 
 theorem pDefs_cap (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∀ d ∈ as, d.nslots < 2 ^ 20 ∧ d.nres < 2 ^ 20
