@@ -26,6 +26,7 @@ import Nano.Parser.ParInvExpr2
 import Nano.Parser.ParInvBuild
 import Nano.Parser.ParInvCall
 import Nano.Parser.ParInvArg
+import Nano.Parser.ParInvRot
 import Nano.Parser.ParInvAtom
 import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvPrev
