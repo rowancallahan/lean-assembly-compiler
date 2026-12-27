@@ -1424,7 +1424,10 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
       (mkApp3 (mkConst ``Except.ok [0, 0]) errT (mkApp (mkConst ``List [0]) row) tabE)
     let fin (h : Expr) := mkAppN (mkConst ``Trial.codeComputes) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
     -- NANO_TEXT=skip (the fuzzer): the check of the text is left as a hypothesis, which stays in the statement
-    let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else TextCheck.check nn bytes tabE addThm
+    let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else match ← TextCheck.check nn bytes tabE addThm with
+      | some h => pure (some h)
+      -- a `let` that ends at its line break: `emitXs` as a whole, which the kernel can only run on short texts
+      | none => pure (if bytes.length ≤ 800 then some (mkApp3 (mkConst ``Trial.reads_ok) srcE tabE (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))) else none)
     let small := reads.isSome
     let conclL := mkApp2 (mkConst ``Trial.CodeComputesLoaded) srcE mE
     let finL (h : Expr) := mkAppN (mkConst ``Trial.codeComputesLoaded) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
