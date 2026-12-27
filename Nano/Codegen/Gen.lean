@@ -86,10 +86,13 @@ def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, o, d, v, b => o
   | n + 1, o, d, v, b =>
     if b == 0 then o else g73 n (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
+/-- the bits of v below its top 11-bit piece (a def, so that the number rule sees a UInt64) -/
+def g79 (v : UInt64) : UInt64 :=
+  if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+    else if v < 36028797018963968 then 44 else 55
 /-- li d, v: the value in 11-bit pieces, as many as it needs -/
 def g23 (o : Buf) (d v : UInt64) : Buf :=
-  let b := (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
-    else if v < 36028797018963968 then 44 else 55);
+  let b := g79 v;
   g73 5 (bpush o (g10 d 0 (v >>> b))) d v b
 /-- the s0 offset of slot `s` -/
 def g24 (p s : UInt64) : UInt64 :=

@@ -689,8 +689,7 @@ def l15 (h : Buf) (c : UInt64) : Buf :=
 -- an operator (R3: a prefix operator may be the token after `=>`); k: the kind it leaves (2 for `=>`); c: the column
 -- after it
 def l16 (h : Buf) (k c : UInt64) : Buf :=
-  let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
-  bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
+  bset (bset (bset (bset (bset (bset h 7 (if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1)) 1 0) 2 k) 3 0) 4 0) 0 c
 
 -- the `.` of `UInt64.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
@@ -4077,10 +4076,13 @@ def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, o, d, v, b => o
   | n + 1, o, d, v, b =>
     if b == 0 then o else g73 n (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
+/-- the bits of v below its top 11-bit piece (a def, so that the number rule sees a UInt64) -/
+def g79 (v : UInt64) : UInt64 :=
+  if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+    else if v < 36028797018963968 then 44 else 55
 /-- li d, v: the value in 11-bit pieces, as many as it needs -/
 def g23 (o : Buf) (d v : UInt64) : Buf :=
-  let b := (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
-    else if v < 36028797018963968 then 44 else 55);
+  let b := g79 v;
   g73 5 (bpush o (g10 d 0 (v >>> b))) d v b
 /-- the s0 offset of slot `s` -/
 def g24 (p s : UInt64) : UInt64 :=

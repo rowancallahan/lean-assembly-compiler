@@ -25,6 +25,14 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
   match and pipe: Lean reads them as Nat unless a UInt64 meets them; the fixed matrix of such forms is `lit_probe.py`, run by
   main_checks), `uop` (prefix `-`, `~~~`), `nam` (`UInt64.add a b`, `max a b`, `min a b`; matrix: `op_probe.py`),
   `mix` (all but `u32` and `lit` in one program), `base` (none).
+  In `mix` each def, then the main def, then the trivia is drawn again until nano accepts it (up to 40 draws, the longest of
+  4 accepted ones is taken): drawn once, nano accepted 1 to 3 programs of 60, since a program needs all of its defs
+  accepted and no single feature was to blame (leaving one out gave at most 11 of 60).  So the programs of `mix` depend on
+  the compiler.  At least half must be accepted (asserted).  Not in `mix`'s accepted programs, because nano rejects them:
+  `(e : UInt64)`, named sections, a variable or an or-pattern in a multi-scrutinee arm.
+* A set of which nano accepts nothing (`u32`) is printed as REJECT-ONLY: it compares no output.
+* Lean runs with `-M 3000` (MB) and 300 s.  A program over the limit has no verdict and is not a pass; more than 1 % of
+  them in a set (of generated + mutants) fails the run.
 * Strictness mutants: token edits (delete, duplicate, swap, replace or insert from a pool of operators, keywords and
   punctuation) and layout edits (indentation of a line, join / break lines, glue tokens, a space inside an operator,
   `;` ↔ newline, comments, tab, CR). A mutant nano accepts is checked by Lean alone, exactly Prelude ++ text.

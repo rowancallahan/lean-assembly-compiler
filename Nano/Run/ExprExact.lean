@@ -123,7 +123,7 @@ theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
 theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   obtain ⟨b, hb, e⟩ : ∃ b : UInt64, b.toNat = 11 * liN v.toNat ∧ g23 o d.toUInt64 v = g73 5 (bpush o (g10 d.toUInt64 0 (v >>> b))) d.toUInt64 v b := by
     refine ⟨_, ?_, rfl⟩
-    simp only [UInt64.lt_iff_toNat_lt, UInt64.reduceToNat, liN]
+    simp only [g79, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat, liN]
     repeat' split
     all_goals rfl
   have hk := liN_le v.toNat

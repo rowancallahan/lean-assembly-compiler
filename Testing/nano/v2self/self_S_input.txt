@@ -651,8 +651,7 @@ def l15 (h : Buf) (c : UInt64) : Buf :=
   bset (bset (bset (bset (bset (bset (bset (bset h 5 0) 6 0) 8 0) 1 0) 2 0) 3 0) 4 0) 0 c
 
 def l16 (h : Buf) (k c : UInt64) : Buf :=
-  let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
-  bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
+  bset (bset (bset (bset (bset (bset h 7 (if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1)) 1 0) 2 k) 3 0) 4 0) 0 c
 
 def l25 (h : Buf) (w : UInt64) : Buf :=
   let a := bget h 3 + w;
@@ -3875,9 +3874,12 @@ def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | n + 1, o, d, v, b =>
     if b == 0 then o else g73 n (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
 
+def g79 (v : UInt64) : UInt64 :=
+  if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+    else if v < 36028797018963968 then 44 else 55
+
 def g23 (o : Buf) (d v : UInt64) : Buf :=
-  let b := (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
-    else if v < 36028797018963968 then 44 else 55);
+  let b := g79 v;
   g73 5 (bpush o (g10 d 0 (v >>> b))) d v b
 
 def g24 (p s : UInt64) : UInt64 :=
