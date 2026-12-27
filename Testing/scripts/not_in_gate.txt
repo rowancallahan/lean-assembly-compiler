@@ -160,3 +160,5 @@ Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/setup/box.sh | delete | sets up a machine for Testing/asm/triple.py, which is gone
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
+Testing/nano/boolnative/facts.py | tool | design of Bool (BOOL_DESIGN.md): what Lean accepts; nothing is built yet
+Testing/nano/boolnative/grid.py | tool | design of Bool: the planned rewriting against Lean; joins the gate with the feature

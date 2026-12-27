@@ -1,0 +1,230 @@
+# a comparison is a value
+Bool: a == b  =>  ok false true false false
+Bool: a != b  =>  ok true false true true
+Bool: a < b  =>  ok true false false true
+Bool: a ≤ b  =>  ok true true false true
+Bool: a >= b  =>  ok false true true false
+Bool: a = b  =>  ok false true false false
+Bool: a ≠ b  =>  ok true false true true
+Bool: 3 < a  =>  ok false true true false
+Bool: 3 < 5  =>  ok true true true true
+Bool: 3 - 5 < 1  =>  ok true true true true
+Bool: 5 == 5  =>  ok true true true true
+Bool: a % 4 == 0 && a % 100 != 0 || a % 400 == 0  =>  ok true false true false
+Bool: a < b && b < 9  =>  ok true false false false
+Bool: a < b ∧ b < 9  =>  ok true false false false
+Bool: ¬ a < b  =>  ok false true true false
+Bool: !(a < b)  =>  ok false true true false
+Bool: !a < b  =>  ok false true true false
+Bool: !a == b  =>  ok true false true true
+Bool: (a < b)  =>  ok true false false true
+Bool: decide (a < b)  =>  ok true false false true
+Bool: a < b || p  =>  ok true false true true
+Bool: p || a < b  =>  ok true false true true
+Bool: if a < b then true else false  =>  ok true false false true
+Bool: if a < b then a == 1 else p  =>  ok false false true true
+Bool: if a < b then a < 1 else p  =>  ok true false true false
+Bool: let c := a + 1; c < b  =>  ok true false false true
+Bool: (let c := a + 1; c) < b  =>  ok true false false true
+Bool: a <<< 3 < b  =>  ok true false false true
+Bool: 1 + a < b  =>  ok true false false true
+Bool: a == b == p  =>  no unexpected token '=='; expected command ["false", "true", "false", "false"]
+Bool: (a == b) == p  =>  ok false false false true
+Bool: p == (a == b)  =>  ok false false false true
+Bool: p == (a < b)  =>  ok true true false false
+Bool: (a < b) == p  =>  ok true true false false
+Bool: (a < b) = p  =>  ok true true false false
+Bool: (a < b) == (b < a)  =>  ok false true false false
+Bool: a < b && b < 9 ∧ p  =>  no unexpected token '∧'; expected command ["true", "false", "false", "false"]
+Bool: P a  =>  ok true false true false
+Bool: !P a  =>  ok false true false true
+Bool: !P a && p  =>  ok false false false false
+Bool: ! p  =>  ok false true false true
+Bool: not p  =>  ok false true false true
+Bool: P a |> not  =>  ok false true false true
+Bool: p.not  =>  ok false true false true
+Bool: and p q  =>  ok false false true false
+Bool: p && q  =>  ok false false true false
+Bool: p & q  =>  no unexpected token '&'; expected command ["true", "false", "true", "false"]
+Bool: p ^^ q  =>  ok true true false false
+Bool: xor p q  =>  ok true true false false
+Bool: p != q  =>  ok true true false false
+Bool: p == q  =>  ok false false true true
+Bool: p = q  =>  ok false false true true
+Bool: p ≠ q  =>  ok true true false false
+Bool: p ∧ q  =>  ok false false true false
+Bool: p ∨ q  =>  ok true true true false
+Bool: ¬ p  =>  ok false true false true
+Bool: p = true  =>  ok true false true false
+Bool: p == true  =>  ok true false true false
+Bool: true  =>  ok true true true true
+Bool: false  =>  ok false false false false
+Bool: Bool.true  =>  ok true true true true
+Bool: .true  =>  ok true true true true
+Bool: !true  =>  ok false false false false
+Bool: p < q  =>  ok false true false false
+Bool: p ≤ q  =>  ok false true true true
+Bool: max p q  =>  ok true true true false
+Bool: 1  =>  no failed to synthesize instance of type class OfNat Bool 1
+Bool: a  =>  no Type mismatch a
+Bool: a + 1  =>  no failed to synthesize instance of type class HAdd UInt64 Nat Bool
+Bool: p + 1  =>  no failed to synthesize instance of type class HAdd Bool Nat Bool
+Bool: p == 1  =>  no failed to synthesize instance of type class OfNat Bool 1
+Bool: p && a  =>  no Application type mismatch: The argument a
+Bool: a && b  =>  no Application type mismatch: The argument a
+Bool: p &&& q  =>  no failed to synthesize instance of type class HAnd Bool Bool ?m.3
+Bool: -p  =>  no failed to synthesize instance of type class Neg Bool
+Bool: ~~~p  =>  no failed to synthesize instance of type class Complement Bool
+# a value is a condition
+UInt64: if p then 1 else 2  =>  ok 1 2 1 2
+UInt64: if P a then 1 else 2  =>  ok 1 2 1 2
+UInt64: if !p then 1 else 2  =>  ok 2 1 2 1
+UInt64: if ¬ p then 1 else 2  =>  ok 2 1 2 1
+UInt64: if !P a && a < 3 then 1 else 2  =>  ok 2 2 2 1
+UInt64: if a < 3 && P a then 1 else 2  =>  ok 1 2 2 2
+UInt64: if P a ∧ a < 3 then 1 else 2  =>  ok 1 2 2 2
+UInt64: if p = true then 1 else 2  =>  ok 1 2 1 2
+UInt64: if p == true then 1 else 2  =>  ok 1 2 1 2
+UInt64: if p = q then 1 else 2  =>  ok 2 2 1 1
+UInt64: if p != q then 1 else 2  =>  ok 1 1 2 2
+UInt64: if p ≠ q then 1 else 2  =>  ok 1 1 2 2
+UInt64: if p == (a < b) then 1 else 2  =>  ok 1 1 2 2
+UInt64: if (a < b) = p then 1 else 2  =>  ok 1 1 2 2
+UInt64: if (p) then 1 else 2  =>  ok 1 2 1 2
+UInt64: if (p && q) || a < 3 then 1 else 2  =>  ok 1 2 1 1
+UInt64: if true then 1 else 2  =>  ok 1 1 1 1
+UInt64: if a then 1 else 2  =>  no Application type mismatch: The argument a
+UInt64: if h a then 1 else 2  =>  no Application type mismatch: The argument h a
+UInt64: if (if p then q else a < 3) then 1 else 2  =>  ok 2 2 1 1
+UInt64: if if p then q else true then 1 else 2  =>  ok 2 1 1 1
+UInt64: if (let c := a; P c) then 1 else 2  =>  ok 1 2 1 2
+UInt64: if (match a with | 0 => true | _ => q) then 1 else 2  =>  ok 1 1 1 2
+UInt64: if p then a else 3  =>  ok 0 3 400 3
+UInt64: if P 3 then 1 else 2  =>  ok 2 2 2 2
+UInt64: if P (3 - 5) then 1 else 2  =>  ok 2 2 2 2
+UInt64: bif p then 1 else 2  =>  ok 1 2 1 2
+UInt64: cond p 1 2  =>  ok 1 2 1 2
+UInt64: hb p  =>  ok 5 6 5 6
+UInt64: hb (a < b)  =>  ok 5 6 6 5
+UInt64: hb (a == b)  =>  ok 6 5 6 6
+UInt64: hb (3 - 5 < 1)  =>  ok 5 5 5 5
+UInt64: hb (a < b && p)  =>  ok 5 6 6 6
+UInt64: hb (¬ p)  =>  ok 6 5 6 5
+UInt64: hb (p = q)  =>  ok 6 6 5 5
+UInt64: hb true  =>  ok 5 5 5 5
+UInt64: hb 1  =>  no failed to synthesize instance of type class OfNat Bool 1
+UInt64: hb a  =>  no Application type mismatch: The argument a
+UInt64: h p  =>  no Application type mismatch: The argument p
+UInt64: h true  =>  no Application type mismatch: The argument true
+UInt64: hb <| a < b  =>  ok 5 6 6 5
+UInt64: a < b |> hb  =>  ok 5 6 6 5
+UInt64: (a < b) |> hb  =>  ok 5 6 6 5
+UInt64: (a == b) |> hb  =>  ok 6 5 6 6
+UInt64: hb !p  =>  ok 6 5 6 5
+UInt64: hb (!p)  =>  ok 6 5 6 5
+UInt64: hb a == b  =>  no Application type mismatch: The argument a
+# let
+UInt64: let c := a == b; if c then 1 else 2  =>  ok 2 1 2 2
+UInt64: let c := a < b; if c then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c := a < b; hb c  =>  ok 5 6 6 5
+UInt64: let c := a = b; if c then 1 else 2  =>  ok 2 1 2 2
+UInt64: let c := (a < b : Bool); if c then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c := decide (a < b); if c then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c : Bool := a < b; if c then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c : Bool := a < b; hb c  =>  ok 5 6 6 5
+UInt64: let c := a < b && p; if c then 1 else 2  =>  ok 1 2 2 2
+UInt64: let c := a < b ∧ p; if c then 1 else 2  =>  ok 1 2 2 2
+UInt64: let c := !(a < b); if c then 1 else 2  =>  ok 2 1 1 2
+UInt64: let c := !a < b; hb c  =>  ok 6 5 5 6
+UInt64: let c := ¬ p; if c then 1 else 2  =>  ok 2 1 2 1
+UInt64: let c := p; if c then 1 else 2  =>  ok 1 2 1 2
+UInt64: let c := P a; if c then 1 else 2  =>  ok 1 2 1 2
+UInt64: let c := true; if c then 1 else 2  =>  ok 1 1 1 1
+UInt64: let c := if a < b then true else false; if c then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c := if a < b then p else a < 3; if c then 1 else 2  =>  ok 1 2 2 2
+UInt64: let c : Bool := if a < b then p else a < 3; if c then 1 else 2  =>  ok 1 2 2 2
+UInt64: let c := 3 == 5; if c then 1 else 2  =>  ok 2 2 2 2
+UInt64: let c := 3 - 5 == 0; if c then 1 else 2  =>  ok 1 1 1 1
+UInt64: let c := (3 : UInt64) - 5 == 0; if c then 1 else 2  =>  ok 2 2 2 2
+UInt64: let (c, d) := (a == b, a); if c then d else 2  =>  ok 2 7 2 2
+UInt64: let (c, d) := (a < b, a); if c then d else 2  =>  no failed to synthesize instance of type class Decidable c
+UInt64: let c := (a < b, a); a  =>  ok 0 7 400 1
+UInt64: let true := a; 1  =>  ok 1 1 1 1
+UInt64: let c := a < b; if !c then 1 else 2  =>  ok 2 1 1 2
+UInt64: let c := a < b; if c && p then 1 else 2  =>  ok 1 2 2 2
+UInt64: let c := a < b; if c == p then 1 else 2  =>  ok 1 1 2 2
+UInt64: let c := a < b; let d := c; hb d  =>  ok 5 6 6 5
+UInt64: let c := a < b; match c with | true => 1 | false => 2  =>  no Dependent elimination failed: Type mismatch when solving this alternative: it has type motive (true = true)
+UInt64: let c := a = b; if c = p then 1 else 2  =>  ok 2 2 2 1
+UInt64: let k := 3; match k == 5 with | true => 1 | false => 2  =>  ok 2 2 2 2
+UInt64: let k := 3; let v : UInt64 := match k == 5 with | true => b | false => a; if 1 < v then 9 else b  =>  no typeclass instance problem is stuck, it is often due to metavariables Decidable (1 < v)
+# numbers
+UInt64: let k := 3; let c := k == a; if c then k else 2  =>  ok 2 2 2 2
+UInt64: let k := 3; let c := k < 5; if c then a else 2  =>  ok 0 7 400 1
+UInt64: let k := 3; let c := k == 5; if c then k + a else 2  =>  ok 2 2 2 2
+UInt64: let k := 3; let c : Bool := k < a; if c then k else 2  =>  ok 2 3 3 2
+UInt64: let k := 3; let c := a == k; if c then k else 2  =>  ok 2 2 2 2
+UInt64: let c := (match b + 1 with | 1 => true | _ => false); if c then 1 else 2  =>  ok 2 2 2 2
+UInt64: let c := (match b + 1 with | 1 => true | _ => false); if c == true then 1 else 2  =>  ok 2 2 2 2
+UInt64: let c := (match b + 1 with | 1 => true | _ => false); if c = true then 1 else 2  =>  ok 2 2 2 2
+UInt64: let c := (match b + 1 with | 1 => true | _ => false); if !c && a < 3 then 1 else 2  =>  ok 1 2 2 1
+UInt64: let c : Bool := match b + 1 with | 1 => true | _ => false; if c then 1 else 2  =>  no Application type mismatch: The argument c
+UInt64: let c : Bool := match b + 1 with | 1 => true | _ => false; if c == true then 1 else 2  =>  ok 2 2 2 2
+UInt64: let c : Bool := match b + 1 with | 1 => true | _ => false; if c = true then 1 else 2  =>  no typeclass instance problem is stuck, it is often due to metavariables Decidable (c = true)
+UInt64: let c : Bool := match b + 1 with | 1 => true | _ => false; if c = p then 1 else 2  =>  no typeclass instance problem is stuck, it is often due to metavariables Decidable (c = p)
+UInt64: let c : Bool := match b + 1 with | 1 => true | _ => false; if c ∧ p then 1 else 2  =>  no Application type mismatch: The argument c
+UInt64: let c : Bool := match b + 1 with | 1 => a < 3 | _ => p; hb c  =>  ok 5 6 5 6
+UInt64: let c : Bool := match b with | 1 => a < 3 | _ => p; if c then 1 else 2  =>  ok 1 2 1 2
+UInt64: let c := match b with | 1 => a < 3 | _ => p; if c then 1 else 2  =>  no failed to synthesize instance of type class Decidable c
+UInt64: let c := match b with | 1 => a == 3 | _ => p; if c then 1 else 2  =>  ok 1 2 1 2
+UInt64: let v := if p then 1 else 2; if v < 3 then a else b  =>  ok 0 7 400 1
+UInt64: let v : UInt64 := match (b + 1 == 1) with | true => b | false => a; if 1 < v then 9 else b  =>  ok 5 9 9 18446744073709551615
+UInt64: let v : UInt64 := match P (b + 1) with | true => b | false => a; if 1 < v then 9 else b  =>  no typeclass instance problem is stuck, it is often due to metavariables Decidable (1 < v)
+UInt64: let v : UInt64 := match p with | true => b | false => a; if 1 < v then 9 else b  =>  ok 9 9 9 18446744073709551615
+UInt64: let v : UInt64 := match (b < 1 && p) with | true => b | false => a; if 1 < v then 9 else b  =>  ok 5 9 9 18446744073709551615
+UInt64: let v : UInt64 := match b == 1 with | true => b | false => a; if 1 < v then 9 else b  =>  ok 5 9 9 18446744073709551615
+UInt64: let v : UInt64 := match !p with | true => b | false => a; if 1 < v then 9 else b  =>  ok 5 9 9 9
+UInt64: let v : UInt64 := match (if b < 3 then true else p) with | true => b | false => a; if 1 < v then 9 else b  =>  ok 9 9 9 18446744073709551615
+UInt64: let v : UInt64 := if b + 1 == 1 then b else a; if 1 < v then 9 else b  =>  ok 5 9 9 18446744073709551615
+UInt64: let v : UInt64 := if P (b + 1) then b else a; if 1 < v then 9 else b  =>  ok 5 9 9 9
+# match
+UInt64: match p with | true => 1 | false => 2  =>  ok 1 2 1 2
+UInt64: match p with | .true => 1 | .false => 2  =>  ok 1 2 1 2
+UInt64: match p with | Bool.true => 1 | _ => 2  =>  ok 1 2 1 2
+UInt64: match p with | true => 1  =>  no Missing cases: false
+UInt64: match p with | true => 1 | false => 2 | _ => 3  =>  no Redundant alternative: Any expression matching x✝
+UInt64: match p with | true => 1 | true => 2 | false => 3  =>  no Redundant alternative: Any expression matching true
+UInt64: match p with | true | false => 1  =>  ok 1 1 1 1
+UInt64: match p with | false => 1 | c => if c then 2 else 3  =>  ok 2 1 2 1
+UInt64: match P a with | true => 1 | false => 2  =>  ok 1 2 1 2
+UInt64: match a == b with | true => 1 | false => 2  =>  ok 2 1 2 2
+UInt64: match a < b with | true => 1 | false => 2  =>  no Dependent elimination failed: Type mismatch when solving this alternative: it has type motive (true = true)
+UInt64: match decide (a < b) with | true => 1 | false => 2  =>  ok 1 2 2 1
+UInt64: match (a < b : Bool) with | true => 1 | false => 2  =>  ok 1 2 2 1
+UInt64: match p, q with | true, false => 1 | _, _ => 2  =>  ok 1 2 2 2
+UInt64: match p, a with | true, 0 => 1 | _, _ => 2  =>  ok 1 2 2 2
+UInt64: match p, q with | true, _ => 1 | false, true => 2 | false, false => 3  =>  ok 1 2 1 3
+UInt64: match p with | 1 => 1 | _ => 2  =>  no failed to synthesize instance of type class OfNat Bool 1
+UInt64: match a with | true => 1 | _ => 2  =>  no Type mismatch true
+UInt64: match p && q with | true => 1 | false => 2  =>  ok 2 2 1 2
+UInt64: match !p with | true => 1 | false => 2  =>  ok 2 1 2 1
+# whole defs
+def f : Nat → Bool → Bool ⏎   | 0, c => c ⏎   | n + 1, c => f n (!c) ⏎ def g (a b : UInt64) (p q : Bool) : Bool := f 3 p  =>  ok false true false true
+def f : Nat → Bool → UInt64 → Bool ⏎   | 0, c, _ => c ⏎   | n + 1, c, x => f n (x < 3) (x + 1) ⏎ def g (a b : UInt64) (p q : Bool) : Bool := f 3 p a  =>  ok true false false false
+def f : Nat → UInt64 → UInt64 → Bool ⏎   | 0, _, _ => true ⏎   | k + 1, d, n => if d * d > n then true else if n % d == 0 then false else f k (d + 1) n ⏎ def g (a b : UInt64) (p q : Bool) : Bool := a ≥ 2 && f 100 2 a  =>  ok false true false false
+def f : Nat → UInt64 → Bool ⏎   | 0, a => a == 1 ⏎   | k + 1, a => a == 7 || f k (a + 1) ⏎ def g (a b : UInt64) (p q : Bool) : Bool := f 9 a  =>  ok true true false true
+def f (c d : Bool) (a : UInt64) : UInt64 := if c && !d then a else 7 ⏎ def g (a b : UInt64) (p q : Bool) : UInt64 := f (a < b) (a == 1) b  =>  ok 5 7 7 7
+def g (a b : UInt64) (p q : Bool) : UInt64 := let s : S := { ok := a < b, n := 3 }; if s.ok then s.n else 2  =>  ok 3 2 2 3
+def g (a b : UInt64) (p q : Bool) : UInt64 := let s : S := ⟨a < b, 3⟩; if s.ok && p then s.n else 2  =>  ok 3 2 2 2
+def g (a b : UInt64) (p q : Bool) : UInt64 := let s := S.mk (a == b) 3; if !s.ok then s.n else 2  =>  ok 3 2 3 3
+def g (a b : UInt64) (p q : Bool) : UInt64 := let s : S := { ok := 3 - 5 < 1, n := 3 }; if s.ok then s.n else 2  =>  ok 3 3 3 3
+def g (a b : UInt64) (true : UInt64) (q : Bool) : UInt64 := true + 1 ⏎ #guard g 1 1 1 false == 2  =>  ok 
+def g (a b : UInt64) (true : Bool) (q : Bool) : UInt64 := match true with | true => 1 | false => 2  =>  no Redundant alternative: Any expression matching false
+def g (a b : UInt64) (true : Bool) (q : Bool) : UInt64 := if true then 1 else 2  =>  ok 
+def g (a b : UInt64) (p q : Bool) : Bool × UInt64 := (a < b, a)  =>  ok (true, 0) (false, 7) (false, 400) (true, 1)
+def g (a b : UInt64) (p q : Bool) : Bool × UInt64 := (a == b, a)  =>  ok (false, 0) (true, 7) (false, 400) (false, 1)
+def not (a : UInt64) : UInt64 := a ⏎ def g (a b : UInt64) (p q : Bool) : Bool := !p  =>  ok false true false true
+def g (a b : UInt64) (p q : Bool) := a == b  =>  ok false true false false
+def g (a b : UInt64) (p q : Bool) : Bool := ⏎   a < b ⏎   && p  =>  ok true false false false
+def g (a b : UInt64) : Bool → Bool → Bool ⏎   | true, false => a < b ⏎   | _, q => q  =>  ok true true true false
+def k (c : Bool) : UInt64 := match c with ⏎   | true => 1 ⏎   | false => 2 ⏎ def g (a b : UInt64) (p q : Bool) : UInt64 := k (a < b)  =>  ok 1 2 2 1
