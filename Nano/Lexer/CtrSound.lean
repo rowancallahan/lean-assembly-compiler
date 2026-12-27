@@ -491,6 +491,43 @@ theorem hdr_len (P : Option (List UInt64)) (nm : List UInt64) (c : Nat) (hP : �
 
 /-! ### the def (t149, t148, t146) -/
 
+theorem t156_sound : ∀ (n f : Nat) (t : Buf) (x y i : UInt64), t.length < 16777216 → x.toNat ≤ y.toNat → y.toNat ≤ t.length →
+    i.toNat ≤ t.length → t.length - i.toNat < f → t156 n t x y i ≠ 1 → isStr (slice t x.toNat y.toNat) f (t.drop i.toNat) = false
+  | 0, _, _, _, _, _, _, _, _, _, _, h => absurd rfl h
+  | n + 1, f, t, x, y, i, ht, hxy, hy, hi, hf, h => by
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+    simp only [t156] at h
+    simp only [isStr]
+    by_cases hlt : i < bsize t
+    case neg =>
+      have := (not_congr (lt_bsize ht)).1 hlt
+      rw [ite_eq_left (List.drop_eq_nil_of_le (by omega))]
+    have hl := (lt_bsize ht).1 hlt
+    rw [ite_eq_left hlt] at h
+    rw [ite_eq_right (by intro e; have := congrArg List.length e; simp at this; omega)]
+    have c1 : t0 t i ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact h rfl
+    rw [ite_eq_right (bN c1)] at h
+    have a := at_tok t i ht hl c1
+    have a1 := a.lt
+    have a2 := a.le
+    rw [a.sp]
+    dsimp only
+    by_cases k : (if (bget t i == 105) = true then t150 t (t0 t i) (t147 t (t0 t i)) x y else 0) = 1
+    · rw [ite_eq_left (bT k)] at h; exact absurd rfl h
+    rw [ite_eq_right (bN k)] at h
+    rw [t156_sound n f t x y _ ht hxy hy a2 (by omega) h, Bool.or_false]
+    by_cases k5 : bget t i = 105
+    · rw [ite_eq_left (bT k5)] at k
+      by_cases z : t147 t (t0 t i) = 0
+      · rw [t147_none ht z]; simp
+      · obtain ⟨b1, b2, b3⟩ := t147_some ht z
+        rw [b3.sp]
+        have ne : (slice t (t0 t i).toNat (t147 t (t0 t i)).toNat == slice t x.toNat y.toNat) = false := by
+          simpa using fun e => k ((t150_eq t _ _ x y ht (by have := b3.lt; rw [← b2] at this; omega) (by have := b3.le; rw [← b2] at this; exact this) hxy hy).2 e)
+        simp [ne]
+    · have : (slice t i.toNat (t0 t i).toNat == [105]) = false := by simpa using fun e => k5 ((a.one 105 (by decide) (by decide)).1 e)
+      rw [this]; rfl
+
 theorem app_ne {o w : Buf} (h : ¬ (bsize (o ++ w) == 0) = true) : o ++ w ≠ [] := by
   intro e; rw [e] at h; exact h rfl
 
@@ -501,7 +538,7 @@ theorem t149_sound {t : Buf} {r x y p e u v : UInt64} {o : Buf} (f : Nat) (ht : 
     (P1 : List UInt64) (hP1 : P1 = slice t p.toNat e.toNat) (P2 : List UInt64) (hP2 : P2 = slice t (u + 1).toNat v.toNat)
     (B1 : List UInt64) (hB1 : B1 = slice t (e + 1).toNat u.toNat)
     (h : (t149 t r x y p e u v o).1 ≠ 0) :
-    (t149 t r x y p e u v o).1 = v + 1 ∧ ∃ w, form f (t.drop r.toNat)
+    (t149 t r x y p e u v o).1 = v + 1 ∧ ∃ w, form t f (t.drop r.toNat)
       ⟨slice t x.toNat y.toNat, t.drop p.toNat, t.drop (e + 1).toNat, P1, B1, t.drop (u + 1).toNat, P2, t.drop (v + 1).toNat⟩ = some w ∧
       (t149 t r x y p e u v o).2 = o ++ w ∧ w.length < 2 ^ 52 := by
   have e1 := add1 (p := e) (by omega)
@@ -511,6 +548,11 @@ theorem t149_sound {t : Buf} {r x y p e u v : UInt64} {o : Buf} (f : Nat) (ht : 
   by_cases k1 : ((if (bget t x == 14) = true then t4 t x y else 1) == 1) = true
   · rw [ite_eq_left k1] at h; exact absurd rfl h
   rw [ite_eq_right k1] at h ⊢
+  by_cases k0 : (t156 16777216 t x y 0 == 1) = true
+  · rw [ite_eq_left k0] at h; exact absurd rfl h
+  rw [ite_eq_right k0] at h ⊢
+  have nS := t156_sound 16777216 (t.length + 1) t x y 0 ht (Nat.le_of_lt hxy) hy (by simp) (by simp) (fun e => k0 (bT e))
+  simp only [UInt64.toNat_zero, List.drop_zero] at nS
   by_cases k2 : (t145 t x y p (e + 1) u == 0) = true
   · rw [ite_eq_left k2] at h; exact absurd rfl h
   rw [ite_eq_right k2] at h ⊢
@@ -519,13 +561,14 @@ theorem t149_sound {t : Buf} {r x y p e u v : UInt64} {o : Buf} (f : Nat) (ht : 
   rw [ite_eq_right k3] at h ⊢
   dsimp only at h ⊢
   have hh : (slice t x.toNat y.toNat).head? = some (bget t x) := by rw [slice_head t _ _ hxy hy, BufL.bget_eq_getD]
-  have c1 : ¬ ((slice t x.toNat y.toNat).head? ≠ some 14 ∨ slice t x.toNat y.toNat = WILD) := by
-    rw [hh]
+  have c1 : ¬ ((slice t x.toNat y.toNat).head? ≠ some 14 ∨ slice t x.toNat y.toNat = WILD ∨ isStr (slice t x.toNat y.toNat) (t.length + 1) t = true) := by
+    rw [hh, nS]
     by_cases k14 : bget t x = 14
     · rw [ite_eq_left (bT k14), t4_eq t x y ht hxy hy] at k1
-      rintro (c | c)
+      rintro (c | c | c)
       · exact c (by rw [k14])
       · rw [ite_eq_left c] at k1; exact k1 rfl
+      · cases c
     · rw [ite_eq_right (bN k14)] at k1; exact absurd rfl k1
   have hbt : (bsize t).toNat = t.length := bsize_toNat ht
   have d2 := t145_sound f ht (Nat.le_of_lt hxy) hy (by omega) (by omega) (by omega) (by omega) (fun e => k2 (bT e))
@@ -581,7 +624,7 @@ theorem t149_sound {t : Buf} {r x y p e u v : UInt64} {o : Buf} (f : Nat) (ht : 
 /-- what a run on a def's header (from `r`) says -/
 def Out (t : Buf) (f : Nat) (r : UInt64) (o : Buf) (R : UInt64 × Buf) : Prop :=
   (R.1 = 1 ∧ R.2 = o ∧ parts f (t.drop r.toNat) = some none) ∨
-  (R.1 ≠ 1 ∧ r.toNat ≤ R.1.toNat ∧ R.1.toNat ≤ t.length ∧ ∃ q w, parts f (t.drop r.toNat) = some (some q) ∧ form f (t.drop r.toNat) q = some w ∧
+  (R.1 ≠ 1 ∧ r.toNat ≤ R.1.toNat ∧ R.1.toNat ≤ t.length ∧ ∃ q w, parts f (t.drop r.toNat) = some (some q) ∧ form t f (t.drop r.toNat) q = some w ∧
     q.b2 = t.drop R.1.toNat ∧ R.2 = o ++ w ∧ w.length < 2 ^ 52)
 
 theorem hd_iff {t : Buf} {e x : UInt64} (hx : x ≠ 0) : (t.drop e.toNat).head? ≠ some x ↔ bget t e ≠ x := not_congr (head_drop t e x hx)
@@ -762,7 +805,7 @@ theorem bs62 {o : Buf} (h : o.length < 2 ^ 62) (hb : bsize o < 16777216) : o.len
   rw [UInt64.lt_iff_toNat_lt] at hb; simp [bsize] at hb; omega
 
 theorem t151_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64) (o : Buf), t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f →
-    o.length < 2 ^ 62 → t151 n t i o ≠ [] → ∃ w, go f (t.drop i.toNat) = some w ∧ t151 n t i o = o ++ w ∧ (o ++ w).length < 16777216
+    o.length < 2 ^ 62 → t151 n t i o ≠ [] → ∃ w, go t f (t.drop i.toNat) = some w ∧ t151 n t i o = o ++ w ∧ (o ++ w).length < 16777216
   | 0, _, _, _, _, _, _, _, _, h => absurd rfl h
   | n + 1, f, t, i, o, ht, hi, hf, ho, h => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
@@ -786,9 +829,9 @@ theorem t151_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64) (o : Buf), t.length 
     have a2 := a.le
     have hd : ∀ {Q}, ((if slice t i.toNat (t0 t i).toNat = [1] then (splitTok (t.drop (t0 t i).toNat)).bind fun (nm, r1) =>
         (parts f r1).bind fun q => match q with
-          | none => (go f r1).map (slice t i.toNat (t0 t i).toNat ++ nm ++ ·)
-          | some q => (form f r1 q).bind fun w => (go f q.b2).map (slice t i.toNat (t0 t i).toNat ++ nm ++ w ++ ·)
-        else (go f (t.drop (t0 t i).toNat)).map (slice t i.toNat (t0 t i).toNat ++ ·)) = Q) → go (f + 1) (t.drop i.toNat) = Q := by
+          | none => (go t f r1).map (slice t i.toNat (t0 t i).toNat ++ nm ++ ·)
+          | some q => (form t f r1 q).bind fun w => (go t f q.b2).map (slice t i.toNat (t0 t i).toNat ++ nm ++ w ++ ·)
+        else (go t f (t.drop (t0 t i).toNat)).map (slice t i.toNat (t0 t i).toNat ++ ·)) = Q) → go t (f + 1) (t.drop i.toNat) = Q := by
       intro Q hQ
       have sp := a.sp
       rw [head_bget t i hl] at sp ⊢
@@ -820,9 +863,9 @@ theorem t151_sound : ∀ (n f : Nat) (t : Buf) (i : UInt64) (o : Buf), t.length 
     have hs : slice t i.toNat r.toNat = slice t i.toNat j.toNat ++ slice t j.toNat r.toNat := slice_split (by omega) (by omega)
     have S := t146_sound (r := r) (o := o ++ slice t i.toNat r.toNat) f ht (by omega) (by omega) b5 q2
     have hd' : ∀ {Q}, ((parts f (t.drop r.toNat)).bind fun q => match q with
-          | none => (go f (t.drop r.toNat)).map (slice t i.toNat j.toNat ++ slice t j.toNat r.toNat ++ ·)
-          | some q => (form f (t.drop r.toNat) q).bind fun w => (go f q.b2).map (slice t i.toNat j.toNat ++ slice t j.toNat r.toNat ++ w ++ ·)) = Q →
-        go (f + 1) (t.drop i.toNat) = Q := by
+          | none => (go t f (t.drop r.toNat)).map (slice t i.toNat j.toNat ++ slice t j.toNat r.toNat ++ ·)
+          | some q => (form t f (t.drop r.toNat) q).bind fun w => (go t f q.b2).map (slice t i.toNat j.toNat ++ slice t j.toNat r.toNat ++ w ++ ·)) = Q →
+        go t (f + 1) (t.drop i.toNat) = Q := by
       intro Q hQ
       refine hd ?_
       rw [ite_eq_left ((a.one 1 (by decide) (by decide)).2 k1), b6, Option.bind_some]; exact hQ
