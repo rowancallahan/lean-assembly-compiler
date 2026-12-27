@@ -76,6 +76,8 @@ structure Fld where
 structure S where
   name : W
   flds : List Fld
+  /-- the constructors of an enum (it has no fields); a structure has none here -/
+  ctrs : List W := []
   /-- the type as nested pairs, the value rebuilt from the field variables, and the `let`s that split a variable -/
   type : W
   val : W
@@ -107,11 +109,11 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
     val := [6] ++ sep 15 (fl.map (·.val)) ++ [7],
     split := splits 0 [H, 0] fl ++ (fs.map fun (x, c) => splitW ss c (dot x)).flatten }
 
-/-! ## enums: a row whose type is `UInt64`; its "fields" are the constructors, of type 0, the value `( @ ( i ) )` -/
+/-! ## enums: a type without fields that is a word for the parser; constructor `i` has the value `( @ ( i ) )` -/
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
 def mkE (n : W) (cs : List W) : S :=
-  { name := n, flds := cs.mapIdx fun i x => { name := x, ty := 0, val := ctrW i }, type := [3], val := [H, 0], split := [] }
-def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => s.type == [3] | none => false
+  { name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
+def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/
 def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 2)
@@ -120,25 +122,29 @@ def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail
 
 /-- field `x` of type `c`: its index and row -/
 def fld (ss : List S) (c : Nat) (x : W) : Option (Nat × Fld) :=
-  if isE ss c then none else
   (row ss c).bind fun s => (s.flds.findIdx? fun f => f.name == x).bind fun i => (s.flds[i]?).map fun f => (i, f)
 
-/-- the constructor `a` (`C.red`, or `.red` where the type `e` is expected): its type, its number and the value -/
-def ctr? (ss : List S) (e : Nat) (a : W) : Option (Nat × Nat × W) :=
+/-- the constructor `a` (`C.red`, or `.red` where the type `e` is expected): its type and its number -/
+def ctr? (ss : List S) (env : List (W × Nat)) (e : Nat) (a : W) : Option (Nat × Nat) :=
   match pieces a.tail with
-  | [n, x] => (if n = [14, 0] then some e else codeOf ss n).bind fun c =>
-    if isE ss c then (row ss c).bind fun s => (s.flds.findIdx? fun f => f.name == x).map fun i => (c, i, ctrW i) else none
+  | [n, x] => (if n = [14, 0] then some e else if (env.lookup n).isSome then none else codeOf ss n).bind fun c =>
+    (row ss c).bind fun s => (s.ctrs.findIdx? fun y => y == x).map fun i => (c, i)
   | _ => none
 
-/-- the constructors `C.red | .green … then` of an arm of a match on type `c`: their numbers, none of them in `seen`, and the rest -/
-def arm (ss : List S) (c : Nat) : Nat → List Nat → W → Option (List Nat × W)
+/-- the constructors `C.red | .green … then` of an arm of a match on type `c`: their numbers in front of the ones `seen` before,
+none of them twice; and the rest -/
+def arm (ss : List S) (env : List (W × Nat)) (c : Nat) : Nat → List Nat → W → Option (List Nat × W)
   | 0, _, _ => none
-  | f + 1, seen, ts => (name ts).bind fun (a, r) => (ctr? ss c a).bind fun (c', i, _) =>
-    if c' ≠ c ∨ seen.contains i then none else
+  | f + 1, seen, ts => (name ts).bind fun (a, r) => (ctr? ss env c a).bind fun (c', i) =>
+    if c' ≠ c ∨ seen.contains i = true then none else
     match r with
-    | 33 :: r1 => some ([i], r1)
-    | 18 :: r1 => (arm ss c f (i :: seen) r1).map fun (l, r2) => (i :: l, r2)
+    | 33 :: r1 => some (i :: seen, r1)
+    | 18 :: r1 => arm ss env c f (i :: seen) r1
     | _ => none
+/-- the numbers of an arm in the order of the text (`arm` puts the last one first) -/
+def new (seen l : List Nat) : List Nat := (l.take (l.length - seen.length)).reverse
+/-- every constructor had its arm -/
+def full (ss : List S) (c : Nat) (l : List Nat) : Bool := match row ss c with | some s => (List.range s.ctrs.length).all l.contains | none => false
 
 /-- `( if 1 == $ then $ else 2 )`: the scrutinee `$` is one of these numbers -/
 def orW : List Nat → W
@@ -160,7 +166,7 @@ def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option Nat :=
   | [] => none
 
 /-- `mk`, and the names of what Lean itself defines for every structure (`rec` `recOn` `casesOn` `ctorIdx` `noConfusion`
-`noConfusionType` `_sizeOf_1` `_sizeOf_inst`): Lean refuses a field with such a name -/
+`noConfusionType` `_sizeOf_1` `_sizeOf_inst`) or for every enum (`ctorElim` `ctorElimType`): no field and no constructor -/
 def MK : W := [14, 1, 109, 1, 107, 0]
 def badFld : List W := [MK,
   [14, 1, 114, 1, 101, 1, 99, 0],
@@ -170,7 +176,9 @@ def badFld : List W := [MK,
   [14, 1, 110, 1, 111, 1, 67, 1, 111, 1, 110, 1, 102, 1, 117, 1, 115, 1, 105, 1, 111, 1, 110, 0],
   [14, 1, 110, 1, 111, 1, 67, 1, 111, 1, 110, 1, 102, 1, 117, 1, 115, 1, 105, 1, 111, 1, 110, 1, 84, 1, 121, 1, 112, 1, 101, 0],
   [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 49, 0],
-  [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 105, 1, 110, 1, 115, 1, 116, 0]]
+  [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 105, 1, 110, 1, 115, 1, 116, 0],
+  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 0],
+  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 1, 84, 1, 121, 1, 112, 1, 101, 0]]
 
 /-! ## expressions -/
 /-- the parts of an expression that are open, innermost first.  Every one saves the expected type `e` of the expression
@@ -295,14 +303,16 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       | _ => none
   else if a = [ARM] then
     if inArgs s ∨ inArm s.stk = true then none else
-    (s.env.lookup MUW).bind fun c => (row ss c).bind fun t => if !isE ss c then none else
-    (arm ss c (r.length + 1) [] r).map fun (l, r1) =>
-      if l.length = t.flds.length then ([], s, r1) else (armW l, push s (.arm c l 0) s.e s.l, r1)
+    match s.env with
+    | (_, c) :: _ => if !isE ss c then none else
+      (arm ss s.env c (r.length + 1) [] r).map fun (l, r1) =>
+        if full ss c l then ([], s, r1) else (armW (new [] l), push s (.arm c l 0) s.e s.l, r1)
+    | [] => none
   else if a = [32] then (if inArgs s then none else some ([32], push s .cond 1 0, r))
   else if a = [6] then
     match r with
     | k :: r1 =>
-      if k = LA then if isE ss (want s) then none else (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
+      if k = LA then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
         let b := wrap ss s.l f.ty r1; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
         let b := wrap ss s.l f.ty r2; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
@@ -318,8 +328,8 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
     match local? ss s.env a with
     | some c => fin (valW ss c a) s c r
     | none =>
-      match ctr? ss (want s) a with
-      | some (c, _, w) => if (s.env.lookup ((pieces a.tail).headD [])).isSome then none else fin w s c r
+      match ctr? ss s.env (want s) a with
+      | some (c, i) => fin (ctrW i) s c r
       | none =>
       match pieces a.tail with
       | [n] =>
@@ -354,9 +364,9 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     | .arm c seen t =>
       if k ≠ ARN ∨ (t ≠ 0 ∧ t ≠ s.c) then none else
       if r.head? = some 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r.tail) else
-      (row ss c).bind fun t' => (arm ss c (r.length + 1) seen r).map fun (l, r1) =>
-        if l.length + seen.length = t'.flds.length then ([34], push s1 (.els s.c) s1.e s1.l, r1)
-        else ([34] ++ armW l, push s1 (.arm c (l ++ seen) s.c) s1.e s1.l, r1)
+      (arm ss s1.env c (r.length + 1) seen r).map fun (l, r1) =>
+        if full ss c l then ([34], push s1 (.els s.c) s1.e s1.l, r1)
+        else ([34] ++ armW (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
     | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
     | .cond =>
       if k = 23 ∨ k = 20 then some ([k], { s with c := 0, env := s1.env }, r)
@@ -475,13 +485,10 @@ def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
         if x ∈ badFld ∨ (pieces x.tail).length ≠ 1 ∨ (l.any fun q => q.1 == x) = true then none else some ((x, c) :: l, r2)
     | _ => some ([], ts)
 
-/-- names Lean refuses for a constructor: `badFld` without `mk`, `ctorElim`, `ctorElimType` -/
-def badCtr : List W := badFld.tail ++ [[14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 0],
-  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 1, 84, 1, 121, 1, 112, 1, 101, 0]]
 /-- the constructors of an enum: different names without a dot -/
 def ctrsOk : List W → Bool
   | [] => true
-  | x :: r => !badCtr.contains x && (pieces x.tail).length == 1 && !r.contains x && ctrsOk r
+  | x :: r => !badFld.contains x && (pieces x.tail).length == 1 && !r.contains x && ctrsOk r
 
 /-- **the declarations** -/
 def top : Nat → List S → List D → W → Option W
@@ -499,7 +506,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => let (cs, r2) := names (r1.length + 1) r1
-        if w ≠ WHE ∨ cs = [] ∨ 255 < cs.length ∨ ctrsOk cs = false then none else top f (ss ++ [mkE n cs]) ds r2
+        if w ≠ WHE ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk cs = false then none else top f (ss ++ [mkE n cs]) ds r2
       | [] => none
     else if k = 1 then
       match r with

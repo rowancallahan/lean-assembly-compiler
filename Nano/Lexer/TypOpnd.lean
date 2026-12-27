@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypOpnd: a step where an operand must come: names (`t220`), numbers and primitives. -/
-import Nano.Lexer.TypRead
+import Nano.Lexer.TypEnum
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -45,15 +45,15 @@ theorem lb_two (l : Nat) : lb l = 2 ↔ 1 < l := by unfold lb; split <;> (try sp
 theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
   rw [BufL.bget_eq_getD, List.getD_eq_getElem?_getD, ← List.head?_drop]; cases t.drop j.toNat <;> rfl
 /-- the flag inside a field's value -/
-def inl (l c : Nat) (r : W) : Nat := if wrap l c r then 2 else l
+def inl (ss : List S) (l c : Nat) (r : W) : Nat := if wrap ss l c r then 2 else l
 /-- `t257` is `wrap` -/
-theorem t257_ok {r c i : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : c = 10 ↔ cn = 1) :
-    t257 t u r c i = if wrap l cn (t.drop i.toNat) then 1 else 0 := by
+theorem t257_ok {r c i : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : bget u (c + 6) = 1 ↔ cn = 1 ∨ isE ss cn = true) :
+    t257 t u r c i = if wrap ss l cn (t.drop i.toNat) then 1 else 0 := by
   simp only [t257, h, wrap, headD_drop, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true, or_assoc]
-  by_cases a : l = 1 <;> by_cases b : cn = 1 <;> simp only [a, b, true_and, false_and, and_false, ite_true, ite_false]
+  by_cases a : l = 1 <;> by_cases b : cn = 1 ∨ isE ss cn = true <;> simp only [a, b, true_and, false_and, and_false, ite_true, ite_false]
   repeat' split
   all_goals first | rfl | (exfalso; simp_all)
-theorem lb_add (l c : Nat) (r : W) : lb l + (if wrap l c r then 1 else 0) = lb (inl l c r) := by
+theorem lb_add (l c : Nat) (r : W) : lb l + (if wrap ss l c r then 1 else 0) = lb (inl ss l c r) := by
   unfold inl; split
   · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1.1]; rfl
   · simp
@@ -159,20 +159,24 @@ def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W �
         if d.ps = [] then (done s d.res).map fun (w', s2) => (14 :: m ++ w', s2, r)
         else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res false) 0 0, r)
   | [n, m'] => if (s.env.lookup n).isSome ∨ m' ≠ MK ∨ inArgs s = true then none else
-      (codeOf ss n).bind fun c => (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
+      (codeOf ss n).bind fun c => if isE ss c then none else (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
   | _ => none
 /-- what `opnd` does at the name `14 :: m` -/
 def nameR (ss : List S) (ds : List D) (s : St) (m r : W) : Option (W × St × W) :=
   match local? ss s.env (14 :: m) with
   | some c => (done s c).map fun (w', s2) => (valW ss c (14 :: m) ++ w', s2, r)
-  | none => glbR ss ds s m r (pieces m)
+  | none => match ctr? ss s.env (want s) (14 :: m) with
+    | some (c, i) => (done s c).map fun (w', s2) => (ctrW i ++ w', s2, r)
+    | none => glbR ss ds s m r (pieces m)
 theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : opnd ss ds s ts = nameR ss ds s m r := by
   simp only [opnd, h, Option.bind_some, nameR]
-  simp only [List.cons.injEq, show ¬ ((14 : UInt64) = 2) by decide, show ¬ ((14 : UInt64) = 32) by decide, show ¬ ((14 : UInt64) = 6) by decide,
+  simp only [List.cons.injEq, show ¬ ((14 : UInt64) = 2) by decide, show ¬ ((14 : UInt64) = 32) by decide, show ¬ ((14 : UInt64) = ARM) by decide, show ¬ ((14 : UInt64) = 6) by decide,
     show ¬ ((14 : UInt64) = 30) by decide, false_and, ite_false, List.head?_cons, Option.some.injEq, show ¬ ((14 : UInt64) = 5) by decide, ite_true, List.tail_cons]
   cases local? ss s.env (14 :: m) with
   | some c => rfl
-  | none => rcases pieces m with _ | ⟨n, _ | ⟨m', _ | ⟨_, _⟩⟩⟩ <;> rfl
+  | none => cases ctr? ss s.env (want s) (14 :: m) with
+    | some q => rfl
+    | none => rcases pieces m with _ | ⟨n, _ | ⟨m', _ | ⟨_, _⟩⟩⟩ <;> rfl
 
 theorem Rows.map {l a b} (H : Rows (FldR t ss P) u a b l) : Rows (ParR P) u a b (l.map (·.ty)) := by
   induction H with

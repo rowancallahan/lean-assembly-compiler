@@ -5,19 +5,13 @@ namespace TypSound
 open C DsSpec TypSpec
 variable {ss : List S} {ds : List D}
 
-def topArg : List Fr → Bool | f :: _ => isArg f.k | [] => false
-def argOk (st : List Fr) : K → Prop | .args ps _ _ => ps ≠ [] ∧ topArg st = false | .cond | .thn | .els _ | .letv _ | .letp _ _ => topArg st = false | _ => True
+def argOk (st : List Fr) : K → Prop | .args ps _ _ => ps ≠ [] ∧ topArg st = false | .cond | .thn | .els _ | .letv _ _ | .arm _ _ _ | .letp _ _ => topArg st = false | _ => True
 /-- the parts, the innermost one with the expected type `e` -/
 def WfS : Nat → List Fr → Prop
   | _, [] => True
   | e, f :: fs => (f.k = .cond → e = 1) ∧ argOk fs f.k ∧ WfS f.e fs
 def Wf (s : St) : Prop := WfS s.e s.stk ∧ (s.c ≠ 0 → topArg s.stk = false)
 
-theorem inArgs_top (s : St) : inArgs s = topArg s.stk := by
-  obtain ⟨env, stk, e, c, l⟩ := s
-  rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
-  · rfl
-  · cases k <;> rfl
 theorem push_wf {s : St} (h : Wf s) {k : K} {e : Nat} {l : Nat} (h1 : k = .cond → e = 1) (h2 : argOk s.stk k) : Wf (push s k e l) :=
   ⟨⟨h1, h2, h.1⟩, fun h => absurd rfl h⟩
 theorem back_wf {s : St} {f : Fr} {fs : List Fr} (h : WfS s.e (f :: fs)) : Wf (back s f fs) := ⟨h.2.2, fun h => absurd rfl h⟩
@@ -55,7 +49,7 @@ theorem fin_wf {s : St} (h : Wf s) {c : Nat} {w : W} {r : W} {w' : W} {s' : St} 
   obtain ⟨a, b, h1, -, rfl, -⟩ := H
   exact done_wf h h1
 
-theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h : Wf s) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Wf s' := by
+theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ []) {s : St} (h : Wf s) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Wf s' := by
   have e1 : ∀ {α : Type} {p : W × α × W} {w r : W} {s' : α}, some p = some (w, s', r) → p.2.1 = s' := fun h => by injection h with h; rw [h]
   unfold opnd at H
   simp only [Option.bind_eq_some_iff, Prod.exists] at H
@@ -65,7 +59,7 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
     · cases H
     · rename_i hi
       have hi : topArg s.stk = false := by rw [← inArgs_top]; simp only [not_or] at hi; simpa using hi.1
-      have L : ∀ {x : W} {c : Nat} {w w' r r' : W} {s' : St}, some (w', push s (.letv x) c 1, r') = some (w, s', r) → Wf s' := fun H => by
+      have L : ∀ {x : W} {m l c : Nat} {w w' r r' : W} {s' : St}, some (w', push s (.letv x m) c l, r') = some (w, s', r) → Wf s' := fun H => by
         cases e1 H; exact push_wf h (by simp) hi
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
@@ -88,9 +82,23 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H
           obtain ⟨y, r3, -, c, -, H⟩ := H
           split at H
-          · exact L H
+          · split at H <;> exact L H
           · cases H
         · cases H
+  split at H
+  · split at H
+    · cases H
+    · rename_i hi
+      have hi : topArg s.stk = false := by rw [← inArgs_top]; simp only [not_or] at hi; simpa using hi.1
+      split at H
+      · split at H
+        · cases H
+        · simp only [Option.map_eq_some_iff, Prod.exists] at H
+          obtain ⟨_, _, -, H⟩ := H
+          split at H
+          · injection H with _ H; injection H with H _; subst H; exact h
+          · injection H with _ H; injection H with H _; subst H; exact push_wf h (by simp) hi
+      · cases H
   split at H
   · split at H
     · cases H
@@ -125,6 +133,8 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
   · split at H
     · exact fin_wf h H
     · split at H
+      · exact fin_wf h H
+      split at H
       · split at H
         · cases H
         · simp only [Option.bind_eq_some_iff] at H
@@ -139,9 +149,13 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
         · cases H
         · rename_i hi
           simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
-          obtain ⟨c, -, t, ht, H⟩ := H; injection H with _ H; injection H with H _; subst H
+          obtain ⟨c, -, H⟩ := H
+          split at H
+          · cases H
+          rename_i hE
+          obtain ⟨t, ht, H⟩ := Option.map_eq_some_iff.1 H; injection H with _ H; injection H with H _; subst H
           simp only [not_or] at hi
-          exact push_wf h (by simp) ⟨by simpa using hne _ _ ht, by rw [← inArgs_top]; simpa using hi.2.2⟩
+          exact push_wf h (by simp) ⟨by simpa using hne _ _ ht (by simpa using hE), by rw [← inArgs_top]; simpa using hi.2.2⟩
       · cases H
   · split at H
     · simp only [Option.bind_eq_some_iff] at H
@@ -235,6 +249,14 @@ theorem oper_wf {s : St} (h : Wf s) {k : UInt64} {ts w r : W} {s' : St} (H : ope
       all_goals first
         | (cases H; done)
         | exact fin_wf B H
+  case arm c seen ty =>
+    split at H
+    · cases H
+    split at H
+    · cases e1 H; exact push_wf B (by simp) P1
+    · simp only [Option.map_eq_some_iff, Prod.exists] at H
+      obtain ⟨_, _, -, H⟩ := H
+      split at H <;> (injection H with _ H; injection H with H _; subst H; exact push_wf B (by simp) P1)
   all_goals repeat' split at H
   all_goals first
     | (cases H; done)

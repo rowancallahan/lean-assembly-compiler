@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypStep: a step where an operand must come: numbers and primitives (`t225`), all cases (`t224`). -/
-import Nano.Lexer.TypLet
+import Nano.Lexer.TypArm
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
