@@ -275,7 +275,7 @@ More random modes on the same code: `fuzz.py 730000 400 small` 109 accepted, `fu
 
 **Gap: compiled, but outside the headline theorem.** The theorem assumes `emitXs src = .ok o`. The compiler does not check that, and for some programs `emitXs` refuses: a plain
 number in a part of a pair that nobody reads as a `UInt64`. It exists without structures: `let (x, y) := (a, 7); 1`. Structures make it a little more frequent, because a field
-written `(7)` or `2 + 3` gets no `$u`: `let q : P := ⟨a, (7)⟩; q.y`. In 1,200 random programs 236 were accepted and 10 more fell in this gap (`uncovered.py`: these 10 and 6 hand-made ones all give Lean's result).
+written `(7)` gets no `$u`: `let q : P := ⟨a, (7)⟩; q.y`. In 1,200 random programs 236 were accepted and 10 more fell in this gap (`uncovered.py`: these 10 and 6 hand-made ones all give Lean's result).
 Fix, if wanted: refuse such a pair in the number rule (numfix), or wrap every field that is only a number expression.
 
 **Checks run** (container without the Sail RISC-V, ARM and Kraken models and without con-leche): the 714 modules of `Nano/` and `Spec/` that need none of them build, no `sorry`; `compiler_correctG`,
@@ -283,3 +283,18 @@ Fix, if wanted: refuse such a pair in the number rule (numfix), or wrap every fi
 `terms` pass; `native_x86/test_jx86.sh` passes. `terms` leaves out programs with a `structure` (its two sides have different types); `prove.py` checks those.
 **Not run here:** `joint`, `bridge`, `rv`, `arm`, `x86` proofs, `root`, `leanchecker`, `review_axioms`. `Nano/Main/SelfC.lean` was changed (one more argument) but could not be built.
 `SrcFacts` takes 620 s and 7.8 GB with other jobs beside it; the new fact `noTy` alone 50 s.
+
+## Phase 2, step 5: on the new base (2026-12-27)
+
+Merged: `keep_round1_wave1` @ 4742ef34 (new number rule, typed `let`, smaller code) and `keep_round1_accept2` @ 531439dc (the coverage theorem).
+
+* **The gap of step 4 is closed, by a theorem.** `emitXs_of_compile` (NUMFIX) is proved again with my two stages in the compiler: every program nano compiles has a Lean term.
+  New for it: `DsTop.ds_tokDefs`. Variables may have names with dots (`p.x`); every def the types stage writes has a proper name (`TypSound.DefsOk`): bytes, no dot, no prelude word, no root name.
+* **One helper instead of two:** a number that is a whole field is written `(@ 5)` with the `@` of `AscSpec`; `$u` is gone. The types stage puts the def of `@` first only if the typed `let` has not done so.
+* **The order of the last stages:** `t92`, typed `let` (`t137`), def names (`j10`), types (`t255`).
+* **Size: +58,968 bytes** (576,304 to 635,272). self_X: 1,280,531 of 2,097,152 bytes, 61 %.
+* **The tests are stricter:** `Flat.lean` runs the whole `emitXs`, and `chk.py` fails unless the compiler accepts exactly the programs that have a term. `uncovered.py` is gone.
+
+The new number rule refuses more: of 284 structure programs accepted in step 4, it keeps 223 (79 %; the tests are dense in plain numbers on purpose). `let p := P.mk 5 7; …` and
+`let p : P := ⟨a, 2 + 3⟩` still work: the last number of an operator chain gets the `@`. Refused, although Lean accepts: `⟨a, (7)⟩`, `⟨a, if a < 3 then 5 else 7⟩`, and
+`let k := 5; let p := P.mk k a`. `@` around such a field would win some back; not done.
