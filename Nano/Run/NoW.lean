@@ -56,6 +56,15 @@ theorem rightT_ok (p : Nat) (b : Nd) (z : Nat) (l : List J) (hl : l.all dstOk = 
   | none => simp only [List.all_append, hl]; rfl
   | some lf => simp only [List.all_append, hlf lf h]; by_cases hz : z = 16 <;> simp [hz, dstOk, nk, keepR]
 
+theorem grpT_ok (p : Nat) (ws : List PushW.PW) (h : Nat) : (grpT p ws h).all dstOk = true := by
+  have hj : ∀ ws : List PushW.PW, (grpJ p ws).all dstOk = true := by
+    intro ws; induction ws with
+    | nil => rfl
+    | cons w ws ih => cases w <;> simp [grpJ, pwJ, ih, dstOk, nk, keepR, liT_ok]
+  unfold grpT; split
+  · rfl
+  · simp [hj ws, dstOk, nk, keepR]
+
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
@@ -69,10 +78,10 @@ theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tm_ok K t, tm_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
   | .letE s w v b, h => by simp [tm, popN_ok, tm_ok K v, tm_ok K b]
-  | .pair cs, h => by simp [tm, tmL_ok K cs]
-  | .call id as, h => by simp [nk, keepR, tm, dstOk, tmL_ok K as]
+  | .pair cs, h => by simp [tm, grpT_ok, tmR_ok K cs]
+  | .call id as, h => by simp [nk, keepR, tm, dstOk, grpT_ok, tmR_ok K as]
   | .prim pn as, h => by
-    simp only [tm]; exact relT_ok _ _ _ (by simp [tmL_ok K as, primT_ok])
+    simp only [tm]; exact relT_ok _ _ _ (by simp [grpT_ok, tmR_ok K as, primT_ok])
   | .loop z s, h => by simp [nk, keepR, tm, loopHead, loopDec, dstOk, tmT_ok K z, tmT_ok K s]
   | .cont _, h => by simp [tm]
 theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstOk = true
@@ -92,9 +101,10 @@ theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstO
   | .call id as, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.call id as)]
   | .prim pn as, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.prim pn as)]
   | .loop z s, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.loop z s)]
-theorem tmL_ok (K : SC) : ∀ (cs : List Nd) (h : Nat), (tmL K cs h).all dstOk = true
-  | [], h => by simp [tmL]
-  | c :: cs, h => by simp [tmL, tm_ok K c, tmL_ok K cs]
+theorem tmR_ok (K : SC) : ∀ (cs : List Nd) (m h : Nat), (tmR K cs m h).all dstOk = true
+  | [], m, h => by simp [tmR]
+  | _ :: cs, m + 1, h => by simp [tmR, tmR_ok K cs]
+  | c :: cs, 0, h => by simp [tmR, tm_ok K c, tmR_ok K cs]
 end
 
 theorem defsJ_ok (P : PC) (ds : List DefA) : ∀ k n, (defsJ P ds k n).all dstOk = true

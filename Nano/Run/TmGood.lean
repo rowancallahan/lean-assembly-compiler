@@ -118,6 +118,41 @@ theorem rightT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) (b : Nd) (z 
       intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
     · simp at h
 
+/-- the words of a group read frame slots -/
+theorem ldW_ok (K : SC) : ∀ (cs : List Nd) (b : Nat), ScL K cs → (ldW b cs).length ≤ b ∧ ∀ w ∈ ldW b cs, pwOk K.nl w
+  | [], b, _ => by simp [ldW]
+  | c :: cs, b, sc => by
+    simp only [ScL] at sc
+    obtain ⟨i1, i2⟩ := ldW_ok K cs (b - (leafN c).length) sc.2.1
+    unfold ldW; split
+    · rename_i h
+      refine ⟨by simp only [List.length_append]; omega, fun w hw => (List.mem_append.1 hw).elim (fun q => ?_) (i2 w)⟩
+      have s1 := sc.1
+      cases c <;> simp only [leafN, List.not_mem_nil, ScV] at q s1
+      · simp at q; subst q; trivial
+      · exact slotsW_ok _ _ s1 w q
+    · simp
+
+theorem grpT_good {p nl : Nat} (hnl : nl < 251) (hp : p ≤ nl) (ws : List PushW.PW) (h : Nat) (ok : ∀ w ∈ ws, pwOk nl w)
+    (hl : ws.length ≤ 250) : GL (grpT p ws h) := by
+  have hj : ∀ ws : List PushW.PW, (∀ w ∈ ws, pwOk nl w) → ws.length ≤ 250 → GL (grpJ p ws) := by
+    intro ws; induction ws with
+    | nil => exact fun _ _ => GL.nil
+    | cons w ws ih =>
+      intro ok hl; simp only [List.length_cons] at hl
+      refine GL.app (GL.app ?_ ?_) (ih (fun x hx => ok x (by simp [hx])) (by omega))
+      · have o := ok w (by simp)
+        cases w with
+        | c v => exact liT_good 5 v (by omega)
+        | s k =>
+          have := offOf_rng (p := p) (k := k) o hnl hp
+          intro i hi; simp [pwJ] at hi; subst hi; simp [GoodX, GoodW]; omega
+      · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
+  unfold grpT; split
+  · exact GL.nil
+  · refine GL.app ?_ (hj ws ok hl)
+    intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+
 theorem jal0_good (o : Int) : GL [.jal 0 o] := by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]
 
 mutual
@@ -160,14 +195,18 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
       (tm_good K hnl hp b _ sc.2.1 op'.2)
   | .pair cs, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
-    simp only [tm]; exact tmL_good K hnl hp cs h sc op'
+    have lw := ldW_ok K cs PushW.cap sc
+    simp only [tm]; exact GL.app (grpT_good hnl hp _ _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp cs _ _ sc op')
   | .call id as, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
-    simp only [tm]; exact GL.app (tmL_good K hnl hp as h sc.1 op') (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW])
+    have lw := ldW_ok K as PushW.cap sc.1
+    simp only [tm]; exact GL.app (GL.app (grpT_good hnl hp _ _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp as _ _ sc.1 op')) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW])
   | .prim pn as, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
-    have g := GL.app (tmL_good K hnl hp as (h + relO (relP pn as)) sc op') (primT_good K pn (h + relO (relP pn as) + lnL K as))
+    have lw := ldW_ok K as PushW.cap sc
+    have g := GL.app (GL.app (grpT_good hnl hp _ (h + relO (relP pn as)) lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
+      (tmR_good K hnl hp as (ldN PushW.cap as) (h + relO (relP pn as) + grpL (ldW PushW.cap as)) sc op')) (primT_good K pn (h + relO (relP pn as) + lnL K as))
     unfold relT; split
     · refine GL.app (GL.app (by simpa [pushA] using push_good 30 ((1 : Int) - ((h : Int) + 2)) (by omega)) g) ?_
       intro i hi; simp [restT] at hi
@@ -220,12 +259,15 @@ theorem tmT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [ScT] at sc; simp only [tmT]; exact GL.app (tm_good K hnl hp _ _ sc op') (jal0_good _)
   | .loop z s, h, X, Hd, sc, op' => by
     simp only [ScT] at sc; simp only [tmT]; exact GL.app (tm_good K hnl hp _ _ sc op') (jal0_good _)
-theorem tmL_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
-    ∀ (cs : List Nd) (h : Nat), ScL K cs → OpL cs → GL (tmL K cs h)
-  | [], h, _, _ => by simp only [tmL]; exact GL.nil
-  | c :: cs, h, sc, op' => by
+theorem tmR_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
+    ∀ (cs : List Nd) (m h : Nat), ScL K cs → OpL cs → GL (tmR K cs m h)
+  | [], m, h, _, _ => by simp only [tmR]; exact GL.nil
+  | _ :: cs, m + 1, h, sc, op' => by
     simp only [ScL] at sc; simp only [OpL] at op'
-    simp only [tmL]; exact GL.app (tm_good K hnl hp c h sc.1 op'.1) (tmL_good K hnl hp cs _ sc.2.1 op'.2)
+    simp only [tmR]; exact tmR_good K hnl hp cs m h sc.2.1 op'.2
+  | c :: cs, 0, h, sc, op' => by
+    simp only [ScL] at sc; simp only [OpL] at op'
+    simp only [tmR]; exact GL.app (tm_good K hnl hp c h sc.1 op'.1) (tmR_good K hnl hp cs 0 _ sc.2.1 op'.2)
 end
 
 theorem defT_good (S : SC) (e : Nd) (f q : Nat) (hnl : S.nl < 251) (hp : S.p ≤ S.nl) (hq : q < 251)

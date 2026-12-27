@@ -59,4 +59,12 @@ theorem ok_74 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
   den_unfold
   den
 
+theorem ok_75 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 75) :
+    Spec75 inp (defMean inp κC ms PC.d75) := by
+  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
+  refine defMean_den (C.j6 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13) PC.b75 ([.w a0, .w a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .w a8, .w a9, .w a10, .w a11, .w a12, .w a13]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b75
+  den_unfold
+  den
+
 end Cert

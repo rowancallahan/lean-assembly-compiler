@@ -4,7 +4,8 @@ RISC-V (qemu), AArch64 (qemu) and x86-64 (native; the code is B2's RISC-V code t
 every byte around the call watched (stop_host.c). UNPROVEN GLUE; the proved statements are Main/CleanStop.lean.
 Checks, on every target: at the capacity the right output; one past it status -2, length 0, nothing outside the work
 block changed (the output block included), kept registers kept; too little work memory: the same with status -1; the
-change from -1 to the final status happens once as the work block grows. Then it REPORTS (no check) what happens when
+change from -1 to the final status happens once as the work block grows. grp.lean's deepest point is a
+group of leaf operands (Gen's g78: one room check for all of them): its least work memory is GRP bytes, as with a check per word. Then it REPORTS (no check) what happens when
 the output does not fit the output block. Exit 1 (assert) on any difference."""
 import concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +13,7 @@ V = os.path.join(HERE, '..', '..', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 CAP, BIG = 1 << 21, 256 << 20
+GRP = 16777440   # measured with the compiler of b05e1272, which checked every word
 
 
 def tool(*names):
@@ -44,7 +46,7 @@ def call(t, name, inp, work=BIG, out=4 << 20):
 
 subprocess.run([sys.executable, os.path.join(V, 'native_x86', 'build_jx86.py')], check=True, stdout=subprocess.DEVNULL)
 jx = shim('rv', os.path.join(V, 'B2.bin'), open(os.path.join(V, 'native_x86', 'jx86_input.txt'), 'rb').read(), os.path.join(W, 'jx86'))
-for p in ('buf', 'out'):
+for p in ('buf', 'out', 'grp'):
     src = open(os.path.join(HERE, p + '.lean'), 'rb').read()
     rv = shim('rv', os.path.join(V, 'B2.bin'), src, os.path.join(W, p + '.rv'))
     shim('arm', os.path.join(V, 'native_arm', 'GA_arm.bin'), src, os.path.join(W, p + '.arm'))
@@ -65,13 +67,21 @@ def target(t):
     want('buf: 2^21 + 1 words (capacity)', call(t, 'buf', le3(CAP + 1)), -2, 0, 0)
     want('out: 2^21 bytes', call(t, 'out', le3(CAP)), 0, CAP)
     want('out: 2^21 + 1 bytes (capacity)', call(t, 'out', le3(CAP + 1)), -2, 0, 0)
-    for p, n, last in (('buf', 5, (0, 3)), ('out', 5, (0, 5)), ('buf', CAP + 1, (-2, 0)), ('out', CAP + 1, (-2, 0))):
-        lo, hi = 0, BIG                      # least work length (multiple of 8) at which the status is not -1
+
+    def least(p, inp, last):                 # least work length (multiple of 8) at which the status is not -1
+        lo, hi = 0, BIG
         while hi - lo > 8:
             mid = (lo + hi) // 16 * 8
-            g = call(t, p, le3(n), mid)
-            assert g[0] == -1 and g[1:] == (0, 0, 0, 0) or g[:3] == last + (0,) and g[4] == 0, (t, p, n, mid, g)
+            g = call(t, p, inp, mid)
+            assert g[0] == -1 and g[1:] == (0, 0, 0, 0) or g[:3] == last + (0,) and g[4] == 0, (t, p, inp, mid, g)
             lo, hi = (mid, hi) if g[0] == -1 else (lo, mid)
+        return hi
+    hi = least('grp', b'ab', (0, 1))
+    assert hi == GRP, ('least work memory of a group of leaf operands', t, hi, GRP)
+    want('grp: work %d' % hi, call(t, 'grp', b'ab', hi), 0, 1)
+    want('grp: work %d (no room for the group)' % (hi - 8), call(t, 'grp', b'ab', hi - 8), -1, 0, 0)
+    for p, n, last in (('buf', 5, (0, 3)), ('out', 5, (0, 5)), ('buf', CAP + 1, (-2, 0)), ('out', CAP + 1, (-2, 0))):
+        hi = least(p, le3(n), last)
         want('%s, n = %d: work %d' % (p, n, hi), call(t, p, le3(n), hi), *last)
         for w in (hi - 8, hi - 1, hi // 2, 15, 0):
             want('%s, n = %d: work %d (no room)' % (p, n, w), call(t, p, le3(n), w), -1, 0, 0)

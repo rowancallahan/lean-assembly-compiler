@@ -69,16 +69,41 @@ import Nano.SelfHost.SrcLink.Data66
 import Nano.SelfHost.SrcLink.Data67
 import Nano.SelfHost.SrcLink.Data68
 import Nano.SelfHost.SrcLink.Data69
+import Nano.SelfHost.SrcLink.Data70
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 574720
-def T463 : List Tok := []
-def X462 : List UInt8 := x462
-def W462 : List UInt64 := w462
-def Ls463 : List DefA := []
+def F : Nat := 564832
+def T469 : List Tok := []
+def X468 : List UInt8 := x468
+def W468 : List UInt64 := w468
+def Ls469 : List DefA := []
+def T468 : List Tok := S468 ++ T469
+def Ls468 : List DefA := d468 :: Ls469
+def T467 : List Tok := S467 ++ T468
+def Ls467 : List DefA := d467 :: Ls468
+def X467 : List UInt8 := x467 ++ X468
+def W467 : List UInt64 := w467 ++ W468
+def T466 : List Tok := S466 ++ T467
+def Ls466 : List DefA := d466 :: Ls467
+def X466 : List UInt8 := x466 ++ X467
+def W466 : List UInt64 := w466 ++ W467
+def T465 : List Tok := S465 ++ T466
+def Ls465 : List DefA := d465 :: Ls466
+def X465 : List UInt8 := x465 ++ X466
+def W465 : List UInt64 := w465 ++ W466
+def T464 : List Tok := S464 ++ T465
+def Ls464 : List DefA := d464 :: Ls465
+def X464 : List UInt8 := x464 ++ X465
+def W464 : List UInt64 := w464 ++ W465
+def T463 : List Tok := S463 ++ T464
+def Ls463 : List DefA := d463 :: Ls464
+def X463 : List UInt8 := x463 ++ X464
+def W463 : List UInt64 := w463 ++ W464
 def T462 : List Tok := S462 ++ T463
 def Ls462 : List DefA := d462 :: Ls463
+def X462 : List UInt8 := x462 ++ X463
+def W462 : List UInt64 := w462 ++ W463
 def T461 : List Tok := S461 ++ T462
 def Ls461 : List DefA := d461 :: Ls462
 def X461 : List UInt8 := x461 ++ X462
@@ -2391,5 +2416,11 @@ def D460 : List DefI := D459 ++ [di459]
 def D461 : List DefI := D460 ++ [di460]
 def D462 : List DefI := D461 ++ [di461]
 def D463 : List DefI := D462 ++ [di462]
+def D464 : List DefI := D463 ++ [di463]
+def D465 : List DefI := D464 ++ [di464]
+def D466 : List DefI := D465 ++ [di465]
+def D467 : List DefI := D466 ++ [di466]
+def D468 : List DefI := D467 ++ [di467]
+def D469 : List DefI := D468 ++ [di468]
 
 end SrcGen
