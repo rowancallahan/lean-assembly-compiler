@@ -323,7 +323,7 @@ class Dense:
     def us(s): return s.V["U"] + ([f"{p}.{i}" for p in s.V["P"] for i in "12"] if s.r.random() < 0.02 else [] if s.V["U"] else ["1"])
     def fresh(s):
         s.n += 1; u = s.V["U"]
-        return s.r.choice(u) if s.r.random() < 0.1 else f"k{s.n}"
+        return s.r.choice(u) if s.r.random() < 0.1 and u else f"k{s.n}"
     def par(s, t): return t if re.fullmatch(r"[\w.]+|\(.*\)", t) and s.closed(t) else f"({t})"
     def closed(s, t):   # `(..)` is one group, not `(..) + (..)`
         d = 0
