@@ -1,0 +1,2550 @@
+Programs that nano's compiler (B2.bin of keep_round1_wave1 b7e519d8) accepts and the reference front end (ExprSpec.emitXs) rejects in its last stage, "emit": 538 from densefuzz.py,
+seeds 71 and 72. No theorem speaks of such a program. Lean accepts 530 of them (0 differences in value on 48 inputs each) and rejects 8 (`LEAN REJECTS`, also in wrong_accepts.txt).
+All have the same defs before and after `f`, so only `f` is listed: a program is HEAD, then the `f`, then TAIL. Format: `## NAME`.
+## HEAD
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+## TAIL
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## 71/p10
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := p;
+  let (k3, k4) := (k1, 3)
+  b
+## 71/p31
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (7, if a == a then 2 else 0)
+  let (k2, k3) := (a + 65, a >>> 63)
+  let k4 := 64;
+  lp 3 (65 ||| k3) (h 64)
+## 71/p58
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((match 1 with | 5 => b | 64 => 3 | _ => 65), 0);
+  (have (k2, k3) := (let k4 := b; (5, k4)); h 0)
+## 71/p93
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (0, a, a);
+  b
+## 71/p97 LEAN REJECTS
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (64)
+  let (k2, k3) := (65, 65)
+  let k5 := (let k4 := (match k2 with | _ => a); k4 + 1);
+  3
+## 71/p105
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := p;
+  let k4 := ((match 0 with | 7 => (let k2 := a; 0) | _ => (let k3 := 63; k3)), k1);
+  b
+## 71/p140
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := ((let k1 := 64; k1), (7));
+  (h a) >>> 60
+## 71/p175
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := a
+  let k2 := 5 ^^^ b &&& a
+  lp 3 (b / 1) (let k3 := (3, 7); 7)
+## 71/p178
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := ((let k3 := 0; 2), lp 0 a b, 1)
+  h b
+## 71/p188
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := ((if b > b then 0 else 18446744073709551615) - (63 + a), 1);
+  (h a) >>> 60
+## 71/p195
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := b;
+  let (k2, k3) := (3, 18446744073709551615, 0);
+  (have k4 := 1; 63) - 2
+## 71/p217
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0, p);
+  let k2 := b;
+  let k5 := (let k3 := (match 2 with | 18446744073709551615 => k2 | q4 => a); 64 - k3);
+  if a == 1 && b == 63 then 1 else 2
+## 71/p221
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (match 1 with | 63 => 0 | 18446744073709551615 => a | _ => 0);
+  let k2 := b;
+  let k5 := (let (k3, k4) := (2, a); k1);
+  b
+## 71/p223
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let (k1, k2) := p; 3) - (let k3 := 0; 3) / (let k4 := (b, 63); 0)
+## 71/p225
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (2, p)
+  let k3 := a;
+  (b) >>> 60
+## 71/p237
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (match 64 with | 18446744073709551615 | 65 => hp a 1 | _ => (5, a))
+  let k2 := (65, 3);
+  if 5 >= a then 1 else 2
+## 71/p250
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b
+  let k2 := (0, 5);
+  if 65 >= b then (match 0 with | 65 => a | q3 => 2) else if !(3 >= 63) then b else 0
+## 71/p263
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, p);
+  64 ^^^ (a |> h)
+## 71/p316
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := hp 2 65;
+  let k3 := (if 1 < 64 then a else 0, 1);
+  if a == 64 then if 5 != a then 63 else 1 else if !(18446744073709551615 != b) then k1 else 2
+## 71/p366
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := (0, p)
+  if a >= 3 then 1 else 2
+## 71/p389
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 1);
+  2 - (b * b)
+## 71/p399
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (have (k1, k2) := p; 0);
+  let k4 := (2 &&& b, 2);
+  if 64 >= 0 || !(!(a <= 0)) then 1 else 2
+## 71/p457
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((match b with | 63 => 18446744073709551615 | q1 => 18446744073709551615), p)
+  if a <= b && 64 != a then 1 else 2
+## 71/p469
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := p
+  match a + 5, if 18446744073709551615 != 1 then a else 3 with | 18446744073709551615, 18446744073709551615 => (a) | 64, 63 => (let k2 := (a, 0); 18446744073709551615) | _, _ => 5 &&& 3 / 64
+## 71/p525
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, 63, if 5 >= a then b else 65);
+  (65 / b) >>> 60
+## 71/p563
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 65;
+  (let k2 := 18446744073709551615; (let (k3, k4) := (1, 7); b))
+## 71/p568
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := b - 1;
+  have k2 := (18446744073709551615, 0);
+  if !(k1 > a) || b == 63 then 1 else 2
+## 71/p586
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 18446744073709551615
+  let k2 := lp 5 3 2;
+  have k5 := (h <| b, (let (k3, k4) := (2, k2); 3))
+  if !(a < 18446744073709551615) && 2 < b then 1 else 2
+## 71/p591
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((match 0, 2 with | _, _ => (match 64 with | q1 => q1)), b / (5 * 18446744073709551615), if 18446744073709551615 >= a then 64 ^^^ 2 else 7);
+  if a > a then 1 else 2
+## 71/p594
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, a - b);
+  let k2 := 18446744073709551615;
+  7
+## 71/p626
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (7, p);
+  if b < b then 1 else 2
+## 71/p634
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (1, b, a)
+  a
+## 71/p650
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (if !(!(5 == 63)) then a else a, 5)
+  let k4 := (have k3 := 64; 2)
+  if 0 == 7 then 1 else 2
+## 71/p697
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := (let k1 := if !(0 == b) then p else (1, 18446744073709551615); (match 1 with | 18446744073709551615 => k1 | _ => k1));
+  let k5 := (let (k3, k4) := (63, k2); b);
+  (if !(5 < a) then 63 else a) >>> 60
+## 71/p705
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (h (h a), h (1 &&& 2))
+  let (k3, k4) := (match a with | _ => p);
+  let k5 := (3, 7, 2);
+  if b == 18446744073709551615 then 1 else 2
+## 71/p734
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (63, 3);
+  h (1 &&& 7)
+## 71/p739
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (match a with | _ => b);
+  let k4 := if b < 3 then (let (k2, k3) := (5, p); k3) else (h 65, h 0);
+  ((a))
+## 71/p746
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (0, a);
+  (let b := 2; (let k3 := a; b))
+## 71/p748
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((let k3 := (a, a); 1), (2), 65)
+  let k4 := a;
+  2
+## 71/p790
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b;
+  let k2 := k1 - 7
+  let k3 := (1, p)
+  (k2 <<< 63) + k2
+## 71/p813
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let b := hp 7 64;
+  let k2 := (63, 63, a);
+  let k3 := if 65 >= a then (7, a, a) else (5, 18446744073709551615, 7);
+  a
+## 71/p816
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (64, 1, 18446744073709551615);
+  0
+## 71/p820
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := ((0), h a);
+  if !(0 < 2) then 1 else 2
+## 71/p857 LEAN REJECTS
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, p);
+  let k3 := (let k2 := (match a with | 65 => b | _ => b); k2 * 5);
+  (b <<< 63) + b
+## 71/p884
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, b ^^^ a);
+  if 64 >= k1 || !(!(18446744073709551615 < k1)) then 1 else 2
+## 71/p898
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (2, (a));
+  if 65 >= 0 || 63 < a then 1 else 2
+## 71/p909
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k4 := hp (let (k1, k2) := (3, 63); 1) (match 0 with | 65 | 2 => a | q3 => a)
+  match if !(2 < a) then b else b with | q5 => 1
+## 71/p923
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k4 := (let k1 := a; (let (k2, k3) := p; 0));
+  let (k5, k6) := ((let k7 := k4; 7), 65, 64);
+  if 1 < b then 1 else 2
+## 71/p929
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := 0
+  let k3 := (let k2 := (k1, 3); k2)
+  (b <<< 3) + b
+## 71/p945
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (0, (match a with | 18446744073709551615 => a | q1 => b), 1 % 0);
+  0
+## 71/p956
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, 1);
+  let k3 := b
+  if b != 63 then 1 else 2
+## 71/p969
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (5, p);
+  0
+## 71/p971
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (64, (b * b));
+  (b >>> 2) + b
+## 71/p991
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (if 65 >= a then 63 else 0, (match a with | 3 => b | _ => 1));
+  if 5 < a then 1 else 2
+## 71/p1034
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, b)
+  (let k2 := 7 ||| a; 0)
+## 71/p1041
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 1);
+  a
+## 71/p1052
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let b := 1
+  let k2 := b
+  let k3 := (0, 7);
+  if 1 < a then 1 else 2
+## 71/p1062
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (5, p)
+  (b ||| 0) >>> 60
+## 71/p1081
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := if 2 == 0 then p else (a, 7);
+  let (k3, k4) := (3, k1, 7);
+  let k5 := 5;
+  if 5 < b || 0 < 0 then 1 else 2
+## 71/p1092 LEAN REJECTS
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (2, p);
+  let k2 := k1;
+  let k5 := (let k3 := (match 2 with | 2 => a | q4 => a); k3 + 65);
+  (a <<< 63) + a
+## 71/p1140
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 0);
+  18446744073709551615
+## 71/p1146
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 18446744073709551615
+  (match 18446744073709551615 with | 7 => (let a := (k1, 5); 65) | _ => (match 7 with | q3 => 18446744073709551615))
+## 71/p1180
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k2 := (let k1 := (63, b); (1, b))
+  0
+## 71/p1183
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have b := ((1), (match 1, a with | 0, 5 => b | _, _ => 0));
+  if 0 != a then 1 else 2
+## 71/p1208
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, a);
+  let k5 := ((let k2 := 18446744073709551615; 5), (let (k3, k4) := (0, a); k4))
+  (match a with | 2 => 1 | q6 => q6) |> h
+## 71/p1228
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, b + 65)
+  let k3 := (5, b)
+  (a <<< 0) + k2
+## 71/p1242
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, 1)
+  have k3 := (0)
+  k2
+## 71/p1245
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (64, p)
+  b
+## 71/p1255
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 2
+  let k2 := b;
+  let (k3, k4) := (if 0 < a then 0 else 5, a + 0);
+  (k4 <<< 5) + k4
+## 71/p1261
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have b := a;
+  have k2 := (5, 63 ||| b);
+  let k3 := if 7 > a then b else b
+  (b ^^^ b) >>> 60
+## 71/p1269
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (if 18446744073709551615 >= b then 18446744073709551615 else 7, 63);
+  (63 + 5 + 63)
+## 71/p1281
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 18446744073709551615);
+  3
+## 71/p1282
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (18446744073709551615, p);
+  let k2 := b;
+  let k4 := (let k3 := (match b with | _ => k2); k3 - 3)
+  if a != 64 || !(b >= a) then 1 else 2
+## 71/p1283
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := p
+  let (k3, k4) := (1, 0)
+  let k5 := k4;
+  if k2 <= 0 then 1 else 2
+## 71/p1303
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (if 2 < a then 0 else 0, b - 7 + b);
+  let b := b
+  0
+## 71/p1340
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (have (k3, k4) := (let (k5, k6) := (0, 5); (7, 0)); (h b, p))
+  h 65
+## 71/p1356
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (a, 7);
+  let k4 := (let k2 := (match 0 with | q3 => a); k2 + k2);
+  if k4 < a then 1 else 2
+## 71/p1389
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (b, h <| b)
+  have (k3, k4) := ((let k5 := a; 18446744073709551615), 64, (k2));
+  (k1)
+## 71/p1459
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, p)
+  let k2 := k1;
+  if 1 < b then lp 3 a 2 else lp 1 1 3
+## 71/p1466
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, 64);
+  let (k2, k3) := hp 7 a;
+  match k3 |> h with | q4 => (let k5 := 63; a)
+## 71/p1473
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := ((have k1 := a; 2), 1 * a);
+  match lp 1 a a with | q3 => if 3 < q3 then q3 else q3
+## 71/p1476
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (if !(b > a) then 65 else 65, if !(b > 2) then a else 3);
+  let k4 := (let k3 := (match a with | _ => 2); k3);
+  let (k5, k6) := ((let k7 := 1; k7), 63, 0);
+  if k1 >= 2 then 1 else 2
+## 71/p1484
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let (k1, k2) := ((18446744073709551615), 2); 5 % k2)
+## 71/p1507
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (2, 5)
+  if b <= 1 then 1 else 2
+## 71/p1520
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (let (k1, k2) := (7, p); p)
+  (a - a)
+## 71/p1530
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k4 := h <| (let (k1, k2) := (65, p); 18446744073709551615)
+  if 7 < b then 1 else 2
+## 71/p1540
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := 3;
+  let k2 := (b, 0);
+  if 2 != k1 then 1 else 2
+## 71/p1547
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((match 2 with | 0 => 0 | 65 => 63 | _ => 0), lp 5 a 18446744073709551615, 0 - b - a)
+  if !(b > 64) || !(5 >= 64) then 1 else 2
+## 71/p1549
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (b, (a <<< 64) &&& a);
+  let k4 := ((let k3 := k2; 1), b, (18446744073709551615))
+  a |> h
+## 71/p1574
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let k3 := (let (k1, k2) := (7, p); k2); 0 - a * 2)
+## 71/p1589
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 63);
+  (b / a) % 2
+## 71/p1616
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (1, b, b);
+  (h b) >>> 60
+## 71/p1626
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k4 := (let k1 := b <<< 18446744073709551615; (let (k2, k3) := (k1, 5); 5));
+  (3 ||| 7)
+## 71/p1644
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a - 1;
+  have k4 := (1, 18446744073709551615, (let (k2, k3) := p; k3));
+  let k5 := 2;
+  match k5 with | 64 => (a) | q6 => a
+## 71/p1650 LEAN REJECTS
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 63, (match 3 with | 64 => h $ a | _ => b))
+  let k3 := (let k2 := (match b, a with | _, _ => a); 63 - k2);
+  let k4 := (0, b);
+  (h $ 2) >>> 60
+## 71/p1657
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 63
+  let (k2, k3) := ((3), p);
+  match b with | 0 => h <| b | q4 => 3 - 7
+## 71/p1679
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (18446744073709551615, (have (k1, k2) := (a, 0); 3))
+  let k4 := h $ 0;
+  (let k5 := (5, lp 3 0 b, 1 &&& 0 * 64); k4 ^^^ 18446744073709551615)
+## 71/p1688
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := p
+  let k2 := 1
+  let k3 := (a, 1)
+  (a ^^^ 7) % (if k2 == b then 65 else a)
+## 71/p1693
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let (k2, k3) := (63, b);
+  let k4 := if 0 < 0 then k1 else 2;
+  (k1) >>> 60
+## 71/p1712
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := ((have k3 := b ^^^ a; a + k3), 64)
+  (18446744073709551615 |> h) >>> 60
+## 71/p1739
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, a, 2);
+  b >>> 60
+## 71/p1778
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := b;
+  have k2 := (5, p)
+  let k3 := k1;
+  (let k5 := (let k4 := (match 18446744073709551615, 5 with | 0, 5 => k3 | _, _ => a); 1 - k4); 2 - a - k3)
+## 71/p1786
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let a := (3, p);
+  have k2 := b;
+  k2
+## 71/p1841
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 1;
+  let b := 3;
+  let k3 := ((k1), p);
+  if 1 >= a then 1 else 2
+## 71/p1855
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, b)
+  7
+## 71/p1882
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, b, 64);
+  if b <= a then 1 else 2
+## 71/p1884
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (2, if !(!(a > 0)) then 2 else 7, h b);
+  let k2 := (a + 1 ^^^ 64, (7), 0 * 1);
+  a % (1 - 7)
+## 71/p1897
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := p
+  let k2 := if !(64 >= a) && 7 != 1 then (b ^^^ 65 ||| 0, k1) else ((1), lp 0 b b, b);
+  let k3 := (b, 18446744073709551615);
+  if !(b < 5) || !(!(!(!(!(0 < 0))))) then 1 else 2
+## 71/p1899
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := if !(b > 0) then (5, a) else (1, b);
+  let (k2, k3) := (match 0 with | 1 => (if 18446744073709551615 == a then b else 1, 1 / 18446744073709551615) | _ => (if b < 3 then a else b, b));
+  let (k4, k5) := (5, k3, 0)
+  (h 0) ^^^ (h k2)
+## 71/p1922
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (a, (let b := (63, 2); 63), 64);
+  if a < 18446744073709551615 then 1 else 2
+## 71/p1932
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let (k2, k3) := (2, a);
+  let k4 := lp 3 (if 0 != 1 then 7 else b) 18446744073709551615
+  if !(!(5 < 2)) && !(k3 != k1) then 1 else 2
+## 71/p1936
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (a, 18446744073709551615);
+  (a <<< 1) + k1
+## 71/p1946
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, 3);
+  a - (a)
+## 71/p1964
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (if !(18446744073709551615 == a) then 18446744073709551615 else 0, p);
+  let k3 := (let k2 := (match 0 with | 2 | 1 => a | _ => 7); k2 * 0);
+  if 7 != 0 then 1 else 2
+## 71/p1977
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (3, 64 % a)
+  have k2 := ((64), 0);
+  (b ||| a) >>> 60
+## 71/p1982
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (h <| 3, (65));
+  let k2 := if !(18446744073709551615 <= a) then a else 5
+  let k3 := (b, k1);
+  if 0 == k2 || 65 != 64 then 1 else 2
+## 71/p2005
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := (3, (let k1 := 7; 18446744073709551615));
+  if !(7 < 18446744073709551615) then lp 1 a 63 else 18446744073709551615 - 1
+## 71/p2042
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (a, (have k1 := b; 1));
+  a - (a <<< 7 - 18446744073709551615)
+## 71/p2079
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := ((let k1 := b; b), (let k2 := (5, 18446744073709551615); 0));
+  let k4 := 3
+  let (k5, k6) := ((63), if 2 < 0 then 2 &&& b else 0);
+  (2 - k6) >>> 60
+## 71/p2088
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := p;
+  let k3 := (0, 63)
+  (7 - b + 18446744073709551615) >>> 60
+## 71/p2090
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := ((3), a % a)
+  let k2 := 3;
+  if 0 == k2 then 1 else 2
+## 71/p2107
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let k2 := p;
+  let (k3, k4) := (2, 63);
+  match k3 with | _ => 18446744073709551615
+## 71/p2116
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 5);
+  if 5 < 65 then b else 7 - 63
+## 71/p2139
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0;
+  let (k2, k3) := if 1 != 65 then p else (b % 18446744073709551615, 0 ||| 7 / 3);
+  lp 0 (3 - k2 ^^^ 3) (let k4 := (3, 0); 2)
+## 71/p2166
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (0, p)
+  0
+## 71/p2173
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 7;
+  let k2 := (a, 1);
+  let k3 := lp 3 (h a) a;
+  (h b) ^^^ k1
+## 71/p2180
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a <<< 2;
+  let k2 := (if a < 7 then 0 else 18446744073709551615) - (if 0 >= 0 then a else 0);
+  let a := (0, k1, 0);
+  (k2 ||| k1 ||| b) >>> 60
+## 71/p2220
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 63)
+  have k2 := (match b with | _ => 3)
+  if 0 == b then 1 else 2
+## 71/p2229
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (64 &&& b, 7);
+  have k3 := (7 % 0) * (a - b) - (k1 / 7);
+  k1
+## 71/p2240
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b;
+  let k1 := (match 5 with | 3 => (63, 1) | _ => (k1, b));
+  let b := (2, a, 64);
+  (h a) ||| 5
+## 71/p2255
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (5, (let k1 := 65; a), 0);
+  let (k3, k4) := (1, (0))
+  if !(!(b <= 1)) && !(k4 != 2) then 1 else 2
+## 71/p2263
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (h 3, 63);
+  let k3 := if b > a then (k1) else (match k2 with | _ => a);
+  if 63 > a && k1 < k1 then 1 else 2
+## 71/p2287
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (3, a);
+  b >>> 60
+## 71/p2312
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (if !(63 > b) || 2 <= b then lp 1 a 64 else if !(!(!(!(63 < 5)))) then b else 7, p);
+  let k2 := 18446744073709551615
+  have k3 := (7, 5, k2);
+  b
+## 71/p2314
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k3 := (have (k1, k2) := (5, p); 3);
+  if b < 18446744073709551615 && 18446744073709551615 != 0 then 1 else 2
+## 71/p2317
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if 1 > b then (match b with | q3 => p) else ((match a with | 63 | 2 => 65 | 65 => 1 | _ => 65), h 64);
+  let (k4, k5) := ((let k2 := 63; 1), (let (k7, k8) := hp k1 k2; 65));
+  (0 / k1) >>> 60
+## 71/p2332
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (b, 18446744073709551615)
+  (1)
+## 71/p2344
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (0, 3, 7)
+  if 3 == 7 then a % 3 else a
+## 71/p2357
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  match (let (k1, k2) := (7, b); 18446744073709551615) with | 18446744073709551615 => lp 1 a 7 | _ => b % 64 + a
+## 71/p2370
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (3, p)
+  if 0 == 2 then 1 else 2
+## 71/p2371
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let k1 := ((match b with | 3 | 7 => b | _ => a), 7); b)
+## 71/p2375
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 7, 0);
+  have k2 := (match b, 2 with | _, 63 => k1 | _, _ => (match 63 with | 7 => k1 | _ => (b, 2, 3)))
+  7 / 0
+## 71/p2421
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k3 := (let (k1, k2) := (18446744073709551615, 3); 2);
+  let (k4, k5) := (65 % b, p);
+  if 5 < 7 then 1 else 2
+## 71/p2431
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  match if a == 0 then 2 else b with | 18446744073709551615 => (a) | _ => (let (k1, k2) := (2, 63, 64); 7)
+## 71/p2433
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (if 1 > a then b else b, 0);
+  if 5 < k1 then 1 else 2
+## 71/p2485
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (a >>> 2 <<< b, (match 18446744073709551615 with | 18446744073709551615 => 1 | q1 => 2))
+  let k3 := (18446744073709551615)
+  if 1 == b then 1 else 2
+## 71/p2486
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let a := (2, 64 - b / 2);
+  let (k2, k3) := ((b), 65, 63 + b);
+  lp 3 (1) (h 64)
+## 71/p2503
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if !(b >= a) then (64, p) else (1, p);
+  let k3 := 0 - 65 / 18446744073709551615;
+  let (k4, k5) := (7, 18446744073709551615, k3);
+  if 0 < 2 then 1 else 2
+## 71/p2507
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (let k1 := (0, p); (b, 7));
+  (h 0) >>> 60
+## 71/p2508
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := p
+  let k2 := (18446744073709551615, 7)
+  65 / 1 ^^^ (lp 3 b 5)
+## 71/p2521
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (0, 63, a);
+  let k2 := 0;
+  if b > 0 then 1 else 2
+## 71/p2552
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have a := a;
+  have k2 := 3;
+  let k3 := (1, p);
+  if 63 <= b then 1 else 2
+## 71/p2555
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, h 18446744073709551615);
+  let (k2, k3) := (a, 1)
+  (lp 3 65 1) >>> 60
+## 71/p2557
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (65, 7);
+  if b >= a then 1 else 2
+## 71/p2571
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := (65, (let b := p; 65));
+  have k4 := (let k3 := (match 18446744073709551615, 0 with | 18446744073709551615, _ => a | _, _ => 7); 1 + k3)
+  0
+## 71/p2582
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (5, a);
+  let k4 := (let k3 := k2; 0);
+  63
+## 71/p2621
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := a;
+  let (k2, k3) := (1, 1, 1)
+  let k4 := k2
+  if k2 < 65 then 1 else 2
+## 71/p2629
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := ((match a with | 5 => 18446744073709551615 | 3 => 3 | q1 => 1), (0));
+  let k3 := 18446744073709551615;
+  let k4 := a;
+  if 2 < 1 then b <<< 18446744073709551615 else 7 &&& 0
+## 71/p2645
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := if !(7 < 5) then a else b
+  let a := (18446744073709551615, 0)
+  if 63 >= k1 then 1 else 2
+## 71/p2697
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (18446744073709551615, 7, 18446744073709551615);
+  if 1 > b || 18446744073709551615 < 65 then 1 else 2
+## 71/p2728
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (18446744073709551615, b);
+  (lp 0 b a) >>> 60
+## 71/p2754
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, b);
+  lp 3 (have k3 := 64; 65) (let (k4, k5) := (b, 1); 1)
+## 71/p2761
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (63, p);
+  let k2 := 1;
+  63
+## 71/p2766
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, 1)
+  7
+## 71/p2782
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := p
+  let (k2, k3) := (65, 0);
+  let k4 := p;
+  (let k5 := 1 * b; a ||| b)
+## 71/p2784
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := b >>> 1 + 64;
+  let (k2, k3) := (1, k1);
+  if k1 != 3 then 1 else 2
+## 71/p2803
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := (if !(18446744073709551615 == b) then 1 else 0, a)
+  let k2 := 0;
+  if 1 <= a then 1 else 2
+## 71/p2825
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0 - a ^^^ a
+  let b := if b >= 3 then ((let k2 := (k1, 3); k1), h 3) else (b, 0 * a)
+  have k4 := a;
+  if k1 < 0 then 1 else 2
+## 71/p2915
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 7;
+  let k2 := (a, 1)
+  1 * k1
+## 71/p2939
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  h (let k1 := (1, b); 64)
+## 71/p2947
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (3, p);
+  0
+## 71/p3030
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (b / (7 &&& 1), 64)
+  (2 ^^^ 1) ||| (h <| 5)
+## 71/p3047
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k4 := (have k3 := (18446744073709551615, (let (k1, k2) := p; k2)); a / 1);
+  if b < 0 then 1 else 2
+## 71/p3064
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0 + b, 63);
+  if b <= b then b - b else (b)
+## 71/p3085
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (b <<< 2, (2));
+  if 2 < 1 then 1 else 2
+## 71/p3102
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (5, p)
+  match 7 with | _ => (b)
+## 71/p3110
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := (match 1 with | 65 => b <<< 0 | _ => (have (k1, k2) := (0, 5); 64))
+  if b == 0 && a != 1 then 1 else 2
+## 71/p3114
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if !(3 != 65) then p else hp 1 1;
+  have k2 := (2, 63)
+  if 64 < 0 || !(65 != a) then 1 else 2
+## 71/p3132
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, a - a)
+  if b > 65 || !(5 != b) then 1 else 2
+## 71/p3143
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := ((65), b &&& a * a);
+  match if 64 != 7 then b else a with | 65 | 0 => 18446744073709551615 | q2 => b <<< 7
+## 71/p3186
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := ((have k1 := 3; k1), p)
+  (a <<< 5) + b
+## 71/p3192
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (63, (65))
+  if a != a || 0 >= 2 then 1 else 2
+## 71/p3232
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (h 63) ||| (if 18446744073709551615 != a then 1 else b)
+  have k2 := if !(0 <= k1) then (0, p) else (b, p);
+  have (k3, k4) := (63, k1)
+  if !(b >= 7) then 1 else 2
+## 71/p3243
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := a >>> 64;
+  let (k2, k3) := (18446744073709551615, if 0 < 0 then 7 else 1);
+  let k4 := k2;
+  if a < k2 || 3 < a then 1 else 2
+## 71/p3259
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 2
+  let k2 := a;
+  match k1 with | 3 => if k1 >= k1 then 0 else 18446744073709551615 | _ => (let k3 := (k1, 0, 1); a)
+## 71/p3270
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if 3 == 64 then if 64 != 65 then hp 65 3 else (18446744073709551615, a) else p;
+  let k3 := ((match a with | 1 => 3 | 63 => 1 | q2 => 2), b &&& 63);
+  let k4 := b;
+  if k4 <= 2 && a > a then 1 else 2
+## 71/p3282
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  if a <= 2 || !(a < b) then 65 else (let k1 := (a, 1); b)
+## 71/p3301
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := if 1 == a then p else p
+  have k2 := ((18446744073709551615) &&& (if 1 != k1 then b else k1) ^^^ a, (let k3 := (if 3 < a then 5 else k1, 2); (b)));
+  if b <= b then 1 else 2
+## 71/p3318
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (1, h 64);
+  2
+## 71/p3350
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (63, 0)
+  if !(a >= b) then 1 else 2
+## 71/p3372
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, 1);
+  match a - 3, 1 with | _, _ => (have k3 := (b, k2, a); 63)
+## 71/p3382
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let a := ((match b with | _ => 7), lp 1 a 18446744073709551615, (match b with | 65 | 2 => 63 | _ => a))
+  if !(b > 18446744073709551615) || 1 != b then 1 else 2
+## 71/p3391
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := hp 5 b
+  match 64 with | 65 => (let (k3, k4) := (k1, 7); k3) | _ => 0 + 7 * 2
+## 71/p3397
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := 0 % b
+  let k2 := (a, 65 &&& a, 7);
+  let k3 := (3, a, k1);
+  (let k5 := (let b := 5; p); 1)
+## 71/p3498
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (65, p)
+  if 1 == 1 || b <= b then (let k2 := a; a) else a + 1
+## 71/p3521
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (3, 65);
+  2
+## 71/p3539
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (if !(!(65 != b)) then b else b, 1);
+  (h 5) >>> 60
+## 71/p3558
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := if 64 >= 18446744073709551615 then p else p
+  lp 3 (if !(0 < 0) then 0 else a) (let k3 := (1, p); b)
+## 71/p3570
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (0, p)
+  have k2 := a
+  let k3 := k1;
+  match 7 with | 7 | 0 => 0 ||| 64 | q4 => a + 3
+## 71/p3572
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := b ||| 18446744073709551615 % b;
+  let k2 := (2 + b ^^^ 18446744073709551615, (1))
+  18446744073709551615
+## 71/p3609
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := a |> h;
+  let b := 1;
+  let (k3, k4) := (a, 2);
+  if k1 <= k1 then 1 else 2
+## 71/p3669
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := p;
+  have k2 := b;
+  let (k3, k4) := (b, 1);
+  63 - (b / b)
+## 71/p3671
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := ((18446744073709551615), b + 18446744073709551615, b);
+  let k3 := (let k2 := a; b);
+  (b * 63) / (1 ||| a)
+## 71/p3677
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((64), 0, (let k1 := 1; b))
+  let k3 := ((1), a ^^^ 2 % 0)
+  if !(1 != 5) then 1 else 2
+## 71/p3729
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b <<< (b - a);
+  have k3 := (let k2 := (2, p); 63);
+  (64 / k1) >>> 60
+## 71/p3797
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k4 := (b - b, (match 0 with | 65 => 0 | q1 => 0), (let (k2, k3) := (b, 65); 65));
+  if !(65 != 64) then 1 else 2
+## 71/p3851
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (1, 1)
+  (b <<< 3) + b
+## 71/p3958
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 65;
+  match (let k2 := 2; 2) with | 65 => 18446744073709551615 ^^^ b + b | q3 => (have k4 := (7, p); 0)
+## 71/p3969
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (b, 0);
+  (h <| 7) <<< (b % 1)
+## 71/p4015
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let a := (a, 7)
+  65
+## 71/p4021
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (1, h 7, 2 - 3);
+  if a > b && !(1 != a) then 1 else 2
+## 71/p4070
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  (let k1 := (0, 1); (let b := k1; 65))
+## 71/p4079
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := ((let b := (a, p); 0), h $ a);
+  h 64
+## 71/p4105
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := 3
+  let k2 := ((match 1 with | _ => 3), p);
+  let k3 := (a);
+  (b / 18446744073709551615) >>> 60
+## 71/p4129
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k3 := (let k1 := (match a with | 18446744073709551615 => a | q2 => 3); k1 + b)
+  let k5 := (1, if 65 == 63 then b else b, (have k4 := 18446744073709551615; b))
+  (a <<< 5) + a
+## 71/p4146
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k2 := (let k1 := (match a with | 63 => b | 18446744073709551615 | 64 => b | _ => b); k1 + b)
+  let k3 := h <| 64
+  let (k4, k5) := (3, a);
+  (k5 ||| 2) ||| (if b == a then a else 0)
+## 71/p4161
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (let k1 := 1; b);
+  have (k3, k4) := (if 7 >= 5 then 18446744073709551615 else 18446744073709551615, b * 63)
+  b >>> 60
+## 71/p4174
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k2 := (have k1 := b; p);
+  let (k3, k4) := (65, 0);
+  if !(5 == 0) && k3 < k3 then 1 else 2
+## 71/p4181
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0);
+  let b := (if 5 >= 7 then 64 else 2, 64);
+  let k3 := (a);
+  0
+## 71/p4184
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (3, p);
+  if k1 != 1 then 1 else 2
+## 71/p4206
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 2 / (63 ^^^ 1);
+  let (k2, k3) := (b, p);
+  let (k4, k5) := (if 0 > a then 1 else 64, a)
+  match 5 - k2 with | _ => k1 &&& 18446744073709551615
+## 71/p4240
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (let k1 := (1, 2); b)
+  if b > 64 then 1 ||| b else 2 - 5
+## 71/p4258
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if !(b <= b) then 2 else 63
+  let k2 := (65, if !(a <= 18446744073709551615) then 1 else 1, b);
+  let (k3, k4) := if 0 != k1 || !(1 == 0) then (have k5 := a; hp a 18446744073709551615) else hp 2 b;
+  match k3 / 3 with | 3 => if k1 == 5 then 18446744073709551615 else 18446744073709551615 | _ => h 63
+## 71/p4268
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((let k1 := 63; k1), p)
+  let k3 := b - a
+  if a >= a then 1 else 2
+## 71/p4274
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (3, 0);
+  let k2 := 65;
+  if 1 < 0 then 1 else 2
+## 71/p4322
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (b, 3)
+  (h 18446744073709551615) <<< (h 18446744073709551615)
+## 71/p4343
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0;
+  if 7 < 3 then (64) else (let k2 := (63, 3); 0)
+## 71/p4362
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := ((have k1 := (7, p); 0), a |> h);
+  let (k3, k4) := (a + a, b, h a);
+  let k5 := (0);
+  (let k6 := 0; 0) ||| (match 1 with | 18446744073709551615 => 18446744073709551615 | _ => 5)
+## 71/p4383
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (5, 2);
+  (match 65 with | _ => a ^^^ 64)
+## 71/p4393
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((match 2, 0 with | _, _ => 1), a + a);
+  5
+## 71/p4494
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (65, a);
+  h (match 3 with | 64 => b | 63 => 1 | q2 => 63)
+## 71/p4525
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (2, (let k1 := (3, p); 64));
+  a
+## 71/p4526
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (3 ^^^ a, (have (k3, k4) := p; 2));
+  if 1 >= 18446744073709551615 || k1 < b then 1 else 2
+## 71/p4530
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if 0 < 1 then (b, b) else (1, 65);
+  let (k3, k4) := (if 65 < k2 then 63 else 63, h b);
+  (k4) - (3 + 7)
+## 71/p4588
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have b := 0;
+  have k2 := a;
+  let (k3, k4) := (match a with | 5 => (2 / a, 64 - k2) | q5 => ((let k6 := (q5, b); a), (let k7 := 2; 1)));
+  h (63)
+## 71/p4602
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := ((let k1 := 1; k1), if !(a == 1) then 64 else 1);
+  (if a < 7 then b else a) >>> 60
+## 71/p4617
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, b, 18446744073709551615);
+  b
+## 71/p4633
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (64, 18446744073709551615);
+  have k2 := h 2;
+  if 65 < 63 then 1 else 2
+## 71/p4666
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, 63 / 7, a / b);
+  if !(b > b) then 1 else 2
+## 71/p4723
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if 18446744073709551615 > a then (1, p) else (64, p);
+  have (k2, k3) := (1, 18446744073709551615)
+  (k3 ^^^ 7) + (3 &&& 0)
+## 71/p4725
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let a := (64, 18446744073709551615);
+  (if !(65 < 65) then b else b)
+## 71/p4727
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (1, b);
+  let (k2, k3) := p;
+  (b >>> 1) + b
+## 71/p4744
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let k3 := ((let k2 := b; a), 5);
+  let k6 := (let k4 := (match 18446744073709551615 with | q5 => a); k4 * 0)
+  (k1 <<< 65) + b
+## 71/p4774
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (65, 3)
+  if 0 < a then 1 else 2
+## 71/p4793
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  if 2 < 7 then (let k1 := (1, 3); 1) else h a
+## 71/p4806
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (let (k1, k2) := (64, 0); p);
+  if 64 == b then 1 else 2
+## 71/p4812
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (63, 63);
+  let k2 := 65
+  have k4 := (let k3 := 1; k2);
+  match 65 with | 64 => (let k5 := k2; 3) | _ => b - 2
+## 71/p4815
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (63, a, 3);
+  have (k2, k3) := (match a with | q4 => p);
+  let k5 := k3;
+  2
+## 71/p4829
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k3 := ((let k1 := b; a), (have k2 := 0; 7))
+  let k4 := (18446744073709551615, p);
+  if b < a then 1 else 2
+## 71/p4836
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (b, p)
+  let k2 := (63, 5);
+  if a <= 0 || a == 1 then 1 else 2
+## 71/p4842
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let a := (18446744073709551615, 1 &&& b);
+  (let k3 := (let k2 := (match 5 with | _ => b); 5 + k2); 18446744073709551615)
+## 71/p4844
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (5, 1 ||| a);
+  if a < 0 || a >= b then 1 else h 1
+## 71/p4845
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (18446744073709551615, b);
+  if 0 == 18446744073709551615 && b > 2 then 1 else 2
+## 71/p4852
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (1, p);
+  let (k2, k3) := (if !(!(0 == 0)) && 18446744073709551615 >= a then h 0 else (let k4 := p; b), 63);
+  (h $ k2)
+## 71/p4891
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (let (k1, k2) := (65, a); 5);
+  1
+## 71/p4896
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k4 := (0, (if 5 < 64 then 0 else 3) - (h 3), (have (k1, k2) := (let k3 := hp 1 b; (1, k3)); 64 &&& 0))
+  if a != b then 1 else 2
+## 71/p4917
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let b := if b < 0 then (0 - a - 5, (3), if 0 != 5 then 63 else 0) else (0, 64 - b * 18446744073709551615, (65));
+  have k4 := (let (k2, k3) := (18446744073709551615, a); a)
+  (a &&& 63) >>> 60
+## 71/p4919
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, 3)
+  match (let k3 := b; 1) with | q4 => (match 7 with | 3 => 5 | _ => b)
+## 71/p4937
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (let k1 := (7, 0); a)
+  let k3 := 0
+  (let k5 := (let k4 := (match a with | _ => k2); k4 + k2); if !(18446744073709551615 > k5) then 2 else 64)
+## 71/p4940
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := ((match b with | 64 => 18446744073709551615 | _ => b));
+  have k4 := (have (k2, k3) := (b, 2); a)
+  let k6 := (match a with | q5 => (k4, p));
+  if 5 != 1 || !(!(!(65 >= 3))) then 1 else 2
+## 71/p4945
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (1, p);
+  b >>> 60
+## 71/p4947
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (let k1 := (5, 3, b); b)
+  if b != 0 then a ^^^ 7 - b else (match 63 with | 1 => 2 | 7 => 63 | _ => 0)
+## 71/p4956
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k2 := ((0), (have b := b; b))
+  (b >>> 0) + a
+## 71/p4957
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (if 65 >= 1 then b else 1, 64);
+  (b + 63) >>> a
+## 71/p4958
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 3 / a
+  have k2 := ((3), 3 % b);
+  let k3 := b;
+  if !(!(k3 != 1)) && k3 != 7 then (let k4 := a; k3) else a
+## 71/p4964
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0
+  (let (k2, k3) := (if b == a then 5 else k1, h 5); 18446744073709551615 - a)
+## 71/p4987
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, b, 65);
+  (b) >>> 60
+## 71/p4992
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := ((7), 63);
+  match h $ 0 with | q2 => h a
+## 71/p4999
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (b, 2);
+  if 64 >= a then 1 else 2
+## 71/t1339
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let a := if !(b < 65) then 1 + 5 - 65 else a;
+  let (k2, k3) := (b, p)
+  have (k4, k5) := (7, if !(3 < a) then b else a);
+  if (k5 - k5) - 1 == 0 then 1 else 2
+## 72/p1
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := if 0 >= 3 then (5, 2, 65) else (a, p);
+  have (k3, k4) := if 7 < a then ((let k5 := (3, p); 18446744073709551615), (18446744073709551615)) else hp 1 b;
+  (1 % a * 7) >>> 60
+## 72/p27
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let a := (0, a);
+  let k4 := (b &&& 0, (let (k2, k3) := hp 2 b; k3));
+  (b >>> 65) + b
+## 72/p29
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (match a with | q3 => (a, 0))
+  let k4 := (k1, if k2 == b then 64 else 1);
+  (k2) - (18446744073709551615 + 1)
+## 72/p72
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k2 := (match 1 with | q1 => a);
+  let a := (64, p);
+  (7) &&& (h 7)
+## 72/p104
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := hp b 3
+  let k2 := (18446744073709551615, a, 2);
+  (let k3 := if 5 >= 3 then 1 else a; (let k4 := (3, 63, 2); a))
+## 72/p106
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (have b := (0, 65, 64); 65);
+  if 1 >= 64 then (match 2 with | 0 => a | 18446744073709551615 | 63 => a | q3 => 0) else 3
+## 72/p119
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (63, 0, if a < 0 then 64 else 65)
+  let k2 := (64);
+  let k4 := ((let k3 := b; 3));
+  0
+## 72/p132
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0;
+  (let k3 := (k1, a, (match a with | 3 => 7 | q2 => 0)); 5 |> h)
+## 72/p136
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if !(5 == 3) then (65, p) else (a, 7, b)
+  have k2 := (7, 5);
+  if 65 == 18446744073709551615 then b |> h else 3 / a
+## 72/p149
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 1;
+  let k3 := (let k2 := (2, p); p);
+  let k4 := a;
+  if 5 >= k1 then 1 else 2
+## 72/p170
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (a, 64);
+  if a <= 1 then 1 else 2
+## 72/p186 LEAN REJECTS
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (3, 18446744073709551615);
+  let k3 := (match a with | 5 | 64 => k1 | 2 => (a, 3) | q2 => (63, a));
+  let k4 := a
+  (if !(63 < 3) then 63 else k4) * (0 ^^^ 0 ||| k4)
+## 72/p189
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (65, p);
+  if !(0 < a) then 1 else 2
+## 72/p190
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := ((match 7 with | _ => 65), p);
+  let b := k1;
+  if 0 < 3 then 1 else 2
+## 72/p194
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, 2);
+  match b ||| 2 with | q3 => 5 ^^^ a
+## 72/p209
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := b ^^^ a
+  let k2 := 65 + k1
+  let (k3, k4) := (1, 2)
+  (0 ^^^ k1) / (k1)
+## 72/p239
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (5, 1, 0);
+  if 3 >= 0 then 1 else 2
+## 72/p273
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a >>> 7
+  (match 3 with | q2 => (let (k3, k4) := (5, 63, a); 3))
+## 72/p283
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have (k1, k2) := ((1), 2 ^^^ b + 0);
+  let k5 := h <| (let k3 := 0; 18446744073709551615);
+  let k6 := k2
+  if k6 == 64 then 1 else 2
+## 72/p325
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0, p);
+  if b != a then 1 else 2
+## 72/p361
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := (0, 18446744073709551615);
+  let (k2, k3) := (match 63 with | 3 => (2, p) | 0 => (1, p) | _ => (b, b, 7));
+  let (k4, k5) := k1;
+  2
+## 72/p366
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k3 := (let (k1, k2) := p; 0);
+  let (k4, k5) := (7, p);
+  if !(!(1 < k4)) then 1 else 2
+## 72/p381
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b;
+  let k1 := (0, 7)
+  let k3 := a - a * b;
+  b
+## 72/p395
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, b);
+  let k2 := lp 5 5 2
+  let k3 := k2;
+  if 64 != a then 1 else 2
+## 72/p398
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (3, p);
+  if a < 5 then 1 else 2
+## 72/p441
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 1;
+  match lp 0 3 0 with | 1 => (have k2 := (7, p); b) | q3 => 63 - 2
+## 72/p443
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (7, 63);
+  if !(2 >= 7) || 5 >= a then (b) else (b)
+## 72/p497
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((7), (let k3 := 3; b));
+  have k4 := 65;
+  ((2))
+## 72/p529
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1 - b, a + 18446744073709551615, (match b with | 0 => 0 | _ => 1));
+  let (k3, k4) := (3, 7);
+  if 63 != 18446744073709551615 || 2 > k1 then 1 else 2
+## 72/p540
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, p);
+  if 5 != b then 1 else 2
+## 72/p544
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (3, p)
+  b
+## 72/p583
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 18446744073709551615;
+  let k2 := h (match 63 with | 64 | 65 => a | _ => 63);
+  let k3 := 64;
+  (let k5 := ((have k4 := (65, p); 64), (k2), h a); k2 &&& k2 &&& 5)
+## 72/p603
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := (if 63 <= a then 5 else b, (5));
+  (a <<< 1) + a
+## 72/p607
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have b := 0;
+  let k2 := (63, b);
+  if 65 != 2 || 5 >= b then 1 else 2
+## 72/p614
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let k3 := (match k1 with | 2 => (64, 1) | q2 => (a, 7));
+  let k4 := b ^^^ 65;
+  match 2 with | 1 => (have k1 := 1; 1) | 5 => 0 | _ => (let k6 := (1, 7); 1)
+## 72/p639
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := p
+  let (k3, k4) := (a / 0, k1, 5);
+  let (k5, k6) := ((let (k7, k8) := (2, p); 2), b)
+  if 1 != 1 then 1 else 2
+## 72/p644
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 2;
+  let k2 := (a, 64);
+  have k3 := b - 5 ^^^ a;
+  if a <= k3 then 1 else 2
+## 72/p650
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 63)
+  if b < 0 then 1 else 2
+## 72/p699
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a |> h;
+  let k2 := 0;
+  let k3 := 5 / b
+  (match k1 with | 65 => 64 | 0 => 1 ||| a | _ => (let k4 := (2, k1); k1))
+## 72/p700
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let (k2, k3) := (match 1 with | 5 => p | 3 => (a, 2) | _ => (b, 5))
+  let k6 := ((have k4 := p; 1), (let k2 := a; k2))
+  if !(1 <= b) && !(!(18446744073709551615 < k1)) then 1 else 2
+## 72/p703
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have b := if b != a then h a else 65;
+  let k2 := (65, 65);
+  if !(3 != b) then 1 else 2
+## 72/p713
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, if !(b == b) then 1 else 7, 0);
+  let k2 := h b;
+  let (k3, k4) := (a, 64, 2);
+  if !(k3 != 7) then 1 else 2
+## 72/p749
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((let a := (b, a); 7), 2);
+  if !(b <= 0) then 5 else (b)
+## 72/p751
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, b, 1)
+  have k2 := b;
+  let (k3, k4) := if 1 != 0 && !(b >= 7) then ((let k5 := b; 2), a) else (0 ^^^ 0, if !(7 >= a) then 18446744073709551615 else 5);
+  match 0 with | 2 => b | _ => (have k6 := k1; a)
+## 72/p754
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 65);
+  (18446744073709551615 &&& 1)
+## 72/p769
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a - a) ^^^ (if a <= 65 then 65 else a);
+  let k4 := (if a <= b then a else b, (let (k2, k3) := (k1, 18446744073709551615); 5));
+  if 2 == 63 then 1 else 2
+## 72/p810
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := p;
+  let (k2, k3) := (a - a, 0);
+  (let (k4, k5) := (65, k2, k2); 1) |> h
+## 72/p838
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := if a >= b then 1 else a;
+  let k2 := 2;
+  let k3 := (1, k2)
+  (k1 * k1) >>> 60
+## 72/p850
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := a;
+  let k2 := (b, 63)
+  if 63 <= a then 1 else 2
+## 72/p886
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k2 := (18446744073709551615, 63 % (a / a), (match a with | 1 => 18446744073709551615 | q1 => a ||| 1))
+  if 3 < 64 then 1 else 2
+## 72/p916
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (5, a);
+  let k3 := a;
+  have k4 := (match k2 with | 18446744073709551615 => (63, p) | 0 => (65, k3, 5) | _ => (k2, 65, 5));
+  7
+## 72/p958 LEAN REJECTS
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := (7, a);
+  let (k2, k3) := p
+  let k4 := 0 &&& a;
+  (let k7 := (let k5 := (match 1 with | 7 => k2 | q6 => k4); 0 * k5); lp 0 k4 64)
+## 72/p969
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k3 := (let (k1, k2) := (5, 7); 1);
+  if 18446744073709551615 < 65 then 1 else 2
+## 72/p976
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (if 64 >= 0 then b else 1, (0));
+  if !(!(0 < a)) || k1 <= 65 then 1 else 2
+## 72/p982
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := hp b a;
+  let k2 := (64, p)
+  let k3 := a + 1
+  if 7 < b then 1 else 2
+## 72/p1015
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := ((let k1 := p; 63), a ^^^ 2 - a, 0);
+  a
+## 72/p1020
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (let a := (1, 63, 7); p)
+  let k4 := 7;
+  let k5 := (1, 7);
+  (h a) + (h 2)
+## 72/p1048
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (3, 3)
+  b
+## 72/p1058
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 7)
+  let k2 := b - a;
+  if 18446744073709551615 < a then 1 else 2
+## 72/p1103
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (a, 0);
+  let k2 := 5 * a
+  if 1 > b then 1 else 2
+## 72/p1116
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 5;
+  let k2 := (7, 7, 2);
+  if 1 >= 3 then 1 else 2
+## 72/p1140
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (1, b ||| 65);
+  if a < a || a > 1 then 1 else 2
+## 72/p1146
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := if a == b then a else 0;
+  let k2 := (18446744073709551615, p);
+  let k3 := if !(k1 < b) then 3 else a;
+  k1
+## 72/p1154
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have a := (7, 1, a)
+  let k2 := 2;
+  let k3 := if !(!(!(k2 != k2))) then b else 18446744073709551615;
+  if !(!(!(!(18446744073709551615 < k2)))) then 1 else 2
+## 72/p1171
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := h <| 63
+  have (k2, k3) := (2, k1, 1);
+  if !(!(!(65 >= 0))) then 1 else 2
+## 72/p1212
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let a := b
+  let k2 := (b, (18446744073709551615))
+  let b := 64;
+  if 1 < b then 1 else 2
+## 72/p1240
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (lp 5 b a, (have a := b; 0));
+  if 63 < 1 then 1 else 2
+## 72/p1275
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (h 5, a, h (b - 7 - 2));
+  (let (k2, k3) := (3, b); 18446744073709551615) ||| 2
+## 72/p1319
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have a := ((have k1 := 63; k1), 0);
+  let k3 := 5;
+  2
+## 72/p1370
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (if 0 >= 2 then 2 else 1, 0 + 18446744073709551615, 63 ||| 5)
+  (b <<< 1) + b
+## 72/p1373
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  match b with | 7 => b | 64 => a / b | q1 => (let a := (1, b, q1); 3)
+## 72/p1388
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (let k1 := (0, a ^^^ b); (0 - 0, k1));
+  (a <<< 3) + b
+## 72/p1414
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (65, b, 18446744073709551615);
+  a * (a)
+## 72/p1443
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((3), 63);
+  18446744073709551615
+## 72/p1474
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 65;
+  have (k2, k3) := ((have k4 := a; 3), p);
+  let k1 := a <<< 64
+  (if a <= b then 0 else a) <<< (if a >= 0 then 18446744073709551615 else b) * 5
+## 72/p1481
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (a, 5)
+  (64 ||| b) >>> 60
+## 72/p1484
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let k2 := (k1, 1);
+  let b := if 64 < 0 && 64 < 7 then (2) else if 63 < 64 then k1 else a
+  if 18446744073709551615 < 0 then 1 else 2
+## 72/p1570
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (2 / 0, 1)
+  let k3 := 3 / k1 + k1;
+  let (k4, k5) := (a, p);
+  (if !(5 < k4) then 1 else a) / (if !(0 == a) then k4 else 5) * (65 ^^^ 0 ^^^ k3)
+## 72/p1594
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (h <| 3, if 18446744073709551615 == 1 then 65 else 5);
+  if b > 2 then 1 else 2
+## 72/p1646
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (3, 65);
+  (lp 3 b 63) <<< (3 &&& 64 ^^^ a)
+## 72/p1677
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have b := (18446744073709551615, p);
+  let k2 := hp 3 18446744073709551615;
+  let a := (a)
+  (if !(!(a > 0)) then 1 else a) >>> 60
+## 72/p1685
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (5, b);
+  b >>> 60
+## 72/p1701
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (a, 65);
+  (k1 - 3) &&& 0
+## 72/p1736
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, p);
+  let k2 := (b, b, 0);
+  if 7 < a && !(0 != 0) then 1 else 2
+## 72/p1745
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (2, 0);
+  if 63 >= a then 1 else 2
+## 72/p1758
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (let (k3, k4) := (5, b, b); (5, b))
+  if !(!(k2 > a)) then 1 else 2
+## 72/p1769
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((let a := (2, b); 18446744073709551615), h <| b, b + b);
+  match lp 1 a 2 with | 3 => 0 - b | q4 => a % 3
+## 72/p1785
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (18446744073709551615, 2)
+  have k3 := (h (lp 5 1 2), (if !(!(0 != 3)) then 0 else b));
+  k1
+## 72/p1788
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have (k1, k2) := hp (h a) (let k3 := (0, p); 65);
+  if !(b <= b) then 1 else 2
+## 72/p1800
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, p);
+  7
+## 72/p1837
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := 18446744073709551615;
+  let (k2, k3) := (3 + (if !(!(!(7 >= 18446744073709551615))) then 65 else 3), 18446744073709551615);
+  if !(b >= k2) && 5 >= 63 then 1 else 2
+## 72/p1851
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := hp b 7;
+  let k2 := (3, b - 1 - b)
+  let k3 := 0
+  (3 * b) % (h 1)
+## 72/p1853
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (if 63 >= 18446744073709551615 then 5 else 1, 3 ||| 3 - 65, if a < b then 3 else 0);
+  if 3 < k1 then 1 else 2
+## 72/p1856
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (7, p);
+  if 3 == k1 then 1 else 2
+## 72/p1861
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 64
+  (match k1 with | 63 => 63 / 0 | 0 => (match 0 with | 3 => 5 | 1 => a | q2 => 0) | _ => (let (k3, k4) := (65, 7, 7); 1))
+## 72/p1888
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (2, 64)
+  have k3 := k1;
+  (a - 5) >>> (lp 3 0 2)
+## 72/p1929
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let k3 := ((match 5 with | q1 => 64), 2 - 3, (let k2 := (1, 3, 2); a)); lp 0 b 3)
+## 72/p1935
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (7, p);
+  1
+## 72/p1956
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (65, 18446744073709551615);
+  if !(0 >= b) || 5 < 5 then 1 else 2
+## 72/p1985
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 64);
+  let (k2, k3) := (a + 63, (match 18446744073709551615 with | q4 => a));
+  1
+## 72/p2044
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have (k1, k2) := ((have (k3, k4) := (a, a); 7), 5);
+  (a - b) >>> 60
+## 72/p2045 LEAN REJECTS
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let a := (if 65 >= b then 3 else 65, 3);
+  let k4 := (let k2 := (match 1 with | 0 => b | 65 => b | q3 => b); k2 + 1)
+  (b <<< 0) + k4
+## 72/p2052
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (64, p);
+  (a ^^^ a) >>> 60
+## 72/p2098
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (1, a, 18446744073709551615);
+  let k2 := 18446744073709551615 - a;
+  let k3 := 63;
+  if b < 0 && 64 == a then 1 else 2
+## 72/p2104
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 3;
+  let k2 := (k1, 1)
+  h 65
+## 72/p2116
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, p);
+  match h $ 7 with | 65 | 18446744073709551615 => (let k2 := 1; 63) | _ => a % 0
+## 72/p2127
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (3, if !(b <= 5) then 7 else b);
+  if 3 < b || 64 == 1 then 1 else 2
+## 72/p2134
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 5
+  let k1 := h 0;
+  let k3 := (5, 5)
+  (64 * a)
+## 72/p2141
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (64, 18446744073709551615);
+  (let (k3, k4) := p; (match b with | 18446744073709551615 => b | 1 => k2 | _ => k3))
+## 72/p2151
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((match 18446744073709551615 with | 18446744073709551615 => 1 | q1 => 18446744073709551615), b <<< 3);
+  let k3 := b;
+  a >>> 60
+## 72/p2166
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k3 := (let k2 := (let k1 := (a, 5); (2, a)); (a + 2, 5 |> h))
+  have k4 := a;
+  7
+## 72/p2168
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k5 := (3, 3, (match 1 with | 18446744073709551615 => (let a := 2; 64) | 1 => a + b | q2 => (let (k3, k4) := (1, p); 64)));
+  let k6 := 63;
+  let k9 := (let (k7, k8) := (64, a); k8) |> h;
+  3
+## 72/p2172
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 64;
+  have k2 := if 18446744073709551615 > b then 5 - b else 18446744073709551615 ||| 1 - 3;
+  have k5 := (let (k3, k4) := (1, 18446744073709551615, b); a);
+  (1 / 2) + k5
+## 72/p2201
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (5, 65);
+  if 3 == 0 || 5 == a then 1 else 2
+## 72/p2271
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (if b >= 0 then 3 else 5, 64);
+  0
+## 72/p2329
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 1)
+  (1 % b) |> h
+## 72/p2331
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (1, 1)
+  let k2 := 18446744073709551615 ^^^ b
+  let (k3, k4) := (a, b)
+  if !(0 != k4) && !(k4 < b) then 1 else 2
+## 72/p2347
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (7, b)
+  let k2 := (18446744073709551615, k1);
+  ((have k3 := 0; k3))
+## 72/p2354
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((1), p)
+  let k2 := (a);
+  let k3 := (0, k2);
+  5
+## 72/p2407
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := p
+  let k2 := (1, 1)
+  have k4 := (let k3 := (match b with | _ => a); k3);
+  (a >>> 65) + b
+## 72/p2429
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (b);
+  let a := (1, b, 18446744073709551615);
+  let k3 := p;
+  if 18446744073709551615 != b then 1 else 2
+## 72/p2444
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (0, 3);
+  (a >>> 5) + a
+## 72/p2454
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (18446744073709551615, 0);
+  let (k3, k4) := (0, k1, 7)
+  if 64 < k1 then 1 else 2
+## 72/p2469
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (63, p)
+  let k4 := (let k3 := (match k1 with | 63 | 5 => b | _ => 64); k3);
+  (a >>> 1) + a
+## 72/p2475
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have (k1, k2) := ((let k3 := (1, 65, 3); 65), p)
+  if a < 3 || b > 7 then 1 else 2
+## 72/p2550
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((match b with | _ => 65) |> h, 5)
+  if k1 < 0 then 1 else 2
+## 72/p2559
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let b := (3, 5)
+  if !(a >= 63) then 1 else 2
+## 72/p2579
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((if a < b then b else 2) / a >>> (b), 5);
+  (b - b) ||| (b ||| b)
+## 72/p2589
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (a + 0);
+  let k2 := (a, 3);
+  have k3 := lp 0 7 k1
+  k3
+## 72/p2713
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := b;
+  have k4 := ((let (k2, k3) := (7, 0, 1); 1), a % 0);
+  have k5 := 18446744073709551615
+  (match 64 with | 1 => (match 64 with | 5 => 18446744073709551615 | _ => a) | 65 => (let k6 := 0; 65) | q7 => 64 - a % b)
+## 72/p2716
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (h $ 63, h 64);
+  let k3 := 5;
+  let (k4, k5) := (0, p)
+  k1 + (if 0 != 1 then 2 else 64)
+## 72/p2717
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := ((match 2 with | q1 => 63), if 18446744073709551615 >= 64 then (match 63 with | q2 => 65) else (b))
+  (a >>> 18446744073709551615) + b
+## 72/p2729
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := ((let k3 := p; a), (let k4 := (64, a); 1));
+  (64) % (k1 + 63)
+## 72/p2758
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := if !(a != a) then a else 18446744073709551615;
+  let (k2, k3) := (let k4 := (65, p); hp 18446744073709551615 a);
+  let (k5, k6) := p
+  if k2 != k2 then 1 else 2
+## 72/p2790
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have (k1, k2) := (lp 3 18446744073709551615 18446744073709551615, (have k3 := (b, p); 0))
+  if a != k1 then (match b with | 1 => k1 | q4 => 2) else (match a with | 1 => a | q5 => 64)
+## 72/p2799
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (2, b, 63);
+  if 0 >= b then 1 else 2
+## 72/p2860
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (match 3, a with | 65, 7 => 0 % a * 3 | _, _ => b);
+  let k4 := (let (k2, k3) := (63, p); (5, k3));
+  let a := 64
+  0 - (2 + 5)
+## 72/p2879
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (2, a);
+  let k2 := h (5 % 5);
+  have (k3, k4) := p;
+  if 5 >= 7 then 1 else 2
+## 72/p2891
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k2 := (1, (have k1 := 3; a));
+  match if b != a then 1 else a with | _ => a + 0
+## 72/p2895
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0, p);
+  if !(!(5 <= a)) || !(7 != a) then 1 else 2
+## 72/p2910
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := ((match 3 with | _ => 1), 0, a)
+  let k2 := if !(!(b >= 18446744073709551615)) then p else p;
+  h <| b
+## 72/p2938
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 3;
+  let b := (64, 0);
+  let k3 := 64;
+  if 1 < 65 || a == 0 then 1 else 2
+## 72/p2960
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, p)
+  let k2 := 3
+  let k4 := (let k3 := (63, 1); 3);
+  if 0 == 3 then lp 1 18446744073709551615 3 else (b)
+## 72/p2995
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := 5;
+  let k2 := 0 |> h
+  (let (k3, k4) := ((18446744073709551615), (5)); (65))
+## 72/p3001
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a ^^^ 65
+  let k1 := (65, 18446744073709551615);
+  have k3 := lp 5 a 64
+  match if k3 <= 2 then 64 else 1 with | 0 | 3 => 1 | q4 => 63 % k3
+## 72/p3039
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (a >>> b, 0);
+  (let k3 := (let k2 := a; 3); (1))
+## 72/p3108
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 65 &&& b
+  if 5 >= 5 then 63 else (let k2 := (18446744073709551615, b); 0)
+## 72/p3115
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let b := (65, 18446744073709551615);
+  let k2 := 18446744073709551615;
+  h (match 3 with | 1 => 0 | _ => a)
+## 72/p3124
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  if a < b && 0 >= a then (let k1 := (1, a); 2) else b - 63 - b
+## 72/p3172
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (b, b)
+  let k3 := a * a;
+  (let (k4, k5) := (1, k3 % k2); if b >= b then k3 else 0)
+## 72/p3174
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (18446744073709551615, p);
+  b
+## 72/p3178
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (1, p);
+  let k2 := a - 1 &&& a;
+  let (k3, k4) := ((let k5 := k1; 1), k2 - a);
+  if b == 63 then 1 else 2
+## 72/p3187
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (64, p)
+  have k2 := 5
+  (if !(k2 < 0) then a else 0) - (h k2)
+## 72/p3188
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (18446744073709551615, 65);
+  if 0 == a then 1 else 2
+## 72/p3212
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 3, 65);
+  (5 - a) |> h
+## 72/p3223
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, b, a);
+  let k3 := 0;
+  if !(a >= b) || 3 > a then 1 else 2
+## 72/p3248
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if 1 == b then (5, 1) else (1, 64);
+  let k3 := (0, 18446744073709551615);
+  let k4 := 7 ||| 64;
+  if 65 != k2 && k4 < b then 1 else 2
+## 72/p3257
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (63, 65);
+  0
+## 72/p3275
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := (a, 1);
+  let k2 := lp 1 5 64
+  have (k3, k4) := (let b := k2; (k2, p));
+  if k2 <= 18446744073709551615 then (let k6 := b; a) else h 1
+## 72/p3306
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (65, p);
+  if 5 < 7 then 1 else if 1 != b then a else 3
+## 72/p3326
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (a, 18446744073709551615);
+  (let a := (let k2 := 7; p); h $ b)
+## 72/p3362
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (if b > 64 then 0 else 7, h 18446744073709551615, lp 0 0 64)
+  let k2 := 7
+  let (k3, k4) := (h $ 5, 63 |> h)
+  if b != k2 then 1 else 2
+## 72/p3398
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, 2)
+  let (k3, k4) := (k1, p)
+  if b > 5 && k3 >= 1 then 1 else 2
+## 72/p3401
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let a := ((let (k1, k2) := p; 18446744073709551615), h b)
+  let k4 := 63
+  if b != b then 1 else 2
+## 72/p3415
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := a ^^^ b;
+  match 7 with | 2 => 63 | q2 => (let a := (1, 65); 2)
+## 72/p3419
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (if a < 7 then 1 else 64, 0 ||| 5, lp 3 a a);
+  (match 5 with | 2 => 0 + 18446744073709551615 % a | _ => if !(3 < b) then 64 else a)
+## 72/p3427
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (h 65) - (if 1 < b then a else 0) &&& (if a < a then a else 18446744073709551615);
+  let k2 := ((7), h 1)
+  (lp 1 1 5) >>> 60
+## 72/p3459
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 7;
+  let (k2, k3) := (a, 65);
+  let k4 := h 64;
+  ((63))
+## 72/p3467
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0, p);
+  if 7 >= 64 then 1 else 2
+## 72/p3487
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, p)
+  (let k2 := a ||| b; a)
+## 72/p3513
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (65, 65, 65)
+  if !(1 < a) then 1 * 65 else (match b with | 1 | 7 => 5 | q2 => 64)
+## 72/p3529
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (let b := (5, b); b);
+  let k4 := (match 65 with | 1 => (7, 18446744073709551615, 2) | q3 => (63, k2))
+  (b + a &&& b) >>> 60
+## 72/p3543
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (1, p);
+  if a > 1 then 1 else 2
+## 72/p3575
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (64, 5);
+  let k2 := (a, b, 3);
+  if a <= 65 then if !(a >= b) then a else 1 else a &&& 63
+## 72/p3595
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (2, (let k3 := a; b));
+  h $ 1 - 1 * 64
+## 72/p3597
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (0, p);
+  match if a < 65 then 64 else 65 with | 3 => 65 | _ => (let k3 := 64; 63)
+## 72/p3606
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (64, 1, 65);
+  if b != 5 then 1 else 2
+## 72/p3616
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if !(5 == 2) then (b, (0)) else ((let k3 := b; 18446744073709551615), b - 5)
+  have k4 := (1, p);
+  (b ^^^ 64) >>> 60
+## 72/p3655
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (5, lp 0 64 1, 64);
+  (let k4 := (let k3 := (match b with | 7 | 1 => a | _ => a); k3); h k4)
+## 72/p3673
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := 1;
+  have k2 := (a, 2);
+  let k3 := 64;
+  if 63 < 63 then 1 else 2
+## 72/p3677
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (b, 0);
+  if !(k2 < 2) then 1 else 2
+## 72/p3680
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (3, b ||| 3, (match a with | 0 => a | q3 => a))
+  match 0 + a with | 65 => (match 64 with | 65 => 0 | q4 => 0) | _ => h 3
+## 72/p3689
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := if 0 > b then (0, 0, a) else (a, p);
+  let k3 := (a, (match k1 with | 18446744073709551615 => (2) | _ => 2));
+  if !(65 < a) && b > a then 1 else 2
+## 72/p3701
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (let k3 := (65, 0, 5); k3);
+  if a != 65 then 1 else 2
+## 72/p3709
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, h b);
+  if 1 != b && a <= 65 then 1 else 2
+## 72/p3715
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (63, 7);
+  h 65
+## 72/p3724
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (3, p)
+  have k6 := ((let (k2, k3) := (let (k4, k5) := k1; k1); if !(18446744073709551615 < 3) then 1 else a), (18446744073709551615 |> h))
+  let b := 64;
+  if 63 == a then 1 else 2
+## 72/p3728
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := ((match a with | 64 => 7 | q3 => 7), p);
+  1
+## 72/p3737
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  match b with | _ => (let k1 := (63, 7, b); a)
+## 72/p3745
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (0, b);
+  let (k2, k3) := (h $ 2, 0, h a)
+  (b <<< 2) + b
+## 72/p3750
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (let k1 := 0; b);
+  let k3 := 65
+  let k4 := (18446744073709551615, 7)
+  (7 &&& k2) * (a &&& k2)
+## 72/p3756
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k4 := (let k1 := a <<< a; (let (k2, k3) := (7, p); k3))
+  let k5 := h 0
+  let (k6, k7) := (3, 0 - a)
+  k5
+## 72/p3785
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := hp (have a := a; 64) 3
+  let k4 := ((5 - a) ^^^ 0, (let k3 := 0; (0)));
+  1
+## 72/p3792
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := if a >= b then p else p;
+  let (k2, k3) := (a, if !(63 != 65) then 0 else 2);
+  0
+## 72/p3805
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (3, 3);
+  b >>> 60
+## 72/p3822
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, b, 0);
+  (b >>> b) ||| (h b)
+## 72/p3823
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a / a, (let k3 := p; 0));
+  (k1 <<< 64) + k1
+## 72/p3826
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  (match b with | 1 => (let k1 := (65, a); 5) | q2 => (let k3 := 3; a))
+## 72/p3848
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (0, 64, a)
+  1
+## 72/p3853
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := h b
+  let k2 := (0, b);
+  if a <= a then 1 else 2
+## 72/p3855
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (2, b % b);
+  let k3 := 0;
+  if 65 < 2 then 1 else 2
+## 72/p3863
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (((match a with | q1 => a)), 1);
+  (b - 2) >>> 60
+## 72/p3877
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := if b != 3 then (let k1 := (65, a); p) else p;
+  if 64 < 65 then 1 else 2
+## 72/p3903
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := 0;
+  let k4 := (let (k2, k3) := (3, 64); p)
+  7
+## 72/p3904
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 0;
+  let k2 := (5, b >>> a, h <| 0)
+  5 ^^^ (3 ||| a)
+## 72/p3917
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (63, b, 1);
+  if !(b != 2) then (let k2 := k1; 3) else a <<< a
+## 72/p3956
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 1
+  have k2 := (0, 64);
+  let k3 := hp a 0
+  if 18446744073709551615 < 1 then 0 + 5 else (k1)
+## 72/p3994
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (5 + b, (let k1 := b; 7));
+  b
+## 72/p4002
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k3 := (18446744073709551615, (let (k1, k2) := (a, p); 2));
+  a
+## 72/p4012
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (0, (a % a) % (5) + (if !(!(!(b != 64))) then a else b));
+  (k2 >>> 63) + a
+## 72/p4029
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (a, 5, a)
+  (let (k2, k3) := ((7), 63 |> h); 63 - 0)
+## 72/p4051
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (1, p);
+  have k3 := a;
+  if 1 <= k3 then 1 else 2
+## 72/p4058
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a + 63, 3);
+  (b <<< 0) + a
+## 72/p4063
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((64), 18446744073709551615 / a);
+  if !(7 < 0) then 1 else 2
+## 72/p4071
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := p;
+  let k2 := k1;
+  have (k3, k4) := (2, p);
+  if !(a != 2) then 1 else 2
+## 72/p4127
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have (k1, k2) := (a, 18446744073709551615);
+  let k3 := (h 1) - (63 / b ||| k1);
+  k1 >>> 60
+## 72/p4132
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (1, 65);
+  have (k2, k3) := (5, k1)
+  let k4 := (k2, 0, 1);
+  if 63 != 5 then 1 else 2
+## 72/p4136
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 65;
+  have k2 := 7
+  have k4 := (let k3 := (65, p); 0);
+  (a <<< 7) >>> 60
+## 72/p4155
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 7;
+  let k2 := (1, 18446744073709551615, 0);
+  match 18446744073709551615 with | 3 => h <| 64 | q3 => h 2
+## 72/p4195
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := (if b <= b then 64 else 7, p)
+  (h $ 7)
+## 72/p4202
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (63, (let k1 := 5; if a >= 1 then 18446744073709551615 else b));
+  if 18446744073709551615 != 0 || 65 != 18446744073709551615 then 1 else 2
+## 72/p4204
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (5, p)
+  have k3 := (a, 3)
+  let k4 := 7;
+  if a > 7 && 3 != b then 64 else k4 * 1
+## 72/p4234
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (64, if !(7 < a) then 7 else 2);
+  (match a with | _ => 7) - (2)
+## 72/p4243
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (h $ a, 63);
+  match 18446744073709551615 ||| a with | 64 => 1 - 65 - 0 | q2 => 1
+## 72/p4263
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((0), 63 % a);
+  (let k2 := 63 ||| b; a / 1)
+## 72/p4297
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (a - a) + (18446744073709551615 ^^^ a);
+  let k5 := ((have k2 := 63; 2), if b >= a then 1 else 5, (have (k3, k4) := (2, a); 0));
+  (have k6 := h 1; (let k7 := (3, 18446744073709551615); 5))
+## 72/p4299
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, 5)
+  let k2 := (0 % b, k1)
+  7
+## 72/p4339
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := 63;
+  h (have k2 := (k1, a, 7); 2)
+## 72/p4342
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let a := (2, if 7 < b then 5 else 0, (let k1 := b; 1))
+  let k3 := b + 0;
+  (65 / 65)
+## 72/p4381
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := (let k1 := (match 64 with | 64 | 18446744073709551615 => b | _ => 1); k1 + 64);
+  let k5 := (let (k3, k4) := (64, 1); k2);
+  (if !(!(!(3 < k2))) then 7 else a) / (64 + 0)
+## 72/p4392
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k2 := (have k1 := (1, 64, 65); 0)
+  let (k3, k4) := (let k5 := 0; hp 63 b);
+  let (k6, k7) := p;
+  a
+## 72/p4393
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let (k1, k2) := (0, a)
+  if a <= b then 1 else 2
+## 72/p4434
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k2 := (let k1 := 65; k1);
+  let k3 := (1, b);
+  let k4 := 2;
+  if a != 5 then 1 else 2
+## 72/p4458 LEAN REJECTS
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := a;
+  have a := (let k2 := (match b with | 7 | 3 => k1 | q3 => 0); k2 * 5)
+  let k5 := (64, 7);
+  (b <<< 63) + a
+## 72/p4459
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 64);
+  1 - (if b == b then 0 else 63)
+## 72/p4495
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := h (a * 63);
+  let k2 := (a, 64);
+  (lp 3 0 0) >>> 60
+## 72/p4517
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (2, 0);
+  h (2 |> h)
+## 72/p4518
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k3 := (let k1 := (match 1 with | 65 | 64 => a | 0 => b | q2 => b); 65 + k1);
+  let k4 := (2, p);
+  let k5 := (1);
+  if !(2 < 65) then 1 else 2
+## 72/p4525
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a;
+  let k2 := (1, k1);
+  h <| 7 / 0
+## 72/p4531
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have (k1, k2) := ((let k3 := 18446744073709551615; 65), if 7 >= 63 then a else 7);
+  (k2 * 7) * (if 63 != 1 then a else 0)
+## 72/p4547
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (0, p);
+  if a < b then 1 else 2
+## 72/p4553
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (b, 0);
+  let k2 := if !(!(18446744073709551615 < 18446744073709551615)) then hp b b else hp 5 1
+  let (k3, k4) := k1;
+  if a != 18446744073709551615 && b < 18446744073709551615 then 1 else 2
+## 72/p4572
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (h 5, 63);
+  let k2 := (if 65 == 5 then 1 else b, 1 % b, 64);
+  if a == a then 1 else 2
+## 72/p4578
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := ((match 1 with | _ => 64), h 1, (5))
+  if b != 64 && b != 7 then 1 else 2
+## 72/p4621
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  let k1 := (2, 64);
+  b
+## 72/p4649
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k2 := (63, a &&& a, (match 7 with | q1 => a));
+  if b < 65 then 1 else 2
+## 72/p4695
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := if 3 < 7 then 1 else 7;
+  let k3 := ((let k2 := (63); 18446744073709551615), (a - 7) % b);
+  2
+## 72/p4713
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (a, 2);
+  1
+## 72/p4734
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (if 3 != 1 then 18446744073709551615 else 2, p);
+  if b <= 18446744073709551615 then 1 else 2
+## 72/p4772
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (65, a);
+  let (k2, k3) := (a, p);
+  if !(7 > a) then 1 else 2
+## 72/p4804
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have b := 3
+  let k2 := (64, if 65 != a then a else 7, 18446744073709551615);
+  7
+## 72/p4807
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := (a, 1);
+  if 64 >= 2 then 1 else 2
+## 72/p4812
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k3 := (let (k1, k2) := (1 ^^^ b, (match 2 with | 18446744073709551615 => 1 | _ => 7)); k1 ^^^ 2 ^^^ 64);
+  if 1 <= b then 1 else 2
+## 72/p4814
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (3 |> h, 65 - b);
+  let k2 := (64, a);
+  let k3 := b
+  0 ||| (if 64 < 65 then a else a)
+## 72/p4825
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := ((0), p);
+  let k2 := hp 0 a
+  (b <<< 1) + b
+## 72/p4826
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k2 := ((let a := 0; 64), 65)
+  if b < 1 || 1 < 2 then 0 + b else a
+## 72/p4836
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (if !(!(!(!(a < 18446744073709551615)))) then 63 else 63, 0, 2 ||| 7)
+  (b <<< 1) >>> 60
+## 72/p4842
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := a &&& (7 % 7);
+  let (k2, k3) := (b, (let k1 := (5, 1); 18446744073709551615))
+  0
+## 72/p4858
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := (64, 1);
+  let (k2, k3) := (2, p);
+  have k4 := b
+  if 64 >= 64 then 1 else 2
+## 72/p4870
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (5, 18446744073709551615)
+  let k3 := (let k2 := 5; 1);
+  (if 64 != b then b else b) <<< b
+## 72/p4901
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have (k1, k2) := (1, 63, 0)
+  if k1 >= 3 then 1 else 2
+## 72/p4911
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := h <| 64 + b
+  let (k2, k3) := (1, (h $ 7));
+  if 2 < k2 then 1 else 2
+## 72/p4913
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  (let k1 := (0, 1, 7); 5) ||| 3
+## 72/p4921
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := ((match b with | 63 => 64 | 2 | 3 => 1 | _ => 65), h 1)
+  have k2 := h 1
+  let k3 := (63, 65 |> h, (1));
+  (let (k4, k5) := k3; (match a with | _ => 64))
+## 72/p4925
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, b);
+  match (0) with | 2 => 0 | 5 | 64 => (let k2 := b; 18446744073709551615) | _ => if a <= 1 then b else 1
+## 72/p4961
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (5, p)
+  if 5 >= a then 1 else 2
+## 72/t506
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let (k1, k2) := ((18446744073709551615), b / 63);
+  if (k2 - k2) - 1 == 0 then 1 else 2
+## 72/t1104
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let (k1, k2) := (b, 0);
+  match k1 - 1 - k1 with | 0 => 1 | _ => 2

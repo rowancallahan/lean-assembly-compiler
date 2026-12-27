@@ -40,6 +40,8 @@
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
+#                proofgen (opt-in, PROOFGEN=1, about 3 min after its build; PROOFGEN=full, about 1.5 h): Testing/trialexport/gate.sh, the proof tool and
+#                the oracle for nano's front end; with ROOT=1 also the joining theorem on RISC-V (join/join.sh); Testing/notes/TRIAL_PROOFGEN.md
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #                terms: the term nano says each def means = the term Lean's elaborator makes, on the examples, kernels, probes
@@ -303,6 +305,18 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
   python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
 }
+s_proofgen() {  # Lean's own `m` against nano's table and code, proved per program
+  [ -n "${PROOFGEN:-}" ] || { echo "proof tool and front-end oracle (Testing/trialexport/gate.sh): set PROOFGEN=1 (about 3 min) or PROOFGEN=full"; exit 77; }
+  local m=fast; [ "$PROOFGEN" != full ] || m=full
+  Testing/trialexport/gate.sh $m > "$W/proofgen_gate.log" 2>&1 || { tail -30 "$W/proofgen_gate.log"; exit 1; }
+  tail -1 "$W/proofgen_gate.log"
+  [ "${ROOT:-0}" = 1 ] || exit 0
+  (cd Testing/trialexport/join/riscv && LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build) > "$W/proofgen_join.build" 2>&1 || { tail -20 "$W/proofgen_join.build"; exit 1; }
+  Testing/trialexport/join/join.sh riscv Testing/trialexport/PtUser.lean "$W/join" > "$W/join.log" 2>&1 || { tail -20 "$W/join.log"; exit 1; }
+  head -1 "$W/join.log"
+  Testing/trialexport/compiled/code.sh riscv Testing/trialexport/Example.lean "$W/code" > "$W/code.log" 2>&1 || { tail -20 "$W/code.log"; exit 1; }
+  head -1 "$W/code.log"
+}
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
   local t=rv,arm; [ "$(uname -m)" != x86_64 ] || t=rv,arm,x86   # x86 code runs natively
@@ -411,6 +425,7 @@ step regress s_regress
 step regress_slow s_regress_slow
 step mathlib s_mathlib
 step kernels s_kernels
+step proofgen s_proofgen
 step cleanstop s_cleanstop
 step leanc s_leanc
 step terms s_terms
