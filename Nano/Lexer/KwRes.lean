@@ -5,7 +5,8 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
 end namespace section open private fun structure where`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
 `DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
-as a pattern and as the whole body of a def.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
+as a pattern and as the whole body of a def.  And `true`, `false`, the constructors of `Bool`: a local with such a name
+would change what the pattern `true` means (Testing/notes/BOOL_DESIGN.md).  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
 found: Testing/notes/LEX_KEYWORDS.md.  Rejecting a word Lean accepts only narrows nano; accepting one Lean rejects
 would break the strict subset, so the list errs on the side of more words. -/
 namespace KwRes
@@ -176,7 +177,9 @@ def resWords : List (List UInt8) :=
    [118, 97, 114, 105, 97, 98, 108, 101],  -- variable
    [119, 104, 105, 108, 101],  -- while
    [119, 105, 116, 104, 95, 119, 101, 97, 107, 95, 110, 97, 109, 101, 115, 112, 97, 99, 101],  -- with_weak_namespace
-   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101]]  -- without_expected_type
+   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101],  -- without_expected_type
+   [116, 114, 117, 101],  -- true
+   [102, 97, 108, 115, 101]]  -- false
 
 /-- `w` is no identifier: it starts with `'` or is a keyword -/
 def reserved (w : List UInt8) : Bool := w.head? == some 39 || resWords.contains w

@@ -345,7 +345,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 1635018093 then 1 else 0) +
     (if a == 1953066351 then 1 else 0) +
     (if a == 1818322291 then 1 else 0) +
-    (if a == 2003789939 then 1 else 0)
+    (if a == 2003789939 then 1 else 0) +
+    (if a == 1702195828 then 1 else 0)
   else if d == 5 then
     (if a == 470020618337 then 1 else 0) +
     (if a == 461195539042 then 1 else 0) +
@@ -359,7 +360,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 521611145075 then 1 else 0) +
     (if a == 465625706101 then 1 else 0) +
     (if a == 444234036085 then 1 else 0) +
-    (if a == 435610544247 then 1 else 0)
+    (if a == 435610544247 then 1 else 0) +
+    (if a == 435728179558 then 1 else 0)
   else if d == 6 then
     (if a == 130178082824801 then 1 else 0) +
     (if a == 126943989692517 then 1 else 0) +
