@@ -166,6 +166,7 @@ theorem toU0 {ls t1 t2 t3 i} {e z : X} {n : Nat} (h : PEv P env e (eN n)) (hz : 
     rw [← w_eN (h hP _ ha), UInt64.ofNat_toNat]; simp
 
 /-! ## the overflow stop and the checked operations: Helpers.nano, as nano's front end reads it -/
+-- lake does not see a change of Helpers.nano: change this number too (here and in NatGen.lean). A mismatch makes the kernel refuse `haslib`. v2
 nano_defs Lib "Helpers.nano"
 
 theorem push_no (hl : P.lookup "nano_push" = some Lib.X_nano_push) : ∀ (k : Nat) (l : List UInt64) (env : List V) (as : List X) (r : V),

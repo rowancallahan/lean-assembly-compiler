@@ -20,4 +20,4 @@ roots = ["Companion", "ProofLemmas", "ProofGen"]
 
 [[lean_lib]]
 name = "NatTrial"
-roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "NatProg", "NatProgProof", "NatGen"]
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas", "NatProg", "NatProgProof", "NatGen"]
