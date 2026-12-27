@@ -226,16 +226,6 @@ theorem path_chs (T : TOk ss) : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss 
     · decide
     · exact k1 c hc
     · exact h1 c hc
-theorem pieces_flat : ∀ m : W, ∃ m0 ps, pieces (m.flatMap (fun c => [1, c]) ++ [0]) = (14 :: m0.flatMap (fun c => [1, c]) ++ [0]) :: ps ∧ (∀ c ∈ m0, c ∈ m) ∧ (ps = [] → m0 = m)
-  | [] => ⟨[], [], rfl, by simp, fun _ => rfl⟩
-  | c :: m => by
-    obtain ⟨m0, ps, h1, h2, h3⟩ := pieces_flat m
-    simp only [List.flatMap_cons, List.cons_append, List.nil_append]
-    by_cases hc : c = 46
-    · subst hc; rw [pieces_dot, h1]; exact ⟨[], _, rfl, by simp, by simp⟩
-    · obtain ⟨p, ps', e1, e2⟩ := pieces_ch hc (m.flatMap (fun c => [1, c]) ++ [0])
-      rw [h1] at e1; injection e1 with e1 e3; subst e1 e3
-      exact ⟨c :: m0, ps, by rw [e2]; simp, fun d hd => by rcases List.mem_cons.1 hd with rfl | hd; simp; simp [h2 d hd], fun h => by rw [h3 h]⟩
 theorem pre_nodot : ∀ w ∈ preW.map (·.map UInt8.toUInt64), (46 : UInt64) ∉ w := by decide
 theorem local_id (T : TOk ss) {env : List (W × Nat)} {a n : W} {c : Nat} (ha : IdG a) (h : local? ss env a = some (c, n)) : IdG n := by
   obtain ⟨m, m1, m2, rfl⟩ := ha

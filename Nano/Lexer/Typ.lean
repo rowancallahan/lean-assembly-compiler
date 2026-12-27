@@ -15,24 +15,6 @@ import Nano.Lexer.Dsg
 set_option linter.unusedVariables false
 namespace C
 
--- n words of 9 bits, packed in a
-def t260 : Nat → UInt64 → Buf → Buf
-  | 0, a, o => o
-  | n + 1, a, o => t260 n (a >>> 9) (bpush o (a &&& 511))
-
--- the piece of a name at i is the whole name at b: the position after it (its closing 0 or its dot), else 0
-def t200 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, i, b => 0
-  | n + 1, t, i, b =>
-    if bget t b == 0 then (if bget t i == 0 then i else if bget t (i + 1) == 46 then i else 0)
-    else if bget t i == 0 then 0
-    else if bget t (i + 1) == bget t (b + 1) then t200 n t (i + 2) (b + 2) else 0
-
--- no dot in the name at i
-def t201 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i => if bget t i == 0 then 1 else if bget t (i + 1) == 46 then 0 else t201 n t (i + 2)
-
 -- the row, from h on, named by the piece at i, or 0
 def t202 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, i, h => 0
@@ -44,11 +26,6 @@ def t203 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, u, i, a, b => 0
   | n + 1, t, u, i, a, b =>
     if a < b then if t200 16777216 t i (bget u a) == 0 then t203 n t u i (a + 2) b else a else 0
-
--- the end of the piece of a name at i: its closing 0 or its dot
-def t263 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => i
-  | n + 1, t, i => if bget t i == 0 then i else if bget t (i + 1) == 46 then i else t263 n t (i + 2)
 
 -- a digit from 1 to 9
 def t267 (d : UInt64) : UInt64 := if d < 49 then 0 else if d < 58 then 1 else 0
@@ -70,11 +47,6 @@ def t206 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
     if bget t i == 0 then c else
     let r := t264 t u c (i + 2);
     if r == 0 then 0 else t206 n t u (bget u (r + 1)) (t263 16777216 t (i + 2))
-
--- the characters of the name at i, without the closing 0
-def t207 : Nat → Buf → UInt64 → Buf → Buf
-  | 0, t, i, o => o
-  | n + 1, t, i, o => if bget t i == 0 then o else t207 n t (i + 2) (bpush (bpush o (bget t i)) (bget t (i + 1)))
 
 -- a dot and the name at x, if there is one
 def t204 (t : Buf) (x : UInt64) (o : Buf) : Buf := if x == 0 then o else t207 16777216 t x (bpush (bpush o 1) 46)

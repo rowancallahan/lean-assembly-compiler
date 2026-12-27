@@ -1177,11 +1177,146 @@ def t162 (t : Buf) : Buf :=
   let o := t161 16777216 (t163 16777216 t 0 bnew) 0 0 bnew;
   if bsize o < 16777216 then o else bnew
 
+-- n words of 9 bits, packed in a
+def t260 : Nat → UInt64 → Buf → Buf
+  | 0, a, o => o
+  | n + 1, a, o => t260 n (a >>> 9) (bpush o (a &&& 511))
+
+-- the piece of a name at i is the whole name at b: the position after it (its closing 0 or its dot), else 0
+def t200 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, b => 0
+  | n + 1, t, i, b =>
+    if bget t b == 0 then (if bget t i == 0 then i else if bget t (i + 1) == 46 then i else 0)
+    else if bget t i == 0 then 0
+    else if bget t (i + 1) == bget t (b + 1) then t200 n t (i + 2) (b + 2) else 0
+
+-- no dot in the name at i
+def t201 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if bget t i == 0 then 1 else if bget t (i + 1) == 46 then 0 else t201 n t (i + 2)
+
+-- the end of the piece of a name at i: its closing 0 or its dot
+def t263 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => i
+  | n + 1, t, i => if bget t i == 0 then i else if bget t (i + 1) == 46 then i else t263 n t (i + 2)
+
+-- the characters of the name at i, without the closing 0
+def t207 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => o
+  | n + 1, t, i, o => if bget t i == 0 then o else t207 n t (i + 2) (bpush (bpush o (bget t i)) (bget t (i + 1)))
+
+-- the position after the `)` that closes the innermost of d + 1 open `(`, from i on (0: there is none)
+def t164 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, d => 0
+  | n + 1, t, i, d =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then 0 else if q == 6 then t164 n t j (d + 1)
+      else if q == 7 then (if d == 0 then j else t164 n t j (d - 1)) else t164 n t j d
+    else 0
+
+-- the position after the first `def` from i on whose name is the piece at b, or 0
+def t165 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, b => 0
+  | n + 1, t, i, b =>
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then 0
+      else if (if bget t i == 1 then if bget t j == 14 then if t0 t j == 0 then 0 else t200 16777216 t b (j + 1) else 0 else 0) == 0 then t165 n t j b
+      else t0 t j
+    else 0
+
+-- the token before the first `:=` or `|` from i on (l: the token before i), or 0
+def t166 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, l => 0
+  | n + 1, t, i, l =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then (if j == 0 then 0 else if q == 9 then l else if q == 18 then l else t166 n t j i) else 0
+
+-- a name that starts with the structure of the expression at i (a guess; 0: none)
+def t167 (t : Buf) (i : UInt64) : UInt64 :=
+  if bget t i == 14 then
+    if t0 t i == 0 then 0 else if t201 16777216 t (i + 1) == 0 then i
+    else
+      let j := t165 16777216 t 0 (i + 1);
+      let l := if j == 0 then j else t166 16777216 t j 0;
+      if l == 0 then 0 else if bget t l == 14 then l else 0
+  else 0
+
+-- the name `@T@x`; T: the first piece of the name at i, x: the name at j
+def t168 (t : Buf) (i j : UInt64) (o : Buf) : Buf :=
+  bpush (t207 16777216 t (j + 1) (bpush (bpush (t6 16777216 t (i + 1) (t263 16777216 t (i + 1)) (bpush (bpush (bpush o 14) 1) 64)) 1) 64)) 0
+
+-- the end of the fields `x : U` from i on
+def t270 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => i
+  | n + 1, t, i =>
+    let j := t0 t i;
+    let k := t0 t (j + 1);
+    if (if bget t i == 14 then if j == 0 then 0 else bget t j else 0) == 8 then
+      if j + 1 < bsize t then (if k == 0 then i else t270 n t k) else i
+    else i
+
+-- their defs `def @T@x ( $ : T ) : U := $.x`; T: the name from x to y
+def t271 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, x, y, i, e, o => o
+  | n + 1, t, x, y, i, e, o =>
+    if i < e then
+      let j := t0 t i;
+      let k := t0 t (j + 1);
+      let o1 := t6 16777216 t x y (t260 6 281479808818182 (t168 t x i (bpush o 1)));
+      let o2 := t6 16777216 t (j + 1) k (bpush (bpush o1 7) 8);
+      t271 n t x y k e (bpush (t207 16777216 t (i + 1) (t260 6 1618554667670537 o2)) 0)
+    else o
+
+-- the rewrite from i on
+def t169 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then bnew
+      else if (if q == 7 then bget t j else 0) == 55 then
+        let k := t0 t (j + 1);
+        if bget t (j + 1) == 14 then (if k == 0 then bnew else t169 n t k (bpush (bpush o 7) 7)) else bnew
+      else if q == 6 then
+        let e := t164 16777216 t j 0;
+        if (if e == 0 then 0 else bget t e) == 55 then
+          let x := if bget t (e + 1) == 14 then t0 t (e + 1) else 0;
+          let p := t167 t j;
+          if x == 0 then bnew else if p == 0 then bnew else t169 n t j (bpush (t168 t p (e + 1) (bpush o 6)) 6)
+        else t169 n t j (bpush o 6)
+      else if q == 105 then
+        let k := t0 t j;
+        if (if bget t j == 14 then if k == 0 then 0 else bget t k else 0) == 106 then
+          let e := t270 16777216 t (k + 1);
+          t169 n t e (t271 16777216 t j k (k + 1) e (t6 16777216 t i e o))
+        else bnew
+      else t169 n t j (t6 16777216 t i j o)
+    else o
+
+-- no `) .`: 1
+def t272 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    let j := t0 t i;
+    if i < bsize t then (if j == 0 then 0 else if (if bget t i == 7 then bget t j else 0) == 55 then 0 else t272 n t j) else 1
+
+-- the projections `( f a ) . x` (PrjSpec)
+def t273 (t : Buf) : Buf :=
+  if t272 16777216 t 0 == 1 then t
+  else
+    let o := t169 16777216 t 0 bnew;
+    if bsize o < 16777216 then o else bnew
+
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 (t162 t))
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t162 (t16 16777216 t 0 0 bnew 0 bnew)))
+    if t19 16777216 t 0 == 1 then t128 (t97 (t273 (t162 t)))
+    else if t19 16777216 t 0 == 2 then t128 (t97 (t273 (t162 (t16 16777216 t 0 0 bnew 0 bnew))))
     else bnew
   else bnew
 

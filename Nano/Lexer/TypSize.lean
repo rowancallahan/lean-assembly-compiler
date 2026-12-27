@@ -29,22 +29,6 @@ theorem valW_len (Q : Small ss) (c : Nat) {n : W} (hn : 1 ≤ n.length) : (valW 
   unfold valW; cases e : row ss c with
   | none => simp only; omega
   | some s => exact Nat.le_trans (sub_len hn _) (Nat.mul_le_mul_right _ (Q.val c s e).1)
-theorem pieces_sum : ∀ m : W, ((pieces m).map (·.length)).sum ≤ m.length + 2 ∧ ∀ p ∈ pieces m, 1 ≤ p.length
-  | [] => by simp [pieces]
-  | [a] => by simp [pieces]
-  | a :: b :: r => by
-    have ih := pieces_sum r
-    by_cases ha : a = 1
-    · subst ha
-      by_cases hb : b = 46
-      · subst hb; rw [pieces_dot]; simp only [List.map_cons, List.sum_cons, List.length_cons, List.length_nil]
-        exact ⟨by omega, fun p hp => by rcases List.mem_cons.1 hp with rfl | hp; simp; exact ih.2 p hp⟩
-      · obtain ⟨p, ps, e1, e2⟩ := pieces_ch hb r
-        rw [e1] at ih; rw [e2]; simp only [List.map_cons, List.sum_cons, List.length_cons, List.length_drop] at ih ⊢
-        have := ih.2 p (by simp)
-        exact ⟨by omega, fun q hq => by rcases List.mem_cons.1 hq with rfl | hq; simp; exact ih.2 q (by simp [hq])⟩
-    · have : pieces (a :: b :: r) = [[14, 0]] := by unfold pieces; split <;> simp_all
-      rw [this]; simp
 theorem path_len : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss c ps = some (c', w) → w.length ≤ 1 + (ps.map fun p => p.length + 257).sum
   | [], c, c', w, h => by simp only [path, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.2]; simp
   | x :: ps, c, c', w, h => by

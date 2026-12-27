@@ -65,6 +65,32 @@ theorem pieces_ch {b : UInt64} (hb : b ≠ 46) (m : W) : ∃ p ps, pieces m = p 
   rcases h : pieces m with _ | ⟨p, ps⟩
   · exact absurd h (pieces_ne m)
   · exact ⟨p, ps, rfl, by simp [pieces, hb, h]⟩
+theorem pieces_sum : ∀ m : W, ((pieces m).map (·.length)).sum ≤ m.length + 2 ∧ ∀ p ∈ pieces m, 1 ≤ p.length
+  | [] => by simp [pieces]
+  | [a] => by simp [pieces]
+  | a :: b :: r => by
+    have ih := pieces_sum r
+    by_cases ha : a = 1
+    · subst ha
+      by_cases hb : b = 46
+      · subst hb; rw [pieces_dot]; simp only [List.map_cons, List.sum_cons, List.length_cons, List.length_nil]
+        exact ⟨by omega, fun p hp => by rcases List.mem_cons.1 hp with rfl | hp; simp; exact ih.2 p hp⟩
+      · obtain ⟨p, ps, e1, e2⟩ := pieces_ch hb r
+        rw [e1] at ih; rw [e2]; simp only [List.map_cons, List.sum_cons, List.length_cons, List.length_drop] at ih ⊢
+        have := ih.2 p (by simp)
+        exact ⟨by omega, fun q hq => by rcases List.mem_cons.1 hq with rfl | hq; simp; exact ih.2 q (by simp [hq])⟩
+    · have : pieces (a :: b :: r) = [[14, 0]] := by unfold pieces; split <;> simp_all
+      rw [this]; simp
+theorem pieces_flat : ∀ m : W, ∃ m0 ps, pieces (m.flatMap (fun c => [1, c]) ++ [0]) = (14 :: m0.flatMap (fun c => [1, c]) ++ [0]) :: ps ∧ (∀ c ∈ m0, c ∈ m) ∧ (ps = [] → m0 = m)
+  | [] => ⟨[], [], rfl, by simp, fun _ => rfl⟩
+  | c :: m => by
+    obtain ⟨m0, ps, h1, h2, h3⟩ := pieces_flat m
+    simp only [List.flatMap_cons, List.cons_append, List.nil_append]
+    by_cases hc : c = 46
+    · subst hc; rw [pieces_dot, h1]; exact ⟨[], _, rfl, by simp, by simp⟩
+    · obtain ⟨p, ps', e1, e2⟩ := pieces_ch hc (m.flatMap (fun c => [1, c]) ++ [0])
+      rw [h1] at e1; injection e1 with e1 e3; subst e1 e3
+      exact ⟨c :: m0, ps, by rw [e2]; simp, fun d hd => by rcases List.mem_cons.1 hd with rfl | hd; simp; simp [h2 d hd], fun h => by rw [h3 h]⟩
 /-- a piece starts with 14 -/
 theorem pieces_head : ∀ {m p : W} {ps}, pieces m = p :: ps → p = 14 :: p.drop 1 := by
   intro m p ps h

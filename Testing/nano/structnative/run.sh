@@ -11,6 +11,7 @@ run fldnames.py
 run chk.py
 run traps.py
 run combo.py
+run proj.py
 run grid.py ${GRID:-41}   # every 41st program; GRID=1: all 30,294, about 1.5 hours
 run fuzz.py $SEED 300 small
 run fuzz.py $((SEED + 1000)) 200

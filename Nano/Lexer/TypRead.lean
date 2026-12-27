@@ -12,20 +12,20 @@ theorem lt_of_ne {i : UInt64} (h : bget t i ≠ 0) : i.toNat < t.length := by
 theorem Txt.zero (ht : Txt t) : bget t 0 = 0 := ht.2.2
 
 /-- a name at `i` -/
-theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
+theorem name_okL (ht : t.length < 16777216) {i : UInt64} (h14 : bget t i = 14) :
     (t0 t i = 0 ∧ name (t.drop i.toNat) = none) ∨
     (t0 t i ≠ 0 ∧ i.toNat + 1 < (t0 t i).toNat ∧ (t0 t i).toNat ≤ t.length ∧ (i + 1).toNat = i.toNat + 1 ∧ ∃ m, name (t.drop i.toNat) = some (14 :: m, t.drop (t0 t i).toNat) ∧
       slice t i.toNat (t0 t i).toNat = 14 :: m ∧ identTok (t.drop (i + 1).toNat) = some (m, t.drop (t0 t i).toNat)) := by
   have hi : i.toNat < t.length := lt_of_ne (by rw [h14]; decide)
-  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by have := ht.1; omega)
+  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by have := ht; omega)
   have hd := drop_cons' hi
   rw [← BufL.bget_eq_getD, h14] at hd
   by_cases h0 : t0 t i = 0
   · left; refine ⟨h0, ?_⟩
-    have := t0_none t i ht.1 hi h0
+    have := t0_none t i ht hi h0
     simp only [name, this, Option.bind_none]
   · right
-    obtain ⟨a1, a2, a3⟩ := t0_sound t i ht.1 hi h0
+    obtain ⟨a1, a2, a3⟩ := t0_sound t i ht hi h0
     have a3' := a3
     rw [hd] at a3
     simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at a3
@@ -36,6 +36,11 @@ theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
       rw [← b2] at l; simp only [List.length_cons] at l
       have : 0 < m.length := List.length_pos_iff.2 (ident_ne b1); omega
     · simp only [name, a3', Option.bind_some, ← b2, List.head?_cons, ite_true]
+theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
+    (t0 t i = 0 ∧ name (t.drop i.toNat) = none) ∨
+    (t0 t i ≠ 0 ∧ i.toNat + 1 < (t0 t i).toNat ∧ (t0 t i).toNat ≤ t.length ∧ (i + 1).toNat = i.toNat + 1 ∧ ∃ m, name (t.drop i.toNat) = some (14 :: m, t.drop (t0 t i).toNat) ∧
+      slice t i.toNat (t0 t i).toNat = 14 :: m ∧ identTok (t.drop (i + 1).toNat) = some (m, t.drop (t0 t i).toNat)) :=
+  name_okL ht.1 h14
 theorem name_no {i : UInt64} (h14 : bget t i ≠ 14) : name (t.drop i.toNat) = none := by
   rcases Nat.lt_or_ge i.toNat t.length with h' | h'
   · rw [drop_cons' h', ← BufL.bget_eq_getD]
