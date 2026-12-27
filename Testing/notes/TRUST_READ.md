@@ -471,7 +471,7 @@ Kinds: def / induct (inductive or structure) / thm (statement only) / opaque. "l
 | 16 | `Bridge.Gen.lamTele` | def | 4 | the λ telescope of a term: (binder types outermost first, body) |
 | 27 | `Bridge.Gen.isSelf` | def | 4 | a self-call head `n (bv (k+d))` at depth `d` (`self = (n, k, ih)`) |
 | 32 | `Bridge.Gen.remap` | def | 11 | rename free variables `i ≥ d` (relative to depth `d`) by `f`; with `self = (n, k, ih)`, a self-call `n (bv k) … |
-| 44 | `Bridge.Gen.loopShape` | def | 7 | the loop shape of a def value: (param types with fuel first, result motive, z, s) |
+| 44 | `Bridge.Gen.loopShape` | def | 7 | the loop shape of a def value: (param types in source order, the counter's variable, result motive, z, s) |
 | 52 | `Bridge.Gen.RawEq` | def | 2 | a raw stored equation: name, ctx (outermost first), result type, lhs, rhs (may hold lets / casesOn) |
 | 55 | `Bridge.Gen.natZ` | def | 1 |  |
 | 56 | `Bridge.Gen.natS` | def | 1 |  |

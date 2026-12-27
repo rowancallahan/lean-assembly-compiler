@@ -227,7 +227,7 @@ elab "den_step" : tactic => withMainContext <| noZU do
       | 8 => run `(tactic| apply DenT.bset) | 9 => run `(tactic| apply DenT.bpush)
       | _ => throwError "den: prim code"
     else throwError "den: no rule for{indentExpr e}"
-  else run `(tactic| first | assumption | decide | omega | den_bound)
+  else run `(tactic| first | assumption | decide | omega | den_bound | ((repeat' split) <;> decide))
 
 /-- `apply h` at a `DenK` goal on a `.cont` node only: elsewhere unifying `h`'s value (the loop call) with the goal's
 value would reduce the goal's `match`es on the step's tuple (minutes for a wide state) before the node fails -/
