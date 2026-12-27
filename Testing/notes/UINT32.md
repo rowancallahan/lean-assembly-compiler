@@ -1,5 +1,9 @@
 # UInt32 (FEATURE_BLOCKERS #12): what landed, what did not
 
+**2026-12-27: steps after 1a are CANCELLED as planned work.** UInt32, UInt8/16 and Int64 go through the proof tool of
+`keep_round1_trialexport` (Testing/notes/TRIAL_EXPORT.md there) with no change to nano. This page stays as the reference in case the
+text front end ever needs UInt32 natively; then start with the mask node below, not with the shift pair.
+
 Branch `keep_round1_uint32`. Status: **stage 1a only**. The reference grammar knows `UInt32`; the compiler does not
 accept it yet.
 
