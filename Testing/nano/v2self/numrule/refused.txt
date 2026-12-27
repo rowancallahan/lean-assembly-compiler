@@ -68,9 +68,6 @@ d4edd63b43da layout_probe/p48 0
 8d82af4511ee layout_probe/p81 0
 32369aa096ec layout_probe/p84 0
 00e3d0a72491 layout_probe/p85 0
-48a8994e9961 letnl_probe/p20 0
-4efd9c17ee08 letnl_probe/p21 0
-1aee1702a248 letnl_probe/p22 0
 a4887fc0ccda lit_probe/p0 -
 15234ff07f45 lit_probe/p1 -
 c45997eb790c lit_probe/p10 -
@@ -478,9 +475,6 @@ c40a8f3a6150 lit_probe/p94 0
 c383a3eaa2fd lit_probe/p97 0
 5b2ca4588894 lit_probe/p98 0
 0c80b924f78d lit_probe/p99 0
-da75f75fc35f match_probe/p55 0
-35069b32100b match_probe/p6 0
-dcc2cdea5c92 match_probe/p7 0
 95a886b51671 match_probe/p82 -
 6523f7dc206f match_probe/p83 -
 a191d9907231 match_probe/p84 -
