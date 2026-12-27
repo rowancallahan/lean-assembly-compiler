@@ -147,7 +147,7 @@ theorem X96 : F [] 145 PC.d145 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := 
 theorem g97 (ms : List Fn) (G96 : Fn) (h96 : ms[145]? = some G96) (e96 : G96 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :
     defMean [] κC ms PC.d146 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d146]
-  simp [PC.b146, ev, evL, NanoMain.val, prim, h96, e96, bind, Except.bind, pure, Except.pure]
+  simp [PC.b146, ev, evL, NanoMain.val, prim, setSlots, h96, e96, bind, Except.bind, pure, Except.pure]
 theorem X97 : F [] 146 PC.d146 [.b []] = .ok [.b []] := g97 _ _ (cal 145 146 PC.d145 rfl) X96
 
 theorem g28 (ms : List Fn) (G46 G45 G97 G30 G41 : Fn) (h46 : ms[110]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
