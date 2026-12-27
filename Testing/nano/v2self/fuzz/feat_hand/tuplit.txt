@@ -9,3 +9,11 @@
   let (p, q) := (match a with | 0 => (0, 0) | _ => (1, 1)); a
 ====
   let (p, q) := (let d := a; (0, 0)); q
+====
+  let p := (match a with | 63 => (match b with | 2 => 63 | _ => 3) | _ => a); p
+====
+  let p := (match a with | 64 => a | _ => b); if 5 < p then 1 else 2
+====
+  let p := (match 64 with | 64 => a | _ => b); 5 + p
+====
+  let p := (let q := (match b with | 7 => a | _ => b); q + 0); p

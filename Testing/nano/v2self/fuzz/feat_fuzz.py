@@ -288,7 +288,7 @@ class Dense:
     TY = {"U": "UInt64", "P": "UInt64 × UInt64", "T": "UInt64 × UInt64 × UInt64"}
     def __init__(s, rng): s.r, s.n, s.V = rng, 0, {"U": ["a", "b"], "P": ["p"], "T": []}
     def num(s): return s.r.choice("0 0 1 1 2 3 5 7 63 64 65 18446744073709551615".split())
-    def us(s): return s.V["U"] + ([f"{p}.{i}" for p in s.V["P"] for i in "12"] if s.r.random() < 0.02 else [])
+    def us(s): return s.V["U"] + ([f"{p}.{i}" for p in s.V["P"] for i in "12"] if s.r.random() < 0.02 else [] if s.V["U"] else ["1"])
     def fresh(s):
         s.n += 1; u = s.V["U"]
         return s.r.choice(u) if s.r.random() < 0.1 else f"k{s.n}"

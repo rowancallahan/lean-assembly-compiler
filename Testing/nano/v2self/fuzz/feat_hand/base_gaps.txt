@@ -5,3 +5,11 @@
   let t := (match a with | 0 => (0, 0) | _ => (1, 1)); let (p, q) := t; p
 ====
   let (p, q) := (match a with | 0 => (0, 0) | _ => (1, 1)); h p
+====
+  let p := (match a with | 63 => (match b with | 2 => 63 | _ => 3) | _ => a); b
+====
+  let (p, q) := (a, if a < b then (match b with | 64 => 65 | _ => a) else 64, b); b
+====
+  let p := (match 64 with | 64 => a | _ => b); if 5 < p then 1 else 2
+====
+  let p := (let q := (match b with | 7 => a | _ => b); q + 0); (b >>> 5) + p
