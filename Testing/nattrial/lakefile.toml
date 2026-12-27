@@ -1,0 +1,23 @@
+# NAT-TRIAL (Testing/notes/NAT_TRIAL.md): builds only the Nano modules the trial imports; no Sail, no con-leche.
+name = "nattrial"
+moreLeanArgs = ["--tstack=400000"]
+
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = "../.."
+roots = ["Nano.Expr.EntrySrc"]
+globs = ["Nano.+", "Spec.+"]
+
+[[lean_lib]]
+name = "TermLemmas"
+srcDir = "../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Trial"
+srcDir = "../trialexport"
+roots = ["Companion", "ProofLemmas", "ProofGen"]
+
+[[lean_lib]]
+name = "NatTrial"
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "NatProg", "NatProgProof", "NatGen"]
