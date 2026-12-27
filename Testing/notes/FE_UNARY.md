@@ -30,7 +30,7 @@ Lean reads `a.add` as `UInt64.add` only when it knows a's type at the `.`: `let 
 rewrite must therefore ask for a type at that place. The only form that did it was `( a <<< 0 + B )`: NumSpec wants a type
 for the left operand of a shift. But NumSpec also counts a shift as a default event (STRICT_GAPS.md), and Lean has none
 there. So `let k := 7; a.add b + k` was rejected: 6 of 15 ordinary programs with `a.op b` that were tried; none of them
-was lost with `UInt64.op a b`. A mark of type without a run-time cost (planned for `let x : UInt64 := E` on
+was lost with `UInt64.op a b`. `a.add b` is the first customer of a real type mark: a mark without a run-time cost (planned for `let x : UInt64 := E` on
 keep_round1_ascribe) would bring it back: one more case in `OpSpec.named` (cell 3, "last argument awaited"), and the code
 in the history of `C.t95` (commit cca0045e).
 
@@ -73,4 +73,5 @@ A definition called `max` or `min` is rejected by strictgaps' def-name check (Na
 
 ## Gate
 
-GATE
+On the merge with strictgaps c089c6ec (c5621db7): `ROOT=1 main_checks.sh` with defaults: no FAIL.
+Skipped: `arm`, `x86`, `prelude_reexport`, `nk_lean`; `fuzz_feat`, `probes`, `kernels` were run by hand and pass.
