@@ -6,17 +6,18 @@ PARSE (a parse error that is not layout), LAYOUT (Lean's offside rule: the same 
 TYPE (elaboration error, e.g. Lean defaulting a literal-only term to Nat), VALUE (different results), NOLEAN (Lean gave no
 output: not run, killed).  Exit 1 on any FAIL, and when no run was compared.
 Programs are batched 100 per file (one namespace each); a program with errors in a batch is re-checked alone.
-Runs `lake env lean` from the repo root.  UNPROVEN test glue."""
+Runs `lake env lean` from the repo root, or from Main/ where the root's Sail package (../deps) is missing.  UNPROVEN test glue."""
 import json, os, re, subprocess, sys
 from multiprocessing import Pool
 D, SEED = sys.argv[1], sys.argv[2]
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+PKG = ROOT if os.path.isdir(f"{ROOT}/../deps/sail-riscv-lean-435") else f"{ROOT}/Main"
 res = json.load(open(f"{D}/res_{SEED}.json"))
 
 def okstat(s): return s.startswith("status 0") or s.startswith("status 1")
 
 def lean(fn):
-    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=ROOT, capture_output=True, text=True, timeout=3600)
+    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=PKG, capture_output=True, text=True, timeout=3600)
     return p.stdout + p.stderr
 
 PARSE = ("unexpected", "unterminated", "expected ", "missing end", "invalid 'end'")
