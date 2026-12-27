@@ -13,10 +13,10 @@ FF, D, SEED, N = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from oracle import check
 os.makedirs(f'{D}/{SEED}', exist_ok=True); open(f'{D}/B2.bin', 'a').close()
-sys.argv = [FF, D, str(SEED), str(N), 'dense']; os.environ['NANORUN'] = 'unused'                 # its import reads these; its compiler and runner are not used
+sys.argv = [FF, D, str(SEED), str(N), 'dense']; os.environ['NANORUN'] = 'unused'; os.environ.setdefault('PRELUDE', os.path.dirname(os.path.abspath(__file__)) + '/../../Nano/Main/Prelude.lean')                 # its import reads these; its compiler and runner are not used
 sp = importlib.util.spec_from_file_location('feat_fuzz', FF); ff = importlib.util.module_from_spec(sp); sp.loader.exec_module(ff)
 TELL = ['if {0} - 1 - {0} < 1 then 1 else 2', 'match {0} - 1 - {0} with | 0 => 1 | _ => 2', 'if 0 - 1 < {0} - {0} + 1 then 1 else 2', 'if ({0} - {0}) - 1 == 0 then 1 else 2',
-        'if (let z := {0}; z - 1 - z) < 1 then 1 else 2']
+        'let z := {0}; let y := z - 1 - z; if y == 0 then 1 else 2']
 LET = re.compile(r'(?<!\w)(?:let|have) (k\d+|a|b|\((k\d+(?:, k\d+)+)\))(?: : [^:]*?)? := ')
 def end(b, e, stop):   # from e, the first character of `stop` or closing bracket outside brackets
     k = 0
