@@ -32,7 +32,7 @@ echo "$(grep -c '^nano .*Lean ' "$O/attacks.out") programs, $(grep -c '^nano ok 
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
 selftest() { # selftest NAME MODE
-  local l; l=$(MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 | head -1) || true; echo "== planted mistake \`$1\`: $l"
+  local l; MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 > "$O/p_$1.out" 2>&1 || true; l=$(head -1 "$O/p_$1.out"); echo "== planted mistake \`$1\`: $l"
   [[ $l =~ wrong\ accepts\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -ge 5 ] || { echo "FAIL: mode ${2:-dense} does not find the planted mistake \`$1\`"; F=1; }
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense

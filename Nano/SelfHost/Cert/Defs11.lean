@@ -8,22 +8,22 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_46 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 46) :
-    Spec46 inp (defMean inp κC ms PC.d46) := by
+theorem ok_47 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 47) :
+    Spec47 inp (defMean inp κC ms PC.d47) := by
   have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : UInt64) (a3 : Buf) (a4 : Buf) (a5 : UInt64),
-      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z46 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s46 e) n ([.w w0, .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (enc (C.s9 n inp a2 a3 a4 a5)) := by
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z47 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s47 e) n ([.w w0, .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (enc (C.s9 n inp a2 a3 a4 a5)) := by
     intro n
     induction n with
-    | zero => intro _ w0 a2 a3 a4 a5; rw [C.s9.eq_def]; den_match 0; unfold PC.z46; exact loop_zero (by den)
+    | zero => intro _ w0 a2 a3 a4 a5; rw [C.s9.eq_def]; den_match 0; unfold PC.z47; exact loop_zero (by den)
     | succ n ih =>
       intro hn w0 a2 a3 a4 a5
       rw [C.s9.eq_def]
       den_match 1
       refine loop_succ (env1 := [.w (UInt64.ofNat n), .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0)) rfl ?_
       have hc : ∀ (a2' : UInt64) (a3' : Buf) (a4' : Buf) (a5' : UInt64) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3', a4', a5') →
-          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z46 e) PC.s46 n ([.w (UInt64.ofNat n), .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (.cont e) env (C.s9 n inp a2' a3' a4' a5') :=
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z47 e) PC.s47 n ([.w (UInt64.ofNat n), .w a2, .b a3, .b a4, .w a5] ++ List.replicate 11 (.w 0))) (.cont e) env (C.s9 n inp a2' a3' a4' a5') :=
         fun a2' a3' a4' a5' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3' a4' a5'⟩
-      unfold PC.s46
+      unfold PC.s47
       den [hc]
   intro a0 a2 a3 a4 a5 hn
   refine defMean_loop (C.s9 a0 inp a2 a3 a4 a5) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)

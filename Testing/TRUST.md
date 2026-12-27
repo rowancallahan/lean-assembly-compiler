@@ -103,7 +103,7 @@ All only REJECT more; an accepted program keeps its meaning.
    a let waits if its value is not typed at once, `typedV`; `d` = the waiting lets in scope). Off the tail walk
    (`sc` / `hit`): no let while a let waits, no tuple or match-like let with an untyped value, no shift while a let
    waits unless its amount is typed at once or is the one waiting let. On the tail walk: no let whose body starts
-   `if slot == literal` (a desugared literal `match`, `mLike`; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
+   `if literal == slot` (a desugared literal `match`, `mLike`; since 2026-12-27 the desugaring puts the literal left, and a hand-written `if slot == literal` is no event; also the or-pattern and two-scrutinee tests, in any arm of the chain) unless its value is typed at once. What is argued
    and tested, not proved: that these are all the places where Lean defaults a waiting numeral (375 probes in
    Testing/nano/v2self/strictgaps, amount_probe, feat_fuzz: 0 violations); (c) `mixIte`: also a literal then-branch with a default event anywhere in the else-branch (`reach`).
    (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple
@@ -111,6 +111,12 @@ All only REJECT more; an accepted program keeps its meaning.
 2. `DsSpec.ds` ends with `NameSpec.keep`: no def is named like a root name of Lean's initial environment
    (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2001 names, generated from Lean 4.35.0-rc3 by
    Testing/nano/v2self/names/gen_names.sh; `gen_names.sh check` re-derives them). New trusted data: NameData.lean.
+3. `DsSpec.ds` has a new step before `NameSpec.keep`, `AscSpec.dsA` (Nano/Lexer/AscSpec.lean, 50 lines, new trusted
+   file): `let x : UInt64 := E; B` is read as `let x := @ (E); B`, with `def @ (a : UInt64) : UInt64 := a` put before
+   the first def (`@` is not a name a text can write). What is argued and tested, not proved: that Lean elaborates the
+   two forms alike (`E` against the expected type `UInt64` in both; strictgaps probes `as*`, `av_*`: 0 violations, and
+   the term check proves the two terms equal by unfolding `@`, Testing/notes/TERM_CHECK.md). A text without such a
+   let is unchanged.
 
 **Trusted-definition change (strictness, owner-approved 2026-12-03): `NumSpec.numOkP`** (Nano/Parser/NumSpec.lean), a
 conjunct of `pOf` (Nano/Main/Compile.lean): the numeral check only REJECTS more; every accepted program keeps its

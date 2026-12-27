@@ -159,6 +159,71 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
 | now (21-bit hashes, 3 per constant) | 526 | 792,024 (**+71,448** over wave1, all rules included) |
 
+## 1c. A desugared `match` puts the literal left (`if 3 == μ`), so a hand-written `if v == 3` is no event
+
+Rule (d) of section 1 counted every let whose body starts `if slot == literal` as a desugared literal `match`
+(`mLike`), because the desugaring wrote exactly that. Lean defaults the discriminant of such a `match` at once, but
+not the operand of a hand-written `==`, so `let v := 3; if v == 2 then a else v` (Lean-valid, the most likely loss
+of this branch) was rejected. Now `DsSpec` writes the tests of a `match` with the literal LEFT: `if 3 == μ`, the
+or-pattern value `if 3 == μ then μ else …`, the two-scrutinee test `if 3 == μ then (if 7 == μ' then 1 else 0) else 0`;
+`NumSpec.pat` / `pat2` look for that order. A hand-written `v == 3` is no longer taken for a `match`; a hand-written
+`3 == v` now is.
+
+Changed: DsSpec.lean (`orCode`, `armCode`, `armCode2`: operand order only), Dsg.lean (`t60`, `t64`, `t7`), DsTok.lean
+(5 fragment proofs; DsSound needed no change), NumSpec.lean (`pat`, `pat2`), NumC.lean (`u103`), NumPEv.lean
+(`u103_ok`), terms_lemmas.lean (`lit_T` gives `k = s`, `T_or1` / `T_or2` give `y = x`).
+Code size: B2 780,288 bytes before and after; 212 programs with a `match` (probes, probe set, examples) compile to
+the same size with both compilers. Term check: same counts (below).
+
+Probes hw01–hw28 against Lean (22 accepted, with Lean's output). Given back: u10, a18, cm02, ts15 and the hw forms
+`let v := 3; if v == 2 …`, also next to `&&`, `||`, `!=`, an alias, a tuple let, inside a match arm.
+Lost (Lean-valid, accepted before): a hand-written literal-left test of a numeral let that is used as a UInt64
+later: `let v := 3; if 2 == v then a else v` (u11, hw07, hw28), the same inside an or-pattern-like or two-test
+value (hw04, hw20), and `let v := 3; if 2 < v && v != 4 then a else v` (cm06: `&&` desugars to
+`(if 2 < v then … ) == 1`, which `pat` takes for a two-scrutinee test whatever the inner comparison is; before the
+change the mirror form `v < 2 && …` was the lost one). On the 525-program probe set nothing changes.
+
+## 3. Type ascription on a let (AscSpec; replaces keep_round1_feascribe)
+
+`let x : UInt64 := E; B` is read as `let x := @ (E); B`, and `def @ (a : UInt64) : UInt64 := a` is put before the
+first def of a text that has such a let (`@`: no text can write it). Token stage `AscSpec.dsA` (new trusted file, 50
+lines), the step of `DsSpec.ds` after `dsN` and before the def-name check; code `t132`–`t137` (Dsg.lean), proof
+Nano/Lexer/AscSound.lean (`t137_sound`), `asc_tok` / `dsA_tokWF` in DsTok.lean. No parser and no NumSpec change: for
+NumSpec `E` is a call argument, which Lean also elaborates against `UInt64`. A text without `let x : UInt64 :=` is
+unchanged (C's own source: `SrcFacts.noAsc`).
+
+Why not "a typed E passes through, a literal E gets a typed numeral" (the first plan): tested before building, on 284
+ascribed variants of accepted probes. Lean accepts 280; one of the 4 it rejects has a typed-looking value:
+`let v := 3; let w := a <<< 2; let z : UInt64 := (if v == 3 then v else 2); w` (the plain form is accepted by Lean and
+nano; probe as01). The ascription is elaborated at once, the unascribed let waits. So only values typed at once
+(prim, call, parameter, operator on one) could pass through, and every other E needs a mark in the AST.
+What a type mark with no run-time cost would take:
+* (P) parser rule + marked IR: a new `Nd` constructor (66 files, among them Spec/Code.lean and Spec/ArrCode.lean:
+  not allowed here) or a parser clause `let x : UInt64 :=` with a typed-numeral context (`Cx`), which changes
+  ParSpec and about 22,700 lines of ParInv* / ParRun* proofs. 4+ days.
+* (T) token stage that deletes `: UInt64` and hands NumSpec the ordinals of the ascribed lets, with a patched copy
+  of the IR for the number check only. About 3 days; NumSpec and its proofs get a second input.
+Chosen (C): the def above. Cost: +21 instructions per executed ascribed let (measured: the 100,000-iteration loop of
+probe as02 run twice, 13,800,236 against 9,600,236 instructions) and +100 bytes once per program. Not chosen:
+`E ||| bsize bnew` (16 MiB reserved per execution), `E ||| 0` (literal-only E stays literal-only, and binds to an
+else-branch only).
+
+Probes (strictgaps/probes, against Lean): as01–as32 by hand, av_* the 284 variants. nano accepts 277 of the 284
+(Lean 280) and 20 of as01–as32 (Lean 26); 0 violations, 0 miscompiles. Lean-valid and rejected:
+* an ascription to another type: `: List UInt8` (as03), `: UInt64 × UInt64` (as04, as24), `: Nat` (as05),
+  `: UInt8` (as29): the tokens stay and the parser rejects them;
+* what NumSpec rejects in a call argument as well: a shift with a literal operand next to a waiting numeral
+  (as18, as19, av_nn03_1, av_nn03_2, av_nn14_1);
+* `let z : UInt64 := 18446744073709551616` (as23): nano has no numeral ≥ 2^64.
+w03–w05 (ascribed lets rejected before) are accepted now.
+
+Term check (Testing/nano/expr): nano's table has an entry `@`. terms_main.lean checks that entry against
+`TermCheck.idU` (terms_lemmas.lean) and the rule `idU_eq` unfolds its calls; the old rule `UInt64.or_zero` is gone.
+Proof tool (keep_round1_trialexport, not merged here; read, not run): it uses `DsSpec.ds` as a whole, by kernel
+evaluation, so texts without an ascribed let are untouched. For a text with one, nano's table has the extra entry
+`@` and calls of it; ProofGen walks Lean's term and nano's table together and has no rule for that entry yet, so
+checked mode fails visibly on such a text until it gets one (unfold `@`, as the term check does).
+
 ## Lean-valid programs now rejected, most likely to be written first
 
 1. (given back 2026-12-27 for a `b` used as a buffer, section 1b; what follows is the general fix)
@@ -166,7 +231,8 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
    the AST rule cannot tell the typed `bnew` from the untyped `[]`.
    To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
    the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.
-2. (not given back by the scoped rule (b): this is rule (d), on the tail walk)
+2. (given back 2026-12-27, section 1c: the desugaring now puts the literal left, and `if 2 == v` is the form that
+   is lost instead; what follows is the state before and the general fix)
    `let v := 3; if v == 2 then a else v` (u10, a18), `let v0 := 1; if v0 == 1 then … else …` in general: a hand-written
    let + `if slot == literal`. Rule (d): after desugaring it is the tree of `match v with | 2 => a | _ => v`, which
    Lean rejects. Workaround today: `if 2 == v`.
@@ -276,7 +342,7 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 Nano/Tests/SelfInQuiet (`S` regenerated), SelfInPath (indices shifted; wave1's `X28T` is now about `t92`; new step
 `X27j`/`g28n`/`X28N` for the `t10` wrapper), no other change needed.
 
-## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed
+## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed (retired: section 3)
 
 Their B2 against Lean on 26 probes: the rewrite adds no violation of its own. E of another type (list, Bool) is
 rejected by both. The violations seen there are the base holes of section 1 (closed here). Two remarks:
@@ -331,3 +397,26 @@ generated.py --check OK, strictgaps/run.sh 591 probes (nano 230, Lean 428, 0 vio
 probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 262 + 122 accepted (unchanged) 0
 violations, match_probe 81 / 16 narrow / 0 FAIL, lit_probe 282 / 0 FAIL, cmp_probe 0 FAIL, kw_probe 0 FAIL 2 narrow,
 letnl_probe 0 bad.
+
+bnew commit 9dd3998 (section 1b, `let b := bnew`; NameC linter option), on c089c6e, no full gate here: RISC-V fixpoint
+(B2 771,564 bytes, C 475 defs), GA_arm fixpoint (813,648), test_arm 80 OK, test_jx86 all PASS (self_X 857,044), numOk
+true for S, A, X, E, D, root `lake build` exit 0, generated.py --check OK, strictgaps/run.sh 611 probes (nano 244,
+Lean 446, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 0 violations.
+
+Ascription commit (section 3), branch keep_round1_ascribe on 9dd3998, no full gate here: RISC-V fixpoint (B2 780,288
+bytes, C 481 defs), GA_arm fixpoint (821,072), test_arm 80 OK, test_jx86 all PASS (self_X 865,768), numOk true for S,
+A, X, E, D, root `lake build` exit 0 (832 jobs), generated.py --check OK (296), strictgaps/run.sh 927 probes (nano 542,
+Lean 752, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 409/525 lost 0, amount_probe 0 violations, feat_fuzz 1029 programs (275 + 120 accepted) 0 violations,
+terms fast: 1425 programs, 4969 defs, 0 different (22 programs with the entry `@`, each checked equal to
+`TermCheck.idU`), self-test 470 changed programs 0 not reported, 444 pairs 0 wrong.
+Files in the ARM / x86 closure added by these two commits: Nano/Lexer/AscSpec, AscSound, NameC (linter option only).
+
+Match-order commit (section 1c), on the ascription commit, no full gate here: RISC-V fixpoint (B2 780,288 bytes, the
+same size; C 481 defs), GA_arm fixpoint (821,072), test_arm 80 OK, test_jx86 all PASS (self_X 865,768), numOk true for
+S, A, X, E, D, root `lake build` exit 0 (832 jobs), generated.py --check OK (296), strictgaps/run.sh 955 probes (nano
+566, Lean 778, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 409/525 lost 0, amount_probe 0 violations, feat_fuzz 1029 programs 0 violations, terms fast: 1425
+programs, 4969 defs, 4482 the same term, 487 equal by proof, 0 different (the counts of the commit before), self-test
+0 not reported, 0 wrong pairs.

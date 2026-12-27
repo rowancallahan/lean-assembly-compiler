@@ -129,12 +129,15 @@ def k3 (e p q : UInt64) : UInt64 :=
   else if p == 3 then (if q == 3 then 3 else 4)
   else if e == 1 then 5 else 4
 
+-- (`z`, here and in `k5`: the ownership check sees that `b`, `t` are buffers)
 -- the next state: task (k, a, e) pushed, then the node at c, asked for v
 def k4 (t : Buf) (tt k a e : UInt64) (b : Buf) (c v w : UInt64) : Buf × (UInt64 × (Buf × (UInt64 × (UInt64 × (UInt64 × UInt64))))) :=
+  let z := bsize b;
   (u27 t tt k a e, (tt + 1, (b, (c, (0, (v, w))))))
 
 -- the next state: the type v goes to the top task
 def k5 (t : Buf) (tt : UInt64) (b : Buf) (c v w : UInt64) : Buf × (UInt64 × (Buf × (UInt64 × (UInt64 × (UInt64 × UInt64))))) :=
+  let z := bsize t + bsize b;
   (t, (tt, (b, (c, (1, (v, w))))))
 
 -- the next state: n fields or arguments from c on, each asked for y; then the type 3 (rejected if a Nat is asked for: x)

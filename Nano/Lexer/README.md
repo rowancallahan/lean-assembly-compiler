@@ -17,6 +17,8 @@
 | `FunSpec.lean` | `FunSpec.fnDs`: defs written with `fun` / `λ` or with equations rewritten to named parameters, on token words, and the check of the names in patterns (trusted, part of `ds`; Testing/notes/FE_FUN.md) |
 | `FunSound.lean` | `t127_sound`: `t.length < 2^24`, `t127 t ≠ []` ⇒ `fnDs t = some (t127 t)` (`t123_sound` the scan, `t126_sound` the rewrite loop) |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
+| `AscSpec.lean` | `AscSpec.dsA`: `let x : UInt64 := E; B` rewritten to `let x := @ (E); B` after the def `def @ (a : UInt64) : UInt64 := a` on token words (trusted, the step of `ds` before `NameSpec.keep`; Testing/notes/STRICT_GAPS.md section 4) |
+| `AscSound.lean` | `t135_sound` (the loop against `AscSpec.asc`), `t137_sound`: `t.length < 2^24`, `t137 t ≠ []` ⇒ `dsA t = some (t137 t)` |
 | `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
 | `DsSound.lean` | the parts of `t50_sound` (`t20_sound`, `t19_sound`, `t16_sound`) |
 | `SwapSound.lean` | `t58_sound`: the clause-order step of fuel loops, `t58 t ≠ []` ⇒ `dsS t = some (t58 t)`; `dsS_len` |
@@ -44,8 +46,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; first stage after the frame) | t112–t131 | 71–73 |
+| ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
 | free (left for feunary) | t93–t111 | 54–59, 67–70 |
-| next free | t132– | 74–89 (90–99: lexer-internal kinds) |
+| next free | t138– | 74–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

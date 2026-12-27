@@ -339,7 +339,7 @@ theorem l13_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (arg te
     have p3 : bget h 3 = bv s.adj := E.adj
     simp only [p7, p3, l12_eq E Bd, l11_eq E Bd, bvb0, bvb1]
     cases s.ok <;> cases rhs s <;> cases arg <;> cases r1 s <;> cases s.adj <;> rfl
-  unfold l13; simp only [v]
+  unfold l13; simp only [k1, v]
   apply Enc_of (s' := tok s arg te c) E rfl (by simp [BufL.length_bset])
   · intro n hn; simp only [wd_bset', BufL.length_bset, UInt64.reduceToNat]; grind
   all_goals simp only [tok]; slots
