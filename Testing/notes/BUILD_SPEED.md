@@ -158,8 +158,16 @@ Where the time went:
 | `Bridge.Close.LoopNoCEmit` (31 s), `Close.Prefix` (24 s) | profiled: no single declaration dominates (tactic 21 s, kernel 11 s over many `decide`); PROOF_SPEED.md §4 has the per-name-fact idea |
 | move `LexSpec.blockEnd_le` out of `Lex2Sound` | would let `Sem` drop `Lex2Sound` entirely; it is an edit of a lexer file. With the split only `Compile`, `TopOn` and what imports them still wait for `Lex2Sound` |
 | share the Nano / Bridge `.olean` files between `Main/`, `bridge/` and the root package | three packages, three build dirs. Lake's artifact cache is per package (tested: a second package with the same sources and arguments rebuilds) |
-| drop `leanchecker --fresh Joint` (JointLean imports Joint, so its replay covers it) | would save one core for ~8 min; left as is, it is a check |
+| drop `leanchecker --fresh Joint` (JointLean imports Joint, so its replay covers it) | would save one core for ~8 min; left as is, it is a check. **Changed 2026-12-27:** see below the table |
 | cold build of Main | CPU-bound; 44 % of the module time is con-leche (dependency) |
+
+**Since 2026-12-27** the gate replays `JointAccept`, `JointAcceptRV`, `JointAcceptX86` and `JointAcceptDM` (no step replayed them
+before), and no longer `Joint`, `JointCloseRV`, `JointCloseX86` and `JointCloseDM`. Reason: `leanchecker --fresh M` replays every
+constant of `M` and of everything `M` imports, and the first four import the last four, so the same constants are checked and
+about 10 min of one core per dropped replay are saved. `Joint` had been kept on purpose, as a check of its own, because nothing
+ensured that another replay covers it. Now `replay` in `main_checks.sh` ensures it: before each of these replays it loads the
+built module and FAILs unless `Joint.nano_theorem` and the target's `nano_theorem_*` are imported theorems, each declared by the
+expected module.
 
 ## 6. Notes for other branches
 
