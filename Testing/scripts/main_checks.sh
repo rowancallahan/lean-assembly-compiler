@@ -4,7 +4,7 @@
 # below. Run from a clean checkout; it builds what it checks.
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
-#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
+#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh, sorry_scan.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
 #                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
 #                here only with ARM=1
@@ -247,6 +247,7 @@ s_root() {
   LEAN_NUM_THREADS=$J lake build > "$W/root.build" 2>&1 || { tail -20 "$W/root.build"; exit 1; }
   LEAN_NUM_THREADS=$J lake build Nano.Expr.CLean Nano.Tests.SelfInQuiet Nano.Tests.SelfInPath Nano.Tests.AuditSpace Nano.Tests.SelfInWitness
   Testing/scripts/review_axioms.sh
+  Testing/scripts/sorry_scan.sh   # no constant of the default root libraries reaches sorryAx, about 20 s
 }
 # root modules that `lake env lean` (lean_run.sh, qfuzz.py's semrun_batch.lean) loads: with ../deps present lake env
 # uses the root package's .lake, so build them there first (without deps, lean_run.sh compiles them itself)
