@@ -159,6 +159,7 @@ Testing/scripts/deadcode.sh | tool | report on the sources, no verdict
 Testing/scripts/dups.py | tool | report on the sources, no verdict
 Testing/scripts/dups_bridge.py | tool | report on the sources, no verdict
 Testing/scripts/model_hash.sh | tool | report on the sources, no verdict
+Testing/scripts/newly_refused.py | tool | the list for a gate report: programs one compiler accepts and another refuses, no verdict
 Testing/scripts/nocomment.py | tool | report on the sources, no verdict
 Testing/scripts/regress_fuzz.py | tool | compares two compiler binaries, by hand, for a change that must keep the behaviour
 Testing/scripts/reindex_selfin.py | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
