@@ -166,6 +166,14 @@ theorem Cap.PrimCap.push_lt {n : String} {l : List UInt64} {v : V} (h : Cap.Prim
   | put h => cases e
   | no h => exact absurd hn h
 
+theorem Cap.PrimCap.put_lt {n : String} {l : List UInt8} {v : V} (h : Cap.PrimCap n [.l l, v]) (hn : n = "put") : l.length < κC := by
+  generalize e : [V.l l, v] = vs at h
+  cases h with
+  | push h => cases e
+  | len h => cases e
+  | put h => cases e; exact h
+  | no _ h => exact absurd hn h
+
 theorem PEv.prim {env n as vs r} (hs : PEvL P env as vs) (hp : ExprSpec.prim n vs = some r) : PEv P env (apps (.c n []) as) r :=
   .prim' (prim_name hp) fun hP _ _ hs' hp' _ => by cases hs hP _ hs'; rw [hp] at hp'; cases hp'; rfl
 

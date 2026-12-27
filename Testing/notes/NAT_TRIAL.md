@@ -25,8 +25,8 @@ run below the capacity gets past it. Without the check, the wrapped number would
 has no proof, and its code prints 0 where Lean prints 1. Also 8 damaged versions of the operations (`sab.sh`): their lemmas no longer check. Undamaged controls pass.
 
 **The other direction, for the hand-made program** (`NatProgConverse.converse`): if its sum and product are below 2^64, its table *with the stop deleted* already computes
-`m`, so no overflow branch is taken. Still missing for "it does not stop": a general theorem that a value within the capacity in `Ev` gives one in `Sem` (the reverse of
-`eval_emit`, about as long as that one, E). A program that builds long lists can also reach the capacity without any overflow. Both stops are
+`m`, so no overflow branch is taken. Still missing for "it does not stop": a general theorem that a value within the capacity in `Ev` means no stop in `Sem`. It is proved
+for single expressions (`NoStop.node`, 660 lines) but not yet for loops and whole programs, so **no program is proved not to stop**. A program that builds long lists can also reach the capacity without any overflow. Both stops are
 -2; the theorem treats them alike, and the user cannot tell them apart (`cases/Full.lean`).
 
 **On a concrete target:** the RISC-V instance needs the Sail model, which this package does not have. `RightOrStopsRV.lean.proposal` is ready for a package that has both; its
@@ -90,6 +90,6 @@ Refused at compile time, with a clear error: a constant that does not fit; `^` w
 
 ## Next
 
-1. Owner: the wording of `RightOrStops`, and whether this limit is acceptable for a first release.
+1. Owner: the wording of `RightOrStops`. (Decided: the 64-bit limit is fine for now and must be lifted later.)
 2. Merge the tool into ProofGen, and build the RISC-V instance.
-3. The missing direction (no overflow and lists below the capacity: no stop). Cheaper loops: no hidden counter where the recursion already counts a `Nat` down.
+3. Finish the missing direction (no overflow and lists below the capacity: no stop): the inductions over the loop counter and the list of defs, then the hand-made program. Cheaper loops: no hidden counter where the recursion already counts a `Nat` down.
