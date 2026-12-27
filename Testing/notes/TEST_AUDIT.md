@@ -79,7 +79,7 @@ the set only looks for wrong accepts. `fuzz_native.py` runs all its 4 families i
 
 ## 6. Must-reject tests that passed for the wrong reason (step `stages`)
 A test that only looks for "no code" also passes when another check refuses the program first. `stage/stages.py` (2 min in the gate) finds out which stage of nano refuses each fixed must-reject text, and compares it with
-`stage/stages.txt`. 3,711 different texts are refused, 35 of them safety tests (ownership, capacity, `strictgaps/g*` and `al*`); for these the stage is also written by hand (`SAFETY`). All the checks of the parsed program are
+`stage/stages.txt`. 3,758 different texts are refused, 35 of them safety tests (ownership, capacity, `strictgaps/g*` and `al*`); for these the stage is also written by hand (`SAFETY`). All the checks of the parsed program are
 asked, not only the first: a program refused by two of them (`number+owner`) fails the step. The capacities are asked from the compiler itself, the reference front end has none.
 
 How the masked ones were found: Lean's error against nano's stage for each text, and the stage after a type was written on every `let`. 53 were masked:

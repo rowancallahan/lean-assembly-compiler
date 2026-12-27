@@ -38,7 +38,7 @@ as05 rej acc
 as06 acc acc
 as07 rej acc
 as08 rej rej
-as09 acc acc
+as09 rej acc
 as10 rej acc
 as11 acc acc
 as12 acc acc
