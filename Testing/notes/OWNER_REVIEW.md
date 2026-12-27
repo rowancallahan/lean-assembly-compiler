@@ -25,8 +25,9 @@ What stands behind these rules today: tests only. The `terms` step compares nano
 functions (0 different), and fuzzing compares outputs. Programs of a shape nobody generated are not covered.
 
 ## 2. Known gaps
-The fuzzers, the probes and the `terms` step know of no program that nano accepts and Lean rejects. The 12 old cases about
-plain numbers are now tests that must be rejected (`Testing/nano/v2self/fuzz/feat_hand/strict_fixed.txt`).
+One known program shape that nano accepts and Lean rejects (found 2026-12-27; also on green b05e1272):
+`let (k1, k2) := (match a with | 0 => (0, 0) | _ => (1, 1)); k1`. Lean makes `k1` a `Nat`, nano a `UInt64`. No wrong value
+is known from it. Fix: branch `keep_round1_numfix`. The 12 older cases about plain numbers are now tests that must be rejected (`Testing/nano/v2self/fuzz/feat_hand/strict_fixed.txt`).
 The other direction: nano rejects some valid programs that mix plain numbers with shifts or matches
 (`Testing/notes/STRICT_GAPS.md`).
 
