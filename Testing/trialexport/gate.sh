@@ -23,6 +23,7 @@ step "oracle: structure pairs, examples, kernels, damaged pairs" python3 oracle_
 step "fuzz" python3 pgfuzz.py "$W/f" 7 $FZ "$J"
 step "fuzz Nat" python3 ../nattrial/natfuzz.py 1000 $NF "$J"
 step "fuzz Int" python3 ../nattrial/intfuzz.py 2000 $NF "$J"
-if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token changed" python3 sab.py "$W/s" 60; fi
+if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token changed" python3 sab.py "$W/s" 60
+  step "Nat / Int helpers damaged" bash ../nattrial/sab.sh; step "Nat / Int operations on edge values" python3 ../nattrial/ops.py "$J"; fi
 unset PGLIB; step "one command, three targets" ./nanoc.sh nat/Gap.lean "$W/c"
 echo "gate $M: all steps ok, $((SECONDS - T0)) s"

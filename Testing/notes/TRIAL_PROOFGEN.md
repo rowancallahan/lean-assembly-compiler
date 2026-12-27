@@ -1,6 +1,6 @@
 # TRIAL_PROOFGEN: checking a Lean program and nano's reading of it
 
-Branch `keep_round1_trialexport`, on green b05e1272, 2026-12-27, Lean 4.35.0-rc3. Files: `Testing/trialexport/`, and `Testing/nattrial/` for `Nat` and `Int`.
+Branch `keep_round1_trialexport`, on wave1 a2e0c40e, 2026-12-27, Lean 4.35.0-rc3. Files: `Testing/trialexport/`, and `Testing/nattrial/` for `Nat` and `Int`.
 Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here unless marked E (estimate).
 
 **Role (owner's decision, 2026-12-27): nano stays usable without Lean.** So structures come into nano's own front end (session STRUCT-NATIVE). This tool is
@@ -83,15 +83,16 @@ Programs without them keep the statement above and today's proofs; every test se
 
 ## Results
 
-Full gate on this version, 71 minutes on 4 cores. "Proved" includes: B2 makes code, and the code gives Lean's output on every input tried.
+Full gate on this version (84a64a99), 81 minutes beside another run (66 minutes on the version before). "Proved" includes: B2 makes code, and the code gives Lean's output on every input tried.
 
 | set | proved | other |
 |---|--:|---|
 | structures, enums, `Option`, `do` | 46 of 47 | 1 (a `Buf` read from a structure twice): proved, but B2's ownership check refuses the text |
 | examples, kernels, `narrow/` | 9 of 9, 34 of 34 | text check in the kernel |
 | probe set | 400 of 400 | text check by compiled code |
-| random programs | 1,436 of 1,500 | 59 are not valid Lean, 3 have no code (250 words), 2 refused by the tool |
+| random programs | 1,436 of 1,500 | 59 are not valid Lean, 3 have no code (250 words), 2 refused with a clear message (Lean uses `UInt64 % Nat` there, nano has no such operator) |
 | random programs with `Nat` | 239 of 250 | 9 refused (constants of 2^64 or more), 2 skipped by the test |
+| random programs with `Int` | 242 of 250 | 8 refused (constants) |
 | ordinary Lean forms | 49 of 61 | 12 not supported, listed in `pgforms.py` |
 | one token of the Lean side changed | 1 of 60 | proved, so the change has no effect (`a + 2^63` became `a - 2^63`, the same word); 59 get no theorem |
 
