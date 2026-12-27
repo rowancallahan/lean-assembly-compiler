@@ -256,7 +256,7 @@ def u11 (x : Buf) : UInt64 × Buf :=
      else (0, bnew))
   else (0, bnew)
 
-/-- **the number rule**: the AST back if `NumLoc.numOkP`, else empty -/
+/-- **the number rule**: the AST back if `NumSpec.numOkP`, else empty -/
 def u10 (x : Buf) : Buf :=
   let (ok, b) := u11 x;
   if ok == 1 then x else bnew

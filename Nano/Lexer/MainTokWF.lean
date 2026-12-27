@@ -13,19 +13,25 @@ def dsTag (k : Nat) : Bool := okTag k || (decide (82 ≤ k) && decide (k ≤ 88)
 theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ ((82 ≤ k) ∧ (k ≤ 88)) := by
   unfold dsTag okTag at h; simp at h; omega
 
-/-- `ParSpec.TokL` with these words, and characters that are bytes -/
-inductive TokG : List UInt64 → List Tok → Prop
-  | nil : TokG [] []
-  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → TokG r toks →
-      TokG (t :: r) (.k t.toNat :: toks)
-  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokG r toks →
-      TokG (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
-  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : nm ≠ [] → (∀ b ∈ nm, b.toNat < 256) → TokG r toks →
-      TokG (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
-def TokGW (ts : List UInt64) : Prop := ∃ toks, TokG ts toks
+/-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/
+abbrev NmB (nm : List UInt64) : Prop := (∀ c ∈ nm, c.toNat < 256) ∧ nm ∉ preW.map (·.map UInt8.toUInt64)
+/-- a name with a dot is no prelude word -/
+theorem nmB_dot {nm : List UInt64} (h : ∀ c ∈ nm, c.toNat < 256) (hd : 46 ∈ nm) : NmB nm :=
+  ⟨h, fun hp => absurd hd ((by decide : ∀ p ∈ preW.map (·.map UInt8.toUInt64), (46 : UInt64) ∉ p) _ hp)⟩
+
+/-- `ParSpec.TokL` with these words -/
+inductive TokT : List UInt64 → List Tok → Prop
+  | nil : TokT [] []
+  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → TokT r toks →
+      TokT (t :: r) (.k t.toNat :: toks)
+  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokT r toks →
+      TokT (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
+  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : nm ≠ [] → NmB nm → TokT r toks →
+      TokT (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
+def TokTW (ts : List UInt64) : Prop := ∃ toks, TokT ts toks
 
 /-- **every word is a byte** -/
-theorem tokG_byte {ts : List UInt64} {toks : List Tok} (h : TokG ts toks) : ∀ w ∈ ts, w.toNat < 256 := by
+theorem tokT_byte {ts : List UInt64} {toks : List Tok} (h : TokT ts toks) : ∀ w ∈ ts, w.toNat < 256 := by
   induction h with
   | nil => simp
   | kw t _ _ hk _ ih =>
@@ -39,6 +45,7 @@ theorem tokG_byte {ts : List UInt64} {toks : List Tok} (h : TokG ts toks) : ∀ 
     · exact hb w hw
     · exact ih w hw
   | id nm _ hb _ ih =>
+    replace hb := hb.1
     intro w hw; simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_flatMap, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | ⟨c, hc, rfl | rfl⟩ | rfl | hw
     · decide
@@ -75,7 +82,7 @@ inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
   | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → dsTag t.toNat = true → TokLM r → TokLM (t :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLM r → TokLM (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → (∀ b ∈ nm, b.toNat < 256) → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
   | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLM r → TokLM (t :: r)
@@ -167,9 +174,16 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
         rcases c' with c' | ⟨l, u⟩
         · exact .kw k a b c' ht
         · exact .fn k l u ht
-      · have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
-        have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne (fun b hb => by
-          obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb; have := a.toNat_lt; simp; omega) ht
+      · rename_i hk
+        have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
+        have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ⟨fun b hb => by
+          obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb; have := a.toNat_lt; simp; omega, fun hq => by
+          obtain ⟨p, h1, h2⟩ := List.mem_map.1 hq
+          have h3 : p = (c :: rr).takeWhile LexSpec.isW := by
+            refine List.map_inj_right (f := UInt8.toUInt64) (fun a b h => ?_) |>.1 h2
+            apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat h; simpa using this
+          rw [← h3] at hk
+          exact (by decide : ∀ p ∈ ParSpec.preW, LexSpec.kwTable.lookup p ≠ none) p h1 hk⟩ ht
         simpa [List.flatMap_map, List.append_assoc] using this
     · cases h
 
@@ -227,14 +241,14 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
       List.length_append, List.length_map, h8, show 8 ≤ 8 + r.length by omega, e1] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by omega) h
     exact ⟨_, .num bs h8 hb h'⟩
-  | @id r nm hne _ _ ih =>
+  | @id r nm hne hb _ ih =>
     intro f acc res hf h
     simp only [List.length_cons, List.length_append, flat2_len'] at hf
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
     simp only [List.map_cons, List.map_append, List.cons_append, detokA, show ((14 : UInt64).toNat = 14) from rfl,
       show ((0 : UInt64).toNat = 0) from rfl, ite_true, show ¬ (14 = 5) by decide, ite_false, idn_flat, Option.bind_some] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by omega) h
-    exact ⟨_, .id nm hne h'⟩
+    exact ⟨_, .id nm ⟨hne, hb⟩ h'⟩
   | @sc r o n _ _ =>
     intro f acc res hf h
     obtain ⟨k, r', he, h5, h14, hok⟩ := sc_head o n r

@@ -6,7 +6,7 @@ namespace DsSpec
 open C ParSpec NanoMain
 
 /-- the stages before the def-name check: whole tokens, the words 82 to 88 still among them, every character a byte -/
-theorem dsN_tokG {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : TokGW c0 ∧ c0.length < 2 ^ 24 := by
+theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : TokTW c0 ∧ c0.length < 2 ^ 24 := by
   unfold dsN at h
   obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
   unfold dsF at hm0
@@ -29,14 +29,20 @@ theorem dsN_tokG {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
 theorem keep_eq {a b : List UInt64} (h : NameSpec.keep a = some b) : b = a := by
   unfold NameSpec.keep at h; split at h <;> cases h; rfl
 
-/-- **the desugared words are well formed** -/
-theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+/-- **the desugared words are well formed**, and every def has a proper name (`TypSound.DefNm`: bytes, no dot, no prelude word, no root name of Lean) -/
+theorem ds_tokDefs {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') : (∃ t, TokL ts' t ∧ TypSound.DefsOk t) ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨a', hA, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.1 h
-  obtain ⟨g, l⟩ := dsA_tokWF (dsN_tokG ht ha) hA
+  obtain ⟨⟨t, g⟩, l⟩ := dsA_tokWF (dsN_tokT ht ha) hA
   cases keep_eq hb
-  exact TypSound.tyDs_tokWF g l h
+  have hk : NameSpec.namesOk a' = true := by
+    unfold NameSpec.keep at hb; split at hb
+    · assumption
+    · cases hb
+  exact TypSound.tyDs_tokWF ⟨t, g, TypSound.roots_of g _ hk⟩ l h
+theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLM ts) (h : ds ts = some ts') : TokWF ts' ∧ ts'.length < 2 ^ 24 := by
+  obtain ⟨⟨t, g, -⟩, l⟩ := ds_tokDefs ht h; exact ⟨⟨t, g⟩, l⟩
 
 /-- **the desugar stage meets its specification**: if `C.t10` accepts the lexer's words, its output is their desugaring `ds` -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
@@ -47,7 +53,7 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t
     have hA : t137 (t92 t) ≠ [] := fun e => h (by rw [e]; exact z)
     obtain ⟨hm, hl92⟩ := t92_sound t ht (fun e => hA (by rw [e]; decide))
     obtain ⟨ha, hl⟩ := t137_sound (t92 t) hl92 hA
-    have hb := tokG_byte (dsA_tokWF (dsN_tokG hT hm) ha).1.choose_spec
+    have hb := tokT_byte (dsA_tokWF (dsN_tokT hT hm) ha).1.choose_spec
     unfold ds; rw [hm, Option.bind_some, ha, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj), Option.bind_some]
     exact (TypSound.t255_ok hl hb).resolve_left h

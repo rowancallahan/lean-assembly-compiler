@@ -95,7 +95,7 @@ theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 
   have hue := u10_ne _ hu0
   have hy : C.y16 (C.t10 (C.s10 x)) ≠ [] := by rw [← hue]; exact hu0
   by_cases h0 : C.t10 (C.s10 x) = []
-  · obtain ⟨p, hp, -⟩ := parStage _ ⟨[], by rw [h0]; exact ParSpec.TokL.nil⟩ (by simp [h0]) hy
+  · obtain ⟨p, hp, -⟩ := parStage _ ⟨[], by rw [h0]; exact ParSpec.TokG.nil⟩ (by simp [h0]) hy
     rw [h0] at hp; simp [ParsesProgram, refParse_nil] at hp
   · have hs0 : C.s10 x ≠ [] := fun e => h0 (by rw [e]; exact t10_nil)
     have hL := LexSpec.s10_sound x (by omega) _ rfl hs0

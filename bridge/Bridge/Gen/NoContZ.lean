@@ -68,9 +68,9 @@ theorem pAll (f : Nat) :
     | (intros; simp [ncN, ncNL]; done)
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   case E.ite =>
     intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
