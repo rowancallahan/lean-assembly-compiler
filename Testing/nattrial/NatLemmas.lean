@@ -62,6 +62,9 @@ theorem rightOrStops {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, P
     · exact absurd hs (sem_not_stuck hp κC input)
   · cases sem_eq he hev hin hp hs; exact .inr (.inr (hok _ hs))
 
+theorem both {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
+    (he : emitXs src = .ok o) : (Trial.CodeComputes src f) ∧ (RightOrStops src f) := ⟨codeComputes hev he, rightOrStops hev he⟩
+
 /-! ## `Nat` as a word -/
 /-- `n` as a value: the word `n`, or, when it does not fit, a value that no word is equal to -/
 def eN (n : Nat) : V := if n < 2 ^ 64 then .w (UInt64.ofNat n) else .l []
@@ -156,10 +159,10 @@ theorem toU {e : X} {n : Nat} (hw : IsW P env e) (h : PEv P env e (eN n)) : PEv 
   obtain ⟨w, rfl⟩ := hw hP r hr
   rw [← w_eN (h hP _ hr), UInt64.ofNat_toNat]
 /-- `n.toUInt64` in general: `n + 0`, which has a value only for a word -/
-theorem toU0 {ls t1 t2 t3 i ls' j} {e : X} {n : Nat} (h : PEv P env e (eN n)) :
-    PEv P env (apps (.c "HAdd.hAdd" ls) [t1, t2, t3, i, e, apps (.c "OfNat.ofNat" ls') [.c "UInt64" [], .nat 0, j]]) (.w (UInt64.ofNat n)) :=
-  .bin' (by decide) fun hP x y z ha hb hz => by
-    cases PEv.litU hP _ hb; cases hz
+theorem toU0 {ls t1 t2 t3 i} {e z : X} {n : Nat} (h : PEv P env e (eN n)) (hz : PEv P env z (.w 0)) :
+    PEv P env (apps (.c "HAdd.hAdd" ls) [t1, t2, t3, i, e, z]) (.w (UInt64.ofNat n)) :=
+  .bin' (by decide) fun hP x y w ha hb hw => by
+    cases hz hP _ hb; cases hw
     rw [← w_eN (h hP _ ha), UInt64.ofNat_toNat]; simp
 
 /-! ## the overflow stop and the checked operations: Helpers.nano, as nano's front end reads it -/
@@ -258,18 +261,67 @@ theorem nsub (hl : P.lookup "nano_nsub" = some Lib.X_nano_nsub) {as : List X} {x
   · exact ite_no fun _ => lt_l1 (l := []) (.bv rfl)
 
 /-- the predecessor of a number that is not 0 -/
-theorem pred {ls t1 t2 t3 i a ls' j} {k : Nat} (ha : PEv P env a (eN (k + 1))) :
-    PEv P env (apps (.c "HSub.hSub" ls) [t1, t2, t3, i, a, apps (.c "OfNat.ofNat" ls') [.c "UInt64" [], .nat 1, j]]) (eN k) := by
+theorem pred' {ls t1 t2 t3 i a o} {k : Nat} (ha : PEv P env a (eN (k + 1))) (ho : PEv P env o (.w 1)) :
+    PEv P env (apps (.c "HSub.hSub" ls) [t1, t2, t3, i, a, o]) (eN k) := by
   rcases eN_cases (k + 1) with ⟨u, hu, h⟩ | h <;> rw [h] at ha
-  · refine conv (.bin rfl ha .litU) (eN_w ?_)
-    have : (UInt64.ofNat 1) ≤ u := by rw [UInt64.le_iff_toNat_le, hu]; simp
+  · refine conv (.bin rfl ha ho) (eN_w ?_)
+    have : (1 : UInt64) ≤ u := by rw [UInt64.le_iff_toNat_le, hu]; simp
     rw [UInt64.toNat_sub_of_le _ _ this, hu]; rfl
   · exact bin_l1 (by decide) ha
+
+theorem pred {ls t1 t2 t3 i a ls' j} {k : Nat} (ha : PEv P env a (eN (k + 1))) :
+    PEv P env (apps (.c "HSub.hSub" ls) [t1, t2, t3, i, a, apps (.c "OfNat.ofNat" ls') [.c "UInt64" [], .nat 1, j]]) (eN k) := pred' ha .litU
 
 /-- `len x` is `x.length`: the input is shorter than 2^64 -/
 theorem lenN {a} {x : List UInt8} (ha : PEv P env a (.l x)) : PEv P env (apps (.c "len" []) [a]) (eN x.length) :=
   .prim' (by decide) fun hP vs z hs hz hc => by
     cases PEvL.cons ha .nil hP _ hs; cases hz
     exact eN_w (UInt64.toNat_ofNat_of_lt' (hc.len_lt rfl))
+
+/-! ## what the tool's proofs are made of (names and argument order as in ProofLemmas) -/
+theorem ev_if {α : Type} (f : α → V) {c : Prop} [d : Decidable c] {a b : α} {q : Bool} {l : List Nat} {T C D t e : X}
+    (hb : PEvB P env C q) (hq : q = true ↔ c) (h1 : PEv P env t (f a)) (h2 : PEv P env e (f b)) :
+    PEv P env (.app (.app (.app (.app (.app (.c "ite" l) T) C) D) t) e) (f (@ite α c d a b)) :=
+  iteW hb (fun h => by rw [ite_eq_left (hq.1 h)]; exact h1)
+    fun h => by rw [ite_eq_right (fun hc => by rw [hq.2 hc] at h; cases h)]; exact h2
+/-- the test is the negation of `c`: the arms are swapped -/
+theorem ev_ifn {α : Type} (f : α → V) {c : Prop} [d : Decidable c] {a b : α} {q : Bool} {l : List Nat} {T C D t e : X}
+    (hb : PEvB P env C q) (hq : q = true ↔ ¬ c) (h1 : PEv P env t (f b)) (h2 : PEv P env e (f a)) :
+    PEv P env (.app (.app (.app (.app (.app (.c "ite" l) T) C) D) t) e) (f (@ite α c d a b)) :=
+  iteW hb (fun h => by rw [ite_eq_right (hq.1 h)]; exact h1)
+    fun h => by rw [ite_eq_left (Classical.not_not.1 fun hc => by rw [hq.2 hc] at h; cases h)]; exact h2
+/-- `match` on a literal, as Lean compiles it -/
+theorem ev_lit {A α : Type} (f : α → V) {s k : A} [d : Decidable (s = k)] {a b : α} {q : Bool} {l : List Nat} {T C D t e : X}
+    (hb : PEvB P env C q) (hq : q = true ↔ s = k) (h1 : PEv P env t (f a)) (h2 : PEv P env e (f b)) :
+    PEv P env (.app (.app (.app (.app (.app (.c "ite" l) T) C) D) t) e)
+      (f (@dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b))) := by
+  have : @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = if s = k then a else b := by
+    by_cases h : s = k
+    · subst h; simp
+    · simp [h]
+  rw [this]; exact ev_if f hb hq h1 h2
+
+def z0 : X := apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat 0, .app (.c "UInt64.instOfNat" []) (.nat 0)]
+/-- `match n with | 0 => .. | k + 1 => ..` on a number `n` (variable `i`): a test for 0, and `k` = `n - 1` -/
+theorem ev_natCase {α : Type} (f : α → V) (F : Nat → α) {n i : Nat} {D t x s : X} {T o : X} (hi : env[i]? = some (eN n)) (ho : PEv P env o (.w 1))
+    (h1 : PEv P env x (f (F 0))) (h2 : ∀ k, PEv P (eN k :: env) s (f (F (k + 1)))) :
+    PEv P env (apps (.c "ite" [1]) [T, apps (.c "Eq" [1]) [.c "Bool" [], apps (.c "BEq.beq" [0]) [U, beqInstU, .bv i, z0], .c "Bool.true" []], D, x,
+      .lt true t (binX 2 (.bv i) o) s]) (f (F n)) := by
+  refine iteW (eqN (x := n) (y := 0) (.bv hi) (litN (by decide))) (fun hq => ?_) fun hq => ?_
+  · cases eq_of_beq hq; exact h1
+  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by have := ne_of_beq_false hq; omega⟩
+    exact .lt (pred' (.bv hi) ho) (h2 k)
+
+/-- the arm of a loop's counter at 0: the stop -/
+theorem stopArm (H : HasLib P) {nd t b r} : PEv P env (.lt nd t (apps (.c "nano_trap" []) [z0]) b) r :=
+  NoEv.any (NoEv.lt (noEv fun _ => trap H.push H.trap (.cons (v := .w 0) .litU .nil)))
+
+theorem toU_op {n : String} {ls t1 t2 t3 i a b} {k : Nat} (hn : binNames.contains n = true) (h : PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (eN k)) :
+    PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (.w (UInt64.ofNat k)) := toU (isW_bin (by simpa using hn)) h
+theorem toU_add0 {e z : X} {n : Nat} (h : PEv P env e (eN n)) (hz : PEv P env z (.w 0)) : PEv P env (binX 1 e z) (.w (UInt64.ofNat n)) := toU0 h hz
+
+theorem ofNat8 (n : Nat) : UInt8.ofNat n = (UInt64.ofNat n).toUInt8 := by apply UInt8.toNat_inj.1; simp
+theorem ofNat16 (n : Nat) : UInt16.ofNat n = (UInt64.ofNat n).toUInt16 := by apply UInt16.toNat_inj.1; simp
+theorem ofNat32 (n : Nat) : UInt32.ofNat n = (UInt64.ofNat n).toUInt32 := by apply UInt32.toNat_inj.1; simp
 
 end NatTrial
