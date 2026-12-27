@@ -40,6 +40,9 @@ EXTRA_REJ = [  # the desugaring's words in a match (pattern names, a hole as a v
     ('result type `_`', 'def g ( a b c : UInt64 ) : _ := _\n', "g ( rd x 0 ) ( rd x 1 ) 2"),
 ]
 ACC = ["this", "true", "false", "fun_prop", "fun1", "doit", "inx", "only", "at1", "with_", "match1", "x_"]
+# def names the def-name check (NameSpec, keep_round1_strictgaps) rejects: `export` aliases of Lean's root.  At root
+# `def true : UInt64 := 3` with `let k := true ; k` is rejected by Lean (ambiguous); this probe runs Lean in a namespace
+ALIAS = ["true", "false"]
 EXTRA_ACC = [  # the desugaring's words where Lean reads them: unchanged
     ("match with a `_` arm", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | _ => a + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     # `_` as a binder (DsSpec.holes)
@@ -95,7 +98,7 @@ for name, text, call in EXTRA_REJ:
 for w in ACC:
     for pos, text, call in POS:
         t = text.replace("W", w) + M(call.replace("W", w))
-        P.append((f"accept {pos} {w}", False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
+        P.append((f"accept {pos} {w}", None if pos == "def" and w in ALIAS else False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
 for name, text, call in EXTRA_ACC:
     t = text + M(call)
     P.append((f"accept {name}", False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
@@ -109,6 +112,7 @@ for i, ((name, rej, _, nsrc), lout) in enumerate(zip(P, louts)):
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
     elif rej and L == "ok": flag = "  (narrow: Lean accepts)"; narrow += 1
+    elif rej is None and N == "REJ": flag = "  (narrow: def-name check, an alias of Lean's root)"; narrow += 1
     elif not rej and N == "REJ": flag = "  <== must stay a name"; fails += 1
     elif not rej:
         lv = re.findall(r"\[[0-9, ]*\]", lout)

@@ -1,6 +1,6 @@
 /- Nano/Parser/NumSound: **the numeral check is sound**: `C.u10` (Nano/Parser/NumC.lean) accepts a serialized program
 only if `NumSpec.numOkP` holds, and then returns its input. -/
-import Nano.Parser.NumPDef
+import Nano.Parser.NumPNil
 namespace NumP
 open C ParSpec OwnP
 open Templates (NB NBL)
@@ -101,9 +101,11 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     have hcl := drop_len hx1 (by simp [DefA.ser])
     have hlt : u i < bsize x := by rw [bsize_u, u_lt' (by omega) (by omega)]; simp [DefA.ser] at hcl; omega
     rw [u61, ite_eq_left hlt] at h
-    obtain ⟨-, -, hns, -, -, hnbd⟩ := hdb df (by simp)
+    obtain ⟨-, hnpw, hns, -, -, hnbd⟩ := hdb df (by simp)
     have hx3 : bget x (u i + 3) = u df.nslots := by
       rw [u3, u_add, rd hx1 (k := 3) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
+    have hx2' : bget x (u i + 2) = u df.npw := by
+      rw [show (2 : UInt64) = u 2 from rfl, u_add, rd hx1 (k := 2) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
     have hx6 : x.drop (i + 6) = df.body.ser ++ ([21] ++ q.flatMap DefA.ser) := by
       have h0 : x.drop i = [20, u df.id, u df.npw, u df.nslots, u df.kind, u df.nres] ++
           (df.body.ser ++ ([21] ++ q.flatMap DefA.ser)) := by rw [hx1]; simp [DefA.ser, toU]
@@ -133,6 +135,7 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     have hB' : BI b t g s y w1 f1 := ⟨hB.lb, hB.lt, hB.lg, hB.ls, ⟨hB.sc.1, hm1, hf1⟩⟩
     have hd := def_ok hK (hdb df (by simp)) hx1 hi hB' hgA
     rw [hx3, e6] at hd hR
+    rw [hx2'] at hR
     generalize u48 x d (u (i + 6)) (u df.nslots) b t g s y w1 f1 = W at hR hd
     obtain ⟨e, g1, b1, t1, s1, y5, ok, f2, h2⟩ := W
     iota_only at hR
@@ -141,20 +144,46 @@ theorem u61_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) : ∀ (n : Nat
     subst ei eb1 et1 eg1 es1 ey3 ey4 ey5
     by_cases hok : ok = 1
     · subst hok
-      obtain ⟨he, hnum, A', hg1, hB1⟩ := hd rfl
-      simp only at he hg1 hB1
+      obtain ⟨he, hnum, X, hXp, hg1, hB1, hmk⟩ := hd rfl
+      simp only at he hg1 hB1 hmk
       subst he
       rw [ite_eq_left (keq (show ((1 : UInt64) == 1) = true from rfl))] at hk'
       by_cases h21 : (bget x (u (i + 6 + df.body.ser.length)) == 21) = true
       · have e1 : u (i + 6 + df.body.ser.length) + 1 = u (i + df.ser.length) := by
           rw [u1, u_add, ser_def_len]; congr 1; omega
         rw [e1] at h
-        have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 A' hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h
+        rw [ite_eq_left h21] at hk'
+        by_cases h96 : (u96 16777216 x (u (i + 6)) 1 == 1) = true
+        rotate_left
+        · rw [ite_eq_right h96] at hk'; exact absurd hk' (by decide)
+        rw [ite_eq_left h96] at hk'
+        have hnil : NumSpec.nilOk (2 ^ 24) df.body = true :=
+          u96_body (np := df.npw) hxl hx6 hnbd hbody (by omega) (by simpa using h96)
+        have hev : ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (fun g => g.vs.isEmpty || !(g.d == 1 || g.vs.any
+              (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []).contains)) ||
+            !NumSpec.evt df.npw (2 ^ 24) df.body) = true := by
+          by_cases h90 : (u90 16777216 f2 g1 (bsize g) == 1) = true
+          · have hgl : g1.length < 2 ^ 62 := by have := hB1.lg; omega
+            have hv := u90_ok f2 hgl 16777216 A X hg1 (by rw [hgA, bsize_u] at h90; simpa using h90)
+            rw [Bool.or_eq_true]; left
+            rw [List.all_eq_true]
+            intro G hG
+            have hGX := hXp.mem_iff.2 hG
+            rcases hv G hGX with h | h
+            · rw [h]; rfl
+            · rw [hmk G hGX] at h
+              rw [h]; simp
+          · rw [ite_eq_right h90] at hk'
+            by_cases h92 : (u92 x (u (i + 6)) (u df.npw) == 0) = true
+            · have := u92_ok (np := df.npw) hnpw hxl hx6 hnbd hbody (by omega) (by simpa using h92)
+              rw [this]; simp
+            · rw [ite_eq_right h92] at hk'; exact absurd hk' (by decide)
+        have ih := u61_ok hK n q _ b1 t1 g1 s1 f2 h2 y5 (A ++ X) hx2 (fun d hd => hdb d (by simp [hd])) (by omega) hB1 hg1 h
         intro df' hdf'
         simp at hdf'; rcases hdf' with rfl | hdf'
         · rw [numOkD_eq]; rw [numC] at hnum
           simp only [Bool.and_eq_true] at hnum ⊢
-          exact ⟨⟨hnum.1, hL⟩, hnum.2⟩
+          exact ⟨⟨⟨⟨hnum.1, hL⟩, hev⟩, hnil⟩, hnum.2⟩
         · exact ih df' hdf'
       · rw [ite_eq_right h21] at hk'; exact absurd hk' (by decide)
     · rw [ite_eq_right (by simpa using hok)] at hk'; exact absurd hk' (by decide)

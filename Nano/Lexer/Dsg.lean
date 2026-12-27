@@ -35,6 +35,7 @@ and its `=>` (`p` = 1) the `j`-th `_` becomes the identifier of `j + 2` dollar s
 after its name, from `|` to `=>`) it becomes the identifier `#` (not a Lean name; as long as `_`, so it is written in
 place), anywhere else the text is rejected. -/
 import Nano.Main.Chain
+import Nano.Lexer.NameC
 set_option linter.unusedVariables false
 namespace C
 
@@ -749,6 +750,11 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t10 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
+def t10 (t : Buf) : Buf :=
+  let o := t92 t;
+  if j10 o == 1 then o else bnew
 
 end C

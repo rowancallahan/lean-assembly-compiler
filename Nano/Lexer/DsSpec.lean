@@ -29,6 +29,7 @@ import Nano.Main.Prelude
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
+import Nano.Lexer.NameSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -589,7 +590,10 @@ def holes : Nat → List UInt64 → Nat → Option (List UInt64)
 def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
 
 /-- **the desugaring**: stages 1-6 (`dsF`), then the `_` binders (`holes`) -/
-def ds (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
+def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
+
+/-- **the desugaring**: `dsN`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
+def ds (ts : List UInt64) : Option (List UInt64) := (dsN ts).bind NameSpec.keep
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

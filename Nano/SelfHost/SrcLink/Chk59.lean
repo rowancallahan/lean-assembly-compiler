@@ -5,21 +5,17 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex396 : lexAll (x396.length + 1) x396 = some w396 := by decide +kernel
-theorem tok396 : tokens w396 = some S396 := by decide +kernel
-theorem nl396 : x396.getLast? = some 10 := by decide +kernel
-theorem chk396 : chkDef (pDef F D396 T396) di396 d396 T397 = true := by decide +kernel
-theorem lex397 : lexAll (x397.length + 1) x397 = some w397 := by decide +kernel
-theorem tok397 : tokens w397 = some S397 := by decide +kernel
-theorem nl397 : x397.getLast? = some 10 := by decide +kernel
-theorem chk397 : chkDef (pDef F D397 T397) di397 d397 T398 = true := by decide +kernel
-theorem lex398 : lexAll (x398.length + 1) x398 = some w398 := by decide +kernel
-theorem tok398 : tokens w398 = some S398 := by decide +kernel
-theorem nl398 : x398.getLast? = some 10 := by decide +kernel
-theorem chk398 : chkDef (pDef F D398 T398) di398 d398 T399 = true := by decide +kernel
-theorem lex399 : lexAll (x399.length + 1) x399 = some w399 := by decide +kernel
-theorem tok399 : tokens w399 = some S399 := by decide +kernel
-theorem nl399 : x399.getLast? = some 10 := by decide +kernel
-theorem chk399 : chkDef (pDef F D399 T399) di399 d399 T400 = true := by decide +kernel
+theorem lex401 : lexAll (x401.length + 1) x401 = some w401 := by decide +kernel
+theorem tok401 : tokens w401 = some S401 := by decide +kernel
+theorem nl401 : x401.getLast? = some 10 := by decide +kernel
+theorem chk401 : chkDef (pDef F D401 T401) di401 d401 T402 = true := by decide +kernel
+theorem lex402 : lexAll (x402.length + 1) x402 = some w402 := by decide +kernel
+theorem tok402 : tokens w402 = some S402 := by decide +kernel
+theorem nl402 : x402.getLast? = some 10 := by decide +kernel
+theorem chk402 : chkDef (pDef F D402 T402) di402 d402 T403 = true := by decide +kernel
+theorem lex403 : lexAll (x403.length + 1) x403 = some w403 := by decide +kernel
+theorem tok403 : tokens w403 = some S403 := by decide +kernel
+theorem nl403 : x403.getLast? = some 10 := by decide +kernel
+theorem chk403 : chkDef (pDef F D403 T403) di403 d403 T404 = true := by decide +kernel
 
 end SrcGen

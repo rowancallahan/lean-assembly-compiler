@@ -1,0 +1,2 @@
+def t (a : UInt64) : UInt64 × UInt64 := (a, a + 1)
+def m (x : List UInt8) : List UInt8 := let v0 := 1 ; let o := put [ ] (let (a, b) := t 4 ; a) ; put o v0

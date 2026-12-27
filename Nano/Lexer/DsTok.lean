@@ -1053,7 +1053,9 @@ theorem holes_tok : ∀ (f : Nat) (ts : List UInt64) (p : Nat) (o : List UInt64)
 /-- **the desugared words are well formed** -/
 theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
     TokWF ts' ∧ ts'.length < 2 ^ 24 := by
-  unfold ds at h
+  obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show (dsN ts).bind NameSpec.keep = some ts' from h)
+  unfold NameSpec.keep at hk; split at hk <;> cases hk
+  unfold dsN at h
   obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
   unfold dsF at hm0
   obtain ⟨m', hm', h1⟩ := Option.bind_eq_some_iff.1 hm0
@@ -1130,9 +1132,9 @@ theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
 
 /-- a token buffer without the names `match`, `with`, without `let x := []`, with only plain conditions, with no step
 clause first and without `_` desugars to itself (it has no pipeline tokens: `noPipe_tokL`) -/
-theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
+theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
-    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) : ds ts = some ts := by
+    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) : dsN ts = some ts := by
   have h0 : dsM ts = some ts := by
     unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
     unfold PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
@@ -1142,6 +1144,14 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noM
     unfold dsF; rw [h0, Option.bind_some]
     unfold dsS; rw [ite_eq_left hs, Option.bind_some]
     unfold dsW; rw [ite_eq_left hw]
-  unfold ds; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
+  unfold dsN; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
+
+/-- the same, and no def named like a root name: `ds` is the identity -/
+theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
+    (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
+    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
+    (hk : NameSpec.namesOk ts = true) : ds ts = some ts := by
+  unfold ds; rw [dsN_id ht hm hl hn hc hs hw, Option.bind_some]
+  unfold NameSpec.keep; rw [ite_eq_left hk]
 
 end DsSpec

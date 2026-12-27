@@ -17,6 +17,10 @@ def numC (ks ws : List Nat) (df : DefA) : Bool :=
 
 theorem numOkD_eq (ks ws : List Nat) (df : DefA) : NumSpec.numOkD ks ws df =
     ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).2 && NumSpec.lateOk (2 ^ 24) df.body &&
+      ((NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all (fun g => g.vs.isEmpty || !(g.d == 1 || g.vs.any
+          (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []).contains)) ||
+        !NumSpec.evt df.npw (2 ^ 24) df.body) &&
+      NumSpec.nilOk (2 ^ 24) df.body &&
       (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1.all
         (gspec (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) [])
           (NumSpec.marked 2 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []))) := by
@@ -31,14 +35,19 @@ theorem def_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) {df : DefA} (h
     (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.2.1 = 1 →
       (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).1 = u (i + 6 + df.body.ser.length) ∧
       numC ks ws df = true ∧
-      ∃ A', (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.1 = encG A' ∧
+      ∃ X, X.Perm (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 ∧
+        (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.1 = encG (A ++ X) ∧
         BI (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.1
           (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.1
           (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.1
           (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.1
           (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.2.2.1
           (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.2.2.2
-          (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.1 := by
+          (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.1 ∧
+        ∀ G ∈ X, ((u G.d == 1) || (G.vs.map u).any fun w =>
+            bget (u48 x d (u i + 6) (bget x (u i + 3)) b t g s y y1 y2).2.2.2.2.2.2.2.1 w != 0) =
+          (G.d == 1 || G.vs.any
+            (NumSpec.marked 1 (NumSpec.col (2 ^ 24) ks ws [] 1 df.body).1 (df.nslots + 1) []).contains) := by
   obtain ⟨-, -, hns, -, -, hnb⟩ := hdb
   have hxl := hK.lc.xl
   have hcl := drop_len hx (by simp [DefA.ser])
@@ -59,11 +68,16 @@ theorem def_ok {x d : Buf} {ks ws : List Nat} (hK : LK x d ks ws) {df : DefA} (h
     obtain ⟨h1, h2⟩ := hgb G (hX.subset hG)
     exact ⟨h1, fun v hv => by have := h2 v hv; omega⟩
   have h50 : (u50 (encG A ++ encG X) (bsize (encG A)) (u df.nslots) f hh).1 = 1 := by rw [← hU]; exact h
-  obtain ⟨hspec, hf', hh'⟩ := u50_ok rfl rfl (by omega) hXb (by omega) hfl hhl h50
-  refine ⟨h1, ?_, A ++ X, by rw [hg1, encG_app], ⟨hb1, ht1, by rw [hg1]; omega, hs1, ?_⟩⟩
+  obtain ⟨hspec, hf', hh', hmk⟩ := u50_ok rfl rfl (by omega) hXb (by omega) hfl hhl h50
+  refine ⟨h1, ?_, X, hX, by rw [hg1, encG_app], ⟨hb1, ht1, by rw [hg1]; omega, hs1, ?_⟩, ?_⟩
   · rw [numC, h2, Bool.true_and]
     exact all_perm hX _ hspec
   · rw [hU]; exact ⟨hf', hh', hy5⟩
+  · intro G hG
+    rw [hU, hmk G hG]
+    congr 1
+    apply Bool.eq_iff_iff.2
+    simp [NumP.marked_perm 1 hX (df.nslots + 1)]
 
 /- [NumP27] the late-slot check (`NumSpec.lateOk`): `u73` scans a body node by node (`u77`) in pre-order;
 at a let it marks the slots (`u75`, `u76`: 1 late, 2 literal-only), at a shift it checks the left operand (`u84`); the
