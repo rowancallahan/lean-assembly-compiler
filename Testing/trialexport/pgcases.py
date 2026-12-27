@@ -2,7 +2,7 @@
 """TRIAL: the must-pass set of the proof tool. usage: pgcases.py gen|check WORKDIR [JOBS] [FILTER]
 gen: the two trial programs, narrow/, and the accept cases of the two prototypes (cases.py), through `prove.sh gen` (table, proof, B2, 50 inputs).
 check: today's language: the examples, kernels (+ natural) and probes that nano's front end accepts, through `prove.sh check` (nano's own table
-of the user's text is proved to compute Lean's `m`). Prints every failure with its reason; exit 1 if there is one.
+of the user's text is proved to compute Lean's `m`). Prints every failure with its reason; exit 1 if there is one, or if nano refuses a program that is not in notaccepted.txt.
 The check that nano reads the text as the table is in the kernel for every text (TextCheck.lean), unless NANO_TEXT=skip."""
 import os, re, resource, subprocess, sys, time, glob
 from multiprocessing import Pool
@@ -24,13 +24,13 @@ def go(k):
     t = time.time(); r = subprocess.run([T + '/prove.sh', MODE, f'{d}/K{k}.lean', d], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr, time.time() - t, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1e6
 if __name__ == '__main__':
-    known = []; n = {}; ts = []; mem = 0; small = 0
+    NOTACC = set(open(T + '/notaccepted.txt').read().splitlines()); new = []; known = []; n = {}; ts = []; mem = 0; small = 0
     with Pool(J, maxtasksperchild=1) as p:
         for (name, _), (rc, out, t, m) in zip(P, p.imap(go, range(len(P)), chunksize=1)):
             assert '; MODE nat' not in out, name                       # these programs must keep the stronger theorem
             g = name.split()[0]; x = n.setdefault(g, [0, 0, 0])
             assert 'AssertionError' not in out, name + '\n' + out     # a wrong output
-            if 'front end rejects the text' in out: x[2] += 1; continue
+            if 'front end rejects the text' in out: x[2] += 1; new += [name] if name not in NOTACC else []; continue
             if name.endswith('buf field through projections') and MODE == 'gen':        # known: nano's ownership check refuses `p.b` and `p.a` together
                 assert 'B2 rejects the text' in out, 'now accepted: take it off the list of known failures'; known.append(name); continue
             x[rc != 0] += 1; mem = max(mem, m); ts.append((t, name)); small += 'correct;' in out
@@ -38,4 +38,5 @@ if __name__ == '__main__':
     for g, x in n.items(): print(f'{g}: {x[0]} proved, {x[1]} failed, {x[2]} not accepted by nano')
     ts.sort(); print(f'{small} with the front-end check in the kernel; median {ts[len(ts)//2][0]:.1f} s, slowest {ts[-1][0]:.1f} s ({ts[-1][1]}), peak memory {mem:.1f} GB')
     if known: print('known, proved but refused by B2:', known)
-    sys.exit(any(x[1] for x in n.values()))
+    for x in new: print('NANO NO LONGER ACCEPTS (not in notaccepted.txt):', x)
+    sys.exit(bool(new) or any(x[1] for x in n.values()))

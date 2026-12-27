@@ -129,7 +129,7 @@ What stays trusted is the script's byte-by-byte comparison of the file with that
 
 ## The gate
 
-`gate.sh fast`: a sample of every set, 149 s on 4 cores after the build. `gate.sh full`: every set. Both stop at the first failure and use a copy of the build. In `main_checks.sh` it is
+Which fault each step notices: TRIAL_GATE_FAULTS.md. `gate.sh fast`: a sample of every set, 149 s on 4 cores after the build. `gate.sh full`: every set. Both stop at the first failure and use a copy of the build. In `main_checks.sh` it is
 the new step `proofgen`, off unless `PROOFGEN=1` (or `full`); with `ROOT=1` the step also builds the joining theorem.
 
 ## Next
