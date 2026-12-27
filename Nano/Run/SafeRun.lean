@@ -295,7 +295,7 @@ theorem popN_srun {K : LayW} {C : List J} {p k0 : Nat} : ∀ (w pc : Nat) (s : S
     rw [t1, x81]
     exact ⟨by rw [show (s.x 31).toNat + 8 + 8 * j = (s.x 31).toNat + 8 * (j + 1) by omega]; exact b0, c1, c2, c3, c4⟩
 
-/-! ## the prologue (proA): push ra, push s0, s0 := t6, t6 -= 8r, room check -/
+/-! ## the prologue (proA): t6 -= 8r + 16, room check, store ra and s0, s0 := t6 + 8r -/
 
 theorem pro_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C f (proA tgt f r))
     (hlt : (s.x 31).toNat < 2 ^ 63) (hh : (s.x 30).toNat + 16 + 8 * r ≤ (s.x 31).toNat) (hr : r < 251)

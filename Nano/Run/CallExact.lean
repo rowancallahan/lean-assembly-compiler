@@ -73,11 +73,6 @@ theorem epi_exact (o : Buf) (p q : Nat) (hp : p < 251) (hq : q < 251) :
   have i0 : iu 0 = 0 := by decide
   simp [encG, bpush, i8, i0]
 
-theorem u_neg (r : Nat) (hr : r < 251) : g_0 - (r.toUInt64 <<< 3) = iu (-8 * (r : Int)) := by
-  apply UInt64.toNat.inj; rw [iu_toNat]
-  have hsz : UInt64.size = 18446744073709551616 := rfl
-  simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, g_0, Nat.toUInt64, hsz]; omega
-
 theorem u_neg16 (r : Nat) (hr : r < 251) : g_0 - ((r.toUInt64 <<< 3) + 16) = iu (-(8 * (r : Int)) - 16) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   have hsz : UInt64.size = 18446744073709551616 := rfl
