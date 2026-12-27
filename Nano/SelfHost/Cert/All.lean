@@ -95,6 +95,7 @@ set_option maxRecDepth 100000
 namespace Cert
 open NanoMain ParSpec
 
+set_option maxHeartbeats 4000000 in   -- one term over all defs: past the default limit at 457 defs
 theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : AllOk inp κC (specs inp) 0 PC.all :=
   ⟨fun ms G => ⟨_, rfl, ok_0 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_1 inp ms hin G⟩,
