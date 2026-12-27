@@ -500,7 +500,11 @@ partial def hoist (_c : Ctx) (n : Name) (as : Array Expr) : M (Option Expr) := d
     else pure #[]
   for a in args do
     if a.hasLooseBVars then continue
-    if ← complex a then
+    -- nano's reader also refuses a literal to the left of an operand with a shift (NumSpec, M12)
+    let has (p : Name → Bool) (e : Expr) := (e.find? fun s => s.isConst && p s.constName!).isSome
+    let shift := binOps.any (·.1 == n) && a == as[5]! && !a.isFVar && has (fun k => k == ``HShiftLeft.hShiftLeft || k == ``HShiftRight.hShiftRight) a &&
+      has (fun k => k == ``OfNat.ofNat || (conv? k).isSome || narrowTs.any (·.1 == k)) as[4]!
+    if shift || (← complex a) then
       -- the replacement works on the whole term: bvars under binders are shifted by `abstract`
       let t ← inferType a
       let some e' ← (withLocalDeclD `h t fun y => do
@@ -997,12 +1001,12 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
         match ExprSpec.emitXs t.toUTF8.toList with
         | .error w => return .error m!"nano_prove: nano's front end rejects the generated text: {w}\n{t}"
         | .ok o' => return if o' == o then .ok t else .error m!"nano_prove: nano's front end reads the generated text as another table\n{t}"
-      let mut t ← text st
-      if t matches .error _ then
+      let mut tx ← text st
+      if tx matches .error _ then
         rd := { rd with lit2 := true }
         let ((), st') ← once rd st.auxN
-        st := st'; t ← text st
-      match t with
+        st := st'; tx ← text st
+      match tx with
       | .ok t => bytes := t.toUTF8.toList
       | .error w => throwError w
     else
@@ -1056,7 +1060,7 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let main := nn ++ (if small then `correct else `correct_if_read)
     let ax ← collectAxioms main
     for a in ax do unless [``propext, ``Classical.choice, ``Quot.sound].contains a do throwError "nano_prove: axiom {a}"
-    logInfo m!"nano_prove ok: {main}; {o.length} defs, {bytes.length} bytes; translate {t1 - t0} ms, kernel {t2 - t1} ms, text {t3 - t2} ms{if small then "" else " (text: NOT in the kernel, a hypothesis)"}; axioms {ax}"
+    logInfo m!"nano_prove ok: {main}; m = {m}; {o.length} defs, {bytes.length} bytes; translate {t1 - t0} ms, kernel {t2 - t1} ms, text {t3 - t2} ms{if small then "" else " (text: NOT in the kernel, a hypothesis)"}; axioms {ax}"
 
 elab "nano_prove" k:ident f:str : command => do
   match k.getId with
