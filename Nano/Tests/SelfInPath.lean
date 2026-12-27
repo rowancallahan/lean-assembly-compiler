@@ -458,7 +458,7 @@ theorem X338 : F [] 428 PC.d428 [.b []] = .ok [.w 0, .b []] := by
 theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[428]? = some G338) (e338 : G338 [.b []] = .ok [.w 0, .b []]) :
     defMean [] κC ms PC.d429 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d429]
-  simp [PC.b429, ev, evL, NanoMain.val, prim, h338, e338, bind, Except.bind, pure, Except.pure]
+  simp [PC.b429, ev, evL, NanoMain.val, prim, setSlots, h338, e338, bind, Except.bind, pure, Except.pure]
 theorem X339 : F [] 429 PC.d429 [.b []] = .ok [.b []] := g339 _ _ (cal 428 429 PC.d428 rfl) X338
 
 /-! the layout check on no input (`l9` at fuel 0 pushes the ok slot of its state; `l28`'s state has ok = 1; `l10`

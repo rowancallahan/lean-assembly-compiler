@@ -41,6 +41,8 @@ def g (a : UInt64) (b : UInt64) : UInt64 :=
   %s
 def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))"""
 b = [l.rstrip("\n").split(" ", 2)[2] for l in open(sys.argv[1]) if not l.startswith("#")]; assert len(b) > 200
+LONG = "lp 18446744073709551616 a"   # valid Lean, but Lean would run 2^64 steps of the loop; nano refuses the number
+assert b.count(LONG) == 1; b.remove(LONG)
 open(sys.argv[2], "w").write("\n====\n".join(P % x for x in b))
 PY
 run "attacks of STRICT-GAPS" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d6" "$O/sg.txt"
