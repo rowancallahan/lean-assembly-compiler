@@ -6,6 +6,7 @@
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
 #                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
+#                joint also checks Main/JointAccept.lean and, with Main/AcceptPin.lean, the exact statements of its theorems
 #                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
 #                here only with ARM=1
 #                RISC-V (ROOT=1, needs ../deps/sail-riscv-lean-435): root `lake build JointCloseRV`, the headline
@@ -17,7 +18,7 @@
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
 #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointCloseX86)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
-#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
+#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
 #                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
 #                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
@@ -33,6 +34,8 @@
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
+#                regress: Testing/scripts/test_registry.py (every test script is in a step, or listed with a reason) and regress.sh: the
+#                regression scripts no other step runs; regress_slow (opt-in, FEAT=1): the long ones; Testing/notes/TEST_AUDIT.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
@@ -41,7 +44,7 @@
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #                terms: the term nano says each def means = the term Lean's elaborator makes, on the examples, kernels, probes
-#                and fuzz programs, or equal by a proof the kernel checks (about 1 min; TERMS=full: C, E, 10 times the fuzz, 9 min);
+#                and fuzz programs, or equal by a proof the kernel checks (about 1 min; TERMS=full: C, E, 10 times the fuzz, 9 min, and check_E.sh, 14 min);
 #                Testing/notes/TERM_CHECK.md
 #   0 generated  Testing/scripts/generated.py --check: committed generated files and their generators' inputs match
 #                Testing/scripts/generated.sha256 (no hand edits, nothing stale; hashes only, seconds)
@@ -95,18 +98,18 @@ declare -A BG
 bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
 join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
-FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full"
+FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
 STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86
 
 # 1 headline
 s_joint() {
-  ( cd Main && lake build Joint JointLean CleanStop > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
-  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  ( cd Main && lake build Joint JointLean CleanStop JointAccept AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
-  echo "Joint + JointLean + CleanStop build; $(echo $FINALS | wc -w) finals depend on $STD"
+  echo "Joint + JointLean + CleanStop + JointAccept build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
   ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }
@@ -128,13 +131,13 @@ s_bridge() {
 s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
   O="$W/close_e2e.out"
-  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 16 ] || { echo "expected 16 fragment lines"; exit 1; }
+  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 17 ] || { echo "expected 17 fragment lines"; exit 1; }
   ! grep -q "emit failed" "$O" || exit 1
   ! grep -q "false" "$O" || exit 1
-  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 16 ]
+  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 17 ]
   grep -q "^pre: .*PreOk true" "$O"
   grep -q "^closePre: .*PreOk true" "$O"
-  echo "CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)"
+  echo "CloseE2E: 17/17 fragments all true; PreOk true (prelude, closePre)"
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
@@ -174,13 +177,13 @@ s_arm() {
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
       LEAN_NUM_THREADS=${ARM_HEAVY_THREADS:-2} $L build "$m"
     done
-    LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
+    LEAN_NUM_THREADS=$J $L build JointCloseDM JointAcceptDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
   # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
-  { printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
+  { printf 'import JointAcceptDM\n#print axioms JointCloseDM.nano_theorem_dm\n#print axioms JointCloseDM.nano_theorem_compiled_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
-  for m in $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
+  for m in nano_theorem_compiled $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
 }
 s_x86() {
@@ -188,9 +191,9 @@ s_x86() {
   local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
-  ( cd Main && $L build JointCloseX86 2>&1 | tee "$W/x86.build" | tail -3 )
+  ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
-  for m in $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
+  for m in nano_theorem_compiled $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
   ( cd Main && $L env leanchecker --fresh JointCloseX86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
@@ -216,7 +219,7 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   [ "${ROOT:-0}" = 1 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
   [ -d ../deps/sail-riscv-lean-435 ] || { echo "RISC-V headline JointCloseRV.nano_theorem_rv: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
   root_heavy
-  LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build JointCloseRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
+  LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build JointCloseRV JointAcceptRV > "$W/rv.build" 2>&1 || { tail -20 "$W/rv.build"; exit 1; }
   printf 'import JointCloseRV\n#print axioms JointCloseRV.nano_theorem_rv\n' > "$W/AxRV.lean"
   # NOT the 3 standard axioms alone: the statement is about `riscv`, and the Sail RV model declares 74 axioms of its own
   # (float primitives, reservations, platform hooks). The check: exactly the pinned list of NanoMain.C_correctLO
@@ -231,6 +234,9 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
     lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "${m}_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_$m.txt"
     cmp "$W/axrv_$m.txt" "$W/axrv.pin"
   done
+  printf 'import JointAcceptRV\n#print axioms JointCloseRV.nano_theorem_compiled_rv\n' > "$W/AxRV.lean"   # the same from the compiler's answer alone (ACCEPT.md)
+  lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "nano_theorem_compiled_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_compiled.txt"
+  cmp "$W/axrv_compiled.txt" "$W/axrv.pin"
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
 }
 s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
@@ -316,6 +322,14 @@ s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-r
   $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
   grep -q '^numrule: OK$' "$W/numrule.out"
 }
+s_regress() {  # the regression scripts no other step runs, about 80 s (Testing/notes/TEST_AUDIT.md); every test script must be in a step
+  python3 Testing/scripts/test_registry.py
+  Testing/scripts/regress.sh "$W/regress" "$W/gate/fp/B1" "$W/gate/na"
+}
+s_regress_slow() {  # opt-in (FEAT=1), about 9 min: strictgaps probes, hand-written probes, ARM encoder check, shim and translator fuzzers
+  [ "${FEAT:-0}" = 1 ] || { echo "slow regression scripts (Testing/scripts/regress.sh .. slow): opt-in, FEAT=1"; exit 77; }
+  Testing/scripts/regress.sh "$W/regress_slow" "$W/gate/fp/B1" "$W/gate/na" slow
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -345,6 +359,7 @@ s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md);
   local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
   ( cd "$rp" && lake build Nano.Expr.ExprSpec )
   SABOTAGE=1 REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms_sab"   # self-test: every change of meaning is reported
+  [ "${TERMS:-fast}" != full ] || Testing/nano/expr/check_E.sh "$SEED" 40   # the self-hosted emitter E.bin writes what the reference emitter writes (about 14 min)
   REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms"
 }
 s_nk() { echo "nk_lean: DEPFREE's checker, not in this tree"; exit 77; }
@@ -389,6 +404,8 @@ step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j
 step fuzz_feat s_fuzz_feat
+step regress s_regress
+step regress_slow s_regress_slow
 step mathlib s_mathlib
 step kernels s_kernels
 step proofgen s_proofgen

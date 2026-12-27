@@ -17,9 +17,9 @@ MUST = ["-a", "~~~a", "-a + b", "a - -b", "a * -b", "-a * b", "-a / 3", "-a % 7"
   "-0", "~~~0", "-5", "-(3 - 5)", "~~~7 + 1", "f (-5) (~~~0)", "f (3 - -5) b", f"if -a < b {C}", f"if a == ~~~b {C}", f"if a > -b && ~~~a != b {C}", f"if !(-a <= b) {C}", f"if ! ~~~a < b {C}",
   f"if -a >= ~~~b || a < -5 {C}", f"if -5 < a {C}", f"if a == -1 {C}", f"if a != ~~~0 {C}", "if a < b then -a else ~~~b", "-(if a < b then a else b)", "~~~(if a < b then 5 else b)",
   "match -a with | 0 => 5 | 1 | 2 => b | x => x", "match ~~~a, -b with | 0, 0 => 5 | 1, _ => 6 | _, 1 => 7 | _, _ => a", "match a with | 0 => -b | 1 => ~~~0 | _ => -5", "f a <| -b", "f a $ ~~~b", "-a |> f b",
-  "~~~a |> f b", "f (-a) <| f b <| ~~~a", "let c := -a; c * c", "let c := ~~~a\n  c", "have c := -a; ~~~c", "let (c, d) := (-a, ~~~b); c - d", "let c := -5; c + a", "let c := ~~~0; f c a",
+  "~~~a |> f b", "f (-a) <| f b <| ~~~a", "let c := -a; c * c", "let c := ~~~a\n  c", "have c := -a; ~~~c", "let (c, d) := (-a, ~~~b); c - d", "let c : UInt64 := -5; c + a", "let c : UInt64 := ~~~0; f c a",
   "(-a)", "((~~~a))", "-(-(-a))", "-a\n    - b", "- a", "~~~ a", "-(a) * b", "-\n    a", "a >>> (-(2 - 5))", "bget (bpush bnew (-a)) 0"]
-OTHER = ["~~~rd (put [] (-a)) 0", "a <<< -b", "~~~-a", "f -a b", "f a -b", "f ~~~a b", "f a ~~~b", "-", "a ~~~", "a ~~~b", "~~~", "a -", "-if a < b then a else b", "~~~if a < b then a else b", "-let x := a; x", "- match a with | x => x",
+OTHER = ["let c := -5; c + a", "let c := ~~~0; f c a", "~~~rd (put [] (-a)) 0", "a <<< -b", "~~~-a", "f -a b", "f a -b", "f ~~~a b", "f a ~~~b", "-", "a ~~~", "a ~~~b", "~~~", "a -", "-if a < b then a else b", "~~~if a < b then a else b", "-let x := a; x", "- match a with | x => x",
   "let -x := a; a", "match a with | -1 => b | _ => a", "match a with | ~~~0 => b | _ => a", "match a with | (-1) => b | _ => a", "match a, b with | -1, 0 => b | _, _ => a", "a--b", "-- a", "~~a", "~a", "~~ ~a",
   "-f <| a", "-f a <| b", "a |> -f b", f"if ~~~a {C}", f"if -a {C}", "-a < b", "let c := -5; if c < 3 then a else b", f"if -5 < 3 {C}", f"if -5 == ~~~3 {C}", "let c := -5; b", "~~~[]", "-[]", "-bnew", "bsize (-a)",
   "a ~~~ b", "a - ~~~ - b", "a !-b", "-a b", "-(a) b", "~~~(a) (b)", "-()", "(-)", "(~~~)", "(-, a)", "~~~a + (b >>> 3)", "-a ^^^ (b <<< 2)", "let c := a\n  -b", "let c := a\n  ~~~b", "let c := a\n  -b\n  c",
@@ -29,9 +29,10 @@ OTHER = ["~~~rd (put [] (-a)) 0", "a <<< -b", "~~~-a", "f -a b", "f a -b", "f ~~
 NAMES = ["add", "sub", "mul", "div", "mod", "land", "lor", "xor", "shiftLeft", "shiftRight"]
 for o in NAMES:
     MUST += [f"UInt64.{o} a b", f"UInt64.{o} (UInt64.{o} b 3) (a + 1)", f"~~~UInt64.{o} a b", f"-UInt64.{o} a (-b) * 3", f"f (UInt64.{o} a b) (UInt64.{o} b a)", f"UInt64.{o} b a + UInt64.{o} a 67 * 3", f"UInt64.{o} a 1 + UInt64.{o} b 2",
-      f"if UInt64.{o} a b < UInt64.{o} b a {C}", f"let k := 7; UInt64.{o} a b + k", f"let k := 7; UInt64.{o} a k"]
+      f"if UInt64.{o} a b < UInt64.{o} b a {C}", f"let k : UInt64 := 7; UInt64.{o} a b + k", f"let k : UInt64 := 7; UInt64.{o} a k"]
     # `a.add b`: rejected (nano has no cheap mark for "the receiver has its type now"); never accepted with another value
-    OTHER += [f"a.{o} b", f"a.{o} b + 1", f"let c := 5; c.{o} 3", f"let c := 5; a + c.{o} 7"]
+    OTHER += [f"let k := 7; UInt64.{o} a b + k", f"let k := 7; UInt64.{o} a k",   # refused without the type (NUM_RULE.md)
+      f"a.{o} b", f"a.{o} b + 1", f"let c := 5; c.{o} 3", f"let c := 5; a + c.{o} 7"]
 for o in ["sub", "div", "shiftRight"]:   # the operator is a table row: the wrong forms for three of them
     OTHER += [f"UInt64.{o}", f"UInt64.{o} a", f"UInt64.{o} a b 1", f"a.{o}", f"a.{o} b 1", f"a.{o} b b", f"5.{o} a", f"(5).{o} a", f"(a).{o} b", f"(a + b).{o} b", f"UInt64.{o} 3 5", f"UInt64.{o} 3 5 + a", f"a + UInt64.{o} 3 5", f"UInt64.{o} a 5",
       f"UInt64.{o} 5 a", f"let c := 5; c.{o} 3", f"let c := 5; c.{o} a", f"let c := 5; a.{o} c", f"let c := 5; UInt64.{o} c 7", f"let c := 3 - 5; UInt64.{o} c a", f"(UInt64.{o} 3 5) - 9 + a", f"if UInt64.{o} 3 5 < 7 {C}", f"if UInt64.{o} 3 5 == a {C}",

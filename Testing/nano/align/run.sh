@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Compile each kernel with B2 on QEMU RISC-V, run it, compare with `-- expect`, with semrun (reference semantics, run
-# from REFPKG, default Arm/apc) and with ref.py. Extra inputs: lines `-- case (hex): ...` (expect from ref.py).
+# from REFPKG, default the root package) and with ref.py. Extra inputs: lines `-- case (hex): ...` (expect from ref.py).
 # UNPROVEN glue. usage: run.sh [k.lean ...]
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$D/../../.." && pwd); B2=${B2:-$ROOT/Testing/nano/v2self/B2.bin}
-REFPKG=${REFPKG:-$ROOT/Arm/apc}; T=$(mktemp -d); QRV=$(command -v qemu-riscv64-static || command -v qemu-riscv64)
+REFPKG=${REFPKG:-$ROOT}; T=$(mktemp -d); QRV=$(command -v qemu-riscv64-static || command -v qemu-riscv64)
 riscv64-linux-gnu-gcc -O2 -static "$ROOT/Testing/nano/v2self/run/shim/shim_rv.c" -o "$T/shim_rv"
 hex() { od -An -v -tx1 "$1" | tr -d ' \n'; }
 [ $# -gt 0 ] || set -- "$D"/*.lean

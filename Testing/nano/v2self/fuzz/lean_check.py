@@ -3,19 +3,21 @@
 For EVERY program nano accepted (valid programs and accepted mutants), Lean must elaborate the EXACT text without any
 error, and its `#eval` of `m` on the fuzz inputs must equal nano's QEMU outputs.  Any other outcome is a FAIL, classified:
 PARSE (a parse error that is not layout), LAYOUT (Lean's offside rule: the same parse error with comments blanked),
-TYPE (elaboration error, e.g. Lean defaulting a literal-only term to Nat), VALUE (different results).
+TYPE (elaboration error, e.g. Lean defaulting a literal-only term to Nat), VALUE (different results), NOLEAN (Lean gave no
+output: not run, killed).  Exit 1 on any FAIL, and when no run was compared.
 Programs are batched 100 per file (one namespace each); a program with errors in a batch is re-checked alone.
-Runs `lake env lean` from the repo root.  UNPROVEN test glue."""
+Runs `lake env lean` from the repo root, or from Main/ where the root's Sail package (../deps) is missing.  UNPROVEN test glue."""
 import json, os, re, subprocess, sys
 from multiprocessing import Pool
 D, SEED = sys.argv[1], sys.argv[2]
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+PKG = ROOT if os.path.isdir(f"{ROOT}/../deps/sail-riscv-lean-435") else f"{ROOT}/Main"
 res = json.load(open(f"{D}/res_{SEED}.json"))
 
 def okstat(s): return s.startswith("status 0") or s.startswith("status 1")
 
 def lean(fn):
-    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=ROOT, capture_output=True, text=True, timeout=3600)
+    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=PKG, capture_output=True, text=True, timeout=3600)
     return p.stdout + p.stderr
 
 PARSE = ("unexpected", "unterminated", "expected ", "missing end", "invalid 'end'")
@@ -104,7 +106,7 @@ def batch(items, tag):
         c = classify(r) if id(r) in flagged else None
         if c: res.append((c, r["kind"], r["i"])); continue
         for k, (inp, st, o) in enumerate(r["outs"]):
-            if okstat(st) and got.get((key(r), k)) != o: res.append(("VALUE", r["kind"], r["i"], k, got.get((key(r), k)), o)); break
+            if okstat(st) and got.get((key(r), k)) != o: res.append(("VALUE" if (key(r), k) in got else "NOLEAN", r["kind"], r["i"], k, got.get((key(r), k)), o)); break
     return res
 
 if __name__ == "__main__":
@@ -120,3 +122,4 @@ if __name__ == "__main__":
     nchk = sum(1 for r in acc for o in r["outs"] if okstat(o[1]))
     print(f"lean(strict): {nv} valid + {ng} G5 + {nm} accepted mutants, {nchk} runs; FAIL {len(bad)} {dict(Counter((b[0], b[1]) for b in bad))}")
     for b in bad: print("FAIL", str(b)[:300])
+    sys.exit(1 if bad or not nchk else 0)

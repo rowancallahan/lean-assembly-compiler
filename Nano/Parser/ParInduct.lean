@@ -67,7 +67,7 @@ structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
   let_ : ∀ (cx : Cx) (tl : Bool) (x : List Nat) (r : List Tok) (nx : Nat) (w : Nd) (tw : Ty) (r2 : List Tok) (nx1 : Nat)
       (s : Sh) (b : Nd) (tb : Ty) (r3 : List Tok) (nx3 : Nat)
       (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyShape tw = some s)
-      (hb : pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) = some (b, tb, r3, nx3)),
+      (hb : pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) = some (b, tb, r3, nx3)) (hni : tb ≠ .inp),
     ME f cx false r nx w tw (.k 13 :: r2) nx1 →
     ME f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) b tb r3 nx3 →
     ME (f + 1) cx tl (.k 2 :: .id x :: .k 9 :: r) nx (.letE nx1 s.width w b) tb r3 nx3
@@ -75,7 +75,7 @@ structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
       (l rr : Sh) (b : Nd) (tb : Ty) (r3 : List Tok) (nx3 : Nat)
       (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyShape tw = some (.p l rr))
       (hb : pExpr f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2
-        (nx1 + l.width + rr.width) = some (b, tb, r3, nx3)),
+        (nx1 + l.width + rr.width) = some (b, tb, r3, nx3)) (hni : tb ≠ .inp),
     ME f cx false r nx w tw (.k 13 :: r2) nx1 →
     ME f { cx with env := (y, nx1 + l.width, .sh rr) :: (x, nx1, .sh l) :: cx.env } tl r2 (nx1 + l.width + rr.width) b tb r3 nx3 →
     ME (f + 1) cx tl (.k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) nx (.letE nx1 (l.width + rr.width) w b) tb r3 nx3
@@ -216,18 +216,26 @@ theorem pExpr_step {ME : Nat → MotE} {MB : Nat → MotB} {f : Nat} (c : ExprCl
     simp only at h
     split at h
     · rename_i hs
-      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact c.let_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
+      obtain ⟨⟨b, tb, r3, nx3⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+      simp only at h
+      split at h
+      · cases h
+      rename_i hni
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.let_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb hni (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
     · cases h
   · fuel_eq
     obtain ⟨⟨w, tw, r1, nx1⟩, hw, h⟩ := Option.bind_eq_some_iff.1 h
     simp only at h
     split at h
     · rename_i hs
-      obtain ⟨⟨b, tb, r3, nx3⟩, hb, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact c.letp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
+      obtain ⟨⟨b, tb, r3, nx3⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
+      simp only at h
+      split at h
+      · cases h
+      rename_i hni
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.letp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hs hb hni (hE _ _ _ _ _ _ _ _ hw) (hE _ _ _ _ _ _ _ _ hb)
     · cases h
   · fuel_eq
     obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
@@ -517,9 +525,9 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
   all_goals try (intros; first | assumption | (rename_i n h; exact n h))
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
   case E.ite =>
     intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
     exact c.ite _ _ _ _ _ na nb nt ne

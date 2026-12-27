@@ -7,7 +7,7 @@ def dg (p : UInt64 × UInt64) : UInt64 := match p with
   | (d, z) => d + d - z
 
 def cls (b : UInt64) : UInt64 :=
-  let c := match b with
+  let c : UInt64 := match b with
     | 97 => 65
     | 98 => 66
     | 32 => 95

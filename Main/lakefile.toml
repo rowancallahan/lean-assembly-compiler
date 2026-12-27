@@ -39,6 +39,12 @@ name = "Stops"
 srcDir = "."
 roots = ["CleanStop"]
 
+# what the compiler accepts is covered (Testing/notes/ACCEPT.md): JointAccept, and AcceptPin (its statements, written out a second time)
+[[lean_lib]]
+name = "Accept"
+srcDir = "."
+roots = ["JointAccept", "AcceptPin"]
+
 # side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
 # imports them, and they are not a default target (`lake build Side`)
 [[lean_lib]]
