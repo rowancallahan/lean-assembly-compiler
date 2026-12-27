@@ -5,12 +5,13 @@ namespace ExprSpec
 namespace Cap
 open NanoMain ParSpec
 
-/-- what a run that does not stop at the capacity gives in addition: a `bpush` starts from a buffer below the capacity κC = 2^21, and the
+/-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^21, and the
 list that `len` / `len'` measures (the input) is shorter than 2^64 -/
 inductive PrimCap : String → List V → Prop
   | push {l v} : l.length < κC → PrimCap "bpush" [.b l, v]
   | len {n l} : l.length < 2 ^ 64 → PrimCap n [.l l]
-  | no {n vs} : n ≠ "bpush" → n ≠ "len" → n ≠ "len'" → PrimCap n vs
+  | put {l v} : l.length < κC → PrimCap "put" [.l l, v]
+  | no {n vs} : n ≠ "bpush" → n ≠ "put" → n ≠ "len" → n ≠ "len'" → PrimCap n vs
 
 abbrev CxOk (cx : Ctx) : Prop := (cx.inp.length < 2 ^ 64) ∧ (cx.κ ≤ κC)
 
@@ -425,7 +426,7 @@ theorem nil_ok {P cx cxe res k Kont} (lst : Bool) : NodeOK P cx cxe res k Kont (
   cases key _ hws
   cases lst
   · simp at he; obtain ⟨rfl, rfl⟩ := he
-    exact ⟨.b [], .bf, rfl, Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide)), .bf []⟩
+    exact ⟨.b [], .bf, rfl, Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide) (by decide)), .bf []⟩
   · simp at he; obtain ⟨rfl, rfl⟩ := he
     exact ⟨.l [], .ls, rfl, Ev.nil, .ls rfl⟩
 
@@ -445,7 +446,7 @@ theorem prim_rel {cx : Ctx} (hin : CxOk cx) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 
     · exact absurd rfl hp
   · rcases hA with _ | ⟨h⟩ | ⟨hp, _, _⟩
     · rcases h with _ | _ | ⟨_, h1, h2⟩
-      cases h1; cases h2; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide)⟩
+      cases h1; cases h2; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide) (by decide)⟩
     · exact absurd rfl hp
   · rcases hA with _ | ⟨h⟩ | ⟨hp, _, _⟩
     · cases h; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .len hin.1⟩
@@ -455,16 +456,16 @@ theorem prim_rel {cx : Ctx} (hin : CxOk cx) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 
     cases h3; cases h2
     rcases h1 with _ | _ | ⟨ho⟩
     simp only [List.append_nil, List.singleton_append, NanoMain.prim] at hs
-    rw [(push_ok hs).2]; exact ⟨_, rfl, .ls (by simp [← ho]), .no (by decide) (by decide) (by decide)⟩
+    rw [(push_ok hs).2]; exact ⟨_, rfl, .ls (by simp [← ho]), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
-    cases h; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide)⟩
+    cases h; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide) (by decide)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
     rcases h with _ | _ | ⟨_, h2, h3⟩
-    cases h3; cases h2; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide)⟩
+    cases h3; cases h2; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide) (by decide)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
     rcases h with _ | _ | ⟨_, h2, h⟩
     rcases h with _ | _ | ⟨_, h3, h4⟩
-    cases h4; cases h3; cases h2; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .bf _, .no (by decide) (by decide) (by decide)⟩
+    cases h4; cases h3; cases h2; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .bf _, .no (by decide) (by decide) (by decide) (by decide)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
     rcases h with _ | _ | ⟨_, h2, h3⟩
     cases h3; cases h2; cases h1

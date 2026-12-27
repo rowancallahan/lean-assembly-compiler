@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NAT-TRIAL: makes CapEv.lean from Nano/Expr/Correct.lean. The relation `Ev` gets one side condition on prims (`PrimCap`: a `bpush`
+"""NAT-TRIAL: makes CapEv.lean from Nano/Expr/Correct.lean. The relation `Ev` gets one side condition on prims (`PrimCap`: a `bpush` / `put`
 starts below the capacity, the list given to `len` / `len'` is shorter than 2^64); the proof of `eval_emit` is reused. Every edit must hit."""
 import re, pathlib
 H = pathlib.Path(__file__).resolve().parent
@@ -24,16 +24,16 @@ pr = sub(pr, '.nt (by simp; omega)⟩', '.nt (by simp; omega), .len hin.1⟩')
 L = pr.split('\n'); out = []; k = 0
 for l in L:
     if 'exact ⟨_, rfl, .uw _⟩' in l:
-        k += 1; l = l.replace('.uw _⟩', '.uw _, ' + ('.len hin.1' if k == 2 else '.no (by decide) (by decide) (by decide)') + '⟩')
-    l = l.replace('.bf _⟩', '.bf _, ' + ('.push (Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)' if 'push_ok' in l else '.no (by decide) (by decide) (by decide)') + '⟩')
-    l = l.replace('.ls (by simp [← ho])⟩', '.ls (by simp [← ho]), .no (by decide) (by decide) (by decide)⟩')
+        k += 1; l = l.replace('.uw _⟩', '.uw _, ' + ('.len hin.1' if k == 2 else '.no (by decide) (by decide) (by decide) (by decide)') + '⟩')
+    l = l.replace('.bf _⟩', '.bf _, ' + ('.push (Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)' if 'push_ok' in l else '.no (by decide) (by decide) (by decide) (by decide)') + '⟩')
+    l = l.replace('.ls (by simp [← ho])⟩', '.ls (by simp [← ho]), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)⟩')
     l = l.replace('rw [push_ok hs]', 'rw [(push_ok hs).2]')
     out.append(l)
 assert k == 4, k
 body = body[:i] + '\n'.join(out) + body[j:]
 body = sub(body, 'obtain ⟨v, hv, hR⟩ := prim_rel hin hp hA h2', 'obtain ⟨v, hv, hR, hcp⟩ := prim_rel hin hp hA h2')
 body = sub(body, 'Ev.prim hvs hv, hR', 'Ev.prim hvs hv (by rw [hpi] at hcp; exact hcp), hR')
-body = sub(body, 'Ev.prim (as := []) .nil rfl', 'Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide))')
+body = sub(body, 'Ev.prim (as := []) .nil rfl', 'Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide) (by decide))')
 t = body + progs
 t = t.replace('cx.inp.length < 2 ^ 64', 'CxOk cx')
 t = t.replace('(hin : inp.length < 2 ^ 64)', '(hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC))'); assert t.count('(κ ≤ κC)') == 4, t.count('(κ ≤ κC)')
@@ -44,12 +44,13 @@ namespace ExprSpec
 namespace Cap
 open NanoMain ParSpec
 
-/-- what a run that does not stop at the capacity gives in addition: a `bpush` starts from a buffer below the capacity κC = 2^21, and the
+/-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^21, and the
 list that `len` / `len'` measures (the input) is shorter than 2^64 -/
 inductive PrimCap : String → List V → Prop
   | push {l v} : l.length < κC → PrimCap "bpush" [.b l, v]
   | len {n l} : l.length < 2 ^ 64 → PrimCap n [.l l]
-  | no {n vs} : n ≠ "bpush" → n ≠ "len" → n ≠ "len'" → PrimCap n vs
+  | put {l v} : l.length < κC → PrimCap "put" [.l l, v]
+  | no {n vs} : n ≠ "bpush" → n ≠ "put" → n ≠ "len" → n ≠ "len'" → PrimCap n vs
 
 abbrev CxOk (cx : Ctx) : Prop := (cx.inp.length < 2 ^ 64) ∧ (cx.κ ≤ κC)
 
