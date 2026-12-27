@@ -111,6 +111,7 @@ def main():
     summary = f'qfuzz seed {SEED} n {N} nin {NIN}: ' + ' '.join(f'{c}={cnt[c]}' for c in sorted(cnt))
     print(summary); [print('ALARM', a, why) for a, why in alarms[:20]]
     open(os.path.join(WORK, 'summary.txt'), 'w').write(summary + '\n' + '\n'.join(f'ALARM {a} {w}' for a, w in alarms) + '\n')
+    assert N < 10 or 2 * (cnt['REJ'] + cnt['GAP']) <= N, f"nano rejects {cnt['REJ'] + cnt['GAP']} of {N} programs, over half: the test covers little"
     return 1 if alarms else 0
 
 if __name__ == '__main__':

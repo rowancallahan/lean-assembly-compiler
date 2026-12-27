@@ -545,6 +545,148 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       exact .fn k rfl l u (ih f 1 st b' h1)
+  | pr _ hp _ _ _ _ => cases hp
+
+/-! ### the propositional spellings (`PropSpec.props`) are removed first -/
+
+/-- one step on a one-word token of the lexer -/
+theorem props_one {k : UInt64} {d m d' m' : Nat} {w : List UInt64} (h : PropSpec.one [k] d m = some (w, d', m')) :
+    w = [PropSpec.old k] ∧ ¬ 84 ≤ k := by
+  simp only [PropSpec.one] at h
+  by_cases h6 : k = 6
+  · subst h6; cases h; exact ⟨by decide, by decide⟩
+  by_cases h7 : k = 7
+  · subst h7; cases h; exact ⟨by decide, by decide⟩
+  by_cases h1 : k = 1
+  · subst h1; cases h; exact ⟨by decide, by decide⟩
+  by_cases h32 : k = 32
+  · subst h32; cases h; exact ⟨by decide, by decide⟩
+  simp only [h6, h7, h1, h32, ite_false] at h
+  split at h
+  · cases h
+  · rename_i hn; cases h; exact ⟨rfl, fun e => hn (.inl e)⟩
+
+theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, PropSpec.go f ts d m = some o → NanoMain.TokLM o := by
+  -- a one-word token `k` whose place a token `old k` takes
+  have key : ∀ (k : UInt64) (r : List UInt64), k ≠ 5 → k ≠ 14 → (∀ o, NanoMain.TokLM o → ¬ 84 ≤ k → NanoMain.TokLM (PropSpec.old k :: o)) →
+      (∀ f d m o, PropSpec.go f r d m = some o → NanoMain.TokLM o) → ∀ f d m o, PropSpec.go f (k :: r) d m = some o → NanoMain.TokLM o := by
+    intro k r h5 h14 hk ih f d m o h
+    cases f with
+    | zero => simp [PropSpec.go] at h
+    | succ f =>
+      simp only [PropSpec.go, splitTok, h5, h14, ite_false, Option.bind_some] at h
+      obtain ⟨⟨w, d', m'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+      obtain ⟨rfl, h84⟩ := props_one h1
+      exact hk o' (ih _ _ _ _ h2) h84
+  have small : ∀ k : UInt64, k.toNat < 77 → PropSpec.old k = k := fun k h => PropSpec.old_id (.inl (UInt64.lt_iff_toNat_lt.2 h))
+  intro ts ht
+  induction ht with
+  | nil => intro f d m o h; cases f <;> simp [PropSpec.go] at h; subst h; exact .nil
+  | @kw r k h5 h14 hok _ ih =>
+    refine key k r h5 h14 (fun o ho _ => ?_) ih
+    rw [small k (by have := okTag_le k hok; omega)]; exact .kw k h5 h14 hok ho
+  | @num r bs h8 hb _ ih =>
+    intro f d m o h
+    cases f with
+    | zero => simp [PropSpec.go] at h
+    | succ f =>
+      have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+      have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+      simp only [List.cons_append, PropSpec.go, splitTok, ite_true, List.length_append, h8] at h
+      rw [ite_eq_left (by omega), e1, e2] at h
+      match bs, h8 with
+      | x :: bs, h8 =>
+        simp only [Option.bind_some, PropSpec.one] at h
+        obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+        exact .num (x :: bs) h8 hb (ih _ _ _ _ h2)
+  | @id r nm hne _ ih =>
+    intro f d m o h
+    cases f with
+    | zero => simp [PropSpec.go] at h
+    | succ f =>
+      simp only [List.cons_append, PropSpec.go, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+        Option.map_some, Option.bind_some] at h
+      match nm, hne with
+      | [], hne => exact absurd rfl hne.1.1
+      | x :: nm, hne =>
+        simp only [List.flatMap_cons, List.cons_append, PropSpec.one, Option.bind_some] at h
+        obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+        have := NanoMain.TokLB.id (p := false) (x :: nm) hne (ih _ _ _ _ h2)
+        simpa using this
+  | @sc r o n _ ih =>
+    intro f d m out h
+    unfold LexSpec.scopeTok at h
+    split at h
+    · rename_i hn
+      revert h
+      cases o <;> intro h
+      · refine key _ r (by decide) (by decide) (fun o' ho _ => ?_) ih f d m out h
+        have := NanoMain.TokLB.sc (p := false) false n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_left hn] at this; exact this
+      · refine key _ r (by decide) (by decide) (fun o' ho _ => ?_) ih f d m out h
+        have := NanoMain.TokLB.sc (p := false) true n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_left hn] at this; exact this
+    · -- a named scope: the marker, then the name
+      rename_i hn
+      have id2 : ∀ f d m o', PropSpec.go f (14 :: ((n.flatMap fun b => [1, b.toUInt64]) ++ [0] ++ r)) d m = some o' →
+          ∃ o'', o' = 14 :: ((n.flatMap fun b => [1, b.toUInt64]) ++ [0]) ++ o'' ∧ NanoMain.TokLM o'' := by
+        intro f d m o' h
+        cases f with
+        | zero => simp [PropSpec.go] at h
+        | succ f =>
+          simp only [PropSpec.go, split_sc, Option.bind_some] at h
+          match n, hn with
+          | [], hn => exact absurd rfl hn
+          | x :: n, _ =>
+            simp only [List.flatMap_cons, List.cons_append, PropSpec.one, Option.bind_some] at h
+            obtain ⟨o'', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+            exact ⟨o'', by simp, ih _ _ _ _ h2⟩
+      cases f with
+      | zero => simp [PropSpec.go] at h
+      | succ f =>
+        revert h
+        cases o <;> intro h
+        all_goals
+          simp (config := {decide := true}) only [List.cons_append, PropSpec.go, splitTok, ite_false, ite_true, Option.bind_some] at h
+          obtain ⟨⟨w, d', m'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+          obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+          obtain ⟨rfl, -⟩ := props_one h1
+          obtain ⟨o'', rfl, ho⟩ := id2 _ _ _ _ (by simpa using h2)
+          first
+          | (have := NanoMain.TokLB.sc (p := false) false n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa [PropSpec.old] using this; done)
+          | (have := NanoMain.TokLB.sc (p := false) true n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa [PropSpec.old] using this; done)
+  | @pp r k hk _ ih =>
+    refine key k r (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (fun o ho _ => ?_) ih
+    rw [small k (by rcases hk with rfl | rfl <;> decide)]; exact .pp k hk ho
+  | @op r k hk _ ih =>
+    refine key k r (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (fun o ho _ => ?_) ih
+    rw [small k (by rcases hk with rfl | rfl <;> decide)]; exact .op k hk ho
+  | @cm r k l u _ ih =>
+    have l' := UInt64.le_iff_toNat_le.1 l; have u' := UInt64.le_iff_toNat_le.1 u
+    simp only [UInt64.reduceToNat] at l' u'
+    refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho _ => ?_) ih
+    rw [small k (by omega)]; exact .cm k l u ho
+  | @fn r k l u _ ih =>
+    have l' := UInt64.le_iff_toNat_le.1 l; have u' := UInt64.le_iff_toNat_le.1 u
+    simp only [UInt64.reduceToNat] at l' u'
+    refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho _ => ?_) ih
+    rw [small k (by omega)]; exact .fn k l u ho
+  | @pr r k _ l u _ ih =>
+    have l' := UInt64.le_iff_toNat_le.1 l
+    simp only [UInt64.reduceToNat] at l'
+    refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho h84 => ?_) ih
+    have h84' : k.toNat < 84 := by rw [UInt64.le_iff_toNat_le] at h84; simpa using h84
+    unfold PropSpec.old
+    by_cases h83 : k = 83
+    · rw [ite_eq_left h83]; exact .kw 23 (by decide) (by decide) (by decide) ho
+    · have a : k.toNat ≠ 83 := fun e => h83 (UInt64.toNat_inj.1 e)
+      have hs : (k - 16).toNat = k.toNat - 16 := by
+        rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; rfl
+      rw [ite_eq_right h83, ite_eq_left (by rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; simp; omega)]
+      exact .cm _ (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega) (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega) ho
+
+/-- the output has none of the propositional tokens -/
+theorem props_tokWF {ts o : List UInt64} (ht : NanoMain.TokLX ts) (h : PropSpec.props ts = some o) : NanoMain.TokLM o :=
+  props_go ht _ _ _ _ h
 
 /-! ### the operator pass (`OpSpec.ops`) removes the operator tokens -/
 
@@ -1935,13 +2077,15 @@ theorem dsA_tokWF {ts ts' : List UInt64} (ht : TokWFD ts ∧ ts.length < 2 ^ 24)
     · cases h2
 
 /-- **the desugared words are well formed** -/
-theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLM ts) (h : ds ts = some ts') :
+theorem ds_tokWF {ts ts' : List UInt64} (ht : NanoMain.TokLX ts) (h : ds ts = some ts') :
     TokWFD ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1
-    (show ((dsN ts).bind AscSpec.dsA).bind NameSpec.keep = some ts' from h)
+    (show (((PropSpec.props ts).bind dsN).bind AscSpec.dsA).bind NameSpec.keep = some ts' from h)
   unfold NameSpec.keep at hk; split at hk <;> cases hk
   obtain ⟨d0, h, hA⟩ := Option.bind_eq_some_iff.1 h
   refine dsA_tokWF ?_ hA
+  obtain ⟨z, hz, h⟩ := Option.bind_eq_some_iff.1 h
+  have ht := props_tokWF ht hz
   unfold dsN at h
   obtain ⟨m0, hm0, h0⟩ := Option.bind_eq_some_iff.1 h
   unfold dsF at hm0
@@ -2042,6 +2186,45 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) (hm : no
     unfold dsW; rw [ite_eq_left hw]
   unfold dsN; rw [h1, Option.bind_some]; exact holes_noWild _ _ _ hw
 
+/-- a token buffer has no propositional tokens: the pass leaves it unchanged -/
+theorem props_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) :
+    ∀ f, ts.length < f → ∀ d, PropSpec.go f ts d 0 = some ts := by
+  induction ht with
+  | nil => intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [PropSpec.go]
+  | @kw r toks k h5 h14 hok _ ih =>
+    intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have hk := okTag_le k hok
+    have : ∃ d', PropSpec.one [k] d 0 = some ([k], d', 0) := by
+      by_cases h6 : k = 6
+      · subst h6; exact ⟨_, rfl⟩
+      by_cases h7 : k = 7
+      · subst h7; exact ⟨_, rfl⟩
+      by_cases h1 : k = 1
+      · subst h1; exact ⟨_, rfl⟩
+      by_cases h32 : k = 32
+      · subst h32; exact ⟨d, by simp [PropSpec.one]⟩
+      · exact ⟨_, PropSpec.one_id (k := k) rfl d 0 (by omega) (by rw [UInt64.lt_iff_toNat_lt]; simp; omega) h6 h7 h1 h32⟩
+    obtain ⟨d', h1⟩ := this
+    simp only [PropSpec.go, splitTok, h5, h14, ite_false, Option.bind_some, h1]
+    rw [ih f (by simp at hf; omega) d']; rfl
+  | @num r toks bs h8 _ _ ih =>
+    intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+    simp only [List.cons_append, PropSpec.go, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (by omega), e1, e2, Option.bind_some]
+    simp only
+    rw [PropSpec.one_id (k := 5) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide), Option.bind_some]
+    simp only
+    rw [ih f (by simp [h8] at hf; omega) d]; simp
+  | @id r toks nm hne _ ih =>
+    intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, PropSpec.go, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+      Option.map_some, Option.bind_some]
+    rw [PropSpec.one_id (k := 14) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide), Option.bind_some]
+    simp only
+    rw [ih f (by simp at hf; omega) d]; simp
+
 /-- the same, no ascribed let and no def named like a root name: `ds` is the identity -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
@@ -2049,7 +2232,7 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokD ts toks) (hm : noM
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1)
     (ha : AscSpec.noAsc (ts.length + 1) ts = true)
     (hk : NameSpec.namesOk ts = true) : ds ts = some ts := by
-  unfold ds; rw [dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
+  unfold ds PropSpec.props; rw [props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
   unfold AscSpec.dsA; rw [ite_eq_left ha, Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk]
 

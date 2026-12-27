@@ -56,3 +56,15 @@ def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
   let v : UInt64 := match a + b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b
 ====
   let v : UInt64 := match a + b + 1 with | 1 => b | _ => a; if v < 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 = v then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v = 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v ≠ 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 ≤ v then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v ≥ 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v == 1 ∧ v = b then 9 else b
