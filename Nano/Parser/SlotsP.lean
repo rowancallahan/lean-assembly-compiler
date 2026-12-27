@@ -75,10 +75,10 @@ theorem ch_all (f : Nat) :
     | (intros; exact Nat.le_refl _)
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ nw nb
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ _ _ _ nw nb
     exact Ch.app nw (m := (nx1, s.width) :: _) ⟨Nat.le_refl _, nb⟩
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ nw nb
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb
     exact Ch.app nw (m := (nx1, l.width + rr.width) :: _) ⟨Nat.le_refl _, by rw [← Nat.add_assoc]; exact nb⟩
   case E.ite =>
     intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne

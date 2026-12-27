@@ -8,13 +8,28 @@ theorem flat2_len' : ∀ nm : List UInt64, (nm.flatMap (fun c => [1, c])).length
   | [] => rfl
   | c :: t => by rw [List.flatMap_cons, List.length_append, flat2_len' t]; simp; omega
 
+/-- the words of nano's prelude that are tokens of their own: rd len len' put bnew bsize bget bset bpush Buf -/
+def preW : List (List UInt8) :=
+  [[114, 100],
+   [108, 101, 110],
+   [108, 101, 110, 39],
+   [112, 117, 116],
+   [98, 110, 101, 119],
+   [98, 115, 105, 122, 101],
+   [98, 103, 101, 116],
+   [98, 115, 101, 116],
+   [98, 112, 117, 115, 104],
+   [66, 117, 102]]
+/-- a name token: some letters, each a byte and no dot, and not a prelude word.  The emitter needs it (Nano/Expr/AcceptP.lean): it writes names as strings -/
+abbrev NmOK (nm : List UInt64) : Prop := nm ≠ [] ∧ (∀ c ∈ nm, (c.toNat < 256) ∧ (c ≠ 46)) ∧ nm ∉ preW.map (·.map UInt8.toUInt64)
+
 inductive TokL : List UInt64 → List Tok → Prop
   | nil : TokL [] []
   | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokL r toks →
       TokL (t :: r) (.k t.toNat :: toks)
   | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokL r toks →
       TokL (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
-  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : nm ≠ [] → TokL r toks →
+  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : NmOK nm → TokL r toks →
       TokL (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
 
 /-- the token buffer decodes (as `TokL`) to some token list -/

@@ -121,7 +121,7 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
           rcases hv with hv | hv
           · have := hTo v hv; have := DefC.olen hD; omega
           · subst hv; simp [bsize]; have := DefC.olen hD; omega)
-      (by rw [eo1]; simp [bpush, defT, proA, pushA, push]; omega) hlen
+      (by rw [eo1]; simp [bpush, defT, proA]; omega) hlen
     have hl0 := DefsC.olen hr
     have hl1 := DefC.olen hD
     have pT : P.T T.length = o.length := by

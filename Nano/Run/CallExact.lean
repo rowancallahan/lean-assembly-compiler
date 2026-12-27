@@ -77,7 +77,7 @@ theorem u_neg16 (r : Nat) (hr : r < 251) : g_0 - ((r.toUInt64 <<< 3) + 16) = iu 
   apply UInt64.toNat.inj; rw [iu_toNat]
   have hsz : UInt64.size = 18446744073709551616 := rfl
   simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, g_0, Nat.toUInt64, hsz]; omega
-theorem u_pos (r c : Nat) (hr : r < 251) (hc : c < 2048) : (r.toUInt64 <<< 3) + UInt64.ofNat c = iu (8 * (r : Int) + (c : Int)) := by
+theorem u_pos (r c : Nat) (_hr : r < 251) (_hc : c < 2048) : (r.toUInt64 <<< 3) + UInt64.ofNat c = iu (8 * (r : Int) + (c : Int)) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.toUInt64]; omega
 

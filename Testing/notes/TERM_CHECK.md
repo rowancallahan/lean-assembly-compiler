@@ -47,6 +47,7 @@ from an older green, so they accept fewer programs):
 * **Correction.** This note said that B2 never accepts a text that `emitXs` rejects (run once on 4941 texts). That was wrong: TRIAL-EXPORT found 538 such programs
   among 13,431 dense ones, all with a number in a pair (`let k := (b, 1); 3`). No theorem covered their code. The number rule of NUM_RULE.md refuses all 538, and the step `numrule` now
   runs both front ends on every text and fails if only the compiler accepts one (`Testing/nano/v2self/numrule/accept.py`).
+  Since 2026-12-27 this is a theorem: `ExprSpec.emitXs_of_accept` (ACCEPT.md).
 
 ## 2. What the normaliser does, and what is trusted
 

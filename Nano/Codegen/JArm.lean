@@ -120,24 +120,27 @@ def e28 (c : Buf) (n i p d x y : UInt64) : UInt64 := e26 c n i 8 d x y * e60 (e2
 /-- 1 iff i is followed by `jal 0 _` -/
 def e29 (c : Buf) (n i : UInt64) : UInt64 := if e20 c n (i + 1) == 13 then e60 (e21 c (i + 1)) 0 else 0
 
-/-! ## li (`liBytes`, `liT`) -/
-/-- C as an unsigned byte value (`Int.toNat`: negative ↦ 0) -/
-def e30 (v : UInt64) : UInt64 := if e14 v == 1 then 0 else v
-/-- `liBytes`: up to k pairs `slli _ _ _; addi _ _ c` from j, acc · 256 + c -/
+/-! ## li (`liT`: 11-bit pieces) -/
+/-- `liV`: up to k pairs `slli _ _ 11; addi _ _ c` from j, a · 2048 + c -/
 def e31 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, c, n, j, a => a
   | k + 1, c, n, j, a =>
-    if e20 c n j == 2 then (if e20 c n (j + 1) == 1 then e31 k c n (j + 2) (a * 256 + e30 (e23 c (j + 1))) else a) else a
+    if e20 c n j == 2 then (if e23 c j == 11 then
+      (if e20 c n (j + 1) == 1 then e31 k c n (j + 2) (a * 2048 + e23 c (j + 1)) else a) else a) else a
 /-- the li value of the atom at i -/
-def e32 (c : Buf) (n i : UInt64) : UInt64 := e31 8 c n (i + 1) 0
-/-- k pairs `slli d d 8; addi d d byte` from j, bytes from the top of s -/
-def e33 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, c, n, j, d, s => 1
-  | k + 1, c, n, j, d, s =>
-    if e26 c n j 2 d d 8 * e26 c n (j + 1) 1 d d ((s >>> 56) &&& e_6) == 1 then e33 k c n (j + 2) d (s <<< 8) else 0
+def e32 (c : Buf) (n i : UInt64) : UInt64 := e31 5 c n (i + 1) (e23 c i)
+/-- 11 · `liN v`: the shift of v's top piece -/
+def e30 (v : UInt64) : UInt64 :=
+  if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+  else if v < 36028797018963968 then 44 else 55
+/-- `liQ`: b / 11 pairs `slli d d 11; addi d d piece` from j, the pieces of v below bit b, top first -/
+def e33 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, c, n, j, d, v, b => 1
+  | k + 1, c, n, j, d, v, b =>
+    if b == 0 then 1 else
+    if e26 c n j 2 d d 11 * e26 c n (j + 1) 1 d d ((v >>> (b - 11)) &&& 2047) == 1 then e33 k c n (j + 2) d v (b - 11) else 0
 /-- 1 iff the list at i starts with `liT d v` -/
-def e34 (c : Buf) (n i d v : UInt64) : UInt64 :=
-  if v < 2048 then e26 c n i 1 d 0 v else e26 c n i 1 d 0 0 * e33 8 c n (i + 1) d v
+def e34 (c : Buf) (n i d v : UInt64) : UInt64 := e26 c n i 1 d 0 (v >>> e30 v) * e33 5 c n (i + 1) d v (e30 v)
 
 /-! ## atoms -/
 /-- **`cand`**: the atom code at J pc i (0: none) -/
@@ -146,7 +149,7 @@ def e35 (c : Buf) (n i : UInt64) : UInt64 :=
   let k2 := e20 c n (i + 1);
   if k == 1 then
     (if e22 c i == 0 then
-      (if k2 == 2 then (if e23 c (i + 1) == 8 then
+      (if k2 == 2 then (if e23 c (i + 1) == 11 then
         (if e60 (e21 c (i + 1)) (e21 c i) * e60 (e22 c (i + 1)) (e21 c i) == 1 then 1 else 2) else 2) else 2)
      else 2)
   else if k == 4 then
@@ -186,7 +189,7 @@ def e35 (c : Buf) (n i : UInt64) : UInt64 :=
   else 0
 /-- the J length of atom t at i -/
 def e36 (c : Buf) (n i t : UInt64) : UInt64 :=
-  if t == 1 then (if e32 c n i < 2048 then 1 else 17)
+  if t == 1 then 1 + e30 (e32 c n i) / 11 * 2
   else if t == 16 then 1
   else if t == 6 then 2 else if t == 7 then 2 else if t == 8 then 2 else if t == 9 then 2 else if t == 10 then 2
   else if t == 11 then 2 else if t == 15 then 2 else if t == 18 then 2 else if t == 19 then 2 else 1

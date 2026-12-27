@@ -10,7 +10,7 @@ are ONE atom, so their interior J pcs are not anchors.
   are consistent along every edge), and the image relation `NatV C I := ∃ tl, C = jOf tl ∧ I = imgOf tl ∧ NWf tl`.
 Definitions only; the static laws (entry, off_le, vis_*, live_ret) are proved in NatImgLaws.lean. -/
 import Nano.Run.GTarget
-import Nano.Run.LiBytes
+import Nano.Run.Expr
 import Nano.Run.NatT.LiDef
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc
@@ -22,7 +22,7 @@ inductive NCmp where
 
 /-- **atoms** -/
 inductive NTm where
-  /-- `liT8 d v` ↔ GenArm's `li` (`liL`: movz / movn / movk chain) -/
+  /-- `liT d v` ↔ GenArm's `li` (`liL`: movz / movn / movk chain) -/
   | li (d : Nat) (v : UInt64)
   /-- `addi d n imm` ↔ `add` / `sub` immediate; `n = 0`: `li` of the (sign-extended) immediate -/
   | addi (d n : Nat) (imm : Int)
@@ -70,7 +70,7 @@ namespace NTm
 
 /-- the J instructions of an atom -/
 def j : NTm → List J
-  | .li d v => liT8 d v
+  | .li d v => liT d v
   | .addi d n imm => [.addi d n imm]
   | .alu op d a b => [.alu op d a b]
   | .ld d n off => [.ld d n off]
