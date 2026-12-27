@@ -2,6 +2,8 @@
 """proto2.py OUTDIR FLAGS: PROTOTYPES of smaller code (Testing/notes/CODE_SIZE_2.md), no proofs.  FLAGS: comma list, or `none`.
  HP   the checked push of t0 is a shared helper behind the start stubs, called by `jal ra` (the body does not need ra: it is in the frame)
  HR   the prims bnew bget bset bpush rd and the release code are shared helpers too
+ IN   with HR: bget and bset stay inline (tight loops)
+ IB   with IN: bpush / put inline too;  IR   with IN: rd (input byte) inline too
  K    constants in 11-bit pieces, as many as needed (1, 3, 5, 7, 9, 11 words; was 1 or 17)
  PRO  prologue: one room check for ra, s0 and the locals (6 words, was 12)
  L    `let x := constant or one-word local`: no push and pop
@@ -16,9 +18,11 @@ P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/La
      "Dsg": "Nano/Lexer/Dsg", "Par1": "Nano/Parser/Par1", "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Gen": "Nano/Codegen/Gen",
      "JArm": "Nano/Codegen/JArm", "JArmTop": "Nano/Codegen/JArmTop", "JX86": "Testing/x86/X86K/JX86", "JX86Top": "Testing/x86/X86K/JX86Top"}
 O = sys.argv[1]; F = set(sys.argv[2].split(",")) - {"none"}
-assert F <= {"HP", "HR", "K", "PRO", "L", "T", "X", "CO", "N"}, F
+assert F <= {"HP", "HR", "K", "PRO", "L", "T", "X", "CO", "N", "IN", "IB", "IR"}, F
 assert "T" not in F or "HR" in F, "T is written for the prim helpers"
 assert not {"T", "L"} <= F
+assert "IN" in F or not {"IB", "IR"} & F
+assert "IN" not in F or ("HR" in F and "T" not in F)
 def sub(t, *prs):
     for a, b in prs:
         assert t.count(a) == 1, (t.count(a), a); t = t.replace(a, b)
@@ -48,8 +52,10 @@ else:
              "g12 6 15 16", "g10 7 7 1", "g12 7 5 0"]
     RDI = ["g11 6 31 0", "g10 5 0 0", "g4 7 6 29 12", "g1 0 0 5 28 6", "g2 g_3 4 5 5 0", "g12 5 31 0"]
     REST = ["g11 5 31 0", "g11 6 31 8", "g10 31 31 8", "g10 30 6 0", "g12 5 31 0"]
+INL = {n for f, m in (("IN", "bget bset"), ("IB", "bpush"), ("IR", "rd")) if f in F for n in m.split()}
 addr = 11; ADDR = {}; HELP = []
 for f, n, ws in (("HP", "push", PUSH5), ("HR", "bget", BGET), ("HR", "bset", BSET), ("HR", "bpush", BPUSH), ("HR", "rd", RDI), ("HR", "rest", REST)):
+    if n in INL: continue
     if f in F: ADDR[n] = addr; HELP.append(ws + [RET]); addr += len(ws) + 1
 if "HR" in F: ADDR["bnew"] = addr
 BNEW = """def g77 (o : Buf) (u : UInt64) : Buf :=
@@ -90,7 +96,13 @@ def gen(t):
         rest = (f"  if p == 1 then bpush o (g10 5 29 0) else if p == 3 then bpush o (g10 5 29 0) else if p == 6 then bpush o (g11 5 5 0)\n" if "T" in F else
                 f"  if p == 1 then g21 (bpush o (g10 5 29 0)) else if p == 3 then g21 (bpush o (g10 5 29 0))\n"
                 "  else if p == 6 then bpush (bpush (bpush o (g11 5 31 0)) (g11 5 5 0)) (g12 5 31 0)\n")
-        t = redef(t, "g32", "def g32 (o : Buf) (p u : UInt64) : Buf :=\n  let h := bsize o;\n" + rest +
+        inl = ""
+        for f, n, cond, ws in (("g97", "bget", "p == 7", BGET), ("g98", "bset", "p == 8", BSET), ("g99", "rd", "p == 2", RDI), ("g96", "bpush", "", BPUSH)):
+            if n not in INL: continue
+            b, r = seq("o", ws); inl += f"def {f} (o : Buf) : Buf :=\n  let h := bsize o;\n{b}\n  {r}\n"; ADDR[n] = 0
+            if cond: rest += f"  else if {cond} then {f} o\n"
+        if "bpush" in INL: rest += "  else if p == 4 then g96 o else if p == 9 then g96 o\n"
+        t = redef(t, "g32", inl + "def g32 (o : Buf) (p u : UInt64) : Buf :=\n  let h := bsize o;\n" + rest +
             f"  else bpush o (g13 1 h (if p == 2 then {ADDR['rd']} else if p == 5 then {ADDR['bnew']} else if p == 7 then {ADDR['bget']} else if p == 8 then {ADDR['bset']} else {ADDR['bpush']}))\n")
         t = redef(t, "g60", f"def g66 (o : Buf) : Buf := {call('rest')}\ndef g60 (o : Buf) (y : UInt64) : Buf := if y == 1 then g66 o else o\n")
     if "PRO" in F:

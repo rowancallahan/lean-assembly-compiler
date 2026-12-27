@@ -90,3 +90,17 @@ Not recommended:
 **Recommendation:** K, X, HR, PRO, CO, N in one batch with one regeneration (about 2,200 lines): 580 KB and 1.08 MB, 55 % and 52 % of the limits.
 With the queued features, scaled by the same factor: about 710 KB and 1.32 MB. Add the two-program lemma only if one program gets tight again.
 T is the next step after that, mainly for speed (−19 % instructions).
+
+## 5. Speed of the kernels: the hot prims stay inline (this replaces HR in sections 2 and 4)
+
+`ktime.py`: the 28 programs of `Testing/programs/kernels`, native x86-64, against the base. Noise between two runs of the same code: up to 5 %.
+
+| variant | self_X RISC-V / x86-64 | geomean time | worst kernels |
+|---|--:|--:|---|
+| HR K PRO X (all prims shared) | 663,424 / 1,237,349 | +6 % | isort +60 %, histogram +45 %, editdist +23 % |
+| same, bget and bset inline | 721,516 / 1,331,113 | +3 % | base64 +22 %, histogram +17 %, varint_dec +17 % |
+| K PRO X (nothing shared) | 766,888 / 1,404,444 | −2 % | wc +11 to +15 %, with 4 % fewer instructions |
+| **step A: only bnew and the release code shared, K PRO X** | **750,724 / 1,382,348** | −5 % | splitmix +2 % |
+| **step B: the same, CO N** | **667,780 / 1,228,867** | −9 % | wc +3 to +7 % |
+
+ARM: only qemu here, so instruction counts but no hardware times.
