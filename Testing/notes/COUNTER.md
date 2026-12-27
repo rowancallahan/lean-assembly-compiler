@@ -59,3 +59,9 @@ Rules:
 Proof: `bridge/Bridge/Close/Loop.lean`. The loop's stored value is `fun ts => Nat.rec _ z s (the counter) (the other parameters)`;
 `ins_eq` says that a function with one more parameter at place `c` is the function without it, applied at that place.
 The `.zero` and `.succ` equations have `0` and `n + 1` at place `c` of the left side. For `c = 0` these are the statements from before.
+
+Together with structures (`keep_round1_struct1b` @ 58a7f6d2, trial merge, not pushed): only generated files, the lexer README and `bridge/lakefile.toml` conflict;
+the merged compiler reaches its fixpoint (663,500 bytes). `names.py`: 2,535 programs, 0 wrong accepts; with the 949 new ones of `counter/names_later.patch`
+(counter in a later place) also 0 wrong, but **all 663 valid ones are refused**: `TypSpec.top` and `clause` read a loop only as `Nat → …`, `| 0 , …`, `| n + 1 , …`.
+A text without a structure skips that stage and is not affected. To do when both are in one base: `TypSpec.top`, `clause`, the same in `Typ.lean`, and
+`TypClause`, `TypTop`, `TypSize`, `TypTok`.
