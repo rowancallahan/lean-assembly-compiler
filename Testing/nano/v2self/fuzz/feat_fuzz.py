@@ -286,7 +286,7 @@ class Dense:
     """one def f, dense in small literals: every number may be a Nat or a UInt64 in Lean, and the last expression shows which.
     Types: U (UInt64), P (a pair), T (a triple)."""
     TY = {"U": "UInt64", "P": "UInt64 × UInt64", "T": "UInt64 × UInt64 × UInt64"}
-    def __init__(s, rng): s.r, s.n, s.V = rng, 0, {"U": ["a", "b"], "P": ["p"], "T": []}
+    def __init__(s, rng): s.r, s.n, s.nested, s.V = rng, 0, False, {"U": ["a", "b"], "P": ["p"], "T": []}
     def num(s): return s.r.choice("0 0 1 1 2 3 5 7 63 64 65 18446744073709551615".split())
     def us(s): return s.V["U"] + ([f"{p}.{i}" for p in s.V["P"] for i in "12"] if s.r.random() < 0.02 else [] if s.V["U"] else ["1"])
     def fresh(s):
@@ -335,7 +335,7 @@ class Dense:
             vs = []
             for t in "UU" if ty == "P" else "UP" if r.random() < 0.97 else "UUU": s.n += 1; vs.append((f"k{s.n}", t))
             return f"{kw} ({', '.join(v for v, _ in vs)}) := {s.val(ty, d)}{sep}" + s.under(vs, body)
-        val = s.val(ty, d); v = s.fresh(); asc = f" : {s.TY[ty]}" if r.random() < 0.02 else ""
+        val = s.nest() if ty == "U" and d > 0 and r.random() < 0.3 else s.val(ty, d); v = s.fresh(); asc = f" : {s.TY[ty]}" if r.random() < 0.02 else ""
         return f"{kw} {v}{asc} := {val}{sep}" + s.under([(v, ty)], body)
     def val(s, ty, d):
         r = s.r
@@ -348,6 +348,11 @@ class Dense:
         if ty == "P" and k < 0.55: return f"hp {s.par(s.e(d - 1))} {s.par(s.e(d - 1))}"
         if ty == "T" and s.V["P"] and k < 0.55: return f"({s.e(d)}, {r.choice(s.V['P'])})"
         return "(" + ", ".join(s.e(d) for _ in range(2 if ty == "P" else 3)) + ")"
+    def nest(s):
+        """a let whose value is a let (or match) with a match inside and a literal operand at its end: open in Lean until used"""
+        r = s.r; s.n += 1; s.nested = True; j = f"k{s.n}"; m = "(" + s.mat(1, lambda: r.choice(s.us()) if r.random() < 0.7 else s.num()) + ")"
+        end = s.under([(j, "U")], lambda: r.choice([f"{j} {r.choice('+-*')} {s.num()}"] * 2 + [f"{s.num()} {r.choice('+-*')} {j}", j, f"{j} + {r.choice(s.us())}"]))
+        return r.choice([f"(let {j} := {m}; {end})"] * 3 + [f"{m} + {s.num()}", f"(if {s.cond(0)} then {m} else {s.num()})"])
     def e(s, d):
         r = s.r; k = r.random()
         if d <= 0 or k < 0.22: return s.num() if r.random() < 0.6 else r.choice(s.us())
@@ -367,6 +372,7 @@ class Dense:
         r = s.r; o = lambda: s.par(s.e(1)); k = r.random()
         if k < 0.3: return f"if {s.cond(1)} then 1 else 2"
         if k < 0.45: return f"{o()} >>> 60"
+        if k < (0.8 if s.nested else 0.5): return f"({r.choice(s.us())} {r.choice(['>>>', '<<<'])} {s.num()}) + {r.choice(s.us())}"   # a shift, then a let's use
         if k < 0.6: return s.mat(2, lambda: s.e(1))
         return s.e(2)
     def lets(s, k): return s.last() if k == 0 else s.let(s.r.choice([0, 1, 1, 2]), lambda: s.lets(k - 1), s.r.choice([";\n  ", ";\n  ", "\n  "]))

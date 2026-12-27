@@ -17,3 +17,9 @@
   let p := (match 64 with | 64 => a | _ => b); 5 + p
 ====
   let p := (let q := (match b with | 7 => a | _ => b); q + 0); p
+====
+  let p := 0; (match a with | _ => p)
+====
+  let p := 0; (match 3 with | d => p)
+====
+  let t := (let d := (match a with | 63 => b | e => 0); d + 65); 2

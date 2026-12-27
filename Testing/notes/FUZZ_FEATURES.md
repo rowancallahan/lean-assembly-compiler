@@ -33,7 +33,7 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
 * `Testing/nano/v2self/fuzz/feat_hand.py DIR FILE…` and `feat_hand/*.txt`: 469 hand-written probes (bodies of one def, or
   whole programs) with the same verdict: `cmp` 62, `lex` 72 (operators glued to names and to each other), `pipe` 50,
   `match` 32, `letnl` 40, `shift` 48, `asc` 24, `nn` 10, `fuel` 45, `trivia` 95 — plus `strict_fixed.txt` (12 probes:
-  the base gaps below, closed by strictgaps; Lean rejects all of them, so nano must too). `base_gaps.txt` is for open gaps (8 probes, Dense mode below). `feat_branches.sh` runs them on every tip (from 06:00 on).
+  the base gaps below, closed by strictgaps; Lean rejects all of them, so nano must too). `base_gaps.txt` is for open gaps (10 probes, Dense mode below). `feat_branches.sh` runs them on every tip (from 06:00 on).
 * `main_checks.sh`: step `fuzz_feat`, opt-in (`FEAT=1`, `NF` programs per feature, default 40); SKIP otherwise, so the
   default run time is unchanged.
 * Harness check: with a deliberately wrong oracle (`put` flips a bit in the Lean copy), 5 of 5 accepted programs are
@@ -171,7 +171,8 @@ In 62 hand-made programs Lean rejects the use as a UInt64 of a tuple field that 
 (`NumSpec.lw`) when the tuple comes from a `match` or a tuple `let`; a `match` with the single arm `| c =>` is fine.
 
 Run on wave1 e5c0c5c3 (RISC-V only): 8,000 programs and 1,545 mutants, 3,917 + 374 accepted, 4 wrong accepts, 0 wrong values.
-A fifth came from the structure session's dense mode.  All five are older than wave1's last merges, OPEN, and in `base_gaps.txt`:
+A fifth came from the structure session's dense mode.  Six and seven came after the mode got nested lets as values
+(1,400 programs, 615 accepted, 10 wrong accepts, 7 of them number 5).  All seven are in wave1 e5c0c5c3, 1 to 5 also in older compilers; OPEN, and in `base_gaps.txt`:
 
 | | program | why nano misses it (read from NumSpec, no fix tested) |
 |---|---|---|
@@ -180,6 +181,8 @@ A fifth came from the structure session's dense mode.  All five are older than w
 | 3 | `let (p, q) := (a, if a < b then (match b with \| 64 => 65 \| _ => a) else 64, b); b` | `col` gives the fields of a nested tuple demand 1, so `mixIte` is not checked |
 | 4 | `let p := (match 64 with \| 64 => a \| _ => b); if 5 < p then 1 else 2` | a literal-only scrutinee makes p late |
 | 5 | `let p := (let q := (match b with \| 7 => a \| _ => b); q + 0); (b >>> 5) + p` | `opl` stops at a let, so `wl` does not see the `0` |
+| 6 | `let p := 0; (match 3 with \| _ => p)` | not analysed; fine with a typed scrutinee or the arm `\| d =>` |
+| 7 | `let (p, q) := (b, a); let t := (let d := (match p with \| 63 => b \| e => 0); d + 65); 2` | as 5, without a shift; fine if `p` is a parameter |
 
 ## How to rerun
 

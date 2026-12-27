@@ -13,3 +13,7 @@
   let p := (match 64 with | 64 => a | _ => b); if 5 < p then 1 else 2
 ====
   let p := (let q := (match b with | 7 => a | _ => b); q + 0); (b >>> 5) + p
+====
+  let p := 0; (match 3 with | _ => p)
+====
+  let (p, q) := (b, a); let t := (let d := (match p with | 63 => b | e => 0); d + 65); 2
