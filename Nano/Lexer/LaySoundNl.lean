@@ -170,8 +170,8 @@ theorem con_mem {b : Bool} {i j : Nat} {R : Bool × List Nat} (h : j ∈ (con b 
   · exact Or.inr h
   · simpa [con] using h
 
-/-- at most `f` offsets, each inside the text -/
-def SitesOk (f : Nat) (x : List UInt8) (R : Bool × List Nat) : Prop := (R.2.length ≤ f) ∧ (∀ j ∈ R.2, j < x.length)
+/-- at most `3 f` offsets, each inside the text -/
+def SitesOk (f : Nat) (x : List UInt8) (R : Bool × List Nat) : Prop := (R.2.length ≤ 3 * f) ∧ (∀ j ∈ R.2, j < x.length)
 
 theorem ok_ite {f : Nat} {x : List UInt8} {c : Prop} [Decidable c] {a b : Bool × List Nat} (ha : SitesOk f x a)
     (hb : SitesOk f x b) : SitesOk f x (if c then a else b) := by split <;> assumption
@@ -180,6 +180,21 @@ theorem ok_ite {f : Nat} {x : List UInt8} {c : Prop} [Decidable c] {a b : Bool �
 theorem go_sites : ∀ (f : Nat) (x : List UInt8) (i : Nat) (s : St), SitesOk f x (go f x i s)
   | 0, x, i, s => by simp [go, SitesOk]
   | f + 1, x, i, s => by
+      have D : ∀ (b : Bool) (j : Nat) (s' : St), i < x.length → SitesOk (f + 1) x (con b i (con true i (con true i (go f x j s')))) := by
+        intro b j s' hi
+        have ih := go_sites f x j s'
+        refine ⟨?_, fun k hk => ?_⟩
+        · have h1 := con_len b i (con true i (con true i (go f x j s')))
+          have h2 := con_len true i (con true i (go f x j s'))
+          have h3 := con_len true i (go f x j s')
+          have := ih.1; omega
+        · rcases con_mem hk with e | e
+          · omega
+          rcases con_mem e with e | e
+          · omega
+          rcases con_mem e with e | e
+          · omega
+          · exact ih.2 k e
       have C : ∀ (b : Bool) (j : Nat) (s' : St), i < x.length → SitesOk (f + 1) x (con b i (go f x j s')) := by
         intro b j s' hi
         have ih := go_sites f x j s'
@@ -192,7 +207,7 @@ theorem go_sites : ∀ (f : Nat) (x : List UInt8) (i : Nat) (s : St), SitesOk f 
       unfold go
       by_cases hi : i < x.length
       · simp only [hi, ite_true]
-        repeat' (first | exact P _ _ | exact C _ _ _ hi | apply ok_ite)
+        repeat' (first | with_reducible exact P _ _ | with_reducible exact D _ _ _ hi | with_reducible exact C _ _ _ hi | apply ok_ite)
       · simp [hi, SitesOk]
 
 end LaySpec

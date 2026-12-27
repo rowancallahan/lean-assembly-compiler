@@ -7,10 +7,10 @@ import Nano.Lexer.NlSpec
 namespace NanoMain
 open ParSpec
 
-/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 106
-(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`), which `TypSpec.tyDs` removes -/
-def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 106))
-theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ ((100 ≤ k) ∧ (k ≤ 106)) := by
+/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 107
+(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`, `inductive`), which `EnumSpec.enums` (107) and `TypSpec.tyDs` remove -/
+def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 107))
+theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ ((100 ≤ k) ∧ (k ≤ 107)) := by
   unfold dsTag okTag at h; simp at h; omega
 
 /-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/

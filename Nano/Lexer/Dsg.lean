@@ -1201,6 +1201,8 @@ def t163 : Nat → Buf → UInt64 → Buf → Buf
         if (if t0 t e == 0 then 1 else if b == 0 then 1 else if b < 10 then bget t (e + 2) ||| bget t (e + 3) ||| bget t (e + 4) ||| bget t (e + 5) ||| bget t (e + 6) |||
           bget t (e + 7) ||| bget t (e + 8) else 1) == 0 then t163 n t (e + 9) (bpush (bpush (bpush (bpush (bpush o 55) 14) 1) (48 + b)) 0)
         else bnew
+      else if (if bget t i == 13 then if bget t e == 13 then if bget t (e + 1) == 55 then bget t (e + 2) else 0 else 0 else 0) == 14 then
+        t163 n t (e + 3) (bpush (bpush (bpush o 14) 1) 46)
       else if (if bget t i == 18 then bget t e else 0) == 102 then
         let (j, r) := t275 16777216 t (e + 1) (e + 1) 1 (bpush (bpush (t260 6 1266714704878610 o) 0) 19);
         if j == 0 then bnew else t163 n t j r
@@ -1336,11 +1338,195 @@ def t273 (t : Buf) : Buf :=
     let o := t169 16777216 t 0 bnew;
     if bsize o < 16777216 then o else bnew
 
+-- the first n characters of the name at i, packed
+def t258 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, a => a
+  | n + 1, t, i, a => if bget t i == 1 then t258 n t (i + 2) (a * 256 + bget t (i + 1)) else a
+
+-- Lean defines this name itself for every structure and inductive type (v: its first 5 characters, `t258`; so a few more names are refused)
+def t245 (v : UInt64) : UInt64 :=
+  if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1 else if v == 427155223113 then 1
+  else if v == 427155223109 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else 0
+
+-- a name without a dot at i that is no `match` or `with`, or not one Lean itself defines for an inductive type (EnumSpec.badCtor; by
+-- the first 5 characters, so a few more names are refused)
+def t277 (t : Buf) (i : UInt64) : UInt64 :=
+  if t201 16777216 t (i + 1) == 0 then 0 else if t245 (t258 5 t (i + 1) 0) == 1 then 0
+  else if t2 t i (t0 t i) == 1 then 0 else if t3 t i (t0 t i) == 1 then 0 else 1
+
+-- the place, from j on, of the constructor named by the piece at x among the `| c` from k on, plus 1; 0: none
+def t278 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, k, j => 0
+  | n + 1, t, x, k, j =>
+    if (if bget t k == 18 then bget t (k + 1) else 0) == 14 then
+      if t0 t (k + 1) == 0 then 0 else if t200 16777216 t x (k + 2) == 0 then t278 n t x (t0 t (k + 1)) (j + 1) else j + 1
+    else 0
+
+-- the constructors `| x | y …` from k on (the first at s, j before k): the position after them and their number (0: reject)
+def t279 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, t, s, k, j => (0, 0)
+  | n + 1, t, s, k, j =>
+    if (if bget t k == 18 then bget t (k + 1) else 0) == 14 then
+      if (if t0 t (k + 1) == 0 then 0 else t277 t (k + 1)) == 0 then (0, 0)
+      else if t278 16777216 t (k + 2) s 0 == j + 1 then t279 n t s (t0 t (k + 1)) (j + 1) else (0, 0)
+    else (k, j)
+
+-- the constructor `.x` or `C.x` at i of the enum of row e: its place plus 1, or 0
+def t280 (t u : Buf) (e i : UInt64) : UInt64 :=
+  let a := t263 16777216 t (i + 1);
+  let k := bget u (e + 2);
+  if (if a == i + 1 then 1 else t200 16777216 t (i + 1) (bget u (e + 1) + 1)) == 0 then 0
+  else if bget t a == 0 then 0 else if t201 16777216 t (a + 2) == 0 then 0 else t278 16777216 t (a + 2) k 0
+
+-- a number of the buffer g is x: 1
+def t284 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, g, x, i => 0
+  | n + 1, g, x, i => if i < bsize g then if bget g i == x then 1 else t284 n g x (i + 1) else 0
+
+-- a row
+def t287 (u : Buf) (a b c d : UInt64) : Buf := bpush (bpush (bpush (bpush u a) b) c) d
+
+-- the row, from e on, of the enum named by the piece at i, or 0
+def t294 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, u, i, e => 0
+  | n + 1, t, u, i, e => if e == 0 then 0 else if t200 16777216 t i (bget u (e + 1) + 1) == 0 then t294 n t u i (bget u e) else e
+
+-- is the `match` before i one on the enum of row e: the position of its last arm, or 0 (EnumSpec.scan).  g: the constructors tested (place plus 1), l: the last
+-- arm so far; d, q, b, h as there
+def t283 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64
+  | 0, t, u, i, d, q, b, h, e, l, g => 0
+  | n + 1, t, u, i, d, q, b, h, e, l, g =>
+    let j := t0 t i;
+    let k := if i < bsize t then bget t i else 1;
+    let z := bget u (e + 3);
+    let c := bsize g;
+    let w := t284 16777216 g (z + 1) 0;
+    if (if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else if k == 7 then (if d == 0 then 1 else 0)
+        else if k == 13 then (if d + q == 0 then 1 else 0) else 0) == 1 then (if c == z then l else if c < z then w * l else 0)
+    else if j == 0 then 0
+    else if (if k == 18 then d + q + b else 1) == 0 then
+      let y := t0 t j;
+      let m := bget t y;
+      let x := if t201 16777216 t (j + 1) == 0 then t280 t u e j else if c == 0 then 0 else if (if m == 19 then h else 0) == 1 then z + 1 else 0;
+      if (if bget t j == 14 then if y == 0 then 0 else if x == 0 then 0 else if (if m == 18 then 19 else m) == 19 then 1 - (w ||| t284 16777216 g x 0) else 0 else 0) == 1 then
+        t283 n t u y d q b 0 e (if h == 1 then i else l) (bpush g x)
+      else 0
+    else
+      let a := t2 t i j;
+      let v := if d + q == 0 then k0 + 1 else k0;
+      if (if b == 2 then a * v else 0) == 1 then 0
+      else t283 n t u j (if k == 6 then d + 1 else if k == 7 then d - 1 else d)
+        (if 0 < d then q else if k == 2 then q + 1 else if k == 13 then q - 1 else q)
+        (if v == 0 then b else if a == 1 then 1 else if b == 2 then 2 - (t3 t i j + t3 t i j) else b)
+        (if k == 19 then v ||| h else h) e l g
+
+-- the enum of the `match` before i, from row e on (0: another `match`), and the position of its last arm
+def t286 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, t, u, i, e => (0, 0)
+  | n + 1, t, u, i, e =>
+    let l := if e == 0 then e else t283 16777216 t u i 0 0 2 1 e 0 bnew;
+    if e == 0 then (e, l) else if l == 0 then t286 n t u i (bget u e) else (e, l)
+
+-- the number i < 256 as a token
+def t289 (i : UInt64) (o : Buf) : Buf := t260 8 i (bpush o 5)
+
+-- the defs of the constructors from k on (the first is number i) of the enum at x
+def t290 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, x, k, i, o => o
+  | n + 1, t, x, k, i, o =>
+    if (if bget t k == 18 then bget t (k + 1) else 0) == 14 then
+      let y := t0 t x;
+      let o1 := t6 16777216 t x y (bpush (t168 t x (k + 1) (bpush o 1)) 8);
+      t290 n t x (t0 t (k + 1)) (i + 1) (t289 i (t260 7 3764811162999809 (t6 16777216 t x (y - 1) (bpush o1 9))))
+    else o
+
+-- the structure and the defs of the enum at x with the constructors from k on
+def t292 (t : Buf) (x k : UInt64) (o : Buf) : Buf :=
+  let y := t0 t x;
+  let o1 := bpush (bpush (t260 7 3553698890652778 (t6 16777216 t x y (bpush o 105))) 8) 3;
+  let o2 := bpush (t6 16777216 t x y (t260 6 281479808818182 (t168 t x (y - 2) (bpush o1 1)))) 7;
+  t290 16777216 t x k 0 (t260 4 26477120 (t260 7 19632953177152521 (bpush (bpush o2 8) 3)))
+
+-- the rows of what is open without the innermost ones up to one of kind k
+def t293 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, u, s, k => 0
+  | n + 1, u, s, k => if s == 0 then 0 else if bget u (s + 1) == k then bget u s else t293 n u (bget u s) k
+
+-- the variable `@m`
+def t296 (o : Buf) : Buf := bpush (t260 5 7490573959694 o) 0
+
+-- the token from i to j, rewritten: a `match` (a = 1) and a name with a dot of an enum (r - 1: its row, not 0), a `with` (g: not 0 after the `match` of an enum
+-- whose name is at m)
+def t297 (t : Buf) (i j r a g m : UInt64) (o : Buf) : Buf :=
+  if r < 2 then t6 16777216 t i j (if g == 0 then o else t296 (t168 t m (t0 t m - 2) (bpush (t260 4 13958956545 (t260 7 2089712077424034318 (bpush o 13))) 0)))
+  else if a == 1 then bpush (t296 (bpush o 2)) 9
+  else t168 t i (t263 16777216 t (i + 1) + 1) o
+
+-- the rewrite from i on (EnumSpec.go).  u: rows of 4 words: an enum `next name constructors number`, or something open `next kind enum last-arm` (kind 1 `(`,
+-- 2 `let`, 3 `match` before its `with`, 4 after it; enum 0: another `match`); e, s: the first of each; p as there
+def t298 : Nat → Buf → UInt64 → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, u, e, s, p, o => bnew
+  | n + 1, t, i, u, e, s, p, o =>
+    let j := t0 t i;
+    let k := bget t i;
+    let z := bsize u;
+    let g := bget u (s + 2);
+    let y := bget u (s + 1);
+    if i < bsize t then
+      if j == 0 then bnew
+      else if 16777216 < z then bnew
+      else if (if p == 2 then k else 19) == 19 then
+        if k == 107 then
+          let y1 := t0 t j;
+          let a := if bget t y1 == 106 then y1 + 1 else y1;
+          let (x, c) := t279 16777216 t a a 0;
+          if (if bget t j == 14 then if y1 == 0 then 0 else if t201 16777216 t (j + 1) == 0 then 0 else if c < 256 then c else 0 else 0) == 0 then bnew
+          else t298 n t x (t287 u e j a c) z 0 0 (t292 t j a o)
+        else if (if k == 18 then (if y == 4 then g else 0) else 0) == 0 then
+          let a := t2 t i j;
+          let w := t3 t i j;
+          let v := if k == 14 then t201 16777216 t (i + 1) else 1;
+          let (f, l) := if a == 1 then t286 16777216 t u j e else (if v == 0 then t294 16777216 t u (i + 1) e else 0, k0);
+          let c := if k == 6 then k0 + 1 else if k == 2 then k0 + 2 else if a == 1 then k0 + 3 else if w == 1 then k0 + 4 else k0;
+          let m := bget u (g + 1);
+          let s2 := if k == 7 then t293 16777216 u s 1 else if k == 13 then t293 16777216 u s 2 else if k == 1 then 0 else if k == 105 then 0 else if c == 0 then s else z;
+          if (if w == 1 then (if y == 3 then 1 else 0) else if v == 0 then (if p == 1 then 0 else if f == 0 then 1 else t280 t u f i) else 1) == 0 then bnew
+          else t298 n t j (if c == 0 then u else t287 u (if w == 1 then bget u s else s) c (if w == 1 then g else f) (if w == 1 then bget u (s + 3) else l)) e s2
+            (if k == 1 then 0 else if k == 105 then 0 else if k == 19 then 0 else if k == 18 then 1 else p)
+            (t297 t i j (if v == 0 then f + 1 else if a == 1 then f + 1 else 0) a (if w == 1 then g else 0) m o)
+        else
+          let y1 := t0 t j;
+          let x := t280 t u g j;
+          if (if bget t j == 14 then y1 else 0) == 0 then bnew
+          else if i == bget u (s + 3) then
+            let o1 := bpush (t260 3 24904206 (bpush o 18)) 0;
+            if (if t201 16777216 t (j + 1) == 0 then 1 else t4 t j y1) == 1 then t298 n t y1 u e s 2 o1
+            else t298 n t (y1 + 1) u e s p (bpush (t296 (bpush (t6 16777216 t j y1 (bpush (bpush o1 19) 2)) 9)) 13)
+          else if x == 0 then bnew else t298 n t y1 u e s p (t289 (x - 1) (bpush o 18))
+      else t298 n t j u e s p o
+    else o
+
+-- nothing for this stage: no `inductive`, no name that starts with a dot (0: there is something, or a malformed token)
+def t301 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      if t0 t i == 0 then 0 else if bget t i == 107 then 0
+      else if (if bget t i == 14 then bget t (i + 2) else 0) == 46 then 0 else t301 n t (t0 t i)
+    else 1
+
+-- the enums (EnumSpec.enums); row 0 is no row
+def t299 (t : Buf) : Buf :=
+  if t301 16777216 t 0 == 1 then t
+  else
+    let o := t298 16777216 t 0 (t287 bnew 0 0 0 0) 0 0 0 bnew;
+    if bsize o < 16777216 then o else bnew
+
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 (t273 (t162 t)))
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t273 (t162 (t16 16777216 t 0 0 bnew 0 bnew))))
+    if t19 16777216 t 0 == 1 then t128 (t97 (t273 (t299 (t162 t))))
+    else if t19 16777216 t 0 == 2 then t128 (t97 (t273 (t299 (t162 (t16 16777216 t 0 0 bnew 0 bnew)))))
     else bnew
   else bnew
 

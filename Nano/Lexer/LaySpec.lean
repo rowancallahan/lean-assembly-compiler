@@ -23,6 +23,8 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
 * D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.
+* DL (a `.` that starts a name): a `.` that does not touch an identifier, number, `)` or `]` before it is the first character of a constructor `.red`, and can be
+  an argument.  Its byte offset is reported twice (`sites`), so the lexer puts `; ;` before it: without it `f .red` would have the same tokens as `f.red`.
 * F (fields).  In `{ x := a, y := b }`, and after the `with` of `{ p with … }`, the first field's column is a saved position of the
   brace's depth (Lean: `sepByIndent` saves it), and every field after a `,` is at or right of it.  After `structure P where`
   the first field is right of the declaration's column and saves its own; the word after a field's type is the next
@@ -157,6 +159,11 @@ def afterDot (a b : UInt8) : Bool := LexSpec.isW a && (!LexSpec.isD a || (a != 4
 def dotTok (s : St) (w : Bool) : St :=
   { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && (s.adj && w) }
 
+/-- the `.` at `i` can start a `.red` (DL): a word starts right after it, none ends right before it -/
+def leadOk (x : List UInt8) (i : Nat) : Bool := LexSpec.isW (x.getD (i + 1) 0) && !LexSpec.isD (x.getD (i + 1) 0) && !LexSpec.isW (x.getD (i - 1) 0)
+/-- the `.` of a `.red` (DL): a token that can be an argument -/
+def leadTok (s : St) (w : Bool) : St := { tok s true false (s.col + 1) with ok := (tok s true false (s.col + 1)).ok && w }
+
 /-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
 checked), or it opens one -/
 def bar (s : St) : St :=
@@ -279,12 +286,12 @@ def nlS (x : List UInt8) (i j : Nat) (s : St) : St :=
   | none => s
 
 open LexSpec in
-/-- the word from `i` to `j`: a header (`def`, `structure`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
+/-- the word from `i` to `j`: a header (`def`, `structure`, `inductive`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
 save a position), or an identifier / number / type name -/
 def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   let w := (x.drop i).take (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV ∨ w = STRUCT then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDUCT then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
@@ -352,7 +359,9 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
-      else if c == 46 then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)))
+      else if c == 46 then
+        if s.adj then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)))
+        else con (nlR s false).isSome i (con true i (con true i (go f x (i + 1) (leadTok (nl s false) (leadOk x i)))))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))

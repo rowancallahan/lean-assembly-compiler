@@ -52,6 +52,9 @@ theorem l27_eq (t : Buf) (ht : t.length < 2 ^ 62) : ∀ (n : Nat) (i m a b : UIn
           · rw [ite_eq_left k13, ite_eq_left k13]
             exact R (i + 1) 0 a (b + 1) _ false _ _ i1 (by omega) (Or.inl rfl) rfl rfl b1 (by omega) (by omega)
           rw [ite_eq_right k13, ite_eq_right k13]
+          by_cases k55 : k = 55
+          · rw [ite_eq_left k55, ite_eq_left k55]; rfl
+          rw [ite_eq_right k55, ite_eq_right k55]
           exact R (i + 1) 0 a b _ false _ _ i1 (by omega) (Or.inl rfl) rfl rfl rfl (by omega) (by omega)
         · simp only [beq_self_eq_true, ite_true, cnt, beq_iff_eq, t2]
           by_cases k0 : k = 0
@@ -102,7 +105,7 @@ theorem lexesS_len {n : Nat} {s : List Nat} {l : List UInt8} {t : List UInt64} (
   | site _ _ ih => simp only [List.length_cons]; omega
   | cons _ hs _ ih => have := NanoMain.step_len _ _ _ hs; simp only [List.length_append]; omega
 
-theorem LexesN.len {x : List UInt8} {t : List UInt64} (h : LexesN x t) : t.length ≤ 10 * x.length := by
+theorem LexesN.len {x : List UInt8} {t : List UInt64} (h : LexesN x t) : t.length ≤ 12 * x.length := by
   obtain ⟨t0, h0, h1⟩ := h
   split at h1
   · subst h1; have := NanoMain.lexes_len h0; omega

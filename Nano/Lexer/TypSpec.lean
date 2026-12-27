@@ -113,10 +113,14 @@ def fld (ss : List S) (c : Nat) (x : W) : Option (Nat × Fld) :=
 def digit (x : W) : Nat := match x with | [14, 1, d, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
 /-- the same for a digit and a `$` (`DotSpec.pat`): the last field -/
 def lastd (x : W) : Nat := match x with | [14, 1, d, 1, 36, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the field `@e` of an enum (`EnumSpec`): no text can write it, so an enum is no structure for the user -/
+def isAt (f : Fld) : Bool := f.name.getD 2 0 == 64
+/-- the def `@C@x` of the constructor `x` of the enum `C` (`EnumSpec`).  If there is none, or if it takes an argument (`PrjSpec`), the parser refuses the text -/
+def cnm (C x : W) : W := [14, 1, 64] ++ (C.drop 1).dropLast ++ [1, 64] ++ x.drop 1
 /-- the field of `.x`, of `.1` or of `.2$` (with a digit its name has fewer than 128 characters: the text written stays small) -/
 def proj (ss : List S) (c : Nat) (x : W) : Option Fld :=
   if digit x + lastd x = 0 then (fld ss c x).map (·.2)
-  else ((row ss c).bind fun s => if digit x = 0 ∧ lastd x ≠ s.flds.length then none else s.flds[digit x + lastd x - 1]?).filter fun f => f.name.length ≤ 255
+  else ((row ss c).bind fun s => if digit x = 0 ∧ lastd x ≠ s.flds.length then none else s.flds[digit x + lastd x - 1]?).filter fun f => f.name.length ≤ 255 && !isAt f
 
 /-- the type of `p.x.y` from the type `c` of `p`, and the words of `.x.y`, a field by its name also after `.1` -/
 def path (ss : List S) : Nat → List W → Option (Nat × W)
@@ -258,7 +262,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
   else if a = [6] then
     match r with
     | k :: r1 =>
-      if k = LA then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
+      if k = LA then (row ss (want s)).bind fun t => (t.flds.head?.filter (!isAt ·)).map fun f =>
         let b := wrap s.l f.ty r1; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
         let b := wrap s.l f.ty r2; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
@@ -281,7 +285,8 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
           if d.ps = [] then fin a s d.res r
           else if inArgs s then none else some (a, push s (.args d.ps d.res false) 0 0, r)
       | [n, m] =>
-        if (s.env.lookup n).isSome ∨ m ≠ MK ∨ inArgs s = true then none else
+        if n = [14, 0] then (row ss (want s)).bind fun t => fin (cnm t.name m) s (want s) r
+        else if (s.env.lookup n).isSome ∨ m ≠ MK ∨ inArgs s = true then none else
         (codeOf ss n).bind fun c => (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
       | _ => none
   else match a with

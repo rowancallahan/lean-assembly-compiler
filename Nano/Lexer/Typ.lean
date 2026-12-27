@@ -38,7 +38,7 @@ def t264 (t u : Buf) (c i : UInt64) : UInt64 :=
   let e := t263 16777216 t i;
   if (if e == i + 2 then t267 d else if e == i + 4 then (if bget t (i + 3) == 36 then t267 d else 0) else 0) == 1 then
     let r := a + (d - 49) * 2;
-    if r < (if e == i + 2 then b else if r + 2 == b then b else 0) then (if t263 16777216 t (bget u r) - bget u r < 254 then r else 0) else 0
+    if r < (if e == i + 2 then b else if r + 2 == b then b else 0) then (if t263 16777216 t (bget u r) - bget u r < 254 then (if bget t (bget u r + 1) == 64 then 0 else r) else 0) else 0
   else t203 16777216 t u i a b
 
 -- the type of the path that goes on at i (a closing 0 or a dot) from type c, or 0
@@ -203,18 +203,13 @@ def t217 (t u : Buf) (r i w : UInt64) (o : Buf) : Buf × Buf :=
     let p := if q == 104 then i + 3 else 0;
     let j := if q == 104 then t0 t (i + 2) else i + 2;
     let v := if q == 102 then f else t213 t u w j;
-    let z := if v == 0 then 1 else if q == 104 then (if bget t (i + 2) == 14 then (if t216 t u (bget u (r + 5)) p == w + 1 then 0 else 1) else 1)
+    let z := if v == 0 then 1 else if q == 102 then (if bget t (bget u f + 1) == 64 then 1 else 0) else if q == 104 then (if bget t (i + 2) == 14 then (if t216 t u (bget u (r + 5)) p == w + 1 then 0 else 1) else 1)
       else if v == f then (if q == 103 then 1 else if q == 101 then 1 else if 104 < q then 1 else 0) else 1;
     let o1 := t214 16777216 t u f v p 0 (bpush o 6);
     let g := if q == 102 then j else t0 t j + 1;
     let b := t257 t u r (bget u (v + 1)) g;
     (t209 u r (if q == 102 then 9 else if q == 100 then 10 else 11) w v p (bget u (v + 1)) (l + b)
       (if z == 1 then 0 else g), t219 b o1)
-
--- the first n characters of the name at i, packed
-def t258 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, i, a => a
-  | n + 1, t, i, a => if bget t i == 1 then t258 n t (i + 2) (a * 256 + bget t (i + 1)) else a
 
 -- `.mk` at i
 def t218 (t : Buf) (i : UInt64) : UInt64 := if t258 4 t i 0 == 3042667 then 1 else 0
@@ -223,7 +218,10 @@ def t218 (t : Buf) (i : UInt64) : UInt64 := if t258 4 t i 0 == 3042667 then 1 el
 def t220 (t u : Buf) (r i j ia : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let c := t216 t u h (i + 1);
-  if c == 0 then
+  if (if c == 0 then bget t (i + 2) else c) == 46 then
+    let w := if ia == 1 then bget u (bget u (r + 3) + 1) else bget u (r + 6);
+    t212 u r w (if w < 11 then 0 else if t201 16777216 t (i + 3) == 1 then j else 0) (t168 t (bget u (w + 1) - 1) (i + 2) o)
+  else if c == 0 then
     let d := t202 16777216 t u (i + 1) h;
     let k := if d == 0 then 0 else bget u (d + 2);
     let f := bget u (d + 4);
@@ -394,12 +392,6 @@ def t241 (t : Buf) (h i z a b v : UInt64) (u o : Buf) : Buf × Buf :=
   let u2 := if z == 1 then bpush (bpush u1 (i + 2)) 10 else u1;
   t239 16777216 t h f (bsize u2) v k u2 (t6 16777216 t i q o)
 
--- Lean refuses a field with the name at i (`TypSpec.badFld`; by the first 5 characters, so a few more names are refused)
-def t245 (t : Buf) (i : UInt64) : UInt64 :=
-  let v := t258 5 t i 0;
-  if v == 28011 then 1 else if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1
-  else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else 0
-
 -- the fields `x : T` from i on as field rows, the first of them at a: the position after them (0: reject)
 def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, t, h, i, a, u => (0, u)
@@ -408,7 +400,7 @@ def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Bu
     if (if bget t i == 14 then bget t j else 0) == 8 then
       let k := bget t (j + 1);
       let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, k0 + 10);
-      let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t245 t (i + 1) == 1 then 0
+      let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t258 5 t (i + 1) 0 == 28011 then 0 else if t245 (t258 5 t (i + 1) 0) == 1 then 0
         else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t201 16777216 t (i + 1) else 0 else 0;
       if z == 1 then t246 n t h r a (bpush (bpush u (i + 1)) c) else (0, u)
     else (i, u)

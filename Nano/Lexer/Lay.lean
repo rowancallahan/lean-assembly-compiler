@@ -191,7 +191,7 @@ def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let k := s3 x i j;
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
-  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c
+  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c else if k == 107 then l14 h c
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
@@ -304,7 +304,14 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
         l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
         (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
-      else if c == 46 then l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))))
+      else if c == 46 then
+        if bget h 3 == 1 then l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))))
+        else
+          let r := l21 h 0 (l8 (len' x) h 2 (bget h 6) (bget h 8));
+          let a := rd x (i + 1);
+          let g := l13 (l23 h r) 1 0 (k + 1);
+          let w := if s0 a == 0 then k0 else if a < 48 then k0 + 1 else if a < 58 then k0 else k0 + 1;
+          l9 n x (bpush (bpush (l24 o r i) i) i) (i + 1) (if (if i == 0 then 0 else s0 (rd x (i - 1))) == 1 then bset g 7 0 else if w == 1 then g else bset g 7 0)
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
         let r := l22 x i j h (l8 (len' x) h 2 (bget h 6) (bget h 8));
@@ -332,6 +339,7 @@ def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
       else if k == 14 then l27 n t (i + 1) 1 a b
       else if k == 2 then l27 n t (i + 1) 0 (a + 1) b
       else if k == 13 then l27 n t (i + 1) 0 a (b + 1)
+      else if k == 55 then 0
       else l27 n t (i + 1) 0 a b
     else if a == b then 1 else 0
 

@@ -552,6 +552,36 @@ theorem t163_sound {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UI
         rintro ⟨e, e5⟩; rw [e] at a4; simp at a4; exact h5 ⟨a4.symm, e5⟩
       rw [ite_eq_right c5] at h ⊢
       rw [ite_eq_right n55]
+      have gl : ∀ k : UInt64, k.toNat < 4 → bget t (t0 t i + k) = (t.drop (t0 t i).toNat).getD k.toNat 0 := fun k hk => by
+        rw [BufL.bget_eq_getD, UInt64.toNat_add, Nat.mod_eq_of_lt (by omega), List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
+      have g0 : bget t (t0 t i) = (t.drop (t0 t i).toNat).getD 0 0 := by have := gl 0 (by decide); simpa using this
+      have T3 : (t.drop (t0 t i).toNat).take 3 = [13, 55, 14] ↔ bget t (t0 t i) = 13 ∧ bget t (t0 t i + 1) = 55 ∧ bget t (t0 t i + 2) = 14 := by
+        rw [g0, gl 1 (by decide), gl 2 (by decide)]
+        rcases t.drop (t0 t i).toNat with _ | ⟨a, _ | ⟨b, _ | ⟨c, r⟩⟩⟩ <;> simp
+      by_cases h13 : bget t i = 13 ∧ bget t (t0 t i) = 13 ∧ bget t (t0 t i + 1) = 55 ∧ bget t (t0 t i + 2) = 14
+      · obtain ⟨k1, k2, k3, k4⟩ := h13
+        have one : slice t i.toNat (t0 t i).toNat = [13] := by
+          rw [drop_cons' hl, ← BufL.bget_eq_getD, k1] at a3
+          simp only [splitTok, show ¬ ((13 : UInt64) = 5) by decide, show ¬ ((13 : UInt64) = 14) by decide, ite_false, Option.some.injEq, Prod.mk.injEq] at a3
+          exact a3.1.symm
+        have tk := T3.2 ⟨k2, k3, k4⟩
+        have l3 : (t0 t i).toNat + 3 ≤ t.length := by
+          have := congrArg List.length tk; rw [List.length_take, List.length_drop] at this; simp at this; omega
+        have e3 : (t0 t i + 3).toNat = (t0 t i).toNat + 3 := by rw [UInt64.toNat_add]; simp; omega
+        have c13 : ((if (bget t i == 13) = true then if (bget t (t0 t i) == 13) = true then if (bget t (t0 t i + 1) == 55) = true then bget t (t0 t i + 2) else 0 else 0 else 0) == 14) = true := by
+          simp [k1, k2, k3, k4]
+        rw [ite_eq_left c13] at h ⊢
+        rw [ite_eq_left ⟨one, tk⟩, List.drop_drop, ← e3]
+        obtain ⟨r, g1, g2⟩ := t163_sound L n f (t0 t i + 3) _ (by omega) (by omega) h
+        exact ⟨_, by rw [g1]; rfl, by rw [g2]; simp [bpush]⟩
+      have c13 : ¬ ((if (bget t i == 13) = true then if (bget t (t0 t i) == 13) = true then if (bget t (t0 t i + 1) == 55) = true then bget t (t0 t i + 2) else 0 else 0 else 0) == 14) = true := by
+        simp only [beq_iff_eq]
+        by_cases k1 : bget t i = 13 <;> by_cases k2 : bget t (t0 t i) = 13 <;> by_cases k3 : bget t (t0 t i + 1) = 55 <;> simp only [k1, k2, k3, ite_true, ite_false] <;>
+          first | decide | exact fun k4 => h13 ⟨k1, k2, k3, k4⟩
+      have n13 : ¬ (slice t i.toNat (t0 t i).toNat = [13] ∧ (t.drop (t0 t i).toNat).take 3 = [13, 55, 14]) := by
+        rintro ⟨e, e5⟩; rw [e] at a4; simp at a4; exact h13 ⟨a4.symm, T3.1 e5⟩
+      rw [ite_eq_right c13] at h ⊢
+      rw [ite_eq_right n13]
       simp only [headDrop (show (102 : UInt64) ≠ 0 by decide)]
       by_cases h8 : bget t i = 18 ∧ bget t (t0 t i) = 102
       · obtain ⟨h18, h84⟩ := h8
@@ -626,6 +656,12 @@ theorem dig_len : ∀ (f : Nat) (ts o : List UInt64), dig f ts = some o → o.le
         have h7 := congrArg List.length hb.2.2
         rw [hc.1] at hl; simp at this h7 hl ⊢; omega
       · cases h
+    split at h
+    · rename_i hc
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have := dig_len f _ _ h1
+      have h3 := congrArg List.length hc.2
+      rw [hc.1] at hl; simp at this h3 hl ⊢; omega
     split at h
     · rename_i hc
       obtain ⟨⟨w, r1⟩, h0, h⟩ := Option.bind_eq_some_iff.1 h

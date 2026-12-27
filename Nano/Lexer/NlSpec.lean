@@ -20,6 +20,7 @@ def cnt : Nat → List UInt64 → Bool → Nat → Nat → Bool
     else if k = 14 then cnt f r true a b
     else if k = 2 then cnt f r false (a + 1) b
     else if k = 13 then cnt f r false a (b + 1)
+    else if k = 55 then false
     else cnt f r false a b
 
 /-- every `let` has its `;` (token words up to 2^24, the desugar stage's bound) -/

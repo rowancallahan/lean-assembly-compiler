@@ -415,7 +415,7 @@ def s3' (d a b : UInt64) : UInt64 :=
   else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
   else if d == 6 then (if a == 57408486263125 then 3 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
-  else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 105 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 105 else 14) else if a == 8532478939550215785 then (if b == 101 then 107 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else 14)
   else 14
 
 /-- a chain of tests on one word -/
@@ -1678,6 +1678,7 @@ theorem kwX_92 : ∀ e ∈ kwX, e.2 = 92 → e.1 = NS := by decide
 theorem kwX_97 : ∀ e ∈ kwX, e.2 = 97 → e.1 = END := by decide
 theorem kwX_98 : ∀ e ∈ kwX, e.2 = 98 → e.1 = SEC := by decide
 theorem kwX_87 : ∀ e ∈ kwX, e.2 = 105 → e.1 = STRUCT := by decide
+theorem kwX_107 : ∀ e ∈ kwX, e.2 = 107 → e.1 = INDUCT := by decide
 
 /-- s45: the word at `j`, by its kind -/
 theorem s45_sound (x : List UInt8) (j k : UInt64) (w : List UInt8) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length)
@@ -1695,13 +1696,15 @@ theorem s45_sound (x : List UInt8) (j k : UInt64) (w : List UInt8) (hx : x.lengt
     obtain ⟨e, he, h1, h2⟩ := lookup_key _ _ _ hl
     rw [← hw e he h2, h1]; exact startsWord_tw _
 
-/-- s25: `structure` or a scope word at `j` -/
+/-- s25: `structure`, `inductive` or a scope word at `j` -/
 theorem s25_sound (x : List UInt8) (j : UInt64) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length) (h : s25 x j = 1) :
-    (startsWord STRUCT (x.drop j.toNat) || startsWord NS (x.drop j.toNat) || startsWord SEC (x.drop j.toNat) ||
+    (startsWord STRUCT (x.drop j.toNat) || startsWord INDUCT (x.drop j.toNat) || startsWord NS (x.drop j.toNat) || startsWord SEC (x.drop j.toNat) ||
       startsWord END (x.drop j.toNat)) = true := by
   unfold s25 at h; simp only at h
   split at h
   · rename_i e1; simp [s45_sound x j 105 STRUCT hx hj (by decide) kwX_87 (by simpa using e1)]
+  split at h
+  · rename_i e1; simp [s45_sound x j 107 INDUCT hx hj (by decide) kwX_107 (by simpa using e1)]
   unfold s23 at h
   split at h
   · rename_i e1; simp [s45_sound x j 92 NS hx hj (by decide) kwX_92 (by simpa using e1)]
@@ -1742,7 +1745,7 @@ theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi :
   have hd := q2 ((x.drop i.toNat).length + 1) (by simp <;> omega)
   simp only [declNext, hd]
   generalize hJ : s15 (len' x) x i = j at h q1 ⊢
-  have hs : s18 x j k = 1 → ((k.toNat == 2 && ([64, 91].isPrefixOf (x.drop j.toNat) || startsWord STRUCT (x.drop j.toNat))) ||
+  have hs : s18 x j k = 1 → ((k.toNat == 2 && ([64, 91].isPrefixOf (x.drop j.toNat) || startsWord STRUCT (x.drop j.toNat) || startsWord INDUCT (x.drop j.toNat))) ||
       (decide (1 ≤ k.toNat) && startsWord PRIV (x.drop j.toNat)) || startsWord DEF (x.drop j.toNat)) = true := fun e => by
     have := s18_sound x j k hx q1 e
     simp only [Bool.or_eq_true] at this ⊢
@@ -1767,6 +1770,9 @@ theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi :
     · split at h
       · rename_i e1
         simp [hk, s45_sound x j 105 STRUCT hx q1 (by decide) kwX_87 (by simpa using e1)]
+      split at h
+      · rename_i e1
+        simp [hk, s45_sound x j 107 INDUCT hx q1 (by decide) kwX_107 (by simpa using e1)]
       · exact hs h
   · exact hs h
 
@@ -1813,7 +1819,7 @@ theorem s24_sound (x : List UInt8) (i : UInt64) (hx : x.length < 2 ^ 32) (hi : i
       rcases this with ⟨-, a⟩ | a <;> simp [a]
     · have := s25_sound x j hx q1 h
       simp only [Bool.or_eq_true] at this ⊢
-      rcases this with ((a | a) | a) | a <;> simp [a]
+      rcases this with (((a | a) | a) | a) | a <;> simp [a]
   · cases h
 
 /-- s22 (when it accepts, with the positions s9 computes) checks a scope line -/

@@ -7,6 +7,7 @@ and every bracket of a structure value becomes a parenthesis, so that the stages
   `| ⟨ a , b ⟩ => e`   is `| @$ => let a := @$.1 ; let b := @$.2$ ; e`: the pattern of the only arm of a `match`, or of a def written with
                    equations.  `@$` is a name no text can write; `2$`: field 2 must be the last one (`TypSpec.proj`).  The names are
                    different ones or `_`, at most 9; no pattern inside the pattern
+  `; ; . red`      is the name `.red` (the lexer writes `; ;` before a `.` with nothing before it: `LaySpec`, DL)
   `{ … }`          is `( { … } )`,        `⟨ … ⟩` is `( ⟨ … ⟩ )`
   `{ p with … }`   is `( W p … } )`, W the word 104; `p` may have dots
 
@@ -38,6 +39,7 @@ def dig : Nat → List UInt64 → Option (List UInt64)
       if a = [55] ∧ r.head? = some 5 then
         let b := r.getD 1 0
         if 1 ≤ b ∧ b ≤ 9 ∧ (r.drop 2).take 7 = [0, 0, 0, 0, 0, 0, 0] then (dig f (r.drop 9)).map ([55, 14, 1, 48 + b, 0] ++ ·) else none
+      else if a = [13] ∧ r.take 3 = [13, 55, 14] then (dig f (r.drop 3)).map ([14, 1, 46] ++ ·)
       else if a = [18] ∧ r.head? = some 102 then
         (pat (r.length + 1) 1 [] r.tail).bind fun (w, r1) => (dig f r1).map ([18] ++ PV ++ [0, 19] ++ w ++ ·)
       else (dig f r).map (a ++ ·)

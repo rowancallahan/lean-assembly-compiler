@@ -505,6 +505,57 @@ theorem step_dot (K : Next n x) (A : At x i h s) :
     | exact K o _ _ _ _ i1 (by omega) Eg Bo (by rw [Lg]; omega)
     | exact K o _ _ _ _ i1 (by omega) Ez (B' _) (by rw [show ∀ g : Buf, (bset g 7 0).length = g.length from fun g => by simp [BufL.length_bset], Lg]; omega)
 
+/-- the `.` of `.red` (DL) -/
+theorem step_lead (K : Next n x) (A : At x i h s) (c46 : byte x i.toNat = 46) :
+    l9 n x (bpush (bpush (l24 o (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) i) i) (i + 1)
+        (if ((if (i == 0) = true then 0 else s0 (rd x (i - 1))) == 1) = true then
+            bset (l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) 7 0
+          else if ((if (s0 (rd x (i + 1)) == 0) = true then k0 else if rd x (i + 1) < 48 then k0 + 1 else if rd x (i + 1) < 58 then k0 else k0 + 1) == (1 : UInt64)) = true then
+            l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64
+          else bset (l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) 7 0) =
+      fin o (con (nlR s false).isSome i.toNat (con true i.toNat (con true i.toNat (go n x (i.toNat + 1) (leadTok (nl s false) (leadOk x i.toNat)))))) := by
+  have p2 : ∀ (o : Buf) R, fin (bpush o i) R = fin o (con true i.toNat R) := fun o R => by simp [con, fin, bpush]
+  rw [A.l8, l21_eq0 A.E A.Bd, ← nl_fin _ _ _ _ (A.code _ (fun r => nlR_suffix)), ← p2, ← p2]
+  have A' := A.cut (nlR s false) (fun r => nlR_suffix)
+  have cc := cut_col s (nlR s false)
+  have en : cut s (nlR s false) = nl s false := rfl
+  rw [en] at A' cc
+  rw [← cc]
+  generalize l23 h (code (nlR s false)).toUInt64 = h1 at *
+  generalize nl s false = s1 at *
+  clear A
+  have A := A'
+  at_facts
+  have B1 := Bm (i.toNat + 1) (by omega) (by omega)
+  have Et := l13_eq E B1 true false (s1.col + 1)
+  have Bt := Bnd_tok B1 true false (show s1.col + 1 ≤ i.toNat + 1 by omega)
+  have Lt : (l13 h1 1 0 (s1.col + 1).toUInt64).length = h1.length := len_l13 _ _ _ _
+  have w1 : s0 (rd x (i + 1)) = bv (LexSpec.isW (x.getD (i.toNat + 1) 0)) := by rw [LexSpec.rd_eq, i1, LexSpec.s0_eq]; rfl
+  have w0 : (if (i == 0) = true then 0 else s0 (rd x (i - 1))) = bv (LexSpec.isW (x.getD (i.toNat - 1) 0)) := by
+    by_cases z : i = 0
+    · subst z; have : x.getD 0 0 = 46 := UInt8.toNat_inj.1 c46
+      simp only [beq_self_eq_true, ite_true, UInt64.toNat_zero, Nat.zero_sub, this]; rfl
+    · have : (i - 1).toNat = i.toNat - 1 := by
+        rw [usub (by have : i.toNat ≠ 0 := fun e => z (UInt64.toNat_inj.1 e)
+                     simp; omega)]; rfl
+      rw [ite_eq_right (by simpa using z), LexSpec.rd_eq, this, LexSpec.s0_eq]; rfl
+  have w2 : (if (s0 (rd x (i + 1)) == 0) = true then k0 else if rd x (i + 1) < 48 then k0 + 1 else if rd x (i + 1) < 58 then k0 else k0 + 1) =
+      bv (LexSpec.isW (x.getD (i.toNat + 1) 0) && !LexSpec.isD (x.getD (i.toNat + 1) 0)) := by
+    rw [w1, LexSpec.rd_eq, i1]
+    generalize x.getD (i.toNat + 1) 0 = a
+    unfold LexSpec.isD
+    simp only [UInt64.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, UInt8.toNat_toUInt64]
+    cases LexSpec.isW a <;> simp [bv, show k0 = 0 from rfl]
+    (repeat' split) <;> first | rfl | omega | (simp_all; done) | (simp_all; omega)
+  rw [w0, w2]
+  unfold leadTok leadOk
+  have B' : ∀ b, Bnd { tok s1 true false (s1.col + 1) with ok := b } (i.toNat + 1) := fun b => ⟨Bt.B32, Bt.col, Bt.pk, Bt.dcol, Bt.depth, Bt.len, Bt.ps⟩
+  cases LexSpec.isW (x.getD (i.toNat - 1) 0) <;> cases (LexSpec.isW (x.getD (i.toNat + 1) 0) && !LexSpec.isD (x.getD (i.toNat + 1) 0)) <;>
+    simp only [bv, show ((0 : UInt64) == 1) = false from rfl, show ((1 : UInt64) == 1) = true from rfl, Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true, Bool.not_true, Bool.not_false]
+  all_goals first
+    | exact K _ _ _ _ _ i1 (by omega) Et Bt (by rw [Lt]; omega)
+    | exact K _ _ _ _ _ i1 (by omega) (Enc_ok0 Et) (B' _) (by rw [BufL.length_bset, Lt]; omega)
+
 /-- any other byte: an operator of its column width -/
 theorem step_other (K : Next n x) (A : At x i h s) :
     l9 n x o (i + 1) (l16 h 0 (s.col.toUInt64 + l2 (rd x i))) =
@@ -672,7 +723,11 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
         · rw [ite_eq_right d62, ite_eq_right d62]; exact step_op1 K A 0 (by omega)
       rw [ite_eq_right c61, ite_eq_right c61]
       by_cases c46 : (byte x i.toNat == 46) = true
-      · rw [ite_eq_left c46, ite_eq_left c46]; exact step_dot K A
+      · rw [ite_eq_left c46, ite_eq_left c46]
+        have a3 : bget h 3 = bv s.adj := A.E.adj
+        by_cases ad : s.adj = true
+        · rw [ite_eq_left (by rw [a3, ad]; rfl), ite_eq_left ad]; exact step_dot K A
+        · rw [ite_eq_right (by rw [a3]; simp [bv, ad]), ite_eq_right ad]; exact step_lead K A (by simpa using c46)
       rw [ite_eq_right c46, ite_eq_right c46]
       by_cases cw0 : LexSpec.isW (x.getD i.toNat 0) = true
       · rw [ite_eq_left cw0, ite_eq_left cw0]; exact step_wordN K A cw0
@@ -689,7 +744,7 @@ theorem l28_eq (x : List UInt8) (hx : x.length + 8 < 2 ^ 32) :
   rw [show len' x = x.length from rfl, e]
   simp [fin, bnew, bpush]
 
-theorem sites_len (x : List UInt8) : (sites x).length ≤ x.length := (go_sites _ _ _ _).1
+theorem sites_len (x : List UInt8) : (sites x).length ≤ 3 * x.length := (go_sites _ _ _ _).1
 theorem sites_lt (x : List UInt8) : ∀ j ∈ sites x, j < x.length := (go_sites _ _ _ _).2
 
 /-- **C's layout check is the spec** -/

@@ -42,7 +42,7 @@ def opTable : List (List UInt8 × UInt64) :=
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
-`structure` 105, `where` 106 (`TypSpec.tyDs`). -/
+`structure` 105, `where` 106 (`TypSpec.tyDs`), `inductive` 107 (`EnumSpec.enums`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -66,7 +66,8 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([104, 97, 118, 101], 2),
    ([102, 117, 110], 72),
    ([119, 104, 101, 114, 101], 106),
-   ([115, 116, 114, 117, 99, 116, 117, 114, 101], 105)]
+   ([115, 116, 114, 117, 99, 116, 117, 114, 101], 105),
+   ([105, 110, 100, 117, 99, 116, 105, 118, 101], 107)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
@@ -156,24 +157,25 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
 
-/-- the words `def`, `structure`, `private` -/
+/-- the words `def`, `structure`, `inductive`, `private` -/
 def DEF : List UInt8 := [100, 101, 102]
 def STRUCT : List UInt8 := [115, 116, 114, 117, 99, 116, 117, 114, 101]
+def INDUCT : List UInt8 := [105, 110, 100, 117, 99, 116, 105, 118, 101]
 def PRIV : List UInt8 := [112, 114, 105, 118, 97, 116, 101]
 
-/-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[` or `structure` (`k = 2`: after a doc
+/-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[`, `structure` or `inductive` (`k = 2`: after a doc
 comment), `private` (`k ≥ 1`: after a doc comment or an attribute) or `def` (Lean: docComment? attributes? private? def) -/
 def declNext (k : Nat) (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => (k == 2 && ([64, 91].isPrefixOf u || startsWord STRUCT u)) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
+  | some u => (k == 2 && ([64, 91].isPrefixOf u || startsWord STRUCT u || startsWord INDUCT u)) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
   | none => false
 
 /-- what may follow a module doc comment (slash-dash-bang), after Lean's whitespace and comments: a command
-(slash-dash-dash, slash-dash-bang, `@[`, `private`, `def`, `structure`, `namespace`, `section`, `end`); Lean ends a term at a module doc
+(slash-dash-dash, slash-dash-bang, `@[`, `private`, `def`, `structure`, `inductive`, `namespace`, `section`, `end`); Lean ends a term at a module doc
 comment and then expects a command.  Stricter than Lean: the end of the text is not accepted here -/
 def cmdNext (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u || startsWord STRUCT u ||
+  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u || startsWord STRUCT u || startsWord INDUCT u ||
       startsWord NS u || startsWord SEC u || startsWord END u
   | none => false
 

@@ -6,7 +6,7 @@
 WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
-else end namespace section open private`, `have`: the same token as `let`, and `fun`, `structure`, `where`: their own tokens, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
+else end namespace section open private`, `have`: the same token as `let`, and `fun`, `structure`, `inductive`, `where`: their own tokens, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
 `rfl`: no token, but Lean rejects it as a def name, as a pattern and as the whole body of a def (FE_FUN.md)."""
 import os, sys
 
@@ -17,7 +17,7 @@ cbv_simproc cbv_simproc_decl class coinductive coinductive_fixpoint continue dbg
 declare_bitwise_uint_theorems declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
 decreasing_by deprecated_module deprecated_syntax deriving do docs_to_verso dsimproc dsimproc_decl elab elab_rules
 eval_prec eval_prio example exists export extends finally for forall from generalizing grind_annotated
-grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive inductive_fixpoint
+grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive_fixpoint
 inferInstanceAs infix infixl infixr init_grind_norm init_quot initialize instance leading_parser letI let_delayed
 let_expr let_fun let_tmp local logNamedError logNamedErrorAt logNamedWarning logNamedWarningAt macro macro_rules
 match_expr matches max_prec meta mod_cast monotonicity_by mut mutual nat_lit no_index nofun nomatch noncomputable
