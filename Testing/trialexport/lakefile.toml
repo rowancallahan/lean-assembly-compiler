@@ -15,4 +15,4 @@ roots = ["terms_lemmas"]
 
 [[lean_lib]]
 name = "Trial"
-roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion", "ProofLemmas", "ProofGen"]
+roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProof", "Companion", "ProofLemmas", "TextFast", "TextCheck", "ProofGen"]

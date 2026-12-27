@@ -3,7 +3,7 @@
 gen: the two trial programs, narrow/, and the accept cases of the two prototypes (cases.py), through `prove.sh gen` (table, proof, B2, 50 inputs).
 check: today's language: the examples, kernels (+ natural) and probes that nano's front end accepts, through `prove.sh check` (nano's own table
 of the user's text is proved to compute Lean's `m`). Prints every failure with its reason; exit 1 if there is one.
-Texts above textLimit bytes: the front-end check is a hypothesis of the theorem (ProofGen.lean)."""
+The check that nano reads the text as the table is in the kernel for every text without newline-`let`s (TextCheck.lean)."""
 import os, re, resource, subprocess, sys, time, glob
 from multiprocessing import Pool
 T = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.abspath(T + '/../..')

@@ -3,7 +3,7 @@
 Random programs with structures, enums, sums with fields, Option, products, do in Option / Id, Bool, UInt8/16/32/64, Int64, a fuel loop, literal-only
 operands. Per program: Lean must accept it (else it is not counted); then either the tool gives the theorem, B2 accepts the text and the RISC-V code on
 nanorun equals Lean's `m` on 12 inputs, or there is a clear error (`nano_prove: ..`, or B2 rejecting the text). Anything else, and above all a
-theorem with another output, is a BUG: printed, exit 1. The front-end check is not run in the kernel here (NANO_TEXT_LIMIT=0)."""
+theorem with another output, is a BUG: printed, exit 1. The front-end check is not run in the kernel here (NANO_TEXT=skip)."""
 import collections, os, random, re, subprocess, sys, time
 from multiprocessing import Pool
 T = os.path.dirname(os.path.abspath(__file__)); V = T + '/../nano/v2self'
@@ -173,7 +173,7 @@ def one(a):
     W, seed = a; r = random.Random(seed); g = G(r); t = g.program(); d = f'{W}/f{seed}'; os.makedirs(d, exist_ok=True)
     ins = [[], [0], [255] * 7] + [[r.randrange(256) for _ in range(r.randrange(1, 12))] for _ in range(9)]
     open(f'{d}/P.lean', 'w').write(f'import ProofGen\nnamespace NanoUser\n{t}\nend NanoUser\nnamespace NanoUser\n#print "LEAN-OK"\nnano_prove gen "{d}/N"\nend NanoUser\n' + ''.join(f'#eval IO.println s!"OUT {{NanoUser.m {i}}}"\n' for i in ins))
-    try: p = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', f'{d}/P.lean'], capture_output=True, text=True, timeout=120, env=dict(os.environ, NANO_TEXT_LIMIT='0'))
+    try: p = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', f'{d}/P.lean'], capture_output=True, text=True, timeout=120, env=dict(os.environ, NANO_TEXT='skip'))
     except subprocess.TimeoutExpired: return seed, 'timeout', '', g.feat
     o = p.stdout + p.stderr
     if 'PANIC' in o or 'out of bounds' in o: return seed, 'BUG panic', o[:600], g.feat
