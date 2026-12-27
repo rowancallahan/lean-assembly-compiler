@@ -24,13 +24,13 @@ theorem ident_mem {l m r : W} (h : identTok l = some (m, r)) : ∀ w ∈ m, w �
     · injection h2 with _ h2; injection h2 with h2 h4; subst h2 h4
       intro w hw; simp only [List.mem_cons] at hw ⊢; exact hw.imp id (·.imp id (ih h3 w))
   | case3 l h1 h2 => unfold identTok at h; split at h <;> simp_all
-/-- the text has no word 256 (every word of a token is a byte or a code below it) -/
-def Txt (t : Buf) : Prop := t.length < 16777216 ∧ ∀ w ∈ t, w ≠ 256
+/-- every word of the text is a byte (256 is the code of a hole), and the first one is 0 -/
+def Txt (t : Buf) : Prop := t.length < 16777216 ∧ (∀ w ∈ t, w.toNat < 256) ∧ t.getD 0 0 = 0
 
 /-- a name with its 14 -/
 def Nam (n : W) : Prop := ∃ m, n = 14 :: m ∧ m ≠ [] ∧ m.dropLast ++ [0] = m ∧ ∀ w ∈ m, w ≠ 256
 theorem nam_of (ht : Txt t) {i : UInt64} {m r : W} (h : identTok (t.drop i.toNat) = some (m, r)) : Nam (14 :: m) :=
-  ⟨m, rfl, ident_ne h, ident_last h, fun w hw => ht.2 w (List.mem_of_mem_drop (ident_mem h w hw))⟩
+  ⟨m, rfl, ident_ne h, ident_last h, fun w hw e => by have := ht.2.1 w (List.mem_of_mem_drop (ident_mem h w hw)); rw [e] at this; exact absurd this (by decide)⟩
 theorem Nm.nam (ht : Txt t) {x n} (h : Nm t x n) : Nam n := by obtain ⟨m, r, rfl, h, -⟩ := h; exact nam_of ht h
 
 theorem fill_id {T : W} (h : ∀ w ∈ T, w ≠ 256) (w : W) : fill w T = T := by

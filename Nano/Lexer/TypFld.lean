@@ -140,7 +140,7 @@ theorem t216_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     (H : identTok (t.drop i.toNat) = some (m, r)) (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432) :
     match local? ss env (14 :: m) with
     | some c => ∃ p, TyR P c p ∧ t216 t u h i = p + 1
-    | none => t216 t u h i = 1 ∨ (t216 t u h i = 0 ∧ ∀ p ps, pieces m = p :: ps → env.lookup p = none) := by
+    | none => (t216 t u h i = 1 ∧ ∀ p ps, pieces m = p :: ps → (env.lookup p).isSome = true) ∨ (t216 t u h i = 0 ∧ ∀ p ps, pieces m = p :: ps → env.lookup p = none) := by
   rcases e : pieces m with _ | ⟨p, ps⟩
   · exact absurd e (pieces_ne m)
   have S := scope_ok ht hu hi H e Sc hh
@@ -154,7 +154,7 @@ theorem t216_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     simp only [beq_iff_eq, S1, ite_false, r1, r2, r3, ite_true, Option.bind_some]
     have T := t206_ok ht hu Wd 16777216 c pt _ ps (by have := S4.2.1; omega) S3 S4
     split at T
-    · rename_i e; rw [e]; exact .inl (by rw [T]; rfl)
+    · rename_i e; rw [e]; exact .inl ⟨by rw [T]; rfl, fun p' ps' h => by injection h with h; subst h; rw [el]; rfl⟩
     · rename_i e; rw [e]; exact ⟨_, T, rfl⟩
   | none =>
     rw [el] at S; simp only at S; simp only [Option.bind_none]

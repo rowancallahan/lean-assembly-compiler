@@ -213,6 +213,12 @@ So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
 | `TypFld.lean` | fields, paths, `okVar`, writing names and templates: `t203`, `t206` to `t208`, `t211`, `t216`, `t244` |
 | `TypPart.lean` | the open parts; field values `t214`; `t209`, `t210` |
 | `TypDone.lean` | `t212_ok`: a complete operand is what `done` says |
+| `TypRead.lean` | words and names of the text; `t213_ok`: `x :=` is `fldEq` |
+| `TypOpnd.lean` | `StepOk` (a step does what the rules say, or rejects); rejection for any arguments; what the innermost row says; `t218` |
+| `TypNam.lean` | `t220_ok`: a name where an operand must come |
+| `TypPar.lean` | `t217_ok`: `(`, `⟨`, `{`, `{ p with` |
+| `TypLet.lean` | `t231_ok`, `t232_ok`: types; `t215_ok`: `let` |
 
-Still to do: `t213` (`x :=`), the cases of `t224` and `t228`, the loop `t230`, the declarations (`t231` to `t253`), the templates of a new structure, the stage.
-One assumption came up: no word of the text is 256, the code of a hole (`Txt`). It holds if every character is a byte; this must be shown from the lexer's output.
+Still to do: numbers and primitives (`t222`, `t224`), the step after an operand (`t226`, `t228`), the loop `t230`, the declarations (`t234` to `t253`), the templates of a new structure, the stage.
+`StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
+One assumption: every word of the text is a byte, and the first is 0 (`Txt`). The 0 is written by the stage itself; the bytes must be shown from the lexer's output through the stages between, or checked in the stage. It must not reach a top-level theorem.
