@@ -324,3 +324,13 @@ nano now writes a field's value that starts with a number, a `(` or an `if` as `
 * **A gap in my tests, closed:** `Flat.lean` left out the typed-`let` stage, so `let x : UInt64 := …` was not tested together with structures. The grid has it now.
 * **Size:** +2,088 bytes, 61,056 in all over wave1 (limit 75,000).
 * The plan for stage 2 is in `STRUCT_STAGE2.md`, the list for the owner's review in `STRUCT_REVIEW.md`.
+
+# Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
+
+## `p.1`: a field by its number
+
+* `p.1` is the first field, also in paths: `r.1.y`, `r.p.2`. One digit, 1 to 9. As in Lean `p.0`, `p.01`, `p. 1` and `p .1` are errors; so is a number above the last field.
+* The layout rules let a digit follow the `.` (`LaySpec.afterDot`), the dots stage makes it a one-digit name (`DotSpec.dig`), the types stage finds the field (`TypSpec.proj`) and writes the field's name.
+* Stricter than Lean: `p.10`, and a digit for a field whose name has more than 126 characters (the bound on the length of the output needs a limit).
+* **Tests:** 13 hand-made forms agree with Lean. `grid.py` has `s.1`, `s.2 - 3` as values, a use and a place with digits: 1,138 programs, 541 accepted, 0 wrong.
+* **Size:** +6,280 bytes (637,360 to 643,640); 67,336 in all.

@@ -3,6 +3,7 @@ and every bracket of a structure value becomes a parenthesis, so that the stages
 (`TypSpec.tyDs`) read `{ … }` and `⟨ … ⟩` as they read `( … )`.
 
   `p . x . y`      is one identifier, its characters `p.x.y`      (the lexer's layout rule D: nothing stands between them)
+  `p . 1`          is `p . x` with the digit as the name (Lean's field index, 1 to 9; `TypSpec.proj` finds the field)
   `{ … }`          is `( { … } )`,        `⟨ … ⟩` is `( ⟨ … ⟩ )`
   `{ p with … }`   is `( W p … } )`, W the word 86; `p` may have dots
 
@@ -10,6 +11,16 @@ A `.` after a token that is no identifier stays (`UInt64.add`: `OpSpec.ops`).  A
 import Nano.Lexer.TokSplit
 namespace DotSpec
 open DsSpec
+
+/-- a number after a `.` becomes a name of one digit -/
+def dig : Nat → List UInt64 → Option (List UInt64)
+  | 0, _ => none
+  | f + 1, ts =>
+    if ts = [] then some [] else (splitTok ts).bind fun (a, r) =>
+      if a = [55] ∧ r.head? = some 5 then
+        let b := r.getD 1 0
+        if 1 ≤ b ∧ b ≤ 9 ∧ (r.drop 2).take 7 = [0, 0, 0, 0, 0, 0, 0] then (dig f (r.drop 9)).map ([55, 14, 1, 48 + b, 0] ++ ·) else none
+      else (dig f r).map (a ++ ·)
 
 /-- a name with its dots, then `with` -/
 def isWith : Nat → List UInt64 → Bool
@@ -38,6 +49,6 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
 
 /-- **the stage**: fewer than 2^24 words out -/
 def dots (ts : List UInt64) : Option (List UInt64) :=
-  (go (ts.length + 1) ts false false).bind fun o => if o.length < 2 ^ 24 then some o else none
+  ((dig (ts.length + 1) ts).bind fun ts => go (ts.length + 1) ts false false).bind fun o => if o.length < 2 ^ 24 then some o else none
 
 end DotSpec

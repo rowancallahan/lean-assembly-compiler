@@ -4,7 +4,7 @@ A new form of expression adds a row to E, a new way to build a structure one to 
 import collections, os, re, shutil, subprocess, sys
 from multiprocessing import Pool
 import chk
-B1 = ["b", "b + 1", "1 + b", "b <<< 3", "3 <<< b", "7 + (b <<< 3)", "(b <<< 3) + 7", "7 + b * 2", "3", "3 - 5", "(3 - 5) + b", "b + (3 - 5)", "(3)", "((3)) - 5", "h 3", "h (3 - 5)", "h (b <<< 3) - 7", "s.x", "s.x - 3", "3 - s.x"]
+B1 = ["b", "b + 1", "1 + b", "b <<< 3", "3 <<< b", "7 + (b <<< 3)", "(b <<< 3) + 7", "7 + b * 2", "3", "3 - 5", "(3 - 5) + b", "b + (3 - 5)", "(3)", "((3)) - 5", "h 3", "h (3 - 5)", "h (b <<< 3) - 7", "s.x", "s.x - 3", "3 - s.x", "s.1", "s.2 - 3"]
 E = B1 + [f"({x})" for x in B1] + ["(3 - 5) <<< 60 >>> 60", "((3 - 5) >>> 60)", "(1 <<< 65)", "1 <<< 65", "(b + 1) <<< (3 - 5)", "7 - (3 - 5) >>> 1", "k0", "k0 - 9", "(k0 - 9)", "k", "k - 9", "(k - 9)", "(k <<< 60)"] + \
     [f"if {c} then {t} else {e}" for c in ("b < 3", "3 - 5 < b", "3 - 5 < 1", "b == 3 && 1 < 2") for t, e in (("5", "7"), ("3 - 5", "b"), ("b", "3 - 5"), ("(3 - 5)", "(7)"), ("b <<< 3", "7"), ("7 + (b <<< 3)", "1"), ("if b < 5 then 3 - 5 else 1", "9"))] + \
     [f"({m})" for m in ("if b < 3 then 3 - 5 else 7", "match b with | 1 => 3 - 5 | _ => 9", "match b + 1 with | 1 => 3 - 5 | _ => b", "match 3 - 5 with | 0 => 1 | _ => 2", "match k with | 5 => 3 - 5 | _ => 2",
@@ -13,8 +13,8 @@ E = B1 + [f"({x})" for x in B1] + ["(3 - 5) <<< 60 >>> 60", "((3 - 5) >>> 60)", 
 B = {"anon1": "⟨{e}, b⟩", "anon2": "⟨b, {e}⟩", "both": "⟨{e}, {e}⟩", "mk1": "P.mk ({e}) b", "mk2": "P.mk b ({e})", "mknum": "P.mk 3 ({e})", "rec1": "{{ x := {e}, y := b }}", "rec2": "{{ x := 1, y := {e} }}", "with1": "{{ s with x := {e} }}",
      "with2": "{{ s with y := {e} }}", "with12": "{{ s with x := {e}, y := {e} }}"}
 P = {"typed": "let p : P := {b}; {u}", "untyped": "let p := {b}; {u}", "inner": "let p : P := (let q : P := {b}; q); {u}", "branch": "let p : P := if b < 2 then s else {b}; {u}", "arg": "let p := idp ({b}); {u}", "argin": "let v := idp ({b}); let p := v; {u}",
-     "nest": "let r : R := ⟨{b}, 3⟩; let p := r.p; {u}", "nestmk": "let r := R.mk ({b}) (3); let p := r.p; {u}", "result": "let p := mkp i b k0; {u}"}
-U = {"sum": "p.x + p.y * 3", "cmp": "if p.x < p.y then 1 else p.x >>> 60", "rev": "7 - p.y"}
+     "nest": "let r : R := ⟨{b}, 3⟩; let p := r.p; {u}", "nestnum": "let r : R := ⟨{b}, 3⟩; let p : P := ⟨r.1.2, r.p.1⟩; let p := (let r2 := r.1; r2.1 - 3); let p := P.mk p r.1.y; {u}", "nestmk": "let r := R.mk ({b}) (3); let p := r.p; {u}", "result": "let p := mkp i b k0; {u}"}
+U = {"num": "let q := p; q.1 + p.2 * 3", "sum": "p.x + p.y * 3", "cmp": "if p.x < p.y then 1 else p.x >>> 60", "rev": "7 - p.y"}
 H = "structure P where\n  x : UInt64\n  y : UInt64\nstructure R where\n  p : P\n  z : UInt64\ndef k0 : UInt64 := 5\ndef h (a : UInt64) : UInt64 := a * 3 + 1\ndef idp (p : P) : P := p\n"
 E = list(dict.fromkeys(E)); IT = [(e, b, p, u) for e in E for b in B for p in P for u in U]
 def text(e, b, p, u):

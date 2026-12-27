@@ -164,7 +164,7 @@ def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W �
 /-- what `opnd` does at the name `14 :: m` -/
 def nameR (ss : List S) (ds : List D) (s : St) (m r : W) : Option (W × St × W) :=
   match local? ss s.env (14 :: m) with
-  | some c => (done s c).map fun (w', s2) => (valW ss c (14 :: m) ++ w', s2, r)
+  | some (c, n) => (done s c).map fun (w', s2) => (valW ss c n ++ w', s2, r)
   | none => glbR ss ds s m r (pieces m)
 theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : opnd ss ds s ts = nameR ss ds s m r := by
   simp only [opnd, h, Option.bind_some, nameR]

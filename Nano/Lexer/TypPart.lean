@@ -15,15 +15,6 @@ theorem ident_last {l m r : W} (h : identTok l = some (m, r)) : m.dropLast ++ [0
     · injection h2 with _ h2; injection h2 with h2 h4; subst h2 h4
       rw [List.dropLast_cons_of_ne_nil (by simp), List.dropLast_cons_of_ne_nil (ident_ne h3), List.cons_append, List.cons_append, ih h3]
   | case3 l h1 h2 => unfold identTok at h; split at h <;> simp_all
-theorem ident_mem {l m r : W} (h : identTok l = some (m, r)) : ∀ w ∈ m, w ∈ l := by
-  induction l using identTok.induct generalizing m r with
-  | case1 => simp [identTok] at h; rw [← h.1]; simp
-  | case2 b l ih =>
-    rcases ident_cases h with ⟨_, h⟩ | ⟨b', l', m', h2, rfl, h3⟩
-    · simp at h
-    · injection h2 with _ h2; injection h2 with h2 h4; subst h2 h4
-      intro w hw; simp only [List.mem_cons] at hw ⊢; exact hw.imp id (·.imp id (ih h3 w))
-  | case3 l h1 h2 => unfold identTok at h; split at h <;> simp_all
 /-- every word of the text is a byte (256 is the code of a hole), and the first one is 0 -/
 def Txt (t : Buf) : Prop := t.length < 16777216 ∧ (∀ w ∈ t, w.toNat < 256) ∧ t.getD 0 0 = 0
 

@@ -71,16 +71,45 @@ import Nano.SelfHost.SrcLink.Data68
 import Nano.SelfHost.SrcLink.Data69
 import Nano.SelfHost.SrcLink.Data70
 import Nano.SelfHost.SrcLink.Data71
+import Nano.SelfHost.SrcLink.Data72
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 561744
-def T518 : List Tok := []
-def X517 : List UInt8 := x517
-def W517 : List UInt64 := w517
-def Ls518 : List DefA := []
+def F : Nat := 567416
+def T525 : List Tok := []
+def X524 : List UInt8 := x524
+def W524 : List UInt64 := w524
+def Ls525 : List DefA := []
+def T524 : List Tok := S524 ++ T525
+def Ls524 : List DefA := d524 :: Ls525
+def T523 : List Tok := S523 ++ T524
+def Ls523 : List DefA := d523 :: Ls524
+def X523 : List UInt8 := x523 ++ X524
+def W523 : List UInt64 := w523 ++ W524
+def T522 : List Tok := S522 ++ T523
+def Ls522 : List DefA := d522 :: Ls523
+def X522 : List UInt8 := x522 ++ X523
+def W522 : List UInt64 := w522 ++ W523
+def T521 : List Tok := S521 ++ T522
+def Ls521 : List DefA := d521 :: Ls522
+def X521 : List UInt8 := x521 ++ X522
+def W521 : List UInt64 := w521 ++ W522
+def T520 : List Tok := S520 ++ T521
+def Ls520 : List DefA := d520 :: Ls521
+def X520 : List UInt8 := x520 ++ X521
+def W520 : List UInt64 := w520 ++ W521
+def T519 : List Tok := S519 ++ T520
+def Ls519 : List DefA := d519 :: Ls520
+def X519 : List UInt8 := x519 ++ X520
+def W519 : List UInt64 := w519 ++ W520
+def T518 : List Tok := S518 ++ T519
+def Ls518 : List DefA := d518 :: Ls519
+def X518 : List UInt8 := x518 ++ X519
+def W518 : List UInt64 := w518 ++ W519
 def T517 : List Tok := S517 ++ T518
 def Ls517 : List DefA := d517 :: Ls518
+def X517 : List UInt8 := x517 ++ X518
+def W517 : List UInt64 := w517 ++ W518
 def T516 : List Tok := S516 ++ T517
 def Ls516 : List DefA := d516 :: Ls517
 def X516 : List UInt8 := x516 ++ X517
@@ -2668,5 +2697,12 @@ def D515 : List DefI := D514 ++ [di514]
 def D516 : List DefI := D515 ++ [di515]
 def D517 : List DefI := D516 ++ [di516]
 def D518 : List DefI := D517 ++ [di517]
+def D519 : List DefI := D518 ++ [di518]
+def D520 : List DefI := D519 ++ [di519]
+def D521 : List DefI := D520 ++ [di520]
+def D522 : List DefI := D521 ++ [di521]
+def D523 : List DefI := D522 ++ [di522]
+def D524 : List DefI := D523 ++ [di523]
+def D525 : List DefI := D524 ++ [di524]
 
 end SrcGen

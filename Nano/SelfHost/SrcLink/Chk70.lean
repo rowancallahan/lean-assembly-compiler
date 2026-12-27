@@ -13,5 +13,25 @@ theorem lex512 : lexAll (x512.length + 1) x512 = some w512 := by decide +kernel
 theorem tok512 : tokens w512 = some S512 := by decide +kernel
 theorem nl512 : x512.getLast? = some 10 := by decide +kernel
 theorem chk512 : chkDef (pDef F D512 T512) di512 d512 T513 = true := by decide +kernel
+theorem lex513 : lexAll (x513.length + 1) x513 = some w513 := by decide +kernel
+theorem tok513 : tokens w513 = some S513 := by decide +kernel
+theorem nl513 : x513.getLast? = some 10 := by decide +kernel
+theorem chk513 : chkDef (pDef F D513 T513) di513 d513 T514 = true := by decide +kernel
+theorem lex514 : lexAll (x514.length + 1) x514 = some w514 := by decide +kernel
+theorem tok514 : tokens w514 = some S514 := by decide +kernel
+theorem nl514 : x514.getLast? = some 10 := by decide +kernel
+theorem chk514 : chkDef (pDef F D514 T514) di514 d514 T515 = true := by decide +kernel
+theorem lex515 : lexAll (x515.length + 1) x515 = some w515 := by decide +kernel
+theorem tok515 : tokens w515 = some S515 := by decide +kernel
+theorem nl515 : x515.getLast? = some 10 := by decide +kernel
+theorem chk515 : chkDef (pDef F D515 T515) di515 d515 T516 = true := by decide +kernel
+theorem lex516 : lexAll (x516.length + 1) x516 = some w516 := by decide +kernel
+theorem tok516 : tokens w516 = some S516 := by decide +kernel
+theorem nl516 : x516.getLast? = some 10 := by decide +kernel
+theorem chk516 : chkDef (pDef F D516 T516) di516 d516 T517 = true := by decide +kernel
+theorem lex517 : lexAll (x517.length + 1) x517 = some w517 := by decide +kernel
+theorem tok517 : tokens w517 = some S517 := by decide +kernel
+theorem nl517 : x517.getLast? = some 10 := by decide +kernel
+theorem chk517 : chkDef (pDef F D517 T517) di517 d517 T518 = true := by decide +kernel
 
 end SrcGen

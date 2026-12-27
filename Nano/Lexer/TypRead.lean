@@ -63,20 +63,6 @@ theorem Rows.names {l a b} (H : Rows (FldR t ss P) u a b l) : ∀ f ∈ l, ∃ x
   induction H with
   | nil => simp
   | cons h1 h2 _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, h2.2.1⟩; exact ih f hf
-/-- the row of the field `k` -/
-theorem Rows.at {α} {R : α → UInt64 → UInt64 → Prop} (hu : u.length < 33554432) : ∀ {l : List α} {a b : UInt64} {k : Nat} {f : α}, Rows R u a b l → l[k]? = some f →
-    ∀ v : UInt64, v.toNat = a.toNat + 2 * k → ∃ x q, At u v.toNat [x, q] ∧ R f x q ∧ Rows R u (v + 2) b (l.drop (k + 1))
-  | [], _, _, _, _, _, h, _, _ => by simp at h
-  | g :: l, a, b, k, f, H, h, v, hv => by
-    cases H with | cons h1 h2 h3 =>
-    cases k with
-    | zero =>
-      have : v = a := UInt64.toNat_inj.1 (by omega)
-      subst this; simp at h; subst h; exact ⟨_, _, h1, h2, h3⟩
-    | succ k =>
-      have := h1.lt; simp only [List.length_cons, List.length_nil] at this
-      exact Rows.at hu h3 (by simpa using h) v (by rw [toU (by simp; omega)]; simp; omega)
-
 /-- **`x :=`** at `i`, where a field of the type `c` must come -/
 theorem t213_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp i : UInt64} (hc : TyR P c cp) :
     match fldEq ss c (t.drop i.toNat) with

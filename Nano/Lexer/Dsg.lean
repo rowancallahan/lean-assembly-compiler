@@ -998,8 +998,23 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
       else bnew
     else if q == 0 then o else bnew
 
+-- a number after a `.` becomes a name of one digit
+def t163 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      if e == 0 then bnew
+      else if (if bget t i == 55 then bget t e else 0) == 5 then
+        let b := bget t (e + 1);
+        if (if t0 t e == 0 then 1 else if b == 0 then 1 else if b < 10 then bget t (e + 2) ||| bget t (e + 3) ||| bget t (e + 4) ||| bget t (e + 5) ||| bget t (e + 6) |||
+          bget t (e + 7) ||| bget t (e + 8) else 1) == 0 then t163 n t (e + 9) (bpush (bpush (bpush (bpush (bpush o 55) 14) 1) (48 + b)) 0)
+        else bnew
+      else t163 n t e (t6 16777216 t i e o)
+    else o
+
 def t162 (t : Buf) : Buf :=
-  let o := t161 16777216 t 0 0 bnew;
+  let o := t161 16777216 (t163 16777216 t 0 bnew) 0 0 bnew;
   if bsize o < 16777216 then o else bnew
 
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)

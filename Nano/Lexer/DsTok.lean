@@ -775,11 +775,100 @@ theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64
       rw [ite_eq_right (by decide)] at T
       exact hfa _ T
 
+/-- a number after a `.` becomes a name -/
+theorem dig_tok {ts : List UInt64} (ht : TokLO ts) : ∀ (f : Nat) (o : List UInt64), DotSpec.dig f ts = some o → TokLO o := by
+  have one : ∀ {k : UInt64} {r : List UInt64}, k ≠ 5 → k ≠ 14 → k ≠ 55 → (∀ f o, DotSpec.dig f r = some o → TokLO o) → (∀ {r : List UInt64}, TokLO r → TokLO (k :: r)) →
+      ∀ (f : Nat) (o : List UInt64), DotSpec.dig f (k :: r) = some o → TokLO o := by
+    intro k r h5 h14 h55 ih c f o h
+    cases f with
+    | zero => simp [DotSpec.dig] at h
+    | succ f =>
+      simp only [DotSpec.dig, splitTok, h5, h14, ite_false, Option.bind_some, List.cons.injEq, h55, false_and, reduceCtorEq] at h
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact c (ih _ _ h1)
+  induction ht with
+  | nil => intro f o h; cases f <;> simp [DotSpec.dig] at h; subst h; exact .nil
+  | @kw r k h5 h14 hok _ ih => exact one h5 h14 (by rintro rfl; exact absurd hok (by decide)) ih (.kw k h5 h14 hok)
+  | @num r bs h8 hb _ ih =>
+    intro f o h
+    cases f with
+    | zero => simp [DotSpec.dig] at h
+    | succ f =>
+      have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+      have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+      simp only [List.cons_append, DotSpec.dig, splitTok, ite_true, List.length_append, h8, ite_eq_left (show 8 ≤ 8 + r.length by omega), e1, e2, Option.bind_some,
+        reduceCtorEq, ite_false, List.cons.injEq, show ¬ ((5 : UInt64) = 55) by decide, false_and] at h
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      exact .num bs h8 hb (ih _ _ h1)
+  | @id r nm hn hb _ ih =>
+    intro f o h
+    cases f with
+    | zero => simp [DotSpec.dig] at h
+    | succ f =>
+      simp only [List.cons_append, DotSpec.dig, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat, Option.map_some, Option.bind_some,
+        reduceCtorEq, List.cons.injEq, show ¬ ((14 : UInt64) = 55) by decide, false_and] at h
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      simpa using TokLQ.id nm hn hb (ih _ _ h1)
+  | @pp r k hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) ih (.pp k hk)
+  | @cm r k l u _ ih =>
+    have := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at this
+    exact one (by rintro rfl; simp at this) (by rintro rfl; simp at this) (by rintro rfl; simp at this) ih (.cm k l u)
+  | @fn r k b l u _ ih =>
+    have := UInt64.le_iff_toNat_le.1 l; simp only [UInt64.reduceToNat] at this
+    exact one (by rintro rfl; simp at this) (by rintro rfl; simp at this) (by rintro rfl; simp at this) ih (.fn k b l u)
+  | @op r k ho hk h0 ih =>
+    rcases hk with rfl | rfl
+    · exact one (by decide) (by decide) (by decide) ih (.op 54 rfl (.inl rfl))
+    intro f o h
+    cases f with
+    | zero => simp [DotSpec.dig] at h
+    | succ f =>
+      simp only [DotSpec.dig, splitTok, show ¬ ((55 : UInt64) = 5) by decide, show ¬ ((55 : UInt64) = 14) by decide, ite_false, Option.bind_some, reduceCtorEq, true_and] at h
+      split at h
+      · rename_i hc
+        split at h
+        · rename_i hb
+          obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+          have IH : TokLO o' := by
+            cases h0 with
+            | @num r1 bs h8 hb' h0' =>
+              have e1 : (bs ++ r1).take 8 = bs := List.take_left' h8
+              have e2 : (bs ++ r1).drop 8 = r1 := List.drop_left' h8
+              have h1 : DotSpec.dig f r1 = some o' := by simpa [e2] using h1
+              have := ih (f + 1) (5 :: bs ++ o') (by
+                simp only [List.cons_append, DotSpec.dig, splitTok, ite_true, List.length_append, h8, ite_eq_left (show 8 ≤ 8 + r1.length by omega), e1, e2, Option.bind_some,
+                  reduceCtorEq, ite_false, List.cons.injEq, show ¬ ((5 : UInt64) = 55) by decide, false_and, h1, Option.map_some])
+              generalize hq : 5 :: bs ++ o' = q at this
+              cases this with
+              | nil => simp at hq
+              | @num r2 bs2 h82 _ h02 =>
+                simp only [List.cons_append, List.cons.injEq, true_and] at hq
+                rw [(List.append_inj hq (by omega)).2]; exact h02
+              | kw k h5 => injection hq with e _; exact absurd e.symm h5
+              | id => simp at hq
+              | pp k hk => injection hq with e _; subst e; rcases hk with h | h <;> exact absurd h (by decide)
+              | op k _ hk => injection hq with e _; subst e; rcases hk with h | h <;> exact absurd h (by decide)
+              | cm k l => injection hq with e _; subst e; exact absurd l (by decide)
+              | fn k _ l => injection hq with e _; subst e; exact absurd l (by decide)
+            | _ => simp_all
+          generalize r.getD 1 0 = b at hb ⊢
+          have b1 := UInt64.le_iff_toNat_le.1 hb.1; have b9 := UInt64.le_iff_toNat_le.1 hb.2.1
+          simp only [UInt64.reduceToNat] at b1 b9
+          have : b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 ∨ b = 5 ∨ b = 6 ∨ b = 7 ∨ b = 8 ∨ b = 9 := by
+            simp only [← UInt64.toNat_inj, UInt64.reduceToNat]; omega
+          have I : TokLO (14 :: 1 :: (48 + b) :: 0 :: o') := by
+            simpa using TokLQ.id [48 + b] (by simp) (by rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩) IH
+          exact .op 55 rfl (.inr rfl) I
+        · cases h
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+        exact .op 55 rfl (.inr rfl) (ih _ _ h1)
+
 theorem dots_tokWF {ts o : List UInt64} (ht : TokLO ts) (h : DotSpec.dots ts = some o) : TokLO o := by
   unfold DotSpec.dots at h
   obtain ⟨o', h1, h2⟩ := Option.bind_eq_some_iff.1 h
+  obtain ⟨ts', h0, h1⟩ := Option.bind_eq_some_iff.1 h1
   split at h2
-  · cases h2; exact dgo_tok _ _ _ _ _ ht h1
+  · cases h2; exact dgo_tok _ _ _ _ _ (dig_tok ht _ _ h0) h1
   · cases h2
 
 def CellF (cs : List Nat) : Prop := ∀ c ∈ cs, 3 < c → FragO [UInt64.ofNat (c - 3)]
@@ -1916,6 +2005,28 @@ theorem frame_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       show ¬ ((14 : UInt64) = 5) by decide, ite_true, identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega) 1 (.inr rfl) st]; simp
 
+theorem dig_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) : ∀ f, ts.length < f → DotSpec.dig f ts = some ts := by
+  induction ht with
+  | nil => intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩; simp [DotSpec.dig]
+  | @kw r toks k h5 h14 hok _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    have hk := okTag_le k hok
+    have n : k ≠ 55 := by intro e; subst e; simp at hk
+    simp only [DotSpec.dig, splitTok, h5, h14, ite_false, Option.bind_some]
+    rw [ih f (by simp at hf; omega)]; simp [n]
+  | @num r toks bs h8 _ _ ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, DotSpec.dig, splitTok, ite_true, List.length_append, h8]
+    rw [ite_eq_left (show 8 ≤ 8 + r.length by omega)]
+    have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
+    have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+    simp only [e1, e2, Option.bind_some]
+    rw [ih f (by simp [h8] at hf; omega)]; simp
+  | @id r toks nm hne hr ih =>
+    intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    simp only [List.cons_append, DotSpec.dig, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat, Option.map_some, Option.bind_some]
+    rw [ih f (by simp at hf; omega)]; simp
+
 /-- a token buffer has no word of the stage for dotted names and brackets -/
 theorem dots_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     ∀ f, ts.length < f → DotSpec.go f ts false false = some ts := by
@@ -1982,7 +2093,7 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : no
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) : dsN ts = some ts := by
   have h0 : dsM ts = some ts := by
     unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-    unfold DotSpec.dots; rw [dots_id ht _ (by omega), Option.bind_some, ite_eq_left hl, Option.bind_some]
+    unfold DotSpec.dots; rw [dig_id ht _ (by omega), Option.bind_some, dots_id ht _ (by omega), Option.bind_some, ite_eq_left hl, Option.bind_some]
     unfold OpSpec.ops; rw [ite_eq_left ho, Option.bind_some]
     unfold FunSpec.fnDs; rw [ite_eq_right (by rw [hf]; decide), ite_eq_left hf, Option.bind_some]
     unfold dsQ PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]

@@ -1,7 +1,7 @@
 # Structures, stage 2: plan (no code yet)
 
-**The size limit is the problem.** nano's own code may grow by 75 KB for structures (75,000 bytes); 61,056 are used (637,360 against 576,304 on wave1).
-About 14 KB are left, and the parts below need about 27 KB. **The owner has to raise the limit, or choose.** I would take rows 1 to 3 now (about 13 KB).
+**Size limit:** nano's own code may grow by 110 KB (110,000 bytes) for structures, stage 2 and enums together. Stage 1 used 61,056 (637,360 against 576,304 on wave1),
+so 49 KB are left for the parts below. What is done, with its real size, is in `STRUCT_NATIVE.md`, "Stage 2".
 
 All numbers here are estimates, from stage 1: 326 lines of rules, 540 of code, about 7,900 of proofs, 61 KB.
 
