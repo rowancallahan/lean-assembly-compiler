@@ -90,6 +90,8 @@ theorem ite_bool {α : Type} {c : Prop} [d : Decidable c] {b : Bool} {t e : α} 
   · exact ite_eq_left (h.1 rfl)
 
 theorem dec_ite {c : Prop} [d : Decidable c] : @decide c d = @ite Bool c d true false := by by_cases h : c <;> simp [h]
+theorem id_bind {α β : Type} (x : Id α) (f : α → Id β) : bind (m := Id) x f = f x := rfl
+theorem length_len' (x : List UInt8) : x.length = len' x := rfl
 theorem beq_ite {A : Type} [BEq A] {a b : A} : (a == b) = if (a == b) = true then true else false := by cases (a == b) <;> rfl
 
 /-! ### tests: what nano's `==` / `<` on words says of Lean's proposition -/
@@ -162,5 +164,119 @@ theorem nw.Int64.lt {a b : Int64} : decide ((a.toUInt64 + 9223372036854775808) <
   split <;> split <;> omega
 theorem nw.Int64.le {a b : Int64} : decide ((b.toUInt64 + 9223372036854775808) < (a.toUInt64 + 9223372036854775808)) = true ↔ ¬ a ≤ b := by
   rw [nw.Int64.lt, _root_.Int64.not_le]
+
+/-- signed division on the words: by the signs -/
+def sdivW (a b : UInt64) : UInt64 :=
+  if a < 9223372036854775808 then (if b < 9223372036854775808 then a / b else 0 - a / (0 - b))
+  else if b < 9223372036854775808 then 0 - (0 - a) / b else (0 - a) / (0 - b)
+/-- the remainder has the sign of the dividend -/
+def smodW (a b : UInt64) : UInt64 :=
+  if a < 9223372036854775808 then (if b < 9223372036854775808 then a % b else a % (0 - b))
+  else if b < 9223372036854775808 then 0 - (0 - a) % b else 0 - (0 - a) % (0 - b)
+def absW (a : UInt64) : UInt64 := if a < 9223372036854775808 then a else 0 - a
+
+theorem msbW (a : UInt64) : a.toBitVec.msb = !decide (a < 9223372036854775808) := by
+  have h : (a < 9223372036854775808) ↔ a.toBitVec.toNat < 9223372036854775808 := UInt64.lt_iff_toNat_lt
+  have e : a.toBitVec.toNat = a.toNat := rfl
+  rw [BitVec.msb_eq_decide]
+  by_cases h' : a.toBitVec.toNat < 9223372036854775808
+  · rw [decide_eq_true (h.2 h')]; simp; omega
+  · rw [decide_eq_false (fun g => h' (h.1 g))]; simp; omega
+
+theorem nw.Int64.div (a b : Int64) : (a / b).toUInt64 = sdivW a.toUInt64 b.toUInt64 := by
+  apply UInt64.toBitVec_inj.1
+  have h : (a / b).toUInt64.toBitVec = a.toBitVec.sdiv b.toBitVec := rfl
+  have ha := msbW a.toUInt64; have hb := msbW b.toUInt64
+  have ea : a.toUInt64.toBitVec = a.toBitVec := rfl
+  have eb : b.toUInt64.toBitVec = b.toBitVec := rfl
+  rw [ea] at ha; rw [eb] at hb
+  rw [h, BitVec.sdiv_eq, ha, hb]; unfold sdivW
+  by_cases h1 : a.toUInt64 < 9223372036854775808 <;> by_cases h2 : b.toUInt64 < 9223372036854775808 <;> simp [h1, h2, ea, eb]
+
+theorem nw.Int64.mod (a b : Int64) : (a % b).toUInt64 = smodW a.toUInt64 b.toUInt64 := by
+  apply UInt64.toBitVec_inj.1
+  have h : (a % b).toUInt64.toBitVec = a.toBitVec.srem b.toBitVec := rfl
+  have ha := msbW a.toUInt64; have hb := msbW b.toUInt64
+  have ea : a.toUInt64.toBitVec = a.toBitVec := rfl
+  have eb : b.toUInt64.toBitVec = b.toBitVec := rfl
+  rw [ea] at ha; rw [eb] at hb
+  rw [h, BitVec.srem_eq, ha, hb]; unfold smodW
+  by_cases h1 : a.toUInt64 < 9223372036854775808 <;> by_cases h2 : b.toUInt64 < 9223372036854775808 <;> simp [h1, h2, ea, eb]
+
+theorem nw.Int64.abs (a : Int64) : a.abs.toUInt64 = absW a.toUInt64 := by
+  apply UInt64.toBitVec_inj.1
+  have h : a.abs.toUInt64.toBitVec = a.toBitVec.abs := rfl
+  have ha := msbW a.toUInt64
+  have ea : a.toUInt64.toBitVec = a.toBitVec := rfl
+  rw [ea] at ha
+  rw [h, BitVec.abs, ha]; unfold absW
+  by_cases h1 : a.toUInt64 < 9223372036854775808 <;> simp [h1, ea]
+
+/-! ### `for i in [a:k]` in `Id` -/
+/-- the loop: `n` rounds from index `i` (a word: Lean's `i.toUInt64`) -/
+def rangeLoop {σ : Type} (f : UInt64 → σ → ForInStep σ) : Nat → UInt64 → σ → σ
+  | 0, _, s => s
+  | n + 1, i, s => match f i s with
+    | .yield s' => rangeLoop f n (i + 1) s'
+    | .done s' => s'
+
+/-- the same when every round ends in `yield` -/
+def rangeFold {σ : Type} (f : UInt64 → σ → σ) : Nat → UInt64 → σ → σ
+  | 0, _, s => s
+  | n + 1, i, s => rangeFold f n (i + 1) (f i s)
+
+theorem list_loop {σ : Type} (f : Nat → σ → Id (ForInStep σ)) (g : UInt64 → σ → ForInStep σ) (h : ∀ i s, f i s = g (UInt64.ofNat i) s) :
+    ∀ (n a : Nat) (s : σ), (forIn (m := Id) (List.range' a n 1) s f) = rangeLoop g n (UInt64.ofNat a) s
+  | 0, _, _ => rfl
+  | n + 1, a, s => by
+    rw [List.range'_succ, List.forIn_cons, h]
+    simp only [rangeLoop]
+    have e : UInt64.ofNat a + 1 = UInt64.ofNat (a + 1) := by simp
+    cases g (UInt64.ofNat a) s with
+    | done b => rfl
+    | yield b => rw [e]; exact list_loop f g h n (a + 1) b
+
+theorem range_loop {σ : Type} {r : Std.Legacy.Range} (f : Nat → σ → Id (ForInStep σ)) (g : UInt64 → σ → ForInStep σ)
+    (h : ∀ i s, f i s = g (UInt64.ofNat i) s) (n : Nat) (hs : r.step = 1) (hn : r.stop - r.start = n) (s : σ) :
+    (forIn (m := Id) r s f) = rangeLoop g n (UInt64.ofNat r.start) s := by
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', hs, Std.Legacy.Range.size, hs, show (r.stop - r.start + 1 - 1) / 1 = n by omega]
+  exact list_loop f g h n _ s
+
+theorem range_fold {σ : Type} {r : Std.Legacy.Range} (f : Nat → σ → Id (ForInStep σ)) (g : UInt64 → σ → σ)
+    (h : ∀ i s, f i s = ForInStep.yield (g (UInt64.ofNat i) s)) (n : Nat) (hs : r.step = 1) (hn : r.stop - r.start = n) (s : σ) :
+    (forIn (m := Id) r s f) = rangeFold g n (UInt64.ofNat r.start) s := by
+  rw [range_loop f (fun i s => .yield (g i s)) h n hs hn s]
+  have : ∀ (n : Nat) (i : UInt64) (s : σ), rangeLoop (fun i s => ForInStep.yield (g i s)) n i s = rangeFold g n i s := by
+    intro n; induction n with
+    | zero => intros; rfl
+    | succ n ih => intro i s; simp only [rangeLoop, rangeFold]; exact ih _ _
+  exact this _ _ _
+
+/-! ### enums: `==` and `=` compare the constructor numbers -/
+theorem enum_beq {i j : Nat} (hi : Nat.ble i 18446744073709551615 = true) (hj : Nat.ble j 18446744073709551615 = true) :
+    (UInt64.ofNat i == UInt64.ofNat j) = true ↔ (i == j) = true := by
+  have hi := Nat.le_of_ble_eq_true hi; have hj := Nat.le_of_ble_eq_true hj
+  rw [beq_iff_eq, beq_iff_eq]
+  constructor
+  · intro h
+    have := congrArg UInt64.toNat h
+    rw [UInt64.toNat_ofNat', UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this; exact this
+  · intro h; rw [h]
+theorem enum_eq {α : Type} {f : α → Nat} (of : Nat → α) (ho : ∀ a, of (f a) = a) {a b : α} (hi : Nat.ble (f a) 18446744073709551615 = true)
+    (hj : Nat.ble (f b) 18446744073709551615 = true) : (UInt64.ofNat (f a) == UInt64.ofNat (f b)) = true ↔ a = b := by
+  rw [enum_beq hi hj, beq_iff_eq]
+  exact ⟨fun h => by rw [← ho a, ← ho b, h], fun h => by rw [h]⟩
+
+/-! ### a list written out -/
+/-- the bytes put one by one -/
+def putAll (l : List UInt8) (s : List UInt8) : List UInt8 := match l with
+  | [] => s
+  | b :: r => putAll r (put s b.toUInt64)
+theorem list_lit (l : List UInt8) : l = putAll l [] := by
+  have : ∀ (l s : List UInt8), putAll l s = s ++ l := by
+    intro l; induction l with
+    | nil => intro s; simp [putAll]
+    | cons b r ih => intro s; rw [putAll, ih]; simp [put]
+  simp [this]
 
 end Trial

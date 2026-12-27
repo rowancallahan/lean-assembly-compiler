@@ -36,6 +36,8 @@ class G:
         if k == 0 and d > 0: return f'({s.cond(env, d-1)}) {r.choice(["&&", "||", "∧", "∨"])} ({s.cond(env, d-1)})'
         if k == 1 and d > 0: return f'{r.choice(["!", "¬ "])}({s.cond(env, d-1)})'
         if k == 2: return s.ex('Bool', env, 0)
+        if k == 3 and s.enums:
+            t = r.choice(s.enums)[0]; s.feat.add('enumEq'); return f'({s.ex(t, env, d-1)} : {t}) {r.choice(["==", "!=", "=", "≠"])} {s.par(s.ex(t, env, d-1))}'
         t = r.choice(WORDS); return f'({s.ex(t, env, d-1)} : {t}) {r.choice(["==", "!=", "<", "≤", ">", ">=", "=", "≠"])} {s.ex(t, env, d-1)}'
     def pat_match(s, t, env, d, body):  # match on a variable or expression of data type t
         r = s.r; e = s.ex(t, env, min(d, 1)); s.feat.add('match')
@@ -51,7 +53,9 @@ class G:
             return f'(match ({e} : {t}) with ' + ' '.join(arms) + ')'
         if t == 'Bool': return f'(match ({e} : Bool) with | true => {body(env)} | false => {body(env)})'
         if t[0] == 'O':
-            v = s.fresh(); return f'(match ({e} : {s.sh(t)}) with | none => {body(env)} | some {v} => {body(env + [(v, t[1])])})'
+            v = s.fresh()
+            if r.random() < .3: s.feat.add('ifLet'); return f'(if let some {v} := ({e} : {s.sh(t)}) then {body(env + [(v, t[1])])} else {body(env)})'
+            return f'(match ({e} : {s.sh(t)}) with | none => {body(env)} | some {v} => {body(env + [(v, t[1])])})'
         a, b = s.fresh(), s.fresh(); e2 = env + [(a, t[1]), (b, t[2])]
         return r.choice([lambda: f'(let ({a}, {b}) := ({e} : {s.sh(t)}); {body(e2)})', lambda: f'(match ({e} : {s.sh(t)}) with | ({a}, {b}) => {body(e2)})'])()
     def data(s, d=1):
@@ -107,6 +111,14 @@ class G:
     def idrun(s, t, env, d):
         r = s.r; v = s.fresh('x'); u = r.choice(WORDS); e2 = env + [(v, u)]; ls = [f'let mut {v} : {u} := {s.ex(u, env, d-1)}']
         for _ in range(r.randrange(1, 4)):
+            if r.random() < .3:   # a loop: the index as a word, sometimes `break` or an early return
+                s.feat.add('for'); i = s.fresh('i'); w = s.fresh('w'); e3 = e2 + [(w, 'UInt64')]
+                ls += [f'for {i} in [{r.choice(["0", "0", "1"])}:{r.randrange(1, 7)}] do', f'  let {w} : UInt64 := {i}.toUInt64']
+                k = r.randrange(4)
+                if k == 0: ls.append(f'  if {s.cond(e3, 0)} then break')
+                if k == 1: ls.append(f'  if {s.cond(e3, 0)} then return {s.ex(t, e3, 0)}')
+                if k == 2: ls.append(f'  if {s.cond(e3, 0)} then continue')
+                ls.append(f'  {v} := {s.ex(u, e3, d-1)}'); continue
             a = f'{v} := {s.ex(u, e2, d-1)}'; ls += r.choice([[a], [f'if {s.cond(e2, 0)} then {a}'], [f'if {s.cond(e2, 0)} then', '  ' + a, 'else', f'  {v} := {s.ex(u, e2, 0)}'], [f'if {s.cond(e2, 0)} then return {s.ex(t, e2, 0)}']])
         return s.block(env, s.sh(t), 'Id.run ', ls + [f'return {s.ex(t, e2, d-1)}'])
     def word(s, t, env, d):
@@ -116,10 +128,10 @@ class G:
         if k == 0: # conversion
             if t == 'Int64': return f'(({s.ex("UInt64", env, d-1)} : UInt64).toInt64)'
             u = r.choice([w for w in WORDS if w != t and (w != 'Int64' or t == 'UInt64')]); return f'(({s.ex(u, env, d-1)} : {u}).to{t})'
-        ops = ['+', '-', '*', '&&&', '|||', '^^^'] + ([] if t == 'Int64' else ['/', '%', '<<<', '>>>'])
+        ops = ['+', '-', '*', '&&&', '|||', '^^^'] + (['/', '%'] if t == 'Int64' else ['/', '%', '<<<', '>>>'])
         if k == 1:
             o = r.choice(ops); l = s.lit(t); return f'(({l} : {t}) {o} {s.lit(t)})' if o in ('<<<', '>>>') else f'({l} {o} {s.lit(t)})'
-        if k == 2 and t == 'Int64': return f'(-{s.par(a())})'
+        if k == 2 and t == 'Int64': return r.choice([f'(-{s.par(a())})', f'(({a()} : Int64).abs)'])
         return f'({a()} {r.choice(ops)} {a()})'
     # a value folded to a word
     def fold(s, t):
@@ -143,7 +155,7 @@ class G:
         for i in range(r.randrange(1, 5)):
             k = r.choice('essu')
             if k == 'e':
-                t = f'E{i}'; cs = [(f'c{j}', []) for j in range(r.randrange(1, 6))]; o.append(f'inductive {t} where ' + ' '.join('| ' + c for c, _ in cs)); s.enums.append((t,))
+                t = f'E{i}'; cs = [(f'c{j}', []) for j in range(r.randrange(1, 6))]; o.append(f'inductive {t} where ' + ' '.join('| ' + c for c, _ in cs) + '\n  deriving DecidableEq'); s.enums.append((t,))
             elif k == 's':
                 t = f'S{i}'; fs = [(f'f{j}', s.ty(1)) for j in range(r.randrange(1, 5))]; cs = [('mk', [u for _, u in fs])]; s.fields[t] = fs
                 o.append(f'structure {t} where\n' + '\n'.join(f'  {f} : {s.sh(u)}' for f, u in fs)); 
@@ -176,7 +188,7 @@ def one(a):
     try: p = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', f'{d}/P.lean'], capture_output=True, text=True, timeout=120, env=dict(os.environ, NANO_TEXT='skip'))
     except subprocess.TimeoutExpired: return seed, 'timeout', '', g.feat
     o = p.stdout + p.stderr
-    if 'PANIC' in o or 'out of bounds' in o: return seed, 'BUG panic', o[:600], g.feat
+    if 'PANIC' in o or 'out of bounds' in o: return seed, "BUG panic", "", g.feat
     first = o[:o.find('LEAN-OK')] if 'LEAN-OK' in o else o
     if 'error' in first: return seed, 'lean rejects', re.sub(r'\s+', ' ', first[first.find('error'):])[:160], g.feat
     if 'nano_prove ok' not in o:
