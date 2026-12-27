@@ -49,6 +49,17 @@ knows the enum. The `match` stage before it only passes `.red` and `C.red` throu
 6. **Root names** (`Bool`, …) are refused by the same table as for structures.
 7. **A local named like the enum** hides it: with a parameter `C`, the type `C` is an error in Lean. nano refuses such a parameter already (`okVar`).
 
+8. **Dots** (found by the mutants, `Testing/nano/enumnative/mut.py`). `else.red` is one name in Lean: no word character may touch the dot of `.red` (`LaySpec.dotTok`).
+   After an identifier, a number or a `)` the dot needs a space before it (`h .red`; `p.x` is a field).
+9. **A missing `|`** (`| red | green blue`): the dot stage drops the bars of a declaration, so it refuses a name without one.
+10. **An arm too many.** The match stage writes the arms of such a match with their own words (109, 110) and not with `if` and `else`. Otherwise `| _ => 9` after all constructors would be read as the
+   `else` of an `if` around the match. An inner match without parentheses is refused in every arm but a last `| _` or `| x`: in Lean it takes the arms that follow.
+
+## State (branch `keep_round1_enumbool`)
+
+Rules: complete, tested against Lean. nano code, proved equal to its rules: lexer, layout, dot stage, match stage. **Not written yet:** the types stage in nano code with its proof, the regenerated compiler.
+Until then the branch does not build as a whole.
+
 ## Cost (estimates)
 
 45 to 60 lines of rules (types stage, match stage, two tokens, layout of `inductive`), about 10 KB of nano code, no change to the number rule.
