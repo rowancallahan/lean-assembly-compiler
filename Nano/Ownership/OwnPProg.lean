@@ -267,8 +267,9 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
   generalize hZ : o36 1000 x (bset (bset (bset (bset (bset (bset s 1 0) 2 (u d.npw)) 3 (u d.nres)) 6 (u d.nslots)) 12
     (u i + 6)) 13 (u ps.length)) (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * u d.nslots) 3) 0 0 0 (u d.npw) 4)
     h 0 (bsize t + 2 + u d.npw) (u d.npw)) v t = Z at hO
-  obtain ⟨s2, f2, v2⟩ := Z
+  obtain ⟨s2, f0, v2⟩ := Z
   revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
+  generalize o50 16777216 f0 (u d.npw) (u d.nslots) = f2 at hO
   generalize hT1 : o37 16777216 (bpush (bpush (bset t (u ps.length) (bsize t)) (u d.npw)) (u d.nres)) f2 0 (u d.npw) 1
     = T1 at hO
   generalize hB1 : o42 2097152 b f2 0 (u d.nslots) = B1 at hO

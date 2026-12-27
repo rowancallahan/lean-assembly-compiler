@@ -3,7 +3,7 @@
 DIR has B2.bin, shim_rv, and optionally GA_arm.bin + shim_arm, N_x86.bin + shim_x86.
  1. must accept: every program of P without X_, output = Lean's #eval on every target;  must refuse: X_* and fuzz/alias/same_*.lean (aliasing)
  2. N random typed programs, variables reused at random: an accepted one gives Lean's output on every target; one that the RULES forbid
-    (pass_spec.lean: exhaustive search over slot kinds with OwnSpec.progOk) and that calls all its defs is refused; at least a tenth is accepted
+    (pass_spec.lean: exhaustive search over slot kinds with OwnSpec.progOk) and that calls all its defs is refused; one that the rules allow is accepted, unless another stage refuses it; at least a tenth is accepted
  3. chains of defs that only pass a buffer on: 200 accepted, 1,100 refused cleanly (the stage makes at most 1,000 runs)
  4. self-test: a compiler whose final check is skipped (one line of o41) must be caught by 1 and by 2.
 UNPROVEN test glue; every failure stops with an assertion."""
@@ -61,6 +61,10 @@ a('if_use','def f (b : Buf) (n : UInt64) : UInt64 := if n == 0 then bsize b else
 a('size_then_push','def f (b : Buf) : Buf :=\n  let n := bsize b;\n  bpush b n\n'+M+'  put [] (bsize (f (bpush bnew 1)))\n')
 a('borrow_twice','def f (b c : Buf) : UInt64 := bsize b + bsize c\n'+M+'  let b := bpush bnew 1;\n  put [] (f b b)\n')
 # --- must stay refused: aliasing
+U='def f (b : Buf) (n : UInt64) : Buf × UInt64 := (b, n + 1)\n'
+a('res_size',U+'def g (b : Buf) (n : UInt64) : UInt64 :=\n  let (c, k) := f b n;\n  k + bsize c\n'+M+'  put [] (g (bpush bnew 1) (rd x 0))\n')
+a('res_push',U+'def g (b : Buf) (n : UInt64) : Buf :=\n  let (c, k) := f b n;\n  let (d, l) := f c k;\n  bpush d l\n'+M+'  put [] (bget (g (bpush bnew 1) (rd x 0)) 1)\n')
+a('res_if','def g (b c : Buf) (n : UInt64) : Buf :=\n  let d := if n == 0 then b else c;\n  bpush d 1\n'+M+'  put [] (bsize (g (bpush bnew 1) bnew (rd x 0)))\n')
 B='def f (b : Buf) : Buf := b\n'
 a('X_alias_id',B+M+'  let b := bpush bnew 1;\n  let c := f b;\n  let d := bpush c 2;\n  put [] (bsize b + bsize d)\n')
 a('X_alias_id2',B+'def g (b c : Buf) : UInt64 := bsize (bpush b 1) + bsize c\n'+M+'  let b := bpush bnew 1;\n  put [] (g (f b) b)\n')
@@ -101,8 +105,11 @@ def gen(r):
     def res(t,env,d): return '('+', '.join(ex(c,env,d) for c in t)+')' if len(t)==2 else ex(t,env,d)
     def body(t,env,d,ind='  '):
         o=r.random(); s=''
-        for k in range(r.choice([0,0,0,1])):
-            n='pqs'[k]; tt=r.choice('BBW'); s+=f'{ind}let {n} := {ex(tt,env,d)};\n'; env=[e for e in env if e[0]!=n]+[(n,tt)]
+        for k in range(r.choice([0,0,1,1,2])):
+            n='pqs'[k]; tt=r.choice('BBW'); z=r.random(); pr=[f for f in defs if len(f[2])==2]
+            if pr and z<.45: f=r.choice(pr); s+=f'{ind}let ({n}, {n}2) := {call(f,env,max(d,1))[1:-1]};\n'; env=env+[(n,f[2][0]),(n+'2',f[2][1])]; continue
+            v=f'if {ex("W",env,0)} == {r.randint(0,1)} then {ex(tt,env,d)} else {ex(tt,env,d)}' if z>.8 else ex(tt,env,d)
+            s+=f'{ind}let {n} := {v};\n'; env=env+[(n,tt)]
         if o<.35: return s+f'{ind}if {ex("W",env,1)} == {r.randint(0,2)} then {res(t,env,d)} else {res(t,env,d)}\n'
         return s+f'{ind}{res(t,env,d)}\n'
     out=''
@@ -137,19 +144,24 @@ def rules(L):
         for l in r.stdout.strip().split('\n'): n,x=l.split(':',1); assert 'RULES' in x,l; G[int(n[1:-4])]='ALLOW' in x
     with ThreadPoolExecutor(4) as e: list(e.map(part,range(4)))
     assert len(G)==len(L); return G
-def rnd(targets,L,G):
+def rnd(targets,L,G,loose=None):   # loose: the compiler without the final check; what it accepts and the rules allow must be accepted
     def one(i):
         s=L[i]; c={t:cc(*targets[t],s) for t in targets}
-        if not any(c.values()): return 'refused, '+('allowed' if G[i] else 'forbidden'),i
+        if not any(c.values()):
+            if G[i] and loose and cc(RV,loose,s): return 'BAD refused, but the rules allow it',i
+            return 'refused, '+('allowed (another stage)' if G[i] else 'forbidden'),i
         if not all(c.values()): return 'BAD targets differ',i
         le=lean(s,f'r{i}')
         if not all(outs(targets[t][0],c[t],f'r{i}{t}')==le for t in targets): return 'BAD output',i
         if not G[i] and called(s): return 'BAD accepted, forbidden',i
         return 'accepted, '+('allowed' if G[i] else 'forbidden in a def nobody calls'),i
     with ThreadPoolExecutor(4) as e: return list(e.map(one,range(len(L))))
+# the compiler without the final check (one line of o41)
+s=open(f'{V}/self_S_input.txt').read(); a='if r == 1 then x else bnew'; assert s.count(a)==1
+m=cc(RV,D+'/B2.bin',s.replace(a,'if r == 1 then x else x')); assert m; open(D+'/B2_nocheck.bin','wb').write(m)
 bad=fixed(TG); assert not bad,('fixed programs',bad); X=sum(n[:2]=='X_' for n in P)
 print(f'fixed: {len(P)-X} accepted = Lean, {X} aliasing programs refused, on',*TG)
-L=[gen(random.Random(SEED*100000+i)) for i in range(N)]; G=rules(L); res=rnd(TG,L,G); C=collections.Counter(k for k,_ in res)
+L=[gen(random.Random(SEED*100000+i)) for i in range(N)]; G=rules(L); res=rnd(TG,L,G,D+'/B2_nocheck.bin'); C=collections.Counter(k for k,_ in res)
 b=[(k,i) for k,i in res if k[:3]=='BAD']; assert not b,(b,L[b[0][1]]); acc=sum(c for k,c in C.items() if k[:3]=='acc'); assert acc*10>=N,C
 print(f'random seed {SEED}:',dict(C))
 # ---- 3. chains
@@ -158,8 +170,7 @@ for t in TG:
     c=cc(*TG[t],chain(200)); assert c and outs(TG[t][0],c,'chain'+t)==[b'\1']*len(IN),t
 r=sh(RV+[D+'/B2.bin'],chain(1100).encode()); assert b'status 1,' in r.stderr and not r.stdout,r; print('chains: 200 defs accepted, 1,100 refused')
 # ---- 4. self-test
-s=open(f'{V}/self_S_input.txt').read(); a='if r == 1 then x else bnew'; assert s.count(a)==1
-m=cc(RV,D+'/B2.bin',s.replace(a,'if r == 1 then x else x')); assert m; open(D+'/B2_nocheck.bin','wb').write(m); T={'rv':(RV,D+'/B2_nocheck.bin')}
+T={'rv':(RV,D+'/B2_nocheck.bin')}
 f=fixed(T); assert {n for n in P if n[:2]=='X_'}<=set(f),f
 v=[i for k,i in rnd(T,L,G) if k[:3]=='BAD']; w=[i for i in v if outs(RV,cc(*T['rv'],L[i]),'w')!=lean(L[i],'w')]; assert w
 print(f'self-test: without the final check, all {X} aliasing programs and {len(v)} random ones are reported, {len(w)} of them with a wrong output')
