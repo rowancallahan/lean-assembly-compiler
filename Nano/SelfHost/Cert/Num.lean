@@ -6,7 +6,6 @@ import Nano.SelfHost.Cert.Num3
 import Nano.SelfHost.Cert.Num4
 import Nano.SelfHost.Cert.Num5
 import Nano.SelfHost.Cert.Num6
-import Nano.SelfHost.Cert.Num7
 namespace Cert
 
 theorem all_part {α : Type} {a : Nat} {l : List α} {f : α → Bool} (h1 : ((l.drop a).take 64).all f = true)
@@ -20,11 +19,10 @@ theorem all_parts {α : Type} {l : List α} {f : α → Bool}
     (h3 : ((l.drop 192).take 64).all f = true)
     (h4 : ((l.drop 256).take 64).all f = true)
     (h5 : ((l.drop 320).take 64).all f = true)
-    (h6 : ((l.drop 384).take 64).all f = true)
-    (h7 : (l.drop 448).all f = true) : l.all f = true :=
-  all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (all_part h6 (h7)))))))
+    (h6 : (l.drop 384).all f = true) : l.all f = true :=
+  all_part h0 (all_part h1 (all_part h2 (all_part h3 (all_part h4 (all_part h5 (h6))))))
 
 /-- **C's numerals mean what Lean's mean** (NumSpec, on its AST) -/
-theorem num_ok : NumSpec.numOkP PC.all = true := all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6 num_7
+theorem num_ok : NumSpec.numOkP PC.all = true := all_parts num_0 num_1 num_2 num_3 num_4 num_5 num_6
 
 end Cert

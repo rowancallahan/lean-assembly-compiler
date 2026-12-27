@@ -35,7 +35,7 @@ def s2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let c := rd x p;
   let d := e - p;
-  let r0 := 14;
+  let r0 := k14;
   let r1 := if d == 4 then if c == 101 then if rd x (p + 1) == 108 then if rd x (p + 2) == 115 then if rd x (p + 3) == 101 then 34 else r0 else r0 else r0 else r0 else r0;
   let r2 := if d == 4 then if c == 116 then if rd x (p + 1) == 104 then if rd x (p + 2) == 101 then if rd x (p + 3) == 110 then 33 else r1 else r1 else r1 else r1 else r1;
   let r3 := if d == 2 then if c == 105 then if rd x (p + 1) == 102 then 32 else r2 else r2 else r2;

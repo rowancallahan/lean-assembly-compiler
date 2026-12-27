@@ -88,7 +88,7 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
       bget (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         (d6 + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
-  unfold v133 v9 asgHeap
+  unfold v133 v211 v9 asgHeap
   simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
   · simp only [h5, ite_true]
@@ -159,7 +159,7 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
       bget (bset (bset (bset (bset (bset (bset (bset g (d9 + 4 * a + 1) x1) (d9 + 4 * a + 2) x2) (d9 + 4 * a + 3) x3) 31 z) 11 v)
         (d6 + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
-  unfold v133 v9
+  unfold v133 v211 v9
   simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
   · simp only [h5, ite_true]
@@ -410,7 +410,7 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
     fun x1 x2 x3 z v => by
       rw [bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by decide), bget_bset_other _ _ _ _ (by rw [r3, show (27 : UInt64).toNat = 27 from rfl]; omega),
         bget_bset_other _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset_other _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
-  unfold v133 v9
+  unfold v133 v211 v9
   simp only [beq_iff_eq, hne, ite_false, k0, k1]
   by_cases c4 : bget g 25 = 4
   · simp only [c4, ite_true]; exact stat0 _ (by omega)

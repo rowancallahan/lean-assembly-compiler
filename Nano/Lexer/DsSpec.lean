@@ -1,18 +1,19 @@
 /- Nano/Lexer/DsSpec: the SPECIFICATION of the match desugaring stage (`C.t10`;
 Testing/notes/archive/SYNTAX_EXP.md §2), independent of its code.  `ds ts = some ts'`: the lexer's token words `ts` desugar to
 the token words `ts'` that the parser reads.  A token is `5` + 8 value words, `14 (1 b)* 0` (an identifier) or one word.
-`match E with | 3 => a | 7 => b | y => c` becomes `let μ := E; if μ == 3 then a else if μ == 7 then b else let y := μ; c`
+`match E with | 3 => a | 7 => b | y => c` becomes `let μ := E; if 3 == μ then a else if 7 == μ then b else let y := μ; c`
+(the literal stands LEFT in a test, so that NumSpec can tell a desugared `match` from a hand-written `if v == 3`)
 where μ = `MU`, an identifier no Lean text can spell; `| _ => e` becomes `else e`; a FIRST arm `| (x, y) => e` becomes
 `let (x, y) := μ; e`.  Matches are tracked per paren depth (`cs`, innermost first): 0 none, 1 open (no catch-all arm
 yet), 2 closed.  A match ends at the `)` of its depth, the next `def` (depth 0 only) or the end of the text, and must be
 closed by then; an arm after the catch-all arm is rejected; a match inside a scrutinee is rejected; two literal arms of
 one match with the same value are rejected (`dupOk`; Lean: redundant alternative).
-An or-pattern of literals `| 3 | 7 | 9 => a` (FE_MATCH.md) becomes `if (if μ == 3 then μ else if μ == 7 then μ else 9) == μ then a`:
+An or-pattern of literals `| 3 | 7 | 9 => a` (FE_MATCH.md) becomes `if (if 3 == μ then μ else if 7 == μ then μ else 9) == μ then a`:
 the inner `if` is μ exactly when μ is one of the first literals, and the last literal otherwise, so the test holds iff μ
 is one of them; each literal of an or-pattern counts for `dupOk`.
 Two scrutinees (FE_MATCH.md): `match E , F with | 3 , 7 => a | 3 , _ => b | _ , 7 => c | _ , _ => d` becomes
-`let μ := E; let μ' := F; if (if μ == 3 then (if μ' == 7 then 1 else 0) else 0) == 1 then a else if μ == 3 then b else
-if μ' == 7 then c else d` (μ' = `MU2`; the two tests stay two comparisons, never one operator tree: Lean types each
+`let μ := E; let μ' := F; if (if 3 == μ then (if 7 == μ' then 1 else 0) else 0) == 1 then a else if 3 == μ then b else
+if 7 == μ' then c else d` (μ' = `MU2`; the two tests stay two comparisons, never one operator tree: Lean types each
 scrutinee on its own, so in `match 5 - 7 , b with` the first one is a Nat); a pattern is a literal or `_`, the catch-all arm is `_ , _`.  While a scrutinee is read the cell of its
 depth is 4 (one scrutinee so far) or 5 (two), and parentheses inside it open cells as elsewhere, so a `,` at cell 4 is
 the separator; an open two-scrutinee match has cell 3; the arms of a match have as many patterns as it has scrutinees.
@@ -35,6 +36,7 @@ import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
 import Nano.Lexer.FunSpec
 import Nano.Lexer.NameSpec
+import Nano.Lexer.AscSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -76,16 +78,16 @@ def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
         else none
     else none
 
-/-- the value `if μ == l₁ then μ else … if μ == lₖ₋₁ then μ else lₖ` of an or-pattern's literals: it is μ iff μ is one of them -/
+/-- the value `if l₁ == μ then μ else … if lₖ₋₁ == μ then μ else lₖ` of an or-pattern's literals: it is μ iff μ is one of them -/
 def orCode : List (List UInt64) → List UInt64
   | [] => []
   | [w] => w
-  | w :: w2 :: ws => [32] ++ MU ++ [23] ++ w ++ [33] ++ MU ++ [34] ++ orCode (w2 :: ws)
+  | w :: w2 :: ws => [32] ++ w ++ [23] ++ MU ++ [33] ++ MU ++ [34] ++ orCode (w2 :: ws)
 
 /-- the code of an arm (`first`: the first arm of its match) and whether it is the catch-all arm; a variable named
 `match` or `with` is rejected (Lean keywords) -/
 def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
-  | .lit w => some ((if first then [] else [34]) ++ [32] ++ MU ++ [23] ++ w ++ [33], false)
+  | .lit w => some ((if first then [] else [34]) ++ [32] ++ w ++ [23] ++ MU ++ [33], false)
   | .wild => some ((if first then [] else [34]), true)
   | .var y => if y = MATCH ∨ y = WITH then none else some ((if first then [] else [34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], true)
   | .pair x y =>
@@ -110,10 +112,10 @@ def pat2 (ts : List UInt64) : Option (Option (List UInt64) × Option (List UInt6
 
 /-- the code of a two-scrutinee arm (`first`: the first arm of its match) and whether it is the catch-all arm -/
 def armCode2 (first : Bool) : Option (List UInt64) → Option (List UInt64) → List UInt64 × Bool
-  | some p, some q => ((if first then [] else [34]) ++ [32, 6, 32] ++ MU ++ [23] ++ p ++ [33, 6, 32] ++ MU2 ++ [23] ++ q ++
+  | some p, some q => ((if first then [] else [34]) ++ [32, 6, 32] ++ p ++ [23] ++ MU ++ [33, 6, 32] ++ q ++ [23] ++ MU2 ++
       [33] ++ ONE ++ [34] ++ ZERO ++ [7, 34] ++ ZERO ++ [7, 23] ++ ONE ++ [33], false)
-  | some p, none => ((if first then [] else [34]) ++ [32] ++ MU ++ [23] ++ p ++ [33], false)
-  | none, some q => ((if first then [] else [34]) ++ [32] ++ MU2 ++ [23] ++ q ++ [33], false)
+  | some p, none => ((if first then [] else [34]) ++ [32] ++ p ++ [23] ++ MU ++ [33], false)
+  | none, some q => ((if first then [] else [34]) ++ [32] ++ q ++ [23] ++ MU2 ++ [33], false)
   | none, none => ((if first then [] else [34]), true)
 
 def cell2 (c : Bool) : Nat := if c then 2 else 3
@@ -597,8 +599,9 @@ def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind ds
 /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
 def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
-/-- **the desugaring**: `dsN`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
-def ds (ts : List UInt64) : Option (List UInt64) := (dsN ts).bind NameSpec.keep
+/-- **the desugaring**: `dsN`, then `let x : UInt64 :=` (`AscSpec.dsA`), and no def of the result is named like a
+root name of Lean (`NameSpec.keep`) -/
+def ds (ts : List UInt64) : Option (List UInt64) := ((dsN ts).bind AscSpec.dsA).bind NameSpec.keep
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

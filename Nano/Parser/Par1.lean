@@ -107,7 +107,7 @@ def v0 (h : Buf) (p : UInt64) : Buf :=
   bset h 31 z9
 def v94 (h : Buf) (p : UInt64) : Buf :=
   let t := bget h (d11 + p);
-  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else 0;
+  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else k0;
   bset h 31 z9
 def v95 (h : Buf) (p : UInt64) : UInt64 := 1
 def k40 : UInt64 := 15
@@ -955,6 +955,20 @@ def v201 : Nat → Buf → UInt64 → UInt64
     else if bget h (d9 + 4*(i - 1) + 3) == 1 then 1
     else v201 n h (i - 1)
 
+-- v133: the new entry of the shape stack (w: its shape, n1: 1 if it is a tuple's first field), its count in the frame
+def v211 (h : Buf) (w n1 : UInt64) : Buf :=
+  let j := (bget h 27);
+  if j < d8 then
+    let h := bset h (d6 + j) (w);
+    let h := bset h (27) (j + 1);
+    let z40 := (d7 + 8 * ((bget h 12)) + 2);
+    let z41 := ((bget h (d7 + 8 * ((bget h 12)) + 2)) + 1 - n1);
+    let h := bset h z40 z41;
+    let h := bset h (z40 + 4) ((bget h (z40 + 4)) + 1);
+    h
+  else
+    bset h 0 0
+
 def v133 (h : Buf) (a b : UInt64) : Buf :=
   if a == (bget h 4) then
     h
@@ -974,18 +988,7 @@ def v133 (h : Buf) (a b : UInt64) : Buf :=
     let z40 := ((bget h 11) + (z21) - (z21 * n1));
     if 1048575 < z40 then bset h 0 0 else
     let h := bset h (11) z40;
-    let h :=
-    let j := (bget h 27);
-        if j < d8 then
-          let h := bset h (d6 + j) (w);
-          let h := bset h (27) (j + 1);
-          let z40 := (d7 + 8 * ((bget h 12)) + 2);
-          let z41 := ((bget h (d7 + 8 * ((bget h 12)) + 2)) + 1 - n1);
-          let h := bset h z40 z41;
-          let h := bset h (z40 + 4) ((bget h (z40 + 4)) + 1);
-          h
-        else
-          bset h 0 0;
+    let h := v211 h w n1;
     let h := v1 h 68 (a + 1) b;
     h
 

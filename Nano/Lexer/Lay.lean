@@ -101,7 +101,7 @@ def l12 (h : Buf) : UInt64 :=
 -- a token; a: it can start an argument (R1, W); t: an argument can follow it; c: the column after it
 def l13 (h : Buf) (a t c : UInt64) : Buf :=
   let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0
-    else if a == 1 then (if l11 h == 0 then 0 else if bget h 3 == 1 then 0 else 1) else 1;
+    else if a == 1 then (if l11 h == 0 then 0 else if bget h 3 == 1 then 0 else 1) else k1;
   bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 t) 3 t) 4 0) 0 c
 
 -- a declaration header token (the first one sets the declaration column); c: the column after it

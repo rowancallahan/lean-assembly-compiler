@@ -31,6 +31,8 @@
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
+#                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
@@ -296,6 +298,10 @@ s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated prog
   [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$F/"
   python3 $V/fuzz/feat_fuzz.py "$F" "$SEED" "${NF:-40}"
 }
+s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-reject list; each mode must find its planted mistake (Testing/notes/NUM_RULE.md)
+  $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
+  grep -q '^numrule: OK$' "$W/numrule.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -364,6 +370,7 @@ step root s_root
 bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
+step numrule s_numrule
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
 step fuzz_j s_fuzz_j

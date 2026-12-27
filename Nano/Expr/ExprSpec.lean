@@ -186,7 +186,7 @@ structure Cx where
   self : String × List Ps   -- the loop's name and state kinds (CONTINUE)
   res : Sh := .uw           -- the def's result shape: a CONTINUE (the self call) has it, so it is accepted only there
   loop : Bool := false      -- the def's first parameter is the fuel (a CONTINUE is the self call of a fuel loop)
-  nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.slotNat)
+  nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.natsD)
 
 /-- a literal-only term of numeral class Nat: literals and Nat-bound slots under `if` branches and `let`s (a `let` of
 a Nat slot `s` to such a value binds a Nat) -/
@@ -350,11 +350,8 @@ def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Optio
     let (bx, bsh) ← emit cx bs (some di.res) b
     if bsh = some di.res then some (ty, lamX di.params bx) else none
 
-/-- the def's slots of numeral class Nat: `NumSpec.slotNat ks ws da` on slots 0..nslots, the groups computed once -/
-def natList (ks ws : List Nat) (da : DefA) : List Nat :=
-  let gs := (NumSpec.colD ks ws da).1
-  let u := NumSpec.markD 1 gs da
-  (List.range (da.nslots + 1)).filter fun s => gs.any (·.vs.contains s) && !u.contains s
+/-- the def's Nat slots, from the number rule (`emitXs` has checked `numOkP`; a rejected def has none) -/
+def natList (ks : List Nat) (da : DefA) : List Nat := (NumSpec.natsD ks da).getD []
 
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
@@ -376,9 +373,9 @@ def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd �
     some ((nameS di.name, t, v) :: rest)
   | [], _ :: _, _ => none
 
-/-- with each def's Nat slots (`natList`, i.e. `NumSpec.slotNat`) -/
-def emitAll (ds : List DefI) (ks ws : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
-  emitAllL ds i (as.map (natList ks ws)) as st
+/-- with each def's Nat slots (`natList`) -/
+def emitAll (ds : List DefI) (ks : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
+  emitAllL ds i (as.map (natList ks)) as st
 
 def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
   "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
@@ -421,7 +418,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
   unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
-  let some o := emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) | throw "emit"
+  let some o := emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) | throw "emit"
   let ns := o.map (·.1)
   if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
   unless namesB o do throw "frag names"
