@@ -31,12 +31,14 @@ Today's rule is 445 trusted lines and about 9,000 lines of proof; its code is 19
 
 **Measured on 37,800 random defs with `UInt64` and `Nat`, against Lean:**
 * "Make types agree, then make the rest `Nat`" gave Lean's value in all 11,345 cases compared.
-* It also accepts 1,064 defs that Lean rejects. **In every one, some plain number ends up a `UInt64`.** A number that ends up a `Nat` needs no order rule.
+* It also accepts 1,064 defs that Lean rejects. In every one, some plain number ends up a `UInt64`.
+* **Correction (later the same day): this does not mean that `Nat` numbers need no order rule.** `let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2` contains only `Nat` numbers, and Lean
+  rejects it. The 37,800 defs missed it; a denser test on `keep_round1_numfix` found it. The rule there therefore accepts a `let` or `match` block only where its type is known from outside. The result about values stands.
 
 The reason: Lean never converts between `Nat` and `UInt64` by itself, so a wrong guess gives a type error, not another value. This is an argument plus tests, not a proof.
 
 **So the special cases can go, for one local rule:** *a plain number that ends up a `UInt64` stands where its type is known (argument, def result), or its operator tree or comparison has an
-operand of known type and nothing to the number's right contains a shift, `let` or `match`.* (Known: parameter, call, prim, or a variable whose value has a known type.)
+operand of known type and nothing to the number's right contains a shift, `let` or `match`; and a block (`let`, `match`) stands only where its type is known.* (Known: parameter, call, prim, or a variable whose value has a known type.)
 
 | the local rule, about 50 lines | |
 |---|---|
