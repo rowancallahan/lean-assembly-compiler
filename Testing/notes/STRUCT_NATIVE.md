@@ -165,3 +165,22 @@ with the stage in it gives the checked-in `B2.bin` on the compiler's old source.
 
 **Problem: the stage adds 100,848 bytes** (760,436 to 861,284). The estimate was 55 KB, the agreed stop limit is 65 KB. The two loops take 25 KB; the rest is spread over 56 small defs.
 A `bget` costs 100 bytes, a test in an `if` 64, opening an 8-part result 1,276. No proof is started until this is settled.
+
+## Phase 2, step 3: the code in a smaller shape (2026-12-27)
+
+Decision of the coordinating session: smaller code first, limit 75 KB, measured against b05e1272. **Now +74,204 bytes** (760,436 to 834,640), down from 100,848.
+
+* All data of the stage is in ONE buffer `u` that is only appended to: names (a linked list), structures, defs, templates, open parts. The last row of `u` is the state.
+  A step takes `(t, u, o)` and returns `(u, o)`; before, it returned 8 values and wrote into stacks.
+* The plain type has a row like a structure, so most "structure or not" tests are gone.
+* A rejected step writes position 0. There were about 40 separate reject branches.
+* Cost: `u` grows by 10 words per step, only for texts that use structures. A text without them is returned as it is.
+
+The rules (TypSpec.lean) did not change. Checked for the new code: same result as the rules on 5,000 programs, 825 accepted (`code.py`); the compiler with the stage gives the checked-in
+`B2.bin` on the old source; 300 dense programs, 98 accepted, against Lean and on RISC-V: 97 right, 1 wrong accept that is a gap of nano without structures
+(FUZZ_FEATURES.md on `keep_round1_fuzzdense`, number 5).
+
+**Proof estimate.** `Nano/Lexer/TypSound.lean` proves one step completely, the end of a `let` value; it pops a part, extends the names, changes the expected type and writes a template.
+49 lines for the step, about 180 for the relations and shared lemmas, no `sorry`, checked in 2 s. Because `u` only grows, every relation survives a step by one short lemma each.
+From this I estimate 2,000 to 2,700 lines for the stage (guess: about 25 steps at 30 to 50 lines, 600 for the declarations, 300 for the templates, the rest shared). I have not written the
+same step for the old shape, so there is no measured comparison.
