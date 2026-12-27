@@ -14,12 +14,11 @@ def dstOk : J → Bool
   | .addi d _ _ | .ld d _ _ | .jal d _ | .jalr d _ | .alu _ d _ _ | .slli d _ _ | .lbu d _ _ | .srli d _ _ => nk d
   | _ => true
 
-theorem liB_ok (d v : Nat) (h : nk d = true) : ∀ k, (liB d v k).all dstOk = true
+theorem liQ_ok (d v : Nat) (h : nk d = true) : ∀ k, (liQ d v k).all dstOk = true
   | 0 => rfl
-  | k + 1 => by simp only [liB, List.all_append, liB_ok d v h k, liJ]; simp [dstOk, h]
-
+  | k + 1 => by simp only [liQ, List.all_cons, liQ_ok d v h k]; simp [dstOk, h]
 theorem liT_ok (d : Nat) (v : UInt64) (h : nk d = true) : (liT d v).all dstOk = true := by
-  unfold liT; split <;> simp [dstOk, h, liB_ok d v.toNat h]
+  simp only [liT, List.all_cons, liQ_ok d v.toNat h]; simp [dstOk, h]
 
 theorem popN_ok (p k0 : Nat) : ∀ w, (popN p k0 w).all dstOk = true
   | 0 => rfl

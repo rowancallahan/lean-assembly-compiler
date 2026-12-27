@@ -116,7 +116,6 @@ def PI (F : Buf → Buf) : Prop := ∀ o : Buf, F o = o ++ em F o.length
 theorem pi_bpush (v : UInt64) : PI (fun o => bpush o v) := by intro o; simp [em, bpush]
 theorem pi_g21 : PI g21 := by intro o; simp [em, g21, bpush, bsize]
 theorem pi_g22 (d) : PI (fun o => g22 o d) := by intro o; simp [em, g22, bpush, bsize]
-theorem pi_g23 (d v) : PI (fun o => g23 o d v) := by intro o; unfold g23; split <;> simp [em, bpush]
 theorem pi_g31 (p) : PI (fun o => g31 o p) := by
   intro o; unfold g31; by_cases h9 : p = 9 <;> simp [h9, em, bpush]
 theorem g31_len (o : Buf) (p : UInt64) : (g31 o p).length ≤ o.length + 8 := by
@@ -127,6 +126,14 @@ theorem pi_comp {F G : Buf → Buf} (hF : PI F) (hG : PI G) : PI (fun o => G (F 
   have e3 := hF (List.replicate o.length 0); have e4 := hG (F (List.replicate o.length 0))
   simp only [em] at *
   rw [e2, e1, e4, e3]; simp [List.append_assoc]
+theorem pi_id : PI (fun o => o) := by intro o; simp [em]
+theorem pi_g73 (d v : UInt64) : ∀ (n : Nat) (b : UInt64), PI (fun o => g73 n o d v b)
+  | 0, b => pi_id
+  | n + 1, b => by
+    simp only [g73]; split
+    · exact pi_id
+    · exact pi_comp (pi_comp (pi_bpush _) (pi_bpush _)) (pi_g73 d v n _)
+theorem pi_g23 (d v) : PI (fun o => g23 o d v) := pi_comp (pi_bpush _) (pi_g73 d v 5 _)
 theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   intro o
   by_cases h1 : p = 1; · subst h1; simp [em, g32, g22, bpush, bsize]
@@ -534,8 +541,19 @@ theorem pi_const (v : UInt64) : PI (fun o => g21 (g23 o 5 v)) := pi_comp (pi_g23
 theorem em_le (F : Buf → Buf) (h c : Nat) (hF : ∀ o : Buf, (F o).length ≤ o.length + c) : (em F h).length ≤ c := by
   have := hF (List.replicate h 0); simp [em] at *; omega
 
+theorem g73_len (d v : UInt64) : ∀ (n : Nat) (b : UInt64) (o : Buf), (g73 n o d v b).length ≤ o.length + 2 * n
+  | 0, b, o => by simp [g73]
+  | n + 1, b, o => by
+    simp only [g73]; split
+    · omega
+    · have := g73_len d v n (b - 11) (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047)))
+      simp only [bpush, List.length_append, List.length_singleton] at this ⊢; omega
 theorem g23_len (o : Buf) (d v : UInt64) : (g23 o d v).length ≤ o.length + 17 := by
-  unfold g23; split <;> simp [bpush]
+  have := g73_len d v 5 (if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
+    else if v < 36028797018963968 then 44 else 55) (bpush o (g10 d 0 (v >>> (if v < 2048 then 0 else if v < 4194304 then 11
+    else if v < 8589934592 then 22 else if v < 17592186044416 then 33 else if v < 36028797018963968 then 44 else 55))))
+  simp only [bpush, List.length_append, List.length_singleton] at this
+  unfold g23; simp only [bpush]; omega
 
 theorem g21_len (o : Buf) : (g21 o).length = o.length + 4 := by simp [g21, bpush]
 
@@ -788,9 +806,14 @@ theorem pi_g30 (z : UInt64) : PI (fun o => g30 o z) := by intro o; simp [em, g30
 theorem g30_len (o : Buf) (z : UInt64) : (g30 o z).length = o.length + 3 := by simp [g30, bpush]
 theorem sB_eq (p s : UInt64) (o : Buf) : sB p s o = o ++ em (sB p s) o.length := by simp [em, sB, bpush]
 theorem pi_leafC (K : Cx) (i : Nat) (z : UInt64) : PI (leafC K i z) := by
-  intro o; unfold leafC
-  by_cases h1 : (tg K.X i == 1) = true <;> by_cases h2 : (z == 16) = true <;>
-    simp only [h1, h2, Bool.false_eq_true, ite_true, ite_false, g23] <;> (try split) <;> simp [em, bpush]
+  have a : PI (fun o => if tg K.X i == 1 then g23 o 6 (tg K.X (i + 1)) else bpush o (g11 6 8 (g24 K.p (tg K.X (i + 1))))) := by
+    split
+    · exact pi_g23 _ _
+    · exact pi_bpush _
+  have b := pi_comp a (pi_bpush (g11 5 31 0))
+  unfold leafC; dsimp only; split
+  · exact pi_comp b (pi_bpush _)
+  · exact b
 theorem leafC_len (K : Cx) (i : Nat) (z : UInt64) (o : Buf) : (leafC K i z o).length ≤ o.length + 19 := by
   have := g23_len o 6 (tg K.X (i + 1))
   unfold leafC
@@ -3368,16 +3391,13 @@ theorem g37_t12 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 12) (f1 
   rw [hR']
 
 
-/-- the def prologue (g38): push ra, push s0, s0 := t6, reserve the locals, check room -/
+/-- the def prologue (g38): room for ra, s0 and the locals (one check), ra and s0 stored, s0 set -/
 def proW (p ns : UInt64) (o : Buf) : Buf :=
-  bpush (bpush (bpush (bpush (g22 (g22 o 1) 8) (g10 8 31 0)) (g10 31 31 (g_0 - ((ns - p) <<< 3)))) (g4 7 31 30 8))
-    (g13 0 (bsize (g22 (g22 o 1) 8) + 3) 1)
+  bpush (bpush (bpush (bpush (bpush (bpush o (g10 31 31 (g_0 - (((ns - p) <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+    (g12 1 31 (((ns - p) <<< 3) + 8))) (g12 8 31 ((ns - p) <<< 3))) (g10 8 31 ((ns - p) <<< 3))
 
-theorem pi_pro (p ns : UInt64) : PI (proW p ns) := by
-  have q : PI (fun o => bpush (bpush (bpush (bpush o (g10 8 31 0)) (g10 31 31 (g_0 - ((ns - p) <<< 3)))) (g4 7 31 30 8))
-      (g13 0 (bsize o + 3) 1)) := by intro o; simp [em, bpush, bsize]
-  have := pi_comp (pi_comp (pi_g22 1) (pi_g22 8)) q
-  intro o; exact this o
+theorem pi_pro (p ns : UInt64) : PI (proW p ns) := by intro o; simp [em, proW, bpush, bsize]
+theorem proW_len (p ns : UInt64) (o : Buf) : (proW p ns o).length = o.length + 6 := by simp [proW, bpush]
 
 /-- a def header DEF id npw nslots kind nres at AST word i, def number = |t| -/
 def HdOk (x t : Buf) (i : UInt64) : Prop :=

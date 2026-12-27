@@ -22,21 +22,24 @@ theorem offOf_rng {p nl k : Nat} (hk : k < nl) (hnl : nl < 251) (hp : p ≤ nl) 
     -2048 ≤ offOf p k ∧ offOf p k < 2048 := by
   unfold offOf; split <;> omega
 
-theorem liB_good (d v : Nat) (hd : d < 32) : ∀ k, k ≤ 8 → GL (liB d v k)
-  | 0, _ => GL.nil
-  | k + 1, hk => by
-    refine GL.app (liB_good d v hd k (by omega)) ?_
-    intro i hi; simp [liJ] at hi
-    have : (v / 2 ^ (56 - 8 * k)) % 256 < 256 := Nat.mod_lt _ (by decide)
-    rcases hi with rfl | rfl <;> simp [GoodX, GoodW, hd] <;> omega
+theorem liQ_good (d v : Nat) (hd : d < 32) : ∀ k, GL (liQ d v k)
+  | 0 => GL.nil
+  | k + 1 => by
+    intro i hi; simp only [liQ, List.mem_cons] at hi
+    have : v / 2 ^ (11 * k) % 2048 < 2048 := Nat.mod_lt _ (by decide)
+    generalize v / 2 ^ (11 * k) % 2048 = A at hi this
+    rcases hi with rfl | rfl | hi
+    · simp [GoodX, GoodW, hd]
+    · simp [GoodX, GoodW, hd]; omega
+    · exact liQ_good d v hd k i hi
 
 theorem liT_good (d : Nat) (v : UInt64) (hd : d < 32) : GL (liT d v) := by
-  unfold liT; split
-  · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW, hd]; omega
-  · intro i hi; simp only [List.mem_cons] at hi
-    rcases hi with rfl | hi
-    · simp [GoodX, GoodW, hd]
-    · exact liB_good d v.toNat hd 8 (by omega) i hi
+  intro i hi; simp only [liT, List.mem_cons] at hi
+  have := liN_top v.toNat v.toNat_lt
+  generalize v.toNat / 2 ^ (11 * liN v.toNat) = A at hi this
+  rcases hi with rfl | hi
+  · simp [GoodX, GoodW, hd]; omega
+  · exact liQ_good d v.toNat hd _ i hi
 
 theorem push_good (r : Nat) (o : Int) (hr : r < 32) : GL (push r o) := by
   intro i hi; simp [push] at hi; rcases hi with rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW, hr]
@@ -227,10 +230,10 @@ end
 
 theorem defT_good (S : SC) (e : Nd) (f q : Nat) (hnl : S.nl < 251) (hp : S.p ≤ S.nl) (hq : q < 251)
     (sc : ScV S e) (op' : OpV e) : GL (defT S e f q) := by
-  unfold defT proA epi pushA
-  refine GL.app (GL.app (GL.app (push_good 1 _ (by omega)) (GL.app (push_good 8 _ (by omega)) ?_))
+  unfold defT proA epi
+  refine GL.app (GL.app ?_
     (tm_good S hnl hp e _ sc op')) (GL.app ?_ (GL.app (copy_good S.p q (by omega) hq q (Nat.le_refl _)) ?_))
-  · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+  · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
   · intro i hi; simp at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW]
   · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
 
