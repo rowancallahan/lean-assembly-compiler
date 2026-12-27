@@ -5,7 +5,8 @@ was open because the typed let came after the random tests were made, and none o
 import collections, os, re, subprocess, sys
 from multiprocessing import Pool
 S = {"var": "b", "b+1": "b + 1", "1+b": "1 + b", "a+b+1": "a + b + 1", "b-3": "b - 3", "b&&&1": "b &&& 1", "b/0": "b / 0", "(b+1)": "(b + 1)", "b+a": "b + a", "h b": "h b", "h 3": "h 3",
-     "h (b+1)": "h (b + 1)", "3": "3", "b>>>1": "(b >>> 1)", "if-3": "(if a < b then 3 else b)", "if-var": "(if a < b then a else b)", "if-cond": "(if a < 5 then a else b)"}
+     "h (b+1)": "h (b + 1)", "3": "3", "b>>>1": "(b >>> 1)", "if-3": "(if a < b then 3 else b)", "if-var": "(if a < b then a else b)", "if-cond": "(if a < 5 then a else b)",
+     "-b": "-b", "-b+1": "-b + 1", "-(b+1)": "-(b + 1)", "-3": "-3", "~b+1": "~~~b + 1", "max": "max b 1"}
 M = {"match": "match {s} with | 1 => b | _ => a", "numarms": "match {s} with | 1 => 3 - 5 | _ => a", "match2": "match {s}, a with | 1, 2 => b | _, _ => a", "or": "match {s} with | 1 | 2 => b | _ => a",
      "bind": "match {s} with | 1 => b | q => q", "nested": "match b with | 0 => a | _ => (match {s} with | 1 => b | _ => a)", "inner": "let z := {s}; match z with | 1 => b | _ => a",
      "innertyped": "let z : UInt64 := {s}; match z with | 1 => b | _ => a", "innermatch": "let z := a; match {s} with | 1 => b | _ => z", "hidden": "let z : UInt64 := (match {s} with | 1 => b | _ => a); z",
@@ -18,9 +19,10 @@ P = {"typed": "let v : UInt64 := {m}; {u}", "paren": "let v : UInt64 := ({m}); {
 LOOP = ("zero arm", "step arm", "whole arm")   # a match on the def's own counter: a loop `l`, which `g` calls
 U = {"1<v": "if 1 < v then 9 else b", "v<1": "if v < 1 then 9 else b", "v<a": "if v < a then 9 else b", "1>v": "if 1 > v then 9 else b", "v<=1": "if v <= 1 then 9 else b", "v>=a": "if v >= a then 9 else b",
      "v==1": "if v == 1 then 9 else b", "v!=1": "if v != 1 then 9 else b", "&&": "if v < 1 && 1 < a then 9 else b", "v+1": "v + 1", "v+1<a": "if v + 1 < a then 9 else b", "shift": "v >>> 1",
-     "match": "match v with | 0 => 9 | _ => b", "match-": "match v - 1 with | 0 => 9 | _ => b", "unused": "a", "arg": "h (if v < 3 then 1 else 2)", "v": "v"}
+     "match": "match v with | 0 => 9 | _ => b", "match-": "match v - 1 with | 0 => 9 | _ => b", "unused": "a", "arg": "h (if v < 3 then 1 else 2)", "v": "v",
+     "1=v": "if 1 = v then 9 else b", "v≠1": "if v ≠ 1 then 9 else b", "v≤1": "if v ≤ 1 then 9 else b", "1≥v": "if 1 ≥ v then 9 else b", "v=a": "if v = a then 9 else b", "∧": "if v = 1 ∧ a < v then 9 else b", "¬": "if ¬ v < 1 then 9 else b"}
 NAT = os.environ.get("NAT") == "1"   # NAT=1: all of `g` over Nat, for a CHECK that knows Nat; no bit operators
-if NAT: S = {k: s for k, s in S.items() if "&" not in s and ">>>" not in s}; U = {k: u for k, u in U.items() if ">>>" not in u}; P = {k: p for k, p in P.items() if k not in LOOP}
+if NAT: S = {k: s for k, s in S.items() if not re.search(r"&|>>>|~|^-|\(-", s)}; U = {k: u for k, u in U.items() if ">>>" not in u}; P = {k: p for k, p in P.items() if k not in LOOP}
 H = "def h (a : UInt64) : UInt64 := a * 3 + 1\n"; K = 1000
 if NAT: H = H.replace("UInt64", "Nat")
 EVERY = int(os.environ.get("EVERY", "1"))   # every k-th program only
