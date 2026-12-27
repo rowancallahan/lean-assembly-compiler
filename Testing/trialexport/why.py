@@ -22,6 +22,20 @@ def run(nr, code, inp, out):
     if os.path.exists(out): os.remove(out)
     r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'a0 = (-?\d+)', r.stderr); assert k, r.stderr
     return int(k[1]), open(out, 'rb').read() if os.path.exists(out) else b''
+def names(text): return re.findall(r"^(?:private )?def ([^\s(:]+)", open(text).read(), re.M)
+def bad_names(text):
+    """defs whose name nano refuses: a root name of Lean's library, or, only in the compiler, `inst` + a capital letter or a name with the hash of a root name (Nano/Lexer/NameTab, NameC.j4)"""
+    L = V + '/../../../Nano/Lexer/'; root = {bytes(map(int, m.split(', '))).decode() for m in re.findall(r'(?m)^  \[([\d, ]+)\] ::', open(L + 'NameData.lean').read())}; assert len(root) > 1900, len(root)
+    tab = {int(k) >> s & 2097151 for k in re.findall(r' g (\d+)\)', open(L + 'NameTab.lean').read()) for s in (0, 21, 42)}; assert len(tab) > 1000, len(tab)
+    out = []
+    for n in names(text):
+        h = 0
+        for c in n.encode(): h = (h * 257 + c) % 2 ** 64
+        g = h * 647329329676988717 % 2 ** 64 >> 43
+        if n in root: out.append(f"`{n}` (Lean's library has this name)")
+        elif re.match('inst[A-Z]', n): out.append(f'`{n}` (`inst` + a capital letter is kept for the names of Lean instances)')
+        elif g in tab: out.append(f"`{n}` (a harmless name, but its hash is that of a name in Lean's library, and the compiler compares only hashes)")
+    return out
 def why(text, nr, cache):
     src = open(V + '/self_S_input.txt').read(); i = src.rindex('def m (x'); src = src[:i] + DRIVER
     d = f'{cache}/diag_{hashlib.sha256(src.encode() + open(V + "/B2.bin", "rb").read()).hexdigest()[:16]}'
@@ -33,14 +47,16 @@ def why(text, nr, cache):
     if st == -1: return 'the compiler ran out of work memory (1 GB)'
     if st == -2: return 'the compiler reached its buffer capacity'
     if code: return 'it does give code'
+    bad = bad_names(text)
+    if bad: return 'a def may not have this name: ' + ', '.join(bad) + '. Rename it'
     _, b = run(nr, d + '.bin', text, text + '.why'); os.remove(text + '.why')
     for k, n in enumerate(STAGES):
         if b[k] == 0: return f'{n} refuses the text'
     w = [int.from_bytes(b[k:k + 3], 'big') for k in range(6, len(b), 3)]; f = []
     for j in range(len(w) - 5):       # a def's header: 20, its number, parameter words, frame words, _, result words
         if w[j] == 20 and w[j + 1] == len(f) and w[j + 2] <= w[j + 3]: f.append(w[j + 3])
-    names = re.findall(r"^(?:private )?def ([^\s(:]+)", open(text).read(), re.M); assert len(names) == len(f), (names, f)
-    big = [f'`{n}` needs {k}' for n, k in zip(names, f) if k > 250]
+    ns = names(text); assert len(ns) == len(f), (ns, f)
+    big = [f'`{n}` needs {k}' for n, k in zip(ns, f) if k > 250]
     if big: return 'the code generator allows a def 250 words for its parameters and local variables together: ' + ', '.join(big) + '. Split the def, or keep fewer values at a time'
     return 'the code generator refuses it, for another reason than the 250 words per def (a branch over more than 1 MB of code, or code over 1 MB)'
 if __name__ == '__main__': print(why(*sys.argv[1:]))
