@@ -1,6 +1,7 @@
 # FE_UNARY: prefix `-a`, `~~~a`; names `UInt64.add a b`; `max`, `min`
 
-Branch `keep_round1_feunary`, on top of `keep_round1_strictgaps` @ c089c6ec (which has d1). Front end only: one new pass on token words.
+Branch `keep_round1_feunary`, on top of `keep_round1_wave1` @ b7e519d8 (strictgaps + fefun). Front end only: one new pass on token words,
+after the scope frame and before fefun's definition forms (`DsSpec.dsM`).
 Specification: `Nano/Lexer/OpSpec.lean` (rules, Lean's precedences, what is rejected). Proof: `OpSound.lean`, `DsTok.lean`.
 
 ## What nano accepts now
@@ -54,16 +55,16 @@ numeral, so the base would have to be a name with a mark of its type (as for `a.
 
 | | C as RISC-V code (`B2.bin`) | C + x86 translator as x86 code (`self_X`) |
 |---|---|---|
-| strictgaps c089c6ec | 769,532 | 1,618,123 |
-| this branch | 790,544 (+21.0 KB) | 1,657,729 (+39.6 KB) |
+| wave1 b7e519d8 | 795,780 | 1,667,440 |
+| this branch | 816,792 (+21.0 KB) | 1,707,046 (+39.6 KB) |
 
-Measured before the merge, on c20cb515, for `self_X`: prefix operators +21.1 KB, names +16.5 KB (with the dot form), `max`,
-`min` +9.1 KB. C has 485 defs (472 on strictgaps).
+Measured on c20cb515, for `self_X`: prefix operators +21.1 KB, names +16.5 KB (with the dot form), `max`, `min` +9.1 KB.
+C has 508 defs (495 on wave1).
 
 ## Tests
 
 * `Testing/nano/v2self/fuzz/op_probe.py`: every form, every operator, wrong forms, names, layout, against Lean's `#eval`
-  on 25 inputs: 888 texts, 405 accepted with Lean's output, 200 narrow, 283 rejected by both, no finding.
+  on 25 inputs: 913 texts, 421 accepted with Lean's output, 207 narrow, 285 rejected by both, no finding.
 * `lit_probe.py`: 8 of the new literal operands in every context: 1010 texts, 363 accepted, no finding.
 * `feat_fuzz.py`: features `uop` (prefix operators) and `nam` (`UInt64.add a b`, `max`, `min`), also in `lit` and `mix`.
 * `probe_count.sh`: 408 of 525 before and after (no probe of the set uses these forms), 0 violations, 0 miscompiles.
@@ -71,7 +72,9 @@ Measured before the merge, on c20cb515, for `self_X`: prefix operators +21.1 KB,
 
 A definition called `max` or `min` is rejected by strictgaps' def-name check (NameSpec).
 
-## Gate
+## Checks
 
-On the merge with strictgaps c089c6ec (c5621db7): `ROOT=1 main_checks.sh` with defaults: no FAIL.
-Skipped: `arm`, `x86`, `prelude_reexport`, `nk_lean`; `fuzz_feat`, `probes`, `kernels` were run by hand and pass.
+* On the merge with wave1: op_probe, lit_probe, fun_probe, `feat_fuzz.py` with all 16 features, terms fast: no finding; fixpoints on
+  RISC-V, ARM, x86; root builds of `Cert.All`, `SrcFacts`, `SelfSrc`, `SelfC`, `SelfInPath`. No full gate on this tree: it runs on
+  the consolidated batch.
+* Before, on strictgaps c089c6ec (commit c5621db7): `ROOT=1 main_checks.sh` with defaults: no FAIL.
