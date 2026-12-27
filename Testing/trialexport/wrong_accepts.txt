@@ -1,5 +1,6 @@
-Programs that wave1's reference front end (keep_round1_wave1 b7e519d8, ExprSpec.emitXs) accepts and Lean 4.35.0-rc3 rejects: 72 found by Testing/trialexport/densefuzz.py
-(seeds 71 and 72, 5,000 programs each, and their telltales), and 5 small ones made by hand. Every one must be rejected. Format: `## SEED/NAME` and a comment line with Lean's first
+Programs that wave1's compiler (keep_round1_wave1 b7e519d8, B2.bin) accepts and Lean 4.35.0-rc3 rejects: 80 found by Testing/trialexport/densefuzz.py
+(seeds 71 and 72, 5,000 programs each, and their telltales), and 5 small ones made by hand.
+8 of them, `emit/...`, only the compiler accepts: ExprSpec.emitXs rejects them in its last stage, "emit". Every one must be rejected. Format: `## SEED/NAME` and a comment line with Lean's first
 error, then the program (no import line; Lean needs `import Nano.Main.Prelude` first).
 ## 71/p39
 -- Lean: Type mismatch b has type UInt64 but is expected to have type Nat
@@ -1167,3 +1168,137 @@ def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) (rd x 1) (rd x 2, rd x
 def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
   let k1 := 3; match 7 with | _ => if a == 64 then k1 else b
 def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) (rd x 1) (rd x 2, rd x 3))
+## emit/71_p97
+-- Lean: Type mismatch a has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (64)
+  let (k2, k3) := (65, 65)
+  let k5 := (let k4 := (match k2 with | _ => a); k4 + 1);
+  3
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/71_p857
+-- Lean: Type mismatch b has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (18446744073709551615, p);
+  let k3 := (let k2 := (match a with | 65 => b | _ => b); k2 * 5);
+  (b <<< 63) + b
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/71_p1092
+-- Lean: Type mismatch a has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  let k1 := (2, p);
+  let k2 := k1;
+  let k5 := (let k3 := (match 2 with | 2 => a | q4 => a); k3 + 65);
+  (a <<< 63) + a
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/71_p1650
+-- Lean: Type mismatch a has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) (p : UInt64 × UInt64) : UInt64 :=
+  have k1 := (a, 63, (match 3 with | 64 => h $ a | _ => b))
+  let k3 := (let k2 := (match b, a with | _, _ => a); 63 - k2);
+  let k4 := (0, b);
+  (h $ 2) >>> 60
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/72_p186
+-- Lean: Application type mismatch: The argument a has type UInt64 but is expected to have type Nat in the application Prod.mk a
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f : UInt64 → UInt64 → UInt64 × UInt64 → UInt64 := fun a b p =>
+  have k1 := (3, 18446744073709551615);
+  let k3 := (match a with | 5 | 64 => k1 | 2 => (a, 3) | q2 => (63, a));
+  let k4 := a
+  (if !(63 < 3) then 63 else k4) * (0 ^^^ 0 ||| k4)
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/72_p958
+-- Lean: Type mismatch k2 has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  have k1 := (7, a);
+  let (k2, k3) := p
+  let k4 := 0 &&& a;
+  (let k7 := (let k5 := (match 1 with | 7 => k2 | q6 => k4); 0 * k5); lp 0 k4 64)
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/72_p2045
+-- Lean: Type mismatch b has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let a := (if 65 >= b then 3 else 65, 3);
+  let k4 := (let k2 := (match 1 with | 0 => b | 65 => b | q3 => b); k2 + 1)
+  (b <<< 0) + k4
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))
+## emit/72_p4458
+-- Lean: Type mismatch k1 has type UInt64 but is expected to have type Nat
+def r (x : List UInt8) (i : UInt64) : UInt64 :=
+  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)
+def h (a : UInt64) : UInt64 := a * 3 - 1
+def hp (a b : UInt64) : UInt64 × UInt64 := (b - a, a)
+def lp : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => lp n (a + 1) (s * 3 - a)
+def f (a b : UInt64) : UInt64 × UInt64 → UInt64 := fun p =>
+  let k1 := a;
+  have a := (let k2 := (match b with | 7 | 3 => k1 | q3 => 0); k2 * 5)
+  let k5 := (64, 7);
+  (b <<< 63) + a
+def w (x : List UInt8) (o : List UInt8) (v : UInt64) : List UInt8 :=
+  put (put (put (put (put (put (put (put o v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)
+def m (x : List UInt8) : List UInt8 := w x (w x (w x [] (f (r x 0) (r x 8) (r x 8, r x 16))) (f 0 1 (r x 16, 0))) (f 64 (r x 0) (2, 1))

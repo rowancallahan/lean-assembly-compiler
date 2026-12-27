@@ -7,6 +7,8 @@ usage: oracle.py [-j JOBS] [-t SECONDS] [--text-in-kernel] < LIST > VERDICTS    
   different     nano's program and Lean's `m` give different outputs (detail: an input and both outputs). A bug in nano's front end.
   refused       no proof, and no difference on 48 inputs (detail: why). Says nothing about nano.
   wrong_accept  nano accepts TEXT, but Lean gives an error for USER (detail: the first one). A bug in nano's front end.
+  no_term       nano's compiler accepts TEXT, but the reference front end cannot write it as a Lean term (its last stage, `emit`): no theorem speaks of it, nothing
+                is proved; no difference on 48 inputs
   lean_rejects  neither accepts it (detail: Lean's first error)
   nano_rejects  Lean accepts USER, nano's reference front end (ExprSpec.emitXs) rejects TEXT (detail: the stage)
   timeout       more than SECONDS (default 30)

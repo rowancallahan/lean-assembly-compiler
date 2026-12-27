@@ -23,30 +23,45 @@ def prog (src : List UInt8) : Option (List ParSpec.DefA) := do
   let ws ← ExprSpec.lexN src; let ts ← DsSpec.ds ws; let k ← ParSpec.tokens ts
   return (← ParSpec.pDefs (8 * k.length + 8) (k.length + 1) [] k).2
 
+/-- the reference front end rejects, but nano's compiler makes code: only the last stage fails, which writes nano's program as a Lean term. No theorem speaks of
+such a program (found by running wave1's B2.bin on 13,431 texts: it accepts exactly those the reference accepts and those that fail here) -/
+def noTerm (src : List UInt8) : Except String α → Bool
+  | .error e => e == "emit" && LaySpec.layOk src
+  | .ok _ => false
+
 unsafe def verdict (base : Environment) (user text : String) : IO (String × String) := do
   let src := (← IO.FS.readFile user).splitOn "\n" |>.filter (!·.startsWith "import ") |> "\n".intercalate
   let (env, ms) ← process s!"namespace NanoUser\n{src}\n\nend NanoUser\n" base opts (some user)
   let bytes := (← IO.FS.readBinFile text).toList
   let nano := ExprSpec.emitXs bytes
-  if let e :: _ := ← errors ms then return (if nano matches .ok _ then "wrong_accept" else "lean_rejects", e)
+  if let e :: _ := ← errors ms then return (if nano matches .ok _ || noTerm bytes nano then "wrong_accept" else "lean_rejects", e)
+  -- do the two differ on an input?
+  let differ : Except String (Option String) := do
+    let names := env.constants.map₂.toList.filterMap fun (n, ci) => match (privateToUserName? n).getD n with
+      | .str p "m" => if (`NanoUser).isPrefixOf p && ci.isDefinition then some n else none | _ => none
+    let [n] := names | throw s!"{names.length} defs named `m`"
+    let m ← (evalM env n).mapError (s!"cannot run `m`: {·}")
+    let some p := prog bytes | throw "the text has no program"
+    for i in inputs do
+      if let .ok o := NanoMain.Sem NanoMain.κC p i then if o != m i then return some s!"input {i}: nano {o}, Lean {m i}"
+    return none
+  if noTerm bytes nano then
+    return match differ with
+      | .ok (some d) => ("different", d)
+      | .ok none => ("no_term", "nano's compiler accepts, the reference front end has no Lean term for it (stage emit): nothing is proved; no difference on 48 inputs")
+      | .error e => ("tool_bug", e)
   if let .error w := nano then return ("nano_rejects", w)
   let (env2, ms) ← process s!"namespace NanoUser\nnano_prove check {text.quote}\nend NanoUser\n" env opts
   let es ← errors ms
   if es.isEmpty then
     let some n := [`NanoUser.nano.correct, `NanoUser.nano.correct_if_read].find? env2.contains | return ("tool_bug", "no error and no theorem")
     return ("proved", n.toString)
-  -- no proof: do the two differ on an input?
-  let names := env.constants.map₂.toList.filterMap fun (n, ci) => match (privateToUserName? n).getD n with
-    | .str p "m" => if (`NanoUser).isPrefixOf p && ci.isDefinition then some n else none | _ => none
-  if let [n] := names then
-    match evalM env n, prog bytes with
-    | .ok m, some p =>
-      for i in inputs do
-        if let .ok o := NanoMain.Sem NanoMain.κC p i then if o != m i then return ("different", s!"input {i}: nano {o}, Lean {m i}")
-    | .error e, _ => return ("tool_bug", s!"cannot run `m`: {e}")
-    | _, none => return ("tool_bug", "the text has no program")
-  let e := es.head!
-  return (if (e.splitOn "kernel refuses").length > 1 then "tool_bug" else "refused", e)
+  match differ with
+  | .ok (some d) => return ("different", d)
+  | .error e => return ("tool_bug", e)
+  | .ok none =>
+    let e := es.head!
+    return (if (e.splitOn "kernel refuses").length > 1 then "tool_bug" else "refused", e)
 
 /-- the loop runs inside this file's own elaboration, so that the library is in memory once; hence the plain file handles -/
 unsafe def loop (base : Environment) : IO Unit := do
