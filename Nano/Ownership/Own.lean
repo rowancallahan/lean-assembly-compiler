@@ -94,7 +94,7 @@ a CONTINUE state receiving a buffer becomes one -/
 def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
   let p := bget s 2;
   let a := bget t (o1 s 6);
-  let cs := (if c == 4 then 1 else if c == 5 then 1 else 0);
+  let cs := (if c == 4 then 1 else if c == 5 then 1 else k0);
   let oq := (if c == 5 then o else o + 1);
   if e < 4 then
     (if cs == 1 then
@@ -107,7 +107,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
     let x := (e >>> 2) - 1;
     let g := (if c == 2 then (if d == 1 then 1 else if d == 2 then 2 else 0)
       else if c == 3 then (if d == 1 then 1 else if d == 2 then (if bget t (a + 2 + o) == 1 then 0 else 2) else 0)
-      else if cs == 1 then (if d == 1 then 1 else 0) else 0);
+      else if cs == 1 then (if d == 1 then 1 else 0) else k0);
     let u := (if x < p then
       (if k == 2 then (if d == 1 then 1 else 2)
        else if k == 1 then 1
@@ -403,7 +403,7 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
        let (s0, f0) := (if bget s 8 == 1 then o16 16777216 s f v y 0 w a else (s, f));
        let (s1, z) := o15 16777216 s0 f0 v a b;
        let (f1, v1) := z;
-       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else 0);
+       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else k0);
        if k == 1 then
          (let (s2, f2) := o26 16777216 s1 f1 v1 y 0 w a;
           (o2 (bset (bset s2 7 a) 11 2) 2 1, (f2, v1)))
@@ -480,7 +480,7 @@ def o33 (x s f v t : Buf) : Buf × (Buf × Buf) :=
     (let (s1, f1) := o29 s f v t;
      let a := o1 s1 4;
      let p := o1 s1 6;
-     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else 0);
+     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else k0);
      let (s2, v1) := o6 (bset s1 7 a) v r;
      (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
   else if g == 11 then
@@ -555,7 +555,7 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   let n := bget x (i + 3);
   let r := bget x (i + 5);
   let d := bget a 13;
-  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else 0);
+  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else k0);
   if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
   if d < 4096 then
   let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;

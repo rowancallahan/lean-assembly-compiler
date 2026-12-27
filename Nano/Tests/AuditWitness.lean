@@ -37,7 +37,7 @@ theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UIn
   exact ⟨fin, h1, h2, h3, h4⟩
 
 /-- the same on the input `[5]` with the memory premise DISCHARGED (D's `AuditSpace.spaceC_ex1_eq`, after `spaceC` became
-E's explicit bound): 16,777,328 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
+E's explicit bound, 16,777,320): 16,777,328 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
 hypotheses left are the native-only parser run `hy` and the start state. -/
 theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call (mC Witness.x2) [5]) (ho : 1 ≤ call.outputLength)
@@ -46,6 +46,6 @@ theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState :
       (riscv.observe finishState).programCounter = call.returnAddress ∧
       (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
       readMemory (riscv.observe finishState) call.outputAddress 1 = some (Ex1.m [5]) :=
-  ex1_applies hy [5] startState call hs ho (by rw [AuditSpace.spaceC_ex1_eq]; exact hw)
+  ex1_applies hy [5] startState call hs ho (by rw [AuditSpace.spaceC_ex1_eq]; omega)
 
 end NanoMain.Audit

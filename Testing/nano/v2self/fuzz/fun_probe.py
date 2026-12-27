@@ -78,6 +78,18 @@ for c in ["none", "some", "true", "false", "isTrue", "isFalse", "rfl"]:
 for e in ["let (y, y) := (a, b); y", "match (a, b) with | (y, y) => y", "let (y, y) := (b, a); 3"]: add("", e, False, e)
 for c in ["trivial", "pure", "default", "id", "get", "none1", "nones", "non", "ok", "error", "nil", "isTrue1", "Some", "h", "zero"]: add("", f"match a with | 0 => 1 | {c} => {c} + b", True, f"pattern {c}")
 add("", "let (y, _) := (a, b); let (y, z) := (y + 1, b); y - z", True, "shadowing in a second let"); add("", "let (_, _) := (a, b); a", True, "let (_, _)")
+# ---- pattern variables named like a def, a parameter, a namespaced constructor; repeated names in nested patterns and fuel clauses
+for c in ["h", "k", "g", "a", "nil", "cons", "zero", "succ", "mk", "inl", "__", "_x", "x_"]:
+    add(f"def k (a : UInt64) : UInt64 → UInt64 | 0 => a | {c} => {c} + 1", C2, True, f"equation pattern {c}")
+    add("", f"match a with | 0 => 1 | {c} => {c} + b", True, f"match pattern {c}"); add("", f"let ({c}, y) := (a, b); {c} - y", True, f"let pattern {c}")
+for e in ["let (x, (y, x)) := (a, (b, a)); x", "let ((x, x), y) := ((a, b), a); x", "match (a, (b, a)) with | (x, (y, x)) => x", "match a, b with | x, x => x"]: add("", e, False, e)
+for z, st in [("0, a, a", "n + 1, a, b"), ("0, a, b", "n + 1, a, a"), ("0, a, b", "n + 1, n, b"), ("0, a, b", "a + 1, a, b"), ("0, none, b", "n + 1, a, b"), ("0, a, b", "n + 1, a, some")]:
+    add(f"def k : Nat → {A * 2}UInt64\n  | {z} => 1\n  | {st} => 2", "k 3 a b", False, f"fuel | {z} | {st}")
+# ---- the multi-byte tokens next to names, numbers, parentheses, comments, and at the end of the text
+for b in ["+λa↦a", "+λa b↦a-b", "+fun a↦(a)", "+λ_↦5", "+λ(a : UInt64)↦a", "+fun a↦-- c\n a", "+λ/- c -/a↦a", "aλ => a", "λ1 => a", "λλ a => a", "fun a ↦↦ a", "fun a ↦=> a", "funa => a", "fun a =>↦ a", "fun a → a", "Λ a => a"]:
+    n = b.count("a b") + 1; add(f"def k : {A * n}UInt64 := {b.lstrip('+')}", "k a b" if n == 2 else "k a", b[0] == "+")
+for t in ["λ", "↦", "fun", "λ a", "fun a ↦", "def z : UInt64 → UInt64 := λ", "def z : UInt64 → UInt64 := fun a ↦", "def z : UInt64 → UInt64 := fun a", "\u03bb".encode().decode("unicode_escape") + "a"]:
+    P.append((f"text ends with {t}", f"{H}def g (a b : UInt64) : UInt64 := a\n{W}{M}{t}", False))
 # ---- literal-only operands
 from lit_probe import LIT
 CT = [(f"def k : {A * 2}UInt64 := fun x y => @", C2), (f"def k : {A * 2}UInt64 := fun x y => (@) + x", C2), (f"def k : {A * 2}UInt64 := fun x y => if @ > 1 && x == 0 then 111 else 222", C2),
@@ -93,6 +105,13 @@ for j, (d, c) in enumerate(CT):
         if (i + j) % STEP == 0 or l.isdigit(): add(d.replace("@", l), c.replace("@", l), l == "7" and "&&" not in d)
 
 if __name__ == "__main__":
+    # the names Lean reads as constants in a pattern = FunSpec.ctors and the reserved word `rfl`
+    import re, subprocess
+    R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
+    dump = subprocess.run(["lean", "--run", f"{R}/Testing/nano/v2self/names/dump_ctors.lean"], capture_output=True, text=True, check=True).stdout.split()
+    spec = open(f"{R}/Nano/Lexer/FunSpec.lean").read().split("def ctors", 1)[1].split("/--")[0]
+    ct = ["".join(chr(int(b)) for b in re.findall(r"1, (\d+)", w)) for w in re.findall(r"\[(14, [^\]]*)\]", spec)]
+    assert sorted(ct + ["rfl"]) == dump, (ct, dump)
     argv, sys.argv = sys.argv, ["feat_fuzz", sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "1", "0"]
     import feat_fuzz as F
     from multiprocessing import Pool

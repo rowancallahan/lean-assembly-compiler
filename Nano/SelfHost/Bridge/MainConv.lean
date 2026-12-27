@@ -26,6 +26,11 @@ theorem pairS_mo {wa : Nat} {SA SB : SemW} (ha : ∀ env, Mo (SA env)) (hb : ∀
   obtain ⟨r1, h1, r2, h2, he⟩ := h
   exact ⟨r1, ha env _ _ _ _ h1 hs hs', r2, hb env _ _ _ _ h2 (by omega) (by omega), he⟩
 
+theorem rightS_mo (b : ParSpec.Nd) {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (rightS b S env) := by
+  cases hl : leafR b with
+  | none => rw [rightS_none hl]; exact h env
+  | some V => rw [rightS_some hl]; exact fun _ _ _ _ h _ _ => h
+
 theorem localS_mo : ∀ (w k : Nat) (env : Env), Mo (localS k w env)
   | 0, _, env => nilS_mo env
   | w + 1, k, env => pairS_mo (fun e => leafS_mo _ e) (fun e => localS_mo w (k + 1) e) env
@@ -171,11 +176,11 @@ mutual
 theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.Nd) (env : Env), Mo (sv K e env)
   | .const _, env => by simp only [sv]; exact leafS_mo _ env
   | .loc s w, env => by simp only [sv]; exact localS_mo w s env
-  | .bin op a b, env => by simp only [sv]; exact fin2S_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (aluF2_ind op) env
+  | .bin op a b, env => by simp only [sv]; exact fin2S_mo (pairS_mo (sv_mo K hfs a) (rightS_mo b (sv_mo K hfs b))) (aluF2_ind op) env
   | .ite c a b t e, env => by
     simp only [sv]; cases hsig : sigS c a b with
-    | some q => obtain ⟨s, s'⟩ := q; exact ifS_mo (pairS_mo (localS_mo 1 _) (localS_mo 1 _)) (sv_mo K hfs t) (sv_mo K hfs e) env
-    | none => exact ifS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (sv_mo K hfs t) (sv_mo K hfs e) env
+    | some q => obtain ⟨s, s'⟩ := q; exact ifS_mo (pairS_mo (localS_mo 1 _) (rightS_mo _ (localS_mo 1 _))) (sv_mo K hfs t) (sv_mo K hfs e) env
+    | none => exact ifS_mo (pairS_mo (sv_mo K hfs a) (rightS_mo b (sv_mo K hfs b))) (sv_mo K hfs t) (sv_mo K hfs e) env
   | .letE s w v b, env => by simp only [sv]; exact letS_mo (sv_mo K hfs v) (sv_mo K hfs b) env
   | .pair cs, env => by simp only [sv]; exact svL_mo K hfs cs env
   | .call i as, env => by simp only [sv]; exact callS_mo (svL_mo K hfs as) (hfs i) env
@@ -203,8 +208,8 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
 theorem st_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.Nd) (env : Env), Mo (st K e env)
   | .ite c a b t e, env => by
     simp only [st]; cases hsig : sigS c a b with
-    | some q => obtain ⟨s, s'⟩ := q; exact ifTS_mo (pairS_mo (localS_mo 1 _) (localS_mo 1 _)) (st_mo K hfs t) (st_mo K hfs e) env
-    | none => exact ifTS_mo (pairS_mo (sv_mo K hfs a) (sv_mo K hfs b)) (st_mo K hfs t) (st_mo K hfs e) env
+    | some q => obtain ⟨s, s'⟩ := q; exact ifTS_mo (pairS_mo (localS_mo 1 _) (rightS_mo _ (localS_mo 1 _))) (st_mo K hfs t) (st_mo K hfs e) env
+    | none => exact ifTS_mo (pairS_mo (sv_mo K hfs a) (rightS_mo b (sv_mo K hfs b))) (st_mo K hfs t) (st_mo K hfs e) env
   | .letE s w v b, env => by simp only [st]; exact letTS_mo (sv_mo K hfs v) (st_mo K hfs b) env
   | .cont e, env => by simp only [st]; exact contS_mo (sv_mo K hfs e) env
   | .const v, env => by simp only [st]; exact exitS_mo (sv_mo K hfs (.const v)) env
@@ -315,6 +320,11 @@ theorem pairS_ex {wa : Nat} {SA SB : SemW} {env : Env} {H : Hp} (hA : Ex (SA env
       exact ⟨N, fun sp' a b => by obtain ⟨r, hr⟩ := hN sp' a b; exact ⟨(r1.1 ++ r.1, r.2), by simp [hr]⟩⟩)
   exact ex_of_eq (fun sp => rfl) this
 
+theorem rightS_ex (b : ParSpec.Nd) {S : SemW} {env : Env} {H : Hp} (h : Ex (S env) H) : Ex (rightS b S env) H := by
+  cases hl : leafR b with
+  | none => rw [rightS_none hl]; exact h
+  | some V => rw [rightS_some hl]; exact ⟨0, fun _ _ _ => ⟨_, rfl⟩⟩
+
 theorem localS_ex : ∀ (w k : Nat) (env : Env) (H : Hp), Ex (localS k w env) H
   | 0, k, env, H => ⟨0, fun _ _ _ => ⟨_, rfl⟩⟩
   | w + 1, k, env, H => pairS_ex (leafS_ex _ env H) (leafS_mo _ env) (fun sp r1 _ h1 => by
@@ -348,12 +358,12 @@ theorem operands_ex {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {a b : 
     (hca : OwnSpec.chk oc a F = some a0) (hcb : OwnSpec.chk oc b a0.1 = some b0)
     (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
     {va vb : List W} (eva : ev cx a env = .ok (.inl va)) (evb : ev cx b env = .ok (.inl vb)) :
-    Ex (pairS 1 (sv K a) (sv K b) ew) H := by
+    Ex (pairS 1 (sv K a) (rightS b (sv K b)) ew) H := by
   refine pairS_ex (hEa hC hK2 Γ _ F _ _ env ew σ H va ta hca hE hA h8 hhb hr eva) (sv_mo K hFM a ew)
     fun sp r1 _ h1 => ?_
   obtain ⟨σ1, v1, -, hA1, -, hE1, -, -, h81, hb1, -, -, -⟩ := hNa hC hK2 Γ _ F _ _ env ew σ sp H r1.1 r1.2 ta hca hE hA h8 hhb hr h1
-  exact hEb hC hK2 Γ _ _ _ _ env ew σ1 r1.2 vb tb hcb hE1 hA1 h81 hb1
-    (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) evb
+  exact rightS_ex b (hEb hC hK2 Γ _ _ _ _ env ew σ1 r1.2 vb tb hcb hE1 hA1 h81 hb1
+    (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) evb)
 
 theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
     (op : Nat) (a b : ParSpec.Nd) (hNa : NodeOK cx K oc D a) (hNb : NodeOK cx K oc D b) (hEa : NodeEx cx K oc D a)
@@ -373,9 +383,9 @@ theorem ex_bin (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
         have hp := operands_ex hNa hEa hEb hC hK2 hW hFM ta tb hca hcb hE hA h8 hhb hr (val_ok_of ea) (val_ok_of eb)
         have := ex_seq (T := fun r1 sp' H' => match r1.1 with
             | [x, y] => (aluF2 op x y (sp' - 16) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd hp
-          (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ h1 => by
+          (pairS_mo (sv_mo K hFM a) (rightS_mo b (sv_mo K hFM b)) ew) (fun sp r1 _ h1 => by
             obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr
-              (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from h1)
+              (show pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r1.1, r1.2) from h1)
             exact ⟨0, fun sp' _ _ => ⟨([CallProbe.binR op x1 x2], r1.2), by simp [hu, aluF2]⟩⟩)
         simp only [sv]
         exact ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) this
@@ -387,69 +397,62 @@ theorem loc1_eq (s : Nat) (env : Env) (sp : Nat) (H : Hp) :
 
 theorem binc_eq (K : SC) (s : Nat) (u : UInt64) (env : Env) (sp : Nat) (H : Hp) :
     sv K (.bin 1 (.loc s 1) (.const u)) env sp H =
-      if H.top + 8 ≤ sp ∧ H.top + 8 ≤ sp - 8 then some ([env s + u], H) else none := by
+      if H.top + 8 ≤ sp then some ([env s + u], H) else none := by
   simp only [sv]
-  unfold fin2S pairS; rw [loc1_eq]; unfold leafS
+  rw [rightS_some (V := fun _ => u) rfl]
+  unfold fin2S pairS; rw [loc1_eq]
   by_cases c1 : H.top + 8 ≤ sp
-  · by_cases c2 : H.top + 8 ≤ sp - 8
-    · simp only [c1, c2, and_self, ite_true, Option.bind_some]; rfl
-    · simp only [c1, c2, and_false, ite_true, ite_false, Option.bind_some, Option.bind_none]
-  · simp only [c1, false_and, ite_false, Option.bind_none]
+  · simp only [c1, ite_true, Option.bind_some]; rfl
+  · simp only [c1, ite_false, Option.bind_none]
 
-/-- A2': the signed IF's operand block (two LOCALs) needs less room than the biased one (LOCAL + u, twice) and, when
+/-- A2': the signed IF's operand block (LOCAL, LOCAL in a register) needs less room than the biased one (LOCAL + u, twice) and, when
 `cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y` (u = 2^63, `sig_cmp`), gives the same comparison, so it succeeds with the same
 result wherever the biased one does. Generic in u, and no `simp`/`rw` on goals that hold the comparison: elaborating
 `cmpF` on the 2^63 numeral by unfolding runs out of memory. -/
 theorem sig_sub (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
     (T E : SemW) (env : Env) (sp : Nat) (H : Hp) (r : List UInt64 × Hp)
-    (h : ifS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (sv K (.bin 1 (.loc s' 1) (.const u)))) T E env sp H = some r) :
-    ifS 3 (pairS 1 (localS s 1) (localS s' 1)) T E env sp H = some r := by
+    (h : ifS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (rightS (.bin 1 (.loc s' 1) (.const u)) (sv K (.bin 1 (.loc s' 1) (.const u))))) T E env sp H = some r) :
+    ifS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) T E env sp H = some r := by
   unfold ifS pairS at h ⊢
-  simp only [binc_eq] at h; simp only [loc1_eq]
-  simp only [Nat.mul_one] at h ⊢
+  rw [rightS_none rfl] at h
+  simp only [binc_eq] at h; simp only [loc1_eq, rightS_loc1]
+  simp only [Nat.mul_one] at h
   by_cases c1 : H.top + 8 ≤ sp
-  · by_cases c2 : H.top + 8 ≤ sp - 8
-    · rw [ite_eq_left ⟨c1, c2⟩, Option.bind_some] at h
-      dsimp only at h
-      by_cases c3 : H.top + 8 ≤ sp - 8 - 8
-      · rw [ite_eq_left ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
-        dsimp only [List.cons_append, List.nil_append] at h
-        rw [ite_eq_left c1, Option.bind_some]
-        dsimp only
-        rw [ite_eq_left c2, Option.bind_some, Option.bind_some]
-        dsimp only [List.cons_append, List.nil_append]
-        by_cases hc : cmpF 3 (env s) (env s')
-        · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
-        · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
-      · rw [ite_eq_right (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
-    · rw [ite_eq_right (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
-  · rw [ite_eq_right (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_left c1, Option.bind_some] at h
+    dsimp only at h
+    by_cases c2 : H.top + 8 ≤ sp - 8
+    · rw [ite_eq_left c2, Option.bind_some, Option.bind_some] at h
+      dsimp only [List.cons_append, List.nil_append] at h
+      rw [ite_eq_left c1, Option.bind_some, Option.bind_some, Option.bind_some]
+      dsimp only [List.cons_append, List.nil_append]
+      by_cases hc : cmpF 3 (env s) (env s')
+      · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
+      · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
+    · rw [ite_eq_right c2, Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_right c1, Option.bind_none, Option.bind_none] at h; cases h
 
 /-- the same for a tail-mode IF -/
 theorem sig_subT (K : SC) (s s' : Nat) (u : UInt64) (hu : ∀ x y, cmpF 2 (x + u) (y + u) ↔ cmpF 3 x y)
     (T E : SemT) (env : Env) (sp : Nat) (H : Hp) (r : TRes × Hp)
-    (h : ifTS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (sv K (.bin 1 (.loc s' 1) (.const u)))) T E env sp H = some r) :
-    ifTS 3 (pairS 1 (localS s 1) (localS s' 1)) T E env sp H = some r := by
+    (h : ifTS 2 (pairS 1 (sv K (.bin 1 (.loc s 1) (.const u))) (rightS (.bin 1 (.loc s' 1) (.const u)) (sv K (.bin 1 (.loc s' 1) (.const u))))) T E env sp H = some r) :
+    ifTS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) T E env sp H = some r := by
   unfold ifTS pairS at h ⊢
-  simp only [binc_eq] at h; simp only [loc1_eq]
-  simp only [Nat.mul_one] at h ⊢
+  rw [rightS_none rfl] at h
+  simp only [binc_eq] at h; simp only [loc1_eq, rightS_loc1]
+  simp only [Nat.mul_one] at h
   by_cases c1 : H.top + 8 ≤ sp
-  · by_cases c2 : H.top + 8 ≤ sp - 8
-    · rw [ite_eq_left ⟨c1, c2⟩, Option.bind_some] at h
-      dsimp only at h
-      by_cases c3 : H.top + 8 ≤ sp - 8 - 8
-      · rw [ite_eq_left ⟨c2, c3⟩, Option.bind_some, Option.bind_some] at h
-        dsimp only [List.cons_append, List.nil_append] at h
-        rw [ite_eq_left c1, Option.bind_some]
-        dsimp only
-        rw [ite_eq_left c2, Option.bind_some, Option.bind_some]
-        dsimp only [List.cons_append, List.nil_append]
-        by_cases hc : cmpF 3 (env s) (env s')
-        · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
-        · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
-      · rw [ite_eq_right (fun q => c3 q.2), Option.bind_none, Option.bind_none] at h; cases h
-    · rw [ite_eq_right (fun q => c2 q.2), Option.bind_none, Option.bind_none] at h; cases h
-  · rw [ite_eq_right (fun q => c1 q.1), Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_left c1, Option.bind_some] at h
+    dsimp only at h
+    by_cases c2 : H.top + 8 ≤ sp - 8
+    · rw [ite_eq_left c2, Option.bind_some, Option.bind_some] at h
+      dsimp only [List.cons_append, List.nil_append] at h
+      rw [ite_eq_left c1, Option.bind_some, Option.bind_some, Option.bind_some]
+      dsimp only [List.cons_append, List.nil_append]
+      by_cases hc : cmpF 3 (env s) (env s')
+      · rw [ite_eq_left ((hu _ _).2 hc)] at h; rw [ite_eq_left hc]; exact h
+      · rw [ite_eq_right (fun q => hc ((hu _ _).1 q))] at h; rw [ite_eq_right hc]; exact h
+    · rw [ite_eq_right c2, Option.bind_none, Option.bind_none] at h; cases h
+  · rw [ite_eq_right c1, Option.bind_none, Option.bind_none] at h; cases h
 
 theorem sig_cmp (x y : UInt64) : cmpF 2 (x + 9223372036854775808) (y + 9223372036854775808) ↔ cmpF 3 x y := by
   unfold cmpF; rw [CmpTab.sem_signed]
@@ -459,7 +462,7 @@ theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
     (hEb : NodeEx cx K oc D b) (hEt : NodeEx cx K oc D t) (hEe : NodeEx cx K oc D e) :
     NodeEx cx K oc D (.ite c a b t e) := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
-  suffices hU : Ex (ifS c (pairS 1 (sv K a) (sv K b)) (sv K t) (sv K e) ew) H by
+  suffices hU : Ex (ifS c (pairS 1 (sv K a) (rightS b (sv K b))) (sv K t) (sv K e) ew) H by
     simp only [sv]
     cases hsig : sigS c a b with
     | none => exact hU
@@ -489,9 +492,9 @@ theorem ex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
         have hp := operands_ex hNa hEa hEb hC hK2 hW hFM ta tb hca hcb hE hA h8 hhb hr (val_ok_of ea) (val_ok_of eb)
         have := ex_seq (T := fun r1 sp' H' => match r1.1 with
             | [x, z] => if cmpF c x z then sv K t ew sp' H' else sv K e ew sp' H' | _ => none) 0 Prod.snd hp
-          (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ hr1 => by
+          (pairS_mo (sv_mo K hFM a) (rightS_mo b (sv_mo K hFM b)) ew) (fun sp r1 _ hr1 => by
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
-              hE hA h8 hhb hr (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from hr1)
+              hE hA h8 hhb hr (show pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r1.1, r1.2) from hr1)
             have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
               ev_ite_w hc12 eva evb
             rw [hev'] at hev0
@@ -904,7 +907,7 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
     (hEb : NodeEx cx K oc D b) (hEt : TailEx cx K oc D t) (hEe : TailEx cx K oc D e) :
     TailEx cx K oc D (.ite c a b t e) := by
   intro hC hK2 Γ sk ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
-  suffices hU : Ex (ifTS c (pairS 1 (sv K a) (sv K b)) (st K t) (st K e) ew) H by
+  suffices hU : Ex (ifTS c (pairS 1 (sv K a) (rightS b (sv K b))) (st K t) (st K e) ew) H by
     simp only [st]
     cases hsig : sigS c a b with
     | none => exact hU
@@ -934,9 +937,9 @@ theorem tex_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
         have hp := operands_ex hNa hEa hEb hC hK2 hW hFM ta tb hca hcb hE hA h8 hhb hr (val_ok_of ea) (val_ok_of eb)
         have := ex_seq (T := fun r1 sp' H' => match r1.1 with
             | [x, z] => if cmpF c x z then st K t ew sp' H' else st K e ew sp' H' | _ => none) 0 Prod.snd hp
-          (pairS_mo (sv_mo K hFM a) (sv_mo K hFM b) ew) (fun sp r1 _ hr1 => by
+          (pairS_mo (sv_mo K hFM a) (rightS_mo b (sv_mo K hFM b)) ew) (fun sp r1 _ hr1 => by
             obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
-              hE hA h8 hhb hr (show pairS 1 (sv K a) (sv K b) ew sp H = some (r1.1, r1.2) from hr1)
+              hE hA h8 hhb hr (show pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r1.1, r1.2) from hr1)
             have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
               ev_ite_w hc12 eva evb
             rw [hev'] at hev0

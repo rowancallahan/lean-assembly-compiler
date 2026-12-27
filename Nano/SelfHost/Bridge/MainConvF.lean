@@ -66,6 +66,13 @@ theorem pairF_fail {wa : Nat} {SA SB : SemWX} {env : Env} {sp : Nat} {H : Hp} {f
     · exact .inr ⟨r1, h1, h3⟩
     · cases h4
 
+/-- a right operand brought to a register fails only as its pushing semantics does -/
+theorem rightF_fail {b : ParSpec.Nd} {S : SemWX} {env : Env} {sp : Nat} {H : Hp} {f : Fail}
+    (h : rightF b S env sp H = .error f) : S env sp H = .error f := by
+  cases hl : leafR b with
+  | none => rwa [rightF_none hl] at h
+  | some V => rw [rightF_some hl] at h; cases h
+
 /-- the operand pair of BIN / IF fails only as one of its operands does -/
 theorem operands_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n = oD (fsX n)) {oc : OwnSpec.Cx}
     {D : List Sig} {a b : ParSpec.Nd}
@@ -75,7 +82,7 @@ theorem operands_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.f
     (ta : TyN D Γ none a [.w]) (tb : TyN D Γ none b [.w]) {a0 b0 : List Bool × List Nat}
     (hca : OwnSpec.chk oc a F = some a0) (hcb : OwnSpec.chk oc b a0.1 = some b0)
     (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
-    (h : pairF 1 (svF K fsX a) (svF K fsX b) ew sp H = .error f) :
+    (h : pairF 1 (svF K fsX a) (rightF b (svF K fsX b)) ew sp H = .error f) :
     f = .room ∨ (f = .cap ∧ (val (ev cx a env) = .error .cap ∨
       ∃ va, val (ev cx a env) = .ok va ∧ val (ev cx b env) = .error .cap)) := by
   rcases pairF_fail h with h1 | ⟨r1, h1, h2⟩
@@ -86,7 +93,7 @@ theorem operands_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.f
     obtain ⟨σ1, v1, eva, hA1, -, hE1, -, -, h81, hb1, -, -, -⟩ :=
       hNa hC hK2 Γ _ F _ _ env ew σ sp H r1.1 r1.2 ta hca hE hA h8 hhb hr h1'
     rcases hFb hC hK2 Γ _ _ _ _ env ew σ1 _ r1.2 f tb hcb hE1 hA1 h81 hb1
-        (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) h2 with h | ⟨rfl, he⟩
+        (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1) (rightF_fail h2) with h | ⟨rfl, he⟩
     · exact .inl h
     · exact .inr ⟨rfl, .inr ⟨v1, by rw [eva]; rfl, by rw [he]; rfl⟩⟩
 
@@ -104,7 +111,7 @@ theorem fail_bin (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       · exact .inl h
       · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
       · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
-    · have h1' : pairS 1 (sv K a) (sv K b) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, h1]; rfl
+    · have h1' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, h1]; rfl
       obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr h1'
       rw [hu] at h2
       simp [aluF2, ofO] at h2; cases h2
@@ -126,37 +133,30 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     | some q =>
     obtain ⟨s, s'⟩ := q
     obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
-    simp only [svF, hsig, ifF] at h
-    unfold pairF at h
-    simp only [locF1_eq] at h
+    simp only [svF, hsig] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [ite_eq_left c1] at h
-      dsimp only [Except.bind] at h
-      by_cases c2 : H.top + 8 ≤ sp - 8 * 1
-      · rw [ite_eq_left c2] at h
-        dsimp only [Except.bind, List.cons_append, List.nil_append] at h
-        obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
-        obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
-        have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
-        rw [fy] at h1 h3 hry
-        have eva := sigop_val (cx := cx) hK2 hE ta wa
-        have evb := sigop_val (cx := cx) hK2 hE tb wb
-        have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
-            (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
-            (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
-          generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
-          generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
-          simp [ev, eva, evb, val, bind, Except.bind]
-        have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
-          unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
-        rw [hev]
-        by_cases hcmp : cmpF 3 (ew s) (ew s')
-        · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
-          exact hFt hC hK2 Γ ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
-        · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
-          exact hFe hC hK2 Γ ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-      · rw [ite_eq_right c2] at h; injection h with h; exact .inl h.symm
-    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
+    · rw [ifF_ok (sig_blk s s' ew sp H c1)] at h
+      obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
+      obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
+      have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
+      rw [fy] at h1 h3 hry
+      have eva := sigop_val (cx := cx) hK2 hE ta wa
+      have evb := sigop_val (cx := cx) hK2 hE tb wb
+      have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+          (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
+          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+        generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
+        generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
+        simp [ev, eva, evb, val, bind, Except.bind]
+      have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
+        unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
+      rw [hev]
+      by_cases hcmp : cmpF 3 (ew s) (ew s')
+      · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
+        exact hFt hC hK2 Γ ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
+      · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
+        exact hFe hC hK2 Γ ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
+    · rw [ifF_err (sig_blk_room s s' ew sp H c1)] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [svF, hsig, ifF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
@@ -164,7 +164,7 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       · exact .inl h
       · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
       · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
-    · have hp' : pairS 1 (sv K a) (sv K b) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
+    · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
       have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
@@ -604,37 +604,30 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     | some q =>
     obtain ⟨s, s'⟩ := q
     obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hsig
-    simp only [stF, hsig, ifTF] at h
-    unfold pairF at h
-    simp only [locF1_eq] at h
+    simp only [stF, hsig] at h
     by_cases c1 : H.top + 8 ≤ sp
-    · rw [ite_eq_left c1] at h
-      dsimp only [Except.bind] at h
-      by_cases c2 : H.top + 8 ≤ sp - 8 * 1
-      · rw [ite_eq_left c2] at h
-        dsimp only [Except.bind, List.cons_append, List.nil_append] at h
-        obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
-        obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
-        have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
-        rw [fy] at h1 h3 hry
-        have eva := sigop_val (cx := cx) hK2 hE ta wa
-        have evb := sigop_val (cx := cx) hK2 hE tb wb
-        have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
-            (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
-            (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
-          generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
-          generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
-          simp [ev, eva, evb, val, bind, Except.bind]
-        have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
-          unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
-        rw [hev]
-        by_cases hcmp : cmpF 3 (ew s) (ew s')
-        · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
-          exact hFt hC hK2 Γ sk ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
-        · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
-          exact hFe hC hK2 Γ sk ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
-      · rw [ite_eq_right c2] at h; injection h with h; exact .inl h.symm
-    · rw [ite_eq_right c1] at h; injection h with h; exact .inl h.symm
+    · rw [ifTF_ok (sig_blk s s' ew sp H c1)] at h
+      obtain ⟨fa, -, -, wa⟩ := chk_sigop hca
+      obtain ⟨fb, -, -, wb⟩ := chk_sigop hcb
+      have fy : y.1 = F := by rw [(two_spec hy).1, fb, fa]
+      rw [fy] at h1 h3 hry
+      have eva := sigop_val (cx := cx) hK2 hE ta wa
+      have evb := sigop_val (cx := cx) hK2 hE tb wb
+      have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+          (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
+          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+        generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
+        generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
+        simp [ev, eva, evb, val, bind, Except.bind]
+      have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
+        unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
+      rw [hev]
+      by_cases hcmp : cmpF 3 (ew s) (ew s')
+      · rw [ite_eq_left (hcm.1 hcmp)]; rw [ite_eq_left hcmp] at h
+        exact hFt hC hK2 Γ sk ks _ _ _ env ew σ sp H f tt h1 hE hA h8 hhb hry h
+      · rw [ite_eq_right (fun q => hcmp (hcm.2 q))]; rw [ite_eq_right hcmp] at h
+        exact hFe hC hK2 Γ sk ks _ _ _ env ew σ sp H f te h3 hE hA h8 hhb hry h
+    · rw [ifTF_err (sig_blk_room s s' ew sp H c1)] at h; injection h with h; exact .inl h.symm
     | none =>
     simp only [stF, hsig, ifTF] at h
     rcases bind_err h with hp | ⟨r, hp, hq⟩
@@ -642,7 +635,7 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       · exact .inl h
       · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
       · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
-    · have hp' : pairS 1 (sv K a) (sv K b) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
+    · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
       have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=

@@ -35,6 +35,7 @@ and its `=>` (`p` = 1) the `j`-th `_` becomes the identifier of `j + 2` dollar s
 after its name, from `|` to `=>`) it becomes the identifier `#` (not a Lean name; as long as `_`, so it is written in
 place), anywhere else the text is rejected. -/
 import Nano.Main.Chain
+import Nano.Lexer.NameC
 set_option linter.unusedVariables false
 namespace C
 
@@ -819,7 +820,7 @@ def t127 (t : Buf) : Buf :=
     let o := t126 16777216 t 0 0 0 0 bnew;
     if bsize o < 16777216 then o else bnew
 
--- the stages between the scope frame and the fuel loops (`DsSpec.dsN` after `FunSpec.fnDs`): the definition forms `t127`,
+-- the stages between the scope frame and the fuel loops (`DsSpec.dsQ` after `FunSpec.fnDs`): the definition forms `t127`,
 -- the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
 def t128 (t : Buf) : Buf := t20 (t41 (t30 (t127 t)))
 
@@ -913,6 +914,11 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t10 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
+def t10 (t : Buf) : Buf :=
+  let o := t92 t;
+  if j10 o == 1 then o else bnew
 
 end C

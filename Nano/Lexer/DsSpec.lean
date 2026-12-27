@@ -23,7 +23,7 @@ STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the ear
    patterns are checked;
 3. `PipeSpec.pipe`: `<|`, `$`, `|>` become parentheses;
 4. `cmpDs`: the conditions `>` `>=` `<=` `!=` `&&` `||` `!` `( )` of an `if` become `<` / `==` tests;
-5. `ds0`: the match desugaring, or-patterns and two scrutinees included (3 to 5: `dsN`; 1 to 5: `dsM`);
+5. `ds0`: the match desugaring, or-patterns and two scrutinees included (3 to 5: `dsQ`; 1 to 5: `dsM`);
 6. `dsS`: the clause order of fuel loops (a step clause first is exchanged with the clause after it);
 7. `dsW`: the wildcards of fuel clauses become fresh binders (with 1 to 6: `dsF`);
 8. `holes`: every other `_` where Lean reads a binder becomes the name `#`; any other `_` is rejected. -/
@@ -32,6 +32,7 @@ import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.PipeSpec
 import Nano.Lexer.FunSpec
+import Nano.Lexer.NameSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -490,11 +491,11 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
 
 /-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
-def dsN (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
+def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
 
-/-- the scope frame (`frame`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsN` -/
+/-- the scope frame (`frame`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (FunSpec.fnDs a).bind dsN
+  (frame (ts.length + 1) ts 0 []).bind fun a => (FunSpec.fnDs a).bind dsQ
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/
@@ -592,7 +593,10 @@ def holes : Nat → List UInt64 → Nat → Option (List UInt64)
 def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind dsW
 
 /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
-def ds (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
+def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
+
+/-- **the desugaring**: `dsN`, and no def of the result is named like a root name of Lean (`NameSpec.keep`) -/
+def ds (ts : List UInt64) : Option (List UInt64) := (dsN ts).bind NameSpec.keep
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

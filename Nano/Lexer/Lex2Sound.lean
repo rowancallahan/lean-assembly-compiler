@@ -2906,7 +2906,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
               have hne : (x.drop a.toNat).take (b.toNat - a.toNat) ≠ [] := by
                 intro e0; have := congrArg List.length e0; simp at this; omega
               have hv := s7_eq (len' x) x a b (q0 (q0 o 48) 14) hx z2 z1 (by unfold len'; omega)
-              rw [hv] at h
+              rw [show (k0 + 48 : UInt64) = 48 from rfl, hv] at h
               obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
               refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq, q0_eq]; simp (config := {decide := true}) [scopeTok, hne]
@@ -2938,7 +2938,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
               have hne : (x.drop a.toNat).take (b.toNat - a.toNat) ≠ [] := by
                 intro e0; have := congrArg List.length e0; simp at this; omega
               have hv := s7_eq (len' x) x a b (q0 (q0 o 48) 14) hx z2 z1 (by unfold len'; omega)
-              rw [hv] at h
+              rw [show (k0 + 48 : UInt64) = 48 from rfl, hv] at h
               obtain ⟨t', hL, ht'⟩ := s9_sound n x e _ t sq j sl sv hw hx z3 h ht
               refine ⟨scopeTok true ((x.drop a.toNat).take (b.toNat - a.toNat)) ++ t', LexesS.cons NS hst hL, ?_⟩
               rw [ht', q0_eq, q0_eq]; simp (config := {decide := true}) [scopeTok, hne]

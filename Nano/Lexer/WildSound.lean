@@ -263,7 +263,7 @@ theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠
   have hm := t50_sound t ht h30
   obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 (by unfold dsM at hm; exact hm)
   obtain ⟨b', -, hb'⟩ := Option.bind_eq_some_iff.1 hb
-  obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 (by unfold dsN at hb'; exact hb')
+  obtain ⟨c, -, hc⟩ := Option.bind_eq_some_iff.1 (by unfold dsQ at hb'; exact hb')
   obtain ⟨c', -, hc'⟩ := Option.bind_eq_some_iff.1 hc
   have l30 := ds0_len hc'
   have hs := t58_sound _ (by omega) h38

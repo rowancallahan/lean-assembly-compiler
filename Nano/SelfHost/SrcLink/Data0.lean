@@ -3,6 +3,9 @@ import Nano.SelfHost.SrcLink.SrcLink
 namespace SrcGen
 open ParSpec SrcLink
 
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 0
+
 def x0 : List UInt8 := [100,101,102,32,107,50,53,53,32,58,32,85,73,110,116,54,52,32,58,61,32,50,53,53,10]
 def w0 : List UInt64 := [1,14,1,107,1,50,1,53,1,53,0,8,3,9,5,255,0,0,0,0,0,0,0]
 def S0 : List Tok := [(.k 1),(.id [107, 50, 53, 53]),(.k 8),(.k 3),(.k 9),(.num 255)]
