@@ -488,11 +488,6 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
         else (cgo f r (1 :: 13 :: c :: rest)).map ([32] ++ ·)
       else if isNew a then none
       else (cgo f r (c :: rest)).map (a ++ ·)
-    else if c = 16 then
-      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
-      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
-      else if a = [33] then (cgo f r rest).map ([114, 33] ++ ·)
-      else none
     else if c = 1 ∨ c = 2 then
       if a = [66] then cgo f r ((3 - c) :: rest)
       else if a = [6] then
@@ -530,6 +525,11 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
     else if c = 10 ∨ c = 11 then
       if a = [64] then cgo f r (1 :: c :: rest)
       else if a = [65] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
+      else none
+    else if c = 16 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
+      else if a = [33] then (cgo f r rest).map ([114, 33] ++ ·)
       else none
     else none
 

@@ -21,8 +21,9 @@ def lvl (k : UInt64) : Nat :=
 /-- the operators that give a `Bool`: `==` `!=` `&&` `||` `!` -/
 def isBool (k : UInt64) : Bool := k == 23 || (63 ≤ k && k ≤ 66)
 /-- the token ends every value -/
-def stops (a : List UInt64) : Bool := a == [7] || a == [13] || a == [15] || a == [18] || a == [19] || a == [33] || a == [34] || a == [101] || a == [103] ||
-  a == [1] || a == [105] || a == [107] || a == WITH
+def stops (a : List UInt64) : Bool := a == WITH || [1, 7, 13, 15, 18, 19, 33, 34, 101, 103, 105, 107].contains (a.headD 0)
+/-- the text or a value ends here -/
+def atEnd (ts : List UInt64) : Bool := match splitTok ts with | some (a, _) => stops a | none => true
 /-- a call or a name starts here -/
 def isCall : List UInt64 → Bool
   | k :: _ => k == 14 || (39 ≤ k && k ≤ 47)
@@ -39,14 +40,15 @@ def look : Nat → List UInt64 → Nat → Nat → Bool → Bool → Nat × Bool
       if a = [6] then look f r (d + 1) top b tl
       else if d ≠ 0 then look f r (if a = [7] then d - 1 else d) top b tl
       else if stops a then kind top b tl
-      else match a with
-        | [k] =>
-          if lvl k ≠ 0 then
-            if lvl k = top ∧ 3 ≤ top ∧ isBool k ≠ b then (1, false)
-            else look f r d (max top (lvl k)) (if top < lvl k then isBool k else b) (decide (3 ≤ lvl k ∧ top ≤ lvl k) && isCall r)
-          else if isOpnd a && a ≠ WITH && a ≠ MATCH then look f r d top b tl else (if top = 0 then 0 else 1, false)
-        | _ => if isOpnd a && a ≠ MATCH then look f r d top b tl else (if top = 0 then 0 else 1, false)
+      else
+        let k := a.headD 0
+        if lvl k ≠ 0 then
+          if lvl k = top ∧ 3 ≤ top ∧ isBool k ≠ b then (1, false)
+          else look f r d (max top (lvl k)) (if top < lvl k then isBool k else b) (decide (3 ≤ lvl k ∧ top ≤ lvl k) && isCall r)
+        else if isOpnd a = true ∧ a ≠ MATCH then look f r d top b tl else (if top = 0 then 0 else 1, false)
 
+/-- `c` is an open value (`go`) -/
+def isV (c : Nat) : Bool := decide (2 ≤ c ∧ c ≤ 6)
 def T : List UInt64 := DotSpec.bool 111
 def F : List UInt64 := DotSpec.bool 112
 
@@ -60,19 +62,20 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
       if k.1 = 1 then none else (go f ts (k.1 :: cs) 2).map ((if k.2 then [32] else [115, 32]) ++ ·)
     else
     let c := cs.headD 0
-    if (2 ≤ c ∧ c ≤ 6) ∧ (ts = [] ∨ stops (((splitTok ts).map (·.1)).getD []) = true) then
+    if isV c = true ∧ atEnd ts = true then
       (go f ts cs.tail 0).map ((if c = 2 then [33] ++ T ++ [34] ++ F else if c = 6 then [34] ++ F else []) ++ ·)
     else if ts = [] then (if cs = [0] then some [] else none)
     else (splitTok ts).bind fun (a, r) =>
-      if a = [6] then (go f r ((if st = 2 then 8 else 7) :: cs) (if st = 2 then 2 else 1)).map ([6] ++ ·)
-      else if a = [7] then (if c = 7 ∨ c = 8 then (go f r cs.tail 0).map ([7] ++ ·) else none)
-      else if a = [32] then (go f r (1 :: cs) 2).map ([32] ++ ·)
-      else if a = [33] then (if c = 1 then (go f r cs.tail 1).map ([33] ++ ·) else none)
-      else if (c = 3 ∧ a.map PropSpec.old = [65] ∨ c = 4 ∧ a.map PropSpec.old = [64]) ∧ (look (r.length + 1) r 0 0 false false).1 = 0 then
+      let k := a.headD 0
+      if k = 6 then (go f r ((if st = 2 then 8 else 7) :: cs) (if st = 2 then 2 else 1)).map ([6] ++ ·)
+      else if k = 7 then (if c = 7 ∨ c = 8 then (go f r cs.tail 0).map ([7] ++ ·) else none)
+      else if k = 32 then (go f r (1 :: cs) 2).map ([32] ++ ·)
+      else if k = 33 then (if c = 1 then (go f r cs.tail 1).map ([33] ++ ·) else none)
+      else if (c = 3 ∧ PropSpec.old k = 65 ∨ c = 4 ∧ PropSpec.old k = 64) ∧ (look (r.length + 1) r 0 0 false false).1 = 0 then
         (go f r ((c + 2) :: cs.tail) 0).map ((if c = 3 then [33] ++ T ++ [34] else [33]) ++ ·)
       else
-        let st' := if a = [9] ∨ a = [19] ∨ a = [34] ∨ a = [13] ∨ a = [15] ∨ a = [102] then 1 else if a.length = 1 ∧ 2 ≤ lvl (a.headD 0) then 2 else 0
-        (go f r cs st').map ((if a.length = 1 then a.map PropSpec.old else a) ++ ·)
+        (go f r cs (if k = 9 ∨ k = 19 ∨ k = 34 ∨ k = 13 ∨ k = 15 ∨ k = 102 then 1 else if 2 ≤ lvl k then 2 else 0)).map
+          ((if 77 ≤ k ∧ k ≤ 83 then [PropSpec.old k] else a) ++ ·)
 
 /-- **the stage**.  A text without a propositional spelling and without such a value is unchanged; one with such a value has the enum `Bool` before it (`DotSpec.BOOL`); fewer than 2^24 words -/
 def vals (ts : List UInt64) : Option (List UInt64) :=

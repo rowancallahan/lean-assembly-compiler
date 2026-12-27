@@ -1204,10 +1204,10 @@ def t341 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       let v := t336 (t335 k);
       if e == 0 then 1
       else if k == 6 then t341 n t e (d + 1) p b z
-      else if (if d == 0 then 0 else 1) == 1 then t341 n t e (if k == 7 then d - 1 else d) p b z
+      else if (if d == 0 then k0 else 1) == 1 then t341 n t e (if k == 7 then d - 1 else d) p b z
       else if t338 t i e == 1 then t340 p b z
-      else if (if v == 0 then 0 else 1) == 1 then
-        if (if v == p then (if 2 < p then (if t337 k == b then 0 else 1) else 0) else 0) == 1 then 1
+      else if (if v == 0 then k0 else 1) == 1 then
+        if (if v == p then (if 2 < p then (if t337 k == b then k0 else 1) else 0) else 0) == 1 then 1
         else t341 n t e d (if p < v then v else p) (if p < v then t337 k else b) (if 2 < v then (if v < p then 0 else t339 (bget t e)) else 0)
       else if (if t25 1 k == 1 then t2 t i e else 1) == 0 then t341 n t e d p b z
       else if p == 0 then 0 else 1
@@ -1223,9 +1223,9 @@ def t343 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
     let e := t0 t i;
     let k := bget t i;
     let c := bget s d;
-    let y := if c < 2 then 0 else if c < 7 then 1 else 0;
+    let y := if c < 2 then k0 else if c < 7 then 1 else 0;
     if (v &&& 7) == 1 then bnew
-    else if (if (v &&& 7) == 0 then 0 else 1) == 1 then t343 n t i (d + 1) (t70 3 s d (v &&& 7)) 2 (bpush (if v < 8 then bpush o 115 else o) 32)
+    else if (if (v &&& 7) == 0 then k0 else 1) == 1 then t343 n t i (d + 1) (t70 3 s d (v &&& 7)) 2 (bpush (if v < 8 then bpush o 115 else o) 32)
     else if i < bsize t then
       if e == 0 then bnew
       else if (if y == 1 then t338 t i e else 0) == 1 then t343 n t i (d - 1) s 0 (t342 c o)
@@ -1239,14 +1239,14 @@ def t343 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           t343 n t e d (bset s d (c + 2)) 0 (if c == 3 then bpush (t331 111 (bpush o 33)) 34 else bpush o 33)
         else
           t343 n t e d s (if (if k == 9 then k1 else if k == 19 then 1 else if k == 34 then 1 else if k == 13 then 1 else if k == 15 then 1 else if k == 102 then 1 else 0) == 1 then 1
-            else if 1 < t336 j then 2 else 0) (if (if 76 < k then (if k < 84 then 1 else 0) else 0) == 1 then bpush o j else t6 16777216 t i e o)
+            else if 1 < t336 j then 2 else 0) (if (if 76 < k then (if k < 84 then k1 else 0) else 0) == 1 then bpush o j else t6 16777216 t i e o)
     else if y == 1 then t343 n t i (d - 1) s 0 (t342 c o)
     else if d == 0 then o else bnew
 def t344 (t : Buf) : Buf :=
   let o := t343 50331648 t 0 0 (bpush bnew 0) 0 bnew;
-  if bsize o == 0 then bnew
+  if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
   else
-    let p := if (if bsize t < bsize o then (if bget t 0 == 107 then bget t 3 else 0) else 35) == 35 then o else t6 16777216 o 0 (bsize o) t332;
+    let p := if (if bsize t < bsize o then (if bget t 0 == 107 then (if bget t 3 == 35 then k0 else 1) else 1) else 0) == 1 then t6 16777216 o 0 (bsize o) t332 else o;
     if bsize p < 16777216 then p else bnew
 
 def t128 (t : Buf) : Buf := t20 (t41 (t344 (t30 (t152 (t127 t)))))
@@ -1273,7 +1273,7 @@ def t333 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i =>
     if i < bsize t then
-      if t0 t i == 0 then 0 else if (if 110 < bget t i then (if bget t i < 114 then 1 else 0) else 0) == 1 then 1 else t333 n t (t0 t i)
+      if t0 t i == 0 then 0 else if (if 110 < bget t i then (if bget t i < 114 then k1 else 0) else 0) == 1 then 1 else t333 n t (t0 t i)
     else 0
 
 -- the rewrite.  q: 1 a name continues after its `.`, + 2 in the name before a `with`
@@ -1298,7 +1298,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         else if (if bget t e == 55 then (if k == 3 then k1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (bpush (bpush o 3) 55)
         else if (if bget t e == 55 then (if k == 5 then k1 else if k == 7 then 1 else if k == 31 then 1 else if k == 101 then 1
           else if k == 103 then 1 else if 110 < k then 1 else 0) else 0) == 1 then bnew
-        else if (if 110 < k then (if k < 114 then 1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
+        else if (if 110 < k then (if k < 114 then k1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
         else if k == 100 then
           let w := t160 16777216 t e;
           t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 104 else 100))
@@ -1311,7 +1311,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
 
 def t162 (t : Buf) : Buf :=
   let o := t161 16777216 t 0 0 bnew;
-  if bsize o == 0 then bnew
+  if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
   else
     let p := if t333 16777216 t 0 == 1 then t6 16777216 o 0 (bsize o) t332 else o;
     if bsize p < 16777216 then p else bnew
