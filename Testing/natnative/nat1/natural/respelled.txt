@@ -1,0 +1,166 @@
+#### isZero | match_succ Bool
+def isZero (n : Nat) : UInt64 := if n == 0 then 1 else 0
+-- m
+def g (a b c : Nat) : Nat := if isZero a == 1 then 1 else 0
+#### pred | match_succ
+def pred (n : Nat) : Nat := if n == 0 then 0 else n - 1
+-- m
+def g (a b c : Nat) : Nat := pred a
+#### even | match_succ Bool
+def even : Nat → UInt64
+  | 0 => 1
+  | k + 1 => 1 - even k
+-- m
+def g (a b c : Nat) : Nat := if even a == 1 then 1 else 0
+#### plus | match_succ counter_not_first
+def plus : Nat → Nat → Nat
+  | 0, n => n
+  | k + 1, n => plus k n + 1
+-- m
+def g (a b c : Nat) : Nat := plus b a
+#### times | match_succ counter_not_first
+def plus : Nat → Nat → Nat
+  | 0, n => n
+  | k + 1, n => plus k n + 1
+def times : Nat → Nat → Nat
+  | 0, n => 0
+  | k + 1, n => plus (times k n) n
+-- m
+def g (a b c : Nat) : Nat := times b a
+#### minus | match_succ counter_not_first
+def pred (n : Nat) : Nat := if n == 0 then 0 else n - 1
+def minus : Nat → Nat → Nat
+  | 0, n => n
+  | k + 1, n => pred (minus k n)
+-- m
+def g (a b c : Nat) : Nat := minus b a
+#### Match.even | Bool
+def even : Nat → UInt64
+  | 0 => 1
+  | n + 1 => 1 - even n
+-- m
+def g (a b c : Nat) : Nat := if even a == 1 then 1 else 0
+#### Double.double | fun_cases
+def double : Nat → Nat
+  | 0 => 0
+  | k + 1 => double k + 2
+-- m
+def g (a b c : Nat) : Nat := double a
+#### Nat.double | dotted_name
+def double (x : Nat) : Nat := x + x
+-- m
+def g (a b c : Nat) : Nat := double a
+#### timesTwelve | no_result_type
+def triple (x : Nat) : Nat := 3 * x
+def quadruple (x : Nat) : Nat := 2 * x + 2 * x
+def timesTwelve (x : Nat) : Nat :=
+  quadruple (triple x)
+-- m
+def g (a b c : Nat) : Nat := timesTwelve a
+#### NonTail.factorial | dotted_name
+def factorial : Nat → Nat
+  | 0 => 1
+  | n + 1 => factorial n * (n + 1)
+-- m
+def g (a b c : Nat) : Nat := factorial (a % 21)
+#### Tail.factHelper | dotted_name counter_not_first
+def factHelper : Nat → Nat → Nat
+  | 0, soFar => soFar
+  | n + 1, soFar => factHelper n (soFar * (n + 1))
+-- m
+def g (a b c : Nat) : Nat := factHelper (a % 21) 1
+#### Nat.plusL | dotted_name
+def plusL : Nat → Nat → Nat
+  | 0, k => k
+  | n + 1, k => plusL n k + 1
+-- m
+def g (a b c : Nat) : Nat := plusL a b
+#### Nat.plusR | dotted_name counter_not_first
+def plusR : Nat → Nat → Nat
+  | 0, n => n
+  | k + 1, n => plusR k n + 1
+-- m
+def g (a b c : Nat) : Nat := plusR b a
+#### nat_succ | match_succ
+def f (n : Nat) : Nat := if n == 0 then 7 else n - 1
+-- m
+def g (a b c : Nat) : Nat := f a
+#### lcm | equals_sign
+def gcdLoop : Nat → Nat → Nat → Nat
+  | 0, a, _ => a
+  | fuel + 1, a, b => if b == 0 then a else gcdLoop fuel b (a % b)
+def lcm (a b : Nat) : Nat := a / gcdLoop (b + 1) a b * b
+-- m
+def g (a b c : Nat) : Nat := lcm (a + 1) b
+#### pow | counter_not_first
+def pow : Nat → Nat → Nat
+  | 0, b => 1
+  | n + 1, b => pow n b * b
+-- m
+def g (a b c : Nat) : Nat := pow (b % 12) (a % 16)
+#### numDigits | let_rec
+def go : Nat → Nat → Nat → Nat
+  | 0, n, acc => acc
+  | f + 1, n, acc => if n < 10 then acc + 1 else go f (n / 10) (acc + 1)
+def numDigits (n : Nat) : Nat := go n n 0
+-- m
+def g (a b c : Nat) : Nat := numDigits (a * b + c)
+#### reverseDigits | equals_sign
+def revLoop : Nat → Nat → Nat → Nat
+  | 0, _, acc => acc
+  | f + 1, n, acc =>
+    if n == 0 then acc else revLoop f (n / 10) (acc * 10 + n % 10)
+def reverseDigits (n : Nat) : Nat := revLoop 20 n 0
+-- m
+def g (a b c : Nat) : Nat := reverseDigits (a * b + c)
+#### countPrimes | unicode_le Bool
+def noDivisor : Nat → Nat → Nat → UInt64
+  | 0, _, _ => 1
+  | f + 1, d, n => if n % d != 0 then noDivisor f (d + 1) n else 0
+def isPrime (n : Nat) : UInt64 := if n >= 2 then noDivisor (n - 2) 2 n else 0
+def countPrimes : Nat → Nat
+  | 0 => 0
+  | n + 1 => if isPrime (n + 1) == 1 then countPrimes n + 1 else countPrimes n
+-- m
+def g (a b c : Nat) : Nat := countPrimes (a % 40)
+#### collatz | unicode_le equals_sign
+def collatz : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n =>
+    if n <= 1 then 0
+    else if n % 2 == 0 then collatz fuel (n / 2) + 1
+    else collatz fuel (3 * n + 1) + 1
+-- m
+def g (a b c : Nat) : Nat := collatz 200 a
+#### isqrt | counter_not_first
+def isqrtGo : Nat → Nat → Nat
+  | 0, n => 0
+  | k + 1, n => if (k + 1) * (k + 1) <= n then k + 1 else isqrtGo k n
+def isqrt (n : Nat) : Nat := isqrtGo n n
+-- m
+def g (a b c : Nat) : Nat := isqrt a
+#### choose | counter_not_first
+def choose : Nat → Nat → Nat
+  | 0, n => 1
+  | k + 1, n => choose k n * (n - k) / (k + 1)
+-- m
+def g (a b c : Nat) : Nat := choose (b % 30) (a % 30)
+#### dist | unicode_le
+def dist (a b : Nat) : Nat := if a <= b then b - a else a - b
+-- m
+def g (a b c : Nat) : Nat := dist a b
+#### triangleRow | counter_not_first
+def inner : Nat → Nat → Nat → Nat
+  | 0, n, acc => acc
+  | j + 1, n, acc => inner j n (acc + n * j)
+def outer : Nat → Nat → Nat
+  | 0, acc => acc
+  | i + 1, acc => outer i (inner i i acc)
+-- m
+def g (a b c : Nat) : Nat := outer (a % 30) 0
+#### mean of bytes | toNat_dot
+def total : Nat → List UInt8 → UInt64 → Nat → Nat
+  | 0, _, _, acc => acc
+  | n + 1, x, i, acc => total n x (i + 1) (acc + toN (rd x i))
+-- m
+def g (a b c : Nat) : Nat := a

@@ -1,0 +1,146 @@
+#### add1 | Intro.lean:179
+def add1 (n : Nat) : Nat := n + 1
+-- m
+def g (a b c : Nat) : Nat := add1 a
+#### maximum | Intro.lean:239
+def maximum (n : Nat) (k : Nat) : Nat :=
+  if n < k then
+    k
+  else n
+-- m
+def g (a b c : Nat) : Nat := maximum a b
+#### volume | Intro.lean:316
+def volume : Nat → Nat → Nat → Nat :=
+  fun x y z => x * y * z
+-- m
+def g (a b c : Nat) : Nat := volume a b c
+#### isZero | Intro.lean:779
+def isZero (n : Nat) : Bool :=
+  match n with
+  | Nat.zero => true
+  | Nat.succ k => false
+-- m
+def g (a b c : Nat) : Nat := if isZero a then 1 else 0
+#### pred | Intro.lean:830
+def pred (n : Nat) : Nat :=
+  match n with
+  | Nat.zero => Nat.zero
+  | Nat.succ k => k
+-- m
+def g (a b c : Nat) : Nat := pred a
+#### even | Intro.lean:887
+def even (n : Nat) : Bool :=
+  match n with
+  | Nat.zero => true
+  | Nat.succ k => not (even k)
+-- m
+def g (a b c : Nat) : Nat := if even a then 1 else 0
+#### plus | Intro.lean:931
+def plus (n : Nat) (k : Nat) : Nat :=
+  match k with
+  | Nat.zero => n
+  | Nat.succ k' => Nat.succ (plus n k')
+-- m
+def g (a b c : Nat) : Nat := plus a b
+#### times | Intro.lean:971
+def plus (n : Nat) (k : Nat) : Nat :=
+  match k with
+  | Nat.zero => n
+  | Nat.succ k' => Nat.succ (plus n k')
+def times (n : Nat) (k : Nat) : Nat :=
+  match k with
+  | Nat.zero => Nat.zero
+  | Nat.succ k' => plus n (times n k')
+-- m
+def g (a b c : Nat) : Nat := times a b
+#### minus | Intro.lean:980
+def pred (n : Nat) : Nat :=
+  match n with
+  | Nat.zero => Nat.zero
+  | Nat.succ k => k
+def minus (n : Nat) (k : Nat) : Nat :=
+  match k with
+  | Nat.zero => n
+  | Nat.succ k' => pred (minus n k')
+-- m
+def g (a b c : Nat) : Nat := minus a b
+#### Match.even | Intro.lean:2044
+def even : Nat → Bool
+  | 0 => true
+  | n + 1 => not (even n)
+-- m
+def g (a b c : Nat) : Nat := if even a then 1 else 0
+#### Match.Explicit.halve | Intro.lean:2051
+def halve : Nat → Nat
+  | Nat.zero => 0
+  | Nat.succ Nat.zero => 0
+  | Nat.succ (Nat.succ n) => halve n + 1
+-- m
+def g (a b c : Nat) : Nat := halve a
+#### Match.halve | Intro.lean:2060
+def halve : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | n + 2 => halve n + 1
+-- m
+def g (a b c : Nat) : Nat := halve a
+#### Double.double | Intro.lean:2140
+def double : Nat → Nat := fun
+  | 0 => 0
+  | k + 1 => double k + 2
+-- m
+def g (a b c : Nat) : Nat := double a
+#### Nat.double | Intro.lean:2188
+def Nat.double (x : Nat) : Nat := x + x
+-- m
+def g (a b c : Nat) : Nat := Nat.double a
+#### triple | Intro.lean:2212
+def triple (x : Nat) : Nat := 3 * x
+-- m
+def g (a b c : Nat) : Nat := triple a
+#### quadruple | Intro.lean:2213
+def quadruple (x : Nat) : Nat := 2 * x + 2 * x
+-- m
+def g (a b c : Nat) : Nat := quadruple a
+#### timesTwelve | Intro.lean:2243
+def triple (x : Nat) : Nat := 3 * x
+def quadruple (x : Nat) : Nat := 2 * x + 2 * x
+def timesTwelve (x : Nat) :=
+  quadruple (triple x)
+-- m
+def g (a b c : Nat) : Nat := timesTwelve a
+#### times3 | MonadTransformers/Conveniences.lean:45
+def times3 (n : Nat) : Nat := n * 3
+-- m
+def g (a b c : Nat) : Nat := times3 a
+#### NonTail.factorial | ProgramsProofs/TCO.lean:171
+def NonTail.factorial : Nat → Nat
+  | 0 => 1
+  | n + 1 => factorial n * (n + 1)
+-- m
+def g (a b c : Nat) : Nat := NonTail.factorial (a % 21)
+#### Tail.factHelper | ProgramsProofs/TCO.lean:176
+def Tail.factHelper (soFar : Nat) : Nat → Nat
+  | 0 => soFar
+  | n + 1 => factHelper (soFar * (n + 1)) n
+-- m
+def g (a b c : Nat) : Nat := Tail.factHelper 1 (a % 21)
+#### Nat.plusL | DependentTypes/Pitfalls.lean:8
+def Nat.plusL : Nat → Nat → Nat
+  | 0, k => k
+  | n + 1, k => plusL n k + 1
+-- m
+def g (a b c : Nat) : Nat := Nat.plusL a b
+#### Nat.plusR | DependentTypes/Pitfalls.lean:15
+def Nat.plusR : Nat → Nat → Nat
+  | n, 0 => n
+  | n, k + 1 => plusR n k + 1
+-- m
+def g (a b c : Nat) : Nat := Nat.plusR a b
+#### nat_succ | probe match_nat_succ, as a function of its own
+def f (n : Nat) : Nat :=
+  match n with
+  | 0 => 7
+  | k + 1 => k
+-- m
+def g (a b c : Nat) : Nat := f a

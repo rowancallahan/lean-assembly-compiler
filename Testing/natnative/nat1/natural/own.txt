@@ -1,0 +1,194 @@
+#### gcd | Euclid
+def gcd (a b : Nat) : Nat :=
+  if b = 0 then a else gcd b (a % b)
+termination_by b
+decreasing_by exact Nat.mod_lt a (Nat.pos_of_ne_zero ‹_›)
+-- m
+def g (a b c : Nat) : Nat := gcd a b
+#### gcdFuel | Euclid with fuel
+def gcdLoop : Nat → Nat → Nat → Nat
+  | 0, a, _ => a
+  | fuel + 1, a, b => if b == 0 then a else gcdLoop fuel b (a % b)
+def gcd (a b : Nat) : Nat := gcdLoop (b + 1) a b
+-- m
+def g (a b c : Nat) : Nat := gcd a b
+#### lcm | with the loop above
+def gcdLoop : Nat → Nat → Nat → Nat
+  | 0, a, _ => a
+  | fuel + 1, a, b => if b = 0 then a else gcdLoop fuel b (a % b)
+def lcm (a b : Nat) : Nat := a / gcdLoop (b + 1) a b * b
+-- m
+def g (a b c : Nat) : Nat := lcm (a + 1) b
+#### pow | powers
+def pow (b : Nat) : Nat → Nat
+  | 0 => 1
+  | n + 1 => pow b n * b
+-- m
+def g (a b c : Nat) : Nat := pow (a % 16) (b % 12)
+#### powFast | repeated squaring
+def powLoop : Nat → Nat → Nat → Nat → Nat
+  | 0, _, _, acc => acc
+  | fuel + 1, b, e, acc =>
+    if e == 0 then acc
+    else if e % 2 == 1 then powLoop fuel (b * b % 1000007) (e / 2) (acc * b % 1000007)
+    else powLoop fuel (b * b % 1000007) (e / 2) acc
+def powMod (b e : Nat) : Nat := powLoop (e + 1) b e 1
+-- m
+def g (a b c : Nat) : Nat := powMod a b
+#### sumTo | sum of 1..n
+def sumTo : Nat → Nat
+  | 0 => 0
+  | n + 1 => (n + 1) + sumTo n
+-- m
+def g (a b c : Nat) : Nat := sumTo a
+#### sumToAcc | with an accumulator
+def go : Nat → Nat → Nat
+  | 0, acc => acc
+  | n + 1, acc => go n (acc + n + 1)
+def sumTo (n : Nat) : Nat := go n 0
+-- m
+def g (a b c : Nat) : Nat := sumTo a
+#### gauss | closed form
+def gauss (n : Nat) : Nat := n * (n + 1) / 2
+-- m
+def g (a b c : Nat) : Nat := gauss a
+#### fib | naive
+def fib : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | n + 2 => fib n + fib (n + 1)
+-- m
+def g (a b c : Nat) : Nat := fib (a % 15)
+#### fibIter | two accumulators
+def fibLoop : Nat → Nat → Nat → Nat
+  | 0, a, _ => a
+  | n + 1, a, b => fibLoop n b (a + b)
+def fib (n : Nat) : Nat := fibLoop n 0 1
+-- m
+def g (a b c : Nat) : Nat := fib (a % 90)
+#### digitSum | digits
+def digitSum : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n =>
+    if n < 10 then n
+    else n % 10 + digitSum fuel (n / 10)
+-- m
+def g (a b c : Nat) : Nat := digitSum 20 (a * b * c)
+#### numDigits | digits, counting up
+def numDigits (n : Nat) : Nat :=
+  let rec go (fuel n acc : Nat) : Nat :=
+    match fuel with
+    | 0 => acc
+    | f + 1 => if n < 10 then acc + 1 else go f (n / 10) (acc + 1)
+  go n n 0
+-- m
+def g (a b c : Nat) : Nat := numDigits (a * b + c)
+#### reverseDigits | digits
+def revLoop : Nat → Nat → Nat → Nat
+  | 0, _, acc => acc
+  | f + 1, n, acc =>
+    if n = 0 then acc else revLoop f (n / 10) (acc * 10 + n % 10)
+def reverseDigits (n : Nat) : Nat := revLoop 20 n 0
+-- m
+def g (a b c : Nat) : Nat := reverseDigits (a * b + c)
+#### isPrime | trial division
+def noDivisor : Nat → Nat → Nat → Nat
+  | 0, _, _ => 1
+  | f + 1, d, n =>
+    if d * d > n then 1
+    else if n % d == 0 then 0
+    else noDivisor f (d + 1) n
+def isPrime (n : Nat) : Nat := if n < 2 then 0 else noDivisor n 2 n
+-- m
+def g (a b c : Nat) : Nat := isPrime (a * 4 + b)
+#### countPrimes | primes, Bool
+def noDivisor : Nat → Nat → Nat → Bool
+  | 0, _, _ => true
+  | f + 1, d, n => n % d != 0 && noDivisor f (d + 1) n
+def isPrime (n : Nat) : Bool := n ≥ 2 && noDivisor (n - 2) 2 n
+def countPrimes : Nat → Nat
+  | 0 => 0
+  | n + 1 => if isPrime (n + 1) then countPrimes n + 1 else countPrimes n
+-- m
+def g (a b c : Nat) : Nat := countPrimes (a % 40)
+#### collatz | steps
+def collatz : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n =>
+    if n ≤ 1 then 0
+    else if n % 2 = 0 then collatz fuel (n / 2) + 1
+    else collatz fuel (3 * n + 1) + 1
+-- m
+def g (a b c : Nat) : Nat := collatz 200 a
+#### isqrt | integer square root by search
+def isqrtGo (n : Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => if (k + 1) * (k + 1) <= n then k + 1 else isqrtGo n k
+def isqrt (n : Nat) : Nat := isqrtGo n n
+-- m
+def g (a b c : Nat) : Nat := isqrt a
+#### choose | binomial by the product
+def choose (n : Nat) : Nat → Nat
+  | 0 => 1
+  | k + 1 => choose n k * (n - k) / (k + 1)
+-- m
+def g (a b c : Nat) : Nat := choose (a % 30) (b % 30)
+#### ackermann | nested recursion
+def ack : Nat → Nat → Nat
+  | 0, n => n + 1
+  | m + 1, 0 => ack m 1
+  | m + 1, n + 1 => ack m (ack (m + 1) n)
+-- m
+def g (a b c : Nat) : Nat := ack (a % 3) (b % 5)
+#### clamp | small helpers
+def clamp (lo hi x : Nat) : Nat :=
+  if x < lo then lo else if x > hi then hi else x
+-- m
+def g (a b c : Nat) : Nat := clamp 10 (b + 10) a
+#### dist | difference
+def dist (a b : Nat) : Nat := if a ≤ b then b - a else a - b
+-- m
+def g (a b c : Nat) : Nat := dist a b
+#### avg | mean of three, rounded
+def avg3 (a b c : Nat) : Nat :=
+  let total := a + b + c
+  (total + 1) / 3
+-- m
+def g (a b c : Nat) : Nat := avg3 a b c
+#### leapYear | nested conditions
+def daysInYear (y : Nat) : Nat :=
+  if y % 400 == 0 then 366
+  else if y % 100 == 0 then 365
+  else if y % 4 == 0 then 366
+  else 365
+-- m
+def g (a b c : Nat) : Nat := daysInYear (1900 + a)
+#### toSeconds | constants and a tuple
+def secondsPerDay : Nat := 24 * 60 * 60
+def split (s : Nat) : Nat × Nat := (s / secondsPerDay, s % secondsPerDay)
+def addTime (d s extra : Nat) : Nat :=
+  let (dd, ss) := split (s + extra)
+  (d + dd) * secondsPerDay + ss
+-- m
+def g (a b c : Nat) : Nat := addTime a (b * 1000) (c * 1000)
+#### popcountNat | bits by division
+def bits : Nat → Nat → Nat
+  | 0, _ => 0
+  | f + 1, n => n % 2 + bits f (n / 2)
+-- m
+def g (a b c : Nat) : Nat := bits 64 (a * b * c)
+#### triangleRow | nested loops
+def inner (n : Nat) : Nat → Nat → Nat
+  | 0, acc => acc
+  | j + 1, acc => inner n j (acc + n * j)
+def outer : Nat → Nat → Nat
+  | 0, acc => acc
+  | i + 1, acc => outer i (inner i i acc)
+-- m
+def g (a b c : Nat) : Nat := outer (a % 30) 0
+#### mean of bytes | Nat over the input
+def total : Nat → List UInt8 → UInt64 → Nat → Nat
+  | 0, _, _, acc => acc
+  | n + 1, x, i, acc => total n x (i + 1) (acc + (rd x i).toNat)
+-- m
+def g (a b c : Nat) : Nat := a
