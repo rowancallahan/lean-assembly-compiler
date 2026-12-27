@@ -184,3 +184,18 @@ The rules (TypSpec.lean) did not change. Checked for the new code: same result a
 49 lines for the step, about 180 for the relations and shared lemmas, no `sorry`, checked in 2 s. Because `u` only grows, every relation survives a step by one short lemma each.
 From this I estimate 2,000 to 2,700 lines for the stage (guess: about 25 steps at 30 to 50 lines, 600 for the declarations, 300 for the templates, the rest shared). I have not written the
 same step for the old shape, so there is no measured comparison.
+
+**For a later version: `let q := V` without a type.** Observed on Lean 4.35.0-rc3 with hand-made programs, not derived from Lean's source.
+
+* Lean knows the type of `q` too late when `V` is `{ p with … }` (also in parentheses), `let …; { p with … }`, a `match` whose arms are structures, or `{ p with x := (let …) }`.
+* It knows it in time for `P.mk …`, a call, a variable, `if … then { p with … } else p`, `(let z := a; P.mk z z)`, `(let z := a; p)`.
+* A late type fails only in these uses of a field: `match 64 + q.y with`, `q.y >>> 1` (left of a shift), and `q.y < 5` inside a `match` arm.
+  Fine: `64 + q.y`, `q.y + 64`, `if q.y < 3`, `if 3 < q.y`, `match q.y with`, a later `let`.
+* So a later version could mark `q` as late and refuse only those three uses. With `let q : P := …` every combination tried was accepted.
+
+**Standing test (2026-12-27): `Testing/nano/structnative/prove.py`.** It sends the lowered text of every accepted program to `oracle.py` (`keep_round1_trialexport` @ 0fc6cda0), which has
+Lean's kernel prove that the text computes Lean's own `m`. For the rewritten code: 1,260 random programs, 361 accepted, 360 proved, 0 different, 0 wrong accepts, plus the 5 accepted named cases.
+One was refused by the tool: it could not show that Lean's `match v1.p.x with | 3 => …` (an `if` with a cast) equals nano's `if`; no difference on 48 inputs.
+The lowered text is read by nano's specification here, not by its machine code.
+
+**The proof waits.** The number rule in NumSpec is being replaced by a simpler, stricter one (`keep_round1_numfix`). It may make `$u` unnecessary where a type is written, which would change TypSpec.
