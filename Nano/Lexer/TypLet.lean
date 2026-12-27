@@ -205,8 +205,8 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                         have a2 : slice t x.toNat (x + 1).toNat = [15] := by simp only [slice, x3, show (x + 1).toNat - x.toNat = 1 by omega]; rfl
                         have a3 : slice t y.toNat (y + 2).toNat = [7, 9] := by simp only [slice, z3, v3, show (y + 2).toNat - y.toNat = 2 by omega]; rfl
                         rw [a1, a2, a3]; simp
-                      · exact goes_push hu H (k := .letp _ _) ⟨rfl, ⟨m, _, rfl, by simpa [UInt64.add_assoc] using hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩,
-                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩⟩ (by simp) (.inr (.inl ⟨rfl, rfl⟩)) (by simp [isArg]) true _
+                      · exact goes_push hu H (k := .letp _ _) ⟨rfl, ⟨⟨m, _, rfl, by simpa [UInt64.add_assoc] using hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).1⟩,
+                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).1⟩ (by simp) (.inr (.inl ⟨rfl, rfl⟩)) (by simp [isArg]) true _
                     · simp only [Bool.not_eq_true] at oy
                       simp only [oy, Bool.false_eq_true, ite_false, show ((0 : UInt64) == 1) = false from rfl, Bool.not_false, ite_true]
                       exact t209_rej _ _ _ _ _ _ _ _
@@ -245,6 +245,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         simp only [hn, Option.bind_some, okv (by omega) hm]
         by_cases ox : okVar ss (14 :: m) = true
         · simp only [ox, ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false, h14, Bool.not_true, Bool.false_eq_true]
+          have Cx : codeOf ss (14 :: m) = none := by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).1
           have Nx : Nm t (i + 2) (14 :: m) := ⟨m, _, rfl, hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩
           generalize ex : t0 t (i + 1) = x at *
           have em : ∀ o : W, bpush (t6 16777216 t i x o) 9 = o ++ ([2] ++ 14 :: m ++ [9]) := fun o => by
@@ -256,7 +257,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · obtain ⟨x1, x2, x3⟩ := word_at k9 (by decide) L
             rw [x3]
             simp only [k9, show ¬ ((9 : UInt64) = 8) by decide, ite_false, show ¬ ((0 : UInt64) = 10) by decide, ite_true]
-            exact .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) true _, by omega, by omega, rfl⟩
+            exact .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) true _, by omega, by omega, rfl⟩
           by_cases k8 : bget t x = 8
           · obtain ⟨x1, x2, x3⟩ := word_at k8 (by decide) L
             rw [x3]
@@ -296,7 +297,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                 · obtain ⟨z1, z2, z3⟩ := word_at y9 (by decide) L
                   rw [T4, z3]
                   simp only [y9, ite_true]
-                  exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx⟩ (by simp) (.inr T1) (by simp [isArg]) true _, by omega, by omega, rfl⟩
+                  exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inr T1) (by simp [isArg]) true _, by omega, by omega, rfl⟩
                 · rw [T4]; split
                   · rename_i r4 e; exact absurd e (word_no y9)
                   · simp only [y9, ite_false]; exact t209_rej _ _ _ _ _ _ _ _

@@ -109,8 +109,8 @@ def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : 
 /-- what the row of the part `k` says -/
 def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UInt64 → UInt64 → UInt64 → Prop
   | .body, g, _, _, _ => g = 1
-  | .letv x, g, a, _, _ => g = 2 ∧ Nm t a x
-  | .letp x y, g, a, b, _ => g = 3 ∧ Nm t a x ∧ Nm t b y
+  | .letv x, g, a, _, _ => g = 2 ∧ Nm t a x ∧ codeOf ss x = none
+  | .letp x y, g, a, b, _ => g = 3 ∧ (Nm t a x ∧ codeOf ss x = none) ∧ Nm t b y ∧ codeOf ss y = none
   | .cond, g, _, _, _ => g = 4
   | .thn, g, _, _, _ => g = 5
   | .els c, g, a, _, _ => g = 6 ∧ TyR P c a

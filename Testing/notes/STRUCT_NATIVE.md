@@ -218,7 +218,11 @@ So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
 | `TypNam.lean` | `t220_ok`: a name where an operand must come |
 | `TypPar.lean` | `t217_ok`: `(`, `⟨`, `{`, `{ p with` |
 | `TypLet.lean` | `t231_ok`, `t232_ok`: types; `t215_ok`: `let` |
+| `TypStep.lean` | `t222_ok`: the number in `$u` (the only lemma that knows it); `t224_ok`: every step where an operand must come |
+| `TypWf.lean` | an invariant of the rules: no argument list directly in another one, a condition expects a plain type |
+| `TypOper.lean` | `t226`, `t228_ok`: every step after an operand |
+| `TypLoop.lean` | `t230_ok`: **the loop is `expr`, or it rejects** |
 
-Still to do: numbers and primitives (`t222`, `t224`), the step after an operand (`t226`, `t228`), the loop `t230`, the declarations (`t234` to `t253`), the templates of a new structure, the stage.
+Still to do: the declarations (`t234` to `t253`), the templates of a new structure, the stage.
 `StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
 One assumption: every word of the text is a byte, and the first is 0 (`Txt`). The 0 is written by the stage itself; the bytes must be shown from the lexer's output through the stages between, or checked in the stage. It must not reach a top-level theorem.
