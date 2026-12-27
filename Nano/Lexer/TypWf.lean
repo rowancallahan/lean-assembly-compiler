@@ -49,12 +49,17 @@ theorem fin_wf {s : St} (h : Wf s) {c : Nat} {w : W} {r : W} {w' : W} {s' : St} 
   obtain ⟨a, b, h1, -, rfl, -⟩ := H
   exact done_wf h h1
 
+/-- (`split` works on the whole term and exceeds its step bound in `opnd`) -/
+theorem ite_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α} (h : (if p then a else b) = some c) : (p ∧ a = some c) ∨ (¬ p ∧ b = some c) := by
+  by_cases hp : p
+  · rw [ite_eq_left hp] at h; exact .inl ⟨hp, h⟩
+  · rw [ite_eq_right hp] at h; exact .inr ⟨hp, h⟩
 theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ []) {s : St} (h : Wf s) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Wf s' := by
   have e1 : ∀ {α : Type} {p : W × α × W} {w r : W} {s' : α}, some p = some (w, s', r) → p.2.1 = s' := fun h => by injection h with h; rw [h]
   unfold opnd at H
-  simp only [Option.bind_eq_some_iff, Prod.exists] at H
-  obtain ⟨a, r0, -, H⟩ := H
-  split at H
+  obtain ⟨⟨a, r0⟩, -, H⟩ := Option.bind_eq_some_iff.1 H
+  simp only at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · cases H
     · rename_i hi
@@ -85,7 +90,7 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
           · split at H <;> exact L H
           · cases H
         · cases H
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · cases H
     · rename_i hi
@@ -99,11 +104,11 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
           · injection H with _ H; injection H with H _; subst H; exact h
           · injection H with _ H; injection H with H _; subst H; exact push_wf h (by simp) hi
       · cases H
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · cases H
     · rename_i hi; cases e1 H; exact push_wf h (fun _ => rfl) (by rw [argOk, ← inArgs_top]; simpa using hi)
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · split at H
       · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
@@ -123,13 +128,13 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
           obtain ⟨_, -, _, _, _, -, H⟩ := H; injection H with _ H; injection H with H _; subst H; exact push_wf h (by simp) trivial
       · cases e1 H; exact push_wf h (by simp) trivial
     · cases H
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · exact fin_wf h H
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · exact fin_wf h H
     · cases H
-  split at H
+  rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · exact fin_wf h H
     · split at H

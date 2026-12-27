@@ -191,6 +191,20 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
       · have := oldp _ _ a2; rw [b2, sw] at this; omega
       · have := oldp _ _ b2; rw [a2, sw] at this; omega
       · omega
+    · intro k p s hp' hk
+      rcases Nat.lt_or_ge k P.length with hk' | hk'
+      · rw [List.getElem?_append_left hk'] at hp'; rw [List.getElem?_append_left (by rw [← Wd.len]; exact hk')] at hk
+        exact Wd'.en k p s hp' hk
+      · rw [List.getElem?_append_right hk'] at hp'; rw [List.getElem?_append_right (by rw [← Wd.len]; exact hk')] at hk
+        have k0 : k - P.length = 0 := by
+          rcases Nat.lt_or_ge 0 (k - P.length) with h' | h'
+          · rw [List.getElem?_eq_none (by simp; omega)] at hp'; cases hp'
+          · omega
+        rw [k0] at hp'; rw [← Wd.len, k0] at hk; simp at hp' hk; subst hp' hk
+        refine .inl ⟨rfl, by rw [m4]; exact fl0, bsize u, ?_, fun e => by rw [e] at su; simp at su; omega⟩
+        have := A
+        rw [← hrow] at this ⊢
+        exact At.left (b := [bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) (At.right (a := [h, x, 2, bsize (u ++ w), a, bsize u]) this)
     all_goals
       intro k s hk
       have lt : ss[k]? = some s ∨ s = mkS ss n fs := by
@@ -201,9 +215,6 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
           · rw [List.getElem?_eq_none (by simp; omega)] at hk; cases hk
           · have : k - ss.length = 0 := by omega
             rw [this] at hk; simp at hk; exact .inr hk.symm
-    · rcases lt with h | rfl
-      · exact Wd.ne _ _ h
-      · rw [m4]; exact fl0
     · rcases lt with h | rfl
       · exact Wd.dot _ _ h
       · obtain ⟨m, r, rfl, -, po⟩ := N; simp only [mkS, List.tail_cons, po, List.length_singleton]

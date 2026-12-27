@@ -44,15 +44,15 @@ theorem t230_bad {B : Nat} (n : Nat) (u o : Buf) (h : ∃ v, u = v ++ [0]) (h10 
     rw [t230_eq, bad_last h10 hu]; exact bad_push hB
 
 /-! ### the rules -/
-theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k = 0 ∨ k = 18 ∨ k = 1 ∨ k = STR) : oper ss s k r = none := by
-  have op : isOp k = false := by rcases hk with rfl | rfl | rfl | rfl <;> rfl
+theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k = 0 ∨ k = 18 ∨ k = 1 ∨ k = STR ∨ k = IND) : oper ss s k r = none := by
+  have op : isOp k = false := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> rfl
   simp only [oper, op, Bool.false_eq_true, ite_false, close_id h, Option.bind_some]
-  have n : k ≠ 13 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB := by rcases hk with rfl | rfl | rfl | rfl <;> decide
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9⟩ := n
+  have n : k ≠ 13 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB ∧ k ≠ ARN := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10⟩ := n
   obtain ⟨env, stk, e, c, l⟩ := s
   rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
   · rfl
-  · cases k <;> simp only [n1, n2, n3, n4, n5, n6, n7, n8, n9, or_self, false_and, ite_false]
+  · cases k <;> simp only [n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, ne_eq, not_false_eq_true, true_or, ite_true, or_self, false_and, ite_false]
     · rename_i c i; cases row ss c with
       | none => rfl
       | some t' => simp only [Option.bind_some]; repeat' split
@@ -97,10 +97,7 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
-  have w10 : w = 10 ↔ want s = 1 := by
-    rcases hw with ⟨e, e'⟩ | h
-    · rw [e, e']; decide
-    · exact h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
+  have w10 := word_okE (by omega) Wd hw
   simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7, t257_ok r7 w10]
   have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap ss s.l (want s) (t.drop i.toNat) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
@@ -142,10 +139,16 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
     have small : u.length ≤ 16777226 := by
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
-    have hne : ∀ c s, row ss c = some s → s.flds ≠ [] := fun c s h => by
-      unfold row at h; split at h
-      · cases h
-      · exact Wd.ne _ _ h
+    have hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ [] := fun c s h hE => by
+      have hc : 2 ≤ c := by
+        rcases Nat.lt_or_ge c 2 with h' | h'
+        · simp [row, h'] at h
+        · exact h'
+      have h' : ss[c - 2]? = some s := by simpa [row, show ¬ c < 2 by omega] using h
+      have lt : c - 2 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1
+      rcases Wd.en _ _ _ (List.getElem?_eq_getElem lt) h' with ⟨_, h1, _⟩ | ⟨h1, _⟩
+      · exact h1
+      · simp [isE, h, h1] at hE
     -- the rest of the loop after a step
     have rest : ∀ {p : Buf × Buf} {res : Option (W × St × W)} {f' : Nat}, t.length - i.toNat < f' + 1 → StepOk t ss P ds u o i res p → (∀ w s' r, res = some (w, s', r) → Wf s') →
         LoopOk t ss ds u o i (res.bind fun (w, s', r) => (expr ss ds f' s' r).map fun (o, r') => (w ++ o, r')) (t230 n t p.1 p.2) := by
@@ -177,7 +180,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         simp only [expr, c0, ite_true]
       rw [ES, EX]
       by_cases hend : bget t i = 6 → i.toNat + 1 < t.length
-      · exact rest hf (t224_ok ht hu' Wd H hend hi o) (fun w s' r h => opnd_wf hne hw h)
+      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hw h)
       · -- the text ends after `(`
         have q6 : bget t i = 6 := by
           rcases Classical.em (bget t i = 6) with h | h
@@ -230,7 +233,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         | false => rfl
         | true =>
           simp only [ends, Bool.or_eq_true, beq_iff_eq] at h
-          rcases h with (h | h) | h <;> rw [h] at op <;> exact absurd op (by decide)
+          rcases h with ((h | h) | h) | h <;> rw [h] at op <;> exact absurd op (by decide)
       have x2 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
       have EX : expr ss ds (f + 1) s (t.drop i.toNat) = (oper ss s (bget t i) (t.drop (i + 1).toNat)).bind fun (w, s', r) => (expr ss ds f s' r).map fun (o, r') => (w ++ o, r') := by
         rw [D]; simp only [expr, c0, ite_false, en, Bool.false_eq_true]
@@ -272,7 +275,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           | true =>
             rw [stop en]
             rw [D] at en; simp only [ends, Bool.or_eq_true, beq_iff_eq] at en
-            rw [oper_end ne (by rcases en with (h | h) | h <;> simp [h])]; rfl
+            rw [oper_end ne (by rcases en with ((h | h) | h) | h <;> simp [h])]; rfl
           | false => rw [D] at en ⊢; simp only [expr, c0, ite_false, en, Bool.false_eq_true]
       rw [ES, EX]
       exact rest hf (t228_ok ht hu (by omega) Wd H hw c0 T op ne o) (fun w s' r h => oper_wf hw h)
@@ -294,14 +297,16 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           rcases D with ⟨D, -⟩ | ⟨hl, D⟩
           · have : ¬ i.toNat < t.length := by rw [List.drop_eq_nil_iff] at D; omega
             simp only [this, ite_false, D]; rfl
-          · rw [D]; simp only [hl, ite_true, ends, beq_iff_eq, Bool.or_eq_true, STR]
+          · rw [D]; simp only [hl, ite_true, ends, beq_iff_eq, Bool.or_eq_true, STR, IND]
             by_cases a : bget t i = 18
             · simp [a]
             by_cases b : bget t i = 1
             · simp [b]
             by_cases c : bget t i = 105
             · simp [c]
-            · simp [a, b, c]
+            by_cases d : bget t i = 107
+            · simp [d]
+            · simp [a, b, c, d]
         rw [E9]
         by_cases en : ends (t.drop i.toNat) = true
         · simp only [en, ite_true]

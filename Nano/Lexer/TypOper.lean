@@ -372,9 +372,16 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
   | els c => rw [es] at hne; cases hne
   | args ps res mk =>
     have := hw.2 hc0; rw [es] at this; cases this
-  | letv x =>
-    obtain ⟨rfl, Nx, Cx⟩ := KK
-    simp only [ite_true]
+  | letv x mm =>
+    obtain ⟨rfl, Nx, Cx, mm2, rfl⟩ := KK
+    have b1 : UInt64.ofNat mm = 1 ↔ mm = 1 := by rw [← UInt64.toNat_inj]; simp; omega
+    have b2 : UInt64.ofNat mm = 2 ↔ mm = 2 := by rw [← UInt64.toNat_inj]; simp; omega
+    simp only [ite_true, b1, b2, t271_ok (by omega) Wd (.inr hc)]
+    by_cases hE : mm = 2 ∧ isE ss s.c = true
+    · simp only [hE, ite_true, and_self, not_true_eq_false, and_false, ite_false, ite_self, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
+    have k0 : (if (if mm = 2 then if isE ss s.c = true then (1 : UInt64) else 0 else 0) = 1 then (0 : UInt64) else i + 1) = i + 1 := by
+      by_cases h1 : mm = 2 <;> by_cases h2 : isE ss s.c = true <;> simp [h1, h2] <;> exact absurd ⟨h1, h2⟩ hE
+    simp only [k0, hE, not_false_eq_true, and_true]
     by_cases q : bget t i = 13
     · obtain ⟨_, _, _, _, _, a0, a1, a2', a3, R1, -, -, -, -, R2, -, -, R3, R4⟩ := hc.trow Wd
       have w8 := R1.rd (by omega) 8 (by simp); have w9 := R1.rd (by omega) 9 (by simp)
@@ -383,10 +390,42 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       have al := R2.lt
       simp only [q, ite_true, w8, w9]
       rw [t208_eq L (by omega) ⟨m, _, rfl, im⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← splitW_eq]
-      refine .inr ⟨by simp [bpush], i + 1, ?_, (j1 (N q (by decide))).1, (j1 (N q (by decide))).2, rfl⟩
+      refine .inr ⟨by by_cases m1 : mm = 1 <;> simp [bpush, m1], i + 1, ?_, (j1 (N q (by decide))).1, (j1 (N q (by decide))).2, rfl⟩
       rw [hz]
       exact let_ok hu H' WW.2.1 rfl Wd (env := [(_, s.c)]) (t205_eq _ _ _ _ _) (by simp) (by rw [t205_eq]; exact scope_cons hu' h4 S' Nx Cx hc) (by simp; omega) _
     · simp only [q, ite_false, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
+  | arm c seen ty =>
+    obtain ⟨rfl, Ta, hE, M, hp⟩ := KK
+    have x4 : ¬ ((if bget t i = 33 then (12 : UInt64) else if bget t i = 34 then 11 else 0) = 4) := by split <;> (try split) <;> decide
+    simp only [show ¬ ((12 : UInt64) = 2) by decide, show ¬ ((12 : UInt64) = 3) by decide, show (12 : UInt64) - 1 = 11 by decide, x4, ite_false, show ¬ (12 : UInt64) < 8 by decide, ite_true]
+    have C : p = 0 ∨ p = cu ↔ ¬ (ty ≠ 0 ∧ ty ≠ s.c) := by
+      rw [hp.zero Wd]
+      by_cases t0 : ty = 0
+      · simp [t0]
+      · have := (hp.get t0).eq_iff Wd hc; simp [t0, this]
+    by_cases q : bget t i = 110
+    rotate_left
+    · simp only [q, ite_false, ite_true, show ARN = 110 from rfl, ne_eq, not_false_eq_true, true_or]; exact rej0 _
+    by_cases hty : ty ≠ 0 ∧ ty ≠ s.c
+    · have : ¬ (p = 0 ∨ p = cu) := fun h => (C.1 h) hty
+      rw [not_or] at this
+      simp only [q, this.1, this.2, hty, ite_false, ite_true, or_true, ne_eq, not_false_eq_true, and_self]; exact rej0 _
+    obtain ⟨x1, x2, x3⟩ := word_at q (by decide) L
+    simp only [q, ite_true, ite_false, show ARN = 110 from rfl, ne_eq, not_true_eq_false, false_or]
+    rw [ite_eq_right (show ¬ (¬ ty = 0 ∧ ¬ ty = s.c) from hty)]
+    rcases C.2 hty with z | z <;> simp only [z, ite_true, ite_self, show ¬ ((1 : UInt64) = 0) by decide, ite_false]
+    all_goals
+      simp only [head_drop (t := t) (i := i + 1) (k := 34) (by decide)]
+      by_cases k34 : bget t (i + 1) = 34
+      · obtain ⟨y1, y2, y3⟩ := word_at k34 (by decide) L
+        rw [y3]; simp only [k34, ite_true, List.tail_cons]
+        rw [s6]
+        exact .inr ⟨rfl, i + 1 + 1, goes_push hu' H' (k := .els _) ⟨rfl, hc⟩ (by simp) he' (by simp [isArg]) _ _, by omega, by omega, rfl⟩
+      · simp only [k34, ite_false]
+        have T := t278_ok ht hu' Wd H' WW.2.1 Ta hE M (ty := s.c) (.inr hc) (fun h => absurd h hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
+          (f := (t.drop (i + 1).toNat).length + 1) (by simp) o
+        simp only [hc0, ite_false] at T
+        exact T
   | letp x y =>
     obtain ⟨rfl, ⟨Nx, Cx⟩, Ny, Cy⟩ := KK
     simp only [show ¬ ((3 : UInt64) = 2) by decide, ite_false, ite_true]
