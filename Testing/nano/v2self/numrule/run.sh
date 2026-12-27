@@ -3,6 +3,8 @@
 # 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt.
 # 2. Self-tests: the rule with a planted mistake must give wrong accepts: `event` (rule 5: a block may stand anywhere) in the dense mode,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
+# 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
+#    strict (`strict`) must be reported.
 # Needs the repo's modules only, no dependencies.  Exit 1 on any finding.
 set -euo pipefail
 O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; N=${3:-3000}
@@ -55,4 +57,9 @@ selftest() { # selftest NAME MODE
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
 plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
+mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
+run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
+plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'
+if python3 "$H/accept.py" "$O/acc" "$O/strict/$C" "$O/d3" > "$O/p_strict.out" 2>&1; then echo "FAIL: accept.py does not report a rule that is too strict"; F=1; else echo "== planted mistake \`strict\`: $(head -1 "$O/p_strict.out")"; fi
+grep -q "only the compiler accepts [1-9]" "$O/p_strict.out" || { echo "FAIL: accept.py stopped for another reason"; tail -5 "$O/p_strict.out"; F=1; }
 [ "$F" = 0 ] && echo "numrule: OK" || { echo "numrule: FAILED"; exit 1; }

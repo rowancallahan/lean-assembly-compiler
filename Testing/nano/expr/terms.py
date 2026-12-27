@@ -73,9 +73,9 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
 
 # programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
 GEN = ("C", "E", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
-if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each
+if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
     for s, n, t in P:
-        if s not in GEN: f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
+        if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
     sys.exit(0)
 sys.path.insert(0, f"{V}/numrule"); import refused as RF
 REF = RF.load(); Q = []; here = set()

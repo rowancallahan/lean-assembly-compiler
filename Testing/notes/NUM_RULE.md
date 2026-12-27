@@ -18,9 +18,9 @@ The rule about the type of `[]` (`nilOk`) stays.
 
 | | old | new |
 |---|--:|--:|
-| the rule (trusted), lines | 445 | 158 with comments |
-| its code | 1,130 | @CODE@ |
-| its proof | 8,910 | @PROOF@ |
+| the rule (trusted), lines | 445 | 156, comments included |
+| its code | 1,130 | 264 |
+| its proof | 8,910 | 1,739 + 209 (`SlotsP`) |
 | the Expr emitter `Emit.lean` | 704 | 562 |
 | compiler B2, bytes | 804,504 | 697,244 (-13 %) |
 | self_X, bytes | 889,984 | 782,724 (-12 %) |
@@ -40,32 +40,30 @@ One list per def is enough because every variable has its own slots: proved, `Pa
 7. A block's type may stay open in Lean after nano has read it. Rule 5 leaves no such block.
 8. Weak points: point 4 describes Lean's elaborator from its behaviour, not from a proof, and it must be checked again for each Lean version. The desugar stage changes the tree before the rule sees it.
 
-## Tests against Lean
+## Tests against Lean, on the wired compiler
 
-| test | programs | accepted today | new rule | wrong accepts, new rule | wrong values |
-|---|--:|--:|--:|--:|--:|
-| dense mode, 2 seeds, with mutants | 14,000 | 5,059 | 3,771 | 0 | 0 |
-| dense mode with mostly plain numbers, 2 seeds | 11,000 | 2,935 | 2,282 | 0 | 0 |
-| `MODE=order`, aimed at rule 2, 2 seeds | 13,000 | 3,886 | 3,700 | 0 | 0 |
-| the 10 probes of `base_gaps.txt` (7 causes) | 10 | 10 | 0 | 0 | |
-| hand-made attacks (`attacks.txt`) | 152 | 93 | 82 | 0 | 0 |
-| `strictgaps` probes | 611 | 235 | 80 | 0 | |
+Step `numrule` of `main_checks.sh` (`Testing/nano/v2self/numrule/run.sh`) and more seeds. 0 wrong accepts and 0 wrong values in all of them.
 
-Where both rules accept, nano's terms are identical, in every test.
+| test | programs | accepted |
+|---|--:|--:|
+@TAB@
 
-**Can the tests find a mistake?** Three controls, because my first version passed 7,000 programs and was still wrong:
-* Today's rule: 20 wrong accepts in 3,000 dense programs.
-* Rule 5 removed: 39 wrong accepts in 1,500 dense programs.
-* The left-to-right condition removed: **0 in 1,500 dense programs**, so the dense mode hardly tests rule 2. I wrote `MODE=order` for it: 44 in 800.
+The rule's code gives the same verdict and the same list of `Nat` variables as the rule, in every program above.
 
-**Oracle** (`oracle.py` on `keep_round1_trialexport`), on 866 programs the new rule accepts: for 696, Lean's kernel accepts a proof that nano's program computes Lean's function on every input. The other 170 were not tested,
-because that branch has an older nano that rejects them, almost all for syntax it does not know. No difference, no wrong accept.
+**A test must be able to find a mistake.** My first version passed 7,000 programs and was still wrong. So the step plants two mistakes and fails if they are not found:
+* rule 5 removed: 33 wrong accepts in 1,000 dense programs
+* rule 2 without its left-to-right condition: 67 in 1,000 `order` programs. The dense mode finds 0 in 1,500, which is why the `order` mode exists.
 
-**`terms` step (fast)** with the new rule: 1,594 programs, 5,831 defs, 0 different terms, 0 programs that Lean rejects; self-test passes. **But the step fails (exit 1):** in four sets fewer programs are accepted than its floor,
-90 % of the old count: `fuzz-nanogen` 50 (floor 60), `lit_probe` 237 (280), `layout_probe` 37 (43), `fuzz-feat` 73 (81). That is the rule being stricter. The floors must be lowered in step 2.
+The old rule gives 20 wrong accepts in 3,000 dense programs.
 
-**Two mistakes on the way.** The first version accepted blocks that contain only numbers. The second seed of 7,000 found `let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2`: all numbers are
-`Nat`, and Lean rejects it. **Today's compiler rule accepts this too: an eighth cause, not in `base_gaps.txt`.** It also refuted a sentence in NAT_NATIVE.md, now corrected there.
+**`terms` step:** @TERMS@
+
+**Oracle** (TRIAL-EXPORT's, proves values instead of comparing outputs): @ORACLE@
+
+**Reviews by other sessions:** STRICT-GAPS: 955 probes and 236 attacks, 0 wrong. FE-UNARY (`-a`, `~~~a`, `UInt64.op`, `max`, `min`): about 2,000 texts, 0 wrong.
+
+**A mistake on the way.** The first version accepted blocks that contain only numbers: `let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2`. All numbers are `Nat`, and Lean
+rejects it. The old rule accepted this too, and so did a sentence in NAT_NATIVE.md, now corrected.
 
 ## What is lost (valid Lean, accepted today)
 
@@ -96,8 +94,6 @@ The list is `Testing/nano/v2self/numrule/refused.txt`, made by `refused.py`. The
   write a `Nat` xor. Do it together with `Nat` itself.
 * `let k := 3; lp k a`: the parser gives `k` the shape of a `UInt64`, and a loop's counter must be a number or `len' x`. This was so before.
 
-## Step 2, after approval
+## After a Lean update
 
-Change nano's four defs, write the rule's code and its proof, then delete the old rule (445 lines of rules, about 1,130 of code, about 8,900 of proof).
-
-Rerun: `Testing/nano/v2self/numrule/dense.py` (its header has the modes). `check.lean` needs `Nano.Parser.NumLoc`, `Nano.Expr.ExprSpec` and `Nano.Main.SemCore` built.
+Testing/notes/LEAN_UPDATE.md.
