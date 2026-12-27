@@ -3,8 +3,8 @@
 1. Must be proved: today's examples and kernels, and structpairs.txt: structure programs with the text that STRUCT-NATIVE's prototype
    (branch keep_round1_structnative, a7c18fc2, Testing/nano/structnative/) makes of them for nano's parser.
 2. N damaged pairs (default 100): ONE token of the Lean side is changed, nano's text stays. The answer must not be "proved", unless the change has no
-   effect (an unused field, a branch that cannot be reached).
-Exit 1 if a program of 1 is not proved, or the tool breaks. The surviving changes are printed for the reader."""
+   effect (an unused field, a branch that cannot be reached): at most 1 in 15; at least 1 in 10 must be shown different.
+Exit 1 if a program of 1 is not proved, the shares of 2 are missed, or the tool breaks. The surviving changes are printed for the reader."""
 import collections, glob, os, random, re, sys, tempfile
 from oracle import check
 TOK = re.compile(r"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
@@ -36,4 +36,6 @@ res = check(P)
 for x in res:
     if x['verdict'] in ('proved', 'tool_bug', 'timeout'): print(x['verdict'], D[x['id']], x['detail'][:150])
 print(ns, 'structure pairs and', len(L) - 2 * ns, 'programs proved;', len(P), 'damaged:', dict(collections.Counter(x['verdict'] for x in res)))
-sys.exit(any(x['verdict'] == 'tool_bug' for x in res))
+c = collections.Counter(x['verdict'] for x in res)
+assert len(P) == N and c['proved'] * 15 <= max(N, 15) and c['different'] * 10 >= N and c['timeout'] * 50 <= max(N, 50), 'the damage is not noticed'
+sys.exit(c['tool_bug'] > 0)

@@ -3,7 +3,7 @@
 Random programs with structures, enums, sums with fields, Option, products, do in Option / Id, Bool, UInt8/16/32/64, Int64, a fuel loop, literal-only
 operands. Per program: Lean must accept it (else it is not counted); then either the tool gives the theorem, B2 accepts the text and the RISC-V code on
 nanorun equals Lean's `m` on 12 inputs, or there is a clear error (`nano_prove: ..`, or B2 rejecting the text). Anything else, and above all a
-theorem with another output, is a BUG: printed, exit 1. The front-end check is not run in the kernel here (NANO_TEXT=skip)."""
+theorem with another output, a crash of Lean or a missing answer, is a BUG: printed, exit 1. So is a run with less than 3/4 proved and equal, or more than 1 in 100 timeouts. The front-end check is not run in the kernel here (NANO_TEXT=skip)."""
 import collections, os, random, re, subprocess, sys, time
 from multiprocessing import Pool
 import why as nocode
@@ -192,6 +192,8 @@ def one(a):
     o = p.stdout + p.stderr
     if 'PANIC' in o or 'out of bounds' in o: return seed, "BUG panic", "", g.feat
     first = o[:o.find('LEAN-OK')] if 'LEAN-OK' in o else o
+    if p.returncode not in (0, 1): return seed, f'BUG lean crashed, exit code {p.returncode}', o[-300:], g.feat
+    if 'LEAN-OK' not in o and not re.search(r'P\.lean:\d+:\d+: error', o): return seed, 'BUG no answer from Lean', o[-300:], g.feat
     if 'error' in first: return seed, 'lean rejects', re.sub(r'\s+', ' ', first[first.find('error'):])[:160], g.feat
     if 'nano_prove ok' not in o:
         m = re.search(r'error: nano_prove: (.*)', o, re.S)
@@ -225,4 +227,5 @@ if __name__ == '__main__':
             open(W + '/log.txt', 'a').write(f'{seed}\t{k}\t{w}\n')
     print(dict(c), f'{time.time() - t0:.0f} s'); print('features in proved programs:', dict(fe))
     for x, y in why.most_common(25): print(y, x)
+    assert sum(c.values()) == n and c['proved and equal'] * 4 >= 3 * n and c['timeout'] * 100 <= n, ('too few programs proved, or too many timeouts', dict(c))
     sys.exit(bug > 0)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """TRIAL: self-test of the proof tool's checked mode. Lean gets a program with ONE token changed, nano the original text: the tool must give no
-theorem. A pair that is proved all the same is printed with its change (it must then be a change without effect). usage: sab.py WORKDIR [N]"""
+theorem. A pair that is proved all the same is printed with its change (it must then be a change without effect). Exit 1 if more than 1 in 20 are proved,
+or fewer than half end with "not shown equal". usage: sab.py WORKDIR [N]"""
 import glob, os, random, re, subprocess, sys
 from multiprocessing import Pool
 T = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.abspath(T + '/../..'); W = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 40
@@ -25,4 +26,4 @@ if __name__ == '__main__':
             k = 'PROVED' if rc == 0 else 'no theorem: not shown equal' if 'not shown equal' in o else 'no theorem: Lean rejects the changed text' if 'nano_prove:' not in o else 'no theorem: other'
             n[k] = n.get(k, 0) + 1
             if k in ('PROVED', 'no theorem: other'): print(k, os.path.basename(f), w, '|', re.sub(r'\s+', ' ', o[o.find('nano_prove'):])[:200], flush=True)
-    print(n)
+    print(n); assert sum(n.values()) == N and n.get('PROVED', 0) * 20 <= N and n.get('no theorem: not shown equal', 0) * 2 >= N, 'the damage is not noticed'

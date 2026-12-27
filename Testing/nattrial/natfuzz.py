@@ -187,5 +187,6 @@ def main(make=program):
     other = [x for x in k['refused'] if 'does not fit in 64 bits' not in x[2]]      # the one allowed reason: a constant of 2^64 or more
     for x in (other + k['rejected'])[:8]: print(x[0], x[1], x[2])
     print({t: len(v) for t, v in k.items()}, f'refused for another reason than a constant: {len(other)};', 'runs (equal, stop needed, stop not needed):', [sum(x[2][i] for x in k['proved']) for i in range(3)])
+    assert len(res) == n and len(k['proved']) * 5 >= 4 * n, 'too few programs proved'
     sys.exit(bool(other or k['rejected']))
 if __name__ == '__main__': main()
