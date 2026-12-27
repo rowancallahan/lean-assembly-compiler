@@ -453,3 +453,18 @@ def m (x : List UInt8) : List UInt8 := let q := f (P.mk (rd x 0) (rd x 1)); put 
 -- nano:
 def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; if 18446744073709551615 == py * 18446744073709551615 then (px, py) else (py, px)
 def m (x : List UInt8) : List UInt8 := let (qx, qy) := f (rd x 0, rd x 1); put [] qx
+## greater
+structure P where
+  x : UInt64
+  y : UInt64
+def lim (p : P) : P := if p.x > p.y then ⟨p.y, p.x⟩ else p
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, b => b
+  | n + 1, a, b => if a > 7 then f n (a - 1) (b + 3) else b
+def m (x : List UInt8) : List UInt8 :=
+  let p := lim ⟨rd x 0, rd x 1⟩;
+  put (put [] p.x) (f 40 p.y p.x)
+-- nano:
+def lim ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; if z_p__x > z_p__y then ( z_p__y , z_p__x ) else ( z_p__x , z_p__y )
+def f : Nat → UInt64 → UInt64 → UInt64 | 0 , a , b => b | n + 1 , a , b => if a > 7 then f n ( a - 1 ) ( b + 3 ) else b
+def m ( x : List UInt8 ) : List UInt8 := let p := lim ( rd x 0 , rd x 1 ) ; let ( z_p__x , z_p__y ) := p ; put ( put [] z_p__x ) ( f 40 z_p__y z_p__x )
