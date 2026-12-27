@@ -86,7 +86,7 @@ abbrev PairCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (a b : Na) (
 /-- the call of another def -/
 abbrev CallCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) (i : Nat) (as : List Na) (d : DefI) (xs : List X),
   cx.defs[i]? = some d → nameS d.name ≠ cx.self.1 → args cx bs d.params as = some xs →
-  MA bs d.params as xs → ME bs exp (.call i as) (apps (.c (nameS d.name) []) xs) (some d.res)
+  MA bs d.params as xs → ME bs exp (.call i as) (apps (.c (nameS d.name) []) (mv d.cj xs)) (some d.res)
 
 /-- G5, a non-tail self-call of a fuel loop: the def applied to the fuel binder `fi` and the rest -/
 abbrev SelfCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) (i : Nat) (a0 : Na) (rest : List Na) (d : DefI)
@@ -94,7 +94,7 @@ abbrev SelfCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) 
   cx.defs[i]? = some d → nameS d.name = cx.self.1 → cx.loop = true → d.params.head? = some .fuel →
   findB (fun b => b.2 == .fuel) bs = some fi → bs[fi]? = some b → isFuelAt b.1 a0 = true →
   args cx bs (d.params.drop 1) rest = some xs → MA bs (d.params.drop 1) rest xs →
-  ME bs exp (.call i (a0 :: rest)) (apps (.c (nameS d.name) []) (.bv fi :: xs)) (some d.res)
+  ME bs exp (.call i (a0 :: rest)) (apps (.c (nameS d.name) []) (mv d.cj (.bv fi :: xs))) (some d.res)
 
 /-- `[]` and `bnew` -/
 abbrev NilCl (ME : MotN) : Prop :=
@@ -112,13 +112,13 @@ abbrev ContCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (e : Na) (fi
   (cx.self.2.filter (· != .inp)).length = 1 → cx.self.2.find? (· != .inp) = some p →
   emit cx bs (some (psSh p)) e = some (x, some (psSh p)) →
   cx.self.2.mapM (fun q => if q == .inp then inpX bs else some x) = some xs →
-  ME bs (some (psSh p)) e x (some (psSh p)) → ME bs exp (.cont e) (apps (.c cx.self.1 []) (.bv fi :: xs)) none
+  ME bs (some (psSh p)) e x (some (psSh p)) → ME bs exp (.cont e) (apps (.c cx.self.1 []) (mv cx.j (.bv fi :: xs))) none
 
 /-- CONTINUE with a tuple of states -/
 abbrev ContPairCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) (cs : List Na) (fi : Nat) (xs : List X),
   exp = some cx.res → cx.loop = true → findB (fun b => b.2 == .fuel) bs = some fi →
   (cx.self.2.filter (· != .inp)).length ≠ 1 → args cx bs cx.self.2 cs = some xs → MA bs cx.self.2 cs xs →
-  ME bs exp (.cont (.pair cs)) (apps (.c cx.self.1 []) (.bv fi :: xs)) none
+  ME bs exp (.cont (.pair cs)) (apps (.c cx.self.1 []) (mv cx.j (.bv fi :: xs))) none
 
 /-- no argument left: the remaining parameters are inputs -/
 abbrev ArgsNilCl (MA : MotA) : Prop := ∀ (bs : Bs) (ps : List Ps) (xs : List X), inps bs ps = some xs → MA bs ps [] xs
@@ -297,7 +297,7 @@ theorem emit_call {ME : MotN} {MA : MotA} (c : CallCl cx ME MA) (cs : SelfCl cx 
   · rename_i hne
     rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
     obtain ⟨rfl, rfl⟩ := h
-    exact c _ _ _ _ _ _ h1 hne h2 (ih _ _ _ h2)
+    exact c _ _ _ _ _ xs h1 hne h2 (ih _ _ _ h2)
 
 theorem emit_nil {ME : MotN} (c : NilCl ME) (lst : Bool) : EH cx ME (.nil lst) := by
   intro bs exp x os h

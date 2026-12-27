@@ -41,6 +41,7 @@ theorem t155_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 �
     have n19 := (not_congr (a.one 19 (by decide) (by decide))).2 h19
     have := a.lt; have := a.le
     rw [ite_eq_right (bN h19), t155_eq n f t _ ht a.le (by omega) (by omega)]
+    rw [beq_eq_false_iff_ne.2 n10, bne_iff_ne.2 n19]; rfl
 
 /-- `plusP` does not depend on its fuel where the text has tokens to the end -/
 theorem plusP_fuel : ∀ (f g : Nat) (r : List UInt64) (b : Bool), noSwap g r b = true → plusP g r = false → plusP f r = false
