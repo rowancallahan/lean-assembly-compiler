@@ -41,7 +41,10 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | match forms (fematch) | t60–t67, t90, t91 | – |
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
-| next free | t93– | 54–59, 67–89 (90–99: lexer-internal kinds) |
+| types (structures; `t255`, Typ.lean, not in the compiler yet) | t160– (used: t200–t258) | 78–89 (used: 82–88) |
+| ascription (keep_round1_ascribe) | t132–t139 | 74–77 |
+| unary and named operators (keep_round1_feunary) | t93–t111 | 54–59, 67–70 |
+| next free | t140–t159 | – (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
