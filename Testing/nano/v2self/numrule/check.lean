@@ -23,9 +23,10 @@ def run (src : List UInt8) (rule : List DefA → Option (List (List Nat))) : Exc
   unless LaySpec.layOk src do throw "layout"
   pure o
 def new (p : List DefA) : Option (List (List Nat)) := if !NumSpec.openP (2 ^ 24) p then none else p.mapM (NumSpec.natsD (p.map (·.kind)))
-/-- the rule's code (`C.u11`) says the same as the rule -/
+/-- the rule's code (`C.u10`: `C.u11` and `C.u127`) says the same as the rule -/
 def codeOk (p : List DefA) : Bool :=
   let (ok, b) := C.u11 (serialize p)
+  let ok := if C.u127 (serialize p) == 1 then ok else 0
   match new p with
   | some ns => ok == 1 && b == ns.flatMap fun l => l.map (·.toUInt64) ++ [4294967296]
   | none => ok == 0

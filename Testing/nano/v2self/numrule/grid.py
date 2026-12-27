@@ -37,7 +37,8 @@ def job(z):
     ln = [i for i in I for _ in range(text(i, 'g').count(chr(10)))]; bad = {ln[int(x) - 2] for x in re.findall(r"\.lean:(\d+):\d+: error", r.stdout)}; assert (r.returncode == 1) == bool(bad)
     for i in I: open(f"{D}/p{i}", "w").write(H + text(i, "g") + "def m (x : List UInt8) : List UInt8 := put [] (" + ("ofN (g (toN (rd x 0)) (toN (rd x 1)))" if NAT else "g (rd x 0) (rd x 1)") + ")\n")
     open(f + ".list", "w").write("".join(f"{D}/p{i}\n" for i in I))
-    v = [l.split(" ")[1].strip() for l in subprocess.run([C, f + ".list"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(v) == len(I)
+    o = subprocess.run([C, f + ".list"], capture_output=True, text=True, check=True).stdout; assert "PLANT" in os.environ or "CODE DIFFERS" not in o, next(l for l in o.split("\n") if "DIFFERS" in l)
+    v = [l.split(" ")[1].strip() for l in o.splitlines()]; assert len(v) == len(I)
     return [(i, i not in bad, x) for i, x in zip(I, v)]
 if __name__ == "__main__":
     C, D = map(os.path.abspath, sys.argv[1:3]); os.makedirs(D, exist_ok=True)
