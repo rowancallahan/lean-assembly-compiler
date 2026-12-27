@@ -91,7 +91,6 @@ b14195f9f684 fun_probe/p164 fun
 8c8e75677729 fun_probe/p167 parser
 de6acd20d520 fun_probe/p168 match
 ea1557ad8174 fun_probe/p170 parser
-0caf05e871be fun_probe/p171 match
 4bfc61e40611 fun_probe/p173 fun
 59e2de999043 fun_probe/p174 parser
 7308ad6c97ea fun_probe/p175 fun
@@ -132,7 +131,6 @@ d3ee98640dc4 fun_probe/p239 parser
 32d7e29fd78a fun_probe/p243 parser
 350a06e84adb fun_probe/p244 match
 8bb1a386d791 fun_probe/p245 match
-05c6451ab4ed fun_probe/p246 parser
 d0494ecdf3e3 fun_probe/p247 fun
 5edcb793569d fun_probe/p248 fun
 3a883f45da49 fun_probe/p249 fun
@@ -353,7 +351,7 @@ bb8c56f350cc hand-probes/cmp6 number
 39dce7142a86 hand-probes/fuel10 parser
 a8e1512f7008 hand-probes/fuel11 parser
 2d95f210d274 hand-probes/fuel12 parser
-0b2171454ed6 hand-probes/fuel13 clause
+0b2171454ed6 hand-probes/fuel13 parser
 1fd9ff8232d3 hand-probes/fuel14 parser
 ef778566418f hand-probes/fuel15 clause
 6074e47f4889 hand-probes/fuel16 parser
@@ -2541,6 +2539,7 @@ bbcabf0c389d op_probe/p847 name
 48446991e980 op_probe/p855 operator
 18ea9e3c73a3 op_probe/p857 parser
 52ecdf10131e op_probe/p858 parser
+d05f8d7984d0 op_probe/p859 parser
 d7f456335a12 op_probe/p860 parser
 003bb5c7e4a5 op_probe/p863 parser
 339da4da2a92 op_probe/p864 parser
@@ -2648,7 +2647,6 @@ d6d18617c898 probes/narrow_p223 parser
 c0980ed55f2e probes/narrow_p225 operator
 a59b0c2ca13a probes/narrow_p236 parser
 0c786012a446 probes/narrow_p237 operator
-6d2e1ab5d6d0 probes/narrow_p240 parser
 beb3bdf65760 probes/narrow_p246 parser
 ccd8f8a0bcaa probes/narrow_p249 fun
 b2fefff61275 probes/narrow_p256 number
@@ -2689,7 +2687,7 @@ ee44b379513b probes/narrow_p411 lexer
 787eb8dce0d9 probes/narrow_p413 parser
 5fda10d7256d probes/narrow_p420 parser
 256dc031cd29 probes/narrow_p421 operator
-f9f28c7479cc probes/narrow_p423 parser
+f9f28c7479cc probes/narrow_p423 fun
 c011f71b6a17 probes/narrow_p424 fun
 57ff821e0e15 probes/narrow_p426 lexer
 759a7105df7e prop_probe/p118 cond
@@ -3627,7 +3625,7 @@ c6e39eebb598 widen_probe/p174 lexer
 fa99f7f7fb8a widen_probe/p176 layout
 07d8240d8842 widen_probe/p186 operator
 cfe2905b3664 widen_probe/p187 parser
-50f892741207 widen_probe/p188 parser
+50f892741207 widen_probe/p188 fun
 9046531a05cc widen_probe/p189 fun
 a679d433161d widen_probe/p190 parser
 565f4cccf531 widen_probe/p191 parser
