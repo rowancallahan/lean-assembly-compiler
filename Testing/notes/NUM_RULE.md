@@ -105,3 +105,8 @@ The list is `Testing/nano/v2self/numrule/refused.txt`, made by `refused.py`. The
 ## After a Lean update
 
 Testing/notes/LEAN_UPDATE.md.
+
+## For authors of new syntax
+
+Whoever adds syntax adds a row to `Testing/nano/v2self/numrule/grid.py` (scrutinee x form x place x use) and runs it: a new operator or comparison in S and U, a new block or binding in M and P.
+Reason: the written type on a `let` came after the random tests were made. None of them put a `match` in such a let, and a wrong accept went through (`numrule/rule5/README.md`).
