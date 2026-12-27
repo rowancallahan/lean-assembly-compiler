@@ -103,8 +103,10 @@ Full gate on this version, 71 minutes on 4 cores. "Proved" includes: B2 makes co
 | in tests such as `p ∨ p` the tool took one side for the other | 1 |
 | while comparing two forms of the program, the kernel started to run it, with numbers counted one by one | 10 |
 
-**What a new rule in nano costs here.** Two merges of green so far. Smaller code (d1): nothing. The stricter number and name rules: nothing for the oracle; for generated text one line, because a def
-may no longer be called `set` or `max` (the tool now writes `set_`). In general the oracle needs work only when nano represents a *type* in a new way.
+**What a new rule in nano costs here.** The oracle: nothing so far, for four rule changes. Generated text: it depends. Smaller code cost nothing, the name rule a few lines. The stricter number rule of
+b7e519d8 broke 35 of 250 random `Nat` programs, and the new rule of NUM_RULE.md broke nearly all generated text, because it wants the type of a block (`let`, `match`) to be known from outside.
+One change repaired both: where the text does not show the type, the block becomes the argument of an identity function; one small lemma, about 40 lines of tool, half a morning. In every case the
+tool stopped with an error; no wrong theorem. Expect such work again when nano's rules about types change.
 
 **Names nano refuses.** A def may not have a name of Lean's library. nano's compiler compares only hashes, so it also refuses a few harmless names: 10 of 20,200 tried, about 1 in 2,000.
 `nanoc.sh` names the def and the reason; the names the tool generates avoid them.

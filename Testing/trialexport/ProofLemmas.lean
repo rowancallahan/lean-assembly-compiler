@@ -99,6 +99,10 @@ theorem ev_ifn {α : Type} (f : α → V) {c : Prop} [d : Decidable c] {a b : α
     rw [ite_eq_left h]; exact .iteF (h' ▸ hb) h2
   · rw [ite_eq_right h]; exact .iteT (hq.2 h ▸ hb) h1
 
+/-- a call of an identity function of the text -/
+theorem ev_typed (n : String) (T x : X) (v : V) (B : X) (h : P.lookup n = some B) (hB : B = .lam T (.bv 0)) (p : Ev P env x v) :
+    Ev P env (.app (.c n []) x) v := .call (as := [x]) (vs := [v]) (.cons p .nil) (hB ▸ h) rfl (.bv rfl)
+
 /-- `match` on a literal, as Lean compiles it -/
 theorem ev_lit {A α : Type} (f : α → V) {s k : A} [d : Decidable (s = k)] {a b : α} {q : Bool} {l : List Nat} {T C D t e : X}
     (hb : EvB P env C q) (hq : q = true ↔ s = k) (h1 : Ev P env t (f a)) (h2 : Ev P env e (f b)) :

@@ -46,6 +46,7 @@ structure St where
   aux : List (Name × Expr × Name) := []
   auxKey : ExprMap Name := {}
   auxNames : List (Name × String) := []
+  ids : List (X × String) := []  -- the types that have an identity function in the text, and its name (`typed`)
   -- the unfolding steps of `hn` (from, to, proof), when they are asked for (`hnT`); and the generic theorems `K xs = body xs` they use
   trace : Option (Array (Expr × Expr × Expr)) := none
   unf : ExprMap Name := {}
@@ -57,7 +58,8 @@ structure Rd where
   gen : Bool                     -- make the text (else: nano's own table is given)
   given : List (String × X × X) := []
   -- how far a def's literals are kept from nano's number rules (NumSpec): 0: `k + 0` where a bare literal would be a `Nat`;
-  -- 1: `nano_lit k` there; 2: `nano_lit k` everywhere, and `nano_lit a <<< b`. Raised per def when nano's reader refuses it
+  -- 1: `nano_lit k` there; 2: `nano_lit k` everywhere, and `nano_lit a <<< b`;
+  -- 3: also `nano_lit (let ..)`, an identity function around each `let`, `match`, `if` or pair whose type the text does not show (`typed`). Raised per def when nano's reader refuses it
   lvls : List (String × Nat) := []
   lvl : Nat := 0
   names : List (Name × String)   -- checked mode: the program's defs and nano's names
@@ -704,7 +706,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
   | .letE n t v b nd =>
     if (← whnf t).isForall then return ← tr c pl (b.instantiate1 v)
     let ti ← ty t
-    let (xv, pv) ← tr c r.gen v
+    let (xv, pv) ← typed c ti (enc ti v) (← tr c r.gen v)
     let (xb, pb) ← withLocalDeclD n t fun y => do
       let cy := c.push (some y.fvarId!) (enc ti y)
       let (xb, pb) ← tr cy pl (b.instantiate1 y)
@@ -755,7 +757,8 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
           return (x, convTo r c x.e (vw (u64 k)) (vw e) p (mkApp3 (mkConst ``Trial.closed) e (mkRawNatLit k) (rfl' (mkConst ``Nat) (mkRawNatLit k))))
       let row := match op with | "add" => 1 | "sub" => 2 | "mul" => 3 | "and" => 4 | "or" => 5 | "shl" => 6 | "shr" => 7 | "xor" => 8 | "div" => 9 | _ => 10
       let (xa, pa) ← tr c false (if r.lvl ≥ 2 && (op == "shl" || op == "shr") && !as[4]!.isAppOf ``Trial.lit64 then mkApp (mkConst ``Trial.lit64) as[4]! else as[4]!)
-      let (xb, pb) ← tr c false as[5]!
+      let (xa, pa) ← typed c (← ty U) (vw as[4]!) (xa, pa)
+      let (xb, pb) ← typed c (← ty U) (vw as[5]!) (← tr c false as[5]!)
       let row := ((List.range 10).map (· + 1)).find? (fun k => (match ExprSpec.binX k (.nat 0) (.nat 0) with
         | .app (.app (.app (.app (.app (.app (.c s _) _) _) _) _) _) _ => s == n.toString | _ => false)) |>.getD row
       match ExprSpec.binX row (.nat 0) (.nat 0) with
@@ -785,6 +788,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     if let .app (.app (.app (.app (.app (.app (.c s ls) t1) t2) t3) i) a) b := x.x then
       if ExprSpec.binNames.contains s then
         return (x, lem r c ``NatTrial.toU_op (#[mkStrLit s, toExpr ls] ++ #[t1, t2, t3, i, a, b].map (fun t => (ofX t).e) ++ #[as[0]!, decT, p]))
+    let (x, p) ← typed c (← ty U) (mkApp eN as[0]!) (x, p)
     let (z, pz) ← lit c false 0 (r.lvl ≥ 1)
     return (ofX (ExprSpec.binX 1 x.x z.x), lem r c ``NatTrial.toU_add0 #[x.e, z.e, as[0]!, p, pz])
   if let some (p, q) := conv? n then
@@ -944,6 +948,23 @@ partial def lit (c : Ctx) (pl : Bool) (k : Nat) (call : Bool := false) : M (T ×
     return ← withReader (fun r => { r with lvl := 0 }) <| tr c false (mkApp (mkConst ``Trial.lit64) (mkApp3 (mkConst ``OfNat.ofNat [0]) U (mkRawNatLit k) (mkApp (mkConst ``UInt64.instOfNat) (mkRawNatLit k))))
   return litT r c.env k pl
 
+/-- a term of type `t` with value `v` where the text does not show its type (a `let`'s value, an operand): at level 3, nano's number rule (NUM_RULE.md, 5) wants blocks there
+in a call. The function is the identity; not for types with a list in them (nano takes a list parameter as the program's input) -/
+partial def typed (c : Ctx) (t : TyI) (v : Expr) (xp : T × Expr) : M (T × Expr) := do
+  let r ← read
+  let rec head : X → String | .app f _ => head f | .c n _ => n | .lt .. => "let" | _ => ""
+  let rec list : X → Bool | .app f a => list f || list a | .c n _ => n == "List" | _ => false
+  if r.lvl < 3 || !["let", "ite", "Prod.casesOn", "Prod.mk"].contains (head xp.1.x) || list t.x.x then return xp
+  let n ← if t.x.x == U' then need ``Trial.lit64; pure "nano_lit" else match (← get).ids.lookup t.x.x with
+    | some n => pure n
+    | none =>
+      let n := s!"nano_id{(← get).ids.length}"
+      modify fun s => { s with ids := (t.x.x, n) :: s.ids, outs := s.outs.push { name := n, ty := .pi t.x t.x, val := .lam t.x (.bv 0) "a", decls := [] } }
+      pure n
+  let X := mkConst (r.ns ++ `nano ++ Name.mkSimple s!"X_{n}")
+  return (.apps (.c n) [xp.1], lem r c ``Trial.ev_typed #[mkStrLit n, t.x.e, xp.1.e, v, X, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT X),
+    rfl' xT X, xp.2])
+
 /-- the default value of an unused field -/
 partial def dflt (c : Ctx) (pl : Bool) (t : TyI) : M (T × Expr) := do
   let r ← read
@@ -1005,6 +1026,7 @@ partial def natBin (c : Ctx) (op : String) (xa xb : T × Expr) (a b : Expr) : M 
     let as := listE xT [xa.1.e, xb.1.e]
     return (.apps (.c f) [xa.1, xb.1], lem r c l (hp ++ #[hl, as, a, b, hs]))
   let direct (k : Nat) (l : Name) : M (T × Expr) := do
+    let xa ← typed c (← ty U) (mkApp eN a) xa; let xb ← typed c (← ty U) (mkApp eN b) xb
     let x := ofX (ExprSpec.binX k xa.1.x xb.1.x)
     let .app (.app (.app (.app (.app (.app (.c _ ls) t1) t2) t3) i) _) _ := x.x | err m!"operator table"
     return (x, lem r c l (#[toExpr ls] ++ #[t1, t2, t3, i].map (fun t => (ofX t).e) ++ #[xa.1.e, xb.1.e, a, b, xa.2, xb.2]))
@@ -1135,6 +1157,8 @@ partial def cond (c : Ctx) (p : Expr) : M (Option Cond) := do
     if isWord t || t.isConstOf ``Nat || (r.nat && t.isConstOf ``Int) then return t.constName? else return none
   -- compare the words `wa`, `wb` (or Nats) with `==` or `<`
   let mk2 (t : Name) (eq : Bool) (a b : Expr) (hq : Expr → Expr) (neg : Bool) (ta tb : T × Expr) : M (Option Cond) := do
+    let en (a : Expr) := if t == ``Int then mkApp eI a else if t == ``Nat then mkApp eN a else vw a
+    let (ta, tb) ← if t == ``Nat && !r.nat then pure (ta, tb) else pure (← typed c (← ty U) (en a) ta, ← typed c (← ty U) (en b) tb)
     if t == ``Int then
       let (xa, pa) := ta
       let (xb, pb) := tb
@@ -1350,7 +1374,7 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
   let ps := (← whnf S).getAppArgs
   let I ← getConstInfoInduct In
   let iR ← ty R
-  let (xx, px) ← tr c r.gen x
+  let (xx, px) ← typed c iS (enc iS x) (← tr c r.gen x)
   let n := iS.comps.size
   let tagged := iS.fields.size != 1 || iS.fields.all (·.isEmpty)
   let ts := iS.comps.toList.map (·.x)
@@ -1730,7 +1754,7 @@ def cap (e : Expr) : Expr := e.replace fun
   | .const n us =>
     let sw (a b : Name) := if a.isPrefixOf n then some (Expr.const (n.replacePrefix a b) us) else none
     (sw ``ExprSpec.EvL ``ExprSpec.PEvL).or <| (sw ``ExprSpec.EvB ``ExprSpec.PEvB).or <| (sw ``ExprSpec.Ev ``ExprSpec.PEv).or <|
-      (sw ``Trial.conv ``NatTrial.conv).or <| (sw ``Trial.ev_ifn ``NatTrial.ev_ifn).or <| (sw ``Trial.ev_if ``NatTrial.ev_if).or (sw ``Trial.ev_lit ``NatTrial.ev_lit)
+      (sw ``Trial.conv ``NatTrial.conv).or <| (sw ``Trial.ev_ifn ``NatTrial.ev_ifn).or <| (sw ``Trial.ev_typed ``NatTrial.ev_typed).or <| (sw ``Trial.ev_if ``NatTrial.ev_if).or (sw ``Trial.ev_lit ``NatTrial.ev_lit)
   | _ => none
 
 /-- the defs of a text whose numerals nano's front end refuses (`NumSpec`) -/
@@ -1831,14 +1855,14 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
         | .error w => return .error (some m!"nano_prove: nano's front end rejects the generated text: {w} (nano takes the first `List UInt8` parameter of a def as the program's input: a def that takes only another list, e.g. the output so far, must take the input before it; and the input itself cannot be a result)\n{t}")
         | .ok o' => return if o' == o then .ok t else .error (some m!"nano_prove: nano's front end reads the generated text as another table\n{t}")
       let mut tx ← text st
-      for _ in [0:8] do
+      for _ in [0:12] do
         if tx matches .ok _ then break
         let lv (n : String) := (rd.lvls.lookup n).getD 0
         let all := (table st).map (·.1)
         let bad ← if tx matches .error (some _) then pure all else pure (badDefs (ExprSpec.decProg (table st)).get!)
         let bad := if bad.isEmpty then all else bad
-        if bad.all (lv · ≥ 2) then break
-        rd := { rd with lvls := all.map fun n => (n, if bad.contains n then min 2 (lv n + 1) else lv n) }
+        if bad.all (lv · ≥ 3) then break
+        rd := { rd with lvls := all.map fun n => (n, if bad.contains n then min 3 (lv n + 1) else lv n) }
         let ((), st') ← once rd st.auxN
         st := st'; tx ← text st
       match tx with
