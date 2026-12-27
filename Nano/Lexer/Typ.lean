@@ -323,6 +323,9 @@ def t221 (q : UInt64) : UInt64 :=
 def t225 (q : UInt64) : UInt64 :=
   if q < 10 then 0 else if q < 13 then 1 else if q == 22 then 1 else if q < 24 then 0 else if q < 30 then 1 else 0
 
+-- the enum c has `==`
+def t325 (u : Buf) (c : UInt64) : UInt64 := if t311 u c == 1 then (if bget u (c + 4) == 11 then 1 else 0) else 0
+
 -- the type c is `Bool`
 def t322 (t u : Buf) (c : UInt64) : UInt64 :=
   if t311 u c == 1 then
@@ -371,7 +374,7 @@ def t226 (t u : Buf) (r i q y a b p : UInt64) (o : Buf) : Buf × Buf :=
 def t323 (t u : Buf) (r h cu q j : UInt64) (o : Buf) : Buf × Buf :=
   let b := t322 t u cu;
   if q == 114 then (t210 u r h cu cu (if b == 1 then j else 0), t314 1 (bpush o 23))
-  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then b else 0) == 1 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0) else 0), bpush o q)
+  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then t325 u cu else 0) == 1 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0) else 0), bpush o q)
 
 -- a step after an operand of type cu, at the word q at i, in the part y a b of row r; s: the row of the part around it
 def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
@@ -496,7 +499,7 @@ def t241 (t : Buf) (h i z a b v : UInt64) (u o : Buf) : Buf × Buf :=
 def t245 (t : Buf) (i : UInt64) : UInt64 :=
   let v := t258 5 t i 0;
   if v == 28011 then 1 else if v == 427155223109 then 1 else if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1
-  else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else 0
+  else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else if v == 478457782644 then 1 else 0
 
 -- the fields `x : T` from i on as field rows, the first of them at a: the position after them (0: reject)
 def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
@@ -567,10 +570,10 @@ def t310 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
         t310 n t (t0 t i) a (bpush (bpush u (i + 1)) 0)
       else (0, u)
     else (i, u)
--- the row of the enum at x with the constructors [a, b): the templates of the plain types, no fields
-def t321 (h x a b : UInt64) (u : Buf) : Buf :=
+-- the row of the enum at x with the constructors [a, b): the templates of the plain types, no fields; v: 11 if it has `==`, else 10
+def t321 (h x a b v : UInt64) (u : Buf) : Buf :=
   let p := bsize u;
-  bpush (bpush (t205 (t205 (bpush (bpush u h) x) 2 p 10 10) 1 2 4 4) a) b
+  bpush (bpush (t205 (t205 (bpush (bpush u h) x) 2 p v v) 1 2 4 4) a) b
 
 -- the fuel loop at i, `j` after its name: the rows (the last word: the position after it, 0: reject), the text, the new h
 def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=
@@ -618,8 +621,9 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
       else if q == 107 then
         let (r, u1) := t310 16777216 t (j + 1) a u;
         let b := bsize u1;
-        let u2 := t321 h (i + 2) a b u1;
-        t253 n t (bsize u2 - 12) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
+        let w := bget t j;
+        let u2 := t321 h (i + 2) a b (if w == 106 then 10 else 11) u1;
+        t253 n t (bsize u2 - 12) (if (if w == 106 then k1 else if w == 116 then 1 else if w == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0) u2 o
       else if q == 1 then
         if (if bget t j == 8 then (if bget t (j + 1) == 35 then bget t (j + 2) else 0) else 0) == 17 then

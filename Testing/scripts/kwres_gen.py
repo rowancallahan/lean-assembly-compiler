@@ -17,7 +17,7 @@ binder_predicate break builtin_cbv_simproc builtin_cbv_simproc_decl builtin_dsim
 builtin_grind_propagator builtin_initialize builtin_simproc builtin_simproc_decl by by_elab calc catch cbv_eval
 cbv_simproc cbv_simproc_decl class coinductive coinductive_fixpoint continue dbg_trace declare_bitwise_int_theorems
 declare_bitwise_uint_theorems declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
-decreasing_by deprecated_module deprecated_syntax deriving do docs_to_verso dsimproc dsimproc_decl elab elab_rules
+decreasing_by deprecated_module deprecated_syntax do docs_to_verso dsimproc dsimproc_decl elab elab_rules
 eval_prec eval_prio example exists export extends finally for forall from generalizing grind_annotated
 grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive_fixpoint
 inferInstanceAs infix infixl infixr init_grind_norm init_quot initialize instance leading_parser letI let_delayed

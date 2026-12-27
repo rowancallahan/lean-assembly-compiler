@@ -80,6 +80,8 @@ structure S where
   flds : List Fld
   /-- the constructors of an enum (it has no fields); a structure has none here -/
   ctrs : List W := []
+  /-- it has `==` -/
+  eq : Bool := false
   /-- the type as nested pairs, the value rebuilt from the field variables, and the `let`s that split a variable -/
   type : W
   val : W
@@ -113,10 +115,12 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
 
 /-! ## enums: a type without fields that is a word for the parser; constructor `i` has the value `( @ ( i ) )` -/
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
-def mkE (n : W) (cs : List W) : S :=
-  { name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
+def mkE (n : W) (cs : List W) (q : Bool) : S :=
+  { eq := q, name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
 /-- the type `Bool`: the enum `#` (`DotSpec.BOOL`) -/
 def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.name == [14, 1, 35, 0] | none => false
+/-- an enum with `==` -/
+def isQ (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.eq | none => false
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/
@@ -170,7 +174,7 @@ def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option Nat :=
   | [] => none
 
 /-- `mk`, and the names of what Lean itself defines for every structure (`rec` `recOn` `casesOn` `ctorIdx` `noConfusion`
-`noConfusionType` `_sizeOf_1` `_sizeOf_inst`) or for every enum (`ctorElim` `ctorElimType`): no field and no constructor -/
+`noConfusionType` `_sizeOf_1` `_sizeOf_inst`) or for every enum (`ctorElim` `ctorElimType`; `ofNat` `ofNat_ctorIdx` with `deriving DecidableEq`): no field and no constructor -/
 def MK : W := [14, 1, 109, 1, 107, 0]
 def badFld : List W := [MK,
   [14, 1, 114, 1, 101, 1, 99, 0],
@@ -182,7 +186,9 @@ def badFld : List W := [MK,
   [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 49, 0],
   [14, 1, 95, 1, 115, 1, 105, 1, 122, 1, 101, 1, 79, 1, 102, 1, 95, 1, 105, 1, 110, 1, 115, 1, 116, 0],
   [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 0],
-  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 1, 84, 1, 121, 1, 112, 1, 101, 0]]
+  [14, 1, 99, 1, 116, 1, 111, 1, 114, 1, 69, 1, 108, 1, 105, 1, 109, 1, 84, 1, 121, 1, 112, 1, 101, 0],
+  [14, 1, 111, 1, 102, 1, 78, 1, 97, 1, 116, 0],
+  [14, 1, 111, 1, 102, 1, 78, 1, 97, 1, 116, 1, 95, 1, 99, 1, 116, 1, 111, 1, 114, 1, 73, 1, 100, 1, 120, 0]]
 
 /-! ## expressions -/
 /-- the parts of an expression that are open, innermost first.  Every one saves the expected type `e` of the expression
@@ -377,7 +383,7 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
     | .cond =>
       if k = TST then (if isB ss s.c then some ([23, 5, 1, 0, 0, 0, 0, 0, 0, 0], { s with e := s.c, env := s1.env }, r) else none)
-      else if k = 23 ∨ k = 20 ∨ k = 60 then (if s.c = 1 ∨ (k = 23 ∧ isB ss s.c = true) then some ([k], { s with c := 0, e := s.c, env := s1.env }, r) else none)
+      else if k = 23 ∨ k = 20 ∨ k = 60 then (if s.c = 1 ∨ (k = 23 ∧ isQ ss s.c = true) then some ([k], { s with c := 0, e := s.c, env := s1.env }, r) else none)
       else if k = 33 then some ([33], push s1 .thn s1.e s1.l, r) else none
     | .thn => if k = 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r) else none
     | .par =>
@@ -514,7 +520,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => let (cs, r2) := names (r1.length + 1) r1
-        if w ≠ WHE ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk cs = false then none else top f (ss ++ [mkE n cs]) ds r2
+        if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk cs = false then none else top f (ss ++ [mkE n cs (w != WHE)]) ds r2
       | [] => none
     else if k = 1 then
       match r with

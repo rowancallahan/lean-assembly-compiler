@@ -3,7 +3,7 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 [A-Za-z0-9_']) is no identifier Lean accepts: it starts with `'` (Lean reads a character literal) or is one of
 `resWords`.  `resWords`: the words of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable`) that plain `lean`
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
-end namespace section open private fun structure where inductive`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
+end namespace section open private fun structure where inductive true false deriving`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
 `DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
 as a pattern and as the whole body of a def.  And `true`, `false`, the constructors of `Bool`: a local with such a name
 would change what the pattern `true` means (Testing/notes/BOOL_DESIGN.md).  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
@@ -56,7 +56,6 @@ def resWords : List (List UInt8) :=
    [100, 101, 99, 114, 101, 97, 115, 105, 110, 103, 95, 98, 121],  -- decreasing_by
    [100, 101, 112, 114, 101, 99, 97, 116, 101, 100, 95, 109, 111, 100, 117, 108, 101],  -- deprecated_module
    [100, 101, 112, 114, 101, 99, 97, 116, 101, 100, 95, 115, 121, 110, 116, 97, 120],  -- deprecated_syntax
-   [100, 101, 114, 105, 118, 105, 110, 103],  -- deriving
    [100, 111],  -- do
    [100, 111, 99, 115, 95, 116, 111, 95, 118, 101, 114, 115, 111],  -- docs_to_verso
    [100, 115, 105, 109, 112, 114, 111, 99],  -- dsimproc
