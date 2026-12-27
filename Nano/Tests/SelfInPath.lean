@@ -94,7 +94,7 @@ theorem X27 : F [] 106 PC.d106 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have e : C.t11 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-/-! the scope frame on no tokens: `t19` (push-free) finds no marker, so `t10` hands its input to `t20` -/
+/-! the scope frame on no tokens: `t19` (push-free) finds no marker, so `t50` hands its input to `t128` -/
 theorem X27b : F [] 110 PC.d110 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have h := exact (ok_110 [] _ (by decide) (good 110 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 110 (by decide) (by decide) _)
   have e : C.t19 16777216 [] 0 = 1 := by decide
@@ -138,15 +138,35 @@ theorem g28d (ms : List Fn) (G27 : Fn) (h27 : ms[127]? = some G27) (e27 : G27 [.
   simp [PC.b134, ev, evL, NanoMain.val, prim, h27, e27, bind, Except.bind, pure, Except.pure]
 theorem X28d : F [] 134 PC.d134 [.b []] = .ok [.b []] := g28d _ _ (cal 127 134 PC.d127 rfl) X28c
 
-theorem g28 (ms : List Fn) (G46 G45 G30 G41 : Fn) (h46 : ms[110]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
+/-! the definition forms on no tokens: `t123` (push-free) finds nothing to rewrite, so `t127` returns its input -/
+theorem X28e : F [] 150 PC.d150 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1] := by
+  have h := exact (ok_150 [] _ (by decide) (good 150 (by decide)) 16777216 [] 0 0 1 (by decide)) (quiet [] 150 (by decide) (by decide) _)
+  have e : C.t123 16777216 [] 0 0 1 = 1 := by decide
+  simpa [enc, Enc.enc, e, F] using h
+
+theorem g28f (ms : List Fn) (G123 : Fn) (h123 : ms[150]? = some G123)
+    (e123 : G123 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1]) : defMean [] κC ms PC.d153 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d153]
+  simp [PC.b153, ev, evL, NanoMain.val, prim, setSlots, h123, e123, bind, Except.bind, pure, Except.pure]
+theorem X28f : F [] 153 PC.d153 [.b []] = .ok [.b []] := g28f _ _ (cal 150 153 PC.d150 rfl) X28e
+
+/-! `t128`: the definition forms, the pipeline pass, the condition stage, the match desugaring -/
+theorem g28g (ms : List Fn) (G45 G30 G41 G127 : Fn)
     (h45 : ms[109]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) (h30 : ms[123]? = some G30) (e30 : G30 [.b []] = .ok [.b []])
-    (h41 : ms[134]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) :
-    defMean [] κC ms PC.d155 [.b []] = .ok [.b []] := by
+    (h41 : ms[134]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) (h127 : ms[153]? = some G127) (e127 : G127 [.b []] = .ok [.b []]) :
+    defMean [] κC ms PC.d154 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d154]
+  simp [PC.b154, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, bind, Except.bind, pure, Except.pure]
+theorem X28g : F [] 154 PC.d154 [.b []] = .ok [.b []] :=
+  g28g _ _ _ _ _ (cal 109 154 PC.d109 rfl) X28a (cal 123 154 PC.d123 rfl) X28b (cal 134 154 PC.d134 rfl) X28d
+    (cal 153 154 PC.d153 rfl) X28f
+
+theorem g28 (ms : List Fn) (G46 G128 : Fn) (h46 : ms[110]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
+    (h128 : ms[154]? = some G128) (e128 : G128 [.b []] = .ok [.b []]) : defMean [] κC ms PC.d155 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d155]
-  simp [PC.b155, ev, evL, NanoMain.val, prim, h46, e46, h45, e45, h30, e30, h41, e41, bind, Except.bind, pure, Except.pure]
+  simp [PC.b155, ev, evL, NanoMain.val, prim, h46, e46, h128, e128, bind, Except.bind, pure, Except.pure]
 theorem X28 : F [] 155 PC.d155 [.b []] = .ok [.b []] :=
-  g28 _ _ _ _ _ (cal 110 155 PC.d110 rfl) X27b (cal 109 155 PC.d109 rfl) X28a (cal 123 155 PC.d123 rfl) X28b
-    (cal 134 155 PC.d134 rfl) X28d
+  g28 _ _ _ (cal 110 155 PC.d110 rfl) X27b (cal 154 155 PC.d154 rfl) X28g
 
 /-! the fuel-clause steps on no tokens: `t55` (push-free) finds no step clause first and `t51` (push-free) no `_`, so
 `t58` and `t54` return their input, and `t10` = `t54 (t58 (t50 t))` returns the empty Buf -/
