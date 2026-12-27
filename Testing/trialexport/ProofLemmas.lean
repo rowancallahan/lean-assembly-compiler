@@ -37,6 +37,8 @@ theorem prod_casesOn {α β : Type} {γ : Sort u} (t : α × β) (f : α → β 
 
 /-- `f x`, marked: the rules below push `f` (a structure's fields as pairs) to the ends of an `if` or a loop -/
 def E {α β : Type} (f : α → β) (x : α) : β := f x
+/-- given as a step: left to the kernel, `f x = E f x` may unfold `x` first and evaluate the program's tests -/
+theorem E_rfl {α β : Type} (f : α → β) (x : α) : f x = E f x := rfl
 theorem E_ite {α β : Type} (f : α → β) (c : Prop) [Decidable c] (a b : α) : E f (if c then a else b) = if c then E f a else E f b := by split <;> rfl
 theorem E_dite {α β : Type} (f : α → β) (c : Prop) [Decidable c] (a : c → α) (b : ¬ c → α) :
     E f (if h : c then a h else b h) = if h : c then E f (a h) else E f (b h) := by split <;> rfl
@@ -47,7 +49,13 @@ theorem E_lit {A α β : Type} (f : α → β) (s k : A) (d : Decidable (s = k))
   · subst h; simp
   · simp [h]
 /-- `match` on a literal as a plain `if`. Used first: a rule that rewrites `s` only in the test would leave `▸` with the old `s` -/
-theorem lit_if {A α : Type} (s k : A) (d : Decidable (s = k)) (a b : α) :
+theorem lit_if {A α : Type} (s k : A) (d : Decidable (s = k)) [d' : Decidable (k = s)] (a b : α) :
+    @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (k = s) d' a b := by   -- the literal left, as nano writes it
+  by_cases h : s = k
+  · subst h; simp
+  · simp [h, Ne.symm h]
+/-- the same with the test as Lean writes it -/
+theorem lit_if' {A α : Type} (s k : A) (d : Decidable (s = k)) (a b : α) :
     @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (s = k) d a b := by
   by_cases h : s = k
   · subst h; simp

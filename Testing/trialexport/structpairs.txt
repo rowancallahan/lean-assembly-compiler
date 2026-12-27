@@ -404,3 +404,52 @@ def m (x : List UInt8) : List UInt8 := put [] (hu ⟨rd x 0, ⟨rd x 1, rd x 2�
 -- nano:
 def hu (q : UInt64 × (UInt64 × UInt64) × UInt64) (a : UInt64) : UInt64 := let (x, r) := q; let (t, w) := r; let (y, z) := t;  let v1 := if z < 0 then (x, (y, z), w) else (x, (y, z), w); let (vx, vr) := v1; let (vt, vw) := vr; let (vy, vz) := vt; let d := vy; if d == 3 then a else let v2 := d; vw
 def m (x : List UInt8) : List UInt8 := put [] (hu (rd x 0, (rd x 1, rd x 2), rd x 3) (rd x 4))
+## match_gives_struct
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P := match p.y with | 18446744073709551615 => p | _ => { p with x := p.y }
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1))).x) 1
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; let d := py; if 18446744073709551615 == d then (px, py) else (py, py)
+def m (x : List UInt8) : List UInt8 := let (fx, fy) := f (rd x 0, rd x 1); put (put [] fx) 1
+## match_gives_struct_loop
+structure P where
+  x : UInt64
+  y : UInt64
+def lp : Nat → P → P
+  | 0, p => (match p.x with | 1 => p | _ => { p with y := p.y })
+  | n + 1, p => lp n { p with x := p.y, y := 300 }
+def m (x : List UInt8) : List UInt8 := put [] (lp (len' x) (P.mk (rd x 0) (rd x 1))).x
+-- nano:
+def lp : Nat → UInt64 × UInt64 → UInt64 × UInt64
+  | 0, p => let (px, py) := p; let d := px; if 1 == d then (px, py) else (px, py)
+  | n + 1, p => let (px, py) := p; lp n (py, 300)
+def m (x : List UInt8) : List UInt8 := let (a, b) := lp (len' x) (rd x 0, rd x 1); put [] a
+## match_closed_op
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := match (7 * 7) / (p.y * 3) with | 0 => 1 | _ => p.x
+def m (x : List UInt8) : List UInt8 := put [] (f (P.mk (rd x 0) (rd x 1)))
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 := let (px, py) := p; let d := (7 * 7) / (py * 3); if 0 == d then 1 else px
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0, rd x 1))
+## match_big_number
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := match p.y * 9223372036854775808 with | 5 => 1 | _ => p.x
+def m (x : List UInt8) : List UInt8 := put [] (f (P.mk (rd x 0) (rd x 1)))
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 := let (px, py) := p; let d := py * 9223372036854775808; if 5 == d then 1 else px
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0, rd x 1))
+## if_big_number
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P := if 18446744073709551615 != p.y * 18446744073709551615 then P.mk p.y p.x else p
+def m (x : List UInt8) : List UInt8 := let q := f (P.mk (rd x 0) (rd x 1)); put [] q.x
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; if 18446744073709551615 == py * 18446744073709551615 then (px, py) else (py, px)
+def m (x : List UInt8) : List UInt8 := let (qx, qy) := f (rd x 0, rd x 1); put [] qx

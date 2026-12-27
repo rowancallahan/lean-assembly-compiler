@@ -1,6 +1,6 @@
 # TRIAL_PROOFGEN: checking a Lean program and nano's reading of it
 
-Branch `keep_round1_trialexport`, on wave1 a2e0c40e, 2026-12-27, Lean 4.35.0-rc3. Files: `Testing/trialexport/`, and `Testing/nattrial/` for `Nat` and `Int`.
+Branch `keep_round1_trialexport`, on batch_next5 10bdb90f, 2026-12-27, Lean 4.35.0-rc3. Files: `Testing/trialexport/`, and `Testing/nattrial/` for `Nat` and `Int`.
 Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here unless marked E (estimate).
 
 **Role (owner's decision, 2026-12-27): nano stays usable without Lean.** So structures come into nano's own front end (session STRUCT-NATIVE). This tool is
@@ -83,7 +83,7 @@ Programs without them keep the statement above and today's proofs; every test se
 
 ## Results
 
-Full gate on this version (84a64a99), 81 minutes beside another run (66 minutes on the version before). "Proved" includes: B2 makes code, and the code gives Lean's output on every input tried.
+Full gate on this version (4a1d60f6), 78 minutes on 4 cores beside a build. "Proved" includes: B2 makes code, and the code gives Lean's output on every input tried.
 
 | set | proved | other |
 |---|--:|---|
@@ -93,6 +93,7 @@ Full gate on this version (84a64a99), 81 minutes beside another run (66 minutes 
 | random programs | 1,436 of 1,500 | 59 are not valid Lean, 3 have no code (250 words), 2 refused with a clear message (Lean uses `UInt64 % Nat` there, nano has no such operator) |
 | random programs with `Nat` | 239 of 250 | 9 refused (constants of 2^64 or more), 2 skipped by the test |
 | random programs with `Int` | 242 of 250 | 8 refused (constants) |
+| loops by `match n with`, buffers handed on (`newforms.py`) | no refusal in 4,047 | generators of `counter/` and `own/`; most counter loops are refused by nano or Lean; 247 also through generate mode |
 | ordinary Lean forms | 49 of 61 | 12 not supported, listed in `pgforms.py` |
 | one token of the Lean side changed | 1 of 60 | proved, so the change has no effect (`a + 2^63` became `a - 2^63`, the same word); 59 get no theorem |
 
@@ -109,6 +110,14 @@ b7e519d8 broke 35 of 250 random `Nat` programs, and the new rule of NUM_RULE.md 
 One change repaired both: where the text does not show the type, the block becomes the argument of an identity function; one small lemma, about 40 lines of tool, half a morning. It missed one
 form: nano has no identity function on lists, and all 250 random `Int` programs were refused until an inner `let` was moved out of a list's `let` (15 lines, no lemma). In every case the
 tool stopped with an error; no wrong theorem. Expect such work again when nano's rules about types change.
+
+**Tried on the next front ends** (scratch merges, 2026-12-27). *Structures in nano's own front end* (`keep_round1_structnative` b07d376e): the oracle takes the structure program itself as text;
+559 of its first 2,500 random programs proved, no refusal, no difference; the others are refused by Lean or nano, 4 crash Lean, 2 hit the time limit. Generate mode needs no change. One file must follow the new layout
+rule: `Testing/trialexport/structnative.patch` (apply it when that branch lands, then delete it). *`=` `∧` `≤` in conditions* (`keep_round1_propcond` 269c3cf3): no change needed, 722 of 722 programs proved.
+*Enums*: not yet; encoding agreed (the constructor's number as a `UInt64`), claims only for valid numbers.
+
+**Large constants.** A test such as `a * 2^63 == 5`, or a `match` on it, could make Lean's kernel count to the constant, when it compared two forms of the same program. The forms found are fixed (fixed cases in
+`structpairs.txt` and `narrow/BigMatch.lean`). Two of the 2,500 programs above still do it, in a long `m` with nested structures. The effect is a time limit or a kernel error, never a wrong theorem.
 
 **Names nano refuses.** A def may not have a name of Lean's library. nano's compiler compares only hashes, so it also refuses a few harmless names: 10 of 20,200 tried, about 1 in 2,000.
 `nanoc.sh` names the def and the reason; the names the tool generates avoid them.

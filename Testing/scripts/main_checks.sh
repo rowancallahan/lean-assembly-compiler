@@ -323,14 +323,6 @@ s_fuzz_j() {
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
-s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accept / must refuse (aliasing), random programs against the rules
-  # of OwnSpec and Lean, and a self-test: a compiler without the final ownership check must be caught
-  [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
-  O="$W/own"; mkdir -p "$O"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$O/"
-  [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$O/"
-  ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
-  python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
-}
 s_proofgen() {  # Lean's own `m` against nano's table and code, proved per program
   [ -n "${PROOFGEN:-}" ] || { echo "proof tool and front-end oracle (Testing/trialexport/gate.sh): set PROOFGEN=1 (about 3 min) or PROOFGEN=full"; exit 77; }
   local m=fast; [ "$PROOFGEN" != full ] || m=full
@@ -342,6 +334,14 @@ s_proofgen() {  # Lean's own `m` against nano's table and code, proved per progr
   head -1 "$W/join.log"
   Testing/trialexport/compiled/code.sh riscv Testing/trialexport/Example.lean "$W/code" > "$W/code.log" 2>&1 || { tail -20 "$W/code.log"; exit 1; }
   head -1 "$W/code.log"
+}
+s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accept / must refuse (aliasing), random programs against the rules
+  # of OwnSpec and Lean, and a self-test: a compiler without the final ownership check must be caught
+  [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
+  O="$W/own"; mkdir -p "$O"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$O/"
+  [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$O/"
+  ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
+  python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
