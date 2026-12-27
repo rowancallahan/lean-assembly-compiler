@@ -31,6 +31,9 @@ variable {P : Prog} {env : List V}
 /-- a literal that nano's reader must not take for a `Nat` (used as a def of the generated text) -/
 def lit64 (a : UInt64) : UInt64 := a
 
+/-- a closed operation: its value, which the kernel computes on `Nat` -/
+theorem closed {a : UInt64} {k : Nat} (h : a.toNat = k) : V.w (UInt64.ofNat k) = V.w a := by subst h; rw [UInt64.ofNat_toNat]
+
 theorem conv {e : X} {r r' : V} (h : Ev P env e r) (hr : r = r') : Ev P env e r' := hr ▸ h
 
 /-- `if c then a else b`; `q` is the Bool nano's test gives -/
