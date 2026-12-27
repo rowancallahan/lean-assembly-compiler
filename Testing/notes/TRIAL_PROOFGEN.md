@@ -110,6 +110,14 @@ One change repaired both: where the text does not show the type, the block becom
 form: nano has no identity function on lists, and all 250 random `Int` programs were refused until an inner `let` was moved out of a list's `let` (15 lines, no lemma). In every case the
 tool stopped with an error; no wrong theorem. Expect such work again when nano's rules about types change.
 
+**Tried on the next front ends** (scratch merges, 2026-12-27). *Structures in nano's own front end* (`keep_round1_structnative` b07d376e): the oracle takes the structure program itself as text;
+559 of its first 2,500 random programs proved, no refusal, no difference; the others are refused by Lean or nano, 4 crash Lean, 2 hit the time limit. Generate mode needs no change. One file must follow the new layout
+rule: `Testing/trialexport/structnative.patch` (apply it when that branch lands, then delete it). *`=` `∧` `≤` in conditions* (`keep_round1_propcond` 269c3cf3): no change needed, 722 of 722 programs proved.
+*Enums*: not yet; encoding agreed (the constructor's number as a `UInt64`), claims only for valid numbers.
+
+**Large constants.** A test such as `a * 2^63 == 5`, or a `match` on it, could make Lean's kernel count to the constant, when it compared two forms of the same program. The forms found are fixed (fixed cases in
+`structpairs.txt` and `narrow/BigMatch.lean`). Two of the 2,500 programs above still do it, in a long `m` with nested structures. The effect is a time limit or a kernel error, never a wrong theorem.
+
 **Names nano refuses.** A def may not have a name of Lean's library. nano's compiler compares only hashes, so it also refuses a few harmless names: 10 of 20,200 tried, about 1 in 2,000.
 `nanoc.sh` names the def and the reason; the names the tool generates avoid them.
 

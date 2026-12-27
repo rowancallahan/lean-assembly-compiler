@@ -444,3 +444,12 @@ def m (x : List UInt8) : List UInt8 := put [] (f (P.mk (rd x 0) (rd x 1)))
 -- nano:
 def f (p : UInt64 × UInt64) : UInt64 := let (px, py) := p; let d := py * 9223372036854775808; if 5 == d then 1 else px
 def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0, rd x 1))
+## if_big_number
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P := if 18446744073709551615 != p.y * 18446744073709551615 then P.mk p.y p.x else p
+def m (x : List UInt8) : List UInt8 := let q := f (P.mk (rd x 0) (rd x 1)); put [] q.x
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; if 18446744073709551615 == py * 18446744073709551615 then (px, py) else (py, px)
+def m (x : List UInt8) : List UInt8 := let (qx, qy) := f (rd x 0, rd x 1); put [] qx

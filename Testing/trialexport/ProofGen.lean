@@ -200,7 +200,7 @@ where
     let val := .lam `a t (mkAppN (mkConst (n ++ `casesOn) (1 :: us)) (ps ++ #[.lam `a t vT .default, .bvar 0] ++ arms)) .default
     let s ← get; set { s with auxN := s.auxN + 1 }
     let en := r.ns ++ `nano ++ Name.mkSimple s!"enc{s.auxN}"
-    addDecl (.defnDecl { name := en, levelParams := [], type := .forallE `a t vT .default, value := val, hints := ReducibilityHints.abbrev, safety := .safe })
+    addDecl (.defnDecl { name := en, levelParams := [], type := .forallE `a t vT .default, value := val, hints := .regular 1, safety := .safe })
     let env := t
     let d := tupP r env (comps.toList.map fun c => (c.x, c.dx, c.dv, c.dp env))
     let cs := comps
