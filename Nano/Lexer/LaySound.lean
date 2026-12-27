@@ -390,7 +390,7 @@ theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.
     (o := l24 o (code (nlW x i.toNat (wordEnd x.length x i.toNat) s)).toUInt64 i)
   rw [S, nl_fin _ _ _ _ (A.code _ (fun r => nlW_suffix))]; rfl
 
-/-- the `.` of `a.add` -/
+/-- the `.` of `UInt64.add` -/
 theorem step_dot (K : Next n x) (A : At x i h s) :
     l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1)))) =
       fin o (go n x (i.toNat + 1) (dotTok s (LexSpec.isW (x.getD (i.toNat + 1) 0)))) := by

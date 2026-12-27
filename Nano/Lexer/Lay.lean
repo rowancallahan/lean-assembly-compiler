@@ -119,7 +119,7 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
   let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
   bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
 
--- the `.` of `a.add` (D); w: 1 when a word starts right after it
+-- the `.` of `UInt64.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
   let a := bget h 3 + w;
   let g := l16 h 0 (bget h 0 + 1);

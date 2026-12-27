@@ -687,7 +687,7 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
   let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
   bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
 
--- the `.` of `a.add` (D); w: 1 when a word starts right after it
+-- the `.` of `UInt64.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
   let a := bget h 3 + w;
   let g := l16 h 0 (bget h 0 + 1);
@@ -1665,7 +1665,7 @@ def t41 (t : Buf) : Buf :=
 
 /-! The OPERATOR FORMS (`t97`; specification `OpSpec.ops`, Nano/Lexer/OpSpec.lean): `~~~ E` (token 54) becomes
 `( E ^^^ M )` and a prefix `- E` becomes `( E * M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( A + B )`,
-`a.add B` becomes `( a <<< 0 + B )`.  `t95` is the rewrite, one token per step: the stack `s` (top at `d`) holds
+`max P Q`, `min P Q` (one token each) become an `if` (`t101`, `t102`).  `t95` is the rewrite, one token per step: the stack `s` (top at `d`) holds
 OpSpec.go's cells, `q` its state (6: an argument just ended, a step without a token), `o` the output; `t93` tells what a token
 is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes the end of one; `t99` is the
 operator of a name token (`OpSpec.mtag`; one row per operator: its name read by `t98` as a number, 6 bits per letter).
@@ -1752,7 +1752,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let e := t0 t i;
       if e == 0 then bnew
       else if bget t e == 55 then
-        if q == 1 then bnew else if q == 5 then bnew
+        if (q &&& 3) == 1 then bnew
         else if e + 1 < bsize t then
           let g := t0 t (e + 1);
           let m := t99 t (e + 1) g;
@@ -1767,8 +1767,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           let h := t101 t i e;
           if h == 2 then t95 n t e d s (t104 s d) (t6 16777216 t i e o)
           else if h < 2 then bnew
-          else if q == 1 then bnew
-          else if q == 5 then bnew
+          else if (q &&& 3) == 1 then bnew
           else t95 n t h d s (t104 s d) (t102 t e (t0 t e) h (t100 t i e) o)
         else if k == 2 then t95 n t e (d + 1) (t70 3 s d 0) 0 (t6 16777216 t i e o)
         else if u == 4 then bnew
@@ -1799,8 +1798,9 @@ def t96 : Nat → Buf → UInt64 → UInt64 → UInt64
     else 1
 
 def t97 (t : Buf) : Buf :=
-  if t96 16777216 t 0 0 == 1 then t
-  else if t96 16777216 t 0 0 == 2 then
+  let r := t96 16777216 t 0 0;
+  if r == 1 then t
+  else if r == 2 then
     let o := t95 33554432 t 0 0 (bpush bnew 0) 0 bnew;
     if bsize o < 16777216 then o else bnew
   else bnew

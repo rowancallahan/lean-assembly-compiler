@@ -22,7 +22,7 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
-* D (a `.` in a name): the `.` of `a.add` touches the word before it and a word after it.
+* D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.
 * NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
   starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
   token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
@@ -145,7 +145,7 @@ def scopeTok (s : St) (c : Nat) : St :=
 `=>` -/
 def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
 
-/-- the `.` of `a.add` (D): right after a token an argument can follow; `w`: a word starts right after it -/
+/-- the `.` of `UInt64.add` (D): right after a token an argument can follow; `w`: a word starts right after it -/
 def dotTok (s : St) (w : Bool) : St :=
   { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && (s.adj && w) }
 

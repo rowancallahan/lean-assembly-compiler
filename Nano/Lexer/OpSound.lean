@@ -474,12 +474,12 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
         have hEl : E.toNat < t.length := bget_pos k55 (by decide)
         have hE1 : (E + 1).toNat = E.toNat + 1 := add1 (by omega)
         simp only [ite_true, k55] at hne ⊢
-        by_cases q1' : q = 1
-        · simp only [bT q1', ite_true] at hne; exact absurd rfl hne
-        by_cases q5' : q = 5
-        · simp only [bF q1', bT q5', Bool.false_eq_true, ite_true, ite_false] at hne; exact absurd rfl hne
+        by_cases q3 : q &&& 3 = 1
+        · simp only [bT q3, ite_true] at hne; exact absurd rfl hne
+        have q1' : q ≠ 1 := by rintro rfl; exact q3 (by decide)
+        have q5' : q ≠ 5 := by rintro rfl; exact q3 (by decide)
         rw [ite_eq_right (by rw [PipeSpec.tn1, PipeSpec.tn5]; simp [q1', q5'])]
-        simp only [bF q1', bF q5', Bool.false_eq_true, ite_false] at hne ⊢
+        simp only [bF q3, Bool.false_eq_true, ite_false] at hne ⊢
         by_cases hlt2 : E + 1 < bsize t
         case neg => rw [ite_eq_right hlt2] at hne; exact absurd rfl hne
         rw [ite_eq_left hlt2] at hne ⊢
@@ -549,12 +549,11 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
           have x4 : ¬ t101 t i E < 2 := by
             rw [UInt64.lt_iff_toNat_lt] at x2 ⊢; omega
           simp only [ite_eq_right x3, ite_eq_right x4, f1] at hne ⊢
-          by_cases q1' : q = 1
-          · rw [ite_eq_left q1'] at hne; exact absurd rfl hne
-          rw [ite_eq_right q1'] at hne ⊢
-          by_cases q5' : q = 5
-          · rw [ite_eq_left q5'] at hne; exact absurd rfl hne
-          rw [ite_eq_right q5'] at hne ⊢
+          by_cases q3 : q &&& 3 = 1
+          · rw [ite_eq_left q3] at hne; exact absurd rfl hne
+          rw [ite_eq_right q3] at hne ⊢
+          have q1' : q ≠ 1 := by rintro rfl; exact q3 (by decide)
+          have q5' : q ≠ 5 := by rintro rfl; exact q3 (by decide)
           rw [ite_eq_right (by rw [PipeSpec.tn5]; simp [q1', q5']), f6]
           rw [t102_eq t E (t0 t E) (t101 t i E) _ k o ht f3 f4 f5 f2] at hne ⊢
           obtain ⟨out, g1, g2, g3⟩ := t95_sound n t (t101 t i E) d s Q _ cs f ht f5 hr h0 (by omega) a2 (by omega) hne
@@ -740,6 +739,7 @@ theorem t97_sound (t : Buf) (ht : t.length < 16777216) (h : t97 t ≠ []) :
   have h96 := t96_sound 16777216 (t.length + 1) t 0 0 [] ht (by simp) (by simp) (.inl ⟨rfl, rfl⟩)
   simp only [UInt64.toNat_zero, List.drop_zero] at h96
   unfold t97 at h ⊢
+  simp only at h ⊢
   unfold ops
   by_cases h1 : t96 16777216 t 0 0 = 1
   · rw [ite_eq_left (bT h1)] at h ⊢
@@ -748,7 +748,6 @@ theorem t97_sound (t : Buf) (ht : t.length < 16777216) (h : t97 t ≠ []) :
   by_cases h2 : t96 16777216 t 0 0 = 2
   · rw [ite_eq_left (bT h2)] at h ⊢
     rw [h96.2 h2]
-    simp only at h ⊢
     by_cases hlt : bsize (t95 33554432 t 0 0 (bpush bnew 0) 0 bnew) < 16777216
     · rw [ite_eq_left hlt] at h ⊢
       obtain ⟨out, g1, g2, g3⟩ := t95_sound 33554432 t 0 0 (bpush bnew 0) 0 bnew [0] (2 * t.length + 2) ht (by simp) rep0 rfl

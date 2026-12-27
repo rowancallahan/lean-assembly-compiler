@@ -29,7 +29,7 @@ def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then
 
 /-- operators, longest first: (bytes, tag).  52: Lean's `f <| x` and its other spelling `f $ x` (Lean wants whitespace
 after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
-54: `~~~`, 55: the `.` of `a.add` and `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`. -/
+54: `~~~`, 55: the `.` of `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`. -/
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),

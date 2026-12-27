@@ -55,7 +55,7 @@ theorem ok_145 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_146 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 146) :
     Spec146 inp (defMean inp κC ms PC.d146) := by
   intro a0
-  refine defMean_den (C.t97 a0) PC.b146 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.t97 a0) PC.b146 ([.b a0] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b146
   den_unfold
   den
