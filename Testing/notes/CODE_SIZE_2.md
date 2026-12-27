@@ -40,7 +40,16 @@ Self-compile on ARM: 2,675 M → 2,406 M instructions (−10 %).
 
 ## 3. Checks
 
-PENDING: the full gate is still running.
+On d7f55da5 (steps A and B on b05e1272), every step of `main_checks.sh` with ROOT, X86, ARM, KERNELS, FEAT passes: the RISC-V, ARM and x86-64
+headlines with their axiom lists, `leanchecker`, selfhost, fuzzers, kernels, cleanstop. Skipped: prelude_reexport (no `leanexport`), nk_lean, probes.
+arm, fuzz_lean and fuzz_feat failed first on missing setup (DeepMind's model, `~/.elan/bin/lean`) and passed when re-run with it.
+Against b05e1272: least memory, status and output equal to the byte in 120 runs (`memcheck.py`) and on 60 programs with operand runs nested 1 to 6
+deep (`grpmem.py`); 1,300 files under Testing: 680 the same on 4 inputs, 619 rejected by both, 1 too slow in both; 400 fuzz programs, no regression.
+Clean stop: the exact boundary of a group is tested (`programs/cleanstop/grp.lean`), same work size as before.
+
+With wave1 (b7e519d8) merged, C is 646,416 B (wave1 alone 795,780). Checks of that merge: still running. **When merging**: `SelfInPath.lean` and
+`SelfInQuiet.lean` name C's defs by index AND hold hand-written lemmas: take the side with the hand edits, then run `selfin_update.sh` with THAT
+side's `self_S_input.txt`. Only the root step builds them.
 
 ## 4. Considered and not built
 
