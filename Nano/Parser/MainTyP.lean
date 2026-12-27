@@ -259,7 +259,8 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
       ⟨m3, t3⟩ ⟨m4, t4⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     obtain ⟨k1, k2⟩ := join_fits hj hk
-    refine TyN.ite (by split <;> simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
+    refine TyN.ite (by repeat' split
+                       all_goals simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
       (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
       (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
   case B.op =>

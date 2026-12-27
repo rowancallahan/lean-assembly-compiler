@@ -335,13 +335,13 @@ theorem ite_of {P venv T c d xt xe v} (bc : Bool) (hB : EvB P venv c bc) (hv : E
   · exact .iteF hB hv
   · exact .iteT hB hv
 
-theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x)) (hy : Ev P venv xb (nv n y))
-    (hc : CmpTab.CmpOk cmp) (hbc : CmpTab.sem cmp x y = bc)
-    (hv : Ev P venv (if bc then xt else xe) v) : Ev P venv (iteX r n cmp xa xb xt xe) v := by
+theorem cond_evC {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x)) (hy : Ev P venv xb (nv n y))
+    (hc : cmp = 1 ∨ cmp = 2) (hbc : CmpTab.sem cmp x y = bc)
+    (hv : Ev P venv (if bc then xt else xe) v) : Ev P venv (iteC r n cmp xa xb xt xe) v := by
   subst hbc
   have h21 : ((2 : Nat) = 1) = False := by decide
   rcases hc with rfl | rfl <;> cases n <;> simp only [nv, Bool.false_eq_true, ↓reduceIte] at hx hy hv <;>
-    simp only [iteX, Bool.false_eq_true, h21, ↓reduceIte]
+    simp only [iteC, Bool.false_eq_true, h21, ↓reduceIte]
   · refine ite_of (decide (x = y)) ?_ (by simpa using hv)
     have h := EvB.eq (P := P) (env := venv) (ls := [1]) (ls' := [0]) (B := .c "Bool" []) (tr := .c "Bool.true" [])
       (T := U) (I := beqInstU) hx hy
@@ -355,6 +355,15 @@ theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x
   · refine ite_of (decide (x < y)) ?_ (by simpa using hv)
     have h := EvB.ltN (P := P) (env := venv) (ls := [0]) (T := .c "Nat" []) (I := .c "instLTNat" []) hx hy
     rwa [show decide (x.toNat < y.toNat) = decide (x < y) by simp [UInt64.lt_iff_toNat_lt]] at h
+
+theorem cond_ev {P venv n xa xb x y cmp r xt xe v bc} (hx : Ev P venv xa (nv n x)) (hy : Ev P venv xb (nv n y))
+    (hc : CmpTab.CmpOk cmp) (hbc : CmpTab.sem cmp x y = bc)
+    (hv : Ev P venv (if bc then xt else xe) v) : Ev P venv (iteX r n cmp xa xb xt xe) v := by
+  unfold iteX
+  rcases hc with rfl | rfl | rfl
+  · exact cond_evC hx hy (.inl rfl) hbc hv
+  · exact cond_evC hx hy (.inr rfl) hbc hv
+  · exact cond_evC hy hx (.inr rfl) (by rw [← hbc, CmpTab.sem_2, CmpTab.sem_4]) hv
 
 theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont a) (hb : NodeOK P cx cxe res k Kont b)
     (ht : NodeOK P cx cxe res k Kont t) (hel : NodeOK P cx cxe res k Kont e) :

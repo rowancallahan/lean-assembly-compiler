@@ -44,14 +44,14 @@ abbrev BinCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (op : Nat) (a
   emit cx bs (some .uw) a = some (x, some .uw) → emit cx bs (some .uw) b = some (y, some .uw) → OpTab.OpOk op →
   ME bs (some .uw) a x (some .uw) → ME bs (some .uw) b y (some .uw) → ME bs exp (.bin op a b) (binX op x y) (some .uw)
 
-/-- `if a (==|<) b then t else e`: `n` = the comparison is at Nat, `r` = the branches' shape -/
+/-- `if a (==|<|>) b then t else e`: `n` = the comparison is at Nat, `r` = the branches' shape -/
 abbrev IteCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (cmp : Nat) (a b t e : Na) (n : Bool) (x y tx ex : X)
     (ts es : Option Sh) (r : Sh),
   (natE cx.nat bs a && natE cx.nat bs b) = n →
   emit cx bs (some (if n = true then Sh.nt else Sh.uw)) a = some (x, some (if n = true then Sh.nt else Sh.uw)) →
   emit cx bs (some (if n = true then Sh.nt else Sh.uw)) b = some (y, some (if n = true then Sh.nt else Sh.uw)) →
   emit cx bs exp t = some (tx, ts) → emit cx bs exp e = some (ex, es) → (exp <|> ts <|> es) = some r →
-  (cmp = 1) ∨ (cmp = 2) → agree r ts = true → agree r es = true →
+  (cmp = 1) ∨ (cmp = 2) ∨ (cmp = 4) → agree r ts = true → agree r es = true →
   ME bs (some (if n = true then Sh.nt else Sh.uw)) a x (some (if n = true then Sh.nt else Sh.uw)) →
   ME bs (some (if n = true then Sh.nt else Sh.uw)) b y (some (if n = true then Sh.nt else Sh.uw)) →
   ME bs exp t tx ts → ME bs exp e ex es → ME bs exp (.ite cmp a b t e) (iteX r n cmp x y tx ex) (some r)

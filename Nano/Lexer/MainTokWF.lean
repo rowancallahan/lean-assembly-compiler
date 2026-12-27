@@ -153,8 +153,8 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   | nil => exact .nil
   | cons hs _ ih => exact step_tok hs ih
 
-/-- the condition tokens and the `fun` tokens are not parser tokens -/
-theorem cm_ok (t : UInt64) (l : 60 ≤ t) : okTag t.toNat = false := by
+/-- the condition tokens but `>` (60) and the `fun` tokens are not parser tokens -/
+theorem cm_ok (t : UInt64) (l : 61 ≤ t) : okTag t.toNat = false := by
   cases e : okTag t.toNat
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
@@ -223,16 +223,26 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
-  | @cm r t l u _ _ =>
+  | @cm r t l u _ ih =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    by_cases e : t = 60
+    · subst e
+      have hok : okTag 60 = true := by decide
+      simp only [List.map_cons, detokA, show (60 : UInt64).toNat = 60 from rfl, show ¬ (60 = 5) by decide, show ¬ (60 = 14) by decide, hok, ite_false, ite_true] at h
+      obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
+      exact ⟨_, .kw 60 (by decide) (by decide) (by decide) h'⟩
+    have l : 61 ≤ t := by
+      rw [UInt64.le_iff_toNat_le] at l ⊢
+      have : t.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+      simp only [UInt64.reduceToNat] at l ⊢; omega
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h
   | @fn r t l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    have l : 60 ≤ t := UInt64.le_trans (by decide) l
+    have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h

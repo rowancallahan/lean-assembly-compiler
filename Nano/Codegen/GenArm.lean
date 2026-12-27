@@ -219,7 +219,7 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let c := (if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999);
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
-  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if y == 1 then
@@ -288,7 +288,7 @@ def a25 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 3 then
     let o0 := bpush (a11 o 16) (a33 5 6);
     let h := bsize o0;
-    let o1 := bpush o0 (if z == 1 then 1409286145 else 1409286146);
+    let o1 := bpush o0 (if z == 1 then 1409286145 else if z == 4 then 1409286153 else 1409286146);
     (r1, (o1, (bset k ((n - 2) * 3 + 1) h, f))) else
   if c == 4 then
     let h := bsize o;

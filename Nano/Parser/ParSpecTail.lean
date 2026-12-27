@@ -275,7 +275,7 @@ theorem up_all (f : Nat) :
     obtain ⟨t', tt', ht', R5⟩ := nt htl hsp.1
     obtain ⟨e', te', he', R7⟩ := ne htl hsp.2
     obtain ⟨z', hz', Rz⟩ := join_R R5 R7 hj
-    exact ⟨.ite (if c = 23 then 1 else 2) a b t' e', z',
+    exact ⟨.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a b t' e', z',
       by simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, ht', he', hz', Option.map_some], Rz⟩
   case E.bin =>
     intro cx tl ts nx e ty r nx' _ hft nb htl hsp; rw [hft]; exact nb htl hsp

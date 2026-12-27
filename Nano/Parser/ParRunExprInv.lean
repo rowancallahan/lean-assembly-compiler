@@ -10,7 +10,7 @@ macro "inv_auto" : tactic => `(tactic| (
     (try (obtain ⟨rfl, rfl⟩ := h)) <;> simp_all))
 
 theorem ifCmp_inv {tl st k st'} (h : stepF (.ifCmp tl) st = some (k, st')) :
-    ∃ c r, (st.toks = .k 23 :: r ∧ c = 1 ∨ st.toks = .k 20 :: r ∧ c = 2) ∧ k = [.expr 0 2, .ifThen c tl] ∧ st' = { st with toks := r } := by
+    ∃ c r, (st.toks = .k 23 :: r ∧ c = 1 ∨ st.toks = .k 20 :: r ∧ c = 2 ∨ st.toks = .k 60 :: r ∧ c = 4) ∧ k = [.expr 0 2, .ifThen c tl] ∧ st' = { st with toks := r } := by
   inv_auto
 
 theorem ifThen_inv {c tl st k st'} (h : stepF (.ifThen c tl) st = some (k, st')) :

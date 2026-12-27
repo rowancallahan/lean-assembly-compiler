@@ -199,15 +199,21 @@ theorem OK_apps_iff {j : Nat} {f : X} {xs : List X} : OK j (apps f xs) ↔ OK j 
     exact ⟨⟨h1.1, h2.1⟩, fun y hy => ⟨h1.2 y hy, by simpa using h2.2 y hy⟩⟩
   · exact fun ⟨hf, hx⟩ => OK_apps hf hx
 
-theorem OK_iteX (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
-    (ha : OK j a) (hb : OK j b) (ht : OK j t) (he : OK j e) : OK j (iteX r n cmp a b t e) := by
+theorem OK_iteC (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
+    (ha : OK j a) (hb : OK j b) (ht : OK j t) (he : OK j e) : OK j (iteC r n cmp a b t e) := by
   have hda := dropHead_OK a j ha
   have hdb := dropHead_OK b j hb
   have hr := OK_shTy j r
   have hu : OK j U := ⟨rfl, rfl⟩
   have hN : OK j (X.c "Nat" []) := ⟨rfl, rfl⟩
-  cases n <;> simp only [iteX] <;> split <;>
+  cases n <;> simp only [iteC] <;> split <;>
     simp [beqInstU, OK_apps_iff, OK_c, ha, hb, ht, he, hda, hdb, hr, hu, hN]
+
+theorem OK_iteX (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
+    (ha : OK j a) (hb : OK j b) (ht : OK j t) (he : OK j e) : OK j (iteX r n cmp a b t e) := by
+  unfold iteX; split
+  · exact OK_iteC j r n 2 hb ha ht he
+  · exact OK_iteC j r n cmp ha hb ht he
 
 /-! ## binder kinds -/
 

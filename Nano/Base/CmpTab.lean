@@ -70,36 +70,39 @@ def row : Nat → Row
   | 2 => { code := 2, tag := 20, src := true, sem := fun x y => decide (x < y), br := .bltu, swap := false }
   | 3 => { code := 3, tag := 0, src := false,
            sem := fun x y => decide (x + 9223372036854775808 < y + 9223372036854775808), br := .blt, swap := false }
-  | _ + 4 => bad
+  | 4 => { code := 4, tag := 60, src := true, sem := fun x y => decide (y < x), br := .bltu, swap := true }
+  | _ + 5 => bad
 
 /-- on a literal code `simp` reads the row; a symbolic `row c` stays folded -/
-theorem row_big (n : Nat) : row (n + 4) = bad := rfl
-attribute [simp] row.eq_1 row.eq_2 row.eq_3 row.eq_4 row_big
+theorem row_big (n : Nat) : row (n + 5) = bad := rfl
+attribute [simp] row.eq_1 row.eq_2 row.eq_3 row.eq_4 row.eq_5 row_big
 
 /-- the source codes; `rcases h with rfl | rfl` (or `cmp_cases h`) splits on them -/
-@[simp] abbrev CmpOk (c : Nat) : Prop := c = 1 ∨ c = 2
+@[simp] abbrev CmpOk (c : Nat) : Prop := c = 1 ∨ c = 2 ∨ c = 4
 
 set_option hygiene false in
 /-- `cmp_cases h` (h : CmpOk c): one goal per source row, `c` replaced by the code -/
-macro "cmp_cases " h:term : tactic => `(tactic| obtain rfl | rfl := $h)
+macro "cmp_cases " h:term : tactic => `(tactic| obtain rfl | rfl | rfl := $h)
 
 /-- every code reads one of the rows: a fact about all codes is one case per row plus `bad` -/
-theorem row_cases (c : Nat) : c = 1 ∨ c = 2 ∨ c = 3 ∨ row c = bad := by
+theorem row_cases (c : Nat) : c = 1 ∨ c = 2 ∨ c = 3 ∨ c = 4 ∨ row c = bad := by
   match c with
-  | 0 => exact .inr (.inr (.inr rfl))
+  | 0 => exact .inr (.inr (.inr (.inr rfl)))
   | 1 => exact .inl rfl
   | 2 => exact .inr (.inl rfl)
   | 3 => exact .inr (.inr (.inl rfl))
-  | n + 4 => exact .inr (.inr (.inr rfl))
+  | 4 => exact .inr (.inr (.inr (.inl rfl)))
+  | n + 5 => exact .inr (.inr (.inr (.inr rfl)))
 
 /-- the table is consistent: a source code is a row marked `src` that sits at its own code and has a token -/
 theorem ok_iff (c : Nat) : CmpOk c ↔ (row c).src = true := by
-  rcases row_cases c with rfl | rfl | rfl | h
+  rcases row_cases c with rfl | rfl | rfl | rfl | h
+  · simp
   · simp
   · simp
   · simp
   · rw [h]; simp only [CmpOk, bad, Bool.false_eq_true, iff_false]
-    rintro (rfl | rfl) <;> simp [bad] at h
+    rintro (rfl | rfl | rfl) <;> simp [bad] at h
 theorem row_code {c : Nat} (h : CmpOk c) : (row c).code = c ∧ (row c).tag ≠ 0 := by
   cmp_cases h <;> decide
 
@@ -108,6 +111,7 @@ def sem (c : Nat) (x y : UInt64) : Bool := (row c).sem x y
 
 @[simp] theorem sem_1 (x y : UInt64) : sem 1 x y = decide (x = y) := rfl
 @[simp] theorem sem_2 (x y : UInt64) : sem 2 x y = decide (x < y) := rfl
+@[simp] theorem sem_4 (x y : UInt64) : sem 4 x y = decide (y < x) := rfl
 @[simp] theorem sem_3 (x y : UInt64) : sem 3 x y = decide (x + 9223372036854775808 < y + 9223372036854775808) := by
   unfold sem; rw [row.eq_4]
 
@@ -123,10 +127,11 @@ def taken (c : Nat) (p q : UInt64) : Prop :=
 theorem taken_iff (c : Nat) (p q : UInt64) : taken c p q ↔ sem c p q = true := by
   have hlt : ∀ (x y : UInt64), x.toNat < y.toNat ↔ decide (x < y) = true := fun x y => by
     rw [decide_eq_true_iff, UInt64.lt_iff_toNat_lt]
-  rcases row_cases c with rfl | rfl | rfl | h
+  rcases row_cases c with rfl | rfl | rfl | rfl | h
   · simp [taken, sem, Br.holds]
   · exact hlt p q
   · exact hlt _ _
+  · exact hlt q p
   · unfold taken sem; rw [h]; exact hlt p q
 
 end CmpTab
