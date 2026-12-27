@@ -71,6 +71,11 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
     e = f"{O}/E.src"; subprocess.run([sys.executable, f"{H}/build_E.py", e], check=True, stdout=subprocess.DEVNULL); add("E", "E", rd(e))
     add("C", "self_S_input", rd(f"{V}/self_S_input.txt"))
 
+# a program with a `structure`: nano's term has pairs where Lean's has the structure, so the terms cannot be compared here;
+# Testing/nano/structnative/prove.py proves for such programs that nano's text computes Lean's `m`
+ST = [n for _, n, t in P if re.search(rb"(?m)^\s*structure\b", t)]; P = [p for p in P if p[1] not in ST]
+print("not compared (structures):", *ST)
+
 # ---------------------------------------------------------------- self-test texts: one token of the program changed
 TOK = re.compile(rb"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
 OPS = [b"+", b"-", b"*", b"/", b"%", b"&&&", b"|||", b"^^^"]
