@@ -2,7 +2,7 @@
 floor fast examples 9 22
 floor fast kernels 28 205
 floor fast kernels-natural 6 14
-floor fast probes 400 993
+floor fast probes 402 999
 floor fast fuzz-nanogen 62 252
 floor fast hand-probes 231 1141
 floor fast base-gaps 0 0
@@ -12,11 +12,12 @@ floor fast lit_probe 282 740
 floor fast widen_probe 112 195
 floor fast letnl_probe 32 90
 floor fast layout_probe 43 102
-floor fast fuzz-feat 75 384
+floor fast fun_probe 228 1001
+floor fast fuzz-feat 84 424
 floor full examples 9 22
 floor full kernels 28 205
 floor full kernels-natural 6 14
-floor full probes 400 993
+floor full probes 402 999
 floor full fuzz-nanogen 626 2570
 floor full hand-probes 231 1141
 floor full base-gaps 0 0
@@ -26,10 +27,11 @@ floor full lit_probe 282 740
 floor full widen_probe 112 195
 floor full letnl_probe 32 90
 floor full layout_probe 43 102
-floor full fuzz-feat 665 3315
-floor full fuzz-feat-mutants 243 1222
-floor full E 1 395
-floor full C 1 437
+floor full fun_probe 228 1001
+floor full fuzz-feat 700 3487
+floor full fuzz-feat-mutants 265 1335
+floor full E 1 415
+floor full C 1 457
 d3a08d10156a - lean-rejects -  # base-gaps/base_gaps0
 4106a9cd3bfe - lean-rejects -  # base-gaps/base_gaps1
 8a5a5cbfe421 - lean-rejects -  # base-gaps/base_gaps2

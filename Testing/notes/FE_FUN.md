@@ -62,3 +62,20 @@ No accepted program whose value differs from Lean's was found.
 against Lean's verdict and `#eval`. `feat_fuzz.py`, feature `fun`. `terms.py` reads fun_probe's texts and compares nano's
 term with Lean's. `kw_probe.py` rejects `fun`, `λ`, `rfl` as names.
 
+## Numbers
+
+| | base | branch |
+|---|--:|--:|
+| defs of C | 437 | 457 |
+| B2.bin (self_S, RISC-V) | 782,248 | 809,380 (+27,132, +3.5 %) |
+| self_X (C + the x86-64 back end, RISC-V) | 879,612 | 906,744 (+27,132) |
+| cold `lake build Joint JointLean`, 4 cores, idle machine | 474 s | 481 s |
+
+- The size is above the 25 KB line set for this task. Largest parts: rewrite loop `t126` 8.6 KB, equation header `t121`
+  3.0 KB, scan `t123` 2.1 KB, `flat` (`t131`) 1.7 KB, constructor names (`t124`, `t125`) 1.7 KB, repeated names (`t122`) 1.0 KB.
+- `SrcFacts.noFun` (C's own text has no `fun`) adds about 110 s of kernel time to SrcFacts, outside the Joint build.
+- `Cert.all_ok` passes Lean's default heartbeat limit at 457 defs: gen_cert.py sets 4,000,000 for it.
+- Probe set: 525 programs, 0 lost, 0 violations, 0 miscompiles.
+- terms (full): every def of fun_probe's 228 accepted programs is the same term as Lean's, or equal by proof.
+- Fuzz (seed 2, 400 programs + 97 mutants, RISC-V + ARM + x86-64): 0 value differences; 4 programs that Lean rejects, all
+  from the numeral gap above (in parameter form green accepts them too). So `feat_fuzz.py` with `fun` exits 1 on this seed.

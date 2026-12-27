@@ -156,7 +156,7 @@ theorem g28g (ms : List Fn) (G45 G30 G41 G127 : Fn)
     (h41 : ms[126]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) (h127 : ms[145]? = some G127) (e127 : G127 [.b []] = .ok [.b []]) :
     defMean [] κC ms PC.d146 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d146]
-  simp [PC.b146, ev, evL, NanoMain.val, prim, h45, e45, h30, e30, h41, e41, h127, e127, bind, Except.bind, pure, Except.pure]
+  simp [PC.b146, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, bind, Except.bind, pure, Except.pure]
 theorem X28g : F [] 146 PC.d146 [.b []] = .ok [.b []] :=
   g28g _ _ _ _ _ (cal 101 146 PC.d101 rfl) X28a (cal 115 146 PC.d115 rfl) X28b (cal 126 146 PC.d126 rfl) X28d
     (cal 145 146 PC.d145 rfl) X28f
