@@ -114,8 +114,14 @@ is fixed by a later use (`let t := (if c then [] else []); put t 1`, `let (p, q)
 the AST does not keep which was written). `put [] 1`, `if c then [] else []` as a def body or an argument are
 untouched. No program of the probe set, the examples or the self sources uses a lost form.
 
-Implementation `u95` (the result-leaf walk), `u96` (every let of the body), `u97`, called from `u80`; proof
-Nano/Parser/NumPNil.lean (new), NumSound.
+`let b := bnew` given back (2026-12-27, `nilN` / `bufAt`): a let whose value is the node `.prim 5 []` itself is
+allowed when its slot is the buffer operand of a buffer prim (`bsize`, `bget`, `bset`, `bpush`) somewhere in the
+body. ParSpec's types keep lists and buffers apart (`tyMatch`), so the value was written `bnew`, which Lean types at
+once. Probes bn01–bn20 against Lean. Still lost: `let b := bnew` that is only returned or passed to a def (bn17), in a
+tuple (bn15), under an `if` (bn11).
+
+Implementation `u95` (the result-leaf walk), `u96` (every let of the body), `u97`, `u115`–`u117` (`bufAt`, `nilN`),
+called from `u80`; proof Nano/Parser/NumPNil.lean (new), NumSound.
 
 ## 2. Def names vs Lean's root names (NameSpec)
 
@@ -155,7 +161,8 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 
 ## Lean-valid programs now rejected, most likely to be written first
 
-1. `let b := bnew; …` (probe n23). Rule: nil lets. `[]` and `bnew` are the same node `.prim 5 []` (ParSpec.pAtom), so
+1. (given back 2026-12-27 for a `b` used as a buffer, section 1b; what follows is the general fix)
+   `let b := bnew; …` (probe n23). Rule: nil lets. `[]` and `bnew` are the same node `.prim 5 []` (ParSpec.pAtom), so
    the AST rule cannot tell the typed `bnew` from the untyped `[]`.
    To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
    the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.

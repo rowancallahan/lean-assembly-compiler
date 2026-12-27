@@ -394,14 +394,21 @@ def rl : Nat → Nd → List Nd
 def isNil : Nd → Bool
   | .prim p _ => p == 5
   | _ => false
-/-- a node that is no let whose value has `[]` as a result leaf -/
+/-- slot `s` is the buffer operand of a buffer prim (`bsize`, `bget`, `bset`, `bpush`) -/
+def bufAt (s : Nat) : Nd → Bool
+  | .prim p (.loc s' _ :: _) => (p == 6 || p == 7 || p == 8 || p == 9) && s' == s
+  | _ => false
+/-- a node that is no let whose value has `[]` as a result leaf.  `let b := bnew; …` is allowed when `b` is the buffer
+operand of a buffer prim somewhere in the body: the parser's types (ParSpec `tyMatch`) then say that the value is
+`bnew`, not `[]`, and `bnew` has its type at once -/
 def nilN (f : Nat) : Nd → Bool
-  | .letE _ _ v _ => !(rl f v).any isNil
+  | .letE s _ v b => !(rl f v).any isNil || (isNil v && (nodes f b).any (bufAt s))
   | _ => true
 /-- NIL LETS.  `let t := (if c then [] else []); …`, `let (p, q) := ([], 1); …`, `match (if c then [] else []) with …`:
 Lean gives `[]` the type `List ?α` and finds `?α` only if a later use of the variable fixes it; otherwise it rejects
 the def (`don't know how to synthesize implicit argument α`).  nano rejects every let whose value has `[]` as a result
-leaf (through `if` branches, let bodies, `match` arms, tuple fields), used later or not.  (`DsSpec.noNilLet` is the
+leaf (through `if` branches, let bodies, `match` arms, tuple fields), used later or not, except `let b := bnew`
+with `b` used as a buffer (`nilN`).  (`DsSpec.noNilLet` is the
 token form of the plain case `let t := []`.) -/
 def nilOk (f : Nat) (e : Nd) : Bool := (nodes f e).all (nilN f)
 

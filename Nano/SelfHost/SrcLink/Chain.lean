@@ -76,13 +76,25 @@ import Nano.SelfHost.SrcLink.Data73
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 601816
-def T492 : List Tok := []
-def X491 : List UInt8 := x491
-def W491 : List UInt64 := w491
-def Ls492 : List DefA := []
+def F : Nat := 603752
+def T495 : List Tok := []
+def X494 : List UInt8 := x494
+def W494 : List UInt64 := w494
+def Ls495 : List DefA := []
+def T494 : List Tok := S494 ++ T495
+def Ls494 : List DefA := d494 :: Ls495
+def T493 : List Tok := S493 ++ T494
+def Ls493 : List DefA := d493 :: Ls494
+def X493 : List UInt8 := x493 ++ X494
+def W493 : List UInt64 := w493 ++ W494
+def T492 : List Tok := S492 ++ T493
+def Ls492 : List DefA := d492 :: Ls493
+def X492 : List UInt8 := x492 ++ X493
+def W492 : List UInt64 := w492 ++ W493
 def T491 : List Tok := S491 ++ T492
 def Ls491 : List DefA := d491 :: Ls492
+def X491 : List UInt8 := x491 ++ X492
+def W491 : List UInt64 := w491 ++ W492
 def T490 : List Tok := S490 ++ T491
 def Ls490 : List DefA := d490 :: Ls491
 def X490 : List UInt8 := x490 ++ X491
@@ -2540,5 +2552,8 @@ def D489 : List DefI := D488 ++ [di488]
 def D490 : List DefI := D489 ++ [di489]
 def D491 : List DefI := D490 ++ [di490]
 def D492 : List DefI := D491 ++ [di491]
+def D493 : List DefI := D492 ++ [di492]
+def D494 : List DefI := D493 ++ [di493]
+def D495 : List DefI := D494 ++ [di494]
 
 end SrcGen
