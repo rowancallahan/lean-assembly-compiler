@@ -3,7 +3,9 @@
 * `cntOK`   : the child counts the node builders give each tag (local, per node).
 * `ok_of_nodes` : every node of `n` has `cntOK` and passes the validation `nodeOK` (`v209`) ⇒ `n.ok` (ParRunFlat), hence
   `words_body : z.words = z.toNd.ser`. -/
+import Nano.Parser.ParRunCtr
 import Nano.Parser.ParRunFlat
+import Nano.Parser.ParRunWFStep
 namespace ParRun
 open ParSpec
 
@@ -125,7 +127,7 @@ end
 theorem words_body {ds : List DefR} {z : RN} (h : ∀ m ∈ nodes z, cntOK m = true ∧ nodeOK ds m = true) : z.words = (z.toNd).ser :=
   RN.words_eq z (ok_of_nodes ds z h)
 
-/-! ## the two arena invariants are preserved by every handler -/
+/-! arena_congr rfl rfl hi the two arena invariants are preserved by every handler -/
 theorem arena_congr {st st' : St} (hv : st'.vals = st.vals) (ha : st'.arena = st.arena) (h : ArenaInv st) : ArenaInv st' := by
   unfold ArenaInv at *; rw [hv, ha]; exact h
 
@@ -171,8 +173,31 @@ theorem call_arena (st : St) (k f : Nat) (r : Option Sh) (hi : ArenaInv st) :
   refine List.Perm.append_left _ ?_
   exact perm_aux _ _ _
 
+theorem mkCallN_vals {c : Callee} {d : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkCallN c d) st = some (k, st')) :
+    st'.arena = st.arena ∧ st'.vals.Perm st.vals := by
+  simp only [stepF] at h
+  split at h
+  · cases h; exact ⟨rfl, .refl _⟩
+  · split at h
+    · split at h
+      · cases h
+        refine ⟨rfl, ?_⟩
+        have e := ((List.reverse_perm _).trans ((ParSpec.fr_perm (place st c - 1) _).trans (List.reverse_perm (st.vals.take (st.vals.length - d))))).append_right (st.vals.drop (st.vals.length - d))
+        rwa [List.take_append_drop] at e
+      · cases h
+    · cases h
+
 theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : ArenaInv st) : ArenaInv st' := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d => obtain ⟨e1, e2⟩ := mkCallN_vals h; unfold ArenaInv at hi ⊢; rw [e1]; exact hi.trans (((List.reverse_perm _).trans (e2.symm.trans (List.reverse_perm _).symm)).flatMap_right _)
+  | armCnt stp i => cases stp <;> simp only [stepF, nextA] at h <;> (repeat' split at h) <;> first | (cases h; done) | (cases h; exact arena_congr rfl rfl hi)
+  | armBind stp i => simp only [stepF, nextA] at h; (repeat' split at h) <;> first | (cases h; done) | (cases h; exact arena_congr rfl rfl hi)
+  | afterColon => rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
+                  · exact arena_congr rfl rfl hi
+                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact arena_congr rfl rfl hi
+  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact arena_congr rfl rfl hi
+  | _ =>
+   simp only [stepF, startA] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; exact hi)
@@ -236,7 +261,16 @@ theorem call_cnt {st : St} {k f : Nat} {r : Option Sh} (hk : ¬(k = 0 ∨ ¬k �
     simp [cntOK, RN.tag, RN.kids, RN.b, this]
 
 theorem stepF_cnt {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : CntInv st) : CntInv st' := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d => exact cnt_congr (mkCallN_vals h).1 hi
+  | armCnt stp i => cases stp <;> simp only [stepF, nextA] at h <;> (repeat' split at h) <;> first | (cases h; done) | (cases h; exact cnt_congr rfl hi)
+  | armBind stp i => simp only [stepF, nextA] at h; (repeat' split at h) <;> first | (cases h; done) | (cases h; exact cnt_congr rfl hi)
+  | afterColon => rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
+                  · exact cnt_congr rfl hi
+                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact cnt_congr rfl hi
+  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact cnt_congr rfl hi
+  | _ =>
+   simp only [stepF, startA] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; exact hi)
@@ -269,7 +303,7 @@ theorem Star.inv {c d : List Frame × St} (h : Star c d) (hi : ArenaInv c.2 ∧ 
   | refl => exact hi
   | step hs _ ih => exact ih (stepS_inv hs hi)
 
-/-! ## output growth (for the heap-length bound of the acceptance tail) -/
+/-! cnt_congr rfl hi output growth (for the heap-length bound of the acceptance tail) -/
 theorem mkNode_out {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : Nat}
     (h : mkNode st t a b s p n = some st') : st'.out = st.out := by
   unfold mkNode at h; split at h <;> cases h; rfl
@@ -280,7 +314,16 @@ theorem locOf_out {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.out
 /-- a handler appends at most 6 words (the def header of task 80) -/
 theorem stepF_out {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     st'.out.length ≤ st.out.length + 6 := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    rw [est]; show st.out.length ≤ _; omega
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    have e : st'.out = st.out := by rw [c.eq]
+    rw [e]; omega
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [leaf]; done)

@@ -534,6 +534,12 @@ theorem mv_length (j : Nat) (l : List α) : (mv j l).length = l.length := by
   cases l with
   | nil => rfl
   | cons a l => simp [mv]; omega
+theorem mv_perm (j : Nat) (l : List α) : (mv j l).Perm l := by
+  cases l with
+  | nil => exact .refl _
+  | cons a l =>
+    refine List.perm_middle.trans ?_
+    rw [List.take_append_drop]
 theorem fr_mv (j : Nat) (l : List α) : fr j (mv j l) = l := by
   cases l with
   | nil => simp [mv, fr]
@@ -560,9 +566,15 @@ theorem mv_fr (j : Nat) (l : List α) : mv j (fr j l) = l := by
         rw [h2, List.append_nil]
         exact ⟨List.take_of_length_le (by simp; omega), List.drop_eq_nil_of_le (by simp; omega)⟩
     rw [h1.1, h1.2, List.getElem_cons_drop, List.take_append_drop]
+theorem fr_zero (l : List α) : fr 0 l = l := by
+  have := fr_mv 0 l; cases l with
+  | nil => simp [fr]
+  | cons a l => simpa [mv] using this
 theorem fr_mem {j : Nat} {l : List α} {x : α} : x ∈ fr j l ↔ x ∈ l := by
   conv => rhs; rw [← mv_fr j l]
   exact mv_mem.symm
+theorem fr_perm (j : Nat) (l : List α) : (fr j l).Perm l := by
+  have := mv_perm j (fr j l); rw [mv_fr] at this; exact this.symm
 theorem fr_length (j : Nat) (l : List α) : (fr j l).length = l.length := by
   conv => rhs; rw [← mv_fr j l, mv_length]
 theorem mv_map (g : α → β) (j : Nat) (l : List α) : mv j (l.map g) = (mv j l).map g := by

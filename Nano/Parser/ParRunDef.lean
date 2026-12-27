@@ -1,5 +1,6 @@
 /- Nano/Parser/ParRunDef: Layer-2 def level (parser lead), pure.  Expression-family frames never emit output; a plain def
 from `.binders` to the next `.defs` is `pDef`'s plain branch (`plainB_spec`). -/
+import Nano.Parser.ParRunCtr
 import Nano.Parser.ParRunBody
 import Nano.Parser.ParRunShape
 import Nano.Parser.ParTreeOK
@@ -112,7 +113,15 @@ theorem locOf_toks {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.to
 /-- every handler keeps `all` and leaves a suffix of the tokens -/
 theorem stepF_toks {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     st'.all = st.all ∧ st'.toks <:+ st.toks := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    rw [est]; exact ⟨rfl, List.suffix_refl _⟩
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    exact ⟨by rw [c.eq], c.toks⟩
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; exact ⟨rfl, List.suffix_refl _⟩)

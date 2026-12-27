@@ -46,6 +46,36 @@ theorem argsMatch_of : ∀ (ps : List Ps) (vs : List (RN × Ty)), ps.length = vs
   | p :: ps, v :: vs, hl, h =>
     .cons (h 0 (by simp) (by simp)) (argsMatch_of ps vs (by simpa using hl) fun i h1 h2 => h (i + 1) (by simpa using h1) (by simpa using h2))
 
+theorem ArgsMatch.split : ∀ {a b : List (RN × Ty)} {ps : List Ps}, ArgsMatch ps (a ++ b) →
+    ArgsMatch (ps.take a.length) a ∧ ArgsMatch (ps.drop a.length) b
+  | [], _, _, h => ⟨by simpa using .nil, by simpa using h⟩
+  | _ :: a, _, _, h => by
+    cases h with
+    | cons h1 h2 => obtain ⟨h3, h4⟩ := ArgsMatch.split h2; exact ⟨.cons h1 h3, h4⟩
+
+theorem ArgsMatch.append {a b : List (RN × Ty)} {ps qs : List Ps} (h1 : ArgsMatch ps a) (h2 : ArgsMatch qs b) : ArgsMatch (ps ++ qs) (a ++ b) := by
+  induction h1 with
+  | nil => exact h2
+  | cons h _ ih => exact .cons h ih
+
+theorem ArgsMatch.length {a : List (RN × Ty)} {ps : List Ps} (h : ArgsMatch ps a) : ps.length = a.length := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+
+/-- the arguments as written match the parameters as written, when they match with the counter first -/
+theorem ArgsMatch.mv {j : Nat} {a : List (RN × Ty)} {ps : List Ps} (h : ArgsMatch ps a) : ArgsMatch (ParSpec.mv j ps) (ParSpec.mv j a) := by
+  cases h with
+  | nil => exact .nil
+  | @cons p ps v vs h1 h2 =>
+    have hl := h2.length
+    have h2' : ArgsMatch ps (vs.take j ++ vs.drop j) := by rw [List.take_append_drop]; exact h2
+    obtain ⟨h3, h4⟩ := h2'.split
+    have e1 : ps.take (vs.take j).length = ps.take j := by rw [List.length_take, ← hl, ← List.take_eq_take_min]
+    have e2 : ps.drop (vs.take j).length = ps.drop j := by rw [List.length_take, ← hl]; simp [List.drop_eq_drop_iff]
+    rw [e1] at h3; rw [e2] at h4
+    exact h3.append (.cons h1 h4)
+
 /-- operand `i` (0 = top) of `as.reverse ++ base` is argument `k − 1 − i` -/
 theorem operand_idx {α : Type} (l base : List α) (idx : Nat) (h : idx < l.length) :
     (l.reverse ++ base)[l.length - 1 - idx]? = some l[idx] := by

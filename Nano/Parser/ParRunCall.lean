@@ -7,6 +7,7 @@
 * `args_run`: `args c k` = k atom segments in sequence (`Atoms`);
 * `call_tail`: 45 → 47 → 48 checks the k pushed arguments (`argOK`) and replaces them by the CALL / PRIM node (`callNode`). -/
 import Nano.Parser.ParRunFlat
+import Nano.Parser.ParRunWFStep
 namespace ParRun
 open ParSpec
 
@@ -23,8 +24,22 @@ theorem mkNode_inv {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
 /-! ## args (44) / mkCallN (45) -/
 theorem args_zero (c : Callee) (st : St) : stepF (.args c 0) st = some ([], st) := by simp [stepF]
 theorem args_succ (c : Callee) (k : Nat) (st : St) : stepF (.args c (k + 1)) st = some ([.argAtom, .args c k], st) := by simp [stepF]
+/-- the arguments of a call, the counter first: the operands after task 45 -/
+def callVals (st : St) (c : Callee) (d : Nat) : List RN :=
+  (ParSpec.fr (place st c - 1) (st.vals.take (st.vals.length - d)).reverse).reverse ++ st.vals.drop (st.vals.length - d)
+
 theorem mkCallN_eq (c : Callee) (d : Nat) (st : St) :
-    stepF (.mkCallN c d) st = some ([.argCheck c (st.vals.length - d), .mkCall c (st.vals.length - d)], st) := by simp [stepF]
+    stepF (.mkCallN c d) st =
+      if 2 ≤ place st c ∧ ((st.vals.take (st.vals.length - d)).reverse[place st c - 1]?.map RN.isCnt).getD false = false then none
+      else some ([.argCheck c (st.vals.length - d), .mkCall c (st.vals.length - d)], { st with vals := callVals st c d }) := by
+  simp only [stepF, callVals]
+  by_cases hk : place st c < 2
+  · have : place st c - 1 = 0 := by omega
+    rw [ite_eq_left hk, ite_eq_right (by omega), this, ParSpec.fr_zero, List.reverse_reverse, List.take_append_drop]
+  · rw [ite_eq_right hk]
+    cases (st.vals.take (st.vals.length - d)).reverse[place st c - 1]? with
+    | none => simp [show 2 ≤ place st c by omega]
+    | some v => cases hv : v.isCnt <;> simp [hv, show 2 ≤ place st c by omega]
 
 /-! ## argCheck (47) -/
 /-- operand `k` (0 = top) has the shape of its parameter (a numeral or `len'` may stand for a Nat fuel parameter) -/
@@ -200,35 +215,45 @@ def callNode (st : St) (c : Callee) (k : Nat) (kids : List RN) : Option RN :=
   | .df j => (rows st)[j]?.map fun d => RN.mk 8 j k d.res false kids
   | .pr p => some (RN.mk 9 p 0 (some (primRes p)) false kids)
 
-/-- after `k` arguments `as` (top first) were pushed above depth `d`: every argument is checked against its parameter and the
-node with children `as.reverse` (source order) replaces them -/
+/-- after `k` arguments `as` (top first) were pushed above depth `d`: the counter's argument becomes the first, every argument is checked against its parameter
+and the node with these children replaces them -/
 theorem call_tail {c : Callee} {d n : Nat} {ks : List Frame} {st fin : St} {as base : List RN}
     (hv : st.vals = as ++ base) (hd : d = base.length) (h : StarN n (.mkCallN c d :: ks, st) ([], fin)) :
-    (∀ i, i < as.length → argOK st c i) ∧
-    ∃ nd n', callNode st c as.length as.reverse = some nd ∧ n = n' + as.length + 3 ∧
+    let kids := ParSpec.fr (place st c - 1) as.reverse
+    (∀ i, i < as.length → argOK { st with vals := kids.reverse ++ base } c i) ∧
+    (2 ≤ place st c → (as.reverse[place st c - 1]?.map RN.isCnt).getD false = true) ∧
+    ∃ nd n', callNode st c as.length kids = some nd ∧ n = n' + as.length + 3 ∧
       StarN n' (ks, { st with vals := nd :: base, arena := st.arena ++ [nd] }) ([], fin) := by
+  intro kids
   match n, h with
   | 0, h => exact absurd h.zero_nil.1 (by simp)
   | n + 1, h =>
   obtain ⟨fr, st1, hs, h1⟩ := h.head
-  rw [mkCallN_eq] at hs; cases hs
   have hk : st.vals.length - d = as.length := by rw [hv, hd]; simp
-  rw [hk] at h1
+  have hcv : callVals st c d = kids.reverse ++ base := by unfold callVals; rw [hk, hv]; simp [kids]
+  have ht0 : (st.vals.take as.length).reverse = as.reverse := by rw [hv]; simp
+  rw [mkCallN_eq, hk, hcv, ht0] at hs
+  split at hs
+  · cases hs
+  rename_i hcnt
+  cases hs
+  have hkl : kids.length = as.length := by simp [kids, ParSpec.fr_length]
   obtain ⟨hall, n1, rfl, h2⟩ := argCheck_run as.length (ks := .mkCall c as.length :: ks) h1
-  refine ⟨hall, ?_⟩
+  refine ⟨hall, fun h2 => by simpa using fun e => hcnt ⟨h2, e⟩, ?_⟩
   match n1, h2 with
   | 0, h2 => exact absurd h2.zero_nil.1 (by simp)
   | n2 + 1, h2 =>
   obtain ⟨fr3, st3, hs3, h3⟩ := h2.head
   obtain ⟨rfl, hc⟩ := mkCall_inv hs3
-  have ht : (st.vals.take as.length).reverse = as.reverse := by rw [hv]; simp
-  have hdr : st.vals.drop as.length = base := by rw [hv]; simp
+  have ht : ((kids.reverse ++ base).take as.length).reverse = kids := by rw [← hkl]; simp
+  have hdr : (kids.reverse ++ base).drop as.length = base := by rw [← hkl]; simp
   rcases hc with ⟨j, dd, rfl, hj, hm⟩ | ⟨p, rfl, hm⟩
   · obtain ⟨_, rfl⟩ := mkNode_inv hm
-    rw [ht, hdr] at h3
-    exact ⟨_, n2, by simp [callNode, hj], by omega, h3⟩
+    simp only [ht, hdr] at h3
+    have hj' : (rows st)[j]? = some dd := hj
+    exact ⟨_, n2, by simp [callNode, hj'], by omega, h3⟩
   · obtain ⟨_, rfl⟩ := mkNode_inv hm
-    rw [ht, hdr] at h3
+    simp only [ht, hdr] at h3
     exact ⟨_, n2, by simp [callNode], by omega, h3⟩
 
 end ParRun

@@ -120,6 +120,13 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
          · exact hi m hm h8
          · simp [RN.tag] at h8
          · simpa [RN.a] using hf)
+  case afterColon => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case stateTy => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case armsStart => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case zeroDone => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case armBind => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case armCnt => have c := ctr_step rfl h; exact callInv_mono (st := st) (by rw [c.eq]) (by rw [c.eq]; exact Nat.le_refl _) hi
+  case mkCallN => obtain ⟨-, est, -⟩ := mkCallN_step h; exact callInv_mono (st := st) (by rw [est]) (by rw [est]; exact Nat.le_refl _) hi
   all_goals simp only [stepF] at h
   all_goals (repeat' split at h)
   all_goals first

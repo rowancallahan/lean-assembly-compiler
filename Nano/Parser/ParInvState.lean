@@ -60,6 +60,8 @@ def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .armsStart, _, _ => True
   | .armBind stp i, a, b => a = b01 stp ∧ b.toNat = i
   | .zeroDone, _, _ => True
+  | .cntArg, _, _ => True
+  | .armCnt stp i, a, b => a = b01 stp ∧ b.toNat = i
   | .mkLoop, _, _ => True
   | .defEnd, _, _ => True
   | .flat n, a, _ => ∃ ids, RNRep h a n ids ∧ ∀ v ∈ ids, v.toNat < arena.length

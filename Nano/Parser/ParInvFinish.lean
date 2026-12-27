@@ -67,7 +67,11 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
       · rfl
       · rw [hi] at this; exact absurd this hinp
     have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
-    rw [rnpw, r11, rloop, cwC_eq rres] at hs ⊢
+    have rkd : (if bget g (d7 + 8 * st.defs.length.toUInt64 + 4) = 0 then (0 : UInt64) else 1) = if st.cur.kd = 0 then 0 else 1 := by
+      have : bget g (d7 + 8 * st.defs.length.toUInt64 + 4) = 0 ↔ st.cur.kd = 0 := by
+        rw [← rloop, ← UInt64.toNat_inj]; rfl
+      simp only [this]
+    rw [rnpw, r11, rkd, cwC_eq rres] at hs ⊢
     have hH0 : bget (v1 (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) 81 z 0) 0 ≠ 0 := by
       rw [bget_append_lt _ _ _ (by simp [v1_length, length_bset]; omega)] at hs; exact hs
     refine ⟨v1 (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) 81 z 0, zn, _, rfl, ?_, ?_⟩

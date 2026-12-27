@@ -31,7 +31,15 @@ theorem bm_le (tl : Bool) : bm tl ≤ 2 := by cases tl <;> decide
 
 theorem stepF_mode {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.modeOK = true) :
     k.all Frame.modeOK = true := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simp [Frame.modeOK]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.modeOK]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.modeOK, bm_le] at hf ⊢; try omega)
@@ -39,7 +47,15 @@ theorem stepF_mode {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = 
 
 theorem stepF_flat {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (f.isFlat = true → k.all Frame.isFlat = true) ∧ (f.isFlat = false → FlatOK k = true) := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simp [Frame.isFlat, FlatOK]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.isFlat, FlatOK]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.isFlat, FlatOK])
@@ -55,7 +71,17 @@ theorem locOf_stash {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.s
 theorem stepF_stash {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.stash.isSome = true → st'.stash.isSome = true) ∧ (f.isLPS = false → (∃ x, f = .stash x) ∨
       (st'.stash = st.stash ∧ (k.all (fun g => !g.isLPS) = true ∨ StashB k = true ∧ ∃ x, Frame.stash x ∈ k))) := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    have e : st'.stash = st.stash := by rw [est]
+    simp [Frame.isLPS, StashB, e]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    have e : st'.stash = st.stash := by rw [c.eq]
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.isLPS, StashB, e]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.isLPS, StashB, leaf])

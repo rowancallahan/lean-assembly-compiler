@@ -20,7 +20,7 @@ theorem StarN.cut {c d : List Frame × St} {m : Nat} {fin : St} (h1 : Star c d) 
 
 /-- the def header words `defEnd` emits -/
 def defHdr (st : St) : List UInt64 :=
-  [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.loop then 1 else 0), (cw st.cur.res).toUInt64]
+  [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then 0 else 1), (cw st.cur.res).toUInt64]
 
 /-- **def tail**: `defEnd` checks the single body value, then the header, the flattened body and `21` are emitted, the row is
 appended, and the run continues at `.defs` -/
