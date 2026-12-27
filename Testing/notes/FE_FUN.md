@@ -1,6 +1,6 @@
 # FE_FUN: definitions written with `fun` or with equations (keep_round1_fefun)
 
-Base: keep_round1_final-green @ c20cb515. One new desugar stage, `FunSpec.fnDs` (Nano/Lexer/FunSpec.lean, trusted; code
+Base: keep_round1_final-green @ c20cb515, then merged with keep_round1_strictgaps @ b05e1272. One new desugar stage, `FunSpec.fnDs` (Nano/Lexer/FunSpec.lean, trusted; code
 `t127`, proof FunSound.lean), the first after the scope frame. It rewrites the token words of a def to the
 named-parameter form, so the later stages and the parser are unchanged.
 
@@ -28,7 +28,8 @@ Every arrow of the type needs its parameter. Numerals keep their type: patterns 
 
 **Names in patterns** (`chk`, all programs): a pattern that repeats a name (`let (x, x) := …`, `| (b, b) =>`) or uses a
 core constructor as a name (`none some true false isTrue isFalse`) is rejected, and `rfl` is a reserved word. Green
-accepted these; Lean rejects them.
+accepted these; Lean rejects them. The list is Lean's: `names/dump_ctors.lean` prints the constructors and
+`@[match_pattern]` names a file without imports sees unqualified, and `fun_probe.py` fails if it differs from `FunSpec.ctors` + `rfl`.
 
 ## Rejected although Lean accepts
 - `fun` anywhere else: argument, value of a `let`, applied, returned; a parameter that is a function.
@@ -51,10 +52,10 @@ in front of its def as an ordinary def. It needs a stage that moves words backwa
 and Lean's rule for a local name that hides a global one. Guess: about the size of this stage (20–30 KB, 2–3 days). A
 `where` that captures parameters needs them added to every call; more than that.
 
-## Gaps on green that this branch does not fix (nano accepts, Lean rejects)
-- Match arms: an inner `match` or pair `let` in value position, compared with a numeral (the reason for `flat`).
-- `match <literal> with | p => …`: `p` is a `Nat` in Lean.
-- A def named like a core constant: `def id`, `def true`.
+## Gaps on c20cb515 found on the way (nano accepts, Lean rejects)
+Closed by keep_round1_strictgaps: a pattern variable or `let` that Lean types as a `Nat` (`match <literal> with | p => …`,
+`let v1 := 7; let v2 := a >>> 48; v1`), defs named like a core constant (`def id`). Handed to it: match arms with an inner
+`match` or pair `let` in value position compared with a numeral (the reason for `flat`; equations keep the stricter rule).
 No accepted program whose value differs from Lean's was found.
 
 ## Checks
@@ -64,19 +65,17 @@ term with Lean's. `kw_probe.py` rejects `fun`, `λ`, `rfl` as names.
 
 ## Numbers
 
-| | base | branch |
-|---|--:|--:|
-| defs of C | 437 | 457 |
-| B2.bin (self_S, RISC-V) | 782,248 | 809,380 (+27,132, +3.5 %) |
-| self_X (C + the x86-64 back end, RISC-V) | 879,612 | 906,744 (+27,132) |
-| cold `lake build Joint JointLean`, 4 cores, idle machine | 474 s | 481 s |
+| | c20cb515 | branch on it | strictgaps b05e1272 | merged |
+|---|--:|--:|--:|--:|
+| defs of C | 437 | 457 | 462 | 482 |
+| B2.bin (self_S, RISC-V) | 782,248 | 809,380 (+27,132) | 760,436 | 784,652 (+24,216) |
+| self_X (C + the x86-64 back end, RISC-V; limit 1,048,576) | 879,612 | 906,744 | – | 870,132 |
+| cold `lake build Joint JointLean`, 4 cores, idle machine | 474 s | 481 s | – | – |
 
-- The size is above the 25 KB line set for this task. Largest parts: rewrite loop `t126` 8.6 KB, equation header `t121`
-  3.0 KB, scan `t123` 2.1 KB, `flat` (`t131`) 1.7 KB, constructor names (`t124`, `t125`) 1.7 KB, repeated names (`t122`) 1.0 KB.
+- Largest parts (before the merge): rewrite loop `t126` 8.6 KB, equation header `t121` 3.0 KB, scan `t123` 2.1 KB, `flat`
+  (`t131`) 1.7 KB, constructor names (`t124`, `t125`) 1.7 KB, repeated names (`t122`) 1.0 KB.
 - `SrcFacts.noFun` (C's own text has no `fun`) adds about 110 s of kernel time to SrcFacts, outside the Joint build.
 - bridge/lakefile.toml lists Nano modules by hand: a new spec file must be added there (`FunSpec` is).
-- `Cert.all_ok` passes Lean's default heartbeat limit at 457 defs: gen_cert.py sets 4,000,000 for it.
-- Probe set: 525 programs, 0 lost, 0 violations, 0 miscompiles.
-- terms (full): every def of fun_probe's 228 accepted programs is the same term as Lean's, or equal by proof.
-- Fuzz (seed 2, 400 programs + 97 mutants, RISC-V + ARM + x86-64): 0 value differences; 4 programs that Lean rejects, all
-  from the numeral gap above (in parameter form green accepts them too). So `feat_fuzz.py` with `fun` exits 1 on this seed.
+- Probe set (before the merge): 525 programs, 0 lost, 0 violations, 0 miscompiles.
+- terms (full, before the merge): every def of fun_probe's accepted programs is Lean's term, or equal by proof.
+- Fuzz on the merge: 350 programs (`fun` 230, `match` 60, `fuel` 60) and 137 mutants, 0 findings.
