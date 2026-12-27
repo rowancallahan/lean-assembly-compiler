@@ -55,6 +55,7 @@ structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
   ne : ∀ (k : Nat) s, ss[k]? = some s → s.flds ≠ []
   dot : ∀ (k : Nat) s, ss[k]? = some s → (pieces s.name.tail).length = 1
   th : ∀ (k : Nat) s, ss[k]? = some s → ∀ w ∈ s.type, w ≠ 256
+  sum : ∀ (k : Nat) s, ss[k]? = some s → (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length
 
 /-! ### the scope: a list of names from the row `h` on -/
 inductive Chain (t u : Buf) : UInt64 → List (W × UInt64) → Prop
@@ -86,7 +87,7 @@ theorem TyRow.app {c p} (h : TyRow t ss P u c p) (w : W) : TyRow t ss P (u ++ w)
   obtain ⟨q, x, k, a, b, a0, a1, a2, a3, h1, ha, h2, h3, h4, h5, h6⟩ := h
   exact ⟨q, x, k, a, b, a0, a1, a2, a3, h1.app w, ha, h2.app w, h3.app w, h4.app w, h5.app w, h6⟩
 theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
-  ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, H.ne, H.dot, H.th⟩
+  ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, H.ne, H.dot, H.th, H.sum⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
   | nil => exact .nil

@@ -510,6 +510,6 @@ def t255 (t : Buf) : Buf :=
   else
     let o := t253 16777216 (t6 16777216 t 0 (bsize t) (bpush bnew 0)) 0 1 t259 bnew;
     let r := if t256 16777216 o 0 == 1 then t6 16777216 o 0 (bsize o) (t257 bnew) else o;
-    if bsize r < 16777216 then r else bnew
+    if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
 end C

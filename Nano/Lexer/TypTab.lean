@@ -153,7 +153,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
     obtain ⟨-, _, _, _, _, _, _, _, _, _, hh, -⟩ := Wd.row k p h; have := at_len hh (by simp); simpa using this
   have parts : u ++ w ++ row0 = u ++ (w1 ++ (w2 ++ ((X ++ Y) ++ row0))) := by rw [← hw]; simp only [List.append_assoc]
   constructor
-  · refine ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro k p hk
       rcases Nat.lt_or_ge k P.length with hk' | hk'
       · rw [List.getElem?_append_left hk'] at hk
@@ -230,6 +230,18 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
         · refine sepm _ ?_ w hw
           intro x hx; obtain ⟨f, -, rfl⟩ := List.mem_map.1 hx; exact tyW_noH Wd f.ty
         · rw [hw]; decide
+    · rcases lt with h | rfl
+      · exact Wd.sum _ _ h
+      · rw [m2, m4, ← hw2, ← hV]
+        have sepl : ∀ (l : List Fld), l ≠ [] → (l.map fun f => f.val.length + 1).sum = (sep (16 - 1) (l.map fun f => f.val)).length + 1 := by
+          intro l; induction l with
+          | nil => intro h; exact absurd rfl h
+          | cons y l ih =>
+            intro _
+            cases l with
+            | nil => simp [sep]
+            | cons z l => have := ih (by simp); simp only [List.map_cons, List.sum_cons, sep, List.length_append, List.length_singleton] at this ⊢; omega
+        rw [sepl fl fl0]; simp
   · refine ((Sc.app w).app row0).newG (y := 2) (z := bsize (u ++ w)) (by rw [sw]; omega) N (At.left (b := [a, bsize u, bsize u, bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) (by rw [← hrow] at A ⊢; exact A)) ?_
     intro g G
     exact Glob.newS (s := mkS ss n fs) Wd.len G hc hd (At.left (b := [a, bsize u, bsize u, bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) (by rw [← hrow] at A ⊢; exact A))

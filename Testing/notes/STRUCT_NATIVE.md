@@ -228,10 +228,13 @@ So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
 | `TypTmpl.lean` | the templates of a new structure (`t243`, `t247` to `t250`) against `mkS` |
 | `TypFlds.lean` | `t246_ok`: the fields of a declaration |
 | `TypTab.lean` | a new structure or def in the tables; `t252_ok` |
-| `TypTop.lean` | `t253_ok`: **the declarations are `top`, or nothing is written** |
+| `TypTop.lean` | the three kinds of declarations: `strC_ok`, `fuelC_ok`, `defC_ok` |
+| `TypSize.lean` | the rules write at most 2^25 words per word read (needed because a size is taken modulo 2^64) |
+| `TypAll.lean` | `t253_ok`: the declarations are `top`, or nothing is written |
+| `TypStage.lean` | **`t255_ok`: the stage is `tyDs`, or gives nothing** |
 
-Still to do: the stage itself (`t254`, `t256`, `t257`, `t255` against `tyDs`).
-Open there: `t255` checks the size of its output only at the end, and a size is taken modulo 2^64. So the proof needs a bound on the output of the rules (planned: a potential argument on `expr`; a field's value costs at most the template's length times the name's).
-And the text with the 0 in front must be shorter than 2^24, which `t255` does not check for an input of exactly 2^24 - 1 words.
+**The stage is proved**: `t255_ok : t.length < 2^24 → (∀ w ∈ t, w.toNat < 256) → t255 t = [] ∨ tyDs t = some (t255 t)`, no `sorry`, standard axioms. No theorem of nano uses it yet.
+For it `t255` got one more check: the input must leave room for the 0 in front (< 2^24 - 1 words). Size now +74,408 bytes. Tests of the changed code: `code.py` 1,500 programs, 252 accepted, 0 disagreements; `prove.py` 413 programs, 135 accepted, 133 proved, 0 different, 1 refused by the tool, 1 timeout.
+A trap in these proofs: the kernel counts a literal fuel (16777216) down if it must compare two calls whose arguments differ only by unfolding. Make the fuel a variable (`defC F`) and take pairs apart before unfolding `let`s.
 `StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
-One assumption: every word of the text is a byte, and the first is 0 (`Txt`). The 0 is written by the stage itself; the bytes must be shown from the lexer's output through the stages between, or checked in the stage. It must not reach a top-level theorem.
+The two hypotheses must come from the stages before: the size from their own checks, the bytes from the lexer (name characters and number bytes are bytes, tags are below 89). They must not reach a top-level theorem.
