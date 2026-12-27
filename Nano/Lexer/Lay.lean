@@ -176,10 +176,11 @@ def l31 (h : Buf) (c : UInt64) : Buf :=
 def l20 (h : Buf) (k q c : UInt64) : Buf :=
   let d := bget h 6;
   let a := bget h 0;
+  let s := bget h 8;
   if q == 1 then l6 (l13 h 0 0 c) d 0 0
   else if k == 2 then l6 (l13 h 0 0 c) d 2 a
   else if k == 32 then l13 h 0 0 c else if k == 33 then l13 h 0 0 c else if k == 34 then l13 h 0 0 c
-  else if q == 2 then (if l29 h == 1 then bset (bset (l13 h 0 0 c) 8 (bget h 8 - 1)) 2 3 else l13 h 0 0 c)
+  else if q == 2 then (if l29 h == 1 then bset (bset (l13 h 0 0 c) 8 (s - 1)) 2 3 else l13 h 0 0 c)
   else if k == 88 then bset (l13 h 0 0 c) 2 3 else l31 h c
 
 -- the word from i to j

@@ -32,39 +32,27 @@ def s2 : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, e => 1
   | n + 1, x, i, e => if i < e then if rd x i < 48 then 0 else if 57 < rd x i then 0 else s2 n x (i + 1) e else 1
 
+-- the byte at q of the word ending at e (0 at or past e)
+def s81 (x : List UInt8) (q e : UInt64) : UInt64 := if q < e then rd x q else 0
+
+-- the 8 bytes from q of the word ending at e, little-endian (0 past e)
+def s82 (x : List UInt8) (q e : UInt64) : UInt64 :=
+  s81 x q e ||| (s81 x (q + 1) e <<< 8) ||| (s81 x (q + 2) e <<< 16) ||| (s81 x (q + 3) e <<< 24) |||
+    (s81 x (q + 4) e <<< 32) ||| (s81 x (q + 5) e <<< 40) ||| (s81 x (q + 6) e <<< 48) ||| (s81 x (q + 7) e <<< 56)
+
+-- the kind of the word from p to e (`LexSpec.kwTable`, and end 97, open 0, section 98, namespace 92, private 93; 14: an
+-- identifier): the word's bytes packed (s82) are compared at once
 def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
-  let c := rd x p;
   let d := e - p;
-  let r0 := 14;
-  let r1 := if d == 4 then if c == 101 then if rd x (p + 1) == 108 then if rd x (p + 2) == 115 then if rd x (p + 3) == 101 then 34 else r0 else r0 else r0 else r0 else r0;
-  let r2 := if d == 4 then if c == 116 then if rd x (p + 1) == 104 then if rd x (p + 2) == 101 then if rd x (p + 3) == 110 then 33 else r1 else r1 else r1 else r1 else r1;
-  let r3 := if d == 2 then if c == 105 then if rd x (p + 1) == 102 then 32 else r2 else r2 else r2;
-  let r4 := if d == 3 then if c == 108 then if rd x (p + 1) == 101 then if rd x (p + 2) == 116 then 2 else r3 else r3 else r3 else r3;
-  let r5 := if d == 3 then if c == 100 then if rd x (p + 1) == 101 then if rd x (p + 2) == 102 then 1 else r4 else r4 else r4 else r4;
-  let r6 := if d == 4 then if c == 76 then if rd x (p + 1) == 105 then if rd x (p + 2) == 115 then if rd x (p + 3) == 116 then 37 else r5 else r5 else r5 else r5 else r5;
-  let r7 := if d == 3 then if c == 66 then if rd x (p + 1) == 117 then if rd x (p + 2) == 102 then 36 else r6 else r6 else r6 else r6;
-  let r8 := if d == 3 then if c == 78 then if rd x (p + 1) == 97 then if rd x (p + 2) == 116 then 35 else r7 else r7 else r7 else r7;
-  let r9 := if d == 5 then if c == 85 then if rd x (p + 1) == 73 then if rd x (p + 2) == 110 then if rd x (p + 3) == 116 then if rd x (p + 4) == 56 then 38 else r8 else r8 else r8 else r8 else r8 else r8;
-  let r10 := if d == 6 then if c == 85 then if rd x (p + 1) == 73 then if rd x (p + 2) == 110 then if rd x (p + 3) == 116 then if rd x (p + 4) == 54 then if rd x (p + 5) == 52 then 3 else r9 else r9 else r9 else r9 else r9 else r9 else r9;
-  let r11 := if d == 2 then if c == 114 then if rd x (p + 1) == 100 then 40 else r10 else r10 else r10;
-  let r12 := if d == 3 then if c == 108 then if rd x (p + 1) == 101 then if rd x (p + 2) == 110 then 41 else r11 else r11 else r11 else r11;
-  let r13 := if d == 4 then if c == 108 then if rd x (p + 1) == 101 then if rd x (p + 2) == 110 then if rd x (p + 3) == 39 then 39 else r12 else r12 else r12 else r12 else r12;
-  let r14 := if d == 3 then if c == 112 then if rd x (p + 1) == 117 then if rd x (p + 2) == 116 then 42 else r13 else r13 else r13 else r13;
-  let r15 := if d == 4 then if c == 98 then if rd x (p + 1) == 110 then if rd x (p + 2) == 101 then if rd x (p + 3) == 119 then 43 else r14 else r14 else r14 else r14 else r14;
-  let r16 := if d == 5 then if c == 98 then if rd x (p + 1) == 115 then if rd x (p + 2) == 105 then if rd x (p + 3) == 122 then if rd x (p + 4) == 101 then 44 else r15 else r15 else r15 else r15 else r15 else r15;
-  let r17 := if d == 4 then if c == 98 then if rd x (p + 1) == 103 then if rd x (p + 2) == 101 then if rd x (p + 3) == 116 then 45 else r16 else r16 else r16 else r16 else r16;
-  let r18 := if d == 4 then if c == 98 then if rd x (p + 1) == 115 then if rd x (p + 2) == 101 then if rd x (p + 3) == 116 then 46 else r17 else r17 else r17 else r17 else r17;
-  let r19 := if d == 5 then if c == 98 then if rd x (p + 1) == 112 then if rd x (p + 2) == 117 then if rd x (p + 3) == 115 then if rd x (p + 4) == 104 then 47 else r18 else r18 else r18 else r18 else r18 else r18;
-  let r20 := if d == 3 then if c == 101 then if rd x (p + 1) == 110 then if rd x (p + 2) == 100 then 97 else r19 else r19 else r19 else r19;
-  let r21 := if d == 4 then if c == 111 then if rd x (p + 1) == 112 then if rd x (p + 2) == 101 then if rd x (p + 3) == 110 then 0 else r20 else r20 else r20 else r20 else r20;
-  let r22 := if d == 7 then if c == 115 then if rd x (p + 1) == 101 then if rd x (p + 2) == 99 then if rd x (p + 3) == 116 then if rd x (p + 4) == 105 then if rd x (p + 5) == 111 then if rd x (p + 6) == 110 then 98 else r21 else r21 else r21 else r21 else r21 else r21 else r21 else r21;
-  let r23 := if d == 9 then if c == 110 then if rd x (p + 1) == 97 then if rd x (p + 2) == 109 then if rd x (p + 3) == 101 then if rd x (p + 4) == 115 then if rd x (p + 5) == 112 then if rd x (p + 6) == 97 then if rd x (p + 7) == 99 then if rd x (p + 8) == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
-  let r24 := if d == 7 then if c == 112 then if rd x (p + 1) == 114 then if rd x (p + 2) == 105 then if rd x (p + 3) == 118 then if rd x (p + 4) == 97 then if rd x (p + 5) == 116 then if rd x (p + 6) == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
-  let r25 := if d == 4 then if c == 104 then if rd x (p + 1) == 97 then if rd x (p + 2) == 118 then if rd x (p + 3) == 101 then 2 else r24 else r24 else r24 else r24 else r24;
-  let r26 := if d == 3 then if c == 102 then if rd x (p + 1) == 117 then if rd x (p + 2) == 110 then 72 else r25 else r25 else r25 else r25;
-  let r27 := if d == 5 then if c == 119 then if rd x (p + 1) == 104 then if rd x (p + 2) == 101 then if rd x (p + 3) == 114 then if rd x (p + 4) == 101 then 88 else r26 else r26 else r26 else r26 else r26 else r26;
-  let r28 := if d == 9 then if c == 115 then if rd x (p + 1) == 116 then if rd x (p + 2) == 114 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 116 then if rd x (p + 6) == 117 then if rd x (p + 7) == 114 then if rd x (p + 8) == 101 then 87 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27 else r27;
-  r28
+  let a := s82 x p e;
+  if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
+  else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else 14)
+  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 88 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else 14)
+  else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 87 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else 14)
+  else 14
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
@@ -255,17 +243,12 @@ def s22 (x : List UInt8) (q a b e k : UInt64) : UInt64 :=
 
 def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let d := e - p;
-  let c := rd x p;
-  if d == 6 then
-    if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 9 then
-    if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 4 then
-    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
-  else if d == 8 then
-    if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 10 then
-    if c == 115 then if rd x (p + 1) == 112 then if rd x (p + 2) == 101 then if rd x (p + 3) == 99 then if rd x (p + 4) == 105 then if rd x (p + 5) == 97 then if rd x (p + 6) == 108 then if rd x (p + 7) == 105 then if rd x (p + 8) == 122 then if rd x (p + 9) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+  let a := s82 x p e;
+  if d == 4 then (if a == 1886218611 then 1 else 0)
+  else if d == 6 then (if a == 111524889521769 then 1 else 0)
+  else if d == 8 then (if a == 7308895159698681710 then 1 else 0)
+  else if d == 9 then (if a == 7809920579706054002 then (if s82 x (p + 8) e == 101 then 1 else 0) else 0)
+  else if d == 10 then (if a == 7596553776734236787 then (if s82 x (p + 8) e == 25978 then 1 else 0) else 0)
   else 0
 
 def s14 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
@@ -294,16 +277,13 @@ def s15 : Nat → List UInt8 → UInt64 → UInt64
       else i
     else i
 
-def s19 (x : List UInt8) (j : UInt64) : UInt64 :=
-  if rd x j == 100 then if rd x (j + 1) == 101 then if rd x (j + 2) == 102 then if s0 (rd x (j + 3)) == 0 then 1 else 0 else 0 else 0 else 0
-
-def s18 (x : List UInt8) (j k : UInt64) : UInt64 :=
-  if 0 < k then
-    if rd x j == 112 then if rd x (j + 1) == 114 then if rd x (j + 2) == 105 then if rd x (j + 3) == 118 then if rd x (j + 4) == 97 then if rd x (j + 5) == 116 then if rd x (j + 6) == 101 then if s0 (rd x (j + 7)) == 0 then 1 else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j else s19 x j
-  else s19 x j
-
 -- the kind (s3) of the word at j
 def s45 (x : List UInt8) (j : UInt64) : UInt64 := s3 x j (s1 (len' x) x j)
+
+-- `def` or, when 0 < k, `private` at j
+def s18 (x : List UInt8) (j k : UInt64) : UInt64 :=
+  let q := s45 x j;
+  if q == 1 then 1 else if q == 93 then (if 0 < k then 1 else 0) else 0
 
 def s17 (x : List UInt8) (i k : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
@@ -332,14 +312,6 @@ def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
 def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, a => a
   | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
-
--- the byte at q of the word ending at e (0 at or past e)
-def s81 (x : List UInt8) (q e : UInt64) : UInt64 := if q < e then rd x q else 0
-
--- the 8 bytes from q of the word ending at e, little-endian (0 past e)
-def s82 (x : List UInt8) (q e : UInt64) : UInt64 :=
-  s81 x q e ||| (s81 x (q + 1) e <<< 8) ||| (s81 x (q + 2) e <<< 16) ||| (s81 x (q + 3) e <<< 24) |||
-    (s81 x (q + 4) e <<< 32) ||| (s81 x (q + 5) e <<< 40) ||| (s81 x (q + 6) e <<< 48) ||| (s81 x (q + 7) e <<< 56)
 
 -- s83 (the sum of s85-s88, each testing the words of some lengths): 1 if the word of length d whose bytes 0-7, 8-15,
 -- 16-23, 24-31 are a, b, c, f (s82) is a Lean keyword (KwRes.resWords; generated by Testing/scripts/kwres_gen.py), else 0

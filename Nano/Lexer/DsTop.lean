@@ -48,7 +48,7 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLM t) (h : t10 t
     unfold ds; rw [hm, Option.bind_some]
     unfold NameSpec.keep; rw [ite_eq_left (NameSpec.j10_sound _ (by omega) hj), Option.bind_some]
     exact (TypSound.t255_ok hl hb).resolve_left h
-  · rw [ite_eq_right (by simp [hj])] at h; exact absurd z h
+  · rw [ite_eq_right (by simp [hj])] at h; exact absurd rfl h
 
 /-- a token buffer without operator forms, `match`, … (`dsN_id`), with no def named like a root name and no dot in a name:
 `ds` is the identity -/
