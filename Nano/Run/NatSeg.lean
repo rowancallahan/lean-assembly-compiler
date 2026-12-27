@@ -143,7 +143,7 @@ theorem addi0_atom {t : NTm} {a : Nat} {imm : Int} (hok : t.ok = true) (ha : a =
     (h : J.addi a 0 imm ∈ t.j) : t = .addi a 0 imm := by
   cases t <;> simp only [NTm.j] at h <;>
     first
-    | (rcases liT8_mem h with ⟨_, e⟩ | ⟨_, _, e⟩
+    | (rcases liT_mem h with ⟨_, e⟩ | ⟨_, _, e⟩
        · cases e
        · cases e; simp [NTm.ok] at hok; omega)
     | (cases ‹NCmp› <;> simp_all)
@@ -154,7 +154,7 @@ theorem addi0_atom {t : NTm} {a : Nat} {imm : Int} (hok : t.ok = true) (ha : a =
 theorem jalr_atom {t : NTm} {a b : Nat} (h : J.jalr a b ∈ t.j) : t = .jalr b := by
   cases t <;> simp only [NTm.j] at h <;>
     first
-    | (rcases liT8_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
+    | (rcases liT_mem h with ⟨_, e⟩ | ⟨_, _, e⟩ <;> cases e)
     | (cases ‹NCmp› <;> simp_all)
     | (split at h <;> simp at h)
     | simp_all

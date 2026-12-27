@@ -32,11 +32,10 @@ fnv1a −24 %, sieve −16 %. Native self-compile: 0.24 s → 0.22 s (A) → 0.2
 Times are means over 16 code positions, because alignment alone moves the same code by up to ±22 %. At one fixed position `wc` looks 14 % and
 collatz 12 % slower; over the positions `wc` is 4.9 % faster. So the `wc` slowdown of phase 1 is alignment, not real.
 
-ARM (the proved path: JArm on Gen's output; instruction counts under qemu, hardware times NOT measured), 28 kernels: step A −1.4 %, A and B −2.8 %
-(geometric mean); code −5.8 %. Best kadane −12 %, sieve −9 %. Worst: **fnv1a +10.0 %**, adler32 +5.3 %, crc32 +1.8 %: JArm turned Gen's old 17-instruction
-constant into one to four `movz` / `movk`; it does not know the new pieces, so a constant above 2047 now costs 3 to 11 instructions there.
-Teaching JArm's atom `li` (`e31`..`e34`) the new form would fix that: about 200 lines, and `LiBytes.lean` could go.
-Self-compile on ARM: 2,675 M → 2,406 M instructions (−10 %).
+ARM (the proved path: JArm on Gen's output; instruction counts under qemu, hardware times NOT measured), 28 kernels: step A −2.6 %, A and B
+**−4.0 %** (geometric means), none slower; code −8.1 %. Best sieve −12.5 %, kadane −12 %. This is with JArm's atom `li` on the 11-bit pieces
+(`e30`..`e34`; branch keep_round1_armli). Without it (d7f55da5) JArm did not turn the pieces into `movz` / `movk`: −2.8 %, fnv1a +10.0 %.
+Self-compile on ARM: 2,675 M → 2,387 M instructions (−10.8 %; 2,406 M without the change to `li`).
 
 ## 3. Checks
 
@@ -47,7 +46,9 @@ Against b05e1272: least memory, status and output equal to the byte in 120 runs 
 deep (`grpmem.py`); 1,300 files under Testing: 680 the same on 4 inputs, 619 rejected by both, 1 too slow in both; 400 fuzz programs, no regression.
 Clean stop: the exact boundary of a group is tested (`programs/cleanstop/grp.lean`), same work size as before.
 
-With wave1 (b7e519d8) merged, C is 646,416 B (wave1 alone 795,780). Checks of that merge: still running. **When merging**: `SelfInPath.lean` and
+With wave1 (b7e519d8) merged, C is 646,416 B (wave1 alone 795,780). That merge (5214d122) passes the same steps; ARM was not run on it.
+Build time, cold, 4 cores, b05e1272 → d7f55da5: `Joint JointLean CleanStop` 385 → 398 s (+3.4 %), X86K 36 → 36 s; the root package was not compared.
+**When merging**: `SelfInPath.lean` and
 `SelfInQuiet.lean` name C's defs by index AND hold hand-written lemmas: take the side with the hand edits, then run `selfin_update.sh` with THAT
 side's `self_S_input.txt`. Only the root step builds them.
 
