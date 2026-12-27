@@ -19,7 +19,7 @@ def pick (c d : UInt64) : Nat := if c < 60 then d.toNat else if c < 100 then 184
 def pick(c, d):
     return d if c < 60 else B - 1 - d if c < 100 else 4294967168 + d if c < 140 else 9223372036854775680 + d if c < 180 else B - 256 + d if c < 220 else d * 2 ** 56 + d
 LITS = [0, 1, 2, 3, 7, 10, 255, 256, 65537, 2**32 - 1, 2**32, 2**32 + 1, 2**63 - 1, 2**63, 2**64 - 2, 2**64 - 1]
-class Ov(Exception): pass
+class Slow(Exception): pass      # the evaluator here also walks the arms not taken: exponential for a few programs
 class G:
     def __init__(s, r): s.r = r; s.n = 0; s.fns = []
     def fresh(s): s.n += 1; return f'a{s.n}'
@@ -73,7 +73,7 @@ def closed(e):
     return not isinstance(e, list)
 class E:
     """value of a term; `must`: a number of the evaluated path is too big; `may`: one anywhere"""
-    def __init__(s): s.must = False; s.may = False; s.off = 0
+    def __init__(s): s.must = False; s.may = False; s.off = 0; s.steps = 0
     def fit(s, v):
         if v >= B:
             s.may = True
@@ -91,6 +91,8 @@ class E:
         a, b = s.ev(e[1], env), s.ev(e[2], env)
         return {'<': a < b, '≤': a <= b, '=': a == b, '==': a == b, '≠': a != b, '!=': a != b, '>': a > b, '≥': a >= b}[t]
     def ev(s, e, env):
+        s.steps += 1
+        if s.steps > 300000: raise Slow
         if s.off == 0 and closed(e):
             s.off += 1; v = s.ev(e, env); s.off -= 1; return v
         return s.ev1(e, env)
@@ -149,6 +151,8 @@ def program(seed):
     return ''.join(t), want, ins
 def one(seed, make=program):
     text, want, ins = make(seed)
+    try: wants = [want(i) for i in ins]
+    except Slow: return ('skipped', seed, '')
     with tempfile.TemporaryDirectory() as d:
         open(d + '/t.lean', 'w').write(f'import ProofGen\nnamespace NanoUser\n{text}\nend NanoUser\nnamespace NanoUser\nnano_prove gen "{d}/t"\n' + ''.join(f'#eval m {list(i)}\n' for i in ins))
         def lim():
@@ -162,8 +166,7 @@ def one(seed, make=program):
         c = subprocess.run([H + '/nr.sh', d + '/t.nano'], capture_output=True, text=True)
         if c.returncode: return ('rejected', seed, open(d + '/t.nano').read()[-600:])
         eq = stop = un = 0
-        for i, l in zip(ins, lean):
-            w, must, may = want(i)
+        for i, l, (w, must, may) in zip(ins, lean, wants):
             assert w == l, ('the evaluator here differs from Lean', seed, i, w, l)
             st, _, out = run(d + '/t.bin', i)
             if st >= 0:
@@ -178,7 +181,7 @@ def one(seed, make=program):
 def main(make=program):
     s, n = int(sys.argv[1]), int(sys.argv[2]); jobs = int(sys.argv[3]) if len(sys.argv) > 3 else 3
     with ThreadPoolExecutor(jobs) as p: res = list(p.map(lambda k: one(k, make), range(s, s + n)))
-    k = {t: [x for x in res if x[0] == t] for t in ('proved', 'refused', 'rejected')}
+    k = {t: [x for x in res if x[0] == t] for t in ('proved', 'refused', 'rejected', 'skipped')}
     other = [x for x in k['refused'] if 'does not fit in 64 bits' not in x[2]]      # the one allowed reason: a constant of 2^64 or more
     for x in (other + k['rejected'])[:8]: print(x[0], x[1], x[2])
     print({t: len(v) for t, v in k.items()}, f'refused for another reason than a constant: {len(other)};', 'runs (equal, stop needed, stop not needed):', [sum(x[2][i] for x in k['proved']) for i in range(3)])

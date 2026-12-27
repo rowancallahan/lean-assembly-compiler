@@ -32,6 +32,39 @@ theorem codeComputesLoaded {src : List UInt8} {o : List (String × X × X)} {f :
   fun _ _ _ _ H _ input _ _ hr => entrySrc_loaded H he hr.1 (Nat.lt_of_le_of_lt hr.2.2.1.inputSmall (by decide)) hr.2.1 (hev input) hr.2.2.1
     hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
 
+/-- `let (a, b) := t; f a b` without the `match` -/
+theorem prod_casesOn {α β : Type} {γ : Sort u} (t : α × β) (f : α → β → γ) : Prod.casesOn (motive := fun _ => γ) t f = f t.1 t.2 := rfl
+
+/-- `f x`, marked: the rules below push `f` (a structure's fields as pairs) to the ends of an `if` or a loop -/
+def E {α β : Type} (f : α → β) (x : α) : β := f x
+theorem E_ite {α β : Type} (f : α → β) (c : Prop) [Decidable c] (a b : α) : E f (if c then a else b) = if c then E f a else E f b := by split <;> rfl
+theorem E_dite {α β : Type} (f : α → β) (c : Prop) [Decidable c] (a : c → α) (b : ¬ c → α) :
+    E f (if h : c then a h else b h) = if h : c then E f (a h) else E f (b h) := by split <;> rfl
+theorem E_lit {A α β : Type} (f : α → β) (s k : A) (d : Decidable (s = k)) (a b : α) :      -- `match` on a literal, as Lean writes it
+    E f (@dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b)) =
+      @dite β (s = k) d (Eq.ndrec_symm (motive := fun _ => β) (E f a)) (fun _ => E f b) := by
+  by_cases h : s = k
+  · subst h; simp
+  · simp [h]
+theorem fst_ite {α β : Type} (c : Prop) [Decidable c] (a b : α × β) : (if c then a else b).1 = if c then a.1 else b.1 := E_ite Prod.fst c a b
+theorem snd_ite {α β : Type} (c : Prop) [Decidable c] (a b : α × β) : (if c then a else b).2 = if c then a.2 else b.2 := E_ite Prod.snd c a b
+theorem fst_dite {α β : Type} (c : Prop) [Decidable c] (a : c → α × β) (b : ¬ c → α × β) :
+    (if h : c then a h else b h).1 = if h : c then (a h).1 else (b h).1 := E_dite Prod.fst c a b
+theorem snd_dite {α β : Type} (c : Prop) [Decidable c] (a : c → α × β) (b : ¬ c → α × β) :
+    (if h : c then a h else b h).2 = if h : c then (a h).2 else (b h).2 := E_dite Prod.snd c a b
+theorem fst_lit {A α β : Type} (s k : A) (d : Decidable (s = k)) (a b : α × β) :
+    (@dite (α × β) (s = k) d (Eq.ndrec_symm (motive := fun _ => α × β) a) (fun _ => b)).1 =
+      @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a.1) (fun _ => b.1) := E_lit Prod.fst s k d a b
+theorem snd_lit {A α β : Type} (s k : A) (d : Decidable (s = k)) (a b : α × β) :
+    (@dite (α × β) (s = k) d (Eq.ndrec_symm (motive := fun _ => α × β) a) (fun _ => b)).2 =
+      @dite β (s = k) d (Eq.ndrec_symm (motive := fun _ => β) a.2) (fun _ => b.2) := E_lit Prod.snd s k d a b
+theorem E_nat {α β : Type} (f : α → β) (n : Nat) (z : α) (s : Nat → α) :
+    E f (Nat.casesOn (motive := fun _ => α) n z s) = Nat.casesOn (motive := fun _ => β) n (E f z) (fun k => E f (s k)) := by cases n <;> rfl
+theorem E_natR {α β : Type} (f : α → β) (n : Nat) (z : α) (s : Nat → α) :
+    E f (Nat.rec (motive := fun _ => α) z (fun k _ => s k) n) = Nat.rec (motive := fun _ => β) (E f z) (fun k _ => E f (s k)) n := by cases n <;> rfl
+theorem E_prod {α β A B : Type} (f : α → β) (t : A × B) (g : A → B → α) :
+    E f (Prod.casesOn (motive := fun _ => α) t g) = Prod.casesOn (motive := fun _ => β) t (fun a b => E f (g a b)) := rfl
+
 variable {P : Prog} {env : List V}
 
 /-- a literal that nano's reader must not take for a `Nat` (used as a def of the generated text) -/
