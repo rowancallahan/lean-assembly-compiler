@@ -58,7 +58,7 @@ Each case is now two: the old text must be refused, the typed one accepted.
   `selfcompile.sh`, `inventory.py`, `ref_check.py`; `asm-arm/run.py`, `setup/box.sh`, `dashboard/`, `GenOkGenl.lean`, `genl/SHA256SUMS`. They tested compilers that no longer exist. For today's:
   `selfhost` (fixpoints), `fuzz_lean`, `terms`, `kernels` and `regress` test the same questions.
 * **Out of date, and the subject is proved**: `lex2_test`, `par0_test`, `par1_test`, `pardiff.py` with `specrun`/`runrun`, `parspec_diff`, `spec_cmp`.
-* **Covered by another test**: `spot_check.sh` and `run_check.py` (by `terms`), `arm/fuzz/fuzz.py` and `bufdiff.py` (by `fuzz_arm.py`, `armfuzz.py`), `boot/qemu_regress.py` and `cg_test.py`
+* **Covered by another test**: `spot_check.sh` and `run_check.py` (by `terms`), `arm/fuzz/fuzz.py` and `bufdiff.py` (by `fuzz_arm.py`, `armfuzz.py`), `boot/qemu_regress.py`
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
 
