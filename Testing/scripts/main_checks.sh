@@ -173,13 +173,13 @@ s_arm() {
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
       LEAN_NUM_THREADS=${ARM_HEAVY_THREADS:-2} $L build "$m"
     done
-    LEAN_NUM_THREADS=$J $L build JointCloseDM ApcSrc BlocksSrc
+    LEAN_NUM_THREADS=$J $L build JointCloseDM JointAcceptDM ApcSrc BlocksSrc
     $L env leanchecker --fresh JointCloseDM )
   # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
-  { printf 'import JointCloseDM\n#print axioms JointCloseDM.nano_theorem_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
+  { printf 'import JointAcceptDM\n#print axioms JointCloseDM.nano_theorem_dm\n#print axioms JointCloseDM.nano_theorem_compiled_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
-  for m in $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
+  for m in nano_theorem_compiled $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
 }
 s_x86() {
@@ -187,9 +187,9 @@ s_x86() {
   local L="lake -f lakefile-x86.toml --packages=lake-packages-x86.json" m
   ( cd Main && $L build X86K )
   # the headline nano_theorem_x86 (Main/JointCloseX86.lean): the 3 standard axioms, and leanchecker --fresh
-  ( cd Main && $L build JointCloseX86 2>&1 | tee "$W/x86.build" | tail -3 )
+  ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
-  for m in $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
+  for m in nano_theorem_compiled $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
   ( cd Main && $L env leanchecker --fresh JointCloseX86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"

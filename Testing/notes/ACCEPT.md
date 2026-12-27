@@ -90,8 +90,8 @@ the compiler is fixed:
 | machine | `Accepts` | theorem |
 |---|---|---|
 | RISC-V | `accepts_C`, proved | `JointCloseRV.nano_theorem_compiled_rv` (`Main/JointAcceptRV.lean`), no `Accepts` in it |
-| ARM | `accepts_nano`, proved | not written: needs a machine with DeepMind's model. One line, `nano_theorem_compiled_loaded` with the arguments of `nano_theorem_dm` and `accepts_nano` |
-| x86-64 | not proved here: its compiler is in the Kraken package. `accepts_gen (fun x hx => (genOKG_x86 x hx).1)` should do it | not written, for the same reason |
+| ARM | `accepts_nano`, proved | `JointCloseDM.nano_theorem_compiled_dm` (`Main/JointAcceptDM.lean`). NOT YET COMPILED: needs DeepMind's model |
+| x86-64 | `accepts_x86` in `Main/JointAcceptX86.lean` | `JointCloseX86.nano_theorem_compiled_x86`, same file. NOT YET COMPILED: needs Kraken |
 
 The four theorems about runs that stop need nothing new: `nano_stop_capacity` and `nano_stop_memory` never mention `emitXs`, and `nano_outcome` and
 `nano_outcome_full` can get the same form if the owner wants it.
