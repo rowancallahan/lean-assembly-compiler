@@ -315,5 +315,12 @@ Not run here: X86=1 and ARM=1. Files of this branch in the ARM / x86 closure: Na
 NumPNil, NumPDef, NumPClass, NumSound; Nano/Lexer/NameData, NameTab, NameTabP, NameSpec, NameC, NameSound, Dsg,
 DsSpec, DsTok, HoleSound; Nano/Expr/SrcFacts; the generated Cert, SrcLink, CData, LeanC.
 
-wave1 moved to dcf2e6f (codelimit d1, a code generator change) after this gate; its merge conflicts only in
-generated files.
+wave1 moved to dcf2e6f (codelimit d1, a code generator change) after this gate; merged as b05e127 (B2 760,436
+bytes, self_X 845,916, C 462 defs), no full gate here (CONSOL-A gates the merged tree).
+
+Arm rule commit (section 1a), on b05e127, no full gate here: RISC-V fixpoint (B2 769,532), GA_arm fixpoint,
+test_arm 80 OK, test_jx86 all PASS, numOk true for the S, A, X, E, D sources, root `lake build` exit 0,
+generated.py --check OK, strictgaps/run.sh 591 probes (nano 230, Lean 428, 0 violations, 0 miscompiles),
+probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 262 + 122 accepted (unchanged) 0
+violations, match_probe 81 / 16 narrow / 0 FAIL, lit_probe 282 / 0 FAIL, cmp_probe 0 FAIL, kw_probe 0 FAIL 2 narrow,
+letnl_probe 0 bad.

@@ -173,16 +173,16 @@ theorem u102_ok {np : Nat} {x : Buf} (hxl : x.length < 2 ^ 23) {s : Nat} (hs : s
         have g1 : bget x (u (q + 1)) = u c := by have := xw' h0 (k := 1) (by simp) (by omega); simpa using this
         unfold u102
         simp only [ha]
-        rw [g0, if_pos (show ((4 : UInt64) == 4) = true from rfl), g1]
+        rw [g0, ite_eq_left (show ((4 : UInt64) == 4) = true from rfl), g1]
         by_cases hcond : ((if (u c == 1) = true then u103 x (u s) (u (q + 2)) else 0) == 1) = true
-        · rw [if_pos hcond]
-        rw [if_neg hcond]
+        · rw [ite_eq_left hcond]
+        rw [ite_eq_right hcond]
         simp only [NumSpec.tst, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at ht
         have hel : NumSpec.tst s f el = true := by
           rcases ht with ⟨rfl, hp⟩ | ht
           · exfalso
             apply hcond
-            rw [if_pos (show (u 1 == (1 : UInt64)) = true from rfl), u103_ok hxl hxa hs hp]; rfl
+            rw [ite_eq_left (show (u 1 == (1 : UInt64)) = true from rfl), u103_ok hxl hxa hs hp]; rfl
           · exact ht
         rcases u15_ok (by omega) hxa hna with h15 | ⟨h15, -⟩
         · rw [h15, u15_zero', u15_zero']; rfl
@@ -243,7 +243,7 @@ theorem u93_ok {np P : Nat} {p : UInt64} (hp : p.toNat ≤ P) {x : Buf} (hxl : x
   obtain ⟨T, hxT⟩ : ∃ T, x.drop (i + 3) = v.ser ++ T := ⟨_, hxv⟩
   unfold u93
   simp only [ha]
-  rw [hs, u104_ok hxl hs32 hxb hnbb hm1, if_pos (show ((1 : UInt64) == 1) = true from rfl)]
+  rw [hs, u104_ok hxl hs32 hxb hnbb hm1, ite_eq_left (show ((1 : UInt64) == 1) = true from rfl)]
   cases v with
   | bin op a2 b3 =>
     have hxa : x.drop (i + 3 + 2) = a2.ser ++ (b3.ser ++ T) := by
