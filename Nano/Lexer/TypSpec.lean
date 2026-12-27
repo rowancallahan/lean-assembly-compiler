@@ -32,13 +32,13 @@ open DsSpec
 abbrev W := List UInt64
 
 /-! ## words: `( { … } )` is how the lexer writes `{ … }`, `( ⟨ … ⟩ )` how it writes `⟨ … ⟩` -/
-def LB : UInt64 := 82   -- `{`
-def RB : UInt64 := 83   -- `}`
-def LA : UInt64 := 84   -- `⟨`
-def RA : UInt64 := 85   -- `⟩`
-def LW : UInt64 := 86   -- `{ p with`, before the `p`
-def STR : UInt64 := 87  -- `structure`
-def WHE : UInt64 := 88  -- `where`
+def LB : UInt64 := 100   -- `{`
+def RB : UInt64 := 101   -- `}`
+def LA : UInt64 := 102   -- `⟨`
+def RA : UInt64 := 103   -- `⟩`
+def LW : UInt64 := 104   -- `{ p with`, before the `p`
+def STR : UInt64 := 105  -- `structure`
+def WHE : UInt64 := 106  -- `where`
 
 /-- the first token when it is a name -/
 def name (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) => if a.head? = some 14 then some (a, r) else none
@@ -445,7 +445,7 @@ def noTy : Nat → W → Bool
   | _ + 1, [] => true
   | f + 1, ts => match splitTok ts with
     | none => false
-    | some (a, r) => !(decide (81 < a.headD 0) || (a.head? == some 14 && (pieces a.tail).length != 1)) && noTy f r
+    | some (a, r) => !(decide (99 < a.headD 0) || (a.head? == some 14 && (pieces a.tail).length != 1)) && noTy f r
 
 /-- the name `n` occurs -/
 def occurs (n : W) : Nat → W → Bool

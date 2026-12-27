@@ -988,13 +988,13 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         if bget t e == 55 then t161 n t (e + 1) (q ||| 1) (bpush (bpush (t6 16777216 t a (e - 1) o) 1) 46)
         else t161 n t (if q < 2 then e else t0 t e) 0 (t6 16777216 t a e o)
       else if q == 0 then
-        if k == 82 then
+        if k == 100 then
           let w := t160 16777216 t e;
-          t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 86 else 82))
+          t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 104 else 100))
         else
-          let p := if k == 84 then bpush o 6 else o;
+          let p := if k == 102 then bpush o 6 else o;
           let r := t6 16777216 t i e p;
-          t161 n t e 0 (if k == 83 then bpush r 7 else if k == 85 then bpush r 7 else r)
+          t161 n t e 0 (if k == 101 then bpush r 7 else if k == 103 then bpush r 7 else r)
       else bnew
     else if q == 0 then o else bnew
 

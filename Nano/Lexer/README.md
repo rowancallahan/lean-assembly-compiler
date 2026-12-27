@@ -54,9 +54,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t262) | 78–89 (used: 82–88) |
+| types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t262) | 100–109 (used: 100–106) |
 | free | t105–t111 | 56–59, 67–70 |
-| next free | t138–t159 | 74–77 (90–99: lexer-internal kinds) |
+| next free | t138–t159 | 74–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 

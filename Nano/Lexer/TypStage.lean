@@ -35,7 +35,7 @@ theorem t254_ok (L : t.length < 16777216) : ∀ (n F : Nat) (i : UInt64), t.leng
     have D := drop_cons' hi
     have N : noTy (F + 1) (t.drop i.toNat) = match splitTok (t.drop i.toNat) with
         | none => false
-        | some (a, r) => !(decide (81 < a.headD 0) || (a.head? == some 14 && (pieces a.tail).length != 1)) && noTy F r := by rw [D]; rfl
+        | some (a, r) => !(decide (99 < a.headD 0) || (a.head? == some 14 && (pieces a.tail).length != 1)) && noTy F r := by rw [D]; rfl
     rw [N]
     simp only [hi, ite_true]
     rcases tok_at L hi with ⟨h0, s⟩ | ⟨h0, a1, a2, s, hd⟩
@@ -44,7 +44,7 @@ theorem t254_ok (L : t.length < 16777216) : ∀ (n F : Nat) (i : UInt64), t.leng
       have IH := t254_ok L n F (t0 t i) (by omega) (by omega)
       have hd' : (slice t i.toNat (t0 t i).toNat).headD 0 = bget t i := by rw [List.headD_eq_head?_getD, hd]; rfl
       rw [hd', hd]
-      by_cases h81 : 81 < bget t i
+      by_cases h81 : 99 < bget t i
       · simp [h81]
       · by_cases h14 : bget t i = 14
         · obtain ⟨e1, m, em, im⟩ := name_tok L hi h14 h0

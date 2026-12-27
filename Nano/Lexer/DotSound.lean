@@ -238,7 +238,7 @@ theorem t161_sound {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UI
         · rw [cw] at h; simp [bnew] at h
         rw [show (!(c || w)) = true by simpa using cw, ite_eq_left rfl] at h ⊢
         rw [ite_eq_right cw]
-        simp only [one 82 (by decide) (by decide), one 83 (by decide) (by decide), one 84 (by decide) (by decide), one 85 (by decide) (by decide)]
+        simp only [one 100 (by decide) (by decide), one 101 (by decide) (by decide), one 102 (by decide) (by decide), one 103 (by decide) (by decide)]
         have CP : ∀ (o1 : Buf) (g : Buf → Buf) (z : List UInt64), (∀ l, g l = l ++ z) →
             t161 n t e 0 (g (t6 16777216 t i e o1)) ≠ [] → ∃ r, go f (t.drop e.toNat) false false = some r ∧
               t161 n t e 0 (g (t6 16777216 t i e o1)) = o1 ++ (slice t i.toNat e.toNat ++ z ++ r) := by
@@ -249,7 +249,7 @@ theorem t161_sound {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UI
           refine ⟨r, g1, ?_⟩
           have g2 : t161 n t e 0 _ = _ := g2
           rw [g2]; simp
-        by_cases h82 : bget t i = 82
+        by_cases h82 : bget t i = 100
         · rw [ite_eq_left (bt h82)] at h ⊢
           rw [ite_eq_left h82]
           rw [t160_eq L ((t.drop e.toNat).length + 1) e a2 (by simp)] at h ⊢
@@ -258,30 +258,30 @@ theorem t161_sound {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UI
             ⟨_, by simp, hv.trans e'⟩
           have q : (if b then (1 : UInt64) else 0) + (if b then 1 else 0) = (if false then 1 else 0) + (if b then 2 else 0) := by
             cases b <;> decide
-          have q2 : (if ((if b then (1 : UInt64) else 0) == 1) = true then (86 : UInt64) else 82) = if b then 86 else 82 := by
+          have q2 : (if ((if b then (1 : UInt64) else 0) == 1) = true then (104 : UInt64) else 100) = if b then 104 else 100 := by
             cases b <;> rfl
           rw [q, q2] at h ⊢
           obtain ⟨r, g1, g2⟩ := t161_sound L n f e false b _ a2 (by omega) hb h
           exact ⟨_, by rw [g1]; rfl, by rw [g2]; simp [bpush]⟩
         rw [ite_eq_right (bn h82)] at h ⊢
         rw [ite_eq_right h82]
-        by_cases h84 : bget t i = 84
-        · have n3 : bget t i ≠ 83 := by rw [h84]; decide
-          have n5 : bget t i ≠ 85 := by rw [h84]; decide
+        by_cases h84 : bget t i = 102
+        · have n3 : bget t i ≠ 101 := by rw [h84]; decide
+          have n5 : bget t i ≠ 103 := by rw [h84]; decide
           rw [ite_eq_left (bt h84), ite_eq_right (bn n3), ite_eq_right (bn n5)] at h ⊢
           rw [ite_eq_left h84]
           obtain ⟨r, g1, g2⟩ := CP (bpush o 6) (fun l => l) [] (by simp) h
           refine ⟨_, by rw [g1]; rfl, ?_⟩
-          rw [g2, (one 84 (by decide) (by decide)).2 h84]; simp [bpush]
+          rw [g2, (one 102 (by decide) (by decide)).2 h84]; simp [bpush]
         rw [ite_eq_right (bn h84)] at h ⊢
         rw [ite_eq_right h84]
-        by_cases h83 : bget t i = 83
+        by_cases h83 : bget t i = 101
         · rw [ite_eq_left (bt h83)] at h ⊢
           rw [ite_eq_left (.inl h83)]
           obtain ⟨r, g1, g2⟩ := CP o (fun l => bpush l 7) [7] (fun _ => rfl) h
           exact ⟨_, by rw [g1]; rfl, g2⟩
         rw [ite_eq_right (bn h83)] at h ⊢
-        by_cases h85 : bget t i = 85
+        by_cases h85 : bget t i = 103
         · rw [ite_eq_left (bt h85)] at h ⊢
           rw [ite_eq_left (.inr h85)]
           obtain ⟨r, g1, g2⟩ := CP o (fun l => bpush l 7) [7] (fun _ => rfl) h
