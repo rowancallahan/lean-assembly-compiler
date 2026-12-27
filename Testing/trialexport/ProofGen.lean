@@ -1673,7 +1673,7 @@ where
     let r ← read
     let low := r.names.filterMap fun (n, _) => if (r.ns ++ `nano.low).isPrefixOf n then some s!"_root_.{n}" else none
     -- with structures: both sides are first written without `low.f`, projections of constructors, and `match` on pairs
-    let pre := if low.isEmpty then "skip" else s!"(try simp only [↓Trial.E_lit, Trial.E_ite, Trial.E_dite, Trial.E_nat, Trial.E_natR, Trial.E_prod]) <;> (try dsimp only [{", ".intercalate (low ++ r.etas)}, Trial.E, Trial.prod_casesOn]) <;> (try simp only [{", ".intercalate (r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite"])}])"
+    let pre := if low.isEmpty then "skip" else s!"(try simp only [↓Trial.lit_if, ↓Trial.E_lit, Trial.E_ite, Trial.E_dite, Trial.E_nat, Trial.E_natR, Trial.E_prod]) <;> (try dsimp only [{", ".intercalate (low ++ r.etas)}, Trial.E, Trial.prod_casesOn]) <;> (try simp only [{", ".intercalate (r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite"])}])"
     let st ← lambdaTelescope b fun xs t => do mkForallFVars xs (← mkEq (a.beta xs) t)
     -- `tac` on goal `g`: the goals left, or `none` if it fails (`close`: also if goals are left); a failed attempt leaves no message and no partial proof
     let go (g : MVarId) (tac : String) (close : Bool) : M (Option (List MVarId)) := liftM (m := MetaM) <| withCurrHeartbeats <|

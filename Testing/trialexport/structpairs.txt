@@ -373,3 +373,34 @@ def m (x : List UInt8) : List UInt8 := []
 -- nano:
 def f ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; ( 1 , 2 )
 def m ( x : List UInt8 ) : List UInt8 := [ ]
+## match_on_if1
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if p.y < b then P.mk a b else { p with y := if (3) < (if 0 < 2 then 64 else 3) then 1 + 7 else p.x }; match 0 / k0.y with | 3 => a | _ => if 7 < 0 then a else 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1)) (rd x 2) (rd x 3))) 0
+-- nano:
+def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if py < b then (a, b) else (px, if 3 < (if 0 < 2 then 64 else 3) then 1 + 7 else px); let d := 0 / ky; if d == 3 then a else if 7 < 0 then a else 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) (rd x 3))) 0
+## match_on_if2
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if b < (5 * p.y) then P.mk a b else { x := 1 &&& 0, y := (p.y &&& 3) - (5 - p.y) }; let k1 := (k0.x + 1) - 7; match k0.y with | 2 => if (if 1 < p.y then 5 else 2) < 3 then 0 + k0.y else 2 &&& 64 | _ => 2
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1)) (rd x 2) (rd x 3))) 0
+-- nano:
+def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if b < (5 * py) then (a, b) else (1 &&& 0, (py &&& 3) - (5 - py)); let k1 := (kx + 1) - 7; let d := ky; if d == 2 then if (if 1 < py then 5 else 2) < 3 then 0 + ky else 2 &&& 64 else 2
+def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) (rd x 3))) 0
+## match_on_if3
+structure P where
+  x : UInt64
+  y : UInt64
+structure Q where
+  x : UInt64
+  p : P
+  z : UInt64
+def hu (q : Q) (a : UInt64) : UInt64 := have v1 := if q.p.y < 0 then q else q; (match v1.p.x with | 3 => a | v2 => v1.z)
+def m (x : List UInt8) : List UInt8 := put [] (hu ⟨rd x 0, ⟨rd x 1, rd x 2⟩, rd x 3⟩ (rd x 4))
+-- nano:
+def hu (q : UInt64 × (UInt64 × UInt64) × UInt64) (a : UInt64) : UInt64 := let (x, r) := q; let (t, w) := r; let (y, z) := t;  let v1 := if z < 0 then (x, (y, z), w) else (x, (y, z), w); let (vx, vr) := v1; let (vt, vw) := vr; let (vy, vz) := vt; let d := vy; if d == 3 then a else let v2 := d; vw
+def m (x : List UInt8) : List UInt8 := put [] (hu (rd x 0, (rd x 1, rd x 2), rd x 3) (rd x 4))

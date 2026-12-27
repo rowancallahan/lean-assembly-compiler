@@ -46,6 +46,12 @@ theorem E_lit {A α β : Type} (f : α → β) (s k : A) (d : Decidable (s = k))
   by_cases h : s = k
   · subst h; simp
   · simp [h]
+/-- `match` on a literal as a plain `if`. Used first: a rule that rewrites `s` only in the test would leave `▸` with the old `s` -/
+theorem lit_if {A α : Type} (s k : A) (d : Decidable (s = k)) (a b : α) :
+    @dite α (s = k) d (Eq.ndrec_symm (motive := fun _ => α) a) (fun _ => b) = @ite α (s = k) d a b := by
+  by_cases h : s = k
+  · subst h; simp
+  · simp [h]
 theorem fst_ite {α β : Type} (c : Prop) [Decidable c] (a b : α × β) : (if c then a else b).1 = if c then a.1 else b.1 := E_ite Prod.fst c a b
 theorem snd_ite {α β : Type} (c : Prop) [Decidable c] (a b : α × β) : (if c then a else b).2 = if c then a.2 else b.2 := E_ite Prod.snd c a b
 theorem fst_dite {α β : Type} (c : Prop) [Decidable c] (a : c → α × β) (b : ¬ c → α × β) :

@@ -10,6 +10,7 @@ usage: oracle.py [-j JOBS] [-t SECONDS] [--text-in-kernel] < LIST > VERDICTS    
   lean_rejects  neither accepts it (detail: Lean's first error)
   nano_rejects  Lean accepts USER, nano's reference front end (ExprSpec.emitXs) rejects TEXT (detail: the stage)
   timeout       more than SECONDS (default 30)
+  lean_crashes  Lean itself crashes on USER, also without this tool (e.g. a Nat shifted by 2^64 - 1); nano's answer is not known
   tool_bug      the kernel refused the tool's proof, or the worker died
 From Python: `from oracle import check; check([(id, user, text), ..], jobs=4)` gives the list of dicts. PGLIB: another copy of the library."""
 import argparse, json, os, queue, select, subprocess, sys, threading
@@ -20,7 +21,7 @@ class Worker:
         env = dict(os.environ, LEAN_PATH=os.environ.get('PGLIB', H + '/.lake/build/lib/lean') + f':{root}/lib/lean')
         env.pop('NANO_TEXT', None)
         if not kernel: env['NANO_TEXT'] = 'skip'
-        s.p = subprocess.Popen(['lean', '--tstack=400000', '-DmaxRecDepth=100000', H + '/OracleRun.lean'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        s.env = env; s.p = subprocess.Popen(['lean', '--tstack=400000', '-DmaxRecDepth=100000', H + '/OracleRun.lean'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         s.err = b''; threading.Thread(target=s.drain, daemon=True).start()
         assert s.line(120) == b'ready\n', 'the worker does not start: ' + s.err.decode()[-2000:]
     def drain(s):
@@ -40,6 +41,9 @@ class Worker:
             if (int(m[1]) - int(m[2])) * 4096 > 2e9: s.p.stdin.close(); s.p.wait()       # a worker that has grown past 2 GB is replaced
             return json.loads(r)
         s.p.kill(); s.p.wait()
+        if r is not None:                            # the worker died: does Lean die on USER alone?
+            c = subprocess.run(['lean', item[1]], capture_output=True, text=True, env=s.env)
+            if 'INTERNAL PANIC' in c.stderr: return dict(id=item[0], verdict='lean_crashes', detail=c.stderr[-300:], ms=0)
         return dict(id=item[0], verdict='timeout' if r is None else 'tool_bug', detail=f'more than {t} s' if r is None else 'the worker died: ' + s.err.decode()[-300:], ms=t * 1000 if r is None else 0)
 def check(items, jobs=4, timeout=30, kernel=False, each=None):
     items = [tuple(map(str, i)) for i in items]; q = queue.Queue(); res = [None] * len(items); fail = []
