@@ -422,7 +422,7 @@ def accepts(src):   # by the native compiler when there is one: about 40 compile
     _, qe, sh, cc = next((x for x in TARGETS if x[0] == "x86"), TARGETS[0])
     return bool(run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)[0])
 def drawn(j): return program(random.Random(f"{SEED}/{j[0]}/{j[1]}"), j[0])
-AGAIN = ("mix", "cmp", "prop", "trivia", "nam", "lit", "match", "asc")   # sets of which nano rejected about half or more: a rejected program tests nothing
+AGAIN = ("mix", "cmp", "prop", "trivia", "nam", "lit", "match", "asc", "fun")   # sets of which nano rejected about half or more: a rejected program tests nothing
 def program(rng, feat):
     """(source text, the Lean name of the entry m).  The sets in AGAIN: a def (then the main def, then the trivia) that nano rejects is drawn again,
     up to 40 times; mix takes the longest of 4 accepted ones (the first is mostly a short one).  A program is accepted only when every def is: 1 in 20

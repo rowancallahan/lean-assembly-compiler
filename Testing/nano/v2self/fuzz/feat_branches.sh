@@ -7,7 +7,7 @@
 # with the branch's Prelude.  WT/base = the base compiler (the first run builds it from BASE_REV, default 52b8f82f):
 # findings base shows too are counted as pre-existing.  One TSV row per run is appended to WT/results.tsv:
 # time branch sha programs nano-accepts mismatches strictness pre-existing targets note (the hand probes of feat_hand.py
-# included).  Never writes to the branches.
+# included).  Never writes to the branches.  Exit 1 if a build fails, the fuzzer crashes or there is a finding.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../../../.." && pwd); WT=$1; SEED=$2; N=$3; shift 3
 BR=${*:-compare fepipe feletnl fematch fefuel fetrivia feascribe varshift uint32 nntriage}
@@ -45,18 +45,19 @@ checkout() {  # checkout REV NAME : worktree WT/NAME at REV, clean
 if [ ! -s "$WT/base/B2.bin" ]; then
   checkout "${BASE_REV:-52b8f82f}" base_src && build "$WT/base_src" "$WT/base" > "$WT/base.build.log" 2>&1 || { echo "base build failed: $WT/base.build.log"; exit 1; }
 fi
+FAILED=0
 for b in $BR; do
   sha=$(git -C "$R" rev-parse -q --verify "origin/keep_round1_$b") || { echo "SKIP  $b: no such branch"; continue; }
   [ "$(cat "$WT/state/$b" 2>/dev/null)" != "$sha" ] || { echo "SAME  $b ${sha:0:8}"; continue; }
   O="$WT/out_$b"; rm -rf "$O"; mkdir -p "$O"; now=$(date -u +%H:%M)
-  if ! { checkout "$sha" "$b" && build "$WT/$b" "$O"; } > "$O/build.log" 2>&1; then
+  if ! { checkout "$sha" "$b" && build "$WT/$b" "$O"; } > "$O/build.log" 2>&1; then FAILED=1
     echo "BUILD-FAIL $b ${sha:0:8}: $(tail -1 "$O/build.log")"
     printf '%s\t%s\t%s\t0\t0\t-\t-\t-\t-\tbuild failed: %s\n' "$now" "$b" "${sha:0:8}" "$(tail -1 "$O/build.log" | cut -c1-80)" >> "$WT/results.tsv"; echo "$sha" > "$WT/state/$b"; continue
   fi
   note=""; cmp -s "$O/B2.bin" "$WT/$b/$V/B2.bin" || note="committed B2.bin stale (fuzzed the one rebuilt from source)"
   ( cd "$R" && PRELUDE="$WT/$b/Nano/Main/Prelude.lean" BASE="$WT/base" python3 $V/fuzz/feat_fuzz.py "$O" "$SEED" "$N" ${FEATS:-all} ) > "$O/fuzz.log" 2>&1; rc=$?
   grep -E '^(feat|FINDING|RESOURCE)' "$O/fuzz.log" | sed "s/^/  [$b] /"
-  [ -s "$O/feat_$SEED.json" ] || { echo "FUZZ-CRASH $b: $(tail -1 "$O/fuzz.log")"; printf '%s\t%s\t%s\t0\t0\t-\t-\t-\t-\tfuzzer crashed\n' "$now" "$b" "${sha:0:8}" >> "$WT/results.tsv"; continue; }
+  [ -s "$O/feat_$SEED.json" ] || { FAILED=1; echo "FUZZ-CRASH $b: $(tail -1 "$O/fuzz.log")"; printf '%s\t%s\t%s\t0\t0\t-\t-\t-\t-\tfuzzer crashed\n' "$now" "$b" "${sha:0:8}" >> "$WT/results.tsv"; continue; }
   # the hand probes (feat_hand/*.txt, without the known base gaps): their findings count as strictness violations / mismatches
   ( cd "$R" && PRELUDE="$WT/$b/Nano/Main/Prelude.lean" python3 $V/fuzz/feat_hand.py "$O" $(ls $V/fuzz/feat_hand/*.txt | grep -v base_gaps) ) > "$O/hand.log" 2>&1 || rc=1
   grep '^!!!' "$O/hand.log" | sed "s/^/  [$b] HAND /" | cut -c1-200
@@ -70,5 +71,6 @@ print("\t".join(map(str, [sys.argv[2], sys.argv[3], sys.argv[4], t["gen"] + t["m
                           t["base_mismatch"] + t["base_strict"], "+".join(j["targets"]), note])))
 PY
   tail -1 "$WT/results.tsv"; echo "$sha" > "$WT/state/$b"
-  [ $rc = 0 ] || echo "FINDINGS $b: $O/findings/ ($O/fuzz.log)"
+  [ $rc = 0 ] || { FAILED=1; echo "FINDINGS $b: $O/findings/ ($O/fuzz.log)"; }
 done
+exit $FAILED
