@@ -249,6 +249,10 @@ theorem nmul (H : HasLib P) (hl : P.lookup "nano_nmul" = some Lib.X_nano_nmul) {
     · exact ite_no fun _ => lt_l1 (l := []) (bin_l2 (l := []) (by decide) (.bv rfl))
   · exact ite_no fun _ => lt_l1 (l := []) (bin_l1 (l := []) (by decide) (.bv rfl))
 
+/-- `Nat.succ x`, stated apart: the kernel would otherwise evaluate `x` to compare it with `x + 1` -/
+theorem nsucc (H : HasLib P) (hl : P.lookup "nano_nadd" = some Lib.X_nano_nadd) {as : List X} {x y : Nat} (hy : y = 1) (hs : PEvL P env as [eN x, eN y]) :
+    PEv P env (apps (.c "nano_nadd" []) as) (eN (Nat.succ x)) := by subst hy; exact nadd H hl hs
+
 theorem nsub (hl : P.lookup "nano_nsub" = some Lib.X_nano_nsub) {as : List X} {x y : Nat} (hs : PEvL P env as [eN x, eN y]) :
     PEv P env (apps (.c "nano_nsub" []) as) (eN (x - y)) := by
   refine .call hs hl rfl ?_

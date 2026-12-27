@@ -359,6 +359,29 @@ partial def reduceMatch (e : Expr) : M (Option Expr) := do
     let some e' := e' | return none
     reduceRecMatcher? e'.hbeta
 
+/-- a proof of `e = a` for an application `e` of a `match` / `casesOn`, `a = step e`. The kernel checks the step with the arms as variables; if it
+compared `e` with `a` itself, it could unfold the numbers in the arms instead of the `match`, in unary. `all`: the matched value is a variable too.
+`none`: no such step -/
+def stepEq (e : Expr) (step : Expr → M (Option Expr)) (all : Bool := false) : M (Option Expr) := do
+  let e := e.consumeMData
+  let .const .. := e.getAppFn | return none
+  let as := e.getAppArgs
+  -- the arms: functions whose result is not a type
+  let mut ix := #[]
+  for i in [0:as.size] do
+    let a := as[i]!.consumeMData
+    if (a.isLambda || all) && !(← forallTelescopeReducing (← inferType a) fun _ t => return t.isSort) && (← isClass? (← inferType a)).isNone then ix := ix.push i
+  let ts ← ix.mapM fun i => inferType as[i]!
+  withLocalDeclsD (ts.map fun t => (`z, fun _ => pure t)) fun zs => do
+    let mut bs := as
+    for k in [0:ix.size] do bs := bs.set! ix[k]! zs[k]!
+    let e' := mkAppN e.getAppFn bs
+    let some a' ← step e' | return none
+    let R ← inferType e'
+    let st := mkApp3 (mkConst ``Eq [1]) R e' a'
+    let h ← mkLambdaFVars zs (mkApp2 (mkConst ``id [0]) st (rfl' R a'))
+    return some (mkAppN h (ix.map fun i => as[i]!))
+
 /-- a test: nano's proposition and its instance, the Bool, the two proofs, and whether the test is the negation -/
 structure Cond where
   c : T
@@ -517,7 +540,7 @@ partial def tr (c : Ctx) (pl : Bool) (e0 : Expr) : M (T × Expr) := do
   | some (.ctorInfo ci) =>
     if n == ``Nat.succ then
       let one := mkApp3 (mkConst ``OfNat.ofNat [0]) (mkConst ``Nat) (mkRawNatLit 1) (mkApp (mkConst ``instOfNatNat) (mkRawNatLit 1))
-      return ← natBin c "add" (← tr c false as[0]!) (← natLit c false 1) as[0]! one
+      return ← natBin c "succ" (← tr c false as[0]!) (← natLit c false 1) as[0]! one
     let t ← whnfTy R
     let i ← ty R
     if n == ``List.nil then
@@ -655,6 +678,11 @@ partial def natBin (c : Ctx) (op : String) (xa xb : T × Expr) (a b : Expr) : M 
     return (x, lem r c l (#[toExpr ls] ++ #[t1, t2, t3, i].map (fun t => (ofX t).e) ++ #[xa.1.e, xb.1.e, a, b, xa.2, xb.2]))
   match op with
   | "add" => call "nano_nadd" ``NatTrial.nadd true
+  | "succ" =>
+    useLib "nano_nadd"
+    let hs := evL r c [(xa, mkApp eN a), (xb, mkApp eN b)]
+    let hl := rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT (mkConst ``NatTrial.Lib.X_nano_nadd))
+    return (.apps (.c "nano_nadd") [xa.1, xb.1], lem r c ``NatTrial.nsucc #[← libP, hl, listE xT [xa.1.e, xb.1.e], a, b, rfl' (mkConst ``Nat) b, hs])
   | "mul" => call "nano_nmul" ``NatTrial.nmul true
   | "sub" => call "nano_nsub" ``NatTrial.nsub false
   | "div" => direct 9 ``NatTrial.divN
@@ -673,6 +701,11 @@ partial def encOf (e : Expr) : M Expr := do return enc (← ty (← inferType e)
 partial def evL (r : Rd) (c : Ctx) : List ((T × Expr) × Expr) → Expr
   | [] => mkApp2 (mkConst ``ExprSpec.PEvL.nil) (P r) c.env
   | ((x, p), v) :: l => mkAppN (mkConst ``ExprSpec.PEvL.cons) #[P r, c.env, x.e, listE xT (l.map (·.1.1.e)), v, listE vT (l.map (·.2)), p, evL r c l]
+
+/-- from a proof about `a` one about `e`, by `h : e = a` -/
+partial def symConv (c : Ctx) (x : T) (R e a p h : Expr) : M Expr := do
+  let en := (← ty R).enc
+  return convTo (← read) c x.e (mkApp en a) (mkApp en e) p (mkApp6 (mkConst ``congrArg [1, 1]) R vT a e en (mkApp4 (mkConst ``Eq.symm [1]) R e a h))
 
 /-- `e = e'` (proof `h`): the term of `e'` is used for `e` -/
 partial def via (c : Ctx) (pl : Bool) (e h e' : Expr) : M (T × Expr) := do
@@ -882,6 +915,18 @@ partial def casesApp (c : Ctx) (pl : Bool) (e e0 R : Expr) (np nmo nmi ni : Nat)
   let x := as[mi]!
   if f.constName!.getPrefix == ``Int then err m!"`match` on the constructors of `Int` is not supported (use `if x < 0`, `x.toNat`, `x.natAbs`): {e}"
   if f.constName!.getPrefix == ``Nat then
+    let (X, p) ← natCase f as total mi x
+    -- `e0`, as written, is `e`
+    if e0.hbeta == e then return (X, p)
+    let some h ← (try stepEq e0.hbeta (fun e => return some (← hn e)) (all := true) catch _ => pure none) | return (X, p)
+    return (X, ← symConv c X R e0.hbeta e p h)
+  if as.size == total then trCases c pl e0 R x (fun y => mkAppN f (as.set! mi y)) minors
+  else
+    -- arguments after the arms (they may mention the scrutinee, in proofs): generalize it everywhere
+    let e := mkAppN f as
+    trCases c pl e0 R x (fun y => e.replace fun s => if s == x then some y else none) (minors.mapIdx fun _ m => m) (extra := some e)
+where
+  natCase (f : Expr) (as : Array Expr) (total mi : Nat) (x : Expr) : M (T × Expr) := do
     if !cas then err m!"`Nat.rec` is not supported: {e}"
     let .fvar xf := (← hn x) | return ← tr c pl (.letE `n (mkConst ``Nat) x (mkAppN f ((as.map fun a => if a == x then .bvar 0 else a))) true)
     let some i := c.ents.idxOf? (some xf) | err m!"the variable {x} is not available here"
@@ -891,9 +936,14 @@ partial def casesApp (c : Ctx) (pl : Bool) (e e0 R : Expr) (np nmo nmi ni : Nat)
     let arm (y : Expr) : M Expr := do
       let some a ← reduceMatch (F y) | err m!"no rule (6) for {e}"
       pure a
-    let (xz, pz) ← tr c pl (← arm (mkConst ``Nat.zero))
+    let armP (c : Ctx) (y : Expr) : M (T × Expr) := do
+      let a ← arm y
+      let (x, p) ← tr c pl a
+      let some h ← stepEq (F y) reduceMatch | return (x, p)
+      return (x, ← symConv c x R (F y) a p h)
+    let (xz, pz) ← armP c (mkConst ``Nat.zero)
     let (xs, ps) ← withLocalDeclD `k N fun k => do
-      let (xs, p) ← tr (c.push (some k.fvarId!) (mkApp eN k)) pl (← arm (mkApp (mkConst ``Nat.succ) k))
+      let (xs, p) ← armP (c.push (some k.fvarId!) (mkApp eN k)) (mkApp (mkConst ``Nat.succ) k)
       return (xs, ← mkLambdaFVars #[k] p)
     let iR ← ty R
     let .app (.app (.app (.app (.app _ _) cx) dx) _) _ := ExprSpec.iteX .uw false 1 (.bv i) NatTrial.z0 (.nat 0) (.nat 0) | err m!"iteX"
@@ -902,11 +952,6 @@ partial def casesApp (c : Ctx) (pl : Bool) (e e0 R : Expr) (np nmo nmi ni : Nat)
     let v := mkApp eN x
     return (X, lem (← read) c ``NatTrial.ev_natCase #[R, iR.enc, .lam `n N (F (.bvar 0)) .default, x, mkNatLit i, (ofX dx).e, tU.e, xz.e, xs.e, iR.x.e, o.e,
       rfl' (mkApp (mkConst ``Option [0]) vT) (optV v), po, pz, ps])
-  if as.size == total then trCases c pl e0 R x (fun y => mkAppN f (as.set! mi y)) minors
-  else
-    -- arguments after the arms (they may mention the scrutinee, in proofs): generalize it everywhere
-    let e := mkAppN f as
-    trCases c pl e0 R x (fun y => e.replace fun s => if s == x then some y else none) (minors.mapIdx fun _ m => m) (extra := some e)
 
 /-- the value `x` of an inductive type is opened, and the arms are chosen by its tag. `F y`: the term with `y` for `x` -/
 partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (minors : Array Expr) (extra : Option Expr := none) : M (T × Expr) := do
@@ -962,7 +1007,13 @@ partial def trCases (c : Ctx) (pl : Bool) (e0 R x : Expr) (F0 : Expr → Expr) (
           let e := F0 (ctorE j ys)
           let some e' ← reduceMatch e | err m!"no rule (5: {e.getAppFn.ctorName}) for {e}"
           pure e'
-      let (x, p) ← tr (openC c vs fv) pl body
+      let cj := openC c vs fv
+      let (x, p) ← tr cj pl body
+      let p ← do
+        let e := F (ctorE j ys)
+        if extra.isSome then pure p else match ← (try stepEq e reduceMatch catch _ => pure none) with
+          | some h => symConv cj x R e body p h
+          | none => pure p
       return (x, ← mkLambdaFVars ys p)
     res := res.push p; offs := offs.push o; off := off + fs.size
   let _ := arms; arms := #[]
