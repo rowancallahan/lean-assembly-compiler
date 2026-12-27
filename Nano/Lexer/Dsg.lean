@@ -724,8 +724,8 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           if g == 0 then bnew else if m == 0 then bnew
           else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (bpush o 6)
           else if bget t i == 14 then
-            if 27 < m then t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (t6 16777216 t i e (bpush o 6)) m)
-            else t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (t66 (bpush (t6 16777216 t i e (bpush o 6)) 28)) m)
+            let z := t6 16777216 t i e (bpush o 6);
+            t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (if 27 < m then z else t66 (bpush z 28)) m)
           else bnew
         else bnew
       else
@@ -734,8 +734,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
         if k == 0 then t95 n t e d s (if bget s d < 3 then 1 else 6) (t6 16777216 t i e o)
         else if k == 2 then t95 n t e (d + 1) (t70 3 s d 0) 0 (t6 16777216 t i e o)
         else if u == 4 then bnew
-        else if u == 1 then t95 n t e (d + 1) (t70 3 s d 1) 4 (bpush o 6)
-        else if u == 2 then t95 n t e (d + 1) (t70 3 s d 2) 3 (bpush o 6)
+        else if u - 1 < 2 then t95 n t e (d + 1) (t70 3 s d u) (5 - u) (bpush o 6)
         else if 1 < q then bnew
         else
           let (d1, o1) := t94 16777216 s d u o;

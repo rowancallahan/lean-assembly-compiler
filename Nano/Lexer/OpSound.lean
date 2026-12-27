@@ -425,7 +425,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
       by_cases u1 : U = 1
       · -- the prefix operator `-`
         subst u1
-        simp only [ite_true, true_or] at hne ⊢
+        simp only [show ((1 : UInt64) - 1 < 2) by decide, show (5 : UInt64) - 1 = 4 by decide, ite_true, true_or] at hne ⊢
         obtain ⟨p1, p2, p3⟩ := push 1
         obtain ⟨out, g1, g2, g3⟩ := IH (d + 1) _ 4 (bpush o 6) _ e2 p1 p3 p2 (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
         rw [ite_eq_right (by decide)] at g3
@@ -434,13 +434,19 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
       by_cases u2 : U = 2
       · -- `~~~`
         subst u2
-        simp only [ite_true, or_true, ite_eq_right u1] at hne ⊢
+        simp only [show ((2 : UInt64) - 1 < 2) by decide, show (5 : UInt64) - 2 = 3 by decide, ite_true, or_true] at hne ⊢
         obtain ⟨p1, p2, p3⟩ := push 2
         obtain ⟨out, g1, g2, g3⟩ := IH (d + 1) _ 3 (bpush o 6) _ e2 p1 p3 p2 (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
         rw [ite_eq_right (by decide)] at g3
         exact ⟨[6] ++ out, by simp only [UInt64.reduceToNat] at g1 ⊢; rw [g1]; rfl, by rw [g2]; simp [bpush],
           by simp at g3 ⊢; omega⟩
-      simp only [u1, u2, or_self, ite_false] at hne ⊢
+      have u12 : ¬ U - 1 < 2 := fun h => by
+        have h1 : (U - 1).toNat < 2 := h
+        have : (U - 1).toNat = 0 ∨ (U - 1).toNat = 1 := by omega
+        rcases this with h | h
+        · exact u1 (by rw [← UInt64.sub_add_cancel U 1, show U - 1 = 0 from UInt64.toNat_inj.1 h]; rfl)
+        · exact u2 (by rw [← UInt64.sub_add_cancel U 1, show U - 1 = 1 from UInt64.toNat_inj.1 h]; rfl)
+      simp only [u1, u2, u12, or_self, ite_false] at hne ⊢
       by_cases q2 : 2 ≤ q.toNat
       · rw [ite_eq_left q2] at hne; exact absurd rfl hne
       simp only [ite_eq_right q2] at hne ⊢

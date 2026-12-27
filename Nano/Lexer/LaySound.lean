@@ -408,9 +408,9 @@ theorem step_dot (K : Next n x) (A : At x i h s) :
   have B' : ∀ b, Bnd { opTok s 0 (s.col + 1) with ok := b } (i.toNat + 1) := fun b =>
     ⟨Bo.B32, Bo.col, Bo.pk, Bo.dcol, Bo.depth, Bo.len, Bo.ps⟩
   unfold l25 dotTok
-  simp only [p3, p0, k1, w0, bvb1]
+  simp only [p3, p0, k1, w0]
   cases s.adj <;> cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;>
-    simp only [Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true]
+    simp only [bv, show ((0 : UInt64) + 0 == 2) = false from rfl, show ((0 : UInt64) + 1 == 2) = false from rfl, show ((1 : UInt64) + 0 == 2) = false from rfl, show ((1 : UInt64) + 1 == 2) = true from rfl, Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true]
   all_goals first
     | exact K o _ _ _ _ i1 (by omega) Eg Bo (by rw [Lg]; omega)
     | exact K o _ _ _ _ i1 (by omega) Ez (B' _) (by rw [show ∀ g : Buf, (bset g 7 0).length = g.length from fun g => by simp [BufL.length_bset], Lg]; omega)

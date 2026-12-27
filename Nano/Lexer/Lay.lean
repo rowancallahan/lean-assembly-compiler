@@ -121,9 +121,9 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
 
 -- the `.` of `a.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
-  let a := bget h 3;
+  let a := bget h 3 + w;
   let g := l16 h 0 (bget h 0 + 1);
-  if a == 1 then (if w == 1 then g else bset g 7 0) else bset g 7 0
+  if a == 2 then g else bset g 7 0
 
 -- an arm `|` (R2)
 def l17 (h : Buf) : Buf :=
