@@ -169,6 +169,10 @@ Where the time went:
   added to the `NanoExpr` globs.
 - Memory: `ROOT_HEAVY` in `main_checks.sh` must list every root module above ~8 GB. Measured peaks (RSS): `Cert.Defs55`
   12.7 GB, `Expr.SelfSrc` 12.9 GB, `Main.SelfC` 12.6 GB; next `Expr.CExpr` 4.8 GB. `Cert.Defs54` is no longer heavy (2 s).
+  **Newer, 2026-12-27, b07d376e (structures in the front end), 2 threads:** `Expr.SrcFacts` 12.2 GB (683 s), the certificate
+  of `C.g56` (`Cert.Defs86`) 11.5 GB (113 s), `Expr.CExpr` 8.6 GB (120 s), `SrcLink.Chk*` at most 4.7 GB, `Expr.SelfSrc` 3.1 GB,
+  `Main.SelfC` 1.5 GB. Sampled every 5 s, so the real peaks can be higher. `CExpr` is above the ~8 GB limit but not in
+  `ROOT_HEAVY`; `SelfSrc` and `SelfC` no longer need to be there for their memory.
   `ROOT_JOBS=2` restores the old pool.
 - ARM (not built here, step `arm` SKIP): touched files in the ARM closure are listed in §7.
 
