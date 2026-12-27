@@ -151,9 +151,10 @@ while time.time() < END:
     if n % 50 == 0:                                   # exact-capacity output sizes (reverse: out = in)
         case(progs['reverse'], [rng.randbytes(s) for s in (CAP // 2 - 1, CAP // 2)])
     src = rng.choice(list(progs.values()))
-    if rng.random() < 0.7:
+    if rng.random() < 0.5:
         src = mutate(src)
     case(src, [rng.randbytes(rng.choice(SIZES)) for _ in range(3)])
     if n % 20 == 0:
         print(f'progress programs={n} {dict(sorted(stats.items()))}', flush=True)
+assert n < 20 or 3 * stats['compiled'] >= n, f"nano accepts {stats['compiled']} of {n} programs, half of them mutants: the test covers little"
 print(f'done programs={n} {dict(sorted(stats.items()))}', flush=True)

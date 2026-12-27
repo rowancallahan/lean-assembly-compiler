@@ -574,10 +574,10 @@ def t255 (t : Buf) : Buf :=
     let r := if (if t256 16777216 t 0 == 1 then 0 else t256 16777216 o 0) == 1 then t6 16777216 o 0 (bsize o) (t136 bnew) else o;
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
-/-- the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
+/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
 more call: `t255 (… a)` -/
 def t10 (t : Buf) : Buf :=
-  let a := t137 (t92 t);
+  let a := t137 (t92 (t138 16777216 t 0 0 0));
   if j10 a == 1 then t255 a else bnew
 
 end C

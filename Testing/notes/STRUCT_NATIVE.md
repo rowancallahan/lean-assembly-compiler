@@ -237,7 +237,7 @@ So the parts that do not touch `$u` come first, and `$u` stays in one lemma.
 For it `t255` got one more check: the input must leave room for the 0 in front (< 2^24 - 1 words). Size now +74,408 bytes. Tests of the changed code: `code.py` 1,500 programs, 252 accepted, 0 disagreements; `prove.py` 413 programs, 135 accepted, 133 proved, 0 different, 1 refused by the tool, 1 timeout.
 A trap in these proofs: the kernel counts a literal fuel (16777216) down if it must compare two calls whose arguments differ only by unfolding. Make the fuel a variable (`defC F`) and take pairs apart before unfolding `let`s.
 `StepOk` is one direction only: where the rules accept, the code does the same or rejects; where the rules reject, the code rejects. That is what soundness needs. That the code accepts as much as the rules is only tested (`code.py`), not proved.
-The two hypotheses must come from the stages before: the size from their own checks, the bytes from the lexer (name characters and number bytes are bytes, tags are below 89). They must not reach a top-level theorem.
+The two hypotheses must come from the stages before: the size from their own checks, the bytes from the lexer (name characters and number bytes are bytes, tags are below 89; since step 7 the structures' tags are 100 to 106). They must not reach a top-level theorem.
 
 ## Phase 2, step 4: in the compiler (2026-12-27)
 
@@ -324,6 +324,24 @@ nano now writes a field's value that starts with a number, a `(` or an `if` as `
 * **A gap in my tests, closed:** `Flat.lean` left out the typed-`let` stage, so `let x : UInt64 := …` was not tested together with structures. The grid has it now.
 * **Size:** +2,088 bytes, 61,056 in all over wave1 (limit 75,000).
 * The plan for stage 2 is in `STRUCT_STAGE2.md`, the list for the owner's review in `STRUCT_REVIEW.md`.
+
+## Phase 2, step 7: on the second batch (2026-12-27)
+
+Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (10bdb90f). `B2.bin` is 663,140 bytes; the batch alone is 601,268, so structures cost 61,872.
+
+* **Tags.** The structures' token tags are 100 to 106 (were 82 to 88), because the propositional spellings use 77 to 84.
+* **Conditions.** `=`, `≠`, `≤`, `≥`, `∧`, `∨`, `¬` work on fields, also inside a field's value. This needed no change.
+* **Counter loops.** `match n with | 0 => … | k + 1 => …` refused every structure parameter and result: the stage only knew the words of the built-in types.
+  Now a binder's type and the result may be a name (`CtrSpec.tyG`, `tyR`; code `t154`, `t155`). Whether the name is a structure is checked later, by the types stage.
+  Not accepted: the counter as a second parameter, and `Nat → P → UInt64 := fun n p => match n with …` with a structure.
+* **Buffers.** Handing a buffer on in a function that also has structures works, in loops too. A structure in a tuple (`P × Buf`) is still refused.
+* **`wrap` and rule 6 of NUM_RULE.md (`openP`).** `wrap` stays as it is. `openP` looks at `let y : UInt64 := …`; `wrap` is about a field's value, which sits inside a pair,
+  where `openP` does not look. Neither covers the other's case.
+
+| test | result |
+|---|---|
+| `combo.py` (new): 41 hand texts for these combinations | 33 accepted, 6 valid ones refused (marked `-` in the file), 2 that Lean refuses too, 0 wrong |
+| `grid.py 31`, with new rows for conditions, loops and uses | 1,505 programs: Lean accepts 1,229, nano 825, 0 wrong |
 
 # Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
 

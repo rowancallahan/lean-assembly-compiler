@@ -68,7 +68,9 @@ theorem u10_ne (x : Buf) (h : C.u10 x ≠ []) : C.u10 x = x := by
   obtain ⟨ok, b⟩ := V
   dsimp only at h ⊢
   by_cases hc : (ok == 1) = true
-  · rw [ite_eq_left hc]
+  · by_cases h2 : (C.u127 x == 1) = true
+    · rw [ite_eq_left hc, ite_eq_left h2]
+    · rw [ite_eq_left hc, ite_eq_right h2] at h; exact absurd rfl h
   · rw [ite_eq_right hc] at h; exact absurd rfl h
 
 theorem g41_nil (c : List UInt8) : C.g41 c [] = [] := by
