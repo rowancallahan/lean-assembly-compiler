@@ -327,8 +327,62 @@ def lateStep (f : Nat) : List Bool × List Bool × Bool → Nd → List Bool × 
   | (le, lv, ok), .letE s w v _ => let (le', lv') := bind1 f le lv s w v; (le', lv', ok && !wl f le lv v)
   | (le, lv, ok), .bin op a _ => (le, lv, ok && !(isShift op && wt f le lv a))
   | st, _ => st
-/-- no shift's left operand waits; no let value (or tuple field) waits with a literal-only leaf -/
-def lateOk (f : Nat) (e : Nd) : Bool := ((nodes f e).foldl (lateStep f) ([], [], true)).2.2
+
+/-- a comparison of a waiting operand with a literal: every leaf of `a` and `b` waits or is literal-only, some leaf
+waits and some is literal-only -/
+def lateC (f : Nat) (le lv : List Bool) : Nd → Bool
+  | .ite _ a b _ _ =>
+    (wt f le lv a || litE f le a) && (wt f le lv b || litE f le b) && (wt f le lv a || wt f le lv b) &&
+    (litE f le a || litE f le b || wl f le lv a || wl f le lv b)
+  | _ => false
+/-- the number of nodes of `e` -/
+def sz (f : Nat) (e : Nd) : Nat := (nodes f e).length
+/-- `e` is built from `if`, literals and variables only (the test of a desugared `match` arm); with `s`: the
+variables are slot `s` only -/
+def tOnly (f : Nat) (s : Option Nat) (e : Nd) : Bool :=
+  (nodes f e).all fun
+    | .ite .. => true
+    | .const _ => true
+    | .loc s' _ => s.all (· == s')
+    | _ => false
+/-- WHERE a `lateC` comparison is rejected (`arm`).  Lean postpones a `match` or a `let` block that stands as a let
+value or an operand; inside an arm of a `match` (and in the value and body of a tuple `let`, which is a `match`) a
+comparison of the postponed value with a literal then makes it a Nat, and the def is rejected:
+`match a with | 0 => 1 | n => let v := (match n with | 1 => a | _ => n); if v < 5 then 7 else a`.  The same lines
+directly under `def … :=`, in an `if` branch or in a fuel clause are accepted.  After desugaring a `match` is
+`let μ := E; if μ == 3 then A else if μ == 4 then B else C`, the tree of hand-written code, so the arms are found
+from the tree.  The state for the nodes in pre-order: `sk` nodes to pass (the operands of a test), then `ar` nodes
+inside an arm, then one node in mode `ch` (0: none; 2: the body of a one-word `let`; 3: the else-branch of a test),
+`s`: the slot of that `let`.
+- mode 2 or 3, an `if x == y` whose operands are tests (`tOnly`; in mode 3: of slot `s` only): its then-branch is an
+  arm, its else-branch is in mode 3;
+- mode 3, anything else: an arm (the node and all below it);
+- a one-word `let` (mode 0 or 2): its value is an arm (it may be a discriminant), its body is in mode 2;
+- a tuple `let`: its value and body are arms.
+Wider than Lean: every then-branch after `let u := …; if u == 5 then … else …` counts as an arm, and so does every
+let value. -/
+def armStep (f : Nat) : Nat × Nat × Nat × Nat → Nd → Bool × (Nat × Nat × Nat × Nat)
+  | (sk + 1, ar, ch, s), _ => (false, (sk, ar, ch, s))
+  | (0, ar + 1, ch, s), _ => (true, (0, ar, ch, s))
+  | (0, 0, ch, s), e =>
+    match e with
+    | .ite c x y t _ =>
+      if ch != 0 && c == 1 && tOnly f (if ch == 3 then some s else none) x && tOnly f (if ch == 3 then some s else none) y
+      then (false, (sz f x + sz f y, sz f t, 3, s))
+      else if ch == 3 then (true, (0, sz f e - 1, 0, s)) else (false, (0, 0, 0, s))
+    | .letE s' w v _ =>
+      if ch == 3 then (true, (0, sz f e - 1, 0, s))
+      else if w == 1 then (false, (0, sz f v, 2, s')) else (false, (0, sz f e - 1, 0, s))
+    | _ => if ch == 3 then (true, (0, sz f e - 1, 0, s)) else (false, (0, 0, 0, s))
+/-- `lateStep`, and in an arm (`armStep`) no `lateC` comparison -/
+def lateStepM (f : Nat) : (List Bool × List Bool × Bool) × (Nat × Nat × Nat × Nat) → Nd →
+    (List Bool × List Bool × Bool) × (Nat × Nat × Nat × Nat)
+  | (st, m), e =>
+    let r := lateStep f st e
+    ((r.1, r.2.1, r.2.2 && !((armStep f m e).1 && lateC f st.1 st.2.1 e)), (armStep f m e).2)
+/-- no shift's left operand waits; no let value (or tuple field) waits with a literal-only leaf; no comparison of a
+waiting operand with a literal inside a `match` arm -/
+def lateOk (f : Nat) (e : Nd) : Bool := ((nodes f e).foldl (lateStepM f) (([], [], true), (0, 0, 0, 0))).1.2.2
 
 /-- the result leaves of `e`: through `if` branches, let bodies and tuple fields -/
 def rl : Nat → Nd → List Nd
