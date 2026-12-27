@@ -217,6 +217,8 @@ theorem path_chs (T : TOk ss) : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss 
         obtain ⟨_, f', ⟨st, hr, i, hi, g, hg, rfl, rfl⟩, rfl⟩ := ef
         exact (T.row hr).names _ (List.mem_of_getElem? hg)
       · obtain ⟨st, hr, hg⟩ := Option.bind_eq_some_iff.1 (Option.filter_eq_some_iff.1 ef).1
+        split at hg
+        · cases hg
         exact (T.row hr).names _ (List.mem_of_getElem? hg)
     obtain ⟨m1, k1, k2⟩ := this.chs
     have e : [1, 46] ++ (f.name.drop 1).dropLast ++ w2 = (46 :: m1 ++ m2).flatMap (fun c => [1, c]) ++ [0] := by rw [k2, h3]; simp

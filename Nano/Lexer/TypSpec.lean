@@ -111,9 +111,12 @@ def fld (ss : List S) (c : Nat) (x : W) : Option (Nat × Fld) :=
 
 /-- the number of a piece that is one digit from 1 to 9 (`p.1`; no name starts with a digit), else 0 -/
 def digit (x : W) : Nat := match x with | [14, 1, d, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
-/-- the field of `.x` or `.1` (then its name has fewer than 128 characters: the text written stays small) -/
+/-- the same for a digit and a `$` (`DotSpec.pat`): the last field -/
+def lastd (x : W) : Nat := match x with | [14, 1, d, 1, 36, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the field of `.x`, of `.1` or of `.2$` (with a digit its name has fewer than 128 characters: the text written stays small) -/
 def proj (ss : List S) (c : Nat) (x : W) : Option Fld :=
-  if digit x = 0 then (fld ss c x).map (·.2) else ((row ss c).bind fun s => s.flds[digit x - 1]?).filter fun f => f.name.length ≤ 255
+  if digit x + lastd x = 0 then (fld ss c x).map (·.2)
+  else ((row ss c).bind fun s => if digit x = 0 ∧ lastd x ≠ s.flds.length then none else s.flds[digit x + lastd x - 1]?).filter fun f => f.name.length ≤ 255
 
 /-- the type of `p.x.y` from the type `c` of `p`, and the words of `.x.y`, a field by its name also after `.1` -/
 def path (ss : List S) : Nat → List W → Option (Nat × W)

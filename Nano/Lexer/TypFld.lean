@@ -168,47 +168,91 @@ theorem t264_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
       ∃ x q, At u v.toNat [x, q] ∧ TyR P f.ty q ∧ x ≠ 0 ∧ Nm t x f.name := fun h hv => by
     obtain ⟨x, q, g1, g2, -⟩ := h2.at hu h _ hv; exact ⟨x, q, g1, g2.2.2.1, g2.1, g2.2.1⟩
   -- the digit
-  have D : if ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else 0) == 1) = true then
-      digit p = (bget t (i + 1)).toNat - 48 ∧ 49 ≤ (bget t (i + 1)).toNat ∧ (bget t (i + 1)).toNat < 58 else digit p = 0 := by
+  have D : if ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else if (t263 16777216 t i == i + 4) = true then (if (bget t (i + 3) == 36) = true then t267 (bget t (i + 1)) else 0) else 0) == 1) = true then
+      digit p + lastd p = (bget t (i + 1)).toNat - 48 ∧ 49 ≤ (bget t (i + 1)).toNat ∧ (bget t (i + 1)).toNat < 58 ∧ (digit p = 0 ↔ t263 16777216 t i ≠ i + 2) else digit p + lastd p = 0 := by
     simp only [beq_iff_eq, t267]
+    have i24 : ¬ i + 4 = i + 2 := fun e => by have := congrArg UInt64.toNat e; rw [add2 (by omega), addU (by omega) (by decide)] at this; simp at this
     rcases C with ⟨i0, rfl⟩ | ⟨c', m', i1, i2, rfl, i3, i4, i5⟩
     · have : t263 16777216 t i = i := by rw [show (16777216 : Nat) = 16777215 + 1 from rfl, t263]; simp [i0]
       have ne : ¬ i = i + 2 := fun e => by have := congrArg UInt64.toNat e; rw [add2 (by omega)] at this; omega
-      rw [this] at E3; simp only [this, ne, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
-      rw [E3]; simp [slice, digit]
+      have ne4 : ¬ i = i + 4 := fun e => by have := congrArg UInt64.toNat e; rw [addU (by omega) (by decide)] at this; simp at this
+      rw [this] at E3; simp only [this, ne, ne4, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
+      rw [E3]; simp [slice, digit, lastd]
     · rw [i2]
+      have w1 : t.drop i.toNat = 1 :: t.drop (i.toNat + 1) := by rw [drop_cons' li, ← BufL.bget_eq_getD, i1]
+      have w2 : t.drop (i.toNat + 1) = c' :: t.drop (i.toNat + 2) := by
+        rw [drop_cons' (by omega)]; congr 1; rw [← i2, getU 1 (by simp; omega)]; rfl
+      have l1 : c' < 49 ↔ c'.toNat < 49 := UInt64.lt_iff_toNat_lt
+      have l2 : c' < 58 ↔ c'.toNat < 58 := UInt64.lt_iff_toNat_lt
+      have l3 : (49 ≤ c' ∧ c' ≤ 57) ↔ (49 ≤ c'.toNat ∧ c'.toNat ≤ 57) := by rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; rfl
+      have e4 : (i + 4).toNat = i.toNat + 4 := addU (by omega) (by decide)
+      have R := E1.2.1
       by_cases e : t263 16777216 t i = i + 2
-      · have w1 : t.drop i.toNat = 1 :: t.drop (i.toNat + 1) := by rw [drop_cons' li, ← BufL.bget_eq_getD, i1]
-        have w2 : t.drop (i.toNat + 1) = c' :: t.drop (i.toNat + 2) := by
-          rw [drop_cons' (by omega)]; congr 1; rw [← i2, getU 1 (by simp; omega)]; rfl
-        have : p = [14, 1, c', 0] := by
+      · have : p = [14, 1, c', 0] := by
           rw [E3, e, i3]; unfold slice; rw [w1, w2, show i.toNat + 2 - i.toNat = 2 by omega]; rfl
         rw [this]
-        have l1 : c' < 49 ↔ c'.toNat < 49 := UInt64.lt_iff_toNat_lt
-        have l2 : c' < 58 ↔ c'.toNat < 58 := UInt64.lt_iff_toNat_lt
-        have l3 : (49 ≤ c' ∧ c' ≤ 57) ↔ (49 ≤ c'.toNat ∧ c'.toNat ≤ 57) := by rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; rfl
-        simp only [e, ite_true, digit, l1, l2, l3]
+        simp only [e, ite_true, digit, show lastd [14, 1, c', 0] = 0 from rfl, Nat.add_zero, l1, l2, l3, ne_eq, not_true_eq_false, iff_false]
         by_cases a1 : c'.toNat < 49
         · simp only [a1, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; rw [ite_eq_right (by omega)]
         · by_cases a2 : c'.toNat < 58
-          · simp only [a1, a2, ite_true, ite_false]; exact ⟨by rw [ite_eq_left (by omega)], by omega, trivial⟩
+          · simp only [a1, a2, ite_true, ite_false]; exact ⟨by rw [ite_eq_left (by omega)], by omega, trivial, by rw [ite_eq_left (by omega)]; omega⟩
           · simp only [a1, a2, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; rw [ite_eq_right (by omega)]
-      · simp only [e, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
-        rw [E3]; unfold digit; split
-        · rename_i d h; exfalso
-          have hl := slice_len (t := t) E2 (Nat.le_of_lt E1.2.1)
-          have hh := congrArg List.length h; simp only [List.length_append, List.length_cons, List.length_nil, hl] at hh
-          exact e (UInt64.toNat_inj.1 (by rw [i3]; omega))
-        · rfl
-  have E : t264 t u cp i = if ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else 0) == 1) = true then
-      (if a + (bget t (i + 1) - 49) * 2 < b then (if t263 16777216 t (bget u (a + (bget t (i + 1) - 49) * 2)) - bget u (a + (bget t (i + 1) - 49) * 2) < 254 then
+      · have hl := slice_len (t := t) E2 (Nat.le_of_lt R)
+        have d0 : digit p = 0 := by
+          rw [E3]; unfold digit; split
+          · rename_i d h; exfalso
+            have hh := congrArg List.length h; simp only [List.length_append, List.length_cons, List.length_nil, hl] at hh
+            exact e (UInt64.toNat_inj.1 (by rw [i3]; omega))
+          · rfl
+        simp only [e, ite_false, d0, Nat.zero_add, ne_eq, not_false_eq_true, iff_self, and_true]
+        by_cases f : t263 16777216 t i = i + 4
+        · rw [f, e4] at R E3 hl
+          have w3 : t.drop (i.toNat + 2) = bget t (i + 2) :: bget t (i + 3) :: t.drop (i.toNat + 4) := by
+            rw [drop_cons' (by omega), drop_cons' (by omega), getU 2 (by simp; omega), getU 3 (by simp; omega)]; rfl
+          have pe : p = [14, 1, c', bget t (i + 2), bget t (i + 3), 0] := by
+            rw [E3]; unfold slice; rw [w1, w2, w3, show i.toNat + 4 - i.toNat = 4 by omega]; rfl
+          -- the next character starts with a 1
+          have b1 : bget t (i + 2) = 1 := by
+            obtain ⟨-, B⟩ := name_cases ht i5
+            rcases B with ⟨b0, -⟩ | ⟨_, _, b0, -⟩
+            · exfalso
+              have : t263 16777216 t i = i ∨ t263 16777216 t i = i + 2 := by
+                rw [show (16777216 : Nat) = 16777214 + 1 + 1 from rfl, t263, t263]; simp only [i1, b0]
+                by_cases hh : bget t (i + 1) = 46 <;> simp [hh]
+              rcases this with h | h
+              · rw [h] at f; have := congrArg UInt64.toNat f; rw [e4] at this; omega
+              · exact e h
+            · exact b0
+          rw [pe, b1]
+          simp only [f, ite_true, l1, l2]
+          by_cases g : bget t (i + 3) = 36
+          · simp only [g, ite_true, lastd, l3]
+            by_cases a1 : c'.toNat < 49
+            · simp only [a1, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; rw [ite_eq_right (by omega)]
+            · by_cases a2 : c'.toNat < 58
+              · simp only [a1, a2, ite_true, ite_false]; exact ⟨by rw [ite_eq_left (by omega)], by simp; omega⟩
+              · simp only [a1, a2, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; rw [ite_eq_right (by omega)]
+          · simp only [g, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
+            unfold lastd; split
+            · rename_i h; simp at h; exact absurd h.2 g
+            · rfl
+        · simp only [f, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
+          rw [E3]; unfold lastd; split
+          · rename_i d h; exfalso
+            have hh := congrArg List.length h; simp only [List.length_append, List.length_cons, List.length_nil, hl] at hh
+            exact f (UInt64.toNat_inj.1 (by rw [e4]; omega))
+          · rfl
+  have E : t264 t u cp i = if ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else if (t263 16777216 t i == i + 4) = true then (if (bget t (i + 3) == 36) = true then t267 (bget t (i + 1)) else 0) else 0) == 1) = true then
+      (if a + (bget t (i + 1) - 49) * 2 < (if (t263 16777216 t i == i + 2) = true then b else if (a + (bget t (i + 1) - 49) * 2 + 2 == b) = true then b else 0) then
+        (if t263 16777216 t (bget u (a + (bget t (i + 1) - 49) * 2)) - bget u (a + (bget t (i + 1) - 49) * 2) < 254 then
         a + (bget t (i + 1) - 49) * 2 else 0) else 0) else t203 16777216 t u i a b := by rw [← r4, ← r5]; rfl
   rw [E]; simp only [proj]
-  by_cases hd : ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else 0) == 1) = true
+  by_cases hd : ((if (t263 16777216 t i == i + 2) = true then t267 (bget t (i + 1)) else if (t263 16777216 t i == i + 4) = true then (if (bget t (i + 3) == 36) = true then t267 (bget t (i + 1)) else 0) else 0) == 1) = true
   · rw [ite_eq_left hd] at D
-    obtain ⟨D1, D2, D3⟩ := D
+    obtain ⟨D1, D2, D3, D4⟩ := D
     rw [ite_eq_left hd]
-    rw [ite_eq_right (by omega), show (row ss c).bind (fun s => s.flds[digit p - 1]?) = (flds ss c)[digit p - 1]? by unfold flds; cases row ss c <;> simp]
+    rw [ite_eq_right (by omega), show (row ss c).bind (fun s => if digit p = 0 ∧ lastd p ≠ s.flds.length then none else s.flds[digit p + lastd p - 1]?) =
+      if digit p = 0 ∧ lastd p ≠ (flds ss c).length then none else (flds ss c)[digit p + lastd p - 1]? by unfold flds; cases row ss c <;> simp]
     generalize bget t (i + 1) = d at *
     have LL := h2.lt hu
     have ad : a.toNat < 33554432 := by
@@ -222,10 +266,31 @@ theorem t264_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
           have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem this
           exact Wd.ne _ _ e (by simpa [flds, row, show ¬ c < 2 by omega, e] using hf)
       · have := LL.2 hf; omega
-    have ev : (a + (d - 49) * 2).toNat = a.toNat + 2 * (digit p - 1) := by
+    have ev : (a + (d - 49) * 2).toNat = a.toNat + 2 * (digit p + lastd p - 1) := by
       have : (d - 49).toNat = d.toNat - 49 := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simpa using D2))
       rw [UInt64.toNat_add, UInt64.toNat_mul, this]; simp; omega
-    cases ef : (flds ss c)[digit p - 1]? with
+    have B : a + (d - 49) * 2 < (if (t263 16777216 t i == i + 2) = true then b else if (a + (d - 49) * 2 + 2 == b) = true then b else 0) ↔
+        (a + (d - 49) * 2 < b ∧ ¬ (digit p = 0 ∧ lastd p ≠ (flds ss c).length)) := by
+      simp only [beq_iff_eq, UInt64.lt_iff_toNat_lt, D4]
+      have e2 : (a + (d - 49) * 2 + 2).toNat = (a + (d - 49) * 2).toNat + 2 := toU (by rw [ev]; simp; omega)
+      by_cases h : t263 16777216 t i = i + 2
+      · simp [h]
+      · simp only [h, ite_false, ne_eq, not_false_eq_true, true_and, Classical.not_not, ← UInt64.toNat_inj, e2]
+        have d0 := D4.2 h
+        split
+        · constructor
+          · intro h; exact ⟨h, by omega⟩
+          · exact fun h => h.1
+        · constructor
+          · intro h; simp at h
+          · intro h; exfalso; omega
+    rw [show ∀ x y : UInt64, (if a + (d - 49) * 2 < (if (t263 16777216 t i == i + 2) = true then b else if (a + (d - 49) * 2 + 2 == b) = true then b else 0) then x else y) =
+      if a + (d - 49) * 2 < b ∧ ¬ (digit p = 0 ∧ lastd p ≠ (flds ss c).length) then x else y from fun x y => by simp only [B]]
+    by_cases hz : digit p = 0 ∧ lastd p ≠ (flds ss c).length
+    · rw [ite_eq_left hz, ite_eq_right (fun h => h.2 hz)]; rfl
+    rw [ite_eq_right hz]
+    simp only [show ∀ q : Prop, (q ∧ ¬ (digit p = 0 ∧ lastd p ≠ (flds ss c).length)) ↔ q from fun q => ⟨fun h => h.1, fun h => ⟨h, hz⟩⟩]
+    cases ef : (flds ss c)[digit p + lastd p - 1]? with
     | none =>
       have := List.getElem?_eq_none_iff.1 ef
       have nl : ¬ a + (d - 49) * 2 < b := by rw [UInt64.lt_iff_toNat_lt]; omega

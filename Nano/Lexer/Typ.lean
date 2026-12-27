@@ -30,14 +30,15 @@ def t203 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
 -- a digit from 1 to 9
 def t267 (d : UInt64) : UInt64 := if d < 49 then 0 else if d < 58 then 1 else 0
 
--- the field row of the type c for the piece at i, a name or one digit, or 0
+-- the field row of the type c for the piece at i, a name or one digit (`2$`: it must be the last field), or 0
 def t264 (t u : Buf) (c i : UInt64) : UInt64 :=
   let a := bget u (c + 4);
   let b := bget u (c + 5);
   let d := bget t (i + 1);
-  if (if t263 16777216 t i == i + 2 then t267 d else 0) == 1 then
+  let e := t263 16777216 t i;
+  if (if e == i + 2 then t267 d else if e == i + 4 then (if bget t (i + 3) == 36 then t267 d else 0) else 0) == 1 then
     let r := a + (d - 49) * 2;
-    if r < b then (if t263 16777216 t (bget u r) - bget u r < 254 then r else 0) else 0
+    if r < (if e == i + 2 then b else if r + 2 == b then b else 0) then (if t263 16777216 t (bget u r) - bget u r < 254 then r else 0) else 0
   else t203 16777216 t u i a b
 
 -- the type of the path that goes on at i (a closing 0 or a dot) from type c, or 0
