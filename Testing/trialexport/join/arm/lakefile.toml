@@ -1,0 +1,49 @@
+# TRIAL: the joining theorem on ARM: a program's `nano.correct_loaded` with nano's ARM compiler theorem, on DeepMind's AArch64 model, which must be beside the
+# repo (../deps/code-verification @ b0f729a; Main/ARM_BUILD.md). As ../riscv. The libraries are those of Main/lakefile-arm.toml, without con-leche.
+name = "trialjoinarm"
+defaultTargets = ["ArmJoin", "ProofGen"]
+
+[[require]]
+name = "arm64"
+path = "../../../../../deps/code-verification/arm64-semantics/Arm64"
+
+[[lean_lib]]
+name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../.."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.+"]
+
+# no --tstack here (Main/lakefile-arm.toml: Blocks.A64DM fails with it)
+[[lean_lib]]
+name = "ApcSrc"
+srcDir = "../../../../Arm/apc"
+globs = ["Apc.Small", "Apc.Flags", "Apc.Sym", "Apc.Mach", "Apc.Mem8", "Apc.Agree"]
+
+[[lean_lib]]
+name = "BlocksSrc"
+srcDir = "../../../../Arm/apc"
+globs = ["Blocks.+"]
+
+[[lean_lib]]
+name = "TermLemmas"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Trial"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../.."
+roots = ["Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
+
+[[lean_lib]]
+name = "NatRules"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../nattrial"
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas"]
+
+[[lean_lib]]
+name = "Join"
+moreLeanArgs = ["--tstack=400000"]
+roots = ["ArmJoin"]

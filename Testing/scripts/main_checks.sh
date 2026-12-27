@@ -290,8 +290,8 @@ s_proofgen() {  # Lean's own `m` against nano's table and code, proved per progr
   Testing/trialexport/gate.sh $m > "$W/proofgen_gate.log" 2>&1 || { tail -30 "$W/proofgen_gate.log"; exit 1; }
   tail -1 "$W/proofgen_gate.log"
   [ "${ROOT:-0}" = 1 ] || exit 0
-  (cd Testing/trialexport/join && LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build) > "$W/proofgen_join.build" 2>&1 || { tail -20 "$W/proofgen_join.build"; exit 1; }
-  Testing/trialexport/join/join.sh Testing/trialexport/PtUser.lean "$W/join" > "$W/join.log" 2>&1 || { tail -20 "$W/join.log"; exit 1; }
+  (cd Testing/trialexport/join/riscv && LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build) > "$W/proofgen_join.build" 2>&1 || { tail -20 "$W/proofgen_join.build"; exit 1; }
+  Testing/trialexport/join/join.sh riscv Testing/trialexport/PtUser.lean "$W/join" > "$W/join.log" 2>&1 || { tail -20 "$W/join.log"; exit 1; }
   head -1 "$W/join.log"
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect

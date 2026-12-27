@@ -34,9 +34,9 @@ unsafe def verdict (base : Environment) (user text : String) : IO (String × Str
   let (env, ms) ← process s!"namespace NanoUser\n{src}\n\nend NanoUser\n" base opts (some user)
   let bytes := (← IO.FS.readBinFile text).toList
   let nano := ExprSpec.emitXs bytes
-  if let e :: _ := ← errors ms then return (if nano matches .ok _ || noTerm bytes nano then "wrong_accept" else "lean_rejects", e)
-  -- do the two differ on an input?
-  let differ : Except String (Option String) := do
+  if let e :: _ := ← errors ms then return if nano matches .ok _ then ("wrong_accept", e) else if noTerm bytes nano then ("wrong_accept", s!"(only the compiler accepts) {e}") else ("lean_rejects", e)
+  -- do the two differ on an input? (a function: run only where it is needed, it can take long)
+  let differ (_ : Unit) : Except String (Option String) := do
     let names := env.constants.map₂.toList.filterMap fun (n, ci) => match (privateToUserName? n).getD n with
       | .str p "m" => if (`NanoUser).isPrefixOf p && ci.isDefinition then some n else none | _ => none
     let [n] := names | throw s!"{names.length} defs named `m`"
@@ -46,7 +46,7 @@ unsafe def verdict (base : Environment) (user text : String) : IO (String × Str
       if let .ok o := NanoMain.Sem NanoMain.κC p i then if o != m i then return some s!"input {i}: nano {o}, Lean {m i}"
     return none
   if noTerm bytes nano then
-    return match differ with
+    return match differ () with
       | .ok (some d) => ("different", d)
       | .ok none => ("no_term", "nano's compiler accepts, the reference front end has no Lean term for it (stage emit): nothing is proved; no difference on 48 inputs")
       | .error e => ("tool_bug", e)
@@ -56,7 +56,7 @@ unsafe def verdict (base : Environment) (user text : String) : IO (String × Str
   if es.isEmpty then
     let some n := [`NanoUser.nano.correct, `NanoUser.nano.correct_if_read].find? env2.contains | return ("tool_bug", "no error and no theorem")
     return ("proved", n.toString)
-  match differ with
+  match differ () with
   | .ok (some d) => return ("different", d)
   | .error e => return ("tool_bug", e)
   | .ok none =>
