@@ -327,7 +327,7 @@ nano now writes a field's value that starts with a number, a `(` or an `if` as `
 
 ## Phase 2, step 7: on the second batch (2026-12-27)
 
-Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (10bdb90f). `B2.bin` is 663,140 bytes; the batch alone is 601,268, so structures cost 61,872.
+Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (10bdb90f). `B2.bin` is 663,932 bytes; the batch alone is 601,268, so structures cost 62,664.
 
 * **Tags.** The structures' token tags are 100 to 106 (were 82 to 88), because the propositional spellings use 77 to 84.
 * **Conditions.** `=`, `≠`, `≤`, `≥`, `∧`, `∨`, `¬` work on fields, also inside a field's value. This needed no change.
@@ -342,3 +342,13 @@ Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (1
 |---|---|
 | `combo.py` (new): 41 hand texts for these combinations | 33 accepted, 6 valid ones refused (marked `-` in the file), 2 that Lean refuses too, 0 wrong |
 | `grid.py 31`, with new rows for conditions, loops and uses | 1,505 programs: Lean accepts 1,229, nano 825, 0 wrong |
+| `prove.py 7 300` with the newest oracle (4a1d60f6), now also on `combo.py` | 354 programs, 97 accepted, for all 97 Lean's kernel proves: nano's text computes the same `m` |
+
+### A wrong accept in this step, found in review and fixed
+
+    def f (P : Nat) (q : P) : UInt64 := match P with | 0 => q.x | k + 1 => f k q
+
+Lean refuses this: `P` is the local there, not the structure. nano accepted it, because the counter stage drops the name `P` from the text before the types stage can check it.
+The same happened with `P` as the result type and with `P.mk` in a body. Now the counter may not be named like any declared structure (`CtrSpec.isStr`, code `t156`), even where Lean would accept it.
+**Rule for new stages:** a stage that drops a name from the text must apply this test itself. No other stage drops one.
+`names.py` (new) binds 13 names in 27 places, with 8 uses after each: 2,535 programs, Lean accepts 1,982, nano 1,208, 0 wrong. It finds the hole when the fix is taken out.
