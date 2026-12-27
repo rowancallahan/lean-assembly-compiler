@@ -2,7 +2,7 @@
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
 `<|` and `$` + space 52, `|>` 53 (pipeline sugar, removed by the desugar stage: t30),
-[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38.  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or a prefix `0x`/`0X`, `0b`/`0B`, `0o`/`0O` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
+[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, List 37, UInt8 38, ↦ 71, fun 72, λ 73 (removed by the desugar stage: t126).  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or a prefix `0x`/`0X`, `0b`/`0B`, `0o`/`0O` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
 An identifier that Lean would not accept (s84: it starts with ' or is a Lean keyword, KwRes.reserved; s83 the
 keyword table (s85-s88), s82/s81 the word's bytes packed 8 to a word): output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
@@ -61,7 +61,8 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let r23 := if d == 9 then if c == 110 then if rd x (p + 1) == 97 then if rd x (p + 2) == 109 then if rd x (p + 3) == 101 then if rd x (p + 4) == 115 then if rd x (p + 5) == 112 then if rd x (p + 6) == 97 then if rd x (p + 7) == 99 then if rd x (p + 8) == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
   let r24 := if d == 7 then if c == 112 then if rd x (p + 1) == 114 then if rd x (p + 2) == 105 then if rd x (p + 3) == 118 then if rd x (p + 4) == 97 then if rd x (p + 5) == 116 then if rd x (p + 6) == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
   let r25 := if d == 4 then if c == 104 then if rd x (p + 1) == 97 then if rd x (p + 2) == 118 then if rd x (p + 3) == 101 then 2 else r24 else r24 else r24 else r24 else r24;
-  r25
+  let r26 := if d == 3 then if c == 102 then if rd x (p + 1) == 117 then if rd x (p + 2) == 110 then 72 else r25 else r25 else r25 else r25;
+  r26
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
@@ -88,7 +89,8 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
-    else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
+    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else 0
+    else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
     else if c == 46 then 55
@@ -120,6 +122,8 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 63 then p + 2
   else if k == 64 then p + 2
   else if k == 65 then p + 2
+  else if k == 73 then p + 2
+  else if k == 71 then p + 3
   else if k == 24 then p + 1
   else if k == 25 then p + 1
   else if k == 55 then p + 1
@@ -336,8 +340,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
   else if d == 3 then
     (if a == 6711650 then 1 else 0) +
     (if a == 7499622 then 1 else 0) +
-    (if a == 7239014 then 1 else 0) +
     (if a == 7632237 then 1 else 0) +
+    (if a == 7104114 then 1 else 0) +
     (if a == 7959156 then 1 else 0)
   else if d == 4 then
     (if a == 1886351952 then 1 else 0) +

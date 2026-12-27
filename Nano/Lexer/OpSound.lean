@@ -768,14 +768,12 @@ end OpSpec
 namespace DsSpec
 open C
 
-/-- **frame, prefix operators, pipeline pass, condition stage and match desugaring meet `dsM`** (the fuel-loop steps after it and `t10_sound`:
+/-- **the scope frame, the operator forms, then `t128`, meet `dsM`** (the fuel-loop steps after it and `t10_sound`:
 WildSound.lean) -/
 theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  have t20e : t20 [] = [] := by decide
-  have t41e : t41 [] = [] := by decide
-  have t30e : t30 [] = [] := by decide
+  have te : t128 [] = [] := by decide
   unfold t50 at h ⊢
   rw [ite_eq_left hb] at h ⊢
   unfold dsM
@@ -784,13 +782,9 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [this, Option.bind_some]
-    have ho := OpSpec.t97_sound t ht (by intro e; rw [e, t30e, t41e, t20e] at h; exact h rfl)
+    have ho := OpSpec.t97_sound t ht (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
-    have hp := PipeSpec.t30_sound _ ho.2 (by intro e; rw [e, t41e, t20e] at h; exact h rfl)
-    rw [hp.1, Option.bind_some]
-    obtain ⟨c1, c2⟩ := t41_sound _ hp.2 h
-    rw [c1, Option.bind_some]
-    exact t20_sound _ c2 h
+    exact t128_sound _ ho.2 h
   rw [ite_eq_right (bN h19)] at h ⊢
   by_cases h192 : t19 16777216 t 0 = 2
   · rw [ite_eq_left (bT h192)] at h ⊢
@@ -803,13 +797,9 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     rw [g3] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     rw [g1, Option.bind_some]
-    have ho := OpSpec.t97_sound body (by omega) (by intro e; rw [e, t30e, t41e, t20e] at h; exact h rfl)
+    have ho := OpSpec.t97_sound body (by omega) (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
-    have hp := PipeSpec.t30_sound _ ho.2 (by intro e; rw [e, t41e, t20e] at h; exact h rfl)
-    rw [hp.1, Option.bind_some]
-    obtain ⟨c1, c2⟩ := t41_sound _ hp.2 h
-    rw [c1, Option.bind_some]
-    exact t20_sound _ c2 h
+    exact t128_sound _ ho.2 h
   · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h
 
 end DsSpec

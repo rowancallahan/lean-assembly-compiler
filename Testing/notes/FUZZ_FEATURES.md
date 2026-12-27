@@ -33,8 +33,8 @@ model change. Everything here is unproven test glue; Lean is the only oracle (no
   `test_jx86.sh` when the committed B2.bin equals the rebuilt one), then `feat_fuzz.py` with the branch's prelude.
 * `Testing/nano/v2self/fuzz/feat_hand.py DIR FILE…` and `feat_hand/*.txt`: 469 hand-written probes (bodies of one def, or
   whole programs) with the same verdict: `cmp` 62, `lex` 72 (operators glued to names and to each other), `pipe` 50,
-  `match` 32, `letnl` 40, `shift` 48, `asc` 24, `nn` 10, `fuel` 45, `trivia` 95 — minus `base_gaps.txt` (12 probes: the
-  base gaps below, findings until they are fixed). `feat_branches.sh` runs them on every tip (from 06:00 on).
+  `match` 32, `letnl` 40, `shift` 48, `asc` 24, `nn` 10, `fuel` 45, `trivia` 95 — plus `strict_fixed.txt` (12 probes:
+  the base gaps below, closed by strictgaps; Lean rejects all of them, so nano must too). `base_gaps.txt` is for open gaps; empty now. `feat_branches.sh` runs them on every tip (from 06:00 on).
 * `main_checks.sh`: step `fuzz_feat`, opt-in (`FEAT=1`, `NF` programs per feature, default 40); SKIP otherwise, so the
   default run time is unchanged.
 * Harness check: with a deliberately wrong oracle (`put` flips a bit in the Lean copy), 5 of 5 accepted programs are
@@ -117,7 +117,7 @@ Same root: `if a!= c`, `if h a!=c`, `if (a!=c)`, `let v1 := a; if v1!=c`, `if!(a
 
 nano accepts, Lean rejects; base syntax only. Sent to the coordinating session when found. 1–3 are literal-defaulting
 cases NumSpec does not model. Each program ends with
-`def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (rd x 2))`. All are in `feat_hand/base_gaps.txt`.
+`def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (rd x 2))`. All are in `feat_hand/strict_fixed.txt`. Closed by keep_round1_strictgaps (STRICT_GAPS.md).
 
 1. A literal-only `match` discriminant is a Nat in Lean, so a variable arm is a Nat (`Type mismatch: p has type Nat`):
 
@@ -165,5 +165,5 @@ in the table. The shrinker now rewrites new spellings to base ones before asking
     PRELUDE=Nano/Main/Prelude.lean python3 Testing/nano/v2self/fuzz/feat_hand.py DIR Testing/nano/v2self/fuzz/feat_hand/lex.txt
                                                                       # DIR: B2.bin shim_rv [GA_arm.bin shim_arm] [N_x86.bin shim_x86]
 
-Needs Lean (elan), leanc, riscv64 / aarch64 gcc, qemu-riscv64, qemu-aarch64. On green the opt-in step fails while the
-four base gaps are open and the seed hits one (it has no base to compare with).
+Needs Lean (elan), leanc, riscv64 / aarch64 gcc, qemu-riscv64, qemu-aarch64. Every finding fails the opt-in step
+(it has no base to compare with).

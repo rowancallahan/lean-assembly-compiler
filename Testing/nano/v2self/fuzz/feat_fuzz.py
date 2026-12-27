@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop nam lit mix
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop nam fun lit mix
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
@@ -9,8 +9,9 @@ FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel tr
   nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
   uop    prefix operators `-e`, `~~~e` on any operand, literal ones too (keep_round1_feunary; also in lit)
   nam    the operators' names `UInt64.add a b` (rarely `a.add b`, rejected), and `max a b`, `min a b` (keep_round1_feunary; also in lit)
+  fun    defs written with `fun` / `λ` or with equations (Testing/notes/FE_FUN.md), and wrong forms of them
   lit    literal-only operands (`3 - 5`, `2^64-1 + 1`, `7 / 0`, nested, parenthesised, a let's) wherever an expression is
-         allowed, with the conditions of cmp, the forms of match and pipe: a Nat in Lean where no UInt64 meets it
+         allowed, with the conditions of cmp, the forms of match, pipe and fun: a Nat in Lean where no UInt64 meets it
   mix    all of the above but u32 and lit in one program;  base = none (the generator's own sanity check)
 For each feature N programs are generated.  Every program is compiled by the nano compilers in DIR (B2.bin under
 shim_rv / qemu-riscv64; GA_arm.bin under shim_arm / qemu-aarch64 and N_x86.bin under shim_x86 when DIR has them) and
@@ -26,7 +27,7 @@ import json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "nam", "lit", "mix"]
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "nam", "fun", "lit", "mix"]
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
@@ -185,6 +186,38 @@ class Gen:
             bang = "¬" if r.random() < 0.05 else "!"
             return f"{bang}{sp}({c})" if r.random() < 0.6 else f"{bang}{sp}{c}"
         return f"({s.cond(d, vs, k - 1)})"
+    def define(s, f, ps, d):
+        """a def of the scalar parameters ps; feature `fun`: its last parameters moved into the type, with a `fun` or equations"""
+        r = s.r; T = s.ty
+        if not s.on("fun", 0.85): return f"def {f} ({' '.join(ps)} : {T}) : {T} :=\n  {s.tail(d, ps, '  ')}\n"
+        k = r.randint(1, len(ps)); named, late = ps[:-k], ps[-k:]
+        arrows = k if r.random() < 0.97 else r.choice([k - 1, k + 1])   # a wrong number of arrows
+        head = f"def {f}" + (f" ({' '.join(named)} : {T})" if named else "") + " :" + f" {T} →" * arrows + f" {T}"
+        x = r.random()
+        if x < 0.55:   # fun
+            groups, i = [], 0
+            while i < k:
+                j = r.randint(1, k - i); g = " ".join(v if r.random() < 0.95 else "_" for v in late[i:i + j]); i += j
+                groups.append(g if r.random() < 0.6 else f"({g} : {T if r.random() < 0.97 else r.choice(['Nat', 'Buf', f'({T})', 'UInt8'])})")
+            fn, ar = r.choice(["fun", "fun", "λ"]), r.choice(["=>", "=>", "↦"]); out = fn
+            for i, g in enumerate(groups): out += f" {g}" + (f" {ar} {r.choice(['fun', 'λ'])}" if i + 1 < len(groups) and r.random() < 0.3 else "")
+            sep = r.choice([" ", "\n  "])
+            return f"{head} :={sep}{out} {ar}\n    {s.tail(d, ps, '    ')}\n"
+        pre = head + (r.choice([" := fun", " :=\n  fun"]) if r.random() < 0.25 else "")
+        bar = r.choice(["\n  | ", "\n  | ", "\n| ", "\n    | "]); ind = " " * (len(bar) - 3) + "  "
+        if x < 0.7 or k > 2:   # one clause of names
+            return f"{pre}{bar}{', '.join(v if r.random() < 0.9 else '_' for v in late)} =>\n{ind}{s.tail(d, ps, ind)}\n"
+        pl = [0, 0, 1] if "lit" in s.F else [0, 1, 2, 3, 5, 7, 255, 256, M64]; seen, out = set(), pre
+        for _ in range(r.randint(0, 4)):
+            p = tuple(str(r.choice(pl)) if k == 1 or r.random() < 0.7 else "_" for _ in range(k))
+            if p in seen and r.random() < 0.95: continue
+            seen.add(p); alt = f" | {r.choice(pl)}" if k == 1 and r.random() < 0.15 else ""
+            out += f"{bar}{', '.join(p)}{alt} => {s.expr(d - 1, named or ['7'])}"
+        if r.random() < 0.97:
+            if k == 2 and seen: out += f"{bar}_, _ =>\n{ind}{s.tail(d, named or ['3'], ind)}"
+            else: out += f"{bar}{', '.join(late)} =>\n{ind}{s.tail(d, ps, ind)}"
+        elif not seen: out += f"{bar}0 => 1"
+        return out + "\n"
     def match(s, d, vs, ind):
         """a match; ind None: on one line (for parentheses)"""
         r = s.r; feat = "match" in s.F
@@ -261,13 +294,13 @@ ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "pri
 
 def program(rng, feat):
     """(source text, the Lean name of the entry m)"""
-    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop", "nam"} if feat == "lit" else {feat}
+    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop", "nam", "fun"} if feat == "lit" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
     D0 = r.choice([2, 3, 3, 4]) if feat != "lit" else r.choice([1, 1, 2, 2])
     for j in range(r.choice([0, 1, 1, 2]) if feat != "lit" else r.choice([0, 0, 1])):
         ar = r.choice([1, 2]); ps = ["a", "b"][:ar]; h = f"h{j + 1}"
-        defs.append(f"def {h} ({' '.join(ps)} : {ty}) : {ty} :=\n  {g.tail(D0 - 1, ps, '  ')}\n"); g.helpers.append((h, ar))
+        defs.append(g.define(h, ps, D0 - 1)); g.helpers.append((h, ar))
     if r.random() < 0.3:   # a scalar fuel loop
         z, s1 = ("| 0, _, s => s", "| n + 1, a, s") if g.on("fuel", 0.5) else ("| 0, a, s => s", "| n + 1, a, s")
         if g.on("fuel", 0.15): s1 = r.choice(["| n+1, a, s", "| .succ n, a, s", "| Nat.succ n, a, s", "| (n + 1), a, s"])
@@ -277,7 +310,7 @@ def program(rng, feat):
                                                f"| n + 1, _, _ => f1 n 3 4", f"| _ + 1, _, _ => 9"])
         cl = [z, step] if not g.on("fuel", 0.4) else [step, z]
         defs.append(f"def f1 : Nat → {ty} → {ty} → {ty}\n  {cl[0]}\n  {cl[1]}\n"); g.loop = "f1"
-    defs.append(f"def g (a b c : {ty}) : {ty} :=\n  {g.tail(D0, ['a', 'b', 'c'], '  ')}\n")
+    defs.append(g.define("g", ["a", "b", "c"], D0))
     if "nn" in F: defs = [d.replace("→", r.choice(["->", "->", "→"])) for d in defs]
     up = U32P and r.random() < 0.9
     cv = (lambda e: f"({e})") if ty != "UInt32" else (lambda e: f"(toU32 ({e}))") if up else (lambda e: f"({e}).toUInt32")
@@ -323,7 +356,7 @@ def program(rng, feat):
 
 # ------------------------------------------------------------------ mutants (strictness)
 TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|~~~|&&&|\|\|\||\^\^\^|<\||\|>|:=|=>|==|!=|<=|>=|&&|\|\||.", re.S)
-POOL = ["~~~", "-", ";", "|", "=>", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
+POOL = ["~~~", "-", ";", "|", "=>", "fun", "λ", "↦", "→", ":=", "(", ")", ",", "then", "else", "with", "if", "let", "match", "!", "&&", "||", "<|", "|>", "$", "<=", ">=", "!=", "==", "<", ">",
         "_", "0", "64", "18446744073709551616", "≤", "≠", "≥", "+", "-", "*", "<<<", ">>>", "/", "%", "&&&", "^^^", "a", "b", "x", "1", "fun", "=", ":", "UInt64",
         "UInt32", "Nat", "[]", "¬", "∧", "∨", "true", "@", "#", ".", "..", "←", "do", "in", "where", "·", "end", "--", "/-", "-/", "\t", "\r\n", "\r", "!!", "not"]
 OPSW = ["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "<|", "|>", "$"]

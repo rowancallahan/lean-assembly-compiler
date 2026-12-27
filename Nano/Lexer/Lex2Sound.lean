@@ -328,7 +328,8 @@ def s3' (d c c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) : UInt64 :=
   let r23 := if d == 9 then if c == 110 then if c1 == 97 then if c2 == 109 then if c3 == 101 then if c4 == 115 then if c5 == 112 then if c6 == 97 then if c7 == 99 then if c8 == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
   let r24 := if d == 7 then if c == 112 then if c1 == 114 then if c2 == 105 then if c3 == 118 then if c4 == 97 then if c5 == 116 then if c6 == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
   let r25 := if d == 4 then if c == 104 then if c1 == 97 then if c2 == 118 then if c3 == 101 then 2 else r24 else r24 else r24 else r24 else r24;
-  r25
+  let r26 := if d == 3 then if c == 102 then if c1 == 117 then if c2 == 110 then 72 else r25 else r25 else r25 else r25;
+  r26
 
 theorem s3_eq_s3' (x : List UInt8) (p e : UInt64) :
     s3 x p e = s3' (e - p) (rd x p) (rd x (p + 1)) (rd x (p + 2)) (rd x (p + 3)) (rd x (p + 4)) (rd x (p + 5))
@@ -721,7 +722,8 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
     else if c == 195 then if d == 151 then 16 else 0
-    else if c == 226 then if d == 134 then if f == 146 then 17 else 0 else 0
+    else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0 else 0
+    else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
     else if c == 46 then 55
@@ -843,7 +845,10 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d151 : (d == 151) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d151] <;> simp_all (config := {decide := true})
   by_cases h226 : c = 226
   · subst h226
-    cases d134 : (d == 134) <;> cases f146 : (f == 146) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, f146] <;> simp_all (config := {decide := true})
+    cases d134 : (d == 134) <;> cases f146 : (f == 146) <;> cases f166 : (f == 166) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, f146, f166] <;> simp_all (config := {decide := true})
+  by_cases h206 : c = 206
+  · subst h206
+    cases d187 : (d == 187) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d187] <;> simp_all (config := {decide := true})
   by_cases h47 : c = 47
   · subst h47
     cases d45 : (d == 45) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm] <;> simp_all (config := {decide := true}) [isD, isW]
@@ -881,6 +886,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b33 : (c == 33) = false := by simpa using h33
   have b195 : (c == 195) = false := by simpa using h195
   have b226 : (c == 226) = false := by simpa using h226
+  have b206 : (c == 206) = false := by simpa using h206
   have b47 : (c == 47) = false := by simpa using h47
   have b64 : (c == 64) = false := by simpa using h64
   have b36 : (c == 36) = false := by simpa using h36
@@ -888,7 +894,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b46 : (c == 46) = false := by simpa using h46
   have b126 : (c == 126) = false := by simpa using h126
   have b37 : (c == 37) = false := by simpa using h37
-  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
+  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
   exact tailc c A B
 
 /-! ### s4 = spec kind -/
@@ -988,7 +994,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     s5 x p k = s1 (len' x) x p := by
   have : k ≠ 9 ∧ k ≠ 16 ∧ k ≠ 19 ∧ k ≠ 23 ∧ k ≠ 17 ∧ k ≠ 26 ∧ k ≠ 27 ∧ k ≠ 28 ∧ k ≠ 29 ∧ k ≠ 6 ∧ k ≠ 7 ∧ k ≠ 8 ∧ k ≠ 10 ∧
       k ≠ 11 ∧ k ≠ 12 ∧ k ≠ 13 ∧ k ≠ 15 ∧ k ≠ 18 ∧ k ≠ 20 ∧ k ≠ 30 ∧ k ≠ 31 ∧ k ≠ 90 ∧ k ≠ 22 ∧ k ≠ 24 ∧ k ≠ 25 ∧ k ≠ 52 ∧ k ≠ 53 ∧
-      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 := by
+      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 71 ∧ k ≠ 73 := by
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide
     · decide
@@ -2305,11 +2311,12 @@ theorem op_notD (c : UInt8) (r : List UInt8) (hd : isD c = true) :
   have hc' : c = 48 ∨ c = 49 ∨ c = 50 ∨ c = 51 ∨ c = 52 ∨ c = 53 ∨ c = 54 ∨ c = 55 ∨ c = 56 ∨ c = 57 := hc c.toBitVec hd
   rw [List.find?_eq_none]
   intro e he
-  simp only [opTable, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases hc' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-  repeat first
-    | (rcases he with rfl | he; · simp [List.isPrefixOf])
-    | (subst he; simp [List.isPrefixOf])
+  have tab : ∀ c ∈ ([48, 49, 50, 51, 52, 53, 54, 55, 56, 57] : List UInt8), ∀ e ∈ opTable, e.1.head? ≠ some c ∧ e.1 ≠ [] := by
+    decide
+  obtain ⟨h1, h2⟩ := tab c (by simpa using hc') e he
+  cases h : e.1 with
+  | nil => exact absurd h h2
+  | cons a l => rw [h] at h1; simp at h1; simp [List.isPrefixOf, h1]
 
 /-- a digit-led word of kind 0 is not all digits -/
 theorem kind0_notD (c : UInt8) (r : List UInt8) (hd : isD c = true) (h : kind (c :: r) = 0) :
