@@ -217,8 +217,8 @@ theorem sh_all (f : Nat) :
     obtain ⟨a3, h3, k3⟩ := nt bs hE2; obtain ⟨a4, h4, k4⟩ := ne bs hE3
     rw [sd_k _ (by omega) (by omega) (by omega)] at h1
     rw [sd_k _ (by decide) (by decide) (by decide)] at h2 h3
-    refine ⟨.ite (if c = 23 then 1 else 2) a1 a2 a3 a4, ?_,
-      fun tl' h => .ite (by split <;> decide) (k1 false (by simp)) hua (k2 false (by simp)) hub (k3 tl' h) (k4 tl' h) hj⟩
+    refine ⟨.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a1 a2 a3 a4, ?_,
+      fun tl' h => .ite (by (repeat' split) <;> decide) (k1 false (by simp)) hua (k2 false (by simp)) hub (k3 tl' h) (k4 tl' h) hj⟩
     rw [sd_k _ (by decide) (by decide) (by decide)]
     simp only [annot, bind, h1, h2, h3, h4, Option.bind_some, pure]
   case E.bin => intro cx tl ts nx e ty r nx' _ _ h; exact h

@@ -47,12 +47,12 @@ theorem t230_bad {B : Nat} (n : Nat) (u o : Buf) (h : ∃ v, u = v ++ [0]) (h10 
 theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k = 0 ∨ k = 18 ∨ k = 1 ∨ k = STR ∨ k = IND) : oper ss s k r = none := by
   have op : isOp k = false := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> rfl
   simp only [oper, op, Bool.false_eq_true, ite_false, close_id h, Option.bind_some]
-  have n : k ≠ 13 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB ∧ k ≠ ARN := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10⟩ := n
+  have n : k ≠ 13 ∧ k ≠ 60 ∧ k ≠ 23 ∧ k ≠ 20 ∧ k ≠ 33 ∧ k ≠ 34 ∧ k ≠ 7 ∧ k ≠ 15 ∧ k ≠ RA ∧ k ≠ RB ∧ k ≠ ARN := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
+  obtain ⟨n1, n0, n2, n3, n4, n5, n6, n7, n8, n9, n10⟩ := n
   obtain ⟨env, stk, e, c, l⟩ := s
   rcases stk with _ | ⟨⟨k, _, _, _⟩, _⟩
   · rfl
-  · cases k <;> simp only [n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, ne_eq, not_false_eq_true, true_or, ite_true, or_self, false_and, ite_false]
+  · cases k <;> simp only [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, ne_eq, not_false_eq_true, true_or, ite_true, or_self, false_and, ite_false]
     · rename_i c i; cases row ss c with
       | none => rfl
       | some t' => simp only [Option.bind_some]; repeat' split

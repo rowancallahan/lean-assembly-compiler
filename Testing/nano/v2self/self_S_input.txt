@@ -33,8 +33,8 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let a := s82 x p e;
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else 14)
-  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else 14)
-  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else 14)
+  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
   else if d == 6 then (if a == 57408486263125 then 3 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else 14)
@@ -319,7 +319,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 1635018093 then 1 else 0) +
     (if a == 1953066351 then 1 else 0) +
     (if a == 1818322291 then 1 else 0) +
-    (if a == 2003789939 then 1 else 0)
+    (if a == 2003789939 then 1 else 0) +
+    (if a == 1702195828 then 1 else 0)
   else if d == 5 then
     (if a == 470020618337 then 1 else 0) +
     (if a == 461195539042 then 1 else 0) +
@@ -333,7 +334,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 521611145075 then 1 else 0) +
     (if a == 465625706101 then 1 else 0) +
     (if a == 444234036085 then 1 else 0) +
-    (if a == 435610544247 then 1 else 0)
+    (if a == 435610544247 then 1 else 0) +
+    (if a == 435728179558 then 1 else 0)
   else if d == 6 then
     (if a == 130178082824801 then 1 else 0) +
     (if a == 126943989692517 then 1 else 0) +
@@ -1414,9 +1416,9 @@ def t30 (t : Buf) : Buf :=
     if bsize o < 16777216 then o else bnew
   else bnew
 
-def t24 (n g w l o q : UInt64) : UInt64 :=
+def t24 (n w l o q : UInt64) : UInt64 :=
   if q == 1 then 0 else if o == 1 then 4 else if l == 1 then 3 else if 1 < n then 3
-  else if n == 1 then if g == 1 then 2 else if w == 1 then 3 else 1 else 0
+  else if n == 1 then if w == 1 then 3 else 1 else 0
 
 def t25 (j k : UInt64) : UInt64 :=
   if j == 0 then (if k == 20 then 1 else if k == 23 then 1 else if 59 < k then if k < 64 then 1 else 0 else 0)
@@ -1425,45 +1427,42 @@ def t25 (j k : UInt64) : UInt64 :=
      else if 9 < k then if k < 13 then 1 else if 23 < k then if k < 32 then 1 else if 38 < k then if k < 48 then 1 else 0 else 0 else 0
      else 0)
   else if j == 2 then (if 60 < k then if k < 64 then 1 else 0 else 0)
-  else if j == 3 then (if k == 60 then 1 else if k == 62 then 1 else 0)
-  else if j == 4 then (if k == 23 then 23 else if k == 63 then 23 else 20)
+  else if j == 4 then (if k == 23 then 23 else if k == 63 then 23 else if k == 60 then 60 else if k == 62 then 60 else 20)
   else if j == 5 then (if k == 64 then 1 else if k == 65 then 1 else if k == 7 then 1 else if k == 33 then 1 else 0)
   else (if k == 7 then 1 else if k == 33 then 1 else 0)
 
-def t23 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, t, i, d, n, g, w, l, o, q => 0
-  | m + 1, t, i, d, n, g, w, l, o, q =>
+def t23 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, d, n, w, l, o, q => 0
+  | m + 1, t, i, d, n, w, l, o, q =>
     if i < bsize t then
       let e := t0 t i;
       let k := bget t i;
-      if e == 0 then t24 n g w l o q
-      else if k == 6 then t23 m t e (d + 1) n g w l o q
-      else if k == 7 then if d == 0 then t24 n g w l o q else t23 m t e (d - 1) n g w l o q
+      if e == 0 then t24 n w l o q
+      else if k == 6 then t23 m t e (d + 1) n w l o q
+      else if k == 7 then if d == 0 then t24 n w l o q else t23 m t e (d - 1) n w l o q
       else if d == 0 then
-        if k == 33 then t24 n g w l o q
-        else if t25 0 k == 1 then t23 m t e d (n + 1) (if k == 60 then 1 else g) (if t25 2 k == 1 then 1 else w) l o q
-        else if k == 64 then t23 m t e d n g w 1 o q
-        else if k == 66 then t23 m t e d n g w 1 o q
-        else if k == 65 then t23 m t e d n g w 1 1 q
-        else if k == 32 then t23 m t e d n g w l o 1
-        else t23 m t e d n g w l o q
-      else t23 m t e d n g w l o q
-    else t24 n g w l o q
+        if k == 33 then t24 n w l o q
+        else if t25 0 k == 1 then t23 m t e d (n + 1) (if t25 2 k == 1 then 1 else w) l o q
+        else if k == 64 then t23 m t e d n w 1 o q
+        else if k == 66 then t23 m t e d n w 1 o q
+        else if k == 65 then t23 m t e d n w 1 1 q
+        else if k == 32 then t23 m t e d n w l o 1
+        else t23 m t e d n w l o q
+      else t23 m t e d n w l o q
+    else t24 n w l o q
 
 def t27 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
   | n + 1, t, i =>
     if i < bsize t then
       if t0 t i == 0 then 0
-      else if bget t i == 32 then if t23 16777216 t (t0 t i) 0 0 0 0 0 0 0 == 1 then t27 n t (t0 t i) else 0
-      else if 59 < bget t i then if bget t i < 67 then 0 else t27 n t (t0 t i)
+      else if bget t i == 32 then if t23 16777216 t (t0 t i) 0 0 0 0 0 0 == 1 then t27 n t (t0 t i) else 0
+      else if 60 < bget t i then if bget t i < 67 then 0 else t27 n t (t0 t i)
       else t27 n t (t0 t i)
     else 1
 
 def t70 (j : UInt64) (o : Buf) (a b : UInt64) : Buf :=
   if j == 0 then bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 5) a) b) b) b) b) b) b) b
-  else if j == 1 then
-    bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 22) 5) 255) 255) 255) 255) 255) 255) 255) 255
   else if j == 2 then
     bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 23) 5) 1) 0) 0) 0) 0) 0) 0) 0) 33
   else if a + 1 < bsize o then bset o (a + 1) b else bpush o b
@@ -1495,8 +1494,7 @@ def t42 (s : Buf) (d k : UInt64) (o : Buf) : UInt64 × Buf :=
   else t72 s d1 k o1
 
 def t44 (c : UInt64) (o : Buf) : Buf :=
-  let o1 := if ((c - 6) &&& 1) == 1 then t70 1 (bpush o 7) 0 0 else bpush o 7;
-  if 7 < c then bpush (t70 0 (bpush o1 33) 0 0) 34 else bpush o1 33
+  if 7 < c then bpush (t70 0 (bpush (bpush o 7) 33) 0 0) 34 else bpush (bpush o 7) 33
 
 def t71 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
   | 0, t, i, d, s, o => bnew
@@ -1510,46 +1508,34 @@ def t71 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         if k == 6 then t71 n t e (d + 1) (t70 3 s d 0) (bpush o 6)
         else if k == 7 then if d == 0 then bnew else t71 n t e (d - 1) s (bpush o 7)
         else if k == 32 then
-          let q := t23 16777216 t e 0 0 0 0 0 0 0;
+          let q := t23 16777216 t e 0 0 0 0 0 0;
           if q == 1 then t71 n t e d s (bpush o 32)
-          else if q == 2 then t71 n t e (d + 2) (t70 3 (t70 3 s d 14) (d + 1) 3) (bpush o 32)
           else if q == 4 then t71 n t e (d + 3) (t70 3 (t70 3 (t70 3 s d 13) (d + 1) 12) (d + 2) 1) (bpush (bpush (bpush o 32) 6) 32)
-          else if (if q == 0 then bget t e else 6) == 6 then t71 n t e (d + 2) (t70 3 (t70 3 s d 13) (d + 1) 1) (bpush o 32)
-          else t71 n t e (d + 1) (t70 3 s d 16) (bpush o 32)
-        else if 59 < k then if k < 67 then bnew else t71 n t e d s (t6 16777216 t i e o)
+          else t71 n t e (d + 2) (t70 3 (t70 3 s d 13) (d + 1) 1) (bpush o 32)
+        else if 60 < k then if k < 67 then bnew else t71 n t e d s (t6 16777216 t i e o)
         else t71 n t e d s (t6 16777216 t i e o)
       else if c < 3 then
         if k == 66 then t71 n t e d (bset s d (3 - c)) o
         else if k == 6 then
-          let q := t23 16777216 t e 0 0 0 0 0 0 0;
+          let q := t23 16777216 t e 0 0 0 0 0 0;
           if q == 0 then t71 n t e (d + 1) (t70 3 (bset s d (c + 3)) d 0) (bpush (bpush (bpush (bpush o 6) 32) 6) 6)
           else if q == 4 then
             t71 n t e (d + 3) (t70 3 (t70 3 (t70 3 (bset s d (c + 9)) d 15) (d + 1) 12) (d + 2) 1) (bpush (bpush (bpush (bpush o 6) 32) 6) 32)
           else t71 n t e (d + 2) (t70 3 (t70 3 (bset s d (c + 9)) d 15) (d + 1) 1) (bpush (bpush o 6) 32)
         else if t25 1 k == 1 then t71 n t e d (bset s d (c + 3)) (t6 16777216 t i e (bpush (bpush (bpush o 6) 32) 6))
         else bnew
-      else if c == 3 then
-        if k == 6 then t71 n t e (d + 1) (t70 3 (bset s d 4) d 0) (bpush (bpush o 6) 6)
-        else if t25 1 k == 1 then t71 n t e d (bset s d 4) (t6 16777216 t i e (bpush o 6))
-        else bnew
+      else if c < 4 then bnew
       else if c < 6 then
         if k == 6 then t71 n t e (d + 1) (t70 3 s d 0) (bpush o 6)
         else if t25 1 k == 1 then t71 n t e d s (t6 16777216 t i e o)
         else if t25 0 k == 1 then
-          t71 n t e d (bset s d (6 + 2 * ((c - 4 + t25 2 k) &&& 1) + t25 3 k))
-            (bpush (bpush (if t25 3 k == 1 then t70 1 (bpush o 7) 0 0 else bpush o 7) (t25 4 k)) 6)
-        else if (if t25 5 k == 1 then bget s (d - 1) else 14) == 14 then bnew
-        else
-          let o1 := bpush (bpush (bpush o 7) 114) 33;
-          t71 n t i d (bset s d (c + 6)) (if c == 5 then bpush (t70 0 o1 0 0) 34 else o1)
+          t71 n t e d (bset s d (6 + 2 * ((c - 4 + t25 2 k) &&& 1))) (bpush (bpush (bpush o 7) (t25 4 k)) 6)
+        else bnew
       else if c < 10 then
         if k == 6 then t71 n t e (d + 1) (t70 3 s d 0) (bpush o 6)
         else if t25 1 k == 1 then t71 n t e d s (t6 16777216 t i e o)
         else if t25 5 k == 1 then
-          if bget s (d - 1) == 14 then
-            if k == 33 then if c < 8 then t71 n t e (d - 2) s (bpush (if c == 7 then t70 1 (bpush o 7) 0 0 else bpush o 7) 33) else bnew
-            else bnew
-          else t71 n t i d (bset s d (((c - 6) >>> 1) + 10)) (t44 c o)
+          t71 n t i d (bset s d (((c - 6) >>> 1) + 10)) (t44 c o)
         else bnew
       else if c < 12 then
         if k == 64 then t71 n t e (d + 1) (t70 3 s d 1) o
@@ -1560,11 +1546,6 @@ def t71 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         else if t25 6 k == 1 then
           let (q, o1) := t42 s d k o;
           if q == 0 then bnew else t71 n t e (q - 1) s o1
-        else bnew
-      else if c == 16 then
-        if k == 6 then t71 n t e (d + 1) (t70 3 s d 0) (bpush o 6)
-        else if t25 1 k == 1 then t71 n t e d s (t6 16777216 t i e o)
-        else if k == 33 then t71 n t e (d - 1) s (bpush (bpush o 114) 33)
         else bnew
       else bnew
     else if d == 0 then if bget s 0 == 0 then o else bnew else bnew
@@ -2004,75 +1985,7 @@ def t151 : Nat → Buf → UInt64 → Buf → Buf
 
 def t152 (t : Buf) : Buf := if t11 16777216 t 0 == 1 then t else t151 16777216 t 0 bnew
 
-def t330 (o : Buf) : Buf := bpush (bpush (bpush (bpush o 14) 1) 35) 0
-def t331 (k : UInt64) (o : Buf) : Buf :=
-  bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 35) 1) 46) 1) 35) 1) (if k == 111 then 116 else 102)) 0
-def t334 (k : UInt64) (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 35) 1) k) 0
-def t332 : Buf := t334 116 (t334 102 (bpush (t330 (bpush bnew 107)) 106))
-def t335 (k : UInt64) : UInt64 := if k == 83 then 23 else if 76 < k then (if k < 83 then k - 16 else k) else k
-def t336 (k : UInt64) : UInt64 := if k == 65 then 4 else if k == 64 then 3 else if k == 66 then 2 else t25 0 k
-def t337 (k : UInt64) : UInt64 := if k == 23 then 1 else if 62 < k then (if k < 67 then 1 else 0) else 0
-def t338 (t : Buf) (i e : UInt64) : UInt64 :=
-  let k := bget t i;
-  if k == 14 then t3 t i e
-  else if k < 20 then (if k == 1 then 1 else if k == 7 then 1 else if k == 13 then 1 else if k == 15 then 1 else if 17 < k then 1 else 0)
-  else if k < 35 then (if 32 < k then 1 else 0)
-  else if k == 101 then 1 else if k == 103 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
-def t339 (k : UInt64) : UInt64 := if k == 14 then 1 else if 38 < k then (if k < 48 then 1 else 0) else 0
-def t340 (p b z : UInt64) : UInt64 := (if p == 0 then 0 else if z == 1 then (if p == 4 then 3 else 4) else 2) + 8 * b
-def t341 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, t, i, d, p, b, z => 1
-  | n + 1, t, i, d, p, b, z =>
-    if i < bsize t then
-      let e := t0 t i;
-      let k := bget t i;
-      let v := t336 (t335 k);
-      if e == 0 then 1
-      else if k == 6 then t341 n t e (d + 1) p b z
-      else if (if d == 0 then 0 else 1) == 1 then t341 n t e (if k == 7 then d - 1 else d) p b z
-      else if t338 t i e == 1 then t340 p b z
-      else if (if v == 0 then 0 else 1) == 1 then
-        if (if v == p then (if 2 < p then (if t337 k == b then 0 else 1) else 0) else 0) == 1 then 1
-        else t341 n t e d (if p < v then v else p) (if p < v then t337 k else b) (if 2 < v then (if v < p then 0 else t339 (bget t e)) else 0)
-      else if (if t25 1 k == 1 then t2 t i e else 1) == 0 then t341 n t e d p b z
-      else if p == 0 then 0 else 1
-    else if d == 0 then t340 p b z else 1
-def t342 (c : UInt64) (o : Buf) : Buf :=
-  if c == 2 then t331 112 (bpush (t331 111 (bpush o 33)) 34) else if c == 6 then t331 112 (bpush o 34) else o
-def t343 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
-  | 0, t, i, d, s, q, o => bnew
-  | n + 1, t, i, d, s, q, o =>
-    let v := if q == 1 then t341 16777216 t i 0 0 0 0 else 0;
-    let e := t0 t i;
-    let k := bget t i;
-    let c := bget s d;
-    let y := if c < 2 then 0 else if c < 7 then 1 else 0;
-    if (v &&& 7) == 1 then bnew
-    else if (if (v &&& 7) == 0 then 0 else 1) == 1 then t343 n t i (d + 1) (t70 3 s d (v &&& 7)) 2 (bpush (if v < 8 then bpush o 115 else o) 32)
-    else if i < bsize t then
-      if e == 0 then bnew
-      else if (if y == 1 then t338 t i e else 0) == 1 then t343 n t i (d - 1) s 0 (t342 c o)
-      else if k == 6 then t343 n t e (d + 1) (t70 3 s d (if q == 2 then 8 else 7)) (if q == 2 then 2 else 1) (bpush o 6)
-      else if k == 7 then (if (if c == 7 then k1 else if c == 8 then 1 else 0) == 1 then t343 n t e (d - 1) s 0 (bpush o 7) else bnew)
-      else if k == 32 then t343 n t e (d + 1) (t70 3 s d 1) 2 (bpush o 32)
-      else if k == 33 then (if c == 1 then t343 n t e (d - 1) s 1 (bpush o 33) else bnew)
-      else
-        let j := t335 k;
-        if (if (if c == 3 then j else if c == 4 then j + 1 else 0) == 65 then t341 16777216 t e 0 0 0 0 &&& 7 else 1) == 0 then
-          t343 n t e d (bset s d (c + 2)) 0 (if c == 3 then bpush (t331 111 (bpush o 33)) 34 else bpush o 33)
-        else
-          t343 n t e d s (if (if k == 9 then k1 else if k == 19 then 1 else if k == 34 then 1 else if k == 13 then 1 else if k == 15 then 1 else if k == 102 then 1 else 0) == 1 then 1
-            else if 1 < t336 j then 2 else 0) (if (if 76 < k then (if k < 84 then 1 else 0) else 0) == 1 then bpush o j else t6 16777216 t i e o)
-    else if y == 1 then t343 n t i (d - 1) s 0 (t342 c o)
-    else if d == 0 then o else bnew
-def t344 (t : Buf) : Buf :=
-  let o := t343 50331648 t 0 0 (bpush bnew 0) 0 bnew;
-  if bsize o == 0 then bnew
-  else
-    let p := if (if bsize t < bsize o then (if bget t 0 == 107 then bget t 3 else 0) else 35) == 35 then o else t6 16777216 o 0 (bsize o) t332;
-    if bsize p < 16777216 then p else bnew
-
-def t128 (t : Buf) : Buf := t20 (t41 (t344 (t30 (t152 (t127 t)))))
+def t128 (t : Buf) : Buf := t20 (t41 (t30 (t152 (t127 t))))
 
 def t160 : Nat → Buf → UInt64 → UInt64
   | 0, t, i => 0
@@ -2088,13 +2001,6 @@ def t163 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
     let e := t0 t (i + 1);
     if (if bget t i == 18 then if e == 0 then 0 else bget t (i + 1) else 0) == 14 then t163 n t e (t6 16777216 t (i + 1) e o)
     else (i, o)
-
-def t333 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i =>
-    if i < bsize t then
-      if t0 t i == 0 then 0 else if (if 110 < bget t i then (if bget t i < 114 then 1 else 0) else 0) == 1 then 1 else t333 n t (t0 t i)
-    else 0
 
 def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, q, o => bnew
@@ -2116,8 +2022,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         else if (if k == 55 then k1 else if k == 108 then 1 else 0) == 1 then t161 n t e 1 (bpush (bpush (bpush o 14) 1) 46)
         else if (if bget t e == 55 then (if k == 3 then k1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (bpush (bpush o 3) 55)
         else if (if bget t e == 55 then (if k == 5 then k1 else if k == 7 then 1 else if k == 31 then 1 else if k == 101 then 1
-          else if k == 103 then 1 else if 110 < k then 1 else 0) else 0) == 1 then bnew
-        else if (if 110 < k then (if k < 114 then 1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
+          else if k == 103 then 1 else 0) else 0) == 1 then bnew
         else if k == 100 then
           let w := t160 16777216 t e;
           t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 104 else 100))
@@ -2130,10 +2035,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
 
 def t162 (t : Buf) : Buf :=
   let o := t161 16777216 t 0 0 bnew;
-  if bsize o == 0 then bnew
-  else
-    let p := if t333 16777216 t 0 == 1 then t6 16777216 o 0 (bsize o) t332 else o;
-    if bsize p < 16777216 then p else bnew
+  if bsize o < 16777216 then o else bnew
 
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
@@ -2274,8 +2176,6 @@ def t137 (t : Buf) : Buf :=
 
 def t139 (k : UInt64) : UInt64 := if k == 64 then 1 else if k == 65 then 1 else if k == 80 then 2 else if k == 81 then 2 else 0
 
-def t345 (k : UInt64) : UInt64 :=
-  if k == 9 then 1 else if k == 13 then 1 else if k == 18 then 1 else if k == 19 then 1 else if k == 33 then 1 else if k == 34 then 1 else 0
 def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, t, i, d, m => bnew
   | n + 1, t, i, d, m =>
@@ -2287,11 +2187,12 @@ def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
       else if k == 7 then t138 n t e (if d == 0 then 0 else d - 1) m
       else if k == 1 then t138 n t e 0 0
       else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
-      else if k < 64 then t138 n t e d (if (if d == 0 then t345 k else 0) == 1 then 0 else m)
+      else if k < 64 then t138 n t e d m
       else if 84 < k then t138 n t e d m
       else if t139 k + m == 3 then bnew
-      else if k == 84 then bnew
-      else t138 n t e d (if t139 k == 0 then m else t139 k)
+      else if k < 77 then t138 n t e d (if t139 k == 0 then m else t139 k)
+      else if 83 < k then bnew
+      else t138 n (bset t i (if k == 83 then 23 else k - 16)) e d (if t139 k == 0 then m else t139 k)
     else t
 
 def t260 : Nat → UInt64 → Buf → Buf
@@ -2360,7 +2261,7 @@ def t210 (u : Buf) (r h ex cu i : UInt64) : Buf :=
 
 def t257 (t u : Buf) (r c i : UInt64) : UInt64 :=
   let q := bget t i;
-  if bget u (r + 7) == 1 then if bget u (c + 6) == 1 then (if q == 5 then 1 else if q == 6 then 1 else if q == 32 then 1 else if q == 115 then 1 else 0) else 0 else 0
+  if bget u (r + 7) == 1 then if bget u (c + 6) == 1 then (if q == 5 then 1 else if q == 6 then 1 else if q == 32 then 1 else 0) else 0 else 0
 def t219 (z : UInt64) (o : Buf) : Buf := if z == 1 then t260 6 211114822736902 o else o
 def t223 (z : UInt64) (o : Buf) : Buf := if z == 1 then bpush (bpush o 7) 7 else o
 def t222 (u : Buf) (r s : UInt64) (o : Buf) : Buf := t223 (if bget u (r + 7) == 2 then bget u (s + 7) else 0) o
@@ -2477,10 +2378,6 @@ def t320 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   if (if t319 16777216 u r == 1 then 0 else if h == 0 then 0 else if bget u (h + 2) == 0 then t311 u c else 0) == 1 then t318 t u r c i 0 0 o
   else (bpush u 0, o)
 
-def t324 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => i
-  | n + 1, t, i => if bget t i == 6 then t324 n t (i + 1) else i
-
 def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let g := if bget t (i + 1) == 6 then i + 2 else i + 1;
@@ -2497,7 +2394,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
       let e := if c == 0 then 0 else t311 u c;
-      let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (t324 16777216 t (y + 1)) == 14 then 0 else 2) else 0) else 0) else 0;
+      let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (y + 1) == 14 then 0 else 2) else 0) else 0) else 0;
       let o1 := bpush (t6 16777216 t i x o) 9;
       (t209 u r 2 (g + 1) m 0 c (1 - e) (if z == 9 then y + 1 else 0), if e == 1 then t260 5 412333638158 o1 else o1)
   else (bpush u 0, o)
@@ -2511,7 +2408,7 @@ def t216 (t u : Buf) (h i : UInt64) : UInt64 :=
 def t217 (t u : Buf) (r i w : UInt64) (o : Buf) : Buf × Buf :=
   let q := bget t (i + 1);
   let l := bget u (r + 7);
-  if (if q < 100 then k1 else if q == 115 then 1 else 0) == 1 then
+  if q < 100 then
     let b := if bget u (r + 1) == 8 then if bget u (r + 4) == 1 then t257 t u r w i else 0 else 0;
     (t209 u r 7 0 0 0 w (l + b) (i + 1), bpush (t219 b o) 6)
   else if w < 11 then (bpush u 0, o)
@@ -2561,12 +2458,6 @@ def t221 (q : UInt64) : UInt64 :=
 def t225 (q : UInt64) : UInt64 :=
   if q < 10 then 0 else if q < 13 then 1 else if q == 22 then 1 else if q < 24 then 0 else if q < 30 then 1 else 0
 
-def t322 (t u : Buf) (c : UInt64) : UInt64 :=
-  if t311 u c == 1 then
-    let x := bget u (c + 1);
-    if bget t x == 1 then (if bget t (x + 1) == 35 then (if bget t (x + 2) == 0 then 1 else 0) else 0) else 0
-  else 0
-
 def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   let q := bget t i;
   let y := bget u (r + 1);
@@ -2578,10 +2469,9 @@ def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   else if q == 6 then t217 t u r i w o
   else if q == 30 then t212 u r 10 (if bget t j == 31 then j + 1 else 0) (bpush (bpush o 30) 31)
   else if q == 43 then t212 u r 10 j (bpush o 43)
-  else if q == 115 then (t210 u r (bget u (r + 5)) (bget u (r + 6)) 0 (if t322 t u w == 1 then j else 0), o)
   else if y == 8 then (bpush u 0, o)
   else if q == 2 then (if bget u (r + 7) == 2 then (bpush u 0, o) else t215 t u r i o)
-  else if q == 32 then (t209 u r 4 0 0 0 0 0 j, bpush o 32)
+  else if q == 32 then (t209 u r 4 0 0 0 10 0 j, bpush o 32)
   else if q == 109 then t320 t u r j o
   else
     let k := t221 q;
@@ -2602,11 +2492,6 @@ def t226 (t u : Buf) (r i q y a b p : UInt64) (o : Buf) : Buf × Buf :=
     let o1 := bpush (t214 16777216 t u f e p 1 o) 7;
     t212 u r a (if z == 7 then i + 2 else 0) o1
 
-def t323 (t u : Buf) (r h cu q j : UInt64) (o : Buf) : Buf × Buf :=
-  let b := t322 t u cu;
-  if q == 114 then (t210 u r h cu cu (if b == 1 then j else 0), t314 1 (bpush o 23))
-  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then b else 0) == 1 then (if q == 23 then j else if q == 20 then j else 0) else 0), bpush o q)
-
 def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (s + 5);
   let e := bget u (s + 6);
@@ -2620,10 +2505,10 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   else if y == 3 then (t210 (t205 (t205 u h a 0 10) z b 0 10) s (z + 4) e1 0 (if q == 13 then j else 0), bpush o 13)
   else if (if q == 33 then y else if q == 34 then y - 1 else 0) == 4 then
     (t209 u s (y + 1) (if y == 4 then 0 else cu) 0 0 e (bget u (s + 7)) j, bpush o q)
-  else if y == 4 then t323 t u r h cu q j o
   else if y < 8 then
     if q == 7 then t212 u s cu (if y == 7 then j else 0) (if y == 7 then t222 u r s (bpush o 7) else bpush o 7)
-    else (t210 u r h 10 0 (if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
+    else (t210 u r h 10 0 (if y == 4 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0)
+      else if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
   else if y == 12 then
     let p := bget u (r + 4);
     if (if q == 110 then (if p == 0 then k1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)
@@ -3324,7 +3209,7 @@ def v107 (h : Buf) (a b : UInt64) : Buf :=
 
 def v108 (h : Buf) (a b : UInt64) : Buf :=
   let t := bget h (d11 + (bget h 3) + 0);
-  let c := if t == 23 then k1 else if t == 20 then 2 else k0;
+  let c := if t == 23 then k1 else if t == 20 then 2 else if t == 60 then 4 else k0;
   if c == 0 then
     bset h 0 0
   else
@@ -5029,7 +4914,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let c := (if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999);
   let z := (if c == 4 then g_1 else if c == 5 then g_1 else if c == 10 then g_1 else g_0);
   let b := bget x (i + 1);
-  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 2 then g_1 else g_0)
+  let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
   if y == 1 then
@@ -5094,7 +4979,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 2 then (r1, (g31 o z, (k, f))) else
   if c == 3 then
     let h := bsize o;
-    let o1 := bpush (bpush o (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else g4 6 5 6 8)) 0;
+    let o1 := bpush (bpush o (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else if z == 4 then g4 6 6 5 8 else g4 6 5 6 8)) 0;
     (r1, (o1, (bset k ((n - 2) * 3 + 1) (h + 1), f))) else
   if c == 4 then
     let h := bsize o;

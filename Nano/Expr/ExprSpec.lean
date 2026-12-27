@@ -82,7 +82,7 @@ def beqInstU : X :=
 
 /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
 programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
-def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
+def iteC (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
   let T := if n then X.c "Nat" [] else U
   if cmp = 1 then
     let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
@@ -92,6 +92,8 @@ def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
   else
     apps (.c "ite" [1]) [shTy r, apps (.c "LT.lt" [0]) [T, .c (if n then "instLTNat" else "instLTUInt64") [], a, b],
       apps (.c (if n then "Nat.decLt" else "UInt64.decLt") []) [a.dropHead, b.dropHead], t, e]
+/-- code 4, `a > b`: Lean's `b < a` -/
+def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X := if cmp = 4 then iteC r n 2 b a t e else iteC r n cmp a b t e
 
 /-- prim ids 1..9 (ParSpec.primSig): name, parameter kinds incl. the input, result -/
 def primInfo : Nat → String × List Ps × Sh

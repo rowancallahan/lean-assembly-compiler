@@ -371,7 +371,7 @@ def t226 (t u : Buf) (r i q y a b p : UInt64) (o : Buf) : Buf × Buf :=
 def t323 (t u : Buf) (r h cu q j : UInt64) (o : Buf) : Buf × Buf :=
   let b := t322 t u cu;
   if q == 114 then (t210 u r h cu cu (if b == 1 then j else 0), t314 1 (bpush o 23))
-  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then b else 0) == 1 then (if q == 23 then j else if q == 20 then j else 0) else 0), bpush o q)
+  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then b else 0) == 1 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0) else 0), bpush o q)
 
 -- a step after an operand of type cu, at the word q at i, in the part y a b of row r; s: the row of the part around it
 def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=

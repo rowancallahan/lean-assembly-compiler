@@ -4,19 +4,19 @@
 # below. Run from a clean checkout; it builds what it checks.
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
-#                `leanchecker --fresh Joint`, `--fresh JointLean`; root (only with ROOT=1): review_axioms.sh, sorry_scan.sh;
+#                `leanchecker --fresh` for JointAccept (imports Joint), JointLean, CleanStop; root (only with ROOT=1): review_axioms.sh, sorry_scan.sh;
 #                Main/: `lake build Nano.Expr.NoCapIff`, `#print axioms ExprSpec.noCap_iff` = the 3 standard axioms
 #                joint also checks Main/JointAccept.lean and, with Main/AcceptPin.lean, the exact statements of its theorems
-#                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker): S5 (Main/lakefile-arm.toml), run
+#                JointCloseDM (nano_theorem_dm: the 3 standard axioms; leanchecker on JointAcceptDM, which imports it): S5 (Main/lakefile-arm.toml), run
 #                here only with ARM=1
 #                RISC-V (ROOT=1, needs ../deps/sail-riscv-lean-435): root `lake build JointCloseRV`, the headline
 #                JointCloseRV.nano_theorem_rv (Joint.nano_theorem on riscv with compileC, H := C_correctLO): axioms =
 #                the pinned list of C_correctLO in review_axioms.txt (the 3 standard + the Sail RV model's own 74;
-#                the joint theorem adds none), leanchecker --fresh JointCloseRV
+#                the joint theorem adds none), leanchecker --fresh JointAcceptRV (imports it)
 #                x86 (opt-in, X86=1, x86-64 Linux host with ../deps/kraken): Main/lakefile-x86.toml builds the Kraken-bound
 #                x86 back end (X86K), objdump differential check of the proposed decoder, M1 native run, and
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
-#                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointCloseX86)
+#                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointAcceptX86, which imports it)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
 #                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
@@ -40,6 +40,8 @@
 #                kernels (opt-in, KERNELS=1): Testing/programs/kernels/run_kernels.py, 28 user-style programs (checksums,
 #                hashes, PRNGs, codecs, sort/search/sieve/DP on a Buf): RISC-V = ARM = x86-64 (x86-64 host) = Lean #eval =
 #                the committed outputs (= a Python model); Testing/notes/KERNELS.md
+#                proofgen (opt-in, PROOFGEN=1, about 3 min after its build; PROOFGEN=full, about 1.5 h): Testing/trialexport/gate.sh, the proof tool and
+#                the oracle for nano's front end; with ROOT=1 also the joining theorem on RISC-V (join/join.sh); Testing/notes/TRIAL_PROOFGEN.md
 #   4 frontend   our elaborator vs Lean's on our own program: lean_side.sh + gen_leanc.py regenerate LeanC byte-identically,
 #                Main/: `lake build Nano.Expr.CLean` (C_lean_all); nk_lean: DEPFREE's checker, not in this tree (SKIP)
 #                terms: the term nano says each def means = the term Lean's elaborator makes, on the examples, kernels, probes
@@ -52,8 +54,8 @@
 #                compiles (the measurement, never a failure), FAIL only if nano accepts a program Lean rejects or an
 #                accepted program's output differs from Lean's `#eval` (Testing/notes/PROBES.md)
 # Order / concurrency (Testing/notes/BUILD_SPEED.md): a leanchecker replay is one core for ~10 min, so the replays do not
-# hold up the builds: step leanchecker (Joint and JointLean side by side) runs in the background from the joint step to the
-# arm step (joined before it: a replay never runs beside a heavy build, ARM_HEAVY or ROOT_HEAVY; S5 OOM); the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointCloseRV, formerly the
+# hold up the builds: step leanchecker (JointAccept beside JointLean, CleanStop) runs in the background from the joint step to the
+# arm step (joined before it: a replay never runs beside a heavy build, ARM_HEAVY or ROOT_HEAVY; S5 OOM); the x86 replay runs beside the x86 native checks; step rv_leanchecker (the replay of JointAcceptRV, which covers JointCloseRV; formerly the
 # last command of step rv) runs in the background from the end of the root step to the end of the leanc step. Same commands,
 # same pass conditions; a background step's line is printed where it is joined.
 # Slot-6 root targets (CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness, full root build) run here with ROOT=1
@@ -117,11 +119,37 @@ s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it
   grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axn.txt"
   echo "ExprSpec.noCap_iff builds; axioms $STD"
 }
+# replay LAKE MODULE DEFMODULE:THEOREM.. : `leanchecker --fresh MODULE` replays every constant of MODULE and of all it imports
+# (LeanChecker.lean, replayFromFresh), so the replay of a JointAccept* covers Joint and its JointClose*, which have no replay of
+# their own (Testing/notes/BUILD_SPEED.md, section 5). The guard first: in the environment built from MODULE, each THEOREM must be
+# an imported theorem that DEFMODULE declares; else FAIL. (The import of Lean.Elab.Command is for run_cmd; it has no DEFMODULE.)
+# `|| return 1`, not set -e: callers chain replays with &&, where bash ignores set -e.
+replay() {
+  local L=$1 M=$2 l="" t; shift 2
+  [ $# -gt 0 ] || { echo "replay $M: no theorem to look for"; return 1; }
+  for t in "$@"; do l="$l${l:+, }(\`${t%%:*}, \`${t#*:})"; done
+  cat > "$W/Covers_$M.lean" <<EOF
+import Lean.Elab.Command
+import $M
+open Lean in
+run_cmd do
+  let env ← getEnv
+  for ((m, t) : Name × Name) in [$l] do
+    unless (env.constants.map₁[t]?) matches some (.thmInfo _) do
+      throwError "replay of $M would not cover {t}: it is not among the imported theorems"
+    let some i := env.getModuleIdxFor? t | throwError "{t}: no module"
+    unless env.header.moduleNames[i]! == m do
+      throwError "replay of $M: {t} comes from {env.header.moduleNames[i]!}, expected {m}"
+    logInfo m!"replay of $M covers {t} ({m})"
+EOF
+  $L env lean "$W/Covers_$M.lean" || return 1
+  $L env leanchecker --fresh "$M" || return 1
+}
 s_leanchecker() {  # two independent single-core replays, side by side
-  ( cd Main && lake env leanchecker --fresh Joint ) & local ck=$!
+  ( cd Main && replay lake JointAccept Joint:Joint.nano_theorem ) & local ck=$!
   ( cd Main && lake env leanchecker --fresh JointLean && lake env leanchecker --fresh CleanStop )
   wait $ck
-  echo "leanchecker --fresh Joint, JointLean, CleanStop: exit 0"
+  echo "leanchecker --fresh JointAccept (covers Joint), JointLean, CleanStop: exit 0"
 }
 s_bridge() {
   ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
@@ -161,7 +189,7 @@ heavy_cert() {
   f=${f%.lean}; echo "${f//\//.}"
 }
 s_arm() {
-  [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointCloseDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
+  [ "${ARM:-0}" = 1 ] || { echo "JointCloseDM + ApcSrc/BlocksSrc + leanchecker --fresh JointAcceptDM: S5 (Main/lakefile-arm.toml); set ARM=1 to run here"; exit 77; }
   # Memory (Testing/notes/ARM_SPEED.md): two modules of the closure need ~13 GB each as one Lean process
   # (the certificate of C.g56 (S5: OOM in the 4-job pool), Nano.Expr.SelfSrc; more with more threads: SelfSrc at 4 threads killed a 15 GB container).
   # Each ARM_HEAVY module: first its imports with the normal pool, then the module alone with ARM_HEAVY_THREADS.
@@ -177,13 +205,13 @@ s_arm() {
       LEAN_NUM_THREADS=${ARM_HEAVY_THREADS:-2} $L build "$m"
     done
     LEAN_NUM_THREADS=$J $L build JointCloseDM JointAcceptDM ApcSrc BlocksSrc
-    $L env leanchecker --fresh JointCloseDM )
+    replay "$L" JointAcceptDM Joint:Joint.nano_theorem JointCloseDM:JointCloseDM.nano_theorem_dm )
   # the headline nano_theorem_dm: the 3 standard axioms (as the joint and x86 steps; leanchecker does not reject an added axiom)
   { printf 'import JointAcceptDM\n#print axioms JointCloseDM.nano_theorem_dm\n#print axioms JointCloseDM.nano_theorem_compiled_dm\n'; for m in $STOPS; do echo "#print axioms JointCloseDM.${m}_dm"; done; } > "$W/AxDM.lean"
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
-  echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointCloseDM: exit 0"
+  echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointAcceptDM (covers JointCloseDM): exit 0"
 }
 s_x86() {
   [ "${X86:-0}" = 1 ] || { echo "x86-64 back end on Kraken (Main/lakefile-x86.toml, native x86-64 self-host): set X86=1 to run here"; exit 77; }
@@ -193,22 +221,22 @@ s_x86() {
   ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
-  ( cd Main && $L env leanchecker --fresh JointCloseX86 ) & local ck=$!   # one core; the native checks run meanwhile
+  ( cd Main && replay "$L" JointAcceptX86 Joint:Joint.nano_theorem JointCloseX86:JointCloseX86.nano_theorem_x86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
   wait $ck
-  echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointCloseX86: exit 0"
+  echo "nano_theorem_x86: axioms $STD; leanchecker --fresh JointAcceptX86 (covers JointCloseX86): exit 0"
   python3 Testing/x86/check/image_check.py "$W/x86/jx86_x86.bin"   # the decoder reads the translator's own x86 image
 }
-# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB): three modules of the root closure need ~12.7 GB each as one Lean
-# process (the certificate of C.g56, Nano.Expr.SelfSrc, Nano.Main.SelfC), Nano.Expr.SrcFacts ~8 GB (the kernel checks on
-# C's source text, once for SelfSrc and SelfC, which then take seconds); everything else stays under 5 GB per process
-# and 5.5 GB in total with a pool of 4. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
+# Memory (Testing/notes/BUILD_SPEED.md, measured on 15 GB, 2026-12-27): two modules of the root closure need 11 to 12 GB each as
+# one Lean process: Nano.Expr.SrcFacts 12.2 GB (the kernel checks on C's source text, once for SelfSrc and SelfC, which then
+# take seconds and 3.1 and 1.5 GB) and the certificate of C.g56 11.3 GB. Nano.Expr.CExpr (an import of SelfSrc) needs 8.6 GB
+# and is in the list too. The other modules measured stay under 5 GB per process. Each ROOT_HEAVY module: first its imports with the normal pool, then the module
 # alone. Order matters (SelfSrc imports Cert.All, which contains the g56 certificate; SrcFacts, then SelfSrc and SelfC, which import it). Lake has no -j:
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ROOT_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
@@ -239,10 +267,10 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
 }
 s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
-  [ "${ROOT:-0}" = 1 ] || { echo "leanchecker --fresh JointCloseRV (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
-  [ -d ../deps/sail-riscv-lean-435 ] || { echo "leanchecker --fresh JointCloseRV: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
-  lake env leanchecker --fresh JointCloseRV
-  echo "leanchecker --fresh JointCloseRV: exit 0"
+  [ "${ROOT:-0}" = 1 ] || { echo "leanchecker --fresh JointAcceptRV (root package, Sail RV model): slot 6; set ROOT=1 to run here"; exit 77; }
+  [ -d ../deps/sail-riscv-lean-435 ] || { echo "leanchecker --fresh JointAcceptRV: needs ../deps/sail-riscv-lean-435 (root package dep); not present"; exit 77; }
+  replay lake JointAcceptRV Joint:Joint.nano_theorem JointCloseRV:JointCloseRV.nano_theorem_rv
+  echo "leanchecker --fresh JointAcceptRV (covers JointCloseRV): exit 0"
 }
 s_root() {
   [ "${ROOT:-0}" = 1 ] || { echo "full root build + CLean, SelfInQuiet, SelfInPath, AuditSpace, SelfInWitness + review_axioms: slot 6; set ROOT=1 to run here"; exit 77; }
@@ -294,6 +322,18 @@ s_fuzz_j() {
   [ -s "$W/gate/na/jarm_rv.bin" ] || { echo "B2 rejects the J -> ARM translator"; exit 1; }
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
+}
+s_proofgen() {  # Lean's own `m` against nano's table and code, proved per program
+  [ -n "${PROOFGEN:-}" ] || { echo "proof tool and front-end oracle (Testing/trialexport/gate.sh): set PROOFGEN=1 (about 3 min) or PROOFGEN=full"; exit 77; }
+  local m=fast; [ "$PROOFGEN" != full ] || m=full
+  Testing/trialexport/gate.sh $m > "$W/proofgen_gate.log" 2>&1 || { tail -30 "$W/proofgen_gate.log"; exit 1; }
+  tail -1 "$W/proofgen_gate.log"
+  [ "${ROOT:-0}" = 1 ] || exit 0
+  (cd Testing/trialexport/join/riscv && LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build) > "$W/proofgen_join.build" 2>&1 || { tail -20 "$W/proofgen_join.build"; exit 1; }
+  Testing/trialexport/join/join.sh riscv Testing/trialexport/PtUser.lean "$W/join" > "$W/join.log" 2>&1 || { tail -20 "$W/join.log"; exit 1; }
+  head -1 "$W/join.log"
+  Testing/trialexport/compiled/code.sh riscv Testing/trialexport/Example.lean "$W/code" > "$W/code.log" 2>&1 || { tail -20 "$W/code.log"; exit 1; }
+  head -1 "$W/code.log"
 }
 s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accept / must refuse (aliasing), random programs against the rules
   # of OwnSpec and Lean, and a self-test: a compiler without the final ownership check must be caught
@@ -421,6 +461,7 @@ step regress s_regress
 step regress_slow s_regress_slow
 step mathlib s_mathlib
 step kernels s_kernels
+step proofgen s_proofgen
 step cleanstop s_cleanstop
 step leanc s_leanc
 step terms s_terms

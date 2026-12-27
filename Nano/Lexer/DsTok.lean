@@ -3,6 +3,7 @@ and a token buffer without the identifier `match` desugars to itself. -/
 import Nano.Lexer.WildSound
 import Nano.Lexer.CmpSound
 import Nano.Lexer.HoleSound
+import Nano.Lexer.ValTok
 import Nano.Lexer.MainTokWF
 namespace DsSpec
 open ParSpec NanoMain
@@ -490,7 +491,7 @@ theorem identTok_flat (m r : List UInt64) :
   | nil => simp [identTok]
   | cons c m ih => simp [identTok, ih]
 
-theorem okTag_le (k : UInt64) (h : okTag k.toNat = true) : k.toNat ≤ 47 := by
+theorem okTag_le (k : UInt64) (h : okTag k.toNat = true) : k.toNat ≤ 47 ∨ k.toNat = 60 := by
   unfold okTag at h; simp at h; omega
 
 theorem split_sc (n : List UInt8) (r : List UInt64) :
@@ -502,15 +503,17 @@ theorem split_sc (n : List UInt8) (r : List UInt64) :
   simp only [List.append_assoc, splitTok, show ¬ ((14 : UInt64) = 5) by decide,
     ite_false, ite_true, identTok_flat, Option.map_some, List.cons_append, List.nil_append]
 
-/-- token words with the condition tokens (60-66) between whole tokens: the frame's output, `cmpDs`'s input -/
-inductive TokC : List UInt64 → Prop
-  | nil : TokC []
-  | kw {r : List UInt64} (k : UInt64) : k ≠ 5 → k ≠ 14 → dsTag k.toNat = true → TokC r → TokC (k :: r)
-  | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokC r → TokC (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokC r → TokC (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
-  | cm {r : List UInt64} (k : UInt64) : 60 ≤ k → k ≤ 66 → TokC r → TokC (k :: r)
+/-- token words with the condition tokens (60-66) between whole tokens (`TokD`, `cmpDs`' input) and, if `p`, the propositional spellings (77-83; `TokC`, `ValSpec.vals`' input) -/
+inductive TokCM (p : Bool) : List UInt64 → Prop
+  | nil : TokCM p []
+  | kw {r : List UInt64} (k : UInt64) : k ≠ 5 → k ≠ 14 → dsTag k.toNat = true → TokCM p r → TokCM p (k :: r)
+  | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokCM p r → TokCM p (5 :: bs ++ r)
+  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokCM p r → TokCM p (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | cm {r : List UInt64} (k : UInt64) : 60 ≤ k → (k ≤ 66 ∨ p = true ∧ 77 ≤ k ∧ k ≤ 83) → TokCM p r → TokCM p (k :: r)
+abbrev TokC := TokCM true
+abbrev TokD := TokCM false
 
-/-- token words with pipeline tokens (52, 53), condition tokens (60-66) if `b`, the `fun` tokens (71-73) and, if `o`, the operator tokens (54, 55) between
+/-- token words with pipeline tokens (52, 53), condition tokens (60-66, 77-83), the `fun` tokens (71-73) and, if `o`, the operator tokens (54, 55) between
 whole tokens: the output of the scope frame (`TokLO`), of the operator pass (`TokLF`) and of the definition-form stage (`TokLP`) -/
 inductive TokLQ (b o : Bool) : List UInt64 → Prop
   | nil : TokLQ b o []
@@ -519,7 +522,7 @@ inductive TokLQ (b o : Bool) : List UInt64 → Prop
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokLQ b o r → TokLQ b o (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLQ b o r → TokLQ b o (t :: r)
   | op {r : List UInt64} (t : UInt64) : o = true → (t = 54 ∨ t = 55) → TokLQ b o r → TokLQ b o (t :: r)
-  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLQ b o r → TokLQ b o (t :: r)
+  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → NanoMain.CmU t → TokLQ b o r → TokLQ b o (t :: r)
   | fn {r : List UInt64} (t : UInt64) : b = true → 71 ≤ t → t ≤ 73 → TokLQ b o r → TokLQ b o (t :: r)
 abbrev TokLP := TokLQ false false
 abbrev TokLF := TokLQ true false
@@ -659,7 +662,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
 
 /-- one step on a one-word token of the lexer -/
 theorem props_one {k : UInt64} {d m d' m' : Nat} {w : List UInt64} (h : PropSpec.one [k] d m = some (w, d', m')) :
-    w = [PropSpec.old k] ∧ k ≠ 84 := by
+    w = [k] ∧ k ≠ 84 := by
   simp only [PropSpec.one] at h
   by_cases h6 : k = 6
   · subst h6; cases h; exact ⟨by decide, by decide⟩
@@ -672,11 +675,11 @@ theorem props_one {k : UInt64} {d m d' m' : Nat} {w : List UInt64} (h : PropSpec
   simp only [h6, h7, h1, h32, ite_false] at h
   split at h
   · cases h
-  · rename_i hn; cases h; exact ⟨rfl, fun e => hn (.inl e)⟩
+  · rename_i hn; split at h <;> cases h <;> exact ⟨rfl, fun e => hn (.inl e)⟩
 
 theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, PropSpec.go f ts d m = some o → NanoMain.TokLM o := by
-  -- a one-word token `k` whose place a token `old k` takes
-  have key : ∀ (k : UInt64) (r : List UInt64), k ≠ 5 → k ≠ 14 → (∀ o, NanoMain.TokLM o → k ≠ 84 → NanoMain.TokLM (PropSpec.old k :: o)) →
+  -- a one-word token `k` 
+  have key : ∀ (k : UInt64) (r : List UInt64), k ≠ 5 → k ≠ 14 → (∀ o, NanoMain.TokLM o → k ≠ 84 → NanoMain.TokLM (k :: o)) →
       (∀ f d m o, PropSpec.go f r d m = some o → NanoMain.TokLM o) → ∀ f d m o, PropSpec.go f (k :: r) d m = some o → NanoMain.TokLM o := by
     intro k r h5 h14 hk ih f d m o h
     cases f with
@@ -687,13 +690,12 @@ theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, Pr
       obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨rfl, h84⟩ := props_one h1
       exact hk o' (ih _ _ _ _ h2) h84
-  have small : ∀ k : UInt64, k.toNat < 77 → PropSpec.old k = k := fun k h => PropSpec.old_id (.inl (UInt64.lt_iff_toNat_lt.2 h))
   intro ts ht
   induction ht with
   | nil => intro f d m o h; cases f <;> simp [PropSpec.go] at h; subst h; exact .nil
   | @kw r k h5 h14 hok _ ih =>
     refine key k r h5 h14 (fun o ho _ => ?_) ih
-    rw [PropSpec.old_id (by have := dsTag_le hok; rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt]; simp; omega)]; exact .kw k h5 h14 hok ho
+    exact .kw k h5 h14 hok ho
   | @num r bs h8 hb _ ih =>
     intro f d m o h
     cases f with
@@ -760,38 +762,31 @@ theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, Pr
           obtain ⟨rfl, -⟩ := props_one h1
           obtain ⟨o'', rfl, ho⟩ := id2 _ _ _ _ (by simpa using h2)
           first
-          | (have := NanoMain.TokLB.sc (p := false) false n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa [PropSpec.old] using this; done)
-          | (have := NanoMain.TokLB.sc (p := false) true n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa [PropSpec.old] using this; done)
+          | (have := NanoMain.TokLB.sc (p := false) false n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa using this; done)
+          | (have := NanoMain.TokLB.sc (p := false) true n ho; unfold LexSpec.scopeTok at this; rw [ite_eq_right hn] at this; simpa using this; done)
   | @pp r k hk _ ih =>
     refine key k r (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (fun o ho _ => ?_) ih
-    rw [small k (by rcases hk with rfl | rfl <;> decide)]; exact .pp k hk ho
+    exact .pp k hk ho
   | @op r k hk _ ih =>
     refine key k r (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (fun o ho _ => ?_) ih
-    rw [small k (by rcases hk with rfl | rfl <;> decide)]; exact .op k hk ho
+    exact .op k hk ho
   | @cm r k l u _ ih =>
-    have l' := UInt64.le_iff_toNat_le.1 l; have u' := UInt64.le_iff_toNat_le.1 u
-    simp only [UInt64.reduceToNat] at l' u'
+    have l' := UInt64.le_iff_toNat_le.1 l
+    simp only [UInt64.reduceToNat] at l'
     refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho _ => ?_) ih
-    rw [small k (by omega)]; exact .cm k l u ho
+    exact .cm k l u ho
   | @fn r k l u _ ih =>
     have l' := UInt64.le_iff_toNat_le.1 l; have u' := UInt64.le_iff_toNat_le.1 u
     simp only [UInt64.reduceToNat] at l' u'
     refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho _ => ?_) ih
-    rw [small k (by omega)]; exact .fn k l u ho
+    exact .fn k l u ho
   | @pr r k _ l u _ ih =>
     have l' := UInt64.le_iff_toNat_le.1 l
     simp only [UInt64.reduceToNat] at l'
     refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho h84 => ?_) ih
     have h84' : k.toNat < 84 := by
       have a := UInt64.le_iff_toNat_le.1 (by assumption : k ≤ 84); have b : k.toNat ≠ 84 := fun e => h84 (UInt64.toNat_inj.1 e); simp at a; omega
-    unfold PropSpec.old
-    by_cases h83 : k = 83
-    · rw [ite_eq_left h83]; exact .kw 23 (by decide) (by decide) (by decide) ho
-    · have a : k.toNat ≠ 83 := fun e => h83 (UInt64.toNat_inj.1 e)
-      have hs : (k - 16).toNat = k.toNat - 16 := by
-        rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; rfl
-      rw [ite_eq_right h83, ite_eq_left (by rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; simp; omega)]
-      exact .cm _ (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega) (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega) ho
+    exact .cm k (UInt64.le_iff_toNat_le.2 (by simp; omega)) (.inr ⟨l, UInt64.le_iff_toNat_le.2 (by simp; omega)⟩) ho
 
 /-- the output has none of the propositional tokens -/
 theorem props_tokWF {ts o : List UInt64} (ht : NanoMain.TokLX ts) (h : PropSpec.props ts = some o) : NanoMain.TokLM o :=
@@ -963,18 +958,29 @@ theorem bars_tok : ∀ (f : Nat) (ts : List UInt64), TokLO ts →
       · exact ⟨h, fun _ h => h⟩
     · exact ⟨h, fun _ h => h⟩
 
+theorem bool_tok (k : UInt64) (r : List UInt64) (h : TokLO r) : TokLO (DotSpec.bool k ++ r) := by
+  unfold DotSpec.bool; split
+  · exact TokLQ.id [35] (by decide) (by decide) h
+  split
+  · exact TokLQ.id [35, 46, 35, 116] (by decide) (by decide) h
+  · exact TokLQ.id [35, 46, 35, 102] (by decide) (by decide) h
+theorem BOOL_tok (r : List UInt64) (h : TokLO r) : TokLO (DotSpec.BOOL ++ r) :=
+  .kw 107 (by decide) (by decide) (by decide) (.id [35] (by decide) (by decide) (.kw 106 (by decide) (by decide) (by decide)
+    (.id [35, 102] (by decide) (by decide) (.id [35, 116] (by decide) (by decide) h))))
+
 theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64), TokLO ts → DotSpec.go f ts c w = some o →
     if c then TailO o else TokLO o
   | 0, _, _, _, _, _, h => by simp [DotSpec.go] at h
   | f + 1, ts, c, w, o, ht, h => by
-    simp only [DotSpec.go] at h
-    split at h
-    · split at h
+    unfold DotSpec.go at h
+    by_cases hne : ts = []
+    · rw [ite_eq_left hne] at h
+      rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨hcw, h⟩
       · cases h
-      · rename_i hcw; cases h; cases c
+      · cases h; cases c
         · exact .nil
         · simp at hcw
-    rename_i hne
+    rw [ite_eq_right hne] at h
     obtain ⟨⟨a, r⟩, hs, h'⟩ := Option.bind_eq_some_iff.1 h
     clear h; dsimp only at h'; have h := h'; clear h'
     have dl : ∀ l : List UInt64, (14 :: (l ++ [0])).dropLast = 14 :: l := fun l => by rw [← List.cons_append]; exact List.dropLast_concat
@@ -1061,6 +1067,11 @@ theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       have T := dgo_tok f _ _ _ _ hr h1
       rw [ite_eq_right (by decide)] at T
+      exact bool_tok _ _ T
+    split at h
+    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      have T := dgo_tok f _ _ _ _ hr h1
+      rw [ite_eq_right (by decide)] at T
       refine k6 _ ?_
       split
       · exact kw 104 (by decide) (by decide) (by decide) _ T
@@ -1087,8 +1098,12 @@ theorem dgo_tok : ∀ (f : Nat) (ts : List UInt64) (c w : Bool) (o : List UInt64
 theorem dots_tokWF {ts o : List UInt64} (ht : TokLO ts) (h : DotSpec.dots ts = some o) : TokLO o := by
   unfold DotSpec.dots at h
   obtain ⟨o', h1, h2⟩ := Option.bind_eq_some_iff.1 h
-  split at h2
-  · cases h2; exact dgo_tok _ _ _ _ _ ht h1
+  have T := dgo_tok _ _ _ _ _ ht h1
+  rw [ite_eq_right (by decide)] at T
+  rcases NanoMain.if_some h2 with ⟨-, h2⟩ | ⟨-, h2⟩
+  · cases h2; split
+    · exact BOOL_tok _ T
+    · exact T
   · cases h2
 
 def CellF (cs : List Nat) : Prop := ∀ c ∈ cs, 3 < c → FragO [UInt64.ofNat (c - 3)]
@@ -1799,8 +1814,8 @@ theorem fragC_nil : FragC [] := fun _ h => h
 theorem fragC_app {a b : List UInt64} (ha : FragC a) (hb : FragC b) : FragC (a ++ b) := fun r h => by
   simpa using ha _ (hb r h)
 theorem fragC_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : dsTag k.toNat = true) : FragC [k] :=
-  fun _ h => TokC.kw k h5 h14 hok h
-theorem fragC_cm (k : UInt64) (l : 60 ≤ k) (u : k ≤ 66) : FragC [k] := fun _ h => TokC.cm k l u h
+  fun _ h => TokCM.kw k h5 h14 hok h
+theorem fragC_cm (k : UInt64) (l : 60 ≤ k) (u : NanoMain.CmU k) : FragC [k] := fun _ h => TokCM.cm k l (u.imp id fun u => ⟨rfl, u⟩) h
 theorem fragC6 : FragC [6] := fragC_kw 6 (by decide) (by decide) (by decide)
 theorem fragC7 : FragC [7] := fragC_kw 7 (by decide) (by decide) (by decide)
 theorem fragC_rep : ∀ (n : Nat), FragC (List.replicate n 7)
@@ -1817,12 +1832,12 @@ theorem splitP {ts : List UInt64} (ht : TokLP ts) (hne : ts ≠ []) :
   | @num r bs h8 hb h0 =>
     have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
     have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
-    refine ⟨5 :: bs, r, ?_, by simp, h0, .inl (fun r' hr => by simpa using TokC.num bs h8 hb hr)⟩
+    refine ⟨5 :: bs, r, ?_, by simp, h0, .inl (fun r' hr => by simpa using TokCM.num bs h8 hb hr)⟩
     simp only [List.cons_append, splitTok, ite_true, List.length_append, h8]
     rw [ite_eq_left (by omega)]; simp only [e1, e2]
   | @id r nm hn hnb h0 =>
     refine ⟨14 :: nm.flatMap (fun c => [1, c]) ++ [0], r, ?_, by simp, h0,
-      .inl (fun r' hr => by simpa using TokC.id nm hn hnb hr)⟩
+      .inl (fun r' hr => by simpa using TokCM.id nm hn hnb hr)⟩
     simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some]
   | @pp r k hk h0 =>
@@ -2095,8 +2110,8 @@ theorem emF : ∀ (w : List UInt64), emOk w = true → Frag w
       simpa using this
 
 /-- the first token of a `TokC` buffer: a whole token or a condition token; the rest is `TokC` -/
-theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : splitTok ts = some (a, r)) :
-    TokC r ∧ (Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) := by
+theorem split_fragC {p : Bool} {ts : List UInt64} (ht : TokCM p ts) {a r : List UInt64} (h : splitTok ts = some (a, r)) :
+    TokCM p r ∧ (Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ (k ≤ 66 ∨ p = true ∧ 77 ≤ k ∧ k ≤ 83)) := by
   cases ht with
   | nil => simp [splitTok] at h
   | @kw r0 k h5 h14 hok h0 =>
@@ -2129,7 +2144,13 @@ theorem split_fragC {ts : List UInt64} (ht : TokC ts) {a r : List UInt64} (h : s
 theorem fa_new {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : ¬ isNew a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
   · exact h
-  · exact absurd (by simp [isNew, l, u]) hn
+  · by_cases e : k = 60
+    · subst e; exact emF [60] (by decide)
+    · have l2 : 61 ≤ k := by
+        rw [UInt64.le_iff_toNat_le] at l ⊢
+        have : k.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+        simp only [UInt64.reduceToNat] at l ⊢; omega
+      exact absurd (by simp [isNew, l2, u]) hn
 
 theorem fa_opnd {a : List UInt64} (h : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66) (hn : isOpnd a = true) : Frag a := by
   rcases h with h | ⟨k, rfl, l, u⟩
@@ -2212,7 +2233,7 @@ macro_rules
       | exact chainEnd_frag hc
       | (apply frag_app <;> frag_tac)
       | (split <;> frag_tac)
-      | (unfold cmpCore; split <;> frag_tac))
+      | (unfold cmpCore; repeat' split; all_goals frag_tac))
 
 set_option hygiene false in
 /-- one branch of `cgo_frag` -/
@@ -2231,7 +2252,7 @@ macro "cgo_fleaf" : tactic => `(tactic| (
          have IHo := IH _ _ _ hr h1; (try dsimp only); frag_tac)))
 
 /-- the rewrite's output is whole tokens -/
-theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List UInt64), TokC ts →
+theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List UInt64), TokD ts →
     cgo f ts cs = some out → Frag out
   | 0, _, _, _, _, h => by simp [cgo] at h
   | f + 1, [], cs, out, _, h => by
@@ -2243,7 +2264,8 @@ theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List 
     simp only [cgo] at h
     obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨hr, fa0⟩ := split_fragC hts hs
-    have IH := fun ts' cs' out' (ht' : TokC ts') (h' : cgo f ts' cs' = some out') => cgo_frag f ts' cs' out' ht' h'
+    replace fa0 : Frag a ∨ ∃ k, a = [k] ∧ 60 ≤ k ∧ k ≤ 66 := fa0.imp id fun ⟨k, h1, h2, h3⟩ => ⟨k, h1, h2, h3.resolve_right (by simp)⟩
+    have IH := fun ts' cs' out' (ht' : TokD ts') (h' : cgo f ts' cs' = some out') => cgo_frag f ts' cs' out' ht' h'
     simp only at h
     by_cases c0 : c = 0
     · rw [ite_eq_left c0] at h; cgo_fleaf
@@ -2251,9 +2273,6 @@ theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List 
     by_cases c12 : c = 1 ∨ c = 2
     · rw [ite_eq_left c12] at h; cgo_fleaf
     rw [ite_eq_right c12] at h
-    by_cases c3 : c = 3
-    · rw [ite_eq_left c3] at h; cgo_fleaf
-    rw [ite_eq_right c3] at h
     by_cases c45 : c = 4 ∨ c = 5
     · rw [ite_eq_left c45] at h; cgo_fleaf
     rw [ite_eq_right c45] at h
@@ -2262,10 +2281,13 @@ theorem cgo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (out : List 
     rw [ite_eq_right c69] at h
     by_cases c1011 : c = 10 ∨ c = 11
     · rw [ite_eq_left c1011] at h; cgo_fleaf
-    rw [ite_eq_right c1011] at h; cases h
+    rw [ite_eq_right c1011] at h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · cgo_fleaf
+    · cases h
 
-/-- a `TokC` text with nothing to rewrite has no condition token: it is a token buffer -/
-theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = true → ∃ toks, TokT ts toks
+/-- a `TokD` text with nothing to rewrite has no condition token: it is a token buffer -/
+theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokD ts → noRw f ts = true → ∃ toks, TokT ts toks
   | 0, _, _, h => by simp [noRw] at h
   | f + 1, ts, ht, h => by
     cases ht with
@@ -2291,16 +2313,152 @@ theorem noRw_tokL : ∀ (f : Nat) (ts : List UInt64), TokC ts → noRw f ts = tr
       obtain ⟨toks, h'⟩ := noRw_tokL f r h0 this
       exact ⟨_, by simpa using TokT.id nm hne hnb h'⟩
     | @cm r k l u h0 =>
+      replace u := u.resolve_right (by simp)
       have l' := UInt64.le_iff_toNat_le.1 l
       simp only [UInt64.reduceToNat] at l'
       have n5 : k ≠ 5 := by intro e; subst e; simp at l'
       have n14 : k ≠ 14 := by intro e; subst e; simp at l'
       have n32 : ¬ ([k] = [32]) := by intro e; simp at e; subst e; simp at l'
-      simp only [noRw, splitTok, n5, n14, ite_false, n32, isNew, l, u] at h
-      simp at h
+      simp only [noRw, splitTok, n5, n14, ite_false, n32, Bool.and_eq_true, Bool.not_eq_true'] at h
+      by_cases e : k = 60
+      · obtain ⟨toks, h'⟩ := noRw_tokL f r h0 h.2
+        exact ⟨_, .kw k n5 n14 (by rw [e]; decide) h'⟩
+      · have l2 : 61 ≤ k := by
+          rw [UInt64.le_iff_toNat_le] at l ⊢
+          have : k.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+          simp only [UInt64.reduceToNat] at l ⊢; omega
+        exact absurd h.1 (by simp [isNew, l2, u])
+
+/-! ### the comparisons that are values (`ValSpec.vals`): the propositional spellings are gone -/
+
+def FragD (a : List UInt64) : Prop := ∀ r, TokD r → TokD (a ++ r)
+theorem fragD_kw (k : UInt64) (h5 : k ≠ 5) (h14 : k ≠ 14) (hok : dsTag k.toNat = true) : FragD [k] := fun _ h => TokCM.kw k h5 h14 hok h
+theorem fragD_app {a b : List UInt64} (ha : FragD a) (hb : FragD b) : FragD (a ++ b) := fun r h => by
+  rw [List.append_assoc]; exact ha _ (hb _ h)
+theorem fragD_nil : FragD [] := fun _ h => h
+theorem fragD_T : FragD ValSpec.T := fun _ h => TokCM.id [35, 46, 35, 116] (by decide) (by decide) h
+theorem fragD_F : FragD ValSpec.F := fun _ h => TokCM.id [35, 46, 35, 102] (by decide) (by decide) h
+theorem fragD_BOOL : FragD DotSpec.BOOL := fun _ h =>
+  .kw 107 (by decide) (by decide) (by decide) (.id [35] (by decide) (by decide) (.kw 106 (by decide) (by decide) (by decide)
+    (.id [35, 102] (by decide) (by decide) (.id [35, 116] (by decide) (by decide) h))))
+
+/-- a token, with the `Bool` operator in the place of a propositional one -/
+theorem old_frag {ts a r : List UInt64} (ht : TokC ts) (h : splitTok ts = some (a, r)) :
+    TokC r ∧ FragD (if 77 ≤ a.headD 0 ∧ a.headD 0 ≤ 83 then [PropSpec.old (a.headD 0)] else a) := by
+  cases ht with
+  | nil => simp [splitTok] at h
+  | @kw r0 k h5 h14 hok h0 =>
+    simp only [splitTok, h5, h14, ite_false, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    refine ⟨h0, ?_⟩
+    rw [ite_eq_right (by
+      rintro ⟨x, y⟩; rw [UInt64.le_iff_toNat_le] at x y; have := dsTag_le hok; simp at x y; omega)]
+    exact fragD_kw k h5 h14 hok
+  | @num r0 bs h8 hb h0 =>
+    simp only [List.cons_append, splitTok, ite_true, List.length_append, h8] at h
+    rw [ite_eq_left (by omega)] at h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have e1 : (bs ++ r0).take 8 = bs := List.take_left' h8
+    have e2 : (bs ++ r0).drop 8 = r0 := List.drop_left' h8
+    rw [e1, e2]
+    exact ⟨h0, fun r hr => by simpa using TokCM.num bs h8 hb hr⟩
+  | @id r0 nm hne hnb h0 =>
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+      Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨h0, fun r hr => by simpa using TokCM.id nm hne hnb hr⟩
+  | @cm r0 k l u h0 =>
+    have l' := UInt64.le_iff_toNat_le.1 l
+    simp only [UInt64.reduceToNat] at l'
+    have n5 : k ≠ 5 := by intro e; subst e; simp at l'
+    have n14 : k ≠ 14 := by intro e; subst e; simp at l'
+    simp only [splitTok, n5, n14, ite_false, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    refine ⟨h0, ?_⟩
+    show FragD (if 77 ≤ k ∧ k ≤ 83 then [PropSpec.old k] else [k])
+    by_cases hu : 77 ≤ k ∧ k ≤ 83
+    · rw [ite_eq_left hu]; unfold PropSpec.old
+      have a := UInt64.le_iff_toNat_le.1 hu.1; have b := UInt64.le_iff_toNat_le.1 hu.2
+      simp only [UInt64.reduceToNat] at a b
+      by_cases h83 : k = 83
+      · rw [ite_eq_left h83]; exact fragD_kw 23 (by decide) (by decide) (by decide)
+      · have c : k.toNat ≠ 83 := fun e => h83 (UInt64.toNat_inj.1 e)
+        have hs : (k - 16).toNat = k.toNat - 16 := by
+          rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; rfl
+        rw [ite_eq_right h83, ite_eq_left (by rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le]; simp; omega)]
+        exact fun _ h => TokCM.cm _ (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega) (.inl (by rw [UInt64.le_iff_toNat_le, hs]; simp; omega)) h
+    · rw [ite_eq_right hu]
+      rcases u with u | ⟨-, u⟩
+      · exact fun _ h => TokCM.cm k l (.inl u) h
+      · exact absurd u hu
+
+theorem vgo_tok : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (st : Nat) (o : List UInt64), TokC ts → ValSpec.go f ts cs st = some o → TokD o
+  | 0, _, _, _, _, _, h => by simp [ValSpec.go] at h
+  | f + 1, ts, cs, st, o, ht, h => by
+    have kw := fun (t : UInt64) a b c => fragD_kw t a b c
+    have k6 := kw 6 (by decide) (by decide) (by decide)
+    have k7 := kw 7 (by decide) (by decide) (by decide)
+    have k32 := kw 32 (by decide) (by decide) (by decide)
+    have k33 := kw 33 (by decide) (by decide) (by decide)
+    have k34 := kw 34 (by decide) (by decide) (by decide)
+    have k115 := kw 115 (by decide) (by decide) (by decide)
+    have st1 : ∀ {g : List UInt64} {ts' cs' st'}, TokC ts' → FragD g → (ValSpec.go f ts' cs' st').map (g ++ ·) = some o → TokD o := by
+      intro g ts' cs' st' ht' hg h'
+      obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h'
+      exact hg _ (vgo_tok f _ _ _ _ ht' h1)
+    unfold ValSpec.go at h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h
+      · refine st1 ht ?_ h; split
+        · exact k32
+        · exact fragD_app k115 k32
+    dsimp only at h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · refine st1 ht ?_ h; split
+      · exact fragD_app (fragD_app (fragD_app k33 fragD_T) k34) fragD_F
+      split
+      · exact fragD_app k34 fragD_F
+      · exact fragD_nil
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · cases h; exact .nil
+      · cases h
+    obtain ⟨⟨a, r⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨hr, hf⟩ := old_frag ht hs
+    dsimp only at h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · exact st1 hr k6 h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · exact st1 hr k7 h
+      · cases h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · exact st1 hr k32 h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+      · exact st1 hr k33 h
+      · cases h
+    rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+    · refine st1 hr ?_ h; split
+      · exact fragD_app (fragD_app k33 fragD_T) k34
+      · exact k33
+    · exact st1 hr hf h
+
+/-- **after the value stage no propositional spelling is left** -/
+theorem vals_tokWF {ts o : List UInt64} (ht : TokC ts) (h : ValSpec.vals ts = some o) : TokD o := by
+  unfold ValSpec.vals at h
+  obtain ⟨o', h1, h2⟩ := Option.bind_eq_some_iff.1 h
+  have T := vgo_tok _ _ _ _ _ ht h1
+  rcases NanoMain.if_some h2 with ⟨-, h2⟩ | ⟨-, h2⟩
+  · cases h2; split
+    · exact fragD_BOOL _ T
+    · exact T
+  · cases h2
 
 /-- the condition stage's output is a token buffer -/
-theorem cmpDs_tok {u v : List UInt64} (hu : TokC u) (h : cmpDs u = some v) : TokTW v := by
+theorem cmpDs_tok {u v : List UInt64} (hu : TokD u) (h : cmpDs u = some v) : TokTW v := by
   unfold cmpDs at h
   split at h
   · split at h
@@ -2473,10 +2631,10 @@ theorem dots_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
   | @kw r toks k h5 h14 hok hr ih =>
     intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have hk := okTag_le k hok
-    have n : k ≠ 100 ∧ k ≠ 101 ∧ k ≠ 102 ∧ k ≠ 103 ∧ k ≠ 107 ∧ k ≠ 55 ∧ k ≠ 108 := by
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (intro e; subst e; simp at hk)
+    have n : k ≠ 100 ∧ k ≠ 101 ∧ k ≠ 102 ∧ k ≠ 103 ∧ k ≠ 107 ∧ k ≠ 55 ∧ k ≠ 108 ∧ ¬ 111 ≤ k := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (intro e; first | (subst e; simp at hk; done) | (have := UInt64.le_iff_toNat_le.1 e; simp at this; omega))
     simp only [DotSpec.go, splitTok, h5, h14, ite_false, Option.bind_some]
-    rw [ih f (by simp at hf; omega)]; simp [h14, n.1, n.2.1, n.2.2.1, n.2.2.2.1, n.2.2.2.2.1, n.2.2.2.2.2.1, n.2.2.2.2.2.2, hd hr]
+    rw [ih f (by simp at hf; omega)]; simp [h14, n.1, n.2.1, n.2.2.1, n.2.2.2.1, n.2.2.2.2.1, n.2.2.2.2.2.1, n.2.2.2.2.2.2.1, n.2.2.2.2.2.2.2, hd hr]
   | @num r toks bs h8 _ hr ih =>
     intro f hf; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     simp only [List.cons_append, DotSpec.go, splitTok, ite_true, List.length_append, h8]
@@ -2516,20 +2674,46 @@ theorem noPipe_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       identTok_flat, Option.map_some]
     rw [ih f (by simp at hf; omega)]; simp
 
+/-- a token buffer has no `true`, `false`, `Bool` -/
+theorem noBool_tokL {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) : ∀ f, DotSpec.hasBool f ts = false := by
+  induction ht with
+  | nil => intro f; cases f <;> simp [DotSpec.hasBool, splitTok]
+  | @kw r toks k h5 h14 hok _ ih =>
+    intro f; cases f with
+    | zero => rfl
+    | succ f =>
+      have hk := okTag_le k hok
+      have : ¬ 111 ≤ k := fun e => by have := UInt64.le_iff_toNat_le.1 e; simp at this; omega
+      simp only [DotSpec.hasBool, splitTok, h5, h14, ite_false, ih f]; simp [this]
+  | @num r toks bs h8 _ _ ih =>
+    intro f; cases f with
+    | zero => rfl
+    | succ f =>
+      simp only [List.cons_append, DotSpec.hasBool, splitTok, ite_true, List.length_append, h8]
+      rw [ite_eq_left (by omega)]
+      have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
+      simp only [e2, ih f]; simp
+  | @id r toks nm hne _ ih =>
+    intro f; cases f with
+    | zero => rfl
+    | succ f =>
+      simp only [List.cons_append, DotSpec.hasBool, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
+        Option.map_some, ih f]; simp
+
 /-- a token buffer without operator forms, without the names `match`, `with`, without `let x := []`, with no def to rewrite and no bad
 pattern (`FunSpec.chk` 1), with only plain conditions, with no step
 clause first and without `_` desugars to itself (it has no pipeline tokens: `noPipe_tokL`) -/
 theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
-    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
+    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) : dsN ts = some ts := by
   have h0 : dsM ts = some ts := by
     unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
-    unfold DotSpec.dots; rw [dots_id ht _ (by omega), Option.bind_some, ite_eq_left hl, Option.bind_some]
+    unfold DotSpec.dots; rw [dots_id ht _ (by omega), Option.bind_some, noBool_tokL ht]; simp only [Bool.false_eq_true, ite_false]; rw [ite_eq_left hl, Option.bind_some]
     unfold OpSpec.ops; rw [ite_eq_left ho, Option.bind_some]
     unfold FunSpec.fnDs; rw [ite_eq_right (by rw [hf]; decide), ite_eq_left hf, Option.bind_some]
     unfold ctrDs; rw [ite_eq_left hm, Option.bind_some]
-    unfold dsQ PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some]
+    unfold dsQ PipeSpec.pipe; rw [noPipe_tokL ht _ (by omega), ite_eq_left rfl, Option.bind_some, ValSpec.vals_id hv hl, Option.bind_some]
     unfold cmpDs; rw [ite_eq_left hl, ite_eq_left hc, Option.bind_some]
     unfold ds0; rw [hn, ite_eq_right (by simp), ite_eq_left hl, ite_eq_left hm]
   have h1 : dsF ts = some ts := by
@@ -2555,7 +2739,7 @@ theorem props_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
       · subst h1; exact ⟨_, rfl⟩
       by_cases h32 : k = 32
       · subst h32; exact ⟨d, by simp [PropSpec.one]⟩
-      · exact ⟨_, PropSpec.one_id (k := k) rfl d 0 (by omega) (by rw [UInt64.lt_iff_toNat_lt]; simp; omega) h6 h7 h1 h32⟩
+      · exact ⟨_, by rw [PropSpec.one_id (A := [k]) (k := k) rfl d 0 (by omega) (by rw [UInt64.lt_iff_toNat_lt]; simp; omega) h6 h7 h1 h32 (.inr (.inr rfl)), ite_self]⟩
     obtain ⟨d', h1⟩ := this
     simp only [PropSpec.go, splitTok, h5, h14, ite_false, Option.bind_some, h1]
     rw [ih f (by simp at hf; omega) d']; rfl
@@ -2566,14 +2750,14 @@ theorem props_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) :
     simp only [List.cons_append, PropSpec.go, splitTok, ite_true, List.length_append, h8]
     rw [ite_eq_left (by omega), e1, e2, Option.bind_some]
     simp only
-    rw [PropSpec.one_id (k := 5) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide), Option.bind_some]
+    rw [PropSpec.one_id (k := 5) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide) (.inl rfl), Option.bind_some, ite_self]
     simp only
     rw [ih f (by simp [h8] at hf; omega) d]; simp
   | @id r toks nm hne _ ih =>
     intro f hf d; obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     simp only [List.cons_append, PropSpec.go, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
       Option.map_some, Option.bind_some]
-    rw [PropSpec.one_id (k := 14) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide), Option.bind_some]
+    rw [PropSpec.one_id (k := 14) rfl d 0 (by omega) (by decide) (by decide) (by decide) (by decide) (by decide) (.inr (.inl rfl)), Option.bind_some, ite_self]
     simp only
     rw [ih f (by simp at hf; omega) d]; simp
 

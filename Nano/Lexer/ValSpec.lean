@@ -83,4 +83,25 @@ def vals (ts : List UInt64) : Option (List UInt64) :=
     let o' := if ts.length < o.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 35) then DotSpec.BOOL ++ o else o
     if o'.length < 2 ^ 24 then some o' else none
 
+/-- after the `then` of an `if`: no comparison may follow in the parenthesis that holds the `if` -/
+def ban : List Nat → List Nat
+  | 8 :: l => 7 :: l
+  | l => l
+
+/-- a sufficient test, linear, that the stage changes nothing: comparisons occur only in the conditions of `if` (`noVal_go`).  `S` as `cs` in `go` -/
+def noVal : Nat → List UInt64 → List Nat → Nat → Bool
+  | 0, _, _, _ => false
+  | f + 1, ts, S, st => match splitTok ts with
+    | none => ts.isEmpty && S == [0]
+    | some (a, r) =>
+      let k := a.headD 0
+      let c := S.headD 0
+      if k = 6 then noVal f r ((if st = 2 then 8 else 7) :: S) (if st = 2 then 2 else 1)
+      else if k = 7 then (c == 7 || c == 8) && noVal f r S.tail 0
+      else if k = 32 then noVal f r (1 :: S) 2
+      else if k = 33 then c == 1 && (ban S.tail).headD 0 != 1 && noVal f r (ban S.tail) 1
+      else if lvl k ≠ 0 then decide (k < 77) && (c == 1 || c == 8) && noVal f r S (if 2 ≤ lvl k then 2 else 0)
+      else if k = 9 ∨ k = 19 ∨ k = 34 ∨ k = 13 ∨ k = 15 ∨ k = 102 then c != 1 && c != 8 && noVal f r S 1
+      else decide (k < 77 ∨ 83 < k) && noVal f r S 0
+
 end ValSpec

@@ -135,6 +135,16 @@ Testing/nano/v2self/ref_check.py | delete | needs Legacy/, which is gone: cannot
 Testing/nano/v2self/run/fuzz/run_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/rvtrace.py | tool | debugging aid
 Testing/nano/v2self/selfcompile.sh | delete | needs Legacy/, which is gone: cannot run
+Testing/nattrial/NatProg.lean | tool | the first hand-made Nat program; used by sab_hand.sh and cmp_hand.py
+Testing/nattrial/check_proposal.sh | tool | checks RightOrStopsRV.lean.proposal without the Sail model; superseded by trialexport/join (passes on a2e0c40e)
+Testing/nattrial/cmp_hand.py | tool | the hand-made Nat program on 166 inputs; natfuzz.py covers more (passes on a2e0c40e)
+Testing/nattrial/cost.py | tool | benchmark: instructions and bytes per Nat / Int operation, no verdict
+Testing/nattrial/emit.lean | tool | prints what emitXs says on a text, no verdict
+Testing/nattrial/gen_capev.py | tool | made CapEv.lean from Nano/Expr/Correct.lean; the build of CapEv.lean is the check
+Testing/nattrial/oldcases.py | tool | the cases of trialexport/pgcases.py in another driver; pgcases.py is in the gate
+Testing/nattrial/one.sh | tool | by hand: what the tool says about one program
+Testing/nattrial/sab_hand.sh | tool | the hand-made Nat program with one check removed; sab.sh in the gate does this for each operation (passes on a2e0c40e)
+Testing/nattrial/show.py | tool | by hand: one fuzz program and what the tool says
 Testing/riscv/gen/regen434/Dump.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
 Testing/riscv/gen/regen434/NDump.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
 Testing/riscv/gen/regen434/Show.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
@@ -150,6 +160,7 @@ Testing/scripts/deadcode.sh | tool | report on the sources, no verdict
 Testing/scripts/dups.py | tool | report on the sources, no verdict
 Testing/scripts/dups_bridge.py | tool | report on the sources, no verdict
 Testing/scripts/model_hash.sh | tool | report on the sources, no verdict
+Testing/scripts/newly_refused.py | tool | the list for a gate report: programs one compiler accepts and another refuses, no verdict
 Testing/scripts/nocomment.py | tool | report on the sources, no verdict
 Testing/scripts/regress_fuzz.py | tool | compares two compiler binaries, by hand, for a change that must keep the behaviour
 Testing/scripts/reindex_selfin.py | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
@@ -159,6 +170,11 @@ Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/setup/box.sh | delete | sets up a machine for Testing/asm/triple.py, which is gone
+Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
+Testing/trialexport/cases.py | tool | cases of the first prototype, read from two other branches; pgcases.py is in the gate
+Testing/trialexport/densefuzz.py | tool | long; needs feat_fuzz.py of the branch under test; run by hand after a change of the number rule
+Testing/trialexport/one.sh | tool | by hand: what the tool says about one program
+Testing/trialexport/run.sh | tool | driver of the first prototype
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
 Testing/nano/boolnative/facts.py | tool | design of Bool (BOOL_DESIGN.md): what Lean accepts; nothing is built yet

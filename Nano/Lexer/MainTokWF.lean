@@ -7,10 +7,10 @@ import Nano.Lexer.NlSpec
 namespace NanoMain
 open ParSpec
 
-/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 110
-(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`), which `TypSpec.tyDs` removes -/
-def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 110))
-theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ ((100 ≤ k) ∧ (k ≤ 110)) := by
+/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 115
+(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`, enums and `Bool`), which `TypSpec.tyDs` removes -/
+def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 115))
+theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 115)) := by
   unfold dsTag okTag at h; simp at h; omega
 
 /-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/
@@ -75,9 +75,12 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · cases h; exact ⟨x, by simp⟩
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
+/-- a condition token (60-66) or a propositional spelling (77-83) -/
+abbrev CmU (k : UInt64) : Prop := k ≤ 66 ∨ (77 ≤ k ∧ k ≤ 83)
+
 /-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`), operator tokens (54 `~~~`, 55 `.`), the
-condition tokens (60-66), the `fun` tokens (71-73) and, if `p`, the propositional tokens (77-84) between whole tokens: what `Lexes` produces (`TokLX`);
-`PropSpec.props` removes the propositional tokens (`DsSpec.props_tokWF`), `DsSpec.frame` the markers
+condition tokens (60-66 and the propositional spellings 77-83), the `fun` tokens (71-73) and, if `p`, the token 84 (`=~`) between whole tokens: what `Lexes` produces (`TokLX`);
+`PropSpec.props` refuses 84 (`DsSpec.props_tokWF`), `ValSpec.vals` removes 77 to 83 (`DsSpec.vals_tokWF`), `DsSpec.frame` the markers
 (`DsSpec.frame_tokWF`), `OpSpec.ops` the operator tokens (`DsSpec.ops_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLB (p : Bool) : List UInt64 → Prop
@@ -88,7 +91,7 @@ inductive TokLB (p : Bool) : List UInt64 → Prop
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLB p r → TokLB p (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLB p r → TokLB p (t :: r)
   | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLB p r → TokLB p (t :: r)
-  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLB p r → TokLB p (t :: r)
+  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → CmU t → TokLB p r → TokLB p (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLB p r → TokLB p (t :: r)
   | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 84 → TokLB p r → TokLB p (t :: r)
 /-- what the lexer gives -/
@@ -151,7 +154,7 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · exact .kw k a b c' ht
       · exact .pp k c' ht
       · exact .op k c' ht
-      · exact .cm k l u ht
+      · exact .cm k l (.inl u) ht
       · exact .fn k l u ht
       · exact .pr k rfl l u ht
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
@@ -200,8 +203,8 @@ theorem lexes_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts)
   | nil => exact .nil
   | cons hs _ ih => exact step_tok hs ih
 
-/-- the condition tokens, the `fun` tokens and the propositional tokens are not parser tokens -/
-theorem cm_ok (t : UInt64) (l : 60 ≤ t) : okTag t.toNat = false := by
+/-- the condition tokens but `>` (60), the `fun` tokens and the propositional tokens are not parser tokens -/
+theorem cm_ok (t : UInt64) (l : 61 ≤ t) : okTag t.toNat = false := by
   cases e : okTag t.toNat
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
@@ -273,23 +276,33 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
-  | @cm r t l u _ _ =>
+  | @cm r t l u _ ih =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    by_cases e : t = 60
+    · subst e
+      have hok : okTag 60 = true := by decide
+      simp only [List.map_cons, detokA, show (60 : UInt64).toNat = 60 from rfl, show ¬ (60 = 5) by decide, show ¬ (60 = 14) by decide, hok, ite_false, ite_true] at h
+      obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
+      exact ⟨_, .kw 60 (by decide) (by decide) (by decide) h'⟩
+    have l : 61 ≤ t := by
+      rw [UInt64.le_iff_toNat_le] at l ⊢
+      have : t.toNat ≠ 60 := fun h => e (UInt64.toNat_inj.1 h)
+      simp only [UInt64.reduceToNat] at l ⊢; omega
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h
   | @fn r t l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    have l : 60 ≤ t := UInt64.le_trans (by decide) l
+    have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h
   | @pr r t _ l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    have l : 60 ≤ t := UInt64.le_trans (by decide) l
+    have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     simp [detokA, a5, a14, cm_ok t l] at h

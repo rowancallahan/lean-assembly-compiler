@@ -309,9 +309,9 @@ theorem noNC_dropHead : ∀ x : X, noNC x = true → noNC x.dropHead = true
       exact noNC_inst rfl 0 _ (noNC_dropHead b h.2)
   | .bv _, h | .c _ _, h | .app _ _, h | .lam _ _, h | .pi _ _, h | .nat _, h => by simpa [X.dropHead] using h
 
-theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
+theorem iteC_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
     (hcmp : cmp = 1 ∨ cmp = 2) (ha : XOK sig Γ a (if n then .nt else .uw)) (hb : XOK sig Γ b (if n then .nt else .uw))
-    (ht : XOK sig Γ t r) (he : XOK sig Γ e r) : XOK sig Γ (iteX r n cmp a b t e) r := by
+    (ht : XOK sig Γ t r) (he : XOK sig Γ e r) : XOK sig Γ (iteC r n cmp a b t e) r := by
   obtain ⟨⟨ka, hka⟩, na, sa⟩ := ha
   obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := hb
   obtain ⟨⟨kt, hkt⟩, nt, st⟩ := ht
@@ -321,14 +321,23 @@ theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh}
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
     have e3 := hkt k (by omega); have e4 := hke k (by omega)
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, beqInstU, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
+      simp [iteC, beqInstU, xsh_apps, xshApp, spine_c, iteCond, decHead, flatSh_all, e1, e2, e3, e4, U]
   · have da := noNC_dropHead a na; have db := noNC_dropHead b nb
     cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, beqInstU, ExprSpec.apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
+      simp [iteC, beqInstU, ExprSpec.apps, noNC, outside, U, noNC_shTy, na, nb, nt, ne, da, db]
   · cases n <;> rcases hcmp with rfl | rfl <;>
-      simp [iteX, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_eapps,
+      simp [iteC, beqInstU, ExprSpec.apps, List.foldl, N, U, sc, decOf, sc_tr_shTy, sa, sb, sc_eapps,
         List.all_eq_true] <;>
       exact fun x hx => sc_bvarsE _ (Nat.le_refl _) x hx
+
+theorem ite_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X}
+    (hcmp : cmp = 1 ∨ cmp = 2 ∨ cmp = 4) (ha : XOK sig Γ a (if n then .nt else .uw)) (hb : XOK sig Γ b (if n then .nt else .uw))
+    (ht : XOK sig Γ t r) (he : XOK sig Γ e r) : XOK sig Γ (iteX r n cmp a b t e) r := by
+  unfold iteX
+  rcases hcmp with rfl | rfl | rfl
+  · exact iteC_ok sig (.inl rfl) ha hb ht he
+  · exact iteC_ok sig (.inr rfl) ha hb ht he
+  · exact iteC_ok sig (.inr rfl) hb ha ht he
 
 /-! ## `let`, pairs -/
 

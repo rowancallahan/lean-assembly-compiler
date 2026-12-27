@@ -1,0 +1,48 @@
+# TRIAL: the joining theorem on x86-64: a program's `nano.correct_loaded` with nano's x86-64 compiler theorem, on Kraken, which must be beside the repo
+# (../deps/kraken @ 120924f9; Testing/x86/README.md). As ../riscv. The libraries are those of Main/lakefile-x86.toml, without con-leche.
+name = "trialjoinx86"
+defaultTargets = ["X86Join", "ProofGen"]
+
+[[require]]
+name = "Kraken"
+path = "../../../../../deps/kraken"
+
+[[lean_lib]]
+name = "X86Spec"
+srcDir = "../../../x86"
+globs = ["Spec.X86.+"]
+
+[[lean_lib]]
+name = "NanoSrc"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../.."
+roots = ["Nano.Expr.Chk"]
+globs = ["Nano.+", "Spec.Alloc", "Spec.ArrCode", "Spec.Code", "Spec.Encode", "Spec.Implements1", "Spec.Loader", "Spec.Machines", "Spec.Riscv", "Spec.RiscvMachine", "Spec.Top", "Spec.Tree", "Spec.Ty"]
+
+[[lean_lib]]
+name = "X86K"
+srcDir = "../../../x86"
+globs = ["X86K.+"]
+
+[[lean_lib]]
+name = "TermLemmas"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Trial"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../.."
+roots = ["Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
+
+[[lean_lib]]
+name = "NatRules"
+moreLeanArgs = ["--tstack=400000"]
+srcDir = "../../../nattrial"
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas"]
+
+[[lean_lib]]
+name = "Join"
+moreLeanArgs = ["--tstack=400000"]
+roots = ["X86Join"]
