@@ -3,7 +3,7 @@
 # fast: a sample of every set, under 3 minutes on 4 cores once the modules are built. full: every set (about 45 minutes). Env: J = jobs (4).
 set -euo pipefail
 M=${1:?usage: gate.sh fast|full}; H=$(cd "$(dirname "$0")" && pwd); cd "$H"; J=${J:-4}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; T0=$SECONDS
-case $M in fast) G=8 E=5 K=9 PR=40 FZ=40 NF=8 OR=40;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
+case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=4 OR=20;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
 step() { local t=$SECONDS n=$1; shift; if "$@" > "$W/log" 2>&1; then echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }
 refuse() { # every program here must get a clear error and no theorem
   one() { o=$(NORUN=1 ./prove.sh gen "$1" "$W/r/$(basename "$1" .lean)" 2>&1) && { echo "PROVED, must be refused: $1"; return 1; }

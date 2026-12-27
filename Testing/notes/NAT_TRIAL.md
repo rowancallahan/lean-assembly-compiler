@@ -3,6 +3,9 @@
 Branch `keep_round1_nattrial` (base `keep_round1_trialexport`, with f9a9a75 merged), 2026-12-27, Lean 4.35.0-rc3. Files in `Testing/nattrial/`.
 Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here, on RISC-V code run by `nanorun`, unless marked E (estimate).
 
+**Update (2026-12-27): the tool is merged into `Testing/trialexport/ProofGen.lean`** (its `nat` mode). `NatGen.lean`, `nprove.sh` and this folder's own Lean package are gone; the rules and
+tests stay in `Testing/nattrial/`. The RISC-V instance of `RightOrStops` is built: `Testing/trialexport/join/`.
+
 ## Answer
 
 **It works, without any change to nano.** A program may use Lean's `Nat` and `Int`. Each number is one 64-bit word. An operation whose exact result does not

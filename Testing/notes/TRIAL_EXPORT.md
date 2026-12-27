@@ -3,6 +3,9 @@
 Branch `keep_round1_trialexport`, base `keep_round1_final-green` @ c20cb515, 2026-12-26, Lean 4.35.0-rc3. Files: `Testing/trialexport/`.
 Spec/, Nano/, Main/ and bridge/ are unchanged. **M** = measured here, **E** = my estimate.
 
+**Superseded (owner's decision, 2026-12-27): nano stays usable without Lean, so structures come into nano's own front end.** The recommendation of route C below no longer
+holds. Route C's tool stays as an optional check and as the test for that front end: TRIAL_PROOFGEN.md.
+
 ## Answer
 
 **Take the per-program route (C) for structures, enums, `Option` and `do`. Keep the text route for programs without them, and

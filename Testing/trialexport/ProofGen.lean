@@ -354,7 +354,10 @@ def strOf (n : Name) : M String := do
   if let some s := (← get).auxNames.lookup n then return s
   match r.names.lookup n with
   | some s => return s
-  | none => return (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_" |> ascii
+  | none =>
+    let s := (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_" |> ascii
+    -- nano refuses a def with a root name of Lean's library (`set`, `max`): then a `_` is added
+    return if NameSpec.rootNames.contains (s.toList.map Char.toNat) then s ++ "_" else s
 
 /-- the user's names for a def's parameters, when they are in the patterns of its outermost `match` (the last arm that names all) -/
 partial def argNames (body : Expr) : MetaM (List (FVarId × String)) := do
