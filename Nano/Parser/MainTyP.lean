@@ -182,6 +182,8 @@ theorem isU_fits {t : Ty} (h : isU t = true) : t.fits [.w] := by
 theorem join_fits {a b t : Ty} {ks : List Kd} (h : a.join b = some t) (hk : t.fits ks) : a.fits ks ∧ b.fits ks := by
   unfold Ty.join at h
   split at h
+  · cases h
+  · cases h
   · cases h; exact ⟨trivial, hk⟩
   · cases h; exact ⟨hk, trivial⟩
   · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
@@ -233,14 +235,14 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
   -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
   all_goals try (intros; first | assumption | (rename_i n h; exact n h))
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + s.width ≤ Γ.length := by omega
     refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
       (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
     exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ hs _ ⟨m1, t1⟩ ⟨m2, t2⟩
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ hs _ _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + l.width + rr.width ≤ Γ.length := by omega
     have hl1 : nx1 + l.kinds.length + rr.kinds.length ≤ Γ.length := by rw [Sh.kinds_length, Sh.kinds_length]; exact hw

@@ -86,8 +86,9 @@ theorem scopeLine_len (k : Nat) (r n e : List UInt8) (h : LexSpec.scopeLine k r 
     have := dw_len (p := (· == 32)) ((r.dropWhile (· == 32)).dropWhile LexSpec.isW)
     omega
 
-theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpec.step l = some (e, r)) :
-    e.length + 9 * r.length ≤ 9 * l.length := by
+/-- a step writes at most 9 words per byte it reads, and it reads one -/
+theorem step_len' (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpec.step l = some (e, r)) :
+    (e.length + 9 * r.length ≤ 9 * l.length) ∧ (r.length < l.length) := by
   match l, h with
   | c :: rr, h =>
     simp only [LexSpec.step] at h
@@ -144,8 +145,7 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
             have := scopeLine_len _ _ _ _ hs
             have : ∀ o, (LexSpec.scopeTok o n).length ≤ 2 * n.length + 3 := fun o => by
               unfold LexSpec.scopeTok; split <;> simp [List.length_flatMap, sum2] <;> omega
-            refine Nat.le_trans (Nat.add_le_add_right (this _) _) ?_
-            simp only [List.length_cons]; omega
+            refine ⟨Nat.le_trans (Nat.add_le_add_right (this _) _) ?_, ?_⟩ <;> simp only [List.length_cons] <;> omega
           split at h
           · split at h
             · cases h; simp; omega
@@ -158,6 +158,9 @@ theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpe
           · simp only [List.length_cons, List.length_append, List.length_flatMap, List.length_nil]
             simp [sum2]; omega
         · cases h
+
+theorem step_len (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSpec.step l = some (e, r)) : e.length + 9 * r.length ≤ 9 * l.length :=
+  (step_len' l e r h).1
 
 /-- the lexer's output is at most 9 words per input byte -/
 theorem lexes_len {x : List UInt8} {ts : List UInt64} (h : LexSpec.Lexes x ts) : ts.length ≤ 9 * x.length := by

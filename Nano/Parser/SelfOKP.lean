@@ -107,11 +107,11 @@ theorem sm_all (f : Nat) :
     | (intros; first | exact SM_const _ _ _ | exact SM_loc _ _ _ _ | exact SM_prim (fun _ h => by simp at h))
     | skip
   case E.let_ =>
-    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ nw nb
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ _ nw nb
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
   case E.letp =>
-    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ nw nb
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ _ nw nb
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
   case E.ite =>
