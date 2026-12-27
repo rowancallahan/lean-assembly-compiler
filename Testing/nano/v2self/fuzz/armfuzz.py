@@ -13,6 +13,7 @@ For each generated (or mutated) program, with edge-biased inputs:
 Mismatches are written to WORKDIR/mismatch/ (program + input) and counted; the run continues.
 Needs: aarch64-linux-gnu-gcc, riscv64-linux-gnu-gcc, qemu-aarch64-static, qemu-riscv64-static, python3."""
 import os, re, sys, random, subprocess, shutil, collections
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V2 = os.path.abspath(os.path.join(HERE, '..'))
@@ -101,8 +102,8 @@ def main():
         cs, _ = nf.b2_compile(name, text)
         code = open(b2_out, 'rb').read() if os.path.exists(b2_out) else b''
         ab = os.path.join(WORK, name + '.armb2.bin')
-        subprocess.run([*QA, SA, B2ARM], stdin=open(src, 'rb'), stdout=open(ab, 'wb'), stderr=subprocess.PIPE, text=True)
-        armb2 = open(ab, 'rb').read()
+        sa, armb2 = RC.run([*QA, SA, B2ARM], text.encode()); open(ab, 'wb').write(armb2)
+        assert sa in ((0, 1) if cs != 'oom' else (-1,)), (name, cs, sa)
         if armb2 == code: cnt['ARM-B2 == B2 code'] += 1
         else: record('ARM-B2 code', name, 'B2 vs ARM-B2 code differ', {'.src': text.encode(), '.b2.bin': code, '.armb2.bin': armb2})
         if not mutant: plain[cs == 'acc'] += 1
