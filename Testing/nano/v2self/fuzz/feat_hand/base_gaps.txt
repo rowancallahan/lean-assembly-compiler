@@ -17,3 +17,9 @@
   let p := 0; (match 3 with | _ => p)
 ====
   let (p, q) := (b, a); let t := (let d := (match p with | 63 => b | e => 0); d + 65); 2
+====
+  let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2
+====
+  let p := (a, c); let (k1, k2) := if a < b then (3, b <<< 3) else p; k2
+====
+  let (k1, k2) := if a < b then (3, b <<< 3) else (a, b); k2

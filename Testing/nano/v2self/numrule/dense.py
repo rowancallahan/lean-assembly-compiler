@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""dense.py DIR SEED N [NMUT] | dense.py DIR FILE.txt : the proposed number rule (NumLoc) against Lean.  UNPROVEN test glue.
-Programs: feat_fuzz.py's dense mode and its mutator, or the probes of a feat_hand list.  CHECK=path of the built check.lean.  Accepted by the new rule =>
-Lean must accept the program and `Sem` must give Lean's output on 6 inputs.  Exit 1 otherwise.
-MODE=order: programs aimed at the order of operands (class Order).  NUMS=1: most variables become plain numbers.  RULE=today (control): the same question, without the values, for today's rule.  For a list: every verdict is printed."""
+"""dense.py DIR SEED N [NMUT] | dense.py DIR FILE.txt : the number rule (NumSpec) against Lean.  UNPROVEN test glue.
+Programs: feat_fuzz.py's dense mode and its mutator, or the probes of a feat_hand list.  CHECK=path of the built check.lean.  A program nano's front end
+accepts => Lean must accept it, `Sem` must give Lean's output on 6 inputs, and the rule's code must agree with the rule.  Exit 1 otherwise.
+MODE=order: programs aimed at the order of operands (class Order).  NUMS=1: most variables become plain numbers.  For a list: every verdict is printed.
+All modes and the self-tests with planted mistakes: run.sh."""
 import os, random, re, subprocess, sys
 from multiprocessing import Pool
 D, A = os.path.abspath(sys.argv[1]), sys.argv[2:]; os.makedirs(D, exist_ok=True); H = os.path.dirname(os.path.abspath(__file__)); CHECK = os.environ['CHECK']
@@ -11,7 +12,7 @@ sys.argv = ['feat_fuzz', D, A[0] if len(A) > 1 else '0', '0', 'dense']; sys.path
 import feat_fuzz as F
 if os.environ.get('NUMS'):
     us = F.Dense.us; F.Dense.us = lambda s: [s.num()] if s.r.random() < .6 else us(s)
-COL = 0 if os.environ.get('RULE') == 'today' else 1
+PLANT = os.environ.get('PLANT')  # run.sh: CHECK holds a damaged rule, its code is not compared
 class Order:
     """small valid-biased defs aimed at the order condition: operator trees and comparisons that mix plain numbers, typed operands and operands holding a
     shift, a `let` or a `match` somewhere (also deep in an argument or a condition), as a result, an argument, a let value, a branch or a scrutinee"""
@@ -46,29 +47,29 @@ class Order:
         return f'def h (a : UInt64) : UInt64 := a * 3 + 1\ndef g (a b : UInt64) : UInt64 :=\n{out}  {s.val()}\n' + F.WR('o').replace('(x : List UInt8)', '(x : List UInt8) (o : List UInt8)') + F.RD + 'def m (x : List UInt8) : List UInt8 := w x [] (g (r x 0) (r x 8))\n', 'm'
 if os.environ.get('MODE') == 'order': F.program = lambda r, feat: Order(r).program()
 def check(items, ins, tag):
-    """[(name, source)] -> {name: (old, new, values)}"""
+    """[(name, source)] -> {name: (verdict, values)}"""
     d = f'{D}/{tag}'; os.makedirs(d, exist_ok=True)
     for n, s in items: open(f'{d}/{n}', 'w', newline='').write(s)
     open(d + '.lst', 'w').write(''.join(f'{d}/{n}\n' for n, _ in items)); open(d + '.in', 'w').write(''.join(' '.join(map(str, i)) + '\n' for i in ins))
     p = subprocess.run([CHECK, d + '.lst', d + '.in'], capture_output=True, text=True); assert p.returncode == 0, p.stderr[-500:]
     r = {}
     for l in p.stdout.splitlines():
-        h, _, v = l.partition(' = '); w = h.split(' '); assert 'TERMS' not in h or w[1] == w[2] == 'ok', l
-        r[os.path.basename(w[0])] = (w[1], w[2], [[int(b) for b in o.split()] if re.fullmatch(r'[\d ]*', o) else o for o in v.split(';')] if v else None, 'TERMS' in h)
+        h, _, v = l.partition(' = '); w = h.split(' '); assert PLANT or 'CODE DIFFERS' not in h, l
+        r[os.path.basename(w[0])] = (w[1], [[int(b) for b in o.split()] if re.fullmatch(r'[\d ]*', o) else o for o in v.split(';')] if v else None)
     assert len(r) == len(items); return r
 def job(j):
     k, items, ins, every = j; r = check(items, ins, f'c{k}'); src = dict(items); bad = []
-    ask = [(n, src[n]) for n, _ in items if every or r[n][COL] == 'ok']
-    lean = F.lean_batch((f'{A[0].split("/")[-1]}_{k}', [(n, s, 'm', ins, r[n][COL] == 'ok') for n, s in ask])) if ask else {}
+    ask = [(n, src[n]) for n, _ in items if every or r[n][0] == 'ok']
+    lean = F.lean_batch((f'{A[0].split("/")[-1]}_{k}', [(n, s, 'm', ins, r[n][0] == 'ok') for n, s in ask])) if ask else {}
     for n, _ in ask:
-        if r[n][COL] == 'ok' and (lean[n] is None or COL and lean[n] != r[n][2]): bad.append((n, 'STRICT' if lean[n] is None else 'VALUE', src[n], lean[n], r[n][2]))
+        if r[n][0] == 'ok' and (lean[n] is None or lean[n] != r[n][1]): bad.append((n, 'STRICT' if lean[n] is None else 'VALUE', src[n], lean[n], r[n][1]))
     return [(n, r[n], (lean[n] is not None) if n in lean else None) for n, _ in items], bad
 if __name__ == '__main__':
     if len(A) == 1:
         b = [x.strip('\n') for x in open(A[0]).read().split('====\n')]; W = 'def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (rd x 2))\n'
         full = [x + '\n' if 'def m ' in x else ('def h (a : UInt64) : UInt64 := a * 3 + 1\n' + (x + '\n' if x.startswith('def ') else f'def g (a b c : UInt64) : UInt64 :=\n{x}\n') + W) for x in b]
         ins = [[0] * 3, [5, 3, 1], [63, 7, 9], [64, 2, 200], [7, 7, 7], [255, 0, 1]]; items = [(f'h{i}', s) for i, s in enumerate(full)]; res, bad = job((0, items, ins, True))
-        for (n, r, l), x in zip(res, b): print(f'old {r[0]:8} new {r[1]:8} Lean {"ok " if l else "REJ"} | {" ".join(x.split())[:150]}')
+        for (n, r, l), x in zip(res, b): print(f'nano {r[0]:8} Lean {"ok " if l else "REJ"} | {" ".join(x.split())[:150]}')
     else:
         seed, n = int(A[0]), int(A[1]); nm = int(A[2]) if len(A) > 2 else 0; J = []; B = 100
         for k in range(0, n + nm, B):
@@ -77,7 +78,7 @@ if __name__ == '__main__':
             J.append((k // B, it, ins, False))
         with Pool(int(os.environ.get('JOBS', '4'))) as p: out = list(p.imap_unordered(job, J))
         res = [x for o, _ in out for x in o]; bad = [x for _, b in out for x in b]; c = lambda f: sum(1 for x in res if f(x[1]))
-        print(f'{len(res)} programs; today {c(lambda r: r[0] == "ok")}, new rule {c(lambda r: r[1] == "ok")}, only new {c(lambda r: r[1] == "ok" != r[0])}, only today {c(lambda r: r[0] == "ok" != r[1])}, '
-              f'terms differ {c(lambda r: r[3])}; {["today", "new rule"][COL]}: wrong accepts {sum(b[1] == "STRICT" for b in bad)}, wrong values {sum(b[1] == "VALUE" for b in bad)}')
+        print(f'{len(res)} programs; accepted {c(lambda r: r[0] == "ok")}, refused by the number rule {c(lambda r: r[0] == "num")}; '
+              f'wrong accepts {sum(b[1] == "STRICT" for b in bad)}, wrong values {sum(b[1] == "VALUE" for b in bad)}')
     for b in sorted(bad, key=lambda b: len(b[2]))[:12]: print(b[0], b[1], b[3], b[4]); print(b[2])
     sys.exit(1 if bad else 0)

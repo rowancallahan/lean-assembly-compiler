@@ -1,8 +1,8 @@
-/- Testing/nano/v2self/numrule/check.lean: the proposed number rule (Nano/Parser/NumLoc.lean) in nano's reference front end.  UNPROVEN test glue.
-`check LISTFILE`: per file `PATH OLD NEW`: today's rule and the new one: `ok`, or the stage that rejects.  The rest of the front end is `ExprSpec.emitXs`.
-`check LISTFILE INPUTS` (one input per line, bytes in decimal): for a program the new rule accepts also ` = OUT;OUT;…`, what `Sem` computes. -/
-import Nano.Parser.NumLoc
-import Nano.Parser.NumLC
+/- Testing/nano/v2self/numrule/check.lean: the number rule (Nano/Parser/NumSpec.lean) in nano's reference front end.  UNPROVEN test glue.
+`check LISTFILE`: per file `PATH VERDICT`: `ok`, or the stage that rejects; ` CODE DIFFERS` if the rule's code (Nano/Parser/NumC.lean) says something
+else than the rule.  The rest of the front end is `ExprSpec.emitXs`.
+`check LISTFILE INPUTS` (one input per line, bytes in decimal): for an accepted program also ` = OUT;OUT;…`, what `Sem` computes. -/
+import Nano.Parser.NumC
 import Nano.Expr.ExprSpec
 import Nano.Main.SemCore
 open ExprSpec ParSpec
@@ -22,11 +22,10 @@ def run (src : List UInt8) (rule : List DefA → Option (List (List Nat))) : Exc
   unless o.all (fun e => ddAllB e.2.2) do throw "dd"
   unless LaySpec.layOk src do throw "layout"
   pure o
-def old (p : List DefA) : Option (List (List Nat)) := if NumSpec.numOkP p then some (p.map (natList (p.map (·.kind)) (p.map (·.nres)))) else none
-def new (p : List DefA) : Option (List (List Nat)) := p.mapM (NumLoc.natsD (p.map (·.kind)))
-/-- the rule's code (`C.k13`) says the same as the rule -/
+def new (p : List DefA) : Option (List (List Nat)) := p.mapM (NumSpec.natsD (p.map (·.kind)))
+/-- the rule's code (`C.u11`) says the same as the rule -/
 def codeOk (p : List DefA) : Bool :=
-  let (ok, b) := C.k13 (serialize p)
+  let (ok, b) := C.u11 (serialize p)
   match new p with
   | some ns => ok == 1 && b == ns.flatMap fun l => l.map (·.toUInt64) ++ [4294967296]
   | none => ok == 0
@@ -46,9 +45,8 @@ def main (a : List String) : IO Unit := do
     | none => pure []
   for f in (← IO.FS.lines a[0]!) do
     let b := (← IO.FS.readBinFile f).toList
-    let o := run b old; let n := run b new
-    let s : Except String (List (String × X × X)) → String := fun | .ok _ => "ok" | .error e => e
-    let d := match o, n with | .ok x, .ok y => if x == y then "" else " TERMS DIFFER" | _, _ => ""
+    let n := run b new
+    let s := match n with | .ok _ => "ok" | .error e => e
     let v := match n with | .ok _ => if ins.isEmpty then "" else " = " ++ ";".intercalate (ins.map (sem b)) | _ => ""
     let c := match parse b with | some p => if codeOk p then "" else " CODE DIFFERS" | none => ""
-    IO.println s!"{f} {s o} {s n}{d}{c}{v}"
+    IO.println s!"{f} {s}{c}{v}"

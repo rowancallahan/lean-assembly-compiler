@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# numrule/run.sh OUTDIR [SEED] [N] : the number rule (Nano/Parser/NumSpec.lean) against REAL Lean.  UNPROVEN test glue.
+# 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt.
+# 2. Self-tests: the rule with a planted mistake must give wrong accepts: `event` (rule 5: a block may stand anywhere) in the dense mode,
+#    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
+# Needs the repo's modules only, no dependencies.  Exit 1 on any finding.
+set -euo pipefail
+O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; N=${3:-3000}
+H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../../.." && pwd); cd "$R"
+export LEAN=${LEAN:-lean}
+pkg() { # pkg NAME SRC : a lake package that builds check.lean on the modules in SRC
+  mkdir -p "$O/$1"; cp lean-toolchain "$O/$1/"
+  printf 'name = "%s"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "%s"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n[[lean_exe]]\nname = "check"\nsrcDir = "%s"\nroot = "check"\n' "$1" "$2" "$H" > "$O/$1/lakefile.toml"
+  ( cd "$O/$1" && lake build check > build.log 2>&1 ) || { tail -20 "$O/$1/build.log"; exit 1; }
+}
+plant() { # plant NAME OLD NEW : a copy of the modules with one changed line of the rule
+  mkdir -p "$O/src_$1"; cp -r Nano Spec "$O/src_$1/"
+  python3 - "$O/src_$1/Nano/Parser/NumSpec.lean" "$2" "$3" <<'PY'
+import sys
+p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; open(p, 'w').write(s.replace(a, b))
+PY
+  rm -rf "$O/$1"; mkdir -p "$O/$1"; cp -r "$O/rule/.lake" "$O/$1/" ; pkg "$1" "$O/src_$1"
+}
+pkg rule "$R"; C=.lake/build/bin/check; F=0
+run() { # run NAME CMD : not in a pipe, F would be lost
+  echo "== $1"; shift; if ! env "$@" > "$O/run.out" 2>&1; then echo "FAIL"; F=1; fi; }
+run "dense" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d1" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
+run "mostly plain numbers" NUMS=1 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d2" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
+run "order" MODE=order CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d3" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
+run "attacks" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d4" "$H/attacks.txt"; cp "$O/run.out" "$O/attacks.out"
+echo "$(grep -c '^nano .*Lean ' "$O/attacks.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/attacks.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/attacks.out" || true
+CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
+if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
+selftest() { # selftest NAME MODE
+  local l; l=$(MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 | head -1) || true; echo "== planted mistake \`$1\`: $l"
+  [[ $l =~ wrong\ accepts\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -ge 5 ] || { echo "FAIL: mode ${2:-dense} does not find the planted mistake \`$1\`"; F=1; }
+}
+plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
+plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
+[ "$F" = 0 ] && echo "numrule: OK" || { echo "numrule: FAILED"; exit 1; }
