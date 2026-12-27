@@ -13,7 +13,7 @@ theorem rows_get_lt {st : St} {j d} (hj : j < st.defs.length) (h : (st.defs ++ [
 
 set_option hygiene false in
 macro "si_auto" : tactic => `(tactic| (
-  simp only [stepF] at h <;> (repeat' split at h) <;>
+  simp only [stepF, stateF, startA, nextA, armK] at h <;> (repeat' split at h) <;>
     simp only [Option.some.injEq, Prod.mk.injEq, Option.map_eq_some_iff, Option.bind_eq_some_iff, reduceCtorEq,
       mkNode_eq, locOf_eq, and_assoc, exists_and_left, exists_eq_left, exists_eq_left', exists_eq_right, exists_eq_right',
       exists_const] at h <;>
@@ -61,12 +61,27 @@ theorem si_defClose {st k st' g1} (h : stepF .defClose st = some (k, st')) (he :
   · exact hi.2 d hd
   · exact he.1
 
+theorem si_mkCallN {c d} {st k st'} (h : stepF (.mkCallN c d) st = some (k, st')) (hi : SInv st) : SInv st' := by
+  simp only [stepF] at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact hi
+  · split at h
+    · split at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
+        refine ⟨fun x hx => hi.1 x ?_, hi.2⟩
+        rcases List.mem_append.1 hx with hx | hx
+        · exact List.mem_of_mem_take (List.mem_reverse.1 (ParSpec.fr_mem.1 (List.mem_reverse.1 hx)))
+        · exact List.mem_of_mem_drop hx
+      · cases h
+    · cases h
+
 /-- `hb` is needed only by `prim` and `argAtom`; for every other frame it is `True` and filled in by `trivial`. -/
 theorem si_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (he : effF st.ctx f st.g = some g1) (hi : SInv st)
     (hb : (match f with | .prim _ | .argAtom => ∀ bd ∈ st.binds, bd.sh.isSome | _ => True) := by exact trivial) :
     SInv st' := by
   cases f with
   | mkCall c n => exact si_mkCall h he hi
+  | mkCallN c d => exact si_mkCallN h hi
   | mkCont f n => exact si_mkCont h he hi
   | argName => exact si_argName h he hi
   | mkLoop => exact si_mkLoop h he hi

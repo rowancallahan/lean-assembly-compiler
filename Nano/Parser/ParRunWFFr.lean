@@ -12,7 +12,7 @@ def KOK (f : Frame) (k : List Frame) : Prop :=
 
 set_option hygiene false in
 macro "step_norm" : tactic => `(tactic| (
-  simp only [stepF] at h <;> (repeat' split at h) <;>
+  simp only [stepF, stateF, startA, nextA, armK] at h <;> (repeat' split at h) <;>
     simp only [Option.some.injEq, Prod.mk.injEq, Option.map_eq_some_iff, Option.bind_eq_some_iff, reduceCtorEq,
       mkNode_eq, locOf_eq, and_assoc, exists_and_left, exists_eq_left, exists_eq_left', exists_eq_right, exists_eq_right',
       exists_const] at h <;>
@@ -20,16 +20,19 @@ macro "step_norm" : tactic => `(tactic| (
 
 /-- every frame pushes only what `KOK` allows -/
 theorem ks_all {f st k st'} (h : stepF f st = some (k, st')) : KOK f k := by
-  cases f <;> step_norm <;> simp [KOK, finalsLast, Frame.final, Frame.isTy] <;> omega
+  cases f with
+  | armCnt stp i => cases stp <;> step_norm <;> simp [KOK, finalsLast, Frame.final, Frame.isTy]
+  | armBind stp i => cases stp <;> step_norm <;> simp [KOK, finalsLast, Frame.final, Frame.isTy]
+  | _ => step_norm <;> simp [KOK, finalsLast, Frame.final, Frame.isTy] <;> (try split) <;> first | omega | simp
 
 /-- the frames whose step leaves the context unchanged (`cx_all`) -/
 def Frame.keepsCtx : Frame → Bool
-  | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .tyAtom | .tyCross | .tyPair .. | .mkLoop | .flat .. | .flatL .. | .tupRest => true
+  | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .cntArg | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .tyAtom | .tyCross | .tyPair .. | .mkLoop | .flat .. | .flatL .. | .tupRest => true
   | _ => false
 
 /-- the frames whose step keeps every binder's shape code set (`bs_all`) -/
 def Frame.keepsBs : Frame → Bool
-  | .expr .. | .binLoop .. | .prim .. | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .defs | .binders | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .zeroDone | .mkLoop | .defEnd | .flat .. | .flatL .. | .defClose | .tupRest => true
+  | .expr .. | .binLoop .. | .prim .. | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .cntArg | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .defs | .binders | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .armCnt .. | .zeroDone | .mkLoop | .defEnd | .flat .. | .flatL .. | .defClose | .tupRest => true
   | _ => false
 
 theorem cx_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsCtx = true) : st'.ctx = st.ctx := by

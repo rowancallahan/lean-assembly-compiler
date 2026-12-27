@@ -43,13 +43,12 @@ structure DefR where
   npw : Nat
   nni : Nat
   res : Option Sh
-  loop : Bool
+  /-- 0: no counter; otherwise the counter's place among the parameters in the source, plus 1 -/
+  kd : Nat
   /-- the parameter codes; a loop's counter is always the first -/
   params : List Sh
-  /-- the counter's place in the source (cell +4 of the row: `cj + 1`, 0 without a counter) -/
-  cj : Nat := 0
 
-def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, loop := false, params := [] }
+def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [] }
 
 /-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
@@ -253,9 +252,9 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
     else true
   r && r2
 
-/-- the callee's counter place (0: first, or no counter) -/
+/-- the callee's kind -/
 def place (st : St) : Callee → Nat
-  | .df j => ((rows st)[j]?.map DefR.cj).getD 0
+  | .df j => ((rows st)[j]?.map DefR.kd).getD 0
   | .pr _ => 0
 
 /-- `v215`: a number or `len' x` -/
@@ -274,7 +273,7 @@ def nextA (stp : Bool) (b : Nat) (t : Tok) (st : St) : Option (List Frame × St)
 /-- `v214`: a clause begins -/
 def startA (stp : Bool) (st : St) : Option (List Frame × St) :=
   match st.toks with
-  | .k 18 :: r => some ([if st.cur.cj = 0 then .armCnt stp 1 else .armBind stp 1], { st with toks := r, binds := [], sslot := 1 })
+  | .k 18 :: r => some ([if st.cur.kd = 1 then .armCnt stp 1 else .armBind stp 1], { st with toks := r, binds := [], sslot := 1 })
   | _ => none
 
 /-- `v136`: after a type of a loop's header -/
@@ -285,15 +284,15 @@ def stateF (st : St) : Option (List Frame × St) :=
     match st.toks with
     | .k 17 :: r =>
       if w = .nt then
-        if st.cur.loop = false ∧ prevTok st = some (.k 35) then
-          some ([.tyAtom, .stateTy], { st with toks := r, cur := { st.cur with loop := true, cj := st.cur.params.length - 1 } })
+        if st.cur.kd = 0 ∧ prevTok st = some (.k 35) then
+          some ([.tyAtom, .stateTy], { st with toks := r, cur := { st.cur with kd := st.cur.params.length } })
         else none
       else
       if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
       let c := { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
                              nni := if n1 then st.cur.nni else st.cur.nni + 1 }
       some ([.tyAtom, .stateTy], { st with toks := r, cur := c })
-    | _ => if st.cur.loop = false then none else if st.cur.params.length = 1 then none else some ([.armsStart], st)
+    | _ => if st.cur.kd = 0 then none else if st.cur.params.length = 1 then none else some ([.armsStart], st)
   | none => none
 
 /-! ## the handlers -/
@@ -455,9 +454,9 @@ def stepF : Frame → St → Option (List Frame × St)
   | .mkCallN c d, st =>
     let n := st.vals.length - d
     let k := place st c
-    if k = 0 then some ([.argCheck c n, .mkCall c n], st) else
-    match (st.vals.take n).reverse[k]? with
-    | some v => if v.isCnt then some ([.argCheck c n, .mkCall c n], { st with vals := (ParSpec.fr k (st.vals.take n).reverse).reverse ++ st.vals.drop n }) else none
+    if k < 2 then some ([.argCheck c n, .mkCall c n], st) else
+    match (st.vals.take n).reverse[k - 1]? with
+    | some v => if v.isCnt then some ([.argCheck c n, .mkCall c n], { st with vals := (ParSpec.fr (k - 1) (st.vals.take n).reverse).reverse ++ st.vals.drop n }) else none
     | none => none
   | .argCheck c k, st => match k with
     | 0 => some ([], st)
@@ -474,7 +473,7 @@ def stepF : Frame → St → Option (List Frame × St)
   | .selfArgs nt, st =>
     let f := st.defs.length
     let j := st.cur.params.length - 1
-    let k := st.cur.cj
+    let k := st.cur.kd - 1
     some ([.args (.df f) k, .cntArg, .args (.df f) (j - k), .argCheck (.df f) j, if nt then .mkCall (.df f) (j + 1) else .mkCont f j],
       if nt then leaf st 2 0 1 .nt else st)
   | .cntArg, st =>
@@ -562,7 +561,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | _, _ => none
   | .plainBody, st =>
     if st.ty = some .nt then none else
-    let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, loop := false } }
+    let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
     match st.toks with
     | .k 9 :: r => some ([.expr 0 0, .defEnd], { st with toks := r })
     | _ => none
@@ -570,9 +569,9 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.toks with
     | .k 9 :: r =>
       if st.ty = some .nt then none else
-      let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, loop := false } }
+      let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
       some ([.expr 0 0, .defEnd], { st with toks := r })
-    | .k 17 :: _ => stateF { st with cur := { st.cur with npw := 1, loop := false, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } }
+    | .k 17 :: _ => stateF { st with cur := { st.cur with npw := 1, kd := 0, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } }
     | _ => none
   | .stateTy, st => stateF st
   | .armsStart, st =>
@@ -588,7 +587,7 @@ def stepF : Frame → St → Option (List Frame × St)
       | none =>
         let st := { st with toks := r, binds := st.binds ++ [⟨x, st.sslot, some w, n1⟩],
                             sslot := if n1 then st.sslot else st.sslot + w.width }
-        if st.cur.loop = true ∧ b = st.cur.cj then (if t = .k 15 then some ([.armCnt stp (b + 1)], st) else none)
+        if b + 1 = st.cur.kd then (if t = .k 15 then some ([.armCnt stp (b + 1)], st) else none)
         else nextA stp (b + 1) t st
     | _, _ => none
   | .armCnt false b, st =>
@@ -616,7 +615,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | [z] =>
       if z.sh = st.cur.res ∧ !z.isInp ∧ st.nx < 2 ^ 20 ∧ cw st.cur.res < 2 ^ 20 then
         some ([.flat z, .defClose], { st with out := st.out ++
-          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.loop then 1 else 0), (cw st.cur.res).toUInt64] })
+          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then 0 else 1), (cw st.cur.res).toUInt64] })
       else none
     | _ => none
   | .flat n, st =>
