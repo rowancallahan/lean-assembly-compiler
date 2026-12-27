@@ -35,6 +35,10 @@ gen_cert.py), which grow with C by themselves -/
 theorem num : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
 
 set_option maxRecDepth 200000 in
+/-- C's own text has no `let x : UInt64 :=` -/
+theorem noAsc : AscSpec.noAsc (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
+
+set_option maxRecDepth 200000 in
 /-- C's own text has a `;` for every `let` -/
 theorem bal : LexSpec.bal SrcGen.W0 = true := by decide +kernel
 

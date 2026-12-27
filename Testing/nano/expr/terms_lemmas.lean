@@ -66,6 +66,10 @@ theorem T_congr {α : Sort u} {p q : Prop} {a b a' b' : α} (h : p = q) (h1 : q 
 theorem casesOn_eq {α : Sort u} (n : Nat) {z z' : α} {s s' : Nat → α} (h : z = z') (h' : ∀ k, s k = s' k) :
     (Nat.casesOn (motive := fun _ => α) n z s : α) = Nat.casesOn (motive := fun _ => α) n z' s' := by
   cases n; exact h; exact h' _
+/-- Lean's form of the def `@` that nano puts in a text with `let x : UInt64 := E` (Nano/Lexer/AscSpec.lean): nano's
+entry `@` must be this def, and a call of it is its argument -/
+def idU (a : UInt64) : UInt64 := a
+theorem idU_eq (a : UInt64) : idU a = a := rfl
 end TermCheck
 
 set_option allowUnsafeReducibility true in  -- `simp` must not compute with them
@@ -78,7 +82,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   ↓lit_T, ↓dite_T, ↓ite_T, T_true, T_false, T_same, beq64, beqN, eq_self,   -- `if`, `match` on a literal
   gt64, gtN, ge64, geN, le64, leN, ne_, bne64, bneN, and_t, or_t, not_t, dec_t,   -- comparisons: Lean's side
   T_not, T_and, T_or, T_T1, T_T1s, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values and the mask 2^64 - 1
-  UInt64.or_zero,   -- ascription: `let x : UInt64 := E` is `E ||| 0`
+  idU_eq,   -- ascription: `let x : UInt64 := E` is `let x := @ (E)`, `@` the identity (`idU`)
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
 
 open TermCheck in

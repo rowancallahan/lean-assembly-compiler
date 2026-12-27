@@ -159,6 +159,47 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 | first version of this branch on green (64-bit hashes, one def `j20`, 1155 entries) | 510 | 905,940 (green: 707,056; +198,884) |
 | now (21-bit hashes, 3 per constant) | 526 | 792,024 (**+71,448** over wave1, all rules included) |
 
+## 3. Type ascription on a let (AscSpec; replaces keep_round1_feascribe)
+
+`let x : UInt64 := E; B` is read as `let x := @ (E); B`, and `def @ (a : UInt64) : UInt64 := a` is put before the
+first def of a text that has such a let (`@`: no text can write it). Token stage `AscSpec.dsA` (new trusted file, 50
+lines), the step of `DsSpec.ds` after `dsN` and before the def-name check; code `t100`–`t105` (Dsg.lean), proof
+Nano/Lexer/AscSound.lean (`t105_sound`), `asc_tok` / `dsA_tokWF` in DsTok.lean. No parser and no NumSpec change: for
+NumSpec `E` is a call argument, which Lean also elaborates against `UInt64`. A text without `let x : UInt64 :=` is
+unchanged (C's own source: `SrcFacts.noAsc`).
+
+Why not "a typed E passes through, a literal E gets a typed numeral" (the first plan): tested before building, on 284
+ascribed variants of accepted probes. Lean accepts 280; one of the 4 it rejects has a typed-looking value:
+`let v := 3; let w := a <<< 2; let z : UInt64 := (if v == 3 then v else 2); w` (the plain form is accepted by Lean and
+nano; probe as01). The ascription is elaborated at once, the unascribed let waits. So only values typed at once
+(prim, call, parameter, operator on one) could pass through, and every other E needs a mark in the AST.
+What a type mark with no run-time cost would take:
+* (P) parser rule + marked IR: a new `Nd` constructor (66 files, among them Spec/Code.lean and Spec/ArrCode.lean:
+  not allowed here) or a parser clause `let x : UInt64 :=` with a typed-numeral context (`Cx`), which changes
+  ParSpec and about 22,700 lines of ParInv* / ParRun* proofs. 4+ days.
+* (T) token stage that deletes `: UInt64` and hands NumSpec the ordinals of the ascribed lets, with a patched copy
+  of the IR for the number check only. About 3 days; NumSpec and its proofs get a second input.
+Chosen (C): the def above. Cost: +21 instructions per executed ascribed let (measured: the 100,000-iteration loop of
+probe as02 run twice, 13,800,236 against 9,600,236 instructions) and +100 bytes once per program. Not chosen:
+`E ||| bsize bnew` (16 MiB reserved per execution), `E ||| 0` (literal-only E stays literal-only, and binds to an
+else-branch only).
+
+Probes (strictgaps/probes, against Lean): as01–as32 by hand, av_* the 284 variants. nano accepts 277 of the 284
+(Lean 280) and 20 of as01–as32 (Lean 26); 0 violations, 0 miscompiles. Lean-valid and rejected:
+* an ascription to another type: `: List UInt8` (as03), `: UInt64 × UInt64` (as04, as24), `: Nat` (as05),
+  `: UInt8` (as29): the tokens stay and the parser rejects them;
+* what NumSpec rejects in a call argument as well: a shift with a literal operand next to a waiting numeral
+  (as18, as19, av_nn03_1, av_nn03_2, av_nn14_1);
+* `let z : UInt64 := 18446744073709551616` (as23): nano has no numeral ≥ 2^64.
+w03–w05 (ascribed lets rejected before) are accepted now.
+
+Term check (Testing/nano/expr): nano's table has an entry `@`. terms_main.lean checks that entry against
+`TermCheck.idU` (terms_lemmas.lean) and the rule `idU_eq` unfolds its calls; the old rule `UInt64.or_zero` is gone.
+Proof tool (keep_round1_trialexport, not merged here; read, not run): it uses `DsSpec.ds` as a whole, by kernel
+evaluation, so texts without an ascribed let are untouched. For a text with one, nano's table has the extra entry
+`@` and calls of it; ProofGen walks Lean's term and nano's table together and has no rule for that entry yet, so
+checked mode fails visibly on such a text until it gets one (unfold `@`, as the term check does).
+
 ## Lean-valid programs now rejected, most likely to be written first
 
 1. (given back 2026-12-27 for a `b` used as a buffer, section 1b; what follows is the general fix)
@@ -276,7 +317,7 @@ at root); now `def idn`. Testing/nano/v2self/arm/B2_arm.bin (B2 translated by rv
 Nano/Tests/SelfInQuiet (`S` regenerated), SelfInPath (indices shifted; wave1's `X28T` is now about `t92`; new step
 `X27j`/`g28n`/`X28N` for the `t10` wrapper), no other change needed.
 
-## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed
+## feascribe (`let x : UInt64 := E` ⇒ `let x := E ||| 0`), checked, not fixed (retired: section 3)
 
 Their B2 against Lean on 26 probes: the rewrite adds no violation of its own. E of another type (list, Bool) is
 rejected by both. The violations seen there are the base holes of section 1 (closed here). Two remarks:

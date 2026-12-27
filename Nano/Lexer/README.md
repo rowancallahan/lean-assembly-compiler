@@ -15,6 +15,8 @@
 | `DsSpec.lean` | `DsSpec.ds` = `dsF` then `holes`; `dsF` = `dsM` (scope frame, `PipeSpec.pipe`, `cmpDs`, `ds0`), `dsS`, `dsW` (Testing/notes/FE_FUEL.md); `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`); the stage order is in its header |
 | `TokSplit.lean` | `splitTok`, `identTok`, `MATCH`, `WITH`: the first token of a token-word list (shared by `DsSpec` and `PipeSpec`) |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
+| `AscSpec.lean` | `AscSpec.dsA`: `let x : UInt64 := E; B` rewritten to `let x := @ (E); B` after the def `def @ (a : UInt64) : UInt64 := a` on token words (trusted, the step of `ds` before `NameSpec.keep`; Testing/notes/STRICT_GAPS.md section 4) |
+| `AscSound.lean` | `t103_sound` (the loop against `AscSpec.asc`), `t105_sound`: `t.length < 2^24`, `t105 t ≠ []` ⇒ `dsA t = some (t105 t)` |
 | `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
 | `DsSound.lean` | the parts of `t50_sound` (`t20_sound`, `t19_sound`, `t16_sound`) |
 | `SwapSound.lean` | `t58_sound`: the clause-order step of fuel loops, `t58 t ≠ []` ⇒ `dsS t = some (t58 t)`; `dsS_len` |
@@ -41,7 +43,8 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | match forms (fematch) | t60–t67, t90, t91 | – |
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
-| next free | t93– | 54–59, 67–89 (90–99: lexer-internal kinds) |
+| ascription (`t105`, strictgaps; `AscSpec.dsA`) | t100–t105 | – |
+| next free | t93–t99, t106– (FE-FUN: t112–) | 54–59, 67–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

@@ -752,9 +752,61 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
 
 def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
-/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
+/-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t101` finds whether a `let x : UInt64 :=` occurs
+(`t100`; no: the tokens pass unchanged, no allocation); `t103` copies the tokens after the def of `@` (`t104`), without
+`: UInt64`, with `@ (` (`t102`) after the `:=` and `)` before the `;` of an ascribed let.  `s` is the stack of open lets
+as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
+
+def t100 (t : Buf) (j : UInt64) : UInt64 :=
+  if bget t j == 8 then if bget t (j + 1) == 3 then if bget t (j + 2) == 9 then 1 else 0 else 0 else 0
+
+def t101 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0
+      else if bget t i == 2 then
+        if t0 t i < bsize t then if bget t (t0 t i) == 14 then if t0 t (t0 t i) == 0 then 0
+          else if t100 t (t0 t (t0 t i)) == 1 then 0 else t101 n t (t0 t i)
+        else t101 n t (t0 t i) else t101 n t (t0 t i)
+      else t101 n t (t0 t i)
+    else 1
+
+def t102 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush o 14) 1) 64) 0) 6
+
+def t103 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, s, o => bnew
+  | n + 1, t, i, s, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      if e == 0 then bnew
+      else if bget t i == 2 then
+        if s < 4611686018427387904 then
+          if e < bsize t then
+            let g := t0 t e;
+            if g == 0 then bnew
+            else if bget t e == 14 then
+              if t100 t g == 1 then t103 n t (g + 3) (s + s + 1) (t102 (bpush (t6 16777216 t e g (bpush o 2)) 9))
+              else t103 n t e (s + s) (bpush o 2)
+            else t103 n t e (s + s) (bpush o 2)
+          else bnew
+        else bnew
+      else if bget t i == 13 then
+        if s == 1 then t103 n t e 1 (bpush o 13)
+        else if s &&& 1 == 1 then t103 n t e (s >>> 1) (bpush (bpush o 7) 13)
+        else t103 n t e (s >>> 1) (bpush o 13)
+      else t103 n t e s (t6 16777216 t i e o)
+    else o
+
+def t104 (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 1) 14) 1) 64) 0) 6) 14) 1) 97) 0) 8) 3) 7) 8) 3) 9) 14) 1) 97) 0
+
+/-- the ascription stage; the test `bsize o == bsize t + 20` (nothing was rewritten) never holds -/
+def t105 (t : Buf) : Buf :=
+  if t101 16777216 t 0 == 1 then t else
+    let o := t103 16777216 t 0 1 (t104 bnew);
+    if bsize o == bsize t + 20 then bnew else if bsize o < 16777216 then o else bnew
+
+/-- the desugaring `t92`, the ascription stage `t105`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t92 t;
+  let o := t105 (t92 t);
   if j10 o == 1 then o else bnew
 
 end C
