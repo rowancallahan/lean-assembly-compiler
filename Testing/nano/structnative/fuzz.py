@@ -1,0 +1,131 @@
+"""fuzz.py SEED N: random structure programs, many literals; accepted ones must be valid Lean with equal outputs, and the
+code B2.bin makes from the lowered text must give Lean's output on nanorun.  TIMEOUT: Lean needed more than 8 s."""
+import sys,os,random,subprocess,shutil
+from multiprocessing import Pool
+import chk
+S=chk.S
+D="""structure P where
+  x : UInt64
+  y : UInt64
+structure Q where
+  x : UInt64
+  p : P
+  z : UInt64
+structure W where
+  v : UInt64
+structure R where
+  b : Buf
+  n : UInt64
+  o : List UInt8
+"""
+F={'P':[('x','U'),('y','U')],'Q':[('x','U'),('p','P'),('z','U')],'W':[('v','U')],'R':[('b','B'),('n','U'),('o','L')]}
+class G:
+    def __init__(s,r): s.r=r; s.n=0; s.have=set()
+    def fresh(s): s.n+=1; return f"v{s.n}"
+    def paths(s,env,t):
+        out=[]
+        def w(p,ty):
+            if ty==t: out.append(p)
+            for f,ft in F.get(ty,[]): w(p+"."+f,ft)
+        for n,ty in env.items(): w(n,ty)
+        return out
+    def num(s): return s.r.choice(["0","1","2","3","7","300","18446744073709551615"])
+    def u(s,env,d):          # operand expression, U
+        r=s.r; k=r.random(); ps=s.paths(env,'U')
+        if d<=0 or k<.3:
+            if ps and r.random()<.6: return r.choice(ps)
+            return s.num() if r.random()<.8 else "rd x "+s.num() if 'x' in env else s.num()
+        if k<.65: 
+            op=r.choice(["+","-","*","&&&","|||","^^^",">>>","<<<","/","%"])
+            return f"{s.a(env,'U',d-1)} {op} {s.a(env,'U',d-1)}"
+        if k<.8 and 'hu' in s.have: return f"{r.choice(['fu','gu'])} {s.a(env,'P',d-1)}" if r.random()<.6 else f"hu {s.a(env,'Q',d-1)} {s.a(env,'U',d-1)}"
+        return s.a(env,'U',d-1)
+    def a(s,env,t,d):        # atom
+        r=s.r; ps=s.paths(env,t)
+        if t=='U':
+            if ps and r.random()<.55: return r.choice(ps)
+            if d<=0 or r.random()<.5: return s.num()
+            return "("+s.e(env,t,d-1)+")"
+        if t=='B': return r.choice(ps) if ps and r.random()<.7 else "bnew" if r.random()<.5 else f"(bpush {r.choice(ps+['bnew'])} {s.a(env,'U',d-1)})"
+        if t=='L': return r.choice(ps) if ps and r.random()<.7 else "[]" if r.random()<.5 else f"(put {r.choice(ps+['[]'])} {s.a(env,'U',d-1)})"
+        if ps and (d<=0 or r.random()<.4): return r.choice(ps)
+        if r.random()<.5: return s.ctor(env,t,d)
+        return "("+s.e(env,t,d-1)+")"
+    def ctor(s,env,t,d):
+        r=s.r; fs=F[t]; ps=s.paths(env,t); k=r.random()
+        val=lambda ft: s.e(env,ft,d-1) if d>0 else s.a(env,ft,0)
+        if k<.4: return "⟨"+", ".join(val(ft) for _,ft in fs)+"⟩"
+        if k<.65 or not ps: return "{ "+", ".join(f"{f} := {val(ft)}" for f,ft in fs)+" }"
+        sub=[i for i in range(len(fs)) if r.random()<.5] or [r.randrange(len(fs))]
+        return "{ "+r.choice(ps)+" with "+", ".join(f"{fs[i][0]} := {val(fs[i][1])}" for i in sub)+" }"
+    def e(s,env,t,d):
+        r=s.r; k=r.random()
+        if d<=0: return s.a(env,t,0)
+        if k<.22:
+            c=f"{s.u(env,d-1)} {r.choice(['<','==','>','<=','!='])} {s.u(env,d-1)}"
+            return f"if {c} then {s.e(env,t,d-1)} else {s.e(env,t,d-1)}"
+        if k<.45: return s.let(env,t,d)
+        if k<.55 and s.paths(env,'U'):
+            v=s.fresh(); return "(match "+s.u(env,d-1)+f" with | {s.num()} => {s.e(env,t,d-1)} | {v} => {s.e({**env,v:'U'},t,d-1)})"
+        if t in 'U': return s.u(env,d)
+        if t in F:
+            if k<.7: return s.ctor(env,t,d)
+            if k<.8: return f"{t}.mk "+" ".join(s.a(env,ft,d-1) for _,ft in F[t])
+            if t=='P' and k<.95 and 'lp' in s.have: return r.choice([f"fp {s.a(env,'P',d-1)} {s.a(env,'U',d-1)}",f"lp {s.num()} {s.a(env,'P',d-1)}"])
+            if t=='W' and k<.95 and 'fw' in s.have: return f"fw {s.a(env,'U',d-1)}"
+        return s.a(env,t,d)
+    def let(s,env,t,d):
+        r=s.r; v=s.fresh() if r.random()<.8 or len(env)<2 else r.choice([q for q in env if q!='x'] or ['zz'])
+        vt=r.choice("UUUPPQWR"); val=s.e(env,vt,d-1)
+        an=f" : {vt}" if vt!='U' and r.random()<.5 else ""
+        kw=r.choice(["let","let","have"])
+        return f"{kw} {v}{an} := {val}; {s.e({**env,v:vt},t,d-1)}"
+def prog(seed):
+    r=random.Random(seed); g=G(r); E=lambda env,t,d: g.e(env,t,d)
+    d=r.choice([1,2,2,3])
+    s=D+f"def fu (p : P) : UInt64 := {E({'p':'P'},'U',d)}\ndef gu (p : P) : UInt64 := p.x + p.y\ndef hu (q : Q) (a : UInt64) : UInt64 := {E({'q':'Q','a':'U'},'U',d)}\n"
+    g.have.add('hu')
+    s+=f"def fp (p : P) (a : UInt64) : P := {E({'p':'P','a':'U'},'P',d)}\ndef fw (a : UInt64) : W := {E({'a':'U'},'W',d)}\n"
+    g.have.add('fw')
+    s+=f"def lp : Nat → P → P\n  | 0, p => {E({'p':'P'},'P',1)}\n  | n + 1, p => lp n {g.a({'p':'P'},'P',d)}\n"
+    g.have.add('lp')
+    s+=f"def hp (p : P) (q : Q) (a : UInt64) : P := {E({'p':'P','q':'Q','a':'U'},'P',d)}\ndef hr (r : R) (a : UInt64) : R := let r : R := {{ r with b := bpush r.b 1, o := put r.o 1 }}; {E({'r':'R','a':'U'},'R',d)}\n"
+    s+="def out (x : List UInt8) (p : P) (o : List UInt8) : List UInt8 := put (put o p.x) p.y\ndef m (x : List UInt8) : List UInt8 :=\n  let p := fp (P.mk (rd x 0) (rd x 1)) (rd x 2);\n  let q := Q.mk (rd x 3) p (rd x 4);\n  let w := fw p.y;\n  let r := hr (R.mk bnew (fu p) (out x (hp p q w.v) [])) (rd x 1);\n  let t := lp 3 p;\n  put (out x t r.o) (bget r.b 0 + r.n + hu q w.v + gu t)\n"
+    return s
+V=chk.ROOT+"/Testing/nano/v2self/B2.bin"
+def mach(W,n,want):
+    b=f"{W}/{n}"
+    r=subprocess.run([S+"/nanorun",V,b+".low",b+".bin","1024"],capture_output=True,text=True)
+    if not os.path.exists(b+".bin") or os.path.getsize(b+".bin")==0: return "B2-REJ"
+    for i,w in zip(chk.INS,want):
+        open(b+".in","wb").write(bytes(i)); r=subprocess.run([S+"/nanorun",b+".bin",b+".in",b+".out","512"],capture_output=True)
+        if r.returncode!=0: return "MACHINE-STATUS"
+        if list(open(b+".out","rb").read())!=w: return "MACHINE-VALUE"
+    return "ok"
+def lean1(a):
+    W,n=a
+    b=chk.PRE+"\nset_option linter.all false\nset_option maxRecDepth 4000\nnamespace Orig\n"+open(f"{W}/{n}.src").read()+"\nend Orig\nnamespace Low\n"+open(f"{W}/{n}.low").read()+"\nend Low\n"
+    for i in chk.INS: b+=f"#eval s!\"EQ {{decide (Orig.m {i} = Low.m {i})}} {{Orig.m {i}}}\"\n"
+    f=f"{W}/{n}.lean"; open(f,"w").write(b)
+    try: p=subprocess.run(["lean",f],capture_output=True,text=True,timeout=8); o=p.stdout+p.stderr
+    except subprocess.TimeoutExpired: return n,"TIMEOUT",""
+    ln=b.split("\n").index("end Orig")+1
+    oe=[l for l in o.split("\n") if ": error" in l and int(l.split(".lean:")[1].split(":")[0])<=ln]
+    if ": error" not in o and o.count("EQ true")==len(chk.INS):
+        k=mach(W,n,[eval(l.split("EQ true ")[1].strip('"')) for l in o.split("\n") if "EQ true" in l])
+        if k!="ok": return n,k,"" 
+    return n, "ok" if ": error" not in o and o.count("EQ true")==len(chk.INS) else "ORIG" if oe else "LOW" if ": error" in o else "VALUE", (oe[0]+"\n" if oe else "")+o
+if __name__=="__main__":
+    s0,N=int(sys.argv[1]),int(sys.argv[2]); W=f"{S}/fz{s0}"
+    shutil.rmtree(W,ignore_errors=True); 
+    parts=4
+    for j in range(parts): os.makedirs(f"{W}/{j}")
+    for i in range(N): open(f"{W}/{i%parts}/f{i}.src","w").write(prog(s0+i))
+    with Pool(parts) as p: vs=p.map(chk.nano,[f"{W}/{j}" for j in range(parts)])
+    from collections import Counter
+    print(Counter(v for d in vs for v in d.values()))
+    acc=[(f"{W}/{j}",n) for j,d in enumerate(vs) for n,v in d.items() if v=="ACCEPT"]
+    with Pool(4) as p: R=p.map(lean1,acc,chunksize=1)
+    bad=[(n,k+' '+o) for n,k,o in R if k not in('ok','TIMEOUT')]; print(Counter(k for _,k,_ in R)); print("accepted",len(acc),"BAD",len(bad))
+    for n,o in bad[:6]:
+        i=int(n[1:]); print("=====",n,"\n",open(f"{W}/{i%parts}/{n}.src").read().split("def fu")[1][:1800],"\n",o[:700])

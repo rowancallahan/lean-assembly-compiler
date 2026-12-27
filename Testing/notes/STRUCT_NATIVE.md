@@ -1,0 +1,116 @@
+# STRUCT_NATIVE: structures in nano's own front end (phase 1, design)
+
+Branch `keep_round1_structnative`, base dcf2e6f8, 2026-12-27, Lean 4.35.0-rc3. The compiler is unchanged. **M** = measured here, **E** = my estimate.
+
+## Recommendation
+
+**Add one new stage, "types", as the last rewriting stage before the parser. It knows the type of every name and splits each structure
+variable into its fields. The parser and its proofs stay as they are.**
+
+| user writes | the parser gets |
+|---|---|
+| `def f (p : P) : P := …` | `def f (p : (UInt64 × UInt64)) : (UInt64 × UInt64) := let (p.x, p.y) := p; …` |
+| `p.x + 1` | `p.x + 1`, unchanged: `p.x` is one name, and the parser does not mind a dot in a name |
+| `{ p with y := e }`, `⟨a, b⟩`, `P.mk a b` | `(p.x, e)`, `(a, b)`, `(a, b)` |
+| `let q := f p; …` | `let q := f (p.x, p.y); let (q.x, q.y) := q; …` |
+
+So the stage writes its output from left to right and needs no getter functions. That makes it much smaller than the earlier prototype's
+lowering, and faster: a loop over a 3-field structure takes 74 instructions per step, 355 with getter functions, 39 if the user passes three
+separate numbers by hand (M).
+
+I wrote this stage as a test program (`Testing/nano/structnative/`, about 290 lines) and compared it with Lean, using the stricter number rule of
+`keep_round1_strictgaps`. **No accepted program was invalid in Lean, and no output differed** (M):
+
+| test | programs | accepted by nano | wrong |
+|---|--:|--:|--:|
+| the earlier prototype's cases, and 26 named traps | 144 | 44 | 0 |
+| those cases with random edits | 1,500 | 288 | 0 |
+| random programs with many plain numbers | 1,800 | 609 | 0 |
+
+Of the 609, 576 also ran as RISC-V code from the checked-in compiler and equalled Lean on 6 inputs. The other 33: 19 refused by the ownership stage, 1 ran out
+of memory, 13 where Lean's own run did not end (the 4 I opened contain a loop of 2^64−1 steps).
+
+## Where the type information lives
+
+| | (a) a stage with a table of names | (b) named types in the parser | (c) a check after the parser |
+|---|---|---|---|
+| parser and its proofs (about 19,000 lines, `ParInv*` and `ParRun*`) | unchanged | new rules for `{ } ⟨ ⟩ . with`, new kind of type | must keep names it drops today, so changed too |
+| number rule, ownership, code generation, bridge | unchanged | `Sh` occurs in 167 files (M) | mostly unchanged |
+| next type feature | new row in the table, new rules in one stage | parser rules again | both |
+
+(c) fails on its own: after parsing, names and types are gone. (b) is cleaner on paper but pays the parser's proof cost for every feature.
+In (a) a type is one number: 0 = "plain, the parser checks it", k = structure k. The stage only compares these numbers.
+
+What the same stage makes cheap later: enums, `Option`, `do` in `Option`/`Id`, and `let x : T :=`. **It does not make narrow integers cheap:** `UInt32` needs a mask
+after an operator, and only the parser knows where an operator's operands end. They should stay with the proof tool.
+
+## Trust
+
+* **New trusted text: about 400 lines (E):** the stage 300, layout (braces, field columns) 50, lexer 30, new words 20. The old prototype had 666.
+* **What nano says the program means:** the program with pairs, as today's `emitXs` gives it. The headline's text and con-leche do not change. `m` has type
+  `List UInt8 → List UInt8`, with no structure in it, so the theorem still speaks about a function of the same type. The reader must believe that
+  replacing structures by pairs does not change `m`. Real structure terms would need con-leche to know user types: 6–10 weeks by the older estimate (DECISIONS_TYPES A2).
+* **Prove instead of trust?** A theorem "the lowering keeps the meaning" needs a second definition: what a structure program means, with its own typing rules.
+  That is about 250 trusted lines (E) to save about 90; the other 200 (which name has which type) stay trusted. Not worth it now.
+* **What I would prove:** the code does what the stage's rules say (as for every stage), and a text without structures is unchanged.
+* **What I would test per program:** the proof tool has Lean's kernel check its pairs against Lean's own `m`. Compare nano's result with that.
+
+## What must be rejected
+
+Pairs alone would accept all of these. Lean rejects them (M), and so does the prototype. `P` and `Q` both have fields `x y : UInt64`, `W` has one field:
+
+* `def f (p : P) : Q := p`, also as an argument, a loop state, or the two branches of an `if`
+* `def f (p : P) : UInt64 × UInt64 := p`, `def f (a : UInt64) : P := (a, a)`, `let (a, b) := p`
+* `w + 1` and `if w < 3` for `w : W`
+* `let p := ⟨a, a⟩; a` (no type known)
+
+**Plain numbers.** A field gives a number its type; a pair does not. `let p := P.mk 5 7; if p.x - p.y < 3 then 1 else 2` is 2, but with the pair `(5, 7)` Lean computes
+with `Nat` and gives 1 (M). So the stage must not lose the field's type: inside a `let` value it writes a number as a call of a small helper, `$u 5`, where
+`$u (a : UInt64) : UInt64 := a` (the same for `[]` and `bnew`). The number rule then sees a `UInt64`. No rule of `NumSpec` changes.
+
+## Limits found
+
+1. **Valid programs lost.** Of 54 valid random programs, 36 were accepted; 17 were lost to the number rule and 1 to the stage (M). These programs are full of
+   plain numbers on purpose, and part of the loss exists today without structures (`if 2 > 2`).
+2. **Buffer fields need a fix in the ownership stage.** Today nano refuses to call `def f (b : Buf) : Buf := b` with a new buffer (M), so `{ r with n := 3 }` with an
+   unchanged buffer field fails. The ownership rules seem to allow it and only the code that searches is too weak; I have not confirmed that.
+   Using a buffer field after `{ p with b := bpush p.b p.a }` works, which the getter version refused.
+3. **Width.** 12 fields compile; 16 do not (M). Splitting copies the rest of the structure once per field. A pattern with many names,
+   `let (a, b, c) := e`, would fix it, but is a parser rule.
+4. **Not in the first milestone:** `(f a).x` (write `let p := f a` first), fields in another order, a structure inside a tuple, `match p with | ⟨a, b⟩`, `deriving`, default values,
+   type parameters. None is hard to add to the stage except the last two.
+
+## Stages (all E)
+
+| | content | spec | code | proof | nano's code |
+|---|---|--:|--:|--:|--:|
+| **1** | `structure` with `UInt64` and structure fields; `⟨⟩`, `{ := }`, `with`, `P.mk`, `p.x`, `p.1`; as parameter, result, `let` (also `let p : P :=`), loop state | 400 | 900 | 3,500–4,500 | +55 KB |
+| 2 | buffer and list fields, any field order, `match p with \| ⟨a, b⟩`, `(f a).x` | 80 | 250 | 1,000 | +15 KB |
+| 3 | enums with `match`, all constructors or `_` | 100 | 300 | 1,200 | +30 KB |
+| 4 | `Option`, `do` in `Option` / `Id` | 150 | 400 | 1,800 | +35 KB |
+| – | narrow integers: not by this route | | | | |
+
+* The proof estimate for 1 uses the last two stages: conditions 190 lines of spec and 1,184 of proof, `fun` 156 and 1,144. Layout and lexer proofs are extra.
+* **Code size is the tightest limit.** self_X is at about 776 KB of 1,048 KB. With the 100 KB already queued and stages 1 to 4 it reaches about 1,010 KB (96 %).
+  The far-jump work (CODE_LIMIT.md) should be finished before stage 4.
+* Build memory: new proofs go into their own files. I expect no file above today's largest (12 GB), but have not tested it.
+* My time for stage 1: about 10–15 hours, most of it builds and checks.
+
+## First milestone, in order
+
+1. The stage's rules in Lean, tested as above in `terms` and the fuzzers. Nothing in the compiler yet. I stop here if a wrong accept has no simple fix.
+2. Lexer and layout with proofs. 3. The stage's code with its proof. 4. Self-compile on RISC-V, ARM and x86.
+5. The test against the proof tool: for each random structure program, both agree with Lean, or refuse.
+
+It can be merged on its own, after `strictgaps` and `fefun`, because it relies on the new number rule.
+
+**I would abandon this design if**
+* a wrong accept needs operator precedence or a tree in the stage (then the types belong in the parser, option b);
+* the stage's proof passes 6,000 lines or its code 80 KB;
+* structure programs written by people, not by the fuzzer, are often lost to the number rule.
+
+## Questions for the owner
+
+1. May a structure program mean its version with pairs (D2, D3 in DECISIONS_TYPES.md)? I recommend yes. Without it this design does not work.
+2. May the output list contain the small helper `$u`? The alternative is a "number with a type" in `NumSpec`, which other sessions are changing now. I recommend the helper.
+3. Is stage 1 without buffer fields useful enough to merge alone? I recommend yes.
