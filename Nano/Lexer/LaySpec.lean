@@ -22,7 +22,9 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * R3 (`checkColGe` of an alternative's right-hand side): the token after `=>` is at or right of its match's first `|`.
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
-* D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.
+* D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.  A `.` that does not touch the token
+  before it starts a constructor `.red`: it touches a word after it and is an argument (R1).  After a token that an argument can follow
+  it needs a space before it (the lexer's token 108), and it starts no `let` body (NL).
 * F (fields).  In `{ x := a, y := b }`, and after the `with` of `{ p with … }`, the first field's column is a saved position of the
   brace's depth (Lean: `sepByIndent` saves it), and every field after a `,` is at or right of it.  After `structure P where`
   the first field is right of the declaration's column and saves its own; the word after a field's type is the next
@@ -151,10 +153,6 @@ def scopeTok (s : St) (c : Nat) : St :=
 `=>` -/
 def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
 
-/-- the `.` of `UInt64.add` (D): right after a token an argument can follow; `w`: a word starts right after it -/
-def dotTok (s : St) (w : Bool) : St :=
-  { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && (s.adj && w) }
-
 /-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
 checked), or it opens one -/
 def bar (s : St) : St :=
@@ -249,6 +247,13 @@ def nl (s : St) (kw : Bool) : St :=
   | some r => { s with ps := r, pk := 0 }
   | none => s
 
+/-- a `.` (D): of `UInt64.add`, right after a token an argument can follow, or of `.red`; `w`: a word starts right after it; `b`: a
+space is right before it -/
+def dotTok (s : St) (w b : Bool) : St :=
+  if s.adj then { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && w }
+  else { tok s true false (s.col + 1) with ok := (tok s true false (s.col + 1)).ok && w && (s.pk != 1 || b) &&
+           !(s.bol && s.pk == 1 && (popLet s.depth s.ps).isSome && topLe s) }
+
 /-- the result of a scan (accepted, the NL body starts) with offset `i` added when `b` -/
 def con (b : Bool) (i : Nat) (r : Bool × List Nat) : Bool × List Nat := if b then (r.1, i :: r.2) else r
 
@@ -277,12 +282,12 @@ def nlS (x : List UInt8) (i j : Nat) (s : St) : St :=
   | none => s
 
 open LexSpec in
-/-- the word from `i` to `j`: a header (`def`, `structure`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
+/-- the word from `i` to `j`: a header (`def`, `structure`, `inductive`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
 save a position), or an identifier / number / type name -/
 def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   let w := (x.drop i).take (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV ∨ w = STRUCT then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
@@ -350,7 +355,7 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
-      else if c == 46 then go f x (i + 1) (dotTok s (LexSpec.isW (x.getD (i + 1) 0)))
+      else if c == 46 then go f x (i + 1) (dotTok s (LexSpec.isW (x.getD (i + 1) 0)) (byte x (i - 1) == 32))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))

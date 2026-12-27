@@ -426,7 +426,6 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 7161130726638183012 then if b == 101 then 1 else 0 else 0) +
     (if a == 7310028700318266981 then if b == 99 then 1 else 0 else 0) +
     (if a == 7598259076469978725 then if b == 111 then 1 else 0 else 0) +
-    (if a == 8532478939550215785 then if b == 101 then 1 else 0 else 0) +
     (if a == 8031450165274046057 then if b == 116 then 1 else 0 else 0) +
     (if a == 7310577382525465200 then if b == 100 then 1 else 0 else 0) +
     (if a == 8243122646346066035 then if b == 109 then 1 else 0 else 0) +

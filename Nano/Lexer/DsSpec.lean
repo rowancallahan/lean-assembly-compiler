@@ -59,6 +59,7 @@ def ONE : List UInt64 := [5, 1, 0, 0, 0, 0, 0, 0, 0]
 /-- an arm's pattern and the rest after its `=>` -/
 inductive Pat | lit (w : List UInt64) | wild | var (y : List UInt64) | pair (x y : List UInt64)
   | or (ws : List (List UInt64))
+  | ctr (ws : List UInt64)
 
 /-- the literals of an or-pattern `l₁ | l₂ | … | lₖ =>` and the rest after its `=>` -/
 def lits : Nat → List UInt64 → Option (List (List UInt64) × List UInt64)
@@ -71,8 +72,25 @@ def lits : Nat → List UInt64 → Option (List (List UInt64) × List UInt64)
       | _ => none
     else none
 
+/-- an identifier with a dot: `.red`, `C.red` -/
+def hasDot : List UInt64 → Bool
+  | 1 :: b :: r => b == 46 || hasDot r
+  | _ => false
+
+/-- the constructors `C.red | .green | … =>` of a pattern, as words, and the rest after its `=>` -/
+def ctrs : Nat → List UInt64 → Option (List UInt64 × List UInt64)
+  | 0, _ => none
+  | f + 1, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 14 ∧ hasDot a.tail = true then
+      match r with
+      | 19 :: r' => some (a, r')
+      | 18 :: r' => (ctrs f r').map fun (ws, r2) => (a ++ [18] ++ ws, r2)
+      | _ => none
+    else none
+
 def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
   (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 14 ∧ hasDot a.tail = true then (ctrs ts.length ts).map fun (ws, r2) => (.ctr ws, r2) else
     if a.head? = some 5 then
       (match r with | 19 :: r' => some (.lit a, r') | _ => (lits ts.length ts).map fun (ws, r2) => (.or ws, r2))
     else if a = WILD then (match r with | 19 :: r' => some (.wild, r') | _ => none)
@@ -96,6 +114,7 @@ def orCode : List (List UInt64) → List UInt64
 /-- the code of an arm (`first`: the first arm of its match) and whether it is the catch-all arm; a variable named
 `match` or `with` is rejected (Lean keywords) -/
 def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
+  | .ctr _ => none
   | .lit w => some ((if first then [] else [34]) ++ [32] ++ w ++ [23] ++ MU ++ [33], false)
   | .wild => some ((if first then [] else [34]), true)
   | .var y => if y = MATCH ∨ y = WITH then none else some ((if first then [] else [34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], true)
@@ -106,6 +125,18 @@ def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
   | .or ws => some ((if first then [] else [34]) ++ [32, 6] ++ orCode ws ++ [7, 23] ++ MU ++ [33], false)
 
 def cell (c : Bool) : Nat := if c then 2 else 1
+
+/-- the same in a match on an enum (cell 6: no catch-all arm yet; it needs none if every constructor has its arm, which
+`TypSpec.tyDs` checks).  109: the constructors of its first arm follow, up to the `then`; 110: those of a later arm, or an `else` -/
+def armE (first : Bool) : Pat → Option (List UInt64 × Nat)
+  | .ctr ws => some ((if first then [109] else [110]) ++ ws ++ [33], 6)
+  | .wild => some (if first then [] else [110, 34], 2)
+  | .var y => if y = MATCH ∨ y = WITH then none else some ((if first then [] else [110, 34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], 2)
+  | _ => none
+/-- the first arm of a match, and its cell -/
+def arm1 (p : Pat) : Option (List UInt64 × Nat) := match p with
+  | .ctr _ => armE true p
+  | _ => (armCode true p).map fun (w, c) => (w, cell c)
 
 /-- one pattern of a two-scrutinee arm, a literal (`some`) or `_` (`none`), and the rest -/
 def pat1 (ts : List UInt64) : Option (Option (List UInt64) × List UInt64) :=
@@ -139,8 +170,8 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
         match r with
         | 18 :: r1 =>
           if cs.head? = some 4 then
-            (pat r1).bind fun (p, r2) => (armCode true p).bind fun (w, c) =>
-              (go f r2 (cell c :: cs.tail) false).map fun o => [13] ++ w ++ o
+            (pat r1).bind fun (p, r2) => (arm1 p).bind fun (w, c) =>
+              (go f r2 (c :: cs.tail) false).map fun o => [13] ++ w ++ o
           else if cs.head? = some 5 then
             (pat2 r1).bind fun (p, q, r2) =>
               (go f r2 (cell2 (armCode2 true p q).2 :: cs.tail) false).map fun o => [13] ++ (armCode2 true p q).1 ++ o
@@ -162,6 +193,8 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
       if cs.head? = some 1 then
         (pat r).bind fun (p, r2) => (armCode false p).bind fun (w, c) =>
           (go f r2 (cell c :: cs.tail) false).map (w ++ ·)
+      else if cs.head? = some 6 then
+        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go f r2 (c :: cs.tail) false).map (w ++ ·)
       else if cs.head? = some 3 then
         (pat2 r).bind fun (p, q, r2) =>
           (go f r2 (cell2 (armCode2 false p q).2 :: cs.tail) false).map ((armCode2 false p q).1 ++ ·)

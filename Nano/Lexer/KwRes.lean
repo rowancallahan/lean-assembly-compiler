@@ -3,7 +3,7 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 [A-Za-z0-9_']) is no identifier Lean accepts: it starts with `'` (Lean reads a character literal) or is one of
 `resWords`.  `resWords`: the words of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable`) that plain `lean`
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
-end namespace section open private fun structure where`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
+end namespace section open private fun structure where inductive`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
 `DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
 as a pattern and as the whole body of a def.  And `true`, `false`, the constructors of `Bool`: a local with such a name
 would change what the pattern `true` means (Testing/notes/BOOL_DESIGN.md).  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
@@ -84,7 +84,6 @@ def resWords : List (List UInt8) :=
    [105, 110],  -- in
    [105, 110, 99, 108, 117, 100, 101],  -- include
    [105, 110, 99, 108, 117, 100, 101, 95, 115, 116, 114],  -- include_str
-   [105, 110, 100, 117, 99, 116, 105, 118, 101],  -- inductive
    [105, 110, 100, 117, 99, 116, 105, 118, 101, 95, 102, 105, 120, 112, 111, 105, 110, 116],  -- inductive_fixpoint
    [105, 110, 102, 101, 114, 73, 110, 115, 116, 97, 110, 99, 101, 65, 115],  -- inferInstanceAs
    [105, 110, 102, 105, 120],  -- infix

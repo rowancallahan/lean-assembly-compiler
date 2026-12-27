@@ -19,7 +19,7 @@ cbv_simproc cbv_simproc_decl class coinductive coinductive_fixpoint continue dbg
 declare_bitwise_uint_theorems declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
 decreasing_by deprecated_module deprecated_syntax deriving do docs_to_verso dsimproc dsimproc_decl elab elab_rules
 eval_prec eval_prio example exists export extends finally for forall from generalizing grind_annotated
-grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive inductive_fixpoint
+grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive_fixpoint
 inferInstanceAs infix infixl infixr init_grind_norm init_quot initialize instance leading_parser letI let_delayed
 let_expr let_fun let_tmp local logNamedError logNamedErrorAt logNamedWarning logNamedWarningAt macro macro_rules
 match_expr matches max_prec meta mod_cast monotonicity_by mut mutual nat_lit no_index nofun nomatch noncomputable

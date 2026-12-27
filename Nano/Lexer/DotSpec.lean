@@ -6,7 +6,10 @@ and every bracket of a structure value becomes a parenthesis, so that the stages
   `{ … }`          is `( { … } )`,        `⟨ … ⟩` is `( ⟨ … ⟩ )`
   `{ p with … }`   is `( W p … } )`, W the word 104; `p` may have dots
 
-A `.` after a token that is no identifier stays (`UInt64.add`: `OpSpec.ops`).  A `.` after an identifier must be followed by one. -/
+The `.` of `UInt64.add` stays (`OpSpec.ops`).  A `.` after an identifier must be followed by one.  Any other `.` starts a constructor
+without its type's name: `.red` is one identifier, its characters `.red` (a space before the `.`: token 108).
+
+  `inductive C where | red | green`   is `inductive C where red green`: no later stage meets a `|` that is no arm.  A name without its `|` is refused -/
 import Nano.Lexer.TokSplit
 namespace DotSpec
 open DsSpec
@@ -19,6 +22,13 @@ def isWith : Nat → List UInt64 → Bool
         (if r.head? = some 55 then isWith f r.tail else (match splitTok r with | some (b, _) => b == WITH | none => false))
     | none => false
 
+/-- `| red | green …`: the names, one after the other, and the rest -/
+def bars : Nat → List UInt64 → List UInt64 × List UInt64
+  | f + 1, 18 :: ts => match splitTok ts with
+    | some (a, r) => if a.head? = some 14 then (a ++ (bars f r).1, (bars f r).2) else ([], 18 :: ts)
+    | none => ([], 18 :: ts)
+  | _, ts => ([], ts)
+
 /-- the rewrite.  `c`: a name continues after its `.`; `w`: in the name after a `{`, and a `with` follows it -/
 def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
   | 0, _, _, _ => none
@@ -30,6 +40,12 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
         else (if w then (splitTok r).map (·.2) else some r).bind fun r' =>
           (go f r' false false).map ((if c then a.tail else a) ++ ·)
       else if c || w then none
+      else if a = [107] then (splitTok r).bind fun (n, r1) =>
+        let (w', r2) := bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)
+        if n.head? = some 14 ∧ r2.head? ≠ some 14 then (go f r2 false false).map ([107] ++ n ++ [106] ++ w' ++ ·) else none
+      else if a = [55] ∨ a = [108] then (go f r true false).map ([14, 1, 46] ++ ·)
+      else if a = [3] ∧ r.head? = some 55 then (go f r.tail false false).map ([3, 55] ++ ·)
+      else if r.head? = some 55 ∧ (a.head? = some 5 ∨ a = [7] ∨ a = [31] ∨ a = [101] ∨ a = [103]) then none
       else if a = [100] then
         (go f r false (isWith (r.length + 1) r)).map ([6, if isWith (r.length + 1) r then 104 else 100] ++ ·)
       else if a = [102] then (go f r false false).map ([6, 102] ++ ·)

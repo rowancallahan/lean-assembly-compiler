@@ -162,4 +162,7 @@ Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs th
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
 Testing/nano/boolnative/facts.py | tool | design of Bool (BOOL_DESIGN.md): what Lean accepts; nothing is built yet
 Testing/nano/boolnative/grid.py | tool | design of Bool: the planned rewriting against Lean; joins the gate with the feature
-Testing/nano/enumnative/pairs.py | tool | design of enums: the planned rewriting against Lean; joins the gate with the feature
+Testing/nano/enumnative/both.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
+Testing/nano/enumnative/cases.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
+Testing/nano/enumnative/grid.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
+Testing/nano/enumnative/mut.py | tool | enums: nano's rules against Lean; joins the gate when the code of the rules is written
