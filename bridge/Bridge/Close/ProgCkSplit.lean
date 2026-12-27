@@ -31,7 +31,7 @@ def LpFull (tabF : Tab) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf 
     (x : RK) (S : List RK) : Prop :=
   match x with
   | .lp nS cj rest res z s iz isu sAux hint => lpB tabF Gen.fragEqs K sig kf R nS cj rest res z s iz isu sAux hint = true ∧
-      LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS rest res z s iz isu sAux hint
+      LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS cj rest res z s iz isu sAux hint
   | _ => True
 
 /-- **every record's check at the FULL program table** -/

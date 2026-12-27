@@ -264,7 +264,7 @@ theorem allSuf_full {tabF : Tab} {R : List (List Ent)} : ∀ (xs : List RK),
       (fun y ys h => hlp y ys (h.trans (List.suffix_cons x xs)))⟩
     have hl := hlp x xs (List.suffix_refl _)
     cases x with
-    | lp nS rest res z s iz isu sAux hint => exact hl
+    | lp nS cj rest res z s iz isu sAux hint => exact hl
     | _ =>
       unfold tabB
       rw [kindB_off _ (hav _ xs (List.suffix_refl _))]

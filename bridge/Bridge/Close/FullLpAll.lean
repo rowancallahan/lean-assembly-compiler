@@ -17,7 +17,7 @@ table (`haux`) and read-set off the group (`hz`), the succ arm's records' full-t
 (`hdBs`) -/
 theorem lpParts_ctx {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
-    (hself : selfOk e.1 s 0 = true)
+    (hself : selfOk e.1 (Gen.placeOf ps fi) s 0 = true)
     (haz : Gen.Ann.annOk (sigOf (renameProg o)) kf ps.reverse z = true)
     (has : Gen.Ann.annOk (sigOf (renameProg o)) kf (.nt :: ps.reverse) s = true)
     (hddz : NokC.DdAll z) (hdds : NokC.DdAll s)

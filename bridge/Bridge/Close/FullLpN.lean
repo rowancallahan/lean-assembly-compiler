@@ -242,8 +242,8 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
       have := hc.sig
       rw [h2, h1] at this
       cases this
-      have := hc.shape.2
-      simp at this
+      have := hc.shape
+      rcases fi with _ | fi <;> simp at this
     · have hTa : trName e.1 = .str (.str .anonymous "nanoProg") a.1 := by
         rw [he1, Gen.trName_renS (hdot a ha), ite_eq_right_iff.2 (fun h => absurd h hm)]
       have hpre : (Gen.fragPre ++ deqHeads).lookup (trName e.1) = none := by
@@ -268,11 +268,7 @@ theorem lpPartsN_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
         refine Gen.lookup_append_some _ (GenNorm.lookup_of_nodup ?_ ?_)
         · exact (Gen.defKeys_sub (renameProg o)).nodup htn
         · exact List.mem_filterMap.2 ⟨e, hmem, by simp [hc.sig]⟩
-      have hps : Sh.nt :: ps.tail = ps := by
-        have := hc.shape.2
-        cases ps with
-        | nil => simp at this
-        | cons p tl => simp at this; simp [this]
+      have hps := (Gen.at_place hc.shape).1.symm
       rw [hL]
       simp only [hps]
       simp [headSc_def]

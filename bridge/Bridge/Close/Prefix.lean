@@ -664,7 +664,7 @@ structure LpAv (L : Name → Bool) (sig : String → Option (List Sh × Sh)) (kf
 
 theorem lpB_ag {T : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat}
     {L0 : List (List Ent)} {L : Name → Bool} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
-    {sAux : List RK} {hint : ReducibilityHint} (ha : LpAv L sig kf nS rest res z s iz isu sAux hint) :
+    {sAux : List RK} {hint : ReducibilityHint} (ha : LpAv L sig kf nS cj rest res z s iz isu sAux hint) :
     lpB (tabOff T L) eqs K sig kf L0 nS cj rest res z s iz isu sAux hint =
       lpB T eqs K sig kf L0 nS cj rest res z s iz isu sAux hint := by
   have h2 := tabOff_ag T L
@@ -689,7 +689,7 @@ theorem lpAt_of_full {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : S
     {kf : Nat} {R : List (List Ent)} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
     {sAux : List RK} {hint : ReducibilityHint} {S : List RK}
     (hf : lpB tabF eqs K sig kf R nS cj rest res z s iz isu sAux hint = true)
-    (ha : LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS rest res z s iz isu sAux hint) :
+    (ha : LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS cj rest res z s iz isu sAux hint) :
     lpAt tabF eqs K sig kf R (.lp nS cj rest res z s iz isu sAux hint) S = true := by
   show lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint = true
   rw [tabB, lpB_ag ha]; exact hf
@@ -757,14 +757,14 @@ def lpPre : List Name := nm "Prod" :: deqCs ++ fixedN
 /-- **`LpAv` from read-set avoidance**: the loop group avoids `L` when `L` misses the read-sets of its zero body
 (at `iz`) and succ body (at `isu`), the prelude names it reads, its own names and records, and each `sAux` record's
 reads -/
-theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String}
+theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String} {cj : Nat}
     {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK} {hint : ReducibilityHint}
     (hz : ∀ n, RDn (trName nS) iz z n → L n = false) (hs : ∀ n, RDn (trName nS) isu s n → L n = false)
     (hpre : ∀ n ∈ lpPre, L n = false)
     (hown : L (trName nS) = false ∧ L ((trName nS).str "zero") = false ∧ L ((trName nS).str "succ") = false)
     (hsN : ∀ g ∈ sAux.map RK.toG, ∀ e ∈ g, L e.name = false)
     (hsR : ∀ x ∈ sAux, ∀ n ∈ x.reads sig kf, L n = false) :
-    LpAv L sig kf nS rest res z s iz isu sAux hint := by
+    LpAv L sig kf nS cj rest res z s iz isu sAux hint := by
   have hfix : ∀ n ∈ fixedN, L n = false := fun n hn => hpre n (by simp [lpPre, hn])
   exact {
     prod := hpre _ (by simp [lpPre])

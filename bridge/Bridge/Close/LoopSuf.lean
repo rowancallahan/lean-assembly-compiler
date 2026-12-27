@@ -133,11 +133,11 @@ theorem cnstsL_mem {es : List Expr} {n : Name} (h : n ∈ cnstsL es) : ∃ e ∈
 no record name of the records after it -/
 theorem lpAv_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) (kf : Nat) :
-    ∀ x ys, x :: ys <:+ genClose kf (renameProg o) → ∀ nS rest res z s iz isu sAux hint,
+    ∀ x ys, x :: ys <:+ genClose kf (renameProg o) → ∀ nS cj rest res z s iz isu sAux hint,
       x = .lp nS cj rest res z s iz isu sAux hint →
-      LpAv (fun n => (recNames (ys.map RK.toG)).contains n) (sigOf (renameProg o)) kf nS rest res z s iz isu sAux
+      LpAv (fun n => (recNames (ys.map RK.toG)).contains n) (sigOf (renameProg o)) kf nS cj rest res z s iz isu sAux
         hint := by
-  intro x ys hsx nS rest res z s iz isu sAux hint hx
+  intro x ys hsx nS cj rest res z s iz isu sAux hint hx
   subst hx
   obtain ⟨hR, hnd⟩ := recNames_emitXs h kf
   obtain ⟨hnames, hres⟩ := Gen.ProgAll.emitXs_names h
@@ -254,17 +254,17 @@ open Bridge.Gen.Calls (consts callNames fragC Earlier mem_callNames)
 avoidance at every suffix (`lpAv_emitXs`) -/
 theorem hlp_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) (kf K : Nat)
-    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
+    (hfull : ∀ nS cj rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
       lpB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
-        (groupsOf kf (renameProg o)) nS rest res z s iz isu sAux hint = true) :
+        (groupsOf kf (renameProg o)) nS cj rest res z s iz isu sAux hint = true) :
     ∀ x ys, x :: ys <:+ genClose kf (renameProg o) →
       LpOkA (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) ys x := by
   intro x ys hs
   cases x with
-  | lp nS rest res z s iz isu sAux hint =>
+  | lp nS cj rest res z s iz isu sAux hint =>
     exact lpAt_of_full (hfull _ _ _ _ _ _ _ _ _ (hs.subset List.mem_cons_self))
-      (lpAv_emitXs h hFL kf _ ys hs nS rest res z s iz isu sAux hint rfl)
+      (lpAv_emitXs h hFL kf _ ys hs nS cj rest res z s iz isu sAux hint rfl)
   | _ => trivial
 
 /-- **`ProgCkE`'s `allSuf` for every accepted program**, from the full-table typing: `kindB` for the non-loop
@@ -273,9 +273,9 @@ theorem allSuf_emitXs_full {src : List UInt8} {o : List (String × X × X)} (h :
     (hk : ∀ x ∈ genClose kf (renameProg o), x.isLp = false →
       kindB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
         (groupsOf kf (renameProg o)) x = true)
-    (hfull : ∀ nS rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
+    (hfull : ∀ nS cj rest res z s iz isu sAux hint, RK.lp nS cj rest res z s iz isu sAux hint ∈ genClose kf (renameProg o) →
       lpB (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
-        (groupsOf kf (renameProg o)) nS rest res z s iz isu sAux hint = true)
+        (groupsOf kf (renameProg o)) nS cj rest res z s iz isu sAux hint = true)
     (hFL : ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ Bridge.Gen.Calls.FL) :
     allSuf (closeTab (Gen.progHeadsF kf (renameProg o))) Gen.fragEqs K (sigOf (renameProg o)) kf
       (groupsOf kf (renameProg o)) (genClose kf (renameProg o)) = true :=

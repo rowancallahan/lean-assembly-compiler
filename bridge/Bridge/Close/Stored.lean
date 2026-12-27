@@ -214,37 +214,29 @@ theorem def_stored (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Str
         cases heq
         by_cases hc : ps.reverse[fi]? = some Sh.nt
         · rw [ite_eq_left hc] at ht ⊢
-          obtain ⟨hfi, hhd⟩ := hc
-          cases ps with
-          | nil => simp at hhd
-          | cons p rest =>
-            simp only [List.head?_cons, Option.some.injEq] at hhd
-            subst hhd
-            simp only [List.length_cons, Nat.add_right_cancel_iff] at hfi
-            subst hfi
-            obtain ⟨tz, tsu, aux, hde, hzn, hsn, hzs, hss⟩ := defEqs_loop sig kf n ty val rest res ls Mo T z s hs hb
-            have h2 := hde
-            unfold defEqs at h2; simp only at h2; rw [hs] at h2; simp only at h2; rw [hb] at h2; simp only at h2
-            rw [ite_eq_left ⟨rfl, rfl⟩] at h2
-            simp only [List.cons_append, List.nil_append, List.cons.injEq] at h2
-            obtain ⟨-, -, ea⟩ := h2
-            rw [hde] at ht0
-            rcases List.mem_cons.mp ht0 with rfl | ht0
-            · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, .bvar 0, by rw [hzn, hzs]; simp [RK.toG]⟩
-            rcases List.mem_cons.mp ht0 with rfl | ht0
-            · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, .bvar 0, by rw [hsn, hss]; simp [RK.toG]⟩
-            rw [← ea] at ht0
-            rcases List.mem_append.mp ht0 with ht' | ht'
-            · exact aux_stored ht'
-                (fun a c hl => List.mem_append_left _ (List.mem_append_left _
-                  (List.mem_filterMap.mpr ⟨_, List.mem_append_left _ hl, itRK_lt a c⟩)))
-                (fun u hu x hx => ⟨x, List.mem_append_left _ (List.mem_append_right _
-                  (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩)), id⟩)
-            · exact aux_stored ht'
-                (fun a c hl => List.mem_append_left _ (List.mem_append_left _
-                  (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ hl, itRK_lt a c⟩)))
-                (fun u hu x hx => ⟨_, List.mem_append_right _ List.mem_cons_self,
-                  fun h => lp_has (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩) h⟩)
+          obtain ⟨tz, tsu, aux, hde, hzn, hsn, hzs, hss⟩ := defEqs_loop sig kf n ty val ps fi res ls Mo T z s hs hb hc
+          have h2 := hde
+          unfold defEqs at h2; simp only at h2; rw [hs] at h2; simp only at h2; rw [hb] at h2; simp only at h2
+          rw [ite_eq_left hc] at h2
+          simp only [List.cons_append, List.nil_append, List.cons.injEq] at h2
+          obtain ⟨-, -, ea⟩ := h2
+          rw [hde] at ht0
+          rcases List.mem_cons.mp ht0 with rfl | ht0
+          · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, .bvar 0, by rw [hzn, hzs]; simp [RK.toG]⟩
+          rcases List.mem_cons.mp ht0 with rfl | ht0
+          · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, .bvar 0, by rw [hsn, hss]; simp [RK.toG]⟩
+          rw [← ea] at ht0
+          rcases List.mem_append.mp ht0 with ht' | ht'
+          · exact aux_stored ht'
+              (fun a c hl => List.mem_append_left _ (List.mem_append_left _
+                (List.mem_filterMap.mpr ⟨_, List.mem_append_left _ hl, itRK_lt a c⟩)))
+              (fun u hu x hx => ⟨x, List.mem_append_left _ (List.mem_append_right _
+                (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩)), id⟩)
+          · exact aux_stored ht'
+              (fun a c hl => List.mem_append_left _ (List.mem_append_left _
+                (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ hl, itRK_lt a c⟩)))
+              (fun u hu x hx => ⟨_, List.mem_append_right _ List.mem_cons_self,
+                fun h => lp_has (List.mem_filterMap.mpr ⟨u, List.mem_reverse.mpr hu, hx⟩) h⟩)
         · rw [ite_eq_right hc] at ht; simp at ht
       · rename_i hnl
         split at ht

@@ -24,7 +24,9 @@ structure LpParts (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : Stri
     (auxRecs sig kf (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) = true
   aTyZ : tyOk (tabOff tab2 fun m => (gNames (RK.lp nS cj rest res z s iz isu sAux hint).toG).contains m) eqs
     (((mv cj (Sh.nt :: rest)).reverse).map trS) K (N (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) (trS res) = true
-  wfZ : EngineLam.wfk rest.length (tr z) = true
+  place : cj ≤ rest.length
+  wfZ : EngineLam.wfk (rest.length + 1) (tr z) = true
+  menZ : Gen.NoFuel.mentions (rest.length - cj) z = false
   wfZR : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap cj rest.length z))) = true
   wfSR : EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS) (tr (sRemap nS cj rest.length s)))
     = true
@@ -49,7 +51,8 @@ structure LpParts (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : Stri
   tyS : tyOk tab2 eqs ((Sh.nt :: (mv cj (Sh.nt :: rest)).reverse).map trS) K
     (N (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s) (trS res) = true
   auxS : auxInB tab2 (sAux.map RK.toG) (auxRecs sig kf (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s) = true
-  wfS : EngineLam.wfk (rest.length + 1) (tr s) = true
+  wfS : EngineLam.wfk (rest.length + 2) (tr s) = true
+  menS : Gen.NoFuel.mentions (rest.length - cj + 1) s = false
   noCS : noC (trName nS) (tr (sRemap nS cj rest.length s)) = true
   noCsS : noCs (fun m => (recNames (sAux.map RK.toG)).contains m) (tr (sRemap nS cj rest.length s)) = true
   deq2 : deqB tab2 eqs K = true
@@ -76,15 +79,14 @@ theorem lpB_of_parts {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : S
     {kf : Nat} {L0 : List (List Ent)} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
     {sAux : List RK} {hint : ReducibilityHint} (h : LpParts tab2 eqs K sig kf L0 nS cj rest res z s iz isu sAux hint) :
     lpB tab2 eqs K sig kf L0 nS cj rest res z s iz isu sAux hint = true := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45, h46,
-    h47⟩ := h
+obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22,
+    h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43,
+    h44, h45, h46, h47, h48, h49, h50⟩ := h
   simp only [lpB, Bool.and_eq_true]
-  simp only [beq_iff_eq] at h1 h22
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨by simpa using h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩,
-    h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩, h18⟩, h19⟩, h20⟩, h21⟩, h22⟩, by simpa using h23⟩, h24⟩, h25⟩, h26⟩,
-    h27⟩, h28⟩, h29⟩, h30⟩, h31⟩, h32⟩, h33⟩, h34⟩, h35⟩, h36⟩, h37⟩, h38⟩, h39⟩, h40⟩, h41⟩, h42⟩, h43⟩, h44⟩, h45⟩,
-    h46⟩, h47⟩
+exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨by simpa using h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, by simpa
+    using h7⟩, h8⟩, by simpa using h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩, h18⟩, h19⟩, h20⟩, h21⟩,
+    h22⟩, h23⟩, h24⟩, by simpa using h25⟩, h26⟩, h27⟩, h28⟩, h29⟩, by simpa using h30⟩, h31⟩, h32⟩, h33⟩, h34⟩,
+    h35⟩, h36⟩, h37⟩, h38⟩, h39⟩, h40⟩, h41⟩, h42⟩, h43⟩, h44⟩, h45⟩, h46⟩, h47⟩, h48⟩, h49⟩, h50⟩
 
 structure LpPartsN (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (L0 : List (List Ent)) (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
@@ -107,7 +109,9 @@ structure LpPartsN (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : Str
 structure LpPartsS (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (L0 : List (List Ent)) (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
     (hint : ReducibilityHint) : Prop where
-  wfZ : EngineLam.wfk rest.length (tr z) = true
+  place : cj ≤ rest.length
+  wfZ : EngineLam.wfk (rest.length + 1) (tr z) = true
+  menZ : Gen.NoFuel.mentions (rest.length - cj) z = false
   wfZR : EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap cj rest.length z))) = true
   wfSR : EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS) (tr (sRemap nS cj rest.length s)))
     = true
@@ -116,7 +120,8 @@ structure LpPartsS (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : Str
   eclV : ecl (loopValX nS cj rest res z s) = true
   eclT : ecl (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true
   lfT : letFree (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) = true
-  wfS : EngineLam.wfk (rest.length + 1) (tr s) = true
+  wfS : EngineLam.wfk (rest.length + 2) (tr s) = true
+  menS : Gen.NoFuel.mentions (rest.length - cj + 1) s = false
   scZ : sc (rest.length + 1) (N (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) = true
   scS : sc (rest.length + 2) (N (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s) = true
   wfSZ : EngineLam.wfk 0 (stmtZ nS cj rest res z iz) = true
@@ -195,7 +200,9 @@ theorem lpParts_of_groups {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {si
     zNone := hN.zNone,
     sNone := hN.sNone,
     head := hN.head,
+    place := hS.place,
     wfZ := hS.wfZ,
+    menZ := hS.menZ,
     wfZR := hS.wfZR,
     wfSR := hS.wfSR,
     wfV := hS.wfV,
@@ -204,6 +211,7 @@ theorem lpParts_of_groups {tab2 : Tab} {eqs : List (Expr × Expr)} {K : Nat} {si
     eclT := hS.eclT,
     lfT := hS.lfT,
     wfS := hS.wfS,
+    menS := hS.menS,
     scZ := hS.scZ,
     scS := hS.scS,
     wfSZ := hS.wfSZ,

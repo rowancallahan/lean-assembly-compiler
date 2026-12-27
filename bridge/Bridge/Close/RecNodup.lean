@@ -70,7 +70,7 @@ theorem iteN_ne_defStr {r : String} (hr : r ∈ iteRootL) {x s : String} {n : Na
 /-- the def's own group: `.pd` or `.lp` (whose `sAux` comes from `A1`) -/
 def IsMain (d : Name) (A1 : List Thm) (r : RK) : Prop :=
   (∃ ps res b h, r = .pd ps res b d (d.str "eq") h) ∨
-  (∃ nS rest res z s iz isu h, trName nS = d ∧ r = .lp nS cj rest res z s iz isu (A1.reverse.filterMap thmRK) h)
+  (∃ nS cj rest res z s iz isu h, trName nS = d ∧ r = .lp nS cj rest res z s iz isu (A1.reverse.filterMap thmRK) h)
 
 /-- **the records of def `e`**: `ite` groups and aux records from its aux equations `A0 ++ A1` (distinct aux names,
 all at `trName e.1`), aux records from `A0` only, and one main group -/

@@ -30,9 +30,9 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
     · rw [hps] at hl; cases hl
     · rw [hps] at hl; cases hl
       rw [hps] at hself
-      exact ⟨hself.1, by simpa [psSh] using hself.2⟩
+      exact ⟨hself.1, by rw [hself.2, ← mv_map]; rfl⟩
   have hctx : ctx (srcV di.cj (binders 0 di.params [])) = ((mv di.cj di.params).map psSh).reverse := by
-    rw [ctx_binders]; simp [ctx]
+    exact ctx_src _ _
   split at h
   · rename_i z s
     split at h

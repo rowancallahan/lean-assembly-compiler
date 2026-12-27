@@ -166,7 +166,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
   let sn := n.str "succ"
   let A := tabOff tab2 fun m => (gNames G).contains m
   have hG : G = .d n T v hint :: (Rs.flatten ++ [.t zn (stmtZ nS cj rest res z iz) (.bvar 0),
-      .t sn (stmtS nS cj rest res s isu) (.bvar 0)]) := lp_toG nS rest res z s iz isu sAux hint
+      .t sn (stmtS nS cj rest res s isu) (.bvar 0)]) := lp_toG nS cj rest res z s iz isu sAux hint
   have hGn : gNames G = n :: (recNames Rs ++ [zn, sn]) := by
     rw [hG]; simp [gNames, Ent.name, ← gNames_flatten]
   simp only [lpB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true, Bool.not_eq_true',

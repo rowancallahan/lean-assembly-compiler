@@ -115,7 +115,8 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
         emitDef ds nat di b = some (ty, v) ∧
         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1])
           [.lam (.c "Nat" []) (shTy di.res), .bv k, zx, .lam (.c "Nat" []) sx]) ∧
-          selfOk (renN (renDom o) (nameS di.name)) (renX (renDom o) sx) 0 = true := by
+          selfOk (renN (renDom o) (nameS di.name)) (min di.cj (di.params.length - 1)) (renX (renDom o) sx) 0 = true ∧
+          k = di.params.length - 1 - di.cj := by
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
   obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
   refine ⟨ds, _, as, _, he, hlen, fun j hj => ?_⟩
@@ -141,6 +142,17 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
     rw [heq, reserved_inst] at this; cases this
   -- the call fact
   have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s
-  exact loop_succ_selfOk_ren (renDom o) hD (hdf j di e1).1 (hdf j di e1).2 hne hnc e3 |>.elim fun zx ⟨sx, k, hv, hok⟩ => ⟨zx, sx, k, hv, hok⟩
+  -- def names are distinct
+  have hun : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name = nameS di.name → d = di := by
+    intro i d hi hn
+    have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
+    obtain ⟨d', ty', v', nat', b', f1, f2, f3⟩ := he'.2 i hil
+    simp only [Nat.zero_add] at f1
+    rw [hi] at f1; cases f1
+    rcases Nat.lt_trichotomy i j with h | rfl | h
+    · exact absurd hn (getElem?_name_ne hnd h f2 e2)
+    · rw [hi] at e1; exact Option.some.inj e1
+    · exact absurd hn.symm (getElem?_name_ne hnd h e2 f2)
+  exact loop_succ_selfOk_ren (renDom o) hD (hdf j di e1).1 (hdf j di e1).2 hne hun hnc e3
 
 end Bridge.Close

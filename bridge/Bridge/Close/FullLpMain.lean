@@ -26,7 +26,7 @@ theorem sufOften_emitXs {src : List UInt8} {o : List (String × X × X)} (h : em
   obtain ⟨K0, hK⟩ := hev (max kf0 kf1) (Nat.le_max_left _ _)
   refine ⟨max K0 K1, Nat.le_max_right _ _, ?_⟩
   obtain ⟨hk, hl⟩ := hK _ (Nat.le_max_left _ _)
-  refine allSuf_emitXs_full h _ _ hk (fun nS rest res z s iz isu sAux hint hx => ?_) (Gen.Calls.emitXs_FL h)
+  refine allSuf_emitXs_full h _ _ hk (fun nS cj rest res z s iz isu sAux hint hx => ?_) (Gen.Calls.emitXs_FL h)
   obtain ⟨l1, l2, he⟩ := List.append_of_mem hx
   exact (hl _ l2 ⟨l1, he.symm⟩).1
 

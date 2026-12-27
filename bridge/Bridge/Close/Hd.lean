@@ -404,13 +404,10 @@ theorem own_d (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) 
         exact hbo.1.1.1.1.1.1
       rw [ite_eq_left hc]
       refine ⟨_, List.mem_append_right _ List.mem_cons_self, ?_⟩
-      obtain ⟨-, hhd⟩ := hc
-      cases ps with
-      | nil => simp at hhd
-      | cons p rest =>
-        simp only [List.head?_cons, Option.some.injEq] at hhd
-        subst hhd
-        exact ⟨loopValX n rest res z s, .regular 1, by simp [RK.toG]⟩
+      refine ⟨loopValX n (Gen.placeOf ps fi) (restOf ps fi) res z s, .regular 1, ?_⟩
+      simp only [RK.toG]
+      rw [← (Gen.at_place hc).1]
+      exact List.mem_cons_self
     · exact ⟨_, List.mem_append_right _ List.mem_cons_self, Gen.lamV (ps.map trS) (tr b), .regular 1,
         by simp [RK.toG]⟩
 
