@@ -111,6 +111,7 @@ s_joint() {
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
   ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
+  SCAN_DIR=Main Testing/scripts/sorry_scan.sh Joint Stops Accept
   echo "Joint + JointLean + CleanStop + JointAccept build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
@@ -154,7 +155,8 @@ s_leanchecker() {  # two independent single-core replays, side by side
 }
 s_bridge() {
   ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
-  echo "bridge/: lake build BridgeReal: exit 0"
+  SCAN_DIR=bridge SCAN_ROOT=Bridge Testing/scripts/sorry_scan.sh BridgeReal   # a sorry is only a warning; the finals' axioms show one only if a final uses it
+  echo "bridge/: lake build BridgeReal: exit 0; no sorry in it"
 }
 s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
