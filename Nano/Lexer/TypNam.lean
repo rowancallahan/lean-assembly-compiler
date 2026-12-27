@@ -14,9 +14,9 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r7
   have cp : ∀ o, t6 16777216 t i j o = o ++ 14 :: m := fun o => by rw [copy_ok ht (by omega) hj, hs]
   have T := t216_ok L (by omega) Wd (i := i + 1) (by omega) hm S hh
-  have TC := t272_ok L (by omega) Wd S hh hw (i := i + 1) (by omega) hm
+  have TC := t312_ok L (by omega) Wd S hh hw (i := i + 1) (by omega) hm
   simp only [t220, r5, r7]
-  generalize t272 t u h w (i + 1) = ek at TC ⊢
+  generalize t312 t u h w (i + 1) = ek at TC ⊢
   obtain ⟨ce, ck⟩ := ek
   cases el : local? ss s.env (14 :: m) with
   | some c =>
@@ -52,7 +52,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         rw [et] at TC; obtain ⟨C1, C2, C3, C4, C5⟩ := TC
         simp only at C1 C2 C3
         have := nc_le Wd C2 C5
-        simp only [beq_iff_eq, C1, show k1 = 1 from rfl, ite_false, ite_true, C3, t275_ok (show k ≤ 62 by omega)]
+        simp only [beq_iff_eq, C1, show k1 = 1 from rfl, ite_false, ite_true, C3, t315_ok (show k ≤ 62 by omega)]
         exact fin_ok hu Wd H C2 hij hj o _
       | none =>
       rw [et] at TC; simp only [CtrOk] at TC
@@ -71,7 +71,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         have w3 := R1.rd (by omega) 3 (by simp); have w4 := R1.rd (by omega) 4 (by simp); have w5 := R1.rd (by omega) 5 (by simp)
         simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at k2 w1 w3 w4 w5
         have fe : flds ss c = st.flds := by simp [flds, cr]
-        have ES := t271_ok (by omega) Wd (.inr S3)
+        have ES := t311_ok (by omega) Wd (.inr S3)
         by_cases hE : isE ss c = true
         · have k2 := S2.rd (by omega) 2 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at k2
           simp only [k2, ES, hE, ite_true, beq_self_eq_true, ite_self, show ((0 : UInt64) == 1) = false from rfl, show ((0 : UInt64) == 2) = false from rfl, Bool.false_eq_true, ite_false]

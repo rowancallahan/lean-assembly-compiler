@@ -43,7 +43,7 @@ theorem t221_ok (k : UInt64) : match arity k with
 
 theorem t220_rej (t u : Buf) (r i w ia : UInt64) (o : Buf) : Rej u (t220 t u r i 0 w ia o).1 := by
   simp only [t220]
-  generalize t272 t u (bget u (r + 5)) w (i + 1) = p
+  generalize t312 t u (bget u (r + 5)) w (i + 1) = p
   obtain ⟨e, x⟩ := p
   simp only [ite_self]
   repeat' split
@@ -181,7 +181,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     exact .inr ⟨rfl, _, goes_push hu H (k := .cond) rfl (by simp) (.inr T1) (by simp [isArg]) 0 _, by omega, bound, rfl⟩
   simp only [q32, ite_false]
   by_cases q9 : bget t i = 109
-  · simp only [q9, ite_true]; rw [e2]; exact t280_ok ht hu Wd H hc0 hia q9 o
+  · simp only [q9, ite_true]; rw [e2]; exact t320_ok ht hu Wd H hc0 hia q9 o
   simp only [q9, ite_false]
   rw [O q2 q32 q9]
   cases ea : arity (bget t i) with

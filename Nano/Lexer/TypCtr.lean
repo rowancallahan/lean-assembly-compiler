@@ -1,4 +1,4 @@
-/- Nano/Lexer/TypCtr: the constructors of an `inductive` (`t270`) and its row in the tables (`t281`, Typ.lean) against `names`, `ctrsOk`, `mkE` (TypSpec.lean). -/
+/- Nano/Lexer/TypCtr: the constructors of an `inductive` (`t310`) and its row in the tables (`t321`, Typ.lean) against `names`, `ctrsOk`, `mkE` (TypSpec.lean). -/
 import Nano.Lexer.TypTab
 namespace TypSound
 open C DsSpec TypSpec
@@ -10,16 +10,16 @@ theorem Rows.snoc {α} {R : α → UInt64 → UInt64 → Prop} {a : UInt64} {l :
     Rows R (u ++ [x, p]) a (bsize (u ++ [x, p])) (l ++ [f]) := by
   rw [size_two hu]; exact (H.app _).append (.cons (at_last (size_nat (by omega))) h .nil)
 
-/-- `t270`: the constructors from `i` on, after those of `cl` -/
-theorem t270_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i : UInt64) (u : Buf) (F : Nat) (cl : List W), t.length - i.toNat < n → t.length - i.toNat < F → i.toNat ≤ t.length →
+/-- `t310`: the constructors from `i` on, after those of `cl` -/
+theorem t310_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i : UInt64) (u : Buf) (F : Nat) (cl : List W), t.length - i.toNat < n → t.length - i.toNat < F → i.toNat ≤ t.length →
     Rows (CtrR t) u a (bsize u) cl → u.length + t.length ≤ 33554430 + i.toNat →
-    (t270 n t i a u).1 = 0 ∨ ∃ cs w', names F (t.drop i.toNat) = (cs, t.drop (t270 n t i a u).1.toNat) ∧ (t270 n t i a u).2 = u ++ w' ∧ Rows (CtrR t) (u ++ w') a (bsize (u ++ w')) (cl ++ cs) ∧
-      i.toNat ≤ (t270 n t i a u).1.toNat ∧ (t270 n t i a u).1.toNat ≤ t.length ∧ w'.length + i.toNat ≤ (t270 n t i a u).1.toNat ∧ ctrsOk cs = true ∧ ∀ c ∈ cs, c ∉ cl
+    (t310 n t i a u).1 = 0 ∨ ∃ cs w', names F (t.drop i.toNat) = (cs, t.drop (t310 n t i a u).1.toNat) ∧ (t310 n t i a u).2 = u ++ w' ∧ Rows (CtrR t) (u ++ w') a (bsize (u ++ w')) (cl ++ cs) ∧
+      i.toNat ≤ (t310 n t i a u).1.toNat ∧ (t310 n t i a u).1.toNat ≤ t.length ∧ w'.length + i.toNat ≤ (t310 n t i a u).1.toNat ∧ ctrsOk cs = true ∧ ∀ c ∈ cs, c ∉ cl
   | 0, _, _, _, _, h, _, _, _, _ => by omega
   | n + 1, i, u, 0, _, _, h2, _, _, _ => by omega
   | n + 1, i, u, F + 1, cl, h1, h2, hi, R, hu => by
     have L := ht.1
-    simp only [t270, names, beq_iff_eq]
+    simp only [t310, names, beq_iff_eq]
     by_cases h14 : bget t i = 14
     rotate_left
     · simp only [h14, ite_false, name_no h14]
@@ -27,10 +27,10 @@ theorem t270_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i 
     simp only [h14, ite_true]
     rcases name_ok ht h14 with ⟨h0, hn⟩ | ⟨h0, g1, g2, g3, m, hn, hsl, hm⟩
     · simp only [h0]
-      have Z : ∀ v : Buf, (t270 n t 0 a v).1 = 0 := fun v => by
+      have Z : ∀ v : Buf, (t310 n t 0 a v).1 = 0 := fun v => by
         cases n with
         | zero => rfl
-        | succ n => simp [t270, ht.zero]
+        | succ n => simp [t310, ht.zero]
       generalize (if t245 t (i + 1) = 1 then (0 : UInt64) else if t203 16777216 t u (i + 1) a (bsize u) = 0 then t201 16777216 t (i + 1) else 0) = q
       by_cases q1 : q = 1
       · rw [ite_eq_left q1]; exact .inl (Z _)
@@ -56,7 +56,7 @@ theorem t270_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i 
       | some k => rw [e] at G; obtain ⟨_, _, _, -, h, -⟩ := G; exact h b2
     have hb : bpush (bpush u (i + 1)) 0 = u ++ [i + 1, 0] := by simp [bpush]
     rw [hb, hn]
-    have IH := t270_ok ht ha n (t0 t i) (u ++ [i + 1, 0]) F (cl ++ [14 :: m]) (by omega) (by omega) g2
+    have IH := t310_ok ht ha n (t0 t i) (u ++ [i + 1, 0]) F (cl ++ [14 :: m]) (by omega) (by omega) g2
       (R.snoc (by omega) ⟨fun e => by rw [e] at g3; simp at g3, m, _, rfl, hm, po⟩) (by simp; omega)
     rcases IH with IH | ⟨cs, w', d1, d2, d3, d4, d5, d6, d7, d8⟩
     · exact .inl IH
@@ -68,13 +68,13 @@ theorem t270_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i 
         · exact nw
         · intro h; exact d8 c hc (by simp [h])
 
-/-- `t281`: the tables with the new enum -/
-theorem t281_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc : Scope t ss P ds u h []) (N : Nm t x n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none)
+/-- `t321`: the tables with the new enum -/
+theorem t321_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc : Scope t ss P ds u h []) (N : Nm t x n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none)
     (h20 : 20 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (CtrR t) u a (bsize u) cs) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) :
-    (t281 h x a (bsize u) u).length = u.length + 12 ∧ bsize (t281 h x a (bsize u) u) - 12 = bsize u ∧
-      World t (ss ++ [mkE n cs]) (P ++ [bsize u]) (t281 h x a (bsize u) u) ∧ Scope t (ss ++ [mkE n cs]) (P ++ [bsize u]) ds (t281 h x a (bsize u) u) (bsize u) [] := by
+    (t321 h x a (bsize u) u).length = u.length + 12 ∧ bsize (t321 h x a (bsize u) u) - 12 = bsize u ∧
+      World t (ss ++ [mkE n cs]) (P ++ [bsize u]) (t321 h x a (bsize u) u) ∧ Scope t (ss ++ [mkE n cs]) (P ++ [bsize u]) ds (t321 h x a (bsize u) u) (bsize u) [] := by
   have su : (bsize u).toNat = u.length := size_nat (by omega)
-  have E : t281 h x a (bsize u) u = u ++ [h, x, 2, bsize u, 10, 10, 1, 2, 4, 4, a, bsize u] := by simp [t281, t205_eq, bpush]
+  have E : t321 h x a (bsize u) u = u ++ [h, x, 2, bsize u, 10, 10, 1, 2, 4, 4, a, bsize u] := by simp [t321, t205_eq, bpush]
   rw [E]
   generalize hrow : [h, x, 2, bsize u, 10, 10, 1, 2, 4, 4, a, bsize u] = row0
   have A : At (u ++ row0) (bsize u).toNat row0 := by rw [su]; exact at_end _ _

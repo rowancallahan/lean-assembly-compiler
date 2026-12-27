@@ -1,4 +1,4 @@
-/- Nano/Lexer/TypArm: the arms of a match on an enum (`t278` to `t280`, Typ.lean) against the steps of `TypSpec.opnd` and `oper`. -/
+/- Nano/Lexer/TypArm: the arms of a match on an enum (`t318` to `t320`, Typ.lean) against the steps of `TypSpec.opnd` and `oper`. -/
 import Nano.Lexer.TypLet
 namespace TypSound
 open C DsSpec TypSpec
@@ -12,8 +12,8 @@ theorem inArgs_top (s : St) : inArgs s = topArg s.stk := by
   · rfl
   · cases k <;> rfl
 
-/-- `t279`: 0 only outside of every arm -/
-theorem t279_ok (hu : u.length < 33554000) : ∀ (n : Nat) {r : UInt64} {env e l stk}, Stk t ss P ds u r env e l stk → t279 n u r = 1 ∨ inArm stk = false
+/-- `t319`: 0 only outside of every arm -/
+theorem t319_ok (hu : u.length < 33554000) : ∀ (n : Nat) {r : UInt64} {env e l stk}, Stk t ss P ds u r env e l stk → t319 n u r = 1 ∨ inArm stk = false
   | 0, _, _, _, _, _, _ => .inl rfl
   | n + 1, r, env, e, l, stk, H => by
     cases H with
@@ -25,27 +25,27 @@ theorem t279_ok (hu : u.length < 33554000) : ∀ (n : Nat) {r : UInt64} {env e l
       have r1 := B.rd (by omega) 1 (by simp); have r0 := B.rd0 (by simp)
       simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r0 r1
       obtain ⟨k, e1, n1, l1⟩ := f
-      have IH := t279_ok hu n B7
+      have IH := t319_ok hu n B7
       cases k <;> first
         | exact .inr rfl
-        | (left; have := B1.1; simp only [t279, r1, this]; rfl)
+        | (left; have := B1.1; simp only [t319, r1, this]; rfl)
         | (have G : g = 5 ∨ g = 6 := by first | exact .inl B1 | exact .inr B1.1
-           simp only [t279, r1, r0, inArm]
+           simp only [t319, r1, r0, inArm]
            rcases G with rfl | rfl <;> exact IH)
 
-/-- `t278`: an arm after others of type `ty`, or the first one (`ty = 0`) -/
-theorem t278_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hna : topArg s.stk = false)
+/-- `t318`: an arm after others of type `ty`, or the first one (`ty = 0`) -/
+theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hna : topArg s.stk = false)
     {c : Nat} {cp : UInt64} (hc : TyR P c cp) (hE : isE ss c = true) {m p : UInt64} {seen : List Nat} (M : MaskR m seen (nc ss c)) {ty : Nat} (hp : ExR P ty p) (hz : ty = 0 → s.c = 0)
     {i0 i : UInt64} (h0 : i0.toNat < i.toNat) (hi : i.toNat ≤ t.length) {f : Nat} (hf : t.length - i.toNat < f) (o : W) :
     StepOk t ss P ds u o i0 ((arm ss s.env c f seen (t.drop i.toNat)).map fun (l, r1) =>
         if full ss c l = true then (if ty = 0 then ([], s, r1) else ([34], push s (.els ty) s.e s.l, r1))
         else ((if ty = 0 then [] else [34]) ++ armW (new seen l), push s (.arm c l ty) s.e s.l, r1))
-      (t278 t u r cp i m p o) := by
+      (t318 t u r cp i m p o) := by
   have L := ht.1
   obtain ⟨q, g, a, b, p0, h, ex, cu, i1, A, S, hh, he⟩ := H.top
   have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp); have r7 := A.rd (by omega) 7 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r6 r7
-  have T := t273_ok ht (by omega) Wd S hh hc hE 16777216 f i m seen (by omega) hf hi M
+  have T := t313_ok ht (by omega) Wd S hh hc hE 16777216 f i m seen (by omega) hf hi M
   have p0 : p = 0 ↔ ty = 0 := hp.zero Wd
   obtain ⟨sr, ra, rb, n0, n1, -, R1, R2, R3, R4⟩ := nc_en Wd hc hE
   have d10 : bget u (cp + 10) = ra := by simpa using At.rdo (k := 10) R1 (by omega) (by simp)
@@ -55,8 +55,8 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     apply UInt64.toNat_inj.1
     rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), this, n1]
     simp [Nat.shiftRight_eq_div_pow]; omega
-  simp only [t278, r5, r6, r7, d10, d11, N, beq_iff_eq, p0]
-  generalize t273 16777216 t u h cp i m = ja at T ⊢
+  simp only [t318, r5, r6, r7, d10, d11, N, beq_iff_eq, p0]
+  generalize t313 16777216 t u h cp i m = ja at T ⊢
   obtain ⟨j, w⟩ := ja
   simp only at T ⊢
   cases ea : arm ss s.env c f seen (t.drop i.toNat) with
@@ -87,13 +87,13 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         exact .inr ⟨rfl, j, goes_push hu H (k := .els ty) ⟨rfl, hp.get t0⟩ (by simp) he (by simp [isArg]) _ _, by omega, T3, rfl⟩
     · simp only [hF, Bool.false_eq_true, ite_false]
       refine .inr ⟨?_, j, goes_push hu H (k := .arm c l ty) ⟨rfl, hc, hE, T4, hp⟩ (by simp) he (by simp [isArg]) _ _, by omega, T3, rfl⟩
-      simp only [t277_ok T6 L]
+      simp only [t317_ok T6 L]
       by_cases t0 : ty = 0 <;> simp [t0, bpush]
 
-/-- `t280`: the first arm -/
-theorem t280_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hc0 : s.c = 0) (hia : inArgs s = false)
+/-- `t320`: the first arm -/
+theorem t320_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hc0 : s.c = 0) (hia : inArgs s = false)
     {i : UInt64} (h9 : bget t i = 109) (o : W) :
-    StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t280 t u r (i + 1) o) := by
+    StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t320 t u r (i + 1) o) := by
   have L := ht.1
   obtain ⟨x1, x2, x3⟩ := word_at h9 (by decide) L
   obtain ⟨q, g, a, b, p0, h, ex, cu, i1, A, Sc, hh, he⟩ := H.top
@@ -102,11 +102,11 @@ theorem t280_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   rw [x3]
   simp only [opnd, splitTok, show ¬ ((109 : UInt64) = 5) by decide, show ¬ ((109 : UInt64) = 14) by decide, ite_false, Option.bind_some, show ¬ (([109] : W) = [2]) by decide,
     show ([109] : W) = [ARM] from rfl, ite_true, hia, Bool.false_eq_true, false_or]
-  simp only [t280, r5, beq_iff_eq]
-  rcases t279_ok hu 16777216 H with Z | Z
+  simp only [t320, r5, beq_iff_eq]
+  rcases t319_ok hu 16777216 H with Z | Z
   · simp only [Z, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; exact step_rej (rej0 _)
   simp only [Z, Bool.false_eq_true, ite_false]
-  by_cases z1 : t279 16777216 u r = 1
+  by_cases z1 : t319 16777216 u r = 1
   · simp only [z1, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; exact step_rej (rej0 _)
   simp only [z1, ite_false]
   obtain ⟨l, gl, C, LL, G⟩ := id Sc
@@ -121,7 +121,7 @@ theorem t280_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · cases C with | cons c1 c2 c3 c4 c5 =>
         rcases (G n).1 h (by simp) with ⟨d, _, _, _, _, _, _, _, B, _⟩ | ⟨c, _, _, _, _, _, _, _, B⟩ <;>
         · have := B.rd (by omega) 2 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at this; rw [this]; decide
-    have : ¬ (if h = 0 then (0 : UInt64) else if bget u (h + 2) = 0 then t271 u (bget u (h + 3)) else 0) = 1 := by
+    have : ¬ (if h = 0 then (0 : UInt64) else if bget u (h + 2) = 0 then t311 u (bget u (h + 3)) else 0) = 1 := by
       split
       · decide
       · rename_i h0; rw [ite_eq_right (K h0)]; decide
@@ -139,10 +139,10 @@ theorem t280_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     subst hr
     have w2 := B1.rd (by omega) 2 (by simp); have w3 := B1.rd (by omega) 3 (by simp)
     simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w2 w3
-    simp only [h0, w2, w3, ite_false, ite_true, t271_ok (by omega) Wd (.inr B2)]
+    simp only [h0, w2, w3, ite_false, ite_true, t311_ok (by omega) Wd (.inr B2)]
     by_cases hE : isE ss c = true
     · simp only [hE, ite_true, Bool.not_true, Bool.false_eq_true, ite_false]
-      have T := t278_ok ht hu Wd H (by rw [← inArgs_top]; exact hia) B2 hE (mask0 _) (ty := 0) (.inl ⟨rfl, rfl⟩) (fun _ => hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
+      have T := t318_ok ht hu Wd H (by rw [← inArgs_top]; exact hia) B2 hE (mask0 _) (ty := 0) (.inl ⟨rfl, rfl⟩) (fun _ => hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
         (f := (t.drop (i + 1).toNat).length + 1) (by simp) o
       simp only [ite_true, List.nil_append] at T
       rw [ee] at T

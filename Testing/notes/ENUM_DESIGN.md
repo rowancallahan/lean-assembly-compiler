@@ -57,12 +57,14 @@ knows the enum. The `match` stage before it only passes `.red` and `C.red` throu
 
 ## State (branch `keep_round1_enumbool`)
 
-Rules: complete, tested against Lean. nano code, proved equal to its rules: lexer, layout, dot stage, match stage. **Not written yet:** the types stage in nano code with its proof, the regenerated compiler.
-Until then the branch does not build as a whole.
+Enums without `==`: rules, nano code (types stage: `t310` to `t321`, Typ.lean) and the proof that the code follows the rules, from the lexer to the types stage (`DsTop`).
+The counter of `match n with | 0 => … | k + 1 => …` may not be named like an enum or a structure (`CtrSpec.isStr`): that stage drops the name before the types stage can check it.
+Not built yet: `==` with `deriving`, and `Bool`.
 
-## Cost (estimates)
+## Tests
 
-45 to 60 lines of rules (types stage, match stage, two tokens, layout of `inductive`), about 10 KB of nano code, no change to the number rule.
+Gate step `enumnative` (`Testing/nano/enumnative/run.sh`): every program goes to real Lean, to the rules, to the stages in nano code and to `B2.bin`; accepted ones run and must give Lean's values.
+`cases.py`: one program per rule and trap. `names.py`: a binder whose name also means something else, in every place that binds a name. `mut.py`: random changes. `grid.py`: all combinations (below).
 
 ## Tests before code
 

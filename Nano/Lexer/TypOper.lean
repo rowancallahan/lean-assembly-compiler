@@ -376,7 +376,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     obtain ⟨rfl, Nx, Cx, mm2, rfl⟩ := KK
     have b1 : UInt64.ofNat mm = 1 ↔ mm = 1 := by rw [← UInt64.toNat_inj]; simp; omega
     have b2 : UInt64.ofNat mm = 2 ↔ mm = 2 := by rw [← UInt64.toNat_inj]; simp; omega
-    simp only [ite_true, b1, b2, t271_ok (by omega) Wd (.inr hc)]
+    simp only [ite_true, b1, b2, t311_ok (by omega) Wd (.inr hc)]
     by_cases hE : mm = 2 ∧ isE ss s.c = true
     · simp only [hE, ite_true, and_self, not_true_eq_false, and_false, ite_false, ite_self, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
     have k0 : (if (if mm = 2 then if isE ss s.c = true then (1 : UInt64) else 0 else 0) = 1 then (0 : UInt64) else i + 1) = i + 1 := by
@@ -422,7 +422,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
         rw [s6]
         exact .inr ⟨rfl, i + 1 + 1, goes_push hu' H' (k := .els _) ⟨rfl, hc⟩ (by simp) he' (by simp [isArg]) _ _, by omega, by omega, rfl⟩
       · simp only [k34, ite_false]
-        have T := t278_ok ht hu' Wd H' WW.2.1 Ta hE M (ty := s.c) (.inr hc) (fun h => absurd h hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
+        have T := t318_ok ht hu' Wd H' WW.2.1 Ta hE M (ty := s.c) (.inr hc) (fun h => absurd h hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
           (f := (t.drop (i + 1).toNat).length + 1) (by simp) o
         simp only [hc0, ite_false] at T
         exact T

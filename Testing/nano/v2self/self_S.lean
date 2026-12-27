@@ -2065,9 +2065,19 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       else bnew
     else bnew
 
+-- `CtrSpec.isStr`: a structure or an enum is declared from i on with the name [x, y) (1; also if malformed)
+def t156 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i => 1
+  | n + 1, t, x, y, i =>
+    if i < bsize t then
+      let j := t0 t i;
+      if j == 0 then 1 else if (if (if bget t i == 107 then 105 else bget t i) == 105 then t150 t j (t147 t j) x y else 0) == 1 then 1 else t156 n t x y j
+    else 0
+
 -- `CtrSpec.form`: r: the header, [x, y): the counter, the patterns [p, e) and [u + 1, v), the bodies [e + 1, u) and from v + 1 on.  (0, _): rejected
 def t149 (t : Buf) (r x y p e u v : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t x == 14 then t4 t x y else 1) == 1 then (0, o)
+  else if t156 16777216 t x y 0 == 1 then (0, o)
   else if t145 t x y p (e + 1) u == 0 then (0, o)
   else if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then (0, o)
   else
@@ -2499,74 +2509,74 @@ def t233 (t u : Buf) (i j c : UInt64) (o : Buf) : Buf :=
   if c == 10 then t6 16777216 t i j o else t6 16777216 u (bget u (c + 6)) (bget u (c + 7)) o
 
 -- the type c is an enum
-def t271 (u : Buf) (c : UInt64) : UInt64 := if c == 10 then 0 else if bget u (c + 6) == 1 then 1 else 0
+def t311 (u : Buf) (c : UInt64) : UInt64 := if c == 10 then 0 else if bget u (c + 6) == 1 then 1 else 0
 
 -- the constructor named at i, `C.red` or, of the type e, `.red`: its type (0: none) and its number
-def t272 (t u : Buf) (h e i : UInt64) : UInt64 × UInt64 :=
+def t312 (t u : Buf) (h e i : UInt64) : UInt64 × UInt64 :=
   let b := if bget t i == 1 then bget t (i + 1) else 0;
   let r := if b == 46 then 0 else t202 16777216 t u i h;
   let d := if b == 46 then e else if r == 0 then 0 else if bget u (r + 2) == 2 then r else 0;
   let x := if b == 46 then i else if d == 0 then i else t200 16777216 t i (bget u (d + 1));
-  let f := if t271 u d == 0 then 0 else if bget t x == 0 then 0 else if t201 16777216 t (x + 2) == 0 then 0
+  let f := if t311 u d == 0 then 0 else if bget t x == 0 then 0 else if t201 16777216 t (x + 2) == 0 then 0
     else t203 16777216 t u (x + 2) (bget u (d + 10)) (bget u (d + 11));
   if f == 0 then (0, 0) else (d, (f - bget u (d + 10)) >>> 1)
 
 -- the constructors of an arm from i up to `then`: the position after it (0: reject), and the bits m with theirs
-def t273 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
+def t313 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
   | 0, t, u, h, c, i, m => (0, m)
   | n + 1, t, u, h, c, i, m =>
     let j := t0 t i;
-    let (d, x) := t272 t u h c (i + 1);
+    let (d, x) := t312 t u h c (i + 1);
     let y := (m >>> x) &&& 1;
     let k := if bget t i == 14 then (if d == 0 then 0 else if d == c then (if y == 0 then bget t j else 0) else 0) else 0;
     let a := m ||| (k1 <<< x);
-    if k == 33 then (j + 1, a) else if k == 18 then t273 n t u h c (j + 1) a else (0, m)
+    if k == 33 then (j + 1, a) else if k == 18 then t313 n t u h c (j + 1) a else (0, m)
 
 -- the plain number x < 256
-def t274 (x : UInt64) (o : Buf) : Buf := t260 7 0 (bpush (bpush o 5) x)
+def t314 (x : UInt64) (o : Buf) : Buf := t260 7 0 (bpush (bpush o 5) x)
 -- the value `( @ ( x ) )`
-def t275 (x : UInt64) (o : Buf) : Buf := bpush (bpush (t274 x (t260 6 211114822736902 o)) 7) 7
+def t315 (x : UInt64) (o : Buf) : Buf := bpush (bpush (t314 x (t260 6 211114822736902 o)) 7) 7
 
 -- the constructors from i on as one number: `if 1 == $ then $ else 2`
-def t276 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
+def t316 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, t, u, h, c, i, o => o
   | n + 1, t, u, h, c, i, o =>
     let j := t0 t i;
-    let (d, x) := t272 t u h c (i + 1);
-    if bget t j == 18 then t276 n t u h c (j + 1) (t260 5 2336471646734 (t260 6 1161089111038999 (t274 x (bpush o 32))))
-    else t274 x o
+    let (d, x) := t312 t u h c (i + 1);
+    if bget t j == 18 then t316 n t u h c (j + 1) (t260 5 2336471646734 (t260 6 1161089111038999 (t314 x (bpush o 32))))
+    else t314 x o
 -- the test of the arm at i
-def t277 (t u : Buf) (h c i : UInt64) (o : Buf) : Buf :=
+def t317 (t u : Buf) (h c i : UInt64) (o : Buf) : Buf :=
   let z := if bget t (t0 t i) == 18 then k1 else k0;
-  let o1 := t276 16777216 t u h c i (if z == 1 then bpush (bpush o 32) 6 else bpush o 32);
+  let o1 := t316 16777216 t u h c i (if z == 1 then bpush (bpush o 32) 6 else bpush o 32);
   t260 6 1161089111038999 (if z == 1 then bpush o1 7 else o1)
 
 -- the arm at i of a match on the enum c in the part of row s; m: the constructors before; p: the type of the arms before, 0: the first arm
-def t278 (t u : Buf) (s c i m p : UInt64) (o : Buf) : Buf × Buf :=
+def t318 (t u : Buf) (s c i m p : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (s + 5);
   let e := bget u (s + 6);
   let l := bget u (s + 7);
-  let (j, a) := t273 16777216 t u h c i m;
+  let (j, a) := t313 16777216 t u h c i m;
   let o1 := if p == 0 then o else bpush o 34;
   let f := (k1 <<< ((bget u (c + 11) - bget u (c + 10)) >>> 1)) - 1;
   if a == f then
     (if p == 0 then t210 u s h e 0 j else t209 u s 6 p 0 0 e l j, o1)
   else
-    let o2 := t277 t u h c i o1;
+    let o2 := t317 t u h c i o1;
     (t209 u s 12 c a p e l j, o2)
 
 -- row r is in an arm of a match on an enum, with only branches of `if` between
-def t279 : Nat → Buf → UInt64 → UInt64
+def t319 : Nat → Buf → UInt64 → UInt64
   | 0, u, r => 1
   | n + 1, u, r =>
     let y := bget u (r + 1);
-    if y == 12 then 1 else if y == 5 then t279 n u (bget u r) else if y == 6 then t279 n u (bget u r) else 0
+    if y == 12 then 1 else if y == 5 then t319 n u (bget u r) else if y == 6 then t319 n u (bget u r) else 0
 
 -- the first arm of a match on an enum, at i, in the part of row r
-def t280 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
+def t320 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let c := bget u (h + 3);
-  if (if t279 16777216 u r == 1 then 0 else if h == 0 then 0 else if bget u (h + 2) == 0 then t271 u c else 0) == 1 then t278 t u r c i 0 0 o
+  if (if t319 16777216 u r == 1 then 0 else if h == 0 then 0 else if bget u (h + 2) == 0 then t311 u c else 0) == 1 then t318 t u r c i 0 0 o
   else (bpush u 0, o)
 
 -- `let` at i, in the part of row r
@@ -2585,7 +2595,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
     else
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
-      let e := if c == 0 then 0 else t271 u c;
+      let e := if c == 0 then 0 else t311 u c;
       let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (y + 1) == 14 then 0 else 2) else 0) else 0) else 0;
       let o1 := bpush (t6 16777216 t i x o) 9;
       (t209 u r 2 (g + 1) m 0 c (1 - e) (if z == 9 then y + 1 else 0), if e == 1 then t260 5 412333638158 o1 else o1)
@@ -2631,14 +2641,14 @@ def t218 (t : Buf) (i : UInt64) : UInt64 := if t258 4 t i 0 == 3042667 then 1 el
 def t220 (t u : Buf) (r i j w ia : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
   let c := t216 t u h (i + 1);
-  let (e, x) := t272 t u h w (i + 1);
+  let (e, x) := t312 t u h w (i + 1);
   if (if c == 0 then (if e == 0 then 0 else k1) else 0) == 1 then
-    let o1 := t275 x o;
+    let o1 := t315 x o;
     t212 u r e j o1
   else if c == 0 then
     let d := t202 16777216 t u (i + 1) h;
     let y := bget u (d + 2);
-    let k := if d == 0 then 0 else if y == 2 then (if t271 u d == 1 then 0 else 2) else y;
+    let k := if d == 0 then 0 else if y == 2 then (if t311 u d == 1 then 0 else 2) else y;
     let f := bget u (d + 4);
     let z := if k == 0 then 0 else if k == 1 then t201 16777216 t (i + 1) else t218 t (t200 16777216 t (i + 1) (bget u (d + 1)));
     let o1 := if k == 2 then bpush o 6 else t6 16777216 t i j o;
@@ -2672,7 +2682,7 @@ def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   else if y == 8 then (bpush u 0, o)
   else if q == 2 then (if bget u (r + 7) == 2 then (bpush u 0, o) else t215 t u r i o)
   else if q == 32 then (t209 u r 4 0 0 0 10 0 j, bpush o 32)
-  else if q == 109 then t280 t u r j o
+  else if q == 109 then t320 t u r j o
   else
     let k := t221 q;
     (t209 u r 8 10 (10 - k * 2) 0 0 0 (if k == 9 then 0 else j), bpush o q)
@@ -2702,7 +2712,7 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   let j := i + 1;
   if y == 2 then
     let o1 := t208 16777216 t u (bget u (cu + 8)) (bget u (cu + 9)) a 0 (bpush (if b == 1 then bpush o 7 else o) 13);
-    let k := if b == 2 then t271 u cu else 0;
+    let k := if b == 2 then t311 u cu else 0;
     (t210 (t205 u h a 0 cu) s z e1 0 (if q == 13 then (if k == 1 then 0 else j) else 0), o1)
   else if y == 3 then (t210 (t205 (t205 u h a 0 10) z b 0 10) s (z + 4) e1 0 (if q == 13 then j else 0), bpush o 13)
   else if (if q == 33 then y else if q == 34 then y - 1 else 0) == 4 then
@@ -2715,7 +2725,7 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
     let p := bget u (r + 4);
     if (if q == 110 then (if p == 0 then k1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)
     else if bget t j == 34 then (t209 u s 6 cu 0 0 e (bget u (s + 7)) (j + 1), bpush o 34)
-    else t278 t u s a j b cu o
+    else t318 t u s a j b cu o
   else t226 t u s i q y a b (bget u (r + 4)) (t222 u r s o)
 
 -- a body ends at the word q (the end of the text included, bget = 0)
@@ -2879,16 +2889,16 @@ def t252 (t : Buf) (h x a b : UInt64) (u : Buf) : Buf :=
   t205 (t205 (bpush (bpush u3 h) x) 2 r a b) b p q r
 
 -- the constructors from i on as rows, the first of them at a: the position after them (0: reject)
-def t270 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
+def t310 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, t, i, a, u => (0, u)
   | n + 1, t, i, a, u =>
     if bget t i == 14 then
       if (if t245 t (i + 1) == 1 then 0 else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t201 16777216 t (i + 1) else 0) == 1 then
-        t270 n t (t0 t i) a (bpush (bpush u (i + 1)) 0)
+        t310 n t (t0 t i) a (bpush (bpush u (i + 1)) 0)
       else (0, u)
     else (i, u)
 -- the row of the enum at x with the constructors [a, b): the templates of the plain types, no fields
-def t281 (h x a b : UInt64) (u : Buf) : Buf :=
+def t321 (h x a b : UInt64) (u : Buf) : Buf :=
   let p := bsize u;
   bpush (bpush (t205 (t205 (bpush (bpush u h) x) 2 p 10 10) 1 2 4 4) a) b
 
@@ -2936,9 +2946,9 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         t253 n t (bsize u2 - 10) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0) u2 o
       else if q == 107 then
-        let (r, u1) := t270 16777216 t (j + 1) a u;
+        let (r, u1) := t310 16777216 t (j + 1) a u;
         let b := bsize u1;
-        let u2 := t281 h (i + 2) a b u1;
+        let u2 := t321 h (i + 2) a b u1;
         t253 n t (bsize u2 - 12) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0) u2 o
       else if q == 1 then

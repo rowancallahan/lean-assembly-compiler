@@ -56,11 +56,11 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t262) | 100–109 (used: 100–106) |
+| types (structures, enums; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t269, enums t310–t321; t163–t169 and t270–t275: the next structure stage) | 100–110 (enums: 107–110) |
 | propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
-| counter match (`t152`; `CtrSpec`) | t140–t155 | – |
+| counter match (`t152`; `CtrSpec`) | t140–t156 | – |
 | free | t105–t111 | 56–59, 67–70, 74–76 |
-| next free | t156–t159, t274– | 85–89 (90–99: lexer-internal kinds) |
+| next free | t157–t159, t322– | 85–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 

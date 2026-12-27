@@ -322,7 +322,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                 · obtain ⟨z1, z2, z3⟩ := word_at y9 (by decide) L
                   rw [T4, z3]
                   have c0 : ¬ c = 0 := fun h => by have := (T1.pos Wd).2.1; rw [h] at this; simp at this
-                  have IE := t271_ok (by omega) Wd (.inr T1)
+                  have IE := t311_ok (by omega) Wd (.inr T1)
                   simp only [y9, ite_true, c0, ite_false, IE]
                   by_cases hE : isE ss cn = true
                   · have pk : ∀ o : W, t260 5 412333638158 o = o ++ (UID ++ [6]) := fun o => by simp [t260, bpush]; decide

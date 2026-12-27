@@ -1,5 +1,5 @@
-/- Nano/Lexer/TypEnum: enums in the types stage: which types they are (`t271`), a constructor's name (`t272`), the constructors of an arm
-(`t273`: their bits; `t276`, `t277`: the test written for them), Typ.lean, against `isE`, `ctr?`, `arm`, `armW` (TypSpec.lean). -/
+/- Nano/Lexer/TypEnum: enums in the types stage: which types they are (`t311`), a constructor's name (`t312`), the constructors of an arm
+(`t313`: their bits; `t316`, `t317`: the test written for them), Typ.lean, against `isE`, `ctr?`, `arm`, `armW` (TypSpec.lean). -/
 import Nano.Lexer.TypRead
 namespace TypSound
 open C DsSpec TypSpec
@@ -39,14 +39,14 @@ theorem word_okE (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p :
   · have : bget u (0 + 6) = 0 := Wd.base.rd (r := 0) hu 6 (by decide)
     rw [this]; simp [isE, row]
   · exact word_ok hu Wd h
-theorem t271_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : t271 u p = if isE ss c then 1 else 0 := by
+theorem t311_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : t311 u p = if isE ss c then 1 else 0 := by
   rcases h with ⟨rfl, rfl⟩ | h
   · have : bget u (0 + 6) = 0 := Wd.base.rd (r := 0) hu 6 (by decide)
     have e : isE ss 0 = false := by simp [isE, row]
-    simp only [t271, this, e]; decide
+    simp only [t311, this, e]; decide
   · have W := word_ok hu Wd h
     have T : p = 10 ↔ c = 1 := h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
-    simp only [t271, beq_iff_eq, W, T]
+    simp only [t311, beq_iff_eq, W, T]
     by_cases c1 : c = 1
     · subst c1; simp [isE, row]
     · simp [c1]
@@ -64,16 +64,16 @@ theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he :
 def ctrT (ss : List S) (c : Nat) : List W → Option (Nat × Nat)
   | [y] => (row ss c).bind fun s => (s.ctrs.findIdx? fun x => x == y).map fun i => (c, i)
   | _ => none
-/-- what `t272` finds -/
+/-- what `t312` finds -/
 def CtrOk (ss : List S) (P : List UInt64) (res : Option (Nat × Nat)) (p : UInt64 × UInt64) : Prop :=
   match res with
   | none => p.1 = 0
   | some (c, k) => p.1 ≠ 0 ∧ TyR P c p.1 ∧ p.2 = UInt64.ofNat k ∧ k < nc ss c ∧ isE ss c = true
 theorem ctrT_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {d x : UInt64} (hd : ExR P c d) {ps : List W}
-    (hx : isE ss c = true → PathAt t x ps) (f : UInt64) (hf : f = if t271 u d == 0 then 0 else if bget t x == 0 then 0 else if t201 16777216 t (x + 2) == 0 then 0
+    (hx : isE ss c = true → PathAt t x ps) (f : UInt64) (hf : f = if t311 u d == 0 then 0 else if bget t x == 0 then 0 else if t201 16777216 t (x + 2) == 0 then 0
       else t203 16777216 t u (x + 2) (bget u (d + 10)) (bget u (d + 11))) :
     CtrOk ss P (ctrT ss c ps) (if f == 0 then (0, 0) else (d, (f - bget u (d + 10)) >>> 1)) := by
-  have T := t271_ok hu Wd hd
+  have T := t311_ok hu Wd hd
   have no : f = 0 → ctrT ss c ps = none → CtrOk ss P (ctrT ss c ps) (if f == 0 then (0, 0) else (d, (f - bget u (d + 10)) >>> 1)) := fun h1 h2 => by
     rw [h1, h2]; simp [CtrOk]
   by_cases he : isE ss c = true
@@ -126,12 +126,12 @@ theorem ctrT_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
       rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ this, g3]
       simp [Nat.shiftRight_eq_div_pow]; omega
 
-theorem t272_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : World t ss P u) {h ep i : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432)
-    {e : Nat} (he : ExR P e ep) {m r : W} (hi : 0 < i.toNat) (H : identTok (t.drop i.toNat) = some (m, r)) : CtrOk ss P (ctr? ss env e (14 :: m)) (t272 t u h ep i) := by
+theorem t312_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : World t ss P u) {h ep i : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432)
+    {e : Nat} (he : ExR P e ep) {m r : W} (hi : 0 < i.toNat) (H : identTok (t.drop i.toNat) = some (m, r)) : CtrOk ss P (ctr? ss env e (14 :: m)) (t312 t u h ep i) := by
   have E0 : ExR P 0 0 := .inl ⟨rfl, rfl⟩
   obtain ⟨li, C⟩ := name_cases ht H
   -- a name that does not start with a dot
-  have other : (if bget t i == 1 then bget t (i + 1) else 0) ≠ 46 → (∀ n ps, pieces m = n :: ps → ps = [] ∨ n ≠ [14, 0]) → CtrOk ss P (ctr? ss env e (14 :: m)) (t272 t u h ep i) := by
+  have other : (if bget t i == 1 then bget t (i + 1) else 0) ≠ 46 → (∀ n ps, pieces m = n :: ps → ps = [] ∨ n ≠ [14, 0]) → CtrOk ss P (ctr? ss env e (14 :: m)) (t312 t u h ep i) := by
     intro hb hn
     rcases ep : pieces m with _ | ⟨n, ps⟩
     · exact absurd ep (pieces_ne m)
@@ -139,9 +139,9 @@ theorem t272_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     have SC := scope_ok ht hu hi H ep Sc hh
     have zero : ctr? ss env e (14 :: m) = none → CtrOk ss P (ctr? ss env e (14 :: m)) (if (0 : UInt64) == 0 then (0, 0) else (0, ((0 : UInt64) - bget u (0 + 10)) >>> 1)) := fun h => by
       rw [h]; simp [CtrOk]
-    have d0 := t271_ok hu Wd E0
+    have d0 := t311_ok hu Wd E0
     have i0 : isE ss 0 = false := by simp [isE, row]
-    simp only [t272, beq_iff_eq] at hb ⊢
+    simp only [t312, beq_iff_eq] at hb ⊢
     simp only [hb, ite_false]
     generalize t202 16777216 t u i h = q at SC ⊢
     cases el : env.lookup n with
@@ -202,7 +202,7 @@ theorem t272_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     · rfl
   rw [spec]
   have := ctrT_ok ht hu Wd (d := ep) (x := i) he (ps := pieces m') (fun _ => ⟨hi, li, .inr ⟨m', r, i1, i2, i5, rfl⟩⟩) _ rfl
-  simpa only [t272, i1, i2, beq_self_eq_true, ite_true] using this
+  simpa only [t312, i1, i2, beq_self_eq_true, ite_true] using this
 
 /-! ### the bits of the constructors -/
 theorem mask0 (N : Nat) : MaskR 0 [] N := ⟨fun k => by simp, fun k h => by cases h⟩
@@ -249,33 +249,33 @@ theorem mask_add {m : UInt64} {l : List Nat} {N k : Nat} (h : MaskR m l N) (hk :
 /-! ### the constructors of an arm -/
 /-- the constructors `l` of the enum `c` stand from `i` up to `then` -/
 inductive ArmAt (t u : Buf) (h c : UInt64) : UInt64 → List Nat → Prop
-  | one {i k} : (t272 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t0 t i) = 33 → i.toNat + 1 < (t0 t i).toNat → (t0 t i).toNat < t.length → ArmAt t u h c i [k]
-  | more {i k l} : (t272 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t0 t i) = 18 → i.toNat + 1 < (t0 t i).toNat → (t0 t i + 1).toNat = (t0 t i).toNat + 1 → l ≠ [] →
+  | one {i k} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t0 t i) = 33 → i.toNat + 1 < (t0 t i).toNat → (t0 t i).toNat < t.length → ArmAt t u h c i [k]
+  | more {i k l} : (t312 t u h c (i + 1)).2 = UInt64.ofNat k → k ≤ 62 → bget t (t0 t i) = 18 → i.toNat + 1 < (t0 t i).toNat → (t0 t i + 1).toNat = (t0 t i).toNat + 1 → l ≠ [] →
       ArmAt t u h c (t0 t i + 1) l → ArmAt t u h c i (k :: l)
 theorem ArmAt.len {h c i l} (H : ArmAt t u h c i l) : i.toNat + l.length < t.length ∧ l ≠ [] := by
   induction H with
   | one _ _ _ h1 h2 => exact ⟨by simp; omega, by simp⟩
   | more _ _ _ h1 h2 _ _ ih => exact ⟨by simp only [List.length_cons]; omega, by simp⟩
 theorem ctr?_nc {env : List (W × Nat)} {e c k : Nat} {a : W} {p} (h : ctr? ss env e a = some (c, k)) (H : CtrOk ss P (ctr? ss env e a) p) : k < nc ss c := by rw [h] at H; exact H.2.2.2.1
-theorem t273_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h cp : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432)
+theorem t313_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h cp : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432)
     {c : Nat} (hc : TyR P c cp) (hE : isE ss c = true) : ∀ (n f : Nat) (i m : UInt64) (seen : List Nat), t.length - i.toNat < n → t.length - i.toNat < f → i.toNat ≤ t.length → MaskR m seen (nc ss c) →
     match arm ss env c f seen (t.drop i.toNat) with
-    | none => (t273 n t u h cp i m).1 = 0
-    | some (l, r) => r = t.drop (t273 n t u h cp i m).1.toNat ∧ i.toNat < (t273 n t u h cp i m).1.toNat ∧ (t273 n t u h cp i m).1.toNat ≤ t.length ∧ MaskR (t273 n t u h cp i m).2 l (nc ss c) ∧
+    | none => (t313 n t u h cp i m).1 = 0
+    | some (l, r) => r = t.drop (t313 n t u h cp i m).1.toNat ∧ i.toNat < (t313 n t u h cp i m).1.toNat ∧ (t313 n t u h cp i m).1.toNat ≤ t.length ∧ MaskR (t313 n t u h cp i m).2 l (nc ss c) ∧
         ∃ l', l = l'.reverse ++ seen ∧ ArmAt t u h cp i l'
   | 0, _, _, _, _, h, _, _, _ => by omega
   | _ + 1, 0, _, _, _, _, h, _, _ => by omega
   | n + 1, f + 1, i, m, seen, hn, hf, hi, M => by
     have L := ht.1
     have N62 := nc_le Wd hc hE
-    simp only [arm, t273]
+    simp only [arm, t313]
     by_cases h14 : bget t i = 14
     rotate_left
     · simp only [name_no h14, Option.bind_none, beq_iff_eq, h14, ite_false, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide]
     rcases name_ok ht h14 with ⟨h0, hnm⟩ | ⟨h0, g1, g2, g3, nm, hnm, hsl, hm⟩
     · simp only [hnm, Option.bind_none, beq_iff_eq, h14, ite_true, h0, ht.zero, ite_self, show ¬ ((0 : UInt64) = 33) by decide, show ¬ ((0 : UInt64) = 18) by decide, ite_false]
     simp only [hnm, Option.bind_some, beq_iff_eq, h14, ite_true]
-    have T := t272_ok L hu Wd Sc hh (.inr hc) (i := i + 1) (by omega) hm
+    have T := t312_ok L hu Wd Sc hh (.inr hc) (i := i + 1) (by omega) hm
     have T' := T
     cases ec : ctr? ss env c (14 :: nm) with
     | none =>
@@ -304,7 +304,7 @@ theorem t273_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
       by_cases k18 : bget t (t0 t i) = 18
       · obtain ⟨x1, x2, x3⟩ := word_at k18 (by decide) L
         rw [x3]; simp only [k18, ite_true, show ¬ ((18 : UInt64) = 33) by decide, ite_false]
-        have IH := t273_ok ht hu Wd Sc hh hc hE n f (t0 t i + 1) _ (k :: seen) (by omega) (by omega) (by omega) M'
+        have IH := t313_ok ht hu Wd Sc hh hc hE n f (t0 t i + 1) _ (k :: seen) (by omega) (by omega) (by omega) M'
         split at IH
         · exact IH
         · rename_i l r _; obtain ⟨a1, a2, a3, a4, l', a5, a6⟩ := IH
@@ -320,35 +320,35 @@ theorem t273_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
           · cases e
 
 /-! ### the test of an arm -/
-theorem t274_ok {k : Nat} (hk : k ≤ 62) (o : W) : t274 (UInt64.ofNat k) o = o ++ 5 :: LexSpec.le8 k := by
+theorem t314_ok {k : Nat} (hk : k ≤ 62) (o : W) : t314 (UInt64.ofNat k) o = o ++ 5 :: LexSpec.le8 k := by
   have e : LexSpec.le8 k = [UInt64.ofNat k, 0, 0, 0, 0, 0, 0, 0] := by
     have : ∀ k ≤ 62, LexSpec.le8 k = [UInt64.ofNat k, 0, 0, 0, 0, 0, 0, 0] := by decide
     exact this k hk
-  rw [e]; simp [t274, t260, bpush]
-theorem t275_ok {k : Nat} (hk : k ≤ 62) (o : W) : t275 (UInt64.ofNat k) o = o ++ ctrW k := by
+  rw [e]; simp [t314, t260, bpush]
+theorem t315_ok {k : Nat} (hk : k ≤ 62) (o : W) : t315 (UInt64.ofNat k) o = o ++ ctrW k := by
   have : ∀ o : W, t260 6 211114822736902 o = o ++ ([6] ++ UID ++ [6]) := fun o => by simp [t260, bpush]; decide
-  simp [t275, this, t274_ok hk, ctrW, bpush, UID]
+  simp [t315, this, t314_ok hk, ctrW, bpush, UID]
 theorem pk6 (o : W) : t260 6 1161089111038999 o = o ++ ([23] ++ MUW ++ [33]) := by simp [t260, bpush]; decide
 theorem pk5 (o : W) : t260 5 2336471646734 o = o ++ (MUW ++ [34]) := by simp [t260, bpush]; decide
-theorem t276_ok {h c : UInt64} : ∀ {i : UInt64} {l : List Nat}, ArmAt t u h c i l → ∀ (n : Nat) (o : W), l.length < n → t276 n t u h c i o = o ++ orW l := by
+theorem t316_ok {h c : UInt64} : ∀ {i : UInt64} {l : List Nat}, ArmAt t u h c i l → ∀ (n : Nat) (o : W), l.length < n → t316 n t u h c i o = o ++ orW l := by
   intro i l H
   induction H with
   | one h1 h2 h3 _ _ =>
     intro n o hn; obtain ⟨n, rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
-    simp only [t276, h1, h3, t274_ok h2, orW]; rfl
+    simp only [t316, h1, h3, t314_ok h2, orW]; rfl
   | @more i k l h1 h2 h3 _ _ h5 _ ih =>
     intro n o hn; obtain ⟨n, rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
     simp only [List.length_cons] at hn
-    simp only [t276, h1, h3, beq_self_eq_true, ite_true, t274_ok h2, pk6, pk5, ih n _ (by omega)]
+    simp only [t316, h1, h3, beq_self_eq_true, ite_true, t314_ok h2, pk6, pk5, ih n _ (by omega)]
     cases l with
     | nil => exact absurd rfl h5
     | cons a l => simp [orW, bpush]
-theorem t277_ok {h c i : UInt64} {l : List Nat} (H : ArmAt t u h c i l) (hl : t.length < 16777216) (o : W) : t277 t u h c i o = o ++ armW l := by
+theorem t317_ok {h c i : UInt64} {l : List Nat} (H : ArmAt t u h c i l) (hl : t.length < 16777216) (o : W) : t317 t u h c i o = o ++ armW l := by
   have ln := H.len.1
-  have T := fun o => t276_ok H 16777216 o (by omega)
+  have T := fun o => t316_ok H 16777216 o (by omega)
   cases H with
-  | one _ _ h3 _ _ => simp only [t277, h3, T, pk6]; simp [armW, bpush, k0, k1]
+  | one _ _ h3 _ _ => simp only [t317, h3, T, pk6]; simp [armW, bpush, k0, k1]
   | @more _ k l _ _ h3 _ _ h5 _ =>
     have : ¬ (k :: l).length = 1 := by have := List.length_pos_iff.2 h5; simp only [List.length_cons]; omega
-    simp only [t277, h3, T, pk6]; simp [armW, bpush, k0, k1, h5]
+    simp only [t317, h3, T, pk6]; simp [armW, bpush, k0, k1, h5]
 end TypSound

@@ -65,8 +65,8 @@ def strC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
 def enR (t : Buf) (i j r a b : UInt64) : UInt64 :=
   if bget t j == 106 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0
 def enC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
-  let (r, u1) := t270 F t (j + 1) (bsize u) u
-  (enR t i j r (bsize u) (bsize u1), t281 h (i + 2) (bsize u) (bsize u1) u1)
+  let (r, u1) := t310 F t (j + 1) (bsize u) u
+  (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) u1)
 /-- the clauses of a fuel loop after its head `p`; `a`: where the rows of its head start -/
 def fuelE (t : Buf) (h i a : UInt64) (p : UInt64 × Buf × Buf) : Buf × Buf × UInt64 :=
   let b := bsize p.2.1 - 2
@@ -466,9 +466,9 @@ theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd :
       Scope t (ss ++ [mkE (14 :: m) cs]) (P ++ [bsize (enC F t u h i j).2 - 12]) ds (enC F t u h i j).2 (bsize (enC F t u h i j).2 - 12) [] ∧ (bsize (enC F t u h i j).2 - 12).toNat < 33554432 := by
   have L := ht.1
   have su : (bsize u).toNat = u.length := size_nat (by omega)
-  cases hp : t270 F t (j + 1) (bsize u) u with
+  cases hp : t310 F t (j + 1) (bsize u) u with
   | mk r u1 =>
-  have E : enC F t u h i j = (enR t i j r (bsize u) (bsize u1), t281 h (i + 2) (bsize u) (bsize u1) u1) := by unfold enC; rw [hp]
+  have E : enC F t u h i j = (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) u1) := by unfold enC; rw [hp]
   rw [E]
   show enR t i j r (bsize u) (bsize u1) = 0 ∨ _
   by_cases r0' : enR t i j r (bsize u) (bsize u1) = 0
@@ -495,7 +495,7 @@ theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd :
   rw [ite_eq_right big] at r1'
   have Er : enR t i j r (bsize u) (bsize u1) = r := by
     simp only [enR, beq_iff_eq]; rw [ite_eq_left h88, ite_eq_right j4e, ite_eq_right j9e, ite_eq_right ab, ite_eq_right big]
-  have T6 := t270_ok ht (a := bsize u) (by omega) F (j + 1) u ((t.drop (j + 1).toNat).length + 1) [] (by omega) (by simp) (by omega) .nil (by omega)
+  have T6 := t310_ok ht (a := bsize u) (by omega) F (j + 1) u ((t.drop (j + 1).toNat).length + 1) [] (by omega) (by simp) (by omega) .nil (by omega)
   rw [hp] at T6
   rcases T6 with T6 | ⟨cs, w', d1, d2, d3, d4, d5, d6, d7, -⟩
   · exact absurd T6 r1'
@@ -509,8 +509,8 @@ theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd :
   have c62 : cs.length ≤ 62 := by
     rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega)] at big
     simp only [UInt64.reduceToNat] at big; omega
-  obtain ⟨e1, e2, e3, e4⟩ := t281_ok (ds := ds) (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (cs := cs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) cs0 c62
-  generalize t281 h (i + 2) (bsize u) (bsize (u ++ w')) (u ++ w') = u2 at *
+  obtain ⟨e1, e2, e3, e4⟩ := t321_ok (ds := ds) (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (cs := cs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) cs0 c62
+  generalize t321 h (i + 2) (bsize u) (bsize (u ++ w')) (u ++ w') = u2 at *
   rw [Er]
   simp only [e2]
   refine ⟨cs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, cs0, c62, d7, by omega, d5, by omega, by omega, e3, e4, by omega⟩
