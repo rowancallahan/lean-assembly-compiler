@@ -183,7 +183,7 @@ theorem ty_grow {C : SC} {ks : List Nat} {bs tl nx a y nx'} (h : STy C bs tl nx 
       exact (i1 _ _ _ _ h1).trans (i2.1 _ _ _ _ h2)
     · cases hc; rw [i2.2.1 rfl]; exact i1 _ _ _ _ h
 
-theorem args_nil {C : SC} {bs nx ps nx'} (h : SArgs C bs nx ps [] nx') : nx' = nx := by
+theorem args_nil_some {C : SC} {bs nx ps nx'} (h : SArgs C bs nx ps [] nx') : nx' = nx := by
   generalize he : ([] : List Na) = as at h
   induction ps generalizing nx with
   | nil => cases h; rfl
@@ -412,7 +412,7 @@ theorem args_inp {cx : Cx} {B : Bs} {ps : List Ps} {as : List Na} {xs : List X} 
         obtain ⟨r, h4, h5⟩ := Option.bind_eq_some_iff.1 h2
         simp only [Nat.add_one_ne_zero, ite_false, hi, bind, Option.bind_some, h1, h3, h4]; exact ⟨_, rfl⟩
 
-theorem args_cons {cx : Cx} {B : Bs} {p : Ps} {ps : List Ps} {a : Na} {as : List Na} {X : X} {xs : List ExprSpec.X} (hp : p ≠ .inp)
+theorem args_cons_some {cx : Cx} {B : Bs} {p : Ps} {ps : List Ps} {a : Na} {as : List Na} {X : X} {xs : List ExprSpec.X} (hp : p ≠ .inp)
     (h1 : emit cx B (some (psSh p)) a = some (X, some (psSh p))) (h2 : args cx B ps as = some xs) : ∃ ys, args cx B (p :: ps) (a :: as) = some ys := by
   have hl : leadInp (p :: ps) = (0, p :: ps) := by cases p <;> first | exact absurd rfl hp | rfl
   simp only [args, hl, bind, ite_true, Option.bind_some, h1, ne_eq, not_true_eq_false, ite_false, h2]; exact ⟨_, rfl⟩
@@ -458,7 +458,7 @@ theorem prim_info {t p ps rs} (h : primSig t = some (p, ps, rs)) (h5 : p ≠ 5) 
   case h_10 => cases h
   all_goals (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h; first | exact absurd rfl h5 | exact ⟨⟨_, rfl⟩, by decide, by decide, by decide⟩)
 
-theorem emit_cont {cx : Cx} {B : Bs} {i : Nat} (h1 : cx.loop = true) (h2 : findB (fun b => b.2 == .fuel) B = some i) (e : Na) :
+theorem emit_cont_some {cx : Cx} {B : Bs} {i : Nat} (h1 : cx.loop = true) (h2 : findB (fun b => b.2 == .fuel) B = some i) (e : Na) :
     emit cx B (some cx.res) (.cont e) = if (cx.self.2.filter (· != .inp)).length = 1 then
         (cx.self.2.find? (· != .inp)).bind fun p => (emit cx B (some (psSh p)) e).bind fun y => if y.2 ≠ some (psSh p) then none else
           (cx.self.2.mapM fun q => if q == .inp then inpX B else some y.1).bind fun xs => some (apps (.c cx.self.1 []) (.bv i :: xs), none)
@@ -775,11 +775,11 @@ theorem emit_ok {C : SC} {cx : Cx} {ks Nf : List Nat} (K : Ctx C cx ks Nf) {bs t
         by_cases h5 : q = .inp
         · subst h5; obtain ⟨j, h6⟩ := nb_inp (Nf := Nf) (ia.inp hq); exact ⟨.bv j, by simp only [beq_self_eq_true, ite_true, h6]⟩
         · exact ⟨X, by simp [h5]⟩)
-      rw [emit_cont k1 f1]
+      rw [emit_cont_some k1 f1]
       simp only [hself, hlen, List.length_cons, List.length_nil, Nat.zero_add, ite_true, hfind, Option.bind_some, mkFlatA, h3, ne_eq, not_true_eq_false, ite_false, h4]; exact ⟨_, rfl⟩
     | c :: d :: as, ia, h1, _, hlen =>
       obtain ⟨xs, h4⟩ := ia.all _ _ _ (ty_pair h1).2.2 hN hlt hB (fuel_head k3).symm (fun h => k3 (List.mem_of_mem_tail h))
-      rw [emit_cont k1 f1]
+      rw [emit_cont_some k1 f1]
       simp only [hself, hlen, List.length_cons, Nat.add_eq_right, Nat.add_one_ne_zero, ite_false, mkFlatA, h4, Option.bind_some]; exact ⟨_, rfl⟩
   case anil =>
     intro bs nx
@@ -813,16 +813,16 @@ theorem emit_ok {C : SC} {cx : Cx} {ks Nf : List Nat} (K : Ctx C cx ks Nf) {bs t
         subst hf
         obtain ⟨m1, m2⟩ := nt_fuel hm
         obtain ⟨X, h4⟩ := (ia _ _ _ _ h1 (hN.back hgr) hlt hB m2 (by simp)).k rfl m1
-        exact args_cons hp h4 h3
+        exact args_cons_some hp h4 h3
       · have hf : f = false := by rw [hf]; simp [hpf]
         subst hf
         obtain ⟨m1, m2, m3⟩ := mt_ps hp hpf hm
         obtain ⟨X, sh, h4, _, h5⟩ := (ia _ _ _ _ h1 (hN.back hgr) hlt hB m3 (by simp)).u rfl _ m1 (by simp)
-        rw [h5 m2] at h4; exact args_cons hp h4 h3
+        rw [h5 m2] at h4; exact args_cons_some hp h4 h3
     · cases hc
       simp only [List.mem_cons, not_or] at hF
       obtain ⟨m1, m2, m3⟩ := mt_ps hp (fun e => hF.1 e.symm) hm
-      have hn : n2 = n1 := args_nil Ss
+      have hn : n2 = n1 := args_nil_some Ss
       subst hn
       obtain ⟨X, sh, h4, _, h5⟩ := (ia _ _ _ _ h hN hlt hB m3 (by simp)).u rfl _ m1 (by simp)
       rw [h5 m2] at h4
