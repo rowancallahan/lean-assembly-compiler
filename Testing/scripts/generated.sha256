@@ -1,9 +1,9 @@
 19d5c32c44c4e38f62d1bb3c707dfb6598f29658742524a298a8ba5188c111c2  cert:in  Testing/nano/v2self/self_S_input.txt
 889635b55ccad61009453d12a3e41cfc184104d05b6a136573360f2df6406d22  cert:in  Testing/nano/v2self/cert/dump_pc.lean
-d7729ca11670cdb660a6184039e745bd70462c90183f412981ba3f6cef3241b1  cert:in  Testing/nano/v2self/cert/gen_cert.py
+3838e0c208a4de4a39da024fafb967c4e89abe1b46297858fda81ffd1897041e  cert:in  Testing/nano/v2self/cert/gen_cert.py
 c24e66b751e78d2aefbf2b6e534ec49f66cb55dae489f94ec4cc5479226957b0  cert:out  Nano/SelfHost/Cert/All.lean
 e7063b9438ddbdf7a7601c71a8bfcd188df64768a4dd0e250350736954ca37ac  cert:out  Nano/SelfHost/Cert/PC.lean
-644196bc5395068bfe2cd51dcdd5cc42e9f87c76dd91db8e6bd5c9777081178a  cert:out  Nano/SelfHost/Cert/Specs.lean
+69c9e2d3fe737e0daddd5b5a2efdac3c95953082f4b92385e754700dd60305b0  cert:out  Nano/SelfHost/Cert/Specs.lean
 54e7361b285ebe0d661ad8ccc323c3f1c1393a70f11592784e524b76d62137a2  cert:out  Nano/SelfHost/Cert/Defs0.lean
 37c0f9cfa022279fd97cd204ebba69c113fde07e8622ebbb8e383fda286b2158  cert:out  Nano/SelfHost/Cert/Defs1.lean
 14d5b28b7e47cde63869d8893eb5f5ffd4b1a91828c8a536bc766bb5fc26a456  cert:out  Nano/SelfHost/Cert/Defs10.lean
@@ -264,7 +264,7 @@ cf051e9bdac8e02bc8e82b4d2cac7d1906befabb72c1ca28907ebebe05bf6d43  srclink:out  N
 8bb3004e920d1eb5b2f206daa601fc38f4824a80577cab15ba86afed90203d46  srclink:out  Nano/SelfHost/SrcLink/Chain.lean
 a33a44183a5c54f4d7c9fe18636875e9e53352fd8efa680ccd1fb47eaea173bb  srclink:out  Nano/SelfHost/SrcLink/Top.lean
 2878b4f6c930912214a378e14fa8ef0ff33552575a25449750e96bde55695ea3  certarm-src:in  Testing/nano/v2self/arm/rv2arm.lean
-d7729ca11670cdb660a6184039e745bd70462c90183f412981ba3f6cef3241b1  certarm-src:in  Testing/nano/v2self/cert/gen_cert.py
+3838e0c208a4de4a39da024fafb967c4e89abe1b46297858fda81ffd1897041e  certarm-src:in  Testing/nano/v2self/cert/gen_cert.py
 d435351333305b9e864a678b48f7b779447e862c224c3d6dab24adc19fc3a65f  certarm-src:out  Nano/SelfHost/CertArm/Src.lean
 35973e216de791564f403857da877f13dd5640b91bdc77000e9048d1458a5906  names:in  Testing/nano/v2self/names/dump_root.lean
 b9c11b5e90bf3d730d349d0e9f7ccde6488dedea66b416d72c1706e231eebc2b  names:in  Testing/nano/v2self/names/gen_names.py

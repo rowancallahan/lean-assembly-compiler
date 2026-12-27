@@ -2,6 +2,7 @@
 import Nano.SelfHost.Cert.Tac
 import Nano.SelfHost.Cert.PC
 import Nano.SelfHost.Cert.OutSpec
+set_option maxRecDepth 10000   -- the call rules look def i up in a list by `rfl`, one level per def (default: 512)
 namespace Cert
 open NanoMain ParSpec
 
