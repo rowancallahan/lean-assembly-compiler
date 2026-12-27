@@ -49,20 +49,20 @@ It cannot fail on a changed *definition* under a statement, which happens in eve
 | x86 (part) | `image_check` on an empty image; `objdump_check` compares its counts (by reading) | |
 | selfhost | R, A, M1, M2; a byte of B2 or GA_arm; a certificate edited | |
 | fuzz_lean | R, script by script (11), A: 3 scripts run | |
-| numrule | @NUM@ | |
+| numrule | OPEN | OPEN: R, A, no Lean, an empty must-reject list: planned, stopped for another gate |
 | stages | R, A; an expected stage changed; a program gone | M1, M2, N: not its subject |
 | fuzz_qemu | R, A, M1, M2, M3 | |
 | varshift | R, A, M3, no Lean | M1, M2: tests shifts only |
 | fuzz_j | R, A, M1, M2 (new) | |
 | own | R, A, N, no Lean | M1, M2: not its subject |
-| fuzz_feat | @FEAT@ | |
-| regress | @REG@ | B1, not B2, is under test in neg_widths, owndiff |
-| regress_slow | @SLOW@ | |
+| fuzz_feat | R, M1 (28 mismatches), M2 (97), no Lean | A: hundreds of findings printed, but not finished in 25 min (it shrinks each one) |
+| regress | R (14 of 19 scripts), A (15), M1, M2, N, no Lean; a test script in no step | M1, M2: only through byte comparisons, no script notices the wrong value; B1, not B2, is under test in neg_widths, owndiff |
+| regress_slow | OPEN | OPEN: R, M2 planned |
 | mathlib | R, M1, M2, no Lean; `sorry` in a lemma | |
 | kernels | R, A, M1, M2, M3, no Lean; wrong expected output; no kernels | |
 | cleanstop | R, A, C1; an empty program | M1, M2: no `%`, `^^^` in it |
 | leanc | LeanC edited, source changed, no Lean | |
-| terms | @TERMS@ | |
+| terms | its own self-test: 12,735 changes of meaning, all reported | R: it tests the reference front end, not the compiler. OPEN: a fault in the operator table |
 | proofgen | done by TRIAL-EXPORT (`gate_faults.py`) | |
 
 ## 4. Weak spots that stay
