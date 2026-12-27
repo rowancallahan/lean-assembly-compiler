@@ -1,6 +1,6 @@
 /- Machine bridge (Opus box E): multi-word value semantics.  `SemW` = a fragment's semantics (environment, stack
 pointer, heap ↦ result words and heap); combinators `one`/`hd1`, `nilS`, `pairS`, `ifS`, `letS` (+ `setW`), the IF head
-`ifHeadG`/`cmpJ` with `step_cmp`, and `hrel_sp`.  The fragment contract and its run theorems are the safe ones:
+`brHd`/`cmpJ` with `step_cmp`, and `hrel_sp`.  The fragment contract and its run theorems are the safe ones:
 `EVHwS` (EVSDefs.lean), `nilX`/`pairX`/`ifX`/`letX` (EVSComp.lean). -/
 import Nano.Run.HeapEV
 import Nano.Base.CmpTab
@@ -48,7 +48,8 @@ instance (cmp : Nat) (a b : UInt64) : Decidable (cmpF cmp a b) := by unfold cmpF
 /-- the machine's comparison is Sem's (`SemCore.ev` tests `CmpTab.sem`) -/
 theorem cmpF_iff (c : Nat) (x y : UInt64) : cmpF c x y ↔ CmpTab.sem c x y = true := Iff.rfl
 
-def ifHeadG (cmp lt : Nat) : List J := [.ld 6 31 0, .ld 5 31 8, .addi 31 31 16, cmpJ cmp, .jal 0 ((lt : Int) + 2)]
+/-- the IF head behind its operands (t0, t1 loaded): the branch over the jump to ELSE -/
+def brHd (cmp lt : Nat) : List J := [cmpJ cmp, .jal 0 ((lt : Int) + 2)]
 
 def ifS (cmp : Nat) (SP ST SE : SemW) : SemW :=
   fun env sp H => (SP env sp H).bind fun r => match r.1 with
