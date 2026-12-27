@@ -43,6 +43,8 @@ def WHE : UInt64 := 106  -- `where`
 def IND : UInt64 := 107  -- `inductive`
 def ARM : UInt64 := 109  -- the first arm of a match on an enum: its constructors, then `then` (`DsSpec.armE`)
 def ARN : UInt64 := 110  -- a later arm
+def TST : UInt64 := 114  -- the condition before it is a `Bool` (`DsSpec.cgo`): the test `== true`
+def PRP : UInt64 := 115  -- the value that follows is a proposition in Lean: only where a `Bool` is expected (`ValSpec`)
 
 /-- the scrutinee's name `$` (`DsSpec.MU`) -/
 def MUW : W := [14, 1, 36, 0]
@@ -113,6 +115,8 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
 def mkE (n : W) (cs : List W) : S :=
   { name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
+/-- the type `Bool`: the enum `#` (`DotSpec.BOOL`) -/
+def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => s.name == [14, 1, 35, 0] | none => false
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/
@@ -265,7 +269,7 @@ def inArm : List Fr → Bool
 /-- the value of a field of type `c` starts at `r`, in a part with `l`: is it written as `( @ ( … ) )`?  Not if it starts with a
 name or a primitive: that gives it a type.  A `let` (a `match` is one) in such a value is refused, except in an argument of a call:
 Lean postpones it, and a later `p.x < 5` finds the type of `p.x` open -/
-def wrap (ss : List S) (l : Nat) (c : Nat) (r : W) : Bool := l == 1 && (c == 1 || isE ss c) && (r.headD 0 == 5 || r.headD 0 == 6 || r.headD 0 == 32)
+def wrap (ss : List S) (l : Nat) (c : Nat) (r : W) : Bool := l == 1 && (c == 1 || isE ss c) && (r.headD 0 == 5 || r.headD 0 == 6 || r.headD 0 == 32 || r.headD 0 == PRP)
 def opn (b : Bool) : W := if b then [6] ++ UID ++ [6] else []
 def shut (b : Bool) : W := if b then [7, 7] else []
 
@@ -308,7 +312,8 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       (arm ss s.env c (r.length + 1) [] r).map fun (l, r1) =>
         if full ss c l then ([], s, r1) else (armW (new [] l), push s (.arm c l 0) s.e s.l, r1)
     | [] => none
-  else if a = [32] then (if inArgs s then none else some ([32], push s .cond 1 0, r))
+  else if a = [PRP] then (if isB ss (want s) = true then some ([], s, r) else none)
+  else if a = [32] then (if inArgs s then none else some ([32], push s .cond 0 0, r))
   else if a = [6] then
     match r with
     | k :: r1 =>
@@ -369,7 +374,8 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
         else ([34] ++ armW (new seen l), push s1 (.arm c l s.c) s1.e s1.l, r1)
     | .letp x y => if k = 13 then some ([13], after s1 [(y, 1), (x, 1)], r) else none
     | .cond =>
-      if k = 23 ∨ k = 20 then some ([k], { s with c := 0, env := s1.env }, r)
+      if k = TST then (if isB ss s.c then some ([23, 5, 1, 0, 0, 0, 0, 0, 0, 0], { s with e := s.c, env := s1.env }, r) else none)
+      else if k = 23 ∨ k = 20 then (if s.c = 1 ∨ (k = 23 ∧ isB ss s.c = true) then some ([k], { s with c := 0, e := s.c, env := s1.env }, r) else none)
       else if k = 33 then some ([33], push s1 .thn s1.e s1.l, r) else none
     | .thn => if k = 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r) else none
     | .par =>

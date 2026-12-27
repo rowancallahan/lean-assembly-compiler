@@ -28,8 +28,7 @@ recommended_spelling register_error_explanation register_sym_dsimp register_sym_
 repeat return rfl run_cmd run_elab run_meta scoped seal set_library_suggestions set_option show show_term show_term_elab
 simproc simproc_decl sorry suffices syntax tactic_alt tactic_extension tactic_name tactic_tag
 termination_by theorem throwNamedError throwNamedErrorAt trailing_parser try unif_hint universe unless unlock_limits
-unsafe unseal until using variable while with_weak_namespace without_expected_type
-true false""".split()
+unsafe unseal until using variable while with_weak_namespace without_expected_type""".split()
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
