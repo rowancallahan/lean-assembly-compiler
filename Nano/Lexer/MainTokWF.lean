@@ -35,7 +35,7 @@ inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
   | kw {r : List UInt64} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokLM r → TokLM (t :: r)
   | num {r : List UInt64} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokLM r → TokLM (5 :: bs ++ r)
-  | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
+  | id {r : List UInt64} (nm : List UInt64) : ParSpec.NmOK nm → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLM r → TokLM (t :: r)
@@ -125,7 +125,21 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
         rcases c' with c' | ⟨l, u⟩
         · exact .kw k a b c' ht
         · exact .fn k l u ht
-      · have hne : ((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64 ≠ [] := by simp [hw]
+      · have hne : ParSpec.NmOK (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) := by
+          rename_i hk
+          refine ⟨by simp [hw], fun q hq => ?_, fun hq => ?_⟩
+          · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hq
+            have h1 := u.toNat_lt
+            refine ⟨by simpa using h1, fun e => ?_⟩
+            have h2 : u = 46 := by apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat e; simpa using this
+            subst h2
+            exact absurd (List.all_eq_true.1 (List.all_takeWhile (l := c :: rr) (p := LexSpec.isW)) _ hu) (by decide)
+          · obtain ⟨p, h1, h2⟩ := List.mem_map.1 hq
+            have h3 : p = (c :: rr).takeWhile LexSpec.isW := by
+              refine List.map_inj_right (f := UInt8.toUInt64) (fun a b h => ?_) |>.1 h2
+              apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat h; simpa using this
+            rw [← h3] at hk
+            exact (by decide : ∀ p ∈ ParSpec.preW, LexSpec.kwTable.lookup p ≠ none) p h1 hk
         have := TokLM.id (((c :: rr).takeWhile LexSpec.isW).map UInt8.toUInt64) hne ht
         simpa [List.flatMap_map, List.append_assoc] using this
     · cases h
