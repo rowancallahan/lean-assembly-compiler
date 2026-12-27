@@ -18,7 +18,7 @@
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
 #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointCloseX86)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
-#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 16 fragments,
+#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
 #                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
 #                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
 #                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
@@ -127,13 +127,13 @@ s_bridge() {
 s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
   O="$W/close_e2e.out"
-  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 16 ] || { echo "expected 16 fragment lines"; exit 1; }
+  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 17 ] || { echo "expected 17 fragment lines"; exit 1; }
   ! grep -q "emit failed" "$O" || exit 1
   ! grep -q "false" "$O" || exit 1
-  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 16 ]
+  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 17 ]
   grep -q "^pre: .*PreOk true" "$O"
   grep -q "^closePre: .*PreOk true" "$O"
-  echo "CloseE2E: 16/16 fragments all true; PreOk true (prelude, closePre)"
+  echo "CloseE2E: 17/17 fragments all true; PreOk true (prelude, closePre)"
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
