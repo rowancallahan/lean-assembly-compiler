@@ -518,12 +518,12 @@ theorem sem_last {κ : Nat} {p : List DefA} {inp : List UInt8} {f : Fn} {l : Lis
     (h : (means inp κ [] p).getLast? = some f) (hf : f [] = .ok [.b l]) : Sem κ p inp = .ok (l.map UInt64.toUInt8) := by
   unfold Sem; rw [h]; simp only [hf]
 
-theorem pre_all : Pre [] 451 = means [] κC [] PC.all := by
+theorem pre_all : Pre [] 453 = means [] κC [] PC.all := by
   unfold Pre; rw [List.take_of_length_le (by decide)]
 
 theorem last_all : (means [] κC [] PC.all).getLast? = some (F [] 452 PC.d452) := by
   have h := cal 452 453 PC.d452 rfl
-  have hn := pre_length [] 451 (by decide)
+  have hn := pre_length [] 453 (by decide)
   rw [pre_all] at h hn
   rw [List.getLast?_eq_getElem?, hn]; exact h
 
