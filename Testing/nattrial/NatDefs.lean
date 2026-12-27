@@ -5,7 +5,7 @@ import TextCheck
 open Lean Meta Elab ProofGen
 namespace NatTrial
 elab "nano_defs " ns:ident f:str : command => do
-  let bytes ← IO.FS.readBinFile (((← getFileName) : System.FilePath).parent.get! / f.getString)
+  let bytes ← IO.FS.readBinFile ((((← getFileName) : System.FilePath).parent.getD ".") / f.getString)
   let o ← match ExprSpec.emitXs bytes.toList with
     | .ok o => pure o | .error w => throwError "nano_defs: nano's front end rejects {f.getString}: {w}"
   let nn := (← getCurrNamespace) ++ ns.getId
@@ -24,7 +24,7 @@ elab "nano_defs " ns:ident f:str : command => do
 
 /-- `nano_reads NS "FILE"` (after `nano_defs`): the theorem `NS.reads : emitXs NS.src = .ok NS.table`, checked by the kernel -/
 elab "nano_reads " ns:ident f:str : command => do
-  let bytes ← IO.FS.readBinFile (((← getFileName) : System.FilePath).parent.get! / f.getString)
+  let bytes ← IO.FS.readBinFile ((((← getFileName) : System.FilePath).parent.getD ".") / f.getString)
   let nn := (← getCurrNamespace) ++ ns.getId
   Command.liftTermElabM <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do
     let tab := mkConst (nn ++ `table)

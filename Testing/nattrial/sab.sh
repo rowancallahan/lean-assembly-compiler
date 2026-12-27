@@ -1,6 +1,6 @@
 #!/bin/bash
 # NAT-TRIAL: sab.sh: each line damages one operation of Helpers.nano (in a scratch copy); the lemma of that operation must then fail to check
-H=$(cd "$(dirname "$0")" && pwd); export LEAN_PATH=$H/.lake/build/lib/lean; W=$(mktemp -d); cd $W; n=0; bad=0
+H=$(cd "$(dirname "$0")" && pwd); export LEAN_PATH=$H/../trialexport/.lake/build/lib/lean; W=$(mktemp -d); cd $W; n=0; bad=0
 go() { # name, sed on Helpers.nano, file
   sed "$2" $H/Helpers.nano > Helpers.nano; cmp -s Helpers.nano $H/Helpers.nano && { echo "NO CHANGE: $1"; bad=1; return; }
   # the damaged Lib gets another namespace, so that the built one can stay imported

@@ -21,4 +21,4 @@ roots = ["PtUser", "PtUserTable", "PtProof", "SumUser", "SumUserTable", "SumProo
 [[lean_lib]]
 name = "NatRules"
 srcDir = "../nattrial"
-roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas"]
+roots = ["CapEv", "Res", "NoStop", "NatDefs", "NatLemmas", "IntLemmas", "NatProg", "NatProgProof", "NatProgConverse"]
