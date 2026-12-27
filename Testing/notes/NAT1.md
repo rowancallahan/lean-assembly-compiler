@@ -6,6 +6,7 @@ Design: `NAT_NATIVE.md` on `keep_round1_natnative`. Numbers that do not fit in 6
 ## Result
 
 * **No wrong value and no wrong accept** in 20,000 fresh random programs, 99 attacks, 47,040 grid programs and 50 natural ones.
+* **Ten programs written by someone else: 0 of 10 accepted as written**, 8 after respelling, 2 impossible (next section but one). This is the more honest number.
 * **The type rules refuse none of the 45 natural programs that nano's grammar can express after respelling.** Yet only **19 of 50 are accepted as written**: spelling and recursion are the problem, not types.
 * The design holds. The next gain is in the grammar: six small spellings bring 19 to 42.
 
@@ -39,7 +40,7 @@ the change (often it is in a `let` that is never used), 0 missed.
 
 ## Natural programs
 
-23 from the book *Functional Programming in Lean* (of the 29 in FEATURE_BLOCKERS that need only `Nat`, five also need enums and one is a proof), 27 written by me. **Caveat:** I also wrote the rules, so my 27 may lean towards what works.
+23 from the book *Functional Programming in Lean* (of the 29 in FEATURE_BLOCKERS that need only `Nat`, five also need enums and one is a proof), 27 written by me. **Caveat:** I also wrote the rules, so my 27 lean towards what works, as the ten programs below show.
 
 As written: 19 of 50 (6 of 23 book, 13 of 27 own). Why the 31 others are refused, in the order that wins most:
 
@@ -55,6 +56,25 @@ As written: 19 of 50 (6 of 23 book, 13 of 27 own). Why the 31 others are refused
 | `let rec`, no result type, `n.toNat` | 45 |
 
 The last 5 need recursion that nano's loop cannot do: `gcd` (well-founded), `fib` and `halve` twice (`n + 2`), `ackermann` (nested). `gcd` with a fuel argument is accepted.
+
+### Ten programs by the coordinating session (`natural/ten.txt`, `ten_respelled.txt`)
+
+Written before their author read the rules, and not adapted. Accepted as written: **0 of 10**. After a respelling that keeps the algorithm: 8 of 10, 0 wrong values.
+
+| program | why refused as written | respelled |
+|---|---|---|
+| isqrt | `≤` | accepted |
+| collatzLen | `≤`, `if … = …` | accepted |
+| digitSum | `match fuel with`, `=` | accepted |
+| powMod | `match e with` on the second parameter | accepted, `e` first |
+| isPrime | `Bool` results, `≥` | accepted, 0 and 1 for `Bool` |
+| score | `≤`; `max lo (a - b)`: `max` takes only names and numbers | accepted |
+| daysInMonth | `Bool` result of `leap` | accepted |
+| change | `if … = …` | accepted |
+| isTriangle | `List.range`, a function as argument | impossible: needs lists and closures |
+| sumTo | `for … in`, `mut` | impossible: needs `do` notation |
+
+The type rules refuse none of the 8. `=`, `≤` and `≥` alone would give isqrt, collatzLen and change; `Bool` two more; the loop spelling two more; `max` of an expression one.
 
 ## `| n + 1 => …` with `n` used as a value
 

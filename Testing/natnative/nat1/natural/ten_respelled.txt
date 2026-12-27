@@ -1,0 +1,67 @@
+#### isqrt | unicode_le
+def isqrtAux : Nat → Nat → Nat → Nat
+  | 0, _, r => r
+  | fuel + 1, n, r => if (r + 1) * (r + 1) <= n then isqrtAux fuel n (r + 1) else r
+def isqrt (n : Nat) : Nat := isqrtAux n n 0
+-- m
+def g (a b c : Nat) : Nat := isqrt a
+#### collatzLen | unicode_le equals_sign
+def collatz : Nat → Nat → Nat → Nat
+  | 0, _, steps => steps
+  | fuel + 1, n, steps =>
+    if n <= 1 then steps
+    else if n % 2 == 0 then collatz fuel (n / 2) (steps + 1)
+    else collatz fuel (3 * n + 1) (steps + 1)
+def collatzLen (n : Nat) : Nat := collatz 1000 n 0
+-- m
+def g (a b c : Nat) : Nat := collatzLen a
+#### digitSum | match_succ equals_sign
+def digitSum : Nat → Nat → Nat
+  | 0, _ => 0
+  | f + 1, n => if n == 0 then 0 else n % 10 + digitSum f (n / 10)
+-- m
+def g (a b c : Nat) : Nat := digitSum 20 (a * b)
+#### powMod | match_succ counter_not_first
+def powMod : Nat → Nat → Nat → Nat
+  | 0, b, m => 1 % m
+  | e + 1, b, m => b * powMod e b m % m
+-- m
+def g (a b c : Nat) : Nat := powMod b a (c + 1)
+#### isPrime | Bool
+def divides (d n : Nat) : UInt64 := if n % d == 0 then 1 else 0
+def isPrimeFrom : Nat → Nat → Nat → UInt64
+  | 0, _, _ => 1
+  | fuel + 1, d, n => if d * d > n then 1 else if divides d n == 1 then 0 else isPrimeFrom fuel (d + 1) n
+def isPrime (n : Nat) : UInt64 := if n < 2 then 0 else isPrimeFrom n 2 n
+-- m
+def g (a b c : Nat) : Nat := if isPrime a == 1 then 1 else 0
+#### score | unicode_le
+def clampSub (a b lo : Nat) : Nat := if a - b < lo then lo else a - b
+def dist (a b : Nat) : Nat := if a < b then b - a else a - b
+def score (a b : Nat) : Nat := let d := dist a b; if d <= 3 then 10 - d else clampSub 10 d 1
+-- m
+def g (a b c : Nat) : Nat := score a b
+#### daysInMonth | Bool
+def leap (y : Nat) : UInt64 := if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 then 1 else 0
+def daysInMonth (y m : Nat) : Nat :=
+  match m with
+  | 2 => if leap y == 1 then 29 else 28
+  | 4 | 6 | 9 | 11 => 30
+  | _ => 31
+-- m
+def g (a b c : Nat) : Nat := daysInMonth (1900 + a) (b % 13)
+#### change | equals_sign
+def bits : Nat → Nat → Nat
+  | 0, acc => acc
+  | n + 1, acc => if (n + 1) % 2 == 1 then acc + 1 else acc
+def ceilDiv (a b : Nat) : Nat := (a + b - 1) / b
+def pages (items perPage : Nat) : Nat := if perPage == 0 then 0 else ceilDiv items perPage
+def change (cents : Nat) : Nat :=
+  let q := cents / 25
+  let r := cents % 25
+  let d := r / 10
+  let r := r % 10
+  let n := r / 5
+  q + d + n + r % 5
+-- m
+def g (a b c : Nat) : Nat := change a + pages a b + bits a b
