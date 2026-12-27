@@ -31,6 +31,7 @@ Strictness: NMUT (default N) mutants per feature of the nano-accepted programs (
 nano accepts gets the same two checks (Lean alone, no namespace wrapper).  Findings are shrunk (lines, then tokens) and
 written to DIR/findings/.  Exit 1 on any finding.  Results: DIR/feat_SEED.json."""
 import json, os, random, re, subprocess, sys, zlib
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
@@ -421,7 +422,7 @@ def accepts(src):   # by the native compiler when there is one: about 40 compile
     _, qe, sh, cc = next((x for x in TARGETS if x[0] == "x86"), TARGETS[0])
     return bool(run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)[0])
 def drawn(j): return program(random.Random(f"{SEED}/{j[0]}/{j[1]}"), j[0])
-AGAIN = ("mix", "cmp", "prop", "trivia", "nam", "lit", "match", "asc")   # sets of which nano rejected about half or more: a rejected program tests nothing
+AGAIN = ("mix", "cmp", "prop", "trivia", "nam", "lit", "match", "asc", "fun")   # sets of which nano rejected about half or more: a rejected program tests nothing
 def program(rng, feat):
     """(source text, the Lean name of the entry m).  The sets in AGAIN: a def (then the main def, then the trivia) that nano rejects is drawn again,
     up to 40 times; mix takes the longest of 4 accepted ones (the first is mostly a short one).  A program is accepted only when every def is: 1 in 20
@@ -574,9 +575,10 @@ def nano(job):
     for t, qe, sh, cc in TARGETS:
         if len(job) > 3 and job[3] and t not in job[3]: continue
         code, err = run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)   # 512 MB is not enough for the compiler
-        assert not NANORUN or code is None or re.search(r"status [01]\b", err), (tag, err)   # out of memory is not a rejection
         if code is None: res[t] = "compile timeout"; continue
-        if not code: res[t] = None; continue
+        m = re.search(r"status (-?\d+)", err)
+        if not m: raise RC.Crash(f"{cc} on {tag}: no status line: {err[-300:]}")
+        if RC.verdict(int(m[1]), code, (cc, tag)) is None: res[t] = None; continue
         fn = f"{T}/{tag}.{t}.bin"; open(fn, "wb").write(code); outs = []
         for i in ins:
             o, err = run(qe, f"{D}/{sh}", fn, bytes(i), 60)
@@ -660,7 +662,7 @@ BASE = os.environ.get("BASE")   # a directory with the base compiler (B2.bin, sh
 def on_base(src, ins, kind):
     """the base compiler accepts src too (STRICT), and its code gives the same outputs as this compiler's (VALUE)"""
     if not BASE or kind == "TARGETS": return False
-    code, _ = q(["qemu-riscv64", f"{BASE}/shim_rv", f"{BASE}/B2.bin"], src.encode())
+    code = RC.compiled(["qemu-riscv64", f"{BASE}/shim_rv", f"{BASE}/B2.bin"], src.encode())
     if not code: return False
     if kind == "STRICT": return True
     fn = f"{T}/base.bin"; open(fn, "wb").write(code)

@@ -8,7 +8,9 @@ set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"
 cc -O2 "$V/run/nanorun.c" -o "$W/nanorun"
 fail() { echo "FAIL: $*"; exit 1; }
-comp() { grep -v '^--' "$D/alias/$1.lean" > "$W/$1.src"; rm -f "$W/$1.rv"; "$W/nanorun" "$V/B2.bin" "$W/$1.src" "$W/$1.rv" > /dev/null 2>&1 || true; }
+riscv64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_rv.c" -o "$W/shim_rv"
+# $1.rv is empty if B2 rejects; a compiler that crashes stops the test (run/runcode.py)
+comp() { grep -v '^--' "$D/alias/$1.lean" > "$W/$1.src"; python3 "$V/run/runcode.py" qemu-riscv64 "$W/shim_rv" "$V/B2.bin" < "$W/$1.src" > "$W/$1.rv"; }
 for p in same_var same_param; do comp $p; [ ! -s "$W/$p.rv" ] || fail "B2 accepts $p"; done
 echo "PASS B2 rejects same_var, same_param"
 k=0

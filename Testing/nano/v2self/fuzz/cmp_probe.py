@@ -6,6 +6,7 @@ accepts a text Lean rejects (GAP), or nano's output differs from Lean's `#eval` 
 are listed as narrow (allowed).  The two-operand probes run the condition on all 25 pairs of the values
 0, 1, 2^64-1, 7, 2^64-2; the four-operand probes on all 81 choices of 0, 1, 2^64-1.  UNPROVEN test glue."""
 import os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 D = sys.argv[1]
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 INP = bytes([0, 1, 255, 7, 9])
@@ -110,10 +111,10 @@ for i, (name, src) in enumerate(P):
     open(f"{T}/s{i}.src", "wb").write(src.encode())
     n = {}
     for tag, q, b, c in TARGETS:
-        code = subprocess.run(q + [f"{D}/{b}", f"{D}/{c}"], input=src.encode(), capture_output=True).stdout
+        code = RC.compiled(q + [f"{D}/{b}", f"{D}/{c}"], src.encode())
         if not code: n[tag] = None; continue
         open(f"{T}/c{i}.{tag}", "wb").write(code)
-        r = subprocess.run(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], input=INP, capture_output=True).stdout
+        r = RC.output(q + [f"{D}/{b}", f"{T}/c{i}.{tag}"], INP)
         n[tag] = "[" + ",".join(str(v) for v in r) + "]"
     assert len({n[t[0]] is None for t in TARGETS}) == 1, f"the compilers disagree on {name}: {n}"
     N = "REJ" if n["rv"] is None else "ok"

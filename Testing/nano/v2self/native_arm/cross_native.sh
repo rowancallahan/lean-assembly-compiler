@@ -13,10 +13,9 @@ srcs=("$V"/examples/*.lean "$D"/edge/*.lean "$V/self_S_input.txt" "$D/self_A_inp
 fail=0; n=0
 for s in "${srcs[@]}"; do
   grep -v '^--' "$s" > "$T/x.src"
-  c1=$($RV "$V/B2.bin" < "$T/x.src" 2>/dev/null | sha256sum); c2=$($A "$V/arm/B2_arm.bin" < "$T/x.src" 2>/dev/null | sha256sum)
-  c3=$($A "$T/B2_na.bin" < "$T/x.src" 2>/dev/null | sha256sum)
-  a1=$($RV "$T/GA_rv.bin" < "$T/x.src" 2>/dev/null | sha256sum); a2=$($A "$T/GA_tr.bin" < "$T/x.src" 2>/dev/null | sha256sum)
-  a3=$($A "$T/GA_arm.bin" < "$T/x.src" 2>/dev/null | sha256sum)
+  k=0; for c in "$RV $V/B2.bin" "$A $V/arm/B2_arm.bin" "$A $T/B2_na.bin" "$RV $T/GA_rv.bin" "$A $T/GA_tr.bin" "$A $T/GA_arm.bin"; do
+    k=$((k + 1)); python3 "$V/run/runcode.py" $c < "$T/x.src" > "$T/x.$k" 2> "$T/x.log" || { cat "$T/x.log"; echo "FAIL: $c crashed on $s"; exit 1; }; done
+  c1=$(sha256sum < "$T/x.1"); c2=$(sha256sum < "$T/x.2"); c3=$(sha256sum < "$T/x.3"); a1=$(sha256sum < "$T/x.4"); a2=$(sha256sum < "$T/x.5"); a3=$(sha256sum < "$T/x.6")
   n=$((n + 1))
   if [ "$c1" = "$c2" ] && [ "$c2" = "$c3" ] && [ "$a1" = "$a2" ] && [ "$a2" = "$a3" ]; then :; else
     fail=1; echo "MISMATCH $(basename "$s"): C ${c1:0:8} ${c2:0:8} ${c3:0:8}  CA ${a1:0:8} ${a2:0:8} ${a3:0:8}"; fi

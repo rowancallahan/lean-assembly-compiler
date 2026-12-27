@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""TRIAL: self-test of the proof tool's checked mode. Lean gets a program with ONE token changed, nano the original text: the tool must give no
+theorem. A pair that is proved all the same is printed with its change (it must then be a change without effect). usage: sab.py WORKDIR [N]"""
+import glob, os, random, re, subprocess, sys
+from multiprocessing import Pool
+T = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.abspath(T + '/../..'); W = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 40
+TOK = re.compile(r"--[^\n]*|/-.*?-/|\s+|[A-Za-z_][A-Za-z0-9_'.]*|\d+|<<<|>>>|&&&|\|\|\||\^\^\^|:=|=>|==|.", re.S)
+SW = {'+': '-', '-': '+', '*': '+', '&&&': '|||', '|||': '&&&', '^^^': '|||', '<<<': '>>>', '>>>': '<<<', '<': '==', '==': '<', '/': '%', '%': '/'}
+r = random.Random(20261227); P = []
+fs = sorted(glob.glob(f'{TOP}/Testing/nano/v2self/examples/*.lean') + glob.glob(f'{TOP}/Testing/programs/kernels/*.lean'))
+while len(P) < N:
+    f = r.choice(fs); t = open(f).read()
+    if re.search(r'^-- lib: math$', t, re.M): continue
+    k = TOK.findall(t); c = [i for i, x in enumerate(k) if x in SW or x.isdigit() and k[i-2:i-1] != ['|']]
+    if not c: continue
+    i = r.choice(c); x = k[i]
+    P.append((f, t, ''.join(k[:i] + [SW.get(x) or str(int(x) + 1)] + k[i+1:]), f"{x} -> {SW.get(x) or int(x) + 1} after {''.join(k[max(0, i-6):i])!r}"))
+def go(j):
+    _, t, u, _ = P[j]; d = f'{W}/s{j}'; os.makedirs(d, exist_ok=True); open(f'{d}/N.lean', 'w').write(t); open(f'{d}/L.lean', 'w').write(u)
+    x = subprocess.run([T + '/prove.sh', 'check', f'{d}/L.lean', d], capture_output=True, text=True, env=dict(os.environ, NANOTEXT=f'{d}/N.lean')); return x.returncode, x.stdout + x.stderr
+if __name__ == '__main__':
+    n = {}
+    with Pool(2) as p:
+        for (f, _, _, w), (rc, o) in zip(P, p.imap(go, range(N), chunksize=1)):
+            k = 'PROVED' if rc == 0 else 'no theorem: not shown equal' if 'not shown equal' in o else 'no theorem: Lean rejects the changed text' if 'nano_prove:' not in o else 'no theorem: other'
+            n[k] = n.get(k, 0) + 1
+            if k in ('PROVED', 'no theorem: other'): print(k, os.path.basename(f), w, '|', re.sub(r'\s+', ' ', o[o.find('nano_prove'):])[:200], flush=True)
+    print(n)
