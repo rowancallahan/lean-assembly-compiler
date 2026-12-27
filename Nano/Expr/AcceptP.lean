@@ -469,7 +469,7 @@ theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hle
   obtain ⟨⟨toks, hT⟩, -⟩ := DsSpec.ds_tokWF (lexesN_tokWF h0) hd
   have htk := tokens_of hT
   have hkeep : NameSpec.namesOk ts = true := by
-    obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show ((DsSpec.dsN t0).bind AscSpec.dsA).bind NameSpec.keep = some ts from hd)
+    obtain ⟨c0, h, hk⟩ := Option.bind_eq_some_iff.1 (show (((PropSpec.props t0).bind DsSpec.dsN).bind AscSpec.dsA).bind NameSpec.keep = some ts from hd)
     unfold NameSpec.keep at hk; split at hk
     · cases hk; assumption
     · cases hk
