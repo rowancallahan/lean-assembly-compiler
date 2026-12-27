@@ -91,7 +91,7 @@ theorem len_all (f : Nat) :
   case A.call =>
     intro cx tl n r nx e ty r' nx' _ _ _ nc; simp only [List.length_cons] at *; omega
   case C =>
-    intro cx n r nx id d as r1 nx1 _ _ ng
+    intro cx n r nx id d as r1 nx1 _ _ _ ng
     have := serL_dropInp d.params (fr d.cj (as.map (·.1))); rw [serL_fr] at this
     simp only [L, Nd.ser, List.length_cons]; omega
   case G.nil =>

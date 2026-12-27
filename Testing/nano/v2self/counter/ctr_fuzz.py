@@ -10,7 +10,10 @@ def prog(r):
     if r.random()<.4: st.insert(r.randrange(k+1),"L")
     j=r.randrange(len(st)+1); names=r.sample(["a","b","c","s","acc","x","k"],len(st)); res=r.choice("UUUP")
     form=r.choice(["clause","clause","match","match","fun","colon"]); cn=r.choice(["n","fuel","i"]); pn=r.choice([cn,"n","p","_"] if form!="clause" else ["n","p"]) 
-    if pn in names: pn="q"
+    clash=r.random()   # one name for two things: the later binder wins, or Lean refuses the pattern
+    if clash<.06: names[r.randrange(len(names))]=pn if r.random()<.6 else cn
+    elif clash<.10: names[r.randrange(len(names))]=r.choice(["f","g",names[0]])
+    elif pn in names: pn="q"
     us=[n for n,t in zip(names,st) if t=="U"]; ps=[n for n,t in zip(names,st) if t=="P"]; bs=[n for n,t in zip(names,st) if t=="B"]; ls=[n for n,t in zip(names,st) if t=="L"]
     def u(d,sc):
         q=r.random(); A=sc+[f"{p}.1" for p in [] ]
@@ -65,6 +68,12 @@ def prog(r):
         if h>j or h==0: d=f"def f {g} : {' → '.join(ty[h:]+[R])}\n"+"".join(cl(["_"]*(len(nm)-h) if h<len(nm) else ["_"],Z) for _ in [0])   # must be refused or harmless
         else: d=f"def f {g} : {' → '.join(ty[h:]+[R])}\n"+(cl(z[h:],Z)+cl(s[h:],S))
     a=[{"U":"(rd x 1)","P":"(rd x 2, 5)","L":"x","B":"(bpush bnew (rd x 0))"}[t] for t in st]; cnt=r.choice(["5","1","0","(len' x)","len9 x","3"]) ; cnt="(len' x)" if "len" in cnt else cnt; a.insert(j,cnt); e="f "+" ".join(a)
+    if r.random()<.25:   # blocks with `let`s of both kinds in the arguments: the counter's one stands anywhere
+        L=["(let z := rd x 1; z + z)","(let (p, q) := (rd x 0, 7); p + q)","(let z := rd x 1; let (p, q) := (z, rd x 0); q)"]
+        a=[r.choice(L) if t=="U" and r.random()<.6 else y for t,y in zip(st[:j]+["N"]+st[j:],a)]
+        if r.random()<.6: a[j]=r.choice(["(let z := rd x 1; len' x)","(let (p, q) := (rd x 0, rd x 1); if p < q then len' x else len' x)","(let (p, q) := (rd x 0, 3); if p < q then 3 else 4)","(let z := rd x 0; 3)","(if rd x 1 < 3 then len' x else len' x)","((len' x))","(3)"])
+        e="f "+" ".join(a)
+    if r.random()<.12: top+=f"def {r.choice(['g',cn,pn,names[0]])} (z : UInt64) : UInt64 := z ^^^ 3\n"
     b=e if res=="U" else f"let (p, q) := {e}; p * 7 + q"
     return top+d+f"def m (x : List UInt8) : List UInt8 := let r := ({b}); put (put (put [] r) (r >>> 8)) (r >>> 60)\n",form,j
 INS=[[],[1,2,3],[7,0,9,4,4],[255,3,200,1,1,1,1,9]]

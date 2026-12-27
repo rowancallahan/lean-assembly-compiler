@@ -337,7 +337,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     intro cx tl n r nx e ty r' nx' _ _ _ nc
     exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
   case C =>
-    intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
+    intro cx n r nx id d as r1 nx1 hd _ _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
     cases hk
     exact .call (ps := (sigOf d).1) (dropInp_tyF d.cj d.params _ hl1 (t1 Γ hΓ hl)) (DT_get hd)

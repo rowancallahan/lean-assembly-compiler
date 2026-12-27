@@ -154,7 +154,8 @@ structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC 
 /-- `pCallDef`: the call of an earlier def -/
 structure CallCl (MC : Nat → MotC) (MG : Nat → MotG) (f : Nat) : Prop where
   call : ∀ (cx : Cx) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI) (as : List (Nd × Ty)) (r1 : List Tok) (nx1 : Nat)
-      (hd : findDef cx.defs n = some (id, d)) (hg : pArgs f cx (mv d.cj d.params) r nx = some (as, r1, nx1)),
+      (hd : findDef cx.defs n = some (id, d)) (hg : pArgs f cx (mv d.cj d.params) r nx = some (as, r1, nx1))
+      (hc : (d.cj ≠ 0 ∨ d.params.head? = some .fuel) → cntOk d.cj (fr d.cj as) = true),
     MG f cx (mv d.cj d.params) r nx as r1 nx1 → MC (f + 1) cx n r nx (.call id (dropInp d.params (fr d.cj (as.map (·.1))))) (.s d.res) r1 nx1
 
 /-- `pArgs`: one atom per parameter -/
@@ -369,9 +370,13 @@ theorem pCallDef_step {MC : Nat → MotC} {MG : Nat → MotG} {f : Nat} (c : Cal
   unfold pCallDef at h
   split at h
   · rename_i hd
-    obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    exact c.call _ _ _ _ _ _ _ _ _ hd hg (hG _ _ _ _ _ _ _ hg)
+    obtain ⟨⟨as, r1, nx1⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
+    simp only at h
+    split at h
+    · cases h
+    rename_i hc
+    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    exact c.call _ _ _ _ _ _ _ _ _ hd hg (fun h0 => by simpa using fun e => hc ⟨h0, e⟩) (hG _ _ _ _ _ _ _ hg)
   · cases h
 
 theorem pArgs_step {MG : Nat → MotG} {MT : Nat → MotE} {f : Nat} (c : ArgsCl MG MT f) (hT : HT MT f) (hG : HG MG f) : HG MG (f + 1) := by
@@ -641,7 +646,7 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     · exact c.loc _ _
     · exact NdCl.args (fun x hx => (List.mem_append.1 hx).elim (ng0.2 x) (ng.2 x)) _ x hx
   case C =>
-    intro cx n r nx id d as r1 nx1 _ _ ng; rw [fr_map]; exact c.call _ _ (NdCl.args (fun x hx => ng.2 x (fr_mem.1 hx)) _)
+    intro cx n r nx id d as r1 nx1 _ _ _ ng; rw [fr_map]; exact c.call _ _ (NdCl.args (fun x hx => ng.2 x (fr_mem.1 hx)) _)
   case G.nil =>
     intro cx ts nx; exact ⟨rfl, fun _ h => by simp at h⟩
   case G.cons =>

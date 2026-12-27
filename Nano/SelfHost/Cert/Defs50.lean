@@ -40,8 +40,8 @@ theorem ok_279 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 
 theorem ok_280 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 280) :
     Spec280 inp (defMean inp κC ms PC.d280) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v121 a0 a1 a2) PC.b280 ([.b a0, .w a1, .w a2] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1
+  refine defMean_den (C.v215 a0 a1) PC.b280 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b280
   den_unfold
   den
@@ -49,7 +49,7 @@ theorem ok_280 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_281 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 281) :
     Spec281 inp (defMean inp κC ms PC.d281) := by
   intro a0 a1 a2
-  refine defMean_den (C.v122 a0 a1 a2) PC.b281 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v121 a0 a1 a2) PC.b281 ([.b a0, .w a1, .w a2] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b281
   den_unfold
   den

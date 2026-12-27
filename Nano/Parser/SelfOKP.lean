@@ -129,14 +129,14 @@ theorem sm_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
   case A.cont =>
-    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ _ ng0 ng
-    exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (ng x)))))
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ ng0 ng
+    exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0))))))
   case A.self =>
     -- G5: a non-tail self-call
-    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ ng0 ng
-    exact SM_self (by simp [hself]) (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (ng x))))
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 _ _ ng0 ng
+    exact SM_self (by simp [hself]) (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0)))))
   case C =>
-    intro cx n r nx id d as r1 nx1 hd _ ng
+    intro cx n r nx id d as r1 nx1 hd _ _ ng
     have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
     rw [fr_map]
     exact SM_call hi (SML_dropInp (SML_map (fun x hx => ng x (fr_mem.1 hx))))
