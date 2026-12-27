@@ -342,3 +342,4 @@ Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (1
 |---|---|
 | `combo.py` (new): 41 hand texts for these combinations | 33 accepted, 6 valid ones refused (marked `-` in the file), 2 that Lean refuses too, 0 wrong |
 | `grid.py 31`, with new rows for conditions, loops and uses | 1,505 programs: Lean accepts 1,229, nano 825, 0 wrong |
+| `prove.py 7 300` with the newest oracle (4a1d60f6), now also on `combo.py` | 354 programs, 97 accepted, for all 97 Lean's kernel proves: nano's text computes the same `m` |
