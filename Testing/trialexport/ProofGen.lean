@@ -1128,11 +1128,15 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     -- NANO_TEXT=skip (the fuzzer): the check of the text is left as a hypothesis, which stays in the statement
     let reads ← if (← IO.getEnv "NANO_TEXT") == some "skip" then pure none else TextCheck.check nn bytes tabE addThm
     let small := reads.isSome
+    let conclL := mkApp2 (mkConst ``Trial.CodeComputesLoaded) srcE mE
+    let finL (h : Expr) := mkAppN (mkConst ``Trial.codeComputesLoaded) #[srcE, tabE, mE, mkConst (nn ++ `computes), h]
     if let some h := reads then
       addThm (nn ++ `reads) readT h
       addThm (nn ++ `correct) concl (fin (mkConst (nn ++ `reads)))
+      addThm (nn ++ `correct_loaded) conclL (finL (mkConst (nn ++ `reads)))
     else
       addThm (nn ++ `correct_if_read) (.forallE `text_is_read_as_table readT concl .default) (.lam `h readT (fin (.bvar 0)) .default)
+      addThm (nn ++ `correct_loaded_if_read) (.forallE `text_is_read_as_table readT conclL .default) (.lam `h readT (finL (.bvar 0)) .default)
     let t3 ← IO.monoMsNow
     -- the final environment holds the theorems themselves (not promises)
     for d in st.outs do for (n, _, _) in d.decls do
@@ -1141,6 +1145,17 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let ax ← collectAxioms main
     for a in ax do unless [``propext, ``Classical.choice, ``Quot.sound].contains a do throwError "nano_prove: axiom {a}"
     logInfo m!"nano_prove ok: {main}; m = {m}; {o.length} defs, {bytes.length} bytes; translate {t1 - t0} ms, kernel {t2 - t1} ms, text {t3 - t2} ms{if small then "" else " (text: NOT in the kernel, a hypothesis)"}; axioms {ax}"
+
+/-- the theorem's statement with `CodeComputes` written out, for the report -/
+elab "nano_statement" : command => do
+  let nn := (← getCurrNamespace) ++ `nano
+  Elab.Command.liftTermElabM do
+    for s in ["correct", "correct_if_read", "correct_loaded", "correct_loaded_if_read"] do
+      let n := nn ++ .mkSimple s
+      let some ci := (← getEnv).find? n | continue
+      let t ← deltaExpand ci.type fun c => c == ``Trial.CodeComputes || c == ``Trial.CodeComputesLoaded
+      let f ← withOptions (fun o => (o.setBool `pp.unicode.fun true).set `pp.maxSteps (100000 : Nat)) <| ppExpr t.headBeta
+      IO.println s!"STATEMENT {n}\ntheorem {n} :\n  {(f.nest 2).pretty 120}\nEND"
 
 elab "nano_prove" k:ident f:str : command => do
   match k.getId with

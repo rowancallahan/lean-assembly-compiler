@@ -1,0 +1,57 @@
+"""TRIAL: nanoc.sh's last step: runs the code files against Lean's `m` and prints the report. usage: report.py HERE OUT NAME CACHE USER INPUTS"""
+import os, random, re, subprocess, sys
+H, O, n, B, U, K = sys.argv[1:]; K = int(K); os.chdir(O); random.seed(20261226)
+log = open('prove.log').read(); ok = re.search(r'nano_prove ok: ([^;]*); m = ([^;]*); (\d+) defs, (\d+) bytes;.*?axioms \[(.*?)\]', log, re.S); assert ok
+thm, m, defs, size, ax = ok.groups(); ax = [a.strip() for a in ax.split(',')]; full = thm.endswith('.correct')
+st = dict(re.findall(r'^STATEMENT (\S+)\n(.*?)\nEND$', log, re.S | re.M)); assert thm in st
+ins = [[], [0], [7], [255] * 9, list(range(40))] + [[random.randrange(256) for _ in range(random.randrange(1, 60))] for _ in range(K - 5)]
+open('ev.lean', 'w').write(f'import P_{n}\n' + ''.join(f'#eval IO.println s!"OUT {{{m} {i}}}"\n' for i in ins))
+prefix = subprocess.run(['lean', '--print-prefix'], capture_output=True, text=True, check=True).stdout.strip()
+r = subprocess.run(['lean', 'ev.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH=f'.:{H}/.lake/build/lib/lean:{prefix}/lib/lean')); assert r.returncode == 0, r.stdout
+want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; assert len(want) == len(ins)
+def rv(i):
+    open('in', 'wb').write(bytes(i))
+    if os.path.exists('out'): os.remove('out')
+    subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out'], capture_output=True, check=True); return list(open('out', 'rb').read())
+def shim(cmd): return lambda i: list(subprocess.run(cmd, input=bytes(i), capture_output=True).stdout)
+runs = [('RISC-V (RV64)', 'rv64', 'the C interpreter nanorun', rv),
+        ('ARM (AArch64)', 'arm64', 'qemu-aarch64', shim(['qemu-aarch64', B + '/shim_arm', n + '.arm64.bin']) if os.path.exists(B + '/shim_arm') else None),
+        ('x86-64', 'x86_64', 'this machine', shim([B + '/shim_x86', n + '.x86_64.bin']) if os.path.exists(B + '/shim_x86') else None)]
+res = []
+for name, ext, how, f in runs:
+    if f is None: res.append((name, ext, 'NOT RUN (no emulator or compiler for it on this host)')); continue
+    for i, w in zip(ins, want): got = f(i); assert got == w, f'WRONG OUTPUT, {name}: input {i}, code {got}, Lean {w}'
+    res.append((name, ext, f'run on {how}: equal to Lean\'s `{m}` on {len(ins)} of {len(ins)} inputs'))
+short = lambda s: re.sub(r'\b(Proven\.Top\.Alloc|Proven\.Top|NanoMain|ExprSpec|Trial)\.', '', s)
+print(f'''nanoc report for {os.path.basename(U)}
+
+WHAT WAS MADE (in {O})
+  {n}.nano  the program in nano's language: {defs} defs, {size} bytes''')
+for name, ext, how in res: print(f'  {n}.{ext}.bin  {name} code, {os.path.getsize(f"{n}.{ext}.bin")} bytes; {how}')
+print(f'''  P_{n}.lean  the Lean file with your program and the theorem; P_{n}.olean its compiled form
+
+WHAT IS PROVED (checked by Lean's kernel; axioms: {', '.join(ax)})
+{short(st[thm])}
+
+  and the same for machines whose loader must map the memory blocks (the form of the ARM and x86-64 theorems):
+
+{short(st[thm.replace('.correct', '.correct_loaded')])}
+
+IN WORDS
+  `{m}` is your Lean function, unchanged. `nano.src` is the content of {n}.nano, byte by byte.
+  For a compiler proved correct in this repo: if it turns that text into code, then on every input the code ends with `{m} input` in the
+  output block, if it was started as `StartCorrect` says, has enough work memory, stays under nano's capacity (`NoCap`), and the result
+  fits the output block. Nothing is said about running time.
+  Compilers with such a proof (each in its own Lean package; this report does not build them):
+    RISC-V   NanoMain.C_correctLO                                (Nano/Main/RvTop.lean)
+    ARM      Proven.Apc.Blocks.C_correct_native_release_armDM    (Arm/apc/Blocks/ArmDMRelease.lean)
+    x86-64   X86K.C_correct_release_x86K                         (Testing/x86/X86K/XRelease.lean)''')
+if not full: print(f'''
+NOT PROVED: THE TEXT CHECK
+  The theorem above has a hypothesis `text_is_read_as_table`: that nano's front end reads {n}.nano as the program the proof is about.
+  It was only checked by running the front end, not by the kernel.''')
+print(f'''
+NOT PROVED, ONLY TESTED
+  The three .bin files were made by running nano's compiler, compiled by itself (B2.bin), on an interpreter written in C. That these files
+  are what the proved compile function returns for {n}.nano is not a theorem here; the inputs above are the test of it.
+  Trusted: Lean's kernel, the machine models, and the statement itself (Testing/notes/TRUST.md).''')

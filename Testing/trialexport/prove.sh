@@ -5,11 +5,11 @@ set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); M=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); W=${3:-$(mktemp -d)}; mkdir -p "$W"; W=$(readlink -f "$W")
 V=$H/../nano/v2self; export LEAN_PATH=$H/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean; cd "$W"; ulimit -v ${MEMKB:-12000000}
 T=${NANOTEXT:-$U}; [ "$M" = gen ] && T=$W/$N
-{ echo "import ProofGen"; echo "namespace NanoUser"; grep -v '^import ' "$U" || true; echo; echo "end NanoUser"; echo "namespace NanoUser"; echo "nano_prove $M \"$T\""; } > "P_$N.lean"
+{ echo "import ProofGen"; echo "namespace NanoUser"; grep -v '^import ' "$U" || true; echo; echo "end NanoUser"; echo "namespace NanoUser"; echo "nano_prove $M \"$T\""; [ -z "${STATEMENT:-}" ] || echo nano_statement; } > "P_$N.lean"
 timeout ${SECS:-300} lean --tstack=400000 -DElab.async=false -DmaxRecDepth=100000 -o "P_$N.olean" "P_$N.lean" > prove.log 2>&1 || { cat prove.log; echo "FAIL prove: exit"; exit 1; }
 if grep -q "PANIC\|out of bounds" prove.log; then echo "FAIL prove: the tool panicked"; exit 1; fi
 grep "nano_prove ok" prove.log
-[ "$M" = gen ] || exit 0
+[ "$M" = gen ] && [ -z "${NORUN:-}" ] || exit 0
 cc -O2 "$V/run/nanorun.c" -o nanorun
 ./nanorun "$V/B2.bin" "$N.nano" "$N.bin" 1024 > nr.log 2>&1 || { cat nr.log; echo "FAIL: B2 rejects the text"; exit 1; }
 [ -s "$N.bin" ] || { echo "FAIL: B2 rejects the text"; exit 1; }

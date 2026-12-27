@@ -17,6 +17,21 @@ theorem codeComputes {src : List UInt8} {o : List (String × X × X)} {f : List 
     (hev : ∀ input, Ev (progOf o) [.l input] mainX (.l (f input))) (he : emitXs src = .ok o) : CodeComputes src f :=
   fun _ _ H compiled input s call hr => nano_lean_main H src o f ⟨he, hev⟩ compiled input s call hr
 
+/-- the same for a machine whose loader must map the blocks (`CompileCorrectLoaded`, the form of the ARM and x86-64 theorems) -/
+def CodeComputesLoaded (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
+  ∀ (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA),
+    CompileCorrectLoaded machine executable writable compile →
+    ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
+      ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+        (StartCorrect machine startState call compiled.code input) ∧ (LoaderMaps executable writable startState call compiled.code) ∧
+        (memoryNeeded compiled input ≤ call.workLength) ∧ ((f input).length ≤ call.outputLength)) →
+      ∃ finishState, Finishes machine startState call (f input) finishState
+
+theorem codeComputesLoaded {src : List UInt8} {o : List (String × X × X)} {f : List UInt8 → List UInt8}
+    (hev : ∀ input, Ev (progOf o) [.l input] mainX (.l (f input))) (he : emitXs src = .ok o) : CodeComputesLoaded src f :=
+  fun _ _ _ _ H _ input _ _ hr => entrySrc_loaded H he hr.1 (Nat.lt_of_le_of_lt hr.2.2.1.inputSmall (by decide)) hr.2.1 (hev input) hr.2.2.1
+    hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
+
 def reads (t : List UInt8) (o : List (String × X × X)) : Bool :=
   match emitXs t with | .ok o' => o' == o | .error _ => false
 
