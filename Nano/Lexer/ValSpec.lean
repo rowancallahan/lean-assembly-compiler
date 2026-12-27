@@ -50,7 +50,7 @@ def look : Nat → List UInt64 → Nat → Nat → Bool → Bool → Nat × Bool
 def T : List UInt64 := DotSpec.bool 111
 def F : List UInt64 := DotSpec.bool 112
 
-/-- the rewrite.  `cs`: what is open, innermost first: 1 a condition; 2, 3, 4 a value (`kind`), 5 the call at the end of a value 3, 6 of a value 4; 7 a parenthesis; 8 a parenthesis in a condition.
+/-- the rewrite.  `cs`: what is open, innermost first: 0 the text; 1 a condition; 2, 3, 4 a value (`kind`), 5 the call at the end of a value 3, 6 of a value 4; 7 a parenthesis; 8 a parenthesis in a condition.
 `st`: 1 a value starts here, 2 an operand of `&&` `||` `!` or a whole condition starts here, 0 neither -/
 def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
   | 0, _, _, _ => none
@@ -60,9 +60,9 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
       if k.1 = 1 then none else (go f ts (k.1 :: cs) 2).map ((if k.2 then [32] else [115, 32]) ++ ·)
     else
     let c := cs.headD 0
-    if ts = [] ∨ stops ((splitTok ts).map (·.1) |>.getD []) = true ∧ 2 ≤ c ∧ c ≤ 6 then
-      if 2 ≤ c ∧ c ≤ 6 then (go f ts cs.tail 0).map ((if c = 2 then [33] ++ T ++ [34] ++ F else if c = 6 then [34] ++ F else []) ++ ·)
-      else if cs = [] then some [] else none
+    if (2 ≤ c ∧ c ≤ 6) ∧ (ts = [] ∨ stops (((splitTok ts).map (·.1)).getD []) = true) then
+      (go f ts cs.tail 0).map ((if c = 2 then [33] ++ T ++ [34] ++ F else if c = 6 then [34] ++ F else []) ++ ·)
+    else if ts = [] then (if cs = [0] then some [] else none)
     else (splitTok ts).bind fun (a, r) =>
       if a = [6] then (go f r ((if st = 2 then 8 else 7) :: cs) (if st = 2 then 2 else 1)).map ([6] ++ ·)
       else if a = [7] then (if c = 7 ∨ c = 8 then (go f r cs.tail 0).map ([7] ++ ·) else none)
@@ -76,8 +76,8 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
 
 /-- **the stage**.  A text without a propositional spelling and without such a value is unchanged; one with such a value has the enum `Bool` before it (`DotSpec.BOOL`); fewer than 2^24 words -/
 def vals (ts : List UInt64) : Option (List UInt64) :=
-  (go (3 * ts.length + 3) ts [] 0).bind fun o =>
-    let o' := if ts.length < o.length ∧ ts.take 4 ≠ DotSpec.BOOL.take 4 then DotSpec.BOOL ++ o else o
+  (go (3 * ts.length + 3) ts [0] 0).bind fun o =>
+    let o' := if ts.length < o.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 35) then DotSpec.BOOL ++ o else o
     if o'.length < 2 ^ 24 then some o' else none
 
 end ValSpec

@@ -189,7 +189,7 @@ def badFld : List W := [MK,
 around it, the number `n` of locals there, and its `l` -/
 inductive K
   | body                              -- of a def or a clause
-  | letv (x : W) (m : Nat) | letp (x y : W)   -- the value of a `let`; `m`: 1 of an enum's, inside `@ ( … )`, 2 a scrutinee that starts with no name
+  | letv (x : W) (m : Nat) | letp (x y : W)   -- the value of a `let`; `m`: 1 of an enum's, inside `@ ( … )`, 2 a scrutinee that starts with no name, or with none after its first `(`s
   | arm (c : Nat) (seen : List Nat) (t : Nat)  -- an arm of a match on enum `c`; these constructors had their arm; `t`: the type of the arms before (0: none)
   | cond | thn | els (t : Nat)        -- `els t`: the `then` branch has type `t`
   | par
@@ -230,6 +230,8 @@ def after (s : St) (env : List (W × Nat)) : St := { s with env := env ++ s.env,
 /-- the expected type of the operand that comes next -/
 def want (s : St) : Nat := match s.stk with | ⟨.args (p :: _) _ _, _, _, _⟩ :: _ => p | _ => s.e
 def inArgs (s : St) : Bool := match s.stk with | ⟨.args _ _ _, _, _, _⟩ :: _ => true | _ => false
+/-- the words after the first `(`s -/
+def opens : W → W := List.dropWhile (· == 6)
 /-- the operand that comes next is an argument of `P.mk` -/
 def inFld (s : St) : Bool := match s.stk with | ⟨.args _ _ true, _, _, _⟩ :: _ => true | _ => false
 
@@ -299,7 +301,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       | _ => none
     | _ => (name r).bind fun (x, r1) => if !okVar ss x then none else
       match r1 with
-      | 9 :: r2 => some ([2] ++ x ++ [9], push s (.letv x (if x = MUW ∧ r2.head? ≠ some 14 then 2 else 0)) 0 1, r2)
+      | 9 :: r2 => some ([2] ++ x ++ [9], push s (.letv x (if x = MUW ∧ (opens r2).head? ≠ some 14 then 2 else 0)) 0 1, r2)
       | 8 :: r2 => (name r2).bind fun (T, r3) => (codeOf ss T).bind fun c => match r3 with
         | 9 :: r4 => if isE ss c then some ([2] ++ x ++ [9] ++ UID ++ [6], push s (.letv x 1) c 0, r4)
           else some ([2] ++ x ++ [9], push s (.letv x 0) c 1, r4)
