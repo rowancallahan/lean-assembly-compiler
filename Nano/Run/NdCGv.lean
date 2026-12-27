@@ -10,8 +10,12 @@ def CGV (S : SC) (K : GenRef.Cx) (e : Nd) : Prop := ∀ (d i h : Nat) (c : List 
     NB S.p e → SerAt K.X i e.ser → CG K d i h c i' E → 1 ≤ d → h + c.length < 2 ^ 24 →
     i' = i + e.ser.length ∧ Mt c (tm S e h) h E (h + c.length) ∧ (2 ≤ d → E = []) ∧ OpV e
 def CGL (S : SC) (K : GenRef.Cx) (cs : List Nd) : Prop := ∀ (d i h n : Nat) (c : List UInt64) (i' : Nat) (E : List Nat),
-    NBL S.p cs → n = cs.length → SerAt K.X i (serL cs) → CGs K d i h n c i' E → 1 ≤ d → h + c.length < 2 ^ 24 →
+    NBL S.p cs → n = cs.length → SerAt K.X i (serL cs) → CGo K d i h n c i' E → 1 ≤ d → h + c.length < 2 ^ 24 →
     i' = i + (serL cs).length ∧ Mt c (tmL S cs h) h E (h + c.length) ∧ (2 ≤ d → E = []) ∧ OpL cs
+/-- the operands behind the first m (the group's), one after the other -/
+def CGO (S : SC) (K : GenRef.Cx) (cs : List Nd) : Prop := ∀ (m d i h n : Nat) (c : List UInt64) (i' : Nat) (E : List Nat),
+    NBL S.p cs → n = cs.length - m → SerAt K.X i (serL (cs.drop m)) → CGs K d i h n c i' E → 1 ≤ d → h + c.length < 2 ^ 24 →
+    i' = i + (serL (cs.drop m)).length ∧ Mt c (tmR S cs m h) h E (h + c.length) ∧ (2 ≤ d → E = []) ∧ OpL (cs.drop m)
 def CGT (S : SC) (K : GenRef.Cx) (e : Nd) : Prop := ∀ (hd d i h : Nat) (c : List UInt64) (i' : Nat) (E : List Nat) (X : Nat),
     NB S.p e → SerAt K.X i e.ser → CT K hd d i h c i' E → 1 ≤ d → h + c.length < 2 ^ 24 → hd < 2 ^ 24 →
     i' = i + e.ser.length ∧ Mt c (tmT S e h X hd) h E X ∧ OpV e

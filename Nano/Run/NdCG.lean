@@ -150,17 +150,17 @@ theorem inv_lett {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 5) :
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
 theorem inv_pair {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 6) :
-    tg K.X (i + 1) < 251 ∧ CGs K d (i + 2) h (tg K.X (i + 1)).toNat c i' E := by
+    tg K.X (i + 1) < 251 ∧ CGo K d (i + 2) h (tg K.X (i + 1)).toNat c i' E := by
   cases hc <;> first | exact ⟨by assumption, by assumption⟩ | simp_all
 
 theorem inv_call {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 8) :
-    ∃ ca, tg K.X (i + 2) < 251 ∧ tg K.X (i + 1) < bsize K.T ∧ CGs K (d + 1) (i + 3) h (tg K.X (i + 2)).toNat ca i' E ∧
+    ∃ ca, tg K.X (i + 2) < 251 ∧ tg K.X (i + 1) < bsize K.T ∧ CGo K (d + 1) (i + 3) h (tg K.X (i + 2)).toNat ca i' E ∧
       c = ca ++ [g13 1 (h + ca.length).toUInt64 (bget K.T (tg K.X (i + 1)))] := by
   cases hc <;> first | exact ⟨_, by assumption, by assumption, by assumption, rfl⟩ | simp_all
 
 theorem inv_prim {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 9) :
     ∃ ca, tg K.X (i + 1) - 1 < 9 ∧
-      CGs K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat ca i' E ∧
+      CGo K (d + 1) (i + 2) (h + (rpre (rf K.X i) h).length) (g33 (tg K.X (i + 1))).toNat ca i' E ∧
       c = rpre (rf K.X i) h ++ ca ++
         em (fun o => g60 (g32 o (tg K.X (i + 1)) K.u) (rf K.X i)) (h + (rpre (rf K.X i) h).length + ca.length) := by
   cases hc <;> first | exact ⟨_, by assumption, by assumption, rfl⟩ | simp_all
@@ -204,6 +204,10 @@ theorem invT_lett {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 
       CT K hd d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length)).length) cb i' Eb ∧
       c = cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length) ++ cb ∧ E = Ev ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
+
+theorem inv_o {d i h n c i' E} (hc : CGo K d i h n c i' E) : ∃ c2,
+    CGs K d (lead K n PushW.cap i).2.1 (h + (ldC K i n h).length) (lead K n PushW.cap i).2.2 c2 i' E ∧ c = ldC K i n h ++ c2 := by
+  cases hc; exact ⟨_, by assumption, rfl⟩
 
 theorem invS_nil {d i h c i' E} (hc : CGs K d i h 0 c i' E) : c = [] ∧ i' = i ∧ E = [] := by
   cases hc; exact ⟨rfl, rfl, rfl⟩

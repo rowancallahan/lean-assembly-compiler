@@ -3,7 +3,7 @@
 -- output: the result as 8 bytes, little-endian.  Lean's UInt64 shifts use the amount mod 64.
 -- ops: 1 a <<< b, 2 a >>> b, 3 a <<< (b + c), 4 a >>> (b &&& c), 5 a <<< b >>> c, 6 a >>> b * c (= (a >>> b) * c),
 -- 7 a <<< 0, 8 a <<< 63, 9 a <<< 64, 10 a <<< 65, 11 a <<< 18446744073709551615, 12 .. 16 the same for >>>,
--- 17 a <<< (if b < c then b else c), 18 a >>> sh1 b c (a call), 19 let k := 65; a <<< k, 20 a >>> (b >>> c);
+-- 17 a <<< (if b < c then b else c), 18 a >>> sh1 b c (a call), 19 let k : UInt64 := 65; a <<< k, 20 a >>> (b >>> c);
 -- any other op: 0.
 def w8 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | 0, x, v, o => o
@@ -21,6 +21,6 @@ def q2 (k a : UInt64) : UInt64 :=
   if k == 14 then a >>> 64 else if k == 15 then a >>> 65 else if k == 16 then a >>> 18446744073709551615 else 0
 def q3 (k a b c : UInt64) : UInt64 :=
   if k == 17 then a <<< (if b < c then b else c) else if k == 18 then a >>> sh1 b c else
-  if k == 19 then (let k := 65; a <<< k) else if k == 20 then a >>> (b >>> c) else 0
+  if k == 19 then (let k : UInt64 := 65; a <<< k) else if k == 20 then a >>> (b >>> c) else 0
 def q0 (k a b c : UInt64) : UInt64 := if k < 7 then q1 k a b c else if k < 17 then q2 k a else q3 k a b c
 def m (x : List UInt8) : List UInt8 := w8 8 x (q0 (rd x 0) (r8 8 x 8 0) (r8 8 x 16 0) (r8 8 x 24 0)) []

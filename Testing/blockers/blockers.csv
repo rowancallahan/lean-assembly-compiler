@@ -1,0 +1,391 @@
+set,program,blockers
+book,Classes.lean:181 Pos.plus,recursive type
+book,Classes.lean:232 Pos.toNat,Nat; recursive type
+book,Classes.lean:240 Argh.posToString,String/Char; recursive type
+book,Classes.lean:303 Pos.mul,recursive type
+book,Classes.lean:492 List.sumOfContents,List; polymorphism; type classes
+book,Classes.lean:757 addNatPos,Nat; recursive type
+book,Classes.lean:761 addPosNat,Nat; recursive type
+book,Classes.lean:961 NonEmptyList.toList,List; polymorphism
+book,Classes.lean:989 NonEmptyList.get?,List; Nat; polymorphism
+book,Classes.lean:997 UseList.NonEmptyList.get?,List; Nat; polymorphism
+book,Classes.lean:1004 NonEmptyList.inBounds,List; Nat; dependent types / proofs; polymorphism
+book,Classes.lean:1010 NonEmptyList.get,List; Nat; dependent types / proofs; polymorphism
+book,Classes.lean:1210 Pos.comp,recursive type
+book,Classes.lean:1245 hashPos,recursive type
+book,Classes.lean:1259 eqBinTree,Nat; polymorphism; recursive type; type classes
+book,Classes.lean:1270 hashBinTree,polymorphism; recursive type; type classes
+book,Classes.lean:1442 concat,List; polymorphism; type classes
+book,Classes.lean:1534 L.List.last?,List; polymorphism
+book,Classes.lean:1636 String.separate,List; String/Char; function values
+book,Classes.lean:1671 dropDecimals,String/Char; function values
+book,Classes.lean:1707 JSON.asString,Float; List; String/Char; recursive type
+book,Classes.lean:1737 listMonoid,List; function values; polymorphism
+book,Classes.lean:1743 MMM.foldMap,List; function values; polymorphism
+book,Classes.lean:1759 foldMap,List; function values; polymorphism
+book,Classes.lean:1845 Ser.buildResponse,Float; List; String/Char; function values; recursive type
+book,Classes/Even.lean:8 Even.Even.plus,recursive type
+book,Classes/Even.lean:21 Even.Even.toNat,Nat; recursive type
+book,Classes/Even.lean:32 Even.Even.mul,Nat; recursive type
+book,Classes/Even.lean:96 Other.Even.add,Nat
+book,DependentTypes.lean:6 natOrStringThree,Nat; String/Char
+book,DependentTypes.lean:228 Vect.replicate,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:237 Extras.List.replicate,List; Nat; polymorphism
+book,DependentTypes.lean:274 Vect.zip,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:329 Details.Vect.zip,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:347 Vect.map,Nat; dependent types / proofs; function values; polymorphism
+book,DependentTypes.lean:351 Vect.zipWith,Nat; dependent types / proofs; function values; polymorphism
+book,DependentTypes.lean:355 Vect.unzip,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:362 Vect.push,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:366 Vect.drop,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:370 Vect.reverse,Nat; dependent types / proofs; polymorphism
+book,DependentTypes.lean:375 Vect.take,Nat; dependent types / proofs; polymorphism
+book,DependentTypes/DB.lean:10 DBType.asType,Int; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:39 DBType.beq,Int
+book,DependentTypes/DB.lean:84 Row,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:104 Table,List; dependent types / proofs
+book,DependentTypes/DB.lean:167 Row.bEq,List; String/Char
+book,DependentTypes/DB.lean:193 Row.get,Array; List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:314 Subschema.addColumn,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:323 Subschema.reflexive,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:330 addVal,List; String/Char
+book,DependentTypes/DB.lean:337 Row.project,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:372 DBExpr.evaluate,Int; List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:412 disjoint,List; polymorphism; type classes
+book,DependentTypes/DB.lean:418 Schema.renameColumn,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:448 Row.append,List; String/Char
+book,DependentTypes/DB.lean:458 Mine.List.flatMap,List; function values; polymorphism
+book,DependentTypes/DB.lean:465 Table.cartesianProduct,List; String/Char; function values
+book,DependentTypes/DB.lean:472 OrElse.Table.cartesianProduct,List; String/Char
+book,DependentTypes/DB.lean:493 List.without,List; function values; polymorphism; type classes
+book,DependentTypes/DB.lean:499 Row.rename,Array; List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:509 prefixRow,List; String/Char; function values
+book,DependentTypes/DB.lean:520 Query.exec,List; String/Char; dependent types / proofs
+book,DependentTypes/DB.lean:657 NDBType.asType,dependent types / proofs
+book,DependentTypes/Finite.lean:20 NatOrBool.asType,Nat; dependent types / proofs
+book,DependentTypes/Finite.lean:32 decode,String/Char
+book,DependentTypes/Finite.lean:48 NestedPairs.asType,Nat; dependent types / proofs; recursive type
+book,DependentTypes/Finite.lean:68 NestedPairs.beq,recursive type
+book,DependentTypes/Finite.lean:88 Finite.asType,dependent types / proofs; recursive type
+book,DependentTypes/Finite.lean:95 Finite.count,Nat; recursive type
+book,DependentTypes/Finite.lean:103 List.product,List; polymorphism
+book,DependentTypes/Finite.lean:111 List.concatMap,List; function values; polymorphism
+book,DependentTypes/Finite.lean:118 ListExtras.List.foldr,List; function values; polymorphism
+book,DependentTypes/Finite.lean:151 Finite.functions,List; polymorphism; recursive type
+book,DependentTypes/Finite.lean:194 Finite.beq,List; recursive type
+book,DependentTypes/Finite.lean:215 Finite.isSingleton,recursive type
+book,DependentTypes/Finite.lean:222 Finite.print,List; String/Char; recursive type
+book,DependentTypes/Finite.lean:231 prop,List; Nat; recursive type
+book,DependentTypes/Pitfalls.lean:8 Nat.plusL,Nat
+book,DependentTypes/Pitfalls.lean:15 Nat.plusR,Nat
+book,DependentTypes/Pitfalls.lean:218 Almost.appendL,Nat; dependent types / proofs; polymorphism
+book,DependentTypes/Pitfalls.lean:227 appendL,Nat; dependent types / proofs; polymorphism
+book,DependentTypes/Pitfalls.lean:500 appendR,Nat; dependent types / proofs; polymorphism
+book,DependentTypes/Pitfalls.lean:509 Impl.appendR,Nat; dependent types / proofs; polymorphism
+book,DependentTypes/Pitfalls.lean:515 plusRAdd,Nat
+book,FunctorApplicativeMonad.lean:557 ApplicativeToFunctor.map,function values; generic monads; polymorphism; type classes
+book,FunctorApplicativeMonad.lean:592 MonadApplicative.seq,function values; generic monads; polymorphism; type classes
+book,FunctorApplicativeMonad.lean:602 MonadApplicativeDesugar.seq,function values; generic monads; polymorphism; type classes
+book,FunctorApplicativeMonad.lean:1501 Many.orElse,function values; polymorphism; recursive type
+book,FunctorApplicativeMonad.lean:1514 Guard.guard,dependent types / proofs; generic monads; type classes
+book,FunctorApplicativeMonad.lean:1522 Guard.Many.countdown,Nat; function values; recursive type
+book,FunctorApplicativeMonad.lean:1526 Guard.evenDivisors,Nat; function values; recursive type
+book,FunctorApplicativeMonad.lean:1588 report,String/Char; polymorphism
+book,FunctorApplicativeMonad/ActualDefs.lean:29 simpleConst,polymorphism
+book,Induction.lean:318 BinTree.count,Nat; polymorphism; recursive type
+book,Induction.lean:516 BinTree.graftLeft,polymorphism; recursive type
+book,Intro.lean:179 add1,Nat
+book,Intro.lean:239 maximum,Nat
+book,Intro.lean:249 spaceBetween,String/Char
+book,Intro.lean:304 joinStringsWith,String/Char
+book,Intro.lean:316 volume,Nat
+book,Intro.lean:503 Oops.zeroX,Float
+book,Intro.lean:509 zeroX,Float
+book,Intro.lean:589 addPoints,Float
+book,Intro.lean:651 Point.modifyBoth,Float; function values
+book,Intro.lean:678 distance,Float
+book,Intro.lean:779 isZero,Nat
+book,Intro.lean:830 pred,Nat
+book,Intro.lean:882 depth,Float
+book,Intro.lean:887 even,Nat
+book,Intro.lean:931 plus,Nat
+book,Intro.lean:971 times,Nat
+book,Intro.lean:980 minus,Nat
+book,Intro.lean:1046 Point.toPPoint,Float
+book,Intro.lean:1050 replaceX,polymorphism
+book,Intro.lean:1136 Ooops.length,List; Nat; polymorphism
+book,Intro.lean:1192 Oooops.length,List; Nat; polymorphism
+book,Intro.lean:1203 BetterPlicity.replaceX,polymorphism
+book,Intro.lean:1217 BetterPlicity.length,List; Nat; polymorphism
+book,Intro.lean:1290 StdLibNoUni.iso_Prod_PPoint,function values; polymorphism
+book,Intro.lean:1356 howManyDogs,List; Nat; String/Char
+book,Intro.lean:1428 Floop.List.head?,List; polymorphism
+book,Intro.lean:1498 Floop.List.final?,List; polymorphism
+book,Intro.lean:1541 findString,Int; List; String/Char
+book,Intro.lean:1555 List.findFirst?,List; function values; polymorphism
+book,Intro.lean:1567 posOrNegThree,Int; Nat
+book,Intro.lean:1605 take,List; Nat; polymorphism
+book,Intro.lean:1633 Exhausts,List; dependent types / proofs; polymorphism
+book,Intro.lean:1776 zip,List; polymorphism
+book,Intro.lean:1822 Nested.sameLength,List; Nat; polymorphism
+book,Intro.lean:1837 Both.sameLength,List; Nat; polymorphism
+book,Intro.lean:1847 AutoImpl.length,List; Nat; polymorphism
+book,Intro.lean:1860 MatchDef.length,List; Nat; polymorphism
+book,Intro.lean:1868 drop,List; Nat; polymorphism
+book,Intro.lean:1879 fromOption,polymorphism
+book,Intro.lean:1908 BadUnzip.unzip,List; polymorphism
+book,Intro.lean:1918 unzip,List; polymorphism
+book,Intro.lean:1928 reverse,List; polymorphism
+book,Intro.lean:1940 WithPattern.unzip,List; polymorphism
+book,Intro.lean:1952 NT.unzip,List; polymorphism
+book,Intro.lean:1961 NT.id,polymorphism
+book,Intro.lean:1970 NRT.unzip,List; polymorphism
+book,Intro.lean:1979 NRT.id,polymorphism
+book,Intro.lean:2036 Match.drop,List; Nat; polymorphism
+book,Intro.lean:2044 Match.even,Nat
+book,Intro.lean:2051 Match.Explicit.halve,Nat
+book,Intro.lean:2060 Match.halve,Nat
+book,Intro.lean:2140 Double.double,Nat
+book,Intro.lean:2188 Nat.double,Nat
+book,Intro.lean:2212 NewNamespace.triple,Nat
+book,Intro.lean:2213 NewNamespace.quadruple,Nat
+book,Intro.lean:2243 timesTwelve,Nat
+book,Intro.lean:2296 WithMatch.Inline.string?,Nat; String/Char; recursive type
+book,Intro.lean:2306 Inline.string?,Nat; String/Char; recursive type
+book,Intro.lean:2564 Ex.volume,Float
+book,Intro.lean:2569 Ex.length,Float
+book,MonadTransformers.lean:24 Evaluator.Eval,String/Char; dependent types / proofs; polymorphism
+book,MonadTransformers.lean:36 Evaluator.bind,Int; List; function values; polymorphism
+book,MonadTransformers.lean:40 Evaluator.crash,String/Char; polymorphism
+book,MonadTransformers.lean:43 Evaluator.lookup,Int; List; String/Char
+book,MonadTransformers.lean:49 Evaluator.applyPrim,Int; String/Char
+book,MonadTransformers.lean:60 Evaluator.evaluate,Int; recursive type
+book,MonadTransformers/Conveniences.lean:45 PipelineEx.times3,Nat
+book,MonadTransformers/Defs.lean:18 Opt.OptionT,dependent types / proofs; generic monads; polymorphism
+book,MonadTransformers/Defs.lean:83 Opt.OptionT.mk,generic monads; polymorphism
+book,MonadTransformers/Defs.lean:85 Opt.OptionT.run,generic monads; polymorphism
+book,MonadTransformers/Do.lean:66 ThenDoUnless.count,List; Nat; function values; generic monads; polymorphism; type classes
+book,MonadTransformers/Do.lean:76 ThenDoUnless.countNot,List; Nat; function values; generic monads; polymorphism; type classes
+book,MonadTransformers/Do.lean:93 EarlyReturn.Non.List.find?,List; function values; polymorphism
+book,MonadTransformers/Do.lean:105 EarlyReturn.List.find?,List; function values; polymorphism
+book,MonadTransformers/Do.lean:114 EarlyReturn.runCatch,generic monads; polymorphism; type classes
+book,MonadTransformers/Do.lean:123 EarlyReturn.Desugared.List.find?,List; function values; polymorphism
+book,MonadTransformers/Do.lean:132 EarlyReturn.List.lookup,List; polymorphism; type classes
+book,MonadTransformers/Do.lean:141 EarlyReturn.greet,String/Char
+book,MonadTransformers/Do.lean:161 Many.forM,function values; generic monads; polymorphism; recursive type; type classes
+book,MonadTransformers/Do.lean:186 Loops.Fake.List.forM,List; function values; generic monads; polymorphism; type classes
+book,MonadTransformers/Do.lean:222 Loops.AllLessThan.forM,Nat; function values; generic monads; type classes
+book,MonadTransformers/Do.lean:258 Loops.Transformed.OptionT.exec,generic monads; polymorphism; type classes
+book,MonadTransformers/Do.lean:324 Loops.List.find?,List; function values; polymorphism
+book,MonadTransformers/Do.lean:332 Loops.Cont.List.find?,List; function values; polymorphism
+book,MonadTransformers/Do.lean:345 Loops.List.count,List; Nat; function values; polymorphism
+book,Monads.lean:23 Monads.Option.first,List; Nat; polymorphism
+book,Monads.lean:29 Monads.Option.firstThird,List; Nat; polymorphism
+book,Monads.lean:41 Monads.Option.firstThirdFifth,List; Nat; polymorphism
+book,Monads.lean:56 Monads.Option.firstThirdFifthSeventh,List; Nat; polymorphism
+book,Monads.lean:74 Monads.Option.M.andThen,function values; polymorphism
+book,Monads.lean:82 Monads.Option.M.firstThird,List; Nat; function values; polymorphism
+book,Monads.lean:90 Monads.Option.M.ExplicitParens.firstThird,List; Nat; function values; polymorphism
+book,Monads.lean:127 Monads.Option.M.firstThirdInfix,List; Nat; function values; polymorphism
+book,Monads.lean:135 Monads.Option.M.firstThirdFifthSeventh,List; Nat; function values; polymorphism
+book,Monads.lean:167 Monads.Err.get,List; Nat; String/Char; polymorphism
+book,Monads.lean:197 Monads.Err.first,List; Nat; String/Char; polymorphism
+book,Monads.lean:203 Monads.Err.firstThird,List; Nat; String/Char; polymorphism
+book,Monads.lean:215 Monads.Err.firstThirdFifth,List; Nat; String/Char; polymorphism
+book,Monads.lean:230 Monads.Err.firstThirdFifthSeventh,List; Nat; String/Char; polymorphism
+book,Monads.lean:248 Monads.Err.andThen,function values; polymorphism
+book,Monads.lean:256 Monads.Err.AndThen.firstThird',List; Nat; String/Char; function values; polymorphism
+book,Monads.lean:270 Monads.Err.ok,polymorphism
+book,Monads.lean:274 Monads.Err.fail,polymorphism
+book,Monads.lean:279 Monads.Err.Eff.get,List; Nat; String/Char; polymorphism
+book,Monads.lean:288 Monads.Err.WithInfix.firstThird,List; Nat; String/Char; function values; polymorphism
+book,Monads.lean:295 Monads.Err.WithInfix.firstThirdFifthSeventh,List; Nat; String/Char; function values; polymorphism
+book,Monads.lean:316 Monads.Writer.isEven,Int
+book,Monads.lean:325 Monads.Writer.sumAndFindEvens,Int; List
+book,Monads.lean:334 Monads.Writer.MoreMonadic.sumAndFindEvens,Int; List
+book,Monads.lean:344 Monads.Writer.inorderSum,Int; List; recursive type
+book,Monads.lean:369 Monads.Writer.andThen,List; function values; polymorphism
+book,Monads.lean:377 Monads.Writer.ok,List; polymorphism
+book,Monads.lean:382 Monads.Writer.save,List; polymorphism
+book,Monads.lean:390 Monads.Writer.WithAndThen.sumAndFindEvens,Int; List
+book,Monads.lean:400 Monads.Writer.WithAndThen.inorderSum,Int; List; recursive type
+book,Monads.lean:421 Monads.Writer.WithInfix.sumAndFindEvens,Int; List
+book,Monads.lean:428 Monads.Writer.WithInfix.inorderSum,Int; List; recursive type
+book,Monads.lean:460 Monads.State.number,Nat; polymorphism; recursive type
+book,Monads.lean:488 Monads.State.State,dependent types / proofs; polymorphism
+book,Monads.lean:500 Monads.State.set,polymorphism
+book,Monads.lean:506 Monads.State.andThen,function values; polymorphism
+book,Monads.lean:516 Monads.State.ok,polymorphism
+book,Monads.lean:525 Monads.State.Monadicish.number,Nat; polymorphism; recursive type
+book,Monads/Class.lean:49 firstThirdFifthSeventh,List; Nat; function values; generic monads; polymorphism; type classes
+book,Monads/Class.lean:93 Errs.getOrExcept,List; Nat; String/Char; polymorphism
+book,Monads/Class.lean:125 IdentMonad.Id,dependent types / proofs; polymorphism
+book,Monads/Class.lean:148 MyListStuff.mapM,List; function values; generic monads; polymorphism; type classes
+book,Monads/Class.lean:181 MyListStuff.increment,Int
+book,Monads/Class.lean:256 MyListStuff.saveIfEven,Int; List
+book,Monads/Class.lean:346 One.evaluateOption,Int; recursive type
+book,Monads/Class.lean:362 Two.applyPrim,Int
+book,Monads/Class.lean:368 Two.evaluateOption,Int; recursive type
+book,Monads/Class.lean:391 Three.applyPrim,Int; String/Char
+book,Monads/Class.lean:400 Three.evaluateExcept,Int; String/Char; recursive type
+book,Monads/Class.lean:414 Four.applyPrimOption,Int
+book,Monads/Class.lean:423 Four.applyPrimExcept,Int; String/Char
+book,Monads/Class.lean:432 Four.evaluateM,Int; function values; generic monads; recursive type; type classes
+book,Monads/Class.lean:464 FourPointFive.applyDivOption,Int
+book,Monads/Class.lean:469 FourPointFive.applyDivExcept,Int; String/Char
+book,Monads/Class.lean:474 FourPointFive.applyPrim,Int; function values; generic monads; type classes
+book,Monads/Class.lean:482 FourPointFive.evaluateM,Int; function values; generic monads; recursive type; type classes
+book,Monads/Class.lean:525 divOption,Int
+book,Monads/Class.lean:528 divExcept,Int; String/Char
+book,Monads/Class.lean:534 applyPrim,Int; function values; generic monads; polymorphism; type classes
+book,Monads/Class.lean:542 evaluateM,Int; function values; generic monads; polymorphism; recursive type; type classes
+book,Monads/Class.lean:554 applyEmpty,Int; generic monads; type classes
+book,Monads/Class.lean:585 applySearch,Int; List; function values; recursive type
+book,Monads/Class.lean:657 Reader,dependent types / proofs; polymorphism
+book,Monads/Class.lean:778 Temp.Reader.bind,function values; polymorphism
+book,Monads/Class.lean:787 Reader.bind,function values; polymorphism
+book,Monads/Class.lean:808 Reader.pure,polymorphism
+book,Monads/Class.lean:926 applyPrimReader,Int; List; String/Char
+book,Monads/Class.lean:954 Exercises.BinTree.mapM,function values; generic monads; polymorphism; recursive type; type classes
+book,Monads/Class.lean:996 Exercises.applyTraced,Int; List
+book,Monads/Class.lean:1025 Exercises.ReaderOption,dependent types / proofs; polymorphism
+book,Monads/Class.lean:1027 Exercises.ReaderExcept,dependent types / proofs; polymorphism
+book,Monads/Conveniences.lean:20 Old.equal?,polymorphism; type classes
+book,Monads/Conveniences.lean:32 New.equal?,polymorphism; type classes
+book,Monads/Conveniences.lean:45 Old.BinTree.mirror,polymorphism; recursive type
+book,Monads/Conveniences.lean:53 BinTree.mirror,polymorphism; recursive type
+book,Monads/Conveniences.lean:85 A.Weekday.isWeekend,Nat
+book,Monads/Conveniences.lean:95 B.Weekday.isWeekend,Nat
+book,Monads/Conveniences.lean:105 C.Weekday.isWeekend,Nat
+book,Monads/Conveniences.lean:115 D.Weekday.isWeekend,Nat
+book,Monads/Conveniences.lean:124 condense,polymorphism
+book,Monads/Conveniences.lean:139 getTheNat,Nat; polymorphism
+book,Monads/Conveniences.lean:155 getTheString,Nat; String/Char; polymorphism
+book,Monads/Do.lean:110 WithDo.firstThirdFifthSeventh,List; Nat; function values; generic monads; polymorphism; type classes
+book,Monads/Do.lean:121 WithDo.mapM,List; function values; generic monads; polymorphism; type classes
+book,Monads/Do.lean:133 mapM,List; function values; generic monads; polymorphism; type classes
+book,Monads/Do.lean:151 Numbering.number,Nat; polymorphism; recursive type
+book,Monads/Do.lean:172 Numbering.Short.number,Nat; polymorphism; recursive type
+book,Monads/Many.lean:11 Many.one,function values; polymorphism; recursive type
+book,Monads/Many.lean:16 Many.union,function values; polymorphism; recursive type
+book,Monads/Many.lean:24 Many.fromList,List; function values; polymorphism; recursive type
+book,Monads/Many.lean:31 Many.take,List; Nat; function values; polymorphism; recursive type
+book,Monads/Many.lean:36 Many.takeAll,List; function values; polymorphism; recursive type
+book,Monads/Many.lean:43 Many.bind,function values; polymorphism; recursive type
+book,Monads/Many.lean:172 Many.range,Int; List; Nat; function values; recursive type; termination_by
+book,Monads/Many.lean:270 addsTo,List; Nat; function values; recursive type
+book,ProgramsProofs/Arrays.lean:45 Orders.Nat.lt,Nat; dependent types / proofs
+book,ProgramsProofs/Arrays.lean:274 arrayMapHelper,Array; Int; List; Nat; function values; polymorphism; termination_by
+book,ProgramsProofs/Arrays.lean:285 TailRec.Array.map,Array; Nat; function values; polymorphism
+book,ProgramsProofs/Arrays.lean:293 findHelper,Array; Int; List; Nat; function values; polymorphism; termination_by
+book,ProgramsProofs/Arrays.lean:304 Array.find,Array; Nat; function values; polymorphism
+book,ProgramsProofs/Arrays.lean:316 Huh.findHelper,Array; Int; List; Nat; function values; polymorphism; termination_by
+book,ProgramsProofs/Div.lean:45 div,Int; List; Nat; dependent types / proofs; termination_by
+book,ProgramsProofs/Fin.lean:48 Fin.next?,Nat; dependent types / proofs
+book,ProgramsProofs/Fin.lean:82 Finny.findHelper,Array; Int; List; Nat; dependent types / proofs; function values; polymorphism; termination_by
+book,ProgramsProofs/Fin.lean:93 Finny.Array.find,Array; Nat; dependent types / proofs; function values; polymorphism
+book,ProgramsProofs/Inequalities.lean:15 merge,List; Nat; polymorphism; termination_by; type classes
+book,ProgramsProofs/Inequalities.lean:27 splitList,List; polymorphism
+book,ProgramsProofs/Inequalities.lean:767 mergeSort,Int; List; Nat; polymorphism; termination_by; type classes
+book,ProgramsProofs/InsertionSort.lean:49 insertSorted,Array; Int; List; Nat; dependent types / proofs; polymorphism; termination_by; type classes
+book,ProgramsProofs/InsertionSort.lean:328 Partial.insertionSortLoop,Array; Nat; polymorphism; type classes
+book,ProgramsProofs/InsertionSort.lean:430 insertionSortLoop,Array; Int; Nat; dependent types / proofs; polymorphism; termination_by; type classes
+book,ProgramsProofs/InsertionSort.lean:441 insertionSort,Array; Nat; polymorphism; type classes
+book,ProgramsProofs/InstrumentedInsertionSort.lean:6 insertSorted,Array; Int; List; Nat; String/Char; dependent types / proofs; polymorphism; termination_by; type classes
+book,ProgramsProofs/InstrumentedInsertionSort.lean:26 insertionSortLoop,Array; Int; Nat; dependent types / proofs; polymorphism; termination_by; type classes
+book,ProgramsProofs/InstrumentedInsertionSort.lean:35 insertionSort,Array; Nat; polymorphism; type classes
+book,ProgramsProofs/TCO.lean:6 NonTail.sum,List; Nat
+book,ProgramsProofs/TCO.lean:33 MoreClear.Tail.sumHelper,List; Nat
+book,ProgramsProofs/TCO.lean:40 Tail.sumHelper,List; Nat
+book,ProgramsProofs/TCO.lean:44 Tail.sum,List; Nat
+book,ProgramsProofs/TCO.lean:74 NonTail.reverse,List; polymorphism
+book,ProgramsProofs/TCO.lean:102 Tail.reverseHelper,List; polymorphism
+book,ProgramsProofs/TCO.lean:106 Tail.reverse,List; polymorphism
+book,ProgramsProofs/TCO.lean:127 Slow.mirror,polymorphism; recursive type
+book,ProgramsProofs/TCO.lean:131 CPS.mirror,function values; polymorphism; recursive type
+book,ProgramsProofs/TCO.lean:136 CPS.reverse,List; function values; polymorphism
+book,ProgramsProofs/TCO.lean:157 NonTail.length,List; Nat; polymorphism
+book,ProgramsProofs/TCO.lean:162 Tail.lengthHelper,List; Nat; polymorphism
+book,ProgramsProofs/TCO.lean:166 Tail.length,List; Nat; polymorphism
+book,ProgramsProofs/TCO.lean:171 NonTail.factorial,Nat
+book,ProgramsProofs/TCO.lean:176 Tail.factHelper,Nat
+book,ProgramsProofs/TCO.lean:183 NonTail.filter,List; function values; polymorphism
+book,ProgramsProofs/TCO.lean:192 Tail.filterHelper,List; function values; polymorphism
+book,ProgramsProofs/TCO.lean:200 Tail.filter,List; function values; polymorphism
+book,ProgramsProofs/TCO.lean:841 bigList,List; Nat
+book,Props.lean:95 second,List; Nat; dependent types / proofs; polymorphism
+book,Props.lean:246 third,List; Nat; dependent types / proofs; polymorphism
+book,Props.lean:278 thirdOption,List; Nat; polymorphism
+book,Universes.lean:173 MyList3.myListOfList,recursive type
+book,Universes.lean:197 MyList3.Explicit.myListOfList,recursive type
+probeset,p029,written types (in progress)
+probeset,p030,written types (in progress)
+probeset,p031,written types (in progress)
+probeset,p084,written types (in progress)
+probeset,p187,written types (in progress)
+probeset,p246,written types (in progress)
+probeset,p273,written types (in progress)
+probeset,p274,written types (in progress)
+probeset,p238,fuel loop written `match n with`
+probeset,p239,fuel loop written `match n with`
+probeset,p240,fuel loop written `match n with`; fuel parameter not first
+probeset,p419,fuel loop written `match n with`
+probeset,p421,fuel loop written `match n with`; fuel pattern `Nat.succ` `.zero`
+probeset,p422,fuel loop written `match n with`
+probeset,p220,fuel pattern `Nat.succ` `.zero`
+probeset,p237,fuel pattern `Nat.succ` `.zero`
+probeset,p410,fuel pattern `Nat.succ` `.zero`
+probeset,p222,fuel expression
+probeset,p223,fuel expression
+probeset,p224,fuel expression; named operators (in progress)
+probeset,p225,fuel expression
+probeset,p367,fuel expression
+probeset,p361,fuel expression; named operators (in progress)
+natural,rle_dec_fuel,fuel expression; named operators (in progress)
+natural,base64_table,named operators (in progress); String/Char; Array
+natural,histogram_array,named operators (in progress); Array
+natural,kadane_int,named operators (in progress); Int; Nat
+natural,fnv1a_fold,named operators (in progress); function values; List
+probeset,p236,parentheses or binder names in a fuel loop
+probeset,p322,parentheses or binder names in a fuel loop
+probeset,p323,parentheses or binder names in a fuel loop
+probeset,p409,parentheses or binder names in a fuel loop
+probeset,p423,parentheses or binder names in a fuel loop
+probeset,p424,parentheses or binder names in a fuel loop
+probeset,p088,number rule
+probeset,p089,number rule
+probeset,p090,number rule
+probeset,p256,number rule
+probeset,p071,`if` / `match` as operand without parentheses
+probeset,p343,`if` / `match` as operand without parentheses
+probeset,p257,`if` / `match` as operand without parentheses
+probeset,p189,input list used as a value
+probeset,p206,input list used as a value
+probeset,p198,def after `m`
+probeset,p065,"`= true`, `∧` in conditions"
+probeset,p066,"`= true`, `∧` in conditions"
+probeset,p264,"`match h :`, `(0)`, list literal"
+probeset,p266,"`match h :`, `(0)`, list literal"
+probeset,p268,"`match h :`, `(0)`, list literal"
+probeset,p270,`match` on a tuple
+probeset,p176,"commands (`set_option`, `open in`, `#eval`, `example`)"
+probeset,p388,"commands (`set_option`, `open in`, `#eval`, `example`)"
+probeset,p390,"commands (`set_option`, `open in`, `#eval`, `example`)"
+probeset,p391,"commands (`set_option`, `open in`, `#eval`, `example`)"
+probeset,p381,"`partial`, `termination_by`"
+probeset,p411,"`partial`, `termination_by`"
+probeset,p412,def without a type
+probeset,p040,numeral >= 2^64
+probeset,p123,non-ASCII name
+probeset,p163,`g(` without a space
+probeset,p177,namespace between defs
+probeset,p426,do (in progress)
+probeset,p249,applied `fun`
+probeset,fun_lambda,applied `fun`
+probeset,match_nat_succ,Nat
+probeset,class_inst,type classes
+probeset,poly,polymorphism
+probeset,structure,structures (in progress)
+probeset,inductive,enums (in progress)
+natural,fnv1a_out_param,buffer parameter named like the input
+natural,xorshift_triple,tuples of three

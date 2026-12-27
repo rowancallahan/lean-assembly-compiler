@@ -8,7 +8,7 @@ keyword table (s85-s88), s82/s81 the word's bytes packed 8 to a word): output em
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
 94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
-96 `@[` (Lean's attribute grammar, names inline/reducible/simp/noinline/specialize (s16), to the `]`: s14; s40: at most one `reducible`); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
+96 `@[` (Lean's attribute grammar, names inline/noinline/specialize (s16), to the `]`: s14); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
 module doc: s24 (a command; s25 the scope words). Tags 39-47: len' rd len put bnew bsize bget bset bpush (= IR prim id + 38). -/
 import Nano.Main.Chain
 set_option linter.unusedVariables false
@@ -93,7 +93,9 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
     else if c == 37 then 25
+    else if c == 46 then 55
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
+    else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
     else if c == 64 then if d == 91 then 96 else 0
     else if c < 48 then if c == 39 then s3 x p (s1 (len' x) x p) else 0
     else if c < 58 then if s2 (len' x) x p (s1 (len' x) x p) == 1 then 5 else 0
@@ -114,6 +116,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 28 then p + 3
   else if k == 29 then p + 3
   else if k == 22 then p + 3
+  else if k == 54 then p + 3
   else if k == 61 then p + 2
   else if k == 62 then p + 2
   else if k == 63 then p + 2
@@ -123,6 +126,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 71 then p + 3
   else if k == 24 then p + 1
   else if k == 25 then p + 1
+  else if k == 55 then p + 1
   else if k == 6 then p + 1
   else if k == 7 then p + 1
   else if k == 8 then p + 1
@@ -246,10 +250,6 @@ def s16 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let c := rd x p;
   if d == 6 then
     if c == 105 then if rd x (p + 1) == 110 then if rd x (p + 2) == 108 then if rd x (p + 3) == 105 then if rd x (p + 4) == 110 then if rd x (p + 5) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 9 then
-    if c == 114 then if rd x (p + 1) == 101 then if rd x (p + 2) == 100 then if rd x (p + 3) == 117 then if rd x (p + 4) == 99 then if rd x (p + 5) == 105 then if rd x (p + 6) == 98 then if rd x (p + 7) == 108 then if rd x (p + 8) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 4 then
-    if c == 115 then if rd x (p + 1) == 105 then if rd x (p + 2) == 109 then if rd x (p + 3) == 112 then 1 else 0 else 0 else 0 else 0
   else if d == 8 then
     if c == 110 then if rd x (p + 1) == 111 then if rd x (p + 2) == 105 then if rd x (p + 3) == 110 then if rd x (p + 4) == 108 then if rd x (p + 5) == 105 then if rd x (p + 6) == 110 then if rd x (p + 7) == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
   else if d == 10 then
@@ -311,11 +311,6 @@ def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
     else if s18 x j 1 == 1 then 1
     else s25 x j
   else 0
-
--- the number of bytes `b` (98) from i to e, added to a: the number of `reducible`s in an attribute list
-def s40 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, a => a
-  | n + 1, x, i, e, a => if i < e then s40 n x (i + 1) e (if rd x i == 98 then a + 1 else a) else a
 
 -- the byte at q of the word ending at e (0 at or past e)
 def s81 (x : List UInt8) (q e : UInt64) : UInt64 := if q < e then rd x q else 0
@@ -576,8 +571,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
       else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
       else s9 n x (s11 (len' x) x b 0) o w j
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
-      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then
-        (if s40 (len' x) x (p + 2) (s14 (len' x) x (p + 2) 0 0) 0 < 2 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j else bnew)
+      else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j
       else bnew
     else if rd x (s5 x p k) == 33 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
     else s9 n x (s5 x p k) (q0 o k) w j

@@ -33,34 +33,36 @@ open("Nano/Lexer/NameData.lean", "w").write("\n".join(d))
 # `inst` + capital (Lean's instance names, 846 of the 2001) are rejected by shape (`C.j4`, `NameSpec.bad`), not listed.
 # The others are listed by a 21-bit hash, three to a 64-bit constant (a compiled 64-bit constant costs 64 bytes, a
 # compare-and-branch 88; C with the x86 back end must stay below 1 MiB of code): `g = (h * A) >>> 43`, sorted,
-# packed `g0 | g1 <<< 21 | g2 <<< 42`, a binary search down to LEAF constants, each tested by `j5`.
+# packed `g0 | g1 <<< 21 | g2 <<< 42`, a binary search down to LEAF constants, tested by one call of `j6` (its operands are
+# constants and one local: one group, one room check), which tests each with `j5`.
 # A def name that is no root name is rejected with probability 1155 / 2^21 = 0.06%; A was searched (seed 20261226) so
 # that no def name in this repository (compiler, examples, tests, probes: 8282 names) is.
 A = 647329329676988717
 tab = [n for n in ws if not re.match(r"inst[A-Z]", n)]
 G21 = lambda n: ((H(n) * A) % 2**64) >> 43
 gs = sorted(set(G21(n) for n in tab))
-for own in ["m", "j9", "t10", "s22", "g_999", "isEven", "main"]: assert G21(own) not in gs, own
+for own in ["m", "j6", "j9", "t10", "s22", "g_999", "isEven", "main"]: assert G21(own) not in gs, own
 while len(gs) % 3: gs.append(gs[-1])
 ks = [(gs[i], gs[i] | gs[i + 1] << 21 | gs[i + 2] << 42) for i in range(0, len(gs), 3)]   # (first value, constant)
-LEAF = 8
+LEAF = 13
 def tree(v):
-    """1 iff g is in one of the packed constants v (sorted): binary search down to LEAF constants"""
+    """1 iff g is in one of the packed constants v (sorted): binary search down to LEAF constants (the last one repeated)"""
     if len(v) <= LEAF:
-        e = "0"
-        for _, k in v: e = f"j5 ({e}) g {k}"
-        return "(" + e + ")"
-    m = len(v) // 2
+        return "(j6 g " + " ".join(str(k) for _, k in v + v[-1:] * (LEAF - len(v))) + ")"
+    m = LEAF * ((-(-len(v) // LEAF) + 1) // 2)   # full leaves but the last
     return f"(if g < {v[m][0]} then\n  {tree(v[:m])} else\n  {tree(v[m:])})"
 t = [G + f"""/- Nano/Lexer/NameTab: the names of NameSpec.rootNames (but `inst` + capital letter: `C.j4` rejects that shape) as
 21-bit hashes `g = (h * {A}) >>> 43` of the 64-bit name hash `h` (`h * 257 + c` over the characters), sorted, three to
-a constant: `j9 h = 1` if `g` is one of them (NameTabP).  A binary search down to {LEAF} constants; `j5` tests one. -/
+a constant: `j9 h = 1` if `g` is one of them (NameTabP).  A binary search down to {LEAF} constants (`j6`); `j5` tests one. -/
 import Nano.Main.Chain
 namespace C
 
 def j5 (r g k : UInt64) : UInt64 :=
   if g == (k &&& 2097151) then 1 else if g == ((k >>> 21) &&& 2097151) then 1 else if g == (k >>> 42) then 1 else r
 """]
+e = "0"
+for i in range(LEAF): e = f"j5 ({e}) g k{i}"
+t.append("def j6 (g " + " ".join(f"k{i}" for i in range(LEAF)) + f" : UInt64) : UInt64 :=\n  {e}\n")
 t.append(f"def j9 (h : UInt64) : UInt64 :=\n  let g := (h * {A}) >>> 43;\n  {tree(ks)}\n\nend C\n")
 open("Nano/Lexer/NameTab.lean", "w").write("\n".join(t))
 p = [G + """/- Nano/Lexer/NameTabP: every name of NameSpec.rootNames has its hash in the table (`j9_root`), by kernel evaluation

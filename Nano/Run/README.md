@@ -49,7 +49,7 @@ bound, not part of its definition.
 
 **Files, by layer.**
 * J and templates: `Call`, `CallA`, `Expr`, `Templates`, `Heap`, `Loop` (the IR `CallProbe.J`, Gen's templates, plain
-  `Star` runs of the leaf templates); `NdSem` (a node's J template); exactness `ExprExact`, `CallExact`, `MachExact`,
+  `Star` runs of the leaf templates); `NdSem` (a node's J template; `ldN` / `ldW` = the leaf operands that Gen pushes as one group, `Grp` = the group's template); exactness `ExprExact`, `CallExact`, `MachExact`,
   `NdCG*` (Gen's words = `template.map encG`); `Bridge`, `ExprBridge`, `TmGood` (encoders, `GoodX`).
 * Safe-run layer (the one the top uses): `JLay` (`LayW`, `SafeX`, `SStarX`), `SafeRun` (leaf runs as `SStarX`),
   `EVSDefs`…`EVSLoop` (contracts `EVHwS`/`EVHtS`/`DefXS` and the success fragment rules), `EVSRun` (`RunCxS`),
@@ -57,6 +57,7 @@ bound, not part of its definition.
   `StartSafe`, `StartAllS`, `GenRunS` (whole program). Releasing prims (SCALAR_FREE.md, `bsize e` / `bget e i` with a non-LOCAL
   operand restore the heap top): `Rel` (`relP`, semantics `relS`, heap image `relH`, templates `restT`), `EVSRel` (success contract
   `freeX`), `EVSRelF` (failure contract `freeCap`).
+* A group of leaf operands (one room check): `GrpRun` (`grpX` success, `grpCap` failure, `svLF_ld`: same semantics as one push per word).
 * Exits: `RoomRun` (out of room → stub word 1), `CapRun`, `CapNode`, `CapProg`, `CapStart` (buffer cap → stub 6),
   `SemCases`, `RunsDef`, `RunsShift` (exact work bound).
 * Plain layer (`EVX*`, `HeapEV`, `ExprEV`, `NdRun`, `NdDef`, `NdProg`, `NdTop*`, `StartRun`, `GenRun`, `GenMain*`):

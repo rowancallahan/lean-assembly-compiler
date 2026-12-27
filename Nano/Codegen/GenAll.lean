@@ -95,6 +95,19 @@ theorem leaf_sk {K : Cx} {i : Nat} (h : LeafR K i) : Sk K.X i (i + leafLen K i) 
   · rw [ite_eq_left h]; exact .const h
   · rw [ite_eq_right (by rw [h]; decide)]; exact .local h
 
+/-- the leaves of a group are operands -/
+theorem lead_sks {K : Cx} : ∀ (n b i : Nat) {i'}, Sks K.X (lead K n b i).2.1 (lead K n b i).2.2 i' → Sks K.X i n i'
+  | 0, _, _, _, h => h
+  | n + 1, b, i, i', h => by
+    unfold lead at h
+    by_cases q : leafW K i ≠ [] ∧ (leafW K i).length ≤ b
+    · rw [ite_eq_left q] at h
+      refine .cons ?_ (lead_sks n _ _ h)
+      rcases leafW_tag q.1 with ⟨e, _⟩ | ⟨e, _, _⟩ <;> rw [e]
+      · exact .const e
+      · exact .local e
+    · rw [ite_eq_right q] at h; exact h
+
 mutual
 theorem cg_sk {K : Cx} : ∀ {d i h c i' E}, CG K d i h c i' E → Sk K.X i i'
   | _, _, _, _, _, _, .const ht => .const ht
@@ -103,9 +116,9 @@ theorem cg_sk {K : Cx} : ∀ {d i h c i' E}, CG K d i h c i' E → Sk K.X i i'
   | _, _, _, _, _, _, .ite ht _ _ a b t e _ _ => .ite ht (cg_sk a) (cr_sk b) (cg_sk t) (cg_sk e)
   | _, _, _, _, _, _, .sIte ht sp _ _ _ _ t e _ _ => .ite ht (sk_sA sp) (sk_sB sp) (cg_sk t) (cg_sk e)
   | _, _, _, _, _, _, .lett ht _ a b => .lett ht (cg_sk a) (cg_sk b)
-  | _, _, _, _, _, _, .pair ht _ a => .pair ht (cgs_sk a)
-  | _, _, _, _, _, _, .call ht _ _ a _ => .call ht (cgs_sk a)
-  | _, _, _, _, _, _, .prim ht _ a => .prim ht (cgs_sk a)
+  | _, _, _, _, _, _, .pair ht _ a => .pair ht (cgo_sk a)
+  | _, _, _, _, _, _, .call ht _ _ a _ => .call ht (cgo_sk a)
+  | _, _, _, _, _, _, .prim ht _ a => .prim ht (cgo_sk a)
   | _, _, _, _, _, _, .loop ht a b _ => .loop ht (ct_sk a) (ct_sk b)
 theorem cr_sk {K : Cx} : ∀ {d i h z c i' E}, CR K d i h z c i' E → Sk K.X i i'
   | _, _, _, _, _, _, _, .leaf hl => leaf_sk hl
@@ -119,6 +132,8 @@ theorem ct_sk {K : Cx} : ∀ {hd d i h c i' E}, CT K hd d i h c i' E → Sk K.X 
 theorem cgs_sk {K : Cx} : ∀ {d i h n c i' E}, CGs K d i h n c i' E → Sks K.X i n i'
   | _, _, _, _, _, _, _, .nil => .nil
   | _, _, _, _, _, _, _, .cons a b => .cons (cg_sk a) (cgs_sk b)
+theorem cgo_sk {K : Cx} : ∀ {d i h n c i' E}, CGo K d i h n c i' E → Sks K.X i n i'
+  | _, _, _, _, _, _, _, .mk a => lead_sks _ _ _ (cgs_sk a)
 end
 
 mutual

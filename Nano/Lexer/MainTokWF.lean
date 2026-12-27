@@ -8,7 +8,7 @@ namespace NanoMain
 open ParSpec
 
 theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
-    (okTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by
+    (okTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by
   decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (okTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by decide
 
@@ -27,9 +27,9 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · cases h; exact ⟨x, by simp⟩
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
-/-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`) and the
+/-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`), operator tokens (54 `~~~`, 55 `.`), the
 condition tokens (60-66) and the `fun` tokens (71-73) between whole tokens: what `Lexes` produces; `DsSpec.frame` removes the markers
-(`DsSpec.frame_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
+(`DsSpec.frame_tokWF`), `OpSpec.ops` the operator tokens (`DsSpec.ops_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLM : List UInt64 → Prop
   | nil : TokLM []
@@ -38,6 +38,7 @@ inductive TokLM : List UInt64 → Prop
   | id {r : List UInt64} (nm : List UInt64) : ParSpec.NmOK nm → TokLM r → TokLM (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLM r → TokLM (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLM r → TokLM (t :: r)
+  | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLM r → TokLM (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLM r → TokLM (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLM r → TokLM (t :: r)
 
@@ -92,9 +93,10 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       rename_i s k hf
       cases h
       obtain ⟨a, b, c'⟩ := op_tags _ (List.mem_of_find?_eq_some hf)
-      rcases c' with c' | c' | ⟨l, u⟩ | ⟨l, u⟩
+      rcases c' with c' | c' | c' | ⟨l, u⟩ | ⟨l, u⟩
       · exact .kw k a b c' ht
       · exact .pp k c' ht
+      · exact .op k c' ht
       · exact .cm k l u ht
       · exact .fn k l u ht
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩
@@ -212,6 +214,10 @@ theorem tokLM_tokL {ts : List UInt64} (ht : TokLM ts) :
     have a14 : k.toNat ≠ 14 := toNat_ne (by decide) h14
     simp [detokA, a5, a14, hok] at h
   | @pp r t hk _ _ =>
+    intro f acc res hf h
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
+  | @op r t hk _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     rcases hk with rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
