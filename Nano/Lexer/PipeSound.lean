@@ -1,8 +1,9 @@
 /- Nano/Lexer/PipeSound: the pipeline pass `C.t30` (Nano/Lexer/Dsg.lean) meets its specification `PipeSpec.pipe`
-(Nano/Lexer/PipeSpec.lean): `t30_sound : C.t30 t ≠ [] → PipeSpec.pipe t = some (C.t30 t)`, and with it `t50_sound` (frame, pipe, match: `DsSpec.dsM`).  The pass keeps the output of
+(Nano/Lexer/PipeSpec.lean): `t30_sound : C.t30 t ≠ [] → PipeSpec.pipe t = some (C.t30 t)`, and with it `t50_sound` (frame, definition forms, pipe, conditions, match: `DsSpec.dsM`).  The pass keeps the output of
 all open parenthesis levels in one buffer (`flat`), the level being read last; `Stk` is how the levels around it are
 saved. -/
 import Nano.Lexer.CmpSound
+import Nano.Lexer.FunSound
 namespace PipeSpec
 open C DsSpec
 
@@ -570,13 +571,25 @@ end PipeSpec
 namespace DsSpec
 open C
 
-/-- **frame, pipeline pass, condition stage and match desugaring meet `dsM`** (the fuel-loop steps after it and `t10_sound`:
-WildSound.lean) -/
+/-- the definition forms, the pipeline pass, the condition stage and the match desugaring -/
+theorem t128_sound (t : Buf) (ht : t.length < 16777216) (h : t128 t ≠ []) : (FunSpec.fnDs t).bind dsQ = some (t128 t) := by
+  have t20e : t20 [] = [] := by decide
+  have t41e : t41 [] = [] := by decide
+  have t30e : t30 [] = [] := by decide
+  unfold t128 at h ⊢
+  have hf := FunSpec.t127_sound t ht (by intro e; rw [e, t30e, t41e, t20e] at h; exact h rfl)
+  rw [hf.1, Option.bind_some]
+  unfold dsQ
+  have hp := PipeSpec.t30_sound _ hf.2 (by intro e; rw [e, t41e, t20e] at h; exact h rfl)
+  rw [hp.1, Option.bind_some]
+  obtain ⟨c1, c2⟩ := t41_sound _ hp.2 h
+  rw [c1, Option.bind_some]
+  exact t20_sound _ c2 h
+
+/-- **the scope frame, then `t128`, meet `dsM`** (the fuel-loop steps after it and `t10_sound`: WildSound.lean) -/
 theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
-  have t20e : t20 [] = [] := by decide
-  have t41e : t41 [] = [] := by decide
   unfold t50 at h ⊢
   rw [ite_eq_left hb] at h ⊢
   unfold dsM
@@ -585,11 +598,7 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [this, Option.bind_some]
-    have hp := PipeSpec.t30_sound t ht (by intro e; rw [e, t41e, t20e] at h; exact h rfl)
-    rw [hp.1, Option.bind_some]
-    obtain ⟨c1, c2⟩ := t41_sound _ hp.2 h
-    rw [c1, Option.bind_some]
-    exact t20_sound _ c2 h
+    exact t128_sound t ht h
   rw [ite_eq_right (bN h19)] at h ⊢
   by_cases h192 : t19 16777216 t 0 = 2
   · rw [ite_eq_left (bT h192)] at h ⊢
@@ -602,11 +611,7 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     rw [g3] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     rw [g1, Option.bind_some]
-    have hp := PipeSpec.t30_sound body (by omega) (by intro e; rw [e, t41e, t20e] at h; exact h rfl)
-    rw [hp.1, Option.bind_some]
-    obtain ⟨c1, c2⟩ := t41_sound _ hp.2 h
-    rw [c1, Option.bind_some]
-    exact t20_sound _ c2 h
+    exact t128_sound body (by omega) h
   · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h
 
 end DsSpec

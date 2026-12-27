@@ -1,6 +1,6 @@
 /- Nano/Expr/SrcFacts: the kernel-checked facts about C's own source text `SrcGen.X0` (its words `SrcGen.W0`, tokens
 `SrcGen.T0`, AST `Cert.PC.all`) that the desugar and numeral steps need: no `match`, no `let x := []`, no step clause
-first, no `_`, no `with`, fewer than 2^24 words, only plain conditions, a `;` for every `let`, NumSpec-valid numerals, no def named like a root name of Lean.  One module
+first, no `_`, no `with`, no `fun`, fewer than 2^24 words, only plain conditions, a `;` for every `let`, NumSpec-valid numerals, no def named like a root name of Lean.  One module
 for both users (SelfSrc: machine-independent; SelfC: RISC-V), so each `decide +kernel` runs once and outside the two
 modules (Testing/notes/BUILD_SPEED.md).  Each check is one kernel run over all of C's words, so its memory grows with C
 (up to 7.9 GB at 426 defs: `noRw`, `noNil`, `noSwap`, `noWild`); when one passes about 11 GB, split it over parts of
@@ -30,6 +30,9 @@ theorem len : SrcGen.W0.length < 2 ^ 24 := by decide +kernel
 set_option maxRecDepth 200000 in
 /-- C's own text has only plain conditions (`<`, `==`) and no condition token -/
 theorem noRw : DsSpec.noRw (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
+set_option maxRecDepth 200000 in
+/-- C's own defs are plain: no `fun`, no equations on names, no constructor name or repeated name in a pattern -/
+theorem noFun : FunSpec.chk (SrcGen.W0.length + 1) SrcGen.W0 0 1 = 1 := by decide +kernel
 /-- C's numerals mean what Lean's mean (NumSpec on its AST): checked in generated parts of 64 defs (Cert/Num*.lean,
 gen_cert.py), which grow with C by themselves -/
 theorem num : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
