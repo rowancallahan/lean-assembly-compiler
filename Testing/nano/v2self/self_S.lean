@@ -2206,27 +2206,27 @@ def t137 (t : Buf) : Buf :=
 the condition (1: `&&` `||`, 2: `∧` `∨`), `t139` a token's family -/
 def t139 (k : UInt64) : UInt64 := if k == 64 then 1 else if k == 65 then 1 else if k == 80 then 2 else if k == 81 then 2 else 0
 
-def t140 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
+def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, t, i, d, m => bnew
   | n + 1, t, i, d, m =>
     if i < bsize t then
       let e := t0 t i;
       let k := bget t i;
       if e == 0 then bnew
-      else if k == 6 then t140 n t e (d + 1) m
-      else if k == 7 then t140 n t e (if d == 0 then 0 else d - 1) m
-      else if k == 1 then t140 n t e 0 0
-      else if k == 32 then t140 n t e d (if d == 0 then 0 else m)
-      else if k < 64 then t140 n t e d m
+      else if k == 6 then t138 n t e (d + 1) m
+      else if k == 7 then t138 n t e (if d == 0 then 0 else d - 1) m
+      else if k == 1 then t138 n t e 0 0
+      else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
+      else if k < 64 then t138 n t e d m
       else if t139 k + m == 3 then bnew
-      else if k < 77 then t140 n t e d (if t139 k == 0 then m else t139 k)
+      else if k < 77 then t138 n t e d (if t139 k == 0 then m else t139 k)
       else if 83 < k then bnew
-      else t140 n (bset t i (if k == 83 then 23 else k - 16)) e d (if t139 k == 0 then m else t139 k)
+      else t138 n (bset t i (if k == 83 then 23 else k - 16)) e d (if t139 k == 0 then m else t139 k)
     else t
 
-/-- the propositional spellings `t140`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean) -/
+/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean) -/
 def t10 (t : Buf) : Buf :=
-  let o := t137 (t92 (t140 16777216 t 0 0 0));
+  let o := t137 (t92 (t138 16777216 t 0 0 0));
   if j10 o == 1 then o else bnew
 
 -- ===== Par1 =====
