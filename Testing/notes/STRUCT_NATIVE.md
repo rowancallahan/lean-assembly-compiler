@@ -275,7 +275,7 @@ More random modes on the same code: `fuzz.py 730000 400 small` 109 accepted, `fu
 
 **Gap: compiled, but outside the headline theorem.** The theorem assumes `emitXs src = .ok o`. The compiler does not check that, and for some programs `emitXs` refuses: a plain
 number in a part of a pair that nobody reads as a `UInt64`. It exists without structures: `let (x, y) := (a, 7); 1`. Structures make it a little more frequent, because a field
-written `(7)` or `2 + 3` gets no `$u`: `let q : P := ⟨a, (7)⟩; q.y`. In 1,200 random programs 236 were accepted and 16 more fell in this gap (with hand-made ones; `uncovered.py`: all 16 give Lean's result).
+written `(7)` or `2 + 3` gets no `$u`: `let q : P := ⟨a, (7)⟩; q.y`. In 1,200 random programs 236 were accepted and 10 more fell in this gap (`uncovered.py`: these 10 and 6 hand-made ones all give Lean's result).
 Fix, if wanted: refuse such a pair in the number rule (numfix), or wrap every field that is only a number expression.
 
 **Checks run** (container without the Sail RISC-V, ARM and Kraken models and without con-leche): the 714 modules of `Nano/` and `Spec/` that need none of them build, no `sorry`; `compiler_correctG`,
