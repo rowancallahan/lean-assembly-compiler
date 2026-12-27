@@ -82,7 +82,8 @@ Build time, cold, `Joint JointLean CleanStop JointAccept`: 468 s before the owne
 
 **One run that finds all parameters at once: not built.** Defs are checked first to last, but the information goes from a caller back to earlier defs, so a chain
 gives one link per run. And a run returns one number, because only then its buffers (about 100 MB) are released. Both would need changing: my estimate is 60 to
-80 lines and 4 to 6 KB. Handing the declared types to the search (option B) removes the reruns altogether for about the same size.
+80 lines and 4 to 6 KB. If the time ever matters, option B (section 3's table: declared types handed to
+the search, about 100 lines of code and 150 of proof, 4 to 6 KB, all estimates) is the better change: more work, but no reruns at all.
 
 ## 5. The test (`pass.py`)
 
