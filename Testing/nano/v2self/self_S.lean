@@ -228,7 +228,7 @@ def s20 (x : List UInt8) (a b : UInt64) : UInt64 :=
 
 def s22 (x : List UInt8) (q a b e k : UInt64) : UInt64 :=
   let v := if e < len x then (if rd x e == 10 then 1 else if rd x e == 13 then (if rd x (e + 1) == 10 then 1 else 0) else 0) else 1;
-  if v == 0 then 0
+  if 0 == v then 0
   else if a == b then if k == 92 then 0 else 1
   else if k == 98 then 0 else if rd x q == 32 then s20 x a b else 0
 
@@ -554,8 +554,8 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
       let a := s13 (len' x) x q;
       let b := s1 (len' x) x a;
       let e := s13 (len' x) x b;
-      let m := if k == 97 then 49 else 48;
-      let m2 := if k == 97 then 51 else 50;
+      let m := if k == 97 then 49 else k0 + 48;
+      let m2 := if k == 97 then 51 else k0 + 50;
       if s22 x q a b e k == 1 then
         if a == b then s9 n x e (q0 o m2) w j else s9 n x e (s7 (len' x) x a b (q0 (q0 o m) 14)) w j
       else bnew
@@ -852,6 +852,180 @@ def l27 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
 def s10 (x : List UInt8) : Buf :=
   let t := s43 x;
   if l27 16777216 t 0 0 0 0 == 1 then t else s9 16777216 x 0 bnew (l28 x) 0
+
+-- ===== NameTab =====
+/- Nano/Lexer/NameTab: the names of NameSpec.rootNames (but `inst` + capital letter: `C.j4` rejects that shape) as
+21-bit hashes `g = (h * 647329329676988717) >>> 43` of the 64-bit name hash `h` (`h * 257 + c` over the characters), sorted, three to
+a constant: `j9 h = 1` if `g` is one of them (NameTabP).  A binary search down to 8 constants; `j5` tests one. -/
+
+def j5 (r g k : UInt64) : UInt64 :=
+  if g == (k &&& 2097151) then 1 else if g == ((k >>> 21) &&& 2097151) then 1 else if g == (k >>> 42) then 1 else r
+
+def j9 (h : UInt64) : UInt64 :=
+  let g := (h * 647329329676988717) >>> 43;
+  (if g < 1016962 then
+  (if g < 520890 then
+  (if g < 302491 then
+  (if g < 137643 then
+  (if g < 75346 then
+  (if g < 34094 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 24620275049959024) g 37612108772285411) g 60952553122179773) g 77137372849913653) g 113161788603780169) g 129711646347128775) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 187629531889173806) g 199658210479613762) g 242402845358341052) g 287091404786687746) g 295416924318270036) g 323744745742469285)) else
+  (if g < 105191 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 342577199852889682) g 355142424609240637) g 369625197742998314) g 390766616851337077) g 421394617380986543) g 440908765858987208) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 494661711293422311) g 523323803399473425) g 537393161029408679) g 572106957543040659) g 588260986985775434) g 594554598096768181))) else
+  (if g < 218224 then
+  (if g < 185761 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 615247417727654315) g 634154622455522640) g 678808001649456975) g 750078383905472307) g 782166555782983399) g 812623038693689500) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 824269073390163361) g 840924485545812639) g 884764234217621121) g 896520217900028557) g 911882601546064672) g 953101108717502990)) else
+  (if g < 255751 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 973116632734061680) g 1009607234575100434) g 1036958704815276822) g 1057893416884740768) g 1107692509167071534) g 1124339134226487349) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1148651543021741831) g 1170615400218756877) g 1193485256620251948) g 1270613827786126752) g 1283763999653260306) g 1325365140985774465)))) else
+  (if g < 407417 then
+  (if g < 348926 then
+  (if g < 332512 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1337191494746152347) g 1353539034668114996) g 1364648511865665386) g 1403566833138975286) g 1437669311379729784) g 1457069103048359524) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1467070268213367520) g 1481122027592292238) g 1500565802324405298) g 1511552130786605383) g 1518285543723844195) g 1530032729690031540)) else
+  (if g < 373380 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1548794803136058110) g 1572799350334383581) g 1585571286430873152) g 1610970015738463484) g 1623544039374952716) g 1631500110905321339) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1670387645179867780) g 1683942442879274944) g 1719610612130375495) g 1752543205249125492) g 1760697186813090330) g 1785999160896790778))) else
+  (if g < 475443 then
+  (if g < 435645 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1797733154266953593) g 1847563041454309007) g 1856895701691558551) g 1871233342312445717) g 1896843173953963754) g 1915125863467619839) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 1947864935369713085) g 1967343895272933803) g 1980661186790085491) g 2003693762886689748) g 2048202018681976854) g 2071639221105795570)) else
+  (if g < 494156 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2099404103066534195) g 2104919257189403493) g 2119696699636536338) g 2128580758368378838) g 2141779301895727597) g 2165361632575190204) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2178173155349596748) g 2201148559035176803) g 2217452127084062400) g 2247587550028347540) g 2268152831232429886) g 2288938009768751156))))) else
+  (if g < 783114 then
+  (if g < 627833 then
+  (if g < 562520 then
+  (if g < 544781 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2313562682412233402) g 2324812890903153858) g 2327306585453891821) g 2339453995441460404) g 2371238691089164388) g 2389622536240906801) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2399263058146381837) g 2412074573972920602) g 2422783820620652990) g 2449224887626659174) g 2466390474670770314) g 2472873198761840817)) else
+  (if g < 593398 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2493003059222320472) g 2518876780707229909) g 2528829568992199059) g 2554421807361345920) g 2602021883094819776) g 2605267655366084541) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2620084677356621302) g 2632548751384321226) g 2663080002463545158) g 2694341334191915012) g 2732309684714823250) g 2752804593995451326))) else
+  (if g < 709760 then
+  (if g < 657154 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2773673334769554553) g 2781462276499677075) g 2794163841975037242) g 2811201879303369774) g 2863525464910710744) g 2882520640131824280) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 2893735663441151746) g 2930463759848311439) g 2963655839705609923) g 2991939683623784168) g 3008348807970318453) g 3093829273676050745)) else
+  (if g < 752830 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3132035128151954560) g 3173785800989669013) g 3187903541046609567) g 3211956471166869338) g 3263725897771596899) g 3293562257971828927) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3321916478110530750) g 3336671934781557292) g 3363478035464165032) g 3382451222212227114) g 3411988517772580131) g 3431942463830090416)))) else
+  (if g < 898395 then
+  (if g < 850093 then
+  (if g < 815862 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3452076727655461642) g 3499843919857583131) g 3511102937253029400) g 3537069008619318918) g 3564332520852706404) g 3579589350260498566) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3621199279211442934) g 3638738704269087363) g 3666103361904354843) g 3696449903638924477) g 3726893185437063091) g 3737303376729011541)) else
+  (if g < 868070 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3757072602570225837) g 3766356885052918019) g 3774027080781337319) g 3787366361553771027) g 3802887071709602833) g 3816120806342998063) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3823359993819512550) g 3865154641862673808) g 3881458215848604744) g 3903254945545945022) g 3910652463227439976) g 3941966561275649043))) else
+  (if g < 962202 then
+  (if g < 924944 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 3966138242913121627) g 4010813621860688119) g 4019403008464775813) g 4028915990167156940) g 4045584592158981335) g 4066884343982591601) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4089024117876858128) g 4111691661051836181) g 4128712106663888184) g 4159265350265758644) g 4185046711977015949) g 4217570284469652858)) else
+  (if g < 987419 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4242133386569625242) g 4269515632999842386) g 4291818140992461420) g 4312277862124020890) g 4315422468902680510) g 4327081692504194110) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4351596417078202651) g 4366431032043313664) g 4377821981707283391) g 4420153185370321312) g 4447627810175932678) g 4465461895646639514)))))) else
+  (if g < 1528491 then
+  (if g < 1277281 then
+  (if g < 1140288 then
+  (if g < 1080940 then
+  (if g < 1040783 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4484518638001292418) g 4502128426361002640) g 4526396857344041494) g 4547142448386651570) g 4558317896911015426) g 4572884234308408789) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4605302242200773007) g 4628070945013104890) g 4645539996509411748) g 4674202073192997374) g 4707015913070675283) g 4753683614171953153)) else
+  (if g < 1108364 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4779262664948874860) g 4796313899155627765) g 4814737322399540686) g 4827324539886156880) g 4859386306166309719) g 4871837187472154583) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 4888369455311153548) g 4923373523748060397) g 4949071312307951033) g 4958944938037423334) g 4969205587181123145) g 5012552740754244607))) else
+  (if g < 1226652 then
+  (if g < 1181516 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5041395157611669056) g 5084733528912010756) g 5121839864879360466) g 5141908159139533092) g 5166392089995499706) g 5183856744479191489) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5209061961097152332) g 5224138475943630869) g 5286885431216065584) g 5321748764446322114) g 5356568113684053475) g 5377625970210674852)) else
+  (if g < 1251971 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5415721868939409308) g 5432218948671294462) g 5443469158972054941) g 5451332869747303149) g 5472768959421019468) g 5500788920009555181) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5516912173706844803) g 5553328012116829394) g 5573259968283626736) g 5578278144878794494) g 5582434301876854021) g 5615762710660870066)))) else
+  (if g < 1396016 then
+  (if g < 1324089 then
+  (if g < 1306409 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5623780355683351905) g 5680475598216202007) g 5693854464978696857) g 5708359226054918575) g 5717727071725407784) g 5737254405568452791) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5771528400262131497) g 5772975360139593278) g 5788993050293571486) g 5797512073010485974) g 5807491244669279815) g 5820988854965118639)) else
+  (if g < 1377686 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 5856674612965028921) g 5892320793332045298) g 5924716825057457055) g 5946355230742713240) g 6018360055466076096) g 6057238828003157303) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6067336751458092438) g 6073551195011878497) g 6082122992739226271) g 6101782269927957708) g 6115693294651780857) g 6131706589779147742))) else
+  (if g < 1459266 then
+  (if g < 1431138 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6162369783516187952) g 6177490274123867034) g 6196362302002132176) g 6213422335802051533) g 6254878338806289516) g 6279129180795156043) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6308996329439090274) g 6325730904871659663) g 6337702392831014130) g 6347879475095928127) g 6375886250935982087) g 6408585733618411449)) else
+  (if g < 1492921 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6439684340169720898) g 6462118782158919581) g 6495948575996280994) g 6526871257272981819) g 6550308452652459988) g 6558845072928324242) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6569629088365332409) g 6583865571957723094) g 6628444187015967324) g 6674157494334849081) g 6695892658872069051) g 6705541985076723961))))) else
+  (if g < 1817904 then
+  (if g < 1658032 then
+  (if g < 1577752 then
+  (if g < 1547710 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6735246404338799275) g 6751466405762654526) g 6764554999811239595) g 6776720002737732243) g 6782243950860665595) g 6795921884012054500) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 6821039136455499198) g 6829672508379606025) g 6846270740230551704) g 6848768835730260283) g 6874717317397726349) g 6913956698559865447)) else
+  (if g < 1616527 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7002023209190560536) g 7016162961307226611) g 7040831608780773422) g 7057126387569161634) g 7080317298121670267) g 7108653923859730585) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7137175269092665999) g 7184137632649633947) g 7199337289432495484) g 7228355611134068857) g 7241074771127506927) g 7287298251954926384))) else
+  (if g < 1730864 then
+  (if g < 1697190 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7312046077941206192) g 7336679552589591117) g 7360904000574160259) g 7382718317384535279) g 7410505191517693042) g 7441982026134701775) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7476906930808153510) g 7490804765765006868) g 7523935267048785812) g 7551642969856154270) g 7563011926030693647) g 7596934067046203192)) else
+  (if g < 1778018 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7626282255074879792) g 7639300477990631745) g 7681310631279627095) g 7719195424375616024) g 7741924543399908053) g 7804579130134683936) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 7829445713837367650) g 7899216347861305700) g 7930420506708897217) g 7959509198775748984) g 7973860038804217429) g 7990330730059904308)))) else
+  (if g < 1958240 then
+  (if g < 1906524 then
+  (if g < 1862048 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8025282017775828272) g 8051160139268088546) g 8081080061374758346) g 8129023180491461478) g 8151325689062896698) g 8187578805412188673) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8196990633798035872) g 8223440500153939339) g 8257028396402120708) g 8275403441214106898) g 8347790901033875390) g 8372943366542654569)) else
+  (if g < 1931865 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8408409226946090844) g 8431842031021405899) g 8448581006671037409) g 8479569654755186813) g 8485814886285012593) g 8491431195083371547) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8502026093853506137) g 8520651829097104415) g 8562820311422968859) g 8568806063369729541) g 8578019974360972760) g 8591227315090736087))) else
+  (if g < 2025738 then
+  (if g < 1991092 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8634921923326632288) g 8666776991854103071) g 8670634083679605524) g 8705167558654698421) g 8737440439954459002) g 8742682915103462072) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8773631983201706420) g 8804233600944732251) g 8816288657529803465) g 8838859441544534715) g 8854850742849022877) g 8895308385071577545)) else
+  (if g < 2059065 then
+  (j5 (j5 (j5 (j5 (j5 (j5 (0) g 8916405835469351178) g 8940674267679224236) g 8960342340914842938) g 8972656877124916895) g 9038073429820909572) g 9053875640255602642) else
+  (j5 (j5 (j5 (j5 (j5 (j5 (j5 (0) g 9071371074295262009) g 9089688950863264783) g 9105842983225234728) g 9139641986022614036) g 9167947826234114571) g 9174219444239453931) g 9200955176117067535)))))))
+
+-- ===== NameC =====
+/-- the hash of the name whose words `(1 b)* 0` start at `i` -/
+def j1 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, h => h
+  | n + 1, x, i, h =>
+    if bget x i == 1 then (if i + 1 < bsize x then j1 n x (i + 2) (h * 257 + bget x (i + 1)) else h) else h
+
+/-- the index after the name whose words start at `i` -/
+def j2 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i =>
+    if bget x i == 1 then (if i + 1 < bsize x then j2 n x (i + 2) else i + 1) else i + 1
+
+/-- 1 if the name whose words start at `i` is `inst` + a capital letter (Lean's instance names: not in the table) -/
+def j4 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 1 then (if bget x (i + 1) == 105 then (if bget x (i + 2) == 1 then (if bget x (i + 3) == 110 then
+  (if bget x (i + 4) == 1 then (if bget x (i + 5) == 115 then (if bget x (i + 6) == 1 then (if bget x (i + 7) == 116 then
+  (if bget x (i + 8) == 1 then (if 64 < bget x (i + 9) then (if bget x (i + 9) < 91 then 1 else 0) else 0) else 0)
+  else 0) else 0) else 0) else 0) else 0) else 0) else 0) else 0
+
+/-- the token walk from `i`: 1 if no def from there on has a root name -/
+def j3 : Nat → Buf → UInt64 → UInt64
+  | 0, x, i => 0
+  | n + 1, x, i =>
+    if i < bsize x then
+      (if bget x i == 5 then j3 n x (i + 9)
+       else if bget x i == 14 then j3 n x (j2 16777216 x (i + 1))
+       else if bget x i == 1 then
+         (if bget x (i + 1) == 14 then (if j4 x (i + 2) == 1 then 0 else if j9 (j1 16777216 x (i + 2) 0) == 1 then 0 else j3 n x (i + 1))
+          else j3 n x (i + 1))
+       else j3 n x (i + 1))
+    else 1
+
+/-- **the def-name check** -/
+def j10 (x : Buf) : UInt64 := if bsize x < 16777216 then j3 16777216 x 0 else 0
 
 -- ===== Dsg =====
 def t1 : Nat → Buf → UInt64 → UInt64
@@ -1565,7 +1739,12 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
         else if k == 19 then 0 else if p == 2 then 1 else p)
     else t
 
-def t10 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
+
+/-- the desugaring `t92`, then the def-name check `j10` (NameC.lean) -/
+def t10 (t : Buf) : Buf :=
+  let o := t92 t;
+  if j10 o == 1 then o else bnew
 
 -- ===== Par1 =====
 def y5 : Nat → Buf → Buf
@@ -3003,7 +3182,7 @@ a CONTINUE state receiving a buffer becomes one -/
 def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
   let p := bget s 2;
   let a := bget t (o1 s 6);
-  let cs := (if c == 4 then 1 else if c == 5 then 1 else 0);
+  let cs := (if c == 4 then 1 else if c == 5 then 1 else k0);
   let oq := (if c == 5 then o else o + 1);
   if e < 4 then
     (if cs == 1 then
@@ -3016,7 +3195,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
     let x := (e >>> 2) - 1;
     let g := (if c == 2 then (if d == 1 then 1 else if d == 2 then 2 else 0)
       else if c == 3 then (if d == 1 then 1 else if d == 2 then (if bget t (a + 2 + o) == 1 then 0 else 2) else 0)
-      else if cs == 1 then (if d == 1 then 1 else 0) else 0);
+      else if cs == 1 then (if d == 1 then 1 else 0) else k0);
     let u := (if x < p then
       (if k == 2 then (if d == 1 then 1 else 2)
        else if k == 1 then 1
@@ -3312,7 +3491,7 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
        let (s0, f0) := (if bget s 8 == 1 then o16 16777216 s f v y 0 w a else (s, f));
        let (s1, z) := o15 16777216 s0 f0 v a b;
        let (f1, v1) := z;
-       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else 0);
+       let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else k0);
        if k == 1 then
          (let (s2, f2) := o26 16777216 s1 f1 v1 y 0 w a;
           (o2 (bset (bset s2 7 a) 11 2) 2 1, (f2, v1)))
@@ -3389,7 +3568,7 @@ def o33 (x s f v t : Buf) : Buf × (Buf × Buf) :=
     (let (s1, f1) := o29 s f v t;
      let a := o1 s1 4;
      let p := o1 s1 6;
-     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else 0);
+     let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else k0);
      let (s2, v1) := o6 (bset s1 7 a) v r;
      (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
   else if g == 11 then
@@ -3464,7 +3643,7 @@ def o38 (x s f v a b c t : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf ×
   let n := bget x (i + 3);
   let r := bget x (i + 5);
   let d := bget a 13;
-  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else 0);
+  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else k0);
   if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
   if d < 4096 then
   let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
@@ -4087,7 +4266,7 @@ def u15 (x : Buf) (i : UInt64) : UInt64 := if i == 0 then 0 else u12 16777216 x 
 def u34 (x : Buf) (q : UInt64) : UInt64 :=
   if bget x q == 3 then (if bget x (q + 1) == 6 then 1 else if bget x (q + 1) == 7 then 1 else 0) else 0
 
--- a shift among the next k nodes from i (1; 0 none, 2 error): `u12`'s walk
+-- a shift or a let among the next k nodes from i (1; 0 none, 2 error): `u12`'s walk
 def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, x, i, k => 2
   | n + 1, x, i, k =>
@@ -4098,7 +4277,7 @@ def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if t == 2 then u86 n x (i + 3) (k - 1)
       else if t == 3 then (if u34 x i == 1 then 1 else u86 n x (i + 2) (k + 1))
       else if t == 4 then u86 n x (i + 2) (k + 3)
-      else if t == 5 then u86 n x (i + 3) (k + 1)
+      else if t == 5 then 1
       else if t == 6 then u86 n x (i + 2) (k - 1 + bget x (i + 1))
       else if t == 8 then u86 n x (i + 3) (k - 1 + bget x (i + 2))
       else if t == 9 then u86 n x (i + 2) (k - 1 + g33 (bget x (i + 1)))
@@ -4106,7 +4285,7 @@ def u86 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if t == 11 then u86 n x (i + 1) k
       else 2
 
--- the node at q holds a shift (reach: 1; 0 none, 2 error)
+-- the node at q holds a shift or a let (reach: 1; 0 none, 2 error)
 def u87 (x : Buf) (q : UInt64) : UInt64 := u86 16777216 x q 1
 
 -- leaves: the operands of the operator trees on the work stack w (top t), written to p from pt; (p, (pt, (w, 1))), ok 0 on error
@@ -4331,13 +4510,14 @@ def u70 (x d b : Buf) (bt : UInt64) (v w : Buf) (q : UInt64) : Buf × (UInt64 ×
      let (w3, st) := u17 x w2 tp;
      let (w4, se) := u17 x w3 ep;
      let (w5, pe) := u72 x w4 ep;
+     let pr := u87 x ep;
      if ep == 0 then (b2, (2, (v2, w5)))
      else if lt == 2 then (b2, (2, (v2, w5)))
      else if le == 2 then (b2, (2, (v2, w5)))
      else if st == 2 then (b2, (2, (v2, w5)))
      else if se == 2 then (b2, (2, (v2, w5)))
      else if pe == 2 then (b2, (2, (v2, w5)))
-     else (b2, ((lt &&& (se ||| pe)) ||| (le &&& st), (v2, w5))))
+     else (b2, ((lt &&& ((se ||| pe) ||| pr)) ||| (le &&& st), (v2, w5))))
   else (b, (0, (v, w)))
 
 -- shapeOk of the leaves p[j .. e) (l: an earlier leaf is literal-only): (b, (r, (v, w))), r 1 ok, 0 rejected or error
@@ -4853,13 +5033,144 @@ def u79 (x y1 y2 : Buf) (i : UInt64) : Buf × (Buf × UInt64) :=
   let (f0, k0) := u57 16777216 y2 0 (if n < bsize y2 then bsize y2 else n);
   if k0 == 1 then u73 16777216 x f0 y1 (i + 6) 1 else (f0, (y1, 0))
 
+-- no group of g from j has a slot and UInt64 evidence (f: the UInt64 marks of the slots) (1)
+def u90 : Nat → Buf → Buf → UInt64 → UInt64
+  | 0, f, g, j => 0
+  | m + 1, f, g, j =>
+    if j < bsize g then
+      (let l := bget g j;
+       if l == 0 then u90 m f g (j + 3)
+       else if bget g (j + 1) == 1 then 0
+       else if u59 16777216 f g (j + 3) (j + 3 + l) == 0 then u90 m f g (j + 3 + l) else 0)
+    else 1
+
+-- the node at q is typed at once (`typedL`; p: the parameter slots): a call, a prim, a parameter (1)
+def u94 (x : Buf) (q p : UInt64) : UInt64 :=
+  if bget x q == 8 then 1 else if bget x q == 9 then 1 else if bget x q == 2 then (if bget x (q + 1) < p then 1 else 0) else 0
+
+-- the operands at q of an `==` test slot s against a literal (`pat`: 1)
+def u103 (x : Buf) (s q : UInt64) : UInt64 :=
+  let t := bget x q;
+  if t == 2 then (if bget x (q + 1) == s then (if bget x (q + 3) == 1 then 1 else 0) else 0)
+  else if t == 4 then
+    (if bget x (q + 2) == 2 then (if bget x (q + 5) == 1 then
+      (if bget x (q + 3) == s then 1
+       else if bget x (q + 7) == 4 then (if bget x (q + 9) == 2 then (if bget x (q + 12) == 1 then
+         (if bget x (q + 10) == s then 1 else 0) else 0) else 0) else 0)
+     else 0) else 0)
+  else 0
+
+-- the if chain from q tests slot s against a literal (`tst`: 1; an error counts as 1)
+def u102 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, s, q => 1
+  | n + 1, x, s, q =>
+    if bget x q == 4 then
+      (if (if bget x (q + 1) == 1 then u103 x s (q + 2) else 0) == 1 then 1
+       else (let e := u15 x (u15 x (u15 x (q + 2))); if e == 0 then 1 else u102 n x s e))
+    else 0
+
+-- the body at e of a let of slot s is match-like (`mLike`: 1)
+def u104 (x : Buf) (s e : UInt64) : UInt64 :=
+  if bget x e == 5 then (let q := u15 x (e + 3); if q == 0 then 1 else u102 16777216 x s q)
+  else u102 16777216 x s e
+
+-- the let at i with body at e is match-like (`mLike`) and its value is not `typedV` (1)
+def u93 (x : Buf) (i e p : UInt64) : UInt64 :=
+  if u104 x (bget x (i + 1)) e == 1 then
+    (if u94 x (i + 3) p == 1 then 0 else if bget x (i + 3) == 3 then (if u94 x (i + 5) p == 1 then 0 else 1) else 1)
+  else 0
+
+-- the node at q is typed at once (`typedV`): `u94`, or an operator whose left operand is (1)
+def u99 (x : Buf) (q p : UInt64) : UInt64 :=
+  if bget x q == 3 then u94 x (q + 2) p else u94 x q p
+
+-- the waiting lets after the let at i (`act`, unless its value is `typedV`)
+def u100 (x : Buf) (i p d : UInt64) : UInt64 :=
+  if u99 x (i + 3) p == 1 then d else if d == 0 then (if bget x (i + 2) == 1 then bget x (i + 1) + 2 else 1) else 1
+
+-- the node at i is a `hit` for the waiting lets d (1; 0 no, 2 error): a let while a let waits, or a tuple or
+-- match-like let whose value is not typed at once; a shift whose amount is not typed at once and is not the one
+-- waiting let
+def u101 (x : Buf) (i p d : UInt64) : UInt64 :=
+  if bget x i == 5 then
+    (if d == 0 then
+      (let e := u15 x (i + 3);
+       if e == 0 then 2
+       else if bget x (i + 2) == 1 then u93 x i e p else if u99 x (i + 3) p == 1 then 0 else 1)
+     else 1)
+  else if u34 x i == 1 then
+    (if d == 0 then 0
+     else
+       (let q := u15 x (i + 2);
+        if q == 0 then 2
+        else if u99 x q p == 1 then 0
+        else if bget x q == 2 then (if bget x (q + 1) + 2 == d then 0 else 1)
+        else 1))
+  else 0
+
+-- the scoped event scan (`sc`): k pending nodes from i, d the waiting lets (0 none, s + 2 one, 1 more): 0 no hit
+def u98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, p, i, k, d => 2
+  | n + 1, x, p, i, k, d =>
+    if k == 0 then 0
+    else if u101 x i p d == 0 then
+      (let (i1, k1) := u77 x i k;
+       u98 n x p i1 k1 (if bget x i == 6 then 1 else if bget x i == 5 then u100 x i p d else d))
+    else 1
+
+-- the tail walk from i (`tl`; d: the waiting lets): 0 if it meets no event (else 1; 2 error)
+def u91 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, p, d => 2
+  | n + 1, x, i, p, d =>
+    if bget x i == 5 then
+      (if u98 16777216 x p (i + 3) 1 d == 0 then
+        (let e := u15 x (i + 3); if e == 0 then 2 else if u93 x i e p == 1 then 1 else u91 n x e p (u100 x i p d))
+       else 1)
+    else if bget x i == 4 then
+      (let q := u15 x (u15 x (i + 2));
+       if q == 0 then 2
+       else if u98 16777216 x p q 1 d == 0 then (let e := u15 x q; if e == 0 then 2 else u91 n x e p d)
+       else 1)
+    else u98 16777216 x p i 1 d
+
+-- the def body at i has a default event (`evt`; p: the parameter slots): 0 none (else 1; 2 error)
+def u92 (x : Buf) (i p : UInt64) : UInt64 :=
+  if bget x i == 10 then
+    (if u91 16777216 x (i + 1) p 0 == 0 then (let e := u15 x (i + 1); if e == 0 then 2 else u91 16777216 x e p 0) else 1)
+  else u91 16777216 x i p 0
+
+-- the node at i is `[]` (`isNil`: 1)
+def u97 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x i == 9 then (if bget x (i + 1) == 5 then 1 else 0) else 0
+
+-- `[]` among the result leaves (`rl`) of the next k nodes from i: 1 (0 none, 2 error)
+def u95 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 2
+  | n + 1, x, i, k =>
+    if k == 0 then 0
+    else if bget x i == 4 then (let q := u15 x (u15 x (i + 2)); if q == 0 then 2 else u95 n x q (k + 1))
+    else if bget x i == 5 then (let q := u15 x (i + 3); if q == 0 then 2 else u95 n x q k)
+    else if bget x i == 6 then u95 n x (i + 2) (k - 1 + bget x (i + 1))
+    else if u97 x i == 1 then 1
+    else (let q := u15 x i; if q == 0 then 2 else u95 n x q (k - 1))
+
+-- no let among the next k nodes from i (pre-order) has `[]` as a result leaf of its value (`nilOk`: 1)
+def u96 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 0
+  | n + 1, x, i, k =>
+    if k == 0 then 1
+    else if bget x i == 5 then
+      (if u95 16777216 x (i + 3) 1 == 0 then (let (i1, k1) := u77 x i k; u96 n x i1 k1) else 0)
+    else (let (i1, k1) := u77 x i k; u96 n x i1 k1)
+
 -- one def at i: (next: 1, stop: 0; the cursor and buffers for the next def)
 def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
     UInt64 × (UInt64 × (Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))))) :=
   let (f1, z0) := u79 x y1 y2 i;
   let (w1, k1) := z0;
   if k1 == 1 then
-    (let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
+    (let g0 := bsize g;
+     let (e, z) := u48 x d (i + 6) (bget x (i + 3)) b t g s y w1 f1;
      let (g1, z1) := z;
      let (b1, z2) := z1;
      let (t1, z3) := z2;
@@ -4867,7 +5178,13 @@ def u80 (x d : Buf) (i : UInt64) (b t g s y y1 y2 : Buf) :
      let (y5, z5) := z4;
      let (ok, z6) := z5;
      let (y3, y4) := z6;
-     ((if ok == 1 then (if bget x e == 21 then 1 else 0) else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
+     ((if ok == 1 then
+        (if bget x e == 21 then
+          (if u96 16777216 x (i + 6) 1 == 1 then
+            (if u90 16777216 y3 g1 g0 == 1 then 1 else if u92 x (i + 6) (bget x (i + 2)) == 0 then 1 else 0)
+           else 0)
+         else 0)
+       else 0), (e + 1, (b1, (t1, (g1, (s1, (y3, (y4, y5)))))))))
   else (0, (i, (b, (t, (g, (s, (y, (w1, f1))))))))
 
 -- every def from i (b, t, g, s, y, y1, y2: the buffers, allocated once)

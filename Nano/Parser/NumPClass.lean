@@ -635,6 +635,24 @@ theorem inv_zero (q' : Nat) (X : List NumSpec.G) (N : Nat) {f : Buf} (h1 : N ≤
   · rw [hz v hv]; rfl
   · simp [NumSpec.marked]
 
+/-- the machine's UInt64 test of a group on the final buffer is the spec's -/
+theorem gU_spec {X : List NumSpec.G} {N : Nat} (hN : N < 2 ^ 24) {f : Buf}
+    (hf : INV 1 X N (N + 1) f) {G : NumSpec.G} (hG : G.d < 3 ∧ ∀ v ∈ G.vs, v < N) :
+    ((u G.d == 1) || (G.vs.map u).any fun w => bget f w != 0) =
+      (G.d == 1 || G.vs.any (NumSpec.marked 1 X (N + 1) []).contains) := by
+  have ea : ((G.vs.map u).any fun w => bget f w != 0) = G.vs.any (NumSpec.marked 1 X (N + 1) []).contains := by
+    apply Bool.eq_iff_iff.2
+    simp only [List.any_map, List.any_eq_true, Function.comp, bne_iff_ne, ne_eq, List.contains_iff_mem]
+    apply exists_congr; intro w; apply and_congr_right; intro hw
+    obtain ⟨j, hj, hfj, hm⟩ := hf.2 w (hG.2 w hw)
+    rw [bget_u _ (by have := hG.2 w hw; omega), hfj, ← hm]
+    constructor
+    · intro h1 h2; exact h1 (by rw [h2]; rfl)
+    · intro h1 h2; apply h1; have := congrArg UInt64.toNat h2; rw [u_toNat (by omega)] at this; simpa using this
+  have e1 : (u G.d == 1) = (G.d == 1) := by
+    rw [u1, u_beq (by omega) (by omega)]; by_cases h : G.d = 1 <;> simp [h]
+  rw [ea, e1]
+
 /-- the machine's rule on the final buffers is the spec's rule -/
 theorem gok_spec {X : List NumSpec.G} {N : Nat} (hN : N < 2 ^ 24) {f h : Buf}
     (hf : INV 1 X N (N + 1) f) (hh : INV 2 X N (N + 1) h) {G : NumSpec.G} (hG : G.d < 3 ∧ ∀ v ∈ G.vs, v < N) :
@@ -699,7 +717,9 @@ theorem u50_ok {A X : List NumSpec.G} {N : Nat} {g : Buf} {g0 : UInt64} (hg : g 
     (hh : h.length < 2 ^ 62) :
     (u50 g g0 (u N) f h).1 = 1 →
       X.all (gspec (NumSpec.marked 1 X (N + 1) []) (NumSpec.marked 2 X (N + 1) [])) = true ∧
-      (u50 g g0 (u N) f h).2.1.length < 2 ^ 62 ∧ (u50 g g0 (u N) f h).2.2.length < 2 ^ 62 := by
+      (u50 g g0 (u N) f h).2.1.length < 2 ^ 62 ∧ (u50 g g0 (u N) f h).2.2.length < 2 ^ 62 ∧
+      ∀ G ∈ X, ((u G.d == 1) || (G.vs.map u).any fun w => bget (u50 g g0 (u N) f h).2.1 w != 0) =
+        (G.d == 1 || G.vs.any (NumSpec.marked 1 X (N + 1) []).contains) := by
   have hg' : g = encG (A ++ X) := by rw [hg, encG_app]
   have hg0' : g0 = u (encG A).length := by rw [hg0]; rfl
   subst hg0'
@@ -769,7 +789,7 @@ theorem u50_ok {A X : List NumSpec.G} {N : Nat} {g : Buf} {g0 : UInt64} (hg : g 
       (inv_zero 2 X N c1 (by have := c2; omega) c3)
   rw [Nat.zero_add] at hif hih
   intro h58
-  refine ⟨?_, hif.1.2, hih.1.2⟩
+  refine ⟨?_, hif.1.2, hih.1.2, fun G hG => gU_spec (by omega) hif (hX' G hG)⟩
   have := u58_ok f1 h1 hl 16777216 A X hg' h58
   simp only [List.all_eq_true]
   intro G hG
