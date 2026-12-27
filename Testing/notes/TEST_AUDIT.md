@@ -80,6 +80,8 @@ the set only looks for wrong accepts. `fuzz_native.py` runs all its 4 families i
 ## 6. Left open
 * `check_D.sh` (the self-hosted decoder, 23 min) stopped with no message: C's emitted text is 601 KB now, over the decoder's buffer. Fixed: C's text goes through in two halves. All 451 defs of C, the decoder's own text,
   9 examples and 30 fuzz programs agree with the reference.
+* `sorry_scan.sh` ran out of memory (13.8 of 15 GB). It visits each constant once now: 22 s for 630 modules, 60,226 constants, no `sorryAx`; a `sorry` in a theorem, a `decreasing_by` or an `opaque` is found, also through
+  another module. It could be a gate step after a root build (`ROOT=1`).
 * The decoder's text of a program with a typed `let` contains the internal name `@`, which nano's lexer refuses: it cannot be read back (18 of 30 fuzz programs). The bytes are the reference's.
 * A small `match` program (`examples_syntax/matchdemo.lean`) needs more than 512 MiB of work memory to compile. It fits in the shipped 1 GiB.
 * Not tried in the audit: `narrow/`, `blockers/`, the by-hand con-leche scripts.

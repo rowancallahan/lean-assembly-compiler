@@ -152,7 +152,7 @@ Testing/scripts/nocomment.py | tool | report on the sources, no verdict
 Testing/scripts/regress_fuzz.py | tool | compares two compiler binaries, by hand, for a change that must keep the behaviour
 Testing/scripts/reindex_selfin.py | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
 Testing/scripts/selfin_update.sh | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
-Testing/scripts/sorry_scan.sh | tool | by hand after a full root build (ROOT=1): no constant of our modules reaches sorryAx; not run in the audit
+Testing/scripts/sorry_scan.sh | tool | by hand after a full root build (ROOT=1): no constant of our modules reaches sorryAx; 22 s, passes
 Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
