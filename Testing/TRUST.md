@@ -96,7 +96,7 @@ result contract is the def's own. This can reject a loop def whose two arms give
 ownership tags (accepted before by `join`); not yet measured on the self-host source and the test corpus (pending:
 the A6 regeneration and the selfhost/fuzz gates).
 
-**Trusted-definition change: THE NUMBER RULE IS NEW (2026-12-27, NOT yet owner-approved; Testing/notes/NUM_RULE.md).** `NumSpec.numOkP`
+**Trusted-definition change: THE NUMBER RULE IS NEW (changed 2026-12-27, not yet reviewed by the owner; Testing/notes/NUM_RULE.md).** `NumSpec.numOkP`
 (Nano/Parser/NumSpec.lean) was 445 lines grown case by case, and wrong in at least nine ways (programs nano accepted and Lean rejects; no
 wrong value known). It is replaced by one pass, `NumSpec.ty`, about 110 lines with `nilOk`, which stays. Everything written below about
 `shapeOk`, `lateOk`, `evt`, `mixIte`, `reach`, `marked` is history. The new rule refuses more: valid programs that need a written type, `let v :
