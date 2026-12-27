@@ -372,3 +372,19 @@ generated.py --check OK, strictgaps/run.sh 591 probes (nano 230, Lean 428, 0 vio
 probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 262 + 122 accepted (unchanged) 0
 violations, match_probe 81 / 16 narrow / 0 FAIL, lit_probe 282 / 0 FAIL, cmp_probe 0 FAIL, kw_probe 0 FAIL 2 narrow,
 letnl_probe 0 bad.
+
+bnew commit 9dd3998 (section 1b, `let b := bnew`; NameC linter option), on c089c6e, no full gate here: RISC-V fixpoint
+(B2 771,564 bytes, C 475 defs), GA_arm fixpoint (813,648), test_arm 80 OK, test_jx86 all PASS (self_X 857,044), numOk
+true for S, A, X, E, D, root `lake build` exit 0, generated.py --check OK, strictgaps/run.sh 611 probes (nano 244,
+Lean 446, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 0 violations.
+
+Ascription commit (section 3), branch keep_round1_ascribe on 9dd3998, no full gate here: RISC-V fixpoint (B2 780,288
+bytes, C 481 defs), GA_arm fixpoint (821,072), test_arm 80 OK, test_jx86 all PASS (self_X 865,768), numOk true for S,
+A, X, E, D, root `lake build` exit 0 (832 jobs), generated.py --check OK (296), strictgaps/run.sh 927 probes (nano 542,
+Lean 752, 0 violations, 0 miscompiles), match_probe / lit_probe / cmp_probe / kw_probe 0 FAIL, letnl_probe 0 bad,
+probe_count 409/525 lost 0, amount_probe 0 violations, feat_fuzz 1029 programs (275 + 120 accepted) 0 violations,
+terms fast: 1425 programs, 4969 defs, 0 different (22 programs with the entry `@`, each checked equal to
+`TermCheck.idU`), self-test 470 changed programs 0 not reported, 444 pairs 0 wrong.
+Files in the ARM / x86 closure added by these two commits: Nano/Lexer/AscSpec, AscSound, NameC (linter option only).
+
