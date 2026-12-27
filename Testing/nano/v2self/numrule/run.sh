@@ -29,6 +29,22 @@ run "mostly plain numbers" NUMS=1 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d
 run "order" MODE=order CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d3" "$SEED" "$N" $((N / 6)); head -40 "$O/run.out"
 run "attacks" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d4" "$H/attacks.txt"; cp "$O/run.out" "$O/attacks.out"
 echo "$(grep -c '^nano .*Lean ' "$O/attacks.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/attacks.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/attacks.out" || true
+python3 - "$H/attacks_strictgaps.txt" "$O/sg.txt" <<'PY'
+import sys
+P = """def h (c : UInt64) : UInt64 := c + 1
+def h2 (c d : UInt64) : UInt64 := c + d
+def pr (p : UInt64 × UInt64) : UInt64 := let (c, d) := p; c + d
+def lp : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => lp n (a + 3)
+def g (a : UInt64) (b : UInt64) : UInt64 :=
+  %s
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))"""
+b = [l.rstrip("\n").split(" ", 2)[2] for l in open(sys.argv[1]) if not l.startswith("#")]; assert len(b) > 200
+open(sys.argv[2], "w").write("\n====\n".join(P % x for x in b))
+PY
+run "attacks of STRICT-GAPS" CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d6" "$O/sg.txt"
+echo "$(grep -c '^nano .*Lean ' "$O/run.out") programs, $(grep -c '^nano ok .*Lean ok' "$O/run.out") accepted by both"; grep '^nano ok .*Lean REJ' "$O/run.out" || true
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
 selftest() { # selftest NAME MODE
