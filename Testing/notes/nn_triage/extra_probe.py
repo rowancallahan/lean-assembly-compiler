@@ -6,6 +6,7 @@ DIR/B2.bin under qemu-riscv64 DIR/shim_rv (as widen_probe.py; NOT run/nanorun.c,
 Prints one row per probe: ok / NARROW (Lean-valid, nano rejects) / both-rej / GAP!! (nano accepts, Lean rejects);
 exit 1 on a GAP.  OUT: work directory (rows.json).  UNPROVEN test glue."""
 import os, subprocess, sys, json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../nano/v2self/run")); import runcode as RC   # accept / reject / crash
 from concurrent.futures import ThreadPoolExecutor
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),"../../.."))
 D=sys.argv[1]; OUT=sys.argv[2]; os.makedirs(OUT,exist_ok=True)
@@ -57,7 +58,7 @@ for e in ["have v := a; v","have v := a + 1; v + b","let v := a; have u := v; u"
           "a + 1 * 2","a +1","a+ 1","a <<< 3","a >>> 3 + 1","a &&& 255","a ||| 1","a ^^^ 1","a % 2","a / 2","a * b * c","a - b - c","a ^ 2","a ∣∣∣ b","max a b","min a b","a.land b","a + (b)","((a + b))","a + b * c - a / (b + 1)","~~~a","a &&& ~~~b","a.xor b","2^10","a + 2^3","1 <<< 4"]: E("misc",e)
 def nano(i,src):
     d=f"{OUT}/p{i}"; open(d+".lean","w").write(src)
-    return len(subprocess.run(["qemu-riscv64",f"{D}/shim_rv",B2],input=src.encode(),capture_output=True,timeout=600).stdout)>0
+    return RC.compiled(["qemu-riscv64",f"{D}/shim_rv",B2],src.encode()) is not None
 def lean(i,src):
     d=f"{OUT}/p{i}"; open(d+"_l.lean","w").write(PRE+"\n"+src)
     p=subprocess.run([os.path.expanduser("~/.elan/bin/lean"),d+"_l.lean"],capture_output=True,text=True,timeout=600)

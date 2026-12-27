@@ -80,7 +80,7 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
 ST = {(s, n) for s, n, t in P if re.search(rb"(?m)^\s*structure\b", t)}; P = [p for p in P if p[:2] not in ST]
 print("not compared (structures):", *sorted("/".join(x) for x in ST))
 # programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
-GEN = ("C", "E", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
+GEN = ("C", "E", "ctr_fuzz", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
 if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
     for s, n, t in P:
         if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
@@ -113,7 +113,7 @@ CONDS = [("a > b", lambda a, b: a > b), ("a < b", lambda a, b: a < b), ("a >= b"
   ("a > b || b > 3", lambda a, b: a > b or b > 3), ("a >= b && b > 3", lambda a, b: a >= b and b > 3), ("b > 3 && a > b", lambda a, b: b > 3 and a > b),
   ("a > b && ! b > 3", lambda a, b: a > b and not b > 3), ("! ( a > b && b > 3 )", lambda a, b: not (a > b and b > 3)),
   ("! a > b || ! b > 3", lambda a, b: not a > b or not b > 3), ("a < b || a == b", lambda a, b: a <= b),
-  (f"(a ^^^ {M64}) < (b ^^^ {M64})", lambda a, b: a > b), (f"(a ^^^ {M64}) < b", lambda a, b: a ^ M64 < b),   # the mask of `>`: both sides, all bits
+  (f"(a ^^^ {M64}) < (b ^^^ {M64})", lambda a, b: a > b), (f"(a ^^^ {M64}) < b", lambda a, b: a ^ M64 < b),   # a mask that exchanges the order: both sides, all bits
   (f"(a ^^^ {X63}) < (b ^^^ {X63})", lambda a, b: a ^ X63 < b ^ X63), (f"(a ^^^ {M64 - 1}) < (b ^^^ {M64 - 1})", lambda a, b: a ^ (M64 - 1) < b ^ (M64 - 1))]
 PROP = [("a = b", lambda a, b: a == b), ("a == b", lambda a, b: a == b), ("a ≠ b", lambda a, b: a != b), ("a ≤ b", lambda a, b: a <= b), ("a ≥ b", lambda a, b: a >= b), ("¬ a < b", lambda a, b: not a < b),
   ("a > b ∧ b > 3", lambda a, b: a > b and b > 3), ("a > b ∨ b > 3", lambda a, b: a > b or b > 3), ("¬ ( a > b ∨ ¬ b = 3 )", lambda a, b: not (a > b or b != 3)), ("a ≠ b ∧ ¬ a ≤ 3 ∨ b = 3", lambda a, b: a != b and a > 3 or b == 3)]
@@ -225,19 +225,19 @@ if C["refused-on-purpose"]["compared"]: raise SystemExit(f"terms: nano accepts {
 B = [l.split("  #")[0].strip() for l in open(BASE) if not l.startswith("#")]; known = set(B); fail = False
 new = [e for e in diffs if line(e) not in known]
 if SAB:   # nano's table is of the original text, Lean's of the changed one
-    bad = {(s, n) for s, n, *_ in new}; ok, dead, wrong, narrow, cmpd = [], 0, [], 0, collections.Counter()
+    bad = {(s, n) for s, n, *_ in new}; ok, dead, wrong, narrow, cmpd = [], 0, [], [], collections.Counter()
     for i, (s, n, _, _) in enumerate(P):
         if not any(k == "P" and x.startswith("ok") for k, x in rows[i]): continue
         cmpd[s == "pairs"] += 1; rep = (s, n) in bad
         if s == "pairs":
             same, e = SAME[n]
             if (same or not e) and rep == same: wrong.append(n)   # the same text must pass; another meaning must not
-            narrow += e and rep
+            if e and rep: narrow.append(n)
         elif not rep:   # every def the same or proved equal: right only if the kernel had something to prove
             if i in unch or not byproof[i]: ok.append(f"{s}/{n}")
             else: dead += 1
     print(f"self-test: {cmpd[False]} changed programs, {len(ok)} not reported, {dead} proved equal (the change is in an unused let); {cmpd[True]} pairs of forms, "
-          f"{len(wrong)} wrong, {narrow} equal but not proved" + "".join("\n  " + x for x in (ok + wrong)[:20]))
+          f"{len(wrong)} wrong, {len(narrow)} equal but not proved" + "".join("\n  " + x for x in (ok + wrong)[:20]) + "".join("\n  not proved: " + x for x in narrow))
     sys.exit(1 if ok or wrong or cmpd[False] < 100 else 0)
 if new:
     fail = True; print(f"NEW DIFFERENCES: {len(new)} (all: {O}/diffs.txt)")

@@ -95,7 +95,20 @@ Not masked: the capacity tests and all probe scripts of the features. Missing al
 buffer passed twice: 8 pairs `alias/own_*`, each with a twin that differs only in the second use and must be accepted. One of my own first drafts was masked, the twin showed it.
 `strictgaps/q10`, `wk13` and the variable fuel in `syntax_regress.py` are refused before the number rule and cannot reach it. A new must-reject test: run `stages.py list DIR`, check its line in the diff.
 
-## 7. Left open
+## 7. A crash is not a refusal (`run/runcode.py`)
+Many scripts read "no code" as "nano refuses the text". A compiler that crashed, was killed, ran out of memory or does not exist leaves no code either. `syntax_regress.py` read its compiler's path from the
+variable `ARM`; under `ARM=1` it ran a compiler called `1` and reported 31 valid programs as refused.
+
+`run/runcode.py` is the one place that decides now: a refusal is exit code 0 **and** the runner's line `status 1`; anything else without code raises `Crash` and stops the test. Its self-test (step `regress`) plants 19
+crashes: cut, empty and missing compilers, a missing shim, a killed qemu, too little memory, no answer.
+
+With a compiler cut to a third, these scripts ended with exit code 0 before: `cmp_probe`, `layout_probe`, `prec_fuzz`, `fuzz_syntax`, `extra_probe`, `amount_probe`. The others failed, because they also have programs
+that must be accepted, but reported wrong refusals. All of them stop at the first crash now, and so do `kw_probe`, `match_probe`, `widen_probe`, `letnl_probe`, `feat_fuzz` (with `op_probe`, `prop_probe`, `fun_probe`, `lit_probe`,
+`feat_hand`), `syntax_regress`, `fuzz_native`, `fuzz_jarm`, `armfuzz`, `nanofuzz`, `accept.py`, `run/fuzz/fuzz.py`, `listparam`, `alias_regress.sh`, `diff_run.sh`, `cross_native.sh`, `cap_regress` and `neg_widths`.
+Unchanged, because they check the status line or accept nothing but code: `bufdiff.py`, `fuzz_arm.py`, `qfuzz.py`, `strictgaps/run.sh`, `probe_count.sh`, `def_cap.py`, `run_kernels.py`, `math_diff.py`, `varshift_diff.py`,
+`test_arm.sh`, `test_jarm.sh`, `test_jx86.sh`. Other compilers for `syntax_regress.py`: `B2_BIN`, `GA_BIN`.
+
+## 8. Left open
 * `check_D.sh` (the self-hosted decoder, 23 min) stopped with no message: C's emitted text is 601 KB now, over the decoder's buffer. Fixed: C's text goes through in two halves. All 451 defs of C, the decoder's own text,
   9 examples and 30 fuzz programs agree with the reference.
 * `sorry_scan.sh` ran out of memory (13.8 of 15 GB). It visits each constant once now: 22 s for 630 modules, 60,226 constants, no `sorryAx`; a `sorry` in a theorem, a `decreasing_by` or an `opaque` is found, also through

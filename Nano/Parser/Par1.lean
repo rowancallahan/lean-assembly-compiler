@@ -475,7 +475,7 @@ def v107 (h : Buf) (a b : UInt64) : Buf :=
 
 def v108 (h : Buf) (a b : UInt64) : Buf :=
   let t := bget h (d11 + (bget h 3) + 0);
-  let c := if t == 23 then k1 else if t == 20 then 2 else k0;
+  let c := if t == 23 then k1 else if t == 20 then 2 else if t == 60 then 4 else k0;
   if c == 0 then
     bset h 0 0
   else

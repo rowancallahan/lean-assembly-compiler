@@ -412,23 +412,27 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     simp only [KR] at KK; subst KK
     simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, show (4 : UInt64) < 8 by decide]
     by_cases q33 : bget t i = 33
-    · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20) by decide, ite_false]
+    · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20 ∨ (33 : UInt64) = 60) by decide, ite_false]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q33 (by decide))).1, (j1 (N q33 (by decide))).2, rfl⟩
       rw [s6]; exact goes_push hu' H' (k := .thn) rfl (by simp) he' (by simp [isArg]) _ _
     have x4 : ¬ ((if bget t i = 34 then (3 : UInt64) else 0) = 4) := by split <;> decide
     simp only [q33, ite_false, x4]
     by_cases q7 : bget t i = 7
-    · simp only [q7, ite_true, show ¬ ((7 : UInt64) = 23 ∨ (7 : UInt64) = 20) by decide, ite_false, show ¬ ((4 : UInt64) = 7) by decide]; exact t212_rej _ _ _ _
+    · simp only [q7, ite_true, show ¬ ((7 : UInt64) = 23 ∨ (7 : UInt64) = 20 ∨ (7 : UInt64) = 60) by decide, ite_false, show ¬ ((4 : UInt64) = 7) by decide]; exact t212_rej _ _ _ _
     simp only [q7, ite_false]
     by_cases q23 : bget t i = 23
     · simp only [q23, true_or, ite_true]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q23 (by decide))).1, (j1 (N q23 (by decide))).2, rfl⟩
       rw [e1, ← es]; exact gs
     by_cases q20 : bget t i = 20
-    · simp only [q20, or_true, ite_true, show ¬ ((20 : UInt64) = 23) by decide, ite_false]
+    · simp only [q20, or_true, true_or, ite_true, show ¬ ((20 : UInt64) = 23) by decide, ite_false]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q20 (by decide))).1, (j1 (N q20 (by decide))).2, rfl⟩
       rw [e1, ← es]; exact gs
-    · simp only [q23, q20, or_self, ite_false]; exact t210_sh _ _ _ _ _
+    by_cases q60 : bget t i = 60
+    · simp only [q60, or_true, ite_true, show ¬ ((60 : UInt64) = 23) by decide, show ¬ ((60 : UInt64) = 20) by decide, ite_false]
+      refine .inr ⟨rfl, i + 1, ?_, (j1 (N q60 (by decide))).1, (j1 (N q60 (by decide))).2, rfl⟩
+      rw [e1, ← es]; exact gs
+    · simp only [q23, q20, q60, or_self, ite_false]; exact t210_sh _ _ _ _ _
   | thn =>
     simp only [KR] at KK; subst KK
     simp only [show ¬ ((5 : UInt64) = 2) by decide, show ¬ ((5 : UInt64) = 3) by decide, show (5 : UInt64) - 1 = 4 by decide, ite_false, ite_true, show (5 : UInt64) < 8 by decide]

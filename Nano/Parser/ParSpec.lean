@@ -30,7 +30,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
   deriving DecidableEq, Repr
 
 def okTag (t : Nat) : Bool :=
-  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47))
+  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -155,7 +155,7 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
       match isU ta, r1 with
       | true, .k c :: r2 =>
-        if c = 23 ∨ c = 20 then
+        if c = 23 ∨ c = 20 ∨ c = 60 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
             match isU tb, r3 with
             | true, .k 33 :: r4 =>
@@ -163,7 +163,7 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
                 match r5 with
                 | .k 34 :: r6 =>
                   (pExpr f cx tl r6 nx3).bind fun (e, te, r7, nx4) =>
-                    (tt.join te).map fun ty => (.ite (if c = 23 then 1 else 2) a b t e, ty, r7, nx4)
+                    (tt.join te).map fun ty => (.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a b t e, ty, r7, nx4)
                 | _ => none
             | _, _ => none
         else none

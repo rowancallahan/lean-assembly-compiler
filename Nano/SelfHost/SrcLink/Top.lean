@@ -75,16 +75,56 @@ import Nano.SelfHost.SrcLink.Chk72
 import Nano.SelfHost.SrcLink.Chk73
 import Nano.SelfHost.SrcLink.Chk74
 import Nano.SelfHost.SrcLink.Chk75
+import Nano.SelfHost.SrcLink.Chk76
+import Nano.SelfHost.SrcLink.Chk77
 import Nano.SelfHost.Cert.PC
 namespace SrcGen
 open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lx548 : LexSpec.Lexes X548 W548 := lexAll_sound lex548
-theorem tk548 : tokens W548 = some T548 := by
-  show tokens w548 = some (S548 ++ [])
-  rw [List.append_nil]; exact tok548
+theorem lx567 : LexSpec.Lexes X567 W567 := lexAll_sound lex567
+theorem tk567 : tokens W567 = some T567 := by
+  show tokens w567 = some (S567 ++ [])
+  rw [List.append_nil]; exact tok567
+theorem lx566 : LexSpec.Lexes X566 W566 := lexes_app (lexAll_sound lex566) lx567 (.inr nl566)
+theorem tk566 : tokens W566 = some T566 := tokens_app tok566 tk567
+theorem lx565 : LexSpec.Lexes X565 W565 := lexes_app (lexAll_sound lex565) lx566 (.inr nl565)
+theorem tk565 : tokens W565 = some T565 := tokens_app tok565 tk566
+theorem lx564 : LexSpec.Lexes X564 W564 := lexes_app (lexAll_sound lex564) lx565 (.inr nl564)
+theorem tk564 : tokens W564 = some T564 := tokens_app tok564 tk565
+theorem lx563 : LexSpec.Lexes X563 W563 := lexes_app (lexAll_sound lex563) lx564 (.inr nl563)
+theorem tk563 : tokens W563 = some T563 := tokens_app tok563 tk564
+theorem lx562 : LexSpec.Lexes X562 W562 := lexes_app (lexAll_sound lex562) lx563 (.inr nl562)
+theorem tk562 : tokens W562 = some T562 := tokens_app tok562 tk563
+theorem lx561 : LexSpec.Lexes X561 W561 := lexes_app (lexAll_sound lex561) lx562 (.inr nl561)
+theorem tk561 : tokens W561 = some T561 := tokens_app tok561 tk562
+theorem lx560 : LexSpec.Lexes X560 W560 := lexes_app (lexAll_sound lex560) lx561 (.inr nl560)
+theorem tk560 : tokens W560 = some T560 := tokens_app tok560 tk561
+theorem lx559 : LexSpec.Lexes X559 W559 := lexes_app (lexAll_sound lex559) lx560 (.inr nl559)
+theorem tk559 : tokens W559 = some T559 := tokens_app tok559 tk560
+theorem lx558 : LexSpec.Lexes X558 W558 := lexes_app (lexAll_sound lex558) lx559 (.inr nl558)
+theorem tk558 : tokens W558 = some T558 := tokens_app tok558 tk559
+theorem lx557 : LexSpec.Lexes X557 W557 := lexes_app (lexAll_sound lex557) lx558 (.inr nl557)
+theorem tk557 : tokens W557 = some T557 := tokens_app tok557 tk558
+theorem lx556 : LexSpec.Lexes X556 W556 := lexes_app (lexAll_sound lex556) lx557 (.inr nl556)
+theorem tk556 : tokens W556 = some T556 := tokens_app tok556 tk557
+theorem lx555 : LexSpec.Lexes X555 W555 := lexes_app (lexAll_sound lex555) lx556 (.inr nl555)
+theorem tk555 : tokens W555 = some T555 := tokens_app tok555 tk556
+theorem lx554 : LexSpec.Lexes X554 W554 := lexes_app (lexAll_sound lex554) lx555 (.inr nl554)
+theorem tk554 : tokens W554 = some T554 := tokens_app tok554 tk555
+theorem lx553 : LexSpec.Lexes X553 W553 := lexes_app (lexAll_sound lex553) lx554 (.inr nl553)
+theorem tk553 : tokens W553 = some T553 := tokens_app tok553 tk554
+theorem lx552 : LexSpec.Lexes X552 W552 := lexes_app (lexAll_sound lex552) lx553 (.inr nl552)
+theorem tk552 : tokens W552 = some T552 := tokens_app tok552 tk553
+theorem lx551 : LexSpec.Lexes X551 W551 := lexes_app (lexAll_sound lex551) lx552 (.inr nl551)
+theorem tk551 : tokens W551 = some T551 := tokens_app tok551 tk552
+theorem lx550 : LexSpec.Lexes X550 W550 := lexes_app (lexAll_sound lex550) lx551 (.inr nl550)
+theorem tk550 : tokens W550 = some T550 := tokens_app tok550 tk551
+theorem lx549 : LexSpec.Lexes X549 W549 := lexes_app (lexAll_sound lex549) lx550 (.inr nl549)
+theorem tk549 : tokens W549 = some T549 := tokens_app tok549 tk550
+theorem lx548 : LexSpec.Lexes X548 W548 := lexes_app (lexAll_sound lex548) lx549 (.inr nl548)
+theorem tk548 : tokens W548 = some T548 := tokens_app tok548 tk549
 theorem lx547 : LexSpec.Lexes X547 W547 := lexes_app (lexAll_sound lex547) lx548 (.inr nl547)
 theorem tk547 : tokens W547 = some T547 := tokens_app tok547 tk548
 theorem lx546 : LexSpec.Lexes X546 W546 := lexes_app (lexAll_sound lex546) lx547 (.inr nl546)
@@ -1181,2207 +1221,2283 @@ theorem lx1 : LexSpec.Lexes X1 W1 := lexes_app (lexAll_sound lex1) lx2 (.inr nl1
 theorem tk1 : tokens W1 = some T1 := tokens_app tok1 tk2
 theorem lx0 : LexSpec.Lexes X0 W0 := lexes_app (lexAll_sound lex0) lx1 (.inr nl0)
 theorem tk0 : tokens W0 = some T0 := tokens_app tok0 tk1
-theorem ch549 : ∀ G, pDefs F (G + 1) D549 T549 = some (D549, Ls549) := pDefs_base F D549
-theorem ch548 : ∀ G, pDefs F (G + 2) D548 T548 = some (D549, Ls548) :=
+theorem ch568 : ∀ G, pDefs F (G + 1) D568 T568 = some (D568, Ls568) := pDefs_base F D568
+theorem ch567 : ∀ G, pDefs F (G + 2) D567 T567 = some (D568, Ls567) :=
+  pDefs_step (chkDef_sound chk567) (by intro h; cases h) ch568
+theorem ch566 : ∀ G, pDefs F (G + 3) D566 T566 = some (D568, Ls566) :=
+  pDefs_step (chkDef_sound chk566) (by intro h; cases h) ch567
+theorem ch565 : ∀ G, pDefs F (G + 4) D565 T565 = some (D568, Ls565) :=
+  pDefs_step (chkDef_sound chk565) (by intro h; cases h) ch566
+theorem ch564 : ∀ G, pDefs F (G + 5) D564 T564 = some (D568, Ls564) :=
+  pDefs_step (chkDef_sound chk564) (by intro h; cases h) ch565
+theorem ch563 : ∀ G, pDefs F (G + 6) D563 T563 = some (D568, Ls563) :=
+  pDefs_step (chkDef_sound chk563) (by intro h; cases h) ch564
+theorem ch562 : ∀ G, pDefs F (G + 7) D562 T562 = some (D568, Ls562) :=
+  pDefs_step (chkDef_sound chk562) (by intro h; cases h) ch563
+theorem ch561 : ∀ G, pDefs F (G + 8) D561 T561 = some (D568, Ls561) :=
+  pDefs_step (chkDef_sound chk561) (by intro h; cases h) ch562
+theorem ch560 : ∀ G, pDefs F (G + 9) D560 T560 = some (D568, Ls560) :=
+  pDefs_step (chkDef_sound chk560) (by intro h; cases h) ch561
+theorem ch559 : ∀ G, pDefs F (G + 10) D559 T559 = some (D568, Ls559) :=
+  pDefs_step (chkDef_sound chk559) (by intro h; cases h) ch560
+theorem ch558 : ∀ G, pDefs F (G + 11) D558 T558 = some (D568, Ls558) :=
+  pDefs_step (chkDef_sound chk558) (by intro h; cases h) ch559
+theorem ch557 : ∀ G, pDefs F (G + 12) D557 T557 = some (D568, Ls557) :=
+  pDefs_step (chkDef_sound chk557) (by intro h; cases h) ch558
+theorem ch556 : ∀ G, pDefs F (G + 13) D556 T556 = some (D568, Ls556) :=
+  pDefs_step (chkDef_sound chk556) (by intro h; cases h) ch557
+theorem ch555 : ∀ G, pDefs F (G + 14) D555 T555 = some (D568, Ls555) :=
+  pDefs_step (chkDef_sound chk555) (by intro h; cases h) ch556
+theorem ch554 : ∀ G, pDefs F (G + 15) D554 T554 = some (D568, Ls554) :=
+  pDefs_step (chkDef_sound chk554) (by intro h; cases h) ch555
+theorem ch553 : ∀ G, pDefs F (G + 16) D553 T553 = some (D568, Ls553) :=
+  pDefs_step (chkDef_sound chk553) (by intro h; cases h) ch554
+theorem ch552 : ∀ G, pDefs F (G + 17) D552 T552 = some (D568, Ls552) :=
+  pDefs_step (chkDef_sound chk552) (by intro h; cases h) ch553
+theorem ch551 : ∀ G, pDefs F (G + 18) D551 T551 = some (D568, Ls551) :=
+  pDefs_step (chkDef_sound chk551) (by intro h; cases h) ch552
+theorem ch550 : ∀ G, pDefs F (G + 19) D550 T550 = some (D568, Ls550) :=
+  pDefs_step (chkDef_sound chk550) (by intro h; cases h) ch551
+theorem ch549 : ∀ G, pDefs F (G + 20) D549 T549 = some (D568, Ls549) :=
+  pDefs_step (chkDef_sound chk549) (by intro h; cases h) ch550
+theorem ch548 : ∀ G, pDefs F (G + 21) D548 T548 = some (D568, Ls548) :=
   pDefs_step (chkDef_sound chk548) (by intro h; cases h) ch549
-theorem ch547 : ∀ G, pDefs F (G + 3) D547 T547 = some (D549, Ls547) :=
+theorem ch547 : ∀ G, pDefs F (G + 22) D547 T547 = some (D568, Ls547) :=
   pDefs_step (chkDef_sound chk547) (by intro h; cases h) ch548
-theorem ch546 : ∀ G, pDefs F (G + 4) D546 T546 = some (D549, Ls546) :=
+theorem ch546 : ∀ G, pDefs F (G + 23) D546 T546 = some (D568, Ls546) :=
   pDefs_step (chkDef_sound chk546) (by intro h; cases h) ch547
-theorem ch545 : ∀ G, pDefs F (G + 5) D545 T545 = some (D549, Ls545) :=
+theorem ch545 : ∀ G, pDefs F (G + 24) D545 T545 = some (D568, Ls545) :=
   pDefs_step (chkDef_sound chk545) (by intro h; cases h) ch546
-theorem ch544 : ∀ G, pDefs F (G + 6) D544 T544 = some (D549, Ls544) :=
+theorem ch544 : ∀ G, pDefs F (G + 25) D544 T544 = some (D568, Ls544) :=
   pDefs_step (chkDef_sound chk544) (by intro h; cases h) ch545
-theorem ch543 : ∀ G, pDefs F (G + 7) D543 T543 = some (D549, Ls543) :=
+theorem ch543 : ∀ G, pDefs F (G + 26) D543 T543 = some (D568, Ls543) :=
   pDefs_step (chkDef_sound chk543) (by intro h; cases h) ch544
-theorem ch542 : ∀ G, pDefs F (G + 8) D542 T542 = some (D549, Ls542) :=
+theorem ch542 : ∀ G, pDefs F (G + 27) D542 T542 = some (D568, Ls542) :=
   pDefs_step (chkDef_sound chk542) (by intro h; cases h) ch543
-theorem ch541 : ∀ G, pDefs F (G + 9) D541 T541 = some (D549, Ls541) :=
+theorem ch541 : ∀ G, pDefs F (G + 28) D541 T541 = some (D568, Ls541) :=
   pDefs_step (chkDef_sound chk541) (by intro h; cases h) ch542
-theorem ch540 : ∀ G, pDefs F (G + 10) D540 T540 = some (D549, Ls540) :=
+theorem ch540 : ∀ G, pDefs F (G + 29) D540 T540 = some (D568, Ls540) :=
   pDefs_step (chkDef_sound chk540) (by intro h; cases h) ch541
-theorem ch539 : ∀ G, pDefs F (G + 11) D539 T539 = some (D549, Ls539) :=
+theorem ch539 : ∀ G, pDefs F (G + 30) D539 T539 = some (D568, Ls539) :=
   pDefs_step (chkDef_sound chk539) (by intro h; cases h) ch540
-theorem ch538 : ∀ G, pDefs F (G + 12) D538 T538 = some (D549, Ls538) :=
+theorem ch538 : ∀ G, pDefs F (G + 31) D538 T538 = some (D568, Ls538) :=
   pDefs_step (chkDef_sound chk538) (by intro h; cases h) ch539
-theorem ch537 : ∀ G, pDefs F (G + 13) D537 T537 = some (D549, Ls537) :=
+theorem ch537 : ∀ G, pDefs F (G + 32) D537 T537 = some (D568, Ls537) :=
   pDefs_step (chkDef_sound chk537) (by intro h; cases h) ch538
-theorem ch536 : ∀ G, pDefs F (G + 14) D536 T536 = some (D549, Ls536) :=
+theorem ch536 : ∀ G, pDefs F (G + 33) D536 T536 = some (D568, Ls536) :=
   pDefs_step (chkDef_sound chk536) (by intro h; cases h) ch537
-theorem ch535 : ∀ G, pDefs F (G + 15) D535 T535 = some (D549, Ls535) :=
+theorem ch535 : ∀ G, pDefs F (G + 34) D535 T535 = some (D568, Ls535) :=
   pDefs_step (chkDef_sound chk535) (by intro h; cases h) ch536
-theorem ch534 : ∀ G, pDefs F (G + 16) D534 T534 = some (D549, Ls534) :=
+theorem ch534 : ∀ G, pDefs F (G + 35) D534 T534 = some (D568, Ls534) :=
   pDefs_step (chkDef_sound chk534) (by intro h; cases h) ch535
-theorem ch533 : ∀ G, pDefs F (G + 17) D533 T533 = some (D549, Ls533) :=
+theorem ch533 : ∀ G, pDefs F (G + 36) D533 T533 = some (D568, Ls533) :=
   pDefs_step (chkDef_sound chk533) (by intro h; cases h) ch534
-theorem ch532 : ∀ G, pDefs F (G + 18) D532 T532 = some (D549, Ls532) :=
+theorem ch532 : ∀ G, pDefs F (G + 37) D532 T532 = some (D568, Ls532) :=
   pDefs_step (chkDef_sound chk532) (by intro h; cases h) ch533
-theorem ch531 : ∀ G, pDefs F (G + 19) D531 T531 = some (D549, Ls531) :=
+theorem ch531 : ∀ G, pDefs F (G + 38) D531 T531 = some (D568, Ls531) :=
   pDefs_step (chkDef_sound chk531) (by intro h; cases h) ch532
-theorem ch530 : ∀ G, pDefs F (G + 20) D530 T530 = some (D549, Ls530) :=
+theorem ch530 : ∀ G, pDefs F (G + 39) D530 T530 = some (D568, Ls530) :=
   pDefs_step (chkDef_sound chk530) (by intro h; cases h) ch531
-theorem ch529 : ∀ G, pDefs F (G + 21) D529 T529 = some (D549, Ls529) :=
+theorem ch529 : ∀ G, pDefs F (G + 40) D529 T529 = some (D568, Ls529) :=
   pDefs_step (chkDef_sound chk529) (by intro h; cases h) ch530
-theorem ch528 : ∀ G, pDefs F (G + 22) D528 T528 = some (D549, Ls528) :=
+theorem ch528 : ∀ G, pDefs F (G + 41) D528 T528 = some (D568, Ls528) :=
   pDefs_step (chkDef_sound chk528) (by intro h; cases h) ch529
-theorem ch527 : ∀ G, pDefs F (G + 23) D527 T527 = some (D549, Ls527) :=
+theorem ch527 : ∀ G, pDefs F (G + 42) D527 T527 = some (D568, Ls527) :=
   pDefs_step (chkDef_sound chk527) (by intro h; cases h) ch528
-theorem ch526 : ∀ G, pDefs F (G + 24) D526 T526 = some (D549, Ls526) :=
+theorem ch526 : ∀ G, pDefs F (G + 43) D526 T526 = some (D568, Ls526) :=
   pDefs_step (chkDef_sound chk526) (by intro h; cases h) ch527
-theorem ch525 : ∀ G, pDefs F (G + 25) D525 T525 = some (D549, Ls525) :=
+theorem ch525 : ∀ G, pDefs F (G + 44) D525 T525 = some (D568, Ls525) :=
   pDefs_step (chkDef_sound chk525) (by intro h; cases h) ch526
-theorem ch524 : ∀ G, pDefs F (G + 26) D524 T524 = some (D549, Ls524) :=
+theorem ch524 : ∀ G, pDefs F (G + 45) D524 T524 = some (D568, Ls524) :=
   pDefs_step (chkDef_sound chk524) (by intro h; cases h) ch525
-theorem ch523 : ∀ G, pDefs F (G + 27) D523 T523 = some (D549, Ls523) :=
+theorem ch523 : ∀ G, pDefs F (G + 46) D523 T523 = some (D568, Ls523) :=
   pDefs_step (chkDef_sound chk523) (by intro h; cases h) ch524
-theorem ch522 : ∀ G, pDefs F (G + 28) D522 T522 = some (D549, Ls522) :=
+theorem ch522 : ∀ G, pDefs F (G + 47) D522 T522 = some (D568, Ls522) :=
   pDefs_step (chkDef_sound chk522) (by intro h; cases h) ch523
-theorem ch521 : ∀ G, pDefs F (G + 29) D521 T521 = some (D549, Ls521) :=
+theorem ch521 : ∀ G, pDefs F (G + 48) D521 T521 = some (D568, Ls521) :=
   pDefs_step (chkDef_sound chk521) (by intro h; cases h) ch522
-theorem ch520 : ∀ G, pDefs F (G + 30) D520 T520 = some (D549, Ls520) :=
+theorem ch520 : ∀ G, pDefs F (G + 49) D520 T520 = some (D568, Ls520) :=
   pDefs_step (chkDef_sound chk520) (by intro h; cases h) ch521
-theorem ch519 : ∀ G, pDefs F (G + 31) D519 T519 = some (D549, Ls519) :=
+theorem ch519 : ∀ G, pDefs F (G + 50) D519 T519 = some (D568, Ls519) :=
   pDefs_step (chkDef_sound chk519) (by intro h; cases h) ch520
-theorem ch518 : ∀ G, pDefs F (G + 32) D518 T518 = some (D549, Ls518) :=
+theorem ch518 : ∀ G, pDefs F (G + 51) D518 T518 = some (D568, Ls518) :=
   pDefs_step (chkDef_sound chk518) (by intro h; cases h) ch519
-theorem ch517 : ∀ G, pDefs F (G + 33) D517 T517 = some (D549, Ls517) :=
+theorem ch517 : ∀ G, pDefs F (G + 52) D517 T517 = some (D568, Ls517) :=
   pDefs_step (chkDef_sound chk517) (by intro h; cases h) ch518
-theorem ch516 : ∀ G, pDefs F (G + 34) D516 T516 = some (D549, Ls516) :=
+theorem ch516 : ∀ G, pDefs F (G + 53) D516 T516 = some (D568, Ls516) :=
   pDefs_step (chkDef_sound chk516) (by intro h; cases h) ch517
-theorem ch515 : ∀ G, pDefs F (G + 35) D515 T515 = some (D549, Ls515) :=
+theorem ch515 : ∀ G, pDefs F (G + 54) D515 T515 = some (D568, Ls515) :=
   pDefs_step (chkDef_sound chk515) (by intro h; cases h) ch516
-theorem ch514 : ∀ G, pDefs F (G + 36) D514 T514 = some (D549, Ls514) :=
+theorem ch514 : ∀ G, pDefs F (G + 55) D514 T514 = some (D568, Ls514) :=
   pDefs_step (chkDef_sound chk514) (by intro h; cases h) ch515
-theorem ch513 : ∀ G, pDefs F (G + 37) D513 T513 = some (D549, Ls513) :=
+theorem ch513 : ∀ G, pDefs F (G + 56) D513 T513 = some (D568, Ls513) :=
   pDefs_step (chkDef_sound chk513) (by intro h; cases h) ch514
-theorem ch512 : ∀ G, pDefs F (G + 38) D512 T512 = some (D549, Ls512) :=
+theorem ch512 : ∀ G, pDefs F (G + 57) D512 T512 = some (D568, Ls512) :=
   pDefs_step (chkDef_sound chk512) (by intro h; cases h) ch513
-theorem ch511 : ∀ G, pDefs F (G + 39) D511 T511 = some (D549, Ls511) :=
+theorem ch511 : ∀ G, pDefs F (G + 58) D511 T511 = some (D568, Ls511) :=
   pDefs_step (chkDef_sound chk511) (by intro h; cases h) ch512
-theorem ch510 : ∀ G, pDefs F (G + 40) D510 T510 = some (D549, Ls510) :=
+theorem ch510 : ∀ G, pDefs F (G + 59) D510 T510 = some (D568, Ls510) :=
   pDefs_step (chkDef_sound chk510) (by intro h; cases h) ch511
-theorem ch509 : ∀ G, pDefs F (G + 41) D509 T509 = some (D549, Ls509) :=
+theorem ch509 : ∀ G, pDefs F (G + 60) D509 T509 = some (D568, Ls509) :=
   pDefs_step (chkDef_sound chk509) (by intro h; cases h) ch510
-theorem ch508 : ∀ G, pDefs F (G + 42) D508 T508 = some (D549, Ls508) :=
+theorem ch508 : ∀ G, pDefs F (G + 61) D508 T508 = some (D568, Ls508) :=
   pDefs_step (chkDef_sound chk508) (by intro h; cases h) ch509
-theorem ch507 : ∀ G, pDefs F (G + 43) D507 T507 = some (D549, Ls507) :=
+theorem ch507 : ∀ G, pDefs F (G + 62) D507 T507 = some (D568, Ls507) :=
   pDefs_step (chkDef_sound chk507) (by intro h; cases h) ch508
-theorem ch506 : ∀ G, pDefs F (G + 44) D506 T506 = some (D549, Ls506) :=
+theorem ch506 : ∀ G, pDefs F (G + 63) D506 T506 = some (D568, Ls506) :=
   pDefs_step (chkDef_sound chk506) (by intro h; cases h) ch507
-theorem ch505 : ∀ G, pDefs F (G + 45) D505 T505 = some (D549, Ls505) :=
+theorem ch505 : ∀ G, pDefs F (G + 64) D505 T505 = some (D568, Ls505) :=
   pDefs_step (chkDef_sound chk505) (by intro h; cases h) ch506
-theorem ch504 : ∀ G, pDefs F (G + 46) D504 T504 = some (D549, Ls504) :=
+theorem ch504 : ∀ G, pDefs F (G + 65) D504 T504 = some (D568, Ls504) :=
   pDefs_step (chkDef_sound chk504) (by intro h; cases h) ch505
-theorem ch503 : ∀ G, pDefs F (G + 47) D503 T503 = some (D549, Ls503) :=
+theorem ch503 : ∀ G, pDefs F (G + 66) D503 T503 = some (D568, Ls503) :=
   pDefs_step (chkDef_sound chk503) (by intro h; cases h) ch504
-theorem ch502 : ∀ G, pDefs F (G + 48) D502 T502 = some (D549, Ls502) :=
+theorem ch502 : ∀ G, pDefs F (G + 67) D502 T502 = some (D568, Ls502) :=
   pDefs_step (chkDef_sound chk502) (by intro h; cases h) ch503
-theorem ch501 : ∀ G, pDefs F (G + 49) D501 T501 = some (D549, Ls501) :=
+theorem ch501 : ∀ G, pDefs F (G + 68) D501 T501 = some (D568, Ls501) :=
   pDefs_step (chkDef_sound chk501) (by intro h; cases h) ch502
-theorem ch500 : ∀ G, pDefs F (G + 50) D500 T500 = some (D549, Ls500) :=
+theorem ch500 : ∀ G, pDefs F (G + 69) D500 T500 = some (D568, Ls500) :=
   pDefs_step (chkDef_sound chk500) (by intro h; cases h) ch501
-theorem ch499 : ∀ G, pDefs F (G + 51) D499 T499 = some (D549, Ls499) :=
+theorem ch499 : ∀ G, pDefs F (G + 70) D499 T499 = some (D568, Ls499) :=
   pDefs_step (chkDef_sound chk499) (by intro h; cases h) ch500
-theorem ch498 : ∀ G, pDefs F (G + 52) D498 T498 = some (D549, Ls498) :=
+theorem ch498 : ∀ G, pDefs F (G + 71) D498 T498 = some (D568, Ls498) :=
   pDefs_step (chkDef_sound chk498) (by intro h; cases h) ch499
-theorem ch497 : ∀ G, pDefs F (G + 53) D497 T497 = some (D549, Ls497) :=
+theorem ch497 : ∀ G, pDefs F (G + 72) D497 T497 = some (D568, Ls497) :=
   pDefs_step (chkDef_sound chk497) (by intro h; cases h) ch498
-theorem ch496 : ∀ G, pDefs F (G + 54) D496 T496 = some (D549, Ls496) :=
+theorem ch496 : ∀ G, pDefs F (G + 73) D496 T496 = some (D568, Ls496) :=
   pDefs_step (chkDef_sound chk496) (by intro h; cases h) ch497
-theorem ch495 : ∀ G, pDefs F (G + 55) D495 T495 = some (D549, Ls495) :=
+theorem ch495 : ∀ G, pDefs F (G + 74) D495 T495 = some (D568, Ls495) :=
   pDefs_step (chkDef_sound chk495) (by intro h; cases h) ch496
-theorem ch494 : ∀ G, pDefs F (G + 56) D494 T494 = some (D549, Ls494) :=
+theorem ch494 : ∀ G, pDefs F (G + 75) D494 T494 = some (D568, Ls494) :=
   pDefs_step (chkDef_sound chk494) (by intro h; cases h) ch495
-theorem ch493 : ∀ G, pDefs F (G + 57) D493 T493 = some (D549, Ls493) :=
+theorem ch493 : ∀ G, pDefs F (G + 76) D493 T493 = some (D568, Ls493) :=
   pDefs_step (chkDef_sound chk493) (by intro h; cases h) ch494
-theorem ch492 : ∀ G, pDefs F (G + 58) D492 T492 = some (D549, Ls492) :=
+theorem ch492 : ∀ G, pDefs F (G + 77) D492 T492 = some (D568, Ls492) :=
   pDefs_step (chkDef_sound chk492) (by intro h; cases h) ch493
-theorem ch491 : ∀ G, pDefs F (G + 59) D491 T491 = some (D549, Ls491) :=
+theorem ch491 : ∀ G, pDefs F (G + 78) D491 T491 = some (D568, Ls491) :=
   pDefs_step (chkDef_sound chk491) (by intro h; cases h) ch492
-theorem ch490 : ∀ G, pDefs F (G + 60) D490 T490 = some (D549, Ls490) :=
+theorem ch490 : ∀ G, pDefs F (G + 79) D490 T490 = some (D568, Ls490) :=
   pDefs_step (chkDef_sound chk490) (by intro h; cases h) ch491
-theorem ch489 : ∀ G, pDefs F (G + 61) D489 T489 = some (D549, Ls489) :=
+theorem ch489 : ∀ G, pDefs F (G + 80) D489 T489 = some (D568, Ls489) :=
   pDefs_step (chkDef_sound chk489) (by intro h; cases h) ch490
-theorem ch488 : ∀ G, pDefs F (G + 62) D488 T488 = some (D549, Ls488) :=
+theorem ch488 : ∀ G, pDefs F (G + 81) D488 T488 = some (D568, Ls488) :=
   pDefs_step (chkDef_sound chk488) (by intro h; cases h) ch489
-theorem ch487 : ∀ G, pDefs F (G + 63) D487 T487 = some (D549, Ls487) :=
+theorem ch487 : ∀ G, pDefs F (G + 82) D487 T487 = some (D568, Ls487) :=
   pDefs_step (chkDef_sound chk487) (by intro h; cases h) ch488
-theorem ch486 : ∀ G, pDefs F (G + 64) D486 T486 = some (D549, Ls486) :=
+theorem ch486 : ∀ G, pDefs F (G + 83) D486 T486 = some (D568, Ls486) :=
   pDefs_step (chkDef_sound chk486) (by intro h; cases h) ch487
-theorem ch485 : ∀ G, pDefs F (G + 65) D485 T485 = some (D549, Ls485) :=
+theorem ch485 : ∀ G, pDefs F (G + 84) D485 T485 = some (D568, Ls485) :=
   pDefs_step (chkDef_sound chk485) (by intro h; cases h) ch486
-theorem ch484 : ∀ G, pDefs F (G + 66) D484 T484 = some (D549, Ls484) :=
+theorem ch484 : ∀ G, pDefs F (G + 85) D484 T484 = some (D568, Ls484) :=
   pDefs_step (chkDef_sound chk484) (by intro h; cases h) ch485
-theorem ch483 : ∀ G, pDefs F (G + 67) D483 T483 = some (D549, Ls483) :=
+theorem ch483 : ∀ G, pDefs F (G + 86) D483 T483 = some (D568, Ls483) :=
   pDefs_step (chkDef_sound chk483) (by intro h; cases h) ch484
-theorem ch482 : ∀ G, pDefs F (G + 68) D482 T482 = some (D549, Ls482) :=
+theorem ch482 : ∀ G, pDefs F (G + 87) D482 T482 = some (D568, Ls482) :=
   pDefs_step (chkDef_sound chk482) (by intro h; cases h) ch483
-theorem ch481 : ∀ G, pDefs F (G + 69) D481 T481 = some (D549, Ls481) :=
+theorem ch481 : ∀ G, pDefs F (G + 88) D481 T481 = some (D568, Ls481) :=
   pDefs_step (chkDef_sound chk481) (by intro h; cases h) ch482
-theorem ch480 : ∀ G, pDefs F (G + 70) D480 T480 = some (D549, Ls480) :=
+theorem ch480 : ∀ G, pDefs F (G + 89) D480 T480 = some (D568, Ls480) :=
   pDefs_step (chkDef_sound chk480) (by intro h; cases h) ch481
-theorem ch479 : ∀ G, pDefs F (G + 71) D479 T479 = some (D549, Ls479) :=
+theorem ch479 : ∀ G, pDefs F (G + 90) D479 T479 = some (D568, Ls479) :=
   pDefs_step (chkDef_sound chk479) (by intro h; cases h) ch480
-theorem ch478 : ∀ G, pDefs F (G + 72) D478 T478 = some (D549, Ls478) :=
+theorem ch478 : ∀ G, pDefs F (G + 91) D478 T478 = some (D568, Ls478) :=
   pDefs_step (chkDef_sound chk478) (by intro h; cases h) ch479
-theorem ch477 : ∀ G, pDefs F (G + 73) D477 T477 = some (D549, Ls477) :=
+theorem ch477 : ∀ G, pDefs F (G + 92) D477 T477 = some (D568, Ls477) :=
   pDefs_step (chkDef_sound chk477) (by intro h; cases h) ch478
-theorem ch476 : ∀ G, pDefs F (G + 74) D476 T476 = some (D549, Ls476) :=
+theorem ch476 : ∀ G, pDefs F (G + 93) D476 T476 = some (D568, Ls476) :=
   pDefs_step (chkDef_sound chk476) (by intro h; cases h) ch477
-theorem ch475 : ∀ G, pDefs F (G + 75) D475 T475 = some (D549, Ls475) :=
+theorem ch475 : ∀ G, pDefs F (G + 94) D475 T475 = some (D568, Ls475) :=
   pDefs_step (chkDef_sound chk475) (by intro h; cases h) ch476
-theorem ch474 : ∀ G, pDefs F (G + 76) D474 T474 = some (D549, Ls474) :=
+theorem ch474 : ∀ G, pDefs F (G + 95) D474 T474 = some (D568, Ls474) :=
   pDefs_step (chkDef_sound chk474) (by intro h; cases h) ch475
-theorem ch473 : ∀ G, pDefs F (G + 77) D473 T473 = some (D549, Ls473) :=
+theorem ch473 : ∀ G, pDefs F (G + 96) D473 T473 = some (D568, Ls473) :=
   pDefs_step (chkDef_sound chk473) (by intro h; cases h) ch474
-theorem ch472 : ∀ G, pDefs F (G + 78) D472 T472 = some (D549, Ls472) :=
+theorem ch472 : ∀ G, pDefs F (G + 97) D472 T472 = some (D568, Ls472) :=
   pDefs_step (chkDef_sound chk472) (by intro h; cases h) ch473
-theorem ch471 : ∀ G, pDefs F (G + 79) D471 T471 = some (D549, Ls471) :=
+theorem ch471 : ∀ G, pDefs F (G + 98) D471 T471 = some (D568, Ls471) :=
   pDefs_step (chkDef_sound chk471) (by intro h; cases h) ch472
-theorem ch470 : ∀ G, pDefs F (G + 80) D470 T470 = some (D549, Ls470) :=
+theorem ch470 : ∀ G, pDefs F (G + 99) D470 T470 = some (D568, Ls470) :=
   pDefs_step (chkDef_sound chk470) (by intro h; cases h) ch471
-theorem ch469 : ∀ G, pDefs F (G + 81) D469 T469 = some (D549, Ls469) :=
+theorem ch469 : ∀ G, pDefs F (G + 100) D469 T469 = some (D568, Ls469) :=
   pDefs_step (chkDef_sound chk469) (by intro h; cases h) ch470
-theorem ch468 : ∀ G, pDefs F (G + 82) D468 T468 = some (D549, Ls468) :=
+theorem ch468 : ∀ G, pDefs F (G + 101) D468 T468 = some (D568, Ls468) :=
   pDefs_step (chkDef_sound chk468) (by intro h; cases h) ch469
-theorem ch467 : ∀ G, pDefs F (G + 83) D467 T467 = some (D549, Ls467) :=
+theorem ch467 : ∀ G, pDefs F (G + 102) D467 T467 = some (D568, Ls467) :=
   pDefs_step (chkDef_sound chk467) (by intro h; cases h) ch468
-theorem ch466 : ∀ G, pDefs F (G + 84) D466 T466 = some (D549, Ls466) :=
+theorem ch466 : ∀ G, pDefs F (G + 103) D466 T466 = some (D568, Ls466) :=
   pDefs_step (chkDef_sound chk466) (by intro h; cases h) ch467
-theorem ch465 : ∀ G, pDefs F (G + 85) D465 T465 = some (D549, Ls465) :=
+theorem ch465 : ∀ G, pDefs F (G + 104) D465 T465 = some (D568, Ls465) :=
   pDefs_step (chkDef_sound chk465) (by intro h; cases h) ch466
-theorem ch464 : ∀ G, pDefs F (G + 86) D464 T464 = some (D549, Ls464) :=
+theorem ch464 : ∀ G, pDefs F (G + 105) D464 T464 = some (D568, Ls464) :=
   pDefs_step (chkDef_sound chk464) (by intro h; cases h) ch465
-theorem ch463 : ∀ G, pDefs F (G + 87) D463 T463 = some (D549, Ls463) :=
+theorem ch463 : ∀ G, pDefs F (G + 106) D463 T463 = some (D568, Ls463) :=
   pDefs_step (chkDef_sound chk463) (by intro h; cases h) ch464
-theorem ch462 : ∀ G, pDefs F (G + 88) D462 T462 = some (D549, Ls462) :=
+theorem ch462 : ∀ G, pDefs F (G + 107) D462 T462 = some (D568, Ls462) :=
   pDefs_step (chkDef_sound chk462) (by intro h; cases h) ch463
-theorem ch461 : ∀ G, pDefs F (G + 89) D461 T461 = some (D549, Ls461) :=
+theorem ch461 : ∀ G, pDefs F (G + 108) D461 T461 = some (D568, Ls461) :=
   pDefs_step (chkDef_sound chk461) (by intro h; cases h) ch462
-theorem ch460 : ∀ G, pDefs F (G + 90) D460 T460 = some (D549, Ls460) :=
+theorem ch460 : ∀ G, pDefs F (G + 109) D460 T460 = some (D568, Ls460) :=
   pDefs_step (chkDef_sound chk460) (by intro h; cases h) ch461
-theorem ch459 : ∀ G, pDefs F (G + 91) D459 T459 = some (D549, Ls459) :=
+theorem ch459 : ∀ G, pDefs F (G + 110) D459 T459 = some (D568, Ls459) :=
   pDefs_step (chkDef_sound chk459) (by intro h; cases h) ch460
-theorem ch458 : ∀ G, pDefs F (G + 92) D458 T458 = some (D549, Ls458) :=
+theorem ch458 : ∀ G, pDefs F (G + 111) D458 T458 = some (D568, Ls458) :=
   pDefs_step (chkDef_sound chk458) (by intro h; cases h) ch459
-theorem ch457 : ∀ G, pDefs F (G + 93) D457 T457 = some (D549, Ls457) :=
+theorem ch457 : ∀ G, pDefs F (G + 112) D457 T457 = some (D568, Ls457) :=
   pDefs_step (chkDef_sound chk457) (by intro h; cases h) ch458
-theorem ch456 : ∀ G, pDefs F (G + 94) D456 T456 = some (D549, Ls456) :=
+theorem ch456 : ∀ G, pDefs F (G + 113) D456 T456 = some (D568, Ls456) :=
   pDefs_step (chkDef_sound chk456) (by intro h; cases h) ch457
-theorem ch455 : ∀ G, pDefs F (G + 95) D455 T455 = some (D549, Ls455) :=
+theorem ch455 : ∀ G, pDefs F (G + 114) D455 T455 = some (D568, Ls455) :=
   pDefs_step (chkDef_sound chk455) (by intro h; cases h) ch456
-theorem ch454 : ∀ G, pDefs F (G + 96) D454 T454 = some (D549, Ls454) :=
+theorem ch454 : ∀ G, pDefs F (G + 115) D454 T454 = some (D568, Ls454) :=
   pDefs_step (chkDef_sound chk454) (by intro h; cases h) ch455
-theorem ch453 : ∀ G, pDefs F (G + 97) D453 T453 = some (D549, Ls453) :=
+theorem ch453 : ∀ G, pDefs F (G + 116) D453 T453 = some (D568, Ls453) :=
   pDefs_step (chkDef_sound chk453) (by intro h; cases h) ch454
-theorem ch452 : ∀ G, pDefs F (G + 98) D452 T452 = some (D549, Ls452) :=
+theorem ch452 : ∀ G, pDefs F (G + 117) D452 T452 = some (D568, Ls452) :=
   pDefs_step (chkDef_sound chk452) (by intro h; cases h) ch453
-theorem ch451 : ∀ G, pDefs F (G + 99) D451 T451 = some (D549, Ls451) :=
+theorem ch451 : ∀ G, pDefs F (G + 118) D451 T451 = some (D568, Ls451) :=
   pDefs_step (chkDef_sound chk451) (by intro h; cases h) ch452
-theorem ch450 : ∀ G, pDefs F (G + 100) D450 T450 = some (D549, Ls450) :=
+theorem ch450 : ∀ G, pDefs F (G + 119) D450 T450 = some (D568, Ls450) :=
   pDefs_step (chkDef_sound chk450) (by intro h; cases h) ch451
-theorem ch449 : ∀ G, pDefs F (G + 101) D449 T449 = some (D549, Ls449) :=
+theorem ch449 : ∀ G, pDefs F (G + 120) D449 T449 = some (D568, Ls449) :=
   pDefs_step (chkDef_sound chk449) (by intro h; cases h) ch450
-theorem ch448 : ∀ G, pDefs F (G + 102) D448 T448 = some (D549, Ls448) :=
+theorem ch448 : ∀ G, pDefs F (G + 121) D448 T448 = some (D568, Ls448) :=
   pDefs_step (chkDef_sound chk448) (by intro h; cases h) ch449
-theorem ch447 : ∀ G, pDefs F (G + 103) D447 T447 = some (D549, Ls447) :=
+theorem ch447 : ∀ G, pDefs F (G + 122) D447 T447 = some (D568, Ls447) :=
   pDefs_step (chkDef_sound chk447) (by intro h; cases h) ch448
-theorem ch446 : ∀ G, pDefs F (G + 104) D446 T446 = some (D549, Ls446) :=
+theorem ch446 : ∀ G, pDefs F (G + 123) D446 T446 = some (D568, Ls446) :=
   pDefs_step (chkDef_sound chk446) (by intro h; cases h) ch447
-theorem ch445 : ∀ G, pDefs F (G + 105) D445 T445 = some (D549, Ls445) :=
+theorem ch445 : ∀ G, pDefs F (G + 124) D445 T445 = some (D568, Ls445) :=
   pDefs_step (chkDef_sound chk445) (by intro h; cases h) ch446
-theorem ch444 : ∀ G, pDefs F (G + 106) D444 T444 = some (D549, Ls444) :=
+theorem ch444 : ∀ G, pDefs F (G + 125) D444 T444 = some (D568, Ls444) :=
   pDefs_step (chkDef_sound chk444) (by intro h; cases h) ch445
-theorem ch443 : ∀ G, pDefs F (G + 107) D443 T443 = some (D549, Ls443) :=
+theorem ch443 : ∀ G, pDefs F (G + 126) D443 T443 = some (D568, Ls443) :=
   pDefs_step (chkDef_sound chk443) (by intro h; cases h) ch444
-theorem ch442 : ∀ G, pDefs F (G + 108) D442 T442 = some (D549, Ls442) :=
+theorem ch442 : ∀ G, pDefs F (G + 127) D442 T442 = some (D568, Ls442) :=
   pDefs_step (chkDef_sound chk442) (by intro h; cases h) ch443
-theorem ch441 : ∀ G, pDefs F (G + 109) D441 T441 = some (D549, Ls441) :=
+theorem ch441 : ∀ G, pDefs F (G + 128) D441 T441 = some (D568, Ls441) :=
   pDefs_step (chkDef_sound chk441) (by intro h; cases h) ch442
-theorem ch440 : ∀ G, pDefs F (G + 110) D440 T440 = some (D549, Ls440) :=
+theorem ch440 : ∀ G, pDefs F (G + 129) D440 T440 = some (D568, Ls440) :=
   pDefs_step (chkDef_sound chk440) (by intro h; cases h) ch441
-theorem ch439 : ∀ G, pDefs F (G + 111) D439 T439 = some (D549, Ls439) :=
+theorem ch439 : ∀ G, pDefs F (G + 130) D439 T439 = some (D568, Ls439) :=
   pDefs_step (chkDef_sound chk439) (by intro h; cases h) ch440
-theorem ch438 : ∀ G, pDefs F (G + 112) D438 T438 = some (D549, Ls438) :=
+theorem ch438 : ∀ G, pDefs F (G + 131) D438 T438 = some (D568, Ls438) :=
   pDefs_step (chkDef_sound chk438) (by intro h; cases h) ch439
-theorem ch437 : ∀ G, pDefs F (G + 113) D437 T437 = some (D549, Ls437) :=
+theorem ch437 : ∀ G, pDefs F (G + 132) D437 T437 = some (D568, Ls437) :=
   pDefs_step (chkDef_sound chk437) (by intro h; cases h) ch438
-theorem ch436 : ∀ G, pDefs F (G + 114) D436 T436 = some (D549, Ls436) :=
+theorem ch436 : ∀ G, pDefs F (G + 133) D436 T436 = some (D568, Ls436) :=
   pDefs_step (chkDef_sound chk436) (by intro h; cases h) ch437
-theorem ch435 : ∀ G, pDefs F (G + 115) D435 T435 = some (D549, Ls435) :=
+theorem ch435 : ∀ G, pDefs F (G + 134) D435 T435 = some (D568, Ls435) :=
   pDefs_step (chkDef_sound chk435) (by intro h; cases h) ch436
-theorem ch434 : ∀ G, pDefs F (G + 116) D434 T434 = some (D549, Ls434) :=
+theorem ch434 : ∀ G, pDefs F (G + 135) D434 T434 = some (D568, Ls434) :=
   pDefs_step (chkDef_sound chk434) (by intro h; cases h) ch435
-theorem ch433 : ∀ G, pDefs F (G + 117) D433 T433 = some (D549, Ls433) :=
+theorem ch433 : ∀ G, pDefs F (G + 136) D433 T433 = some (D568, Ls433) :=
   pDefs_step (chkDef_sound chk433) (by intro h; cases h) ch434
-theorem ch432 : ∀ G, pDefs F (G + 118) D432 T432 = some (D549, Ls432) :=
+theorem ch432 : ∀ G, pDefs F (G + 137) D432 T432 = some (D568, Ls432) :=
   pDefs_step (chkDef_sound chk432) (by intro h; cases h) ch433
-theorem ch431 : ∀ G, pDefs F (G + 119) D431 T431 = some (D549, Ls431) :=
+theorem ch431 : ∀ G, pDefs F (G + 138) D431 T431 = some (D568, Ls431) :=
   pDefs_step (chkDef_sound chk431) (by intro h; cases h) ch432
-theorem ch430 : ∀ G, pDefs F (G + 120) D430 T430 = some (D549, Ls430) :=
+theorem ch430 : ∀ G, pDefs F (G + 139) D430 T430 = some (D568, Ls430) :=
   pDefs_step (chkDef_sound chk430) (by intro h; cases h) ch431
-theorem ch429 : ∀ G, pDefs F (G + 121) D429 T429 = some (D549, Ls429) :=
+theorem ch429 : ∀ G, pDefs F (G + 140) D429 T429 = some (D568, Ls429) :=
   pDefs_step (chkDef_sound chk429) (by intro h; cases h) ch430
-theorem ch428 : ∀ G, pDefs F (G + 122) D428 T428 = some (D549, Ls428) :=
+theorem ch428 : ∀ G, pDefs F (G + 141) D428 T428 = some (D568, Ls428) :=
   pDefs_step (chkDef_sound chk428) (by intro h; cases h) ch429
-theorem ch427 : ∀ G, pDefs F (G + 123) D427 T427 = some (D549, Ls427) :=
+theorem ch427 : ∀ G, pDefs F (G + 142) D427 T427 = some (D568, Ls427) :=
   pDefs_step (chkDef_sound chk427) (by intro h; cases h) ch428
-theorem ch426 : ∀ G, pDefs F (G + 124) D426 T426 = some (D549, Ls426) :=
+theorem ch426 : ∀ G, pDefs F (G + 143) D426 T426 = some (D568, Ls426) :=
   pDefs_step (chkDef_sound chk426) (by intro h; cases h) ch427
-theorem ch425 : ∀ G, pDefs F (G + 125) D425 T425 = some (D549, Ls425) :=
+theorem ch425 : ∀ G, pDefs F (G + 144) D425 T425 = some (D568, Ls425) :=
   pDefs_step (chkDef_sound chk425) (by intro h; cases h) ch426
-theorem ch424 : ∀ G, pDefs F (G + 126) D424 T424 = some (D549, Ls424) :=
+theorem ch424 : ∀ G, pDefs F (G + 145) D424 T424 = some (D568, Ls424) :=
   pDefs_step (chkDef_sound chk424) (by intro h; cases h) ch425
-theorem ch423 : ∀ G, pDefs F (G + 127) D423 T423 = some (D549, Ls423) :=
+theorem ch423 : ∀ G, pDefs F (G + 146) D423 T423 = some (D568, Ls423) :=
   pDefs_step (chkDef_sound chk423) (by intro h; cases h) ch424
-theorem ch422 : ∀ G, pDefs F (G + 128) D422 T422 = some (D549, Ls422) :=
+theorem ch422 : ∀ G, pDefs F (G + 147) D422 T422 = some (D568, Ls422) :=
   pDefs_step (chkDef_sound chk422) (by intro h; cases h) ch423
-theorem ch421 : ∀ G, pDefs F (G + 129) D421 T421 = some (D549, Ls421) :=
+theorem ch421 : ∀ G, pDefs F (G + 148) D421 T421 = some (D568, Ls421) :=
   pDefs_step (chkDef_sound chk421) (by intro h; cases h) ch422
-theorem ch420 : ∀ G, pDefs F (G + 130) D420 T420 = some (D549, Ls420) :=
+theorem ch420 : ∀ G, pDefs F (G + 149) D420 T420 = some (D568, Ls420) :=
   pDefs_step (chkDef_sound chk420) (by intro h; cases h) ch421
-theorem ch419 : ∀ G, pDefs F (G + 131) D419 T419 = some (D549, Ls419) :=
+theorem ch419 : ∀ G, pDefs F (G + 150) D419 T419 = some (D568, Ls419) :=
   pDefs_step (chkDef_sound chk419) (by intro h; cases h) ch420
-theorem ch418 : ∀ G, pDefs F (G + 132) D418 T418 = some (D549, Ls418) :=
+theorem ch418 : ∀ G, pDefs F (G + 151) D418 T418 = some (D568, Ls418) :=
   pDefs_step (chkDef_sound chk418) (by intro h; cases h) ch419
-theorem ch417 : ∀ G, pDefs F (G + 133) D417 T417 = some (D549, Ls417) :=
+theorem ch417 : ∀ G, pDefs F (G + 152) D417 T417 = some (D568, Ls417) :=
   pDefs_step (chkDef_sound chk417) (by intro h; cases h) ch418
-theorem ch416 : ∀ G, pDefs F (G + 134) D416 T416 = some (D549, Ls416) :=
+theorem ch416 : ∀ G, pDefs F (G + 153) D416 T416 = some (D568, Ls416) :=
   pDefs_step (chkDef_sound chk416) (by intro h; cases h) ch417
-theorem ch415 : ∀ G, pDefs F (G + 135) D415 T415 = some (D549, Ls415) :=
+theorem ch415 : ∀ G, pDefs F (G + 154) D415 T415 = some (D568, Ls415) :=
   pDefs_step (chkDef_sound chk415) (by intro h; cases h) ch416
-theorem ch414 : ∀ G, pDefs F (G + 136) D414 T414 = some (D549, Ls414) :=
+theorem ch414 : ∀ G, pDefs F (G + 155) D414 T414 = some (D568, Ls414) :=
   pDefs_step (chkDef_sound chk414) (by intro h; cases h) ch415
-theorem ch413 : ∀ G, pDefs F (G + 137) D413 T413 = some (D549, Ls413) :=
+theorem ch413 : ∀ G, pDefs F (G + 156) D413 T413 = some (D568, Ls413) :=
   pDefs_step (chkDef_sound chk413) (by intro h; cases h) ch414
-theorem ch412 : ∀ G, pDefs F (G + 138) D412 T412 = some (D549, Ls412) :=
+theorem ch412 : ∀ G, pDefs F (G + 157) D412 T412 = some (D568, Ls412) :=
   pDefs_step (chkDef_sound chk412) (by intro h; cases h) ch413
-theorem ch411 : ∀ G, pDefs F (G + 139) D411 T411 = some (D549, Ls411) :=
+theorem ch411 : ∀ G, pDefs F (G + 158) D411 T411 = some (D568, Ls411) :=
   pDefs_step (chkDef_sound chk411) (by intro h; cases h) ch412
-theorem ch410 : ∀ G, pDefs F (G + 140) D410 T410 = some (D549, Ls410) :=
+theorem ch410 : ∀ G, pDefs F (G + 159) D410 T410 = some (D568, Ls410) :=
   pDefs_step (chkDef_sound chk410) (by intro h; cases h) ch411
-theorem ch409 : ∀ G, pDefs F (G + 141) D409 T409 = some (D549, Ls409) :=
+theorem ch409 : ∀ G, pDefs F (G + 160) D409 T409 = some (D568, Ls409) :=
   pDefs_step (chkDef_sound chk409) (by intro h; cases h) ch410
-theorem ch408 : ∀ G, pDefs F (G + 142) D408 T408 = some (D549, Ls408) :=
+theorem ch408 : ∀ G, pDefs F (G + 161) D408 T408 = some (D568, Ls408) :=
   pDefs_step (chkDef_sound chk408) (by intro h; cases h) ch409
-theorem ch407 : ∀ G, pDefs F (G + 143) D407 T407 = some (D549, Ls407) :=
+theorem ch407 : ∀ G, pDefs F (G + 162) D407 T407 = some (D568, Ls407) :=
   pDefs_step (chkDef_sound chk407) (by intro h; cases h) ch408
-theorem ch406 : ∀ G, pDefs F (G + 144) D406 T406 = some (D549, Ls406) :=
+theorem ch406 : ∀ G, pDefs F (G + 163) D406 T406 = some (D568, Ls406) :=
   pDefs_step (chkDef_sound chk406) (by intro h; cases h) ch407
-theorem ch405 : ∀ G, pDefs F (G + 145) D405 T405 = some (D549, Ls405) :=
+theorem ch405 : ∀ G, pDefs F (G + 164) D405 T405 = some (D568, Ls405) :=
   pDefs_step (chkDef_sound chk405) (by intro h; cases h) ch406
-theorem ch404 : ∀ G, pDefs F (G + 146) D404 T404 = some (D549, Ls404) :=
+theorem ch404 : ∀ G, pDefs F (G + 165) D404 T404 = some (D568, Ls404) :=
   pDefs_step (chkDef_sound chk404) (by intro h; cases h) ch405
-theorem ch403 : ∀ G, pDefs F (G + 147) D403 T403 = some (D549, Ls403) :=
+theorem ch403 : ∀ G, pDefs F (G + 166) D403 T403 = some (D568, Ls403) :=
   pDefs_step (chkDef_sound chk403) (by intro h; cases h) ch404
-theorem ch402 : ∀ G, pDefs F (G + 148) D402 T402 = some (D549, Ls402) :=
+theorem ch402 : ∀ G, pDefs F (G + 167) D402 T402 = some (D568, Ls402) :=
   pDefs_step (chkDef_sound chk402) (by intro h; cases h) ch403
-theorem ch401 : ∀ G, pDefs F (G + 149) D401 T401 = some (D549, Ls401) :=
+theorem ch401 : ∀ G, pDefs F (G + 168) D401 T401 = some (D568, Ls401) :=
   pDefs_step (chkDef_sound chk401) (by intro h; cases h) ch402
-theorem ch400 : ∀ G, pDefs F (G + 150) D400 T400 = some (D549, Ls400) :=
+theorem ch400 : ∀ G, pDefs F (G + 169) D400 T400 = some (D568, Ls400) :=
   pDefs_step (chkDef_sound chk400) (by intro h; cases h) ch401
-theorem ch399 : ∀ G, pDefs F (G + 151) D399 T399 = some (D549, Ls399) :=
+theorem ch399 : ∀ G, pDefs F (G + 170) D399 T399 = some (D568, Ls399) :=
   pDefs_step (chkDef_sound chk399) (by intro h; cases h) ch400
-theorem ch398 : ∀ G, pDefs F (G + 152) D398 T398 = some (D549, Ls398) :=
+theorem ch398 : ∀ G, pDefs F (G + 171) D398 T398 = some (D568, Ls398) :=
   pDefs_step (chkDef_sound chk398) (by intro h; cases h) ch399
-theorem ch397 : ∀ G, pDefs F (G + 153) D397 T397 = some (D549, Ls397) :=
+theorem ch397 : ∀ G, pDefs F (G + 172) D397 T397 = some (D568, Ls397) :=
   pDefs_step (chkDef_sound chk397) (by intro h; cases h) ch398
-theorem ch396 : ∀ G, pDefs F (G + 154) D396 T396 = some (D549, Ls396) :=
+theorem ch396 : ∀ G, pDefs F (G + 173) D396 T396 = some (D568, Ls396) :=
   pDefs_step (chkDef_sound chk396) (by intro h; cases h) ch397
-theorem ch395 : ∀ G, pDefs F (G + 155) D395 T395 = some (D549, Ls395) :=
+theorem ch395 : ∀ G, pDefs F (G + 174) D395 T395 = some (D568, Ls395) :=
   pDefs_step (chkDef_sound chk395) (by intro h; cases h) ch396
-theorem ch394 : ∀ G, pDefs F (G + 156) D394 T394 = some (D549, Ls394) :=
+theorem ch394 : ∀ G, pDefs F (G + 175) D394 T394 = some (D568, Ls394) :=
   pDefs_step (chkDef_sound chk394) (by intro h; cases h) ch395
-theorem ch393 : ∀ G, pDefs F (G + 157) D393 T393 = some (D549, Ls393) :=
+theorem ch393 : ∀ G, pDefs F (G + 176) D393 T393 = some (D568, Ls393) :=
   pDefs_step (chkDef_sound chk393) (by intro h; cases h) ch394
-theorem ch392 : ∀ G, pDefs F (G + 158) D392 T392 = some (D549, Ls392) :=
+theorem ch392 : ∀ G, pDefs F (G + 177) D392 T392 = some (D568, Ls392) :=
   pDefs_step (chkDef_sound chk392) (by intro h; cases h) ch393
-theorem ch391 : ∀ G, pDefs F (G + 159) D391 T391 = some (D549, Ls391) :=
+theorem ch391 : ∀ G, pDefs F (G + 178) D391 T391 = some (D568, Ls391) :=
   pDefs_step (chkDef_sound chk391) (by intro h; cases h) ch392
-theorem ch390 : ∀ G, pDefs F (G + 160) D390 T390 = some (D549, Ls390) :=
+theorem ch390 : ∀ G, pDefs F (G + 179) D390 T390 = some (D568, Ls390) :=
   pDefs_step (chkDef_sound chk390) (by intro h; cases h) ch391
-theorem ch389 : ∀ G, pDefs F (G + 161) D389 T389 = some (D549, Ls389) :=
+theorem ch389 : ∀ G, pDefs F (G + 180) D389 T389 = some (D568, Ls389) :=
   pDefs_step (chkDef_sound chk389) (by intro h; cases h) ch390
-theorem ch388 : ∀ G, pDefs F (G + 162) D388 T388 = some (D549, Ls388) :=
+theorem ch388 : ∀ G, pDefs F (G + 181) D388 T388 = some (D568, Ls388) :=
   pDefs_step (chkDef_sound chk388) (by intro h; cases h) ch389
-theorem ch387 : ∀ G, pDefs F (G + 163) D387 T387 = some (D549, Ls387) :=
+theorem ch387 : ∀ G, pDefs F (G + 182) D387 T387 = some (D568, Ls387) :=
   pDefs_step (chkDef_sound chk387) (by intro h; cases h) ch388
-theorem ch386 : ∀ G, pDefs F (G + 164) D386 T386 = some (D549, Ls386) :=
+theorem ch386 : ∀ G, pDefs F (G + 183) D386 T386 = some (D568, Ls386) :=
   pDefs_step (chkDef_sound chk386) (by intro h; cases h) ch387
-theorem ch385 : ∀ G, pDefs F (G + 165) D385 T385 = some (D549, Ls385) :=
+theorem ch385 : ∀ G, pDefs F (G + 184) D385 T385 = some (D568, Ls385) :=
   pDefs_step (chkDef_sound chk385) (by intro h; cases h) ch386
-theorem ch384 : ∀ G, pDefs F (G + 166) D384 T384 = some (D549, Ls384) :=
+theorem ch384 : ∀ G, pDefs F (G + 185) D384 T384 = some (D568, Ls384) :=
   pDefs_step (chkDef_sound chk384) (by intro h; cases h) ch385
-theorem ch383 : ∀ G, pDefs F (G + 167) D383 T383 = some (D549, Ls383) :=
+theorem ch383 : ∀ G, pDefs F (G + 186) D383 T383 = some (D568, Ls383) :=
   pDefs_step (chkDef_sound chk383) (by intro h; cases h) ch384
-theorem ch382 : ∀ G, pDefs F (G + 168) D382 T382 = some (D549, Ls382) :=
+theorem ch382 : ∀ G, pDefs F (G + 187) D382 T382 = some (D568, Ls382) :=
   pDefs_step (chkDef_sound chk382) (by intro h; cases h) ch383
-theorem ch381 : ∀ G, pDefs F (G + 169) D381 T381 = some (D549, Ls381) :=
+theorem ch381 : ∀ G, pDefs F (G + 188) D381 T381 = some (D568, Ls381) :=
   pDefs_step (chkDef_sound chk381) (by intro h; cases h) ch382
-theorem ch380 : ∀ G, pDefs F (G + 170) D380 T380 = some (D549, Ls380) :=
+theorem ch380 : ∀ G, pDefs F (G + 189) D380 T380 = some (D568, Ls380) :=
   pDefs_step (chkDef_sound chk380) (by intro h; cases h) ch381
-theorem ch379 : ∀ G, pDefs F (G + 171) D379 T379 = some (D549, Ls379) :=
+theorem ch379 : ∀ G, pDefs F (G + 190) D379 T379 = some (D568, Ls379) :=
   pDefs_step (chkDef_sound chk379) (by intro h; cases h) ch380
-theorem ch378 : ∀ G, pDefs F (G + 172) D378 T378 = some (D549, Ls378) :=
+theorem ch378 : ∀ G, pDefs F (G + 191) D378 T378 = some (D568, Ls378) :=
   pDefs_step (chkDef_sound chk378) (by intro h; cases h) ch379
-theorem ch377 : ∀ G, pDefs F (G + 173) D377 T377 = some (D549, Ls377) :=
+theorem ch377 : ∀ G, pDefs F (G + 192) D377 T377 = some (D568, Ls377) :=
   pDefs_step (chkDef_sound chk377) (by intro h; cases h) ch378
-theorem ch376 : ∀ G, pDefs F (G + 174) D376 T376 = some (D549, Ls376) :=
+theorem ch376 : ∀ G, pDefs F (G + 193) D376 T376 = some (D568, Ls376) :=
   pDefs_step (chkDef_sound chk376) (by intro h; cases h) ch377
-theorem ch375 : ∀ G, pDefs F (G + 175) D375 T375 = some (D549, Ls375) :=
+theorem ch375 : ∀ G, pDefs F (G + 194) D375 T375 = some (D568, Ls375) :=
   pDefs_step (chkDef_sound chk375) (by intro h; cases h) ch376
-theorem ch374 : ∀ G, pDefs F (G + 176) D374 T374 = some (D549, Ls374) :=
+theorem ch374 : ∀ G, pDefs F (G + 195) D374 T374 = some (D568, Ls374) :=
   pDefs_step (chkDef_sound chk374) (by intro h; cases h) ch375
-theorem ch373 : ∀ G, pDefs F (G + 177) D373 T373 = some (D549, Ls373) :=
+theorem ch373 : ∀ G, pDefs F (G + 196) D373 T373 = some (D568, Ls373) :=
   pDefs_step (chkDef_sound chk373) (by intro h; cases h) ch374
-theorem ch372 : ∀ G, pDefs F (G + 178) D372 T372 = some (D549, Ls372) :=
+theorem ch372 : ∀ G, pDefs F (G + 197) D372 T372 = some (D568, Ls372) :=
   pDefs_step (chkDef_sound chk372) (by intro h; cases h) ch373
-theorem ch371 : ∀ G, pDefs F (G + 179) D371 T371 = some (D549, Ls371) :=
+theorem ch371 : ∀ G, pDefs F (G + 198) D371 T371 = some (D568, Ls371) :=
   pDefs_step (chkDef_sound chk371) (by intro h; cases h) ch372
-theorem ch370 : ∀ G, pDefs F (G + 180) D370 T370 = some (D549, Ls370) :=
+theorem ch370 : ∀ G, pDefs F (G + 199) D370 T370 = some (D568, Ls370) :=
   pDefs_step (chkDef_sound chk370) (by intro h; cases h) ch371
-theorem ch369 : ∀ G, pDefs F (G + 181) D369 T369 = some (D549, Ls369) :=
+theorem ch369 : ∀ G, pDefs F (G + 200) D369 T369 = some (D568, Ls369) :=
   pDefs_step (chkDef_sound chk369) (by intro h; cases h) ch370
-theorem ch368 : ∀ G, pDefs F (G + 182) D368 T368 = some (D549, Ls368) :=
+theorem ch368 : ∀ G, pDefs F (G + 201) D368 T368 = some (D568, Ls368) :=
   pDefs_step (chkDef_sound chk368) (by intro h; cases h) ch369
-theorem ch367 : ∀ G, pDefs F (G + 183) D367 T367 = some (D549, Ls367) :=
+theorem ch367 : ∀ G, pDefs F (G + 202) D367 T367 = some (D568, Ls367) :=
   pDefs_step (chkDef_sound chk367) (by intro h; cases h) ch368
-theorem ch366 : ∀ G, pDefs F (G + 184) D366 T366 = some (D549, Ls366) :=
+theorem ch366 : ∀ G, pDefs F (G + 203) D366 T366 = some (D568, Ls366) :=
   pDefs_step (chkDef_sound chk366) (by intro h; cases h) ch367
-theorem ch365 : ∀ G, pDefs F (G + 185) D365 T365 = some (D549, Ls365) :=
+theorem ch365 : ∀ G, pDefs F (G + 204) D365 T365 = some (D568, Ls365) :=
   pDefs_step (chkDef_sound chk365) (by intro h; cases h) ch366
-theorem ch364 : ∀ G, pDefs F (G + 186) D364 T364 = some (D549, Ls364) :=
+theorem ch364 : ∀ G, pDefs F (G + 205) D364 T364 = some (D568, Ls364) :=
   pDefs_step (chkDef_sound chk364) (by intro h; cases h) ch365
-theorem ch363 : ∀ G, pDefs F (G + 187) D363 T363 = some (D549, Ls363) :=
+theorem ch363 : ∀ G, pDefs F (G + 206) D363 T363 = some (D568, Ls363) :=
   pDefs_step (chkDef_sound chk363) (by intro h; cases h) ch364
-theorem ch362 : ∀ G, pDefs F (G + 188) D362 T362 = some (D549, Ls362) :=
+theorem ch362 : ∀ G, pDefs F (G + 207) D362 T362 = some (D568, Ls362) :=
   pDefs_step (chkDef_sound chk362) (by intro h; cases h) ch363
-theorem ch361 : ∀ G, pDefs F (G + 189) D361 T361 = some (D549, Ls361) :=
+theorem ch361 : ∀ G, pDefs F (G + 208) D361 T361 = some (D568, Ls361) :=
   pDefs_step (chkDef_sound chk361) (by intro h; cases h) ch362
-theorem ch360 : ∀ G, pDefs F (G + 190) D360 T360 = some (D549, Ls360) :=
+theorem ch360 : ∀ G, pDefs F (G + 209) D360 T360 = some (D568, Ls360) :=
   pDefs_step (chkDef_sound chk360) (by intro h; cases h) ch361
-theorem ch359 : ∀ G, pDefs F (G + 191) D359 T359 = some (D549, Ls359) :=
+theorem ch359 : ∀ G, pDefs F (G + 210) D359 T359 = some (D568, Ls359) :=
   pDefs_step (chkDef_sound chk359) (by intro h; cases h) ch360
-theorem ch358 : ∀ G, pDefs F (G + 192) D358 T358 = some (D549, Ls358) :=
+theorem ch358 : ∀ G, pDefs F (G + 211) D358 T358 = some (D568, Ls358) :=
   pDefs_step (chkDef_sound chk358) (by intro h; cases h) ch359
-theorem ch357 : ∀ G, pDefs F (G + 193) D357 T357 = some (D549, Ls357) :=
+theorem ch357 : ∀ G, pDefs F (G + 212) D357 T357 = some (D568, Ls357) :=
   pDefs_step (chkDef_sound chk357) (by intro h; cases h) ch358
-theorem ch356 : ∀ G, pDefs F (G + 194) D356 T356 = some (D549, Ls356) :=
+theorem ch356 : ∀ G, pDefs F (G + 213) D356 T356 = some (D568, Ls356) :=
   pDefs_step (chkDef_sound chk356) (by intro h; cases h) ch357
-theorem ch355 : ∀ G, pDefs F (G + 195) D355 T355 = some (D549, Ls355) :=
+theorem ch355 : ∀ G, pDefs F (G + 214) D355 T355 = some (D568, Ls355) :=
   pDefs_step (chkDef_sound chk355) (by intro h; cases h) ch356
-theorem ch354 : ∀ G, pDefs F (G + 196) D354 T354 = some (D549, Ls354) :=
+theorem ch354 : ∀ G, pDefs F (G + 215) D354 T354 = some (D568, Ls354) :=
   pDefs_step (chkDef_sound chk354) (by intro h; cases h) ch355
-theorem ch353 : ∀ G, pDefs F (G + 197) D353 T353 = some (D549, Ls353) :=
+theorem ch353 : ∀ G, pDefs F (G + 216) D353 T353 = some (D568, Ls353) :=
   pDefs_step (chkDef_sound chk353) (by intro h; cases h) ch354
-theorem ch352 : ∀ G, pDefs F (G + 198) D352 T352 = some (D549, Ls352) :=
+theorem ch352 : ∀ G, pDefs F (G + 217) D352 T352 = some (D568, Ls352) :=
   pDefs_step (chkDef_sound chk352) (by intro h; cases h) ch353
-theorem ch351 : ∀ G, pDefs F (G + 199) D351 T351 = some (D549, Ls351) :=
+theorem ch351 : ∀ G, pDefs F (G + 218) D351 T351 = some (D568, Ls351) :=
   pDefs_step (chkDef_sound chk351) (by intro h; cases h) ch352
-theorem ch350 : ∀ G, pDefs F (G + 200) D350 T350 = some (D549, Ls350) :=
+theorem ch350 : ∀ G, pDefs F (G + 219) D350 T350 = some (D568, Ls350) :=
   pDefs_step (chkDef_sound chk350) (by intro h; cases h) ch351
-theorem ch349 : ∀ G, pDefs F (G + 201) D349 T349 = some (D549, Ls349) :=
+theorem ch349 : ∀ G, pDefs F (G + 220) D349 T349 = some (D568, Ls349) :=
   pDefs_step (chkDef_sound chk349) (by intro h; cases h) ch350
-theorem ch348 : ∀ G, pDefs F (G + 202) D348 T348 = some (D549, Ls348) :=
+theorem ch348 : ∀ G, pDefs F (G + 221) D348 T348 = some (D568, Ls348) :=
   pDefs_step (chkDef_sound chk348) (by intro h; cases h) ch349
-theorem ch347 : ∀ G, pDefs F (G + 203) D347 T347 = some (D549, Ls347) :=
+theorem ch347 : ∀ G, pDefs F (G + 222) D347 T347 = some (D568, Ls347) :=
   pDefs_step (chkDef_sound chk347) (by intro h; cases h) ch348
-theorem ch346 : ∀ G, pDefs F (G + 204) D346 T346 = some (D549, Ls346) :=
+theorem ch346 : ∀ G, pDefs F (G + 223) D346 T346 = some (D568, Ls346) :=
   pDefs_step (chkDef_sound chk346) (by intro h; cases h) ch347
-theorem ch345 : ∀ G, pDefs F (G + 205) D345 T345 = some (D549, Ls345) :=
+theorem ch345 : ∀ G, pDefs F (G + 224) D345 T345 = some (D568, Ls345) :=
   pDefs_step (chkDef_sound chk345) (by intro h; cases h) ch346
-theorem ch344 : ∀ G, pDefs F (G + 206) D344 T344 = some (D549, Ls344) :=
+theorem ch344 : ∀ G, pDefs F (G + 225) D344 T344 = some (D568, Ls344) :=
   pDefs_step (chkDef_sound chk344) (by intro h; cases h) ch345
-theorem ch343 : ∀ G, pDefs F (G + 207) D343 T343 = some (D549, Ls343) :=
+theorem ch343 : ∀ G, pDefs F (G + 226) D343 T343 = some (D568, Ls343) :=
   pDefs_step (chkDef_sound chk343) (by intro h; cases h) ch344
-theorem ch342 : ∀ G, pDefs F (G + 208) D342 T342 = some (D549, Ls342) :=
+theorem ch342 : ∀ G, pDefs F (G + 227) D342 T342 = some (D568, Ls342) :=
   pDefs_step (chkDef_sound chk342) (by intro h; cases h) ch343
-theorem ch341 : ∀ G, pDefs F (G + 209) D341 T341 = some (D549, Ls341) :=
+theorem ch341 : ∀ G, pDefs F (G + 228) D341 T341 = some (D568, Ls341) :=
   pDefs_step (chkDef_sound chk341) (by intro h; cases h) ch342
-theorem ch340 : ∀ G, pDefs F (G + 210) D340 T340 = some (D549, Ls340) :=
+theorem ch340 : ∀ G, pDefs F (G + 229) D340 T340 = some (D568, Ls340) :=
   pDefs_step (chkDef_sound chk340) (by intro h; cases h) ch341
-theorem ch339 : ∀ G, pDefs F (G + 211) D339 T339 = some (D549, Ls339) :=
+theorem ch339 : ∀ G, pDefs F (G + 230) D339 T339 = some (D568, Ls339) :=
   pDefs_step (chkDef_sound chk339) (by intro h; cases h) ch340
-theorem ch338 : ∀ G, pDefs F (G + 212) D338 T338 = some (D549, Ls338) :=
+theorem ch338 : ∀ G, pDefs F (G + 231) D338 T338 = some (D568, Ls338) :=
   pDefs_step (chkDef_sound chk338) (by intro h; cases h) ch339
-theorem ch337 : ∀ G, pDefs F (G + 213) D337 T337 = some (D549, Ls337) :=
+theorem ch337 : ∀ G, pDefs F (G + 232) D337 T337 = some (D568, Ls337) :=
   pDefs_step (chkDef_sound chk337) (by intro h; cases h) ch338
-theorem ch336 : ∀ G, pDefs F (G + 214) D336 T336 = some (D549, Ls336) :=
+theorem ch336 : ∀ G, pDefs F (G + 233) D336 T336 = some (D568, Ls336) :=
   pDefs_step (chkDef_sound chk336) (by intro h; cases h) ch337
-theorem ch335 : ∀ G, pDefs F (G + 215) D335 T335 = some (D549, Ls335) :=
+theorem ch335 : ∀ G, pDefs F (G + 234) D335 T335 = some (D568, Ls335) :=
   pDefs_step (chkDef_sound chk335) (by intro h; cases h) ch336
-theorem ch334 : ∀ G, pDefs F (G + 216) D334 T334 = some (D549, Ls334) :=
+theorem ch334 : ∀ G, pDefs F (G + 235) D334 T334 = some (D568, Ls334) :=
   pDefs_step (chkDef_sound chk334) (by intro h; cases h) ch335
-theorem ch333 : ∀ G, pDefs F (G + 217) D333 T333 = some (D549, Ls333) :=
+theorem ch333 : ∀ G, pDefs F (G + 236) D333 T333 = some (D568, Ls333) :=
   pDefs_step (chkDef_sound chk333) (by intro h; cases h) ch334
-theorem ch332 : ∀ G, pDefs F (G + 218) D332 T332 = some (D549, Ls332) :=
+theorem ch332 : ∀ G, pDefs F (G + 237) D332 T332 = some (D568, Ls332) :=
   pDefs_step (chkDef_sound chk332) (by intro h; cases h) ch333
-theorem ch331 : ∀ G, pDefs F (G + 219) D331 T331 = some (D549, Ls331) :=
+theorem ch331 : ∀ G, pDefs F (G + 238) D331 T331 = some (D568, Ls331) :=
   pDefs_step (chkDef_sound chk331) (by intro h; cases h) ch332
-theorem ch330 : ∀ G, pDefs F (G + 220) D330 T330 = some (D549, Ls330) :=
+theorem ch330 : ∀ G, pDefs F (G + 239) D330 T330 = some (D568, Ls330) :=
   pDefs_step (chkDef_sound chk330) (by intro h; cases h) ch331
-theorem ch329 : ∀ G, pDefs F (G + 221) D329 T329 = some (D549, Ls329) :=
+theorem ch329 : ∀ G, pDefs F (G + 240) D329 T329 = some (D568, Ls329) :=
   pDefs_step (chkDef_sound chk329) (by intro h; cases h) ch330
-theorem ch328 : ∀ G, pDefs F (G + 222) D328 T328 = some (D549, Ls328) :=
+theorem ch328 : ∀ G, pDefs F (G + 241) D328 T328 = some (D568, Ls328) :=
   pDefs_step (chkDef_sound chk328) (by intro h; cases h) ch329
-theorem ch327 : ∀ G, pDefs F (G + 223) D327 T327 = some (D549, Ls327) :=
+theorem ch327 : ∀ G, pDefs F (G + 242) D327 T327 = some (D568, Ls327) :=
   pDefs_step (chkDef_sound chk327) (by intro h; cases h) ch328
-theorem ch326 : ∀ G, pDefs F (G + 224) D326 T326 = some (D549, Ls326) :=
+theorem ch326 : ∀ G, pDefs F (G + 243) D326 T326 = some (D568, Ls326) :=
   pDefs_step (chkDef_sound chk326) (by intro h; cases h) ch327
-theorem ch325 : ∀ G, pDefs F (G + 225) D325 T325 = some (D549, Ls325) :=
+theorem ch325 : ∀ G, pDefs F (G + 244) D325 T325 = some (D568, Ls325) :=
   pDefs_step (chkDef_sound chk325) (by intro h; cases h) ch326
-theorem ch324 : ∀ G, pDefs F (G + 226) D324 T324 = some (D549, Ls324) :=
+theorem ch324 : ∀ G, pDefs F (G + 245) D324 T324 = some (D568, Ls324) :=
   pDefs_step (chkDef_sound chk324) (by intro h; cases h) ch325
-theorem ch323 : ∀ G, pDefs F (G + 227) D323 T323 = some (D549, Ls323) :=
+theorem ch323 : ∀ G, pDefs F (G + 246) D323 T323 = some (D568, Ls323) :=
   pDefs_step (chkDef_sound chk323) (by intro h; cases h) ch324
-theorem ch322 : ∀ G, pDefs F (G + 228) D322 T322 = some (D549, Ls322) :=
+theorem ch322 : ∀ G, pDefs F (G + 247) D322 T322 = some (D568, Ls322) :=
   pDefs_step (chkDef_sound chk322) (by intro h; cases h) ch323
-theorem ch321 : ∀ G, pDefs F (G + 229) D321 T321 = some (D549, Ls321) :=
+theorem ch321 : ∀ G, pDefs F (G + 248) D321 T321 = some (D568, Ls321) :=
   pDefs_step (chkDef_sound chk321) (by intro h; cases h) ch322
-theorem ch320 : ∀ G, pDefs F (G + 230) D320 T320 = some (D549, Ls320) :=
+theorem ch320 : ∀ G, pDefs F (G + 249) D320 T320 = some (D568, Ls320) :=
   pDefs_step (chkDef_sound chk320) (by intro h; cases h) ch321
-theorem ch319 : ∀ G, pDefs F (G + 231) D319 T319 = some (D549, Ls319) :=
+theorem ch319 : ∀ G, pDefs F (G + 250) D319 T319 = some (D568, Ls319) :=
   pDefs_step (chkDef_sound chk319) (by intro h; cases h) ch320
-theorem ch318 : ∀ G, pDefs F (G + 232) D318 T318 = some (D549, Ls318) :=
+theorem ch318 : ∀ G, pDefs F (G + 251) D318 T318 = some (D568, Ls318) :=
   pDefs_step (chkDef_sound chk318) (by intro h; cases h) ch319
-theorem ch317 : ∀ G, pDefs F (G + 233) D317 T317 = some (D549, Ls317) :=
+theorem ch317 : ∀ G, pDefs F (G + 252) D317 T317 = some (D568, Ls317) :=
   pDefs_step (chkDef_sound chk317) (by intro h; cases h) ch318
-theorem ch316 : ∀ G, pDefs F (G + 234) D316 T316 = some (D549, Ls316) :=
+theorem ch316 : ∀ G, pDefs F (G + 253) D316 T316 = some (D568, Ls316) :=
   pDefs_step (chkDef_sound chk316) (by intro h; cases h) ch317
-theorem ch315 : ∀ G, pDefs F (G + 235) D315 T315 = some (D549, Ls315) :=
+theorem ch315 : ∀ G, pDefs F (G + 254) D315 T315 = some (D568, Ls315) :=
   pDefs_step (chkDef_sound chk315) (by intro h; cases h) ch316
-theorem ch314 : ∀ G, pDefs F (G + 236) D314 T314 = some (D549, Ls314) :=
+theorem ch314 : ∀ G, pDefs F (G + 255) D314 T314 = some (D568, Ls314) :=
   pDefs_step (chkDef_sound chk314) (by intro h; cases h) ch315
-theorem ch313 : ∀ G, pDefs F (G + 237) D313 T313 = some (D549, Ls313) :=
+theorem ch313 : ∀ G, pDefs F (G + 256) D313 T313 = some (D568, Ls313) :=
   pDefs_step (chkDef_sound chk313) (by intro h; cases h) ch314
-theorem ch312 : ∀ G, pDefs F (G + 238) D312 T312 = some (D549, Ls312) :=
+theorem ch312 : ∀ G, pDefs F (G + 257) D312 T312 = some (D568, Ls312) :=
   pDefs_step (chkDef_sound chk312) (by intro h; cases h) ch313
-theorem ch311 : ∀ G, pDefs F (G + 239) D311 T311 = some (D549, Ls311) :=
+theorem ch311 : ∀ G, pDefs F (G + 258) D311 T311 = some (D568, Ls311) :=
   pDefs_step (chkDef_sound chk311) (by intro h; cases h) ch312
-theorem ch310 : ∀ G, pDefs F (G + 240) D310 T310 = some (D549, Ls310) :=
+theorem ch310 : ∀ G, pDefs F (G + 259) D310 T310 = some (D568, Ls310) :=
   pDefs_step (chkDef_sound chk310) (by intro h; cases h) ch311
-theorem ch309 : ∀ G, pDefs F (G + 241) D309 T309 = some (D549, Ls309) :=
+theorem ch309 : ∀ G, pDefs F (G + 260) D309 T309 = some (D568, Ls309) :=
   pDefs_step (chkDef_sound chk309) (by intro h; cases h) ch310
-theorem ch308 : ∀ G, pDefs F (G + 242) D308 T308 = some (D549, Ls308) :=
+theorem ch308 : ∀ G, pDefs F (G + 261) D308 T308 = some (D568, Ls308) :=
   pDefs_step (chkDef_sound chk308) (by intro h; cases h) ch309
-theorem ch307 : ∀ G, pDefs F (G + 243) D307 T307 = some (D549, Ls307) :=
+theorem ch307 : ∀ G, pDefs F (G + 262) D307 T307 = some (D568, Ls307) :=
   pDefs_step (chkDef_sound chk307) (by intro h; cases h) ch308
-theorem ch306 : ∀ G, pDefs F (G + 244) D306 T306 = some (D549, Ls306) :=
+theorem ch306 : ∀ G, pDefs F (G + 263) D306 T306 = some (D568, Ls306) :=
   pDefs_step (chkDef_sound chk306) (by intro h; cases h) ch307
-theorem ch305 : ∀ G, pDefs F (G + 245) D305 T305 = some (D549, Ls305) :=
+theorem ch305 : ∀ G, pDefs F (G + 264) D305 T305 = some (D568, Ls305) :=
   pDefs_step (chkDef_sound chk305) (by intro h; cases h) ch306
-theorem ch304 : ∀ G, pDefs F (G + 246) D304 T304 = some (D549, Ls304) :=
+theorem ch304 : ∀ G, pDefs F (G + 265) D304 T304 = some (D568, Ls304) :=
   pDefs_step (chkDef_sound chk304) (by intro h; cases h) ch305
-theorem ch303 : ∀ G, pDefs F (G + 247) D303 T303 = some (D549, Ls303) :=
+theorem ch303 : ∀ G, pDefs F (G + 266) D303 T303 = some (D568, Ls303) :=
   pDefs_step (chkDef_sound chk303) (by intro h; cases h) ch304
-theorem ch302 : ∀ G, pDefs F (G + 248) D302 T302 = some (D549, Ls302) :=
+theorem ch302 : ∀ G, pDefs F (G + 267) D302 T302 = some (D568, Ls302) :=
   pDefs_step (chkDef_sound chk302) (by intro h; cases h) ch303
-theorem ch301 : ∀ G, pDefs F (G + 249) D301 T301 = some (D549, Ls301) :=
+theorem ch301 : ∀ G, pDefs F (G + 268) D301 T301 = some (D568, Ls301) :=
   pDefs_step (chkDef_sound chk301) (by intro h; cases h) ch302
-theorem ch300 : ∀ G, pDefs F (G + 250) D300 T300 = some (D549, Ls300) :=
+theorem ch300 : ∀ G, pDefs F (G + 269) D300 T300 = some (D568, Ls300) :=
   pDefs_step (chkDef_sound chk300) (by intro h; cases h) ch301
-theorem ch299 : ∀ G, pDefs F (G + 251) D299 T299 = some (D549, Ls299) :=
+theorem ch299 : ∀ G, pDefs F (G + 270) D299 T299 = some (D568, Ls299) :=
   pDefs_step (chkDef_sound chk299) (by intro h; cases h) ch300
-theorem ch298 : ∀ G, pDefs F (G + 252) D298 T298 = some (D549, Ls298) :=
+theorem ch298 : ∀ G, pDefs F (G + 271) D298 T298 = some (D568, Ls298) :=
   pDefs_step (chkDef_sound chk298) (by intro h; cases h) ch299
-theorem ch297 : ∀ G, pDefs F (G + 253) D297 T297 = some (D549, Ls297) :=
+theorem ch297 : ∀ G, pDefs F (G + 272) D297 T297 = some (D568, Ls297) :=
   pDefs_step (chkDef_sound chk297) (by intro h; cases h) ch298
-theorem ch296 : ∀ G, pDefs F (G + 254) D296 T296 = some (D549, Ls296) :=
+theorem ch296 : ∀ G, pDefs F (G + 273) D296 T296 = some (D568, Ls296) :=
   pDefs_step (chkDef_sound chk296) (by intro h; cases h) ch297
-theorem ch295 : ∀ G, pDefs F (G + 255) D295 T295 = some (D549, Ls295) :=
+theorem ch295 : ∀ G, pDefs F (G + 274) D295 T295 = some (D568, Ls295) :=
   pDefs_step (chkDef_sound chk295) (by intro h; cases h) ch296
-theorem ch294 : ∀ G, pDefs F (G + 256) D294 T294 = some (D549, Ls294) :=
+theorem ch294 : ∀ G, pDefs F (G + 275) D294 T294 = some (D568, Ls294) :=
   pDefs_step (chkDef_sound chk294) (by intro h; cases h) ch295
-theorem ch293 : ∀ G, pDefs F (G + 257) D293 T293 = some (D549, Ls293) :=
+theorem ch293 : ∀ G, pDefs F (G + 276) D293 T293 = some (D568, Ls293) :=
   pDefs_step (chkDef_sound chk293) (by intro h; cases h) ch294
-theorem ch292 : ∀ G, pDefs F (G + 258) D292 T292 = some (D549, Ls292) :=
+theorem ch292 : ∀ G, pDefs F (G + 277) D292 T292 = some (D568, Ls292) :=
   pDefs_step (chkDef_sound chk292) (by intro h; cases h) ch293
-theorem ch291 : ∀ G, pDefs F (G + 259) D291 T291 = some (D549, Ls291) :=
+theorem ch291 : ∀ G, pDefs F (G + 278) D291 T291 = some (D568, Ls291) :=
   pDefs_step (chkDef_sound chk291) (by intro h; cases h) ch292
-theorem ch290 : ∀ G, pDefs F (G + 260) D290 T290 = some (D549, Ls290) :=
+theorem ch290 : ∀ G, pDefs F (G + 279) D290 T290 = some (D568, Ls290) :=
   pDefs_step (chkDef_sound chk290) (by intro h; cases h) ch291
-theorem ch289 : ∀ G, pDefs F (G + 261) D289 T289 = some (D549, Ls289) :=
+theorem ch289 : ∀ G, pDefs F (G + 280) D289 T289 = some (D568, Ls289) :=
   pDefs_step (chkDef_sound chk289) (by intro h; cases h) ch290
-theorem ch288 : ∀ G, pDefs F (G + 262) D288 T288 = some (D549, Ls288) :=
+theorem ch288 : ∀ G, pDefs F (G + 281) D288 T288 = some (D568, Ls288) :=
   pDefs_step (chkDef_sound chk288) (by intro h; cases h) ch289
-theorem ch287 : ∀ G, pDefs F (G + 263) D287 T287 = some (D549, Ls287) :=
+theorem ch287 : ∀ G, pDefs F (G + 282) D287 T287 = some (D568, Ls287) :=
   pDefs_step (chkDef_sound chk287) (by intro h; cases h) ch288
-theorem ch286 : ∀ G, pDefs F (G + 264) D286 T286 = some (D549, Ls286) :=
+theorem ch286 : ∀ G, pDefs F (G + 283) D286 T286 = some (D568, Ls286) :=
   pDefs_step (chkDef_sound chk286) (by intro h; cases h) ch287
-theorem ch285 : ∀ G, pDefs F (G + 265) D285 T285 = some (D549, Ls285) :=
+theorem ch285 : ∀ G, pDefs F (G + 284) D285 T285 = some (D568, Ls285) :=
   pDefs_step (chkDef_sound chk285) (by intro h; cases h) ch286
-theorem ch284 : ∀ G, pDefs F (G + 266) D284 T284 = some (D549, Ls284) :=
+theorem ch284 : ∀ G, pDefs F (G + 285) D284 T284 = some (D568, Ls284) :=
   pDefs_step (chkDef_sound chk284) (by intro h; cases h) ch285
-theorem ch283 : ∀ G, pDefs F (G + 267) D283 T283 = some (D549, Ls283) :=
+theorem ch283 : ∀ G, pDefs F (G + 286) D283 T283 = some (D568, Ls283) :=
   pDefs_step (chkDef_sound chk283) (by intro h; cases h) ch284
-theorem ch282 : ∀ G, pDefs F (G + 268) D282 T282 = some (D549, Ls282) :=
+theorem ch282 : ∀ G, pDefs F (G + 287) D282 T282 = some (D568, Ls282) :=
   pDefs_step (chkDef_sound chk282) (by intro h; cases h) ch283
-theorem ch281 : ∀ G, pDefs F (G + 269) D281 T281 = some (D549, Ls281) :=
+theorem ch281 : ∀ G, pDefs F (G + 288) D281 T281 = some (D568, Ls281) :=
   pDefs_step (chkDef_sound chk281) (by intro h; cases h) ch282
-theorem ch280 : ∀ G, pDefs F (G + 270) D280 T280 = some (D549, Ls280) :=
+theorem ch280 : ∀ G, pDefs F (G + 289) D280 T280 = some (D568, Ls280) :=
   pDefs_step (chkDef_sound chk280) (by intro h; cases h) ch281
-theorem ch279 : ∀ G, pDefs F (G + 271) D279 T279 = some (D549, Ls279) :=
+theorem ch279 : ∀ G, pDefs F (G + 290) D279 T279 = some (D568, Ls279) :=
   pDefs_step (chkDef_sound chk279) (by intro h; cases h) ch280
-theorem ch278 : ∀ G, pDefs F (G + 272) D278 T278 = some (D549, Ls278) :=
+theorem ch278 : ∀ G, pDefs F (G + 291) D278 T278 = some (D568, Ls278) :=
   pDefs_step (chkDef_sound chk278) (by intro h; cases h) ch279
-theorem ch277 : ∀ G, pDefs F (G + 273) D277 T277 = some (D549, Ls277) :=
+theorem ch277 : ∀ G, pDefs F (G + 292) D277 T277 = some (D568, Ls277) :=
   pDefs_step (chkDef_sound chk277) (by intro h; cases h) ch278
-theorem ch276 : ∀ G, pDefs F (G + 274) D276 T276 = some (D549, Ls276) :=
+theorem ch276 : ∀ G, pDefs F (G + 293) D276 T276 = some (D568, Ls276) :=
   pDefs_step (chkDef_sound chk276) (by intro h; cases h) ch277
-theorem ch275 : ∀ G, pDefs F (G + 275) D275 T275 = some (D549, Ls275) :=
+theorem ch275 : ∀ G, pDefs F (G + 294) D275 T275 = some (D568, Ls275) :=
   pDefs_step (chkDef_sound chk275) (by intro h; cases h) ch276
-theorem ch274 : ∀ G, pDefs F (G + 276) D274 T274 = some (D549, Ls274) :=
+theorem ch274 : ∀ G, pDefs F (G + 295) D274 T274 = some (D568, Ls274) :=
   pDefs_step (chkDef_sound chk274) (by intro h; cases h) ch275
-theorem ch273 : ∀ G, pDefs F (G + 277) D273 T273 = some (D549, Ls273) :=
+theorem ch273 : ∀ G, pDefs F (G + 296) D273 T273 = some (D568, Ls273) :=
   pDefs_step (chkDef_sound chk273) (by intro h; cases h) ch274
-theorem ch272 : ∀ G, pDefs F (G + 278) D272 T272 = some (D549, Ls272) :=
+theorem ch272 : ∀ G, pDefs F (G + 297) D272 T272 = some (D568, Ls272) :=
   pDefs_step (chkDef_sound chk272) (by intro h; cases h) ch273
-theorem ch271 : ∀ G, pDefs F (G + 279) D271 T271 = some (D549, Ls271) :=
+theorem ch271 : ∀ G, pDefs F (G + 298) D271 T271 = some (D568, Ls271) :=
   pDefs_step (chkDef_sound chk271) (by intro h; cases h) ch272
-theorem ch270 : ∀ G, pDefs F (G + 280) D270 T270 = some (D549, Ls270) :=
+theorem ch270 : ∀ G, pDefs F (G + 299) D270 T270 = some (D568, Ls270) :=
   pDefs_step (chkDef_sound chk270) (by intro h; cases h) ch271
-theorem ch269 : ∀ G, pDefs F (G + 281) D269 T269 = some (D549, Ls269) :=
+theorem ch269 : ∀ G, pDefs F (G + 300) D269 T269 = some (D568, Ls269) :=
   pDefs_step (chkDef_sound chk269) (by intro h; cases h) ch270
-theorem ch268 : ∀ G, pDefs F (G + 282) D268 T268 = some (D549, Ls268) :=
+theorem ch268 : ∀ G, pDefs F (G + 301) D268 T268 = some (D568, Ls268) :=
   pDefs_step (chkDef_sound chk268) (by intro h; cases h) ch269
-theorem ch267 : ∀ G, pDefs F (G + 283) D267 T267 = some (D549, Ls267) :=
+theorem ch267 : ∀ G, pDefs F (G + 302) D267 T267 = some (D568, Ls267) :=
   pDefs_step (chkDef_sound chk267) (by intro h; cases h) ch268
-theorem ch266 : ∀ G, pDefs F (G + 284) D266 T266 = some (D549, Ls266) :=
+theorem ch266 : ∀ G, pDefs F (G + 303) D266 T266 = some (D568, Ls266) :=
   pDefs_step (chkDef_sound chk266) (by intro h; cases h) ch267
-theorem ch265 : ∀ G, pDefs F (G + 285) D265 T265 = some (D549, Ls265) :=
+theorem ch265 : ∀ G, pDefs F (G + 304) D265 T265 = some (D568, Ls265) :=
   pDefs_step (chkDef_sound chk265) (by intro h; cases h) ch266
-theorem ch264 : ∀ G, pDefs F (G + 286) D264 T264 = some (D549, Ls264) :=
+theorem ch264 : ∀ G, pDefs F (G + 305) D264 T264 = some (D568, Ls264) :=
   pDefs_step (chkDef_sound chk264) (by intro h; cases h) ch265
-theorem ch263 : ∀ G, pDefs F (G + 287) D263 T263 = some (D549, Ls263) :=
+theorem ch263 : ∀ G, pDefs F (G + 306) D263 T263 = some (D568, Ls263) :=
   pDefs_step (chkDef_sound chk263) (by intro h; cases h) ch264
-theorem ch262 : ∀ G, pDefs F (G + 288) D262 T262 = some (D549, Ls262) :=
+theorem ch262 : ∀ G, pDefs F (G + 307) D262 T262 = some (D568, Ls262) :=
   pDefs_step (chkDef_sound chk262) (by intro h; cases h) ch263
-theorem ch261 : ∀ G, pDefs F (G + 289) D261 T261 = some (D549, Ls261) :=
+theorem ch261 : ∀ G, pDefs F (G + 308) D261 T261 = some (D568, Ls261) :=
   pDefs_step (chkDef_sound chk261) (by intro h; cases h) ch262
-theorem ch260 : ∀ G, pDefs F (G + 290) D260 T260 = some (D549, Ls260) :=
+theorem ch260 : ∀ G, pDefs F (G + 309) D260 T260 = some (D568, Ls260) :=
   pDefs_step (chkDef_sound chk260) (by intro h; cases h) ch261
-theorem ch259 : ∀ G, pDefs F (G + 291) D259 T259 = some (D549, Ls259) :=
+theorem ch259 : ∀ G, pDefs F (G + 310) D259 T259 = some (D568, Ls259) :=
   pDefs_step (chkDef_sound chk259) (by intro h; cases h) ch260
-theorem ch258 : ∀ G, pDefs F (G + 292) D258 T258 = some (D549, Ls258) :=
+theorem ch258 : ∀ G, pDefs F (G + 311) D258 T258 = some (D568, Ls258) :=
   pDefs_step (chkDef_sound chk258) (by intro h; cases h) ch259
-theorem ch257 : ∀ G, pDefs F (G + 293) D257 T257 = some (D549, Ls257) :=
+theorem ch257 : ∀ G, pDefs F (G + 312) D257 T257 = some (D568, Ls257) :=
   pDefs_step (chkDef_sound chk257) (by intro h; cases h) ch258
-theorem ch256 : ∀ G, pDefs F (G + 294) D256 T256 = some (D549, Ls256) :=
+theorem ch256 : ∀ G, pDefs F (G + 313) D256 T256 = some (D568, Ls256) :=
   pDefs_step (chkDef_sound chk256) (by intro h; cases h) ch257
-theorem ch255 : ∀ G, pDefs F (G + 295) D255 T255 = some (D549, Ls255) :=
+theorem ch255 : ∀ G, pDefs F (G + 314) D255 T255 = some (D568, Ls255) :=
   pDefs_step (chkDef_sound chk255) (by intro h; cases h) ch256
-theorem ch254 : ∀ G, pDefs F (G + 296) D254 T254 = some (D549, Ls254) :=
+theorem ch254 : ∀ G, pDefs F (G + 315) D254 T254 = some (D568, Ls254) :=
   pDefs_step (chkDef_sound chk254) (by intro h; cases h) ch255
-theorem ch253 : ∀ G, pDefs F (G + 297) D253 T253 = some (D549, Ls253) :=
+theorem ch253 : ∀ G, pDefs F (G + 316) D253 T253 = some (D568, Ls253) :=
   pDefs_step (chkDef_sound chk253) (by intro h; cases h) ch254
-theorem ch252 : ∀ G, pDefs F (G + 298) D252 T252 = some (D549, Ls252) :=
+theorem ch252 : ∀ G, pDefs F (G + 317) D252 T252 = some (D568, Ls252) :=
   pDefs_step (chkDef_sound chk252) (by intro h; cases h) ch253
-theorem ch251 : ∀ G, pDefs F (G + 299) D251 T251 = some (D549, Ls251) :=
+theorem ch251 : ∀ G, pDefs F (G + 318) D251 T251 = some (D568, Ls251) :=
   pDefs_step (chkDef_sound chk251) (by intro h; cases h) ch252
-theorem ch250 : ∀ G, pDefs F (G + 300) D250 T250 = some (D549, Ls250) :=
+theorem ch250 : ∀ G, pDefs F (G + 319) D250 T250 = some (D568, Ls250) :=
   pDefs_step (chkDef_sound chk250) (by intro h; cases h) ch251
-theorem ch249 : ∀ G, pDefs F (G + 301) D249 T249 = some (D549, Ls249) :=
+theorem ch249 : ∀ G, pDefs F (G + 320) D249 T249 = some (D568, Ls249) :=
   pDefs_step (chkDef_sound chk249) (by intro h; cases h) ch250
-theorem ch248 : ∀ G, pDefs F (G + 302) D248 T248 = some (D549, Ls248) :=
+theorem ch248 : ∀ G, pDefs F (G + 321) D248 T248 = some (D568, Ls248) :=
   pDefs_step (chkDef_sound chk248) (by intro h; cases h) ch249
-theorem ch247 : ∀ G, pDefs F (G + 303) D247 T247 = some (D549, Ls247) :=
+theorem ch247 : ∀ G, pDefs F (G + 322) D247 T247 = some (D568, Ls247) :=
   pDefs_step (chkDef_sound chk247) (by intro h; cases h) ch248
-theorem ch246 : ∀ G, pDefs F (G + 304) D246 T246 = some (D549, Ls246) :=
+theorem ch246 : ∀ G, pDefs F (G + 323) D246 T246 = some (D568, Ls246) :=
   pDefs_step (chkDef_sound chk246) (by intro h; cases h) ch247
-theorem ch245 : ∀ G, pDefs F (G + 305) D245 T245 = some (D549, Ls245) :=
+theorem ch245 : ∀ G, pDefs F (G + 324) D245 T245 = some (D568, Ls245) :=
   pDefs_step (chkDef_sound chk245) (by intro h; cases h) ch246
-theorem ch244 : ∀ G, pDefs F (G + 306) D244 T244 = some (D549, Ls244) :=
+theorem ch244 : ∀ G, pDefs F (G + 325) D244 T244 = some (D568, Ls244) :=
   pDefs_step (chkDef_sound chk244) (by intro h; cases h) ch245
-theorem ch243 : ∀ G, pDefs F (G + 307) D243 T243 = some (D549, Ls243) :=
+theorem ch243 : ∀ G, pDefs F (G + 326) D243 T243 = some (D568, Ls243) :=
   pDefs_step (chkDef_sound chk243) (by intro h; cases h) ch244
-theorem ch242 : ∀ G, pDefs F (G + 308) D242 T242 = some (D549, Ls242) :=
+theorem ch242 : ∀ G, pDefs F (G + 327) D242 T242 = some (D568, Ls242) :=
   pDefs_step (chkDef_sound chk242) (by intro h; cases h) ch243
-theorem ch241 : ∀ G, pDefs F (G + 309) D241 T241 = some (D549, Ls241) :=
+theorem ch241 : ∀ G, pDefs F (G + 328) D241 T241 = some (D568, Ls241) :=
   pDefs_step (chkDef_sound chk241) (by intro h; cases h) ch242
-theorem ch240 : ∀ G, pDefs F (G + 310) D240 T240 = some (D549, Ls240) :=
+theorem ch240 : ∀ G, pDefs F (G + 329) D240 T240 = some (D568, Ls240) :=
   pDefs_step (chkDef_sound chk240) (by intro h; cases h) ch241
-theorem ch239 : ∀ G, pDefs F (G + 311) D239 T239 = some (D549, Ls239) :=
+theorem ch239 : ∀ G, pDefs F (G + 330) D239 T239 = some (D568, Ls239) :=
   pDefs_step (chkDef_sound chk239) (by intro h; cases h) ch240
-theorem ch238 : ∀ G, pDefs F (G + 312) D238 T238 = some (D549, Ls238) :=
+theorem ch238 : ∀ G, pDefs F (G + 331) D238 T238 = some (D568, Ls238) :=
   pDefs_step (chkDef_sound chk238) (by intro h; cases h) ch239
-theorem ch237 : ∀ G, pDefs F (G + 313) D237 T237 = some (D549, Ls237) :=
+theorem ch237 : ∀ G, pDefs F (G + 332) D237 T237 = some (D568, Ls237) :=
   pDefs_step (chkDef_sound chk237) (by intro h; cases h) ch238
-theorem ch236 : ∀ G, pDefs F (G + 314) D236 T236 = some (D549, Ls236) :=
+theorem ch236 : ∀ G, pDefs F (G + 333) D236 T236 = some (D568, Ls236) :=
   pDefs_step (chkDef_sound chk236) (by intro h; cases h) ch237
-theorem ch235 : ∀ G, pDefs F (G + 315) D235 T235 = some (D549, Ls235) :=
+theorem ch235 : ∀ G, pDefs F (G + 334) D235 T235 = some (D568, Ls235) :=
   pDefs_step (chkDef_sound chk235) (by intro h; cases h) ch236
-theorem ch234 : ∀ G, pDefs F (G + 316) D234 T234 = some (D549, Ls234) :=
+theorem ch234 : ∀ G, pDefs F (G + 335) D234 T234 = some (D568, Ls234) :=
   pDefs_step (chkDef_sound chk234) (by intro h; cases h) ch235
-theorem ch233 : ∀ G, pDefs F (G + 317) D233 T233 = some (D549, Ls233) :=
+theorem ch233 : ∀ G, pDefs F (G + 336) D233 T233 = some (D568, Ls233) :=
   pDefs_step (chkDef_sound chk233) (by intro h; cases h) ch234
-theorem ch232 : ∀ G, pDefs F (G + 318) D232 T232 = some (D549, Ls232) :=
+theorem ch232 : ∀ G, pDefs F (G + 337) D232 T232 = some (D568, Ls232) :=
   pDefs_step (chkDef_sound chk232) (by intro h; cases h) ch233
-theorem ch231 : ∀ G, pDefs F (G + 319) D231 T231 = some (D549, Ls231) :=
+theorem ch231 : ∀ G, pDefs F (G + 338) D231 T231 = some (D568, Ls231) :=
   pDefs_step (chkDef_sound chk231) (by intro h; cases h) ch232
-theorem ch230 : ∀ G, pDefs F (G + 320) D230 T230 = some (D549, Ls230) :=
+theorem ch230 : ∀ G, pDefs F (G + 339) D230 T230 = some (D568, Ls230) :=
   pDefs_step (chkDef_sound chk230) (by intro h; cases h) ch231
-theorem ch229 : ∀ G, pDefs F (G + 321) D229 T229 = some (D549, Ls229) :=
+theorem ch229 : ∀ G, pDefs F (G + 340) D229 T229 = some (D568, Ls229) :=
   pDefs_step (chkDef_sound chk229) (by intro h; cases h) ch230
-theorem ch228 : ∀ G, pDefs F (G + 322) D228 T228 = some (D549, Ls228) :=
+theorem ch228 : ∀ G, pDefs F (G + 341) D228 T228 = some (D568, Ls228) :=
   pDefs_step (chkDef_sound chk228) (by intro h; cases h) ch229
-theorem ch227 : ∀ G, pDefs F (G + 323) D227 T227 = some (D549, Ls227) :=
+theorem ch227 : ∀ G, pDefs F (G + 342) D227 T227 = some (D568, Ls227) :=
   pDefs_step (chkDef_sound chk227) (by intro h; cases h) ch228
-theorem ch226 : ∀ G, pDefs F (G + 324) D226 T226 = some (D549, Ls226) :=
+theorem ch226 : ∀ G, pDefs F (G + 343) D226 T226 = some (D568, Ls226) :=
   pDefs_step (chkDef_sound chk226) (by intro h; cases h) ch227
-theorem ch225 : ∀ G, pDefs F (G + 325) D225 T225 = some (D549, Ls225) :=
+theorem ch225 : ∀ G, pDefs F (G + 344) D225 T225 = some (D568, Ls225) :=
   pDefs_step (chkDef_sound chk225) (by intro h; cases h) ch226
-theorem ch224 : ∀ G, pDefs F (G + 326) D224 T224 = some (D549, Ls224) :=
+theorem ch224 : ∀ G, pDefs F (G + 345) D224 T224 = some (D568, Ls224) :=
   pDefs_step (chkDef_sound chk224) (by intro h; cases h) ch225
-theorem ch223 : ∀ G, pDefs F (G + 327) D223 T223 = some (D549, Ls223) :=
+theorem ch223 : ∀ G, pDefs F (G + 346) D223 T223 = some (D568, Ls223) :=
   pDefs_step (chkDef_sound chk223) (by intro h; cases h) ch224
-theorem ch222 : ∀ G, pDefs F (G + 328) D222 T222 = some (D549, Ls222) :=
+theorem ch222 : ∀ G, pDefs F (G + 347) D222 T222 = some (D568, Ls222) :=
   pDefs_step (chkDef_sound chk222) (by intro h; cases h) ch223
-theorem ch221 : ∀ G, pDefs F (G + 329) D221 T221 = some (D549, Ls221) :=
+theorem ch221 : ∀ G, pDefs F (G + 348) D221 T221 = some (D568, Ls221) :=
   pDefs_step (chkDef_sound chk221) (by intro h; cases h) ch222
-theorem ch220 : ∀ G, pDefs F (G + 330) D220 T220 = some (D549, Ls220) :=
+theorem ch220 : ∀ G, pDefs F (G + 349) D220 T220 = some (D568, Ls220) :=
   pDefs_step (chkDef_sound chk220) (by intro h; cases h) ch221
-theorem ch219 : ∀ G, pDefs F (G + 331) D219 T219 = some (D549, Ls219) :=
+theorem ch219 : ∀ G, pDefs F (G + 350) D219 T219 = some (D568, Ls219) :=
   pDefs_step (chkDef_sound chk219) (by intro h; cases h) ch220
-theorem ch218 : ∀ G, pDefs F (G + 332) D218 T218 = some (D549, Ls218) :=
+theorem ch218 : ∀ G, pDefs F (G + 351) D218 T218 = some (D568, Ls218) :=
   pDefs_step (chkDef_sound chk218) (by intro h; cases h) ch219
-theorem ch217 : ∀ G, pDefs F (G + 333) D217 T217 = some (D549, Ls217) :=
+theorem ch217 : ∀ G, pDefs F (G + 352) D217 T217 = some (D568, Ls217) :=
   pDefs_step (chkDef_sound chk217) (by intro h; cases h) ch218
-theorem ch216 : ∀ G, pDefs F (G + 334) D216 T216 = some (D549, Ls216) :=
+theorem ch216 : ∀ G, pDefs F (G + 353) D216 T216 = some (D568, Ls216) :=
   pDefs_step (chkDef_sound chk216) (by intro h; cases h) ch217
-theorem ch215 : ∀ G, pDefs F (G + 335) D215 T215 = some (D549, Ls215) :=
+theorem ch215 : ∀ G, pDefs F (G + 354) D215 T215 = some (D568, Ls215) :=
   pDefs_step (chkDef_sound chk215) (by intro h; cases h) ch216
-theorem ch214 : ∀ G, pDefs F (G + 336) D214 T214 = some (D549, Ls214) :=
+theorem ch214 : ∀ G, pDefs F (G + 355) D214 T214 = some (D568, Ls214) :=
   pDefs_step (chkDef_sound chk214) (by intro h; cases h) ch215
-theorem ch213 : ∀ G, pDefs F (G + 337) D213 T213 = some (D549, Ls213) :=
+theorem ch213 : ∀ G, pDefs F (G + 356) D213 T213 = some (D568, Ls213) :=
   pDefs_step (chkDef_sound chk213) (by intro h; cases h) ch214
-theorem ch212 : ∀ G, pDefs F (G + 338) D212 T212 = some (D549, Ls212) :=
+theorem ch212 : ∀ G, pDefs F (G + 357) D212 T212 = some (D568, Ls212) :=
   pDefs_step (chkDef_sound chk212) (by intro h; cases h) ch213
-theorem ch211 : ∀ G, pDefs F (G + 339) D211 T211 = some (D549, Ls211) :=
+theorem ch211 : ∀ G, pDefs F (G + 358) D211 T211 = some (D568, Ls211) :=
   pDefs_step (chkDef_sound chk211) (by intro h; cases h) ch212
-theorem ch210 : ∀ G, pDefs F (G + 340) D210 T210 = some (D549, Ls210) :=
+theorem ch210 : ∀ G, pDefs F (G + 359) D210 T210 = some (D568, Ls210) :=
   pDefs_step (chkDef_sound chk210) (by intro h; cases h) ch211
-theorem ch209 : ∀ G, pDefs F (G + 341) D209 T209 = some (D549, Ls209) :=
+theorem ch209 : ∀ G, pDefs F (G + 360) D209 T209 = some (D568, Ls209) :=
   pDefs_step (chkDef_sound chk209) (by intro h; cases h) ch210
-theorem ch208 : ∀ G, pDefs F (G + 342) D208 T208 = some (D549, Ls208) :=
+theorem ch208 : ∀ G, pDefs F (G + 361) D208 T208 = some (D568, Ls208) :=
   pDefs_step (chkDef_sound chk208) (by intro h; cases h) ch209
-theorem ch207 : ∀ G, pDefs F (G + 343) D207 T207 = some (D549, Ls207) :=
+theorem ch207 : ∀ G, pDefs F (G + 362) D207 T207 = some (D568, Ls207) :=
   pDefs_step (chkDef_sound chk207) (by intro h; cases h) ch208
-theorem ch206 : ∀ G, pDefs F (G + 344) D206 T206 = some (D549, Ls206) :=
+theorem ch206 : ∀ G, pDefs F (G + 363) D206 T206 = some (D568, Ls206) :=
   pDefs_step (chkDef_sound chk206) (by intro h; cases h) ch207
-theorem ch205 : ∀ G, pDefs F (G + 345) D205 T205 = some (D549, Ls205) :=
+theorem ch205 : ∀ G, pDefs F (G + 364) D205 T205 = some (D568, Ls205) :=
   pDefs_step (chkDef_sound chk205) (by intro h; cases h) ch206
-theorem ch204 : ∀ G, pDefs F (G + 346) D204 T204 = some (D549, Ls204) :=
+theorem ch204 : ∀ G, pDefs F (G + 365) D204 T204 = some (D568, Ls204) :=
   pDefs_step (chkDef_sound chk204) (by intro h; cases h) ch205
-theorem ch203 : ∀ G, pDefs F (G + 347) D203 T203 = some (D549, Ls203) :=
+theorem ch203 : ∀ G, pDefs F (G + 366) D203 T203 = some (D568, Ls203) :=
   pDefs_step (chkDef_sound chk203) (by intro h; cases h) ch204
-theorem ch202 : ∀ G, pDefs F (G + 348) D202 T202 = some (D549, Ls202) :=
+theorem ch202 : ∀ G, pDefs F (G + 367) D202 T202 = some (D568, Ls202) :=
   pDefs_step (chkDef_sound chk202) (by intro h; cases h) ch203
-theorem ch201 : ∀ G, pDefs F (G + 349) D201 T201 = some (D549, Ls201) :=
+theorem ch201 : ∀ G, pDefs F (G + 368) D201 T201 = some (D568, Ls201) :=
   pDefs_step (chkDef_sound chk201) (by intro h; cases h) ch202
-theorem ch200 : ∀ G, pDefs F (G + 350) D200 T200 = some (D549, Ls200) :=
+theorem ch200 : ∀ G, pDefs F (G + 369) D200 T200 = some (D568, Ls200) :=
   pDefs_step (chkDef_sound chk200) (by intro h; cases h) ch201
-theorem ch199 : ∀ G, pDefs F (G + 351) D199 T199 = some (D549, Ls199) :=
+theorem ch199 : ∀ G, pDefs F (G + 370) D199 T199 = some (D568, Ls199) :=
   pDefs_step (chkDef_sound chk199) (by intro h; cases h) ch200
-theorem ch198 : ∀ G, pDefs F (G + 352) D198 T198 = some (D549, Ls198) :=
+theorem ch198 : ∀ G, pDefs F (G + 371) D198 T198 = some (D568, Ls198) :=
   pDefs_step (chkDef_sound chk198) (by intro h; cases h) ch199
-theorem ch197 : ∀ G, pDefs F (G + 353) D197 T197 = some (D549, Ls197) :=
+theorem ch197 : ∀ G, pDefs F (G + 372) D197 T197 = some (D568, Ls197) :=
   pDefs_step (chkDef_sound chk197) (by intro h; cases h) ch198
-theorem ch196 : ∀ G, pDefs F (G + 354) D196 T196 = some (D549, Ls196) :=
+theorem ch196 : ∀ G, pDefs F (G + 373) D196 T196 = some (D568, Ls196) :=
   pDefs_step (chkDef_sound chk196) (by intro h; cases h) ch197
-theorem ch195 : ∀ G, pDefs F (G + 355) D195 T195 = some (D549, Ls195) :=
+theorem ch195 : ∀ G, pDefs F (G + 374) D195 T195 = some (D568, Ls195) :=
   pDefs_step (chkDef_sound chk195) (by intro h; cases h) ch196
-theorem ch194 : ∀ G, pDefs F (G + 356) D194 T194 = some (D549, Ls194) :=
+theorem ch194 : ∀ G, pDefs F (G + 375) D194 T194 = some (D568, Ls194) :=
   pDefs_step (chkDef_sound chk194) (by intro h; cases h) ch195
-theorem ch193 : ∀ G, pDefs F (G + 357) D193 T193 = some (D549, Ls193) :=
+theorem ch193 : ∀ G, pDefs F (G + 376) D193 T193 = some (D568, Ls193) :=
   pDefs_step (chkDef_sound chk193) (by intro h; cases h) ch194
-theorem ch192 : ∀ G, pDefs F (G + 358) D192 T192 = some (D549, Ls192) :=
+theorem ch192 : ∀ G, pDefs F (G + 377) D192 T192 = some (D568, Ls192) :=
   pDefs_step (chkDef_sound chk192) (by intro h; cases h) ch193
-theorem ch191 : ∀ G, pDefs F (G + 359) D191 T191 = some (D549, Ls191) :=
+theorem ch191 : ∀ G, pDefs F (G + 378) D191 T191 = some (D568, Ls191) :=
   pDefs_step (chkDef_sound chk191) (by intro h; cases h) ch192
-theorem ch190 : ∀ G, pDefs F (G + 360) D190 T190 = some (D549, Ls190) :=
+theorem ch190 : ∀ G, pDefs F (G + 379) D190 T190 = some (D568, Ls190) :=
   pDefs_step (chkDef_sound chk190) (by intro h; cases h) ch191
-theorem ch189 : ∀ G, pDefs F (G + 361) D189 T189 = some (D549, Ls189) :=
+theorem ch189 : ∀ G, pDefs F (G + 380) D189 T189 = some (D568, Ls189) :=
   pDefs_step (chkDef_sound chk189) (by intro h; cases h) ch190
-theorem ch188 : ∀ G, pDefs F (G + 362) D188 T188 = some (D549, Ls188) :=
+theorem ch188 : ∀ G, pDefs F (G + 381) D188 T188 = some (D568, Ls188) :=
   pDefs_step (chkDef_sound chk188) (by intro h; cases h) ch189
-theorem ch187 : ∀ G, pDefs F (G + 363) D187 T187 = some (D549, Ls187) :=
+theorem ch187 : ∀ G, pDefs F (G + 382) D187 T187 = some (D568, Ls187) :=
   pDefs_step (chkDef_sound chk187) (by intro h; cases h) ch188
-theorem ch186 : ∀ G, pDefs F (G + 364) D186 T186 = some (D549, Ls186) :=
+theorem ch186 : ∀ G, pDefs F (G + 383) D186 T186 = some (D568, Ls186) :=
   pDefs_step (chkDef_sound chk186) (by intro h; cases h) ch187
-theorem ch185 : ∀ G, pDefs F (G + 365) D185 T185 = some (D549, Ls185) :=
+theorem ch185 : ∀ G, pDefs F (G + 384) D185 T185 = some (D568, Ls185) :=
   pDefs_step (chkDef_sound chk185) (by intro h; cases h) ch186
-theorem ch184 : ∀ G, pDefs F (G + 366) D184 T184 = some (D549, Ls184) :=
+theorem ch184 : ∀ G, pDefs F (G + 385) D184 T184 = some (D568, Ls184) :=
   pDefs_step (chkDef_sound chk184) (by intro h; cases h) ch185
-theorem ch183 : ∀ G, pDefs F (G + 367) D183 T183 = some (D549, Ls183) :=
+theorem ch183 : ∀ G, pDefs F (G + 386) D183 T183 = some (D568, Ls183) :=
   pDefs_step (chkDef_sound chk183) (by intro h; cases h) ch184
-theorem ch182 : ∀ G, pDefs F (G + 368) D182 T182 = some (D549, Ls182) :=
+theorem ch182 : ∀ G, pDefs F (G + 387) D182 T182 = some (D568, Ls182) :=
   pDefs_step (chkDef_sound chk182) (by intro h; cases h) ch183
-theorem ch181 : ∀ G, pDefs F (G + 369) D181 T181 = some (D549, Ls181) :=
+theorem ch181 : ∀ G, pDefs F (G + 388) D181 T181 = some (D568, Ls181) :=
   pDefs_step (chkDef_sound chk181) (by intro h; cases h) ch182
-theorem ch180 : ∀ G, pDefs F (G + 370) D180 T180 = some (D549, Ls180) :=
+theorem ch180 : ∀ G, pDefs F (G + 389) D180 T180 = some (D568, Ls180) :=
   pDefs_step (chkDef_sound chk180) (by intro h; cases h) ch181
-theorem ch179 : ∀ G, pDefs F (G + 371) D179 T179 = some (D549, Ls179) :=
+theorem ch179 : ∀ G, pDefs F (G + 390) D179 T179 = some (D568, Ls179) :=
   pDefs_step (chkDef_sound chk179) (by intro h; cases h) ch180
-theorem ch178 : ∀ G, pDefs F (G + 372) D178 T178 = some (D549, Ls178) :=
+theorem ch178 : ∀ G, pDefs F (G + 391) D178 T178 = some (D568, Ls178) :=
   pDefs_step (chkDef_sound chk178) (by intro h; cases h) ch179
-theorem ch177 : ∀ G, pDefs F (G + 373) D177 T177 = some (D549, Ls177) :=
+theorem ch177 : ∀ G, pDefs F (G + 392) D177 T177 = some (D568, Ls177) :=
   pDefs_step (chkDef_sound chk177) (by intro h; cases h) ch178
-theorem ch176 : ∀ G, pDefs F (G + 374) D176 T176 = some (D549, Ls176) :=
+theorem ch176 : ∀ G, pDefs F (G + 393) D176 T176 = some (D568, Ls176) :=
   pDefs_step (chkDef_sound chk176) (by intro h; cases h) ch177
-theorem ch175 : ∀ G, pDefs F (G + 375) D175 T175 = some (D549, Ls175) :=
+theorem ch175 : ∀ G, pDefs F (G + 394) D175 T175 = some (D568, Ls175) :=
   pDefs_step (chkDef_sound chk175) (by intro h; cases h) ch176
-theorem ch174 : ∀ G, pDefs F (G + 376) D174 T174 = some (D549, Ls174) :=
+theorem ch174 : ∀ G, pDefs F (G + 395) D174 T174 = some (D568, Ls174) :=
   pDefs_step (chkDef_sound chk174) (by intro h; cases h) ch175
-theorem ch173 : ∀ G, pDefs F (G + 377) D173 T173 = some (D549, Ls173) :=
+theorem ch173 : ∀ G, pDefs F (G + 396) D173 T173 = some (D568, Ls173) :=
   pDefs_step (chkDef_sound chk173) (by intro h; cases h) ch174
-theorem ch172 : ∀ G, pDefs F (G + 378) D172 T172 = some (D549, Ls172) :=
+theorem ch172 : ∀ G, pDefs F (G + 397) D172 T172 = some (D568, Ls172) :=
   pDefs_step (chkDef_sound chk172) (by intro h; cases h) ch173
-theorem ch171 : ∀ G, pDefs F (G + 379) D171 T171 = some (D549, Ls171) :=
+theorem ch171 : ∀ G, pDefs F (G + 398) D171 T171 = some (D568, Ls171) :=
   pDefs_step (chkDef_sound chk171) (by intro h; cases h) ch172
-theorem ch170 : ∀ G, pDefs F (G + 380) D170 T170 = some (D549, Ls170) :=
+theorem ch170 : ∀ G, pDefs F (G + 399) D170 T170 = some (D568, Ls170) :=
   pDefs_step (chkDef_sound chk170) (by intro h; cases h) ch171
-theorem ch169 : ∀ G, pDefs F (G + 381) D169 T169 = some (D549, Ls169) :=
+theorem ch169 : ∀ G, pDefs F (G + 400) D169 T169 = some (D568, Ls169) :=
   pDefs_step (chkDef_sound chk169) (by intro h; cases h) ch170
-theorem ch168 : ∀ G, pDefs F (G + 382) D168 T168 = some (D549, Ls168) :=
+theorem ch168 : ∀ G, pDefs F (G + 401) D168 T168 = some (D568, Ls168) :=
   pDefs_step (chkDef_sound chk168) (by intro h; cases h) ch169
-theorem ch167 : ∀ G, pDefs F (G + 383) D167 T167 = some (D549, Ls167) :=
+theorem ch167 : ∀ G, pDefs F (G + 402) D167 T167 = some (D568, Ls167) :=
   pDefs_step (chkDef_sound chk167) (by intro h; cases h) ch168
-theorem ch166 : ∀ G, pDefs F (G + 384) D166 T166 = some (D549, Ls166) :=
+theorem ch166 : ∀ G, pDefs F (G + 403) D166 T166 = some (D568, Ls166) :=
   pDefs_step (chkDef_sound chk166) (by intro h; cases h) ch167
-theorem ch165 : ∀ G, pDefs F (G + 385) D165 T165 = some (D549, Ls165) :=
+theorem ch165 : ∀ G, pDefs F (G + 404) D165 T165 = some (D568, Ls165) :=
   pDefs_step (chkDef_sound chk165) (by intro h; cases h) ch166
-theorem ch164 : ∀ G, pDefs F (G + 386) D164 T164 = some (D549, Ls164) :=
+theorem ch164 : ∀ G, pDefs F (G + 405) D164 T164 = some (D568, Ls164) :=
   pDefs_step (chkDef_sound chk164) (by intro h; cases h) ch165
-theorem ch163 : ∀ G, pDefs F (G + 387) D163 T163 = some (D549, Ls163) :=
+theorem ch163 : ∀ G, pDefs F (G + 406) D163 T163 = some (D568, Ls163) :=
   pDefs_step (chkDef_sound chk163) (by intro h; cases h) ch164
-theorem ch162 : ∀ G, pDefs F (G + 388) D162 T162 = some (D549, Ls162) :=
+theorem ch162 : ∀ G, pDefs F (G + 407) D162 T162 = some (D568, Ls162) :=
   pDefs_step (chkDef_sound chk162) (by intro h; cases h) ch163
-theorem ch161 : ∀ G, pDefs F (G + 389) D161 T161 = some (D549, Ls161) :=
+theorem ch161 : ∀ G, pDefs F (G + 408) D161 T161 = some (D568, Ls161) :=
   pDefs_step (chkDef_sound chk161) (by intro h; cases h) ch162
-theorem ch160 : ∀ G, pDefs F (G + 390) D160 T160 = some (D549, Ls160) :=
+theorem ch160 : ∀ G, pDefs F (G + 409) D160 T160 = some (D568, Ls160) :=
   pDefs_step (chkDef_sound chk160) (by intro h; cases h) ch161
-theorem ch159 : ∀ G, pDefs F (G + 391) D159 T159 = some (D549, Ls159) :=
+theorem ch159 : ∀ G, pDefs F (G + 410) D159 T159 = some (D568, Ls159) :=
   pDefs_step (chkDef_sound chk159) (by intro h; cases h) ch160
-theorem ch158 : ∀ G, pDefs F (G + 392) D158 T158 = some (D549, Ls158) :=
+theorem ch158 : ∀ G, pDefs F (G + 411) D158 T158 = some (D568, Ls158) :=
   pDefs_step (chkDef_sound chk158) (by intro h; cases h) ch159
-theorem ch157 : ∀ G, pDefs F (G + 393) D157 T157 = some (D549, Ls157) :=
+theorem ch157 : ∀ G, pDefs F (G + 412) D157 T157 = some (D568, Ls157) :=
   pDefs_step (chkDef_sound chk157) (by intro h; cases h) ch158
-theorem ch156 : ∀ G, pDefs F (G + 394) D156 T156 = some (D549, Ls156) :=
+theorem ch156 : ∀ G, pDefs F (G + 413) D156 T156 = some (D568, Ls156) :=
   pDefs_step (chkDef_sound chk156) (by intro h; cases h) ch157
-theorem ch155 : ∀ G, pDefs F (G + 395) D155 T155 = some (D549, Ls155) :=
+theorem ch155 : ∀ G, pDefs F (G + 414) D155 T155 = some (D568, Ls155) :=
   pDefs_step (chkDef_sound chk155) (by intro h; cases h) ch156
-theorem ch154 : ∀ G, pDefs F (G + 396) D154 T154 = some (D549, Ls154) :=
+theorem ch154 : ∀ G, pDefs F (G + 415) D154 T154 = some (D568, Ls154) :=
   pDefs_step (chkDef_sound chk154) (by intro h; cases h) ch155
-theorem ch153 : ∀ G, pDefs F (G + 397) D153 T153 = some (D549, Ls153) :=
+theorem ch153 : ∀ G, pDefs F (G + 416) D153 T153 = some (D568, Ls153) :=
   pDefs_step (chkDef_sound chk153) (by intro h; cases h) ch154
-theorem ch152 : ∀ G, pDefs F (G + 398) D152 T152 = some (D549, Ls152) :=
+theorem ch152 : ∀ G, pDefs F (G + 417) D152 T152 = some (D568, Ls152) :=
   pDefs_step (chkDef_sound chk152) (by intro h; cases h) ch153
-theorem ch151 : ∀ G, pDefs F (G + 399) D151 T151 = some (D549, Ls151) :=
+theorem ch151 : ∀ G, pDefs F (G + 418) D151 T151 = some (D568, Ls151) :=
   pDefs_step (chkDef_sound chk151) (by intro h; cases h) ch152
-theorem ch150 : ∀ G, pDefs F (G + 400) D150 T150 = some (D549, Ls150) :=
+theorem ch150 : ∀ G, pDefs F (G + 419) D150 T150 = some (D568, Ls150) :=
   pDefs_step (chkDef_sound chk150) (by intro h; cases h) ch151
-theorem ch149 : ∀ G, pDefs F (G + 401) D149 T149 = some (D549, Ls149) :=
+theorem ch149 : ∀ G, pDefs F (G + 420) D149 T149 = some (D568, Ls149) :=
   pDefs_step (chkDef_sound chk149) (by intro h; cases h) ch150
-theorem ch148 : ∀ G, pDefs F (G + 402) D148 T148 = some (D549, Ls148) :=
+theorem ch148 : ∀ G, pDefs F (G + 421) D148 T148 = some (D568, Ls148) :=
   pDefs_step (chkDef_sound chk148) (by intro h; cases h) ch149
-theorem ch147 : ∀ G, pDefs F (G + 403) D147 T147 = some (D549, Ls147) :=
+theorem ch147 : ∀ G, pDefs F (G + 422) D147 T147 = some (D568, Ls147) :=
   pDefs_step (chkDef_sound chk147) (by intro h; cases h) ch148
-theorem ch146 : ∀ G, pDefs F (G + 404) D146 T146 = some (D549, Ls146) :=
+theorem ch146 : ∀ G, pDefs F (G + 423) D146 T146 = some (D568, Ls146) :=
   pDefs_step (chkDef_sound chk146) (by intro h; cases h) ch147
-theorem ch145 : ∀ G, pDefs F (G + 405) D145 T145 = some (D549, Ls145) :=
+theorem ch145 : ∀ G, pDefs F (G + 424) D145 T145 = some (D568, Ls145) :=
   pDefs_step (chkDef_sound chk145) (by intro h; cases h) ch146
-theorem ch144 : ∀ G, pDefs F (G + 406) D144 T144 = some (D549, Ls144) :=
+theorem ch144 : ∀ G, pDefs F (G + 425) D144 T144 = some (D568, Ls144) :=
   pDefs_step (chkDef_sound chk144) (by intro h; cases h) ch145
-theorem ch143 : ∀ G, pDefs F (G + 407) D143 T143 = some (D549, Ls143) :=
+theorem ch143 : ∀ G, pDefs F (G + 426) D143 T143 = some (D568, Ls143) :=
   pDefs_step (chkDef_sound chk143) (by intro h; cases h) ch144
-theorem ch142 : ∀ G, pDefs F (G + 408) D142 T142 = some (D549, Ls142) :=
+theorem ch142 : ∀ G, pDefs F (G + 427) D142 T142 = some (D568, Ls142) :=
   pDefs_step (chkDef_sound chk142) (by intro h; cases h) ch143
-theorem ch141 : ∀ G, pDefs F (G + 409) D141 T141 = some (D549, Ls141) :=
+theorem ch141 : ∀ G, pDefs F (G + 428) D141 T141 = some (D568, Ls141) :=
   pDefs_step (chkDef_sound chk141) (by intro h; cases h) ch142
-theorem ch140 : ∀ G, pDefs F (G + 410) D140 T140 = some (D549, Ls140) :=
+theorem ch140 : ∀ G, pDefs F (G + 429) D140 T140 = some (D568, Ls140) :=
   pDefs_step (chkDef_sound chk140) (by intro h; cases h) ch141
-theorem ch139 : ∀ G, pDefs F (G + 411) D139 T139 = some (D549, Ls139) :=
+theorem ch139 : ∀ G, pDefs F (G + 430) D139 T139 = some (D568, Ls139) :=
   pDefs_step (chkDef_sound chk139) (by intro h; cases h) ch140
-theorem ch138 : ∀ G, pDefs F (G + 412) D138 T138 = some (D549, Ls138) :=
+theorem ch138 : ∀ G, pDefs F (G + 431) D138 T138 = some (D568, Ls138) :=
   pDefs_step (chkDef_sound chk138) (by intro h; cases h) ch139
-theorem ch137 : ∀ G, pDefs F (G + 413) D137 T137 = some (D549, Ls137) :=
+theorem ch137 : ∀ G, pDefs F (G + 432) D137 T137 = some (D568, Ls137) :=
   pDefs_step (chkDef_sound chk137) (by intro h; cases h) ch138
-theorem ch136 : ∀ G, pDefs F (G + 414) D136 T136 = some (D549, Ls136) :=
+theorem ch136 : ∀ G, pDefs F (G + 433) D136 T136 = some (D568, Ls136) :=
   pDefs_step (chkDef_sound chk136) (by intro h; cases h) ch137
-theorem ch135 : ∀ G, pDefs F (G + 415) D135 T135 = some (D549, Ls135) :=
+theorem ch135 : ∀ G, pDefs F (G + 434) D135 T135 = some (D568, Ls135) :=
   pDefs_step (chkDef_sound chk135) (by intro h; cases h) ch136
-theorem ch134 : ∀ G, pDefs F (G + 416) D134 T134 = some (D549, Ls134) :=
+theorem ch134 : ∀ G, pDefs F (G + 435) D134 T134 = some (D568, Ls134) :=
   pDefs_step (chkDef_sound chk134) (by intro h; cases h) ch135
-theorem ch133 : ∀ G, pDefs F (G + 417) D133 T133 = some (D549, Ls133) :=
+theorem ch133 : ∀ G, pDefs F (G + 436) D133 T133 = some (D568, Ls133) :=
   pDefs_step (chkDef_sound chk133) (by intro h; cases h) ch134
-theorem ch132 : ∀ G, pDefs F (G + 418) D132 T132 = some (D549, Ls132) :=
+theorem ch132 : ∀ G, pDefs F (G + 437) D132 T132 = some (D568, Ls132) :=
   pDefs_step (chkDef_sound chk132) (by intro h; cases h) ch133
-theorem ch131 : ∀ G, pDefs F (G + 419) D131 T131 = some (D549, Ls131) :=
+theorem ch131 : ∀ G, pDefs F (G + 438) D131 T131 = some (D568, Ls131) :=
   pDefs_step (chkDef_sound chk131) (by intro h; cases h) ch132
-theorem ch130 : ∀ G, pDefs F (G + 420) D130 T130 = some (D549, Ls130) :=
+theorem ch130 : ∀ G, pDefs F (G + 439) D130 T130 = some (D568, Ls130) :=
   pDefs_step (chkDef_sound chk130) (by intro h; cases h) ch131
-theorem ch129 : ∀ G, pDefs F (G + 421) D129 T129 = some (D549, Ls129) :=
+theorem ch129 : ∀ G, pDefs F (G + 440) D129 T129 = some (D568, Ls129) :=
   pDefs_step (chkDef_sound chk129) (by intro h; cases h) ch130
-theorem ch128 : ∀ G, pDefs F (G + 422) D128 T128 = some (D549, Ls128) :=
+theorem ch128 : ∀ G, pDefs F (G + 441) D128 T128 = some (D568, Ls128) :=
   pDefs_step (chkDef_sound chk128) (by intro h; cases h) ch129
-theorem ch127 : ∀ G, pDefs F (G + 423) D127 T127 = some (D549, Ls127) :=
+theorem ch127 : ∀ G, pDefs F (G + 442) D127 T127 = some (D568, Ls127) :=
   pDefs_step (chkDef_sound chk127) (by intro h; cases h) ch128
-theorem ch126 : ∀ G, pDefs F (G + 424) D126 T126 = some (D549, Ls126) :=
+theorem ch126 : ∀ G, pDefs F (G + 443) D126 T126 = some (D568, Ls126) :=
   pDefs_step (chkDef_sound chk126) (by intro h; cases h) ch127
-theorem ch125 : ∀ G, pDefs F (G + 425) D125 T125 = some (D549, Ls125) :=
+theorem ch125 : ∀ G, pDefs F (G + 444) D125 T125 = some (D568, Ls125) :=
   pDefs_step (chkDef_sound chk125) (by intro h; cases h) ch126
-theorem ch124 : ∀ G, pDefs F (G + 426) D124 T124 = some (D549, Ls124) :=
+theorem ch124 : ∀ G, pDefs F (G + 445) D124 T124 = some (D568, Ls124) :=
   pDefs_step (chkDef_sound chk124) (by intro h; cases h) ch125
-theorem ch123 : ∀ G, pDefs F (G + 427) D123 T123 = some (D549, Ls123) :=
+theorem ch123 : ∀ G, pDefs F (G + 446) D123 T123 = some (D568, Ls123) :=
   pDefs_step (chkDef_sound chk123) (by intro h; cases h) ch124
-theorem ch122 : ∀ G, pDefs F (G + 428) D122 T122 = some (D549, Ls122) :=
+theorem ch122 : ∀ G, pDefs F (G + 447) D122 T122 = some (D568, Ls122) :=
   pDefs_step (chkDef_sound chk122) (by intro h; cases h) ch123
-theorem ch121 : ∀ G, pDefs F (G + 429) D121 T121 = some (D549, Ls121) :=
+theorem ch121 : ∀ G, pDefs F (G + 448) D121 T121 = some (D568, Ls121) :=
   pDefs_step (chkDef_sound chk121) (by intro h; cases h) ch122
-theorem ch120 : ∀ G, pDefs F (G + 430) D120 T120 = some (D549, Ls120) :=
+theorem ch120 : ∀ G, pDefs F (G + 449) D120 T120 = some (D568, Ls120) :=
   pDefs_step (chkDef_sound chk120) (by intro h; cases h) ch121
-theorem ch119 : ∀ G, pDefs F (G + 431) D119 T119 = some (D549, Ls119) :=
+theorem ch119 : ∀ G, pDefs F (G + 450) D119 T119 = some (D568, Ls119) :=
   pDefs_step (chkDef_sound chk119) (by intro h; cases h) ch120
-theorem ch118 : ∀ G, pDefs F (G + 432) D118 T118 = some (D549, Ls118) :=
+theorem ch118 : ∀ G, pDefs F (G + 451) D118 T118 = some (D568, Ls118) :=
   pDefs_step (chkDef_sound chk118) (by intro h; cases h) ch119
-theorem ch117 : ∀ G, pDefs F (G + 433) D117 T117 = some (D549, Ls117) :=
+theorem ch117 : ∀ G, pDefs F (G + 452) D117 T117 = some (D568, Ls117) :=
   pDefs_step (chkDef_sound chk117) (by intro h; cases h) ch118
-theorem ch116 : ∀ G, pDefs F (G + 434) D116 T116 = some (D549, Ls116) :=
+theorem ch116 : ∀ G, pDefs F (G + 453) D116 T116 = some (D568, Ls116) :=
   pDefs_step (chkDef_sound chk116) (by intro h; cases h) ch117
-theorem ch115 : ∀ G, pDefs F (G + 435) D115 T115 = some (D549, Ls115) :=
+theorem ch115 : ∀ G, pDefs F (G + 454) D115 T115 = some (D568, Ls115) :=
   pDefs_step (chkDef_sound chk115) (by intro h; cases h) ch116
-theorem ch114 : ∀ G, pDefs F (G + 436) D114 T114 = some (D549, Ls114) :=
+theorem ch114 : ∀ G, pDefs F (G + 455) D114 T114 = some (D568, Ls114) :=
   pDefs_step (chkDef_sound chk114) (by intro h; cases h) ch115
-theorem ch113 : ∀ G, pDefs F (G + 437) D113 T113 = some (D549, Ls113) :=
+theorem ch113 : ∀ G, pDefs F (G + 456) D113 T113 = some (D568, Ls113) :=
   pDefs_step (chkDef_sound chk113) (by intro h; cases h) ch114
-theorem ch112 : ∀ G, pDefs F (G + 438) D112 T112 = some (D549, Ls112) :=
+theorem ch112 : ∀ G, pDefs F (G + 457) D112 T112 = some (D568, Ls112) :=
   pDefs_step (chkDef_sound chk112) (by intro h; cases h) ch113
-theorem ch111 : ∀ G, pDefs F (G + 439) D111 T111 = some (D549, Ls111) :=
+theorem ch111 : ∀ G, pDefs F (G + 458) D111 T111 = some (D568, Ls111) :=
   pDefs_step (chkDef_sound chk111) (by intro h; cases h) ch112
-theorem ch110 : ∀ G, pDefs F (G + 440) D110 T110 = some (D549, Ls110) :=
+theorem ch110 : ∀ G, pDefs F (G + 459) D110 T110 = some (D568, Ls110) :=
   pDefs_step (chkDef_sound chk110) (by intro h; cases h) ch111
-theorem ch109 : ∀ G, pDefs F (G + 441) D109 T109 = some (D549, Ls109) :=
+theorem ch109 : ∀ G, pDefs F (G + 460) D109 T109 = some (D568, Ls109) :=
   pDefs_step (chkDef_sound chk109) (by intro h; cases h) ch110
-theorem ch108 : ∀ G, pDefs F (G + 442) D108 T108 = some (D549, Ls108) :=
+theorem ch108 : ∀ G, pDefs F (G + 461) D108 T108 = some (D568, Ls108) :=
   pDefs_step (chkDef_sound chk108) (by intro h; cases h) ch109
-theorem ch107 : ∀ G, pDefs F (G + 443) D107 T107 = some (D549, Ls107) :=
+theorem ch107 : ∀ G, pDefs F (G + 462) D107 T107 = some (D568, Ls107) :=
   pDefs_step (chkDef_sound chk107) (by intro h; cases h) ch108
-theorem ch106 : ∀ G, pDefs F (G + 444) D106 T106 = some (D549, Ls106) :=
+theorem ch106 : ∀ G, pDefs F (G + 463) D106 T106 = some (D568, Ls106) :=
   pDefs_step (chkDef_sound chk106) (by intro h; cases h) ch107
-theorem ch105 : ∀ G, pDefs F (G + 445) D105 T105 = some (D549, Ls105) :=
+theorem ch105 : ∀ G, pDefs F (G + 464) D105 T105 = some (D568, Ls105) :=
   pDefs_step (chkDef_sound chk105) (by intro h; cases h) ch106
-theorem ch104 : ∀ G, pDefs F (G + 446) D104 T104 = some (D549, Ls104) :=
+theorem ch104 : ∀ G, pDefs F (G + 465) D104 T104 = some (D568, Ls104) :=
   pDefs_step (chkDef_sound chk104) (by intro h; cases h) ch105
-theorem ch103 : ∀ G, pDefs F (G + 447) D103 T103 = some (D549, Ls103) :=
+theorem ch103 : ∀ G, pDefs F (G + 466) D103 T103 = some (D568, Ls103) :=
   pDefs_step (chkDef_sound chk103) (by intro h; cases h) ch104
-theorem ch102 : ∀ G, pDefs F (G + 448) D102 T102 = some (D549, Ls102) :=
+theorem ch102 : ∀ G, pDefs F (G + 467) D102 T102 = some (D568, Ls102) :=
   pDefs_step (chkDef_sound chk102) (by intro h; cases h) ch103
-theorem ch101 : ∀ G, pDefs F (G + 449) D101 T101 = some (D549, Ls101) :=
+theorem ch101 : ∀ G, pDefs F (G + 468) D101 T101 = some (D568, Ls101) :=
   pDefs_step (chkDef_sound chk101) (by intro h; cases h) ch102
-theorem ch100 : ∀ G, pDefs F (G + 450) D100 T100 = some (D549, Ls100) :=
+theorem ch100 : ∀ G, pDefs F (G + 469) D100 T100 = some (D568, Ls100) :=
   pDefs_step (chkDef_sound chk100) (by intro h; cases h) ch101
-theorem ch99 : ∀ G, pDefs F (G + 451) D99 T99 = some (D549, Ls99) :=
+theorem ch99 : ∀ G, pDefs F (G + 470) D99 T99 = some (D568, Ls99) :=
   pDefs_step (chkDef_sound chk99) (by intro h; cases h) ch100
-theorem ch98 : ∀ G, pDefs F (G + 452) D98 T98 = some (D549, Ls98) :=
+theorem ch98 : ∀ G, pDefs F (G + 471) D98 T98 = some (D568, Ls98) :=
   pDefs_step (chkDef_sound chk98) (by intro h; cases h) ch99
-theorem ch97 : ∀ G, pDefs F (G + 453) D97 T97 = some (D549, Ls97) :=
+theorem ch97 : ∀ G, pDefs F (G + 472) D97 T97 = some (D568, Ls97) :=
   pDefs_step (chkDef_sound chk97) (by intro h; cases h) ch98
-theorem ch96 : ∀ G, pDefs F (G + 454) D96 T96 = some (D549, Ls96) :=
+theorem ch96 : ∀ G, pDefs F (G + 473) D96 T96 = some (D568, Ls96) :=
   pDefs_step (chkDef_sound chk96) (by intro h; cases h) ch97
-theorem ch95 : ∀ G, pDefs F (G + 455) D95 T95 = some (D549, Ls95) :=
+theorem ch95 : ∀ G, pDefs F (G + 474) D95 T95 = some (D568, Ls95) :=
   pDefs_step (chkDef_sound chk95) (by intro h; cases h) ch96
-theorem ch94 : ∀ G, pDefs F (G + 456) D94 T94 = some (D549, Ls94) :=
+theorem ch94 : ∀ G, pDefs F (G + 475) D94 T94 = some (D568, Ls94) :=
   pDefs_step (chkDef_sound chk94) (by intro h; cases h) ch95
-theorem ch93 : ∀ G, pDefs F (G + 457) D93 T93 = some (D549, Ls93) :=
+theorem ch93 : ∀ G, pDefs F (G + 476) D93 T93 = some (D568, Ls93) :=
   pDefs_step (chkDef_sound chk93) (by intro h; cases h) ch94
-theorem ch92 : ∀ G, pDefs F (G + 458) D92 T92 = some (D549, Ls92) :=
+theorem ch92 : ∀ G, pDefs F (G + 477) D92 T92 = some (D568, Ls92) :=
   pDefs_step (chkDef_sound chk92) (by intro h; cases h) ch93
-theorem ch91 : ∀ G, pDefs F (G + 459) D91 T91 = some (D549, Ls91) :=
+theorem ch91 : ∀ G, pDefs F (G + 478) D91 T91 = some (D568, Ls91) :=
   pDefs_step (chkDef_sound chk91) (by intro h; cases h) ch92
-theorem ch90 : ∀ G, pDefs F (G + 460) D90 T90 = some (D549, Ls90) :=
+theorem ch90 : ∀ G, pDefs F (G + 479) D90 T90 = some (D568, Ls90) :=
   pDefs_step (chkDef_sound chk90) (by intro h; cases h) ch91
-theorem ch89 : ∀ G, pDefs F (G + 461) D89 T89 = some (D549, Ls89) :=
+theorem ch89 : ∀ G, pDefs F (G + 480) D89 T89 = some (D568, Ls89) :=
   pDefs_step (chkDef_sound chk89) (by intro h; cases h) ch90
-theorem ch88 : ∀ G, pDefs F (G + 462) D88 T88 = some (D549, Ls88) :=
+theorem ch88 : ∀ G, pDefs F (G + 481) D88 T88 = some (D568, Ls88) :=
   pDefs_step (chkDef_sound chk88) (by intro h; cases h) ch89
-theorem ch87 : ∀ G, pDefs F (G + 463) D87 T87 = some (D549, Ls87) :=
+theorem ch87 : ∀ G, pDefs F (G + 482) D87 T87 = some (D568, Ls87) :=
   pDefs_step (chkDef_sound chk87) (by intro h; cases h) ch88
-theorem ch86 : ∀ G, pDefs F (G + 464) D86 T86 = some (D549, Ls86) :=
+theorem ch86 : ∀ G, pDefs F (G + 483) D86 T86 = some (D568, Ls86) :=
   pDefs_step (chkDef_sound chk86) (by intro h; cases h) ch87
-theorem ch85 : ∀ G, pDefs F (G + 465) D85 T85 = some (D549, Ls85) :=
+theorem ch85 : ∀ G, pDefs F (G + 484) D85 T85 = some (D568, Ls85) :=
   pDefs_step (chkDef_sound chk85) (by intro h; cases h) ch86
-theorem ch84 : ∀ G, pDefs F (G + 466) D84 T84 = some (D549, Ls84) :=
+theorem ch84 : ∀ G, pDefs F (G + 485) D84 T84 = some (D568, Ls84) :=
   pDefs_step (chkDef_sound chk84) (by intro h; cases h) ch85
-theorem ch83 : ∀ G, pDefs F (G + 467) D83 T83 = some (D549, Ls83) :=
+theorem ch83 : ∀ G, pDefs F (G + 486) D83 T83 = some (D568, Ls83) :=
   pDefs_step (chkDef_sound chk83) (by intro h; cases h) ch84
-theorem ch82 : ∀ G, pDefs F (G + 468) D82 T82 = some (D549, Ls82) :=
+theorem ch82 : ∀ G, pDefs F (G + 487) D82 T82 = some (D568, Ls82) :=
   pDefs_step (chkDef_sound chk82) (by intro h; cases h) ch83
-theorem ch81 : ∀ G, pDefs F (G + 469) D81 T81 = some (D549, Ls81) :=
+theorem ch81 : ∀ G, pDefs F (G + 488) D81 T81 = some (D568, Ls81) :=
   pDefs_step (chkDef_sound chk81) (by intro h; cases h) ch82
-theorem ch80 : ∀ G, pDefs F (G + 470) D80 T80 = some (D549, Ls80) :=
+theorem ch80 : ∀ G, pDefs F (G + 489) D80 T80 = some (D568, Ls80) :=
   pDefs_step (chkDef_sound chk80) (by intro h; cases h) ch81
-theorem ch79 : ∀ G, pDefs F (G + 471) D79 T79 = some (D549, Ls79) :=
+theorem ch79 : ∀ G, pDefs F (G + 490) D79 T79 = some (D568, Ls79) :=
   pDefs_step (chkDef_sound chk79) (by intro h; cases h) ch80
-theorem ch78 : ∀ G, pDefs F (G + 472) D78 T78 = some (D549, Ls78) :=
+theorem ch78 : ∀ G, pDefs F (G + 491) D78 T78 = some (D568, Ls78) :=
   pDefs_step (chkDef_sound chk78) (by intro h; cases h) ch79
-theorem ch77 : ∀ G, pDefs F (G + 473) D77 T77 = some (D549, Ls77) :=
+theorem ch77 : ∀ G, pDefs F (G + 492) D77 T77 = some (D568, Ls77) :=
   pDefs_step (chkDef_sound chk77) (by intro h; cases h) ch78
-theorem ch76 : ∀ G, pDefs F (G + 474) D76 T76 = some (D549, Ls76) :=
+theorem ch76 : ∀ G, pDefs F (G + 493) D76 T76 = some (D568, Ls76) :=
   pDefs_step (chkDef_sound chk76) (by intro h; cases h) ch77
-theorem ch75 : ∀ G, pDefs F (G + 475) D75 T75 = some (D549, Ls75) :=
+theorem ch75 : ∀ G, pDefs F (G + 494) D75 T75 = some (D568, Ls75) :=
   pDefs_step (chkDef_sound chk75) (by intro h; cases h) ch76
-theorem ch74 : ∀ G, pDefs F (G + 476) D74 T74 = some (D549, Ls74) :=
+theorem ch74 : ∀ G, pDefs F (G + 495) D74 T74 = some (D568, Ls74) :=
   pDefs_step (chkDef_sound chk74) (by intro h; cases h) ch75
-theorem ch73 : ∀ G, pDefs F (G + 477) D73 T73 = some (D549, Ls73) :=
+theorem ch73 : ∀ G, pDefs F (G + 496) D73 T73 = some (D568, Ls73) :=
   pDefs_step (chkDef_sound chk73) (by intro h; cases h) ch74
-theorem ch72 : ∀ G, pDefs F (G + 478) D72 T72 = some (D549, Ls72) :=
+theorem ch72 : ∀ G, pDefs F (G + 497) D72 T72 = some (D568, Ls72) :=
   pDefs_step (chkDef_sound chk72) (by intro h; cases h) ch73
-theorem ch71 : ∀ G, pDefs F (G + 479) D71 T71 = some (D549, Ls71) :=
+theorem ch71 : ∀ G, pDefs F (G + 498) D71 T71 = some (D568, Ls71) :=
   pDefs_step (chkDef_sound chk71) (by intro h; cases h) ch72
-theorem ch70 : ∀ G, pDefs F (G + 480) D70 T70 = some (D549, Ls70) :=
+theorem ch70 : ∀ G, pDefs F (G + 499) D70 T70 = some (D568, Ls70) :=
   pDefs_step (chkDef_sound chk70) (by intro h; cases h) ch71
-theorem ch69 : ∀ G, pDefs F (G + 481) D69 T69 = some (D549, Ls69) :=
+theorem ch69 : ∀ G, pDefs F (G + 500) D69 T69 = some (D568, Ls69) :=
   pDefs_step (chkDef_sound chk69) (by intro h; cases h) ch70
-theorem ch68 : ∀ G, pDefs F (G + 482) D68 T68 = some (D549, Ls68) :=
+theorem ch68 : ∀ G, pDefs F (G + 501) D68 T68 = some (D568, Ls68) :=
   pDefs_step (chkDef_sound chk68) (by intro h; cases h) ch69
-theorem ch67 : ∀ G, pDefs F (G + 483) D67 T67 = some (D549, Ls67) :=
+theorem ch67 : ∀ G, pDefs F (G + 502) D67 T67 = some (D568, Ls67) :=
   pDefs_step (chkDef_sound chk67) (by intro h; cases h) ch68
-theorem ch66 : ∀ G, pDefs F (G + 484) D66 T66 = some (D549, Ls66) :=
+theorem ch66 : ∀ G, pDefs F (G + 503) D66 T66 = some (D568, Ls66) :=
   pDefs_step (chkDef_sound chk66) (by intro h; cases h) ch67
-theorem ch65 : ∀ G, pDefs F (G + 485) D65 T65 = some (D549, Ls65) :=
+theorem ch65 : ∀ G, pDefs F (G + 504) D65 T65 = some (D568, Ls65) :=
   pDefs_step (chkDef_sound chk65) (by intro h; cases h) ch66
-theorem ch64 : ∀ G, pDefs F (G + 486) D64 T64 = some (D549, Ls64) :=
+theorem ch64 : ∀ G, pDefs F (G + 505) D64 T64 = some (D568, Ls64) :=
   pDefs_step (chkDef_sound chk64) (by intro h; cases h) ch65
-theorem ch63 : ∀ G, pDefs F (G + 487) D63 T63 = some (D549, Ls63) :=
+theorem ch63 : ∀ G, pDefs F (G + 506) D63 T63 = some (D568, Ls63) :=
   pDefs_step (chkDef_sound chk63) (by intro h; cases h) ch64
-theorem ch62 : ∀ G, pDefs F (G + 488) D62 T62 = some (D549, Ls62) :=
+theorem ch62 : ∀ G, pDefs F (G + 507) D62 T62 = some (D568, Ls62) :=
   pDefs_step (chkDef_sound chk62) (by intro h; cases h) ch63
-theorem ch61 : ∀ G, pDefs F (G + 489) D61 T61 = some (D549, Ls61) :=
+theorem ch61 : ∀ G, pDefs F (G + 508) D61 T61 = some (D568, Ls61) :=
   pDefs_step (chkDef_sound chk61) (by intro h; cases h) ch62
-theorem ch60 : ∀ G, pDefs F (G + 490) D60 T60 = some (D549, Ls60) :=
+theorem ch60 : ∀ G, pDefs F (G + 509) D60 T60 = some (D568, Ls60) :=
   pDefs_step (chkDef_sound chk60) (by intro h; cases h) ch61
-theorem ch59 : ∀ G, pDefs F (G + 491) D59 T59 = some (D549, Ls59) :=
+theorem ch59 : ∀ G, pDefs F (G + 510) D59 T59 = some (D568, Ls59) :=
   pDefs_step (chkDef_sound chk59) (by intro h; cases h) ch60
-theorem ch58 : ∀ G, pDefs F (G + 492) D58 T58 = some (D549, Ls58) :=
+theorem ch58 : ∀ G, pDefs F (G + 511) D58 T58 = some (D568, Ls58) :=
   pDefs_step (chkDef_sound chk58) (by intro h; cases h) ch59
-theorem ch57 : ∀ G, pDefs F (G + 493) D57 T57 = some (D549, Ls57) :=
+theorem ch57 : ∀ G, pDefs F (G + 512) D57 T57 = some (D568, Ls57) :=
   pDefs_step (chkDef_sound chk57) (by intro h; cases h) ch58
-theorem ch56 : ∀ G, pDefs F (G + 494) D56 T56 = some (D549, Ls56) :=
+theorem ch56 : ∀ G, pDefs F (G + 513) D56 T56 = some (D568, Ls56) :=
   pDefs_step (chkDef_sound chk56) (by intro h; cases h) ch57
-theorem ch55 : ∀ G, pDefs F (G + 495) D55 T55 = some (D549, Ls55) :=
+theorem ch55 : ∀ G, pDefs F (G + 514) D55 T55 = some (D568, Ls55) :=
   pDefs_step (chkDef_sound chk55) (by intro h; cases h) ch56
-theorem ch54 : ∀ G, pDefs F (G + 496) D54 T54 = some (D549, Ls54) :=
+theorem ch54 : ∀ G, pDefs F (G + 515) D54 T54 = some (D568, Ls54) :=
   pDefs_step (chkDef_sound chk54) (by intro h; cases h) ch55
-theorem ch53 : ∀ G, pDefs F (G + 497) D53 T53 = some (D549, Ls53) :=
+theorem ch53 : ∀ G, pDefs F (G + 516) D53 T53 = some (D568, Ls53) :=
   pDefs_step (chkDef_sound chk53) (by intro h; cases h) ch54
-theorem ch52 : ∀ G, pDefs F (G + 498) D52 T52 = some (D549, Ls52) :=
+theorem ch52 : ∀ G, pDefs F (G + 517) D52 T52 = some (D568, Ls52) :=
   pDefs_step (chkDef_sound chk52) (by intro h; cases h) ch53
-theorem ch51 : ∀ G, pDefs F (G + 499) D51 T51 = some (D549, Ls51) :=
+theorem ch51 : ∀ G, pDefs F (G + 518) D51 T51 = some (D568, Ls51) :=
   pDefs_step (chkDef_sound chk51) (by intro h; cases h) ch52
-theorem ch50 : ∀ G, pDefs F (G + 500) D50 T50 = some (D549, Ls50) :=
+theorem ch50 : ∀ G, pDefs F (G + 519) D50 T50 = some (D568, Ls50) :=
   pDefs_step (chkDef_sound chk50) (by intro h; cases h) ch51
-theorem ch49 : ∀ G, pDefs F (G + 501) D49 T49 = some (D549, Ls49) :=
+theorem ch49 : ∀ G, pDefs F (G + 520) D49 T49 = some (D568, Ls49) :=
   pDefs_step (chkDef_sound chk49) (by intro h; cases h) ch50
-theorem ch48 : ∀ G, pDefs F (G + 502) D48 T48 = some (D549, Ls48) :=
+theorem ch48 : ∀ G, pDefs F (G + 521) D48 T48 = some (D568, Ls48) :=
   pDefs_step (chkDef_sound chk48) (by intro h; cases h) ch49
-theorem ch47 : ∀ G, pDefs F (G + 503) D47 T47 = some (D549, Ls47) :=
+theorem ch47 : ∀ G, pDefs F (G + 522) D47 T47 = some (D568, Ls47) :=
   pDefs_step (chkDef_sound chk47) (by intro h; cases h) ch48
-theorem ch46 : ∀ G, pDefs F (G + 504) D46 T46 = some (D549, Ls46) :=
+theorem ch46 : ∀ G, pDefs F (G + 523) D46 T46 = some (D568, Ls46) :=
   pDefs_step (chkDef_sound chk46) (by intro h; cases h) ch47
-theorem ch45 : ∀ G, pDefs F (G + 505) D45 T45 = some (D549, Ls45) :=
+theorem ch45 : ∀ G, pDefs F (G + 524) D45 T45 = some (D568, Ls45) :=
   pDefs_step (chkDef_sound chk45) (by intro h; cases h) ch46
-theorem ch44 : ∀ G, pDefs F (G + 506) D44 T44 = some (D549, Ls44) :=
+theorem ch44 : ∀ G, pDefs F (G + 525) D44 T44 = some (D568, Ls44) :=
   pDefs_step (chkDef_sound chk44) (by intro h; cases h) ch45
-theorem ch43 : ∀ G, pDefs F (G + 507) D43 T43 = some (D549, Ls43) :=
+theorem ch43 : ∀ G, pDefs F (G + 526) D43 T43 = some (D568, Ls43) :=
   pDefs_step (chkDef_sound chk43) (by intro h; cases h) ch44
-theorem ch42 : ∀ G, pDefs F (G + 508) D42 T42 = some (D549, Ls42) :=
+theorem ch42 : ∀ G, pDefs F (G + 527) D42 T42 = some (D568, Ls42) :=
   pDefs_step (chkDef_sound chk42) (by intro h; cases h) ch43
-theorem ch41 : ∀ G, pDefs F (G + 509) D41 T41 = some (D549, Ls41) :=
+theorem ch41 : ∀ G, pDefs F (G + 528) D41 T41 = some (D568, Ls41) :=
   pDefs_step (chkDef_sound chk41) (by intro h; cases h) ch42
-theorem ch40 : ∀ G, pDefs F (G + 510) D40 T40 = some (D549, Ls40) :=
+theorem ch40 : ∀ G, pDefs F (G + 529) D40 T40 = some (D568, Ls40) :=
   pDefs_step (chkDef_sound chk40) (by intro h; cases h) ch41
-theorem ch39 : ∀ G, pDefs F (G + 511) D39 T39 = some (D549, Ls39) :=
+theorem ch39 : ∀ G, pDefs F (G + 530) D39 T39 = some (D568, Ls39) :=
   pDefs_step (chkDef_sound chk39) (by intro h; cases h) ch40
-theorem ch38 : ∀ G, pDefs F (G + 512) D38 T38 = some (D549, Ls38) :=
+theorem ch38 : ∀ G, pDefs F (G + 531) D38 T38 = some (D568, Ls38) :=
   pDefs_step (chkDef_sound chk38) (by intro h; cases h) ch39
-theorem ch37 : ∀ G, pDefs F (G + 513) D37 T37 = some (D549, Ls37) :=
+theorem ch37 : ∀ G, pDefs F (G + 532) D37 T37 = some (D568, Ls37) :=
   pDefs_step (chkDef_sound chk37) (by intro h; cases h) ch38
-theorem ch36 : ∀ G, pDefs F (G + 514) D36 T36 = some (D549, Ls36) :=
+theorem ch36 : ∀ G, pDefs F (G + 533) D36 T36 = some (D568, Ls36) :=
   pDefs_step (chkDef_sound chk36) (by intro h; cases h) ch37
-theorem ch35 : ∀ G, pDefs F (G + 515) D35 T35 = some (D549, Ls35) :=
+theorem ch35 : ∀ G, pDefs F (G + 534) D35 T35 = some (D568, Ls35) :=
   pDefs_step (chkDef_sound chk35) (by intro h; cases h) ch36
-theorem ch34 : ∀ G, pDefs F (G + 516) D34 T34 = some (D549, Ls34) :=
+theorem ch34 : ∀ G, pDefs F (G + 535) D34 T34 = some (D568, Ls34) :=
   pDefs_step (chkDef_sound chk34) (by intro h; cases h) ch35
-theorem ch33 : ∀ G, pDefs F (G + 517) D33 T33 = some (D549, Ls33) :=
+theorem ch33 : ∀ G, pDefs F (G + 536) D33 T33 = some (D568, Ls33) :=
   pDefs_step (chkDef_sound chk33) (by intro h; cases h) ch34
-theorem ch32 : ∀ G, pDefs F (G + 518) D32 T32 = some (D549, Ls32) :=
+theorem ch32 : ∀ G, pDefs F (G + 537) D32 T32 = some (D568, Ls32) :=
   pDefs_step (chkDef_sound chk32) (by intro h; cases h) ch33
-theorem ch31 : ∀ G, pDefs F (G + 519) D31 T31 = some (D549, Ls31) :=
+theorem ch31 : ∀ G, pDefs F (G + 538) D31 T31 = some (D568, Ls31) :=
   pDefs_step (chkDef_sound chk31) (by intro h; cases h) ch32
-theorem ch30 : ∀ G, pDefs F (G + 520) D30 T30 = some (D549, Ls30) :=
+theorem ch30 : ∀ G, pDefs F (G + 539) D30 T30 = some (D568, Ls30) :=
   pDefs_step (chkDef_sound chk30) (by intro h; cases h) ch31
-theorem ch29 : ∀ G, pDefs F (G + 521) D29 T29 = some (D549, Ls29) :=
+theorem ch29 : ∀ G, pDefs F (G + 540) D29 T29 = some (D568, Ls29) :=
   pDefs_step (chkDef_sound chk29) (by intro h; cases h) ch30
-theorem ch28 : ∀ G, pDefs F (G + 522) D28 T28 = some (D549, Ls28) :=
+theorem ch28 : ∀ G, pDefs F (G + 541) D28 T28 = some (D568, Ls28) :=
   pDefs_step (chkDef_sound chk28) (by intro h; cases h) ch29
-theorem ch27 : ∀ G, pDefs F (G + 523) D27 T27 = some (D549, Ls27) :=
+theorem ch27 : ∀ G, pDefs F (G + 542) D27 T27 = some (D568, Ls27) :=
   pDefs_step (chkDef_sound chk27) (by intro h; cases h) ch28
-theorem ch26 : ∀ G, pDefs F (G + 524) D26 T26 = some (D549, Ls26) :=
+theorem ch26 : ∀ G, pDefs F (G + 543) D26 T26 = some (D568, Ls26) :=
   pDefs_step (chkDef_sound chk26) (by intro h; cases h) ch27
-theorem ch25 : ∀ G, pDefs F (G + 525) D25 T25 = some (D549, Ls25) :=
+theorem ch25 : ∀ G, pDefs F (G + 544) D25 T25 = some (D568, Ls25) :=
   pDefs_step (chkDef_sound chk25) (by intro h; cases h) ch26
-theorem ch24 : ∀ G, pDefs F (G + 526) D24 T24 = some (D549, Ls24) :=
+theorem ch24 : ∀ G, pDefs F (G + 545) D24 T24 = some (D568, Ls24) :=
   pDefs_step (chkDef_sound chk24) (by intro h; cases h) ch25
-theorem ch23 : ∀ G, pDefs F (G + 527) D23 T23 = some (D549, Ls23) :=
+theorem ch23 : ∀ G, pDefs F (G + 546) D23 T23 = some (D568, Ls23) :=
   pDefs_step (chkDef_sound chk23) (by intro h; cases h) ch24
-theorem ch22 : ∀ G, pDefs F (G + 528) D22 T22 = some (D549, Ls22) :=
+theorem ch22 : ∀ G, pDefs F (G + 547) D22 T22 = some (D568, Ls22) :=
   pDefs_step (chkDef_sound chk22) (by intro h; cases h) ch23
-theorem ch21 : ∀ G, pDefs F (G + 529) D21 T21 = some (D549, Ls21) :=
+theorem ch21 : ∀ G, pDefs F (G + 548) D21 T21 = some (D568, Ls21) :=
   pDefs_step (chkDef_sound chk21) (by intro h; cases h) ch22
-theorem ch20 : ∀ G, pDefs F (G + 530) D20 T20 = some (D549, Ls20) :=
+theorem ch20 : ∀ G, pDefs F (G + 549) D20 T20 = some (D568, Ls20) :=
   pDefs_step (chkDef_sound chk20) (by intro h; cases h) ch21
-theorem ch19 : ∀ G, pDefs F (G + 531) D19 T19 = some (D549, Ls19) :=
+theorem ch19 : ∀ G, pDefs F (G + 550) D19 T19 = some (D568, Ls19) :=
   pDefs_step (chkDef_sound chk19) (by intro h; cases h) ch20
-theorem ch18 : ∀ G, pDefs F (G + 532) D18 T18 = some (D549, Ls18) :=
+theorem ch18 : ∀ G, pDefs F (G + 551) D18 T18 = some (D568, Ls18) :=
   pDefs_step (chkDef_sound chk18) (by intro h; cases h) ch19
-theorem ch17 : ∀ G, pDefs F (G + 533) D17 T17 = some (D549, Ls17) :=
+theorem ch17 : ∀ G, pDefs F (G + 552) D17 T17 = some (D568, Ls17) :=
   pDefs_step (chkDef_sound chk17) (by intro h; cases h) ch18
-theorem ch16 : ∀ G, pDefs F (G + 534) D16 T16 = some (D549, Ls16) :=
+theorem ch16 : ∀ G, pDefs F (G + 553) D16 T16 = some (D568, Ls16) :=
   pDefs_step (chkDef_sound chk16) (by intro h; cases h) ch17
-theorem ch15 : ∀ G, pDefs F (G + 535) D15 T15 = some (D549, Ls15) :=
+theorem ch15 : ∀ G, pDefs F (G + 554) D15 T15 = some (D568, Ls15) :=
   pDefs_step (chkDef_sound chk15) (by intro h; cases h) ch16
-theorem ch14 : ∀ G, pDefs F (G + 536) D14 T14 = some (D549, Ls14) :=
+theorem ch14 : ∀ G, pDefs F (G + 555) D14 T14 = some (D568, Ls14) :=
   pDefs_step (chkDef_sound chk14) (by intro h; cases h) ch15
-theorem ch13 : ∀ G, pDefs F (G + 537) D13 T13 = some (D549, Ls13) :=
+theorem ch13 : ∀ G, pDefs F (G + 556) D13 T13 = some (D568, Ls13) :=
   pDefs_step (chkDef_sound chk13) (by intro h; cases h) ch14
-theorem ch12 : ∀ G, pDefs F (G + 538) D12 T12 = some (D549, Ls12) :=
+theorem ch12 : ∀ G, pDefs F (G + 557) D12 T12 = some (D568, Ls12) :=
   pDefs_step (chkDef_sound chk12) (by intro h; cases h) ch13
-theorem ch11 : ∀ G, pDefs F (G + 539) D11 T11 = some (D549, Ls11) :=
+theorem ch11 : ∀ G, pDefs F (G + 558) D11 T11 = some (D568, Ls11) :=
   pDefs_step (chkDef_sound chk11) (by intro h; cases h) ch12
-theorem ch10 : ∀ G, pDefs F (G + 540) D10 T10 = some (D549, Ls10) :=
+theorem ch10 : ∀ G, pDefs F (G + 559) D10 T10 = some (D568, Ls10) :=
   pDefs_step (chkDef_sound chk10) (by intro h; cases h) ch11
-theorem ch9 : ∀ G, pDefs F (G + 541) D9 T9 = some (D549, Ls9) :=
+theorem ch9 : ∀ G, pDefs F (G + 560) D9 T9 = some (D568, Ls9) :=
   pDefs_step (chkDef_sound chk9) (by intro h; cases h) ch10
-theorem ch8 : ∀ G, pDefs F (G + 542) D8 T8 = some (D549, Ls8) :=
+theorem ch8 : ∀ G, pDefs F (G + 561) D8 T8 = some (D568, Ls8) :=
   pDefs_step (chkDef_sound chk8) (by intro h; cases h) ch9
-theorem ch7 : ∀ G, pDefs F (G + 543) D7 T7 = some (D549, Ls7) :=
+theorem ch7 : ∀ G, pDefs F (G + 562) D7 T7 = some (D568, Ls7) :=
   pDefs_step (chkDef_sound chk7) (by intro h; cases h) ch8
-theorem ch6 : ∀ G, pDefs F (G + 544) D6 T6 = some (D549, Ls6) :=
+theorem ch6 : ∀ G, pDefs F (G + 563) D6 T6 = some (D568, Ls6) :=
   pDefs_step (chkDef_sound chk6) (by intro h; cases h) ch7
-theorem ch5 : ∀ G, pDefs F (G + 545) D5 T5 = some (D549, Ls5) :=
+theorem ch5 : ∀ G, pDefs F (G + 564) D5 T5 = some (D568, Ls5) :=
   pDefs_step (chkDef_sound chk5) (by intro h; cases h) ch6
-theorem ch4 : ∀ G, pDefs F (G + 546) D4 T4 = some (D549, Ls4) :=
+theorem ch4 : ∀ G, pDefs F (G + 565) D4 T4 = some (D568, Ls4) :=
   pDefs_step (chkDef_sound chk4) (by intro h; cases h) ch5
-theorem ch3 : ∀ G, pDefs F (G + 547) D3 T3 = some (D549, Ls3) :=
+theorem ch3 : ∀ G, pDefs F (G + 566) D3 T3 = some (D568, Ls3) :=
   pDefs_step (chkDef_sound chk3) (by intro h; cases h) ch4
-theorem ch2 : ∀ G, pDefs F (G + 548) D2 T2 = some (D549, Ls2) :=
+theorem ch2 : ∀ G, pDefs F (G + 567) D2 T2 = some (D568, Ls2) :=
   pDefs_step (chkDef_sound chk2) (by intro h; cases h) ch3
-theorem ch1 : ∀ G, pDefs F (G + 549) D1 T1 = some (D549, Ls1) :=
+theorem ch1 : ∀ G, pDefs F (G + 568) D1 T1 = some (D568, Ls1) :=
   pDefs_step (chkDef_sound chk1) (by intro h; cases h) ch2
-theorem ch0 : ∀ G, pDefs F (G + 550) D0 T0 = some (D549, Ls0) :=
+theorem ch0 : ∀ G, pDefs F (G + 569) D0 T0 = some (D568, Ls0) :=
   pDefs_step (chkDef_sound chk0) (by intro h; cases h) ch1
-theorem len549 : T549.length = 0 := rfl
-theorem len548 : T548.length = 39 := by
-  show (S548 ++ T549).length = 39; rw [List.length_append, len549]; rfl
-theorem len547 : T547.length = 77 := by
-  show (S547 ++ T548).length = 77; rw [List.length_append, len548]; rfl
-theorem len546 : T546.length = 149 := by
-  show (S546 ++ T547).length = 149; rw [List.length_append, len547]; rfl
-theorem len545 : T545.length = 341 := by
-  show (S545 ++ T546).length = 341; rw [List.length_append, len546]; rfl
-theorem len544 : T544.length = 465 := by
-  show (S544 ++ T545).length = 465; rw [List.length_append, len545]; rfl
-theorem len543 : T543.length = 840 := by
-  show (S543 ++ T544).length = 840; rw [List.length_append, len544]; rfl
-theorem len542 : T542.length = 1305 := by
-  show (S542 ++ T543).length = 1305; rw [List.length_append, len543]; rfl
-theorem len541 : T541.length = 1731 := by
-  show (S541 ++ T542).length = 1731; rw [List.length_append, len542]; rfl
-theorem len540 : T540.length = 1888 := by
-  show (S540 ++ T541).length = 1888; rw [List.length_append, len541]; rfl
-theorem len539 : T539.length = 1970 := by
-  show (S539 ++ T540).length = 1970; rw [List.length_append, len540]; rfl
-theorem len538 : T538.length = 2053 := by
-  show (S538 ++ T539).length = 2053; rw [List.length_append, len539]; rfl
-theorem len537 : T537.length = 2143 := by
-  show (S537 ++ T538).length = 2143; rw [List.length_append, len538]; rfl
-theorem len536 : T536.length = 2250 := by
-  show (S536 ++ T537).length = 2250; rw [List.length_append, len537]; rfl
-theorem len535 : T535.length = 2306 := by
-  show (S535 ++ T536).length = 2306; rw [List.length_append, len536]; rfl
-theorem len534 : T534.length = 2375 := by
-  show (S534 ++ T535).length = 2375; rw [List.length_append, len535]; rfl
-theorem len533 : T533.length = 2420 := by
-  show (S533 ++ T534).length = 2420; rw [List.length_append, len534]; rfl
-theorem len532 : T532.length = 2500 := by
-  show (S532 ++ T533).length = 2500; rw [List.length_append, len533]; rfl
-theorem len531 : T531.length = 2568 := by
-  show (S531 ++ T532).length = 2568; rw [List.length_append, len532]; rfl
-theorem len530 : T530.length = 2654 := by
-  show (S530 ++ T531).length = 2654; rw [List.length_append, len531]; rfl
-theorem len529 : T529.length = 2731 := by
-  show (S529 ++ T530).length = 2731; rw [List.length_append, len530]; rfl
-theorem len528 : T528.length = 2799 := by
-  show (S528 ++ T529).length = 2799; rw [List.length_append, len529]; rfl
-theorem len527 : T527.length = 2944 := by
-  show (S527 ++ T528).length = 2944; rw [List.length_append, len528]; rfl
-theorem len526 : T526.length = 3041 := by
-  show (S526 ++ T527).length = 3041; rw [List.length_append, len527]; rfl
-theorem len525 : T525.length = 3127 := by
-  show (S525 ++ T526).length = 3127; rw [List.length_append, len526]; rfl
-theorem len524 : T524.length = 3203 := by
-  show (S524 ++ T525).length = 3203; rw [List.length_append, len525]; rfl
-theorem len523 : T523.length = 3289 := by
-  show (S523 ++ T524).length = 3289; rw [List.length_append, len524]; rfl
-theorem len522 : T522.length = 3466 := by
-  show (S522 ++ T523).length = 3466; rw [List.length_append, len523]; rfl
-theorem len521 : T521.length = 3506 := by
-  show (S521 ++ T522).length = 3506; rw [List.length_append, len522]; rfl
-theorem len520 : T520.length = 3711 := by
-  show (S520 ++ T521).length = 3711; rw [List.length_append, len521]; rfl
-theorem len519 : T519.length = 3759 := by
-  show (S519 ++ T520).length = 3759; rw [List.length_append, len520]; rfl
-theorem len518 : T518.length = 3812 := by
-  show (S518 ++ T519).length = 3812; rw [List.length_append, len519]; rfl
-theorem len517 : T517.length = 3839 := by
-  show (S517 ++ T518).length = 3839; rw [List.length_append, len518]; rfl
-theorem len516 : T516.length = 4100 := by
-  show (S516 ++ T517).length = 4100; rw [List.length_append, len517]; rfl
-theorem len515 : T515.length = 4130 := by
-  show (S515 ++ T516).length = 4130; rw [List.length_append, len516]; rfl
-theorem len514 : T514.length = 4151 := by
-  show (S514 ++ T515).length = 4151; rw [List.length_append, len515]; rfl
-theorem len513 : T513.length = 4307 := by
-  show (S513 ++ T514).length = 4307; rw [List.length_append, len514]; rfl
-theorem len512 : T512.length = 4398 := by
-  show (S512 ++ T513).length = 4398; rw [List.length_append, len513]; rfl
-theorem len511 : T511.length = 4533 := by
-  show (S511 ++ T512).length = 4533; rw [List.length_append, len512]; rfl
-theorem len510 : T510.length = 5012 := by
-  show (S510 ++ T511).length = 5012; rw [List.length_append, len511]; rfl
-theorem len509 : T509.length = 5215 := by
-  show (S509 ++ T510).length = 5215; rw [List.length_append, len510]; rfl
-theorem len508 : T508.length = 5447 := by
-  show (S508 ++ T509).length = 5447; rw [List.length_append, len509]; rfl
-theorem len507 : T507.length = 5461 := by
-  show (S507 ++ T508).length = 5461; rw [List.length_append, len508]; rfl
-theorem len506 : T506.length = 5535 := by
-  show (S506 ++ T507).length = 5535; rw [List.length_append, len507]; rfl
-theorem len505 : T505.length = 5569 := by
-  show (S505 ++ T506).length = 5569; rw [List.length_append, len506]; rfl
-theorem len504 : T504.length = 5601 := by
-  show (S504 ++ T505).length = 5601; rw [List.length_append, len505]; rfl
-theorem len503 : T503.length = 5696 := by
-  show (S503 ++ T504).length = 5696; rw [List.length_append, len504]; rfl
-theorem len502 : T502.length = 5817 := by
-  show (S502 ++ T503).length = 5817; rw [List.length_append, len503]; rfl
-theorem len501 : T501.length = 5967 := by
-  show (S501 ++ T502).length = 5967; rw [List.length_append, len502]; rfl
-theorem len500 : T500.length = 6027 := by
-  show (S500 ++ T501).length = 6027; rw [List.length_append, len501]; rfl
-theorem len499 : T499.length = 6163 := by
-  show (S499 ++ T500).length = 6163; rw [List.length_append, len500]; rfl
-theorem len498 : T498.length = 6500 := by
-  show (S498 ++ T499).length = 6500; rw [List.length_append, len499]; rfl
-theorem len497 : T497.length = 7344 := by
-  show (S497 ++ T498).length = 7344; rw [List.length_append, len498]; rfl
-theorem len496 : T496.length = 8613 := by
-  show (S496 ++ T497).length = 8613; rw [List.length_append, len497]; rfl
-theorem len495 : T495.length = 8857 := by
-  show (S495 ++ T496).length = 8857; rw [List.length_append, len496]; rfl
-theorem len494 : T494.length = 9042 := by
-  show (S494 ++ T495).length = 9042; rw [List.length_append, len495]; rfl
-theorem len493 : T493.length = 9201 := by
-  show (S493 ++ T494).length = 9201; rw [List.length_append, len494]; rfl
-theorem len492 : T492.length = 9348 := by
-  show (S492 ++ T493).length = 9348; rw [List.length_append, len493]; rfl
-theorem len491 : T491.length = 9445 := by
-  show (S491 ++ T492).length = 9445; rw [List.length_append, len492]; rfl
-theorem len490 : T490.length = 9567 := by
-  show (S490 ++ T491).length = 9567; rw [List.length_append, len491]; rfl
-theorem len489 : T489.length = 9639 := by
-  show (S489 ++ T490).length = 9639; rw [List.length_append, len490]; rfl
-theorem len488 : T488.length = 9735 := by
-  show (S488 ++ T489).length = 9735; rw [List.length_append, len489]; rfl
-theorem len487 : T487.length = 9810 := by
-  show (S487 ++ T488).length = 9810; rw [List.length_append, len488]; rfl
-theorem len486 : T486.length = 9863 := by
-  show (S486 ++ T487).length = 9863; rw [List.length_append, len487]; rfl
-theorem len485 : T485.length = 10236 := by
-  show (S485 ++ T486).length = 10236; rw [List.length_append, len486]; rfl
-theorem len484 : T484.length = 10346 := by
-  show (S484 ++ T485).length = 10346; rw [List.length_append, len485]; rfl
-theorem len483 : T483.length = 10412 := by
-  show (S483 ++ T484).length = 10412; rw [List.length_append, len484]; rfl
-theorem len482 : T482.length = 10466 := by
-  show (S482 ++ T483).length = 10466; rw [List.length_append, len483]; rfl
-theorem len481 : T481.length = 10519 := by
-  show (S481 ++ T482).length = 10519; rw [List.length_append, len482]; rfl
-theorem len480 : T480.length = 11035 := by
-  show (S480 ++ T481).length = 11035; rw [List.length_append, len481]; rfl
-theorem len479 : T479.length = 11230 := by
-  show (S479 ++ T480).length = 11230; rw [List.length_append, len480]; rfl
-theorem len478 : T478.length = 11271 := by
-  show (S478 ++ T479).length = 11271; rw [List.length_append, len479]; rfl
-theorem len477 : T477.length = 11414 := by
-  show (S477 ++ T478).length = 11414; rw [List.length_append, len478]; rfl
-theorem len476 : T476.length = 11504 := by
-  show (S476 ++ T477).length = 11504; rw [List.length_append, len477]; rfl
-theorem len475 : T475.length = 11564 := by
-  show (S475 ++ T476).length = 11564; rw [List.length_append, len476]; rfl
-theorem len474 : T474.length = 11660 := by
-  show (S474 ++ T475).length = 11660; rw [List.length_append, len475]; rfl
-theorem len473 : T473.length = 11739 := by
-  show (S473 ++ T474).length = 11739; rw [List.length_append, len474]; rfl
-theorem len472 : T472.length = 11782 := by
-  show (S472 ++ T473).length = 11782; rw [List.length_append, len473]; rfl
-theorem len471 : T471.length = 11823 := by
-  show (S471 ++ T472).length = 11823; rw [List.length_append, len472]; rfl
-theorem len470 : T470.length = 11869 := by
-  show (S470 ++ T471).length = 11869; rw [List.length_append, len471]; rfl
-theorem len469 : T469.length = 11957 := by
-  show (S469 ++ T470).length = 11957; rw [List.length_append, len470]; rfl
-theorem len468 : T468.length = 12018 := by
-  show (S468 ++ T469).length = 12018; rw [List.length_append, len469]; rfl
-theorem len467 : T467.length = 12074 := by
-  show (S467 ++ T468).length = 12074; rw [List.length_append, len468]; rfl
-theorem len466 : T466.length = 12133 := by
-  show (S466 ++ T467).length = 12133; rw [List.length_append, len467]; rfl
-theorem len465 : T465.length = 12191 := by
-  show (S465 ++ T466).length = 12191; rw [List.length_append, len466]; rfl
-theorem len464 : T464.length = 12239 := by
-  show (S464 ++ T465).length = 12239; rw [List.length_append, len465]; rfl
-theorem len463 : T463.length = 12269 := by
-  show (S463 ++ T464).length = 12269; rw [List.length_append, len464]; rfl
-theorem len462 : T462.length = 12283 := by
-  show (S462 ++ T463).length = 12283; rw [List.length_append, len463]; rfl
-theorem len461 : T461.length = 12303 := by
-  show (S461 ++ T462).length = 12303; rw [List.length_append, len462]; rfl
-theorem len460 : T460.length = 12335 := by
-  show (S460 ++ T461).length = 12335; rw [List.length_append, len461]; rfl
-theorem len459 : T459.length = 12358 := by
-  show (S459 ++ T460).length = 12358; rw [List.length_append, len460]; rfl
-theorem len458 : T458.length = 12375 := by
-  show (S458 ++ T459).length = 12375; rw [List.length_append, len459]; rfl
-theorem len457 : T457.length = 12393 := by
-  show (S457 ++ T458).length = 12393; rw [List.length_append, len458]; rfl
-theorem len456 : T456.length = 12411 := by
-  show (S456 ++ T457).length = 12411; rw [List.length_append, len457]; rfl
-theorem len455 : T455.length = 12485 := by
-  show (S455 ++ T456).length = 12485; rw [List.length_append, len456]; rfl
-theorem len454 : T454.length = 12573 := by
-  show (S454 ++ T455).length = 12573; rw [List.length_append, len455]; rfl
-theorem len453 : T453.length = 12629 := by
-  show (S453 ++ T454).length = 12629; rw [List.length_append, len454]; rfl
-theorem len452 : T452.length = 12672 := by
-  show (S452 ++ T453).length = 12672; rw [List.length_append, len453]; rfl
-theorem len451 : T451.length = 12717 := by
-  show (S451 ++ T452).length = 12717; rw [List.length_append, len452]; rfl
-theorem len450 : T450.length = 12723 := by
-  show (S450 ++ T451).length = 12723; rw [List.length_append, len451]; rfl
-theorem len449 : T449.length = 12729 := by
-  show (S449 ++ T450).length = 12729; rw [List.length_append, len450]; rfl
-theorem len448 : T448.length = 12737 := by
-  show (S448 ++ T449).length = 12737; rw [List.length_append, len449]; rfl
-theorem len447 : T447.length = 12745 := by
-  show (S447 ++ T448).length = 12745; rw [List.length_append, len448]; rfl
-theorem len446 : T446.length = 12753 := by
-  show (S446 ++ T447).length = 12753; rw [List.length_append, len447]; rfl
-theorem len445 : T445.length = 12759 := by
-  show (S445 ++ T446).length = 12759; rw [List.length_append, len446]; rfl
-theorem len444 : T444.length = 12765 := by
-  show (S444 ++ T445).length = 12765; rw [List.length_append, len445]; rfl
-theorem len443 : T443.length = 12771 := by
-  show (S443 ++ T444).length = 12771; rw [List.length_append, len444]; rfl
-theorem len442 : T442.length = 12777 := by
-  show (S442 ++ T443).length = 12777; rw [List.length_append, len443]; rfl
-theorem len441 : T441.length = 12783 := by
-  show (S441 ++ T442).length = 12783; rw [List.length_append, len442]; rfl
-theorem len440 : T440.length = 12789 := by
-  show (S440 ++ T441).length = 12789; rw [List.length_append, len441]; rfl
-theorem len439 : T439.length = 12795 := by
-  show (S439 ++ T440).length = 12795; rw [List.length_append, len440]; rfl
-theorem len438 : T438.length = 12801 := by
-  show (S438 ++ T439).length = 12801; rw [List.length_append, len439]; rfl
-theorem len437 : T437.length = 12807 := by
-  show (S437 ++ T438).length = 12807; rw [List.length_append, len438]; rfl
-theorem len436 : T436.length = 12813 := by
-  show (S436 ++ T437).length = 12813; rw [List.length_append, len437]; rfl
-theorem len435 : T435.length = 12819 := by
-  show (S435 ++ T436).length = 12819; rw [List.length_append, len436]; rfl
-theorem len434 : T434.length = 12825 := by
-  show (S434 ++ T435).length = 12825; rw [List.length_append, len435]; rfl
-theorem len433 : T433.length = 12831 := by
-  show (S433 ++ T434).length = 12831; rw [List.length_append, len434]; rfl
-theorem len432 : T432.length = 12837 := by
-  show (S432 ++ T433).length = 12837; rw [List.length_append, len433]; rfl
-theorem len431 : T431.length = 12843 := by
-  show (S431 ++ T432).length = 12843; rw [List.length_append, len432]; rfl
-theorem len430 : T430.length = 12849 := by
-  show (S430 ++ T431).length = 12849; rw [List.length_append, len431]; rfl
-theorem len429 : T429.length = 12855 := by
-  show (S429 ++ T430).length = 12855; rw [List.length_append, len430]; rfl
-theorem len428 : T428.length = 12902 := by
-  show (S428 ++ T429).length = 12902; rw [List.length_append, len429]; rfl
-theorem len427 : T427.length = 12955 := by
-  show (S427 ++ T428).length = 12955; rw [List.length_append, len428]; rfl
-theorem len426 : T426.length = 13001 := by
-  show (S426 ++ T427).length = 13001; rw [List.length_append, len427]; rfl
-theorem len425 : T425.length = 13197 := by
-  show (S425 ++ T426).length = 13197; rw [List.length_append, len426]; rfl
-theorem len424 : T424.length = 13745 := by
-  show (S424 ++ T425).length = 13745; rw [List.length_append, len425]; rfl
-theorem len423 : T423.length = 13818 := by
-  show (S423 ++ T424).length = 13818; rw [List.length_append, len424]; rfl
-theorem len422 : T422.length = 13915 := by
-  show (S422 ++ T423).length = 13915; rw [List.length_append, len423]; rfl
-theorem len421 : T421.length = 14005 := by
-  show (S421 ++ T422).length = 14005; rw [List.length_append, len422]; rfl
-theorem len420 : T420.length = 14048 := by
-  show (S420 ++ T421).length = 14048; rw [List.length_append, len421]; rfl
-theorem len419 : T419.length = 14142 := by
-  show (S419 ++ T420).length = 14142; rw [List.length_append, len420]; rfl
-theorem len418 : T418.length = 14266 := by
-  show (S418 ++ T419).length = 14266; rw [List.length_append, len419]; rfl
-theorem len417 : T417.length = 14409 := by
-  show (S417 ++ T418).length = 14409; rw [List.length_append, len418]; rfl
-theorem len416 : T416.length = 14533 := by
-  show (S416 ++ T417).length = 14533; rw [List.length_append, len417]; rfl
-theorem len415 : T415.length = 14590 := by
-  show (S415 ++ T416).length = 14590; rw [List.length_append, len416]; rfl
-theorem len414 : T414.length = 15322 := by
-  show (S414 ++ T415).length = 15322; rw [List.length_append, len415]; rfl
-theorem len413 : T413.length = 16210 := by
-  show (S413 ++ T414).length = 16210; rw [List.length_append, len414]; rfl
-theorem len412 : T412.length = 16950 := by
-  show (S412 ++ T413).length = 16950; rw [List.length_append, len413]; rfl
-theorem len411 : T411.length = 17138 := by
-  show (S411 ++ T412).length = 17138; rw [List.length_append, len412]; rfl
-theorem len410 : T410.length = 17252 := by
-  show (S410 ++ T411).length = 17252; rw [List.length_append, len411]; rfl
-theorem len409 : T409.length = 17447 := by
-  show (S409 ++ T410).length = 17447; rw [List.length_append, len410]; rfl
-theorem len408 : T408.length = 17636 := by
-  show (S408 ++ T409).length = 17636; rw [List.length_append, len409]; rfl
-theorem len407 : T407.length = 17720 := by
-  show (S407 ++ T408).length = 17720; rw [List.length_append, len408]; rfl
-theorem len406 : T406.length = 17803 := by
-  show (S406 ++ T407).length = 17803; rw [List.length_append, len407]; rfl
-theorem len405 : T405.length = 17902 := by
-  show (S405 ++ T406).length = 17902; rw [List.length_append, len406]; rfl
-theorem len404 : T404.length = 18013 := by
-  show (S404 ++ T405).length = 18013; rw [List.length_append, len405]; rfl
-theorem len403 : T403.length = 18271 := by
-  show (S403 ++ T404).length = 18271; rw [List.length_append, len404]; rfl
-theorem len402 : T402.length = 18375 := by
-  show (S402 ++ T403).length = 18375; rw [List.length_append, len403]; rfl
-theorem len401 : T401.length = 18475 := by
-  show (S401 ++ T402).length = 18475; rw [List.length_append, len402]; rfl
-theorem len400 : T400.length = 18654 := by
-  show (S400 ++ T401).length = 18654; rw [List.length_append, len401]; rfl
-theorem len399 : T399.length = 18861 := by
-  show (S399 ++ T400).length = 18861; rw [List.length_append, len400]; rfl
-theorem len398 : T398.length = 19124 := by
-  show (S398 ++ T399).length = 19124; rw [List.length_append, len399]; rfl
-theorem len397 : T397.length = 19514 := by
-  show (S397 ++ T398).length = 19514; rw [List.length_append, len398]; rfl
-theorem len396 : T396.length = 19691 := by
-  show (S396 ++ T397).length = 19691; rw [List.length_append, len397]; rfl
-theorem len395 : T395.length = 20145 := by
-  show (S395 ++ T396).length = 20145; rw [List.length_append, len396]; rfl
-theorem len394 : T394.length = 20230 := by
-  show (S394 ++ T395).length = 20230; rw [List.length_append, len395]; rfl
-theorem len393 : T393.length = 20400 := by
-  show (S393 ++ T394).length = 20400; rw [List.length_append, len394]; rfl
-theorem len392 : T392.length = 20556 := by
-  show (S392 ++ T393).length = 20556; rw [List.length_append, len393]; rfl
-theorem len391 : T391.length = 20609 := by
-  show (S391 ++ T392).length = 20609; rw [List.length_append, len392]; rfl
-theorem len390 : T390.length = 20745 := by
-  show (S390 ++ T391).length = 20745; rw [List.length_append, len391]; rfl
-theorem len389 : T389.length = 20782 := by
-  show (S389 ++ T390).length = 20782; rw [List.length_append, len390]; rfl
-theorem len388 : T388.length = 20834 := by
-  show (S388 ++ T389).length = 20834; rw [List.length_append, len389]; rfl
-theorem len387 : T387.length = 20853 := by
-  show (S387 ++ T388).length = 20853; rw [List.length_append, len388]; rfl
-theorem len386 : T386.length = 20986 := by
-  show (S386 ++ T387).length = 20986; rw [List.length_append, len387]; rfl
-theorem len385 : T385.length = 21020 := by
-  show (S385 ++ T386).length = 21020; rw [List.length_append, len386]; rfl
-theorem len384 : T384.length = 21052 := by
-  show (S384 ++ T385).length = 21052; rw [List.length_append, len385]; rfl
-theorem len383 : T383.length = 21082 := by
-  show (S383 ++ T384).length = 21082; rw [List.length_append, len384]; rfl
-theorem len382 : T382.length = 21095 := by
-  show (S382 ++ T383).length = 21095; rw [List.length_append, len383]; rfl
-theorem len381 : T381.length = 21108 := by
-  show (S381 ++ T382).length = 21108; rw [List.length_append, len382]; rfl
-theorem len380 : T380.length = 21371 := by
-  show (S380 ++ T381).length = 21371; rw [List.length_append, len381]; rfl
-theorem len379 : T379.length = 21432 := by
-  show (S379 ++ T380).length = 21432; rw [List.length_append, len380]; rfl
-theorem len378 : T378.length = 21545 := by
-  show (S378 ++ T379).length = 21545; rw [List.length_append, len379]; rfl
-theorem len377 : T377.length = 22016 := by
-  show (S377 ++ T378).length = 22016; rw [List.length_append, len378]; rfl
-theorem len376 : T376.length = 22127 := by
-  show (S376 ++ T377).length = 22127; rw [List.length_append, len377]; rfl
-theorem len375 : T375.length = 22189 := by
-  show (S375 ++ T376).length = 22189; rw [List.length_append, len376]; rfl
-theorem len374 : T374.length = 22305 := by
-  show (S374 ++ T375).length = 22305; rw [List.length_append, len375]; rfl
-theorem len373 : T373.length = 22622 := by
-  show (S373 ++ T374).length = 22622; rw [List.length_append, len374]; rfl
-theorem len372 : T372.length = 22971 := by
-  show (S372 ++ T373).length = 22971; rw [List.length_append, len373]; rfl
-theorem len371 : T371.length = 23086 := by
-  show (S371 ++ T372).length = 23086; rw [List.length_append, len372]; rfl
-theorem len370 : T370.length = 23488 := by
-  show (S370 ++ T371).length = 23488; rw [List.length_append, len371]; rfl
-theorem len369 : T369.length = 23818 := by
-  show (S369 ++ T370).length = 23818; rw [List.length_append, len370]; rfl
-theorem len368 : T368.length = 24115 := by
-  show (S368 ++ T369).length = 24115; rw [List.length_append, len369]; rfl
-theorem len367 : T367.length = 24344 := by
-  show (S367 ++ T368).length = 24344; rw [List.length_append, len368]; rfl
-theorem len366 : T366.length = 24503 := by
-  show (S366 ++ T367).length = 24503; rw [List.length_append, len367]; rfl
-theorem len365 : T365.length = 24620 := by
-  show (S365 ++ T366).length = 24620; rw [List.length_append, len366]; rfl
-theorem len364 : T364.length = 24686 := by
-  show (S364 ++ T365).length = 24686; rw [List.length_append, len365]; rfl
-theorem len363 : T363.length = 24893 := by
-  show (S363 ++ T364).length = 24893; rw [List.length_append, len364]; rfl
-theorem len362 : T362.length = 25158 := by
-  show (S362 ++ T363).length = 25158; rw [List.length_append, len363]; rfl
-theorem len361 : T361.length = 25302 := by
-  show (S361 ++ T362).length = 25302; rw [List.length_append, len362]; rfl
-theorem len360 : T360.length = 25365 := by
-  show (S360 ++ T361).length = 25365; rw [List.length_append, len361]; rfl
-theorem len359 : T359.length = 25574 := by
-  show (S359 ++ T360).length = 25574; rw [List.length_append, len360]; rfl
-theorem len358 : T358.length = 25730 := by
-  show (S358 ++ T359).length = 25730; rw [List.length_append, len359]; rfl
-theorem len357 : T357.length = 25761 := by
-  show (S357 ++ T358).length = 25761; rw [List.length_append, len358]; rfl
-theorem len356 : T356.length = 25857 := by
-  show (S356 ++ T357).length = 25857; rw [List.length_append, len357]; rfl
-theorem len355 : T355.length = 26124 := by
-  show (S355 ++ T356).length = 26124; rw [List.length_append, len356]; rfl
-theorem len354 : T354.length = 26634 := by
-  show (S354 ++ T355).length = 26634; rw [List.length_append, len355]; rfl
-theorem len353 : T353.length = 26856 := by
-  show (S353 ++ T354).length = 26856; rw [List.length_append, len354]; rfl
-theorem len352 : T352.length = 27047 := by
-  show (S352 ++ T353).length = 27047; rw [List.length_append, len353]; rfl
-theorem len351 : T351.length = 27126 := by
-  show (S351 ++ T352).length = 27126; rw [List.length_append, len352]; rfl
-theorem len350 : T350.length = 27358 := by
-  show (S350 ++ T351).length = 27358; rw [List.length_append, len351]; rfl
-theorem len349 : T349.length = 27446 := by
-  show (S349 ++ T350).length = 27446; rw [List.length_append, len350]; rfl
-theorem len348 : T348.length = 27719 := by
-  show (S348 ++ T349).length = 27719; rw [List.length_append, len349]; rfl
-theorem len347 : T347.length = 27773 := by
-  show (S347 ++ T348).length = 27773; rw [List.length_append, len348]; rfl
-theorem len346 : T346.length = 28102 := by
-  show (S346 ++ T347).length = 28102; rw [List.length_append, len347]; rfl
-theorem len345 : T345.length = 28154 := by
-  show (S345 ++ T346).length = 28154; rw [List.length_append, len346]; rfl
-theorem len344 : T344.length = 28324 := by
-  show (S344 ++ T345).length = 28324; rw [List.length_append, len345]; rfl
-theorem len343 : T343.length = 28614 := by
-  show (S343 ++ T344).length = 28614; rw [List.length_append, len344]; rfl
-theorem len342 : T342.length = 28813 := by
-  show (S342 ++ T343).length = 28813; rw [List.length_append, len343]; rfl
-theorem len341 : T341.length = 28842 := by
-  show (S341 ++ T342).length = 28842; rw [List.length_append, len342]; rfl
-theorem len340 : T340.length = 29046 := by
-  show (S340 ++ T341).length = 29046; rw [List.length_append, len341]; rfl
-theorem len339 : T339.length = 29177 := by
-  show (S339 ++ T340).length = 29177; rw [List.length_append, len340]; rfl
-theorem len338 : T338.length = 29378 := by
-  show (S338 ++ T339).length = 29378; rw [List.length_append, len339]; rfl
-theorem len337 : T337.length = 29652 := by
-  show (S337 ++ T338).length = 29652; rw [List.length_append, len338]; rfl
-theorem len336 : T336.length = 29716 := by
-  show (S336 ++ T337).length = 29716; rw [List.length_append, len337]; rfl
-theorem len335 : T335.length = 29832 := by
-  show (S335 ++ T336).length = 29832; rw [List.length_append, len336]; rfl
-theorem len334 : T334.length = 29944 := by
-  show (S334 ++ T335).length = 29944; rw [List.length_append, len335]; rfl
-theorem len333 : T333.length = 30141 := by
-  show (S333 ++ T334).length = 30141; rw [List.length_append, len334]; rfl
-theorem len332 : T332.length = 30205 := by
-  show (S332 ++ T333).length = 30205; rw [List.length_append, len333]; rfl
-theorem len331 : T331.length = 30352 := by
-  show (S331 ++ T332).length = 30352; rw [List.length_append, len332]; rfl
-theorem len330 : T330.length = 30419 := by
-  show (S330 ++ T331).length = 30419; rw [List.length_append, len331]; rfl
-theorem len329 : T329.length = 31207 := by
-  show (S329 ++ T330).length = 31207; rw [List.length_append, len330]; rfl
-theorem len328 : T328.length = 31319 := by
-  show (S328 ++ T329).length = 31319; rw [List.length_append, len329]; rfl
-theorem len327 : T327.length = 31481 := by
-  show (S327 ++ T328).length = 31481; rw [List.length_append, len328]; rfl
-theorem len326 : T326.length = 31524 := by
-  show (S326 ++ T327).length = 31524; rw [List.length_append, len327]; rfl
-theorem len325 : T325.length = 31633 := by
-  show (S325 ++ T326).length = 31633; rw [List.length_append, len326]; rfl
-theorem len324 : T324.length = 31683 := by
-  show (S324 ++ T325).length = 31683; rw [List.length_append, len325]; rfl
-theorem len323 : T323.length = 31743 := by
-  show (S323 ++ T324).length = 31743; rw [List.length_append, len324]; rfl
-theorem len322 : T322.length = 31990 := by
-  show (S322 ++ T323).length = 31990; rw [List.length_append, len323]; rfl
-theorem len321 : T321.length = 32039 := by
-  show (S321 ++ T322).length = 32039; rw [List.length_append, len322]; rfl
-theorem len320 : T320.length = 32083 := by
-  show (S320 ++ T321).length = 32083; rw [List.length_append, len321]; rfl
-theorem len319 : T319.length = 32213 := by
-  show (S319 ++ T320).length = 32213; rw [List.length_append, len320]; rfl
-theorem len318 : T318.length = 32282 := by
-  show (S318 ++ T319).length = 32282; rw [List.length_append, len319]; rfl
-theorem len317 : T317.length = 32388 := by
-  show (S317 ++ T318).length = 32388; rw [List.length_append, len318]; rfl
-theorem len316 : T316.length = 32508 := by
-  show (S316 ++ T317).length = 32508; rw [List.length_append, len317]; rfl
-theorem len315 : T315.length = 32768 := by
-  show (S315 ++ T316).length = 32768; rw [List.length_append, len316]; rfl
-theorem len314 : T314.length = 32871 := by
-  show (S314 ++ T315).length = 32871; rw [List.length_append, len315]; rfl
-theorem len313 : T313.length = 32979 := by
-  show (S313 ++ T314).length = 32979; rw [List.length_append, len314]; rfl
-theorem len312 : T312.length = 33599 := by
-  show (S312 ++ T313).length = 33599; rw [List.length_append, len313]; rfl
-theorem len311 : T311.length = 33779 := by
-  show (S311 ++ T312).length = 33779; rw [List.length_append, len312]; rfl
-theorem len310 : T310.length = 33896 := by
-  show (S310 ++ T311).length = 33896; rw [List.length_append, len311]; rfl
-theorem len309 : T309.length = 33902 := by
-  show (S309 ++ T310).length = 33902; rw [List.length_append, len310]; rfl
-theorem len308 : T308.length = 33908 := by
-  show (S308 ++ T309).length = 33908; rw [List.length_append, len309]; rfl
-theorem len307 : T307.length = 33914 := by
-  show (S307 ++ T308).length = 33914; rw [List.length_append, len308]; rfl
-theorem len306 : T306.length = 33920 := by
-  show (S306 ++ T307).length = 33920; rw [List.length_append, len307]; rfl
-theorem len305 : T305.length = 33926 := by
-  show (S305 ++ T306).length = 33926; rw [List.length_append, len306]; rfl
-theorem len304 : T304.length = 33942 := by
-  show (S304 ++ T305).length = 33942; rw [List.length_append, len305]; rfl
-theorem len303 : T303.length = 34005 := by
-  show (S303 ++ T304).length = 34005; rw [List.length_append, len304]; rfl
-theorem len302 : T302.length = 34056 := by
-  show (S302 ++ T303).length = 34056; rw [List.length_append, len303]; rfl
-theorem len301 : T301.length = 34082 := by
-  show (S301 ++ T302).length = 34082; rw [List.length_append, len302]; rfl
-theorem len300 : T300.length = 34128 := by
-  show (S300 ++ T301).length = 34128; rw [List.length_append, len301]; rfl
-theorem len299 : T299.length = 34181 := by
-  show (S299 ++ T300).length = 34181; rw [List.length_append, len300]; rfl
-theorem len298 : T298.length = 34341 := by
-  show (S298 ++ T299).length = 34341; rw [List.length_append, len299]; rfl
-theorem len297 : T297.length = 34411 := by
-  show (S297 ++ T298).length = 34411; rw [List.length_append, len298]; rfl
-theorem len296 : T296.length = 34555 := by
-  show (S296 ++ T297).length = 34555; rw [List.length_append, len297]; rfl
-theorem len295 : T295.length = 34616 := by
-  show (S295 ++ T296).length = 34616; rw [List.length_append, len296]; rfl
-theorem len294 : T294.length = 34697 := by
-  show (S294 ++ T295).length = 34697; rw [List.length_append, len295]; rfl
-theorem len293 : T293.length = 34778 := by
-  show (S293 ++ T294).length = 34778; rw [List.length_append, len294]; rfl
-theorem len292 : T292.length = 34930 := by
-  show (S292 ++ T293).length = 34930; rw [List.length_append, len293]; rfl
-theorem len291 : T291.length = 35035 := by
-  show (S291 ++ T292).length = 35035; rw [List.length_append, len292]; rfl
-theorem len290 : T290.length = 35088 := by
-  show (S290 ++ T291).length = 35088; rw [List.length_append, len291]; rfl
-theorem len289 : T289.length = 35147 := by
-  show (S289 ++ T290).length = 35147; rw [List.length_append, len290]; rfl
-theorem len288 : T288.length = 35160 := by
-  show (S288 ++ T289).length = 35160; rw [List.length_append, len289]; rfl
-theorem len287 : T287.length = 35166 := by
-  show (S287 ++ T288).length = 35166; rw [List.length_append, len288]; rfl
-theorem len286 : T286.length = 35172 := by
-  show (S286 ++ T287).length = 35172; rw [List.length_append, len287]; rfl
-theorem len285 : T285.length = 35178 := by
-  show (S285 ++ T286).length = 35178; rw [List.length_append, len286]; rfl
-theorem len284 : T284.length = 35184 := by
-  show (S284 ++ T285).length = 35184; rw [List.length_append, len285]; rfl
-theorem len283 : T283.length = 35190 := by
-  show (S283 ++ T284).length = 35190; rw [List.length_append, len284]; rfl
-theorem len282 : T282.length = 35196 := by
-  show (S282 ++ T283).length = 35196; rw [List.length_append, len283]; rfl
-theorem len281 : T281.length = 35202 := by
-  show (S281 ++ T282).length = 35202; rw [List.length_append, len282]; rfl
-theorem len280 : T280.length = 35208 := by
-  show (S280 ++ T281).length = 35208; rw [List.length_append, len281]; rfl
-theorem len279 : T279.length = 35214 := by
-  show (S279 ++ T280).length = 35214; rw [List.length_append, len280]; rfl
-theorem len278 : T278.length = 35220 := by
-  show (S278 ++ T279).length = 35220; rw [List.length_append, len279]; rfl
-theorem len277 : T277.length = 35226 := by
-  show (S277 ++ T278).length = 35226; rw [List.length_append, len278]; rfl
-theorem len276 : T276.length = 35232 := by
-  show (S276 ++ T277).length = 35232; rw [List.length_append, len277]; rfl
-theorem len275 : T275.length = 35238 := by
-  show (S275 ++ T276).length = 35238; rw [List.length_append, len276]; rfl
-theorem len274 : T274.length = 35244 := by
-  show (S274 ++ T275).length = 35244; rw [List.length_append, len275]; rfl
-theorem len273 : T273.length = 35250 := by
-  show (S273 ++ T274).length = 35250; rw [List.length_append, len274]; rfl
-theorem len272 : T272.length = 35278 := by
-  show (S272 ++ T273).length = 35278; rw [List.length_append, len273]; rfl
-theorem len271 : T271.length = 35314 := by
-  show (S271 ++ T272).length = 35314; rw [List.length_append, len272]; rfl
-theorem len270 : T270.length = 35416 := by
-  show (S270 ++ T271).length = 35416; rw [List.length_append, len271]; rfl
-theorem len269 : T269.length = 35435 := by
-  show (S269 ++ T270).length = 35435; rw [List.length_append, len270]; rfl
-theorem len268 : T268.length = 35523 := by
-  show (S268 ++ T269).length = 35523; rw [List.length_append, len269]; rfl
-theorem len267 : T267.length = 35609 := by
-  show (S267 ++ T268).length = 35609; rw [List.length_append, len268]; rfl
-theorem len266 : T266.length = 35984 := by
-  show (S266 ++ T267).length = 35984; rw [List.length_append, len267]; rfl
-theorem len265 : T265.length = 36181 := by
-  show (S265 ++ T266).length = 36181; rw [List.length_append, len266]; rfl
-theorem len264 : T264.length = 36367 := by
-  show (S264 ++ T265).length = 36367; rw [List.length_append, len265]; rfl
-theorem len263 : T263.length = 36485 := by
-  show (S263 ++ T264).length = 36485; rw [List.length_append, len264]; rfl
-theorem len262 : T262.length = 36580 := by
-  show (S262 ++ T263).length = 36580; rw [List.length_append, len263]; rfl
-theorem len261 : T261.length = 36754 := by
-  show (S261 ++ T262).length = 36754; rw [List.length_append, len262]; rfl
-theorem len260 : T260.length = 36786 := by
-  show (S260 ++ T261).length = 36786; rw [List.length_append, len261]; rfl
-theorem len259 : T259.length = 36834 := by
-  show (S259 ++ T260).length = 36834; rw [List.length_append, len260]; rfl
-theorem len258 : T258.length = 36956 := by
-  show (S258 ++ T259).length = 36956; rw [List.length_append, len259]; rfl
-theorem len257 : T257.length = 37179 := by
-  show (S257 ++ T258).length = 37179; rw [List.length_append, len258]; rfl
-theorem len256 : T256.length = 37253 := by
-  show (S256 ++ T257).length = 37253; rw [List.length_append, len257]; rfl
-theorem len255 : T255.length = 37518 := by
-  show (S255 ++ T256).length = 37518; rw [List.length_append, len256]; rfl
-theorem len254 : T254.length = 37722 := by
-  show (S254 ++ T255).length = 37722; rw [List.length_append, len255]; rfl
-theorem len253 : T253.length = 37880 := by
-  show (S253 ++ T254).length = 37880; rw [List.length_append, len254]; rfl
-theorem len252 : T252.length = 38016 := by
-  show (S252 ++ T253).length = 38016; rw [List.length_append, len253]; rfl
-theorem len251 : T251.length = 38203 := by
-  show (S251 ++ T252).length = 38203; rw [List.length_append, len252]; rfl
-theorem len250 : T250.length = 38278 := by
-  show (S250 ++ T251).length = 38278; rw [List.length_append, len251]; rfl
-theorem len249 : T249.length = 38331 := by
-  show (S249 ++ T250).length = 38331; rw [List.length_append, len250]; rfl
-theorem len248 : T248.length = 38648 := by
-  show (S248 ++ T249).length = 38648; rw [List.length_append, len249]; rfl
-theorem len247 : T247.length = 38696 := by
-  show (S247 ++ T248).length = 38696; rw [List.length_append, len248]; rfl
-theorem len246 : T246.length = 39095 := by
-  show (S246 ++ T247).length = 39095; rw [List.length_append, len247]; rfl
-theorem len245 : T245.length = 39386 := by
-  show (S245 ++ T246).length = 39386; rw [List.length_append, len246]; rfl
-theorem len244 : T244.length = 39709 := by
-  show (S244 ++ T245).length = 39709; rw [List.length_append, len245]; rfl
-theorem len243 : T243.length = 39755 := by
-  show (S243 ++ T244).length = 39755; rw [List.length_append, len244]; rfl
-theorem len242 : T242.length = 39815 := by
-  show (S242 ++ T243).length = 39815; rw [List.length_append, len243]; rfl
-theorem len241 : T241.length = 40115 := by
-  show (S241 ++ T242).length = 40115; rw [List.length_append, len242]; rfl
-theorem len240 : T240.length = 40142 := by
-  show (S240 ++ T241).length = 40142; rw [List.length_append, len241]; rfl
-theorem len239 : T239.length = 40205 := by
-  show (S239 ++ T240).length = 40205; rw [List.length_append, len240]; rfl
-theorem len238 : T238.length = 40587 := by
-  show (S238 ++ T239).length = 40587; rw [List.length_append, len239]; rfl
-theorem len237 : T237.length = 40664 := by
-  show (S237 ++ T238).length = 40664; rw [List.length_append, len238]; rfl
-theorem len236 : T236.length = 40967 := by
-  show (S236 ++ T237).length = 40967; rw [List.length_append, len237]; rfl
-theorem len235 : T235.length = 41024 := by
-  show (S235 ++ T236).length = 41024; rw [List.length_append, len236]; rfl
-theorem len234 : T234.length = 41143 := by
-  show (S234 ++ T235).length = 41143; rw [List.length_append, len235]; rfl
-theorem len233 : T233.length = 41283 := by
-  show (S233 ++ T234).length = 41283; rw [List.length_append, len234]; rfl
-theorem len232 : T232.length = 41426 := by
-  show (S232 ++ T233).length = 41426; rw [List.length_append, len233]; rfl
-theorem len231 : T231.length = 41506 := by
-  show (S231 ++ T232).length = 41506; rw [List.length_append, len232]; rfl
-theorem len230 : T230.length = 41761 := by
-  show (S230 ++ T231).length = 41761; rw [List.length_append, len231]; rfl
-theorem len229 : T229.length = 41819 := by
-  show (S229 ++ T230).length = 41819; rw [List.length_append, len230]; rfl
-theorem len228 : T228.length = 41864 := by
-  show (S228 ++ T229).length = 41864; rw [List.length_append, len229]; rfl
-theorem len227 : T227.length = 41893 := by
-  show (S227 ++ T228).length = 41893; rw [List.length_append, len228]; rfl
-theorem len226 : T226.length = 41919 := by
-  show (S226 ++ T227).length = 41919; rw [List.length_append, len227]; rfl
-theorem len225 : T225.length = 41988 := by
-  show (S225 ++ T226).length = 41988; rw [List.length_append, len226]; rfl
-theorem len224 : T224.length = 42099 := by
-  show (S224 ++ T225).length = 42099; rw [List.length_append, len225]; rfl
-theorem len223 : T223.length = 42162 := by
-  show (S223 ++ T224).length = 42162; rw [List.length_append, len224]; rfl
-theorem len222 : T222.length = 42195 := by
-  show (S222 ++ T223).length = 42195; rw [List.length_append, len223]; rfl
-theorem len221 : T221.length = 42282 := by
-  show (S221 ++ T222).length = 42282; rw [List.length_append, len222]; rfl
-theorem len220 : T220.length = 42389 := by
-  show (S220 ++ T221).length = 42389; rw [List.length_append, len221]; rfl
-theorem len219 : T219.length = 42429 := by
-  show (S219 ++ T220).length = 42429; rw [List.length_append, len220]; rfl
-theorem len218 : T218.length = 42500 := by
-  show (S218 ++ T219).length = 42500; rw [List.length_append, len219]; rfl
-theorem len217 : T217.length = 42614 := by
-  show (S217 ++ T218).length = 42614; rw [List.length_append, len218]; rfl
-theorem len216 : T216.length = 42692 := by
-  show (S216 ++ T217).length = 42692; rw [List.length_append, len217]; rfl
-theorem len215 : T215.length = 42767 := by
-  show (S215 ++ T216).length = 42767; rw [List.length_append, len216]; rfl
-theorem len214 : T214.length = 42824 := by
-  show (S214 ++ T215).length = 42824; rw [List.length_append, len215]; rfl
-theorem len213 : T213.length = 42931 := by
-  show (S213 ++ T214).length = 42931; rw [List.length_append, len214]; rfl
-theorem len212 : T212.length = 42974 := by
-  show (S212 ++ T213).length = 42974; rw [List.length_append, len213]; rfl
-theorem len211 : T211.length = 43211 := by
-  show (S211 ++ T212).length = 43211; rw [List.length_append, len212]; rfl
-theorem len210 : T210.length = 43250 := by
-  show (S210 ++ T211).length = 43250; rw [List.length_append, len211]; rfl
-theorem len209 : T209.length = 43303 := by
-  show (S209 ++ T210).length = 43303; rw [List.length_append, len210]; rfl
-theorem len208 : T208.length = 43392 := by
-  show (S208 ++ T209).length = 43392; rw [List.length_append, len209]; rfl
-theorem len207 : T207.length = 43645 := by
-  show (S207 ++ T208).length = 43645; rw [List.length_append, len208]; rfl
-theorem len206 : T206.length = 43674 := by
-  show (S206 ++ T207).length = 43674; rw [List.length_append, len207]; rfl
-theorem len205 : T205.length = 43809 := by
-  show (S205 ++ T206).length = 43809; rw [List.length_append, len206]; rfl
-theorem len204 : T204.length = 43860 := by
-  show (S204 ++ T205).length = 43860; rw [List.length_append, len205]; rfl
-theorem len203 : T203.length = 43884 := by
-  show (S203 ++ T204).length = 43884; rw [List.length_append, len204]; rfl
-theorem len202 : T202.length = 44025 := by
-  show (S202 ++ T203).length = 44025; rw [List.length_append, len203]; rfl
-theorem len201 : T201.length = 44052 := by
-  show (S201 ++ T202).length = 44052; rw [List.length_append, len202]; rfl
-theorem len200 : T200.length = 44272 := by
-  show (S200 ++ T201).length = 44272; rw [List.length_append, len201]; rfl
-theorem len199 : T199.length = 44342 := by
-  show (S199 ++ T200).length = 44342; rw [List.length_append, len200]; rfl
-theorem len198 : T198.length = 44463 := by
-  show (S198 ++ T199).length = 44463; rw [List.length_append, len199]; rfl
-theorem len197 : T197.length = 44503 := by
-  show (S197 ++ T198).length = 44503; rw [List.length_append, len198]; rfl
-theorem len196 : T196.length = 44682 := by
-  show (S196 ++ T197).length = 44682; rw [List.length_append, len197]; rfl
-theorem len195 : T195.length = 44732 := by
-  show (S195 ++ T196).length = 44732; rw [List.length_append, len196]; rfl
-theorem len194 : T194.length = 44798 := by
-  show (S194 ++ T195).length = 44798; rw [List.length_append, len195]; rfl
-theorem len193 : T193.length = 44860 := by
-  show (S193 ++ T194).length = 44860; rw [List.length_append, len194]; rfl
-theorem len192 : T192.length = 44889 := by
-  show (S192 ++ T193).length = 44889; rw [List.length_append, len193]; rfl
-theorem len191 : T191.length = 45144 := by
-  show (S191 ++ T192).length = 45144; rw [List.length_append, len192]; rfl
-theorem len190 : T190.length = 45218 := by
-  show (S190 ++ T191).length = 45218; rw [List.length_append, len191]; rfl
-theorem len189 : T189.length = 45242 := by
-  show (S189 ++ T190).length = 45242; rw [List.length_append, len190]; rfl
-theorem len188 : T188.length = 45267 := by
-  show (S188 ++ T189).length = 45267; rw [List.length_append, len189]; rfl
-theorem len187 : T187.length = 45404 := by
-  show (S187 ++ T188).length = 45404; rw [List.length_append, len188]; rfl
-theorem len186 : T186.length = 45572 := by
-  show (S186 ++ T187).length = 45572; rw [List.length_append, len187]; rfl
-theorem len185 : T185.length = 45743 := by
-  show (S185 ++ T186).length = 45743; rw [List.length_append, len186]; rfl
-theorem len184 : T184.length = 45982 := by
-  show (S184 ++ T185).length = 45982; rw [List.length_append, len185]; rfl
-theorem len183 : T183.length = 46076 := by
-  show (S183 ++ T184).length = 46076; rw [List.length_append, len184]; rfl
-theorem len182 : T182.length = 46406 := by
-  show (S182 ++ T183).length = 46406; rw [List.length_append, len183]; rfl
-theorem len181 : T181.length = 46470 := by
-  show (S181 ++ T182).length = 46470; rw [List.length_append, len182]; rfl
-theorem len180 : T180.length = 46564 := by
-  show (S180 ++ T181).length = 46564; rw [List.length_append, len181]; rfl
-theorem len179 : T179.length = 46599 := by
-  show (S179 ++ T180).length = 46599; rw [List.length_append, len180]; rfl
-theorem len178 : T178.length = 46640 := by
-  show (S178 ++ T179).length = 46640; rw [List.length_append, len179]; rfl
-theorem len177 : T177.length = 46691 := by
-  show (S177 ++ T178).length = 46691; rw [List.length_append, len178]; rfl
-theorem len176 : T176.length = 46755 := by
-  show (S176 ++ T177).length = 46755; rw [List.length_append, len177]; rfl
-theorem len175 : T175.length = 46808 := by
-  show (S175 ++ T176).length = 46808; rw [List.length_append, len176]; rfl
-theorem len174 : T174.length = 46858 := by
-  show (S174 ++ T175).length = 46858; rw [List.length_append, len175]; rfl
-theorem len173 : T173.length = 46884 := by
-  show (S173 ++ T174).length = 46884; rw [List.length_append, len174]; rfl
-theorem len172 : T172.length = 47010 := by
-  show (S172 ++ T173).length = 47010; rw [List.length_append, len173]; rfl
-theorem len171 : T171.length = 47065 := by
-  show (S171 ++ T172).length = 47065; rw [List.length_append, len172]; rfl
-theorem len170 : T170.length = 47548 := by
-  show (S170 ++ T171).length = 47548; rw [List.length_append, len171]; rfl
-theorem len169 : T169.length = 47612 := by
-  show (S169 ++ T170).length = 47612; rw [List.length_append, len170]; rfl
-theorem len168 : T168.length = 47819 := by
-  show (S168 ++ T169).length = 47819; rw [List.length_append, len169]; rfl
-theorem len167 : T167.length = 47890 := by
-  show (S167 ++ T168).length = 47890; rw [List.length_append, len168]; rfl
-theorem len166 : T166.length = 47953 := by
-  show (S166 ++ T167).length = 47953; rw [List.length_append, len167]; rfl
-theorem len165 : T165.length = 48049 := by
-  show (S165 ++ T166).length = 48049; rw [List.length_append, len166]; rfl
-theorem len164 : T164.length = 48237 := by
-  show (S164 ++ T165).length = 48237; rw [List.length_append, len165]; rfl
-theorem len163 : T163.length = 48260 := by
-  show (S163 ++ T164).length = 48260; rw [List.length_append, len164]; rfl
-theorem len162 : T162.length = 48316 := by
-  show (S162 ++ T163).length = 48316; rw [List.length_append, len163]; rfl
-theorem len161 : T161.length = 48355 := by
-  show (S161 ++ T162).length = 48355; rw [List.length_append, len162]; rfl
-theorem len160 : T160.length = 48403 := by
-  show (S160 ++ T161).length = 48403; rw [List.length_append, len161]; rfl
-theorem len159 : T159.length = 48559 := by
-  show (S159 ++ T160).length = 48559; rw [List.length_append, len160]; rfl
-theorem len158 : T158.length = 48640 := by
-  show (S158 ++ T159).length = 48640; rw [List.length_append, len159]; rfl
-theorem len157 : T157.length = 48714 := by
-  show (S157 ++ T158).length = 48714; rw [List.length_append, len158]; rfl
-theorem len156 : T156.length = 48782 := by
-  show (S156 ++ T157).length = 48782; rw [List.length_append, len157]; rfl
-theorem len155 : T155.length = 48846 := by
-  show (S155 ++ T156).length = 48846; rw [List.length_append, len156]; rfl
-theorem len154 : T154.length = 48901 := by
-  show (S154 ++ T155).length = 48901; rw [List.length_append, len155]; rfl
-theorem len153 : T153.length = 48931 := by
-  show (S153 ++ T154).length = 48931; rw [List.length_append, len154]; rfl
-theorem len152 : T152.length = 48989 := by
-  show (S152 ++ T153).length = 48989; rw [List.length_append, len153]; rfl
-theorem len151 : T151.length = 49137 := by
-  show (S151 ++ T152).length = 49137; rw [List.length_append, len152]; rfl
-theorem len150 : T150.length = 49657 := by
-  show (S150 ++ T151).length = 49657; rw [List.length_append, len151]; rfl
-theorem len149 : T149.length = 49682 := by
-  show (S149 ++ T150).length = 49682; rw [List.length_append, len150]; rfl
-theorem len148 : T148.length = 49785 := by
-  show (S148 ++ T149).length = 49785; rw [List.length_append, len149]; rfl
-theorem len147 : T147.length = 49902 := by
-  show (S147 ++ T148).length = 49902; rw [List.length_append, len148]; rfl
-theorem len146 : T146.length = 49997 := by
-  show (S146 ++ T147).length = 49997; rw [List.length_append, len147]; rfl
-theorem len145 : T145.length = 50041 := by
-  show (S145 ++ T146).length = 50041; rw [List.length_append, len146]; rfl
-theorem len144 : T144.length = 50141 := by
-  show (S144 ++ T145).length = 50141; rw [List.length_append, len145]; rfl
-theorem len143 : T143.length = 50259 := by
-  show (S143 ++ T144).length = 50259; rw [List.length_append, len144]; rfl
-theorem len142 : T142.length = 50334 := by
-  show (S142 ++ T143).length = 50334; rw [List.length_append, len143]; rfl
-theorem len141 : T141.length = 50392 := by
-  show (S141 ++ T142).length = 50392; rw [List.length_append, len142]; rfl
-theorem len140 : T140.length = 50436 := by
-  show (S140 ++ T141).length = 50436; rw [List.length_append, len141]; rfl
-theorem len139 : T139.length = 51562 := by
-  show (S139 ++ T140).length = 51562; rw [List.length_append, len140]; rfl
-theorem len138 : T138.length = 51629 := by
-  show (S138 ++ T139).length = 51629; rw [List.length_append, len139]; rfl
-theorem len137 : T137.length = 51726 := by
-  show (S137 ++ T138).length = 51726; rw [List.length_append, len138]; rfl
-theorem len136 : T136.length = 51858 := by
-  show (S136 ++ T137).length = 51858; rw [List.length_append, len137]; rfl
-theorem len135 : T135.length = 51995 := by
-  show (S135 ++ T136).length = 51995; rw [List.length_append, len136]; rfl
-theorem len134 : T134.length = 52171 := by
-  show (S134 ++ T135).length = 52171; rw [List.length_append, len135]; rfl
-theorem len133 : T133.length = 52285 := by
-  show (S133 ++ T134).length = 52285; rw [List.length_append, len134]; rfl
-theorem len132 : T132.length = 52602 := by
-  show (S132 ++ T133).length = 52602; rw [List.length_append, len133]; rfl
-theorem len131 : T131.length = 52845 := by
-  show (S131 ++ T132).length = 52845; rw [List.length_append, len132]; rfl
-theorem len130 : T130.length = 52910 := by
-  show (S130 ++ T131).length = 52910; rw [List.length_append, len131]; rfl
-theorem len129 : T129.length = 52968 := by
-  show (S129 ++ T130).length = 52968; rw [List.length_append, len130]; rfl
-theorem len128 : T128.length = 53038 := by
-  show (S128 ++ T129).length = 53038; rw [List.length_append, len129]; rfl
-theorem len127 : T127.length = 53613 := by
-  show (S127 ++ T128).length = 53613; rw [List.length_append, len128]; rfl
-theorem len126 : T126.length = 53645 := by
-  show (S126 ++ T127).length = 53645; rw [List.length_append, len127]; rfl
-theorem len125 : T125.length = 53691 := by
-  show (S125 ++ T126).length = 53691; rw [List.length_append, len126]; rfl
-theorem len124 : T124.length = 53738 := by
-  show (S124 ++ T125).length = 53738; rw [List.length_append, len125]; rfl
-theorem len123 : T123.length = 53763 := by
-  show (S123 ++ T124).length = 53763; rw [List.length_append, len124]; rfl
-theorem len122 : T122.length = 53812 := by
-  show (S122 ++ T123).length = 53812; rw [List.length_append, len123]; rfl
-theorem len121 : T121.length = 53899 := by
-  show (S121 ++ T122).length = 53899; rw [List.length_append, len122]; rfl
-theorem len120 : T120.length = 54204 := by
-  show (S120 ++ T121).length = 54204; rw [List.length_append, len121]; rfl
-theorem len119 : T119.length = 54677 := by
-  show (S119 ++ T120).length = 54677; rw [List.length_append, len120]; rfl
-theorem len118 : T118.length = 54707 := by
-  show (S118 ++ T119).length = 54707; rw [List.length_append, len119]; rfl
-theorem len117 : T117.length = 54786 := by
-  show (S117 ++ T118).length = 54786; rw [List.length_append, len118]; rfl
-theorem len116 : T116.length = 54863 := by
-  show (S116 ++ T117).length = 54863; rw [List.length_append, len117]; rfl
-theorem len115 : T115.length = 54957 := by
-  show (S115 ++ T116).length = 54957; rw [List.length_append, len116]; rfl
-theorem len114 : T114.length = 55092 := by
-  show (S114 ++ T115).length = 55092; rw [List.length_append, len115]; rfl
-theorem len113 : T113.length = 55195 := by
-  show (S113 ++ T114).length = 55195; rw [List.length_append, len114]; rfl
-theorem len112 : T112.length = 55275 := by
-  show (S112 ++ T113).length = 55275; rw [List.length_append, len113]; rfl
-theorem len111 : T111.length = 55982 := by
-  show (S111 ++ T112).length = 55982; rw [List.length_append, len112]; rfl
-theorem len110 : T110.length = 56357 := by
-  show (S110 ++ T111).length = 56357; rw [List.length_append, len111]; rfl
-theorem len109 : T109.length = 56403 := by
-  show (S109 ++ T110).length = 56403; rw [List.length_append, len110]; rfl
-theorem len108 : T108.length = 56466 := by
-  show (S108 ++ T109).length = 56466; rw [List.length_append, len109]; rfl
-theorem len107 : T107.length = 56611 := by
-  show (S107 ++ T108).length = 56611; rw [List.length_append, len108]; rfl
-theorem len106 : T106.length = 56735 := by
-  show (S106 ++ T107).length = 56735; rw [List.length_append, len107]; rfl
-theorem len105 : T105.length = 56831 := by
-  show (S105 ++ T106).length = 56831; rw [List.length_append, len106]; rfl
-theorem len104 : T104.length = 57009 := by
-  show (S104 ++ T105).length = 57009; rw [List.length_append, len105]; rfl
-theorem len103 : T103.length = 57792 := by
-  show (S103 ++ T104).length = 57792; rw [List.length_append, len104]; rfl
-theorem len102 : T102.length = 58094 := by
-  show (S102 ++ T103).length = 58094; rw [List.length_append, len103]; rfl
-theorem len101 : T101.length = 58486 := by
-  show (S101 ++ T102).length = 58486; rw [List.length_append, len102]; rfl
-theorem len100 : T100.length = 58535 := by
-  show (S100 ++ T101).length = 58535; rw [List.length_append, len101]; rfl
-theorem len99 : T99.length = 58580 := by
-  show (S99 ++ T100).length = 58580; rw [List.length_append, len100]; rfl
-theorem len98 : T98.length = 58625 := by
-  show (S98 ++ T99).length = 58625; rw [List.length_append, len99]; rfl
-theorem len97 : T97.length = 58658 := by
-  show (S97 ++ T98).length = 58658; rw [List.length_append, len98]; rfl
-theorem len96 : T96.length = 58832 := by
-  show (S96 ++ T97).length = 58832; rw [List.length_append, len97]; rfl
-theorem len95 : T95.length = 59107 := by
-  show (S95 ++ T96).length = 59107; rw [List.length_append, len96]; rfl
-theorem len94 : T94.length = 59171 := by
-  show (S94 ++ T95).length = 59171; rw [List.length_append, len95]; rfl
-theorem len93 : T93.length = 59196 := by
-  show (S93 ++ T94).length = 59196; rw [List.length_append, len94]; rfl
-theorem len92 : T92.length = 59270 := by
-  show (S92 ++ T93).length = 59270; rw [List.length_append, len93]; rfl
-theorem len91 : T91.length = 59422 := by
-  show (S91 ++ T92).length = 59422; rw [List.length_append, len92]; rfl
-theorem len90 : T90.length = 59600 := by
-  show (S90 ++ T91).length = 59600; rw [List.length_append, len91]; rfl
-theorem len89 : T89.length = 59655 := by
-  show (S89 ++ T90).length = 59655; rw [List.length_append, len90]; rfl
-theorem len88 : T88.length = 59728 := by
-  show (S88 ++ T89).length = 59728; rw [List.length_append, len89]; rfl
-theorem len87 : T87.length = 59750 := by
-  show (S87 ++ T88).length = 59750; rw [List.length_append, len88]; rfl
-theorem len86 : T86.length = 59903 := by
-  show (S86 ++ T87).length = 59903; rw [List.length_append, len87]; rfl
-theorem len85 : T85.length = 60078 := by
-  show (S85 ++ T86).length = 60078; rw [List.length_append, len86]; rfl
-theorem len84 : T84.length = 60138 := by
-  show (S84 ++ T85).length = 60138; rw [List.length_append, len85]; rfl
-theorem len83 : T83.length = 60213 := by
-  show (S83 ++ T84).length = 60213; rw [List.length_append, len84]; rfl
-theorem len82 : T82.length = 60976 := by
-  show (S82 ++ T83).length = 60976; rw [List.length_append, len83]; rfl
-theorem len81 : T81.length = 61065 := by
-  show (S81 ++ T82).length = 61065; rw [List.length_append, len82]; rfl
-theorem len80 : T80.length = 61115 := by
-  show (S80 ++ T81).length = 61115; rw [List.length_append, len81]; rfl
-theorem len79 : T79.length = 61155 := by
-  show (S79 ++ T80).length = 61155; rw [List.length_append, len80]; rfl
-theorem len78 : T78.length = 61345 := by
-  show (S78 ++ T79).length = 61345; rw [List.length_append, len79]; rfl
-theorem len77 : T77.length = 61370 := by
-  show (S77 ++ T78).length = 61370; rw [List.length_append, len78]; rfl
-theorem len76 : T76.length = 61426 := by
-  show (S76 ++ T77).length = 61426; rw [List.length_append, len77]; rfl
-theorem len75 : T75.length = 62797 := by
-  show (S75 ++ T76).length = 62797; rw [List.length_append, len76]; rfl
-theorem len74 : T74.length = 62893 := by
-  show (S74 ++ T75).length = 62893; rw [List.length_append, len75]; rfl
-theorem len73 : T73.length = 62936 := by
-  show (S73 ++ T74).length = 62936; rw [List.length_append, len74]; rfl
-theorem len72 : T72.length = 62962 := by
-  show (S72 ++ T73).length = 62962; rw [List.length_append, len73]; rfl
-theorem len71 : T71.length = 62997 := by
-  show (S71 ++ T72).length = 62997; rw [List.length_append, len72]; rfl
-theorem len70 : T70.length = 63130 := by
-  show (S70 ++ T71).length = 63130; rw [List.length_append, len71]; rfl
-theorem len69 : T69.length = 63218 := by
-  show (S69 ++ T70).length = 63218; rw [List.length_append, len70]; rfl
-theorem len68 : T68.length = 63343 := by
-  show (S68 ++ T69).length = 63343; rw [List.length_append, len69]; rfl
-theorem len67 : T67.length = 63506 := by
-  show (S67 ++ T68).length = 63506; rw [List.length_append, len68]; rfl
-theorem len66 : T66.length = 63661 := by
-  show (S66 ++ T67).length = 63661; rw [List.length_append, len67]; rfl
-theorem len65 : T65.length = 63702 := by
-  show (S65 ++ T66).length = 63702; rw [List.length_append, len66]; rfl
-theorem len64 : T64.length = 63761 := by
-  show (S64 ++ T65).length = 63761; rw [List.length_append, len65]; rfl
-theorem len63 : T63.length = 63906 := by
-  show (S63 ++ T64).length = 63906; rw [List.length_append, len64]; rfl
-theorem len62 : T62.length = 64054 := by
-  show (S62 ++ T63).length = 64054; rw [List.length_append, len63]; rfl
-theorem len61 : T61.length = 64103 := by
-  show (S61 ++ T62).length = 64103; rw [List.length_append, len62]; rfl
-theorem len60 : T60.length = 64167 := by
-  show (S60 ++ T61).length = 64167; rw [List.length_append, len61]; rfl
-theorem len59 : T59.length = 64221 := by
-  show (S59 ++ T60).length = 64221; rw [List.length_append, len60]; rfl
-theorem len58 : T58.length = 64295 := by
-  show (S58 ++ T59).length = 64295; rw [List.length_append, len59]; rfl
-theorem len57 : T57.length = 64389 := by
-  show (S57 ++ T58).length = 64389; rw [List.length_append, len58]; rfl
-theorem len56 : T56.length = 64474 := by
-  show (S56 ++ T57).length = 64474; rw [List.length_append, len57]; rfl
-theorem len55 : T55.length = 64542 := by
-  show (S55 ++ T56).length = 64542; rw [List.length_append, len56]; rfl
-theorem len54 : T54.length = 64630 := by
-  show (S54 ++ T55).length = 64630; rw [List.length_append, len55]; rfl
-theorem len53 : T53.length = 64699 := by
-  show (S53 ++ T54).length = 64699; rw [List.length_append, len54]; rfl
-theorem len52 : T52.length = 64836 := by
-  show (S52 ++ T53).length = 64836; rw [List.length_append, len53]; rfl
-theorem len51 : T51.length = 64889 := by
-  show (S51 ++ T52).length = 64889; rw [List.length_append, len52]; rfl
-theorem len50 : T50.length = 65192 := by
-  show (S50 ++ T51).length = 65192; rw [List.length_append, len51]; rfl
-theorem len49 : T49.length = 65436 := by
-  show (S49 ++ T50).length = 65436; rw [List.length_append, len50]; rfl
-theorem len48 : T48.length = 65461 := by
-  show (S48 ++ T49).length = 65461; rw [List.length_append, len49]; rfl
-theorem len47 : T47.length = 65483 := by
-  show (S47 ++ T48).length = 65483; rw [List.length_append, len48]; rfl
-theorem len46 : T46.length = 66341 := by
-  show (S46 ++ T47).length = 66341; rw [List.length_append, len47]; rfl
-theorem len45 : T45.length = 66379 := by
-  show (S45 ++ T46).length = 66379; rw [List.length_append, len46]; rfl
-theorem len44 : T44.length = 66447 := by
-  show (S44 ++ T45).length = 66447; rw [List.length_append, len45]; rfl
-theorem len43 : T43.length = 66488 := by
-  show (S43 ++ T44).length = 66488; rw [List.length_append, len44]; rfl
-theorem len42 : T42.length = 66909 := by
-  show (S42 ++ T43).length = 66909; rw [List.length_append, len43]; rfl
-theorem len41 : T41.length = 67653 := by
-  show (S41 ++ T42).length = 67653; rw [List.length_append, len42]; rfl
-theorem len40 : T40.length = 68450 := by
-  show (S40 ++ T41).length = 68450; rw [List.length_append, len41]; rfl
-theorem len39 : T39.length = 69265 := by
-  show (S39 ++ T40).length = 69265; rw [List.length_append, len40]; rfl
-theorem len38 : T38.length = 69364 := by
-  show (S38 ++ T39).length = 69364; rw [List.length_append, len39]; rfl
-theorem len37 : T37.length = 69396 := by
-  show (S37 ++ T38).length = 69396; rw [List.length_append, len38]; rfl
-theorem len36 : T36.length = 69428 := by
-  show (S36 ++ T37).length = 69428; rw [List.length_append, len37]; rfl
-theorem len35 : T35.length = 69511 := by
-  show (S35 ++ T36).length = 69511; rw [List.length_append, len36]; rfl
-theorem len34 : T34.length = 69559 := by
-  show (S34 ++ T35).length = 69559; rw [List.length_append, len35]; rfl
-theorem len33 : T33.length = 69587 := by
-  show (S33 ++ T34).length = 69587; rw [List.length_append, len34]; rfl
-theorem len32 : T32.length = 69814 := by
-  show (S32 ++ T33).length = 69814; rw [List.length_append, len33]; rfl
-theorem len31 : T31.length = 69990 := by
-  show (S31 ++ T32).length = 69990; rw [List.length_append, len32]; rfl
-theorem len30 : T30.length = 70087 := by
-  show (S30 ++ T31).length = 70087; rw [List.length_append, len31]; rfl
-theorem len29 : T29.length = 70196 := by
-  show (S29 ++ T30).length = 70196; rw [List.length_append, len30]; rfl
-theorem len28 : T28.length = 70382 := by
-  show (S28 ++ T29).length = 70382; rw [List.length_append, len29]; rfl
-theorem len27 : T27.length = 70444 := by
-  show (S27 ++ T28).length = 70444; rw [List.length_append, len28]; rfl
-theorem len26 : T26.length = 70497 := by
-  show (S26 ++ T27).length = 70497; rw [List.length_append, len27]; rfl
-theorem len25 : T25.length = 70557 := by
-  show (S25 ++ T26).length = 70557; rw [List.length_append, len26]; rfl
-theorem len24 : T24.length = 70701 := by
-  show (S24 ++ T25).length = 70701; rw [List.length_append, len25]; rfl
-theorem len23 : T23.length = 70775 := by
-  show (S23 ++ T24).length = 70775; rw [List.length_append, len24]; rfl
-theorem len22 : T22.length = 70848 := by
-  show (S22 ++ T23).length = 70848; rw [List.length_append, len23]; rfl
-theorem len21 : T21.length = 70987 := by
-  show (S21 ++ T22).length = 70987; rw [List.length_append, len22]; rfl
-theorem len20 : T20.length = 71081 := by
-  show (S20 ++ T21).length = 71081; rw [List.length_append, len21]; rfl
-theorem len19 : T19.length = 71219 := by
-  show (S19 ++ T20).length = 71219; rw [List.length_append, len20]; rfl
-theorem len18 : T18.length = 71258 := by
-  show (S18 ++ T19).length = 71258; rw [List.length_append, len19]; rfl
-theorem len17 : T17.length = 71278 := by
-  show (S17 ++ T18).length = 71278; rw [List.length_append, len18]; rfl
-theorem len16 : T16.length = 71310 := by
-  show (S16 ++ T17).length = 71310; rw [List.length_append, len17]; rfl
-theorem len15 : T15.length = 71369 := by
-  show (S15 ++ T16).length = 71369; rw [List.length_append, len16]; rfl
-theorem len14 : T14.length = 71484 := by
-  show (S14 ++ T15).length = 71484; rw [List.length_append, len15]; rfl
-theorem len13 : T13.length = 71553 := by
-  show (S13 ++ T14).length = 71553; rw [List.length_append, len14]; rfl
-theorem len12 : T12.length = 72027 := by
-  show (S12 ++ T13).length = 72027; rw [List.length_append, len13]; rfl
-theorem len11 : T11.length = 72679 := by
-  show (S11 ++ T12).length = 72679; rw [List.length_append, len12]; rfl
-theorem len10 : T10.length = 73003 := by
-  show (S10 ++ T11).length = 73003; rw [List.length_append, len11]; rfl
-theorem len9 : T9.length = 73115 := by
-  show (S9 ++ T10).length = 73115; rw [List.length_append, len10]; rfl
-theorem len8 : T8.length = 73142 := by
-  show (S8 ++ T9).length = 73142; rw [List.length_append, len9]; rfl
-theorem len7 : T7.length = 73210 := by
-  show (S7 ++ T8).length = 73210; rw [List.length_append, len8]; rfl
-theorem len6 : T6.length = 73266 := by
-  show (S6 ++ T7).length = 73266; rw [List.length_append, len7]; rfl
-theorem len5 : T5.length = 73333 := by
-  show (S5 ++ T6).length = 73333; rw [List.length_append, len6]; rfl
-theorem len4 : T4.length = 73355 := by
-  show (S4 ++ T5).length = 73355; rw [List.length_append, len5]; rfl
-theorem len3 : T3.length = 73361 := by
-  show (S3 ++ T4).length = 73361; rw [List.length_append, len4]; rfl
-theorem len2 : T2.length = 73367 := by
-  show (S2 ++ T3).length = 73367; rw [List.length_append, len3]; rfl
-theorem len1 : T1.length = 73373 := by
-  show (S1 ++ T2).length = 73373; rw [List.length_append, len2]; rfl
-theorem len0 : T0.length = 73379 := by
-  show (S0 ++ T1).length = 73379; rw [List.length_append, len1]; rfl
+theorem len568 : T568.length = 0 := rfl
+theorem len567 : T567.length = 39 := by
+  show (S567 ++ T568).length = 39; rw [List.length_append, len568]; rfl
+theorem len566 : T566.length = 77 := by
+  show (S566 ++ T567).length = 77; rw [List.length_append, len567]; rfl
+theorem len565 : T565.length = 149 := by
+  show (S565 ++ T566).length = 149; rw [List.length_append, len566]; rfl
+theorem len564 : T564.length = 341 := by
+  show (S564 ++ T565).length = 341; rw [List.length_append, len565]; rfl
+theorem len563 : T563.length = 465 := by
+  show (S563 ++ T564).length = 465; rw [List.length_append, len564]; rfl
+theorem len562 : T562.length = 840 := by
+  show (S562 ++ T563).length = 840; rw [List.length_append, len563]; rfl
+theorem len561 : T561.length = 1305 := by
+  show (S561 ++ T562).length = 1305; rw [List.length_append, len562]; rfl
+theorem len560 : T560.length = 1731 := by
+  show (S560 ++ T561).length = 1731; rw [List.length_append, len561]; rfl
+theorem len559 : T559.length = 1888 := by
+  show (S559 ++ T560).length = 1888; rw [List.length_append, len560]; rfl
+theorem len558 : T558.length = 1970 := by
+  show (S558 ++ T559).length = 1970; rw [List.length_append, len559]; rfl
+theorem len557 : T557.length = 2053 := by
+  show (S557 ++ T558).length = 2053; rw [List.length_append, len558]; rfl
+theorem len556 : T556.length = 2143 := by
+  show (S556 ++ T557).length = 2143; rw [List.length_append, len557]; rfl
+theorem len555 : T555.length = 2250 := by
+  show (S555 ++ T556).length = 2250; rw [List.length_append, len556]; rfl
+theorem len554 : T554.length = 2306 := by
+  show (S554 ++ T555).length = 2306; rw [List.length_append, len555]; rfl
+theorem len553 : T553.length = 2375 := by
+  show (S553 ++ T554).length = 2375; rw [List.length_append, len554]; rfl
+theorem len552 : T552.length = 2420 := by
+  show (S552 ++ T553).length = 2420; rw [List.length_append, len553]; rfl
+theorem len551 : T551.length = 2500 := by
+  show (S551 ++ T552).length = 2500; rw [List.length_append, len552]; rfl
+theorem len550 : T550.length = 2568 := by
+  show (S550 ++ T551).length = 2568; rw [List.length_append, len551]; rfl
+theorem len549 : T549.length = 2654 := by
+  show (S549 ++ T550).length = 2654; rw [List.length_append, len550]; rfl
+theorem len548 : T548.length = 2731 := by
+  show (S548 ++ T549).length = 2731; rw [List.length_append, len549]; rfl
+theorem len547 : T547.length = 2799 := by
+  show (S547 ++ T548).length = 2799; rw [List.length_append, len548]; rfl
+theorem len546 : T546.length = 2944 := by
+  show (S546 ++ T547).length = 2944; rw [List.length_append, len547]; rfl
+theorem len545 : T545.length = 3041 := by
+  show (S545 ++ T546).length = 3041; rw [List.length_append, len546]; rfl
+theorem len544 : T544.length = 3127 := by
+  show (S544 ++ T545).length = 3127; rw [List.length_append, len545]; rfl
+theorem len543 : T543.length = 3203 := by
+  show (S543 ++ T544).length = 3203; rw [List.length_append, len544]; rfl
+theorem len542 : T542.length = 3289 := by
+  show (S542 ++ T543).length = 3289; rw [List.length_append, len543]; rfl
+theorem len541 : T541.length = 3466 := by
+  show (S541 ++ T542).length = 3466; rw [List.length_append, len542]; rfl
+theorem len540 : T540.length = 3506 := by
+  show (S540 ++ T541).length = 3506; rw [List.length_append, len541]; rfl
+theorem len539 : T539.length = 3711 := by
+  show (S539 ++ T540).length = 3711; rw [List.length_append, len540]; rfl
+theorem len538 : T538.length = 3759 := by
+  show (S538 ++ T539).length = 3759; rw [List.length_append, len539]; rfl
+theorem len537 : T537.length = 3812 := by
+  show (S537 ++ T538).length = 3812; rw [List.length_append, len538]; rfl
+theorem len536 : T536.length = 3839 := by
+  show (S536 ++ T537).length = 3839; rw [List.length_append, len537]; rfl
+theorem len535 : T535.length = 4100 := by
+  show (S535 ++ T536).length = 4100; rw [List.length_append, len536]; rfl
+theorem len534 : T534.length = 4130 := by
+  show (S534 ++ T535).length = 4130; rw [List.length_append, len535]; rfl
+theorem len533 : T533.length = 4151 := by
+  show (S533 ++ T534).length = 4151; rw [List.length_append, len534]; rfl
+theorem len532 : T532.length = 4307 := by
+  show (S532 ++ T533).length = 4307; rw [List.length_append, len533]; rfl
+theorem len531 : T531.length = 4398 := by
+  show (S531 ++ T532).length = 4398; rw [List.length_append, len532]; rfl
+theorem len530 : T530.length = 4533 := by
+  show (S530 ++ T531).length = 4533; rw [List.length_append, len531]; rfl
+theorem len529 : T529.length = 5012 := by
+  show (S529 ++ T530).length = 5012; rw [List.length_append, len530]; rfl
+theorem len528 : T528.length = 5215 := by
+  show (S528 ++ T529).length = 5215; rw [List.length_append, len529]; rfl
+theorem len527 : T527.length = 5447 := by
+  show (S527 ++ T528).length = 5447; rw [List.length_append, len528]; rfl
+theorem len526 : T526.length = 5461 := by
+  show (S526 ++ T527).length = 5461; rw [List.length_append, len527]; rfl
+theorem len525 : T525.length = 5535 := by
+  show (S525 ++ T526).length = 5535; rw [List.length_append, len526]; rfl
+theorem len524 : T524.length = 5569 := by
+  show (S524 ++ T525).length = 5569; rw [List.length_append, len525]; rfl
+theorem len523 : T523.length = 5601 := by
+  show (S523 ++ T524).length = 5601; rw [List.length_append, len524]; rfl
+theorem len522 : T522.length = 5696 := by
+  show (S522 ++ T523).length = 5696; rw [List.length_append, len523]; rfl
+theorem len521 : T521.length = 5817 := by
+  show (S521 ++ T522).length = 5817; rw [List.length_append, len522]; rfl
+theorem len520 : T520.length = 5967 := by
+  show (S520 ++ T521).length = 5967; rw [List.length_append, len521]; rfl
+theorem len519 : T519.length = 6027 := by
+  show (S519 ++ T520).length = 6027; rw [List.length_append, len520]; rfl
+theorem len518 : T518.length = 6163 := by
+  show (S518 ++ T519).length = 6163; rw [List.length_append, len519]; rfl
+theorem len517 : T517.length = 6500 := by
+  show (S517 ++ T518).length = 6500; rw [List.length_append, len518]; rfl
+theorem len516 : T516.length = 7355 := by
+  show (S516 ++ T517).length = 7355; rw [List.length_append, len517]; rfl
+theorem len515 : T515.length = 8624 := by
+  show (S515 ++ T516).length = 8624; rw [List.length_append, len516]; rfl
+theorem len514 : T514.length = 8868 := by
+  show (S514 ++ T515).length = 8868; rw [List.length_append, len515]; rfl
+theorem len513 : T513.length = 9053 := by
+  show (S513 ++ T514).length = 9053; rw [List.length_append, len514]; rfl
+theorem len512 : T512.length = 9212 := by
+  show (S512 ++ T513).length = 9212; rw [List.length_append, len513]; rfl
+theorem len511 : T511.length = 9359 := by
+  show (S511 ++ T512).length = 9359; rw [List.length_append, len512]; rfl
+theorem len510 : T510.length = 9456 := by
+  show (S510 ++ T511).length = 9456; rw [List.length_append, len511]; rfl
+theorem len509 : T509.length = 9578 := by
+  show (S509 ++ T510).length = 9578; rw [List.length_append, len510]; rfl
+theorem len508 : T508.length = 9650 := by
+  show (S508 ++ T509).length = 9650; rw [List.length_append, len509]; rfl
+theorem len507 : T507.length = 9746 := by
+  show (S507 ++ T508).length = 9746; rw [List.length_append, len508]; rfl
+theorem len506 : T506.length = 9821 := by
+  show (S506 ++ T507).length = 9821; rw [List.length_append, len507]; rfl
+theorem len505 : T505.length = 9874 := by
+  show (S505 ++ T506).length = 9874; rw [List.length_append, len506]; rfl
+theorem len504 : T504.length = 10247 := by
+  show (S504 ++ T505).length = 10247; rw [List.length_append, len505]; rfl
+theorem len503 : T503.length = 10357 := by
+  show (S503 ++ T504).length = 10357; rw [List.length_append, len504]; rfl
+theorem len502 : T502.length = 10423 := by
+  show (S502 ++ T503).length = 10423; rw [List.length_append, len503]; rfl
+theorem len501 : T501.length = 10477 := by
+  show (S501 ++ T502).length = 10477; rw [List.length_append, len502]; rfl
+theorem len500 : T500.length = 10530 := by
+  show (S500 ++ T501).length = 10530; rw [List.length_append, len501]; rfl
+theorem len499 : T499.length = 11046 := by
+  show (S499 ++ T500).length = 11046; rw [List.length_append, len500]; rfl
+theorem len498 : T498.length = 11241 := by
+  show (S498 ++ T499).length = 11241; rw [List.length_append, len499]; rfl
+theorem len497 : T497.length = 11282 := by
+  show (S497 ++ T498).length = 11282; rw [List.length_append, len498]; rfl
+theorem len496 : T496.length = 11425 := by
+  show (S496 ++ T497).length = 11425; rw [List.length_append, len497]; rfl
+theorem len495 : T495.length = 11515 := by
+  show (S495 ++ T496).length = 11515; rw [List.length_append, len496]; rfl
+theorem len494 : T494.length = 11575 := by
+  show (S494 ++ T495).length = 11575; rw [List.length_append, len495]; rfl
+theorem len493 : T493.length = 11671 := by
+  show (S493 ++ T494).length = 11671; rw [List.length_append, len494]; rfl
+theorem len492 : T492.length = 11750 := by
+  show (S492 ++ T493).length = 11750; rw [List.length_append, len493]; rfl
+theorem len491 : T491.length = 11793 := by
+  show (S491 ++ T492).length = 11793; rw [List.length_append, len492]; rfl
+theorem len490 : T490.length = 11834 := by
+  show (S490 ++ T491).length = 11834; rw [List.length_append, len491]; rfl
+theorem len489 : T489.length = 11880 := by
+  show (S489 ++ T490).length = 11880; rw [List.length_append, len490]; rfl
+theorem len488 : T488.length = 11968 := by
+  show (S488 ++ T489).length = 11968; rw [List.length_append, len489]; rfl
+theorem len487 : T487.length = 12029 := by
+  show (S487 ++ T488).length = 12029; rw [List.length_append, len488]; rfl
+theorem len486 : T486.length = 12085 := by
+  show (S486 ++ T487).length = 12085; rw [List.length_append, len487]; rfl
+theorem len485 : T485.length = 12144 := by
+  show (S485 ++ T486).length = 12144; rw [List.length_append, len486]; rfl
+theorem len484 : T484.length = 12202 := by
+  show (S484 ++ T485).length = 12202; rw [List.length_append, len485]; rfl
+theorem len483 : T483.length = 12250 := by
+  show (S483 ++ T484).length = 12250; rw [List.length_append, len484]; rfl
+theorem len482 : T482.length = 12280 := by
+  show (S482 ++ T483).length = 12280; rw [List.length_append, len483]; rfl
+theorem len481 : T481.length = 12294 := by
+  show (S481 ++ T482).length = 12294; rw [List.length_append, len482]; rfl
+theorem len480 : T480.length = 12314 := by
+  show (S480 ++ T481).length = 12314; rw [List.length_append, len481]; rfl
+theorem len479 : T479.length = 12346 := by
+  show (S479 ++ T480).length = 12346; rw [List.length_append, len480]; rfl
+theorem len478 : T478.length = 12369 := by
+  show (S478 ++ T479).length = 12369; rw [List.length_append, len479]; rfl
+theorem len477 : T477.length = 12386 := by
+  show (S477 ++ T478).length = 12386; rw [List.length_append, len478]; rfl
+theorem len476 : T476.length = 12404 := by
+  show (S476 ++ T477).length = 12404; rw [List.length_append, len477]; rfl
+theorem len475 : T475.length = 12422 := by
+  show (S475 ++ T476).length = 12422; rw [List.length_append, len476]; rfl
+theorem len474 : T474.length = 12496 := by
+  show (S474 ++ T475).length = 12496; rw [List.length_append, len475]; rfl
+theorem len473 : T473.length = 12584 := by
+  show (S473 ++ T474).length = 12584; rw [List.length_append, len474]; rfl
+theorem len472 : T472.length = 12640 := by
+  show (S472 ++ T473).length = 12640; rw [List.length_append, len473]; rfl
+theorem len471 : T471.length = 12683 := by
+  show (S471 ++ T472).length = 12683; rw [List.length_append, len472]; rfl
+theorem len470 : T470.length = 12728 := by
+  show (S470 ++ T471).length = 12728; rw [List.length_append, len471]; rfl
+theorem len469 : T469.length = 12734 := by
+  show (S469 ++ T470).length = 12734; rw [List.length_append, len470]; rfl
+theorem len468 : T468.length = 12740 := by
+  show (S468 ++ T469).length = 12740; rw [List.length_append, len469]; rfl
+theorem len467 : T467.length = 12748 := by
+  show (S467 ++ T468).length = 12748; rw [List.length_append, len468]; rfl
+theorem len466 : T466.length = 12756 := by
+  show (S466 ++ T467).length = 12756; rw [List.length_append, len467]; rfl
+theorem len465 : T465.length = 12764 := by
+  show (S465 ++ T466).length = 12764; rw [List.length_append, len466]; rfl
+theorem len464 : T464.length = 12770 := by
+  show (S464 ++ T465).length = 12770; rw [List.length_append, len465]; rfl
+theorem len463 : T463.length = 12776 := by
+  show (S463 ++ T464).length = 12776; rw [List.length_append, len464]; rfl
+theorem len462 : T462.length = 12782 := by
+  show (S462 ++ T463).length = 12782; rw [List.length_append, len463]; rfl
+theorem len461 : T461.length = 12788 := by
+  show (S461 ++ T462).length = 12788; rw [List.length_append, len462]; rfl
+theorem len460 : T460.length = 12794 := by
+  show (S460 ++ T461).length = 12794; rw [List.length_append, len461]; rfl
+theorem len459 : T459.length = 12800 := by
+  show (S459 ++ T460).length = 12800; rw [List.length_append, len460]; rfl
+theorem len458 : T458.length = 12806 := by
+  show (S458 ++ T459).length = 12806; rw [List.length_append, len459]; rfl
+theorem len457 : T457.length = 12812 := by
+  show (S457 ++ T458).length = 12812; rw [List.length_append, len458]; rfl
+theorem len456 : T456.length = 12818 := by
+  show (S456 ++ T457).length = 12818; rw [List.length_append, len457]; rfl
+theorem len455 : T455.length = 12824 := by
+  show (S455 ++ T456).length = 12824; rw [List.length_append, len456]; rfl
+theorem len454 : T454.length = 12830 := by
+  show (S454 ++ T455).length = 12830; rw [List.length_append, len455]; rfl
+theorem len453 : T453.length = 12836 := by
+  show (S453 ++ T454).length = 12836; rw [List.length_append, len454]; rfl
+theorem len452 : T452.length = 12842 := by
+  show (S452 ++ T453).length = 12842; rw [List.length_append, len453]; rfl
+theorem len451 : T451.length = 12848 := by
+  show (S451 ++ T452).length = 12848; rw [List.length_append, len452]; rfl
+theorem len450 : T450.length = 12854 := by
+  show (S450 ++ T451).length = 12854; rw [List.length_append, len451]; rfl
+theorem len449 : T449.length = 12860 := by
+  show (S449 ++ T450).length = 12860; rw [List.length_append, len450]; rfl
+theorem len448 : T448.length = 12866 := by
+  show (S448 ++ T449).length = 12866; rw [List.length_append, len449]; rfl
+theorem len447 : T447.length = 12913 := by
+  show (S447 ++ T448).length = 12913; rw [List.length_append, len448]; rfl
+theorem len446 : T446.length = 12966 := by
+  show (S446 ++ T447).length = 12966; rw [List.length_append, len447]; rfl
+theorem len445 : T445.length = 13012 := by
+  show (S445 ++ T446).length = 13012; rw [List.length_append, len446]; rfl
+theorem len444 : T444.length = 13208 := by
+  show (S444 ++ T445).length = 13208; rw [List.length_append, len445]; rfl
+theorem len443 : T443.length = 13756 := by
+  show (S443 ++ T444).length = 13756; rw [List.length_append, len444]; rfl
+theorem len442 : T442.length = 13829 := by
+  show (S442 ++ T443).length = 13829; rw [List.length_append, len443]; rfl
+theorem len441 : T441.length = 13926 := by
+  show (S441 ++ T442).length = 13926; rw [List.length_append, len442]; rfl
+theorem len440 : T440.length = 14016 := by
+  show (S440 ++ T441).length = 14016; rw [List.length_append, len441]; rfl
+theorem len439 : T439.length = 14059 := by
+  show (S439 ++ T440).length = 14059; rw [List.length_append, len440]; rfl
+theorem len438 : T438.length = 14153 := by
+  show (S438 ++ T439).length = 14153; rw [List.length_append, len439]; rfl
+theorem len437 : T437.length = 14277 := by
+  show (S437 ++ T438).length = 14277; rw [List.length_append, len438]; rfl
+theorem len436 : T436.length = 14420 := by
+  show (S436 ++ T437).length = 14420; rw [List.length_append, len437]; rfl
+theorem len435 : T435.length = 14544 := by
+  show (S435 ++ T436).length = 14544; rw [List.length_append, len436]; rfl
+theorem len434 : T434.length = 14601 := by
+  show (S434 ++ T435).length = 14601; rw [List.length_append, len435]; rfl
+theorem len433 : T433.length = 15333 := by
+  show (S433 ++ T434).length = 15333; rw [List.length_append, len434]; rfl
+theorem len432 : T432.length = 16221 := by
+  show (S432 ++ T433).length = 16221; rw [List.length_append, len433]; rfl
+theorem len431 : T431.length = 16961 := by
+  show (S431 ++ T432).length = 16961; rw [List.length_append, len432]; rfl
+theorem len430 : T430.length = 17149 := by
+  show (S430 ++ T431).length = 17149; rw [List.length_append, len431]; rfl
+theorem len429 : T429.length = 17263 := by
+  show (S429 ++ T430).length = 17263; rw [List.length_append, len430]; rfl
+theorem len428 : T428.length = 17458 := by
+  show (S428 ++ T429).length = 17458; rw [List.length_append, len429]; rfl
+theorem len427 : T427.length = 17647 := by
+  show (S427 ++ T428).length = 17647; rw [List.length_append, len428]; rfl
+theorem len426 : T426.length = 17731 := by
+  show (S426 ++ T427).length = 17731; rw [List.length_append, len427]; rfl
+theorem len425 : T425.length = 17814 := by
+  show (S425 ++ T426).length = 17814; rw [List.length_append, len426]; rfl
+theorem len424 : T424.length = 17913 := by
+  show (S424 ++ T425).length = 17913; rw [List.length_append, len425]; rfl
+theorem len423 : T423.length = 18024 := by
+  show (S423 ++ T424).length = 18024; rw [List.length_append, len424]; rfl
+theorem len422 : T422.length = 18282 := by
+  show (S422 ++ T423).length = 18282; rw [List.length_append, len423]; rfl
+theorem len421 : T421.length = 18386 := by
+  show (S421 ++ T422).length = 18386; rw [List.length_append, len422]; rfl
+theorem len420 : T420.length = 18486 := by
+  show (S420 ++ T421).length = 18486; rw [List.length_append, len421]; rfl
+theorem len419 : T419.length = 18665 := by
+  show (S419 ++ T420).length = 18665; rw [List.length_append, len420]; rfl
+theorem len418 : T418.length = 18872 := by
+  show (S418 ++ T419).length = 18872; rw [List.length_append, len419]; rfl
+theorem len417 : T417.length = 19135 := by
+  show (S417 ++ T418).length = 19135; rw [List.length_append, len418]; rfl
+theorem len416 : T416.length = 19525 := by
+  show (S416 ++ T417).length = 19525; rw [List.length_append, len417]; rfl
+theorem len415 : T415.length = 19702 := by
+  show (S415 ++ T416).length = 19702; rw [List.length_append, len416]; rfl
+theorem len414 : T414.length = 20156 := by
+  show (S414 ++ T415).length = 20156; rw [List.length_append, len415]; rfl
+theorem len413 : T413.length = 20241 := by
+  show (S413 ++ T414).length = 20241; rw [List.length_append, len414]; rfl
+theorem len412 : T412.length = 20411 := by
+  show (S412 ++ T413).length = 20411; rw [List.length_append, len413]; rfl
+theorem len411 : T411.length = 20567 := by
+  show (S411 ++ T412).length = 20567; rw [List.length_append, len412]; rfl
+theorem len410 : T410.length = 20620 := by
+  show (S410 ++ T411).length = 20620; rw [List.length_append, len411]; rfl
+theorem len409 : T409.length = 20756 := by
+  show (S409 ++ T410).length = 20756; rw [List.length_append, len410]; rfl
+theorem len408 : T408.length = 20793 := by
+  show (S408 ++ T409).length = 20793; rw [List.length_append, len409]; rfl
+theorem len407 : T407.length = 20845 := by
+  show (S407 ++ T408).length = 20845; rw [List.length_append, len408]; rfl
+theorem len406 : T406.length = 20864 := by
+  show (S406 ++ T407).length = 20864; rw [List.length_append, len407]; rfl
+theorem len405 : T405.length = 20997 := by
+  show (S405 ++ T406).length = 20997; rw [List.length_append, len406]; rfl
+theorem len404 : T404.length = 21031 := by
+  show (S404 ++ T405).length = 21031; rw [List.length_append, len405]; rfl
+theorem len403 : T403.length = 21063 := by
+  show (S403 ++ T404).length = 21063; rw [List.length_append, len404]; rfl
+theorem len402 : T402.length = 21093 := by
+  show (S402 ++ T403).length = 21093; rw [List.length_append, len403]; rfl
+theorem len401 : T401.length = 21106 := by
+  show (S401 ++ T402).length = 21106; rw [List.length_append, len402]; rfl
+theorem len400 : T400.length = 21119 := by
+  show (S400 ++ T401).length = 21119; rw [List.length_append, len401]; rfl
+theorem len399 : T399.length = 21382 := by
+  show (S399 ++ T400).length = 21382; rw [List.length_append, len400]; rfl
+theorem len398 : T398.length = 21443 := by
+  show (S398 ++ T399).length = 21443; rw [List.length_append, len399]; rfl
+theorem len397 : T397.length = 21556 := by
+  show (S397 ++ T398).length = 21556; rw [List.length_append, len398]; rfl
+theorem len396 : T396.length = 22027 := by
+  show (S396 ++ T397).length = 22027; rw [List.length_append, len397]; rfl
+theorem len395 : T395.length = 22138 := by
+  show (S395 ++ T396).length = 22138; rw [List.length_append, len396]; rfl
+theorem len394 : T394.length = 22200 := by
+  show (S394 ++ T395).length = 22200; rw [List.length_append, len395]; rfl
+theorem len393 : T393.length = 22316 := by
+  show (S393 ++ T394).length = 22316; rw [List.length_append, len394]; rfl
+theorem len392 : T392.length = 22633 := by
+  show (S392 ++ T393).length = 22633; rw [List.length_append, len393]; rfl
+theorem len391 : T391.length = 22982 := by
+  show (S391 ++ T392).length = 22982; rw [List.length_append, len392]; rfl
+theorem len390 : T390.length = 23097 := by
+  show (S390 ++ T391).length = 23097; rw [List.length_append, len391]; rfl
+theorem len389 : T389.length = 23499 := by
+  show (S389 ++ T390).length = 23499; rw [List.length_append, len390]; rfl
+theorem len388 : T388.length = 23829 := by
+  show (S388 ++ T389).length = 23829; rw [List.length_append, len389]; rfl
+theorem len387 : T387.length = 24126 := by
+  show (S387 ++ T388).length = 24126; rw [List.length_append, len388]; rfl
+theorem len386 : T386.length = 24355 := by
+  show (S386 ++ T387).length = 24355; rw [List.length_append, len387]; rfl
+theorem len385 : T385.length = 24514 := by
+  show (S385 ++ T386).length = 24514; rw [List.length_append, len386]; rfl
+theorem len384 : T384.length = 24631 := by
+  show (S384 ++ T385).length = 24631; rw [List.length_append, len385]; rfl
+theorem len383 : T383.length = 24697 := by
+  show (S383 ++ T384).length = 24697; rw [List.length_append, len384]; rfl
+theorem len382 : T382.length = 24904 := by
+  show (S382 ++ T383).length = 24904; rw [List.length_append, len383]; rfl
+theorem len381 : T381.length = 25169 := by
+  show (S381 ++ T382).length = 25169; rw [List.length_append, len382]; rfl
+theorem len380 : T380.length = 25313 := by
+  show (S380 ++ T381).length = 25313; rw [List.length_append, len381]; rfl
+theorem len379 : T379.length = 25376 := by
+  show (S379 ++ T380).length = 25376; rw [List.length_append, len380]; rfl
+theorem len378 : T378.length = 25585 := by
+  show (S378 ++ T379).length = 25585; rw [List.length_append, len379]; rfl
+theorem len377 : T377.length = 25741 := by
+  show (S377 ++ T378).length = 25741; rw [List.length_append, len378]; rfl
+theorem len376 : T376.length = 25772 := by
+  show (S376 ++ T377).length = 25772; rw [List.length_append, len377]; rfl
+theorem len375 : T375.length = 25868 := by
+  show (S375 ++ T376).length = 25868; rw [List.length_append, len376]; rfl
+theorem len374 : T374.length = 26135 := by
+  show (S374 ++ T375).length = 26135; rw [List.length_append, len375]; rfl
+theorem len373 : T373.length = 26645 := by
+  show (S373 ++ T374).length = 26645; rw [List.length_append, len374]; rfl
+theorem len372 : T372.length = 26867 := by
+  show (S372 ++ T373).length = 26867; rw [List.length_append, len373]; rfl
+theorem len371 : T371.length = 27058 := by
+  show (S371 ++ T372).length = 27058; rw [List.length_append, len372]; rfl
+theorem len370 : T370.length = 27137 := by
+  show (S370 ++ T371).length = 27137; rw [List.length_append, len371]; rfl
+theorem len369 : T369.length = 27369 := by
+  show (S369 ++ T370).length = 27369; rw [List.length_append, len370]; rfl
+theorem len368 : T368.length = 27457 := by
+  show (S368 ++ T369).length = 27457; rw [List.length_append, len369]; rfl
+theorem len367 : T367.length = 27730 := by
+  show (S367 ++ T368).length = 27730; rw [List.length_append, len368]; rfl
+theorem len366 : T366.length = 27784 := by
+  show (S366 ++ T367).length = 27784; rw [List.length_append, len367]; rfl
+theorem len365 : T365.length = 28113 := by
+  show (S365 ++ T366).length = 28113; rw [List.length_append, len366]; rfl
+theorem len364 : T364.length = 28165 := by
+  show (S364 ++ T365).length = 28165; rw [List.length_append, len365]; rfl
+theorem len363 : T363.length = 28335 := by
+  show (S363 ++ T364).length = 28335; rw [List.length_append, len364]; rfl
+theorem len362 : T362.length = 28625 := by
+  show (S362 ++ T363).length = 28625; rw [List.length_append, len363]; rfl
+theorem len361 : T361.length = 28824 := by
+  show (S361 ++ T362).length = 28824; rw [List.length_append, len362]; rfl
+theorem len360 : T360.length = 28853 := by
+  show (S360 ++ T361).length = 28853; rw [List.length_append, len361]; rfl
+theorem len359 : T359.length = 29057 := by
+  show (S359 ++ T360).length = 29057; rw [List.length_append, len360]; rfl
+theorem len358 : T358.length = 29188 := by
+  show (S358 ++ T359).length = 29188; rw [List.length_append, len359]; rfl
+theorem len357 : T357.length = 29389 := by
+  show (S357 ++ T358).length = 29389; rw [List.length_append, len358]; rfl
+theorem len356 : T356.length = 29663 := by
+  show (S356 ++ T357).length = 29663; rw [List.length_append, len357]; rfl
+theorem len355 : T355.length = 29727 := by
+  show (S355 ++ T356).length = 29727; rw [List.length_append, len356]; rfl
+theorem len354 : T354.length = 29843 := by
+  show (S354 ++ T355).length = 29843; rw [List.length_append, len355]; rfl
+theorem len353 : T353.length = 29962 := by
+  show (S353 ++ T354).length = 29962; rw [List.length_append, len354]; rfl
+theorem len352 : T352.length = 30159 := by
+  show (S352 ++ T353).length = 30159; rw [List.length_append, len353]; rfl
+theorem len351 : T351.length = 30223 := by
+  show (S351 ++ T352).length = 30223; rw [List.length_append, len352]; rfl
+theorem len350 : T350.length = 30370 := by
+  show (S350 ++ T351).length = 30370; rw [List.length_append, len351]; rfl
+theorem len349 : T349.length = 30437 := by
+  show (S349 ++ T350).length = 30437; rw [List.length_append, len350]; rfl
+theorem len348 : T348.length = 31225 := by
+  show (S348 ++ T349).length = 31225; rw [List.length_append, len349]; rfl
+theorem len347 : T347.length = 31337 := by
+  show (S347 ++ T348).length = 31337; rw [List.length_append, len348]; rfl
+theorem len346 : T346.length = 31499 := by
+  show (S346 ++ T347).length = 31499; rw [List.length_append, len347]; rfl
+theorem len345 : T345.length = 31542 := by
+  show (S345 ++ T346).length = 31542; rw [List.length_append, len346]; rfl
+theorem len344 : T344.length = 31651 := by
+  show (S344 ++ T345).length = 31651; rw [List.length_append, len345]; rfl
+theorem len343 : T343.length = 31701 := by
+  show (S343 ++ T344).length = 31701; rw [List.length_append, len344]; rfl
+theorem len342 : T342.length = 31761 := by
+  show (S342 ++ T343).length = 31761; rw [List.length_append, len343]; rfl
+theorem len341 : T341.length = 32008 := by
+  show (S341 ++ T342).length = 32008; rw [List.length_append, len342]; rfl
+theorem len340 : T340.length = 32057 := by
+  show (S340 ++ T341).length = 32057; rw [List.length_append, len341]; rfl
+theorem len339 : T339.length = 32101 := by
+  show (S339 ++ T340).length = 32101; rw [List.length_append, len340]; rfl
+theorem len338 : T338.length = 32231 := by
+  show (S338 ++ T339).length = 32231; rw [List.length_append, len339]; rfl
+theorem len337 : T337.length = 32300 := by
+  show (S337 ++ T338).length = 32300; rw [List.length_append, len338]; rfl
+theorem len336 : T336.length = 32406 := by
+  show (S336 ++ T337).length = 32406; rw [List.length_append, len337]; rfl
+theorem len335 : T335.length = 32526 := by
+  show (S335 ++ T336).length = 32526; rw [List.length_append, len336]; rfl
+theorem len334 : T334.length = 32786 := by
+  show (S334 ++ T335).length = 32786; rw [List.length_append, len335]; rfl
+theorem len333 : T333.length = 32889 := by
+  show (S333 ++ T334).length = 32889; rw [List.length_append, len334]; rfl
+theorem len332 : T332.length = 32997 := by
+  show (S332 ++ T333).length = 32997; rw [List.length_append, len333]; rfl
+theorem len331 : T331.length = 33617 := by
+  show (S331 ++ T332).length = 33617; rw [List.length_append, len332]; rfl
+theorem len330 : T330.length = 33797 := by
+  show (S330 ++ T331).length = 33797; rw [List.length_append, len331]; rfl
+theorem len329 : T329.length = 33914 := by
+  show (S329 ++ T330).length = 33914; rw [List.length_append, len330]; rfl
+theorem len328 : T328.length = 33920 := by
+  show (S328 ++ T329).length = 33920; rw [List.length_append, len329]; rfl
+theorem len327 : T327.length = 33926 := by
+  show (S327 ++ T328).length = 33926; rw [List.length_append, len328]; rfl
+theorem len326 : T326.length = 33932 := by
+  show (S326 ++ T327).length = 33932; rw [List.length_append, len327]; rfl
+theorem len325 : T325.length = 33938 := by
+  show (S325 ++ T326).length = 33938; rw [List.length_append, len326]; rfl
+theorem len324 : T324.length = 33944 := by
+  show (S324 ++ T325).length = 33944; rw [List.length_append, len325]; rfl
+theorem len323 : T323.length = 33960 := by
+  show (S323 ++ T324).length = 33960; rw [List.length_append, len324]; rfl
+theorem len322 : T322.length = 34023 := by
+  show (S322 ++ T323).length = 34023; rw [List.length_append, len323]; rfl
+theorem len321 : T321.length = 34074 := by
+  show (S321 ++ T322).length = 34074; rw [List.length_append, len322]; rfl
+theorem len320 : T320.length = 34100 := by
+  show (S320 ++ T321).length = 34100; rw [List.length_append, len321]; rfl
+theorem len319 : T319.length = 34146 := by
+  show (S319 ++ T320).length = 34146; rw [List.length_append, len320]; rfl
+theorem len318 : T318.length = 34199 := by
+  show (S318 ++ T319).length = 34199; rw [List.length_append, len319]; rfl
+theorem len317 : T317.length = 34359 := by
+  show (S317 ++ T318).length = 34359; rw [List.length_append, len318]; rfl
+theorem len316 : T316.length = 34429 := by
+  show (S316 ++ T317).length = 34429; rw [List.length_append, len317]; rfl
+theorem len315 : T315.length = 34573 := by
+  show (S315 ++ T316).length = 34573; rw [List.length_append, len316]; rfl
+theorem len314 : T314.length = 34634 := by
+  show (S314 ++ T315).length = 34634; rw [List.length_append, len315]; rfl
+theorem len313 : T313.length = 34715 := by
+  show (S313 ++ T314).length = 34715; rw [List.length_append, len314]; rfl
+theorem len312 : T312.length = 34796 := by
+  show (S312 ++ T313).length = 34796; rw [List.length_append, len313]; rfl
+theorem len311 : T311.length = 34948 := by
+  show (S311 ++ T312).length = 34948; rw [List.length_append, len312]; rfl
+theorem len310 : T310.length = 35053 := by
+  show (S310 ++ T311).length = 35053; rw [List.length_append, len311]; rfl
+theorem len309 : T309.length = 35106 := by
+  show (S309 ++ T310).length = 35106; rw [List.length_append, len310]; rfl
+theorem len308 : T308.length = 35165 := by
+  show (S308 ++ T309).length = 35165; rw [List.length_append, len309]; rfl
+theorem len307 : T307.length = 35178 := by
+  show (S307 ++ T308).length = 35178; rw [List.length_append, len308]; rfl
+theorem len306 : T306.length = 35184 := by
+  show (S306 ++ T307).length = 35184; rw [List.length_append, len307]; rfl
+theorem len305 : T305.length = 35190 := by
+  show (S305 ++ T306).length = 35190; rw [List.length_append, len306]; rfl
+theorem len304 : T304.length = 35196 := by
+  show (S304 ++ T305).length = 35196; rw [List.length_append, len305]; rfl
+theorem len303 : T303.length = 35202 := by
+  show (S303 ++ T304).length = 35202; rw [List.length_append, len304]; rfl
+theorem len302 : T302.length = 35208 := by
+  show (S302 ++ T303).length = 35208; rw [List.length_append, len303]; rfl
+theorem len301 : T301.length = 35214 := by
+  show (S301 ++ T302).length = 35214; rw [List.length_append, len302]; rfl
+theorem len300 : T300.length = 35220 := by
+  show (S300 ++ T301).length = 35220; rw [List.length_append, len301]; rfl
+theorem len299 : T299.length = 35226 := by
+  show (S299 ++ T300).length = 35226; rw [List.length_append, len300]; rfl
+theorem len298 : T298.length = 35232 := by
+  show (S298 ++ T299).length = 35232; rw [List.length_append, len299]; rfl
+theorem len297 : T297.length = 35238 := by
+  show (S297 ++ T298).length = 35238; rw [List.length_append, len298]; rfl
+theorem len296 : T296.length = 35244 := by
+  show (S296 ++ T297).length = 35244; rw [List.length_append, len297]; rfl
+theorem len295 : T295.length = 35250 := by
+  show (S295 ++ T296).length = 35250; rw [List.length_append, len296]; rfl
+theorem len294 : T294.length = 35256 := by
+  show (S294 ++ T295).length = 35256; rw [List.length_append, len295]; rfl
+theorem len293 : T293.length = 35262 := by
+  show (S293 ++ T294).length = 35262; rw [List.length_append, len294]; rfl
+theorem len292 : T292.length = 35268 := by
+  show (S292 ++ T293).length = 35268; rw [List.length_append, len293]; rfl
+theorem len291 : T291.length = 35296 := by
+  show (S291 ++ T292).length = 35296; rw [List.length_append, len292]; rfl
+theorem len290 : T290.length = 35332 := by
+  show (S290 ++ T291).length = 35332; rw [List.length_append, len291]; rfl
+theorem len289 : T289.length = 35434 := by
+  show (S289 ++ T290).length = 35434; rw [List.length_append, len290]; rfl
+theorem len288 : T288.length = 35453 := by
+  show (S288 ++ T289).length = 35453; rw [List.length_append, len289]; rfl
+theorem len287 : T287.length = 35541 := by
+  show (S287 ++ T288).length = 35541; rw [List.length_append, len288]; rfl
+theorem len286 : T286.length = 35627 := by
+  show (S286 ++ T287).length = 35627; rw [List.length_append, len287]; rfl
+theorem len285 : T285.length = 36002 := by
+  show (S285 ++ T286).length = 36002; rw [List.length_append, len286]; rfl
+theorem len284 : T284.length = 36199 := by
+  show (S284 ++ T285).length = 36199; rw [List.length_append, len285]; rfl
+theorem len283 : T283.length = 36385 := by
+  show (S283 ++ T284).length = 36385; rw [List.length_append, len284]; rfl
+theorem len282 : T282.length = 36503 := by
+  show (S282 ++ T283).length = 36503; rw [List.length_append, len283]; rfl
+theorem len281 : T281.length = 36598 := by
+  show (S281 ++ T282).length = 36598; rw [List.length_append, len282]; rfl
+theorem len280 : T280.length = 36772 := by
+  show (S280 ++ T281).length = 36772; rw [List.length_append, len281]; rfl
+theorem len279 : T279.length = 36804 := by
+  show (S279 ++ T280).length = 36804; rw [List.length_append, len280]; rfl
+theorem len278 : T278.length = 36852 := by
+  show (S278 ++ T279).length = 36852; rw [List.length_append, len279]; rfl
+theorem len277 : T277.length = 36974 := by
+  show (S277 ++ T278).length = 36974; rw [List.length_append, len278]; rfl
+theorem len276 : T276.length = 37197 := by
+  show (S276 ++ T277).length = 37197; rw [List.length_append, len277]; rfl
+theorem len275 : T275.length = 37271 := by
+  show (S275 ++ T276).length = 37271; rw [List.length_append, len276]; rfl
+theorem len274 : T274.length = 37536 := by
+  show (S274 ++ T275).length = 37536; rw [List.length_append, len275]; rfl
+theorem len273 : T273.length = 37740 := by
+  show (S273 ++ T274).length = 37740; rw [List.length_append, len274]; rfl
+theorem len272 : T272.length = 37898 := by
+  show (S272 ++ T273).length = 37898; rw [List.length_append, len273]; rfl
+theorem len271 : T271.length = 38034 := by
+  show (S271 ++ T272).length = 38034; rw [List.length_append, len272]; rfl
+theorem len270 : T270.length = 38221 := by
+  show (S270 ++ T271).length = 38221; rw [List.length_append, len271]; rfl
+theorem len269 : T269.length = 38296 := by
+  show (S269 ++ T270).length = 38296; rw [List.length_append, len270]; rfl
+theorem len268 : T268.length = 38349 := by
+  show (S268 ++ T269).length = 38349; rw [List.length_append, len269]; rfl
+theorem len267 : T267.length = 38666 := by
+  show (S267 ++ T268).length = 38666; rw [List.length_append, len268]; rfl
+theorem len266 : T266.length = 38714 := by
+  show (S266 ++ T267).length = 38714; rw [List.length_append, len267]; rfl
+theorem len265 : T265.length = 39120 := by
+  show (S265 ++ T266).length = 39120; rw [List.length_append, len266]; rfl
+theorem len264 : T264.length = 39411 := by
+  show (S264 ++ T265).length = 39411; rw [List.length_append, len265]; rfl
+theorem len263 : T263.length = 39734 := by
+  show (S263 ++ T264).length = 39734; rw [List.length_append, len264]; rfl
+theorem len262 : T262.length = 39780 := by
+  show (S262 ++ T263).length = 39780; rw [List.length_append, len263]; rfl
+theorem len261 : T261.length = 39840 := by
+  show (S261 ++ T262).length = 39840; rw [List.length_append, len262]; rfl
+theorem len260 : T260.length = 40168 := by
+  show (S260 ++ T261).length = 40168; rw [List.length_append, len261]; rfl
+theorem len259 : T259.length = 40195 := by
+  show (S259 ++ T260).length = 40195; rw [List.length_append, len260]; rfl
+theorem len258 : T258.length = 40258 := by
+  show (S258 ++ T259).length = 40258; rw [List.length_append, len259]; rfl
+theorem len257 : T257.length = 40640 := by
+  show (S257 ++ T258).length = 40640; rw [List.length_append, len258]; rfl
+theorem len256 : T256.length = 40717 := by
+  show (S256 ++ T257).length = 40717; rw [List.length_append, len257]; rfl
+theorem len255 : T255.length = 41020 := by
+  show (S255 ++ T256).length = 41020; rw [List.length_append, len256]; rfl
+theorem len254 : T254.length = 41077 := by
+  show (S254 ++ T255).length = 41077; rw [List.length_append, len255]; rfl
+theorem len253 : T253.length = 41196 := by
+  show (S253 ++ T254).length = 41196; rw [List.length_append, len254]; rfl
+theorem len252 : T252.length = 41336 := by
+  show (S252 ++ T253).length = 41336; rw [List.length_append, len253]; rfl
+theorem len251 : T251.length = 41479 := by
+  show (S251 ++ T252).length = 41479; rw [List.length_append, len252]; rfl
+theorem len250 : T250.length = 41559 := by
+  show (S250 ++ T251).length = 41559; rw [List.length_append, len251]; rfl
+theorem len249 : T249.length = 41814 := by
+  show (S249 ++ T250).length = 41814; rw [List.length_append, len250]; rfl
+theorem len248 : T248.length = 41872 := by
+  show (S248 ++ T249).length = 41872; rw [List.length_append, len249]; rfl
+theorem len247 : T247.length = 41917 := by
+  show (S247 ++ T248).length = 41917; rw [List.length_append, len248]; rfl
+theorem len246 : T246.length = 41946 := by
+  show (S246 ++ T247).length = 41946; rw [List.length_append, len247]; rfl
+theorem len245 : T245.length = 41972 := by
+  show (S245 ++ T246).length = 41972; rw [List.length_append, len246]; rfl
+theorem len244 : T244.length = 42041 := by
+  show (S244 ++ T245).length = 42041; rw [List.length_append, len245]; rfl
+theorem len243 : T243.length = 42152 := by
+  show (S243 ++ T244).length = 42152; rw [List.length_append, len244]; rfl
+theorem len242 : T242.length = 42215 := by
+  show (S242 ++ T243).length = 42215; rw [List.length_append, len243]; rfl
+theorem len241 : T241.length = 42248 := by
+  show (S241 ++ T242).length = 42248; rw [List.length_append, len242]; rfl
+theorem len240 : T240.length = 42335 := by
+  show (S240 ++ T241).length = 42335; rw [List.length_append, len241]; rfl
+theorem len239 : T239.length = 42442 := by
+  show (S239 ++ T240).length = 42442; rw [List.length_append, len240]; rfl
+theorem len238 : T238.length = 42556 := by
+  show (S238 ++ T239).length = 42556; rw [List.length_append, len239]; rfl
+theorem len237 : T237.length = 42663 := by
+  show (S237 ++ T238).length = 42663; rw [List.length_append, len238]; rfl
+theorem len236 : T236.length = 42703 := by
+  show (S236 ++ T237).length = 42703; rw [List.length_append, len237]; rfl
+theorem len235 : T235.length = 42794 := by
+  show (S235 ++ T236).length = 42794; rw [List.length_append, len236]; rfl
+theorem len234 : T234.length = 42963 := by
+  show (S234 ++ T235).length = 42963; rw [List.length_append, len235]; rfl
+theorem len233 : T233.length = 42988 := by
+  show (S233 ++ T234).length = 42988; rw [List.length_append, len234]; rfl
+theorem len232 : T232.length = 43066 := by
+  show (S232 ++ T233).length = 43066; rw [List.length_append, len233]; rfl
+theorem len231 : T231.length = 43141 := by
+  show (S231 ++ T232).length = 43141; rw [List.length_append, len232]; rfl
+theorem len230 : T230.length = 43378 := by
+  show (S230 ++ T231).length = 43378; rw [List.length_append, len231]; rfl
+theorem len229 : T229.length = 43417 := by
+  show (S229 ++ T230).length = 43417; rw [List.length_append, len230]; rfl
+theorem len228 : T228.length = 43470 := by
+  show (S228 ++ T229).length = 43470; rw [List.length_append, len229]; rfl
+theorem len227 : T227.length = 43559 := by
+  show (S227 ++ T228).length = 43559; rw [List.length_append, len228]; rfl
+theorem len226 : T226.length = 43812 := by
+  show (S226 ++ T227).length = 43812; rw [List.length_append, len227]; rfl
+theorem len225 : T225.length = 43841 := by
+  show (S225 ++ T226).length = 43841; rw [List.length_append, len226]; rfl
+theorem len224 : T224.length = 43976 := by
+  show (S224 ++ T225).length = 43976; rw [List.length_append, len225]; rfl
+theorem len223 : T223.length = 44027 := by
+  show (S223 ++ T224).length = 44027; rw [List.length_append, len224]; rfl
+theorem len222 : T222.length = 44051 := by
+  show (S222 ++ T223).length = 44051; rw [List.length_append, len223]; rfl
+theorem len221 : T221.length = 44192 := by
+  show (S221 ++ T222).length = 44192; rw [List.length_append, len222]; rfl
+theorem len220 : T220.length = 44219 := by
+  show (S220 ++ T221).length = 44219; rw [List.length_append, len221]; rfl
+theorem len219 : T219.length = 44439 := by
+  show (S219 ++ T220).length = 44439; rw [List.length_append, len220]; rfl
+theorem len218 : T218.length = 44509 := by
+  show (S218 ++ T219).length = 44509; rw [List.length_append, len219]; rfl
+theorem len217 : T217.length = 44630 := by
+  show (S217 ++ T218).length = 44630; rw [List.length_append, len218]; rfl
+theorem len216 : T216.length = 44670 := by
+  show (S216 ++ T217).length = 44670; rw [List.length_append, len217]; rfl
+theorem len215 : T215.length = 44849 := by
+  show (S215 ++ T216).length = 44849; rw [List.length_append, len216]; rfl
+theorem len214 : T214.length = 44899 := by
+  show (S214 ++ T215).length = 44899; rw [List.length_append, len215]; rfl
+theorem len213 : T213.length = 44965 := by
+  show (S213 ++ T214).length = 44965; rw [List.length_append, len214]; rfl
+theorem len212 : T212.length = 45033 := by
+  show (S212 ++ T213).length = 45033; rw [List.length_append, len213]; rfl
+theorem len211 : T211.length = 45071 := by
+  show (S211 ++ T212).length = 45071; rw [List.length_append, len212]; rfl
+theorem len210 : T210.length = 45146 := by
+  show (S210 ++ T211).length = 45146; rw [List.length_append, len211]; rfl
+theorem len209 : T209.length = 45469 := by
+  show (S209 ++ T210).length = 45469; rw [List.length_append, len210]; rfl
+theorem len208 : T208.length = 45619 := by
+  show (S208 ++ T209).length = 45619; rw [List.length_append, len209]; rfl
+theorem len207 : T207.length = 45714 := by
+  show (S207 ++ T208).length = 45714; rw [List.length_append, len208]; rfl
+theorem len206 : T206.length = 45788 := by
+  show (S206 ++ T207).length = 45788; rw [List.length_append, len207]; rfl
+theorem len205 : T205.length = 45881 := by
+  show (S205 ++ T206).length = 45881; rw [List.length_append, len206]; rfl
+theorem len204 : T204.length = 45964 := by
+  show (S204 ++ T205).length = 45964; rw [List.length_append, len205]; rfl
+theorem len203 : T203.length = 46070 := by
+  show (S203 ++ T204).length = 46070; rw [List.length_append, len204]; rfl
+theorem len202 : T202.length = 46176 := by
+  show (S202 ++ T203).length = 46176; rw [List.length_append, len203]; rfl
+theorem len201 : T201.length = 46247 := by
+  show (S201 ++ T202).length = 46247; rw [List.length_append, len202]; rfl
+theorem len200 : T200.length = 46304 := by
+  show (S200 ++ T201).length = 46304; rw [List.length_append, len201]; rfl
+theorem len199 : T199.length = 46361 := by
+  show (S199 ++ T200).length = 46361; rw [List.length_append, len200]; rfl
+theorem len198 : T198.length = 46407 := by
+  show (S198 ++ T199).length = 46407; rw [List.length_append, len199]; rfl
+theorem len197 : T197.length = 46690 := by
+  show (S197 ++ T198).length = 46690; rw [List.length_append, len198]; rfl
+theorem len196 : T196.length = 46911 := by
+  show (S196 ++ T197).length = 46911; rw [List.length_append, len197]; rfl
+theorem len195 : T195.length = 46989 := by
+  show (S195 ++ T196).length = 46989; rw [List.length_append, len196]; rfl
+theorem len194 : T194.length = 47096 := by
+  show (S194 ++ T195).length = 47096; rw [List.length_append, len195]; rfl
+theorem len193 : T193.length = 47139 := by
+  show (S193 ++ T194).length = 47139; rw [List.length_append, len194]; rfl
+theorem len192 : T192.length = 47394 := by
+  show (S192 ++ T193).length = 47394; rw [List.length_append, len193]; rfl
+theorem len191 : T191.length = 47468 := by
+  show (S191 ++ T192).length = 47468; rw [List.length_append, len192]; rfl
+theorem len190 : T190.length = 47492 := by
+  show (S190 ++ T191).length = 47492; rw [List.length_append, len191]; rfl
+theorem len189 : T189.length = 47517 := by
+  show (S189 ++ T190).length = 47517; rw [List.length_append, len190]; rfl
+theorem len188 : T188.length = 47654 := by
+  show (S188 ++ T189).length = 47654; rw [List.length_append, len189]; rfl
+theorem len187 : T187.length = 47822 := by
+  show (S187 ++ T188).length = 47822; rw [List.length_append, len188]; rfl
+theorem len186 : T186.length = 47993 := by
+  show (S186 ++ T187).length = 47993; rw [List.length_append, len187]; rfl
+theorem len185 : T185.length = 48232 := by
+  show (S185 ++ T186).length = 48232; rw [List.length_append, len186]; rfl
+theorem len184 : T184.length = 48326 := by
+  show (S184 ++ T185).length = 48326; rw [List.length_append, len185]; rfl
+theorem len183 : T183.length = 48656 := by
+  show (S183 ++ T184).length = 48656; rw [List.length_append, len184]; rfl
+theorem len182 : T182.length = 48720 := by
+  show (S182 ++ T183).length = 48720; rw [List.length_append, len183]; rfl
+theorem len181 : T181.length = 48814 := by
+  show (S181 ++ T182).length = 48814; rw [List.length_append, len182]; rfl
+theorem len180 : T180.length = 48849 := by
+  show (S180 ++ T181).length = 48849; rw [List.length_append, len181]; rfl
+theorem len179 : T179.length = 48890 := by
+  show (S179 ++ T180).length = 48890; rw [List.length_append, len180]; rfl
+theorem len178 : T178.length = 48941 := by
+  show (S178 ++ T179).length = 48941; rw [List.length_append, len179]; rfl
+theorem len177 : T177.length = 49005 := by
+  show (S177 ++ T178).length = 49005; rw [List.length_append, len178]; rfl
+theorem len176 : T176.length = 49058 := by
+  show (S176 ++ T177).length = 49058; rw [List.length_append, len177]; rfl
+theorem len175 : T175.length = 49108 := by
+  show (S175 ++ T176).length = 49108; rw [List.length_append, len176]; rfl
+theorem len174 : T174.length = 49134 := by
+  show (S174 ++ T175).length = 49134; rw [List.length_append, len175]; rfl
+theorem len173 : T173.length = 49260 := by
+  show (S173 ++ T174).length = 49260; rw [List.length_append, len174]; rfl
+theorem len172 : T172.length = 49315 := by
+  show (S172 ++ T173).length = 49315; rw [List.length_append, len173]; rfl
+theorem len171 : T171.length = 49798 := by
+  show (S171 ++ T172).length = 49798; rw [List.length_append, len172]; rfl
+theorem len170 : T170.length = 49862 := by
+  show (S170 ++ T171).length = 49862; rw [List.length_append, len171]; rfl
+theorem len169 : T169.length = 50069 := by
+  show (S169 ++ T170).length = 50069; rw [List.length_append, len170]; rfl
+theorem len168 : T168.length = 50140 := by
+  show (S168 ++ T169).length = 50140; rw [List.length_append, len169]; rfl
+theorem len167 : T167.length = 50203 := by
+  show (S167 ++ T168).length = 50203; rw [List.length_append, len168]; rfl
+theorem len166 : T166.length = 50299 := by
+  show (S166 ++ T167).length = 50299; rw [List.length_append, len167]; rfl
+theorem len165 : T165.length = 50487 := by
+  show (S165 ++ T166).length = 50487; rw [List.length_append, len166]; rfl
+theorem len164 : T164.length = 50510 := by
+  show (S164 ++ T165).length = 50510; rw [List.length_append, len165]; rfl
+theorem len163 : T163.length = 50566 := by
+  show (S163 ++ T164).length = 50566; rw [List.length_append, len164]; rfl
+theorem len162 : T162.length = 50605 := by
+  show (S162 ++ T163).length = 50605; rw [List.length_append, len163]; rfl
+theorem len161 : T161.length = 50653 := by
+  show (S161 ++ T162).length = 50653; rw [List.length_append, len162]; rfl
+theorem len160 : T160.length = 50809 := by
+  show (S160 ++ T161).length = 50809; rw [List.length_append, len161]; rfl
+theorem len159 : T159.length = 50890 := by
+  show (S159 ++ T160).length = 50890; rw [List.length_append, len160]; rfl
+theorem len158 : T158.length = 50964 := by
+  show (S158 ++ T159).length = 50964; rw [List.length_append, len159]; rfl
+theorem len157 : T157.length = 51032 := by
+  show (S157 ++ T158).length = 51032; rw [List.length_append, len158]; rfl
+theorem len156 : T156.length = 51096 := by
+  show (S156 ++ T157).length = 51096; rw [List.length_append, len157]; rfl
+theorem len155 : T155.length = 51151 := by
+  show (S155 ++ T156).length = 51151; rw [List.length_append, len156]; rfl
+theorem len154 : T154.length = 51181 := by
+  show (S154 ++ T155).length = 51181; rw [List.length_append, len155]; rfl
+theorem len153 : T153.length = 51239 := by
+  show (S153 ++ T154).length = 51239; rw [List.length_append, len154]; rfl
+theorem len152 : T152.length = 51387 := by
+  show (S152 ++ T153).length = 51387; rw [List.length_append, len153]; rfl
+theorem len151 : T151.length = 51907 := by
+  show (S151 ++ T152).length = 51907; rw [List.length_append, len152]; rfl
+theorem len150 : T150.length = 51932 := by
+  show (S150 ++ T151).length = 51932; rw [List.length_append, len151]; rfl
+theorem len149 : T149.length = 52035 := by
+  show (S149 ++ T150).length = 52035; rw [List.length_append, len150]; rfl
+theorem len148 : T148.length = 52152 := by
+  show (S148 ++ T149).length = 52152; rw [List.length_append, len149]; rfl
+theorem len147 : T147.length = 52247 := by
+  show (S147 ++ T148).length = 52247; rw [List.length_append, len148]; rfl
+theorem len146 : T146.length = 52291 := by
+  show (S146 ++ T147).length = 52291; rw [List.length_append, len147]; rfl
+theorem len145 : T145.length = 52391 := by
+  show (S145 ++ T146).length = 52391; rw [List.length_append, len146]; rfl
+theorem len144 : T144.length = 52509 := by
+  show (S144 ++ T145).length = 52509; rw [List.length_append, len145]; rfl
+theorem len143 : T143.length = 52584 := by
+  show (S143 ++ T144).length = 52584; rw [List.length_append, len144]; rfl
+theorem len142 : T142.length = 52642 := by
+  show (S142 ++ T143).length = 52642; rw [List.length_append, len143]; rfl
+theorem len141 : T141.length = 52686 := by
+  show (S141 ++ T142).length = 52686; rw [List.length_append, len142]; rfl
+theorem len140 : T140.length = 53625 := by
+  show (S140 ++ T141).length = 53625; rw [List.length_append, len141]; rfl
+theorem len139 : T139.length = 53670 := by
+  show (S139 ++ T140).length = 53670; rw [List.length_append, len140]; rfl
+theorem len138 : T138.length = 53767 := by
+  show (S138 ++ T139).length = 53767; rw [List.length_append, len139]; rfl
+theorem len137 : T137.length = 53899 := by
+  show (S137 ++ T138).length = 53899; rw [List.length_append, len138]; rfl
+theorem len136 : T136.length = 54036 := by
+  show (S136 ++ T137).length = 54036; rw [List.length_append, len137]; rfl
+theorem len135 : T135.length = 54167 := by
+  show (S135 ++ T136).length = 54167; rw [List.length_append, len136]; rfl
+theorem len134 : T134.length = 54280 := by
+  show (S134 ++ T135).length = 54280; rw [List.length_append, len135]; rfl
+theorem len133 : T133.length = 54569 := by
+  show (S133 ++ T134).length = 54569; rw [List.length_append, len134]; rfl
+theorem len132 : T132.length = 54803 := by
+  show (S132 ++ T133).length = 54803; rw [List.length_append, len133]; rfl
+theorem len131 : T131.length = 54860 := by
+  show (S131 ++ T132).length = 54860; rw [List.length_append, len132]; rfl
+theorem len130 : T130.length = 54918 := by
+  show (S130 ++ T131).length = 54918; rw [List.length_append, len131]; rfl
+theorem len129 : T129.length = 54988 := by
+  show (S129 ++ T130).length = 54988; rw [List.length_append, len130]; rfl
+theorem len128 : T128.length = 55563 := by
+  show (S128 ++ T129).length = 55563; rw [List.length_append, len129]; rfl
+theorem len127 : T127.length = 55595 := by
+  show (S127 ++ T128).length = 55595; rw [List.length_append, len128]; rfl
+theorem len126 : T126.length = 55641 := by
+  show (S126 ++ T127).length = 55641; rw [List.length_append, len127]; rfl
+theorem len125 : T125.length = 55688 := by
+  show (S125 ++ T126).length = 55688; rw [List.length_append, len126]; rfl
+theorem len124 : T124.length = 55713 := by
+  show (S124 ++ T125).length = 55713; rw [List.length_append, len125]; rfl
+theorem len123 : T123.length = 55762 := by
+  show (S123 ++ T124).length = 55762; rw [List.length_append, len124]; rfl
+theorem len122 : T122.length = 55849 := by
+  show (S122 ++ T123).length = 55849; rw [List.length_append, len123]; rfl
+theorem len121 : T121.length = 56154 := by
+  show (S121 ++ T122).length = 56154; rw [List.length_append, len122]; rfl
+theorem len120 : T120.length = 56627 := by
+  show (S120 ++ T121).length = 56627; rw [List.length_append, len121]; rfl
+theorem len119 : T119.length = 56657 := by
+  show (S119 ++ T120).length = 56657; rw [List.length_append, len120]; rfl
+theorem len118 : T118.length = 56736 := by
+  show (S118 ++ T119).length = 56736; rw [List.length_append, len119]; rfl
+theorem len117 : T117.length = 56813 := by
+  show (S117 ++ T118).length = 56813; rw [List.length_append, len118]; rfl
+theorem len116 : T116.length = 56907 := by
+  show (S116 ++ T117).length = 56907; rw [List.length_append, len117]; rfl
+theorem len115 : T115.length = 57042 := by
+  show (S115 ++ T116).length = 57042; rw [List.length_append, len116]; rfl
+theorem len114 : T114.length = 57145 := by
+  show (S114 ++ T115).length = 57145; rw [List.length_append, len115]; rfl
+theorem len113 : T113.length = 57225 := by
+  show (S113 ++ T114).length = 57225; rw [List.length_append, len114]; rfl
+theorem len112 : T112.length = 57932 := by
+  show (S112 ++ T113).length = 57932; rw [List.length_append, len113]; rfl
+theorem len111 : T111.length = 58307 := by
+  show (S111 ++ T112).length = 58307; rw [List.length_append, len112]; rfl
+theorem len110 : T110.length = 58353 := by
+  show (S110 ++ T111).length = 58353; rw [List.length_append, len111]; rfl
+theorem len109 : T109.length = 58416 := by
+  show (S109 ++ T110).length = 58416; rw [List.length_append, len110]; rfl
+theorem len108 : T108.length = 58561 := by
+  show (S108 ++ T109).length = 58561; rw [List.length_append, len109]; rfl
+theorem len107 : T107.length = 58685 := by
+  show (S107 ++ T108).length = 58685; rw [List.length_append, len108]; rfl
+theorem len106 : T106.length = 58781 := by
+  show (S106 ++ T107).length = 58781; rw [List.length_append, len107]; rfl
+theorem len105 : T105.length = 58959 := by
+  show (S105 ++ T106).length = 58959; rw [List.length_append, len106]; rfl
+theorem len104 : T104.length = 59742 := by
+  show (S104 ++ T105).length = 59742; rw [List.length_append, len105]; rfl
+theorem len103 : T103.length = 60044 := by
+  show (S103 ++ T104).length = 60044; rw [List.length_append, len104]; rfl
+theorem len102 : T102.length = 60436 := by
+  show (S102 ++ T103).length = 60436; rw [List.length_append, len103]; rfl
+theorem len101 : T101.length = 60485 := by
+  show (S101 ++ T102).length = 60485; rw [List.length_append, len102]; rfl
+theorem len100 : T100.length = 60530 := by
+  show (S100 ++ T101).length = 60530; rw [List.length_append, len101]; rfl
+theorem len99 : T99.length = 60575 := by
+  show (S99 ++ T100).length = 60575; rw [List.length_append, len100]; rfl
+theorem len98 : T98.length = 60608 := by
+  show (S98 ++ T99).length = 60608; rw [List.length_append, len99]; rfl
+theorem len97 : T97.length = 60782 := by
+  show (S97 ++ T98).length = 60782; rw [List.length_append, len98]; rfl
+theorem len96 : T96.length = 61057 := by
+  show (S96 ++ T97).length = 61057; rw [List.length_append, len97]; rfl
+theorem len95 : T95.length = 61121 := by
+  show (S95 ++ T96).length = 61121; rw [List.length_append, len96]; rfl
+theorem len94 : T94.length = 61146 := by
+  show (S94 ++ T95).length = 61146; rw [List.length_append, len95]; rfl
+theorem len93 : T93.length = 61220 := by
+  show (S93 ++ T94).length = 61220; rw [List.length_append, len94]; rfl
+theorem len92 : T92.length = 61372 := by
+  show (S92 ++ T93).length = 61372; rw [List.length_append, len93]; rfl
+theorem len91 : T91.length = 61550 := by
+  show (S91 ++ T92).length = 61550; rw [List.length_append, len92]; rfl
+theorem len90 : T90.length = 61605 := by
+  show (S90 ++ T91).length = 61605; rw [List.length_append, len91]; rfl
+theorem len89 : T89.length = 61678 := by
+  show (S89 ++ T90).length = 61678; rw [List.length_append, len90]; rfl
+theorem len88 : T88.length = 61700 := by
+  show (S88 ++ T89).length = 61700; rw [List.length_append, len89]; rfl
+theorem len87 : T87.length = 61853 := by
+  show (S87 ++ T88).length = 61853; rw [List.length_append, len88]; rfl
+theorem len86 : T86.length = 62028 := by
+  show (S86 ++ T87).length = 62028; rw [List.length_append, len87]; rfl
+theorem len85 : T85.length = 62088 := by
+  show (S85 ++ T86).length = 62088; rw [List.length_append, len86]; rfl
+theorem len84 : T84.length = 62163 := by
+  show (S84 ++ T85).length = 62163; rw [List.length_append, len85]; rfl
+theorem len83 : T83.length = 62926 := by
+  show (S83 ++ T84).length = 62926; rw [List.length_append, len84]; rfl
+theorem len82 : T82.length = 63015 := by
+  show (S82 ++ T83).length = 63015; rw [List.length_append, len83]; rfl
+theorem len81 : T81.length = 63065 := by
+  show (S81 ++ T82).length = 63065; rw [List.length_append, len82]; rfl
+theorem len80 : T80.length = 63105 := by
+  show (S80 ++ T81).length = 63105; rw [List.length_append, len81]; rfl
+theorem len79 : T79.length = 63295 := by
+  show (S79 ++ T80).length = 63295; rw [List.length_append, len80]; rfl
+theorem len78 : T78.length = 63320 := by
+  show (S78 ++ T79).length = 63320; rw [List.length_append, len79]; rfl
+theorem len77 : T77.length = 63376 := by
+  show (S77 ++ T78).length = 63376; rw [List.length_append, len78]; rfl
+theorem len76 : T76.length = 64756 := by
+  show (S76 ++ T77).length = 64756; rw [List.length_append, len77]; rfl
+theorem len75 : T75.length = 64852 := by
+  show (S75 ++ T76).length = 64852; rw [List.length_append, len76]; rfl
+theorem len74 : T74.length = 64895 := by
+  show (S74 ++ T75).length = 64895; rw [List.length_append, len75]; rfl
+theorem len73 : T73.length = 64921 := by
+  show (S73 ++ T74).length = 64921; rw [List.length_append, len74]; rfl
+theorem len72 : T72.length = 64956 := by
+  show (S72 ++ T73).length = 64956; rw [List.length_append, len73]; rfl
+theorem len71 : T71.length = 65089 := by
+  show (S71 ++ T72).length = 65089; rw [List.length_append, len72]; rfl
+theorem len70 : T70.length = 65177 := by
+  show (S70 ++ T71).length = 65177; rw [List.length_append, len71]; rfl
+theorem len69 : T69.length = 65302 := by
+  show (S69 ++ T70).length = 65302; rw [List.length_append, len70]; rfl
+theorem len68 : T68.length = 65465 := by
+  show (S68 ++ T69).length = 65465; rw [List.length_append, len69]; rfl
+theorem len67 : T67.length = 65620 := by
+  show (S67 ++ T68).length = 65620; rw [List.length_append, len68]; rfl
+theorem len66 : T66.length = 65661 := by
+  show (S66 ++ T67).length = 65661; rw [List.length_append, len67]; rfl
+theorem len65 : T65.length = 65720 := by
+  show (S65 ++ T66).length = 65720; rw [List.length_append, len66]; rfl
+theorem len64 : T64.length = 65865 := by
+  show (S64 ++ T65).length = 65865; rw [List.length_append, len65]; rfl
+theorem len63 : T63.length = 66013 := by
+  show (S63 ++ T64).length = 66013; rw [List.length_append, len64]; rfl
+theorem len62 : T62.length = 66062 := by
+  show (S62 ++ T63).length = 66062; rw [List.length_append, len63]; rfl
+theorem len61 : T61.length = 66113 := by
+  show (S61 ++ T62).length = 66113; rw [List.length_append, len62]; rfl
+theorem len60 : T60.length = 66177 := by
+  show (S60 ++ T61).length = 66177; rw [List.length_append, len61]; rfl
+theorem len59 : T59.length = 66231 := by
+  show (S59 ++ T60).length = 66231; rw [List.length_append, len60]; rfl
+theorem len58 : T58.length = 66305 := by
+  show (S58 ++ T59).length = 66305; rw [List.length_append, len59]; rfl
+theorem len57 : T57.length = 66399 := by
+  show (S57 ++ T58).length = 66399; rw [List.length_append, len58]; rfl
+theorem len56 : T56.length = 66484 := by
+  show (S56 ++ T57).length = 66484; rw [List.length_append, len57]; rfl
+theorem len55 : T55.length = 66552 := by
+  show (S55 ++ T56).length = 66552; rw [List.length_append, len56]; rfl
+theorem len54 : T54.length = 66640 := by
+  show (S54 ++ T55).length = 66640; rw [List.length_append, len55]; rfl
+theorem len53 : T53.length = 66709 := by
+  show (S53 ++ T54).length = 66709; rw [List.length_append, len54]; rfl
+theorem len52 : T52.length = 66846 := by
+  show (S52 ++ T53).length = 66846; rw [List.length_append, len53]; rfl
+theorem len51 : T51.length = 66899 := by
+  show (S51 ++ T52).length = 66899; rw [List.length_append, len52]; rfl
+theorem len50 : T50.length = 67202 := by
+  show (S50 ++ T51).length = 67202; rw [List.length_append, len51]; rfl
+theorem len49 : T49.length = 67446 := by
+  show (S49 ++ T50).length = 67446; rw [List.length_append, len50]; rfl
+theorem len48 : T48.length = 67471 := by
+  show (S48 ++ T49).length = 67471; rw [List.length_append, len49]; rfl
+theorem len47 : T47.length = 67493 := by
+  show (S47 ++ T48).length = 67493; rw [List.length_append, len48]; rfl
+theorem len46 : T46.length = 68351 := by
+  show (S46 ++ T47).length = 68351; rw [List.length_append, len47]; rfl
+theorem len45 : T45.length = 68389 := by
+  show (S45 ++ T46).length = 68389; rw [List.length_append, len46]; rfl
+theorem len44 : T44.length = 68457 := by
+  show (S44 ++ T45).length = 68457; rw [List.length_append, len45]; rfl
+theorem len43 : T43.length = 68498 := by
+  show (S43 ++ T44).length = 68498; rw [List.length_append, len44]; rfl
+theorem len42 : T42.length = 68919 := by
+  show (S42 ++ T43).length = 68919; rw [List.length_append, len43]; rfl
+theorem len41 : T41.length = 69663 := by
+  show (S41 ++ T42).length = 69663; rw [List.length_append, len42]; rfl
+theorem len40 : T40.length = 70460 := by
+  show (S40 ++ T41).length = 70460; rw [List.length_append, len41]; rfl
+theorem len39 : T39.length = 71275 := by
+  show (S39 ++ T40).length = 71275; rw [List.length_append, len40]; rfl
+theorem len38 : T38.length = 71374 := by
+  show (S38 ++ T39).length = 71374; rw [List.length_append, len39]; rfl
+theorem len37 : T37.length = 71406 := by
+  show (S37 ++ T38).length = 71406; rw [List.length_append, len38]; rfl
+theorem len36 : T36.length = 71438 := by
+  show (S36 ++ T37).length = 71438; rw [List.length_append, len37]; rfl
+theorem len35 : T35.length = 71521 := by
+  show (S35 ++ T36).length = 71521; rw [List.length_append, len36]; rfl
+theorem len34 : T34.length = 71569 := by
+  show (S34 ++ T35).length = 71569; rw [List.length_append, len35]; rfl
+theorem len33 : T33.length = 71597 := by
+  show (S33 ++ T34).length = 71597; rw [List.length_append, len34]; rfl
+theorem len32 : T32.length = 71824 := by
+  show (S32 ++ T33).length = 71824; rw [List.length_append, len33]; rfl
+theorem len31 : T31.length = 72000 := by
+  show (S31 ++ T32).length = 72000; rw [List.length_append, len32]; rfl
+theorem len30 : T30.length = 72097 := by
+  show (S30 ++ T31).length = 72097; rw [List.length_append, len31]; rfl
+theorem len29 : T29.length = 72206 := by
+  show (S29 ++ T30).length = 72206; rw [List.length_append, len30]; rfl
+theorem len28 : T28.length = 72392 := by
+  show (S28 ++ T29).length = 72392; rw [List.length_append, len29]; rfl
+theorem len27 : T27.length = 72454 := by
+  show (S27 ++ T28).length = 72454; rw [List.length_append, len28]; rfl
+theorem len26 : T26.length = 72507 := by
+  show (S26 ++ T27).length = 72507; rw [List.length_append, len27]; rfl
+theorem len25 : T25.length = 72567 := by
+  show (S25 ++ T26).length = 72567; rw [List.length_append, len26]; rfl
+theorem len24 : T24.length = 72711 := by
+  show (S24 ++ T25).length = 72711; rw [List.length_append, len25]; rfl
+theorem len23 : T23.length = 72785 := by
+  show (S23 ++ T24).length = 72785; rw [List.length_append, len24]; rfl
+theorem len22 : T22.length = 72858 := by
+  show (S22 ++ T23).length = 72858; rw [List.length_append, len23]; rfl
+theorem len21 : T21.length = 72997 := by
+  show (S21 ++ T22).length = 72997; rw [List.length_append, len22]; rfl
+theorem len20 : T20.length = 73091 := by
+  show (S20 ++ T21).length = 73091; rw [List.length_append, len21]; rfl
+theorem len19 : T19.length = 73229 := by
+  show (S19 ++ T20).length = 73229; rw [List.length_append, len20]; rfl
+theorem len18 : T18.length = 73268 := by
+  show (S18 ++ T19).length = 73268; rw [List.length_append, len19]; rfl
+theorem len17 : T17.length = 73288 := by
+  show (S17 ++ T18).length = 73288; rw [List.length_append, len18]; rfl
+theorem len16 : T16.length = 73320 := by
+  show (S16 ++ T17).length = 73320; rw [List.length_append, len17]; rfl
+theorem len15 : T15.length = 73379 := by
+  show (S15 ++ T16).length = 73379; rw [List.length_append, len16]; rfl
+theorem len14 : T14.length = 73494 := by
+  show (S14 ++ T15).length = 73494; rw [List.length_append, len15]; rfl
+theorem len13 : T13.length = 73563 := by
+  show (S13 ++ T14).length = 73563; rw [List.length_append, len14]; rfl
+theorem len12 : T12.length = 74037 := by
+  show (S12 ++ T13).length = 74037; rw [List.length_append, len13]; rfl
+theorem len11 : T11.length = 74689 := by
+  show (S11 ++ T12).length = 74689; rw [List.length_append, len12]; rfl
+theorem len10 : T10.length = 75013 := by
+  show (S10 ++ T11).length = 75013; rw [List.length_append, len11]; rfl
+theorem len9 : T9.length = 75125 := by
+  show (S9 ++ T10).length = 75125; rw [List.length_append, len10]; rfl
+theorem len8 : T8.length = 75152 := by
+  show (S8 ++ T9).length = 75152; rw [List.length_append, len9]; rfl
+theorem len7 : T7.length = 75220 := by
+  show (S7 ++ T8).length = 75220; rw [List.length_append, len8]; rfl
+theorem len6 : T6.length = 75276 := by
+  show (S6 ++ T7).length = 75276; rw [List.length_append, len7]; rfl
+theorem len5 : T5.length = 75343 := by
+  show (S5 ++ T6).length = 75343; rw [List.length_append, len6]; rfl
+theorem len4 : T4.length = 75365 := by
+  show (S4 ++ T5).length = 75365; rw [List.length_append, len5]; rfl
+theorem len3 : T3.length = 75371 := by
+  show (S3 ++ T4).length = 75371; rw [List.length_append, len4]; rfl
+theorem len2 : T2.length = 75377 := by
+  show (S2 ++ T3).length = 75377; rw [List.length_append, len3]; rfl
+theorem len1 : T1.length = 75383 := by
+  show (S1 ++ T2).length = 75383; rw [List.length_append, len2]; rfl
+theorem len0 : T0.length = 75389 := by
+  show (S0 ++ T1).length = 75389; rw [List.length_append, len1]; rfl
 theorem hF : 8 * T0.length + 8 = F := by rw [len0]; rfl
-theorem hK : 550 ≤ T0.length + 1 := by rw [len0]; decide
-theorem hM : (D549.getLast?.map isMain) = some true := by decide +kernel
+theorem hK : 569 ≤ T0.length + 1 := by rw [len0]; decide
+theorem hM : (D568.getLast?.map isMain) = some true := by decide +kernel
 /-- **the parse of the text** -/
 theorem parse : refParse W0 = some Ls0 := refParse_of tk0 hK (hF ▸ ch0) hM
 /-- **the text lexes and parses to the AST** -/

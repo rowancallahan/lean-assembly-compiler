@@ -397,8 +397,11 @@ def e48 (r f g a h : Buf) (s : Buf) (q : UInt64) (l : Buf) (p e d : UInt64) : Bu
          (q + 12) 3 (p + 2) o d) (q + 16) 3 k2 o d) (q + 20) 1 (if nc == 1 then 49 else 24) 0 0) (q + 24) 3 (p + 2) o d) (q + 28) 3 k2 o d)
          (q + 32) 1 25 0 0) (q + 36) 3 k3 e d) (q + 40) 3 k4 e d, (q + 44, l))
      else
-       (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 s q 1 22 0 0) (q + 4) 2 w 0 0) (q + 8) 1 (if nc == 1 then 50 else 26) 0 0)
-         (q + 12) 3 (p + 2) o d) (q + 16) 3 k2 o d) (q + 20) 1 (if nc == 1 then 51 else 27) 0 0) (q + 24) 6 (p + 2) o d) (q + 28) 6 k2 o d)
+       -- `a > b` (code 4) is written `b < a`
+       (let u := (if bget r (p + 1) == 4 then k2 else p + 2);
+        let v := (if bget r (p + 1) == 4 then p + 2 else k2);
+        e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 (e41 s q 1 22 0 0) (q + 4) 2 w 0 0) (q + 8) 1 (if nc == 1 then 50 else 26) 0 0)
+         (q + 12) 3 u o d) (q + 16) 3 v o d) (q + 20) 1 (if nc == 1 then 51 else 27) 0 0) (q + 24) 6 u o d) (q + 28) 6 v o d)
          (q + 32) 3 k3 e d) (q + 36) 3 k4 e d, (q + 40, l)))
   else if bget r p == 5 then
     (let b := bget a (3 * (p + 3));

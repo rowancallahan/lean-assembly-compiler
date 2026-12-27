@@ -326,6 +326,7 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.toks with
     | .k 23 :: r => some ([.expr 0 2, .ifThen 1 tl], { st with toks := r })
     | .k 20 :: r => some ([.expr 0 2, .ifThen 2 tl], { st with toks := r })
+    | .k 60 :: r => some ([.expr 0 2, .ifThen 4 tl], { st with toks := r })
     | _ => none
   | .ifThen c tl, st =>
     match st.toks with

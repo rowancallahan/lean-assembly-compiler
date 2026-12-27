@@ -528,7 +528,7 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
   case cond =>
     split at H
     · rename_i hk; cases H
-      rcases hk with rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
+      rcases hk with rfl | rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
     · split at H
       · rename_i hk; subst hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), push_ok okb trivial⟩
       · cases H
