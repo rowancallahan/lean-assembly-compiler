@@ -10,7 +10,7 @@ for nano itself.** Let Lean elaborate the program, let an untrusted tool turn Le
 kernel check, for that program, that the plain text computes the user's own function. For the trial program this is done, structures
 included, and the final theorem is about the user's `m`, not about a term nano says it means.
 
-What is missing: the two proofs were written by hand. A tool must write them (first step below), and that is not shown yet.
+What was missing here: the two proofs were written by hand. The tool that writes them now exists: TRIAL_PROOFGEN.md.
 
 ## What was done
 

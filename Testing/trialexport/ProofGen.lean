@@ -271,6 +271,9 @@ partial def hn (e : Expr) : M Expr := do
     if (n == ``Neg.neg || n == ``Complement.complement) && as.size == 3 then if ← word 0 then return e
     if n == ``BEq.beq && as.size == 4 then if (← word 0) || (← nat 0) then return e
     if n == ``ite || n == ``dite || n == ``Decidable.decide || prims.contains n || (conv? n).isSome then return e
+    if n == ``ForIn.forIn || n == ``forIn then err m!"`for` loops are not supported (write a loop on a `Nat` fuel): {e}"
+    if n == ``Nat.toUInt64 || n == ``UInt64.ofNat || n == ``UInt64.toNat || n.getPrefix == ``Nat && n != ``Nat.zero && (← getConstInfo n).isDefinition && !isCasesOnRecursor (← getEnv) n then
+      err m!"computing with `Nat` is not supported (MUST_FIX_NAT_64BIT.md): {e}"
     if n == ``Eq.ndrec_symm && as.size ≥ 5 then return e
     let env ← getEnv
     match env.find? n with
@@ -805,6 +808,8 @@ partial def need (n : Name) : M Unit := do
   let r ← read
   let ci ← getConstInfo n
   let s ← strOf n
+  -- ROADMAP invariant 3: no attribute that lets the compiled code differ from the definition
+  if (Compiler.getImplementedBy? (← getEnv) n).isSome || isExtern (← getEnv) n then err m!"`{s}` has `implemented_by` or `extern`: Lean runs other code than its definition"
   let f := mkConst n
   -- the body and, when it is not Lean's own value, the proof that the def is equal to it
   let (body, eqn) ← bodyOf n s
@@ -974,7 +979,7 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
     let env ← getEnv
     let mine := env.constants.map₂.toList.filterMap fun (n, ci) =>
       let u := (privateToUserName? n).getD n
-      if ci.isDefinition && ns.isPrefixOf u && u != ns && !u.isInternal then some (n, u) else none
+      if ci.isDefinition && ns.isPrefixOf u && u != ns && (!gen || !u.isInternal) then some (n, u) else none
     let isM (u : Name) := match u with | .str _ "m" => true | _ => false
     let given ← if gen then pure [] else do
       match ExprSpec.emitXs (← IO.FS.readBinFile file).toList with
