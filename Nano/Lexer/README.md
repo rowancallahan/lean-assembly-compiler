@@ -14,8 +14,8 @@
 | `MainTokWF.lean` | `lexes_tokWF : Lexes x ts → TokLM ts`, `lexesN_tokWF` (the same for `LexesN`). `TokLM` = a token buffer that may still hold the lexer's scope markers, pipeline tokens (52, 53), operator tokens (54) and condition tokens (60-66); it is not yet `TokWF` |
 | `DsSpec.lean` | `DsSpec.ds` = `dsF` then `holes`; `dsF` = `dsM` (scope frame, `OpSpec.ops`, `PipeSpec.pipe`, `cmpDs`, `ds0`), `dsS`, `dsW` (Testing/notes/FE_FUEL.md); `LexesD` (= `LexesN` then `ds`): the specification of the desugaring (trusted; used by `pOf`); the stage order is in its header |
 | `TokSplit.lean` | `splitTok`, `identTok`, `MATCH`, `WITH`: the first token of a token-word list (shared by `DsSpec` and `PipeSpec`) |
-| `OpSpec.lean` | `OpSpec.ops`: the prefix operators `~~~ E`, `- E` rewritten to `( E ^^^ M )`, `( E * M )`, M = 2^64-1, on token words (trusted, part of `ds`; Testing/notes/FE_UNARY.md) |
-| `OpSound.lean` | `t95_sound` (the pass's loop against `OpSpec.go`), `t97_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
+| `OpSpec.lean` | `OpSpec.ops`: the prefix operators `~~~ E`, `- E` rewritten to `( E ^^^ M )`, `( E * M )`, M = 2^64-1, and the names `UInt64.add A B`, `a.add B` (one table row per operator, `methods`) to `( A + B )`, `( a <<< 0 + B )`, on token words (trusted, part of `ds`; Testing/notes/FE_UNARY.md) |
+| `OpSound.lean` | `t99_sound` (a name's operator), `t95_sound` (the pass's loop against `OpSpec.go`), `t97_sound`, and `t50_sound`: `t.length < 2^24`, `t50 t ≠ []` ⇒ `dsM t = some (t50 t)` |
 | `PipeSpec.lean` | `PipeSpec.pipe`: the pipeline sugar `f a <| x`, `f a $ x`, `x |> f a` rewritten to `f a ( x )` on token words (trusted, part of `ds`; Testing/notes/FE_PIPE.md) |
 | `PipeSound.lean` | `t34_sound` (the pass's loop against `PipeSpec.go`), `t30_sound` |
 | `DsSound.lean` | the parts of `t50_sound` (`t20_sound`, `t19_sound`, `t16_sound`) |
@@ -35,12 +35,12 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 |---|---|---|
 | base lexer, frame, match (`t20`) | t0–t22 | 1–47, 48–51 scope markers (5 number, 14 name) |
 | conditions (`t41`, compare) | t23–t28, t41–t44, t70–t72 | 60–66 |
-| prefix operators (`t97`, feunary) | t92–t97 | 54 |
+| operator forms (`t97`, feunary) | t92–t99 | 54, 55 |
 | pipeline (`t30`, fepipe) | t30–t40 | 52, 53 |
 | fuel loops (`t50`–`t58`, fefuel; `t50` is the frame–pipe–conditions–match chain) | t50–t58 | – |
 | match forms (fematch) | t60–t67, t90, t91 | – |
 | holes (`t80`, lexkw; last stage) | t80–t89 | – |
-| next free | t98– | 55–59, 67–89 (90–99: lexer-internal kinds) |
+| next free | t100– | 56–59, 67–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 

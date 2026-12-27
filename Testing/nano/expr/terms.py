@@ -104,7 +104,8 @@ ASC = [(f"let y{t} := {e}; y * 2", g) for t in ("", " : UInt64") for e, g in [("
   ("a + b ||| 1", lambda a, b: ((a + b & M64) | 1) * 2 & M64), ("a + b &&& 0", lambda a, b: 0)]]
 UN = [("-a", lambda a, b: -a & M64), ("~~~a", lambda a, b: a ^ M64), ("a", lambda a, b: a), ("- -a", lambda a, b: a), ("-a + b", lambda a, b: b - a & M64), ("-(a + b)", lambda a, b: -(a + b) & M64),
   ("~~~a &&& b", lambda a, b: (a ^ M64) & b), ("~~~(a &&& b)", lambda a, b: (a & b) ^ M64), ("-a <<< 3", lambda a, b: -(a << 3) & M64), ("(-a) <<< 3", lambda a, b: -(a << 3) & M64),
-  ("~~~a <<< 3", lambda a, b: (a ^ M64) << 3 & M64), ("~~~(a <<< 3)", lambda a, b: (a << 3 & M64) ^ M64), ("a * -b", lambda a, b: -a * b & M64), ("-a >>> 3", lambda a, b: -(a >> 3) & M64), ("(-a) >>> 3", lambda a, b: (-a & M64) >> 3)]
+  ("~~~a <<< 3", lambda a, b: (a ^ M64) << 3 & M64), ("~~~(a <<< 3)", lambda a, b: (a << 3 & M64) ^ M64), ("a * -b", lambda a, b: -a * b & M64), ("-a >>> 3", lambda a, b: -(a >> 3) & M64), ("(-a) >>> 3", lambda a, b: (-a & M64) >> 3),
+  ("a.sub b", lambda a, b: a - b & M64), ("UInt64.sub b a", lambda a, b: b - a & M64), ("a - b", lambda a, b: a - b & M64), ("a.shiftLeft 3", lambda a, b: a << 3 & M64), ("UInt64.shiftRight a 3", lambda a, b: a >> 3), ("a.mod b", lambda a, b: a % b if b else a), ("a.div b", lambda a, b: a // b if b else 0)]
 VS = [0, 1, 2, 3, 4, 7, 8, 9, X63 - 1, X63, X63 + 1, M64 - 1, M64]
 wrap = lambda b: f"def g (a b : UInt64) : UInt64 := {b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n".encode()
 def pairs():

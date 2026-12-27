@@ -55,6 +55,16 @@ theorem neg64 (a : UInt64) : -a = a * 18446744073709551615 := by
   rw [show (18446744073709551615 : UInt64) = -1 by decide, UInt64.mul_neg, UInt64.mul_one]
 theorem compl64 (a : UInt64) : ~~~a = a ^^^ 18446744073709551615 := by
   rw [← UInt64.toBitVec_inj]; simp; exact BitVec.xor_allOnes.symm
+theorem add64 (a b : UInt64) : UInt64.add a b = a + b := rfl
+theorem sub64 (a b : UInt64) : UInt64.sub a b = a - b := rfl
+theorem mul64 (a b : UInt64) : UInt64.mul a b = a * b := rfl
+theorem div64 (a b : UInt64) : UInt64.div a b = a / b := rfl
+theorem mod64 (a b : UInt64) : UInt64.mod a b = a % b := rfl
+theorem and64 (a b : UInt64) : UInt64.land a b = a &&& b := rfl
+theorem or64 (a b : UInt64) : UInt64.lor a b = a ||| b := rfl
+theorem xor64 (a b : UInt64) : UInt64.xor a b = a ^^^ b := rfl
+theorem shl64 (a b : UInt64) : UInt64.shiftLeft a b = a <<< b := rfl
+theorem shr64 (a b : UInt64) : UInt64.shiftRight a b = a >>> b := rfl
 theorem beq64 (a b : UInt64) : ((a == b) = true) = (a = b) := by simp
 theorem beqN (a b : Nat) : ((a == b) = true) = (a = b) := by simp
 theorem bne64 (a b : UInt64) : ((a != b) = true) = ¬ (a = b) := by simp
@@ -83,6 +93,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   gt64, gtN, ge64, geN, le64, leN, ne_, bne64, bneN, and_t, or_t, not_t, dec_t,   -- comparisons: Lean's side
   T_not, T_and, T_or, T_T1, T_T1s, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values and the mask 2^64 - 1
   neg64, compl64,   -- prefix operators: `-a` is `a * M`, `~~~a` is `a ^^^ M`
+  add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64, UInt64.shiftLeft_zero,   -- names: `a.add b` is `a <<< 0 + b`
   UInt64.or_zero,   -- ascription: `let x : UInt64 := E` is `E ||| 0`
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
 

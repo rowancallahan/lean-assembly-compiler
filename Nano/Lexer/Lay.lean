@@ -119,6 +119,12 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
   let v := if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1;
   bset (bset (bset (bset (bset (bset h 7 v) 1 0) 2 k) 3 0) 4 0) 0 c
 
+-- the `.` of `a.add` (D); w: 1 when a word starts right after it
+def l25 (h : Buf) (w : UInt64) : Buf :=
+  let a := bget h 3;
+  let g := l16 h 0 (bget h 0 + 1);
+  if a == 1 then (if w == 1 then g else bset g 7 0) else bset g 7 0
+
 -- an arm `|` (R2)
 def l17 (h : Buf) : Buf :=
   let s := bget h 8;
@@ -256,6 +262,7 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
         l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
         (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
+      else if c == 46 then l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1))))
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
         let r := l22 x i j h (l8 (len' x) h (bget h 6) (bget h 8));

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """feat_fuzz.py DIR SEED N [FEATS] [NMUT] : independent differential fuzz of the round-1 front-end features vs REAL Lean
 (Testing/notes/FUZZ_FEATURES.md).  UNPROVEN test glue; reads no compiler source, Lean is the only oracle.
-FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop lit mix
+FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel trivia nn uop nam lit mix
   cmp    comparisons > >= <= != (and the unicode forms), && || !, parenthesised conditions, unparenthesised precedence
   pipe   <| $ |>            letnl  newline-separated lets          match  or-patterns, multi-scrutinee scalar match
   shift  variable shift amounts (amounts >= 64 included)           u32    UInt32 arithmetic and conversions
   asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
   nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
   uop    prefix operators `-e`, `~~~e` on any operand, literal ones too (keep_round1_feunary; also in lit)
+  nam    the operators' names, `a.add b` and `UInt64.add a b` (keep_round1_feunary; also in lit)
   lit    literal-only operands (`3 - 5`, `2^64-1 + 1`, `7 / 0`, nested, parenthesised, a let's) wherever an expression is
          allowed, with the conditions of cmp, the forms of match and pipe: a Nat in Lean where no UInt64 meets it
   mix    all of the above but u32 and lit in one program;  base = none (the generator's own sanity check)
@@ -25,7 +26,7 @@ import json, os, random, re, subprocess, sys
 from multiprocessing import Pool
 
 D, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "lit", "mix"]
+ALLF = ["base", "cmp", "pipe", "letnl", "match", "shift", "u32", "asc", "fuel", "trivia", "nn", "uop", "nam", "lit", "mix"]
 FEATS = sys.argv[4].split(",") if len(sys.argv) > 4 and sys.argv[4] != "all" else ALLF
 NMUT = int(sys.argv[5]) if len(sys.argv) > 5 else N
 assert all(f in ALLF for f in FEATS), FEATS
@@ -43,6 +44,7 @@ T = f"{D}/ff_{SEED}"; os.makedirs(T, exist_ok=True); os.makedirs(f"{D}/findings"
 M64 = (1 << 64) - 1
 EDGE = [0, 1, 2, 3, 7, 31, 32, 63, 64, 65, 255, 256, 1 << 31, (1 << 32) - 1, 1 << 32, (1 << 63) - 1, 1 << 63, M64 - 1, M64]
 LITS = [0, 1, 2, 3, 5, 7, 8, 31, 32, 63, 64, 65, 255, 256, 65535, 4294967295, 4294967296, 9223372036854775808, M64]
+NAMES = ["add", "sub", "mul", "div", "mod", "land", "lor", "xor", "shiftLeft", "shiftRight"]
 def inputs(rng, feat=""):
     """6 inputs of 24 bytes = three little-endian words a b c (plus one short input: reads past the end give 0)"""
     ins = [[0] * 24, [5, 0, 0, 0, 0, 0, 0, 0, 3]]
@@ -67,6 +69,7 @@ class Gen:
         """a literal-only expression (par: atomic, in parentheses)"""
         r = s.r; n = lambda: str(r.choice([0, 1, 1, 2, 3, 5, 7, 4294967296, 1 << 63, M64 - 1, M64]))
         if s.on("uop", 0.2): e = r.choice(["-", "~~~"]) + s.litx(d - 1); return f"({e})" if par else e
+        if s.on("nam", 0.1): return f"(UInt64.{r.choice(NAMES)} {s.litx(d - 1)} {s.litx(d - 1)})"
         if d <= 0 or r.random() < 0.15: return n()
         k = r.random()
         if k < 0.1: return f"(if {s.litx(d - 1)} {r.choice(['==', '<'])} {s.litx(d - 1)} then {s.litx(d - 1, False)} else {s.litx(d - 1, False)})"
@@ -109,6 +112,9 @@ class Gen:
         """an atomic operand: an atom or something in parentheses"""
         r = s.r
         if s.on("uop", 0.2): return f"({s.pre(True)}{s.term(d - 1, vs)})"
+        if s.on("nam", 0.35 if len(s.F) < 8 else 0.04):   # mostly a variable before the `.` (Lean needs its type there); rare in mix: narrow
+            f = "UInt64." if r.random() < 0.4 else (r.choice(vs) if r.random() < 0.97 else s.term(d - 1, vs)) + "."
+            return f"({s.pre(True)}{f}{r.choice(NAMES)}{' ' + s.term(d - 1, vs) if f == 'UInt64.' else ''} {s.term(d - 1, vs)})"
         if d <= 0 or r.random() < 0.3: return s.atom(vs)
         k = r.random()
         if k < 0.4: return f"({s.expr(d - 1, vs, True)})"
@@ -251,7 +257,7 @@ ATTR = ["@[inline] ", "@[simp] ", "@[reducible] ", "@[inline, reducible] ", "pri
 
 def program(rng, feat):
     """(source text, the Lean name of the entry m)"""
-    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop"} if feat == "lit" else {feat}
+    F = set(ALLF) - {"base", "mix", "u32", "lit"} if feat == "mix" else {"lit", "cmp", "match", "pipe", "uop", "nam"} if feat == "lit" else {feat}
     ty = "UInt32" if feat == "u32" else "UInt64"
     g = Gen(rng, F, ty); r = rng; defs = [RD]
     D0 = r.choice([2, 3, 3, 4]) if feat != "lit" else r.choice([1, 1, 2, 2])

@@ -390,6 +390,31 @@ theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.
     (o := l24 o (code (nlW x i.toNat (wordEnd x.length x i.toNat) s)).toUInt64 i)
   rw [S, nl_fin _ _ _ _ (A.code _ (fun r => nlW_suffix))]; rfl
 
+/-- the `.` of `a.add` -/
+theorem step_dot (K : Next n x) (A : At x i h s) :
+    l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1)))) =
+      fin o (go n x (i.toNat + 1) (dotTok s (LexSpec.isW (x.getD (i.toNat + 1) 0)))) := by
+  at_facts
+  have p3 : bget h 3 = bv s.adj := E.adj
+  have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have k1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := A.col 1 (by omega)
+  have w0 : s0 (rd x (i + 1)) = bv (LexSpec.isW (x.getD (i.toNat + 1) 0)) := by
+    rw [LexSpec.rd_eq, LexSpec.s0_eq, i1]; cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;> rfl
+  have Eg := l16_eq E Bd 0 (s.col + 1)
+  have Bo := Bnd_op (Bm (i.toNat + 1) (by omega) (by omega)) (k := 0) (by omega) (show s.col + 1 ≤ i.toNat + 1 by omega)
+  have Lg := len_l16 h 0 (s.col + 1).toUInt64
+  rw [show (0 : Nat).toUInt64 = 0 from rfl] at Eg
+  have Ez : Enc (bset (l16 h 0 (s.col + 1).toUInt64) 7 0) { opTok s 0 (s.col + 1) with ok := false } := Enc_ok0 Eg
+  have B' : ∀ b, Bnd { opTok s 0 (s.col + 1) with ok := b } (i.toNat + 1) := fun b =>
+    ⟨Bo.B32, Bo.col, Bo.pk, Bo.dcol, Bo.depth, Bo.len, Bo.ps⟩
+  unfold l25 dotTok
+  simp only [p3, p0, k1, w0, bvb1]
+  cases s.adj <;> cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;>
+    simp only [Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true]
+  all_goals first
+    | exact K o _ _ _ _ i1 (by omega) Eg Bo (by rw [Lg]; omega)
+    | exact K o _ _ _ _ i1 (by omega) Ez (B' _) (by rw [show ∀ g : Buf, (bset g 7 0).length = g.length from fun g => by simp [BufL.length_bset], Lg]; omega)
+
 /-- any other byte: an operator of its column width -/
 theorem step_other (K : Next n x) (A : At x i h s) :
     l9 n x o (i + 1) (l16 h 0 (s.col.toUInt64 + l2 (rd x i))) =
@@ -518,6 +543,9 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
         · rw [ite_eq_left d62, ite_eq_left d62]; exact step_op K A 2 2 (by omega) (by omega) (by omega) (by omega)
         · rw [ite_eq_right d62, ite_eq_right d62]; exact step_op1 K A 0 (by omega)
       rw [ite_eq_right c61, ite_eq_right c61]
+      by_cases c46 : (byte x i.toNat == 46) = true
+      · rw [ite_eq_left c46, ite_eq_left c46]; exact step_dot K A
+      rw [ite_eq_right c46, ite_eq_right c46]
       by_cases cw0 : LexSpec.isW (x.getD i.toNat 0) = true
       · rw [ite_eq_left cw0, ite_eq_left cw0]; exact step_wordN K A cw0
       · rw [ite_eq_right cw0, ite_eq_right cw0]; exact step_other K A
