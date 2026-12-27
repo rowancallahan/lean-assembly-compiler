@@ -313,3 +313,11 @@ def f : Nat → UInt64 → UInt64 × UInt64 → UInt64 × UInt64
   | 0, a, s => (3, a)
   | n + 1, a, s => let (p, q) := s; f n (a >>> 1) (q + 1, p)
 def m (x : List UInt8) : List UInt8 := let (p, q) := f 3 (rd x 0) (1, 2); put (put [] p) q
+====
+  let k := (b, 1); 3
+====
+  let (x, y) := (b, 1); x
+====
+  let k := (1, a); b
+====
+  let k := (b, a); 3
