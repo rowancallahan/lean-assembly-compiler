@@ -152,10 +152,20 @@ print(f'INFO odd-size code on shim_rv: rc={rc_o} (no check: shim has no code-siz
 rc_e = subprocess.run(RV + [str(T / 'empty.rv')], input=b'x', capture_output=True, env=ENV).returncode
 print(f'INFO empty code on shim_rv: rc={rc_e} (nanorun asserts on empty code)')
 
-# G. work-limit boundary: self-compile needs 73 MiB (nanorun); 72 MiB must give -1, 73 MiB must give B2.bin
-for mb in (72, 73):
+# G. work-limit boundary: the least MiB with which nanorun self-compiles (it changes with every compiler, so it is searched); the shim must
+# give -1 with one MiB less and B2.bin with exactly that much
+lo, hi = 1, 1024
+while hi - lo > 1:
+    mid = (lo + hi) // 2
+    p = subprocess.run([str(W / 'nanorun_fast'), str(B2), str(src), str(T / 'nr.out'), str(mid)], capture_output=True, env=ENV)
+    st = status(p.stderr.decode()); assert st in (0, -1), st
+    lo, hi = (lo, mid) if st == 0 else (mid, hi)
+for mb in (hi - 1, hi):
+    c = (V / 'run' / 'shim' / 'shim_rv.c').read_text(); assert c.count('WORK = 1 << 30') == 1
+    (W / f'shim_rv_{mb}M.c').write_text(c.replace('WORK = 1 << 30', f'WORK = {mb} << 20'))
+    subprocess.run(['riscv64-linux-gnu-gcc', '-O2', '-static', str(W / f'shim_rv_{mb}M.c'), '-o', str(W / f'shim_rv_{mb}M')], check=True)
     rc, out, st = run_pipe(['qemu-riscv64-static', str(W / f'shim_rv_{mb}M'), str(B2)], src.read_bytes(), seed=mb)
-    if mb == 72:
+    if mb == hi - 1:
         check(f'work {mb} MiB: self-compile gives -1, exit 1, no output', rc == 1 and st == -1 and out == b'', f'rc={rc} st={st}')
     else:
         check(f'work {mb} MiB: self-compile gives B2.bin', rc == 0 and st == 0 and out == want, f'rc={rc} st={st} n={len(out)}')
@@ -177,3 +187,4 @@ for n, want_st in ((50, 0), (300, -1)):
           f'nanorun st={nr[1]} rv st={st_p} arm st={st_a} len={len(out_p)}')
 
 print(f'done: {fails} DIFF', flush=True)
+sys.exit(1 if fails else 0)

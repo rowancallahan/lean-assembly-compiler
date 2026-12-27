@@ -14,7 +14,7 @@ def b2(s):
     open(f"{d}/P.words", "w").write("B2 code\n" + " ".join(f"{int.from_bytes(b[i:i+4], 'little'):08x}" for i in range(0, len(b), 4)) + "\n")
     open(f"{d}/src.txt", "wb").write(s)
     if os.path.exists(f"{d}/O.bin"): os.remove(f"{d}/O.bin")
-    subprocess.run([sys.executable, os.path.join(V, "selfrun.py"), d, "80", "512"], check=True, capture_output=True)
+    subprocess.run([sys.executable, os.path.join(V, "selfrun.py"), d, "1024", "512"], check=True, capture_output=True)
     return open(f"{d}/O.bin", "rb").read() if os.path.exists(f"{d}/O.bin") else b""
 fail = 0
 for k, acc in ((2, True), (63, False)):
