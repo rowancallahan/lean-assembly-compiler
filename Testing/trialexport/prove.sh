@@ -14,12 +14,12 @@ cc -O2 "$V/run/nanorun.c" -o nanorun
 ./nanorun "$V/B2.bin" "$N.nano" "$N.bin" 1024 > nr.log 2>&1 || { cat nr.log; echo "FAIL: B2 rejects the text"; exit 1; }
 [ -s "$N.bin" ] || { echo "FAIL: B2 rejects the text"; exit 1; }
 python3 -I - "$N" "$(sed -n 's/.*nano_prove ok: [^;]*; m = \([^;]*\);.*/\1/p' prove.log)" <<'P'
-import subprocess, sys, random, os
+import subprocess, sys, random, os, re
 n, mn = sys.argv[1:]; assert mn; random.seed(20261226)
 ins = [[], [0], [7], [255] * 9, list(range(40))] + [[random.randrange(256) for _ in range(random.randrange(1, 60))] for _ in range(45)]
-open('ev.lean', 'w').write(f'import P_{n}\n' + ''.join(f'#eval {mn} {i}\n' for i in ins))
-r = subprocess.run(['lean', 'ev.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH='.:' + os.environ['LEAN_PATH'])); assert r.returncode == 0, r.stdout
-want = [eval(l) for l in r.stdout.replace(',\n', ',').splitlines()]; assert len(want) == len(ins)
+open('ev.lean', 'w').write(f'import P_{n}\n' + ''.join(f'#eval IO.println s!"OUT {{{mn} {i}}}"\n' for i in ins))
+r = subprocess.run(['lean', '-j1', 'ev.lean'], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH='.:' + os.environ['LEAN_PATH'])); assert r.returncode == 0, 'lean ev.lean failed: ' + r.stdout[-300:] + r.stderr[-300:]
+want = [eval(l) for l in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; assert len(want) == len(ins)
 for i, w in zip(ins, want):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')

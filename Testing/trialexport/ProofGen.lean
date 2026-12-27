@@ -257,12 +257,15 @@ def own (n : Name) : M Bool := do
     return true
 where isInstanceCore' (n : Name) : MetaM Bool := return isInstanceCore (← getEnv) n
 
+/-- nano's names are ASCII: another letter is written as its code -/
+def ascii (s : String) : String := String.join (s.toList.map fun c => if (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\'' then c.toString else s!"u{c.toNat}")
+
 def strOf (n : Name) : M String := do
   let r ← read
   if let some s := (← get).auxNames.lookup n then return s
   match r.names.lookup n with
   | some s => return s
-  | none => return (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_"
+  | none => return (((privateToUserName? n).getD n).replacePrefix r.ns .anonymous).toString.replace "." "_" |> ascii
 
 /-- the user's names for a def's parameters, when they are in the patterns of its outermost `match` (the last arm that names all) -/
 partial def argNames (body : Expr) : MetaM (List (FVarId × String)) := do
@@ -1369,7 +1372,7 @@ def run (gen : Bool) (file : String) : Elab.Command.CommandElabM Unit := do
         IO.FS.writeFile (file ++ ".nano") t
         match ExprSpec.emitXs t.toUTF8.toList with
         | .error "num" => return .error none
-        | .error w => return .error (some m!"nano_prove: nano's front end rejects the generated text: {w}\n{t}")
+        | .error w => return .error (some m!"nano_prove: nano's front end rejects the generated text: {w} (nano takes the first `List UInt8` parameter of a def as the program's input: a def that takes only another list, e.g. the output so far, must take the input before it; and the input itself cannot be a result)\n{t}")
         | .ok o' => return if o' == o then .ok t else .error (some m!"nano_prove: nano's front end reads the generated text as another table\n{t}")
       let mut tx ← text st
       for _ in [0:8] do

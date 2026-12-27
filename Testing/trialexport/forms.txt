@@ -231,3 +231,13 @@ def f (a : UInt64) : UInt64 := Id.run do
   if a == 2 then r := r * 2 else if a == 3 then r := 0
   return r
 def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0))
+## output list as a parameter, the input before it
+def w8 (x : List UInt8) : Nat → UInt64 → List UInt8 → List UInt8
+  | 0, _, o => o
+  | n + 1, v, o => w8 x n (v >>> 8) (put o v)
+def m (x : List UInt8) : List UInt8 := w8 x 8 (rd x 0 * 0x100000001b3) []
+## output list as the only list parameter
+def w8 : Nat → UInt64 → List UInt8 → List UInt8
+  | 0, _, o => o
+  | n + 1, v, o => w8 n (v >>> 8) (put o v)
+def m (x : List UInt8) : List UInt8 := w8 8 (rd x 0 * 0x100000001b3) []

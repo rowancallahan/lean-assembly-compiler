@@ -45,6 +45,7 @@ fields (nano's text reader refuses it), 1 `match` on a constant, 1 namespace (my
    of 15 GB at 2.4 KB (M). `ev_m` takes under 1 s. Starting from the parsed program instead of the text, the check takes 0.4 s (M). Ways out:
    cut the check into pieces, as `SrcLink` does for the compiler's own 194 KB text; or keep `emitXs src = .ok o` as something
    you run, which is what the headline does today.
+   **Update: solved** (TRIAL_PROOFGEN.md): 10.9 KB takes 65 s and 3.1 GB.
 2. **A `Buf` field used through projections is refused.** `{ p with b := bpush p.b p.a }` uses `p` twice, and nano's ownership check
    rejects that. The same function written with `match p with | ⟨a, b⟩ => …` works (M). The text prototype left this open too.
 
@@ -61,7 +62,7 @@ fields (nano's text reader refuses it), 1 `match` on a constant, 1 namespace (my
 | headline | same text, but "what the source means" includes the new translation | a companion about the export's term | a companion about **Lean's own `m`** |
 | enums | 2–3 weeks more (E) | cheap once the reader exists | **works** (M) |
 | `Option` | 1–2 weeks more (E) | cheap once the reader exists | **works** (M) |
-| `do` in `Option` / `Id` | new rewriting rules, each trusted | needs unfolding rules, each trusted | **works** (M), but not `for` loops |
+| `do` in `Option` / `Id` | new rewriting rules, each trusted | needs unfolding rules, each trusted | **works** (M), and now `for i in [a:b]` |
 | `Nat` / `Int` | no help | no help | no help: the back end has no such numbers. The tool refuses them (M) |
 | recursive types | no help (needs memory work) | no help | no help |
 
@@ -78,6 +79,8 @@ compiled from `src` finishes with `f input`.* `nano_theorem` stays as it is.
 * Drawback: nano alone cannot read a structure program. If that is a goal, A is still needed later; C does not block it.
 
 ## First three steps
+
+**Update: steps 1 and 2 are done, and step 3 except the test in `main_checks`; see TRIAL_PROOFGEN.md.**
 
 1. **A tool that writes the proof** (1–2 weeks, E). It walks Lean's term and nano's table together and gives one lemma per def, as in `PtProof` and
    `SumProof`. This is the real risk: stop and reconsider if it cannot redo both programs and the 34 passing cases by itself.
