@@ -48,7 +48,7 @@ number fields in structures and `Option`, and recursion. Recursive defs get a hi
 the first parameter, or on a `Nat` at all: factorial, fib, gcd, log2 and Ackermann work.
 
 **`Int`:** two's complement in one word, range -2^63 to 2^63 - 1. I chose it over sign plus magnitude because a number stays one word, zero has one form, and a
-comparison costs one extra addition per side. The price is slower `*`, `/`, `%`. `/` and `%` follow Lean (the remainder is never negative), not the CPU.
+comparison costs the same as for `UInt64` (the compiler already turns `a + 2^63 < b + 2^63` into one signed comparison). The price is slower `*`, `/`, `%`. `/` and `%` follow Lean (the remainder is never negative), not the CPU.
 
 ## Costs
 
@@ -59,6 +59,7 @@ comparison costs one extra addition per side. The price is slower `*`, `/`, `%`.
 | `-` | 16 | 45 | 90 |
 | `/` | 19 | 19 | 115 |
 | `%` | 16 | 16 | 140 |
+| `if a < b` | 20 | 20 | 20 |
 
 * Code per use: 56 bytes for a checked operation (a call), 72 to 84 for a plain one. Once per program: the stop 616 bytes, `Nat` `+` 256, `*` 620, `-` 220; all of `Int` with the above about 6 KB.
 * A loop round costs 63 instructions instead of 27, because of the hidden counter.
@@ -74,7 +75,7 @@ Stops although Lean gives an answer:
 4. Recursion deeper than the work memory allows (-1), or a loop of more than 2^64 - 1 rounds.
 
 Refused at compile time, with a clear error:
-5. A constant that does not fit.
+5. A constant that does not fit. (An expression of constants only is computed exactly by Lean at compile time; only its value has to fit.)
 6. Not supported yet: `^` with variables, `&&& ||| >>> <<<` on `Nat`, `for`, `match` on `Int`'s constructors, `length` of a `Buf` (write `(bsize b).toNat`).
 
 ## Trust
