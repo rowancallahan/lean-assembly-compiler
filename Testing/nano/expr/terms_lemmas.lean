@@ -65,6 +65,14 @@ theorem or64 (a b : UInt64) : UInt64.lor a b = a ||| b := rfl
 theorem xor64 (a b : UInt64) : UInt64.xor a b = a ^^^ b := rfl
 theorem shl64 (a b : UInt64) : UInt64.shiftLeft a b = a <<< b := rfl
 theorem shr64 (a b : UInt64) : UInt64.shiftRight a b = a >>> b := rfl
+theorem max64 (a b : UInt64) : max a b = termCheckT (a < b) b a := by
+  rw [T_eq]; show (if a ≤ b then b else a) = _
+  split <;> split <;> simp_all [← UInt64.toNat_inj, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt] <;> omega
+theorem min64 (a b : UInt64) : min a b = termCheckT (b < a) b a := by
+  rw [T_eq]; show (if a ≤ b then a else b) = _
+  split <;> split <;> simp_all [← UInt64.toNat_inj, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt] <;> omega
+theorem maxN (a b : Nat) : max a b = termCheckT (a < b) b a := by rw [T_eq]; split <;> omega
+theorem minN (a b : Nat) : min a b = termCheckT (b < a) b a := by rw [T_eq]; split <;> omega
 theorem beq64 (a b : UInt64) : ((a == b) = true) = (a = b) := by simp
 theorem beqN (a b : Nat) : ((a == b) = true) = (a = b) := by simp
 theorem bne64 (a b : UInt64) : ((a != b) = true) = ¬ (a = b) := by simp
@@ -94,6 +102,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   T_not, T_and, T_or, T_T1, T_T1s, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values and the mask 2^64 - 1
   neg64, compl64,   -- prefix operators: `-a` is `a * M`, `~~~a` is `a ^^^ M`
   add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64, UInt64.shiftLeft_zero,   -- names: `a.add b` is `a <<< 0 + b`
+  max64, min64, maxN, minN,   -- `max a b` is `if a < b then b else a`
   UInt64.or_zero,   -- ascription: `let x : UInt64 := E` is `E ||| 0`
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
 

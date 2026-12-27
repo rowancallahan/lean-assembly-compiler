@@ -8,7 +8,7 @@ tuples.  Random programs of the same kind: feat_fuzz.py, feature `lit`.  nano mu
 of a `p , q` arm always with all).  DIR as feat_fuzz.py's.  Exit 1 on any finding.  UNPROVEN test glue."""
 import os, sys
 LIT = ["3 - 5", "18446744073709551615 + 1", "7 % 0", "4294967296 * 4294967296", "2 - 3 + 1", "((3 - 5))", "(18446744073709551615 + 2) / 2",
-       "7 / 0", "(if 1 == 1 then 3 - 5 else 0)", "5 ^^^ 3", "3 - 5 + 18446744073709551615 * 3 / 5", "-5", "~~~0", "-(3 - 5)", "~~~(3 - 5) + 1", "3 - -~~~5", "UInt64.sub 3 5", "UInt64.shiftLeft 1 64 - 1", "7", "18446744073709551615"]
+       "7 / 0", "(if 1 == 1 then 3 - 5 else 0)", "5 ^^^ 3", "3 - 5 + 18446744073709551615 * 3 / 5", "-5", "~~~0", "-(3 - 5)", "~~~(3 - 5) + 1", "3 - -~~~5", "UInt64.sub 3 5", "max 0 1", "min 5 3 - 4", "UInt64.shiftLeft 1 64 - 1", "7", "18446744073709551615"]
 CTX = []   # bodies of `g (a b : UInt64) : UInt64`, @ = the literal
 for op in [">", ">=", "<=", "!=", "<", "=="]:
     CTX += [c.replace("OP", op) for c in ["if @ OP 1 then 111 else 222", "if 1 OP @ then 111 else 222", "if @ OP b then 111 else 222", "if b OP @ then 111 else 222",

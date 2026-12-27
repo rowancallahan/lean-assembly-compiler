@@ -689,9 +689,9 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
 
 -- the `.` of `a.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
-  let a := bget h 3;
+  let a := bget h 3 + w;
   let g := l16 h 0 (bget h 0 + 1);
-  if a == 1 then (if w == 1 then g else bset g 7 0) else bset g 7 0
+  if a == 2 then g else bset g 7 0
 
 -- an arm `|` (R2)
 def l17 (h : Buf) : Buf :=
@@ -1522,8 +1522,12 @@ def t98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
       else t98 n t (i + 2) e (h * 64 + (bget t (i + 1) - 64))
     else h
 
+-- the letters of the name token at i..e as a number
+def t100 (t : Buf) (i e : UInt64) : UInt64 :=
+  if bget t i == 14 then if e < i + 23 then t98 16777216 t (i + 1) e 0 else 0 else 0
+
 def t99 (t : Buf) (i e : UInt64) : UInt64 :=
-  let h := if bget t i == 14 then if e < i + 23 then t98 16777216 t (i + 1) e 0 else 0 else 0;
+  let h := t100 t i e;
   if h == 137508 then 10
   else if h == 212322 then 11
   else if h == 187756 then 12
@@ -1535,6 +1539,30 @@ def t99 (t : Buf) (i e : UInt64) : UInt64 :=
   else if h == 14534004849138100 then 28
   else if h == 930176310446553652 then 29
   else 0
+
+-- the name token at i..e: 2 when it is not `max` or `min`, else the end of its two one-token operands (1: there are
+-- none, 0: a bad token)
+def t101 (t : Buf) (i e : UInt64) : UInt64 :=
+  let m := t100 t i e;
+  let w := if m == 186488 then 186990 else m;
+  if w == 186990 then if e < bsize t then
+    let g := t0 t e;
+    if g == 0 then 0
+    else if t31 t e g == 0 then if g < bsize t then
+      let h := t0 t g;
+      if h == 0 then 0
+      else if t31 t g h == 0 then if bget t h == 55 then 1 else h
+      else 1
+      else 1
+    else 1
+  else 1
+  else 2
+
+-- `( if A < B then D else C )`: c is where C ends and D starts, h where D ends; `max` (m = 186488): A = C, else A = D
+def t102 (t : Buf) (i c h m : UInt64) (o : Buf) : Buf :=
+  let a := bpush (bpush o 6) 32;
+  let p := if m == 186488 then t6 16777216 t c h (bpush (t6 16777216 t i c a) 20) else t6 16777216 t i c (bpush (t6 16777216 t c h a) 20);
+  bpush (t6 16777216 t i c (bpush (t6 16777216 t c h (bpush p 33)) 34)) 7
 
 def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | 0, t, i, d, s, q, o => bnew
@@ -1554,18 +1582,24 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           if g == 0 then bnew else if m == 0 then bnew
           else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (bpush o 6)
           else if bget t i == 14 then
-            if 27 < m then t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (t6 16777216 t i e (bpush o 6)) m)
-            else t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (t66 (bpush (t6 16777216 t i e (bpush o 6)) 28)) m)
+            let z := t6 16777216 t i e (bpush o 6);
+            t95 n t g (d + 1) (t70 3 s d 3) 5 (bpush (if 27 < m then z else t66 (bpush z 28)) m)
           else bnew
         else bnew
       else
         let k := t31 t i e;
         let u := t93 (bget t i) q;
-        if k == 0 then t95 n t e d s (if bget s d < 3 then 1 else 6) (t6 16777216 t i e o)
+        if k == 0 then
+          let h := t101 t i e;
+          let z := if bget s d < 3 then 1 else 6;
+          if h == 2 then t95 n t e d s z (t6 16777216 t i e o)
+          else if h < 2 then bnew
+          else if q == 1 then bnew
+          else if q == 5 then bnew
+          else t95 n t h d s z (t102 t e (t0 t e) h (t100 t i e) o)
         else if k == 2 then t95 n t e (d + 1) (t70 3 s d 0) 0 (t6 16777216 t i e o)
         else if u == 4 then bnew
-        else if u == 1 then t95 n t e (d + 1) (t70 3 s d 1) 4 (bpush o 6)
-        else if u == 2 then t95 n t e (d + 1) (t70 3 s d 2) 3 (bpush o 6)
+        else if u - 1 < 2 then t95 n t e (d + 1) (t70 3 s d u) (5 - u) (bpush o 6)
         else if 1 < q then bnew
         else
           let (d1, o1) := t94 16777216 s d u o;
@@ -1586,7 +1620,9 @@ def t96 : Nat → Buf → UInt64 → UInt64 → UInt64
       else if bget t i == 55 then 2
       else if bget t i == 11 then
         if t31 t p i == 0 then t96 n t (t0 t i) i else if t31 t p i == 3 then t96 n t (t0 t i) i else 2
-      else t96 n t (t0 t i) i
+      else
+        let h := t101 t i (t0 t i);
+        if h == 0 then 0 else if 2 < h then 2 else t96 n t (t0 t i) i
     else 1
 
 def t97 (t : Buf) : Buf :=

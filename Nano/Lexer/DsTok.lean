@@ -646,6 +646,44 @@ theorem named_frag {a r w r2 : List UInt64} {c : Nat} (ha : FragP a ∨ a = [54]
     exact ⟨fragP_app (fragP_app (fragP_app fragP6 fa) fz) k1, hrest, fun h => by omega⟩
   · cases h
 
+/-- a one-token operand is a whole token -/
+theorem cls0_frag {a : List UInt64} (ha : FragP a ∨ a = [54] ∨ a = [55]) (hc : PipeSpec.cls a = 0) : FragP a := by
+  rcases ha with ha | rfl | rfl
+  · exact ha
+  · exact absurd hc (by decide)
+  · exact absurd hc (by decide)
+
+/-- the rewrite of `max`, `min` is whole tokens -/
+theorem two_frag {r x y r2 : List UInt64} (k : UInt64) (hr : TokLP true r) (h : OpSpec.two r = some (x, y, r2)) :
+    FragP (OpSpec.sel k x y) ∧ TokLP true r2 := by
+  have cut : ∀ {r a r1 : List UInt64}, TokLP true r → splitTok r = some (a, r1) →
+      (FragP a ∨ a = [54] ∨ a = [55]) ∧ TokLP true r1 := fun {r a r1} hr h1 => by
+    have hne : r ≠ [] := by rintro rfl; simp [splitTok] at h1
+    obtain ⟨m', rest, hs, -, hrest, ha⟩ := splitO hr hne
+    rw [h1] at hs; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs)
+    exact ⟨ha, hrest⟩
+  unfold OpSpec.two at h
+  obtain ⟨⟨x', r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+  rcases NanoMain.if_some h with ⟨cx, h⟩ | ⟨-, h⟩
+  case inr => cases h
+  obtain ⟨⟨y', r2'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
+  rcases NanoMain.if_some h with ⟨cy, h⟩ | ⟨-, h⟩
+  case inr => cases h
+  simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
+  obtain ⟨ax, t1⟩ := cut hr h1
+  obtain ⟨ay, t2⟩ := cut t1 h2
+  have fx := cls0_frag ax cx
+  have fy := cls0_frag ay cy.1
+  have kw : ∀ t : UInt64, t ≠ 5 → t ≠ 14 → okTag t.toNat = true → FragP [t] := fun t a b c _ h => TokLP.kw t a b c h
+  have f1 : FragP (if k = 48 then x' else y') := by split; exact fx; exact fy
+  have f2 : FragP (if k = 48 then y' else x') := by split; exact fy; exact fx
+  refine ⟨?_, t2⟩
+  unfold OpSpec.sel
+  have h6 : FragP [6, 32] := fragP_app (kw 6 (by decide) (by decide) (by decide)) (kw 32 (by decide) (by decide) (by decide))
+  exact fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app (fragP_app h6 f1)
+    (kw 20 (by decide) (by decide) (by decide))) f2) (kw 33 (by decide) (by decide) (by decide))) fy)
+    (kw 34 (by decide) (by decide) (by decide))) fx) (kw 7 (by decide) (by decide) (by decide))
+
 theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o : List UInt64),
     TokLP true ts → CellF cs → OpSpec.go f ts cs q = some o → FragP o
   | 0, _, _, _, _, _, _, h => by simp [OpSpec.go] at h
@@ -696,7 +734,14 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
       · exact absurd hc (by decide)
       · exact absurd hc (by decide)
     rcases NanoMain.if_some h with ⟨c, h⟩ | ⟨-, h⟩
-    · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h; exact fragP_app (fc (.inl c)) (IH _ _ _ hc h1)
+    · split at h
+      · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h; exact fragP_app (fc (.inl c)) (IH _ _ _ hc h1)
+      · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
+        · cases h
+        obtain ⟨⟨x, y, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨o', h2, rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨n1, n2⟩ := two_frag _ hrest h1
+        exact fragP_app n1 (ogo_frag f r2 _ _ _ n2 hc h2)
     rcases NanoMain.if_some h with ⟨c, h⟩ | ⟨-, h⟩
     · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       exact fragP_app (fc (.inr c)) (IH _ _ _ (cellF_cons hc (by decide)) h1)
@@ -724,8 +769,8 @@ theorem noOp_frag : ∀ (f : Nat) (ts p : List UInt64), TokLP true ts → OpSpec
     rw [e]
     rcases ha with ha | ha | ha
     · exact fragP_app ha (noOp_frag f rest a hrest h.2)
-    · exact absurd ha h.1.1.1
-    · exact absurd ha h.1.1.2
+    · exact absurd ha h.1.1.1.1
+    · exact absurd ha h.1.1.1.2
 
 /-- the operator pass removes the operator tokens -/
 theorem ops_tokWF {ts o : List UInt64} (ht : TokLP true ts) (h : OpSpec.ops ts = some o) : TokLP false o := by

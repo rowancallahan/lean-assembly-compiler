@@ -8,7 +8,7 @@ FEATS (comma list, default all): base cmp pipe letnl match shift u32 asc fuel tr
   asc    type ascription    fuel   fuel-loop spellings / fuel expressions      trivia  comments, sections, attributes
   nn     `->` for the arrow, `have` for `let` (keep_round1_nntriage)
   uop    prefix operators `-e`, `~~~e` on any operand, literal ones too (keep_round1_feunary; also in lit)
-  nam    the operators' names, `a.add b` and `UInt64.add a b` (keep_round1_feunary; also in lit)
+  nam    the operators' names, `a.add b` and `UInt64.add a b`, and `max a b`, `min a b` (keep_round1_feunary; also in lit)
   lit    literal-only operands (`3 - 5`, `2^64-1 + 1`, `7 / 0`, nested, parenthesised, a let's) wherever an expression is
          allowed, with the conditions of cmp, the forms of match and pipe: a Nat in Lean where no UInt64 meets it
   mix    all of the above but u32 and lit in one program;  base = none (the generator's own sanity check)
@@ -69,6 +69,7 @@ class Gen:
         """a literal-only expression (par: atomic, in parentheses)"""
         r = s.r; n = lambda: str(r.choice([0, 1, 1, 2, 3, 5, 7, 4294967296, 1 << 63, M64 - 1, M64]))
         if s.on("uop", 0.2): e = r.choice(["-", "~~~"]) + s.litx(d - 1); return f"({e})" if par else e
+        if s.on("nam", 0.05): return f"({r.choice(['max', 'min'])} {n()} {n()})"
         if s.on("nam", 0.1): return f"(UInt64.{r.choice(NAMES)} {s.litx(d - 1)} {s.litx(d - 1)})"
         if d <= 0 or r.random() < 0.15: return n()
         k = r.random()
@@ -111,7 +112,10 @@ class Gen:
     def term(s, d, vs):
         """an atomic operand: an atom or something in parentheses"""
         r = s.r
-        if s.on("uop", 0.2): return f"({s.pre(True)}{s.term(d - 1, vs)})"
+        if s.on("uop", 0.2 if len(s.F) < 8 else 0.05): return f"({s.pre(True)}{s.term(d - 1, vs)})"
+        if s.on("nam", 0.15 if len(s.F) < 8 else 0.03):   # one-token operands, mostly
+            a, b = (s.atom(vs) if r.random() < 0.95 else s.term(d - 1, vs) for _ in range(2))
+            return f"({s.pre(True)}{r.choice(['max', 'min'])} {a} {b})"
         if s.on("nam", 0.35 if len(s.F) < 8 else 0.04):   # mostly a variable before the `.` (Lean needs its type there); rare in mix: narrow
             f = "UInt64." if r.random() < 0.4 else (r.choice(vs) if r.random() < 0.97 else s.term(d - 1, vs)) + "."
             return f"({s.pre(True)}{f}{r.choice(NAMES)}{' ' + s.term(d - 1, vs) if f == 'UInt64.' else ''} {s.term(d - 1, vs)})"
@@ -158,7 +162,7 @@ class Gen:
         return out
     def pre(s, neg):
         """uop: a prefix operator or nothing (neg: `-` may stand here; Lean has none after a shift or `~~~`)"""
-        if not s.on("uop", 0.35): return ""
+        if not s.on("uop", 0.35 if len(s.F) < 8 else 0.08): return ""
         if s.r.random() < 0.02: neg = not neg
         return s.r.choice(["-", "-", "- ", "- -", "-~~~", "~~~", "~~~"] if neg else ["~~~", "~~~~~~"])
     def cond(s, d, vs, k=None):
