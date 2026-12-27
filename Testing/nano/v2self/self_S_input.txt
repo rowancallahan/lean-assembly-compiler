@@ -1840,6 +1840,15 @@ def t142 : Nat → Buf → UInt64 → UInt64
       else if t112 (bget t p) == 1 then t142 n t (p + 1) else 0
     else 0
 
+def t154 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 14 then
+    let j := t0 t p;
+    if j == 0 then 0 else if bget t j == 7 then j else 0
+  else t142 16777216 t p
+
+def t155 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 14 then (if t0 t p == 0 then p else t0 t p) else t113 16777216 t p
+
 def t150 (t : Buf) (i j x y : UInt64) : UInt64 := if j - i == y - x then t17 16777216 t i j x else 0
 
 def t143 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
@@ -1864,7 +1873,7 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       else if g == 0 then
         if k == 6 then (if bget t j == 14 then t144 n t j 1 z p q x y o else bnew)
         else if k == 8 then
-          let s := t113 16777216 t j;
+          let s := t155 t j;
           if bget t s == 9 then (if q == 0 then t6 16777216 t j s o else o) else bnew
         else bnew
       else if k == 14 then
@@ -1872,14 +1881,14 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
           let u := t116 16777216 t j;
           if u == 0 then bnew
           else
-            let v := t142 16777216 t u;
+            let v := t154 t u;
             if v == 0 then bnew else t144 n t j 1 0 p q x y (bpush (t6 16777216 t u v o) 17)
         else
           let o1 := if z == 1 then o else bpush o 15;
           if t150 t i j x y == 1 then t144 n t j 1 0 p q x y (t6 16777216 t p q o1)
           else t144 n t j 1 0 p q x y (t6 16777216 t i j o1)
       else if k == 8 then
-        let v := t142 16777216 t j;
+        let v := t154 t j;
         if v == 0 then bnew else t144 n t (v + 1) 0 z p q x y o
       else bnew
     else bnew

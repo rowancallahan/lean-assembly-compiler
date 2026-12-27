@@ -8,11 +8,11 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_326 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 326) :
-    Spec326 inp (defMean inp κC ms PC.d326) := by
+theorem ok_328 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 328) :
+    Spec328 inp (defMean inp κC ms PC.d328) := by
   intro a0 a1 a2
-  refine defMean_den (C.v104b a0 a1 a2) PC.b326 ([.b a0, .w a1, .w a2] ++ List.replicate 46 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b326
+  refine defMean_den (C.v104b a0 a1 a2) PC.b328 ([.b a0, .w a1, .w a2] ++ List.replicate 46 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b328
   den_unfold
   den
 

@@ -1461,6 +1461,33 @@ theorem tyT_tok : ∀ (l T r : List UInt64), tyT l = some (T, r) → (TokLP l �
       · exact g2 x hx
     · cases h
 
+theorem tyG_tok {l T r : List UInt64} (ht : TokLP l) (h : tyG l = some (T, r)) : TokLP r ∧ FragP T := by
+  unfold tyG at h; split at h
+  · obtain ⟨⟨a, r'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨g1, g2⟩ := splitLP ht h1
+    dsimp only at h; split at h
+    · rename_i h7; cases h; exact ⟨tailLP g1 h7 (by decide) (by decide), g2⟩
+    · cases h
+  · obtain ⟨g1, g2⟩ := tyT_tok _ _ _ h; exact ⟨g1 ht, fragTy g2⟩
+theorem tyR_tok {l : List UInt64} (ht : TokLP l) : FragP (tyR l).1 := by
+  unfold tyR; split
+  · cases h : splitTok l with
+    | none => exact fragP_nil
+    | some ar => exact (splitLP ht h).2
+  · exact fragTy fun k hk => List.all_eq_true.1 (List.all_takeWhile (p := isTy) (l := l)) k hk
+/-- a binder's type is a piece of the text -/
+theorem colon_tok : ∀ (f : Nat) {l U : List UInt64}, TokLP l → colon f l = some U → TokLP U
+  | 0, _, _, _, h => by simp [colon] at h
+  | f + 1, l, U, ht, h => by
+    simp only [colon] at h
+    obtain ⟨⟨a, r⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨g1, -⟩ := splitLP ht h1
+    dsimp only at h; split at h
+    · exact colon_tok f g1 h
+    split at h
+    · cases h; exact g1
+    · cases h
+
 theorem hdr_tok (P : Option (List UInt64)) (nm : List UInt64) (hP : ∀ p, P = some p → FragP p) : ∀ (f : Nat) (ts : List UInt64) (g z : Bool)
     (w : List UInt64), TokLP ts → hdr P nm f ts g z = some w → FragP w
   | 0, _, _, _, _, _, h => by simp [hdr] at h
@@ -1476,15 +1503,15 @@ theorem hdr_tok (P : Option (List UInt64)) (nm : List UInt64) (hP : ∀ p, P = s
       split at h
       · cases h
         split
-        · exact fragTy fun k hk => List.all_eq_true.1 (List.all_takeWhile (p := isTy) (l := r)) k hk
+        · exact tyR_tok h1
         · exact fragP_nil
       · cases h
     split at h
     · split at h
-      · obtain ⟨U, _, h⟩ := Option.bind_eq_some_iff.1 h
+      · obtain ⟨U, hU, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨⟨T, r'⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨w', h4, rfl⟩ := Option.map_eq_some_iff.1 h
-        exact fragP_app (fragP_app (fragTy (tyT_tok _ _ _ h3).2) (fragP_kws _ (by decide))) (IH _ _ _ _ h1 h4)
+        exact fragP_app (fragP_app (tyG_tok (colon_tok _ h1 hU) h3).2 (fragP_kws _ (by decide))) (IH _ _ _ _ h1 h4)
       · rename_i p _
         obtain ⟨w', h4, rfl⟩ := Option.map_eq_some_iff.1 h
         refine fragP_app (fragP_app ?_ ?_) (IH _ _ _ _ h1 h4)
@@ -1496,7 +1523,7 @@ theorem hdr_tok (P : Option (List UInt64)) (nm : List UInt64) (hP : ∀ p, P = s
           · exact h2
     split at h
     · obtain ⟨⟨T, r'⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-      exact IH _ _ _ _ ((tyT_tok _ _ _ h3).1 h1) h
+      exact IH _ _ _ _ (tyG_tok h1 h3).1 h
     · cases h
 
 theorem parts_tok {f : Nat} {r : List UInt64} {q : Parts} (ht : TokLP r) (h : parts f r = some (some q)) :

@@ -57,6 +57,12 @@ def tyT : List UInt64 → Option (List UInt64 × List UInt64)
     if k = 7 ∧ (r.head? = some 6 ∨ r.head? = some 8) then some ([], r)
     else if isTy k then (tyT r).map fun (T, r') => (k :: T, r') else none
 
+/-- the same for a group's type that is a structure's name -/
+def tyG (l : List UInt64) : Option (List UInt64 × List UInt64) :=
+  if l.head? = some 14 then (splitTok l).bind fun (a, r) => if r.head? = some 7 then some (a, r.tail) else none else tyT l
+/-- the type at the start of `l` (a structure's name, or the words of a type without one) and the rest -/
+def tyR (l : List UInt64) : List UInt64 × List UInt64 := if l.head? = some 14 then (splitTok l).getD ([], []) else (l.takeWhile isTy, aft l)
+
 /-- the header's binder groups, written anew: `P = none`: `T →` for each name, then the result type; `P = some p`: the names with `,` between them, `n` replaced
 by the pattern `p`.  `g`: inside a group; `z`: no name has been written yet -/
 def hdr (P : Option (List UInt64)) (n : List UInt64) : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
@@ -64,13 +70,13 @@ def hdr (P : Option (List UInt64)) (n : List UInt64) : Nat → List UInt64 → B
   | f + 1, ts, g, z => (splitTok ts).bind fun (a, r) =>
     if g = false then
       if a = [6] ∧ r.head? = some 14 then hdr P n f r true z
-      else if a = [8] ∧ (aft r).head? = some 9 then some (if P = none then r.takeWhile isTy else [])
+      else if a = [8] ∧ (tyR r).2.head? = some 9 then some (if P = none then (tyR r).1 else [])
       else none
     else if a.head? = some 14 then
       match P with
-      | none => (colon f r).bind fun U => (tyT U).bind fun (T, _) => (hdr P n f r true false).map (T ++ [17] ++ ·)
+      | none => (colon f r).bind fun U => (tyG U).bind fun (T, _) => (hdr P n f r true false).map (T ++ [17] ++ ·)
       | some p => (hdr P n f r true false).map ((if z then [] else [15]) ++ (if a = n then p else a) ++ ·)
-    else if a = [8] then (tyT r).bind fun (_, r') => hdr P n f r' false z
+    else if a = [8] then (tyG r).bind fun (_, r') => hdr P n f r' false z
     else none
 
 /-- the token `n` occurs in `ts` before the next `def` and before the last `k` words -/

@@ -181,6 +181,54 @@ theorem t142_sound : ∀ (n : Nat) (t : Buf) (p : UInt64), t.length < 16777216 �
       rw [tyT, ite_eq_right hh, ite_eq_left hk, a3, slice_cons (i := p.toNat) (by omega) (by omega), ← BufL.bget_eq_getD]; rfl
     · rw [ite_eq_right hk] at h; exact absurd rfl h
 
+/-- a name at `p` -/
+theorem name14 (t : Buf) (p : UInt64) (ht : t.length < 16777216) (h14 : bget t p = 14) : p.toNat < t.length ∧ (t.drop p.toNat).head? = some 14 ∧
+    (t0 t p = 0 ∧ splitTok (t.drop p.toNat) = none ∨ t0 t p ≠ 0 ∧ p.toNat < (t0 t p).toNat ∧ (t0 t p).toNat ≤ t.length ∧
+      splitTok (t.drop p.toNat) = some (slice t p.toNat (t0 t p).toNat, t.drop (t0 t p).toNat)) := by
+  have hl : p.toNat < t.length := by
+    apply Classical.byContradiction; intro h
+    rw [BufL.bget_eq_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h14; exact absurd h14 (by decide)
+  refine ⟨hl, (head_drop t p 14 (by decide)).2 h14, ?_⟩
+  by_cases h0 : t0 t p = 0
+  · exact .inl ⟨h0, t0_none t p ht hl h0⟩
+  · obtain ⟨a1, a2, a3⟩ := t0_sound t p ht hl h0; exact .inr ⟨h0, a1, a2, a3⟩
+theorem t154_sound (t : Buf) (p : UInt64) (ht : t.length < 16777216) (hp : p.toNat ≤ t.length) (h : t154 t p ≠ 0) :
+    p.toNat ≤ (t154 t p).toNat ∧ (t154 t p).toNat < t.length ∧
+      tyG (t.drop p.toNat) = some (slice t p.toNat (t154 t p).toNat, t.drop ((t154 t p).toNat + 1)) := by
+  simp only [t154, beq_iff_eq] at h ⊢
+  by_cases h14 : bget t p = 14
+  · obtain ⟨-, hd, H⟩ := name14 t p ht h14
+    rw [ite_eq_left h14] at h ⊢
+    rcases H with ⟨h0, -⟩ | ⟨h0, a1, a2, a3⟩
+    · rw [ite_eq_left h0] at h; exact absurd rfl h
+    rw [ite_eq_right h0] at h ⊢
+    by_cases h7 : bget t (t0 t p) = 7
+    · rw [ite_eq_left h7]
+      have hd7 := (head_drop t (t0 t p) 7 (by decide)).2 h7
+      have l7 : (t0 t p).toNat < t.length := by
+        apply Classical.byContradiction; intro h; rw [List.drop_eq_nil_of_le (by omega)] at hd7; simp at hd7
+      refine ⟨Nat.le_of_lt a1, l7, ?_⟩
+      unfold tyG; rw [ite_eq_left hd, a3, Option.bind_some]; simp only [hd7, ite_true, List.tail_drop]
+    · rw [ite_eq_right h7] at h; exact absurd rfl h
+  · rw [ite_eq_right h14] at h ⊢
+    have : ¬ (t.drop p.toNat).head? = some 14 := fun e => h14 ((head_drop t p 14 (by decide)).1 e)
+    unfold tyG; rw [ite_eq_right this]; exact t142_sound 16777216 t p ht hp h
+theorem t155_sound (t : Buf) (p : UInt64) (ht : t.length < 16777216) (hp : p.toNat ≤ t.length) :
+    (t155 t p).toNat ≤ t.length ∧ p.toNat ≤ (t155 t p).toNat ∧ (bget t (t155 t p) = 9 → tyR (t.drop p.toNat) = (slice t p.toNat (t155 t p).toNat, t.drop (t155 t p).toNat)) := by
+  simp only [t155, beq_iff_eq]
+  by_cases h14 : bget t p = 14
+  · obtain ⟨hl, hd, H⟩ := name14 t p ht h14
+    rw [ite_eq_left h14]
+    rcases H with ⟨h0, -⟩ | ⟨h0, a1, a2, a3⟩
+    · rw [ite_eq_left h0]; exact ⟨hp, Nat.le_refl _, fun h => by rw [h14] at h; exact absurd h (by decide)⟩
+    · rw [ite_eq_right h0]; refine ⟨a2, Nat.le_of_lt a1, fun _ => ?_⟩
+      unfold tyR; rw [ite_eq_left hd, a3]; rfl
+  · rw [ite_eq_right h14]
+    have : ¬ (t.drop p.toNat).head? = some 14 := fun e => h14 ((head_drop t p 14 (by decide)).1 e)
+    obtain ⟨b1, b2, b3, b4⟩ := t113_sound 16777216 t p ht hp (by omega)
+    refine ⟨b2, b1, fun _ => ?_⟩
+    unfold tyR; rw [ite_eq_right this, b3, b4]
+
 /-! ### the name of the counter in a body (t143, t145) -/
 
 theorem t143_sound : ∀ (n f : Nat) (t : Buf) (x y i e : UInt64), t.length < 16777216 → x.toNat ≤ y.toNat → y.toNat ≤ t.length →
@@ -284,15 +332,15 @@ theorem t144_sound {t : Buf} {p q x y : UInt64} (ht : t.length < 16777216) (hxy 
       by_cases k8 : bget t i = 8
       case neg => rw [ite_eq_right (bN k8)] at h; exact (no h).elim
       rw [ite_eq_left (bT k8)] at h ⊢
-      obtain ⟨b1, b2, b3, b4⟩ := t113_sound 16777216 t j ht a2 (by omega)
-      generalize t113 16777216 t j = s at *
+      obtain ⟨b2, b1, b3⟩ := t155_sound t j ht a2
+      generalize t155 t j = s at *
       by_cases k9 : bget t s = 9
       case neg => rw [ite_eq_right (bN k9)] at h; exact (no h).elim
       rw [ite_eq_left (bT k9)] at h ⊢
-      rw [ite_eq_right (fun e => k6 e.1), b3, ite_eq_left ⟨k8, (head_drop t s 9 (by decide)).2 k9⟩]
+      rw [ite_eq_right (fun e => k6 e.1), b3 k9, ite_eq_left ⟨k8, (head_drop t s 9 (by decide)).2 k9⟩]
       by_cases q0 : q = 0
       · rw [ite_eq_left (bT q0), t6_eq _ t _ _ _ ht b2 b1 (by omega)]
-        exact ⟨_, rfl, by simp [PP, q0, b4]⟩
+        exact ⟨_, rfl, by simp [PP, q0]⟩
       · rw [ite_eq_right (bN q0)]
         exact ⟨_, rfl, by simp [PP, q0]⟩
     · -- in a group
@@ -306,10 +354,10 @@ theorem t144_sound {t : Buf} {p q x y : UInt64} (ht : t.length < 16777216) (hxy 
           rw [ite_eq_right (bN hu)] at h ⊢
           obtain ⟨u1, u2, u3⟩ := t116_sound 16777216 f t j ht a2 (by omega) hu
           generalize t116 16777216 t j = u at *
-          have hv : t142 16777216 t u ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact no h
+          have hv : t154 t u ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact no h
           rw [ite_eq_right (bN hv)] at h ⊢
-          obtain ⟨v1, v2, v3⟩ := t142_sound 16777216 t u ht u2 hv
-          generalize t142 16777216 t u = v at *
+          obtain ⟨v1, v2, v3⟩ := t154_sound t u ht u2 hv
+          generalize t154 t u = v at *
           obtain ⟨w, w1, w2⟩ := IH j 1 0 _ a2 (by omega) (.inr rfl) (.inl rfl) h
           refine ⟨slice t u.toNat v.toNat ++ [17] ++ w, ?_, ?_⟩
           · simp only [show ((1 : UInt64) == 1) = true from rfl, show ((0 : UInt64) == 1) = false from rfl] at w1
@@ -347,10 +395,10 @@ theorem t144_sound {t : Buf} {p q x y : UInt64} (ht : t.length < 16777216) (hxy 
       case neg => rw [ite_eq_right (bN k8)] at h; exact (no h).elim
       rw [ite_eq_left (bT k8)] at h ⊢
       rw [ite_eq_left k8]
-      have hv : t142 16777216 t j ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact no h
+      have hv : t154 t j ≠ 0 := by intro e; rw [ite_eq_left (bT e)] at h; exact no h
       rw [ite_eq_right (bN hv)] at h ⊢
-      obtain ⟨v1, v2, v3⟩ := t142_sound 16777216 t j ht a2 hv
-      generalize t142 16777216 t j = v at *
+      obtain ⟨v1, v2, v3⟩ := t154_sound t j ht a2 hv
+      generalize t154 t j = v at *
       have hv1 := add1 (p := v) (by omega)
       obtain ⟨w, w1, w2⟩ := IH (v + 1) 0 z o (by omega) (by omega) (.inl rfl) hz h
       refine ⟨w, ?_, w2⟩
@@ -358,6 +406,12 @@ theorem t144_sound {t : Buf} {p q x y : UInt64} (ht : t.length < 16777216) (hxy 
       rw [v3, Option.bind_some]; exact w1
 
 /-! ### sizes -/
+theorem tyR_len (l : List UInt64) : (tyR l).1.length ≤ l.length := by
+  unfold tyR; split
+  · cases h : splitTok l with
+    | none => simp
+    | some ar => have ea := congrArg List.length (splitTok_app h); rw [List.length_append] at ea; simp; omega
+  · exact (List.takeWhile_sublist _).length_le
 
 theorem colon_len' {f : Nat} {l U : List UInt64} (h : colon f l = some U) : U.length ≤ l.length := by
   have := colon_len f l U h; omega
@@ -373,6 +427,17 @@ theorem tyT_len : ∀ (l T r : List UInt64), tyT l = some (T, r) → T.length + 
       simp only [Prod.mk.injEq] at h2; obtain ⟨rfl, rfl⟩ := h2
       have := tyT_len l _ _ h1; simp; omega
     · cases h
+
+theorem tyG_len (l T r : List UInt64) (h : tyG l = some (T, r)) : T.length + r.length + 1 = l.length := by
+  unfold tyG at h; split at h
+  · obtain ⟨⟨a, r'⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
+    have ea := congrArg List.length (splitTok_app h1); rw [List.length_append] at ea
+    dsimp only at h; split at h
+    · rename_i h7; cases h; cases r' with
+      | nil => simp at h7
+      | cons _ _ => simp at ea ⊢; omega
+    · cases h
+  · exact tyT_len l T r h
 
 theorem hdr_len (P : Option (List UInt64)) (nm : List UInt64) (c : Nat) (hP : ∀ p, P = some p → p.length ≤ c) : ∀ (f : Nat) (ts : List UInt64) (g z : Bool)
     (w : List UInt64), ts.length ≤ c → hdr P nm f ts g z = some w → w.length ≤ ts.length * (c + 2)
@@ -395,8 +460,8 @@ theorem hdr_len (P : Option (List UInt64)) (nm : List UInt64) (c : Nat) (hP : �
       · have := step [] w (by simp) (IH _ _ _ _ (by omega) h); simpa using this
       split at h
       · cases h
-        have h1 : (r.takeWhile isTy).length ≤ r.length := (List.takeWhile_sublist _).length_le
-        have h2 : (if P = none then r.takeWhile isTy else []).length ≤ c + 1 := by
+        have h1 := tyR_len r
+        have h2 : (if P = none then (tyR r).1 else []).length ≤ c + 1 := by
           split
           · omega
           · simp
@@ -409,7 +474,7 @@ theorem hdr_len (P : Option (List UInt64)) (nm : List UInt64) (c : Nat) (hP : �
         obtain ⟨⟨T, r'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨w', h3, rfl⟩ := Option.map_eq_some_iff.1 h
         have l1 := colon_len' h1
-        have l2 := tyT_len _ _ _ h2
+        have l2 := tyG_len _ _ _ h2
         exact step _ w' (by simp; omega) (IH _ _ _ _ (by omega) h3)
       · rename_i p _
         obtain ⟨w', h3, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -417,7 +482,7 @@ theorem hdr_len (P : Option (List UInt64)) (nm : List UInt64) (c : Nat) (hP : �
         exact step _ w' (by rw [List.length_append]; split <;> split <;> simp <;> omega) (IH _ _ _ _ (by omega) h3)
     split at h
     · obtain ⟨⟨T, r'⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-      have l2 := tyT_len _ _ _ h2
+      have l2 := tyG_len _ _ _ h2
       dsimp only at h
       have l3 := IH _ _ _ _ (by omega) h
       have : r'.length * (c + 2) ≤ ts.length * (c + 2) := Nat.mul_le_mul_right _ (by omega)
