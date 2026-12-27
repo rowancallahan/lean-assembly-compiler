@@ -65,6 +65,40 @@ Compiler source the rule rejected, rewritten the way Lean forces (a literal let 
 now `if 0 == v`). Lean accepted the old text of these (the lets were fixed before any event); they were casualties
 of the first version of (b) and of (d), and were not changed back.
 
+## 1a. A postponed `match` / `let` block compared with a literal inside a match arm (NumSpec `lateOk`, arm rule)
+
+Hole (found by FE-FUN, reported 2026-12-26): `match a with | 0 => 1 | n => let v := (match n with | 1 => a | _ => n);
+if v < 5 then 7 else a`. In a let value or in parentheses Lean postpones the inner `match` (or `let (c, d) := …`
+block); `v` has no type yet. Directly under `def … :=`, in an `if` branch or in a fuel clause the later `v < 5`
+unifies `v` with the numeral and the block is elaborated at UInt64 afterwards: accepted. Inside an arm of a `match`
+that has a literal pattern, and in the value or body of a tuple `let` (a `match` too), the comparison is elaborated
+with defaulting: the literal becomes a Nat, `v : Nat`, and the def is rejected. 65 programs were run against Lean
+(probes pm01–pm65: 29 rejected by Lean, 36 accepted); rejected: `<`, `==`, `!=`, `5 < v`, `v + 1 < 5`, through an
+alias `let u := v`, in an operand, a call argument, a let value, an `if` branch inside the arm, with `&&`, or-patterns
+and two scrutinees; accepted: the same lines outside an arm, `v < b`, `v < u` (both waiting), `a >>> v`.
+
+Rule: `NumSpec.lateOk` already tracks the slots that wait (`lv`: bound to a let block or to an operand tree whose
+leaves all wait or are literal) and the literal-only slots (`le`). New: `lateC`, an `if x cmp y` where every leaf of
+`x` and `y` waits or is literal-only, some leaf waits and some is literal-only, is rejected when it stands in an arm.
+`armStep` finds the arms from the tree in the same pre-order pass: after desugaring a `match` is
+`let μ := E; if μ == 3 then A else if μ == 4 then B else C`, so the body of a one-word let is read as a chain of
+tests (operands built from `if`, literals and variables only; from the second test on, of the let's slot only) whose
+then-branches are arms; what follows the last test (the default arm) is an arm; every one-word let value is an arm
+(it may be a discriminant); a tuple let's value and body are arms. Nothing outside these is an arm.
+
+Wider than Lean, all Lean-valid and now rejected: (i) the same comparison in the then-branch of a hand-written
+`let u := …; if u == 5 then … else …` and in any let value (`let y := (let v := (match …); if v < 5 then 7 else a); y + b`,
+pm34); (ii) `if v < b then (if v < 5 …)` in an arm: `v` was typed by `v < b` first, the rule does not see that (pm24);
+(iii) an inner match whose arms are all literals, `let v := (match n with | 1 => 2 | _ => 3); if v < 5 …` (pm26);
+(iv) `match v with | 5 => …` on the postponed value inside an arm (pm28: the tree of `let u := v; if u == 5`, which
+Lean rejects, pm46); (v) the comparison after a tuple let in a fuel clause (pm61). 5 of the 36 Lean-valid probes are
+newly lost (7 more were already rejected by rules (b), (d)); none of the 525-probe set, the 393 feat_fuzz programs of
+2026-12-26, the examples or the self sources.
+
+Code `u105`–`u114` (NumC.lean; `u73` carries the state), proofs in NumPDef.lean (`u107_ok`: `u107` computes `armStep`
+exactly or reports an error; `u108_ok`; `u73_ok`, `u79_ok` restated for `lateStepM`). `numOk` soundness statement
+unchanged. Cost: B2 760,436 → 769,532 bytes (+1.2%), C 462 → 472 defs, self_X 845,916 → 855,012.
+
 ## 1b. Untyped `[]` in a let (NumSpec `nilOk`)
 
 Hole (found by keep_round1_termcheck): `let t := (if 1 == 1 then [] else []); put [] 1`, and the same through let
@@ -80,8 +114,14 @@ is fixed by a later use (`let t := (if c then [] else []); put t 1`, `let (p, q)
 the AST does not keep which was written). `put [] 1`, `if c then [] else []` as a def body or an argument are
 untouched. No program of the probe set, the examples or the self sources uses a lost form.
 
-Implementation `u95` (the result-leaf walk), `u96` (every let of the body), `u97`, called from `u80`; proof
-Nano/Parser/NumPNil.lean (new), NumSound.
+`let b := bnew` given back (2026-12-27, `nilN` / `bufAt`): a let whose value is the node `.prim 5 []` itself is
+allowed when its slot is the buffer operand of a buffer prim (`bsize`, `bget`, `bset`, `bpush`) somewhere in the
+body. ParSpec's types keep lists and buffers apart (`tyMatch`), so the value was written `bnew`, which Lean types at
+once. Probes bn01–bn20 against Lean. Still lost: `let b := bnew` that is only returned or passed to a def (bn17), in a
+tuple (bn15), under an `if` (bn11).
+
+Implementation `u95` (the result-leaf walk), `u96` (every let of the body), `u97`, `u115`–`u117` (`bufAt`, `nilN`),
+called from `u80`; proof Nano/Parser/NumPNil.lean (new), NumSound.
 
 ## 2. Def names vs Lean's root names (NameSpec)
 
@@ -121,7 +161,8 @@ about 88). Measured on C with the x86 back end (self_X), the largest self source
 
 ## Lean-valid programs now rejected, most likely to be written first
 
-1. `let b := bnew; …` (probe n23). Rule: nil lets. `[]` and `bnew` are the same node `.prim 5 []` (ParSpec.pAtom), so
+1. (given back 2026-12-27 for a `b` used as a buffer, section 1b; what follows is the general fix)
+   `let b := bnew; …` (probe n23). Rule: nil lets. `[]` and `bnew` are the same node `.prim 5 []` (ParSpec.pAtom), so
    the AST rule cannot tell the typed `bnew` from the untyped `[]`.
    To get it back: a separate node (or prim number) for `bnew` in ParSpec.pAtom / Par1, carried through Own, Gen and
    the three back ends (same code as `[]`), then `isNil` excludes it. Touches the parser spec and its proofs.
@@ -281,5 +322,12 @@ Not run here: X86=1 and ARM=1. Files of this branch in the ARM / x86 closure: Na
 NumPNil, NumPDef, NumPClass, NumSound; Nano/Lexer/NameData, NameTab, NameTabP, NameSpec, NameC, NameSound, Dsg,
 DsSpec, DsTok, HoleSound; Nano/Expr/SrcFacts; the generated Cert, SrcLink, CData, LeanC.
 
-wave1 moved to dcf2e6f (codelimit d1, a code generator change) after this gate; its merge conflicts only in
-generated files.
+wave1 moved to dcf2e6f (codelimit d1, a code generator change) after this gate; merged as b05e127 (B2 760,436
+bytes, self_X 845,916, C 462 defs), no full gate here (CONSOL-A gates the merged tree).
+
+Arm rule commit (section 1a), on b05e127, no full gate here: RISC-V fixpoint (B2 769,532), GA_arm fixpoint,
+test_arm 80 OK, test_jx86 all PASS, numOk true for the S, A, X, E, D sources, root `lake build` exit 0,
+generated.py --check OK, strictgaps/run.sh 591 probes (nano 230, Lean 428, 0 violations, 0 miscompiles),
+probe_count 408/525 lost 0, amount_probe 0 violations, feat_fuzz 1028 programs 262 + 122 accepted (unchanged) 0
+violations, match_probe 81 / 16 narrow / 0 FAIL, lit_probe 282 / 0 FAIL, cmp_probe 0 FAIL, kw_probe 0 FAIL 2 narrow,
+letnl_probe 0 bad.

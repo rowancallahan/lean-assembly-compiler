@@ -49,7 +49,7 @@ Count = NN + X + B probes. FE = lexer / desugar / parser only, provable without 
 
 | # | cause | count | examples | kind | size (guess) | status |
 |--:|---|--:|---|---|---|---|
-| 1 | `fun` definition forms | 13 (NN 3 + X 10) | `def g : UInt64 → UInt64 → UInt64 := fun a b => a + b`, `λ`, `↦`, typed binders, `def g : … \| a, b, c => …` on non-fuel types | FE: rewrite to the binder form | M (Ds header rewrite + DsSound) | open |
+| 1 | `fun` definition forms | 13 (NN 3 + X 10) | `def g : UInt64 → UInt64 → UInt64 := fun a b => a + b`, `λ`, `↦`, typed binders, `def g : … \| a, b, c => …` on non-fuel types | FE: rewrite to the binder form | M (Ds header rewrite + DsSound) | **done** (keep_round1_fefun, FE_FUN.md): 11 of the 13; left: p419 (`match n with` as a fuel loop), p249 (an applied `fun`) |
 | 2 | unary minus, bitwise complement | 12 (X 10 + 2) | `-1`, `a + -1`, `-a`, `a * -2`, `-(a + b)`, `~~~a` | FE: `-e` = `0 - e`, `~~~e` = `e ^^^ 0xFFFF_FFFF_FFFF_FFFF` (Lean's prefix precedences); a `-N` in a `Nat` (fuel) slot must stay rejected, as in Lean | M (parser prefix rule + ParInv) | open |
 | 3 | named spellings of existing operators | 10 (X) | `a.add b`, `UInt64.add a b`, `a.land b`, `a.xor b`, `id a`, `max a b`, `min a b`, `a ^ 2`, `2^10`, `a + 2^3` | FE alias for `add/land/xor/id`; `max/min` need the math library's defs; `^` needs semantics (out of scope) | S each for the aliases; `^`: out | open |
 | 4 | `do` / `return` / `Id.run` | 9 (X 8 + NN 1) | `Id.run do return a + b`, `Id.run do let v := …; return v`, `pure`, early `return`, `let mut` + `for` | pure `Id.run do` with `let` + final `return` / `pure`: FE (M). `let mut`, `for`, early `return` (3 of the 9): loop / join-point synthesis, out of scope here | M / L | open |

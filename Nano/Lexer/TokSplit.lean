@@ -14,6 +14,9 @@ def identTok : List UInt64 → Option (List UInt64 × List UInt64)
   | 1 :: b :: r => (identTok r).map fun (w, r') => (1 :: b :: w, r')
   | _ => none
 
+/-- the identifier `_` -/
+def WILD : List UInt64 := [14, 1, 95, 0]
+
 /-- the first token and the rest -/
 def splitTok : List UInt64 → Option (List UInt64 × List UInt64)
   | [] => none
