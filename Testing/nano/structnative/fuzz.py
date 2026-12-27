@@ -100,7 +100,7 @@ def prog(seed):
 V=chk.ROOT+"/Testing/nano/v2self/B2.bin"
 def mach(W,n,want):
     b=f"{W}/{n}"
-    r=subprocess.run([S+"/nanorun",V,b+".low",b+".bin","1024"],capture_output=True,text=True)
+    r=subprocess.run([S+"/nanorun",V,b+".src",b+".bin","1900"],capture_output=True,text=True)
     if not os.path.exists(b+".bin") or os.path.getsize(b+".bin")==0: return "B2-REJ"
     for i,w in zip(chk.INS,want):
         open(b+".in","wb").write(bytes(i)); r=subprocess.run([S+"/nanorun",b+".bin",b+".in",b+".out","512"],capture_output=True)
