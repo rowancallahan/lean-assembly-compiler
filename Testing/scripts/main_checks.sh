@@ -467,5 +467,6 @@ join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
 stray_warn
+grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
 exit $fail
