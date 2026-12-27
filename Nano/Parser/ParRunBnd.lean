@@ -46,10 +46,10 @@ theorem Star.pr {c d : List Frame × St} (h : Star c d) (hi : c.1.all Frame.prOK
 
 /-- prim callees of the top call frames are small -/
 theorem reach_prim32 {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} {p : Nat}
-    (h : Star ([.defs], init toks) (f :: fs, st)) (hf : ∃ k, f = .argCheck (.pr p) k ∨ f = .mkCall (.pr p) k) : p < 2 ^ 32 := by
+    (h : Star ([.defs], init toks) (f :: fs, st)) (hf : ∃ k, f = .argCheck (.pr p) k ∨ f = .mkCall (.pr p) k ∨ f = .mkCallN (.pr p) k) : p < 2 ^ 32 := by
   have := h.pr rfl
   simp only [List.all_cons, Bool.and_eq_true] at this
-  obtain ⟨k, rfl | rfl⟩ := hf <;> simpa [Frame.prOK, Callee.small] using this.1
+  obtain ⟨k, rfl | rfl | rfl⟩ := hf <;> simpa [Frame.prOK, Callee.small] using this.1
 
 /-- non-input parameters are parameters -/
 def NniOK (st : St) : Prop := st.cur.nni ≤ st.cur.params.length
