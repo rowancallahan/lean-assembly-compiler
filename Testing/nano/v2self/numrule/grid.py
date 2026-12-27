@@ -17,14 +17,17 @@ P = {"typed": "let v : UInt64 := {m}; {u}", "paren": "let v : UInt64 := ({m}); {
 U = {"1<v": "if 1 < v then 9 else b", "v<1": "if v < 1 then 9 else b", "v<a": "if v < a then 9 else b", "1>v": "if 1 > v then 9 else b", "v<=1": "if v <= 1 then 9 else b", "v>=a": "if v >= a then 9 else b",
      "v==1": "if v == 1 then 9 else b", "v!=1": "if v != 1 then 9 else b", "&&": "if v < 1 && 1 < a then 9 else b", "v+1": "v + 1", "v+1<a": "if v + 1 < a then 9 else b", "shift": "v >>> 1",
      "match": "match v with | 0 => 9 | _ => b", "match-": "match v - 1 with | 0 => 9 | _ => b", "unused": "a", "arg": "h (if v < 3 then 1 else 2)", "v": "v"}
+NAT = os.environ.get("NAT") == "1"   # NAT=1: all of `g` over Nat, for a CHECK that knows Nat; no bit operators
+if NAT: S = {k: s for k, s in S.items() if "&" not in s and ">>>" not in s}; U = {k: u for k, u in U.items() if ">>>" not in u}
 H = "def h (a : UInt64) : UInt64 := a * 3 + 1\n"; K = 1000
+if NAT: H = H.replace("UInt64", "Nat")
 IT = [(s, m, p, u) for s in S for m in M for p in P for u in U]
-def text(i, g): s, m, p, u = IT[i]; return f"def {g} (a b : UInt64) : UInt64 := " + P[p].format(m=M[m].format(s=S[s]), m1=M[m].format(s="s"), s=S[s], u=U[u]) + "\n"
+def text(i, g): s, m, p, u = IT[i]; t = f"def {g} (a b : UInt64) : UInt64 := " + P[p].format(m=M[m].format(s=S[s]), m1=M[m].format(s="s"), s=S[s], u=U[u]) + "\n"; return t.replace("UInt64", "Nat") if NAT else t
 def job(z):
     C, D, k = z; I = range(k, min(k + K, len(IT))); f = f"{D}/{k}"; open(f + ".lean", "w").write(H + "".join(text(i, f"g{i}") for i in I))
     r = subprocess.run(["lean", "-DmaxErrors=1000000", "-Dlinter.all=false", f + ".lean"], capture_output=True, text=True); assert r.returncode in (0, 1), r.stderr
     bad = {k + int(x) - 2 for x in re.findall(r"\.lean:(\d+):\d+: error", r.stdout)}; assert (r.returncode == 1) == bool(bad)
-    for i in I: open(f"{D}/p{i}", "w").write(H + text(i, "g") + "def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n")
+    for i in I: open(f"{D}/p{i}", "w").write(H + text(i, "g") + "def m (x : List UInt8) : List UInt8 := put [] (" + ("ofN (g (toN (rd x 0)) (toN (rd x 1)))" if NAT else "g (rd x 0) (rd x 1)") + ")\n")
     open(f + ".list", "w").write("".join(f"{D}/p{i}\n" for i in I))
     v = [l.split(" ")[1].strip() for l in subprocess.run([C, f + ".list"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(v) == len(I)
     return [(i, i not in bad, x) for i, x in zip(I, v)]

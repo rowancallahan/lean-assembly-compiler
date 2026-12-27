@@ -15,6 +15,7 @@ Needed: a let with a written type, directly a `match` (in parentheses too, also 
 | | today's rule | with the fix |
 |---|---|---|
 | `../grid.py` (56,644 programs) | 2,160 wrong accepts | 0 |
+| the same over Nat (`NAT=1`, 47,040 programs), prototype of keep_round1_nat1 | 1,920 wrong accepts | 0 |
 | `blk.py` seeds 1 and 2 (12,000 programs) | 41 wrong accepts | 0 (*) |
 | `blk.py` seeds 3 and 4 (12,000 more) | not run | 0 (*) |
 | the 85 old wrong accepts | | all refused |
