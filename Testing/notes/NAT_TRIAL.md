@@ -9,8 +9,8 @@ Spec/, Nano/, Main/, bridge/ are unchanged. Numbers are measured here, on RISC-V
 fit runs into nano's existing capacity stop: status -2, output length 0. The theorem is about the user's own `m`, with Lean's unlimited numbers.
 No run gave a wrong answer.
 
-**What the theorem does NOT say: when a program stops.** A program that always stops would satisfy it too. That stops happen only when a number does not fit is
-tested (below), and proved in part for one program. MUST_FIX_NAT_64BIT.md stays open.
+**What `RightOrStops` does NOT say: when a program stops.** A program that always stops would satisfy it too. That stops happen only when a number does not fit is
+proved for the hand-made program only; for generated programs it is tested (below), not proved. MUST_FIX_NAT_64BIT.md stays open.
 
 ## The theorem
 
@@ -24,10 +24,11 @@ For the program's text `src`, two statements, with no hypothesis left about the 
 run below the capacity gets past it. Without the check, the wrapped number would be such a value. Tried (`sab_hand.sh`): the hand-made program with one check removed
 has no proof, and its code prints 0 where Lean prints 1. Also 8 damaged versions of the operations (`sab.sh`): their lemmas no longer check. Undamaged controls pass.
 
-**The other direction, for the hand-made program** (`NatProgConverse.converse`): if its sum and product are below 2^64, its table *with the stop deleted* already computes
-`m`, so no overflow branch is taken. Still missing for "it does not stop": a general theorem that a value within the capacity in `Ev` means no stop in `Sem`. It is proved
-for single expressions (`NoStop.node`, 660 lines) but not yet for loops and whole programs, so **no program is proved not to stop**. A program that builds long lists can also reach the capacity without any overflow. Both stops are
--2; the theorem treats them alike, and the user cannot tell them apart (`cases/Full.lean`).
+**The other direction.** For every program (`noCap_of`, NoStop.lean, 1,000 lines): if its Expr has a value on an input while no list it pushes to has 2^21
+elements, `NoCap` holds. For the hand-made program (`NatProgProof.answers`): if the sum and the product of the input bytes are below 2^64 (they only grow, so then
+all its numbers fit), the work memory is enough and the output fits, every correctly started run **ends with exactly `m input`**. A generated program would need its
+own proof that it has a value; the tool does not make one. A program that builds long lists can reach the capacity without any overflow. Both stops are -2; the user
+cannot tell them apart (`cases/Full.lean`).
 
 **On a concrete target:** the RISC-V instance needs the Sail model, which this package does not have. `RightOrStopsRV.lean.proposal` is ready for a package that has both; its
 proofs were checked with the target as a parameter, not against the real one.
@@ -92,4 +93,4 @@ Refused at compile time, with a clear error: a constant that does not fit; `^` w
 
 1. Owner: the wording of `RightOrStops`. (Decided: the 64-bit limit is fine for now and must be lifted later.)
 2. Merge the tool into ProofGen, and build the RISC-V instance.
-3. Finish the missing direction (no overflow and lists below the capacity: no stop): the inductions over the loop counter and the list of defs, then the hand-made program. Cheaper loops: no hidden counter where the recursion already counts a `Nat` down.
+3. Have the tool also prove the other direction, with "every number fits" as the hypothesis. Cheaper loops: no hidden counter where the recursion already counts a `Nat` down.
