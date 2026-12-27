@@ -423,7 +423,7 @@ cm01 rej acc
 cm02 rej acc
 cm03 rej acc
 cm04 rej acc
-cm05 rej acc
+cm05 acc acc
 cm06 rej acc
 cm07 rej acc
 cm08 rej rej
@@ -431,7 +431,7 @@ cm09 acc acc
 cm10 rej rej
 cm11 acc acc
 cm12 acc acc
-cm13 rej acc
+cm13 acc acc
 cm14 rej acc
 cm15 acc acc
 cm16 rej acc
