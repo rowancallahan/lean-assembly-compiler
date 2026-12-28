@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mut.py CHECK DIR SEED N [CASES] : N random mutants of the accepted programs of cases.py (or of the one in the folder CASES: ../boolnative) (a token deleted, doubled, exchanged, replaced by a name or sign of another place, whitespace changed; an arm copied, moved
+"""mut.py CHECK DIR SEED N [CASES] : N random mutants of the accepted programs of cases.py (or of the one in the folder CASES: ../boolnative, ../enumeq) (a token deleted, doubled, exchanged, replaced by a name or sign of another place, whitespace changed; an arm copied, moved
 or deleted).  nano accepts a mutant => Lean accepts it, with the same results.  Exit 1 otherwise."""
 import os, random, re, sys
 import both
@@ -7,7 +7,7 @@ BOOL = len(sys.argv) > 5
 if BOOL: sys.path.insert(0, sys.argv[5])
 from cases import ACC
 TOK = re.compile(r"\s+|[A-Za-z_][A-Za-z0-9_']*|[0-9]+|:=|=>|==|!=|<<<|>>>|&&|\|\||\|>|<\||--|/-|-/|.", re.S)
-SIGN = ["(", ")", "{", "}", "⟨", "⟩", ",", ".", " .", ":=", ":", ";", "|", "=>", "with", "+", "<", "==", "_", "match", "if", "else", "then", "let"] + ["true", "false", "&&", "||", "!", "≤", "=", "≠", "∧", "∨", "¬", "Bool", "!="] * BOOL
+SIGN = ["(", ")", "{", "}", "⟨", "⟩", ",", ".", " .", ":=", ":", ";", "|", "=>", "with", "+", "<", "==", "_", "match", "if", "else", "then", "let"] + ["true", "false", "&&", "||", "!", "≤", "=", "≠", "∧", "∨", "¬", "Bool", "!="] * BOOL + (["deriving", "BEq", "DecidableEq", "Repr", "Inhabited", "where"] if BOOL and "enumeq" in sys.argv[5] else [])
 ARM = (["_", "true", "false", "x", "0"], ["a", "1", "true", "a < b", "a == b"]) if BOOL else (["_", ".red", ".blue", "C.green", "x", ".green | .red", "0"], ["a", "1", "b + 1", ".red", "F b"])
 isn = lambda x: re.fullmatch(r"[A-Za-z_][A-Za-z0-9_']*", x) is not None
 def mutate(g, src):

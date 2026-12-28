@@ -10,7 +10,7 @@ Lean's token table (dumped with `import Lean`) was probed with plain `lean` (no 
 name, a parameter name and a def name. 181 words are rejected in all three positions. The list leaves out `_` and the
 words nano already lexes as keywords (def let if then else end namespace section open private match with), which
 leaves 168; since then `have` and `fun` became nano keywords and `rfl` (a `match_pattern`, so no pattern variable) was added: 167. For enums and `Bool`, `true` and `false` were added
-(Lean accepts them as local names, nano refuses them: they are values of `Bool`) and `inductive` became a nano keyword: 166; since `Bool`, `true` and `false` are nano keywords, too: 164. Lean accepts these, and nano keeps them as names: `this`, `fun_prop`, `only`, and
+(Lean accepts them as local names, nano refuses them: they are values of `Bool`) and `inductive` became a nano keyword: 166; since `Bool`, `true` and `false` are nano keywords, too: 164; `deriving`: 163. The classes `BEq`, `DecidableEq`, `Repr`, `Inhabited` are nano keywords, not words of this list. Lean accepts these, and nano keeps them as names: `this`, `fun_prop`, `only`, and
 keyword-prefixed words (`fun1`, `doit`, `inx`). Words starting with `'` are also rejected.
 
 ## Rules
