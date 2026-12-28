@@ -73,19 +73,18 @@ theorem t6_any : ∀ (n : Nat) (a b : UInt64) (o T : W), At u a.toNat T → b.to
     simp only [t6, lt, ite_true, r0]
     rw [t6_any n (a + 1) b (bpush o x) T A' (by simp at h2; omega) (by simpa using h3) hu]; simp [bpush]
 theorem t233_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i j c : UInt64} {cn : Nat} {w : W} (hc : TyR P cn c) (h1 : i.toNat ≤ j.toNat) (h2 : j.toNat ≤ t.length)
-    (hw1 : cn < 2 → cn = 1 ∧ w = slice t i.toNat j.toNat) (hw2 : 2 ≤ cn → w = tyW ss cn) (o : W) : t233 t u i j c o = o ++ w := by
+    (hw1 : cn < 4 → cn = 1 ∧ w = slice t i.toNat j.toNat) (hw2 : 4 ≤ cn → w = tyW ss cn) (o : W) : t233 t u i j c o = o ++ w := by
   simp only [t233, beq_iff_eq]
   by_cases h10 : c = 10
-  · have : cn < 2 := by
-      rcases Nat.lt_or_ge cn 2 with h | h
+  · have : cn < 4 := by
+      rcases Nat.lt_or_ge cn 4 with h | h
       · exact h
       · have := (hc.pos Wd).2.2; rw [h10] at this; simp at this; omega
     simp only [h10, ite_true, (hw1 this).2]; exact copy_ok ht h1 h2 o
-  · have : 2 ≤ cn := by
-      rcases Nat.lt_or_ge cn 2 with h | h
-      · rcases hc with ⟨_, hc⟩ | ⟨hc, _⟩
-        · exact absurd hc h10
-        · omega
+  · have : 4 ≤ cn := by
+      rcases Nat.lt_or_ge cn 4 with h | h
+      · have c1 := (hw1 h).1; subst c1
+        exact absurd ((hc.eq_iff Wd (.inl (.inl ⟨rfl, rfl⟩))).2 rfl) h10
       · exact h
     simp only [h10, ite_false, hw2 this]
     obtain ⟨_, _, _, _, _, a0, a1, a2, a3, S1, -, -, S2, -, -, S3, S4, S5, S6⟩ := hc.trow Wd

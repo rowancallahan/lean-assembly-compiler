@@ -41,7 +41,7 @@ theorem fldEq_eat {c : Nat} {ts r : W} {i : Nat} {f : Fld} (h : fldEq ss c ts = 
     obtain ⟨_, _, _, _, _, rfl⟩ := h
     exact .name h1 (.kw 9 (by decide) .nil)
   · cases h
-theorem fin_eat {s : St} {t : Nat} {b : Bool} {w0 r0 w r : W} {s' : St} (h : ((done s t).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) : r = r0 := by
+theorem fin_eat {s : St} {t d : Nat} {b : Bool} {w0 r0 w r : W} {s' : St} (h : ((done s t).map fun (w', s2) => (opn d b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) : r = r0 := by
   simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
   obtain ⟨_, _, _, _, _, h⟩ := h; exact h.symm
 theorem fin2_eat {s : St} {t : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s t).map fun (w', s2) => (w0 ++ w', s2, r0)) = some (w, s', r)) : r = r0 := by
@@ -336,7 +336,7 @@ theorem Rel.at (R : Rel rs ss) {k : Nat} {s : S} (h : ss[k]? = some s) : ∃ r, 
   cases e : rs[k]? with
   | none => rw [e] at a; cases a
   | some r => rw [e] at a b; simp at a b; exact ⟨r, rfl, a, b⟩
-theorem Rel.some (R : Rel rs ss) {n : W} {c : Nat} (h : codeOf ss n = some c) : 2 ≤ c ∧ ∃ r, rs[c - 2]? = Option.some r ∧ wd r.name = n ∧ r.words = tyW ss c := by
+theorem Rel.some (R : Rel rs ss) {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ r, rs[c - 4]? = Option.some r ∧ wd r.name = n ∧ r.words = tyW ss c := by
   obtain ⟨h2, s, hr, hs⟩ := codeOf_row h
   obtain ⟨r, e1, e2, e3⟩ := R.at hs
   refine ⟨h2, r, e1, ?_, by simp [tyW, hr, e3]⟩
@@ -494,13 +494,14 @@ theorem decls_src (R : Rel rs ss) : ∀ (f : Nat) {ts r : W} {fs : List (W × Na
       split at h <;> cases h
       obtain ⟨g1, g2⟩ := decls_src R f h2
       have T : r0 = (fieldTy rs c).words ++ r1 ∧ Eat r0 r1 := by
-        split at h1
-        · cases h1; refine ⟨?_, .kw 3 (by decide) .nil⟩
-          simp only [fieldTy]; split <;> rfl
+        unfold fldTy at h1; split at h1
+        · cases h1; exact ⟨rfl, .kw 3 (by decide) .nil⟩
+        · cases h1; exact ⟨rfl, .kw 36 (by decide) .nil⟩
+        · cases h1; exact ⟨rfl, .kw 37 (by decide) (.kw 38 (by decide) .nil)⟩
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h1
           obtain ⟨T, r3, hT, c', hc, rfl, rfl⟩ := h1
           obtain ⟨c2, q, q1, q2, -⟩ := R.some hc
-          exact ⟨by simp only [fieldTy, q1, show ¬ c' < 2 by omega, ite_false, FieldTy.words, q2]; exact (name_self hT).1, .name hT .nil⟩
+          exact ⟨by simp only [fieldTy, q1, show ¬ c' = 2 by omega, show ¬ c' = 3 by omega, show ¬ c' < 4 by omega, ite_false, FieldTy.words, q2]; exact (name_self hT).1, .name hT .nil⟩
       refine ⟨?_, .name hx (.kw 8 (by decide) (T.2.trans g2))⟩
       rw [List.map_cons, List.flatMap_cons, fieldW, x3, x1, T.1, List.append_assoc _ _ r, ← g1]; simp
     · cases h; exact ⟨rfl, .nil⟩
@@ -549,36 +550,60 @@ theorem recE_src {n : W} {cs : List W} {w : UInt64} (hn : wd (chars n.tail) = n)
 theorem reads_u : Reads [3] .uw := fun f rest h => by
   obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
   simp [tk, pTyAtom]
-/-- fields with their words and shapes, up to the closing `)` -/
-theorem reads_sep : ∀ (l : List (W × Sh)), l ≠ [] → (∀ q ∈ l, Reads q.1 q.2) → ∀ f rest, (TypSpec.sep 16 (l.map (·.1))).length + 1 < f →
-    pTy f ((TypSpec.sep 16 (l.map (·.1))).map tk ++ .k 7 :: rest) = some (.sh (pairs (l.map (·.2))), .k 7 :: rest)
+/-- a field's type may also be read as the list (`TyR.lst`), which is no shape of its own before a pair is built -/
+def ReadsF (w : W) (sh : Sh) : Prop := ∃ a, trRes a = sh ∧ ∀ f rest, w.length < f → pTyAtom f (w.map tk ++ rest) = some (a, rest)
+theorem Reads.f {w : W} {sh : Sh} (h : Reads w sh) : ReadsF w sh := ⟨.sh sh, rfl, h⟩
+theorem reads_b : Reads [36] .bf := fun f rest h => by
+  obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
+  simp [tk, pTyAtom]
+theorem reads_l : ReadsF [37, 38] .ls := ⟨.lst, rfl, fun f rest h => by
+  obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at h; omega⟩
+  simp [tk, pTyAtom]⟩
+/-- fields with their words and shapes, up to the closing `)`; a single list field is left out where a shape is needed -/
+theorem reads_sep : ∀ (l : List (W × Sh)), l ≠ [] → (∀ q ∈ l, ReadsF q.1 q.2) → ∀ f rest, (TypSpec.sep 16 (l.map (·.1))).length + 1 < f →
+    ∃ a, trRes a = pairs (l.map (·.2)) ∧ pTy f ((TypSpec.sep 16 (l.map (·.1))).map tk ++ .k 7 :: rest) = some (a, .k 7 :: rest) ∧
+      ((∀ q, l = [q] → Reads q.1 q.2) → a = .sh (pairs (l.map (·.2))))
   | [], h, _, _, _, _ => absurd rfl h
   | [q], _, h, f, rest, hf => by
     obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
+    obtain ⟨a, a1, a2⟩ := h q (by simp)
     simp only [List.map_cons, List.map_nil, TypSpec.sep] at hf ⊢
-    simp only [pTy, h q (by simp) f _ (by omega), Option.bind_some, pairs]
+    refine ⟨a, a1, by simp only [pTy, a2 f _ (by omega), Option.bind_some], fun H => ?_⟩
+    have := (H q rfl) f (.k 7 :: rest) (by omega)
+    rw [a2 f _ (by omega)] at this; injection this with this; injection this
   | q :: q2 :: l, _, h, f, rest, hf => by
     obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have ih := reads_sep (q2 :: l) (by simp) (fun x hx => h x (by simp [hx])) f rest
+    obtain ⟨a, a1, a2⟩ := h q (by simp)
     simp only [List.map_cons] at ih hf ⊢
     rw [TypSpec.sep] at hf ⊢
     · simp only [List.length_append, List.length_cons, List.length_nil] at hf
+      obtain ⟨b, b1, b2, -⟩ := ih (by omega)
       rw [List.map_append, List.map_append, List.append_assoc, List.append_assoc]
-      simp only [pTy, h q (by simp) f _ (by omega), Option.bind_some, List.map_cons, List.map_nil, List.cons_append, List.nil_append, show tk 16 = .k 16 from rfl,
-        ih (by omega), trRes, pairs]
+      refine ⟨.sh (.p (trRes a) (trRes b)), by show Sh.p (trRes a) (trRes b) = _; simp only [pairs, a1, b1], ?_, fun _ => by simp only [pairs, a1, b1]⟩
+      simp only [pTy, a2 f _ (by omega), Option.bind_some, List.map_cons, List.map_nil, List.cons_append, List.nil_append, show tk 16 = .k 16 from rfl, b2]
     · simp
     · simp
-theorem recOf_reads {n : W} {fs : List (W × Nat)} (h : ∀ q ∈ fs, Reads (tyW ss q.2) (fieldSh rs q.2)) (ne : fs ≠ []) : Reads (recOf rs ss n fs).words (recOf rs ss n fs).stands := by
+theorem recOf_reads {n : W} {fs : List (W × Nat)} (h : ∀ q ∈ fs, ReadsF (tyW ss q.2) (fieldSh rs q.2) ∧ (q.2 ≠ 3 → Reads (tyW ss q.2) (fieldSh rs q.2))) (ne : fs ≠ []) (n3 : fs.map (·.2) ≠ [3]) : Reads (recOf rs ss n fs).words (recOf rs ss n fs).stands := by
   intro f rest hf
   simp only [recOf, mkS] at hf ⊢
   have e1 : (fs.map fun f => (tyW ss f.2, fieldSh rs f.2)).map (·.1) = fs.map fun f => tyW ss f.2 := by simp
   have e2 : (fs.map fun f => (tyW ss f.2, fieldSh rs f.2)).map (·.2) = fs.map fun f => fieldSh rs f.2 := by simp
   obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-  have := reads_sep (fs.map fun f => (tyW ss f.2, fieldSh rs f.2)) (by simpa using ne) (fun x hx => by obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx; exact h q hq) f rest (by rw [e1]; simp at hf; omega)
+  obtain ⟨a, -, this, sh⟩ := reads_sep (fs.map fun f => (tyW ss f.2, fieldSh rs f.2)) (by simpa using ne) (fun x hx => by obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx; exact (h q hq).1) f rest (by rw [e1]; simp at hf; omega)
+  have sh := sh fun q hq => by
+    obtain ⟨p, rfl⟩ : ∃ p, fs = [p] := by
+      match fs, hq with
+      | [p], _ => exact ⟨p, rfl⟩
+      | [], e => cases e
+      | _ :: _ :: _, e => simp at e
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hq; subst hq
+    exact (h p (by simp)).2 fun e => n3 (by simp [e])
+  subst sh
   rw [e1, e2] at this
   simp only [List.map_append, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.append_assoc, show tk 6 = .k 6 from rfl, show tk 7 = .k 7 from rfl, pTyAtom, this, Option.bind_some]
 theorem decls_reads (R : Rel rs ss) (G : ∀ r ∈ rs, Reads r.words r.stands) : ∀ (f : Nat) {ts r : W} {fs : List (W × Nat)}, decls ss f ts = some (fs, r) →
-    ∀ q ∈ fs, Reads (tyW ss q.2) (fieldSh rs q.2)
+    ∀ q ∈ fs, ReadsF (tyW ss q.2) (fieldSh rs q.2) ∧ (q.2 ≠ 3 → Reads (tyW ss q.2) (fieldSh rs q.2))
   | 0, _, _, _, h => by cases h
   | f + 1, ts, r, fs, h => by
     simp only [decls] at h
@@ -588,14 +613,15 @@ theorem decls_reads (R : Rel rs ss) (G : ∀ r ∈ rs, Reads r.words r.stands) :
       split at h <;> cases h
       intro q hq
       rcases List.mem_cons.1 hq with rfl | hq
-      · split at h1
-        · cases h1
-          have : fieldSh rs 1 = .uw := by simp only [fieldSh]; split <;> rfl
-          rw [this]; exact reads_u
+      · unfold fldTy at h1; split at h1
+        · cases h1; exact ⟨reads_u.f, fun _ => reads_u⟩
+        · cases h1; exact ⟨reads_b.f, fun _ => reads_b⟩
+        · cases h1; exact ⟨reads_l, fun h => absurd rfl h⟩
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h1
           obtain ⟨T, r3, hT, c', hc, rfl, rfl⟩ := h1
           obtain ⟨c2, q, q1, -, q3⟩ := R.some hc
-          simp only [fieldSh, q1, show ¬ c' < 2 by omega, ite_false, ← q3]; exact G q (List.mem_of_getElem? q1)
+          simp only [fieldSh, q1, show ¬ c' = 2 by omega, show ¬ c' = 3 by omega, show ¬ c' < 4 by omega, ite_false, ← q3]
+          have := G q (List.mem_of_getElem? q1); exact ⟨this.f, fun _ => this⟩
       · exact decls_reads R G f h2 q hq
     · cases h; simp
 
@@ -628,12 +654,12 @@ theorem top_recs : ∀ (f : Nat) {rs : List Rec} {ss : List S} {ds : List D} {ts
         obtain ⟨fs, r2, hd, h⟩ := h
         split at h
         · cases h
-        rename_i ne
+        rename_i ne; rw [not_or] at ne
         obtain ⟨d1, d2⟩ := decls_src R _ hd
         have G' : ∀ r ∈ rs ++ [recOf rs ss n fs], Reads r.words r.stands := fun r hr => by
           rcases List.mem_append.1 hr with hr | hr
           · exact G r hr
-          · rw [List.mem_singleton.1 hr]; exact recOf_reads (decls_reads R G _ hd) ne
+          · rw [List.mem_singleton.1 hr]; exact recOf_reads (decls_reads R G _ hd) ne.1 ne.2
         have R' : Rel (rs ++ [recOf rs ss n fs]) (ss ++ [mkS ss n fs]) :=
           ⟨by simp only [List.map_append, R.name, List.map_cons, List.map_nil, recOf, n3, mkS], by simp only [List.map_append, R.words, List.map_cons, List.map_nil, recOf]⟩
         obtain ⟨new, g1, g2, g3, g4⟩ := top_recs f R' G' h
@@ -789,12 +815,9 @@ theorem typeRecs_ok {src : List UInt8} {o : List (String × ExprSpec.X × ExprSp
   · obtain ⟨o', h6, h7⟩ := Option.bind_eq_some_iff.1 h5
     obtain ⟨rs, g1, g2, g3, g4⟩ := top_recs (rs := []) _ ⟨rfl, rfl⟩ (by simp) h6
     rw [List.nil_append] at g1 g2 g4
-    refine ⟨rs, T _ (g1 _ (by omega)), ⟨ws, ts, lo, h1, h4, h2, g3 _ (by omega), .inr ⟨o', g2, ?_⟩⟩, g4, fun r _ => by cases r.encoding; rfl⟩
-    simp only at h7
-    generalize (occurs UID (o'.length + 1) o' && !occurs UID (ts.length + 1) ts) = c at h7
-    cases c <;> simp only [Bool.false_eq_true, ite_false, ite_true, Option.ite_none_right_eq_some, Option.some.injEq] at h7
-    · exact .inl h7.2.symm
-    · exact .inr h7.2.symm
+    refine ⟨rs, T _ (g1 _ (by omega)), ⟨ws, ts, lo, h1, h4, h2, g3 _ (by omega), .inr ⟨o', _, g2, ⟨!occurs UID (ts.length + 1) ts && occurs UID (o'.length + 1) o', occurs BID (o'.length + 1) o', occurs LID (o'.length + 1) o', rfl⟩, ?_⟩⟩, g4, fun r _ => by cases r.encoding; rfl⟩
+    simp only [Option.ite_none_right_eq_some, Option.some.injEq] at h7
+    rw [← h7.2]; cases occurs UID (ts.length + 1) ts <;> cases occurs UID (o'.length + 1) o' <;> simp
 
 /-! ## a program's input and output -/
 open ExprSpec in

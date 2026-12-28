@@ -9,31 +9,42 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 theorem At.rdo {u : Buf} {p k : UInt64} {ws : W} (h : At u (p.toNat + k.toNat) ws) (hu : u.length < 33554432) (hw : 0 < ws.length) : bget u (p + k) = ws.getD 0 0 := by
   have := h.lt
   rw [BufL.bget_eq_getD, toU (by omega)]; exact h.get 0 hw
-theorem TyR.en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 2 ≤ c) : ∃ s, row ss c = some s ∧ flds ss c = s.flds ∧ EnR t u p s := by
-  rcases h with ⟨rfl, _⟩ | ⟨_, h⟩
-  · omega
-  · have : c - 2 < P.length := (List.getElem?_eq_some_iff.1 h).1
+theorem TyR.en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 4 ≤ c) : ∃ s, row ss c = some s ∧ flds ss c = s.flds ∧ EnR t u p s := by
+  rcases h with h | ⟨_, h⟩
+  · have := h.lt; omega
+  · have : c - 4 < P.length := (List.getElem?_eq_some_iff.1 h).1
     rw [Wd.len] at this
-    have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem this
-    have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
+    have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem this
+    have r : row ss c = some ss[c - 4] := by simp [row, show ¬ c < 4 by omega, e]
     exact ⟨_, r, by simp [flds, r], Wd.en _ _ _ h e⟩
-theorem isE_lt {c : Nat} (h : isE ss c = true) : 2 ≤ c := by
-  rcases Nat.lt_or_ge c 2 with h' | h'
+theorem isE_lt {c : Nat} (h : isE ss c = true) : 4 ≤ c := by
+  rcases Nat.lt_or_ge c 4 with h' | h'
   · simp [isE, row, h'] at h
   · exact h'
-/-- the types that are a word for the parser -/
-theorem word_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) : bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true := by
-  rcases Nat.lt_or_ge c 2 with hc | hc
-  · have c1 : c = 1 := by have := (h.pos Wd).1; omega
-    have p10 : p = 10 := by rcases h with ⟨_, h⟩ | ⟨h, _⟩; exact h; omega
-    have : bget u (0 + 16) = 1 := Wd.base.rd (r := 0) hu 16 (by decide)
-    subst p10; simp only [c1, true_or, iff_true]; exact this
+/-- where the type template stands: before 24 for the plain types and the enums, at 1 for `UInt64` and the enums -/
+theorem word_ok2 (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) :
+    (bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true) ∧ (bget u (p + 6) < 24 ↔ norm c = 1 ∨ isE ss c = true) := by
+  rcases Nat.lt_or_ge c 4 with hc | hc
+  · have e0 : isE ss c = false := by simp [isE, row, hc]
+    rcases h with (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨h, _⟩
+    · have : bget u (0 + 16) = 1 := Wd.base.rd (r := 0) hu 16 (by decide)
+      rw [show (10 : UInt64) + 6 = 0 + 16 by decide, this, e0]; decide
+    · have : bget u (0 + 33) = 20 := Wd.base.rd (r := 0) hu 33 (by decide)
+      rw [show (27 : UInt64) + 6 = 0 + 33 by decide, this, e0]; decide
+    · have : bget u (0 + 43) = 23 := Wd.base.rd (r := 0) hu 43 (by decide)
+      rw [show (37 : UInt64) + 6 = 0 + 43 by decide, this, e0]; decide
+    · omega
   · obtain ⟨s, r, -, E⟩ := h.en Wd hc
+    have n1 : ¬ norm c = 1 := by rw [norm_eq (by omega)]; omega
     rcases E with ⟨h1, -, a, h3, h4⟩ | ⟨h1, -, h3, -⟩
     · have := At.rdo (k := 6) h3 hu (by simp)
-      rw [this]; simp [isE, r, h1, h4]; omega
+      have a1 : a ≠ 1 := fun e => by rw [e] at h4; simp at h4
+      have a2 : ¬ a < 24 := by rw [UInt64.lt_iff_toNat_lt]; simpa using h4
+      rw [this]; simp only [List.getD_cons_zero]; simp [isE, r, h1, a1, a2, n1]; omega
     · have := At.rdo (k := 6) h3 hu (by simp)
       rw [this]; simp [isE, r, h1]
+/-- the types that are a word for the parser -/
+theorem word_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) : bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true := (word_ok2 hu Wd h).1
 theorem word_okE (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : bget u (p + 6) = 1 ↔ c = 1 ∨ isE ss c = true := by
   rcases h with ⟨rfl, rfl⟩ | h
   · have : bget u (0 + 6) = 0 := Wd.base.rd (r := 0) hu 6 (by decide)
@@ -45,7 +56,7 @@ theorem t311_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : 
     have e : isE ss 0 = false := by simp [isE, row]
     simp only [t311, this, e]; decide
   · have W := word_ok hu Wd h
-    have T : p = 10 ↔ c = 1 := h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
+    have T : p = 10 ↔ c = 1 := h.eq_iff Wd (.inl (.inl ⟨rfl, rfl⟩))
     simp only [t311, beq_iff_eq, W, T]
     by_cases c1 : c = 1
     · subst c1; simp [isE, row]
@@ -61,10 +72,10 @@ theorem t322_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     simp [hE, this]
   have hc := isE_lt hE
   have T : TyR P c p := h.resolve_left (by omega)
-  have hP : P[c - 2]? = some p := by rcases T with ⟨h, _⟩ | ⟨_, h⟩; omega; exact h
-  have lt : c - 2 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
-  have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem lt
-  have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
+  have hP : P[c - 4]? = some p := by rcases T with h | ⟨_, h⟩; have := h.lt; omega; exact h
+  have lt : c - 4 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
+  have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem lt
+  have r : row ss c = some ss[c - 4] := by simp [row, show ¬ c < 4 by omega, e]
   obtain ⟨q, x, A, m, r', hn, hi, -⟩ := Wd.nam _ _ _ hP e
   have x1 : bget u (p + 1) = x := A.rd hu 1 (by simp)
   have eB : isB ss c = (m == [1, 37, 0]) := by
@@ -87,15 +98,15 @@ theorem t325_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : 
     simp [hE, this]
   have hc := isE_lt hE
   have T : TyR P c p := h.resolve_left (by omega)
-  have hP : P[c - 2]? = some p := by rcases T with ⟨h, _⟩ | ⟨_, h⟩; omega; exact h
-  have lt : c - 2 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
-  have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem lt
-  have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
+  have hP : P[c - 4]? = some p := by rcases T with h | ⟨_, h⟩; have := h.lt; omega; exact h
+  have lt : c - 4 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
+  have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem lt
+  have r : row ss c = some ss[c - 4] := by simp [row, show ¬ c < 4 by omega, e]
   have hE' := hE; simp only [isE, r] at hE'
   have A := Wd.qf _ _ _ hP e (by simpa using hE')
   have := At.rdo (k := 4) A hu (by simp)
-  have eB : isQ ss c = (ss[c - 2]).eq := by simp only [isQ, r, hE', Bool.true_and]
-  rw [this, eB]; cases (ss[c - 2]).eq <;> simp [hE]
+  have eB : isQ ss c = (ss[c - 4]).eq := by simp only [isQ, r, hE', Bool.true_and]
+  rw [this, eB]; cases (ss[c - 4]).eq <;> simp [hE]
 theorem nc_en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isE ss c = true) : ∃ s a b, row ss c = some s ∧ nc ss c = s.ctrs.length ∧ s.flds = [] ∧
     At u (p.toNat + 10) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (CtrR t) u a b s.ctrs ∧ s.ctrs.length ≤ 62 := by
   obtain ⟨s, r, -, E⟩ := h.en Wd (isE_lt he)

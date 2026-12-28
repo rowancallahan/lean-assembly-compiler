@@ -5,16 +5,16 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 theorem World.small (Wd : World t ss P u) : Small ss := by
-  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 2]? = some s := by
+  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 4]? = some s := by
     intro c s h
     unfold TypSpec.row at h; split at h
     · cases h
-    · have : c - 2 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
-      exact ⟨P[c - 2], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
+    · have : c - 4 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
+      exact ⟨P[c - 4], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
   constructor
   · intro c
     cases e : TypSpec.row ss c with
-    | none => simp [tyW, e]
+    | none => simp only [tyW, e]; split <;> (try split) <;> simp
     | some s =>
       obtain ⟨p, h, -⟩ := T c s e
       obtain ⟨_, _, _, _, _, a0, a1, a2, a3, -, -, -, -, -, -, S2, S3, S4, S5⟩ := h.trow Wd; omega
@@ -27,7 +27,7 @@ theorem World.small (Wd : World t ss P u) : Small ss := by
 
 /-- **the declarations**: from `i` on `t253` writes what `top` says, or nothing -/
 theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (P : List UInt64) (ds : List D) (h i : UInt64) (u o : Buf),
-    (u.length ≤ 16777216 → World t ss P u ∧ Scope t ss P ds u h [] ∧ h.toNat < 33554432) → 20 ≤ u.length → u.length < 2 ^ 62 → i.toNat ≤ t.length → t.length - i.toNat < F →
+    (u.length ≤ 16777216 → World t ss P u ∧ Scope t ss P ds u h [] ∧ h.toNat < 33554432) → 47 ≤ u.length → u.length < 2 ^ 62 → i.toNat ≤ t.length → t.length - i.toNat < F →
     t253 n t h i u o = [] ∨ ∃ w, top F ss ds (t.drop i.toNat) = some w ∧ t253 n t h i u o = o ++ w ∧ w.length ≤ 34359738368 * (t.length - i.toNat)
   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _ => .inl rfl
   | n + 1, 0, _, _, _, _, _, _, _, _, _, _, _, h => by omega

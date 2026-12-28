@@ -275,7 +275,7 @@ theorem t241_ok (ht : Txt t) (Wd : World t ss P u) {h : UInt64} (Sc : Scope t ss
     have K := tail_ok (ds := ds) hF ht Wd Sc hh y5 R' hv (i := i + 10) (e := j + 1 + 9) (by omega) (by omega) h4 (by omega) o (w0 := [18] ++ w0 ++ (14 :: m ++ [10, 5, 1, 0, 0, 0, 0, 0, 0, 0])) (nb := [(14 :: m, 1)]) (wn := [e + 1, 10]) (by simp) (by simp)
       (fun u' hu' => by
         rw [size_two (by omega)]
-        exact .cons (at_last (size_nat (by omega))) ⟨by omega, ⟨m, _, rfl, hm⟩, .inl ⟨rfl, rfl⟩⟩ .nil) E q0
+        exact .cons (at_last (size_nat (by omega))) ⟨by omega, ⟨m, _, rfl, hm⟩, .inl (.inl ⟨rfl, rfl⟩)⟩ .nil) E q0
     have T := t238_ok ht F (j + 1 + 9) (a1 + 2) (u ++ w9) cs' 16777217 R' (by omega) (by omega) (by omega) (by omega)
     rw [E] at T
     rcases T with T | ⟨_, _, _, _, _, _, _, _, d6, d7, _⟩

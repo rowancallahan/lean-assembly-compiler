@@ -30,7 +30,8 @@ or the end of the text).  Only the positions of the current paren depth apply (p
   brace's depth (Lean: `sepByIndent` saves it), and every field after a `,` is at or right of it.  After `structure P where`
   the first field is right of the declaration's column and saves its own; the word after a field's type is the next
   field and stands on exactly this column (Lean: `manyIndent`; further right it would be an argument of the type, further
-  left the declaration has ended).  Brackets `{ }`, `⟨ ⟩` are otherwise read as `( )`.
+  left the declaration has ended).  Only `UInt8` is no field's name (it is a keyword of nano's): in `o : List UInt8` it is an
+  argument (R1).  Brackets `{ }`, `⟨ ⟩` are otherwise read as `( )`.
 * NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
   starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
   token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
@@ -298,6 +299,7 @@ def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] then tok s false false c
   else if w = [119, 105, 116, 104] then withTok s c
   else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
+  else if w = [85, 73, 110, 116, 56] then tok s true true c
   else nameTok s c
 
 /-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/

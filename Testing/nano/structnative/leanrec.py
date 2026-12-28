@@ -23,8 +23,11 @@ run_meta do
     let ctor := getStructureCtor env n
     let f ← forallTelescope ctor.type fun xs _ => xs.toList.mapM fun x => do
       let d ← x.fvarId!.getDecl
-      let .const t _ := d.type | throwError "a field's type is not a name"
-      pure s!"{d.userName}:{t.getString!}"
+      let t ← match d.type with
+        | .const t _ => pure t.getString!
+        | .app (.const ``List _) (.const ``UInt8 _) => pure "List UInt8"
+        | _ => throwError "a field's type is not known here"
+      pure s!"{d.userName}:{t}"
     IO.println s!"REC {n.getPrefix.getRoot} {n.getString!} | {" ".intercalate f}"
 """
 def job(a):

@@ -270,17 +270,21 @@ theorem t264_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     have LL := h2.lt hu
     have ad : a.toNat < 33554432 := by
       by_cases hf : flds ss c = []
-      · rcases hc with ⟨-, rfl⟩ | ⟨c2, hP⟩
+      · rcases hc with (⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩) | ⟨c2, hP⟩
         · have g := Wd.base.get 14 (by simp)
           rw [← r4, BufL.bget_eq_getD, show ((10 : UInt64) + 4).toNat = 14 by decide, g]; decide
-        · have : c - 2 < P.length := (List.getElem?_eq_some_iff.1 hP).1
+        · have g := Wd.base.get 31 (by simp)
+          rw [← r4, BufL.bget_eq_getD, show ((27 : UInt64) + 4).toNat = 31 by decide, g]; decide
+        · have g := Wd.base.get 41 (by simp)
+          rw [← r4, BufL.bget_eq_getD, show ((37 : UInt64) + 4).toNat = 41 by decide, g]; decide
+        · have : c - 4 < P.length := (List.getElem?_eq_some_iff.1 hP).1
           rw [Wd.len] at this
-          have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem this
-          have hf' : (ss[c - 2]).flds = [] := by simpa [flds, row, show ¬ c < 2 by omega, e] using hf
+          have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem this
+          have hf' : (ss[c - 4]).flds = [] := by simpa [flds, row, show ¬ c < 4 by omega, e] using hf
           rcases Wd.en _ _ _ hP e with ⟨-, h, -⟩ | ⟨h, -⟩
           · exact absurd hf' h
           · obtain ⟨x, y, h1, h2⟩ := Wd.qf _ _ _ hP e h
-            have q : bget u (cp + 4) = if (ss[c - 2]).eq then 11 else 10 := by
+            have q : bget u (cp + 4) = if (ss[c - 4]).eq then 11 else 10 := by
               have hl := congrArg List.length h1; simp only [List.length_append, List.length_singleton] at hl
               have : (cp + 4).toNat = x.length := by rw [UInt64.toNat_add, h2]; simp; omega
               rw [BufL.bget_eq_getD, this, h1]; simp

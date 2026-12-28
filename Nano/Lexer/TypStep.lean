@@ -56,7 +56,7 @@ theorem prim_ok (Wd : World t ss P u) {n : Nat} (h0 : n ≠ 0) (h3 : n ≤ 3) :
     KR t ss P u (.args (List.replicate n 1) 1 false) 8 10 (10 - UInt64.ofNat n * 2) 0 := by
   have B := Wd.base
   have e : ∀ (a b c : List UInt64), At u 0 (a ++ b ++ c) → At u a.length b := fun a b c h => by simpa using h.left.right
-  have T : TyR P 1 10 := .inl ⟨rfl, rfl⟩
+  have T : TyR P 1 10 := .inl (.inl ⟨rfl, rfl⟩)
   have r8 : Rows (ParR P) u 8 10 [1] := .cons (x := 0) (e [0, 3, 256, 0, 0, 10, 0, 10] [0, 10] _ B) T .nil
   have r6 : Rows (ParR P) u 6 10 [1, 1] := .cons (x := 0) (e [0, 3, 256, 0, 0, 10] [0, 10] _ B) T r8
   have r4 : Rows (ParR P) u 4 10 [1, 1, 1] := .cons (x := 0) (e [0, 3, 256, 0] [0, 10] _ B) T r6
@@ -75,7 +75,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r4 := A.rd (by omega) 4 (by simp)
   have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp); have r7 := A.rd (by omega) 7 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r4 r5 r6 r7
-  have T1 : TyR P 1 10 := .inl ⟨rfl, rfl⟩
+  have T1 : TyR P 1 10 := .inl (.inl ⟨rfl, rfl⟩)
   simp only [t224, r1, r3, r4, r6, r7, beq_iff_eq]
   have Z : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1) = true then (1 : UInt64) else 0 := by
     simp only [lb_one, Bool.and_eq_true, beq_iff_eq, ← W2]
@@ -84,7 +84,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · rcases W3 e8 with e | e <;> simp [e8, e1, e]
       · simp [e1]
     · simp [e8]
-  have Z1 : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1 && 1 == 1) = true then (1 : UInt64) else 0 := by simpa using Z
+  have Z1 : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1 && norm 1 == 1) = true then (1 : UInt64) else 0 := by simpa [norm] using Z
   generalize (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = z at Z Z1 ⊢
   by_cases q5 : bget t i = 5
   · simp only [q5, ite_true]
@@ -99,7 +99,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       have n1 : ∀ k : UInt64, k ≠ 5 → w ≠ [k] := by rintro k hk rfl; simp at hd; exact hk hd
       rw [copy_ok ht (Nat.le_of_lt a1) a2, et]
       simp only [opnd, a3, Option.bind_some, n1 2 (by decide), n1 32 (by decide), n1 ARM (by decide), n1 PRP (by decide), n1 6 (by decide), ite_false, hd, ite_true]
-      exact atom_ok hu Wd H T1 a1 a2 o _ Z1
+      exact atom_ok hu Wd H T1 a1 a2 o _ W1 Z1
   simp only [q5, ite_false]
   by_cases q14 : bget t i = 14
   · simp only [q14, ite_true]
@@ -135,8 +135,8 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     by_cases k : bget t (t0 t i) = 31
     · obtain ⟨x1, x2, x3⟩ := word_at k (by decide) L
       rw [x3]; simp only [k, ite_true]
-      have : bpush (bpush (t219 z o) 30) 31 = t219 z o ++ [30, 31] := by simp [bpush]
-      rw [this]; exact atom_ok hu Wd H T1 (by omega) (by omega) o _ Z1
+      have : ∀ v, bpush (bpush (t219 v z o) 30) 31 = t219 v z o ++ [30, 31] := fun v => by simp [bpush]
+      rw [this]; exact atom_ok hu Wd H T1 (by omega) (by omega) o _ W1 Z1
     · simp only [k, ite_false]
       split
       · rename_i r1 e; exact absurd e (word_no k)
@@ -153,7 +153,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   by_cases q43 : bget t i = 43
   · rw [O (by rw [q43]; decide) (by rw [q43]; decide) (by rw [q43]; decide) (by rw [q43]; decide)]
     simp only [q43, ite_true, show arity 43 = some 0 by decide, Option.bind_some]
-    exact atom_ok hu Wd H T1 (by omega) bound o _ Z1
+    exact atom_ok hu Wd H T1 (by omega) bound o _ W1 Z1
   simp only [q43, ite_false]
   by_cases q115 : bget t i = 115
   · rw [q115] at a3

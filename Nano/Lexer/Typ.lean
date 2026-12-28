@@ -5,7 +5,7 @@ A name is the position of its characters `(1 b)* 0` in `t`.  All other data is i
 * ENVIRONMENT rows, a list from the innermost name out: `next name kind type` (4) for a local (kind 0); a def (1) and a
   structure (2) go on with `from to` (its field rows), a structure with 4 template positions: type, value and split are
   the words between them (256: the hole).  A TYPE is the position of its row; 10 is the row of the plain types (`t259`),
-  whose field rows, taken from the end, are also the arguments of the primitives; 0: none.
+  whose field rows, taken from the end, are also the arguments of the primitives; 27, 37: `Buf`, `List UInt8` as a field's type; 0: none.
 * STATE rows (10): `out part a b p env expected l type position`.  The LAST row is the state: the innermost open part, `out`
   the row of the part around it.  type 0: an operand must come.  A last word 0: reject.  Parts: 1 body, 2 `let x :=` (a),
   3 `let (x, y) :=` (a, b), 4 condition, 5 `then`, 6 `else` (a: the type of the `then` branch), 7 `(`, 8 arguments,
@@ -99,9 +99,19 @@ def t210 (u : Buf) (r h ex cu i : UInt64) : Buf :=
   let p := bget u (r + 4);
   bpush (bpush (bpush (bpush (bpush (bpush (t205 u q g a b) p) h) ex) l) cu) i
 
--- the value of a field of type c in the part of row r: is it written as `( @ ( … ) )`
-def t257 (u : Buf) (r c : UInt64) : UInt64 := if bget u (r + 7) == 1 then if bget u (c + 6) == 1 then 1 else 0 else 0
-def t219 (z : UInt64) (o : Buf) : Buf := if z == 1 then t260 6 211114822736902 o else o
+-- the plain number x < 256
+def t314 (x : UInt64) (o : Buf) : Buf := t260 7 0 (bpush (bpush o 5) x)
+
+-- the types a and b agree: the same row, or two plain types
+def t276 (a b : UInt64) : UInt64 := if a == b then 1 else if a < 47 then (if b < 47 then 1 else 0) else 0
+
+-- the value of a field of type c in the part of row r: is it written as `( @ ( … ) )`, for a `Buf` with `@b`, for a list `( @l ( 0 , … ) )`
+def t257 (u : Buf) (r c : UInt64) : UInt64 := if bget u (r + 7) == 1 then if bget u (c + 6) < 24 then 1 else 0 else 0
+def t219 (c z : UInt64) (o : Buf) : Buf :=
+  if z == 1 then
+    (if c == 27 then bpush (t260 7 3448145774386182 o) 6 else if c == 37 then bpush (t314 0 (bpush (t260 7 3799989495274502 o) 6)) 15
+     else t260 6 211114822736902 o)
+  else o
 def t223 (z : UInt64) (o : Buf) : Buf := if z == 1 then bpush (bpush o 7) 7 else o
 -- such a value ends in the part of row r, in the one of row s
 def t222 (u : Buf) (r s : UInt64) (o : Buf) : Buf := t223 (if bget u (r + 7) == 2 then bget u (s + 7) else 0) o
@@ -119,12 +129,12 @@ def t212 (u : Buf) (r c i : UInt64) (o : Buf) : Buf × Buf :=
   let p := bget u (r + 4);
   let e := bget u (r + 6);
   if bget u (r + 1) == 8 then
-    let j := if bget u (b + 1) == c then i else 0;
+    let j := if t276 (bget u (b + 1)) c == 1 then i else 0;
     let v := bget u (a + 3);
     let w := bget u (q + 6);
     if b + 2 < bget u (a + 5) then (t209 u q 8 a (b + 2) p 0 (bget u (r + 7)) j, if p == 1 then bpush o 15 else o)
-    else (t210 u q (bget u (q + 5)) w v (if w == 0 then j else if w == v then j else 0), if p == 1 then bpush o 7 else o)
-  else (t210 u r (bget u (r + 5)) e c (if e == 0 then i else if e == c then i else 0), o)
+    else (t210 u q (bget u (q + 5)) w v (if w == 0 then j else if t276 w v == 1 then j else 0), if p == 1 then bpush o 7 else o)
+  else (t210 u r (bget u (r + 5)) e c (if e == 0 then i else if t276 e c == 1 then i else 0), o)
 
 -- the field row of `x :=` at i in the structure c, or 0
 def t213 (t u : Buf) (c i : UInt64) : UInt64 :=
@@ -187,8 +197,6 @@ def t313 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
     let a := m ||| (k1 <<< x);
     if k == 33 then (j + 1, a) else if k == 18 then t313 n t u h c (j + 1) a else (0, m)
 
--- the plain number x < 256
-def t314 (x : UInt64) (o : Buf) : Buf := t260 7 0 (bpush (bpush o 5) x)
 -- the value `( @ ( x ) )`
 def t315 (x : UInt64) (o : Buf) : Buf := bpush (bpush (t314 x (t260 6 211114822736902 o)) 7) 7
 
@@ -274,8 +282,8 @@ def t217 (t u : Buf) (r i w : UInt64) (o : Buf) : Buf × Buf :=
   let l := bget u (r + 7);
   if (if q < 100 then k1 else if q == 115 then 1 else 0) == 1 then
     let b := if bget u (r + 1) == 8 then if bget u (r + 4) == 1 then t257 u r w else 0 else 0;
-    (t209 u r 7 0 0 0 w (l + b) (i + 1), bpush (t219 b o) 6)
-  else if w < 11 then (bpush u 0, o)
+    (t209 u r 7 0 0 0 w (l + b) (i + 1), bpush (t219 w b o) 6)
+  else if w < 47 then (bpush u 0, o)
   else
     let f := bget u (w + 4);
     let p := if q == 104 then i + 3 else 0;
@@ -285,9 +293,9 @@ def t217 (t u : Buf) (r i w : UInt64) (o : Buf) : Buf × Buf :=
       else if v == f then (if q == 103 then 1 else if q == 101 then 1 else if 104 < q then 1 else 0) else 1;
     let o1 := t214 16777216 t u f v p 0 (bpush o 6);
     let g := if q == 102 then j else t0 t j + 1;
-    let b := t257 u r (bget u (v + 1));
-    (t209 u r (if q == 102 then 9 else if q == 100 then 10 else 11) w v p (bget u (v + 1)) (l + b)
-      (if z == 1 then 0 else g), t219 b o1)
+    let c := bget u (v + 1);
+    let b := t257 u r c;
+    (t209 u r (if q == 102 then 9 else if q == 100 then 10 else 11) w v p c (l + b) (if z == 1 then 0 else g), t219 c b o1)
 
 -- the first n characters of the name at i, packed
 def t258 : Nat → Buf → UInt64 → UInt64 → UInt64
@@ -311,14 +319,14 @@ def t220 (t u : Buf) (r i j w ia m : UInt64) (o : Buf) : Buf × Buf :=
     let k := if d == 0 then 0 else if y == 2 then (if t311 u d == 1 then 0 else 2) else y;
     let f := bget u (d + 4);
     let z := if k == 0 then 0 else if k == 1 then t201 16777216 t (i + 1) else t218 t (t200 16777216 t (i + 1) (bget u (d + 1)));
-    let b := if f == bget u (d + 5) then if bget u (d + 3) == 10 then m else 0 else 0;
-    let o1 := if k == 2 then bpush o 6 else t6 16777216 t i j (t219 b o);
+    let b := if f == bget u (d + 5) then if bget u (d + 3) < 47 then m else 0 else 0;
+    let o1 := if k == 2 then bpush o 6 else t6 16777216 t i j (t219 w b o);
     if f == bget u (d + 5) then t212 u r (bget u (d + 3)) (if z == 1 then j else 0) (t223 b o1)
     else (t209 u r 8 d f (k - 1) 0 (if k == 2 then bget u (r + 7) else 0) (if ia == 1 then 0 else if z == 1 then j else 0), o1)
   else
     let l := t202 16777216 t u (i + 1) h;
-    let y := if c == 11 then m else 0;
-    let o1 := t266 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (bget u (l + 3)) i (t263 16777216 t (i + 1)) (t219 y o);
+    let y := if c < 48 then m else 0;
+    let o1 := t266 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (bget u (l + 3)) i (t263 16777216 t (i + 1)) (t219 w y o);
     t212 u r (c - 1) (if c == 1 then 0 else j) (t223 y o1)
 
 -- the number of arguments of the primitive q, 9: it is none
@@ -346,11 +354,11 @@ def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   let y := bget u (r + 1);
   let w := if y == 8 then bget u (bget u (r + 3) + 1) else bget u (r + 6);
   let z := if y == 8 then (if bget u (r + 7) == 1 then bget u (r + 4) else 0) else 0;
-  if q == 5 then t212 u r 10 j (t223 z (t6 16777216 t i j (t219 z o)))
+  if q == 5 then t212 u r 10 j (t223 z (t6 16777216 t i j (t219 w z o)))
   else if q == 14 then t220 t u r i j w (if y == 8 then 1 else 0) z o
   else if q == 6 then t217 t u r i w o
-  else if q == 30 then t212 u r 10 (if bget t j == 31 then j + 1 else 0) (t223 z (bpush (bpush (t219 z o) 30) 31))
-  else if q == 43 then t212 u r 10 j (t223 z (bpush (t219 z o) 43))
+  else if q == 30 then t212 u r 10 (if bget t j == 31 then j + 1 else 0) (t223 z (bpush (bpush (t219 w z o) 30) 31))
+  else if q == 43 then t212 u r 10 j (t223 z (bpush (t219 w z o) 43))
   else if q == 115 then (t210 u r (bget u (r + 5)) (bget u (r + 6)) 0 (if t322 t u w == 1 then j else 0), o)
   else if y == 8 then (bpush u 0, o)
   else if q == 2 then (if bget u (r + 7) == 2 then (bpush u 0, o) else t215 t u r i o)
@@ -369,8 +377,9 @@ def t226 (t u : Buf) (r i q y a b p : UInt64) (o : Buf) : Buf × Buf :=
     let z := if y == 11 then (if b < v then 1 else 0) else if v == f then 1 else 0;
     let o1 := t214 16777216 t u f v p 0 (bpush o 15);
     let g := if y == 9 then i + 1 else t0 t (i + 1) + 1;
-    let c := t257 u r (bget u (v + 1));
-    (t209 u r y a v p (bget u (v + 1)) (bget u (r + 7) + c) (if z == 0 then 0 else g), t219 c o1)
+    let w := bget u (v + 1);
+    let c := t257 u r w;
+    (t209 u r y a v p w (bget u (r + 7) + c) (if z == 0 then 0 else g), t219 w c o1)
   else
     let z := if q == (if y == 9 then 103 else 101) then if y == 11 then bget t (i + 1) else if f == e then bget t (i + 1) else 0 else 0;
     let o1 := bpush (t214 16777216 t u f e p 1 o) 7;
@@ -399,10 +408,10 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   else if y == 4 then t323 t u r h cu q j o
   else if y < 8 then
     if q == 7 then t212 u s cu (if y == 7 then j else 0) (if y == 7 then t222 u r s (bpush o 7) else bpush o 7)
-    else (t210 u r h 10 0 (if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
+    else (t210 u r h 10 0 (if y == 7 then (if q == 15 then (if cu < 47 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
   else if y == 12 then
     let p := bget u (r + 4);
-    if (if q == 110 then (if p == 0 then k1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)
+    if (if q == 110 then (if p == 0 then k1 else t276 p cu) else 0) == 0 then (bpush u 0, o)
     else if bget t j == 34 then (t209 u s 6 cu 0 0 e (bget u (s + 7)) (j + 1), bpush o 34)
     else t318 t u s a j b cu o
   else t226 t u s i q y a b (bget u (r + 4)) (t222 u r s o)
@@ -429,7 +438,7 @@ def t230 : Nat → Buf → Buf → Buf → Buf × Buf
       let (u1, o1) := if c == 0 then t224 t u r i (t0 t i) o
         else if t225 q == 1 then
           (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), bpush o q)
-        else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) c (if a == c then i else 0), o)
+        else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) a (if t276 a c == 1 then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o;
       t230 n t u1 o1
 
@@ -519,16 +528,21 @@ def t245 (t : Buf) (i : UInt64) : UInt64 :=
   if v == 28011 then 1 else if v == 427155223109 then 1 else if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1
   else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else if v == 478457782644 then 1 else 0
 
+-- the type of a field at i: the position after it (0: reject), its row
+def t278 (t u : Buf) (h i : UInt64) : UInt64 × UInt64 :=
+  let k := bget t i;
+  if k == 14 then t232 t u h i else if k == 36 then (i + 1, k0 + 27)
+  else if k == 37 then (if bget t (i + 1) == 38 then i + 2 else 0, k0 + 37) else (if k == 3 then i + 1 else 0, k0 + 10)
+
 -- the fields `x : T` from i on as field rows, the first of them at a: the position after them (0: reject)
 def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, t, h, i, a, u => (0, u)
   | n + 1, t, h, i, a, u =>
     let j := t0 t i;
     if (if bget t i == 14 then bget t j else 0) == 8 then
-      let k := bget t (j + 1);
-      let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, k0 + 10);
-      let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t245 t (i + 1) == 1 then 0
-        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t211 t u h (i + 1) else 0 else 0;
+      let (r, c) := t278 t u h (j + 1);
+      let z := if r == 0 then 0 else if t245 t (i + 1) == 1 then 0
+        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t211 t u h (i + 1) else 0;
       if z == 1 then t246 n t h r a (bpush (bpush u (i + 1)) c) else (0, u)
     else (i, u)
 
@@ -633,9 +647,10 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
       else if q == 105 then
         let (r, u1) := t246 16777216 t h (j + 1) a u;
         let b := bsize u1;
+        let e := if b == a + 2 then (if bget u1 (a + 1) == 37 then 0 else r) else r;
         let u2 := t252 t h (i + 2) a b u1;
         t253 n t (bsize u2 - 10) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
-          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0) u2 o
+          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else e else 0) u2 o
       else if q == 107 then
         let (r, u1) := t310 16777216 t (j + 1) a u;
         let b := bsize u1;
@@ -666,26 +681,34 @@ def t254 : Nat → Buf → UInt64 → UInt64
       else if (if bget t i == 14 then t201 16777216 t (i + 1) else 1) == 1 then t254 n t (t0 t i) else 0
     else 1
 
--- `UID` (the name `@`) occurs
-def t256 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i =>
+-- the name token of m words with the characters `@` and x occurs: `@` (4, 64), `@b` (6, 98), `@l` (6, 108)
+def t256 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, m, x => 0
+  | n + 1, t, i, m, x =>
     if i < bsize t then
       let j := t0 t i;
       if j == 0 then 0
-      else if (if j == i + 4 then (if bget t i == 14 then bget t (i + 2) else 0) else 0) == 64 then 1
-      else t256 n t j
+      else if (if j == i + m then (if bget t i == 14 then (if bget t (i + 2) == 64 then bget t (i + m - 2) else 0) else 0) else 0) == x then 1
+      else t256 n t j m x
     else 0
 
--- the row of the plain types: templates `3`, `H`, none; three field rows for the arguments of the primitives
-def t259 : Buf := t260 6 141012634965002 (t260 7 180460644446240778 (t260 7 351843787998720 bnew))
+-- the rows of the plain types: 10, `Buf` 27, `List UInt8` 37, each after its templates; at 4 three field rows for the arguments of the primitives
+def t259 : Buf := t260 5 1859056315914 (t260 7 181446425337409047 (t260 7 379006744684925440 (t260 7 17597296017664 (t260 7 648659358976316426 (t260 7 180460644446240778 (t260 7 351843787998720 bnew))))))
+
+-- the defs of `@`, `@b`, `@l` that are used
+def t277 (a b c : UInt64) (e : Buf) : Buf :=
+  let o := if a == 1 then t136 e else e;
+  let p := if b == 1 then bpush (t260 7 1747432803081916423 (t260 7 648799834337451014 (t260 7 3448145774386177 o))) 0 else o;
+  if c == 1 then t260 2 99 (t260 7 18507873097351694 (t260 7 162375890477784079 (t260 7 3448139064804361 (t260 7 685849515832920592 (t260 7 54324683524545542 (t260 7 3799989495274497 p))))))
+  else p
 
 -- the types stage
 def t255 (t : Buf) : Buf :=
   if t254 16777216 t 0 == 1 then t
   else
     let o := t253 16777216 (t6 16777216 t 0 (bsize t) (bpush bnew 0)) 0 1 t259 bnew;
-    let r := if (if t256 16777216 t 0 == 1 then 0 else t256 16777216 o 0) == 1 then t6 16777216 o 0 (bsize o) (t136 bnew) else o;
+    let a := if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64;
+    let r := t6 16777216 o 0 (bsize o) (t277 a (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew);
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
 /-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
