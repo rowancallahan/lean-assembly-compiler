@@ -1,8 +1,5 @@
+-- uses: Word Copy
 /-! ## What the output should be, in plain lists -/
-/-- The lines of a text; `l` is the part of the current line already read. A last line without a newline counts if it is not empty. -/
-def linesOf (l : List UInt8) : List UInt8 → List (List UInt8)
-  | [] => if l = [] then [] else [l]
-  | b :: t => if b = 10 then l :: linesOf [] t else linesOf (l ++ [b]) t
 /-- `w` stands somewhere in `l` -/
 def has (w : List UInt8) : List UInt8 → Bool
   | [] => w.isPrefixOf []
@@ -94,30 +91,9 @@ theorem scan_eq (w : List UInt8) (hw : 10 ∉ w) (r : List UInt8) : ∀ (l : Lis
           · exact .inl ⟨a, c', e1, hc', h⟩
 
 /-! ## The program does that pass -/
-theorem u64_eq (a b : UInt8) : (a.toUInt64 = b.toUInt64) ↔ a = b := ⟨fun e => by have := congrArg UInt64.toUInt8 e; rwa [u8, u8] at this, fun e => by rw [e]⟩
 section
 variable (w s x : List UInt8) (h0 : 0 ∉ w) (hx : x = w ++ 0 :: s) (hl : x.length < 2 ^ 64)
 include h0 hx hl
-theorem word_end (i : UInt64) (hi : i.toNat ≤ w.length) : (rd x i = 0) ↔ i.toNat = w.length := by
-  have hi' : i.toNat < x.length := by rw [hx]; simp; omega
-  rw [rd_at x i hi', show (0 : UInt64) = (0 : UInt8).toUInt64 from rfl, u64_eq]
-  subst hx
-  by_cases h : i.toNat < w.length
-  · rw [List.getElem_append_left h]; exact ⟨fun e => absurd (e ▸ List.getElem_mem h) h0, fun e => by omega⟩
-  · have : i.toNat = w.length := by omega
-    simp [this]
-theorem wd_eq (n : Nat) : ∀ i : UInt64, i.toNat ≤ w.length → w.length ≤ i.toNat + n → (wd n x i).toNat = w.length := by
-  have hw : w.length < x.length := by rw [hx]; simp
-  induction n with
-  | zero => intro i h1 h2; rw [wd]; omega
-  | succ n ih =>
-    intro i h1 h2
-    rw [wd]
-    by_cases h : i.toNat = w.length
-    · rw [if_pos (by simpa using (word_end w s x h0 hx hl i h1).2 h), h]
-    · rw [if_neg (by simpa using fun q => h ((word_end w s x h0 hx hl i h1).1 q))]
-      have e := suc x i (by omega) hl
-      exact ih _ (by omega) (by omega)
 theorem hit_eq (n : Nat) : ∀ i j : UInt64, i.toNat ≤ w.length → w.length < i.toNat + n → j.toNat ≤ x.length →
     hit n x i j = if (w.drop i.toNat).isPrefixOf (x.drop j.toNat) then 1 else 0 := by
   have hw : w.length < x.length := by rw [hx]; simp
@@ -141,18 +117,6 @@ theorem hit_eq (n : Nat) : ∀ i j : UInt64, i.toNat ≤ w.length → w.length <
         · rw [if_neg (by simpa using fun q => hb ((u64_eq _ _).1 q))]; simp [hb]
       · rw [if_neg (fun q => hj ((lt_len x j hl).1 q)), hwi, List.drop_eq_nil_of_le (show x.length ≤ j.toNat by omega)]; rfl
 end
-theorem cp_eq (n : Nat) (x : List UInt8) (hx : x.length < 2 ^ 64) : ∀ (i e : UInt64) (o : List UInt8), e.toNat ≤ x.length → e.toNat ≤ i.toNat + n →
-    cp n x i e o = o ++ (x.drop i.toNat).take (e.toNat - i.toNat) := by
-  induction n with
-  | zero => intro i e o _ h; rw [cp, show e.toNat - i.toNat = 0 by omega]; simp
-  | succ n ih =>
-    intro i e o h1 h2
-    rw [cp]
-    by_cases h : i.toNat < e.toNat
-    · have q := suc x i (by omega) hx
-      rw [if_pos (UInt64.lt_iff_toNat_lt.2 h), ih _ _ _ h1 (by omega), rd_at x i (by omega), drop_at x i (by omega) hx, put, u8,
-        show e.toNat - i.toNat = (e.toNat - (i + 1).toNat) + 1 by omega, List.take_succ_cons, List.append_assoc]; rfl
-    · rw [if_neg (fun q => h (UInt64.lt_iff_toNat_lt.1 q)), show e.toNat - i.toNat = 0 by omega]; simp
 def num (f : Bool) : UInt64 := if f then 1 else 0
 theorem go_eq (w s x : List UInt8) (h0 : 0 ∉ w) (hx : x = w ++ 0 :: s) (hl : x.length < 2 ^ 64) (n : Nat) : ∀ (a i : UInt64) (f : Bool) (o : List UInt8),
     a.toNat ≤ i.toNat → i.toNat ≤ x.length → x.length < i.toNat + n →

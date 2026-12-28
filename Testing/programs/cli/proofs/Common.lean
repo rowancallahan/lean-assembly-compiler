@@ -13,3 +13,8 @@ theorem len_nat (x : List UInt8) (hx : x.length < 2 ^ 64) : (len x).toNat = x.le
   unfold len; rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
 theorem lt_len (x : List UInt8) (i : UInt64) (hx : x.length < 2 ^ 64) : i < len x ↔ i.toNat < x.length := by
   rw [UInt64.lt_iff_toNat_lt, len_nat x hx]
+theorem u64_eq (a b : UInt8) : (a.toUInt64 = b.toUInt64) ↔ a = b := ⟨fun e => by have := congrArg UInt64.toUInt8 e; rwa [u8, u8] at this, fun e => by rw [e]⟩
+/-- The lines of a text; `l` is the part of the current line already read. A last line without a newline counts if it is not empty. -/
+def linesOf (l : List UInt8) : List UInt8 → List (List UInt8)
+  | [] => if l = [] then [] else [l]
+  | b :: t => if b = 10 then l :: linesOf [] t else linesOf (l ++ [b]) t

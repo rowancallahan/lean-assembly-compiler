@@ -10,6 +10,6 @@ for t; do
   "$O/w/nanorun" "$V/B2.bin" "$s" "$O/w/$t.rv" 1024 2> "$O/w/$t.log" || true
   [ -s "$O/w/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/w/$t.log")"; exit 1; }
   "$O/w/nanorun" "$O/w/jx86.bin" "$O/w/$t.rv" "$O/w/$t.x86" 1024 2> "$O/w/$t.xlog"; [ -s "$O/w/$t.x86" ]
-  cc -O2 -DCODE_FILE="\"$O/w/$t.x86\"" -DSTDIN=$(grep -q '^-- stdin: yes' "$s" && echo 1 || echo 0) -DEMPTY=$(sed -n 's/^-- empty: //p' "$s" | grep . || echo 0) "$H/cli_x86.c" -o "$O/$t"
+  cc -O2 -DCODE_FILE="\"$O/w/$t.x86\"" -DSTDIN=$(grep -q '^-- stdin: yes' "$s" && echo 1 || echo 0) -DEMPTY=$(sed -n 's/^-- empty: //p' "$s" | grep . || echo 0) -DFILES=$(sed -n 's/^-- files: //p' "$s" | grep . || echo 0) -DSTATUS=$(grep -c '^-- status: first' "$s" || true) "$H/cli_x86.c" -o "$O/$t"
   echo "$t: $(stat -c %s "$O/w/$t.x86") bytes of code"
 done

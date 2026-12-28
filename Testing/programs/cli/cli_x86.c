@@ -1,6 +1,8 @@
 /* cli_x86: one of the tools as a normal program (Linux x86-64). UNPROVEN GLUE: Testing/nano/v2self/run/shim/shim_x86.c with arguments and the code inside.
-   The input block is every argument followed by a 0 byte, then stdin (STDIN=1). Exit status: 0, or EMPTY if the output is empty.
-   cc -O2 -DCODE_FILE='"x.bin"' -DSTDIN=1 -DEMPTY=0 cli_x86.c -o tool */
+   The input block: every argument and a 0 byte; then, for each of the last FILES arguments, which are file names (`-` is stdin) and are not in the first part, its length in
+   4 bytes, high one first, and its bytes; then stdin (STDIN=1). Exit status: STATUS=1: the first output byte, which is not printed; else 0, or EMPTY if the output is empty.
+   2: this file cannot start the code (too much input, no such file), 3: the code stopped (memory, capacity).
+   cc -O2 -DCODE_FILE='"x.bin"' -DSTDIN=1 -DEMPTY=0 -DFILES=0 -DSTATUS=0 cli_x86.c -o tool */
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +21,15 @@ int main(int argc, char **argv) {
     unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x88000000UL, WORK, PROT_READ | PROT_WRITE);
     if (!code || !in || !out || !work) return die("cannot map the blocks");
     long n = 0;
-    for (int i = 1; i < argc; i++) { long k = strlen(argv[i]) + 1; if (n + k > IN) return die("input over 1 MiB"); memcpy(in + n, argv[i], k); n += k; }
+    if (argc - 1 < FILES) return die("missing file name");
+    for (int i = 1; i < argc - FILES; i++) { long k = strlen(argv[i]) + 1; if (n + k > IN) return die("input over 1 MiB"); memcpy(in + n, argv[i], k); n += k; }
+    for (int i = argc - FILES; i < argc; i++) {
+        FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "rb") : stdin;
+        if (!f || n + 4 > IN) return die("cannot read a file, or input over 1 MiB");
+        long k = fread(in + n + 4, 1, IN - n - 3, f);
+        if (ferror(f) || n + 4 + k > IN) return die("cannot read a file, or input over 1 MiB");
+        in[n] = k >> 24, in[n + 1] = k >> 16, in[n + 2] = k >> 8, in[n + 3] = k; n += 4 + k;
+    }
     if (STDIN) n += fread(in + n, 1, IN + 1 - n, stdin);
     if (n > IN) return die("input over 1 MiB");
     memcpy(code, blob, blob_end - blob);
@@ -30,6 +40,7 @@ int main(int argc, char **argv) {
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
     if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
-    if (fwrite(out, 1, rsi, stdout) != (size_t)rsi || fclose(stdout)) return die("write failed");
-    return rsi ? 0 : EMPTY;
+    if (STATUS && rsi < 1) return die("no status byte");
+    if (fwrite(out + STATUS, 1, rsi - STATUS, stdout) != (size_t)(rsi - STATUS) || fclose(stdout)) return die("write failed");
+    return STATUS ? out[0] : rsi ? 0 : EMPTY;
 }
