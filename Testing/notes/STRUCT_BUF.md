@@ -1,4 +1,4 @@
-# STRUCT_BUF: structures with `Buf` and `List UInt8` fields (design, nothing in the compiler yet)
+# STRUCT_BUF: structures with `Buf` and `List UInt8` fields (design and rules; nothing in the compiler yet)
 
 Branch `keep_round1_structbuf`, from `keep_round1_struct2` @ 899df99c, 2026-12-28. **M** = measured, **E** = my estimate.
 Measured with a prototype of the *rules* only (a changed copy of `TypSpec.lean`, about 25 lines); its lowered text went through today's compiler. The programs are in
@@ -102,3 +102,23 @@ structures with buffers that uses variables twice on purpose; the control above 
 
 * one accepted program gives a value other than Lean's and the cause is not a simple mistake in the lowering;
 * step 1 needs more than 8 KB.
+
+## The rules (2026-12-28), from `ctrstruct` @ 2e6e23df and the type records
+
+**The rules are written, the code and the proofs are not: this branch does not build** (`TypSpec.lean`, `LaySpec.lean` changed; `Typ.lean`, `Lay.lean` and the proofs not).
+
+* **`TypSpec` (+32 lines):** `Buf` and `List UInt8` are the first two rows of the structure table, rows without fields (`base`), so no type code moves. The stage treats the three plain types as one
+  (`norm`); `opn` picks the identity def by the field's type. Enums on `keep_round1_enumeq` are rows without fields too, so the proofs need the same change once, not twice.
+* **`LaySpec` (+1 line):** `UInt8` is never a field's name, so in `o : List UInt8` it is an argument.
+* **Tests of the rules alone** (`RULES=1`: the lowered text goes through the compiler as it is; `ROOTMOD=Lowr build.sh`):
+
+| test | programs | Lean accepts | accepted | wrong |
+|---|--:|--:|--:|--:|
+| `buffuzz.py` (new): random structures with buffers, old copies used again on purpose | 1,200 | 1,200 | 827 | 0 |
+| the same without the ownership check (control) | 200 | 200 | 197 | **13** |
+| `typeplace.py 7`, now with `Buf`, `List` fields and a structure with one field | 2,414 | 469 | 308 | 0 |
+| `grid.py 121`, `names.py 7`, `cmp.py 23`, `fldty.py 61` | 3,362 | 2,139 | 1,338 | 0 |
+
+`grid.py 121` accepts the same number of programs as before the change (498), so programs without buffer fields lose nothing there.
+
+**Next, on the combined final tree:** code (`Typ.lean`, one line in `Lay.lean`), proofs, `FieldTy` in `TypeRec` gets `buf` and `list`.

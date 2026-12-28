@@ -5,7 +5,7 @@ import sys,os,subprocess,shutil,re
 from multiprocessing import Pool
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.abspath(HERE+"/../../..")
 S=os.environ["OUT"]   # the work folder build.sh used
-B2=ROOT+"/Testing/nano/v2self/B2.bin"
+B2=os.environ.get("B2",ROOT+"/Testing/nano/v2self/B2.bin")   # B2=file: another compiler
 PRE=open(ROOT+"/Nano/Main/Prelude.lean").read().split("-/",1)[1]
 OWN=False
 ENV=dict(os.environ,LEAN_PATH=S+"/ol")
@@ -18,7 +18,16 @@ def records(s):
         for _,x in f[-2::-1]: t=f"({sh[x]} × {t})"
         sh[n]=t; o+=f"{n} | {' '.join(a+':'+x for a,x in f)} | {t} | undefined\n"
     return o
+RULES=os.environ.get("RULES")   # RULES=1: only the rules know a new form: $OUT/lowr writes the lowered text, the compiler compiles that
 def nano(W):
+    if RULES:
+        o=subprocess.run([S+"/lowr",W],capture_output=True,text=True); assert o.returncode==0,o.stderr[-2000:]
+        v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))
+        for n,x in v.items():
+            if x!="LOWERED": continue
+            p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.low",f"{W}/{n}.bin","1900"],capture_output=True,text=True); assert "a0 = 0 " in p.stderr or "a0 = 1 " in p.stderr,(W,n,p.stderr)
+            v[n]="ACCEPT" if "a0 = 0 " in p.stderr else "REJECT later"
+        return v
     o=subprocess.run([S+"/flat",W],capture_output=True,text=True,env=ENV,timeout=1200)
     assert o.returncode==0,(o.stdout+o.stderr)[-2000:]
     v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))

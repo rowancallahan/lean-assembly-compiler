@@ -15,6 +15,7 @@ run combo.py
 run proj.py
 run pat.py
 run bufcases.py
+run buffuzz.py $SEED 150
 run names.py
 run cmp.py 11
 run fldty.py 61
