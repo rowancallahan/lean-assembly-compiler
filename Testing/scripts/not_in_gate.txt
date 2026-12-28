@@ -195,3 +195,4 @@ Testing/nano/attack/borrow/borrow_rules.lean | tool | prototype of a proposed ow
 Testing/nano/attack/struct11.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
 Testing/nano/attack/run_struct.sh | tool | by hand: runs the attack on a compiler with structures alone (Testing/notes/ATTACK.md)
 Testing/nano/attack/struct12.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/scans13.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
