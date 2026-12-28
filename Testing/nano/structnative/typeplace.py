@@ -21,6 +21,7 @@ def places(k):
     r += [(f"def {W} : Nat → {t} → UInt64\n  | 0, a => 1\n  | j + 1, a => {W} j a", W + " 3 {v}")]
     r += [("RES " + t, "{v}")]                                      # a def's result
     r += [("STATE " + t, "{v}")]                                    # a loop's next state
+    r += [(f"def {W} : {t} → Nat → UInt64\n  | a, 0 => 1\n  | a, j + 1 => {W} a j", W + " {v} 3"), ("LATER " + t, "{v}")]   # the same with the counter at a later place
     r += [(f"def {W} : {t} := KK", None)] if False else []
     r += [("", f"let z : {t} := {{v}}; b")] if k in ("U", "P", "Q", "R") else []
     r += [("RES " + t, "if b < 3 then {v} else {own}"), ("RES " + t, "if b < 3 then {own} else {v}"), ("RES " + t, "match b with | 1 => {own} | _ => {v}"), ("RES " + t, "let z := {v}; z")]
@@ -45,6 +46,7 @@ IT = [(tv, v, tp, j) for tp in T for j in range(len(places(tp))) for tv in V for
 def text(tv, v, tp, j):
     d, e = places(tp)[j]; e = e.format(v=v, own=OWN[tp]); two = ""
     if d.startswith("RES "): d, e = f"def g (i : List UInt8) (b : UInt64) (n : Nat) : {d[4:]} := {LETS}{e}", "let z := g i b n; b"
+    elif d.startswith("LATER "): d, e = f"def g : List UInt8 → {d[6:]} → Nat → UInt64 → UInt64\n  | i, w, 0, b => b\n  | i, w, n + 1, b => {LETS}g i {e if e[0] in '([⟨{' or ' ' not in e else '(' + e + ')'} n b", "b"
     elif d.startswith("STATE "): d, e = f"def g : Nat → List UInt8 → UInt64 → {d[6:]} → UInt64\n  | 0, i, b, w => b\n  | n + 1, i, b, w => {LETS}g n i b {e if e[0] in '([⟨{' or ' ' not in e else '(' + e + ')'}", "b"
     return H + d + ("\n" if d else "") + f"def f : Nat → List UInt8 → UInt64 → UInt64\n  | 0, i, b => b\n  | n + 1, i, b => {LETS}{e}\ndef m (i : List UInt8) : List UInt8 := put [] (f 2 i (rd i 0))\n"
 if __name__ == "__main__":

@@ -54,7 +54,7 @@ LOOP = [
  ("+", "def g : P → UInt64 → Nat → UInt64\n  | p, a, 0 => p.y + a\n  | p, a, k + 1 => let q : P := ⟨a, p.x⟩; g q (p.y + 1) k", "g p 1 3"),
  ("+", "def g : P → Nat → UInt64\n  | p, 0 => p.1\n  | p, n + 1 => g ⟨p.2, p.1 + 1⟩ n", "g p 5"),
  ("+", "def g (p : P) (n : Nat) : P :=\n  match n with\n  | 0 => p\n  | k + 1 => g ⟨p.y, p.x + p.y⟩ k", "(g p 5).x + (g r.p 2).y"),
- ("+", "def g : R → Nat → P → UInt64\n  | r, n + 1, p => match p with | ⟨a, b⟩ => g { r with z := a } n ⟨b, a + b⟩\n  | r, 0, p => r.z + p.x", "g r 4 p"),
+ ("+", "def g : R → Nat → P → UInt64\n  | r, n + 1, p => (match p with | ⟨a, b⟩ => g { r with z := a } n ⟨b, a + b⟩)\n  | r, 0, p => r.z + p.x", "g r 4 p"),
  ("-", "def g : Buf → Nat → P → UInt64\n  | o, 0, p => p.x\n  | o, n + 1, p => let q : P := ⟨o, p.x⟩; g o n q", "g bnew 2 p"),
  ("-", "def g : P → Buf → Nat → UInt64\n  | p, o, 0 => let q : P := { p with x := o }; p.x\n  | p, o, n + 1 => g p o n", "g p bnew 2"),
  ("-", "def g : Nat → Buf → P → UInt64\n  | 0, o, p => let q : P := ⟨p.y, o⟩; q.x\n  | n + 1, o, p => g n o p", "g 2 bnew p"),
