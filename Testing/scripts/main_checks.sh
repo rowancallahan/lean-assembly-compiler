@@ -112,15 +112,18 @@ STOPS="nano_stop_capacity nano_stop_memory nano_outcome nano_outcome_full"   # t
 
 # 1 headline
 s_joint() {
-  ( cd Main && lake build Joint JointLean CleanStop JointAccept AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  ( cd Main && lake build Joint JointLean CleanStop JointAccept JointTypes AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
   { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
   ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
+  # JointTypes: a proposal (TYPE_REC.md), not pinned; the same axioms
+  printf 'import JointTypes\n#print axioms Joint.nano_theorem_types\n' > "$W/Ax2.lean"; ( cd Main && lake env lean "$W/Ax2.lean" ) | tr -d '\n' > "$W/ax2.txt"
+  grep -qF "'Joint.nano_theorem_types' depends on axioms: [propext, Classical.choice, Quot.sound]" "$W/ax2.txt" || { cat "$W/ax2.txt"; exit 1; }
   SCAN_DIR=Main Testing/scripts/sorry_scan.sh Joint Stops Accept
-  echo "Joint + JointLean + CleanStop + JointAccept build; $(echo $FINALS | wc -w) finals depend on $STD"
+  echo "Joint + JointLean + CleanStop + JointAccept + JointTypes build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
   ( cd Main && lake build Nano.Expr.NoCapIff > "$W/nocap.build" 2>&1 ) || { tail -20 "$W/nocap.build"; exit 1; }

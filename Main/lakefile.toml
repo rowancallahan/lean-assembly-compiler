@@ -43,7 +43,7 @@ roots = ["CleanStop"]
 [[lean_lib]]
 name = "Accept"
 srcDir = "."
-roots = ["JointAccept", "AcceptPin"]
+roots = ["JointAccept", "JointTypes", "AcceptPin"]
 
 # side corollaries (Main/Side/Corollaries): earlier forms of the joint theorem, kept for later use; no headline lib
 # imports them, and they are not a default target (`lake build Side`)
