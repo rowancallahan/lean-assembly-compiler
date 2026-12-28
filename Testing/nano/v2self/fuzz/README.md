@@ -66,3 +66,8 @@ afterwards. Lean alone decides what is well typed. It fails if nano accepts a te
 RISC-V `B2.bin` only. Default: every 7th program, about 4 min on 4 cores; `STEP=1`: all 85,921, about 26 min.
 On 90c03b76 (`STEP=1`): 8,105 accepted, 0 findings. It prints the 166 places where nano accepts no program: those test nothing
 but the refusal. Step `type_place` of `main_checks.sh` runs the default (`TPSTEP=1`: all).
+
+`STRUCT=1` (needs a nano with structures; not in the gate) adds two structures of the same shape, one with a single field and a
+nested one, as values, as places (every field in every way to build one) and as ways a value travels (alias, field, pair, `if`,
+call, `with`, pattern). Default: every 61st program, about 2 min. On the compiler of keep_round1_struct1c 91947aa4, which let a
+buffer into a `UInt64` field, every 17th program gave 215 wrong accepts; on keep_round1_struct2 23c8399c every 61st gives none.

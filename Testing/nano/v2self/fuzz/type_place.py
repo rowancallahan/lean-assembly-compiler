@@ -6,7 +6,9 @@ FAIL (exit 1): nano (B2.bin on run/nanorun.c) accepts a program Lean rejects (GA
 (MEANING).  Many places never use the value afterwards: there only a type check can refuse it.  A program nano rejects is never a
 failure, so floors keep the test from passing on nothing: programs accepted, places and values with an accepted program, accepted
 programs per carrier, and off-diagonal programs (refused by nano AND by Lean, a sample).  Two planted faults per run must be found.
-  B2=path    another compiler binary        STEP=n    every n-th program (default 7, about 4 min; 1: all, about half an hour; floors for these two)        LIST=1    print the accepted programs
+STRUCT=1: the programs with structures, for a nano that has them: S and Q (the same two UInt64 fields), W (one UInt64 field), R (a field S and
+a UInt64) as value types, as places (each field in each way to build one, projections, patterns, `with`), and as ways a value travels.
+  B2=path    another compiler binary        STEP=n    every n-th program (default 7, about 4 min; with STRUCT=1 61, about 2 min; 1: all)        LIST=1    print the accepted programs
 Needs cc, lean (elan).  No lake build, no qemu."""
 import os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -14,14 +16,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(HERE + "/
 sys.path.insert(0, HERE + "/../run"); import runcode as RC   # accept / reject / crash
 T = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(T, exist_ok=True)
-B2 = os.environ.get("B2", R + "/Testing/nano/v2self/B2.bin"); STEP = int(os.environ.get("STEP", "7"))
-LEAN = os.path.expanduser("~/.elan/bin/lean"); NR = T + "/nanorun"; JOBS = int(os.environ.get("JOBS", "4"))
+B2 = os.environ.get("B2", R + "/Testing/nano/v2self/B2.bin"); STEP = int(os.environ.get("STEP", "61" if os.environ.get("STRUCT") == "1" else "7"))
+LEAN = os.path.expanduser("~/.elan/bin/lean"); NR = T + "/nanorun"; JOBS = int(os.environ.get("JOBS", "4")); STRUCT = os.environ.get("STRUCT", "0") == "1"
 subprocess.run(["cc", "-O2", R + "/Testing/nano/v2self/run/nanorun.c", "-o", NR], check=True)
 PRE = open(R + "/Nano/Main/Prelude.lean").read()
 INP = [[], [1], [7, 200, 3], [200, 7, 0, 9], [5, 5, 255]]
 for k, i in enumerate(INP): open(f"{T}/in{k}", "wb").write(bytes(i))
 # floors: programs accepted, places with an accepted program, values, accepted `arms` programs, sampled off-diagonal programs
-FLOOR = {1: (8000, 400, 27, 45, 6200), 7: (1140, 310, 22, 4, 880)}   # measured: 8105 406 27 49 6374; 1170 320 23 5 917
+FLOOR = {(False, 1): (8000, 400, 27, 45, 6200), (False, 7): (1140, 310, 22, 4, 880), (True, 61): (225, 195, 15, 0, 300)}   # measured: 8105 406 27 49 6374; 1170 320 23 5 917; 244 211 17 1 322
 BIG = "18446744073709551616"
 U, B, L = "UInt64", "Buf", "List UInt8"
 P, N, N2, PB, PL = f"{U} × {U}", f"({U} × {U}) × {U}", f"{U} × {U} × {U}", f"{U} × {B}", f"{U} × {L}"
@@ -46,11 +48,26 @@ USE = {  # how v is used afterwards; "no": not at all
     "P": "let (p, q) := v; put [] (p + q)", "P1": "let (p, q) := v; put [] a", "N": "let ((p, q), r) := v; put [] (p + r)", "N2": "let (p, q, r) := v; put [] (p + r)",
     "PB": "let (p, q) := v; put [] (bget q 0)", "PL": "let (p, q) := v; put q p"}
 UT = {"no": None, "U": "U", "B": "B", "L": "L", "P": "P", "N": "N", "N2": "N2", "PB": "PB", "PL": "PL"}
+TY = ["U", "B", "L", "P", "N", "N2", "PB", "PL"]
+STR = ["S", "Q", "W", "R"] if STRUCT else []
+if STRUCT:
+    TYPES |= {k: k for k in STR}
+    DECL = {"S": f"structure S where\n  i : {U}\n  j : {U}\n", "Q": f"structure Q where\n  i : {U}\n  j : {U}\n", "W": f"structure W where\n  k : {U}\n", "R": f"structure R where\n  u : S\n  t : {U}\n",
+            "ms": f"def ms (c d : {U}) : S := ⟨c + 1, d⟩\n", "mq": f"def mq (c d : {U}) : Q := ⟨c + 1, d⟩\n", "mw": f"def mw (c : {U}) : W := ⟨c + 1⟩\n", "mr": f"def mr (c d : {U}) : R := ⟨⟨c + 1, d⟩, c⟩\n",
+            "ids": "def ids (o : S) : S := o\n", "idr": "def idr (o : R) : R := o\n", "idw": "def idw (o : W) : W := o\n", "gs": f"def gs (o : S) (c : {U}) : {U} := c\n", "gr": f"def gr (o : R) (c : {U}) : {U} := c\n", "gw": f"def gw (o : W) (c : {U}) : {U} := c\n"}
+    HELP = DECL | HELP
+    VALS = [v for v in VALS if v[0] in ("u-expr", "u-name", "u-lit", "b-new", "b-push", "l-input", "l-put", "p-pair", "p-call", "pb", "n-left", "big", "nat-len", "cmp-lt", "u8-conv", "fun")]   # one or two of a type
+    TRAVEL = ("u-expr", "b-push", "l-put", "p-call", "s-anon", "s-call", "q-call", "w-call", "r-call", "u-field")   # the values taken through the longer ways
+    VALS += [("s-mk", "S", "S.mk a b"), ("s-anon", "S", "⟨a, b⟩"), ("s-rec", "S", "{ i := a, j := b }"), ("s-call", "S", "ms a b"), ("s-with", "S", "let s1 := ms a b; { s1 with i := b }"), ("s-field", "S", "(mr a b).u"),
+             ("q-mk", "Q", "Q.mk a b"), ("q-call", "Q", "mq a b"), ("w-mk", "W", "W.mk a"), ("w-call", "W", "mw a"), ("r-mk", "R", "R.mk (S.mk a b) a"), ("r-anon", "R", "⟨⟨a, b⟩, a⟩"), ("r-call", "R", "mr a b"),
+             ("u-field", "U", "(ms a b).i"), ("u-field 2", "U", "(mr a b).u.j"), ("s in a pair", "P", "(ms a b, a)")]
+    USE |= {"S": "put [] (v.i + v.j)", "Q": "put [] v.j", "W": "put [] v.k", "R": "put [] (v.u.i + v.t)", "S pattern": "match v with | ⟨p, q⟩ => put [] p", "S pattern, unused": "match v with | ⟨p, q⟩ => put [] a", "R.t": "put [] v.t", "S with": "let s : S := { v with i := a }; put [] s.i"}
+TY += STR
 PLACES = []  # (name, text of the helper defs, body); `@` the hole, `%` where the carrier's binding goes
 def m(name, body, defs=""): PLACES.append((name, defs, body))
 OPS = ["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>"]
 for k, t in USE.items(): m(f"let, use {k}", f"%let v := @; {t}")
-for ty in ["U", "B", "L", "P", "N", "N2", "PB", "PL"]:
+for ty in TY:
     m(f"let : {ty}, unused", f"%let v : {TYPES[ty]} := @; put [] a")
     m(f"let : {ty}, used", f"%let v : {TYPES[ty]} := @; {USE[ty]}")
 for k in ["no", "U", "B", "L", "Lput", "P"]:
@@ -64,7 +81,7 @@ m("tuple kept", "%let v := (@, a); put [] a"); m("tuple kept, part 2", "%let v :
 m("nested tuple kept", "%let v := ((a, @), b); put [] a")
 for nm, pat in [("(p, q)", "(p, q)"), ("(_, _)", "(_, _)"), ("((p, q), r)", "((p, q), r)"), ("(p, q, r)", "(p, q, r)")]:
     m(f"pattern {nm}, unused", f"%let {pat} := @; put [] a"); m(f"match {nm}, unused", f"%match @ with | {pat} => put [] a")
-for ty in ["U", "B", "L", "P", "N", "N2", "PB", "PL"]:
+for ty in TY:
     t = TYPES[ty]; use = USE[ty].replace("v", "p", 1) if ty not in ("P", "N", "N2", "PB", "PL") else USE[ty].replace(":= v", ":= v")
     use = USE[ty]
     G = f"def g (v : {t}) (a : {U}) : {L} := "
@@ -79,12 +96,12 @@ for ty in ["U", "B", "L", "P", "N", "N2", "PB", "PL"]:
         m(f"result {ty} under if, {k}", call, f"def g {D} := %if a < b then @ else @\n")
         m(f"result {ty} under match, {k}", call, f"def g {D} := %match a with\n  | 0 => @\n  | _ => @\n")
     m(f"result {ty} of fun", "let v := g a b x; put [] a", f"def g : {U} → {U} → {L} → {t} := fun a b x => %@\n")
-    m(f"result {ty} of clauses", "let v := g a b x; put [] a", f"def g : {U} → {U} → {L} → {t}\n  | 0, b, x => {'0' if ty == 'U' else 'bnew' if ty == 'B' else '[]' if ty == 'L' else '(b, b)'}\n  | a, b, x => %@\n")
+    m(f"result {ty} of clauses", "let v := g a b x; put [] a", f"def g : {U} → {U} → {L} → {t}\n  | 0, b, x => {'0' if ty == 'U' else 'bnew' if ty == 'B' else '[]' if ty == 'L' else 'mr b b' if ty == 'R' else 'W.mk b' if ty == 'W' else ty + '.mk b b' if ty in STR else '(b, b)'}\n  | a, b, x => %@\n")
     tt = f"({t})" if "×" in t else t
     loop = lambda z, s, r=L: f"def f : Nat → {tt} → {U} → {U} → {L} → {r}\n  | 0, v, a, b, x => {z}\n  | n + 1, v, a, b, x => {s}\n"
     m(f"loop start {ty}, unused", "%f 3 @ a b x", loop("put [] a", "f n v (a + 1) b x"))
     m(f"loop start {ty}, used", "%f 3 @ a b x", loop(use, "f n v (a + 1) b x"))
-    zero = {"U": "a", "B": "bnew", "L": "[]", "P": "(a, b)", "N": "((a, b), a)", "N2": "(a, b, a)", "PB": "(a, bnew)", "PL": "(a, [])"}[ty]
+    zero = {"U": "a", "B": "bnew", "L": "[]", "P": "(a, b)", "N": "((a, b), a)", "N2": "(a, b, a)", "PB": "(a, bnew)", "PL": "(a, [])", "S": "(S.mk a b)", "Q": "(Q.mk a b)", "W": "(W.mk a)", "R": "(mr a b)"}[ty]
     m(f"loop state {ty}, unused", f"f 3 {zero} a b x", loop("put [] a", "%f n @ (a + 1) b x"))
     m(f"loop state {ty}, used", f"f 3 {zero} a b x", loop(use, "%f n @ (a + 1) b x"))
     m(f"loop result {ty}", f"let v := f 1 {zero} a b x; put [] a", loop("%@", "f n v a b x", t)); m(f"loop result {ty} at n + 1", f"let v := f 1 {zero} a b x; put [] a", loop(zero.replace("[]", "[]"), "%@", t))
@@ -120,27 +137,53 @@ for nm, e in [("bpush bnew", "@ |> bpush bnew"), ("put []", "@ |> put []"), ("rd
 for nm, a1, a2 in [("1st arm", "@", "a"), ("last arm", "a", "@"), ("both arms", "@", "@")]:
     mt = f"(match a with | 0 => {a1} | _ => {a2})"
     m(f"match argument, {nm}, put", f"%put [] {mt}"); m(f"match argument, {nm}, bpush", f"%let v := bpush bnew {mt}; put [] a"); m(f"match argument, {nm}, bget", f"%let v := bget {mt} 0; put [] a")
-    for ty in ["U", "B", "L", "P", "N", "N2", "PB"]: m(f"match argument, {nm}, parameter {ty} unused", f"%g {mt} a", f"def g (v : {TYPES[ty]}) (a : {U}) : {L} := put [] a\n")
-    for ty in ["U", "B", "L", "P", "N", "N2", "PB"]:
+    for ty in [t for t in TY if t != "PL"]: m(f"match argument, {nm}, parameter {ty} unused", f"%g {mt} a", f"def g (v : {TYPES[ty]}) (a : {U}) : {L} := put [] a\n")
+    for ty in [t for t in TY if t != "PL"]:
         m(f"if argument, {nm}, parameter {ty} unused", f"%g (if a < b then {a1} else {a2}) a", f"def g (v : {TYPES[ty]}) (a : {U}) : {L} := put [] a\n")
 m("match argument, scrutinee", "%put [] (match @ with | 0 => a | _ => b)"); m("match argument, scrutinee and rest", "%put [] (match @ with | 0 => a | c => b)")
 for nm, t in [("left, inner used", "let (p, q) := v; let (r, s) := p; put [] (r + q)"), ("left, inner unused", "let (p, q) := v; let (r, s) := p; put [] a"), ("right, inner used", "let (p, q) := v; let (r, s) := q; put [] (r + p)"),
               ("right, inner unused", "let (p, q) := v; let (r, s) := q; put [] a"), ("outer only", "let (p, q) := v; put [] a")]: m(f"nested in two steps, {nm}", f"%let v := @; {t}")
 for nm, e in [("left", "((@, a), b)"), ("left 2nd", "((a, @), b)"), ("right", "(a, @, b)"), ("right last", "(a, b, @)")]:
     for k, u in [("unused", "a"), ("used", "(r + s)")]: m(f"part of a nested pair, {nm}, {k}", f"%let v := {e}; let (p, q) := v; let (r, s) := {'p' if 'left' in nm else 'q'}; put [] {u}")
-for ty in ["U", "B", "P", "N", "PB"]:
+for ty in ["U", "B", "P", "N", "PB"] + STR:
     m(f"one clause argument, result {ty}", "let v := g a; put [] a", f"def g : {U} → {TYPES[ty]}\n  | a => let b := a; let x := put [] a; %@\n")
     m(f"predecessor match, result {ty}", "let v := g 2 a b; put [] a", f"def g (n : Nat) (a b : {U}) : {TYPES[ty]} := match n with\n  | 0 => %@\n  | j + 1 => g j a b\n")
+if STRUCT:
+    BUILD = [("S", "S.mk @ a"), ("S", "S.mk a @"), ("S", "⟨@, a⟩"), ("S", "⟨a, @⟩"), ("S", "{ i := @, j := a }"), ("S", "{ i := a, j := @ }"), ("S", "{ j := @, i := a }"), ("S", "{ s0 with i := @ }"), ("S", "{ s0 with j := @ }"), ("S", "{ @ with i := a }"), ("S", "{ @ with j := a }"),
+             ("Q", "Q.mk @ a"), ("Q", "⟨a, @⟩"), ("Q", "{ s0 with i := @ }"), ("W", "W.mk @"), ("W", "⟨@⟩"), ("W", "{ k := @ }"), ("W", "{ s0 with k := @ }"), ("R", "R.mk @ a"), ("R", "R.mk (ms a b) @"), ("R", "R.mk (S.mk @ a) b"), ("R", "R.mk (S.mk a @) b"), ("R", "⟨@, a⟩"), ("R", "⟨ms a b, @⟩"),
+             ("R", "⟨⟨@, a⟩, b⟩"), ("R", "⟨⟨a, @⟩, b⟩"), ("R", "{ u := @, t := a }"), ("R", "{ u := ms a b, t := @ }"), ("R", "{ u := ⟨a, @⟩, t := b }"), ("R", "{ s0 with u := @ }"), ("R", "{ s0 with t := @ }"), ("R", "{ @ with u := ms a b }"), ("R", "{ @ with t := a }")]
+    FU = {"S": ["v.i", "v.j"], "Q": ["v.i", "v.j"], "W": ["v.k"], "R": ["v.t", "v.u.i", "v.u.j"]}
+    for ty, e in BUILD:
+        s0 = "" if "{ s0" not in e else "let s0 := " + {"S": "ms a b", "Q": "mq a b", "W": "mw a", "R": "mr a b"}[ty] + "; "
+        for k, b in [("untyped", f"let v := {e}; "), ("typed", f"let v : {ty} := {e}; "), ("in if", f"let v : {ty} := if a < b then {e} else {e}; ")]:
+            for un, u in [("unused", "put [] a")] + [(f, f"put [] {f}") for f in FU[ty]] + [("Buf read", f"put [] (bsize {FU[ty][0]})")]: m(f"field {e}, {k}, {un}", "%" + s0 + b + u)
+        m(f"field {e}, in a pair", f"%{s0}let v := ({e}, a); let (p, q) := v; put [] q")
+        m(f"field {e}, parameter", f"%{s0}put [] (g{ty.lower()} ({e}) a)" if ty != "Q" else f"%{s0}put [] (h ({e}) a)", "" if ty != "Q" else f"def h (o : Q) (c : {U}) : {U} := c\n")
+        if ty != "Q": m(f"field {e}, through a call", f"%{s0}let v := id{ty.lower()} ({e}); put [] a")
+        m(f"field {e}, read at once", f"%{s0}put [] (({e}).{FU[ty][-1][2:]})")
+        m(f"field {e}, result", "let v := h a b x; put [] a", f"def h (a b : {U}) (x : {L}) : {ty} := %{s0}{e}\n")
+        m(f"field {e}, loop state", "f 2 (" + ("mr a b" if ty == "R" else "mw a" if ty == "W" else f"{ty}.mk a b") + ") a b x", f"def f : Nat → {ty} → {U} → {U} → {L} → {L}\n  | 0, v, a, b, x => put [] a\n  | n + 1, v, a, b, x => %{s0}f n ({e}) (a + 1) b x\n")
+        m(f"field {e}, matched", "%" + s0 + "match (" + e + ") with | " + ("⟨p⟩" if ty == "W" else "⟨p, q⟩") + " => put [] a")
+    for f in ["i", "j", "k", "t", "u", "u.i", "u.j", "1", "2", "1.1", "1.2"]: m(f"projection .{f}, unused", f"%let v := (@).{f}; put [] a"); m(f"projection .{f}, used", f"%put [] ((@).{f})"); m(f"projection .{f} of a name", f"%let v := @; put [] v.{f}"); m(f"projection .{f} of a name, unused", f"%let v := @; let w1 := v.{f}; put [] a")
+    for p in ["⟨p⟩", "⟨p, q⟩", "⟨p, _⟩", "⟨⟨p, q⟩, r⟩", "⟨_, _⟩"]: m(f"match {p}, unused", f"%match @ with | {p} => put [] a"); m(f"match {p} of a name, unused", f"%let v := @; match v with | {p} => put [] a"); m(f"let {p}, unused", f"%let {p} := @; put [] a")
 NVALS = [("pred", "Nat", "n"), ("pred + 1", "Nat", "n + 1"), ("pred.toUInt64", "U", "n.toUInt64")]
 CARR = [("direct", ""), ("let", "let w := @; "), ("typed let", "let w : # := @; "), ("pattern", "let (w, z) := (@, a); ")]
+if STRUCT: CARR += [("alias", "let w0 := @; let w := w0; "), ("through W", "let w0 := W.mk (@); let w := w0.k; "), ("through S.j", "let w0 : S := ⟨a, @⟩; let w := w0.j; "), ("through R.u", "let w0 := R.mk (@) a; let w := w0.u; "),
+                    ("through a pair", "let w0 := (a, @); let (w1, w) := w0; "), ("through if", "let w := if a < b then @ else @; "), ("through ids", "let w := ids (@); "), ("through with", "let s1 := ms a b; let w0 : S := { s1 with j := @ }; let w := w0.j; "), ("through a pattern", "match S.mk a (@) with | ⟨w1, w⟩ => ")]
 PAIR = [("u", "a + 1"), ("lit", "5"), ("b", "bpush bnew a"), ("l", "put [] a"), ("x", "x"), ("nil", "[]"), ("p", "(a, b)"), ("n", "((a, b), a)"), ("n2", "(a, b, a)"), ("cmp", "a < b"), ("big", BIG), ("pb", "(a, bpush bnew a)")]
+if STRUCT: PAIR += [("s", "S.mk a b"), ("s2", "ms a b"), ("s anon", "⟨a, b⟩"), ("q", "Q.mk a b"), ("w", "W.mk a"), ("r", "mr a b"), ("s.i", "(ms a b).i")]
 ARMS = [("if", "let v := if a < b then $1 else $2; put [] a"), ("match", "let v := match a with | 0 => $1 | _ => $2; put [] a"), ("if in tuple", "let v := (if a < b then $1 else $2, a); put [] a"), ("if operand", "put [] ((if a < b then $1 else $2) + 1)"),
         ("if result", "if a < b then $1 else $2"), ("match argument", "put [] (match a with | 0 => $1 | _ => $2)"), ("match to unused parameter", "put [] (s2 (match a with | 0 => $1 | _ => $2) a)"), ("compared", "if $1 = $2 then put [] 1 else put [] 2"), ("nested if", "let v := if a < b then $1 else if a = b then $2 else $1; put [] a"), ("match 3", "let v := match a with | 0 => $1 | 1 => $2 | _ => $1; put [] a"), ("tuple if", "let (v, w) := if a < b then ($1, a) else ($2, b); put [] w")]
 HEAD = f"def m (x : {L}) : {L} := let a := rd x 0; let b := rd x 1; "
+def helpers(t):
+    """the declarations a text names, and those they name"""
+    need = set()
+    while new := {k for k in HELP if k not in need and re.search(rf"\b{k}\b", t)}: need |= new; t += "".join(HELP[k] for k in new)
+    return "".join(h for k, h in HELP.items() if k in need)
 C = []  # (place, value, carrier, text)
 for name, defs, body in PLACES:
     for vn, ty, v in VALS + (NVALS if "n + 1" in defs else []):
-        for cn, c in CARR:
+        for cn, c in CARR if not STRUCT or vn in TRAVEL else CARR[:4]:
             w = f"({v})" if " " in v and not v.startswith("(") else v
             hole, bind = (w, "") if not c else ("w", c.replace("@", v).replace("#", TYPES[ty]))
             fill = lambda s: s.replace("@", hole).replace("%", bind, 1) if "%" in s else s
@@ -148,12 +191,13 @@ for name, defs, body in PLACES:
             # a binding of several lines' hole stands on the clause's own line; `%` the operator is written ` % ` and only the first `%` is the mark
             t = (bind + body[1:].replace("@", hole)) if body.startswith("%") else body
             if "@" in defs: k = defs.index("%"); d = defs[:k] + bind + defs[k + 1:].replace("@", hole)
-            C.append((name, vn, cn, "".join(h for k, h in HELP.items() if re.search(rf"\b{k}\b", d + t)) + d + HEAD + t + "\n"))
+            C.append((name, vn, cn, helpers(d + t) + d + HEAD + t + "\n"))
 for name, body in ARMS:
     for n1, v1 in PAIR:
-        for n2, v2 in PAIR: C.append((f"arms: {name}", f"{n1}/{n2}", "arms", (HELP["s2"] if "s2" in body else "") + HEAD + body.replace("$1", v1).replace("$2", v2) + "\n"))
+        for n2, v2 in PAIR: C.append((f"arms: {name}", f"{n1}/{n2}", "arms", helpers(body + v1 + " " + v2) + HEAD + body.replace("$1", v1).replace("$2", v2) + "\n"))
 GOOD = HEAD + "let v := (a, a); put [] a\n"
 PLANT = [("GAP", GOOD, HEAD + "let v : UInt64 := (a, a); put [] a\n"), ("MEANING", HEAD + "let v := (a, a); put [] b\n", GOOD)]   # (the finding, nano's text, Lean's text)
+if STRUCT: C = [c for c in C if "structure " in c[3]]   # the rest is the run without STRUCT
 seen = set(); C = [c for c in C if not (c[3] in seen or seen.add(c[3]))][::STEP] + [("planted", k, "planted", l) for k, _, l in PLANT]
 NT = [c[3] for c in C[:-2]] + [n for _, n, _ in PLANT]
 # a counter of 2^64 or more: Lean would run for ever, so nano must refuse the text (Testing/notes/MUST_FIX_NAT_64BIT.md)
@@ -210,5 +254,5 @@ acc = [i for i in acc if C[i][0] != "planted"]
 print(f"type_place: {len(C) - 2} programs, {len(places) - 1} places, accepted {len(acc)} (places {len(pa) - 1}), planted {planted}, FAIL {bad}")
 assert planted == [("GAP", "GAP"), ("MEANING", "MEANING")], "a planted fault was not found"
 assert bad == 0
-if STEP in FLOOR: got = (len(acc), len(pa) - 1, len(va), per["arms"], len(off)); assert all(g >= f for g, f in zip(got, FLOOR[STEP])), f"nano accepts less than the floors: {got} {FLOOR[STEP]}"
+if (STRUCT, STEP) in FLOOR: got = (len(acc), len(pa) - 1, len(va), per["arms"], len(off)); assert all(g >= f for g, f in zip(got, FLOOR[STRUCT, STEP])), f"nano accepts less than the floors: {got} {FLOOR[STRUCT, STEP]}"
 print("type_place: OK")
