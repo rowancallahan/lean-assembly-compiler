@@ -2221,12 +2221,38 @@ def t343 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
             else if 1 < t336 j then 2 else 0) (if (if 76 < k then (if k < 84 then k1 else 0) else 0) == 1 then bpush o j else t6 16777216 t i e o)
     else if y == 1 then t343 n t i (d - 1) s 0 (t342 c o)
     else if d == 0 then o else bnew
-def t344 (t : Buf) : Buf :=
+def t353 (t : Buf) : Buf :=
   let o := t343 50331648 t 0 0 (bpush bnew 0) 0 bnew;
   if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
   else
     let p := if (if bsize t < bsize o then (if bget t 0 == 107 then (if bget t 3 == 37 then k0 else 1) else 1) else 0) == 1 then t6 16777216 o 0 (bsize o) t332 else o;
     if bsize p < 16777216 then p else bnew
+-- the scan before it, for speed: 1 if every comparison stands in the condition of an `if` (`ValSpec.noVal`), so that nothing changes.  z: what is open, two bits each, the innermost
+-- one lowest: 1 a condition, 2 a parenthesis, 3 a parenthesis in a condition (more than 30: 0); q as in `t343`
+def t350 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, z, q => 0
+  | n + 1, t, i, z, q =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then 0
+      else if k == 14 then t350 n t e z 0
+      else if k == 6 then (if z < 1152921504606846976 then t350 n t e (4 * z + (if q == 2 then 3 else 2)) (if q == 2 then 2 else 1) else 0)
+      else if k == 7 then (if 1 < (z &&& 3) then t350 n t e (z >>> 2) 0 else 0)
+      else if k == 32 then (if z < 1152921504606846976 then t350 n t e (4 * z + 1) 2 else 0)
+      else if k == 33 then
+        (if (z &&& 3) == 1 then
+          let y := z >>> 2;
+          let c := y &&& 3;
+          if c == 1 then 0 else t350 n t e (if c == 3 then y - 1 else y) 1
+        else 0)
+      else if (if k == 20 then k1 else if k == 23 then 1 else if 59 < k then (if k < 67 then 1 else 0) else 0) == 1 then
+        (if (z &&& 1) == 1 then t350 n t e z (if 63 < k then 2 else 0) else 0)
+      else if 76 < k then 0
+      else if (if k == 9 then k1 else if k == 13 then 1 else if k == 15 then 1 else if k == 19 then 1 else if k == 34 then 1 else 0) == 1 then (if (z &&& 1) == 1 then 0 else t350 n t e z 1)
+      else t350 n t e z 0
+    else if z == 0 then 1 else 0
+def t344 (t : Buf) : Buf := if t350 16777216 t 0 0 0 == 1 then t else t353 t
 
 def t128 (t : Buf) : Buf := t20 (t41 (t344 (t30 (t152 (t127 t)))))
 
@@ -2493,11 +2519,24 @@ def t273 (t : Buf) : Buf :=
     let o := t169 16777216 t 0 bnew;
     if bsize o < 16777216 then o else bnew
 
+-- the two stages for dots, with one scan before them, for speed: no `.` token and no word over 98, so nothing changes (`DotSpec.plain`)
+def t351 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    if i < bsize t then
+      let k := bget t i;
+      if k == 55 then 0 else if 98 < k then 0
+      else
+        let e := t0 t i;
+        if e == 0 then 0 else t351 n t e
+    else 1
+def t352 (t : Buf) : Buf := if t351 16777216 t 0 == 1 then t else t273 (t162 t)
+
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 (t273 (t162 t)))
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t273 (t162 (t16 16777216 t 0 0 bnew 0 bnew))))
+    if t19 16777216 t 0 == 1 then t128 (t97 (t352 t))
+    else if t19 16777216 t 0 == 2 then t128 (t97 (t352 (t16 16777216 t 0 0 bnew 0 bnew)))
     else bnew
   else bnew
 
