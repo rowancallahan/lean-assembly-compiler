@@ -518,16 +518,19 @@ def clause (ss : List S) (ds : List D) (step : Bool) (cs : List Nat) (res : Nat)
       (body ss ds ((n0 ++ ns).zip (cs.eraseIdx n0.length) ++ nb) res r3).map fun (o, r4) => ([18] ++ w0 ++ w ++ w' ++ o, r4)
   | _ => none
 
-/-- the fields of a declaration: `x : UInt64`, `x : Buf`, `x : List UInt8` or `x : P`, `P` an earlier structure.  A field may not have the name of an earlier
+/-- the type of a field: `UInt64`, `Buf`, `List UInt8` or an earlier structure or enum -/
+def fldTy (ss : List S) : W → Option (Nat × W)
+  | 3 :: r => some (1, r)
+  | 36 :: r => some (2, r)
+  | 37 :: 38 :: r => some (3, r)
+  | ts => (name ts).bind fun (T, r) => (codeOf ss T).map (·, r)
+
+/-- the fields `x : T` of a declaration.  A field may not have the name of an earlier
 structure: it is a local in the types of the fields after it, so there Lean would not read the name as the structure -/
 def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
   | 0, _ => none
   | f + 1, ts => match name ts with
-    | some (x, 8 :: r) => (match r with
-        | 3 :: r1 => some (1, r1)
-        | 36 :: r1 => some (2, r1)
-        | 37 :: 38 :: r1 => some (3, r1)
-        | _ => (name r).bind fun (T, r1) => (codeOf ss T).map (·, r1)).bind fun (c, r1) =>
+    | some (x, 8 :: r) => (fldTy ss r).bind fun (c, r1) =>
       (decls ss f r1).bind fun (l, r2) =>
         if x ∈ badFld ∨ okVar ss x = false ∨ (l.any fun q => q.1 == x) = true then none else some ((x, c) :: l, r2)
     | _ => some ([], ts)

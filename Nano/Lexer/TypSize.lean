@@ -124,7 +124,9 @@ theorem fin_len {s : St} {c : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s c).ma
   obtain ⟨a, b, h1, rfl, rfl, rfl⟩ := h
   obtain ⟨g1, g2, g3⟩ := done_len (ss := ss) h1
   exact ⟨by simp; omega, g2, g3, rfl⟩
-theorem opn_len (b : Bool) : (opn b).length ≤ 6 := by cases b <;> decide
+theorem opn_len (c : Nat) (b : Bool) : (opn c b).length ≤ 18 := by
+  unfold opn; repeat' split
+  all_goals decide
 theorem shut_len (b : Bool) : (shut b).length ≤ 2 := by cases b <;> decide
 /-- a step reads `n` words, writes `w` -/
 def StepLen (ss : List S) (s s' : St) (n : Nat) (w r : W) : Prop :=
@@ -183,10 +185,10 @@ theorem armW_len (l : List Nat) : (armW l).length ≤ 40 * l.length + 9 := by
   have := orW_len l
   unfold armW; split <;> simp only [List.length_append, List.length_cons, List.length_nil, m] <;> omega
 /-- the same for an operand of `opnd`, with what may stand around it -/
-theorem atom_step {s : St} (ok : okS s.stk) {b : Bool} {c : Nat} {w0 r0 w r : W} {s' : St} {n : Nat}
-    (h : ((done s c).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) (h1 : r0.length < n) (h2 : w0.length + 9 ≤ 34359738368 * (n - r0.length)) :
+theorem atom_step {s : St} (ok : okS s.stk) {b : Bool} {c d : Nat} {w0 r0 w r : W} {s' : St} {n : Nat}
+    (h : ((done s c).map fun (w', s2) => (opn d b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) (h1 : r0.length < n) (h2 : w0.length + 21 ≤ 34359738368 * (n - r0.length)) :
     StepLen ss s s' n w r := by
-  have o1 := opn_len b; have o2 := shut_len b
+  have o1 := opn_len d b; have o2 := shut_len b
   exact fin_step ok h h1 (by simp only [List.length_append]; omega)
 
 theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : StepLen ss s s' ts.length w r := by
@@ -303,7 +305,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
           have G := fc_drop p t'.flds k
           refine push_len ok (by trivial) (by omega) ?_
           have e : flds ss c = t'.flds := by simp [flds, hr]
-          have ho := opn_len (wrap ss s.l f.ty)
+          have ho := opn_len f.ty (wrap ss s.l f.ty)
           rw [List.length_append, List.length_append, keep_len, List.drop_zero, Nat.sub_zero]
           simp only [phiK, e, List.length_singleton]; omega
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3

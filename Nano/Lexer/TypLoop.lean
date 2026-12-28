@@ -20,7 +20,7 @@ def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   if c == 0 then t224 t u r i (t0 t i) o
         else if t225 q == 1 then
           (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), bpush o q)
-        else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) c (if a == c then i else 0), o)
+        else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) a (if t276 a c == 1 then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o
 theorem t230_eq (n : Nat) (t u o : Buf) : t230 (n + 1) t u o =
     if bget u (bsize u - 10 + 9) == 0 then (bpush u 0, o)
@@ -64,13 +64,13 @@ theorem oper_end {s : St} (h : noEls s.stk = true) {k : UInt64} {r : W} (hk : k 
     · rename_i c i _; cases row ss c <;> rfl
 /-- an `else` part ends with its operand -/
 theorem expr_els {f : Nat} {s : St} {c e n : Nat} {l : Nat} {fs : List Fr} (hs : s.stk = ⟨.els c, e, n, l⟩ :: fs) (h0 : s.c ≠ 0) {ts : W} (hop : isOp (ts.headD 0) = false) :
-    expr ss ds f s ts = if s.c = c then expr ss ds f { back s ⟨.els c, e, n, l⟩ fs with c := c } ts else none := by
+    expr ss ds f s ts = if norm s.c = norm c then expr ss ds f { back s ⟨.els c, e, n, l⟩ fs with c := c } ts else none := by
   cases f with
   | zero => simp [expr]
   | succ f =>
-    have C : close s.stk s = if s.c = c then close fs { back s ⟨.els c, e, n, l⟩ fs with c := c } else none := by rw [hs]; rfl
-    by_cases hc : s.c = c
-    · have c0 : c ≠ 0 := by rw [← hc]; exact h0
+    have C : close s.stk s = if norm s.c = norm c then close fs { back s ⟨.els c, e, n, l⟩ fs with c := c } else none := by rw [hs]; rfl
+    by_cases hc : norm s.c = norm c
+    · have c0 : c ≠ 0 := fun h => h0 (by rw [h] at hc; exact norm_zero.1 hc)
       have C' : close s.stk s = close fs { back s ⟨.els c, e, n, l⟩ fs with c := c } := by rw [C]; simp [hc]
       simp only [expr, h0, ite_false, hc, ite_true, c0, C']
       cases ts with
@@ -97,17 +97,24 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
-  have w10 := word_okE (by omega) Wd hw
-  simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7, t257_ok r7 w10]
-  have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap ss s.l (want s) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
+  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 w b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
-    rintro b (rfl | rfl)
+    rintro b (rfl | ⟨rfl, h1⟩)
     · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩
-    · exact ⟨_, _, by rw [lb_add, t219_ok, bpush, List.append_assoc], G _⟩
+    · refine ⟨2, opn (want s) true ++ [6], ?_, G _⟩
+      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, bpush, List.append_assoc]; rfl
+  have K2 : t257 u r w = 0 ∨ (t257 u r w = 1 ∧ lb s.l = 1) := by
+    simp only [t257, r7, beq_iff_eq]
+    split
+    · rename_i h1; split
+      · exact .inr ⟨rfl, h1⟩
+      · exact .inl rfl
+    · exact .inl rfl
+  simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7]
   refine K _ ?_
   split
   · split
-    · exact .inr rfl
+    · exact K2
     · exact .inl rfl
   · exact .inl rfl
 
@@ -140,12 +147,12 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
     have hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ [] := fun c s h hE => by
-      have hc : 2 ≤ c := by
-        rcases Nat.lt_or_ge c 2 with h' | h'
+      have hc : 4 ≤ c := by
+        rcases Nat.lt_or_ge c 4 with h' | h'
         · simp [row, h'] at h
         · exact h'
-      have h' : ss[c - 2]? = some s := by simpa [row, show ¬ c < 2 by omega] using h
-      have lt : c - 2 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1
+      have h' : ss[c - 4]? = some s := by simpa [row, show ¬ c < 4 by omega] using h
+      have lt : c - 4 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1
       rcases Wd.en _ _ _ (List.getElem?_eq_getElem lt) h' with ⟨_, h1, _⟩ | ⟨h1, _⟩
       · exact h1
       · simp [isE, h, h1] at hE
@@ -241,14 +248,14 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       refine rest hf ?_ (fun w s' r h => oper_wf hw h)
       have O : oper ss s (bget t i) (t.drop (i + 1).toNat) = if s.c = 1 ∧ s.e < 2 then some ([bget t i], { s with e := 1, c := 0 }, t.drop (i + 1).toNat) else none := by
         simp only [oper, op, ite_true]
-      have c10 : cu = 10 ↔ s.c = 1 := T.eq_iff Wd (.inl ⟨rfl, rfl⟩)
-      rw [O]; simp only [c10, ex_small Wd he]
+      have c10 : cu = 10 ↔ s.c = 1 := T.eq_iff Wd (.inl (.inl ⟨rfl, rfl⟩))
+      rw [O]; simp only [c10, ex_one Wd he]
       by_cases h1 : s.c = 1
       · by_cases h2 : s.e < 2
         · simp only [h1, h2, and_self, ite_true]
           refine .inr ⟨rfl, i + 1, ?_, by omega, by omega, rfl⟩
           have nt := hw.2 c0
-          exact goes_same hu' H S hh (.inr (.inl ⟨rfl, rfl⟩)) (.inl ⟨rfl, rfl⟩) _ (fun _ _ _ h => ⟨h, rfl⟩) (fun f fs h h2 => by rw [h] at nt; simp only [topArg] at nt; rw [nt] at h2; cases h2)
+          exact goes_same hu' H S hh (.inr (.inl (.inl ⟨rfl, rfl⟩))) (.inl ⟨rfl, rfl⟩) _ (fun _ _ _ h => ⟨h, rfl⟩) (fun f fs h h2 => by rw [h] at nt; simp only [topArg] at nt; rw [nt] at h2; cases h2)
         · simp only [h1, h2, and_false, ite_false, ite_true]; exact t210_sh _ _ _ _ _
       · simp only [h1, false_and, ite_false]; exact t210_sh _ _ _ _ _
     simp only [Bool.not_eq_true] at op
@@ -350,23 +357,23 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         obtain ⟨q2, g2, a2, b2, p2, h', ex', cu', i2, A', S', hh', he'⟩ := H'.top
         have s5 := A'.rd (by omega) 5 (by simp); have s6 := A'.rd (by omega) 6 (by simp)
         simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at s5 s6
-        have ES : stepC t u o = (t210 u r' h' ex' cu (if a = cu then i else 0), o) := by
+        have ES : stepC t u o = (t210 u r' h' ex' a (if t276 a cu = 1 then i else 0), o) := by
           simp only [stepC, er, r8, r9, beq_iff_eq, cu0, T1, r0, r1, r2, s5, s6, ite_false, ite_true]
         have hd : isOp ((t.drop i.toNat).headD 0) = false := by rw [headD_drop]; exact op
-        have ac : a = cu ↔ c = s.c := Ta.eq_iff Wd T
+        have ac := Ta.same Wd T
         rw [ES, expr_els es c0 hd]
         have WW := hw.1; rw [es] at WW
-        by_cases ec : s.c = c
-        · simp only [ac.2 ec.symm, ec, ite_true]
-          have G := goes_same (e' := (back s ⟨.els c, e, m, l⟩ fs).e) (c' := c) hu' H' S' hh' he' (.inr (ec ▸ T)) i (fun _ _ _ h => ⟨h, rfl⟩) (fun _ _ _ _ => ⟨rfl, rfl⟩)
+        by_cases ec : norm s.c = norm c
+        · simp only [ac, ec, ite_true]
+          have G := goes_same (e' := (back s ⟨.els c, e, m, l⟩ fs).e) (c' := c) hu' H' S' hh' he' (.inr Ta) i (fun _ _ _ h => ⟨h, rfl⟩) (fun _ _ _ _ => ⟨rfl, rfl⟩)
           obtain ⟨⟨w', g1, g2⟩, -, g4⟩ := G
           have IH := t230_ok ht n _ o _ i (f + 1) (by rw [g1]; exact Wd.app _) (g4 i0) ⟨WW.2, fun _ => WW.1⟩ (by rw [g1]; simp; omega) hi hf
           rcases IH with IH | ⟨w2, ext, v, j', a1, a2, a3, a4, a5, a6, a7⟩
           · exact .inl IH
           · exact .inr ⟨w2, w' ++ ext, v, j', a1, a2, by rw [a3, g1]; simp, a4, a5, a6, a7⟩
-        · have : ¬ a = cu := fun h => ec (ac.1 h).symm
+        · have : ¬ t276 a cu = 1 := by rw [ac]; exact fun h => ec h.symm
           simp only [this, ite_false]
-          obtain ⟨⟨w', g1, g2⟩, g3⟩ := t210_sh u r' h' ex' cu
+          obtain ⟨⟨w', g1, g2⟩, g3⟩ := t210_sh u r' h' ex' a
           exact .inl (t230_bad n _ _ g3 (by rw [g1]; simp; omega) (by rw [g1]; simp; omega) (by rw [g1]; simp; omega))
       | _ => exact absurd rfl ne
 end TypSound

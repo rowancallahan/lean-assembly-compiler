@@ -251,7 +251,7 @@ theorem newC_ok (ht : Txt t) {h i : UInt64} (hl : i.toNat < t.length) (h62 : u.l
   exact ⟨small, ⟨Wd, Sc, hh⟩, m, h0, by omega, g2, by omega, hn, hsl, hm, ⟨m, _, rfl, hm, po⟩, hc, hd, by simp [okVar, hc, pc], an⟩
 
 /-- a def's row -/
-theorem def_row (Wd : World t ss P u) {h x v a b : UInt64} (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 20 ≤ u.length) (hu : u.length < 33554432) {n : W} (N : Nm t x n) (hc : codeOf ss n = none)
+theorem def_row (Wd : World t ss P u) {h x v a b : UInt64} (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (hu : u.length < 33554432) {n : W} (N : Nm t x n) (hc : codeOf ss n = none)
     (hd : ds.find? (fun d => d.name == n) = none) {ps : List Nat} {res : Nat} (T : TyR P res v) (R : Rows (ParR P) u a b ps) :
     World t ss P (u ++ [h, x, 1, v, a, b]) ∧ Scope t ss P (ds ++ [⟨n, ps, res⟩]) (u ++ [h, x, 1, v, a, b]) (bsize u) [] := by
   have A : At (u ++ [h, x, 1, v, a, b]) (bsize u).toNat [h, x, 1, v, a, b] := at_last (size_nat (by omega))
@@ -264,10 +264,10 @@ def headDef (ss : List S) (ds : List D) (r : W) : Option (List (W × Nat) × Nat
       | 9 :: r4 => (body ss ds bs c r4).map fun (o, r5) => (bs, c, w ++ [8] ++ w' ++ [9] ++ o, r5)
       | _ => none
     | _ => none
-theorem defC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 20 ≤ u.length) (small : u.length ≤ 16777216) (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ t.length)
+theorem defC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216) (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ t.length)
     {n : W} (N : Nm t (i + 2) n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none) (o : W) :
     (defC F t u h i j o).2.2.2 = 0 ∨ ∃ bs c w, headDef ss ds (t.drop j.toNat) = some (bs, c, w, t.drop (defC F t u h i j o).2.2.2.toNat) ∧ (defC F t u h i j o).2.1 = o ++ slice t i.toNat j.toNat ++ w ∧
-      j.toNat < (defC F t u h i j o).2.2.2.toNat ∧ (defC F t u h i j o).2.2.2.toNat ≤ t.length ∧ 20 ≤ (defC F t u h i j o).1.length ∧ (defC F t u h i j o).1.length < 33554432 ∧
+      j.toNat < (defC F t u h i j o).2.2.2.toNat ∧ (defC F t u h i j o).2.2.2.toNat ≤ t.length ∧ 47 ≤ (defC F t u h i j o).1.length ∧ (defC F t u h i j o).1.length < 33554432 ∧
       World t ss P (defC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, bs.map (·.2), c⟩]) (defC F t u h i j o).1 (defC F t u h i j o).2.2.1 [] ∧ (defC F t u h i j o).2.2.1.toNat < 33554432 := by
   have L := ht.1
   have T6 := t236_ok (ds := ds) ht F h j u (o ++ slice t i.toNat j.toNat) ((t.drop j.toNat).length + 1) Wd Sc hh (by omega) (by simp) hj (by omega)
@@ -314,7 +314,7 @@ theorem defC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
     simp only at a1 a2 a3 a4 a5 ⊢
     have lk := last_get a4 (by omega)
     have hb : bpush (bpush (t205 u2 h (i + 2) 1 v) (bsize u)) (bsize (u ++ w')) = u2 ++ [h, i + 2, 1, v, bsize u, bsize (u ++ w')] := by simp [t205_eq, bpush]
-    have l2 : 20 ≤ u2.length := by rw [a3]; simp; omega
+    have l2 : 47 ≤ u2.length := by rw [a3]; simp; omega
     have DR := def_row (ds := ds) (u := u2) (by rw [a3]; exact (Wd.app w').app ext) (by rw [a3]; exact (Sc.app w').app ext) hh l2 (by omega) N hc hd (ps := bs.map (·.2)) T1 (by rw [a3]; exact d4.codes.app ext)
     rw [lk, hb]
     refine .inr ⟨bs, c, w ++ [8] ++ wt ++ [9] ++ w2, ?_, by rw [a2]; simp [bpush], by omega, a7, by simp; omega, by simp; omega, DR.1, DR.2, by rw [size_nat (by omega)]; omega⟩
@@ -326,12 +326,12 @@ theorem row_len (u : Buf) (h x k c a b : UInt64) : (bpush (bpush (t205 u h x k c
 def headFuel (ss : List S) (ds : List D) (n : W) (r : W) : Option (List Nat × Nat × W × W) :=
   (arrows ss (r.length + 1) r).bind fun (cs, w, r2) => (clause ss ds false cs.dropLast (cs.getLast?.getD 0) r2).bind fun (z, r3) =>
     (clause ss (ds ++ [⟨n, cs.dropLast, cs.getLast?.getD 0⟩]) true cs.dropLast (cs.getLast?.getD 0) r3).map fun (s, r4) => (cs.dropLast, cs.getLast?.getD 0, w ++ z ++ s, r4)
-theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 20 ≤ u.length) (small : u.length ≤ 16777216)
+theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
     (hij : i.toNat + 2 < j.toNat) (hi : i ≠ 0) (hj : (j + 1).toNat ≤ t.length) (hj3 : (j + 1).toNat = j.toNat + 1)
     {n : W} (N : Nm t (i + 2) n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none) (o : W) :
     bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1) = 0 ∨ ∃ ps c w, headFuel ss ds n (t.drop (j + 1).toNat) = some (ps, c, w, t.drop (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat) ∧
       (fuelC F t u h i j o).2.1 = o ++ slice t i.toNat (j + 1).toNat ++ w ∧
-      j.toNat < (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ∧ (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ≤ t.length ∧ 20 ≤ (fuelC F t u h i j o).1.length ∧
+      j.toNat < (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ∧ (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ≤ t.length ∧ 47 ≤ (fuelC F t u h i j o).1.length ∧
       (fuelC F t u h i j o).1.length < 33554432 ∧ World t ss P (fuelC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, ps, c⟩]) (fuelC F t u h i j o).1 (fuelC F t u h i j o).2.2 [] ∧ (fuelC F t u h i j o).2.2.toNat < 33554432 := by
   have L := ht.1
   have i0 : 0 < i.toNat := Nat.pos_of_ne_zero fun h => hi (UInt64.toNat_inj.1 (by simpa using h))
@@ -384,7 +384,7 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
   have lk := last_get a4 (by omega)
   have hb2 : bpush (bpush (t205 u2 h (i + 2) 1 v) (bsize u)) b = u2 ++ [h, i + 2, 1, v, bsize u, b] := by simp [t205_eq, bpush]
   have lx : u2.length = (u ++ w').length + ext.length := by rw [a3, List.length_append]
-  have l2 : 20 ≤ u2.length := by omega
+  have l2 : 47 ≤ u2.length := by omega
   have DR := def_row (ds := ds) (u := u2) (by rw [a3]; exact Wd1.app ext) (by rw [a3]; exact Sc1.app ext) hh l2 (by omega) N hc hd (ps := cs.dropLast) Lb (by rw [a3]; exact La.app ext)
   rw [lk, hb2] at E
   have i10 : (r + 10).toNat = r.toNat + 10 := by rw [toU (by simp; omega)]; rfl
@@ -404,10 +404,10 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
   simp only [headFuel, d1, Option.bind_some, a1, c1, Option.map_some]
 
 /-- a structure: its fields; the tables with it -/
-theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 20 ≤ u.length) (small : u.length ≤ 16777216)
+theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
     (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
     (strC F t u h i j).1 = 0 ∨ ∃ fs r1, t.drop j.toNat = WHE :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ decls ss (r1.length + 1) r1 = some (fs, t.drop (strC F t u h i j).1.toNat) ∧ fs ≠ [] ∧
-      j.toNat < (strC F t u h i j).1.toNat ∧ (strC F t u h i j).1.toNat ≤ t.length ∧ 20 ≤ (strC F t u h i j).2.length ∧ (strC F t u h i j).2.length < 2 ^ 62 ∧
+      j.toNat < (strC F t u h i j).1.toNat ∧ (strC F t u h i j).1.toNat ≤ t.length ∧ 47 ≤ (strC F t u h i j).2.length ∧ (strC F t u h i j).2.length < 2 ^ 62 ∧
       ((strC F t u h i j).2.length ≤ 16777216 → World t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) (strC F t u h i j).2 ∧
         Scope t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) ds (strC F t u h i j).2 (bsize (strC F t u h i j).2 - 10) [] ∧ (bsize (strC F t u h i j).2 - 10).toNat < 33554432) := by
   have L := ht.1
@@ -452,17 +452,17 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   rw [Er]
   refine ⟨fs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, fs0, ?_, d4, ?_, e1, fun sm => ⟨(e3 sm).1, (e3 sm).2, ?_⟩⟩
   · show j.toNat < r.toNat; omega
-  · show 20 ≤ u2.length; omega
+  · show 47 ≤ u2.length; omega
   · show (bsize u2 - 10).toNat < 33554432
     have sm : u2.length ≤ 16777216 := sm
     have s2 : (bsize u2).toNat = u2.length := size_nat (by omega)
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, s2]; simp; omega), s2]; omega
 
 /-- an enum: its constructors; the tables with it -/
-theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (h20 : 20 ≤ u.length) (small : u.length ≤ 16777216)
+theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
     (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
     (enC F t u h i j).1 = 0 ∨ ∃ cs r1, (bget t j = WHE ∨ bget t j = 116 ∨ bget t j = 118) ∧ t.drop j.toNat = bget t j :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ names (r1.length + 1) r1 = (cs, t.drop (enC F t u h i j).1.toNat) ∧ cs ≠ [] ∧ cs.length ≤ 62 ∧ ctrsOk cs = true ∧
-      j.toNat < (enC F t u h i j).1.toNat ∧ (enC F t u h i j).1.toNat ≤ t.length ∧ 20 ≤ (enC F t u h i j).2.length ∧ (enC F t u h i j).2.length < 2 ^ 62 ∧
+      j.toNat < (enC F t u h i j).1.toNat ∧ (enC F t u h i j).1.toNat ≤ t.length ∧ 47 ≤ (enC F t u h i j).2.length ∧ (enC F t u h i j).2.length < 2 ^ 62 ∧
       World t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) (enC F t u h i j).2 ∧
       Scope t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) ds (enC F t u h i j).2 (bsize (enC F t u h i j).2 - 12) [] ∧ (bsize (enC F t u h i j).2 - 12).toNat < 33554432 := by
   have L := ht.1

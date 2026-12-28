@@ -5,16 +5,16 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### one more structure changes nothing for the others -/
-theorem row_old {s : S} {c : Nat} (h : c < ss.length + 2) : row (ss ++ [s]) c = row ss c := by
+theorem row_old {s : S} {c : Nat} (h : c < ss.length + 4) : row (ss ++ [s]) c = row ss c := by
   unfold row; split
   · rfl
   · rw [List.getElem?_append_left (by omega)]
-theorem row_new {s : S} : row (ss ++ [s]) (ss.length + 2) = some s := by simp [row]
+theorem row_new {s : S} : row (ss ++ [s]) (ss.length + 4) = some s := by simp [row]
 theorem TyR.more {c : Nat} {q p : UInt64} (h : TyR P c q) : TyR (P ++ [p]) c q :=
   h.imp id fun ⟨a, b⟩ => ⟨a, by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 b).1]; exact b⟩
-theorem TyR.old {c : Nat} {q : UInt64} (hl : P.length = ss.length) (h : TyR P c q) : c < ss.length + 2 := by
-  rcases h with ⟨rfl, _⟩ | ⟨a, b⟩
-  · omega
+theorem TyR.old {c : Nat} {q : UInt64} (hl : P.length = ss.length) (h : TyR P c q) : c < ss.length + 4 := by
+  rcases h with h | ⟨a, b⟩
+  · have := h.lt; omega
   · have := (List.getElem?_eq_some_iff.1 b).1; omega
 theorem Rows.mono {α} {R R' : α → UInt64 → UInt64 → Prop} {a b l} (h : ∀ f x p, R f x p → R' f x p) (H : Rows R u a b l) : Rows R' u a b l := by
   induction H with
@@ -22,7 +22,7 @@ theorem Rows.mono {α} {R R' : α → UInt64 → UInt64 → Prop} {a b l} (h : �
   | cons h1 h2 _ ih => exact .cons h1 (h _ _ _ h2) ih
 theorem FldR.more (hl : P.length = ss.length) {s : S} {p : UInt64} {f : Fld} {x q : UInt64} (h : FldR t ss P f x q) : FldR t (ss ++ [s]) (P ++ [p]) f x q :=
   ⟨h.1, h.2.1, h.2.2.1.more, by rw [h.2.2.2]; unfold valW; rw [row_old (h.2.2.1.old hl)]⟩
-theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q : UInt64} (hc : c < ss.length + 2) (h : TyRow t ss P u c q) : TyRow t (ss ++ [s]) (P ++ [p]) u c q := by
+theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q : UInt64} (hc : c < ss.length + 4) (h : TyRow t ss P u c q) : TyRow t (ss ++ [s]) (P ++ [p]) u c q := by
   obtain ⟨a1, a2, a3, a, b, a0, b1, b2, b3, h1, h2, h3, h4⟩ := h
   refine ⟨a1, a2, a3, a, b, a0, b1, b2, b3, h1, h2, ?_, ?_⟩
   · have : flds (ss ++ [s]) c = flds ss c := by unfold flds; rw [row_old hc]
@@ -32,7 +32,7 @@ theorem TyRow.more (hl : P.length = ss.length) {s : S} {p : UInt64} {c : Nat} {q
     have e3 : splT (ss ++ [s]) c = splT ss c := by unfold splT; rw [row_old hc]
     rw [e1, e2, e3]; exact h4
 
-theorem codeOf_app {s : S} {n : W} : codeOf (ss ++ [s]) n = match codeOf ss n with | some c => some c | none => if s.name = n then some (ss.length + 2) else none := by
+theorem codeOf_app {s : S} {n : W} : codeOf (ss ++ [s]) n = match codeOf ss n with | some c => some c | none => if s.name = n then some (ss.length + 4) else none := by
   simp only [codeOf, List.findIdx?_append]
   cases ss.findIdx? fun s => s.name == n with
   | some k => simp
@@ -43,10 +43,10 @@ theorem DefR.more {d : D} {q p : UInt64} (h : DefR P u d q) : DefR (P ++ [p]) u 
 theorem Glob.newS {s : S} {p h x r : UInt64} {g} (hl : P.length = ss.length) (G : Glob ss P ds u g) (hc : codeOf ss s.name = none) (hd : ds.find? (fun d => d.name == s.name) = none) (A : At u p.toNat [h, x, 2, r]) :
     Glob (ss ++ [s]) (P ++ [p]) ds u ((s.name, p) :: g) := by
   intro n
-  have T : TyR (P ++ [p]) (ss.length + 2) p := .inr ⟨by omega, by simp [← hl]⟩
+  have T : TyR (P ++ [p]) (ss.length + 4) p := .inr ⟨by omega, by simp [← hl]⟩
   by_cases e : n = s.name
   · subst e
-    refine ⟨fun q hq => .inr ⟨ss.length + 2, by rw [codeOf_app, hc]; simp, ?_, by omega, hd, ?_⟩, fun h => by simp at h⟩
+    refine ⟨fun q hq => .inr ⟨ss.length + 4, by rw [codeOf_app, hc]; simp, ?_, by omega, hd, ?_⟩, fun h => by simp at h⟩
     · simp at hq; subst hq; exact T
     · simp at hq; subst hq; exact ⟨h, x, r, A⟩
   · have E : codeOf (ss ++ [s]) n = codeOf ss n := by
@@ -90,7 +90,7 @@ theorem cost2_le (l : List Fld) : cost2 l ≤ 2 * cost l + 134217728 * l.length 
   | cons f l ih => rw [cost2_cons]; simp only [cost, List.map_cons, List.sum_cons, List.length_cons] at ih ⊢; omega
 
 theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs : List (W × Nat)} (Sc : Scope t ss P ds u h []) (N : Nm t x n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none)
-    (h10 : 20 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ []) (hco : cost (fs.map (mkF ss)) ≤ t.length) :
+    (h10 : 47 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (FldR t ss P) u a (bsize u) (fs.map (mkF ss))) (hu : u.length < 33554432) (hf : fs ≠ []) (hco : cost (fs.map (mkF ss)) ≤ t.length) :
     (t252 t h x a (bsize u) u).length < 2 ^ 62 ∧ u.length + 10 ≤ (t252 t h x a (bsize u) u).length ∧ ((t252 t h x a (bsize u) u).length ≤ 16777216 →
       World t (ss ++ [mkS ss n fs]) (P ++ [bsize (t252 t h x a (bsize u) u) - 10]) (t252 t h x a (bsize u) u) ∧
       Scope t (ss ++ [mkS ss n fs]) (P ++ [bsize (t252 t h x a (bsize u) u) - 10]) ds (t252 t h x a (bsize u) u) (bsize (t252 t h x a (bsize u) u) - 10) []) := by
@@ -166,11 +166,11 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
         subst k0
         simp at hk; subst hk
         refine ⟨by rw [sw]; omega, h, x, 2, a, bsize u, bsize u, bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w), by rw [hrow]; exact A, ha, ?_, ?_⟩
-        · have : flds (ss ++ [mkS ss n fs]) (P.length + 2) = fl := by rw [Wd.len]; simp only [flds, row_new, m4]
+        · have : flds (ss ++ [mkS ss n fs]) (P.length + 4) = fl := by rw [Wd.len]; simp only [flds, row_new, m4]
           rw [this]; exact ((R.app w).app row0).mono fun _ _ _ h => h.more Wd.len
-        · have e1 : tyW (ss ++ [mkS ss n fs]) (P.length + 2) = w1 := by rw [Wd.len]; simp only [tyW, row_new, m1]
-          have e2 : valT (ss ++ [mkS ss n fs]) (P.length + 2) = w2 := by rw [Wd.len]; simp only [valT, row_new, m2]
-          have e3 : splT (ss ++ [mkS ss n fs]) (P.length + 2) = X ++ Y := by rw [Wd.len]; simp only [splT, row_new, m3]
+        · have e1 : tyW (ss ++ [mkS ss n fs]) (P.length + 4) = w1 := by rw [Wd.len]; simp only [tyW, row_new, m1]
+          have e2 : valT (ss ++ [mkS ss n fs]) (P.length + 4) = w2 := by rw [Wd.len]; simp only [valT, row_new, m2]
+          have e3 : splT (ss ++ [mkS ss n fs]) (P.length + 4) = X ++ Y := by rw [Wd.len]; simp only [splT, row_new, m3]
           have lxy : w.length = w1.length + w2.length + (X ++ Y).length := by rw [lw, List.length_append]; omega
           have s1 : (bsize (u ++ w1)).toNat = u.length + w1.length := by rw [size_nat (by rw [List.length_append]; omega), List.length_append]
           have s2 : (bsize (u ++ (w1 ++ w2))).toNat = u.length + (w1.length + w2.length) := by rw [size_nat (by simp only [List.length_append]; omega)]; simp only [List.length_append]
@@ -201,7 +201,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
           · rw [List.getElem?_eq_none (by simp; omega)] at hp'; cases hp'
           · omega
         rw [k0] at hp'; rw [← Wd.len, k0] at hk; simp at hp' hk; subst hp' hk
-        refine .inl ⟨rfl, by rw [m4]; exact fl0, bsize u, ?_, fun e => by rw [e] at su; simp at su; omega⟩
+        refine .inl ⟨rfl, by rw [m4]; exact fl0, bsize u, ?_, by omega⟩
         have := A
         rw [← hrow] at this ⊢
         exact At.left (b := [bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) (At.right (a := [h, x, 2, bsize (u ++ w), a, bsize u]) this)
