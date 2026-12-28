@@ -164,7 +164,7 @@ def _():
 def _(): return ([str(R.randint(1, 12)), str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110)]))] if R.random() < .93 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""]])), [], b""
 @tool("iconv")
 def _(): return ["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"], [], data()
-def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + sh([E["REF"] + "/uuencode"] + some("-m") + ["name"], i)[0] + R.choice([b"", b"more\n"])
+def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + sh(["uuencode"] + some("-m") + ["name"], i)[0] + R.choice([b"", b"more\n"])
 @tool("uudecode", lambda a, f: ["uudecode", "-o", "/dev/stdout"])
 def _(): return [], [], packed(data())
 

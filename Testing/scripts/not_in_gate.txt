@@ -113,3 +113,6 @@ Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program;
 Testing/programs/cli/build.sh | tool | command line tools: compiles them; not a gate step yet
 Testing/programs/cli/fuzz.py | tool | command line tools against the real programs, 35 seconds for 1000 runs, after build.sh; to become a step with prove.sh
 Testing/programs/cli/prove.sh | tool | command line tools: their theorems, about a minute; to become a step with fuzz.py
+Testing/programs/uefi/build.sh | tool | the command line tools without an operating system; needs mingw
+Testing/programs/uefi/test.py | tool | starts them in QEMU, types commands, compiles the tools and nano itself there, about 40 seconds; needs qemu-system-x86 and ovmf
+Testing/programs/cli/qemu.py | tool | the tools on RISC-V and ARM under QEMU, 5 seconds, after build.sh
