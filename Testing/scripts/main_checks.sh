@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # main_checks.sh [WORKDIR] : the owner's MAIN CHECKS (2026-12-03), the gate for every merge to green.
-# One PASS / FAIL / SKIP line per check; exit 1 on any FAIL. SKIP = needs another machine (slot 6 / S5), or an env var
+# One PASS / FAIL / SKIP line per check; exit 1 on any FAIL and on any SKIP that ALLOW_SKIP="step .." does not name. SKIP = needs another machine (slot 6 / S5), or an env var
 # below. Run from a clean checkout; it builds what it checks.
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
@@ -90,11 +90,14 @@ fail=0
 # GATE_STEPS="generated spec joint x86": just these steps, in the script's order (a gate split over machines); every other one is a SKIP line, and a name that is no step is a FAIL.
 # selfhost builds what fuzz_lean, fuzz_j, own, fuzz_feat, regress.. use: name it too.
 GATE_STEPS=${GATE_STEPS:-}; for s in $GATE_STEPS; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  GATE_STEPS: no step $s"; exit 1; }; done
+# ALLOW_SKIP="arm nk_lean": the steps that may SKIP on this machine; any other SKIP makes the exit non-zero (a missing dependency is no pass).
+ALLOW_SKIP=${ALLOW_SKIP:-}; for s in $ALLOW_SKIP; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  ALLOW_SKIP: no step $s"; exit 1; }; done
+: > "$W/left_out"; : > "$W/skipped"
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
-  [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; return; }
+  [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; echo "$1" >> "$W/left_out"; return; }
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
   if [ $rc = 0 ]; then echo "PASS  $1 $dt  $(tail -1 "$W/$1.log")"
-  elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
+  elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"; echo "$1" >> "$W/skipped"
   else echo "FAIL  $1 $dt  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
 }
 # bg NAME FUNC / join NAME: `step NAME FUNC` in the background, its line printed by `join NAME`. Only for leanchecker
@@ -176,7 +179,7 @@ s_close_e2e() {
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
-  Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
+  REEXPORT= Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
   ! grep -q "FAIL" "$W/prelude.out" || exit 1
   [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
   echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
@@ -479,5 +482,8 @@ step probes s_probes
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
 [ -z "$GATE_STEPS" ] || echo "PART OF THE GATE, GATE_STEPS: $GATE_STEPS"
-[ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
+sk=$(tr '\n' ' ' < "$W/skipped"); bad=; for s in $sk; do [[ " $ALLOW_SKIP " == *" $s "* ]] || bad="$bad $s"; done
+[ -z "$bad" ] || { echo "FAIL  skipped, but not in ALLOW_SKIP:$bad"; fail=1; }
+[ $fail = 0 ] && r="MAIN CHECKS: no FAIL" || r="MAIN CHECKS FAILED"
+echo "$r; skipped: ${sk:-none }; not in GATE_STEPS: $([ -s "$W/left_out" ] && tr '\n' ' ' < "$W/left_out" || echo none)"
 exit $fail

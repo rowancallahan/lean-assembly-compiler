@@ -19,6 +19,9 @@ unsigned, **M2** `^^^` becomes `|||`, **M3** `>>>` signed, **N** no ownership ch
 | numrule | a crash on `base_gaps.txt` counted as "all refused" | the number of verdicts is checked |
 | numrule | `dense.py`, `accept.py`: no minimum of accepted programs (by reading) | minimums |
 | varshift, regress | `amount_probe`, `nn_extra` passed with R (as above) | minimums |
+| regress_slow | `feat_hand` passed with R: 517 programs refused, "0 findings" (the step still failed, through its other scripts) | a minimum: a quarter accepted; the good compiler has 228 |
+| regress_slow | `check_armenc` passed with R: it takes its samples from compiled code, 1,421 instructions instead of 19,268 | every example must compile, at least 10,000 instructions |
+| all | a missing dependency: SKIP, "no FAIL", exit 0 | a SKIP that `ALLOW_SKIP` does not name fails; the last line names the skipped steps |
 | (selfhost) | `test_native.sh`: a failing `cmp .. && echo` does not stop it; the step failed all the same, it looks for the text | `;` |
 | generated | a changed byte in `GA_arm.bin` (selfhost catches it) | its SHA256SUMS and `B2.sha256` are checked |
 
@@ -45,11 +48,11 @@ It cannot fail on a changed *definition* under a statement, which happens in eve
 | rv | `sorry`, a new axiom; False added, weakened conclusion (new) | |
 | leanchecker, rv_leanchecker (part) | a "proof" of False that the kernel never saw (`#print axioms` calls it axiom-free); a theorem missing, or from another module | small package, same function `replay` |
 | root (part) | `review_axioms.sh`: one axiom fewer in the pin; `sorry_scan.sh`: unused `sorry` in NanoLib | |
-| arm (part) | the pin prints and compares its statements here, against an older build | the step itself: S5 |
+| arm (part) | the pin prints and compares its statements here, against an older build | the step itself, without a fault: S5, cold, on 0d29d356: 6 statements as pinned |
 | x86 (part) | `image_check` on an empty image; `objdump_check` compares its counts (by reading) | |
 | selfhost | R, A, M1, M2; a byte of B2 or GA_arm; a certificate edited | |
 | fuzz_lean | R, script by script (11), A: 3 scripts run | |
-| numrule | OPEN | OPEN: R, A, no Lean, an empty must-reject list: planned, stopped for another gate |
+| numrule | no Lean; an empty must-reject list; a checker that crashes on it; R, A (part: `accept.py` alone, on 2,560 texts of a run) | R, A reach only `accept.py`, the rest tests the rule built from the Lean source; M2: not its subject |
 | stages | R, A; an expected stage changed; a program gone | M1, M2, N: not its subject |
 | fuzz_qemu | R, A, M1, M2, M3 | |
 | varshift | R, A, M3, no Lean | M1, M2: tests shifts only |
@@ -57,17 +60,16 @@ It cannot fail on a changed *definition* under a statement, which happens in eve
 | own | R, A, N, no Lean | M1, M2: not its subject |
 | fuzz_feat | R, M1 (28 mismatches), M2 (97), no Lean | A: hundreds of findings printed, but not finished in 25 min (it shrinks each one) |
 | regress | R (14 of 19 scripts), A (15), M1, M2, N, no Lean; a test script in no step | M1, M2: only through byte comparisons, no script notices the wrong value; B1, not B2, is under test in neg_widths, owndiff |
-| regress_slow | OPEN | OPEN: R, M2 planned |
+| regress_slow | R (5 of 10 scripts; `feat_hand`, `check_armenc`: new), M2 (strictgaps, armfuzz, shim_stress) | R: `fuzz_arm` prints mismatches, but does not finish in 20 min (it shrinks each one); rvfuzz, rvsem test the committed translator, not the compiler |
 | mathlib | R, M1, M2, no Lean; `sorry` in a lemma | |
 | kernels | R, A, M1, M2, M3, no Lean; wrong expected output; no kernels | |
 | cleanstop | R, A, C1; an empty program | M1, M2: no `%`, `^^^` in it |
 | leanc | LeanC edited, source changed, no Lean | |
-| terms | its own self-test: 12,735 changes of meaning, all reported | R: it tests the reference front end, not the compiler. OPEN: a fault in the operator table |
+| terms | `-` means HAdd in the operator table (Nano/Base/OpTab.lean); its own self-test: 12,735 changes of meaning, all reported | R: it tests the reference front end, not the compiler |
 | proofgen | done by TRIAL-EXPORT (`gate_faults.py`) | |
 
 ## 4. Weak spots that stay
 
 * `nanogen.py` (fuzz_qemu, fuzz_j, terms): most programs ignore their input, so a wrong operator rarely shows. `arith` and `feat_fuzz` do not have this problem.
 * `owndiff`: 18 of 200 verdicts differ from its Python model, which does not know the reruns of OWN_PASS.md; only its 15 fixed cases can fail. `own/pass.py` covers the rules.
-* A SKIP is not a FAIL: a missing dependency gives "no FAIL" with a SKIP line.
 * The faults were planted once each. A caught fault shows that the step can fail, not that it finds every fault of that kind.
