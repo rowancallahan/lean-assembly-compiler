@@ -1190,6 +1190,8 @@ partial def hoist (_c : Ctx) (n : Name) (as : Array Expr) : M (Option Expr) := d
     else operandsOf n as
   for a in args do
     if a.hasLooseBVars then continue
+    -- a loop's count stays where it is: nano has no `let` of a `Nat`
+    if !(← read).nat && (← whnfR (← inferType a)).isConstOf ``Nat then continue
     if (← mustBind n as a) || (← complex a) then
       -- the replacement works on the whole term: bvars under binders are shifted by `abstract`
       let t ← inferType a

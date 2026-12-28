@@ -10,7 +10,7 @@ T = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.abspath(T + '/../.
 MODE, W = sys.argv[1], os.path.abspath(sys.argv[2]); J = int(sys.argv[3]) if len(sys.argv) > 3 else 2; F = sys.argv[4] if len(sys.argv) > 4 else ''
 P = []
 if MODE == 'gen':
-    for f in ['PtUser', 'SumUser', 'narrow/U32', 'narrow/U8', 'narrow/I64', 'narrow/RootNames', 'narrow/HashClash']: P.append(('trial ' + f, open(f'{T}/{f}.lean').read()))
+    for f in ['PtUser', 'SumUser', 'narrow/U32', 'narrow/U8', 'narrow/I64', 'narrow/RootNames', 'narrow/HashClash', 'narrow/LoopCount']: P.append(('trial ' + f, open(f'{T}/{f}.lean').read()))
     sys.argv = ['cases']; sys.path.insert(0, T); import cases; P += cases.CASES
 else:
     lib = open(f'{TOP}/Nano/Lib/Math.lean').read()
