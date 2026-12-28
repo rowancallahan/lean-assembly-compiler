@@ -2411,7 +2411,7 @@ def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
       if bget t (i + 1) == 15 then t346 n t (i + 2) y else (i + 1, y)
     else (0, z)
 
--- the enum whose name is at e: the position after it (0: reject), its text after o
+-- the enum whose name is at e: the position after it (0: reject), its text after o; d: `deriving` on constructors with fields
 def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
   let a := t0 t e;
   if (if bget t e == 14 then a else 0) == 0 then (0, o)
@@ -2419,7 +2419,8 @@ def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
     let b := if bget t a == 106 then a + 1 else a;
     let (y, r0) := t326 16777216 t b bnew;
     let (j, z) := if bget t y == 116 then t346 16777216 t (y + 1) 106 else (y, k0 + 106);
-    if (if y == 0 then 14 else if j == 0 then 14 else bget t j) == 14 then (0, o)
+    let d := if bget t y == 116 then if bsize r0 < 16777216 then t333 16777216 r0 0 5 7 else 1 else 0;
+    if (if y == 0 then 14 else if j == 0 then 14 else if d == 1 then 14 else bget t j) == 14 then (0, o)
     else
       let (y1, r) := t326 16777216 t b (t26 (t6 16777216 t e a (t26 o 107)) z);
       (j, r)

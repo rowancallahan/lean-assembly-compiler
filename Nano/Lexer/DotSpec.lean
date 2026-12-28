@@ -90,6 +90,11 @@ def derive (ts : List UInt64) : Option (UInt64 × List UInt64) :=
   | 116 :: r => classes (r.length + 1) r 106
   | _ => some (106, ts)
 
+/-- a type whose constructors have fields (`w`, from `bars`: a `(`) may have no `deriving` (`r`: the text after the constructors).  Lean wants an instance for the type of every field, and nano
+has no use for the class: it knows no `==` on such a type -/
+def drops (r w : List UInt64) : Prop := r.head? = some 116 ∧ has 6 6 (w.length + 1) w = true
+instance (r w : List UInt64) : Decidable (drops r w) := inferInstanceAs (Decidable (_ ∧ _))
+
 /-- the name `@$`, without its closing 0 -/
 def PV : List UInt64 := [14, 1, 64, 1, 36]
 /-- `let x := @$.k ;`, with `last`: `let x := @$.k$ ;` -/
@@ -145,7 +150,7 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
       else if a = [107] then (splitTok r).bind fun (n, r1) =>
         (bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)).bind fun (w', r2) =>
         (derive r2).bind fun (z, r3) =>
-        if n.head? = some 14 ∧ r3.head? ≠ some 14 then (go f r3 false false).map ([107] ++ n ++ [z] ++ w' ++ ·) else none
+        if n.head? = some 14 ∧ r3.head? ≠ some 14 ∧ ¬ drops r2 w' then (go f r3 false false).map ([107] ++ n ++ [z] ++ w' ++ ·) else none
       else if a = [55] ∨ a = [108] then (go f r true false).map ([14, 1, 46] ++ ·)
       else if (a = [3] ∨ a = [7]) ∧ r.head? = some 55 then (go f r.tail false false).map (a ++ [55] ++ ·)
       else if r.head? = some 55 ∧ (a.head? = some 5 ∨ a = [31] ∨ a = [101] ∨ a = [103] ∨ 111 ≤ a.headD 0) then none

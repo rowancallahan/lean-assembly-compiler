@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # optionnative/run.sh OUTDIR : `Option` and types whose constructors have fields (Testing/notes/OPTION_DESIGN.md) in nano's front end, against REAL Lean, against its rules, and in the binary B2.bin.  UNPROVEN test glue.
-# facts (programs with Lean's answer written down), natural (programs as a user writes them), attack (traps), grid and sums (value x place x use; EVERY=n: every n-th, 1 = all 18,910), design (the pairs written by hand);
+# facts (programs with Lean's answer written down), natural (programs as a user writes them), attack (traps), derive (`deriving` with every class and type of a field; comments, attributes, `private` … at every place), grid and sums (value x place x use; EVERY=n: every n-th, 1 = all 18,910), design (the pairs written by hand);
 # front.py: unrelated declarations in front change no verdict; binary.py runs the texts of all of them through the stage's code and through the compiler itself; plant.py: planted mistakes that these tests must find.  About 15 min; all of it (EVERY=1) about 1.5 hours.
 set -euo pipefail
 O=$(mkdir -p "$1" && cd "$1" && pwd); H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd); cd "$R"; E=${EVERY:-13}
@@ -15,6 +15,7 @@ run leanfacts python3 "$H/facts.py" "$O/leanfacts"
 run facts python3 "$H/user.py" "$CH" "$O/facts" facts
 run natural python3 "$H/user.py" "$CH" "$O/natural" natural
 run attack python3 "$H/attack.py" "$CH" "$O/attack"
+run derive python3 "$H/derive.py" "$CH" "$O/derive"   # `deriving` and other words that nano reads and drops
 run sums python3 "$H/user.py" "$CH" "$O/sums" sums "$(( (E + 1) / 2 ))"
 run grid python3 "$H/user.py" "$CH" "$O/grid" grid "$E"
 run design python3 "$H/grid.py" "$CH" "$O/design" "$((7 * E))"

@@ -199,11 +199,20 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 `def @` in front of it, so every program with `Option` and a `let x : UInt64 :=` was refused. Now `def @` comes after it, and `attack.py` has such programs.
 
 **Tests** (gate step `optionnative`, `Testing/nano/optionnative/run.sh`): everything above goes through the rules, the stage's code (`code.lean`) and the binary (`binary.py`). `EVERY=1` runs all 18,910 combinations.
-`plant.py` plants 9 mistakes in the rules and 2 in the code, and all are found. The eleventh change is rule 2 for a type of the user: the test says that no wrong answer shows its loss and names the two programs that nano accepts more, both right.
+`plant.py` plants 10 mistakes in the rules and 2 in the code, and all are found. The eleventh change is rule 2 for a type of the user: the test says that no wrong answer shows its loss and names the two programs that nano accepts more, both right.
 Refused, though valid, because of the page: `Option` at the end of a line with its argument on the next one.
 **Type records:** TYPE_REC.md. **Proof tool:** TRIAL_PROOFGEN.md; every accepted program of the tests is proved to compute what Lean's own `m` does.
 
-**Second step** (`getD`, `isSome`, `isNone`, `== none`, `if let`): not built. 4,312 bytes are left under the limit of 744,628.
+**Second step: measured, not built.** A prototype without rules and proofs, compiled by nano itself; it gave Lean's values on the 11 programs tried. B2.bin has 740,316 bytes, the limit is 744,628:
+
+| part | bytes | B2.bin | |
+|---|--:|--:|---|
+| `if let some x := e then a else b` | +3,256 | 743,572 | fits, 1,056 left |
+| `o.isSome`, `o.isNone` | +3,876 | 744,192 | fits, 436 left |
+| these two and `o.getD d` (`UInt64` only) | +5,020 | 745,336 | 708 over |
+| all of it, with `o == none`, `o != none` | +9,260 | 749,576 | 4,948 over |
+
+The design's estimate was 4 KB. The first parts to be built should not be chosen by size alone: every part also needs its rules, its proof and its grid. The prototype has no refusals of its own, so the real code will be larger.
 
 ## A RULE WAS CHANGED: `NumSpec.openP` (2026-12-28; for the owner's review)
 
@@ -250,3 +259,29 @@ Three places look at the first words of the text, each for a declaration that na
 
 `Testing/scripts/accept_cmp.py` compares two compilers over all programs of a folder. `7575fd14` against this branch, 6,354 programs of the stages test: five are refused only here, all because a local has the name `none` or `some` (decision 5):
 `let none := …`, `let some := …`, `def k (none : UInt64)`, `def k (some : UInt64)`, `fun none b c => none - b`.
+
+## A second wrong accept: `deriving` on a type with fields (2026-12-28)
+
+`structure P …` without an instance, then `inductive E where | a (p : P) | b deriving DecidableEq`: Lean refuses it, `401f5d52` compiled it; the same with `BEq` and `Repr`, and with an enum as the field's type.
+Found by `structnative/leanrec.py` on the runner. `DotSpec.go` read the classes and dropped them, and nobody looked at the types of the fields.
+
+**The rule now** (`DotSpec.drops`): a type whose constructors have fields may have no `deriving` at all. Nano knows no `==` on such a type, so a class was of no use to its programs. **Known loss:** valid programs with `deriving Repr`, or `Inhabited`, on such a type are refused. 352 bytes.
+
+**Why the tests missed it.** No grid had `deriving` on a type with fields. The one program in `attack.py` that had it also compared two values, so another rule refused it; and `typerec.py` had such a program with the hand-written expectation "accepted", without asking Lean.
+
+**Expectations written by hand.** `typerec.py` was the only test that expects nano to accept a program without asking Lean; it asks now. `enumeq/clash.py` and the must-refuse list in `stages.txt` also hold expectations by hand, but only that nano refuses, which cannot hide a wrong accept.
+
+**Every word that nano reads and drops**, tested by `derive.py` (3,659 programs, 0 wrong accepts) at every place of a program with a structure, an enum, a type with fields, a def and a loop:
+
+| what | can Lean refuse because of it? | does nano look? |
+|---|---|---|
+| `deriving` on an enum | only for an unknown class, or a name that it makes (`instBEqC`) | yes: four classes only, `NameC.j4` for the names |
+| `deriving` on a type with fields | yes, the types of the fields | yes, since this fix: refused |
+| `deriving` on a structure | yes | refused |
+| `private`, `@[inline]`, `@[noinline]`, `@[specialize]`, doc comments | only at a wrong place | yes: what follows is checked (`LexSpec.declNext`) |
+| other attributes, `protected`, `partial`, `unsafe`, `noncomputable`, `open`, `local`, `variable`, `set_option`, `mutual` | yes | refused |
+| comments | no; a module doc only at a wrong place | yes (`cmdNext`) |
+| `section`, `namespace`, `end` | yes, if they do not match | yes (`DsSpec.frame`) |
+| `:=` defaults of a field, `extends`, `: Type`, `termination_by` | yes | refused |
+| `where` after an inductive's name | no | it may be left out, as in Lean |
+| a type with nothing that uses it | yes, its own errors | the declaration is checked like every other |
