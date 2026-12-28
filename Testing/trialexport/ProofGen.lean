@@ -1916,7 +1916,13 @@ theorem eB_ite (c : Prop) [Decidable c] (x y : Bool) : ((if c then x else y) = t
   split <;> exact eB_t _
 theorem eB_dite (c : Prop) [Decidable c] (x : c → Bool) (y : ¬ c → Bool) :
     ((if h : c then x h else y h) = true) = (1 = if h : c then encBool (x h) else encBool (y h)) := by split <;> exact eB_t _
-def boolRules : List String := ["eB_ite", "eB_dite", "eB_dec", "eB_and", "eB_or", "eB_not", "eB_beq", "eB_bne", "eB_eq", "eB_ne"].map ("ProofGen." ++ ·) ++
+/-- `p = q` on `Bool` is the test on the numbers; `p = true` stays: the other rules have this form -/
+simproc_decl boolEq (@Eq Bool _ _) := fun e => do
+  let (x, y) := (e.appFn!.appArg!, e.appArg!)
+  if y.isConstOf ``Bool.true then return .continue
+  let r := mkApp3 (mkConst ``Eq [1]) (mkConst ``UInt64) (mkApp (mkConst ``encBool) x) (mkApp (mkConst ``encBool) y)
+  return .visit { expr := r, proof? := some (mkApp2 (mkConst ``eB_inj) x y) }
+def boolRules : List String := ["boolEq", "eB_ite", "eB_dite", "eB_dec", "eB_and", "eB_or", "eB_not", "eB_beq", "eB_bne", "eB_eq", "eB_ne"].map ("ProofGen." ++ ·) ++
   ["and_t", "or_t", "not_t", "dec_t", "beq64", "bne64", "beqN", "bneN"].map ("TermCheck." ++ ·)
 
 /-- `e` is a fact about tags; their terms go to `ts` -/

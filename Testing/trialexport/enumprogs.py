@@ -19,7 +19,10 @@ def items(P):
     for n, u, t in P: open(f'{D}/{n}.lean', 'w').write(u); open(f'{D}/{n}.nano', 'w').write(t); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.nano'))
     return L
 bad = 0
-A = [*cases.ACC.items(), *boolcases.ACC.items(), *eqcases.ACC.items(), *mix.ACC.items()]; F = [(f'a{i}', t) for i, (_, t) in enumerate(A)]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
+BP = 'def P (y : UInt64) : Bool := y % 4 == 0\ndef g (a b : UInt64) (p q : Bool) : UInt64 := {}\ndef m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (P (rd x 0)) (P (rd x 1)))) (g 7 (rd x 1) true false)\n'
+OWN = {f'own {i}': BP.replace('{}', e) for i, e in enumerate([      # `=` between two values of type Bool: refused once, found by the run over all programs
+    'let c := P a; if c = q then a else 7', 'let c : Bool := match b with | 1 => P (b + 1) | _ => p; if c = q then a else 7', 'if p = q then a else 7', 'if p ≠ q then a else 7', 'if p = false then a else 7'])}
+A = [*OWN.items(), *cases.ACC.items(), *boolcases.ACC.items(), *eqcases.ACC.items(), *mix.ACC.items()]; F = [(f'a{i}', t) for i, (_, t) in enumerate(A)]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
 for x, (k, _) in zip(R, A):
     if x['verdict'] != 'proved': bad += 1; print('FIXED PROGRAM', k, x['verdict'], x['detail'][:600])
 K = [(p, n, u) for p in names.PLACES for n in names.NAMES for u in names.USES]
