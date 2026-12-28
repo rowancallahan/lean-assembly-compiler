@@ -152,11 +152,138 @@ theorem occ_ok (L : t.length < 16777216) {m x : UInt64} {w : W} (hw : Mark m x w
 
 theorem copy_all (L : t.length < 16777216) (o : W) : t6 16777216 t 0 (bsize t) o = o ++ t := by
   exact t6_any 16777216 0 (bsize t) o t ⟨[], [], by simp, rfl⟩ (by rw [size_nat (by omega)]; simp) L (by omega)
-theorem world0 (t : Buf) : World t [] [] t259 := by
-  have e : t259 = [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
-    0, 0, 9, 27, 10, 10, 20, 21, 23, 23, 0, 0, 9, 37, 10, 10, 23, 25, 27, 27] := by decide
-  rw [e]
-  exact ⟨⟨[], [], by simp, rfl⟩, rfl, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
+theorem t259_eq (g : UInt64) : t259 g = [g, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
+    0, 0, 9, 27, 10, 10, 20, 21, 23, 23, 0, 0, 9, 37, 10, 10, 23, 25, 27, 27] := by
+  simp only [t259, t260, t26, bpush, bnew, List.nil_append, List.cons_append]
+  congr 1
+theorem world0 (t : Buf) (g : UInt64) : World t [] [] (t259 g) := by
+  rw [t259_eq]
+  exact ⟨⟨[], [], by simp; rfl, rfl⟩, fun h => absurd rfl h, rfl, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
+theorem scope0 (t : Buf) (u : Buf) : Scope t [] [] [] u 0 [] := ⟨[], [], .nil, .nil, fun n => ⟨by simp, by simp [codeOf]⟩, by simp [Kds]⟩
+
+/-! ### a program with `Option` -/
+theorem t390_ok {b : Buf} (hb : b.length < 100) : ∀ (n : Nat) (i : UInt64), b.length - i.toNat < n → i.toNat ≤ b.length → (t390 n t b i i = 1 ↔ ∀ k, i.toNat ≤ k → k < b.length → t.getD k 0 = b.getD k 0)
+  | 0, _, h, _ => by omega
+  | n + 1, i, h, hi => by
+    have lt : i < bsize b ↔ i.toNat < b.length := by rw [UInt64.lt_iff_toNat_lt, size_nat (by omega)]
+    simp only [t390, lt, beq_iff_eq]
+    by_cases hl : i.toNat < b.length
+    · have i1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
+      have IH := t390_ok hb n (i + 1) (by omega) (by omega)
+      rw [ite_eq_left hl, BufL.bget_eq_getD, BufL.bget_eq_getD]
+      by_cases e : t.getD i.toNat 0 = b.getD i.toNat 0
+      · rw [ite_eq_left e, IH]
+        constructor
+        · intro H k h1 h2
+          by_cases ek : k = i.toNat
+          · rw [ek, e]
+          · exact H k (by omega) h2
+        · intro H k h1 h2; exact H k (by omega) h2
+      · rw [ite_eq_right e]; exact iff_of_false (by decide) fun H => e (H _ (Nat.le_refl _) hl)
+    · rw [ite_eq_right hl]; exact iff_of_true rfl fun k h1 h2 => by omega
+theorem opt_at : t390 16777216 t t366 0 0 = 1 ↔ DotSpec.OPT.isPrefixOf t = true := by
+  have l : DotSpec.OPT.length = 50 := by decide
+  rw [show t366 = DotSpec.OPT by decide, t390_ok (by omega) _ _ (by rw [l]; decide) (by simp), List.isPrefixOf_iff_prefix]
+  constructor
+  · intro H
+    have lt : 49 < t.length := by
+      rcases Nat.lt_or_ge 49 t.length with h | h
+      · exact h
+      · have := H 49 (by simp) (by omega)
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h] at this; exact absurd this (by decide)
+    refine List.prefix_iff_eq_take.2 (List.ext_getElem (by rw [List.length_take]; omega) fun k h1 h2 => ?_)
+    have := H k (by simp) h1
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem h1] at this
+    simpa using this.symm
+  · rintro ⟨r, rfl⟩ k - h
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+theorem optTxt (r : W) : OptTxt (0 :: (DotSpec.OPT ++ r)) := by
+  refine ⟨⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩⟩
+/-- the declarations of the text `t` -/
+theorem decl_ok (ht : Txt (0 :: t)) {g : UInt64} (hg : g = t390 16777216 t t366 0 0) :
+    let u := t259 g
+    let u1 := if g == 1 then t388 (0 :: t) 0 10 u else u
+    let h := if g == 1 then bsize u1 - 13 else 0
+    let i := if g == 1 then k1 + 50 else 1
+    let o := t253 16777216 (0 :: t) h i u1 (if g == 1 then t387 (0 :: t) u1 h i bnew else bnew)
+    let s0 := if DotSpec.OPT.isPrefixOf t then [mkO [] 1] else []
+    let r := if DotSpec.OPT.isPrefixOf t then t.drop DotSpec.OPT.length else t
+    o = [] ∨ (top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 4 r) ++ ·) = some o ∧ o.length ≤ 34359738368 * (t.length + 1) + 67108864 := by
+  have L := ht.1
+  simp only [List.length_cons] at L
+  have l9 : ∀ g, (t259 g).length = 47 := fun g => by rw [t259_eq]; rfl
+  simp only [beq_iff_eq]
+  have G : g = 1 ↔ DotSpec.OPT.isPrefixOf t = true := by rw [hg]; exact opt_at
+  by_cases g1 : g = 1
+  · -- with `Option`
+    simp only [g1, ite_true, G.1 g1]
+    obtain ⟨r, rfl⟩ := List.isPrefixOf_iff_prefix.1 (G.1 g1)
+    have lO : DotSpec.OPT.length = 50 := by decide
+    rw [List.length_append, lO] at L
+    have dr : (0 :: (DotSpec.OPT ++ r) : W).drop (k1 + 50).toNat = r := rfl
+    have lz : (0 :: (DotSpec.OPT ++ r) : W).length = r.length + 51 := by simp only [List.length_cons, List.length_append, lO]; omega
+    have k5 : (k1 + 50).toNat = 51 := rfl
+    rw [List.drop_left]
+    simp only [show ([mkO [] 1] : List S) ≠ [] by simp, ite_false]
+    have b0 : bget (t259 1) 0 = 1 := by rw [t259_eq]; rfl
+    obtain ⟨T1, T2, T3⟩ := t388_ok (P := []) (ss := []) (ds := []) (u := t259 1) (h := 0) (cp := 10) (cn := 1) ht (optTxt r) (world0 _ 1) (.inl (.inl ⟨rfl, rfl⟩)) (scope0 _ _) rfl (by rw [l9]; decide) (by rw [l9]; decide) (.inl ⟨rfl, rfl⟩) (fun _ => b0)
+    generalize t388 (0 :: (DotSpec.OPT ++ r)) 0 10 (t259 1) = u1 at *
+    rw [l9] at T2
+    have s1 : (bsize u1).toNat = u1.length := size_nat (by omega)
+    have q1 : u1.length ≤ 16777216 → (bsize u1 - 13).toNat < 33554432 := fun _ => by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, s1]; simp; omega), s1]; omega
+    have T := t253_ok ht 16777216 (r.length + 1) [mkO [] 1] [] (bsize u1 - 13) (k1 + 50) u1 (t387 (0 :: (DotSpec.OPT ++ r)) u1 (bsize u1 - 13) (k1 + 50) bnew)
+      ⟨by omega, T1, fun sm => ⟨_, (T3 sm).1, (T3 sm).2, q1 sm, fun h => absurd h (by simp)⟩⟩ (fun _ => ⟨optTxt r, by rw [show codeOf [mkO [] 1] DotSpec.ON = some 4 from rfl]; simp⟩) (by omega) (by omega)
+    rw [dr] at T
+    by_cases sm : u1.length ≤ 16777216
+    · rcases T with Z | ⟨w, f1, f2, f3⟩
+      · exact .inl Z
+      right
+      obtain ⟨W1, S1⟩ := T3 sm
+      have I := t387_ok ht (by omega) W1 (c := 4) (cp := bsize u1 - 13) (.inr ⟨by omega, rfl⟩) (by omega) S1 (q1 sm) (k1 + 50) bnew
+      rw [dr] at I
+      have dl := tdef_len (W1.small ht.1) 4 r
+      rw [f2, I, f1]
+      refine ⟨by simp [bnew], ?_⟩
+      simp only [List.nil_append, bnew] at dl ⊢
+      rw [List.length_append, List.length_append, lO]; omega
+    · by_cases r0 : r = []
+      · subst r0
+        rw [t387_end ht.1 (by rw [lz, k5]; simp)] at T ⊢
+        rcases T with Z | ⟨w, f1, f2, f3⟩
+        · exact .inl Z
+        · right; rw [f2, f1, tdef_nil]; refine ⟨by simp [bnew], ?_⟩
+          have := Nat.mul_le_mul_left 34359738368 (show (0 :: (DotSpec.OPT ++ []) : W).length - (k1 + 50).toNat ≤ (DotSpec.OPT ++ []).length + 1 by rw [List.length_cons]; exact Nat.sub_le _ _)
+          have e : (bnew ++ w : Buf).length = w.length := rfl
+          rw [e]; exact Nat.le_trans f3 (Nat.le_trans this (Nat.le_add_right _ _))
+      · left
+        have := List.length_pos_iff.2 r0
+        obtain ⟨F, hF⟩ : ∃ F : Nat, 16777216 = F + 1 := ⟨16777215, rfl⟩
+        rw [hF, t253_eq]
+        have kt : k1 + 50 < bsize (0 :: (DotSpec.OPT ++ r) : Buf) := by rw [UInt64.lt_iff_toNat_lt, size_nat (by omega)]; omega
+        rw [ite_eq_right (by decide), ite_eq_left kt]
+        by_cases hz : newC (0 :: (DotSpec.OPT ++ r)) u1 (bsize u1 - 13) (k1 + 50) = 0
+        · rw [ite_eq_left (by simp [hz])]; rfl
+        · exact absurd (newC_ok (ss := []) (P := []) (ds := []) ht (by omega) T1 (fun h => absurd h sm) hz).1 sm
+  · have g2 : ¬ DotSpec.OPT.isPrefixOf t = true := mt G.2 g1
+    simp only [g1, ite_false, Bool.eq_false_iff.2 g2, Bool.false_eq_true]
+    have b0 : bget (t259 g) 0 = 0 := by
+      have : g = 0 := by
+        rw [hg] at g1 ⊢
+        have : ∀ n i, t390 n t t366 i i = 0 ∨ t390 n t t366 i i = 1 := by
+          intro n; induction n with
+          | zero => intro i; exact .inl rfl
+          | succ n ih => intro i; simp only [t390]; split
+                         · split
+                           · exact ih _
+                           · exact .inl rfl
+                         · exact .inr rfl
+        exact (this _ _).resolve_right g1
+      rw [t259_eq, this]; rfl
+    have T := t253_ok ht 16777216 (t.length + 1) [] [] 0 1 (t259 g) bnew ⟨by rw [l9]; decide, by rw [l9]; decide, fun _ => ⟨[], world0 _ g, scope0 _ _, by decide, fun _ => b0⟩⟩ (fun h => by cases h) (by simp) (by simp)
+    rw [show (0 :: t : W).drop (1 : UInt64).toNat = t from rfl] at T
+    rcases T with Z | ⟨w, f1, f2, f3⟩
+    · exact .inl Z
+    · right; rw [f2, f1]; exact ⟨rfl, by simp only [List.length_cons] at f3; simp only [List.nil_append, bnew]; omega⟩
 
 /-- copying stops when the fuel is gone -/
 theorem t6_full : ∀ (n : Nat) (a b : UInt64) (o : W), a.toNat + n ≤ b.toNat → (t6 n t a b o).length = o.length + n
@@ -181,7 +308,13 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
   rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at N
   have st : (bsize t).toNat = t.length := size_nat (by omega)
   have E : t255 t = if t254 16777216 t 0 == 1 then t else
-      let o := t253 16777216 (t6 16777216 t 0 (bsize t) (t26 bnew 0)) 0 1 t259 bnew
+      let z := t6 16777216 t 0 (bsize t) (t26 bnew 0)
+      let g := t390 16777216 t t366 0 0
+      let u := t259 g
+      let u1 := if g == 1 then t388 z 0 10 u else u
+      let h := if g == 1 then bsize u1 - 13 else 0
+      let i := if g == 1 then k1 + 50 else 1
+      let o := t253 16777216 z h i u1 (if g == 1 then t387 z u1 h i bnew else bnew)
       let r := t6 16777216 o 0 (bsize o) (t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew)
       if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew := rfl
   rw [E]
@@ -191,36 +324,30 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
   rw [ite_eq_right (by simp [h])]
   have N0 : noTy (t.length + 1) t = false := by rw [← Bool.not_eq_true]; exact fun h' => h (N.2 h')
   rw [copy_all L (t26 bnew 0)]
-  generalize ho : t253 16777216 (t26 bnew 0 ++ t) 0 1 t259 bnew = o
-  simp only
   by_cases big : bsize t < 16777215
   rotate_left
-  · rw [ite_eq_right (by simp [big])]; exact .inl rfl
-  simp only [big, ite_true]
+  · simp only [big, ite_false]; exact .inl rfl
   have small : t.length + 1 < 16777216 := by rw [UInt64.lt_iff_toNat_lt, st] at big; simp at big; omega
-  have ht : Txt (t26 bnew 0 ++ t) := ⟨by simp [bpush, bnew]; omega, fun w hw => by
-    simp only [bpush, bnew, List.nil_append, List.singleton_append, List.mem_cons] at hw
-    rcases hw with rfl | hw
+  have ez : (t26 bnew 0 ++ t : Buf) = 0 :: t := by simp [bpush, bnew]
+  rw [ez]
+  have ht : Txt (0 :: t) := ⟨by simp; omega, fun w hw => by
+    rcases List.mem_cons.1 hw with rfl | hw
     · decide
     · exact hb w hw, rfl⟩
-  have lt : (t26 bnew 0 ++ t).length = t.length + 1 := by simp [bpush, bnew]
-  have l9 : t259.length = 47 := by decide
-  have T := t253_ok ht 16777216 (t.length + 1) [] [] [] 0 1 t259 bnew (fun _ => ⟨world0 _, ⟨[], [], .nil, .nil, fun n => ⟨by simp, by simp [codeOf]⟩⟩, by decide⟩) (by omega) (by omega) (by rw [lt]; simp) (by rw [lt]; simp)
-  rw [ho] at T
-  rw [show (t26 bnew 0 ++ t).drop (1 : UInt64).toNat = t from rfl] at T
+  have T := decl_ok ht rfl
+  dsimp only at T ⊢
+  generalize ho : t253 16777216 (0 :: t) _ _ _ _ = o at T ⊢
+  simp only [big, ite_true]
   have M1 : Mark 4 64 UID := .inl ⟨rfl, rfl, rfl⟩
   have M2 : Mark 6 98 BID := .inr (.inl ⟨rfl, rfl, rfl⟩)
   have M3 : Mark 6 108 LID := .inr (.inr ⟨rfl, rfl, rfl⟩)
-  rcases T with rfl | ⟨w, w1, w2, w3⟩
+  rcases T with rfl | ⟨w1, w3⟩
   · left
     have no : ∀ {m x : UInt64} {w : W}, Mark m x w → ¬ t256 16777216 ([] : Buf) 0 m x = 1 := fun hw h => by
       have := (occ_ok (t := []) (by simp) hw).1 h; simp [occurs, splitTok] at this
     have a1 : ¬ (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 ([] : Buf) 0 4 64) = 1 := by split <;> simp [no M1]
     rw [t277_ok (a := false) (b := false) (c := false) (by simpa using a1) (by simp [no M2]) (by simp [no M3])]
     split <;> rfl
-  simp only [bnew, List.nil_append] at w2
-  subst w2
-  rw [lt] at w3
   -- a long output is refused
   have long : ∀ r : Buf, 16777216 ≤ r.length → r.length < 2 ^ 62 → ¬ bsize r < 16777216 := fun r h1 h2 h => by
     rw [UInt64.lt_iff_toNat_lt, size_nat (by omega)] at h; simp at h; omega
