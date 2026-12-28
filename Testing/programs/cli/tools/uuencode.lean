@@ -1,5 +1,5 @@
 -- uuencode [-m] NAME < FILE: a file as text; -m: base64. The mode in the first line is always 644.
--- lib: Text Args Opts
+-- lib: Text Args Opts Say
 -- stdin: yes
 -- args: count
 -- status: first
@@ -26,10 +26,6 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → 
       let j : UInt64 := if e - i < 45 then e else i + 45
       go n x b j e (put (groups 15 x b i j (if b == 1 then o else put o (j - i + 32))) 10)
     else o
--- append the up to 8 characters packed in s
-def say : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
-  | 0, x, s, o => o
-  | n + 1, x, s, o => if s == 0 then o else say n x (s >>> 8) (put o (s &&& 255))
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
   let p : UInt64 := (optOf x 0x6d 0 0).ops

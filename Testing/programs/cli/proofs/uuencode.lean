@@ -1,34 +1,12 @@
--- uses: Text Opts Chars
-/-- 6 bits as a character: base64, or 32 more (96 for 0) -/
-def sixChar (m : Bool) (n : Nat) : UInt8 :=
-  if m then (text "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/").getD n 0 else if n = 0 then 96 else (n + 32).toUInt8
-/-- three bytes are 24 bits, and those are four characters; what is missing at the end is 0, and in base64 `=` (61) -/
-def four (m : Bool) (a b c : UInt8) : List UInt8 :=
-  let n := a.toNat * 65536 + b.toNat * 256 + c.toNat
-  [sixChar m (n / 262144), sixChar m (n / 4096 % 64), sixChar m (n / 64 % 64), sixChar m (n % 64)]
-def fours (m : Bool) : List UInt8 → List UInt8
-  | [] => []
-  | [a] => if m then (four m a 0 0).take 2 ++ [61, 61] else four m a 0 0
-  | [a, b] => if m then (four m a b 0).take 3 ++ [61] else four m a b 0
-  | a :: b :: c :: l => four m a b c ++ fours m l
-/-- 45 bytes to a line; without -m the line starts with their number -/
-def coded (m : Bool) : Nat → List UInt8 → List UInt8
-  | 0, _ => []
-  | n + 1, l => if l = [] then [] else (if m then [] else [((l.take 45).length + 32).toUInt8]) ++ fours m (l.take 45) ++ [10] ++ coded m n (l.drop 45)
-/-- 109 is `m`. (The 0 .. in `coded`: at most so many lines) -/
+-- uses: Text Opts Say Uu
+/-- 109 is `m` -/
 def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 :=
   match options [109] [] [] args with
-  | some (l, [name]) => (0, if has 109 l then text "begin-base64 644 " ++ name ++ [10] ++ coded true inp.length inp ++ text "====\n" else text "begin 644 " ++ name ++ [10] ++ coded false inp.length inp ++ text "`\nend\n")
+  | some (l, [name]) => (0, uu (has 109 l) name inp)
   | _ => (1, [])
 theorem six_eq (m : Bool) (c : UInt64) (h : c.toNat < 64) : (sixBits (if m then 1 else 0) c).toUInt8 = sixChar m c.toNat := by
   have key : ∀ (m : Bool) (k : Fin 64), (sixBits (if m then 1 else 0) (UInt64.ofNat k.val)).toUInt8 = sixChar m k.val := by decide
   have := key m ⟨c.toNat, h⟩; simpa using this
-theorem say_eq (x : List UInt8) (n : Nat) : ∀ (s : UInt64) (o : List UInt8), say n x s o = o ++ unpack n s := by
-  induction n with
-  | zero => intro s o; simp [say, unpack]
-  | succ n ih => intro s o; rw [say, unpack]; split
-                 · simp
-                 · rw [ih]; simp [put]
 /-- one group; `p` and `q`: is there a second, a third byte -/
 theorem group_eq (m : Bool) (a b c : UInt8) (p q : Bool) (hb : p = false → b = 0) (hc : q = false → c = 0) (o : List UInt8) :
     put (put (put (put o (sixBits (if m then 1 else 0) (a.toUInt64 / 4))) (sixBits (if m then 1 else 0) (a.toUInt64 % 4 * 16 + b.toUInt64 / 16)))
@@ -141,9 +119,9 @@ theorem uuencode_correct : Correct m spec 0 := by
     have t3 : unpack 8 0x0a646e650a60 = text "`\nend\n" := by decide
     have t4 : unpack 8 0x0a3d3d3d3d = text "====\n" := by decide
     cases hv : valueOf 109 l with
-    | none => rw [if_pos (by simp [f1.2 hv])]; simp only [say_eq, copy_all g1, e0, t3, put_eq, List.append_assoc, List.nil_append, has, hv, Option.isSome_none, Bool.false_eq_true, if_false]
+    | none => rw [if_pos (by simp [f1.2 hv])]; simp only [uu, say_eq, copy_all g1, e0, t3, put_eq, List.append_assoc, List.nil_append, has, hv, Option.isSome_none, Bool.false_eq_true, if_false]
               rw [← t1]; simp
     | some a =>
       have : ¬ (optOf x 0x6d 0 109).val = 0 := fun q => by simp [f1.1 q] at hv
-      rw [if_neg (by simpa using this)]; simp only [say_eq, copy_all g1, e1, t4, put_eq, List.append_assoc, List.nil_append, has, hv, Option.isSome_some, if_true]
+      rw [if_neg (by simpa using this)]; simp only [uu, say_eq, copy_all g1, e1, t4, put_eq, List.append_assoc, List.nil_append, has, hv, Option.isSome_some, if_true]
       rw [← t2]; simp
