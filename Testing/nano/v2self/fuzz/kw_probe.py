@@ -22,7 +22,7 @@ POS = [  # (position, the text with the name W, the driver's call)
     ("param", "def g ( W b c : UInt64 ) : UInt64 := W + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     ("def", "def W ( a b c : UInt64 ) : UInt64 := a + b\n", "W ( rd x 0 ) ( rd x 1 ) 2"),
 ]
-REJ = WORDS + ["fun", "λ", "match", "with", "_", "'x", "'a'", "'"]
+REJ = WORDS + ["fun", "structure", "where", "λ", "match", "with", "_", "'x", "'a'", "'"]
 EXTRA_REJ = [  # the desugaring's words in a match (pattern names, a hole as a value)
     ("pattern `match`", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | match => b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     ("pattern `with`", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | with => b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
