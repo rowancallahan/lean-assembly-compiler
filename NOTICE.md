@@ -15,11 +15,23 @@ OR CONDITIONS OF ANY KIND. Third-party code included or compiled verbatim keeps 
 
 ## Trusted base
 
-Only the Sail RISC-V and ARM models (and the Lean kernel) are trusted; CompCert's proofs and models are not
-part of the trusted base.
+The processor models (Sail RISC-V, DeepMind's and Sail's ARM, Kraken's x86-64) and the Lean kernel are trusted;
+CompCert's proofs and models are not part of the trusted base.
 
-## Third-party code used or compiled verbatim
+## Third-party work and its licence
 
-Library and book code compiled verbatim carries its provenance (file:line@rev) in the file it is copied into;
-see each source's own licence: fp-lean (Functional Programming in Lean), lean-zip, lean-svg, con-leche, Lean core,
-the Sail-generated RISC-V and ARM models, DeepMind's AArch64 model (Apache-2.0).
+Full texts of the BSD and MIT licences: Testing/notes/licenses/. How we handle licences: Testing/notes/LICENSES.md.
+
+| Work | Holder | Licence | How it is used here |
+|---|---|---|---|
+| RISC-V model, riscv/sail-riscv | its authors, 2017-2025 | BSD-2-Clause | generated Lean copy on branches `*deps-rv-regen*` and in `build-cache` |
+| ARM model, rems-project/sail-arm `arm-v9.4-a` | Arm Limited and others, 2023 | BSD-3-Clause-Clear | generated Lean copy on branch `keep_round1_deps-armv9-partitioned` |
+| Sail, rems-project/sail | its authors, 2013-2025 | BSD-2-Clause | generates the two models; simulator in `build-cache` |
+| lean-sail, rems-project/lean-sail | not stated | no licence file in the repository (one source file says Apache-2.0) | downloaded by lake, not copied into the sources |
+| AArch64 model, google-deepmind/code-verification | Google LLC, 2026 | Apache-2.0 | cloned next to the repository, not copied |
+| Kraken x86-64 model, AeneasVerif/kraken | AeneasVerif, 2026 | MIT | cloned next to the repository, not copied |
+| Lean 4 core, con-leche | their authors | Apache-2.0 | some code compiled verbatim, marked in the file |
+| lean-zip | Kim Morrison, 2026 | Apache-2.0 | some code compiled verbatim, marked in the file |
+| Functional Programming in Lean | Microsoft Corporation, 2023; Lean FRO, LLC, 2023-2025 | CC BY 4.0 | examples compiled, marked in the file |
+| lean-svg | rowancallahan/lean-svg | its LICENSE and NOTICE | some code compiled verbatim, marked in the file |
+| JetBrains Mono 2.304, JetBrains/JetBrainsMono | The JetBrains Mono Project Authors, 2020 | SIL OFL 1.1 | letters drawn from it, `Testing/programs/drivers/fonts/*.pgm`, licence next to them |
