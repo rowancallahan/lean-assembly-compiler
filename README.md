@@ -39,7 +39,8 @@ the seL4 project, and nothing that is proved about seL4 is proved about this por
 | `Proofs/Enqueue.lean`, `SendIpc.lean` | statements after `tcbSchedEnqueue_corres` (`TcbAcc_R.thy`), `sendIPC_corres` (`Ipc_R.thy`); own proofs |
 | `Proofs/EndpointInv.lean` | after `sym_refs`, `valid_ep` in `l4v/proof/invariant-abstract/`; own statement and proof |
 | `Proofs/Monad.lean`, `Proofs/Wp.lean` | not ported |
-| `Bytes/Lookup.lean` | `SEL4/Kernel/CSpace.lhs` (`resolveAddressBits`), on bytes |
+| `Bytes/Lookup.lean`, `Bytes/LookupRecords.lean` | `SEL4/Kernel/CSpace.lhs` (`resolveAddressBits`), on bytes |
+| `Proofs/LookupBytes.lean` | the same function; own statement and proof |
 | `SEL4/Entry.lean`, `Sim/`, `SimMain.lean`, `Bytes/Prelude.lean`, `qemu/`, `nano/` | not ported: two fixed systems, the entry point, the simulator, the QEMU part, the use of nano |
 
 Names and structure are Haskell's. What differs is said at the place: `PPtr .TCB` for `PPtr TCB`; `kassert` for `assert`;
@@ -68,9 +69,12 @@ Details, sizes and an estimate for the whole: `PROOFS.md`. All with the axioms p
 2. `SEL4.sendIPC_inv`, `receiveIPC_inv`: they keep "a thread waits on an endpoint iff it is in that endpoint's queue".
 3. `Refine.tcbSchedEnqueue_corres`, `send_ipc_corres`: the linked ready queue refines a list; `sendIPC` refines `send_ipc` (except calls
    that meet a waiting receiver, and senders with a fault: there the abstract function here is undefined and the theorem says nothing).
+4. `BytesLookup.lookup_bytes_eq`: the lookup on bytes that nano compiles gives the port's answer, for inputs that describe a kernel state.
 
 **Not proved:** everything else, in particular the whole system call, the scheduler's choice, reply and revocation, that these states are
-reached from start-up (only tested, `simtest check`), Lean's compiler, `qemu/`, and nano's lookup on bytes (only tested).
+reached from start-up (only tested, `simtest check`), Lean's compiler, `qemu/`, and `Bytes/LookupRecords.lean` (only tested).
+
+What nano would need to compile the port itself: `FEATURES.md`.
 
 ## What is there
 

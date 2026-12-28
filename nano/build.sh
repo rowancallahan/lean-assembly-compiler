@@ -4,7 +4,7 @@
 # nano itself is cloned outside the port, into $NANO.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NANO=${NANO:-$HOME/.cache/nano-713e562}
+NANO=${NANO:-$HOME/.cache/nano-d804fa4}
 mkdir -p build "$(dirname "$NANO")"
 nano/clone.sh "$NANO"
 V=$NANO/Testing/nano/v2self

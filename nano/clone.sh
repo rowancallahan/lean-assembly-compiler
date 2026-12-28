@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# clone.sh DIR: nano, the compiler, at a pinned commit, into DIR outside this port. It is a tool here; its licence is Apache-2.0.
+# clone.sh DIR [COMMIT]: nano, the compiler, at a pinned commit, into DIR outside this port. It is a tool here; its licence is Apache-2.0.
 set -euo pipefail
-PIN=713e562aa1eaad3e53c0c78d4271e830b0912350
+PIN=${2:-d804fa4dd729440b5ea1029c18dc2eecfb322457}
 D=$1
 if [ ! -d "$D/.git" ]; then
   git init -q "$D"

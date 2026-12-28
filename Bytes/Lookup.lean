@@ -40,7 +40,7 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
         else
           let p : UInt64 := wd x (c + 8) + 32 * (rsh (wd x 0) (b - k) &&& msk r);
           if b == k then res x 0 p 0 0 o
-          else if len x < p + 32 then res x 10 p 0 0 o
+          else if len x - 32 < p then res x 10 p 0 0 o
           else if wd x p == 5 then go n x p (b - k) o
           else res x 0 p (b - k) 0 o
       else res x 4 b (wd x (c + 24)) g o

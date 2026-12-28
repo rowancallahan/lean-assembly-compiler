@@ -13,6 +13,9 @@ included; it is not a measure for people.
 | `sendIPC` = `send_ipc` | 115 | 39 | 244 | 1.5 | `sendIPC_corres` and 12 lemmas it needs | 462 |
 | sum, with shared parts (`Abstract/Structures` 76, `Proofs/Monad` 25) | 225 | 413 | 1,081 | 11 | | 1,037 |
 
+Not in the table, for it has no l4v counterpart: `Proofs/LookupBytes.lean`, the port's lookup = the byte program that nano compiles: 146 lines
+in all, about a minute.
+
 The table flatters Lean: **each statement here is weaker than its l4v counterpart.** The invariant is one of dozens. `send_ipc_corres`
 leaves out fault messages, capability transfer, the reply capability and the abstract derivation tree. The state relation leaves out bitmaps,
 capabilities and notifications. On the other hand these numbers contain the small library (`wp`, frames, heap), which l4v has elsewhere.

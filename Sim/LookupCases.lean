@@ -60,8 +60,9 @@ def portAnswer (ws : List Word) : List Word :=
   | capptr :: bits :: rest =>
     let caps := (chunks4 rest).map toCap
     let run : Kernel (Except LookupFailure (PPtr .CTE × Nat)) := do
-      (List.range numSlots).forM fun i =>
-        placeNewObject (slotAddress (48 + 32 * i.toUInt64)) (.KOCTE ⟨caps.tail[i]!, nullMDBNode⟩)
+      -- the root is a slot too, at position 16: then `cnodes_in` of Proofs/LookupBytes.lean holds for this state
+      (List.range (numSlots + 1)).forM fun i =>
+        placeNewObject (slotAddress (16 + 32 * i.toUInt64)) (.KOCTE ⟨caps[i]!, nullMDBNode⟩)
       (resolveAddressBits caps.head! ⟨capptr⟩ bits.toNat).run
     match run.run emptyState with
     | .ok (.ok (slot, left), _) => [0, slot.fromPPtr - slotAddress 0, left.toUInt64, 0]
