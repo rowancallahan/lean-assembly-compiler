@@ -5,21 +5,21 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex427 : lexAll (x427.length + 1) x427 = some w427 := by decide +kernel
-theorem tok427 : tokens w427 = some S427 := by decide +kernel
-theorem nl427 : x427.getLast? = some 10 := by decide +kernel
-theorem chk427 : chkDef (pDef F D427 T427) di427 d427 T428 = true := by decide +kernel
-theorem lex428 : lexAll (x428.length + 1) x428 = some w428 := by decide +kernel
-theorem tok428 : tokens w428 = some S428 := by decide +kernel
-theorem nl428 : x428.getLast? = some 10 := by decide +kernel
-theorem chk428 : chkDef (pDef F D428 T428) di428 d428 T429 = true := by decide +kernel
-theorem lex429 : lexAll (x429.length + 1) x429 = some w429 := by decide +kernel
-theorem tok429 : tokens w429 = some S429 := by decide +kernel
-theorem nl429 : x429.getLast? = some 10 := by decide +kernel
-theorem chk429 : chkDef (pDef F D429 T429) di429 d429 T430 = true := by decide +kernel
-theorem lex430 : lexAll (x430.length + 1) x430 = some w430 := by decide +kernel
-theorem tok430 : tokens w430 = some S430 := by decide +kernel
-theorem nl430 : x430.getLast? = some 10 := by decide +kernel
-theorem chk430 : chkDef (pDef F D430 T430) di430 d430 T431 = true := by decide +kernel
+theorem lex434 : lexAll (x434.length + 1) x434 = some w434 := by decide +kernel
+theorem tok434 : tokens w434 = some S434 := by decide +kernel
+theorem nl434 : x434.getLast? = some 10 := by decide +kernel
+theorem chk434 : chkDef (pDef F D434 T434) di434 d434 T435 = true := by decide +kernel
+theorem lex435 : lexAll (x435.length + 1) x435 = some w435 := by decide +kernel
+theorem tok435 : tokens w435 = some S435 := by decide +kernel
+theorem nl435 : x435.getLast? = some 10 := by decide +kernel
+theorem chk435 : chkDef (pDef F D435 T435) di435 d435 T436 = true := by decide +kernel
+theorem lex436 : lexAll (x436.length + 1) x436 = some w436 := by decide +kernel
+theorem tok436 : tokens w436 = some S436 := by decide +kernel
+theorem nl436 : x436.getLast? = some 10 := by decide +kernel
+theorem chk436 : chkDef (pDef F D436 T436) di436 d436 T437 = true := by decide +kernel
+theorem lex437 : lexAll (x437.length + 1) x437 = some w437 := by decide +kernel
+theorem tok437 : tokens w437 = some S437 := by decide +kernel
+theorem nl437 : x437.getLast? = some 10 := by decide +kernel
+theorem chk437 : chkDef (pDef F D437 T437) di437 d437 T438 = true := by decide +kernel
 
 end SrcGen

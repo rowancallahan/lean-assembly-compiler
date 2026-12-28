@@ -65,8 +65,16 @@ theorem ok_193 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_194 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 194) :
     Spec194 inp (defMean inp κC ms PC.d194) := by
   intro a0
-  refine defMean_den (C.t128 a0) PC.b194 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.t330 a0) PC.b194 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b194
+  den_unfold
+  den
+
+theorem ok_195 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 195) :
+    Spec195 inp (defMean inp κC ms PC.d195) := by
+  intro a0 a1
+  refine defMean_den (C.t331 a0 a1) PC.b195 ([.w a0, .b a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b195
   den_unfold
   den
 
