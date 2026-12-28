@@ -111,5 +111,5 @@ Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs th
 Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)
 Testing/programs/cli/build.sh | tool | command line tools: compiles them; not a gate step yet
-Testing/programs/cli/fuzz.py | tool | command line tools against GNU, 15 seconds, after build.sh; to become a step with prove.sh
-Testing/programs/cli/prove.sh | tool | command line tools: their theorems, 3 seconds; to become a step with fuzz.py
+Testing/programs/cli/fuzz.py | tool | command line tools against the real programs, 35 seconds for 1000 runs, after build.sh; to become a step with prove.sh
+Testing/programs/cli/prove.sh | tool | command line tools: their theorems, about a minute; to become a step with fuzz.py

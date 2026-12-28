@@ -61,7 +61,7 @@ theorem col_eq (x : List UInt8) (want f w k : UInt64) (o : List UInt8) (hw : w.t
     col x want f w k o = if want = 0 then o else o ++ (if f = 1 then [] else [32]) ++ padded w.toNat k.toNat := by
   unfold col; by_cases h : want = 0
   · simp [h]
-  · by_cases hf : f = 1 <;> simp [h, hf, decPad_eq _ _ _ _ hw, put]
+  · by_cases hf : f = 1 <;> simp [h, hf, decPad_eq x k w _ (show w.toNat ≤ 4096 by omega), put]
 theorem wc_correct : Correct m spec 0 := by
   intro args fs inp hf h
   have op := fun q => opt_eq (f := 0x6d63776c) (w := 0) (F := [108, 119, 99, 109]) (W := []) h (packed _ _ (by decide)) (packed _ _ (by decide)) q

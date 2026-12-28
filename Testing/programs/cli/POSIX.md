@@ -1,58 +1,59 @@
 # The utilities of POSIX.1-2024 and nano
 
-**155 utilities:** 2 done, 33 can be done now, 22 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
+**155 utilities:** 35 done, 1 can be done now, 21 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
 
 Where the list comes from: the names of POSIX.1-2017 from Ubuntu's package `manpages-posix` 2017a; the site of the 2024 edition could not be reached (2026-12-28).
 The differences to 2024 are **from memory**: removed `fort77` and the eleven batch tools `qalter` .. `qsub`; `c99` became `c17`; added `gettext`, `msgfmt`, `ngettext`, `xgettext`, `readlink`, `realpath`, `timeout`.
 Not counted: the 15 special commands inside the shell (`break`, `:`, `.`, `eval`, `exec`, `exit`, `export`, ..). The BB column: BusyBox 1.36.1 as Ubuntu builds it has it (names only, no code was read).
-Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and how much is proved is in README.md.
+Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and what is proved is in README.md.
 
-## Done (2)
-
-| utility | BB | note |
-|---|---|---|
-| `cat` | yes | stdin or `-` |
-| `echo` | yes |  |
-
-## Can be done now: bytes in, bytes out, an exit status (33)
+## Done (35)
 
 | utility | BB | note |
 |---|---|---|
 | `asa` |  | stdin: carriage control characters to newlines and form feeds |
-| `basename` | yes |  |
-| `cal` | yes | one month or year; no "today" (needs the time) |
+| `basename` | yes | name and suffix |
+| `cal` | yes | one month of one year; no "today" (needs the time) |
+| `cat` | yes | stdin or files |
 | `cksum` |  | CRC of the input and its length |
-| `cmp` | yes | two files, exit status, first difference |
+| `cmp` | yes | two files, -s |
 | `comm` |  | two sorted files, -1 -2 -3 |
 | `cut` | yes | -b -c -f -d -s |
-| `dirname` | yes |  |
+| `dirname` | yes | one name |
+| `echo` | yes | no options |
 | `expand` | yes | -t |
-| `expr` | yes | integers, comparison, `:` with a pattern is the large part |
-| `false` | yes |  |
+| `expr` | yes | one operator: numbers and comparison; no `:` and no nesting |
+| `false` | yes | always status 1 |
 | `fold` | yes | -w, -s, -b |
-| `grep` | yes | -F -v -c -i -x; real patterns are a separate, larger piece |
-| `head` | yes | -n |
-| `join` |  | two sorted files |
-| `nl` | yes |  |
-| `od` | yes | -A -t, one format at a time |
+| `grep` | yes | plain words (-F), -v -c -i -x -n -q; patterns are a larger piece |
+| `head` | yes | -n, -c |
+| `iconv` |  | LATIN1 to UTF-8 only |
+| `join` |  | on the first field, -t, -a 1, -v |
+| `nl` | yes | one section; no patterns |
+| `od` | yes | -A -t -b -c -v, one format at a time |
 | `paste` | yes | -d -s, two files |
 | `pathchk` |  | -p: checks the characters and lengths only |
-| `printf` | yes | %s %d %c %b, escapes |
-| `sort` | yes | whole lines, -r -u, -n |
+| `printf` | yes | %s %d %i %c %%, escapes; no widths |
+| `sort` | yes | whole lines, -r -u |
 | `strings` | yes | -n |
-| `tail` | yes | -n, -c; no -f |
+| `tail` | yes | -n, -c, also from the start (`+`); no -f |
 | `tee` | yes | stdout only: it can't write the files |
-| `test` | yes | strings and numbers; the file tests need files |
+| `test` | yes | strings and numbers, up to 4 arguments; the file tests need files |
 | `tr` | yes | sets, ranges, classes, -d -s -c |
-| `true` | yes |  |
-| `tsort` |  |  |
+| `true` | yes | always status 0 |
 | `unexpand` | yes | -a -t |
 | `uniq` | yes | -c -d -u |
-| `uudecode` | yes | to stdout |
+| `uudecode` | yes | to stdout; theorem partial |
 | `uuencode` | yes | stdin, name and mode as arguments |
 | `wc` | yes | -l -w -c -m |
 
-## A useful part can be done, not started (22)
+## Can be done now, not started (1)
+
+| utility | BB | note |
+|---|---|---|
+| `tsort` |  | not done: several orders are right, so equal bytes is not the right statement |
+
+## A useful part can be done, not started (21)
 
 | utility | BB | note |
 |---|---|---|
@@ -65,7 +66,6 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `gencat` |  | reads text, writes a binary catalogue file |
 | `getopts` |  | the parsing is bytes in, bytes out; as a tool it sets shell variables |
 | `gettext` |  | needs the catalogue file passed in |
-| `iconv` |  | a few fixed character sets |
 | `more` | yes | not a terminal: the same as cat |
 | `msgfmt` |  | text in, binary out |
 | `ngettext` |  | as gettext |
