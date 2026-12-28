@@ -13,11 +13,11 @@ INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
 BOOL="Bool | false true | UInt64 | undefined\n"   # the first row if the text says `Bool`, `true` or `false`, or has a comparison as a value
 def records(s):
     """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage"""
-    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64","Bool":"UInt64"}
+    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64","Bool":"UInt64","Buf":"Buf","List UInt8":"List UInt8"}
     if re.search(r"(?<![\w.])(Bool|true|false)\b",s): o=BOOL
-    for n,b,e,cs,d in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*\w[\w']*)+)|\binductive\s+(\S+)(?:\s+where)?((?:\s*\|\s*[^\s|]+)+)(\s*deriving\s+\w+(?:\s*,\s*\w+)*)?",s):
+    for n,b,e,cs,d in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*(?:List\s+UInt8|\w[\w']*))+)|\binductive\s+(\S+)(?:\s+where)?((?:\s*\|\s*[^\s|]+)+)(\s*deriving\s+\w+(?:\s*,\s*\w+)*)?",s):
         if e: sh[e]="UInt64"; o+=f"{e} | {' '.join(cs.replace('|',' ').split())}{' deriving DecidableEq' if 'DecidableEq' in d else ' deriving BEq' if 'BEq' in d else ''} | UInt64 | undefined\n"; continue
-        f=re.findall(r"(\S+?)\s*:\s*(\w[\w']*)",b); t=sh[f[-1][1]]
+        f=[(a," ".join(x.split())) for a,x in re.findall(r"(\S+?)\s*:\s*(List\s+UInt8|\w[\w']*)",b)]; t=sh[f[-1][1]]
         for _,x in f[-2::-1]: t=f"({sh[x]} × {t})"
         sh[n]=t; o+=f"{n} | {' '.join(a+':'+x for a,x in f)} | {t} | undefined\n"
     return o

@@ -1,4 +1,4 @@
-# STRUCT_BUF: structures with `Buf` and `List UInt8` fields (design and rules; nothing in the compiler yet)
+# STRUCT_BUF: structures with `Buf` and `List UInt8` fields (design, rules, code, proofs; generated files not updated yet)
 
 Branch `keep_round1_structbuf`, from `keep_round1_struct2` @ 899df99c, 2026-12-28. **M** = measured, **E** = my estimate.
 Measured with a prototype of the *rules* only (a changed copy of `TypSpec.lean`, about 25 lines); its lowered text went through today's compiler. The programs are in
@@ -65,7 +65,7 @@ Two ways to get one, and what stands against each:
 | two copies of one structure | `let p := o;` and both used | none, on purpose |
 | `[]` for a `Buf` | `⟨[], a⟩` | `bnew` |
 | the program's input in a field | `⟨i, 0⟩` | pass the input as a parameter |
-| a structure with a `List UInt8` as its only field | `structure W where o : List UInt8` | add a field (nano takes the parameter for the input) |
+| a structure with a `List UInt8` as its only field | `structure W where o : List UInt8` | add a field. Refused by a rule since 2026-12-28: without it `def m (i : List UInt8) : W` was accepted (M) |
 
 The first row is not special to structures: `def rdo (o : Buf × UInt64) … := let (b, n) := o; …` has the same limit today (M). A structure makes it visible, because every parameter is split by a `let`,
 and a `let` takes a buffer over.
@@ -103,22 +103,15 @@ structures with buffers that uses variables twice on purpose; the control above 
 * one accepted program gives a value other than Lean's and the cause is not a simple mistake in the lowering;
 * step 1 needs more than 8 KB.
 
-## The rules (2026-12-28), from `ctrstruct` @ 2e6e23df and the type records
+## State (2026-12-28), on `keep_round1_enumall` @ 3fadf1b3a and the type records
 
-**The rules are written, the code and the proofs are not: this branch does not build** (`TypSpec.lean`, `LaySpec.lean` changed; `Typ.lean`, `Lay.lean` and the proofs not).
-
-* **`TypSpec` (+32 lines):** `Buf` and `List UInt8` are the first two rows of the structure table, rows without fields (`base`), so no type code moves. The stage treats the three plain types as one
-  (`norm`); `opn` picks the identity def by the field's type. Enums on `keep_round1_enumeq` are rows without fields too, so the proofs need the same change once, not twice.
-* **`LaySpec` (+1 line):** `UInt8` is never a field's name, so in `o : List UInt8` it is an argument.
-* **Tests of the rules alone** (`RULES=1`: the lowered text goes through the compiler as it is; `ROOTMOD=Lowr build.sh`):
+* **Done:** rules (`TypSpec` +33 changed lines, `LaySpec` +1), code (`Typ.lean`: `t276` to `t278`; one test in `Lay.lean`), proofs (`t255_ok`, `tyDs_tokWF`, `l10_eq`, `typeRecs_ok`: three standard axioms), type records.
+* **Not done:** generated files, full build and gate steps. They wait for the merge of enums with NUMFIX's 56ce2e1f.
+* **Size (M):** 734,232 bytes, +3,048. The compiler compiles itself to the same bytes (scratch build, not recorded).
+* **Encoding:** codes 2 and 3 are built in. A first version had them as two rows without a name in the structure table; the proofs tie every row to a name in scope, so it would have cost more.
 
 | test | programs | Lean accepts | accepted | wrong |
 |---|--:|--:|--:|--:|
-| `buffuzz.py` (new): random structures with buffers, old copies used again on purpose | 1,200 | 1,200 | 827 | 0 |
-| the same without the ownership check (control) | 200 | 200 | 197 | **13** |
-| `typeplace.py 7`, now with `Buf`, `List` fields and a structure with one field | 2,414 | 469 | 308 | 0 |
-| `grid.py 121`, `names.py 7`, `cmp.py 23`, `fldty.py 61` | 3,362 | 2,139 | 1,338 | 0 |
-
-`grid.py 121` accepts the same number of programs as before the change (498), so programs without buffer fields lose nothing there.
-
-**Next, on the combined final tree:** code (`Typ.lean`, one line in `Lay.lean`), proofs, `FieldTy` in `TypeRec` gets `buf` and `list`.
+| rules alone, `buffuzz.py`: old copies used again on purpose | 1,200 | 1,200 | 827 | 0 |
+| rules alone, with `match` arms of which one writes, and an old copy as a second loop state | 300 | 300 | 156 | 0 |
+| rules alone, `typeplace.py 7`, with `Buf`, `List` fields and a structure with one field | 2,414 | 469 | 308 | 0 |
