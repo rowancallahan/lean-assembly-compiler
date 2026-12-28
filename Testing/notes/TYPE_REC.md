@@ -1,6 +1,6 @@
 # TYPE_REC: which pair is which structure
 
-Branch `keep_round1_typerec`, base `keep_round1_ctrstruct` @ 2e6e23df, 2026-12-28. The owner's decision behind it: `MUST_FIX_TYPE_ENCODING.md` (branch `keep_round1_ownerreview7`).
+Branch `keep_round1_typerec`, base `keep_round1_ctrstruct` @ 2e6e23df, 2026-12-28; enums and `Bool`: branch `keep_round1_enumrec`, base `keep_round1_enumall`. The owner's decision behind it: `MUST_FIX_TYPE_ENCODING.md` (branch `keep_round1_ownerreview7`).
 **Nothing in nano's own code changes**; no generated file changes.
 
 nano's theorem speaks about a program in which each structure is a nested pair of its fields. The type records say which pair is which structure:
@@ -17,7 +17,7 @@ nano's theorem speaks about a program in which each structure is a nested pair o
 ## Proved
 
 * **`typeRecs_ok`**: every program that `emitXs` accepts (so every one nano compiles, `emitXs_of_compile`) has its records `rs`, and `Describes rs src`:
-  1. one record per `structure`, in the same order (`declared` finds the names on its own, token by token);
+  1. one record per `structure` and `inductive`, in the same order (`declared` finds the names on its own, token by token);
   2. the program after the types stage is the one before it, with each declaration taken out, whose words are exactly the record's name, fields and field types, and in every def's
      header the record's type in place of the type's name (`Lowered`, `Header`);
   3. nano's parser reads those words as the nested pair in the record (`Reads`);
@@ -36,9 +36,15 @@ nano's theorem speaks about a program in which each structure is a nested pair o
 ## Encoding
 
 `Encoding.undefined` is a value in Lean, not a byte; nothing writes it. A later feature that needs an encoding (a structure as output, in shared memory) must refuse the program until the
-owner has decided, or add a constructor to `Encoding`. `typerec.py` has 14 programs whose `m` takes or gives a structure: all refused.
+owner has decided, or add a constructor to `Encoding`. `typerec.py` has 25 programs whose `m` takes or gives a structure, an enum or a `Bool`: all refused.
 
-## Enums (FE-UNARY)
+## Enums and `Bool`
 
-Add a constructor `enum (ctors : List (List UInt64))` to `Decl`, its line in `Rec.src`, and its case in `recs`, `recOf` (stands for `.uw`, words `[3]`) and `decls_src`/`top_recs`. `Header`, `Lowered`,
-`Reads` and the text-level theorems need no new idea: an enum's name is replaced by its words like a structure's. `declared` must also count `inductive`.
+    inductive C where | red | green deriving DecidableEq     C    | red green deriving DecidableEq | UInt64 | undefined
+    a program that uses `Bool`                               Bool | false true                     | UInt64 | undefined
+
+* An enum's record (`Decl.enum`) has its constructors in the order of the text and which `==` it has. Constructor `i` is the number `i`: that is `TypSpec.ctrW`, not a statement of `Describes`.
+  `Repr` and `Inhabited` after `deriving` are gone before the types stage, so the record does not have them.
+* `Bool` is not declared in the text. A program that uses it (or a comparison as a value) gets the enum `%` in front (`DotSpec.BOOL`), and `Decl.bool` is its record, always the first one.
+* `typeRecs_ok`, `Describes` and `main_bytes` are the same statements; `declared` counts `inductive` too.
+* Tests: `enumrec.py` (every program in the case files of enums, `Bool`, `==`, against the text) and `leanrec.py` (names, constructors, their order and `==` against Lean's environment).

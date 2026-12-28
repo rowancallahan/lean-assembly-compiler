@@ -8,14 +8,20 @@ U = "UInt64"; p = f"({U} × {U})"
 REC = {"none": (M, ""), "one": (P + M, f"P | x:{U} y:{U} | {p} | undefined\n"), "single": (W + M, f"W | only:{U} | {U} | undefined\n"),
   "nested": (P + "/-- structure Z where -/\n" + F + R + W + M, f"P | x:{U} y:{U} | {p} | undefined\nR | p:P z:{U} q:P | ({p} × ({U} × {p})) | undefined\nW | only:{U} | {U} | undefined\n"),
   "same fields": (P + P.replace("P", "Q") + M, f"P | x:{U} y:{U} | {p} | undefined\nQ | x:{U} y:{U} | {p} | undefined\n"),
+  "enum": ("inductive C where\n  | red | green\n" + M, f"C | red green | {U} | undefined\n"), "enum in structure": ("inductive C where | r | g | b deriving BEq, DecidableEq\nstructure Q where\n  c : C\n  x : UInt64\n  ok : Bool\n" + M,
+    f"Bool | false true | {U} | undefined\nC | r g b deriving DecidableEq | {U} | undefined\nQ | c:C x:{U} ok:Bool | ({U} × ({U} × {U})) | undefined\n"),
+  "BEq": ("inductive C where | r | g deriving BEq, Repr\n" + M, f"C | r g deriving BEq | {U} | undefined\n"), "comparison": ("def h (a : UInt64) : UInt64 := let p := a == 1; if p then 1 else 2\n" + M, f"Bool | false true | {U} | undefined\n"),
   "one line": ("structure V where v : UInt64\n" + M, f"V | v:{U} | {U} | undefined\n")}
 NO = ["def m (p : P) : List UInt8 := put [] p.x", "def m (i : List UInt8) : P := ⟨rd i 0, 1⟩", "def m (i : List UInt8) (p : P) : List UInt8 := put [] p.x", "def m (p : P) (i : List UInt8) : List UInt8 := put [] p.x",
   "def m (p : P) : P := p", "def m (i : List UInt8) : R := ⟨⟨1, 2⟩, rd i 0, ⟨3, 4⟩⟩", "def m (w : W) : List UInt8 := put [] w.only", "def m (i : List UInt8) : W := ⟨rd i 0⟩", "def m : Nat → P → List UInt8\n  | 0, p => put [] p.x\n  | n + 1, p => m n p",
   "def m (i : List UInt8) : P × List UInt8 := (⟨1, 2⟩, [])", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; p", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; put [] p", "def m (i : List P) : List UInt8 := []", "def m (i : List UInt8) : List P := []"]
+E = "inductive C where | r | g\n"
+NO += [E + s for s in ["def m (c : C) : List UInt8 := match c with | .r => [] | .g => put [] 1", "def m (i : List UInt8) : C := .r", "def m (i : List UInt8) (c : C) : List UInt8 := []", "def m (i : List UInt8) : List UInt8 := C.r", "def m (i : List C) : List UInt8 := []",
+  "def m (i : List UInt8) : List C := [.r]"]] + ["def m (p : Bool) : List UInt8 := if p then [] else put [] 1", "def m (i : List UInt8) : Bool := true", "def m (i : List UInt8) : Bool := rd i 0 == 1", "def m (i : List Bool) : List UInt8 := []", "def m (i : List UInt8) : List UInt8 := true"]
 D = chk.S + "/typerec"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
 for n, (s, _) in REC.items(): open(f"{D}/{n.replace(' ', '_')}.src", "w").write(s)
 for k, s in enumerate(NO): open(f"{D}/no{k}.src", "w").write(P + R + W + s + "\n")
 v = chk.nano(D)
 for n, (_, r) in REC.items(): n = n.replace(" ", "_"); assert v[n] == "ACCEPT", (n, v[n]); g = open(f"{D}/{n}.rec").read(); assert g == r, (n, g, r)
 for k, s in enumerate(NO): assert v[f"no{k}"].startswith("REJECT"), (s, v[f"no{k}"])
-print(len(REC), "records as expected;", len(NO), "programs with a structure as input or output refused; BAD 0")
+print(len(REC), "records as expected;", len(NO), "programs with a structure, an enum or a Bool as input or output refused; BAD 0")

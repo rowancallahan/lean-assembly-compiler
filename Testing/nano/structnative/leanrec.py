@@ -1,5 +1,5 @@
-"""leanrec.py [N]: the type records (Nano/Expr/TypeRec.lean) against REAL LEAN'S OWN view of the declarations: the structures in Lean's environment, in the order of the text,
-with their fields and the fields' types.  Programs: what the other scripts of this folder left in $OUT and nano accepts, up to N (default 12, 0 = all) for each work folder and
+"""leanrec.py [N]: the type records (Nano/Expr/TypeRec.lean) against REAL LEAN'S OWN view of the declarations: the structures and enums in Lean's environment, in the order of the text,
+with their fields and the fields' types, or their constructors and `==`.  Programs: what the other scripts of this folder left in $OUT and nano accepts, up to N (default 12, 0 = all) for each work folder and
 set of records.  Exit 1 on a difference, also if Lean refuses a program here.  Run it after the others.  Test glue, proves nothing."""
 import collections, glob, os, re, shutil, subprocess, sys
 from multiprocessing import Pool
@@ -10,10 +10,16 @@ run_meta do
   let env ← getEnv
   let mut a : Array (Nat × Name) := #[]
   for (n, _) in env.constants.map₂.toList do
-    if isStructure env n then
+    if (isStructure env n || (env.find? n matches some (.inductInfo _))) && (`O).isPrefixOf (.mkSimple (n.getRoot.toString.take 1).toString) then
       let some r ← findDeclarationRanges? n | throwError "no range"
       a := a.push (r.range.pos.line * 1000 + r.range.pos.column, n)
   for (_, n) in a.qsort (fun x y => x.1 < y.1) do
+    unless isStructure env n do
+      let some (.inductInfo v) := env.find? n | throwError "no inductive"
+      let has (c : String) := env.contains (.str n.getPrefix s!"inst{c}{n.getString!}")
+      let q := if has "DecidableEq" then " deriving DecidableEq" else if has "BEq" then " deriving BEq" else ""
+      IO.println s!"REC {n.getPrefix.getRoot} {n.getString!} | {" ".intercalate (v.ctors.map (·.getString!))}{q}"
+      continue
     let ctor := getStructureCtor env n
     let f ← forallTelescope ctor.type fun xs _ => xs.toList.mapM fun x => do
       let d ← x.fvarId!.getDecl
@@ -27,11 +33,11 @@ def job(a):
     p = f"{W}/{k}.lean"; open(p, "w").write(t + META); r = subprocess.run(["lean", p], capture_output=True, text=True); assert r.returncode == 0, (p, r.stdout[:1500], r.stderr[:500])
     L = collections.defaultdict(list); [L[int(i)].append(x) for i, x in re.findall(r"^REC O(\d+) (.*)$", r.stdout, re.M)]; n = 0
     for j, f in enumerate(fs):
-        mine = [" | ".join(l.split(" | ")[:2]) for l in open(f).read().splitlines()]; assert L[j] == mine, (f, "Lean", L[j], "records", mine); n += len(mine)
+        mine = [" | ".join(l.split(" | ")[:2]) for l in open(f).read().splitlines() if l + "\n" != chk.BOOL]; assert L[j] == mine, (f, "Lean", L[j], "records", mine); n += len(mine)
     return n
 if __name__ == "__main__":
     shutil.rmtree(W, ignore_errors=True); os.makedirs(W); G = collections.defaultdict(list)
     for f in sorted(glob.glob(chk.S + "/**/*.rec", recursive=True)): G[os.path.dirname(f), open(f).read()].append(f)
     F = [f for v in G.values() for f in (v if N == 0 else v[:: max(1, len(v) // N)][:N])]
     with Pool(4) as pool: n = sum(pool.map(job, [(k, F[i:i + 40]) for k, i in enumerate(range(0, len(F), 40))], chunksize=1))
-    print(f"{len(F)} programs, {n} structures, {len({r for _, r in G})} different sets of records: Lean has the same names, fields and types in the same order; BAD 0"); assert n > 100
+    print(f"{len(F)} programs, {n} types, {len({r for _, r in G})} different sets of records: Lean has the same names, fields and types in the same order; BAD 0"); assert n > 100

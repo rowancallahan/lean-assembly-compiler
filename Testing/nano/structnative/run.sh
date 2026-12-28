@@ -10,6 +10,7 @@ run() { echo "== $*"; python3 "$@" > "$OUT/log" 2>&1 || { tail -30 "$OUT/log"; e
 run fldnames.py
 run chk.py
 run typerec.py
+run enumrec.py
 run traps.py
 run combo.py
 run proj.py
