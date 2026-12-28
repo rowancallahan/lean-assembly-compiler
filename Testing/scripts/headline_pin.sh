@@ -61,7 +61,8 @@ bad = [k for k in names if o.get(k) != n[k]]
 for k in bad: print(f"STATEMENT CHANGED {k}\n--- pinned\n{o.get(k, '(none)')}\n--- now\n{n[k]}")
 if bad: print(f"headline_pin: {len(bad)} of {len(names)} statements are not the pinned ones: {' '.join(bad)}"); sys.exit(1)
 was = {k: h for (k, h), g in rec.items() if G in g}; ch = sorted(k for k in d if k in was and was[k] != d[k]); new = sorted(d.keys() - was.keys()); gone = sorted(was.keys() - d.keys())
-for w, l in (("changed", ch), ("new", new), ("gone", gone)):
+own = lambda l: sorted({re.sub(r"(\._\w+|\.match_\d+|\.(rec|recOn|casesOn|noConfusion\w*|ctorIdx|below|brecOn))+$", "", k) for k in l}, key=lambda k: (k.startswith("C."), k))   # without the names Lean makes; C's own code last
+for w, l in (("changed", own(ch)), ("new", own(new)), ("gone", own(gone))):
     if l: print(f"REPORT definitions under the headline, {w} since headline_defs.txt: {len(l)}: {' '.join(l[:40])}{' ..' if len(l) > 40 else ''}")
 print(f"headline_pin: {len(names)} statements as pinned; {len(d)} definitions under them: {len(ch)} changed, {len(new)} new, {len(gone)} gone since headline_defs.txt")
 PY
