@@ -58,6 +58,8 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
 inductive Sh | uw | bf | ls | nt | p (a b : Sh) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
 def Sh.hasN : Sh → Bool | .nt => true | .p a b => a.hasN || b.hasN | _ => false
+/-- a tuple with a Nat in it: not supported yet -/
+def Sh.pairN : Sh → Bool | .p a b => a.hasN || b.hasN | _ => false
 
 /-- binding / parameter kinds -/
 inductive Ps | inp | fuel | sh (s : Sh) deriving DecidableEq, Repr
@@ -71,14 +73,21 @@ def Ty.join : Ty → Ty → Option Ty
   | t, .bot => some t
   | .lit, .s .uw => some (.s .uw)
   | .s .uw, .lit => some (.s .uw)
+  | .lit, .s .nt => some (.s .nt)
+  | .s .nt, .lit => some (.s .nt)
   | a, b => if a = b then some a else none
 /-- a UInt64 operand -/
 def isU : Ty → Bool | .s .uw => true | .lit => true | _ => false
-/-- the shape a value of this type has when stored (let / tuple); Nat is never stored -/
+/-- an operand of a comparison: a UInt64 or a Nat -/
+def isNum : Ty → Bool | .s .nt => true | t => isU t
+/-- the shape of a tuple field of this type; no Nat -/
 def tyShape : Ty → Option Sh
   | .s s => if s.hasN then none else some s
   | .lit => some .uw
   | _ => none
+
+/-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
+def tyLet : Ty → Option Sh | .lit => some .nt | .s .nt => some .nt | t => tyShape t
 
 inductive Nd
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
@@ -128,6 +137,7 @@ def tyMatch : Ps → Ty → Bool
   | .inp, .inp => true
   | .sh s, .s t => s == t
   | .sh .uw, .lit => true
+  | .sh .nt, .lit => true
   | .fuel, .s .nt => true
   | .fuel, .lit => true
   | _, _ => false
@@ -136,11 +146,12 @@ def tyMatch : Ps → Ty → Bool
 def dropInp (ps : List Ps) (as : List Nd) : List Nd :=
   (List.zip ps as).filterMap fun (p, a) => match p with | .inp => none | _ => some a
 
-/-- the counter's argument in a call: a number or `len' x`; if the counter is the first parameter (`j` = 0), also a block whose type is `Nat`.  (A block after
+/-- the counter's argument in a call: a number, a variable or `len' x`; if the counter is the first parameter (`j` = 0), also a block whose type is `Nat`.  (A block after
 another argument: the node's first child would not be the first argument in the text, which is the order of `sideLets` / `sideNils` in ExprSpec.lean.) -/
 def cntOk (j : Nat) : List (Nd × Ty) → Bool
   | (.const _, _) :: _ => true
   | (.prim 1 _, _) :: _ => true
+  | (.loc _ _, _) :: _ => true
   | (_, .s .nt) :: _ => j == 0
   | _ => false
 
@@ -158,7 +169,7 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
   | 0, _, _, _, _ => none
   | f + 1, cx, tl, .k 2 :: .id x :: .k 9 :: r, nx =>
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
-      match tyShape tv, r1 with
+      match tyLet tv, r1 with
       | some s, .k 13 :: r2 =>
         (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).bind fun (b, tb, r3, nx3) =>
           if tb = .inp then none else some (.letE nx1 s.width v b, tb, r3, nx3)
@@ -172,11 +183,11 @@ def pExpr : Nat → Cx → Bool → List Tok → Nat → Res
       | _, _ => none
   | f + 1, cx, tl, .k 32 :: r, nx =>
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
-      match isU ta, r1 with
+      match isNum ta, r1 with
       | true, .k c :: r2 =>
         if c = 23 ∨ c = 20 ∨ c = 60 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
-            match isU tb, r3 with
+            match isNum tb && (ta.join tb).isSome, r3 with
             | true, .k 33 :: r4 =>
               (pExpr f cx tl r4 nx2).bind fun (t, tt, r5, nx3) =>
                 match r5 with
@@ -405,7 +416,9 @@ def armPre : Nat → List Tok → Option (List (List Nat) × List Tok)
   | 0, r => some ([], r)
   | j + 1, .id a :: .k 15 :: r => (armPre j r).map fun (l, r') => (a :: l, r')
   | _, _ => none
-/-- the types of a loop: the place of its one `Nat`, the other states, the result; no `Nat` and no clause: no loop -/
+/-- the counter's place in a clause: the number of names before its first pattern that is no name -/
+def cntAt : List Tok → Nat | .id _ :: .k 15 :: r => cntAt r + 1 | _ => 0
+/-- `: T → … → R |`: a loop -/
 def isLoop (fuel : Nat) (ts : List Tok) : Bool :=
   match ts with
   | .k 8 :: r => match pArrows fuel r with | some (_, .k 18 :: _) => true | _ => false
@@ -417,7 +430,7 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
   | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
   | _, _ => none
 
-def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw | _ => false
+def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw || res == .nt | _ => false
 
 /-- one def; returns the def info, its output and the rest.  WIDTH CAP (soundness fix, 2026-11-19): a def with
 `nslots ≥ 2^20` or a result width `≥ 2^20` is rejected (doubling lets `let a(i+1) := (a i, a i)` otherwise reach
@@ -431,12 +444,12 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
       (pArrows fuel r).bind fun (tys, r1) =>
         match tys.reverse with
         | resT :: revSt =>
-          let j := revSt.reverse.findIdx isNt
-          if revSt.length ≤ j then none else
+          let j := match r1 with | .k 18 :: r => cntAt r | _ => 0
+          if (match revSt.reverse[j]? with | some t => isNt t | none => false) = false then none else
           let sts := revSt.reverse.eraseIdx j
           let ps : List Ps := stateKinds false sts
           let res := trRes resT
-          if res.hasN || ps.any (fun p => match p with | .sh s => s.hasN | _ => false) then none else
+          if res.pairN || ps.any (fun p => match p with | .sh s => s.pairN | _ => false) then none else
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
           | .k 18 :: r1 =>
@@ -481,7 +494,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
             match r3 with
             | .k 9 :: r4 =>
               let (env, ps, npw) := bindSlots 0 false groups
-              if (trRes resT).hasN || ps.any (fun p => match p with | .sh s => s.hasN | _ => false) then none else
+              if (trRes resT).pairN || ps.any (fun p => match p with | .sh s => s.pairN | _ => false) then none else
               let cx0 : Cx := { defs := defs, env := env.reverse, self := none }
               (pExpr fuel cx0 false r4 npw).bind fun (b, tb, r5, nx) =>
                 let res := trRes resT
