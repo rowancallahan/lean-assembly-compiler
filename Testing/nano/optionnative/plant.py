@@ -8,7 +8,7 @@ RULES = {  # name: (file, old, new)
  "pad": ("TypSpec", "let a := (s.ars.take i).sum\n", "let a := (s.ars.take (i - 1)).sum\n"),
  "tag": ("TypSpec", "  | [i] => 5 :: LexSpec.le8 i\n", "  | [i] => 5 :: LexSpec.le8 (if i = 1 then 0 else if i = 0 then 1 else i)\n"),
  "swap": ("DsSpec", "clets c (k + 1) r", "clets c (if k = 1 then 1 else k + 1) r"),
- "anytype": ("TypSpec", "if n = DotSpec.ON then (if isO ss e then some e else none)", "if n = DotSpec.ON then (if isO ss e then some e else codeOf ss DotSpec.ON)"),
+ "anytype": ("TypSpec", "if n = DotSpec.ON then (if isO ss e then some e else none)", "if n = DotSpec.ON then (if isO ss e then some e else some 4)"),
  "arity": ("TypSpec", " ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i", ""),
  "hide": ("TypSpec", "if okVar ss a && (pieces x.tail).length == 1 then", "if (pieces x.tail).length == 1 then"),
  "field0": ("TypSpec", "let l := if s.ctrs = [] then s.flds else s.flds.tail\n", "let l := s.flds\n"),

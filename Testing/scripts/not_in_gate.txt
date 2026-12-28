@@ -63,7 +63,6 @@ Testing/nano/v2self/native_arm/run.sh | tool | compiles or runs one program on A
 Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks the J -> ARM translator; step fuzz_j does the same build and fuzzes it
 Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
 Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
-Testing/nano/enumnative/code.lean | part | built and run by enumnative/run.sh (through a variable)
 Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
 Testing/nano/v2self/own/own_dbg.lean | tool | debugging aid
 Testing/nano/v2self/own/own_run.lean | tool | debugging aid
@@ -111,9 +110,3 @@ Testing/trialexport/run.sh | tool | driver of the first prototype
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
 Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)
-Testing/nano/optionnative/facts.py | tool | `Option` (OPTION_DESIGN.md): Lean's answers to 243 programs, against facts.txt; a gate step comes with the compiler's code
-Testing/nano/optionnative/grid.py | tool | `Option`: value x place x use; the lowering written by hand against Lean
-Testing/nano/optionnative/natural.py | tool | `Option`: ten natural programs
-Testing/nano/optionnative/sums.py | tool | the same for a type with fields
-Testing/nano/optionnative/user.py | tool | facts, grid and sums as a user writes them, through the rules; a gate step comes with the compiler's code
-Testing/nano/optionnative/attack.py | tool | 222 programs against the rules; a gate step comes with the compiler's code

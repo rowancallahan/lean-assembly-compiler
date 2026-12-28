@@ -18,8 +18,8 @@ def go(z):
         if not ok: continue
         n += 1; r = []
         for a, b in both.IN:
-            open(f + ".in", "wb").write(bytes([a, b])); q = subprocess.run([RUN, f + ".bin", f + ".in", f + ".out"], capture_output=True, text=True); assert re.search(r"a0 = 0\b", q.stderr), (x, q.stderr)
-            r.append(" ".join(str(y) for y in open(f + ".out", "rb").read()))
+            open(f + ".in", "wb").write(bytes([a, b])); q = subprocess.run([RUN, f + ".bin", f + ".in", f + ".out"], capture_output=True, text=True); z = re.search(r"a0 = ([01])\b", q.stderr); assert z, (x, q.stderr)
+            r.append("" if z[1] == "1" else " ".join(str(y) for y in open(f + ".out", "rb").read()))   # 1: the output is empty
         if "ok = " + ";".join(r) != w: bad.append((x, f"machine {r}, rules {w}"))
     return n, bad
 if __name__ == "__main__":
