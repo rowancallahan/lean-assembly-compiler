@@ -80,10 +80,16 @@ theorem findSlot_ctx : ∀ {s : Nat} {bs : Bs} {i : Nat} {sh : Sh}, findSlot s b
     · cases h; rfl
     · obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
       cases he; simpa [ctx] using findSlot_ctx hj
-  | s, (s', .inp) :: bs, i, sh, h | s, (s', .fuel) :: bs, i, sh, h => by
+  | s, (s', .inp) :: bs, i, sh, h => by
     simp only [findSlot] at h
     obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
     cases he; simpa [ctx] using findSlot_ctx hj
+  | s, (s', .fuel) :: bs, i, sh, h => by
+    simp only [findSlot] at h
+    split at h
+    · cases h; rfl
+    · obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
+      cases he; simpa [ctx] using findSlot_ctx hj
 
 theorem findB_ctx {q : Nat × Ps → Bool} {p : Ps} (hq : ∀ b, q b = true → b.2 = p) :
     ∀ {bs : Bs} {i : Nat}, findB q bs = some i → (ctx bs)[i]? = some (psSh p)

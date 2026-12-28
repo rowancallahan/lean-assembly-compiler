@@ -32,11 +32,12 @@ def ncalls (cx : ExprSpec.Cx) (i : Nat) : Bool :=
   | none => true
   | some d => nameS d.name != cx.self.1
 
-/- no CONTINUE and no self-call (a `.call` to a def named `cx.self.1`) anywhere: the guard of the zero arm. A self-call
-(`emitSelf`) emits the innermost fuel binder `.bv fi` exactly as a CONTINUE does. -/
+/- no CONTINUE, no self-call (a `.call` to a def named `cx.self.1`) and no read of slot 0 (the counter's) anywhere: the guard of
+the zero arm. All three emit the innermost fuel binder. -/
 mutual
 def ncs (cx : ExprSpec.Cx) : Na → Bool
-  | .const _ | .loc _ _ | .nil _ => true
+  | .const _ | .nil _ => true
+  | .loc s _ => s != 0
   | .bin _ a b => ncs cx a && ncs cx b
   | .ite _ a b t e => ncs cx a && ncs cx b && ncs cx t && ncs cx e
   | .letE _ _ _ v b => ncs cx v && ncs cx b
@@ -210,27 +211,28 @@ theorem OK_iteX (j : Nat) (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X}
 /-- the kind of binder `i` -/
 def kd (bs : Bs) (i : Nat) : Option Ps := (bs[i]?).map (·.2)
 
-theorem findSlot_kd : ∀ {s : Nat} {bs : Bs} {i : Nat} {sh : Sh}, findSlot s bs = some (i, sh) → kd bs i = some (.sh sh)
+/-- the binder a slot stands for: the nearest one with this slot that is not the input's -/
+theorem findSlot_spec : ∀ {s : Nat} {bs : Bs} {i : Nat} {sh : Sh}, findSlot s bs = some (i, sh) →
+    (∃ p, bs[i]? = some (s, p) ∧ p ≠ .inp) ∧ ∀ (k : Nat) p, bs[k]? = some (s, p) → p ≠ .inp → i ≤ k
   | s, [], i, sh, h => by simp [findSlot] at h
   | s, (s', p) :: bs, i, sh, h => by
+    have tl : ∀ {i' sh'}, findSlot s bs = some (i', sh') → (s' = s → p = .inp) →
+        (∃ q, ((s', p) :: bs)[i' + 1]? = some (s, q) ∧ q ≠ .inp) ∧ ∀ (k : Nat) q, ((s', p) :: bs)[k]? = some (s, q) → q ≠ .inp → i' + 1 ≤ k := by
+      intro i' sh' h1 hn
+      obtain ⟨⟨q, hq, hq'⟩, hle⟩ := findSlot_spec h1
+      refine ⟨⟨q, by simpa using hq, hq'⟩, fun k r hk hr => ?_⟩
+      cases k with
+      | zero => simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hk; exact absurd (hk.2 ▸ hn hk.1) hr
+      | succ k => have := hle k r (by simpa using hk) hr; omega
     cases p with
-    | sh t =>
-      simp only [findSlot] at h
-      split at h
-      · simp at h; obtain ⟨rfl, rfl⟩ := h; simp_all [kd]
-      · rcases h1 : findSlot s bs with _ | ⟨i', sh'⟩ <;> rw [h1] at h <;> simp at h
-        obtain ⟨rfl, rfl⟩ := h
-        have := findSlot_kd h1; simpa [kd] using this
     | inp =>
       simp only [findSlot] at h
-      rcases h1 : findSlot s bs with _ | ⟨i', sh'⟩ <;> rw [h1] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      have := findSlot_kd h1; simpa [kd] using this
-    | fuel =>
+      obtain ⟨⟨i', sh'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact tl h1 fun _ => rfl
+    | _ =>
       simp only [findSlot] at h
-      rcases h1 : findSlot s bs with _ | ⟨i', sh'⟩ <;> rw [h1] at h <;> simp at h
-      obtain ⟨rfl, rfl⟩ := h
-      have := findSlot_kd h1; simpa [kd] using this
+      split at h
+      · rename_i e; cases h; subst e; exact ⟨⟨_, rfl, by simp⟩, fun _ _ _ _ => Nat.zero_le _⟩
+      · rename_i e; obtain ⟨⟨i', sh'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact tl h1 fun e' => absurd e' e
 
 theorem findB_spec {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i : Nat}, findB q bs = some i →
     (∃ b, bs[i]? = some b ∧ q b = true) ∧ ∀ k b, bs[k]? = some b → q b = true → i ≤ k
@@ -249,21 +251,21 @@ theorem findB_spec {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i : Nat}, findB q b
       | zero => simp at hk; subst hk; exact absurd hq'' (by simp_all)
       | succ k => have := hle k b'' (by simpa using hk) hq''; omega
 
-/-- the invariant on the binder stack at index `j`: `j` is a fuel binder, and either the term has no CONTINUE or a
-fuel binder is nearer than `j` (a CONTINUE refers to the nearest) -/
-def GD (j : Nat) (bs : Bs) (nc : Bool) : Prop := kd bs j = some .fuel ∧ (nc = true ∨ ∃ k, k < j ∧ kd bs k = some .fuel)
+/-- the invariant on the binder stack at index `j`: `j` is a fuel binder (they all have slot 0), and either the term does not
+name the counter (`ncs`) or a fuel binder is nearer than `j` (the counter's name, a CONTINUE and a self-call refer to the nearest) -/
+def GD (j : Nat) (bs : Bs) (nc : Bool) : Prop := bs[j]? = some (0, .fuel) ∧ (nc = true ∨ ∃ k, k < j ∧ bs[k]? = some (0, .fuel))
 
 theorem GD_mono {j bs} {nc nc' : Bool} (h : GD j bs nc) (hn : nc = true → nc' = true) : GD j bs nc' :=
   ⟨h.1, h.2.imp hn id⟩
 
 theorem GD_push {j bs} {nc : Bool} (p : Nat × Ps) (h : GD j bs nc) : GD (j + 1) (p :: bs) nc :=
-  ⟨by simpa [kd] using h.1, h.2.imp id fun ⟨k, hk, hk'⟩ => ⟨k + 1, by omega, by simpa [kd] using hk'⟩⟩
+  ⟨by simpa using h.1, h.2.imp id fun ⟨k, hk, hk'⟩ => ⟨k + 1, by omega, by simpa using hk'⟩⟩
 
 theorem GD_ne {j bs} {nc : Bool} {i : Nat} {p : Ps} (h : GD j bs nc) (hi : kd bs i = some p) (hp : p ≠ .fuel) :
     (i == j) = false := by
   rcases h with ⟨h1, _⟩
   by_cases e : i = j
-  · subst e; rw [h1] at hi; cases hi; exact absurd rfl hp
+  · subst e; simp only [kd, h1, Option.map_some, Option.some.injEq] at hi; exact absurd hi.symm hp
   · simp [e]
 
 
@@ -324,19 +326,29 @@ theorem inps_OK {bs : Bs} {j : Nat} {nc : Bool} (hg : GD j bs nc) : ∀ (ps : Li
   | .sh _ :: _, _, h => by simp [inps] at h
 
 /-- with a fuel binder below `j`, the nearest fuel binder is not `j` -/
-theorem findB_ne {bs : Bs} {j fi : Nat} (hsh : ∃ k, k < j ∧ kd bs k = some .fuel)
+theorem findB_ne {bs : Bs} {j fi : Nat} (hsh : ∃ k, k < j ∧ bs[k]? = some (0, .fuel))
     (hfi : findB (fun b => b.2 == .fuel) bs = some fi) : (fi == j) = false := by
   obtain ⟨k, hk, hk'⟩ := hsh
   obtain ⟨_, hle⟩ := findB_spec hfi
-  simp only [kd, Option.map_eq_some_iff] at hk'
-  obtain ⟨b, hb, hb2⟩ := hk'
-  have := hle k b hb (by simp [hb2])
+  have := hle k _ hk' (by simp)
   simp; omega
 
 /-- the emit clauses: the result has no `pi` and does not mention the guarded binder `j` -/
 theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
   const := fun _ _ _ _ _ => OK_lit _ _ _
-  loc := by intro bs exp s w i sh h1 _ j hg; exact OK_bv (GD_ne hg (findSlot_kd h1) (by simp))
+  loc := by
+    intro bs exp s w i sh h1 _ j hg
+    obtain ⟨⟨p, hb, hp⟩, hle⟩ := findSlot_spec h1
+    refine OK_bv ?_
+    rcases hg.2 with h' | ⟨k, hk, hk'⟩
+    · have hs : s ≠ 0 := by simpa [ncs] using h'
+      by_cases e : i = j
+      · subst e; rw [hg.1] at hb; cases hb; exact absurd rfl hs
+      · simp [e]
+    · by_cases e : i = j
+      · subst e; rw [hg.1] at hb; cases hb
+        have := hle k _ hk' (by simp); omega
+      · simp [e]
   bin := by
     intro bs exp op a b x y _ _ _ na nb j hg
     have hg' : GD j bs (ncs cx a && ncs cx b) := by simpa [ncs, ncsL] using hg
@@ -383,7 +395,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
   self := by
     -- G5 self-call: emits the nearest fuel binder, which is not `j` since `ncalls` excludes the self-call when no CONTINUE
     intro bs exp i a0 rest d fi b xs h1 hnm _ _ hfi _ _ _ na j hg
-    have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
+    have hsh : ∃ k, k < j ∧ bs[k]? = some (0, .fuel) := by
       rcases hg.2 with h' | h'
       · simp [ncs, ncalls, h1, hnm] at h'
       · exact h'
@@ -399,7 +411,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     exact OK_apps (OK_c _ _ _) (na j (by simpa [ncs, ncsL] using hg))
   cont := by
     intro bs exp e fi p x xs _ _ hfi _ _ _ hm ne j hg
-    have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
+    have hsh : ∃ k, k < j ∧ bs[k]? = some (0, .fuel) := by
       rcases hg.2 with h' | h'
       · simp [ncs] at h'
       · exact h'
@@ -416,7 +428,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
       · rw [ite_eq_right hqi] at hq; cases hq; exact hxe
   contp := by
     intro bs exp cs fi xs _ _ hfi _ _ na j hg
-    have hsh : ∃ k, k < j ∧ kd bs k = some .fuel := by
+    have hsh : ∃ k, k < j ∧ bs[k]? = some (0, .fuel) := by
       rcases hg.2 with h' | h'
       · simp [ncs] at h'
       · exact h'
@@ -443,27 +455,23 @@ theorem emit_ok : ∀ e : Na, EP cx e := fun e bs exp x os j h => (emit_induct e
 
 /-! ## the def -/
 
-theorem binders_kinds : ∀ (s : Nat) (ps : List Ps) (bs : Bs),
-    (binders s ps bs).map (·.2) = ps.reverse ++ bs.map (·.2)
+theorem binders_app : ∀ (s : Nat) (ps : List Ps) (bs : Bs), binders s ps bs = binders s ps [] ++ bs
   | _, [], bs => by simp [binders]
-  | s, p :: ps, bs => by rw [binders, binders_kinds]; simp
+  | s, p :: ps, bs => by rw [binders, binders, binders_app _ ps ((s, p) :: bs), binders_app _ ps [(s, p)]]; simp
 
-/-- the counter's index in the binder stack in the order of the source -/
+/-- the counter's place in the binder stack in the order of the source -/
 theorem fuel_kd {ps : List Ps} (cj : Nat) (h : ps.head? = some .fuel) :
-    kd (srcV cj (binders 0 ps [])) ((srcV cj (binders 0 ps [])).length - 1 - cj) = some .fuel := by
+    (srcV cj (binders 0 ps []))[(srcV cj (binders 0 ps [])).length - 1 - cj]? = some (0, .fuel) := by
   rcases ps with _ | ⟨p, ps'⟩
   · simp at h
   have hp : p = .fuel := by simpa using h
   subst hp
-  have hk : (srcV cj (binders 0 (Ps.fuel :: ps') [])).map (·.2) = srcV cj (ps'.reverse ++ [Ps.fuel]) := by
-    have := binders_kinds 0 (Ps.fuel :: ps') []
-    simp only [srcV, List.map_reverse, ← mv_map, this]; simp
-  have hlen : (srcV cj (binders 0 (Ps.fuel :: ps') [])).length = ps'.length + 1 := by
-    simp [srcV, mv_length, ExprSpec.binders_len]
-  rw [hlen, Nat.add_sub_cancel]
-  have := srcV_idx cj ps' Ps.fuel
-  rw [← hk, List.getElem?_map] at this
-  simpa [kd] using this
+  have hb : binders 0 (Ps.fuel :: ps') [] = (binders 1 ps' []).reverse.reverse ++ [(0, Ps.fuel)] := by
+    rw [List.reverse_reverse]; exact binders_app 1 ps' [(0, .fuel)]
+  have hlen : (srcV cj (binders 0 (Ps.fuel :: ps') [])).length = (binders 1 ps' []).reverse.length + 1 := by
+    rw [hb]; simp [srcV, mv_length]
+  rw [hlen, Nat.add_sub_cancel, hb]
+  exact srcV_idx cj (binders 1 ps' []).reverse (0, .fuel)
 
 theorem binders_pos {ps : List Ps} (cj : Nat) (h : ps.head? = some .fuel) : 0 < (srcV cj (binders 0 ps [])).length := by
   rcases ps with _ | ⟨p, ps'⟩
@@ -501,7 +509,7 @@ theorem emitDef_noFuel {defs : List DefI} {di : DefI} {z s : Na} {ty v : X}
     obtain ⟨_, rfl⟩ := h
     have hkd := fuel_kd di.cj hhd
     refine ⟨zx, sx, rfl, (emit_ok z _ _ _ _ _ hz' ⟨hkd, Or.inl hz⟩).2, ?_⟩
-    exact (emit_ok s _ _ _ _ _ hs ⟨by simpa [kd] using hkd, Or.inr ⟨0, by omega, by simp [kd]⟩⟩).2
+    exact (emit_ok s _ _ _ _ _ hs ⟨by simpa using hkd, Or.inr ⟨0, by omega, rfl⟩⟩).2
   · cases h
 
 /-- the zero arm CAN mention the fuel when it contains a CONTINUE (which the parser never produces there): the smallest

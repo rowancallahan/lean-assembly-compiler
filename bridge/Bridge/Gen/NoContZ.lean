@@ -116,8 +116,108 @@ theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {d
     simp only at hb; subst hb
     simp only [ncN, Bool.and_eq_true] at h1; exact h1.1
 
+/-! ## the zero clause does not read slot 0: its names are the states, from slot 1 on -/
+mutual
+def no0 : Nd → Bool
+  | .const _ => true
+  | .loc s _ => s != 0
+  | .bin _ a b => no0 a && no0 b
+  | .ite _ a b t e => no0 a && no0 b && no0 t && no0 e
+  | .letE _ _ v b => no0 v && no0 b
+  | .pair cs => no0L cs
+  | .call _ as => no0L as
+  | .prim _ as => no0L as
+  | .loop z s => no0 z && no0 s
+  | .cont e => no0 e
+def no0L : List Nd → Bool
+  | [] => true
+  | a :: as => no0 a && no0L as
+end
+
+theorem no0L_all : ∀ l : List Nd, no0L l = true ↔ ∀ a ∈ l, no0 a = true
+  | [] => by simp [no0L]
+  | a :: as => by simp [no0L, no0L_all as]
+
+theorem no0_args {ps : List Ps} {as : List (Nd × Ty)} (h : ∀ x ∈ as, no0 x.1 = true) : no0L (dropInp ps (as.map (·.1))) = true := by
+  rw [no0L_all]; intro a ha
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem ps _ a ha); exact h y hy
+
+/-- the names of an arm without self-calls, all at slots from 1 on -/
+def Pos (cx : ParSpec.Cx) (nx : Nat) : Prop := cx.self = none ∧ 0 < nx ∧ ∀ n s p, findEnv cx.env n = some (s, p) → 0 < s
+
+theorem Pos.mono {cx nx nx'} (h : Pos cx nx) (hle : nx ≤ nx') : Pos cx nx' := ⟨h.1, by have := h.2.1; omega, h.2.2⟩
+
+theorem Pos.push {cx nx nx'} (h : Pos cx nx) (x : List Nat) (p : Ps) (hle : nx ≤ nx') : Pos { cx with env := (x, nx, p) :: cx.env } nx' := by
+  refine ⟨h.1, by have := h.2.1; omega, fun n s q hn => ?_⟩
+  simp only [findEnv, List.find?_cons] at hn
+  split at hn
+  · cases hn; exact h.2.1
+  · exact h.2.2 n s q hn
+
+theorem no0_all (f : Nat) :
+    (HE (fun _ cx _ _ nx e _ _ _ => Pos cx nx → no0 e = true) f) ∧ (HB (fun _ cx _ _ _ nx e _ _ _ => Pos cx nx → no0 e = true) f) ∧
+    (HL (fun _ cx _ a _ _ nx e _ _ _ => Pos cx nx → no0 a = true → no0 e = true) f) ∧
+    (HA (fun _ cx _ _ nx e _ _ _ => Pos cx nx → no0 e = true) f) ∧ (HC (fun _ cx _ _ nx e _ _ _ => Pos cx nx → no0 e = true) f) ∧
+    (HG (fun _ cx _ _ nx as _ _ => Pos cx nx → ∀ x ∈ as, no0 x.1 = true) f) ∧
+    (HT (fun _ cx _ _ nx e _ _ _ => Pos cx nx → no0 e = true) f) ∧ (HU (fun _ cx _ nx e _ _ _ => Pos cx nx → no0 e = true) f) := by
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  all_goals first
+    | (intros; first | assumption | (rename_i n h; exact n h))
+    | (intros; simp [no0, no0L]; done)
+    | skip
+  case E.let_ =>
+    intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw _ _ _ nw nb hs
+    simp [no0, nw hs, nb ((hs.mono (mE hw)).push x _ (Nat.le_add_right _ _))]
+  case E.letp =>
+    intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 hw _ _ _ nw nb hs
+    simp [no0, nw hs, nb (((hs.mono (mE hw)).push x _ (Nat.le_add_right _ l.width)).push y _ (Nat.le_add_right _ _))]
+  case E.ite =>
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ _ ht _ _ na nb nt ne hs
+    have h1 := hs.mono (mB ha); have h2 := h1.mono (mB hb); have h3 := h2.mono (mE ht)
+    simp [no0, na hs, nb h1, nt h2, ne h3]
+  case B.op =>
+    intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ ha' _ _ na' nl hs; exact nl (hs.mono (mA ha')) (na' hs)
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr ha _ _ na nl hs; exact nl (hs.mono (mA ha)) (na hs)
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl hs ha
+    exact nl (hs.mono (mB hb)) (by simp [no0, ha, nb hs])
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
+  case A.cont =>
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ _ hs; exact absurd (hself.symm.trans hs.1) nofun
+  case A.self =>
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ hs; exact absurd (hself.symm.trans hs.1) nofun
+  case C =>
+    intro cx n r nx id d as r1 nx1 _ _ _ ng hs
+    rw [fr_map]; simp only [no0]; exact no0_args (fun x hx => ng hs x (fr_mem.1 hx))
+  case G.nil => intro cx ts nx _ p hp; cases hp
+  case G.cons =>
+    intro cx p ps ts nx a ta r1 nx1 as r2 nx2 ha _ _ na ng hs q hq
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact na hs
+    · exact ng (hs.mono (mT ha)) q hq
+  case T.var => intro cx tl n r nx slot s hn hs; have := hs.2.2 _ _ _ hn; simp [no0]; omega
+  case T.inp => intro cx tl n r nx slot hn hs; have := hs.2.2 _ _ _ hn; simp [no0]; omega
+  case T.ctr => intro cx tl n r nx slot hn hs; have := hs.2.2 _ _ _ hn; simp [no0]; omega
+  case T.tup =>
+    intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ he1 _ _ _ n1 n3 hs; simp [no0, no0L, n1 hs, n3 (hs.mono (mE he1))]
+  case U.more =>
+    intro cx r nx e t r2 nx1 s e2 sr r3 nx3 he _ _ n1 n2 hs; simp [no0, no0L, n1 hs, n2 (hs.mono (mE he))]
+
+theorem pDef_no0 (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
+    (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → no0 z = true := by
+  intro z s hb
+  cases pDef_inv h
+  case loop hnpw _ _ _ heZ hz _ _ _ _ _ _ _ _ _ =>
+    cases hb
+    refine (no0_all fuel).1 _ _ _ _ _ _ _ _ hz ⟨rfl, by omega, fun n s p hn => ?_⟩
+    obtain ⟨i, _, _, e1⟩ := NanoMain.mkEnv_lay _ _ _ _ heZ _ (List.mem_reverse.1 (NanoMain.findEnv_mem hn))
+    have e2 : s = 1 + _ := e1; omega
+  case plain => exact absurd hb ((pExpr_sm ‹pExpr _ _ _ _ _ = some _›).2.2 z s)
+
 theorem pDefs_loop (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) {ds : List DefI} {as : List DefA},
-    pDefs fuel f defs ts = some (ds, as) → ∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true
+    pDefs fuel f defs ts = some (ds, as) → ∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true ∧ no0 z = true
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | _ + 1, defs, [], ds, as, h => by simp [pDefs] at h; obtain ⟨rfl, rfl⟩ := h; simp
   | f + 1, defs, t :: ts, ds, as, h => by
@@ -128,7 +228,7 @@ theorem pDefs_loop (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List To
     obtain ⟨rfl, rfl⟩ := h
     intro da' hda'
     rcases List.mem_cons.1 hda' with rfl | hm
-    · exact pDef_loop fuel defs _ h1
+    · exact fun z s hb => ⟨pDef_loop fuel defs _ h1 z s hb, pDef_no0 fuel defs _ h1 z s hb⟩
     · exact pDefs_loop fuel f _ _ h2 da' hm
 
 mutual
@@ -159,49 +259,49 @@ theorem noCont_of_erase {b : Na} {da : DefA}
   rw [noCont_erase]; exact this
 
 /- the zero arm's guard `ncs`: no CONTINUE, and every call goes to an earlier def (`callsLt`, the parser's `SelfOK`),
-whose name differs from the loop's (distinct def names) -/
+whose name differs from the loop's (distinct def names), and no read of slot 0 (`no0`) -/
 mutual
 theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
     (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
-    ∀ b : Na, noCont b = true → NanoMain.callsLt k b.erase = true → ncs cx b = true
-  | .const _, _, _ => by simp [ncs]
-  | .loc _ _, _, _ => by simp [ncs]
-  | .nil _, _, _ => by simp [ncs]
-  | .bin _ a b, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
-    simp [ncs, ncs_of hnm a h.1 h'.1, ncs_of hnm b h.2 h'.2]
-  | .ite _ a b t e, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
-    simp [ncs, ncs_of hnm a h.1.1.1 h'.1.1.1, ncs_of hnm b h.1.1.2 h'.1.1.2, ncs_of hnm t h.1.2 h'.1.2,
-      ncs_of hnm e h.2 h'.2]
-  | .letE _ _ _ v b, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
-    simp [ncs, ncs_of hnm v h.1 h'.1, ncs_of hnm b h.2 h'.2]
-  | .pair cs, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
-    simpa [ncs] using ncsL_of hnm cs h h'
-  | .call i as, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true, decide_eq_true_eq] at h h'
+    ∀ b : Na, noCont b = true → NanoMain.callsLt k b.erase = true → no0 b.erase = true → ncs cx b = true
+  | .const _, _, _, _ => by simp [ncs]
+  | .loc _ _, _, _, h0 => by simpa [ncs, Na.erase, no0] using h0
+  | .nil _, _, _, _ => by simp [ncs]
+  | .bin _ a b, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+    simp [ncs, ncs_of hnm a h.1 h'.1 h0.1, ncs_of hnm b h.2 h'.2 h0.2]
+  | .ite _ a b t e, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+    simp [ncs, ncs_of hnm a h.1.1.1 h'.1.1.1 h0.1.1.1, ncs_of hnm b h.1.1.2 h'.1.1.2 h0.1.1.2, ncs_of hnm t h.1.2 h'.1.2 h0.1.2,
+      ncs_of hnm e h.2 h'.2 h0.2]
+  | .letE _ _ _ v b, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+    simp [ncs, ncs_of hnm v h.1 h'.1 h0.1, ncs_of hnm b h.2 h'.2 h0.2]
+  | .pair cs, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0] at h h' h0
+    simpa [ncs] using ncsL_of hnm cs h h' h0
+  | .call i as, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true, decide_eq_true_eq] at h h' h0
     simp only [ncs, Bool.and_eq_true]
-    refine ⟨?_, ncsL_of hnm as h h'.2⟩
+    refine ⟨?_, ncsL_of hnm as h h'.2 h0⟩
     unfold ncalls
     rcases hd : cx.defs[i]? with _ | d
     · rfl
     · simpa using hnm i d h'.1 hd
-  | .prim _ as, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt] at h h'
-    simpa [ncs] using ncsL_of hnm as h h'
-  | .loop z s, h, h' => by
-    simp only [noCont, Na.erase, NanoMain.callsLt, Bool.and_eq_true] at h h'
-    simp [ncs, ncs_of hnm z h.1 h'.1, ncs_of hnm s h.2 h'.2]
-  | .cont _, h, _ => by simp [noCont] at h
+  | .prim _ as, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0] at h h' h0
+    simpa [ncs] using ncsL_of hnm as h h' h0
+  | .loop z s, h, h', h0 => by
+    simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+    simp [ncs, ncs_of hnm z h.1 h'.1 h0.1, ncs_of hnm s h.2 h'.2 h0.2]
+  | .cont _, h, _, _ => by simp [noCont] at h
 theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
     (hnm : ∀ i d, i < k → cx.defs[i]? = some d → nameS d.name ≠ cx.self.1) :
-    ∀ bs : List Na, noContL bs = true → NanoMain.callsLtL k (Na.eraseL bs) = true → ncsL cx bs = true
-  | [], _, _ => by simp [ncsL]
-  | a :: as, h, h' => by
-    simp only [noContL, Na.eraseL, NanoMain.callsLtL, Bool.and_eq_true] at h h'
-    simp [ncsL, ncs_of hnm a h.1 h'.1, ncsL_of hnm as h.2 h'.2]
+    ∀ bs : List Na, noContL bs = true → NanoMain.callsLtL k (Na.eraseL bs) = true → no0L (Na.eraseL bs) = true → ncsL cx bs = true
+  | [], _, _, _ => by simp [ncsL]
+  | a :: as, h, h', h0 => by
+    simp only [noContL, Na.eraseL, NanoMain.callsLtL, no0L, Bool.and_eq_true] at h h' h0
+    simp [ncsL, ncs_of hnm a h.1 h'.1 h0.1, ncsL_of hnm as h.2 h'.2 h0.2]
 end
 
 theorem emitAll_noContZ {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
@@ -250,11 +350,12 @@ theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd
   intro j hjl
   obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAll_spec he'
   obtain ⟨di, ty', v', b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
-    emitAll_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
+    emitAll_noContZ he' (fun da hm z s hb => (pDefs_loop _ _ _ _ hpd da hm z s hb).1) j hjl
   simp only [Nat.zero_add] at e1
   refine ⟨di, ty', v', b, e1, e2, e3, fun z s hb => ?_⟩
   have hz := e4 z s hb
   subst hb
+  have h0 : no0 z.erase = true := (pDefs_loop _ _ _ _ hpd da (List.mem_of_getElem? hda) z.erase s.erase hera.symm).2
   have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd j da hda
   simp only [List.length_nil, Nat.zero_add] at hso
   have hlt : NanoMain.callsLt j z.erase = true := by
@@ -271,6 +372,6 @@ theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd
     rw [hd] at f1; cases f1
     exact XshProg.getElem?_name_ne hnd hi f2 e2
   exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj
-      (di.params.head? == some Ps.fuel)) (k := j) hnm z hz hlt⟩
+      (di.params.head? == some Ps.fuel)) (k := j) hnm z hz hlt h0⟩
 
 end Bridge.Gen.NoContZ
