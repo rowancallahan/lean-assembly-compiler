@@ -53,8 +53,10 @@ for n, f in (('swap', ren({'red': 'green', 'green': 'red'})), ('other', ren({'re
     B += [(f'{n}_{x["id"]}', T[x['id']], f(T[x['id']])) for x in R + Q[::4] if x['verdict'] == 'proved' and f(T[x['id']]) != T[x['id']]]
 Z = check(items(B), jobs=J, timeout=120); z = collections.Counter(x['verdict'] for x in Z); W = {n: (u, t) for n, u, t in B}
 pr = [x['id'] for x in Z if x['verdict'] == 'proved']
+wrong = 0
 for i, x in differ([(i, *W[i]) for i in pr], J).items():
-    if x is not None: bad += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
+    if x is not None: wrong += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
+assert wrong == 0, f'{wrong} times: PROVED, BUT NANO READS ANOTHER PROGRAM'      # stops here: gate.sh shows only the last 30 lines
 by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last', 'bool', 'eq')}
 for k, v in by.items(): print(k, dict(v)); assert v['different'] * 2 >= sum(v.values()) and sum(v.values()) >= 20, ('the damage is not noticed', k, v)
 for x in Z:
