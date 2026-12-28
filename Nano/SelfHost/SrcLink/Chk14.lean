@@ -37,13 +37,5 @@ theorem lex100 : lexAll (x100.length + 1) x100 = some w100 := by decide +kernel
 theorem tok100 : tokens w100 = some S100 := by decide +kernel
 theorem nl100 : x100.getLast? = some 10 := by decide +kernel
 theorem chk100 : chkDef (pDef F D100 T100) di100 d100 T101 = true := by decide +kernel
-theorem lex101 : lexAll (x101.length + 1) x101 = some w101 := by decide +kernel
-theorem tok101 : tokens w101 = some S101 := by decide +kernel
-theorem nl101 : x101.getLast? = some 10 := by decide +kernel
-theorem chk101 : chkDef (pDef F D101 T101) di101 d101 T102 = true := by decide +kernel
-theorem lex102 : lexAll (x102.length + 1) x102 = some w102 := by decide +kernel
-theorem tok102 : tokens w102 = some S102 := by decide +kernel
-theorem nl102 : x102.getLast? = some 10 := by decide +kernel
-theorem chk102 : chkDef (pDef F D102 T102) di102 d102 T103 = true := by decide +kernel
 
 end SrcGen

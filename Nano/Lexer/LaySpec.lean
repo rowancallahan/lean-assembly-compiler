@@ -31,7 +31,7 @@ or the end of the text).  Only the positions of the current paren depth apply (p
   the first field is right of the declaration's column and saves its own; the word after a field's type is the next
   field and stands on exactly this column (Lean: `manyIndent`; further right it would be an argument of the type, further
   left the declaration has ended).  Only `UInt8` is no field's name (it is a keyword of nano's): in `o : List UInt8` it is an
-  argument (R1).  Brackets `{ }`, `⟨ ⟩` are otherwise read as `( )`.
+  argument (R1), and so is the word after `Option`, on the same line.  Brackets `{ }`, `⟨ ⟩` are otherwise read as `( )`.
 * NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
   starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
   token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
@@ -112,7 +112,7 @@ structure St where
   /-- no token yet on this line -/
   bol : Bool
   /-- the previous token: 1 an identifier, number, `)` or `]` (what an argument can follow), 2 `=>`,
-  3 a token before a field: `{`, `where`, and a `with` or `,` of a `{ }`; 0 other -/
+  3 a token before a field: `{`, `where`, and a `with` or `,` of a `{ }`; 4 `Option`: its argument follows on the same line; 0 other -/
   pk : Nat
   /-- `pk = 1` and nothing (no whitespace, no comment) after that token -/
   adj : Bool
@@ -128,7 +128,7 @@ structure St where
 
 /-- R1: an argument (after `pk = 1`) is right of every position of its paren depth (the declaration's: depth 0) -/
 def r1 (s : St) : Bool :=
-  s.pk != 1 || ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col))
+  (s.pk != 4 || !s.bol) && ((s.pk != 1 && s.pk != 4) || ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col)))
 
 /-- R3: the token after `=>` is at or right of its match's first `|` -/
 def rhs (s : St) : Bool :=
@@ -300,6 +300,7 @@ def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   else if w = [119, 105, 116, 104] then withTok s c
   else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
   else if w = [85, 73, 110, 116, 56] then tok s true true c
+  else if w = [79, 112, 116, 105, 111, 110] then { nameTok s c with pk := 4 }
   else nameTok s c
 
 /-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/

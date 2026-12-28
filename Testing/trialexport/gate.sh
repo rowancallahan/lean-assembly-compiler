@@ -4,7 +4,7 @@
 set -euo pipefail
 M=${1:?usage: gate.sh fast|full}; H=$(cd "$(dirname "$0")" && pwd); cd "$H"; J=${J:-4}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; T0=$SECONDS; RAN=0
 export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
-case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20 NW=40 NS=100 EN=120;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400 NW=1000 NS=2500 EN=4;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
+case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20 NW=40 NS=100 EN=120 SU=400;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400 NW=1000 NS=2500 EN=4 SU=8;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
 # a step function must say `|| return 1`: `set -e` has no effect in it, because step runs it in an `if`
 step() { local t=$SECONDS n=$1; shift; [ -z "${ONLY:-}" ] || [ "$ONLY" = "$n" ] || return 0; RAN=$((RAN + 1)); if "$@" > "$W/log" 2>&1; then echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }
 refuse() { # every program here must get a clear error and no theorem
@@ -24,6 +24,7 @@ EVERY=$PR NANO_TEXT=skip step "probes" python3 pgcases.py check "$W/p" "$J" prob
 step "oracle: structure pairs, examples, kernels, damaged pairs" python3 oracle_test.py $OR
 step "structures read by nano itself" python3 structprogs.py "$W/sp" 7000 $NS "$J"
 step "enums read by nano itself" python3 enumprogs.py "$W/ep" $EN "$J"
+step "types with fields and Option read by nano itself" python3 sumprogs.py "$W/su" $SU "$J"
 step "fuzz" python3 pgfuzz.py "$W/f" 7 $FZ "$J"
 step "loops by match, buffers handed on" python3 newforms.py "$W/nf" 1 $NW "$J"
 step "fuzz Nat" python3 ../nattrial/natfuzz.py 1000 $NF "$J"
@@ -32,5 +33,5 @@ if [ "$M" = full ]; then step "ordinary Lean forms" forms; step "one token chang
   step "Nat / Int helpers damaged" bash ../nattrial/sab.sh; step "Nat / Int operations on edge values" python3 ../nattrial/ops.py "$J"; fi
 unset PGLIB; step "one command, three targets" ./nanoc.sh nat/Gap.lean "$W/c"
 [ -z "${ONLY:-}" ] || { [ $RAN = 1 ] || { echo "no step has the name $ONLY"; exit 2; }; echo "only: $ONLY"; exit 0; }
-[ $RAN = $([ $M = full ] && echo 19 || echo 15) ] || { echo "$RAN steps ran"; exit 1; }
+[ $RAN = $([ $M = full ] && echo 20 || echo 16) ] || { echo "$RAN steps ran"; exit 1; }
 echo "gate $M: all steps ok, $((SECONDS - T0)) s"

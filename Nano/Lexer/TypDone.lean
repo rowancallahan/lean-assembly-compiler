@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypDone: opening a part, going on in a part, and a complete operand (`t212` against `TypSpec.done`). -/
-import Nano.Lexer.TypPart
+import Nano.Lexer.TypSum
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -69,14 +69,14 @@ theorem rej_push (hu : u.length < 33554432) {r env e l stk} (H : Stk t ss P ds u
 theorem rej_same (hu : u.length < 33554000) {r env e l stk} (H : Stk t ss P ds u r env e l stk) (h ex cu : UInt64) : Rej u (t210 u r h ex cu 0) := by
   obtain ⟨q, g, a, b, p, h0, e0, c0, i0, A, -⟩ := H.top
   rw [t210_eq hu A]; exact ⟨⟨_, rfl, by simp⟩, u ++ [q, g, a, b, p, h, ex, lb l, cu], by simp⟩
-theorem rej0 (u : Buf) : Rej u (bpush u 0) := ⟨⟨[0], rfl, by simp⟩, u, rfl⟩
+theorem rej0 (u : Buf) : Rej u (t26 u 0) := ⟨⟨[0], rfl, by simp⟩, u, rfl⟩
 
 theorem ExR.get {e ex} (h : ExR P e ex) (h0 : e ≠ 0) : TyR P e ex := h.resolve_left fun h => h0 h.1
 
 /-- **a complete operand**: `t212` against `done` -/
 theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c : UInt64} {cn : Nat} (hc : TyR P cn c) (i : UInt64) (o : W) :
-    match done s cn with
+    match done ss s cn with
     | none => Rej u (t212 u r c i o).1
     | some (w, s') => (t212 u r c i o).2 = o ++ w ∧ Goes t ss P ds u (t212 u r c i o).1 s' i := by
   obtain ⟨env, stk, e, c0, l⟩ := s
@@ -108,7 +108,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
     subst B4'
     have := plain B (by decide) B1 B2 B3 (by intro f fs h; injection h with h _; subst h; rfl)
     rename_i e2 n2 l2
-    have d : done ⟨env, [⟨.body, e2, n2, l2⟩], e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, [⟨.body, e2, n2, l2⟩], e, cn, l⟩) := rfl
+    have d : done ss ⟨env, [⟨.body, e2, n2, l2⟩], e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, [⟨.body, e2, n2, l2⟩], e, cn, l⟩) := rfl
     rw [d]
     by_cases hb : e ≠ 0 ∧ norm e ≠ norm cn
     · rw [ite_eq_left hb] at this ⊢; exact this
@@ -122,7 +122,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
         cases k <;> simp only [KR, isArg] at B1 ka <;> first | (rw [B1]; decide) | (rw [B1.1]; decide) | cases ka
       have := plain B hg B2 B3 B4 (by intro f fs h; injection h with h _; subst h; exact ka)
       have w : want ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ = e := by cases k <;> first | rfl | cases ka
-      have d : done ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, cn, l⟩) := by
+      have d : done ss ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, cn, l⟩) := by
         unfold done; rw [w]; cases k <;> first | rfl | cases ka
       rw [d]
       by_cases hb : e ≠ 0 ∧ norm e ≠ norm cn
@@ -132,7 +132,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       cases k <;> simp only [isArg] at ka <;> try cases ka
       rename_i ps res mk
       simp only [KR] at B1
-      obtain ⟨rfl, hps, hp, q1, x1, k1, v, fs, fe, A1, hv, R⟩ := B1
+      obtain ⟨rfl, hps, ⟨hp, mk64⟩, q1, x1, k1, v, fs, fe, A1, hv, R, M1, M2⟩ := B1
       obtain ⟨en, rfl⟩ := Ba rfl
       simp only at en B5 B7
       obtain ⟨q', g', a', b', p', h', ex', cu', i', A', S', hh', he'⟩ := B7.top
@@ -143,9 +143,9 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       rename_i y v1 p1 ps1
       have r0 := B.rd0 (by simp); have r1 := B.rd (by omega) 1 (by simp); have r2 := B.rd (by omega) 2 (by simp)
       have r3 := B.rd (by omega) 3 (by simp); have r4 := B.rd (by omega) 4 (by simp); have r6 := B.rd (by omega) 6 (by simp); have r7 := B.rd (by omega) 7 (by simp)
-      have b1 := R1.rd (by omega) 1 (by simp); have a3 := A1.rd (by omega) 3 (by simp); have a5 := A1.rd (by omega) 5 (by simp)
+      have b1 := R1.rd (by omega) 1 (by simp); have a3 := A1.rd (by omega) 3 (by simp); have a4 := A1.rd (by omega) 4 (by simp)
       have s5 := A'.rd (by omega) 5 (by simp); have s6 := A'.rd (by omega) 6 (by simp)
-      simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r0 r1 r2 r3 r4 r6 r7 b1 a3 a5 s5 s6
+      simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r0 r1 r2 r3 r4 r6 r7 b1 a3 a4 s5 s6
       have b2 : (b + 2).toNat = b.toNat + 2 := by have := R1.lt; simp only [List.length_cons, List.length_nil] at this; rw [toU (by simp; omega)]; rfl
       have L3 := R3.lt (by omega)
       have hp1 : TyR P p1 v1 := R2
@@ -153,9 +153,33 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       have T := hp1.same Wd hc
       have drop0 : env.drop (env.length - n1) = env := by rw [en, Nat.sub_self]; rfl
       rw [drop0] at B7 S'
-      have pe : (if (p == 1) = true then bpush o 15 else o) = o ++ (if mk then [15] else []) ∧ (if (p == 1) = true then bpush o 7 else o) = o ++ (if mk then [7] else []) := by
-        rw [hp]; cases mk <;> simp [bpush]
-      simp only [t212, r0, r1, r2, r3, r4, r6, r7, b1, a3, a5, s5, s6, beq_self_eq_true, ite_true, pe.1, pe.2]
+      have pz : p = 0 ↔ mk = 0 := by rw [hp, ← UInt64.toNat_inj]; simp; omega
+      have po : p = 1 ↔ mk = 1 := by rw [hp, ← UInt64.toNat_inj]; simp; omega
+      have pt : p < 2 ↔ mk < 2 := by rw [hp, UInt64.lt_iff_toNat_lt]; simp; omega
+      -- the end of the arguments' rows
+      have E1 : (if p < 2 then bget u (a + 5) else t372 u a (p - 1)) = fe := by
+        by_cases h : mk < 2
+        · rw [ite_eq_left (pt.2 h)]; simpa using (M1 h).rdo (k := 5) (by omega) (by simp)
+        · obtain ⟨T, s, n, s', r', e'⟩ := M2 (by omega)
+          have := t372_ok (by omega) Wd T (isSum_isM s) r' n
+          rw [ite_eq_right (fun h' => h (pt.1 h')), hp, show UInt64.ofNat mk - 1 = UInt64.ofNat (mk - 1) by
+            apply UInt64.toNat_inj.1; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega]
+          apply UInt64.toNat_inj.1; rw [this, a4, e']
+      -- the words after the last one
+      have E2 : (if p = 0 then o else if p = 1 then t26 o 7 else t376 u a (p - 2) o) = o ++ (if mk = 0 then [] else if mk = 1 then [7] else conZ ss res (mk - 2)) := by
+        simp only [pz, po]
+        by_cases h0 : mk = 0
+        · simp [h0]
+        by_cases h1 : mk = 1
+        · simp [h1, bpush]
+        obtain ⟨T, s, n, -⟩ := M2 (by omega)
+        rw [hp, show UInt64.ofNat mk - 2 = UInt64.ofNat (mk - 2) by
+            apply UInt64.toNat_inj.1; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega]
+        simp only [h0, h1, ite_false]; exact t376_ok (by omega) Wd T (isSum_isM s) (by omega) o
+      have E3 : (if p = 0 then o else t26 o 15) = o ++ (if mk ≠ 0 then [15] else []) := by
+        simp only [pz]; by_cases h0 : mk = 0 <;> simp [h0, bpush]
+      simp only [t212, r0, r1, r2, r3, r4, r6, r7, b1, a3, s5, s6, beq_self_eq_true, ite_true, E1]
+      simp only [beq_iff_eq, E2, E3]
       simp only [done, want]
       by_cases ec : norm p1 = norm cn
       · simp only [beq_iff_eq, T, ec, ite_true, ne_eq, not_true_eq_false, and_false, ite_false]
@@ -181,7 +205,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
             rw [UInt64.lt_iff_toNat_lt]; have : 0 < ps1.length := List.length_pos_iff.2 hl; omega
           simp only [this, ite_true, ne_eq, hl, not_false_eq_true]
           refine ⟨trivial, ?_⟩
-          have := goes_push (c := c0) hu B7 (k := .args ps1 res mk) (g := 8) (a := a) (b := b + 2) (p := p) ⟨rfl, hl, hp, q1, x1, k1, v, fs, fe, A1, hv, R3⟩ (by simp)
+          have := goes_push (c := c0) hu B7 (k := .args ps1 res mk) (g := 8) (a := a) (b := b + 2) (p := p) ⟨rfl, hl, ⟨hp, mk64⟩, q1, x1, k1, v, fs, fe, A1, hv, R3, M1, M2⟩ (by simp)
             (e' := 0) (ex := 0) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) l i
           simpa [push, en] using this
       · simp only [beq_iff_eq, T, ite_false, ne_eq, p10, ec, not_false_eq_true, and_self, ite_true]

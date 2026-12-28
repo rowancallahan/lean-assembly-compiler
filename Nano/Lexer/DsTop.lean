@@ -28,6 +28,51 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
 
+/-- the words before the desugaring are bytes -/
+theorem tokLB_byte {p : Bool} {ts : List UInt64} (h : TokLB p ts) : ∀ w ∈ ts, w.toNat < 256 := by
+  have one : ∀ {t : UInt64} {r : List UInt64}, t ≤ 121 → (∀ w ∈ r, w.toNat < 256) → ∀ w ∈ t :: r, w.toNat < 256 := by
+    intro t r ht hr w hw
+    rcases List.mem_cons.1 hw with rfl | hw
+    · have := UInt64.le_iff_toNat_le.1 ht; simp only [UInt64.reduceToNat] at this; omega
+    · exact hr w hw
+  have nm : ∀ {m r : List UInt64}, (∀ b ∈ m, b.toNat < 256) → (∀ w ∈ r, w.toNat < 256) → ∀ w ∈ m.flatMap (fun c => [1, c]) ++ 0 :: r, w.toNat < 256 := by
+    intro m r hm hr w hw
+    simp only [List.mem_append, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with ⟨c, hc, rfl | rfl⟩ | rfl | hw
+    · decide
+    · exact hm _ hc
+    · decide
+    · exact hr w hw
+  induction h with
+  | nil => simp
+  | kw t _ _ hk _ ih =>
+    refine one ?_ ih
+    have := dsTag_le hk; rw [UInt64.le_iff_toNat_le]; simp only [UInt64.reduceToNat]; omega
+  | num bs _ hb _ ih =>
+    intro w hw; simp only [List.cons_append, List.mem_cons, List.mem_append] at hw
+    rcases hw with rfl | hw | hw
+    · decide
+    · exact hb w hw
+    · exact ih w hw
+  | id m _ hb _ ih => rw [List.cons_append]; exact one (by decide) (nm hb.1 ih)
+  | sc o n _ ih =>
+    intro w hw; rcases List.mem_append.1 hw with hw | hw
+    · unfold LexSpec.scopeTok at hw; split at hw
+      · rw [List.mem_singleton.1 hw]; cases o <;> decide
+      · simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_flatMap, List.not_mem_nil, or_false] at hw
+        rcases hw with rfl | rfl | ⟨c, -, rfl | rfl⟩ | rfl
+        · cases o <;> decide
+        · decide
+        · decide
+        · have := c.toNat_lt; simpa using this
+        · decide
+    · exact ih w hw
+  | pp t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
+  | op t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
+  | cm t _ hk _ ih => exact one (hk.elim (fun h => UInt64.le_trans h (by decide)) (fun h => UInt64.le_trans h.2 (by decide))) ih
+  | fn t _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
+  | pr t _ _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
+
 /-- `keep` passes the words on -/
 theorem keep_eq {a b : List UInt64} (h : NameSpec.keep a = some b) : b = a := by
   unfold NameSpec.keep at h; split at h <;> cases h; rfl
@@ -58,7 +103,7 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t
     have hA : t137 (t92 (t138 16777216 t 0 0 0)) ≠ [] := fun e => h (by rw [e]; exact z)
     have h92 : t92 (t138 16777216 t 0 0 0) ≠ [] := fun e => hA (by rw [e]; decide)
     obtain ⟨hp, hl0⟩ := PropSpec.t138_props t ht (fun e => h92 (by rw [e]; decide))
-    obtain ⟨hm, hl92⟩ := t92_sound _ hl0 h92
+    obtain ⟨hm, hl92⟩ := t92_sound _ hl0 (tokLB_byte (props_tokWF hT hp)) h92
     obtain ⟨ha, hl⟩ := t137_sound _ hl92 hA
     have hb := tokT_byte (dsA_tokWF (dsN_tokT (props_tokWF hT hp) hm) ha).1.choose_spec
     unfold ds; rw [hp, Option.bind_some, hm, Option.bind_some, ha, Option.bind_some]
@@ -71,10 +116,10 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
-    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) 
+    (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false)
     (ha : AscSpec.noAsc (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) : ds ts = some ts := by
-  unfold ds PropSpec.props; rw [props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf, Option.bind_some]
+  unfold ds PropSpec.props; rw [props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp, Option.bind_some]
   unfold AscSpec.dsA; rw [ite_eq_left ha, Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   unfold TypSpec.tyDs; rw [ite_eq_left hy]

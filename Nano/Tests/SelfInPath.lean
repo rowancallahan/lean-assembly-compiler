@@ -34,8 +34,8 @@ theorem cal (i j : Nat) (d : DefA) (hd : PC.all[i]? = some d) (hij : i < j := by
 /-! the push-free callees used on the path, exact -/
 theorem X8 (p : UInt64) : F [] 11 PC.d11 [.w p] = .ok [.w (C.s4 [] p)] :=
   exact (ok_11 [] _ (by decide) (good 11 (by decide)) p) (quiet [] 11 (by decide) (by decide) _)
-theorem X181 : F [] 526 PC.d526 [] = .ok [.w C.g_999] :=
-  exact (ok_526 [] _ (by decide) (good 526 (by decide))) (quiet [] 526 (by decide) (by decide) _)
+theorem X181 : F [] 557 PC.d557 [] = .ok [.w C.g_999] :=
+  exact (ok_557 [] _ (by decide) (good 557 (by decide))) (quiet [] 557 (by decide) (by decide) _)
 
 /-! the path.  Each def is first evaluated over ABSTRACT callees (`g<i>`: a list `ms` and functions `G…` with their
 lookup and value as hypotheses), then instantiated (`X<i>`).  With the concrete callee in the goal the kernel, checking
@@ -89,179 +89,179 @@ theorem g14 (ms : List Fn) (G14a G14b : Fn) (h14a : ms[47]? = some G14a) (e14a :
 theorem X14 : F [] 80 PC.d80 [] = .ok [.b []] := g14 _ _ _ (cal 47 80 PC.d47 rfl) X14a (cal 79 80 PC.d79 rfl) X14b
 
 /-! the match desugaring on no tokens: `t11` (push-free) finds no `match`, so `t10` returns its input -/
-theorem X27 : F [] 118 PC.d118 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_118 [] _ (by decide) (good 118 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 118 (by decide) (by decide) _)
+theorem X27 : F [] 122 PC.d122 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_122 [] _ (by decide) (good 122 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 122 (by decide) (by decide) _)
   have e : C.t11 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 /-! the scope frame on no tokens: `t19` (push-free) finds no marker, so `t50` hands its input to `t97` and `t128` -/
-theorem X27b : F [] 122 PC.d122 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_122 [] _ (by decide) (good 122 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 122 (by decide) (by decide) _)
+theorem X27b : F [] 126 PC.d126 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_126 [] _ (by decide) (good 126 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 126 (by decide) (by decide) _)
   have e : C.t19 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 /-! no `let x := []` in no tokens: `t21` (push-free) accepts -/
-theorem X27c : F [] 120 PC.d120 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_120 [] _ (by decide) (good 120 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 120 (by decide) (by decide) _)
+theorem X27c : F [] 124 PC.d124 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_124 [] _ (by decide) (good 124 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 124 (by decide) (by decide) _)
   have e : C.t21 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28a (ms : List Fn) (G27 G21 : Fn) (h27 : ms[118]? = some G27) (e27 : G27 [.w 16777216, .b [], .w 0] = .ok [.w 1])
-    (h21 : ms[120]? = some G21) (e21 : G21 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d121 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d121]
-  simp [PC.b121, ev, evL, NanoMain.val, prim, h27, e27, h21, e21, bind, Except.bind, pure, Except.pure]
-theorem X28a : F [] 121 PC.d121 [.b []] = .ok [.b []] :=
-  g28a _ _ _ (cal 118 121 PC.d118 rfl) X27 (cal 120 121 PC.d120 rfl) X27c
+theorem g28a (ms : List Fn) (G27 G21 : Fn) (h27 : ms[122]? = some G27) (e27 : G27 [.w 16777216, .b [], .w 0] = .ok [.w 1])
+    (h21 : ms[124]? = some G21) (e21 : G21 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d125 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d125]
+  simp [PC.b125, ev, evL, NanoMain.val, prim, h27, e27, h21, e21, bind, Except.bind, pure, Except.pure]
+theorem X28a : F [] 125 PC.d125 [.b []] = .ok [.b []] :=
+  g28a _ _ _ (cal 122 125 PC.d122 rfl) X27 (cal 124 125 PC.d124 rfl) X27c
 
 /-! the pipeline pass on no tokens: `t40` (push-free) finds no pipeline token, so `t30` returns its input -/
-theorem X27d : F [] 134 PC.d134 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_134 [] _ (by decide) (good 134 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 134 (by decide) (by decide) _)
+theorem X27d : F [] 138 PC.d138 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_138 [] _ (by decide) (good 138 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 138 (by decide) (by decide) _)
   have e : C.t40 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28b (ms : List Fn) (G40 : Fn) (h40 : ms[134]? = some G40) (e40 : G40 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d135 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d135]
-  simp [PC.b135, ev, evL, NanoMain.val, prim, h40, e40, bind, Except.bind, pure, Except.pure]
-theorem X28b : F [] 135 PC.d135 [.b []] = .ok [.b []] := g28b _ _ (cal 134 135 PC.d134 rfl) X27d
+theorem g28b (ms : List Fn) (G40 : Fn) (h40 : ms[138]? = some G40) (e40 : G40 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d139 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d139]
+  simp [PC.b139, ev, evL, NanoMain.val, prim, h40, e40, bind, Except.bind, pure, Except.pure]
+theorem X28b : F [] 139 PC.d139 [.b []] = .ok [.b []] := g28b _ _ (cal 138 139 PC.d138 rfl) X27d
 
 /-! the condition stage on no tokens: `t27` (push-free) finds nothing to rewrite, so `t41` returns its input -/
-theorem X28c : F [] 139 PC.d139 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_139 [] _ (by decide) (good 139 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 139 (by decide) (by decide) _)
+theorem X28c : F [] 143 PC.d143 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_143 [] _ (by decide) (good 143 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 143 (by decide) (by decide) _)
   have e : C.t27 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28d (ms : List Fn) (G27 : Fn) (h27 : ms[139]? = some G27) (e27 : G27 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d146 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d146]
-  simp [PC.b146, ev, evL, NanoMain.val, prim, h27, e27, bind, Except.bind, pure, Except.pure]
-theorem X28d : F [] 146 PC.d146 [.b []] = .ok [.b []] := g28d _ _ (cal 139 146 PC.d139 rfl) X28c
+theorem g28d (ms : List Fn) (G27 : Fn) (h27 : ms[143]? = some G27) (e27 : G27 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d150 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d150]
+  simp [PC.b150, ev, evL, NanoMain.val, prim, h27, e27, bind, Except.bind, pure, Except.pure]
+theorem X28d : F [] 150 PC.d150 [.b []] = .ok [.b []] := g28d _ _ (cal 143 150 PC.d143 rfl) X28c
 
 /-! the definition forms on no tokens: `t123` (push-free) finds nothing to rewrite, so `t127` returns its input -/
-theorem X28e : F [] 175 PC.d175 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1] := by
-  have h := exact (ok_175 [] _ (by decide) (good 175 (by decide)) 16777216 [] 0 0 1 (by decide)) (quiet [] 175 (by decide) (by decide) _)
+theorem X28e : F [] 179 PC.d179 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1] := by
+  have h := exact (ok_179 [] _ (by decide) (good 179 (by decide)) 16777216 [] 0 0 1 (by decide)) (quiet [] 179 (by decide) (by decide) _)
   have e : C.t123 16777216 [] 0 0 1 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28f (ms : List Fn) (G123 : Fn) (h123 : ms[175]? = some G123)
-    (e123 : G123 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1]) : defMean [] κC ms PC.d178 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d178]
-  simp [PC.b178, ev, evL, NanoMain.val, prim, setSlots, h123, e123, bind, Except.bind, pure, Except.pure]
-theorem X28f : F [] 178 PC.d178 [.b []] = .ok [.b []] := g28f _ _ (cal 175 178 PC.d175 rfl) X28e
+theorem g28f (ms : List Fn) (G123 : Fn) (h123 : ms[179]? = some G123)
+    (e123 : G123 [.w 16777216, .b [], .w 0, .w 0, .w 1] = .ok [.w 1]) : defMean [] κC ms PC.d182 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d182]
+  simp [PC.b182, ev, evL, NanoMain.val, prim, setSlots, h123, e123, bind, Except.bind, pure, Except.pure]
+theorem X28f : F [] 182 PC.d182 [.b []] = .ok [.b []] := g28f _ _ (cal 179 182 PC.d179 rfl) X28e
 
 /-! the counter stage on no tokens: `t11` finds no `match`, so `t152` returns its input -/
-theorem g28h (ms : List Fn) (G11 : Fn) (h11 : ms[118]? = some G11) (e11 : G11 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d195 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d195]
-  simp [PC.b195, ev, evL, NanoMain.val, prim, h11, e11, bind, Except.bind, pure, Except.pure]
-theorem X28h : F [] 195 PC.d195 [.b []] = .ok [.b []] := g28h _ _ (cal 118 195 PC.d118 rfl) X27
+theorem g28h (ms : List Fn) (G11 : Fn) (h11 : ms[122]? = some G11) (e11 : G11 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d199 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d199]
+  simp [PC.b199, ev, evL, NanoMain.val, prim, h11, e11, bind, Except.bind, pure, Except.pure]
+theorem X28h : F [] 199 PC.d199 [.b []] = .ok [.b []] := g28h _ _ (cal 122 199 PC.d122 rfl) X27
 
 /-! comparisons as values on no tokens: the scan `t350` (push-free) finds none, so `t344` returns its input -/
-theorem X350 : F [] 210 PC.d210 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.w 1] := by
-  have h := exact (ok_210 [] _ (by decide) (good 210 (by decide)) 16777216 [] 0 0 0 (by decide)) (quiet [] 210 (by decide) (by decide) _)
+theorem X350 : F [] 214 PC.d214 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.w 1] := by
+  have h := exact (ok_214 [] _ (by decide) (good 214 (by decide)) 16777216 [] 0 0 0 (by decide)) (quiet [] 214 (by decide) (by decide) _)
   have e : C.t350 16777216 [] 0 0 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
-theorem g344 (ms : List Fn) (G : Fn) (h : ms[210]? = some G) (e : G [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d211 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d211]
-  simp [PC.b211, ev, evL, NanoMain.val, prim, h, e, bind, Except.bind, pure, Except.pure]
-theorem X344 : F [] 211 PC.d211 [.b []] = .ok [.b []] := g344 _ _ (cal 210 211 PC.d210 rfl) X350
+theorem g344 (ms : List Fn) (G : Fn) (h : ms[214]? = some G) (e : G [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d215 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d215]
+  simp [PC.b215, ev, evL, NanoMain.val, prim, h, e, bind, Except.bind, pure, Except.pure]
+theorem X344 : F [] 215 PC.d215 [.b []] = .ok [.b []] := g344 _ _ (cal 214 215 PC.d214 rfl) X350
 
 /-! `t128`: the definition forms, the counter stage, the pipeline pass, the condition stage, the match desugaring -/
 theorem g28g (ms : List Fn) (G45 G30 G41 G127 G152 G344 : Fn)
-    (h45 : ms[121]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) (h30 : ms[135]? = some G30) (e30 : G30 [.b []] = .ok [.b []])
-    (h41 : ms[146]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) (h127 : ms[178]? = some G127) (e127 : G127 [.b []] = .ok [.b []])
-    (h152 : ms[195]? = some G152) (e152 : G152 [.b []] = .ok [.b []])
-    (h344 : ms[211]? = some G344) (e344 : G344 [.b []] = .ok [.b []]) :
-    defMean [] κC ms PC.d212 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d212]
-  simp [PC.b212, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, h152, e152, h344, e344, bind, Except.bind, pure, Except.pure]
-theorem X28g : F [] 212 PC.d212 [.b []] = .ok [.b []] :=
-  g28g _ _ _ _ _ _ _ (cal 121 212 PC.d121 rfl) X28a (cal 135 212 PC.d135 rfl) X28b (cal 146 212 PC.d146 rfl) X28d
-    (cal 178 212 PC.d178 rfl) X28f (cal 195 212 PC.d195 rfl) X28h (cal 211 212 PC.d211 rfl) X344
+    (h45 : ms[125]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) (h30 : ms[139]? = some G30) (e30 : G30 [.b []] = .ok [.b []])
+    (h41 : ms[150]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) (h127 : ms[182]? = some G127) (e127 : G127 [.b []] = .ok [.b []])
+    (h152 : ms[199]? = some G152) (e152 : G152 [.b []] = .ok [.b []])
+    (h344 : ms[215]? = some G344) (e344 : G344 [.b []] = .ok [.b []]) :
+    defMean [] κC ms PC.d216 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d216]
+  simp [PC.b216, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, h152, e152, h344, e344, bind, Except.bind, pure, Except.pure]
+theorem X28g : F [] 216 PC.d216 [.b []] = .ok [.b []] :=
+  g28g _ _ _ _ _ _ _ (cal 125 216 PC.d125 rfl) X28a (cal 139 216 PC.d139 rfl) X28b (cal 150 216 PC.d150 rfl) X28d
+    (cal 182 216 PC.d182 rfl) X28f (cal 199 216 PC.d199 rfl) X28h (cal 215 216 PC.d215 rfl) X344
 
 /-! the operator pass on no tokens: `t96` (push-free) finds no operator form, so `t97` returns its input -/
-theorem X96 : F [] 157 PC.d157 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
-  have h := exact (ok_157 [] _ (by decide) (good 157 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 157 (by decide) (by decide) _)
+theorem X96 : F [] 161 PC.d161 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
+  have h := exact (ok_161 [] _ (by decide) (good 161 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 161 (by decide) (by decide) _)
   have e : C.t96 16777216 [] 0 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g97 (ms : List Fn) (G96 : Fn) (h96 : ms[157]? = some G96) (e96 : G96 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d158 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d158]
-  simp [PC.b158, ev, evL, NanoMain.val, prim, setSlots, h96, e96, bind, Except.bind, pure, Except.pure]
-theorem X97 : F [] 158 PC.d158 [.b []] = .ok [.b []] := g97 _ _ (cal 157 158 PC.d157 rfl) X96
+theorem g97 (ms : List Fn) (G96 : Fn) (h96 : ms[161]? = some G96) (e96 : G96 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d162 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d162]
+  simp [PC.b162, ev, evL, NanoMain.val, prim, setSlots, h96, e96, bind, Except.bind, pure, Except.pure]
+theorem X97 : F [] 162 PC.d162 [.b []] = .ok [.b []] := g97 _ _ (cal 161 162 PC.d161 rfl) X96
 
 /-! the names with dots and the projections on no tokens: the scan `t351` (push-free) finds none, so `t352` returns its input -/
-theorem X351 : F [] 238 PC.d238 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_238 [] _ (by decide) (good 238 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 238 (by decide) (by decide) _)
+theorem X351 : F [] 253 PC.d253 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_253 [] _ (by decide) (good 253 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 253 (by decide) (by decide) _)
   have e : C.t351 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
-theorem g352 (ms : List Fn) (G : Fn) (h : ms[238]? = some G) (e : G [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d239 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d239]
-  simp [PC.b239, ev, evL, NanoMain.val, prim, h, e, bind, Except.bind, pure, Except.pure]
-theorem X352 : F [] 239 PC.d239 [.b []] = .ok [.b []] := g352 _ _ (cal 238 239 PC.d238 rfl) X351
+theorem g352 (ms : List Fn) (G : Fn) (h : ms[253]? = some G) (e : G [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d254 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d254]
+  simp [PC.b254, ev, evL, NanoMain.val, prim, h, e, bind, Except.bind, pure, Except.pure]
+theorem X352 : F [] 254 PC.d254 [.b []] = .ok [.b []] := g352 _ _ (cal 253 254 PC.d253 rfl) X351
 
-theorem g28 (ms : List Fn) (G46 G352 G97 G128 : Fn) (h352 : ms[239]? = some G352) (e352 : G352 [.b []] = .ok [.b []]) (h46 : ms[122]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
-    (h97 : ms[158]? = some G97) (e97 : G97 [.b []] = .ok [.b []]) (h128 : ms[212]? = some G128) (e128 : G128 [.b []] = .ok [.b []]) : defMean [] κC ms PC.d240 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d240]
-  simp [PC.b240, ev, evL, NanoMain.val, prim, h46, e46, h352, e352, h97, e97, h128, e128, bind, Except.bind, pure, Except.pure]
-theorem X28 : F [] 240 PC.d240 [.b []] = .ok [.b []] :=
-  g28 _ _ _ _ _ (cal 239 240 PC.d239 rfl) X352 (cal 122 240 PC.d122 rfl) X27b (cal 158 240 PC.d158 rfl) X97 (cal 212 240 PC.d212 rfl) X28g
+theorem g28 (ms : List Fn) (G46 G352 G97 G128 : Fn) (h352 : ms[254]? = some G352) (e352 : G352 [.b []] = .ok [.b []]) (h46 : ms[126]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
+    (h97 : ms[162]? = some G97) (e97 : G97 [.b []] = .ok [.b []]) (h128 : ms[216]? = some G128) (e128 : G128 [.b []] = .ok [.b []]) : defMean [] κC ms PC.d255 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d255]
+  simp [PC.b255, ev, evL, NanoMain.val, prim, h46, e46, h352, e352, h97, e97, h128, e128, bind, Except.bind, pure, Except.pure]
+theorem X28 : F [] 255 PC.d255 [.b []] = .ok [.b []] :=
+  g28 _ _ _ _ _ (cal 254 255 PC.d254 rfl) X352 (cal 126 255 PC.d126 rfl) X27b (cal 162 255 PC.d162 rfl) X97 (cal 216 255 PC.d216 rfl) X28g
 
 /-! the fuel-clause steps on no tokens: `t55` (push-free) finds no step clause first and `t51` (push-free) no `_`, so
 `t58` and `t54` return their input, and `t10` = `t54 (t58 (t50 t))` returns the empty Buf -/
-theorem X28s : F [] 246 PC.d246 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
-  have h := exact (ok_246 [] _ (by decide) (good 246 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 246 (by decide) (by decide) _)
+theorem X28s : F [] 261 PC.d261 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
+  have h := exact (ok_261 [] _ (by decide) (good 261 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 261 (by decide) (by decide) _)
   have e : C.t55 16777216 [] 0 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem X28w : F [] 241 PC.d241 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_241 [] _ (by decide) (good 241 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 241 (by decide) (by decide) _)
+theorem X28w : F [] 256 PC.d256 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_256 [] _ (by decide) (good 256 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 256 (by decide) (by decide) _)
   have e : C.t51 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28s (ms : List Fn) (G55 : Fn) (h55 : ms[246]? = some G55) (e55 : G55 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d249 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d249]
-  simp [PC.b249, ev, evL, NanoMain.val, prim, h55, e55, bind, Except.bind, pure, Except.pure]
-theorem X28S : F [] 249 PC.d249 [.b []] = .ok [.b []] := g28s _ _ (cal 246 249 PC.d246 rfl) X28s
+theorem g28s (ms : List Fn) (G55 : Fn) (h55 : ms[261]? = some G55) (e55 : G55 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d264 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d264]
+  simp [PC.b264, ev, evL, NanoMain.val, prim, h55, e55, bind, Except.bind, pure, Except.pure]
+theorem X28S : F [] 264 PC.d264 [.b []] = .ok [.b []] := g28s _ _ (cal 261 264 PC.d261 rfl) X28s
 
-theorem g28w (ms : List Fn) (G51 : Fn) (h51 : ms[241]? = some G51) (e51 : G51 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d244 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d244]
-  simp [PC.b244, ev, evL, NanoMain.val, prim, h51, e51, bind, Except.bind, pure, Except.pure]
-theorem X28W : F [] 244 PC.d244 [.b []] = .ok [.b []] := g28w _ _ (cal 241 244 PC.d241 rfl) X28w
+theorem g28w (ms : List Fn) (G51 : Fn) (h51 : ms[256]? = some G51) (e51 : G51 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d259 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d259]
+  simp [PC.b259, ev, evL, NanoMain.val, prim, h51, e51, bind, Except.bind, pure, Except.pure]
+theorem X28W : F [] 259 PC.d259 [.b []] = .ok [.b []] := g28w _ _ (cal 256 259 PC.d256 rfl) X28w
 
 /-! no tokens, no `_`: `t80` (push-free) returns its input, so `t10` returns what stages 1-6 return -/
-theorem X80 : F [] 250 PC.d250 [.w 16777216, .b [], .w 0, .w 0] = .ok [.b []] := by
-  have h := exact (ok_250 [] _ (by decide) (good 250 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 250 (by decide) (by decide) _)
+theorem X80 : F [] 265 PC.d265 [.w 16777216, .b [], .w 0, .w 0] = .ok [.b []] := by
+  have h := exact (ok_265 [] _ (by decide) (good 265 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 265 (by decide) (by decide) _)
   have e : C.t80 16777216 [] 0 0 = [] := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g28t (ms : List Fn) (G50 G58 G54 G80 : Fn) (h50 : ms[240]? = some G50) (e50 : G50 [.b []] = .ok [.b []])
-    (h58 : ms[249]? = some G58) (e58 : G58 [.b []] = .ok [.b []]) (h54 : ms[244]? = some G54) (e54 : G54 [.b []] = .ok [.b []])
-    (h80 : ms[250]? = some G80) (e80 : G80 [.w 16777216, .b [], .w 0, .w 0] = .ok [.b []]) :
-    defMean [] κC ms PC.d251 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d251]
-  simp [PC.b251, ev, evL, NanoMain.val, prim, h50, e50, h58, e58, h54, e54, h80, e80, bind, Except.bind, pure, Except.pure]
-theorem X28T : F [] 251 PC.d251 [.b []] = .ok [.b []] :=
-  g28t _ _ _ _ _ (cal 240 251 PC.d240 rfl) X28 (cal 249 251 PC.d249 rfl) X28S (cal 244 251 PC.d244 rfl) X28W
-    (cal 250 251 PC.d250 rfl) X80
+theorem g28t (ms : List Fn) (G50 G58 G54 G80 : Fn) (h50 : ms[255]? = some G50) (e50 : G50 [.b []] = .ok [.b []])
+    (h58 : ms[264]? = some G58) (e58 : G58 [.b []] = .ok [.b []]) (h54 : ms[259]? = some G54) (e54 : G54 [.b []] = .ok [.b []])
+    (h80 : ms[265]? = some G80) (e80 : G80 [.w 16777216, .b [], .w 0, .w 0] = .ok [.b []]) :
+    defMean [] κC ms PC.d266 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d266]
+  simp [PC.b266, ev, evL, NanoMain.val, prim, h50, e50, h58, e58, h54, e54, h80, e80, bind, Except.bind, pure, Except.pure]
+theorem X28T : F [] 266 PC.d266 [.b []] = .ok [.b []] :=
+  g28t _ _ _ _ _ (cal 255 266 PC.d255 rfl) X28 (cal 264 266 PC.d264 rfl) X28S (cal 259 266 PC.d259 rfl) X28W
+    (cal 265 266 PC.d265 rfl) X80
 
 /-! the ascription stage on no tokens: `t133` (push-free) finds no ascribed let, so `t137` returns its input -/
-theorem X133 : F [] 253 PC.d253 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_253 [] _ (by decide) (good 253 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 253 (by decide) (by decide) _)
+theorem X133 : F [] 268 PC.d268 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_268 [] _ (by decide) (good 268 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 268 (by decide) (by decide) _)
   have e : C.t133 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g137 (ms : List Fn) (G133 : Fn) (h133 : ms[253]? = some G133) (e133 : G133 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d257 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d257]
-  simp [PC.b257, ev, evL, NanoMain.val, h133, e133, bind, Except.bind, pure, Except.pure]
-theorem X137 : F [] 257 PC.d257 [.b []] = .ok [.b []] := g137 _ _ (cal 253 257 PC.d253 rfl) X133
+theorem g137 (ms : List Fn) (G133 : Fn) (h133 : ms[268]? = some G133) (e133 : G133 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d272 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d272]
+  simp [PC.b272, ev, evL, NanoMain.val, h133, e133, bind, Except.bind, pure, Except.pure]
+theorem X137 : F [] 272 PC.d272 [.b []] = .ok [.b []] := g137 _ _ (cal 268 272 PC.d268 rfl) X133
 
 /-! the def-name check on no tokens: `j10` (push-free) accepts, so `t10` returns what `t137 (t92 (t138 t))` returns -/
 theorem X27j : F [] 88 PC.d88 [.b []] = .ok [.w 1] := by
@@ -270,32 +270,32 @@ theorem X27j : F [] 88 PC.d88 [.b []] = .ok [.w 1] := by
   simpa [enc, Enc.enc, e, F] using h
 
 /-! the propositional spellings on no tokens: `t138` (push-free) returns its input -/
-theorem X138 : F [] 260 PC.d260 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.b []] := by
-  have h := exact (ok_260 [] _ (by decide) (good 260 (by decide)) 16777216 [] 0 0 0 (by decide)) (quiet [] 260 (by decide) (by decide) _)
+theorem X138 : F [] 275 PC.d275 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.b []] := by
+  have h := exact (ok_275 [] _ (by decide) (good 275 (by decide)) 16777216 [] 0 0 0 (by decide)) (quiet [] 275 (by decide) (by decide) _)
   have e : C.t138 16777216 [] 0 0 0 = [] := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 /-! the types on no tokens: `t254` (push-free) finds nothing for it, so `t255` returns its input -/
-theorem X254 : F [] 335 PC.d335 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_335 [] _ (by decide) (good 335 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 335 (by decide) (by decide) _)
+theorem X254 : F [] 366 PC.d366 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_366 [] _ (by decide) (good 366 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 366 (by decide) (by decide) _)
   have e : C.t254 16777216 [] 0 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
-theorem g255 (ms : List Fn) (G254 : Fn) (h254 : ms[335]? = some G254) (e254 : G254 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
-    defMean [] κC ms PC.d339 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d339]
-  simp [PC.b339, ev, evL, NanoMain.val, prim, h254, e254, bind, Except.bind, pure, Except.pure]
-theorem X255 : F [] 339 PC.d339 [.b []] = .ok [.b []] := g255 _ _ (cal 335 339 PC.d335 rfl) X254
+theorem g255 (ms : List Fn) (G254 : Fn) (h254 : ms[366]? = some G254) (e254 : G254 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+    defMean [] κC ms PC.d370 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d370]
+  simp [PC.b370, ev, evL, NanoMain.val, prim, h254, e254, bind, Except.bind, pure, Except.pure]
+theorem X255 : F [] 370 PC.d370 [.b []] = .ok [.b []] := g255 _ _ (cal 366 370 PC.d366 rfl) X254
 
-theorem g28n (ms : List Fn) (G138 G70 G137 G10 G255 : Fn) (h255 : ms[339]? = some G255) (e255 : G255 [.b []] = .ok [.b []]) (h138 : ms[260]? = some G138)
-    (e138 : G138 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.b []]) (h70 : ms[251]? = some G70) (e70 : G70 [.b []] = .ok [.b []])
-    (h137 : ms[257]? = some G137) (e137 : G137 [.b []] = .ok [.b []])
+theorem g28n (ms : List Fn) (G138 G70 G137 G10 G255 : Fn) (h255 : ms[370]? = some G255) (e255 : G255 [.b []] = .ok [.b []]) (h138 : ms[275]? = some G138)
+    (e138 : G138 [.w 16777216, .b [], .w 0, .w 0, .w 0] = .ok [.b []]) (h70 : ms[266]? = some G70) (e70 : G70 [.b []] = .ok [.b []])
+    (h137 : ms[272]? = some G137) (e137 : G137 [.b []] = .ok [.b []])
     (h10 : ms[88]? = some G10) (e10 : G10 [.b []] = .ok [.w 1]) :
-    defMean [] κC ms PC.d340 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d340]
-  simp [PC.b340, ev, evL, NanoMain.val, prim, setSlots, h138, e138, h70, e70, h137, e137, h10, e10, h255, e255, bind, Except.bind, pure, Except.pure]
-theorem X28N : F [] 340 PC.d340 [.b []] = .ok [.b []] :=
-  g28n _ _ _ _ _ _ (cal 339 340 PC.d339 rfl) X255 (cal 260 340 PC.d260 rfl) X138 (cal 251 340 PC.d251 rfl) X28T (cal 257 340 PC.d257 rfl) X137 (cal 88 340 PC.d88 rfl) X27j
+    defMean [] κC ms PC.d371 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d371]
+  simp [PC.b371, ev, evL, NanoMain.val, prim, setSlots, h138, e138, h70, e70, h137, e137, h10, e10, h255, e255, bind, Except.bind, pure, Except.pure]
+theorem X28N : F [] 371 PC.d371 [.b []] = .ok [.b []] :=
+  g28n _ _ _ _ _ _ (cal 370 371 PC.d370 rfl) X255 (cal 275 371 PC.d275 rfl) X138 (cal 266 371 PC.d266 rfl) X28T (cal 272 371 PC.d272 rfl) X137 (cal 88 371 PC.d88 rfl) X27j
 
 /-- a loop that pushes one 0 per step: `n` pushes, below the capacity -/
 theorem push_loop {fz fs : List W → Out} (hz : ∀ w l, fz [.w w, .b l] = .ok (.inl [.b l]))
@@ -326,48 +326,48 @@ theorem defMean_loop_ok {ms : List Fn} {d : DefA} {z s : Nd} {w0 : UInt64} {rest
   rw [ite_eq_left ⟨hlen, hk⟩, hb]
   simp only [List.cons_append, ev, hr, NanoMain.val, bind, Except.bind, pure, Except.pure, hv, ite_true]
 
-theorem X15 : F [] 341 PC.d341 [.w ly%tok, .b []] = .ok [.b H0] := by
-  have h := push_loop (fz := fun e => ev ⟨[], κC, Pre [] 68⟩ PC.z341 e) (fs := fun e => ev ⟨[], κC, Pre [] 68⟩ PC.s341 e)
-    (fun w l => by simp [PC.z341, ev]) (fun w l hl => by
-      simp [PC.s341, ev, evL, NanoMain.val, prim, push, hl, bind, Except.bind, pure, Except.pure]) ly%tok [] ly%tok (by decide)
+theorem X15 : F [] 372 PC.d372 [.w ly%tok, .b []] = .ok [.b H0] := by
+  have h := push_loop (fz := fun e => ev ⟨[], κC, Pre [] 68⟩ PC.z372 e) (fs := fun e => ev ⟨[], κC, Pre [] 68⟩ PC.s372 e)
+    (fun w l => by simp [PC.z372, ev]) (fun w l hl => by
+      simp [PC.s372, ev, evL, NanoMain.val, prim, push, hl, bind, Except.bind, pure, Except.pure]) ly%tok [] ly%tok (by decide)
   rw [← H0_eq] at h
-  exact defMean_loop_ok (z := PC.z341) (s := PC.s341) rfl rfl (by decide) rfl h
+  exact defMean_loop_ok (z := PC.z372) (s := PC.s372) rfl rfl (by decide) rfl h
 
-theorem g31 (ms : List Fn) (G15 : Fn) (r : List UInt64) (h15 : ms[341]? = some G15)
-    (e15 : G15 [.w ly%tok, .b []] = .ok [.b r]) : defMean [] κC ms PC.d357 [.b []] = .ok [.b r] := by
-  simp only [defMean, PC.d357]
-  simp [PC.b357, ev, evL, NanoMain.val, h15, e15, bind, Except.bind, pure, Except.pure]
-theorem X31 : F [] 357 PC.d357 [.b []] = .ok [.b H0] := g31 _ _ _ (cal 341 357 PC.d341 rfl) X15
+theorem g31 (ms : List Fn) (G15 : Fn) (r : List UInt64) (h15 : ms[372]? = some G15)
+    (e15 : G15 [.w ly%tok, .b []] = .ok [.b r]) : defMean [] κC ms PC.d388 [.b []] = .ok [.b r] := by
+  simp only [defMean, PC.d388]
+  simp [PC.b388, ev, evL, NanoMain.val, h15, e15, bind, Except.bind, pure, Except.pure]
+theorem X31 : F [] 388 PC.d388 [.b []] = .ok [.b H0] := g31 _ _ _ (cal 372 388 PC.d372 rfl) X15
 
-theorem X38 (h : List UInt64) : F [] 364 PC.d364 [.w 16777216, .b [], .w 0, .b h] = .ok [.b h] := by
-  simp only [F, defMean, PC.d364, ev]
-  simp [loopRun_big, PC.z364, PC.s364, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
+theorem X38 (h : List UInt64) : F [] 395 PC.d395 [.w 16777216, .b [], .w 0, .b h] = .ok [.b h] := by
+  simp only [F, defMean, PC.d395, ev]
+  simp [loopRun_big, PC.z395, PC.s395, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
 
-theorem X160 : F [] 505 PC.d505 [.b []] = .ok [.b []] := by
-  simp only [F, defMean, PC.d505]
-  simp [PC.b505, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
+theorem X160 : F [] 536 PC.d536 [.b []] = .ok [.b []] := by
+  simp only [F, defMean, PC.d536]
+  simp [PC.b536, ev, evL, NanoMain.val, prim, setSlots, bind, Except.bind, pure, Except.pure]
 
-theorem X231 (u : UInt64) : F [] 590 PC.d590 [.b [], .w u] = .ok [.b []] := by
-  simp only [F, defMean, PC.d590]
-  simp [PC.b590, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
+theorem X231 (u : UInt64) : F [] 621 PC.d621 [.b [], .w u] = .ok [.b []] := by
+  simp only [F, defMean, PC.d621]
+  simp [PC.b621, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
-theorem g232 (ms : List Fn) (G181 G231 : Fn) (u : UInt64) (h181 : ms[526]? = some G181) (h231 : ms[590]? = some G231)
+theorem g232 (ms : List Fn) (G181 G231 : Fn) (u : UInt64) (h181 : ms[557]? = some G181) (h231 : ms[621]? = some G231)
     (e181 : G181 [] = .ok [.w u]) (e231 : G231 [.b [], .w u] = .ok [.b []]) :
-    defMean [] κC ms PC.d591 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d591]
-  simp [PC.b591, ev, evL, NanoMain.val, h181, h231, e181, e231, bind, Except.bind, pure, Except.pure]
-theorem X232 : F [] 591 PC.d591 [.b []] = .ok [.b []] :=
-  g232 _ _ _ _ (cal 526 591 PC.d526 rfl) (cal 590 591 PC.d590 rfl) X181 (X231 _)
+    defMean [] κC ms PC.d622 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d622]
+  simp [PC.b622, ev, evL, NanoMain.val, h181, h231, e181, e231, bind, Except.bind, pure, Except.pure]
+theorem X232 : F [] 622 PC.d622 [.b []] = .ok [.b []] :=
+  g232 _ _ _ _ (cal 557 622 PC.d557 rfl) (cal 621 622 PC.d621 rfl) X181 (X231 _)
 
 /-! ### the parser on no tokens -/
-theorem X16 : F [] 342 PC.d342 [] = .ok [.w C.d1] :=
-  exact (ok_342 [] _ (by decide) (good 342 (by decide))) (quiet [] 342 (by decide) (by decide) _)
-theorem X26 : F [] 352 PC.d352 [] = .ok [.w C.d11] :=
-  exact (ok_352 [] _ (by decide) (good 352 (by decide))) (quiet [] 352 (by decide) (by decide) _)
-theorem X56 (h : List UInt64) (c a b : UInt64) : F [] 382 PC.d382 [.b h, .w c, .w a, .w b] = .ok [.b (C.v1 h c a b)] :=
-  exact (ok_382 [] _ (by decide) (good 382 (by decide)) h c a b) (quiet [] 382 (by decide) (by decide) _)
-theorem X95 (h : List UInt64) (a b : UInt64) : F [] 427 PC.d427 [.b h, .w a, .w b] = .ok [.b (C.v127 h a b)] :=
-  exact (ok_427 [] _ (by decide) (good 427 (by decide)) h a b) (quiet [] 427 (by decide) (by decide) _)
+theorem X16 : F [] 373 PC.d373 [] = .ok [.w C.d1] :=
+  exact (ok_373 [] _ (by decide) (good 373 (by decide))) (quiet [] 373 (by decide) (by decide) _)
+theorem X26 : F [] 383 PC.d383 [] = .ok [.w C.d11] :=
+  exact (ok_383 [] _ (by decide) (good 383 (by decide))) (quiet [] 383 (by decide) (by decide) _)
+theorem X56 (h : List UInt64) (c a b : UInt64) : F [] 413 PC.d413 [.b h, .w c, .w a, .w b] = .ok [.b (C.v1 h c a b)] :=
+  exact (ok_413 [] _ (by decide) (good 413 (by decide)) h c a b) (quiet [] 413 (by decide) (by decide) _)
+theorem X95 (h : List UInt64) (a b : UInt64) : F [] 458 PC.d458 [.b h, .w a, .w b] = .ok [.b (C.v127 h a b)] :=
+  exact (ok_458 [] _ (by decide) (good 458 (by decide)) h a b) (quiet [] 458 (by decide) (by decide) _)
 
 /-- a plain def's meaning from its body's value -/
 theorem defMean_plain_ok {ms : List Fn} {d : DefA} {e : Nd} {ps v : List W} (hb : d.body = e) (hlen : ps.length = d.npw)
@@ -387,41 +387,41 @@ theorem ev_ite_eq {cx : Ctx} {a b t e : Nd} {env : List W} {x y : UInt64} (ha : 
 theorem ev_const (cx : Ctx) (c : UInt64) (env : List W) : ev cx (.const c) env = .ok (.inl [.w c]) := by simp [ev]
 
 /-- the dispatcher at task 60 calls `v127` (id 97) -/
-theorem g117 (ms : List Fn) (G95 : Fn) (V : List UInt64 → UInt64 → UInt64 → List UInt64) (h95 : ms[427]? = some G95)
+theorem g117 (ms : List Fn) (G95 : Fn) (V : List UInt64 → UInt64 → UInt64 → List UInt64) (h95 : ms[458]? = some G95)
     (e95 : ∀ h a b, G95 [.b h, .w a, .w b] = .ok [.b (V h a b)]) (h : List UInt64) (a b : UInt64) :
-    defMean [] κC ms PC.d454 [.b h, .w 60, .w a, .w b] = .ok [.b (V h a b)] := by
+    defMean [] κC ms PC.d485 [.b h, .w 60, .w a, .w b] = .ok [.b (V h a b)] := by
   have hc : ev ⟨[], κC, ms⟩ (.loc 1 1) [.b h, .w 60, .w a, .w b] = .ok (.inl [.w 60]) := by simp [ev]
-  refine defMean_plain_ok (e := PC.b454) rfl rfl (by decide) rfl ?_
-  show ev _ PC.b454 [.b h, .w 60, .w a, .w b] = _
-  unfold PC.b454
+  refine defMean_plain_ok (e := PC.b485) rfl rfl (by decide) rfl ?_
+  show ev _ PC.b485 [.b h, .w 60, .w a, .w b] = _
+  unfold PC.b485
   repeat rw [ev_ite_ne hc (ev_const _ _ _) (by decide)]
   rw [ev_ite_eq hc (ev_const _ _ _) rfl]
   simp [ev, evL, NanoMain.val, h95, e95, bind, Except.bind, pure, Except.pure]
 
 /-- the task loop: one task (60) is pending; after it the status is not 1, so the loop returns -/
-theorem g118 (ms : List Fn) (G16 G117 : Fn) (V : List UInt64 → UInt64 → UInt64 → List UInt64) (h16 : ms[342]? = some G16)
-    (h117 : ms[454]? = some G117) (e16 : G16 [] = .ok [.w 64])
+theorem g118 (ms : List Fn) (G16 G117 : Fn) (V : List UInt64 → UInt64 → UInt64 → List UInt64) (h16 : ms[373]? = some G16)
+    (h117 : ms[485]? = some G117) (e16 : G16 [] = .ok [.w 64])
     (e117 : ∀ h a b, G117 [.b h, .w 60, .w a, .w b] = .ok [.b (V h a b)]) (h : List UInt64)
     (h0 : h[0]?.getD 0 = 1) (h5 : h[5]?.getD 0 = 1) (h64 : h[64]?.getD 0 = 60) (h65 : h[65]?.getD 0 = 0)
     (h66 : h[66]?.getD 0 = 0) (hR : (V (h.set 5 0) 0 0)[0]?.getD 0 ≠ 1) :
-    defMean [] κC ms PC.d455 [.w 16777216, .b h] = .ok [.b (V (h.set 5 0) 0 0)] := by
-  refine defMean_loop_ok (z := PC.z455) (s := PC.s455) rfl rfl (by decide) rfl ?_
+    defMean [] κC ms PC.d486 [.w 16777216, .b h] = .ok [.b (V (h.set 5 0) 0 0)] := by
+  refine defMean_loop_ok (z := PC.z486) (s := PC.s486) rfl rfl (by decide) rfl ?_
   show loopRun _ _ 16777216 _ = _
   rw [loopRun_big]
-  simp [loopRun_big2, PC.z455, PC.s455, PC.d455, ev, evL, NanoMain.val, prim, binop, setSlots, h16, h117, e16, e117, h0, h5, h64,
+  simp [loopRun_big2, PC.z486, PC.s486, PC.d486, ev, evL, NanoMain.val, prim, binop, setSlots, h16, h117, e16, e117, h0, h5, h64,
     h65, h66, hR, bind, Except.bind, pure, Except.pure]
 
 /-- `v99` on no tokens: whatever task 60 answers, no def was parsed (cell 12 is 0), so the result is empty -/
 theorem g120 (ms : List Fn) (G26 G31 G38 G56 G118 : Fn) (V1 : List UInt64 → UInt64 → UInt64 → UInt64 → List UInt64)
     (Z R : List UInt64) (hZ : Z.length = ly%tok)
-    (h26 : ms[352]? = some G26) (h31 : ms[357]? = some G31) (h38 : ms[364]? = some G38) (h56 : ms[382]? = some G56)
-    (h118 : ms[455]? = some G118) (e26 : G26 [] = .ok [.w ly%tok]) (e31 : G31 [.b []] = .ok [.b Z])
+    (h26 : ms[383]? = some G26) (h31 : ms[388]? = some G31) (h38 : ms[395]? = some G38) (h56 : ms[413]? = some G56)
+    (h118 : ms[486]? = some G118) (e26 : G26 [] = .ok [.w ly%tok]) (e31 : G31 [.b []] = .ok [.b Z])
     (e38 : G38 [.w 16777216, .b [], .w 0, .b Z] = .ok [.b Z])
     (e56 : ∀ h c a b, G56 [.b h, .w c, .w a, .w b] = .ok [.b (V1 h c a b)])
     (e118 : G118 [.w 16777216, .b (V1 ((Z.set 7 0).set 0 1 ++ [0, 2]) 60 0 0)] = .ok [.b R])
-    (hR12 : R[12]?.getD 0 = 0) : defMean [] κC ms PC.d457 [.b [], .w 1] = .ok [.b []] := by
-  refine defMean_plain_ok (e := PC.b457) rfl rfl (by decide) rfl ?_
-  simp [PC.b457, PC.d457, ev, evL, NanoMain.val, prim, binop, push, setSlots, κC, h26, h31, h38, h56, h118, e26, e31, e38, e56,
+    (hR12 : R[12]?.getD 0 = 0) : defMean [] κC ms PC.d488 [.b [], .w 1] = .ok [.b []] := by
+  refine defMean_plain_ok (e := PC.b488) rfl rfl (by decide) rfl ?_
+  simp [PC.b488, PC.d488, ev, evL, NanoMain.val, prim, binop, push, setSlots, κC, h26, h31, h38, h56, h118, e26, e31, e38, e56,
     e118, hR12, hZ, bind, Except.bind, pure, Except.pure]
 
 /-! Lean facts about the heap the task loop starts from -/
@@ -494,34 +494,34 @@ theorem R_facts : (C.v127 ((C.v1 HA 60 0 0).set 5 0) 0 0)[0]?.getD 0 ≠ 1 ∧ (
   rcases v127_cases HT 0 0 e37 with h | h <;> rw [h] <;> simp [bset, hl] <;> simpa [hl] using h12
 
 /-! ### the path, instantiated -/
-theorem X117 (h : List UInt64) (a b : UInt64) : F [] 454 PC.d454 [.b h, .w 60, .w a, .w b] = .ok [.b (C.v127 h a b)] :=
-  g117 _ _ C.v127 (cal 427 454 PC.d427 rfl) X95 h a b
+theorem X117 (h : List UInt64) (a b : UInt64) : F [] 485 PC.d485 [.b h, .w 60, .w a, .w b] = .ok [.b (C.v127 h a b)] :=
+  g117 _ _ C.v127 (cal 458 485 PC.d458 rfl) X95 h a b
 
-theorem X118 : F [] 455 PC.d455 [.w 16777216, .b (C.v1 HA 60 0 0)] = .ok [.b (C.v127 ((C.v1 HA 60 0 0).set 5 0) 0 0)] :=
-  g118 _ _ _ C.v127 (cal 342 455 PC.d342 rfl) (cal 454 455 PC.d454 rfl) (X16.trans (by rw [show C.d1 = 64 from by decide]))
+theorem X118 : F [] 486 PC.d486 [.w 16777216, .b (C.v1 HA 60 0 0)] = .ok [.b (C.v127 ((C.v1 HA 60 0 0).set 5 0) 0 0)] :=
+  g118 _ _ _ C.v127 (cal 373 486 PC.d373 rfl) (cal 485 486 PC.d485 rfl) (X16.trans (by rw [show C.d1 = 64 from by decide]))
     X117 _ H5_0 H5_5 H5_64 H5_65 H5_66 R_facts.1
 
-theorem X120 : F [] 457 PC.d457 [.b [], .w 1] = .ok [.b []] :=
-  g120 _ _ _ _ _ _ C.v1 H0 _ H0_len (cal 352 457 PC.d352 rfl) (cal 357 457 PC.d357 rfl) (cal 364 457 PC.d364 rfl)
-    (cal 382 457 PC.d382 rfl) (cal 455 457 PC.d455 rfl) (X26.trans (by rw [show C.d11 = ly%tok from by decide])) X31 (X38 H0)
+theorem X120 : F [] 488 PC.d488 [.b [], .w 1] = .ok [.b []] :=
+  g120 _ _ _ _ _ _ C.v1 H0 _ H0_len (cal 383 488 PC.d383 rfl) (cal 388 488 PC.d388 rfl) (cal 395 488 PC.d395 rfl)
+    (cal 413 488 PC.d413 rfl) (cal 486 488 PC.d486 rfl) (X26.trans (by rw [show C.d11 = ly%tok from by decide])) X31 (X38 H0)
     X56 X118 R_facts.2
 
-theorem g122 (ms : List Fn) (G120 : Fn) (h120 : ms[457]? = some G120) (e120 : G120 [.b [], .w 1] = .ok [.b []]) :
-    defMean [] κC ms PC.d459 [.b []] = .ok [.b []] := by
-  refine defMean_plain_ok (e := PC.b459) rfl rfl (by decide) rfl ?_
-  simp [PC.b459, ev, evL, NanoMain.val, h120, e120, bind, Except.bind, pure, Except.pure]
-theorem X122 : F [] 459 PC.d459 [.b []] = .ok [.b []] := g122 _ _ (cal 457 459 PC.d457 rfl) X120
+theorem g122 (ms : List Fn) (G120 : Fn) (h120 : ms[488]? = some G120) (e120 : G120 [.b [], .w 1] = .ok [.b []]) :
+    defMean [] κC ms PC.d490 [.b []] = .ok [.b []] := by
+  refine defMean_plain_ok (e := PC.b490) rfl rfl (by decide) rfl ?_
+  simp [PC.b490, ev, evL, NanoMain.val, h120, e120, bind, Except.bind, pure, Except.pure]
+theorem X122 : F [] 490 PC.d490 [.b []] = .ok [.b []] := g122 _ _ (cal 488 490 PC.d488 rfl) X120
 
 /-! ### the numeral check on the empty AST (`u11`: the tag test fails; `u10`: the empty Buf back) -/
-theorem X338 : F [] 620 PC.d620 [.b []] = .ok [.w 0] := by
-  simp only [F, defMean, PC.d620]
-  simp [PC.b620, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
+theorem X338 : F [] 652 PC.d652 [.b []] = .ok [.w 0] := by
+  simp only [F, defMean, PC.d652]
+  simp [PC.b652, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
-theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[620]? = some G338) (e338 : G338 [.b []] = .ok [.w 0]) :
-    defMean [] κC ms PC.d621 [.b []] = .ok [.b []] := by
-  simp only [defMean, PC.d621]
-  simp [PC.b621, ev, evL, NanoMain.val, prim, setSlots, h338, e338, bind, Except.bind, pure, Except.pure]
-theorem X339 : F [] 621 PC.d621 [.b []] = .ok [.b []] := g339 _ _ (cal 620 621 PC.d620 rfl) X338
+theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[652]? = some G338) (e338 : G338 [.b []] = .ok [.w 0]) :
+    defMean [] κC ms PC.d653 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d653]
+  simp [PC.b653, ev, evL, NanoMain.val, prim, setSlots, h338, e338, bind, Except.bind, pure, Except.pure]
+theorem X339 : F [] 653 PC.d653 [.b []] = .ok [.b []] := g339 _ _ (cal 652 653 PC.d652 rfl) X338
 
 /-! the layout check on no input (`l9` at fuel 0 pushes the ok slot of its state; `l28`'s state has ok = 1; `l10`
 reads that last word) -/
@@ -543,30 +543,30 @@ theorem g49 (ms : List Fn) (G49a : Fn) (h49a : ms[77]? = some G49a) (e49a : G49a
 theorem X49 : F [] 78 PC.d78 [] = .ok [.w 1] := g49 _ _ (cal 77 78 PC.d77 rfl) X49a
 
 theorem g233 (ms : List Fn) (G49 G14 G28 G122 G160 G232 G339 : Fn) (h49 : ms[78]? = some G49) (e49 : G49 [] = .ok [.w 1])
-    (h14 : ms[80]? = some G14) (h28 : ms[340]? = some G28)
-    (h122 : ms[459]? = some G122)
-    (h160 : ms[505]? = some G160) (h232 : ms[591]? = some G232) (h339 : ms[621]? = some G339)
+    (h14 : ms[80]? = some G14) (h28 : ms[371]? = some G28)
+    (h122 : ms[490]? = some G122)
+    (h160 : ms[536]? = some G160) (h232 : ms[622]? = some G232) (h339 : ms[653]? = some G339)
     (e14 : G14 [] = .ok [.b []]) (e28 : G28 [.b []] = .ok [.b []])
     (e122 : G122 [.b []] = .ok [.b []]) (e160 : G160 [.b []] = .ok [.b []]) (e232 : G232 [.b []] = .ok [.b []])
     (e339 : G339 [.b []] = .ok [.b []]) :
-    defMean [] κC ms PC.d622 [] = .ok [.b []] := by
-  refine defMean_plain_ok (e := PC.b622) rfl rfl (by decide) rfl ?_
-  simp [PC.b622, ev, evL, NanoMain.val, h49, e49, h14, h28, h122, h160, h232, h339, e14, e28, e122, e160, e232, e339, bind,
+    defMean [] κC ms PC.d654 [] = .ok [.b []] := by
+  refine defMean_plain_ok (e := PC.b654) rfl rfl (by decide) rfl ?_
+  simp [PC.b654, ev, evL, NanoMain.val, h49, e49, h14, h28, h122, h160, h232, h339, e14, e28, e122, e160, e232, e339, bind,
     Except.bind, pure, Except.pure]
-theorem X233 : F [] 622 PC.d622 [] = .ok [.b []] :=
-  g233 _ _ _ _ _ _ _ _ (cal 78 622 PC.d78 rfl) X49 (cal 80 622 PC.d80 rfl) (cal 340 622 PC.d340 rfl) (cal 459 622 PC.d459 rfl) (cal 505 622 PC.d505 rfl)
-    (cal 591 622 PC.d591 rfl) (cal 621 622 PC.d621 rfl) X14 X28N X122 X160 X232 X339
+theorem X233 : F [] 654 PC.d654 [] = .ok [.b []] :=
+  g233 _ _ _ _ _ _ _ _ (cal 78 654 PC.d78 rfl) X49 (cal 80 654 PC.d80 rfl) (cal 371 654 PC.d371 rfl) (cal 490 654 PC.d490 rfl) (cal 536 654 PC.d536 rfl)
+    (cal 622 654 PC.d622 rfl) (cal 653 654 PC.d653 rfl) X14 X28N X122 X160 X232 X339
 
 theorem sem_last {κ : Nat} {p : List DefA} {inp : List UInt8} {f : Fn} {l : List UInt64}
     (h : (means inp κ [] p).getLast? = some f) (hf : f [] = .ok [.b l]) : Sem κ p inp = .ok (l.map UInt64.toUInt8) := by
   unfold Sem; rw [h]; simp only [hf]
 
-theorem pre_all : Pre [] 623 = means [] κC [] PC.all := by
+theorem pre_all : Pre [] 655 = means [] κC [] PC.all := by
   unfold Pre; rw [List.take_of_length_le (by decide)]
 
-theorem last_all : (means [] κC [] PC.all).getLast? = some (F [] 622 PC.d622) := by
-  have h := cal 622 623 PC.d622 rfl
-  have hn := pre_length [] 623 (by decide)
+theorem last_all : (means [] κC [] PC.all).getLast? = some (F [] 654 PC.d654) := by
+  have h := cal 654 655 PC.d654 rfl
+  have hn := pre_length [] 655 (by decide)
   rw [pre_all] at h hn
   rw [List.getLast?_eq_getElem?, hn]; exact h
 

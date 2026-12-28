@@ -7,7 +7,7 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 /-- the last word is 0: rejected (and the buffer is shorter than `B`, so that its size is one) -/
 def BadB (B : Nat) (u : Buf) : Prop := (∃ v, u = v ++ [0]) ∧ u.length < B
 abbrev Bad (u : Buf) : Prop := BadB (2 ^ 56) u
-theorem bad_push {B : Nat} {u : Buf} (h : u.length + 1 < B) : BadB B (bpush u 0) := ⟨⟨u, rfl⟩, by simp [bpush]; omega⟩
+theorem bad_push {B : Nat} {u : Buf} (h : u.length + 1 < B) : BadB B (t26 u 0) := ⟨⟨u, rfl⟩, by simp [bpush]; omega⟩
 /-- the step of the loop -/
 def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let r := bsize u - 10
@@ -19,12 +19,12 @@ def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let s := bget u r
   if c == 0 then t224 t u r i (t0 t i) o
         else if t225 q == 1 then
-          (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), bpush o q)
+          (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), t26 o q)
         else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) a (if t276 a c == 1 then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o
 theorem t230_eq (n : Nat) (t u o : Buf) : t230 (n + 1) t u o =
-    if bget u (bsize u - 10 + 9) == 0 then (bpush u 0, o)
-    else if 16777216 < bsize u - 10 then (bpush u 0, o)
+    if bget u (bsize u - 10 + 9) == 0 then (t26 u 0, o)
+    else if 16777216 < bsize u - 10 then (t26 u 0, o)
     else if (if bget u (bsize u - 10 + 8) == 0 then 0 else if t225 (bget t (bget u (bsize u - 10 + 9))) == 1 then 0
       else if bget u (bsize u - 10 + 1) == 1 then t229 t (bget u (bsize u - 10 + 9)) (bget t (bget u (bsize u - 10 + 9))) else 0) == 1 then (u, o)
     else t230 n t (stepC t u o).1 (stepC t u o).2 := rfl
@@ -97,12 +97,12 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
-  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 w b o) 6) =
+  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), t26 (t219 w b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
     rintro b (rfl | ⟨rfl, h1⟩)
     · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩
     · refine ⟨2, opn (want s) true ++ [6], ?_, G _⟩
-      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, bpush, List.append_assoc]; rfl
+      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, t26, bpush, List.append_assoc]; rfl
   have K2 : t257 u r w = 0 ∨ (t257 u r w = 1 ∧ lb s.l = 1) := by
     simp only [t257, r7, beq_iff_eq]
     split
@@ -114,8 +114,8 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   refine K _ ?_
   split
   · split
-    · exact K2
     · exact .inl rfl
+    · exact K2
   · exact .inl rfl
 
 /-- **the loop**: it rejects, or it does what `expr` does -/
@@ -146,16 +146,33 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
     have small : u.length ≤ 16777226 := by
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
-    have hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ [] := fun c s h hE => by
+    have rowT : ∀ {c s}, row ss c = some s → ∃ p, TyR P c p := fun {c s} h => by
       have hc : 4 ≤ c := by
         rcases Nat.lt_or_ge c 4 with h' | h'
         · simp [row, h'] at h
         · exact h'
       have h' : ss[c - 4]? = some s := by simpa [row, show ¬ c < 4 by omega] using h
-      have lt : c - 4 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1
-      rcases Wd.en _ _ _ (List.getElem?_eq_getElem lt) h' with ⟨_, h1, _⟩ | ⟨h1, _⟩
-      · exact h1
-      · simp [isE, h, h1] at hE
+      exact ⟨_, .inr ⟨hc, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1)⟩⟩
+    have hne : ∀ c s, row ss c = some s → isM ss c = false → s.flds ≠ [] := fun c s h hM => by
+      obtain ⟨p, T⟩ := rowT h
+      obtain ⟨s', -, -, r', _, _, _, _, -, -, -, -, -, -, E, -⟩ := T.en Wd (by
+        rcases Nat.lt_or_ge c 4 with h' | h'
+        · simp [row, h'] at h
+        · exact h')
+      rw [h] at r'; injection r' with r'; subst r'
+      intro f; rw [ite_eq_left f] at E; exact E.1 (by simpa [isM, h] using hM)
+    have hpa : ∀ c i, isM ss c = true → arity ss c i ≠ 0 → part ss c i 1 ≠ [] := fun c i hM ha => by
+      obtain ⟨s, r⟩ : ∃ s, row ss c = some s := by
+        cases r : row ss c with
+        | none => simp [isM, r] at hM
+        | some s => exact ⟨s, rfl⟩
+      obtain ⟨p, T⟩ := rowT r
+      obtain ⟨s', _, _, _, _, r', -, -, -, -, -, -, -, -, -, -, hs⟩ := T.ctr Wd hM
+      rw [r] at r'; injection r' with r'; subst r'
+      have := sum_le s.ars (i + 1); rw [at_sum] at this
+      simp only [arity, r] at ha
+      intro e; have := congrArg List.length e
+      simp only [part, r, show ¬ (1 = 0) by decide, ite_false, ite_true, List.length_take, List.length_drop, List.length_map, List.length_nil] at this; omega
     -- the rest of the loop after a step
     have rest : ∀ {p : Buf × Buf} {res : Option (W × St × W)} {f' : Nat}, t.length - i.toNat < f' + 1 → StepOk t ss P ds u o i res p → (∀ w s' r, res = some (w, s', r) → Wf s') →
         LoopOk t ss ds u o i (res.bind fun (w, s', r) => (expr ss ds f' s' r).map fun (o, r') => (w ++ o, r')) (t230 n t p.1 p.2) := by
@@ -187,7 +204,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         simp only [expr, c0, ite_true]
       rw [ES, EX]
       by_cases hend : bget t i = 6 → i.toNat + 1 < t.length
-      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hw h)
+      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hpa hw h)
       · -- the text ends after `(`
         have q6 : bget t i = 6 := by
           rcases Classical.em (bget t i = 6) with h | h
@@ -203,7 +220,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           cases f with
           | zero => rfl
           | succ f => simp only [expr, h, ite_true]; rfl
-        obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu'
+        obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he, g8, W1, W2⟩ := H.look hu'
         have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r6 := A.rd (by omega) 6 (by simp)
         simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r6
         obtain ⟨l', o', E1, E2⟩ := t217_end (i := i) hu' Wd H W1 (by omega) o

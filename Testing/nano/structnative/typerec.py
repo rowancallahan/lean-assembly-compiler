@@ -14,6 +14,11 @@ REC = {"none": (M, ""), "one": (P + M, f"P | x:{U} y:{U} | {p} | undefined\n"), 
   "buffers": ("structure O where\n  buf : Buf\n  n : UInt64\nstructure T where\n  o : List  UInt8\n  out : O\n  b : Buf\nstructure Y where\n  only : Buf\n" + M,
     f"O | buf:Buf n:{U} | (Buf × {U}) | undefined\nT | o:List UInt8 out:O b:Buf | (List UInt8 × ((Buf × {U}) × Buf)) | undefined\nY | only:Buf | Buf | undefined\n"),
   "one line": ("structure V where v : UInt64\n" + M, f"V | v:{U} | {U} | undefined\n")}
+o = lambda n, t: f"Option {n} | none some(val:{n}) | ({U} × {t}) | undefined\n"; H = o(U, U) + f"Bool | false true | {U} | undefined\n" + o("Bool", U); SH = "inductive S where\n  | circle (r : UInt64)\n  | rect (w h : UInt64)\n  | dot\n"; T4 = f"({U} × ({U} × ({U} × {U})))"
+REC.update({"sum": (SH + M, f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} | undefined\n"),
+  "sum of types": (P + "inductive C where | r | g\ninductive E where | a (p q : P) (c : C) | b deriving DecidableEq\n" + M, f"P | x:{U} y:{U} | {p} | undefined\nC | r g | {U} | undefined\nE | a(p:P, q:P, c:C) b() deriving DecidableEq | ({U} × ({p} × ({p} × {U}))) | undefined\n"),
+  "option": ("def h (o : Option UInt64) : UInt64 := match o with | none => 0 | some x => x\n" + M, H), "option in types": (P + SH + "structure Q where\n  o : Option P\n  s : Option S\n" + M,
+    H + f"P | x:{U} y:{U} | {p} | undefined\n" + o("P", p) + f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} | undefined\n" + o("S", T4) + f"Q | o:Option P s:Option S | (({U} × {p}) × ({U} × {T4})) | undefined\n" + o("Q", f"(({U} × {p}) × ({U} × {T4}))"))})
 NO = ["def m (p : P) : List UInt8 := put [] p.x", "def m (i : List UInt8) : P := ⟨rd i 0, 1⟩", "def m (i : List UInt8) (p : P) : List UInt8 := put [] p.x", "def m (p : P) (i : List UInt8) : List UInt8 := put [] p.x",
   "def m (p : P) : P := p", "def m (i : List UInt8) : R := ⟨⟨1, 2⟩, rd i 0, ⟨3, 4⟩⟩", "def m (w : W) : List UInt8 := put [] w.only", "def m (i : List UInt8) : W := ⟨rd i 0⟩", "def m : Nat → P → List UInt8\n  | 0, p => put [] p.x\n  | n + 1, p => m n p",
   "def m (i : List UInt8) : P × List UInt8 := (⟨1, 2⟩, [])", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; p", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; put [] p", "def m (i : List P) : List UInt8 := []", "def m (i : List UInt8) : List P := []"]
@@ -25,8 +30,11 @@ for n, (s, _) in REC.items(): open(f"{D}/{n.replace(' ', '_')}.src", "w").write(
 B = "structure O where\n  buf : Buf\n  n : UInt64\nstructure X where\n  o : List UInt8\n  k : UInt64\nstructure Y where\n  only : Buf\n"; L = "structure L where\n  o : List UInt8\n"
 NO += [B + s for s in ["def m (i : List UInt8) : X := ⟨put [] (rd i 0), 1⟩", "def m (x : X) : List UInt8 := x.o", "def m (i : List UInt8) : O := ⟨bnew, 1⟩", "def m (i : List UInt8) : Y := ⟨bnew⟩", "def m (y : Y) : List UInt8 := []"]]
 NO += [L + s for s in ["def m (i : List UInt8) : L := ⟨put [] (rd i 0)⟩", "def m (i : L) : L := i", "def m (i : L) : List UInt8 := i.o", M]] + [L + "structure K where\n  l : L\ndef m (i : List UInt8) : K := ⟨⟨put [] 1⟩⟩"]
+NO += [SH + s for s in ["def m (s : S) : List UInt8 := match s with | .circle r => put [] r | .rect w h => put [] w | .dot => []", "def m (i : List UInt8) : S := .dot", "def m (i : List UInt8) : List UInt8 := S.dot", "def m (i : List S) : List UInt8 := []"]]
+NO += ["def m (o : Option UInt64) : List UInt8 := match o with | none => [] | some x => put [] x", "def m (i : List UInt8) : Option UInt64 := none", "def m (i : List UInt8) : Option UInt64 := some (rd i 0)", "def m (i : List UInt8) : Option (List UInt8) := some i",
+  "def m (i : List UInt8) : List UInt8 := none", "def m (i : Option (List UInt8)) : List UInt8 := []", "def m (i : List (Option UInt64)) : List UInt8 := []"]
 for k, s in enumerate(NO): open(f"{D}/no{k}.src", "w").write(P + R + W + s + "\n")
 v = chk.nano(D)
 for n, (_, r) in REC.items(): n = n.replace(" ", "_"); assert v[n] == "ACCEPT", (n, v[n]); g = open(f"{D}/{n}.rec").read(); assert g == r, (n, g, r)
 for k, s in enumerate(NO): assert v[f"no{k}"].startswith("REJECT"), (s, v[f"no{k}"])
-print(len(REC), "records as expected;", len(NO), "programs with a structure, an enum or a Bool as input or output refused; BAD 0")
+print(len(REC), "records as expected;", len(NO), "programs with a structure, an enum, a Bool, a type with fields or an Option as input or output refused; BAD 0")

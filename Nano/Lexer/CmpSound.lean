@@ -477,7 +477,7 @@ theorem t72_sound (s : Buf) (d k : UInt64) (o : Buf) (cs : List Nat) (hr : Rep s
       rw [ite_eq_right (by simpa using b10)] at hq ⊢
       by_cases b11 : bget s (d - 1) = 11
       · rw [ite_eq_left (bT b11)]
-        refine ⟨EQ1 ++ ZERO ++ [34], _, ?_, by rw [bpush_eq, zero_eq, t39_eq]; simp, hr'⟩
+        refine ⟨EQ1 ++ ZERO ++ [34], _, ?_, by rw [t26, bpush_eq, zero_eq, t39_eq]; simp, hr'⟩
         rw [hcs, c15, k7, b11]; simp [lvlEnd]
       · rw [ite_eq_right (by simpa using b11)] at hq; exact absurd rfl hq
     · rw [ite_eq_right (by simpa using k7)] at hq; exact absurd rfl hq

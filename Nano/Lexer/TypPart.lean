@@ -94,25 +94,27 @@ theorem t214_eq (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
 
 /-! ### the open parts -/
 /-- `a` is the row of the type `c`, `b` that of its field `i` -/
-def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ ∃ q x k v fs fe f y w,
+def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ isM ss c = false ∧ ∃ q x k v fs fe f y w,
   At u a.toNat [q, x, k, v, fs, fe] ∧ (flds ss c)[i]? = some f ∧ b.toNat = fs.toNat + 2 * i ∧ At u b.toNat [y, w] ∧ TyR P f.ty w ∧
   Rows (FldR t ss P) u (b + 2) fe ((flds ss c).drop (i + 1))
 /-- the number of constructors -/
 def nc (ss : List S) (c : Nat) : Nat := match row ss c with | some s => s.ctrs.length | none => 0
-/-- the bits of `m` are the constructors `l` of an enum with `N` -/
+/-- the bits of `m` are the constructors `l` of a type with `N` -/
 def MaskR (m : UInt64) (l : List Nat) (N : Nat) : Prop := (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N
+/-- `fe`: the end of the fields of the constructor before `x` of the sum `c`, whose fields start at `fs` -/
+def CtrE (ss : List S) (P : List UInt64) (c : Nat) (a : UInt64) (x : Nat) (fs fe : UInt64) : Prop := TyR P c a ∧ isSum ss c = true ∧ x ≤ nc ss c ∧ ∃ s, row ss c = some s ∧ fe.toNat = fs.toNat + 2 * (s.ars.take x).sum
 /-- what the row of the part `k` says -/
 def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UInt64 → UInt64 → UInt64 → Prop
   | .body, g, _, _, _ => g = 1
   | .letv x m, g, a, b, _ => g = 2 ∧ Nm t a x ∧ codeOf ss x = none ∧ m ≤ 2 ∧ b = UInt64.ofNat m
-  | .arm c seen ty, g, a, b, p => g = 12 ∧ TyR P c a ∧ isE ss c = true ∧ MaskR b seen (nc ss c) ∧ ExR P ty p
+  | .arm c seen ty, g, a, b, p => g = 12 ∧ TyR P c a ∧ isM ss c = true ∧ MaskR b seen (nc ss c) ∧ ExR P ty p
   | .letp x y, g, a, b, _ => g = 3 ∧ (Nm t a x ∧ codeOf ss x = none) ∧ Nm t b y ∧ codeOf ss y = none
   | .cond, g, _, _, _ => g = 4
   | .thn, g, _, _, _ => g = 5
   | .els c, g, a, _, _ => g = 6 ∧ TyR P c a
   | .par, g, _, _, _ => g = 7
-  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ p = (if mk then 1 else 0) ∧
-      ∃ q x k v fs fe, At u a.toNat [q, x, k, v, fs, fe] ∧ TyR P res v ∧ Rows (ParR P) u b fe ps
+  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ (p = UInt64.ofNat mk ∧ mk ≤ 64) ∧
+      ∃ q x k v fs fe, At u a.toNat [q, x, k, v, fs] ∧ TyR P res v ∧ Rows (ParR P) u b fe ps ∧ (mk < 2 → At u (a.toNat + 5) [fe]) ∧ (2 ≤ mk → CtrE ss P res a (mk - 1) fs fe)
   | .anon c i, g, a, b, p => g = 9 ∧ p = 0 ∧ CurF t ss P u c i a b
   | .recd c i, g, a, b, p => g = 10 ∧ p = 0 ∧ CurF t ss P u c i a b
   | .wth c i q, g, a, b, p => g = 11 ∧ (∃ m r, q = 14 :: m ∧ identTok (t.drop p.toNat) = some (m, r)) ∧ CurF t ss P u c i a b
@@ -131,12 +133,12 @@ inductive Stk (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) 
 
 theorem KR.app {k g a b p} (h : KR t ss P u k g a b p) (w : W) : KR t ss P (u ++ w) k g a b p := by
   have C : ∀ {c i a b}, CurF t ss P u c i a b → CurF t ss P (u ++ w) c i a b := by
-    rintro c i a b ⟨h, q, x, k, v, fs, fe, f, y, z, h1, h2, h3, h4, h5, h6⟩
-    exact ⟨h, q, x, k, v, fs, fe, f, y, z, h1.app w, h2, h3, h4.app w, h5, h6.app w⟩
+    rintro c i a b ⟨h, hM, q, x, k, v, fs, fe, f, y, z, h1, h2, h3, h4, h5, h6⟩
+    exact ⟨h, hM, q, x, k, v, fs, fe, f, y, z, h1.app w, h2, h3, h4.app w, h5, h6.app w⟩
   cases k <;> simp only [KR] at h ⊢ <;> first
     | exact h
     | exact ⟨h.1, h.2.1, C h.2.2⟩
-    | (obtain ⟨h1, h2, h3, q, x, k, v, fs, fe, h4, h5, h6⟩ := h; exact ⟨h1, h2, h3, q, x, k, v, fs, fe, h4.app w, h5, h6.app w⟩)
+    | (obtain ⟨h1, h2, h3, q, x, k, v, fs, fe, h4, h5, h6, h7, h8⟩ := h; exact ⟨h1, h2, h3, q, x, k, v, fs, fe, h4.app w, h5, h6.app w, fun h => (h7 h).app w, h8⟩)
 theorem Stk.app {r env e l stk} (H : Stk t ss P ds u r env e l stk) (w : W) : Stk t ss P ds (u ++ w) r env e l stk := by
   induction H with
   | body a b c d e f => exact .body (a.app w) (b.app w) c d e f

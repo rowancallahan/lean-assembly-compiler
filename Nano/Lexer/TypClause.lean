@@ -7,7 +7,7 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 theorem t238_len {b : UInt64} : ∀ (n : Nat) (i a : UInt64) (u : Buf), (t238 n t i a b u).2.length ≤ u.length + 2 * n
   | 0, _, _, _ => by simp [t238]
   | n + 1, i, a, u => by
-    have IH := t238_len (b := b) n (t0 t (i + 1)) (a + 2) (bpush (bpush u (i + 2)) (bget u (a + 1)))
+    have IH := t238_len (b := b) n (t0 t (i + 1)) (a + 2) (t26 (t26 u (i + 2)) (bget u (a + 1)))
     simp only [bpush, List.length_append, List.length_singleton] at IH
     simp only [t238, bpush]
     generalize t238 n t (t0 t (i + 1)) (a + 2) b _ = z at IH ⊢
@@ -66,7 +66,7 @@ theorem t159_ok (ht : Txt t) {b : UInt64} : ∀ (n : Nat) (i a : UInt64) (u : Bu
         · rfl
       simp only [h15, ite_true]
       obtain ⟨x1, x2, x3⟩ := word_at h15 (by decide) L
-      have hb : bpush (bpush u (i + 1)) p = u ++ [i + 1, p] := by simp [bpush]
+      have hb : t26 (t26 u (i + 1)) p = u ++ [i + 1, p] := by simp [bpush]
       rw [hb]
       obtain ⟨ns, w, w', a1, e, d1, d2, d3, d4, d5, d6, d7, d8, d9⟩ := t159_ok ht n (t0 t i + 1) (a + 2) (u ++ [i + 1, p]) cs F (R3.app _) (by omega) (by omega) (by omega) (by simp; omega)
       refine ⟨(14 :: m) :: ns, (14 :: m) ++ [15] ++ w, [i + 1, p] ++ w', a1, e, by rw [d1, List.append_assoc], by simp; omega, fun q => ?_, by rw [← List.append_assoc]; simpa using d4, ?_, ?_, by omega, d8, by rw [List.length_append]; simp; omega⟩
@@ -284,7 +284,7 @@ theorem t241_ok (ht : Txt t) (Wd : World t ss P u) {h : UInt64} (Sc : Scope t ss
     rw [hF, copy_ok ht (by omega) d7, ← hF, slice_split (b := (i + 1).toNat) (by omega) (by omega), slice_split (a := (i + 1).toNat) (b := e.toNat) (by omega) (by omega), slice_split (a := e.toNat) (b := j.toNat) (by omega) (by omega),
       slice_split (a := j.toNat) (b := (j + 1 + 9).toNat) (by omega) (by omega), slice_one c1 (by decide) L, ← y6, hsl,
       show slice t j.toNat (j + 1 + 9).toNat = [10, 5, 1, 0, 0, 0, 0, 0, 0, 0] by rw [← W]; simp only [slice]; congr 1; omega,
-      show bpush (bpush u1 (e + 1)) 10 = u1 ++ [e + 1, 10] by simp [bpush], ← List.append_assoc (14 :: m), ← List.append_assoc w0, ← List.append_assoc [18], ← List.append_assoc [18]]
+      show t26 (t26 u1 (e + 1)) 10 = u1 ++ [e + 1, 10] by simp [bpush], ← List.append_assoc (14 :: m), ← List.append_assoc w0, ← List.append_assoc [18], ← List.append_assoc [18]]
     rw [x3]
     simp only [clause, hpre, ST, Option.bind_some, ite_true, List.head?_cons, W, and_self, D]
     have hf := hfun ([18] ++ w0 ++ (14 :: m ++ [10, 5, 1, 0, 0, 0, 0, 0, 0, 0])) [(14 :: m, 1)]

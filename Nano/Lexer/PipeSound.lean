@@ -140,7 +140,7 @@ theorem t38_eq : ∀ (n : Nat) (c : UInt64) (o : Buf), c.toNat ≤ n → t38 n c
     by_cases hc : 0 < c
     · have hc' : 0 < c.toNat := UInt64.lt_iff_toNat_lt.1 hc
       have e1 : (c - 1).toNat = c.toNat - 1 := subN (by have : (1 : UInt64).toNat = 1 := rfl; omega)
-      rw [ite_eq_left hc, t38_eq n (c - 1) _ (by omega), e1, bpush]
+      rw [ite_eq_left hc, t38_eq n (c - 1) _ (by omega), e1, t26, bpush]
       obtain ⟨k, hk⟩ : ∃ k, c.toNat = k + 1 := ⟨c.toNat - 1, by omega⟩
       rw [hk]; simp [List.replicate_succ]
     · have : c.toNat = 0 := by
@@ -229,8 +229,8 @@ theorem stk_app {s : Buf} (x : List UInt64) (hs : s.length < 2 ^ 32) : ∀ (ps :
 
 theorem stk_push {s : Buf} {p b m c q : UInt64} {pre e g : List UInt64} {ps : List Fr} (hs : s.length < 2 ^ 32)
     (hs0 : 0 < s.length) (h : Stk s p ps) (hb : b.toNat = (flat ps ++ pre).length) (hm : m.toNat = b.toNat + e.length) :
-    Stk (bpush (bpush (bpush (bpush (bpush s b) m) c) q) p) (bsize s) (⟨pre, e, g, c.toNat, q.toNat⟩ :: ps) := by
-  have e0 : bpush (bpush (bpush (bpush (bpush s b) m) c) q) p = s ++ [b, m, c, q, p] := by simp [bpush]
+    Stk (t26 (t26 (t26 (t26 (t26 s b) m) c) q) p) (bsize s) (⟨pre, e, g, c.toNat, q.toNat⟩ :: ps) := by
+  have e0 : t26 (t26 (t26 (t26 (t26 s b) m) c) q) p = s ++ [b, m, c, q, p] := by simp [bpush]
   have hz := bsz hs
   have a1 : (bsize s + 1).toNat = s.length + 1 := by rw [addN (by rw [hz]; have : (1 : UInt64).toNat = 1 := rfl; omega), hz]; rfl
   have a2 : (bsize s + 2).toNat = s.length + 2 := by rw [addN (by rw [hz]; have : (2 : UInt64).toNat = 2 := rfl; omega), hz]; rfl
@@ -324,7 +324,7 @@ theorem t34_sound : ∀ (n : Nat) (t : Buf) (i : UInt64) (o s : Buf) (p b m c q 
         simp only [ite_eq_left k2] at hne ⊢
         have hz : (bsize o + 1).toNat = o.length + 1 := by
           rw [addN (by rw [bsz (by omega)]; have : (1 : UInt64).toNat = 1 := rfl; omega), bsz (by omega)]; rfl
-        have := IH (bpush o 6) _ (bsize s) (bsize o + 1) (bsize o + 1) 0 0 [] [] []
+        have := IH (t26 o 6) _ (bsize s) (bsize o + 1) (bsize o + 1) 0 0 [] [] []
           (⟨pre, e, g ++ [6], c.toNat, q.toNat⟩ :: ps) f ht e2 (by rw [ho]; simp [flat_cons, bpush])
           (by rw [hz, ho]; simp [flat_cons]; omega) (by simp)
           (stk_push (g := g ++ [6]) hsl hs0 hS hb hm) (by simp [bpush]; omega) (by simp [bpush])
@@ -347,7 +347,7 @@ theorem t34_sound : ∀ (n : Nat) (t : Buf) (i : UInt64) (o s : Buf) (p b m c q 
             rw [← ho] at x2
             simp only [x1, Option.bind_some]
             rw [x2] at hne ⊢
-            have := IH (bpush (flat (r :: ps) ++ pre ++ x) 7) s (bget s (p + 4)) (bget s p) (bget s (p + 1))
+            have := IH (t26 (flat (r :: ps) ++ pre ++ x) 7) s (bget s (p + 4)) (bget s p) (bget s (p + 1))
               (bget s (p + 2)) (t35 (bget s (p + 3))) r.pre r.e (r.g ++ (pre ++ x ++ [7])) ps f ht e2
               (by simp [flat_cons, bpush]) h3 (by rw [h4, h3]) h7 (by omega) hs0
               (by
@@ -364,7 +364,7 @@ theorem t34_sound : ∀ (n : Nat) (t : Buf) (i : UInt64) (o s : Buf) (p b m c q 
         · simp only [ite_eq_left q1] at hne ⊢
           have hc : (c + 1).toNat = c.toNat + 1 := addN (by
             unfold owe at hlen; have : (1 : UInt64).toNat = 1 := rfl; omega)
-          have := IH (bpush o 6) s p b m (c + 1) 0 pre e (g ++ [6]) ps f ht e2 (by rw [ho]; simp [bpush]) hb hm hS
+          have := IH (t26 o 6) s p b m (c + 1) 0 pre e (g ++ [6]) ps f ht e2 (by rw [ho]; simp [bpush]) hb hm hS
             (by omega) hs0 (by subst q1; rw [hc]; simp [bpush, owe] at hlen ⊢; omega) (by omega) hne
           rw [hc] at this; exact this
         · rw [ite_eq_right q1] at hne; exact absurd rfl hne
@@ -544,11 +544,11 @@ theorem t30_sound (t : Buf) (ht : t.length < 16777216) (h : t30 t ≠ []) :
   · rw [ite_eq_left (bT h2)] at h ⊢
     rw [h40.2 h2]
     simp only at h ⊢
-    generalize hO : t34 16777216 t 0 bnew (bpush bnew 0) 0 0 0 0 0 = O at h ⊢
+    generalize hO : t34 16777216 t 0 bnew (t26 bnew 0) 0 0 0 0 0 = O at h ⊢
     by_cases hlt : bsize O < 16777216
     · rw [ite_eq_left hlt] at h ⊢
-      have hO' : t34 16777216 t 0 bnew (bpush bnew 0) 0 0 0 0 0 ≠ [] := by rw [hO]; exact h
-      have := t34_sound 16777216 t 0 bnew (bpush bnew 0) 0 0 0 0 0 [] [] [] [] (t.length + 1) ht (by simp)
+      have hO' : t34 16777216 t 0 bnew (t26 bnew 0) 0 0 0 0 0 ≠ [] := by rw [hO]; exact h
+      have := t34_sound 16777216 t 0 bnew (t26 bnew 0) 0 0 0 0 0 [] [] [] [] (t.length + 1) ht (by simp)
         (by simp [flat, bnew]) (by simp [flat]) (by simp) rfl (by simp [bpush, bnew]) (by simp [bpush, bnew])
         (by simp [owe, owes, bnew]) (by simp) hO'
       simp only [UInt64.toNat_zero, List.drop_zero] at this

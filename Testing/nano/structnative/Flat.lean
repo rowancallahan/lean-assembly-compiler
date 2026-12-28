@@ -33,7 +33,8 @@ def verdict (x : List UInt8) : String × List Tok :=
       | .ok _ => ("ACCEPT", t)
 /-- `$`, `.`, `@` and `#` in names spelled so that Lean reads them -/
 def spell (n : List Nat) : List UInt8 :=
-  if n.any (fun b => b = 35 || b = 36 || b = 46 || b = 64) then "z_".toUTF8.toList ++ n.flatMap fun b => if b = 36 then [100, 95] else if b = 46 then [95, 95] else if b = 64 then [97, 95] else if b = 35 then [104, 95] else [b.toUInt8] else n.map (·.toUInt8)
+  let odd := [(35, "h_"), (36, "d_"), (46, "__"), (64, "a_"), (37, "p_"), (58, "c_"), (32, "s_")]
+  if n.any fun b => (odd.lookup b).isSome then "z_".toUTF8.toList ++ n.flatMap fun b => match odd.lookup b with | some s => s.toUTF8.toList | none => [b.toUInt8] else n.map (·.toUInt8)
 def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .k 1 => "\ndef".toUTF8.toList
   | .k t => 32 :: ((LexSpec.opTable ++ LexSpec.kwTable).find? (fun e => e.2.toNat == t)).get!.1
@@ -41,12 +42,16 @@ def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .id n => 32 :: spell n
 def str (n : List UInt64) : String := if n = [37] then "Bool" else String.ofList (n.map fun c => Char.ofNat c.toNat)   -- `%`: DotSpec.BOOL
 def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
+def showTy : TypeRec.FieldTy → String | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .named n => str n | .option t => "Option " ++ showTy t
 def showRec (r : TypeRec.Rec) : String :=
+  let q := fun (q : TypeRec.Equality) => if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else []
   let f := match r.decl with
-    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .named n => str n))
-    | .enum cs q => cs.map str ++ (if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else [])
+    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ showTy t)
+    | .enum cs e => cs.map str ++ q e
     | .bool => ["false", "true"]
-  s!"{str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
+    | .sum cs e => cs.map (fun (n, gs) => str n ++ "(" ++ ", ".intercalate (gs.flatMap fun g => g.fields.map fun x => str x.1 ++ ":" ++ showTy g.type) ++ ")") ++ q e
+    | .option t => ["none", "some(val:" ++ showTy t ++ ")"]
+  s!"{match r.decl with | .option t => showTy (.option t) | _ => str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
 end Flat
 def main (a : List String) : IO Unit := do
   for d in (← System.FilePath.readDir a[0]!) do

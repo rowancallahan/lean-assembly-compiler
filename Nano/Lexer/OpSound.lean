@@ -770,9 +770,54 @@ end OpSpec
 namespace DsSpec
 open C
 
+/-- the frame writes only words it reads -/
+theorem frame_mem : ∀ (f : Nat) (ts : List UInt64) (ph : Nat) (st : List (List UInt64)) (b : List UInt64), frame f ts ph st = some b → ∀ w ∈ b, w ∈ ts
+  | 0, _, _, _, _, h => by cases h
+  | _ + 1, [], _, _, _, h => by simp only [frame] at h; cases h; simp
+  | f + 1, k :: r, ph, st, b, h => by
+    have R : ∀ {ph st}, frame f r ph st = some b → ∀ w ∈ b, w ∈ k :: r := fun h w hw => List.mem_cons_of_mem _ (frame_mem f _ _ _ _ h w hw)
+    have T : ∀ {n r' ph st}, splitTok r = some (n, r') → frame f r' ph st = some b → ∀ w ∈ b, w ∈ k :: r := fun e h w hw =>
+      List.mem_cons_of_mem _ (by rw [splitTok_app e]; exact List.mem_append_right _ (frame_mem f _ _ _ _ h w hw))
+    simp only [frame] at h
+    split at h
+    · split at h
+      · split at h
+        · rename_i e; exact T e h
+        · cases h
+      · cases h
+    split at h
+    · split at h
+      · exact R h
+      split at h
+      · exact R h
+      · cases h
+    split at h
+    · split at h
+      · rename_i e; split at h
+        · exact T e h
+        · cases h
+      · cases h
+    split at h
+    · split at h
+      · split at h
+        · split at h
+          · exact R h
+          · cases h
+        · exact R h
+      · cases h
+    split at h
+    · cases h
+    split at h
+    · rename_i a r' e
+      obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
+      intro w hw; rw [splitTok_app e]
+      rcases List.mem_append.1 hw with hw | hw
+      · exact List.mem_append_left _ hw
+      · exact List.mem_append_right _ (frame_mem f _ _ _ _ h1 w hw)
+    · cases h
 /-- **the scope frame, the operator forms, then `t128`, meet `dsM`** (the fuel-loop steps after it and `t10_sound`:
 WildSound.lean) -/
-theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
+theorem t50_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : t50 t ≠ []) : dsM t = some (t50 t) := by
   have hb : bsize t < 16777216 := by
     rw [UInt64.lt_iff_toNat_lt, bsize_toNat ht]; simpa using ht
   have te : t128 [] = [] := by decide
@@ -784,7 +829,7 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [this, Option.bind_some]
-    have hq := PrjSpec.t352_sound t ht (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    have hq := PrjSpec.t352_sound t ht hB (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
     rw [← Option.bind_assoc, hq.1, Option.bind_some]
     have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
@@ -801,7 +846,7 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     rw [g3] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     rw [g1, Option.bind_some]
-    have hq := PrjSpec.t352_sound body (by omega) (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    have hq := PrjSpec.t352_sound body (by omega) (fun w hw => hB w (frame_mem _ _ _ _ _ g1 w hw)) (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
     rw [← Option.bind_assoc, hq.1, Option.bind_some]
     have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]

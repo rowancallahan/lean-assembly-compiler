@@ -11,16 +11,27 @@ OWN=False
 ENV=dict(os.environ,LEAN_PATH=S+"/ol")
 INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
 BOOL="Bool | false true | UInt64 | undefined\n"   # the first row if the text says `Bool`, `true` or `false`, or has a comparison as a value
-def records(s):
-    """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage"""
-    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64","Bool":"UInt64","Buf":"Buf","List UInt8":"List UInt8"}
-    if re.search(r"(?<![\w.])(Bool|true|false)\b",s): o=BOOL
-    for n,b,e,cs,d in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*(?:List\s+UInt8|\w[\w']*))+)|\binductive\s+(\S+)(?:\s+where)?((?:\s*\|\s*[^\s|]+)+)(\s*deriving\s+\w+(?:\s*,\s*\w+)*)?",s):
-        if e: sh[e]="UInt64"; o+=f"{e} | {' '.join(cs.replace('|',' ').split())}{' deriving DecidableEq' if 'DecidableEq' in d else ' deriving BEq' if 'BEq' in d else ''} | UInt64 | undefined\n"; continue
-        f=[(a," ".join(x.split())) for a,x in re.findall(r"(\S+?)\s*:\s*(List\s+UInt8|\w[\w']*)",b)]; t=sh[f[-1][1]]
-        for _,x in f[-2::-1]: t=f"({sh[x]} × {t})"
-        sh[n]=t; o+=f"{n} | {' '.join(a+':'+x for a,x in f)} | {t} | undefined\n"
-    return o
+def records(s,b=False):
+    """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage.  b: with the row of `Bool`"""
+    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=[]; U="UInt64"; sh={U:U,"Bool":U,"Buf":"Buf","List UInt8":"List UInt8"}; opt=re.search(r"(?<![\w.])(Option|none|some)(?![\w'])",s)
+    TY=r"(?:Option\s+)?(?:List\s+UInt8|\w[\w']*)"; one=lambda t: " ".join(t.split())
+    def pairs(l):
+        t=l[-1]
+        for x in l[-2::-1]: t=f"({x} × {t})"
+        return t
+    def add(n,row,shape):
+        sh[n]=shape; o.append(f"{n} | {row} | {shape} | undefined\n")
+        if opt: sh["Option "+n]=f"({U} × {shape})"; o.append(f"Option {n} | none some(val:{n}) | ({U} × {shape}) | undefined\n")
+    if opt: sh["Option "+U]=f"({U} × {U})"; o.append(f"Option {U} | none some(val:{U}) | ({U} × {U}) | undefined\n")
+    if b or re.search(r"(?<![\w.])(Bool|true|false)\b",s) or opt: add("Bool","false true",U)
+    for k,n,body in re.findall(r"\b(structure|inductive)\s+(\S+)((?:(?!\b(?:structure|inductive|def)\s).)*)",s,re.S):
+        if k=="structure":
+            f=[(a,one(t)) for a,t in re.findall(rf"(\S+?)\s*:\s*({TY})",re.sub(r"^\s+where","",body))]; add(n," ".join(a+":"+t for a,t in f),pairs([sh[t] for _,t in f])); continue
+        body,_,d=body.partition("deriving"); q=" deriving DecidableEq" if "DecidableEq" in d else " deriving BEq" if "BEq" in d else ""; cs=[]
+        for c in body.split("|")[1:]: cs.append((c.split("(")[0].strip(),[(a,one(t)) for g,t in re.findall(rf"\(([^:()]+):\s*({TY})\s*\)",c) for a in g.split()]))
+        fs=[t for _,l in cs for _,t in l]
+        add(n," ".join(c+("("+", ".join(a+":"+t for a,t in l)+")" if fs else "") for c,l in cs)+q,pairs([U]+[sh[t] for t in fs]) if fs else U)
+    return "".join(o)
 RULES=os.environ.get("RULES")   # RULES=1: only the rules know a new form: $OUT/lowr writes the lowered text, the compiler compiles that
 def nano(W):
     if RULES:
@@ -42,7 +53,7 @@ def nano(W):
         if OWN and x=="ACCEPT" and "a0 = 1 " in p.stderr: v[n]="REJECT own"
         elif ("a0 = 0 " in p.stderr)!=(x=="ACCEPT"): v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
     for n,x in v.items():
-        if x=="ACCEPT": r=open(f"{W}/{n}.rec").read(); e=records(open(f"{W}/{n}.src").read()); assert r==e or r==BOOL+e,(W,n,"type records",r,"the text says",e)
+        if x=="ACCEPT": r=open(f"{W}/{n}.rec").read(); t=open(f"{W}/{n}.src").read(); e=records(t); assert r==e or r==records(t,True),(W,n,"type records",r,"the text says",e)
     bad=[(n,x) for n,x in v.items() if "DISAGREE" in x]; assert not bad,(W,bad[:5])
     return v
 def machine(W,n):

@@ -35,6 +35,7 @@ P = [  # step, gate mode, fault in words, the fault, text that must be in the ou
  ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', "a pair whose text is another program", sub(T + '/structpairs.txt', 'if a > 7 then f n ( a - 1 )', 'if a > 8 then f n ( a - 1 )'), 'NOT PROVED'),
  ('structures read by nano itself', 'fast', 'front end: field x read as y', sub(T + '/structprogs.py', "'w').write(s); L.append", "'w').write(s.replace('.x', '.y')); L.append"), "'different': "),
  ('enums read by nano itself', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT NANO READS ANOTHER PROGRAM'),
+ ('types with fields and Option read by nano itself', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT NANO READS ANOTHER PROGRAM'),
  ('fuzz', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG OUTPUT'),
  ('fuzz', 'fast', 'Lean rejects every program', LEAN, 'too few programs proved'),
  ('loops by match, buffers handed on', 'full', 'compiler: `-` compiled as `+`', BAD, 'GENERATE'),

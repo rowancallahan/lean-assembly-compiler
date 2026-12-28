@@ -137,7 +137,7 @@ F = {"Gen": lambda t: gen(d1(t) if "d1" in MODE else t), "JArm": jarm, "JArmTop"
     {"Gen": d1} if "d1" in MODE else {}
 def stage(p):
     t = open(f"{R}/{P[p]}.lean").read(); t = F.get(p, lambda q: q)(t); t = re.sub(r"/-.*?-/", "", t, flags=re.S)
-    return "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter."))) + "\n"
+    return "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter.", "attribute ["))) + "\n"
 def write(name, stages, body, extra="", at=99):
     t = re.sub(r"\n\n+", "\n\n", "".join(map(stage, stages[:at])) + extra + "".join(map(stage, stages[at:])) + f"\ndef m (x : List UInt8) : List UInt8 := {body}\n").lstrip("\n")
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t); open(f"{O}/{name}", "w").write(t); return len(t.encode())

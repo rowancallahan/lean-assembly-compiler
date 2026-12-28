@@ -128,7 +128,7 @@ theorem len_l16 (h : Buf) (k c : UInt64) : (l16 h k c).length = h.length := by s
 theorem Bnd_tok {s : St} {B : Nat} (Bd : Bnd s B) (a t : Bool) {c : Nat} (hc : c ≤ B) : Bnd (tok s a t c) B :=
   ⟨Bd.B32, hc, by simp only [tok]; split <;> omega, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
 theorem Bnd_op {s : St} {B : Nat} (Bd : Bnd s B) {k c : Nat} (hk : k ≤ 3) (hc : c ≤ B) : Bnd (opTok s k c) B :=
-  ⟨Bd.B32, hc, hk, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
+  ⟨Bd.B32, hc, Nat.le_trans hk (by decide), Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
 theorem Bnd_hdr {s : St} {B : Nat} (Bd : Bnd s B) {c : Nat} (hc : c ≤ B) : Bnd (hdrTok s c) B :=
   ⟨Bd.B32, hc, by simp [hdrTok], by have := Bd.col; have := Bd.dcol; simp only [hdrTok]; split <;> omega,
     by simp [hdrTok], by simp [hdrTok], by simp [hdrTok]⟩
@@ -207,7 +207,7 @@ theorem Enc_pk {h : Buf} {s : St} (E : Enc h s) (v : Nat) : Enc (bset h 2 v.toUI
   all_goals simp only; slots
   all_goals first | rfl | omega | assumption
 
-theorem Bnd_pk {s : St} {B : Nat} (Bd : Bnd s B) {v : Nat} (h : v ≤ 3) : Bnd { s with pk := v } B :=
+theorem Bnd_pk {s : St} {B : Nat} (Bd : Bnd s B) {v : Nat} (h : v ≤ 4) : Bnd { s with pk := v } B :=
   ⟨Bd.B32, Bd.col, h, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
 theorem Bnd_okb {s : St} {B : Nat} (Bd : Bnd s B) (b : Bool) : Bnd { s with ok := b } B :=
   ⟨Bd.B32, Bd.col, Bd.pk, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
@@ -342,6 +342,57 @@ theorem with_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (c : N
     exact ⟨Enc_pk E8 3, by simp [BufL.length_bset, len_l13]; omega, Bnd_pk B8 (by omega)⟩
 
 /-! ### a word -/
+theorem sh8 (a : UInt8) (k : Nat) (hk : k ≤ 40) : (a.toUInt64 <<< k.toUInt64).toNat = a.toNat * 2 ^ k := by
+  have ha := a.toNat_lt
+  rw [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, show k.toUInt64.toNat % 64 = k by simp; omega, UInt8.toNat_toUInt64]
+  apply Nat.mod_eq_of_lt
+  calc a.toNat * 2 ^ k < 2 ^ 8 * 2 ^ k := Nat.mul_lt_mul_of_pos_right ha (Nat.two_pow_pos k)
+    _ ≤ 2 ^ 8 * 2 ^ 40 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) hk)
+    _ < 2 ^ 64 := by decide
+theorem orS (x : UInt64) (a : UInt8) (k : Nat) (hk : k ≤ 40) (h : x.toNat < 2 ^ k) : (x ||| a.toUInt64 <<< k.toUInt64).toNat = x.toNat + a.toNat * 2 ^ k := by
+  rw [UInt64.toNat_or, sh8 a k hk, Nat.or_comm, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt h]; omega
+/-- six bytes packed are the word `Option` -/
+theorem optW (w : List UInt8) (h : w.length = 6) : (KwRes.pk w 0 == 121424789663823) = decide (w = [79, 112, 116, 105, 111, 110]) := by
+  match w, h with
+  | [a, b, c, d, e, f], _ =>
+    have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt; have hd := d.toNat_lt; have he := e.toNat_lt; have hf := f.toNat_lt
+    have q0 : a.toUInt64.toNat = a.toNat := by simp
+    have q1 := orS a.toUInt64 b 8 (by omega) (by omega)
+    have q2 := orS _ c 16 (by omega) (by rw [q1]; omega)
+    have q3 := orS _ d 24 (by omega) (by rw [q2]; omega)
+    have q4 := orS _ e 32 (by omega) (by rw [q3]; omega)
+    have q5 := orS _ f 40 (by omega) (by rw [q4]; omega)
+    have hp : (KwRes.pk [a, b, c, d, e, f] 0).toNat = a.toNat + b.toNat * 2 ^ 8 + c.toNat * 2 ^ 16 + d.toNat * 2 ^ 24 + e.toNat * 2 ^ 32 + f.toNat * 2 ^ 40 := by
+      rw [← q0, ← q1, ← q2, ← q3, ← q4, ← q5]
+      simp [KwRes.pk, KwRes.g8]
+    rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, hp]
+    simp only [List.cons.injEq, and_true, ← UInt8.toNat_inj, UInt64.reduceToNat, UInt8.reduceToNat]
+    constructor
+    · intro h; omega
+    · rintro ⟨h1, h2, h3, h4, h5, h6⟩; rw [h1, h2, h3, h4, h5, h6]
+/-- the test of `Option` in `l19` -/
+theorem l19_opt (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < j) (hj : j ≤ x.length) :
+    ((if (s3 x i.toUInt64 j.toUInt64 == 14) = true then (if (j.toUInt64 - i.toUInt64 == 6) = true then s82 x i.toUInt64 j.toUInt64 else 0) else 0) == 121424789663823) =
+      decide ((x.drop i).take (j - i) = [79, 112, 116, 105, 111, 110]) := by
+  have ii : i.toUInt64.toNat = i := u64_of i (by omega)
+  have jj : j.toUInt64.toNat = j := u64_of j (by omega)
+  have lw := len_w x i j hj
+  have dd : (j.toUInt64 - i.toUInt64 == 6) = (j - i == 6) := by rw [ub, usub (by rw [ii, jj]; omega), ii, jj]; rfl
+  rw [dd, s3_w x i j hx (by omega) hj]
+  by_cases h6 : j - i = 6
+  · have hs := KwRes.s82_eq x i.toUInt64 j.toUInt64 i.toUInt64 0 hx (by omega) (by omega) (by omega) (by omega)
+    rw [ii, jj] at hs
+    have hw := optW _ (lw.trans h6)
+    rw [hs]; simp only [h6, beq_self_eq_true, ite_true]; rw [h6] at hw
+    by_cases e : (x.drop i).take 6 = [79, 112, 116, 105, 111, 110]
+    · rw [ite_eq_left (by rw [e]; decide)]; exact hw
+    · simp only [e, decide_false] at hw ⊢; split
+      · exact hw
+      · decide
+  · have z : (if (j - i == 6) = true then s82 x i.toUInt64 j.toUInt64 else 0) = 0 := ite_eq_right (by simpa using h6)
+    rw [z, ite_self]
+    have : (x.drop i).take (j - i) ≠ [79, 112, 116, 105, 111, 110] := fun e => h6 (by rw [← lw, e]; rfl)
+    simp only [this, decide_false]; decide
 
 /-- `l19` is `word` -/
 theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < j) (hj : j ≤ x.length) {h : Buf}
@@ -362,8 +413,10 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   have Bw : s.col + (j - i) ≤ j := by omega
   have q18 := l18_eq x i j hx (by omega) hj
   have k3 := s3_w x i j hx (by omega) hj
-  generalize hw : (x.drop i).take (j - i) = w at q18 k3
+  have ko := l19_opt x i j hx hij hj
+  generalize hw : (x.drop i).take (j - i) = w at q18 k3 ko
   unfold l19 l20 word
+  simp only [ko]
   simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t107, t116, t88, tU8, bvb1]
   -- the six outcomes
   have O_hdr : Enc (l14 h (s.col + (j - i)).toUInt64) (hdrTok s (s.col + (j - i))) ∧
@@ -376,6 +429,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
       (l13 h 0 0 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s false false (s.col + (j - i))) j :=
     ⟨l13_eq E Bj false false _, by rw [len_l13]; omega, Bnd_tok Bj false false Bw⟩
   have O_id := l31_eq E Bj (s.col + (j - i)) Bw (by omega) (by omega)
+  have O_opt : Enc (bset (l31 h (s.col + (j - i)).toUInt64) 2 4) { nameTok s (s.col + (j - i)) with pk := 4 } ∧
+      (bset (l31 h (s.col + (j - i)).toUInt64) 2 4).length ≤ 9 + 4 * j ∧ Bnd { nameTok s (s.col + (j - i)) with pk := 4 } j :=
+    ⟨Enc_pk O_id.1 4, by rw [BufL.length_bset]; exact O_id.2.1, Bnd_pk O_id.2.2 (by omega)⟩
   have O_arg : Enc (l13 h 1 1 (s.col + (j - i)).toUInt64) (tok s true true (s.col + (j - i))) ∧
       (l13 h 1 1 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s true true (s.col + (j - i))) j :=
     ⟨l13_eq E Bj true true _, by rw [len_l13]; omega, Bnd_tok Bj true true Bw⟩
@@ -410,7 +466,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   · subst a4; simpa using O_hdr
   by_cases a5 : w = LexSpec.DERIV
   · subst a5; simpa using O_hdr
-  simp only [a1, a2, a3, a4, a5, decide_false, Bool.false_eq_true, ite_false, false_or]
+  by_cases a6 : w = [79, 112, 116, 105, 111, 110]
+  · subst a6; simpa [LexSpec.DEF, LexSpec.PRIV, LexSpec.STRUCT, LexSpec.INDU, LexSpec.DERIV, LexSpec.END, LexSpec.NS, LexSpec.SEC] using O_opt
+  simp only [a1, a2, a3, a4, a5, a6, decide_false, Bool.false_eq_true, ite_false, false_or]
   by_cases bl : s.bol = true
   · simp only [bl, ite_true, true_and]
     by_cases b1 : w = LexSpec.END

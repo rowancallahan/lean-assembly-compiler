@@ -253,7 +253,7 @@ def nametab(t):
 FX = {"NameTab": nametab, "Gen": gen, "JX86": jx86, "JArmTop": jarmtop}
 def stage(p):
     t = FX.get(p, lambda q: q)(open(f"{R}/{P[p]}.lean").read()); t = re.sub(r"/-.*?-/", "", t, flags=re.S)
-    return "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter."))) + "\n"
+    return "\n".join(l.split("--")[0].rstrip() for l in t.split("\n") if not l.startswith(("import", "namespace", "end C", "set_option linter.", "attribute ["))) + "\n"
 def write(name, stages, body):
     t = re.sub(r"\n\n+", "\n\n", "".join(map(stage, stages)) + f"\ndef m (x : List UInt8) : List UInt8 := {body}\n").lstrip("\n")
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t); open(f"{O}/{name}", "w").write(t)

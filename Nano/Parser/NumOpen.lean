@@ -130,9 +130,9 @@ theorem u123_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f : Nat) : ∀ (n
       simp only [waits, hv, hb, Bool.or_false]
     | _ => rfl
 
-/-- `u124`: a node it passes is `openN` -/
-theorem u124_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f : Nat) {e : Nd} {r : Buf} {i : Nat} (hx : x.drop i = e.ser ++ r)
-    (hnb : NB np e) (hf : e.ser.length ≤ f) (h : u124 x (u i) = 1) : openN f e = true := by
+/-- `u124`: a node it passes is `openN` (`hA`: `u128` finds the identity functions) -/
+theorem u124_ok {np : Nat} {x : Buf} {P : List DefA} (hA : ∀ j < 2 ^ 32, u128 16777216 x 1 (u j) = 0 → isAt P j = false) (hl : x.length < 2 ^ 23) (f : Nat) {e : Nd} {r : Buf} {i : Nat} (hx : x.drop i = e.ser ++ r)
+    (hnb : NB np e) (hf : e.ser.length ≤ f) (h : u124 x (u i) = 1) : openN f P e = true := by
   cases e with
   | letE s w v b =>
     obtain ⟨hxv, hlen⟩ := let_pos hx
@@ -143,35 +143,36 @@ theorem u124_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f : Nat) {e : Nd}
       | [], _, _, _ => rfl
       | _ :: _ :: _, _, _, _ => rfl
       | [e1], hxv, hnv, hlen =>
-        by_cases hid : id = 0
-        case neg => simp [openN, hid]
-        subst hid
         have hx1 : x.drop (i + 3 + 3) = e1.ser ++ (b.ser ++ r) := by
-          have := drop_shift (l1 := [8, u 0, u 1]) (l2 := e1.ser) (r := b.ser ++ r) (by rw [hxv, ser_hdr]; simp [hdr, kids, serL])
+          have := drop_shift (l1 := [8, u id, u 1]) (l2 := e1.ser) (r := b.ser ++ r) (by rw [hxv, ser_hdr]; simp [hdr, kids, serL])
           simpa using this
-        have hl1 : (Nd.call 0 [e1]).ser.length = 3 + e1.ser.length := by rw [ser_hdr]; simp [hdr, kids, serL]; omega
+        have hl1 : (Nd.call id [e1]).ser.length = 3 + e1.ser.length := by rw [ser_hdr]; simp [hdr, kids, serL]; omega
         have hcl := drop_len hxv (ser_pos _)
-        have a4 : bget x (u (i + 3 + 1)) = u 0 := by
+        have a4 : bget x (u (i + 3 + 1)) = u id := by
           have := rdh hxv (by omega : x.length < 2 ^ 62) (k := 1) (by simp [hdr]); simpa [hdr] using this
         have a5 : bget x (u (i + 3 + 2)) = u 1 := by
           have := rdh hxv (by omega : x.length < 2 ^ 62) (k := 2) (by simp [hdr]); simpa [hdr] using this
         unfold u124 at h
         rw [tag_rd hx (by omega), ite_eq_left (by rfl),
           show u i + 3 = u (i + 3) by rw [lit, u_add], tag_rd hxv (by omega), ite_eq_left (by rfl),
-          show u i + 4 = u (i + 3 + 1) by rw [lit, u_add], a4, ite_eq_left (by rfl),
+          show u i + 4 = u (i + 3 + 1) by rw [lit, u_add], a4,
           show u i + 5 = u (i + 3 + 2) by rw [lit, u_add], a5, ite_eq_left (by rfl),
           show u i + 6 = u (i + 3 + 3) by rw [lit, u_add]] at h
         by_cases g : (u123 16777216 x (u (i + 3 + 3)) == 0) = true
-        case neg => rw [ite_eq_right g] at h; exact absurd h (by decide)
+        case neg =>
+          rw [ite_eq_right g] at h
+          by_cases g2 : (u128 16777216 x 1 (u id) == 0) = true
+          · simp [openN, hA id hnv.1 (by simpa using g2)]
+          · rw [ite_eq_right g2] at h; exact absurd h (by decide)
         have := u123_ok hl f 16777216 e1 _ _ hx1 (nb_kids hnv e1 (by simp [kids])) (by omega) (by simpa using g)
         simp [openN, this]
     | _ => rfl
   | _ => rfl
 
 /-- `u125`: every node of the pending nodes is `openN` -/
-theorem u125_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f : Nat) : ∀ (n : Nat) (es : List (Nd × Nat)) (r : Buf) (i : Nat),
+theorem u125_ok {np : Nat} {x : Buf} {P : List DefA} (hA : ∀ j < 2 ^ 32, u128 16777216 x 1 (u j) = 0 → isAt P j = false) (hl : x.length < 2 ^ 23) (f : Nat) : ∀ (n : Nat) (es : List (Nd × Nat)) (r : Buf) (i : Nat),
     x.drop i = serL (es.map Prod.fst) ++ r → (∀ p ∈ es, NB np p.1 ∧ p.1.ser.length ≤ p.2) → x.length ≤ f →
-    u125 n x (u i) (u es.length) = 1 → (es.flatMap fun p => nodes p.2 p.1).all (openN f) = true
+    u125 n x (u i) (u es.length) = 1 → (es.flatMap fun p => nodes p.2 p.1).all (openN f P) = true
   | 0, _, _, _, _, _, _, h => absurd h (show (0 : UInt64) ≠ 1 by decide)
   | n + 1, [], _, _, _, _, _, _ => rfl
   | n + 1, (e, k) :: es, r, i, hx, hnb, hf, h => by
@@ -184,6 +185,6 @@ theorem u125_ok {np : Nat} {x : Buf} (hl : x.length < 2 ^ 23) (f : Nat) : ∀ (n
     by_cases g : (u124 x (u i) == 1) = true
     case neg => rw [ite_eq_right g] at h; exact absurd h (by decide)
     rw [ite_eq_left g] at h
-    rw [hfl, List.all_cons, u124_ok hl f hx' hne (by omega) (by simpa using g), u125_ok hl f n _ r _ hx2 hnb2 hf h]; rfl
+    rw [hfl, List.all_cons, u124_ok hA hl f hx' hne (by omega) (by simpa using g), u125_ok hA hl f n _ r _ hx2 hnb2 hf h]; rfl
 
 end NumP

@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypTop: the declarations (`t253`) against `TypSpec.top`. -/
-import Nano.Lexer.TypCtr
+import Nano.Lexer.TypNew
 import Nano.Lexer.NameSound
 namespace TypSound
 open C DsSpec TypSpec
@@ -10,7 +10,7 @@ theorem t235_len {j c : UInt64} : ∀ (n : Nat) (i : UInt64) (u : Buf), (t235 n 
   | 0, _, _ => by simp [t235]
   | n + 1, i, u => by
     simp only [t235]; split
-    · have := t235_len (j := j) (c := c) n (t0 t i) (bpush (bpush u (i + 1)) c); simp [bpush] at this ⊢; omega
+    · have := t235_len (j := j) (c := c) n (t0 t i) (t26 (t26 u (i + 1)) c); simp [bpush] at this ⊢; omega
     · omega
 theorem t236_len {h : UInt64} : ∀ (n : Nat) (i : UInt64) (u o : Buf), (t236 n t h i u o).2.1.length ≤ u.length + (2 * 16777216) * n
   | 0, _, _, _ => by simp [t236]
@@ -23,7 +23,7 @@ theorem t236_len {h : UInt64} : ∀ (n : Nat) (i : UInt64) (u o : Buf), (t236 n 
     generalize t232 t u h (j + 1) = rc
     have k := k (i + 1) j rc.2
     rw [Nat.mul_add, Nat.mul_one]
-    have := IH (rc.1 + 1) (t235 F t (i + 1) j rc.2 u) (bpush (t233 t u (j + 1) rc.1 rc.2 (t6 F t i (j + 1) o)) 7)
+    have := IH (rc.1 + 1) (t235 F t (i + 1) j rc.2 u) (t26 (t233 t u (j + 1) rc.1 rc.2 (t6 F t i (j + 1) o)) 7)
     generalize 2 * F * n = x at this ⊢
     repeat' split
     all_goals first | exact Nat.le_add_right _ _ | exact Nat.le_trans this (by omega)
@@ -68,19 +68,23 @@ def strR (t u : Buf) (i j r a b : UInt64) : UInt64 :=
   if bget t j == 106 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if b == a + 2 then (if bget u (a + 1) == 37 then 0 else r) else r else 0
 def strC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
   let (r, u1) := t246 F t h (j + 1) (bsize u) u
-  (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1)
-/-- where the text goes on after the constructors end at `r` (0: reject) -/
-def enR (t : Buf) (i j r a b : UInt64) : UInt64 :=
-  if (if bget t j == 106 then k1 else if bget t j == 116 then 1 else if bget t j == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0
+  (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) 0 bnew u1)
+/-- where the text goes on after the constructors end at `r` (0: reject); `m`: 2 more than twice their number -/
+def enR (t : Buf) (i j r m : UInt64) : UInt64 :=
+  if (if bget t j == 106 then k1 else if bget t j == 116 then 1 else if bget t j == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if m == 2 then 0 else if 126 < m then 0 else r else 0
 def enC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
-  let (r, u1) := t310 F t (j + 1) (bsize u) u
-  (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) (if bget t j == 106 then 10 else 11) u1)
+  let (r, y) := t310 F t h (j + 1) (t26 (t26 u (i + 2)) 10) (t26 (t26 bnew 0) 0)
+  let (u1, z) := y
+  (enR t i j r (bsize z), if bsize u1 == bsize u + 2 then t321 h (i + 2) (if bget t j == 106 then 3 else 4) z u1 else t252 t h (i + 2) (bsize u) (bsize u1) 1 z u1)
+/-- the new type, its row the last one of `p.2`, with what belongs to it, and the declarations after it -/
+def nxt (n : Nat) (t : Buf) (p : UInt64 × Buf) (o : Buf) : Buf :=
+  t253 n t (bsize (t389 t (bsize p.2 - 13) p.1 p.2 o).1 - 13) p.1 (t389 t (bsize p.2 - 13) p.1 p.2 o).1 (t389 t (bsize p.2 - 13) p.1 p.2 o).2
 /-- the clauses of a fuel loop after its head `p`; `a`: where the rows of its head start -/
 def fuelE (t : Buf) (h i a : UInt64) (p : UInt64 × Buf × Buf) : Buf × Buf × UInt64 :=
   let b := bsize p.2.1 - 2
   let v := bget p.2.1 (b + 1)
   let q := t241 t h p.1 0 a b v p.2.1 p.2.2
-  let z := t241 t (bsize q.1) (bget q.1 (bsize q.1 - 1)) 1 a b v (bpush (bpush (t205 q.1 h (i + 2) 1 v) a) b) q.2
+  let z := t241 t (bsize q.1) (bget q.1 (bsize q.1 - 1)) 1 a b v (t26 (t26 (t205 q.1 h (i + 2) 1 v) a) b) q.2
   (z.1, z.2, bsize q.1)
 def fuelC (F : Nat) (t u : Buf) (h i j : UInt64) (o : Buf) : Buf × Buf × UInt64 :=
   fuelE t h i (bsize u) (t237 F t h (j + 1) u (t6 F t i (j + 1) o))
@@ -90,11 +94,11 @@ def defC (F : Nat) (t u : Buf) (h i j : UInt64) (o : Buf) : Buf × Buf × UInt64
           let (u1, o1) := z;
           let b := bsize u1;
           let (s, v) := t232 t u1 h (r + 1);
-          let o3 := bpush (t233 t u1 (r + 1) s v (bpush o1 8)) 9;
+          let o3 := t26 (t233 t u1 (r + 1) s v (t26 o1 8)) 9;
           let (u2, o2) := t239 F t h a b v (if bget t r == 8 then (if bget t s == 9 then s + 1 else 0) else 0) u1 o3;
           let d := bsize u2;
           let r2 := bget u2 (d - 1);
-          (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b, o2, d, r2)
+          (t26 (t26 (t205 u2 h (i + 2) 1 v) a) b, o2, d, r2)
 /-- `fuelC` as `t253` writes it -/
 def fuelL (F : Nat) (t u : Buf) (h i j : UInt64) (o : Buf) : Buf × Buf × UInt64 :=
   let a := bsize u
@@ -105,51 +109,82 @@ def fuelL (F : Nat) (t u : Buf) (h i j : UInt64) (o : Buf) : Buf × Buf × UInt6
           let (u2, o2) := t241 t h r 0 a b v u1 o1;
           let d := bsize u2;
           let r2 := bget u2 (d - 1);
-          let (u3, o3) := t241 t d r2 1 a b v (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2;
+          let (u3, o3) := t241 t d r2 1 a b v (t26 (t26 (t205 u2 h (i + 2) 1 v) a) b) o2;
           (u3, o3, d)
 theorem fuelL_eq (F : Nat) (t u : Buf) (h i j : UInt64) (o : Buf) : fuelL F t u h i j o = fuelC F t u h i j o := by
   unfold fuelL fuelC
   generalize t237 F t h (j + 1) u (t6 F t i (j + 1) o) = p
   obtain ⟨r, u1, o1⟩ := p
   generalize hQ : t241 t h r 0 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) u1 o1 = Q
-  have : fuelE t h i (bsize u) (r, u1, o1) = (let z := t241 t (bsize Q.1) (bget Q.1 (bsize Q.1 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 Q.1 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) Q.2; (z.1, z.2, bsize Q.1)) := by subst hQ; rfl
+  have : fuelE t h i (bsize u) (r, u1, o1) = (let z := t241 t (bsize Q.1) (bget Q.1 (bsize Q.1 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 Q.1 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) Q.2; (z.1, z.2, bsize Q.1)) := by subst hQ; rfl
   refine Eq.trans ?_ this.symm
   show (match t241 t h r 0 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) u1 o1 with
-    | (u2, o2) => match t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 with
+    | (u2, o2) => match t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 with
       | (u3, o3) => (u3, o3, bsize u2)) = _
   clear this
   generalize t241 t h r 0 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) u1 o1 = Q' at hQ ⊢
   subst hQ
   obtain ⟨u2, o2⟩ := Q'
-  show (match t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 with | (u3, o3) => (u3, o3, bsize u2)) = ((t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2).1, (t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2).2, bsize u2)
-  generalize t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (bpush (bpush (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 = Z
+  show (match t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 with | (u3, o3) => (u3, o3, bsize u2)) = ((t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2).1, (t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2).2, bsize u2)
+  generalize t241 t (bsize u2) (bget u2 (bsize u2 - 1)) 1 (bsize u) (bsize u1 - 2) (bget u1 (bsize u1 - 2 + 1)) (t26 (t26 (t205 u2 h (i + 2) 1 (bget u1 (bsize u1 - 2 + 1))) (bsize u)) (bsize u1 - 2)) o2 = Z
   obtain ⟨u3, o3⟩ := Z
   exact Eq.refl (u3, o3, bsize u2)
+theorem t261_eq (t u : Buf) (h i j : UInt64) (o : Buf) : t261 t h i j u o = fuelL 16777216 t u h i j o := rfl
+theorem t262_eq (t u : Buf) (h i j : UInt64) (o : Buf) : t262 t h i j u o = defC 16777216 t u h i j o := rfl
+/-- a structure at `i`, as `t253` writes it -/
+def strL (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : Buf :=
+    let j := t0 t (i + 1);
+    let a := bsize u;
+        let (r, u1) := t246 F t h (j + 1) a u;
+        let b := bsize u1;
+        let e := if b == a + 2 then (if bget u1 (a + 1) == 37 then 0 else r) else r;
+        let k := if bget t j == 106 then if j4 t (i + 2) == 1 then 0
+          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else e else 0;
+        let u2 := t252 t h (i + 2) a b 0 bnew u1;
+        let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
+        t253 n t (bsize u3 - 13) k u3 o3
+theorem strL_eq (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : strL n F t h i u o = nxt n t (strC F t u h i (t0 t (i + 1))) o := by
+  dsimp only [strL, strC, nxt, strR]
+/-- a type with constructors at `i`, as `t253` writes it -/
+def enL (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : Buf :=
+    let j := t0 t (i + 1);
+    let a := bsize u;
+        let (r, y) := t310 F t h (j + 1) (t26 (t26 u (i + 2)) 10) (t26 (t26 bnew 0) 0);
+        let (u1, z) := y;
+        let b := bsize u1;
+        let w := bget t j;
+        let k := if (if w == 106 then k1 else if w == 116 then 1 else if w == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0
+          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if bsize z == 2 then 0 else if 126 < bsize z then 0 else r else 0;
+        let u2 := if b == a + 2 then t321 h (i + 2) (if w == 106 then 3 else 4) z u1 else t252 t h (i + 2) a b 1 z u1;
+        let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
+        t253 n t (bsize u3 - 13) k u3 o3
+theorem enL_eq (n F : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : enL n F t h i u o = nxt n t (enC F t u h i (t0 t (i + 1))) o := by
+  dsimp only [enL, enC, nxt, enR]
 theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t h i u o =
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
-      else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
-      else if bget t i == 107 then t253 n t (bsize (enC 16777216 t u h i (t0 t (i + 1))).2 - 12) (enC 16777216 t u h i (t0 t (i + 1))).1 (enC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 105 then strL n 16777216 t h i u o
+      else if bget t i == 107 then enL n 16777216 t h i u o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
-          t253 n t (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.1
-        else t253 n t (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.2 (defC 16777216 t u h i (t0 t (i + 1)) o).1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.1
+          t253 n t (t261 t h i (t0 t (i + 1)) u o).2.2 (bget (t261 t h i (t0 t (i + 1)) u o).1 (bsize (t261 t h i (t0 t (i + 1)) u o).1 - 1)) (t261 t h i (t0 t (i + 1)) u o).1 (t261 t h i (t0 t (i + 1)) u o).2.1
+        else t253 n t (t262 t h i (t0 t (i + 1)) u o).2.2.1 (t262 t h i (t0 t (i + 1)) u o).2.2.2 (t262 t h i (t0 t (i + 1)) u o).1 (t262 t h i (t0 t (i + 1)) u o).2.1
       else bnew
     else o := rfl
 theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t h i u o =
     if i == 0 then bnew
     else if i < bsize t then
       if newC t u h i == 0 then bnew
-      else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
-      else if bget t i == 107 then t253 n t (bsize (enC 16777216 t u h i (t0 t (i + 1))).2 - 12) (enC 16777216 t u h i (t0 t (i + 1))).1 (enC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 105 then nxt n t (strC 16777216 t u h i (t0 t (i + 1))) o
+      else if bget t i == 107 then nxt n t (enC 16777216 t u h i (t0 t (i + 1))) o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
           t253 n t (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.1
         else t253 n t (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.2.2 (defC 16777216 t u h i (t0 t (i + 1)) o).1 (defC 16777216 t u h i (t0 t (i + 1)) o).2.1
       else bnew
     else o := by
-  simp only [← fuelL_eq]
+  simp only [← fuelL_eq, ← t261_eq, ← t262_eq, ← strL_eq, ← enL_eq]
   exact t253_eqL n t h i u o
 theorem t253_zero (n : Nat) (h : UInt64) (u o : Buf) : t253 n t h 0 u o = [] := by
   cases n with
@@ -176,6 +211,8 @@ theorem root_ok (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < 2 ^ 25) {
   · apply h9; rw [NameSpec.j1_ok t L 16777216 i 0 hi (by omega)]; exact hj
 
 /-! ### the heads of declarations -/
+theorem bget_app0 {w : W} (h : 0 < u.length) : bget (u ++ w) 0 = bget u 0 := by
+  rw [BufL.bget_eq_getD, BufL.bget_eq_getD, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using h)]
 theorem Rows.nil_inv {α} {R : α → UInt64 → UInt64 → Prop} {a b : UInt64} (H : Rows R u a b []) : a = b := by cases H; rfl
 /-- the last of some rows -/
 theorem Rows.last {cs : List Nat} {a b : UInt64} (hu : u.length < 33554432) (H : Rows (ParR P) u a b cs) (h0 : cs ≠ []) :
@@ -255,7 +292,7 @@ theorem def_row (Wd : World t ss P u) {h x v a b : UInt64} (Sc : Scope t ss P ds
     (hd : ds.find? (fun d => d.name == n) = none) {ps : List Nat} {res : Nat} (T : TyR P res v) (R : Rows (ParR P) u a b ps) :
     World t ss P (u ++ [h, x, 1, v, a, b]) ∧ Scope t ss P (ds ++ [⟨n, ps, res⟩]) (u ++ [h, x, 1, v, a, b]) (bsize u) [] := by
   have A : At (u ++ [h, x, 1, v, a, b]) (bsize u).toNat [h, x, 1, v, a, b] := at_last (size_nat (by omega))
-  exact ⟨Wd.app _, (Sc.app _).newG (by rw [size_nat (by omega)]; exact Sc.le (by omega)) N (At.left (b := [a, b]) A) fun g G => G.newD (d := ⟨n, ps, res⟩) hc hd ⟨h, x, v, a, b, A, T, R.app _⟩⟩
+  exact ⟨Wd.app _, (Sc.app _).newG (by rw [size_nat (by omega)]; exact Sc.le (by omega)) N (At.left (b := [a, b]) A) fun g G K => ⟨G.newD (d := ⟨n, ps, res⟩) hc hd ⟨h, x, v, a, b, A, T, R.app _⟩, K.newD (y := 1) (At.left (b := [v, a, b]) A) (by decide)⟩⟩
 
 /-- the head and the body of a def that is no fuel loop: its parameters, its type, its words, the rest -/
 def headDef (ss : List S) (ds : List D) (r : W) : Option (List (W × Nat) × Nat × W × W) :=
@@ -268,7 +305,7 @@ theorem defC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
     {n : W} (N : Nm t (i + 2) n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none) (o : W) :
     (defC F t u h i j o).2.2.2 = 0 ∨ ∃ bs c w, headDef ss ds (t.drop j.toNat) = some (bs, c, w, t.drop (defC F t u h i j o).2.2.2.toNat) ∧ (defC F t u h i j o).2.1 = o ++ slice t i.toNat j.toNat ++ w ∧
       j.toNat < (defC F t u h i j o).2.2.2.toNat ∧ (defC F t u h i j o).2.2.2.toNat ≤ t.length ∧ 47 ≤ (defC F t u h i j o).1.length ∧ (defC F t u h i j o).1.length < 33554432 ∧
-      World t ss P (defC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, bs.map (·.2), c⟩]) (defC F t u h i j o).1 (defC F t u h i j o).2.2.1 [] ∧ (defC F t u h i j o).2.2.1.toNat < 33554432 := by
+      World t ss P (defC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, bs.map (·.2), c⟩]) (defC F t u h i j o).1 (defC F t u h i j o).2.2.1 [] ∧ (defC F t u h i j o).2.2.1.toNat < 33554432 ∧ bget (defC F t u h i j o).1 0 = bget u 0 := by
   have L := ht.1
   have T6 := t236_ok (ds := ds) ht F h j u (o ++ slice t i.toNat j.toNat) ((t.drop j.toNat).length + 1) Wd Sc hh (by omega) (by simp) hj (by omega)
   have T6l : (t236 F t h j u (o ++ slice t i.toNat j.toNat)).2.1.length < 2 ^ 58 := by
@@ -296,32 +333,32 @@ theorem defC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   rotate_left
   · simp only [h9, ite_false]; exact .inl (bad _ _ _)
   cases et : ty ss (t.drop (r + 1).toNat) with
-  | none => rw [et] at T; simp only at T; rw [T, ht.zero] at h9; exact absurd h9 (by decide)
+  | none => rw [et] at T; simp only [TyAt] at T; rw [T, ht.zero] at h9; exact absurd h9 (by decide)
   | some q =>
     obtain ⟨c, wt, r3⟩ := q
-    rw [et] at T; simp only at T
+    rw [et] at T; simp only [TyAt] at T
     obtain ⟨T1, T2, T3, rfl, T5, T6⟩ := T
     obtain ⟨z1, z2, z3⟩ := word_at h9 (by decide) L
     simp only [h9, ite_true]
     rw [t233_ok ht (by simp; omega) (Wd.app w') T1 (by omega) T3 T5 T6]
     have ln : bs.length < 16777216 := by have := d4.lt (by simp; omega); rw [size_nat (by omega), size_nat (by simp; omega)] at this; simp at this; omega
-    have B := t239_ok (ds := ds) ht T1 (i := s + 1) (b := bsize (u ++ w')) (by omega) F bs (u ++ w') (bpush (bpush (o ++ slice t i.toNat j.toNat ++ w) 8 ++ wt) 9) h (bsize u) [] (Wd.app w') d4 (Sc.app w') hh
+    have B := t239_ok (ds := ds) ht T1 (i := s + 1) (b := bsize (u ++ w')) (by omega) F bs (u ++ w') (t26 (t26 (o ++ slice t i.toNat j.toNat ++ w) 8 ++ wt) 9) h (bsize u) [] (Wd.app w') d4 (Sc.app w') hh
       (by simp; omega) (by omega) (by omega) (by simp; omega)
-    generalize t239 F t h (bsize u) (bsize (u ++ w')) v (s + 1) (u ++ w') (bpush (bpush (o ++ slice t i.toNat j.toNat ++ w) 8 ++ wt) 9) = p at *
+    generalize t239 F t h (bsize u) (bsize (u ++ w')) v (s + 1) (u ++ w') (t26 (t26 (o ++ slice t i.toNat j.toNat ++ w) 8 ++ wt) 9) = p at *
     obtain ⟨u2, o2⟩ := p
     rcases B with B | ⟨w2, ext, v2, k, a1, a2, a3, a4, a5, a6, a7⟩
     · exact .inl (bad_get B)
     simp only at a1 a2 a3 a4 a5 ⊢
     have lk := last_get a4 (by omega)
-    have hb : bpush (bpush (t205 u2 h (i + 2) 1 v) (bsize u)) (bsize (u ++ w')) = u2 ++ [h, i + 2, 1, v, bsize u, bsize (u ++ w')] := by simp [t205_eq, bpush]
+    have hb : t26 (t26 (t205 u2 h (i + 2) 1 v) (bsize u)) (bsize (u ++ w')) = u2 ++ [h, i + 2, 1, v, bsize u, bsize (u ++ w')] := by simp [t205_eq, bpush]
     have l2 : 47 ≤ u2.length := by rw [a3]; simp; omega
     have DR := def_row (ds := ds) (u := u2) (by rw [a3]; exact (Wd.app w').app ext) (by rw [a3]; exact (Sc.app w').app ext) hh l2 (by omega) N hc hd (ps := bs.map (·.2)) T1 (by rw [a3]; exact d4.codes.app ext)
     rw [lk, hb]
-    refine .inr ⟨bs, c, w ++ [8] ++ wt ++ [9] ++ w2, ?_, by rw [a2]; simp [bpush], by omega, a7, by simp; omega, by simp; omega, DR.1, DR.2, by rw [size_nat (by omega)]; omega⟩
+    refine .inr ⟨bs, c, w ++ [8] ++ wt ++ [9] ++ w2, ?_, by rw [a2]; simp [bpush], by omega, a7, by simp; omega, by simp; omega, DR.1, DR.2, by rw [size_nat (by omega)]; omega, by rw [a3, List.append_assoc, List.append_assoc]; exact bget_app0 (by omega)⟩
     simp only [List.append_nil] at a1
     simp only [headDef, d1, Option.bind_some, y3, et, z3, body, a1, Option.map_some]
 
-theorem row_len (u : Buf) (h x k c a b : UInt64) : (bpush (bpush (t205 u h x k c) a) b).length = u.length + 6 := by simp [t205_eq, bpush]
+theorem row_len (u : Buf) (h x k c a b : UInt64) : (t26 (t26 (t205 u h x k c) a) b).length = u.length + 6 := by simp [t205_eq, bpush]
 /-- the head and the clauses of a fuel loop: the types of its states, its type, its words, the rest -/
 def headFuel (ss : List S) (ds : List D) (n : W) (r : W) : Option (List Nat × Nat × W × W) :=
   (arrows ss (r.length + 1) r).bind fun (cs, w, r2) => (clause ss ds false cs.dropLast (cs.getLast?.getD 0) r2).bind fun (z, r3) =>
@@ -332,7 +369,7 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
     bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1) = 0 ∨ ∃ ps c w, headFuel ss ds n (t.drop (j + 1).toNat) = some (ps, c, w, t.drop (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat) ∧
       (fuelC F t u h i j o).2.1 = o ++ slice t i.toNat (j + 1).toNat ++ w ∧
       j.toNat < (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ∧ (bget (fuelC F t u h i j o).1 (bsize (fuelC F t u h i j o).1 - 1)).toNat ≤ t.length ∧ 47 ≤ (fuelC F t u h i j o).1.length ∧
-      (fuelC F t u h i j o).1.length < 33554432 ∧ World t ss P (fuelC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, ps, c⟩]) (fuelC F t u h i j o).1 (fuelC F t u h i j o).2.2 [] ∧ (fuelC F t u h i j o).2.2.toNat < 33554432 := by
+      (fuelC F t u h i j o).1.length < 33554432 ∧ World t ss P (fuelC F t u h i j o).1 ∧ Scope t ss P (ds ++ [⟨n, ps, c⟩]) (fuelC F t u h i j o).1 (fuelC F t u h i j o).2.2 [] ∧ (fuelC F t u h i j o).2.2.toNat < 33554432 ∧ bget (fuelC F t u h i j o).1 0 = bget u 0 := by
   have L := ht.1
   have i0 : 0 < i.toNat := Nat.pos_of_ne_zero fun h => hi (UInt64.toNat_inj.1 (by simpa using h))
   have T6 := t237_ok (ds := ds) ht F h (j + 1) u (o ++ slice t i.toNat (j + 1).toNat) ((t.drop (j + 1).toNat).length + 1) Wd Sc hh (by omega) (by simp) hj (by omega)
@@ -348,7 +385,7 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
   -- the second clause, whatever the first one gives
   generalize hb : bsize u1 - 2 = b at *
   generalize hv : bget u1 (b + 1) = v at *
-  have E : ∀ Q, t241 t h r 0 (bsize u) b v u1 o1 = Q → ∀ Z, t241 t (bsize Q.1) (bget Q.1 (bsize Q.1 - 1)) 1 (bsize u) b v (bpush (bpush (t205 Q.1 h (i + 2) 1 v) (bsize u)) b) Q.2 = Z →
+  have E : ∀ Q, t241 t h r 0 (bsize u) b v u1 o1 = Q → ∀ Z, t241 t (bsize Q.1) (bget Q.1 (bsize Q.1 - 1)) 1 (bsize u) b v (t26 (t26 (t205 Q.1 h (i + 2) 1 v) (bsize u)) b) Q.2 = Z →
       fuelE t h i (bsize u) (r, u1, o1) = (Z.1, Z.2, bsize Q.1) := by
     rintro Q rfl Z rfl; subst hb hv; rfl
   rcases T6 with rfl | ⟨cs, w, w', d1, d2, d3, d4, d5, d6, d7, d8⟩
@@ -382,7 +419,7 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
     exact bad_get (t241_zero ht.zero (B := 2 ^ 60) (by omega) _ _ _ _ _ _ _ (by have := B.2; rw [row_len]; omega))
   simp only at a1 a2 a3 a4 a5
   have lk := last_get a4 (by omega)
-  have hb2 : bpush (bpush (t205 u2 h (i + 2) 1 v) (bsize u)) b = u2 ++ [h, i + 2, 1, v, bsize u, b] := by simp [t205_eq, bpush]
+  have hb2 : t26 (t26 (t205 u2 h (i + 2) 1 v) (bsize u)) b = u2 ++ [h, i + 2, 1, v, bsize u, b] := by simp [t205_eq, bpush]
   have lx : u2.length = (u ++ w').length + ext.length := by rw [a3, List.length_append]
   have l2 : 47 ≤ u2.length := by omega
   have DR := def_row (ds := ds) (u := u2) (by rw [a3]; exact Wd1.app ext) (by rw [a3]; exact Sc1.app ext) hh l2 (by omega) N hc hd (ps := cs.dropLast) Lb (by rw [a3]; exact La.app ext)
@@ -400,21 +437,22 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
   simp only at c1 c2 c3 c4 c5 ⊢
   have k10 : (k + 10).toNat = k.toNat + 10 := by rw [toU (by simp; omega)]; rfl
   rw [last_get c4 (by omega)]
-  refine .inr ⟨cs.dropLast, cs.getLast?.getD 0, w ++ w2 ++ w3, ?_, by rw [c2, a2]; simp, by omega, c7, by rw [c3]; simp; omega, by omega, by rw [c3]; exact DR.1.app _, by rw [c3]; exact DR.2.app _, sd⟩
+  refine .inr ⟨cs.dropLast, cs.getLast?.getD 0, w ++ w2 ++ w3, ?_, by rw [c2, a2]; simp, by omega, c7, by rw [c3]; simp; omega, by omega, by rw [c3]; exact DR.1.app _, by rw [c3]; exact DR.2.app _, sd, by rw [c3, a3, List.append_assoc, List.append_assoc, List.append_assoc]; exact bget_app0 (by omega)⟩
   simp only [headFuel, d1, Option.bind_some, a1, c1, Option.map_some]
 
+/-- the tables `u` with the new type `s`, its row the last one, unless they are too long -/
+def NewT (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (s : S) (u : Buf) : Prop := 47 ≤ u.length ∧ u.length < 2 ^ 62 ∧
+  (u.length ≤ 16777216 → World t (ss ++ [s]) (P ++ [bsize u - 13]) u ∧ Scope t (ss ++ [s]) (P ++ [bsize u - 13]) ds u (bsize u - 13) [])
 /-- a structure: its fields; the tables with it -/
 theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
-    (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
+    (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) (i0 : i + 2 ≠ 0) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hd : ds.find? (fun d => d.name == 14 :: m) = none) (fl : ss = [] → bget u 0 = 0) :
     (strC F t u h i j).1 = 0 ∨ ∃ fs r1, t.drop j.toNat = WHE :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ decls ss (r1.length + 1) r1 = some (fs, t.drop (strC F t u h i j).1.toNat) ∧ (fs ≠ [] ∧ fs.map (·.2) ≠ [3]) ∧
-      j.toNat < (strC F t u h i j).1.toNat ∧ (strC F t u h i j).1.toNat ≤ t.length ∧ 47 ≤ (strC F t u h i j).2.length ∧ (strC F t u h i j).2.length < 2 ^ 62 ∧
-      ((strC F t u h i j).2.length ≤ 16777216 → World t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) (strC F t u h i j).2 ∧
-        Scope t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) ds (strC F t u h i j).2 (bsize (strC F t u h i j).2 - 10) [] ∧ (bsize (strC F t u h i j).2 - 10).toNat < 33554432) := by
+      j.toNat < (strC F t u h i j).1.toNat ∧ (strC F t u h i j).1.toNat ≤ t.length ∧ NewT t ss P ds (mkS ss (14 :: m) fs) (strC F t u h i j).2 := by
   have L := ht.1
   have su : (bsize u).toNat = u.length := size_nat (by omega)
   cases hp : t246 F t h (j + 1) (bsize u) u with
   | mk r u1 =>
-  have E : strC F t u h i j = (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1) := by unfold strC; rw [hp]
+  have E : strC F t u h i j = (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) 0 bnew u1) := by unfold strC; rw [hp]
   rw [E]
   show strR t u1 i j r (bsize u) (bsize u1) = 0 ∨ _
   by_cases r0' : strR t u1 i j r (bsize u) (bsize u1) = 0
@@ -473,32 +511,41 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
       simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at this
       exact lone ⟨hb, by rw [this, p37]⟩
   have lu : (u ++ w').length = u.length + w'.length := List.length_append
-  obtain ⟨e1, e2, e3⟩ := t252_ok (ds := ds) ht (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (fs := fs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) fs0 (by omega)
-  generalize t252 t h (i + 2) (bsize u) (bsize (u ++ w')) (u ++ w') = u2 at *
+  obtain ⟨e1, e2, -, e3⟩ := t252_ok (ds := ds) (op := false) (cs := []) (ar := []) (z := bnew) (k := 0) ht (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (fs := fs) (Sc.app w') i0 N hd (by omega) (by omega) d3 (by omega) fs0 (by omega)
+    rfl (by simp [bnew]) rfl (by simp) (fun h => absurd rfl h) (fun h => by cases h) (fun h => by cases h) (fun h => by rw [bget_app0 (by omega), fl h]; rfl)
   rw [Er]
-  refine ⟨fs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, ⟨fs0, fs3⟩, ?_, d4, ?_, e1, fun sm => ⟨(e3 sm).1, (e3 sm).2, ?_⟩⟩
-  · show j.toNat < r.toNat; omega
-  · show 47 ≤ u2.length; omega
-  · show (bsize u2 - 10).toNat < 33554432
-    have sm : u2.length ≤ 16777216 := sm
-    have s2 : (bsize u2).toNat = u2.length := size_nat (by omega)
-    rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, s2]; simp; omega), s2]; omega
+  exact ⟨fs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, ⟨fs0, fs3⟩, by simp only; omega, d4, by simp only; omega, e1, e3⟩
 
-/-- an enum: its constructors; the tables with it -/
-theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
-    (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
-    (enC F t u h i j).1 = 0 ∨ ∃ cs r1, (bget t j = WHE ∨ bget t j = 116 ∨ bget t j = 118) ∧ t.drop j.toNat = bget t j :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ names (r1.length + 1) r1 = (cs, t.drop (enC F t u h i j).1.toNat) ∧ cs ≠ [] ∧ cs.length ≤ 62 ∧ ctrsOk cs = true ∧
-      j.toNat < (enC F t u h i j).1.toNat ∧ (enC F t u h i j).1.toNat ≤ t.length ∧ 47 ≤ (enC F t u h i j).2.length ∧ (enC F t u h i j).2.length < 2 ^ 62 ∧
-      World t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) (enC F t u h i j).2 ∧
-      Scope t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) ds (enC F t u h i j).2 (bsize (enC F t u h i j).2 - 12) [] ∧ (bsize (enC F t u h i j).2 - 12).toNat < 33554432 := by
+/-- the type of the constructors `cs` -/
+def ctrS (ss : List S) (n : W) (cs : List (W × List (W × Nat))) (q : Bool) : S := if cs.all (·.2.isEmpty) then mkE n (cs.map (·.1)) q else mkM ss n cs
+theorem all_nil {α β : Type} : ∀ {cs : List (α × List β)}, cs.all (·.2.isEmpty) = true ↔ cs.flatMap (·.2) = []
+  | [] => by simp
+  | c :: cs => by simp only [List.all_cons, Bool.and_eq_true, List.flatMap_cons, List.append_eq_nil_iff, all_nil (cs := cs), List.isEmpty_iff]
+theorem sum_lens {α β : Type} (cs : List (α × List β)) : (cs.map (·.2.length)).sum = (cs.flatMap (·.2)).length := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => simp only [List.map_cons, List.sum_cons, List.flatMap_cons, List.length_append, ih]
+/-- a type with constructors: the constructors; the tables with it -/
+theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
+    (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) (i0 : i + 2 ≠ 0) {m r0 : W} (hml : m.length + 2 ≤ j.toNat) (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hd : ds.find? (fun d => d.name == 14 :: m) = none) (fl : ss = [] → bget u 0 = 0) :
+    (enC F t u h i j).1 = 0 ∨ ∃ cs r1, (bget t j = WHE ∨ bget t j = 116 ∨ bget t j = 118) ∧ t.drop j.toNat = bget t j :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ ctrF ss (r1.length + 1) r1 = some (cs, t.drop (enC F t u h i j).1.toNat) ∧
+      cs ≠ [] ∧ cs.length ≤ 62 ∧ ctrsOk (cs.map (·.1)) = true ∧ j.toNat < (enC F t u h i j).1.toNat ∧ (enC F t u h i j).1.toNat ≤ t.length ∧ NewT t ss P ds (ctrS ss (14 :: m) cs (bget t j != WHE)) (enC F t u h i j).2 := by
   have L := ht.1
   have su : (bsize u).toNat = u.length := size_nat (by omega)
-  cases hp : t310 F t (j + 1) (bsize u) u with
-  | mk r u1 =>
-  have E : enC F t u h i j = (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) (if bget t j == 106 then 10 else 11) u1) := by unfold enC; rw [hp]
+  -- the row of the first field, the constructor's number
+  have ut : (t26 (t26 u (i + 2)) 10 : Buf) = u ++ [i + 2, 10] := by simp [bpush]
+  have s2 : bsize (u ++ [i + 2, 10]) = bsize u + 2 := by
+    apply UInt64.toNat_inj.1; rw [size_nat (by simp; omega), toU (by simp; omega), su]; simp
+  have l2 : (u ++ [i + 2, 10]).length = u.length + 2 := by simp
+  have Rt : Rows (FldR t ss P) (u ++ [i + 2, 10]) (bsize u) (bsize u + 2) [mkF ss (14 :: m, 1)] :=
+    .cons (by rw [su]; exact at_end _ _) ⟨i0, N, .inl (.inl ⟨rfl, rfl⟩), rfl⟩ .nil
+  cases hp : t310 F t h (j + 1) (u ++ [i + 2, 10]) (t26 (t26 bnew 0) 0) with
+  | mk r y =>
+  obtain ⟨u1, z⟩ := y
+  have E : enC F t u h i j = (enR t i j r (bsize z), if bsize u1 == bsize u + 2 then t321 h (i + 2) (if bget t j == 106 then 3 else 4) z u1 else t252 t h (i + 2) (bsize u) (bsize u1) 1 z u1) := by unfold enC; rw [ut, hp]
   rw [E]
-  show enR t i j r (bsize u) (bsize u1) = 0 ∨ _
-  by_cases r0' : enR t i j r (bsize u) (bsize u1) = 0
+  show enR t i j r (bsize z) = 0 ∨ _
+  by_cases r0' : enR t i j r (bsize z) = 0
   · exact .inl r0'
   right
   have r1' := r0'
@@ -522,33 +569,65 @@ theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd :
   by_cases j9e : j9 (j1 16777216 t (i + 2) 0) = 1
   · rw [ite_eq_left j9e] at r1'; exact absurd rfl r1'
   rw [ite_eq_right j9e] at r1'
-  by_cases ab : bsize u = bsize u1
+  by_cases ab : bsize z = 2
   · rw [ite_eq_left ab] at r1'; exact absurd rfl r1'
   rw [ite_eq_right ab] at r1'
-  by_cases big : 124 < bsize u1 - bsize u
+  by_cases big : 126 < bsize z
   · rw [ite_eq_left big] at r1'; exact absurd rfl r1'
   rw [ite_eq_right big] at r1'
-  have Er : enR t i j r (bsize u) (bsize u1) = r := by
+  have Er : enR t i j r (bsize z) = r := by
     simp only [enR, beq_iff_eq]; rw [ite_eq_left h88, ite_eq_right j4e, ite_eq_right j9e, ite_eq_right ab, ite_eq_right big]
-  have T6 := t310_ok ht (a := bsize u) (by omega) F (j + 1) u ((t.drop (j + 1).toNat).length + 1) [] (by omega) (by simp) (by omega) .nil (by omega)
+  have T6 := t310_ok (ds := ds) ht hh F (j + 1) (u ++ [i + 2, 10]) (t26 (t26 bnew 0) 0) ((t.drop (j + 1).toNat).length + 1) [] (Wd.app _) (Sc.app _) (by omega) (by simp) (by omega) .nil (by omega) (by simp [bpush, bnew]; omega)
   rw [hp] at T6
-  rcases T6 with T6 | ⟨cs, w', d1, d2, d3, d4, d5, d6, d7, -⟩
+  rcases T6 with T6 | ⟨cs, w', zw, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, -⟩
   · exact absurd T6 r1'
-  simp only at d1 d2 d3 d4 d5 d6
-  subst d2
-  simp only [List.nil_append] at d3
-  have cs0 : cs ≠ [] := by rintro rfl; exact ab d3.nil_inv
-  have lu : (u ++ w').length = u.length + w'.length := List.length_append
-  have LL := d3.lt (by omega)
-  have s1 : (bsize (u ++ w')).toNat = u.length + w'.length := by rw [size_nat (by omega), lu]
+  simp only at d1 d2 d3 d4 d5 d6 d7 d8 d9
+  subst d2 d3
+  have z2 : (t26 (t26 bnew 0) 0 ++ zw : Buf).length = 2 + 2 * cs.length := by simp [bpush, bnew, d4]; omega
+  have cs0 : cs ≠ [] := by
+    rintro rfl
+    have : zw = [] := List.eq_nil_of_length_eq_zero (by simpa using d4)
+    subst this; exact ab rfl
+  have lj : (j + 1).toNat < 16777217 := by omega
+  have cost0 := cost_ge ((cs.flatMap (·.2)).map (mkF ss))
+  rw [List.length_map] at cost0
+  have lu : (u ++ [i + 2, 10] ++ w').length = u.length + 2 + w'.length := by rw [List.length_append, l2]
   have c62 : cs.length ≤ 62 := by
-    rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega)] at big
+    rw [UInt64.lt_iff_toNat_lt, size_nat (by omega), z2] at big
     simp only [UInt64.reduceToNat] at big; omega
-  obtain ⟨e1, e2, e3, e4⟩ := t321_ok (ds := ds) (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (cs := cs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) cs0 c62 (v := if bget t j == 106 then 10 else 11) (q := bget t j != WHE) (by by_cases a : bget t j = 106 <;> simp [a, WHE])
-  generalize t321 h (i + 2) (bsize u) (bsize (u ++ w')) (if (bget t j == 106) = true then 10 else 11) (u ++ w') = u2 at *
+  rw [List.nil_append, l2] at d7
   rw [Er]
-  simp only [e2]
-  refine ⟨cs, t.drop (j + 1).toNat, hw, y3, root_ok L hi2 hm j4e j9e, d1, cs0, c62, d7, by omega, d5, by omega, by omega, e3, e4, by omega⟩
+  refine ⟨cs, t.drop (j + 1).toNat, hw, y3, root_ok L hi2 hm j4e j9e, d1, cs0, c62, d10, by simp only; omega, d8, ?_⟩
+  have s3 : (bsize (u ++ [i + 2, 10] ++ w')).toNat = u.length + 2 + w'.length := by rw [size_nat (by omega), lu]
+  have f0 : bget (u ++ [i + 2, 10] ++ w') 0 = bget u 0 := by rw [List.append_assoc]; exact bget_app0 (by omega)
+  have ne0 : cs.map (·.1) ≠ [] := by simpa using cs0
+  by_cases em : cs.flatMap (·.2) = []
+  · -- an enum
+    have w0 : w' = [] := List.eq_nil_of_length_eq_zero (by rw [d5, em]; rfl)
+    subst w0
+    have e0 : bsize (u ++ [i + 2, 10] ++ []) = bsize u + 2 := by rw [List.append_nil, s2]
+    simp only [e0, beq_self_eq_true, ite_true, ctrS, all_nil.2 em]
+    rw [cends_zero _ _ _ (by rw [sum_lens, em]; rfl)] at d7
+    obtain ⟨e1, -, e3⟩ := t321_ok (ds := ds) (P := P) (Wd.app ([i + 2, 10] ++ [])) (h := h) (x := i + 2) (n := 14 :: m) (cs := cs.map (·.1)) (z := t26 (t26 bnew 0) 0 ++ zw) (k := if bget t j == 106 then 3 else 4) (q := bget t j != WHE) (Sc.app _) i0 N hd
+      (by simp; omega) (by simp; omega) ne0 (by simpa using c62) (by by_cases a : bget t j = 106 <;> simp [a, WHE]) (by omega) (by simpa using d7) (fun h => by rw [bget_app0 (by omega), fl h])
+    rw [← List.append_assoc] at e1 e3
+    exact ⟨by rw [e1]; omega, by rw [e1]; omega, fun _ => e3⟩
+  · -- a sum
+    have w0 : 0 < (cs.flatMap (·.2)).length := List.length_pos_iff.2 em
+    have ne : ¬ bsize (u ++ [i + 2, 10] ++ w') = bsize u + 2 := fun e => by
+      have := congrArg UInt64.toNat e; rw [s3, ← s2, size_nat (by omega), l2] at this; omega
+    have em' : ¬ cs.all (·.2.isEmpty) = true := fun h => em (all_nil.1 h)
+    simp only [beq_iff_eq, ne, ite_false, ctrS, em']
+    rw [s2] at d6
+    have R := (Rt.app w').append d6
+    rw [show [mkF ss (14 :: m, 1)] ++ (cs.flatMap (·.2)).map (mkF ss) = (((14 :: m, 1) : W × Nat) :: cs.flatMap (·.2)).map (mkF ss) from rfl] at R
+    obtain ⟨e1, e2, -, e3⟩ := t252_ok (ds := ds) (op := false) (cs := cs.map (·.1)) (ar := cs.map (·.2.length)) (z := t26 (t26 bnew 0) 0 ++ zw) (k := 1) ht ((Wd.app [i + 2, 10]).app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) ((Sc.app _).app w') i0 N hd (by omega) (by omega) R (by omega) (by simp)
+      (by rw [List.map_cons]
+          have : cost [mkF ss (14 :: m, 1)] = m.length + 3 := by simp [cost, mkF]
+          have e := cost_app [mkF ss (14 :: m, 1)] ((cs.flatMap (·.2)).map (mkF ss))
+          rw [List.singleton_append] at e; omega)
+      (by simp [knd, mkT, mkS, ne0]) (by omega) (by rw [ite_eq_right ne0, su]; exact ⟨by omega, d7⟩) (by simpa using c62) (fun _ => by rw [sum_lens]; rfl) (fun h => by cases h) (fun h => by cases h) (fun h => by rw [f0, fl h]; rfl)
+    exact ⟨by omega, e1, e3⟩
 
 /-- the test for a loop: `: T →` after the name -/
 theorem isLp_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h j : UInt64} (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) :
@@ -564,10 +643,10 @@ theorem isLp_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
   simp only [k1, beq_self_eq_true, ite_true, a3, isLp]
   have T := t232_ok ht hu Wd (i := j + 1) Sc hh (by omega)
   cases e : ty ss (t.drop (j + 1).toNat) with
-  | none => rw [e] at T; simp only at T; rw [T, ht.zero]; rfl
+  | none => rw [e] at T; simp only [TyAt] at T; rw [T, ht.zero]; rfl
   | some q =>
     obtain ⟨c, w, r⟩ := q
-    rw [e] at T; simp only at T
+    rw [e] at T; simp only [TyAt] at T
     obtain ⟨-, -, -, T4, -⟩ := T
     subst T4
     simp only [Option.any_some]
@@ -583,16 +662,17 @@ theorem isLp_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
         simpa using this
 
 /-! ### the rules at a declaration -/
-theorem top_ind {F : Nat} {ts r r1 n : W} {cs : List W} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) {w : UInt64} (hw : w = WHE ∨ w = 116 ∨ w = 118) (e : r = w :: r1)
-    (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : names (r1.length + 1) r1 = (cs, r2)) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) (hk : ctrsOk cs = true) :
-    top (F + 1) ss ds (107 :: ts) = top F (ss ++ [mkE n cs (w != WHE)]) ds r2 := by
+theorem top_ind {F : Nat} {ts r r1 n : W} {cs : List (W × List (W × Nat))} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) {w : UInt64} (hw : w = WHE ∨ w = 116 ∨ w = 118) (e : r = w :: r1)
+    (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : ctrF ss (r1.length + 1) r1 = some (cs, r2)) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) (hk : ctrsOk (cs.map (·.1)) = true) :
+    top (F + 1) ss ds (107 :: ts) = (top F (addT ss (ctrS ss n cs (w != WHE))) ds r2).map (defT ss (ctrS ss n cs (w != WHE)) r2 ++ ·) := by
   subst e
   have hw' : ¬ (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) := fun ⟨a, b, c⟩ => by rcases hw with h | h | h; exact a h; exact b h; exact c h
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((107 : UInt64) = 105) by decide, ite_true, hr, hw', hd, h0, hk,
     show ¬ 62 < cs.length by omega, Bool.true_eq_false, or_self]
+  rfl
 theorem top_str {F : Nat} {ts r r1 n : W} {fs : List (W × Nat)} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (e : r = WHE :: r1)
     (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : decls ss (r1.length + 1) r1 = some (fs, r2)) (h0 : fs ≠ [] ∧ fs.map (·.2) ≠ [3]) :
-    top (F + 1) ss ds (105 :: ts) = top F (ss ++ [mkS ss n fs]) ds r2 := by
+    top (F + 1) ss ds (105 :: ts) = (top F (addT ss (mkS ss n fs)) ds r2).map (defT ss (mkS ss n fs) r2 ++ ·) := by
   subst e
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, ite_true, hr, ne_eq, not_true_eq_false, hd, h0.1, h0.2, or_self]
 theorem top_fuel {F : Nat} {ts r1 n : W} (hn : name ts = some (n, 8 :: r1)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (hl : isLp ss (8 :: r1) = true) :

@@ -13,7 +13,7 @@ out.append(re.search(r"^def g33 .*?\n\n", g, re.M | re.S).group(0))
 for p in parts:
     t = re.sub(r"/-.*?-/", "", open(p + ".lean").read(), flags=re.S)
     t = "\n".join(l.split("--")[0].rstrip() for l in t.split("\n")
-                  if not l.startswith(("import", "namespace", "end C", "set_option", "open")))
+                  if not l.startswith(("import", "namespace", "end C", "set_option", "open", "attribute [")))
     out.append(t.strip("\n") + "\n")
 out.append("def m (x : List UInt8) : List UInt8 := if l10 x == 1 then e99 x else []\n")
 s = re.sub(r"\n\n+", "\n\n", "\n".join(out))

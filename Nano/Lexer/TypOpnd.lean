@@ -15,10 +15,9 @@ theorem t209_rej (u : Buf) (r g a b p ex cl : UInt64) : Rej u (t209 u r g a b p 
 theorem t212_rej (u : Buf) (r c : UInt64) (o : W) : Rej u (t212 u r c 0 o).1 := by
   have z : ∀ b : Bool, (if b = true then (0 : UInt64) else 0) = 0 := by intro b; cases b <;> rfl
   simp only [t212, z]
+  have pick : ∀ (x y : UInt64) (a b : Buf × Buf), Rej u a.1 → Rej u b.1 → Rej u (if x < y then a else b).1 := by intro x y a b h1 h2; split <;> assumption
   split
-  · split
-    · exact t209_rej _ _ _ _ _ _ _ _
-    · exact t210_sh _ _ _ _ _
+  · exact pick _ _ _ _ (t209_rej _ _ _ _ _ _ _ _) (t210_sh _ _ _ _ _)
   · exact t210_sh _ _ _ _ _
 
 /-- a step of the code (`p`: the new `u` and `o`) does what the step `res` of the rules does, from the position `i` on, or rejects -/
@@ -33,9 +32,9 @@ theorem step_rej {o : W} {i res} {p : Buf × Buf} (h : Rej u p.1) : StepOk t ss 
 /-- a step that ends with a complete operand -/
 theorem fin_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c : UInt64} {cn : Nat} (hc : TyR P cn c) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (o w : W) :
-    StepOk t ss P ds u o i ((done s cn).map fun (w', s2) => (w ++ w', s2, t.drop j.toNat)) (t212 u r c j (o ++ w)) := by
+    StepOk t ss P ds u o i ((done ss s cn).map fun (w', s2) => (w ++ w', s2, t.drop j.toNat)) (t212 u r c j (o ++ w)) := by
   have T := t212_ok hu Wd H hc j (o ++ w)
-  cases e : done s cn with
+  cases e : done ss s cn with
   | none => rw [e] at T; exact T
   | some q => obtain ⟨w', s'⟩ := q; rw [e] at T; exact .inr ⟨by rw [T.1]; simp, j, T.2, hij, hj, rfl⟩
 
@@ -75,12 +74,12 @@ theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b 
 theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
 /-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/
-def atom (s : St) (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
-  (done s t).map fun (w', s2) => (opn (want s) (inFld s && s.l == 1 && norm t == 1) ++ w ++ shut (inFld s && s.l == 1 && norm t == 1) ++ w', s2, r)
+def atom (ss : List S) (s : St) (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
+  (done ss s t).map fun (w', s2) => (opn (want s) (inFld s && s.l == 1 && norm t == 1) ++ w ++ shut (inFld s && s.l == 1 && norm t == 1) ++ w', s2, r)
 theorem atom_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c : UInt64} {cn : Nat} (hc : TyR P cn c) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (o w : W)
     {v z : UInt64} (hv : ExR P (want s) v) (hz : z = if (inFld s && s.l == 1 && norm cn == 1) = true then 1 else 0) :
-    StepOk t ss P ds u o i (atom s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 v z o ++ w))) := by
+    StepOk t ss P ds u o i (atom ss s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 v z o ++ w))) := by
   rw [hz, t219_ok Wd hv, t223_ok (b := inFld s && s.l == 1 && norm cn == 1) (by split <;> simp_all)]
   have := fin_ok hu Wd H hc hij hj o (opn (want s) (inFld s && s.l == 1 && norm cn == 1) ++ w ++ shut (inFld s && s.l == 1 && norm cn == 1))
   simpa only [atom, List.append_assoc] using this
@@ -93,7 +92,7 @@ theorem t222_ok {r s : UInt64} {l l2 : Nat} (h : bget u (r + 7) = lb l) (h2 : bg
 theorem Stk.look (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) : ∃ q g a b p h ex cu i,
     At u r.toNat [q, g, a, b, p, h, ex, lb s.l, cu, i] ∧ Scope t ss P ds u h s.env ∧ h.toNat < 33554432 ∧ ExR P s.e ex ∧ (g = 8 ↔ inArgs s = true) ∧
     ExR P (want s) (if g = 8 then bget u (b + 1) else ex) ∧
-    ((g = 8 ∧ p = 1) ↔ inFld s = true) ∧ (g = 8 → p = 1 ∨ p = 0) := by
+    ((g = 8 ∧ p ≠ 0) ↔ inFld s = true) := by
   obtain ⟨env, stk, e, c0, l⟩ := s
   simp only at H
   cases H with
@@ -101,24 +100,25 @@ theorem Stk.look (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss 
     obtain ⟨k, _, _, _⟩ := f
     have B4' : k = .body := B4
     subst B4'
-    exact ⟨q, 1, a, b, p, h, ex, cu, i0, B, B1, B2, B3, by simp [inArgs], by simpa [want] using B3, by simp [inFld], by simp⟩
+    exact ⟨q, 1, a, b, p, h, ex, cu, i0, B, B1, B2, B3, by simp [inArgs], by simpa [want] using B3, by simp [inFld]⟩
   | @part _ r' g a b p h ex cu i0 _ _ _ f stk B B1 B2 B3 B4 B5 B6 Ba B7 =>
     obtain ⟨k, e1, n1, l1⟩ := f
     refine ⟨r', g, a, b, p, h, ex, cu, i0, B, B2, B3, B4, ?_⟩
     cases k <;> simp only [KR] at B1
     case body => exact absurd rfl B6
     case args ps res mk =>
-      obtain ⟨rfl, hps, hp, q1, x1, k1, v, fs, fe, A1, hv, R⟩ := B1
+      obtain ⟨rfl, hps, ⟨hp, mk64⟩, q1, x1, k1, v, fs, fe, A1, hv, R, -⟩ := B1
       cases R with
       | nil => exact absurd rfl hps
       | cons R1 R2 R3 =>
         have b1 := R1.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at b1
-        refine ⟨by simp [inArgs], by simp only [ite_true, want, b1]; exact .inr R2, ?_, fun _ => by rw [hp]; cases mk <;> simp⟩
-        rw [hp]; cases mk <;> simp [inFld]
+        refine ⟨by simp [inArgs], by simp only [ite_true, want, b1]; exact .inr R2, ?_⟩
+        have : UInt64.ofNat mk = 0 ↔ mk = 0 := by rw [← UInt64.toNat_inj]; simp; omega
+        rw [hp]; simp [inFld, this]
     all_goals
       have hg : ∃ n, g = n ∧ n ≠ 8 := by first | exact ⟨_, B1, by decide⟩ | exact ⟨_, B1.1, by decide⟩
       obtain ⟨n, rfl, hg⟩ := hg
-      refine ⟨by simp [inArgs, hg], by simpa [want, hg] using B4, ?_, fun h => absurd h hg⟩
+      refine ⟨by simp [inArgs, hg], by simpa [want, hg] using B4, ?_⟩
       first
         | (rw [B1]; simp [inFld]; done)
         | (rw [B1.1]; simp [inFld])
@@ -136,7 +136,7 @@ theorem Stk.want0 (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} 
     obtain ⟨k, e1, n1, l1⟩ := f
     cases k <;> simp only [inFld, Bool.false_eq_true] at h
     simp only [KR] at B1
-    obtain ⟨_, hps, _, _, _, _, _, _, _, _, _, R⟩ := B1
+    obtain ⟨_, hps, _, _, _, _, _, _, _, _, _, R, -⟩ := B1
     cases R with
     | nil => exact absurd rfl hps
     | cons R1 R2 R3 => simpa [want] using (TyR.pos Wd R2).1
@@ -194,17 +194,18 @@ theorem copy_ok (ht : Txt t) {i j : UInt64} (h1 : i.toNat ≤ j.toNat) (h2 : j.t
 def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W × St × W)
   | [n] => if (s.env.lookup n).isSome then none else
       (ds.find? fun d => d.name == n).bind fun d =>
-        if d.ps = [] then atom s (14 :: m) d.res r
-        else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res false) 0 0, r)
+        if d.ps = [] then atom ss s (14 :: m) d.res r
+        else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res 0) 0 0, r)
   | [n, m'] => if (s.env.lookup n).isSome ∨ m' ≠ MK ∨ inArgs s = true then none else
-      (codeOf ss n).bind fun c => if isE ss c then none else (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
+      (codeOf ss n).bind fun c => if isM ss c then none else (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c 1) 0 s.l, r)
   | _ => none
 /-- what `opnd` does at the name `14 :: m` -/
 def nameR (ss : List S) (ds : List D) (s : St) (m r : W) : Option (W × St × W) :=
   match local? ss s.env (14 :: m) with
-  | some (c, n) => atom s (valW ss c n) c r
+  | some (c, n) => atom ss s (valW ss c n) c r
   | none => match ctr? ss s.env (want s) (14 :: m) with
-    | some (c, i) => (done s c).map fun (w', s2) => (ctrW i ++ w', s2, r)
+    | some (c, i) => if arity ss c i = 0 then (done ss s c).map fun (w', s2) => (conA ss c i ++ conZ ss c i ++ w', s2, r)
+        else if inArgs s then none else some (conA ss c i, push s (.args (part ss c i 1) c (i + 2)) 0 s.l, r)
     | none => glbR ss ds s m r (pieces m)
 theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : opnd ss ds s ts = nameR ss ds s m r := by
   simp only [opnd, h, Option.bind_some, nameR]
@@ -216,13 +217,14 @@ theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : 
     | some q => rfl
     | none => rcases pieces m with _ | ⟨n, _ | ⟨m', _ | ⟨_, _⟩⟩⟩ <;> rfl
 
-theorem Rows.map {l a b} (H : Rows (FldR t ss P) u a b l) : Rows (ParR P) u a b (l.map (·.ty)) := by
-  induction H with
-  | nil => exact .nil
-  | cons h1 h2 _ ih => exact .cons h1 h2.2.2.1 ih
-theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 4]? = some s := by
+theorem codeOf_name {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, ss[c - 4]? = some s ∧ s.name = n := by
   simp only [codeOf, Option.map_eq_some_iff] at h
   obtain ⟨k, h, rfl⟩ := h
   obtain ⟨h1, h2, h3⟩ := List.findIdx?_eq_some_iff_getElem.1 h
-  exact ⟨by omega, ss[k], by simp [row], by simp⟩
+  rw [List.length_reverse] at h1
+  refine ⟨by omega, ss.reverse[k], ?_, eq_of_beq h2⟩
+  rw [List.getElem_reverse, show ss.length + 3 - k - 4 = ss.length - 1 - k by omega]; exact List.getElem?_eq_getElem _
+theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 4]? = some s := by
+  obtain ⟨h4, s, h, -⟩ := codeOf_name h
+  exact ⟨h4, s, by simp [row, show ¬ c < 4 by omega, h], h⟩
 end TypSound

@@ -33,22 +33,22 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
       fldTy ss (t.drop i.toNat) = some (cn, t.drop (t278 t u h i).1.toNat) := by
   have L := ht.1
   simp only [t278, show k0 + 10 = 10 from rfl, show k0 + 27 = 27 from rfl, show k0 + 37 = 37 from rfl, beq_iff_eq] at r0 ⊢
-  by_cases k14 : bget t i = 14
-  · simp only [k14, ite_true] at r0 ⊢
+  by_cases k14 : bget t i = 14 ∨ bget t i = 121
+  · have kk : (if bget t i = 14 then 1 else if bget t i = 121 then 1 else 0) = 1 := by rcases k14 with h | h <;> simp [h]
+    simp only [kk, ite_true] at r0 ⊢
     have T := t232_ok ht hu Wd (i := i) Sc hh hi
-    obtain ⟨_, _, D3⟩ := word_at k14 (by decide) L
-    have D : fldTy ss (t.drop i.toNat) = (name (t.drop i.toNat)).bind fun (T, r1) => (codeOf ss T).map (·, r1) := by rw [D3]; rfl
+    have D : fldTy ss (t.drop i.toNat) = named ss (t.drop i.toNat) := by
+      have h0 : bget t i ≠ 0 := by rcases k14 with h | h <;> rw [h] <;> decide
+      obtain ⟨_, _, D3⟩ := word_at (t := t) (i := i) rfl h0 L
+      rw [D3]; rcases k14 with h | h <;> rw [h] <;> rfl
+    unfold ty at T
+    rw [ite_eq_left (by rw [head_drop (by decide), head_drop (by decide)]; exact k14)] at T
     rw [D]
-    rcases name_ok ht k14 with ⟨n0, nn⟩ | ⟨n0, q1, q2, q3, m2, nn, q4, q5⟩
-    · exfalso; simp only [ty, nn] at T
-      rw [D3] at T; simp [plainTy] at T; exact r0 T
-    · simp only [ty, nn] at T
-      cases ec : codeOf ss (14 :: m2) with
-      | none => rw [ec] at T; exact absurd T r0
-      | some cn =>
-        rw [ec] at T; simp only [Option.map_some] at T
-        exact ⟨cn, T.1, by omega, T.2.2.1, by rw [nn]; simp [ec, T.2.2.2.1]⟩
-  simp only [k14, ite_false] at r0 ⊢
+    cases ec : named ss (t.drop i.toNat) with
+    | none => rw [ec] at T; exact absurd T r0
+    | some cr => rw [ec] at T; exact ⟨cr.1, T.1, T.2.1, T.2.2.1, by rw [← T.2.2.2.1]⟩
+  have kk : ¬ (if bget t i = 14 then 1 else if bget t i = 121 then 1 else 0) = 1 := by simp only [not_or] at k14; simp [k14]
+  simp only [kk, ite_false] at r0 ⊢
   by_cases k36 : bget t i = 36
   · obtain ⟨z1, z2, z3⟩ := word_at k36 (by decide) L
     simp only [k36, ite_true]
@@ -141,7 +141,7 @@ theorem t246_ok (ht : Txt t) {h a : UInt64} (hh : h.toNat < 33554432) (ha : 0 < 
       cases ef : fl.findIdx? (fun f => f.name == 14 :: m) with
       | none => intro f hf e; have := List.findIdx?_eq_none_iff.1 ef f hf; simp [e] at this
       | some k => rw [ef] at FR; obtain ⟨_, _, _, _, h, _⟩ := FR; exact absurd rfl h
-    have hb : bpush (bpush u (i + 1)) c = u ++ [i + 1, c] := by simp [bpush]
+    have hb : t26 (t26 u (i + 1)) c = u ++ [i + 1, c] := by simp [bpush]
     have one : Rows (FldR t ss P) (u ++ [i + 1, c]) (bsize u) (bsize (u ++ [i + 1, c])) [mkF ss (14 :: m, cn)] := by
       rw [size_two (by omega)]; exact .cons (at_last su) ⟨x0, ⟨m, _, rfl, hm, po⟩, T1, rfl⟩ .nil
     have IH := t246_ok ht hh ha n r (u ++ [i + 1, c]) F (fl ++ [mkF ss (14 :: m, cn)]) (Wd.app _) (Sc.app _) (by omega) (by omega) T3 ((R.app _).append one) (by simp; omega)

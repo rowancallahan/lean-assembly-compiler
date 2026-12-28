@@ -15,6 +15,7 @@ step that must notice it. **State (2026-12-27): every fault is noticed, every st
 | oracle | an oracle that says "proved" for "different"; a pair whose text is another program | fast |
 | structures read by nano itself (`structprogs.py`) | nano's front end reads field x as y | fast |
 | enums read by nano itself (`enumprogs.py`) | an oracle that says "proved" for "different"; the step itself exchanges constructors, takes another enum's numbers, and exchanges the last two arms | fast |
+| types with fields and `Option` read by nano itself (`sumprogs.py`) | an oracle that says "proved" for "different"; the step itself exchanges two fields in a pattern, two arguments, the branches of an `if`, and the arms of `none` and `some` | fast |
 | fuzz | the compiler makes `+` for `-`; Lean rejects every program | fast |
 | loops by match, buffers handed on | the compiler makes `+` for `-` | full |
 | fuzz Nat, fuzz Int | the compiler makes `+` for `-` | fast |

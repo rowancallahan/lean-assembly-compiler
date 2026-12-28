@@ -10,8 +10,8 @@ nano's theorem speaks about a program in which each structure is a nested pair o
 
 | file | content |
 |---|---|
-| `Nano/Expr/TypeRec.lean` (123 lines) | what a record is, `typeRecs : text → Option (List Rec)`, and what the records say (`Describes`). It reads the fields with the types stage's own `TypSpec.decls` |
-| `Nano/Expr/TypeRecP.lean` (770) | the proofs, standard axioms only |
+| `Nano/Expr/TypeRec.lean` (about 250 lines) | what a record is, `typeRecs : text → Option (List Rec)`, and what the records say (`Describes`). It reads the fields with the types stage's own `TypSpec.decls` |
+| `Nano/Expr/TypeRecP.lean` (1,240) | the proofs, standard axioms only |
 | `Main/JointTypes.lean` | proposal: `nano_theorem_types`, the headline from the compiler's answer with the records beside it |
 
 ## Proved
@@ -48,3 +48,16 @@ owner has decided, or add a constructor to `Encoding`. `typerec.py` has 25 progr
 * `Bool` is not declared in the text. A program that uses it (or a comparison as a value) gets the enum `%` in front (`DotSpec.BOOL`), and `Decl.bool` is its record, always the first one.
 * `typeRecs_ok`, `Describes` and `main_bytes` are the same statements; `declared` counts `inductive` too.
 * Tests: `enumrec.py` (every program in the case files of enums, `Bool`, `==`, against the text) and `leanrec.py` (names, constructors, their order and `==` against Lean's environment).
+
+## Types whose constructors have fields, and `Option` (2026-12-28, `keep_round1_optionbuild`)
+
+    inductive S where | circle (r : UInt64) | rect (w h : UInt64)     S         | circle(r:UInt64) rect(w:UInt64, h:UInt64) | (UInt64 × (UInt64 × (UInt64 × UInt64))) | undefined
+    a program that uses `Option`                                      Option S  | none some(val:S)                          | (UInt64 × …)                             | undefined
+
+* `Decl.sum`: the constructors with their fields in the groups of the text, each field with its name and its key `c@k` (field `k` of constructor `c`), and which `==` is derived.
+  A value is the constructor's number and the fields of **all** constructors; those of the others are 0. That is `TypSpec.mkM` and `conA`, not a statement of `Describes`.
+* `Decl.option`: a program that uses `Option` has `Option UInt64` as its first record and after every record `T` the record `Option T`. No text declares them, so `declared` counts the others only.
+* `Describes.program` now also says where the declaration of `Option UInt64` stands (`pre`) and that the only new defs are identities on the types (`Idents`: `def @:T (a : T) : T := a`,
+  written for `let x : T := match …`). `Header`: `Option T` in a header is replaced by the words of its record, and no `Option` stays.
+* `typeRecs_ok`, `with_types` and `main_bytes` have the same wording. The encoding stays `undefined` for all of them; `typerec.py` has 11 more programs whose `m` takes or gives such a value: all refused.
+* Tests: `chk.records` reads the records off the text (sums, groups, `Option`), `leanrec.py` compares them with Lean's environment: 602 types of 647 programs, no difference.

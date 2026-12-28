@@ -728,7 +728,7 @@ theorem t353_sound (t : Buf) (L : t.length < 16777216) (h : t353 t ≠ []) : val
     · rw [ite_eq_left (hc.2 a), ite_eq_left a]
     · rw [ite_eq_right (mt hc.1 a), ite_eq_right a]
   rw [hh] at h ⊢
-  obtain ⟨a1, a2, -⟩ := DotSpec.pre_ok hr h
+  obtain ⟨a1, a2, -⟩ := DotSpec.pre_ok DotSpec.t332_nil (by decide) hr h
   rw [a1]
   refine ⟨?_, a2⟩
   simp only [UInt64.toNat_zero, List.drop_zero] at g1

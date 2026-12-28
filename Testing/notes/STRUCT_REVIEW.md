@@ -52,6 +52,24 @@ On top of the table: 33 changed lines in `TypSpec`, 1 in `LaySpec`, 9 in `TypeRe
 
 A wrong VALUE through a write in place is not a matter of these rules: the ownership check sees every field as a variable, and `compiler_correctG` covers it.
 
+## Types whose constructors have fields, and `Option` (branch `keep_round1_optionbuild`)
+
+On top of the table, against c80d5875: 258 lines added and 67 removed in the seven rule files, comments included. How it works: `OPTION_DESIGN.md`.
+
+| file, definitions | what they decide | what goes wrong if they are wrong |
+|---|---|---|
+| `TypSpec`: `mkM`, `mkO`, `part`, `conA`, `conZ`, `zer`, `zeroW` | a value is the constructor's number and the fields of all constructors, 0 for those of the others | a field in the place of another one: **silent wrong value** |
+| `TypSpec`: `tagW`, `orW`, `armW`, `arm`, `full` | which test an arm becomes; every constructor exactly once, with the right number of fields | the wrong arm runs: **silent wrong value** |
+| `TypSpec`: `ctr?`, `isO`, in `opnd` the case of a constructor | `none`, `some e`, `.rect a b` only where the type is known from outside | `let q := some (3 - 5)` counts in `Nat` in Lean: **silent wrong value** |
+| `TypSpec`: in `oper` the case `.letv` (`m = 2`) | a `match` on such a type looks at a name or a call | no program is known that needs it for a type of the user; for `Option` the row above already refuses the bad ones (`plant.py`, SCRUT) |
+| `TypSpec`: `named`, `codeOf`, `addT` | `Option T` is the row after `T`'s | the wrong payload type accepted: silent, Lean refuses the program |
+| `TypSpec`: `two`, `cflds`, `ctrF`, `ctrsOk`, `badFld` | which declarations are allowed; a field's name may not hide a type | silent, an invalid declaration accepted |
+| `TypSpec`: `tid`, `blkAt`, `blk`, `tdef`, `defT` | `let x : T := match …` goes through an identity def on `T` | loud: the number rule or the parser refuses |
+| `DotSpec`: `opt`, `fty`, `cnms`, `cgrp`, `bars`, `hasOpt`, `OPT` | the words `Option`, `none`, `some`, and the names `c@k` of the fields | silent if `none` is read as something else than Lean's `Option.none`: a variable or a def called `none` or `some` is refused |
+| `DsSpec`: `Pat.con`, `cnames`, `lastP`, `clets` | an arm `.rect w h` binds the fields in their order | fields exchanged: **silent wrong value** |
+| `AscSpec.dsA`, `CtrSpec`, `PrjSpec` | `Option T` may stand where a type stands; the def of `@` comes after the declaration of `Option` | loud |
+| `LaySpec`: `St.pk = 4`, `r1` | the word after `Option` is its argument and stands on the same line | silent, a text accepted that Lean reads differently or refuses |
+
 ## Where Lean and nano could differ
 
 * **Plain numbers.** A field gives a number its type, a pair does not. `wrap` puts the type back. A first version of it (2026-12-27) accepted

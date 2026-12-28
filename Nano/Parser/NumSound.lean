@@ -722,9 +722,9 @@ theorem u11_ok (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hlen : (seri
   exact k12_ok hxl 16777216 p 1 bnew hx1 hdb (by omega) (by simp [bnew]) h
 
 /-- `u126`: every node of every def is `openN` -/
-theorem u126_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List DefA) (i : Nat),
+theorem u126_ok {x : Buf} {P : List DefA} (hA : ∀ j < 2 ^ 32, u128 16777216 x 1 (u j) = 0 → isAt P j = false) (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List DefA) (i : Nat),
     x.drop i = q.flatMap DefA.ser → (∀ df ∈ q, Templates.DB df) → u126 n x (u i) = 1 →
-    (q.all fun d => (nodes (2 ^ 24) d.body).all (openN (2 ^ 24))) = true
+    (q.all fun d => (nodes (2 ^ 24) d.body).all (openN (2 ^ 24) P)) = true
   | 0, _, _, _, _, h => absurd h (show (0 : UInt64) ≠ 1 by decide)
   | n + 1, [], _, _, _, _ => rfl
   | n + 1, df :: q, i, hx, hdb, h => by
@@ -738,7 +738,7 @@ theorem u126_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List De
     case neg => rw [ite_eq_right g] at h; exact absurd h n01
     rw [ite_eq_left g] at h
     dsimp only at h
-    have hb := u125_ok hxl (2 ^ 24) 16777216 [(df.body, 2 ^ 24)] _ (i + 6) (by simpa [serL] using hx6)
+    have hb := u125_ok hA hxl (2 ^ 24) 16777216 [(df.body, 2 ^ 24)] _ (i + 6) (by simpa [serL] using hx6)
       (by intro p hp; simp only [List.mem_singleton] at hp; subst hp; exact ⟨hnb, by simp only; omega⟩) (by omega)
       (by rw [show u [(df.body, 2 ^ 24)].length = 1 from rfl]; simpa using g)
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hb
@@ -748,31 +748,53 @@ theorem u126_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List De
     by_cases hq : (u (i + 6 + df.body.ser.length) == 0) = true
     · rw [ite_eq_left hq] at h; exact absurd h n01
     rw [ite_eq_right hq, e1] at h
-    rw [List.all_cons, hb, u126_ok hxl n q _ hx2 (fun d hd => hdb d (by simp [hd])) h]; rfl
+    rw [List.all_cons, hb, u126_ok hA hxl n q _ hx2 (fun d hd => hdb d (by simp [hd])) h]; rfl
+
+/-- `u128`: 0 only if the def is no identity function -/
+theorem u128_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List DefA) (i j : Nat),
+    x.drop i = q.flatMap DefA.ser → (∀ df ∈ q, Templates.DB df) → j < 2 ^ 32 → u128 n x (u i) (u j) = 0 → isAt q j = false
+  | 0, _, _, _, _, _, _, h => absurd h (show (1 : UInt64) ≠ 0 by decide)
+  | n + 1, [], _, _, _, _, _, _ => rfl
+  | n + 1, df :: q, i, j, hx, hdb, hj, h => by
+    have n10 : (1 : UInt64) ≠ 0 := by decide
+    obtain ⟨hx1, hx2⟩ := drop_defs hx
+    obtain ⟨hcl, hlt, -, -, hx6, -, e6, e1⟩ := def_rd hx1 hxl
+    obtain ⟨-, -, -, -, -, hnb⟩ := hdb df (by simp)
+    have hl := ser_def_len df
+    rw [u128, ite_eq_left hlt] at h
+    cases j with
+    | zero =>
+      rw [ite_eq_left (by rfl)] at h
+      cases hid : isId df.body with
+      | false => simp [isAt, hid]
+      | true =>
+        have hb : df.body = .loc 0 1 := by revert hid; unfold isId; split <;> simp_all
+        rw [hb] at hx6
+        have r (k : Nat) (hk : k < 3) : bget x (u i + 6 + u k) = (hdr (.loc 0 1)).getD k 0 := by
+          rw [e6, u_add]; exact rdh hx6 (by omega) (by simpa [hdr] using hk)
+        have a7 := r 0 (by decide); have a8 := r 1 (by decide); have a9 := r 2 (by decide)
+        rw [show u i + 6 + u 0 = u i + 6 by rw [show u 0 = 0 from rfl, UInt64.add_zero]] at a7
+        rw [show u i + 6 + u 1 = u i + 7 by rw [UInt64.add_assoc]; rfl] at a8
+        rw [show u i + 6 + u 2 = u i + 8 by rw [UInt64.add_assoc]; rfl] at a9
+        rw [a7, a8, a9, ite_eq_left (by rfl), ite_eq_left (by rfl), ite_eq_left (by rfl)] at h
+        exact absurd h n10
+    | succ j =>
+      rw [ite_eq_right (by rw [show (0 : UInt64) = u 0 from rfl, u_ne (by omega) (by omega) (by omega)]; decide), e6] at h
+      dsimp only at h
+      rcases u15_ok (by omega) hx6 hnb with h15 | ⟨h15, _⟩
+      · rw [h15, ite_eq_left (by decide)] at h; exact absurd h n10
+      rw [h15] at h
+      by_cases hq : (u (i + 6 + df.body.ser.length) == 0) = true
+      · rw [ite_eq_left hq] at h; exact absurd h n10
+      rw [ite_eq_right hq, e1, show u (j + 1) - 1 = u j by rw [← u_add]; exact UInt64.add_sub_cancel _ _] at h
+      have := u128_ok hxl n q _ j hx2 (fun d hd => hdb d (by simp [hd])) (by omega) h
+      simpa [isAt] using this
 
 /-- `u127`: no let with a written type has an open value -/
 theorem u127_ok (p : List DefA) (hdb : ∀ d ∈ p, Templates.DB d) (hxl : (serialize p).length < 2 ^ 23)
     (h : u127 (serialize p) = 1) : openP (2 ^ 24) p = true := by
-  cases p with
-  | nil => rfl
-  | cons d q =>
-    simp only [openP]
-    by_cases hid : isId d.body = true
-    case neg => simp [hid]
-    have hx : (serialize (d :: q)).drop 1 = (d :: q).flatMap DefA.ser := by simp [serialize]
-    have hx1 := drop_defs hx
-    obtain ⟨-, -, -, -, hx6, -, -, -⟩ := def_rd hx1.1 hxl
-    have hb : d.body = .loc 0 1 := by revert hid; unfold isId; split <;> simp_all
-    rw [hb] at hx6
-    have a7 : bget (serialize (d :: q)) 7 = 2 := by
-      have := rdh hx6 (by omega) (k := 0) (by simp [hdr]); simp [hdr] at this; exact this
-    have a8 : bget (serialize (d :: q)) 8 = 0 := by
-      have := rdh hx6 (by omega) (k := 1) (by simp [hdr]); simp [hdr] at this; exact this
-    have a9 : bget (serialize (d :: q)) 9 = 1 := by
-      have := rdh hx6 (by omega) (k := 2) (by simp [hdr]); simp [hdr] at this; exact this
-    unfold u127 at h
-    rw [a7, a8, a9, ite_eq_left (by decide), ite_eq_left (by decide), ite_eq_left (by decide)] at h
-    rw [u126_ok hxl 16777216 (d :: q) 1 hx hdb h, Bool.or_true]
+  have hx : (serialize p).drop 1 = p.flatMap DefA.ser := by simp [serialize]
+  exact u126_ok (fun j hj h => u128_ok hxl _ p 1 j hx hdb hj h) hxl 16777216 p 1 hx hdb h
 
 /-- **the number rule's code is sound**: if `C.u10` accepts the serialized program, every def's plain numbers mean what Lean's mean
 (`NumSpec.numOkP`), and `C.u10` returns its input unchanged -/

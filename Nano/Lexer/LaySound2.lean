@@ -36,7 +36,7 @@ structure Enc (h : Buf) (s : St) : Prop where
 structure Bnd (s : St) (B : Nat) : Prop where
   B32 : B < 2 ^ 32
   col : s.col ≤ B
-  pk : s.pk ≤ 3
+  pk : s.pk ≤ 4
   dcol : s.dcol ≤ B + 1
   depth : s.depth ≤ B
   len : s.ps.length ≤ B
@@ -243,6 +243,7 @@ theorem l11_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l11 h
   have hlim := lim_bnd Bd s.depth
   have hlim0 := lim_bnd Bd 0
   have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have p1 : bget h 1 = bv s.bol := E.bol
   have p2 : bget h 2 = s.pk.toUInt64 := E.pk
   have p5 : bget h 5 = s.dcol.toUInt64 := E.dcol
   have p6 : bget h 6 = s.depth.toUInt64 := E.depth
@@ -250,15 +251,38 @@ theorem l11_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l11 h
   have qd : l5 h s.depth.toUInt64 = (lim s.depth s.ps).toUInt64 := l5_eq E Bd s.depth Bd.depth
   have Bc := Bd.col; have Bdc := Bd.dcol; have Bdp := Bd.depth; have Bpk := Bd.pk
   have b1 : (s.pk.toUInt64 == 1) = (s.pk == 1) := nbeq (b := 1) (by omega) (by omega)
+  have b4 : (s.pk.toUInt64 == 4) = (s.pk == 4) := nbeq (b := 4) (by omega) (by omega)
   have b2 : (s.depth.toUInt64 == 0) = (s.depth == 0) := nbeq (b := 0) (by omega) (by omega)
   have l1' : (s.col.toUInt64 < s.dcol.toUInt64) ↔ s.col < s.dcol := U64.toU_lt _ _ (by omega) (by omega)
   have l2' : (s.col.toUInt64 < (lim 0 s.ps).toUInt64) ↔ s.col < lim 0 s.ps := U64.toU_lt _ _ (by omega) (by omega)
   have l3' : (s.col.toUInt64 < (lim s.depth s.ps).toUInt64) ↔ s.col < lim s.depth s.ps := U64.toU_lt _ _ (by omega) (by omega)
   unfold l11
-  simp only [p0, p2, p5, p6]
-  rw [show (0 : UInt64) = (0 : Nat).toUInt64 from rfl] at q0
-  simp only [qd, b1, b2, l1', l3', r1, bv]
-  by_cases a : s.pk = 1 <;> by_cases b : s.depth = 0 <;> simp [a, b] <;> (try subst b) <;> (repeat' split) <;> simp_all <;> omega
+  simp only [p0, p1, p2, p5, p6]
+  simp only [qd, b2, b4, l1', l3', bv]
+  have X : (if (s.depth == 0) = true then (if s.col < s.dcol then (0 : UInt64) else if s.col.toUInt64 < l5 h 0 then 0 else 1)
+      else if s.col < lim s.depth s.ps then 0 else 1) =
+      if ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col)) = true then 1 else 0 := by
+    by_cases b : s.depth = 0
+    · rw [b, q0]; simp only [l2', beq_self_eq_true, ite_true, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq]
+      by_cases c1 : s.col < s.dcol
+      · rw [ite_eq_left c1, ite_eq_right (by omega)]
+      · rw [ite_eq_right c1]; by_cases c2 : s.col < lim 0 s.ps
+        · rw [ite_eq_left c2, ite_eq_right (by omega)]
+        · rw [ite_eq_right c2, ite_eq_left (by omega)]
+    · simp only [beq_iff_eq, b, ite_false, bne_iff_ne, ne_eq, not_false_eq_true, Bool.or_eq_true, true_or, true_and, Bool.and_eq_true, decide_eq_true_eq]
+      by_cases c2 : s.col < lim s.depth s.ps
+      · rw [ite_eq_left c2, ite_eq_right (by omega)]
+      · rw [ite_eq_right c2, ite_eq_left (by omega)]
+  simp only [X]
+  have hr : r1 s = ((s.pk != 4 || !s.bol) && ((s.pk != 1 && s.pk != 4) || ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col)))) := rfl
+  rw [hr]; generalize ((s.depth != 0 || decide (s.dcol ≤ s.col)) && decide (lim s.depth s.ps ≤ s.col)) = Y
+  by_cases a4 : s.pk = 4
+  · cases s.bol <;> cases Y <;> simp [a4]
+  · have a4' : (s.pk == 4) = false := by simpa using a4
+    by_cases a : s.pk = 1
+    · cases Y <;> simp [a, a4', b1]
+    · have b1' : ¬ s.pk.toUInt64 = 1 := by have := b1; rw [show (s.pk == 1) = false by simpa using a] at this; simpa using this
+      cases Y <;> simp [a, a4, b1']
 
 /-- the top position's slots, addressed from the count -/
 theorem top_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) {d k c : Nat} {r : List Pos}

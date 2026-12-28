@@ -66,7 +66,6 @@ in nano's table (STRUCT-NATIVE's design), and nano may add helper defs.
 
 Speed: the 1,093 programs take 53 s, random structure programs run at about 140 per minute. Each worker needs 0.2 GB beside the shared library. By default the step "nano reads this text as this table"
 is computed by compiled code; `--text-in-kernel` checks that too (seconds per program).
-Not covered yet: enums and `Option` as tagged words. That can only be written when nano's encoding of them is fixed.
 
 ## 2. The optional check: `nanoc.sh USER.lean`
 
@@ -118,6 +117,10 @@ rule; gate step `structprogs.py`. *`=` `∧` `≤` in conditions* (`keep_round1_
 The tool therefore makes nano's own function a Lean def `low.f`, and proves `low.f (enc x) = enc (f x)` for every `x` of the user's types; the theorem about `m` is as before. `Bool` (`keep_round1_boolstage` 05959f75) is the enum `false`, `true`.
 Programs of these branches: all of `enumnative/grid.py`, `names.py` and both `cases.py`, none refused by the tool, none different. `==`, `!=`, `=`, `≠` on enums with `deriving` (`keep_round1_enumeq`): the same test on the numbers; `enumeq/cases.py` all proved, of its large `grid.py` only samples.
 
+*Types whose constructors have fields, and `Option`* (`keep_round1_optionbuild`): in the oracle, as an extension of the enum part (`Enums` in `ProofGen.lean`, 80 lines more). `enc x` is the constructor's number and `get_i_k x` field `k` of
+constructor `i`, with the value that nano writes as 0 for any other constructor; so `enc (f x) = low.f (enc x)` holds as an equation, and a `match` is a chain of tests as for enums. `sumprogs.py`: all 244 programs that nano accepts of 724 proved; of 224 damaged ones 7 proved, with equal outputs.
+`TextFast.lean` follows the layout rules of buffer fields and of `Option`.
+
 **Large constants.** A test such as `a * 2^63 == 5`, or a `match` on it, could make Lean's kernel count to the constant, when it compared two forms of the same program. The forms found are fixed (fixed cases in
 `structpairs.txt` and `narrow/BigMatch.lean`). Two of the 2,500 programs above still do it, in a long `m` with nested structures. The effect is a time limit or a kernel error, never a wrong theorem.
 
@@ -138,4 +141,3 @@ the new step `proofgen`, off unless `PROOFGEN=1` (or `full`); with `ROOT=1` the 
 
 1. The owner: the wording of `CodeComputes` and `RightOrStops`.
 2. When STRUCT-NATIVE's stage is in `emitXs`: call the oracle with the program itself as text, in its fuzzer.
-3. Enums and `Option` in the oracle, when their encoding is decided (1 to 2 days, E).

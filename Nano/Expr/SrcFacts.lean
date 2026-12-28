@@ -57,4 +57,8 @@ set_option maxRecDepth 200000 in
 /-- C's own text has no structure, no brace or `⟨ ⟩` and no `x.f` -/
 theorem noTy : TypSpec.noTy (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 
+set_option maxRecDepth 200000 in
+/-- C's own text does not use `Option` -/
+theorem noOpt : DotSpec.hasOpt (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
+
 end SrcFacts

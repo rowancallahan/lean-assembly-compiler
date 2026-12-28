@@ -8,7 +8,7 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 theorem at_len {p : Nat} {ws : W} (h : At u p ws) (h0 : ws ≠ []) : p + ws.length ≤ u.length := by
   have := h.lt; have := List.length_pos_iff.2 h0; omega
 theorem Scope.le {h env} (S : Scope t ss P ds u h env) (hu : 4 ≤ u.length) : h.toNat + 4 ≤ u.length := by
-  obtain ⟨l, g, C, L, G⟩ := S
+  obtain ⟨l, g, C, L, G, -⟩ := S
   rcases l with _ | ⟨⟨n, q⟩, l⟩
   · rcases g with _ | ⟨⟨n, q⟩, g⟩
     · cases C; simpa using hu
@@ -50,27 +50,27 @@ theorem rej_lift {w : W} (hw : w.length ≤ 10) (hu : (u ++ w).length < 33554000
 
 /-! ### after a field of a structure value -/
 /-- the end `)` after `⟩` or `}` -/
-def finR (s1 : St) (w : W) (c : Nat) (r : W) : Option (W × St × W) := (done s1 c).map fun (w', s2) => (w ++ w', s2, r)
+def finR (ss : List S) (s1 : St) (w : W) (c : Nat) (r : W) : Option (W × St × W) := (done ss s1 c).map fun (w', s2) => (w ++ w', s2, r)
 
 /-- `⟨ … ⟩` -/
 theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c k : Nat} {a b i p : UInt64} (C : CurF t ss P u c k a b) (o e : W) :
     StepOk t ss P ds u o i ((row ss c).bind fun t' => match t'.flds[k + 1]? with
       | some g => if bget t i = 15 then some (e ++ [15] ++ opn g.ty (wrap ss s.l g.ty), push s (.anon c (k + 1)) g.ty (inl ss s.l g.ty), t.drop (i + 1).toNat) else none
-      | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RA then finR s (e ++ [7]) c r1 else none | _ => none))
+      | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RA then finR ss s (e ++ [7]) c r1 else none | _ => none))
       (t226 t u r i (bget t i) 9 a b 0 (o ++ e)) := by
   have L := ht.1
   have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
-  obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
+  obtain ⟨T, hM, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
   have c2 : 4 ≤ c := by
     rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
-  obtain ⟨st, S1, S2⟩ := T.struct Wd c2
+  obtain ⟨st, S1, S2⟩ := T.struct Wd c2 hM
   have b2 : (b + 2).toNat = b.toNat + 2 := by have := C4.lt; simp at this; rw [toU (by simp; omega)]; rfl
   have LL := C6.lt (by omega)
   have ln : ((flds ss c).drop (k + 1)).length = (flds ss c).length - (k + 1) := by simp
@@ -90,7 +90,7 @@ theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       rw [v1, empty]
       rw [t257_ok r7 (T10 g2.2.2.1), lb_add, t219_ok Wd (.inr g2.2.2.1)]
       refine .inr ⟨by simp [bpush], i + 1, ?_, by omega, by omega, rfl⟩
-      exact goes_push hu H (k := .anon _ _) ⟨rfl, rfl, T, q, x, k0, v0, fs, fe, _, _, _, C1, f1, by omega, g1, g2.2.2.1, g3⟩ (by simp) (.inr g2.2.2.1) (by simp [isArg]) _ _
+      exact goes_push hu H (k := .anon _ _) ⟨rfl, rfl, T, hM, q, x, k0, v0, fs, fe, _, _, _, C1, f1, by omega, g1, g2.2.2.1, g3⟩ (by simp) (.inr g2.2.2.1) (by simp [isArg]) _ _
     · simp only [q15, ite_false, show ¬ ((0 : UInt64) = 7) by decide]; exact t212_rej _ _ _ _
   · have f1 : (flds ss c)[k + 1]? = none := List.getElem?_eq_none (by omega)
     have nl : ¬ b + 2 < fe := by
@@ -117,7 +117,7 @@ theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
         · obtain ⟨y1, y2, y3⟩ := word_at k7 (by decide) L
           rw [UInt64.add_assoc] at y2 y3; change (i + 2).toNat = _ at y2; change _ = 7 :: t.drop (i + 2).toNat at y3
           rw [y3]; simp only [k7, ite_true]
-          exact (by rw [show bpush (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
+          exact (by rw [show t26 (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
         · simp only [k7, ite_false]
           split
           · rename_i r1 e; exact absurd e (word_no k7)
@@ -130,13 +130,13 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
     StepOk t ss P ds u o i ((row ss c).bind fun t' => match t'.flds[k + 1]? with
       | some g => if bget t i = 15 then (fldEq ss c (t.drop (i + 1).toNat)).bind fun (j, _, r1) =>
           if j = k + 1 then some (e ++ [15] ++ opn g.ty (wrap ss s.l g.ty), push s (.recd c j) g.ty (inl ss s.l g.ty), r1) else none else none
-      | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RB then finR s (e ++ [7]) c r1 else none | _ => none))
+      | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RB then finR ss s (e ++ [7]) c r1 else none | _ => none))
       (t226 t u r i (bget t i) 10 a b 0 (o ++ e)) := by
   have L := ht.1
   have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
-  obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
+  obtain ⟨T, hM, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have a4 := C1.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a4
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
@@ -144,12 +144,12 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
     rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
-  obtain ⟨st, S1, S2⟩ := T.struct Wd c2
+  obtain ⟨st, S1, S2⟩ := T.struct Wd c2 hM
   have b2 : (b + 2).toNat = b.toNat + 2 := by have := C4.lt; simp at this; rw [toU (by simp; omega)]; rfl
   have LL := C6.lt (by omega)
   have ln : ((flds ss c).drop (k + 1)).length = (flds ss c).length - (k + 1) := by simp
   have e3 : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
-  have F := t213_ok ht (by omega) Wd (i := i + 1) T
+  have F := t213_ok ht (by omega) Wd (i := i + 1) T hM
   rw [a4] at F
   simp only [t226, r7, a5, beq_iff_eq, S1, Option.bind_some, ← S2, ite_true, show ¬ ((10 : UInt64) = 11) by decide, show ¬ ((10 : UInt64) = 9) by decide, ite_false]
   by_cases q15 : bget t i = 15
@@ -174,7 +174,7 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       · subst ej
         have := jv.2 rfl
         rw [F1]; simp only [ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false, ← this]
-        obtain ⟨-, _, _, _, _, _, _, f2, _, _, -, G1, -, G2, G3, -⟩ := id F4
+        obtain ⟨-, -, _, _, _, _, _, _, f2, _, _, -, G1, -, G2, G3, -⟩ := id F4
         rw [F1] at G1; injection G1 with G1; subst G1
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         have empty : ∀ (o : W), t214 16777216 t u v v 0 0 o = o := fun o => by simp [t214]
@@ -206,7 +206,7 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       · obtain ⟨y1, y2, y3⟩ := word_at k7 (by decide) L
         rw [e3] at y2 y3
         rw [y3]; simp only [k7, ite_true]
-        exact (by rw [show bpush (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
+        exact (by rw [show t26 (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
       · simp only [k7, ite_false]
         split
         · rename_i r1 e; exact absurd e (word_no k7)
@@ -222,7 +222,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
         if k < j then some (e ++ [15] ++ keep t' n (k + 1) j ++ opn g.ty (wrap ss s.l g.ty), push s (.wth c j n) g.ty (inl ss s.l g.ty), r1) else none
       else if bget t i = RB then
         match t.drop (i + 1).toNat with
-        | 7 :: r1 => finR s (e ++ tail t' n (k + 1) ++ [7]) c r1
+        | 7 :: r1 => finR ss s (e ++ tail t' n (k + 1) ++ [7]) c r1
         | _ => none
       else none)
       (t226 t u r i (bget t i) 11 a b p (o ++ e)) := by
@@ -230,7 +230,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
   have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
-  obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
+  obtain ⟨T, hM, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have a4 := C1.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a4
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
@@ -238,12 +238,12 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
     rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
-  obtain ⟨st, S1, S2⟩ := T.struct Wd c2
+  obtain ⟨st, S1, S2⟩ := T.struct Wd c2 hM
   have b2 : (b + 2).toNat = b.toNat + 2 := by have := C4.lt; simp at this; rw [toU (by simp; omega)]; rfl
   have LL := C6.lt (by omega)
   have ln : ((flds ss c).drop (k + 1)).length = (flds ss c).length - (k + 1) := by simp
   have e3 : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
-  have F := t213_ok ht (by omega) Wd (i := i + 1) T
+  have F := t213_ok ht (by omega) Wd (i := i + 1) T hM
   rw [a4] at F
   have flen : (flds ss c).length < 16777216 := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, R2, -⟩ := T.trow Wd; exact flds_len (by omega) R2
@@ -265,7 +265,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
       simp only [Option.bind_some, jv]
       by_cases ej : k < j
       · simp only [ej, ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false]
-        obtain ⟨-, _, _, _, _, _, _, f2, _, _, -, G1, -, G2, G3, -⟩ := id F4
+        obtain ⟨-, -, _, _, _, _, _, _, f2, _, _, -, G1, -, G2, G3, -⟩ := id F4
         rw [F1] at G1; injection G1 with G1; subst G1
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         have RT := C6.take (by omega) (j - (k + 1)) (by omega) v (by omega)
@@ -283,7 +283,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
       rw [e3] at y2 y3
       rw [y3]; simp only [k7, ite_true]
       rw [t214_eq ht (by omega) Wd hn 1 _ _ _ _ _ (by omega) C6]
-      have : bpush (o ++ e ++ ((flds ss c).drop (k + 1)).flatMap fun f => if (1 : UInt64) = 1 then [15] ++ sub n f.val else sub n f.val ++ [15]) 7 =
+      have : t26 (o ++ e ++ ((flds ss c).drop (k + 1)).flatMap fun f => if (1 : UInt64) = 1 then [15] ++ sub n f.val else sub n f.val ++ [15]) 7 =
           o ++ (e ++ tail st n (k + 1) ++ [7]) := by simp [bpush, tail, S2]
       rw [this]
       exact fin_ok hu Wd H T (by omega) (by omega) o _
@@ -378,10 +378,14 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     have b1 : UInt64.ofNat mm = 1 ↔ mm = 1 := by rw [← UInt64.toNat_inj]; simp; omega
     have b2 : UInt64.ofNat mm = 2 ↔ mm = 2 := by rw [← UInt64.toNat_inj]; simp; omega
     simp only [ite_true, b1, b2, t311_ok (by omega) Wd (.inr hc)]
-    by_cases hE : mm = 2 ∧ isE ss s.c = true
-    · simp only [hE, ite_true, and_self, not_true_eq_false, and_false, ite_false, ite_self, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
-    have k0 : (if (if mm = 2 then if isE ss s.c = true then (1 : UInt64) else 0 else 0) = 1 then (0 : UInt64) else i + 1) = i + 1 := by
-      by_cases h1 : mm = 2 <;> by_cases h2 : isE ss s.c = true <;> simp [h1, h2] <;> exact absurd ⟨h1, h2⟩ hE
+    by_cases hE : mm = 2 ∧ isM ss s.c = true
+    · have hk : kd ss s.c ≠ 0 := fun h => by have := kd0.1 h; rw [hE.2] at this; cases this
+      simp only [hE.1, hE.2, hk, ite_true, and_self, not_true_eq_false, and_false, ite_false, ite_self, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
+    have k0 : (if (if mm = 2 then kd ss s.c else 0) = 0 then i + 1 else (0 : UInt64)) = i + 1 := by
+      by_cases h1 : mm = 2
+      · have : kd ss s.c = 0 := kd0.2 (by simpa using fun h => hE ⟨h1, h⟩)
+        simp [this]
+      · simp [h1]
     simp only [k0, hE, not_false_eq_true, and_true]
     by_cases q : bget t i = 13
     · obtain ⟨_, _, _, _, _, a0, a1, a2', a3, R1, -, -, -, -, R2, -, -, R3, R4⟩ := hc.trow Wd
@@ -449,10 +453,10 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       refine ⟨by omega, ?_⟩
       rw [show s.env.length - (s.env.length - n) - n = 0 by omega, List.drop_zero]) (by
       intro f fs' h h2; rw [es] at h; injection h with h _; subst h; cases h2)
-    have IQ := t325_ok (by omega) Wd (.inr hc)
+    have IQ := kd_q Wd (.inr hc)
     have IB := t322_ok L (by omega) Wd (.inr hc)
     simp only [KR] at KK; subst KK
-    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, t323, IB, IQ, beq_iff_eq]
+    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, t323, IB, t311_ok (by omega) Wd (.inr hc), IQ, beq_iff_eq]
     by_cases q33 : bget t i = 33
     · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20 ∨ (33 : UInt64) = 60) by decide, show ¬ ((33 : UInt64) = TST) by decide, ite_false]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q33 (by decide))).1, (j1 (N q33 (by decide))).2, rfl⟩
@@ -460,7 +464,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     have x4 : ¬ ((if bget t i = 34 then (3 : UInt64) else 0) = 4) := by split <;> decide
     simp only [q33, ite_false, x4]
     by_cases q114 : bget t i = 114
-    · have o1 : ∀ o : W, t314 1 (bpush o 23) = o ++ [23, 5, 1, 0, 0, 0, 0, 0, 0, 0] := fun o => by
+    · have o1 : ∀ o : W, t314 1 (t26 o 23) = o ++ [23, 5, 1, 0, 0, 0, 0, 0, 0, 0] := fun o => by
         rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, t314_ok (by decide)]; simp [bpush, LexSpec.le8]; decide
       simp only [q114, show TST = 114 from rfl, ite_true, o1]
       by_cases hB : isB ss s.c = true
@@ -471,7 +475,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       · simp only [hB, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]; exact t210_sh _ _ _ _ _
     simp only [q114, show ¬ (bget t i = TST) from q114, ite_false]
     have gc := gs 0 0 (.inl ⟨rfl, rfl⟩)
-    have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), bpush o (bget t i)) := fun k k0 q => by
+    have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), t26 o (bget t i)) := fun k k0 q => by
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q k0)).1, (j1 (N q k0)).2, rfl⟩
       rw [← es]; exact gc
     have ck : (if cu = 10 then k1 else if bget t i = 23 then (if isQ ss s.c = true then 1 else 0) else 0) = 1 ↔ (s.c = 1 ∨ (bget t i = 23 ∧ isQ ss s.c = true)) := by
@@ -519,7 +523,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       show (7 : UInt64) < 8 by decide]
     by_cases q7 : bget t i = 7
     · simp only [q7, ite_true, E22]
-      rw [show ∀ e : W, bpush o 7 ++ e = o ++ ([7] ++ e) by simp [bpush]]
+      rw [show ∀ e : W, t26 o 7 ++ e = o ++ ([7] ++ e) by simp [bpush]]
       exact fin_ok hu' Wd H' hc (j1 (N q7 (by decide))).1 (j1 (N q7 (by decide))).2 o _
     simp only [q7, ite_false]
     by_cases q15 : bget t i = 15

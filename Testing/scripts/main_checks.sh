@@ -409,6 +409,10 @@ s_enumnative() {  # enums and Bool in nano's own front end vs Lean, the rules an
   Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
   grep -q '^enumnative: OK$' "$W/enumnative.out"
 }
+s_optionnative() {  # `Option` and types with fields in nano's own front end vs Lean, the rules and B2.bin, planted mistakes (Testing/notes/OPTION_DESIGN.md)
+  Testing/nano/optionnative/run.sh "$W/optionnative" | tee "$W/optionnative.out"
+  grep -q '^optionnative: OK$' "$W/optionnative.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -486,6 +490,7 @@ step type_place_struct s_type_place_struct
 step numrule s_numrule
 step structnative s_structnative
 step enumnative s_enumnative
+step optionnative s_optionnative
 step crossnative s_crossnative
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
