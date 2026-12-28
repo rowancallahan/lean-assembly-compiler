@@ -298,8 +298,6 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
     cases h; exact dd_ite d1 d2 d3 d4
   | .letE pr s w v b, bs, exp, x, sh, h => by
     simp only [emit] at h
-    split at h
-    · cases h
     simp only [bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨x1, s1⟩, h1, vsh, _, h⟩ := h
     have d1 := emit_dd v _ _ _ _ h1
@@ -438,8 +436,8 @@ theorem dd_lamX : ∀ (ps : List Ps) (b : X), ddAllB b = true → ddAllB (lamX p
   | [], _, h => h
   | _ :: ps, b, h => dd_lamX ps b h
 
-theorem emitDef_dd {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t v : X} (hn : ∀ d ∈ ds, nameS d.name ≠ "ite") (hi : di ∈ ds)
-    (h : emitDef ds nat di b = some (t, v)) : ddAllB v = true := by
+theorem emitDef_dd {ds : List DefI} {di : DefI} {b : Na} {t v : X} (hn : ∀ d ∈ ds, nameS d.name ≠ "ite") (hi : di ∈ ds)
+    (h : emitDef ds di b = some (t, v)) : ddAllB v = true := by
   unfold emitDef at h
   split at h
   · split at h
@@ -464,19 +462,18 @@ theorem emitDef_dd {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
     · cases h; exact dd_lamX _ _ d1
     · cases h
 
-theorem emitAllL_dd {ds : List DefI} (hn : ∀ d ∈ ds, nameS d.name ≠ "ite") : ∀ (as : List DefA) (ns : List (List Nat)) (i : Nat) (st : Sd) (o : List (String × X × X)),
-    emitAllL ds i ns as st = some o → (o.all fun e => ddAllB e.2.2) = true
-  | [], _, _, st, o, h => by
-    rw [emitAllL.eq_def] at h; split at h <;> simp_all
-  | da :: as, [], _, st, o, h => by simp [emitAllL] at h
-  | da :: as, n :: ns, i, st, o, h => by
-    simp only [emitAllL] at h
+theorem emitAll_dd {ds : List DefI} (hn : ∀ d ∈ ds, nameS d.name ≠ "ite") : ∀ (as : List DefA) (i : Nat) (st : Sd) (o : List (String × X × X)),
+    emitAll ds i as st = some o → (o.all fun e => ddAllB e.2.2) = true
+  | [], _, st, o, h => by
+    rw [emitAll.eq_def] at h; split at h <;> simp_all
+  | da :: as, i, st, o, h => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind_eq_some_iff] at h
     obtain ⟨⟨b, st'⟩, _, di, h2, ⟨t, v⟩, h3, r, h4, h5⟩ := h
     cases h5
     simp only [List.all_cons, Bool.and_eq_true]
-    exact ⟨emitDef_dd hn (List.mem_of_getElem? h2) h3, emitAllL_dd hn as ns _ _ _ h4⟩
+    exact ⟨emitDef_dd hn (List.mem_of_getElem? h2) h3, emitAll_dd hn as _ _ _ h4⟩
 
 end ExprSpec

@@ -25,7 +25,7 @@ theorem sem_not_stuck {x : List UInt8} {p : List DefA} (h : pOf x = some p) (κ 
 /-- **`Ev` of the emitted Expr = `Sem`** (up to the capacity stop) -/
 theorem ev_sem {x : List UInt8} {p : List DefA} {ds : List DefI} {st : Sd} {o : List (String × X × X)} {dm : DefI}
     {κ : Nat} {inp v : List UInt8} (hp : pOf x = some p)
-    (he : emitAll ds (p.map (·.kind)) 0 p st = some o) (hnd : (o.map (·.1)).Nodup)
+    (he : emitAll ds 0 p st = some o) (hnd : (o.map (·.1)).Nodup)
     (hnames : NamesOK (progOf o)) (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109])
     (hmp : dm.params = [.inp]) (hmr : dm.res = .ls) (hin : inp.length < 2 ^ 64)
     (hev : Ev (progOf o) [.l inp] mainX (.l v)) : Sem κ p inp = .ok v ∨ Sem κ p inp = .error .cap := by

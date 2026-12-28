@@ -5,7 +5,7 @@ compiles is covered.
 
 The stages of `emitXs`, in its order: the lexer finds the token words the lexer's specification allows (`lexN_complete`); desugaring, parser and number rule are the
 specification's own (`compiler_correctG` gives them); the emitter (`emitAll_some`, EmitSome); the names (`names_ok`: no def is named like something of the emitter's own
-environment); `main`'s signature; the decision terms (`emitAllL_dd`, DdLow); the layout check. -/
+environment); `main`'s signature; the decision terms (`emitAll_dd`, DdLow); the layout check. -/
 import Nano.Expr.EmitSome
 import Nano.Expr.DdLow
 import Nano.Expr.Chk
@@ -404,7 +404,7 @@ theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p 
     simp only [isMain, Bool.and_eq_true, beq_iff_eq] at hmain
     simp only [Option.map_some, hmain.1.1, hmain.1.2, hls dl (List.mem_of_getLast? hlast) hmain.2]
   have hdd : (o.all fun e => ddAllB e.2.2) = true := by
-    refine emitAllL_dd (fun d hd h => ?_) _ _ _ _ _ he
+    refine emitAll_dd (fun d hd h => ?_) _ _ _ _ he
     exact (hng d hd).fixed (by rw [h]; decide)
   refine ⟨o, ?_⟩
   unfold emitXs

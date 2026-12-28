@@ -295,7 +295,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
     ∃ (t0 ts : List UInt64) (toks : List Tok) (ds : List DefI) (as : List DefA),
       lexN src = some t0 ∧ DsSpec.ds t0 = some ts ∧ tokens ts = some toks ∧
       pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as) ∧ NumSpec.numOkP as = true ∧
-      emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) = some o ∧
+      emitAll ds 0 as (sideLets toks, sideNils toks) = some o ∧
       (o.map (·.1)).Nodup ∧ (∀ e ∈ o, reserved e.1 = false) ∧ ds.length = as.length ∧
       ∃ dm, ds[as.length - 1]? = some dm ∧ dm.name = [109] ∧ dm.params = [.inp] ∧ dm.res = .ls := by
   unfold emitXs at h
@@ -319,7 +319,7 @@ theorem emitXs_inv {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h
