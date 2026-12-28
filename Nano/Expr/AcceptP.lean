@@ -324,7 +324,7 @@ theorem PSh.nodup {ds : List DefI} : ∀ {i as st bs}, PSh ds i as st bs → (((
   intro i as st bs h
   induction h with
   | nil => simp
-  | @cons i da as st b st' bs di hi hid ha hs hw hn hnt hP ih =>
+  | @cons i da as st b st' bs di hi hid ha hs hw hn hP ih =>
     obtain ⟨hil, he⟩ := List.getElem?_eq_some_iff.1 hi
     rw [List.drop_eq_getElem_cons hil, he]
     simp only [List.length_cons, List.take_succ_cons, List.map_cons, List.nodup_cons]
@@ -334,7 +334,7 @@ theorem PSh.nodup {ds : List DefI} : ∀ {i as st bs}, PSh ds i as st bs → (((
       intro k as st bs hP
       induction hP with
       | nil => intro _ e he; simp at he
-      | @cons k da as st b st' bs dk hk _ _ _ _ hnk _ _ ih2 =>
+      | @cons k da as st b st' bs dk hk _ _ _ _ hnk _ ih2 =>
         intro hik e hem
         obtain ⟨hkl, hke⟩ := List.getElem?_eq_some_iff.1 hk
         rw [List.drop_eq_getElem_cons hkl, hke] at hem

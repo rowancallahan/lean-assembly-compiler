@@ -514,12 +514,12 @@ theorem g122 (ms : List Fn) (G120 : Fn) (h120 : ms[410]? = some G120) (e120 : G1
   simp [PC.b412, ev, evL, NanoMain.val, h120, e120, bind, Except.bind, pure, Except.pure]
 theorem X122 : F [] 412 PC.d412 [.b []] = .ok [.b []] := g122 _ _ (cal 410 412 PC.d410 rfl) X120
 
-/-! ### the numeral check on the empty AST (`u11`: the tag test fails, no Nat slots; `u10`: the empty Buf back) -/
-theorem X338 : F [] 573 PC.d573 [.b []] = .ok [.w 0, .b []] := by
+/-! ### the numeral check on the empty AST (`u11`: the tag test fails; `u10`: the empty Buf back) -/
+theorem X338 : F [] 573 PC.d573 [.b []] = .ok [.w 0] := by
   simp only [F, defMean, PC.d573]
   simp [PC.b573, ev, evL, NanoMain.val, prim, bind, Except.bind, pure, Except.pure]
 
-theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[573]? = some G338) (e338 : G338 [.b []] = .ok [.w 0, .b []]) :
+theorem g339 (ms : List Fn) (G338 : Fn) (h338 : ms[573]? = some G338) (e338 : G338 [.b []] = .ok [.w 0]) :
     defMean [] κC ms PC.d574 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d574]
   simp [PC.b574, ev, evL, NanoMain.val, prim, setSlots, h338, e338, bind, Except.bind, pure, Except.pure]
