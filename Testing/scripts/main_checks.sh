@@ -175,7 +175,7 @@ s_close_e2e() {
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
-  Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
+  REEXPORT= Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
   ! grep -q "FAIL" "$W/prelude.out" || exit 1
   [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
   echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
