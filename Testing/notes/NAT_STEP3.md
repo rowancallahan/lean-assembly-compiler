@@ -1,0 +1,66 @@
+# `Nat` as a type (step 3 of NAT_PLAN.md): the rule and what must be trusted
+
+**DRAFT, 2026-12-28. Nothing is built.** Base will be the combined structures sha. The owner released steps 3 and 4 on 2026-12-28.
+
+## What a user can write
+
+`Nat` may be the type of a parameter, a result and a tuple field. `let k := 3` is a `Nat` already today; it may now also be passed on, returned and stored.
+`<`, `>`, `<=`, `==`, `=`, `≤` … work on two `Nat`s, and so does `match k with | 0 => … | 5 => … | _ => …`.
+The `n` of `| n + 1 => …` may be used as a value. **No arithmetic**: `n + 1` as an expression stays refused until step 4.
+
+    def pick (n : Nat) (a b : UInt64) : UInt64 := if n < 10 then a else b
+    def f : Nat → Nat → UInt64 → UInt64
+      | 0, lim, a => a
+      | n + 1, lim, a => if n == lim then a else f n lim (a + 1)
+
+## No program stops because of this step
+
+Every `Nat` is a number in the text (refused from 2^64 on), a length (`len'`, below 2^64), or the counter of a loop, which only gets smaller.
+So **`NoCap` does not change in step 3**. It grows by "no number reached 2^64" in step 4, with the checked operators; the entry in OWNER_REVIEW.md belongs there.
+
+## The rule
+
+1. Inside nano a `Nat` is one word, like a `UInt64`. The parser counts words and does not tell the two apart; each def keeps the true types of its parameters and its result.
+2. The number rule (`NumSpec`) gives every expression one type and keeps the two apart. New is only that it now knows `Nat` parameters, `Nat` results and tuples with a `Nat` field.
+   A plain number that nothing decides is a `Nat`, at once, as today.
+3. **Which `Nat` is the counter.** Today: the one `Nat` in the type. Now there can be several. The counter is the parameter at the place where the clauses have `0` and `k + 1`; both clauses must have it at the same place.
+4. The counter's argument in a call, if the counter is not the first parameter: a number, `len' x`, or (new) a variable. Still no `if` or `let` there.
+5. Refused as before: operators and shifts on `Nat`, `Nat` mixed with `UInt64`, a structure's field of type `Nat`.
+
+## Trusted definitions that change
+
+| file | definition | change |
+|---|---|---|
+| `ParSpec` | `er` (new) | the shape without the difference: `Nat` → word, also inside tuples |
+| | `primSig` | `len'` gives a word |
+| | `tyMatch`, `tyOk`, `tyShape` | compare shapes through `er`; "a Nat is never stored" goes away |
+| | `cntOk` | rule 4 |
+| | `pAtom` | the counter's variable is a value (slot 0) |
+| | `pApp`, `pCallDef` | the result's shape through `er` |
+| | `pDef`, `isNt` | no refusal of `Nat` (`hasN`); the counter's place from the clauses (rule 3) |
+| `NumSpec` | `T`, `fit`, `join`, `branch` | a known type is a shape, so that a tuple can say which field is a `Nat` |
+| | `ty`, `tys`, `natsD`, `numOkP` | the types of parameters and results of every def, instead of one bit per def |
+| `ExprSpec` | `natE`, `emit` | the type of a variable, a call and a tuple is taken from the types above |
+| `FunSpec`, `CtrSpec`, `DsSpec` | `hasNat`, `plusP`, the clause forms | with several `Nat`s: which def is a loop, which clause is the step clause |
+| `bridge/…/Gen/Prog.lean` | `genDef`, `loopShape` | parameter types; the counter's variable in the step clause |
+
+Not touched: `Spec/`, `Sem` (`SemCore`: slot 0 already holds `n` in the step clause), the code generator's output for today's programs, the headline statements, `NoCap`, `TypSpec` (a plain type has one code).
+
+## In parts that merge alone
+
+| part | content |
+|---|---|
+| 3a | `Nat` parameters and results, comparisons, number patterns; the counter found by its clauses |
+| 3b | the `n` of `\| n + 1` as a value |
+| 3c | tuple fields |
+| 3d | `let k : Nat := e` (`AscSpec`, an identity function for `Nat` next to `@`) |
+
+## Tests per part, against Lean
+
+`grid.py` with `NAT=1`, `fuzz_nat.py`, the attacks of NAT1, `terms_nat.py`, and the planted mistakes, moved into `numrule/run.sh`.
+Loops with two or three `Nat`s and the counter at each place; the counter's place different in the two clauses (Lean refuses the recursion or gives other values, nano must refuse).
+
+## Largest risks
+
+* Rule 3 changes how a loop is recognised for **every** loop. For programs without a second `Nat` the result must be the same: checked by comparing the machine code of all test programs before and after.
+* The number rule describes Lean as tested, not as proved. A wrong type means a wrong value from step 4 on, not before, because step 3 has no arithmetic.
