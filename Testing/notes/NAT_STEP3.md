@@ -136,7 +136,7 @@ in a tuple is a `UInt64`. So the parser checks the type, and a `UInt64` there is
 | `TypSpec` | `NID`, `wrap`, `opn`, `shut` (where `( & (` opens and closes), `fldTy` (word 35 is code 4), the condition of `if` (`s.c = 4`), `cflds` (refuses a `Nat` in a constructor), `tyDs` (when `IDDEFK` is written) |
 | `TypeRec` | `FieldTy.nat`, its words, `fieldSh`, `fieldTy`, `Helpers` |
 
-Tests: `rows3a.py` has 361 rows now (`ann`, `tup`, `str` and others), each also with 9 kinds of declarations in front; `fuzz3a.py` writes typed `let`s, blocks and tuples; `crossnative/cross.py` has structures with `Nat` fields and runs the compiled code.
+Tests: `rows3a.py` has 480 rows now (`ann`, `tup`, `str`, `word` and others), each also with 9 kinds of declarations in front; `fuzz3a.py` writes typed `let`s, blocks and tuples; `crossnative/cross.py` has structures with `Nat` fields and runs the compiled code.
 
 | size of `B2.bin` | bytes | change |
 |---|---|---|
@@ -144,6 +144,7 @@ Tests: `rows3a.py` has 361 rows now (`ann`, `tup`, `str` and others), each also 
 | with 3d | 740,896 | +620 |
 | with the tuples of 3c | 740,656 | -240 |
 | with the structures of 3c | 741,656 | +1,000 |
+| merged with `Option`'s `deriving` fix (194af0e4) | 742,008 | +352, not from this step |
 
 ## Largest risks
 
