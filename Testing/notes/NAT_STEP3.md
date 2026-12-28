@@ -81,11 +81,19 @@ New invariant: `ParInvState.DefTab.below` (the finished defs' parameter lists en
 * `Testing/nano/nat3/rows3a.py`: 92 hand-made rows, each with the stage that must refuse it. Conditions a to d, numbers whose type comes late, a `Nat` into a `UInt64` field in every way to build a structure, inside and outside a `let`.
 * `Testing/nano/nat3/fuzz3a.py CHECK DIR SEED N`: random programs with several `Nat` parameters, loops with the counter at every place, planted type mistakes.
 * Both run in `numrule/run.sh` (step `numrule` of `main_checks.sh`), also with two planted mistakes in the parser's types (`mix`, `late`), which both must find.
-* Results: @@RES@@
+* Results: no wrong accept and no wrong value in 20,000 random programs (seeds 21 and 77; Lean accepts 16,159, nano 14,841), nor in the 92 rows. The step `terms` has 300 such programs:
+  for the 228 accepted ones nano's term is Lean's own in all 2,126 defs (1,609 the same, the others equal by a proof the kernel checks).
+* All 30,725 older test texts, old rule against new: no accepted program lost, the lowered text, the IR and the Lean term of the 7,125 accepted ones identical, nano's own source included.
 
 ## Measured, 3a against 56ce2e1f
 
-@@MEAS@@
+| | before | after |
+|---|---|---|
+| the compiler itself (`B2.bin`, RISC-V) | 686,788 bytes | 679,816 bytes |
+| code of the programs that were accepted before | | the same bytes (6,936 programs) |
+| build of `Nano/Parser` and the five term modules, 4 cores | 107 s | 97 s |
+| `Nano/Parser`, lines | 28,136 | 27,529 |
+| trusted: `ParSpec`, `NumSpec`, `ExprSpec`, lines | | +92 / -107 |
 
 ## Still refused after 3a, although Lean accepts it
 
