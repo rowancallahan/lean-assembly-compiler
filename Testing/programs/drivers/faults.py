@@ -13,12 +13,17 @@ F = [("screen", "else if l == c then", "else if l == c + 1 then"),              
      ("fat", "if a < l4 x (b + 36) * 128 then a else l4 x (b + 36) * 128", "a + 1"),    # one cluster behind the end
      ("fat", "if c < 0x0FFFFFF8 then put [] 0 else o", "o"),      # a circle is not noticed
      ("mem", "l4 x p == 7", "l4 x p == 4"),                                            # another type of entry
-     ("mem", "go n x d b b (out x o s c)", "go n x d c b (out x o s c)")]                # a used piece counts as free
-F += [("keys", "def m ", "def m "), ("fat", "def m ", "def m "), ("mem", "def m ", "def m ")]      # no mistake: nothing may complain, or "catches it" means nothing
-MACHINE = {"screen": "commands", "keys": "keyboard", "fat": "commands", "mem": "nvme"}
+     ("mem", "go n x d b b (out x o s c)", "go n x d c b (out x o s c)"),                # a used piece counts as free
+     ("boxtables", ("at' x 0 + 12288 + 3", "at' x 1 + 131"), ("at' x 0 + 12288 + 7", "at' x 1 + 135")),      # ring 3 may use the supervisor's page; the bit counts only if it is in both tables
+     ("boxtables", "(i - 16) * 2097152 + 9223372036854775943", "(i - 16) * 2097152 + 135"),      # output is executable
+     ("boxtables", "at' x 3 + 9223372036854775941", "at' x 3 + 9223372036854775943"),            # input is writable
+     ("boxend", "at' x 4 <= at' x 5 &&", "at' x 4 <= at' x 5 + 1 &&")]                          # one byte too many
+F += [("keys", "def m ", "def m "), ("fat", "def m ", "def m "), ("mem", "def m ", "def m "), ("boxtables", "def m ", "def m "), ("boxend", "def m ", "def m ")]      # no mistake: nothing may complain, or "catches it" means nothing
+MACHINE = {"screen": "commands", "keys": "keyboard", "fat": "commands", "mem": "nvme", "boxtables": "box", "boxend": "box"}
 def fault(k):
-    name, a, b = F[k]; d = f"{O}/fault{k}"; shutil.rmtree(d, ignore_errors=True); shutil.copytree(H + "/nano", d + "/nano"); s = open(f"{d}/nano/{name}.lean").read(); assert s.count(a) == 1, (name, a)
-    open(f"{d}/nano/{name}.lean", "w").write(s.replace(a, b)); sh = lambda *c: subprocess.run(c, capture_output=True, text=True, cwd=H); os.makedirs(d + "/w"); shutil.copy(O + "/w/jx86.bin", d + "/w")
+    name, a, b = F[k]; d = f"{O}/fault{k}"; shutil.rmtree(d, ignore_errors=True); shutil.copytree(H + "/nano", d + "/nano"); s = open(f"{d}/nano/{name}.lean").read()
+    for x, y in [(a, b)] if type(a) is str else zip(a, b): assert s.count(x) == 1, (name, x); s = s.replace(x, y)
+    open(f"{d}/nano/{name}.lean", "w").write(s); sh = lambda *c: subprocess.run(c, capture_output=True, text=True, cwd=H); os.makedirs(d + "/w"); shutil.copy(O + "/w/jx86.bin", d + "/w")
     p = sh("./prove.sh", d + "/nano", name); os.symlink(O + "/box", d + "/box"); i = sh("./image.sh" if VM else "./build.sh", d, d + "/nano"); assert i.returncode == 0, i.stdout + i.stderr
     r = {"proof": p.returncode != 0 and f"FAIL {name}" in p.stdout and "sorry" not in p.stdout.split("FAIL")[1], "fuzz": f"BAD {name}" in sh("./fuzz.py", d, "40", name).stdout}
     if VM: r["QEMU"] = "BAD" in sh("env", "PATIENCE=6", "ONLY=" + MACHINE[name], "./test.py", d).stdout

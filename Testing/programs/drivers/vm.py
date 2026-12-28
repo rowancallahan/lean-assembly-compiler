@@ -18,7 +18,7 @@ class VM:
     def do(self, cmd, **a):
         self.s.sendall(json.dumps({"execute": cmd, "arguments": a}).encode() + b"\n")
         while True:
-            r = json.loads(self.f.readline()); assert "error" not in r, r
+            l = self.f.readline(); assert l, f"BAD  the machine has ended; serial: {self.said()[-300:]!r}"; r = json.loads(l); assert "error" not in r, r
             if "return" in r: return r["return"]
     def key(self, ks, hold=4): self.do("send-key", keys=[{"type": "qcode", "data": k} for k in ks], **{"hold-time": hold}); time.sleep(hold / 1000 * 2 + .004)
     def down(self, k, d): self.do("input-send-event", events=[{"type": "key", "data": {"down": d, "key": {"type": "qcode", "data": k}}}]); time.sleep(.012)

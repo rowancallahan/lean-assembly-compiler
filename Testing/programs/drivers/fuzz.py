@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """fuzz.py OUTDIR [N [NAME ..]]: the compiled programs of nano/ under Linux against models written separately in Python; random inputs, all cores. UNPROVEN test glue."""
 import os, random, struct, subprocess, sys, tempfile
-import mem_model
+import box_model, mem_model
 from screen_model import ask, picture
 from fat_model import host, model, name83, entries, scatter_all, wild
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 400
@@ -68,7 +68,23 @@ def mem(R, i):      # maps as a firmware makes them (in a row), with holes, over
         if wild and R.random() < .05: a, n = R.choice([2 ** 52 - 1, 2 ** 52 - 100, 7]), R.choice([1, 200, 2 ** 52, 2 ** 64 - 1])
         raw += struct.pack("<I4xQ8xQ", R.choice([7, 7, 7, 0, 2, 4, 11, 263]), a * 4096 + (R.randrange(4096) if wild else 0), n if not wild or n > 2 ** 40 else n % 50).ljust(d, b"\xaa")
     raw += b"\x07" * R.randrange(d) * wild; got, want = mem_model.ranges(run("mem", struct.pack("<H", d) + raw)), mem_model.free(d, raw); assert got == want, f"entries of {d} bytes: {got[:4]}, not {want[:4]}"
-ALL = {"screen": screen, "keys": keys, "fat": fat, "mem": mem}
+def boxtables(R, i):      # good places, and places with one thing wrong; then the walk for addresses at every edge, in every gigabyte that has a table, and anywhere
+    m2 = 2 << 20; pages = R.choice([0, 1, 32, 447, 448, R.randrange(449)]); at = [R.randrange(1, 1 << 29) * m2 for _ in range(4)] if R.random() < .5 else [(R.randrange(1024, 5000) + k * R.choice([448, 460])) * m2 for k in range(4)]
+    boss = R.choice([0, 1, 511, 512, 1023, R.randrange(1024)]) * m2; p = [R.choice([boss + 65536, R.randrange(1 << 30) * 4096]), boss] + at
+    if R.random() < .4:
+        k = R.randrange(6); w = R.randrange(4)
+        if w == 0: p[k] += R.choice([1, 4096, 1 << 20, 2048])
+        elif w == 1: p[k] = R.choice([1 << 31, 1 << 51, (1 << 51) - m2, 2 ** 64 - m2, (1 << 31) - m2])
+        elif w == 2: p[k] = p[R.randrange(6)] + R.choice([0, 0, m2, -m2, 7 * m2, 8 * m2, pages * m2, (pages - 1) * m2, 16384 if k == 0 else 0])
+        else: pages = R.choice([449, 512, 65535])
+        p = [a % 2 ** 64 for a in p]
+    got = run("boxtables", b"".join(a.to_bytes(8, "big") for a in p) + pages.to_bytes(2, "big")); assert len(got) == (16384 if box_model.good(p, pages) else 0), f"{[hex(a) for a in p]}, {pages} pages: {len(got)} bytes"
+    if got:
+        edges = [e + d for _, n, at, *_ in box_model.areas(p, pages) for e in (at, at + (n << 21)) for d in (-1, 0, 1, 4095)] + [k << 21 for k in range(2048)] + [(k << 30) + R.randrange(1 << 30) for k in range(8)] + [R.randrange(2 ** 64) >> R.randrange(50) for _ in range(300)] + [0x80000000 + (1 << k) for k in range(31, 64)] + [2 ** 64 - 1, 1 << 47, (1 << 47) - 1, 2 ** 64 - (1 << 47)]
+        for va in edges: a, b = box_model.walk(got, p[0], va % 2 ** 64), box_model.allowed(p, pages, va % 2 ** 64); assert a == b, f"{[hex(a) for a in p]}, {pages} pages, address {va:#x}: {a}, not {b}"
+def boxend(R, i):
+    for _ in range(20): t = [R.choice([128, 128, 128, R.randrange(256), 32, 14, 13, 6, 0, 384]), R.choice([0, R.randrange(64), R.randrange(2 ** 64)]), R.choice([35, 35, 35, 8, 32, R.randrange(2 ** 64)]), R.choice([0, 1, 255, 256, 2 ** 32, R.randrange(2 ** 64)]), 0, R.choice([15 << 20, 0, 2 ** 32 - 1, 2 ** 32])]; t[4] = R.choice([0, t[5], t[5] + 1, t[5] - 1, 2 ** 32 + 5, R.randrange(t[5] + 1), R.randrange(2 ** 64)]) % 2 ** 64; got, want = run("boxend", b"".join(a.to_bytes(8, "big") for a in t)), box_model.end(*t); assert got == want, f"{t}: {got.hex()}, not {want.hex()}"
+ALL = {"screen": screen, "keys": keys, "fat": fat, "mem": mem, "boxtables": boxtables, "boxend": boxend}
 def one(a):
     name, i = a
     try: ALL[name](random.Random(f"{name} {i}"), i)

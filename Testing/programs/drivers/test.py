@@ -35,7 +35,7 @@ def files():      # what lies on the disks
     w("a.txt", b"hello foo\nhello foo\nbar\nbar\nfoobar\nThe last line\n"); w("a.txa", b"not this one\n"); w("big.txt", b"".join(b"line %d of many\n" % i for i in range(3000))); w("ascii.txt", bytes(range(32, 127)) * 7 + b"\n"); w("empty.txt", b"")
     w("full.bin", b"0123456789abcd\n\n" * 65536); w("over.bin", b"x" * (1 << 20 | 1)); w("sub/dir/deep.txt", b"far down\n"); w("sub/say.txt", b"Every letter here is drawn by a program that nano compiled,\nand a theorem says that the picture is right.\n"); w("pieces.txt", b"".join(b"piece %d\n" % (i * i) for i in range(50000)))
     for i in range(300): w(f"many/n{i}.txt", b"number %d\n" % i)
-    shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
+    shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(O + "/box/tools/w/grep.x86", d + "/grep.bin"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
 class Box(VM):
     def __init__(self, name, disk, nvme=False, mem="2G", more=(), font="small"):
         self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme + list(more), mem); self.name, self.text, self.log, self.font = name, [], [], font; self.add(b"nanobox: no operating system. Tools compiled by nano, each with a proved theorem. Type help.\n", 0); self.prompt()
@@ -56,8 +56,8 @@ class Box(VM):
                 f = f"{O}/{self.name}"; png(f + ".got.png", w, h, got); png(f + ".want.png", w, h, want); bad = sum(got[i:i + 3] != want[i:i + 3] for i in range(0, len(got), 3))
                 raise AssertionError("\n".join(self.log + [f"BAD  {self.name}: {what}: {bad} pixels differ; {f}.got.png, {f}.want.png; serial: {self.said()[-300:]!r}"]))
             time.sleep(.02)
-    def command(self, c, answer):
-        self.write(c + "x\b"); self.expect("typed: " + c[:60]); self.type("\n"); self.add(b"\n" + answer, 0); self.prompt(); return self.expect("   answered")
+    def command(self, c, answer, look=True):      # look: also before the enter key
+        self.write(c + "x\b" * look); self.expect("typed: " + c[:60]) if look else self.log.append(f"     {self.name}: {c}"); self.type("\n"); self.add(b"\n" + answer, 0); self.prompt(); return self.expect("   answered")
     def press(self, l, colour=1):      # keys and what they print; "\b" rubs out. QEMU's keyboard keeps 16 scan codes, and this machine may stand still for a while: so wait for the echo before there are more
         n = 0
         for k, c in l:
@@ -132,10 +132,30 @@ def flood():      # keys come faster than a slow machine takes them: some are lo
             n = max(a.count("b") + a.count("B") for a in l[1:] if a[:2] == "# "); assert n < 45, f"BAD  flood, {hold}: nothing was lost: {l[-9:]}"; vm.log.append(f"ok   flood: 80 keys after {hold}, some lost (at most {n} of 45 letters came), then a command as usual")
         assert "STOP" not in vm.said(); return vm.off()
     finally: vm.stop()
+WHY = {"read": "it read what it may not read", "write": "it wrote what it may not write", "jump": "it jumped where there is no code", "forbidden": "a forbidden instruction or address", "unknown": "no such instruction", "division": "a division",
+       "other": "another trap", "time": "time is over", "length": "a status above 255 or a length above 15 MiB"}
+def programs():      # box.s -> files/NAME.bin and the runs: command, what must be on the screen
+    first, *rest = re.split(r"(?m)^(?=#= )", open(H + "/box.s").read()); body, runs = "", []
+    for r in reversed(rest):
+        line, code = r.split("\n", 1); words, want = line[3:].rsplit(": ", 1); name = words.split()[0]; runs.insert(0, (words, want)); body = code if code.strip() else body; src = f"{O}/files/{name}"
+        if os.path.exists(src + ".bin"): continue
+        open(src + ".s", "w").write(first + body); sh("as", src + ".s", "-o", src + ".o"); sh("ld", "-Ttext=0x80000000", "-e0x80000000", "--oformat=binary", src + ".o", "-o", src + ".bin"); os.remove(src + ".s"); os.remove(src + ".o")
+    return runs
+def box(part, of=3):      # programs that nobody has proved, shut in: each must end as box.s says, and the next command must work
+    vm = Box(f"box{part}", image(f"box{part}", "", 1), more=["-smp", "2"]); boss = int.from_bytes(bytes.fromhex(re.search("BOX ([0-9a-f]+)\n", vm.said())[1]), "little")
+    try:
+        for words, want in [x for i, x in enumerate(RUNS) if i % of == part or x[0] in ("mark", "look a")]:
+            words = re.sub(r"BOSS\+?(\w*)", lambda m: f"{boss + int(m[1] or '0', 16):x}", words); a, _, b = words.partition(" ")
+            vm.command(f"box {a}.bin {b}".strip(), b"the box stopped the program: " + WHY[want].encode() + b"\n[status -]\n" if want in WHY else open(f"{O}/files/{want[1:]}", "rb").read() if want[0] == "*" else want.encode() + b"\n", False)
+        vm.command("box grep.bin foo < a.txt", linux("grep foo < a.txt")); vm.command("cat < a.txt | box grep.bin foo | uniq", linux("grep foo < a.txt | uniq")); vm.command("grep foo < a.txt", linux("grep foo < a.txt")); vm.command("box nofile.bin", b"nofile.bin: cannot read, or too long\n[status -]\n"); return vm.off()
+    finally: vm.stop()
+def box0(): return box(0)
+def box1(): return box(1)
+def box2(): return box(2)
 if __name__ == "__main__":
-    files()
+    files(); RUNS = programs()
     with Pool() as p:
-        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme, flood, fonts) if os.environ.get("ONLY", f.__name__) == f.__name__]; bad = 0; assert jobs
+        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme, flood, fonts, box0, box1, box2) if f.__name__.startswith(os.environ.get("ONLY", ""))]; bad = 0; assert jobs
         for j in jobs:
             try: print(j.get(200))
             except AssertionError as e:

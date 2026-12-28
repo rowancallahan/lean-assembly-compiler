@@ -126,5 +126,6 @@ Testing/programs/drivers/vm.py | tool | QEMU for test.py, no verdict
 Testing/programs/drivers/fat_model.py | tool | the model of FAT32 for fuzz.py and test.py, no verdict
 Testing/programs/drivers/mem_model.py | tool | the model of the free memory for fuzz.py and test.py, no verdict
 Testing/programs/drivers/screen_model.py | tool | the model of the screen for fuzz.py and test.py, no verdict
-Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, four minutes with --all
+Testing/programs/drivers/box_model.py | tool | the page walk and the end of a run in the box for fuzz.py, no verdict
+Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, six minutes with --all
 Testing/programs/drivers/fonts/draw.py | tool | draws the committed letters from the font, by hand; needs Pillow

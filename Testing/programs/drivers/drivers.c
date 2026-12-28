@@ -2,7 +2,7 @@
    boot.c asks a table `Sys` for everything. It gets one of ours, after ExitBootServices: the text goes to `put`, and nano/screen makes a picture of it, which is copied to the framebuffer;
    scan codes come from the keyboard controller, and nano/keys makes characters of them; sectors come from an AHCI or NVMe disk, and nano/fat finds the file in them. */
 #define efi_main box_main
-#define MORE "font small|medium|large: the size of the letters\n"
+#define MORE "font small|medium|large: the size of the letters   box FILE WORDS [< FILE]: runs a program of the disk that nobody has proved, shut in\n"
 #include "../uefi/boot.c"
 #undef efi_main
 #include "drv.h" /* made by image.sh: blob_screen, .. and blob_small, blob_medium, blob_large */
@@ -73,8 +73,10 @@ static void put(u8 c) {
   if (c == 10) { u32 k = tn - 1; while (k && text[k - 1] != 10) k--; if (has(text + k, 6, "STOP: ")) render(); }           /* boot.c says this and halts */
 }
 static int font(const char *n) { const u8 *f = same(n, "small") ? blob_small : same(n, "medium") ? blob_medium : same(n, "large") ? blob_large : 0; if (f) setfont(f); return !!f; }
+static int box_run(int argc, char **argv, const char *from, int piped, int show);
 static int more(int argc, char **argv, const char *from, int piped, int show, int *status) {
   if (same(argv[0], "font")) return *status = argc == 2 && !from && !piped && show && font(argv[1]) ? 0 : (say("font small, font medium or font large\n"), -1), 1;
+  if (same(argv[0], "box")) return *status = box_run(argc, argv, from, piped, show), 1;
   return 0;
 }
 static void die(const char *s) {      /* no nano here: it may be what failed. White lines on the screen, and the text on the serial line */
@@ -250,12 +252,13 @@ static void memory(void) {
   MUST(mapeach < 65536 && mapsize <= sizeof map); DIN[0] = mapeach; DIN[1] = mapeach >> 8; memcpy(DIN + 2, map, mapsize); hex("MAP ", DIN, 2 + mapsize);
   u64 n = NANO(mem, 2 + mapsize); MUST(n && n % 16 == 0); hex("FREE ", DOUT, n);
 }
+#include "box.c"
 u64 E efi_main(void *h, Sys *s) {
   static Sys my; static Boot boot; static Out out; static In in;
   fw = S = s; piece = 256; setup(); win.mem = mem; win.cr3 = newcr3; win.tramp = tramp; piece = 1024;
-  low = take(lowpages, 0x7fffffff); pool = ~0ULL; poolpages = 1024 * 256 + 512 + 257 + 1024;      /* what boot.c takes, with 1 GiB for nano; or with 256 MiB */
+  box_memory(); low = take(lowpages, 0x7fffffff); pool = ~0ULL; poolpages = 1024 * 256 + 512 + 257 + 1024;      /* what boot.c takes, with 1 GiB for nano; or with 256 MiB */
   if (fw->boot->pages(1, 2, poolpages, &pool)) poolpages -= 768 * 256, pool = take(poolpages, ~0ULL);
-  screen_start(); goodbye(h); memory(); keys_start(); disks_start();
+  screen_start(); goodbye(h); memory(); box_start(); keys_start(); disks_start();
   boot.pages = d_pages; boot.wait = d_wait; boot.handle = d_handle; boot.watchdog = d_watchdog; out.str = d_str; out.clear = d_clear; in.key = d_key;
   my.in = &in; my.out = &out; my.boot = &boot; my.run = s->run; return box_main(h, &my);
 }
