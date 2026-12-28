@@ -124,8 +124,8 @@ theorem cgT_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
-  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64) (h + cv.length) = (popN K.p.toNat s w).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64) (B := h + cv.length + 1)
+  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 0) (h + cv.length) = (popN K.p.toNat s w).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 0) (B := h + cv.length + 1)
       (t := fun _ => popN K.p.toNat s w) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 w s o (by omega) hsw) (by omega)
     rwa [← ep] at q
@@ -158,8 +158,8 @@ theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
     apply UInt64.toNat.inj
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
     simp [Nat.toUInt64]; omega
-  have eg : em (g26 256 K.p 1 (K.p - 1)) (h + cv.length) = (popN K.p.toNat 1 (K.p.toNat - 1)).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 (1 : Nat).toUInt64 (K.p.toNat - 1).toUInt64)
+  have eg : em (g26 256 K.p 1 (K.p - 1) 0) (h + cv.length) = (popN K.p.toNat 1 (K.p.toNat - 1)).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 (1 : Nat).toUInt64 (K.p.toNat - 1).toUInt64 0)
       (B := h + cv.length + 1) (t := fun _ => popN K.p.toNat 1 (K.p.toNat - 1)) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 (K.p.toNat - 1) 1 o (by omega) (by omega)) (by omega)
     rw [← ep, ← epm] at q; exact q
@@ -171,7 +171,7 @@ theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
   rw [jw_enc _ _ (by simp [popN_len]; omega) (by omega)]
   simp only [tmT, hS.p]
   have m1 := Mt.app (mV.retarget X) (Mt.plain (popN K.p.toNat 1 (K.p.toNat - 1)) _ X)
-  have m2 := Mt.app m1 (Mt.plain [J.jal 0 ((hd : Int) - ((h + lnV S e + 3 * (K.p.toNat - 1) : Nat) : Int))] _ X)
+  have m2 := Mt.app m1 (Mt.plain [J.jal 0 ((hd : Int) - ((h + lnV S e + popL (K.p.toNat - 1) : Nat) : Int))] _ X)
   simp only [List.append_nil] at m2
   simpa [lV, popN_len, List.append_assoc] using m2
 

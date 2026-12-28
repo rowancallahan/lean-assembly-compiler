@@ -20,9 +20,11 @@ theorem liQ_ok (d v : Nat) (h : nk d = true) : ∀ k, (liQ d v k).all dstOk = tr
 theorem liT_ok (d : Nat) (v : UInt64) (h : nk d = true) : (liT d v).all dstOk = true := by
   simp only [liT, List.all_cons, liQ_ok d v.toNat h]; simp [dstOk, h]
 
-theorem popN_ok (p k0 : Nat) : ∀ w, (popN p k0 w).all dstOk = true
-  | 0 => rfl
-  | w + 1 => by simp [nk, keepR, popN, popSlot, dstOk, popN_ok p k0 w]
+theorem popG_ok (p k0 : Nat) : ∀ w d, (popG p k0 d w).all dstOk = true
+  | 0, _ => rfl
+  | w + 1, d => by simp [nk, keepR, popG, popSlot, dstOk, popG_ok p k0 w]
+theorem popN_ok (p k0 w : Nat) : (popN p k0 w).all dstOk = true := by
+  unfold popN; split <;> simp [nk, keepR, dstOk, popG_ok]
 
 theorem localT_ok (tgt p : Nat) : ∀ k q w, (localT tgt p k q w).all dstOk = true
   | _, _, 0 => rfl

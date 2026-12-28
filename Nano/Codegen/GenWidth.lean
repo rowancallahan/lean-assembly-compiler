@@ -826,7 +826,7 @@ inductive WDefs (X : Buf) : List (UInt64 × UInt64) → Nat → List Nat → Lis
 /-- g51 with no frames: a def header, the end, or an error -/
 theorem g51_top (x : Buf) {D p q d s} (hI : WI D p q d s []) :
     g51 x d s = if bget s 0 < bsize x then
-      (if bget x (bget s 0) == 20 then (bpush (bpush d (bget x (bget s 0 + 2))) (bget x (bget s 0 + 5)),
+      (if bget x (bget s 0) == 20 then (g83 (g83 d (bget x (bget s 0 + 2))) (bget x (bget s 0 + 5)),
         g47 (bset (bset (bset s 0 (bget s 0 + 6)) 2 (bget x (bget s 0 + 2))) 3 (bget x (bget s 0 + 5))) 100 1 0 0)
        else (d, g48 s))
       else (d, bset s 5 1) := by
@@ -837,14 +837,14 @@ theorem g51_top (x : Buf) {D p q d s} (hI : WI D p q d s []) :
 
 /-- a new def: npw, nres registers, its (npw, nres) appended to d -/
 theorem WI_def {D p q d s} (hI : WI D p q d s []) (a b : UInt64) (hD : D.length + 1 < 2 ^ 32) :
-    WI (D ++ [(a, b)]) a b (bpush (bpush d a) b) (bset (bset s 2 a) 3 b) [] := by
+    WI (D ++ [(a, b)]) a b (g83 (g83 d a) b) (bset (bset s 2 a) 3 b) [] := by
   have hs8 := WI_len hI
   have hb : ∀ i : UInt64, i ≠ 2 → i ≠ 3 → bget (bset (bset s 2 a) 3 b) i = bget s i := fun i h2 h3 => by
     rw [BufL.bget_bset, ite_eq_right (fun ⟨e, _⟩ => h3 (UInt64.toNat.inj e).symm), BufL.bget_bset,
       ite_eq_right (fun ⟨e, _⟩ => h2 (UInt64.toNat.inj e).symm)]
-  exact { dl := by simp [bpush, hI.dl]; omega
+  exact { dl := by simp [g83, bpush, hI.dl]; omega
           dv := fun j hj => by
-            have e : bpush (bpush d a) b = d ++ [a, b] := by simp [bpush]
+            have e : g83 (g83 d a) b = d ++ [a, b] := by simp [g83, bpush]
             rw [e]
             simp only [List.length_append, List.length_singleton] at hj
             rcases Nat.lt_or_ge j D.length with hjD | hjD
@@ -876,7 +876,7 @@ theorem WI_def {D p q d s} (hI : WI D p q d s []) (a b : UInt64) (hD : D.length 
 
 def DP (X : Buf) (D : List (UInt64 × UInt64)) (d0 : Buf) (i : Nat) (st : WSt) : Prop :=
   ∃ i1, tg X i = 20 ∧ W X (D ++ [(tg X (i + 2), tg X (i + 5))]) (tg X (i + 2)) (tg X (i + 5)) true (i + 6) (tg X (i + 5)) i1 ∧
-    tg X i1 = 21 ∧ i + 6 < i1 ∧ i1 < X.length ∧ st.1 = bpush (bpush d0 (tg X (i + 2))) (tg X (i + 5)) ∧
+    tg X i1 = 21 ∧ i + 6 < i1 ∧ i1 < X.length ∧ st.1 = g83 (g83 d0 (tg X (i + 2))) (tg X (i + 5)) ∧
     bget st.2 0 = (i1 + 1).toUInt64 ∧ WI (D ++ [(tg X (i + 2), tg X (i + 5))]) (tg X (i + 2)) (tg X (i + 5)) st.1 st.2 []
 
 theorem werr_g48 {D p q d s FL} (hI : WI D p q d s FL) (d' : Buf) : werr (d', g48 s) :=
@@ -976,7 +976,7 @@ theorem w_prog {X} (hX : X.length < 2 ^ 31) : ∀ n D p q d s i, X.length - i �
 /-- **the width pass on success**: every def of the AST (from word 1) satisfies `W` with body width = nres -/
 theorem g53_ok (x : Buf) (hX : x.length < 2 ^ 31) (h : (g53 x).2 ≠ 0) :
     ∃ hs D i', WDefs x [] 1 hs D i' ∧ x.length ≤ i' := by
-  let s0 : Buf := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0
+  let s0 : Buf := g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0
   have hI : WI [] 0 0 bnew s0 [] := {
     dl := rfl
     dv := fun j hj => by simp at hj

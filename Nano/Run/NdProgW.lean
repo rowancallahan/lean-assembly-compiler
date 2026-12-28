@@ -20,7 +20,7 @@ theorem DefsC.prefix {X : Buf} {u : UInt64} : ∀ {T i o hs T' i' o'}, DefsC X u
   | _, _, _, _, _, _, _, .nil => ⟨by simp, by simp⟩
   | T, _, o, _, _, _, _, .cons _ hr => by
     obtain ⟨h1, h2⟩ := DefsC.prefix hr
-    simp only [bpush, List.length_append, List.length_cons, List.length_nil] at h1 h2
+    simp only [g83, bpush, List.length_append, List.length_cons, List.length_nil] at h1 h2
     refine ⟨?_, by simp; omega⟩
     rw [h1]; simp
 
@@ -28,7 +28,7 @@ theorem DefC.olen {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : 
     o.length ≤ o'.length := by
   obtain ⟨_, _, _, _, _, c, _, E, _, _, _, rfl, _⟩ := h
   rw [pi_g29 512 _ _ 0 _]
-  simp only [List.length_append, bpush, patchR_len, List.length_cons, List.length_nil]
+  simp only [List.length_append, g83, bpush, patchR_len, List.length_cons, List.length_nil]
   rw [pi_pro _ _ o]; simp; omega
 
 theorem DefsC.olen {X : Buf} {u : UInt64} : ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → o.length ≤ o'.length
@@ -78,24 +78,24 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
     have t5 : tg X (i + 5) = d.nres.toUInt64 := th 5 (by omega)
     -- the table
     obtain ⟨pf, _⟩ := DefsC.prefix hr
-    have hb : ∀ n : Nat, n.toUInt64 < bsize (bpush T (bsize o)) →
-        bget (bpush T (bsize o)) n.toUInt64 = bget T' n.toUInt64 := by
+    have hb : ∀ n : Nat, n.toUInt64 < bsize (g83 T (bsize o)) →
+        bget (g83 T (bsize o)) n.toUInt64 = bget T' n.toUInt64 := by
       intro n hn
       rw [pf]; simp only [bget, List.getD_eq_getElem?_getD]
       have hl0 := DefsC.olen hr; have hl1 := DefC.olen hD
       rw [List.getElem?_append_left (by
-        simp only [bsize, bpush, List.length_append, List.length_singleton, UInt64.lt_iff_toNat_lt] at hn
-        simp only [bpush, List.length_append, List.length_singleton]
+        simp only [bsize, g83, bpush, List.length_append, List.length_singleton, UInt64.lt_iff_toNat_lt] at hn
+        simp only [g83, bpush, List.length_append, List.length_singleton]
         simp [Nat.toUInt64] at hn ⊢; rw [Nat.mod_eq_of_lt (show T.length + 1 < 2 ^ 64 by omega)] at hn; omega)]
     have hlo := DefsC.olen hr
-    have SKk : SK (scAt P ds T.length) (dK X u (bpush T (bsize o)) i) := {
+    have SKk : SK (scAt P ds T.length) (dK X u (g83 T (bsize o)) i) := {
       p := by show (dA ds T.length).npw = (tg X (i + 2)).toNat; rw [hd, t2, toU_lt _ dnp]
       κ := by show P.κ = u.toNat; exact hκ
       T := fun n hn => by
-        show P.T n = (bget (bpush T (bsize o)) n.toUInt64).toNat; rw [hT n, hb n hn]
+        show P.T n = (bget (g83 T (bsize o)) n.toUInt64).toNat; rw [hT n, hb n hn]
       Tb := fun n hn => by
-        show (bget (bpush T (bsize o)) n.toUInt64).toNat < 2 ^ 32
-        simp only [bget, bpush, List.getD_eq_getElem?_getD]
+        show (bget (g83 T (bsize o)) n.toUInt64).toNat < 2 ^ 32
+        simp only [bget, g83, bpush, List.getD_eq_getElem?_getD]
         rcases h : (T ++ [bsize o])[n.toUInt64.toNat]? with _ | v
         · simp
         · simp only [Option.getD_some]
@@ -112,24 +112,24 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
       (by simpa [Nat.add_assoc, hd] using sb) (by omega)
     obtain ⟨ei1, eo1, hop⟩ := hw
     -- the rest of the chain
-    have ih := chainW hκ hT hr rfl r (by simp only [bpush, List.length_append, List.length_singleton]; exact drop_succ_of hdr)
+    have ih := chainW hκ hT hr rfl r (by simp only [g83, bpush, List.length_append, List.length_singleton]; exact drop_succ_of hdr)
       (by simp only [List.length_append, List.length_cons, List.length_nil] at sa2
           rw [ei1, hd, show i + 6 + d.body.ser.length + 1 = i + (0 + 1 + 1 + 1 + 1 + 1 + 1 + d.body.ser.length + (0 + 1))
             by omega]; exact sa2)
       (by rw [ei1, hX, hd]; simp; omega) (fun d' hd' => hdb d' (by simp [hd']))
-      (by intro v hv; simp only [bpush, List.mem_append, List.mem_singleton] at hv
+      (by intro v hv; simp only [g83, bpush, List.mem_append, List.mem_singleton] at hv
           rcases hv with hv | hv
           · have := hTo v hv; have := DefC.olen hD; omega
           · subst hv; simp [bsize]; have := DefC.olen hD; omega)
-      (by rw [eo1]; simp [bpush, defT, proA]; omega) hlen
+      (by rw [eo1]; simp [g83, bpush, defT, proA]; omega) hlen
     have hl0 := DefsC.olen hr
     have hl1 := DefC.olen hD
     have pT : P.T T.length = o.length := by
       rw [hT, ← hb T.length (by
-        simp only [bsize, bpush, List.length_append, List.length_singleton, UInt64.lt_iff_toNat_lt]
+        simp only [bsize, g83, bpush, List.length_append, List.length_singleton, UInt64.lt_iff_toNat_lt]
         simp [Nat.toUInt64]; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; omega)]
       have : T.length.toUInt64.toNat = T.length := by simp [Nat.toUInt64]; omega
-      simp only [bget, bpush, List.getD_eq_getElem?_getD, this]
+      simp only [bget, g83, bpush, List.getD_eq_getElem?_getD, this]
       simp [bsize, Nat.toUInt64]; omega
     obtain ⟨ih1, ih2, ih3, ih4⟩ := ih
     have b3 : d.nslots < 251 := by
@@ -141,26 +141,26 @@ theorem chainW {X : Buf} {u : UInt64} {P : PC} {ds : List DefA} (hκ : P.κ = u.
       simp at q; omega
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [ih1, eo1]
-      simp only [bpush, List.length_append, List.length_cons, defsJ, hd, t5, toU_lt _ dnr, pT,
+      simp only [g83, bpush, List.length_append, List.length_cons, defsJ, hd, t5, toU_lt _ dnr, pT,
         List.map_append, List.append_assoc, List.length_nil, Nat.zero_add]
     · intro j hj
       rcases j with _ | j
       · simp [defsJ, pT]
       · have q := ih2 j (by simpa using hj)
-        simp only [bpush, List.length_append, List.length_singleton] at q
+        simp only [g83, bpush, List.length_append, List.length_singleton] at q
         rw [show T.length + (j + 1) = T.length + 1 + j by omega, q, eo1]
         simp [defsJ, hd, t5, toU_lt _ dnr, pT]; omega
     · intro j hj
       rcases j with _ | j
       · simp only [List.getD_cons_zero, Nat.add_zero, hd]; exact ⟨t2, t5, by rw [← hd]; exact hop⟩
       · have q := ih3 j (by simpa using hj)
-        simp only [bpush, List.length_append, List.length_singleton] at q
+        simp only [g83, bpush, List.length_append, List.length_singleton] at q
         rw [show T.length + (j + 1) = T.length + 1 + j by omega]; simpa using q
     · intro j hj
       rcases j with _ | j
       · simp only [Nat.add_zero, hd]; exact ⟨by omega, b3, b5, b2⟩
       · have q := ih4 j (by simpa using hj)
-        simp only [bpush, List.length_append, List.length_singleton] at q
+        simp only [g83, bpush, List.length_append, List.length_singleton] at q
         rw [show T.length + (j + 1) = T.length + 1 + j by omega]; exact q
 
 end Templates

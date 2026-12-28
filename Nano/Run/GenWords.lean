@@ -61,7 +61,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   by_cases hw : (w == 0) = true
   · rw [ite_eq_left hw]; decide
   rw [ite_eq_right hw]
-  let s0 : GS := ⟨x, bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
+  let s0 : GS := ⟨x, g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
     g34 bnew, bnew, bnew, bnew⟩
   have hG : g39 16777216 x s0.r (g34 bnew) bnew bnew bnew = G 16777216 s0 := rfl
   rw [hG]
@@ -85,14 +85,14 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   have hB0 : Bnd x u s0 := {
     x := rfl
     rl := rfl
-    r4 := by simp [s0, bget, bpush, bnew]
-    r5 := by simp [s0, bget, bpush, bnew]
+    r4 := by simp [s0, bget, g83, bpush, bnew]
+    r5 := by simp [s0, bget, g83, bpush, bnew]
     r6 := rfl
     r8 := rfl
     r9 := rfl
     kl := by simp [s0, bnew]
     fl := by simp [s0, bnew]
-    ol := by simp [s0, g34, bpush, bnew]
+    ol := by simp [s0, g34, g83, bpush, bnew]
     tl := by simp [s0, bnew] }
   have hrun := prog_run x u hX x.length s0 1 (by omega) hB0 rfl hx1 (by simp [s0, bnew]) 16777216
     (by rw [hN]; simpa using he) (by rw [hN]; exact hz)
@@ -108,7 +108,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   have e1 : o1 = startW (bset s'.o 0 (g13 0 0 (bsize s'.o))) (bget s'.t (bsize s'.t - 1)) := by
     rw [← a4]; have := congrArg Prod.snd hE; simpa using this
   have hl : o1.length = s'.o.length + 32 := by
-    rw [e1]; simp [startW, stT, stH, bpush, BufL.length_bset]
+    rw [e1]; simp [startW, stT, stH, g83, bpush, BufL.length_bset]
   have := hB'.ol
   rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2
   simp at hz2; omega

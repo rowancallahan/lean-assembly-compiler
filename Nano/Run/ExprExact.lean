@@ -36,10 +36,10 @@ theorem g31_exact (o : Buf) (p : Nat) (hp : 1 ≤ p) (hp8 : p ≤ 10) :
   unfold g31
   rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [binO, binG, encG, bpush, iu, aluF, g12, g1, g3, g_31, g_35, g_51, g_127]
+    simp [binO, binG, encG, g83, bpush, iu, aluF, g12, g1, g3, g_31, g_35, g_51, g_127]
 
 theorem g30_exact (o : Buf) : g30 o 8 = o ++ (popT 8).map encG ∧ g30 o 16 = o ++ (popT 16).map encG := by
-  constructor <;> simp [g30, popT, encG, bpush, iu, g10, g11, g2]
+  constructor <;> simp [g30, popT, encG, g83, bpush, iu, g10, g11, g2]
 
 theorem iu_toNat (z : Int) : (iu z).toNat = (z % 2 ^ 64).toNat := by
   unfold iu; simp only [UInt64.toNat_ofNat']; omega
@@ -61,10 +61,10 @@ theorem g22_exact (o : Buf) (d : Nat) (ho : o.length < 2 ^ 32) :
   have i8 : iu 8 = 8 := by decide
   have im8 : iu (-8) = g_0 - 8 := by decide
   have i16 : iu (4 * 2) = 8 := by decide
-  simp [pushA, push, encG, bpush, hh, g10, g12, g4, g2, g3, g5, i0, i8, im8, this, g_908, g_0, g_31, g_35, g_99, g_127, g_4095, g_1023, g_255, g_1, g_111]
+  simp [pushA, push, encG, g83, bpush, hh, g10, g12, g4, g2, g3, g5, i0, i8, im8, this, g_908, g_0, g_31, g_35, g_99, g_127, g_4095, g_1023, g_255, g_1, g_111]
 
 section prims
-local macro "gsimp" : tactic => `(tactic| simp [encG, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])
+local macro "gsimp" : tactic => `(tactic| simp [encG, g83, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])
 
 theorem g32_len (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 1 u = o ++ (lenT 1 o.length).map encG := by
   unfold g32; simp only [lenT]; have := g22_exact o 29 ho; simpa using this
@@ -114,21 +114,21 @@ theorem g73_exact (d : Nat) (v : UInt64) : ∀ (n k : Nat) (o : Buf) (b : UInt64
     simp only [g73, ite_eq_right b0]
     rw [g73_exact d v n k _ _ (by omega) (by omega) b1, sh11 v _ k b1 (by omega),
       li_and _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) v.toNat_lt)]
-    simp only [liQ, List.map_cons, encG, bpush, iu_nat _ (show v.toNat / 2 ^ (11 * k) % 2048 < 2 ^ 64 by omega)]
+    simp only [liQ, List.map_cons, encG, g83, bpush, iu_nat _ (show v.toNat / 2 ^ (11 * k) % 2048 < 2 ^ 64 by omega)]
     simp
 
 /-! ### CONST, LOCAL -/
 theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
 
 theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
-  obtain ⟨b, hb, e⟩ : ∃ b : UInt64, b.toNat = 11 * liN v.toNat ∧ g23 o d.toUInt64 v = g73 5 (bpush o (g10 d.toUInt64 0 (v >>> b))) d.toUInt64 v b := by
+  obtain ⟨b, hb, e⟩ : ∃ b : UInt64, b.toNat = 11 * liN v.toNat ∧ g23 o d.toUInt64 v = g73 5 (g83 o (g10 d.toUInt64 0 (v >>> b))) d.toUInt64 v b := by
     refine ⟨_, ?_, rfl⟩
     simp only [g79, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat, liN]
     repeat' split
     all_goals rfl
   have hk := liN_le v.toNat
   rw [e, g73_exact d v 5 (liN v.toNat) _ b hk (by omega) hb, sh11 v b _ hb (by omega)]
-  simp only [liT, List.map_cons, encG, bpush,
+  simp only [liT, List.map_cons, encG, g83, bpush,
     iu_nat _ (Nat.lt_of_le_of_lt (Nat.div_le_self v.toNat (2 ^ (11 * liN v.toNat))) v.toNat_lt)]
   simp
 
@@ -175,7 +175,7 @@ theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ 
       have hpush := g22_exact (o ++ [encG (.ld 5 8 (offOf p s))]) 5 hL
       simp only [g25, hne, ite_false, Bool.false_eq_true]
       rw [e1, e2, g21_eq]
-      simp only [bpush, hv]
+      simp only [g83, bpush, hv]
       have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl
       rw [e5, hpush]
       rw [g25_exact p hp n w (s + 1) _ (by omega) (by omega) (by simp [pushA_len]; omega)]

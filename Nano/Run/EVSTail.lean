@@ -26,8 +26,8 @@ theorem valT {KL : LayW} {C : List J} {pc lc p nl hb E0 w X Hd : Nat} {Inv : St 
 theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St → Prop} {R W : Nat → Prop} {S : SemW}
     (hI : InvOKH hb p Inv)
     (he : EVHwS KL C pc le p nl Inv hb E0 R W (p - 1) S) (hS : At C (pc + le) (popN p 1 (p - 1)))
-    (hJ : C[pc + le + 3 * (p - 1)]? = some (.jal 0 ((Hd : Int) - ((pc + le + 3 * (p - 1) : Nat) : Int))))
-    (hp : 1 ≤ p) (hpn : p ≤ nl) (hnl : nl < 251) (hHd : Hd < C.length) (hpc : pc + le + 3 * (p - 1) < C.length)
+    (hJ : C[pc + le + popL (p - 1)]? = some (.jal 0 ((Hd : Int) - ((pc + le + popL (p - 1) : Nat) : Int))))
+    (hp : 1 ≤ p) (hpn : p ≤ nl) (hnl : nl < 251) (hHd : Hd < C.length) (hpc : pc + le + popL (p - 1) < C.length)
     (hC18 : C.length < 2 ^ 18) :
     EVHtS KL C pc p nl Inv hb E0 R W w X Hd (contS S) where
   stable := fun env env' sp H hk => by simp only [contS]; rw [he.stable env env' sp H hk]
@@ -48,8 +48,7 @@ theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St
       (fun j i hj hi => by
         rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := 1 + j) (nl := nl) (by omega) o2 (by omega); omega)
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-    have ss2 : SStarX KL C (pc + le, s1) (pc + le + 3 * (p - 1), s2) := (popN_srun (p - 1) (pc + le) s1 hS
-      (by omega)
+    have ss2 : SStarX KL C (pc + le, s1) (pc + le + popL (p - 1), s2) := (popN_srun (p - 1) (pc + le) s1 hS (by omega) (by omega)
       (fun j hj => by
         have hk : 1 + j < nl := by omega
         obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := 1 + j) L1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩
@@ -86,9 +85,9 @@ theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St
     have z2 : s2.x 0 = 0 := by rw [ex2 0 (by decide) (by decide), z1]
     have R2 : HRel hb s2 H1 := HRel_stack R1 x30 (by rw [x31]; have := R1.2.2.1; omega) (fun a h1 h2 => by
       apply mo2 a; intro j hj e; have := slot_hi j hj; have := R1.2.2.1; omega)
-    have sj : step C (pc + le + 3 * (p - 1), s2) = some (Hd, s2) := by
+    have sj : step C (pc + le + popL (p - 1), s2) = some (Hd, s2) := by
       simp [step, hJ, wr]; omega
-    have sx : SafeX KL C (pc + le + 3 * (p - 1), s2) := by simp only [SafeX, hJ]; simp; omega
+    have sx : SafeX KL C (pc + le + popL (p - 1), s2) := by simp only [SafeX, hJ]; simp; omega
     refine ⟨s2, env1, (r1.trans ss2).trans (.head sx sj (.refl _)), I2, z2, x31, lu, x8, F2, ag1, R2, A1, ?_⟩
     intro a ha hW
     rw [mo2 a (fun j hj e => hW (1 + j) (by omega) (Or.inr ⟨by omega, by omega⟩) e)]
@@ -173,7 +172,7 @@ theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St 
     (s : St) (env : Env) (H : Hp) (u : List UInt64) (H1 : Hp) (I0 : Inv s) (z0 : s.x 0 = 0) (F0 : Frame p nl s env)
     (O0 : FrameOK p nl s) (R0 : HRel hb s H) (L0 : Lay KL hb E0 p s) (A0 : HAl H)
     (hSV : SV env (s.x 31).toNat H = some (u, H1)) :
-    ∃ s2 env1, SStarX KL C (pc, s) (pc + lv + 3 * w, s2) ∧ Inv s2 ∧ s2.x 0 = 0 ∧
+    ∃ s2 env1, SStarX KL C (pc, s) (pc + lv + popL w, s2) ∧ Inv s2 ∧ s2.x 0 = 0 ∧
       (s2.x 31).toNat = (s.x 31).toNat ∧ s2.x 8 = s.x 8 ∧ Frame p nl s2 (setW env1 k0 w u) ∧ FrameOK p nl s2 ∧
       HRel hb s2 H1 ∧ Lay KL hb E0 p s2 ∧ HAl H1 ∧ (∀ k, ¬ Wv k → env1 k = env k) ∧
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → (Wv k ∨ (k0 ≤ k ∧ k < k0 + w)) → a ≠ slotAddr p (s.x 8).toNat k) →
@@ -188,7 +187,7 @@ theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St 
     (fun j i hj hi => by
       rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
   have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-  have ss2 : SStarX KL C (pc + lv, s1) (pc + lv + 3 * w, s2) := (popN_srun w (pc + lv) s1 hS (by omega)
+  have ss2 : SStarX KL C (pc + lv, s1) (pc + lv + popL w, s2) := (popN_srun w (pc + lv) s1 hS (by omega) (by omega)
     (fun j hj => by
       have hk : k0 + j < nl := by omega
       obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := k0 + j) L1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩
@@ -234,7 +233,7 @@ theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St 
 theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv : St → Prop} {Rv Wv Rb Wb : Nat → Prop}
     {SV : SemW} {SB : SemT} (hI : InvOKH hb p Inv)
     (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w SV) (hS : At C (pc + lv) (popN p k0 w))
-    (hb' : EVHtS KL C (pc + lv + 3 * w) p nl Inv hb E0 Rb Wb wb X Hd SB)
+    (hb' : EVHtS KL C (pc + lv + popL w) p nl Inv hb E0 Rb Wb wb X Hd SB)
     (hk0 : k0 + w ≤ nl) (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) (hnl : nl < 251) :
     EVHtS KL C pc p nl Inv hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w)))
       (fun k => Wv k ∨ (k0 ≤ k ∧ k < k0 + w) ∨ Wb k) wb X Hd (letTS k0 w SV SB) where

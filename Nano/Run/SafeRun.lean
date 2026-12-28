@@ -250,50 +250,71 @@ theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc 
 
 /-! ## popSlot / popN (LET, the epilogue's argument pops) -/
 
-theorem popSlot_srun {K : LayW} {C : List J} {pc p k : Nat} (s : St) (hS : At C pc (Templates.popSlot p k))
-    (hlt : (s.x 31).toNat + 8 < 2 ^ 64) (w0 : wok K (s.x 31).toNat)
+theorem popSlot_srun {K : LayW} {C : List J} {pc p k d : Nat} (s : St) (hS : At C pc (Templates.popSlot p k d))
+    (hlt : (s.x 31).toNat + 8 * d < 2 ^ 64) (hd : d < 256) (w0 : wok K ((s.x 31).toNat + 8 * d))
     (o1 : -2048 ≤ Templates.slotOff p k) (o2 : Templates.slotOff p k < 2048)
     (hn : 0 ≤ ((s.x 8).toNat : Int) + Templates.slotOff p k) (ws : wok K (Templates.slotAddr p (s.x 8).toNat k)) :
-    SStarX K C (pc, s) (pc + 3, ⟨upd (upd s.x 5 (s.m (s.x 31).toNat)) 31 (UInt64.ofNat ((s.x 31).toNat + 8)),
-      upd s.m (Templates.slotAddr p (s.x 8).toNat k) (s.m (s.x 31).toNat), s.b, s.ly⟩) := by
-  refine sstar_of_run (Templates.popSlot_run s hS hlt) fun j hj c hc => ?_
+    SStarX K C (pc, s) (pc + 2, ⟨upd s.x 5 (s.m ((s.x 31).toNat + 8 * d)),
+      upd s.m (Templates.slotAddr p (s.x 8).toNat k) (s.m ((s.x 31).toNat + 8 * d)), s.b, s.ly⟩) := by
+  refine sstar_of_run (Templates.popSlot_run s hS) fun j hj c hc => ?_
   have c0 := hS.at 0 (by simp [Templates.popSlot]); have c1 := hS.at 1 (by simp [Templates.popSlot])
-  have c2 := hS.at 2 (by simp [Templates.popSlot])
-  simp [Templates.popSlot] at c0 c1 c2
-  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
-  · simp [run] at hc; subst hc; simp [SafeX, c0, ea]; exact w0
-  · simp [run, step, c0, wr] at hc; subst hc; simp [SafeX, c1, upd]; omega
-  · simp [run, step, c0, c1, wr] at hc; subst hc
-    simp only [SafeX, c2]
+  simp [Templates.popSlot] at c0 c1
+  have ea0 : ea (s.x 31) (8 * (d : Int)) = (s.x 31).toNat + 8 * d := by simp only [ea]; omega
+  rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
+  · simp [run] at hc; subst hc; simp only [SafeX, c0, ea0]
+    exact ⟨by decide, by decide, by omega, by omega, by omega, w0⟩
+  · simp [run, step, c0, wr] at hc; subst hc
+    simp only [SafeX, c1]
     refine ⟨by decide, by decide, o1, o2, by simpa [upd] using hn, ?_⟩
     simpa [ea, upd, Templates.slotAddr] using ws
 
-/-- **pop w words into slots** (the slots and stack cells are work cells, offsets in range) -/
-theorem popN_srun {K : LayW} {C : List J} {p k0 : Nat} : ∀ (w pc : Nat) (s : St), At C pc (Templates.popN p k0 w) →
-    (s.x 31).toNat + 8 * w < 2 ^ 63 →
-    (∀ j, j < w → wok K ((s.x 31).toNat + 8 * j) ∧ wok K (Templates.slotAddr p (s.x 8).toNat (k0 + j)) ∧
+theorem popG_srun {K : LayW} {C : List J} {p k0 : Nat} : ∀ (w d pc : Nat) (s : St), At C pc (Templates.popG p k0 d w) →
+    (s.x 31).toNat + 8 * (d + w) < 2 ^ 63 → d + w ≤ 256 →
+    (∀ j, j < d + w → wok K ((s.x 31).toNat + 8 * j)) →
+    (∀ j, j < w → wok K (Templates.slotAddr p (s.x 8).toNat (k0 + j)) ∧
       -2048 ≤ Templates.slotOff p (k0 + j) ∧ Templates.slotOff p (k0 + j) < 2048 ∧
       0 ≤ ((s.x 8).toNat : Int) + Templates.slotOff p (k0 + j)) →
-    ∀ b, run C (3 * w) (pc, s) = some b → SStarX K C (pc, s) b
-  | 0, pc, s, _, _, _, b, hb => by simp [run] at hb; subst hb; exact .refl _
-  | w + 1, pc, s, hC, hlt, hw, b, hb => by
-    have hC' : At C pc (Templates.popSlot p (k0 + w) ++ Templates.popN p k0 w) := hC
-    have A1 : At C pc (Templates.popSlot p (k0 + w)) := hC'.left
-    have A2 : At C (pc + 3) (Templates.popN p k0 w) := by have := hC'.right; simpa [Templates.popSlot] using this
-    obtain ⟨a0, -, -, -, -⟩ := hw 0 (by omega)
-    obtain ⟨-, a1, a2, a3, a4⟩ := hw w (by omega)
-    have r1 := Templates.popSlot_run (k := k0 + w) s A1 (by omega)
-    have q1 := popSlot_srun (K := K) (k := k0 + w) s A1 (by omega) (by simpa using a0) a2 a3 a4 a1
-    generalize hs1 : (⟨upd (upd s.x 5 (s.m (s.x 31).toNat)) 31 (UInt64.ofNat ((s.x 31).toNat + 8)),
-      upd s.m (Templates.slotAddr p (s.x 8).toNat (k0 + w)) (s.m (s.x 31).toNat), s.b, s.ly⟩ : St) = s1 at r1 q1
-    have t1 : (s1.x 31).toNat = (s.x 31).toNat + 8 := by subst hs1; simp [upd]; omega
+    ∀ b, run C (2 * w) (pc, s) = some b → SStarX K C (pc, s) b ∧ b.1 = pc + 2 * w ∧ b.2.x 31 = s.x 31
+  | 0, d, pc, s, _, _, _, _, _, b, hb => by simp [run] at hb; subst hb; exact ⟨.refl _, rfl, rfl⟩
+  | w + 1, d, pc, s, hC, hlt, hd, hr, hw, b, hb => by
+    have hC' : At C pc (Templates.popSlot p (k0 + w) d ++ Templates.popG p k0 (d + 1) w) := hC
+    have A2 : At C (pc + 2) (Templates.popG p k0 (d + 1) w) := by have := hC'.right; simpa [Templates.popSlot] using this
+    obtain ⟨a1, a2, a3, a4⟩ := hw w (by omega)
+    have r1 := Templates.popSlot_run (k := k0 + w) s hC'.left
+    have q1 := popSlot_srun (K := K) (k := k0 + w) s hC'.left (by omega) (by omega) (hr d (by omega)) a2 a3 a4 a1
+    generalize hs1 : (⟨upd s.x 5 (s.m ((s.x 31).toNat + 8 * d)), upd s.m (Templates.slotAddr p (s.x 8).toNat (k0 + w))
+      (s.m ((s.x 31).toNat + 8 * d)), s.b, s.ly⟩ : St) = s1 at r1 q1
+    have t1 : s1.x 31 = s.x 31 := by subst hs1; simp [upd]
     have x81 : s1.x 8 = s.x 8 := by subst hs1; simp [upd]
-    rw [show 3 * (w + 1) = 3 + 3 * w by omega, run_add r1] at hb
-    refine q1.trans (popN_srun w (pc + 3) s1 A2 (by omega) (fun j hj => ?_) b hb)
-    obtain ⟨b0, b1, b2, b3, b4⟩ := hw (j + 1) (by omega)
-    obtain ⟨-, c1, c2, c3, c4⟩ := hw j (by omega)
-    rw [t1, x81]
-    exact ⟨by rw [show (s.x 31).toNat + 8 + 8 * j = (s.x 31).toNat + 8 * (j + 1) by omega]; exact b0, c1, c2, c3, c4⟩
+    rw [show 2 * (w + 1) = 2 + 2 * w by omega, run_add r1] at hb
+    obtain ⟨g1, g2, g3⟩ := popG_srun w (d + 1) (pc + 2) s1 A2 (by rw [t1]; omega) (by omega)
+      (fun j hj => by rw [t1]; exact hr j (by omega)) (fun j hj => by rw [x81]; exact hw j (by omega)) b hb
+    exact ⟨q1.trans g1, by omega, g3.trans t1⟩
+
+/-- **pop w words into slots** (the slots and stack cells are work cells, offsets in range) -/
+theorem popN_srun {K : LayW} {C : List J} {p k0 : Nat} (w pc : Nat) (s : St) (hC : At C pc (Templates.popN p k0 w))
+    (hlt : (s.x 31).toNat + 8 * w < 2 ^ 63) (h251 : w < 251)
+    (hw : ∀ j, j < w → wok K ((s.x 31).toNat + 8 * j) ∧ wok K (Templates.slotAddr p (s.x 8).toNat (k0 + j)) ∧
+      -2048 ≤ Templates.slotOff p (k0 + j) ∧ Templates.slotOff p (k0 + j) < 2048 ∧
+      0 ≤ ((s.x 8).toNat : Int) + Templates.slotOff p (k0 + j)) (b : Nat × St)
+    (hb : run C (Templates.popL w) (pc, s) = some b) : SStarX K C (pc, s) b := by
+  by_cases h0 : w = 0
+  · subst h0; simp [run, Templates.popL] at hb; subst hb; exact .refl _
+  rw [Templates.popN, ite_eq_right h0] at hC
+  rw [Templates.popL, ite_eq_right h0] at hb
+  cases e : run C (2 * w) (pc, s) with
+  | none => rw [Templates.run_none e] at hb; cases hb
+  | some a =>
+    obtain ⟨q, q1, q2⟩ := popG_srun w 0 pc s hC.left (by omega) (by omega) (fun j hj => (hw j (by omega)).1) (fun j hj => (hw j hj).2) a e
+    obtain ⟨pa, sa⟩ := a
+    simp only at q1 q2; subst q1
+    have hA := hC.right; rw [Templates.popG_len] at hA
+    rw [run_add e, Templates.popA_run sa hA] at hb
+    cases hb
+    refine q.trans (sstar_of_run (Templates.popA_run sa hA) fun j hj c hc => ?_)
+    have c0 := hA.at 0 (by simp); simp at c0
+    obtain rfl : j = 0 := by omega
+    simp [run] at hc; subst hc; simp [SafeX, c0, q2]; omega
 
 /-! ## the prologue (proA): t6 -= 8r + 16, room check, store ra and s0, s0 := t6 + 8r -/
 

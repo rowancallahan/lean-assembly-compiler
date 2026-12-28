@@ -5655,6 +5655,9 @@ def g_999 : UInt64 := 2097152
 /-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
 def g_997 : UInt64 := 9223372036854775808
 
+/-- `bpush` as a call: 48 bytes less at each use -/
+def g83 (o : Buf) (a : UInt64) : Buf := bpush o a
+
 /-! ## encoders (RV64I/M) -/
 def g1 (f7 f3 d a b : UInt64) : UInt64 :=
   (f7 <<< 25) ||| (b <<< 20) ||| (a <<< 15) ||| (f3 <<< 12) ||| (d <<< 7) ||| g_51
@@ -5686,7 +5689,7 @@ def g18 (k : Buf) (n c a b : UInt64) : Buf := g17 (g17 (g17 k (n * 3) c) (n * 3 
 /-- emit a jal x0 from here to word `b` (error flag if out of range) -/
 def g19 (r o : Buf) (d b : UInt64) : Buf × Buf :=
   let h := bsize o;
-  if g14 h b == 1 then (r, bpush o (g13 d h b)) else (g16 r, bpush o (g13 d h b))
+  if g14 h b == 1 then (r, g83 o (g13 d h b)) else (g16 r, g83 o (g13 d h b))
 /-- patch word `p` (a jal x0 placeholder) to jump here -/
 def g20 (r o : Buf) (p : UInt64) : Buf × Buf :=
   let h := bsize o;
@@ -5695,16 +5698,16 @@ def g20 (r o : Buf) (p : UInt64) : Buf × Buf :=
 /-- push t0 on the expression stack -/
 def g21 (o : Buf) : Buf :=
   let h := bsize o;
-  bpush (bpush (bpush (bpush o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 5 31 0)
+  g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 5 31 0)
 /-- push register `d` -/
 def g22 (o : Buf) (d : UInt64) : Buf :=
   let h := bsize o;
-  bpush (bpush (bpush (bpush o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
+  g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
 /-- li's pieces after the first: `slli d d 11; addi d d piece` for the 11-bit pieces of v below bit b, top first -/
 def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, o, d, v, b => o
   | n + 1, o, d, v, b =>
-    if b == 0 then o else g73 n (bpush (bpush o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
+    if b == 0 then o else g73 n (g83 (g83 o (g2 g_19 1 d d 11)) (g10 d d ((v >>> (b - 11)) &&& 2047))) d v (b - 11)
 /-- the bits of v below its top 11-bit piece (a def, so that the number rule sees a UInt64) -/
 def g79 (v : UInt64) : UInt64 :=
   if v < 2048 then 0 else if v < 4194304 then 11 else if v < 8589934592 then 22 else if v < 17592186044416 then 33
@@ -5712,7 +5715,7 @@ def g79 (v : UInt64) : UInt64 :=
 /-- li d, v: the value in 11-bit pieces, as many as it needs -/
 def g23 (o : Buf) (d v : UInt64) : Buf :=
   let b := g79 v;
-  g73 5 (bpush o (g10 d 0 (v >>> b))) d v b
+  g73 5 (g83 o (g10 d 0 (v >>> b))) d v b
 /-- the s0 offset of slot `s` -/
 def g24 (p s : UInt64) : UInt64 :=
   if s < p then ((p - 1 - s) <<< 3) + g_16 else g_0 - ((s - p + 1) <<< 3)
@@ -5723,14 +5726,14 @@ def g25 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
   | n + 1, p, s, w, o =>
     if w == 0 then o else
     let v := g11 5 8 (g24 p s);
-    g25 n p (s + 1) (w - 1) (g21 (bpush o v))
-/-- pop the top w words into slots s+w-1 … s -/
-def g26 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
-  | 0, p, s, w, o => o
-  | n + 1, p, s, w, o =>
-    if w == 0 then o else
+    g25 n p (s + 1) (w - 1) (g21 (g83 o v))
+/-- the words from offset d of the stack top on into slots s+w-1 … s; then t6 moves over all of them at once -/
+def g26 : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, p, s, w, d, o => o
+  | n + 1, p, s, w, d, o =>
+    if w == 0 then (if d == 0 then o else g83 o (g10 31 31 d)) else
     let v := g12 5 8 (g24 p (s + w - 1));
-    g26 n p s (w - 1) (bpush (bpush (bpush o (g11 5 31 0)) (g10 31 31 8)) v)
+    g26 n p s (w - 1) (d + 8) (g83 (g83 o (g11 5 31 d)) v)
 /-- push `c` items (tag 1 = visit, mode 0) -/
 def g27 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, k, n, c => k
@@ -5748,11 +5751,11 @@ def g28 : Nat → UInt64 → Buf × (Buf × Buf) → Buf × (Buf × Buf)
 def g29 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, q, j, o => o
   | n + 1, p, q, j, o =>
-    if j < q then g29 n p q (j + 1) (bpush (bpush o (g11 5 31 ((q - 1 - j) <<< 3))) (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
-    else bpush (bpush (bpush o (g10 31 8 ((p <<< 3) + g_16 - (q <<< 3)))) (g10 8 15 0)) (g2 g_103 0 0 14 0)
+    if j < q then g29 n p q (j + 1) (g83 (g83 o (g11 5 31 ((q - 1 - j) <<< 3))) (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+    else g83 (g83 (g83 o (g10 31 8 ((p <<< 3) + g_16 - (q <<< 3)))) (g10 8 15 0)) (g2 g_103 0 0 14 0)
 
 /-- pop two: t1 := top, t0 := below -/
-def g30 (o : Buf) (k : UInt64) : Buf := bpush (bpush (bpush o (g11 6 31 0)) (g11 5 31 8)) (g10 31 31 k)
+def g30 (o : Buf) (k : UInt64) : Buf := g83 (g83 (g83 o (g11 6 31 0)) (g11 5 31 8)) (g10 31 31 k)
 /-- the binary op `p` (add 1 sub 2 mul 3 and 4 or 5 shl 6 shr 7 xor 8 divu 9 remu 10) on t0, t1 → t0, stored at the
 stack top (the operands are in t0, t1 already: item 13); divu is followed by the zero guard `divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` (x / 0 = 0) -/
 def g31 (o : Buf) (p : UInt64) : Buf :=
@@ -5760,32 +5763,32 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
     else if p == 4 then g1 0 7 5 5 6 else if p == 5 then g1 0 6 5 5 6 else if p == 6 then g1 0 1 5 5 6
     else if p == 7 then g1 0 5 5 5 6 else if p == 9 then g1 1 5 5 5 6 else if p == 10 then g1 1 7 5 5 6
     else g1 0 4 5 5 6);
-  let o1 := bpush o w;
-  let o2 := (if p == 9 then bpush (bpush (bpush o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
-  bpush o2 (g12 5 31 0)
+  let o1 := g83 o w;
+  let o2 := (if p == 9 then g83 (g83 (g83 o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
+  g83 o2 (g12 5 31 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def g32 (o : Buf) (p u : UInt64) : Buf :=
   if p == 1 then g22 o 29 else if p == 3 then g22 o 29
   else if p == 2 then
-    bpush (bpush (bpush (bpush (bpush (bpush o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
+    g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
   else if p == 5 then
     let h := bsize o;
-    let o1 := g23 (bpush o (g10 5 30 0)) 6 ((u + 2) <<< 3);
+    let o1 := g23 (g83 o (g10 5 30 0)) 6 ((u + 2) <<< 3);
     let h1 := bsize o1;
-    let o2 := bpush (bpush (bpush o1 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
-    g21 (bpush (bpush (bpush (g23 o2 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0))
-  else if p == 6 then bpush (bpush (bpush o (g11 5 31 0)) (g11 5 5 0)) (g12 5 31 0)
+    let o2 := g83 (g83 (g83 o1 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
+    g21 (g83 (g83 (g83 (g23 o2 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0))
+  else if p == 6 then g83 (g83 (g83 o (g11 5 31 0)) (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then
-    let o1 := bpush (bpush (g30 o 8) (g11 7 5 0)) (g10 14 0 0);
-    bpush (bpush (bpush (bpush (bpush o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 5 5 6)) (g11 14 5 16)) (g12 14 31 0)
+    let o1 := g83 (g83 (g30 o 8) (g11 7 5 0)) (g10 14 0 0);
+    g83 (g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 5 5 6)) (g11 14 5 16)) (g12 14 31 0)
   else if p == 8 then
-    let o1 := bpush (bpush (bpush (bpush (bpush o (g11 14 31 0)) (g11 6 31 8)) (g11 5 31 16)) (g10 31 31 16)) (g11 7 5 0);
-    bpush (bpush (bpush (bpush o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 6 5 6)) (g12 14 6 16)
+    let o1 := g83 (g83 (g83 (g83 (g83 o (g11 14 31 0)) (g11 6 31 8)) (g11 5 31 16)) (g10 31 31 16)) (g11 7 5 0);
+    g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 6 5 6)) (g12 14 6 16)
   else
-    let o1 := bpush (bpush (bpush (g30 o 8) (g11 7 5 0)) (g11 14 5 8)) (g4 6 7 14 8);
+    let o1 := g83 (g83 (g83 (g30 o 8) (g11 7 5 0)) (g11 14 5 8)) (g4 6 7 14 8);
     let h := bsize o1;
-    bpush (bpush (bpush (bpush (bpush (bpush o1 (g13 0 h 6)) (g2 g_19 1 15 7 3)) (g1 0 0 15 15 5)) (g12 6 15 16))
+    g83 (g83 (g83 (g83 (g83 (g83 o1 (g13 0 h 6)) (g2 g_19 1 15 7 3)) (g1 0 0 15 15 5)) (g12 6 15 16))
       (g10 7 7 1)) (g12 7 5 0)
 /-- the number of operands of prim `p` -/
 def g33 (p : UInt64) : UInt64 :=
@@ -5800,30 +5803,30 @@ def g59 (x : Buf) (i : UInt64) : UInt64 :=
 /-- after a releasing PRIM (y = 1): the result moves over the heap top saved below it, which goes back to t5
 (`ld t0,0(t6); ld t1,8(t6); t6 += 8; t5 := t1; sd t0,0(t6)`) -/
 def g60 (o : Buf) (y : UInt64) : Buf :=
-  if y == 1 then bpush (bpush (bpush (bpush (bpush o (g11 5 31 0)) (g11 6 31 8)) (g10 31 31 8)) (g10 30 6 0)) (g12 5 31 0)
+  if y == 1 then g83 (g83 (g83 (g83 (g83 o (g11 5 31 0)) (g11 6 31 8)) (g10 31 31 8)) (g10 30 6 0)) (g12 5 31 0)
   else o
 
 /-- the code before the defs: jump to start, the out-of-memory and capacity stubs -/
 def g34 (o : Buf) : Buf :=
-  let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 0) (g10 10 0 g_901)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
+  let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_901)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
     (g2 g_103 0 0 1 0);
-  bpush (bpush (bpush (bpush (bpush o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
 /-- the start code: work under 16 bytes ⇒ a0 = −1 at once; save ra/s0, registers, call main (def `d` at word `w`), copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
-  let o1 := bpush (bpush (bpush o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := bpush (bpush (bpush (bpush o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := bpush (bpush (bpush (bpush o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let o1 := g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o9 := g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
   let (r1, o3) := g19 r o9 1 w;
-  let o4 := bpush (bpush (bpush o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
+  let o4 := g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := bpush (bpush (bpush o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
-  let o6 := bpush (bpush (bpush o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
-  let o7 := bpush (bpush (bpush (bpush (bpush (bpush o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
+  let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
-  let o8 := bpush (bpush o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
-  (r1, bpush (bpush (bpush o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
+  let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
+  (r1, g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
 
 /-- 1 iff a slot range (slot `s`, width `w`) is empty or leaves the frame (`nslots` = r[7]) -/
 def g43 (r : Buf) (s w : UInt64) : UInt64 :=
@@ -5839,9 +5842,9 @@ result will be stored over it -/
 def g72 (x r o : Buf) (z : UInt64) : Buf :=
   let i := bget r 0;
   let u := bget x (i + 1);
-  let o1 := (if bget x i == 1 then g23 o 6 u else bpush o (g11 6 8 (g24 (bget r 1) u)));
-  let o2 := bpush o1 (g11 5 31 0);
-  if z == 16 then bpush o2 (g10 31 31 8) else o2
+  let o1 := (if bget x i == 1 then g23 o 6 u else g83 o (g11 6 8 (g24 (bget r 1) u)));
+  let o2 := g83 o1 (g11 5 31 0);
+  if z == 16 then g83 o2 (g10 31 31 8) else o2
 
 /-- the words that the operand at word i pushes if it is a leaf (constant, LOCAL inside the frame), else 0 -/
 def g74 (x r : Buf) (i : UInt64) : UInt64 :=
@@ -5859,13 +5862,13 @@ def g75 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 × (UI
 def g76 : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, s, w, d, o => o
   | n + 1, p, s, w, d, o =>
-    if w == 0 then o else g76 n p (s + 1) (w - 1) (d - 8) (bpush (bpush o (g11 5 8 (g24 p s))) (g12 5 31 (d - 8)))
+    if w == 0 then o else g76 n p (s + 1) (w - 1) (d - 8) (g83 (g83 o (g11 5 8 (g24 p s))) (g12 5 31 (d - 8)))
 /-- store the leaves from word i on below offset d, down to offset 0 -/
 def g77 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, x, p, i, d, o => o
   | n + 1, x, p, i, d, o =>
     if d == 0 then o else
-    if bget x i == 1 then g77 n x p (i + 2) (d - 8) (bpush (g23 o 5 (bget x (i + 1))) (g12 5 31 (d - 8))) else
+    if bget x i == 1 then g77 n x p (i + 2) (d - 8) (g83 (g23 o 5 (bget x (i + 1))) (g12 5 31 (d - 8))) else
     let w := bget x (i + 2);
     g77 n x p (i + 3) (d - (w <<< 3)) (g76 256 p (bget x (i + 1)) w d o)
 /-- the `c` operands at the cursor, items from `n` on: the leaves at the front are pushed at once (one room check, at most 240
@@ -5877,7 +5880,7 @@ def g78 (x r o k : Buf) (n c : UInt64) : Buf × (Buf × Buf) :=
   let (j, a) := y;
   let d := (240 - b) <<< 3;
   let h := bsize o;
-  let o1 := (if d == 0 then o else bpush (bpush (bpush o (g10 31 31 (g_0 - d))) (g4 7 31 30 8)) (g13 0 (h + 2) 1));
+  let o1 := (if d == 0 then o else g83 (g83 (g83 o (g10 31 31 (g_0 - d))) (g4 7 31 30 8)) (g13 0 (h + 2) 1));
   (g15 (g15 r 0 j) 6 (n + a), (g77 256 x p i d o1, g27 256 k n a))
 
 /-- A2' (signed compare): 1 when the IF at word i is `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63)) (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`,
@@ -5899,7 +5902,7 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if e == 1 then (g16 r, (o, k)) else
   if f == 1 then (g16 r, (o, k)) else
   let o1 := g25 256 (bget r 1) (bget x (i + 5)) 1 o;
-  let o2 := bpush (bpush (bpush o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g11 5 31 0)) (g10 31 31 8);
+  let o2 := g83 (g83 (g83 o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g11 5 31 0)) (g10 31 31 8);
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
     (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
@@ -5958,7 +5961,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if c == 9 then
     if n == 1 then
     let h := bsize o;
-    let o1 := bpush (bpush (bpush o (g11 5 8 (g24 (bget r 1) 0))) (g4 0 5 0 8)) 0;
+    let o1 := g83 (g83 (g83 o (g11 5 8 (g24 (bget r 1) 0))) (g4 0 5 0 8)) 0;
     (g15 (g15 (g15 r 0 (i + 1)) 3 h) 6 (n + 3), (o1, g18 (g18 (g18 k n 1 1 0) (n + 1) 11 (h + 2) 0) (n + 2) 1 1 0))
     else (g16 r, (o, k))
   else (g16 r, (o, k))
@@ -5977,17 +5980,17 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 2 then (r1, (g31 o z, (k, f))) else
   if c == 3 then
     let h := bsize o;
-    let o1 := bpush (bpush o (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else if z == 4 then g4 6 6 5 8 else g4 6 5 6 8)) 0;
+    let o1 := g83 (g83 o (if z == 1 then g4 0 5 6 8 else if z == 3 then g4 4 5 6 8 else if z == 4 then g4 6 6 5 8 else g4 6 5 6 8)) 0;
     (r1, (o1, (bset k ((n - 2) * 3 + 1) (h + 1), f))) else
   if c == 4 then
     let h := bsize o;
-    let (r2, o2) := g20 r1 (bpush o 0) z;
+    let (r2, o2) := g20 r1 (g83 o 0) z;
     (r2, (o2, (bset k ((n - 2) * 3 + 1) h, f))) else
   if c == 5 then
     let (r2, o2) := g20 r1 o z;
     (r2, (o2, (k, f))) else
   if c == 6 then
-    let v := g26 256 (bget r1 1) z y o;
+    let v := g26 256 (bget r1 1) z y 0 o;
     (r1, (v, (k, f))) else
   if c == 7 then
     let (r2, o2) := (if z < bsize t then g19 r1 o 1 (bget t z) else (g16 r1, o));
@@ -5999,17 +6002,17 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     let q := bget r1 8;
     let h := bsize o;
     if 65535 < q then (g16 r1, (o, (k, f))) else
-    (g15 r1 8 (q + 1), (bpush o 0, (k, g17 f q h))) else
+    (g15 r1 8 (q + 1), (g83 o 0, (k, g17 f q h))) else
   if c == 10 then
     let p := bget r1 1;
     let h := bget r1 3;
-    let o1 := g26 256 p 1 (p - 1) o;
+    let o1 := g26 256 p 1 (p - 1) 0 o;
     let (r2, o2) := g19 r1 o1 0 h;
     (r2, (o2, (k, f))) else
   if c == 11 then
     let w := g12 5 8 (g24 (bget r1 1) 0);
     let (r2, o2) := g20 r1 o z;
-    (r2, (bpush (bpush o2 (g10 5 5 g_901)) w, (k, f))) else
+    (r2, (g83 (g83 o2 (g10 5 5 g_901)) w, (k, f))) else
   if c == 13 then
     if y == 1 then (r1, (g30 o z, (k, f))) else
     let e := g71 x r1;
@@ -6024,7 +6027,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let c2 := bget r2 8;
   let (f1, y8) := g28 65536 c2 (f, (r2, o));
   let (r3, o3) := y8;
-  let o4 := g29 512 p q 0 (bpush (bpush o3 (g11 14 8 8)) (g11 15 8 0));
+  let o4 := g29 512 p q 0 (g83 (g83 o3 (g11 14 8 8)) (g11 15 8 0));
   (g15 r3 8 0, (o4, (k, f1)))
 
 /-- a def header at the cursor: `DEF id npw nslots kind nres`, then the prologue: t6 down by the locals, s0 and ra, one room check, ra and s0
@@ -6045,9 +6048,9 @@ def g38 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let r1 := g15 (g15 (g15 (g15 (g15 r 0 (i + 6)) 1 p) 7 s) 2 q) 6 2;
   let h := bsize o;
   let j := (s - p) <<< 3;
-  let o1 := bpush (bpush (bpush o (g10 31 31 (g_0 - (j + 16)))) (g4 7 31 30 8)) (g13 0 (h + 2) 1);
-  let o2 := bpush (bpush (bpush o1 (g12 1 31 (j + 8))) (g12 8 31 j)) (g10 8 31 j);
-  (r1, (o2, (g18 (g18 k 0 12 0 0) 1 1 0 0, bpush t h)))
+  let o1 := g83 (g83 (g83 o (g10 31 31 (g_0 - (j + 16)))) (g4 7 31 30 8)) (g13 0 (h + 2) 1);
+  let o2 := g83 (g83 (g83 o1 (g12 1 31 (j + 8))) (g12 8 31 j)) (g10 8 31 j);
+  (r1, (o2, (g18 (g18 k 0 12 0 0) 1 1 0 0, g83 t h)))
 
 /-- one step of the main loop: a def header (no pending items) or one work item -/
 def g54 (x r o k t f : Buf) : Buf × (Buf × (Buf × (Buf × Buf))) :=
@@ -6158,7 +6161,7 @@ def g51 (x d s : Buf) : Buf × Buf :=
   let v := bget d (2 * f + 1);
   if bget s 4 == 0 then
     if i < bsize x then
-      if c == 20 then (bpush (bpush d p) q, g47 (bset (bset (bset s 0 (i + 6)) 2 p) 3 q) 100 1 0 0) else (d, g48 s)
+      if c == 20 then (g83 (g83 d p) q, g47 (bset (bset (bset s 0 (i + 6)) 2 p) 3 q) 100 1 0 0) else (d, g48 s)
     else (d, bset s 5 1)
   else if g44 s 1 == 0 then (d, g50 x s u v)
   else if c == 1 then (d, g49 (bset s 0 (i + 2)) 1)
@@ -6185,7 +6188,7 @@ def g52 : Nat → Buf × (Buf × Buf) → Buf × (Buf × Buf)
     g52 n (x, (d1, s1))
 /-- the AST back and 1 iff every node's width is consistent (see above) -/
 def g53 (x : Buf) : Buf × UInt64 :=
-  let s := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0;
+  let s := g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0;
   let (x1, z) := g52 16777216 (x, (bnew, s));
   let (d, s1) := z;
   (x1, (if bget s1 1 == 1 then g_0 else g_1))
@@ -6196,7 +6199,7 @@ def g42 (c : List UInt8) (x : Buf) (u : UInt64) : List UInt8 :=
   if bget x 0 == 2 then
     let (x2, w) := g53 x;
     if w == 0 then [] else
-    let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
+    let r := g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
     let (r1, o) := g39 16777216 x2 r (g34 bnew) bnew bnew bnew;
     if bget r1 4 == 1 then [] else if 16777215 < bsize o then [] else if 262143 < bsize o then [] else
     g40 16777216 c o 0 []

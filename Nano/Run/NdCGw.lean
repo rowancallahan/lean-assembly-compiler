@@ -196,7 +196,7 @@ theorem cgO_cons (x : Nd) (xs : List Nd) (IX : CGV S K x) (IL : CGO S K xs) :
 /-- a word's load as emitted -/
 theorem pwB_exact {p : Nat} (hp : p < 251) (o : Buf) : ∀ (w : PW), pwOk 251 w → pwB p.toUInt64 w o = o ++ (pwJ p w).map encG
   | .c v, _ => g23_exact o 5 v
-  | .s k, h => by simp only [pwOk] at h; simp [pwB, pwJ, g24_off p k hp h, encG, bpush]
+  | .s k, h => by simp only [pwOk] at h; simp [pwB, pwJ, g24_off p k hp h, encG, g83, bpush]
 
 theorem grpB_exact {p : Nat} (hp : p < 251) : ∀ (ws : List PW) (o : Buf), (∀ w ∈ ws, pwOk 251 w) → ws.length < 256 →
     grpB p.toUInt64 0 ws o = o ++ (grpJ p ws).map encG
@@ -207,7 +207,7 @@ theorem grpB_exact {p : Nat} (hp : p < 251) : ∀ (ws : List PW) (o : Buf), (∀
       rw [show 8 * (ws.length : Int) = ((8 * ws.length : Nat) : Int) by omega, iu_nat _ (by omega)]
     simp only [grpB, Nat.add_zero]
     rw [grpB_exact hp ws _ (fun x hx => ok x (by simp [hx])) (by omega), pwB_exact hp o w (ok w (by simp)), e]
-    simp [grpJ, encG, bpush]
+    simp [grpJ, encG, g83, bpush]
 
 theorem grpE_exact {p : Nat} (hp : p < 251) (ws : List PW) (o : Buf) (ok : ∀ w ∈ ws, pwOk 251 w) (hl : ws.length < 256)
     (ho : o.length + 6 < 2 ^ 32) : grpE p.toUInt64 ws o = o ++ (grpT p ws o.length).map encG := by
@@ -224,7 +224,7 @@ theorem grpE_exact {p : Nat} (hp : p < 251) (ws : List PW) (o : Buf) (ok : ∀ w
     simp [g_0, Nat.toUInt64, hsz]; omega
   have i8 : iu 8 = 8 := by decide
   rw [en, jw]
-  simp [encG, bpush, i8]
+  simp [encG, g83, bpush, i8]
 
 theorem slotsW_ok {n : Nat} : ∀ (w k : Nat), k + w ≤ n → ∀ x ∈ slotsW k w, pwOk n x
   | 0, _, _, x, hx => by simp [slotsW] at hx

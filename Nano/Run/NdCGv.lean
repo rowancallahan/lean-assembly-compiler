@@ -84,9 +84,9 @@ theorem cgR (hS : SK S K) {b : Nd} (IB : CGV S K b) {d i h z : Nat} {c : List UI
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have i0 : iu 0 = 0 := by decide
   have i8 : iu 8 = 8 := by decide
-  have ez : ∀ o : Buf, (if z.toUInt64 == 16 then bpush (bpush o (g11 5 31 0)) (g10 31 31 8) else bpush o (g11 5 31 0)) =
+  have ez : ∀ o : Buf, (if z.toUInt64 == 16 then g83 (g83 o (g11 5 31 0)) (g10 31 31 8) else g83 o (g11 5 31 0)) =
       o ++ ([J.ld 5 31 0] ++ (if z = 16 then [J.addi 31 31 8] else [])).map encG := by
-    intro o; rcases hz with rfl | rfl <;> simp [bpush, encG, i0, i8]
+    intro o; rcases hz with rfl | rfl <;> simp [g83, bpush, encG, i0, i8]
   cases hc with
   | leaf hl =>
     have ht := ser_hd sa
@@ -114,7 +114,7 @@ theorem cgR (hS : SK S K) {b : Nd} (IB : CGV S K b) {d i h z : Nat} {c : List UI
       have e : em (leafC K i z.toUInt64) h = (rightT S.p (.loc s 1) z (tm S (.loc s 1) h)).map encG := by
         refine em_of (B := h + 1) (t := fun _ => rightT S.p (.loc s 1) z (tm S (.loc s 1) h)) (fun o _ => ?_) (by omega)
         unfold leafC; simp only [t2, ts, show ((2 : UInt64) == 1) = false by decide, Bool.false_eq_true, ite_false]
-        rw [ez, go]; simp [rightT, leafJ, encG, bpush, hS.p]
+        rw [ez, go]; simp [rightT, leafJ, encG, g83, bpush, hS.p]
       rw [e]; exact ⟨by simp [leafLen, t2, Nd.ser], Mt.plain _ _ _, rfl, by simp [OpV]⟩
   | @push _ _ _ _ c0 _ _ hn hB =>
     have hl : leafJ S.p b = none := by
@@ -155,7 +155,7 @@ theorem sB_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.t
   have go := g24_off K.p.toNat sl p251 (u_lt_of sl hsl 251 so.2.1)
   rw [← ep] at go
   refine em_of (B := h + 1) (t := fun _ => rightT S.p (.loc sl 1) 16 l) (fun o _ => ?_) (by omega)
-  unfold sB; rw [go]; simp [rightT, leafJ, encG, bpush, hS.p, i0, i8]
+  unfold sB; rw [go]; simp [rightT, leafJ, encG, g83, bpush, hS.p, i0, i8]
 
 theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     CGV S K (.bin op a b) := by
@@ -317,8 +317,8 @@ theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
-  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64) (h + cv.length) = (popN K.p.toNat s w).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64) (B := h + cv.length + 1)
+  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 0) (h + cv.length) = (popN K.p.toNat s w).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 0) (B := h + cv.length + 1)
       (t := fun _ => popN K.p.toNat s w) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 w s o (by omega) hsw) (by omega)
     rwa [← ep] at q

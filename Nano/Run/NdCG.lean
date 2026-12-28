@@ -145,8 +145,8 @@ theorem invT_site {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 
 
 theorem inv_lett {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 5) :
     ∃ cv cb i1 Ev Eb, SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2)) ∧ CG K (d + 2) (i + 3) h cv i1 Ev ∧
-      CG K d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length)).length) cb i' Eb ∧
-      c = cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length) ++ cb ∧ E = Ev ++ Eb := by
+      CG K d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2)) 0) (h + cv.length)).length) cb i' Eb ∧
+      c = cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2)) 0) (h + cv.length) ++ cb ∧ E = Ev ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
 theorem inv_pair {d i h c i' E} (hc : CG K d i h c i' E) (t : tg K.X i = 6) :
@@ -180,8 +180,8 @@ theorem invT_val {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t4 : tg K.X i �
 
 theorem invT_cont {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 11) :
     ∃ cv, CG K (d + 1) (i + 1) h cv i' [] ∧ E = [] ∧
-      c = cv ++ em (g26 256 K.p 1 (K.p - 1)) (h + cv.length) ++
-        [jw 0 (h + cv.length + (em (g26 256 K.p 1 (K.p - 1)) (h + cv.length)).length) hd] := by
+      c = cv ++ em (g26 256 K.p 1 (K.p - 1) 0) (h + cv.length) ++
+        [jw 0 (h + cv.length + (em (g26 256 K.p 1 (K.p - 1) 0) (h + cv.length)).length) hd] := by
   cases hc <;> first | exact ⟨_, by assumption, rfl, rfl⟩ | simp_all
 
 theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4) (hn : ¬ SPat K.X i) :
@@ -201,8 +201,8 @@ theorem invT_ite {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 4
 
 theorem invT_lett {hd d i h c i' E} (hc : CT K hd d i h c i' E) (t : tg K.X i = 5) :
     ∃ cv cb i1 Ev Eb, SlotOk K (tg K.X (i + 1)) (tg K.X (i + 2)) ∧ CG K (d + 2) (i + 3) h cv i1 Ev ∧
-      CT K hd d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length)).length) cb i' Eb ∧
-      c = cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2))) (h + cv.length) ++ cb ∧ E = Ev ++ Eb := by
+      CT K hd d i1 (h + cv.length + (em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2)) 0) (h + cv.length)).length) cb i' Eb ∧
+      c = cv ++ em (g26 256 K.p (tg K.X (i + 1)) (tg K.X (i + 2)) 0) (h + cv.length) ++ cb ∧ E = Ev ++ Eb := by
   cases hc <;> first | exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, rfl, rfl⟩ | simp_all
 
 theorem inv_o {d i h n c i' E} (hc : CGo K d i h n c i' E) : ∃ c2,
@@ -420,7 +420,7 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
 /-- SCALAR_FREE: the restore `g60 o 1` is `restT` -/
 theorem g60_rest (o : Buf) : g60 o 1 = o ++ restT.map encG := by
   unfold g60; simp [restT]
-  simp [encG, bpush, iu, g10, g11, g12, g2, g3, g_3, g_19, g_31, g_35, g_127, g_4095]
+  simp [encG, g83, bpush, iu, g10, g11, g12, g2, g3, g_3, g_19, g_31, g_35, g_127, g_4095]
 
 /-- a releasing PRIM's code: `g32`, then `restT` when it releases -/
 theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :

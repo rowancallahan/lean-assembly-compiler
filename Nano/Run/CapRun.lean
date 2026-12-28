@@ -269,7 +269,7 @@ theorem letMid {KL : LayW} {C : List J} {q p nl hb E0 k0 w : Nat} {Inv : St → 
     (I1 : Inv s1) (z1 : s1.x 0 = 0) (p1 : (s1.x 31).toNat = (s.x 31).toNat - 8 * w) (lu : u.length = w)
     (v1 : ∀ i, i < w → s1.m ((s.x 31).toNat - 8 * (i + 1)) = u.getD i 0) (e81 : s1.x 8 = s.x 8)
     (F1 : Frame p nl s1 env1) (R1 : HRel hb s1 H1) (eb : s1.b = s.b) :
-    ∃ s2, SStarX KL C (q, s1) (q + 3 * w, s2) ∧ Inv s2 ∧ s2.x 0 = 0 ∧
+    ∃ s2, SStarX KL C (q, s1) (q + popL w, s2) ∧ Inv s2 ∧ s2.x 0 = 0 ∧
       (s2.x 31).toNat = (s.x 31).toNat ∧ s2.x 8 = s.x 8 ∧ s2.b = s.b ∧ Frame p nl s2 (setW env1 k0 w u) ∧
       FrameOK p nl s2 ∧ HRel hb s2 H1 ∧ Lay KL hb E0 p s2 ∧
       (∀ a, (∀ j, j < w → a ≠ slotAddr p (s.x 8).toNat (k0 + j)) → s2.m a = s1.m a) := by
@@ -282,7 +282,7 @@ theorem letMid {KL : LayW} {C : List J} {q p nl hb E0 k0 w : Nat} {Inv : St → 
     (fun j i hj hi => by
       rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
   have L1 : Lay KL hb E0 p s1 := L0.post e81 eb p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-  have ss2 : SStarX KL C (q, s1) (q + 3 * w, s2) := (popN_srun w q s1 hS (by omega)
+  have ss2 : SStarX KL C (q, s1) (q + popL w, s2) := (popN_srun w q s1 hS (by omega) (by omega)
     (fun j hj => by
       have hk : k0 + j < nl := by omega
       obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := k0 + j) L1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩
@@ -325,7 +325,7 @@ theorem letMid {KL : LayW} {C : List J} {q p nl hb E0 k0 w : Nat} {Inv : St → 
 theorem letCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St → Prop} {G : St → Prop} {Rv Wv Rb : Nat → Prop}
     {SV SB : SemWX} (hI : InvOKH hb p Inv)
     (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w (oW SV)) (cv : CapW fk tg KL C pc p nl Inv G hb E0 Rv SV)
-    (hS : At C (pc + lv) (popN p k0 w)) (cb : CapW fk tg KL C (pc + lv + 3 * w) p nl Inv G hb E0 Rb SB)
+    (hS : At C (pc + lv) (popN p k0 w)) (cb : CapW fk tg KL C (pc + lv + popL w) p nl Inv G hb E0 Rb SB)
     (hk0 : k0 + w ≤ nl) (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) (hnl : nl < 251) :
     CapW fk tg KL C pc p nl Inv G hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w))) (letF k0 w SV SB) where
   stable := fun env env' sp H h => by
@@ -416,7 +416,7 @@ theorem ifTCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lp lt p nl hb
 theorem letTCap {KL : LayW} {fk : Fail} {tg : Nat} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St → Prop} {G : St → Prop} {Rv Wv Rb : Nat → Prop}
     {SV : SemWX} {SB : SemTX} (hI : InvOKH hb p Inv)
     (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w (oW SV)) (cv : CapW fk tg KL C pc p nl Inv G hb E0 Rv SV)
-    (hS : At C (pc + lv) (popN p k0 w)) (cb : CapT fk tg KL C (pc + lv + 3 * w) p nl Inv G hb E0 Rb SB)
+    (hS : At C (pc + lv) (popN p k0 w)) (cb : CapT fk tg KL C (pc + lv + popL w) p nl Inv G hb E0 Rb SB)
     (hk0 : k0 + w ≤ nl) (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) (hnl : nl < 251) :
     CapT fk tg KL C pc p nl Inv G hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w))) (letTF k0 w SV SB) where
   stable := fun env env' sp H h => by

@@ -75,7 +75,7 @@ theorem stH_exact (o : Buf) : stH o = o ++ ((startJ o.length 0).take 11).map enc
   have im : iu (-1) = g_901 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  simp [stH, startJ, encG, bpush, i0, i16, im, i8]
+  simp [stH, startJ, encG, g83, bpush, i0, i16, im, i8]
 
 /-- every Gen jump word is a J jal (no range condition at the word level) -/
 theorem g13_any (rd a b : UInt64) : g13 rd a b = encG (.jal rd.toNat ((b.toNat : Int) - (a.toNat : Int))) := by
@@ -93,7 +93,7 @@ theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 32 < 2 ^ 32) :
   have i1 : iu 1 = 1 := by decide
   unfold startW stT
   rw [stH_exact]
-  simp only [bpush, bsize, g13_any]
+  simp only [g83, bpush, bsize, g13_any]
   have i28 : iu 28 = 28 := by decide
   have e27 : (UInt64.ofNat o.length + 27).toNat = o.length + 27 := by
     rw [UInt64.toNat_add]; simp; omega
@@ -102,7 +102,7 @@ theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 32 < 2 ^ 32) :
   simp [startJ, encG, i0, i16, im, i8, i1, i28, Nat.toUInt64, e21]
   refine ⟨?_, ?_, ?_⟩ <;> congr 2 <;> omega
 
-theorem g34_len : (g34 bnew).length = 11 := by simp [g34, bpush, bnew]
+theorem g34_len : (g34 bnew).length = 11 := by simp [g34, g83, bpush, bnew]
 
 theorem stubs_exact (r : Buf) (hr : r.length + 11 < 2 ^ 32) :
     bset (g34 bnew ++ r) 0 (g13 0 0 (bsize (g34 bnew ++ r))) = (stubJ (11 + r.length)).map encG ++ r := by
@@ -111,7 +111,7 @@ theorem stubs_exact (r : Buf) (hr : r.length + 11 < 2 ^ 32) :
   have i0 : iu 0 = 0 := by decide
   have i8 : iu 8 = 8 := by decide
   rw [g13_any]
-  simp [g34, bpush, bnew, bset, bsize, stubJ, encG, im, im2, i0, i8, Nat.toUInt64]
+  simp [g34, g83, bpush, bnew, bset, bsize, stubJ, encG, im, im2, i0, i8, Nat.toUInt64]
   congr 2; omega
 
 end Templates
