@@ -22,4 +22,5 @@ part of the trusted base.
 
 Library and book code compiled verbatim carries its provenance (file:line@rev) in the file it is copied into;
 see each source's own licence: fp-lean (Functional Programming in Lean), lean-zip, lean-svg, con-leche, Lean core,
-the Sail-generated RISC-V and ARM models, DeepMind's AArch64 model (Apache-2.0).
+the Sail-generated RISC-V and ARM models, DeepMind's AArch64 model (Apache-2.0);
+the font Spleen 8x16 (BSD 2-Clause, `Testing/programs/drivers/font.txt`).
