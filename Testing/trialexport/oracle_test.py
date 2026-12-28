@@ -24,6 +24,10 @@ L = [x for x in L if x[0] not in REFUSED]; ns -= len(REFUSED)
 for x in bad: print('NOT PROVED', x)
 if bad: sys.exit(1)
 L = L[:ns] * 2 + L[ns:]
+# a loop whose counter is not first, with two arguments of the self-call exchanged on the Lean side: must be found out
+for n, a, b in [('counter_middle', 'f (a + s) k (a * 3)', 'f (a * 3) k (a + s)'), ('counter_last', '(v, a) n', '(a, v) n')]:
+    u, t = open(f'{W}/{n}.lean').read(), f'{W}/{n}.nano'; assert u.count(a) == 1, n; open(f'{W}/{n}_x.lean', 'w').write(u.replace(a, b))
+    x = check([(n, f'{W}/{n}_x.lean', t)])[0]; assert x['verdict'] == 'different', ('EXCHANGED ARGUMENTS NOT NOTICED', x)
 def other(x):       # another field name of the same length of path: p.x <-> p.y
     a, _, f = x.rpartition('.'); return a + '.' + {'x': 'y', 'y': 'x', 'a': 'b', 'b': 'a', '1': '2', '2': '1'}[f]
 for n in range(100 * N):
