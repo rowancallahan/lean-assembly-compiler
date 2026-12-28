@@ -168,6 +168,7 @@ def findB (q : Nat × Ps → Bool) : Bs → Option Nat
 def findSlot (s : Nat) : Bs → Option (Nat × Sh)
   | [] => none
   | (s', .sh sh) :: bs => if s' = s then some (0, sh) else (findSlot s bs).map fun (i, sh) => (i + 1, sh)
+  | (s', .fuel) :: bs => if s' = s then some (0, .nt) else (findSlot s bs).map fun (i, sh) => (i + 1, sh)
   | _ :: bs => (findSlot s bs).map fun (i, sh) => (i + 1, sh)
 
 def inpX (bs : Bs) : Option X := (findB (fun b => b.2 == .inp) bs).map .bv

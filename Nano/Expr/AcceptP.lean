@@ -108,6 +108,7 @@ theorem suf (f : Nat) :
   case T.bnew => intros; exact c1 (List.suffix_refl _)
   case T.var => intros; exact c1 (List.suffix_refl _)
   case T.inp => intros; exact c1 (List.suffix_refl _)
+  case T.ctr => intros; exact c1 (List.suffix_refl _)
   case T.const => intros; exact c1 (List.suffix_refl _)
   case T.paren => intros; rename_i h1; exact c1 (c2 h1)
   case T.tup => intros; rename_i h1 h2 h3; exact c1 (h3.trans h2)

@@ -113,15 +113,11 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       obtain ⟨_, a1, a2, a3⟩ := rB.2.2 i hilt
       simp only [c2g 21 (by decide), hi1, hj1, rc 1 (by decide), rc 2 (by decide)] at hs ⊢
       generalize hwv : bget g (d9 + 4 * i.toUInt64 + 2) = wv at hs a2 ⊢
-      by_cases cw4 : wv = 0
-      · rw [ite_eq_left cw4] at hs
-        exact absurd (stat0 _ (by simp only [length_bset]; rw [s21.1]; omega)) hs
-      rw [ite_eq_right cw4] at hs ⊢
-      have hnt : (st.binds[i]'hilt).sh ≠ none := by
-        intro e; rw [e] at a2; exact cw4 a2
+      replace a2 : ShOpt g (if wv = 0 then 4 else wv) (some ((st.binds[i]'hilt).sh.getD .nt)) := a2.toNt
+      generalize (if wv = 0 then (4 : UInt64) else wv) = wv at hs a2 ⊢
       have es2 : ShTabAgree g (bset g1 3 P) := fun j a _ => by rw [c2g j (by omega), s21.2 j (by omega) (by omega)]
       have ev9 : v9 (bset g1 3 P) wv = bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64 := by
-        unfold v9; rw [v9_cw (a2.frame es2)]
+        unfold v9; rw [v9_cw (a2.frame es2), cw_nt]
       rw [ev9] at hs ⊢
       have l2 : (bset g1 3 P).length = g.length := by rw [length_bset, s21.1]
       have c3g : ∀ j : UInt64, j.toNat ≠ 31 → bget (bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64) j = bget (bset g1 3 P) j :=
@@ -143,10 +139,10 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       have es3 : ShTabAgree g (bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64) :=
         fun j a b => by rw [c3g j (by omega)]; exact es2 j a b
       obtain ⟨st', hm, R4⟩ := rep_v5g R3 hnf 0 2 (st.binds[i]'hilt).slot (if (st.binds[i]'hilt).inp then 0 else cw (st.binds[i]'hilt).sh)
-        (st.binds[i]'hilt).sh false wv (a2.frame es3) (by decide) (fun h2 => absurd rfl h2) (by decide) hs
+        (some ((st.binds[i]'hilt).sh.getD .nt)) false wv (a2.frame es3) (by decide) (fun h2 => absurd rfl h2) (by decide) hs
       refine ⟨[], st', ?_, R4⟩
       obtain ⟨_, rfl⟩ := mkNode_inv hm
-      simp only [stepF, et, hsome, locOf, ite_eq_right hnt]
+      simp only [stepF, et, hsome, locOf]
       simp
   · have ev : step h = v1 g 55 0 0 := by rw [E]; simp [v96, v120, c6, c5, c14]
     rw [ev] at hs ⊢

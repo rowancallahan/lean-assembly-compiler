@@ -10,7 +10,7 @@ theorem mkNode_eqO {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
   unfold mkNode at h; split at h <;> cases h; exact ⟨_, _, rfl⟩
 
 theorem locOf_eqO {st st' : St} {bd : Bd} (h : locOf st bd = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } := by
-  unfold locOf at h; split at h <;> cases h; exact ⟨_, _, rfl⟩
+  unfold locOf at h; cases h; exact ⟨_, _, rfl⟩
 
 /-- per-handler facts behind the obligations -/
 theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :

@@ -19,9 +19,9 @@ theorem mkNode_eqS {st st' : St} {t a b : Nat} {sh : Option Sh} {p : Bool} {n : 
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_eqS {st st' : St} {bd : Bd} (h : locOf st bd = some st') :
-    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false [] :: st.vals,
-                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []] } := by
-  unfold locOf at h; split at h <;> cases h; rfl
+    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false [] :: st.vals,
+                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false []] } := by
+  unfold locOf at h; cases h; rfl
 
 theorem small_init (toks : List Tok) : Small ([.defs], init toks) := by
   simp [Small, init, DefR.fresh, cw]
@@ -214,6 +214,7 @@ macro "small_frame" : tactic => `(tactic| (
           | exact ⟨by decide, h6' _⟩
           | exact ⟨by decide, h6⟩
           | exact ⟨by omega, h6' _⟩
+          | exact ⟨Nat.lt_of_le_of_lt (Nat.le_of_eq (cw_nt _)) (h7 _ (findB_mem ‹_›)), h6⟩
           | exact ⟨h7 _ (findB_mem ‹_›), h6⟩
           | exact ⟨rows_small h8 h4 ‹_›, h6' _⟩
           | exact ⟨rows_small h8 h4 ‹_›, h6⟩

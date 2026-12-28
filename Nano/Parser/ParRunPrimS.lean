@@ -54,10 +54,8 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
     | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | loc ht hbd hlo =>
-      unfold locOf at hlo; split at hlo
-      · cases hlo
-      · simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst
-        exact hnn.1 _ (findB_mem hbd)
+      unfold locOf at hlo; simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst
+      exact getD_nnt (hnn.1 _ (findB_mem hbd))
     | cst ht hbd hd hj hpar hm =>
       obtain ⟨_, rfl⟩ := mkNode_inv hm; simp at hst; obtain ⟨_, rfl, _⟩ := hst
       exact (hnn.2 _ (defs_sub_rows (List.mem_of_getElem? hj))).1
@@ -74,8 +72,7 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
       | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, RN.toNdL, Nd.SP]
       | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, RN.toNdL, Nd.SP]
       | loc ht hbd hlo =>
-        unfold locOf at hlo; split at hlo
-        · cases hlo
+        unfold locOf at hlo
         · simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, Nd.SP]
       | @cst x r0 j d _ ht hb hd hj hp hm =>
         obtain ⟨_, rfl⟩ := mkNode_inv hm; simp at hst; obtain ⟨_, rfl, _⟩ := hst

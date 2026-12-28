@@ -30,7 +30,7 @@ end RN
 
 @[simp] theorem RN.sh_mk (t a b : Nat) (s : Option Sh) (p : Bool) (k : List RN) : (RN.mk t a b s p k).sh = s := rfl
 
-/-- binding row (d9 + 4 i): name, slot, shape code (`none` = 0: a loop's counter in the step clause, which is no value; also a binder whose type is not parsed yet), input flag -/
+/-- binding row (d9 + 4 i): name, slot, shape code (`none` = 0: a loop's counter in the step clause, a Nat; also a binder whose type is not parsed yet), input flag -/
 structure Bd where
   name : List Nat
   slot : Nat
@@ -219,10 +219,12 @@ def leaf (st : St) (tag a b : Nat) (sh : Option Sh) : St :=
   let nd := RN.mk tag a b sh false []
   { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
 
-/-- the LOC node of a binding (`v104`/`v120`): a loop's counter (code 0) is not a value -/
+/-- a loop's counter (no code) is read as a Nat: the same width -/
+theorem cw_nt (o : Option Sh) : cw (some (o.getD .nt)) = cw o := by cases o <;> rfl
+
+/-- the LOC node of a binding (`v104`/`v120`): a loop's counter (code 0) is a Nat -/
 def locOf (st : St) (bd : Bd) : Option St :=
-  if bd.sh = none then none else
-  let nd := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []
+  let nd := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false []
   some { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
 
 /-- the mode cell of a non-operand expression task -/

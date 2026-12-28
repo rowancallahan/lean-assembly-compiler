@@ -114,6 +114,12 @@ theorem pLoop_stop {f cx m a ta ts nx} (hf : 1 ≤ f) (hs : ∀ t r op p, ts = .
 
 
 def ShNN (o : Option Sh) : Prop := ∀ s, o = some s → s.nnt = true
+/-- a name's shape; a loop's counter (no code) is a Nat -/
+theorem getD_nnt {o : Option Sh} (h : ShNN o) : ShNN (some (o.getD .nt)) := by
+  intro s e; cases e
+  cases o with
+  | none => rfl
+  | some t => exact h t rfl
 
 /-- the tables hold no nested Nat -/
 def CxNN (st : St) : Prop := (∀ bd ∈ st.binds, ShNN bd.sh) ∧ (∀ d ∈ rows st, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)

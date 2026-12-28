@@ -25,7 +25,7 @@ theorem mkNode_acc {st st' : St} {t a b : Nat} {s : Option ParSpec.Sh} {p : Bool
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_acc {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.acc = st.acc := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 /-- every handler pushes a well-shaped list, and only `.defs` on the empty token list sets `acc` (pushing nothing) -/
 theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :

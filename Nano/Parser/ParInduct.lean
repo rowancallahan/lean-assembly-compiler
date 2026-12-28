@@ -178,6 +178,8 @@ structure AtomCl (MT : Nat → MotE) (ME : Nat → MotE) (MU : Nat → MotU) (f 
     MT (f + 1) cx tl (.id n :: r) nx (.loc slot s.width) (.s s) r nx
   inp : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (hn : findEnv cx.env n = some (slot, .inp)),
     MT (f + 1) cx tl (.id n :: r) nx (.loc slot 0) .inp r nx
+  ctr : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (hn : findEnv cx.env n = some (slot, .fuel)),
+    MT (f + 1) cx tl (.id n :: r) nx (.loc slot 1) (.s .nt) r nx
   const : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI)
       (hn : findEnv cx.env n = none) (hd : findDef cx.defs n = some (id, d)) (hp : d.params.isEmpty = true),
     MT (f + 1) cx tl (.id n :: r) nx (.call id []) (.s d.res) r nx
@@ -410,7 +412,8 @@ theorem pAtom_step {MT : Nat → MotE} {ME : Nat → MotE} {MU : Nat → MotU} {
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.var _ _ _ _ _ _ _ hn
     · rename_i hn
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.inp _ _ _ _ _ _ hn
-    · cases h
+    · rename_i hn
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ctr _ _ _ _ _ _ hn
     · rename_i hn
       split at h
       · rename_i hd
@@ -690,6 +693,8 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   case T.var =>
     intros; exact c.loc _ _
   case T.inp =>
+    intros; exact c.loc _ _
+  case T.ctr =>
     intros; exact c.loc _ _
   case T.const =>
     intros; exact c.call _ _ (fun _ h => by simp at h)

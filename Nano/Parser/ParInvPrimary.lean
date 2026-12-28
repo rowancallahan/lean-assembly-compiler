@@ -322,12 +322,10 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     obtain ⟨_, a1, a2, a3⟩ := rB.2.2 i hi
     simp only at a1 a2 a3
     generalize hw : bget G (d9 + 4 * i.toUInt64 + 2) = w at hs a2 ⊢
-    by_cases w4 : w = 0
-    · simp only [w4, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
-    have nw : (w == 0) = false := by simpa using w4
-    simp only [nw, Bool.false_eq_true, ite_false] at hs ⊢
-    have hnt : (st.binds[i]'hi).sh ≠ none := by intro e; rw [e] at a2; exact w4 a2
-    have ev9 : v9 G w = bset G 31 (cw (st.binds[i]'hi).sh).toUInt64 := by unfold v9; rw [v9_cw a2]
+    replace a2 : ShOpt G (if w = 0 then 4 else w) (some ((st.binds[i]'hi).sh.getD .nt)) := a2.toNt
+    simp only [beq_iff_eq] at hs ⊢
+    generalize (if w = 0 then (4 : UInt64) else w) = w at hs a2 ⊢
+    have ev9 : v9 G w = bset G 31 (cw (st.binds[i]'hi).sh).toUInt64 := by unfold v9; rw [v9_cw a2, cw_nt]
     rw [ev9] at hs ⊢
     have c31 : ∀ k : UInt64, k.toNat ≠ 31 → bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) k = bget G k :=
       fun k hk => bget_bset_other _ _ _ _ (by simp; omega)
@@ -338,20 +336,20 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     have e31 : bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) 31 = (cw (st.binds[i]'hi).sh).toUInt64 :=
       bget_bset_eq _ _ _ _ rfl (by simp; omega)
     rw [e3, e31, a3, a1] at hs ⊢
-    have eB : (if b01 (st.binds[i]'hi).inp == 1 then (0 : UInt64) else (cw (st.binds[i]'hi).sh).toUInt64) =
+    have eB : (if b01 (st.binds[i]'hi).inp = 1 then (0 : UInt64) else (cw (st.binds[i]'hi).sh).toUInt64) =
         (if (st.binds[i]'hi).inp then 0 else cw (st.binds[i]'hi).sh).toUInt64 := by
       cases (st.binds[i]'hi).inp <;> simp [b01]
     rw [eB] at hs ⊢
     have R5 := rep_31 R4 (cw (st.binds[i]'hi).sh).toUInt64
     have es : ShTabAgree G (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) := fun k x y => c31 k (by omega)
     obtain ⟨st', hm, R6⟩ := rep_v5g R5 hnf 0 2 (st.binds[i]'hi).slot (if (st.binds[i]'hi).inp then 0 else cw (st.binds[i]'hi).sh)
-      (st.binds[i]'hi).sh false w (a2.frame es) (by decide) (fun h2 => absurd rfl h2) (by decide) (by simpa [b01] using hs)
+      (some ((st.binds[i]'hi).sh.getD .nt)) false w (a2.frame es) (by decide) (fun h2 => absurd rfl h2) (by decide) (by simpa [b01] using hs)
     refine ⟨[], st', ?_, by simpa [b01] using R6⟩
     have nm2 : ¬ (md = 2 ∧ (some (Tok.id (nm.map UInt64.toNat)) = some (.k 32) ∨ some (Tok.id (nm.map UInt64.toNat)) = some (.k 2))) := by
       simp
     simp only [mkNode, Nat.zero_le, ite_true, List.take_zero, List.reverse_nil, List.drop_zero] at hm
     cases hm
-    simp [stepF, et, hsome, locOf, hnt]
+    simp [stepF, et, hsome, locOf]
 
 
 /-! ## task 3: `prim md` (v104: operand mode 2 rejects `if` / `let`, then v104b) -/

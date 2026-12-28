@@ -14,12 +14,10 @@ theorem mkNode_eq {st tag a b sh p n st'} : mkNode st tag a b sh p n = some st' 
   · simp_all [eq_comm]
   · simp only [reduceCtorEq, false_iff, not_and]; intro; omega
 
-theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔ bd.sh ≠ none ∧
-    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false [] :: st.vals,
-                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []] } := by
-  unfold locOf; by_cases hn : bd.sh = none
-  · simp [hn]
-  · simp only [hn, ite_false, Option.some.injEq, ne_eq, not_false_eq_true, true_and]; exact eq_comm
+theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔
+    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false [] :: st.vals,
+                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false []] } := by
+  simp only [locOf, Option.some.injEq]; exact eq_comm
 
 theorem rows_len (st : St) : (rows st).length = st.defs.length + 1 := by simp [rows]
 

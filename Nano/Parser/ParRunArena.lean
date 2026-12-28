@@ -137,7 +137,7 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
     | (cases h; exact callInv_leaf (by decide) hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
-       | (unfold locOf at h2; split at h2 <;> cases h2
+       | (unfold locOf at h2; cases h2
           intro m hm h8
           rcases List.mem_append.mp hm with hm | hm
           · exact hi m hm h8

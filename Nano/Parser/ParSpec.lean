@@ -297,7 +297,7 @@ def pAtom : Nat → Cx → Bool → List Tok → Nat → Res
     match findEnv cx.env n with
     | some (slot, .sh s) => some (.loc slot s.width, .s s, r, nx)
     | some (slot, .inp) => some (.loc slot 0, .inp, r, nx)
-    | some (_, .fuel) => none
+    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)
     | none =>
       match findDef cx.defs n with
       | some (id, d) => if d.params.isEmpty then some (.call id [], .s d.res, r, nx) else none

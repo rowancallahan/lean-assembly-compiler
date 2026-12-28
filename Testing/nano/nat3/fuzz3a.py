@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, part 3a; no arithmetic on Nats);
+"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, parts 3a and 3b; no arithmetic on Nats);
 nano's rules (CHECK: numrule/check.lean) against Lean.  UNPROVEN test glue.
 A program the rules accept => Lean accepts it, and `Sem` gives Lean's output.  Exit 1 otherwise.
 About one def in four has a mistake on purpose (class Bad): a Nat for a UInt64, two counters' patterns, a wrong argument at the counter's place, a shadowed predecessor."""
@@ -72,7 +72,7 @@ class G:
         if bad and ("N" in ts[:c] + ts[c + 1:] or bad in ("shadow", "succ", "lit")): s.kind = bad
         else: bad = ""
         o = [i for i in range(k) if i != c and ts[i] == "N"]; oc = r.choice(o) if o else None
-        envz = [(Z[i], ts[i]) for i in range(k) if i != c]; envs = [(S[i], ts[i]) for i in range(k) if i != c]
+        envz = [(Z[i], ts[i]) for i in range(k) if i != c]; envs = [(S[i], ts[i]) for i in range(k) if i != c] + [] if bad == "shadow" or s.p(.3) else [(S[i], ts[i]) for i in range(k) if i != c] + [(P, "N")] * 2   # j as a value (3b)
         a = [P if i == c else s.at(ts[i], envs, 1) for i in range(k)]
         if bad == "swap": a[c], a[oc] = S[oc], P
         if bad == "other": a[c] = S[oc]
@@ -84,7 +84,7 @@ class G:
         z = s.blk(res, envz, 1); z = f"({z})" if "match" in z else z; rec = f"({rec})" if rec.startswith("match") else rec; pz = [("0" if i == c else Z[i]) for i in range(k)]; ps = [(f"{P} + 1" if i == c else S[i]) for i in range(k)]
         if bad == "two": pz[oc], ps[oc] = "0", "i + 1"; z = s.lit(res)
         if bad == "place": ps[c], ps[oc] = S[oc], f"{P} + 1"; ps = [S[c] if i == c else p for i, p in enumerate(ps)]
-        if bad == "succ": rec = s.r.choice([f"if j < 3 then {s.lit(res)} else {rec}", rec])   # j as a value: refused until part 3b
+        if bad == "succ": rec = re.sub(r"\bj\b", "(j)", rec, count=1) if rec.startswith(n) and c == 0 else rec.replace(f" {P} ", " (j + 1) ", 1)   # not the bare predecessor
         if bad == "litpat": pz[oc] = "3"
         cl = [f"  | {', '.join(pz)} => {z}\n", f"  | {', '.join(ps)} => {rec}\n"]
         if s.p(.2): cl.reverse()

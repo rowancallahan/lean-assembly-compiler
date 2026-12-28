@@ -66,7 +66,7 @@ theorem mkNode_stash {st st' : St} {t a b : Nat} {s : Option ParSpec.Sh} {p : Bo
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_stash {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.stash = st.stash := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 theorem stepF_stash {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.stash.isSome = true → st'.stash.isSome = true) ∧ (f.isLPS = false → (∃ x, f = .stash x) ∨

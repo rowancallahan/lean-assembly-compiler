@@ -108,7 +108,7 @@ theorem mkNode_toks {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : 
   unfold mkNode at h; split at h <;> cases h; exact ⟨rfl, rfl⟩
 
 theorem locOf_toks {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.toks = st.toks ∧ st'.all = st.all := by
-  unfold locOf at h; split at h <;> cases h; exact ⟨rfl, rfl⟩
+  unfold locOf at h; cases h; exact ⟨rfl, rfl⟩
 
 /-- every handler keeps `all` and leaves a suffix of the tokens -/
 theorem stepF_toks {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :

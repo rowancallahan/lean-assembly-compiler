@@ -383,6 +383,12 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     cases hk
     have := (hΓ.1 _ (findEnv_mem hf)).2.1
     exact .loc ⟨by simpa [Ps.width] using this, by simp⟩
+  case T.ctr =>
+    intro cx tl n r nx slot hf
+    refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    obtain ⟨rfl, h⟩ := hΓ.2.2 _ (findEnv_mem hf) rfl
+    exact .loc h
   case T.const =>
     intro cx tl n r nx id d _ hd hp
     refine ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => ?_⟩

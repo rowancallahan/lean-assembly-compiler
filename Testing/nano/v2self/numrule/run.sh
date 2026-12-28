@@ -8,6 +8,7 @@
 #    `open` (`openP` off) in grid.py,
 #    `occ` (the counter's name may stand in an arm, Nano/Lexer/CtrSpec.lean) in ctr_fuzz.py,
 #    `mix` (a Nat where a UInt64 parameter is) and `late` (`let k := 3` is a UInt64), both in ParSpec, in rows3a.py and fuzz3a.py,
+#    `pred` (the `j` of `| j + 1` is a UInt64) and `cnt` (any Nat may stand at the counter's place of a recursive call), both in ParSpec, in the same two,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -86,6 +87,9 @@ natplant() { # natplant NAME OLD NEW : a mistake in the parser's types; the rows
 }
 natplant mix '  | .sh s, .s t => s == t' '  | .sh s, .s t => s == t || (s == .uw && t == .nt)'
 natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit => some .uw | .s .nt => some .nt | t => tyShape t'
+natplant pred '    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)' '    | some (slot, .fuel) => some (.loc slot 1, .s .uw, r, nx)'
+T=$'              match findEnv cx.env fn with\n              | some (_, .fuel) =>\n                (pArgs f cx (sps.drop cx.sj) r1 nx0).'
+natplant cnt "${T}bind" "${T/(_, .fuel)/(_, .fuel) | some (_, .sh .nt)}bind"
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'

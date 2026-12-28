@@ -66,7 +66,7 @@ theorem width_pos (s : Sh) : 0 < s.width := by
 def BindOk (bs : Bs) (s : Nat) : Ps → Prop
   | .sh sh => ∃ i, findSlot s bs = some (i, sh)
   | .inp => hasInp bs
-  | .fuel => hasFuel bs
+  | .fuel => s = 0 ∧ hasFuel bs ∧ ∃ i, findSlot 0 bs = some (i, .nt)
 
 /-- what a name stands for is in the binder stack, and all binders lie below `nx` -/
 def EB (cx : ParSpec.Cx) (bs : Bs) (nx : Nat) : Prop :=
@@ -74,34 +74,54 @@ def EB (cx : ParSpec.Cx) (bs : Bs) (nx : Nat) : Prop :=
 
 theorem EB.mono {cx bs nx nx'} (h : EB cx bs nx) (hle : nx ≤ nx') : EB cx bs nx' := ⟨h.1, fun b hb => Nat.le_trans (h.2 b hb) hle⟩
 
-theorem findSlot_mem : ∀ {bs : Bs} {s i sh}, findSlot s bs = some (i, sh) → (s, .sh sh) ∈ bs
+theorem findSlot_mem : ∀ {bs : Bs} {s i sh}, findSlot s bs = some (i, sh) → ∃ p, (s, p) ∈ bs ∧ p ≠ .inp ∧ psSh p = sh
   | (s', p) :: bs, s, i, sh, h => by
+    have tl : ∀ {j sh}, findSlot s bs = some (j, sh) → ∃ q, (s, q) ∈ (s', p) :: bs ∧ q ≠ .inp ∧ psSh q = sh := fun h1 => by
+      obtain ⟨q, h2, h3⟩ := findSlot_mem h1; exact ⟨q, List.mem_cons_of_mem _ h2, h3⟩
     cases p with
     | sh sh' =>
       simp only [findSlot] at h
       split at h
-      · rename_i e; cases h; subst e; simp
-      · obtain ⟨⟨j, s1⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact List.mem_cons_of_mem _ (findSlot_mem h1)
-    | _ => simp only [findSlot] at h; obtain ⟨⟨j, s1⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact List.mem_cons_of_mem _ (findSlot_mem h1)
+      · rename_i e; cases h; subst e; exact ⟨.sh sh, by simp, by simp, rfl⟩
+      · obtain ⟨⟨j, s1⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact tl h1
+    | fuel =>
+      simp only [findSlot] at h
+      split at h
+      · rename_i e; cases h; subst e; exact ⟨.fuel, by simp, by simp, rfl⟩
+      · obtain ⟨⟨j, s1⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact tl h1
+    | inp => simp only [findSlot] at h; obtain ⟨⟨j, s1⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact tl h1
+
+theorem findSlot_push {bs : Bs} {s s1 p1 i sh} (h : findSlot s bs = some (i, sh)) (hs : s1 ≠ s) : findSlot s ((s1, p1) :: bs) = some (i + 1, sh) := by
+  cases p1 <;> simp [findSlot, hs, h]
+
+theorem ps_pos {p : Ps} (h : p ≠ .inp) : 0 < p.width := by
+  cases p with
+  | inp => exact absurd rfl h
+  | fuel => exact Nat.one_pos
+  | sh s => exact width_pos s
 
 /-- a new binder hides none of the old ones (`s1 ≠ s`: slots are never used twice; one loop counter only) -/
-theorem BindOk.push {bs : Bs} {s p s1 p1} (h : BindOk bs s p) (hs : ∀ sh, p = .sh sh → s1 ≠ s) (hf : p1 ≠ .fuel) : BindOk ((s1, p1) :: bs) s p := by
+theorem BindOk.push {bs : Bs} {s p s1 p1} (h : BindOk bs s p) (hs : p ≠ .inp → s1 ≠ s) (hf : p1 ≠ .fuel) : BindOk ((s1, p1) :: bs) s p := by
   cases p with
-  | sh sh =>
-    obtain ⟨i, hi⟩ := h
-    refine ⟨i + 1, ?_⟩
-    cases p1 <;> simp [findSlot, hs sh rfl, hi]
+  | sh sh => obtain ⟨i, hi⟩ := h; exact ⟨i + 1, findSlot_push hi (hs (by simp))⟩
   | inp =>
     obtain ⟨i, hi⟩ := h
     show ∃ _, _
     by_cases h1 : p1 = .inp
     · subst h1; exact ⟨0, by simp [findB]⟩
     · exact ⟨i + 1, by simp [findB, hi, h1]⟩
-  | fuel => obtain ⟨i, b, hi, hb, h0⟩ := h; exact ⟨i + 1, b, by simp [findB, hi, hf], by simpa using hb, h0⟩
+  | fuel =>
+    obtain ⟨rfl, ⟨i, b, hi, hb, h0⟩, k, hk⟩ := h
+    exact ⟨rfl, ⟨i + 1, b, by simp [findB, hi, hf], by simpa using hb, h0⟩, k + 1, findSlot_push hk (hs (by simp))⟩
 
-theorem BindOk.below {bs : Bs} {s sh nx} (h : BindOk bs s (.sh sh)) (hb : ∀ b ∈ bs, b.1 + b.2.width ≤ nx) : s < nx := by
-  obtain ⟨i, hi⟩ := h
-  have h1 := hb _ (findSlot_mem hi); have := width_pos sh; simp only [Ps.width] at h1; omega
+theorem BindOk.below {bs : Bs} {s p nx} (h : BindOk bs s p) (hp : p ≠ .inp) (hb : ∀ b ∈ bs, b.1 + b.2.width ≤ nx) : s < nx := by
+  obtain ⟨i, sh, hi⟩ : ∃ i sh, findSlot s bs = some (i, sh) := by
+    cases p with
+    | inp => exact absurd rfl hp
+    | sh sh => obtain ⟨i, hi⟩ := h; exact ⟨i, sh, hi⟩
+    | fuel => obtain ⟨rfl, -, i, hi⟩ := h; exact ⟨i, .nt, hi⟩
+  obtain ⟨q, h1, h2, -⟩ := findSlot_mem hi
+  have h3 := hb _ h1; have := ps_pos h2; simp only at h3; omega
 
 theorem findEnv_cons {x : List Nat} {s p env n} : findEnv ((x, s, p) :: env) n = if x == n then some (s, p) else findEnv env n := by
   unfold findEnv; rw [List.find?_cons]; cases (x == n) <;> simp
@@ -112,7 +132,7 @@ theorem EB.push {cx : ParSpec.Cx} {bs nx} (x : List Nat) (sh : Sh) (h : EB cx bs
   · simp only [findEnv_cons] at hn
     split at hn
     · cases hn; exact ⟨0, by simp [findSlot]⟩
-    · exact (h.1 n s p hn).push (fun sh' e => by subst e; have := (h.1 n s _ hn).below h.2; omega) (by simp)
+    · exact (h.1 n s p hn).push (fun e => by have := (h.1 n s _ hn).below e h.2; omega) (by simp)
   · rcases List.mem_cons.1 hb with rfl | hb
     · simp [Ps.width]
     · have := h.2 b hb; omega
@@ -426,12 +446,12 @@ theorem sh_all (f : Nat) :
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 hfn _ hne ng0 ng bs hE
     obtain ⟨as', h1, h2⟩ := self_args cx.sj hg0 (ng0 bs hE) (ng bs (hE.mono (mG hg0)))
     obtain ⟨h3, h4⟩ := mkFlat_annot _ _ _ _ h1 hne
-    refine ⟨.cont (mkFlatA as'), ?_, fun tl' h => by rw [h rfl]; exact .cont hself (hE.1 _ _ _ hfn) h2 h4⟩
+    refine ⟨.cont (mkFlatA as'), ?_, fun tl' h => by rw [h rfl]; exact .cont hself (hE.1 _ _ _ hfn).2.1 h2 h4⟩
     simp only [sd_id, annot, bind, h3, Option.bind_some, pure]
   case A.self =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 hfn _ ng0 ng bs hE
     obtain ⟨as', h1, h2⟩ := self_args cx.sj hg0 (ng0 bs hE) (ng bs (hE.mono (mG hg0)))
-    refine ⟨.call cx.defs.length (.loc 0 1 :: as'), ?_, fun _ _ => .self (C := scOf cx) hself (hE.1 _ _ _ hfn) h2⟩
+    refine ⟨.call cx.defs.length (.loc 0 1 :: as'), ?_, fun _ _ => .self (C := scOf cx) hself (hE.1 _ _ _ hfn).2.1 h2⟩
     simp only [sd_id, annot, annotL, bind, h1, Option.bind_some, pure]
   case A.call =>
     intro cx tl n r nx e ty r' nx' _ _ _ h bs hE
@@ -471,6 +491,10 @@ theorem sh_all (f : Nat) :
     obtain ⟨i, hi⟩ := hE.1 _ _ _ hn
     exact ⟨.loc slot s.width, by simp [annot], fun _ _ => .loc hi⟩
   case T.inp => intro cx tl n r nx slot hn bs hE; exact ⟨.loc slot 0, by simp [annot], fun _ _ => .inp (hE.1 _ _ _ hn)⟩
+  case T.ctr =>
+    intro cx tl n r nx slot hn bs hE
+    obtain ⟨rfl, -, i, hi⟩ := hE.1 _ _ _ hn
+    exact ⟨.loc 0 1, by simp [annot], fun _ _ => .loc (sh := .nt) hi⟩
   case T.const =>
     intro cx tl n r nx id d _ hd hp bs hE
     refine ⟨.call id [], by simp [annot, annotL], fun _ _ => .call (NanoMain.findDef_get hd) ?_⟩
@@ -615,7 +639,7 @@ theorem binders_keep : ∀ (ps : List Ps) (start : Nat) (bs : Bs) (s : Nat) (p :
   | [], _, _, _, _, h, _, _ => h
   | q :: ps, start, bs, s, p, h, hb, hf => by
     simp only [List.mem_cons, not_or] at hf
-    refine binders_keep ps _ _ _ _ (h.push (fun sh e => by subst e; have := h.below hb; omega) (fun e => hf.1 e.symm)) (fun b hm => ?_) hf.2
+    refine binders_keep ps _ _ _ _ (h.push (fun e => by have := h.below e hb; omega) (fun e => hf.1 e.symm)) (fun b hm => ?_) hf.2
     rcases List.mem_cons.1 hm with rfl | hm
     · exact Nat.le_refl _
     · have := hb b hm; omega
@@ -662,19 +686,19 @@ theorem lay_EB {cx : ParSpec.Cx} {ps : List Ps} {start : Nat} {env} {bs : Bs} (h
   subst h1 h2; exact binders_ok ps start bs i hi hb hF
 
 /-- a slot has one shape, and a counter is at slot 0: then the order of the binders does not matter -/
-def Det (bs : Bs) : Prop := (∀ s a b, (s, .sh a) ∈ bs → (s, .sh b) ∈ bs → a = b) ∧ ∀ b ∈ bs, b.2 = .fuel → b.1 = 0
+def Det (bs : Bs) : Prop := (∀ s p q, (s, p) ∈ bs → (s, q) ∈ bs → p ≠ .inp → q ≠ .inp → p = q) ∧ ∀ b ∈ bs, b.2 = .fuel → b.1 = 0
 
 theorem binders_det : ∀ (ps : List Ps) (start : Nat) (bs : Bs), Det bs → (∀ b ∈ bs, b.1 + b.2.width ≤ start) → .fuel ∉ ps → Det (binders start ps bs)
   | [], _, _, h, _, _ => h
   | q :: ps, start, bs, h, hb, hf => by
     simp only [List.mem_cons, not_or] at hf
-    refine binders_det ps _ _ ⟨fun s a b h1 h2 => ?_, fun b hm he => ?_⟩ (fun b hm => ?_) hf.2
-    · have old : ∀ c, (start, Ps.sh c) ∉ bs := fun c hc => by have := hb _ hc; have := width_pos c; simp only [Ps.width] at *; omega
+    refine binders_det ps _ _ ⟨fun s a b h1 h2 ha hb' => ?_, fun b hm he => ?_⟩ (fun b hm => ?_) hf.2
+    · have old : ∀ c, c ≠ .inp → (start, c) ∉ bs := fun c n hc => by have := hb _ hc; have := ps_pos n; simp only at *; omega
       rcases List.mem_cons.1 h1 with e1 | h1 <;> rcases List.mem_cons.1 h2 with e2 | h2
-      · simp only [Prod.mk.injEq] at e1 e2; rw [← e1.2] at e2; simpa using e2.2.symm
-      · simp only [Prod.mk.injEq] at e1; rw [e1.1] at h2; exact absurd h2 (old _)
-      · simp only [Prod.mk.injEq] at e2; rw [e2.1] at h1; exact absurd h1 (old _)
-      · exact h.1 s a b h1 h2
+      · simp only [Prod.mk.injEq] at e1 e2; rw [e1.2, e2.2]
+      · simp only [Prod.mk.injEq] at e1; rw [e1.1] at h2; exact absurd h2 (old _ hb')
+      · simp only [Prod.mk.injEq] at e2; rw [e2.1] at h1; exact absurd h1 (old _ ha)
+      · exact h.1 s a b h1 h2 ha hb'
     · rcases List.mem_cons.1 hm with rfl | hm
       · exact absurd he.symm hf.1
       · exact h.2 b hm he
@@ -682,20 +706,20 @@ theorem binders_det : ∀ (ps : List Ps) (start : Nat) (bs : Bs), Det bs → (�
       · exact Nat.le_refl _
       · have := hb b hm; omega
 
-theorem findSlot_some : ∀ {bs : Bs} {s sh}, (s, .sh sh) ∈ bs → ∃ i sh', findSlot s bs = some (i, sh')
-  | (s', p) :: bs, s, sh, h => by
-    cases p with
-    | sh sh' =>
-      simp only [findSlot]
-      by_cases e : s' = s
-      · exact ⟨0, sh', by simp [e]⟩
-      · rcases List.mem_cons.1 h with h | h
-        · cases h; exact absurd rfl e
-        · obtain ⟨i, x, h1⟩ := findSlot_some h; exact ⟨i + 1, x, by simp [e, h1]⟩
-    | _ =>
-      rcases List.mem_cons.1 h with h | h
-      · cases h
-      · obtain ⟨i, x, h1⟩ := findSlot_some h; exact ⟨i + 1, x, by simp [findSlot, h1]⟩
+theorem findSlot_some : ∀ {bs : Bs} {s p}, (s, p) ∈ bs → p ≠ .inp → ∃ i sh', findSlot s bs = some (i, sh')
+  | (s', q) :: bs, s, p, h, hp => by
+    by_cases e : s' = s ∧ q ≠ .inp
+    · obtain ⟨rfl, hq⟩ := e
+      cases q with
+      | inp => exact absurd rfl hq
+      | sh x => exact ⟨0, x, by simp [findSlot]⟩
+      | fuel => exact ⟨0, .nt, by simp [findSlot]⟩
+    · rcases List.mem_cons.1 h with h | h
+      · cases h; exact absurd ⟨rfl, hp⟩ e
+      · obtain ⟨i, x, h1⟩ := findSlot_some h hp
+        cases q with
+        | inp => exact ⟨i + 1, x, by simp [findSlot, h1]⟩
+        | _ => exact ⟨i + 1, x, findSlot_push h1 (fun e1 => e ⟨e1, by simp⟩)⟩
 
 theorem findB_some {q : Nat × Ps → Bool} : ∀ {bs : Bs} {b}, b ∈ bs → q b = true → ∃ i, findB q bs = some i
   | c :: bs, b, h, hq => by
@@ -713,39 +737,42 @@ theorem findB_get {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i}, findB q bs = som
     · obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.1 h; simpa using findB_get hk
 
 /-- the binders in another order -/
+theorem findSlot_perm {bs bs' : Bs} {s i sh} (hi : findSlot s bs = some (i, sh)) (hd : Det bs) (hm : ∀ b, b ∈ bs' ↔ b ∈ bs) : ∃ k, findSlot s bs' = some (k, sh) := by
+  obtain ⟨p, h1, hp, rfl⟩ := findSlot_mem hi
+  obtain ⟨k, sh', h2⟩ := findSlot_some ((hm _).2 h1) hp
+  obtain ⟨q, h3, hq, rfl⟩ := findSlot_mem h2
+  rw [hd.1 _ _ _ ((hm _).1 h3) h1 hq hp] at h2; exact ⟨k, h2⟩
+
 theorem BindOk.perm {bs bs' : Bs} {s p} (h : BindOk bs s p) (hd : Det bs) (hm : ∀ b, b ∈ bs' ↔ b ∈ bs) : BindOk bs' s p := by
   cases p with
-  | sh sh =>
-    obtain ⟨i, hi⟩ := h
-    have h1 := findSlot_mem hi
-    obtain ⟨k, sh', h2⟩ := findSlot_some ((hm _).2 h1)
-    rw [hd.1 _ _ _ ((hm _).1 (findSlot_mem h2)) h1] at h2; exact ⟨k, h2⟩
+  | sh sh => obtain ⟨i, hi⟩ := h; exact findSlot_perm hi hd hm
   | inp =>
     obtain ⟨i, hi⟩ := h
     obtain ⟨b, h1, h2⟩ := findB_get hi
     exact findB_some ((hm _).2 (List.mem_of_getElem? h1)) h2
   | fuel =>
-    obtain ⟨i, b, hi, hb, -⟩ := h
+    obtain ⟨rfl, ⟨i, b, hi, hb, -⟩, j, hj⟩ := h
     obtain ⟨b, h1, h2⟩ := findB_get hi
     obtain ⟨k, h3⟩ := findB_some (q := fun b => b.2 == .fuel) ((hm _).2 (List.mem_of_getElem? h1)) h2
     obtain ⟨c, h4, h5⟩ := findB_get h3
-    exact ⟨k, c, h3, h4, hd.2 _ ((hm _).1 (List.mem_of_getElem? h4)) (by simpa using h5)⟩
+    exact ⟨rfl, ⟨k, c, h3, h4, hd.2 _ ((hm _).1 (List.mem_of_getElem? h4)) (by simpa using h5)⟩, findSlot_perm hj hd hm⟩
 
 theorem EB.src {cx : ParSpec.Cx} {bs nx} (j : Nat) (h : EB cx bs nx) (hd : Det bs) : EB cx (srcV j bs) nx :=
   ⟨fun n s p hn => (h.1 n s p hn).perm hd fun _ => srcV_mem, fun b hb => h.2 b (srcV_mem.1 hb)⟩
 
-/-- the counter of a loop's step -/
-theorem EB.fuel {cx : ParSpec.Cx} {bs nx} (n : List Nat) (h : EB cx bs nx) (h1 : 1 ≤ nx) (cx' : ParSpec.Cx) (he : cx'.env = (n, 0, .fuel) :: cx.env) :
-    EB cx' ((0, .fuel) :: bs) nx := by
+/-- the counter of a loop's step; no other name is at slot 0 -/
+theorem EB.fuel {cx : ParSpec.Cx} {bs nx} (n : List Nat) (h : EB cx bs nx) (h1 : 1 ≤ nx) (cx' : ParSpec.Cx) (he : cx'.env = (n, 0, .fuel) :: cx.env)
+    (h0 : ∀ n s sh, findEnv cx.env n = some (s, .sh sh) → 0 < s) : EB cx' ((0, .fuel) :: bs) nx := by
+  have hF : BindOk ((0, .fuel) :: bs) 0 .fuel := ⟨rfl, ⟨0, _, by simp [findB], rfl, rfl⟩, 0, by simp [findSlot]⟩
   refine ⟨fun m s p hn => ?_, fun b hb => ?_⟩
   · rw [he, findEnv_cons] at hn
     split at hn
-    · cases hn; exact ⟨0, _, by simp [findB], rfl, rfl⟩
+    · cases hn; exact hF
     · have := h.1 m s p hn
       cases p with
-      | sh sh => obtain ⟨i, hi⟩ := this; exact ⟨i + 1, by simp [findSlot, hi]⟩
+      | sh sh => obtain ⟨i, hi⟩ := this; exact ⟨i + 1, findSlot_push hi (by have := h0 _ _ _ hn; omega)⟩
       | inp => obtain ⟨i, hi⟩ := this; exact ⟨i + 1, by simp [findB, hi]⟩
-      | fuel => exact ⟨0, _, by simp [findB], rfl, rfl⟩
+      | fuel => obtain ⟨rfl, -⟩ := this; exact hF
   · rcases List.mem_cons.1 hb with rfl | hb
     · simpa [Ps.width] using h1
     · exact h.2 b hb
@@ -769,11 +796,12 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     simp only [NanoMain.width_sum] at hnpw
     subst hnpw
     have hb0 : ∀ b ∈ [((0 : Nat), Ps.fuel)], b.1 + b.2.width ≤ 1 := by simp [Ps.width]
-    have hd : Det (binders 1 ps [(0, .fuel)]) := binders_det ps 1 _ ⟨by simp, by simp⟩ hb0 hF
+    have hd : Det (binders 1 ps [(0, .fuel)]) := binders_det ps 1 _ ⟨by simp +contextual, by simp⟩ hb0 hF
     have eZ := pExpr_shape hz (srcV j (binders 1 ps [(0, .fuel)])) ((lay_EB (NanoMain.mkEnv_lay 1 ps _ envZ heZ) hF hb0 rfl).src j hd)
     have eS := pExpr_shape hs ((0, .fuel) :: srcV j (binders 1 ps [(0, .fuel)]))
       (((lay_EB (cx := { defs, env := envS.reverse, self := none }) (NanoMain.mkEnv_lay 1 ps _ envS heS) hF hb0 rfl).src j hd |>.mono (mE hz)).fuel nb
-        (Nat.le_trans (Nat.le_add_right 1 _) (mE hz)) _ rfl)
+        (Nat.le_trans (Nat.le_add_right 1 _) (mE hz)) _ rfl (fun n s sh hn => by
+          obtain ⟨i, _, _, e1⟩ := NanoMain.mkEnv_lay 1 ps _ envS heS _ (List.mem_reverse.1 (NanoMain.findEnv_mem hn)); have e2 : s = 1 + _ := e1; omega))
     obtain ⟨az, a1, a2⟩ := eZ
     obtain ⟨as, a3, a4⟩ := eS
     refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr⟩
