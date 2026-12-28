@@ -18,14 +18,14 @@ def badList : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => 0
   | n + 1, x, i => if rd x i == 0 then 0 else if rd x i != 92 then badList n x (i + 1) else if rd x (i + 1) == 0 then 1 else badList n x (i + 2)
 def putSep (x : List UInt8) (c : UInt64) (o : List UInt8) : List UInt8 := if c < 256 then put o c else o
-def side : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+def side0 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, c, i, e, j, d, o => o
   | n + 1, x, c, i, e, j, d, o =>
     if i < e || j < d then
       let k : UInt64 := lineEnd (len' x) x i e
       let l : UInt64 := lineEnd (len' x) x j d
       let o1 := putSep x c (copy (len' x) x i k o)
-      side n x c (nextLine k e) e (nextLine l d) d (put (copy (len' x) x j l o1) 10)
+      side0 n x c (nextLine k e) e (nextLine l d) d (put (copy (len' x) x j l o1) 10)
     else o
 -- q is the place in LIST, p its start; if q is 0, c is the character
 def serial : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
@@ -45,5 +45,5 @@ def m (x : List UInt8) : List UInt8 :=
   if p != 0 && badList (len' x) x p == 1 then put [] 1 else
   let c : UInt64 := if d.val == 0 then 9 else if p == 0 then 256 else sep x p
   let e : UInt64 := s + 4 + size x s
-  if (optOf x 0x73 0x64 115).val == 0 then side (len' x) x c (s + 4) e (e + 4) (e + 4 + size x e) (put [] 0) else
+  if (optOf x 0x73 0x64 115).val == 0 then side0 (len' x) x c (s + 4) e (e + 4) (e + 4 + size x e) (put [] 0) else
   serial (len' x) x c p p (e + 4) (e + 4 + size x e) (serial (len' x) x c p p (s + 4) e (put [] 0))

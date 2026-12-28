@@ -111,11 +111,11 @@ def one_spec(t):
     text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
     if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
-                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); fs, i = ([i], b"") if t == "cat" and not fs else (fs, i); C.append((a, fs, i, out, st))
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; fs, i = ([i], b"") if t == "cat" and not fs else (fs, i); C.append((a, fs, i, out, st))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
         open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
