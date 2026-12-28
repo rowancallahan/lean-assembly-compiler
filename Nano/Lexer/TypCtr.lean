@@ -70,7 +70,7 @@ theorem t310_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i 
 
 /-- `t321`: the tables with the new enum -/
 theorem t321_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc : Scope t ss P ds u h []) (N : Nm t x n) (hc : codeOf ss n = none) (hd : ds.find? (fun d => d.name == n) = none)
-    (h20 : 20 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (CtrR t) u a (bsize u) cs) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) {v : UInt64} {q : Bool} (hv : v = if q then 11 else 10) :
+    (h20 : 47 ≤ u.length) (ha : 10 ≤ a.toNat) (R : Rows (CtrR t) u a (bsize u) cs) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) {v : UInt64} {q : Bool} (hv : v = if q then 11 else 10) :
     (t321 h x a (bsize u) v u).length = u.length + 12 ∧ bsize (t321 h x a (bsize u) v u) - 12 = bsize u ∧
       World t (ss ++ [mkE n cs q]) (P ++ [bsize u]) (t321 h x a (bsize u) v u) ∧ Scope t (ss ++ [mkE n cs q]) (P ++ [bsize u]) ds (t321 h x a (bsize u) v u) (bsize u) [] := by
   have su : (bsize u).toNat = u.length := size_nat (by omega)
@@ -101,7 +101,7 @@ theorem t321_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc
     · exact ⟨(Wd'.row k p h2).1, (Wd'.row k p h2).2.more Wd.len (by have := Wd.len; omega)⟩
     · have B := Wd'.base
       have e : ∀ (a b c : List UInt64), At (u ++ row0) 0 (a ++ b ++ c) → At (u ++ row0) a.length b := fun a b c h => by simpa using h.left.right
-      have e0 : row (ss ++ [mkE n cs q]) (P.length + 2) = some (mkE n cs q) := by rw [Wd.len]; exact row_new
+      have e0 : row (ss ++ [mkE n cs q]) (P.length + 4) = some (mkE n cs q) := by rw [Wd.len]; exact row_new
       refine ⟨by rw [su]; omega, h, x, 2, v, v, 1, 2, 4, 4, ?_, by rw [hv]; cases q <;> decide, ?_, ?_, ?_, ?_, ?_⟩
       · rw [← hrow] at A ⊢; exact At.left (b := [a, bsize u]) A
       · simp only [flds, e0]; exact .nil

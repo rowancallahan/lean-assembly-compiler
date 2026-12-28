@@ -8,7 +8,9 @@ one.  It knows the type of every name and removes user structures: the parser re
   `P.mk a b`, `⟨ a , b ⟩`, `{ x := a , y := b }`   `( a , b )`
   `{ p with y := b }`                          `( p.x , b )`
 
-THE TABLE.  A type is a code: 1 every type without a structure (the parser checks those), `k + 2` structure `k`; 0: not known.
+THE TABLE.  A type is a code: 1 every type without a structure (the parser checks those), 2 `Buf` and 3 `List UInt8` where a field has
+this type, `k + 4` structure or enum `k`; 0: not known.  1, 2 and 3 agree with each other here (`norm`): the parser and the field's `@`
+(below) tell them apart.
 `ss` has a row per structure, `ds` the codes of each def's parameters and result, `env` the code of each local name.
 TYPING IS NOMINAL: where one of two types that must agree is a structure the codes must be equal, so two structures with the
 same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`, `{ }` and `{ p with }` need a known expected type:
@@ -17,12 +19,14 @@ same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`
 WHAT IT MAY ASSUME: `match`, `fun`, the conditions, pipes and `_` are gone (the stages before), so an expression is one of
 the parser's forms or a new one.  It need not check the grammar: a text it reads differently from the parser has no parse.
 PLAIN FIELDS.  A field gives its value the type `UInt64`, a pair does not.  So inside a `let` value every value of a `UInt64` field
-is written as an argument of the identity def `@` (`UID`, `AscSpec.IDN`): `( @ ( 7 + ( a <<< 3 ) ) )` (`wrap`).  Its parameter has type
+is written as an argument of the identity def `@` (`UID`, `AscSpec.IDN`): `( @ ( 7 + ( a <<< 3 ) ) )` (`wrap`); of a `Buf` field, of `@b`; of a
+`List UInt8` field, as `( @l ( 0 , … ) )`, because a parameter `List UInt8` alone would be the program's input.  The parameter of `@` has type
 `UInt64`, so Lean elaborates the WHOLE value at the type it has in the program: also what it rejects there, as this one (around the 7
 alone it would hide Lean's rule for shifts), and the parser refuses a value of another type, as a `Buf`.  Outside of a `let` value a
 parameter's or a result's type does this.  A `let` in such a value, which `match` also is, is refused unless it is in a call's
 argument: Lean postpones it, and `if p.x < 5` would find an open type.
-Stricter than Lean: fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
+Stricter than Lean: no structure with a `List UInt8` as its only field (the parser reads `( List UInt8 )` as the program's input or output: `m` could
+have the structure's type); fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
 import Nano.Lexer.AscSpec
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NameSpec
@@ -91,6 +95,8 @@ def sep (k : UInt64) : List W → W
   | [a] => a
   | a :: r => a ++ [k] ++ sep k r
 
+/-- the plain types are one type for this stage -/
+def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 then 1 else c
 /-- the `let`s that split `cur` into the fields: the first, then the rest -/
 def splits : Nat → W → List Fld → W
   | _, _, [] => []
@@ -98,10 +104,10 @@ def splits : Nat → W → List Fld → W
   | _, cur, [a, b] => [2, 6] ++ dot a.name ++ [15] ++ dot b.name ++ [7, 9] ++ cur ++ [13]
   | j, cur, a :: r => [2, 6] ++ dot a.name ++ [15] ++ rest j ++ [7, 9] ++ cur ++ [13] ++ splits (j + 1) (rest j) r
 
-def row (ss : List S) (c : Nat) : Option S := if c < 2 then none else ss[c - 2]?
+def row (ss : List S) (c : Nat) : Option S := if c < 4 then none else ss[c - 4]?
 
 /-- the type words, the value of variable `n` and the splitting of variable `n`, for a type code -/
-def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => [3]
+def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if c = 2 then [36] else if c = 3 then [37, 38] else [3]
 def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.val | none => n
 def splitW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.split | none => []
 
@@ -111,6 +117,7 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
   { name := n, flds := fl, type := [6] ++ sep 16 (fs.map fun f => tyW ss f.2) ++ [7],
     val := [6] ++ sep 15 (fl.map (·.val)) ++ [7],
     split := splits 0 [H, 0] fl ++ (fs.map fun (x, c) => splitW ss c (dot x)).flatten }
+
 
 /-! ## enums: a type without fields that is a word for the parser; constructor `i` has the value `( @ ( i ) )` -/
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
@@ -123,7 +130,7 @@ def isQ (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctr
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/
-def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 2)
+def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 4)
 /-- a name a def, a parameter, a `let` or a field may bind: no dot, not a structure's name -/
 def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail).length == 1
 
@@ -252,17 +259,17 @@ def inFld (s : St) : Bool := match s.stk with | ⟨.args _ _ true, _, _, _⟩ ::
 /-- **an operand of type `t` is complete**: it must have the expected type; an argument moves on to the next one, and the
 last one completes the call.  The words that follow it -/
 def done (s : St) (t : Nat) : Option (W × St) :=
-  if want s ≠ 0 ∧ want s ≠ t then none else
+  if want s ≠ 0 ∧ norm (want s) ≠ norm t then none else
   match s.stk with
   | ⟨.args (_ :: ps) res mk, e, n, l⟩ :: r =>
     if ps ≠ [] then some (if mk then [15] else [], { s with stk := ⟨.args ps res mk, e, n, l⟩ :: r, c := 0 })
-    else if e ≠ 0 ∧ e ≠ res then none
+    else if e ≠ 0 ∧ norm e ≠ norm res then none
     else some (if mk then [7] else [], { back s ⟨.args [] res mk, e, n, l⟩ r with c := res })
   | _ => some ([], { s with c := t })
 
 /-- the operand is complete, and so are the `else` branches that end with it -/
 def close : List Fr → St → Option St
-  | ⟨.els t, e, n, l⟩ :: r, s => if s.c = t then close r { back s ⟨.els t, e, n, l⟩ r with c := t } else none
+  | ⟨.els t, e, n, l⟩ :: r, s => if norm s.c = norm t then close r { back s ⟨.els t, e, n, l⟩ r with c := t } else none
   | _, s => some s
 
 /-- the binary operators -/
@@ -272,8 +279,14 @@ def arity (k : UInt64) : Option Nat :=
   if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 then some 1 else if k = 46 then some 3
   else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
 
-/-- the identity def on `UInt64` (no Lean name) -/
+/-- the identity defs on `UInt64`, `Buf` and `List UInt8` (no Lean names) -/
 def UID : W := AscSpec.IDN
+def BID : W := [14, 1, 64, 1, 98, 0]
+def LID : W := [14, 1, 64, 1, 108, 0]
+/-- `def @b ( a : Buf ) : Buf := a` -/
+def BDEF : W := [1] ++ BID ++ [6, 14, 1, 97, 0, 8, 36, 7, 8, 36, 9, 14, 1, 97, 0]
+/-- `def @l ( a : UInt64 × List UInt8 ) : List UInt8 := let ( b , c ) := a ; c` -/
+def LDEF : W := [1] ++ LID ++ [6, 14, 1, 97, 0, 8, 3, 16, 37, 38, 7, 8, 37, 38, 9, 2, 6, 14, 1, 98, 0, 15, 14, 1, 99, 0, 7, 9, 14, 1, 97, 0, 13, 14, 1, 99, 0]
 
 /-- in an arm of a match on an enum, with nothing around it but branches of `if`: a match here would take the next arm -/
 def inArm : List Fr → Bool
@@ -284,8 +297,10 @@ def inArm : List Fr → Bool
 
 /-- is the value of a field of type `c`, in a part with `l`, written as `( @ ( … ) )`?  A `let` (a `match` is one) in such a value is
 refused, except in an argument of a call: Lean postpones it, and a later `p.x < 5` finds the type of `p.x` open -/
-def wrap (ss : List S) (l : Nat) (c : Nat) : Bool := l == 1 && (c == 1 || isE ss c)
-def opn (b : Bool) : W := if b then [6] ++ UID ++ [6] else []
+def wrap (ss : List S) (l : Nat) (c : Nat) : Bool := l == 1 && (norm c == 1 || isE ss c)
+/-- the words before a value of a field of type `c` -/
+def opn (c : Nat) (b : Bool) : W :=
+  if b then (if c = 2 then [6] ++ BID ++ [6] else if c = 3 then [6] ++ LID ++ [6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 15] else [6] ++ UID ++ [6]) else []
 def shut (b : Bool) : W := if b then [7, 7] else []
 
 /-- the values of the fields from `i` up to `j` of variable `p`, a `,` after each -/
@@ -304,7 +319,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
   (splitTok ts).bind fun (a, r) =>
   /- the operand `w` of type `t`; an argument of `P.mk` is a field's value (an enum's needs no `@`: its type is known) -/
   let fin (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
-    let b := inFld s && s.l == 1 && t == 1; (done s t).map fun (w', s2) => (opn b ++ w ++ shut b ++ w', s2, r)
+    let b := inFld s && s.l == 1 && norm t == 1; (done s t).map fun (w', s2) => (opn (want s) b ++ w ++ shut b ++ w', s2, r)
   if a = [2] then
     if inArgs s ∨ 1 < s.l then none else
     match r with
@@ -335,14 +350,14 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
     match r with
     | k :: r1 =>
       if k = LA then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
-        let b := wrap ss s.l f.ty; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
+        let b := wrap ss s.l f.ty; ([6] ++ opn f.ty b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
-        let b := wrap ss s.l f.ty; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
+        let b := wrap ss s.l f.ty; if i ≠ 0 then none else some ([6] ++ opn f.ty b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
       else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
-          let b := wrap ss s.l f.ty; ([6] ++ keep t p 0 i ++ opn b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
-      else let b := inFld s && wrap ss s.l (want s); some (opn b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
+          let b := wrap ss s.l f.ty; ([6] ++ keep t p 0 i ++ opn f.ty b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
+      else let b := inFld s && wrap ss s.l (want s); some (opn (want s) b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
     | [] => none
   else if a.head? = some 5 then fin a 1 r
   else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] 1 r1 | _ => none)
@@ -384,7 +399,7 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     | .letv x m => if k = 13 ∧ ¬ (m = 2 ∧ isE ss s.c = true) then
         some ((if m = 1 then [7] else []) ++ [13] ++ splitW ss s.c x, after s1 [(x, s.c)], r) else none
     | .arm c seen t =>
-      if k ≠ ARN ∨ (t ≠ 0 ∧ t ≠ s.c) then none else
+      if k ≠ ARN ∨ (t ≠ 0 ∧ norm t ≠ norm s.c) then none else
       if r.head? = some 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r.tail) else
       (arm ss s1.env c (r.length + 1) seen r).map fun (l, r1) =>
         if full ss c l then ([34], push s1 (.els s.c) s1.e s1.l, r1)
@@ -397,17 +412,17 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
     | .thn => if k = 34 then some ([34], push s1 (.els s.c) s1.e s1.l, r) else none
     | .par =>
       if k = 7 then fin ([7] ++ e) s.c r
-      else if k = 15 ∧ s.c = 1 ∧ s.e < 2 then some ([15], { s with e := 1, c := 0, env := s1.env }, r) else none
+      else if k = 15 ∧ norm s.c = 1 ∧ s.e < 2 then some ([15], { s with e := 1, c := 0, env := s1.env }, r) else none
     | .anon c i => (row ss c).bind fun t => match t.flds[i + 1]? with
-      | some g => let b := wrap ss s1.l g.ty; if k = 15 then some (e ++ [15] ++ opn b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
+      | some g => let b := wrap ss s1.l g.ty; if k = 15 then some (e ++ [15] ++ opn g.ty b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
       | none => (match r with | 7 :: r1 => if k = RA then fin (e ++ [7]) c r1 else none | _ => none)
     | .recd c i => (row ss c).bind fun t => match t.flds[i + 1]? with
       | some g => if k = 15 then (fldEq ss c r).bind fun (j, _, r1) =>
-          let b := wrap ss s1.l g.ty; if j = i + 1 then some (e ++ [15] ++ opn b, push s1 (.recd c j) g.ty (if b then 2 else s1.l), r1) else none else none
+          let b := wrap ss s1.l g.ty; if j = i + 1 then some (e ++ [15] ++ opn g.ty b, push s1 (.recd c j) g.ty (if b then 2 else s1.l), r1) else none else none
       | none => (match r with | 7 :: r1 => if k = RB then fin (e ++ [7]) c r1 else none | _ => none)
     | .wth c i p => (row ss c).bind fun t =>
       if k = 15 then (fldEq ss c r).bind fun (j, g, r1) =>
-        let b := wrap ss s1.l g.ty; if i < j then some (e ++ [15] ++ keep t p (i + 1) j ++ opn b, push s1 (.wth c j p) g.ty (if b then 2 else s1.l), r1) else none
+        let b := wrap ss s1.l g.ty; if i < j then some (e ++ [15] ++ keep t p (i + 1) j ++ opn g.ty b, push s1 (.wth c j p) g.ty (if b then 2 else s1.l), r1) else none
       else if k = RB then
         match r with
         | 7 :: r1 => fin (e ++ tail t p (i + 1) ++ [7]) c r1
@@ -504,14 +519,19 @@ def clause (ss : List S) (ds : List D) (step : Bool) (cs : List Nat) (res : Nat)
       (body ss ds ((n0 ++ ns).zip (cs.eraseIdx n0.length) ++ nb) res r3).map fun (o, r4) => ([18] ++ w0 ++ w ++ w' ++ o, r4)
   | _ => none
 
-/-- the fields of a declaration: `x : UInt64` or `x : P`, `P` an earlier structure.  A field may not have the name of an earlier
+/-- the type of a field: `UInt64`, `Buf`, `List UInt8` or an earlier structure or enum -/
+def fldTy (ss : List S) : W → Option (Nat × W)
+  | 3 :: r => some (1, r)
+  | 36 :: r => some (2, r)
+  | 37 :: 38 :: r => some (3, r)
+  | ts => (name ts).bind fun (T, r) => (codeOf ss T).map (·, r)
+
+/-- the fields `x : T` of a declaration.  A field may not have the name of an earlier
 structure: it is a local in the types of the fields after it, so there Lean would not read the name as the structure -/
 def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
   | 0, _ => none
   | f + 1, ts => match name ts with
-    | some (x, 8 :: r) => (match r with
-        | 3 :: r1 => some (1, r1)
-        | _ => (name r).bind fun (T, r1) => (codeOf ss T).map (·, r1)).bind fun (c, r1) =>
+    | some (x, 8 :: r) => (fldTy ss r).bind fun (c, r1) =>
       (decls ss f r1).bind fun (l, r2) =>
         if x ∈ badFld ∨ okVar ss x = false ∨ (l.any fun q => q.1 == x) = true then none else some ((x, c) :: l, r2)
     | _ => some ([], ts)
@@ -536,7 +556,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => if w ≠ WHE then none else (decls ss (r1.length + 1) r1).bind fun (fs, r2) =>
-          if fs = [] then none else top f (ss ++ [mkS ss n fs]) ds r2
+          if fs = [] ∨ fs.map (·.2) = [3] then none else top f (ss ++ [mkS ss n fs]) ds r2
       | [] => none
     else if k = IND then
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
@@ -577,7 +597,8 @@ def occurs (n : W) : Nat → W → Bool
 def tyDs (ts : W) : Option W :=
   if noTy (ts.length + 1) ts then some ts else
   (top (ts.length + 1) [] [] ts).bind fun o =>
-    let o' := if occurs UID (o.length + 1) o && !occurs UID (ts.length + 1) ts then AscSpec.IDDEF ++ o else o
+    let has (n : W) (d : W) : W := if occurs n (o.length + 1) o then d else []
+    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ has BID BDEF ++ has LID LDEF ++ o
     if o'.length < 2 ^ 24 then some o' else none
 
 end TypSpec

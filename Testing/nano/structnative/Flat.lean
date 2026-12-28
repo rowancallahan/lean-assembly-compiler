@@ -43,7 +43,7 @@ def str (n : List UInt64) : String := if n = [37] then "Bool" else String.ofList
 def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
 def showRec (r : TypeRec.Rec) : String :=
   let f := match r.decl with
-    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .named n => str n))
+    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .named n => str n))
     | .enum cs q => cs.map str ++ (if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else [])
     | .bool => ["false", "true"]
   s!"{str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"

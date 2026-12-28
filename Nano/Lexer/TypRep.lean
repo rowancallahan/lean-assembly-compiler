@@ -26,8 +26,11 @@ theorem At.right {u : Buf} {p a b} (h : At u p (a ++ b)) : At u (p + a.length) b
 /-! ### names, types, fields -/
 /-- the name `n` (with its 14) stands at `x` and has no dot -/
 def Nm (t : Buf) (x : UInt64) (n : W) : Prop := ∃ m r, n = 14 :: m ∧ identTok (t.drop x.toNat) = some (m, r) ∧ pieces m = [n]
+/-- the rows of the plain types -/
+def PlR (c : Nat) (p : UInt64) : Prop := (c = 1 ∧ p = 10) ∨ (c = 2 ∧ p = 27) ∨ (c = 3 ∧ p = 37)
+theorem PlR.lt {c p} (h : PlR c p) : c < 4 := by rcases h with h | h | h <;> omega
 /-- the row `p` is the type `c`; `P`: the rows of the structures -/
-def TyR (P : List UInt64) (c : Nat) (p : UInt64) : Prop := (c = 1 ∧ p = 10) ∨ (2 ≤ c ∧ P[c - 2]? = some p)
+def TyR (P : List UInt64) (c : Nat) (p : UInt64) : Prop := PlR c p ∨ (4 ≤ c ∧ P[c - 4]? = some p)
 def ExR (P : List UInt64) (e : Nat) (p : UInt64) : Prop := (e = 0 ∧ p = 0) ∨ TyR P e p
 /-- field rows from `a` to `b` -/
 inductive Rows {α : Type} (R : α → UInt64 → UInt64 → Prop) (u : Buf) : UInt64 → UInt64 → List α → Prop
@@ -47,15 +50,16 @@ def TyRow (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c : Nat) (p : UIn
   At u a0.toNat (tyW ss c) ∧ At u a1.toNat (valT ss c) ∧ At u a2.toNat (splT ss c) ∧
   a1.toNat = a0.toNat + (tyW ss c).length ∧ a2.toNat = a1.toNat + (valT ss c).length ∧ a3.toNat = a2.toNat + (splT ss c).length ∧ a3.toNat < 16777216
 def CtrR (t : Buf) (n : W) (x _ : UInt64) : Prop := x ≠ 0 ∧ Nm t x n
-/-- what the row `p` says about constructors: a structure's type template is not at 1; an enum's is (it is the one of the plain types), and it goes on with its constructors -/
+/-- what the row `p` says about constructors: a structure's type template is not one of the plain types (these stand before 24); an enum's is (it is the one of the plain types), and it goes on with its constructors -/
 def EnR (t u : Buf) (p : UInt64) (s : S) : Prop :=
-  (s.ctrs = [] ∧ s.flds ≠ [] ∧ ∃ a, At u (p.toNat + 6) [a] ∧ a ≠ 1) ∨
+  (s.ctrs = [] ∧ s.flds ≠ [] ∧ ∃ a, At u (p.toNat + 6) [a] ∧ 24 ≤ a.toNat) ∨
   (s.ctrs ≠ [] ∧ s.flds = [] ∧ At u (p.toNat + 6) [1] ∧ ∃ a b, At u (p.toNat + 10) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (CtrR t) u a b s.ctrs ∧ s.ctrs.length ≤ 62)
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
-  base : At u 0 [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4]
+  base : At u 0 [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
+    0, 0, 9, 27, 10, 10, 20, 21, 23, 23, 0, 0, 9, 37, 10, 10, 23, 25, 27, 27]
   len : P.length = ss.length
-  row : ∀ k p, P[k]? = some p → 10 < p.toNat ∧ TyRow t ss P u (k + 2) p
+  row : ∀ k p, P[k]? = some p → 46 < p.toNat ∧ TyRow t ss P u (k + 4) p
   inj : ∀ (j k : Nat) p, P[j]? = some p → P[k]? = some p → j = k
   en : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → EnR t u p s
   nam : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → ∃ q x, At u p.toNat [q, x] ∧ Nm t x s.name
@@ -78,7 +82,7 @@ def DefR (P : List UInt64) (u : Buf) (d : D) (q : UInt64) : Prop := ∃ h x p a 
 /-- the names of the defs and structures -/
 def Glob (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (g : List (W × UInt64)) : Prop := ∀ n,
   (∀ q, g.lookup n = some q → (∃ d, codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = some d ∧ DefR P u d q) ∨
-    ∃ c, codeOf ss n = some c ∧ TyR P c q ∧ 2 ≤ c ∧ ds.find? (fun d => d.name == n) = none ∧ ∃ h x p, At u q.toNat [h, x, 2, p]) ∧
+    ∃ c, codeOf ss n = some c ∧ TyR P c q ∧ 4 ≤ c ∧ ds.find? (fun d => d.name == n) = none ∧ ∃ h x p, At u q.toNat [h, x, 2, p]) ∧
   (g.lookup n = none → codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = none)
 /-- the scope `env` in front of the defs and structures, from the row `h` on -/
 def Scope (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (h : UInt64) (env : List (W × Nat)) : Prop :=
@@ -118,29 +122,61 @@ theorem Scope.app {h env} (H : Scope t ss P ds u h env) (w : W) : Scope t ss P d
   | cons a b c _ ih => exact .cons (a.app w) b c ih
 
 /-! ### types -/
-theorem TyR.pos {c p} (W : World t ss P u) (h : TyR P c p) : c ≠ 0 ∧ 10 ≤ p.toNat ∧ (p.toNat < 11 ↔ c < 2) := by
-  rcases h with ⟨rfl, rfl⟩ | ⟨h1, h2⟩
+theorem TyR.pos {c p} (W : World t ss P u) (h : TyR P c p) : c ≠ 0 ∧ 10 ≤ p.toNat ∧ (p.toNat < 47 ↔ c < 4) := by
+  rcases h with (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨h1, h2⟩
+  · decide
+  · decide
   · decide
   · have := (W.row _ _ h2).1; omega
 theorem TyR.eq_iff {c c' p p'} (W : World t ss P u) (h : TyR P c p) (h' : TyR P c' p') : p = p' ↔ c = c' := by
-  constructor
-  · rintro rfl
-    rcases h with ⟨rfl, rfl⟩ | ⟨h1, h2⟩ <;> rcases h' with ⟨rfl, h3⟩ | ⟨h3, h4⟩
-    · rfl
-    · have := (W.row _ _ h4).1; simp at this
-    · subst h3; have := (W.row _ _ h2).1; simp at this
-    · have := W.inj _ _ _ h2 h4; omega
-  · rintro rfl
-    rcases h with ⟨rfl, rfl⟩ | ⟨h1, h2⟩ <;> rcases h' with ⟨h, h3⟩ | ⟨h3, h4⟩ <;> simp_all
+  have a := (h.pos W).2.2; have b := (h'.pos W).2.2
+  rcases h with h | ⟨h1, h2⟩ <;> rcases h' with h' | ⟨h3, h4⟩
+  · rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+  · have : c < 4 := by rcases h with h | h | h <;> omega
+    exact ⟨fun e => by subst e; omega, fun e => by omega⟩
+  · have : c' < 4 := by rcases h' with h | h | h <;> omega
+    exact ⟨fun e => by subst e; omega, fun e => by omega⟩
+  · constructor
+    · rintro rfl; have := W.inj _ _ _ h2 h4; omega
+    · rintro rfl; rw [h2] at h4; injection h4
+theorem norm_zero {c : Nat} : norm c = 0 ↔ c = 0 := by unfold norm; split <;> omega
+theorem norm_eq {c : Nat} (h0 : c ≠ 0) : norm c = 1 ↔ c < 4 := by unfold norm; split <;> omega
+theorem t276_no {a b : UInt64} (h : t276 a b ≠ 1) : t276 a b = 0 := by
+  unfold t276 at h ⊢
+  by_cases h1 : (a == b) = true
+  · rw [ite_eq_left h1] at h; exact absurd rfl h
+  · rw [ite_eq_right h1] at h ⊢
+    by_cases h2 : a < 47
+    · rw [ite_eq_left h2] at h ⊢
+      by_cases h3 : b < 47
+      · rw [ite_eq_left h3] at h; exact absurd rfl h
+      · rw [ite_eq_right h3]
+    · rw [ite_eq_right h2]
+/-- `t276`: two types agree -/
+theorem TyR.same {c c' p p'} (W : World t ss P u) (h : TyR P c p) (h' : TyR P c' p') : (t276 p p' = 1) = (norm c = norm c') := by
+  have a := h.pos W; have b := h'.pos W; have e := h.eq_iff W h'
+  have n : (norm c = norm c') ↔ (c = c' ∨ (c < 4 ∧ c' < 4)) := by unfold norm; split <;> split <;> omega
+  rw [eq_iff_iff, n, ← e, ← a.2.2, ← b.2.2]
+  simp only [t276, beq_iff_eq, UInt64.lt_iff_toNat_lt, show (47 : UInt64).toNat = 47 from rfl]
+  by_cases h1 : p = p' <;> by_cases h2 : p.toNat < 47 <;> by_cases h3 : p'.toNat < 47 <;> simp [h1, h2, h3]
 theorem TyR.trow {c p} (W : World t ss P u) (h : TyR P c p) : TyRow t ss P u c p := by
-  rcases h with ⟨rfl, rfl⟩ | ⟨h1, h2⟩
+  rcases h with h | ⟨h1, h2⟩
   · have B := W.base
     have e : ∀ (a b c : List UInt64), At u 0 (a ++ b ++ c) → At u a.length b := fun a b c h => by simpa using h.left.right
-    refine ⟨0, 0, 9, 10, 10, 1, 2, 4, 4, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10] _ [] B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
-    · exact e [0] [3] _ B
-    · exact e [0, 3] [256, 0] _ B
-    · exact e [0, 3, 256, 0] [] _ B
-  · have := (W.row _ _ h2).2; rwa [show c - 2 + 2 = c by omega] at this
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · refine ⟨0, 0, 9, 10, 10, 1, 2, 4, 4, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [0] [3] _ B
+      · exact e [0, 3] [256, 0] _ B
+      · exact e [0, 3, 256, 0] [] _ B
+    · refine ⟨0, 0, 9, 10, 10, 20, 21, 23, 23, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4] [36] _ B
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36] [256, 0] _ B
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [] _ B
+    · refine ⟨0, 0, 9, 10, 10, 23, 25, 27, 27, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0, 0, 0, 9, 27, 10, 10, 20, 21, 23, 23] _ [] B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [37, 38] _ B
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38] [256, 0] _ B
+      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] [] _ B
+  · have := (W.row _ _ h2).2; rwa [show c - 4 + 4 = c by omega] at this
 
 /-! ### lookup -/
 theorem Chain.len {h l} (H : Chain t u h l) : 4 * l.length ≤ h.toNat := by
@@ -202,7 +238,7 @@ theorem scope_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i h : UI
     match env.lookup p with
     | some c => codeOf ss p = none ∧ ∃ q x pt, t202 16777216 t u i h ≠ 0 ∧ At u (t202 16777216 t u i h).toNat [q, x, 0, pt] ∧ TyR P c pt ∧ PathAt t (t200 16777216 t i x) ps
     | none => match codeOf ss p with
-      | some c => ∃ q x pt, t202 16777216 t u i h ≠ 0 ∧ At u (t202 16777216 t u i h).toNat [q, x, 2, pt] ∧ TyR P c (t202 16777216 t u i h) ∧ 2 ≤ c ∧
+      | some c => ∃ q x pt, t202 16777216 t u i h ≠ 0 ∧ At u (t202 16777216 t u i h).toNat [q, x, 2, pt] ∧ TyR P c (t202 16777216 t u i h) ∧ 4 ≤ c ∧
           PathAt t (t200 16777216 t i x) ps ∧ ds.find? (fun d => d.name == p) = none
       | none => match ds.find? (fun d => d.name == p) with
         | some d => t202 16777216 t u i h ≠ 0 ∧ DefR P u d (t202 16777216 t u i h)

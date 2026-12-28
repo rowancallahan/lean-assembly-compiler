@@ -58,7 +58,14 @@ theorem splitW_dot {c : Nat} {x : W} (hx : Nam x) : splitW ss c (dot x) = fill (
   | none => rfl
 theorem tyW_noH (Wd : World t ss P u) (c : Nat) : ∀ w ∈ tyW ss c, w ≠ 256 := by
   unfold tyW; cases e : row ss c with
-  | none => intro w hw; simp at hw; rw [hw]; decide
+  | none =>
+    have : ∀ l ∈ ([[36], [37, 38], [3]] : List W), ∀ w ∈ l, w ≠ 256 := by decide
+    intro w hw; simp only at hw
+    split at hw
+    · exact this [36] (by simp) w hw
+    · split at hw
+      · exact this [37, 38] (by simp) w hw
+      · exact this [3] (by simp) w hw
   | some s =>
     unfold row at e; split at e
     · cases e

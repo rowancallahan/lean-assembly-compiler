@@ -47,30 +47,42 @@ theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
 /-- the flag inside a field's value -/
 def inl (ss : List S) (l c : Nat) : Nat := if wrap ss l c then 2 else l
 /-- `t257` is `wrap` -/
-theorem t257_ok {r c : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : bget u (c + 6) = 1 ↔ cn = 1 ∨ isE ss cn = true) :
+theorem t257_ok {r c : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : bget u (c + 6) < 24 ↔ norm cn = 1 ∨ isE ss cn = true) :
     t257 u r c = if wrap ss l cn then 1 else 0 := by
   simp only [t257, h, wrap, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true]
-  by_cases a : l = 1 <;> by_cases b : cn = 1 ∨ isE ss cn = true <;> simp [a, b]
+  by_cases a : l = 1 <;> by_cases b : norm cn = 1 ∨ isE ss cn = true <;> simp [a, b]
 theorem lb_add (l c : Nat) : lb l + (if wrap ss l c then 1 else 0) = lb (inl ss l c) := by
   unfold inl; split
   · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1]; rfl
   · simp
-theorem t219_ok (b : Bool) (o : W) : t219 (if b then 1 else 0) o = o ++ opn b := by
+theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b : Bool) (o : W) : t219 w (if b then 1 else 0) o = o ++ opn c b := by
   cases b
   · simp [t219, opn]
-  · have : ∀ o : W, t260 6 211114822736902 o = o ++ ([6] ++ UID ++ [6]) := fun o => by simp [t260, bpush]; decide
-    simp [t219, opn, this]
+  have e2 : w = 27 ↔ c = 2 := by
+    rcases h with ⟨rfl, rfl⟩ | h
+    · decide
+    · exact h.eq_iff Wd (.inl (.inr (.inl ⟨rfl, rfl⟩)))
+  have e3 : w = 37 ↔ c = 3 := by
+    rcases h with ⟨rfl, rfl⟩ | h
+    · decide
+    · exact h.eq_iff Wd (.inl (.inr (.inr ⟨rfl, rfl⟩)))
+  simp only [t219, beq_self_eq_true, ite_true, beq_iff_eq, e2, e3, opn]
+  split
+  · simp [t260, bpush, BID]; decide
+  · split
+    · simp [t314, t260, bpush, LID]; decide
+    · simp [t260, bpush, UID, AscSpec.IDN]; decide
 theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
 /-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/
 def atom (s : St) (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
-  (done s t).map fun (w', s2) => (opn (inFld s && s.l == 1 && t == 1) ++ w ++ shut (inFld s && s.l == 1 && t == 1) ++ w', s2, r)
+  (done s t).map fun (w', s2) => (opn (want s) (inFld s && s.l == 1 && norm t == 1) ++ w ++ shut (inFld s && s.l == 1 && norm t == 1) ++ w', s2, r)
 theorem atom_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c : UInt64} {cn : Nat} (hc : TyR P cn c) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (o w : W)
-    {z : UInt64} (hz : z = if (inFld s && s.l == 1 && cn == 1) = true then 1 else 0) :
-    StepOk t ss P ds u o i (atom s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 z o ++ w))) := by
-  rw [hz, t219_ok, t223_ok (b := inFld s && s.l == 1 && cn == 1) (by split <;> simp_all)]
-  have := fin_ok hu Wd H hc hij hj o (opn (inFld s && s.l == 1 && cn == 1) ++ w ++ shut (inFld s && s.l == 1 && cn == 1))
+    {v z : UInt64} (hv : ExR P (want s) v) (hz : z = if (inFld s && s.l == 1 && norm cn == 1) = true then 1 else 0) :
+    StepOk t ss P ds u o i (atom s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 v z o ++ w))) := by
+  rw [hz, t219_ok Wd hv, t223_ok (b := inFld s && s.l == 1 && norm cn == 1) (by split <;> simp_all)]
+  have := fin_ok hu Wd H hc hij hj o (opn (want s) (inFld s && s.l == 1 && norm cn == 1) ++ w ++ shut (inFld s && s.l == 1 && norm cn == 1))
   simpa only [atom, List.append_assoc] using this
 /-- `t222`: the end of a value inside `( @ ( … ) )` -/
 theorem t222_ok {r s : UInt64} {l l2 : Nat} (h : bget u (r + 7) = lb l) (h2 : bget u (s + 7) = lb l2) (o : W) :
@@ -110,6 +122,24 @@ theorem Stk.look (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss 
       first
         | (rw [B1]; simp [inFld]; done)
         | (rw [B1.1]; simp [inFld])
+
+/-- a field's type is known -/
+theorem Stk.want0 (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (h : inFld s = true) : want s ≠ 0 := by
+  obtain ⟨env, stk, e, c0, l⟩ := s
+  simp only at H
+  cases H with
+  | @body _ q a b p h' ex cu i0 _ _ _ f B B1 B2 B3 B4 B5 =>
+    obtain ⟨k, _, _, _⟩ := f
+    have B4' : k = .body := B4
+    subst B4'; simp [inFld] at h
+  | @part _ r' g a b p h' ex cu i0 _ _ _ f stk B B1 B2 B3 B4 B5 B6 Ba B7 =>
+    obtain ⟨k, e1, n1, l1⟩ := f
+    cases k <;> simp only [inFld, Bool.false_eq_true] at h
+    simp only [KR] at B1
+    obtain ⟨_, hps, _, _, _, _, _, _, _, _, _, R⟩ := B1
+    cases R with
+    | nil => exact absurd rfl hps
+    | cons R1 R2 R3 => simpa [want] using (TyR.pos Wd R2).1
 
 /-! ### `P.mk` -/
 theorem mk_iff {l m r : W} (h : identTok l = some (m, r)) : pieces m = [MK] ↔ m = [1, 109, 1, 107, 0] := by
@@ -190,7 +220,7 @@ theorem Rows.map {l a b} (H : Rows (FldR t ss P) u a b l) : Rows (ParR P) u a b 
   induction H with
   | nil => exact .nil
   | cons h1 h2 _ ih => exact .cons h1 h2.2.2.1 ih
-theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 2 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 2]? = some s := by
+theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 4]? = some s := by
   simp only [codeOf, Option.map_eq_some_iff] at h
   obtain ⟨k, h, rfl⟩ := h
   obtain ⟨h1, h2, h3⟩ := List.findIdx?_eq_some_iff_getElem.1 h
