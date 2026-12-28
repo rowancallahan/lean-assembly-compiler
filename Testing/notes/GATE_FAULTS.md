@@ -21,6 +21,7 @@ unsigned, **M2** `^^^` becomes `|||`, **M3** `>>>` signed, **N** no ownership ch
 | varshift, regress | `amount_probe`, `nn_extra` passed with R (as above) | minimums |
 | regress_slow | `feat_hand` passed with R: 517 programs refused, "0 findings" (the step still failed, through its other scripts) | a minimum: a quarter accepted; the good compiler has 228 |
 | regress_slow | `check_armenc` passed with R: it takes its samples from compiled code, 1,421 instructions instead of 19,268 | every example must compile, at least 10,000 instructions |
+| all | a missing dependency: SKIP, "no FAIL", exit 0 | a SKIP that `ALLOW_SKIP` does not name fails; the last line names the skipped steps |
 | (selfhost) | `test_native.sh`: a failing `cmp .. && echo` does not stop it; the step failed all the same, it looks for the text | `;` |
 | generated | a changed byte in `GA_arm.bin` (selfhost catches it) | its SHA256SUMS and `B2.sha256` are checked |
 
@@ -71,5 +72,4 @@ It cannot fail on a changed *definition* under a statement, which happens in eve
 
 * `nanogen.py` (fuzz_qemu, fuzz_j, terms): most programs ignore their input, so a wrong operator rarely shows. `arith` and `feat_fuzz` do not have this problem.
 * `owndiff`: 18 of 200 verdicts differ from its Python model, which does not know the reruns of OWN_PASS.md; only its 15 fixed cases can fail. `own/pass.py` covers the rules.
-* A SKIP is not a FAIL: a missing dependency gives "no FAIL" with a SKIP line.
 * The faults were planted once each. A caught fault shows that the step can fail, not that it finds every fault of that kind.
