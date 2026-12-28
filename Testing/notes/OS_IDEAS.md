@@ -28,3 +28,12 @@ From general knowledge of the machine, not tried. Always in QEMU first: the lapt
    To check: today's proofs want all blocks between 2 and 3 GiB, and a laptop has no free memory in part of that range. The starter would set up page tables that put other memory there.
 3. **Then port piece by piece, each replacing something the firmware did:** characters onto the picture memory; the keyboard (the internal one of ThinkPads speaks the old PS/2 protocol, small); the timer; only then storage (NVMe, medium). Leave wifi, graphics acceleration and power management.
    Each needs reads and writes with an effect, which `Spec` does not have.
+
+## The owner's route (2026-12-28): "started directly by firmware then we expand to making windows manager etc"
+
+1. `nanobox` (all tools of `Testing/programs/cli` in one program, as BusyBox; the idea only, BusyBox is GPL-2.0) under Linux.
+2. The same, started by the firmware, with a line to type commands. In QEMU first, then on the T480.
+3. Text drawn by nano into the picture memory: font, cursor, scrolling.
+4. Windows: rectangles with an order. The picture is a function of the list of windows, so it has a small specification: every pixel shows the topmost window that covers it, or the background.
+   One picture per key can be made anew with today's nano; a picture kept and changed in place, and a mouse that moves smoothly, need the memory design.
+5. Several programs at once, each with its window: switching between them, memory that is separate. This is where a kernel in the manner of seL4 begins.
