@@ -360,15 +360,19 @@ def shut (b : Bool) : W := if b then [7, 7] else []
 def tid (ss : List S) (c : Nat) : W :=
   let n (c : Nat) := match row ss c with | some s => s.name.drop 1 | none => [0]
   [14, 1, 64, 1, 58] ++ (if isO ss c then [1, 32] ++ (if c = 4 then [0] else n (c - 1)) else n c)
-/-- `let x : T := let …` (also after `(`s) occurs, `T` these words: a block, which the number rule accepts only where its type is known, as in an argument -/
-def blk (T : W) : Nat → W → Bool
+/-- `T := let …` (also after `(`s), `T` the type `c` -/
+def blkAt (ss : List S) (c : Nat) (r : W) : Bool := match named ss r with
+  | some (c', 9 :: r1) => c' == c && (opens r1).head? == some 2
+  | _ => false
+/-- `let x : T := let …` occurs for the type `c`: a block, which the number rule accepts only where its type is known, as in an argument -/
+def blk (ss : List S) (c : Nat) : Nat → W → Bool
   | 0, _ => false
   | f + 1, ts => match splitTok ts with
-    | some (a, r) => (a == [8] && (T ++ [9]).isPrefixOf r && (opens (r.drop (T.length + 1))).head? == some 2) || blk T f r
+    | some (a, r) => (a == [8] && blkAt ss c r) || blk ss c f r
     | none => false
 /-- `def @:T ( a : … ) : … := a`, if `ts` needs it -/
-def tdef (ss : List S) (c : Nat) (T ts : W) : W :=
-  if blk T (ts.length + 1) ts then [1] ++ tid ss c ++ [6, 14, 1, 97, 0, 8] ++ tyW ss c ++ [7, 8] ++ tyW ss c ++ [9, 14, 1, 97, 0] else []
+def tdef (ss : List S) (c : Nat) (ts : W) : W :=
+  if blk ss c (ts.length + 1) ts then [1] ++ tid ss c ++ [6, 14, 1, 97, 0, 8] ++ tyW ss c ++ [7, 8] ++ tyW ss c ++ [9, 14, 1, 97, 0] else []
 
 /-- the values of the fields from `i` up to `j` of variable `p`, a `,` after each -/
 def keep (s : S) (p : W) (i j : Nat) : W := ((s.flds.drop i).take (j - i)).flatMap fun f => sub p f.val ++ [15]
@@ -609,7 +613,7 @@ def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
 def two (ss : List S) : Nat → W → Option (List W × W)
   | 0, _ => none
   | f + 1, ts => match name ts with
-    | some (a, r) => (name r).bind fun (x, r1) => if okVar ss a then (two ss f r1).map fun (l, r2) => (x :: l, r2) else none
+    | some (a, r) => (name r).bind fun (x, r1) => if okVar ss a && (pieces x.tail).length == 1 then (two ss f r1).map fun (l, r2) => (x :: l, r2) else none
     | none => some ([], ts)
 /-- the groups `( a c@1 b c@2 : T ) …` of a constructor: its fields with their types, no `Buf` and no list -/
 def cflds (ss : List S) : Nat → W → Option (List (W × Nat) × W)
@@ -641,9 +645,10 @@ def isLp (ss : List S) : W → Bool
 def addT (ss : List S) (s : S) : List S :=
   let s1 := ss ++ [s]
   if isO ss 4 then s1 ++ [mkO s1 (ss.length + 4)] else s1
-/-- the identities on the type `k`, whose name is `n`, and on its `Option`, if the rest `r` needs them -/
-def defT (k : Nat) (ss : List S) (n r : W) : W :=
-  (if isE ss (k + 4) then [] else tdef ss (k + 4) n r) ++ (if isO ss (k + 5) then tdef ss (k + 5) (OPW :: n) r else [])
+/-- the identities on the new type `s` and on its `Option`, if the rest `r` needs them -/
+def defT (ss : List S) (s : S) (r : W) : W :=
+  let k := ss.length + 4
+  (if isE (ss ++ [s]) k then [] else tdef (ss ++ [s]) k r) ++ (if isO ss 4 then tdef (addT ss s) (k + 1) r else [])
 
 /-- **the declarations** -/
 def top : Nat → List S → List D → W → Option W
@@ -655,15 +660,15 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => if w ≠ WHE then none else (decls ss (r1.length + 1) r1).bind fun (fs, r2) =>
-          if fs = [] ∨ fs.map (·.2) = [3] then none else let s2 := addT ss (mkS ss n fs); (top f s2 ds r2).map (defT ss.length s2 n r2 ++ ·)
+          if fs = [] ∨ fs.map (·.2) = [3] then none else let s := mkS ss n fs; (top f (addT ss s) ds r2).map (defT ss s r2 ++ ·)
       | [] => none
     else if k = IND then
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => (ctrF ss (r1.length + 1) r1).bind fun (cs, r2) =>
         if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk (cs.map (·.1)) = false then none else
-        let s2 := addT ss (if cs.all (·.2.isEmpty) then mkE n (cs.map (·.1)) (w != WHE) else mkM ss n cs)
-        (top f s2 ds r2).map (defT ss.length s2 n r2 ++ ·)
+        let s := if cs.all (·.2.isEmpty) then mkE n (cs.map (·.1)) (w != WHE) else mkM ss n cs
+        (top f (addT ss s) ds r2).map (defT ss s r2 ++ ·)
       | [] => none
     else if k = 1 then
       if isLp ss r then
@@ -700,7 +705,7 @@ def tyDs (ts : W) : Option W :=
   /- a program with `Option` starts with the declaration of `Option UInt64` -/
   let s0 := if DotSpec.OPT.isPrefixOf ts then [mkO [] 1] else []
   let r := if DotSpec.OPT.isPrefixOf ts then ts.drop DotSpec.OPT.length else ts
-  ((top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 4 [OPW, 3] r) ++ ·)).bind fun o =>
+  ((top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 4 r) ++ ·)).bind fun o =>
     let has (n : W) (d : W) : W := if occurs n (o.length + 1) o then d else []
     let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ has BID BDEF ++ has LID LDEF ++ o
     if o'.length < 2 ^ 24 then some o' else none

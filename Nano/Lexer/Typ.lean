@@ -655,7 +655,7 @@ def t378 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, h, i => 0
   | n + 1, t, u, h, i =>
     let j := t0 t i;
-    if bget t i == 14 then (if (if bget t j == 14 then t211 t u h (i + 1) else 0) == 1 then t378 n t u h (t0 t j) else 0) else i
+    if bget t i == 14 then (if (if bget t j == 14 then (if t201 16777216 t (j + 1) == 0 then 0 else t211 t u h (i + 1)) else 0) == 1 then t378 n t u h (t0 t j) else 0) else i
 def t379 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, j, c, u => u
   | n + 1, t, i, j, c, u =>
@@ -679,7 +679,7 @@ def t310 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → UInt64 × Buf �
   | 0, t, h, i, u, z => (0, u, z)
   | n + 1, t, h, i, u, z =>
     if bget t i == 14 then
-      if (if t245 t (i + 1) == 1 then 0 else if t203 16777216 t z (i + 1) 0 (bsize z) == 0 then t201 16777216 t (i + 1) else 0) == 1 then
+      if (if t245 t (i + 1) == 1 then 0 else if t203 16777216 t z (i + 1) 2 (bsize z) == 0 then t201 16777216 t (i + 1) else 0) == 1 then
         let (j, u1) := t380 16777216 t h (t0 t i) u;
         if j == 0 then (0, u1, z) else t310 n t h j u1 (t26 (t26 z (i + 1)) (bsize u1))
       else (0, u, z)
@@ -719,7 +719,7 @@ def t388 (t : Buf) (h c : UInt64) (u : Buf) : Buf :=
 -- the type c is declared, the text goes on at i: the row of its `Option` and the defs `@:T`
 def t389 (t : Buf) (c i : UInt64) (u o : Buf) : Buf × Buf :=
   let o1 := if 2 < t311 u c then o else t387 t u c i o;
-  if bget u 0 == 1 then
+  if (if 16777216 < bsize u then 0 else bget u 0) == 1 then
     let u1 := t388 t c c u;
     (u1, t387 t u1 (bsize u1 - 13) i o1)
   else (u, o1)
