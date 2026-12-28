@@ -6,6 +6,7 @@ import glob, os, shutil, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + "/../../.."); O = os.path.abspath(sys.argv[1]); sys.path.insert(0, H + "/../enumnative"); import both
 RULES = {  # name: (file, old, new)
  "place": ("../Parser/NumSpec", "!(isAt p i && waits f e)", "!(i == 0 && isAt p i && waits f e)"),   # `@` known by its place: the types stage may write a def in front of it
+ "drops": ("DotSpec", " ∧ ¬ drops r2 w' then", " then"),   # `deriving` on a type with fields is read and dropped
  "pad": ("TypSpec", "let a := (s.ars.take i).sum\n", "let a := (s.ars.take (i - 1)).sum\n"),
  "tag": ("TypSpec", "  | [i] => 5 :: LexSpec.le8 i\n", "  | [i] => 5 :: LexSpec.le8 (if i = 1 then 0 else if i = 0 then 1 else i)\n"),
  "swap": ("DsSpec", "clets c (k + 1) r", "clets c (if k = 1 then 1 else k + 1) r"),

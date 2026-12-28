@@ -1,5 +1,5 @@
 """typerec.py: the type records (Nano/Expr/TypeRec.lean, Testing/notes/TYPE_REC.md) of a few programs, word for word, and programs whose `m` takes or gives a value
-of a user's type: nano must refuse them, as no encoding is defined.  Lean accepts most of them.  `chk.nano` compares the records of EVERY accepted program of this
+of a user's type: nano must refuse them, as no encoding is defined.  Lean accepts most of them; `chk.run` asks it about every program here.  `chk.nano` compares the records of EVERY accepted program of this
 folder's tests with its text.  Run build.sh first.  Test glue, proves nothing."""
 import os, shutil, chk
 P = "structure P where\n  x : UInt64\n  y : UInt64\n"; R = "structure R where\n  p : P\n  z : UInt64\n  q : P\n"; W = "structure W where\n  only : UInt64\n"
@@ -16,7 +16,7 @@ REC = {"none": (M, ""), "one": (P + M, f"P | x:{U} y:{U} | {p} | undefined\n"), 
   "one line": ("structure V where v : UInt64\n" + M, f"V | v:{U} | {U} | undefined\n")}
 o = lambda n, t: f"Option {n} | none some(val:{n}) | ({U} × {t}) | undefined\n"; H = o(U, U) + f"Bool | false true | {U} | undefined\n" + o("Bool", U); SH = "inductive S where\n  | circle (r : UInt64)\n  | rect (w h : UInt64)\n  | dot\n"; T4 = f"({U} × ({U} × ({U} × {U})))"
 REC.update({"sum": (SH + M, f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} | undefined\n"),
-  "sum of types": (P + "inductive C where | r | g\ninductive E where | a (p q : P) (c : C) | b deriving DecidableEq\n" + M, f"P | x:{U} y:{U} | {p} | undefined\nC | r g | {U} | undefined\nE | a(p:P, q:P, c:C) b() deriving DecidableEq | ({U} × ({p} × ({p} × {U}))) | undefined\n"),
+  "sum of types": (P + "inductive C where | r | g\ninductive E where | a (p q : P) (c : C) | b\n" + M, f"P | x:{U} y:{U} | {p} | undefined\nC | r g | {U} | undefined\nE | a(p:P, q:P, c:C) b() | ({U} × ({p} × ({p} × {U}))) | undefined\n"),
   "option": ("def h (o : Option UInt64) : UInt64 := match o with | none => 0 | some x => x\n" + M, H), "option in types": (P + SH + "structure Q where\n  o : Option P\n  s : Option S\n" + M,
     H + f"P | x:{U} y:{U} | {p} | undefined\n" + o("P", p) + f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} | undefined\n" + o("S", T4) + f"Q | o:Option P s:Option S | (({U} × {p}) × ({U} × {T4})) | undefined\n" + o("Q", f"(({U} × {p}) × ({U} × {T4}))"))})
 NO = ["def m (p : P) : List UInt8 := put [] p.x", "def m (i : List UInt8) : P := ⟨rd i 0, 1⟩", "def m (i : List UInt8) (p : P) : List UInt8 := put [] p.x", "def m (p : P) (i : List UInt8) : List UInt8 := put [] p.x",
@@ -34,7 +34,7 @@ NO += [SH + s for s in ["def m (s : S) : List UInt8 := match s with | .circle r 
 NO += ["def m (o : Option UInt64) : List UInt8 := match o with | none => [] | some x => put [] x", "def m (i : List UInt8) : Option UInt64 := none", "def m (i : List UInt8) : Option UInt64 := some (rd i 0)", "def m (i : List UInt8) : Option (List UInt8) := some i",
   "def m (i : List UInt8) : List UInt8 := none", "def m (i : Option (List UInt8)) : List UInt8 := []", "def m (i : List (Option UInt64)) : List UInt8 := []"]
 for k, s in enumerate(NO): open(f"{D}/no{k}.src", "w").write(P + R + W + s + "\n")
-v = chk.nano(D)
+v = chk.run(D, [(n.replace(" ", "_"), s) for n, (s, _) in REC.items()] + [(f"no{k}", P + R + W + s + "\n") for k, s in enumerate(NO)])   # Lean is asked about every program: what nano accepts, Lean accepts
 for n, (_, r) in REC.items(): n = n.replace(" ", "_"); assert v[n] == "ACCEPT", (n, v[n]); g = open(f"{D}/{n}.rec").read(); assert g == r, (n, g, r)
 for k, s in enumerate(NO): assert v[f"no{k}"].startswith("REJECT"), (s, v[f"no{k}"])
 print(len(REC), "records as expected;", len(NO), "programs with a structure, an enum, a Bool, a type with fields or an Option as input or output refused; BAD 0")

@@ -74,6 +74,11 @@ T = [
    "def h (a : UInt64) :\nOption\nUInt64 := some a\n", "def h (a : UInt64) :\nOption\n  UInt64 :=\n  some a\n", P + "def h (a : UInt64) :\nOption\nUInt64 := let q : Option\n   P := some ⟨a, 1⟩\n  match q with | none => none | some p => some p.x\n")],
  *["?" + u("match s with | ⟨x, y⟩ => (match x with | none => y | some z => z)".replace("match s", "let s : Q := ⟨o, a⟩; match s"), "structure Q where\n" + d) for d in ("  o : Option\n    UInt64\n  y : UInt64\n", "  o :\n    Option UInt64\n  y : UInt64\n", "  o :\n  Option UInt64\n  y : UInt64\n",
    "  o : Option\n  UInt64\n  y : UInt64\n", "  o :\nOption\nUInt64\n  y : UInt64\n")],
+ # `deriving` on a type with fields: Lean wants an instance for every field's type (more in derive.py)
+ *["-" + u("1", D + f"inductive E where\n  | a (p : {t}) | b\n  deriving {k}\n") for t, D in (("P", P), ("C", C), ("Buf", "")) for k in ("DecidableEq", "BEq", "Repr", "Repr, BEq")], "?" + u("1", "inductive E where\n  | a (p : UInt64) | b\n  deriving Repr\n"), "?" + u("1", P + "inductive E where\n  | a (p : P) | b\n  deriving Inhabited\n"),
+ "+" + u("1", "inductive E where\n  | a | b\n  deriving Repr, Inhabited, DecidableEq\n"),
+ # `none` and `some` where no type is expected (facts.txt has them too; here so that plant.py's `anytype` finds them)
+ "-" + u("let q := none; 1"), "-" + u("let q := none; a"), "?" + u("let q := none; match q with | none => 1 | some x => x"), "?" + u("let q := some a; 1"), "-" + u("let q := some .red; 1", C), "?" + u("let q := some C.red; match q with | none => 1 | some c => 2", C), "?" + u("let q := some (P.mk a b); 1", P),
  # with a `let` of a written type: its def `@` stands behind the declaration of `Option`
  "+" + u("let v : UInt64 := a + 1; let q : Option UInt64 := some v; match q with | none => 0 | some x => x"), "+" + u("let c : C := .red; let v : UInt64 := a; match o with | none => v | some x => match c with | .red => x | .green => v", C),
  "+" + u("let v : UInt64 := match s a with | .circle r => r | .rect w h => w + h | .dot => 1; if 1 < v then v else 2", SH + "def s (a : UInt64) : S := if a < 2 then .dot else .rect a 3\n"),
