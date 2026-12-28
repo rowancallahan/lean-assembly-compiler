@@ -55,7 +55,7 @@ theorem t220_rej (t u : Buf) (r i w ia m : UInt64) (o : Buf) : Rej u (t220 t u r
 theorem prim_ok (Wd : World t ss P u) {n : Nat} (h0 : n ≠ 0) (h3 : n ≤ 3) :
     KR t ss P u (.args (List.replicate n 1) 1 0) 8 10 (10 - UInt64.ofNat n * 2) 0 := by
   have B := Wd.base
-  generalize (if isO ss 4 = true then (1 : UInt64) else 0) = g0 at B
+  generalize bget u 0 = g0 at B
   have e : ∀ (a b c : List UInt64), At u 0 (a ++ b ++ c) → At u a.length b := fun a b c h => by simpa using h.left.right
   have T : TyR P 1 10 := .inl (.inl ⟨rfl, rfl⟩)
   have r8 : Rows (ParR P) u 8 10 [1] := .cons (x := 0) (e [g0, 3, 256, 0, 0, 10, 0, 10] [0, 10] _ B) T .nil

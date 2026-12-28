@@ -62,8 +62,10 @@ def EnR (t u : Buf) (p : UInt64) (s : S) : Prop := ∃ a a0 f e : UInt64,
   (if s.flds = [] then s.ctrs ≠ [] ∧ a0 = 1 else 24 ≤ a0.toNat) ∧ (s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) ∧ (s.eq = true → s.flds = []) ∧ (s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
-  base : At u 0 [if isO ss 4 then 1 else 0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
+  base : At u 0 [bget u 0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
     0, 0, 9, 27, 10, 10, 20, 21, 23, 23, 0, 0, 9, 37, 10, 10, 23, 25, 27, 27]
+  /-- `u[0]`: the program has `Option` -/
+  flag : ss ≠ [] → bget u 0 = if isO ss 4 then 1 else 0
   len : P.length = ss.length
   row : ∀ k p, P[k]? = some p → 46 < p.toNat ∧ TyRow t ss P u (k + 4) p
   inj : ∀ (j k : Nat) p, P[j]? = some p → P[k]? = some p → j = k
@@ -110,7 +112,10 @@ theorem EnR.app {p : UInt64} {s : S} (h : EnR t u p s) (w : W) : EnR t (u ++ w) 
   obtain ⟨a, a0, f, e, h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨a, a0, f, e, h1.app w, h2.app w, h3.app w, h4, h5.app w, h6⟩
 theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
-  ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
+  have e : bget (u ++ w) 0 = bget u 0 := by
+    have := H.base.lt; simp only [List.length_cons] at this
+    rw [BufL.bget_eq_getD, BufL.bget_eq_getD]; simp only [UInt64.toNat_zero, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_left (by omega)]
+  ⟨by rw [e]; exact H.base.app w, by rw [e]; exact H.flag, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
     fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.sum⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
@@ -171,7 +176,7 @@ theorem TyR.same {c c' p p'} (W : World t ss P u) (h : TyR P c p) (h' : TyR P c'
 theorem TyR.trow {c p} (W : World t ss P u) (h : TyR P c p) : TyRow t ss P u c p := by
   rcases h with h | ⟨h1, h2⟩
   · have B := W.base
-    generalize (if isO ss 4 = true then (1 : UInt64) else 0) = g0 at B
+    generalize bget u 0 = g0 at B
     have e : ∀ (a b c : List UInt64), At u 0 (a ++ b ++ c) → At u a.length b := fun a b c h => by simpa using h.left.right
     rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · refine ⟨0, 0, 9, 10, 10, 1, 2, 4, 4, e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
