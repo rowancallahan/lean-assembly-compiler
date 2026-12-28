@@ -20,7 +20,8 @@ class VM:
         while True:
             r = json.loads(self.f.readline()); assert "error" not in r, r
             if "return" in r: return r["return"]
-    def key(self, ks, hold=8): self.do("send-key", keys=[{"type": "qcode", "data": k} for k in ks], **{"hold-time": hold}); time.sleep(hold / 1000 * 2 + .004)
+    def key(self, ks, hold=4): self.do("send-key", keys=[{"type": "qcode", "data": k} for k in ks], **{"hold-time": hold}); time.sleep(hold / 1000 * 2 + .004)
+    def down(self, k, d): self.do("input-send-event", events=[{"type": "key", "data": {"down": d, "key": {"type": "qcode", "data": k}}}]); time.sleep(.012)
     def type(self, s):
         for c in s: self.key(keys(c))
     def pixels(self):   # -> width, lines of pixels: 1 for white, 0 for black, 2 for anything else
