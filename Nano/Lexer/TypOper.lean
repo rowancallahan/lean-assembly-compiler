@@ -447,9 +447,10 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       refine ⟨by omega, ?_⟩
       rw [show s.env.length - (s.env.length - n) - n = 0 by omega, List.drop_zero]) (by
       intro f fs' h h2; rw [es] at h; injection h with h _; subst h; cases h2)
+    have IQ := t325_ok (by omega) Wd (.inr hc)
     have IB := t322_ok L (by omega) Wd (.inr hc)
     simp only [KR] at KK; subst KK
-    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, t323, IB, beq_iff_eq]
+    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, t323, IB, IQ, beq_iff_eq]
     by_cases q33 : bget t i = 33
     · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20 ∨ (33 : UInt64) = 60) by decide, show ¬ ((33 : UInt64) = TST) by decide, ite_false]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q33 (by decide))).1, (j1 (N q33 (by decide))).2, rfl⟩
@@ -471,15 +472,15 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), bpush o (bget t i)) := fun k k0 q => by
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q k0)).1, (j1 (N q k0)).2, rfl⟩
       rw [← es]; exact gc
-    have ck : (if cu = 10 then k1 else if bget t i = 23 then (if isB ss s.c = true then 1 else 0) else 0) = 1 ↔ (s.c = 1 ∨ (bget t i = 23 ∧ isB ss s.c = true)) := by
+    have ck : (if cu = 10 then k1 else if bget t i = 23 then (if isQ ss s.c = true then 1 else 0) else 0) = 1 ↔ (s.c = 1 ∨ (bget t i = 23 ∧ isQ ss s.c = true)) := by
       by_cases a : cu = 10
       · simp [a, c10.1 a, k1]
       · have : ¬ s.c = 1 := fun h => a (c10.2 h)
-        by_cases b : bget t i = 23 <;> by_cases c : isB ss s.c = true <;> simp [a, this, b, c]
+        by_cases b : bget t i = 23 <;> by_cases c : isQ ss s.c = true <;> simp [a, this, b, c]
     simp only [ck]
     by_cases q : bget t i = 23 ∨ bget t i = 20 ∨ bget t i = 60
     · simp only [q, ite_true]
-      by_cases hk : s.c = 1 ∨ (bget t i = 23 ∧ isB ss s.c = true)
+      by_cases hk : s.c = 1 ∨ (bget t i = 23 ∧ isQ ss s.c = true)
       · simp only [hk, ite_true]
         have : (if bget t i = 23 then i + 1 else if bget t i = 20 then i + 1 else if bget t i = 60 then i + 1 else 0) = i + 1 := by
           rcases q with q | q | q <;> simp [q]
