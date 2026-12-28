@@ -169,7 +169,7 @@ theorem t6_full : ∀ (n : Nat) (a b : UInt64) (o : W), a.toNat + n ≤ b.toNat 
 
 /-- the defs of `@`, `@b`, `@l` that are used -/
 def pre3 (a b c : Bool) : W := (if a then AscSpec.IDDEF else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
-theorem t277_ok {x y z : UInt64} {a b c : Bool} (h1 : x = 1 ↔ a = true) (h2 : y = 1 ↔ b = true) (h3 : z = 1 ↔ c = true) : t277 x y z = pre3 a b c := by
+theorem t277_ok {x y z : UInt64} {a b c : Bool} (h1 : x = 1 ↔ a = true) (h2 : y = 1 ↔ b = true) (h3 : z = 1 ↔ c = true) : t277 x y z bnew = pre3 a b c := by
   have u0 : t136 bnew = AscSpec.IDDEF := by decide
   simp only [t277, beq_iff_eq, h1, h2, h3, u0, pre3]
   cases a <;> cases b <;> cases c <;> decide
@@ -182,7 +182,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
   have st : (bsize t).toNat = t.length := size_nat (by omega)
   have E : t255 t = if t254 16777216 t 0 == 1 then t else
       let o := t253 16777216 (t6 16777216 t 0 (bsize t) (bpush bnew 0)) 0 1 t259 bnew
-      let r := t6 16777216 o 0 (bsize o) (t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108))
+      let r := t6 16777216 o 0 (bsize o) (t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew)
       if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew := rfl
   rw [E]
   by_cases h : t254 16777216 t 0 = 1
@@ -227,7 +227,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
   by_cases lo : o.length < 16777216
   · have K0 := occ_ok L M1
     have K1 := occ_ok lo M1
-    have R : t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) =
+    have R : t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew =
         pre3 (!occurs UID (t.length + 1) t && occurs UID (o.length + 1) o) (occurs BID (o.length + 1) o) (occurs LID (o.length + 1) o) := by
       refine t277_ok ?_ (occ_ok lo M2) (occ_ok lo M3)
       by_cases k : t256 16777216 t 0 4 64 = 1
@@ -249,7 +249,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
     · simp only [long (p ++ o) (by omega) (by omega), ite_false]; exact .inl rfl
   · left
     have so : (bsize o).toNat = o.length := size_nat (by omega)
-    generalize hp : t277 _ _ _ = p
+    generalize hp : t277 _ _ _ bnew = p
     have lp : p.length ≤ 100 := by
       rw [← hp, t277_ok (a := _) (b := _) (c := _) (decide_eq_true_iff).symm (decide_eq_true_iff).symm (decide_eq_true_iff).symm]; exact pre3_len _ _ _
     have f := t6_full (t := o) 16777216 0 (bsize o) p (by rw [so]; simp; omega)
