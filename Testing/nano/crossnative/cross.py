@@ -126,7 +126,8 @@ class G:
         r = s.r; n = f"l{len(s.lp)}"; k = r.choice([2, 3, 3, 4]); ts = [r.choice("UNCBPEOQ") for _ in range(k)]; c = r.randrange(k); ts[c] = "N"; res = r.choice("UNCBPEOQ")
         if "U" not in ts: ts.append("U"); k += 1
         ia = [i for i in range(k) if ts[i] == "U"][0]; nm = ["a" if i == ia else f"s{i}" for i in range(k)]; env = [(nm[i], ts[i]) for i in range(k) if i != c]
-        z = s.blk(res, env, 1); rec = f"{n} {' '.join('j' if i == c else s.at(ts[i], env, 1) for i in range(k))}"
+        z = s.blk(res, env, 1); env = env + [('j', 'N')] * 2 if s.p(.7) else env   # the predecessor as a value
+        rec = f"{n} {' '.join('j' if i == c else s.at(ts[i], env, 1) for i in range(k))}"
         if s.p(.3): v = s.fresh(); u = r.choice("UNP"); rec = f"let {v}{' : P' if u == 'P' else ''} := {s.ex(u, env, 1)}; {rec}"
         if s.p(.3): rec = f"if {s.cond(env, 0)} then {s.ex(res, env, 1)} else {rec}"
         z, rec = (f"({e})" if e.startswith("match") else e for e in (z, rec))
