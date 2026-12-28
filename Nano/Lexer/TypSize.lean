@@ -149,6 +149,12 @@ theorem armW_len (l : List Nat) : (armW l).length ≤ 40 * l.length + 9 := by
   have m : MUW.length = 4 := rfl
   have := orW_len l
   unfold armW; split <;> simp only [List.length_append, List.length_cons, List.length_nil, m] <;> omega
+/-- the same for an operand of `opnd`, with what may stand around it -/
+theorem atom_step {s : St} (ok : okS s.stk) {b : Bool} {c : Nat} {w0 r0 w r : W} {s' : St} {n : Nat}
+    (h : ((done s c).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) (h1 : r0.length < n) (h2 : w0.length + 9 ≤ 33554432 * (n - r0.length)) :
+    StepLen ss s s' n w r := by
+  have o1 := opn_len b; have o2 := shut_len b
+  exact fin_step ok h h1 (by simp only [List.length_append]; omega)
 
 theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : StepLen ss s s' ts.length w r := by
   unfold opnd at H
@@ -264,7 +270,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
           have G := fc_drop p t'.flds k
           refine push_len ok (by trivial) (by omega) ?_
           have e : flds ss c = t'.flds := by simp [flds, hr]
-          have ho := opn_len (wrap ss s.l f.ty r3)
+          have ho := opn_len (wrap ss s.l f.ty)
           rw [List.length_append, List.length_append, keep_len, List.drop_zero, Nat.sub_zero]
           simp only [phiK, e, List.length_singleton]; omega
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
@@ -272,20 +278,18 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
     · cases H
   replace H := ite_some H
   rcases H with ⟨-, H⟩ | ⟨-, H⟩
-  · refine fin_step ok H (by omega) ?_
-    have o1 := opn_len (inFld s && s.l == 1); have o2 := shut_len (inFld s && s.l == 1)
-    simp only [List.length_append]; omega
+  · exact atom_step ok H (by omega) (by omega)
   replace H := ite_some H
   rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · simp only [List.length_cons] at tl
-      exact fin_step ok H (by omega) (by simp; omega)
+      exact atom_step ok H (by omega) (by simp; omega)
     · cases H
   replace H := ite_some H
   rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · rename_i c _
-      exact fin_step ok H (by omega) (by have := valW_len Q c la; omega)
+      exact atom_step ok H (by omega) (by have := valW_len Q c la; omega)
     · split at H
       · refine fin_step ok H (by omega) ?_
         simp only [ctrW, List.length_append, List.length_cons, le8_len]; have : AscSpec.IDN.length = 4 := rfl
@@ -296,7 +300,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
         · simp only [Option.bind_eq_some_iff] at H
           obtain ⟨d, -, H⟩ := H
           split at H
-          · exact fin_step ok H (by omega) (by omega)
+          · exact atom_step ok H (by omega) (by omega)
           · split at H
             · cases H
             · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
@@ -313,7 +317,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
     · simp only [Option.bind_eq_some_iff] at H
       obtain ⟨n, -, H⟩ := H
       split at H
-      · exact fin_step ok H (by omega) (by omega)
+      · exact atom_step ok H (by omega) (by omega)
       · split at H
         · cases H
         · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3

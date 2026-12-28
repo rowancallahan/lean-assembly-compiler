@@ -355,6 +355,8 @@ theorem arm_g {env : List (W × Nat)} {c : Nat} : ∀ (f : Nat) {seen l : List N
     · exact arm_g f (g_tail g (by decide)) h
     · cases h
 
+theorem atom_g {s : St} (ok : okF s.stk) {b : Bool} {c : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s c).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r))
+    (hw : Fg w0) (hr : TokQ r0) : StepG s' w r := fin_g ok h (((opn_fg _).app hw).app (shut_fg _)) hr
 theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht : TokQ ts) (H : opnd ss ds s ts = some (w, s', r)) : StepG s' w r := by
   unfold opnd at H
   replace H := Option.bind_eq_some_iff.1 H
@@ -458,11 +460,11 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       · exact .id g
       · exact g
       · simp at h5; exact absurd h5 g
-    exact fin_g ok H (((opn_fg _).app fa).app (shut_fg _)) g0
+    exact atom_g ok H fa g0
   replace H := ite_some H
   rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
-    · exact fin_g ok H (.kws _ (by decide)) (g_tail g0 (by decide))
+    · exact atom_g ok H (.kws _ (by decide)) (g_tail g0 (by decide))
     · cases H
   replace H := ite_some H
   rcases H with ⟨h14, H⟩ | ⟨-, H⟩
@@ -473,7 +475,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       · rw [g] at h14; simp at h14
       · simp at h14; exact absurd h14 g
     split at H
-    · exact fin_g ok H (valW_fg T _ na) g0
+    · exact atom_g ok H (valW_fg T _ na) g0
     · split at H
       · exact fin_g ok H (ctrW_fg _) g0
       split at H
@@ -482,7 +484,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
         · simp only [Option.bind_eq_some_iff] at H
           obtain ⟨d, -, H⟩ := H
           split at H
-          · exact fin_g ok H (.id na) g0
+          · exact atom_g ok H (.id na) g0
           · split at H
             · cases H
             · cases H; exact ⟨.id na, g0, push_ok ok trivial⟩
@@ -499,7 +501,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       obtain ⟨n, hn, H⟩ := H
       have fk := Fg.kw _ (arity_tag hn)
       split at H
-      · exact fin_g ok H fk g0
+      · exact atom_g ok H fk g0
       · split at H
         · cases H
         · cases H; exact ⟨fk, g0, push_ok ok trivial⟩

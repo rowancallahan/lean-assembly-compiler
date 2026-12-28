@@ -6,8 +6,9 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {i j : UInt64} {m : W} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (hi1 : (i + 1).toNat = i.toNat + 1)
-    (hs : slice t i.toNat j.toNat = 14 :: m) (hm : identTok (t.drop (i + 1).toNat) = some (m, t.drop j.toNat)) {w : UInt64} (hw : ExR P (want s) w) (o : W) :
-    StepOk t ss P ds u o i (nameR ss ds s m (t.drop j.toNat)) (t220 t u r i j w (if inArgs s = true then 1 else 0) o) := by
+    (hs : slice t i.toNat j.toNat = 14 :: m) (hm : identTok (t.drop (i + 1).toNat) = some (m, t.drop j.toNat)) {w : UInt64} (hw : ExR P (want s) w) (o : W)
+    {z : UInt64} (hz : z = if (inFld s && s.l == 1) = true then 1 else 0) :
+    StepOk t ss P ds u o i (nameR ss ds s m (t.drop j.toNat)) (t220 t u r i j w (if inArgs s = true then 1 else 0) z o) := by
   have L := ht.1
   obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu
   have r5 := A.rd (by omega) 5 (by simp); have r7 := A.rd (by omega) 7 (by simp)
@@ -18,6 +19,10 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [t220, r5, r7]
   generalize t312 t u h w (i + 1) = ek at TC ⊢
   obtain ⟨ce, ck⟩ := ek
+  have T10 : ∀ {n x}, TyR P n x → (x = 10 ↔ n = 1) := fun h => h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
+  have Z : ∀ {n x}, TyR P n x → (if x = 10 then z else 0) = if (inFld s && s.l == 1 && n == 1) = true then (1 : UInt64) else 0 := by
+    intro n x h
+    by_cases e : n = 1 <;> simp [T10 h, e, hz]
   cases el : local? ss s.env (14 :: m) with
   | some c =>
     rw [el] at T; obtain ⟨pt, T1, T2⟩ := T
@@ -33,9 +38,10 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have c6 : pt + 1 + 6 = pt + 7 := by rw [UInt64.add_assoc]; rfl
     have c7 : pt + 1 + 7 = pt + 8 := by rw [UInt64.add_assoc]; rfl
     have c1 : pt + 1 - 1 = pt := by simp
-    simp only [T2, beq_iff_eq, n0, n1, ite_false, show ¬ ((0 : UInt64) = 1) by decide, c6, c7, c1, w7, w8]
+    have e11 : pt + 1 = 11 ↔ pt = 10 := by rw [show (11 : UInt64) = 10 + 1 from rfl, UInt64.add_left_inj]
+    simp only [T2, beq_iff_eq, e11, n0, n1, ite_false, show ¬ ((0 : UInt64) = 1) by decide, c6, c7, c1, w7, w8]
     rw [t208_eq L (by omega) ⟨m, _, rfl, hm⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← valW_eq (nam_of ht hm)]
-    exact fin_ok hu Wd H T1 hij hj o _
+    exact atom_ok hu Wd H T1 hij hj o _ (Z T1)
   | none =>
     rw [el] at T; simp only at T
     simp only [nameR, el]
@@ -139,7 +145,7 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · simp only [glbR, List.length_singleton, ite_true, el, Option.isSome_none, Bool.false_eq_true, ite_false, ed, Option.bind_some]
             by_cases hp : dd.ps = []
             · have : a' = b' := by rw [hp] at D3; cases D3; rfl
-              simp only [this, ite_true, hp]; exact fin_ok hu Wd H D2 hij hj o _
+              simp only [this, ite_true, hp]; exact atom_ok hu Wd H D2 hij hj o _ (Z D2)
             · have : a' ≠ b' := by
                 intro e; have := D3.lt (by omega); rw [e] at this; have := List.length_pos_iff.2 hp; omega
               simp only [this, ite_false, hp]

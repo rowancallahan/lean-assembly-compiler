@@ -49,13 +49,13 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     rw [drop_cons' (by omega), ← BufL.bget_eq_getD, i2, j2]
   have O : opnd ss ds s (t.drop i.toNat) =
       if bget t (i + 1) = LA then (row ss (want s)).bind fun t' => (t'.flds.head?).map fun f =>
-        (([6] : W) ++ opn (wrap ss s.l f.ty (t.drop (i + 2).toNat)), push s (.anon (want s) 0) f.ty (inl ss s.l f.ty (t.drop (i + 2).toNat)), t.drop (i + 2).toNat)
+        (([6] : W) ++ opn (wrap ss s.l f.ty), push s (.anon (want s) 0) f.ty (inl ss s.l f.ty), t.drop (i + 2).toNat)
       else if bget t (i + 1) = LB then (fldEq ss (want s) (t.drop (i + 2).toNat)).bind fun (k, f, r2) =>
-        if k ≠ 0 then none else some ([6] ++ opn (wrap ss s.l f.ty r2), push s (.recd (want s) 0) f.ty (inl ss s.l f.ty r2), r2)
+        if k ≠ 0 then none else some ([6] ++ opn (wrap ss s.l f.ty), push s (.recd (want s) 0) f.ty (inl ss s.l f.ty), r2)
       else if bget t (i + 1) = LW then (name (t.drop (i + 2).toNat)).bind fun (p, r2) => (local? ss s.env p).bind fun c =>
         if want s ≠ c then none else
-        (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap ss s.l f.ty r3), push s (.wth c k p) f.ty (inl ss s.l f.ty r3), r3)
-      else some (opn (inFld s && wrap ss s.l (want s) (t.drop i.toNat)) ++ [6], push s .par (want s) (if inFld s && wrap ss s.l (want s) (t.drop i.toNat) then 2 else s.l), t.drop (i + 1).toNat) := by
+        (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap ss s.l f.ty), push s (.wth c k p) f.ty (inl ss s.l f.ty), r3)
+      else some (opn (inFld s && wrap ss s.l (want s)) ++ [6], push s .par (want s) (if inFld s && wrap ss s.l (want s) then 2 else s.l), t.drop (i + 1).toNat) := by
     rw [i3]; simp only [opnd, splitTok, show ¬ ((6 : UInt64) = 5) by decide, show ¬ ((6 : UInt64) = 14) by decide, ite_false, Option.bind_some]
     simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, show ¬ (([6] : W) = [ARM]) by decide, show ¬ (([6] : W) = [PRP]) by decide, ite_false, ite_true, d1, inl]
   rw [O]
@@ -68,14 +68,14 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) h5
     simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), ite_false]
     have w10 := word_okE (by omega) Wd hw
-    have B : (if g = 8 then if p = 1 then t257 t u r w i else 0 else 0) = if (inFld s && wrap ss s.l (want s) (t.drop i.toNat)) = true then (1 : UInt64) else 0 := by
+    have B : (if g = 8 then if p = 1 then t257 u r w else 0 else 0) = if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0 := by
       rw [t257_ok r7 w10]
       by_cases e8 : g = 8 <;> by_cases e1 : p = 1 <;> cases e : inFld s <;> simp_all
-    have Bl : lb s.l + (if (inFld s && wrap ss s.l (want s) (t.drop i.toNat)) = true then (1 : UInt64) else 0) =
-        lb (if inFld s && wrap ss s.l (want s) (t.drop i.toNat) then 2 else s.l) := by
+    have Bl : lb s.l + (if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0) =
+        lb (if inFld s && wrap ss s.l (want s) then 2 else s.l) := by
       cases inFld s
       · simp
-      · simpa [inl] using lb_add (ss := ss) s.l (want s) (t.drop i.toNat)
+      · simpa [inl] using lb_add (ss := ss) s.l (want s)
     simp only [B, Bl, t219_ok]
     exact .inr ⟨by simp [bpush], i + 1, goes_push hu H (k := .par) rfl (by simp) hw (by simp [isArg]) _ _, by omega, by omega, rfl⟩
   simp only [h82, ite_false]
@@ -131,7 +131,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         rw [F1] at G1; injection G1 with G1; subst G1
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         simp only [ite_true, ne_eq, not_true_eq_false, ite_false, v1, empty]
-        rw [t257_ok r7 (T10 G3), lb_add, t219_ok, ← F5]
+        rw [t257_ok r7 (T10 G3), lb_add, t219_ok]
         refine .inr ⟨by simp [bpush], _, ?_, by omega, F6, F5⟩
         exact goes_push hu H (k := .recd _ 0) ⟨rfl, rfl, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
       · have : v ≠ a' := fun h => k0 (by rw [h] at F3; omega)
@@ -186,7 +186,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
               simp only [v1, Option.map_some]
               rw [t214_eq ht (by omega) Wd ⟨m, _, rfl, hm⟩ 0 _ _ _ _ _ (by rw [List.length_take]; omega) RT,
                 keep_eq (s := st) (14 :: m) 0 k _ (by rw [show st.flds = flds ss c by simp [flds, S1]]; simp)]
-              rw [t257_ok r7 (T10 G3), lb_add, t219_ok, ← F5]
+              rw [t257_ok r7 (T10 G3), lb_add, t219_ok]
               refine .inr ⟨by simp [bpush], _, ?_, by omega, F6, F5⟩
               exact goes_push hu H (k := .wth _ k _) ⟨rfl, ⟨m, _, rfl, hm⟩, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
           · have : pt ≠ w := fun h => ew (E.1 h).symm
