@@ -130,6 +130,8 @@ def wordN (N L : Nat) (i j : Nat) (s : St) : St :=
   else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] then tok s false false c
   else if w = [119, 105, 116, 104] then withTok s c
   else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
+  else if w = [85, 73, 110, 116, 56] then tok s true true c
+  else if w = [79, 112, 116, 105, 111, 110] then { nameTok s c with pk := 4 }
   else nameTok s c
 
 def openN (N i : Nat) : Nat :=

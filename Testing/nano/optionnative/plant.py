@@ -17,7 +17,8 @@ CODE = {"row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 <
  "zero": ("Typ", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 0 o)")}
 # RULE 2 OF THE DESIGN (OPTION_DESIGN.md): a match looks at a name or a call.  Without it for a user's own type (it stays for enums) nano accepts more programs of attack.py, and every one has Lean's values:
 # NO TEST HERE SHOWS THAT THE RULE IS NEEDED FOR THEM.  It is kept because the design decides it for all types alike.  The programs, by their scrutinee:
-SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)"); MORE = []
+SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)")
+MORE = ["match (if a < b then S.circle (b + 1) else S.dot) with", "match (if a < b then S.circle 3 else S.rect 1 (b + 1)) with"]
 def build(n, exe, src, f, a, b):
     """a copy of nano with one change, and `exe` built from it"""
     D = f"{O}/plant_{n}"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D + "/pkg"); subprocess.run(["cp", "-r", R + "/Nano", R + "/Spec", D], check=True); subprocess.run(["cp", "-r", f"{O}/{exe}/.lake", R + "/lean-toolchain", D + "/pkg"], check=True)
