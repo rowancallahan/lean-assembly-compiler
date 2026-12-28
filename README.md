@@ -60,4 +60,5 @@ reply capability (with its derivation links); notifications, also bound ones; fa
 `Testing/ipc.expected`: two clients, a server and a fault handler. `K kind number -> thread pc a0 .. a5 t0` is one run of the
 kernel and what runs next; `U` is a character printed by a thread. It shows calls and replies (21 becomes 42, 33 becomes
 66), badges, a CSpace of two levels, a call on an empty slot (label 2: invalid capability), a call on an address that does not
-resolve (the fault handler gets the message: label 1, the pc, 0x51, 4 = guard mismatch), a signal, and at the end the idle thread.
+resolve (the fault handler gets the message: label 1, the pc, 0x51, 4 = guard mismatch), a signal, and at the end the idle
+thread. Not exercised by it: NBSend, Reply, NBRecv, bound notifications, cancellation.

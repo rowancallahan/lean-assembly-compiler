@@ -6,5 +6,5 @@ cd "$(dirname "$0")"
 lake build
 diff Testing/ipc.expected <(.lake/build/bin/simtest ipc)
 echo "simulator: ipc trace as expected"
-! grep -rnE '\b(sorry|admit|native_decide|axiom|partial|unsafe)\b' --include='*.lean' SEL4 Sim SimMain.lean
+if grep -rnE '\b(sorry|admit|native_decide|axiom|partial|unsafe)\b' --include='*.lean' SEL4 Sim SimMain.lean; then exit 1; fi
 echo "all passed"
