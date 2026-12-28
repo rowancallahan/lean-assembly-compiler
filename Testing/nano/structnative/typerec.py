@@ -1,0 +1,21 @@
+"""typerec.py: the type records (Nano/Expr/TypeRec.lean, Testing/notes/TYPE_REC.md) of a few programs, word for word, and programs whose `m` takes or gives a value
+of a user's type: nano must refuse them, as no encoding is defined.  Lean accepts most of them.  `chk.nano` compares the records of EVERY accepted program of this
+folder's tests with its text.  Run build.sh first.  Test glue, proves nothing."""
+import os, shutil, chk
+P = "structure P where\n  x : UInt64\n  y : UInt64\n"; R = "structure R where\n  p : P\n  z : UInt64\n  q : P\n"; W = "structure W where\n  only : UInt64\n"
+M = "def m (i : List UInt8) : List UInt8 := put [] (rd i 0)\n"; F = "def f (p : P) (a : UInt64) : UInt64 := p.x + a\n"
+U = "UInt64"; p = f"({U} × {U})"
+REC = {"none": (M, ""), "one": (P + M, f"P | x:{U} y:{U} | {p} | undefined\n"), "single": (W + M, f"W | only:{U} | {U} | undefined\n"),
+  "nested": (P + "/-- structure Z where -/\n" + F + R + W + M, f"P | x:{U} y:{U} | {p} | undefined\nR | p:P z:{U} q:P | ({p} × ({U} × {p})) | undefined\nW | only:{U} | {U} | undefined\n"),
+  "same fields": (P + P.replace("P", "Q") + M, f"P | x:{U} y:{U} | {p} | undefined\nQ | x:{U} y:{U} | {p} | undefined\n"),
+  "one line": ("structure V where v : UInt64\n" + M, f"V | v:{U} | {U} | undefined\n")}
+NO = ["def m (p : P) : List UInt8 := put [] p.x", "def m (i : List UInt8) : P := ⟨rd i 0, 1⟩", "def m (i : List UInt8) (p : P) : List UInt8 := put [] p.x", "def m (p : P) (i : List UInt8) : List UInt8 := put [] p.x",
+  "def m (p : P) : P := p", "def m (i : List UInt8) : R := ⟨⟨1, 2⟩, rd i 0, ⟨3, 4⟩⟩", "def m (w : W) : List UInt8 := put [] w.only", "def m (i : List UInt8) : W := ⟨rd i 0⟩", "def m : Nat → P → List UInt8\n  | 0, p => put [] p.x\n  | n + 1, p => m n p",
+  "def m (i : List UInt8) : P × List UInt8 := (⟨1, 2⟩, [])", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; p", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; put [] p", "def m (i : List P) : List UInt8 := []", "def m (i : List UInt8) : List P := []"]
+D = chk.S + "/typerec"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
+for n, (s, _) in REC.items(): open(f"{D}/{n.replace(' ', '_')}.src", "w").write(s)
+for k, s in enumerate(NO): open(f"{D}/no{k}.src", "w").write(P + R + W + s + "\n")
+v = chk.nano(D)
+for n, (_, r) in REC.items(): n = n.replace(" ", "_"); assert v[n] == "ACCEPT", (n, v[n]); g = open(f"{D}/{n}.rec").read(); assert g == r, (n, g, r)
+for k, s in enumerate(NO): assert v[f"no{k}"].startswith("REJECT"), (s, v[f"no{k}"])
+print(len(REC), "records as expected;", len(NO), "programs with a structure as input or output refused; BAD 0")
