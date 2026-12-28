@@ -72,6 +72,25 @@ def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [],
 def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
 def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
+def tabs(): return data([b"a \t\n", b"  \tab\b\n", b"a  \n", bytes(range(256)), b" a\r\t\b"])
+@tool("expand")
+def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x"])) if R.random() < .6 else []), [], tabs()
+@tool("unexpand")
+def _(): return bad(some("-a") + (val("-t", R.choice(["1", "2", "3", "4", "8", "0"])) if R.random() < .5 else [])), [], tabs()
+@tool("fold")
+def _(): return bad(some("-b", "-s", "-bs") + (val("-w", R.choice(["1", "2", "5", "10", "40", "0"])) if R.random() < .7 else [])), [], tabs() if R.random() < .7 else data()
+def asa(a, f, i):  # no such program here: written from the text of the standard
+    if a: return b"", 1
+    o = b""
+    for k, l in enumerate(i.split(b"\n")[:-1] if i.endswith(b"\n") else i.split(b"\n") if i else []):
+        c = l[:1]; o += (b"" if k == 0 else b"\r" if c == b"+" else b"\n") + {b"0": b"\n", b"1": b"\f"}.get(c, b"") + l[1:]
+    return o + b"\n" if i else b"", 0
+@tool("asa", asa)
+def _(): return bad([]), [], data([b"01+ \n", b"01+ a\n", b"01+ abc\n\n", b"\n+"])
+@tool("cksum")
+def _(): return bad([], ["-Q"]), [], data()
+@tool("strings", lambda a, f: ["strings", "-a"] + a)
+def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)

@@ -1,14 +1,10 @@
--- uses: Text Opts Num Print
+-- uses: Text NumOpt Print
 /-- the lines with numbers from `k` on, in steps of `d`; `b` is 97 `a`: all lines, 116 `t`: those with text, 110 `n`: none -/
 def numbered (b : UInt8) (w : Nat) (sep : List UInt8) (d : Nat) : Nat → List (List UInt8) → List UInt8
   | _, [] => []
   | k, a :: t =>
     if b = 97 ∨ b = 116 ∧ a ≠ [] then padded w k ++ sep ++ a ++ [10] ++ numbered b w sep d (k + d) t
     else List.replicate (w + sep.length) 32 ++ a ++ [10] ++ numbered b w sep d k t
-/-- the number given for an option, or `d` -/
-def numberOr (d : Nat) : Option (List UInt8) → Option Nat
-  | none => some d
-  | some a => number a
 /-- 98 is `b`, 119 `w`, 115 `s`, 118 `v`, 105 `i` -/
 def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 :=
   match options [] [98, 119, 115, 118, 105] [] args with

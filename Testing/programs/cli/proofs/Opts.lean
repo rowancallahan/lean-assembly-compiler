@@ -192,15 +192,17 @@ theorem Right.flag {x e F q p l ops} (h : Right x e F q 0 p (some (l, ops))) : (
 theorem bit (b : Bool) : ((if b then 1 else 0 : UInt64) == 1) = b := by cases b <;> rfl
 theorem bit' (b : Bool) : ((if b then 1 else 0 : UInt64) = 1) = (b = true) := by cases b <;> simp
 theorem bit0 (b : Bool) : ((if b then 1 else 0 : UInt64) = 0) = (b = false) := by cases b <;> simp
+/-- the options, if there is no operand -/
+def only : Option (List (UInt8 × List UInt8) × List (List UInt8)) → Option (List (UInt8 × List UInt8))
+  | some (l, []) => some l
+  | _ => none
 /-- the options are right and there are no operands, or the program stops at once -/
-theorem Right.start {x i e F q p o l0} (h0 : Seg x i e l0) (hi : 0 < i.toNat) (h : Right x e F q 0 p o) : (∃ l, o = some (l, []) ∧ p.ops = e) ∨ ((p.ops != e) = true ∧ ∀ l, o ≠ some (l, [])) := by
+theorem Right.start {x i e F q p o l0} (h0 : Seg x i e l0) (hi : 0 < i.toNat) (h : Right x e F q 0 p o) : (∃ l, o = some (l, []) ∧ p.ops = e) ∨ ((p.ops != e) = true ∧ only o = none) := by
   have := h.bad h0 hi
   by_cases q : p.ops = e
   · obtain ⟨l, h⟩ := this.1 q; exact .inl ⟨l, h, q⟩
-  · exact .inr ⟨by simpa using q, fun l h => q (this.2 ⟨l, h⟩)⟩
-theorem wrong {o : Option (List (UInt8 × List UInt8) × List (List UInt8))} {A : List (UInt8 × List UInt8) → UInt8 × List UInt8} {B} (h : ∀ l, o ≠ some (l, [])) :
-    (match o with | some (l, []) => A l | _ => B) = B := by
-  match o, h with
-  | none, _ => rfl
-  | some (l, []), h => exact absurd rfl (h l)
-  | some (_, _ :: _), _ => rfl
+  · refine .inr ⟨by simpa using q, ?_⟩
+    match o, this with
+    | none, _ => rfl
+    | some (l, []), h => exact absurd (h.2 ⟨l, rfl⟩) q
+    | some (_, _ :: _), _ => rfl
