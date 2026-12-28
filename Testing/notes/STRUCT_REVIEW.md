@@ -43,3 +43,8 @@ Not to review, because proved: `Typ.lean` (the code) does what these rules say (
 ## Decision needed
 
 `OWNER_REVIEW.md` section 4, number 1: may the theorem describe a structure program by its version with pairs?
+
+## Type records (`TYPE_REC.md`)
+
+Which pair is which structure is computed (`TypeRec.typeRecs`) and proved from the types stage's input words on; that the lexer and the earlier stages leave declarations alone is tested against
+Lean's own view of them, not proved.

@@ -10,6 +10,14 @@ PRE=open(ROOT+"/Nano/Main/Prelude.lean").read().split("-/",1)[1]
 OWN=False
 ENV=dict(os.environ,LEAN_PATH=S+"/ol")
 INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
+def records(s):
+    """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage"""
+    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64"}
+    for n,b in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*\w[\w']*)+)",s):
+        f=re.findall(r"(\S+?)\s*:\s*(\w[\w']*)",b); t=sh[f[-1][1]]
+        for _,x in f[-2::-1]: t=f"({sh[x]} × {t})"
+        sh[n]=t; o+=f"{n} | {' '.join(a+':'+x for a,x in f)} | {t} | undefined\n"
+    return o
 def nano(W):
     o=subprocess.run([S+"/flat",W],capture_output=True,text=True,env=ENV,timeout=1200)
     assert o.returncode==0,(o.stdout+o.stderr)[-2000:]
@@ -21,6 +29,8 @@ def nano(W):
         # OWN=1 (programs with buffers): the ownership stage, which `emitXs` does not have, may refuse more
         if OWN and x=="ACCEPT" and "a0 = 1 " in p.stderr: v[n]="REJECT own"
         elif ("a0 = 0 " in p.stderr)!=(x=="ACCEPT"): v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
+    for n,x in v.items():
+        if x=="ACCEPT": r=open(f"{W}/{n}.rec").read(); e=records(open(f"{W}/{n}.src").read()); assert r==e,(W,n,"type records",r,"the text says",e)
     bad=[(n,x) for n,x in v.items() if "DISAGREE" in x]; assert not bad,(W,bad[:5])
     return v
 def machine(W,n):
