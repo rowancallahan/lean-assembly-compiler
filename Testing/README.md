@@ -15,7 +15,7 @@ Gates, scripts and records; not proofs (nothing here is imported by a headline t
   the prelude source `TinyG.lean` / `tinyg.ndjson`, probes.
 * `programs/kernels/`: 28 small user-style nano programs with input/output cases, natural spellings, and the runner
   `run_kernels.py` (RISC-V = ARM = x86-64 = Lean `#eval` = Python model; `KERNELS=1` step of `main_checks.sh`; notes/KERNELS.md).
-* `riscv/gen/`: provenance and tools of the regenerated RISC-V model. `bench/`, `setup/`: benchmarks, box setup.
+* `riscv/gen/`: provenance and tools of the regenerated RISC-V model. `bench/`: benchmarks.
 * `x86/`: the opt-in x86-64 back end on Kraken: the PROPOSED Spec file `x86/Spec/X86/Kraken.lean` (pending owner review, not under `Spec/`), the proofs `x86/X86K/` (translator source `JX86*.lean` is nano code), decoder tests `x86/check/`; built only by `../Main/lakefile-x86.toml` (`x86/README.md`). Native test: `nano/v2self/native_x86/`.
 * `TRUST.md`: the trust statement of the main theorem. `notes/`: STATUS, ROADMAP, TRUST, TRUST_READ, DESIGN, CONSOLIDATION, ARCHIVE (removed pieces and branch-only notes), X86_PLAN / X86_STATUS, TABLES, STRUCTURE_2, SCALAR_FREE, ALIAS_BUG, FEATURE_BLOCKERS;
   `notes/archive/` (older notes, moved unchanged).

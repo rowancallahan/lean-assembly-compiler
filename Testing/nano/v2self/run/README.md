@@ -59,7 +59,7 @@ bgeu jal jalr`.
 ## Validation (`validate.py`, run from the repository root)
 
 - self-compile: `nanorun B2.bin self_S_input.txt` gives `B2.bin` byte for byte (sha256 `395f0b9d…` since exp-syntax; `24759aa0…` with the hashed def table; before it: `bb5558a5…`);
-- the four programs of `boot/qemu_regress.py`, compiled with `nanorun B2.bin` and run on five inputs each: outputs equal
+- four regression programs, compiled with `nanorun B2.bin` and run on five inputs each: outputs equal
   the Python model of the Lean semantics, and (with `QEMU=1`) the outputs of `qemu-system-riscv64`;
 - with 1 MiB of work memory the self-compile returns −1 (out of memory) instead of crashing.
 

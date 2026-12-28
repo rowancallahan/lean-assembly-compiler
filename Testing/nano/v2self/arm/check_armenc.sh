@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# ArmEnc (Nano/Run/ArmEnc.lean, lake-built) = rv2arm's oracle, word for word: the same #guards as
-# check_lean.sh (every distinct J instruction of B2, the examples and synth_rv.py, plus the extra forms of gen_check.py),
+# ArmEnc (Nano/Run/ArmEnc.lean, lake-built) = rv2arm's oracle, word for word: #guards on
+# B2's instructions (every distinct J instruction of B2, the examples and synth_rv.py, plus the extra forms of gen_check.py),
 # with ArmBlock.blockJ replaced by ArmEnc.blockJ.  Needs: lake build Nano.Run.ArmEnc,
-# riscv64-linux-gnu-gcc, qemu-riscv64(-static), python3 (the examples are compiled as in check_lean.sh).
+# riscv64-linux-gnu-gcc, qemu-riscv64(-static), python3.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../../../.." && pwd); V=$D/..; T=$(mktemp -d)
 cd "$R"
-# RUNNER=qemu (default, as check_lean.sh) or RUNNER=nanorun (C emulator, when there is no qemu user mode)
+# RUNNER=qemu (default) or RUNNER=nanorun (C emulator, when there is no qemu user mode)
 if [ "${RUNNER:-qemu}" = nanorun ]; then
   cc -O2 "$V/run/nanorun.c" -o "$T/nanorun"
   run() { "$T/nanorun" "$V/B2.bin" "$1" "$2" 2> /dev/null; }

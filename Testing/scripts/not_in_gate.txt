@@ -1,7 +1,6 @@
 # not_in_gate.txt: test files under Testing/ that no gate step runs, and why (read by test_registry.py; Testing/notes/TEST_AUDIT.md).
 # FILE | KIND | REASON.  KIND: tool = run by hand, gives no pass or fail for the gate; part = a step uses it in a way test_registry.py cannot see;
 # delete = proposed for deletion, not deleted.
-Testing/asm-arm/run.py | delete | runs a v1 sort.elf; its generator went with Testing/asm (CRUFT_SWEEP.md)
 Testing/bench/nano-compile/make_inputs.py | tool | benchmark: instruction counts and profiles, no verdict
 Testing/bench/nano-compile/profile_growth.py | tool | benchmark: instruction counts and profiles, no verdict
 Testing/bench/nano-compile/profile_regions.py | tool | benchmark: instruction counts and profiles, no verdict
@@ -12,86 +11,37 @@ Testing/blockers/book_run.py | tool | measurement for FEATURE_BLOCKERS.md; needs
 Testing/blockers/book_sets.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
 Testing/blockers/stage.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
 Testing/blockers/table.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
-Testing/dashboard/build.py | delete | reads depth-probe outputs that are not in the repository; nothing refers to it
-Testing/dashboard/yield.py | delete | reads depth-probe outputs that are not in the repository; nothing refers to it
 Testing/denotes_real/AccPreludeX.lean | tool | one-off check, passes (2,892 constants accepted); step prelude checks the same prelude
 Testing/denotes_real/CheckGenTabs.lean | tool | report on the prelude tables, no verdict of its own; step prelude checks the prelude as a whole
 Testing/denotes_real/CheckIteGen.lean | tool | one-off check of six statements against the export, passes; step prelude checks the prelude as a whole
 Testing/denotes_real/GenCF.lean | tool | generator: the compiler's own fragment for a by-hand con-leche run; not run in the audit
-Testing/denotes_real/GenFragE2E.lean | delete | step close_e2e checks these programs with the current theorem; one of its programs is refused now
 Testing/denotes_real/GenLean.lean | tool | generator of Lean files for a by-hand con-leche run
-Testing/denotes_real/GenOkGenl.lean | delete | reads genl/*.ndjson, which were removed (CRUFT_SWEEP.md item 2): cannot run; step close_e2e checks 16 programs
 Testing/denotes_real/GenRoundTrip.lean | tool | one-off check of the export writer, passes (105 s)
 Testing/denotes_real/PreRoots.lean | tool | generator of Close/PreNames.preRoots
-Testing/denotes_real/XshC.lean | delete | does not compile any more (type error); step close_e2e checks the same conditions on 16 programs
 Testing/denotes_real/check_theorem.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
-Testing/denotes_real/genl/SHA256SUMS | delete | hashes of *.ndjson files that were removed (CRUFT_SWEEP.md item 2)
 Testing/denotes_real/kdec/gen_kc.lean | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/kdec/gen_kdec.py | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/kdec/gen_kprog.py | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/probe_divxor.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
 Testing/denotes_real/selfcheck.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
-Testing/nano/boundary.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/bs3_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/chain_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/edge.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/elabb_inputs.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/elabb_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/emit_lexsplit.lean | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
-Testing/nano/expr/chk_test.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
 Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
-Testing/nano/expr/emit_lean.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/expr/run_check.py | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/expr/spot_check.sh | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/expr/where_ref.lean | delete | compares nano's terms with Lean's as step terms does, for every def and with proofs; run_check.py stops with KeyError on a typed let (def `@`)
-Testing/nano/fuzz.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/fuzz2.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/fuzz_int.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_agree.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_agree_int.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_agree_v2.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_elabb.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_lexsplit.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/gen_mx.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/inl_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/link_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept as evidence
-Testing/nano/names.lean | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/nano_selfhost.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/nano_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/nanolib.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/probe.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/xform.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/probeset/baseline_wild.txt | part | data for LEX_KEYWORDS.md: verdicts for a branch's own probes; its lines were meant to be appended to baseline.txt
-Testing/nano/ps3_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/selfrun/build.sh | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/selfrun/selfrun_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/selfrun_s3/selfrun_s3_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/stage_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/thr.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/thr_calls.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/v2b_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
-Testing/nano/v2f/fuzz.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/v2self/arm/SHA256SUMS | part | checked by step generated (sha256sum -c after a cd)
-Testing/nano/v2self/arm/check_lean.sh | delete | checks the draft ArmBlock.lean and fails; check_armenc.sh (step regress_slow) checks the real ArmEnc with the same #guards
 Testing/nano/v2self/arm/compile.sh | tool | compiles or runs one program on ARM by hand
-Testing/nano/v2self/arm/fuzz/bufdiff.py | delete | buffer programs, RISC-V = translated ARM: covered by fuzz_arm.py, armfuzz.py and scalar_free_regress.sh; 6 of 10 generated programs are refused by the number rule
-Testing/nano/v2self/arm/fuzz/fuzz.py | delete | RISC-V = translated ARM on random programs: covered by fuzz_arm.py and armfuzz.py (step regress_slow)
 Testing/nano/v2self/arm/run.sh | tool | compiles or runs one program on ARM by hand
 Testing/nano/v2self/arm/try_arm.sh | tool | compiles or runs one program on ARM by hand
-Testing/nano/v2self/ast_check.py | delete | old version: the gate uses cert/gen_cert.py and the compiler's own desugarer
-Testing/nano/v2self/ast_dump.lean | delete | old version: the gate uses cert/gen_cert.py and the compiler's own desugarer
 Testing/nano/v2self/boot/bisect_g41.py | tool | debugging aid for the bootstrap
 Testing/nano/v2self/boot/cmp_prelude.py | tool | debugging aid for the bootstrap
-Testing/nano/v2self/boot/qemu_regress.py | delete | the same 4 programs as run/validate.py (step regress), on qemu-system; writes into Testing/asm, which is gone
 Testing/nano/v2self/cert/gen_selfin_S.lean | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
 Testing/nano/v2self/cg_map.lean | tool | debugging aid
 Testing/nano/v2self/cg_vertical.lean | tool | debugging aid
 Testing/nano/v2self/cg_whole.lean | tool | debugging aid
-Testing/nano/v2self/check.sh | delete | needs Legacy/, which is gone: cannot run
 Testing/nano/v2self/codelimit/estimate.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/grpcap.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/grpmem.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
@@ -103,37 +53,21 @@ Testing/nano/v2self/codelimit/proto2.py | tool | measurements and prototypes for
 Testing/nano/v2self/codelimit/proto2.sh | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/size_split.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/codelimit/widecheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/desugar.py | delete | old version: the gate uses cert/gen_cert.py and the compiler's own desugarer
 Testing/nano/v2self/fuzz/arm_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/fuzz/feat_branches.sh | tool | runs a gate fuzzer for ever or on many branches
-Testing/nano/v2self/fuzz/litcheck.lean | delete | prototype of the first number rule, which was replaced (NUM_RULE.md)
-Testing/nano/v2self/fuzz/pardiff.py | delete | compares the parser with its specification: what the parser accepts is proved equal to it; it always exits 0, and now lists 13 harmless differences in 230 (the number rule refuses more)
-Testing/nano/v2self/fuzz/runrun.lean | delete | compares the parser with its specification: what the parser accepts is proved equal to it; it always exits 0, and now lists 13 harmless differences in 230 (the number rule refuses more)
-Testing/nano/v2self/fuzz/specrun.lean | delete | compares the parser with its specification: what the parser accepts is proved equal to it; it always exits 0, and now lists 13 harmless differences in 230 (the number rule refuses more)
-Testing/nano/v2self/gen_cert.py | delete | old version: the gate uses cert/gen_cert.py and the compiler's own desugarer
 Testing/nano/v2self/gen_layout.py | tool | rewrites the parser's memory layout when the def cap changes (DEF_CAP.md)
-Testing/nano/v2self/inventory.py | delete | needs Legacy/, which is gone: cannot run
-Testing/nano/v2self/lex2_test.lean | delete | broken import, and out of date (old token list, `f n s + 1` expected to be refused); the lexer and parser are proved sound, the probes test what is accepted
 Testing/nano/v2self/native_arm/SHA256SUMS | part | hash of GA_arm.bin; step selfhost compares the file itself
 Testing/nano/v2self/native_arm/bench.sh | tool | benchmark, no verdict
 Testing/nano/v2self/native_arm/dyn_count.sh | tool | benchmark, no verdict
 Testing/nano/v2self/native_arm/run.sh | tool | compiles or runs one program on ARM by hand
-Testing/nano/v2self/native_arm/spec/spec_cmp.lean | delete | compares the translator with its specification on single files: proved for all inputs (Nano/Run/NatEnc and the JArm proofs)
 Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks the J -> ARM translator; step fuzz_j does the same build and fuzzes it
 Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
 Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
 Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
 Testing/nano/v2self/own/own_dbg.lean | tool | debugging aid
 Testing/nano/v2self/own/own_run.lean | tool | debugging aid
-Testing/nano/v2self/par0_test.lean | delete | broken import, and out of date (old token list, `f n s + 1` expected to be refused); the lexer and parser are proved sound, the probes test what is accepted
-Testing/nano/v2self/par1_test.lean | delete | broken import, and out of date (old token list, `f n s + 1` expected to be refused); the lexer and parser are proved sound, the probes test what is accepted
-Testing/nano/v2self/parcap/cap_test.lean | delete | the width cap inside Lean; cap_regress.py (step regress) tests the same programs on the real compilers
-Testing/nano/v2self/parcap/wrap.lean | delete | the width cap inside Lean; cap_regress.py (step regress) tests the same programs on the real compilers
-Testing/nano/v2self/parspec_diff.lean | delete | compares the parser with its specification: what the parser accepts is proved equal to it; it always exits 0, and now lists 13 harmless differences in 230 (the number rule refuses more)
-Testing/nano/v2self/ref_check.py | delete | needs Legacy/, which is gone: cannot run
 Testing/nano/v2self/run/fuzz/run_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/rvtrace.py | tool | debugging aid
-Testing/nano/v2self/selfcompile.sh | delete | needs Legacy/, which is gone: cannot run
 Testing/nattrial/NatProg.lean | tool | the first hand-made Nat program; used by sab_hand.sh and cmp_hand.py
 Testing/nattrial/check_proposal.sh | tool | checks RightOrStopsRV.lean.proposal without the Sail model; superseded by trialexport/join (passes on a2e0c40e)
 Testing/nattrial/cmp_hand.py | tool | the hand-made Nat program on 166 inputs; natfuzz.py covers more (passes on a2e0c40e)
@@ -168,7 +102,6 @@ Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
-Testing/setup/box.sh | delete | sets up a machine for Testing/asm/triple.py, which is gone
 Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
 Testing/trialexport/cases.py | tool | cases of the first prototype, read from two other branches; pgcases.py is in the gate
 Testing/trialexport/densefuzz.py | tool | long; needs feat_fuzz.py of the branch under test; run by hand after a change of the number rule

@@ -18,7 +18,7 @@ plan for a proved version (`armTarget`, `Testing/notes/archive/NANO_V2_ARM.md`).
 | `SHA256SUMS` | of the three binaries |
 | `PROOF_NOTES.md` | per-block proof plan, lemma map (AL1–AL6), register-31 gaps |
 | `ArmBlock.lean` | DRAFT Lean statement of block correctness (`BlockOK`), no proofs, not in the lake build |
-| `gen_check.py`, `check_lean.sh` | Lean check: `ArmBlock.lean` elaborates, and its `blockJ` = the oracle on 13,539 J instructions |
+| `gen_check.py`, `check_armenc.sh` | Lean check: `ArmBlock.lean` elaborates, and its `blockJ` = the oracle on 13,539 J instructions |
 
 ## Use on a Mac (Apple Silicon), from this directory
 
@@ -122,9 +122,9 @@ Emitted instructions follow `NANO_V2_ARM.md` §0-min, the set the proof will cov
 * Refused: an `ecall` word, an odd-sized file, and 4 FZ-T cases (unmapped source with rd = x0 ×3, `jalr` through x0).
   Also 9 range cases: branch/jal targets past the end or before 0, misaligned offsets, a shift field with bit 26,
   srai, and `jal x5`. The in-range edge cases are accepted (= oracle).
-* `arm/fuzz/fuzz.py`, 40 seeds: 120 runs agree with nanorun.
+* `arm/fuzz/fuzz.py` (deleted; now `fuzz_arm.py`), 40 seeds: 120 runs agree with nanorun.
 * Semantic certificate (by G, `Nano/SelfHost/CertArm`, lake-built, no sorry): `CertArm.sem_rv2arm`, i.e. the nano
   semantics of `rv2arm.lean`'s text equals the Lean function `RA.m` (unless a buffer hits the cap). It says nothing
   about the ARM code being right. `test_arm.sh` fails if the certificate is about an older `rv2arm.lean`; after any
   edit, regenerate it with the 4 commands in `../cert/gen_cert.py` (target `arm`).
-* `check_lean.sh`: `ArmBlock.lean` elaborates, and `blockJ` = the oracle on 13,539 distinct J instructions.
+* `check_lean.sh` (deleted; now `check_armenc.sh`): `ArmBlock.lean` elaborates, and `blockJ` = the oracle on 13,539 distinct J instructions.

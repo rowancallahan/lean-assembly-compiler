@@ -8,7 +8,7 @@ step of `main_checks.sh` or in `Testing/scripts/not_in_gate.txt` with a reason, 
 | test files (scripts, Lean drivers, expected-output files) | 280 | 283 |
 | run by a gate step | 82 | 126 |
 | not run: tool, not a test | | 87 |
-| not run: proposed for deletion (nothing deleted) | | 67 |
+| deleted (section 4) | | 67 |
 | not run: data a step uses in a way the check cannot see | | 4 |
 
 **No test found a wrong accept or a wrong value.** Every failure was a stale test.
@@ -53,7 +53,9 @@ Each case is now two: the old text must be refused, the typed one accepted.
 | `let q := (if c == 0 then 97 else (if c == 1 then c else c >>> 2)); q` | plain number in `then`, shift in `else` |
 | 8 cases with `let v := (let (p, q) := (c, c); …); …`, or the same block in an `if` | a block whose type is not known from outside (rule 5) |
 
-## 4. Proposed for deletion (67 files; reasons per file in `not_in_gate.txt`)
+## 4. Deleted (67 files, approved by the owner on 2026-12-28)
+The last commit that has them is 0fdf1c300: `git checkout 0fdf1c300 -- FILE` brings one back; the reason per file is in its `Testing/scripts/not_in_gate.txt`.
+
 * **Cannot run** (`Legacy/`, `Testing/asm`, their data or their drivers are gone): the tests of nano v1/v2 in `Testing/nano/*.py`, `selfrun/`, `selfrun_s3/`, `v2f/`; `v2self/check.sh`,
   `selfcompile.sh`, `inventory.py`, `ref_check.py`; `asm-arm/run.py`, `setup/box.sh`, `dashboard/`, `GenOkGenl.lean`, `genl/SHA256SUMS`. They tested compilers that no longer exist. For today's:
   `selfhost` (fixpoints), `fuzz_lean`, `terms`, `kernels` and `regress` test the same questions.
