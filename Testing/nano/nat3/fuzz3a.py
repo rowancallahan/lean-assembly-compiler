@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, part 3a; no arithmetic on Nats);
+"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, all parts; no arithmetic on Nats);
 nano's rules (CHECK: numrule/check.lean) against Lean.  UNPROVEN test glue.
 A program the rules accept => Lean accepts it, and `Sem` gives Lean's output.  Exit 1 otherwise.
 About one def in four has a mistake on purpose (class Bad): a Nat for a UInt64, two counters' patterns, a wrong argument at the counter's place, a shadowed predecessor."""
@@ -13,6 +13,8 @@ def cnt : Nat → UInt64 → UInt64
   | n + 1, a => cnt n (a + 1)
 def mx (i j : Nat) : Nat := if i < j then j else i
 def mix (c : UInt64) (i : Nat) : UInt64 := if i < 4 then c else c * 3
+def tw (u : UInt64) (i : Nat) : Nat × UInt64 := if u < 50 then (i, u + 1) else (sel u, u)
+def xout (p : Nat × UInt64) : UInt64 := let (i, u) := p; mix u i + 9
 def nout (i : Nat) : UInt64 := if i == 0 then 100 else if i < 3 then 101 else if i ≤ 5 then 102 else if i = 7 then 103 else if i < 10 then 104 else if 18446744073709551615 ≤ i then 105 else 106
 """
 MAIN = """
@@ -21,12 +23,14 @@ def w8 : Nat → List UInt8 → List UInt8 → UInt64 → List UInt8
   | n + 1, x, o, v => w8 n x (put o v) (v >>> 8)
 def m (x : List UInt8) : List UInt8 := w8 8 x [] (%s)
 """
-T = dict(U="UInt64", N="Nat")
+T = dict(U="UInt64", N="Nat", X="Nat × UInt64")
 class G:
-    def __init__(s, r): s.r, s.c, s.lp = r, 0, []; s.bad = r.random() < .3; s.kind = "-"
+    def __init__(s, r): s.r, s.c, s.lp = r, 0, []; s.bad = r.random() < .3; s.kind = "-"; s.lpi = True
     def p(s, x): return s.r.random() < x
     def fresh(s): s.c += 1; return f"v{s.c}"
-    def lit(s, t): return s.r.choice(["0", "1", "2", "3", "5", "7", "9"] + ["64", "300", "18446744073709551615"] * (t == "U" or s.p(.15)))
+    def lit(s, t):
+        if t == "X": return f"({s.r.choice('nk') if s.p(.7) else s.lit('N')}, {s.lit('U')})" if not s.lpi else f"(sel {s.lit('U')}, {s.lit('U')})"   # a tuple
+        return s.r.choice(["0", "1", "2", "3", "5", "7", "9"] + ["64", "300", "18446744073709551615"] * (t == "U" or s.p(.15)))
     def var(s, t, env):
         o = s.bad and s.p(.05); vs = [v for v, u in env if (u == t) != o]
         if o and vs: s.kind = "mixed"
@@ -40,7 +44,7 @@ class G:
     def cn(s, env, first):   # an argument for a counter: small, else Lean's own run is slow
         return s.r.choice(["n", "k", "4", "0", "(len' x)" if any(v == "x" for v, _ in env) else "3"] + (["(sel a)", "(if a < b then n else 3)", "(if n < k then 2 else 6)"] if first or s.p(.05) else [])) if any(v == "n" for v, _ in env) else "3"
     def call(s, t, env, d):
-        f = [lambda: f"sel {s.at('U', env, d - 1)}", lambda: f"mx {s.at('N', env, d - 1)} {s.at('N', env, d - 1)}"] if t == "N" else [lambda: f"mix {s.at('U', env, d - 1)} {s.at('N', env, d - 1)}", lambda: f"cnt {s.cn(env, True)} {s.at('U', env, d - 1)}"]
+        f = [lambda: f"tw {s.at('U', env, d - 1)} {s.at('N', env, d - 1)}"] if t == "X" else [lambda: f"sel {s.at('U', env, d - 1)}", lambda: f"mx {s.at('N', env, d - 1)} {s.at('N', env, d - 1)}"] if t == "N" else [lambda: f"mix {s.at('U', env, d - 1)} {s.at('N', env, d - 1)}", lambda: f"xout {s.at('X', env, d - 1)}", lambda: f"cnt {s.cn(env, True)} {s.at('U', env, d - 1)}"]
         L = [l for l in s.lp if l[3] == t]
         if L:
             n, ts, c, _ = s.r.choice(L); f += [lambda: " ".join([n] + [s.cn(env, c == 0) if i == c else s.at(u, env, d - 1) for i, u in enumerate(ts)])] * 3
@@ -49,6 +53,10 @@ class G:
         q = s.r.random()
         if d <= 0 or q < .3: return s.lit(t) if s.p(.25) else s.var(t, env)
         if q < .55: return "(" + s.call(t, env, d) + ")"
+        if t == "X" and q < .7:
+            a, b = s.ex("N", env, d - 1), s.ex("U", env, d - 1)
+            if s.bad and s.p(.1): a, b, s.kind = b, a, "tuple"
+            return f"({a}, {b})"
         if q < .75: return f"(if {s.cond(env, d - 1)} then {s.ex(t, env, d - 1)} else {s.ex(t, env, d - 1)})"
         if t == "U": return f"({s.ex(t, env, d - 1)} {s.r.choice('+-*')} {s.ex(t, env, d - 1)})"
         if s.bad and s.p(.1): s.kind = "arithmetic"; return f"({s.var('N', env)} + 1)"
@@ -57,34 +65,41 @@ class G:
         q = s.r.random()
         if d <= 0: return s.ex(t, env, 0)
         if q < .4:
-            v = s.fresh(); u = s.r.choice("UN")
+            v = s.fresh(); u = s.r.choice("UUNNX")
+            if u == "X" and s.p(.7):   # `let (v, w) := …`
+                w = s.fresh(); return f"let ({v}, {w}) := {s.call(u, env, d - 1) if s.p(.4) else s.ex(u, env, d - 1)}; {s.blk(t, env + [(v, 'N'), (w, 'U')] * 2, d - 1)}"
             if s.p(.25): return f"let {v} := {s.lit('N') if s.p(.6) else f'if {s.cond(env, 0)} then {s.r.randrange(9)} else {s.r.randrange(9)}'}; {s.blk(t, env + [(v, 'N')] * 2, d - 1)}"
             if s.p(.1): v = s.r.choice([w for w, _ in env if w != "x"] or [v])   # shadows
+            if u != "X" and s.p(.4):   # `let v : Nat := …`, `let v : UInt64 := …`, also of a block (3d)
+                w = u
+                if s.bad and s.p(.15): w = "N" if u == "U" else "U"; s.kind = "annotation"
+                e = s.blk(u, env, d - 1) if s.p(.6) else s.lit(u) if s.p(.3) else s.ex(u, env, d - 1); e = f"({e})" if re.search(r"\bmatch\b|\blet\b", e) and s.p(.5) else e
+                return f"let {v} : {T[w]} := {e}; {s.blk(t, [e for e in env if e[0] != v] + [(v, u)] * 2, d - 1)}"
             return f"let {v} := {s.call(u, env, d - 1) if s.p(.5) else s.ex(u, env, d - 1)}; {s.blk(t, [e for e in env if e[0] != v] + [(v, u)], d - 1)}"
         if q < .55:
             u = s.r.choice("UNN"); return f"match {s.var(u, env)} with | {s.r.choice('0123')} => {s.ex(t, env, d - 1)}{f' | {s.r.choice([4, 5, 9])} => {s.ex(t, env, d - 1)}' if s.p(.4) else ''} | _ => {s.ex(t, env, d - 1)}"
         if q < .7: return f"if {s.cond(env, d - 1)} then {s.blk(t, env, d - 1)} else {s.blk(t, env, d - 1)}"
         return s.ex(t, env, d)
     def loop(s):
-        r = s.r; n = f"l{len(s.lp)}"; k = r.choice([1, 2, 2, 3, 3, 4]); ts = [r.choice("UNN") for _ in range(k)]; c = r.randrange(k); ts[c] = "N"; res = r.choice("UN")
+        r = s.r; n = f"l{len(s.lp)}"; k = r.choice([1, 2, 2, 3, 3, 4]); ts = [r.choice("UUNNNX") for _ in range(k)]; c = r.randrange(k); ts[c] = "N"; res = r.choice("UUNNX")
         if k == 1: ts.append("U"); k = 2
         S = [f"s{i}" for i in range(k)]; Z = [f"z{i}" for i in range(k)]; P = "j"; bad = r.choice(["swap", "other", "lit", "two", "place", "shadow", "succ", "litpat"]) if s.bad and s.p(.7) else ""
         if bad and ("N" in ts[:c] + ts[c + 1:] or bad in ("shadow", "succ", "lit")): s.kind = bad
         else: bad = ""
         o = [i for i in range(k) if i != c and ts[i] == "N"]; oc = r.choice(o) if o else None
-        envz = [(Z[i], ts[i]) for i in range(k) if i != c]; envs = [(S[i], ts[i]) for i in range(k) if i != c]
+        envz = [(Z[i], ts[i]) for i in range(k) if i != c]; envs = [(S[i], ts[i]) for i in range(k) if i != c] + [] if bad == "shadow" or s.p(.3) else [(S[i], ts[i]) for i in range(k) if i != c] + [(P, "N")] * 2   # j as a value (3b)
         a = [P if i == c else s.at(ts[i], envs, 1) for i in range(k)]
         if bad == "swap": a[c], a[oc] = S[oc], P
         if bad == "other": a[c] = S[oc]
         if bad == "lit": a[c] = "2"
         rec = f"{n} {' '.join(a)}"
         if bad == "shadow": rec = f"let j := {r.choice(['3', S[oc] if o else '2'])}; {rec}"
-        elif s.p(.3): v = s.fresh(); u = r.choice("UN"); rec = f"let {v} := {s.ex(u, envs, 1)}; {rec}"
+        elif s.p(.3): v = s.fresh(); u = r.choice("UNX"); rec = f"let {v} := {s.ex(u, envs, 1)}; {rec}"
         if s.p(.3): rec = f"if {s.cond(envs, 0)} then {s.ex(res, envs, 1)} else {rec}"
         z = s.blk(res, envz, 1); z = f"({z})" if "match" in z else z; rec = f"({rec})" if rec.startswith("match") else rec; pz = [("0" if i == c else Z[i]) for i in range(k)]; ps = [(f"{P} + 1" if i == c else S[i]) for i in range(k)]
         if bad == "two": pz[oc], ps[oc] = "0", "i + 1"; z = s.lit(res)
         if bad == "place": ps[c], ps[oc] = S[oc], f"{P} + 1"; ps = [S[c] if i == c else p for i, p in enumerate(ps)]
-        if bad == "succ": rec = s.r.choice([f"if j < 3 then {s.lit(res)} else {rec}", rec])   # j as a value: refused until part 3b
+        if bad == "succ": rec = re.sub(r"\bj\b", "(j)", rec, count=1) if rec.startswith(n) and c == 0 else rec.replace(f" {P} ", " (j + 1) ", 1)   # not the bare predecessor
         if bad == "litpat": pz[oc] = "3"
         cl = [f"  | {', '.join(pz)} => {z}\n", f"  | {', '.join(ps)} => {rec}\n"]
         if s.p(.2): cl.reverse()
@@ -93,10 +108,10 @@ class G:
         else: q = f"def {n} : {' → '.join(T[t] for t in ts)} → {T[res]}\n{''.join(cl)}"
         s.lp.append((n, ts, c, res)); return q
     def prog(s):
-        L = "".join(s.loop() for _ in range(s.r.choice([1, 1, 2]))); t = s.r.choice("UN"); env = [("a", "U"), ("b", "U"), ("n", "N"), ("k", "N")]
+        L = "".join(s.loop() for _ in range(s.r.choice([1, 1, 2]))); s.lpi = False; t = s.r.choice("UUNNX"); env = [("a", "U"), ("b", "U"), ("n", "N"), ("k", "N")]
         g = f"def g (a b : UInt64) (n k : Nat) : {T[t]} :=\n  {s.blk(t, env, s.r.choice([1, 2, 3]))}\n"; c = "g (rd x 0) (rd x 1 <<< 57) (sel (rd x 2)) (if rd x 3 < 9 then len' x else 1)"
-        call = [" ".join([n] + [{"U": "(rd x 1)", "N": "(sel (rd x 0))"}[u] if i != q else s.r.choice(["3", "5"]) for i, u in enumerate(ts)]) for n, ts, q, _ in s.lp]
-        tot = " + ".join([f"({c})" if t == "U" else f"nout ({c})"] + [f"({e}) * 7" if l[3] == "U" else f"nout ({e})" for e, l in zip(call, s.lp)])
+        call = [" ".join([n] + [{"U": "(rd x 1)", "N": "(sel (rd x 0))", "X": "(sel (rd x 1), rd x 2)"}[u] if i != q else s.r.choice(["3", "5"]) for i, u in enumerate(ts)]) for n, ts, q, _ in s.lp]
+        tot = " + ".join([{"U": f"({c})", "N": f"nout ({c})", "X": f"xout ({c})"}[t]] + [{"U": f"({e}) * 7", "N": f"nout ({e})", "X": f"xout ({e})"}[l[3]] for e, l in zip(call, s.lp)])
         return L + g, HELP + L + g + MAIN % tot, s.kind
 INS = [[0, 0, 0, 0], [1, 2, 3, 4], [3, 1, 63, 1], [60, 255, 7, 200], [200, 5, 0, 255], [9, 64, 100, 2, 1, 1, 1]]
 def job(z):

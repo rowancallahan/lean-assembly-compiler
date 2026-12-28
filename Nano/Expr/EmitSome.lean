@@ -111,17 +111,22 @@ theorem bot_join {a b y : Ty} (h : a.join b = some y) (ha : a ≠ .bot) (hb : b 
   rcases join_inv h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl, rfl | rfl⟩ | ⟨rfl, rfl, rfl | rfl⟩ | ⟨rfl, rfl⟩ <;> simp_all
 
 theorem mt_nt {y : Ty} (h : isNt y) : Mt .nt y := by rcases h with rfl | rfl <;> simp [Mt]
-theorem mt_ty {y : Ty} {s : Sh} (h : tyShape y = some s) : Mt s y ∧ y ≠ .inp ∧ s ≠ .nt := by
+theorem mt_ty {y : Ty} {s : Sh} (h : tyShape y = some s) : Mt s y ∧ y ≠ .inp ∧ (s = .nt → y = .s .nt) := by
   cases y <;> simp only [tyShape] at h
-  · split at h <;> cases h; rename_i hn; exact ⟨.inl rfl, by simp, by rintro rfl; exact hn rfl⟩
+  · cases h; exact ⟨.inl rfl, by simp, by rintro rfl; rfl⟩
   · cases h; exact ⟨.inr (.inl ⟨rfl, .inl rfl⟩), by simp, by simp⟩
   · cases h
   · cases h
 theorem mt_let {y : Ty} {s : Sh} (h : tyLet y = some s) : y ≠ .inp ∧ ((isNt y ∧ s = .nt) ∨ (¬ isNt y ∧ Mt s y ∧ s ≠ .nt)) := by
   unfold tyLet at h; split at h
   · cases h; exact ⟨by simp, .inl ⟨.inl rfl, rfl⟩⟩
-  · cases h; exact ⟨by simp, .inl ⟨.inr rfl, rfl⟩⟩
-  · rename_i h1 h2; obtain ⟨m1, m2, m3⟩ := mt_ty h; exact ⟨m2, .inr ⟨by rintro (rfl | rfl) <;> simp_all, m1, m3⟩⟩
+  · rename_i h1; obtain ⟨m1, m2, m3⟩ := mt_ty h
+    by_cases hs : s = .nt
+    · exact ⟨m2, .inl ⟨.inr (m3 hs), hs⟩⟩
+    · refine ⟨m2, .inr ⟨?_, m1, hs⟩⟩
+      rintro (rfl | rfl)
+      · exact h1 rfl
+      · simp only [tyShape] at h; cases h; exact hs rfl
 theorem isU_mt {y : Ty} (h : isU y = true) : Mt .uw y ∧ y ≠ .bot ∧ y ≠ .inp := by
   unfold isU at h; split at h
   · simp [Mt]
@@ -150,6 +155,7 @@ structure EOk (cx : Cx) (B : Bs) (tl : Bool) (a : Na) (y : Ty) (x : T) : Prop wh
   u : ∀ s, Mt s y → (tl = true → s = cx.res) → ∃ X sh, emit cx B (some s) a = some (X, sh) ∧ agree s sh = true ∧ (y ≠ .bot → sh = some s)
   n : x = .num → tl = false → (natE cx.defs B a = true ↔ isNt y)
   n0 : x = .num → tl = false → ∀ s, s ≠ .nt → Mt s y → ∃ X, emit cx B none a = some (X, some s)
+  l : x = .num → tl = false → y = .lit → ∀ t, ty .num a.erase = some t → t = .num
 
 /-- a node whose emitted shape does not depend on what is asked for -/
 theorem EOk.fix {cx B tl a rs x X} (h : ∀ exp, emit cx B exp a = some (X, some rs)) (h1 : natE cx.defs B a = true ↔ rs = .nt) : EOk cx B tl a (.s rs) x where
@@ -165,6 +171,7 @@ theorem EOk.fix {cx B tl a rs x X} (h : ∀ exp, emit cx B exp a = some (X, some
     · cases h3; exact ⟨X, h _⟩
     · cases h3.1
     · cases h3
+  l _ _ h := by cases h
 
 /-- the binders in scope end below `nx` -/
 def BI (bs : Bs) (nx : Nat) : Prop := ∀ b ∈ bs, b.1 + b.2.width ≤ nx
@@ -246,6 +253,25 @@ theorem emit_cont_some {cx : Cx} {B : Bs} {i : Nat} (h1 : cx.loop = true) (h2 : 
   show (findB _ B).bind _ = _
   rw [h2]; rfl
 
+/-- a tuple's field where no type is known -/
+theorem fld {cx : Cx} {B : Bs} {a : Na} {y : Ty} {x : T} {cs : List Nd} {s : Sh} (e : EOk cx B false a y x) (h : tys .num (a.erase :: cs) = true) (hx : x = .num) (hs : tyShape y = some s) :
+    ∃ X, emit cx B (none <|> if natE cx.defs B a then some .nt else none) a = some (X, some s) ∧ agree s (none <|> if natE cx.defs B a then some .nt else none) = true := by
+  obtain ⟨m1, _, m3⟩ := mt_ty hs
+  by_cases hn : natE cx.defs B a = true
+  · rw [ite_eq_left hn]
+    have hy : y = .s .nt := by
+      rcases (e.n hx rfl).1 hn with h1 | h1
+      · obtain ⟨⟨t, h2⟩, _⟩ := tys_cons h
+        have := e.l hx rfl h1 t h2; subst this
+        simp only [tys, h2] at h; cases h
+      · exact h1
+    subst hy; simp only [tyShape] at hs; cases hs
+    obtain ⟨X, sh, k1, _, k2⟩ := e.u .nt (.inl rfl) (by simp)
+    rw [k2 (by simp)] at k1; exact ⟨X, k1, rfl⟩
+  · rw [ite_eq_right hn]
+    have hs' : s ≠ .nt := fun h1 => hn ((e.n hx rfl).2 (.inr (m3 h1)))
+    obtain ⟨X, k1⟩ := e.n0 hx rfl s hs' m1; exact ⟨X, k1, rfl⟩
+
 theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') :
     ∀ x, RT x a.erase → BI bs nx → y ≠ .inp → EOk cx bs tl a y x := by
   refine STy.rec (C := C) (motive_1 := fun bs tl nx a y _ _ => ∀ x, RT x a.erase → BI bs nx → y ≠ .inp → EOk cx bs tl a y x)
@@ -253,7 +279,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     ?const ?loc ?inp ?bin ?ite ?letE ?letP ?pair ?call ?self ?prim ?nil ?cont ?anil ?ainp ?acons h
   case const =>
     intro bs tl nx v x _ _ _
-    refine ⟨fun _ => by simp, fun s hm _ => ?_, fun _ _ => by simp [natE, isNt], fun _ _ s hs hm => ?_⟩
+    refine ⟨fun _ => by simp, fun s hm _ => ?_, fun _ _ => by simp [natE, isNt], fun _ _ s hs hm => ?_, fun _ _ _ t ht => ?_⟩
     · rcases hm with h2 | ⟨-, rfl | rfl⟩ | h2
       · cases h2
       · exact ⟨_, _, rfl, rfl, fun _ => rfl⟩
@@ -264,6 +290,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
       · exact ⟨_, rfl⟩
       · exact absurd rfl hs
       · cases h2
+    · simp only [Na.erase, ty, fit] at ht; cases ht; rfl
   case loc =>
     intro bs tl nx s i sh hs x _ _ _
     refine .fix (X := .bv i) (fun exp => ?_) ?_
@@ -309,7 +336,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
         agree r zs = true → agree r ws = true → ∃ V, emit cx bs exp (.ite c a b t1 e1) = some (V, some r) := by
       intro exp r Z W zs ws k1 k2 k3 k4 k5
       simp only [emit, hn, hX, hY, k1, k2, k3, bind, Option.bind_some]; exact ⟨_, ite_eq_left ⟨trivial, trivial, hc, k4, k5⟩⟩
-    refine ⟨fun h => bot_join hj (et.nb h) (ee.nb h), fun s hm hs => ?_, fun hx ht => ?_, fun hx ht s hs hm => ?_⟩
+    refine ⟨fun h => bot_join hj (et.nb h) (ee.nb h), fun s hm hs => ?_, fun hx ht => ?_, fun hx ht s hs hm => ?_, fun hx ht hl t hty => ?_⟩
     · obtain ⟨m1, m2⟩ := mt_join hj hm
       obtain ⟨Z, zs, k1, k2, _⟩ := et.u s m1 hs
       obtain ⟨W, ws, k4, k5, _⟩ := ee.u s m2 hs
@@ -320,6 +347,18 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
       obtain ⟨Z, k1⟩ := et.n0 hx ht s hs m1
       obtain ⟨W, k2⟩ := ee.n0 hx ht s hs m2
       exact fin _ _ _ _ _ _ k1 k2 rfl (by simp [agree]) (by simp [agree])
+    · subst hx hl
+      have hl1 : tt = .lit ∧ te = .lit := by
+        have := et.nb ht; have := ee.nb ht
+        rcases join_inv hj with ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, _, h | h⟩ | ⟨_, _, h | h⟩ | ⟨h, h'⟩ <;> simp_all
+      simp only [Na.erase, ty, bind, Option.bind_eq_some_iff] at hty
+      obtain ⟨_, _, _, _, hty⟩ := hty
+      split at hty
+      · cases hty
+      simp only [Option.bind_eq_some_iff, ite_true] at hty
+      obtain ⟨p, k1, q, k2, k3⟩ := hty
+      rw [et.l rfl ht hl1.1 p k1, ee.l rfl ht hl1.2 q k2] at k3
+      simp [branch, join] at k3; exact k3.symm
   case letE =>
     intro bs tl nx v tv n1 s b tb n2 sv hs sb hi iv ib x h hB _
     obtain ⟨h1, hx0, h2⟩ := ty_let h
@@ -336,7 +375,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
         exact ⟨V, by rw [ite_eq_right hb]; exact k1, fun h => absurd h hb⟩
     obtain ⟨V, k1, k3⟩ := key
     have eb := ib _ h2 B1.push hi
-    refine ⟨eb.nb, fun s' hm hr => ?_, fun hx => absurd hx hx0, fun hx => absurd hx hx0⟩
+    refine ⟨eb.nb, fun s' hm hr => ?_, fun hx => absurd hx hx0, fun hx => absurd hx hx0, fun hx => absurd hx hx0⟩
     obtain ⟨Z, zs, h3, h4, h5⟩ := eb.u s' hm hr
     refine ⟨.lt true (shTy s) V Z, zs, ?_, h4, h5⟩
     simp only [emit, Bool.not_false, Bool.true_and, bind]
@@ -346,10 +385,11 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     intro bs tl nx v tv n1 l rr b tb n2 sv hs sb hi iv ib x h hB _
     obtain ⟨h1, hx0, h2⟩ := ty_let h
     obtain ⟨hm, hvi, hs'⟩ := mt_ty hs
+    have hs' : Sh.p l rr ≠ .nt := by simp
     have B1 := hB.mono sv.le
     obtain ⟨V, k1⟩ := (iv _ h1 hB hvi).n0 rfl rfl _ hs' hm
     have eb := ib _ h2 B1.push.push hi
-    refine ⟨eb.nb, fun s' hm hr => ?_, fun hx => absurd hx hx0, fun hx => absurd hx hx0⟩
+    refine ⟨eb.nb, fun s' hm hr => ?_, fun hx => absurd hx hx0, fun hx => absurd hx hx0, fun hx => absurd hx hx0⟩
     obtain ⟨Z, zs, h3, h4, _⟩ := eb.u s' hm hr
     suffices ∃ W, emit cx bs (some s') (.letE true n1 (l.width + rr.width) v b) = some (W, some s') by
       obtain ⟨W, h6⟩ := this; exact ⟨W, _, h6, by simp [agree], fun _ => rfl⟩
@@ -363,22 +403,23 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     obtain ⟨ma, ai, an⟩ := mt_ty ha; obtain ⟨mb, bi, bn⟩ := mt_ty hb
     have ea := ia _ h1 hB ai
     have eb := ib _ h3 (hB.mono Sa.le) bi
-    have fin : ∀ exp X Y, emit cx bs (expSplit exp).1 a = some (X, some sa) → emit cx bs (expSplit exp).2 b = some (Y, some sb) →
-        agree sa (expSplit exp).1 = true → agree sb (expSplit exp).2 = true → ∃ V, emit cx bs exp (.pair [a, b]) = some (V, some (.p sa sb)) := by
+    have fin : ∀ exp X Y, emit cx bs (expP cx.defs bs exp a b).1 a = some (X, some sa) → emit cx bs (expP cx.defs bs exp a b).2 b = some (Y, some sb) →
+        agree sa (expP cx.defs bs exp a b).1 = true → agree sb (expP cx.defs bs exp a b).2 = true → ∃ V, emit cx bs exp (.pair [a, b]) = some (V, some (.p sa sb)) := by
       intro exp X Y k1 k2 k3 k4
       simp only [emit, k1, k2, k3, k4, bind, Option.bind_some, and_self, ite_true]; exact ⟨_, rfl⟩
-    refine ⟨fun _ => by simp, fun s hm _ => ?_, fun _ _ => by simp [natE, isNt], fun hx _ s _ hm => ?_⟩ <;> rcases hm with h5 | h5 | h5
+    refine ⟨fun _ => by simp, fun s hm _ => ?_, fun _ _ => by simp [natE, isNt], fun hx _ s _ hm => ?_, fun _ _ h => by cases h⟩ <;> rcases hm with h5 | h5 | h5
     · cases h5
       obtain ⟨X, sx, k1, _, k2⟩ := ea.u sa ma (by simp)
       obtain ⟨Y, sy, k3, _, k4⟩ := eb.u sb mb (by simp)
       rw [k2 (ea.nb rfl)] at k1; rw [k4 (eb.nb rfl)] at k3
-      obtain ⟨V, k5⟩ := fin (some (.p sa sb)) X Y k1 k3 (by simp [agree, expSplit]) (by simp [agree, expSplit])
+      obtain ⟨V, k5⟩ := fin (some (.p sa sb)) X Y k1 k3 (by simp [agree, expP, expSplit]) (by simp [agree, expP, expSplit])
       exact ⟨V, _, k5, by simp [agree], fun _ => rfl⟩
     · cases h5.1
     · cases h5
     · cases h5
-      obtain ⟨X, k1⟩ := ea.n0 hx rfl sa an ma; obtain ⟨Y, k2⟩ := eb.n0 hx rfl sb bn mb
-      exact fin none X Y k1 k2 rfl rfl
+      obtain ⟨X, k1, k2⟩ := fld ea (hx ▸ ty_pair h) hx ha
+      obtain ⟨Y, k3, k4⟩ := fld eb (hx ▸ h2) hx hb
+      exact fin none X Y k1 k3 k2 k4
     · cases h5.1
     · cases h5
   case call =>
@@ -408,7 +449,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     rw [erase_flat] at h1
     obtain ⟨k1, hself, k4, _⟩ := K.self sn sps hs
     obtain ⟨i, bb, f1, f2, f3⟩ := hf
-    refine ⟨fun h => by (cases h), fun s hm hr => ?_, fun _ h => (by cases h), fun _ h => (by cases h)⟩
+    refine ⟨fun h => by (cases h), fun s hm hr => ?_, fun _ h => (by cases h), fun _ h => (by cases h), fun _ h => (by cases h)⟩
     have hr := hr rfl; subst hr
     suffices ∃ X, emit cx bs (some cx.res) (.cont (mkFlatA as)) = some (X, none) by
       obtain ⟨X, hX⟩ := this; exact ⟨X, none, hX, rfl, fun h => absurd rfl h⟩

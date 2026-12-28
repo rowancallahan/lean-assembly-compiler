@@ -97,20 +97,15 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
-  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), t26 (t219 w b o) 6) =
+  have K : ∀ b : UInt64, (b = 0 ∨ b = 1) → ∃ l' o', (t209 u r 7 0 0 0 w (if b = 1 then 2 else lb s.l) (i + 1), t26 (t219 w b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
-    rintro b (rfl | ⟨rfl, h1⟩)
+    rintro b (rfl | rfl)
     · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩
     · refine ⟨2, opn (want s) true ++ [6], ?_, G _⟩
-      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, t26, bpush, List.append_assoc]; rfl
-  have K2 : t257 u r w = 0 ∨ (t257 u r w = 1 ∧ lb s.l = 1) := by
-    simp only [t257, r7, beq_iff_eq]
-    split
-    · rename_i h1; split
-      · exact .inr ⟨rfl, h1⟩
-      · exact .inl rfl
-    · exact .inl rfl
-  simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7]
+      rw [ite_eq_left rfl, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, t26, bpush, List.append_assoc]; rfl
+  have K2 : t257 u r w = 0 ∨ t257 u r w = 1 := by
+    unfold t257; repeat (first | exact .inl rfl | exact .inr rfl | split)
+  simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7, beq_iff_eq]
   refine K _ ?_
   split
   · split
@@ -147,16 +142,16 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
     have rowT : ∀ {c s}, row ss c = some s → ∃ p, TyR P c p := fun {c s} h => by
-      have hc : 4 ≤ c := by
-        rcases Nat.lt_or_ge c 4 with h' | h'
+      have hc : 5 ≤ c := by
+        rcases Nat.lt_or_ge c 5 with h' | h'
         · simp [row, h'] at h
         · exact h'
-      have h' : ss[c - 4]? = some s := by simpa [row, show ¬ c < 4 by omega] using h
+      have h' : ss[c - 5]? = some s := by simpa [row, show ¬ c < 5 by omega] using h
       exact ⟨_, .inr ⟨hc, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1)⟩⟩
     have hne : ∀ c s, row ss c = some s → isM ss c = false → s.flds ≠ [] := fun c s h hM => by
       obtain ⟨p, T⟩ := rowT h
       obtain ⟨s', -, -, r', _, _, _, _, -, -, -, -, -, -, E, -⟩ := T.en Wd (by
-        rcases Nat.lt_or_ge c 4 with h' | h'
+        rcases Nat.lt_or_ge c 5 with h' | h'
         · simp [row, h'] at h
         · exact h')
       rw [h] at r'; injection r' with r'; subst r'

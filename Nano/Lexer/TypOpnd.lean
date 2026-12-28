@@ -46,14 +46,17 @@ theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
 /-- the flag inside a field's value -/
 def inl (ss : List S) (l c : Nat) : Nat := if wrap ss l c then 2 else l
 /-- `t257` is `wrap` -/
-theorem t257_ok {r c : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : bget u (c + 6) < 24 ↔ norm cn = 1 ∨ isE ss cn = true) :
+theorem t257_ok {r c : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : (cn ≠ 4 → (bget u (c + 6) < 24 ↔ norm cn = 1 ∨ isE ss cn = true)) ∧ (c = 47 ↔ cn = 4)) :
     t257 u r c = if wrap ss l cn then 1 else 0 := by
-  simp only [t257, h, wrap, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true]
-  by_cases a : l = 1 <;> by_cases b : norm cn = 1 ∨ isE ss cn = true <;> simp [a, b]
-theorem lb_add (l c : Nat) : lb l + (if wrap ss l c then 1 else 0) = lb (inl ss l c) := by
-  unfold inl; split
-  · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1]; rfl
+  simp only [t257, h, wrap, beq_iff_eq, lb_one, hc.2, Bool.and_eq_true, Bool.or_eq_true]
+  by_cases d : cn = 4
+  · simp [d]
+  simp only [hc.1 d]
+  by_cases a : l = 1 <;> by_cases b : norm cn = 1 ∨ isE ss cn = true <;> simp [a, b, d]
+theorem lb_add (l c : Nat) : (if (if wrap ss l c = true then (1 : UInt64) else 0) = 1 then 2 else lb l) = lb (inl ss l c) := by
+  unfold inl; cases wrap ss l c
   · simp
+  · rfl
 theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b : Bool) (o : W) : t219 w (if b then 1 else 0) o = o ++ opn c b := by
   cases b
   · simp [t219, opn]
@@ -64,31 +67,33 @@ theorem t219_ok (Wd : World t ss P u) {w : UInt64} {c : Nat} (h : ExR P c w) (b 
   have e3 : w = 37 ↔ c = 3 := by
     rcases h with ⟨rfl, rfl⟩ | h
     · decide
-    · exact h.eq_iff Wd (.inl (.inr (.inr ⟨rfl, rfl⟩)))
-  simp only [t219, beq_self_eq_true, ite_true, beq_iff_eq, e2, e3, opn]
+    · exact h.eq_iff Wd (.inl (.inr (.inr (.inl ⟨rfl, rfl⟩))))
+  simp only [t219, beq_self_eq_true, ite_true, beq_iff_eq, e2, e3, h.n4 Wd, opn]
   split
   · simp [t260, bpush, BID]; decide
   · split
     · simp [t314, t260, bpush, LID]; decide
-    · simp [t260, bpush, UID, AscSpec.IDN]; decide
+    · split
+      · simp [t260, bpush, NID, AscSpec.IDK]; decide
+      · simp [t260, bpush, UID, AscSpec.IDN]; decide
 theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
 /-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/
 def atom (ss : List S) (s : St) (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
-  (done ss s t).map fun (w', s2) => (opn (want s) (inFld s && s.l == 1 && norm t == 1) ++ w ++ shut (inFld s && s.l == 1 && norm t == 1) ++ w', s2, r)
+  (done ss s t).map fun (w', s2) => (opn (want s) (inFld s && (want s == 4 || s.l == 1) && norm t == 1) ++ w ++ shut (inFld s && (want s == 4 || s.l == 1) && norm t == 1) ++ w', s2, r)
 theorem atom_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c : UInt64} {cn : Nat} (hc : TyR P cn c) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (o w : W)
-    {v z : UInt64} (hv : ExR P (want s) v) (hz : z = if (inFld s && s.l == 1 && norm cn == 1) = true then 1 else 0) :
+    {v z : UInt64} (hv : ExR P (want s) v) (hz : z = if (inFld s && (want s == 4 || s.l == 1) && norm cn == 1) = true then 1 else 0) :
     StepOk t ss P ds u o i (atom ss s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 v z o ++ w))) := by
-  rw [hz, t219_ok Wd hv, t223_ok (b := inFld s && s.l == 1 && norm cn == 1) (by split <;> simp_all)]
-  have := fin_ok hu Wd H hc hij hj o (opn (want s) (inFld s && s.l == 1 && norm cn == 1) ++ w ++ shut (inFld s && s.l == 1 && norm cn == 1))
+  rw [hz, t219_ok Wd hv, t223_ok (b := inFld s && (want s == 4 || s.l == 1) && norm cn == 1) (by split <;> simp_all)]
+  have := fin_ok hu Wd H hc hij hj o (opn (want s) (inFld s && (want s == 4 || s.l == 1) && norm cn == 1) ++ w ++ shut (inFld s && (want s == 4 || s.l == 1) && norm cn == 1))
   simpa only [atom, List.append_assoc] using this
 /-- `t222`: the end of a value inside `( @ ( … ) )` -/
 theorem t222_ok {r s : UInt64} {l l2 : Nat} (h : bget u (r + 7) = lb l) (h2 : bget u (s + 7) = lb l2) (o : W) :
-    t222 u r s o = o ++ shut (l2 == 1 && decide (1 < l)) := by
+    t222 u r s o = o ++ shut (decide (l2 < 2) && decide (1 < l)) := by
   unfold t222; refine t223_ok ?_ o
   simp only [h, h2, beq_iff_eq, lb_two, Bool.and_eq_true, decide_eq_true_eq]
-  by_cases a : 1 < l <;> simp [a, lb_one]
+  by_cases a : 1 < l <;> by_cases b : 1 < l2 <;> simp [a, b] <;> omega
 theorem Stk.look (hu : u.length < 33554000) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) : ∃ q g a b p h ex cu i,
     At u r.toNat [q, g, a, b, p, h, ex, lb s.l, cu, i] ∧ Scope t ss P ds u h s.env ∧ h.toNat < 33554432 ∧ ExR P s.e ex ∧ (g = 8 ↔ inArgs s = true) ∧
     ExR P (want s) (if g = 8 then bget u (b + 1) else ex) ∧
@@ -217,14 +222,14 @@ theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : 
     | some q => rfl
     | none => rcases pieces m with _ | ⟨n, _ | ⟨m', _ | ⟨_, _⟩⟩⟩ <;> rfl
 
-theorem codeOf_name {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, ss[c - 4]? = some s ∧ s.name = n := by
+theorem codeOf_name {n : W} {c : Nat} (h : codeOf ss n = some c) : 5 ≤ c ∧ ∃ s, ss[c - 5]? = some s ∧ s.name = n := by
   simp only [codeOf, Option.map_eq_some_iff] at h
   obtain ⟨k, h, rfl⟩ := h
   obtain ⟨h1, h2, h3⟩ := List.findIdx?_eq_some_iff_getElem.1 h
   rw [List.length_reverse] at h1
   refine ⟨by omega, ss.reverse[k], ?_, eq_of_beq h2⟩
-  rw [List.getElem_reverse, show ss.length + 3 - k - 4 = ss.length - 1 - k by omega]; exact List.getElem?_eq_getElem _
-theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 4 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 4]? = some s := by
+  rw [List.getElem_reverse, show ss.length + 4 - k - 5 = ss.length - 1 - k by omega]; exact List.getElem?_eq_getElem _
+theorem codeOf_row {n : W} {c : Nat} (h : codeOf ss n = some c) : 5 ≤ c ∧ ∃ s, row ss c = some s ∧ ss[c - 5]? = some s := by
   obtain ⟨h4, s, h, -⟩ := codeOf_name h
-  exact ⟨h4, s, by simp [row, show ¬ c < 4 by omega, h], h⟩
+  exact ⟨h4, s, by simp [row, show ¬ c < 5 by omega, h], h⟩
 end TypSound

@@ -59,7 +59,7 @@ theorem mkNode_cur' {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : 
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_cur' {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.cur = st.cur := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 theorem stepF_nni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : NniOK st) : NniOK st' := by
   unfold NniOK at hi ⊢
@@ -249,7 +249,7 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact p9_mkNode h2 (fun e => absurd e (by decide)) hi
-       | (unfold locOf at h2; split at h2 <;> cases h2; exact p9_app (by simp [RN.tag]) hi)
+       | (unfold locOf at h2; cases h2; exact p9_app (by simp [RN.tag]) hi)
        | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2
           exact p9_mkNode a2 (fun e => absurd e (by decide)) (p9_mkNode a1 (fun e => absurd e (by decide)) hi))
        | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2

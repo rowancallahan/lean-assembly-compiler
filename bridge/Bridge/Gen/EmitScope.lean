@@ -144,10 +144,16 @@ theorem findSlot_lt : ∀ {s : Nat} {bs : Bs} {i : Nat} {sh : Sh}, findSlot s bs
     · cases h; simp
     · obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
       cases he; simpa using findSlot_lt hj
-  | s, (s', .inp) :: bs, i, sh, h | s, (s', .fuel) :: bs, i, sh, h => by
+  | s, (s', .inp) :: bs, i, sh, h => by
     simp only [findSlot] at h
     obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
     cases he; simpa using findSlot_lt hj
+  | s, (s', .fuel) :: bs, i, sh, h => by
+    simp only [findSlot] at h
+    split at h
+    · cases h; simp
+    · obtain ⟨⟨j, sh''⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
+      cases he; simpa using findSlot_lt hj
 
 theorem findB_lt {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i : Nat}, findB q bs = some i → i < bs.length
   | [], _, h => by simp [findB] at h

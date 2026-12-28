@@ -33,7 +33,7 @@ theorem pTup_eq {f cx r nx} : pTup (f + 1) cx (.k 15 :: r) nx =
 def TupSpec (n : Nat) : Prop := ∀ ks st fin cx, StarN n (.expr 0 0 :: .tupRest :: ks, st) ([], fin) → CxRel st cx → CxNN st →
   ∃ w st' n', n' < n ∧ Post st st' st.vals w ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧
     ShNN w.sh ∧
-    (VT (rows st) w → w.sh.getD .uw ≠ .nt → w.isInp = false →
+    (VT (rows st) w → w.isInp = false →
       ∀ f, 4 * st.toks.length + 5 ≤ f → pTup f cx (.k 15 :: st.toks) st.nx = some (w.toNd, w.sh.getD .uw, st'.toks, st'.nx))
 
 
@@ -54,14 +54,14 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     try simp only at hr hltE
     have l1 : r.length + 1 = stE.toks.length := by simp [hr]
     refine ⟨e, { stE with toks := r }, nE, by omega, ⟨hpE.vals, hpE.binds, hpE.defs, hpE.cur, hpE.arm, hpE.all,
-      by have := hpE.toks; simp; omega, hpE.nx, hpE.out⟩, by simp; omega, h1, hnvE, fun hvt hnt hni => ?_⟩
+      by have := hpE.toks; simp; omega, hpE.nx, hpE.out⟩, by simp; omega, h1, hnvE, fun hvt hni => ?_⟩
     obtain ⟨t, ht, hpt, _, hf⟩ := hspE hvt
     intro f hf'
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have pE := hf g (by omega) (by simp [Gd])
     simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pE
     have hb : t ≠ .bot := (nobot g).1 _ _ _ _ pE
-    rw [pTup_eq, pE]; simp only [Option.bind_some, fld_shape ht (hnvE.getD rfl) hnt hb hni (pend_of hpt pE), hr]
+    rw [pTup_eq, pE]; simp only [Option.bind_some, fld_shape ht hb hni (pend_of hpt pE), hr]
   · -- `,`: the rest of the tuple, then the pair
     simp only [List.cons_append, List.nil_append] at h1
     try simp only at hr hltE
@@ -72,14 +72,14 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     | 0, h2 => exact absurd h2.zero_nil.1 (by simp)
     | n2 + 1, h2 =>
     obtain ⟨k3, st3, hs3, h3⟩ := h2.head
-    obtain ⟨y, x, rest, l, rr, hv3, hxl, hyr, hxp, _, hl, hrr, rfl, hst3⟩ := mkPair_inv hs3
+    obtain ⟨y, x, rest, l, rr, hv3, hxl, hyr, hxp, _, rfl, hst3⟩ := mkPair_inv hs3
     rw [hp2.vals] at hv3; simp only [List.cons.injEq] at hv3; obtain ⟨rfl, hv3⟩ := hv3
     rw [hpE.vals] at hv3; simp only [List.cons.injEq] at hv3; obtain ⟨rfl, rfl⟩ := hv3
     simp only [List.nil_append] at h3
     have hb2 := hp2.binds; have hd2 := hp2.defs; have hc2 := hp2.cur; have ha2 := hp2.arm; have hl2 := hp2.all
     have ht2 := hp2.toks; have hn2' := hp2.nx
     simp only at hb2 hd2 hc2 ha2 hl2 ht2 hn2' hlt2
-    refine ⟨_, st3, n2, by omega, ⟨by rw [hst3], ?_, ?_, ?_, ?_, ?_, ?_, ?_, by have := hp2.out; simp only at this; rw [hst3]; simp [this, hpE.out]⟩, ?_, h3, ?_, fun hvt _ _ => ?_⟩
+    refine ⟨_, st3, n2, by omega, ⟨by rw [hst3], ?_, ?_, ?_, ?_, ?_, ?_, ?_, by have := hp2.out; simp only at this; rw [hst3]; simp [this, hpE.out]⟩, ?_, h3, fun s _ => rfl, fun hvt _ => ?_⟩
     · rw [hst3]; simp [hb2, hpE.binds]
     · rw [hst3]; simp [hd2, hpE.defs]
     · rw [hst3]; simp [hc2, hpE.cur]
@@ -88,17 +88,12 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     · rw [hst3]; simp [hr] at hltE; simp; omega
     · rw [hst3]; have := hpE.nx; simp; omega
     · rw [hst3]; simp [hr] at hltE; simp; omega
-    · intro s hs; cases hs
-      have hnn1 := hnvE.getD (d := .uw) rfl; have hnn2 := hnv2.getD (d := .uw) rfl
-      rw [hxl] at hnn1; rw [hyr] at hnn2
-      simp [Sh.nnt, hl, hrr, hnn1, hnn2]
     -- the spec side
     have hok := hvt.self
     have hni := nodeOK_pair_noInp hok
     have hnx := hni e (by simp); have hny := hni w (by simp)
     obtain ⟨t, ht, _, _, hf⟩ := hspE (hvt.kid (by simp))
-    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
-      (by rw [hyr]; exact hrr) hny
+    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this) hny
     intro f hf'
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have pE := hf g (by omega) (by simp [Gd])
@@ -107,7 +102,7 @@ theorem tup_sound : ∀ n, (∀ n' ≤ n, ExprSpec n') → TupSpec n := by
     have l1 : r.length + 1 = stE.toks.length := by simp [hr]
     have p2 := hf2 g (by simp; omega)
     simp only at p2
-    rw [pTup_eq, pE]; simp only [Option.bind_some, fld_shape ht (hnvE.getD rfl) (by rw [hxl]; exact hl) hb hnx hxp, hr]
+    rw [pTup_eq, pE]; simp only [Option.bind_some, fld_shape ht hb hnx hxp, hr]
     rw [p2]
     simp [hxl, hyr, pairNode_toNd hnx hny, hst3]
 

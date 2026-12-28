@@ -96,7 +96,6 @@ ea1557ad8174 fun_probe/p170 parser
 0364204be934 fun_probe/p176 lexer
 b338413b6084 fun_probe/p210 parser
 b368590c3af7 fun_probe/p211 parser
-902c16be3514 fun_probe/p212 parser
 0908976615a7 fun_probe/p213 parser
 4060362ec481 fun_probe/p214 parser
 92d596374470 fun_probe/p215 parser
@@ -341,7 +340,6 @@ bb424d348336 hand-probes/asc14 parser
 1d45e152309d hand-probes/asc21 parser
 a4693f80404d hand-probes/asc23 parser
 dc2b8388553d hand-probes/asc3 number
-3f95419ed7e3 hand-probes/asc9 parser
 6cc215a1ec43 hand-probes/cmp13 cond
 b990ad217e67 hand-probes/cmp14 cond
 4498bbd4d759 hand-probes/cmp20 lexer
@@ -2613,7 +2611,6 @@ bbcabf0c389d op_probe/p847 name
 48446991e980 op_probe/p855 operator
 18ea9e3c73a3 op_probe/p857 parser
 52ecdf10131e op_probe/p858 parser
-d7f456335a12 op_probe/p860 parser
 003bb5c7e4a5 op_probe/p863 parser
 339da4da2a92 op_probe/p864 parser
 3cc8a7ded569 op_probe/p865 types
@@ -2900,7 +2897,6 @@ e6bd29d8993a prop_probe/p249 parser
 e80f89023abe prop_probe/p256 fun
 6d971d4a5425 prop_probe/p259 types
 3f686431c7ac prop_probe/p260 types
-ff65684a2a44 prop_probe/p266 parser
 e19e659368b8 prop_probe/p267 match
 fd5c466c338f prop_probe/p268 scope
 3046270006c2 prop_probe/p269 parser
@@ -2947,7 +2943,6 @@ e349ccb7f420 strictgaps/al4 name
 4ecd2b4d0ab2 strictgaps/as01 parser
 f480ea9934f4 strictgaps/as03 parser
 4f935c51969a strictgaps/as04 types
-dbd358d25161 strictgaps/as05 parser
 ba8c0831b40b strictgaps/as07 parser
 c3e0bb68c0ac strictgaps/as08 parser
 39c2830c42b8 strictgaps/as09 number
@@ -3005,7 +3000,7 @@ bc61f8c867ba strictgaps/av_nn14_1 parser
 37879876d6dd strictgaps/av_nn20_0 number
 dbff3596226b strictgaps/av_nn20_2 number
 ded205fe302c strictgaps/av_nn21_0 number
-3b11d20d6a53 strictgaps/av_nn21_1 parser
+3b11d20d6a53 strictgaps/av_nn21_1 number
 7751785dd2e1 strictgaps/av_pm17_1 number
 81981c849064 strictgaps/av_pm47_0 number
 ec3557b30d73 strictgaps/av_pm47_1 number
@@ -3262,8 +3257,8 @@ bb5ca21e6437 strictgaps/nn04 number
 e4f2b3591c59 strictgaps/nn15 parser
 4b544cc0f04e strictgaps/nn18 parser
 a29e3618ce46 strictgaps/nn20 number
-1d56cc191ec5 strictgaps/nn21 parser
-7c1fb2743b00 strictgaps/nn22 parser
+1d56cc191ec5 strictgaps/nn21 number
+7c1fb2743b00 strictgaps/nn22 number
 2f27667d8e69 strictgaps/nn24 number
 da7050643487 strictgaps/nn25 number
 fd3c3a8a009f strictgaps/p01 parser

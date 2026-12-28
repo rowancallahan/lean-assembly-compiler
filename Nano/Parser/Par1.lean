@@ -269,7 +269,6 @@ def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | n + 1, h, x, y, j =>
     let b := d6 + d8 + 3*j;
     if j == bget h 26 then
-      if x == 4 then bset h 0 0 else if y == 4 then bset h 0 0 else
       if j < d15 then
         let h := v9 h x;
         let z21 := bget h 31;
@@ -420,13 +419,11 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
               let j := d9 + 4*((bget h 21) - 1);
               let s := bget h (j + 1);
               let w := bget h (j + 2);
-              if w == 0 then
-                bset h 0 0
-              else
-                let h := v9 h (w);
-                let z21 := bget h 31;
-                let z22 := if bget h (j + 3) == 1 then k0 else z21;
-                v5 h (2) (s) (z22) (w) (0) (0)
+              let w := if w == 0 then 4 else w;
+              let h := v9 h (w);
+              let z21 := bget h 31;
+              let z22 := if bget h (j + 3) == 1 then k0 else z21;
+              v5 h (2) (s) (z22) (w) (0) (0)
           else
             let z40 := (bget h 3);
             if (bget h (d11 + z40)) == 30 then
@@ -676,13 +673,11 @@ def v120 (h : Buf) (a b : UInt64) : Buf :=
           let j := d9 + 4*((bget h 21) - 1);
           let s := bget h (j + 1);
           let w := bget h (j + 2);
-          if w == 0 then
-            bset h 0 0
-          else
-            let h := v9 h (w);
-            let z21 := bget h 31;
-            let z22 := if bget h (j + 3) == 1 then k0 else z21;
-            v5 h (2) (s) (z22) (w) (0) (0)
+          let w := if w == 0 then 4 else w;
+          let h := v9 h (w);
+          let z21 := bget h 31;
+          let z22 := if bget h (j + 3) == 1 then k0 else z21;
+          v5 h (2) (s) (z22) (w) (0) (0)
       else
         let h := v1 h 55 (0) (0);
         h

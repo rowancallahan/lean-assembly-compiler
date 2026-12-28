@@ -177,8 +177,6 @@ theorem AtomLeaf.eff {st st1 : St} (h : AtomLeaf st st1) :
   | num ht => exact ⟨_, _, by simp [ht], rfl, rfl, rfl⟩
   | loc ht hb hl =>
     unfold locOf at hl
-    split at hl
-    · simp at hl
     · simp at hl; exact ⟨_, _, by simp [ht], rfl, rfl, hl.symm⟩
   | cst ht hb hd hj hp hm =>
     obtain ⟨_, rfl⟩ := mkNode_inv hm

@@ -65,27 +65,34 @@ theorem atomLeaf_spec {st st1 : St} {cx : Cx} (hc : CxRel st cx) (h : AtomLeaf s
     rw [ht]; simp [pAtom, RN.toNd, RN.toNdL]
   | @loc x r bd _ ht hb hl =>
     unfold locOf at hl
-    split at hl
-    · simp at hl
-    · rename_i hnt
-      simp only [Option.some.injEq] at hl
+    · simp only [Option.some.injEq] at hl
       subst hl
       have henv := hc.env x
       rw [hb] at henv
-      obtain ⟨s, hs⟩ := Option.ne_none_iff_exists'.mp hnt
+      cases hs : bd.sh with
+      | none =>   -- a loop's counter
+        have hi' : bd.inp = false := by
+          cases hi : bd.inp with
+          | false => rfl
+          | true => rw [hc.inp x bd hb hi] at hs; cases hs
+        simp only [Option.bind_some, bdPs, hi', hs, Bool.false_eq_true, ite_false, Option.map_some] at henv
+        refine ⟨_, .s .nt, r, rfl, ⟨by simp, by simp [RN.isInp, RN.tag, RN.b, hi', cw], by simp [RN.tag]⟩, rfl, fun f => ?_⟩
+        rw [ht]; simp [pAtom, henv, RN.toNd, hi', cw]
+      | some s =>
+      simp only [← hs]
       by_cases hi : bd.inp = true
       · have hls := hc.inp x bd hb hi
         simp only [Option.bind_some, bdPs, hi, ite_true, Option.map_some] at henv
-        refine ⟨_, .inp, r, rfl, ⟨by simp [RN.isInp, RN.tag, RN.b, hi], hls⟩, rfl, fun f => ?_⟩
+        refine ⟨_, .inp, r, rfl, ⟨by simp [RN.isInp, RN.tag, RN.b, hi], by simp [hls]⟩, rfl, fun f => ?_⟩
         rw [ht]; simp [pAtom, henv, RN.toNd, hi]
       · have hi' : bd.inp = false := by simpa using hi
         have hps : bdPs bd = some (.sh s) := by
           unfold bdPs; rw [hs]; simp only [hi', Bool.false_eq_true, ite_false]
         simp only [Option.bind_some, hps, Option.map_some] at henv
         have hw := Sh.width_pos s
-        have hpi : (RN.mk 2 bd.slot (if bd.inp = true then 0 else cw bd.sh) bd.sh false []).isInp = true → ∃ l r, s = .p l r := by
+        have hpi : (RN.mk 2 bd.slot (if bd.inp = true then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false []).isInp = true → ∃ l r, s = .p l r := by
           intro h1; cases s <;> simp_all [RN.isInp, RN.tag, RN.b, cw, Sh.width]
-        refine ⟨_, .s s, r, rfl, ⟨hs, hpi, by simp [RN.tag]⟩, rfl, fun f => ?_⟩
+        refine ⟨_, .s s, r, rfl, ⟨by simp [hs], hpi, by simp [RN.tag]⟩, rfl, fun f => ?_⟩
         rw [ht]; simp [pAtom, henv, RN.toNd, hi', hs, cw]
   | @cst x r j d _ ht hb hd hj hp hm =>
     obtain ⟨_, rfl⟩ := mkNode_inv hm

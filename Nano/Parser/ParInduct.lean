@@ -178,6 +178,8 @@ structure AtomCl (MT : Nat → MotE) (ME : Nat → MotE) (MU : Nat → MotU) (f 
     MT (f + 1) cx tl (.id n :: r) nx (.loc slot s.width) (.s s) r nx
   inp : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (hn : findEnv cx.env n = some (slot, .inp)),
     MT (f + 1) cx tl (.id n :: r) nx (.loc slot 0) .inp r nx
+  ctr : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (hn : findEnv cx.env n = some (slot, .fuel)),
+    MT (f + 1) cx tl (.id n :: r) nx (.loc slot 1) (.s .nt) r nx
   const : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI)
       (hn : findEnv cx.env n = none) (hd : findDef cx.defs n = some (id, d)) (hp : d.params.isEmpty = true),
     MT (f + 1) cx tl (.id n :: r) nx (.call id []) (.s d.res) r nx
@@ -410,7 +412,8 @@ theorem pAtom_step {MT : Nat → MotE} {ME : Nat → MotE} {MU : Nat → MotU} {
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.var _ _ _ _ _ _ _ hn
     · rename_i hn
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.inp _ _ _ _ _ _ hn
-    · cases h
+    · rename_i hn
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ctr _ _ _ _ _ _ hn
     · rename_i hn
       split at h
       · rename_i hd
@@ -691,6 +694,8 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intros; exact c.loc _ _
   case T.inp =>
     intros; exact c.loc _ _
+  case T.ctr =>
+    intros; exact c.loc _ _
   case T.const =>
     intros; exact c.call _ _ (fun _ h => by simp at h)
   case T.tup =>
@@ -708,9 +713,6 @@ theorem pExpr_nd {P : Nd → Prop} (c : NdCl P) {f : Nat} {cx : Cx} {tl : Bool} 
 
 /-! ## `pDef` taken apart, once: a loop or a plain def (users: every fact about a parsed def) -/
 
-/-- the parameters of a def hold no `Nat` -/
-abbrev noNatP (ps : List Ps) : Bool := ps.any (fun p => match p with | .sh s => s.pairN | _ => false)
-
 /-- `pDef fuel defs ts = some (di, da, rest)`, with every step of the parse -/
 inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → List Tok → Prop
   | loop (name : List Nat) (r : List Tok) (tys : List TyR) (r1 : List Tok) (resT : TyR) (revSt : List TyR) (j : Nat) (ps : List Ps) (res : Sh) (npw : Nat)
@@ -719,7 +721,7 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
       (s : Nd) (ts' : Ty) (r7 : List Tok) (nx2 : Nat) (sh : Sh)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel (.k 8 :: r) = true) (hty : pArrows fuel r = some (tys, .k 18 :: r1)) (hrev : tys.reverse = resT :: revSt)
       (hj : j = cntAt r1) (hjl : (revSt.reverse[j]?).any isNt = true) (hps : ps = stateKinds false (revSt.reverse.eraseIdx j)) (hres : res = trRes resT)
-      (hN : (res.pairN || noNatP ps) = false) (hnpw : npw = 1 + (ps.map Ps.width).foldl (· + ·) 0)
+      (hnpw : npw = 1 + (ps.map Ps.width).foldl (· + ·) 0)
       (hz0 : armPre j r1 = some (z0, .num 0 :: r2)) (hz1 : armPat 0 r2 = some (z1, r3)) (hzn : (z0 ++ z1).eraseDups.length = (z0 ++ z1).length)
       (heZ : mkEnv 1 ps (z0 ++ z1) = some envZ) (hz : pExpr fuel { defs := defs, env := envZ.reverse, self := none } false r3 npw = some (z, tz, .k 18 :: r4, nx1))
       (htz : tyOk res tz = true) (hs0 : armPre j r4 = some (s0, .id nb :: .k 10 :: .num 1 :: r5)) (hs1 : armPat 0 r5 = some (s1, r6))
@@ -731,7 +733,7 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
   | plain (name : List Nat) (ts : List Tok) (groups : List (List (List Nat) × TyR)) (r2 : List Tok) (resT : TyR) (r4 : List Tok)
       (env : List (List Nat × Nat × Ps)) (ps : List Ps) (npw : Nat) (b : Nd) (tb : Ty) (r5 : List Tok) (nx : Nat)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel ts = false) (hbi : pBinders fuel true ts = some (groups, .k 8 :: r2)) (hty : pTy fuel r2 = some (resT, .k 9 :: r4))
-      (hsl : bindSlots 0 false groups = (env, ps, npw)) (hN : ((trRes resT).pairN || noNatP ps) = false)
+      (hsl : bindSlots 0 false groups = (env, ps, npw))
       (hb : pExpr fuel { defs := defs, env := env.reverse, self := none } false r4 npw = some (b, tb, r5, nx)) (htb : tyOk (trRes resT) tb = true)
       (hb1 : nx < 2 ^ 20) (hb2 : (trRes resT).width < 2 ^ 20) :
       PDef fuel defs (.k 1 :: .id name :: ts) { name, params := ps, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw }
@@ -766,9 +768,6 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     split at h
     · cases h
     rename_i hjl
-    split at h
-    · cases h
-    rename_i hN
     obtain ⟨⟨z0, q1⟩, hz0, h⟩ := Option.bind_eq_some_iff.1 h
     simp only at h
     split at h
@@ -810,7 +809,7 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     simp only [not_or, Nat.not_le] at hb
     exact .loop name r tys r1 resT revSt _ _ _ _ z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev rfl (by simpa using hjl) rfl rfl
-      (Bool.eq_false_iff.2 hN) rfl hz0 hz1 (by simpa using hzn) heZ hz (by simpa using htz) hs0 hs1 (by simpa using hsn) heS hs hts hb.1 hb.2
+      rfl hz0 hz1 (by simpa using hzn) heZ hz (by simpa using htz) hs0 hs1 (by simpa using hsn) heS hs hts hb.1 hb.2
   | false =>
     simp only [hlp] at h
     obtain ⟨⟨groups, q1⟩, hbi, h⟩ := Option.bind_eq_some_iff.1 h
@@ -823,9 +822,6 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     split at h
     case h_2 => cases h
     rename_i r4
-    split at h
-    · cases h
-    rename_i hN
     obtain ⟨⟨b, tb, r5, nx⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
     simp only at h
     split at h
@@ -836,7 +832,7 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     rename_i hbd
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     simp only [not_or, Nat.not_le] at hbd
-    exact .plain name ts groups r2 resT r4 _ _ _ b tb r5 nx hfr hlp hbi hty rfl (Bool.eq_false_iff.2 hN) hb (by simpa using htb) hbd.1 hbd.2
+    exact .plain name ts groups r2 resT r4 _ _ _ b tb r5 nx hfr hlp hbi hty rfl hb (by simpa using htb) hbd.1 hbd.2
 
 /-- `armPre` drops the names and commas -/
 theorem armPre_eq : ∀ {j : Nat} {r : List Tok} {l : List (List Nat)} {r' : List Tok}, armPre j r = some (l, r') →

@@ -25,6 +25,13 @@ structure Q where
   p : P
   e : E
   k : UInt64
+structure K where
+  i : Nat
+  u : UInt64
+structure L where
+  k : K
+  c : C
+  j : Nat
 def sel (u : UInt64) : Nat := if u < 3 then 2 else if u < 100 then 5 else 9
 def mx (i j : Nat) : Nat := if i < j then j else i
 def cn (c : C) : Nat := match c with | .r => 0 | .g => 1 | .b => 4
@@ -39,6 +46,9 @@ def mkp (u : UInt64) (n : Nat) : P := ⟨u, if n < 4 then u + 1 else 6⟩
 def mke (c : C) (n : Nat) : E := ⟨c, n ≤ 4, 8⟩
 def mkq (p : P) (e : E) : Q := ⟨p, e, p.x + e.n⟩
 def qn (q : Q) : Nat := if q.e.f then cn q.e.c else 9
+def mkk (n : Nat) (u : UInt64) : K := ⟨if n < 4 then n else 7, u⟩
+def mkl (k : K) (n : Nat) : L := ⟨k, .b, n⟩
+def kn (k : K) : Nat := if k.u < 9 then k.i else 2
 def onew (u : UInt64) : O := ⟨bpush bnew u, 1⟩
 def opush (o : O) (n : Nat) (u : UInt64) : O := if n < 4 then { o with buf := bpush o.buf u, n := o.n + 1 } else o
 def osum (o : O) : UInt64 := if 0 < bsize o.buf then bget o.buf 0 * 10 + bsize o.buf + o.n else o.n
@@ -57,6 +67,8 @@ def sj (s : S) : Option P := match s with | .w _ p => some p | .v _ => none | .z
 SHOW = """def shP (p : P) : UInt64 := p.x * 31 + p.y
 def shE (e : E) : UInt64 := cu e.c * 5 + bu e.f e.n
 def shQ (q : Q) : UInt64 := shP q.p * 3 + shE q.e + q.k
+def shK (k : K) : UInt64 := nu k.i * 7 + k.u
+def shL (l : L) : UInt64 := shK l.k * 3 + cu l.c + nu l.j
 """
 MAIN = """
 def w8 : Nat → List UInt8 → List UInt8 → UInt64 → List UInt8
@@ -64,9 +76,9 @@ def w8 : Nat → List UInt8 → List UInt8 → UInt64 → List UInt8
   | n + 1, x, o, v => w8 n x (put o v) (v >>> 8)
 def m (x : List UInt8) : List UInt8 := w8 8 x [] (%s)
 """
-T = dict(U="UInt64", N="Nat", C="C", B="Bool", P="P", E="E", O="O", Q="Q", F="Buf", S="S", M="Option UInt64", J="Option P")
-FL = dict(P=[("x", "U"), ("y", "U")], E=[("c", "C"), ("f", "B"), ("n", "U")], O=[("buf", "F"), ("n", "U")], Q=[("p", "P"), ("e", "E"), ("k", "U")])
-TOU = dict(U="%s", N="nu %s", C="cu %s", B="bu %s 5", P="shP %s", E="shE %s", O="osum %s", Q="shQ %s", S="su %s", M="mo %s 23", J="shP (jo %s)")
+T = dict(K="K", L="L", U="UInt64", N="Nat", C="C", B="Bool", P="P", E="E", O="O", Q="Q", F="Buf", S="S", M="Option UInt64", J="Option P")
+FL = dict(K=[("i", "N"), ("u", "U")], L=[("k", "K"), ("c", "C"), ("j", "N")], P=[("x", "U"), ("y", "U")], E=[("c", "C"), ("f", "B"), ("n", "U")], O=[("buf", "F"), ("n", "U")], Q=[("p", "P"), ("e", "E"), ("k", "U")])
+TOU = dict(K="shK %s", L="shL %s", U="%s", N="nu %s", C="cu %s", B="bu %s 5", P="shP %s", E="shE %s", O="osum %s", Q="shQ %s", S="su %s", M="mo %s 23", J="shP (jo %s)")
 class G:
     def __init__(s, r): s.r, s.c, s.lp, s.kind = r, 0, [], "-"; s.left = 1 if r.random() < .4 else 0; s.o = "SMJ" if r.random() < .6 else ""
     def p(s, x): return s.r.random() < x
@@ -81,12 +93,12 @@ class G:
     def lit(s, t):
         r = s.r
         return {"U": lambda: r.choice(["0", "1", "2", "3", "7", "64", "300", "18446744073709551615"]), "N": lambda: r.choice(["0", "1", "2", "3", "4", "5", "9"]), "C": lambda: r.choice(["C.r", "C.g", "C.b"]), "B": lambda: r.choice(["true", "false"]),
-                "P": lambda: f"(P.mk {s.lit('U')} a)", "E": lambda: f"(E.mk {s.lit('C')} {s.lit('B')} 4)", "O": lambda: f"(onew {s.lit('U')})", "Q": lambda: f"(mkq {s.lit('P')} {s.lit('E')})", "F": lambda: f"(bpush bnew {s.lit('U')})",
+                "K": lambda: f"(K.mk {s.lit('N')} a)", "L": lambda: f"(mkl {s.lit('K')} {s.lit('N')})", "P": lambda: f"(P.mk {s.lit('U')} a)", "E": lambda: f"(E.mk {s.lit('C')} {s.lit('B')} 4)", "O": lambda: f"(onew {s.lit('U')})", "Q": lambda: f"(mkq {s.lit('P')} {s.lit('E')})", "F": lambda: f"(bpush bnew {s.lit('U')})",
                 "S": lambda: r.choice([f"(S.v {s.lit('U')})", f"(S.w {s.lit('C')} ⟨a, 2⟩)", "S.z"]), "M": lambda: r.choice(["none", f"(some {s.lit('U')})"]), "J": lambda: r.choice(["none", f"(some {s.lit('P')})"])}[t]()
     def var(s, t, env): P = s.paths(t, env); return s.r.choice(P[-6:]) if P else s.lit(t)
     def swap(s, t):   # the one wrong type
         if s.left and s.p(.12):
-            u = s.r.choice([w for w in ("NNNNNNCBPEQ" + s.o if t == "U" else "UUUUCBP" + s.o if t == "N" else "UNCBPEQO" + s.o) if w != t]); s.left = 0; s.kind = f"{t}<-{u}"; return u
+            u = s.r.choice([w for w in ("NNNNNNCBPEQKL" + s.o if t == "U" else "UUUUCBPK" + s.o if t == "N" else "UNCBPEQOKL" + s.o) if w != t]); s.left = 0; s.kind = f"{t}<-{u}"; return u
         return t
     def at(s, t, env, d):   # an argument
         e = s.ex(t, env, d); return e if e[0] in "({⟨" or " " not in e else f"({e})"
@@ -100,7 +112,7 @@ class G:
     def call(s, t, env, d):
         a = lambda u: s.at(u, env, d - 1); r = s.r
         f = {"U": [lambda: f"nu {a('N')}", lambda: f"cu {a('C')}", lambda: f"bu {a('B')} {a('U')}", lambda: f"shP {a('P')}", lambda: f"(mkp {a('U')} {a('N')}).y", lambda: f"(mke {a('C')} {a('N')}).n"],
-             "N": [lambda: f"sel {a('U')}", lambda: f"mx {a('N')} {a('N')}", lambda: f"cn {a('C')}", lambda: f"bn {a('B')} {a('N')}", lambda: f"qn {a('Q')}"],
+             "N": [lambda: f"sel {a('U')}", lambda: f"mx {a('N')} {a('N')}", lambda: f"cn {a('C')}", lambda: f"bn {a('B')} {a('N')}", lambda: f"qn {a('Q')}", lambda: f"kn {a('K')}", lambda: f"(mkk {a('N')} {a('U')}).i"], "K": [lambda: f"mkk {a('N')} {a('U')}", lambda: f"(mkl {a('K')} {a('N')}).k"], "L": [lambda: f"mkl {a('K')} {a('N')}"],
              "C": [lambda: f"fc {a('U')}", lambda: f"nc {a('N')}", lambda: f"(mke {a('C')} {a('N')}).c"], "B": [lambda: f"nb {a('N')} {a('C')}", lambda: f"(mke {a('C')} {a('N')}).f"],
              "P": [lambda: f"mkp {a('U')} {a('N')}", lambda: f"(mkq {a('P')} {a('E')}).p"], "E": [lambda: f"mke {a('C')} {a('N')}"], "Q": [lambda: f"mkq {a('P')} {a('E')}"],
              "O": [lambda: f"onew {a('U')}", lambda: f"opush {a('O')} {a('N')} {a('U')}"], "F": [lambda: f"bpush {a('F')} {a('U')}"],
@@ -127,9 +139,9 @@ class G:
         r = s.r; q = r.random()
         if d <= 0: return s.ex(t, env, 1)
         if q < .55:
-            u = r.choice("UNNCBPEOQ" + s.o); v = s.fresh(); e = s.ex(u, env, d - 1); u2 = u
+            u = r.choice("UNNCBPEOQKKL" + s.o); v = s.fresh(); e = s.ex(u, env, d - 1); u2 = u
             if s.p(.1): old = r.choice([w for w, _ in env if w != "a"] or [v]); env = [x for x in env if x[0] != old]; v = old
-            asc = f" : {T[u]}" if (u in FL or u in "CBSMJ" or (u == "U" and s.p(.5)) or (u == "N" and s.p(.1))) else ""
+            asc = f" : {T[u]}" if (u in FL or u in "CBSMJ" or (u == "U" and s.p(.5)) or (u == "N" and s.p(.4))) else ""
             return f"let {v}{asc} := {e}; {s.blk(t, env + [(v, u2)], d - 1)}"
         if q < .7:
             u = r.choice("UNC" + s.o)
@@ -140,10 +152,11 @@ class G:
         if q < .85: return f"if {s.cond(env, d - 1)} then {s.blk(t, env, d - 1)} else {s.blk(t, env, d - 1)}"
         return s.ex(t, env, d)
     def loop(s):
-        r = s.r; n = f"l{len(s.lp)}"; k = r.choice([2, 3, 3, 4]); ts = [r.choice("UNCBPEOQ" + s.o) for _ in range(k)]; c = r.randrange(k); ts[c] = "N"; res = r.choice("UNCBPEOQ" + s.o)
+        r = s.r; n = f"l{len(s.lp)}"; k = r.choice([2, 3, 3, 4]); ts = [r.choice("UNCBPEOQKL" + s.o) for _ in range(k)]; c = r.randrange(k); ts[c] = "N"; res = r.choice("UNCBPEOQKL" + s.o)
         if "U" not in ts: ts.append("U"); k += 1
         ia = [i for i in range(k) if ts[i] == "U"][0]; nm = ["a" if i == ia else f"s{i}" for i in range(k)]; env = [(nm[i], ts[i]) for i in range(k) if i != c]
-        z = s.blk(res, env, 1); rec = f"{n} {' '.join('j' if i == c else s.at(ts[i], env, 1) for i in range(k))}"
+        z = s.blk(res, env, 1); env = env + [('j', 'N')] * 2 if s.p(.7) else env   # the predecessor as a value
+        rec = f"{n} {' '.join('j' if i == c else s.at(ts[i], env, 1) for i in range(k))}"
         if s.p(.3): v = s.fresh(); u = r.choice("UNP"); rec = f"let {v}{' : P' if u == 'P' else ''} := {s.ex(u, env, 1)}; {rec}"
         if s.p(.3): rec = f"if {s.cond(env, 0)} then {s.ex(res, env, 1)} else {rec}"
         z, rec = (f"({e})" if e.startswith("match") else e for e in (z, rec))
@@ -151,12 +164,10 @@ class G:
         else: q = f"def {n} : {' → '.join(T[t] for t in ts)} → {T[res]}\n  | {', '.join('0' if i == c else nm[i] for i in range(k))} => {z}\n  | {', '.join('j + 1' if i == c else nm[i] for i in range(k))} => {rec}\n"
         s.lp.append((n, ts, c, res)); return q
     def prog(s):
-        r = s.r; h = HELP + (HELPO if s.o else ""); L = "".join(s.loop() for _ in range(r.choice([0, 1, 1, 2]))); t = r.choice("UNCBPEOQ" + s.o); o = [("s", "S"), ("w", "M"), ("j", "J")] if s.o else []
-        g = f"def g (a : UInt64) (n : Nat) (c : C) (q : Q) (o : O){' (s : S) (w : Option UInt64) (j : Option P)' if o else ''} : {T[t]} :=\n  {s.blk(t, [('a', 'U'), ('n', 'N'), ('c', 'C'), ('q', 'Q'), ('o', 'O')] + o, r.choice([1, 2, 3]))}\n"
-        inp = dict(U="(rd x 1)", N="(sel (rd x 0))", C="(fc (rd x 2))", B="(rd x 1 < 4)", P="(mkp (rd x 0) 3)", E="(mke (fc (rd x 1)) 5)", O="(onew (rd x 0))", Q="(mkq (mkp (rd x 1) 7) (mke (fc (rd x 0)) 2))", S="(mks (rd x 0) (fc (rd x 1)))", M="(om (rd x 1))", J="(oj (mkp (rd x 0) 2) (rd x 1 < 40))")
-        call = [(f"({n} {' '.join(inp[u] if i != q else r.choice(['3', '5']) for i, u in enumerate(ts))})", w) for n, ts, q, w in s.lp] + [("(g (rd x 0) (sel (rd x 1)) (fc (rd x 2)) (mkq (mkp (rd x 2) 2) (mke (fc (rd x 1)) 4)) (onew (rd x 0))" + (" (mks (rd x 1) (fc (rd x 0))) (om (rd x 0)) (oj (mkp (rd x 1) 9) (rd x 0 < 50))" if o else "") + ")", t)]
-        if s.kind == "-" and s.p(.06):   # a field of type Nat: valid Lean, nano refuses it (a later step); and one with a UInt64 for it
-            s.kind = "Nat field"; h += "structure K where\n  i : Nat\n  u : UInt64\n"; g += f"def kk (n : Nat) (u : UInt64) : UInt64 := let k : K := ⟨{r.choice(['n', 'n', 'u'])}, u⟩; if k.i < 3 then k.u else 1\n"
+        r = s.r; h = HELP + (HELPO if s.o else ""); L = "".join(s.loop() for _ in range(r.choice([0, 1, 1, 2]))); t = r.choice("UNCBPEOQKL" + s.o); o = [("s", "S"), ("w", "M"), ("j", "J")] if s.o else []
+        g = f"def g (a : UInt64) (n : Nat) (c : C) (q : Q) (o : O) (k : K) (l : L){' (s : S) (w : Option UInt64) (j : Option P)' if o else ''} : {T[t]} :=\n  {s.blk(t, [('a', 'U'), ('n', 'N'), ('c', 'C'), ('q', 'Q'), ('o', 'O'), ('k', 'K'), ('l', 'L')] + o, r.choice([1, 2, 3]))}\n"
+        inp = dict(K="(mkk (sel (rd x 0)) (rd x 1))", L="(mkl (mkk 9 (rd x 2)) (sel (rd x 1)))", U="(rd x 1)", N="(sel (rd x 0))", C="(fc (rd x 2))", B="(rd x 1 < 4)", P="(mkp (rd x 0) 3)", E="(mke (fc (rd x 1)) 5)", O="(onew (rd x 0))", Q="(mkq (mkp (rd x 1) 7) (mke (fc (rd x 0)) 2))", S="(mks (rd x 0) (fc (rd x 1)))", M="(om (rd x 1))", J="(oj (mkp (rd x 0) 2) (rd x 1 < 40))")
+        call = [(f"({n} {' '.join(inp[u] if i != q else r.choice(['3', '5']) for i, u in enumerate(ts))})", w) for n, ts, q, w in s.lp] + [("(g (rd x 0) (sel (rd x 1)) (fc (rd x 2)) (mkq (mkp (rd x 2) 2) (mke (fc (rd x 1)) 4)) (onew (rd x 0)) (mkk (sel (rd x 2)) (rd x 1)) (mkl (mkk 2 (rd x 0)) (sel (rd x 1)))" + (" (mks (rd x 1) (fc (rd x 0))) (om (rd x 0)) (oj (mkp (rd x 1) 9) (rd x 0 < 50))" if o else "") + ")", t)]
         return L + g, h + SHOW + L + g + MAIN % " + ".join(f"(i{i} x) * {2 * i + 1}" for i in range(len(call))), s.kind, [f"def i{i} (x : List UInt8) : UInt64 := {TOU[w] % e}\n" for i, (e, w) in enumerate(call)]
 def text(r):
     g, t, k, I = G(r).prog(); i = t.index("\ndef w8"); return g, t[:i + 1] + "".join(I) + t[i + 1:], k

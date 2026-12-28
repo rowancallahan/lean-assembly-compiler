@@ -108,7 +108,7 @@ theorem mkNode_toks {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : 
   unfold mkNode at h; split at h <;> cases h; exact ⟨rfl, rfl⟩
 
 theorem locOf_toks {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.toks = st.toks ∧ st'.all = st.all := by
-  unfold locOf at h; split at h <;> cases h; exact ⟨rfl, rfl⟩
+  unfold locOf at h; cases h; exact ⟨rfl, rfl⟩
 
 /-- every handler keeps `all` and leaves a suffix of the tokens -/
 theorem stepF_toks {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
@@ -221,19 +221,17 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   · simp only [pDef, hfr', hnl f hf, Option.isSome_none, Bool.false_eq_true, ite_false]
     · have hpf := hpE f (by rw [ht4] at hl3; simp at hl3; omega)
       have hok : tyOk (trRes resT) ty = true := tyOk_of hTy ((nobot f).1 _ _ _ _ hpf) hzi (pend_of hpt hpf) (by rw [hP.cur] at hzs; exact hzs)
-      have hN1 : (trRes resT).pairN = false := Sh.pairN_of_nnt hnnt
-      have hN2 := noPair fun p hp => (hps p hp).2
       rw [hpB f (by omega)]
       simp only [Option.bind_some]
       subst ht4
       simp only [List.length_cons] at hl3
       rw [hpT f (by omega)]
-      simp only [Option.bind_some, hbs, hN1]
+      simp only [Option.bind_some, hbs]
       rw [hpE f (by omega)]
       have hw20 : (trRes resT).width < 2 ^ 20 := by
         have := hcap2; rw [hP.cur] at this; simpa [cw] using this
       simp [hok, hcap1, hw20]
-      exact ⟨fun p hp => by have h := List.any_eq_false.mp hN2 p hp; cases p <;> first | (simp; done) | simpa using h, by cases resT <;> rfl⟩
+      cases resT <;> rfl
   · have eo := (Star.noOut hstar (by simp [isD, isOutF])).1
     dsimp only at eo
     have hc := hP.cur

@@ -31,16 +31,16 @@ theorem id_len {l m r : W} (h : identTok l = some (m, r)) : l.length = m.length 
   have := splitTok_app (l := 14 :: l) (a := 14 :: m) (r := r) (by simp [splitTok, h])
   have := congrArg List.length this; simp at this; omega
 theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss := by
-  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 4]? = some s := by
+  have T : ∀ c s, TypSpec.row ss c = some s → ∃ p, TyR P c p ∧ ss[c - 5]? = some s := by
     intro c s h
     unfold TypSpec.row at h; split at h
     · cases h
-    · have : c - 4 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
-      exact ⟨P[c - 4], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
+    · have : c - 5 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h).1
+      exact ⟨P[c - 5], .inr ⟨by omega, List.getElem?_eq_getElem this⟩, h⟩
   constructor
   · intro c
     cases e : TypSpec.row ss c with
-    | none => simp only [tyW, e]; split <;> (try split) <;> simp
+    | none => simp only [tyW, e]; (repeat' split) <;> decide
     | some s =>
       obtain ⟨p, h, -⟩ := T c s e
       obtain ⟨_, _, _, _, _, a0, a1, a2, a3, -, -, -, -, -, -, S2, S3, S4, S5⟩ := h.trow Wd; omega
@@ -79,16 +79,16 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
     omega
   · intro c s e
     obtain ⟨p, h, h2⟩ := T c s e
-    have hk : P[c - 4]? = some p := by
+    have hk : P[c - 5]? = some p := by
       rcases h with h | ⟨h1, h3⟩
-      · have : c < 4 := by rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> decide
+      · have : c < 5 := by rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> decide
         unfold TypSpec.row at e; rw [ite_eq_left this] at e; cases e
       · exact h3
     obtain ⟨_, x, -, -, m, r, h4, h5, -⟩ := Wd.nam _ _ _ hk h2
     rw [h4]; have := id_len h5; simp only [List.length_drop] at this; simp only [List.length_cons]; omega
 
 /-- what is known at a declaration: `u` has the rows of the types `ss` and the defs `ds`, unless it is too long -/
-def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 47 ≤ u.length ∧ u.length < 2 ^ 62 ∧
+def Inv (t : Buf) (ss : List S) (ds : List D) (h : UInt64) (u : Buf) : Prop := 60 ≤ u.length ∧ u.length < 2 ^ 62 ∧
   (u.length ≤ 16777216 → ∃ P, World t ss P u ∧ Scope t ss P ds u h [] ∧ h.toNat < 33554432 ∧ (ss = [] → bget u 0 = 0))
 /-- **the declarations**: from `i` on `t253` writes what `top` says, or nothing -/
 theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (ds : List D) (h i : UInt64) (u o : Buf), Inv t ss ds h u → OptOk t ss → i.toNat ≤ t.length → t.length - i.toNat < F →

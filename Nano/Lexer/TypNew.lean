@@ -6,7 +6,7 @@ open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
 /-! ### the identities -/
-theorem t386_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432) {c : Nat} {cp : UInt64} (hc : TyR P c cp) (h4 : 4 ≤ c) :
+theorem t386_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h : UInt64} {env : List (W × Nat)} (Sc : Scope t ss P ds u h env) (hh : h.toNat < 33554432) {c : Nat} {cp : UInt64} (hc : TyR P c cp) (h4 : 5 ≤ c) :
     ∀ (n F : Nat) (i : UInt64), t.length - i.toNat < n → t.length - i.toNat < F → t386 n t u h cp i = if blk ss c F (t.drop i.toNat) then 1 else 0
   | 0, _, _, h, _ => by omega
   | _ + 1, 0, _, _, h => by omega
@@ -83,7 +83,7 @@ theorem t386_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
     · rw [ite_eq_right (mt K.1 k)]; simp only [Bool.not_eq_true] at k; rw [k, Bool.false_or]
 theorem blk_nil {c F : Nat} : blk ss c F [] = false := by cases F <;> rfl
 theorem tdef_nil {c : Nat} : tdef ss c [] = [] := by unfold tdef; rw [blk_nil]; rfl
-theorem t387_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp : UInt64} (hc : TyR P c cp) (h4 : 4 ≤ c) (Sc : Scope t ss P ds u cp []) (hh : cp.toNat < 33554432) (i : UInt64) (o : W) :
+theorem t387_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp : UInt64} (hc : TyR P c cp) (h4 : 5 ≤ c) (Sc : Scope t ss P ds u cp []) (hh : cp.toNat < 33554432) (i : UInt64) (o : W) :
     t387 t u cp i o = o ++ tdef ss c (t.drop i.toNat) := by
   have L := ht.1
   have B := t386_ok ht hu Wd Sc hh hc h4 16777216 ((t.drop i.toNat).length + 1) i (by omega) (by simp)
@@ -113,7 +113,7 @@ theorem t387_end {c i : UInt64} (L : t.length < 16777216) (hi : t.length ≤ i.t
 /-! ### the row of `Option T` -/
 /-- the text starts with `DotSpec.OPT` -/
 def OptTxt (t : Buf) : Prop := Nm t 3 DotSpec.ON ∧ Nm t 10 DotSpec.NONEW ∧ Nm t 20 DotSpec.SOMEW ∧ Nm t 35 (DotSpec.fldN DotSpec.SOMEW 1)
-theorem t388_ok (ht : Txt t) (hO : OptTxt t) (Wd : World t ss P u) {h cp : UInt64} {cn : Nat} (hc : TyR P cn cp) (Sc : Scope t ss P ds u h []) (hd : ds.find? (fun d => d.name == DotSpec.ON) = none) (h47 : 47 ≤ u.length) (hu : u.length ≤ 16777216)
+theorem t388_ok (ht : Txt t) (hO : OptTxt t) (Wd : World t ss P u) {h cp : UInt64} {cn : Nat} (hc : TyR P cn cp) (Sc : Scope t ss P ds u h []) (hd : ds.find? (fun d => d.name == DotSpec.ON) = none) (h47 : 60 ≤ u.length) (hu : u.length ≤ 16777216)
     (hop : (P = [] ∧ h = 0) ∨ ∃ j, P.length = j + 1 ∧ P[j]? = some h) (fl : ss = [] → bget u 0 = 1) :
     (t388 t h cp u).length < 2 ^ 62 ∧ u.length + 17 ≤ (t388 t h cp u).length ∧ ((t388 t h cp u).length ≤ 16777216 →
       World t (ss ++ [mkO ss cn]) (P ++ [bsize (t388 t h cp u) - 13]) (t388 t h cp u) ∧ Scope t (ss ++ [mkO ss cn]) (P ++ [bsize (t388 t h cp u) - 13]) ds (t388 t h cp u) (bsize (t388 t h cp u) - 13) []) := by
@@ -146,9 +146,9 @@ theorem t388_ok (ht : Txt t) (hO : OptTxt t) (Wd : World t ss P u) {h cp : UInt6
   exact ⟨T1, by simp only [List.length_append, List.length_cons, List.length_nil] at T2; omega, T3⟩
 
 /-! ### a new type with its `Option` and their identities -/
-theorem isO_app {s : S} (h0 : ss ≠ []) : isO (ss ++ [s]) 4 = isO ss 4 := by
+theorem isO_app {s : S} (h0 : ss ≠ []) : isO (ss ++ [s]) 5 = isO ss 5 := by
   unfold isO; rw [row_old (by have := List.length_pos_iff.2 h0; omega)]
-theorem isO_addT {s : S} (h : isO ss 4 = true) : isO (addT ss s) 4 = true := by
+theorem isO_addT {s : S} (h : isO ss 5 = true) : isO (addT ss s) 5 = true := by
   have h0 : ss ≠ [] := by rintro rfl; cases h
   simp only [addT, h, ite_true]; rw [isO_app (by simp), isO_app h0, h]
 /-- the name of the row of an `Option` belongs to a type, so to no def -/
@@ -160,10 +160,10 @@ theorem on_free (S : Scope t ss P ds u h []) (hc : codeOf ss DotSpec.ON ≠ none
               · exact absurd h hc
               · exact h
 /-- the texts of the names of `Option` are there if the program has it -/
-def OptOk (t : Buf) (ss : List S) : Prop := isO ss 4 = true → OptTxt t ∧ codeOf ss DotSpec.ON ≠ none
+def OptOk (t : Buf) (ss : List S) : Prop := isO ss 5 = true → OptTxt t ∧ codeOf ss DotSpec.ON ≠ none
 theorem OptOk.new {s : S} (H : OptOk t ss) (ho : ss = [] → s.opt = false) : OptOk t (addT ss s) := by
   intro h
-  by_cases h0 : isO ss 4 = true
+  by_cases h0 : isO ss 5 = true
   · obtain ⟨a, b⟩ := H h0
     refine ⟨a, ?_⟩
     simp only [addT, h0, ite_true]; rw [codeOf_app, codeOf_app]; split <;> (try split) <;> simp [b]
@@ -174,7 +174,7 @@ theorem OptOk.new {s : S} (H : OptOk t ss) (ho : ss = [] → s.opt = false) : Op
     · rw [if_neg (by simp), isO_app n] at h; exact h0 h
 theorem addT_ne {s : S} : addT ss s ≠ [] := by unfold addT; dsimp only; split <;> simp
 theorem defT_nil {s : S} : defT ss s [] = [] := by simp [defT, tdef_nil]
-theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : OptOk t ss) (h1 : ss = [] → s.opt = false) (hp : p = bsize u - 13) (h47 : 47 ≤ u.length) (h62 : u.length < 2 ^ 62)
+theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : OptOk t ss) (h1 : ss = [] → s.opt = false) (hp : p = bsize u - 13) (h47 : 60 ≤ u.length) (h62 : u.length < 2 ^ 62)
     (inv : u.length ≤ 16777216 → World t (ss ++ [s]) (P ++ [p]) u ∧ Scope t (ss ++ [s]) (P ++ [p]) ds u p []) (o : W) :
     u.length ≤ (t389 t p i u o).1.length ∧ (t389 t p i u o).1.length < 2 ^ 62 ∧ (t.length ≤ i.toNat → (t389 t p i u o).2 = o) ∧ ((t389 t p i u o).1.length ≤ 16777216 → (t389 t p i u o).2 = o ++ defT ss s (t.drop i.toNat) ∧
       ∃ P', World t (addT ss s) P' (t389 t p i u o).1 ∧ Scope t (addT ss s) P' ds (t389 t p i u o).1 (bsize (t389 t p i u o).1 - 13) [] ∧ (bsize (t389 t p i u o).1 - 13).toNat < 33554432) := by
@@ -192,20 +192,20 @@ theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : OptOk t ss) (h1 : ss =
   obtain ⟨Wd, Sc⟩ := inv small
   have lP : P.length = ss.length := by have := Wd.len; simpa using this
   have pn : p.toNat < 33554432 := by rw [hp, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, su]; simp; omega), su]; omega
-  have Tp : TyR (P ++ [p]) (ss.length + 4) p := .inr ⟨by omega, by simp [← lP]⟩
-  have FG : bget u 0 = 1 ↔ isO ss 4 = true := by
+  have Tp : TyR (P ++ [p]) (ss.length + 5) p := .inr ⟨by omega, by simp [← lP]⟩
+  have FG : bget u 0 = 1 ↔ isO ss 5 = true := by
     rw [Wd.flag (by simp)]
     by_cases h0 : ss = []
     · subst h0; have := h1 rfl; simp [isO, row, this]
-    · rw [isO_app h0]; cases isO ss 4 <;> simp
+    · rw [isO_app h0]; cases isO ss 5 <;> simp
   -- the identity on the type itself
-  have I1 : (if 2 < t311 u p then o else t387 t u p i o) = o ++ (if isE (ss ++ [s]) (ss.length + 4) then [] else tdef (ss ++ [s]) (ss.length + 4) (t.drop i.toNat)) := by
+  have I1 : (if 2 < t311 u p then o else t387 t u p i o) = o ++ (if isE (ss ++ [s]) (ss.length + 5) then [] else tdef (ss ++ [s]) (ss.length + 5) (t.drop i.toNat)) := by
     rw [t311_ok (by omega) Wd (.inr Tp)]; simp only [kd_e]
     split
     · simp
     · exact t387_ok ht (by omega) Wd Tp (by omega) Sc pn i o
   simp only [t389, big, ite_false, beq_iff_eq, FG, I1]
-  cases hs : isO ss 4 with
+  cases hs : isO ss 5 with
   | false =>
     simp only [Bool.false_eq_true, ite_false]
     refine ⟨Nat.le_refl _, h62, fun h => ?_, fun _ => ⟨by simp [defT, hs], P ++ [p], ?_⟩⟩
@@ -222,10 +222,10 @@ theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : OptOk t ss) (h1 : ss =
     · obtain ⟨W1, S1⟩ := T3 sm
       have s1 : (bsize u1).toNat = u1.length := size_nat (by omega)
       have q1 : (bsize u1 - 13).toNat < 33554432 := by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, s1]; simp; omega), s1]; omega
-      have Tq : TyR (P ++ [p] ++ [bsize u1 - 13]) (ss.length + 5) (bsize u1 - 13) := .inr ⟨by omega, by
-        have e : ss.length + 5 - 4 = (P ++ [p]).length := by rw [List.length_append, List.length_singleton]; omega
+      have Tq : TyR (P ++ [p] ++ [bsize u1 - 13]) (ss.length + 6) (bsize u1 - 13) := .inr ⟨by omega, by
+        have e : ss.length + 6 - 5 = (P ++ [p]).length := by rw [List.length_append, List.length_singleton]; omega
         rw [e]; simp⟩
-      have aT : addT ss s = ss ++ [s] ++ [mkO (ss ++ [s]) (ss.length + 4)] := by simp only [addT, hs, ite_true]
+      have aT : addT ss s = ss ++ [s] ++ [mkO (ss ++ [s]) (ss.length + 5)] := by simp only [addT, hs, ite_true]
       refine ⟨?_, _, by rw [aT]; exact W1, by rw [aT]; exact S1, q1⟩
       rw [t387_ok ht (by omega) W1 Tq (by omega) S1 q1, List.append_assoc]
       simp only [defT, hs, ite_true, aT]

@@ -108,6 +108,7 @@ theorem suf (f : Nat) :
   case T.bnew => intros; exact c1 (List.suffix_refl _)
   case T.var => intros; exact c1 (List.suffix_refl _)
   case T.inp => intros; exact c1 (List.suffix_refl _)
+  case T.ctr => intros; exact c1 (List.suffix_refl _)
   case T.const => intros; exact c1 (List.suffix_refl _)
   case T.paren => intros; rename_i h1; exact c1 (c2 h1)
   case T.tup => intros; rename_i h1 h2 h3; exact c1 (h3.trans h2)
@@ -220,13 +221,13 @@ theorem pDef_suf {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     (∃ post, ts = .k 1 :: .id di.name :: post) ∧ r <:+ ts := by
   have hE := (suf fuel).1
   cases pDef_inv h with
-  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh _ _ hty _ _ _ _ _ _ _ hz0 hz1 _ _ hz _ hs0 hs1 _ _ hs =>
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh _ _ hty _ _ _ _ _ _ hz0 hz1 _ _ hz _ hs0 hs1 _ _ hs =>
     refine ⟨⟨_, rfl⟩, suf1 (suf1 (suf1 ?_))⟩
     have e1 := (suf2 (armPre_suf _ _ _ _ hz0)).trans (suf2 (pArrows_suf _ _ _ _ hty))   -- r2, the zero arm's own patterns
     have e2 := (suf2 (hE _ _ _ _ _ _ _ _ hz)).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hz1).trans e1)   -- r4, the step arm
     have e3 := (suf2 (suf2 (suf2 (armPre_suf _ _ _ _ hs0)))).trans e2
     exact (hE _ _ _ _ _ _ _ _ hs).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hs1).trans e3)
-  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx _ _ hbi hty _ _ hb =>
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx _ _ hbi hty _ hb =>
     refine ⟨⟨_, rfl⟩, suf1 (suf1 ?_)⟩
     exact (hE _ _ _ _ _ _ _ _ hb).trans ((suf2 ((pTy_suf _).2 _ _ _ hty)).trans (suf2 (pBinders_suf _ _ _ _ _ hbi)))
 

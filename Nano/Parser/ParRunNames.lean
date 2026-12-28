@@ -45,7 +45,7 @@ theorem stepF_names {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
        first
        | (unfold mkNode at h2; split at h2 <;> cases h2
           refine ⟨fun hI x hx => hI x ?_, Or.inl rfl, fun _ => Or.inl ⟨rfl, nofun⟩⟩; simp_all; done)
-       | (unfold locOf at h2; split at h2 <;> cases h2
+       | (unfold locOf at h2; cases h2
           refine ⟨fun hI x hx => hI x ?_, Or.inl rfl, fun _ => Or.inl ⟨rfl, nofun⟩⟩; simp_all; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           first | (unfold mkNode at h1; split at h1 <;> cases h1) | cases h1

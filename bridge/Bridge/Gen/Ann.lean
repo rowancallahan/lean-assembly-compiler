@@ -230,9 +230,9 @@ theorem ite_ann {c : Nat} {a b t e : Na} (iha : EA sig cx a) (ihb : EA sig cx b)
 theorem pair_ann {a b : Na} (iha : EA sig cx a) (ihb : EA sig cx b) : EA sig cx (.pair [a, b]) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
+  rcases h1 : emit cx bs (expP cx.defs bs exp a b).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
+  rcases h2 : emit cx bs (expP cx.defs bs exp a b).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   rcases sa with _ | A <;> simp only at h
   · cases h

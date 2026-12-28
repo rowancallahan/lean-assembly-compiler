@@ -92,6 +92,9 @@ theorem casesOn_eq {α : Sort u} (n : Nat) {z z' : α} {s s' : Nat → α} (h : 
 entry `@` must be this def, and a call of it is its argument -/
 def idU (a : UInt64) : UInt64 := a
 theorem idU_eq (a : UInt64) : idU a = a := rfl
+/-- the same for `&` and `let x : Nat := E` -/
+def idN (a : Nat) : Nat := a
+theorem idN_eq (a : Nat) : idN a = a := rfl
 end TermCheck
 
 set_option allowUnsafeReducibility true in  -- `simp` must not compute with them
@@ -107,7 +110,7 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   neg64, compl64,   -- prefix operators: `-a` is `a * M`, `~~~a` is `a ^^^ M`
   add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64,   -- names: `UInt64.add a b` is `a + b`
   max64, min64, maxN, minN,   -- `max a b` is `if a < b then b else a`
-  idU_eq,   -- ascription: `let x : UInt64 := E` is `let x := @ (E)`, `@` the identity (`idU`)
+  idU_eq, idN_eq,   -- ascription: `let x : UInt64 := E` is `let x := @ (E)`, `@` the identity (`idU`); `let x : Nat := E` with `&` (`idN`)
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
 
 open TermCheck in

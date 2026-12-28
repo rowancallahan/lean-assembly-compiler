@@ -16,11 +16,11 @@ theorem shRows_frame {g g1 : Buf} (r : ShRows g) (e26 : bget g1 26 = bget g 26)
   refine ⟨by rw [e26]; exact r1, fun k h1 h2 => ?_, fun k hk => ?_⟩
   · rw [e26] at h1; have := ek k h2 0 (by decide); simp only [UInt64.add_zero] at this; rw [this]; exact r2 k h1 h2
   · rw [e26] at hk
-    obtain ⟨l, r, a1, a2, a3, a4, a5⟩ := r3 k hk
+    obtain ⟨l, r, a1, a2, a3⟩ := r3 k hk
     have hk' : k < 8192 := by omega
     have e0 := ek k hk' 0 (by decide); simp only [UInt64.add_zero] at e0
     exact ⟨l, r, by rw [e0]; exact a1.frame es, by rw [ek k hk' 1 (by decide)]; exact a2.frame es,
-      by rw [ek k hk' 2 (by decide)]; exact a3, a4, a5⟩
+      by rw [ek k hk' 2 (by decide)]; exact a3⟩
 
 /-- **closing the open row**: with h[12] incremented, the open row is the last finished one -/
 theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bget g1 12 = bget g 12 + 1)

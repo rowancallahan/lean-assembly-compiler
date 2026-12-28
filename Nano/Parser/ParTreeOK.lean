@@ -149,8 +149,6 @@ theorem leaf_arena (st : St) (t a b : Nat) (s : Option Sh) (hi : ArenaInv st) : 
 
 theorem locOf_arena {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : ArenaInv st) : ArenaInv st' := by
   unfold locOf at h
-  split at h
-  · cases h
   · cases h
     unfold ArenaInv at *
     refine (hi.append_right _).trans (List.Perm.of_eq ?_)
@@ -241,8 +239,6 @@ theorem leaf_cnt (st : St) (t a b : Nat) (s : Option Sh) (ht : t = 1 ∨ t = 2 �
 
 theorem locOf_cnt {st st' : St} {bd : Bd} (h : locOf st bd = some st') (hi : CntInv st) : CntInv st' := by
   unfold locOf at h
-  split at h
-  · cases h
   · cases h
     intro m hm
     rcases List.mem_append.mp hm with e | e
@@ -309,7 +305,7 @@ theorem mkNode_out {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_out {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.out = st.out := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 /-- a handler appends at most 6 words (the def header of task 80) -/
 theorem stepF_out {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :

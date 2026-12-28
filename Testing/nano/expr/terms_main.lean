@@ -282,14 +282,15 @@ def checkOne (i : Nat) (nsrc lsrc : ByteArray) (st0 : Elab.Command.State) (stL :
     if (← lemEnv.get).isNone then lemEnv.set (some (← elabText ls stL).env)
     let some env ← lemEnv.get | return
     match ← inMeta env x with | .ok _ => pure () | .error e => throw (IO.userError e)
-  -- the def `@` of an ascribed let (AscSpec): Lean's side is `TermCheck.idU` (terms_lemmas.lean)
-  let ren := if o.any (·.1 == "@") then ren ++ [(`TermCheck.idU, "@")] else ren
+  -- the defs `@` and `&` of ascribed lets (AscSpec): Lean's side is `TermCheck.idU`, `TermCheck.idN` (terms_lemmas.lean)
+  let ids := [(`TermCheck.idU, "@"), (`TermCheck.idN, "&")]
+  let ren := ren ++ ids.filter fun d => o.any (·.1 == d.2)
   for (dn, xt, xv) in o do
-    if dn == "@" then
+    if let some (c, _) := ids.find? (·.2 == dn) then
       withLemmas do
-        let same := (ofExpr ren (← getConstInfo `TermCheck.idU).type).toOption == some xt
-          && (ofExpr ren (← norm (← rhsOf `TermCheck.idU))).toOption == some xv
-        IO.println (if same then s!"D {i} @ equal" else s!"D {i} @ value nano {showX xv}\tlean TermCheck.idU")
+        let same := (ofExpr ren (← getConstInfo c).type).toOption == some xt
+          && (ofExpr ren (← norm (← rhsOf c))).toOption == some xv
+        IO.println (if same then s!"D {i} {dn} equal" else s!"D {i} {dn} value nano {showX xv}\tlean {c}")
       continue
     let some (n, _) := ren.find? (·.2 == dn) | IO.println s!"D {i} {dn} unhandled no such Lean def, or two"
     let step : MetaM (Option (Expr × Expr × String)) := do
