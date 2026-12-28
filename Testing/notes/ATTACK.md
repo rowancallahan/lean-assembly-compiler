@@ -3,7 +3,7 @@
 By someone who wrote none of the rules: read each rule, ask which check of Lean it stands for, write programs where they could differ. Every program alone, at the root namespace, against
 real Lean 4.35.0-rc3, values on 5 inputs. **Wrong** = nano accepts and Lean refuses, or another value. Only the RISC-V code is run.
 
-    Testing/nano/attack/run_struct.sh WORKDIR B2.bin              # structures, short forms, names, green's features: about 52,000 programs
+    Testing/nano/attack/run_struct.sh WORKDIR B2.bin              # structures, short forms, names, green's features: about 60,000 programs
     Testing/nano/attack/attack.py DIR IDEAS.py [IDEA ..]          # one file; NANORUN, BINS, NOENUM, SAMPLE, ALL: see its header
 
 ## Found
@@ -21,6 +21,7 @@ real Lean 4.35.0-rc3, values on 5 inputs. **Wrong** = nano accepts and Lean refu
 | file | ideas | programs (structures / all) | old | merged |
 |---|---|--:|---|---|
 | struct11 | pipes, operators, scrutinees, conditions, numbers inside structure values, fields by number, `(f a).x`, `⟨a, b⟩` patterns, two structures of one shape, counter places, `_`, namespaces, headers, tuples, limits | 21,727 / 21,727 | – | 1 in 40; limits all (703) |
+| struct12 | `private` and attributes, `(E).x` with 18 kinds of defs, `Buf` and `List UInt8` beside a structure: parameters, order of reads and writes, loop states, results, inside a field's value | 8,397 / 8,397 | – | – |
 | names1 | field, constructor, instance names, order | 151 / 873 | found hole 1 | – |
 | kinds4 | a value of every type in every place, late types in 11 contexts | 5,479 / 10,451 | found hole 2, clean after the fix | – |
 | binders2 | what a pattern or a parameter hides, fields by number, patterns, headers | 1,376 / 1,443 | clean | – |
@@ -44,14 +45,14 @@ real Lean 4.35.0-rc3, values on 5 inputs. **Wrong** = nano accepts and Lean refu
 | `fldEq`, `keep`, `tail` | structure instance: missing, double, unknown fields, order | struct11 same shape |
 | `okVar`, `local?` | locals hide constants | binders2, green5 hidden defs |
 | `DotSpec.pat`, `dig` | anonymous constructor pattern: count, double names, constructor names | binders2, struct11 destructuring |
-| `PrjSpec.guess` | the type of `(E).x` | struct11 fields of calls; nano accepts few of them |
+| `PrjSpec.guess` | the type of `(E).x` | struct11, struct12 fields of calls: nano accepts about one in twelve |
 | `CtrSpec` (counter anywhere) | structural recursion on the `Nat` | struct11 counter places |
 | `LaySpec` | columns, `whitespace` checks, end of a command | layout1 |
 | `ValSpec`, `DotSpec.derive`, enum parts of `TypSpec` | `Decidable`, `BEq`, coercion of a `Prop` | elab3, new9, mix6, names1 |
 
-## Not attacked
-* **ARM and x86-64 code** of these programs; stack, memory and the clean stop with structures.
-* **Random whole programs** that combine many features: here every program has one or two ideas (STRUCT-NATIVE's `fuzz.py` does this, by the author of the rules).
-* **`Buf` and `List UInt8` next to structures**: only as a wrong value in a field (kinds4) and as parameters in a few programs.
-* **Attributes and `private`** on defs with structure parameters; comments inside a declaration only through layout1.
+## Not covered
+* **ARM and x86-64 code** of these programs: only by the gate's own steps.
+* **Random whole programs** that combine many features: here a program has one or two ideas. STRUCT-NATIVE's `fuzz.py` makes some, by the author of the rules.
+* **Least stack and work memory** of a program with structures against its lowered form. The clean stop: one program by hand, still to be run.
+* **`List UInt8` first in a def's parameters** is the program's input for nano (LIST_PARAM.md): with a structure before it only a few programs.
 * **Size limits** of the stages (2^24 words, 255 bytes and more of a name after `.1`): only up to 40 fields, names of 260 characters, 13 levels.
