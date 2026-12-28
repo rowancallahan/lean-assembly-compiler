@@ -211,12 +211,12 @@ theorem emit_cl : EmitCl cx SM SA where
   bin := fun _ _ _ _ _ _ _ _ _ _ na nb => scX_binX _ _ na nb
   ite := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ na nb nt ne => scX_iteX _ _ _ _ na nb nt ne
   let_ := by
-    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ (h1 : scX bs.length x1 = true) (hbx : scX (_ :: bs).length bx = true)
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ (h1 : scX bs.length x1 = true) (hbx : scX (_ :: bs).length bx = true)
     simp only [List.length_cons] at hbx
     show scX _ _ = true
     simp [scX, scX_shTy, h1, hbx]
   letp := by
-    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ _ (h1 : scX bs.length x1 = true)
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ (h1 : scX bs.length x1 = true)
       (hbx : scX (_ :: _ :: bs).length bx = true)
     simp only [List.length_cons] at hbx
     show scX _ _ = true

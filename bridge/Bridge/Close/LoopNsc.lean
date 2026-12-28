@@ -118,7 +118,7 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
           k = di.params.length - 1 - di.cj := by
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
   obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
-  refine ⟨ds, _, as, _, he, hlen, fun j hj => ?_⟩
+  refine ⟨ds, as, _, he, hlen, fun j hj => ?_⟩
   have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
   obtain ⟨di, ty, v, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAll_spec' he j hj
   simp only [Nat.zero_add] at e1

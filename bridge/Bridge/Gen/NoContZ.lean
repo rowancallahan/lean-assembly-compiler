@@ -72,7 +72,7 @@ theorem pAll (f : Nat) :
   case E.letp =>
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
@@ -266,7 +266,7 @@ theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd
   have hnm : ∀ i d, i < j → ds[i]? = some d → nameS d.name ≠ nameS di.name := by
     intro i d hi hd
     have hil : i < as.length := by omega
-    obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
+    obtain ⟨d', ty2, v2, b2, f1, f2, f3⟩ := hsp i hil
     simp only [Nat.zero_add] at f1
     rw [hd] at f1; cases f1
     exact XshProg.getElem?_name_ne hnd hi f2 e2

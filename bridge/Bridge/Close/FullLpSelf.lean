@@ -19,7 +19,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
     exact hres e he
-  obtain ⟨ds, ns, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
+  obtain ⟨ds, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
   obtain ⟨hol, hspec⟩ := emitAll_spec he
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem he0
   obtain ⟨di, ty, v, b, e1, e2, e3, e4⟩ := hsp j (by omega)

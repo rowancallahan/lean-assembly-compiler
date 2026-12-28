@@ -441,14 +441,14 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
       (Cn_mono nt (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
       (Cn_mono ne (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
   let_ := by
-    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ n1 nb
     have h1 := Cn_mono (L' := callIds (Na.letE false s w e1 b).erase) (nc' := noCont (.letE false s w e1 b)) n1
       (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
     have hb := Cn_mono (L' := callIds (Na.letE false s w e1 b).erase) (nc' := noCont (.letE false s w e1 b)) nb
       (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
     exact Cn_lt (Cn_shTy _) h1 hb
   letp := by
-    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ _ n1 nb
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ n1 nb
     have h1 := Cn_mono (L' := callIds (Na.letE true s w e1 b).erase) (nc' := noCont (.letE true s w e1 b)) n1
       (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont])
     have hb := Cn_mono (L' := callIds (Na.letE true s w e1 b).erase) (nc' := noCont (.letE true s w e1 b)) nb
@@ -668,7 +668,7 @@ theorem emitAll_len {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
     subst h
     simp [emitAll_len h4]
 
-theorem emitAll_calls {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+theorem emitAll_nodes {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}, emitAll ds i as st = some o →
     (∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) →
     ∀ j, j < as.length → ∃ di ty v b, ds[i + j]? = some di ∧
@@ -703,7 +703,7 @@ theorem emitAll_calls {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd
       · rw [he]; exact ha
     | succ j =>
       obtain ⟨di', ty', v', b', e1, e2, e3, e4, e5⟩ :=
-        emitAll_calls h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
+        emitAll_nodes h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
       exact ⟨di', ty', v', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
         by simpa [Nat.add_assoc, Nat.add_comm 1] using e4, e5⟩
 
@@ -718,7 +718,7 @@ theorem emitAll_calls {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
         ∀ m' ∈ callNames zx, Earlier o j m') := by
   have he : emitAll ds 0 as st = some o := h
   have hlen := emitAll_len he
-  have spec := emitAll_calls he hp
+  have spec := emitAll_nodes he hp
   -- the def at index `i` of `ds` (below `j`) is named by `o[i]`
   have earlier : ∀ j i, i < j → ∀ d, ds[i]? = some d → j ≤ as.length → Earlier o j (nameS d.name) := by
     intro j i hij d hd hj
@@ -819,7 +819,7 @@ theorem emitAll_FL {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String
     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
   have he : emitAll ds 0 as st = some o := h
   have hlen := emitAll_len he
-  have spec := emitAll_calls he hp
+  have spec := emitAll_nodes he hp
   have named : ∀ i d, ds[i]? = some d → i < as.length → fragC (nameS d.name) = false := by
     intro i d hd hi
     obtain ⟨di', ty', v', b', e1, e2, -, -, -⟩ := spec i hi

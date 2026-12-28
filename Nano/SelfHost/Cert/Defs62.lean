@@ -8,18 +8,10 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_359 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 359) :
-    Spec359 inp (defMean inp κC ms PC.d359) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v111 a0 a1 a2) PC.b359 ([.b a0, .w a1, .w a2] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b359
-  den_unfold
-  den
-
 theorem ok_360 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 360) :
     Spec360 inp (defMean inp κC ms PC.d360) := by
   intro a0 a1 a2
-  refine defMean_den (C.v112 a0 a1 a2) PC.b360 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v111 a0 a1 a2) PC.b360 ([.b a0, .w a1, .w a2] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b360
   den_unfold
   den
@@ -27,7 +19,7 @@ theorem ok_360 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_361 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 361) :
     Spec361 inp (defMean inp κC ms PC.d361) := by
   intro a0 a1 a2
-  refine defMean_den (C.v113 a0 a1 a2) PC.b361 ([.b a0, .w a1, .w a2] ++ List.replicate 6 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v112 a0 a1 a2) PC.b361 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b361
   den_unfold
   den
@@ -35,7 +27,7 @@ theorem ok_361 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_362 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 362) :
     Spec362 inp (defMean inp κC ms PC.d362) := by
   intro a0 a1 a2
-  refine defMean_den (C.v114 a0 a1 a2) PC.b362 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v113 a0 a1 a2) PC.b362 ([.b a0, .w a1, .w a2] ++ List.replicate 6 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b362
   den_unfold
   den
@@ -43,8 +35,16 @@ theorem ok_362 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_363 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 363) :
     Spec363 inp (defMean inp κC ms PC.d363) := by
   intro a0 a1 a2
-  refine defMean_den (C.v115 a0 a1 a2) PC.b363 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v114 a0 a1 a2) PC.b363 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b363
+  den_unfold
+  den
+
+theorem ok_364 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 364) :
+    Spec364 inp (defMean inp κC ms PC.d364) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v115 a0 a1 a2) PC.b364 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b364
   den_unfold
   den
 

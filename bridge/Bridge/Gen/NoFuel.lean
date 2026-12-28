@@ -347,11 +347,11 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     exact OK_iteX _ _ _ _ (na j (GD_mono hg' (by simp_all))) (nb j (GD_mono hg' (by simp_all)))
       (nt j (GD_mono hg' (by simp_all))) (ne j (GD_mono hg' (by simp_all)))
   let_ := by
-    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb j hg
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ n1 nb j hg
     have hg' : GD j bs (ncs cx e1 && ncs cx b) := by simpa [ncs, ncsL] using hg
     exact OK_lt (OK_shTy _ _) (n1 j (GD_mono hg' (by simp_all))) (nb (j + 1) (GD_push _ (GD_mono hg' (by simp_all))))
   letp := by
-    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ _ n1 nb j hg
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ n1 nb j hg
     have hg' : GD j bs (ncs cx e1 && ncs cx b) := by simpa [ncs, ncsL] using hg
     have h1 := n1 j (GD_mono hg' (by simp_all))
     have hb := nb (j + 2) (GD_push _ (GD_push _ (GD_mono hg' (by simp_all))))

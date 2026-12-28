@@ -498,12 +498,12 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
       subst he; simp at hr; exact hr.symm
     exact ⟨ite_ok sig hcmp ha hb ht he, by simp⟩
   let_ := by
-    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ n1 nb
     have h1 : XOK sig (ctx bs) x1 s1 := by simpa using n1.1
     have hbx : XOK sig (s1 :: ctx bs) bx (bsh.getD cx.res) := by simpa [ctx, psSh] using nb.1
     exact ⟨let_ok sig h1 hbx, nb.2⟩
   letp := by
-    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ hR hag n1 nb
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ hR hag n1 nb
     have h1 : XOK sig (ctx bs) x1 (.p l r) := by simpa using n1.1
     have hbx : XOK sig (r :: l :: ctx bs) bx R := by
       have := branch (bs := (s + l.width, .sh r) :: (s, .sh l) :: bs) nb
