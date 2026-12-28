@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums and `Bool` (Testing/nano/enumnative: cases.py, names.py, grid.py; boolnative/cases.py); is its table the function Lean means?
+"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums and `Bool` (Testing/nano/enumnative: cases.py, names.py, grid.py; boolnative/cases.py, real.py); is its table the function Lean means?
 1. Every program of ACC of the two cases.py must be proved.
-2. Every EVERY-th program of names.py and grid.py: proved, or refused by nano or Lean; at least 1 in 5 proved, no timeout.
+2. Every EVERY-th program of names.py and grid.py, and of the three sets of real.py (facts: every 4th at least): proved, or refused by nano or Lean; at least 1 in 5 proved, no timeout.
 3. Faults: Lean gets the program, nano a text in which the PATTERNS have other constructors (the values stay): `swap`: the first two of the enum; `other`: numbered as in another
    enum; `last`: the last two arms of a match exchanged; `bool`: the arms of `true` and `false` exchanged, or
    `if p` for a `Bool` read as `if !p`. A damaged pair may be proved only if the two texts give the same outputs in Lean (differ.py); at least half are `different`."""
@@ -23,6 +23,9 @@ for x, (k, _) in zip(R, A):
 K = [(p, n, u) for p in names.PLACES for n in names.NAMES for u in names.USES]
 G = [(f'n{i}', names.P + re.sub(r'\bN\b', K[i][1], names.PLACES[K[i][0]].replace('E', K[i][2])) + names.M) for i in range(0, len(K), E)]
 G += [(f'g{i}', ''.join(grid.HL) + grid.text(i) + 'def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (F (rd x 0 + rd x 1)))\n') for i in range(0, len(grid.IT), E)]
+del sys.modules['grid']; sys.path.insert(0, H + '/../nano/boolnative'); import real, facts      # boolnative has its own grid.py
+BT = [real.fact(t, e) for l in facts.GROUPS.values() for t, e in l][::min(E, 4)] + real.nam()[::E] + real.gri(E); assert len(BT) > 100, len(BT)
+G += [(f'b{i}', t if t.endswith('\n') else t + '\n') for i, t in enumerate(BT)]
 Q = check(items([(n, t, t) for n, t in G]), jobs=J); c = collections.Counter(x['verdict'] for x in Q); T = dict(F + G)
 for x in Q:
     if x['verdict'] not in ('proved', 'nano_rejects', 'lean_rejects'): bad += 1; print('PROGRAM', x['id'], x['verdict'], x['detail'][:600], '\n' + T[x['id']])
@@ -47,4 +50,4 @@ for i, x in differ([(i, *W[i]) for i in pr], J).items():
 by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last', 'bool')}
 for k, v in by.items(): print(k, dict(v)); assert v['different'] * 2 >= sum(v.values()) and sum(v.values()) >= 20, ('the damage is not noticed', k, v)
 assert z['timeout'] + z['tool_bug'] == 0, z
-print(f'{len(F)} fixed programs with enums or Bool; names and grid: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)
+print(f'{len(F)} fixed programs with enums or Bool; names, grid, facts: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)
