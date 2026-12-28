@@ -41,4 +41,13 @@ Three planted mistakes must be found, each time the step runs: `nat` (a `Nat` ac
 
 `stages.txt` (3,757 refused texts): compared line by line with the common base and the three branches. Every line is what the one branch says that changed it; no two branches changed one line differently.
 
-@@GATE@@
+## The gate
+
+Run with `GATE_STEPS` in two parts, because the first run was stopped at its time limit of two hours, in step `leanc`.
+
+* Part 1, on `d09014c86`, passed: generated, spec, joint, nocap, bridge, close_e2e, prelude, selfhost, fuzz_lean, type_place, type_place_struct, numrule, structnative, enumnative, crossnative, stages,
+  fuzz_qemu, varshift, fuzz_j, own, regress, mathlib, kernels, cleanstop. Failed: proofgen (the missing line above).
+* Part 2, with that line, passed: generated, proofgen (fast), leanc, terms, probes. The steps of part 1 were not run again: the line is in the proof tool only.
+* Not run: arm, x86, rv, the step root, leanchecker, prelude_reexport, fuzz_feat, regress_slow, nk_lean, `PROOFGEN=full`.
+
+Two steps of `main_checks.sh` changed: `leanc` builds its large modules one after the other (together they need more than 15 GB), `mathlib` builds the modules of `bridge/` it needs.
