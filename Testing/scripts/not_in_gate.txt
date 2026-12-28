@@ -179,3 +179,4 @@ Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs th
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
 Testing/nano/boolnative/facts.py | tool | design of Bool (BOOL_DESIGN.md): what Lean accepts; nothing is built yet
 Testing/nano/boolnative/grid.py | tool | design of Bool: the planned rewriting against Lean; joins the gate with the feature
+Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate

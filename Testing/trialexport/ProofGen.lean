@@ -66,6 +66,7 @@ structure Rd where
   etas : List String := []       -- checked mode: `P.mk p.x p.y = p` for the program's structures,
   fields : List String := []     -- and `(if c then a else b).x = if c then a.x else b.x`
   nat : Bool := false            -- `Nat` / `Int` as checked words
+  own : List (Name × Name) := []  -- checked mode, a program with enums: nano's functions as Lean defs, and the theorems `low.f xs = nano's body` (`Enums`)
 
 abbrev M := ReaderT Rd (StateRefT St MetaM)
 
@@ -1727,6 +1728,9 @@ partial def bodyOf (n : Name) (s : String) : M (Expr × Option Expr) := do
         mkLambdaFVars xs rhs
       pure (← strip v, some (mkConst q))
   if r.gen then return (lean, eqn)
+  if let some q := r.own.lookup n then
+    let some (_, x) := r.given.lookup s | err m!"`{s}` is not a def of nano's table"
+    return (toE r x, some (mkConst q))
   -- checked mode: the body is nano's own term
   -- `low.f t ..` is `enc (body of f (dec t) ..)`
   let (lean, eqn) ← if !((r.ns ++ `nano.low).isPrefixOf n) then pure (lean, eqn) else lambdaTelescope ci.value! fun ys b => do
@@ -1781,7 +1785,7 @@ where
         let s0 ← saveState
         tryCatchRuntimeEx (handler := fun _ => do s0.restore; pure none) do
           let .ok stx := Parser.runParserCategory (← getEnv) `tactic tac | throwError "tactic syntax"
-          let (gs, _) ← Elab.runTactic g stx
+          let (gs, _) ← Elab.withEnableInfoTree false <| Elab.runTactic g stx
           let p ← instantiateMVars (.mvar g)
           if p.hasSorry || (close && !gs.isEmpty) || (gs.isEmpty && p.hasExprMVar) then throwError "open goals"
           return some gs
@@ -1880,13 +1884,315 @@ def helper (r : Rd) (s : String) : MetaM Name := do
   addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints := .abbrev, safety := .safe })
   return n
 
+/-! ## checked mode, a program with enums
+nano gives an enum's value as its constructor's number. "nano's function = the user's function, on numbers" is false for a number that is no constructor (the last arm of
+a `match` is not tested). So here `low.f` is nano's own function as a Lean def (what it computes is proved for all numbers), and separately
+  `enc (f x ..) = low.f (enc x) ..`   for all `x` of the user's types (`enc c = UInt64.ofNat c.ctorIdx`, a structure's fields as pairs),
+by induction for a loop. `m` has no enum in its type: `m s = low.m s`. -/
+theorem T_K {α : Sort u} (p : Prop) (k x y : UInt64) (a b : α) :
+    termCheckT (k = termCheckT p x y) a b = termCheckT p (termCheckT (k = x) a b) (termCheckT (k = y) a b) := by
+  rcases Classical.propComplete p with h | h <;> subst h <;> simp [TermCheck.T_true, TermCheck.T_false]
+/-- `e` is a fact about tags; their terms go to `ts` -/
+partial def tagFact (ts : IO.Ref (Array Expr)) (e : Expr) : MetaM Bool := do
+  if let some (T, a, b) := e.eq? then
+    unless T == U && !a.hasFVar && a.isAppOf ``OfNat.ofNat do return false
+    unless b.isAppOf ``OfNat.ofNat || (← ts.get).contains b do ts.modify (·.push b)
+    return true
+  else if e.isAppOfArity ``Not 1 then tagFact ts e.appArg!
+  else if e.isAppOfArity ``Or 2 then return (← tagFact ts e.appFn!.appArg!) && (← tagFact ts e.appArg!)
+  else return false
+/-- keeps only the facts `k = t`, `¬ k = t`, `k = t ∨ ..` on words, with a variable for each `t`: `grind` stumbles over some of the terms `t` themselves -/
+elab "tag_facts" : tactic => Elab.Tactic.withMainContext do
+  let g ← Elab.Tactic.getMainGoal
+  let ts ← IO.mkRef (#[] : Array Expr)
+  let hs ← (← getLCtx).getFVars.filterM fun h => do
+    let t ← instantiateMVars (← inferType h)
+    if !(← isProp t) then return false
+    tagFact ts t
+  let tys ← hs.mapM fun h => do instantiateMVars (← inferType h)
+  -- a larger term first: it may contain a smaller one
+  let vs := (← ts.get).qsort fun a b => a.approxDepth > b.approxDepth
+  let mut e := tys.foldr (fun a b => .forallE `h a b .default) (← g.getType)
+  let mut us := #[]
+  for v in vs do e := .forallE `v U (← kabstract e v) .default; us := us.push v
+  if e.hasFVar then throwError "tag_facts: {e}"
+  let g' ← mkFreshExprMVarAt {} #[] e .syntheticOpaque      -- nothing else in the context
+  g.assign (mkAppN g' (us.reverse ++ hs)); Elab.Tactic.replaceMainGoal [g'.mvarId!]
+/-- the two sides of `Enums.equal`: tests `k = c` on constructor numbers, in any order; that `c` is a constructor is a hypothesis of the goal -/
+macro "enum_close" : tactic => `(tactic|
+  (try term_rules) <;> (try simp only [T_K]) <;> intros <;>
+  first
+  | with_reducible rfl
+  | ((try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> first | with_reducible rfl | (exfalso; tag_facts; intros; grind) | (exfalso; grind -ring -linarith -lia -ac)))
+/-- the same without the last step: to show what is left -/
+macro "enum_open" : tactic => `(tactic|
+  (try term_rules) <;> (try simp only [T_K]) <;> intros <;> (try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> (try with_reducible rfl))
+namespace Enums
+/-- the literal `k`, as in nano's terms -/
+def kE (k : Nat) : Expr := litOf ``UInt64 k
+
+def isEnum (ns : Name) (t : Expr) : MetaM (Option InductiveVal) := do
+  let .const C _ := t | return none
+  unless ns.isPrefixOf ((privateToUserName? C).getD C) do return none
+  let some (.inductInfo I) := (← getEnv).find? C | return none
+  if I.isRec || I.numParams != 0 || I.numIndices != 0 || I.ctors.isEmpty || isStructure (← getEnv) C then return none
+  for c in I.ctors do if (← getConstInfoCtor c).numFields != 0 then return none
+  return some I
+def encN (ns C : Name) : Name := ns ++ `nano.low ++ Name.mkSimple s!"enc_{C.getString!}"
+
+partial def lowT (ns : Name) (t : Expr) : MetaM Expr := do
+  let t ← whnfR t
+  if (← isEnum ns t).isSome then return U
+  if t.isAppOfArity ``Prod 2 then return mkApp2 (mkConst ``Prod [0, 0]) (← lowT ns t.appFn!.appArg!) (← lowT ns t.appArg!)
+  match ← isUserStruct ns t with
+  | none => return t
+  | some ts => let us ← ts.mapM (lowT ns); return us.pop.foldr (fun a b => mkApp2 (mkConst ``Prod [0, 0]) a b) us.back!
+
+/-- the parts of a value `e : t`: (the user's term, encoded; where it is in the pairs `v`) -/
+partial def leaves (ns : Name) (t e v : Expr) : MetaM (Array (Expr × Expr)) := do
+  let t ← whnfR t
+  if (← isEnum ns t).isSome then return #[(mkApp (mkConst (encN ns t.constName!)) e, v)]
+  if (← lowT ns t) == t then return #[(e, v)]
+  if t.isAppOfArity ``Prod 2 then return (← leaves ns t.appFn!.appArg! (← fstE e) (← fstE v)) ++ (← leaves ns t.appArg! (← sndE e) (← sndE v))
+  let some ts ← isUserStruct ns t | throwError "nano_prove: leaves {t}"
+  let S := t.getAppFn.constName!; let fs := getStructureFields (← getEnv) S
+  let mut v := v; let mut out := #[]
+  for i in [0:ts.size] do
+    let p := mkApp (mkAppN (.const (S ++ fs[i]!) t.getAppFn.constLevels!) t.getAppArgs) e
+    if i + 1 == ts.size then out := out ++ (← leaves ns ts[i]! p v) else out := out ++ (← leaves ns ts[i]! p (← fstE v)); v ← sndE v
+  return out
+partial def encU (ns : Name) (t e : Expr) : MetaM Expr := do
+  let t ← whnfR t
+  if (← isEnum ns t).isSome then return mkApp (mkConst (encN ns t.constName!)) e
+  if (← lowT ns t) == t then return e
+  if t.isAppOfArity ``Prod 2 then return ← pairE (← encU ns t.appFn!.appArg! (← fstE e)) (← encU ns t.appArg! (← sndE e))
+  let some ts ← isUserStruct ns t | throwError "nano_prove: encU {t}"
+  let S := t.getAppFn.constName!; let fs := getStructureFields (← getEnv) S
+  let ps ← (Array.range ts.size).mapM fun i => encU ns ts[i]! (mkApp (mkAppN (.const (S ++ fs[i]!) t.getAppFn.constLevels!) t.getAppArgs) e)
+  ps.pop.foldrM pairE ps.back!
+
+def thm (n : Name) (t p : Expr) : MetaM Unit := do
+  let p ← instantiateMVars p
+  if p.hasMVar || t.hasMVar then throwError "nano_prove: {n} has a hole"
+  addDecl (.thmDecl { name := n, levelParams := [], type := t, value := p })
+def orL : List Expr → Expr | [] => mkConst ``False | [p] => p | p :: ps => mkApp2 (mkConst ``Or) p (orL ps)
+
+/-- the rules for one enum: `enc`; its value at each constructor; `casesOn` as tests `k = enc y`; `enc` of an `if`; every value is a constructor -/
+def rules (ns : Name) (I : InductiveVal) : MetaM (List String × Name) := do
+  let C := I.name; let CE := mkConst C; let en := encN ns C; let encE := mkConst en
+  let encV := Expr.lam `c CE (mkApp (mkConst ``UInt64.ofNat) (mkApp (mkConst (C ++ `ctorIdx)) (.bvar 0))) .default
+  addDecl (.defnDecl { name := en, levelParams := [], type := ← mkArrow CE U, value := encV, hints := .regular 1, safety := .safe })
+  let nm (s : String) := Name.str (ns ++ `nano.low) s!"{C.getString!}_{s}"
+  let mut out := []
+  let n := I.ctors.length
+  for (c, i) in I.ctors.zipIdx do
+    thm (nm s!"at{i}") (← mkEq (mkApp encE (mkConst c)) (kE i)) (← mkEqRefl (kE i)); out := s!"_root_.{nm s!"at{i}"}" :: out
+  -- the recursors in the program: `casesOn`, and Lean's helpers for a `match` with a wildcard
+  let sparse := (← getEnv).constants.map₂.toList.filterMap fun (s, ci) => if isSparse s && (ci.type.getUsedConstants.contains C) then some s else none
+  for (f, k) in ((C ++ `casesOn) :: sparse).zipIdx do
+    let ci ← getConstInfo f
+    let sp := f != C ++ `casesOn
+    let (t, p) ← withLocalDeclD `R (.sort 1) fun R => withLocalDeclD `y CE fun y => do
+      let g := mkApp (.const f (ci.levelParams.map fun _ => 1)) (.lam `y CE R .default)
+      let ar ← forallTelescope (← inferType (mkApp g y)) fun zs _ => return zs.size
+      withLocalDeclsD ((Array.range ar).map fun _ => (`a, fun _ => pure R)) fun as => do
+        let app (y : Expr) : MetaM Expr := do
+          let mut e := mkApp g y
+          for a in as do
+            let .forallE _ d _ _ ← whnf (← inferType e) | throwError "nano_prove: {f}"
+            e := mkApp e (← if ← isDefEq d R then pure a else forallTelescope d fun zs _ => mkLambdaFVars zs a)
+          return e
+        let arm (j : Nat) : MetaM Expr := do
+          let some a ← as.findM? fun a => do return (← whnf (← app (mkConst I.ctors[j]!))) == a | throwError "nano_prove: {f}: arm {j}"
+          return a
+        let arms ← (Array.range n).mapM arm
+        -- the arms with an own test; the others are the last argument
+        let last := if sp then as.back! else arms.back!
+        let own := (List.range n).filter fun j => if sp then arms[j]! != last else j + 1 < n
+        let rhs (y : Expr) : MetaM Expr := own.foldrM (init := last) fun j e => do mkAppOptM ``ite #[R, ← mkEq (kE j) (mkApp encE y), none, arms[j]!, e]
+        let st (y : Expr) : MetaM Expr := do mkEq (← app y) (← rhs y)
+        let mo ← withLocalDeclD `y CE fun y => do mkLambdaFVars #[y] (← st y)
+        let ms ← (Array.range n).mapM fun j => do mkEqRefl arms[j]!
+        let p := mkAppN (.const (C ++ `casesOn) [0]) (#[mo, y] ++ ms)
+        return (← mkForallFVars (#[R, y] ++ as) (← st y), ← mkLambdaFVars (#[R, y] ++ as) p)
+    thm (nm s!"cases{k}") t p; out := s!"_root_.{nm s!"cases{k}"}" :: out
+  for (l, k) in [``Trial.E_ite, ``Trial.E_dite, ``Trial.E_lit].zipIdx do
+    let h := mkConst l
+    let e ← if l == ``Trial.E_lit then withLocalDecl `A .implicit (.sort 1) fun A => mkLambdaFVars #[A] (mkApp4 h A CE U encE) else pure (mkApp3 h CE U encE)
+    let st ← Core.transform (← inferType e) (pre := fun e => return if e.isAppOfArity ``Trial.E 4 then .visit (mkApp encE e.appArg!) else .continue)
+    thm (nm s!"if{k}") st e; out := s!"{if l == ``Trial.E_lit then "↓" else ""}_root_.{nm s!"if{k}"}" :: out
+  let cov := nm "cover"
+  let st (y : Expr) : MetaM Expr := do return orL (← (List.range n).mapM fun j => mkEq (kE j) (mkApp encE y))
+  let mo ← withLocalDeclD `y CE fun y => do mkLambdaFVars #[y] (← st y)
+  let ms ← (Array.range n).mapM fun j => do
+    let ps ← (List.range n).mapM fun i => mkEq (kE i) (mkApp encE (mkConst I.ctors[j]!))
+    let base := if j + 1 == n then mkApp2 (mkConst ``Eq.refl [1]) U (kE j) else mkApp3 (mkConst ``Or.inl) ps[j]! (orL (ps.drop (j + 1))) (mkApp2 (mkConst ``Eq.refl [1]) U (kE j))
+    return (List.range j).foldr (fun i p => mkApp3 (mkConst ``Or.inr) ps[i]! (orL (ps.drop (i + 1))) p) base
+  let (t, p) ← withLocalDeclD `y CE fun y => do return (← mkForallFVars #[y] (← st y), ← mkLambdaFVars #[y] (mkAppN (.const (C ++ `casesOn) [0]) (#[mo, y] ++ ms)))
+  thm cov t p
+  return (out, cov)
+
+/-- nano's function `s` as a Lean def, and `low.s xs = nano's body` -/
+def lowDef (r : Rd) (s : String) (n : Name) : MetaM Name := do
+  let some (t, x) := r.given.lookup s | throwError "nano_prove: {s}"
+  let ty := toE r t; let body := toE r x
+  let en := n.appendAfter "_eq"
+  let add (v : Expr) : MetaM Unit := do
+    unless ← isTypeCorrect v do throwError "nano_prove: no Lean def for nano's `{s}`"
+    addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints := .regular 2, safety := .safe })
+  if !(body.getUsedConstants.contains n) then
+    add body
+    let (t, p) ← forallTelescope ty fun xs _ => do
+      let b := body.beta xs
+      return (← mkForallFVars xs (← mkEq (mkAppN (mkConst n) xs) b), ← mkLambdaFVars xs (← mkEqRefl b))
+    thm en t p
+    return en
+  -- a loop: `fun k ys => Nat.casesOn k z (fun k => s)`, and every call of itself is on that `k`
+  let v ← forallTelescope ty fun xs R => do
+    let b := body.beta xs; let bs := b.getAppArgs
+    unless b.isAppOfArity ``Nat.casesOn 4 && xs.size > 0 && bs[1]! == xs[0]! do throwError "nano_prove: nano's `{s}` is not a loop on its first parameter"
+    let ys := xs.extract 1 xs.size; let mo ← mkForallFVars ys R; let nat := mkConst ``Nat
+    let sc ← withLocalDeclD `k nat fun k => withLocalDeclD `ih mo fun ih => do
+      let b := (bs[3]!.beta #[k]).replace fun e => if e == mkApp (mkConst n) k then some ih else none
+      if b.getUsedConstants.contains n then throwError "nano_prove: a call of `{s}` in itself is not on the loop's counter"
+      mkLambdaFVars (#[k, ih] ++ ys) b
+    mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [1]) (#[.lam `n nat mo .default, ← mkLambdaFVars ys bs[2]!, sc, xs[0]!] ++ ys))
+  add v
+  let (t, p) ← forallTelescope ty fun xs _ => do
+    let st (k : Expr) : MetaM Expr := do
+      let as := xs.set! 0 k; return ← mkEq (mkAppN (mkConst n) as) (body.beta as)
+    let nat := mkConst ``Nat
+    let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← st k)
+    let rf (k : Expr) : MetaM Expr := mkEqRefl (mkAppN (mkConst n) (xs.set! 0 k))
+    let sc ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← rf (mkApp (mkConst ``Nat.succ) k))
+    return (← mkForallFVars xs (← st xs[0]!), ← mkLambdaFVars xs (mkAppN (.const ``Nat.casesOn [0]) #[mo, xs[0]!, ← rf (mkConst ``Nat.zero), sc]))
+  thm en t p
+  return en
+
+/-- the values of an enum's type in `e` that are no constructor, `if` or `match`: variables, calls, fields of these -/
+def atoms (ns : Name) (e : Expr) : MetaM (Array Expr) := do
+  let seen ← IO.mkRef (#[] : Array Expr); let env ← getEnv
+  e.forEach' fun s => do
+    unless s.hasLooseBVars || s.isSort do
+      let h := s.getAppFn
+      -- calls of the program's defs and fields (`casesOn` and the constructors have the enum's name first)
+      if s.isFVar || (h.isConst && ns.isPrefixOf ((privateToUserName? h.constName!).getD h.constName!) && !isSparse h.constName! && !isCasesOnRecursor env h.constName! && !isMatcherCore env h.constName!) then
+        if let some I ← (do let t ← inferType s; isEnum ns t) then
+          unless I.ctors.contains (h.constName?.getD .anonymous) || (← seen.get).contains s do seen.modify (·.push s)
+    return true
+  seen.get
+
+structure Rules where
+  enums : List String        -- of `rules`
+  covers : List (Name × Name)
+  calls : List String := []  -- `enc (g x ..) = low.g (enc x) ..`, for each part of the result
+  helps : List String := []  -- `low.h xs = body` for the defs that only nano's table has
+
+/-- runs `tac` on the goal `st`; the proof, or what is left -/
+def byTac (st : Expr) (tac : String) : MetaM (Except MessageData Expr) := do
+  let g ← mkFreshExprMVar st
+  let .ok stx := Parser.runParserCategory (← getEnv) `tactic tac | throwError "nano_prove: tactic syntax {tac}"
+  let s0 ← saveState
+  tryCatchRuntimeEx (handler := fun e => do s0.restore; return .error e.toMessageData) do
+    let (gs, _) ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := 200000 * 1000, maxRecDepth := 100000 }) <| Elab.withEnableInfoTree false <| Elab.runTactic g.mvarId! stx      -- no info trees: Lean's linters would take seconds on them
+    let pf := (← instantiateMVars g).replaceLevel fun | .mvar _ => some 1 | _ => none
+    if let g' :: _ := gs then let w ← addMessageContextFull m!"{g'}"; s0.restore; return .error w
+    if pf.hasSorry || pf.hasExprMVar then s0.restore; return .error "a hole in the proof"
+    return .ok pf
+
+/-- `∀ xs, enc (f xs) = low.f (enc xs)`, and its parts as rules -/
+def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
+  let ns := r.ns
+  let some (_, x) := r.given.lookup s | throwError "nano_prove: {s}"
+  let nano := toE r x
+  let ci ← getConstInfo f
+  if (Compiler.getImplementedBy? (← getEnv) f).isSome || isExtern (← getEnv) f then err m!"`{s}` has `implemented_by` or `extern`: Lean runs other code than its definition"
+  let rec unf (e : Expr) : M Expr := do
+    Core.transform (m := M) e (post := fun e => do
+      if let some _ ← litStep e true then return .done e
+      let h := e.getAppFn
+      if let some c := h.constName? then if e.isApp && (← isMatcher c) then return .visit ((← instantiateValueLevelParams (← getConstInfo c) h.constLevels!).beta e.getAppArgs).hbeta
+      return .done e)
+  let (fb, q) ← match ← getUnfoldEqnFor? f (nonRec := false) with
+    | none => pure (ci.value!, none)
+    | some q => do
+      let v ← forallTelescope (← getConstInfo q).type fun xs t => do
+        let some (_, _, rhs) := t.eq? | err m!"eq_def of {f}"
+        mkLambdaFVars xs rhs
+      pure (v, some q)
+  let strip (e : Expr) : M Expr := do Core.transform (← instantiateMVars e) (post := fun e => return .done e.consumeMData)
+  let isLoop := nano.getUsedConstants.contains n
+  -- `enc (f as) = low.f (enc as)`, with the rules `hyps` (local names) for the calls of the loop itself
+  let side (as : Array Expr) (Rt : Expr) (hyps : List String) : M Expr := do
+    let hole ← withLocalDeclD `r Rt fun z => do mkLambdaFVars #[z] (← encU ns Rt z)
+    let c := mkAppN (mkConst f) as
+    let b ← zetaReduce (← strip (← Core.betaReduce (← unf (← Core.betaReduce (fb.beta as)))))
+    let bs ← as.mapM fun a => do encU ns (← inferType a) a
+    let rhs ← strip (nano.beta bs)
+    -- every enum value in the user's term is a constructor
+    let b' ← Core.transform b (post := fun e => do if e.isAppOf ``Prod.casesOn && e.getAppNumArgs == 5 then return .visit ((e.getAppArgs[4]!).beta #[← fstE e.getAppArgs[3]!, ← sndE e.getAppArgs[3]!]) else return .done e)
+    let mut cov := #[]
+    for a in ← atoms ns b' do
+      let some c := R.covers.lookup (← inferType a).constName! | continue
+      cov := cov.push (mkApp (mkConst c) a)
+    let goal ← mkEq (← mkAppM ``Trial.E #[hole, b]) rhs
+    let goal ← cov.foldrM (init := goal) fun h g => do mkArrow (← inferType h) g
+    let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
+    let j := ", ".intercalate
+    let tac := s!"((try simp only [{j (lits ++ ["↓Trial.lit_if", "↓Trial.E_lit", "Trial.E_ite", "Trial.E_dite", "Trial.E_nat", "Trial.E_natR", "Trial.E_prod"] ++ R.enums)}]) <;> " ++
+      s!"(try dsimp only [{j (r.etas ++ ["Trial.E", "Trial.prod_casesOn"])}]) <;> " ++
+      s!"(try simp only [{j (hyps ++ R.calls ++ R.helps ++ R.enums ++ r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite", "Trial.prod_casesOn", "Prod.eta"])}]) <;> " ++
+      "enum_close)"
+    let .ok pf := ← (byTac goal tac : MetaM _) | do
+      let .error w := ← (byTac goal (tac.replace "enum_close" "enum_open") : MetaM _) | err m!"`{s}`"
+      err m!"`{s}`: nano's front end reads a term that is not shown equal to Lean's (no theorem); what is left to show:\n{w}"
+    let h := mkAppN pf cov
+    -- `enc (f as) = enc body = E enc body = nano's body = low.f (enc as)`
+    let h0 ← match q with | some q => pure (mkAppN (mkConst q) as) | none => pure (((← unfoldEq c).map (·.2)).getD (mkApp2 (mkConst ``Eq.refl [1]) Rt c))
+    let h0 ← mkEqTrans (← mkAppM ``congrArg #[hole, h0]) (← mkAppM ``Trial.E_rfl #[hole, b])
+    mkEqTrans (← mkEqTrans h0 h) (← mkEqSymm (mkAppN (mkConst en) bs))
+  let stmt (as : Array Expr) (Rt : Expr) : MetaM Expr := do
+    mkEq (← encU ns Rt (mkAppN (mkConst f) as)) (mkAppN (mkConst n) (← as.mapM fun a => do encU ns (← inferType a) a))
+  -- the parts of a proof `h` of `stmt as`
+  let parts (as : Array Expr) (Rt h : Expr) : MetaM (Array (Expr × Expr)) := do
+    let lowA := mkAppN (mkConst n) (← as.mapM fun a => do encU ns (← inferType a) a)
+    let ls ← withLocalDeclD `v (← lowT ns Rt) fun v => do
+      (← leaves ns Rt (mkAppN (mkConst f) as) v).mapM fun (u, p) => return (u, ← mkLambdaFVars #[v] p)
+    ls.mapM fun (u, p) => do
+      let st ← mkEq u (p.beta #[lowA])
+      return (st, mkApp2 (mkConst ``id [0]) st (← mkCongrArg p h))
+  let (st, pf) ← forallTelescope ci.type fun xs Rt => do
+    if !isLoop then return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (← side xs Rt []))
+    let ys := xs.extract 1 xs.size; let nat := mkConst ``Nat
+    let at' (k : Expr) := #[k] ++ ys
+    let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← mkForallFVars ys (← stmt (at' k) Rt))
+    let hz ← mkLambdaFVars ys (← side (at' (mkConst ``Nat.zero)) Rt [])
+    let hs ← withLocalDeclD `k nat fun k => withLocalDeclD `ih (mo.beta #[k]) fun ih => do
+      -- the parts of `ih` as hypotheses
+      let ps ← parts (at' k) Rt (mkAppN ih ys)
+      let hyT ← ps.mapM fun (st, _) => mkForallFVars ys st
+      let hyP ← ps.mapM fun (_, p) => mkLambdaFVars ys p
+      let body ← withLocalDeclsD (hyT.zipIdx.map fun (t, i) => (Name.mkSimple s!"ih{i}", fun _ => pure t)) fun hs => do
+        mkLambdaFVars hs (← side (at' (mkApp (mkConst ``Nat.succ) k)) Rt ((List.range hs.size).map fun i => s!"ih{i}"))
+      mkLambdaFVars (#[k, ih] ++ ys) (mkAppN body hyP)
+    return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, xs[0]!] ++ ys)))
+  let pn := ns ++ `nano.low ++ Name.mkSimple s!"is_{s}"
+  thm pn st pf
+  let ps ← forallTelescope ci.type fun xs Rt => do
+    (← parts xs Rt (mkAppN (mkConst pn) xs)).mapM fun (t, p) => return (← mkForallFVars xs t, ← mkLambdaFVars xs p)
+  let mut calls := R.calls
+  for ((t, p), i) in ps.zipIdx do
+    let c := pn.appendAfter s!"_{i}"; thm c t p; calls := s!"_root_.{c}" :: calls
+  return { R with calls }
+end Enums
+
 def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
   let t0 ← IO.monoMsNow
   withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do   -- prove.sh has the time limit
     let env ← getEnv
     let mine := env.constants.map₂.toList.filterMap fun (n, ci) =>
       let u := (privateToUserName? n).getD n
-      if ci.isDefinition && ns.isPrefixOf u && u != ns && (!gen || !u.isInternal) then some (n, u) else none
+      if ci.isDefinition && ns.isPrefixOf u && u != ns && !env.isProjectionFn n && (!gen || !u.isInternal) then some (n, u) else none
     let isM (u : Name) := match u with | .str _ "m" => true | _ => false
     let given ← if gen then pure [] else do
       match ExprSpec.emitXs (← IO.FS.readBinFile file).toList with
@@ -1894,7 +2200,19 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
     let mut names : List (Name × String) := []
     let etas ← if gen then pure [] else etaThms ns
     let fields ← if etas.isEmpty then pure [] else fieldThms ns
-    for (s, _, _) in given do
+    -- a program with enums
+    let mut enums := []
+    unless gen do for (n, _) in env.constants.map₂.toList do if let some I ← Enums.isEnum ns (mkConst n) then enums := I :: enums
+    let low (s : String) := ns ++ `nano.low ++ Name.mkSimple s
+    let mut own := []; let mut meets := []
+    unless enums.isEmpty do
+      for (s, _, _) in given do
+        names := (low s, s) :: names; own := (low s, ← Enums.lowDef { ns, gen, given, names } s (low s)) :: own
+        match mine.filter fun (_, u) => u.getString! == s with
+        | [(n, _)] => meets := (s, some n) :: meets
+        | [] => meets := (s, none) :: meets
+        | l => throwError "nano_prove: {l.length} Lean defs for nano's `{s}`"
+    if enums.isEmpty then for (s, _, _) in given do
       match mine.filter fun (_, u) => u.getString! == s with
       | [(n, _)] => names := (← lowDef ns n s, s) :: names
       -- a def that only nano's table has (a helper of its front end): it is its own meaning
@@ -1903,7 +2221,15 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
     let [(m, _)] := mine.filter fun (_, u) => isM u | throwError "nano_prove: one def `m` is needed"
     let L8 := mkApp (mkConst ``List [0]) (mkConst ``UInt8)
     unless ← isDefEq (← inferType (mkConst m)) (← mkArrow L8 L8) do throwError "nano_prove: `m` is not `List UInt8 → List UInt8`"
-    let mut rd : Rd := { ns, gen, nat, etas, fields, given, names := if gen then [(m, "m"), (``Trial.lit64, "nano_lit")] else names }
+    let mut rd : Rd := { ns, gen, nat, etas, fields, given, own, names := if gen then [(m, "m"), (``Trial.lit64, "nano_lit")] else names }
+    unless enums.isEmpty do
+      let mut R : Enums.Rules := { enums := [], covers := [] }
+      for I in enums do let (l, c) ← Enums.rules ns I; R := { R with enums := l ++ R.enums, covers := (I.name, c) :: R.covers }
+      let mut s0 : St := {}
+      for (s, f) in meets.reverse do
+        match f with
+        | none => R := { R with helps := s!"_root_.{(low s).appendAfter "_eq"}" :: R.helps }
+        | some f => let (R', s') ← ((Enums.equal rd R f (low s) ((low s).appendAfter "_eq") s).run rd).run { s0 with auxN := s0.auxN }; R := R'; s0 := s'
     let once (rd : Rd) (n0 : Nat) := (((if gen then need m else for (s, _, _) in given do
       for (n, s') in names do if s' == s then need n) : M Unit).run rd).run { auxN := n0 }
     let table (st : St) := libRows st.libs ++ st.outs.toList.map fun d => (d.name, d.ty.x, d.val.x)
@@ -1974,6 +2300,9 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
       let pf := mkAppN (mkConst (nn ++ `ev_m)) #[env, listE xT [b0], s,
         mkAppN (mkConst ``ExprSpec.EvL.cons) #[P, env, b0, listE xT [], v, listE vT [], bvP rd env 0 v, mkApp2 (mkConst ``ExprSpec.EvL.nil) P env]]
       let st := mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) (mkApp mE s))
+      let pf ← if enums.isEmpty then pure pf else do
+        let f ← withLocalDeclD `o L8 fun o => do mkLambdaFVars #[o] (mkApp4 (mkConst ``ExprSpec.Ev) P env (mkConst ``ExprSpec.mainX) (mkApp (mkConst ``ExprSpec.V.l) o))
+        mkEqMP (← mkCongrArg f (← mkEqSymm (mkApp (mkConst (ns ++ `nano.low.is_m)) s))) pf
       return (← mkForallFVars #[s] st, ← mkLambdaFVars #[s] pf)
     addThm (nn ++ `computes) evM.1 evM.2
     let t2 ← IO.monoMsNow

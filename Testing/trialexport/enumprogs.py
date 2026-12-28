@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums (Testing/nano/enumnative: cases.py, names.py, grid.py); is its table the function Lean means?
+1. Every program of cases.ACC must be proved.
+2. Every EVERY-th program of names.py and grid.py: proved, or refused by nano or Lean; at least 1 in 5 proved, no timeout.
+3. Faults: Lean gets the program, nano a text in which the PATTERNS have other constructors (the values stay): `swap`: the first two of the enum; `other`: numbered as in another
+   enum; `last`: the last two arms of a match exchanged. A damaged pair may be proved only if the two texts give the same outputs in Lean (differ.py); at least half are `different`."""
+import collections, importlib, os, re, sys
+D, E = os.path.abspath(sys.argv[1]), int(sys.argv[2]); J = int(sys.argv[3]) if len(sys.argv) > 3 else 4
+H = os.path.dirname(os.path.abspath(__file__)); os.makedirs(D, exist_ok=True); sys.path[:0] = [H + '/../nano/enumnative', H]
+cases, grid, names = (importlib.import_module(n) for n in ('cases', 'grid', 'names'))      # enumnative's
+from oracle import check
+from differ import differ
+def items(P):
+    L = []
+    for n, u, t in P: open(f'{D}/{n}.lean', 'w').write(u); open(f'{D}/{n}.nano', 'w').write(t); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.nano'))
+    return L
+bad = 0
+F = [(f'a{i}', t) for i, t in enumerate(cases.ACC.values())]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
+for x, k in zip(R, cases.ACC):
+    if x['verdict'] != 'proved': bad += 1; print('FIXED PROGRAM', k, x['verdict'], x['detail'][:600])
+K = [(p, n, u) for p in names.PLACES for n in names.NAMES for u in names.USES]
+G = [(f'n{i}', names.P + re.sub(r'\bN\b', K[i][1], names.PLACES[K[i][0]].replace('E', K[i][2])) + names.M) for i in range(0, len(K), E)]
+G += [(f'g{i}', ''.join(grid.HL) + grid.text(i) + 'def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1) (F (rd x 0 + rd x 1)))\n') for i in range(0, len(grid.IT), E)]
+Q = check(items([(n, t, t) for n, t in G]), jobs=J); c = collections.Counter(x['verdict'] for x in Q); T = dict(F + G)
+for x in Q:
+    if x['verdict'] not in ('proved', 'nano_rejects', 'lean_rejects'): bad += 1; print('PROGRAM', x['id'], x['verdict'], x['detail'][:600], '\n' + T[x['id']])
+assert len(Q) == len(G) and c['proved'] * 5 >= len(G), c
+PAT = re.compile(r'\|((?:\s*(?:\w+)?\.\w+\s*\|)*\s*(?:\w+)?\.\w+)\s*=>')      # `| .red | C.green =>`
+def ren(m): return lambda t: PAT.sub(lambda a: re.sub(r'\.(\w+)', lambda b: '.' + m.get(b[1], b[1]), a[0]), t)
+def last(t):                          # the last two arms with one constructor each
+    a = [m for m in PAT.finditer(t) if '|' not in m[1]]
+    for p, q in reversed(list(zip(a, a[1:]))):
+        if p[1].split('.')[1].strip() != q[1].split('.')[1].strip(): return t[:p.start(1)] + q[1] + t[p.end(1):q.start(1)] + p[1] + t[q.end(1):]
+    return t
+B = []
+for n, f in (('swap', ren({'red': 'green', 'green': 'red'})), ('other', ren({'red': 'green', 'green': 'blue', 'blue': 'red'})), ('last', last)):
+    B += [(f'{n}_{x["id"]}', T[x['id']], f(T[x['id']])) for x in R + Q[::4] if x['verdict'] == 'proved' and f(T[x['id']]) != T[x['id']]]
+Z = check(items(B), jobs=J); z = collections.Counter(x['verdict'] for x in Z); W = {n: (u, t) for n, u, t in B}
+pr = [x['id'] for x in Z if x['verdict'] == 'proved']
+for i, x in differ([(i, *W[i]) for i in pr], J).items():
+    if x is not None: bad += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
+by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last')}
+for k, v in by.items(): print(k, dict(v)); assert v['different'] * 2 >= sum(v.values()) and sum(v.values()) >= 20, ('the damage is not noticed', k, v)
+assert z['timeout'] + z['tool_bug'] == 0, z
+print(f'{len(F)} fixed enum programs; names and grid: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)
