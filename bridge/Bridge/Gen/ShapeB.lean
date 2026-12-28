@@ -60,14 +60,14 @@ theorem shapeB_of_Form {e : String × X × X} (h : Form e) : shapeB e = true := 
 variable {sig : String → Option (List Sh × Sh)}
 
 /-- one def -/
-theorem emitDef_shapeB {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X} (n : String)
+theorem emitDef_shapeB {ds : List DefI} {di : DefI} {b : Na} {ty v : X} (n : String)
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
-    (h : emitDef ds nat di b = some (ty, v)) : Form (n, ty, v) := by
+    (h : emitDef ds di b = some (ty, v)) : Form (n, ty, v) := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -106,16 +106,16 @@ theorem emitDef_shapeB {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na
       exact ⟨_, _, _, rfl, rfl, .inl nb⟩
     · cases h
 
-/-- the table (the signature hypotheses as in `progOk_emitAllL`, without the main) -/
-theorem emitAllL_shapeB {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+/-- the table (the signature hypotheses as in `progOk_emitAll`, without the main) -/
+theorem emitAll_shapeB {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) : ∀ e ∈ o, Form e := by
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he
+  obtain ⟨hol, hspec⟩ := emitAll_spec he
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
     simp only [Nat.zero_add] at e1
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
@@ -128,7 +128,7 @@ theorem emitAllL_shapeB {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
     · exact absurd (reserved_prim (hres _ (lookup_mem hl))) hn
   intro e hm
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-  obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec j (by omega)
+  obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
   simp only [Nat.zero_add] at e1
   rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
   exact emitDef_shapeB _ hD (hD j di e1) hP e3
@@ -137,7 +137,7 @@ theorem emitAllL_shapeB {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
 theorem emitXs_form {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∀ e ∈ o, Form e := by
   obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, hnd, hres, hlen, _⟩ := emitXs_inv h
-  exact emitAllL_shapeB he hlen hnd hres
+  exact emitAll_shapeB he hlen hnd hres
 
 /-! ## through the renaming (`ProgCkN` checks `ProgCk` on `renameProg o`) -/
 

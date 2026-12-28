@@ -82,15 +82,14 @@ end
 theorem reserved_inst : reserved "instDecidableEqBool" = true := by decide
 
 
-/-- `emitAllL_spec` with the annotation link -/
-theorem emitAllL_spec' {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
-    {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
-    ∀ j, j < as.length → ∃ di ty v nat b da st0 st1, ds[i + j]? = some di ∧ as[j]? = some da ∧
-      annot da.body st0 = some (b, st1) ∧ o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v)
-  | _, _, [], _, _, _, j, hj => by simp at hj
-  | _, [], _ :: _, _, o, h, _, _ => by simp [emitAllL] at h
-  | i, n :: ns, da :: as, st, o, h, j, hj => by
-    simp only [emitAllL] at h
+/-- `emitAll_spec` with the annotation link -/
+theorem emitAll_spec' {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAll ds i as st = some o →
+    ∀ j, j < as.length → ∃ di ty v b da st0 st1, ds[i + j]? = some di ∧ as[j]? = some da ∧
+      annot da.body st0 = some (b, st1) ∧ o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds di b = some (ty, v)
+  | _, [], _, _, _, j, hj => by simp at hj
+  | i, da :: as, st, o, h, j, hj => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind] at h
@@ -98,21 +97,21 @@ theorem emitAllL_spec' {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
-    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    rcases h3 : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
-    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    rcases h4 : emitAll ds (i + 1) as st1 with _ | rest <;> rw [h4] at h <;> simp at h
     subst h
     cases j with
-    | zero => exact ⟨di, t, v, _, b, da, st, st1, by simpa using h2, rfl, h1, rfl, h3⟩
+    | zero => exact ⟨di, t, v, b, da, st, st1, by simpa using h2, rfl, h1, rfl, h3⟩
     | succ j =>
-      obtain ⟨di', ty', v', nat', b', da', s0, s1, e1, e2, e3, e4, e5⟩ := emitAllL_spec' h4 j (by simpa using hj)
-      exact ⟨di', ty', v', nat', b', da', s0, s1, by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2,
+      obtain ⟨di', ty', v', b', da', s0, s1, e1, e2, e3, e4, e5⟩ := emitAll_spec' h4 j (by simpa using hj)
+      exact ⟨di', ty', v', b', da', s0, s1, by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2,
         e3, by simpa using e4, e5⟩
 
 theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∃ (ds : List DefI) (ns : List (List Nat)) (as : List DefA) (st : Sd), emitAllL ds 0 ns as st = some o ∧ ds.length = as.length ∧
-      ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
-        emitDef ds nat di b = some (ty, v) ∧
+    ∃ (ds : List DefI) (as : List DefA) (st : Sd), emitAll ds 0 as st = some o ∧ ds.length = as.length ∧
+      ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+        emitDef ds di b = some (ty, v) ∧
         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1])
           [.lam (.c "Nat" []) (shTy di.res), .bv k, zx, .lam (.c "Nat" []) sx]) ∧
           selfOk (renN (renDom o) (nameS di.name)) (min di.cj (di.params.length - 1)) (renX (renDom o) sx) 0 = true ∧
@@ -120,15 +119,15 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
   obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
   refine ⟨ds, _, as, _, he, hlen, fun j hj => ?_⟩
-  have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
-  obtain ⟨di, ty, v, nat, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAllL_spec' he j hj
+  have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
+  obtain ⟨di, ty, v, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAll_spec' he j hj
   simp only [Nat.zero_add] at e1
-  refine ⟨di, ty, v, nat, b, e1, e2, e3, fun z s hb => ?_⟩
+  refine ⟨di, ty, v, b, e1, e2, e3, fun z s hb => ?_⟩
   subst hb
   have hdf : ∀ (i : Nat) (d : DefI), ds[i]? = some d → DotFree (nameS d.name) ∧ reserved (nameS d.name) = false := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨d', ty', v', nat', b', f1, f2, f3⟩ := he'.2 i hil
+    obtain ⟨d', ty', v', b', f1, f2, f3⟩ := he'.2 i hil
     simp only [Nat.zero_add] at f1
     rw [hi] at f1; cases f1
     have hr := hres _ (List.mem_of_getElem? f2)
@@ -141,12 +140,12 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
     have := (hdf j di e1).2
     rw [heq, reserved_inst] at this; cases this
   -- the call fact
-  have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s
+  have hnc := nsc_all (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)) s
   -- def names are distinct
   have hun : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name = nameS di.name → d = di := by
     intro i d hi hn
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨d', ty', v', nat', b', f1, f2, f3⟩ := he'.2 i hil
+    obtain ⟨d', ty', v', b', f1, f2, f3⟩ := he'.2 i hil
     simp only [Nat.zero_add] at f1
     rw [hi] at f1; cases f1
     rcases Nat.lt_trichotomy i j with h | rfl | h

@@ -239,7 +239,7 @@ theorem ite_node {c a b t e} (H : Hyp P cx cxe res k Kont N) (ha : Node P cx cxe
   intro bs exp x sh env venv he hr hfu hc
   unfold emit at he
   simp only at he
-  generalize (natE cxe.nat bs a && natE cxe.nat bs b) = n at he
+  generalize (natE cxe.defs bs a && natE cxe.defs bs b) = n at he
   generalize ho : (if n = true then Sh.nt else Sh.uw) = o at he
   rcases hea : emit cxe bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [hea] at he <;> simp only [bind, Option.bind] at he
   · cases he
@@ -313,9 +313,7 @@ theorem let_node {pr s w v b} (H : Hyp P cx cxe res k Kont N) (hv : Node P cx cx
   simp only [Na.erase, callsLt, Bool.and_eq_true] at hc
   unfold emit at he
   simp only at he
-  generalize (!pr && cxe.nat s && natE cxe.nat bs v) = n at he
-  split at he
-  · cases he
+  generalize (!pr && natE cxe.defs bs v) = n at he
   rcases hev : emit cxe bs (if n = true then some .nt else none) v with _ | ⟨xv, sv⟩ <;> rw [hev] at he <;>
     simp only [bind, Option.bind] at he
   · cases he
@@ -780,9 +778,9 @@ def Look (P : Prog) (ds : List DefI) (N : Nat) : Prop := ∀ (i : Nat) (d : DefI
 
 /-- **a def that stops at the capacity has no bounded value** (`G`: its meaning, last in the context) -/
 theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop (List W))} {ds : List DefI} {di : DefI} {da : DefA} {b : Na}
-    {t body : X} {nat : Nat → Bool} {G : List W → Except Stop (List W)} (hin : inp.length < 2 ^ 64) (hG : ∀ ws, G ws = defMean inp κC (ms ++ [G]) da ws)
+    {t body : X} {G : List W → Except Stop (List W)} (hin : inp.length < 2 ^ 64) (hG : ∀ ws, G ws = defMean inp κC (ms ++ [G]) da ws)
     (hdefs : Cap.DefsHyp P ⟨inp, κC, ms ++ [G]⟩ ds) (hcap : DefsCap P ⟨inp, κC, ms ++ [G]⟩ ds ms.length) (hlook : Look P ds (ms.length + 1))
-    (hself : SelfOK ms.length da = true) (hdi : ds[ms.length]? = some di) (hb : b.erase = da.body) (he : emitDef ds nat di b = some (t, body))
+    (hself : SelfOK ms.length da = true) (hdi : ds[ms.length]? = some di) (hb : b.erase = da.body) (he : emitDef ds di b = some (t, body))
     (hl : P.lookup (nameS di.name) = some body) :
     ∀ ws vs, G ws = .error .cap → ArgsR inp di.params vs ws → AnyCall P (nameS di.name) (mv di.cj vs) := by
   have hgi : ∀ f, (ms ++ [G])[ms.length]? = some f → f = G := fun f h => by simpa using h.symm
@@ -796,7 +794,7 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
       Cap.FuelAll (binders 0 di.params []) vs.reverse (ws ++ List.replicate (da.nslots - da.npw) (.w 0)) := fun {vs ws} hA => by
     simpa using Cap.fuelAll_params hA 0 [] [] (ws ++ List.replicate (da.nslots - da.npw) (.w 0)) (by simp) ⟨rfl, by simp⟩
   -- expressions that call only the defs before this one
-  have low : ∀ k, Hyp P ⟨inp, κC, ms ++ [G]⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ di.res k
+  have low : ∀ k, Hyp P ⟨inp, κC, ms ++ [G]⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res k
       (fun _ => .error .stuck) ms.length := fun k =>
     ⟨⟨⟨hin, Nat.le_refl _⟩, hdefs, fun _ _ _ h => by cases h⟩, Nat.le_refl _, fun i d hi => hlook i d (by omega), fun i f d hi hf hd _ => hcap i f d hi hf hd,
       fun i f d hi hf hd _ ws vs h hA => hcap i f d hi hf hd _ _ h hA, ⟨_, hl⟩, fun _ _ h => by cases h⟩
@@ -811,10 +809,10 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
     split at he
     · cases he
     rename_i hhd
-    rcases hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;>
+    rcases hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;>
       rw [hz] at he <;> simp only [bind, Option.bind] at he
     · cases he
-    rcases hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;>
+    rcases hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;>
       rw [hs] at he <;> simp only at he
     · cases he
     split at he
@@ -879,7 +877,7 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
               (Cap.FuelAll.cons (bs := []) (venv := []) ⟨rfl, by simp⟩ fun _ => ⟨m, rfl, by omega, hs2⟩)⟩
         let Kont : List W → Except Stop (List W) := fun st => (setSlots env1 1 st).bind
           (loopRun (fun e => ev ⟨inp, κC, ms ++ [G]⟩ z.erase e) (fun e => ev ⟨inp, κC, ms ++ [G]⟩ s.erase e) m)
-        have H : Hyp P ⟨inp, κC, ms ++ [G]⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ di.res m Kont (ms.length + 1) := by
+        have H : Hyp P ⟨inp, κC, ms ++ [G]⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res m Kont (ms.length + 1) := by
           refine ⟨⟨⟨hin, Nat.le_refl _⟩, hdefs, fun st r vs hk hA => ?_⟩, Nat.le_refl _, hlook, fun i f d hi hf hd hne ws vs h hA => ?_,
             fun i f d hi hf hd _ ws vs h hA => ?_, ⟨_, hl⟩, fun st vs hk hA => ?_⟩
           · simp only [Kont] at hk
@@ -923,12 +921,12 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
       | loop z s => exact absurd ⟨z, s, rfl⟩ hlp
       | _ => simpa [Na.erase] using hself
     have he' : (do
-        let (bx, bsh) ← emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b
+        let (bx, bsh) ← emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b
         if bsh = some di.res then some (piX (mv di.cj di.params) (shTy di.res), lamX (mv di.cj di.params) bx) else none) = some (t, body) := by
       cases b with
       | loop z s => exact absurd ⟨z, s, rfl⟩ hlp
       | _ => unfold emitDef at he; exact he
-    rcases heb : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;>
+    rcases heb : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;>
       rw [heb] at he' <;> simp only [bind, Option.bind] at he'
     · cases he'
     split at he'
@@ -943,16 +941,15 @@ theorem means_prefix (inp κ) : ∀ (as : List DefA) (ms : List (List W → Exce
   | [], ms => ⟨[], by simp [means]⟩
   | d :: as, ms => by obtain ⟨r, h⟩ := means_prefix inp κ as (ms ++ [defMeanX inp κ ms d]); exact ⟨_ :: r, by simp only [means, h]; simp; rfl⟩
 theorem prog_cap {P : Prog} {inp : List UInt8} {ds : List DefI} (hin : inp.length < 2 ^ 64) :
-    ∀ (as : List DefA) (ns : List (List Nat)) (ms : List (List W → Except Stop (List W))) (st : Sd) (o' : List (String × X × X)),
-      emitAllL ds ms.length ns as st = some o' → (∀ n t x, (n, t, x) ∈ o' → P.lookup n = some x) →
+    ∀ (as : List DefA) (ms : List (List W → Except Stop (List W))) (st : Sd) (o' : List (String × X × X)),
+      emitAll ds ms.length as st = some o' → (∀ n t x, (n, t, x) ∈ o' → P.lookup n = some x) →
       (∀ (i : Nat) (d : DefA), as[i]? = some d → SelfOK (ms.length + i) d = true) →
       Cap.DefsHyp P ⟨inp, κC, ms⟩ ds → DefsCap P ⟨inp, κC, ms⟩ ds ms.length → Look P ds ms.length →
       DefsCap P ⟨inp, κC, means inp κC ms as⟩ ds (ms.length + as.length)
-  | [], _, ms, _, _, _, _, _, _, hc, _ => by simpa [means] using hc
-  | _ :: _, [], _, _, _, he, _, _, _, _, _ => by simp [emitAllL] at he
-  | da :: as, n :: ns, ms, st, o', he, hlk, hso, hd, hc, hlo => by
+  | [], ms, _, _, _, _, _, _, hc, _ => by simpa [means] using hc
+  | da :: as, ms, st, o', he, hlk, hso, hd, hc, hlo => by
     have he0 := he
-    unfold emitAllL at he
+    unfold emitAll at he
     split at he
     · cases he
     rename_i hid
@@ -960,16 +957,16 @@ theorem prog_cap {P : Prog} {inp : List UInt8} {ds : List DefI} (hin : inp.lengt
     · cases he
     rcases hdi : ds[ms.length]? with _ | di <;> rw [hdi] at he <;> simp only at he
     · cases he
-    rcases hed : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, x⟩ <;> rw [hed] at he <;> simp only at he
+    rcases hed : emitDef ds di b with _ | ⟨t, x⟩ <;> rw [hed] at he <;> simp only at he
     · cases he
-    rcases hrest : emitAllL ds (ms.length + 1) ns as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he
+    rcases hrest : emitAll ds (ms.length + 1) as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he
     · cases he
     simp at he; subst he
     have hl := hlk _ t _ (List.mem_cons_self ..)
     have hself : SelfOK ms.length da = true := by simpa using hso 0 da rfl
     -- the forward direction for this def
     have hd' : Cap.DefsHyp P ⟨inp, κC, ms ++ [defMeanX inp κC ms da]⟩ ds := by
-      have h1 := (Cap.prog_inv (P := P) (κ := κC) ⟨hin, Nat.le_refl _⟩ (da :: as) (n :: ns) ms.length ms st _ he0 hlk rfl hd).2
+      have h1 := (Cap.prog_inv (P := P) (κ := κC) ⟨hin, Nat.le_refl _⟩ (da :: as) ms.length ms st _ he0 hlk rfl hd).2
       obtain ⟨r, hr⟩ := means_prefix inp κC as (ms ++ [defMeanX inp κC ms da])
       simp only [means] at h1; rw [hr] at h1
       exact fun i f d hf => h1 i f d (by simp only at hf ⊢; rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 hf).1]; exact hf)
@@ -987,7 +984,7 @@ theorem prog_cap {P : Prog} {inp : List UInt8} {ds : List DefI} (hin : inp.lengt
         subst hf'
         exact def_cap hin (defMeanX_fix hself) hd' hc0 hlo' hself hdi (Cap.annot_erase _ _ _ _ ha) hed hl
     have hlen : (ms ++ [defMeanX inp κC ms da]).length = ms.length + 1 := by simp
-    have := prog_cap hin as ns (ms ++ [defMeanX inp κC ms da]) st1 o2 (by rw [hlen]; exact hrest) (fun n t x h => hlk n t x (List.mem_cons_of_mem _ h))
+    have := prog_cap hin as (ms ++ [defMeanX inp κC ms da]) st1 o2 (by rw [hlen]; exact hrest) (fun n t x h => hlk n t x (List.mem_cons_of_mem _ h))
       (fun i d h => by rw [hlen, Nat.add_assoc, Nat.add_comm 1 i]; exact hso (i + 1) d (by simpa using h)) hd' (by rw [hlen]; exact hc') (by rw [hlen]; exact hlo')
     simp only [means]
     rw [hlen, show ms.length + 1 + as.length = ms.length + (da :: as).length by simp; omega] at this

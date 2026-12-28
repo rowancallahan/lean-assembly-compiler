@@ -193,7 +193,7 @@ def e26 (t : Buf) (p : UInt64) (f g h s : Buf) : Buf × (Buf × (Buf × Buf)) :=
      let (k, z4) := z3;
      let (p3, s2) := z4;
      (bpush (bpush (bpush (bpush f (p + 1)) b) m) k, (g1, (h2, s2))))
-  else if bget t (p1 + 1) == 35 then
+  else if (if bget t (p1 + 1) == 35 then bget t (p1 + 2) else 0) == 17 then
     (let (g1, z) := e24 16777216 t (p1 + 3) (bpush g 8) h s 0 1;
      let (h1, z1) := z;
      let (s1, z2) := z1;
@@ -281,17 +281,12 @@ def e36 (r a l h : Buf) (u v : UInt64) : Buf :=
       (8 + 3 * ((bget r (u + 1)) + (e12 h (e13 h (bget a (3 * v + 1)))))) (e14 h (bget a (3 * v + 1)))
   else bset l (8 + 3 * (bget r (u + 1))) (bget a (3 * v + 1))
 
-/-! ## Nat slots: `C.u11` gives each def's list (the number rule, `NumSpec.natsD`); l[l[3] + s] = 1 for a Nat slot s.  The pass sets the
-natE flags (a[3p+2] bit 8), Nat comparisons (ite bit 1) and Nat lets (let bit 2, slot shape 4). -/
-/-- mark the def's Nat slots, listed in b from word j up to 2^32: (l, the next def's list) -/
-def e62 : Nat → Buf → Buf → UInt64 → Buf × UInt64
-  | 0, l, b, j => (l, j)
-  | n + 1, l, b, j => if bget b j < 4294967296 then e62 n (bset l (bget l 3 + bget b j) 1) b (j + 1) else (l, j + 1)
-
+/-! ## which values are Nats (`ExprSpec.natE`).  The pass sets the natE flags (a[3p+2] bit 8), Nat comparisons (ite bit 1) and Nat lets (let bit 2,
+slot shape 4). -/
 def e74 (a : Buf) (x : UInt64) : UInt64 := ((bget a (3 * x + 2)) >>> 3) &&& 1
 
 /-- the flag word of the completed node q: natE (8), Nat comparison (ite: 1), side flags kept -/
-def e76 (r a l : Buf) (q : UInt64) : UInt64 :=
+def e76 (r f a l : Buf) (q : UInt64) : UInt64 :=
   if bget r q == 1 then 8
   else if bget r q == 2 then (if bget r (q + 2) == 1 then (if bget l (8 + 3 * (bget r (q + 1))) == 4 then 8 else 0) else 0)
   else if bget r q == 4 then
@@ -299,18 +294,19 @@ def e76 (r a l : Buf) (q : UInt64) : UInt64 :=
      let k3 := bget a (3 * k2);
      let k4 := bget a (3 * k3);
      (if e74 a k3 == 1 then (if e74 a k4 == 1 then 8 else 0) else 0) ||| (if e74 a (q + 2) == 1 then (if e74 a k2 == 1 then 1 else 0) else 0))
-  else if bget r q == 5 then ((bget a (3 * q + 2)) &&& 3) ||| (if e74 a (bget a (3 * (q + 3))) == 1 then 8 else 0)
+  else if bget r q == 8 then (if bget f (4 * (bget r (q + 1)) + 3) == 4 then 8 else 0)
+  else if bget r q == 9 then (if bget r (q + 1) == 1 then 8 else bget a (3 * q + 2))
   else bget a (3 * q + 2)
 
-def e60 (r a l : Buf) (q : UInt64) : Buf := bset a (3 * q + 2) (e76 r a l q)
+def e60 (r f a l : Buf) (q : UInt64) : Buf := bset a (3 * q + 2) (e76 r f a l q)
 
-/-- the `let` at u with value v is a Nat let: single, a Nat slot, value natE -/
-def e72 (r a l : Buf) (u v : UInt64) : UInt64 :=
-  if (bget a (3 * u + 2) &&& 1) == 0 then (if bget l (bget l 3 + bget r (u + 1)) == 1 then e74 a v else 0) else 0
+/-- the `let` at u with value v is a Nat let: single, value natE -/
+def e72 (a : Buf) (u v : UInt64) : UInt64 :=
+  if (bget a (3 * u + 2) &&& 1) == 0 then e74 a v else 0
 
 /-- after the slot shapes of the `let` at u (value v): the Nat slot shape, the Nat let's flag -/
-def e70 (r a l : Buf) (u v : UInt64) : Buf := if e72 r a l u v == 1 then bset l (8 + 3 * (bget r (u + 1))) 4 else l
-def e71 (r a l : Buf) (u v : UInt64) : Buf := if e72 r a l u v == 1 then bset a (3 * u + 2) ((bget a (3 * u + 2)) ||| 2) else a
+def e70 (r a l : Buf) (u v : UInt64) : Buf := if e72 a u v == 1 then bset l (8 + 3 * (bget r (u + 1))) 4 else l
+def e71 (r a l : Buf) (u v : UInt64) : Buf := if e72 a u v == 1 then bset a (3 * u + 2) ((bget a (3 * u + 2)) ||| 2) else a
 
 /-- open the node at p: (s, (a, (c, n))) -/
 def e38 (r t s a : Buf) (p q c n : UInt64) : Buf × (Buf × (UInt64 × UInt64)) :=
@@ -324,7 +320,7 @@ def e37 : Nat → Buf → Buf → Buf → UInt64 → Buf → UInt64 → Buf → 
     if bget s (q - 1) == 0 then
       (let (a0, z) := e35 r f a l h (bget s (q - 2)) p;
        let (l1, h1) := z;
-       let a1 := e60 r a0 l1 (bget s (q - 2));
+       let a1 := e60 r f a0 l1 (bget s (q - 2));
        if q == 2 then (s, (a1, (l1, (h1, (c, n))))) else
        let w := bget s (q - 3) - 1;
        let u := bget s (q - 4);
@@ -516,12 +512,11 @@ def e54 (r f g a : Buf) (s : Buf) (i p : UInt64) : Buf × UInt64 :=
       (q2 + 24) 1 5 0 0, q2 + 28)
   else (e41 (e41 s2 q2 3 (p + 6) (bget f (4 * i + 3)) m) (q2 + 4) 1 5 0 0, q2 + 8)
 
-/-- def i at IR position p (tag 20), its Nat slots in b from j: (h, (s, (a, (l, (c, (n, (next p, (next j, o)))))))) -/
-def e58 (x : List UInt8) (r t f g h s a l b : Buf) (j i p c n : UInt64) (o : List UInt8) : Buf × (Buf × (Buf × (Buf × (UInt64 × (UInt64 × (UInt64 × (UInt64 × List UInt8))))))) :=
+/-- def i at IR position p (tag 20): (h, (s, (a, (l, (c, (n, (next p, o))))))) -/
+def e58 (x : List UInt8) (r t f g h s a l : Buf) (i p c n : UInt64) (o : List UInt8) : Buf × (Buf × (Buf × (Buf × (UInt64 × (UInt64 × (UInt64 × List UInt8)))))) :=
   let m := bget f (4 * i + 2);
   let ns := bget r (p + 3);
-  let l0 := e52 1048576 g h (bset (bset (bset (bset (e51 1073741824 l 0 (8 + 4 * (ns + 1))) 1 (m + 1)) 2 i) 0 0) 3 (8 + 3 * (ns + 1))) (bget f (4 * i + 1)) 0 m 0;
-  let (l1, j1) := e62 1048576 l0 b j;
+  let l1 := e52 1048576 g h (bset (bset (bset (e51 1073741824 l 0 (8 + 3 * (ns + 1))) 1 (m + 1)) 2 i) 0 0) (bget f (4 * i + 1)) 0 m 0;
   let (s0, y) := e38 r t s a (p + 6) 0 c n;
   let (a0, y1) := y;
   let (c0, n0) := y1;
@@ -534,32 +529,30 @@ def e58 (x : List UInt8) (r t f g h s a l b : Buf) (j i p c n : UInt64) (o : Lis
   let (s2, q2) := e54 r f g a1 s1 i p;
   let (s3, z4) := e50 1073741824 x r t f g a1 h1 (e42 1048576 s2 0 (q2 - 4)) q2 l2 o;
   let (l3, o1) := z4;
-  (h1, (s3, (a1, (l3, (c1, (n1, (e + 1, (j1, o1))))))))
+  (h1, (s3, (a1, (l3, (c1, (n1, (e + 1, o1)))))))
 
 /-- every def from IR position p (tag 20): o -/
-def e55 : Nat → List UInt8 → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, r, t, f, g, h, s, a, l, b, j, i, p, c, n, o => o
-  | k + 1, x, r, t, f, g, h, s, a, l, b, j, i, p, c, n, o =>
+def e55 : Nat → List UInt8 → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, r, t, f, g, h, s, a, l, i, p, c, n, o => o
+  | k + 1, x, r, t, f, g, h, s, a, l, i, p, c, n, o =>
     if bget r p == 20 then
-      (let (h1, z) := e58 x r t f g h s a l b j i p c n o;
+      (let (h1, z) := e58 x r t f g h s a l i p c n o;
        let (s1, z1) := z;
        let (a1, z2) := z1;
        let (l1, z3) := z2;
        let (c1, z4) := z3;
        let (n1, z5) := z4;
-       let (p1, z6) := z5;
-       let (j1, o1) := z6;
-       e55 k x r t f g h1 s1 a1 l1 b j1 (i + 1) p1 c1 n1 o1)
+       let (p1, o1) := z5;
+       e55 k x r t f g h1 s1 a1 l1 (i + 1) p1 c1 n1 o1)
     else o
 
 def e99 (x : List UInt8) : List UInt8 :=
   let t := t10 (s10 x);
   let r := y16 t;
-  let (ok, b) := u11 r;
-  if ok == 0 then e2 4 x [] 46 0 else
+  if u11 r == 0 then e2 4 x [] 46 0 else
   let (f, z) := e27 16777216 t 0 bnew bnew (bpush bnew 0) (bpush bnew 2000);
   let (g, z1) := z;
   let (h, s) := z1;
-  e55 1073741824 x r t f g h s (e21 1073741824 bnew 0 (3 * bsize r)) (e21 16 bnew 0 8) b 0 0 1 0 0 []
+  e55 1073741824 x r t f g h s (e21 1073741824 bnew 0 (3 * bsize r)) (e21 16 bnew 0 8) 0 1 0 0 []
 
 end C

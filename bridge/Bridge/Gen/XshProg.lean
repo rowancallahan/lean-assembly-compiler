@@ -1,6 +1,6 @@
 /- Bridge.Gen.XshProg: GenOkF's syntactic half for every program the front end accepts (EXPR.md §10):
 `emitXs src = .ok o` (and `o`'s `m : List UInt8 → List UInt8`) ⇒ `∃ kf, progOkB kf o ∧ sigFlatB o`. From
-`XshOk.emit_ok` per def (`emitDef_ok`: plain bodies and fuel loops), the def table's signatures (`emitAllL`), and
+`XshOk.emit_ok` per def (`emitDef_ok`: plain bodies and fuel loops), the def table's signatures (`emitAll`), and
 `emitXs`'s name checks (distinct, not `reserved`). -/
 import Bridge.Gen.XshOk
 import Bridge.Gen.Frag
@@ -55,11 +55,11 @@ theorem loop_ps {j : Nat} {ps : List Ps} (h : ps.head? = some .fuel) : (((mv j p
 section
 variable {sig : String → Option (List Sh × Sh)}
 
-theorem emitDef_ty {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (h : emitDef ds nat di b = some (ty, v)) : ty = piX (mv di.cj di.params) (shTy di.res) := by
+theorem emitDef_ty {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+    (h : emitDef ds di b = some (ty, v)) : ty = piX (mv di.cj di.params) (shTy di.res) := by
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   split at h
   · rename_i z s
@@ -82,15 +82,15 @@ theorem emitDef_ty {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
     · cases h
 
 /-- **one def**: its table entry passes `entryOkB` from some fuel on -/
-theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
+theorem emitDef_ok {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
-    (h : emitDef ds nat di b = some (ty, v)) :
+    (h : emitDef ds di b = some (ty, v)) :
     ∃ k, ∀ k', k ≤ k' → Gen.entryOkB sig k' (nameS di.name, ty, v) = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -161,16 +161,15 @@ theorem emitDef_ok {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {t
     · cases h
 /-! ## the table -/
 
-theorem emitAllL_spec {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
-    {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
-    o.length = as.length ∧ ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
-      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v)
-  | _, _, [], ([], []), o, h => by simp [emitAllL] at h; subst h; simp
-  | _, _, [], (_ :: _, _), o, h => by simp [emitAllL] at h
-  | _, _, [], ([], _ :: _), o, h => by simp [emitAllL] at h
-  | _, [], _ :: _, _, o, h => by simp [emitAllL] at h
-  | i, n :: ns, da :: as, st, o, h => by
-    simp only [emitAllL] at h
+theorem emitAll_spec {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAll ds i as st = some o →
+    o.length = as.length ∧ ∀ j, j < as.length → ∃ di ty v b, ds[i + j]? = some di ∧
+      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds di b = some (ty, v)
+  | _, [], ([], []), o, h => by simp [emitAll] at h; subst h; simp
+  | _, [], (_ :: _, _), o, h => by simp [emitAll] at h
+  | _, [], ([], _ :: _), o, h => by simp [emitAll] at h
+  | i, da :: as, st, o, h => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind] at h
@@ -178,17 +177,17 @@ theorem emitAllL_spec {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {a
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
-    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    rcases h3 : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
-    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    rcases h4 : emitAll ds (i + 1) as st1 with _ | rest <;> rw [h4] at h <;> simp at h
     subst h
-    obtain ⟨hl, hr⟩ := emitAllL_spec h4
+    obtain ⟨hl, hr⟩ := emitAll_spec h4
     refine ⟨by simp [hl], fun j hj => ?_⟩
     cases j with
-    | zero => exact ⟨di, t, v, _, b, by simpa using h2, rfl, h3⟩
+    | zero => exact ⟨di, t, v, b, by simpa using h2, rfl, h3⟩
     | succ j =>
-      obtain ⟨di', ty', v', nat', b', e1, e2, e3⟩ := hr j (by simpa using hj)
-      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3⟩
+      obtain ⟨di', ty', v', b', e1, e2, e3⟩ := hr j (by simpa using hj)
+      exact ⟨di', ty', v', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3⟩
 
 theorem lookup_nodup : ∀ {o : List (String × X × X)} {n : String} {p : X × X}, (o.map (·.1)).Nodup → (n, p) ∈ o →
     o.lookup n = some p
@@ -232,17 +231,17 @@ theorem fuel_all {o : List (String × X × X)} {P : Nat → String × X × X →
     · exact h2 k' (by omega) e' he'
 
 /-- **GenOkF's syntactic half for an emitted table** -/
-theorem progOk_emitAllL {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+theorem progOk_emitAll {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) (hmain : sigOf o "m" = some ([.ls], .ls)) :
     ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he
+  obtain ⟨hol, hspec⟩ := emitAll_spec he
   -- every header's signature is in the table
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
     simp only [Nat.zero_add] at e1
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
@@ -256,7 +255,7 @@ theorem progOk_emitAllL {ds : List DefI} {ns : List (List Nat)} {as : List DefA}
   have hent : ∀ e ∈ o, ∃ k, ∀ k', k ≤ k' → Gen.entryOkB (sigOf o) k' e = true := by
     intro e hm
     obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec j (by omega)
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
     exact emitDef_ok hD (hD j di e1) hP e3
@@ -368,15 +367,15 @@ makes `progOkB kf o` (every def's `xsh` and `bodyOkB`, no primitive or reserved 
 theorem progOk_emitXs {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o)
     (hmain : sigOf o "m" = some ([.ls], .ls)) : ∃ kf, Gen.progOkB kf o = true ∧ GenMain.sigFlatB o = true := by
   obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
-  exact progOk_emitAllL he hlen hnd hres hmain
+  exact progOk_emitAll he hlen hnd hres hmain
 
 /-- a header's signature is in the emitted table -/
-theorem sigOf_hdr {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+theorem sigOf_hdr {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     {i : Nat} {d : DefI} (hi : ds[i]? = some d) : sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
-  obtain ⟨-, hspec⟩ := emitAllL_spec he
+  obtain ⟨-, hspec⟩ := emitAll_spec he
   have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-  obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+  obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
   simp only [Nat.zero_add] at e1
   rw [hi] at e1; cases e1
   simp [sigOf, lookup_nodup hnd (List.mem_of_getElem? e2), emitDef_ty e3, sigTy_piX]

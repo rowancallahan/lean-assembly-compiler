@@ -279,15 +279,15 @@ theorem scX_piX (r : Sh) (k : Nat) : ∀ ps : List Ps, scX k (piX ps (shTy r)) =
     show scX k (.pi (shTy (psSh p)) (piX ps (shTy r))) = true
     simp [scX, scX_shTy, scX_piX r (k + 1) ps]
 
-theorem emitDef_scope {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (h : emitDef ds nat di b = some (ty, v)) :
+theorem emitDef_scope {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+    (h : emitDef ds di b = some (ty, v)) :
     ∃ bx, v = lamX (mv di.cj di.params) bx ∧ EngineLam.wfk di.params.length (tr bx) = true ∧ EngineLam.wfk 0 (tr ty) = true := by
   have hty := emitDef_ty h
   rw [tr_wfk, hty]
   refine ?_
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have hbl : (srcV di.cj (binders 0 di.params [])).length = di.params.length := XshProg.src_len _ _
   split at h
@@ -331,10 +331,10 @@ theorem emitXs_scope {src : List UInt8} {o : List (String × X × X)} (h : emitX
     ∀ e ∈ o, ∀ ps res b, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some b →
       EngineLam.wfk ps.length (tr b) = true := by
   obtain ⟨_, _, _, ds, as, _, _, _, _, _, he, _⟩ := emitXs_inv h
-  have he' := emitAllL_spec (show emitAllL ds 0 _ as _ = some o from he)
+  have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
   intro e hm ps res b hs hb
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-  obtain ⟨di, ty, v, nat, b0, -, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
+  obtain ⟨di, ty, v, b0, -, e2, e3⟩ := he'.2 j (by have := he'.1; omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
   cases e2
   obtain ⟨bx, rfl, hw, -⟩ := emitDef_scope e3

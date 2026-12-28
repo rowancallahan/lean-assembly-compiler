@@ -1838,7 +1838,7 @@ def cap (e : Expr) : Expr := e.replace fun
 /-- the defs of a text whose numerals nano's front end refuses (`NumSpec`) -/
 def badDefs (t : String) : List String :=
   match (((ExprSpec.lexN t.toUTF8.toList).bind DsSpec.ds).bind ParSpec.tokens).bind fun toks => ParSpec.pDefs (8 * toks.length + 8) (toks.length + 1) [] toks with
-  | some (ds, as) => (ds.zip as).filterMap fun (d, a) => if NumSpec.numOkD (as.map (·.kind)) a then none else some (ExprSpec.nameS d.name)
+  | some (ds, as) => (ds.zip as).filterMap fun (d, a) => if NumSpec.numOkD a then none else some (ExprSpec.nameS d.name)
   | none => []
 
 /-- `S.mk s.x s.y = s` for each structure of the program: how the user's side writes a structure back -/

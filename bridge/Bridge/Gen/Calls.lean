@@ -578,12 +578,12 @@ theorem Cn_lamX {ps : List Ps} {b : X} (hb : Cn defs sf L nc b) : Cn defs sf L n
 end
 
 /-- a plain def's value only has fragment constants and its calls' names (no CONTINUE in the body) -/
-theorem emitDef_calls_plain {defs : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (h : emitDef defs nat di b = some (ty, v)) (hb : ∀ z s, b ≠ .loop z s) (hn : noCont b = true) :
+theorem emitDef_calls_plain {defs : List DefI} {di : DefI} {b : Na} {ty v : X}
+    (h : emitDef defs di b = some (ty, v)) (hb : ∀ z s, b ≠ .loop z s) (hn : noCont b = true) :
     Cn defs (nameS di.name) (callIds b.erase) true v := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have conv : ∀ L nc x, Cn cx.defs cx.self.1 L nc x → Cn defs (nameS di.name) L nc x := by
     intro L nc x hx; rw [← hcx] at hx; exact hx
@@ -602,15 +602,15 @@ theorem emitDef_calls_plain {defs : List DefI} {nat : Nat → Bool} {di : DefI} 
       · cases h
 
 /-- a fuel loop's value: the zero arm calls only its calls' names (no CONTINUE); the succ arm may also name the loop -/
-theorem emitDef_calls_loop {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
-    (h : emitDef defs nat di (.loop z s) = some (ty, v)) (hz : noCont z = true) :
+theorem emitDef_calls_loop {defs : List DefI} {di : DefI} {z s : Na} {ty v : X}
+    (h : emitDef defs di (.loop z s) = some (ty, v)) (hz : noCont z = true) :
     ∃ zx sx, v = lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
         .bv ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx]) ∧
       Cn defs (nameS di.name) (callIds z.erase) true zx ∧
       Cn defs (nameS di.name) (callIds (Na.loop z s).erase) false v := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have conv : ∀ L nc x, Cn cx.defs cx.self.1 L nc x → Cn defs (nameS di.name) L nc x := by
     intro L nc x hx; rw [← hcx] at hx; exact hx
@@ -648,14 +648,13 @@ theorem emitDef_calls_loop {defs : List DefI} {nat : Nat → Bool} {di : DefI} {
 def Earlier (o : List (String × X × X)) (j : Nat) (m : String) : Prop :=
   ∃ j' < j, (o[j']?.map (·.1)) = some m
 
-theorem emitAllL_len {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
-    {o : List (String × X × X)}, emitAllL ds i ns as st = some o → o.length = as.length
-  | _, _, [], ([], []), o, h => by simp [emitAllL] at h; subst h; simp
-  | _, _, [], (_ :: _, _), o, h => by simp [emitAllL] at h
-  | _, _, [], ([], _ :: _), o, h => by simp [emitAllL] at h
-  | _, [], _ :: _, _, o, h => by simp [emitAllL] at h
-  | i, n :: ns, da :: as, st, o, h => by
-    simp only [emitAllL] at h
+theorem emitAll_len {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAll ds i as st = some o → o.length = as.length
+  | _, [], ([], []), o, h => by simp [emitAll] at h; subst h; simp
+  | _, [], (_ :: _, _), o, h => by simp [emitAll] at h
+  | _, [], ([], _ :: _), o, h => by simp [emitAll] at h
+  | i, da :: as, st, o, h => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind] at h
@@ -663,24 +662,23 @@ theorem emitAllL_len {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
-    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    rcases h3 : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
-    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    rcases h4 : emitAll ds (i + 1) as st1 with _ | rest <;> rw [h4] at h <;> simp at h
     subst h
-    simp [emitAllL_len h4]
+    simp [emitAll_len h4]
 
-theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
-    {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
+theorem emitAll_calls {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAll ds i as st = some o →
     (∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) →
-    ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
-      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v) ∧
+    ∀ j, j < as.length → ∃ di ty v b, ds[i + j]? = some di ∧
+      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds di b = some (ty, v) ∧
       CallsOk (i + j) b.erase ∧ armsOk b.erase
-  | _, _, [], ([], []), o, h, _ => by simp [emitAllL] at h; subst h; simp
-  | _, _, [], (_ :: _, _), o, h, _ => by simp [emitAllL] at h
-  | _, _, [], ([], _ :: _), o, h, _ => by simp [emitAllL] at h
-  | _, [], _ :: _, _, o, h, _ => by simp [emitAllL] at h
-  | i, n :: ns, da :: as, st, o, h, hd => by
-    simp only [emitAllL] at h
+  | _, [], ([], []), o, h, _ => by simp [emitAll] at h; subst h; simp
+  | _, [], (_ :: _, _), o, h, _ => by simp [emitAll] at h
+  | _, [], ([], _ :: _), o, h, _ => by simp [emitAll] at h
+  | i, da :: as, st, o, h, hd => by
+    simp only [emitAll] at h
     split at h
     · cases h
     rename_i hid
@@ -690,9 +688,9 @@ theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
-    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    rcases h3 : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
-    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    rcases h4 : emitAll ds (i + 1) as st1 with _ | rest <;> rw [h4] at h <;> simp at h
     subst h
     intro j hj
     cases j with
@@ -700,38 +698,38 @@ theorem emitAllL_calls {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {
       have he := ExprSpec.annot_erase _ _ _ _ h1
       obtain ⟨hl, ha⟩ := hd da (List.mem_cons_self ..)
       rw [hid] at hl
-      refine ⟨di, t, v, _, b, by simpa using h2, rfl, h3, ?_, ?_⟩
+      refine ⟨di, t, v, b, by simpa using h2, rfl, h3, ?_, ?_⟩
       · rw [he]; exact hl
       · rw [he]; exact ha
     | succ j =>
-      obtain ⟨di', ty', v', nat', b', e1, e2, e3, e4, e5⟩ :=
-        emitAllL_calls h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
-      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
+      obtain ⟨di', ty', v', b', e1, e2, e3, e4, e5⟩ :=
+        emitAll_calls h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
+      exact ⟨di', ty', v', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
         by simpa [Nat.add_assoc, Nat.add_comm 1] using e4, e5⟩
 
 /-- **emitAll side**: in the table `emitAll` builds from parsed defs `as` whose bodies only call smaller ids (and whose
 CONTINUEs sit in succ arms), def `j`'s value only calls constants named by EARLIER defs; its own name occurs only when
 the value is a fuel loop (`lamX ps (Nat.casesOn R f zx (fun _ => sx))`), and then only in the succ arm `sx`: every
 non-fragment constant of the zero arm `zx` names an earlier def. -/
-theorem emitAll_calls {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) :
+theorem emitAll_calls {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (h : emitAll ds 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body) :
     ∀ (j : Nat) (n : String) (ty v : X), o[j]? = some (n, ty, v) → ∀ m ∈ callNames v,
       Earlier o j m ∨ (m = n ∧ ∃ P R f zx sx, v = lamX P (apps (.c "Nat.casesOn" [1]) [R, f, zx, .lam (.c "Nat" []) sx]) ∧
         ∀ m' ∈ callNames zx, Earlier o j m') := by
-  have he : emitAllL ds 0 (as.map (natList ks)) as st = some o := h
-  have hlen := emitAllL_len he
-  have spec := emitAllL_calls he hp
+  have he : emitAll ds 0 as st = some o := h
+  have hlen := emitAll_len he
+  have spec := emitAll_calls he hp
   -- the def at index `i` of `ds` (below `j`) is named by `o[i]`
   have earlier : ∀ j i, i < j → ∀ d, ds[i]? = some d → j ≤ as.length → Earlier o j (nameS d.name) := by
     intro j i hij d hd hj
-    obtain ⟨di', ty', v', nat', b', e1, e2, -, -, -⟩ := spec i (by omega)
+    obtain ⟨di', ty', v', b', e1, e2, -, -, -⟩ := spec i (by omega)
     rw [Nat.zero_add, hd] at e1
     cases e1
     exact ⟨i, hij, by simp [e2]⟩
   intro j n ty v hj m hm
   have hjl : j < as.length := by
     have := (List.getElem?_eq_some_iff.1 hj).1; omega
-  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4, e5⟩ := spec j hjl
+  obtain ⟨di, ty', v', b, e1, e2, e3, e4, e5⟩ := spec j hjl
   rw [hj] at e2
   rw [Nat.zero_add] at e4 e1
   simp only [Option.some.injEq, Prod.mk.injEq] at e2
@@ -815,22 +813,22 @@ theorem emitXs_calls {src : List UInt8} {o : List (String × X × X)} (h : emitX
   exact ⟨CallsOk_of_SelfOK hso, e3⟩
 
 /-- a constant `fragC` names is an emitter constant (`FL`), when no def name is `fragC` -/
-theorem emitAll_FL {ds : List DefI} {ks : List Nat} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (h : emitAll ds ks 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body)
+theorem emitAll_FL {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (h : emitAll ds 0 as st = some o) (hp : ∀ da ∈ as, CallsOk da.id da.body ∧ armsOk da.body)
     (hdef : ∀ e ∈ o, fragC e.1 = false) :
     ∀ e ∈ o, ∀ m ∈ consts e.2.2, fragC m = true → m ∈ FL := by
-  have he : emitAllL ds 0 (as.map (natList ks)) as st = some o := h
-  have hlen := emitAllL_len he
-  have spec := emitAllL_calls he hp
+  have he : emitAll ds 0 as st = some o := h
+  have hlen := emitAll_len he
+  have spec := emitAll_calls he hp
   have named : ∀ i d, ds[i]? = some d → i < as.length → fragC (nameS d.name) = false := by
     intro i d hd hi
-    obtain ⟨di', ty', v', nat', b', e1, e2, -, -, -⟩ := spec i hi
+    obtain ⟨di', ty', v', b', e1, e2, -, -, -⟩ := spec i hi
     rw [Nat.zero_add, hd] at e1; cases e1
     exact hdef _ (List.mem_of_getElem? e2)
   intro e he' m hm hf
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem he'
   have hjl : j < as.length := by rw [← hlen]; exact hj
-  obtain ⟨di, ty', v', nat, b, e1, e2, e3, e4, e5⟩ := spec j hjl
+  obtain ⟨di, ty', v', b, e1, e2, e3, e4, e5⟩ := spec j hjl
   rw [List.getElem?_eq_getElem hj] at e2
   simp only [Option.some.injEq] at e2
   rw [e2] at hm

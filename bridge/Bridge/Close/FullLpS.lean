@@ -11,17 +11,17 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine ExprSpec ParSpec Bridge.Real
 open Bridge.Close (renX renN renDom renameProg strip_renX)
 open Bridge.GenR Bridge.GenCases Bridge.Gen.XshOk Bridge.Gen.XshProg Bridge.Gen.NoFuel Bridge.Gen.EmitScope
 
-theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List DefI} {nat : Nat → Bool} {di : DefI}
+theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List DefI} {di : DefI}
     {b : Na} {ty v : X}
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
     (hb : ∀ z s, b ≠ .loop z s)
-    (h : emitDef ds nat di b = some (ty, v)) : ∃ bx, v = lamX (mv di.cj di.params) bx ∧ noNC bx = true := by
+    (h : emitDef ds di b = some (ty, v)) : ∃ bx, v = lamX (mv di.cj di.params) bx ∧ noNC bx = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -54,14 +54,14 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
           .bv (di.params.length - 1 - di.cj), zx, .lam (.c "Nat" []) sx] ∧
         mentions (di.params.length - 1 - di.cj) zx = false ∧ mentions (di.params.length - 1 - di.cj + 1) sx = false) := by
   obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
-  have he' : emitAllL ds 0 (as.map (natList (as.map (·.kind)))) as (sideLets toks, sideNils toks)
+  have he' : emitAll ds 0 as (sideLets toks, sideNils toks)
       = some o := he
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he'
+  obtain ⟨hol, hspec⟩ := emitAll_spec he'
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
     simp only [Nat.zero_add] at e1
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
@@ -74,7 +74,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
     · exact absurd (reserved_prim (hres _ (lookup_mem hl))) hn
   intro e0 hm
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-  obtain ⟨di, ty, v, nat, b, e1, e2, e3, e4⟩ := Bridge.Gen.NoContZ.emitAllL_ncs hpd he' hnd j (by omega)
+  obtain ⟨di, ty, v, b, e1, e2, e3, e4⟩ := Bridge.Gen.NoContZ.emitAll_ncs hpd he' hnd j (by omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
   simp only [Option.some.injEq] at e2
   obtain ⟨-, rfl, rfl⟩ := e2
