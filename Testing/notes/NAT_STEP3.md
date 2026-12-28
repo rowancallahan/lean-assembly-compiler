@@ -107,7 +107,7 @@ a tuple with a `Nat` (3c), so also `let (p, q) := (3, a)`; `let k : Nat := e` (3
 * The slot of the counter holds `n` during the whole step clause (`Correct.FuelSl`, `FuelAt.head`); before, the correctness proof did not need to know what the counter's binder holds there.
   In a step clause two binders have slot 0, the parameter and its predecessor: a read finds the nearer one.
 * `bridge`: the zero clause never reads slot 0 (`NoContZ.no0`, proven from the parser: its names have slots from 1 on). So the parameter itself occurs in neither clause, which the translation to `Nat.rec` needs.
-* The code of the programs that were accepted before: @@SAME@@. The compiler: 733,368 bytes, 40 fewer.
+* The code of the programs that were accepted before: the same bytes (4,686 programs; 13 more are accepted). The compiler: 733,368 bytes, 40 fewer.
 * Tests: 85 more rows in `rows3a.py` (`pred`); `n` as a value in the random programs of `fuzz3a.py` and of `crossnative` (which runs the compiled code); two more planted mistakes, `pred` (the type of `n` is `UInt64`) and
   `cnt` (any `Nat` may stand at the counter's place), both found by the rows and the random programs. Every row is also run with 7 kinds of unused declarations in front: no verdict may change.
 * Three old must-reject texts are accepted now, as they should be (`fun_probe/p212`, `op_probe/p860`, `prop_probe/p266`: `j == 1`, `max n 1 == 1`, `n = 2`).
