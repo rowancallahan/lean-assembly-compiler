@@ -50,6 +50,33 @@ theorem t311_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : 
     by_cases c1 : c = 1
     · subst c1; simp [isE, row]
     · simp [c1]
+/-- `t322` recognises the enum `#` -/
+theorem t322_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : t322 t u p = if isB ss c then 1 else 0 := by
+  have E := t311_ok hu Wd h
+  unfold t322; rw [E]
+  by_cases hE : isE ss c = true
+  rotate_left
+  · have : isB ss c = false := by
+      unfold isE at hE; unfold isB; split at hE <;> simp_all
+    simp [hE, this]
+  have hc := isE_lt hE
+  have T : TyR P c p := h.resolve_left (by omega)
+  have hP : P[c - 2]? = some p := by rcases T with ⟨h, _⟩ | ⟨_, h⟩; omega; exact h
+  have lt : c - 2 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
+  have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem lt
+  have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
+  obtain ⟨q, x, A, m, r', hn, hi, -⟩ := Wd.nam _ _ _ hP e
+  have x1 : bget u (p + 1) = x := A.rd hu 1 (by simp)
+  have eB : isB ss c = (m == [1, 35, 0]) := by
+    have := hE; simp only [isE, r] at this
+    simp only [isB, r, this, hn, Bool.true_and]; simp
+  simp only [hE, ite_true, beq_self_eq_true, x1, eB, beq_iff_eq]
+  obtain ⟨-, ⟨b0, rfl⟩ | ⟨b, m', b1, b2, rfl, i2, -, h2⟩⟩ := name_cases ht hi
+  · simp [b0]
+  simp only [b1, b2, ite_true]
+  obtain ⟨-, ⟨b0, rfl⟩ | ⟨b', m'', b3, -, rfl, -⟩⟩ := name_cases ht h2
+  · by_cases a : b = 35 <;> simp [b0, a]
+  · by_cases a : b = 35 <;> simp [b3, a]
 theorem nc_en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isE ss c = true) : ∃ s a b, row ss c = some s ∧ nc ss c = s.ctrs.length ∧ s.flds = [] ∧
     At u (p.toNat + 10) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (CtrR t) u a b s.ctrs ∧ s.ctrs.length ≤ 62 := by
   obtain ⟨s, r, -, E⟩ := h.en Wd (isE_lt he)

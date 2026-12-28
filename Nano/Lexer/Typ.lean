@@ -96,7 +96,7 @@ def t210 (u : Buf) (r h ex cu i : UInt64) : Buf :=
 -- the value of a field of type c starts at i in the part of row r: is it written as `( @ ( … ) )`
 def t257 (t u : Buf) (r c i : UInt64) : UInt64 :=
   let q := bget t i;
-  if bget u (r + 7) == 1 then if bget u (c + 6) == 1 then (if q == 5 then 1 else if q == 6 then 1 else if q == 32 then 1 else 0) else 0 else 0
+  if bget u (r + 7) == 1 then if bget u (c + 6) == 1 then (if q == 5 then 1 else if q == 6 then 1 else if q == 32 then 1 else if q == 115 then 1 else 0) else 0 else 0
 def t219 (z : UInt64) (o : Buf) : Buf := if z == 1 then t260 6 211114822736902 o else o
 def t223 (z : UInt64) (o : Buf) : Buf := if z == 1 then bpush (bpush o 7) 7 else o
 -- such a value ends in the part of row r, in the one of row s
@@ -230,6 +230,11 @@ def t320 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   if (if t319 16777216 u r == 1 then 0 else if h == 0 then 0 else if bget u (h + 2) == 0 then t311 u c else 0) == 1 then t318 t u r c i 0 0 o
   else (bpush u 0, o)
 
+-- the position after the `(`s from i on
+def t324 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => i
+  | n + 1, t, i => if bget t i == 6 then t324 n t (i + 1) else i
+
 -- `let` at i, in the part of row r
 def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (r + 5);
@@ -247,7 +252,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
       let e := if c == 0 then 0 else t311 u c;
-      let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (y + 1) == 14 then 0 else 2) else 0) else 0) else 0;
+      let m := if e == 1 then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (t324 16777216 t (y + 1)) == 14 then 0 else 2) else 0) else 0) else 0;
       let o1 := bpush (t6 16777216 t i x o) 9;
       (t209 u r 2 (g + 1) m 0 c (1 - e) (if z == 9 then y + 1 else 0), if e == 1 then t260 5 412333638158 o1 else o1)
   else (bpush u 0, o)
@@ -263,7 +268,7 @@ def t216 (t u : Buf) (h i : UInt64) : UInt64 :=
 def t217 (t u : Buf) (r i w : UInt64) (o : Buf) : Buf × Buf :=
   let q := bget t (i + 1);
   let l := bget u (r + 7);
-  if q < 100 then
+  if (if q < 100 then k1 else if q == 115 then 1 else 0) == 1 then
     let b := if bget u (r + 1) == 8 then if bget u (r + 4) == 1 then t257 t u r w i else 0 else 0;
     (t209 u r 7 0 0 0 w (l + b) (i + 1), bpush (t219 b o) 6)
   else if w < 11 then (bpush u 0, o)
@@ -318,6 +323,13 @@ def t221 (q : UInt64) : UInt64 :=
 def t225 (q : UInt64) : UInt64 :=
   if q < 10 then 0 else if q < 13 then 1 else if q == 22 then 1 else if q < 24 then 0 else if q < 30 then 1 else 0
 
+-- the type c is `Bool`
+def t322 (t u : Buf) (c : UInt64) : UInt64 :=
+  if t311 u c == 1 then
+    let x := bget u (c + 1);
+    if bget t x == 1 then (if bget t (x + 1) == 35 then (if bget t (x + 2) == 0 then 1 else 0) else 0) else 0
+  else 0
+
 -- a step where an operand must come, at the token from i to j (0: reject), in the part of row r
 def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   let q := bget t i;
@@ -330,9 +342,10 @@ def t224 (t u : Buf) (r i j : UInt64) (o : Buf) : Buf × Buf :=
   else if q == 6 then t217 t u r i w o
   else if q == 30 then t212 u r 10 (if bget t j == 31 then j + 1 else 0) (bpush (bpush o 30) 31)
   else if q == 43 then t212 u r 10 j (bpush o 43)
+  else if q == 115 then (t210 u r (bget u (r + 5)) (bget u (r + 6)) 0 (if t322 t u w == 1 then j else 0), o)
   else if y == 8 then (bpush u 0, o)
   else if q == 2 then (if bget u (r + 7) == 2 then (bpush u 0, o) else t215 t u r i o)
-  else if q == 32 then (t209 u r 4 0 0 0 10 0 j, bpush o 32)
+  else if q == 32 then (t209 u r 4 0 0 0 0 0 j, bpush o 32)
   else if q == 109 then t320 t u r j o
   else
     let k := t221 q;
@@ -354,6 +367,12 @@ def t226 (t u : Buf) (r i q y a b p : UInt64) (o : Buf) : Buf × Buf :=
     let o1 := bpush (t214 16777216 t u f e p 1 o) 7;
     t212 u r a (if z == 7 then i + 2 else 0) o1
 
+-- the same in a condition, not at `then`: a comparison, or the test 114 that an operand is `true`
+def t323 (t u : Buf) (r h cu q j : UInt64) (o : Buf) : Buf × Buf :=
+  let b := t322 t u cu;
+  if q == 114 then (t210 u r h cu cu (if b == 1 then j else 0), t314 1 (bpush o 23))
+  else (t210 u r h cu 0 (if (if cu == 10 then k1 else if q == 23 then b else 0) == 1 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0) else 0), bpush o q)
+
 -- a step after an operand of type cu, at the word q at i, in the part y a b of row r; s: the row of the part around it
 def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   let h := bget u (s + 5);
@@ -368,10 +387,10 @@ def t228 (t u : Buf) (r s i q cu y a b : UInt64) (o : Buf) : Buf × Buf :=
   else if y == 3 then (t210 (t205 (t205 u h a 0 10) z b 0 10) s (z + 4) e1 0 (if q == 13 then j else 0), bpush o 13)
   else if (if q == 33 then y else if q == 34 then y - 1 else 0) == 4 then
     (t209 u s (y + 1) (if y == 4 then 0 else cu) 0 0 e (bget u (s + 7)) j, bpush o q)
+  else if y == 4 then t323 t u r h cu q j o
   else if y < 8 then
     if q == 7 then t212 u s cu (if y == 7 then j else 0) (if y == 7 then t222 u r s (bpush o 7) else bpush o 7)
-    else (t210 u r h 10 0 (if y == 4 then (if q == 23 then j else if q == 20 then j else if q == 60 then j else 0)
-      else if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
+    else (t210 u r h 10 0 (if y == 7 then (if q == 15 then (if cu == 10 then (if bget u (r + 6) < 11 then j else 0) else 0) else 0) else 0), bpush o q)
   else if y == 12 then
     let p := bget u (r + 4);
     if (if q == 110 then (if p == 0 then k1 else if p == cu then 1 else 0) else 0) == 0 then (bpush u 0, o)

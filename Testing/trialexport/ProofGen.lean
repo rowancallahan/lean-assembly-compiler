@@ -1892,16 +1892,35 @@ by induction for a loop. `m` has no enum in its type: `m s = low.m s`. -/
 theorem T_K {α : Sort u} (p : Prop) (k x y : UInt64) (a b : α) :
     termCheckT (k = termCheckT p x y) a b = termCheckT p (termCheckT (k = x) a b) (termCheckT (k = y) a b) := by
   rcases Classical.propComplete p with h | h <;> subst h <;> simp [TermCheck.T_true, TermCheck.T_false]
+/-! `Bool` is the enum with the constructors `false` (0) and `true` (1) -/
+def encBool (b : Bool) : UInt64 := UInt64.ofNat b.ctorIdx
+theorem eB_t (b : Bool) : (b = true) = (1 = encBool b) := by cases b <;> decide
+theorem eB_dec (p : Prop) (d : Decidable p) : encBool (@decide p d) = if p then 1 else 0 := by by_cases h : p <;> simp [h, encBool, Bool.ctorIdx]
+theorem eB_and (a b : Bool) : encBool (a && b) = if (a && b) = true then 1 else 0 := by cases a <;> cases b <;> rfl
+theorem eB_or (a b : Bool) : encBool (a || b) = if (a || b) = true then 1 else 0 := by cases a <;> cases b <;> rfl
+theorem eB_not (a : Bool) : encBool (!a) = if (!a) = true then 1 else 0 := by cases a <;> rfl
+theorem eB_beq {A : Type} [BEq A] (a b : A) : encBool (a == b) = if (a == b) = true then 1 else 0 := by cases (a == b) <;> rfl
+theorem eB_bne {A : Type} [BEq A] (a b : A) : encBool (a != b) = if (a != b) = true then 1 else 0 := by cases (a != b) <;> rfl
+theorem eB_inj (p q : Bool) : (p = q) = (encBool p = encBool q) := by cases p <;> cases q <;> decide
+theorem eB_eq (p q : Bool) : ((p == q) = true) = (encBool p = encBool q) := by cases p <;> cases q <;> decide
+theorem eB_ne (p q : Bool) : ((p != q) = true) = ¬ (encBool p = encBool q) := by cases p <;> cases q <;> decide
+theorem eB_ite (c : Prop) [Decidable c] (x y : Bool) : ((if c then x else y) = true) = (1 = if c then encBool x else encBool y) := by
+  split <;> exact eB_t _
+theorem eB_dite (c : Prop) [Decidable c] (x : c → Bool) (y : ¬ c → Bool) :
+    ((if h : c then x h else y h) = true) = (1 = if h : c then encBool (x h) else encBool (y h)) := by split <;> exact eB_t _
+def boolRules : List String := ["eB_ite", "eB_dite", "eB_dec", "eB_and", "eB_or", "eB_not", "eB_beq", "eB_bne", "eB_eq", "eB_ne"].map ("ProofGen." ++ ·) ++
+  ["and_t", "or_t", "not_t", "dec_t", "beq64", "bne64", "beqN", "bneN"].map ("TermCheck." ++ ·)
+
 /-- `e` is a fact about tags; their terms go to `ts` -/
 partial def tagFact (ts : IO.Ref (Array Expr)) (e : Expr) : MetaM Bool := do
   if let some (T, a, b) := e.eq? then
-    unless T == U && !a.hasFVar && a.isAppOf ``OfNat.ofNat do return false
-    unless b.isAppOf ``OfNat.ofNat || (← ts.get).contains b do ts.modify (·.push b)
+    unless T == U do return false
+    for x in [a, b] do unless x.isAppOf ``OfNat.ofNat || (← ts.get).contains x do ts.modify (·.push x)
     return true
   else if e.isAppOfArity ``Not 1 then tagFact ts e.appArg!
   else if e.isAppOfArity ``Or 2 then return (← tagFact ts e.appFn!.appArg!) && (← tagFact ts e.appArg!)
   else return false
-/-- keeps only the facts `k = t`, `¬ k = t`, `k = t ∨ ..` on words, with a variable for each `t`: `grind` stumbles over some of the terms `t` themselves -/
+/-- keeps only the facts `k = t`, `¬ k = t`, `k = t ∨ ..`, `t = t'` on words, with a variable for each `t`: `grind` stumbles over some of the terms `t` themselves -/
 elab "tag_facts" : tactic => Elab.Tactic.withMainContext do
   let g ← Elab.Tactic.getMainGoal
   let ts ← IO.mkRef (#[] : Array Expr)
@@ -1923,22 +1942,22 @@ macro "enum_close" : tactic => `(tactic|
   (try term_rules) <;> (try simp only [T_K]) <;> intros <;>
   first
   | with_reducible rfl
-  | ((try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> first | with_reducible rfl | (exfalso; tag_facts; intros; grind) | (exfalso; grind -ring -linarith -lia -ac)))
+  | ((try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> first | with_reducible rfl | assumption | (exfalso; tag_facts; intros; grind) | grind -ring -linarith -lia -ac))
 /-- the same without the last step: to show what is left -/
 macro "enum_open" : tactic => `(tactic|
-  (try term_rules) <;> (try simp only [T_K]) <;> intros <;> (try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> (try with_reducible rfl))
+  (try term_rules) <;> (try simp only [T_K]) <;> intros <;> (try simp only [TermCheck.T_eq] at *) <;> (repeat' split) <;> (try with_reducible rfl) <;> (try assumption) <;> (try (exfalso; tag_facts; intros; grind)))
 namespace Enums
 /-- the literal `k`, as in nano's terms -/
 def kE (k : Nat) : Expr := litOf ``UInt64 k
 
 def isEnum (ns : Name) (t : Expr) : MetaM (Option InductiveVal) := do
   let .const C _ := t | return none
-  unless ns.isPrefixOf ((privateToUserName? C).getD C) do return none
+  unless C == ``Bool || ns.isPrefixOf ((privateToUserName? C).getD C) do return none
   let some (.inductInfo I) := (← getEnv).find? C | return none
   if I.isRec || I.numParams != 0 || I.numIndices != 0 || I.ctors.isEmpty || isStructure (← getEnv) C then return none
   for c in I.ctors do if (← getConstInfoCtor c).numFields != 0 then return none
   return some I
-def encN (ns C : Name) : Name := ns ++ `nano.low ++ Name.mkSimple s!"enc_{C.getString!}"
+def encN (ns C : Name) : Name := if C == ``Bool then ``encBool else ns ++ `nano.low ++ Name.mkSimple s!"enc_{C.getString!}"
 
 partial def lowT (ns : Name) (t : Expr) : MetaM Expr := do
   let t ← whnfR t
@@ -1981,7 +2000,7 @@ def orL : List Expr → Expr | [] => mkConst ``False | [p] => p | p :: ps => mkA
 def rules (ns : Name) (I : InductiveVal) : MetaM (List String × Name) := do
   let C := I.name; let CE := mkConst C; let en := encN ns C; let encE := mkConst en
   let encV := Expr.lam `c CE (mkApp (mkConst ``UInt64.ofNat) (mkApp (mkConst (C ++ `ctorIdx)) (.bvar 0))) .default
-  addDecl (.defnDecl { name := en, levelParams := [], type := ← mkArrow CE U, value := encV, hints := .regular 1, safety := .safe })
+  if C != ``Bool then addDecl (.defnDecl { name := en, levelParams := [], type := ← mkArrow CE U, value := encV, hints := .regular 1, safety := .safe })
   let nm (s : String) := Name.str (ns ++ `nano.low) s!"{C.getString!}_{s}"
   let mut out := []
   let n := I.ctors.length
@@ -2135,22 +2154,33 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
     let bs ← as.mapM fun a => do encU ns (← inferType a) a
     let rhs ← strip (nano.beta bs)
     -- every enum value in the user's term is a constructor
-    let b' ← Core.transform b (post := fun e => do if e.isAppOf ``Prod.casesOn && e.getAppNumArgs == 5 then return .visit ((e.getAppArgs[4]!).beta #[← fstE e.getAppArgs[3]!, ← sndE e.getAppArgs[3]!]) else return .done e)
-    let mut cov := #[]
+    let b' ← Core.transform b (post := fun e => do
+      if e.isAppOfArity ``Nat.casesOn 4 then      -- in a loop: the arm of `0` or `k + 1`, so that the calls of the loop itself are seen too
+        let as := e.getAppArgs
+        if as[1]!.isConstOf ``Nat.zero then return .visit as[2]!
+        if as[1]!.isAppOfArity ``Nat.succ 1 then return .visit (as[3]!.beta #[as[1]!.appArg!])
+      if e.isAppOf ``Prod.casesOn && e.getAppNumArgs == 5 then return .visit ((e.getAppArgs[4]!).beta #[← fstE e.getAppArgs[3]!, ← sndE e.getAppArgs[3]!]) else return .done e)
+    let mut cov := #[]; let mut bt := #[]
     for a in ← atoms ns b' do
+      if (← inferType a).isConstOf ``Bool && (a.isFVar || a.getAppFn.isConst && !a.getAppArgs.back!.getAppFn.isConst) then bt := bt.push (mkApp (mkConst ``eB_t) a)
       let some c := R.covers.lookup (← inferType a).constName! | continue
       cov := cov.push (mkApp (mkConst c) a)
     let goal ← mkEq (← mkAppM ``Trial.E #[hole, b]) rhs
     let goal ← cov.foldrM (init := goal) fun h g => do mkArrow (← inferType h) g
+    let hyps := hyps ++ (List.range bt.size).map (s!"bt{·}") ++ (if R.covers.any (·.1 == ``Bool) then boolRules else [])
     let lits := ((← get).unf.toList.filterMap fun (k, n) => if k.appArg! == toExpr true then some s!"↓_root_.{n}" else none)
     let j := ", ".intercalate
     let tac := s!"((try simp only [{j (lits ++ ["↓Trial.lit_if", "↓Trial.E_lit", "Trial.E_ite", "Trial.E_dite", "Trial.E_nat", "Trial.E_natR", "Trial.E_prod"] ++ R.enums)}]) <;> " ++
       s!"(try dsimp only [{j (r.etas ++ ["Trial.E", "Trial.prod_casesOn"])}]) <;> " ++
       s!"(try simp only [{j (hyps ++ R.calls ++ R.helps ++ R.enums ++ r.fields ++ ["↓Trial.fst_lit", "↓Trial.snd_lit", "Trial.fst_ite", "Trial.snd_ite", "Trial.fst_dite", "Trial.snd_dite", "Trial.prod_casesOn", "Prod.eta"])}]) <;> " ++
       "enum_close)"
-    let .ok pf := ← (byTac goal tac : MetaM _) | do
-      let .error w := ← (byTac goal (tac.replace "enum_close" "enum_open") : MetaM _) | err m!"`{s}`"
-      err m!"`{s}`: nano's front end reads a term that is not shown equal to Lean's (no theorem); what is left to show:\n{w}"
+    -- for a variable or a field `b : Bool`: `(b = true) = (1 = enc b)`, as hypotheses
+    let pf ← withLocalDeclsD ((← bt.mapM fun h => inferType h).zipIdx.map fun (t, i) => (Name.mkSimple s!"bt{i}", fun _ => pure t)) fun hs => do
+      let .ok pf := ← (byTac goal tac : MetaM _) | do
+        let .error w := ← (byTac goal (tac.replace "enum_close" "enum_open") : MetaM _) | err m!"`{s}`"
+        err m!"`{s}`: nano's front end reads a term that is not shown equal to Lean's (no theorem); what is left to show:\n{w}"
+      mkLambdaFVars hs pf
+    let pf := pf.beta bt
     let h := mkAppN pf cov
     -- `enc (f as) = enc body = E enc body = nano's body = low.f (enc as)`
     let h0 ← match q with | some q => pure (mkAppN (mkConst q) as) | none => pure (((← unfoldEq c).map (·.2)).getD (mkApp2 (mkConst ``Eq.refl [1]) Rt c))
@@ -2163,9 +2193,16 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
     let lowA := mkAppN (mkConst n) (← as.mapM fun a => do encU ns (← inferType a) a)
     let ls ← withLocalDeclD `v (← lowT ns Rt) fun v => do
       (← leaves ns Rt (mkAppN (mkConst f) as) v).mapM fun (u, p) => return (u, ← mkLambdaFVars #[v] p)
-    ls.mapM fun (u, p) => do
+    let out ← ls.mapM fun (u, p) => do
       let st ← mkEq u (p.beta #[lowA])
       return (st, mkApp2 (mkConst ``id [0]) st (← mkCongrArg p h))
+    -- a part of type `Bool` as a condition
+    let bs ← (ls.zip out).filterMapM fun ((u, p), (_, q)) => do
+      unless u.isAppOfArity ``encBool 1 do return none
+      let one ← withLocalDeclD `w U fun w => do mkLambdaFVars #[w] (← mkEq (kE 1) w)
+      let st ← mkEq (← mkEq u.appArg! (mkConst ``Bool.true)) (← mkEq (kE 1) (p.beta #[lowA]))
+      return some (st, mkApp2 (mkConst ``id [0]) st (← mkEqTrans (mkApp (mkConst ``eB_t) u.appArg!) (← mkCongrArg one q)))
+    return out ++ bs
   let (st, pf) ← forallTelescope ci.type fun xs Rt => do
     if !isLoop then return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (← side xs Rt []))
     let some ix := ← counter nano xs.size | err m!"`{s}`: no counter"
@@ -2209,6 +2246,12 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
     -- a program with enums
     let mut enums := []
     unless gen do for (n, _) in env.constants.map₂.toList do if let some I ← Enums.isEnum ns (mkConst n) then enums := I :: enums
+    -- `Bool` as a type of a def, a field or a `let`
+    let isB (e : Expr) := (e.find? fun | .letE _ t _ _ _ => t.isConstOf ``Bool | _ => false).isSome
+    unless gen do
+      let tys := (env.constants.map₂.toList.filterMap fun (n, ci) => if ci.isCtor && ns.isPrefixOf n then some ci.type else none) ++ mine.map fun (n, _) => ((env.find? n).get!).type
+      if tys.any (·.getUsedConstants.contains ``Bool) || mine.any fun (n, _) => (((env.find? n).get!).value?.map isB).getD false then
+        if let some I ← Enums.isEnum ns (mkConst ``Bool) then enums := I :: enums
     let low (s : String) := ns ++ `nano.low ++ Name.mkSimple s
     let mut own := []; let mut meets := []
     unless enums.isEmpty do

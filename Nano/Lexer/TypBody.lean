@@ -66,7 +66,7 @@ theorem t239_ok (ht : Txt t) {c i b : UInt64} {res : Nat} (hc : TyR P res c) (hi
       have A : At (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) (UInt64.ofNat u.length).toNat [0, 1, 0, 0, 0, h, c, lb 0, 0, i] := at_last z
       have R : Rep t ss P ds (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) { env := env, stk := [⟨.body, 0, 0, 0⟩], e := res, c := 0, l := 0 } i :=
         ⟨by simp, _, 0, by simp; omega, .body A (Sc.app _) hh (.inr hc) rfl (by simp), .inl ⟨rfl, rfl⟩, by rw [z]; exact At.right (a := [0, 1, 0, 0, 0, h, c, 0]) (at_end _ _)⟩
-      have K := t230_ok (ds := ds) ht 16777216 _ o _ i (2 * (t.drop i.toNat).length + 2) (Wd.app _) R ⟨⟨by simp, trivial, trivial⟩, fun h => absurd rfl h⟩ (by simp; omega) hi (by simp; omega)
+      have K := t230_ok (ds := ds) ht 16777216 _ o _ i (2 * (t.drop i.toNat).length + 2) (Wd.app _) R ⟨⟨trivial, trivial⟩, fun h => absurd rfl h⟩ (by simp; omega) hi (by simp; omega)
       rcases K with K | ⟨w, ext, v, j, a1, a2, a3, a4, a5, a6, a7⟩
       · exact .inl K
       · exact .inr ⟨w, [0, 1, 0, 0, 0, h, c, 0, 0, i] ++ ext, v, j, by rw [a1]; rfl, a2, by rw [a3, List.append_assoc], a4, a5, a6, a7⟩

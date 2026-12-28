@@ -92,7 +92,7 @@ theorem t321_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc
       · rw [List.getElem?_eq_none (by simp; omega)] at hk; cases hk
       · have e : k = l.length := by omega
         subst e; simp at hk; exact .inr ⟨rfl, hk.symm⟩
-  refine ⟨ln, ?_, ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨ln, ?_, ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · apply UInt64.toNat_inj.1
     have e : (bsize (u ++ row0)).toNat = u.length + 12 := by rw [size_nat (by omega), ln]
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, e]; simp), e, su]; simp
@@ -125,6 +125,14 @@ theorem t321_ok (Wd : World t ss P u) {h x a : UInt64} {n : W} {cs : List W} (Sc
       refine .inr ⟨h0, rfl, ?_, a, bsize u, ?_, ha, R.app _, h62⟩
       · rw [← hrow] at A ⊢; exact At.left (b := [2, 4, 4, a, bsize u]) (At.right (a := [h, x, 2, bsize u, 10, 10]) A)
       · rw [← hrow] at A ⊢; exact At.right (a := [h, x, 2, bsize u, 10, 10, 1, 2, 4, 4]) A
+  · intro k p s hp hk
+    have hl := Wd.len
+    rcases two hp with ⟨a1, a2⟩ | ⟨a1, a2⟩ <;> rcases two hk with ⟨b1, b2⟩ | ⟨b1, b2⟩
+    · exact Wd'.nam k p s a2 b2
+    · omega
+    · omega
+    · subst a2 b2
+      exact ⟨h, x, by rw [← hrow] at A ⊢; exact At.left (b := [2, bsize u, 10, 10, 1, 2, 4, 4, a, bsize u]) A, N⟩
   · intro k s hk
     rcases two hk with ⟨-, h⟩ | ⟨-, rfl⟩
     · exact Wd.dot _ _ h

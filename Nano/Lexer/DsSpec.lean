@@ -41,6 +41,7 @@ import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
 import Nano.Lexer.DotSpec
 import Nano.Lexer.PropSpec
+import Nano.Lexer.ValSpec
 import Nano.Lexer.FunSpec
 import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
@@ -374,16 +375,10 @@ unchanged (`noRw`). -/
 /-- `== 1 then` -/
 def EQ1 : List UInt64 := [23, 5, 1, 0, 0, 0, 0, 0, 0, 0, 33]
 
-/-- a comparison token: `<` 20, `==` 23, `>` 60, `>=` 61, `<=` 62, `!=` 63 -/
-def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (60 ≤ k && k ≤ 63)
 /-- its test: `==` for `==` and `!=`, `>` for `>` and `<=`, else `<` -/
 def cmpCore (k : UInt64) : UInt64 := if k == 23 || k == 63 then 23 else if k == 60 || k == 62 then 60 else 20
 /-- negated: `>=` `<=` `!=` -/
 def cmpNeg (k : UInt64) : Nat := if 61 ≤ k && k ≤ 63 then 1 else 0
-/-- a token an operand holds at its own depth: a numeral, a name, `+ - * ^^^ / % &&& ||| <<< >>> [ ]`, a prim -/
-def isOpnd : List UInt64 → Bool
-  | k :: _ => k == 5 || k == 14 || (10 ≤ k && k ≤ 12) || k == 22 || (24 ≤ k && k ≤ 31) || (39 ≤ k && k ≤ 47)
-  | [] => false
 /-- a token of this stage: `>=` `<=` `!=` `&&` `||` `!` (61-66) -/
 def isNew : List UInt64 → Bool
   | k :: _ => 61 ≤ k && k ≤ 66
@@ -458,7 +453,8 @@ def chainEnd (a : List UInt64) (cs : List Nat) : Option (List UInt64 × List Nat
 /-- **the condition rewrite**: `cs` the stack, innermost first.  0: outside a condition, or inside a parenthesised
 operand; an element of a condition: 1/2 expected (2: negated), 4/5 in its left operand (5: negated),
 6 in its right operand (8: negated), 10/11 finished (its `then` emitted; 11: negated, `0 else` emitted too); 12 an or-chain element; 13 the condition of
-an `if`; 15 a parenthesised condition. -/
+an `if`; 15 a parenthesised condition; 16 the condition `p` of `if p then`.
+A condition without a comparison is a `Bool`: `p` becomes `p` 114, the test `p == true`, and `TypSpec.oper` checks its type (word 114). -/
 def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
   | 0, _, _ => none
   | _ + 1, [], cs => if cs = [0] then some [] else none
@@ -470,6 +466,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
       else if a = [32] then
         if kOf r = 1 then (cgo f r (c :: rest)).map ([32] ++ ·)
         else if kOf r = 4 then (cgo f r (1 :: 12 :: 13 :: c :: rest)).map ([32, 6, 32] ++ ·)
+        else if kOf r = 0 ∧ r.head? ≠ some 6 then (cgo f r (16 :: c :: rest)).map ([32] ++ ·)
         else (cgo f r (1 :: 13 :: c :: rest)).map ([32] ++ ·)
       else if isNew a then none
       else (cgo f r (c :: rest)).map (a ++ ·)
@@ -488,6 +485,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
         | [k] =>
           if isCmp k then
             (cgo f r ((6 + 2 * ((c - 4 + cmpNeg k) % 2)) :: rest)).map ([7, cmpCore k, 6] ++ ·)
+          else if k = 64 ∨ k = 65 ∨ k = 7 ∨ k = 33 then (cgo f ts ((6 + c) :: rest)).map ([7, 114, 33] ++ (if c = 5 then ZERO ++ [34] else []) ++ ·)
           else none
         | _ => none
     else if 6 ≤ c ∧ c ≤ 9 then
@@ -500,6 +498,11 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
       if a = [64] then cgo f r (1 :: c :: rest)
       else if a = [65] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
       else none
+    else if c = 16 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
+      else if a = [33] then (cgo f r rest).map ([114, 33] ++ ·)
+      else none
     else none
 
 /-- **the condition stage**: fewer than 2^24 words in and out; a text with nothing to rewrite is unchanged -/
@@ -509,9 +512,9 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
     else (cgo (2 * ts.length + 2) ts [0]).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
+/-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the comparisons that are values (`ValSpec.vals`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
-def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
+def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (ValSpec.vals b).bind fun b => (cmpDs b).bind ds0
 
 /-- **the counter stage** (`CtrSpec.go`): `def f (n : Nat) … := match n with | 0 => … | k + 1 => …` becomes a fuel loop.  A text without `match` is
 unchanged; fewer than 2^24 words out -/

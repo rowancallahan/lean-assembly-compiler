@@ -176,9 +176,7 @@ def resWords : List (List UInt8) :=
    [118, 97, 114, 105, 97, 98, 108, 101],  -- variable
    [119, 104, 105, 108, 101],  -- while
    [119, 105, 116, 104, 95, 119, 101, 97, 107, 95, 110, 97, 109, 101, 115, 112, 97, 99, 101],  -- with_weak_namespace
-   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101],  -- without_expected_type
-   [116, 114, 117, 101],  -- true
-   [102, 97, 108, 115, 101]]  -- false
+   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101]]  -- without_expected_type
 
 /-- `w` is no identifier: it starts with `'` or is a keyword -/
 def reserved (w : List UInt8) : Bool := w.head? == some 39 || resWords.contains w

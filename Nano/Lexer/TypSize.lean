@@ -224,6 +224,13 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
   rcases H with ⟨ha, H⟩ | ⟨-, H⟩
   · subst ha; simp only [List.length_singleton] at tl
     split at H
+    · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
+      exact ⟨by omega, by simp, ok⟩
+    · cases H
+  replace H := ite_some H
+  rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · subst ha; simp only [List.length_singleton] at tl
+    split at H
     · cases H
     · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
       exact push_len ok (by trivial) (by omega) (by simp [phiK]; omega)
@@ -363,7 +370,7 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
     obtain ⟨g1, g2, g3, rfl⟩ := fin_len (ss := ss) h
     rw [h0] at g2 g3
     exact ⟨by omega, by simp only [ps]; omega, g3 okb⟩
-  have S0 : ∀ {e' : Nat} {env' : List (W × Nat)} {w : W}, w.length ≤ 1 → StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ ⟨env', ⟨k', e2, n, l2⟩ :: st, e', 0, l⟩ (r0.length + 1) w r0 := fun h => ⟨by omega, by simp only; omega, ok1⟩
+  have S0 : ∀ {e' c' : Nat} {env' : List (W × Nat)} {w : W}, w.length ≤ 10 → StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ ⟨env', ⟨k', e2, n, l2⟩ :: st, e', c', l⟩ (r0.length + 1) w r0 := fun h => ⟨by omega, by simp only; omega, ok1⟩
   have R7 : ∀ {r1 : W}, r0 = 7 :: r1 → r1.length ≤ r0.length := fun h => by rw [h]; simp
   cases k' <;> simp only at H
   case letv x mm =>
@@ -394,7 +401,13 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
     · cases H
   case cond =>
     split at H
-    · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact S0 (by simp)
+    · split at H
+      · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact S0 (by simp)
+      · cases H
+    split at H
+    · split at H
+      · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact S0 (by simp)
+      · cases H
     · split at H
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3; exact U rfl trivial (Nat.le_refl _) (by simp [phiK])
       · cases H

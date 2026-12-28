@@ -392,7 +392,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       rw [t208_eq L (by omega) ⟨m, _, rfl, im⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← splitW_eq]
       refine .inr ⟨by by_cases m1 : mm = 1 <;> simp [bpush, m1], i + 1, ?_, (j1 (N q (by decide))).1, (j1 (N q (by decide))).2, rfl⟩
       rw [hz]
-      exact let_ok hu H' WW.2.1 rfl Wd (env := [(_, s.c)]) (t205_eq _ _ _ _ _) (by simp) (by rw [t205_eq]; exact scope_cons hu' h4 S' Nx Cx hc) (by simp; omega) _
+      exact let_ok hu H' WW.1 rfl Wd (env := [(_, s.c)]) (t205_eq _ _ _ _ _) (by simp) (by rw [t205_eq]; exact scope_cons hu' h4 S' Nx Cx hc) (by simp; omega) _
     · simp only [q, ite_false, t205_eq]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
   | arm c seen ty =>
     obtain ⟨rfl, Ta, hE, M, hp⟩ := KK
@@ -422,7 +422,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
         rw [s6]
         exact .inr ⟨rfl, i + 1 + 1, goes_push hu' H' (k := .els _) ⟨rfl, hc⟩ (by simp) he' (by simp [isArg]) _ _, by omega, by omega, rfl⟩
       · simp only [k34, ite_false]
-        have T := t318_ok ht hu' Wd H' WW.2.1 Ta hE M (ty := s.c) (.inr hc) (fun h => absurd h hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
+        have T := t318_ok ht hu' Wd H' WW.1 Ta hE M (ty := s.c) (.inr hc) (fun h => absurd h hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
           (f := (t.drop (i + 1).toNat).length + 1) (by simp) o
         simp only [hc0, ite_false] at T
         exact T
@@ -438,40 +438,60 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       have z4 : UInt64.ofNat (u ++ [h', a, 0, 10]).length = UInt64.ofNat u.length + 4 := by
         apply UInt64.toNat_inj.1; rw [toU] <;> simp <;> omega
       rw [z4] at S2
-      exact let_ok hu H' WW.2.1 rfl Wd (env := [(y, 1), (x, 1)]) (w := [h', a, 0, 10] ++ [UInt64.ofNat u.length, b, 0, 10]) (by simp [t205_eq]) (by simp) (by simpa [t205_eq] using S2)
+      exact let_ok hu H' WW.1 rfl Wd (env := [(y, 1), (x, 1)]) (w := [h', a, 0, 10] ++ [UInt64.ofNat u.length, b, 0, 10]) (by simp [t205_eq]) (by simp) (by simpa [t205_eq] using S2)
         (by rw [← z4]; simp; omega) _
     · simp only [q, ite_false, t205_eq, List.append_assoc]; exact rej_lift (by simp) (by simp; omega) (H'.app _) _ _ _
   | cond =>
-    have e1 : s.e = 1 := WW.1 rfl
-    have gs := goes_same hu' H S' hh' (e' := 1) (c' := 0) (.inr T1) (.inl ⟨rfl, rfl⟩) (i + 1) (by
+    have gs := fun (c' : Nat) (cw : UInt64) (h : ExR P c' cw) => goes_same hu' H S' hh' (e' := s.c) (c' := c') (.inr hc) h (i + 1) (by
       intro f fs' h _; rw [es] at h; injection h with h _; subst h; simp only [back]; rw [List.length_drop]
       refine ⟨by omega, ?_⟩
       rw [show s.env.length - (s.env.length - n) - n = 0 by omega, List.drop_zero]) (by
       intro f fs' h h2; rw [es] at h; injection h with h _; subst h; cases h2)
+    have IB := t322_ok L (by omega) Wd (.inr hc)
     simp only [KR] at KK; subst KK
-    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, show (4 : UInt64) < 8 by decide]
+    simp only [show ¬ ((4 : UInt64) = 2) by decide, show ¬ ((4 : UInt64) = 3) by decide, show (4 : UInt64) - 1 = 3 by decide, ite_false, ite_true, t323, IB, beq_iff_eq]
     by_cases q33 : bget t i = 33
-    · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20 ∨ (33 : UInt64) = 60) by decide, ite_false]
+    · simp only [q33, ite_true, show ¬ ((33 : UInt64) = 23 ∨ (33 : UInt64) = 20 ∨ (33 : UInt64) = 60) by decide, show ¬ ((33 : UInt64) = TST) by decide, ite_false]
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q33 (by decide))).1, (j1 (N q33 (by decide))).2, rfl⟩
       rw [s6]; exact goes_push hu' H' (k := .thn) rfl (by simp) he' (by simp [isArg]) _ _
     have x4 : ¬ ((if bget t i = 34 then (3 : UInt64) else 0) = 4) := by split <;> decide
     simp only [q33, ite_false, x4]
-    by_cases q7 : bget t i = 7
-    · simp only [q7, ite_true, show ¬ ((7 : UInt64) = 23 ∨ (7 : UInt64) = 20 ∨ (7 : UInt64) = 60) by decide, ite_false, show ¬ ((4 : UInt64) = 7) by decide]; exact t212_rej _ _ _ _
-    simp only [q7, ite_false]
-    by_cases q23 : bget t i = 23
-    · simp only [q23, true_or, ite_true]
-      refine .inr ⟨rfl, i + 1, ?_, (j1 (N q23 (by decide))).1, (j1 (N q23 (by decide))).2, rfl⟩
-      rw [e1, ← es]; exact gs
-    by_cases q20 : bget t i = 20
-    · simp only [q20, or_true, true_or, ite_true, show ¬ ((20 : UInt64) = 23) by decide, ite_false]
-      refine .inr ⟨rfl, i + 1, ?_, (j1 (N q20 (by decide))).1, (j1 (N q20 (by decide))).2, rfl⟩
-      rw [e1, ← es]; exact gs
-    by_cases q60 : bget t i = 60
-    · simp only [q60, or_true, ite_true, show ¬ ((60 : UInt64) = 23) by decide, show ¬ ((60 : UInt64) = 20) by decide, ite_false]
-      refine .inr ⟨rfl, i + 1, ?_, (j1 (N q60 (by decide))).1, (j1 (N q60 (by decide))).2, rfl⟩
-      rw [e1, ← es]; exact gs
-    · simp only [q23, q20, q60, or_self, ite_false]; exact t210_sh _ _ _ _ _
+    by_cases q114 : bget t i = 114
+    · have o1 : ∀ o : W, t314 1 (bpush o 23) = o ++ [23, 5, 1, 0, 0, 0, 0, 0, 0, 0] := fun o => by
+        rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, t314_ok (by decide)]; simp [bpush, LexSpec.le8]; decide
+      simp only [q114, show TST = 114 from rfl, ite_true, o1]
+      by_cases hB : isB ss s.c = true
+      · simp only [hB, ite_true]
+        refine .inr ⟨rfl, i + 1, ?_, (j1 (N q114 (by decide))).1, (j1 (N q114 (by decide))).2, rfl⟩
+        have gc := gs s.c cu (.inr hc)
+        rw [← es]; exact gc
+      · simp only [hB, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]; exact t210_sh _ _ _ _ _
+    simp only [q114, show ¬ (bget t i = TST) from q114, ite_false]
+    have gc := gs 0 0 (.inl ⟨rfl, rfl⟩)
+    have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), bpush o (bget t i)) := fun k k0 q => by
+      refine .inr ⟨rfl, i + 1, ?_, (j1 (N q k0)).1, (j1 (N q k0)).2, rfl⟩
+      rw [← es]; exact gc
+    have ck : (if cu = 10 then k1 else if bget t i = 23 then (if isB ss s.c = true then 1 else 0) else 0) = 1 ↔ (s.c = 1 ∨ (bget t i = 23 ∧ isB ss s.c = true)) := by
+      by_cases a : cu = 10
+      · simp [a, c10.1 a, k1]
+      · have : ¬ s.c = 1 := fun h => a (c10.2 h)
+        by_cases b : bget t i = 23 <;> by_cases c : isB ss s.c = true <;> simp [a, this, b, c]
+    simp only [ck]
+    by_cases q : bget t i = 23 ∨ bget t i = 20 ∨ bget t i = 60
+    · simp only [q, ite_true]
+      by_cases hk : s.c = 1 ∨ (bget t i = 23 ∧ isB ss s.c = true)
+      · simp only [hk, ite_true]
+        have : (if bget t i = 23 then i + 1 else if bget t i = 20 then i + 1 else if bget t i = 60 then i + 1 else 0) = i + 1 := by
+          rcases q with q | q | q <;> simp [q]
+        rw [this]
+        rcases q with q | q | q
+        · exact hq _ (by decide) q
+        · exact hq _ (by decide) q
+        · exact hq _ (by decide) q
+      · simp only [hk, ite_false]; exact t210_sh _ _ _ _ _
+    · simp only [q, ite_false]
+      simp only [not_or] at q
+      simp only [q.1, q.2.1, q.2.2, ite_false, ite_self]; exact t210_sh _ _ _ _ _
   | thn =>
     simp only [KR] at KK; subst KK
     simp only [show ¬ ((5 : UInt64) = 2) by decide, show ¬ ((5 : UInt64) = 3) by decide, show (5 : UInt64) - 1 = 4 by decide, ite_false, ite_true, show (5 : UInt64) < 8 by decide]
@@ -480,10 +500,10 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q34 (by decide))).1, (j1 (N q34 (by decide))).2, rfl⟩
       rw [s6]; exact goes_push hu' H' (k := .els _) ⟨rfl, hc⟩ (by simp) he' (by simp [isArg]) _ _
     have x4 : ¬ ((if bget t i = 33 then (5 : UInt64) else 0) = 4) := by split <;> decide
-    simp only [q34, ite_false, x4]
+    simp only [q34, ite_false, x4, show ¬ ((5 : UInt64) = 4) by decide, show ¬ ((5 : UInt64) = 7) by decide]
     split
-    · simp only [show ¬ ((5 : UInt64) = 7) by decide, ite_false]; exact t212_rej _ _ _ _
-    · simp only [show ¬ ((5 : UInt64) = 4) by decide, show ¬ ((5 : UInt64) = 7) by decide, ite_false]; exact t210_sh _ _ _ _ _
+    · exact t212_rej _ _ _ _
+    · exact t210_sh _ _ _ _ _
   | par =>
     have gs := goes_same hu' H S' hh' (e' := 1) (c' := 0) (.inr T1) (.inl ⟨rfl, rfl⟩) (i + 1) (by
       intro f fs' h _; rw [es] at h; injection h with h _; subst h; simp only [back]; rw [List.length_drop]

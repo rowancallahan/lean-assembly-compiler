@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
-"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums (Testing/nano/enumnative: cases.py, names.py, grid.py); is its table the function Lean means?
-1. Every program of cases.ACC must be proved.
+"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums and `Bool` (Testing/nano/enumnative: cases.py, names.py, grid.py; boolnative/cases.py); is its table the function Lean means?
+1. Every program of ACC of the two cases.py must be proved.
 2. Every EVERY-th program of names.py and grid.py: proved, or refused by nano or Lean; at least 1 in 5 proved, no timeout.
 3. Faults: Lean gets the program, nano a text in which the PATTERNS have other constructors (the values stay): `swap`: the first two of the enum; `other`: numbered as in another
-   enum; `last`: the last two arms of a match exchanged. A damaged pair may be proved only if the two texts give the same outputs in Lean (differ.py); at least half are `different`."""
-import collections, importlib, os, re, sys
+   enum; `last`: the last two arms of a match exchanged; `bool`: the arms of `true` and `false` exchanged, or
+   `if p` for a `Bool` read as `if !p`. A damaged pair may be proved only if the two texts give the same outputs in Lean (differ.py); at least half are `different`."""
+import collections, importlib.util, os, re, sys
 D, E = os.path.abspath(sys.argv[1]), int(sys.argv[2]); J = int(sys.argv[3]) if len(sys.argv) > 3 else 4
 H = os.path.dirname(os.path.abspath(__file__)); os.makedirs(D, exist_ok=True); sys.path[:0] = [H + '/../nano/enumnative', H]
 cases, grid, names = (importlib.import_module(n) for n in ('cases', 'grid', 'names'))      # enumnative's
 from oracle import check
 from differ import differ
+s = importlib.util.spec_from_file_location('boolcases', H + '/../nano/boolnative/cases.py'); boolcases = importlib.util.module_from_spec(s); s.loader.exec_module(boolcases)
 def items(P):
     L = []
     for n, u, t in P: open(f'{D}/{n}.lean', 'w').write(u); open(f'{D}/{n}.nano', 'w').write(t); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.nano'))
     return L
 bad = 0
-F = [(f'a{i}', t) for i, t in enumerate(cases.ACC.values())]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
-for x, k in zip(R, cases.ACC):
+A = [*cases.ACC.items(), *boolcases.ACC.items()]; F = [(f'a{i}', t) for i, (_, t) in enumerate(A)]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
+for x, (k, _) in zip(R, A):
     if x['verdict'] != 'proved': bad += 1; print('FIXED PROGRAM', k, x['verdict'], x['detail'][:600])
 K = [(p, n, u) for p in names.PLACES for n in names.NAMES for u in names.USES]
 G = [(f'n{i}', names.P + re.sub(r'\bN\b', K[i][1], names.PLACES[K[i][0]].replace('E', K[i][2])) + names.M) for i in range(0, len(K), E)]
@@ -32,14 +34,17 @@ def last(t):                          # the last two arms with one constructor e
     for p, q in reversed(list(zip(a, a[1:]))):
         if p[1].split('.')[1].strip() != q[1].split('.')[1].strip(): return t[:p.start(1)] + q[1] + t[p.end(1):q.start(1)] + p[1] + t[q.end(1):]
     return t
+def boolean(t):
+    u = re.sub(r'\| (true|false) =>', lambda m: '| ' + {'true': 'false', 'false': 'true'}[m[1]] + ' =>', t)
+    return u if u != t else re.sub(r'\bif (p|q|leap y|even a) then', r'if !\1 then', t)
 B = []
-for n, f in (('swap', ren({'red': 'green', 'green': 'red'})), ('other', ren({'red': 'green', 'green': 'blue', 'blue': 'red'})), ('last', last)):
+for n, f in (('swap', ren({'red': 'green', 'green': 'red'})), ('other', ren({'red': 'green', 'green': 'blue', 'blue': 'red'})), ('last', last), ('bool', boolean)):
     B += [(f'{n}_{x["id"]}', T[x['id']], f(T[x['id']])) for x in R + Q[::4] if x['verdict'] == 'proved' and f(T[x['id']]) != T[x['id']]]
 Z = check(items(B), jobs=J); z = collections.Counter(x['verdict'] for x in Z); W = {n: (u, t) for n, u, t in B}
 pr = [x['id'] for x in Z if x['verdict'] == 'proved']
 for i, x in differ([(i, *W[i]) for i in pr], J).items():
     if x is not None: bad += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
-by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last')}
+by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last', 'bool')}
 for k, v in by.items(): print(k, dict(v)); assert v['different'] * 2 >= sum(v.values()) and sum(v.values()) >= 20, ('the damage is not noticed', k, v)
 assert z['timeout'] + z['tool_bug'] == 0, z
-print(f'{len(F)} fixed enum programs; names and grid: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)
+print(f'{len(F)} fixed programs with enums or Bool; names and grid: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)

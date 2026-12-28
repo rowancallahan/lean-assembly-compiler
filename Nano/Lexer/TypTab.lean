@@ -153,7 +153,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
     obtain ⟨-, _, _, _, _, _, _, _, _, _, hh, -⟩ := Wd.row k p h; have := at_len hh (by simp); simpa using this
   have parts : u ++ w ++ row0 = u ++ (w1 ++ (w2 ++ ((X ++ Y) ++ row0))) := by rw [← hw]; simp only [List.append_assoc]
   constructor
-  · refine ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨Wd'.base, by simp [Wd.len], ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro k p hk
       rcases Nat.lt_or_ge k P.length with hk' | hk'
       · rw [List.getElem?_append_left hk'] at hk
@@ -205,6 +205,17 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
         have := A
         rw [← hrow] at this ⊢
         exact At.left (b := [bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) (At.right (a := [h, x, 2, bsize (u ++ w), a, bsize u]) this)
+    · intro k p s hp' hk
+      rcases Nat.lt_or_ge k P.length with hk' | hk'
+      · rw [List.getElem?_append_left hk'] at hp'; rw [List.getElem?_append_left (by rw [← Wd.len]; exact hk')] at hk
+        exact Wd'.nam k p s hp' hk
+      · rw [List.getElem?_append_right hk'] at hp'; rw [List.getElem?_append_right (by rw [← Wd.len]; exact hk')] at hk
+        have k0 : k - P.length = 0 := by
+          rcases Nat.lt_or_ge 0 (k - P.length) with h' | h'
+          · rw [List.getElem?_eq_none (by simp; omega)] at hp'; cases hp'
+          · omega
+        rw [k0] at hp'; rw [← Wd.len, k0] at hk; simp at hp' hk; subst hp' hk
+        exact ⟨h, x, by rw [← hrow] at A ⊢; exact At.left (b := [2, bsize (u ++ w), a, bsize u, bsize u, bsize (u ++ w1), bsize (u ++ (w1 ++ w2)), bsize (u ++ w)]) A, N⟩
     all_goals
       intro k s hk
       have lt : ss[k]? = some s ∨ s = mkS ss n fs := by

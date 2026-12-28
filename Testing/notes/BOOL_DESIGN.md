@@ -1,4 +1,23 @@
-# `Bool` in nano: design (nothing built yet)
+# `Bool` in nano
+
+## State (branch `keep_round1_boolstage`)
+
+Built: `Bool` as type of a parameter, a result, a field and a `let`; `true`, `false`; comparisons as values; `if p a then`; `match p a with | true => … | false => …`; `==` and `!=` between two `Bool`s.
+The proof that the code follows the rules is complete from the lexer to the types stage (`DsTop`).
+
+* **Where it is.** `true`, `false`, `Bool` are tokens 111 to 113. If one of them occurs, or a comparison stands as a value, `DotSpec.dots` or `ValSpec.vals` puts `inductive # where #f #t` before the text and writes the names `#.#t`, `#.#f`, `#`,
+  which no text can contain. This is after the layout check and the lexer, so lines and columns are those of the user's text. A program without `Bool` gets nothing, and its machine code does not change.
+* **Values** (`ValSpec.lean`). `look` finds where the value ends and refuses the program when it meets a token it does not know next to a comparison.
+* **Truth test.** `if p then` becomes `if p` 114 `then`. The types stage accepts 114 only after a `Bool` and writes `== 1`.
+* **Propositions.** `<`, `=`, `∧`, … as a value: word 115 stands before the `if`, and the types stage accepts it only where a `Bool` is expected.
+* **A program's own `Bool`** (`inductive Bool`, `structure Bool`, `def Bool`, a variable `Bool`) is refused, as are variables, defs and constructors called `true` and `false`. Lean accepts some of them. A field may be called `Bool`.
+* **Refused, valid in Lean:** `Bool.true` and `.true` (write `true`), `let c := a < b` without a type (write `let c : Bool := a < b`), `def p : UInt64 → Bool := fun x => …`, `p < q`, a name of the program that is `true` or `false`,
+  a scrutinee that is not a name or a call (write `let z : Bool := …; match z with …`).
+
+Tests, in the gate step `enumnative`: `Testing/nano/boolnative/cases.py` (one program per rule and trap, with `leap`, `isPrime`, `isTriangle` in `UInt64`), the random changes of `enumnative/mut.py` on them, and `real.py` (all facts, names and
+combinations of this page as real programs), each against Lean, the rules, the nano code and `B2.bin`. The rest of this page is the design from before the build.
+
+## Design
 
     def leap (y : UInt64) : Bool := y % 4 == 0 && y % 100 != 0 || y % 400 == 0
     if leap y then 29 else 28          !p a          hb (a < b)          let c : Bool := a < b          match p a with | true => 1 | false => 2
@@ -62,7 +81,7 @@ One table, one check, one encoding, one `match`: `Bool` is the enum whose constr
 | token `Bool`, names `true` / `false` | 5 | 50 | under 1 KB |
 | `match`: if enums are there / if not | 5 / 25 | 50 / 300 | 2 / 6 KB |
 
-**The size limit is reached:** structures use 61 of the 75 KB allowed; enums (10 KB) and `Bool` (8 to 10 KB) need about 5 KB more than is left. That is the owner's decision.
+**Size, measured:** structures, enums and `Bool` together 102 KB more machine code than before structures (703,160 bytes in all); 110 KB are allowed. `Bool` alone 20.5 KB, twice the estimate.
 
 **Risks.** (1) The condition stage must find where a value ends before anything is parsed: the most likely place for a mistake; `grid.py` then runs on the real compiler. (2) Its proof: the existing one has 1,184 lines for 190 lines of rules.
 (3) Programs lost to the number rule: 2,237 of the 4,913 valid ones in the grid. Half of the grid starts with an open number on purpose: with `let k := 3` nano accepts 552 of 2,700, with `let k : UInt64 := 3` 2,124 of 2,700.
