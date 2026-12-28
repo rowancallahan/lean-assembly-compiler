@@ -15,6 +15,8 @@ nano may **reject** the program at compile time, or **stop** at run time. It may
 4. `Nat` subtraction gives 0 below zero, `x / 0 = 0` and `x % 0 = x`, as in Lean. These are results, not stops.
    For `Int`, check Lean's rounding of `/` and `%` first; do not assume it is what the CPU does.
 
+5. (Owner, 2026-12-28) The stop may also come when only a value on the way is too big: `(a * b) % 10` may stop although its result is one digit.
+
 ## What the theorem must say
 At c96eac2c `Joint.nano_theorem` assumes `NoCap src input`. For a run that hits the limit it says **nothing**: not that
 the run stops, not that the output is absent (Testing/TRUST.md, "Not claimed"). Nano/Run/CapRun.lean, CapNode.lean and

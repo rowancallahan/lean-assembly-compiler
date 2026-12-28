@@ -64,8 +64,9 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
   function. Its statements `CodeComputes` and `RightOrStops` need a review before anyone relies on them.
 
 ## 4. Decisions waiting for the owner
-1. **Structures as pairs.** May nano's theorem describe a structure program by its version with pairs? The program's
-   input and output stay the same; that the swap keeps the meaning is tested, not proved (`STRUCT_NATIVE.md`).
+1. **The encoding of structures and enums. MUST BE SETTLED BY THE OWNER** (`MUST_FIX_TYPE_ENCODING.md`). Allowed for now
+   (2026-12-28): a structure is a pair of its fields and an enum a number, with a type record per declared type whose
+   encoding is `undefined`.
 2. **Output space.** An output longer than the caller's block is written past its end, with a success status. Either
    callers must always give 2 MiB (then `nano_outcome_full` applies), or nano gets the length and stops
    (`Spec/` change; recommended for later). `Testing/notes/CLEAN_STOP.md` section 5.
@@ -74,4 +75,5 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
 4. **The x86 output limit of 2 MiB** is a number in the clean-stop theorems. `Testing/notes/CODE_LIMIT.md`.
 5. **8-bit jumps on x86** would make x86 code about 22% smaller, but change the decoder in the proposed x86 Spec file.
 6. **The x86 Spec file** (`Testing/x86/Spec/X86/Kraken.lean`) is still a proposal.
-7. **Numbers over 64 bits:** the temporary rule and what closes it: `Testing/notes/MUST_FIX_NAT_64BIT.md`.
+7. **Numbers over 64 bits. MUST BE DONE LATER:** `Testing/notes/MUST_FIX_NAT_64BIT.md`. Allowed for now (2026-12-28): a program may stop
+   when any value on the way is over 64 bits, even if the result is small.

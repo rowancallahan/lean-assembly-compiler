@@ -863,3 +863,5 @@ if Nano/{Lexer,Parser,Ownership,Codegen,Main} compiler source uses anything outs
   equal Lean's own functions (or are a subset with equal values); nano's trusted defs may be rewritten to mirror them.
   Partial/stateful parser code: differential fuzz only; elaborator-dependent meaning: conservative rejection + fuzz.
   Work: Nano/LeanEquiv/, Testing/notes/LEAN_EQUIV.md.
+- **MUST FIX, owner to decide (2026-12-28): the encoding of structures and enums.** For now pairs and numbers, with a type
+  record whose encoding is `undefined`: Testing/notes/MUST_FIX_TYPE_ENCODING.md. The other open MUST FIX: MUST_FIX_NAT_64BIT.md.
