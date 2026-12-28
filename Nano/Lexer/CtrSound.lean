@@ -600,7 +600,7 @@ theorem t149_sound {t : Buf} {r x y p e u v : UInt64} {o : Buf} (f : Nat) (ht : 
   rw [ite_eq_right k5] at h ⊢
   obtain ⟨C1, C11, C12, C13⟩ := T p e _ hp (by omega) k5
   rw [C12, t6_eq _ t _ _ _ ht (by omega) hpq (by omega)] at h ⊢
-  generalize hO : bpush (bpush (bpush (bpush o 8 ++ A) 18 ++ C1) 19 ++ slice t (e + 1).toNat u.toNat) 18 = O at h ⊢
+  generalize hO : t26 (t26 (bpush (bpush o 8 ++ A) 18 ++ C1) 19 ++ slice t (e + 1).toNat u.toNat) 18 = O at h ⊢
   by_cases k6 : (bsize (t144 16777216 t r 0 1 (u + 1) v x y O) == 0) = true
   · rw [ite_eq_left k6] at h; exact absurd rfl h
   rw [ite_eq_right k6] at h ⊢

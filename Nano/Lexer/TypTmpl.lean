@@ -32,7 +32,7 @@ theorem t244_big (ht : t.length < 16777216) {x : UInt64} {s : Option W} (hs : Su
     obtain ⟨e1, A', r0⟩ := at_tailb A (by omega)
     have hl : a < b := UInt64.lt_iff_toNat_lt.2 (by omega)
     simp only [t244, hl, ite_true, r0]
-    have e : (if (w == 256) = true then t204 t x (bpush u 256) else bpush u w) = u ++ fill (hole [H, 0] s) [w] := by
+    have e : (if (w == 256) = true then t204 t x (t26 u 256) else t26 u w) = u ++ fill (hole [H, 0] s) [w] := by
       by_cases c : w = 256
       · subst c; simp [t204_eq ht hs, fill, hole, bpush, H]
       · simp [c, fill, bpush]
@@ -129,7 +129,7 @@ theorem t247_ok (ht : Txt t) (z : UInt64) (hz : z = 0 ∨ z = 1) : ∀ (l : List
     | cons g l =>
       have h2 : a + 2 < b := by rw [UInt64.lt_iff_toNat_lt, aa]; simp at hb; omega
       simp only [h2, ite_true]
-      have E : bpush (u ++ w) (16 - z) = u ++ (w ++ [16 - z]) := by simp [bpush]
+      have E : t26 (u ++ w) (16 - z) = u ++ (w ++ [16 - z]) := by simp [bpush]
       obtain ⟨I1, I2⟩ := t247_ok ht z hz (g :: l) n (u ++ (w ++ [16 - z])) (a + 2) b LL (Wd.app _) (R3.app _) hb62 (by omega) (by omega) (by simp only [List.length_append, List.length_singleton]; omega)
       rw [E, I1]
       simp only [List.map_cons, sep, cs, hw] at I2 ⊢
@@ -216,7 +216,7 @@ theorem t249_ok (ht : Txt t) : ∀ (l : List Fld) (n : Nat) (u : Buf) (a b j : U
       have cc : cost2 (f :: g :: k :: l) = 2 * f.name.length + 134217728 + cost2 (g :: k :: l) := cost2_cons _ _
       rw [cc] at hu
       simp only [List.length_cons] at hn hj hb
-      have E : bpush (bpush (bpush (bpush (bpush (bpush u 2) 6 ++ dot f.name) 15 ++ curN (j + 1).toNat) 7) 9 ++ curN j.toNat) 13 =
+      have E : t26 (t26 (t26 (t26 (t26 (t26 u 2) 6 ++ dot f.name) 15 ++ curN (j + 1).toNat) 7) 9 ++ curN j.toNat) 13 =
           u ++ ([2, 6] ++ dot f.name ++ [15] ++ curN (j.toNat + 1) ++ [7, 9] ++ curN j.toNat ++ [13]) := by rw [j1]; simp [bpush]
       have lw : ([2, 6] ++ dot f.name ++ [15] ++ curN (j.toNat + 1) ++ [7, 9] ++ curN j.toNat ++ [13]).length ≤ 2 * f.name.length + 134217728 := by simp; omega
       rw [E]

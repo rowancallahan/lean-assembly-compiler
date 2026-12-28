@@ -54,7 +54,7 @@ theorem t310_ok (ht : Txt t) {a : UInt64} (ha : 0 < a.toNat) : ∀ (n : Nat) (i 
       cases e : cl.findIdx? (fun f => id f == 14 :: m) with
       | none => rw [List.findIdx?_eq_none_iff] at e; have := e _ hc; simp at this
       | some k => rw [e] at G; obtain ⟨_, _, _, -, h, -⟩ := G; exact h b2
-    have hb : bpush (bpush u (i + 1)) 0 = u ++ [i + 1, 0] := by simp [bpush]
+    have hb : t26 (t26 u (i + 1)) 0 = u ++ [i + 1, 0] := by simp [bpush]
     rw [hb, hn]
     have IH := t310_ok ht ha n (t0 t i) (u ++ [i + 1, 0]) F (cl ++ [14 :: m]) (by omega) (by omega) g2
       (R.snoc (by omega) ⟨fun e => by rw [e] at g3; simp at g3, m, _, rfl, hm, po⟩) (by simp; omega)

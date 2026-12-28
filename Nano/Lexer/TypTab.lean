@@ -117,7 +117,7 @@ theorem t252_ok (ht : Txt t) (Wd : World t ss P u) {h x a : UInt64} {n : W} {fs 
   generalize hY : (fl.map fun f => splitW ss f.ty (dot f.name)).flatten = Y at D1 D2
   have E : t252 t h x a (bsize u) u = u ++ ([6] ++ T ++ [7]) ++ ([6] ++ V ++ [7]) ++ X ++ Y ++ [h, x, 2, bsize (u ++ ([6] ++ T ++ [7]) ++ ([6] ++ V ++ [7]) ++ X ++ Y), a, bsize u, bsize u,
       bsize (u ++ ([6] ++ T ++ [7])), bsize (u ++ ([6] ++ T ++ [7]) ++ ([6] ++ V ++ [7])), bsize (u ++ ([6] ++ T ++ [7]) ++ ([6] ++ V ++ [7]) ++ X ++ Y)] := by
-    simp only [t252, show ∀ (b : Buf) (w : UInt64), bpush b w = b ++ [w] from fun _ _ => rfl, A1, E1, B1, E2, C1, D1, t205_eq]
+    simp only [t252, show ∀ (b : Buf) (w : UInt64), t26 b w = b ++ [w] from fun _ _ => rfl, A1, E1, B1, E2, C1, D1, t205_eq]
     simp
   generalize hw1 : [6] ++ T ++ [7] = w1 at E
   generalize hw2 : [6] ++ V ++ [7] = w2 at E

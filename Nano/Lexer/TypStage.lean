@@ -181,7 +181,7 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
   rw [show (0 : UInt64).toNat = 0 from rfl, List.drop_zero] at N
   have st : (bsize t).toNat = t.length := size_nat (by omega)
   have E : t255 t = if t254 16777216 t 0 == 1 then t else
-      let o := t253 16777216 (t6 16777216 t 0 (bsize t) (bpush bnew 0)) 0 1 t259 bnew
+      let o := t253 16777216 (t6 16777216 t 0 (bsize t) (t26 bnew 0)) 0 1 t259 bnew
       let r := t6 16777216 o 0 (bsize o) (t277 (if t256 16777216 t 0 4 64 == 1 then 0 else t256 16777216 o 0 4 64) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew)
       if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew := rfl
   rw [E]
@@ -190,24 +190,24 @@ theorem t255_ok (L : t.length < 16777216) (hb : ∀ w ∈ t, w.toNat < 256) : t2
     exact .inr (by simp only [tyDs, N.1 h, ite_true])
   rw [ite_eq_right (by simp [h])]
   have N0 : noTy (t.length + 1) t = false := by rw [← Bool.not_eq_true]; exact fun h' => h (N.2 h')
-  rw [copy_all L (bpush bnew 0)]
-  generalize ho : t253 16777216 (bpush bnew 0 ++ t) 0 1 t259 bnew = o
+  rw [copy_all L (t26 bnew 0)]
+  generalize ho : t253 16777216 (t26 bnew 0 ++ t) 0 1 t259 bnew = o
   simp only
   by_cases big : bsize t < 16777215
   rotate_left
   · rw [ite_eq_right (by simp [big])]; exact .inl rfl
   simp only [big, ite_true]
   have small : t.length + 1 < 16777216 := by rw [UInt64.lt_iff_toNat_lt, st] at big; simp at big; omega
-  have ht : Txt (bpush bnew 0 ++ t) := ⟨by simp [bpush, bnew]; omega, fun w hw => by
+  have ht : Txt (t26 bnew 0 ++ t) := ⟨by simp [bpush, bnew]; omega, fun w hw => by
     simp only [bpush, bnew, List.nil_append, List.singleton_append, List.mem_cons] at hw
     rcases hw with rfl | hw
     · decide
     · exact hb w hw, rfl⟩
-  have lt : (bpush bnew 0 ++ t).length = t.length + 1 := by simp [bpush, bnew]
+  have lt : (t26 bnew 0 ++ t).length = t.length + 1 := by simp [bpush, bnew]
   have l9 : t259.length = 47 := by decide
   have T := t253_ok ht 16777216 (t.length + 1) [] [] [] 0 1 t259 bnew (fun _ => ⟨world0 _, ⟨[], [], .nil, .nil, fun n => ⟨by simp, by simp [codeOf]⟩⟩, by decide⟩) (by omega) (by omega) (by rw [lt]; simp) (by rw [lt]; simp)
   rw [ho] at T
-  rw [show (bpush bnew 0 ++ t).drop (1 : UInt64).toNat = t from rfl] at T
+  rw [show (t26 bnew 0 ++ t).drop (1 : UInt64).toNat = t from rfl] at T
   have M1 : Mark 4 64 UID := .inl ⟨rfl, rfl, rfl⟩
   have M2 : Mark 6 98 BID := .inr (.inl ⟨rfl, rfl, rfl⟩)
   have M3 : Mark 6 108 LID := .inr (.inr ⟨rfl, rfl, rfl⟩)

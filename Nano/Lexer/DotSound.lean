@@ -284,7 +284,7 @@ def enF (F : Nat) (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
     let (j, z) := if bget t y == 116 then t346 F t (y + 1) 106 else (y, k0 + 106);
     if (if j == 0 then 14 else bget t j) == 14 then (0, o)
     else
-      let (_, r) := t326 F t b (bpush (t6 F t e a (bpush o 107)) z);
+      let (_, r) := t326 F t b (t26 (t6 F t e a (t26 o 107)) z);
       (j, r)
 theorem t347_F (t : Buf) (e : UInt64) (o : Buf) : t347 t e o = enF 16777216 t e o := rfl
 /-- `t347`: an enum -/

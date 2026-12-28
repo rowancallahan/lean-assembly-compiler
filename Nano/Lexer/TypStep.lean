@@ -135,7 +135,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     by_cases k : bget t (t0 t i) = 31
     · obtain ⟨x1, x2, x3⟩ := word_at k (by decide) L
       rw [x3]; simp only [k, ite_true]
-      have : ∀ v, bpush (bpush (t219 v z o) 30) 31 = t219 v z o ++ [30, 31] := fun v => by simp [bpush]
+      have : ∀ v, t26 (t26 (t219 v z o) 30) 31 = t219 v z o ++ [30, 31] := fun v => by simp [bpush]
       rw [this]; exact atom_ok hu Wd H T1 (by omega) (by omega) o _ W1 Z1
     · simp only [k, ite_false]
       split

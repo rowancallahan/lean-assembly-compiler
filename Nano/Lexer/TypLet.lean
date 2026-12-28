@@ -284,7 +284,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           have Cx : codeOf ss (14 :: m) = none := by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).1
           have Nx : Nm t (i + 2) (14 :: m) := ⟨m, _, rfl, hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩
           generalize ex : t0 t (i + 1) = x at *
-          have em : ∀ o : W, bpush (t6 16777216 t i x o) 9 = o ++ ([2] ++ 14 :: m ++ [9]) := fun o => by
+          have em : ∀ o : W, t26 (t6 16777216 t i x o) 9 = o ++ ([2] ++ 14 :: m ++ [9]) := fun o => by
             rw [cp _ (by omega) (by omega), slice_split (b := (i + 1).toNat) (by omega) (by omega), hsl]
             have a1 : slice t i.toNat (i + 1).toNat = [2] := by simp only [slice, i3, show (i + 1).toNat - i.toNat = 1 by omega]; rfl
             rw [a1]; simp [bpush]

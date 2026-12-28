@@ -511,7 +511,7 @@ theorem t244_eq (ht : t.length < 16777216) {x : UInt64} {s : Option W} (hs : Suf
     simp only [List.length_cons] at h hk
     have hl : a < b := UInt64.lt_iff_toNat_lt.2 (by omega)
     simp only [t244, hl, ite_true, r0]
-    have e : (if (w == 256) = true then t204 t x (bpush u 256) else bpush u w) = u ++ fill (hole [H, 0] s) [w] := by
+    have e : (if (w == 256) = true then t204 t x (t26 u 256) else t26 u w) = u ++ fill (hole [H, 0] s) [w] := by
       by_cases c : w = 256
       · subst c; simp [t204_eq ht hs, fill, hole, bpush, H]
       · simp [c, fill, bpush]

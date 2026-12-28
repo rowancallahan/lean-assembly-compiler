@@ -141,7 +141,7 @@ theorem t246_ok (ht : Txt t) {h a : UInt64} (hh : h.toNat < 33554432) (ha : 0 < 
       cases ef : fl.findIdx? (fun f => f.name == 14 :: m) with
       | none => intro f hf e; have := List.findIdx?_eq_none_iff.1 ef f hf; simp [e] at this
       | some k => rw [ef] at FR; obtain ⟨_, _, _, _, h, _⟩ := FR; exact absurd rfl h
-    have hb : bpush (bpush u (i + 1)) c = u ++ [i + 1, c] := by simp [bpush]
+    have hb : t26 (t26 u (i + 1)) c = u ++ [i + 1, c] := by simp [bpush]
     have one : Rows (FldR t ss P) (u ++ [i + 1, c]) (bsize u) (bsize (u ++ [i + 1, c])) [mkF ss (14 :: m, cn)] := by
       rw [size_two (by omega)]; exact .cons (at_last su) ⟨x0, ⟨m, _, rfl, hm, po⟩, T1, rfl⟩ .nil
     have IH := t246_ok ht hh ha n r (u ++ [i + 1, c]) F (fl ++ [mkF ss (14 :: m, cn)]) (Wd.app _) (Sc.app _) (by omega) (by omega) T3 ((R.app _).append one) (by simp; omega)

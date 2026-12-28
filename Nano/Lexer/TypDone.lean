@@ -69,7 +69,7 @@ theorem rej_push (hu : u.length < 33554432) {r env e l stk} (H : Stk t ss P ds u
 theorem rej_same (hu : u.length < 33554000) {r env e l stk} (H : Stk t ss P ds u r env e l stk) (h ex cu : UInt64) : Rej u (t210 u r h ex cu 0) := by
   obtain ⟨q, g, a, b, p, h0, e0, c0, i0, A, -⟩ := H.top
   rw [t210_eq hu A]; exact ⟨⟨_, rfl, by simp⟩, u ++ [q, g, a, b, p, h, ex, lb l, cu], by simp⟩
-theorem rej0 (u : Buf) : Rej u (bpush u 0) := ⟨⟨[0], rfl, by simp⟩, u, rfl⟩
+theorem rej0 (u : Buf) : Rej u (t26 u 0) := ⟨⟨[0], rfl, by simp⟩, u, rfl⟩
 
 theorem ExR.get {e ex} (h : ExR P e ex) (h0 : e ≠ 0) : TyR P e ex := h.resolve_left fun h => h0 h.1
 
@@ -153,7 +153,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       have T := hp1.same Wd hc
       have drop0 : env.drop (env.length - n1) = env := by rw [en, Nat.sub_self]; rfl
       rw [drop0] at B7 S'
-      have pe : (if (p == 1) = true then bpush o 15 else o) = o ++ (if mk then [15] else []) ∧ (if (p == 1) = true then bpush o 7 else o) = o ++ (if mk then [7] else []) := by
+      have pe : (if (p == 1) = true then t26 o 15 else o) = o ++ (if mk then [15] else []) ∧ (if (p == 1) = true then t26 o 7 else o) = o ++ (if mk then [7] else []) := by
         rw [hp]; cases mk <;> simp [bpush]
       simp only [t212, r0, r1, r2, r3, r4, r6, r7, b1, a3, a5, s5, s6, beq_self_eq_true, ite_true, pe.1, pe.2]
       simp only [done, want]

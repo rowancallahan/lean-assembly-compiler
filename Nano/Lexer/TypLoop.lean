@@ -7,7 +7,7 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 /-- the last word is 0: rejected (and the buffer is shorter than `B`, so that its size is one) -/
 def BadB (B : Nat) (u : Buf) : Prop := (∃ v, u = v ++ [0]) ∧ u.length < B
 abbrev Bad (u : Buf) : Prop := BadB (2 ^ 56) u
-theorem bad_push {B : Nat} {u : Buf} (h : u.length + 1 < B) : BadB B (bpush u 0) := ⟨⟨u, rfl⟩, by simp [bpush]; omega⟩
+theorem bad_push {B : Nat} {u : Buf} (h : u.length + 1 < B) : BadB B (t26 u 0) := ⟨⟨u, rfl⟩, by simp [bpush]; omega⟩
 /-- the step of the loop -/
 def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let r := bsize u - 10
@@ -19,12 +19,12 @@ def stepC (t u : Buf) (o : Buf) : Buf × Buf :=
   let s := bget u r
   if c == 0 then t224 t u r i (t0 t i) o
         else if t225 q == 1 then
-          (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), bpush o q)
+          (t210 u r (bget u (r + 5)) 10 0 (if c == 10 then (if bget u (r + 6) < 11 then i + 1 else 0) else 0), t26 o q)
         else if y == 6 then (t210 u s (bget u (s + 5)) (bget u (s + 6)) a (if t276 a c == 1 then i else 0), o)
         else t228 t u r s i q c y a (bget u (r + 3)) o
 theorem t230_eq (n : Nat) (t u o : Buf) : t230 (n + 1) t u o =
-    if bget u (bsize u - 10 + 9) == 0 then (bpush u 0, o)
-    else if 16777216 < bsize u - 10 then (bpush u 0, o)
+    if bget u (bsize u - 10 + 9) == 0 then (t26 u 0, o)
+    else if 16777216 < bsize u - 10 then (t26 u 0, o)
     else if (if bget u (bsize u - 10 + 8) == 0 then 0 else if t225 (bget t (bget u (bsize u - 10 + 9))) == 1 then 0
       else if bget u (bsize u - 10 + 1) == 1 then t229 t (bget u (bsize u - 10 + 9)) (bget t (bget u (bsize u - 10 + 9))) else 0) == 1 then (u, o)
     else t230 n t (stepC t u o).1 (stepC t u o).2 := rfl
@@ -97,12 +97,12 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   have z : bget t (i + 1) = 0 := by rw [BufL.bget_eq_getD, getD_none hend]
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
-  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 w b o) 6) =
+  have K : ∀ b : UInt64, (b = 0 ∨ (b = 1 ∧ lb s.l = 1)) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), t26 (t219 w b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
     rintro b (rfl | ⟨rfl, h1⟩)
     · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩
     · refine ⟨2, opn (want s) true ++ [6], ?_, G _⟩
-      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, bpush, List.append_assoc]; rfl
+      rw [h1, show (1 : UInt64) = if true = true then 1 else 0 from rfl, t219_ok Wd hw true, t26, bpush, List.append_assoc]; rfl
   have K2 : t257 u r w = 0 ∨ (t257 u r w = 1 ∧ lb s.l = 1) := by
     simp only [t257, r7, beq_iff_eq]
     split

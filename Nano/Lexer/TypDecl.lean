@@ -55,7 +55,7 @@ theorem t235_ok (ht : Txt t) {c : UInt64} {cn : Nat} (hc : TyR P cn c) {j : UInt
     have le := H.le
     obtain ⟨w, a1, a2, a3⟩ := ih n (u ++ [i + 1, c]) (by omega) (by simp; omega)
     have lt : i < j := by rw [UInt64.lt_iff_toNat_lt]; omega
-    refine ⟨[i + 1, c] ++ w, by simp only [t235, lt, ite_true]; rw [show bpush (bpush u (i + 1)) c = u ++ [i + 1, c] by simp [bpush], a1]; simp, by simp [a2]; omega, ?_⟩
+    refine ⟨[i + 1, c] ++ w, by simp only [t235, lt, ite_true]; rw [show t26 (t26 u (i + 1)) c = u ++ [i + 1, c] by simp [bpush], a1]; simp, by simp [a2]; omega, ?_⟩
     rw [← List.append_assoc]
     refine .cons (x := i + 1) (p := c) (((at_last (size_nat (by omega))).app _)) ⟨by omega, ⟨m, r, rfl, h4⟩, hc⟩ ?_
     rw [← size_two (by omega) (i + 1) c]; exact a3
@@ -71,7 +71,7 @@ theorem t6_any : ∀ (n : Nat) (a b : UInt64) (o T : W), At u a.toNat T → b.to
     have lt : a < b := by rw [UInt64.lt_iff_toNat_lt]; simp at h2; omega
     obtain ⟨e1, A', r0⟩ := at_tail A hu
     simp only [t6, lt, ite_true, r0]
-    rw [t6_any n (a + 1) b (bpush o x) T A' (by simp at h2; omega) (by simpa using h3) hu]; simp [bpush]
+    rw [t6_any n (a + 1) b (t26 o x) T A' (by simp at h2; omega) (by simpa using h3) hu]; simp [bpush]
 theorem t233_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i j c : UInt64} {cn : Nat} {w : W} (hc : TyR P cn c) (h1 : i.toNat ≤ j.toNat) (h2 : j.toNat ≤ t.length)
     (hw1 : cn < 4 → cn = 1 ∧ w = slice t i.toNat j.toNat) (hw2 : 4 ≤ cn → w = tyW ss cn) (o : W) : t233 t u i j c o = o ++ w := by
   simp only [t233, beq_iff_eq]
@@ -127,7 +127,7 @@ theorem t236_ok (ht : Txt t) : ∀ (n : Nat) (h i : UInt64) (u : Buf) (o : W) (F
             simp only [h7, ite_true]
             obtain ⟨w1, b1, b2, b3⟩ := t235_ok ht T1 a1 16777216 u (by omega) (by omega)
             rw [b1, copy_ok ht (by omega) (by omega), t233_ok ht (by omega) Wd T1 (by omega) T3 T5 T6]
-            have IH := t236_ok ht n h (r1 + 1) (u ++ w1) (bpush (o ++ slice t i.toNat (j + 1).toNat ++ w) 7) F (Wd.app _) (Sc.app _) hh (by omega) (by omega) (by omega) (by simp; omega)
+            have IH := t236_ok ht n h (r1 + 1) (u ++ w1) (t26 (o ++ slice t i.toNat (j + 1).toNat ++ w) 7) F (Wd.app _) (Sc.app _) hh (by omega) (by omega) (by omega) (by simp; omega)
             rcases IH with IH | ⟨bs, w2, w3, c1, c2, c3, c4, c5, c6, c7⟩
             · exact .inl IH
             · refine .inr ⟨ns.map (·, c) ++ bs, [6] ++ ns.flatten ++ [8] ++ w ++ [7] ++ w2, w1 ++ w3, ?_, ?_, by rw [c3, List.append_assoc], ?_, by omega, c6, by rw [List.length_append]; omega⟩
@@ -170,14 +170,14 @@ theorem t237_ok (ht : Txt t) : ∀ (n : Nat) (h i : UInt64) (u : Buf) (o : W) (F
       simp only at T ⊢
       obtain ⟨T1, T2, T3, rfl, T5, T6⟩ := T
       have r0 : ¬ r1 = 0 := fun h => by rw [h] at T2; simp at T2
-      have hb : ∀ x y : UInt64, bpush (bpush u x) y = u ++ [x, y] := fun x y => by simp [bpush]
+      have hb : ∀ x y : UInt64, t26 (t26 u x) y = u ++ [x, y] := fun x y => by simp [bpush]
       have one : Rows (ParR P) (u ++ [0, c1]) (bsize u) (bsize (u ++ [0, c1])) [c] := by
         rw [size_two (by omega)]; exact .cons (at_last (size_nat (by omega))) T1 .nil
       simp only [r0, ite_false, hb, t233_ok ht (by omega) Wd T1 (by omega) T3 T5 T6]
       by_cases h17 : bget t r1 = 17
       · obtain ⟨z1, z2, z3⟩ := word_at h17 (by decide) L
         simp only [h17, ite_true]
-        have IH := t237_ok ht n h (r1 + 1) (u ++ [0, c1]) (bpush (o ++ w) 17) F (Wd.app _) (Sc.app _) hh (by omega) (by omega) (by omega) (by simp; omega)
+        have IH := t237_ok ht n h (r1 + 1) (u ++ [0, c1]) (t26 (o ++ w) 17) F (Wd.app _) (Sc.app _) hh (by omega) (by omega) (by omega) (by simp; omega)
         rcases IH with IH | ⟨cs, w2, w3, d1, d2, d3, d4, d5, d6, d7, d8⟩
         · exact .inl IH
         · refine .inr ⟨c :: cs, w ++ [17] ++ w2, [0, c1] ++ w3, ?_, by rw [d2]; simp [bpush], by rw [d3, List.append_assoc], ?_, by simp, by omega, d7, by rw [List.length_append]; simp; omega⟩
@@ -236,7 +236,7 @@ theorem t238_ok (ht : Txt t) {b : UInt64} : ∀ (n : Nat) (i a : UInt64) (u : Bu
             | succ n => simp [t238, ht.zero]
           · have i2 : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
             rw [i2] at g3 hm
-            have hb : bpush (bpush u (i + 2)) p = u ++ [i + 2, p] := by simp [bpush]
+            have hb : t26 (t26 u (i + 2)) p = u ++ [i + 2, p] := by simp [bpush]
             have IH := t238_ok ht n (t0 t (i + 1)) (a + 2) (u ++ [i + 2, p]) cs F (R3.app _) (by omega) (by omega) g2 (by simp; omega)
             rw [hb]
             rcases IH with IH | ⟨ns, w, w', d1, d2, d3, d4, d5, d6, d7, d8⟩

@@ -117,7 +117,7 @@ theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
         · obtain ⟨y1, y2, y3⟩ := word_at k7 (by decide) L
           rw [UInt64.add_assoc] at y2 y3; change (i + 2).toNat = _ at y2; change _ = 7 :: t.drop (i + 2).toNat at y3
           rw [y3]; simp only [k7, ite_true]
-          exact (by rw [show bpush (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
+          exact (by rw [show t26 (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
         · simp only [k7, ite_false]
           split
           · rename_i r1 e; exact absurd e (word_no k7)
@@ -206,7 +206,7 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       · obtain ⟨y1, y2, y3⟩ := word_at k7 (by decide) L
         rw [e3] at y2 y3
         rw [y3]; simp only [k7, ite_true]
-        exact (by rw [show bpush (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
+        exact (by rw [show t26 (o ++ e) 7 = o ++ (e ++ [7]) by simp [bpush]]; exact fin_ok hu Wd H T (by omega) (by omega) o _)
       · simp only [k7, ite_false]
         split
         · rename_i r1 e; exact absurd e (word_no k7)
@@ -283,7 +283,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
       rw [e3] at y2 y3
       rw [y3]; simp only [k7, ite_true]
       rw [t214_eq ht (by omega) Wd hn 1 _ _ _ _ _ (by omega) C6]
-      have : bpush (o ++ e ++ ((flds ss c).drop (k + 1)).flatMap fun f => if (1 : UInt64) = 1 then [15] ++ sub n f.val else sub n f.val ++ [15]) 7 =
+      have : t26 (o ++ e ++ ((flds ss c).drop (k + 1)).flatMap fun f => if (1 : UInt64) = 1 then [15] ++ sub n f.val else sub n f.val ++ [15]) 7 =
           o ++ (e ++ tail st n (k + 1) ++ [7]) := by simp [bpush, tail, S2]
       rw [this]
       exact fin_ok hu Wd H T (by omega) (by omega) o _
@@ -460,7 +460,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     have x4 : ¬ ((if bget t i = 34 then (3 : UInt64) else 0) = 4) := by split <;> decide
     simp only [q33, ite_false, x4]
     by_cases q114 : bget t i = 114
-    · have o1 : ∀ o : W, t314 1 (bpush o 23) = o ++ [23, 5, 1, 0, 0, 0, 0, 0, 0, 0] := fun o => by
+    · have o1 : ∀ o : W, t314 1 (t26 o 23) = o ++ [23, 5, 1, 0, 0, 0, 0, 0, 0, 0] := fun o => by
         rw [show (1 : UInt64) = UInt64.ofNat 1 from rfl, t314_ok (by decide)]; simp [bpush, LexSpec.le8]; decide
       simp only [q114, show TST = 114 from rfl, ite_true, o1]
       by_cases hB : isB ss s.c = true
@@ -471,7 +471,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       · simp only [hB, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]; exact t210_sh _ _ _ _ _
     simp only [q114, show ¬ (bget t i = TST) from q114, ite_false]
     have gc := gs 0 0 (.inl ⟨rfl, rfl⟩)
-    have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), bpush o (bget t i)) := fun k k0 q => by
+    have hq : ∀ k : UInt64, k ≠ 0 → bget t i = k → StepOk t ss P ds u o i (some ([bget t i], { s with stk := ⟨.cond, e2, n, l2⟩ :: fs, c := 0, e := s.c, env := s.env.drop (s.env.length - n) }, t.drop (i + 1).toNat)) (t210 u r h' cu 0 (i + 1), t26 o (bget t i)) := fun k k0 q => by
       refine .inr ⟨rfl, i + 1, ?_, (j1 (N q k0)).1, (j1 (N q k0)).2, rfl⟩
       rw [← es]; exact gc
     have ck : (if cu = 10 then k1 else if bget t i = 23 then (if isQ ss s.c = true then 1 else 0) else 0) = 1 ↔ (s.c = 1 ∨ (bget t i = 23 ∧ isQ ss s.c = true)) := by
@@ -519,7 +519,7 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       show (7 : UInt64) < 8 by decide]
     by_cases q7 : bget t i = 7
     · simp only [q7, ite_true, E22]
-      rw [show ∀ e : W, bpush o 7 ++ e = o ++ ([7] ++ e) by simp [bpush]]
+      rw [show ∀ e : W, t26 o 7 ++ e = o ++ ([7] ++ e) by simp [bpush]]
       exact fin_ok hu' Wd H' hc (j1 (N q7 (by decide))).1 (j1 (N q7 (by decide))).2 o _
     simp only [q7, ite_false]
     by_cases q15 : bget t i = 15

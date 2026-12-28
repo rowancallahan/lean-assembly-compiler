@@ -35,7 +35,7 @@ theorem t239_zero {B : Nat} (hB : B ≤ 2 ^ 62) (c : UInt64) : ∀ (n : Nat) (u 
     · split
       · exact t239_zero hB c n _ _ _ _ _ (by rw [t205_eq]; simp; omega)
       · exact bad_push (by omega)
-    · have E : (bpush (bpush (bpush (bpush (bpush (bpush (t205 u 0 1 0 0) 0) h) c) 0) 0) 0) = (u ++ [0, 1, 0, 0, 0, h, c, 0, 0]) ++ [0] := by simp [t205_eq, bpush]
+    · have E : (t26 (t26 (t26 (t26 (t26 (t26 (t205 u 0 1 0 0) 0) h) c) 0) 0) 0) = (u ++ [0, 1, 0, 0, 0, h, c, 0, 0]) ++ [0] := by simp [t205_eq, bpush]
       rw [E]
       rcases Nat.lt_or_ge 16777300 u.length with big | small
       · exact t230_big _ _ _ (by simp; omega) (by simp; omega) hB
@@ -60,7 +60,7 @@ theorem t239_ok (ht : Txt t) {c i b : UInt64} {res : Nat} (hc : TyR P res c) (hi
     | nil =>
       have : ¬ a < b := by cases R; simp [UInt64.lt_iff_toNat_lt]
       simp only [this, ite_false, List.all_nil, ite_true, List.reverse_nil, List.nil_append, List.map_nil, List.flatten_nil]
-      have E : (bpush (bpush (bpush (bpush (bpush (bpush (t205 u 0 1 0 0) 0) h) c) 0) 0) i) = u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i] := by simp [t205_eq, bpush]
+      have E : (t26 (t26 (t26 (t26 (t26 (t26 (t205 u 0 1 0 0) 0) h) c) 0) 0) i) = u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i] := by simp [t205_eq, bpush]
       rw [E]
       have z : (UInt64.ofNat u.length).toNat = u.length := by simp; omega
       have A : At (u ++ [0, 1, 0, 0, 0, h, c, 0, 0, i]) (UInt64.ofNat u.length).toNat [0, 1, 0, 0, 0, h, c, lb 0, 0, i] := at_last z
