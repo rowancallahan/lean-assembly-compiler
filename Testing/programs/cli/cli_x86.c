@@ -1,8 +1,8 @@
 /* cli_x86: one of the tools as a normal program (Linux x86-64). UNPROVEN GLUE: Testing/nano/v2self/run/shim/shim_x86.c with arguments and the code inside.
-   The input block: with COUNT=1 the number of arguments in one byte; every argument and a 0 byte; then, for each of the last FILES arguments (-1: all of them, and `-` if there is none), which are file names (`-` is stdin) and are not in the first part, its length in
+   The input block: with COUNT=1 the number of arguments in one byte; every argument and a 0 byte; then, for each of the last FILES arguments (-1: all of them, and `-` if there is none), which are file names (`-` is stdin) and are in the first part only with NAMES=1, its length in
    4 bytes, high one first, and its bytes; then stdin (STDIN=1). Exit status: STATUS=1: the first output byte, which is not printed; else 0, or EMPTY if the output is empty.
    2: this file cannot start the code (too much input, no such file), 3: the code stopped (memory, capacity).
-   cc -O2 -DCODE_FILE='"x.bin"' -DSTDIN=1 -DEMPTY=0 -DFILES=0 -DSTATUS=0 -DCOUNT=0 cli_x86.c -o tool */
+   cc -O2 -DCODE_FILE='"x.bin"' -DSTDIN=1 -DEMPTY=0 -DFILES=0 -DSTATUS=0 -DCOUNT=0 -DNAMES=0 cli_x86.c -o tool */
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <string.h>
@@ -25,9 +25,10 @@ int main(int argc, char **argv) {
     if (FILES < 0 && argc == 1) argc = 2, argv = only;
     int files = FILES < 0 ? argc - 1 : FILES;
     if (argc - 1 < files) return die("missing file name");
-    if (argc - 1 - files > 255) return die("more than 255 arguments");
-    if (COUNT) in[n++] = argc - 1 - files;
-    for (int i = 1; i < argc - files; i++) { long k = strlen(argv[i]) + 1; if (n + k > IN) return die("input over 1 MiB"); memcpy(in + n, argv[i], k); n += k; }
+    if (argc - 1 > 255 && FILES >= 0) return die("more than 255 arguments");
+    int words = argc - 1 - (NAMES ? 0 : files);
+    if (COUNT) in[n++] = words;
+    for (int i = 1; i <= words; i++) { long k = strlen(argv[i]) + 1; if (n + k > IN) return die("input over 1 MiB"); memcpy(in + n, argv[i], k); n += k; }
     for (int i = argc - files; i < argc; i++) {
         FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "rb") : stdin;
         if (!f || n + 4 > IN) return die("cannot read a file, or input over 1 MiB");

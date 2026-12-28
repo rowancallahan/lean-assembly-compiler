@@ -1,23 +1,22 @@
--- uniq < FILE: a line equal to the line before it is left out.
+-- uniq [-cdu] < FILE: equal lines in a row become one; -c with their number, -d only those with more than one, -u only those with one.
+-- lib: Text Args Opts Print Same
 -- stdin: yes
-def cp : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, i, e, o => o
-  | n + 1, x, i, e, o => if i < e then cp n x (i + 1) e (put o (rd x i)) else o
--- 1 if the text i .. e - 1 is the text j .. d - 1
-def eq : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, j, d => 0
-  | n + 1, x, i, e, j, d =>
-    if i < e then (if j < d then (if rd x i == rd x j then eq n x (i + 1) e (j + 1) d else 0) else 0) else if j < d then 0 else 1
--- p .. q - 1: the line before (none if q is 0 and p is 1), s: start of this line, i: here
--- the last line, if it has no newline
-def ls (x : List UInt8) (p q s i : UInt64) (o : List UInt8) : List UInt8 :=
-  if s < i then (if (if q < p then 0 else eq (len' x) x p q s i) == 1 then o else put (cp (len' x) x s i o) 10) else o
-def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, p, q, s, i, o => ls x p q s i o
-  | n + 1, x, p, q, s, i, o =>
-    if i < len x then
-      if rd x i == 10 then
-        (if (if q < p then 0 else eq (len' x) x p q s i) == 1 then go n x s i (i + 1) (i + 1) o else go n x s i (i + 1) (i + 1) (put (cp (len' x) x s i o) 10))
-      else go n x p q s (i + 1) o
-    else ls x p q s i o
-def m (x : List UInt8) : List UInt8 := go (len' x) x 1 0 0 0 []
+-- args: count
+-- status: first
+-- the line p .. q - 1, found k times
+def emit (x : List UInt8) (c d u p q k : UInt64) (o : List UInt8) : List UInt8 :=
+  if k == 0 || k == 1 && d == 1 || 1 < k && u == 1 then o else
+  if c == 1 then put (copy (len' x) x p q (put (decPad x k 7 o) 32)) 10 else put (copy (len' x) x p q o) 10
+def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, c, d, u, p, q, k, i, e, o => emit x c d u p q k o
+  | n + 1, x, c, d, u, p, q, k, i, e, o =>
+    if i < e then
+      let j : UInt64 := lineEnd (len' x) x i e
+      if k != 0 && same (len' x) x p q i j == 1 then go n x c d u p q (k + 1) (nextLine j e) e o
+      else go n x c d u i j 1 (nextLine j e) e (emit x c d u p q k o)
+    else emit x c d u p q k o
+def flag (x : List UInt8) (q : UInt64) : UInt64 := if (optOf x 0x756463 0 q).val == 0 then 0 else 1
+def m (x : List UInt8) : List UInt8 :=
+  let e : UInt64 := argsEnd x
+  if (optOf x 0x756463 0 0).ops != e then put [] 1 else
+  go (len' x) x (flag x 99) (flag x 100) (flag x 117) 0 0 0 e (len x) (put [] 0)

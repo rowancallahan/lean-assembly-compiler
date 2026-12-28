@@ -20,3 +20,10 @@ theorem file_at {x i e f l} (h : Seg x i e (size4 f.length ++ f ++ l)) : Seg x (
   have hj := j1.le
   have : i + 4 + size x i = j := UInt64.toNat_inj.1 (by rw [UInt64.toNat_add]; omega)
   rw [this]; refine ⟨j1, j2, ?_⟩; rw [lt64]; omega
+-- (two files, nothing after them)
+theorem two_files {x s e f g inp} (h : Seg x s e ([f, g].flatMap (fun f => size4 f.length ++ f) ++ inp)) :
+    Seg x (s + 4) (s + 4 + size x s) f ∧ Seg x (s + 4 + size x s + 4) (s + 4 + size x s + 4 + size x (s + 4 + size x s)) g := by
+  obtain ⟨h1, h2, _⟩ := file_at (f := f) (l := size4 g.length ++ g ++ inp) (h.of_eq (by simp))
+  exact ⟨h1, (file_at h2).1⟩
+theorem two_fit {x i d e f g} (h : Seg x i e f) (h' : Seg x (e + 4) d g) : f.length + g.length ≤ len' x := by
+  have l1 := h.le; have l2 := h'.le; rw [UInt64.toNat_add] at l2; simp only [UInt64.reduceToNat] at l2; unfold len'; omega

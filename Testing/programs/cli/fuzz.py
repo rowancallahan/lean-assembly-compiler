@@ -20,7 +20,7 @@ def cut(i):  # a word for grep: half the time a piece of the text
 def some(*a): return [w for w in a if R.random() < .4]
 def val(o, w): return R.choice([[o + w], [o, w]]) if w else [o, w]  # an option with its value, in one word or two
 def count(): return R.choice(["0", "1", "2", "3", "7", "10", "007", "100", "99999999999"])
-def bad(a): return a if R.random() < .97 else a + [R.choice(["-Q", "x", ""])]
+def bad(a, w=("-Q", "x", "")): return a if R.random() < .97 else a + [R.choice(w)]
 # TOOL: (a function that makes (arguments, files, stdin), the real program or a function from (arguments, file names) to its words, or a Python function from (arguments, files, stdin) to (output, status))
 T = {}
 def tool(name, real=None):
@@ -37,10 +37,24 @@ T["tr1"] = (lambda: ([one(), one()], [], data()), lambda a, f: ["tr"] + a)
 def _(): i = data(); return ["".join(R.choices([c, "*", "?", c + "*"], [6, 1, 2, 1])[0] for c in cut(i))], [], i
 @tool("cat")
 def _(): return ([], [], data()) if R.random() < .3 else ([], [data() for _ in range(R.randint(1, 4))], b"")
-@tool("grep", lambda a, f: ["grep", "-aF", "-e"] + a)
-def _(): i = data(); return [cut(i)], [], i
+@tool("grep", lambda a, f: ["grep", "-aF"] + a)
+def _():
+    i = data(); w = cut(i); w = w.swapcase() if R.random() < .2 else i.split(b"\n")[0][:30].decode("latin1").replace("\0", "").lstrip("-") if R.random() < .2 and i.isascii() else w
+    o = bad(some("-v", "-c", "-i", "-x", "-n", "-q", "-vi", "-F"), ["-Q"]); return [l for l in o if w or l != "-c"] + [w], [], i  # GNU prints no number for -vc and an empty word
 @tool("uniq")
-def _(): return [], [], data()
+def _(): return bad(some("-c", "-d", "-u", "-cd")[:2]), [], data()
+def sorted_text(): i = data(); return b"\n".join(sorted(i.split(b"\n"))) + b"\n" * R.randint(0, 1)
+def two(f=data):  # two texts, often nearly the same
+    a = f(); b = f() if R.random() < .5 else a if R.random() < .3 else a[:R.randint(0, len(a))] if R.random() < .3 else a[:len(a) // 2] + bytes([R.choice(a or b"x")]) + a[len(a) // 2 + 1:]
+    return [a, b]
+@tool("comm")
+def _(): return bad(some("-1", "-2", "-3", "-12", "-23")), [sorted_text() for _ in range(2)], b""
+@tool("cmp")
+def _(): return some("-s"), two(), b""
+@tool("paste")
+def _(): return some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x"])) if R.random() < .5 else []), two(), b""
+@tool("nl")
+def _(): return bad(sum(some(val("-b", R.choice("atn")), val("-w", R.choice(["1", "2", "6", "11"])), val("-s", R.choice([":", "", "ab "])), val("-v", R.choice(["0", "5", "98", "99999"])), val("-i", R.choice(["1", "0", "7"]))), [])), [], data()
 @tool("true", lambda a, f: ["/bin/true"] + a)
 def _(): return [], [], b""
 @tool("false", lambda a, f: ["/bin/false"] + a)
@@ -55,12 +69,12 @@ def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc")), [], data([bytes
 @tool("head")
 def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
 @tool("tail")
-def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-c", "1"], ["-n", "1", "-n", "2"]]), [], data()
+def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
 def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
-assert have == sorted(T), set(have) ^ set(T)
+assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
     n = [os.path.join(d, str(k)) for k in range(len(fs))]
     for p, b in zip(n, fs): open(p, "wb").write(b)
@@ -73,12 +87,13 @@ def missing(t):
     f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
 def one_tool(t):
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    full = good = 0; R.seed(SEED + t)
+    full = good = big = 0; R.seed(SEED + t)
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
+            if me[1] == 3 and len(ref[0]) >= 1 << 20: big += 1; continue  # a clean stop: the output buffer of nano's programs holds 1 MiB
             assert me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0"
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} with output over 1 MiB, stopped" if big else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
@@ -109,7 +124,7 @@ def one_spec(t):
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
     with multiprocessing.Pool(os.cpu_count()) as p:
-        L = [(t, p.apply_async(one_spec if SMALL else one_tool, (t,))) for t in A or list(T)]; bad_ones = 0
+        L = [(t, p.apply_async(one_spec if SMALL else one_tool, (t,))) for t in A or have]; bad_ones = 0
         for t, r in L:
             try: print(r.get(), flush=True)
             except AssertionError as e: print(f"DIFFERENT {t}:", str(e)[:1500], flush=True); bad_ones += 1

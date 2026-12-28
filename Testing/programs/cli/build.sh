@@ -13,7 +13,7 @@ one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; s=$O/w/$t.lean; rm -f "$O/w
   [ -s "$O/w/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/w/$t.log")"; exit 1; }
   "$O/w/nanorun" "$O/w/jx86.bin" "$O/w/$t.rv" "$O/w/$t.x86" 1024 2> "$O/w/$t.xlog"; [ -s "$O/w/$t.x86" ]
   F=$(opt files 0)
-  cc -O2 -DCODE_FILE="\"$O/w/$t.x86\"" -DSTDIN=$(grep -q '^-- stdin: yes' "$f" && echo 1 || echo 0) -DEMPTY=$(opt empty 0) -DFILES=${F/all/-1} -DSTATUS=$(grep -c '^-- status: first' "$f" || true) -DCOUNT=$(grep -c '^-- args: count' "$f" || true) "$H/cli_x86.c" -o "$O/$t"
+  cc -O2 -DCODE_FILE="\"$O/w/$t.x86\"" -DSTDIN=$(grep -q '^-- stdin: yes' "$f" && echo 1 || echo 0) -DEMPTY=$(opt empty 0) -DFILES=${F/all/-1} -DSTATUS=$(grep -c '^-- status: first' "$f" || true) -DCOUNT=$(grep -c '^-- args: count' "$f" || true) -DNAMES=$(grep -c '^-- names: yes' "$f" || true) "$H/cli_x86.c" -o "$O/$t"
   echo "$t: $(stat -c %s "$O/w/$t.x86") bytes of code"; }
 export -f one
 printf '%s\n' "$@" | xargs -P 4 -I{} bash -c 'one {}'

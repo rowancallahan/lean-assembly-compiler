@@ -185,3 +185,10 @@ theorem Right.bad {x i e F q p o l0} (h0 : Seg x i e l0) (hi : 0 < i.toNat) (h :
     have : e ≠ 0 := fun q => by subst q; have := h0.le; simp at this; omega
     simp [h, Ne.symm this]
   · rw [ops_end h.2.1]; simp
+/-- the option `c` was given -/
+def has (c : UInt8) (l : List (UInt8 × List UInt8)) : Bool := (valueOf c l).isSome
+theorem Right.flag {x e F q p l ops} (h : Right x e F q 0 p (some (l, ops))) : (if p.val == 0 then 0 else 1 : UInt64) = if has q l then 1 else 0 := by
+  have := h.given; unfold has; cases hv : valueOf q l <;> simp [hv] at this ⊢ <;> simp [this]
+theorem bit (b : Bool) : ((if b then 1 else 0 : UInt64) == 1) = b := by cases b <;> rfl
+theorem bit' (b : Bool) : ((if b then 1 else 0 : UInt64) = 1) = (b = true) := by cases b <;> simp
+theorem bit0 (b : Bool) : ((if b then 1 else 0 : UInt64) = 0) = (b = false) := by cases b <;> simp

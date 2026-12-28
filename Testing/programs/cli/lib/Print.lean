@@ -9,7 +9,7 @@ def digitCount : Nat → UInt64 → UInt64
 def fill : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, k, b, o => o
   | n + 1, x, k, b, o => if k == 0 then o else fill n x (k - 1) b (put o b)
--- append a number in decimal with spaces in front, at least w wide (w up to 20)
+-- append a number in decimal with spaces in front, at least w wide (w up to 4096)
 def decPad (x : List UInt8) (v w : UInt64) (o : List UInt8) : List UInt8 :=
   let c := digitCount 20 v
-  dec 20 x v (if c < w then fill 20 x (w - c) 32 o else o)
+  dec 20 x v (if c < w then fill 4096 x (w - c) 32 o else o)

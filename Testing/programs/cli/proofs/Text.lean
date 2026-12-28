@@ -77,3 +77,40 @@ theorem line_step {x i e l} (h : Seg x i e l) (hl : l ≠ []) :
     have hj := lineEnd_eq a h1 (len' x) x i j e h2 (.inr ⟨h4, h5⟩) (by have := h.fuel; simp at this; omega)
     refine ⟨a, b, linesOf_cons a b h1 [], h1, by simp; omega, by rw [hj]; exact h2, ?_, .inr rfl⟩
     rw [hj, nextLine, if_pos h4]; exact h6
+/-- induction for loops over lines: the rest of a text is shorter -/
+theorem byLines {P : List UInt8 → Prop} (nil : P []) (more : ∀ l, l ≠ [] → (∀ b, b.length < l.length → P b) → P l) (l : List UInt8) : P l := by
+  have h : ∀ n (l : List UInt8), l.length ≤ n → P l := by
+    intro n; induction n with
+    | zero => intro l h; rw [List.eq_nil_of_length_eq_zero (by omega : l.length = 0)]; exact nil
+    | succ n ih =>
+      intro l h; by_cases q : l = []
+      · rw [q]; exact nil
+      · exact more l q fun b hb => ih b (by omega)
+  exact h _ l (Nat.le_refl _)
+theorem Seg.pos {x i e l} (h : Seg x i e l) (hl : l ≠ []) : i < e := by
+  cases l with
+  | nil => exact absurd rfl hl
+  | cons b l => exact h.cons.1
+theorem lines_le (l : List UInt8) : (lines l).length ≤ l.length := by
+  induction l using byLines with
+  | nil => simp [lines_nil]
+  | more l hl ih =>
+    rcases lineCases l with h | ⟨a, b, rfl, h⟩
+    · rw [lines, linesOf_last l h]; cases l <;> simp at *
+    · rw [lines, linesOf_cons a b h, List.length_cons]; have := ih b (by simp; omega); simp only [lines] at this; simp; omega
+theorem lines_ne {l : List UInt8} (h : l ≠ []) : lines l ≠ [] := by
+  rcases lineCases l with h1 | ⟨a, b, rfl, h1⟩
+  · rw [lines, linesOf_last l h1]; simp [h]
+  · rw [lines, linesOf_cons a b h1]; simp
+theorem num_succ (a : UInt64) (h : a.toNat + 1 < 2 ^ 64) : (a + 1).toNat = a.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+/-- a text without a newline -/
+theorem lineEnd_iff {x p q w} (h : Seg x p q w) : lineEnd (len' x) x p q = q ↔ 10 ∉ w := by
+  by_cases h0 : w = []
+  · subst h0; cases h.nil_eq; cases len' x <;> simp [lineEnd]
+  · obtain ⟨a, b, _, h2, h3, h4, _, h6⟩ := line_step h h0
+    have l1 := h.le; have l2 := h4.le
+    rcases h6 with ⟨h6, _⟩ | h6
+    · subst h6; exact ⟨fun _ => h2, fun _ => UInt64.toNat_inj.1 (by omega)⟩
+    · subst h6; constructor
+      · intro q; rw [q] at l2; simp at l1; omega
+      · intro q; simp at q

@@ -49,7 +49,7 @@ theorem fill_eq (n : Nat) (x : List UInt8) (b : UInt64) : ∀ (k : UInt64) (o : 
     · subst hk; simp
     · obtain ⟨e, h0⟩ := pred_nat k hk
       rw [if_neg (by simpa using hk), ih _ _ (by omega), e, put, List.append_assoc, List.singleton_append, ← List.replicate_succ, show k.toNat - 1 + 1 = k.toNat by omega]
-theorem decPad_eq (x : List UInt8) (v w : UInt64) (o : List UInt8) (hw : w.toNat ≤ 20) : decPad x v w o = o ++ padded w.toNat v.toNat := by
+theorem decPad_eq (x : List UInt8) (v w : UInt64) (o : List UInt8) (hw : w.toNat ≤ 4096) : decPad x v w o = o ++ padded w.toNat v.toNat := by
   have hc := digitCount_eq 20 v (Nat.lt_trans (UInt64.toNat_lt v) (by decide)) (by decide) (by decide)
   simp only [decPad]
   by_cases h : (digitCount 20 v).toNat < w.toNat

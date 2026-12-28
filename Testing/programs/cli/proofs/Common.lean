@@ -23,3 +23,5 @@ theorem pred_nat (k : UInt64) (h : ¬ k = 0) : (k - 1).toNat = k.toNat - 1 ∧ 0
   exact ⟨UInt64.toNat_sub_of_le k 1 (UInt64.le_iff_toNat_le.2 h0), h0⟩
 /-- a statement about one byte is checked for the 256 bytes -/
 theorem allBytes {P : UInt8 → Prop} (h : ∀ k : Fin 256, P (UInt8.ofFin k)) (b : UInt8) : P b := h b.toFin
+theorem filter_flat {A B : Type} (p : A → Bool) (f : A → List B) (r : A) (t : List A) : ((r :: t).filter p).flatMap f = ([r].filter p).flatMap f ++ (t.filter p).flatMap f := by
+  rw [← List.flatMap_append, ← List.filter_append]; rfl
