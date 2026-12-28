@@ -1,0 +1,38 @@
+# BATCH_NATBUF: `Nat` (part 3a), enums and `Bool`, and `Buf` fields, merged
+
+Branch `keep_round1_batch_natbuf`, 2026-12-28. Real merges of `7575fd14` (structures, enums, `Bool`, `==`, type records, the proof tool), `ba070f0f` (`Buf` and `List UInt8` fields)
+and `fd72956b` (`NAT_STEP3.md`, part 3a).
+
+**No rule, no code and no proof was changed by hand for the merge.** Git merged the sources; only generated files conflicted, and they were made again: `B2.bin`, the certificates, `SrcLink`, `CData`,
+`LeanC`, the list in `SelfInQuiet`, the ARM binaries, `stages.txt`.
+
+## Where the features meet
+
+| | what stops a mistake | result |
+|---|---|---|
+| a `Nat` where a `UInt64` belongs, also in a field, inside or outside a `let` | the parser's types | refused |
+| a `Nat` or a `UInt64` where an enum or a `Bool` belongs, and the other way round | the types stage: an enum has its own type code. For it a `Nat` and a `UInt64` are the same (code 1), so a `Nat` for a `UInt64` is left to the parser | refused |
+| a field of type `Nat` | the types stage | refused, although it is valid Lean. So a type record never has a `Nat` |
+| `match n with …` on a `Nat` with an enum, a structure or a `Bool` as result; loops with such states | | works |
+| `let k : Nat := …` | the types stage or the lexer stages | refused, valid Lean; as before |
+
+## The test: `Testing/nano/crossnative` (gate step `crossnative`)
+
+`cross.py` makes programs that use all of these types at once: nested structures, `{ p with … }`, enums in structures, loops with up to four states of any type and the counter at any place.
+Two in five have one value of a wrong type on purpose. Each program goes through the rules, through `B2.bin` (and its code is run), and through Lean.
+
+@@CROSS@@
+
+Three planted mistakes must be found, each time the step runs: `nat` (a `Nat` accepted as a `UInt64`), `word` (a `UInt64` accepted as an enum), `ctor` (a wrong number for a constructor).
+
+## Measured
+
+| | green `c134a4c6` | `7575fd14` | `ba070f0f` | this branch |
+|---|--:|--:|--:|--:|
+| `B2.bin`, bytes | 686,788 | 737,332 | 740,380 | **733,408** (limit 744,628) |
+| instructions to compile `rv2arm.lean`, millions | 102.8 | 100.4 | 100.4 | 99.8 |
+| the 23 kernels, millions | 237.7 | 235.0 | 235.0 | 234.4 |
+
+`stages.txt` (3,757 refused texts): compared line by line with the common base and the three branches. Every line is what the one branch says that changed it; no two branches changed one line differently.
+
+@@GATE@@
