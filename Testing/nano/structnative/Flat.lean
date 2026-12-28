@@ -1,7 +1,8 @@
 /- Test glue, proves nothing.  `flat DIR`: for each DIR/n.src runs nano's front end twice, once as the rules (LaySpec,
 LexSpec, DsSpec, ParSpec, NumSpec, ExprSpec) and once as the code (`l10`, `s10`, `t10`), and prints one verdict line: ACCEPT,
-REJECT stage, NOTERM (`emitXs` has no term, for a reason that the compiler does not check: it must refuse the program), `CODE refuses` (the rules accept, the code does not), or DISAGREE (a bug).  For an accepted program it writes n.low, the text the desugaring makes, spelled so that Lean reads it. -/
-import Nano.Expr.ExprSpec
+REJECT stage, NOTERM (`emitXs` has no term, for a reason that the compiler does not check: it must refuse the program), `CODE refuses` (the rules accept, the code does not), or DISAGREE (a bug).  For an accepted program it writes n.low, the text the desugaring makes, spelled so that Lean reads it, and n.rec, its type
+records (Nano/Expr/TypeRec.lean): `name | field:type … | the pair that stands for it | encoding`. -/
+import Nano.Expr.TypeRec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.Typ
 import Nano.Lexer.Lay
@@ -38,6 +39,11 @@ def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .k t => 32 :: ((LexSpec.opTable ++ LexSpec.kwTable).find? (fun e => e.2.toNat == t)).get!.1
   | .num n => 32 :: (toString n).toUTF8.toList
   | .id n => 32 :: spell n
+def str (n : List UInt64) : String := String.ofList (n.map fun c => Char.ofNat c.toNat)
+def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
+def showRec (r : TypeRec.Rec) : String :=
+  let f := match r.decl with | .struct fs => fs.map fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .named n => str n)
+  s!"{str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
 end Flat
 def main (a : List String) : IO Unit := do
   for d in (← System.FilePath.readDir a[0]!) do
@@ -45,4 +51,7 @@ def main (a : List String) : IO Unit := do
       let (v, t) := Flat.verdict (← IO.FS.readBinFile d.path).toList
       if !t.isEmpty then
         IO.FS.writeBinFile (d.path.withExtension "low") ⟨(Flat.render t).toArray⟩
+      if v == "ACCEPT" then
+        let some rs := TypeRec.typeRecs (← IO.FS.readBinFile d.path).toList | throw (IO.userError s!"{d.path}: accepted, but no type records")
+        IO.FS.writeFile (d.path.withExtension "rec") (String.join (rs.map Flat.showRec))
       IO.println s!"{d.path.fileStem.get!} {v}"
