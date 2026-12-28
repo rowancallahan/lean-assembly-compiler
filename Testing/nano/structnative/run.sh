@@ -13,6 +13,7 @@ run traps.py
 run combo.py
 run proj.py
 run pat.py
+run bufcases.py
 run names.py
 run cmp.py 11
 run fldty.py 61
