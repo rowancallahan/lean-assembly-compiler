@@ -116,7 +116,7 @@ tool stopped with an error; no wrong theorem. Expect such work again when nano's
 rule; gate step `structprogs.py`. *`=` `∧` `≤` in conditions* (`keep_round1_propcond` 269c3cf3): no change needed, 722 of 722 programs proved.
 *Enums* (`keep_round1_enumbool` bb5c6be0): in the oracle. nano gives a constructor as its number, and tests no last arm, so "nano's function = the user's function" is false for a number that is no constructor.
 The tool therefore makes nano's own function a Lean def `low.f`, and proves `low.f (enc x) = enc (f x)` for every `x` of the user's types; the theorem about `m` is as before. `Bool` (`keep_round1_boolstage` 05959f75) is the enum `false`, `true`.
-Programs of these branches: all of `enumnative/grid.py`, `names.py` and both `cases.py`, none refused by the tool, none different. `==` on enums: not in nano yet.
+Programs of these branches: all of `enumnative/grid.py`, `names.py` and both `cases.py`, none refused by the tool, none different. `==`, `!=`, `=`, `≠` on enums with `deriving` (`keep_round1_enumeq`): the same test on the numbers; `enumeq/cases.py` all proved, of its large `grid.py` only samples.
 
 **Large constants.** A test such as `a * 2^63 == 5`, or a `match` on it, could make Lean's kernel count to the constant, when it compared two forms of the same program. The forms found are fixed (fixed cases in
 `structpairs.txt` and `narrow/BigMatch.lean`). Two of the 2,500 programs above still do it, in a long `m` with nested structures. The effect is a time limit or a kernel error, never a wrong theorem.

@@ -77,6 +77,25 @@ theorem t322_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
   obtain ⟨-, ⟨b0, rfl⟩ | ⟨b', m'', b3, -, rfl, -⟩⟩ := name_cases ht h2
   · by_cases a : b = 35 <;> simp [b0, a]
   · by_cases a : b = 35 <;> simp [b3, a]
+/-- `t325`: an enum with `==` -/
+theorem t325_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : t325 u p = if isQ ss c then 1 else 0 := by
+  have E := t311_ok hu Wd h
+  unfold t325; rw [E]
+  by_cases hE : isE ss c = true
+  rotate_left
+  · have : isQ ss c = false := by unfold isE at hE; unfold isQ; split at hE <;> simp_all
+    simp [hE, this]
+  have hc := isE_lt hE
+  have T : TyR P c p := h.resolve_left (by omega)
+  have hP : P[c - 2]? = some p := by rcases T with ⟨h, _⟩ | ⟨_, h⟩; omega; exact h
+  have lt : c - 2 < ss.length := by rw [← Wd.len]; exact (List.getElem?_eq_some_iff.1 hP).1
+  have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem lt
+  have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
+  have hE' := hE; simp only [isE, r] at hE'
+  have A := Wd.qf _ _ _ hP e (by simpa using hE')
+  have := At.rdo (k := 4) A hu (by simp)
+  have eB : isQ ss c = (ss[c - 2]).eq := by simp only [isQ, r, hE', Bool.true_and]
+  rw [this, eB]; cases (ss[c - 2]).eq <;> simp [hE]
 theorem nc_en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he : isE ss c = true) : ∃ s a b, row ss c = some s ∧ nc ss c = s.ctrs.length ∧ s.flds = [] ∧
     At u (p.toNat + 10) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (CtrR t) u a b s.ctrs ∧ s.ctrs.length ≤ 62 := by
   obtain ⟨s, r, -, E⟩ := h.en Wd (isE_lt he)

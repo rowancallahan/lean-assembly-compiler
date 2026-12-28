@@ -1167,7 +1167,7 @@ def t330 (o : Buf) : Buf := bpush (bpush (bpush (bpush o 14) 1) 35) 0
 def t331 (k : UInt64) (o : Buf) : Buf :=
   bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 35) 1) 46) 1) 35) 1) (if k == 111 then 116 else 102)) 0
 def t334 (k : UInt64) (o : Buf) : Buf := bpush (bpush (bpush (bpush (bpush (bpush o 14) 1) 35) 1) k) 0
-def t332 : Buf := t334 116 (t334 102 (bpush (t330 (bpush bnew 107)) 106))
+def t332 : Buf := t334 116 (t334 102 (bpush (t330 (bpush bnew 107)) 116))
 -- A COMPARISON AS A VALUE (ValSpec).  The old spelling of k; how weakly it binds; it gives a `Bool`
 def t335 (k : UInt64) : UInt64 := if k == 83 then 23 else if 76 < k then (if k < 83 then k - 16 else k) else k
 def t336 (k : UInt64) : UInt64 := if k == 65 then 4 else if k == 64 then 3 else if k == 66 then 2 else t25 0 k
@@ -1256,13 +1256,36 @@ def t163 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
     if (if bget t i == 18 then if e == 0 then 0 else bget t (i + 1) else 0) == 14 then t163 n t e (t6 16777216 t (i + 1) e o)
     else (i, o)
 
--- one of the three words occurs from i on
-def t333 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i =>
+-- a word above a and below b occurs from i on
+def t333 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, a, b => 0
+  | n + 1, t, i, a, b =>
     if i < bsize t then
-      if t0 t i == 0 then 0 else if (if 110 < bget t i then (if bget t i < 114 then k1 else 0) else 0) == 1 then 1 else t333 n t (t0 t i)
+      if t0 t i == 0 then 0 else if (if a < bget t i then (if bget t i < b then k1 else 0) else 0) == 1 then 1 else t333 n t (t0 t i) a b
     else 0
+
+-- the classes after `deriving` from i on: the position after them (0: reject); z: the word in the place of `where`
+def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
+  | 0, t, i, z => (0, z)
+  | n + 1, t, i, z =>
+    let k := bget t i;
+    if (if 116 < k then (if k < 121 then k1 else 0) else 0) == 1 then
+      let y := if k == 117 then 116 else if k == 118 then (if z == 116 then 116 else 118) else z;
+      if bget t (i + 1) == 15 then t346 n t (i + 2) y else (i + 1, y)
+    else (0, z)
+
+-- the enum whose name is at e: the position after it (0: reject), its text after o
+def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
+  let a := t0 t e;
+  if (if bget t e == 14 then a else 0) == 0 then (0, o)
+  else
+    let b := if bget t a == 106 then a + 1 else a;
+    let (y, r0) := t163 16777216 t b bnew;
+    let (j, z) := if bget t y == 116 then t346 16777216 t (y + 1) 106 else (y, k0 + 106);
+    if (if j == 0 then 14 else bget t j) == 14 then (0, o)
+    else
+      let (y1, r) := t163 16777216 t b (bpush (t6 16777216 t e a (bpush o 107)) z);
+      (j, r)
 
 -- the rewrite.  q: 1 a name continues after its `.`, + 2 in the name before a `with`
 def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
@@ -1278,14 +1301,13 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         else t161 n t (if q < 2 then e else t0 t e) 0 (t6 16777216 t a e o)
       else if q == 0 then
         if k == 107 then
-          let a := t0 t e;
-          let p := bpush (t6 16777216 t e a (bpush o 107)) 106;
-          let (j, r) := t163 16777216 t (if bget t a == 106 then a + 1 else a) p;
-          if (if bget t e == 14 then if a == 0 then 14 else bget t j else 14) == 14 then bnew else t161 n t j 0 r
+          let (j, r) := t347 t e o;
+          if j == 0 then bnew else t161 n t j 0 r
         else if (if k == 55 then k1 else if k == 108 then 1 else 0) == 1 then t161 n t e 1 (bpush (bpush (bpush o 14) 1) 46)
         else if (if bget t e == 55 then (if k == 3 then k1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (bpush (bpush o 3) 55)
         else if (if bget t e == 55 then (if k == 5 then k1 else if k == 7 then 1 else if k == 31 then 1 else if k == 101 then 1
           else if k == 103 then 1 else if 110 < k then 1 else 0) else 0) == 1 then bnew
+        else if 115 < k then bnew
         else if (if 110 < k then (if k < 114 then k1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
         else if k == 100 then
           let w := t160 16777216 t e;
@@ -1301,8 +1323,10 @@ def t162 (t : Buf) : Buf :=
   let o := t161 16777216 t 0 0 bnew;
   if (if bsize o < 16777216 then bsize o else 0) == 0 then bnew
   else
-    let p := if t333 16777216 t 0 == 1 then t6 16777216 o 0 (bsize o) t332 else o;
-    if bsize p < 16777216 then p else bnew
+    let p := if t333 16777216 t 0 110 114 == 1 then t6 16777216 o 0 (bsize o) t332 else o;
+    if bsize p < 16777216 then
+      if (if t333 16777216 p 0 117 119 == 1 then (if t333 16777216 p 0 78 80 == 1 then k1 else t333 16777216 p 0 82 84) else 0) == 1 then bnew else p
+    else bnew
 
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=

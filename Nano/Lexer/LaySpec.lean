@@ -282,12 +282,12 @@ def nlS (x : List UInt8) (i j : Nat) (s : St) : St :=
   | none => s
 
 open LexSpec in
-/-- the word from `i` to `j`: a header (`def`, `structure`, `inductive`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
+/-- the word from `i` to `j`: a header (`def`, `structure`, `inductive`, `private`; `deriving` like one: it may stand in column 0), a scope word (at a line start), a keyword (not an argument; `match` and `let`
 save a position), or an identifier / number / type name -/
 def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   let w := (x.drop i).take (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU ∨ w = DERIV then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }

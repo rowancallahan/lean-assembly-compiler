@@ -965,6 +965,8 @@ theorem roots_of {ts : W} {t : List Tok} (h : TokT ts t) : ∀ f, NameSpec.okT f
       · cases h
       · exact ih f hf n post h
 
+theorem whe3 {w : UInt64} {P : Prop} (h : ¬ ((w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ P)) : w = WHE ∨ w = 116 ∨ w = 118 :=
+  Classical.byContradiction fun e => h (.inl ⟨fun a => e (.inl a), fun a => e (.inr (.inl a)), fun a => e (.inr (.inr a))⟩)
 theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss → TokQ ts → top f ss ds ts = some o → TopT o
   | 0, _, _, _, _, _, _, h => by cases h
   | f + 1, ss, ds, [], o, _, _, h => by simp only [top] at h; cases h; exact ⟨[], .nil, fun n post hs => by have := hs.length_le; simp at this⟩
@@ -1006,9 +1008,8 @@ theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss →
       · split at h
         · cases h
         rename_i hw
-        have hw : _ = WHE := Decidable.not_not.1 fun e => hw (.inl e)
-        subst hw
-        have d1 := fun F => (names_g F _ (g_tail l1 (by decide))).2
+        have hw := whe3 hw
+        have d1 := fun F => (names_g F _ (g_tail l1 (by rcases hw with h | h | h <;> rw [h] <;> decide))).2
         refine top_g f (fun s hs => ?_) (d1 _) h
         rcases List.mem_append.1 hs with hs | hs
         · exact T s hs

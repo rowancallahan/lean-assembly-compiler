@@ -43,7 +43,7 @@ def opTable : List (List UInt8 × UInt64) :=
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
-`structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113 (`DotSpec.go`). -/
+`structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113, `deriving` 116 and the classes `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120 (`DotSpec.go`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -71,7 +71,12 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([105, 110, 100, 117, 99, 116, 105, 118, 101], 107),
    ([116, 114, 117, 101], 111),
    ([102, 97, 108, 115, 101], 112),
-   ([66, 111, 111, 108], 113)]
+   ([66, 111, 111, 108], 113),
+   ([100, 101, 114, 105, 118, 105, 110, 103], 116),
+   ([68, 101, 99, 105, 100, 97, 98, 108, 101, 69, 113], 117),
+   ([66, 69, 113], 118),
+   ([82, 101, 112, 114], 119),
+   ([73, 110, 104, 97, 98, 105, 116, 101, 100], 120)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
@@ -165,6 +170,7 @@ def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.lengt
 def DEF : List UInt8 := [100, 101, 102]
 def STRUCT : List UInt8 := [115, 116, 114, 117, 99, 116, 117, 114, 101]
 def INDU : List UInt8 := [105, 110, 100, 117, 99, 116, 105, 118, 101]
+def DERIV : List UInt8 := [100, 101, 114, 105, 118, 105, 110, 103]
 def PRIV : List UInt8 := [112, 114, 105, 118, 97, 116, 101]
 
 /-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[` or `structure` (`k = 2`: after a doc

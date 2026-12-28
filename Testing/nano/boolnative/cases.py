@@ -49,7 +49,7 @@ REJ = {  # (does Lean accept it, the program)
  "prop untyped let": (1, p("let p := a < b; sh p")), "prop untyped let used": (1, p("let p := a < b; if p then 1 else 2")), "prop untyped let 2": (1, p("let p := a = b; sh p")), "prop match": (0, p("match a < b with | true => 1 | false => 2")), "prop == true": (1, p("if (a < b) == true then 1 else 2")),
  "mixed and": (1, p("if a < b ∧ (even a && b == 2) then 1 else 2")), "missing arm": (0, p("match even a with | true => 1")), "arm twice": (0, p("match even a with | true => 1 | true => 2 | false => 3")), "arm extra": (0, p("match even a with | true => 1 | false => 2 | _ => 3")), "arm number": (0, p("match even a with | 0 => 1 | _ => 2")),
  "true.x": (0, e("true.x")), "Bool.x": (0, p("sh Bool.x")), "true arg": (0, p("sh (true a)")), "Bool value": (0, e("Bool")), "list": (1, "def h (x : List Bool) : UInt64 := 1\n" + e("a")),
- "Bool no arg": (0, P + "def h (p : Bool) (q : Bool) : UInt64 := 1\n" + G("h (a < b)") + M), "deriving": (1, "inductive T where\n  | a1 | b1\nderiving BEq\n" + e("a")), "col": (0, "def g0 (a : UInt64) : Bool :=\n  let k := a\n   true\n" + e("a")), "col ok def": (0, "def g0 (a : UInt64) : Bool :=\ntrue true\n" + e("a")),
+ "Bool no arg": (0, P + "def h (p : Bool) (q : Bool) : UInt64 := 1\n" + G("h (a < b)") + M), "col": (0, "def g0 (a : UInt64) : Bool :=\n  let k := a\n   true\n" + e("a")), "col ok def": (0, "def g0 (a : UInt64) : Bool :=\ntrue true\n" + e("a")),
 }
 if __name__ == "__main__":
     CH, W = map(os.path.abspath, sys.argv[1:3]); N = [("ACC", k, 1, t) for k, t in ACC.items()] + [("REJ", k, l, t) for k, (l, t) in REJ.items()]

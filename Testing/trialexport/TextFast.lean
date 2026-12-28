@@ -109,7 +109,7 @@ def nlSN (N L : Nat) (i j : Nat) (s : St) : St :=
 def wordN (N L : Nat) (i j : Nat) (s : St) : St :=
   let w := sl N L i (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU ∨ w = LexSpec.DERIV then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }

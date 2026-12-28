@@ -2126,6 +2126,53 @@ def byTac (st : Expr) (tac : String) : MetaM (Except MessageData Expr) := do
     if pf.hasSorry || pf.hasExprMVar then s0.restore; return .error "a hole in the proof"
     return .ok pf
 
+/-! `x`: the number of a constructor, `d`: the constructor of a number -/
+theorem eqNum {A : Type} (x : A → Nat) (d : Nat → A) (hd : ∀ a, d (x a) = a) (hb : ∀ a, x a < 2 ^ 64) (a b : A) :
+    (a = b) = (UInt64.ofNat (x a) = UInt64.ofNat (x b)) := by
+  refine propext ⟨fun h => h ▸ rfl, fun h => ?_⟩
+  have h := congrArg UInt64.toNat h
+  rw [UInt64.toNat_ofNat_of_lt' (hb a), UInt64.toNat_ofNat_of_lt' (hb b)] at h
+  rw [← hd a, ← hd b, h]
+theorem beqDec {A : Type} (i : DecidableEq A) (a b : A) : (@BEq.beq A (@instBEqOfDecidableEq A i) a b = true) = (a = b) := by simp
+theorem beqNum {A : Type} (i : BEq A) (x : A → Nat) (d : Nat → A) (hd : ∀ a, d (x a) = a) (h : ∀ a b, i.beq a b = (x a == x b)) (a b : A) : (i.beq a b = true) = (a = b) := by
+  rw [h]; refine propext ⟨fun e => ?_, fun e => by simp [e]⟩
+  rw [← hd a, ← hd b, beq_iff_eq.mp e]
+theorem bneNum {A : Type} (i : BEq A) (p : Prop) (a b : A) (h : (i.beq a b = true) = p) : ((a != b) = true) = ¬ p := by
+  rw [← h]; cases e : i.beq a b <;> simp [bne, BEq.beq, e]
+
+/-- `=`, `==`, `!=` on the enum `C`, for the instances of `BEq C` in the program: the same test on the numbers -/
+def eqRules (ns C : Name) (bodies : List Expr) : MetaM (List String) := do
+  let CE := mkConst C; let enc (e : Expr) := mkApp (mkConst (encN ns C)) e
+  let used := bodies.any fun b => (b.find? fun e => (e.isAppOf ``Eq || e.isAppOf ``Ne || e.isAppOf ``BEq.beq || e.isAppOf ``bne) && e.getAppNumArgs ≥ 1 && e.getAppArgs[0]! == CE).isSome
+  unless used do return []
+  let seen ← IO.mkRef (#[] : Array Expr)
+  for b in bodies do b.forEach' fun e => do
+    if (e.isAppOfArity ``BEq.beq 4 || e.isAppOfArity ``bne 4) && e.getAppArgs[0]! == CE then
+      let i := e.getAppArgs[1]!
+      if i.hasLooseBVars || i.hasFVar then throwError "nano_prove: an instance of `BEq {C}` that is not closed: {i}"
+      unless (← seen.get).contains i do seen.modify (·.push i)
+    return true
+  let mut out := ["and_t", "or_t", "not_t", "dec_t", "ne_"].map ("TermCheck." ++ ·)      -- to reach a test inside `&&`, `!`, `≠`
+  let add (s : String) (st : Expr → Expr → MetaM Expr) (tac : String) : MetaM String := do
+    let st ← withLocalDeclD `a CE fun a => withLocalDeclD `b CE fun b => do mkForallFVars #[a, b] (← st a b)
+    let p ← match ← byTac st tac with
+      | .ok p => pure p
+      | .error w => throwError "nano_prove: `{s}` on `{C}` is not shown to be the test on the numbers: {w}"
+    let n := Name.str (ns ++ `nano.low) s!"{C.getString!}_{s}"; thm n st p
+    return s!"_root_.{n}"
+  let nums (a b : Expr) := mkEq (enc a) (enc b)
+  let cs := (← getConstInfoInduct C).ctors.map (s!"_root_.{·}")
+  let x := s!"_root_.{C}.ctorIdx (fun n => [{", ".intercalate cs}].getD n {cs.head!}) (by intro a; cases a <;> rfl)"
+  let e ← add "eq" (fun a b => do mkEq (← mkEq a b) (← nums a b)) s!"exact ProofGen.Enums.eqNum {x} (by intro a; cases a <;> decide)"
+  out := e :: out
+  for (i, k) in (← seen.get).toList.zipIdx do
+    let q ← add s!"beq{k}" (fun a b => do mkEq (← mkEq (mkApp4 (mkConst ``BEq.beq [0]) CE i a b) (mkConst ``Bool.true)) (← nums a b))
+      s!"(intro a b; refine Eq.trans ?_ ({e} a b); first | exact ProofGen.Enums.beqDec _ a b | exact ProofGen.Enums.beqNum _ {x} (fun _ _ => rfl) a b)"
+    let q' ← add s!"bne{k}" (fun a b => do mkEq (← mkEq (mkApp4 (mkConst ``bne [0]) CE i a b) (mkConst ``Bool.true)) (mkNot (← nums a b)))
+      s!"(intro a b; exact ProofGen.Enums.bneNum _ _ a b ({q} a b))"
+    out := q :: q' :: out
+  return out
+
 /-- `∀ xs, enc (f xs) = low.f (enc xs)`, and its parts as rules -/
 def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
   let ns := r.ns
@@ -2275,7 +2322,10 @@ def runIn (nat gen : Bool) (ns : Name) (file : String) : TermElabM Unit := do
     let mut rd : Rd := { ns, gen, nat, etas, fields, given, own, names := if gen then [(m, "m"), (``Trial.lit64, "nano_lit")] else names }
     unless enums.isEmpty do
       let mut R : Enums.Rules := { enums := [], covers := [] }
-      for I in enums do let (l, c) ← Enums.rules ns I; R := { R with enums := l ++ R.enums, covers := (I.name, c) :: R.covers }
+      for I in enums do 
+        let (l, c) ← Enums.rules ns I
+        let l := l ++ (← if I.name == ``Bool then pure [] else Enums.eqRules ns I.name (mine.filterMap fun (n, _) => ((env.find? n).get!).value?))
+        R := { R with enums := l ++ R.enums, covers := (I.name, c) :: R.covers }
       let mut s0 : St := {}
       for (s, f) in meets.reverse do
         match f with
