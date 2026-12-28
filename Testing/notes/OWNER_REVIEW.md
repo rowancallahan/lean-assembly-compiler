@@ -49,6 +49,8 @@ functions (0 different), and fuzzing compares outputs. Programs of a shape nobod
   `STRUCT_REVIEW.md` on that branch first. A structure is read as nested pairs of its fields (decision 1 below).
 - `keep_round1_trialexport`: an optional tool that proves, per program, that nano's text computes the user's own Lean
   function. Its statements `CodeComputes` and `RightOrStops` need a review before anyone relies on them.
+  With enums: nano stores a constructor as its number and does not test the last arm of a `match`. So per def the tool proves `f' (enc x) = enc (f x)` for every value `x`
+  of the user's types, not for all numbers (for a number that is no constructor it can be false). The theorem about `m` has no such limit: `m` takes and gives lists of bytes.
 
 ## 4. Decisions waiting for the owner
 1. **Structures as pairs.** May nano's theorem describe a structure program by its version with pairs? The program's
