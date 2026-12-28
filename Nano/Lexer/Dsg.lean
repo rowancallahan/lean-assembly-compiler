@@ -1249,11 +1249,11 @@ def t160 : Nat → Buf → UInt64 → UInt64
     else 0
 
 -- `| red | green …` from i on: the position after it, the names at the end of o
-def t163 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
+def t326 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
   | 0, t, i, o => (0, o)
   | n + 1, t, i, o =>
     let e := t0 t (i + 1);
-    if (if bget t i == 18 then if e == 0 then 0 else bget t (i + 1) else 0) == 14 then t163 n t e (t6 16777216 t (i + 1) e o)
+    if (if bget t i == 18 then if e == 0 then 0 else bget t (i + 1) else 0) == 14 then t326 n t e (t6 16777216 t (i + 1) e o)
     else (i, o)
 
 -- a word above a and below b occurs from i on
@@ -1280,11 +1280,11 @@ def t347 (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t e == 14 then a else 0) == 0 then (0, o)
   else
     let b := if bget t a == 106 then a + 1 else a;
-    let (y, r0) := t163 16777216 t b bnew;
+    let (y, r0) := t326 16777216 t b bnew;
     let (j, z) := if bget t y == 116 then t346 16777216 t (y + 1) 106 else (y, k0 + 106);
     if (if j == 0 then 14 else bget t j) == 14 then (0, o)
     else
-      let (y1, r) := t163 16777216 t b (bpush (t6 16777216 t e a (bpush o 107)) z);
+      let (y1, r) := t326 16777216 t b (bpush (t6 16777216 t e a (bpush o 107)) z);
       (j, r)
 
 -- the rewrite.  q: 1 a name continues after its `.`, + 2 in the name before a `with`

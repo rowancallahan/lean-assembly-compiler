@@ -138,13 +138,13 @@ theorem id_len {t : Buf} (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < 
 theorem w18 : (18 : UInt64) ≠ 0 := by decide
 
 /-- the constructors of an `inductive` from `i` on -/
-theorem t163_eq {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : Buf), i.toNat ≤ t.length →
-    t.length - i.toNat < n → t.length - i.toNat < f → ∃ (j : UInt64) (w : List UInt64), t163 n t i o = (j, o ++ w) ∧
+theorem t326_eq {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : Buf), i.toNat ≤ t.length →
+    t.length - i.toNat < n → t.length - i.toNat < f → ∃ (j : UInt64) (w : List UInt64), t326 n t i o = (j, o ++ w) ∧
       j.toNat ≤ t.length ∧ i.toNat ≤ j.toNat ∧ bars f (t.drop i.toNat) = (w, t.drop j.toNat)
   | 0, _, _, _, _, h, _ => by omega
   | _ + 1, 0, _, _, _, _, h => by omega
   | n + 1, f + 1, i, o, hi, h1, h2 => by
-    simp only [t163]
+    simp only [t326]
     by_cases h18 : bget t i = 18
     · have hl := pos_lt (by rw [h18]; exact w18)
       have i1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
@@ -165,7 +165,7 @@ theorem t163_eq {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt6
         · rw [ite_eq_right (bn h0)]
           by_cases h14 : bget t (i + 1) = 14
           · rw [ite_eq_left (bt h14), t6_eq _ t _ _ _ L a2 (by omega) (by omega)]
-            obtain ⟨j, w, b1, b2, b3, b4⟩ := t163_eq L n f (t0 t (i + 1)) (o ++ slice t (i + 1).toNat (t0 t (i + 1)).toNat) a2 (by omega) (by omega)
+            obtain ⟨j, w, b1, b2, b3, b4⟩ := t326_eq L n f (t0 t (i + 1)) (o ++ slice t (i + 1).toNat (t0 t (i + 1)).toNat) a2 (by omega) (by omega)
             refine ⟨j, slice t (i + 1).toNat (t0 t (i + 1)).toNat ++ w, by rw [b1, List.append_assoc], b2, by omega, ?_⟩
             rw [hd]; unfold bars
             simp only [a3, a4, h14, ite_true, b4]
@@ -279,11 +279,11 @@ def enF (F : Nat) (t : Buf) (e : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t e == 14 then a else 0) == 0 then (0, o)
   else
     let b := if bget t a == 106 then a + 1 else a;
-    let (y, _) := t163 F t b bnew;
+    let (y, _) := t326 F t b bnew;
     let (j, z) := if bget t y == 116 then t346 F t (y + 1) 106 else (y, k0 + 106);
     if (if j == 0 then 14 else bget t j) == 14 then (0, o)
     else
-      let (_, r) := t163 F t b (bpush (t6 F t e a (bpush o 107)) z);
+      let (_, r) := t326 F t b (bpush (t6 F t e a (bpush o 107)) z);
       (j, r)
 theorem t347_F (t : Buf) (e : UInt64) (o : Buf) : t347 t e o = enF 16777216 t e o := rfl
 /-- `t347`: an enum -/
@@ -311,7 +311,7 @@ theorem enF_eq {F : Nat} (hF : F = 16777216) {t : Buf} (L : t.length < 16777216)
     · exact ⟨A, by rw [ite_eq_right (bn w)], by omega, by omega, by rw [ite_eq_right (fun q => w ((headDrop (by decide)).1 q))]⟩
   obtain ⟨B, hB1, hB2, hB3, hB4⟩ := hB
   rw [hB1, t6_eq _ t _ _ _ L b2 (by omega) (by omega)]
-  obtain ⟨y, w, c1, c2, c3, c4⟩ := t163_eq L F ((t.drop e.toNat).length + 1) B bnew hB2 (by omega) (by simp; omega)
+  obtain ⟨y, w, c1, c2, c3, c4⟩ := t326_eq L F ((t.drop e.toNat).length + 1) B bnew hB2 (by omega) (by simp; omega)
   rw [c1]; dsimp only
   have D0 := derive_eq hF L y c2
   generalize (if (bget t y == 116) = true then t346 F t (y + 1) 106 else (y, k0 + 106)) = q0 at D0 ⊢
@@ -324,7 +324,7 @@ theorem enF_eq {F : Nat} (hF : F = 16777216) {t : Buf} (L : t.length < 16777216)
   by_cases j14 : bget t j = 14
   · rw [ite_eq_left (bt j14)]; exact .inl rfl
   rw [ite_eq_right (bn j14)]
-  obtain ⟨y2, w2, d1, -, -, d4⟩ := t163_eq L F ((t.drop e.toNat).length + 1) B
+  obtain ⟨y2, w2, d1, -, -, d4⟩ := t326_eq L F ((t.drop e.toNat).length + 1) B
     (bpush (bpush o 107 ++ slice t e.toNat A.toNat) z) hB2 (by omega) (by simp; omega)
   rw [d1]; dsimp only
   have dy : t.drop y2.toNat = t.drop y.toNat := by rw [c4] at d4; exact (congrArg Prod.snd d4).symm
