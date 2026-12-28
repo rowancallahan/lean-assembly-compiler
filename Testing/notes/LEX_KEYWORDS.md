@@ -49,3 +49,24 @@ The 18 lost programs are now probes for keep_round1_wave1's probe_count.sh: Test
 verdicts on green 52b8f82f are in Testing/nano/probeset/baseline_wild.txt; append it to that branch's baseline.txt when merging
 (probe_count.sh stops on a probe without a baseline line). Against that baseline 0a586b99 loses 18, this branch 0.
 `kwres_gen.py --check` (the generated step) checks that KwRes.resWords and C's table match the list.
+
+## Names Lean checks (2026-12-28)
+Some names are no keywords and no constants, and Lean refuses them all the same, in some places. nano accepted them until now: a wrong accept, no wrong value.
+
+| name | where Lean refuses it | why (Lean 4.35.0-rc3) |
+|---|---|---|
+| `main` | a def at the root whose type is not `IO`; not a loop (no code is made for it), `private`, or in a namespace | Compiler/LCNF/Main.lean |
+| `_root_` | a def | Elab/DeclModifiers.lean |
+| `enumToBitVec`, `enumToBitVec_le`, `eq_iff_enumToBitVec_eq` | a def, a pattern, a field, a constructor | reserved endings, no test that something stands before them: Meta/Tactic/BVDecide/Normalize/Enums.lean |
+| `_unsafe_rec` | a def that is used | the compiler's mark for a second version of a def |
+| `_hyg` | nearly everywhere, also a `let` and a parameter | the mark of a macro's names |
+| `rec` | after `let` and `have` | `let rec` |
+| `given`, `requires`, `ensures` | a def's parameter | the contract clauses, Parser/Command.lean |
+
+`main` is in the table of root names (`names/gen_names.py`, EXTRA), so only a def may not have it. The other ten are in the lexer's list (`kwres_gen.py`, CHECKED) and refused everywhere:
+simpler than a rule per place, and it covers what is added later (fields, constructors). Valid programs lost: those that use one of them where Lean accepts it, and a loop, `private` or
+namespaced `main`. No program in this repository does.
+
+**How the list was found:** every identifier in the string and name literals of Lean's source (15,755) in 16 places that bind a name, against real Lean
+(`Testing/nano/attack/brute_names.py` on keep_round1_attack). Fine as they are: `eq_1`, `eq_def`, `induct`, `match_1`, `sizeOf_spec`, `_x`, `__x`, `_main`.
+Redo it with a new Lean version. Test: `fuzz/kw_probe.py` (step fuzz_lean); with the compiler before this change it reports 31 gaps.

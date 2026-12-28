@@ -1,0 +1,6 @@
+# speed.txt: instructions of B2.bin (speed.py).  Each block: a reason, then INPUT | INSTRUCTIONS; the last block counts.
+
+## enums, Bool, == on structures 56ce2e1f, with the scans t350, t351 (against green 0fdf1c30: rv2arm.lean +5 %, kernels +3 %; structures alone +7 %, +4 %)
+rv2arm.lean | 100356212
+kernels (23) | 235013433
+self_S, per 1000 bytes | 9206322

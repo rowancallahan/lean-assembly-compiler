@@ -55,7 +55,7 @@ knows the enum. The `match` stage before it only passes `.red` and `C.red` throu
 10. **An arm too many.** The match stage writes the arms of such a match with their own words (109, 110) and not with `if` and `else`. Otherwise `| _ => 9` after all constructors would be read as the
    `else` of an `if` around the match. An inner match without parentheses is refused in every arm but a last `| _` or `| x`: in Lean it takes the arms that follow.
 
-## State (branch `keep_round1_enumeq`)
+## State (branch `keep_round1_enumall`)
 
 Enums: rules, nano code (types stage: `t310` to `t325`, Typ.lean; dot stage: `t346`, `t347`, Dsg.lean) and the proof that the code follows the rules, from the lexer to the types stage (`DsTop`).
 The counter of `match n with | 0 => … | k + 1 => …` may not be named like an enum or a structure (`CtrSpec.isStr`): that stage drops the name before the types stage can check it.

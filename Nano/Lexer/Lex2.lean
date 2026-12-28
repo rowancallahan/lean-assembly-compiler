@@ -335,7 +335,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 7499622 then 1 else 0) +
     (if a == 7632237 then 1 else 0) +
     (if a == 7104114 then 1 else 0) +
-    (if a == 7959156 then 1 else 0)
+    (if a == 7959156 then 1 else 0) +
+    (if a == 6514034 then 1 else 0)
   else if d == 4 then
     (if a == 1886351952 then 1 else 0) +
     (if a == 1953656659 then 1 else 0) +
@@ -348,7 +349,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 1635018093 then 1 else 0) +
     (if a == 1953066351 then 1 else 0) +
     (if a == 1818322291 then 1 else 0) +
-    (if a == 2003789939 then 1 else 0)
+    (if a == 2003789939 then 1 else 0) +
+    (if a == 1736009823 then 1 else 0)
   else if d == 5 then
     (if a == 470020618337 then 1 else 0) +
     (if a == 461195539042 then 1 else 0) +
@@ -362,7 +364,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 521611145075 then 1 else 0) +
     (if a == 465625706101 then 1 else 0) +
     (if a == 444234036085 then 1 else 0) +
-    (if a == 435610544247 then 1 else 0)
+    (if a == 435610544247 then 1 else 0) +
+    (if a == 474148661607 then 1 else 0)
   else if d == 6 then
     (if a == 130178082824801 then 1 else 0) +
     (if a == 126943989692517 then 1 else 0) +
@@ -384,7 +387,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 132359960557939 then 1 else 0) +
     (if a == 126939460038261 then 1 else 0) +
     (if a == 111490396024437 then 1 else 0) +
-    (if a == 119165569691253 then 1 else 0)
+    (if a == 119165569691253 then 1 else 0) +
+    (if a == 104953690419807 then 1 else 0)
   else if d == 7 then
     (if a == 27691665902762338 then 1 else 0) +
     (if a == 28548202775017573 then 1 else 0) +
@@ -400,7 +404,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 33892885966581616 then 1 else 0) +
     (if a == 28267771241330034 then 1 else 0) +
     (if a == 27988559997528435 then 1 else 0) +
-    (if a == 30792314631055476 then 1 else 0)
+    (if a == 30792314631055476 then 1 else 0) +
+    (if a == 32481164592901733 then 1 else 0)
   else 0
 
 def s86 (d a b c f : UInt64) : UInt64 :=
@@ -419,7 +424,8 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 7022349239404361074 then 1 else 0) +
     (if a == 8315161591350195571 then 1 else 0) +
     (if a == 7310312400256331381 then 1 else 0) +
-    (if a == 7308324465835925878 then 1 else 0)
+    (if a == 7308324465835925878 then 1 else 0) +
+    (if a == 8315178084276987250 then 1 else 0)
   else if d == 9 then
     (if a == 7378394160214144083 then if b == 84 then 1 else 0 else 0) +
     (if a == 8391721685706110049 then if b == 101 then 1 else 0 else 0) +
@@ -443,11 +449,13 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 6874010861743337065 then if b == 7500915 then 1 else 0 else 0) +
     (if a == 7020097400936359276 then if b == 6579577 then 1 else 0 else 0) +
     (if a == 8462931582047707501 then if b == 7562604 then 1 else 0 else 0) +
-    (if a == 7953184771534971252 then if b == 6647137 then 1 else 0 else 0)
+    (if a == 7953184771534971252 then if b == 6647137 then 1 else 0 else 0) +
+    (if a == 6874012974985409887 then if b == 6514034 then 1 else 0 else 0)
   else if d == 12 then
     (if a == 7810197660562121825 then if b == 1668244575 then 1 else 0 else 0) +
     (if a == 7596553815423083879 then if b == 1735289210 then 1 else 0 else 0) +
-    (if a == 6873459993600682355 then if b == 1818453348 then 1 else 0 else 0)
+    (if a == 6873459993600682355 then if b == 1818453348 then 1 else 0 else 0) +
+    (if a == 7584747130849685093 then if b == 1667585652 then 1 else 0 else 0)
   else if d == 13 then
     (if a == 7598524084642866532 then if b == 521341462382 then 1 else 0 else 0) +
     (if a == 6876843109324648292 then if b == 478678246774 then 1 else 0 else 0) +
@@ -456,14 +464,14 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 7234308641135226732 then if b == 491496043077 then 1 else 0 else 0) +
     (if a == 8462384025006141294 then if b == 435610083700 then 1 else 0 else 0) +
     (if a == 7809078353699040885 then if b == 495874305385 then 1 else 0 else 0)
-  else if d == 14 then
-    (if a == 6874584755139077484 then if b == 125780054139248 then 1 else 0 else 0) +
-    (if a == 8243122646346066035 then if b == 108170569932653 then 1 else 0 else 0) +
-    (if a == 8386105380227409268 then if b == 133463414828905 then 1 else 0 else 0)
   else 0
 
 def s87 (d a b c f : UInt64) : UInt64 :=
-  if d == 15 then
+  if d == 14 then
+    (if a == 6874584755139077484 then if b == 125780054139248 then 1 else 0 else 0) +
+    (if a == 8243122646346066035 then if b == 108170569932653 then 1 else 0 else 0) +
+    (if a == 8386105380227409268 then if b == 133463414828905 then 1 else 0 else 0)
+  else if d == 15 then
     (if a == 6876549629797299554 then if b == 27988559997528435 then 1 else 0 else 0) +
     (if a == 7953743301866779239 then if b == 28259048196697966 then 1 else 0 else 0) +
     (if a == 8317666317476195945 then if b == 32441526037406068 then 1 else 0 else 0) +
@@ -472,7 +480,8 @@ def s87 (d a b c f : UInt64) : UInt64 :=
     (if a == 7234308641135226732 then if b == 29113321704808791 then 1 else 0 else 0) +
     (if a == 7597132167297003373 then if b == 34166634381076835 then 1 else 0 else 0) +
     (if a == 7881667097752922228 then if b == 32210684679119973 then 1 else 0 else 0) +
-    (if a == 7453010347690127988 then if b == 32199693859647583 then 1 else 0 else 0)
+    (if a == 7453010347690127988 then if b == 32199693859647583 then 1 else 0 else 0) +
+    (if a == 7584747130849685093 then if b == 28548129593054836 then 1 else 0 else 0)
   else if d == 16 then
     (if a == 8097316434837662050 then if b == 7310575174727001458 then 1 else 0 else 0) +
     (if a == 6876549629797299554 then if b == 7165071359367279460 then 1 else 0 else 0) +
@@ -510,6 +519,8 @@ def s88 (d a b c f : UInt64) : UInt64 :=
     (if a == 6876549629797299554 then if b == 7165071359367279460 then if c == 465524057183 then 1 else 0 else 0 else 0) +
     (if a == 6874026169006777700 then if b == 7307218348732737909 then if c == 495756604015 then 1 else 0 else 0 else 0) +
     (if a == 6878251652255869303 then if b == 7234316346693023845 then if c == 435678704735 then 1 else 0 else 0 else 0)
+  else if d == 22 then
+    (if a == 7304669710658793829 then if b == 8388308826879522158 then if c == 124680205985110 then 1 else 0 else 0 else 0)
   else if d == 23 then
     (if a == 8242266182220277107 then if b == 7451053246891258465 then if c == 32491047111390053 then 1 else 0 else 0 else 0)
   else if d == 24 then

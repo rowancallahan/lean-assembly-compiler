@@ -9,6 +9,8 @@ cd "$(dirname "$0")"
 run() { echo "== $*"; python3 "$@" > "$OUT/log" 2>&1 || { tail -30 "$OUT/log"; echo "structnative: FAILED: $*"; exit 1; }; grep "BAD\|Counter\|list" "$OUT/log" | tail -3 | cut -c1-300; }
 run fldnames.py
 run chk.py
+run typerec.py
+run enumrec.py
 run traps.py
 run combo.py
 run proj.py
@@ -24,4 +26,5 @@ run fuzz.py $((SEED + 1000)) 200
 run fuzz.py $((SEED + 2000)) 200 mut
 run mut.py $SEED 800
 run code.py $SEED 600
+run leanrec.py   # last: on the programs of all the scripts above
 echo "structnative: OK"
