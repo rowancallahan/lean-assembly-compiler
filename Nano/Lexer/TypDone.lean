@@ -132,7 +132,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       cases k <;> simp only [isArg] at ka <;> try cases ka
       rename_i ps res mk
       simp only [KR] at B1
-      obtain ⟨rfl, hps, hp, q1, x1, k1, v, fs, fe, A1, hv, R, M1, M2⟩ := B1
+      obtain ⟨rfl, hps, ⟨hp, mk64⟩, q1, x1, k1, v, fs, fe, A1, hv, R, M1, M2⟩ := B1
       obtain ⟨en, rfl⟩ := Ba rfl
       simp only at en B5 B7
       obtain ⟨q', g', a', b', p', h', ex', cu', i', A', S', hh', he'⟩ := B7.top
@@ -153,11 +153,6 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       have T := hp1.same Wd hc
       have drop0 : env.drop (env.length - n1) = env := by rw [en, Nat.sub_self]; rfl
       rw [drop0] at B7 S'
-      have mk64 : mk ≤ 64 := by
-        by_cases h : mk < 2
-        · omega
-        · obtain ⟨T, s, n, -⟩ := M2 (by omega)
-          obtain ⟨_, _, _, _, _, _, _, _, n', _, _, _, _, _, _, h62, _⟩ := T.ctr Wd (isSum_isM s); omega
       have pz : p = 0 ↔ mk = 0 := by rw [hp, ← UInt64.toNat_inj]; simp; omega
       have po : p = 1 ↔ mk = 1 := by rw [hp, ← UInt64.toNat_inj]; simp; omega
       have pt : p < 2 ↔ mk < 2 := by rw [hp, UInt64.lt_iff_toNat_lt]; simp; omega
@@ -210,7 +205,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
             rw [UInt64.lt_iff_toNat_lt]; have : 0 < ps1.length := List.length_pos_iff.2 hl; omega
           simp only [this, ite_true, ne_eq, hl, not_false_eq_true]
           refine ⟨trivial, ?_⟩
-          have := goes_push (c := c0) hu B7 (k := .args ps1 res mk) (g := 8) (a := a) (b := b + 2) (p := p) ⟨rfl, hl, hp, q1, x1, k1, v, fs, fe, A1, hv, R3, M1, M2⟩ (by simp)
+          have := goes_push (c := c0) hu B7 (k := .args ps1 res mk) (g := 8) (a := a) (b := b + 2) (p := p) ⟨rfl, hl, ⟨hp, mk64⟩, q1, x1, k1, v, fs, fe, A1, hv, R3, M1, M2⟩ (by simp)
             (e' := 0) (ex := 0) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) l i
           simpa [push, en] using this
       · simp only [beq_iff_eq, T, ite_false, ne_eq, p10, ec, not_false_eq_true, and_self, ite_true]

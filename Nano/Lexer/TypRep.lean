@@ -90,8 +90,9 @@ def Glob (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (g : List (W ×
   (∀ q, g.lookup n = some q → (∃ d, codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = some d ∧ DefR P u d q) ∨
     ∃ c, codeOf ss n = some c ∧ TyR P c q ∧ 4 ≤ c ∧ ds.find? (fun d => d.name == n) = none ∧ ∃ h x p, At u q.toNat [h, x, 2, p]) ∧
   (g.lookup n = none → codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = none)
-/-- only the rows of types have the kind 2 -/
-def Kds (P : List UInt64) (u : Buf) (g : List (W × UInt64)) : Prop := ∀ n q, (n, q) ∈ g → (∃ k : Nat, P[k]? = some q) ∨ ∃ h x y, At u q.toNat [h, x, y] ∧ y ≠ 2
+/-- only the rows of types have the kind 2; all of them are in the scope -/
+def Kds (P : List UInt64) (u : Buf) (g : List (W × UInt64)) : Prop :=
+  (∀ n q, (n, q) ∈ g → (∃ k : Nat, P[k]? = some q) ∨ ∃ h x y, At u q.toNat [h, x, y] ∧ y ≠ 2) ∧ ∀ (k : Nat) q, P[k]? = some q → ∃ n h x, (n, q) ∈ g ∧ At u q.toNat [h, x, 2]
 /-- the scope `env` in front of the defs and structures, from the row `h` on -/
 def Scope (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (h : UInt64) (env : List (W × Nat)) : Prop :=
   ∃ l g, Chain t u h (l ++ g) ∧ Locs ss P u env l ∧ Glob ss P ds u g ∧ Kds P u g
@@ -120,7 +121,7 @@ theorem Glob.app {g} (H : Glob ss P ds u g) (w : W) : Glob ss P ds (u ++ w) g :=
     rcases (H n).1 q h with ⟨d, h1, h2, h', x, p, a, b, h3, h4, h5⟩ | ⟨c, h1, h2, h3, h4, h', x, p, h5⟩
     · exact .inl ⟨d, h1, h2, h', x, p, a, b, h3.app w, h4, h5.app w⟩
     · exact .inr ⟨c, h1, h2, h3, h4, h', x, p, h5.app w⟩, (H n).2⟩
-theorem Kds.app {g} (H : Kds P u g) (w : W) : Kds P (u ++ w) g := fun n q h => (H n q h).imp id fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d.app w, e⟩
+theorem Kds.app {g} (H : Kds P u g) (w : W) : Kds P (u ++ w) g := ⟨fun n q h => (H.1 n q h).imp id fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d.app w, e⟩, fun k q h => (H.2 k q h).imp fun _ h => h.imp fun _ h => h.imp fun _ h => ⟨h.1, h.2.app w⟩⟩
 theorem Scope.app {h env} (H : Scope t ss P ds u h env) (w : W) : Scope t ss P ds (u ++ w) h env := by
   obtain ⟨l, g, h1, h2, h3, h4⟩ := H
   refine ⟨l, g, h1.app w, ?_, h3.app w, h4.app w⟩

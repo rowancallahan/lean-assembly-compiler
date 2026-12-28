@@ -35,11 +35,11 @@ theorem t319_ok (hu : u.length < 33554000) : ∀ (n : Nat) {r : UInt64} {env e l
 
 /-- `t318`: an arm after others of type `ty`, or the first one (`ty = 0`) -/
 theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk) (hna : topArg s.stk = false)
-    {c : Nat} {cp : UInt64} (hc : TyR P c cp) (hE : isE ss c = true) {m p : UInt64} {seen : List Nat} (M : MaskR m seen (nc ss c)) {ty : Nat} (hp : ExR P ty p) (hz : ty = 0 → s.c = 0)
+    {c : Nat} {cp : UInt64} (hc : TyR P c cp) (hE : isM ss c = true) {m p : UInt64} {seen : List Nat} (M : MaskR m seen (nc ss c)) {ty : Nat} (hp : ExR P ty p) (hz : ty = 0 → s.c = 0)
     {i0 i : UInt64} (h0 : i0.toNat < i.toNat) (hi : i.toNat ≤ t.length) {f : Nat} (hf : t.length - i.toNat < f) (o : W) :
     StepOk t ss P ds u o i0 ((arm ss s.env c f seen (t.drop i.toNat)).map fun (l, r1) =>
         if full ss c l = true then (if ty = 0 then ([], s, r1) else ([34], push s (.els ty) s.e s.l, r1))
-        else ((if ty = 0 then [] else [34]) ++ armW (new seen l), push s (.arm c l ty) s.e s.l, r1))
+        else ((if ty = 0 then [] else [34]) ++ armW (tagW ss c) (new seen l), push s (.arm c l ty) s.e s.l, r1))
       (t318 t u r cp i m p o) := by
   have L := ht.1
   obtain ⟨q, g, a, b, p0, h, ex, cu, i1, A, S, hh, he⟩ := H.top
@@ -47,11 +47,11 @@ theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r6 r7
   have T := t313_ok ht (by omega) Wd S hh hc hE 16777216 f i m seen (by omega) hf hi M
   have p0 : p = 0 ↔ ty = 0 := hp.zero Wd
-  obtain ⟨sr, ra, rb, n0, n1, -, R1, R2, R3, R4⟩ := nc_en Wd hc hE
+  obtain ⟨sr, _, _, ra, rb, n0, -, -, n1, -, -, -, R1, R2, R3, R4, -⟩ := hc.ctr Wd hE
   have d10 : bget u (cp + 10) = ra := by simpa using At.rdo (k := 10) R1 (by omega) (by simp)
   have d11 : bget u (cp + 11) = rb := by simpa using At.rdo (k := 11) (At.right (a := [ra]) R1) (by omega) (by simp)
   have N : (rb - ra) >>> 1 = UInt64.ofNat (nc ss c) := by
-    have := (R3.lt (by omega)).1
+    have := (R3.lt (by omega)).1; rw [ends_len] at this
     apply UInt64.toNat_inj.1
     rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), this, n1]
     simp [Nat.shiftRight_eq_div_pow]; omega
@@ -87,7 +87,7 @@ theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         exact .inr ⟨rfl, j, goes_push hu H (k := .els ty) ⟨rfl, hp.get t0⟩ (by simp) he (by simp [isArg]) _ _, by omega, T3, rfl⟩
     · simp only [hF, Bool.false_eq_true, ite_false]
       refine .inr ⟨?_, j, goes_push hu H (k := .arm c l ty) ⟨rfl, hc, hE, T4, hp⟩ (by simp) he (by simp [isArg]) _ _, by omega, T3, rfl⟩
-      simp only [t317_ok T6 L]
+      simp only [t317_ok ht (by omega) Wd hc hE T6]
       by_cases t0 : ty = 0 <;> simp [t0, bpush]
 
 /-- `t320`: the first arm -/
@@ -101,7 +101,7 @@ theorem t320_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5
   rw [x3]
   simp only [opnd, splitTok, show ¬ ((109 : UInt64) = 5) by decide, show ¬ ((109 : UInt64) = 14) by decide, ite_false, Option.bind_some, show ¬ (([109] : W) = [2]) by decide,
-    show ([109] : W) = [ARM] from rfl, ite_true, hia, Bool.false_eq_true, false_or]
+    show ([109] : W) = [ARM] from rfl, show ¬ (([ARM] : W) = [2]) by decide, ite_true, hia, Bool.false_eq_true, false_or]
   simp only [t320, r5, beq_iff_eq]
   rcases t319_ok hu 16777216 H with Z | Z
   · simp only [Z, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; exact step_rej (rej0 _)
@@ -109,7 +109,7 @@ theorem t320_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   by_cases z1 : t319 16777216 u r = 1
   · simp only [z1, ite_true, show ¬ ((0 : UInt64) = 1) by decide, ite_false]; exact step_rej (rej0 _)
   simp only [z1, ite_false]
-  obtain ⟨l, gl, C, LL, G⟩ := id Sc
+  obtain ⟨l, gl, C, LL, G, -⟩ := id Sc
   cases ee : s.env with
   | nil =>
     simp only
@@ -121,11 +121,11 @@ theorem t320_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · cases C with | cons c1 c2 c3 c4 c5 =>
         rcases (G n).1 h (by simp) with ⟨d, _, _, _, _, _, _, _, B, _⟩ | ⟨c, _, _, _, _, _, _, _, B⟩ <;>
         · have := B.rd (by omega) 2 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at this; rw [this]; decide
-    have : ¬ (if h = 0 then (0 : UInt64) else if bget u (h + 2) = 0 then t311 u (bget u (h + 3)) else 0) = 1 := by
+    have : (if h = 0 then (0 : UInt64) else if bget u (h + 2) = 0 then t311 u (bget u (h + 3)) else 0) = 0 := by
       split
-      · decide
-      · rename_i h0; rw [ite_eq_right (K h0)]; decide
-    rw [ite_eq_right this]; exact rej0 _
+      · rfl
+      · rename_i h0; rw [ite_eq_right (K h0)]
+    rw [ite_eq_left this]; exact rej0 _
   | cons nc' env' =>
     obtain ⟨n, c⟩ := nc'
     simp only
@@ -140,12 +140,13 @@ theorem t320_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have w2 := B1.rd (by omega) 2 (by simp); have w3 := B1.rd (by omega) 3 (by simp)
     simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w2 w3
     simp only [h0, w2, w3, ite_false, ite_true, t311_ok (by omega) Wd (.inr B2)]
-    by_cases hE : isE ss c = true
-    · simp only [hE, ite_true, Bool.not_true, Bool.false_eq_true, ite_false]
+    by_cases hE : isM ss c = true
+    · have hk : ¬ kd ss c = 0 := fun h => by rw [kd0.1 h] at hE; cases hE
+      simp only [hE, hk, ite_true, Bool.not_true, Bool.false_eq_true, ite_false]
       have T := t318_ok ht hu Wd H (by rw [← inArgs_top]; exact hia) B2 hE (mask0 _) (ty := 0) (.inl ⟨rfl, rfl⟩) (fun _ => hc0) (i0 := i) (i := i + 1) (by omega) (by omega)
         (f := (t.drop (i + 1).toNat).length + 1) (by simp) o
       simp only [ite_true, List.nil_append] at T
       rw [ee] at T
       exact T
-    · simp only [hE, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide, Bool.not_false, ite_true]; exact rej0 _
+    · simp only [hE, kd0.2 (by simpa using hE), Bool.false_eq_true, ite_false, Bool.not_false, ite_true]; exact rej0 _
 end TypSound

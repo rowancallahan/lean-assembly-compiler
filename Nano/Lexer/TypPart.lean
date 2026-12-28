@@ -113,7 +113,7 @@ def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UI
   | .thn, g, _, _, _ => g = 5
   | .els c, g, a, _, _ => g = 6 ∧ TyR P c a
   | .par, g, _, _, _ => g = 7
-  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ p = UInt64.ofNat mk ∧
+  | .args ps res mk, g, a, b, p => g = 8 ∧ ps ≠ [] ∧ (p = UInt64.ofNat mk ∧ mk ≤ 64) ∧
       ∃ q x k v fs fe, At u a.toNat [q, x, k, v, fs] ∧ TyR P res v ∧ Rows (ParR P) u b fe ps ∧ (mk < 2 → At u (a.toNat + 5) [fe]) ∧ (2 ≤ mk → CtrE ss P res a (mk - 1) fs fe)
   | .anon c i, g, a, b, p => g = 9 ∧ p = 0 ∧ CurF t ss P u c i a b
   | .recd c i, g, a, b, p => g = 10 ∧ p = 0 ∧ CurF t ss P u c i a b

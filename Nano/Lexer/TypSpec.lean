@@ -173,7 +173,8 @@ def isQ (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctr
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.flds.isEmpty | none => false
 
 /-! ## names -/
-def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 4)
+/-- the type of this name (the last one: only `DotSpec.ON`, which no text can write as a type, is the name of more than one) -/
+def codeOf (ss : List S) (n : W) : Option Nat := (ss.reverse.findIdx? fun s => s.name == n).map fun i => ss.length + 3 - i
 /-- a name a def, a parameter, a `let` or a field may bind: no dot, not a structure's name -/
 def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail).length == 1
 

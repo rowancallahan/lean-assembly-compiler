@@ -15,14 +15,14 @@ theorem Rows.take {α} {R : α → UInt64 → UInt64 → Prop} (hu : u.length < 
     have := h1.lt; simp only [List.length_cons, List.length_nil] at this
     exact .cons h1 h2 (Rows.take hu k h3 (by simpa using hk) v (by rw [toU (by simp; omega)]; simp; omega))
 /-- the code and its row; the fields of a structure -/
-theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 4 ≤ c) : ∃ s, row ss c = some s ∧ flds ss c = s.flds := by
+theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 4 ≤ c) (hM : isM ss c = false) : ∃ s, row ss c = some s ∧ flds ss c = s.flds := by
   rcases h with h | ⟨_, h⟩
   · have := h.lt; omega
   · have : c - 4 < P.length := (List.getElem?_eq_some_iff.1 h).1
     rw [Wd.len] at this
     have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem this
     have r : row ss c = some ss[c - 4] := by simp [row, show ¬ c < 4 by omega, e]
-    exact ⟨_, r, by simp [flds, r]⟩
+    exact ⟨_, r, by simp [flds, r, show (ss[c - 4]).ctrs = [] by simpa [isM, r] using hM]⟩
 theorem keep_eq {s : S} (p : W) (i j : Nat) (l : List Fld) (h : (s.flds.drop i).take (j - i) = l) :
     (l.flatMap fun f => if (0 : UInt64) = 1 then [15] ++ sub p f.val else sub p f.val ++ [15]) = keep s p i j := by
   simp [keep, h]
@@ -45,7 +45,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     {i w : UInt64} (hw : ExR P (want s) w) (h6 : bget t i = 6) (hend : i.toNat + 1 < t.length) (o : W) :
     StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t217 t u r i w o) := by
   have L := ht.1
-  obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu
+  obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2⟩ := H.look hu
   have r5 := A.rd (by omega) 5 (by simp); have r7 := A.rd (by omega) 7 (by simp)
   have r1 := A.rd (by omega) 1 (by simp); have r4 := A.rd (by omega) 4 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r4 r5 r7
@@ -56,7 +56,8 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have d1 : t.drop (i + 1).toNat = bget t (i + 1) :: t.drop (i + 2).toNat := by
     rw [drop_cons' (by omega), ← BufL.bget_eq_getD, i2, j2]
   have O : opnd ss ds s (t.drop i.toNat) =
-      if bget t (i + 1) = LA then (row ss (want s)).bind fun t' => (t'.flds.head?).map fun f =>
+      if (bget t (i + 1) = LA ∨ bget t (i + 1) = LB ∨ bget t (i + 1) = LW) ∧ isM ss (want s) = true then none
+      else if bget t (i + 1) = LA then (row ss (want s)).bind fun t' => (t'.flds.head?).map fun f =>
         (([6] : W) ++ opn f.ty (wrap ss s.l f.ty), push s (.anon (want s) 0) f.ty (inl ss s.l f.ty), t.drop (i + 2).toNat)
       else if bget t (i + 1) = LB then (fldEq ss (want s) (t.drop (i + 2).toNat)).bind fun (k, f, r2) =>
         if k ≠ 0 then none else some ([6] ++ opn f.ty (wrap ss s.l f.ty), push s (.recd (want s) 0) f.ty (inl ss s.l f.ty), r2)
@@ -74,15 +75,15 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   by_cases h82 : bget t (i + 1) < 100 ∨ bget t (i + 1) = 115
   · have n1 : ∀ k : UInt64, 100 ≤ k → k ≠ 115 → bget t (i + 1) ≠ k := fun k hk h5 e => by
       rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) h5
-    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), ite_false]
-    have B : (if g = 8 then if p = 1 then t257 u r w else 0 else 0) = if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0 := by
+    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), or_self, false_and, ite_false]
+    have B : (if g = 8 then if p = 0 then 0 else t257 u r w else 0) = if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0 := by
       cases e : inFld s with
       | false =>
-        have : ¬ (g = 8 ∧ p = 1) := fun h => by rw [W2.1 h] at e; cases e
-        by_cases e8 : g = 8 <;> by_cases e1 : p = 1 <;> simp_all
+        have : ¬ (g = 8 ∧ p ≠ 0) := fun h => by rw [W2.1 h] at e; cases e
+        by_cases e8 : g = 8 <;> by_cases e1 : p = 0 <;> simp_all
       | true =>
         obtain ⟨e8, e1⟩ := W2.2 e
-        simp only [e8, e1, ite_true, Bool.true_and]
+        simp only [e8, e1, ite_true, ite_false, Bool.true_and]
         exact t257_ok r7 (T10 (hw.get (H.want0 hu Wd e)))
     have Bl : lb s.l + (if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0) =
         lb (if inFld s && wrap ss s.l (want s) then 2 else s.l) := by
@@ -93,11 +94,17 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     exact .inr ⟨by simp [bpush], i + 1, goes_push hu H (k := .par) rfl (by simp) hw (by simp [isArg]) _ _, by omega, by omega, rfl⟩
   simp only [h82, ite_false]
   by_cases hs : w < 47
-  · simp only [hs, ite_true]; exact step_rej (rej0 _)
-  simp only [hs, ite_false]
+  · simp only [hs, ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false]; exact step_rej (rej0 _)
   have w2 : 4 ≤ want s := by have := (not_congr (ex_small Wd hw)).1 hs; omega
   have Tw : TyR P (want s) w := hw.get (by omega)
-  obtain ⟨st, S1, S2⟩ := Tw.struct Wd w2
+  simp only [hs, ite_false, t311_ok (by omega) Wd (.inr Tw)]
+  cases hM : isM ss (want s) with
+  | true =>
+    have hk : kd ss (want s) ≠ 0 := fun h => by rw [kd0.1 h] at hM; cases hM
+    simp only [hk, ite_false]; exact step_rej (rej0 _)
+  | false =>
+  simp only [kd0.2 hM, ite_true, Bool.false_eq_true, and_false, ite_false]
+  obtain ⟨st, S1, S2⟩ := Tw.struct Wd w2 hM
   obtain ⟨q', x', k', a', b', a0, a1, a2, a3, R1, ha, R2, -⟩ := Tw.trow Wd
   have w4 := R1.rd (by omega) 4 (by simp); have w5 := R1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w4 w5
   have a0' : a' ≠ 0 := fun e => by rw [e] at ha; simp at ha
@@ -183,7 +190,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · have pw := E.2 ew.symm
             subst pw
             simp only [ite_true, ew, ne_eq, not_true_eq_false, ite_false]
-            rw [ew] at S1 F R2 Tw
+            rw [ew] at S1 S2 F R2 Tw
             simp only [S1, Option.bind_some]
             cases e : fldEq ss c (t.drop (t0 t (i + 2)).toNat) with
             | none => rw [e] at F; exact absurd F v0
@@ -199,7 +206,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
               have fl := flds_len (by omega) R2
               simp only [v1, Option.map_some]
               rw [t214_eq ht (by omega) Wd ⟨m, _, rfl, hm⟩ 0 _ _ _ _ _ (by rw [List.length_take]; omega) RT,
-                keep_eq (s := st) (14 :: m) 0 k _ (by rw [show st.flds = flds ss c by simp [flds, S1]]; simp)]
+                keep_eq (s := st) (14 :: m) 0 k _ (by rw [← S2]; simp)]
               rw [t257_ok r7 (T10 G3), lb_add, t219_ok Wd (.inr G3)]
               refine .inr ⟨by simp [bpush], _, ?_, by omega, F6, F5⟩
               exact goes_push hu H (k := .wth _ k _) ⟨rfl, ⟨m, _, rfl, hm⟩, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _

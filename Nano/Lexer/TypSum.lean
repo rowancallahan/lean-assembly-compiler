@@ -23,6 +23,7 @@ theorem Rows.map {α β} {R : α → UInt64 → UInt64 → Prop} {R' : β → UI
   induction H with
   | nil => exact .nil
   | cons h1 h2 _ ih => exact .cons h1 (hR _ _ _ h2) ih
+theorem Rows.tys {l a b} (H : Rows (FldR t ss P) u a b l) : Rows (ParR P) u a b (l.map (·.ty)) := H.map fun _ _ _ h => h.2.2.1
 theorem At.one {p : Nat} {a b : UInt64} (h : At u p [a]) (h' : At u p [b]) : a = b := by
   have h := h.get 0 (by simp); rw [h'.get 0 (by simp)] at h; exact h.symm
 theorem at_sum (l : List Nat) (i : Nat) : (l.take (i + 1)).sum = (l.take i).sum + l.getD i 0 := by
@@ -159,6 +160,12 @@ theorem kd_gt {c : Nat} (hM : isM ss c = true) : 2 < kd ss c ↔ isSum ss c = fa
     by_cases f : s.flds = []
     · simp only [f, ite_true]; cases s.eq <;> simp
     · simp only [f, ite_false]; cases s.opt <;> simp [cs, f]
+theorem ar_sum (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) {x : Nat} (hx : arity ss c x ≠ 0) : isSum ss c = true := by
+  obtain ⟨s, _, _, _, _, r, cs, -, -, -, -, -, -, -, -, -, hs⟩ := h.ctr Wd hM
+  have := sum_le s.ars (x + 1); rw [at_sum] at this
+  simp only [arity, r] at hx
+  have f : s.flds ≠ [] := fun e => by rw [e] at hs; simp only [List.tail_nil, List.length_nil] at hs; omega
+  simp [isSum, r, cs, f]
 theorem isSum_isM {c : Nat} (h : isSum ss c = true) : isM ss c = true := by
   unfold isSum at h; unfold isM; split at h <;> simp_all
 /-- the field rows of the constructor `x`: those before, its own, those after -/
