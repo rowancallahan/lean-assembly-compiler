@@ -48,7 +48,7 @@ def eq(t):                            # in `g`, where the enums are compared
 B = []
 for n, f in (('swap', ren({'red': 'green', 'green': 'red'})), ('other', ren({'red': 'green', 'green': 'blue', 'blue': 'red'})), ('last', last), ('bool', boolean), ('eq', eq)):
     B += [(f'{n}_{x["id"]}', T[x['id']], f(T[x['id']])) for x in R + Q[::4] if x['verdict'] == 'proved' and f(T[x['id']]) != T[x['id']]]
-Z = check(items(B), jobs=J); z = collections.Counter(x['verdict'] for x in Z); W = {n: (u, t) for n, u, t in B}
+Z = check(items(B), jobs=J, timeout=120); z = collections.Counter(x['verdict'] for x in Z); W = {n: (u, t) for n, u, t in B}
 pr = [x['id'] for x in Z if x['verdict'] == 'proved']
 for i, x in differ([(i, *W[i]) for i in pr], J).items():
     if x is not None: bad += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
