@@ -70,7 +70,7 @@ selftest() { # selftest NAME MODE
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
 plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
-plant open '!isId d.body || p.all' 'true || p.all'
+plant open ': Bool := p.all fun d => (nodes f d.body).all (openN f p)' ': Bool := true || p.all fun d => (nodes f d.body).all (openN f p)'
 if PLANT=1 EVERY=11 python3 "$H/grid.py" "$O/open/$C" "$O/p_open" > "$O/p_open.out" 2>&1; then echo "FAIL: grid.py does not find the planted mistake \`open\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped for another reason"; tail -5 "$O/p_open.out"; F=1; }; echo "== planted mistake \`open\`: $(head -1 "$O/p_open.out")"
 plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
