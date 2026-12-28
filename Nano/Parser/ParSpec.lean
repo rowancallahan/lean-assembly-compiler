@@ -57,9 +57,6 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
 /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`) -/
 inductive Sh | uw | bf | ls | nt | p (a b : Sh) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
-def Sh.hasN : Sh → Bool | .nt => true | .p a b => a.hasN || b.hasN | _ => false
-/-- a tuple with a Nat in it: not supported yet -/
-def Sh.pairN : Sh → Bool | .p a b => a.hasN || b.hasN | _ => false
 
 /-- binding / parameter kinds -/
 inductive Ps | inp | fuel | sh (s : Sh) deriving DecidableEq, Repr
@@ -80,14 +77,14 @@ def Ty.join : Ty → Ty → Option Ty
 def isU : Ty → Bool | .s .uw => true | .lit => true | _ => false
 /-- an operand of a comparison: a UInt64 or a Nat -/
 def isNum : Ty → Bool | .s .nt => true | t => isU t
-/-- the shape of a tuple field of this type; no Nat -/
+/-- the shape of a tuple field of this type (a plain number: only where the tuple's type is known, `NumSpec`) -/
 def tyShape : Ty → Option Sh
-  | .s s => if s.hasN then none else some s
+  | .s s => some s
   | .lit => some .uw
   | _ => none
 
 /-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
-def tyLet : Ty → Option Sh | .lit => some .nt | .s .nt => some .nt | t => tyShape t
+def tyLet : Ty → Option Sh | .lit => some .nt | t => tyShape t
 
 inductive Nd
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
@@ -449,7 +446,6 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           let sts := revSt.reverse.eraseIdx j
           let ps : List Ps := stateKinds false sts
           let res := trRes resT
-          if res.pairN || ps.any (fun p => match p with | .sh s => s.pairN | _ => false) then none else
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
           | .k 18 :: r1 =>
@@ -494,7 +490,6 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
             match r3 with
             | .k 9 :: r4 =>
               let (env, ps, npw) := bindSlots 0 false groups
-              if (trRes resT).pairN || ps.any (fun p => match p with | .sh s => s.pairN | _ => false) then none else
               let cx0 : Cx := { defs := defs, env := env.reverse, self := none }
               (pExpr fuel cx0 false r4 npw).bind fun (b, tb, r5, nx) =>
                 let res := trRes resT
