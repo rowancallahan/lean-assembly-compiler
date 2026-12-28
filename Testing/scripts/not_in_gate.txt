@@ -177,3 +177,18 @@ Testing/trialexport/one.sh | tool | by hand: what the tool says about one progra
 Testing/trialexport/run.sh | tool | driver of the first prototype
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
+Testing/nano/attack/attack.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/binders2.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/brute_names.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/checked7.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/dotted8.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/elab3.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/green5.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/kinds4.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/layout1.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/mix6.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/names1.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/new9.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/ns10.py | tool | by hand: attack on the rules of the new types, hours of programs against real Lean (Testing/notes/ATTACK.md)
+Testing/nano/attack/borrow/borrow_programs.py | tool | prototype of a proposed ownership rule (Testing/notes/OWN_BORROW.md)
+Testing/nano/attack/borrow/borrow_rules.lean | tool | prototype of a proposed ownership rule (Testing/notes/OWN_BORROW.md)
