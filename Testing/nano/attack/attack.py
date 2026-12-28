@@ -2,7 +2,7 @@
 """attack.py DIR IDEAS.py [IDEA ..] : programs written against the rules of structures, enums, `Bool` and `==`, by someone who wrote none of the rules (Testing/notes/ATTACK.md).
 IDEAS.py defines `ideas()`: {idea: [(name, text)]}.  Every program is judged ALONE, at the ROOT namespace (enumnative/both.py puts programs into namespaces, which hides clashes with Lean's
 root names), by real Lean (Prelude + text, `m` run on IN) and by every compiler binary BINS="name=file .." on nanorun.  A BAD line: accepted by a compiler and refused by Lean, or another value.
-Exit 1 if there is one.  NOENUM=1: only programs without enums and `Bool` (for a compiler that has structures alone); SAMPLE=n: every n-th program; ALL=1: a line per program.
+Exit 1 if there is one.  NOENUM=1: only programs without enums and `Bool` (for a compiler that has structures alone); ENUM=1: only the others; SAMPLE=n: every n-th program; ALL=1: a line per program.
 nanorun: `cc -O2 Testing/nano/v2self/run/nanorun.c -o nanorun`.  UNPROVEN test glue."""
 import collections, importlib.util, os, re, subprocess, sys
 from multiprocessing import Pool
@@ -41,6 +41,7 @@ if __name__ == "__main__":
         for idea in sys.argv[3:] or I:
             P = list({t: (n, t) for n, t in I[idea]}.values())
             if os.environ.get("NOENUM"): P = [z for z in P if not re.search(r"\b(inductive|Bool|deriving|true|false)\b", z[1])]
+            if os.environ.get("ENUM"): P = [z for z in P if re.search(r"\b(inductive|Bool|deriving|true|false)\b", z[1])]
             P = P[::int(os.environ.get("SAMPLE", 1))]
             if not P: print(f"{idea}: no program left"); continue
             R = pool.map(job, [(f"{idea}.{k}", p) for k, p in enumerate(P)], chunksize=2)
