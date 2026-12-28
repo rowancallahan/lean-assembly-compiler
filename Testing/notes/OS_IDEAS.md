@@ -16,3 +16,15 @@ platforms the compiled binary; security properties such as separation are proved
 The processor models may cover part of this (Sail's RISC-V has privilege levels and page tables); not checked.
 
 **A first step that is small:** one device with few registers, a serial port in QEMU, with a specification of its own: "the bytes given are the bytes sent, in order".
+
+## On a real machine: a ThinkPad T480 (x86-64, the owner's question; long term, everything ported by the owner)
+
+From general knowledge of the machine, not tried. Always in QEMU first: the laptop has no serial port, so a crash there shows nothing.
+
+1. **Now, under Linux:** the tools of `Testing/programs/cli` are ordinary x86-64 programs.
+2. **First thing without an operating system: a program started by the firmware (UEFI) from a USB stick.** The firmware gives text output, the keyboard, a picture memory and the memory map, so no driver is needed. A thin starter (C, not proved)
+   passes the input to nano's code and shows the output. nano writes the logic as one step, `state and key -> new state and screen`, called again for each key: a calculator, a line editor, snake.
+   Fits what nano can do today: the state is a list of bytes, the memory is new for each call. A full 1920x1080 picture is 8.3 MB, under the 15 MiB output block; the text mode is easier.
+   To check: today's proofs want all blocks between 2 and 3 GiB, and a laptop has no free memory in part of that range. The starter would set up page tables that put other memory there.
+3. **Then port piece by piece, each replacing something the firmware did:** characters onto the picture memory; the keyboard (the internal one of ThinkPads speaks the old PS/2 protocol, small); the timer; only then storage (NVMe, medium). Leave wifi, graphics acceleration and power management.
+   Each needs reads and writes with an effect, which `Spec` does not have.
