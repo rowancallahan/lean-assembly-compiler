@@ -8,7 +8,7 @@ step of `main_checks.sh` or in `Testing/scripts/not_in_gate.txt` with a reason, 
 | test files (scripts, Lean drivers, expected-output files) | 280 | 283 |
 | run by a gate step | 82 | 126 |
 | not run: tool, not a test | | 87 |
-| not run: proposed for deletion (nothing deleted) | | 67 |
+| deleted (section 4) | | 67 |
 | not run: data a step uses in a way the check cannot see | | 4 |
 
 **No test found a wrong accept or a wrong value.** Every failure was a stale test.
@@ -53,7 +53,9 @@ Each case is now two: the old text must be refused, the typed one accepted.
 | `let q := (if c == 0 then 97 else (if c == 1 then c else c >>> 2)); q` | plain number in `then`, shift in `else` |
 | 8 cases with `let v := (let (p, q) := (c, c); …); …`, or the same block in an `if` | a block whose type is not known from outside (rule 5) |
 
-## 4. Proposed for deletion (67 files; reasons per file in `not_in_gate.txt`)
+## 4. Deleted (67 files, approved by the owner on 2026-12-28)
+The last commit that has them is 0fdf1c300: `git checkout 0fdf1c300 -- FILE` brings one back; the reason per file is in its `Testing/scripts/not_in_gate.txt`.
+
 * **Cannot run** (`Legacy/`, `Testing/asm`, their data or their drivers are gone): the tests of nano v1/v2 in `Testing/nano/*.py`, `selfrun/`, `selfrun_s3/`, `v2f/`; `v2self/check.sh`,
   `selfcompile.sh`, `inventory.py`, `ref_check.py`; `asm-arm/run.py`, `setup/box.sh`, `dashboard/`, `GenOkGenl.lean`, `genl/SHA256SUMS`. They tested compilers that no longer exist. For today's:
   `selfhost` (fixpoints), `fuzz_lean`, `terms`, `kernels` and `regress` test the same questions.
@@ -61,6 +63,21 @@ Each case is now two: the old text must be refused, the typed one accepted.
 * **Covered by another test**: `spot_check.sh` and `run_check.py` (by `terms`), `arm/fuzz/fuzz.py` and `bufdiff.py` (by `fuzz_arm.py`, `armfuzz.py`), `boot/qemu_regress.py`
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
+
+### Data left over (NOT deleted, not part of the approval above)
+Files that only the deleted scripts read, or nothing. Found by file name in all scripts, Lean files and build files at 765adfbb; logs under `notes/archive` may still cite them.
+
+| files | bytes | was used by |
+|---|--:|---|
+| `asm-arm/` (all 4) | 5,901 | input and output of `asm-arm/run.py`, the v1 ARM sort |
+| `dashboard/` (both) | 201,454 | page and data of `build.py`, `yield.py` |
+| `nano/driver.c`, `nano/elabb_end.tmpl`, `nano/elabb_step.tmpl` | 6,772 | C driver and templates of the nano v1 tests and generators |
+| `nano/selfrun/` (all 4), `nano/selfrun_s3/` (both) | 37,521 | logs and cases of two self-runs of nano v1 |
+| `nano/v2f/` (all 32) | 8,229 | hand cases of `v2f/fuzz.py`; the comment in `Nano/Main/Prelude.lean` names `Prelude.lean.txt` |
+| `nano/v2self/c_source_ast.bin`, `c_source_input.txt`, `self_S_sigs.txt` | 148,773 | an older text of the compiler and its tables |
+| **together: 50 files** | **408,650** | |
+
+To check by hand first: 12 exports `denotes_real/tiny*.ndjson` (36 MB, without `tinyg` and `tinyt`). No script names them, but some build the name from a tag, and their README calls the sources pinned.
 
 ## 5. The random generators
 A refused program tests nothing, and the number rule had made some generators weak. Unmutated programs that nano accepts:
