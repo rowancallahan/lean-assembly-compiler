@@ -21,10 +21,10 @@ real Lean 4.35.0-rc3, values on 5 inputs. **Wrong** = nano accepts and Lean refu
 | file | ideas | programs (structures / all) | old | merged |
 |---|---|--:|---|---|
 | struct11 | pipes, operators, scrutinees, conditions, numbers inside structure values, fields by number, `(f a).x`, `⟨a, b⟩` patterns, two structures of one shape, counter places, `_`, namespaces, headers, tuples, limits | 21,727 / 21,727 | – | 1 in 40; limits all (703) |
-| names1 | field, constructor, instance names, order | 151 / 863 | found hole 1 | – |
+| names1 | field, constructor, instance names, order | 151 / 873 | found hole 1 | – |
 | kinds4 | a value of every type in every place, late types in 11 contexts | 5,479 / 10,451 | found hole 2, clean after the fix | – |
 | binders2 | what a pattern or a parameter hides, fields by number, patterns, headers | 1,376 / 1,443 | clean | – |
-| layout1 | every gap between tokens, 21 kinds | 9,785 / 15,000 | clean (without the short forms, which are new) | – |
+| layout1 | every gap between tokens, 21 kinds | 9,785 / 15,725 | clean (without the short forms, which are new) | – |
 | elab3 | types Lean finds late, numbers left of an operator, `Bool` expressions | 3,276 / 11,287 | clean | – |
 | checked7, dotted8, brute_names | names Lean checks | 6,246 / 6,498 | found hole 3 | dotted8: clean but for hole 3 |
 | green5 | green's features: root names, hidden defs, scopes, nano's own words | 4,216 / 4,236 | only `main` | – |
@@ -55,4 +55,3 @@ real Lean 4.35.0-rc3, values on 5 inputs. **Wrong** = nano accepts and Lean refu
 * **`Buf` and `List UInt8` next to structures**: only as a wrong value in a field (kinds4) and as parameters in a few programs.
 * **Attributes and `private`** on defs with structure parameters; comments inside a declaration only through layout1.
 * **Size limits** of the stages (2^24 words, 255 bytes and more of a name after `.1`): only up to 40 fields, names of 260 characters, 13 levels.
-* **Error position of Lean's `Nat` defaults in fields used across defs** with more than one level of calls.
