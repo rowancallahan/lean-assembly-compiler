@@ -1,3 +1,4 @@
+-- uses: Num
 /-! ## What a FAT32 disk means. A disk is a function from the number of a sector to its 512 bytes. -/
 /-- `n` bytes from place `i`, the low one first, as a number -/
 def le (l : List UInt8) (i : Nat) : Nat → Nat
@@ -73,10 +74,6 @@ def host (D : Nat → List UInt8) (path : List (List UInt8)) : Nat → List Nat 
     | _ => some none
 
 /-! ## Numbers -/
-theorem ad (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) : (a + b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add]; omega
-theorem mu (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) : (a * b).toNat = a.toNat * b.toNat := by rw [UInt64.toNat_mul]; exact Nat.mod_eq_of_lt h
-theorem lt' (a b : UInt64) : a < b ↔ a.toNat < b.toNat := UInt64.lt_iff_toNat_lt
-theorem eq' (a b : UInt64) : (a == b) = decide (a.toNat = b.toNat) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, UInt64.toNat_inj]
 theorem rd_lt (x : List UInt8) (p : UInt64) : (rd x p).toNat < 256 := by rw [rd, UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
 theorem b4_nat (x : List UInt8) (p : UInt64) : (b4 x p).toNat = (rd x p).toNat * 16777216 + (rd x (p + 1)).toNat * 65536 + (rd x (p + 2)).toNat * 256 + (rd x (p + 3)).toNat := by
   have h0 := rd_lt x p; have h1 := rd_lt x (p + 1); have h2 := rd_lt x (p + 2); have h3 := rd_lt x (p + 3)

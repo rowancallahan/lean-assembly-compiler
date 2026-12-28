@@ -1,3 +1,4 @@
+-- uses: Num Blocks
 /-! ## What the picture should be. A letter is a byte and the number of its colour. -/
 /-- the text in rows of at most `c` letters; `l` is the row so far -/
 def wrap (c : Nat) (l : List (UInt8 × UInt8)) : List (UInt8 × UInt8) → List (List (UInt8 × UInt8))
@@ -20,10 +21,6 @@ def ask (c r w h : UInt8) (y n : Nat) (colours font : List UInt8) (text : List (
   c :: r :: w :: h :: .ofNat (y / 256) :: .ofNat y :: .ofNat (n / 256) :: .ofNat n :: (colours ++ (font ++ text.flatMap fun b => [b.1, b.2]))
 
 /-! ## Numbers and loops -/
-theorem ad (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) : (a + b).toNat = a.toNat + b.toNat := by rw [UInt64.toNat_add]; omega
-theorem mu (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) : (a * b).toNat = a.toNat * b.toNat := by rw [UInt64.toNat_mul]; exact Nat.mod_eq_of_lt h
-theorem lt' (a b : UInt64) : a < b ↔ a.toNat < b.toNat := UInt64.lt_iff_toNat_lt
-theorem eq' (a b : UInt64) : (a == b) = decide (a.toNat = b.toNat) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, UInt64.toNat_inj]
 theorem rd_nat (x : List UInt8) (p : UInt64) : (rd x p).toNat = (x.getD p.toNat 0).toNat := by rw [rd, UInt8.toNat_toUInt64]
 theorem rd_lt (x : List UInt8) (p : UInt64) : (rd x p).toNat < 256 := by rw [rd_nat]; exact UInt8.toNat_lt _
 /-- a loop from i up to e that appends something in each round -/
@@ -39,22 +36,6 @@ theorem loop (f : Nat → UInt64 → List UInt8 → List UInt8) (g : Nat → Lis
       rw [h1 n i o k, ih _ _ (by omega), e1, show e.toNat - i.toNat = (e.toNat - (i.toNat + 1)) + 1 by omega, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map, List.append_assoc]
       simp only [Nat.add_zero, Nat.succ_eq_add_one, Nat.add_assoc, Nat.add_comm 1]
     · rw [h2 n i o k, show e.toNat - i.toNat = 0 by omega]; simp
-/-- blocks of the same length, one after another -/
-theorem blocks (w : Nat) (f : Nat → List UInt8) (n : Nat) (hf : ∀ k, (f k).length = w) : ((List.range n).flatMap f).length = n * w ∧
-    ∀ k j, k < n → j < w → ((List.range n).flatMap f).getD (k * w + j) 0 = (f k).getD j 0 := by
-  induction n with
-  | zero => exact ⟨by simp, fun k j h => by omega⟩
-  | succ n ih =>
-    rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
-    refine ⟨by rw [List.length_append, ih.1, hf, Nat.succ_mul], fun k j hk hj => ?_⟩
-    simp only [List.getD_eq_getElem?_getD] at ih ⊢
-    by_cases h : k < n
-    · have : (k + 1) * w ≤ n * w := Nat.mul_le_mul_right _ h
-      rw [Nat.succ_mul] at this
-      rw [List.getElem?_append_left (by rw [ih.1]; omega)]; exact ih.2 k j h hj
-    · have : k = n := by omega
-      subst this; rw [List.getElem?_append_right (by rw [ih.1]; omega), ih.1, Nat.add_sub_cancel_left]
-
 /-! ## The program -/
 section
 variable (c r w h : UInt8) (y0 n0 : Nat) (colours font : List UInt8) (text : List (UInt8 × UInt8)) (hy : y0 < 65536) (hn : n0 < 65536) (hc : colours.length = 51) (hf : font.length = 256 * w.toNat * h.toNat)
