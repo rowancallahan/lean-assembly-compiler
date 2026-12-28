@@ -45,17 +45,15 @@ theorem lb_two (l : Nat) : lb l = 2 ↔ 1 < l := by unfold lb; split <;> (try sp
 theorem headD_drop (j : UInt64) : (t.drop j.toNat).headD 0 = bget t j := by
   rw [BufL.bget_eq_getD, List.getD_eq_getElem?_getD, ← List.head?_drop]; cases t.drop j.toNat <;> rfl
 /-- the flag inside a field's value -/
-def inl (l c : Nat) (r : W) : Nat := if wrap l c r then 2 else l
+def inl (l c : Nat) : Nat := if wrap l c then 2 else l
 /-- `t257` is `wrap` -/
-theorem t257_ok {r c i : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : c = 10 ↔ cn = 1) :
-    t257 t u r c i = if wrap l cn (t.drop i.toNat) then 1 else 0 := by
-  simp only [t257, h, wrap, headD_drop, beq_iff_eq, lb_one, hc, Bool.and_eq_true, Bool.or_eq_true, or_assoc]
-  by_cases a : l = 1 <;> by_cases b : cn = 1 <;> simp only [a, b, true_and, false_and, and_false, ite_true, ite_false]
-  repeat' split
-  all_goals first | rfl | (exfalso; simp_all)
-theorem lb_add (l c : Nat) (r : W) : lb l + (if wrap l c r then 1 else 0) = lb (inl l c r) := by
+theorem t257_ok {r c : UInt64} {l cn : Nat} (h : bget u (r + 7) = lb l) (hc : c = 10 ↔ cn = 1) :
+    t257 u r c = if wrap l cn then 1 else 0 := by
+  simp only [t257, h, wrap, beq_iff_eq, lb_one, hc, Bool.and_eq_true]
+  by_cases a : l = 1 <;> by_cases b : cn = 1 <;> simp [a, b]
+theorem lb_add (l c : Nat) : lb l + (if wrap l c then 1 else 0) = lb (inl l c) := by
   unfold inl; split
-  · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1.1]; rfl
+  · rename_i h; simp only [wrap, Bool.and_eq_true, beq_iff_eq] at h; rw [h.1]; rfl
   · simp
 theorem t219_ok (b : Bool) (o : W) : t219 (if b then 1 else 0) o = o ++ opn b := by
   cases b
@@ -64,6 +62,16 @@ theorem t219_ok (b : Bool) (o : W) : t219 (if b then 1 else 0) o = o ++ opn b :=
     simp [t219, opn, this]
 theorem t223_ok {z : UInt64} {b : Bool} (h : z = 1 ↔ b = true) (o : W) : t223 z o = o ++ shut b := by
   simp only [t223, beq_iff_eq, h]; cases b <;> simp [shut, bpush]
+/-- **an operand `w` of type `t`**; an argument of `P.mk` is a field's value (`opnd`'s `fin`) -/
+def atom (s : St) (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
+  (done s t).map fun (w', s2) => (opn (inFld s && wrap s.l t) ++ w ++ shut (inFld s && wrap s.l t) ++ w', s2, r)
+theorem atom_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
+    {c : UInt64} {cn : Nat} (hc : TyR P cn c) {i j : UInt64} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (o w : W)
+    {z : UInt64} (hz : z = if (inFld s && wrap s.l cn) = true then 1 else 0) :
+    StepOk t ss P ds u o i (atom s w cn (t.drop j.toNat)) (t212 u r c j (t223 z (t219 z o ++ w))) := by
+  rw [hz, t219_ok, t223_ok (b := inFld s && wrap s.l cn) (by split <;> simp_all)]
+  have := fin_ok hu Wd H hc hij hj o (opn (inFld s && wrap s.l cn) ++ w ++ shut (inFld s && wrap s.l cn))
+  simpa only [atom, List.append_assoc] using this
 /-- `t222`: the end of a value inside `( @ ( … ) )` -/
 theorem t222_ok {r s : UInt64} {l l2 : Nat} (h : bget u (r + 7) = lb l) (h2 : bget u (s + 7) = lb l2) (o : W) :
     t222 u r s o = o ++ shut (l2 == 1 && decide (1 < l)) := by
@@ -156,7 +164,7 @@ theorem copy_ok (ht : Txt t) {i j : UInt64} (h1 : i.toNat ≤ j.toNat) (h2 : j.t
 def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W × St × W)
   | [n] => if (s.env.lookup n).isSome then none else
       (ds.find? fun d => d.name == n).bind fun d =>
-        if d.ps = [] then (done s d.res).map fun (w', s2) => (14 :: m ++ w', s2, r)
+        if d.ps = [] then atom s (14 :: m) d.res r
         else if inArgs s then none else some (14 :: m, push s (.args d.ps d.res false) 0 0, r)
   | [n, m'] => if (s.env.lookup n).isSome ∨ m' ≠ MK ∨ inArgs s = true then none else
       (codeOf ss n).bind fun c => (row ss c).map fun t => ([6], push s (.args (t.flds.map (·.ty)) c true) 0 s.l, r)
@@ -164,7 +172,7 @@ def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W �
 /-- what `opnd` does at the name `14 :: m` -/
 def nameR (ss : List S) (ds : List D) (s : St) (m r : W) : Option (W × St × W) :=
   match local? ss s.env (14 :: m) with
-  | some (c, n) => (done s c).map fun (w', s2) => (valW ss c n ++ w', s2, r)
+  | some (c, n) => atom s (valW ss c n) c r
   | none => glbR ss ds s m r (pieces m)
 theorem opnd_name (s : St) {ts m r : W} (h : splitTok ts = some (14 :: m, r)) : opnd ss ds s ts = nameR ss ds s m r := by
   simp only [opnd, h, Option.bind_some, nameR]

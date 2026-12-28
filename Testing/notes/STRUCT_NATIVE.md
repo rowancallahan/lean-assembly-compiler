@@ -395,3 +395,25 @@ The same happened with `P` as the result type and with `P.mk` in a body. Now the
 
 On the third batch (merged with struct1c): `B2.bin` is 680,728 bytes, 82,968 over that batch (597,760).
 `names.py 5` 1,112 programs, `cmp.py 5` 1,260, `grid.py 121` 1,052, `pat.py`, `proj.py`, `combo.py`: 0 wrong.
+
+## A wrong accept in every version up to b9dfe8fa: a field's type was not checked inside a `let` (2026-12-28)
+
+    let b := bpush bnew a; let q : P := ⟨b, a⟩; q.y          -- `P.x` is a UInt64, `b` a Buf
+
+nano accepted this and Lean refuses it; the same with `P.mk`, `{ x := … }`, `with`, a list, a pair. The stage has one code for all types without a structure and leaves them to the
+parser. At a parameter or a result the parser sees the type. The value of a `let` has none, so a pair with a wrong part passed. No valid program was compiled wrongly.
+
+* **Rule now:** inside a `let` value, every value of a `UInt64` field is written as `( @ ( … ) )`, not only one that starts with a number, `(` or `if`. The parser then checks its type
+  against the parameter of `@`. So a value whose type the stage does not know is never taken on trust. `TypSpec.wrap` became shorter: it no longer looks at the value.
+* **Cost:** +260 bytes in `B2.bin` (680,988); 17 instructions per such field at run time. Exact codes for `Buf`, lists and the rest would save the call; they come with buffer fields.
+* **Refused more:** only a `let` as a field's value without parentheses (`⟨let z := b; z, a⟩`).
+* **Why the tests missed it:** all field values in them were `UInt64`. New: `fldty.py` (values of every type in every way to build x place x use) and `typeplace.py`
+  (every type a value can have in every place that expects each type; `plain`: without structures).
+
+| test | programs | Lean accepts | nano accepts | wrong |
+|---|--:|--:|--:|--:|
+| `fldty.py 11` | 4,680 | 976 | 725 | 0 |
+| `typeplace.py 3` | 2,467 | 323 | 215 | 0 (41 with the old compiler) |
+| `typeplace.py plain` | 2,262 | 394 | 243 | 0 |
+
+`keep_round1_batch_next9` (no structures) accepts the same 243 of the last row: the hole was only in the structures.

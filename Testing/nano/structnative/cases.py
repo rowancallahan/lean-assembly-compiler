@@ -206,4 +206,9 @@ PROBE = [
 ("p_doc_struct", "/-- doc -/\n" + P + M, None),
 ("p_struct_same_line_def", "structure P where x : UInt64 def f (p : P) : UInt64 := p.x\n" + M, None),
 ("p_two_structs_line", "structure P where x : UInt64 structure Q where y : UInt64\n" + M, None),
+("r_buf_field", P + "def f (a : UInt64) : UInt64 := let b := bpush bnew a; let q : P := ⟨b, a⟩; q.y\n" + M, "R"),
+("r_buf_field_mk", P + "def f (a : UInt64) : UInt64 := let b := bpush bnew a; let q := P.mk b a; q.y\n" + M, "R"),
+("r_pair_field", P + "def f (a : UInt64) : UInt64 := let b := (a, a); let q : P := ⟨b, a⟩; q.y\n" + M, "R"),
+("r_buf_field_read", P + "def f (a : UInt64) : UInt64 := let b := bpush bnew a; let q : P := ⟨b, a⟩; bget q.x 0\n" + M, "R"),
+("r_list_field", P + "def f (a : UInt64) : UInt64 := let q : P := ⟨put [] a, a⟩; q.y\n" + M, "R"),
 ]

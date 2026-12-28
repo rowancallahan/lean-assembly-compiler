@@ -7,6 +7,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.abspath(HERE+"/../
 S=os.environ["OUT"]   # the work folder build.sh used
 B2=ROOT+"/Testing/nano/v2self/B2.bin"
 PRE=open(ROOT+"/Nano/Main/Prelude.lean").read().split("-/",1)[1]
+OWN=False
 ENV=dict(os.environ,LEAN_PATH=S+"/ol")
 INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
 def nano(W):
@@ -16,7 +17,10 @@ def nano(W):
     # the compiler itself (B2.bin on nanorun): it accepts exactly the programs that have a term (`emitXs`)
     for n,x in v.items():
         p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.src",f"{W}/{n}.bin","1900"],capture_output=True,text=True)
-        if ("a0 = 0 " in p.stderr)!=(x=="ACCEPT") or "a0 =" not in p.stderr: v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
+        assert "a0 = 0 " in p.stderr or "a0 = 1 " in p.stderr,(W,n,p.stderr)
+        # OWN=1 (programs with buffers): the ownership stage, which `emitXs` does not have, may refuse more
+        if OWN and x=="ACCEPT" and "a0 = 1 " in p.stderr: v[n]="REJECT own"
+        elif ("a0 = 0 " in p.stderr)!=(x=="ACCEPT"): v[n]=f"DISAGREE rules: {x}, compiler: {p.stderr}"
     bad=[(n,x) for n,x in v.items() if "DISAGREE" in x]; assert not bad,(W,bad[:5])
     return v
 def machine(W,n):
