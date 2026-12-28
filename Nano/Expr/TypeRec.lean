@@ -214,7 +214,7 @@ def tk (w : UInt64) : Tok := .k w.toNat
 def Reads (w : W) (sh : Sh) : Prop := ∀ f rest, w.length < f → pTyAtom f (w.map tk ++ rest) = some (.sh sh, rest)
 
 /-- the defs that the types stage puts in front of a program that needs them: the identity on `UInt64`, on `Buf` and on `List UInt8` -/
-def Helpers (p : W) : Prop := ∃ a b c : Bool, p = (if a then AscSpec.IDDEF else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
+def Helpers (p : W) : Prop := ∃ a d b c : Bool, p = (if a then AscSpec.IDDEF else []) ++ (if d then AscSpec.IDDEFK else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
 
 /-- **what the records `rs` say about the program `src`**, from the words the types stage reads on; that the lexer and the earlier stages leave
 the declarations of the text alone is tested, not proved -/

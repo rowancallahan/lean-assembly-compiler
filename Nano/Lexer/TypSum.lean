@@ -51,8 +51,8 @@ theorem cends_at {b : Nat} {cs : List W} {ar : List Nat} {k : Nat} {c : W} (h : 
       rw [ih h]; cases ar with
       | nil => simp
       | cons a ar => simp only [List.headD_cons, List.tail_cons, List.take_succ_cons, List.sum_cons]; congr 2; omega
-theorem isM_lt {c : Nat} (h : isM ss c = true) : 4 ≤ c := by
-  rcases Nat.lt_or_ge c 4 with h' | h'
+theorem isM_lt {c : Nat} (h : isM ss c = true) : 5 ≤ c := by
+  rcases Nat.lt_or_ge c 5 with h' | h'
   · simp [isM, row, h'] at h
   · exact h'
 /-- what stands in the row of a type with constructors -/

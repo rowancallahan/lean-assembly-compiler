@@ -115,13 +115,15 @@ theorem t380_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
     · simp only [r0, ite_true, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
     obtain ⟨cn, T1, T2, T3, T4⟩ := TT r0
     have c2 : c = 27 ↔ cn = 2 := T1.eq_iff Wd (.inl (.inr (.inl ⟨rfl, rfl⟩)))
-    have c3 : c = 37 ↔ cn = 3 := T1.eq_iff Wd (.inl (.inr (.inr ⟨rfl, rfl⟩)))
-    simp only [r0, ite_false, c2, c3]
+    have c3 : c = 37 ↔ cn = 3 := T1.eq_iff Wd (.inl (.inr (.inr (.inl ⟨rfl, rfl⟩))))
+    simp only [r0, ite_false, c2, c3, T1.n4 Wd]
     by_cases e2 : cn = 2
     · simp only [e2, ite_true, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
     by_cases e3 : cn = 3
     · simp only [e3, ite_true, ite_self, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
-    simp only [e2, e3, ite_false]
+    by_cases e4 : cn = 4
+    · simp only [e4, ite_true, ite_self, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
+    simp only [e2, e3, e4, ite_false]
     by_cases h7 : bget t r = 7
     rotate_left
     · simp only [h7, ite_false]; exact .inl trivial
@@ -133,7 +135,7 @@ theorem t380_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
     rcases t380_ok ht hh n (r + 1) (u ++ w1) F (Wd.app _) (Sc.app _) (by omega) (by omega) (by omega) (by rw [List.length_append]; omega) with IH | ⟨fs, w2, d1, d2, d3, d4, d5, d6⟩
     · exact .inl IH
     · refine .inr ⟨xs.map (·, cn) ++ fs, w1 ++ w2, ?_, by rw [d2, List.append_assoc], by simp [b2, d3]; omega, ?_, d5, ?_⟩
-      · rw [x3]; simp only [cflds, a3, Option.bind_some, y3, T4, z3, e2, e3, or_self, ite_false, d1, Option.map_some]
+      · rw [x3]; simp only [cflds, a3, Option.bind_some, y3, T4, z3, e2, e3, e4, or_self, ite_false, d1, Option.map_some]
       · rw [← List.append_assoc, List.map_append]; exact (b3.app w2).append d4
       · rw [List.map_append, cost_app]; omega
 
@@ -233,7 +235,7 @@ theorem t310_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
 
 /-- `t321`: the tables with a new enum -/
 theorem t321_ok (Wd : World t ss P u) {h x k : UInt64} {n : W} {cs : List W} {q : Bool} {z : Buf} (Sc : Scope t ss P ds u h []) (x0 : x ≠ 0) (N : Nm t x n) (hd : ds.find? (fun d => d.name == n) = none)
-    (h47 : 47 ≤ u.length) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) (hk : k = if q then 4 else 3) (hz : 2 ≤ z.length ∧ z.length ≤ 200) (C : Rows (CtrR t) z 2 (bsize z) (cends u.length cs []))
+    (h47 : 60 ≤ u.length) (hu : u.length < 33554000) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) (hk : k = if q then 4 else 3) (hz : 2 ≤ z.length ∧ z.length ≤ 200) (C : Rows (CtrR t) z 2 (bsize z) (cends u.length cs []))
     (fl : ss = [] → bget u 0 = 0) :
     (t321 h x k z u).length = u.length + z.length + 11 ∧ (∃ w, t321 h x k z u = u ++ w) ∧
       World t (ss ++ [mkE n cs q]) (P ++ [bsize (t321 h x k z u) - 13]) (t321 h x k z u) ∧ Scope t (ss ++ [mkE n cs q]) (P ++ [bsize (t321 h x k z u) - 13]) ds (t321 h x k z u) (bsize (t321 h x k z u) - 13) [] := by

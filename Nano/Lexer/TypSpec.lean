@@ -468,7 +468,7 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
   | f :: st =>
     let s1 := back s f st
     /- the end of a value inside `( @ ( … ) )` -/
-    let e := shut (f.l != 2 && s.l == 2)
+    let e := shut (decide (f.l < 2) && decide (1 < s.l))
     /- the end `w` of a `( … )` whose value has type `t` -/
     let fin (w : W) (t : Nat) (r : W) : Option (W × St × W) := (done ss s1 t).map fun (w', s2) => (w ++ w', s2, r)
     match f.k with

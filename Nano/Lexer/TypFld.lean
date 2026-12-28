@@ -41,22 +41,22 @@ theorem t200_ge (ht : t.length < 16777216) : ∀ (n : Nat) (i b : UInt64), t200 
 theorem At.rdo {u : Buf} {p k : UInt64} {ws : W} (h : At u (p.toNat + k.toNat) ws) (hu : u.length < 33554432) (hw : 0 < ws.length) : bget u (p + k) = ws.getD 0 0 := by
   have := h.lt
   rw [BufL.bget_eq_getD, toU (by omega)]; exact h.get 0 hw
-theorem TyR.en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 4 ≤ c) : ∃ s, P[c - 4]? = some p ∧ ss[c - 4]? = some s ∧ row ss c = some s ∧ EnR t u p s := by
+theorem TyR.en (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 5 ≤ c) : ∃ s, P[c - 5]? = some p ∧ ss[c - 5]? = some s ∧ row ss c = some s ∧ EnR t u p s := by
   rcases h with h | ⟨_, h⟩
   · have := h.lt; omega
-  · have : c - 4 < P.length := (List.getElem?_eq_some_iff.1 h).1
+  · have : c - 5 < P.length := (List.getElem?_eq_some_iff.1 h).1
     rw [Wd.len] at this
-    have e : ss[c - 4]? = some ss[c - 4] := List.getElem?_eq_getElem this
-    exact ⟨_, h, e, by simp [row, show ¬ c < 4 by omega, e], Wd.en _ _ _ h e⟩
+    have e : ss[c - 5]? = some ss[c - 5] := List.getElem?_eq_getElem this
+    exact ⟨_, h, e, by simp [row, show ¬ c < 5 by omega, e], Wd.en _ _ _ h e⟩
 /-- the kind of a type code -/
 def kd (ss : List S) (c : Nat) : UInt64 := match row ss c with | some s => knd s | none => 0
 theorem t311_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : ExR P c p) : t311 u p = kd ss c := by
-  have small : c < 4 → kd ss c = 0 := fun h => by simp [kd, row, h]
+  have small : c < 5 → kd ss c = 0 := fun h => by simp [kd, row, h]
   rcases h with ⟨rfl, rfl⟩ | h
   · rw [small (by omega)]; rfl
   · have q := (h.pos Wd).2.2
     unfold t311
-    by_cases h4 : c < 4
+    by_cases h4 : c < 5
     · rw [small h4, ite_eq_left (by rw [UInt64.lt_iff_toNat_lt]; exact q.2 h4)]
     · obtain ⟨s, -, -, r, a, a0, f, e, -, -, h1, -⟩ := h.en Wd (by omega)
       rw [ite_eq_right (by rw [UInt64.lt_iff_toNat_lt]; exact fun h => h4 (q.1 h))]
@@ -315,13 +315,15 @@ theorem t264_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     have LL := h2.lt hu
     have ad : a.toNat < 33554432 := by
       by_cases hf : flds ss c = []
-      · rcases hc with (⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩) | ⟨c2, hP⟩
+      · rcases hc with (⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩) | ⟨c2, hP⟩
         · have g := Wd.base.get 14 (by simp)
           rw [← r4, BufL.bget_eq_getD, show ((10 : UInt64) + 4).toNat = 14 by decide, g]; exact (show (10 : UInt64).toNat < 33554432 by decide)
         · have g := Wd.base.get 31 (by simp)
           rw [← r4, BufL.bget_eq_getD, show ((27 : UInt64) + 4).toNat = 31 by decide, g]; exact (show (10 : UInt64).toNat < 33554432 by decide)
         · have g := Wd.base.get 41 (by simp)
           rw [← r4, BufL.bget_eq_getD, show ((37 : UInt64) + 4).toNat = 41 by decide, g]; exact (show (10 : UInt64).toNat < 33554432 by decide)
+        · have g := Wd.base.get 51 (by simp)
+          rw [← r4, BufL.bget_eq_getD, show ((47 : UInt64) + 4).toNat = 51 by decide, g]; exact (show (10 : UInt64).toNat < 33554432 by decide)
         · obtain ⟨s, -, -, r, a, a0, f, e, -, -, -, -, -, -, h, -⟩ := TyR.en Wd (.inr ⟨c2, hP⟩) c2
           have := noM s r
           have hf' : s.flds = [] := by simpa [flds, r, this] using hf
