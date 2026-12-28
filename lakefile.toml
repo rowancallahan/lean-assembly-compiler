@@ -16,3 +16,11 @@ root = "SimMain"
 [[lean_lib]]
 name = "Bytes"
 globs = ["Bytes.+"]
+
+[[lean_lib]]
+name = "Abstract"
+globs = ["Abstract.+"]
+
+[[lean_lib]]
+name = "Proofs"
+globs = ["Proofs.+"]
