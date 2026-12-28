@@ -109,6 +109,7 @@ import Nano.SelfHost.Cert.Defs105
 import Nano.SelfHost.Cert.Defs106
 import Nano.SelfHost.Cert.Defs107
 import Nano.SelfHost.Cert.Defs108
+import Nano.SelfHost.Cert.Defs109
 set_option maxRecDepth 100000
 namespace Cert
 open NanoMain ParSpec
@@ -732,11 +733,15 @@ theorem all_ok (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Al
    fun ms G => ⟨_, rfl, ok_614 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_615 inp ms hin G⟩,
    fun ms G => ⟨_, rfl, ok_616 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_617 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_618 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_619 inp ms hin G⟩,
+   fun ms G => ⟨_, rfl, ok_620 inp ms hin G⟩,
    trivial⟩
 
 /-- **the meaning of C's source text** (ParSpec's parse `PC.all`, `Sem`) is the Lean function `mLean`, up to the buffer capacity -/
 theorem sem_C (inp : List UInt8) (hin : inp.length < 18446744073709551616) : Ref (Sem κC PC.all inp) (Sh.mLean inp) := by
   have G := means_all inp κC (specs inp) PC.all [] 0 ⟨rfl, by simp⟩ (all_ok inp hin) rfl
-  have h := sem_of_good (n := 616) (S := Spec616 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
+  have h := sem_of_good (n := 620) (S := Spec620 inp) (out := Sh.m inp) G rfl (fun F hF => hF)
   rwa [Sh.m_map] at h
 end Cert

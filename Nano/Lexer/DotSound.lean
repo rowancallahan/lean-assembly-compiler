@@ -1126,4 +1126,107 @@ theorem t162_sound (t : Buf) (L : t.length < 16777216) (h : t162 t ≠ []) : dot
     · rfl
     · exact e2
 
+/-! ## a text without dots and new words -/
+/-- no `.` token and no word over 98 -/
+def plain : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | f + 1, ts => match splitTok ts with
+    | none => ts.isEmpty
+    | some (a, r) => a.headD 0 != 55 && decide (a.headD 0 ≤ 98) && plain f r
+
+theorem t351_ok {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64), i.toNat ≤ t.length → t.length - i.toNat < f → t351 n t i = 1 → plain f (t.drop i.toNat) = true
+  | 0, _, _, _, _, h => by simp [t351] at h
+  | _ + 1, 0, _, _, h, _ => by omega
+  | n + 1, f + 1, i, hi, h1, h => by
+    simp only [t351] at h
+    by_cases hlt : i < bsize t
+    · have hl := (lt_bsize L).1 hlt
+      rw [ite_eq_left hlt] at h
+      split at h
+      · exact absurd h (by decide)
+      rename_i k55
+      split at h
+      · exact absurd h (by decide)
+      rename_i k98
+      rcases tok0 L hl with ⟨n0, -⟩ | ⟨n0, a1, a2, a3, a4⟩
+      · rw [ite_eq_left (bt n0)] at h; exact absurd h (by decide)
+      rw [ite_eq_right (bn n0)] at h
+      have hk : (slice t i.toNat (t0 t i).toNat).headD 0 = bget t i := by rw [List.headD_eq_head?_getD, a4]; rfl
+      simp only [plain, a3, hk, Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq]
+      exact ⟨⟨fun e => k55 (bt e), UInt64.not_lt.1 k98⟩, t351_ok L n f _ a2 (by omega) h⟩
+    · have e : t.drop i.toNat = [] := List.drop_eq_nil_of_le (by have := mt (lt_bsize L).2 hlt; omega)
+      rw [e]; rfl
+
+theorem plain_hd {f : Nat} {ts : List UInt64} (h : plain f ts = true) {k : UInt64} (hk : k = 55 ∨ 98 < k) : ts.head? ≠ some k := by
+  intro e
+  cases f with
+  | zero => cases h
+  | succ f =>
+    simp only [plain] at h
+    split at h
+    · cases ts with
+      | nil => cases e
+      | cons => cases h
+    · rename_i a r hs
+      simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq] at h
+      have e2 := splitTok_app hs; have l := splitTok_len hs
+      cases a with
+      | nil => simp at l
+      | cons x a =>
+        rw [e2] at e; simp at e; subst e
+        rcases hk with rfl | hk
+        · exact h.1.1 rfl
+        · exact absurd h.1.2 (UInt64.not_le.2 hk)
+theorem plain_cons {f : Nat} {ts a r : List UInt64} (h : plain (f + 1) ts = true) (hs : splitTok ts = some (a, r)) :
+    a.headD 0 ≠ 55 ∧ a.headD 0 ≤ 98 ∧ plain f r = true ∧ ts ≠ [] ∧ (∀ k : UInt64, (k = 55 ∨ 98 < k) → a ≠ [k]) := by
+  simp only [plain, hs, Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq] at h
+  refine ⟨h.1.1, h.1.2, h.2, (by rintro rfl; cases hs), ?_⟩
+  rintro k hk rfl
+  rcases hk with rfl | hk
+  · exact h.1.1 rfl
+  · exact absurd h.1.2 (UInt64.not_le.2 hk)
+theorem plain_none {f : Nat} {ts : List UInt64} (h : plain (f + 1) ts = true) (hs : splitTok ts = none) : ts = [] := by simpa [plain, hs] using h
+
+theorem dig_id : ∀ (f : Nat) (ts : List UInt64), plain f ts = true → dig f ts = some ts
+  | 0, _, h => by cases h
+  | f + 1, ts, h => by
+    cases hs : splitTok ts with
+    | none => rw [plain_none h hs]; simp [dig]
+    | some q =>
+      obtain ⟨a, r⟩ := q
+      obtain ⟨-, -, h3, h4, h5⟩ := plain_cons h hs
+      simp only [dig, ite_eq_right h4, hs, Option.bind_some]
+      rw [ite_eq_right (fun e => h5 55 (.inl rfl) e.1), ite_eq_right (fun e => plain_hd h3 (.inr (by decide)) e.2), dig_id f r h3]
+      simp [← splitTok_app hs]
+theorem go_id : ∀ (f : Nat) (ts : List UInt64), plain f ts = true → go f ts false false = some ts
+  | 0, _, h => by cases h
+  | f + 1, ts, h => by
+    cases hs : splitTok ts with
+    | none => rw [plain_none h hs]; simp [go]
+    | some q =>
+      obtain ⟨a, r⟩ := q
+      obtain ⟨-, h2, h3, h4, h5⟩ := plain_cons h hs
+      have n55 : ¬ r.head? = some 55 := plain_hd h3 (.inl rfl)
+      have big : ∀ k : UInt64, 98 < k → ¬ k ≤ a.headD 0 := fun k hk e => absurd (UInt64.le_trans e h2) (UInt64.not_le.2 hk)
+      have ne : ∀ k : UInt64, 98 < k → ¬ a = [k] := fun k hk => h5 k (.inr hk)
+      simp only [go, ite_eq_right h4, hs, Option.bind_some, Bool.or_self, Bool.false_eq_true, ite_false, go_id f r h3, Option.map_some, ne 107 (by decide), ne 108 (by decide), h5 55 (.inl rfl), or_self, n55,
+        and_false, false_and, big 116 (by decide), big 111 (by decide), ne 100 (by decide), ne 102 (by decide), ne 101 (by decide), ne 103 (by decide), ← splitTok_app hs, ite_self]
+theorem has_no {l u : UInt64} (hl : 98 < l) : ∀ (f g : Nat) (ts : List UInt64), plain f ts = true → has l u g ts = false
+  | 0, _, _, h => by cases h
+  | _, 0, _, _ => rfl
+  | f + 1, g + 1, ts, h => by
+    simp only [has]
+    cases hs : splitTok ts with
+    | none => rfl
+    | some q =>
+      obtain ⟨a, r⟩ := q
+      obtain ⟨-, h2, h3, -, -⟩ := plain_cons h hs
+      simp only [has_no hl f g r h3, Bool.or_false, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+      exact .inl fun e => absurd (UInt64.le_trans e h2) (UInt64.not_le.2 hl)
+theorem dots_id {ts : List UInt64} (h : plain (ts.length + 1) ts = true) (hl : ts.length < 2 ^ 24) : dots ts = some ts := by
+  unfold dots
+  rw [dig_id _ _ h, Option.bind_some, go_id _ _ h, Option.bind_some]
+  simp only [hasBool, has_no (show (98 : UInt64) < 111 by decide) _ _ _ h, has_no (show (98 : UInt64) < 118 by decide) _ _ _ h, Bool.false_eq_true, ite_false, false_and, not_false_eq_true, and_true]
+  exact ite_eq_left hl
+
 end DotSpec

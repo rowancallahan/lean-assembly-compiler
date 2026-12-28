@@ -1,7 +1,7 @@
 /- Nano/Lexer/ValSound: the stage of the comparisons that are values, `C.t344` (Nano/Lexer/Dsg.lean), meets its specification `ValSpec.vals` (Nano/Lexer/ValSpec.lean): `t344_sound`. -/
 import Nano.Lexer.CmpSound
 import Nano.Lexer.DotSound
-import Nano.Lexer.ValSpec
+import Nano.Lexer.ValTok
 namespace ValSpec
 open C DsSpec
 open DotSpec (gt110)
@@ -543,9 +543,168 @@ theorem go_len : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (out
       have := IH _ _ _ _ h1; rw [h2]
       split <;> (try simp only [List.length_cons, List.length_nil]) <;> omega
 
-/-- **the stage meets its specification** -/
-theorem t344_sound (t : Buf) (L : t.length < 16777216) (h : t344 t ≠ []) : vals t = some (t344 t) ∧ (t344 t).length < 16777216 := by
-  unfold t344 at h ⊢; simp only at h ⊢
+/-- `z` holds the open conditions and parentheses `S` (`noVal`), two bits each -/
+inductive En : Nat → List Nat → Prop
+  | nil : En 0 [0]
+  | cons {c d m : Nat} {S : List Nat} (h : (c = 1 ∧ d = 1) ∨ (c = 7 ∧ d = 2) ∨ (c = 8 ∧ d = 3)) (H : En m S) : En (4 * m + d) (c :: S)
+theorem En.top {z : Nat} {S : List Nat} (h : En z S) : (S.headD 0 = 1 ↔ z % 4 = 1) ∧ (S.headD 0 = 8 ↔ z % 4 = 3) ∧ ((S.headD 0 = 7 ∨ S.headD 0 = 8) ↔ 1 < z % 4) := by
+  cases h with
+  | nil => simp
+  | cons h _ => rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp <;> omega
+theorem En.pop {z : Nat} {S : List Nat} (h : En z S) (hz : z ≠ 0) : En (z / 4) S.tail := by
+  cases h with
+  | nil => exact absurd rfl hz
+  | @cons c d m S h H => rw [show (4 * m + d) / 4 = m by omega]; exact H
+theorem En.zero {S : List Nat} (h : En 0 S) : S = [0] := by
+  generalize e : 0 = z at h
+  cases h with
+  | nil => rfl
+  | cons h _ => omega
+theorem En.ban {z : Nat} {S : List Nat} (h : En z S) : En (if z % 4 = 3 then z - 1 else z) (ban S) := by
+  cases h with
+  | nil => exact .nil
+  | @cons c d m S h H =>
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [ite_eq_right (by omega)]; exact .cons (.inl ⟨rfl, rfl⟩) H
+    · rw [ite_eq_right (by omega)]; exact .cons (.inr (.inl ⟨rfl, rfl⟩)) H
+    · rw [ite_eq_left (by omega)]; exact .cons (c := 7) (d := 2) (.inr (.inl ⟨rfl, rfl⟩)) H
+
+set_option maxRecDepth 10000 in
+theorem cmp_eq (k : UInt64) : ((if (k == 20) = true then k1 else if (k == 23) = true then 1 else if 59 < k then (if k < 67 then 1 else 0) else 0) == 1) = true ↔ lvl k ≠ 0 ∧ k < 77 := by
+  by_cases h : k < 77
+  · exact word (P := fun k => k < 77 → (((if (k == 20) = true then k1 else if (k == 23) = true then 1 else if 59 < k then (if k < 67 then 1 else 0) else 0) == 1) = true ↔ lvl k ≠ 0 ∧ k < 77))
+      (by decide +kernel) (fun k hb h => by rw [UInt64.lt_iff_toNat_lt] at h; simp at h; omega) k h
+  · have n : ∀ m : UInt64, m < 77 → (k == m) = false := fun m hm => beq_eq_false_iff_ne.2 (by rintro rfl; exact h hm)
+    have l : ¬ k < 67 := fun e => h (by rw [UInt64.lt_iff_toNat_lt] at e ⊢; simp at e ⊢; omega)
+    simp [n 20 (by decide), n 23 (by decide), l, h, k1]
+theorem lvl2 (k : UInt64) (h : lvl k ≠ 0) (h2 : k < 77) : 63 < k ↔ 2 ≤ lvl k :=
+  word (P := fun k => lvl k ≠ 0 → k < 77 → (63 < k ↔ 2 ≤ lvl k)) (by decide +kernel) (fun k hb _ h => by rw [UInt64.lt_iff_toNat_lt] at h; simp at h; omega) k h h2
+theorem sta_eq (k : UInt64) : ((if (k == 9) = true then k1 else if (k == 13) = true then 1 else if (k == 15) = true then 1 else if (k == 19) = true then 1 else if (k == 34) = true then 1 else 0) == 1) = true ↔
+    (k = 9 ∨ k = 13 ∨ k = 15 ∨ k = 19 ∨ k = 34) := by
+  by_cases a : k = 9 <;> by_cases b : k = 13 <;> by_cases c : k = 15 <;> by_cases d : k = 19 <;> by_cases e : k = 34 <;> simp [a, b, c, d, e, k1]
+theorem and3 (z : UInt64) : (z &&& 3).toNat = z.toNat % 4 := by rw [UInt64.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod z.toNat 2
+theorem and1 (z : UInt64) : (z &&& 1).toNat = z.toNat % 2 := by rw [UInt64.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod z.toNat 1
+theorem shr2 (z : UInt64) : (z >>> 2).toNat = z.toNat / 4 := by rw [UInt64.toNat_shiftRight]; simp [Nat.shiftRight_eq_div_pow]
+theorem push4 {z d : UInt64} (h : z < 1152921504606846976) (hd : d.toNat < 4) : (4 * z + d).toNat = 4 * z.toNat + d.toNat := by
+  rw [UInt64.lt_iff_toNat_lt] at h
+  have h : z.toNat < 1152921504606846976 := h
+  rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
+
+/-- **the scan**: where it says 1, the text is one that the stage leaves as it is -/
+theorem t350_ok {t : Buf} (L : t.length < 16777216) : ∀ (n f : Nat) (i z q : UInt64) (S : List Nat), i.toNat ≤ t.length → t.length - i.toNat < f → En z.toNat S →
+    t350 n t i z q = 1 → noVal f (t.drop i.toNat) S q.toNat = true
+  | 0, _, _, _, _, _, _, _, _, h => by simp [t350] at h
+  | _ + 1, 0, _, _, _, _, _, h, _, _ => by omega
+  | n + 1, f + 1, i, z, q, S, hi, h1, E, h => by
+    simp only [t350] at h
+    by_cases hlt : i < bsize t
+    · have hl := (lt_bsize L).1 hlt
+      rw [ite_eq_left hlt] at h
+      rcases DotSpec.tok0 L hl with ⟨n0, -⟩ | ⟨n0, a1, a2, a3, a4⟩
+      · rw [ite_eq_left (DotSpec.bt n0)] at h; exact absurd h (by decide)
+      rw [ite_eq_right (DotSpec.bn n0)] at h
+      have IH := fun z q S E h => t350_ok L n f (t0 t i) z q S a2 (by omega) E h
+      have hk : (slice t i.toNat (t0 t i).toNat).headD 0 = bget t i := by rw [List.headD_eq_head?_getD, a4]; rfl
+      simp only [noVal, a3, hk]
+      generalize bget t i = k at h
+      obtain ⟨T1, T8, T78⟩ := E.top
+      by_cases k14 : k = 14
+      · subst k14; exact IH _ _ _ E h
+      rw [ite_eq_right (DotSpec.bn k14)] at h
+      by_cases k6 : k = 6
+      · rw [ite_eq_left (DotSpec.bt k6)] at h; rw [ite_eq_left k6]
+        split at h
+        · rename_i hz
+          by_cases q2 : q = 2
+          · subst q2
+            exact IH _ _ _ (by rw [push4 hz (by decide)]; exact .cons (.inr (.inr ⟨rfl, rfl⟩)) E) h
+          · have q2' : ¬ q.toNat = 2 := fun e => q2 (UInt64.toNat_inj.1 e)
+            rw [ite_eq_right (DotSpec.bn q2), ite_eq_right (DotSpec.bn q2)] at h; rw [ite_eq_right q2', ite_eq_right q2']
+            exact IH _ _ _ (by rw [push4 hz (by decide)]; exact .cons (.inr (.inl ⟨rfl, rfl⟩)) E) h
+        · exact absurd h (by decide)
+      rw [ite_eq_right (DotSpec.bn k6)] at h; rw [ite_eq_right k6]
+      by_cases k7 : k = 7
+      · rw [ite_eq_left (DotSpec.bt k7)] at h; rw [ite_eq_left k7]
+        split at h
+        · rename_i hz; rw [UInt64.lt_iff_toNat_lt, and3] at hz
+          have hz : 1 < z.toNat % 4 := hz
+          rw [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, beq_iff_eq]
+          exact ⟨T78.2 hz, IH _ _ _ (by rw [shr2]; exact E.pop (by omega)) h⟩
+        · exact absurd h (by decide)
+      rw [ite_eq_right (DotSpec.bn k7)] at h; rw [ite_eq_right k7]
+      by_cases k32 : k = 32
+      · rw [ite_eq_left (DotSpec.bt k32)] at h; rw [ite_eq_left k32]
+        split at h
+        · rename_i hz
+          exact IH _ _ _ (by rw [push4 hz (by decide)]; exact .cons (.inl ⟨rfl, rfl⟩) E) h
+        · exact absurd h (by decide)
+      rw [ite_eq_right (DotSpec.bn k32)] at h; rw [ite_eq_right k32]
+      by_cases k33 : k = 33
+      · rw [ite_eq_left (DotSpec.bt k33)] at h; rw [ite_eq_left k33]
+        split at h
+        · rename_i hz; have hz := congrArg UInt64.toNat (beq_iff_eq.1 hz); rw [and3] at hz
+          have hz : z.toNat % 4 = 1 := hz
+          have E2 := (E.pop (by omega)).ban
+          split at h
+          · exact absurd h (by decide)
+          rename_i h3
+          have h3 : ¬ z.toNat / 4 % 4 = 1 := fun e => h3 (beq_iff_eq.2 (UInt64.toNat_inj.1 (by rw [and3, shr2]; exact e)))
+          have ez : (if ((z >>> 2 &&& 3) == 3) = true then z >>> 2 - 1 else z >>> 2).toNat = if z.toNat / 4 % 4 = 3 then z.toNat / 4 - 1 else z.toNat / 4 := by
+            by_cases e : z.toNat / 4 % 4 = 3
+            · rw [ite_eq_left e, ite_eq_left (beq_iff_eq.2 (UInt64.toNat_inj.1 (by rw [and3, shr2]; exact e))), UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, shr2]; simp; omega), shr2]; rfl
+            · rw [ite_eq_right e, ite_eq_right (fun x => e (by have := congrArg UInt64.toNat (beq_iff_eq.1 x); rw [and3, shr2] at this; exact this)), shr2]
+          rw [← ez] at E2
+          have T := E2.top.1
+          simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+          refine ⟨⟨T1.2 hz, fun e => ?_⟩, IH _ _ _ E2 h⟩
+          have := T.1 e; rw [ez] at this; split at this <;> omega
+        · exact absurd h (by decide)
+      rw [ite_eq_right (DotSpec.bn k33)] at h; rw [ite_eq_right k33]
+      by_cases kc : lvl k ≠ 0 ∧ k < 77
+      · rw [ite_eq_left ((cmp_eq k).2 kc)] at h; rw [ite_eq_left kc.1]
+        split at h
+        · rename_i hz; have hz := congrArg UInt64.toNat (beq_iff_eq.1 hz); rw [and1] at hz
+          have hz : z.toNat % 2 = 1 := hz
+          simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
+          refine ⟨⟨kc.2, ?_⟩, ?_⟩
+          · rcases (show z.toNat % 4 = 1 ∨ z.toNat % 4 = 3 by omega) with e | e
+            · exact .inl (T1.2 e)
+            · exact .inr (T8.2 e)
+          · have := IH _ _ _ E h
+            by_cases l2 : 63 < k
+            · rw [ite_eq_left l2] at this; rw [ite_eq_left ((lvl2 k kc.1 kc.2).1 l2)]; exact this
+            · rw [ite_eq_right l2] at this; rw [ite_eq_right (mt (lvl2 k kc.1 kc.2).2 l2)]; exact this
+        · exact absurd h (by decide)
+      rw [ite_eq_right (mt (cmp_eq k).1 kc)] at h
+      split at h
+      · exact absurd h (by decide)
+      rename_i k76
+      have k77 : k < 77 := by rw [UInt64.lt_iff_toNat_lt] at k76 ⊢; simp at k76 ⊢; omega
+      have l0 : ¬ lvl k ≠ 0 := fun e => kc ⟨e, k77⟩
+      rw [ite_eq_right l0]
+      by_cases ks : k = 9 ∨ k = 13 ∨ k = 15 ∨ k = 19 ∨ k = 34
+      · rw [ite_eq_left ((sta_eq k).2 ks)] at h
+        rw [ite_eq_left (by rcases ks with e | e | e | e | e <;> simp [e])]
+        split at h
+        · exact absurd h (by decide)
+        rename_i hz
+        have hz : ¬ z.toNat % 2 = 1 := fun e => hz (beq_iff_eq.2 (UInt64.toNat_inj.1 (by rw [and1]; exact e)))
+        simp only [Bool.and_eq_true, bne_iff_ne]
+        exact ⟨⟨fun e => hz (by have := T1.1 e; omega), fun e => hz (by have := T8.1 e; omega)⟩, IH _ _ _ E h⟩
+      · rw [ite_eq_right (mt (sta_eq k).1 ks)] at h
+        have k102 : k ≠ 102 := by rintro rfl; exact absurd k77 (by decide)
+        rw [ite_eq_right (by rintro (e | e | e | e | e | e) <;> simp_all)]
+        simp only [Bool.and_eq_true, decide_eq_true_eq]
+        exact ⟨.inl k77, IH _ _ _ E h⟩
+    · rw [ite_eq_right hlt] at h
+      have e : t.drop i.toNat = [] := List.drop_eq_nil_of_le (by have := mt (lt_bsize L).2 hlt; omega)
+      split at h
+      · rename_i hz; rw [beq_iff_eq] at hz; subst hz
+        rw [e, En.zero E]; rfl
+      · exact absurd h (by decide)
+
+theorem t353_sound (t : Buf) (L : t.length < 16777216) (h : t353 t ≠ []) : vals t = some (t353 t) ∧ (t353 t).length < 16777216 := by
+  unfold t353 at h ⊢; simp only at h ⊢
   have h0 : t343 50331648 t 0 0 (bpush bnew 0) 0 bnew ≠ [] := by
     intro e; rw [e] at h; exact h rfl
   obtain ⟨r, g1, g2⟩ := t343_sound 50331648 t 0 0 (bpush bnew 0) 0 bnew [0] (3 * t.length + 3) L (by simp)
@@ -576,5 +735,15 @@ theorem t344_sound (t : Buf) (L : t.length < 16777216) (h : t344 t ≠ []) : val
   unfold vals
   rw [g1, Option.bind_some]
   simp only [ite_eq_left (show _ < 2 ^ 24 from a2)]
+
+/-- **the stage meets its specification** -/
+theorem t344_sound (t : Buf) (L : t.length < 16777216) (h : t344 t ≠ []) : vals t = some (t344 t) ∧ (t344 t).length < 16777216 := by
+  unfold t344 at h ⊢
+  split at h
+  · rename_i e; rw [ite_eq_left e]
+    have := t350_ok L 16777216 (t.length + 1) 0 0 0 [0] (by simp) (by simp) .nil (beq_iff_eq.1 e)
+    simp only [UInt64.toNat_zero, List.drop_zero] at this
+    exact ⟨vals_id this L, L⟩
+  · rename_i e; rw [ite_eq_right e]; exact t353_sound t L h
 
 end ValSpec

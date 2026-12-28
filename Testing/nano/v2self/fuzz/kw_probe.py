@@ -39,9 +39,34 @@ EXTRA_REJ = [  # the desugaring's words in a match (pattern names, a hole as a v
     ('`_` as an argument', 'def g ( a b c : UInt64 ) : UInt64 := a + b\ndef h ( a b c : UInt64 ) : UInt64 := g a _ c\n', "h ( rd x 0 ) ( rd x 1 ) 2"),
     ('`match _ with`', 'def g ( a b c : UInt64 ) : UInt64 := match _ with\n  | 3 => b\n  | _ => c\n', "g ( rd x 0 ) ( rd x 1 ) 2"),
     ('result type `_`', 'def g ( a b c : UInt64 ) : _ := _\n', "g ( rd x 0 ) ( rd x 1 ) 2"),
+    # names that Lean checks although they are no constants and no keywords (kwres_gen.py CHECKED; `main`: names/gen_names.py EXTRA), in the places POS does not have
+    ('`enumToBitVec` in a pair', 'def g ( a b c : UInt64 ) : UInt64 := let ( enumToBitVec , w ) := ( a , b ) ; w\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`enumToBitVec` in an arm', 'def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | enumToBitVec => c\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`enumToBitVec` in a loop clause', 'def f : Nat → UInt64 → UInt64\n  | 0, enumToBitVec => 1\n  | n + 1, w => f n (w + 1)\n', 'f 5 ( rd x 0 )'),
+    ('`enumToBitVec_le` in a pair', 'def g ( a b c : UInt64 ) : UInt64 := let ( enumToBitVec_le , w ) := ( a , b ) ; w\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`enumToBitVec_le` in an arm', 'def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | enumToBitVec_le => c\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`enumToBitVec_le` in a loop clause', 'def f : Nat → UInt64 → UInt64\n  | 0, enumToBitVec_le => 1\n  | n + 1, w => f n (w + 1)\n', 'f 5 ( rd x 0 )'),
+    ('`eq_iff_enumToBitVec_eq` in a pair', 'def g ( a b c : UInt64 ) : UInt64 := let ( eq_iff_enumToBitVec_eq , w ) := ( a , b ) ; w\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`eq_iff_enumToBitVec_eq` in an arm', 'def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | eq_iff_enumToBitVec_eq => c\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`eq_iff_enumToBitVec_eq` in a loop clause', 'def f : Nat → UInt64 → UInt64\n  | 0, eq_iff_enumToBitVec_eq => 1\n  | n + 1, w => f n (w + 1)\n', 'f 5 ( rd x 0 )'),
+    ('`_hyg` in a pair', 'def g ( a b c : UInt64 ) : UInt64 := let ( _hyg , w ) := ( a , b ) ; w\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`_hyg` in an arm', 'def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | _hyg => c\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`_hyg` in a loop clause', 'def f : Nat → UInt64 → UInt64\n  | 0, _hyg => 1\n  | n + 1, w => f n (w + 1)\n', 'f 5 ( rd x 0 )'),
+    ('`_unsafe_rec`, used', 'def _unsafe_rec ( a : UInt64 ) : UInt64 := a\ndef g ( a b c : UInt64 ) : UInt64 := _unsafe_rec a\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`rec` after `have`', 'def g ( a b c : UInt64 ) : UInt64 := have rec := a ; b\n', 'g ( rd x 0 ) ( rd x 1 ) 2'),
+    ('`given` alone in a group', 'def g ( given : UInt64 ) : UInt64 := 1\n', 'g ( rd x 0 )'),
+    ('`main`', 'def main ( a : UInt64 ) : UInt64 := a + 1\n', 'main ( rd x 0 )'),
+    ('`main` not used', 'def main ( a : UInt64 ) : UInt64 := a + 1\n', 'rd x 0'),
+    ('`main` without arguments', 'def main : UInt64 := 5\n', 'main'),
+    ('`main` with `fun`', 'def main : UInt64 → UInt64 := fun a => a\n', 'main ( rd x 0 )'),
+    ('`main` with equations', 'def main : UInt64 → UInt64\n  | 3 => 1\n  | a => a\n', 'main ( rd x 0 )'),
+    ('`@[inline] main`', '@[inline] def main ( a : UInt64 ) : UInt64 := a + 1\n', 'main ( rd x 0 )'),
+    ('`main`, a loop (valid Lean)', 'def main : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => main n (a + 1)\n', 'main 5 ( rd x 0 )'),
+    ('`private main` (valid Lean)', 'private def main ( a : UInt64 ) : UInt64 := a + 1\n', 'main ( rd x 0 )'),
 ]
-ACC = ["this", "fun_prop", "fun1", "doit", "inx", "only", "at1", "with_", "match1", "x_"]
-EXTRA_ACC = [  # the desugaring's words where Lean reads them: unchanged
+ACC = ["main1", "Main", "record", "hyg", "_hyg1", "root", "this", "fun_prop", "fun1", "doit", "inx", "only", "at1", "with_", "match1", "x_"]
+EXTRA_ACC = [
+    ("a local called `main`", "def g ( a b c : UInt64 ) : UInt64 := let main := a ; main + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"), ("a parameter called `main`", "def g ( main b c : UInt64 ) : UInt64 := main + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),  # the desugaring's words where Lean reads them: unchanged
     ("match with a `_` arm", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | _ => a + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     # `_` as a binder (DsSpec.holes)
     ('`let _`', 'def g ( a b c : UInt64 ) : UInt64 := let _ := a ; b + c\n', "g ( rd x 0 ) ( rd x 1 ) 2"),

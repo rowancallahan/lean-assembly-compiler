@@ -1,5 +1,6 @@
 /- Nano/Lexer/ValTok: a text whose comparisons all occur in the conditions of `if` (`ValSpec.noVal`, linear) is unchanged by the stage `ValSpec.vals` -/
-import Nano.Lexer.DsSound
+import Nano.Lexer.DotSound
+import Nano.Lexer.ValSpec
 
 namespace ValSpec
 open DsSpec

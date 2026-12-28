@@ -128,6 +128,12 @@ buffer after the write, also inside one `{ … }`, and one that gives a structur
 
 A structure whose only field is a `List UInt8` is refused: nano would take it for the program's input or output.
 
+## Names nano refuses
+* **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
+  A variable may have these names.
+* **Everywhere:** Lean's keywords (167), and ten names Lean refuses only in some places: `rec`, `given`, `requires`, `ensures`, `enumToBitVec`, `enumToBitVec_le`, `eq_iff_enumToBitVec_eq`,
+  `_root_`, `_hyg`, `_unsafe_rec` (`Testing/notes/LEX_KEYWORDS.md`).
+
 ## Build and check
 
 ```
