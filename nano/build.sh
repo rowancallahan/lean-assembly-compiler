@@ -10,6 +10,7 @@ nano/clone.sh "$NANO"
 V=$NANO/Testing/nano/v2self
 cc -O2 $V/run/nanorun.c -o build/nanorun
 sed '1,/^-- nano$/d' Bytes/Lookup.lean > build/lookup.lean
+rm -f build/lookup.rv
 build/nanorun $V/B2.bin build/lookup.lean build/lookup.rv 1024
 [ -s build/lookup.rv ]    # nano writes nothing for a program it refuses
 .lake/build/bin/simtest lookup build/cases.bin > build/lookup.expected

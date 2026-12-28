@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 T=$(lean --print-prefix)
 mkdir -p build
+rm -f build/*.o build/ipc.elf build/spin.elf   # so that a compile that fails in the background is seen at the link
 CC="riscv64-linux-gnu-gcc -O2 -DNDEBUG -march=rv64gc -mabi=lp64d -mcmodel=medany -ffreestanding -fno-pic -fno-stack-protector
   -ffunction-sections -fdata-sections -fno-builtin -Iqemu/include -I$T/include"
 for m in Init/Prelude Init/Data/List/Basic Init/Data/List/Impl Init/GetElem Init/Data/Option/Basic; do
