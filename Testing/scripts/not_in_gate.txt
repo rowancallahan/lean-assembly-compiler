@@ -65,6 +65,10 @@ Testing/nano/nanolib.py | delete | tests nano v1/v2 of Legacy/, which is gone (C
 Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/probe.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
 Testing/nano/narrow/xform.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
+Testing/nano/optionnative/facts.py | tool | design of `Option` (OPTION_DESIGN.md): Lean's answers to 243 programs, against facts.txt; for the gate when it is built
+Testing/nano/optionnative/grid.py | tool | design of `Option`: the lowering against Lean, before any code
+Testing/nano/optionnative/natural.py | tool | design of `Option`: ten natural programs
+Testing/nano/optionnative/sums.py | tool | design of `Option`: the lowering for a type with fields
 Testing/nano/probeset/baseline_wild.txt | part | data for LEX_KEYWORDS.md: verdicts for a branch's own probes; its lines were meant to be appended to baseline.txt
 Testing/nano/ps3_test.py | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
 Testing/nano/selfrun/build.sh | delete | tests nano v1/v2 of Legacy/, which is gone (CRUFT_SWEEP.md item 3): cannot run
