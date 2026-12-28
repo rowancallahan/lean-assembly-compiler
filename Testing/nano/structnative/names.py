@@ -25,6 +25,6 @@ P = {
  "later counter, struct after": "def l (a : UInt64) (N : Nat) (d : S) : UInt64 := match N with | 0 => E + d.x | p + 1 => l (a + 1) p d\n" + G + "l a 3 ⟨1, 2⟩ + b", "later counter, struct result": "def l (a : UInt64) (N : Nat) : S := match N with | 0 => ⟨a, 1⟩ | p + 1 => l (a + 1) p\n" + G + "let r := l a 3; r.x + b",
  "later pred": "def l : UInt64 → Nat → UInt64\n  | a, 0 => a\n  | a, N + 1 => E\n" + G + "l a 3 + b", "later equation": "def l : UInt64 → Nat → UInt64\n  | N, 0 => let a := N; E\n  | a, n + 1 => l (a + 1) n\n" + G + "l a 3 + b",
  "scope": "namespace N1\ndef l (N : Nat) (d : S) (a : UInt64) : UInt64 := match N with | 0 => a | p + 1 => l p d (a + 1)\nend N1\n" + G + "N1.l 3 ⟨1, 2⟩ a + b"}
-IT = [(n, p, u) for n in N for p in P for u in U if ("E" in P[p] or u == "a") and (n, p) != ("true", "later counter, state")]   # nano takes `(true : UInt64)` as Lean does, but the lowered clause has the pattern `true`, which Lean reads as a Bool
+IT = [(n, p, u) for n in N for p in P for u in U if ("E" in P[p] or u == "a") and not (n in ("true", "none", "some", "rfl") and p == "later counter, state")]   # nano takes `(none : UInt64)` as Lean does, but the lowered clause has the pattern `none`, which Lean reads as a constructor
 def text(n, p, u): return H + re.sub(r"\bN\b", n, re.sub(r"\bE\b", u, P[p])) + "\ndef m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) (rd x 1))\n"
 if __name__ == "__main__": grid.main(IT, text, "names", ("name", "place", "use"), len(H))

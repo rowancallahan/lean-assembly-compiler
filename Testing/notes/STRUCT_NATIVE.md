@@ -379,7 +379,7 @@ Code: `t159` (the names of `pre`), `t241`, `t261`, `t253`. Proofs: `t159_ok`, `t
 | `fuzz.py 5 300`: its loop now has the counter at the first, second or third place | 300 programs, 79 accepted, 0 wrong (values from the machine code) |
 | `fuzz.py 1005 200 mut` | 200 damaged programs, 17 accepted, 0 wrong |
 
-`names.py` leaves out one name at one place: a state called `true`. Lean and nano accept it and agree, but in the text without structures the clause is `| true , 0`, which Lean reads as the Bool.
+`names.py` leaves out four names at one place: a state called `true`, `none`, `some` or `rfl`. Lean and nano accept the source, but in the text without structures the clause is `| none , 0`, which Lean reads as a constructor.
 That text is only a tool of the test; the proof is about the source.
 
 # Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
