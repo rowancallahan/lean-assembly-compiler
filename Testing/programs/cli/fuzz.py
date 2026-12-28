@@ -135,10 +135,11 @@ def _():
     if R.random() < .1: a = [ew() for _ in range(R.choice([0, 1, 1, 1, 2]))]; return ["a"] if a[:1] == ["+"] and len(a) == 2 else a, [], b""  # `+ WORD` is GNU's own
     o = R.choice(["|", "&", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "+", "-", "*", "/", "%", "x"]); a = [ew(), o, ew()]
     if o in "+-*/%": a = [a[k] if k == 1 or R.random() < .1 else R.choice(["", "-"]) + str(R.randrange(10 ** R.randint(1, 9))) for k in range(3)]
+    if o == "*": a = [w.replace("9" * 11, "9") for w in a]  # `*` takes numbers below 2^32
     return ["(", ew(), ")"] if R.random() < .05 else a, [], b""
 def pf():
     f = "".join(R.choice(["%s", "%s", "%d", "%i", "%c", "%%", "a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v"] + ["%k", "\\"] * (R.random() < .05)) for _ in range(R.randint(1, 5)))
-    return pf() if "\\%" in f else f
+    return pf() if re.search(r"(?<!\\)(\\\\)*\\[%xeEuUc]", f) else f  # GNU knows more escapes
 def all_or_nothing(a, f, i): o, st = sh(["/usr/bin/printf"] + a, i); return (b"" if st else o), st  # the real one writes what comes before the mistake
 @tool("printf", all_or_nothing)
 def _():
@@ -149,7 +150,7 @@ def _():
 @tool("od")
 def _():
     a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])
-    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
+    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
 def table(c):
     f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))
     L = [(R.choice(["", " ", "  "]) if c == " " else "") + (R.choice([" ", "  ", "\t"]) if c == " " else c).join(f() for _ in range(R.randint(1, 4))) for _ in range(R.choice([0, 1, 3, 10, 40]))]
@@ -157,7 +158,7 @@ def table(c):
 @tool("join")
 def _():
     c = R.choice([" ", ":", "a", "\t"]); a = ([] if c == " " else val("-t", c)) + R.choice([[], val("-a", "1"), val("-v", "1"), val("-v", "2")])
-    return bad(a, ["-Q", "-ax", "-v3", "-txy"]), [table(c), table(c)], b""
+    return bad(a, ["-Q", "-ax", "-v3", "-v0", "-a", "-txy"]), [table(c), table(c)], b""
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
