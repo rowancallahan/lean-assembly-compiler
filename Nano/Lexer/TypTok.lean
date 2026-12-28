@@ -304,8 +304,11 @@ theorem path_chs (T : TOk ss) : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss 
       unfold proj at ef; split at ef
       · simp only [fld, Option.map_eq_some_iff, Option.bind_eq_some_iff, Prod.exists, Prod.mk.injEq] at ef
         obtain ⟨_, f', ⟨st, hr, i, hi, g, hg, rfl, rfl⟩, rfl⟩ := ef
-        exact (T.row hr).names _ (List.mem_of_getElem? hg)
+        have hg := List.mem_of_getElem? hg
+        exact (T.row hr).names _ (by split at hg; exact hg; exact List.mem_of_mem_tail hg)
       · obtain ⟨st, hr, hg⟩ := Option.bind_eq_some_iff.1 (Option.filter_eq_some_iff.1 ef).1
+        split at hg
+        · cases hg
         split at hg
         · cases hg
         exact (T.row hr).names _ (List.mem_of_getElem? hg)
@@ -434,8 +437,8 @@ theorem tid_nd (T : TOk ss) (c : Nat) : ∃ m : W, NmB m ∧ DefNm (m.map UInt64
     · split
       · exact ⟨[32], by decide, by decide, rfl⟩
       · obtain ⟨m, h1, h2, h3⟩ := N (c - 1)
-        exact ⟨32 :: m, by intro b hb; rcases List.mem_cons.1 hb with rfl | hb; decide; exact h1 b hb, by simp only [List.mem_cons, not_or]; exact ⟨by decide, h2⟩, by rw [h3]; rfl⟩
-    · obtain ⟨m, h1, h2, h3⟩ := N c; exact ⟨m, h1, h2, by rw [h3]⟩
+        exact ⟨32 :: m, by intro b hb; rcases List.mem_cons.1 hb with rfl | hb; decide; exact h1 b hb, by simp only [List.mem_cons, not_or]; exact ⟨by decide, h2⟩, congrArg (fun w => [14, 1, 64, 1, 58] ++ ([1, 32] ++ w)) h3⟩
+    · obtain ⟨m, h1, h2, h3⟩ := N c; exact ⟨m, h1, h2, congrArg (fun w => [14, 1, 64, 1, 58] ++ w) h3⟩
   have at1 : ∀ w ∈ preW.map (·.map UInt8.toUInt64), w.head? ≠ some 64 := by decide
   have at2 : ∀ w ∈ preW.map (·.map UInt8.toNat), w.head? ≠ some 64 := by decide
   have at3 : ∀ w ∈ NameSpec.rootNames, w.head? ≠ some 64 := by decide +kernel
@@ -522,9 +525,9 @@ theorem tail_fg {s : S} (h : SOk s) {p : W} (hp : IdG p) (i : Nat) : Fg (tail s 
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 ha
   exact (Fg.kws _ (by decide)).app (h.flds f (List.mem_of_mem_drop hf) p hp)
 
-theorem arity_tag {k : UInt64} {n : Nat} (h : arity k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
+theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
   have : 39 ≤ k ∧ k ≤ 47 := by
-    unfold arity at h
+    unfold prim at h
     split at h
     · rename_i e; subst e; decide
     split at h
@@ -1106,7 +1109,7 @@ theorem cflds_g : ∀ (f : Nat) {ts r : W} {l : List (W × Nat)}, TokQ ts → cf
   | f + 1, ts, r, l, ht, h => by
     unfold cflds at h; split at h
     · cases h
-    · rename_i e _; injection e with e; subst e
+    · rename_i f' e h0; injection h0 with h0; subst h0
       simp only [Option.bind_eq_some_iff, Prod.exists] at h
       obtain ⟨xs, r1, h1, h⟩ := h
       obtain ⟨g1, g2⟩ := two_g _ (g_tail ht (by decide)) h1
