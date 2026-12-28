@@ -35,7 +35,7 @@ def one (a : List UInt64) (d m : Nat) : Option (List UInt64 × Nat × Nat) := ma
     else if k = 7 then some ([7], d - 1, m)
     else if k = 1 then some ([1], 0, 0)
     else if k = 32 then some ([32], d, if d = 0 then 0 else m)
-    else if 84 ≤ k ∨ fam k + m = 3 then none
+    else if k = 84 ∨ fam k + m = 3 then none
     else some ([old k], d, if fam k = 0 then m else fam k)
   | _ => some (a, d, m)
 

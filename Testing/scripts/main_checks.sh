@@ -371,6 +371,10 @@ s_regress_slow() {  # opt-in (FEAT=1), about 9 min: strictgaps probes, hand-writ
   [ "${FEAT:-0}" = 1 ] || { echo "slow regression scripts (Testing/scripts/regress.sh .. slow): opt-in, FEAT=1"; exit 77; }
   Testing/scripts/regress.sh "$W/regress_slow" "$W/gate/fp/B1" "$W/gate/na" slow
 }
+s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, about 8 min (Testing/notes/STRUCT_NATIVE.md)
+  Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
+  grep -q '^structnative: OK$' "$W/structnative.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -441,6 +445,7 @@ bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step numrule s_numrule
+step structnative s_structnative
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

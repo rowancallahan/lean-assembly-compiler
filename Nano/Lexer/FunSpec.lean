@@ -96,7 +96,7 @@ def fn : Nat → Nat → List UInt64 → List UInt64 → List UInt64 → Option 
   | _ + 1, m, [], _, _ => if m = 0 then some [] else none
   | f + 1, m, ts, tys, e => (splitTok ts).bind fun (a, r) =>
     if m = 0 then
-      if 70 < a.headD 0 then none
+      if 70 < a.headD 0 ∧ a.headD 0 < 74 then none
       else if a = [8] ∧ hdK r = true then fn f 1 (if (aft r).head? = some 9 then (aft r).drop 2 else aft r) r []
       else (fn f 0 r [] []).map (a ++ ·)
     else if a.head? = some 14 then
@@ -150,7 +150,7 @@ def chk : Nat → List UInt64 → Nat → Nat → Nat
       else chk f r
         (if a = [18] then 2 else if a = [2] then 1 else if a = [6] ∧ z = 1 then 2 else if a = [19] ∨ a = [9] then 0
           else if z = 2 then 2 else 0)
-        (if 70 < a.headD 0 ∨ (a = [8] ∧ hdK r = true) then 2 else q)
+        (if (70 < a.headD 0 ∧ a.headD 0 < 74) ∨ (a = [8] ∧ hdK r = true) then 2 else q)
 
 /-- **the definition-form stage**: a text with nothing to rewrite is unchanged; fewer than 2^24 words out -/
 def fnDs (ts : List UInt64) : Option (List UInt64) :=

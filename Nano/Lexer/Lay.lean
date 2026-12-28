@@ -2,9 +2,9 @@
 Nano/Lexer/LaySpec.lean; soundness Nano/Lexer/LaySound.lean).  1: the text passes, 0: rejected.  The driver runs it
 first: `m x = if l10 x == 1 then g41 x (…) else [ ]`.
 State Buf `h`: 0 column, 1 at a line start, 2 previous token kind (1: an identifier / number / `)` / `]`, 2: `=>`,
-0: other), 3 that token touches this one, 4 previous token is a declaration modifier, 5 1 + declaration column,
+3: a field comes next, 0: other), 3 that token touches this one, 4 previous token is a declaration modifier, 5 1 + declaration column,
 6 paren depth, 7 ok, 8 number of saved positions; position e at 9 + 4 e: depth, kind (0 match before its first
-`|`, 1 match at its first `|`, 2 let), column, 1 + rightmost column saved at its depth up to it (`LaySpec.lim`).
+`|`, 1 match at its first `|`, 2 let, 3 fields), column, 1 + rightmost column saved at its depth up to it (`LaySpec.lim`).
 The scan `l9` also collects, in the Buf `o`, the byte offsets of the tokens that start the body of a `let` without `;`
 (`LaySpec.sites`); it returns `o` with the verdict pushed last.  `s10` is the lexer: the raw lexer `s43` when the
 tokens already have as many `;` as `let`, else the lexer loop `s9` putting a `;` token before the token at each of
@@ -73,12 +73,12 @@ def l7 : Nat → Buf → UInt64 → Buf
     let s := bget h 8;
     if s == 0 then h else if bget h (5 + 4 * s) < d then h else l7 n (bset h 8 (s - 1)) d
 
--- the number of positions up to the innermost let of depth d, among the top s (0: none)
-def l8 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, h, d, s => 0
-  | n + 1, h, d, s =>
+-- the number of positions up to the innermost one of kind m and depth d, among the top s (0: none)
+def l8 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, h, m, d, s => 0
+  | n + 1, h, m, d, s =>
     if s == 0 then 0
-    else if bget h (5 + 4 * s) == d then (if bget h (6 + 4 * s) == 2 then s else l8 n h d (s - 1))
+    else if bget h (5 + 4 * s) == d then (if bget h (6 + 4 * s) == m then s else l8 n h m d (s - 1))
     else 0
 
 -- R1: an argument is right of every position saved at its depth (the declaration's at depth 0)
@@ -148,21 +148,46 @@ def l18 (x : List UInt8) (i j : UInt64) : UInt64 :=
     if rd x i == 119 then if rd x (i + 1) == 105 then if rd x (i + 2) == 116 then if rd x (i + 3) == 104 then 2 else 0 else 0 else 0 else 0
   else 0
 
+-- 1: the top position is a list of fields of this depth
+def l29 (h : Buf) : UInt64 :=
+  let s := bget h 8;
+  if s == 0 then 0 else if bget h (5 + 4 * s) == bget h 6 then (if bget h (6 + 4 * s) == 3 then 1 else 0) else 0
+
+-- a field's name; b: 0 if its column is wrong
+def l30 (h : Buf) (c b : UInt64) : Buf :=
+  let g := l13 (bset h 2 0) 1 1 c;
+  if b == 0 then bset g 7 0 else g
+
+-- an identifier, number or type name: a field's name or an argument
+def l31 (h : Buf) (c : UInt64) : Buf :=
+  let a := bget h 0;
+  let d := bget h 6;
+  let p := bget h 2;
+  let f := bget h (7 + 4 * bget h 8);
+  if l29 h == 1 then
+    if p == 3 then l30 h c (if a < f then 0 else 1)
+    else if p == 1 then (if d == 0 then l30 h c (if a == f then 1 else 0) else l13 h 1 1 c)
+    else l13 h 1 1 c
+  else if p == 3 then l6 (l30 h c (if d == 0 then (if a < bget h 5 then 0 else 1) else 1)) d 3 a
+  else l13 h 1 1 c
+
 -- a word that is neither a header nor a scope word: a keyword (`match`/`let` save a position) or an argument
 def l20 (h : Buf) (k q c : UInt64) : Buf :=
   let d := bget h 6;
   let a := bget h 0;
+  let s := bget h 8;
   if q == 1 then l6 (l13 h 0 0 c) d 0 0
   else if k == 2 then l6 (l13 h 0 0 c) d 2 a
   else if k == 32 then l13 h 0 0 c else if k == 33 then l13 h 0 0 c else if k == 34 then l13 h 0 0 c
-  else if q == 2 then l13 h 0 0 c else l13 h 1 1 c
+  else if q == 2 then (if l29 h == 1 then bset (bset (l13 h 0 0 c) 8 (s - 1)) 2 3 else l13 h 0 0 c)
+  else if k == 106 then bset (l13 h 0 0 c) 2 3 else l31 h c
 
 -- the word from i to j
 def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let k := s3 x i j;
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
-  if k == 1 then l14 h c else if k == 93 then l14 h c
+  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
@@ -192,6 +217,18 @@ def l23 (h : Buf) (r : UInt64) : Buf := if r == 0 then h else bset (bset h 8 (r 
 
 -- record the offset i when r is not 0
 def l24 (o : Buf) (r i : UInt64) : Buf := if r == 0 then o else bpush o i
+
+-- a `,`: in a list of fields the next one comes
+def l32 (h : Buf) (q : UInt64) : Buf :=
+  let c := bget h 0 + 1;
+  if q == 0 then l16 h 0 c else bset (l16 h 3 c) 8 q
+
+-- a bracket at i, c = its first byte: its length for one that opens, 4 more for one that closes, 0: none
+def l26 (x : List UInt8) (i c : UInt64) : UInt64 :=
+  if c == 40 then 1 else if c == 123 then 1 else if c == 41 then 5 else if c == 125 then 5
+  else if c == 226 then
+    (if rd x (i + 1) == 159 then (if rd x (i + 2) == 168 then 3 else if rd x (i + 2) == 169 then 7 else 0) else 0)
+  else 0
 
 -- the scan from byte i; o: the offsets of the NL body starts so far; the result: o, then the verdict
 def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
@@ -242,29 +279,31 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
           let j := s12 (len' x) x (i + 2) 93;
           l9 n x o (j + 1) (l14 h (k + (j + 1 - i)))
         else l9 n x o (i + 1) (l16 h 0 (k + 1))
-      else if c == 40 then
+      else if 0 < l26 x i c then
+        let w := l26 x i c;
         let d := bget h 6;
-        let r := l21 h 0 (l8 (len' x) h d (bget h 8));
-        l9 n x (l24 o r i) (i + 1) (bset (l13 (l23 h r) 1 0 (k + 1)) 6 (d + 1))
-      else if c == 41 then
-        let d := bget h 6;
-        let e := if d == 0 then 0 else d - 1;
-        l9 n x o (i + 1) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
+        if w < 4 then
+          let r := l21 h 0 (l8 (len' x) h 2 d (bget h 8));
+          l9 n x (l24 o r i) (i + w) (bset (bset (l13 (l23 h r) 1 0 (k + 1)) 6 (d + 1)) 2 (if c == 123 then 3 else 0))
+        else
+          let e := if d == 0 then 0 else d - 1;
+          l9 n x o (i + (w - 4)) (bset (l7 (len' x) (l13 h 0 1 (k + 1)) d) 6 e)
+      else if c == 44 then l9 n x o (i + 1) (l32 h (l8 (len' x) h 3 (bget h 6) (bget h 8)))
       else if c == 91 then
-        let r := l21 h 0 (l8 (len' x) h (bget h 6) (bget h 8));
+        let r := l21 h 0 (l8 (len' x) h 2 (bget h 6) (bget h 8));
         l9 n x (l24 o r i) (i + 1) (l13 (l23 h r) 1 0 (k + 1))
       else if c == 93 then l9 n x o (i + 1) (l13 h 0 1 (k + 1))
       else if c == 59 then
         let d := bget h 6;
         let g := l13 h 0 0 (k + 1);
-        let r := l8 (len' x) g d (bget g 8);
+        let r := l8 (len' x) g 2 d (bget g 8);
         l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
         (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
       else if c == 46 then l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1))))
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
-        let r := l22 x i j h (l8 (len' x) h (bget h 6) (bget h 8));
+        let r := l22 x i j h (l8 (len' x) h 2 (bget h 6) (bget h 8));
         l9 n x (l24 o r i) j (l19 x i j (l23 h r))
       else l9 n x o (i + 1) (l16 h 0 (k + l2 c))
     else bpush o (bget h 7)

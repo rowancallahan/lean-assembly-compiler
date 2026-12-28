@@ -1,0 +1,131 @@
+/- Nano/Lexer/TypNam: a name where an operand must come (`t220`): a variable or field, a def, `P.mk`. -/
+import Nano.Lexer.TypOpnd
+namespace TypSound
+open C DsSpec TypSpec
+variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
+
+theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
+    {i j : UInt64} {m : W} (hij : i.toNat < j.toNat) (hj : j.toNat ≤ t.length) (hi1 : (i + 1).toNat = i.toNat + 1)
+    (hs : slice t i.toNat j.toNat = 14 :: m) (hm : identTok (t.drop (i + 1).toNat) = some (m, t.drop j.toNat)) (o : W) :
+    StepOk t ss P ds u o i (nameR ss ds s m (t.drop j.toNat)) (t220 t u r i j (if inArgs s = true then 1 else 0) o) := by
+  have L := ht.1
+  obtain ⟨q, g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu
+  have r5 := A.rd (by omega) 5 (by simp); have r7 := A.rd (by omega) 7 (by simp)
+  simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r5 r7
+  have cp : ∀ o, t6 16777216 t i j o = o ++ 14 :: m := fun o => by rw [copy_ok ht (by omega) hj, hs]
+  have T := t216_ok L (by omega) Wd (i := i + 1) (by omega) hm S hh
+  simp only [t220, r5, r7]
+  cases el : local? ss s.env (14 :: m) with
+  | some c =>
+    rw [el] at T; obtain ⟨pt, T1, T2⟩ := T
+    simp only [nameR, el]
+    obtain ⟨q', x', k', a', b', a0, a1, a2, a3, R1, -, -, -, R2, -, -, R3, R4, R5⟩ := T1.trow Wd
+    have lp := R1.lt; simp only [List.length_cons, List.length_nil] at lp
+    have p10 := (T1.pos Wd).2.1
+    have e1 : (pt + 1).toNat = pt.toNat + 1 := by rw [toU (by simp; omega)]; rfl
+    have n0 : pt + 1 ≠ 0 := fun e => by rw [e] at e1; simp at e1
+    have n1 : pt + 1 ≠ 1 := fun e => by rw [e] at e1; simp at e1; omega
+    have w7 := R1.rd (by omega) 7 (by simp); have w8 := R1.rd (by omega) 8 (by simp)
+    simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w7 w8
+    have c6 : pt + 1 + 6 = pt + 7 := by rw [UInt64.add_assoc]; rfl
+    have c7 : pt + 1 + 7 = pt + 8 := by rw [UInt64.add_assoc]; rfl
+    have c1 : pt + 1 - 1 = pt := by simp
+    simp only [T2, beq_iff_eq, n0, n1, ite_false, c6, c7, c1, w7, w8]
+    rw [t208_eq L (by omega) ⟨m, _, rfl, hm⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← valW_eq (nam_of ht hm)]
+    exact fin_ok hu Wd H T1 hij hj o _
+  | none =>
+    rw [el] at T; simp only at T
+    simp only [nameR, el]
+    rcases e : pieces m with _ | ⟨n, ps⟩
+    · exact absurd e (pieces_ne m)
+    rcases T with ⟨T1, T2⟩ | ⟨T1, T2⟩
+    · have := T2 n ps e
+      simp only [T1, show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true]
+      have none' : glbR ss ds s m (t.drop j.toNat) (n :: ps) = none := by
+        rcases ps with _ | ⟨m', _ | ⟨_, _⟩⟩ <;> simp [glbR, this]
+      rw [none']; exact t212_rej _ _ _ _
+    · have el := T2 n ps e
+      simp only [T1, beq_self_eq_true, ite_true]
+      have SC := scope_ok L (by omega) (i := i + 1) (by omega) hm e S hh
+      have T3 := t201_ok L 16777216 (i + 1) m _ (by omega) hm
+      rw [el] at SC; simp only at SC
+      rw [T3, e]
+      generalize t202 16777216 t u (i + 1) h = d at SC ⊢
+      cases ec : codeOf ss n with
+      | some c =>
+        rw [ec] at SC; obtain ⟨q', x', pt, S1, S2, S3, S4, S5, S6⟩ := SC
+        obtain ⟨c2, st, cr, cs⟩ := codeOf_row ec
+        obtain ⟨q1, x1, k1, a', b', a0, a1, a2, a3, R1, ha, RF, -⟩ := S3.trow Wd
+        have k2 := S2.rd (by omega) 2 (by simp); have w1 := S2.rd (by omega) 1 (by simp)
+        have w3 := R1.rd (by omega) 3 (by simp); have w4 := R1.rd (by omega) 4 (by simp); have w5 := R1.rd (by omega) 5 (by simp)
+        simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at k2 w1 w3 w4 w5
+        have fe : flds ss c = st.flds := by simp [flds, cr]
+        have ne := Wd.ne _ _ cs
+        have ab : a' ≠ b' := by
+          intro e; have := RF.lt (by omega); rw [e, fe] at this; have := List.length_pos_iff.2 ne; omega
+        have K := t218_ok ht S5
+        simp only [k2, w1, w3, w4, w5, beq_iff_eq, S1, ab, ite_false, ite_true, show ¬ ((2 : UInt64) = 0) by decide, show ¬ ((2 : UInt64) = 1) by decide, K,
+          show (2 : UInt64) - 1 = 1 from rfl]
+        by_cases hk : ps = [MK]
+        · subst hk
+          simp only [glbR, ite_true, el, Option.isSome_none, Bool.false_eq_true, ne_eq, not_true_eq_false, false_or]
+          by_cases hi : inArgs s = true
+          · simp only [hi, ite_true]; exact t209_rej _ _ _ _ _ _ _ _
+          · simp only [hi, ite_false, ec, cr, Option.bind_some, Option.map_some, show ¬ ((0 : UInt64) = 1) by decide]
+            refine .inr ⟨by simp [bpush], j, ?_, hij, hj, rfl⟩
+            exact goes_push hu H (k := .args _ c true) ⟨rfl, by simpa using ne, rfl, q1, x1, k1, d, a', b', At.left (b := [a0, a1, a2, a3]) R1, S3, by rw [← fe]; exact RF.map⟩
+              (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) s.l j
+        · simp only [hk, ite_false, show ¬ ((0 : UInt64) = 1) by decide, ite_self]
+          have : glbR ss ds s m (t.drop j.toNat) (n :: ps) = none := by
+            rcases ps with _ | ⟨m', _ | ⟨_, _⟩⟩
+            · simp [glbR, el, S6]
+            · have : m' ≠ MK := fun h => hk (by rw [h])
+              simp [glbR, this]
+            · rfl
+          rw [this]; exact t209_rej _ _ _ _ _ _ _ _
+      | none =>
+        rw [ec] at SC; simp only at SC
+        have two : ∀ m', glbR ss ds s m (t.drop j.toNat) [n, m'] = none := by
+          intro m'; simp [glbR, ec]
+        cases ed : ds.find? (fun d => d.name == n) with
+        | none =>
+          rw [ed] at SC; subst SC
+          have : glbR ss ds s m (t.drop j.toNat) (n :: ps) = none := by
+            rcases ps with _ | ⟨m', _ | ⟨_, _⟩⟩
+            · simp [glbR, el, ed]
+            · exact two m'
+            · rfl
+          rw [this]
+          simp only [beq_self_eq_true, ite_true, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false, ite_self]
+          split
+          · exact t212_rej _ _ _ _
+          · exact t209_rej _ _ _ _ _ _ _ _
+        | some dd =>
+          rw [ed] at SC; obtain ⟨S1, h', x', pt, a', b', D1, D2, D3⟩ := SC
+          have k2 := D1.rd (by omega) 2 (by simp); have w3 := D1.rd (by omega) 3 (by simp); have w4 := D1.rd (by omega) 4 (by simp); have w5 := D1.rd (by omega) 5 (by simp)
+          simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at k2 w3 w4 w5
+          simp only [k2, w3, w4, w5, beq_iff_eq, S1, ite_false, ite_true, show ¬ ((1 : UInt64) = 0) by decide, show ¬ ((1 : UInt64) = 2) by decide,
+            show (1 : UInt64) - 1 = 0 from rfl, cp]
+          rcases ps with _ | ⟨m', ps'⟩
+          · simp only [glbR, List.length_singleton, ite_true, el, Option.isSome_none, Bool.false_eq_true, ite_false, ed, Option.bind_some]
+            by_cases hp : dd.ps = []
+            · have : a' = b' := by rw [hp] at D3; cases D3; rfl
+              simp only [this, ite_true, hp]; exact fin_ok hu Wd H D2 hij hj o _
+            · have : a' ≠ b' := by
+                intro e; have := D3.lt (by omega); rw [e] at this; have := List.length_pos_iff.2 hp; omega
+              simp only [this, ite_false, hp]
+              by_cases hi : inArgs s = true
+              · simp only [hi, ite_true]; exact t209_rej _ _ _ _ _ _ _ _
+              · simp only [hi, ite_false, Bool.false_eq_true, show ¬ ((0 : UInt64) = 1) by decide]
+                refine .inr ⟨rfl, j, ?_, hij, hj, rfl⟩
+                exact goes_push hu H (k := .args _ dd.res false) ⟨rfl, hp, rfl, h', x', 1, pt, a', b', D1, D2, D3⟩ (by simp) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) 0 j
+          · have : glbR ss ds s m (t.drop j.toNat) (n :: m' :: ps') = none := by
+              rcases ps' with _ | ⟨_, _⟩
+              · exact two m'
+              · rfl
+            rw [this]
+            simp only [List.length_cons, show ¬ (ps'.length + 1 + 1 = 1) by omega, ite_false, show ¬ ((0 : UInt64) = 1) by decide, ite_self]
+            split
+            · exact t212_rej _ _ _ _
+            · exact t209_rej _ _ _ _ _ _ _ _
+end TypSound

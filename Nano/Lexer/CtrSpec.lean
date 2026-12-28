@@ -3,7 +3,9 @@ Testing/notes/COUNTER.md), on token words.  A def whose body is a `match` on its
   `def f (n : Nat) (a b : T) : R := match n with | 0 => Z | k + 1 => S`   becomes   `def f : Nat → T → T → R | 0 , a , b => Z | k + 1 , a , b => S`.
 Lean gives both the same meaning.  The clauses keep their order (`DsSpec.dsS` puts the zero clause first).  The parser checks the rest: `n` is the first
 parameter, a `Nat`, the patterns are `0` and `k + 1`, there is no third clause.
-In Lean the name `n` still means the whole counter in Z and S; nano has no word for it.  So `n` may not occur there, except in S if `k` is called `n` too. -/
+In Lean the name `n` still means the whole counter in Z and S; nano has no word for it.  So `n` may not occur there, except in S if `k` is called `n` too.
+THIS STAGE DROPS THE NAME `n`, so the types stage never sees it.  In Lean it hides a structure with the same name in the rest of the def, also in the header.  So `n` may not
+be the name of a declared structure (`isStr`), the test that the types stage applies to every other variable (`TypSpec.okVar`). -/
 import Nano.Lexer.FunSpec
 namespace CtrSpec
 open DsSpec FunSpec
@@ -57,6 +59,12 @@ def tyT : List UInt64 → Option (List UInt64 × List UInt64)
     if k = 7 ∧ (r.head? = some 6 ∨ r.head? = some 8) then some ([], r)
     else if isTy k then (tyT r).map fun (T, r') => (k :: T, r') else none
 
+/-- the same for a group's type that is a structure's name -/
+def tyG (l : List UInt64) : Option (List UInt64 × List UInt64) :=
+  if l.head? = some 14 then (splitTok l).bind fun (a, r) => if r.head? = some 7 then some (a, r.tail) else none else tyT l
+/-- the type at the start of `l` (a structure's name, or the words of a type without one) and the rest -/
+def tyR (l : List UInt64) : List UInt64 × List UInt64 := if l.head? = some 14 then (splitTok l).getD ([], []) else (l.takeWhile isTy, aft l)
+
 /-- the header's binder groups, written anew: `P = none`: `T →` for each name, then the result type; `P = some p`: the names with `,` between them, `n` replaced
 by the pattern `p`.  `g`: inside a group; `z`: no name has been written yet -/
 def hdr (P : Option (List UInt64)) (n : List UInt64) : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
@@ -64,13 +72,13 @@ def hdr (P : Option (List UInt64)) (n : List UInt64) : Nat → List UInt64 → B
   | f + 1, ts, g, z => (splitTok ts).bind fun (a, r) =>
     if g = false then
       if a = [6] ∧ r.head? = some 14 then hdr P n f r true z
-      else if a = [8] ∧ (aft r).head? = some 9 then some (if P = none then r.takeWhile isTy else [])
+      else if a = [8] ∧ (tyR r).2.head? = some 9 then some (if P = none then (tyR r).1 else [])
       else none
     else if a.head? = some 14 then
       match P with
-      | none => (colon f r).bind fun U => (tyT U).bind fun (T, _) => (hdr P n f r true false).map (T ++ [17] ++ ·)
+      | none => (colon f r).bind fun U => (tyG U).bind fun (T, _) => (hdr P n f r true false).map (T ++ [17] ++ ·)
       | some p => (hdr P n f r true false).map ((if z then [] else [15]) ++ (if a = n then p else a) ++ ·)
-    else if a = [8] then (tyT r).bind fun (_, r') => hdr P n f r' false z
+    else if a = [8] then (tyG r).bind fun (_, r') => hdr P n f r' false z
     else none
 
 /-- the token `n` occurs in `ts` before the next `def` and before the last `k` words -/
@@ -82,9 +90,16 @@ def occ (n : List UInt64) (k : Nat) : Nat → List UInt64 → Bool
     | some (a, r) => if a = [1] then false else a == n || occ n k f r
     | none => true
 
-/-- the def from its name on (`r`: the words after the name) up to the second `=>`, and the rest -/
-def form (f : Nat) (r : List UInt64) (q : Parts) : Option (List UInt64) :=
-  if q.n.head? ≠ some 14 ∨ q.n = WILD then none
+/-- `ts` declares a structure (105) with the name `n` (also true if malformed) -/
+def isStr (n : List UInt64) : Nat → List UInt64 → Bool
+  | 0, _ => true
+  | f + 1, ts => if ts = [] then false else match splitTok ts with
+    | some (a, r) => (a == [105] && (splitTok r).any (·.1 == n)) || isStr n f r
+    | none => true
+
+/-- the def from its name on (`tx`: the whole text, `r`: the words after the name) up to the second `=>`, and the rest -/
+def form (tx : List UInt64) (f : Nat) (r : List UInt64) (q : Parts) : Option (List UInt64) :=
+  if q.n.head? ≠ some 14 ∨ q.n = WILD ∨ isStr q.n (tx.length + 1) tx = true then none
   else if (¬ (q.n ++ [10]).isPrefixOf q.p1 = true ∧ occ q.n (q.b1.length - q.B1.length) f q.b1 = true) ∨
     (¬ (q.n ++ [10]).isPrefixOf q.p2 = true ∧ occ q.n 0 f q.b2 = true) then none
   else
@@ -92,15 +107,15 @@ def form (f : Nat) (r : List UInt64) (q : Parts) : Option (List UInt64) :=
       [8] ++ A ++ [18] ++ C1 ++ [19] ++ q.B1 ++ [18] ++ C2 ++ [19]
 
 /-- **the rewrite** -/
-def go : Nat → List UInt64 → Option (List UInt64)
+def go (tx : List UInt64) : Nat → List UInt64 → Option (List UInt64)
   | 0, _ => none
   | _ + 1, [] => some []
   | f + 1, ts => (splitTok ts).bind fun (a, r) =>
     if a = [1] then (splitTok r).bind fun (nm, r1) =>
       (parts f r1).bind fun q =>
         match q with
-        | none => (go f r1).map (a ++ nm ++ ·)
-        | some q => (form f r1 q).bind fun w => (go f q.b2).map (a ++ nm ++ w ++ ·)
-    else (go f r).map (a ++ ·)
+        | none => (go tx f r1).map (a ++ nm ++ ·)
+        | some q => (form tx f r1 q).bind fun w => (go tx f q.b2).map (a ++ nm ++ w ++ ·)
+    else (go tx f r).map (a ++ ·)
 
 end CtrSpec

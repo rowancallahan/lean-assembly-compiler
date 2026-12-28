@@ -597,6 +597,12 @@ theorem At.headD {t : Buf} {i : UInt64} {A : List UInt64} (h : At t i A) : A.hea
 
 /-! ### the scan (t123) -/
 
+/-- C's test for the words 71 to 73 -/
+theorem lt73 (k : UInt64) : (k - 71 < 3) = (70 < k ∧ k < 74) := by
+  apply propext
+  simp only [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]
+  have := k.toNat_lt; omega
+
 theorem t123_sound : ∀ (n f : Nat) (t : Buf) (i z q : UInt64), t.length < 16777216 → i.toNat ≤ t.length →
     t.length - i.toNat < f → (z = 0 ∨ z = 1 ∨ z = 2) → t123 n t i z q ≠ 0 →
     chk f (t.drop i.toNat) z.toNat q.toNat = (t123 n t i z q).toNat
@@ -638,7 +644,8 @@ theorem t123_sound : ∀ (n f : Nat) (t : Buf) (i z q : UInt64), t.length < 1677
     generalize hZ : (if (bget t i == 18) = true then (2 : UInt64) else if (bget t i == 2) = true then 1
       else if (bget t i == 19) = true then 0 else if (bget t i == 9) = true then 0 else if (z == 2) = true then 2
       else if (bget t i == 6) = true then (if (z == 1) = true then 2 else 0) else 0) = Z at h ⊢
-    generalize hQ : (if 70 < bget t i then (2 : UInt64) else if (bget t i == 8) = true then
+    simp only [lt73] at h ⊢
+    generalize hQ : (if 70 < bget t i ∧ bget t i < 74 then (2 : UInt64) else if (bget t i == 8) = true then
       (if (t115 t (t0 t i) == 1) = true then 2 else q) else q) = Q at h ⊢
     have IH := t123_sound n f t (t0 t i) Z Q ht a2 (by omega) (by
       subst hZ; repeat' split
@@ -666,7 +673,7 @@ theorem t123_sound : ∀ (n f : Nat) (t : Buf) (i z q : UInt64), t.length < 1677
       · simp [k18, k2, k19, k9, k6, z2]
     · subst hQ
       rw [t115_eq t _ ht a2]
-      by_cases k70 : 70 < bget t i
+      by_cases k70 : 70 < bget t i ∧ bget t i < 74
       · simp [k70]
       by_cases k8 : bget t i = 8
       · cases hK : hdK (t.drop (t0 t i).toNat) <;> simp (config := {decide := true}) [k8]
@@ -723,7 +730,8 @@ theorem t126_sound : ∀ (n f : Nat) (t : Buf) (i m p e : UInt64) (o : Buf), t.l
     by_cases m0 : m = 0
     · subst m0
       simp only [beq_self_eq_true, ite_true] at h ⊢
-      by_cases k70 : 70 < bget t i
+      simp only [lt73] at h ⊢
+      by_cases k70 : 70 < bget t i ∧ bget t i < 74
       · rw [ite_eq_left k70] at h; exact absurd h nb
       rw [ite_eq_right k70] at h ⊢
       rw [ite_eq_right k70]

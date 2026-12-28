@@ -300,395 +300,179 @@ def kwX : List (List UInt8 × UInt64) :=
   kwTable ++ [([101, 110, 100], 97), ([111, 112, 101, 110], 0), ([115, 101, 99, 116, 105, 111, 110], 98),
     ([110, 97, 109, 101, 115, 112, 97, 99, 101], 92), ([112, 114, 105, 118, 97, 116, 101], 93)]
 
-/-- s3 with its reads made parameters (definitionally the same body) -/
-def s3' (d c c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) : UInt64 :=
-  let r0 := 14;
-  let r1 := if d == 4 then if c == 101 then if c1 == 108 then if c2 == 115 then if c3 == 101 then 34 else r0 else r0 else r0 else r0 else r0;
-  let r2 := if d == 4 then if c == 116 then if c1 == 104 then if c2 == 101 then if c3 == 110 then 33 else r1 else r1 else r1 else r1 else r1;
-  let r3 := if d == 2 then if c == 105 then if c1 == 102 then 32 else r2 else r2 else r2;
-  let r4 := if d == 3 then if c == 108 then if c1 == 101 then if c2 == 116 then 2 else r3 else r3 else r3 else r3;
-  let r5 := if d == 3 then if c == 100 then if c1 == 101 then if c2 == 102 then 1 else r4 else r4 else r4 else r4;
-  let r6 := if d == 4 then if c == 76 then if c1 == 105 then if c2 == 115 then if c3 == 116 then 37 else r5 else r5 else r5 else r5 else r5;
-  let r7 := if d == 3 then if c == 66 then if c1 == 117 then if c2 == 102 then 36 else r6 else r6 else r6 else r6;
-  let r8 := if d == 3 then if c == 78 then if c1 == 97 then if c2 == 116 then 35 else r7 else r7 else r7 else r7;
-  let r9 := if d == 5 then if c == 85 then if c1 == 73 then if c2 == 110 then if c3 == 116 then if c4 == 56 then 38 else r8 else r8 else r8 else r8 else r8 else r8;
-  let r10 := if d == 6 then if c == 85 then if c1 == 73 then if c2 == 110 then if c3 == 116 then if c4 == 54 then if c5 == 52 then 3 else r9 else r9 else r9 else r9 else r9 else r9 else r9;
-  let r11 := if d == 2 then if c == 114 then if c1 == 100 then 40 else r10 else r10 else r10;
-  let r12 := if d == 3 then if c == 108 then if c1 == 101 then if c2 == 110 then 41 else r11 else r11 else r11 else r11;
-  let r13 := if d == 4 then if c == 108 then if c1 == 101 then if c2 == 110 then if c3 == 39 then 39 else r12 else r12 else r12 else r12 else r12;
-  let r14 := if d == 3 then if c == 112 then if c1 == 117 then if c2 == 116 then 42 else r13 else r13 else r13 else r13;
-  let r15 := if d == 4 then if c == 98 then if c1 == 110 then if c2 == 101 then if c3 == 119 then 43 else r14 else r14 else r14 else r14 else r14;
-  let r16 := if d == 5 then if c == 98 then if c1 == 115 then if c2 == 105 then if c3 == 122 then if c4 == 101 then 44 else r15 else r15 else r15 else r15 else r15 else r15;
-  let r17 := if d == 4 then if c == 98 then if c1 == 103 then if c2 == 101 then if c3 == 116 then 45 else r16 else r16 else r16 else r16 else r16;
-  let r18 := if d == 4 then if c == 98 then if c1 == 115 then if c2 == 101 then if c3 == 116 then 46 else r17 else r17 else r17 else r17 else r17;
-  let r19 := if d == 5 then if c == 98 then if c1 == 112 then if c2 == 117 then if c3 == 115 then if c4 == 104 then 47 else r18 else r18 else r18 else r18 else r18 else r18;
-  let r20 := if d == 3 then if c == 101 then if c1 == 110 then if c2 == 100 then 97 else r19 else r19 else r19 else r19;
-  let r21 := if d == 4 then if c == 111 then if c1 == 112 then if c2 == 101 then if c3 == 110 then 0 else r20 else r20 else r20 else r20 else r20;
-  let r22 := if d == 7 then if c == 115 then if c1 == 101 then if c2 == 99 then if c3 == 116 then if c4 == 105 then if c5 == 111 then if c6 == 110 then 98 else r21 else r21 else r21 else r21 else r21 else r21 else r21 else r21;
-  let r23 := if d == 9 then if c == 110 then if c1 == 97 then if c2 == 109 then if c3 == 101 then if c4 == 115 then if c5 == 112 then if c6 == 97 then if c7 == 99 then if c8 == 101 then 92 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22 else r22;
-  let r24 := if d == 7 then if c == 112 then if c1 == 114 then if c2 == 105 then if c3 == 118 then if c4 == 97 then if c5 == 116 then if c6 == 101 then 93 else r23 else r23 else r23 else r23 else r23 else r23 else r23 else r23;
-  let r25 := if d == 4 then if c == 104 then if c1 == 97 then if c2 == 118 then if c3 == 101 then 2 else r24 else r24 else r24 else r24 else r24;
-  let r26 := if d == 3 then if c == 102 then if c1 == 117 then if c2 == 110 then 72 else r25 else r25 else r25 else r25;
-  r26
-
-theorem s3_eq_s3' (x : List UInt8) (p e : UInt64) :
-    s3 x p e = s3' (e - p) (rd x p) (rd x (p + 1)) (rd x (p + 2)) (rd x (p + 3)) (rd x (p + 4)) (rd x (p + 5))
-      (rd x (p + 6)) (rd x (p + 7)) (rd x (p + 8)) := rfl
-
 theorem nest {α : Type} (p q : Prop) [Decidable p] [Decidable q] (x y : α) :
     (if p then (if q then x else y) else y) = (if p ∧ q then x else y) := by
   by_cases hp : p <;> by_cases hq : q <;> simp [hp, hq]
-
-set_option maxHeartbeats 4000000 in
-theorem s3'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 : UInt64) (hl : w.length < 2 ^ 32)
-    (h : ∀ j, j < 9 → j < w.length → [c0, c1, c2, c3, c4, c5, c6, c7, c8].getD j 0 = (w.getD j 0).toUInt64) :
-    s3' w.length.toUInt64 c0 c1 c2 c3 c4 c5 c6 c7 c8 = (kwX.lookup w).getD 14 := by
-  rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | ⟨g, _ | ⟨i, _ | ⟨j, _ | ⟨k, r⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
-  · clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    simp at h0
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    simp at h0 h1
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    simp at h0 h1 h2
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    simp at h0 h1 h2 h3
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    have h8 := h 8 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    try simp [kwX, kwTable, tu2, List.lookup]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    have h8 := h 8 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s3', nest]
-    have hd : (a :: b :: c :: d :: e :: f :: g :: i :: j :: k :: r).length = r.length + 10 := by simp
-    obtain ⟨N, hN⟩ : ∃ N, N = r.length + 10 := ⟨_, rfl⟩
-    rw [hd, ← hN]
-    rw [hd] at hl
-    have hl' : N < 2 ^ 32 := by omega
-    have n2 : N.toUInt64 ≠ 2 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n3 : N.toUInt64 ≠ 3 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n4 : N.toUInt64 ≠ 4 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n5 : N.toUInt64 ≠ 5 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n6 : N.toUInt64 ≠ 6 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n7 : N.toUInt64 ≠ 7 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n9 : N.toUInt64 ≠ 9 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [kwX, kwTable, List.lookup, n2, n3, n4, n5, n6, n7, n9]
 
 theorem rd_seg (x : List UInt8) (p q : UInt64) (m j : Nat) (hj : j < m) (hq : q.toNat = p.toNat + j) :
     rd x q = (((x.drop p.toNat).take m).getD j 0).toUInt64 := by
   rw [rd_eq, hq]
   simp [List.getD_eq_getElem?_getD, List.getElem?_drop, hj, Nat.add_comm]
 
+/-! ### words by their packed bytes (`KwRes.pk`) -/
+section
+open KwRes
+
+theorem ext8 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
+    let v := b0.toUInt64 ||| (b1.toUInt64 <<< 8) ||| (b2.toUInt64 <<< 16) ||| (b3.toUInt64 <<< 24) ||| (b4.toUInt64 <<< 32) |||
+      (b5.toUInt64 <<< 40) ||| (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56)
+    v.toUInt8 = b0 ∧ (v >>> 8).toUInt8 = b1 ∧ (v >>> 16).toUInt8 = b2 ∧ (v >>> 24).toUInt8 = b3 ∧ (v >>> 32).toUInt8 = b4 ∧
+      (v >>> 40).toUInt8 = b5 ∧ (v >>> 48).toUInt8 = b6 ∧ (v >>> 56).toUInt8 = b7 := by
+  intro v
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  · apply UInt8.toBitVec_inj.1
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [v]
+
+/-- the packed bytes tell the bytes apart -/
+theorem pk_inj {w u : List UInt8} {i : Nat} (h : pk w i = pk u i) (j : Nat) (h1 : i ≤ j) (h2 : j < i + 8) : w.getD j 0 = u.getD j 0 := by
+  have a := ext8 (w.getD i 0) (w.getD (i + 1) 0) (w.getD (i + 2) 0) (w.getD (i + 3) 0) (w.getD (i + 4) 0) (w.getD (i + 5) 0) (w.getD (i + 6) 0) (w.getD (i + 7) 0)
+  have b := ext8 (u.getD i 0) (u.getD (i + 1) 0) (u.getD (i + 2) 0) (u.getD (i + 3) 0) (u.getD (i + 4) 0) (u.getD (i + 5) 0) (u.getD (i + 6) 0) (u.getD (i + 7) 0)
+  simp only at a b
+  have e : ∀ w : List UInt8, pk w i = (w.getD i 0).toUInt64 ||| ((w.getD (i + 1) 0).toUInt64 <<< 8) ||| ((w.getD (i + 2) 0).toUInt64 <<< 16) |||
+    ((w.getD (i + 3) 0).toUInt64 <<< 24) ||| ((w.getD (i + 4) 0).toUInt64 <<< 32) ||| ((w.getD (i + 5) 0).toUInt64 <<< 40) |||
+    ((w.getD (i + 6) 0).toUInt64 <<< 48) ||| ((w.getD (i + 7) 0).toUInt64 <<< 56) := fun _ => rfl
+  rw [← e] at a b; rw [h] at a
+  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := a
+  obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7⟩ := b
+  have : j = i ∨ j = i + 1 ∨ j = i + 2 ∨ j = i + 3 ∨ j = i + 4 ∨ j = i + 5 ∨ j = i + 6 ∨ j = i + 7 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact a0.symm.trans b0
+  · exact a1.symm.trans b1
+  · exact a2.symm.trans b2
+  · exact a3.symm.trans b3
+  · exact a4.symm.trans b4
+  · exact a5.symm.trans b5
+  · exact a6.symm.trans b6
+  · exact a7.symm.trans b7
+
+/-- a word of at most 16 bytes is its length and its packed bytes -/
+theorem pk_word {w u : List UInt8} (hl : w.length = u.length) (h16 : u.length ≤ 16) (h0 : pk w 0 = pk u 0) (h8 : 8 < u.length → pk w 8 = pk u 8) : w = u := by
+  apply List.ext_getElem hl
+  intro j h1 h2
+  have : w.getD j 0 = u.getD j 0 := by
+    by_cases c : j < 8
+    · exact pk_inj h0 j (by omega) (by omega)
+    · exact pk_inj (h8 (by omega)) j (by omega) (by omega)
+  simpa [List.getD_eq_getElem?_getD, h1, h2] using this
+
+/-- `s3` on a word's length and packed bytes: 14, or a row of `kwX` -/
+theorem tab_row {T : List (List UInt8 × UInt64)} {f : UInt64 → UInt64 → UInt64 → UInt64} {z : UInt64}
+    (hT : ∀ e ∈ T, f e.1.length.toUInt64 (pk e.1 0) (pk e.1 8) = (T.lookup e.1).getD z ∧ e.1.length ≤ 16)
+    (hf : ∀ d a b, f d a b = z ∨ ∃ e ∈ T, d = e.1.length.toUInt64 ∧ a = pk e.1 0 ∧ (8 < e.1.length → b = pk e.1 8))
+    (w : List UInt8) (hl : w.length < 2 ^ 32) : f w.length.toUInt64 (pk w 0) (pk w 8) = (T.lookup w).getD z := by
+  rcases h : T.lookup w with _ | k
+  · rcases hf w.length.toUInt64 (pk w 0) (pk w 8) with e | ⟨e, he, h1, h2, h3⟩
+    · exact e
+    · have hl2 : w.length = e.1.length := by
+        have := congrArg UInt64.toNat h1; have := (hT e he).2; simp at *; omega
+      have hw := pk_word hl2 (hT e he).2 h2 h3
+      exfalso
+      have : ∀ (T : List (List UInt8 × UInt64)), e ∈ T → T.lookup e.1 ≠ none := by
+        intro T; induction T with
+        | nil => simp
+        | cons a T ih =>
+          intro he hn; simp only [List.lookup] at hn
+          split at hn
+          · cases hn
+          · rename_i hne; rcases List.mem_cons.1 he with rfl | he
+            · simp at hne
+            · exact ih he hn
+      rw [hw] at h; exact this T he h
+  · have : ∃ e ∈ T, e.1 = w := by
+      have : ∀ T : List (List UInt8 × UInt64), T.lookup w = some k → ∃ e ∈ T, e.1 = w := by
+        intro T; induction T with
+        | nil => simp [List.lookup]
+        | cons a T ih =>
+          intro h; simp only [List.lookup] at h
+          split at h
+          · rename_i hw; exact ⟨a, by simp, (beq_iff_eq.1 hw).symm⟩
+          · obtain ⟨e, he, h2⟩ := ih h; exact ⟨e, by simp [he], h2⟩
+      exact this T h
+    obtain ⟨e, he, rfl⟩ := this
+    rw [(hT e he).1, h]
+end
+
+/-- the second packed word of a word of at most 8 bytes does not matter -/
+theorem row_short {T : List (List UInt8 × UInt64)} {d a b : UInt64}
+    (h : ∃ e ∈ T, d = e.1.length.toUInt64 ∧ a = KwRes.pk e.1 0 ∧ e.1.length ≤ 8) :
+    ∃ e ∈ T, d = e.1.length.toUInt64 ∧ a = KwRes.pk e.1 0 ∧ (8 < e.1.length → b = KwRes.pk e.1 8) := by
+  obtain ⟨e, h1, h2, h3, h4⟩ := h
+  exact ⟨e, h1, h2, h3, fun q => absurd q (by omega)⟩
+
+theorem ite_row {c P : Prop} [Decidable c] {x y z : UInt64} (h1 : c → x = z ∨ P) (h2 : y = z ∨ P) : (if c then x else y) = z ∨ P := by
+  by_cases h : c
+  · rw [if_pos h]; exact h1 h
+  · rw [if_neg h]; exact h2
+
+/-- s3 with its packed words made parameters (definitionally the same body) -/
+def s3' (d a b : UInt64) : UInt64 :=
+  if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
+  else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else 14)
+  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else 14)
+  else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if b == 101 then 105 else 14) else if a == 7161128523421016430 then (if b == 101 then 92 else 14) else 14)
+  else 14
+
+/-- a chain of tests on one word -/
+theorem s3'_row (d a b : UInt64) : s3' d a b = 14 ∨ ∃ e ∈ kwX, d = e.1.length.toUInt64 ∧ a = KwRes.pk e.1 0 ∧ (8 < e.1.length → b = KwRes.pk e.1 8) := by
+  unfold s3'
+  repeat' (first | exact .inl rfl | refine ite_row (fun _ => ?_) ?_)
+  all_goals first
+    | (right; simp only [beq_iff_eq] at *; subst_vars; decide)
+    | (right; simp only [beq_iff_eq] at *; subst_vars; exact row_short (by decide))
+
+theorem word_pk (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
+    let w := (x.drop p.toNat).take (e.toNat - p.toNat)
+    e - p = w.length.toUInt64 ∧ s82 x p e = KwRes.pk w 0 ∧ s82 x (p + 8) e = KwRes.pk w 8 ∧ w.length < 2 ^ 32 := by
+  intro w
+  have hw : w.length = e.toNat - p.toNat := by simp [w]; omega
+  refine ⟨?_, KwRes.s82_eq x p e p 0 hx he hp (by omega) (by omega),
+    KwRes.s82_eq x p e (p + 8) 8 hx he hp (by rw [UInt64.toNat_add]; simp; omega) (by omega), by omega⟩
+  apply UInt64.toNat.inj; rw [hw]; simp [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hp)]; omega
+
 theorem s3_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
     s3 x p e = (kwX.lookup ((x.drop p.toNat).take (e.toNat - p.toNat))).getD 14 := by
-  rw [s3_eq_s3']
-  have hw : ((x.drop p.toNat).take (e.toNat - p.toNat)).length = e.toNat - p.toNat := by simp; omega
-  have hd : e - p = ((x.drop p.toNat).take (e.toNat - p.toNat)).length.toUInt64 := by
-    apply UInt64.toNat.inj; rw [hw]; simp [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hp)]
-    omega
-  rw [hd]
-  apply s3'_eq _ _ _ _ _ _ _ _ _ _ (by rw [hw]; omega)
-  intro j hj hjw
-  rw [hw] at hjw
-  have hrd : ∀ q : UInt64, q.toNat = p.toNat + j → rd x q = _ := fun q hq => rd_seg x p q _ j hjw hq
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 := by omega
-  · simp; exact hrd p (by omega)
-  · simp; exact hrd (p + 1) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 2) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 3) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 4) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 5) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 6) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 7) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 8) (by simp [UInt64.toNat_add]; omega)
-
+  obtain ⟨h1, h2, h3, h4⟩ := word_pk x p e hx he hp
+  have : s3 x p e = s3' (e - p) (s82 x p e) (s82 x (p + 8) e) := rfl
+  rw [this, h1, h2, h3]
+  exact tab_row (by decide) s3'_row _ h4
 
 /-! ### attribute names (s16), the same technique as s3 -/
 
-/-- s16 with its reads made parameters (definitionally the same body) -/
-def s16' (d c c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) : UInt64 :=
-  if d == 6 then
-    if c == 105 then if c1 == 110 then if c2 == 108 then if c3 == 105 then if c4 == 110 then if c5 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 8 then
-    if c == 110 then if c1 == 111 then if c2 == 105 then if c3 == 110 then if c4 == 108 then if c5 == 105 then if c6 == 110 then if c7 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
-  else if d == 10 then
-    if c == 115 then if c1 == 112 then if c2 == 101 then if c3 == 99 then if c4 == 105 then if c5 == 97 then if c6 == 108 then if c7 == 105 then if c8 == 122 then if c9 == 101 then 1 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0 else 0
+def s16' (d a b : UInt64) : UInt64 :=
+  if d == 6 then (if a == 111524889521769 then 1 else 0)
+  else if d == 8 then (if a == 7308895159698681710 then 1 else 0)
+  else if d == 10 then (if a == 7596553776734236787 then (if b == 25978 then 1 else 0) else 0)
   else 0
 
-theorem s16_eq_s16' (x : List UInt8) (p e : UInt64) :
-    s16 x p e = s16' (e - p) (rd x p) (rd x (p + 1)) (rd x (p + 2)) (rd x (p + 3)) (rd x (p + 4)) (rd x (p + 5)) (rd x (p + 6)) (rd x (p + 7)) (rd x (p + 8)) (rd x (p + 9)) := rfl
+def atX : List (List UInt8 × UInt64) := attrNames.map (·, 1)
 
-set_option maxHeartbeats 4000000 in
-theorem s16'_eq (w : List UInt8) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : UInt64) (hl : w.length < 2 ^ 32)
-    (h : ∀ j, j < 10 → j < w.length → [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9].getD j 0 = (w.getD j 0).toUInt64) :
-    s16' w.length.toUInt64 c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 = if attrNames.contains w then 1 else 0 := by
-  rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | ⟨g, _ | ⟨i, _ | ⟨j, _ | ⟨k, _ | ⟨l, r⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
-  · clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    simp at h0
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    simp at h0 h1
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    simp at h0 h1 h2
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    simp at h0 h1 h2 h3
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    have h8 := h 8 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    have h8 := h 8 (by decide) (by simp)
-    have h9 := h 9 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    try simp [attrNames, tu2]
-    try ((repeat' split) <;> simp_all)
-  · have h0 := h 0 (by decide) (by simp)
-    have h1 := h 1 (by decide) (by simp)
-    have h2 := h 2 (by decide) (by simp)
-    have h3 := h 3 (by decide) (by simp)
-    have h4 := h 4 (by decide) (by simp)
-    have h5 := h 5 (by decide) (by simp)
-    have h6 := h 6 (by decide) (by simp)
-    have h7 := h 7 (by decide) (by simp)
-    have h8 := h 8 (by decide) (by simp)
-    have h9 := h 9 (by decide) (by simp)
-    simp at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
-    subst_vars
-    clear h
-    simp (config := {zeta := false}) only [s16', nest]
-    have hd : (a :: b :: c :: d :: e :: f :: g :: i :: j :: k :: l :: r).length = r.length + 11 := by simp
-    obtain ⟨N, hN⟩ : ∃ N, N = r.length + 11 := ⟨_, rfl⟩
-    rw [hd, ← hN]
-    rw [hd] at hl
-    have hl' : N < 2 ^ 32 := by omega
-    have n6 : N.toUInt64 ≠ 6 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n8 : N.toUInt64 ≠ 8 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    have n10 : N.toUInt64 ≠ 10 := by intro e; have := congrArg UInt64.toNat e; simp at this; omega
-    simp [attrNames, n6, n8, n10]
+theorem s16'_row (d a b : UInt64) : s16' d a b = 0 ∨ ∃ e ∈ atX, d = e.1.length.toUInt64 ∧ a = KwRes.pk e.1 0 ∧ (8 < e.1.length → b = KwRes.pk e.1 8) := by
+  unfold s16'
+  repeat' (first | exact .inl rfl | refine ite_row (fun _ => ?_) ?_)
+  all_goals first
+    | (right; simp only [beq_iff_eq] at *; subst_vars; decide)
+    | (right; simp only [beq_iff_eq] at *; subst_vars; exact row_short (by decide))
 
 theorem s16_eq (x : List UInt8) (p e : UInt64) (hx : x.length < 2 ^ 32) (he : e.toNat ≤ x.length) (hp : p.toNat ≤ e.toNat) :
     s16 x p e = if attrNames.contains ((x.drop p.toNat).take (e.toNat - p.toNat)) then 1 else 0 := by
-  rw [s16_eq_s16']
-  have hw : ((x.drop p.toNat).take (e.toNat - p.toNat)).length = e.toNat - p.toNat := by simp; omega
-  have hd : e - p = ((x.drop p.toNat).take (e.toNat - p.toNat)).length.toUInt64 := by
-    apply UInt64.toNat.inj; rw [hw]; simp [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hp)]
-    omega
-  rw [hd]
-  apply s16'_eq _ _ _ _ _ _ _ _ _ _ _ (by rw [hw]; omega)
-  intro j hj hjw
-  rw [hw] at hjw
-  have hrd : ∀ q : UInt64, q.toNat = p.toNat + j → rd x q = _ := fun q hq => rd_seg x p q _ j hjw hq
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 ∨ j = 8 ∨ j = 9 := by omega
-  · simp; exact hrd p (by omega)
-  · simp; exact hrd (p + 1) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 2) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 3) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 4) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 5) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 6) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 7) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 8) (by simp [UInt64.toNat_add]; omega)
-  · simp; exact hrd (p + 9) (by simp [UInt64.toNat_add]; omega)
+  obtain ⟨h1, h2, h3, h4⟩ := word_pk x p e hx he hp
+  have : s16 x p e = s16' (e - p) (s82 x p e) (s82 x (p + 8) e) := rfl
+  rw [this, h1, h2, h3, tab_row (T := atX) (by decide) s16'_row _ h4]
+  have : ∀ (l : List (List UInt8)) (w : List UInt8), ((l.map (·, (1 : UInt64))).lookup w).getD 0 = if l.contains w then 1 else 0 := by
+    intro l w; induction l with
+    | nil => rfl
+    | cons a l ih =>
+      simp only [List.map_cons, List.lookup, List.contains_cons]
+      cases h : w == a
+      · simpa [h] using ih
+      · simp
+  exact this _ _
 
 
 /-! ### the token kind (s4) -/
@@ -703,6 +487,8 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 43 then 10
     else if c == 45 then if d == 45 then 94 else if d == 62 then 99 else 11
     else if c == 42 then 12
+    else if c == 123 then 100
+    else if c == 125 then 101
     else if c == 59 then 13
     else if c == 44 then 15
     else if c == 91 then 30
@@ -718,7 +504,8 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 195 then if d == 151 then 16 else 0
     else if c == 226 then if d == 134 then if f == 146 then 17 else if f == 166 then 71 else 0
       else if d == 137 then if f == 164 then 78 else if f == 165 then 77 else if f == 160 then 79 else 0
-      else if d == 136 then if f == 167 then 80 else if f == 168 then 81 else 0 else 0
+      else if d == 136 then if f == 167 then 80 else if f == 168 then 81 else 0
+      else if d == 159 then if f == 168 then 102 else if f == 169 then 103 else 0 else 0
     else if c == 194 then if d == 172 then 82 else 0
     else if c == 206 then if d == 187 then 73 else 0
     else if c == 47 then if d == 45 then 95 else 24
@@ -805,6 +592,10 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d45 : (d == 45) <;> cases d62 : (d == 62) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d62] <;> simp_all (config := {decide := true}) [isD, isW]
   by_cases h42 : c = 42
   · subst h42; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
+  by_cases h123 : c = 123
+  · subst h123; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
+  by_cases h125 : c = 125
+  · subst h125; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
   by_cases h59 : c = 59
   · subst h59; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
   by_cases h44 : c = 44
@@ -851,10 +642,14 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     by_cases d136 : d = 136
     · subst d136
       cases f167 : (f == 167) <;> cases f168 : (f == 168) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f167, f168] <;> simp_all (config := {decide := true})
+    by_cases d159 : d = 159
+    · subst d159
+      cases f168 : (f == 168) <;> cases f169 : (f == 169) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, f168, f169] <;> simp_all (config := {decide := true})
+    have b159 : (d == 159) = false := by simpa using d159
     have b134 : (d == 134) = false := by simpa using d134
     have b137 : (d == 137) = false := by simpa using d137
     have b136 : (d == 136) = false := by simpa using d136
-    simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, d137, d136, b134, b137, b136] <;> simp_all (config := {decide := true})
+    simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d134, d137, d136, d159, b134, b137, b136, b159] <;> simp_all (config := {decide := true})
   by_cases h194 : c = 194
   · subst h194
     cases d172 : (d == 172) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d172] <;> simp_all (config := {decide := true})
@@ -886,6 +681,8 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b45 : (c == 45) = false := by simpa using h45
   have b42 : (c == 42) = false := by simpa using h42
   have b59 : (c == 59) = false := by simpa using h59
+  have b123 : (c == 123) = false := by simpa using h123
+  have b125 : (c == 125) = false := by simpa using h125
   have b44 : (c == 44) = false := by simpa using h44
   have b91 : (c == 91) = false := by simpa using h91
   have b93 : (c == 93) = false := by simpa using h93
@@ -907,7 +704,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b46 : (c == 46) = false := by simpa using h46
   have b126 : (c == 126) = false := by simpa using h126
   have b37 : (c == 37) = false := by simpa using h37
-  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
+  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b40, b41, b43, b45, b42, b123, b125, h123, h125, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
   exact tailc c A B
 
 /-! ### s4 = spec kind -/
@@ -1007,7 +804,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     s5 x p k = s1 (len' x) x p := by
   have : k ≠ 9 ∧ k ≠ 16 ∧ k ≠ 19 ∧ k ≠ 23 ∧ k ≠ 17 ∧ k ≠ 26 ∧ k ≠ 27 ∧ k ≠ 28 ∧ k ≠ 29 ∧ k ≠ 6 ∧ k ≠ 7 ∧ k ≠ 8 ∧ k ≠ 10 ∧
       k ≠ 11 ∧ k ≠ 12 ∧ k ≠ 13 ∧ k ≠ 15 ∧ k ≠ 18 ∧ k ≠ 20 ∧ k ≠ 30 ∧ k ≠ 31 ∧ k ≠ 90 ∧ k ≠ 22 ∧ k ≠ 24 ∧ k ≠ 25 ∧ k ≠ 52 ∧ k ≠ 53 ∧
-      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 71 ∧ k ≠ 73 := by
+      k ≠ 60 ∧ k ≠ 61 ∧ k ≠ 62 ∧ k ≠ 63 ∧ k ≠ 64 ∧ k ≠ 65 ∧ k ≠ 66 ∧ k ≠ 54 ∧ k ≠ 55 ∧ k ≠ 71 ∧ k ≠ 73 ∧ k ≠ 100 ∧ k ≠ 101 ∧ k ≠ 102 ∧ k ≠ 103 := by
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide
     · decide
@@ -1018,8 +815,8 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     · decide
     · decide
     · revert e; decide
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36⟩ := this
-  simp [s5, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, that]
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40⟩ := this
+  simp [s5, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, that]
 
 theorem lookup_mem : ∀ (L : List (List UInt8 × UInt64)) (w : List UInt8) (k : UInt64), L.lookup w = some k →
     ∃ e ∈ L, e.2 = k
@@ -1865,75 +1662,72 @@ theorem headW (l : List UInt8) (k : Nat) : ((l.drop k).head?.map isW).getD false
   rw [List.head?_drop]; simp only [List.getD_eq_getElem?_getD]
   cases l[k]? <;> simp [isW]
 
-/-- s19: `def` as a word at `j` -/
-theorem s19_sound (x : List UInt8) (j : UInt64) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length) (h : s19 x j = 1) :
-    startsWord DEF (x.drop j.toNat) = true := by
-  simp only [s19, rd_at x j 1 hx hj (by decide), rd_at x j 2 hx hj (by decide), rd_at x j 3 hx hj (by decide)] at h
-  simp only [rd_at0] at h
-  generalize x.drop j.toNat = l at h ⊢
-  have g : ∀ (a : UInt8) (n : Nat), n < 256 → (a.toUInt64 == (no_index (OfNat.ofNat n : UInt64))) = true →
-      a = (no_index (OfNat.ofNat n : UInt8)) := fun a n hn e => (tu2 a n hn).1 (by simpa using e)
-  split at h <;> try (cases h)
-  rename_i e0; split at h <;> try (cases h)
-  rename_i e1; split at h <;> try (cases h)
-  rename_i e2; split at h <;> try (cases h)
-  rename_i e3
-  rw [s0_eq] at e3
-  simp only [startsWord, DEF, Bool.and_eq_true, Bool.not_eq_true']
-  refine ⟨pre_of _ _ (by decide) (fun k hk => ?_), ?_⟩
-  · simp at hk
-    rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2) with rfl | rfl | rfl
-    · exact g _ _ (by decide) e0
-    · exact g _ _ (by decide) (by simpa using e1)
-    · exact g _ _ (by decide) (by simpa using e2)
-  · rw [headW]; simp_all [List.getD_eq_getElem?_getD]
+theorem dw_head : ∀ l : List UInt8, ((l.dropWhile isW).head?.map isW).getD false = false
+  | [] => rfl
+  | a :: l => by
+    by_cases ha : isW a = true
+    · rw [List.dropWhile_cons_of_pos ha]; exact dw_head l
+    · rw [List.dropWhile_cons_of_neg ha]; simp [ha]
 
-theorem chain8 (b1 b2 b3 b4 b5 b6 b7 b8 : Bool) (y : UInt64)
-    (h : (if b1 = true then if b2 = true then if b3 = true then if b4 = true then if b5 = true then if b6 = true then
-      if b7 = true then if b8 = true then (1 : UInt64) else y else y else y else y else y else y else y else y) = 1) :
-    (b1 && b2 && b3 && b4 && b5 && b6 && b7 && b8) = true ∨ y = 1 := by
-  cases b1 <;> cases b2 <;> cases b3 <;> cases b4 <;> cases b5 <;> cases b6 <;> cases b7 <;> cases b8 <;> simp_all
+theorem startsWord_tw (l : List UInt8) : startsWord (l.takeWhile isW) l = true := by
+  simp only [startsWord, Bool.and_eq_true, Bool.not_eq_true']
+  refine ⟨List.isPrefixOf_iff_prefix.2 (List.takeWhile_prefix _), ?_⟩
+  rw [← dw_eq]; simpa using dw_head l
 
-/-- s18: `private` as a word at `j` (when `0 < k`), else s19 -/
+theorem kwX_92 : ∀ e ∈ kwX, e.2 = 92 → e.1 = NS := by decide
+theorem kwX_97 : ∀ e ∈ kwX, e.2 = 97 → e.1 = END := by decide
+theorem kwX_98 : ∀ e ∈ kwX, e.2 = 98 → e.1 = SEC := by decide
+theorem kwX_87 : ∀ e ∈ kwX, e.2 = 105 → e.1 = STRUCT := by decide
+
+/-- s45: the word at `j`, by its kind -/
+theorem s45_sound (x : List UInt8) (j k : UInt64) (w : List UInt8) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length)
+    (hk : k ≠ 14) (hw : ∀ e ∈ kwX, e.2 = k → e.1 = w) (h : s45 x j = k) : startsWord w (x.drop j.toNat) = true := by
+  have he := s1_eq (len' x) x j hx hj (by unfold len'; omega)
+  have hl := tw_len (x.drop j.toNat)
+  have hl2 : (x.drop j.toNat).length = x.length - j.toNat := by simp
+  have hs3 := s3_eq x j (s1 (len' x) x j) hx (by omega) (by omega)
+  rw [show (s1 (len' x) x j).toNat - j.toNat = ((x.drop j.toNat).takeWhile isW).length by omega, take_takeWhile] at hs3
+  unfold s45 at h
+  rw [hs3] at h
+  rcases hl : kwX.lookup ((x.drop j.toNat).takeWhile isW) with _ | c
+  · rw [hl] at h; simp at h; exact absurd h.symm hk
+  · rw [hl] at h; simp at h; subst h
+    obtain ⟨e, he, h1, h2⟩ := lookup_key _ _ _ hl
+    rw [← hw e he h2, h1]; exact startsWord_tw _
+
+/-- s25: `structure` or a scope word at `j` -/
+theorem s25_sound (x : List UInt8) (j : UInt64) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length) (h : s25 x j = 1) :
+    (startsWord STRUCT (x.drop j.toNat) || startsWord NS (x.drop j.toNat) || startsWord SEC (x.drop j.toNat) ||
+      startsWord END (x.drop j.toNat)) = true := by
+  unfold s25 at h; simp only at h
+  split at h
+  · rename_i e1; simp [s45_sound x j 105 STRUCT hx hj (by decide) kwX_87 (by simpa using e1)]
+  unfold s23 at h
+  split at h
+  · rename_i e1; simp [s45_sound x j 92 NS hx hj (by decide) kwX_92 (by simpa using e1)]
+  split at h
+  · rename_i e1; simp [s45_sound x j 97 END hx hj (by decide) kwX_97 (by simpa using e1)]
+  split at h
+  · rename_i e1; simp [s45_sound x j 98 SEC hx hj (by decide) kwX_98 (by simpa using e1)]
+  · cases h
+
+theorem kwX_1 : ∀ e ∈ kwX, e.2 = 1 → e.1 = DEF := by decide
+theorem kwX_93 : ∀ e ∈ kwX, e.2 = 93 → e.1 = PRIV := by decide
+
+/-- s18: `def`, or `private` when `0 < k`, as a word at `j` -/
 theorem s18_sound (x : List UInt8) (j k : UInt64) (hx : x.length < 2 ^ 32) (hj : j.toNat ≤ x.length) (h : s18 x j k = 1) :
     ((decide (1 ≤ k.toNat) && startsWord PRIV (x.drop j.toNat)) || startsWord DEF (x.drop j.toNat)) = true := by
-  have hD : s19 x j = 1 → ((decide (1 ≤ k.toNat) && startsWord PRIV (x.drop j.toNat)) || startsWord DEF (x.drop j.toNat)) = true :=
-    fun e => by simp [s19_sound x j hx hj e]
-  unfold s18 at h
+  unfold s18 at h; simp only at h
   split at h
-  · rename_i hk
-    have hk1 : 1 ≤ k.toNat := by rw [UInt64.lt_iff_toNat_lt] at hk; simp at hk; omega
-    simp only [rd_at x j 1 hx hj (by decide), rd_at x j 2 hx hj (by decide), rd_at x j 3 hx hj (by decide),
-      rd_at x j 4 hx hj (by decide), rd_at x j 5 hx hj (by decide), rd_at x j 6 hx hj (by decide),
-      rd_at x j 7 hx hj (by decide)] at h
-    simp only [rd_at0] at h
-    have pv : ∀ (e : (((x.drop j.toNat).getD 0 0).toUInt64 == 112 && ((x.drop j.toNat).getD 1 0).toUInt64 == 114 &&
-        ((x.drop j.toNat).getD 2 0).toUInt64 == 105 && ((x.drop j.toNat).getD 3 0).toUInt64 == 118 &&
-        ((x.drop j.toNat).getD 4 0).toUInt64 == 97 && ((x.drop j.toNat).getD 5 0).toUInt64 == 116 &&
-        ((x.drop j.toNat).getD 6 0).toUInt64 == 101 && s0 ((x.drop j.toNat).getD 7 0).toUInt64 == 0) = true),
-        startsWord PRIV (x.drop j.toNat) = true := fun e => by
-      generalize x.drop j.toNat = l at e ⊢
-      rw [s0_eq] at e
-      simp only [Bool.and_eq_true, beq_iff_eq] at e
-      obtain ⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩ := e
-      simp only [startsWord, PRIV, Bool.and_eq_true, Bool.not_eq_true']
-      have g : ∀ (a : UInt8) (n : Nat), n < 256 → a.toUInt64 = (no_index (OfNat.ofNat n : UInt64)) → a = (no_index (OfNat.ofNat n : UInt8)) :=
-        fun a n hn e => (tu2 a n hn).1 e
-      refine ⟨pre_of _ _ (by decide) (fun k hk => ?_), ?_⟩
-      · simp at hk
-        rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-        · exact g _ _ (by decide) e0
-        · exact g _ _ (by decide) e1
-        · exact g _ _ (by decide) e2
-        · exact g _ _ (by decide) e3
-        · exact g _ _ (by decide) e4
-        · exact g _ _ (by decide) e5
-        · exact g _ _ (by decide) e6
-      · rw [headW]; split at e7 <;> simp_all
-    rcases chain8 _ _ _ _ _ _ _ _ _ h with e | e
-    · simp [pv e, hk1]
-    · exact hD e
-  · exact hD h
+  · rename_i e; simp [s45_sound x j 1 DEF hx hj (by decide) kwX_1 (by simpa using e)]
+  split at h
+  · rename_i e
+    split at h
+    · rename_i hk
+      have hk1 : 1 ≤ k.toNat := by rw [UInt64.lt_iff_toNat_lt] at hk; simp at hk; omega
+      simp [s45_sound x j 93 PRIV hx hj (by decide) kwX_93 (by simpa using e), hk1]
+    · cases h
+  · cases h
 
 /-- s17 (when it accepts) checks what follows a declaration modifier -/
 theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi : i.toNat ≤ x.length) (h : s17 x i k = 1) :
@@ -1948,7 +1742,7 @@ theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi :
   have hd := q2 ((x.drop i.toNat).length + 1) (by simp <;> omega)
   simp only [declNext, hd]
   generalize hJ : s15 (len' x) x i = j at h q1 ⊢
-  have hs : s18 x j k = 1 → ((k.toNat == 2 && [64, 91].isPrefixOf (x.drop j.toNat)) ||
+  have hs : s18 x j k = 1 → ((k.toNat == 2 && ([64, 91].isPrefixOf (x.drop j.toNat) || startsWord STRUCT (x.drop j.toNat))) ||
       (decide (1 ≤ k.toNat) && startsWord PRIV (x.drop j.toNat)) || startsWord DEF (x.drop j.toNat)) = true := fun e => by
     have := s18_sound x j k hx q1 e
     simp only [Bool.or_eq_true] at this ⊢
@@ -1970,52 +1764,11 @@ theorem s17_sound (x : List UInt8) (i k : UInt64) (hx : x.length < 2 ^ 32) (hi :
           · exact g _ _ (by decide) e1)
         simp [hk, p]
       · exact hs h
-    · exact hs h
+    · split at h
+      · rename_i e1
+        simp [hk, s45_sound x j 105 STRUCT hx q1 (by decide) kwX_87 (by simpa using e1)]
+      · exact hs h
   · exact hs h
-
-theorem dw_head : ∀ l : List UInt8, ((l.dropWhile isW).head?.map isW).getD false = false
-  | [] => rfl
-  | a :: l => by
-    by_cases ha : isW a = true
-    · rw [List.dropWhile_cons_of_pos ha]; exact dw_head l
-    · rw [List.dropWhile_cons_of_neg ha]; simp [ha]
-
-theorem startsWord_tw (l : List UInt8) : startsWord (l.takeWhile isW) l = true := by
-  simp only [startsWord, Bool.and_eq_true, Bool.not_eq_true']
-  refine ⟨List.isPrefixOf_iff_prefix.2 (List.takeWhile_prefix _), ?_⟩
-  rw [← dw_eq]; simpa using dw_head l
-
-theorem kwX_92 : ∀ e ∈ kwX, e.2 = 92 → e.1 = NS := by decide
-theorem kwX_97 : ∀ e ∈ kwX, e.2 = 97 → e.1 = END := by decide
-theorem kwX_98 : ∀ e ∈ kwX, e.2 = 98 → e.1 = SEC := by decide
-
-/-- s25: a scope word at `j` -/
-theorem s25_sound (x : List UInt8) (j : UInt64) (hx : x.length < 2 ^ 32) (hj : j.toNat < x.length) (h : s25 x j = 1) :
-    (startsWord NS (x.drop j.toNat) || startsWord SEC (x.drop j.toNat) || startsWord END (x.drop j.toNat)) = true := by
-  obtain ⟨c, r, hcr⟩ : ∃ c r, x.drop j.toNat = c :: r := ⟨_, _, drop_cons hj⟩
-  obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x j hx c r hcr
-  have hs3 := s3_eq x j (s1 (len' x) x j) hx wb2 (by omega)
-  rw [wb4] at hs3
-  unfold s25 at h; simp only at h
-  rw [hs3] at h
-  rw [hcr]
-  have key : ∀ (k : UInt64) (w : List UInt8), (kwX.lookup ((c :: r).takeWhile isW)).getD 14 = k → k ≠ 14 →
-      (∀ e ∈ kwX, e.2 = k → e.1 = w) → (c :: r).takeWhile isW = w := by
-    intro k w hk hk14 hw
-    rcases hl : kwX.lookup ((c :: r).takeWhile isW) with _ | v
-    · rw [hl] at hk; simp at hk; exact absurd hk.symm hk14
-    · rw [hl] at hk; simp at hk; subst hk
-      obtain ⟨e, he, h1, h2⟩ := lookup_key _ _ _ hl
-      rw [← h1]; exact hw e he h2
-  have sw : ∀ w, (c :: r).takeWhile isW = w → startsWord w (c :: r) = true := fun w e => by
-    rw [← e]; exact startsWord_tw _
-  split at h
-  · rename_i e1; have := key 92 NS (by simpa using e1) (by decide) kwX_92; simp [sw NS this]
-  split at h
-  · rename_i e1; have := key 97 END (by simpa using e1) (by decide) kwX_97; simp [sw END this]
-  split at h
-  · rename_i e1; have := key 98 SEC (by simpa using e1) (by decide) kwX_98; simp [sw SEC this]
-  · cases h
 
 /-- s24 (when it accepts) checks what follows a module doc comment -/
 theorem s24_sound (x : List UInt8) (i : UInt64) (hx : x.length < 2 ^ 32) (hi : i.toNat ≤ x.length) (h : s24 x i = 1) :
@@ -2058,9 +1811,9 @@ theorem s24_sound (x : List UInt8) (i : UInt64) (hx : x.length < 2 ^ 32) (hi : i
       have := s18_sound x j 1 hx q1 (by simpa using hs18)
       simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this ⊢
       rcases this with ⟨-, a⟩ | a <;> simp [a]
-    · have := s25_sound x j hx hl h
+    · have := s25_sound x j hx q1 h
       simp only [Bool.or_eq_true] at this ⊢
-      rcases this with (a | a) | a <;> simp [a]
+      rcases this with ((a | a) | a) | a <;> simp [a]
   · cases h
 
 /-- s22 (when it accepts, with the positions s9 computes) checks a scope line -/

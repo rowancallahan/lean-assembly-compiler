@@ -908,7 +908,7 @@ def t123 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
       else t123 n t e
         (if k == 18 then 2 else if k == 2 then 1 else if k == 19 then 0 else if k == 9 then 0
           else if z == 2 then 2 else if k == 6 then (if z == 1 then 2 else 0) else 0)
-        (if 70 < k then 2 else if k == 8 then (if t115 t e == 1 then 2 else q) else q)
+        (if k - 71 < 3 then 2 else if k == 8 then (if t115 t e == 1 then 2 else q) else q)
     else q
 
 -- the words after a typed group whose type starts at u, if that type is [p, q) (0: it is not, or u is 0)
@@ -923,7 +923,7 @@ def t126 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → B
       let k := bget t i;
       if j == 0 then bnew
       else if m == 0 then
-        if 70 < k then bnew
+        if k - 71 < 3 then bnew
         else if (if k == 8 then t115 t j else 0) == 1 then
           let s := t113 16777216 t j;
           t126 n t (if bget t s == 9 then s + 2 else s) 1 j 0 o
@@ -997,6 +997,17 @@ def t142 : Nat → Buf → UInt64 → UInt64
       else if t112 (bget t p) == 1 then t142 n t (p + 1) else 0
     else 0
 
+-- `CtrSpec.tyG`: the same for a type that may be a structure's name
+def t154 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 14 then
+    let j := t0 t p;
+    if j == 0 then 0 else if bget t j == 7 then j else 0
+  else t142 16777216 t p
+
+-- `CtrSpec.tyR`: the end of the type at p
+def t155 (t : Buf) (p : UInt64) : UInt64 :=
+  if bget t p == 14 then (if t0 t p == 0 then p else t0 t p) else t113 16777216 t p
+
 -- the words [i, j) are the words [x, y)
 def t150 (t : Buf) (i j x y : UInt64) : UInt64 := if j - i == y - x then t17 16777216 t i j x else 0
 
@@ -1025,7 +1036,7 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       else if g == 0 then
         if k == 6 then (if bget t j == 14 then t144 n t j 1 z p q x y o else bnew)
         else if k == 8 then
-          let s := t113 16777216 t j;
+          let s := t155 t j;
           if bget t s == 9 then (if q == 0 then t6 16777216 t j s o else o) else bnew
         else bnew
       else if k == 14 then
@@ -1033,21 +1044,31 @@ def t144 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
           let u := t116 16777216 t j;
           if u == 0 then bnew
           else
-            let v := t142 16777216 t u;
+            let v := t154 t u;
             if v == 0 then bnew else t144 n t j 1 0 p q x y (bpush (t6 16777216 t u v o) 17)
         else
           let o1 := if z == 1 then o else bpush o 15;
           if t150 t i j x y == 1 then t144 n t j 1 0 p q x y (t6 16777216 t p q o1)
           else t144 n t j 1 0 p q x y (t6 16777216 t i j o1)
       else if k == 8 then
-        let v := t142 16777216 t j;
+        let v := t154 t j;
         if v == 0 then bnew else t144 n t (v + 1) 0 z p q x y o
       else bnew
     else bnew
 
+-- `CtrSpec.isStr`: a structure is declared from i on with the name [x, y) (1; also if malformed)
+def t156 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, x, y, i => 1
+  | n + 1, t, x, y, i =>
+    if i < bsize t then
+      let j := t0 t i;
+      if j == 0 then 1 else if (if bget t i == 105 then t150 t j (t147 t j) x y else 0) == 1 then 1 else t156 n t x y j
+    else 0
+
 -- `CtrSpec.form`: r: the header, [x, y): the counter, the patterns [p, e) and [u + 1, v), the bodies [e + 1, u) and from v + 1 on.  (0, _): rejected
 def t149 (t : Buf) (r x y p e u v : UInt64) (o : Buf) : UInt64 × Buf :=
   if (if bget t x == 14 then t4 t x y else 1) == 1 then (0, o)
+  else if t156 16777216 t x y 0 == 1 then (0, o)
   else if t145 t x y p (e + 1) u == 0 then (0, o)
   else if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then (0, o)
   else
@@ -1114,11 +1135,47 @@ def t152 (t : Buf) : Buf := if t11 16777216 t 0 == 1 then t else t151 16777216 t
 -- the counter stage `t152`, the pipeline pass `t30`, the condition stage `t41`, the match desugaring `t20`
 def t128 (t : Buf) : Buf := t20 (t41 (t30 (t152 (t127 t))))
 
+-- dotted names, brackets (DotSpec).  1: at i a name with its dots, then `with`
+def t160 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    let e := t0 t i;
+    if bget t i == 14 then
+      if e == 0 then 0 else if bget t e == 55 then t160 n t (e + 1) else t3 t e (t0 t e)
+    else 0
+
+-- the rewrite.  q: 1 a name continues after its `.`, + 2 in the name before a `with`
+def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, i, q, o => bnew
+  | n + 1, t, i, q, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      let k := bget t i;
+      if e == 0 then bnew
+      else if k == 14 then
+        let a := i + (q &&& 1);
+        if bget t e == 55 then t161 n t (e + 1) (q ||| 1) (bpush (bpush (t6 16777216 t a (e - 1) o) 1) 46)
+        else t161 n t (if q < 2 then e else t0 t e) 0 (t6 16777216 t a e o)
+      else if q == 0 then
+        if k == 100 then
+          let w := t160 16777216 t e;
+          t161 n t e (w + w) (bpush (bpush o 6) (if w == 1 then 104 else 100))
+        else
+          let p := if k == 102 then bpush o 6 else o;
+          let r := t6 16777216 t i e p;
+          t161 n t e 0 (if k == 101 then bpush r 7 else if k == 103 then bpush r 7 else r)
+      else bnew
+    else if q == 0 then o else bnew
+
+def t162 (t : Buf) : Buf :=
+  let o := t161 16777216 t 0 0 bnew;
+  if bsize o < 16777216 then o else bnew
+
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 t)
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t16 16777216 t 0 0 bnew 0 bnew))
+    if t19 16777216 t 0 == 1 then t128 (t97 (t162 t))
+    else if t19 16777216 t 0 == 2 then t128 (t97 (t162 (t16 16777216 t 0 0 bnew 0 bnew)))
     else bnew
   else bnew
 
@@ -1282,15 +1339,11 @@ def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
       else if k == 1 then t138 n t e 0 0
       else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
       else if k < 64 then t138 n t e d m
+      else if 84 < k then t138 n t e d m
       else if t139 k + m == 3 then bnew
       else if k < 77 then t138 n t e d (if t139 k == 0 then m else t139 k)
       else if 83 < k then bnew
       else t138 n (bset t i (if k == 83 then 23 else k - 16)) e d (if t139 k == 0 then m else t139 k)
     else t
-
-/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean) -/
-def t10 (t : Buf) : Buf :=
-  let o := t137 (t92 (t138 16777216 t 0 0 0));
-  if j10 o == 1 then o else bnew
 
 end C
