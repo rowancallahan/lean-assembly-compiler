@@ -3,6 +3,7 @@
 # fast: a sample of every set, under 3 minutes on 4 cores once the modules are built. full: every set (about 45 minutes). Env: J = jobs (4); ONLY = the name of one step (gate_faults.py).
 set -euo pipefail
 M=${1:?usage: gate.sh fast|full}; H=$(cd "$(dirname "$0")" && pwd); cd "$H"; J=${J:-4}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; T0=$SECONDS; RAN=0
+export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20 NW=40;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400 NW=1000;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
 # a step function must say `|| return 1`: `set -e` has no effect in it, because step runs it in an `if`
 step() { local t=$SECONDS n=$1; shift; [ -z "${ONLY:-}" ] || [ "$ONLY" = "$n" ] || return 0; RAN=$((RAN + 1)); if "$@" > "$W/log" 2>&1; then echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }

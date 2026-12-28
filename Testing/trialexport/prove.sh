@@ -3,6 +3,7 @@
 # with B2 and compares the RISC-V code on nanorun with Lean's `m` (50 inputs). Any failure is a non-zero exit.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); M=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); W=${3:-$(mktemp -d)}; mkdir -p "$W"; W=$(readlink -f "$W")
+export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 V=$H/../nano/v2self; export LEAN_PATH=${PGLIB:-$H/.lake/build/lib/lean}:$(lean --print-prefix)/lib/lean; cd "$W"; ulimit -v ${MEMKB:-12000000}
 T=${NANOTEXT:-$U}; [ "$M" = gen ] && T=$W/$N
 { echo "import ProofGen"; echo "namespace NanoUser"; grep -v '^import ' "$U" || true; echo; echo "end NanoUser"; echo "namespace NanoUser"; echo "nano_prove $M \"$T\""; [ -z "${STATEMENT:-}" ] || echo nano_statement; } > "P_$N.lean"

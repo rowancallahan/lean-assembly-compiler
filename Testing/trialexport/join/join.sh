@@ -3,6 +3,7 @@
 # Needs `lake build` in the folder riscv, arm or x86 first (the models: see its lakefile.toml). Any failure is a non-zero exit.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); T=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); O=${3:-$PWD/$N.$T}; mkdir -p "$O"; O=$(readlink -f "$O"); D=$H/../../../../deps
+export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/../lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 case $T in
   riscv) J=RiscvJoin M=riscv NAME=RISC-V COMP=compileC THM=NanoMain.C_correctLO OUTC=NanoMain.C_outcomeO LD= LDA= C=nano.correct
     DEPS=$D/sail-riscv-lean-435/.lake/build/lib/lean:$H/riscv/.lake/packages/Sail/.lake/build/lib/lean;;
