@@ -36,17 +36,22 @@ def sendIPC (blocking : Bool) (call : Bool) (badge : Word) (canGrant : Bool) (ca
     | _ => fail "TCB in receive endpoint queue must be blocked on receive"
   | .RecvEP [] => fail "Receive endpoint queue must not be empty"
 
+/-- The first lines of Haskell's `receiveIPC`: the bound notification, if it has a signal waiting. -/
+def activeBoundNotification (thread : PPtr .TCB) : Kernel (Option (PPtr .Notification)) := do
+  let ntfnPtr ← threadGet (·.tcbBoundNotification) thread
+  match ntfnPtr with
+  | none => return none
+  | some p =>
+    let ntfn ← getNotification p
+    match ntfn.ntfnObj with
+    | .ActiveNtfn _ => return some p
+    | _ => return none
+
 def receiveIPC (thread : PPtr .TCB) (cap : Capability) (isBlocking : Bool) : Kernel Unit := do
   match cap with
   | EndpointCap epptr _ _ _ recvCanGrant _ =>
     let ep ← getEndpoint epptr
-    let ntfnPtr ← threadGet (·.tcbBoundNotification) thread
-    let active ← match ntfnPtr with
-      | some p => do
-        match (← getNotification p).ntfnObj with
-        | .ActiveNtfn _ => pure (some p)
-        | _ => pure none
-      | none => pure none
+    let active ← activeBoundNotification thread
     match active with
     | some p => completeSignal p thread
     | none =>

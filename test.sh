@@ -8,7 +8,11 @@ lake build
 mkdir -p build
 diff Testing/ipc.expected <(.lake/build/bin/simtest ipc)
 echo "simulator: ipc trace as expected"
-if grep -rnE '\b(sorry|admit|native_decide|axiom|partial|unsafe)\b' --include='*.lean' SEL4 Sim Bytes SimMain.lean; then exit 1; fi
+if grep -rnE '\b(sorry|admit|native_decide|axiom|partial|unsafe)\b' --include='*.lean' SEL4 Sim Bytes Abstract Proofs SimMain.lean; then exit 1; fi
+lake env lean Testing/Axioms.lean > build/axioms.txt
+[ "$(grep -c "' depends on axioms: \[propext, Classical.choice, Quot.sound\]$" build/axioms.txt)" = "$(grep -c '^#print' Testing/Axioms.lean)" ]
+[ "$(wc -l < build/axioms.txt)" = "$(grep -c '^#print' Testing/Axioms.lean)" ]
+echo "$(wc -l < build/axioms.txt) theorems with the three usual axioms"
 qemu/build.sh > build/qemu.log 2>&1 & a=$!
 nano/build.sh & b=$!
 wait $a || { cat build/qemu.log; exit 1; }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 name = "sel4slice"
-defaultTargets = ["SEL4", "Sim", "simtest"]
+defaultTargets = ["SEL4", "Sim", "Bytes", "Abstract", "Proofs", "simtest"]
 
 [[lean_lib]]
 name = "SEL4"
