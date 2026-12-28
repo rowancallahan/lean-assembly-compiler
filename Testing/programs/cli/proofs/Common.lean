@@ -18,3 +18,8 @@ theorem u64_eq (a b : UInt8) : (a.toUInt64 = b.toUInt64) ↔ a = b := ⟨fun e =
 def linesOf (l : List UInt8) : List UInt8 → List (List UInt8)
   | [] => if l = [] then [] else [l]
   | b :: t => if b = 10 then l :: linesOf [] t else linesOf (l ++ [b]) t
+theorem pred_nat (k : UInt64) (h : ¬ k = 0) : (k - 1).toNat = k.toNat - 1 ∧ 0 < k.toNat := by
+  have h0 : 0 < k.toNat := Nat.pos_of_ne_zero fun q => h (UInt64.toNat_inj.1 q)
+  exact ⟨UInt64.toNat_sub_of_le k 1 (UInt64.le_iff_toNat_le.2 h0), h0⟩
+/-- a statement about one byte is checked for the 256 bytes -/
+theorem allBytes {P : UInt8 → Prop} (h : ∀ k : Fin 256, P (UInt8.ofFin k)) (b : UInt8) : P b := h b.toFin

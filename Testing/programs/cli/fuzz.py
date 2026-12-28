@@ -1,33 +1,116 @@
 #!/usr/bin/env python3
-"""fuzz.py BINDIR [N] [SEED]: every tool built by build.sh against the GNU program it copies, on N random inputs each (bytes, exit status). Exit 1 at the first difference, with the input.
-Inputs: random bytes, text over few letters (many matches), lines without a last newline, empty, up to 200 KB; words of 0 to 6 characters. Not tried: words that start with `-`. UNPROVEN test glue."""
-import multiprocessing, os, random, re, subprocess, sys
-D = sys.argv[1]; N = int(sys.argv[2]) if len(sys.argv) > 2 else 500; SEED = sys.argv[3] if len(sys.argv) > 3 else "1"; R = random.Random()
-E = dict(os.environ, LC_ALL="C")
+"""fuzz.py BINDIR [N] [SEED] [TOOL ..]: every tool built by build.sh against the real program, on N random inputs each: output bytes and exit status, LC_ALL=C. Shows the first difference of each tool with the input; then the exit status is 1.
+fuzz.py --spec [N] [SEED] [TOOL ..]: the same inputs (small ones), but the tool is not run: Lean evaluates `spec` from proofs/TOOL.lean, the definition its theorem is about, against the real program. No BINDIR needed.
+Inputs: random bytes, text over few letters (many matches), lines without a last newline, empty, up to 200 KB. The real programs are those of the system; REF=DIR is searched first (cal, uuencode, uudecode from the
+packages ncal, sharutils are often not installed). A tool whose real program is missing is skipped with a line that says so. UNPROVEN test glue."""
+import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
+H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
+E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E); return p.stdout, p.returncode
-def data():
-    k = R.choice([0, 1, 2, 5, 30, 200, 2000]) if R.random() < .97 else R.choice([20000, 200000])
-    a = R.choice([bytes(range(256)), b"ab\n", b"abc \n", b"aAzZmMnN09\n\0", b"foo bar\n", b"\n", b"a\n"])
+SMALL = False
+def data(alphabets=None):
+    k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
+    a = R.choice(alphabets or [bytes(range(256)), b"ab\n", b"abc \n", b"aAzZmMnN09\n\0", b"foo bar\n", b"\n", b"a\n"])
     return bytes(R.choices(a, k=k))
-def word(): return "".join(R.choices(R.choice(["ab", "abc fo", "azAZ09 ."]), k=R.randint(0, 6))) 
+def word(): return "".join(R.choices(R.choice(["ab", "abc fo", "azAZ09 ."]), k=R.randint(0, 6)))
 one = lambda: R.choice("abcmzAZ09 .")
-T = {"cat": (lambda: [], lambda a: ["cat"]), "echo": (lambda: [word() for _ in range(R.randint(0, 6))], lambda a: ["/bin/echo"] + a),
-     "upper": (lambda: [], lambda a: ["tr", "a-z", "A-Z"]), "rot13": (lambda: [], lambda a: ["tr", "A-Za-z", "N-ZA-Mn-za-m"]),
-     "tr1": (lambda: [one(), one()], lambda a: ["tr"] + a), "lines": (lambda: [], lambda a: ["wc", "-l"]), "head1": (lambda: [], lambda a: ["head", "-n", "1"]),
-     "bytesrev": (lambda: [], None), "grep": (lambda: [word()], lambda a: ["grep", "-aF", "-e"] + a),
-     "glob": (lambda: [word()], lambda a: ["grep", "-ae", re.sub(r"[][\\.^$]", r"\\\g<0>", a[0]).replace("*", ".*").replace("?", ".")]),
-     "headn": (lambda: [str(R.choice([0, 1, 2, 3, 10, 100, 10**6])).zfill(R.randint(1, 3))], lambda a: ["head", "-n", a[0]]), "uniq": (lambda: [], lambda a: ["uniq"])}
-have = sorted(f[:-5] for f in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools")))
-assert have == sorted(T), (have, sorted(T))
 def cut(i):  # a word for grep: half the time a piece of the text
     p = R.randrange(len(i) + 1); w = i[p:p + R.randint(1, 5)]
     return w.decode() if R.random() < .5 and w.isascii() and not set(w) & {0, 10} and w[:1] != b"-" else word()
+def some(*a): return [w for w in a if R.random() < .4]
+def val(o, w): return R.choice([[o + w], [o, w]]) if w else [o, w]  # an option with its value, in one word or two
+def count(): return R.choice(["0", "1", "2", "3", "7", "10", "007", "100", "99999999999"])
+def bad(a): return a if R.random() < .97 else a + [R.choice(["-Q", "x", ""])]
+# TOOL: (a function that makes (arguments, files, stdin), the real program or a function from (arguments, file names) to its words, or a Python function from (arguments, files, stdin) to (output, status))
+T = {}
+def tool(name, real=None):
+    def d(f): T[name] = (f, real or name); return f
+    return d
+def esc(p): return re.sub(r"[][\\.^$]", r"\\\g<0>", p).replace("*", ".*").replace("?", ".")
+@tool("echo", lambda a, f: ["/bin/echo"] + a)
+def _(): return [word() for _ in range(R.randint(0, 6))], [], b""
+for t, w in {"upper": ["tr", "a-z", "A-Z"], "rot13": ["tr", "A-Za-z", "N-ZA-Mn-za-m"]}.items():
+    T[t] = (lambda: ([], [], data()), lambda a, f, w=w: w)
+T["bytesrev"] = (lambda: ([], [], data()), lambda a, f, i: (i[::-1], 0))
+T["tr1"] = (lambda: ([one(), one()], [], data()), lambda a, f: ["tr"] + a)
+@tool("glob", lambda a, f: ["grep", "-ae", esc(a[0])])
+def _(): i = data(); return ["".join(R.choices([c, "*", "?", c + "*"], [6, 1, 2, 1])[0] for c in cut(i))], [], i
+@tool("cat")
+def _(): return ([], [], data()) if R.random() < .3 else ([], [data() for _ in range(R.randint(1, 4))], b"")
+@tool("grep", lambda a, f: ["grep", "-aF", "-e"] + a)
+def _(): i = data(); return [cut(i)], [], i
+@tool("uniq")
+def _(): return [], [], data()
+@tool("true", lambda a, f: ["/bin/true"] + a)
+def _(): return [], [], b""
+@tool("false", lambda a, f: ["/bin/false"] + a)
+def _(): return [], [], b""
+def path(): return "".join(R.choices(R.choice(["/a", "/ab.", "/"]), k=R.randint(0, 9)))
+@tool("basename", lambda a, f: ["basename", "--"] + a)
+def _(): return [path()] + ([word() if R.random() < .3 else path()[-R.randint(1, 3):]] if R.random() < .6 else []) + ["x"] * (R.random() < .05), [], b""
+@tool("dirname", lambda a, f: ["dirname", "--"] + a)
+def _(): return [path()] if R.random() < .97 else [], [], b""
+@tool("wc")
+def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc")), [], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
+@tool("head")
+def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
+@tool("tail")
+def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-c", "1"], ["-n", "1", "-n", "2"]]), [], data()
+@tool("tee")
+def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
+
+have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
+assert have == sorted(T), set(have) ^ set(T)
+def files(d, fs):
+    n = [os.path.join(d, str(k)) for k in range(len(fs))]
+    for p, b in zip(n, fs): open(p, "wb").write(b)
+    return n
+def real(t, a, names, fs, i):
+    f = T[t][1]
+    if callable(f) and f.__code__.co_argcount - len(f.__defaults__ or ()) == 3: return f(a, fs, i)
+    return sh(f(a, names) if callable(f) else [f] + a + names, i)
+def missing(t):
+    f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
 def one_tool(t):
-    args, gnu = T[t]; full = 0; R.seed(SEED + t)
-    for k in range(N):
-        i = b"" if t == "echo" else data(); a = [cut(i)] if t in ("grep", "glob") else args(); a = ["".join(R.choices([c, "*", "?", c + "*"], [6, 1, 2, 1])[0] for c in a[0])] if t == "glob" else a; me = sh([f"{D}/{t}"] + a, i); ref = sh(gnu(a), i) if gnu else (i[::-1], 0); full += len(ref[0]) > 0
-        assert me == ref, f"{t} {a} on {i[:300]!r}: {me[0][:200]!r} {me[1]}, GNU: {ref[0][:200]!r} {ref[1]}"
-    assert full > N // 4, (t, full); return f"{t}: {N} runs equal, {full} with output"
+    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    full = good = 0; R.seed(SEED + t)
+    with tempfile.TemporaryDirectory() as d:
+        for k in range(N):
+            a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
+            assert me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0"
+CHECK = """
+def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
+where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
+#eval show IO Unit from do
+  let mut n := 0
+  for l in (← IO.FS.lines "CASES") do
+    let p := l.splitOn " "
+    let list := fun (s : String) => if s == "-" then [] else (s.splitOn ",").map unhex
+    let r := spec (list p[0]!) (list p[1]!) (unhex p[2]!)
+    if r != ((unhex p[3]!).getD 0 0, unhex p[4]!) then throw (IO.userError s!"case {n}: spec says {r.1}, {(r.2.take 100)}")
+    n := n + 1
+  IO.println s!"{n} runs equal"
+"""
+def one_spec(t):
+    text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
+    if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
+    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    with tempfile.TemporaryDirectory() as d:
+        with open(f"{d}/cases", "w") as o:
+            for k in range(N):
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); fs, i = ([i], b"") if t == "cat" and not fs else (fs, i); C.append((a, fs, i, out, st))
+                o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
+        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
+        p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
+        m = re.search(r"case (\d+): .*", p.stdout, re.S); assert not m, f"{t} {C[int(m[1])]} {m[0]}"
+        assert p.returncode == 0 and f"{N} runs equal" in p.stdout, (t, p.stdout[-2000:]); return f"{t}: spec, {N} runs equal"
 if __name__ == "__main__":
+    A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
     with multiprocessing.Pool(os.cpu_count()) as p:
-        for r in p.imap(one_tool, T): print(r, flush=True)
+        L = [(t, p.apply_async(one_spec if SMALL else one_tool, (t,))) for t in A or list(T)]; bad_ones = 0
+        for t, r in L:
+            try: print(r.get(), flush=True)
+            except AssertionError as e: print(f"DIFFERENT {t}:", str(e)[:1500], flush=True); bad_ones += 1
+    sys.exit(bad_ones > 0)
