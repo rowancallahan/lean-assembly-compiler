@@ -210,7 +210,7 @@ else-branch only).
 
 Probes (strictgaps/probes, against Lean): as01–as32 by hand, av_* the 284 variants. nano accepts 277 of the 284
 (Lean 280) and 20 of as01–as32 (Lean 26); 0 violations, 0 miscompiles. Lean-valid and rejected:
-* an ascription to another type: `: List UInt8` (as03), `: UInt64 × UInt64` (as04, as24), `: Nat` (as05),
+* an ascription to another type: `: List UInt8` (as03), `: UInt64 × UInt64` (as04, as24) (`: Nat`, as05, is accepted since part 3d of `NAT_STEP3.md`),
   `: UInt8` (as29): the tokens stay and the parser rejects them;
 * what NumSpec rejects in a call argument as well: a shift with a literal operand next to a waiting numeral
   (as18, as19, av_nn03_1, av_nn03_2, av_nn14_1);
