@@ -39,6 +39,9 @@ a line that looks like a command was typed, key by key, and the lines under it a
 | 128 to 255 | dim `\xc3` and so on; letters such as é later, only those whose picture differs from all others |
 
 "Dim" is a colour that only the screen program gives, so a file that contains the four characters `\x1b` looks different.
+**The one carve-out, if the owner wants it (default: off):** white space. Tabs are drawn as plain spaces and spaces at the end of a line are not marked. Theorem 4 then says
+`picture a = picture b -> squash (visible a) = squash (visible b)`, where `squash` turns each tab into the spaces it is drawn as and drops the spaces at the end of a line. Nothing else is ever left out: a carriage return, control characters and bytes from 128 up stay marked.
+
 Later, if the marks are in the way: a command `plain` that hides them, with a bar of another colour as long as it is on. Theorem 4 then holds only without `plain`.
 
 ## What stays an assumption, to be written on one page
