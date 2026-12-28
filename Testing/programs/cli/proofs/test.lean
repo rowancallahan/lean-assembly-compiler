@@ -22,10 +22,6 @@ def spec (args _files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List U
   | [a, b, c] => test3 a b c
   | [a, b, c, d] => if a = text "!" then notS (test3 b c d) else if a = text "(" ∧ d = text ")" then test2 b c else 2
   | _ => 2, [])
-/-- the argument at p is `a` -/
-def IsAt (x : List UInt8) (p : UInt64) (a : List UInt8) : Prop := 0 ∉ a ∧ ∃ j, Seg x p j a ∧ rd x j = 0
-theorem IsAt.word {x p a} (h : IsAt x p a) (s : UInt64) (w : List UInt8) (hs : s.toNat < 256 ^ 7 ∧ 0 ∉ unpack 7 s ∧ unpack 7 s = w) : (isArg 8 x p s == 1) = decide (a = w) := by
-  obtain ⟨h0, j, h1, h2⟩ := h; exact word_eq s w hs h0 h1 h2
 theorem IsAt.one {x p a} (h : IsAt x p a) : one x p = (test1 a).toUInt64 := by
   obtain ⟨h0, j, h1, h2⟩ := h
   rw [_root_.one, test1, say]
@@ -154,8 +150,6 @@ theorem test_correct : Correct m spec 0 := by
   have h0 := h.zero; have hc := h.count
   generalize block args fs inp = x at *
   have put1 : ∀ s : UInt8, put [] s.toUInt64 = [s] := fun s => by simp [put]
-  have atArg : ∀ {i a as}, Seg x i (argsEnd x) (words (a :: as)) → 0 ∉ a → IsAt x i a ∧ Seg x (argEnd (len' x) x i + 1) (argsEnd x) (words as) := fun h h0 => by
-    obtain ⟨g1, g2, g3, _⟩ := arg_step h h0; exact ⟨⟨h0, _, g1, g2⟩, g3⟩
   have k : ∀ n : UInt64, n.toNat = args.length → rd x 0 = n := fun n hn => UInt64.toNat_inj.1 (by omega)
   rw [m]
   match args, h1, h3, h0, hc, k with

@@ -58,3 +58,10 @@ theorem isArg_eq (n : Nat) : ∀ (x : List UInt8) (i j s : UInt64) (l : List UIn
         · rw [if_pos (by simpa using fun q => e (he.1 q)), if_neg (fun r => e (List.cons.inj r).1)]
 theorem word_eq {x i j l} (s : UInt64) (w : List UInt8) (hs : s.toNat < 256 ^ 7 ∧ 0 ∉ unpack 7 s ∧ unpack 7 s = w) (hl : 0 ∉ l) (h : Seg x i j l) (h0 : rd x j = 0) : (isArg 8 x i s == 1) = decide (l = w) := by
   rw [isArg_eq 7 x i j s l hs.1 hl hs.2.1 h h0, hs.2.2]; by_cases q : l = w <;> simp [q]
+/-- the argument at p is `a` -/
+def IsAt (x : List UInt8) (p : UInt64) (a : List UInt8) : Prop := 0 ∉ a ∧ ∃ j, Seg x p j a ∧ rd x j = 0
+theorem IsAt.word {x p a} (h : IsAt x p a) (s : UInt64) (w : List UInt8) (hs : s.toNat < 256 ^ 7 ∧ 0 ∉ unpack 7 s ∧ unpack 7 s = w) : (isArg 8 x p s == 1) = decide (a = w) := by
+  obtain ⟨h0, j, h1, h2⟩ := h; exact word_eq s w hs h0 h1 h2
+/-- the first of the arguments at i -/
+theorem atArg {x i e a as} (h : Seg x i e (words (a :: as))) (h0 : 0 ∉ a) : IsAt x i a ∧ Seg x (argEnd (len' x) x i + 1) e (words as) := by
+  obtain ⟨g1, g2, g3, _⟩ := arg_step h h0; exact ⟨⟨h0, _, g1, g2⟩, g3⟩

@@ -129,6 +129,36 @@ def _(): return texpr(R.choice([0, 1, 2, 3, 3, 3, 4, 4])), [], b""
 @tool("uuencode")
 def _(): return some("-m") + [R.choice(["name", "a b", "x"])] + ["y"] * (R.random() < .02), [], data()
 
+def ew(): return R.choice([tnum(), "", "a", "ab", "b", "-", "0", "00", "-0", "5", "-3", "12", "999999", "4294967295", "-", "(", ")", "+"][:R.choice([15, 15, 18])])
+@tool("expr", lambda a, f: ["/usr/bin/expr"] + a)
+def _():
+    if R.random() < .1: a = [ew() for _ in range(R.choice([0, 1, 1, 1, 2]))]; return ["a"] if a[:1] == ["+"] and len(a) == 2 else a, [], b""  # `+ WORD` is GNU's own
+    o = R.choice(["|", "&", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "+", "-", "*", "/", "%", "x"]); a = [ew(), o, ew()]
+    if o in "+-*/%": a = [a[k] if k == 1 or R.random() < .1 else R.choice(["", "-"]) + str(R.randrange(10 ** R.randint(1, 9))) for k in range(3)]
+    return ["(", ew(), ")"] if R.random() < .05 else a, [], b""
+def pf():
+    f = "".join(R.choice(["%s", "%s", "%d", "%i", "%c", "%%", "a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v"] + ["%k", "\\"] * (R.random() < .05)) for _ in range(R.randint(1, 5)))
+    return pf() if "\\%" in f else f
+def all_or_nothing(a, f, i): o, st = sh(["/usr/bin/printf"] + a, i); return (b"" if st else o), st  # the real one writes what comes before the mistake
+@tool("printf", all_or_nothing)
+def _():
+    if R.random() < .03: return R.choice([[], ["--"], ["--", "%s", "a"], [""], ["", "a"], ["%"], ["a%"]]), [], b""
+    f = pf(); a = [R.choice(["", "0", "5", "-12", "+7", "99999999999"]) if "%d" in f or "%i" in f else word() for _ in range(R.choice([0, 1, 2, 3, 8]))]
+    if re.sub(r"%[^sdic%]|%$", "", re.sub("%%", "", f)) != re.sub("%%", "", f): return [f.replace("%s", "%")], [], b""
+    return [f] + a, [], b""
+@tool("od")
+def _():
+    a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])
+    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
+def table(c):
+    f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))
+    L = [(R.choice(["", " ", "  "]) if c == " " else "") + (R.choice([" ", "  ", "\t"]) if c == " " else c).join(f() for _ in range(R.randint(1, 4))) for _ in range(R.choice([0, 1, 3, 10, 40]))]
+    L.sort(key=lambda l: (l.split() or [""])[0] if c == " " else l.split(c)[0]); return "\n".join(L).encode() + b"\n" * (R.random() < .9 or not L or not L[-1])
+@tool("join")
+def _():
+    c = R.choice([" ", ":", "a", "\t"]); a = ([] if c == " " else val("-t", c)) + R.choice([[], val("-a", "1"), val("-v", "1"), val("-v", "2")])
+    return bad(a, ["-Q", "-ax", "-v3", "-txy"]), [table(c), table(c)], b""
+
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
@@ -149,7 +179,7 @@ def one_tool(t):
             a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
