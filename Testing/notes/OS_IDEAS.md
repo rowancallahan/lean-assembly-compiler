@@ -37,3 +37,19 @@ From general knowledge of the machine, not tried. Always in QEMU first: the lapt
 4. Windows: rectangles with an order. The picture is a function of the list of windows, so it has a small specification: every pixel shows the topmost window that covers it, or the background.
    One picture per key can be made anew with today's nano; a picture kept and changed in place, and a mouse that moves smoothly, need the memory design.
 5. Several programs at once, each with its window: switching between them, memory that is separate. This is where a kernel in the manner of seL4 begins.
+
+## How big is seL4? (counted 2026-12-28 in seL4/l4v and seL4/seL4, without comments and blank lines)
+
+| part | shared | RISC-V | x86-64 |
+|---|---|---|---|
+| Haskell version | 4,906 | 1,293 | 2,291 |
+| abstract specification | 6,439 | 1,452 | 2,232 |
+| proof: the kernel's invariants | 43,030 | 16,977 | 22,742 |
+| proof: Haskell version = specification | 64,226 | 14,885 | 20,298 |
+| proof: C = Haskell version | 6,287 | 55,039 | 62,424 |
+
+* A port would start from the Haskell version. The last row would mostly not be needed: nano compiles the Lean program itself, with a proof. The two rows above it would be.
+* Licence: these parts are GPL-2.0-only (the proof C = Haskell was not checked). A port is most likely a derived work, so GPL and in a repository of its own, not in this one (Apache-2.0).
+* It brings no drivers for keyboard, screen or disk; the kernel's own are timers, serial ports and memory protection for devices.
+* Needed in nano first: the memory decision (objects that point to each other and change), device access and interrupts (Spec).
+* Order: small drivers in QEMU first (branch keep_round1_drivers); then, as a trial in plain Lean, seL4's permission system.
