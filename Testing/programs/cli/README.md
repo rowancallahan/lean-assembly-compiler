@@ -1,15 +1,16 @@
 # Command line tools written for nano
 
-35 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
-[POSIX.md](POSIX.md) goes through the full list of 155: 35 done, 1 possible now, 21 in part, 83 need something nano lacks, 15 too big.
+40 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
+[POSIX.md](POSIX.md) goes through the full list of 155: 40 done, 1 possible now, 16 in part, 83 need something nano lacks, 15 too big.
 
     ./build.sh OUT              # nano compiles all tools: OUT/cat, OUT/grep, .., and OUT/nanobox (no Lean needed)
     ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
     ./fuzz.py --spec 200        # the same inputs against the *definition* that the theorem is about, evaluated in Lean
     ./prove.sh                  # each tool's theorem, in Lean (about a minute)
+    ./qemu.py OUT 50            # the tools' RISC-V and ARM code under QEMU against the x86-64 program
     OUT/nanobox wc -l < FILE    # one program with all tools, as BusyBox; OUT/box/wc is a link to it
 
-`build.sh OUT TOOL ..`, `prove.sh TOOL ..` and `fuzz.py OUT N SEED TOOL ..` take single tools. `REF=DIR fuzz.py ..` looks for the real programs in DIR first: `cal` is in Ubuntu's `ncal`, `uuencode` in `sharutils`.
+`build.sh OUT TOOL ..`, `prove.sh TOOL ..` and `fuzz.py OUT N SEED TOOL ..` take single tools. `REF=DIR fuzz.py ..` looks for the real programs in DIR first: `cal` is in Ubuntu's `ncal`, `uuencode` in `sharutils`, `gettext` in `gettext-base`.
 A tool is made of its own file and the pieces of `lib/` that its header names; its proof the same way from `proofs/`. nano has no imports: the scripts put the texts together.
 
 ## The tools
@@ -27,21 +28,25 @@ Each of them equals the real program in the fuzzing, except as the last column s
 | `cmp` | `-s` | full | two files, no `-l` |
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
+| `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
 | `expand` | `-t N` | full | one N up to 4096, no list |
 | `expr` | `A`, `A OP B`, `( A )` | full | one operator; no `:`; numbers below 2^40, for `*` below 2^32, larger ones count as words |
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
+| `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
 | `grep` | `-F -v -c -i -x -n -q` | full: exactly the lines that contain WORD | always a plain word as with `-F`, no patterns; `-vc ''` prints 0 |
 | `head` | `-n -c` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
 | `join` | `-t`, `-a 1`, `-v 1`, `-v 2` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
+| `more` | `FILE ..` | full, for as many names as files | only what it does when it does not write to a terminal, with the headings of the Linux one |
 | `nl` | `-b a/t/n -w -s -v -i` | full | no pages (`\:`), no patterns, `-w` up to 4096 |
 | `od` | `-A -t -b -c -v` | full | one format of 1 or 2 bytes at a time, no `-j -N` |
 | `paste` | `-d -s` | full | exactly two files |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | `%s %c %d %i %%`, escapes | full | no widths, no `%b %x %o`; a mistake gives no output at all, the real one prints what comes before it; numbers below 2^40, `010` is refused |
+| `sed` | `-n`; `d`, `p`, `s/OLD/NEW/`, `s/OLD/NEW/g`; in front `N`, `$`, `N,M`, `N,$` | full | one command. OLD and NEW are plain words: a script with a character that means something in a pattern is refused, status 1 |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n` | full | |
 | `tail` | `-n -c`, also `+N` | full | no `-f` |
@@ -71,7 +76,7 @@ Arguments, files and stdin together up to 1 MiB, all read before anything is wri
 What a header may say: `-- lib: A B` (pieces of `lib/`), `-- stdin: yes`, `-- files: 2` (the last two arguments are files) or `all`, `-- names: yes` (the program sees the file names too), `-- args: count` (the first byte is their number), `-- status: first` (the first output byte is the exit status), `-- empty: 1` (status 1 if nothing comes out).
 
 ## What was missing while writing them
-nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the 35 tools would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
+nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the first 35 tools (without dd, gettext, more, ngettext, sed) would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
 
 | wanted | helps | instead |
 |---|---|---|
@@ -97,11 +102,11 @@ What tools need from outside, seen in the 155:
 | the state of the shell | 13: `cd read umask` .., they belong to `sh` |
 | a terminal, network, printer | 11 |
 | the system's and the user's names and limits | 5: `uname id logname getconf logger` |
-| input in pieces, output before the end of the input, more than 1 MiB | no utility waits for it, but all 20 that read stdin are limited by it: `yes \| head`, `tail -f`, `sort` of a large file |
+| input in pieces, output before the end of the input, more than 1 MiB | no utility waits for it, but the 20 that read stdin are limited by it: `yes \| head`, `tail -f`, `sort` of a large file |
 | messages on stderr | none, but all 35 are silent where the real one explains |
 
 ## One program with all tools
-`nanobox` holds the machine code of the 40 tools side by side; C picks one. As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
+`nanobox` holds the machine code of the 45 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)); `boot.c` there needs `new_headers.patch` for the headers `args: count`, `files: all` and `names`. As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
 For a theorem two things are missing: a tool gets the block without the program's name, and "the input without its first word" can't be made and passed on (`x.drop k`); and the proofs would have to follow the renaming, for want of namespaces.
 
 ## Ranking: what to add first
@@ -110,6 +115,6 @@ For a theorem two things are missing: a tool gets the block without the program'
 3. **Characters and strings as constants.** 27 tools. A literal is a number for the compiler; cheap, and the sources become readable.
 4. **`Bool` as a type of functions and variables.** 20 tools; cheap: 0 and 1 exist already.
 5. **A refusal with a line and a reason.** Helps whoever writes the next tool at every step; no proof is touched if it is only the message.
-6. **Writing and creating files, stderr, reading in pieces.** The next 33 utilities of the list can't start without it. For the owner: it changes `Spec`, a program is then no longer a function from bytes to bytes.
+6. **Writing and creating files, stderr, reading in pieces.** The next utilities of the list can't start without it. A way that leaves `Spec` and the compiler as they are: [REQUESTS.md](REQUESTS.md), a design, nothing of it is built.
 
-The source is 1,230 lines for nano and the proofs are 6,700 lines, five to one. With point 1 many of the proofs would be a few lines, because the specs are already written with `map`, `filter` and `lines`.
+For the first 35 the source is 1,230 lines for nano and the proofs are 6,700 lines, five to one. With point 1 many of the proofs would be a few lines, because the specs are already written with `map`, `filter` and `lines`.

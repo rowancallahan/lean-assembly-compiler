@@ -43,11 +43,6 @@ def spec (args _files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List U
   | [] => (1, [])
   | f :: as => match uses (pieces f.length f) (as.length + 1) as with | some o => (0, o) | none => (1, [])
 def code : Piece → UInt64 | .byte b => b.toUInt64 | .str => 256 | .chr => 257 | .num => 258 | .bad => 259
-theorem Seg.skip {x i j l} (h : Seg x i j l) (k : UInt64) (hk : k.toNat ≤ l.length) : Seg x (i + k) j (l.drop k.toNat) := by
-  have hle := h.le
-  obtain ⟨p, p1, p2⟩ := (h.of_eq (List.take_append_drop k.toNat l).symm).append
-  have : i + k = p := UInt64.toNat_inj.1 (by have := p1.le; simp only [List.length_take] at this; rw [UInt64.toNat_add]; omega)
-  rw [this]; exact p2
 theorem octal_val (b : UInt8) : octal? b = true → ∃ k : Fin 8, b = 48 + UInt8.ofNat k.val := allBytes (P := fun b => octal? b = true → ∃ k : Fin 8, b = 48 + UInt8.ofNat k.val) (by decide) b
 theorem oct_eq (b : UInt8) : oct b.toUInt64 = if octal? b then 1 else 0 := allBytes (P := fun b => oct b.toUInt64 = if octal? b then 1 else 0) (by decide) b
 theorem escape_eq (b : UInt8) : b ≠ 0 → escape b.toUInt64 = ((escapes.lookup b).getD 0).toUInt64 ∧ escapes.lookup b ≠ some 0 := allBytes (P := fun b => b ≠ 0 → escape b.toUInt64 = ((escapes.lookup b).getD 0).toUInt64 ∧ escapes.lookup b ≠ some 0) (by decide) b

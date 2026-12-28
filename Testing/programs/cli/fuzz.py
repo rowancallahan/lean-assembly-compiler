@@ -168,6 +168,24 @@ def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) fo
 @tool("uudecode", lambda a, f: ["uudecode", "-o", "/dev/stdout"])
 def _(): return [], [], packed(data())
 
+def msg(): return R.choice(["one", "two words", "", "%d", "x"])
+@tool("gettext")
+def _(): return [msg() for _ in range(R.choice([1, 1, 2, 3] if R.random() < .3 else [1, 2]))], [], b""
+@tool("ngettext")
+def _(): return ["dom"] * (R.random() < .3) + [msg(), msg(), R.choice(["1", "2", "0", "01", "x", "", "99999999999"])], [], b""
+@tool("more")
+def _(): return ([], [], data()) if R.random() < .3 else ([], [data([b"ab\n", b"a b c\n"]) for _ in range(R.choice([1, 1, 2, 3]))], b"")
+def part(a, f, i): o, st = sh(["dd"] + a, i); return (b"" if st else o), st
+@tool("dd", part)
+def _():
+    a = some("bs=" + R.choice(["1", "3", "7", "100", "0", "x"]), "skip=" + R.choice(["0", "1", "2", "9"]), "count=" + R.choice(["0", "1", "2", "5", "100"]), "conv=" + R.choice(["lcase", "ucase"])); R.shuffle(a)
+    return bad(a, ["foo=1", "x", "conv=y"]), [], data()
+def sword(): return "".join(R.choices("ab ", k=R.choice([1, 1, 2, 3])))
+@tool("sed", lambda a, f: ["sed"] + a)
+def _():
+    n = lambda: str(R.choice([1, 2, 3, 5, 10])); ad = R.choice(["", "", "", n(), "$", n() + "," + n(), n() + ",$", "0"] + ["0,5", "2,", "1,x"] * (R.random() < .1)); c = R.choice(["d", "p"] + ["s/%s/%s/%s" % (sword(), R.choice(["", "x", "ab", "b a"]), R.choice(["", "g"]))] * 3 + ["", "j", "s/a/b", "s/a/b/x", "dd", "s"] * (R.random() < .1))
+    return ["-Q"] * (R.random() < .02) + some("-n") + [ad + c or "d"] if R.random() < .97 else R.choice([[], ["-n"]]), [], data([b"ab \n", b"aab\n", b"a\n", bytes(range(256))])
+
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
@@ -210,7 +228,7 @@ def one_spec(t):
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/cases", "w") as o:
             for k in range(N):
-                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; fs, i = ([i], b"") if t == "cat" and not fs else (fs, i); C.append((a, fs, i, out, st))
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); C.append((a, fs, i, out, st))
                 o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
         open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
         p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))

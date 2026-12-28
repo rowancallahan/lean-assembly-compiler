@@ -39,3 +39,9 @@ theorem Seg.snoc {x i e b l} (h : Seg x i e (l ++ [b])) : i < e ∧ rd x (e - 1)
   have hk : e - 1 = k := by rw [← h5.nil_eq]; simp
   have := h1.le; rw [hk]; exact ⟨by rw [lt64] at *; omega, h4, h1⟩
 theorem Seg.of_eq {x i e a b} (h : Seg x i e a) (q : a = b) : Seg x i e b := q ▸ h
+/-- the piece behind its first k bytes -/
+theorem Seg.skip {x i j l} (h : Seg x i j l) (k : UInt64) (hk : k.toNat ≤ l.length) : Seg x (i + k) j (l.drop k.toNat) := by
+  have hle := h.le
+  obtain ⟨p, p1, p2⟩ := (h.of_eq (List.take_append_drop k.toNat l).symm).append
+  have : i + k = p := UInt64.toNat_inj.1 (by have := p1.le; simp only [List.length_take] at this; rw [UInt64.toNat_add]; omega)
+  rw [this]; exact p2
