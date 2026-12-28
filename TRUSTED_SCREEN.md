@@ -20,7 +20,10 @@ a line that looks like a command was typed, key by key, and the lines under it a
    * different characters have different pictures, in every size, also after the colours are mixed;
    * the kinds of line differ in more than colour: a bar at the left edge that only the screen program can draw, green for `typed`, grey for `output`, red for `message`. A file that contains `# cat file.txt` then does not look like a command;
    * a line that is broken at the edge is marked, and so is a space at the end of a line.
-5. **The compiled code does it.** nano's theorem carries 1 to 4 from the Lean source to the x86-64 code, on Kraken.
+5. **Nothing on the screen is ever written over.** `session D ks` is a prefix of `session D (ks ++ more)`: lines are only added below, and old ones move up. The one exception is the line that is being typed, where Backspace works until Enter.
+   No byte is a command to the screen: carriage return, backspace, escape sequences (colours, moving the cursor, clearing) are shown with their marks and do nothing. So no progress bars that redraw themselves, on purpose.
+   The same goes for Unicode's ways to mislead (text that runs from right to left, characters without width, letters that look like others): their bytes are shown.
+6. **The compiled code does it.** nano's theorem carries 1 to 5 from the Lean source to the x86-64 code, on Kraken.
 
 ## What is wrong today (measured on the fonts at 5850fd92)
 * The 94 visible characters all differ, in all three sizes. The nearest pair is `h` and `n`.
