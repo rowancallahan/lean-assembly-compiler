@@ -8,27 +8,27 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_332 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 332) :
-    Spec332 inp (defMean inp κC ms PC.d332) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7
-  refine defMean_den (C.t323 a0 a1 a2 a3 a4 a5 a6 a7) PC.b332 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .b a7] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b332
-  den_unfold
-  den
-
 theorem ok_333 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 333) :
     Spec333 inp (defMean inp κC ms PC.d333) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
-  refine defMean_den (C.t228 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) PC.b333 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .w a8, .w a9, .b a10] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1 a2 a3 a4 a5 a6 a7
+  refine defMean_den (C.t323 a0 a1 a2 a3 a4 a5 a6 a7) PC.b333 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .b a7] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b333
   den_unfold
   den
 
 theorem ok_334 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 334) :
     Spec334 inp (defMean inp κC ms PC.d334) := by
-  intro a0 a1 a2
-  refine defMean_den (C.t229 a0 a1 a2) PC.b334 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
+  refine defMean_den (C.t228 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) PC.b334 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .w a8, .w a9, .b a10] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b334
+  den_unfold
+  den
+
+theorem ok_335 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 335) :
+    Spec335 inp (defMean inp κC ms PC.d335) := by
+  intro a0 a1 a2
+  refine defMean_den (C.t229 a0 a1 a2) PC.b335 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b335
   den_unfold
   den
 

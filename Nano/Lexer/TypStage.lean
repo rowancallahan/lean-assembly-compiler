@@ -1,5 +1,6 @@
 /- Nano/Lexer/TypStage: the types stage (`t254` to `t257`, `t259`, `t255`) against `TypSpec.tyDs`. -/
 import Nano.Lexer.TypAll
+import Nano.Lexer.AscSound
 namespace TypSound
 open C DsSpec TypSpec
 variable {t : Buf}
@@ -162,41 +163,6 @@ theorem world0 (t : Buf) (g : UInt64) : World t [] [] (t259 g) := by
 theorem scope0 (t : Buf) (u : Buf) : Scope t [] [] [] u 0 [] := ⟨[], [], .nil, .nil, fun n => ⟨by simp, by simp [codeOf]⟩, by simp [Kds]⟩
 
 /-! ### a program with `Option` -/
-theorem t390_ok {b : Buf} (hb : b.length < 100) : ∀ (n : Nat) (i : UInt64), b.length - i.toNat < n → i.toNat ≤ b.length → (t390 n t b i i = 1 ↔ ∀ k, i.toNat ≤ k → k < b.length → t.getD k 0 = b.getD k 0)
-  | 0, _, h, _ => by omega
-  | n + 1, i, h, hi => by
-    have lt : i < bsize b ↔ i.toNat < b.length := by rw [UInt64.lt_iff_toNat_lt, size_nat (by omega)]
-    simp only [t390, lt, beq_iff_eq]
-    by_cases hl : i.toNat < b.length
-    · have i1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
-      have IH := t390_ok hb n (i + 1) (by omega) (by omega)
-      rw [ite_eq_left hl, BufL.bget_eq_getD, BufL.bget_eq_getD]
-      by_cases e : t.getD i.toNat 0 = b.getD i.toNat 0
-      · rw [ite_eq_left e, IH]
-        constructor
-        · intro H k h1 h2
-          by_cases ek : k = i.toNat
-          · rw [ek, e]
-          · exact H k (by omega) h2
-        · intro H k h1 h2; exact H k (by omega) h2
-      · rw [ite_eq_right e]; exact iff_of_false (by decide) fun H => e (H _ (Nat.le_refl _) hl)
-    · rw [ite_eq_right hl]; exact iff_of_true rfl fun k h1 h2 => by omega
-theorem opt_at : t390 16777216 t t366 0 0 = 1 ↔ DotSpec.OPT.isPrefixOf t = true := by
-  have l : DotSpec.OPT.length = 50 := by decide
-  rw [show t366 = DotSpec.OPT by decide, t390_ok (by omega) _ _ (by rw [l]; decide) (by simp), List.isPrefixOf_iff_prefix]
-  constructor
-  · intro H
-    have lt : 49 < t.length := by
-      rcases Nat.lt_or_ge 49 t.length with h | h
-      · exact h
-      · have := H 49 (by simp) (by omega)
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h] at this; exact absurd this (by decide)
-    refine List.prefix_iff_eq_take.2 (List.ext_getElem (by rw [List.length_take]; omega) fun k h1 h2 => ?_)
-    have := H k (by simp) h1
-    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem h1] at this
-    simpa using this.symm
-  · rintro ⟨r, rfl⟩ k - h
-    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
 theorem optTxt (r : W) : OptTxt (0 :: (DotSpec.OPT ++ r)) := by
   refine ⟨⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩, ⟨_, _, rfl, rfl, by decide⟩⟩
 /-- the declarations of the text `t` -/

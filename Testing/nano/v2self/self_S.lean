@@ -2395,6 +2395,11 @@ def t367 : Nat → Buf → UInt64 → UInt64
     else 0
 -- `DotSpec.OPT`
 def t366 : Buf := t260 1 7 (t260 7 54324677082120193 (t260 7 1819496924416049779 (t260 7 18506992738114566 (t260 7 3553704930500097 (t260 7 2071691975061668462 (t260 7 21919947295038570 (t260 7 3905538987662443 bnew)))))))
+-- the text t goes on at i with the words b[j ..]
+def t390 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, b, i, j => 0
+  | n + 1, t, b, i, j => if j < bsize b then (if bget t i == bget b j then t390 n t b (i + 1) (j + 1) else 0) else 1
+
 
 -- the classes after `deriving` from i on: the position after them (0: reject); z: the word in the place of `where`
 def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
@@ -2797,7 +2802,8 @@ def t136 (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t2
 /-- the ascription stage; the test `bsize o == bsize t + 20` (nothing was rewritten) never holds -/
 def t137 (t : Buf) : Buf :=
   if t133 16777216 t 0 == 1 then t else
-    let o := t135 16777216 t 0 1 (t136 bnew);
+    let g := t390 16777216 t t366 0 0;
+    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (if g == 1 then t366 else bnew));
     if bsize o == bsize t + 20 then bnew else if bsize o < 16777216 then o else bnew
 
 /-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in
@@ -3530,11 +3536,6 @@ def t389 (t : Buf) (c i : UInt64) (u o : Buf) : Buf × Buf :=
     let u1 := t388 t c c u;
     (u1, t387 t u1 (bsize u1 - 13) i o1)
   else (u, o1)
-
--- the text t goes on at i with the words b[j ..]
-def t390 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, b, i, j => 0
-  | n + 1, t, b, i, j => if j < bsize b then (if bget t i == bget b j then t390 n t b (i + 1) (j + 1) else 0) else 1
 
 -- the fuel loop at i, `j` after its name: the rows (the last word: the position after it, 0: reject), the text, the new h
 def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=

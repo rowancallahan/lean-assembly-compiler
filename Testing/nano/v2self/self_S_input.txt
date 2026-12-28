@@ -2222,6 +2222,9 @@ def t367 : Nat → Buf → UInt64 → UInt64
       if e == 0 then 0 else if (if bget t i == 14 then t360 t i e else 0) == 0 then t367 n t e else 1
     else 0
 def t366 : Buf := t260 1 7 (t260 7 54324677082120193 (t260 7 1819496924416049779 (t260 7 18506992738114566 (t260 7 3553704930500097 (t260 7 2071691975061668462 (t260 7 21919947295038570 (t260 7 3905538987662443 bnew)))))))
+def t390 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, b, i, j => 0
+  | n + 1, t, b, i, j => if j < bsize b then (if bget t i == bget b j then t390 n t b (i + 1) (j + 1) else 0) else 1
 
 def t346 : Nat → Buf → UInt64 → UInt64 → UInt64 × UInt64
   | 0, t, i, z => (0, z)
@@ -2594,7 +2597,8 @@ def t136 (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t2
 
 def t137 (t : Buf) : Buf :=
   if t133 16777216 t 0 == 1 then t else
-    let o := t135 16777216 t 0 1 (t136 bnew);
+    let g := t390 16777216 t t366 0 0;
+    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (if g == 1 then t366 else bnew));
     if bsize o == bsize t + 20 then bnew else if bsize o < 16777216 then o else bnew
 
 def t139 (k : UInt64) : UInt64 := if k == 64 then 1 else if k == 65 then 1 else if k == 80 then 2 else if k == 81 then 2 else 0
@@ -3244,10 +3248,6 @@ def t389 (t : Buf) (c i : UInt64) (u o : Buf) : Buf × Buf :=
     let u1 := t388 t c c u;
     (u1, t387 t u1 (bsize u1 - 13) i o1)
   else (u, o1)
-
-def t390 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, b, i, j => 0
-  | n + 1, t, b, i, j => if j < bsize b then (if bget t i == bget b j then t390 n t b (i + 1) (j + 1) else 0) else 1
 
 def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=
   let a := bsize u;

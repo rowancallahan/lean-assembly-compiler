@@ -5,10 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex256 : lexAll (x256.length + 1) x256 = some w256 := by decide +kernel
-theorem tok256 : tokens w256 = some S256 := by decide +kernel
-theorem nl256 : x256.getLast? = some 10 := by decide +kernel
-theorem chk256 : chkDef (pDef F D256 T256) di256 d256 T257 = true := by decide +kernel
 theorem lex257 : lexAll (x257.length + 1) x257 = some w257 := by decide +kernel
 theorem tok257 : tokens w257 = some S257 := by decide +kernel
 theorem nl257 : x257.getLast? = some 10 := by decide +kernel
@@ -41,5 +37,9 @@ theorem lex264 : lexAll (x264.length + 1) x264 = some w264 := by decide +kernel
 theorem tok264 : tokens w264 = some S264 := by decide +kernel
 theorem nl264 : x264.getLast? = some 10 := by decide +kernel
 theorem chk264 : chkDef (pDef F D264 T264) di264 d264 T265 = true := by decide +kernel
+theorem lex265 : lexAll (x265.length + 1) x265 = some w265 := by decide +kernel
+theorem tok265 : tokens w265 = some S265 := by decide +kernel
+theorem nl265 : x265.getLast? = some 10 := by decide +kernel
+theorem chk265 : chkDef (pDef F D265 T265) di265 d265 T266 = true := by decide +kernel
 
 end SrcGen

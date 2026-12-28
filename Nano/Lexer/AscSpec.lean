@@ -1,11 +1,11 @@
 /- Nano/Lexer/AscSpec: TYPE ASCRIPTION ON A LET (Testing/notes/STRICT_GAPS.md, section 4).  TRUSTED: `dsA` is part of
 `DsSpec.ds`.  `let x : UInt64 := E; B` means `let x := @ (E); B`, where `@` (not a Lean name, no text can write it) is
-the def `def @ (a : UInt64) : UInt64 := a`, put before the first def of a text that has such a let.  In Lean both forms
+the def `def @ (a : UInt64) : UInt64 := a`, put before the first declaration of a text that has such a let.  In Lean both forms
 elaborate `E` against the expected type `UInt64` and give `x` the type `UInt64`; the value is the same (`@` is the
 identity).  The tokens `: UInt64` go, `@ (` is put after the `:=` and `)` before the `;` that ends this let (lets and
 their `;` nest like brackets; by this stage every let has its `;`).  Any other ascription (`: Nat`, `: List UInt8`, a
 tuple) is left as it is, and the parser rejects it.  A text without `let x : UInt64 :=` is unchanged. -/
-import Nano.Lexer.TokSplit
+import Nano.Lexer.DotSpec
 namespace AscSpec
 open DsSpec
 
@@ -45,10 +45,12 @@ def noAsc : Nat → List UInt64 → Bool
       !(a == [2] && (match splitTok r with | some (n, r') => n.head? == some 14 && r'.take 3 == [8, 3, 9] | none => false)) &&
         noAsc f r
 
-/-- **the ascription stage**: a text without an ascribed let is unchanged; else the rewrite after the def of `@`;
-fewer than 2^24 words out -/
+/-- **the ascription stage**: a text without an ascribed let is unchanged; else the rewrite after the def of `@`
+(the declaration of `Option`, `DotSpec.OPT`, stays in front of it: `TypSpec.tyDs`); fewer than 2^24 words out -/
 def dsA (ts : List UInt64) : Option (List UInt64) :=
   if noAsc (ts.length + 1) ts then some ts
-  else (asc (ts.length + 1) ts []).bind fun o => if (IDDEF ++ o).length < 2 ^ 24 then some (IDDEF ++ o) else none
+  else
+    let p := if DotSpec.OPT.isPrefixOf ts then DotSpec.OPT else []
+    (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (p ++ IDDEF ++ o).length < 2 ^ 24 then some (p ++ IDDEF ++ o) else none
 
 end AscSpec

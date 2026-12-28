@@ -3123,6 +3123,39 @@ theorem asc_tok : ∀ (f : Nat) (ts : List UInt64) (st : List Bool) (out : List 
         obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
         exact step a st o' h1 fa
 
+theorem tokT_split {ts a r : List UInt64} (ht : TokTW ts) (h : splitTok ts = some (a, r)) : TokTW r := by
+  obtain ⟨t, ht⟩ := ht
+  cases ht with
+  | nil => simp [splitTok] at h
+  | kw k h5 h14 hk h0 => simp only [splitTok, h5, h14, ite_false] at h; cases h; exact ⟨_, h0⟩
+  | @num r0 t0 bs h8 hb h0 =>
+    have e2 : (bs ++ r0).drop 8 = r0 := List.drop_left' h8
+    simp only [List.cons_append, splitTok, ite_true, List.length_append, h8] at h
+    rw [ite_eq_left (by omega)] at h; simp only [e2] at h; cases h; exact ⟨_, h0⟩
+  | id nm hn hb h0 =>
+    simp only [List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat, Option.map_some] at h; cases h
+    exact ⟨_, h0⟩
+/-- the declaration of `Option`, off and on -/
+theorem OPT_off {r : List UInt64} (h : TokTW (DotSpec.OPT ++ r)) : TokTW r := by
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  have h := tokT_split h rfl
+  exact h
+theorem OPT_frag : Frag DotSpec.OPT := fun r toks h => by
+  have kw : ∀ (k : UInt64) {r : List UInt64}, ((k != 5) && (k != 14) && dsTag k.toNat) = true → TokTW r → TokTW (k :: r) := fun k r hk ⟨_, h⟩ => by
+    simp only [Bool.and_eq_true, bne_iff_ne] at hk; exact ⟨_, .kw k hk.1.1 hk.1.2 hk.2 h⟩
+  have id : ∀ (nm : List UInt64) {r : List UInt64}, nm ≠ [] → NmB nm → TokTW r → TokTW (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) := fun nm r h1 h2 ⟨_, h⟩ => ⟨_, .id nm h1 h2 h⟩
+  exact kw 107 (by decide) (id [37, 111] (by decide) (by decide) (kw 106 (by decide) (id [110, 111, 110, 101] (by decide) (by decide) (id [115, 111, 109, 101] (by decide) (by decide)
+    (kw 6 (by decide) (id [97] (by decide) (by decide) (id [115, 111, 109, 101, 64, 49] (by decide) (by decide) (kw 8 (by decide) (kw 3 (by decide) (kw 7 (by decide) ⟨_, h⟩))))))))))
+
 /-- the ascription stage keeps a token buffer well formed and below 2^24 words -/
 theorem dsA_tokWF {ts ts' : List UInt64} (ht : TokTW ts ∧ ts.length < 2 ^ 24) (h : AscSpec.dsA ts = some ts') :
     TokTW ts' ∧ ts'.length < 2 ^ 24 := by
@@ -3131,12 +3164,20 @@ theorem dsA_tokWF {ts ts' : List UInt64} (ht : TokTW ts ∧ ts.length < 2 ^ 24) 
   split at h
   · cases h; exact ⟨⟨toks, ht⟩, hl⟩
   · obtain ⟨o, h1, h2⟩ := Option.bind_eq_some_iff.1 h
-    split at h2
-    · rename_i hb
-      cases h2
+    by_cases hp : DotSpec.OPT.isPrefixOf ts = true
+    · rw [ite_eq_left hp] at h1 h2
+      split at h2 <;> cases h2
+      rename_i hb; refine ⟨?_, hb⟩
+      obtain ⟨r, rfl⟩ := List.isPrefixOf_iff_prefix.1 hp
+      rw [List.drop_left] at h1
+      obtain ⟨_, ht⟩ := OPT_off ⟨_, ht⟩
       obtain ⟨t1, h3⟩ := asc_tok _ _ _ _ _ ht h1
-      exact ⟨frag_IDDEF _ _ h3, hb⟩
-    · cases h2
+      exact frag_app OPT_frag frag_IDDEF _ _ h3
+    · rw [ite_eq_right hp] at h1 h2
+      split at h2 <;> cases h2
+      rename_i hb; refine ⟨?_, hb⟩
+      obtain ⟨t1, h3⟩ := asc_tok _ _ _ _ _ ht h1
+      exact frag_IDDEF _ _ h3
 
 end DsSpec
 

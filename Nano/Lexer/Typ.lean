@@ -724,11 +724,6 @@ def t389 (t : Buf) (c i : UInt64) (u o : Buf) : Buf × Buf :=
     (u1, t387 t u1 (bsize u1 - 13) i o1)
   else (u, o1)
 
--- the text t goes on at i with the words b[j ..]
-def t390 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, b, i, j => 0
-  | n + 1, t, b, i, j => if j < bsize b then (if bget t i == bget b j then t390 n t b (i + 1) (j + 1) else 0) else 1
-
 -- the fuel loop at i, `j` after its name: the rows (the last word: the position after it, 0: reject), the text, the new h
 def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=
   let a := bsize u;

@@ -25,5 +25,9 @@ theorem lex232 : lexAll (x232.length + 1) x232 = some w232 := by decide +kernel
 theorem tok232 : tokens w232 = some S232 := by decide +kernel
 theorem nl232 : x232.getLast? = some 10 := by decide +kernel
 theorem chk232 : chkDef (pDef F D232 T232) di232 d232 T233 = true := by decide +kernel
+theorem lex233 : lexAll (x233.length + 1) x233 = some w233 := by decide +kernel
+theorem tok233 : tokens w233 = some S233 := by decide +kernel
+theorem nl233 : x233.getLast? = some 10 := by decide +kernel
+theorem chk233 : chkDef (pDef F D233 T233) di233 d233 T234 = true := by decide +kernel
 
 end SrcGen

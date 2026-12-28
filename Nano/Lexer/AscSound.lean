@@ -363,6 +363,65 @@ theorem t135_sound : ∀ (n : Nat) (t : Buf) (i s : UInt64) (o : Buf) (st : List
 
 theorem t136_eq (o : Buf) : t136 o = o ++ IDDEF := by simp [t136, bpush, IDDEF]
 
+/-! ### the declaration of `Option` at the start -/
+theorem t390_ok {t : Buf} {b : Buf} (hb : b.length < 100) : ∀ (n : Nat) (i : UInt64), b.length - i.toNat < n → i.toNat ≤ b.length → (t390 n t b i i = 1 ↔ ∀ k, i.toNat ≤ k → k < b.length → t.getD k 0 = b.getD k 0)
+  | 0, _, h, _ => by omega
+  | n + 1, i, h, hi => by
+    have lt : i < bsize b ↔ i.toNat < b.length := by rw [UInt64.lt_iff_toNat_lt, bsize_toNatL (by omega)]
+    simp only [t390, lt, beq_iff_eq]
+    by_cases hl : i.toNat < b.length
+    · have i1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
+      have IH := t390_ok (t := t) hb n (i + 1) (by omega) (by omega)
+      rw [ite_eq_left hl, BufL.bget_eq_getD, BufL.bget_eq_getD]
+      by_cases e : t.getD i.toNat 0 = b.getD i.toNat 0
+      · rw [ite_eq_left e, IH]
+        constructor
+        · intro H k h1 h2
+          by_cases ek : k = i.toNat
+          · rw [ek, e]
+          · exact H k (by omega) h2
+        · intro H k h1 h2; exact H k (by omega) h2
+      · rw [ite_eq_right e]; exact iff_of_false (by decide) fun H => e (H _ (Nat.le_refl _) hl)
+    · rw [ite_eq_right hl]; exact iff_of_true rfl fun k h1 h2 => by omega
+theorem opt_at {t : Buf} : t390 16777216 t t366 0 0 = 1 ↔ DotSpec.OPT.isPrefixOf t = true := by
+  have l : DotSpec.OPT.length = 50 := by decide
+  rw [show t366 = DotSpec.OPT by decide, t390_ok (by omega) _ _ (by rw [l]; decide) (by simp), List.isPrefixOf_iff_prefix]
+  constructor
+  · intro H
+    have lt : 49 < t.length := by
+      rcases Nat.lt_or_ge 49 t.length with h | h
+      · exact h
+      · have := H 49 (by simp) (by omega)
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h] at this; exact absurd this (by decide)
+    refine List.prefix_iff_eq_take.2 (List.ext_getElem (by rw [List.length_take]; omega) fun k h1 h2 => ?_)
+    have := H k (by simp) h1
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem h1] at this
+    simpa using this.symm
+  · rintro ⟨r, rfl⟩ k - h
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+/-- it has no `let` -/
+theorem noAsc_opt {r : List UInt64} : ∀ {g : Nat}, noAsc g (DotSpec.OPT ++ r) = true → ∃ g', noAsc g' r = true := by
+  intro g h
+  have step : ∀ {g : Nat} {ts a r : List UInt64}, ts ≠ [] → splitTok ts = some (a, r) → noAsc g ts = true → ∃ g', noAsc g' r = true := by
+    intro g ts a r ne hs h
+    cases g with
+    | zero => cases h
+    | succ g => cases ts with
+      | nil => exact absurd rfl ne
+      | cons k ts => simp only [noAsc, hs, Bool.and_eq_true] at h; exact ⟨g, h.2⟩
+  obtain ⟨_, h⟩ := step (by simp [DotSpec.OPT]) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  obtain ⟨_, h⟩ := step (by simp) rfl h
+  exact ⟨_, h⟩
+
 /-- **the ascription stage meets its specification**, and its output is below 2^24 words -/
 theorem t137_sound (t : Buf) (ht : t.length < 16777216) (h : t137 t ≠ []) :
     dsA t = some (t137 t) ∧ (t137 t).length < 16777216 := by
@@ -375,33 +434,48 @@ theorem t137_sound (t : Buf) (ht : t.length < 16777216) (h : t137 t ≠ []) :
     rw [ite_eq_left hn]; exact ⟨rfl, ht⟩
   · rw [ite_eq_right (bN h1)] at h ⊢
     simp only at h ⊢
-    have hne : t135 16777216 t 0 1 (t136 bnew) ≠ [] := by
+    have lO : DotSpec.OPT.length = 50 := by decide
+    -- `p`: the declaration of `Option`, or nothing; `r`: the text after it
+    obtain ⟨p, r, i, e1, e2, e3, e4, e5, e6⟩ : ∃ (p r : List UInt64) (i : UInt64), (t = p ++ r) ∧ (p.length ≤ 50) ∧ (i.toNat = p.length) ∧
+        ((if DotSpec.OPT.isPrefixOf t = true then DotSpec.OPT else []) = p) ∧ ((if (t390 16777216 t t366 0 0 == 1) = true then k1 + 49 else 0) = i) ∧
+        ((if (t390 16777216 t t366 0 0 == 1) = true then t366 else bnew) = p) := by
+      by_cases g : t390 16777216 t t366 0 0 = 1
+      · obtain ⟨r, e⟩ := List.isPrefixOf_iff_prefix.1 (opt_at.1 g)
+        exact ⟨DotSpec.OPT, r, k1 + 49, e.symm, by decide, rfl, by rw [ite_eq_left (opt_at.1 g)], by rw [ite_eq_left (bT g)], by rw [ite_eq_left (bT g)]; decide⟩
+      · exact ⟨[], t, 0, rfl, by simp, rfl, by rw [ite_eq_right (mt opt_at.2 g)], by rw [ite_eq_right (bN g)], by rw [ite_eq_right (bN g)]; rfl⟩
+    rw [e4]; rw [e5, e6] at h ⊢
+    have hdr : t.drop p.length = r := by rw [e1, List.drop_left]
+    have hlt : t.length = p.length + r.length := by rw [e1, List.length_append]
+    have hne : t135 16777216 t i 1 (t136 p) ≠ [] := by
       intro e; rw [e] at h; simp [bsize, bnew] at h
-    obtain ⟨out, g1, g2⟩ := t135_sound 16777216 t 0 1 (t136 bnew) [] (t.length + 1) ht (by simp) rfl (by simp) hne
-    simp only [UInt64.toNat_zero, List.drop_zero] at g1
+    obtain ⟨out, g1, g2⟩ := t135_sound 16777216 t i 1 (t136 p) [] (t.length + 1) ht (by omega) rfl (by omega) hne
+    rw [e3, hdr] at g1
     rw [g2, t136_eq] at h ⊢
-    simp only [bnew, List.nil_append] at h ⊢
     have hl := asc_len _ _ _ _ g1
     have hI : IDDEF.length = 20 := rfl
-    have hL : (IDDEF ++ out).length < 2 ^ 30 := by simp only [List.length_append, hI]; omega
+    have hL : (p ++ IDDEF ++ out).length < 2 ^ 30 := by simp only [List.length_append, hI]; omega
     have hbt : (bsize t + 20).toNat = t.length + 20 := by
       rw [UInt64.toNat_add, bsize_toNat ht]; have : (20 : UInt64).toNat = 20 := rfl; omega
-    by_cases hq : bsize (IDDEF ++ out) = bsize t + 20
+    by_cases hq : bsize (p ++ IDDEF ++ out) = bsize t + 20
     · simp only [bT hq, ite_true] at h; exact absurd rfl h
     · simp only [bF hq, Bool.false_eq_true, ite_false] at h ⊢
-      by_cases hO : bsize (IDDEF ++ out) < 16777216
+      by_cases hO : bsize (p ++ IDDEF ++ out) < 16777216
       · simp only [hO, ite_true] at h ⊢
-        have hO' : (IDDEF ++ out).length < 16777216 := by
+        have hO' : (p ++ IDDEF ++ out).length < 16777216 := by
           have := UInt64.lt_iff_toNat_lt.1 hO; rw [bsize_toNatL hL] at this; simpa using this
         have hna : noAsc (t.length + 1) t = false := by
           cases hc : noAsc (t.length + 1) t with
           | false => rfl
           | true =>
-            rw [asc_noAsc _ _ t [] hc (by omega) (by simp)] at g1
+            obtain ⟨g', hc'⟩ : ∃ g', noAsc g' r = true := by
+              by_cases hp : DotSpec.OPT.isPrefixOf t = true
+              · rw [ite_eq_left hp] at e4; subst e4; rw [e1] at hc; exact noAsc_opt hc
+              · rw [ite_eq_right hp] at e4; subst e4; rw [e1] at hc; exact ⟨_, hc⟩
+            rw [asc_noAsc _ _ r [] hc' (by omega) (by simp)] at g1
             cases g1
-            exact absurd (UInt64.toNat_inj.1 (by rw [bsize_toNatL hL, hbt]; simp [hI]; omega)) hq
+            exact absurd (UInt64.toNat_inj.1 (by rw [bsize_toNatL hL, hbt]; simp only [List.length_append, hI]; omega)) hq
         rw [hna]
-        simp only [Bool.false_eq_true, ite_false, g1, Option.bind_some]
+        simp only [Bool.false_eq_true, ite_false, hdr, g1, Option.bind_some]
         rw [ite_eq_left (by simpa using hO')]
         exact ⟨rfl, hO'⟩
       · simp only [hO, ite_false] at h; exact absurd rfl h
