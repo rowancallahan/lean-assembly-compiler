@@ -13,10 +13,10 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 5. Nothing here is made or endorsed by the Linux or seL4 projects, and nothing proved about seL4 is proved about this code.
 6. Written with the help of an AI tool, as the commit messages say. Linux asks that a human reviews such code and signs it off before it is sent to them; nothing here has been sent.
 
-**The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems.
+**The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems. **What for: looking at files that may be hostile, `SAFETY.md`.**
 
 ## First scope
-Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Disk, keyboard and screen through the UEFI firmware first. Nothing here writes to a disk.
+Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Raw sectors, keyboard and screen through the UEFI firmware first; files are found by our own proved FAT32 reader. Nothing here writes to a disk.
 
 ## Open, for the owner, before a binary is published
 Nano's prelude (Apache-2.0) can end up in a compiled program. The owner can also license their own part of it for use here; parts written by others need a look first.
