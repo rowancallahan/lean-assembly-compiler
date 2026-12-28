@@ -56,9 +56,12 @@ def text(i, w):
     k, n, p, u = IT[i]; val = V[n][w]; T = ("Option UInt64", T2)[w]; o = ("", "let (ot, ov) := o; ")[w]
     return (f"def R (k a b : UInt64) (o : {T}) : {T} := {o}{val}\n" if p == "result" else "") + f"def g (a b : UInt64) (o : {T}) : UInt64 := {K[k]}{o}{P[p][w].replace('{v}', val).replace('{u}', U[u][w])}\n"
 M = "def m (x : List UInt8) : List UInt8 := put (put [] (g (rd x 0) (rd x 1) (f (rd x 0)))) (g (rd x 1) (rd x 0) (n1 (f (rd x 1))))\n"
+def BASE():
+    """in every sample: each use once with the plainest value (`o`, a parameter) at the plainest place (`let d : T := o`), `let k : UInt64`; nano must accept all of them"""
+    B = [i for i, (k, n, p, _) in enumerate(IT) if (k, n, p) == (1, "o", "typed")]; assert [IT[i][3] for i in B] == list(U); return B
 def main(name="option/grid"):
     CH, W = map(os.path.abspath, sys.argv[1:3]); E = int(sys.argv[3]) if sys.argv[3:] else 1; NR = os.environ.get("NORULES") == "1"
-    I = [i for i in range(0, len(IT), E) if RULE(i) != NR]; low = lambda i, z: pad(HN + text(i, 1) + M, z)
+    S = sorted({*range(0, len(IT), E), *BASE()}); I = [i for i in S if RULE(i) != NR]; low = lambda i, z: pad(HN + text(i, 1) + M, z)
     L = [l for l, _ in both.run(CH, W + "/user", [HL + text(i, 0) + M for i in I])]                                       # the user's text in Lean
     R = both.run(CH, W + "/pairs", [low(i, 0) for i in I]); Q = nano(CH, W + "/poison", [low(i, 99) for i in I])       # the pairs: Lean, nano
     bad = collections.Counter(); acc = [n for n, (_, r) in enumerate(R) if r.startswith("ok")]; why = collections.defaultdict(collections.Counter)
@@ -68,8 +71,8 @@ def main(name="option/grid"):
             bad[e] += 1; [why[e].update([f"{('k', 'value', 'place', 'use')[j]}:{IT[I[n]][j]}"]) for j in range(4)]
             if bad[e] <= 4: print("  BAD", e, IT[I[n]], "|", text(I[n], 0).strip().replace("\n", " ⏎ ")[-300:], L[n], nv)
     ref = collections.Counter(r for l, (_, r) in zip(L, R) if l is not None and not r.startswith("ok"))
-    print(f"{name}{' WITHOUT the rules' if NR else ''}: {len(range(0, len(IT), E))} combinations, {len(I)} {'refused by' if NR else 'pass'} the rules; Lean accepts {sum(l is not None for l in L)}, nano {len(acc)}; bad: {dict(bad) or 0}; valid ones nano refuses: {dict(ref)}")
+    print(f"{name}{' WITHOUT the rules' if NR else ''}: {len(S)} combinations, {len(I)} {'refused by' if NR else 'pass'} the rules; Lean accepts {sum(l is not None for l in L)}, nano {len(acc)}; bad: {dict(bad) or 0}; valid ones nano refuses: {dict(ref)}")
     for e in why: print("  ", e, why[e].most_common(9))
     print("   accepted per value", dict(collections.Counter(IT[I[n]][1] for n in acc))); print("   per place", dict(collections.Counter(IT[I[n]][2] for n in acc))); print("   per use", dict(collections.Counter(IT[I[n]][3] for n in acc)))
-    assert NR or E > 9 or len(acc) > 200; assert NR or len({IT[I[n]][3] for n in acc}) == len(U), 'a use without an accepted program: take another EVERY'; sys.exit(1 if bad and not NR else 0)
+    assert NR or E > 9 or len(acc) > 200; lost = {IT[i][3] for i in BASE()} - {IT[I[n]][3] for n in acc if I[n] in BASE()}; assert NR or not lost, f'nano refuses the plainest program with these uses: {lost}'; sys.exit(1 if bad and not NR else 0)
 if __name__ == "__main__": main()
