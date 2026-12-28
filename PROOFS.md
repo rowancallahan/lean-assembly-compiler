@@ -22,9 +22,9 @@ That lookup ends is checked by Lean at the definition: abstract 4 lines of proof
 ## What was painful
 
 * **Linked objects.** Putting a thread at the head of a queue writes three objects. The proof needs that queues have no thread twice, that two
-  queues share no thread, and that a thread outside the queues has no links: 265 lines for the easiest operation on a
-  doubly linked list. Removing from the middle is not done here (l4v: `tcbSchedDequeue_corres`).
-* **Aliasing** cost about 100 lines, once: one map with typed objects, and a lemma for each type about what a write leaves alone.
+  queues share no thread, and that a thread outside the queues has no links: 265 lines, state relation included, for the easiest operation on a
+  doubly linked list. Removing from the middle is not done here (l4v: `tcbSchedDequeue_corres`, 208 lines).
+* **Aliasing** cost about 150 lines, once: one map with typed objects, and a lemma for each type about what a write leaves alone.
   A TCB contains capability slots, so a write to a slot is a write to a TCB.
 * **Monads.** Unfolding `do` blocks gives large terms; the proofs rewrite one step at a time. A `match` in the middle of a `do` block
   becomes a local function that is awkward to reason about, so one function of the port was split (`activeBoundNotification`).
