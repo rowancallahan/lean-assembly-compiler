@@ -78,6 +78,13 @@ code generator and its proof. **SPEC**: a change of `Spec/`. **MEM**: the owner'
 What the kernel would need from the memory, only as facts: words at computed addresses; change in place; the state stays from one call to the next;
 no allocation in the kernel; objects of different sizes in one region (a TCB contains capability slots, so two pointers can point into one object).
 
+Two more points from using nano for lookup:
+
+* **Work memory.** A 32-byte answer needs more than 16 MiB: 16 MiB fails, 32 MiB works, most likely because each output buffer reserves its full
+  size. Too much for a kernel's memory. MEM.
+* **Refusals have no reason.** nano writes nothing; finding out that the name `shr` and `(1 <<< k) - 1` were refused took most of the time for
+  `Bytes/Lookup.lean`. `why.py` names the stage, not the line. FE.
+
 ## 3. A way of growing
 
 Features do not add up evenly. In the order that opens most at each step, definitions of the port with everything they need covered (names and files
