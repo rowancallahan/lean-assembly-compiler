@@ -5,21 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex380 : lexAll (x380.length + 1) x380 = some w380 := by decide +kernel
-theorem tok380 : tokens w380 = some S380 := by decide +kernel
-theorem nl380 : x380.getLast? = some 10 := by decide +kernel
-theorem chk380 : chkDef (pDef F D380 T380) di380 d380 T381 = true := by decide +kernel
-theorem lex381 : lexAll (x381.length + 1) x381 = some w381 := by decide +kernel
-theorem tok381 : tokens w381 = some S381 := by decide +kernel
-theorem nl381 : x381.getLast? = some 10 := by decide +kernel
-theorem chk381 : chkDef (pDef F D381 T381) di381 d381 T382 = true := by decide +kernel
-theorem lex382 : lexAll (x382.length + 1) x382 = some w382 := by decide +kernel
-theorem tok382 : tokens w382 = some S382 := by decide +kernel
-theorem nl382 : x382.getLast? = some 10 := by decide +kernel
-theorem chk382 : chkDef (pDef F D382 T382) di382 d382 T383 = true := by decide +kernel
-theorem lex383 : lexAll (x383.length + 1) x383 = some w383 := by decide +kernel
-theorem tok383 : tokens w383 = some S383 := by decide +kernel
-theorem nl383 : x383.getLast? = some 10 := by decide +kernel
-theorem chk383 : chkDef (pDef F D383 T383) di383 d383 T384 = true := by decide +kernel
+theorem lex388 : lexAll (x388.length + 1) x388 = some w388 := by decide +kernel
+theorem tok388 : tokens w388 = some S388 := by decide +kernel
+theorem nl388 : x388.getLast? = some 10 := by decide +kernel
+theorem chk388 : chkDef (pDef F D388 T388) di388 d388 T389 = true := by decide +kernel
+theorem lex389 : lexAll (x389.length + 1) x389 = some w389 := by decide +kernel
+theorem tok389 : tokens w389 = some S389 := by decide +kernel
+theorem nl389 : x389.getLast? = some 10 := by decide +kernel
+theorem chk389 : chkDef (pDef F D389 T389) di389 d389 T390 = true := by decide +kernel
+theorem lex390 : lexAll (x390.length + 1) x390 = some w390 := by decide +kernel
+theorem tok390 : tokens w390 = some S390 := by decide +kernel
+theorem nl390 : x390.getLast? = some 10 := by decide +kernel
+theorem chk390 : chkDef (pDef F D390 T390) di390 d390 T391 = true := by decide +kernel
+theorem lex391 : lexAll (x391.length + 1) x391 = some w391 := by decide +kernel
+theorem tok391 : tokens w391 = some S391 := by decide +kernel
+theorem nl391 : x391.getLast? = some 10 := by decide +kernel
+theorem chk391 : chkDef (pDef F D391 T391) di391 d391 T392 = true := by decide +kernel
+theorem lex392 : lexAll (x392.length + 1) x392 = some w392 := by decide +kernel
+theorem tok392 : tokens w392 = some S392 := by decide +kernel
+theorem nl392 : x392.getLast? = some 10 := by decide +kernel
+theorem chk392 : chkDef (pDef F D392 T392) di392 d392 T393 = true := by decide +kernel
 
 end SrcGen
