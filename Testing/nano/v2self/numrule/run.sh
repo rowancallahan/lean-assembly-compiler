@@ -87,7 +87,7 @@ natplant() { # natplant NAME OLD NEW [FILE] : a mistake in the parser's types; t
   grep -Eq "wrong accepts [1-9]|disagree [1-9]" "$O/p_$1f.out" || { echo "FAIL: fuzz3a.py stopped for another reason"; tail -5 "$O/p_$1f.out"; F=1; }; echo "== planted mistake \`$1\`: $(tail -1 "$O/p_$1r.out"); $(head -1 "$O/p_$1f.out" | grep -o "wrong accepts.*")"
 }
 natplant mix '  | .sh s, .s t => s == t' '  | .sh s, .s t => s == t || (s == .uw && t == .nt)'
-natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit => some .uw | .s .nt => some .nt | t => tyShape t'
+natplant late '| .lit => some .nt | t => tyShape t' '| .lit => some .uw | t => tyShape t'
 natplant pred '    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)' '    | some (slot, .fuel) => some (.loc slot 1, .s .uw, r, nx)'
 T=$'              match findEnv cx.env fn with\n              | some (_, .fuel) =>\n                (pArgs f cx (sps.drop cx.sj) r1 nx0).'
 natplant cnt "${T}bind" "${T/(_, .fuel)/(_, .fuel) | some (_, .sh .nt)}bind"
