@@ -254,7 +254,7 @@ theorem X28T : F [] 266 PC.d266 [.b []] = .ok [.b []] :=
 /-! the ascription stage on no tokens: `t133` (push-free) finds no ascribed let, so `t137` returns its input -/
 theorem X133 : F [] 268 PC.d268 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
   have h := exact (ok_268 [] _ (by decide) (good 268 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 268 (by decide) (by decide) _)
-  have e : C.t133 16777216 [] 0 = 1 := by decide
+  have e : C.t133 16777216 [] 0 64 = 1 := by decide
   simpa [enc, Enc.enc, e, F] using h
 
 theorem g137 (ms : List Fn) (G133 : Fn) (h133 : ms[268]? = some G133) (e133 : G133 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :

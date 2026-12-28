@@ -2754,24 +2754,26 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
 def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
 /-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` occurs
-(`t132`; no: the tokens pass unchanged, no allocation); `t135` copies the tokens after the def of `@` (`t136`), without
-`: UInt64`, with `@ (` (`t134`) after the `:=` and `)` before the `;` of an ascribed let.  `s` is the stack of open lets
+(`c` = 64, `@`) or a `let x : Nat :=` (`c` = 38, `&`; `t132`; neither: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
+of `@` and `&` (`t136`), without the type, with `@ (` (`t134`) after the `:=` and `)` before the `;` of an ascribed let.  `s` is the stack of open lets
 as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
 
+-- `: UInt64 :=` at j: 64; `: Nat :=`: 38; else 0
 def t132 (t : Buf) (j : UInt64) : UInt64 :=
-  if bget t j == 8 then if bget t (j + 1) == 3 then if bget t (j + 2) == 9 then 1 else 0 else 0 else 0
+  if bget t j == 8 then if bget t (j + 2) == 9 then if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0
 
-def t133 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i => if i < bsize t then if t0 t i == 0 then 0
+-- 0: an error, 1: none, 2: found
+def t133 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, c => 0
+  | n + 1, t, i, c => if i < bsize t then if t0 t i == 0 then 0
       else if bget t i == 2 then
         if t0 t i < bsize t then if bget t (t0 t i) == 14 then if t0 t (t0 t i) == 0 then 0
-          else if t132 t (t0 t (t0 t i)) == 1 then 0 else t133 n t (t0 t i)
-        else t133 n t (t0 t i) else t133 n t (t0 t i)
-      else t133 n t (t0 t i)
+          else if t132 t (t0 t (t0 t i)) == c then 2 else t133 n t (t0 t i) c
+        else t133 n t (t0 t i) c else t133 n t (t0 t i) c
+      else t133 n t (t0 t i) c
     else 1
 
-def t134 (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 o 14) 1) 64) 0) 6
+def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (t26 (t26 o 14) 1) c) 0) 6
 
 def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, s, o => bnew
@@ -2785,8 +2787,9 @@ def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
             let g := t0 t e;
             if g == 0 then bnew
             else if bget t e == 14 then
-              if t132 t g == 1 then t135 n t (g + 3) (s + s + 1) (t134 (t26 (t6 16777216 t e g (t26 o 2)) 9))
-              else t135 n t e (s + s) (t26 o 2)
+              let c := t132 t g;
+              if c == 0 then t135 n t e (s + s) (t26 o 2)
+              else t135 n t (g + 3) (s + s + 1) (t134 (t26 (t6 16777216 t e g (t26 o 2)) 9) c)
             else t135 n t e (s + s) (t26 o 2)
           else bnew
         else bnew
@@ -2797,14 +2800,19 @@ def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
       else t135 n t e s (t6 16777216 t i e o)
     else o
 
-def t136 (o : Buf) : Buf := t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o 1) 14) 1) 64) 0) 6) 14) 1) 97) 0) 8) 3) 7) 8) 3) 9) 14) 1) 97) 0
+-- the identity def with the name c and the type k, but nothing if a is 1
+def t136 (o : Buf) (a c k : UInt64) : Buf := if a == 1 then o else t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o 1) 14) 1) c) 0) 6) 14) 1) 97) 0) 8) k) 7) 8) k) 9) 14) 1) 97) 0
 
-/-- the ascription stage; the test `bsize o == bsize t + 20` (nothing was rewritten) never holds -/
+/-- the ascription stage -/
 def t137 (t : Buf) : Buf :=
-  if t133 16777216 t 0 == 1 then t else
+  let a := t133 16777216 t 0 64;
+  let b := t133 16777216 t 0 38;
+  if a * b == 0 then bnew
+  else if a * b == 1 then t
+  else
     let g := t390 16777216 t t366 0 0;
-    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (if g == 1 then t366 else bnew));
-    if bsize o == bsize t + 20 then bnew else if bsize o < 16777216 then o else bnew
+    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35);
+    if bsize o < 16777216 then o else bnew
 
 /-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in
 the condition (1: `&&` `||`, 2: `∧` `∨`), `t139` a token's family -/
@@ -3632,7 +3640,7 @@ def t259 (g : UInt64) : Buf := t260 5 1859056315914 (t260 7 181446425337409047 (
 
 -- the defs of `@`, `@b`, `@l` that are used
 def t277 (a b c : UInt64) (e : Buf) : Buf :=
-  let o := if a == 1 then t136 e else e;
+  let o := if a == 1 then t136 e 0 64 3 else e;
   let p := if b == 1 then t26 (t260 7 1747432803081916423 (t260 7 648799834337451014 (t260 7 3448145774386177 o))) 0 else o;
   if c == 1 then t260 2 99 (t260 7 18507873097351694 (t260 7 162375890477784079 (t260 7 3448139064804361 (t260 7 685849515832920592 (t260 7 54324683524545542 (t260 7 3799989495274497 p))))))
   else p

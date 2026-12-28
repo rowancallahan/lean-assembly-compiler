@@ -263,7 +263,7 @@ theorem t6_full : ∀ (n : Nat) (a b : UInt64) (o : W), a.toNat + n ≤ b.toNat 
 /-- the defs of `@`, `@b`, `@l` that are used -/
 def pre3 (a b c : Bool) : W := (if a then AscSpec.IDDEF else []) ++ (if b then BDEF else []) ++ (if c then LDEF else [])
 theorem t277_ok {x y z : UInt64} {a b c : Bool} (h1 : x = 1 ↔ a = true) (h2 : y = 1 ↔ b = true) (h3 : z = 1 ↔ c = true) : t277 x y z bnew = pre3 a b c := by
-  have u0 : t136 bnew = AscSpec.IDDEF := by decide
+  have u0 : t136 bnew 0 64 3 = AscSpec.IDDEF := by decide
   simp only [t277, beq_iff_eq, h1, h2, h3, u0, pre3]
   cases a <;> cases b <;> cases c <;> decide
 theorem pre3_len (a b c : Bool) : (pre3 a b c).length ≤ 100 := by revert a b c; decide

@@ -42,7 +42,7 @@ theorem num : NumSpec.numOkP Cert.PC.all = true := Cert.num_ok
 
 set_option maxRecDepth 200000 in
 /-- C's own text has no `let x : UInt64 :=` -/
-theorem noAsc : AscSpec.noAsc (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
+theorem noAsc : AscSpec.noAsc 3 (SrcGen.W0.length + 1) SrcGen.W0 = true ∧ AscSpec.noAsc 35 (SrcGen.W0.length + 1) SrcGen.W0 = true := ⟨by decide +kernel, by decide +kernel⟩
 
 set_option maxRecDepth 200000 in
 /-- C's own text has a `;` for every `let` -/
