@@ -15,8 +15,16 @@ static u8 inb(u16 p) { u8 r; __asm__ volatile("inb %w1, %b0" : "=a"(r) : "d"(p))
 static void outb(u16 p, u8 c) { __asm__ volatile("outb %b0, %w1" : : "a"(c), "d"(p)); }
 
 /* scan codes wait here: the keyboard itself keeps only 16 */
-static u8 codes[4096]; static u32 ncodes; static int keyson;
-static void poll(void) { u8 st; while (keyson && (st = inb(0x64)) & 1) { u8 c = inb(0x60); if (!(st & 0x20)) { MUST(ncodes < sizeof codes); codes[ncodes++] = c; } } }      /* 0x20: from the mouse */
+#ifndef CODES
+#define CODES 4096
+#define SLOW 0      /* test.py: a machine that is too slow, with room for few codes */
+#endif
+static u8 codes[CODES], keystate; static u32 ncodes; static int keyson;
+/* No room: everything that waits is forgotten, shift and control count as released, caps lock stays as it was. Only the place inside a key of several bytes is kept (1 after E0; 2, 3 inside the pause key E1 1D 45), or its rest would look like control. */
+static void forget(void) {
+  u8 a = codes[ncodes - 1], b = codes[ncodes - 2]; keystate = keystate & 16 | (b == 0xE1 ? 3 : a == 0xE1 ? 2 : a == 0xE0) << 6; ncodes = 0;
+}
+static void poll(void) { u8 st; while (keyson && (st = inb(0x64)) & 1) { u8 c = inb(0x60); if (!(st & 0x20)) { if (ncodes == CODES) forget(); codes[ncodes++] = c; } } }      /* 0x20: from the mouse */
 
 /* the programs of nano/ run in a window of their own, so that they can run while a tool's output is still in boot.c's */
 static struct { u8 *mem; u64 cr3; u8 *tramp; } win;
@@ -71,7 +79,7 @@ static void screen_start(void) {     /* the Graphics Output Protocol, UEFI 2.10,
 static void kwrite(u16 port, u8 c) { u32 k = 0; while (inb(0x64) & 2) MUST(++k < 1000000); outb(port, c); }
 static u8 kread(void) { u32 k = 0; while (!(inb(0x64) & 1)) MUST(++k < 1000000); return inb(0x60); }
 static void kflush(void) { u32 k = 0; while (inb(0x64) & 1) { inb(0x60); MUST(++k < 1000); } }
-static u8 keystate, typed[4096]; static u32 ntyped, attyped; static int dirty = 1;
+static u8 typed[CODES]; static u32 ntyped, attyped; static int dirty = 1;
 static void keys_start(void) {
   kwrite(0x64, 0xAD); kwrite(0x64, 0xA7); kflush();                      /* keyboard and mouse off */
   kwrite(0x64, 0x20); u8 c = kread(); kwrite(0x64, 0x60); kwrite(0x60, c & ~0x13 | 0x40);      /* no interrupts, keyboard clock on, translate to set 1 */
@@ -80,6 +88,7 @@ static void keys_start(void) {
 static u64 E d_wait(u64 n, void **ev, u64 *which) {      /* until a character is typed; the picture is made when nothing waits */
   for (poll(); attyped == ntyped; poll()) {
     if (ncodes) {
+      for (u32 i = 0; i < SLOW; i++) poll();
       DIN[0] = keystate; memcpy(DIN + 1, codes, ncodes); u64 k = NANO(keys, 1 + ncodes); MUST(k >= 1 && k <= 1 + ncodes); ncodes = 0;
       keystate = DOUT[k - 1]; memcpy(typed, DOUT, k - 1); ntyped = k - 1; attyped = 0;
     } else if (dirty) render(), dirty = 0;

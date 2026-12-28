@@ -6,9 +6,9 @@ The part of a driver that decides something is a nano program with a theorem; th
     ./prove.sh                 # the theorems, in Lean, seconds
     ./image.sh OUT             # nano compiles nano/*.lean; OUT/disk is the USB stick (needs x86_64-w64-mingw32-gcc)
     ./fuzz.py OUT              # the compiled programs under Linux against separate models in Python
-    ./test.py OUT              # three machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
+    ./test.py OUT              # four machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
     ./faults.py OUT --vm       # planted mistakes: proof, fuzz and QEMU must each catch them
-    ./check.sh OUT             # all of these
+    ./check.sh OUT --all       # all of these, about three minutes; without --all the planted mistakes are not tried in QEMU
 
 | program | input -> output | theorem (`proofs/`) |
 |---|---|---|
@@ -27,7 +27,8 @@ Damaged means "none": a circle, a number that is no cluster, a file whose chain 
 * **Not proved:** `drivers.c`, all of it. Finding the framebuffer (Graphics Output Protocol, UEFI 2.10, 12.9) and copying the picture; leaving the firmware (`ExitBootServices`); the keyboard controller (i8042: ports 0x60 and 0x64, polled, no interrupts);
   asking for the memory map; the PCI bus, AHCI (1.3.1) and NVMe (1.4), one command at a time; partition tables; names to 8.3; the loop around `fat` and putting the clusters together; the memory for the programs.
 * **Reads only:** every disk command starts in `ata` or `nvm`, which stop the machine unless the command is READ DMA EXT, IDENTIFY, NVMe Read, Identify or "create queue". The test compares the disk's hash before and after.
-* When something is not as expected it stops, with white lines on the screen and the reason on the serial line.
+* **Typing cannot stop the machine.** Scan codes wait in a buffer of 4096. If it is ever full, everything in it is forgotten, shift and control count as released and caps lock stays as it was. `test.py` tries this on a machine made slow on purpose, with room for 32.
+* When something else is not as expected it stops, with white lines on the screen and the reason on the serial line.
 * The list from `mem` is not used yet: it goes to the serial line, where the test compares it. How memory is given out is the owner's decision. Type 7 only: after `ExitBootServices` the memory of the boot services (types 3 and 4) is free too, but the page tables and exception handlers we still use lie there.
 * **Tried in QEMU only, not on a real machine.** After `ExitBootServices` there is no USB: started from a stick, it finds files only on the laptop's own FAT32 partitions, not on the stick. For a USB stick or a USB keyboard an xHCI driver is missing.
   Not handled: the hand-over between BIOS and system of AHCI controllers that ask for it, disks behind Intel RST/VMD, disks with sectors of 4096 bytes (left out).
@@ -50,7 +51,7 @@ Cheaper, and possible without a change of `Spec`: write the driver as a step fun
 * A loop's count must be a number in the source or the input's length, so `screen` counts to 4096 lines of 256 letters and leaves early. One byte each for columns and rows: at most 255 x 255 letters.
 
 ## What test.py runs
-`commands`: an AHCI disk without partitions; files in pieces, 300 files in a directory, a full MiB, damaged files and directories. `keyboard`: every key, with an old partition table (MBR). `nvme`: an NVMe disk with a GPT; there nano compiles itself, with our screen, keyboard and disk and no firmware.
+`commands`: an AHCI disk without partitions; files in pieces, 300 files in a directory, a full MiB, damaged files and directories. `keyboard`: every key, with an old partition table (MBR). `nvme`: an NVMe disk with a GPT; there nano compiles itself, with our screen, keyboard and disk and no firmware. `flood`: more keys than a slow machine can take.
 
 ## Font
 `font.txt`: the letters 32 to 126 of Spleen 8x16 2.0.2 by Frederic Cambus, BSD 2-Clause (the licence is in the file).

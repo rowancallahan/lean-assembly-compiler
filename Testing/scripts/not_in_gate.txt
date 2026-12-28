@@ -126,4 +126,4 @@ Testing/programs/drivers/vm.py | tool | QEMU for test.py, no verdict
 Testing/programs/drivers/fat_model.py | tool | the model of FAT32 for fuzz.py and test.py, no verdict
 Testing/programs/drivers/mem_model.py | tool | the model of the free memory for fuzz.py and test.py, no verdict
 Testing/programs/drivers/screen_model.py | tool | the model of the screen for fuzz.py and test.py, no verdict
-Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, three minutes
+Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, three minutes with --all

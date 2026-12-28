@@ -18,11 +18,11 @@ def partition(f, table, start, n):      # one FAT32 partition. MBR: UEFI 2.10, 5
         for me, other, at in (1, last, 2), (last, 1, last - 32):
             head = lambda crc: b"EFI PART" + struct.pack("<IIIIQQQQ", 0x10000, 92, crc, 0, me, other, 34, last - 33) + disk + struct.pack("<QIII", at, 128, 128, zlib.crc32(ent))
             h.seek(at * 512); h.write(ent); h.seek(me * 512); h.write(head(zlib.crc32(head(0))))
-def image(name, table, per, mb=70):   # a FAT32 disk with the files, `per` sectors in a cluster; table: "" for no partitions, "dos" or "gpt"
+def image(name, table, per, mb=70, box="disk"):   # a FAT32 disk with the files, `per` sectors in a cluster; table: "" for no partitions, "dos" or "gpt"
     f = f"{O}/{name}.img"; open(f, "wb").truncate((mb + 3) << 20); at = f
     if table: partition(f, table, 2048, mb * 2048); at += "@@1M"
     sh("mformat", "-F", "-c", str(per), "-T", str(mb * 2048), "-h", "16", "-s", "63", "-i", at, "::")
-    sh("mcopy", "-i", at, O + "/files/pieces.txt", "::/late.txt"); [sh("mcopy", "-i", at, O + "/files/ascii.txt", "::/" + n) for n in ("loop.txt", "wild.txt")]; sh("mmd", "-i", at, "::/ring"); sh("mcopy", "-s", "-i", at, O + "/disk/EFI", "::/"); sh("mcopy", "-s", "-i", at, *(f"{O}/files/{x}" for x in sorted(os.listdir(O + "/files"))), "::/")
+    sh("mcopy", "-i", at, O + "/files/pieces.txt", "::/late.txt"); [sh("mcopy", "-i", at, O + "/files/ascii.txt", "::/" + n) for n in ("loop.txt", "wild.txt")]; sh("mmd", "-i", at, "::/ring"); sh("mcopy", "-s", "-i", at, f"{O}/{box}/EFI", "::/"); sh("mcopy", "-s", "-i", at, *(f"{O}/files/{x}" for x in sorted(os.listdir(O + "/files"))), "::/")
     with open(f, "r+b") as h: h.seek((at != f) << 20); img = bytearray(h.read(mb << 20)); scatter_all(img, random.Random(name), [b"LATE    TXT"]); damage(img); h.seek((at != f) << 20); h.write(img)
     return f
 def files():      # what lies on the disks
@@ -55,6 +55,8 @@ class Box(VM):
     def off(self):
         self.type("off\n"); self.p.wait(20); assert self.sha() == self.hash, f"BAD  {self.name}: something wrote to the disk"
         return "\n".join(self.log + [f"ok   {self.name}: switched off, not a byte of the disk has changed"])
+def read(w, got):      # the lines of text on the screen
+    glyph = {font[i * 16:i * 16 + 16]: chr(i) for i in range(32, 127)}; cells = lambda y: "".join(glyph[bytes(int("".join(map(str, got[y + k][x:x + 8])), 2) for k in range(16))] for x in range(0, w // 8 * 8, 8)); return [cells(y).rstrip() for y in range(0, len(got) // 16 * 16, 16)]
 def linux(c, d=O + "/files"):      # the answer of the same tools under Linux
     r = subprocess.run(["bash", "-c", f"cd {d}; set -o pipefail; " + re.sub(r"(^|\| )(\w+)", lambda m: m[1] + O + "/box/tools/" + m[2], c)], capture_output=True); assert r.returncode in (0, 1), r; return r.stdout + (b"[status 1]\n" if r.returncode else b"")
 def commands():      # an AHCI disk without partitions
@@ -91,10 +93,22 @@ def keyboard():      # an AHCI disk with an old partition table (MBR)
             vm.text = before; vm.expect("   control-h")
         vm.type("echo 1"); vm.key(["kp_enter"]); vm.text += b"echo 1\n1\n# "; vm.expect("the other enter"); return vm.off()
     finally: vm.stop()
+def flood():      # keys come faster than a slow machine takes them: some are lost, it goes on, and neither shift nor control is stuck
+    vm = Box("flood", image("flood", "", 1, box="slow"))
+    try:
+        for hold in "shift", "ctrl_r", "shift_r", "ctrl":
+            vm.down(hold, True); time.sleep(2); vm.down(hold, False)      # this one gets lost, with what follows
+            for i in range(80): vm.key(["pause" if i % 7 == 0 else "right" if i % 3 == 0 else "b"], 1)
+            time.sleep(4); vm.type("\necho ok\n"); t = time.time()
+            while (l := [a for a in read(*vm.pixels()) if a])[-3:] != ["# echo ok", "ok", "# _"] and time.time() - t < 8: time.sleep(.1)
+            assert l[-3:] == ["# echo ok", "ok", "# _"], f"BAD  flood, {hold}: {l[-6:]}"
+            n = max(a.count("b") + a.count("B") for a in l[1:] if a[:2] == "# "); assert n < 45, f"BAD  flood, {hold}: nothing was lost: {l[-9:]}"; vm.log.append(f"ok   flood: 80 keys after {hold}, some lost (at most {n} of 45 letters came), then a command as usual")
+        assert "STOP" not in vm.said(); return vm.off()
+    finally: vm.stop()
 if __name__ == "__main__":
     files()
     with Pool() as p:
-        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme) if os.environ.get("ONLY", f.__name__) == f.__name__]; bad = 0; assert jobs
+        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme, flood) if os.environ.get("ONLY", f.__name__) == f.__name__]; bad = 0; assert jobs
         for j in jobs:
             try: print(j.get(100))
             except AssertionError as e: print(e); bad = 1
