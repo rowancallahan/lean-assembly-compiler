@@ -1,7 +1,7 @@
-# STRUCT_BUF: structures with `Buf` and `List UInt8` fields (design, rules, code, proofs; generated files not updated yet)
+# STRUCT_BUF: structures with `Buf` and `List UInt8` fields
 
-Branch `keep_round1_structbuf`, from `keep_round1_struct2` @ 899df99c, 2026-12-28. **M** = measured, **E** = my estimate.
-Measured with a prototype of the *rules* only (a changed copy of `TypSpec.lean`, about 25 lines); its lowered text went through today's compiler. The programs are in
+Branch `keep_round1_structbuf`, 2026-12-28. The state is at the end; the design part came first. **M** = measured, **E** = my estimate.
+The design was measured with a prototype of the *rules* only (a changed copy of `TypSpec.lean`, about 25 lines); its lowered text went through today's compiler. The programs are in
 `Testing/nano/structnative/bufcases.py`.
 
 ## Recommendation
@@ -103,15 +103,22 @@ structures with buffers that uses variables twice on purpose; the control above 
 * one accepted program gives a value other than Lean's and the cause is not a simple mistake in the lowering;
 * step 1 needs more than 8 KB.
 
-## State (2026-12-28), on `keep_round1_enumall` @ 3fadf1b3a and the type records
+## State (2026-12-28): done, on `keep_round1_enumall2` @ 978257196 (enums, `Bool`, 56ce2e1f)
 
-* **Done:** rules (`TypSpec` +33 changed lines, `LaySpec` +1), code (`Typ.lean`: `t276` to `t278`; one test in `Lay.lean`), proofs (`t255_ok`, `tyDs_tokWF`, `l10_eq`, `typeRecs_ok`: three standard axioms), type records.
-* **Not done:** generated files, full build and gate steps. They wait for the merge of enums with NUMFIX's 56ce2e1f.
-* **Size (M):** 734,232 bytes, +3,048. The compiler compiles itself to the same bytes (scratch build, not recorded).
+* **Rules:** `TypSpec` 33 changed lines, `LaySpec` 1. **Code:** `Typ.lean` (`t276` to `t278`), one test in `Lay.lean`. **Proofs:** `t255_ok`, `tyDs_tokWF`, `l19_eq`, `typeRecs_ok`, with the three standard axioms.
+* **Size (M):** 740,380 bytes, +3,048; the compiler compiles itself to the same bytes. It stays inside the 3 % speed limit of `speed.py`.
 * **Encoding:** codes 2 and 3 are built in. A first version had them as two rows without a name in the structure table; the proofs tie every row to a name in scope, so it would have cost more.
+* **Found on the way:** a structure whose only field is a `List UInt8` was accepted as the type of `m`. It is refused by a rule now (`cases.py`: `r_list_out`, `r_list_main`, `r_list_main2`; `typerec.py`).
+
+Tests with the compiler (M): `buffuzz.py` makes random programs that use old copies again on purpose: twice in a call, as a second loop state, in `match` arms of which one writes.
 
 | test | programs | Lean accepts | accepted | wrong |
 |---|--:|--:|--:|--:|
-| rules alone, `buffuzz.py`: old copies used again on purpose | 1,200 | 1,200 | 827 | 0 |
-| rules alone, with `match` arms of which one writes, and an old copy as a second loop state | 300 | 300 | 156 | 0 |
-| rules alone, `typeplace.py 7`, with `Buf`, `List` fields and a structure with one field | 2,414 | 469 | 308 | 0 |
+| `buffuzz.py`, the rules alone (before the code was written) | 1,500 | 1,500 | 983 | 0 |
+| `buffuzz.py`, the compiler, gate sample | 60 | 60 | 31 | 0 |
+| `typeplace.py 11`: every type in every place, with `Buf`, `List` fields and a structure with one field | 1,652 | 403 | 268 | 0 |
+| `names.py` | 8,340 | 6,450 | 3,798 | 0 |
+
+**Control:** with the ownership check taken out of the compiler, `buffuzz.py` finds wrong values (13 in 200 programs).
+
+Not started: step 2 (borrowing), fields in any order.
