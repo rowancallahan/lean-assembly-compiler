@@ -15,6 +15,7 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   unfold dsM at hm
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
   obtain ⟨d, hd, h2⟩ := Option.bind_eq_some_iff.1 h2
+  obtain ⟨q, hq, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨p, hp, h2'⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨b', hb', h2''⟩ := Option.bind_eq_some_iff.1 h2'
   obtain ⟨b3, hb3, h2''⟩ := Option.bind_eq_some_iff.1 h2''
@@ -22,7 +23,7 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
   obtain ⟨c', hc', h3⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (ops_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hp) hb') hb3) hc) hc') hv) h4
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hb') hb3) hc) hc') hv) h4
   obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 

@@ -11,8 +11,13 @@ run fldnames.py
 run chk.py
 run traps.py
 run combo.py
+run proj.py
+run pat.py
 run names.py
 run cmp.py 11
+run fldty.py 61
+run typeplace.py 11
+run typeplace.py plain 7
 run grid.py ${GRID:-41}   # every 41st program; GRID=1: all 30,294, about 1.5 hours
 run fuzz.py $SEED 300 small
 run fuzz.py $((SEED + 1000)) 200

@@ -333,7 +333,7 @@ Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (1
 * **Conditions.** `=`, `≠`, `≤`, `≥`, `∧`, `∨`, `¬` work on fields, also inside a field's value. This needed no change.
 * **Counter loops.** `match n with | 0 => … | k + 1 => …` refused every structure parameter and result: the stage only knew the words of the built-in types.
   Now a binder's type and the result may be a name (`CtrSpec.tyG`, `tyR`; code `t154`, `t155`). Whether the name is a structure is checked later, by the types stage.
-  Not accepted: the counter as a second parameter, and `Nat → P → UInt64 := fun n p => match n with …` with a structure.
+  Not accepted: `Nat → P → UInt64 := fun n p => match n with …` with a structure. The counter may now stand at any place (next section but one).
 * **Buffers.** Handing a buffer on in a function that also has structures works, in loops too. A structure in a tuple (`P × Buf`) is still refused.
 * **`wrap` and rule 6 of NUM_RULE.md (`openP`).** `wrap` stays as it is. `openP` looks at `let y : UInt64 := …`; `wrap` is about a field's value, which sits inside a pair,
   where `openP` does not look. Neither covers the other's case.
@@ -360,3 +360,90 @@ The same happened with `P` as the result type and with `P.mk` in a body. Now the
 * `cmp.py` (new): ten ways to write a comparison, eight operands, ten places. Step 5: 1,260 programs, 700 accepted, 0 wrong. The refusals are the number rule's.
 * `names.py`, `grid.py 31` and `combo.py` give the same counts as before the merge, 0 wrong.
 * `B2.bin` is 660,488 bytes; the batch alone is 597,760, so structures cost 62,728.
+
+### The counter at any place (`keep_round1_ctrstruct`: struct1c + `keep_round1_ctrany`)
+
+The types stage read a loop only as `Nat → …` with `| 0 , …` and `| n + 1 , …`. Now, in `TypSpec`:
+
+* A def is a loop if `: T →` follows its name, whatever `T` is (`isLp`; before: the words `: Nat →`). `Nat` is one of the parameter types, with the code 1 like the other plain types.
+* `pre` reads the names `a , b ,` before the counter's pattern. The counter's place is their number; `clause` pairs the names before and after it with the types without that place.
+* The counter's place needs no check here: the stage hands the text on, and `ParSpec` refuses a loop whose counter is not a `Nat` or stands at different places in the two clauses.
+
+Code: `t159` (the names of `pre`), `t241`, `t261`, `t253`. Proofs: `t159_ok`, `t241_ok`, `fuelC_ok`, `isLp_ok`. No hypothesis was added to a theorem.
+
+| test | result |
+|---|---|
+| `names.py`, with ten places for a counter that is not first | 3,476 programs, Lean accepts 2,637, nano 1,617, 0 wrong; before this change 1,208 |
+| each such place against the same loop with the counter first | as many accepted |
+| `combo.py`, five new loops | accepted, right values |
+| `fuzz.py 5 300`: its loop now has the counter at the first, second or third place | 300 programs, 79 accepted, 0 wrong (values from the machine code) |
+| `fuzz.py 1005 200 mut` | 200 damaged programs, 17 accepted, 0 wrong |
+
+`names.py` leaves out four names at one place: a state called `true`, `none`, `some` or `rfl`. Lean and nano accept the source, but in the text without structures the clause is `| none , 0`, which Lean reads as a constructor.
+That text is only a tool of the test; the proof is about the source.
+
+# Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
+
+## `p.1`: a field by its number
+
+* `p.1` is the first field, also in paths: `r.1.y`, `r.p.2`. One digit, 1 to 9. As in Lean `p.0`, `p.01`, `p. 1` and `p .1` are errors; so is a number above the last field.
+* The layout rules let a digit follow the `.` (`LaySpec.afterDot`), the dots stage makes it a one-digit name (`DotSpec.dig`), the types stage finds the field (`TypSpec.proj`) and writes the field's name.
+* Stricter than Lean: `p.10`, and a digit for a field whose name has more than 126 characters (the bound on the length of the output needs a limit).
+* **Tests:** 13 hand-made forms agree with Lean. `grid.py` has `s.1`, `s.2 - 3` as values, a use and a place with digits: 1,138 programs, 541 accepted, 0 wrong.
+* **Size:** +6,280 bytes (637,360 to 643,640); 67,336 in all.
+
+## `(f a).x`: a field of a result
+
+* A stage of its own, right after the names with dots (`PrjSpec`; code `t164`–`t169`, `t270`–`t273`): `( E ) . x` becomes `( @T@x ( E ) )`, and after `structure T where … x : U` comes
+  `def @T@x ( $ : T ) : U := $.x`. No Lean name contains `@`.
+* `T` is only guessed, from the def that `E` starts with (its result type, or `T.mk`). A wrong guess is harmless: the types stage checks the call like any other.
+* Refused although Lean accepts: `(f a).1`, `(f a).p.y`, `(p).x`, `((f a)).x`.
+* **Tests:** `proj.py`, 87 hand texts: 52 accepted, 17 valid ones refused, 0 wrong.
+* **Size:** +10,148 bytes. Every field costs a def only in programs that use the form.
+
+## `match p with | ⟨a, b⟩ => …`
+
+* `DotSpec.dig` writes the arm as `| @$ => let a := @$.1; let b := @$.2$; …`. `2$` is field 2 and must be the last one (`TypSpec.lastd`), so a pattern with too few names is refused.
+* At most 9 fields, names all different or `_`. The names may not be constructors that Lean knows (`true`, `none`, …; `FunSpec.ctors`): `| ⟨true, z⟩` is an error in Lean and was accepted
+  here at first; `names.py` found it. Refused although Lean accepts: nested patterns, numbers in the pattern, two structures at once (`match p, q with`), the pattern in an equation def.
+* **Tests:** `pat.py`, 73 hand texts: 34 accepted, 25 valid ones refused, 0 wrong.
+* **Size:** +3,760 bytes.
+
+## All three together, on the second batch
+
+`B2.bin` is 683,328 bytes, 82,060 over the batch without structures (601,268); the limit with enums is 110,000.
+`grid.py 61` with the new values, places and uses: 2,086 programs, Lean accepts 1,704, nano 1,025, 0 wrong. Many of the refusals are the number rule's (401).
+
+On the third batch (merged with struct1c): `B2.bin` is 680,728 bytes, 82,968 over that batch (597,760).
+`names.py 5` 1,112 programs, `cmp.py 5` 1,260, `grid.py 121` 1,052, `pat.py`, `proj.py`, `combo.py`: 0 wrong.
+
+## A wrong accept in every version up to b9dfe8fa: a field's type was not checked inside a `let` (2026-12-28)
+
+    let b := bpush bnew a; let q : P := ⟨b, a⟩; q.y          -- `P.x` is a UInt64, `b` a Buf
+
+nano accepted this and Lean refuses it; the same with `P.mk`, `{ x := … }`, `with`, a list, a pair. The stage has one code for all types without a structure and leaves them to the
+parser. At a parameter or a result the parser sees the type. The value of a `let` has none, so a pair with a wrong part passed. No valid program was compiled wrongly.
+
+* **Rule now:** inside a `let` value, every value of a `UInt64` field is written as `( @ ( … ) )`, not only one that starts with a number, `(` or `if`. The parser then checks its type
+  against the parameter of `@`. So a value whose type the stage does not know is never taken on trust. `TypSpec.wrap` became shorter: it no longer looks at the value.
+* **Cost:** +260 bytes in `B2.bin` (680,988); 17 instructions per such field at run time. Exact codes for `Buf`, lists and the rest would save the call; they come with buffer fields.
+* **Refused more:** only a `let` as a field's value without parentheses (`⟨let z := b; z, a⟩`).
+* **Why the tests missed it:** all field values in them were `UInt64`. New: `fldty.py` (values of every type in every way to build x place x use) and `typeplace.py`
+  (every type a value can have in every place that expects each type; `plain`: without structures).
+
+| test | programs | Lean accepts | nano accepts | wrong |
+|---|--:|--:|--:|--:|
+| `fldty.py 11` | 4,680 | 976 | 725 | 0 |
+| `typeplace.py 3` | 2,467 | 323 | 215 | 0 (41 with the old compiler) |
+| `typeplace.py plain` | 2,262 | 394 | 243 | 0 |
+
+`keep_round1_batch_next9` (no structures) accepts the same 243 of the last row: the hole was only in the structures.
+
+## A second one, found by CODE-SIZE-2: a field may hide a type (2026-12-28)
+
+    structure A where v : UInt64
+    structure B where A : UInt64  q : A          -- Lean: `A` is the field here, not the structure
+
+A field's name is a local in the types of the fields after it. nano accepted `B`. Now a field may not have the name of a structure declared before (`TypSpec.decls` uses `okVar`, as every other place
+that binds a name; code `t246`). Valid programs lost: a field named like an earlier structure that no later field needs. `names.py` has eight new rows for fields; without the fix it reports 5 of
+540 programs, with it 0. This is the rule of the section "A wrong accept in this step" again: **every place that binds a name needs `okVar`.** With this one, all places in `TypSpec` have it.

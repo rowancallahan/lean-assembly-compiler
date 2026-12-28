@@ -80,7 +80,7 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
 /-- **the stage**.  A text without a propositional spelling and without such a value is unchanged; one with such a value has the enum `Bool` before it (`DotSpec.BOOL`); fewer than 2^24 words -/
 def vals (ts : List UInt64) : Option (List UInt64) :=
   (go (3 * ts.length + 3) ts [0] 0).bind fun o =>
-    let o' := if ts.length < o.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 35) then DotSpec.BOOL ++ o else o
+    let o' := if ts.length < o.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 37) then DotSpec.BOOL ++ o else o
     if o'.length < 2 ^ 24 then some o' else none
 
 /-- after the `then` of an `if`: no comparison may follow in the parenthesis that holds the `if` -/

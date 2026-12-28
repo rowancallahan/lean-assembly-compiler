@@ -278,6 +278,11 @@ theorem inps_ann (sig : String → Option (List Sh × Sh)) {bs : Bs} :
     exact AL_cons (inp_ann sig h1) (inps_ann sig h2)
   | .fuel :: _, _, h | .sh _ :: _, _, h => by simp [inps] at h
 
+/-- arguments moved to their places in the source -/
+theorem AL_mv {sig : String → Option (List Sh × Sh)} {Γ : List Sh} (j : Nat) {xs : List X} (h : AL sig Γ xs) : AL sig Γ (mv j xs) := by
+  obtain ⟨k, hk⟩ := h
+  exact ⟨k, fun k' hk' x hx => hk k' hk' x (mv_mem.1 hx)⟩
+
 section emitInd2
 variable {sig : String → Option (List Sh × Sh)} {cx : ExprSpec.Cx}
 
@@ -326,10 +331,10 @@ theorem call_ann (H : CxOK sig cx) {i : Nat} {as : List Na} (ih : AA sig cx as)
       · cases h
       rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
-      exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_cons hfv (iht a0 rest rfl _ _ _ h2))
+      exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_mv _ (AL_cons hfv (iht a0 rest rfl _ _ _ h2)))
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
+  exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_mv _ (ih _ _ _ h2))
 
 theorem prim_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) : EA sig cx (.prim p as) := by
   intro bs exp x os h
@@ -375,13 +380,13 @@ theorem cont_ann (H : CxOK sig cx) {e : Na} (ihe : EA sig cx e) (hcs : ∀ cs, e
     rename_i hsx; have hsx := Decidable.not_not.mp hsx; subst hsx
     rcases hm : sps.mapM (fun q => if q == .inp then inpX bs else some xe) with _ | xs <;> rw [hm] at h <;> simp at h
     obtain ⟨rfl, rfl⟩ := h
-    exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_cons hfv (single_AL (ihe _ _ _ _ hee) hm))
+    exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_mv _ (AL_cons hfv (single_AL (ihe _ _ _ _ hee) hm)))
   · cases e with
     | pair cs =>
       simp only at h
       rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
-      exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_cons hfv (hcs cs rfl _ _ _ ha))
+      exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (AL_mv _ (AL_cons hfv (hcs cs rfl _ _ _ ha)))
     | _ => simp at h
 
 theorem args_nil_ann : AA sig cx [] := by
@@ -517,14 +522,14 @@ section
 variable {sig : String → Option (List Sh × Sh)}
 
 theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
-    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res))
-    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some (di.params.map psSh, di.res))
+    (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
+    (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
     (h : emitDef ds nat di b = some (ty, v)) :
     ∃ k, ∀ k', k ≤ k' → entryAnn sig k' (nameS di.name, ty, v) = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -534,18 +539,18 @@ theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {
     · rw [hps] at hl; cases hl
     · rw [hps] at hl; cases hl
       rw [hps] at hself
-      exact ⟨hself.1, by simpa [psSh] using hself.2⟩
-  have hctx : ctx (binders 0 di.params []) = (di.params.map psSh).reverse := by
-    rw [ctx_binders]; simp [ctx]
+      exact ⟨hself.1, by rw [hself.2, ← mv_map]; rfl⟩
+  have hctx : ctx (srcV di.cj (binders 0 di.params [])) = ((mv di.cj di.params).map psSh).reverse := by
+    exact ctx_src _ _
   split at h
   · -- fuel loop
     rename_i z s
     split at h
     · cases h
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+    rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
       simp only at h
     · cases h
     split at h
@@ -554,8 +559,8 @@ theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {
       obtain ⟨kz, hkz⟩ := emit_ann H z _ _ _ _ hz
       obtain ⟨ks, hks⟩ := emit_ann H s _ _ _ _ hs
       rw [hctx] at hkz
-      have hctx' : ctx ((0, .fuel) :: binders 0 di.params []) = .nt :: (di.params.map psSh).reverse := by
-        show psSh Ps.fuel :: ctx (binders 0 di.params []) = _
+      have hctx' : ctx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) = .nt :: ((mv di.cj di.params).map psSh).reverse := by
+        show psSh Ps.fuel :: ctx (srcV di.cj (binders 0 di.params [])) = _
         rw [hctx]; rfl
       rw [hctx'] at hks
       refine ⟨max kz ks, fun k' hk => ?_⟩
@@ -565,7 +570,7 @@ theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {
     · cases h
   · -- a plain body
     simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -584,7 +589,7 @@ theorem annTable {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : 
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, entryAnn (sigOf o) k' e = true := by
   obtain ⟨hol, hspec⟩ := emitAllL_spec he
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
-      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some (d.params.map psSh, d.res) := by
+      nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
     obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
@@ -638,6 +643,6 @@ theorem progOkB_mono {o : List (String × X × X)} {k k' : Nat} (h : Gen.progOkB
   · right
     split at hb
     · simp only [Bool.and_eq_true] at hb ⊢
-      obtain ⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5⟩, b6⟩, b7⟩, b8⟩ := hb
-      exact ⟨⟨⟨⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, beq_xsh_mono b5 hk⟩, beq_xsh_mono b6 hk⟩, b7⟩, b8⟩
+      obtain ⟨⟨⟨⟨⟨⟨b2, b3⟩, b4⟩, b5⟩, b6⟩, b7⟩, b8⟩ := hb
+      exact ⟨⟨⟨⟨⟨⟨b2, b3⟩, b4⟩, beq_xsh_mono b5 hk⟩, beq_xsh_mono b6 hk⟩, b7⟩, b8⟩
     · cases hb

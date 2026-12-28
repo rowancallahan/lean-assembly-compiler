@@ -57,7 +57,7 @@ for d, c in [("+def k (c : UInt64) : UInt64 → UInt64 := fun b => c - b", C2), 
              ("def k : UInt64 × UInt64 → UInt64 | (b, b) => b - 3", "k (a, 3)"), ("def k : UInt64 × UInt64 → UInt64 := fun (b, c) => b - c", "k (a, 3)"),
              ("def k : Nat → UInt64 → UInt64 := fun n a => a", "k 3 a"), ("def k : Nat → UInt64 → UInt64 := fun | 0, a => a | n + 1, a => k n (a + 1)", "k 3 a"),
              ("+def k : Nat → UInt64 → UInt64 := fun n a => match n with | 0 => a | n + 1 => k n (a + 1)", "k 3 a"), ("def k (c : UInt64) : Nat → UInt64 → UInt64 | 0, a => c | n + 1, a => k c n (a + 1)", "k b 3 a"),
-             ("def k : UInt64 → Nat → UInt64\n  | a, 0 => a\n  | a, n + 1 => k (a + 1) n", "k a 3"), ("+def k : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => k n (a + 1)", "k 3 a"),
+             ("+def k : UInt64 → Nat → UInt64\n  | a, 0 => a\n  | a, n + 1 => k (a + 1) n", "k a 3"), ("+def k : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => k n (a + 1)", "k 3 a"),
              ("def k : UInt64 → UInt64 → UInt64 := fun b => | 0 => b | n => n", C2), ("def k : UInt64 → Nat := fun b => 3", C1), ("def k : UInt64 → UInt32 := fun b => 3", C1), ("def k : α → UInt64 := fun b => 3", C1)]:
     add(d.lstrip("+"), c, d[0] == "+")
 for d in ["def m : List UInt8 → List UInt8 := fun x => put [] (rd x 0)", "def m : List UInt8 → List UInt8 | x => put [] (rd x 0)",
@@ -100,7 +100,13 @@ for mk, d, c in [
     ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {N} {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with | j => a {N}", "k 3 a"),
     ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n, a with | 0, a => a | j + 1, a => k j a", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} | j + 1 => k j a a", "k 3 a"),
     ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := 1 + match n with {Z} {N}", "k 3 a"), ("-", f"def k (n : Nat) (a : UInt64) : UInt64 := (match n with {Z} {N})", "k 3 a"),
-    ("-", f"def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 3) j", "k a 3")]:      # valid; the counter at another place is a later step
+    ("+", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 3) j", "k a 3"),           # the counter at any place
+    ("+", "def k (a : UInt64) (n : Nat) (c : UInt64) : UInt64 := match n with | 0 => a - c | j + 1 => k c j (a * 3)", "k a 5 b"), ("+", "def k : UInt64 → Nat → UInt64 → UInt64 := fun a n c => match n with | 0 => a - c | j + 1 => k c j (a + 1)", "k a 4 b"),
+    ("+", "def k : UInt64 → UInt64 → Nat → UInt64\n  | a, c, n + 1 => k c (a + 1) n\n  | a, c, 0 => a - c", "k a b 3"), ("+", "def k (a : UInt64) (n : Nat) (c : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k (k a j c) j (c + 1)", "k a 3 b"),
+    ("-", "def k (a : UInt64) (n : Nat) (p : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 1) j p", "k a 3 4"), ("-", "def k (a : UInt64) (n : Nat) (p : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 1) p j", "k a 3 4"),
+    ("-", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + j) j", "k a 3"), ("-", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k j a", "k a 3"),
+    ("-", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 1) (j - 1)", "k a 3"), ("-", "def k : UInt64 → Nat → UInt64\n  | a, 0 => a\n  | n + 1, a => k n a", "k a 3"),
+    ("-", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | j + 1 => k (a + 1) j", "k a (let z := 3; z)"), ("-", "def k (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | a + 1 => k a a", "k a 3")]:
     add(d, c, {"+": True, "-": None}[mk])
 # ---- `fun` anywhere else: closures, out of scope
 for e in ["let f := fun z => z + 1; f a", "a |> fun z => z + 1", "(fun z => z + 1) a", "(λ z ↦ z + 1) a", "h (fun z => z)", "let λ := a; a", "a ↦ a", "let fun := a; a", "if a == 1 then fun else b", "match a with | 0 => 1 | n ↦ n"]:

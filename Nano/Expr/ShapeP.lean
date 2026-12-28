@@ -7,6 +7,7 @@ numbers are Nat is the number rule's business (NumSpec).
 
 Used by EmitSome (a parsed program that passes the number rule has a Lean term).  Also meant for later work on structs and Nat, which needs the same facts. -/
 import Nano.Expr.ExprSpec
+import Nano.Expr.SrcOrder
 import Nano.Parser.SelfOKP
 namespace ExprSpec
 open ParSpec
@@ -183,6 +184,165 @@ theorem mkFlat_annot : ∀ (cs : List Nd) (st : Sd) (as : List Na) (st' : Sd), a
     show annot (.pair (c :: d :: cs)) st = _
     simp only [annot, h', bind, Option.bind_some, pure]; rfl
 
+/-! ## the arguments of a call: from the source order to the inside order -/
+theorem annotL_append : ∀ (x y : List Nd) (st : Sd),
+    annotL (x ++ y) st = (annotL x st).bind fun p => (annotL y p.2).map fun q => (p.1 ++ q.1, q.2)
+  | [], y, st => by simp only [List.nil_append, annotL, Option.bind_some]; cases annotL y st <;> rfl
+  | a :: x, y, st => by
+    simp only [List.cons_append, annotL, bind, pure]
+    cases annot a st with
+    | none => rfl
+    | some p =>
+      simp only [Option.bind_some, annotL_append x y]
+      cases annotL x p.2 with
+      | none => rfl
+      | some q => simp only [Option.bind_some]; cases annotL y q.2 <;> rfl
+
+theorem annotL_length : ∀ (x : List Nd) (st : Sd) (x' : List Na) (st' : Sd), annotL x st = some (x', st') → x'.length = x.length
+  | [], _, _, _, h => by simp only [annotL, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.1]; rfl
+  | a :: x, st, x', st', h => by
+    simp only [annotL, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
+    obtain ⟨⟨b, s1⟩, _, ⟨y, s2⟩, h2, h3⟩ := h
+    cases h3; simp [annotL_length x _ _ _ h2]
+
+/-- the number of arguments that are not the input -/
+def nIn (ps : List Ps) : Nat := (ps.filter (· != .inp)).length
+
+theorem dropInp_len : ∀ {ps : List Ps} {as : List Nd}, as.length = ps.length → (dropInp ps as).length = nIn ps
+  | [], [], _ => rfl
+  | p :: ps, a :: as, h => by
+    have ih := dropInp_len (ps := ps) (as := as) (by simpa using h)
+    unfold nIn at *
+    cases p <;> simp_all [dropInp]
+  | [], _ :: _, h | _ :: _, [], h => by simp at h
+
+theorem SArgs.len {C bs} : ∀ {ps nx as n1}, SArgs C bs nx ps as n1 → as.length = nIn ps
+  | [], _, _, _, h => by cases h; rfl
+  | p :: ps, _, _, _, h => by
+    cases h with
+    | inp _ h => rw [h.len]; rfl
+    | cons hp _ _ h => rw [List.length_cons, h.len]; unfold nIn; rw [List.filter_cons, ite_eq_left (by simpa using hp)]; rfl
+
+theorem SArgs.append {C bs} : ∀ {p1 nx a1 n1 p2 a2 n2}, SArgs C bs nx p1 a1 n1 → SArgs C bs n1 p2 a2 n2 → SArgs C bs nx (p1 ++ p2) (a1 ++ a2) n2
+  | [], _, _, _, _, _, _, h, h2 => by cases h; exact h2
+  | p :: p1, _, _, _, _, _, _, h, h2 => by
+    cases h with
+    | inp h0 h => exact .inp h0 (h.append h2)
+    | cons hp h0 hm h => exact .cons hp h0 hm (h.append h2)
+
+theorem SArgs.split {C bs} : ∀ {p1 nx p2 a n2}, SArgs C bs nx (p1 ++ p2) a n2 → ∃ a1 a2 n1, a = a1 ++ a2 ∧ SArgs C bs nx p1 a1 n1 ∧ SArgs C bs n1 p2 a2 n2
+  | [], nx, _, a, _, h => ⟨[], a, nx, rfl, .nil, h⟩
+  | p :: p1, nx, p2, a, n2, h => by
+    cases h with
+    | inp h0 h => obtain ⟨a1, a2, n1, rfl, h1, h2⟩ := h.split; exact ⟨a1, a2, n1, rfl, .inp h0 h1, h2⟩
+    | cons hp h0 hm h => obtain ⟨a1, a2, n1, rfl, h1, h2⟩ := h.split; exact ⟨_ :: a1, a2, n1, rfl, .cons hp h0 hm h1, h2⟩
+
+/-- a counter's argument after another argument (a number or `len' x`) takes no slot and has no side flag, so it can stand first -/
+theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ ∃ x, c = .prim 1 x) (h1 : annot c s = some (a, s')) (h2 : STy C bs false m a t m') :
+    s' = s ∧ m' = m ∧ ∀ (z : Sd) n, annot c z = some (a, z) ∧ STy C bs false n a t n := by
+  rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩
+  · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
+    cases h2; exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .const _⟩⟩
+  · rw [annot_prim (by decide)] at h1
+    obtain ⟨⟨x', s1⟩, h3, h4⟩ := Option.map_eq_some_iff.1 h1
+    cases h4
+    cases h2 with
+    | prim hp h5 ha =>
+      rename_i t0 ps rs
+      have hps : ps = [.inp] := by unfold primSig at hp; split at hp <;> simp_all
+      subst hps
+      have hl := ha.len
+      have hx : x = [] := by have := annotL_length _ _ _ _ h3; exact List.length_eq_zero_iff.1 (by rw [← this, hl]; rfl)
+      subst hx
+      simp only [annotL, Option.some.injEq, Prod.mk.injEq] at h3; obtain ⟨rfl, rfl⟩ := h3
+      cases ha with
+      | inp hi ha =>
+        cases ha
+        exact ⟨rfl, rfl, fun z n => ⟨by rw [annot_prim (by decide)]; rfl, .prim hp h5 (.inp hi .nil)⟩⟩
+
+theorem dropInp_cons {p : Ps} {ps : List Ps} {a : Nd} {as : List Nd} (hp : p ≠ .inp) : dropInp (p :: ps) (a :: as) = a :: dropInp ps as := by
+  cases p <;> simp_all [dropInp]
+
+/-- the arguments of a call, read in the order of the source, fit the parameters in the inside order -/
+theorem call_args {C bs nx nx1 st st'} {j : Nat} {ps : List Ps} {as : List (Nd × Ty)} {as' : List Na} (hl : as.length = (mv j ps).length)
+    (hc : (j ≠ 0 ∨ ps.head? = some .fuel) → cntOk j (fr j as) = true)
+    (h1 : annotL (dropInp (mv j ps) (as.map (·.1))) st = some (as', st')) (h2 : SArgs C bs nx (mv j ps) as' nx1) :
+    ∃ as'', annotL (dropInp ps (fr j (as.map (·.1)))) st = some (as'', st') ∧ SArgs C bs nx ps as'' nx1 := by
+  by_cases hj : j = 0
+  · subst hj
+    have e : mv 0 ps = ps := by cases ps <;> simp [mv]
+    rw [e] at h1 h2; rw [fr_zero]; exact ⟨as', h1, h2⟩
+  replace hc := hc (.inl hj)
+  rw [fr_map]
+  have hlf : (fr j as).length = ps.length := by rw [fr_length, hl, mv_length]
+  rw [← mv_fr j as] at h1
+  generalize fr j as = bs' at hc hlf h1 ⊢
+  cases bs' with
+  | nil => cases hc
+  | cons c rest =>
+  cases ps with
+  | nil => cases hlf
+  | cons p qs =>
+  have hlr : rest.length = qs.length := by simpa using hlf
+  have hcc : (∃ v, c.1 = .const v) ∨ ∃ x, c.1 = .prim 1 x := by
+    unfold cntOk at hc
+    split at hc
+    · rename_i e; cases e; exact .inl ⟨_, rfl⟩
+    · rename_i e; cases e; exact .inr ⟨_, rfl⟩
+    · exact absurd (by simpa using hc) hj
+    · cases hc
+  have lt : ((rest.take j).map (·.1)).length = (qs.take j).length := by simp [hlr]
+  have ld : ((rest.drop j).map (·.1)).length = (qs.drop j).length := by simp [hlr]
+  have eq : dropInp qs (rest.map (·.1)) = dropInp (qs.take j) ((rest.take j).map (·.1)) ++ dropInp (qs.drop j) ((rest.drop j).map (·.1)) := by
+    conv => lhs; rw [← List.take_append_drop j qs, ← List.take_append_drop j rest, List.map_append]
+    exact dropInp_append lt
+  simp only [mv, List.map_append, List.map_cons] at h1 h2
+  rw [dropInp_append lt, annotL_append] at h1
+  obtain ⟨⟨u, s1⟩, k1, h1⟩ := Option.bind_eq_some_iff.1 h1
+  obtain ⟨⟨w, s2⟩, k2, h1⟩ := Option.map_eq_some_iff.1 h1
+  cases h1
+  obtain ⟨u', w', n1, e, g1, g2⟩ := h2.split
+  obtain ⟨rfl, rfl⟩ := List.append_inj e (by rw [annotL_length _ _ _ _ k1, dropInp_len lt, g1.len])
+  simp only at k2
+  by_cases hp : p = .inp
+  · subst hp
+    cases g2 with
+    | cons hp => exact absurd rfl hp
+    | inp hi g2 =>
+      have e1 : ∀ (l : List Ps) (z : List Nd), dropInp (.inp :: l) (c.1 :: z) = dropInp l z := fun l z => by simp [dropInp]
+      rw [e1] at k2
+      refine ⟨u ++ w, ?_, .inp hi ?_⟩
+      · rw [List.map_cons, e1, eq, annotL_append, k1]; simp only [Option.bind_some, k2, Option.map_some]
+      · have := g1.append g2; rwa [List.take_append_drop] at this
+  · cases g2 with
+    | inp => exact absurd rfl hp
+    | cons _ h0 hm g2 =>
+      rename_i a ta n2 as2
+      rw [dropInp_cons hp] at k2
+      simp only [annotL, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at k2
+      obtain ⟨⟨a', s3⟩, k3, ⟨w2, s4⟩, k4, k5⟩ := k2
+      simp only [Prod.mk.injEq, List.cons.injEq] at k5
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := k5
+      obtain ⟨rfl, rfl, k6⟩ := ctr_arg hcc k3 h0
+      refine ⟨a' :: (u ++ w2), ?_, .cons hp (k6 st nx).2 hm ?_⟩
+      · rw [List.map_cons, dropInp_cons hp, eq]
+        simp only [annotL, bind, (k6 st nx).1, Option.bind_some, pure, annotL_append, k1, k4, Option.map_some]
+      · have := g1.append g2; rwa [List.take_append_drop] at this
+
+theorem pArgs_len {f cx ps ts nx as r nx'} (h : pArgs f cx ps ts nx = some (as, r, nx')) : as.length = ps.length :=
+  ((nd_all (P := fun _ => True) (by constructor <;> intros <;> trivial) f).2.2.2.2.2.1 _ _ _ _ _ _ _ h).1
+
+/-- the arguments of a self-call, read before and after the counter's name -/
+theorem self_args {C bs f cx sps ts nx as0 fn r1 nx0 as r2 nx2} (j : Nat) (hg0 : pArgs f cx (sps.take j) ts nx = some (as0, .id fn :: r1, nx0))
+    (h0 : ∃ as', annotL (dropInp (sps.take j) (as0.map (·.1))) (sd ts) = some (as', sd (.id fn :: r1)) ∧ SArgs C bs nx (sps.take j) as' nx0)
+    (h1 : ∃ as', annotL (dropInp (sps.drop j) (as.map (·.1))) (sd r1) = some (as', sd r2) ∧ SArgs C bs nx0 (sps.drop j) as' nx2) :
+    ∃ as', annotL (dropInp sps ((as0 ++ as).map (·.1))) (sd ts) = some (as', sd r2) ∧ SArgs C bs nx sps as' nx2 := by
+  obtain ⟨a, k1, k2⟩ := h0; obtain ⟨b, k3, k4⟩ := h1
+  rw [sd_id] at k1
+  refine ⟨a ++ b, ?_, ?_⟩
+  · rw [dropInp_split j (pArgs_len hg0), annotL_append, k1]; simp only [Option.bind_some, k3, Option.map_some]
+  · have := k2.append k4; rwa [List.take_append_drop] at this
+
 theorem sh_all (f : Nat) :
     (HE (fun _ => ShE) f) ∧ (HB (fun _ cx tl _ ts nx e ty r nx' => ShE cx tl ts nx e ty r nx') f) ∧
     (HL (fun _ cx _ a ta ts nx e ty r nx' => ∀ bs st n0 a0 tl, EB cx bs nx → annot a st = some (a0, sd ts) →
@@ -260,14 +420,14 @@ theorem sh_all (f : Nat) :
       rw [sd_k _ ht.1 ht.2.1 ht.2.2, annot_prim h5, h1]; rfl
   case A.atom => intro cx tl ts nx e ty r nx' _ _ h; exact h
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ hfn _ hne ng bs hE
-    obtain ⟨as', h1, h2⟩ := ng bs hE
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 hfn _ hne ng0 ng bs hE
+    obtain ⟨as', h1, h2⟩ := self_args cx.sj hg0 (ng0 bs hE) (ng bs (hE.mono (mG hg0)))
     obtain ⟨h3, h4⟩ := mkFlat_annot _ _ _ _ h1 hne
     refine ⟨.cont (mkFlatA as'), ?_, fun tl' h => by rw [h rfl]; exact .cont hself (hE.1 _ _ _ hfn) h2 h4⟩
     simp only [sd_id, annot, bind, h3, Option.bind_some, pure]
   case A.self =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ hfn _ ng bs hE
-    obtain ⟨as', h1, h2⟩ := ng bs hE
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 hfn _ ng0 ng bs hE
+    obtain ⟨as', h1, h2⟩ := self_args cx.sj hg0 (ng0 bs hE) (ng bs (hE.mono (mG hg0)))
     refine ⟨.call cx.defs.length (.loc 0 1 :: as'), ?_, fun _ _ => .self (C := scOf cx) hself (hE.1 _ _ _ hfn) h2⟩
     simp only [sd_id, annot, annotL, bind, h1, Option.bind_some, pure]
   case A.call =>
@@ -275,8 +435,9 @@ theorem sh_all (f : Nat) :
     obtain ⟨a, h1, h2⟩ := h bs hE
     exact ⟨a, by simpa using h1, fun tl' _ => h2 tl' (by simp)⟩
   case C =>
-    intro cx n r nx id d as r1 nx1 hd _ ng bs hE
-    obtain ⟨as', h1, h2⟩ := ng bs hE
+    intro cx n r nx id d as r1 nx1 hd hg hc ng bs hE
+    obtain ⟨as0, h3, h4⟩ := ng bs hE
+    obtain ⟨as', h1, h2⟩ := call_args (pArgs_len hg) hc h3 h4
     exact ⟨.call id as', by simp only [annot, bind, h1, Option.bind_some, pure], fun _ _ => .call (NanoMain.findDef_get hd) h2⟩
   case G.nil => intro cx ts nx bs _; exact ⟨[], rfl, .nil⟩
   case G.cons =>
@@ -398,6 +559,18 @@ theorem armPat_sd (n : Nat) : ∀ (k : Nat) (ts : List Tok) l r, ts.length ≤ k
       rw [sd_k _ (by decide) (by decide) (by decide), sd_id, armPat_sd n k _ _ _ (by simp at hk; omega) h2]
     · cases h
 
+theorem armPre_sd : ∀ (j : Nat) (ts : List Tok) l r, armPre j ts = some (l, r) → sd ts = sd r
+  | 0, _, _, _, h => by simp only [armPre, Option.some.injEq, Prod.mk.injEq] at h; rw [h.2]
+  | j + 1, ts, l, r, h => by
+    unfold armPre at h
+    split at h
+    · rename_i e; cases e
+    · rename_i hf; cases hf
+      obtain ⟨⟨t2, r2⟩, h2, h⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
+      rw [sd_id, sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ h2]
+    · cases h
+
 theorem ids_sd : ∀ (ts : List Tok) l r, pBinders.ids ts = some (l, r) → sd ts = sd r
   | .id a :: ts, l, r, h => by
     simp only [pBinders.ids] at h
@@ -485,6 +658,79 @@ theorem lay_EB {cx : ParSpec.Cx} {ps : List Ps} {start : Nat} {env} {bs : Bs} (h
   simp only at h1 h2
   subst h1 h2; exact binders_ok ps start bs i hi hb hF
 
+/-- a slot has one shape, and a counter is at slot 0: then the order of the binders does not matter -/
+def Det (bs : Bs) : Prop := (∀ s a b, (s, .sh a) ∈ bs → (s, .sh b) ∈ bs → a = b) ∧ ∀ b ∈ bs, b.2 = .fuel → b.1 = 0
+
+theorem binders_det : ∀ (ps : List Ps) (start : Nat) (bs : Bs), Det bs → (∀ b ∈ bs, b.1 + b.2.width ≤ start) → .fuel ∉ ps → Det (binders start ps bs)
+  | [], _, _, h, _, _ => h
+  | q :: ps, start, bs, h, hb, hf => by
+    simp only [List.mem_cons, not_or] at hf
+    refine binders_det ps _ _ ⟨fun s a b h1 h2 => ?_, fun b hm he => ?_⟩ (fun b hm => ?_) hf.2
+    · have old : ∀ c, (start, Ps.sh c) ∉ bs := fun c hc => by have := hb _ hc; have := width_pos c; simp only [Ps.width] at *; omega
+      rcases List.mem_cons.1 h1 with e1 | h1 <;> rcases List.mem_cons.1 h2 with e2 | h2
+      · simp only [Prod.mk.injEq] at e1 e2; rw [← e1.2] at e2; simpa using e2.2.symm
+      · simp only [Prod.mk.injEq] at e1; rw [e1.1] at h2; exact absurd h2 (old _)
+      · simp only [Prod.mk.injEq] at e2; rw [e2.1] at h1; exact absurd h1 (old _)
+      · exact h.1 s a b h1 h2
+    · rcases List.mem_cons.1 hm with rfl | hm
+      · exact absurd he.symm hf.1
+      · exact h.2 b hm he
+    · rcases List.mem_cons.1 hm with rfl | hm
+      · exact Nat.le_refl _
+      · have := hb b hm; omega
+
+theorem findSlot_some : ∀ {bs : Bs} {s sh}, (s, .sh sh) ∈ bs → ∃ i sh', findSlot s bs = some (i, sh')
+  | (s', p) :: bs, s, sh, h => by
+    cases p with
+    | sh sh' =>
+      simp only [findSlot]
+      by_cases e : s' = s
+      · exact ⟨0, sh', by simp [e]⟩
+      · rcases List.mem_cons.1 h with h | h
+        · cases h; exact absurd rfl e
+        · obtain ⟨i, x, h1⟩ := findSlot_some h; exact ⟨i + 1, x, by simp [e, h1]⟩
+    | _ =>
+      rcases List.mem_cons.1 h with h | h
+      · cases h
+      · obtain ⟨i, x, h1⟩ := findSlot_some h; exact ⟨i + 1, x, by simp [findSlot, h1]⟩
+
+theorem findB_some {q : Nat × Ps → Bool} : ∀ {bs : Bs} {b}, b ∈ bs → q b = true → ∃ i, findB q bs = some i
+  | c :: bs, b, h, hq => by
+    simp only [findB]
+    by_cases hc : q c = true
+    · exact ⟨0, by simp [hc]⟩
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact absurd hq hc
+      · obtain ⟨i, h1⟩ := findB_some h hq; exact ⟨i + 1, by simp [hc, h1]⟩
+theorem findB_get {q : Nat × Ps → Bool} : ∀ {bs : Bs} {i}, findB q bs = some i → ∃ b, bs[i]? = some b ∧ q b = true
+  | c :: bs, i, h => by
+    simp only [findB] at h
+    split at h
+    · rename_i hq; cases h; exact ⟨c, rfl, hq⟩
+    · obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.1 h; simpa using findB_get hk
+
+/-- the binders in another order -/
+theorem BindOk.perm {bs bs' : Bs} {s p} (h : BindOk bs s p) (hd : Det bs) (hm : ∀ b, b ∈ bs' ↔ b ∈ bs) : BindOk bs' s p := by
+  cases p with
+  | sh sh =>
+    obtain ⟨i, hi⟩ := h
+    have h1 := findSlot_mem hi
+    obtain ⟨k, sh', h2⟩ := findSlot_some ((hm _).2 h1)
+    rw [hd.1 _ _ _ ((hm _).1 (findSlot_mem h2)) h1] at h2; exact ⟨k, h2⟩
+  | inp =>
+    obtain ⟨i, hi⟩ := h
+    obtain ⟨b, h1, h2⟩ := findB_get hi
+    exact findB_some ((hm _).2 (List.mem_of_getElem? h1)) h2
+  | fuel =>
+    obtain ⟨i, b, hi, hb, -⟩ := h
+    obtain ⟨b, h1, h2⟩ := findB_get hi
+    obtain ⟨k, h3⟩ := findB_some (q := fun b => b.2 == .fuel) ((hm _).2 (List.mem_of_getElem? h1)) h2
+    obtain ⟨c, h4, h5⟩ := findB_get h3
+    exact ⟨k, c, h3, h4, hd.2 _ ((hm _).1 (List.mem_of_getElem? h4)) (by simpa using h5)⟩
+
+theorem EB.src {cx : ParSpec.Cx} {bs nx} (j : Nat) (h : EB cx bs nx) (hd : Det bs) : EB cx (srcV j bs) nx :=
+  ⟨fun n s p hn => (h.1 n s p hn).perm hd fun _ => srcV_mem, fun b hb => h.2 b (srcV_mem.1 hb)⟩
+
 /-- the counter of a loop's step -/
 theorem EB.fuel {cx : ParSpec.Cx} {bs nx} (n : List Nat) (h : EB cx bs nx) (h1 : 1 ≤ nx) (cx' : ParSpec.Cx) (he : cx'.env = (n, 0, .fuel) :: cx.env) :
     EB cx' ((0, .fuel) :: bs) nx := by
@@ -505,10 +751,10 @@ theorem EB.fuel {cx : ParSpec.Cx} {bs nx} (n : List Nat) (h : EB cx bs nx) (h1 :
 /-- the annotated body `b` of a def with header `di`; `defs`: the earlier defs -/
 inductive DSh (defs : List DefI) (di : DefI) (da : DefA) : Na → Prop
   | plain {b ty} (hk : da.kind = 0) (hF : Ps.fuel ∉ di.params)
-      (hb : STy ⟨defs, none, .uw⟩ (binders 0 di.params []) false da.npw b ty da.nslots) (ht : tyOk di.res ty = true) : DSh defs di da b
+      (hb : STy ⟨defs, none, .uw⟩ (srcV di.cj (binders 0 di.params [])) false da.npw b ty da.nslots) (ht : tyOk di.res ty = true) : DSh defs di da b
   | loop {ps z tz n1 s ts x} (hk : da.kind = 1) (hp : di.params = .fuel :: ps) (hF : Ps.fuel ∉ ps)
-      (hz : STy ⟨defs, none, .uw⟩ (binders 0 di.params []) false da.npw z tz n1) (htz : tyOk di.res tz = true)
-      (hs : STy ⟨defs, some (di.name, ps), di.res⟩ ((0, .fuel) :: binders 0 di.params []) true n1 s ts da.nslots)
+      (hz : STy ⟨defs, none, .uw⟩ (srcV di.cj (binders 0 di.params [])) false da.npw z tz n1) (htz : tyOk di.res tz = true)
+      (hs : STy ⟨defs, some (di.name, ps), di.res⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) true n1 s ts da.nslots)
       (hts : ts.join (.s di.res) = some (.s x)) : DSh defs di da (.loop z s)
 
 theorem noNt {r : Bool} {ps : List Ps} (h : ¬ (r || ps.any fun p => match p with | .sh s => s.hasN | _ => false) = true) : .sh .nt ∉ ps := by
@@ -518,107 +764,37 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     (h : pDef fuel defs ts = some (di, da, r)) :
     (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none ∧
       .sh .nt ∉ di.params := by
-  unfold pDef at h
-  split at h
-  · rename_i name ts0
-    split at h
-    · cases h
-    rename_i hfd
-    have hfd : findDef defs name = none := by simpa using hfd
-    split at h
-    · rename_i r0
-      obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      split at h
-      · rename_i resT revSt hrev
-        split at h
-        · cases h
-        · rename_i hnn
-          split at h
-          · rename_i r2
-            obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · cases h
-            · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-              obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · rename_i hokz
-                split at h
-                · rename_i nb r5
-                  obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                  simp only at h
-                  split at h
-                  · cases h
-                  · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                    obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · rename_i x hj
-                      split at h
-                      · cases h
-                      simp only [Option.some.injEq, Prod.mk.injEq] at h
-                      obtain ⟨rfl, rfl, rfl⟩ := h
-                      have hF := NanoMain.stateKinds_nf false revSt.reverse
-                      generalize stateKinds false revSt.reverse = ps at hZ hS hpz hps hF hnn ⊢
-                      simp only [NanoMain.width_sum] at hpz hps ⊢
-                      have hb0 : ∀ b ∈ [((0 : Nat), Ps.fuel)], b.1 + b.2.width ≤ 1 := by simp [Ps.width]
-                      have eZ := pExpr_shape hpz (binders 1 ps [(0, .fuel)]) (lay_EB (NanoMain.mkEnv_lay 1 ps zn envZ hZ) hF hb0 rfl)
-                      have eS := pExpr_shape hps ((0, .fuel) :: binders 1 ps [(0, .fuel)])
-                        ((((lay_EB (cx := ⟨defs, envS.reverse, none, .uw⟩) (NanoMain.mkEnv_lay 1 ps sn envS hS) hF hb0 rfl)).mono (mE hpz)).fuel nb
-                          (Nat.le_trans (Nat.le_add_right 1 _) (mE hpz)) _ rfl)
-                      obtain ⟨az, a1, a2⟩ := eZ
-                      obtain ⟨as, a3, a4⟩ := eS
-                      refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) (by simpa using hokz) (a4 true (by simp)) hj⟩,
-                        by simp [Ps.kinds]; omega, hfd, by simpa using noNt hnn⟩
-                      have e1 : sd (.k 1 :: .id name :: .k 8 :: .k 35 :: .k 17 :: r0) = sd r3 := by
-                        rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide),
-                          sd_k _ (by decide) (by decide) (by decide), sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ ha,
-                          sd_k _ (by decide) (by decide) (by decide), sd_num, armPat_sd _ _ _ _ _ (Nat.le_refl _) hz]
-                      have e2 : sd (.k 18 :: .id nb :: .k 10 :: .num 1 :: r5) = sd r6 := by
-                        rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide), sd_num,
-                          armPat_sd _ _ _ _ _ (Nat.le_refl _) hs]
-                      rw [e1]; rw [e2] at a1
-                      simp only [annot, bind, a1, a3, Option.bind_some, pure]
-                    · cases h
-                · cases h
-          · cases h
-      · cases h
-    · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-      simp only at h
-      split at h
-      · rename_i r2
-        obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · rename_i r4
-          rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
-          obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 false env ps npw hbs
-          have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hbs] at this; exact this
-          simp only [hbs] at h
-          split at h
-          · cases h
-          · rename_i hnn
-            obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-            simp only at h
-            split at h
-            · cases h
-            · rename_i hok
-              split at h
-              · cases h
-              simp only [Option.some.injEq, Prod.mk.injEq] at h
-              obtain ⟨rfl, rfl, rfl⟩ := h
-              subst hnpw
-              obtain ⟨a, a1, a2⟩ := pExpr_shape hpe (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
-              refine ⟨⟨a, ?_, .plain rfl hF (a2 false (by simp)) (by simpa using hok)⟩, by simp, hfd, noNt hnn⟩
-              rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hb, sd_k _ (by decide) (by decide) (by decide),
-                (pTy_sd _).2 _ _ _ ht, sd_k _ (by decide) (by decide) (by decide)]
-              exact a1
-        · cases h
-      · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+    have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf false _
+    simp only [NanoMain.width_sum] at hnpw
+    subst hnpw
+    have hb0 : ∀ b ∈ [((0 : Nat), Ps.fuel)], b.1 + b.2.width ≤ 1 := by simp [Ps.width]
+    have hd : Det (binders 1 ps [(0, .fuel)]) := binders_det ps 1 _ ⟨by simp, by simp⟩ hb0 hF
+    have eZ := pExpr_shape hz (srcV j (binders 1 ps [(0, .fuel)])) ((lay_EB (NanoMain.mkEnv_lay 1 ps _ envZ heZ) hF hb0 rfl).src j hd)
+    have eS := pExpr_shape hs ((0, .fuel) :: srcV j (binders 1 ps [(0, .fuel)]))
+      (((lay_EB (cx := { defs, env := envS.reverse, self := none }) (NanoMain.mkEnv_lay 1 ps _ envS heS) hF hb0 rfl).src j hd |>.mono (mE hz)).fuel nb
+        (Nat.le_trans (Nat.le_add_right 1 _) (mE hz)) _ rfl)
+    obtain ⟨az, a1, a2⟩ := eZ
+    obtain ⟨as, a3, a4⟩ := eS
+    refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr, by simpa using noNt (Bool.eq_false_iff.1 hN)⟩
+    have e1 : sd (.k 1 :: .id name :: .k 8 :: r) = sd r3 := by
+      rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
+        sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hz0, sd_num, armPat_sd _ _ _ _ _ (Nat.le_refl _) hz1]
+    have e2 : sd (.k 18 :: r4) = sd r6 := by
+      rw [sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hs0, sd_id, sd_k _ (by decide) (by decide) (by decide), sd_num,
+        armPat_sd _ _ _ _ _ (Nat.le_refl _) hs1]
+    rw [e1]; rw [e2] at a1
+    simp only [annot, bind, a1, a3, Option.bind_some, pure]
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+    obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 false env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    subst hnpw
+    obtain ⟨a, a1, a2⟩ := pExpr_shape hb (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
+    refine ⟨⟨a, ?_, .plain rfl hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr, noNt (Bool.eq_false_iff.1 hN)⟩
+    rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
+      (pTy_sd _).2 _ _ _ hty, sd_k _ (by decide) (by decide) (by decide)]
+    exact a1
 
 /-- the defs `as`, from position `i` of the headers `ds`, with their annotated bodies `bs` -/
 inductive PSh (ds : List DefI) : Nat → List DefA → Sd → List Na → Prop

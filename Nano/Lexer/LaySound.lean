@@ -465,11 +465,25 @@ theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.
     (o := l24 o (code (nlW x i.toNat (wordEnd x.length x i.toNat) s)).toUInt64 i)
   rw [S, nl_fin _ _ _ _ (A.code _ (fun r => nlW_suffix))]; rfl
 
+theorem l37_ok (a b : UInt8) : l37 a.toUInt64 b.toUInt64 = bv (afterDot a b) := by
+  unfold l37 afterDot LexSpec.isD
+  simp only [LexSpec.s0_eq, beq_iff_eq]
+  have E : ∀ n : UInt64, a.toUInt64 = n ↔ a.toNat = n.toNat := fun n => by rw [← UInt64.toNat_inj]; simp
+  have e48 : (a != 48) = decide (a.toNat ≠ 48) := by
+    by_cases h : a = 48
+    · subst h; rfl
+    · have : a.toNat ≠ 48 := fun e => h (UInt8.toNat_inj.1 e)
+      simp [h, this]
+  simp only [e48, UInt64.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, E, UInt8.toNat_toUInt64]
+  have h0 : LexSpec.isW a = true → True := fun _ => trivial
+  cases LexSpec.isW a <;> cases LexSpec.isW b <;> simp [bv]
+  all_goals (repeat' split) <;> first | rfl | omega | (simp_all; done) | (simp_all; omega)
+
 /-- a `.` -/
 theorem step_dot (K : Next n x) (A : At x i h s) :
-    l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1))) (if i == 0 then 0 else if rd x (i - 1) == 32 then 1 else 0)
+    l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))) (if i == 0 then 0 else if rd x (i - 1) == 32 then 1 else 0)
         (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) (if i == 0 then 0 else s0 (rd x (i - 1)))) =
-      fin o (go n x (i.toNat + 1) (dotTok s (LexSpec.isW (x.getD (i.toNat + 1) 0)) (i.toNat != 0 && byte x (i.toNat - 1) == 32)
+      fin o (go n x (i.toNat + 1) (dotTok s (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)) (i.toNat != 0 && byte x (i.toNat - 1) == 32)
         (i.toNat != 0 && LexSpec.isW (x.getD (i.toNat - 1) 0)))) := by
   at_facts
   have p3 : bget h 3 = bv s.adj := E.adj
@@ -477,8 +491,9 @@ theorem step_dot (K : Next n x) (A : At x i h s) :
   have p2 : (bget h 2 == 1) = (s.pk == 1) := by
     rw [show bget h 2 = s.pk.toUInt64 from E.pk]; exact nbeq (b := 1) (by omega) (by omega)
   have k1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := A.col 1 (by omega)
-  have w0 : s0 (rd x (i + 1)) = bv (LexSpec.isW (x.getD (i.toNat + 1) 0)) := by
-    rw [LexSpec.rd_eq, LexSpec.s0_eq, i1]; cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;> rfl
+  have i2' : (i + 2).toNat = i.toNat + 2 := by rw [UInt64.toNat_add]; simp; omega
+  have w0 : l37 (rd x (i + 1)) (rd x (i + 2)) = bv (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)) := by
+    rw [LexSpec.rd_eq, LexSpec.rd_eq, i1, i2']; exact l37_ok _ _
   have b0 : (if i == 0 then (0 : UInt64) else if rd x (i - 1) == 32 then 1 else 0) = bv (i.toNat != 0 && byte x (i.toNat - 1) == 32) := by
     by_cases z : i = 0
     · subst z; rfl
@@ -515,7 +530,7 @@ theorem step_dot (K : Next n x) (A : At x i h s) :
     · exact ⟨_, _, rfl, rfl, l16_eq E Bi 0 (s.col + 1), Bnd_op Bi (by omega) (by omega), len_l16 _ _ _⟩
   obtain ⟨g, t, hg, ht, Eg, Bt, Lg⟩ := T
   rw [w0, b0, a0]
-  generalize LexSpec.isW (x.getD (i.toNat + 1) 0) = w
+  generalize afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0) = w
   generalize (i.toNat != 0 && byte x (i.toNat - 1) == 32) = b
   generalize (i.toNat != 0 && LexSpec.isW (x.getD (i.toNat - 1) 0)) = p
   have Z : (if bv w == 0 then (0 : UInt64) else if bv s.adj == 1 then 1 else if bv p == 1 then 0 else

@@ -5,7 +5,7 @@
 Built: `Bool` as type of a parameter, a result, a field and a `let`; `true`, `false`; comparisons as values; `if p a then`; `match p a with | true => … | false => …`; `==` and `!=` between two `Bool`s.
 The proof that the code follows the rules is complete from the lexer to the types stage (`DsTop`).
 
-* **Where it is.** `true`, `false`, `Bool` are tokens 111 to 113. If one of them occurs, or a comparison stands as a value, `DotSpec.dots` or `ValSpec.vals` puts `inductive # where #f #t` before the text and writes the names `#.#t`, `#.#f`, `#`,
+* **Where it is.** `true`, `false`, `Bool` are tokens 111 to 113. If one of them occurs, or a comparison stands as a value, `DotSpec.dots` or `ValSpec.vals` puts `inductive % where #f #t` before the text and writes the names `%.#t`, `%.#f`, `%`,
   which no text can contain. This is after the layout check and the lexer, so lines and columns are those of the user's text. A program without `Bool` gets nothing, and its machine code does not change.
 * **Values** (`ValSpec.lean`). `look` finds where the value ends and refuses the program when it meets a token it does not know next to a comparison.
 * **Truth test.** `if p then` becomes `if p` 114 `then`. The types stage accepts 114 only after a `Bool` and writes `== 1`.

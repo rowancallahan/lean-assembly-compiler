@@ -187,6 +187,7 @@ structure Cx where
   defs : List DefI
   self : String × List Ps   -- the loop's name and state kinds (CONTINUE)
   res : Sh := .uw           -- the def's result shape: a CONTINUE (the self call) has it, so it is accepted only there
+  j : Nat := 0              -- the counter's place among the loop's parameters in the source (`DefI.cj`)
   loop : Bool := false      -- the def's first parameter is the fuel (a CONTINUE is the self call of a fuel loop)
   nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.natsD)
 
@@ -280,7 +281,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
       emitSelf cx bs d as
     else
     let xs ← args cx bs d.params as
-    some (apps (.c (nameS d.name) []) xs, some d.res)
+    some (apps (.c (nameS d.name) []) (mv d.cj xs), some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
   | .prim p as => do
     if p = 5 ∨ p = 0 ∨ 9 < p then none else
@@ -296,10 +297,10 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
       let (x, sx) ← emit cx bs (some (psSh p)) e
       if sx ≠ some (psSh p) then none else
       let xs ← sps.mapM fun q => if q == .inp then inpX bs else some x
-      some (apps (.c n []) (.bv fi :: xs), none)
+      some (apps (.c n []) (mv cx.j (.bv fi :: xs)), none)
     else
       match e with
-      | .pair cs => do some (apps (.c n []) (.bv fi :: (← args cx bs sps cs)), none)
+      | .pair cs => do some (apps (.c n []) (mv cx.j (.bv fi :: (← args cx bs sps cs))), none)
       | _ => none
 
 /-- arguments for parameter kinds `ps` (the input re-inserted), each of its parameter's shape; structural on the
@@ -324,7 +325,7 @@ def emitSelf (cx : Cx) (bs : Bs) (d : DefI) : List Na → Option (X × Option Sh
     let b ← bs[fi]?
     if isFuelAt b.1 a0 = false then none else do
     let xs ← args cx bs (d.params.drop 1) rest
-    some (apps (.c (nameS d.name) []) (.bv fi :: xs), some d.res)
+    some (apps (.c (nameS d.name) []) (mv d.cj (.bv fi :: xs)), some d.res)
 end
 
 /-- parameter binders from slot `s` -/
@@ -337,20 +338,20 @@ def lamX (ps : List Ps) (b : X) : X := ps.foldr (fun p a => .lam (shTy (psSh p))
 
 /-- one def: (type, value); the body's shape must be the result shape -/
 def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Option (X × X) := do
-  let ty := piX di.params (shTy di.res)
-  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, loop := di.params.head? == some .fuel, nat }
-  let bs := binders 0 di.params []
+  let ty := piX (mv di.cj di.params) (shTy di.res)
+  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, j := di.cj, loop := di.params.head? == some .fuel, nat }
+  let bs := (mv di.cj (binders 0 di.params []).reverse).reverse
   match b with
   | .loop z s =>
     if di.params.head? ≠ some .fuel then none else
     let (zx, zs) ← emit cx bs (some di.res) z
     let (sx, ss) ← emit cx ((0, .fuel) :: bs) (some di.res) s
     if agree di.res zs ∧ agree di.res ss ∧ zs.isSome then
-      some (ty, lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv (bs.length - 1), zx,
+      some (ty, lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv (bs.length - 1 - di.cj), zx,
         .lam (.c "Nat" []) sx])) else none
   | b =>
     let (bx, bsh) ← emit cx bs (some di.res) b
-    if bsh = some di.res then some (ty, lamX di.params bx) else none
+    if bsh = some di.res then some (ty, lamX (mv di.cj di.params) bx) else none
 
 /-- the def's Nat slots, from the number rule (`emitXs` has checked `numOkP`; a rejected def has none) -/
 def natList (ks : List Nat) (da : DefA) : List Nat := (NumSpec.natsD ks da).getD []

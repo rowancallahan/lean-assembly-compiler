@@ -5,6 +5,7 @@
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); [ $# -ge 2 ] || { echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2; }
 T=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); O=${3:-$PWD/$N.$T}; mkdir -p "$O"; O=$(readlink -f "$O"); R=$H/../../..
+export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/../lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 case $T in riscv) MODS="PT CE" CE=CE THM=NanoMain.C_correctLO COMP=compileC PER=11000;; arm) MODS="PT CE CE70 CEarm" CE=CEarm THM=Proven.Apc.Blocks.C_correct_native_release_armDM COMP=compileNano PER=12500;;
   x86) MODS="PT CE CE70 CEx86" CE=CEx86 THM=X86K.C_correct_release_x86K COMP=X86K.compileNanoX86 PER=14500;; *) echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2;; esac
 # the text, the theorem for the compile function's result, the RISC-V file N.bin, which is run on 50 inputs

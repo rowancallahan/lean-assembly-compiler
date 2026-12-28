@@ -26,12 +26,17 @@ def isTy (k : UInt64) : Bool := k == 3 || k == 6 || k == 7 || k == 16 || k == 17
 /-- the words after a type -/
 def aft (r : List UInt64) : List UInt64 := r.dropWhile isTy
 
+/-- one of the types before an `→` is a bare `Nat`: a fuel loop.  `s`: a type starts here -/
+def hasNat : Bool → List UInt64 → Bool
+  | _, [] => false
+  | s, k :: r => isTy k && ((s && k == 35 && r.head? == some 17) || hasNat (k == 17) r)
+
 /-- (Tokens: 71 `↦`, 72 `fun`, 73 `λ`; no token is above 73.)
 `r`, the words after a `:`, is the type of a def written with `fun` (`:= fun`) or with equations (`|`; not a fuel loop) -/
 def hdK (r : List UInt64) : Bool :=
   match aft r with
   | 9 :: k :: _ => decide (71 < k)
-  | 18 :: _ => r.head? != some 35
+  | 18 :: _ => !hasNat true r
   | _ => false
 
 /-- the type before the first `→` and the words after that `→`.  An arrow inside parentheses gives a part with an

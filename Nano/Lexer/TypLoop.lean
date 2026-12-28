@@ -99,7 +99,7 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   have G := fun l' => goes_push hu H (k := .par) (a := 0) (b := 0) (p := 0) rfl (by simp) hw (by simp [isArg]) l' (i + 1) (c := s.c)
   have w10 := word_okE (by omega) Wd hw
   simp only [t217, z, show (0 : UInt64) < 100 by decide, ite_true, r7, t257_ok r7 w10]
-  have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap ss s.l (want s) (t.drop i.toNat) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
+  have K : ∀ b : UInt64, (b = 0 ∨ b = if wrap ss s.l (want s) then 1 else 0) → ∃ l' o', (t209 u r 7 0 0 0 w (lb s.l + b) (i + 1), bpush (t219 b o) 6) =
       (t209 u r 7 0 0 0 w (lb l') (i + 1), o ++ o') ∧ Goes t ss P ds u (t209 u r 7 0 0 0 w (lb l') (i + 1)) (push s .par (want s) l') (i + 1) := by
     rintro b (rfl | rfl)
     · exact ⟨s.l, [6], by simp [t219, bpush], G _⟩

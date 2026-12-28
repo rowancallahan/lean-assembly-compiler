@@ -409,10 +409,10 @@ theorem call_case_c {i : Nat} {as : List Na} (ih : APc cx as) (iht : ∀ a0 rest
       · cases h
       rcases h2 : args cx bs (d.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
-      simpa [allC_apps, allC, hd] using iht a0 rest rfl _ _ _ h2
+      simpa [allC_apps, allC, mv_mem, hd] using iht a0 rest rfl _ _ _ h2
   rcases h2 : args cx bs d.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
-  simpa [allC_apps, allC, hd] using ih _ _ _ h2
+  simpa [allC_apps, allC, mv_mem, hd] using ih _ _ _ h2
 
 theorem nil_case_c (lst : Bool) : EPc cx (.nil lst) := by
   intro bs exp x os h
@@ -430,7 +430,7 @@ theorem prim_case_c {p : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.prim p 
   rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   have hn := CQ_consts cx n (by have := primInfo_mem p; rw [hpi] at this; exact this)
-  simpa [allC_apps, allC, hn] using ih _ _ _ h2
+  simpa [allC_apps, allC, mv_mem, hn] using ih _ _ _ h2
 
 theorem loop_case_c (z s : Na) : EPc cx (.loop z s) := by
   intro bs exp x os h
@@ -474,13 +474,13 @@ theorem cont_case_c {e : Na} (ihe : EPc cx e) (hcs : ∀ cs, e = .pair cs → AP
     rcases hm : sps.mapM (fun q => if q == .inp then inpX bs else some xe) with _ | xs <;> rw [hm] at h <;> simp at h
     obtain ⟨rfl, rfl⟩ := h
     have := single_c (ihe _ _ _ _ hee) hm
-    simpa [allC_apps, allC, hn] using this
+    simpa [allC_apps, allC, mv_mem, hn] using this
   · cases e with
     | pair cs =>
       simp only at h
       rcases ha : args cx bs sps cs with _ | xs <;> rw [ha] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
-      simpa [allC_apps, allC, hn] using hcs cs rfl _ _ _ ha
+      simpa [allC_apps, allC, mv_mem, hn] using hcs cs rfl _ _ _ ha
     | _ => simp at h
 
 theorem args_nil_case_c : APc cx [] := by
@@ -580,7 +580,7 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
   refine ⟨?_, allC_piX hc _ _⟩
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have hmono : ∀ c, CQ cx c = true → P c = true := by
     intro c hq
@@ -595,9 +595,9 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
     split at h
     · cases h
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+    rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
       simp only at h
     · cases h
     split at h
@@ -610,7 +610,7 @@ theorem emitDef_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} 
       simp [allC_apps, allC, allC_shTy hc, hN, hNc, h1, h2]
     · cases h
   · simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -673,68 +673,85 @@ theorem emitXs_allC_nmOk {src : List UInt8} {o : List (String × X × X)} (h : e
 
 /-! ## (B): the self-call form of an emitted loop body -/
 
-theorem selfOk_free (nS : String) : ∀ (x : X) (d : Nat), allC (fun c => c != nS) x = true → selfOk nS x d = true
+theorem selfOk_free (nS : String) (cj : Nat) : ∀ (x : X) (d : Nat), allC (fun c => c != nS) x = true → selfOk nS cj x d = true
   | .bv _, _, _ | .nat _, _, _ => rfl
   | .c n _, _, h => h
   | .app f a, d, h => by
     simp only [allC, Bool.and_eq_true] at h
-    simp [selfOk, selfOk_free nS f d h.1, selfOk_free nS a d h.2]
+    exact selfOk_app (selfOk_free nS cj f d h.1) (selfOk_free nS cj a d h.2)
   | .lam t b, d, h => by
     simp only [allC, Bool.and_eq_true] at h
-    simp [selfOk, selfOk_free nS t d h.1, selfOk_free nS b (d+1) h.2]
+    simp [selfOk, selfOkH, selfOk_free nS cj t d h.1, selfOk_free nS cj b (d+1) h.2]
   | .pi t b, d, h => by
     simp only [allC, Bool.and_eq_true] at h
-    simp [selfOk, selfOk_free nS t d h.1, selfOk_free nS b (d+1) h.2]
+    simp [selfOk, selfOkH, selfOk_free nS cj t d h.1, selfOk_free nS cj b (d+1) h.2]
   | .lt _ t v b, d, h => by
     simp only [allC, Bool.and_eq_true] at h
-    simp [selfOk, selfOk_free nS t d h.1.1, selfOk_free nS v d h.1.2, selfOk_free nS b (d+1) h.2]
+    simp [selfOk, selfOkH, selfOk_free nS cj t d h.1.1, selfOk_free nS cj v d h.1.2, selfOk_free nS cj b (d+1) h.2]
 
-theorem sk_apps {nS : String} {d : Nat} {f : X} {xs : List X} (hf : selfOk nS f d = true)
-    (hx : ∀ x ∈ xs, selfOk nS x d = true) : selfOk nS (ExprSpec.apps f xs) d = true := selfOk_apps nS d xs f hf hx
+theorem sk_apps {nS : String} {cj : Nat} {d : Nat} {f : X} {xs : List X} (hf : selfOk nS cj f d = true)
+    (hx : ∀ x ∈ xs, selfOk nS cj x d = true) : selfOk nS cj (ExprSpec.apps f xs) d = true := selfOk_apps nS cj d xs f hf hx
+
+theorem callArgs_inst (n : String) (v : X) (k : Nat) : ∀ (f : X) (m : Nat), Gen.callArgs n f = some m → Gen.callArgs n (X.inst v k f) = some m
+  | .c _ _, _, h => h
+  | .app g a, m, h => by
+    simp only [Gen.callArgs, Option.map_eq_some_iff] at h
+    obtain ⟨m, h, rfl⟩ := h
+    simp only [X.inst, Gen.callArgs, callArgs_inst n v k g m h, Option.map_some]
+  | .bv _, _, h | .nat _, _, h | .lam _ _, _, h | .pi _ _, _, h | .lt _ _ _ _, _, h => by simp [Gen.callArgs] at h
 
 /-- instantiating a (unused) head binder keeps the self-call form -/
-theorem selfOk_inst (nS : String) : ∀ (c : X) (k e : Nat), k < e → selfOk nS c e = true →
-    selfOk nS (X.inst (.bv 0) k c) (e - 1) = true
-  | .bv i, k, e, _, _ => by
+theorem selfOkH_inst (nS : String) (cj : Nat) : ∀ (c : X) (hd : Bool) (k e : Nat), k < e → selfOkH nS cj hd c e = true →
+    selfOkH nS cj hd (X.inst (.bv 0) k c) (e - 1) = true
+  | .bv i, _, k, e, _, _ => by
     unfold X.inst; split
-    · simp [X.lift, selfOk]
+    · simp [X.lift, selfOkH]
     · rfl
-  | .nat _, _, _, _, _ => rfl
-  | .c _ _, _, _, _, h => h
-  | .app f a, k, e, hk, h => by
-    by_cases hs : Gen.isSelf (some (nS, 0, 0)) e f a = true
-    · rcases f with _ | ⟨n', ls⟩ | _ | _ | _ | _ | _ <;> rcases a with _ | _ | _ | _ | _ | _ | _ <;>
-        first | (simp [Gen.isSelf] at hs; done) | skip
-      rename_i j
-      cases ls with
-      | cons _ _ => simp [Gen.isSelf] at hs
-      | nil =>
-        simp only [Gen.isSelf, Bool.and_eq_true, beq_iff_eq] at hs
-        obtain ⟨rfl, rfl⟩ := hs
+  | .nat _, _, _, _, _, _ => rfl
+  | .c _ _, _, _, _, _, h => h
+  | .app f a, true, k, e, hk, h => by
+    simp only [selfOkH, ite_true, Bool.and_eq_true] at h
+    simp only [X.inst, selfOkH, ite_true, Bool.and_eq_true]
+    exact ⟨selfOkH_inst nS cj f true k e hk h.1, selfOkH_inst nS cj a false k e hk h.2⟩
+  | .app f a, false, k, e, hk, h => by
+    simp only [selfOkH, Bool.false_eq_true, ite_false] at h
+    split at h
+    · rename_i hs
+      obtain ⟨_, _, _, _, he, hc, rfl⟩ := isSelf_inv hs
+      cases he
+      have h1 := selfOkH_inst nS cj f true k e hk h
+      have e1 : X.inst (.bv 0) k (.bv (0 + e)) = .bv (e - 1) := by
         have hne : ¬ e = k := by omega
         have h2 : ¬ e < k := by omega
-        simp [X.inst, selfOk, Gen.isSelf, hne, h2]
-    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true] at h
-      simp only [X.inst, selfOk]
-      have := selfOk_inst nS f k e hk h.1
-      have := selfOk_inst nS a k e hk h.2
-      simp [*]
-  | .lam t b, k, e, hk, h | .pi t b, k, e, hk, h => by
-    simp only [selfOk, Bool.and_eq_true] at h
-    simp only [X.inst, selfOk, Bool.and_eq_true]
-    have h2 := selfOk_inst nS b (k+1) (e+1) (by omega) h.2
+        simp [X.inst, hne, h2]
+      have hs' : Gen.isSelf (some (nS, 0, 0, cj)) (e - 1) (X.inst (.bv 0) k f) (.bv (e - 1)) = true := by
+        simp [Gen.isSelf, callArgs_inst nS (.bv 0) k f _ hc]
+      show selfOkH nS cj false (.app (X.inst (.bv 0) k f) (X.inst (.bv 0) k (.bv (0 + e)))) (e - 1) = true
+      rw [e1]; simp only [selfOkH, Bool.false_eq_true, ite_false, hs', ite_true]; exact h1
+    · simp only [Bool.and_eq_true] at h
+      exact selfOk_app (selfOkH_inst nS cj f false k e hk h.1) (selfOkH_inst nS cj a false k e hk h.2)
+  | .lam t b, _, k, e, hk, h | .pi t b, _, k, e, hk, h => by
+    simp only [selfOkH, Bool.and_eq_true] at h
+    simp only [X.inst, selfOkH, Bool.and_eq_true]
+    have h2 := selfOkH_inst nS cj b false (k+1) (e+1) (by omega) h.2
     simp only [Nat.add_sub_cancel] at h2
-    refine ⟨selfOk_inst nS t k e hk h.1, ?_⟩
+    refine ⟨selfOkH_inst nS cj t false k e hk h.1, ?_⟩
     have : e - 1 + 1 = e := by omega
     rw [this]; exact h2
-  | .lt _ t v b, k, e, hk, h => by
-    simp only [selfOk, Bool.and_eq_true] at h
-    simp only [X.inst, selfOk, Bool.and_eq_true]
-    have h2 := selfOk_inst nS b (k+1) (e+1) (by omega) h.2
+  | .lt _ t v b, _, k, e, hk, h => by
+    simp only [selfOkH, Bool.and_eq_true] at h
+    simp only [X.inst, selfOkH, Bool.and_eq_true]
+    have h2 := selfOkH_inst nS cj b false (k+1) (e+1) (by omega) h.2
     simp only [Nat.add_sub_cancel] at h2
-    refine ⟨⟨selfOk_inst nS t k e hk h.1.1, selfOk_inst nS v k e hk h.1.2⟩, ?_⟩
+    refine ⟨⟨selfOkH_inst nS cj t false k e hk h.1.1, selfOkH_inst nS cj v false k e hk h.1.2⟩, ?_⟩
     have : e - 1 + 1 = e := by omega
     rw [this]; exact h2
+
+/-- the counter's place among the arguments of a self-call -/
+def splace (cx : ExprSpec.Cx) : Nat := min cx.j cx.self.2.length
+/-- a def named like the loop has the loop's counter place (def names are distinct) -/
+def SelfD (cx : ExprSpec.Cx) : Prop :=
+  ∀ (i : Nat) (d : DefI), cx.defs[i]? = some d → nameS d.name = cx.self.1 → min d.cj (d.params.drop 1).length = splace cx
 
 /-- (G5) calls to a def named like the loop need no exclusion: `emit` turns exactly those into the self form
 (`emitSelf`, tested by name), so `emit_sk` treats both branches itself; kept (vacuous) for the `nsc` plumbing -/
@@ -779,30 +796,30 @@ theorem findB_fuel {bs : Bs} {d : Nat} (h : BsD bs d) : findB (fun b => b.2 == .
     have := ih (fun b' hb' => hp b' (List.mem_cons_of_mem _ hb'))
     simp [findB, hs, this]
 
-theorem selfOk_dropHead (nS : String) : ∀ (y : X) (e : Nat), selfOk nS y e = true → selfOk nS y.dropHead e = true
+theorem selfOk_dropHead (nS : String) (cj : Nat) : ∀ (y : X) (e : Nat), selfOk nS cj y e = true → selfOk nS cj y.dropHead e = true
   | .lt nd t v c, e, h => by
     unfold X.dropHead
     split
     · exact h
-    · simp only [selfOk, Bool.and_eq_true] at h
-      have := selfOk_inst nS _ 0 (e + 1) (by omega) (selfOk_dropHead nS c (e + 1) h.2)
+    · simp only [selfOk, selfOkH, Bool.and_eq_true] at h
+      have := selfOkH_inst nS cj _ false 0 (e + 1) (by omega) (selfOk_dropHead nS cj c (e + 1) h.2)
       simpa using this
   | .bv _, _, h | .c _ _, _, h | .nat _, _, h | .app _ _, _, h | .lam _ _, _, h | .pi _ _, _, h => by
     simpa [X.dropHead] using h
 
 section selfInd
-variable {nS : String} (hN : ∀ c ∈ emitConsts, (c != nS) = true)
+variable {nS : String} {cj : Nat} (hN : ∀ c ∈ emitConsts, (c != nS) = true)
 include hN
 
-theorem sk_U (d : Nat) : selfOk nS U d = true := selfOk_free nS _ _ (allC_U (P := fun c => c != nS) hN)
-theorem sk_shTy (s : Sh) (d : Nat) : selfOk nS (shTy s) d = true :=
-  selfOk_free nS _ _ (allC_shTy (P := fun c => c != nS) hN s)
-theorem sk_lit (s : Sh) (n d : Nat) : selfOk nS (lit s n) d = true :=
-  selfOk_free nS _ _ (allC_lit (P := fun c => c != nS) hN s n)
+theorem sk_U (d : Nat) : selfOk nS cj U d = true := selfOk_free nS cj _ _ (allC_U (P := fun c => c != nS) hN)
+theorem sk_shTy (s : Sh) (d : Nat) : selfOk nS cj (shTy s) d = true :=
+  selfOk_free nS cj _ _ (allC_shTy (P := fun c => c != nS) hN s)
+theorem sk_lit (s : Sh) (n d : Nat) : selfOk nS cj (lit s n) d = true :=
+  selfOk_free nS cj _ _ (allC_lit (P := fun c => c != nS) hN s n)
 
-theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfOk nS a d = true) (hb : selfOk nS b d = true) :
-    selfOk nS (binX op a b) d = true := by
-  have hU := sk_U hN d
+theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfOk nS cj a d = true) (hb : selfOk nS cj b d = true) :
+    selfOk nS cj (binX op a b) d = true := by
+  have hU := sk_U (cj := cj) hN d
   have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
   have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
   have hh_Bool : ("Bool" != nS) = true := hN "Bool" (by decide)
@@ -873,14 +890,14 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_OfNat_ofNat : ("OfNat.ofNat" != nS) = true := hN "OfNat.ofNat" (by decide)
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
-  op_cases hop <;> simp [binX, ExprSpec.apps, selfOk, Gen.isSelf, *]
+  op_cases hop <;> simp (maxDischargeDepth := 60) [binX, ExprSpec.apps, selfOk_app, selfOk_c, *]
 
-theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
-    (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
-    selfOk nS (iteC r n cmp a b t e) d = true := by
-  have hU := sk_U hN d
-  have hr := sk_shTy hN r d
-  have h1 := selfOk_dropHead nS a d ha; have h2 := selfOk_dropHead nS b d hb
+theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS cj a d = true)
+    (hb : selfOk nS cj b d = true) (ht : selfOk nS cj t d = true) (he : selfOk nS cj e d = true) :
+    selfOk nS cj (iteC r n cmp a b t e) d = true := by
+  have hU := sk_U (cj := cj) hN d
+  have hr := sk_shTy (cj := cj) hN r d
+  have h1 := selfOk_dropHead nS cj a d ha; have h2 := selfOk_dropHead nS cj b d hb
   have hh_ite : ("ite" != nS) = true := hN "ite" (by decide)
   have hh_Eq : ("Eq" != nS) = true := hN "Eq" (by decide)
   have hh_Bool : ("Bool" != nS) = true := hN "Bool" (by decide)
@@ -953,27 +970,71 @@ theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   unfold iteC
   by_cases hcm : cmp = 1 <;> cases n <;>
-    simp [beqInstU, ExprSpec.apps, selfOk, Gen.isSelf, *]
+    simp (maxDischargeDepth := 60) [beqInstU, ExprSpec.apps, selfOk_app, selfOk_c, *]
 
-theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS a d = true)
-    (hb : selfOk nS b d = true) (ht : selfOk nS t d = true) (he : selfOk nS e d = true) :
-    selfOk nS (iteX r n cmp a b t e) d = true := by
+theorem sk_iteX (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS cj a d = true)
+    (hb : selfOk nS cj b d = true) (ht : selfOk nS cj t d = true) (he : selfOk nS cj e d = true) :
+    selfOk nS cj (iteX r n cmp a b t e) d = true := by
   unfold iteX; split
   · exact sk_iteC hN r n 2 hb ha ht he
   · exact sk_iteC hN r n cmp ha hb ht he
 end selfInd
 
+theorem inps_len {bs : Bs} : ∀ (ps : List Ps) {xs : List X}, inps bs ps = some xs → xs.length = ps.length
+  | [], xs, h => by simp [inps] at h; subst h; rfl
+  | .inp :: ps, xs, h => by
+    simp only [inps, bind, Option.bind] at h
+    rcases h1 : inpX bs with _ | x <;> rw [h1] at h <;> simp only at h
+    · cases h
+    rcases h2 : inps bs ps with _ | ys <;> rw [h2] at h <;> simp at h
+    subst h; simp [inps_len ps h2]
+  | .fuel :: _, _, h | .sh _ :: _, _, h => by simp [inps] at h
+
+/-- `args` gives one term per parameter -/
+theorem args_len {cx : ExprSpec.Cx} {bs : Bs} : ∀ {as : List Na} {ps : List Ps} {xs : List X}, args cx bs ps as = some xs → xs.length = ps.length
+  | [], ps, xs, h => by simp only [args] at h; exact inps_len ps h
+  | a :: as, ps, xs, h => by
+    simp only [args] at h
+    rcases hl : leadInp ps with ⟨m, _ | ⟨p, ps'⟩⟩ <;> rw [hl] at h <;> simp only at h
+    · cases h
+    obtain ⟨rfl, -⟩ := leadInp_spec _ _ _ _ hl
+    simp only [bind, Option.bind] at h
+    by_cases hm : m = 0
+    · subst hm
+      simp only [ite_true] at h
+      rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
+      subst h; simp [args_len h2]
+    · simp only [hm, ite_false] at h
+      rcases hix : inpX bs with _ | ix <;> rw [hix] at h <;> simp only at h
+      · cases h
+      rcases h1 : emit cx bs (some (psSh p)) a with _ | ⟨x, sx⟩ <;> rw [h1] at h <;> simp only at h
+      · cases h
+      split at h
+      · cases h
+      rcases h2 : args cx bs ps' as with _ | rest <;> rw [h2] at h <;> simp at h
+      subst h; simp [args_len h2]
+theorem mapM_len {α β : Type} {f : α → Option β} : ∀ {l : List α} {ys : List β}, l.mapM f = some ys → ys.length = l.length
+  | [], ys, h => by simp at h; subst h; rfl
+  | a :: l, ys, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨y, -, ys, h2, rfl⟩ := h
+    simp [mapM_len h2]
+
 section emitSelf
 variable (cx : ExprSpec.Cx)
 
 def EPs (e : Na) : Prop := nsc cx e = true → ∀ bs d exp x os, BsD bs d → emit cx bs exp e = some (x, os) →
-  selfOk cx.self.1 x d = true
+  selfOk cx.self.1 (splace cx) x d = true
 def APs (as : List Na) : Prop := nscL cx as = true → ∀ bs d ps xs, BsD bs d → args cx bs ps as = some xs →
-  ∀ x ∈ xs, selfOk cx.self.1 x d = true
+  ∀ x ∈ xs, selfOk cx.self.1 (splace cx) x d = true
 
-theorem single_s {nS : String} {bs : Bs} {x : X} {d : Nat} (hx : selfOk nS x d = true) :
+theorem single_s {nS : String} {cj : Nat} {bs : Bs} {x : X} {d : Nat} (hx : selfOk nS cj x d = true) :
     ∀ {sps : List Ps} {xs : List X}, sps.mapM (fun q => if q == .inp then inpX bs else some x) = some xs →
-      ∀ y ∈ xs, selfOk nS y d = true
+      ∀ y ∈ xs, selfOk nS cj y d = true
   | [], xs, h => by simp at h; subst h; simp
   | q :: sps, xs, h => by
     simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -988,11 +1049,11 @@ theorem single_s {nS : String} {bs : Bs} {x : X} {d : Nat} (hx : selfOk nS x d =
         simp [this] at hy; subst hy; exact hx
     · exact single_s hx hys z hz
 
-theorem inpX_s {nS : String} {bs : Bs} {x : X} {d : Nat} (h : inpX bs = some x) : selfOk nS x d = true := by
+theorem inpX_s {nS : String} {cj : Nat} {bs : Bs} {x : X} {d : Nat} (h : inpX bs = some x) : selfOk nS cj x d = true := by
   obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
 
-theorem inps_s {nS : String} {bs : Bs} {d : Nat} : ∀ {ps : List Ps} {xs : List X}, inps bs ps = some xs →
-    ∀ x ∈ xs, selfOk nS x d = true
+theorem inps_s {nS : String} {cj : Nat} {bs : Bs} {d : Nat} : ∀ {ps : List Ps} {xs : List X}, inps bs ps = some xs →
+    ∀ x ∈ xs, selfOk nS cj x d = true
   | [], xs, h => by simp [inps] at h; subst h; simp
   | .inp :: ps, xs, h => by
     simp only [inps, bind, Option.bind] at h
@@ -1089,11 +1150,11 @@ theorem let_case_s {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPs cx v) (ihb : E
     split at h
     · cases h
       have hbx := ihb hn.2 _ _ _ _ _ (BsD_cons (BsD_cons hbs _ _) _ _) h2
-      have hl : selfOk cx.self.1 (.lam (shTy l) (.lam (shTy r) bx)) d = true := by
-        simp only [selfOk, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _, hbx⟩
-      have hl2 : selfOk cx.self.1 (.lam (shTy (.p l r)) (shTy R)) d = true := by
-        simp only [selfOk, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _⟩
-      refine sk_apps (by simp [selfOk, hN "Prod.casesOn" (by decide)]) ?_
+      have hl : selfOk cx.self.1 (splace cx) (.lam (shTy l) (.lam (shTy r) bx)) d = true := by
+        simp only [selfOk, selfOkH, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _, hbx⟩
+      have hl2 : selfOk cx.self.1 (splace cx) (.lam (shTy (.p l r)) (shTy R)) d = true := by
+        simp only [selfOk, selfOkH, Bool.and_eq_true]; exact ⟨sk_shTy hN _ _, sk_shTy hN _ _⟩
+      refine sk_apps (selfOk_c <| by simp [hN "Prod.casesOn" (by decide)]) ?_
       intro y hy
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
       rcases hy with rfl | rfl | rfl | rfl | rfl
@@ -1110,7 +1171,7 @@ theorem let_case_s {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPs cx v) (ihb : E
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have hbx := ihb hn.2 _ _ _ _ _ (BsD_cons hbs _ _) h2
-    simp only [selfOk, Bool.and_eq_true]
+    simp only [selfOk, selfOkH, Bool.and_eq_true]
     exact ⟨⟨sk_shTy hN _ _, hvx⟩, hbx⟩
 
 theorem pair_case_s {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.pair [a, b]) := by
@@ -1127,7 +1188,7 @@ theorem pair_case_s {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.pair
   · cases h
   split at h
   · cases h
-    refine sk_apps (by simp [selfOk, hN "Prod.mk" (by decide)]) ?_
+    refine sk_apps (selfOk_c <| by simp [hN "Prod.mk" (by decide)]) ?_
     intro y hy
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl
@@ -1146,7 +1207,7 @@ theorem pair_other_s {cs : List Na} (hc : cs.length ≠ 2) : EPs cx (.pair cs) :
   | _ :: _ :: _ :: _, _ => simp [emit] at h
 
 omit hN in
-theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest, as = a0 :: rest → APs cx rest) :
+theorem call_case_s (hD : SelfD cx) {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest, as = a0 :: rest → APs cx rest) :
     EPs cx (.call i as) := by
   intro hn bs d exp x os hbs h
   simp only [nsc, Bool.and_eq_true] at hn
@@ -1176,21 +1237,21 @@ theorem call_case_s {i : Nat} {as : List Na} (ih : APs cx as) (iht : ∀ a0 rest
       rcases h2 : args cx bs (d'.params.drop 1) rest with _ | xs <;> rw [h2] at h <;> simp at h
       obtain ⟨rfl, rfl⟩ := h
       have := iht a0 rest rfl (by simp only [nscL, Bool.and_eq_true] at hn; exact hn.2.2) _ _ _ _ hbs h2
-      show selfOk cx.self.1 (ExprSpec.apps (.c (nameS d'.name) []) (.bv d :: xs)) d = true
+      show selfOk cx.self.1 (splace cx) (ExprSpec.apps (.c (nameS d'.name) []) (mv d'.cj (.bv d :: xs))) d = true
       rw [hq]
-      exact selfOk_call cx.self.1 d xs this
+      exact selfOk_call cx.self.1 d'.cj d xs (by rw [args_len h2]; exact hD i d' h1 hq) this
   rename_i hq
   rcases h2 : args cx bs d'.params as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   have hc : (nameS d'.name != cx.self.1) = true := by simpa using hq
-  refine sk_apps (by simpa [selfOk] using hc) ?_
-  exact ih hn.2 _ _ _ _ hbs h2
+  refine sk_apps (selfOk_c hc) ?_
+  intro y hy; exact ih hn.2 _ _ _ _ hbs h2 y (mv_mem.1 hy)
 
 theorem nil_case_s (lst : Bool) : EPs cx (.nil lst) := by
   intro _ bs d exp x os _ h
   simp only [emit, Option.some.injEq] at h
   have h1 := hN "List.nil" (by decide); have h2 := hN "UInt8" (by decide); have h3 := hN "bnew" (by decide)
-  cases lst <;> simp at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp [selfOk, Gen.isSelf, h1, h2, h3]
+  cases lst <;> simp at h <;> obtain ⟨rfl, rfl⟩ := h <;> simp (maxDischargeDepth := 60) [selfOk_app, selfOk_c, h1, h2, h3]
 
 theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p as) := by
   intro hn bs d exp x os hbs h
@@ -1204,7 +1265,7 @@ theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p 
   rcases h2 : args cx bs ps as with _ | xs <;> rw [h2] at h <;> simp at h
   obtain ⟨rfl, rfl⟩ := h
   have hc := hN n (by have := primInfo_mem p; rw [hpi] at this; exact this)
-  refine sk_apps (by simpa [selfOk] using hc) ?_
+  refine sk_apps (selfOk_c hc) ?_
   exact ih hn _ _ _ _ hbs h2
 
 omit hN in
@@ -1222,6 +1283,7 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
   rcases hself : cx.self with ⟨n, sps⟩
   rw [hself] at h; simp only at h
   have hn1 : cx.self.1 = n := by rw [hself]
+  have hn2 : cx.self.2 = sps := by rw [hself]
   simp only [bind, Option.bind] at h
   rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at h <;> simp only at h
   · cases h
@@ -1240,8 +1302,8 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
     have h' := ihe hn _ _ _ _ _ hbs hee
     rw [hn1] at h'
     have := single_s h' hm
-    show selfOk n _ d = true
-    exact selfOk_call n d xs this
+    show selfOk n (splace cx) _ d = true
+    exact selfOk_call n cx.j d xs (by rw [splace, hn2, mapM_len hm]) this
   · cases e with
     | pair cs =>
       simp only at h
@@ -1249,8 +1311,8 @@ theorem cont_case_s {e : Na} (ihe : EPs cx e) (hcs : ∀ cs, e = .pair cs → AP
       obtain ⟨rfl, rfl⟩ := h
       have := hcs cs rfl (by simpa [nsc] using hn) _ _ _ _ hbs ha
       rw [hn1] at this
-      show selfOk n _ d = true
-      exact selfOk_call n d xs this
+      show selfOk n (splace cx) _ d = true
+      exact selfOk_call n cx.j d xs (by rw [splace, hn2, args_len ha]) this
     | _ => simp at h
 
 omit hN in
@@ -1297,6 +1359,9 @@ theorem args_cons_case_s {a : Na} {as : List Na} (iha : EPs cx a) (ihas : APs cx
     · exact iha hn.1 _ _ _ _ _ hbs h1
     · exact ihas hn.2 _ _ _ _ hbs h2 y hy
 
+variable (hD : SelfD cx)
+include hD
+
 mutual
 theorem emit_sk : ∀ e : Na, EPs cx e
   | .const v => const_case_s hN v
@@ -1308,7 +1373,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .pair [] => pair_other_s (by simp)
   | .pair [_] => pair_other_s (by simp)
   | .pair (_ :: _ :: _ :: _) => pair_other_s (by simp)
-  | .call _ as => call_case_s (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
+  | .call _ as => call_case_s hD (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
   | .prim _ as => prim_case_s hN (args_sk as)
   | .nil l => nil_case_s hN l
   | .loop z s => loop_case_s z s
@@ -1347,31 +1412,39 @@ theorem hN_of_reserved {n : String} (hr : reserved n = false) (hne : n ≠ "inst
 name in self-call form, given that the body makes no `.call` to a def of that name (`nsc`) and the name is not an
 emitter constant (only `instDecidableEqBool` is a possible clash: it is not `reserved`) -/
 theorem emitDef_loop_selfOk {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
+    (hdi : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name = nameS di.name → d = di)
     (hN : ∀ c ∈ emitConsts, (c != nameS di.name) = true)
-    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
-        .lam (.c "Nat" []) sx]) ∧ selfOk (nameS di.name) sx 0 = true := by
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+        .lam (.c "Nat" []) sx]) ∧ selfOk (nameS di.name) (min di.cj (di.params.length - 1)) sx 0 = true ∧
+        k = di.params.length - 1 - di.cj := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h hnc
   have hself : cx.self.1 = nameS di.name := by rw [← hcx]
   have hN' : ∀ c ∈ emitConsts, (c != cx.self.1) = true := by rw [hself]; exact hN
+  have hsp : splace cx = min di.cj (di.params.length - 1) := by rw [← hcx]; simp [splace]
+  have hD : SelfD cx := by
+    intro i d h1 h2
+    rw [hsp]; rw [← hcx] at h1 h2
+    obtain rfl := hdi i d h1 h2
+    simp
   simp only [bind, Option.bind] at h
   split at h
   · cases h
-  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
   · cases h
-  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+  rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
     simp only at h
   · cases h
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
-    refine ⟨zx, sx, _, rfl, ?_⟩
-    have := emit_sk hN' s hnc ((0, .fuel) :: binders 0 di.params []) 0 _ _ _ ⟨[], binders 0 di.params [], rfl, by simp, rfl⟩ hs'
-    rwa [hself] at this
+    refine ⟨zx, sx, _, rfl, ?_, by rw [src_len]⟩
+    have := emit_sk hN' hD s hnc ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) 0 _ _ _ ⟨[], srcV di.cj (binders 0 di.params []), rfl, by simp, rfl⟩ hs'
+    rwa [hself, hsp] at this
   · cases h
 
 /-! ## transport through `renX` -/
@@ -1406,48 +1479,65 @@ theorem renN_injOk (D : List String) {c n : String} (hc : Okc c = true) (hn : Ok
   · exact (Okc_pre hc h).elim
   · exact h
 
-theorem selfOk_renX (D : List String) (n : String) (hn : Okc n = true) :
-    ∀ (x : X) (d : Nat), allC Okc x = true → selfOk n x d = true → selfOk (renN D n) (renX D x) d = true
-  | .bv _, _, _, _ | .nat _, _, _, _ => rfl
-  | .c c ls, d, hok, h => by
-    simp only [selfOk, renX, bne_iff_ne, ne_eq] at h ⊢
+theorem callArgs_renX (D : List String) (n : String) : ∀ (f : X) (m : Nat), Gen.callArgs n f = some m → Gen.callArgs (renN D n) (renX D f) = some m
+  | .c n' ls, m, h => by
+    cases ls with
+    | cons _ _ => simp [Gen.callArgs] at h
+    | nil =>
+      simp only [Gen.callArgs] at h
+      split at h
+      · rename_i e; simp only [beq_iff_eq] at e; subst e; cases h; simp [renX, Gen.callArgs]
+      · cases h
+  | .app g a, m, h => by
+    simp only [Gen.callArgs, Option.map_eq_some_iff] at h
+    obtain ⟨m, h, rfl⟩ := h
+    simp only [renX, Gen.callArgs, callArgs_renX D n g m h, Option.map_some]
+  | .bv _, _, h | .nat _, _, h | .lam _ _, _, h | .pi _ _, _, h | .lt _ _ _ _, _, h => by simp [Gen.callArgs] at h
+
+theorem selfOkH_renX (D : List String) (n : String) (cj : Nat) (hn : Okc n = true) :
+    ∀ (x : X) (hd : Bool) (d : Nat), allC Okc x = true → selfOkH n cj hd x d = true → selfOkH (renN D n) cj hd (renX D x) d = true
+  | .bv _, _, _, _, _ | .nat _, _, _, _, _ => rfl
+  | .c c ls, true, d, hok, h => rfl
+  | .c c ls, false, d, hok, h => by
+    simp only [selfOkH, renX, Bool.false_or, bne_iff_ne, ne_eq] at h ⊢
     intro e; exact h (renN_injOk D (by simpa [allC] using hok) hn e)
-  | .app f a, d, hok, h => by
+  | .app f a, true, d, hok, h => by
     simp only [allC, Bool.and_eq_true] at hok
-    by_cases hs : Gen.isSelf (some (n, 0, 0)) d f a = true
-    · rcases f with _ | ⟨n', ls⟩ | _ | _ | _ | _ | _ <;> rcases a with _ | _ | _ | _ | _ | _ | _ <;>
-        first | (simp [Gen.isSelf] at hs; done) | skip
-      rename_i j
-      cases ls with
-      | cons _ _ => simp [Gen.isSelf] at hs
-      | nil =>
-        simp only [Gen.isSelf, Bool.and_eq_true, beq_iff_eq] at hs
-        obtain ⟨rfl, rfl⟩ := hs
-        simp [renX, selfOk, Gen.isSelf]
-    · simp only [selfOk, hs, Bool.false_or, Bool.and_eq_true] at h
-      simp only [renX, selfOk]
-      have := selfOk_renX D n hn f d hok.1 h.1
-      have := selfOk_renX D n hn a d hok.2 h.2
-      simp [*]
-  | .lam t b, d, hok, h | .pi t b, d, hok, h => by
-    simp only [allC, selfOk, Bool.and_eq_true] at hok h
-    simp only [renX, selfOk, Bool.and_eq_true]
-    exact ⟨selfOk_renX D n hn t d hok.1 h.1, selfOk_renX D n hn b (d+1) hok.2 h.2⟩
-  | .lt _ t v b, d, hok, h => by
-    simp only [allC, selfOk, Bool.and_eq_true] at hok h
-    simp only [renX, selfOk, Bool.and_eq_true]
-    exact ⟨⟨selfOk_renX D n hn t d hok.1.1 h.1.1, selfOk_renX D n hn v d hok.1.2 h.1.2⟩,
-      selfOk_renX D n hn b (d+1) hok.2 h.2⟩
+    simp only [selfOkH, ite_true, Bool.and_eq_true] at h
+    simp only [renX, selfOkH, ite_true, Bool.and_eq_true]
+    exact ⟨selfOkH_renX D n cj hn f true d hok.1 h.1, selfOkH_renX D n cj hn a false d hok.2 h.2⟩
+  | .app f a, false, d, hok, h => by
+    simp only [allC, Bool.and_eq_true] at hok
+    simp only [selfOkH, Bool.false_eq_true, ite_false] at h
+    split at h
+    · rename_i hs
+      obtain ⟨_, _, _, _, he, hc, rfl⟩ := isSelf_inv hs
+      cases he
+      have hs' : Gen.isSelf (some (renN D n, 0, 0, cj)) d (renX D f) (.bv (0 + d)) = true := by
+        simp [Gen.isSelf, callArgs_renX D n f _ hc]
+      simp only [renX, selfOkH, Bool.false_eq_true, ite_false, hs', ite_true]
+      exact selfOkH_renX D n cj hn f true d hok.1 h
+    · simp only [Bool.and_eq_true] at h
+      exact selfOk_app (selfOkH_renX D n cj hn f false d hok.1 h.1) (selfOkH_renX D n cj hn a false d hok.2 h.2)
+  | .lam t b, _, d, hok, h | .pi t b, _, d, hok, h => by
+    simp only [allC, selfOkH, Bool.and_eq_true] at hok h
+    simp only [renX, selfOkH, Bool.and_eq_true]
+    exact ⟨selfOkH_renX D n cj hn t false d hok.1 h.1, selfOkH_renX D n cj hn b false (d+1) hok.2 h.2⟩
+  | .lt _ t v b, _, d, hok, h => by
+    simp only [allC, selfOkH, Bool.and_eq_true] at hok h
+    simp only [renX, selfOkH, Bool.and_eq_true]
+    exact ⟨⟨selfOkH_renX D n cj hn t false d hok.1.1 h.1.1, selfOkH_renX D n cj hn v false d hok.1.2 h.1.2⟩,
+      selfOkH_renX D n cj hn b false (d+1) hok.2 h.2⟩
 
 /-- the constants of the loop successor body `sx` (generic predicate `P`) -/
 theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} {P : String → Bool}
     (hc : ∀ c ∈ emitConsts, P c = true) (hd : ∀ d ∈ ds, P (nameS d.name) = true) (hs : P (nameS di.name) = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
         .lam (.c "Nat" []) sx]) ∧ allC P sx = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
   have hmono : ∀ c, CQ cx c = true → P c = true := by
     intro c hq
@@ -1460,9 +1550,9 @@ theorem emitDef_loop_allC {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s
   simp only [bind, Option.bind] at h
   split at h
   · cases h
-  rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+  rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
   · cases h
-  rcases hs' : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
+  rcases hs' : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs'] at h <;>
     simp only at h
   · cases h
   split at h
@@ -1477,11 +1567,13 @@ parser only resolves calls to EARLIER defs, `TyDef`/`pDefs_ok`) and `hne` (own n
 theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X} (D : List String)
     (hD : ∀ d ∈ ds, DotFree (nameS d.name)) (hdi : DotFree (nameS di.name))
     (hr : reserved (nameS di.name) = false) (hne : nameS di.name ≠ "instDecidableEqBool")
-    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) s = true)
+    (hun : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name = nameS di.name → d = di)
+    (hnc : nsc (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) s = true)
     (h : emitDef ds nat di (.loop z s) = some (ty, v)) :
-    ∃ zx sx k, v = lamX di.params (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
-        .lam (.c "Nat" []) sx]) ∧ selfOk (renN D (nameS di.name)) (renX D sx) 0 = true := by
-  obtain ⟨zx, sx, k, hv, hsk⟩ := emitDef_loop_selfOk (hN_of_reserved hr hne) hnc h
+    ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv k, zx,
+        .lam (.c "Nat" []) sx]) ∧ selfOk (renN D (nameS di.name)) (min di.cj (di.params.length - 1)) (renX D sx) 0 = true ∧
+        k = di.params.length - 1 - di.cj := by
+  obtain ⟨zx, sx, k, hv, hsk, hk⟩ := emitDef_loop_selfOk hun (hN_of_reserved hr hne) hnc h
   obtain ⟨zx', sx', k', hv', hok⟩ := emitDef_loop_allC (P := Okc)
     (fun c hc => by simp [Okc, hc]) (fun d hd => by simp [Okc, hD d hd])
     (by simp [Okc, hdi]) h
@@ -1490,6 +1582,6 @@ theorem loop_succ_selfOk_ren {ds : List DefI} {nat : Nat → Bool} {di : DefI} {
   simp only [ExprSpec.apps, List.foldl] at hinj
   have : sx = sx' := by injection hinj with _ h2; injection h2
   subst this
-  exact ⟨zx, sx, k, hv, selfOk_renX D _ (by simp [Okc, hdi]) sx 0 hok hsk⟩
+  exact ⟨zx, sx, k, hv, selfOkH_renX D _ _ (by simp [Okc, hdi]) sx false 0 hok hsk, hk⟩
 
 end Bridge.Close

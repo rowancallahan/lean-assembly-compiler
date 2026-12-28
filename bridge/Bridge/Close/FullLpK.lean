@@ -120,7 +120,7 @@ theorem lpPartsK_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     (hsA : avoidX auxLike s = true)
     (hcl : ∀ n ∈ recNames ((lpSAux o kf e ps ls Mo fi z T0 s).map RK.toG), closeName n = true) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsK (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   obtain ⟨K0, hK⟩ := hkS
   refine ⟨K0, fun K hK0 => ⟨hdBs, allSufK_full _ (fun x hx => ?_) (sAux_avoidK _ kf _ _ _ s hsA hcl)⟩⟩
   obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hx

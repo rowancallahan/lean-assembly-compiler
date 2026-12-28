@@ -15,10 +15,10 @@ $RV "$V/B2.bin" < "$D/self_A_input.txt" > "$T/GA_rv.bin" 2>/dev/null
 [ -s "$T/GA_rv.bin" ] || { echo "FAIL: B2 rejects self_A"; exit 1; }
 $RV "$T/GA_rv.bin" < "$D/self_A_input.txt" > "$T/GA_arm.bin" 2>/dev/null
 $A "$T/GA_arm.bin" < "$D/self_A_input.txt" > "$T/GA_arm2.bin" 2>/dev/null
-cmp "$T/GA_arm.bin" "$T/GA_arm2.bin" && echo "fixpoint: GA_arm(self_A) = GA_rv(self_A) ($(stat -c%s "$T/GA_arm.bin") bytes)"
+cmp "$T/GA_arm.bin" "$T/GA_arm2.bin"; echo "fixpoint: GA_arm(self_A) = GA_rv(self_A) ($(stat -c%s "$T/GA_arm.bin") bytes)"
 $A "$T/GA_arm.bin" < "$V/self_S_input.txt" > "$T/B2_na.bin" 2>/dev/null
 $A "$T/B2_na.bin" < "$V/self_S_input.txt" > "$T/B2_from_na.bin" 2>/dev/null
-cmp "$T/B2_from_na.bin" "$V/B2.bin" && echo "B2_na (native A64 B2, $(stat -c%s "$T/B2_na.bin") bytes) compiles C's source to B2.bin exactly"
+cmp "$T/B2_from_na.bin" "$V/B2.bin"; echo "B2_na (native A64 B2, $(stat -c%s "$T/B2_na.bin") bytes) compiles C's source to B2.bin exactly"
 fail=0
 for p in "$V"/examples/*.lean "$D"/edge/*.lean; do
   for n in 0 1 7 300 70000; do

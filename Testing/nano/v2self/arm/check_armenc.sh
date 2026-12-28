@@ -18,10 +18,13 @@ else
 fi
 for e in "$V"/examples/*.lean; do                      # the examples' code, compiled by B2
   grep -v '^--' "$e" > "$T/e.src"; run "$T/e.src" "$T/$(basename "$e" .lean).rv"
+  [ -s "$T/$(basename "$e" .lean).rv" ] || { echo "check_armenc: B2 does not compile $e" >&2; exit 1; }
 done
 python3 "$D/synth_rv.py" > "$T/synth.rv"
 python3 "$D/gen_check.py" "$V/B2.bin" "$D/rv2arm_rv.bin" "$T"/*.rv \
   | sed 's/^import Testing.nano.v2self.arm.ArmBlock$/import Nano.Run.ArmEnc/; s/^open ArmBlock CallProbe$/open ArmEnc CallProbe/' \
   > "$T/ArmEncCheck.lean"
+n=$(head -1 "$T/ArmEncCheck.lean" | grep -o '[0-9]* distinct' | cut -d' ' -f1)   # 19,268 with B2 of 8c5ecf9b; the samples come from B2 and the examples
+[ "$n" -ge 10000 ] || { echo "check_armenc: only $n distinct instructions: the test covers little" >&2; exit 1; }
 lake env lean "$T/ArmEncCheck.lean"
 echo "OK $(head -1 "$T/ArmEncCheck.lean" | grep -o '[0-9]* distinct') J instructions: ArmEnc.blockJ = rv2arm oracle"

@@ -1,7 +1,7 @@
 /- Bridge.Close.LoopNoC: the two non-equation `noC` conjuncts of `lpB` (`Close/LoopGroup.lean`) for a fuel loop of the
 (renamed) program:
-  (1) `noC (trName nS) (tr (sRemap nS rest.length s)) = true`   from `selfOk nS s` (every `nS` is a self-call head)
-  (2) `noCs (· ∈ recNames Rs) (tr (sRemap nS rest.length s)) = true`   from `allC nmOk s` (no constant of `s` has an
+  (1) `noC (trName nS) (tr (sRemap nS cj rest.length s)) = true`   from `selfOk nS s` (every `nS` is a self-call head)
+  (2) `noCs (· ∈ recNames Rs) (tr (sRemap nS cj rest.length s)) = true`   from `allC nmOk s` (no constant of `s` has an
       aux-shaped `trName`) and `Rs = sAux.map RK.toG` with `sAux` made of `thmRK` kinds (as `defRecs` makes it). -/
 import Bridge.Close.Common
 import Bridge.Close.Gen
@@ -222,31 +222,36 @@ theorem allC_lift {P} : ∀ (e : X) (d k : Nat), allC P e = true → allC P (e.l
     exact ⟨⟨allC_lift t d k h.1.1, allC_lift v d k h.1.2⟩, allC_lift b d (k+1) h.2⟩
 
 /-- `remap` (any `self`) keeps the constants of `e`, when the substitution `f` is constant-free -/
-theorem allC_remap {P} (self : Option (String × Nat × Nat)) (f : Nat → X) (hf : ∀ j, allC P (f j) = true) :
-    ∀ (e : X) (d : Nat), allC P e = true → allC P (Gen.remap self f d e) = true
-  | .bv i, d, _ => by
-    simp only [Gen.remap]; split
+theorem allC_remapH {P} (self : Option (String × Nat × Nat × Nat)) (f : Nat → X) (hf : ∀ j, allC P (f j) = true) :
+    ∀ (e : X) (hd : Bool) (d : Nat), allC P e = true → allC P (Gen.remapH self f hd d e) = true
+  | .bv i, _, d, _ => by
+    simp only [Gen.remapH]; split
     · rfl
     · exact allC_lift _ _ _ (hf _)
-  | .c n ls, d, h => h
-  | .nat _, _, _ => rfl
-  | .app g a, d, h => by
-    simp only [Gen.remap]; split
-    · rfl
-    · simp only [allC, Bool.and_eq_true] at h ⊢
-      exact ⟨allC_remap self f hf g d h.1, allC_remap self f hf a d h.2⟩
-  | .lam t b, d, h => by
-    simp only [allC, Gen.remap, Bool.and_eq_true] at h ⊢
-    exact ⟨allC_remap self f hf t d h.1, allC_remap self f hf b (d+1) h.2⟩
-  | .pi t b, d, h => by
-    simp only [allC, Gen.remap, Bool.and_eq_true] at h ⊢
-    exact ⟨allC_remap self f hf t d h.1, allC_remap self f hf b (d+1) h.2⟩
-  | .lt nd t v b, d, h => by
-    simp only [allC, Gen.remap, Bool.and_eq_true] at h ⊢
-    exact ⟨⟨allC_remap self f hf t d h.1.1, allC_remap self f hf v d h.1.2⟩, allC_remap self f hf b (d+1) h.2⟩
+  | .c n ls, true, d, h => rfl
+  | .c n ls, false, d, h => h
+  | .nat _, _, _, _ => rfl
+  | .app g a, hd, d, h => by
+    simp only [allC, Bool.and_eq_true] at h
+    simp only [Gen.remapH]; split
+    · simp only [allC, Bool.and_eq_true]
+      exact ⟨allC_remapH self f hf g _ d h.1, allC_remapH self f hf a _ d h.2⟩
+    · split
+      · exact allC_remapH self f hf g _ d h.1
+      · simp only [allC, Bool.and_eq_true]
+        exact ⟨allC_remapH self f hf g _ d h.1, allC_remapH self f hf a _ d h.2⟩
+  | .lam t b, _, d, h => by
+    simp only [allC, Gen.remapH, Bool.and_eq_true] at h ⊢
+    exact ⟨allC_remapH self f hf t _ d h.1, allC_remapH self f hf b _ (d+1) h.2⟩
+  | .pi t b, _, d, h => by
+    simp only [allC, Gen.remapH, Bool.and_eq_true] at h ⊢
+    exact ⟨allC_remapH self f hf t _ d h.1, allC_remapH self f hf b _ (d+1) h.2⟩
+  | .lt nd t v b, _, d, h => by
+    simp only [allC, Gen.remapH, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨allC_remapH self f hf t _ d h.1.1, allC_remapH self f hf v _ d h.1.2⟩, allC_remapH self f hf b _ (d+1) h.2⟩
 
-theorem allC_sRemap {P} (nS : String) (p : Nat) {s : X} (h : allC P s = true) : allC P (sRemap nS p s) = true :=
-  allC_remap _ _ (fun _ => rfl) s 0 h
+theorem allC_sRemap {P} (nS : String) (cj p : Nat) {s : X} (h : allC P s = true) : allC P (sRemap nS cj p s) = true :=
+  allC_remapH _ _ (fun _ => rfl) s false 0 h
 
 /-- a term all of whose constants are not in `New` has `noCs New (tr ·)` -/
 theorem noCs_tr (New : Name → Bool) : ∀ x : X, allC (fun c => !New (trName c)) x = true → noCs New (tr x) = true
@@ -295,10 +300,10 @@ theorem recNames_auxShaped {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t
     · cases ht; simp [RK.toG, gNames, Ent.name] at hmg; rcases hmg with rfl | rfl <;> assumption
 
 /-- **(2)**: the succ body avoids every record name of the aux groups of `s` -/
-theorem lp_noCs {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t = some r) (nS : String) (p : Nat) {s : X}
+theorem lp_noCs {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t = some r) (nS : String) (cj p : Nat) {s : X}
     (hs : allC nmOk s = true) :
-    noCs (fun m => (recNames (sAux.map RK.toG)).contains m) (tr (sRemap nS p s)) = true := by
-  refine noCs_tr _ _ (allC_sRemap nS p (allC_mono (fun c hc => ?_) s hs))
+    noCs (fun m => (recNames (sAux.map RK.toG)).contains m) (tr (sRemap nS cj p s)) = true := by
+  refine noCs_tr _ _ (allC_sRemap nS cj p (allC_mono (fun c hc => ?_) s hs))
   have hn : auxLike (trName c) = false := by simpa [nmOk] using hc
   cases hh : (recNames (sAux.map RK.toG)).contains (trName c)
   · rfl
@@ -307,68 +312,119 @@ theorem lp_noCs {sAux : List RK} (hS : ∀ r ∈ sAux, ∃ t, thmRK t = some r) 
 
 /-! ## (1): the self-call form -/
 
-/-- every constant `nS` of `e` (at binder depth `d`) is the head of a self-call `nS (bv d)`, as `sRemap` replaces it -/
-def selfOk (nS : String) : X → Nat → Bool
-  | .c n _, _ => n != nS
-  | .app a b, d => Gen.isSelf (some (nS, 0, 0)) d a b || (selfOk nS a d && selfOk nS b d)
-  | .lam t b, d => selfOk nS t d && selfOk nS b (d + 1)
-  | .pi t b, d => selfOk nS t d && selfOk nS b (d + 1)
-  | .lt _ t v b, d => selfOk nS t d && selfOk nS v d && selfOk nS b (d + 1)
-  | _, _ => true
+/-- every constant `nS` of `e` (at binder depth `d`) is the head of a self-call `nS x₁ … x_cj (bv d)`, as `sRemap` replaces it;
+with `hd = true`, `e` is the front `nS x₁ … xᵢ` of such a call -/
+def selfOkH (nS : String) (cj : Nat) : Bool → X → Nat → Bool
+  | hd, .c n _, _ => hd || n != nS
+  | hd, .app a b, d =>
+    if hd then selfOkH nS cj true a d && selfOkH nS cj false b d
+    else if Gen.isSelf (some (nS, 0, 0, cj)) d a b then selfOkH nS cj true a d
+    else selfOkH nS cj false a d && selfOkH nS cj false b d
+  | _, .lam t b, d => selfOkH nS cj false t d && selfOkH nS cj false b (d + 1)
+  | _, .pi t b, d => selfOkH nS cj false t d && selfOkH nS cj false b (d + 1)
+  | _, .lt _ t v b, d => selfOkH nS cj false t d && selfOkH nS cj false v d && selfOkH nS cj false b (d + 1)
+  | _, .bv _, _ => true
+  | _, .nat _, _ => true
 
-theorem isSelf_ih (n : String) (k i i' d : Nat) (a b : X) :
-    Gen.isSelf (some (n, k, i)) d a b = Gen.isSelf (some (n, k, i')) d a b := by
-  rcases a with _ | ⟨n', ls⟩ | _ | _ | _ | _ | _ <;> rcases b with _ | _ | _ | _ | _ | _ | _ <;>
-    first | rfl | (cases ls <;> rfl)
+abbrev selfOk (nS : String) (cj : Nat) (x : X) (d : Nat) : Bool := selfOkH nS cj false x d
 
-theorem noC_tr_remap (nS : String) (p : Nat) (f : Nat → X) (hf : ∀ j, ∃ g, f j = .bv g) :
-    ∀ (e : X) (d : Nat), selfOk nS e d = true → noC (trName nS) (tr (Gen.remap (some (nS, 0, p)) f d e)) = true
-  | .bv i, d, _ => by
-    simp only [Gen.remap]; split
+theorem selfOkH_front (nS : String) (cj : Nat) : ∀ (x : X) (d : Nat), selfOk nS cj x d = true → selfOkH nS cj true x d = true
+  | .bv _, _, _ | .nat _, _, _ | .c _ _, _, _ => rfl
+  | .lam _ _, _, h | .pi _ _, _, h | .lt _ _ _ _, _, h => h
+  | .app a b, d, h => by
+    simp only [selfOk, selfOkH, Bool.false_eq_true, ite_false] at h
+    simp only [selfOkH, ite_true, Bool.and_eq_true]
+    split at h
+    · rename_i hs
+      obtain ⟨_, _, _, _, -, -, rfl⟩ := isSelf_inv hs
+      exact ⟨h, rfl⟩
+    · simp only [Bool.and_eq_true] at h
+      exact ⟨selfOkH_front nS cj a d h.1, h.2⟩
+
+theorem selfOk_app {nS : String} {cj : Nat} {a b : X} {d : Nat} (ha : selfOk nS cj a d = true) (hb : selfOk nS cj b d = true) :
+    selfOk nS cj (.app a b) d = true := by
+  simp only [selfOk, selfOkH, Bool.false_eq_true, ite_false]
+  split
+  · exact selfOkH_front nS cj a d ha
+  · simp only [Bool.and_eq_true]; exact ⟨ha, hb⟩
+
+theorem selfOk_c {nS : String} {cj : Nat} {n : String} {ls : List Nat} {d : Nat} (h : (n != nS) = true) : selfOk nS cj (.c n ls) d = true := by
+  simpa [selfOk, selfOkH] using h
+
+theorem isSelf_ih (n : String) (k i i' c d : Nat) (a b : X) :
+    Gen.isSelf (some (n, k, i, c)) d a b = Gen.isSelf (some (n, k, i', c)) d a b := by
+  cases b <;> rfl
+
+theorem noC_tr_remapH (nS : String) (p cj : Nat) (f : Nat → X) (hf : ∀ j, ∃ g, f j = .bv g) :
+    ∀ (e : X) (hd : Bool) (d : Nat), selfOkH nS cj hd e d = true →
+      noC (trName nS) (tr (Gen.remapH (some (nS, 0, p, cj)) f hd d e)) = true
+  | .bv i, _, d, _ => by
+    simp only [Gen.remapH]; split
     · rfl
     · obtain ⟨g, hg⟩ := hf (i - d); rw [hg, lift_bv]; rfl
-  | .nat _, _, _ => rfl
-  | .c n ls, d, h => by
-    have hne : n ≠ nS := by simpa [selfOk] using h
-    simp only [Gen.remap, tr, noC, bne_iff_ne, ne_eq]
+  | .nat _, _, _, _ => rfl
+  | .c n ls, true, d, h => rfl
+  | .c n ls, false, d, h => by
+    have hne : n ≠ nS := by simpa [selfOkH] using h
+    simp only [Gen.remapH, Bool.false_eq_true, ite_false, tr, noC, bne_iff_ne, ne_eq]
     exact fun e => hne (trName_inj e)
-  | .app g a, d, h => by
-    by_cases hs : Gen.isSelf (some (nS, 0, p)) d g a = true
-    · simp only [Gen.remap, hs, ite_true]; rfl
-    · have hs' : Gen.isSelf (some (nS, 0, 0)) d g a = false := by
-        rw [← isSelf_ih nS 0 p 0]; simpa using hs
-      simp only [selfOk, hs', Bool.false_or, Bool.and_eq_true] at h
-      have hs2 : Gen.isSelf (some (nS, 0, p)) d g a = false := by simpa using hs
-      simp only [Gen.remap, hs2, Bool.false_eq_true, ite_false, tr, noC, Bool.and_eq_true]
-      exact ⟨noC_tr_remap nS p f hf g d h.1, noC_tr_remap nS p f hf a d h.2⟩
-  | .lam t b, d, h => by
-    simp only [selfOk, Bool.and_eq_true] at h
-    simp only [Gen.remap, tr, noC, Bool.and_eq_true]
-    exact ⟨noC_tr_remap nS p f hf t d h.1, noC_tr_remap nS p f hf b (d+1) h.2⟩
-  | .pi t b, d, h => by
-    simp only [selfOk, Bool.and_eq_true] at h
-    simp only [Gen.remap, tr, noC, Bool.and_eq_true]
-    exact ⟨noC_tr_remap nS p f hf t d h.1, noC_tr_remap nS p f hf b (d+1) h.2⟩
-  | .lt nd t v b, d, h => by
-    simp only [selfOk, Bool.and_eq_true] at h
-    simp only [Gen.remap, tr, noC, Bool.and_eq_true]
-    exact ⟨⟨noC_tr_remap nS p f hf t d h.1.1, noC_tr_remap nS p f hf b (d+1) h.2⟩, noC_tr_remap nS p f hf v d h.1.2⟩
+  | .app g a, true, d, h => by
+    simp only [selfOkH, ite_true, Bool.and_eq_true] at h
+    simp only [Gen.remapH, ite_true, tr, noC, Bool.and_eq_true]
+    exact ⟨noC_tr_remapH nS p cj f hf g _ d h.1, noC_tr_remapH nS p cj f hf a _ d h.2⟩
+  | .app g a, false, d, h => by
+    simp only [selfOkH, Bool.false_eq_true, ite_false] at h
+    simp only [Gen.remapH, Bool.false_eq_true, ite_false, isSelf_ih nS 0 p 0]
+    by_cases hs : Gen.isSelf (some (nS, 0, 0, cj)) d g a = true
+    · rw [ite_eq_left hs] at h ⊢; exact noC_tr_remapH nS p cj f hf g _ d h
+    · rw [ite_eq_right hs] at h ⊢
+      simp only [Bool.and_eq_true] at h
+      simp only [tr, noC, Bool.and_eq_true]
+      exact ⟨noC_tr_remapH nS p cj f hf g _ d h.1, noC_tr_remapH nS p cj f hf a _ d h.2⟩
+  | .lam t b, _, d, h => by
+    simp only [selfOkH, Bool.and_eq_true] at h
+    simp only [Gen.remapH, tr, noC, Bool.and_eq_true]
+    exact ⟨noC_tr_remapH nS p cj f hf t _ d h.1, noC_tr_remapH nS p cj f hf b _ (d+1) h.2⟩
+  | .pi t b, _, d, h => by
+    simp only [selfOkH, Bool.and_eq_true] at h
+    simp only [Gen.remapH, tr, noC, Bool.and_eq_true]
+    exact ⟨noC_tr_remapH nS p cj f hf t _ d h.1, noC_tr_remapH nS p cj f hf b _ (d+1) h.2⟩
+  | .lt nd t v b, _, d, h => by
+    simp only [selfOkH, Bool.and_eq_true] at h
+    simp only [Gen.remapH, tr, noC, Bool.and_eq_true]
+    exact ⟨⟨noC_tr_remapH nS p cj f hf t _ d h.1.1, noC_tr_remapH nS p cj f hf b _ (d+1) h.2⟩, noC_tr_remapH nS p cj f hf v _ d h.1.2⟩
 
-/-- **(1)**: the succ body's self-calls are all `nS (bv 0)` (at depth `d`, `bv d`) -/
-theorem lp_noC (nS : String) (p : Nat) {s : X} (hs : selfOk nS s 0 = true) :
-    noC (trName nS) (tr (sRemap nS p s)) = true :=
-  noC_tr_remap nS p _ (fun _ => ⟨_, rfl⟩) s 0 hs
+/-- **(1)**: the succ body's self-calls are all `nS x₁ … x_cj (bv 0)` (at depth `d`, `bv d`) -/
+theorem lp_noC (nS : String) (cj p : Nat) {s : X} (hs : selfOk nS cj s 0 = true) :
+    noC (trName nS) (tr (sRemap nS cj p s)) = true :=
+  noC_tr_remapH nS p cj _ (fun _ => ⟨_, rfl⟩) s false 0 hs
 
-theorem selfOk_apps (nS : String) (d : Nat) : ∀ (xs : List X) (f : X), selfOk nS f d = true →
-    (∀ x ∈ xs, selfOk nS x d = true) → selfOk nS (ExprSpec.apps f xs) d = true
+theorem selfOk_apps (nS : String) (cj : Nat) (d : Nat) : ∀ (xs : List X) (f : X), selfOk nS cj f d = true →
+    (∀ x ∈ xs, selfOk nS cj x d = true) → selfOk nS cj (ExprSpec.apps f xs) d = true
   | [], f, hf, _ => hf
-  | x :: xs, f, hf, hx => by
-    refine selfOk_apps nS d xs (.app f x) ?_ (fun y hy => hx y (List.mem_cons_of_mem _ hy))
-    simp [selfOk, hf, hx x List.mem_cons_self]
+  | x :: xs, f, hf, hx =>
+    selfOk_apps nS cj d xs (.app f x) (selfOk_app hf (hx x List.mem_cons_self)) (fun y hy => hx y (List.mem_cons_of_mem _ hy))
 
-/-- the emitter's loop call `nS (bv d) x₁ … xₘ` at depth `d` (`ExprSpec.emit`, `.cont`) passes `selfOk` -/
-theorem selfOk_call (nS : String) (d : Nat) (xs : List X) (hx : ∀ x ∈ xs, selfOk nS x d = true) :
-    selfOk nS (ExprSpec.apps (.c nS []) (.bv d :: xs)) d = true :=
-  selfOk_apps nS d xs _ (by simp [selfOk, Gen.isSelf]) hx
+/-- the front of a self-call -/
+theorem front_apps (nS : String) (cj : Nat) (d : Nat) : ∀ (xs : List X) (f : X) (m : Nat), Gen.callArgs nS f = some m → selfOkH nS cj true f d = true →
+    (∀ x ∈ xs, selfOk nS cj x d = true) →
+    Gen.callArgs nS (ExprSpec.apps f xs) = some (m + xs.length) ∧ selfOkH nS cj true (ExprSpec.apps f xs) d = true
+  | [], f, m, hm, hf, _ => ⟨hm, hf⟩
+  | x :: xs, f, m, hm, hf, hx => by
+    have h := front_apps nS cj d xs (.app f x) (m + 1) (by simp [Gen.callArgs, hm])
+      (by simp only [selfOkH, ite_true, Bool.and_eq_true]; exact ⟨hf, hx x List.mem_cons_self⟩) (fun y hy => hx y (List.mem_cons_of_mem _ hy))
+    rw [List.length_cons, show m + (xs.length + 1) = m + 1 + xs.length by omega]; exact h
+
+/-- the emitter's loop call at depth `d`: `nS` on `xs` with the counter `bv d` at its place (`ExprSpec.emit`, `.cont`) passes `selfOk` -/
+theorem selfOk_call (nS : String) (j : Nat) (d : Nat) (xs : List X) {cj : Nat} (hc : min j xs.length = cj) (hx : ∀ x ∈ xs, selfOk nS cj x d = true) :
+    selfOk nS cj (ExprSpec.apps (.c nS []) (mv j (.bv d :: xs))) d = true := by
+  have e : ExprSpec.apps (.c nS []) (mv j (.bv d :: xs)) = ExprSpec.apps (.app (ExprSpec.apps (.c nS []) (xs.take j)) (.bv d)) (xs.drop j) := by
+    simp only [mv, ExprSpec.apps, List.foldl_append, List.foldl_cons]
+  obtain ⟨h1, h2⟩ := front_apps nS cj d (xs.take j) (.c nS []) 0 (by simp [Gen.callArgs]) rfl (fun x h => hx x (List.mem_of_mem_take h))
+  rw [e]
+  refine selfOk_apps nS cj d _ _ ?_ (fun x h => hx x (List.mem_of_mem_drop h))
+  have hs : Gen.isSelf (some (nS, 0, 0, cj)) d (ExprSpec.apps (.c nS []) (xs.take j)) (.bv d) = true := by
+    simp only [Gen.isSelf, h1, List.length_take, hc, Nat.zero_add, beq_self_eq_true, Bool.and_self]
+  simp only [selfOk, selfOkH, hs, Bool.false_eq_true, ite_true, ite_false]; exact h2
 
 end Bridge.Close

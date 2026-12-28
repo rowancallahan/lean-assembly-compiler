@@ -70,7 +70,7 @@ theorem iteN_ne_defStr {r : String} (hr : r ∈ iteRootL) {x s : String} {n : Na
 /-- the def's own group: `.pd` or `.lp` (whose `sAux` comes from `A1`) -/
 def IsMain (d : Name) (A1 : List Thm) (r : RK) : Prop :=
   (∃ ps res b h, r = .pd ps res b d (d.str "eq") h) ∨
-  (∃ nS rest res z s iz isu h, trName nS = d ∧ r = .lp nS rest res z s iz isu (A1.reverse.filterMap thmRK) h)
+  (∃ nS cj rest res z s iz isu h, trName nS = d ∧ r = .lp nS cj rest res z s iz isu (A1.reverse.filterMap thmRK) h)
 
 /-- **the records of def `e`**: `ite` groups and aux records from its aux equations `A0 ++ A1` (distinct aux names,
 all at `trName e.1`), aux records from `A0` only, and one main group -/
@@ -90,7 +90,7 @@ theorem thmRK_names {t : Thm} {r : RK} (h : thmRK t = some r) :
 
 theorem isMain_not_it {d : Name} {A1 : List Thm} {r : RK} {t : Thm} (h : IsMain d A1 r) (ht : itRK t = some r) : False := by
   obtain ⟨s, rfl⟩ := itRK_it ht
-  rcases h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, h⟩ <;> cases h
+  rcases h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, _, h⟩ <;> cases h
 
 theorem isMain_not_thm {d : Name} {A1 : List Thm} {r : RK} {t : Thm} (h : IsMain d A1 r) (ht : thmRK t = some r) :
     False := by
@@ -101,7 +101,7 @@ theorem isMain_not_thm {d : Name} {A1 : List Thm} {r : RK} {t : Thm} (h : IsMain
     all_goals
       simp only [Option.some.injEq] at ht
       subst ht
-      rcases h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, h⟩ <;> cases h
+      rcases h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, _, h⟩ <;> cases h
 
 theorem defCls (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String × X × X) : DefCls sig kf e := by
   obtain ⟨n, ty, val⟩ := e
@@ -144,7 +144,7 @@ theorem defCls (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String 
             rcases hr with (⟨t, ht, h⟩ | ⟨t, ht, h⟩) | rfl
             · exact .inl ⟨t, List.mem_append.mpr ht, h⟩
             · exact .inr (.inl ⟨t, ht, h⟩)
-            · exact .inr (.inr (.inr ⟨n, _, _, _, _, _, _, _, rfl, rfl⟩))
+            · exact .inr (.inr (.inr ⟨n, _, _, _, _, _, _, _, _, rfl, rfl⟩))
           · intro r hr r' hr' hm hm'
             simp only [List.mem_append, List.mem_filterMap, List.mem_reverse, List.mem_singleton] at hr hr'
             rcases hr with (⟨t, _, h⟩ | ⟨t, _, h⟩) | rfl
@@ -212,7 +212,7 @@ theorem rec_names {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : Stri
     rw [hg] at hn
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
     exact .inr (.inl ⟨t, List.mem_append_left _ ht, k, hk, hn, .inl ⟨ht, h⟩⟩)
-  · rcases hm with ⟨ps, res, b, h, rfl⟩ | ⟨nS, rest, res, z, s, iz, isu, h, hd, rfl⟩
+  · rcases hm with ⟨ps, res, b, h, rfl⟩ | ⟨nS, cj, rest, res, z, s, iz, isu, h, hd, rfl⟩
     · simp only [RK.toG, gNames, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, Ent.name] at hn
       refine .inr (.inr ⟨.inl ⟨ps, res, b, h, rfl⟩, ?_⟩)
       rcases hn with rfl | rfl
@@ -220,8 +220,8 @@ theorem rec_names {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : Stri
       · exact .inr (.inl rfl)
     · simp only [RK.toG, gNames, List.map_cons, List.map_append, List.map_nil, List.mem_cons, List.mem_append,
         List.not_mem_nil, or_false, Ent.name] at hn
-      have hm : IsMain (trName e.1) (cA1 sig kf e) (.lp nS rest res z s iz isu ((cA1 sig kf e).reverse.filterMap thmRK) h) :=
-        .inr ⟨nS, rest, res, z, s, iz, isu, h, hd, rfl⟩
+      have hm : IsMain (trName e.1) (cA1 sig kf e) (.lp nS cj rest res z s iz isu ((cA1 sig kf e).reverse.filterMap thmRK) h) :=
+        .inr ⟨nS, cj, rest, res, z, s, iz, isu, h, hd, rfl⟩
       rcases hn with rfl | hn | rfl | rfl
       · exact .inr (.inr ⟨hm, .inl hd⟩)
       · simp only [List.map_flatten, List.mem_flatten, List.mem_map, List.map_map] at hn
@@ -453,7 +453,7 @@ theorem group_nodup {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trNa
     rw [hg, (auxNameOf_eq hk).1]
     simp only [List.nodup_cons, List.mem_singleton, List.not_mem_nil, not_false_eq_true, List.nodup_nil, and_true]
     exact fun h => str_ne_self k "eq" h.symm
-  · rcases hm with ⟨ps, res, b, h, rfl⟩ | ⟨nS, rest, res, z, s, iz, isu, h, hdn, rfl⟩
+  · rcases hm with ⟨ps, res, b, h, rfl⟩ | ⟨nS, cj, rest, res, z, s, iz, isu, h, hdn, rfl⟩
     · simp only [RK.toG, gNames, List.map_cons, List.map_nil, Ent.name, List.nodup_cons, List.mem_singleton,
         List.not_mem_nil, not_false_eq_true, List.nodup_nil, and_true]
       exact fun h => str_ne_self _ "eq" h.symm
@@ -581,7 +581,7 @@ theorem recNames_close {kf : Nat} {o : List (String × X × X)} (hD : ∀ e ∈ 
       · cases h
       · split at h <;> cases h
     · exact (isMain_not_it hm (t := ⟨(nm "x"), [], .zero, .bvar 0, .bvar 0, .bvar 0⟩) (by
-        rcases hm with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, h⟩ <;> cases h)).elim
+        rcases hm with ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, _, _, _, _, _, _, h⟩ <;> cases h)).elim
   · obtain ⟨⟨j, hj⟩, he'⟩ := aux_at ht hk
     rcases hnk with rfl | rfl
     · exact closeName_isAtR hd hj

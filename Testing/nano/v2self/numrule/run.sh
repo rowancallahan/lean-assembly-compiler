@@ -57,6 +57,8 @@ run "typed lets and blocks, every combination" python3 "$H/grid.py" "$O/rule/$C"
 run "random blocks in lets" python3 "$H/blk.py" "$O/rule/$C" "$O/blk" "$SEED" "$N"; head -40 "$O/run.out"
 run "loops, a match on the counter" python3 "$H/../counter/ctr_fuzz.py" "$O/rule/$C" "$O/ctr" "$SEED" "$N"; head -40 "$O/run.out"
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
+G=$(python3 -c 'import sys; print(sum(1 for b in open(sys.argv[1]).read().split("\n====\n") if b.strip()))' "$H/../fuzz/feat_hand/base_gaps.txt")
+if [ "$G" -lt 1 ] || [ "$(grep -c "^nano" "$O/gaps.out")" -lt "$G" ]; then echo "FAIL base_gaps.txt: $G programs, verdicts for $(grep -c '^nano' "$O/gaps.out")"; F=1; fi   # a crash is not a refusal
 if grep -q '^nano ok' "$O/gaps.out"; then echo "FAIL base_gaps.txt: accepted:"; grep '^nano ok' "$O/gaps.out"; F=1; else echo "== base_gaps: $(grep -c '^nano' "$O/gaps.out") programs, all refused"; fi
 selftest() { # selftest NAME MODE
   local l; MODE=$2 PLANT=1 CHECK="$O/$1/$C" python3 "$H/dense.py" "$O/p_$1" "$SEED" 1000 > "$O/p_$1.out" 2>&1 || true; l=$(head -1 "$O/p_$1.out"); echo "== planted mistake \`$1\`: $l"

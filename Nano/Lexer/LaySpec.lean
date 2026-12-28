@@ -154,6 +154,9 @@ def scopeTok (s : St) (c : Nat) : St :=
 `=>` -/
 def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
 
+/-- the bytes `a`, `b` after a `.` start a name, or are Lean's field index: one digit from 1 to 9 (Lean: no `p.01`; nano: no `p.10`) -/
+def afterDot (a b : UInt8) : Bool := LexSpec.isW a && (!LexSpec.isD a || (a != 48 && !LexSpec.isW b))
+
 /-- an arm `|` (R2): the top position is its match (then the first `|` sets the match's column, a later one is
 checked), or it opens one -/
 def bar (s : St) : St :=
@@ -355,7 +358,7 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
-      else if c == 46 then go f x (i + 1) (dotTok s (LexSpec.isW (x.getD (i + 1) 0)) (i != 0 && byte x (i - 1) == 32) (i != 0 && LexSpec.isW (x.getD (i - 1) 0)))
+      else if c == 46 then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)) (i != 0 && byte x (i - 1) == 32) (i != 0 && LexSpec.isW (x.getD (i - 1) 0)))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))

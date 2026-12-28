@@ -147,6 +147,28 @@ theorem dropInp_ty {D : List Sig} {Γ} : ∀ (ps : List Ps) (as : List (Nd × Ty
     | sh s => exact .cons (h0.2 _ h0.1) ih
   | [], _ :: _, hl, _ | _ :: _, [], hl, _ => by simp at hl
 
+/-- `dropInp_ty` for the arguments of a self-call, read before and after the counter -/
+theorem dropInp_ty2 {D : List Sig} {Γ} (j : Nat) (ps : List Ps) (a0 as : List (Nd × Ty)) (h0 : a0.length = (ps.take j).length) (h1 : as.length = (ps.drop j).length)
+    (t0 : ∀ i (h1 : i < (ps.take j).length) (h2 : i < a0.length), a0[i].2.fits (ps.take j)[i].kinds ∧ ∀ ks, a0[i].2.fits ks → TyN D Γ none a0[i].1 ks)
+    (t1 : ∀ i (h1 : i < (ps.drop j).length) (h2 : i < as.length), as[i].2.fits (ps.drop j)[i].kinds ∧ ∀ ks, as[i].2.fits ks → TyN D Γ none as[i].1 ks) :
+    TyL D Γ (dropInp ps ((a0 ++ as).map (·.1))) (ps.flatMap Ps.kinds) := by
+  have hl : (a0 ++ as).length = ps.length := by
+    rw [List.length_append, h0, h1, ← List.length_append, List.take_append_drop]
+  refine dropInp_ty ps _ hl ((zip_idx (G := fun p a => a.2.fits p.kinds ∧ ∀ ks, a.2.fits ks → TyN D Γ none a.1 ks) hl).2 fun x hx => ?_)
+  rw [show ps = ps.take j ++ ps.drop j by rw [List.take_append_drop], List.zip_append h0.symm] at hx
+  rcases List.mem_append.1 hx with hx | hx
+  · exact (zip_idx (G := fun p a => a.2.fits p.kinds ∧ ∀ ks, a.2.fits ks → TyN D Γ none a.1 ks) h0).1 t0 x hx
+  · exact (zip_idx (G := fun p a => a.2.fits p.kinds ∧ ∀ ks, a.2.fits ks → TyN D Γ none a.1 ks) h1).1 t1 x hx
+
+/-- `dropInp_ty` for a call: the arguments stand in the order of the source -/
+theorem dropInp_tyF {D : List Sig} {Γ} (j : Nat) (ps : List Ps) (as : List (Nd × Ty)) (hl : as.length = (mv j ps).length)
+    (h : ∀ i (h1 : i < (mv j ps).length) (h2 : i < as.length), as[i].2.fits (mv j ps)[i].kinds ∧ ∀ ks, as[i].2.fits ks → TyN D Γ none as[i].1 ks) :
+    TyL D Γ (dropInp ps (fr j (as.map (·.1)))) (ps.flatMap Ps.kinds) := by
+  have hl' : (fr j as).length = ps.length := by rw [fr_length, hl, mv_length]
+  rw [fr_map]
+  refine dropInp_ty ps _ hl' ((zip_idx (G := fun p a => a.2.fits p.kinds ∧ ∀ ks, a.2.fits ks → TyN D Γ none a.1 ks) hl').2 fun x hx => ?_)
+  exact (zip_idx (G := fun p a => a.2.fits p.kinds ∧ ∀ ks, a.2.fits ks → TyN D Γ none a.1 ks) hl).1 h x ((zip_fr j hl x).1 hx)
+
 theorem mkPairFlat_ty {D : List Sig} {Γ} {cs : List Nd} {ks : List Kd} (h : TyL D Γ cs ks) (hn : cs ≠ []) :
     TyN D Γ none (mkPairFlat cs) ks := by
   match cs, h with
@@ -292,33 +314,33 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     cases hk
     exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ hne ⟨m1, hl1, t1⟩
-    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ hne ⟨m0, hl0, t0⟩ ⟨m1, hl1, t1⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     rcases hS with hS | hS | hS
     · cases hS
     · rw [hself] at hS; cases hS
     · have hS' : S = some (sps.flatMap Ps.kinds) := by simp [hS, selfK, hself]
       subst hS'
-      have := dropInp_ty (D := DT cx) (Γ := Γ) _ _ hl1 (t1 Γ hΓ hl)
+      have := dropInp_ty2 (D := DT cx) (Γ := Γ) cx.sj sps _ _ hl0 hl1 (t0 Γ hΓ (by omega)) (t1 Γ (hΓ.mono m0) hl)
       exact .cont (mkPairFlat_ty this hne)
   case A.self =>
     -- G5: non-tail self-call
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ hfs _ ⟨m1, hl1, t1⟩
-    refine ⟨m1, fun Γ hΓ hl S ks _ hk => ?_⟩
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ hfs _ ⟨m0, hl0, t0⟩ ⟨m1, hl1, t1⟩
+    refine ⟨by omega, fun Γ hΓ hl S ks _ hk => ?_⟩
     have hk' : ks = cx.sres.kinds := by simpa [Ty.fits] using hk
     subst hk'
     have h0 := hΓ.2.2 _ (findEnv_mem hfs) rfl
     refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
-    · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl))
+    · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty2 cx.sj sps _ _ hl0 hl1 (t0 Γ hΓ (by omega)) (t1 Γ (hΓ.mono m0) hl))
     · simp [DT, hself]
   case A.call =>
     intro cx tl n r nx e ty r' nx' _ _ _ nc
     exact nc.imp id fun h Γ hΓ hl S ks _ hk => h Γ hΓ hl S ks hk
   case C =>
-    intro cx n r nx id d as r1 nx1 hd _ ⟨m1, hl1, t1⟩
+    intro cx n r nx id d as r1 nx1 hd _ _ ⟨m1, hl1, t1⟩
     refine ⟨m1, fun Γ hΓ hl S ks hk => ?_⟩
     cases hk
-    exact .call (ps := (sigOf d).1) (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
+    exact .call (ps := (sigOf d).1) (dropInp_tyF d.cj d.params _ hl1 (t1 Γ hΓ hl)) (DT_get hd)
   case G.nil =>
     intro cx ts nx; exact ⟨Nat.le_refl _, rfl, fun _ _ _ i h1 => by simp at h1⟩
   case G.cons =>
@@ -543,118 +565,52 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
     (h : pDef fuel defs ts = some (di, da, r)) :
     TyDef (defs.map sigOf ++ [sigOf di]) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
   obtain ⟨hE, -⟩ := p_all fuel
-  unfold pDef at h
-  split at h
-  · rename_i name ts0
-    split at h
-    · cases h
-    · split at h
-      · rename_i r0
-        obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · rename_i resT revSt hrev
-          split at h
-          · cases h
-          · split at h
-            · rename_i r2
-              obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · rename_i hokz
-                  split at h
-                  · rename_i nb r5
-                    obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                      simp only at h
-                      split at h
-                      · rename_i x hj
-                        split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h
-                        obtain ⟨rfl, rfl, rfl⟩ := h
-                        have hF := stateKinds_nf false revSt.reverse
-                        generalize stateKinds false revSt.reverse = ps at hZ hS hpz hps hF ⊢
-                        generalize trRes resT = res at hokz hj hps ⊢
-                        have hx := join_s hj; subst hx
-                        simp only [width_sum] at hpz hps ⊢
-                        generalize hL : ps.flatMap Ps.kinds = L at hpz hps ⊢
-                        obtain ⟨mz, tzz⟩ := hE _ _ _ _ _ _ _ _ hpz
-                        obtain ⟨ms, tss⟩ := hE _ _ _ _ _ _ _ _ hps
-                        refine ⟨⟨by simp [sigOf, Ps.kinds, hL]; omega, by show 1 + L.length ≤ nx2; omega,
-                          by simp [sigOf, Sh.kinds_length], ?_⟩, trivial, by simp⟩
-                        simp only [sigOf, List.flatMap_cons, Ps.kinds, hL]
-                        have hΓ : ([Kd.w] ++ L).map some ++ List.replicate (nx2 - (1 + L.length)) none =
-                            [some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none := by simp
-                        rw [hΓ]
-                        have eZ := lay_envT (mkEnv_lay 1 ps zn envZ hZ) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
-                        have eS := lay_envT (mkEnv_lay 1 ps sn envS hS) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
-                        rw [hL] at eZ eS
-                        have hlen : ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none).length = nx2 := by
-                          simp only [List.length_append, List.length_map, List.length_replicate, List.length_singleton]; omega
-                        refine TyB.loop (sk := L) (n := nx2 - (1 + L.length)) (by simp) ?_ ?_
-                        · have hz := tzz _ eZ (by omega) none _ (.inl rfl) (tyOk_fits (by simpa using hokz))
-                          simp only [DT, List.append_nil] at hz; exact hz.weak
-                        · have hs := tss ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none) ?_ (by omega)
-                            (some L) _ (.inr (.inr (by simp [selfK, hL]))) (join_fits hj rfl).1
-                          · simpa [DT, hL] using hs
-                          refine ⟨fun e he => ?_, (eS.mono (by omega)).2.1, fun e he hf => ?_⟩
-                          · rcases List.mem_cons.1 he with rfl | he
-                            · exact ⟨by simp [Ps.width]; omega, by rw [hlen]; simp [Ps.width]; omega, fun s hs => by cases hs⟩
-                            · exact (eS.mono (by omega)).1 e he
-                          · rcases List.mem_cons.1 he with rfl | he
-                            · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
-                            · exact (eS.mono (by omega)).2.2 e he hf
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · rename_i r2
-          obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · rename_i r4
-            rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
-            obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hbs
-            have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hbs] at this; exact this
-            simp only [hbs] at h
-            split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · rename_i hok
-                split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h
-                obtain ⟨rfl, rfl, rfl⟩ := h
-                simp only [Bool.not_eq_true', Bool.not_eq_false] at hok
-                obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hpe
-                refine ⟨⟨by simp [sigOf, hnpw], m, by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, fun hr => ?_⟩
-                · have he := lay_envT hlay [] (nx - npw) rfl hF
-                  rw [← hnpw] at he
-                  simp only [List.nil_append] at he
-                  have hb := t _ he (by simp only [List.length_append, List.length_map, List.length_replicate]; omega) none _ (.inl rfl) (tyOk_fits (by simpa using hok))
-                  simp only [DT, List.append_nil] at hb
-                  exact .plain hb.weak
-                · cases resT <;> simp_all [trRes]
-          · cases h
-        · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+    have hF := stateKinds_nf false (revSt.reverse.eraseIdx j)
+    rw [← hps] at hF
+    have hx := join_s hts; subst hx
+    rw [width_sum] at hnpw
+    subst hnpw
+    generalize hL : ps.flatMap Ps.kinds = L at *
+    obtain ⟨mz, tzz⟩ := hE _ _ _ _ _ _ _ _ hz
+    obtain ⟨ms, tss⟩ := hE _ _ _ _ _ _ _ _ hs
+    refine ⟨⟨by simp [sigOf, Ps.kinds, hL]; omega, by show 1 + L.length ≤ nx2; omega,
+      by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, by simp⟩
+    simp only [sigOf, List.flatMap_cons, Ps.kinds, hL]
+    have hΓ : ([Kd.w] ++ L).map some ++ List.replicate (nx2 - (1 + L.length)) none =
+        [some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none := by simp
+    rw [hΓ]
+    have eZ := lay_envT (mkEnv_lay 1 ps _ envZ heZ) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
+    have eS := lay_envT (mkEnv_lay 1 ps _ envS heS) [some Kd.w] (nx2 - (1 + L.length)) rfl hF
+    rw [hL] at eZ eS
+    have hlen : ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none).length = nx2 := by
+      simp only [List.length_append, List.length_map, List.length_replicate, List.length_singleton]; omega
+    refine TyB.loop (sk := L) (n := nx2 - (1 + L.length)) (by simp) ?_ ?_
+    · have hz := tzz _ eZ (by omega) none _ (.inl rfl) (tyOk_fits htz)
+      simp only [DT, List.append_nil] at hz; exact hz.weak
+    · have hs := tss ([some Kd.w] ++ L.map some ++ List.replicate (nx2 - (1 + L.length)) none) ?_ (by omega)
+        (some L) _ (.inr (.inr (by simp [selfK, hL]))) (join_fits hts rfl).1
+      · simpa [DT, hL] using hs
+      refine ⟨fun e he => ?_, (eS.mono (by omega)).2.1, fun e he hf => ?_⟩
+      · rcases List.mem_cons.1 he with rfl | he
+        · exact ⟨by simp [Ps.width]; omega, by rw [hlen]; simp [Ps.width]; omega, fun s hs => by cases hs⟩
+        · exact (eS.mono (by omega)).1 e he
+      · rcases List.mem_cons.1 he with rfl | he
+        · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
+        · exact (eS.mono (by omega)).2.2 e he hf
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+    obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hb
+    refine ⟨⟨by simp [sigOf, hnpw], m, by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, fun hr => ?_⟩
+    · have he := lay_envT hlay [] (nx - npw) rfl hF
+      rw [← hnpw] at he
+      simp only [List.nil_append] at he
+      have hb := t _ he (by simp only [List.length_append, List.length_map, List.length_replicate]; omega) none _ (.inl rfl) (tyOk_fits htb)
+      simp only [DT, List.append_nil] at hb
+      exact .plain hb.weak
+    · cases resT <;> simp_all [trRes]
 
 theorem pDefs_ok (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∃ nw : List DefI, ds = defs ++ nw ∧ nw.length = as.length ∧

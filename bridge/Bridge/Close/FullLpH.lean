@@ -109,7 +109,7 @@ theorem lpH_dot {o : List (String × X × X)} {kf : Nat} {e : String × X × X} 
 
 theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
-    ∀ m, (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+    ∀ m, (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
       (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG).contains m = true → closeName m = true := by
   intro m hm
   obtain ⟨a, hea, hdot⟩ := lpH_dot hc
@@ -117,7 +117,7 @@ theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   obtain ⟨r0, hr0, hr0'⟩ := root_ren hdot
   have hd : trName (Gen.renS a) ≠ .anonymous := by
     rw [Gen.trName_renS hdot]; split <;> exact Name.noConfusion
-  have hL : gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
+  have hL : gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0)
       (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1)).toG = trName e.1 ::
       (((lpSAux o kf e ps ls Mo fi z T0 s).map RK.toG).flatten.map Ent.name ++
         [(trName e.1).str "zero", (trName e.1).str "succ"]) := by
@@ -155,15 +155,15 @@ theorem lpH_closeG {o : List (String × X × X)} {kf : Nat} {e : String × X × 
 theorem lpPartsH_full {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsH (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
   have hG := lpH_closeG hc
   have hF : ∀ n, (fun _ : Name => false) n = true → closeName n = true := fun n h => by cases h
-  obtain ⟨K1, hK1⟩ := lpH_fuel (res :: ps.tail)
+  obtain ⟨K1, hK1⟩ := lpH_fuel (res :: restOf ps fi)
   refine ⟨max 19 K1, fun K hK => ?_⟩
   have h13 : 19 ≤ K := Nat.le_trans (Nat.le_max_left _ _) hK
   have hK' : K1 ≤ K := Nat.le_trans (Nat.le_max_right _ _) hK
   have hf := hK1 K hK'
-  have hT : ∀ (L : Name → Bool), (∀ n, L n = true → closeName n = true) → ∀ s' ∈ res :: ps.tail,
+  have hT : ∀ (L : Name → Bool), (∀ n, L n = true → closeName n = true) → ∀ s' ∈ res :: restOf ps fi,
       Engine.tyOk (tabOff (closeTab (Gen.progHeadsF kf (renameProg o))) L) Gen.fragEqs [] K (trS s') (.sort L1) = true :=
     fun L hL s' hs' => lpH_trS _ L hL s' K (hf s' hs')
   have e0 : ∀ (L : Name → Bool), tabOff (closeTab (Gen.progHeadsF kf (renameProg o))) (fun _ => false) = lpT o kf := by

@@ -39,6 +39,19 @@ theorem isWn_eq (b : UInt8) : isWn b.toNat = LexSpec.isW b := by
   have := h b.toNat b.toNat_lt
   rwa [UInt8.ofNat_toNat] at this
 
+def isDn (b : Nat) : Bool := Nat.ble 48 b && Nat.ble b 57
+theorem isDn_eq (b : UInt8) : isDn b.toNat = LexSpec.isD b := by
+  have h : ∀ n : Nat, n < 256 → isDn n = LexSpec.isD (UInt8.ofNat n) := by decide +kernel
+  have := h b.toNat b.toNat_lt
+  rwa [UInt8.ofNat_toNat] at this
+/-- `LaySpec.afterDot` -/
+def dotN (a b : Nat) : Bool := isWn a && (!isDn a || (!(Nat.beq a 48) && !isWn b))
+theorem dotN_eq (a b : UInt8) : dotN a.toNat b.toNat = LaySpec.afterDot a b := by
+  have h : ∀ n : Nat, n < 256 → (!(Nat.beq n 48)) = (UInt8.ofNat n != 48) := by decide +kernel
+  have := h a.toNat a.toNat_lt
+  rw [UInt8.ofNat_toNat] at this
+  simp only [dotN, LaySpec.afterDot, isWn_eq, isDn_eq, this]
+
 /-! ## the scan: `LaySpec`'s functions on the number (`N`: the text, `L`: its length) -/
 open LexSpec (DEF PRIV STRUCT INDU END NS SEC)
 
@@ -179,7 +192,7 @@ def stp (N L : Nat) (i : Nat) (s : St) : Nat × St :=
       ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome })
   else if c == 61 then
     (if byt N (i + 1) == 62 then ((i + 2), (opTok s 2 (s.col + 2))) else ((i + 1), (opTok s 0 (s.col + 1))))
-  else if c == 46 then ((i + 1), (dotTok s (isWn (byt N (i + 1))) (i != 0 && byt N (i - 1) == 32) (i != 0 && isWn (byt N (i - 1)))))
+  else if c == 46 then ((i + 1), (dotTok s (dotN (byt N (i + 1)) (byt N (i + 2))) (i != 0 && byt N (i - 1) == 32) (i != 0 && isWn (byt N (i - 1)))))
   else if isWn (byt N i) then
     let j := wordEndN N L L i
     ((j, (wordN N L i j (nlSN N L i j s))))
@@ -207,6 +220,7 @@ theorem sl_eq : ∀ (n i : Nat), sl (num x) x.length i n = (x.drop i).take n
       simp [byte, List.getElem?_eq_getElem h]
     · rename_i h; rw [List.drop_eq_nil_of_le (by omega)]; rfl
 
+theorem dotN_eq' (i j : Nat) : dotN (byte x i) (byte x j) = afterDot (x.getD i 0) (x.getD j 0) := dotN_eq _ _
 theorem isW_eq' (i : Nat) : isWn (byte x i) = LexSpec.isW (x.getD i 0) := isWn_eq _
 theorem isW_eq (i : Nat) : isWn (byt (num x) i) = LexSpec.isW (x.getD i 0) := by rw [byt_num]; exact isWn_eq _
 
@@ -242,7 +256,7 @@ theorem go_run : ∀ (f i : Nat) (s : St), (go f x i s).1 = fin x.length (run (n
     have ih : ∀ j t, (go f x j t).1 = g (j, t) := fun j t => (go_run f j t).trans (hg _)
     simp only [run]; rw [hg]
     by_cases h : i < x.length
-    · simp only [go, ite_eq_left h, stp, byt_num, openN_eq, closeN_eq, isW_eq', findB_eq, blk_eq, pre_eq, wordEnd_eq, nlS_eq, word_eq, apply_ite Prod.fst, apply_ite g, con_fst, ih]
+    · simp only [go, ite_eq_left h, stp, byt_num, openN_eq, closeN_eq, isW_eq', dotN_eq', findB_eq, blk_eq, pre_eq, wordEnd_eq, nlS_eq, word_eq, apply_ite Prod.fst, apply_ite g, con_fst, ih]
     · simp only [ite_eq_right h]; rw [← ih]
       cases f <;> simp [go, h]
 end
@@ -364,7 +378,7 @@ theorem go_one (x : List UInt8) (f i : Nat) (s : St) (h : i < x.length) :
   by_cases h61 : (byte x i == 61) = true
   · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
   by_cases h46 : (byte x i == 46) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_true, ite_false, isW_eq', con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_true, ite_false, isW_eq', dotN_eq', con]
   simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
   split <;> rfl
 

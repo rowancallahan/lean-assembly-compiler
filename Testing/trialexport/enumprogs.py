@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums and `Bool` (Testing/nano/enumnative: cases.py, names.py, grid.py; boolnative/cases.py, real.py; enumeq/cases.py, grid.py); is its table the function Lean means?
-1. Every program of ACC of the three cases.py must be proved.
+"""TRIAL: enumprogs.py DIR EVERY [JOBS]: nano's own front end reads enums and `Bool` (Testing/nano/enumnative: cases.py, names.py, grid.py; boolnative/cases.py, real.py; enumeq/cases.py, grid.py, mix.py); is its table the function Lean means?
+1. Every program of ACC of the three cases.py and of mix.py (with short forms of structures and a loop's counter at any place) must be proved.
 2. Every EVERY-th program of names.py and grid.py, and of the three sets of real.py (facts: every 4th at least), every 6 * EVERY-th of enumeq/grid.py: proved, or refused by nano or Lean; at least 1 in 5 proved, no timeout.
 3. Faults: Lean gets the program, nano a text in which the PATTERNS have other constructors (the values stay): `swap`: the first two of the enum; `other`: numbered as in another
    enum; `last`: the last two arms of a match exchanged; `bool`: the arms of `true` and `false` exchanged, or
@@ -13,12 +13,13 @@ from oracle import check
 from differ import differ
 def load(d, f): s = importlib.util.spec_from_file_location(d + f, f'{H}/../nano/{d}/{f}.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 boolcases, eqcases, eqgrid = load('boolnative', 'cases'), load('enumeq', 'cases'), load('enumeq', 'grid')
+own = sys.modules['cases']; sys.modules['cases'] = eqcases; mix = load('enumeq', 'mix'); sys.modules['cases'] = own      # mix.py imports enumeq's cases
 def items(P):
     L = []
     for n, u, t in P: open(f'{D}/{n}.lean', 'w').write(u); open(f'{D}/{n}.nano', 'w').write(t); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.nano'))
     return L
 bad = 0
-A = [*cases.ACC.items(), *boolcases.ACC.items(), *eqcases.ACC.items()]; F = [(f'a{i}', t) for i, (_, t) in enumerate(A)]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
+A = [*cases.ACC.items(), *boolcases.ACC.items(), *eqcases.ACC.items(), *mix.ACC.items()]; F = [(f'a{i}', t) for i, (_, t) in enumerate(A)]; R = check(items([(n, t, t) for n, t in F]), jobs=J)
 for x, (k, _) in zip(R, A):
     if x['verdict'] != 'proved': bad += 1; print('FIXED PROGRAM', k, x['verdict'], x['detail'][:600])
 K = [(p, n, u) for p in names.PLACES for n in names.NAMES for u in names.USES]
@@ -53,5 +54,7 @@ for i, x in differ([(i, *W[i]) for i in pr], J).items():
     if x is not None: bad += 1; print('PROVED, BUT NANO READS ANOTHER PROGRAM', i, 'input', x, '\n' + W[i][0], '\n' + W[i][1])
 by = {k: collections.Counter(x['verdict'] for x in Z if x['id'].startswith(k)) for k in ('swap', 'other', 'last', 'bool', 'eq')}
 for k, v in by.items(): print(k, dict(v)); assert v['different'] * 2 >= sum(v.values()) and sum(v.values()) >= 20, ('the damage is not noticed', k, v)
+for x in Z:
+    if x['verdict'] in ('timeout', 'tool_bug'): print('NO ANSWER', x['id'], x['verdict'], x['detail'][:300], '\n' + W[x['id']][0], '\n' + W[x['id']][1])
 assert z['timeout'] + z['tool_bug'] == 0, z
 print(f'{len(F)} fixed programs with enums or Bool; names, grid, facts: {dict(c)}; damaged: {dict(z)}, the {len(pr)} proved ones with equal outputs; {bad} bad'); sys.exit(bad > 0)

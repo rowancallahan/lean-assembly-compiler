@@ -7,7 +7,7 @@ D, SEED, N = os.path.abspath(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); J
 H = os.path.dirname(os.path.abspath(__file__)); os.makedirs(D, exist_ok=True); os.environ['OUT'] = D + '/out'; sys.path[:0] = [H, H + '/../nano/structnative']
 from oracle import check
 import fuzz
-STRUCT_REFUSED = {'p_lit_let_anon', 'p_lit_let_field', 'literals', 'match_gives_struct', 'match_gives_struct_loop'}      # the first two: NUM_RULE.md; the others: the types stage does not take the form
+STRUCT_REFUSED = {'p_lit_let_anon', 'p_lit_let_field', 'literals'}      # the first two: NUM_RULE.md; the last: the types stage does not take the form
 def items(P):
     L = []
     for n, s in P: open(f'{D}/{n}.lean', 'w').write(s); open(f'{D}/{n}.nano', 'w').write(s); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.nano'))
