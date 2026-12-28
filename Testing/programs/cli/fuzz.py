@@ -113,6 +113,21 @@ def _():
     if "c" in g and n == 2: a[0] = trset(True)  # GNU has a rule of its own for -c with a class and a second set
     a = [w if w[:1] != "-" else "_" + w for w in a]
     return f + (a if R.random() < .95 else R.choice([a[:-1], a + ["a", "b"], a[:1] + [""], ["-Q"]])), [], data([b"abcxyz012 AZ-:\n\t\\", bytes(range(256)), b"aab\n", b"a  \n"])
+@tool("pathchk")
+def _(): return ["-p"] + some("-P") + ([R.choice(["a/", "abc._-/", "/", "-a/", "a b"]) * R.choice([1, 3, 40, 128]) + "".join(R.choices("aZ0/._-" + "% " * (R.random() < .2), k=R.choice([0, 1, 5, 14, 15, 16]))) for _ in range(R.randint(1, 3))] if R.random() < .97 else []), [], b""
+def tnum(): return R.choice(["", "-", "+"]) + R.choice(["0", "00", "1", "7", "007", "12", "99999999999", "x", ""][:R.choice([7, 9])])
+def tword(): return R.choice(["", "a", "b", "ab", "!", "=", "-n", "(", ")", "-z", "-eq", "1", "01"])
+def texpr(n):
+    r = R.random()
+    if n == 3 and r < .4: return [tnum(), R.choice(["-eq", "-ne", "-lt", "-le", "-gt", "-ge"]), tnum()]
+    if n == 3 and r < .7: return [tword(), R.choice(["=", "==", "!="]), tword()]
+    if n > 1 and r < .85: return ["!"] + texpr(n - 1)
+    if n > 2 and r < .95: return ["("] + texpr(n - 2) + [")"]
+    return [tword() for _ in range(n)]
+@tool("test")
+def _(): return texpr(R.choice([0, 1, 2, 3, 3, 3, 4, 4])), [], b""
+@tool("uuencode")
+def _(): return some("-m") + [R.choice(["name", "a b", "x"])] + ["y"] * (R.random() < .02), [], data()
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
