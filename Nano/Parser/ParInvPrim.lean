@@ -6,30 +6,6 @@ import Nano.Parser.ParRunPrim
 namespace ParInv
 open C BufL ParSpec ParRun
 
-theorem ShapeCode.det {h : Buf} {c : UInt64} {s s' : Sh} (r : ShapeCode h c s) (r' : ShapeCode h c s') : s = s' := by
-  induction r generalizing s' with
-  | uw => cases r' with
-    | uw => rfl
-    | pr h5 => simp at h5
-  | bf => cases r' with
-    | bf => rfl
-    | pr h5 => simp at h5
-  | ls => cases r' with
-    | ls => rfl
-    | pr h5 => simp at h5
-  | nt => cases r' with
-    | nt => rfl
-    | pr h5 => simp at h5
-  | pr h5 _ el er _ _ _ iha ihb =>
-    cases r' with
-    | uw => simp at h5
-    | bf => simp at h5
-    | ls => simp at h5
-    | nt => simp at h5
-    | pr _ _ el' er' _ ra rb =>
-      subst el er el' er'
-      rw [iha ra, ihb rb]
-
 /-- a small Nat as a machine word compares like the Nat -/
 theorem u_beq {p : Nat} (hp : p < 2 ^ 64) (c : Nat) (hc : c < 2 ^ 64) : (p.toUInt64 == c.toUInt64) = decide (p = c) := by
   by_cases e : p = c

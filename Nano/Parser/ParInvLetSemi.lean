@@ -43,12 +43,10 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
     have ft : ShOpt H2 (bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3)) top.sh := by
       have := rt.fields.2.2.2.1; simp only [fld] at this; rw [o0]; simpa [evs] using this
     generalize ew : bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3) = w at hs ft ⊢
-    by_cases w4 : w = 4
-    · simp only [w4, beq_self_eq_true, ite_true] at hs; exact absurd (stat0 _ (by rw [← hH2]; simp [length_bset]; omega)) hs
-    · have nw : (w == 4) = false := by simpa using w4
-      simp only [nw, Bool.false_eq_true, ite_false] at hs ⊢
-      have nnt : top.sh ≠ some .nt := by
-        intro e; rw [e] at ft; exact w4 (ShapeCode.nt_code ft)
+    · simp only [beq_iff_eq] at hs ⊢
+      have ft : ShOpt H2 (if w = 0 then 4 else w) (some (top.sh.getD .nt)) := ft.toNt
+      have hcw : cw (some (top.sh.getD .nt)) = cw top.sh := by cases top.sh <;> rfl
+      generalize (if w = 0 then 4 else w) = w at hs ft ⊢
       have s11 : bget H2 11 = st.nx.toUInt64 := R2.nx
       have j4 : (bget H2 4).toNat = st.binds.length := R2.binds.1
       rw [s11] at hs ⊢
@@ -85,8 +83,9 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       generalize hH4 : v1 (v1 H2 12 st.nx.toUInt64 (bget H2 4)) 1 0 (b01 tl) = H4 at hs R4' st4 sh24
       have R4 := R4'
       have l4 := (rep_bounds R4).2.1
-      have ft4 : ShOpt H4 w top.sh := ft.frame sh24
+      have ft4 : ShOpt H4 w (some (top.sh.getD .nt)) := ft.frame sh24
       have eW := v9_cw ft4
+      rw [hcw] at eW
       simp only [eW] at hs ⊢
       rw [bget_bset_eq _ _ _ _ rfl (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)] at hs ⊢
       have R5 := rep_31 R4 (cw top.sh).toUInt64
@@ -106,9 +105,9 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       have sh6 : ShTabAgree H4 (bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64) :=
         fun i x y => by rw [bget_bset_other _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
           bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
-      have R7 := rep_v6 R6 a st.nx.toUInt64 w x st.nx top.sh (nameAt_ts R1.tokens R6.tokens R1.tsLen ea1) rfl (ft4.frame sh6) hs
+      have R7 := rep_v6 R6 a st.nx.toUInt64 w x st.nx (some (top.sh.getD .nt)) (nameAt_ts R1.tokens R6.tokens R1.tsLen ea1) rfl (ft4.frame sh6) hs
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R7⟩
-      simp [stepF, et, evs, nnt, hcapN]
+      simp [stepF, et, evs, hcapN]
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
     simp only [n] at hs; exact absurd (stat0 _ (by omega)) hs
 

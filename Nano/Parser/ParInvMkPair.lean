@@ -46,7 +46,7 @@ theorem v5_stat (h : Buf) (c a b w t n : UInt64) (h0 : bget h 0 = 0) : bget (v5 
 
 /-! ## task 42: `mkPair` (v107) -/
 theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkPair :: fs))
-    (hnf : fs.all (fun f => !f.isFlat)) (hv2 : 2 ≤ st.vals.length) (hsv : ∀ x ∈ st.vals, x.sh.isSome)
+    (hnf : fs.all (fun f => !f.isFlat)) (hv2 : 2 ≤ st.vals.length)
     (hc20 : ∀ v ∈ st.vals, cw v.sh < 2 ^ 20) (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF .mkPair st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨E, _, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
@@ -58,11 +58,13 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cX
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cY
+  generalize f2 : (if cX = 0 then 1 else cX) = dX
+  generalize f1 : (if cY = 0 then 1 else cY) = dY
   generalize p2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 4) = pX
   generalize p1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = pY
   have ev : step h = (if pX == 0 then if pY == 0 then
-      v5 (v10 16777216 h1 cX cY 0) 6 2 0 (bget (v10 16777216 h1 cX cY 0) 25) 0 2 else bset h1 0 0 else bset h1 0 0) := by
-    rw [E]; simp only [Frame.code, v96, v107, e2, e1, p2, p1]; simp
+      v5 (v10 16777216 h1 dX dY 0) 6 2 0 (bget (v10 16777216 h1 dX dY 0) 25) 0 2 else bset h1 0 0 else bset h1 0 0) := by
+    rw [E]; simp only [Frame.code, v96, v107, e2, e1, p2, p1, beq_iff_eq, f2, f1]; rfl
   rw [ev] at hs ⊢
   obtain ⟨vy, vx, rest, evs⟩ : ∃ vy vx rest, st.vals = vy :: vx :: rest := by
     match hv : st.vals with
@@ -77,27 +79,28 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   simp only [fld, show ((0 : Nat) + 1).toUInt64 = 1 from rfl, show ((1 : Nat) + 1).toUInt64 = 2 from rfl] at fY fX
   rw [e1, p1] at fY; rw [e2, p2] at fX
   simp only [evs, List.getElem_cons_zero, List.getElem_cons_succ] at fY fX
-  obtain ⟨l, hxl⟩ := Option.isSome_iff_exists.mp (hsv vx (by rw [evs]; simp))
-  obtain ⟨rr, hyr⟩ := Option.isSome_iff_exists.mp (hsv vy (by rw [evs]; simp))
-  have sX := fX.2.2.2.1; have sY := fY.2.2.2.1
-  rw [hxl] at sX; rw [hyr] at sY
-  simp only [ShOpt] at sX sY
+  have sX : ShapeCode h1 dX (vx.sh.getD .uw) := by rw [← f2]; exact fX.2.2.2.1.toUw
+  have sY : ShapeCode h1 dY (vy.sh.getD .uw) := by rw [← f1]; exact fY.2.2.2.1.toUw
+  have hX : (vx.sh.getD .uw).width = cw vx.sh := by cases vx.sh <;> rfl
+  have hY : (vy.sh.getD .uw).width = cw vy.sh := by cases vy.sh <;> rfl
+  have hlw : (vx.sh.getD .uw).width < 2 ^ 20 := by rw [hX]; exact hc20 vx (by rw [evs]; simp)
+  have hrw : (vy.sh.getD .uw).width < 2 ^ 20 := by rw [hY]; exact hc20 vy (by rw [evs]; simp)
+  generalize hl : vx.sh.getD .uw = l at sX hlw
+  generalize hr : vy.sh.getD .uw = rr at sY hrw
   have dead : bget (bset h1 0 0) 0 = 0 := bget_bset_zero h1
   cases hpx : vx.pend
   · cases hpy : vy.pend
     · have zx : pX = 0 := by rw [fX.2.2.2.2, hpx]; rfl
       have zy : pY = 0 := by rw [fY.2.2.2.2, hpy]; rfl
       simp only [zx, zy, beq_self_eq_true, ite_true] at hs ⊢
-      have hs2 : bget (v10 16777216 h1 cX cY 0) 0 ≠ 0 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
-      have hlw : l.width < 2 ^ 20 := by have := hc20 vx (by rw [evs]; simp); rw [hxl] at this; exact this
-      have hrw : rr.width < 2 ^ 20 := by have := hc20 vy (by rw [evs]; simp); rw [hyr] at this; exact this
-      obtain ⟨nl, nr, hsum, R2⟩ := rep_intern R1 cX cY l rr sX sY hlw hrw hs2
-      have w2 : ShOpt (v10 16777216 h1 cX cY 0) (bget (v10 16777216 h1 cX cY 0) 25) (some (.p l rr)) :=
+      have hs2 : bget (v10 16777216 h1 dX dY 0) 0 ≠ 0 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
+      obtain ⟨nl, nr, hsum, R2⟩ := rep_intern R1 dX dY l rr sX sY hlw hrw hs2
+      have w2 : ShOpt (v10 16777216 h1 dX dY 0) (bget (v10 16777216 h1 dX dY 0) 25) (some (.p l rr)) :=
         R2.ty _ rfl
       obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 2 6 2 0 (some (.p l rr)) false _ w2 (by decide) (fun _ _ => ⟨by decide, by decide⟩)
         (by decide) hs
       refine ⟨[], st', ?_, R3⟩
-      simp only [stepF, evs, hxl, hyr, hpx, hpy, Bool.or_false, Bool.false_eq_true, ite_false, nl, nr, or_self,
+      simp only [stepF, evs, hl, hr, hpx, hpy, Bool.or_false, Bool.false_eq_true, ite_false, nl, nr, or_self,
         show ¬ 2 ^ 20 ≤ l.width + rr.width by omega]
       rw [show (vy :: vx :: rest) = st.vals from evs.symm, em]; rfl
     · have zy : pY = 1 := by rw [fY.2.2.2.2, hpy]; rfl

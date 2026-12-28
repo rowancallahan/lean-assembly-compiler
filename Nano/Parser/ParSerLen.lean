@@ -66,7 +66,7 @@ theorem len_all (f : Nat) :
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb
     simp only [L, Nd.ser, List.length_cons, List.length_append] at nw nb ⊢; omega
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ _ na nb nt ne
     simp only [L, Nd.ser, List.length_cons, List.length_append] at na nb nt ne ⊢; omega
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; omega

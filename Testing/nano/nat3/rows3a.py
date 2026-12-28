@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""rows3a.py CHECK DIR : hand-made rows for part 3a of NAT_STEP3.md; every row is run through nano's rules (CHECK: numrule/check.lean) and through Lean.  UNPROVEN test glue.
+Each row: the verdict nano must give (`ok`, or the stage that refuses), then the text.  Exit 1 if the verdict is another, if nano accepts what Lean refuses, or if a value differs.
+Condition a..d: the parent's conditions; `late`: a number whose type comes late; `field`: a Nat where a UInt64 is wanted."""
+import os, re, subprocess, sys
+H = os.path.dirname(os.path.abspath(__file__)); LEAN = os.environ.get("LEAN", "lean"); PRE = open(f"{H}/../../../Nano/Main/Prelude.lean").read()
+HEAD = """def sel (c : UInt64) : Nat := if c < 3 then 2 else if c < 100 then 5 else 9
+def mix (c : UInt64) (i : Nat) : UInt64 := if i < 4 then c else c * 3
+def hu (c : UInt64) : UInt64 := c + 1
+structure P where
+  a : UInt64
+  b : UInt64
+"""
+TAIL = "\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (sel (rd x 1)) (sel (rd x 2)))\n"
+R = []
+def row(k, v, body, pre=""): R.append((k, v, HEAD + pre + "def g (a : UInt64) (n k : Nat) : UInt64 :=\n  " + body + TAIL))
+def loop(k, v, text, call="f n k a"): row(k, v, call, text + "\n")
+# late: `let q := <plain number>` has the type Nat
+for v, b in [("ok", "let q := 3; if q < k then a else 1"), ("ok", "let q := if a < 5 then 3 else 4; if q < k then a else 1"), ("ok", "let q := if a < 5 then 3 else 4; mix a q"), ("ok", "let q := if a < 5 then 3 else k; mix a q"),
+             ("ok", "let q := (if a < 5 then 3 else if n < k then 4 else 5); mix a q"), ("ok", "if 3 < k then a else 1"), ("ok", "if k > 3 then a else 1"), ("ok", "if 3 = k then a else 1"), ("ok", "if 3 < 5 then a else 1"),
+             ("ok", "if (if a < 5 then 3 else 4) < k then a else 1"), ("ok", "if k < (if a < 5 then 3 else 4) then a else 1"), ("ok", "let q := sel 3; mix a q"), ("ok", "let q := hu 3; a + q"), ("ok", "let q := 3; mix a (sel a)"),
+             ("parse", "let q := 3; a + q"), ("parse", "let q := 3; hu q"), ("parse", "let q := if a < 5 then 3 else 4; a + q"), ("parse", "let q := 3; if q < a then 1 else 2"), ("parse", "let q := hu 3; if q < k then 1 else 2"),
+             ("parse", "let q := sel 3; hu q"), ("parse", "let q := if a < 5 then a else k; 1"), ("parse", "let q := if a < 5 then 3 else a; if q < k then 1 else 2"),
+             ("num", "let q := match a with | 0 => 3 | _ => 4; if a < 3 then 1 else 2"), ("num", "let q := match a with | 0 => 3 | _ => 4; mix a q"), ("num", "let q := match a with | 0 => 3 | _ => k; mix a q"),
+             ("ok", "match n with | 0 => 3 | 2 => a | _ => 7"), ("ok", "match n with | 5 => 3 | _ => a"), ("parse", "match n with | 0 => n | _ => a"),
+             ("parse", "let (p, q) := (3, a); mix q p"), ("num", "let (p, q) := (3, a); q"), ("num", "let (p, q) := (3, a); q + p"), ("parse", "let (p, q) := (k, a); q"), ("desugar", "let q := (3 : UInt64); a + q"), ("ok", "let q : UInt64 := 3; a + q")]: row("late", v, b)
+# field (d)
+for v, b in [("ok", "let s := P.mk a 3; s.a + s.b"), ("ok", "let s : P := { a := 3, b := a }; s.a + s.b"), ("parse", "let s := P.mk a k; s.a"), ("parse", "let s : P := { a := k, b := a }; s.a"), ("parse", "let s := P.mk k a; s.a"), ("parse", "let s : P := ⟨a, k⟩; s.a"),
+             ("parse", "let s := P.mk a (sel a); s.a"), ("parse", "let s : P := { a := a, b := sel a }; s.a"), ("parse", "let q := 3; let s := P.mk a q; s.a"), ("parse", "let s : P := P.mk a 3; let r : P := { s with b := k }; r.b"), ("parse", "let s : P := P.mk a 3; let r : P := { s with b := sel a }; r.b"), ("ok", "let s : P := P.mk a 3; let r : P := { s with b := 4 }; r.b"),
+             ("parse", "fs (P.mk a k)"), ("parse", "fs { a := a, b := k }"), ("parse", "fs ⟨k, a⟩"), ("parse", "fs (P.mk a (sel a))"), ("parse", "(P.mk a k).a"), ("parse", "let s := if a < 3 then P.mk a k else P.mk a 1; s.a")]: row("field", v, b, "def fs (s : P) : UInt64 := s.a\n")
+for v, e in [("parse", "P.mk c (len' x)"), ("parse", "{ a := c, b := len' x }"), ("parse", "⟨c, len' x⟩"), ("ok", "P.mk c (len x)")]: row("field", v, "a", f"def mk (x : List UInt8) (c : UInt64) : P := {e}\n")
+# a: which places are the counter's
+A = "def f : Nat → Nat → UInt64 → UInt64\n"
+loop("a", "ok", A + "  | 0, z, a => a\n  | j + 1, i, a => if i < 4 then a + 1 else f j i (a + 1)")
+loop("a", "ok", A + "  | z, 0, a => a\n  | i, j + 1, a => if i < 4 then a + 1 else f i j (a + 1)")
+loop("a", "ok", A + "  | j + 1, i, a => if i < 4 then a + 1 else f j i (a + 1)\n  | 0, z, a => a")
+for v, t in [("desugar", "  | 0, 0, a => a\n  | j + 1, i + 1, a => f j i (a + 1)\n  | z, w, a => 7"), ("desugar", "  | 0, 0, a => a\n  | j + 1, i, a => f j i (a + 1)"), ("desugar", "  | 0, 3, a => a\n  | j + 1, i, a => f j i (a + 1)"), ("desugar", "  | 0, z, a => a\n  | j + 1, i + 1, a => f j i (a + 1)\n  | j + 1, 0, a => a"),
+             ("desugar", "  | 0, z, a => a\n  | j + 1, 3, a => f j 3 (a + 1)\n  | j + 1, i, a => f j i (a + 1)"), ("parse", "  | 0, z, a => a\n  | i, j + 1, a => f i j (a + 1)"), ("desugar", "  | 0, z, a => a\n  | j + 2, i, a => f j i (a + 1)\n  | 1, i, a => a"), ("desugar", "  | 1, z, a => a\n  | j + 1, i, a => f j i (a + 1)"),
+             ("desugar", "  | z, i, a => a")]: loop("a", v, A + t)
+# b: the counter's argument in a recursive call
+for v, t in [("parse", "f i j (a + 1)"), ("parse", "f i i (a + 1)"), ("parse", "f 2 i (a + 1)"), ("parse", "f (sel a) i (a + 1)"), ("parse", "let j := i; f j i (a + 1)"), ("parse", "let j := 2; f j i (a + 1)"), ("parse", "let j := sel a; f j i (a + 1)"), ("desugar", "(fun j => f j i (a + 1)) i"),
+             ("parse", "f (if a < 3 then j else i) i (a + 1)"), ("parse", "f (j) j (a + 1)"), ("desugar", "f k i (a + 1)"), ("parse", "f j (f j i a) a"), ("parse", "f j i j"), ("ok", "let q := i; f j q (a + 1)"), ("ok", "let i := sel a; f j i (a + 1)"), ("ok", "f j 2 (a + 1)")]: loop("b", v, A + "  | 0, z, a => a\n  | j + 1, i, a => " + t)
+# c: `match n with` in the def's body
+M = "def f (lim n : Nat) (a : UInt64) : UInt64 :=\n"
+for v, t in [("ok", "  match n with\n  | 0 => a\n  | j + 1 => if lim < 4 then a else f lim j (a + 1)"), ("ok", "  match lim with\n  | 0 => a\n  | j + 1 => if n < 4 then a else f j n (a + 1)"), ("parse", "  match n with\n  | 0 => a\n  | j + 1 => f j lim (a + 1)"), ("desugar", "  match n with\n  | 0 => a\n  | j + 1 => f j n (a + 1)"),
+             ("desugar", "  match n with\n  | 0 => a\n  | j + 1 => f lim n (a + 1)"), ("ok", "  match n with\n  | 0 => a\n  | 3 => 7\n  | _ => a + 1"), ("ok", "  match lim with\n  | 0 => if n < 4 then a else 1\n  | _ => if n < 4 then 2 else a"), ("desugar", "  match n, lim with\n  | 0, 0 => a\n  | j + 1, i => f i j (a + 1)\n  | 0, i => a")]: loop("c", v, M + t)
+INS = [[0, 0, 0], [1, 2, 200], [3, 50, 1], [250, 200, 50]]
+def main():
+    check, D = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); os.makedirs(D, exist_ok=True); bad = 0; n = len(R); narrow = 0
+    open(f"{D}/ins", "w").write("\n".join(" ".join(map(str, i)) for i in INS) + "\n")
+    for i, (_, _, t) in enumerate(R): open(f"{D}/{i}.lean", "w").write(t)
+    open(f"{D}/list", "w").write("".join(f"{D}/{i}.lean\n" for i in range(n)))
+    V = [l.split(" ", 1)[1] for l in subprocess.run([check, f"{D}/list", f"{D}/ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(V) == n
+    s = PRE; rng = []
+    for i, (_, _, t) in enumerate(R):
+        a = s.count("\n") + 1; s += f"namespace Q{i}\n{t}" + "".join(f"#eval IO.println (\"@{i} {j} \" ++ \" \".intercalate ((m {x}).map fun b => toString b.toNat))\n" for j, x in enumerate(INS)) + f"end Q{i}\n"; rng.append((a, s.count("\n")))
+    open(f"{D}/all.lean", "w").write(s); p = subprocess.run([LEAN, "-DmaxErrors=1000000", f"{D}/all.lean"], capture_output=True, text=True); o = p.stdout + p.stderr
+    err = {int(x) for x in re.findall(r"all\.lean:(\d+):\d+: error", o)}; val = {(int(a), int(b)): c for a, b, c in re.findall(r"(?m)^@(\d+) (\d+) ([\d ]+)$", o)}
+    for i, (k, want, t) in enumerate(R):
+        rej = any(rng[i][0] <= e <= rng[i][1] for e in err); st = V[i].split(" ")[0]; f = ""
+        if st != want: f = f"verdict {st}, expected {want}"
+        if st == "ok" and rej: f = "WRONG ACCEPT"
+        if st == "ok" and not rej and V[i].split(" = ")[1].split(";") != [val[i, j] for j in range(len(INS))]: f = "WRONG VALUE"
+        if os.environ.get("CODE") and "CODE DIFFERS" in V[i]: f = "CODE DIFFERS FROM THE RULE"
+        narrow += st != "ok" and not rej; bad += bool(f)
+        if f or os.environ.get("ALL"): print(f"{k:5} nano {st:7} Lean {'refuses' if rej else 'accepts'}  {f}\n{t[len(HEAD):-len(TAIL)]}\n")
+    print(f"{n} rows, {sum(v.startswith('ok') for v in V)} accepted, {narrow} valid ones refused, {bad} findings"); sys.exit(bool(bad))
+main()

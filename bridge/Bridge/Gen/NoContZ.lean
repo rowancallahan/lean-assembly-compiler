@@ -72,7 +72,7 @@ theorem pAll (f : Nat) :
   case E.letp =>
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb hs; simp [ncN, nw hs, nb hs]
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne hs
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ _ na nb nt ne hs
     simp [ncN, na hs, nb hs, nt hs, ne hs]
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl hs; exact nl hs (na' hs)
@@ -204,19 +204,18 @@ theorem ncsL_of {cx : ExprSpec.Cx} {k : Nat}
     simp [ncsL, ncs_of hnm a h.1 h'.1, ncsL_of hnm as h.2 h'.2]
 end
 
-theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)} {as : List DefA} {st : Sd}
-    {o : List (String × X × X)}, emitAllL ds i ns as st = some o →
+theorem emitAll_noContZ {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd}
+    {o : List (String × X × X)}, emitAll ds i as st = some o →
     (∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true) →
-    ∀ j, j < as.length → ∃ di ty v nat b, ds[i + j]? = some di ∧
-      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds nat di b = some (ty, v) ∧
+    ∀ j, j < as.length → ∃ di ty v b, ds[i + j]? = some di ∧
+      o[j]? = some (nameS di.name, ty, v) ∧ emitDef ds di b = some (ty, v) ∧
       (∃ da, as[j]? = some da ∧ b.erase = da.body) ∧
       ∀ z s : Na, b = .loop z s → noCont z = true
-  | _, _, [], ([], []), o, h, _ => by simp [emitAllL] at h; subst h; simp
-  | _, _, [], (_ :: _, _), o, h, _ => by simp [emitAllL] at h
-  | _, _, [], ([], _ :: _), o, h, _ => by simp [emitAllL] at h
-  | _, [], _ :: _, _, o, h, _ => by simp [emitAllL] at h
-  | i, n :: ns, da :: as, st, o, h, hd => by
-    simp only [emitAllL] at h
+  | _, [], ([], []), o, h, _ => by simp [emitAll] at h; subst h; simp
+  | _, [], (_ :: _, _), o, h, _ => by simp [emitAll] at h
+  | _, [], ([], _ :: _), o, h, _ => by simp [emitAll] at h
+  | i, da :: as, st, o, h, hd => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind] at h
@@ -224,36 +223,36 @@ theorem emitAllL_noContZ {ds : List DefI} : ∀ {i : Nat} {ns : List (List Nat)}
     · cases h
     rcases h2 : ds[i]? with _ | di <;> rw [h2] at h <;> simp only at h
     · cases h
-    rcases h3 : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
+    rcases h3 : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [h3] at h <;> simp only at h
     · cases h
-    rcases h4 : emitAllL ds (i + 1) ns as st1 with _ | rest <;> rw [h4] at h <;> simp at h
+    rcases h4 : emitAll ds (i + 1) as st1 with _ | rest <;> rw [h4] at h <;> simp at h
     subst h
     intro j hj
     cases j with
     | zero =>
-      exact ⟨di, t, v, _, b, by simpa using h2, rfl, h3, ⟨da, by simp, ExprSpec.annot_erase _ _ _ _ h1⟩,
+      exact ⟨di, t, v, b, by simpa using h2, rfl, h3, ⟨da, by simp, ExprSpec.annot_erase _ _ _ _ h1⟩,
         noCont_of_erase (ExprSpec.annot_erase _ _ _ _ h1) (hd da (List.mem_cons_self ..))⟩
     | succ j =>
-      obtain ⟨di', ty', v', nat', b', e1, e2, e3, ⟨da', e5, e6⟩, e4⟩ :=
-        emitAllL_noContZ h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
-      exact ⟨di', ty', v', nat', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
+      obtain ⟨di', ty', v', b', e1, e2, e3, ⟨da', e5, e6⟩, e4⟩ :=
+        emitAll_noContZ h4 (fun da' hm => hd da' (List.mem_cons_of_mem _ hm)) j (by simpa using hj)
+      exact ⟨di', ty', v', b', by simpa [Nat.add_assoc, Nat.add_comm 1] using e1, by simpa using e2, e3,
         ⟨da', by simpa using e5, e6⟩, e4⟩
 
 /-- the top-level table: def `j`'s annotated body is a `D` line of `emitDef`; when it is a loop, its zero arm has no
 CONTINUE and no self-call (`ncs` in the def's own `Cx`) -/
-theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : List (List Nat)} {st : Sd}
+theorem emitAll_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {st : Sd}
     {o : List (String × X × X)}
     (hpd : pDefs (8 * toks.length + 8) (toks.length + 1) [] toks = some (ds, as))
-    (he' : emitAllL ds 0 ns as st = some o) (hnd : (o.map (·.1)).Nodup) :
-    ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
-      emitDef ds nat di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
-        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) z = true := by
+    (he' : emitAll ds 0 as st = some o) (hnd : (o.map (·.1)).Nodup) :
+    ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
+      emitDef ds di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
+        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)) z = true := by
   intro j hjl
-  obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
-  obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
-    emitAllL_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
+  obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAll_spec he'
+  obtain ⟨di, ty', v', b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
+    emitAll_noContZ he' (pDefs_loop _ _ _ _ hpd) j hjl
   simp only [Nat.zero_add] at e1
-  refine ⟨di, ty', v', nat, b, e1, e2, e3, fun z s hb => ?_⟩
+  refine ⟨di, ty', v', b, e1, e2, e3, fun z s hb => ?_⟩
   have hz := e4 z s hb
   subst hb
   have hso := ParSpec.pDefs_selfOK _ _ _ _ _ _ hpd j da hda
@@ -267,11 +266,11 @@ theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : L
   have hnm : ∀ i d, i < j → ds[i]? = some d → nameS d.name ≠ nameS di.name := by
     intro i d hi hd
     have hil : i < as.length := by omega
-    obtain ⟨d', ty2, v2, nat2, b2, f1, f2, f3⟩ := hsp i hil
+    obtain ⟨d', ty2, v2, b2, f1, f2, f3⟩ := hsp i hil
     simp only [Nat.zero_add] at f1
     rw [hd] at f1; cases f1
     exact XshProg.getElem?_name_ne hnd hi f2 e2
   exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj
-      (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt⟩
+      (di.params.head? == some Ps.fuel)) (k := j) hnm z hz hlt⟩
 
 end Bridge.Gen.NoContZ

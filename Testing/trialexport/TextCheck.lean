@@ -134,7 +134,7 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
   let kl := k.length
   let hp ← byRun "parses" (← mkAppM ``pDefs #[mkNatLit (8 * kl + 8), mkNatLit (kl + 1), toExpr ([] : List DefI), kE]) (← some' (← mkAppM ``Prod.mk #[dsE, asE]))
   let hn ← byRun "numerals" (← mkAppM ``NumSpec.numOkP #[asE]) tt
-  let he ← byRun "emits" (← mkAppM ``emitAll #[dsE, toExpr (as.map (·.kind)), mkNatLit 0, asE,
+  let he ← byRun "emits" (← mkAppM ``emitAll #[dsE, mkNatLit 0, asE,
     ← mkAppM ``Prod.mk #[← mkAppM ``sideLets #[kE], ← mkAppM ``sideNils #[kE]]]) (← some' table)
   -- the layout, chunk by chunk
   let NE ← d "srcNumber" N

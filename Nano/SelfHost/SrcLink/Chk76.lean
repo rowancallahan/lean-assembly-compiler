@@ -5,26 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex561 : lexAll (x561.length + 1) x561 = some w561 := by decide +kernel
-theorem tok561 : tokens w561 = some S561 := by decide +kernel
-theorem nl561 : x561.getLast? = some 10 := by decide +kernel
-theorem chk561 : chkDef (pDef F D561 T561) di561 d561 T562 = true := by decide +kernel
-theorem lex562 : lexAll (x562.length + 1) x562 = some w562 := by decide +kernel
-theorem tok562 : tokens w562 = some S562 := by decide +kernel
-theorem nl562 : x562.getLast? = some 10 := by decide +kernel
-theorem chk562 : chkDef (pDef F D562 T562) di562 d562 T563 = true := by decide +kernel
-theorem lex563 : lexAll (x563.length + 1) x563 = some w563 := by decide +kernel
-theorem tok563 : tokens w563 = some S563 := by decide +kernel
-theorem nl563 : x563.getLast? = some 10 := by decide +kernel
-theorem chk563 : chkDef (pDef F D563 T563) di563 d563 T564 = true := by decide +kernel
-theorem lex564 : lexAll (x564.length + 1) x564 = some w564 := by decide +kernel
-theorem tok564 : tokens w564 = some S564 := by decide +kernel
-theorem nl564 : x564.getLast? = some 10 := by decide +kernel
-theorem chk564 : chkDef (pDef F D564 T564) di564 d564 T565 = true := by decide +kernel
-theorem lex565 : lexAll (x565.length + 1) x565 = some w565 := by decide +kernel
-theorem tok565 : tokens w565 = some S565 := by decide +kernel
-theorem nl565 : x565.getLast? = some 10 := by decide +kernel
-theorem chk565 : chkDef (pDef F D565 T565) di565 d565 T566 = true := by decide +kernel
 theorem lex566 : lexAll (x566.length + 1) x566 = some w566 := by decide +kernel
 theorem tok566 : tokens w566 = some S566 := by decide +kernel
 theorem nl566 : x566.getLast? = some 10 := by decide +kernel
@@ -33,5 +13,25 @@ theorem lex567 : lexAll (x567.length + 1) x567 = some w567 := by decide +kernel
 theorem tok567 : tokens w567 = some S567 := by decide +kernel
 theorem nl567 : x567.getLast? = some 10 := by decide +kernel
 theorem chk567 : chkDef (pDef F D567 T567) di567 d567 T568 = true := by decide +kernel
+theorem lex568 : lexAll (x568.length + 1) x568 = some w568 := by decide +kernel
+theorem tok568 : tokens w568 = some S568 := by decide +kernel
+theorem nl568 : x568.getLast? = some 10 := by decide +kernel
+theorem chk568 : chkDef (pDef F D568 T568) di568 d568 T569 = true := by decide +kernel
+theorem lex569 : lexAll (x569.length + 1) x569 = some w569 := by decide +kernel
+theorem tok569 : tokens w569 = some S569 := by decide +kernel
+theorem nl569 : x569.getLast? = some 10 := by decide +kernel
+theorem chk569 : chkDef (pDef F D569 T569) di569 d569 T570 = true := by decide +kernel
+theorem lex570 : lexAll (x570.length + 1) x570 = some w570 := by decide +kernel
+theorem tok570 : tokens w570 = some S570 := by decide +kernel
+theorem nl570 : x570.getLast? = some 10 := by decide +kernel
+theorem chk570 : chkDef (pDef F D570 T570) di570 d570 T571 = true := by decide +kernel
+theorem lex571 : lexAll (x571.length + 1) x571 = some w571 := by decide +kernel
+theorem tok571 : tokens w571 = some S571 := by decide +kernel
+theorem nl571 : x571.getLast? = some 10 := by decide +kernel
+theorem chk571 : chkDef (pDef F D571 T571) di571 d571 T572 = true := by decide +kernel
+theorem lex572 : lexAll (x572.length + 1) x572 = some w572 := by decide +kernel
+theorem tok572 : tokens w572 = some S572 := by decide +kernel
+theorem nl572 : x572.getLast? = some 10 := by decide +kernel
+theorem chk572 : chkDef (pDef F D572 T572) di572 d572 T573 = true := by decide +kernel
 
 end SrcGen

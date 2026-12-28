@@ -80,7 +80,7 @@ theorem t232_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
     match ty ss (t.drop i.toNat) with
     | none => (t232 t u h i).1 = 0
     | some (c, w, r) => TyR P c (t232 t u h i).2 ∧ i.toNat < (t232 t u h i).1.toNat ∧ (t232 t u h i).1.toNat ≤ t.length ∧ r = t.drop (t232 t u h i).1.toNat ∧
-        (c < 2 → c = 1 ∧ w = slice t i.toNat (t232 t u h i).1.toNat) ∧ (2 ≤ c → w = tyW ss c) := by
+        (c < 4 → c = 1 ∧ w = slice t i.toNat (t232 t u h i).1.toNat) ∧ (4 ≤ c → w = tyW ss c) := by
   have L := ht.1
   by_cases h14 : bget t i = 14
   · simp only [t232, h14, beq_self_eq_true, ite_true]
@@ -130,7 +130,7 @@ theorem t232_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
       have ne : slice t i.toNat (t231 16777216 t i 0).toNat ≠ [] := by
         intro h; have := slice_len (t := t) a1 a2; rw [h] at this; simp at this; omega
       simp only [e, ite_false, ne]
-      exact ⟨.inl ⟨rfl, rfl⟩, lt, a2, trivial, fun _ => ⟨trivial, trivial⟩, fun h => by omega⟩
+      exact ⟨.inl (.inl ⟨rfl, rfl⟩), lt, a2, trivial, fun _ => ⟨trivial, trivial⟩, fun h => by omega⟩
 
 /-! ### `let` -/
 theorem slice_split {a b c : Nat} (h1 : a ≤ b) (h2 : b ≤ c) : slice t a c = slice t a b ++ slice t b c := by
@@ -242,7 +242,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                         have a3 : slice t y.toNat (y + 2).toNat = [7, 9] := by simp only [slice, z3, v3, show (y + 2).toNat - y.toNat = 2 by omega]; rfl
                         rw [a1, a2, a3]; simp
                       · exact goes_push hu H (k := .letp _ _) ⟨rfl, ⟨⟨m, _, rfl, by simpa [UInt64.add_assoc] using hm, pieces_one hm (by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 ox).1⟩,
-                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).1⟩ (by simp) (.inr (.inl ⟨rfl, rfl⟩)) (by simp [isArg]) 1 _
+                          ⟨m', _, rfl, ym, pieces_one ym (by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).2)⟩, by simpa [okVar] using (Bool.and_eq_true_iff.1 oy).1⟩ (by simp) (.inr (.inl (.inl ⟨rfl, rfl⟩))) (by simp [isArg]) 1 _
                     · simp only [Bool.not_eq_true] at oy
                       simp only [oy, Bool.false_eq_true, ite_false, show ((0 : UInt64) == 1) = false from rfl, Bool.not_false, ite_true]
                       exact t209_rej _ _ _ _ _ _ _ _
@@ -320,10 +320,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
               · simp only [ew, ite_true] at T; subst T
                 simp only [ht.zero, ite_self, show ¬ ((0 : UInt64) = 9) by decide, ite_false]; exact t209_rej _ _ _ _ _ _ _ _
               · simp only [ew, ite_false] at T
-                have c10 : c = 10 := by
-                  rcases T.1 with ⟨_, h⟩ | ⟨h, _⟩
-                  · exact h
-                  · omega
+                have c10 : c = 10 := (T.1.eq_iff Wd (.inl (.inl ⟨rfl, rfl⟩))).2 rfl
                 simp only [c10, ite_true, show ¬ ((0 : UInt64) = 9) by decide, ite_false]; exact t209_rej _ _ _ _ _ _ _ _
             | some nr =>
               obtain ⟨T', r3⟩ := nr

@@ -66,6 +66,8 @@ g = f"{SRC}/Testing/nano/v2self/counter/ctr_fuzz.py"   # its generator
 if os.path.exists(g):
     ns = {"__file__": g, "__name__": "ctr_fuzz"}; exec(re.split(r"(?m)^INS=", open(g).read())[0], ns)
     for i in range(300): add("ctr_fuzz", f"p{i}", ns["prog"](random.Random(f"{SEED}/{i}"))[0])
+sys.path.insert(0, f"{TOP}/Testing/nano/nat3"); import fuzz3a   # `Nat` as the type of parameters, results and variables
+for i in range(300): add("nat3", f"p{i}", fuzz3a.G(random.Random(f"{SEED}/{i}")).prog()[1])
 for feat in F.ALLF:
     r = random.Random(f"{SEED}/{feat}"); ps = [F.program(r, feat)[0] for _ in range(100 if FULL else NP)]
     for i, t in enumerate(ps): add("fuzz-feat", f"{feat}{i}", t)
@@ -76,7 +78,7 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
     add("C", "self_S_input", rd(f"{V}/self_S_input.txt"))
 
 # programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
-GEN = ("C", "E", "ctr_fuzz", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
+GEN = ("C", "E", "ctr_fuzz", "nat3", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
 if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
     for s, n, t in P:
         if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)

@@ -101,6 +101,9 @@ def m (x : List UInt8) : List UInt8 :=
 ]
 
 PROBE = [
+("r_list_out", "structure L where\n  o : List UInt8\ndef m (i : List UInt8) : L := ⟨put [] (rd i 0)⟩\n", "R"),   # `m` has not nano's type: a structure is no list
+("r_list_main", "structure L where\n  o : List UInt8\ndef m (i : L) : L := ⟨put [] (rd i.o 0)⟩\n", "R"),
+("r_list_main2", "structure L where\n  o : List UInt8\nstructure N where\n  l : L\ndef m (i : List UInt8) : N := ⟨⟨put [] (rd i 0)⟩⟩\n", "R"),
 ("r_same_shape", P + Q + "def f (p : P) : Q := p\n" + M, "R"),
 ("r_struct_as_pair", P + "def f (p : P) : UInt64 × UInt64 := p\n" + M, "R"),
 ("r_pair_as_struct", P + "def f (p : UInt64 × UInt64) : P := p\n" + M, "R"),

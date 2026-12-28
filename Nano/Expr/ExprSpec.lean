@@ -189,20 +189,14 @@ structure Cx where
   res : Sh := .uw           -- the def's result shape: a CONTINUE (the self call) has it, so it is accepted only there
   j : Nat := 0              -- the counter's place among the loop's parameters in the source (`DefI.cj`)
   loop : Bool := false      -- the def's first parameter is the fuel (a CONTINUE is the self call of a fuel loop)
-  nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.natsD)
 
-/-- a literal-only term of numeral class Nat: literals and Nat-bound slots under `if` branches and `let`s (a `let` of
-a Nat slot `s` to such a value binds a Nat) -/
-def natE (nat : Nat → Bool) (bs : Bs) : Na → Bool
+/-- a Nat, or a plain number that nothing outside decides (a comparison's side, a `let`'s value): then Lean makes it a Nat -/
+def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .const _ => true
-  | .loc s w => w == 1 && (match findSlot s bs with | some (_, .nt) => true | _ => false)
-  | .ite _ _ _ t e => natE nat bs t && natE nat bs e
-  | .letE pr s _ v b => natE nat (if !pr && nat s && natE nat bs v then (s, .sh .nt) :: bs else bs) b
-  | _ => false
-
-/-- a tuple value with a Nat-class literal field (`let p := (1, ..)`): Lean types the field Nat; not supported -/
-def natPair (nat : Nat → Bool) (bs : Bs) (s : Nat) : Na → Bool
-  | .pair cs => cs.zipIdx.any fun (c, i) => nat (s + i) && natE nat bs c
+  | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
+  | .ite _ _ _ t e => natE ds bs t && natE ds bs e
+  | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
+  | .prim p _ => p == 1
   | _ => false
 
 def nameS (n : List Nat) : String := String.ofList (n.map Char.ofNat)
@@ -237,7 +231,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let (y, sb) ← emit cx bs (some .uw) b
     if sa = some .uw ∧ sb = some .uw ∧ OpTab.OpOk op then some (binX op x y, some .uw) else none
   | .ite cmp a b t e => do
-    let n := natE cx.nat bs a && natE cx.nat bs b
+    let n := natE cx.defs bs a && natE cx.defs bs b
     let o := if n then Sh.nt else .uw
     let (x, sa) ← emit cx bs (some o) a
     let (y, sb) ← emit cx bs (some o) b
@@ -247,8 +241,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if sa = some o ∧ sb = some o ∧ CmpTab.CmpOk cmp ∧ agree r ts ∧ agree r es then
       some (iteX r n cmp x y tx ex, some r) else none
   | .letE pr s w v b => do
-    let n := !pr && cx.nat s && natE cx.nat bs v
-    if natPair cx.nat bs s v then none else
+    let n := !pr && natE cx.defs bs v
     let (vx, vs) ← emit cx bs (if n then some .nt else none) v
     let vsh ← vs
     if ¬ (vsh.width = w ∧ fresh s bs ∧ (n → vsh = .nt)) then none else
@@ -337,9 +330,9 @@ def piX (ps : List Ps) (r : X) : X := ps.foldr (fun p a => .pi (shTy (psSh p)) a
 def lamX (ps : List Ps) (b : X) : X := ps.foldr (fun p a => .lam (shTy (psSh p)) a) b
 
 /-- one def: (type, value); the body's shape must be the result shape -/
-def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Option (X × X) := do
+def emitDef (defs : List DefI) (di : DefI) (b : Na) : Option (X × X) := do
   let ty := piX (mv di.cj di.params) (shTy di.res)
-  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, j := di.cj, loop := di.params.head? == some .fuel, nat }
+  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, j := di.cj, loop := di.params.head? == some .fuel }
   let bs := (mv di.cj (binders 0 di.params []).reverse).reverse
   match b with
   | .loop z s =>
@@ -353,9 +346,6 @@ def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Optio
     let (bx, bsh) ← emit cx bs (some di.res) b
     if bsh = some di.res then some (ty, lamX (mv di.cj di.params) bx) else none
 
-/-- the def's Nat slots, from the number rule (`emitXs` has checked `numOkP`; a rejected def has none) -/
-def natList (ks : List Nat) (da : DefA) : List Nat := (NumSpec.natsD ks da).getD []
-
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
   n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
@@ -364,21 +354,16 @@ def reserved (n : String) : Bool :=
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
-def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd → Option (List (String × X × X))
-  | _, [], ([], []) => some []
-  | _, [], _ => none
-  | n :: ns, (da :: as), st => do
+def emitAll (ds : List DefI) (i : Nat) : List DefA → Sd → Option (List (String × X × X))
+  | [], ([], []) => some []
+  | [], _ => none
+  | da :: as, st => do
     if da.id ≠ i then none else
     let (b, st) ← annot da.body st
     let di ← ds[i]?
-    let (t, v) ← emitDef ds (fun s => n.contains s) di b
-    let rest ← emitAllL ds (i + 1) ns as st
+    let (t, v) ← emitDef ds di b
+    let rest ← emitAll ds (i + 1) as st
     some ((nameS di.name, t, v) :: rest)
-  | [], _ :: _, _ => none
-
-/-- with each def's Nat slots (`natList`) -/
-def emitAll (ds : List DefI) (ks : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
-  emitAllL ds i (as.map (natList ks)) as st
 
 def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
   "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
@@ -421,7 +406,7 @@ def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
   unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
-  let some o := emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) | throw "emit"
+  let some o := emitAll ds 0 as (sideLets toks, sideNils toks) | throw "emit"
   let ns := o.map (·.1)
   if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
   unless namesB o do throw "frag names"

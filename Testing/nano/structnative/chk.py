@@ -5,7 +5,7 @@ import sys,os,subprocess,shutil,re
 from multiprocessing import Pool
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.abspath(HERE+"/../../..")
 S=os.environ["OUT"]   # the work folder build.sh used
-B2=ROOT+"/Testing/nano/v2self/B2.bin"
+B2=os.environ.get("B2",ROOT+"/Testing/nano/v2self/B2.bin")   # B2=file: another compiler
 PRE=open(ROOT+"/Nano/Main/Prelude.lean").read().split("-/",1)[1]
 OWN=False
 ENV=dict(os.environ,LEAN_PATH=S+"/ol")
@@ -13,15 +13,24 @@ INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
 BOOL="Bool | false true | UInt64 | undefined\n"   # the first row if the text says `Bool`, `true` or `false`, or has a comparison as a value
 def records(s):
     """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage"""
-    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64","Bool":"UInt64"}
+    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=""; sh={"UInt64":"UInt64","Bool":"UInt64","Buf":"Buf","List UInt8":"List UInt8"}
     if re.search(r"(?<![\w.])(Bool|true|false)\b",s): o=BOOL
-    for n,b,e,cs,d in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*\w[\w']*)+)|\binductive\s+(\S+)(?:\s+where)?((?:\s*\|\s*[^\s|]+)+)(\s*deriving\s+\w+(?:\s*,\s*\w+)*)?",s):
+    for n,b,e,cs,d in re.findall(r"\bstructure\s+(\S+)\s+where((?:\s+\S+\s*:\s*(?:List\s+UInt8|\w[\w']*))+)|\binductive\s+(\S+)(?:\s+where)?((?:\s*\|\s*[^\s|]+)+)(\s*deriving\s+\w+(?:\s*,\s*\w+)*)?",s):
         if e: sh[e]="UInt64"; o+=f"{e} | {' '.join(cs.replace('|',' ').split())}{' deriving DecidableEq' if 'DecidableEq' in d else ' deriving BEq' if 'BEq' in d else ''} | UInt64 | undefined\n"; continue
-        f=re.findall(r"(\S+?)\s*:\s*(\w[\w']*)",b); t=sh[f[-1][1]]
+        f=[(a," ".join(x.split())) for a,x in re.findall(r"(\S+?)\s*:\s*(List\s+UInt8|\w[\w']*)",b)]; t=sh[f[-1][1]]
         for _,x in f[-2::-1]: t=f"({sh[x]} × {t})"
         sh[n]=t; o+=f"{n} | {' '.join(a+':'+x for a,x in f)} | {t} | undefined\n"
     return o
+RULES=os.environ.get("RULES")   # RULES=1: only the rules know a new form: $OUT/lowr writes the lowered text, the compiler compiles that
 def nano(W):
+    if RULES:
+        o=subprocess.run([S+"/lowr",W],capture_output=True,text=True); assert o.returncode==0,o.stderr[-2000:]
+        v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))
+        for n,x in v.items():
+            if x!="LOWERED": continue
+            p=subprocess.run([S+"/nanorun",B2,f"{W}/{n}.low",f"{W}/{n}.bin","1900"],capture_output=True,text=True); assert "a0 = 0 " in p.stderr or "a0 = 1 " in p.stderr,(W,n,p.stderr)
+            v[n]="ACCEPT" if "a0 = 0 " in p.stderr else "REJECT later"
+        return v
     o=subprocess.run([S+"/flat",W],capture_output=True,text=True,env=ENV,timeout=1200)
     assert o.returncode==0,(o.stdout+o.stderr)[-2000:]
     v=dict(l.split(" ",1) for l in o.stdout.strip().split("\n"))

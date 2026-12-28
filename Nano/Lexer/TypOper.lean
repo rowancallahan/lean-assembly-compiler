@@ -56,18 +56,18 @@ def finR (s1 : St) (w : W) (c : Nat) (r : W) : Option (W × St × W) := (done s1
 theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {c k : Nat} {a b i p : UInt64} (C : CurF t ss P u c k a b) (o e : W) :
     StepOk t ss P ds u o i ((row ss c).bind fun t' => match t'.flds[k + 1]? with
-      | some g => if bget t i = 15 then some (e ++ [15] ++ opn (wrap ss s.l g.ty), push s (.anon c (k + 1)) g.ty (inl ss s.l g.ty), t.drop (i + 1).toNat) else none
+      | some g => if bget t i = 15 then some (e ++ [15] ++ opn g.ty (wrap ss s.l g.ty), push s (.anon c (k + 1)) g.ty (inl ss s.l g.ty), t.drop (i + 1).toNat) else none
       | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RA then finR s (e ++ [7]) c r1 else none | _ => none))
       (t226 t u r i (bget t i) 9 a b 0 (o ++ e)) := by
   have L := ht.1
-  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) = 1 ↔ n = 1 ∨ isE ss n = true) := fun h => word_ok (by omega) Wd h
+  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
-  have c2 : 2 ≤ c := by
-    rcases Nat.lt_or_ge c 2 with h | h
+  have c2 : 4 ≤ c := by
+    rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
   obtain ⟨st, S1, S2⟩ := T.struct Wd c2
@@ -88,7 +88,7 @@ theorem t226_anon (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
       have v1 := g1.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
       have empty : ∀ (o : W), t214 16777216 t u (b + 2) (b + 2) 0 0 o = o := fun o => by simp [t214]
       rw [v1, empty]
-      rw [t257_ok r7 (T10 g2.2.2.1), lb_add, t219_ok]
+      rw [t257_ok r7 (T10 g2.2.2.1), lb_add, t219_ok Wd (.inr g2.2.2.1)]
       refine .inr ⟨by simp [bpush], i + 1, ?_, by omega, by omega, rfl⟩
       exact goes_push hu H (k := .anon _ _) ⟨rfl, rfl, T, q, x, k0, v0, fs, fe, _, _, _, C1, f1, by omega, g1, g2.2.2.1, g3⟩ (by simp) (.inr g2.2.2.1) (by simp [isArg]) _ _
     · simp only [q15, ite_false, show ¬ ((0 : UInt64) = 7) by decide]; exact t212_rej _ _ _ _
@@ -129,19 +129,19 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
     {c k : Nat} {a b i : UInt64} (C : CurF t ss P u c k a b) (o e : W) :
     StepOk t ss P ds u o i ((row ss c).bind fun t' => match t'.flds[k + 1]? with
       | some g => if bget t i = 15 then (fldEq ss c (t.drop (i + 1).toNat)).bind fun (j, _, r1) =>
-          if j = k + 1 then some (e ++ [15] ++ opn (wrap ss s.l g.ty), push s (.recd c j) g.ty (inl ss s.l g.ty), r1) else none else none
+          if j = k + 1 then some (e ++ [15] ++ opn g.ty (wrap ss s.l g.ty), push s (.recd c j) g.ty (inl ss s.l g.ty), r1) else none else none
       | none => (match t.drop (i + 1).toNat with | 7 :: r1 => if bget t i = RB then finR s (e ++ [7]) c r1 else none | _ => none))
       (t226 t u r i (bget t i) 10 a b 0 (o ++ e)) := by
   have L := ht.1
-  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) = 1 ↔ n = 1 ∨ isE ss n = true) := fun h => word_ok (by omega) Wd h
+  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have a4 := C1.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a4
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
-  have c2 : 2 ≤ c := by
-    rcases Nat.lt_or_ge c 2 with h | h
+  have c2 : 4 ≤ c := by
+    rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
   obtain ⟨st, S1, S2⟩ := T.struct Wd c2
@@ -179,7 +179,7 @@ theorem t226_recd (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) 
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         have empty : ∀ (o : W), t214 16777216 t u v v 0 0 o = o := fun o => by simp [t214]
         rw [v1, empty]
-        rw [t257_ok r7 (T10 G3), lb_add, t219_ok]
+        rw [t257_ok r7 (T10 G3), lb_add, t219_ok Wd (.inr G3)]
         refine .inr ⟨by simp [bpush], _, ?_, ?_, F6, F5⟩
         · exact goes_push hu H (k := .recd _ _) ⟨rfl, rfl, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
         · rw [F8]; omega
@@ -219,7 +219,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
     {c k : Nat} {a b i p : UInt64} (C : CurF t ss P u c k a b) {n : W} (hn : ∃ m r, n = 14 :: m ∧ identTok (t.drop p.toNat) = some (m, r)) (o e : W) :
     StepOk t ss P ds u o i ((row ss c).bind fun t' =>
       if bget t i = 15 then (fldEq ss c (t.drop (i + 1).toNat)).bind fun (j, g, r1) =>
-        if k < j then some (e ++ [15] ++ keep t' n (k + 1) j ++ opn (wrap ss s.l g.ty), push s (.wth c j n) g.ty (inl ss s.l g.ty), r1) else none
+        if k < j then some (e ++ [15] ++ keep t' n (k + 1) j ++ opn g.ty (wrap ss s.l g.ty), push s (.wth c j n) g.ty (inl ss s.l g.ty), r1) else none
       else if bget t i = RB then
         match t.drop (i + 1).toNat with
         | 7 :: r1 => finR s (e ++ tail t' n (k + 1) ++ [7]) c r1
@@ -227,15 +227,15 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
       else none)
       (t226 t u r i (bget t i) 11 a b p (o ++ e)) := by
   have L := ht.1
-  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) = 1 ↔ n = 1 ∨ isE ss n = true) := fun h => word_ok (by omega) Wd h
+  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) < 24 ↔ norm n = 1 ∨ isE ss n = true) := fun h => (word_ok2 (by omega) Wd h).2
   obtain ⟨q', g', a', b', p', h', ex', cu', i', A, -⟩ := H.top
   have r7 := A.rd (by omega) 7 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r7
   obtain ⟨T, q, x, k0, v0, fs, fe, f, y, w, C1, C2, C3, C4, C5, C6⟩ := id C
   have a5 := C1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a5
   have a4 := C1.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at a4
   have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 C2).1
-  have c2 : 2 ≤ c := by
-    rcases Nat.lt_or_ge c 2 with h | h
+  have c2 : 4 ≤ c := by
+    rcases Nat.lt_or_ge c 4 with h | h
     · simp [flds, row, h] at kl
     · exact h
   obtain ⟨st, S1, S2⟩ := T.struct Wd c2
@@ -270,7 +270,7 @@ theorem t226_wth (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         have RT := C6.take (by omega) (j - (k + 1)) (by omega) v (by omega)
         rw [v1, t214_eq ht (by omega) Wd hn 0 _ _ _ _ _ (by rw [List.length_take]; omega) RT, keep_eq (s := st) n (k + 1) j _ (by rw [S2])]
-        rw [t257_ok r7 (T10 G3), lb_add, t219_ok]
+        rw [t257_ok r7 (T10 G3), lb_add, t219_ok Wd (.inr G3)]
         refine .inr ⟨by simp [bpush], _, ?_, by omega, F6, F5⟩
         exact goes_push hu H (k := .wth _ _ _) ⟨rfl, hn, F4⟩ (by simp) (.inr G3) (by simp [isArg]) _ _
       · simp only [ej, ite_false, ite_true]; exact t209_rej _ _ _ _ _ _ _ _
@@ -314,7 +314,7 @@ theorem let_ok (hu : u.length < 33553000) {r : UInt64} {s : St} (H : Stk t ss P 
   refine goes_lift hw ln (H.app w) (goes_same ln (H.app w) S hh (e' := if s.e = 0 then 1 else s.e) (c' := 0) ?_ (.inl ⟨rfl, rfl⟩) i ?_ ?_)
   · rw [r6]
     by_cases h0 : s.e = 0
-    · simp only [(he.zero Wd).2 h0, h0, ite_true]; exact .inr (.inl ⟨rfl, rfl⟩)
+    · simp only [(he.zero Wd).2 h0, h0, ite_true]; exact .inr (.inl (.inl ⟨rfl, rfl⟩))
     · have : ¬ ex' = 0 := fun h => h0 ((he.zero Wd).1 h)
       simp only [this, h0, ite_false]; exact he
   · intro f fs _ h; refine ⟨by simp; omega, ?_⟩
@@ -356,12 +356,13 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
   rw [show r + 0 = r by simp] at r0
   have WW := hw.1; rw [es] at WW
   have hu' : u.length < 33554000 := by omega
-  have T1 : TyR P 1 10 := .inl ⟨rfl, rfl⟩
+  have T1 : TyR P 1 10 := .inl (.inl ⟨rfl, rfl⟩)
   have j1 : bget t i ≠ 0 → i.toNat < (i + 1).toNat ∧ (i + 1).toNat ≤ t.length := fun h => by
     obtain ⟨x1, x2, -⟩ := word_at (t := t) (i := i) rfl h L; omega
   have hz : bsize u = UInt64.ofNat u.length := rfl
   have c10 : cu = 10 ↔ s.c = 1 := hc.eq_iff Wd T1
-  have pe := ex_small Wd he
+  have pe := ex_one Wd he
+  have c47 : cu < 47 ↔ norm s.c = 1 := by rw [norm_eq hc0, ← (hc.pos Wd).2.2, UInt64.lt_iff_toNat_lt]; rfl
   obtain ⟨k, e2, n, l2⟩ := f
   simp only at KK hb hn WW ⊢
   rw [r0, r1, r2, r3]
@@ -398,21 +399,22 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
     obtain ⟨rfl, Ta, hE, M, hp⟩ := KK
     have x4 : ¬ ((if bget t i = 33 then (12 : UInt64) else if bget t i = 34 then 11 else 0) = 4) := by split <;> (try split) <;> decide
     simp only [show ¬ ((12 : UInt64) = 2) by decide, show ¬ ((12 : UInt64) = 3) by decide, show (12 : UInt64) - 1 = 11 by decide, x4, ite_false, show ¬ (12 : UInt64) < 8 by decide, ite_true]
-    have C : p = 0 ∨ p = cu ↔ ¬ (ty ≠ 0 ∧ ty ≠ s.c) := by
+    have C : p = 0 ∨ t276 p cu = 1 ↔ ¬ (ty ≠ 0 ∧ norm ty ≠ norm s.c) := by
       rw [hp.zero Wd]
       by_cases t0 : ty = 0
       · simp [t0]
-      · have := (hp.get t0).eq_iff Wd hc; simp [t0, this]
+      · have := (hp.get t0).same Wd hc; simp [t0, this]
     by_cases q : bget t i = 110
     rotate_left
     · simp only [q, ite_false, ite_true, show ARN = 110 from rfl, ne_eq, not_false_eq_true, true_or]; exact rej0 _
-    by_cases hty : ty ≠ 0 ∧ ty ≠ s.c
-    · have : ¬ (p = 0 ∨ p = cu) := fun h => (C.1 h) hty
+    by_cases hty : ty ≠ 0 ∧ norm ty ≠ norm s.c
+    · have : ¬ (p = 0 ∨ t276 p cu = 1) := fun h => (C.1 h) hty
       rw [not_or] at this
-      simp only [q, this.1, this.2, hty, ite_false, ite_true, or_true, ne_eq, not_false_eq_true, and_self]; exact rej0 _
+      have z0 : t276 p cu = 0 := t276_no this.2
+      simp only [q, this.1, z0, hty, ite_false, ite_true, or_true, ne_eq, not_false_eq_true, and_self]; exact rej0 _
     obtain ⟨x1, x2, x3⟩ := word_at q (by decide) L
     simp only [q, ite_true, ite_false, show ARN = 110 from rfl, ne_eq, not_true_eq_false, false_or]
-    rw [ite_eq_right (show ¬ (¬ ty = 0 ∧ ¬ ty = s.c) from hty)]
+    rw [ite_eq_right (show ¬ (¬ ty = 0 ∧ ¬ norm ty = norm s.c) from hty)]
     rcases C.2 hty with z | z <;> simp only [z, show k1 = 1 from rfl, ite_true, ite_self, show ¬ ((1 : UInt64) = 0) by decide, ite_false]
     all_goals
       simp only [head_drop (t := t) (i := i + 1) (k := 34) (by decide)]
@@ -521,8 +523,8 @@ theorem t228_ok (ht : Txt t) (hu : u.length < 33553000) (h4 : 4 ≤ u.length) (W
       exact fin_ok hu' Wd H' hc (j1 (N q7 (by decide))).1 (j1 (N q7 (by decide))).2 o _
     simp only [q7, ite_false]
     by_cases q15 : bget t i = 15
-    · simp only [q15, ite_true, true_and, c10, pe]
-      by_cases c1 : s.c = 1
+    · simp only [q15, ite_true, true_and, c47, pe]
+      by_cases c1 : norm s.c = 1
       · by_cases c2 : s.e < 2
         · simp only [c1, c2, and_self, ite_true]
           refine .inr ⟨rfl, i + 1, ?_, (j1 (N q15 (by decide))).1, (j1 (N q15 (by decide))).2, rfl⟩

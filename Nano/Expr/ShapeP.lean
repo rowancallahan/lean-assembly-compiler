@@ -2,8 +2,8 @@
 
 `STy C bs tl nx a ty nx'`: the annotated node `a` (the IR node with its `let` and `[]` forms, ExprSpec.Na) has type `ty` where the binders in scope are `bs`
 (slot and kind, innermost first), takes slots from `nx` up to `nx'`, and stands in tail position if `tl`.  `C`: the defs that can be called, the loop
-being defined and its result.  One constructor per grammar clause that builds a node; what the parser checks is a premise.  A plain number has type `lit`: which
-numbers are Nat is the number rule's business (NumSpec).
+being defined and its result.  One constructor per grammar clause that builds a node; what the parser checks is a premise.  A plain number has type `lit`: a
+`let` makes it a Nat (`tyLet`), everywhere else the place decides.
 
 Used by EmitSome (a parsed program that passes the number rule has a Lean term).  Also meant for later work on structs and Nat, which needs the same facts. -/
 import Nano.Expr.ExprSpec
@@ -31,10 +31,10 @@ inductive STy (C : SC) : Bs → Bool → Nat → Na → Ty → Nat → Prop
   | inp {bs tl nx s} (h : hasInp bs) : STy C bs tl nx (.loc s 0) .inp nx
   | bin {bs tl nx op a ta n1 b tb n2} (hop : OpTab.OpOk op) (ha : STy C bs false nx a ta n1) (hua : isU ta = true)
       (hb : STy C bs false n1 b tb n2) (hub : isU tb = true) : STy C bs tl nx (.bin op a b) (.s .uw) n2
-  | ite {bs tl nx c a ta n1 b tb n2 t tt n3 e te n4 ty} (hc : CmpTab.CmpOk c) (ha : STy C bs false nx a ta n1) (hua : isU ta = true)
-      (hb : STy C bs false n1 b tb n2) (hub : isU tb = true) (ht : STy C bs tl n2 t tt n3) (he : STy C bs tl n3 e te n4)
+  | ite {bs tl nx c a ta n1 b tb n2 t tt n3 e te n4 ty} (hc : CmpTab.CmpOk c) (ha : STy C bs false nx a ta n1) (hua : isNum ta = true)
+      (hb : STy C bs false n1 b tb n2) (hub : (isNum tb && (ta.join tb).isSome) = true) (ht : STy C bs tl n2 t tt n3) (he : STy C bs tl n3 e te n4)
       (hj : tt.join te = some ty) : STy C bs tl nx (.ite c a b t e) ty n4
-  | letE {bs tl nx v tv n1 s b tb n2} (hv : STy C bs false nx v tv n1) (hs : tyShape tv = some s)
+  | letE {bs tl nx v tv n1 s b tb n2} (hv : STy C bs false nx v tv n1) (hs : tyLet tv = some s)
       (hb : STy C ((n1, .sh s) :: bs) tl (n1 + s.width) b tb n2) (hi : tb ≠ .inp) : STy C bs tl nx (.letE false n1 s.width v b) tb n2
   | letP {bs tl nx v tv n1 l r b tb n2} (hv : STy C bs false nx v tv n1) (hs : tyShape tv = some (.p l r))
       (hb : STy C ((n1 + l.width, .sh r) :: (n1, .sh l) :: bs) tl (n1 + l.width + r.width) b tb n2) (hi : tb ≠ .inp) :
@@ -237,10 +237,10 @@ theorem SArgs.split {C bs} : ∀ {p1 nx p2 a n2}, SArgs C bs nx (p1 ++ p2) a n2 
     | inp h0 h => obtain ⟨a1, a2, n1, rfl, h1, h2⟩ := h.split; exact ⟨a1, a2, n1, rfl, .inp h0 h1, h2⟩
     | cons hp h0 hm h => obtain ⟨a1, a2, n1, rfl, h1, h2⟩ := h.split; exact ⟨_ :: a1, a2, n1, rfl, .cons hp h0 hm h1, h2⟩
 
-/-- a counter's argument after another argument (a number or `len' x`) takes no slot and has no side flag, so it can stand first -/
-theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ ∃ x, c = .prim 1 x) (h1 : annot c s = some (a, s')) (h2 : STy C bs false m a t m') :
+/-- a counter's argument after another argument (a number, a variable or `len' x`) takes no slot and has no side flag, so it can stand first -/
+theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c = .prim 1 x) ∨ ∃ s w, c = .loc s w) (h1 : annot c s = some (a, s')) (h2 : STy C bs false m a t m') :
     s' = s ∧ m' = m ∧ ∀ (z : Sd) n, annot c z = some (a, z) ∧ STy C bs false n a t n := by
-  rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩
+  rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩ | ⟨q, w, rfl⟩
   · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
     cases h2; exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .const _⟩⟩
   · rw [annot_prim (by decide)] at h1
@@ -259,37 +259,40 @@ theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ ∃ x, c 
       | inp hi ha =>
         cases ha
         exact ⟨rfl, rfl, fun z n => ⟨by rw [annot_prim (by decide)]; rfl, .prim hp h5 (.inp hi .nil)⟩⟩
+  · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
+    cases h2 with
+    | loc h => exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .loc h⟩⟩
+    | inp h => exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .inp h⟩⟩
 
 theorem dropInp_cons {p : Ps} {ps : List Ps} {a : Nd} {as : List Nd} (hp : p ≠ .inp) : dropInp (p :: ps) (a :: as) = a :: dropInp ps as := by
   cases p <;> simp_all [dropInp]
 
 /-- the arguments of a call, read in the order of the source, fit the parameters in the inside order -/
 theorem call_args {C bs nx nx1 st st'} {j : Nat} {ps : List Ps} {as : List (Nd × Ty)} {as' : List Na} (hl : as.length = (mv j ps).length)
-    (hc : (j ≠ 0 ∨ ps.head? = some .fuel) → cntOk j (fr j as) = true)
+    (hc : cntOk j (fr j as) = true)
     (h1 : annotL (dropInp (mv j ps) (as.map (·.1))) st = some (as', st')) (h2 : SArgs C bs nx (mv j ps) as' nx1) :
     ∃ as'', annotL (dropInp ps (fr j (as.map (·.1)))) st = some (as'', st') ∧ SArgs C bs nx ps as'' nx1 := by
   by_cases hj : j = 0
   · subst hj
     have e : mv 0 ps = ps := by cases ps <;> simp [mv]
     rw [e] at h1 h2; rw [fr_zero]; exact ⟨as', h1, h2⟩
-  replace hc := hc (.inl hj)
   rw [fr_map]
   have hlf : (fr j as).length = ps.length := by rw [fr_length, hl, mv_length]
   rw [← mv_fr j as] at h1
   generalize fr j as = bs' at hc hlf h1 ⊢
   cases bs' with
-  | nil => cases hc
+  | nil => simp [cntOk, hj] at hc
   | cons c rest =>
   cases ps with
   | nil => cases hlf
   | cons p qs =>
   have hlr : rest.length = qs.length := by simpa using hlf
-  have hcc : (∃ v, c.1 = .const v) ∨ ∃ x, c.1 = .prim 1 x := by
-    unfold cntOk at hc
+  have hcc : (∃ v, c.1 = .const v) ∨ (∃ x, c.1 = .prim 1 x) ∨ ∃ s w, c.1 = .loc s w := by
+    simp only [cntOk, beq_eq_false_iff_ne.2 hj, Bool.false_or] at hc
     split at hc
     · rename_i e; cases e; exact .inl ⟨_, rfl⟩
-    · rename_i e; cases e; exact .inr ⟨_, rfl⟩
-    · exact absurd (by simpa using hc) hj
+    · rename_i e; cases e; exact .inr (.inl ⟨_, rfl⟩)
+    · rename_i e; cases e; exact .inr (.inr ⟨_, _, rfl⟩)
     · cases hc
   have lt : ((rest.take j).map (·.1)).length = (qs.take j).length := by simp [hlr]
   have ld : ((rest.drop j).map (·.1)).length = (qs.drop j).length := by simp [hlr]
@@ -371,14 +374,14 @@ theorem sh_all (f : Nat) :
     have : sd (.k 2 :: .k 6 :: .id x :: .k 15 :: .id y :: .k 7 :: .k 9 :: r) = (true :: (sd r).1, (sd r).2) := by simp [sd, sideLets, sideNils]
     simp only [this, annot, bind, h1, h3, Option.bind_some, pure]
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub ht he hj na nb nt ne bs hE
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub huj ht he hj na nb nt ne bs hE
     have hE1 := hE.mono (mB ha); have hE2 := hE1.mono (mB hb); have hE3 := hE2.mono (mE ht)
     obtain ⟨a1, h1, k1⟩ := na bs hE; obtain ⟨a2, h2, k2⟩ := nb bs hE1
     obtain ⟨a3, h3, k3⟩ := nt bs hE2; obtain ⟨a4, h4, k4⟩ := ne bs hE3
     rw [sd_k _ (by omega) (by omega) (by omega)] at h1
     rw [sd_k _ (by decide) (by decide) (by decide)] at h2 h3
     refine ⟨.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a1 a2 a3 a4, ?_,
-      fun tl' h => .ite (by (repeat' split) <;> decide) (k1 false (by simp)) hua (k2 false (by simp)) hub (k3 tl' h) (k4 tl' h) hj⟩
+      fun tl' h => .ite (by (repeat' split) <;> decide) (k1 false (by simp)) hua (k2 false (by simp)) (by rw [hub, huj]; rfl) (k3 tl' h) (k4 tl' h) hj⟩
     rw [sd_k _ (by decide) (by decide) (by decide)]
     simp only [annot, bind, h1, h2, h3, h4, Option.bind_some, pure]
   case E.bin => intro cx tl ts nx e ty r nx' _ _ h; exact h
@@ -757,13 +760,9 @@ inductive DSh (defs : List DefI) (di : DefI) (da : DefA) : Na → Prop
       (hs : STy ⟨defs, some (di.name, ps), di.res⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) true n1 s ts da.nslots)
       (hts : ts.join (.s di.res) = some (.s x)) : DSh defs di da (.loop z s)
 
-theorem noNt {r : Bool} {ps : List Ps} (h : ¬ (r || ps.any fun p => match p with | .sh s => s.hasN | _ => false) = true) : .sh .nt ∉ ps := by
-  intro hm; apply h; rw [Bool.or_eq_true]; exact .inr (List.any_eq_true.2 ⟨_, hm, rfl⟩)
-
 theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) :
-    (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none ∧
-      .sh .nt ∉ di.params := by
+    (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none := by
   cases pDef_inv h with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf false _
@@ -777,7 +776,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
         (Nat.le_trans (Nat.le_add_right 1 _) (mE hz)) _ rfl)
     obtain ⟨az, a1, a2⟩ := eZ
     obtain ⟨as, a3, a4⟩ := eS
-    refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr, by simpa using noNt (Bool.eq_false_iff.1 hN)⟩
+    refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr⟩
     have e1 : sd (.k 1 :: .id name :: .k 8 :: r) = sd r3 := by
       rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
         sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hz0, sd_num, armPat_sd _ _ _ _ _ (Nat.le_refl _) hz1]
@@ -791,7 +790,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
     subst hnpw
     obtain ⟨a, a1, a2⟩ := pExpr_shape hb (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
-    refine ⟨⟨a, ?_, .plain rfl hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr, noNt (Bool.eq_false_iff.1 hN)⟩
+    refine ⟨⟨a, ?_, .plain rfl hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr⟩
     rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
       (pTy_sd _).2 _ _ _ hty, sd_k _ (by decide) (by decide) (by decide)]
     exact a1
@@ -800,7 +799,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
 inductive PSh (ds : List DefI) : Nat → List DefA → Sd → List Na → Prop
   | nil {i} : PSh ds i [] ([], []) []
   | cons {i da as st b st' bs di} (hi : ds[i]? = some di) (hid : da.id = i) (ha : annot da.body st = some (b, st')) (hs : DSh (ds.take i) di da b)
-      (hw : (di.params.flatMap Ps.kinds).length = da.npw) (hn : findDef (ds.take i) di.name = none) (hnt : .sh .nt ∉ di.params) (h : PSh ds (i + 1) as st' bs) :
+      (hw : (di.params.flatMap Ps.kinds).length = da.npw) (hn : findDef (ds.take i) di.name = none) (h : PSh ds (i + 1) as st' bs) :
       PSh ds i (da :: as) st (b :: bs)
 
 theorem pDefs_shape (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
@@ -813,11 +812,11 @@ theorem pDefs_shape (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List T
     obtain ⟨⟨di, da, r⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨⟨ds', as'⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-    obtain ⟨⟨b, h1, h2⟩, h3, h4, h5⟩ := pDef_shape fuel defs _ di da r hd
+    obtain ⟨⟨b, h1, h2⟩, h3, h4⟩ := pDef_shape fuel defs _ di da r hd
     have hid := (NanoMain.pDef_ok fuel defs _ di da r hd).2.1
     obtain ⟨bs, ⟨nw, rfl, hl⟩, hP⟩ := pDefs_shape fuel f (defs ++ [di]) r ds' as' hr
     refine ⟨b :: bs, ⟨di :: nw, by simp, by simp [hl]⟩, ?_⟩
     have ht : (defs ++ [di] ++ nw).take defs.length = defs := by rw [List.append_assoc, List.take_left']; rfl
-    refine .cons (di := di) (by simp) hid h1 (by rw [ht]; exact h2) h3 (by rw [ht]; exact h4) h5 (by simpa using hP)
+    refine .cons (di := di) (by simp) hid h1 (by rw [ht]; exact h2) h3 (by rw [ht]; exact h4) (by simpa using hP)
 
 end ExprSpec

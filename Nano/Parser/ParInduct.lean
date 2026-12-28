@@ -66,7 +66,7 @@ tail flag: the function is the next one on these tokens -/
 structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
   let_ : ∀ (cx : Cx) (tl : Bool) (x : List Nat) (r : List Tok) (nx : Nat) (w : Nd) (tw : Ty) (r2 : List Tok) (nx1 : Nat)
       (s : Sh) (b : Nd) (tb : Ty) (r3 : List Tok) (nx3 : Nat)
-      (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyShape tw = some s)
+      (hw : pExpr f cx false r nx = some (w, tw, .k 13 :: r2, nx1)) (hs : tyLet tw = some s)
       (hb : pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) = some (b, tb, r3, nx3)) (hni : tb ≠ .inp),
     ME f cx false r nx w tw (.k 13 :: r2) nx1 →
     ME f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width) b tb r3 nx3 →
@@ -82,8 +82,8 @@ structure ExprCl (ME : Nat → MotE) (MB : Nat → MotB) (f : Nat) : Prop where
   ite : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (c : Nat) (r2 : List Tok) (nx1 : Nat)
       (b : Nd) (tb : Ty) (r4 : List Tok) (nx2 : Nat) (t : Nd) (tt : Ty) (r6 : List Tok) (nx3 : Nat)
       (e : Nd) (te : Ty) (r7 : List Tok) (nx4 : Nat) (ty : Ty)
-      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isU ta = true) (hc : (c = 23) ∨ (c = 20) ∨ (c = 60))
-      (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hub : isU tb = true)
+      (ha : pBin f cx false 0 r nx = some (a, ta, .k c :: r2, nx1)) (hua : isNum ta = true) (hc : (c = 23) ∨ (c = 20) ∨ (c = 60))
+      (hb : pBin f cx false 0 r2 nx1 = some (b, tb, .k 33 :: r4, nx2)) (hub : isNum tb = true) (hj : (ta.join tb).isSome = true)
       (ht : pExpr f cx tl r4 nx2 = some (t, tt, .k 34 :: r6, nx3)) (he : pExpr f cx tl r6 nx3 = some (e, te, r7, nx4))
       (hj : tt.join te = some ty),
     MB f cx false 0 r nx a ta (.k c :: r2) nx1 → MB f cx false 0 r2 nx1 b tb (.k 33 :: r4) nx2 →
@@ -155,7 +155,7 @@ structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC 
 structure CallCl (MC : Nat → MotC) (MG : Nat → MotG) (f : Nat) : Prop where
   call : ∀ (cx : Cx) (n : List Nat) (r : List Tok) (nx id : Nat) (d : DefI) (as : List (Nd × Ty)) (r1 : List Tok) (nx1 : Nat)
       (hd : findDef cx.defs n = some (id, d)) (hg : pArgs f cx (mv d.cj d.params) r nx = some (as, r1, nx1))
-      (hc : (d.cj ≠ 0 ∨ d.params.head? = some .fuel) → cntOk d.cj (fr d.cj as) = true),
+      (hc : cntOk d.cj (fr d.cj as) = true),
     MG f cx (mv d.cj d.params) r nx as r1 nx1 → MC (f + 1) cx n r nx (.call id (dropInp d.params (fr d.cj (as.map (·.1))))) (.s d.res) r1 nx1
 
 /-- `pArgs`: one atom per parameter -/
@@ -257,7 +257,8 @@ theorem pExpr_step {ME : Nat → MotE} {MB : Nat → MotB} {f : Nat} (c : ExprCl
           · obtain ⟨⟨el, te, r7, nx4⟩, hel, h⟩ := Option.bind_eq_some_iff.1 h
             obtain ⟨ty', hj, he⟩ := Option.map_eq_some_iff.1 h
             simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-            exact c.ite _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hua hc hb hub ht hel hj
+            have hub := Bool.and_eq_true_iff.mp hub
+            exact c.ite _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ha hua hc hb hub.1 hub.2 ht hel hj
               (hB _ _ _ _ _ _ _ _ _ ha) (hB _ _ _ _ _ _ _ _ _ hb) (hE _ _ _ _ _ _ _ _ ht) (hE _ _ _ _ _ _ _ _ hel)
           · cases h
         · cases h
@@ -376,7 +377,7 @@ theorem pCallDef_step {MC : Nat → MotC} {MG : Nat → MotG} {f : Nat} (c : Cal
     · cases h
     rename_i hc
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    exact c.call _ _ _ _ _ _ _ _ _ hd hg (fun h0 => by simpa using fun e => hc ⟨h0, e⟩) (hG _ _ _ _ _ _ _ hg)
+    exact c.call _ _ _ _ _ _ _ _ _ hd hg (by simpa using hc) (hG _ _ _ _ _ _ _ hg)
   · cases h
 
 theorem pArgs_step {MG : Nat → MotG} {MT : Nat → MotE} {f : Nat} (c : ArgsCl MG MT f) (hT : HT MT f) (hG : HG MG f) : HG MG (f + 1) := by
@@ -571,6 +572,18 @@ theorem fr_zero (l : List α) : fr 0 l = l := by
   have := fr_mv 0 l; cases l with
   | nil => simp [fr]
   | cons a l => simpa [mv] using this
+/-- entry `i` of `fr j l` -/
+theorem fr_get {α : Type} {j : Nat} {l : List α} (hj : j < l.length) (i : Nat) :
+    (fr j l)[i]? = if i = 0 then l[j]? else if i ≤ j then l[i - 1]? else l[i]? := by
+  unfold fr
+  simp only [show min j (l.length - 1) = j by omega, List.getElem?_eq_getElem hj]
+  cases i with
+  | zero => rfl
+  | succ i =>
+    rw [List.getElem?_cons_succ, List.getElem?_eraseIdx]
+    by_cases h : i < j
+    · rw [ite_eq_left h]; simp [show i + 1 ≤ j from h]
+    · rw [ite_eq_right h]; simp [show ¬ i + 1 ≤ j by omega]
 theorem fr_mem {j : Nat} {l : List α} {x : α} : x ∈ fr j l ↔ x ∈ l := by
   conv => rhs; rw [← mv_fr j l]
   exact mv_mem.symm
@@ -637,7 +650,7 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   case E.letp =>
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb; exact c.letE _ _ _ _ nw nb
   case E.ite =>
-    intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    intro cx tl r nx a ta k r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ _ na nb nt ne
     exact c.ite _ _ _ _ _ na nb nt ne
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na nl; exact nl na
@@ -696,7 +709,7 @@ theorem pExpr_nd {P : Nd → Prop} (c : NdCl P) {f : Nat} {cx : Cx} {tl : Bool} 
 /-! ## `pDef` taken apart, once: a loop or a plain def (users: every fact about a parsed def) -/
 
 /-- the parameters of a def hold no `Nat` -/
-abbrev noNat (ps : List Ps) : Bool := ps.any (fun p => match p with | .sh s => s.hasN | _ => false)
+abbrev noNatP (ps : List Ps) : Bool := ps.any (fun p => match p with | .sh s => s.pairN | _ => false)
 
 /-- `pDef fuel defs ts = some (di, da, rest)`, with every step of the parse -/
 inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → List Tok → Prop
@@ -705,8 +718,8 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
       (nx1 : Nat) (s0 : List (List Nat)) (nb : List Nat) (r5 : List Tok) (s1 : List (List Nat)) (r6 : List Tok) (envS : List (List Nat × Nat × Ps))
       (s : Nd) (ts' : Ty) (r7 : List Tok) (nx2 : Nat) (sh : Sh)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel (.k 8 :: r) = true) (hty : pArrows fuel r = some (tys, .k 18 :: r1)) (hrev : tys.reverse = resT :: revSt)
-      (hj : j = revSt.reverse.findIdx isNt) (hjl : j < revSt.length) (hps : ps = stateKinds false (revSt.reverse.eraseIdx j)) (hres : res = trRes resT)
-      (hN : (res.hasN || noNat ps) = false) (hnpw : npw = 1 + (ps.map Ps.width).foldl (· + ·) 0)
+      (hj : j = cntAt r1) (hjl : (revSt.reverse[j]?).any isNt = true) (hps : ps = stateKinds false (revSt.reverse.eraseIdx j)) (hres : res = trRes resT)
+      (hN : (res.pairN || noNatP ps) = false) (hnpw : npw = 1 + (ps.map Ps.width).foldl (· + ·) 0)
       (hz0 : armPre j r1 = some (z0, .num 0 :: r2)) (hz1 : armPat 0 r2 = some (z1, r3)) (hzn : (z0 ++ z1).eraseDups.length = (z0 ++ z1).length)
       (heZ : mkEnv 1 ps (z0 ++ z1) = some envZ) (hz : pExpr fuel { defs := defs, env := envZ.reverse, self := none } false r3 npw = some (z, tz, .k 18 :: r4, nx1))
       (htz : tyOk res tz = true) (hs0 : armPre j r4 = some (s0, .id nb :: .k 10 :: .num 1 :: r5)) (hs1 : armPat 0 r5 = some (s1, r6))
@@ -718,7 +731,7 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
   | plain (name : List Nat) (ts : List Tok) (groups : List (List (List Nat) × TyR)) (r2 : List Tok) (resT : TyR) (r4 : List Tok)
       (env : List (List Nat × Nat × Ps)) (ps : List Ps) (npw : Nat) (b : Nd) (tb : Ty) (r5 : List Tok) (nx : Nat)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel ts = false) (hbi : pBinders fuel true ts = some (groups, .k 8 :: r2)) (hty : pTy fuel r2 = some (resT, .k 9 :: r4))
-      (hsl : bindSlots 0 false groups = (env, ps, npw)) (hN : ((trRes resT).hasN || noNat ps) = false)
+      (hsl : bindSlots 0 false groups = (env, ps, npw)) (hN : ((trRes resT).pairN || noNatP ps) = false)
       (hb : pExpr fuel { defs := defs, env := env.reverse, self := none } false r4 npw = some (b, tb, r5, nx)) (htb : tyOk (trRes resT) tb = true)
       (hb1 : nx < 2 ^ 20) (hb2 : (trRes resT).width < 2 ^ 20) :
       PDef fuel defs (.k 1 :: .id name :: ts) { name, params := ps, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw }
@@ -796,7 +809,7 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     rename_i hb
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     simp only [not_or, Nat.not_le] at hb
-    exact .loop name r tys r1 resT revSt _ _ _ _ z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev rfl (by omega) rfl rfl
+    exact .loop name r tys r1 resT revSt _ _ _ _ z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev rfl (by simpa using hjl) rfl rfl
       (Bool.eq_false_iff.2 hN) rfl hz0 hz1 (by simpa using hzn) heZ hz (by simpa using htz) hs0 hs1 (by simpa using hsn) heS hs hts hb.1 hb.2
   | false =>
     simp only [hlp] at h

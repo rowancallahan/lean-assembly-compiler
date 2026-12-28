@@ -124,13 +124,13 @@ theorem v142_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) (t x y z n c
         simp [hx4]; simpa using hw
       · simp [h9']; exact hw
 
-/-- **task 80** (`v141`, FINISH a def): exactly one operand `z` whose shape code is the def's result code and which is not the input
+/-- **task 80** (`v141`, FINISH a def): exactly one operand `z` whose shape code fits the def's result code (`v216`) and which is not the input
 local; then the header `20, def id, npw, nslots, loop flag, result width` and the tasks 81 (body) above 83 (close) -/
 theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
     v141 h a b =
       let z := bget h (d3 + bget h 8 - 1)
       let f := d7 + 8 * bget h 12
-      if bget h 8 = 1 ∧ bget h ((d5 + 8 * z) + 3) = bget h (f + 3) ∧ inpC h z ≠ 1 then
+      if bget h 8 = 1 ∧ v216 (bget h ((d5 + 8 * z) + 3)) (bget h (f + 3)) = bget h (f + 3) + 1 ∧ inpC h z ≠ 1 then
         v1 (v1 (bset h 31 (v9w h (bget h (f + 3)))) 83 0 0) 81 z 0 ++
           [20, bget h 12, bget h (f + 1), bget h 11, if bget h (f + 4) = 0 then 0 else 1, v9w h (bget h (f + 3))]
       else bset h 0 0 := by
@@ -153,7 +153,7 @@ theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
   unfold inpC
   by_cases h8 : bget h 8 = 1
   · simp only [h8, beq_self_eq_true, ite_true, true_and, beq_iff_eq]
-    by_cases hs : bget h (d5 + 8 * z + 3) = bget h (d7 + 8 * bget h 12 + 3)
+    by_cases hs : v216 (bget h (d5 + 8 * z + 3)) (bget h (d7 + 8 * bget h 12 + 3)) = bget h (d7 + 8 * bget h 12 + 3) + 1
     · simp only [hs, ite_true, true_and]
       split <;> simp_all
     · simp [hs]

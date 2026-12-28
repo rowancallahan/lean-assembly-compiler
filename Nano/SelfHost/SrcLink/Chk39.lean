@@ -33,5 +33,9 @@ theorem lex296 : lexAll (x296.length + 1) x296 = some w296 := by decide +kernel
 theorem tok296 : tokens w296 = some S296 := by decide +kernel
 theorem nl296 : x296.getLast? = some 10 := by decide +kernel
 theorem chk296 : chkDef (pDef F D296 T296) di296 d296 T297 = true := by decide +kernel
+theorem lex297 : lexAll (x297.length + 1) x297 = some w297 := by decide +kernel
+theorem tok297 : tokens w297 = some S297 := by decide +kernel
+theorem nl297 : x297.getLast? = some 10 := by decide +kernel
+theorem chk297 : chkDef (pDef F D297 T297) di297 d297 T298 = true := by decide +kernel
 
 end SrcGen

@@ -12,7 +12,7 @@ import Nano.Parser.ParSpec
 namespace ParRun
 open ParSpec
 
-/-- an arena node as Par1 stores it (d5 + 8 u): +0 tag, +1 a, +2 b, +3 shape code (`none` = code 0, only the CONTINUE state tuple),
+/-- an arena node as Par1 stores it (d5 + 8 u): +0 tag, +1 a, +2 b, +3 shape code (`none` = code 0: a plain number, whose type is open; also the CONTINUE state tuple),
 +4 pending bit, +5/+6/+7 first child / child count / next sibling = `kids` -/
 inductive RN
   | mk (tag a b : Nat) (sh : Option Sh) (pend : Bool) (kids : List RN)
@@ -30,7 +30,7 @@ end RN
 
 @[simp] theorem RN.sh_mk (t a b : Nat) (s : Option Sh) (p : Bool) (k : List RN) : (RN.mk t a b s p k).sh = s := rfl
 
-/-- binding row (d9 + 4 i): name, slot, shape code (`none` = 0: a binder whose type is not parsed yet), input flag -/
+/-- binding row (d9 + 4 i): name, slot, shape code (`none` = 0: a loop's counter in the step clause, which is no value; also a binder whose type is not parsed yet), input flag -/
 structure Bd where
   name : List Nat
   slot : Nat
@@ -138,7 +138,7 @@ structure St where
   sslot : Nat
   out : List UInt64
   acc : Bool
-  /-- the whole token list (constant; `toks` is a suffix of it): the machine reads the token BEFORE the cursor once (v135, fix K) -/
+  /-- the whole token list (constant; `toks` is a suffix of it) -/
   all : List Tok
 
 def init (toks : List Tok) : St :=
@@ -204,19 +204,26 @@ def mkNode (st : St) (tag a b : Nat) (sh : Option Sh) (pend : Bool) (n : Nat) : 
     some { st with vals := nd :: st.vals.drop n, arena := st.arena ++ [nd] }
   else none
 
+/-- `v216`: the common shape of two nodes; a plain number takes UInt64 or Nat from the other -/
+def joinS (a b : Option Sh) : Option (Option Sh) :=
+  if a = b then some a
+  else if a = none then (if b = some .uw ∨ b = some .nt then some b else none)
+  else if b = none then (if a = some .uw ∨ a = some .nt then some a else none)
+  else none
+
+/-- the shape of a UInt64 operand -/
+def isUS (s : Option Sh) : Bool := s = none || s = some .uw
+
 /-- a leaf node -/
-def leaf (st : St) (tag a b : Nat) (sh : Sh) : St :=
-  let nd := RN.mk tag a b (some sh) false []
+def leaf (st : St) (tag a b : Nat) (sh : Option Sh) : St :=
+  let nd := RN.mk tag a b sh false []
   { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
 
-/-- the LOC node of a binding (`v104`/`v120`): fuel bindings (code 4) are not values -/
+/-- the LOC node of a binding (`v104`/`v120`): a loop's counter (code 0) is not a value -/
 def locOf (st : St) (bd : Bd) : Option St :=
-  if bd.sh = some .nt then none else
+  if bd.sh = none then none else
   let nd := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []
   some { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
-
-/-- the token just before the cursor (`v135` reads `d11 + p - 1`) -/
-def prevTok (st : St) : Option Tok := (st.all.take (st.all.length - st.toks.length)).getLast?
 
 /-- the mode cell of a non-operand expression task -/
 def bm (tl : Bool) : Nat := if tl then 1 else 0
@@ -257,8 +264,8 @@ def place (st : St) : Callee → Nat
   | .df j => ((rows st)[j]?.map DefR.kd).getD 0
   | .pr _ => 0
 
-/-- `v215`: a number or `len' x` -/
-def RN.isCnt (v : RN) : Bool := v.tag = 1 || (v.tag = 9 && v.a = 1)
+/-- `v215`: a number, a variable or `len' x` -/
+def RN.isCnt (v : RN) : Bool := v.tag = 1 || v.tag = 2 || (v.tag = 9 && v.a = 1)
 
 /-- what follows a clause's last pattern -/
 def armK : Bool → List Frame
@@ -283,16 +290,11 @@ def stateF (st : St) : Option (List Frame × St) :=
     let n1 := w == .ls && !(hasLs (st.cur.params.map some))
     match st.toks with
     | .k 17 :: r =>
-      if w = .nt then
-        if st.cur.kd = 0 ∧ prevTok st = some (.k 35) then
-          some ([.tyAtom, .stateTy], { st with toks := r, cur := { st.cur with kd := st.cur.params.length } })
-        else none
-      else
       if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
       let c := { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
                              nni := if n1 then st.cur.nni else st.cur.nni + 1 }
       some ([.tyAtom, .stateTy], { st with toks := r, cur := c })
-    | _ => if st.cur.kd = 0 then none else if st.cur.params.length = 1 then none else some ([.armsStart], st)
+    | _ => some ([.armsStart], st)
   | none => none
 
 /-! ## the handlers -/
@@ -310,7 +312,7 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.toks with
     | .k 32 :: r => some ([.expr 0 2, .ifCmp tl], { st with toks := r })
     | .k 2 :: r => some ([.letStart tl], { st with toks := r })
-    | .num v :: r => some ([], leaf { st with toks := r } 1 v 0 .uw)
+    | .num v :: r => some ([], leaf { st with toks := r } 1 v 0 none)
     | .k 6 :: r => some ([.expr 0 (bm tl), .parenClose], { st with toks := r })
     | .id x :: r =>
       let st := { st with toks := r }
@@ -322,7 +324,7 @@ def stepF : Frame → St → Option (List Frame × St)
         | some j =>
           if j = st.defs.length then (if st.arm then some ([.selfArgs !tl], st) else none)
           else some ([.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length], st)
-    | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 .ls)
+    | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 (some .ls))
     | .k t :: r =>
       if t ≠ 30 ∧ 38 < t ∧ t < 48 then some ([.args (.pr (t - 38)) (primAr (t - 38)), .mkCallN (.pr (t - 38)) st.vals.length], { st with toks := r })
       else none
@@ -342,7 +344,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | _ => some ([], st)
   | .mkBin op, st =>
     match st.vals with
-    | y :: x :: _ => if x.sh = some .uw ∧ y.sh = some .uw then (mkNode st 3 op 0 (some .uw) false 2).map fun st => ([], st) else none
+    | y :: x :: _ => if isUS x.sh ∧ isUS y.sh then (mkNode st 3 op 0 (some .uw) false 2).map fun st => ([], st) else none
     | _ => none
   | .parenClose, st =>
     match st.toks with
@@ -357,13 +359,12 @@ def stepF : Frame → St → Option (List Frame × St)
   | .mkPair, st =>
     match st.vals with
     | y :: x :: _ =>
-      match x.sh, y.sh with
-      | some l, some r =>
-        if x.pend || y.pend then none else
-        if l = .nt ∨ r = .nt then none else
-        if 2 ^ 20 ≤ l.width + r.width then none else
-        (mkNode { st with ty := some (.p l r) } 6 2 0 (some (.p l r)) false 2).map fun st => ([], st)
-      | _, _ => none
+      let l := x.sh.getD .uw
+      let r := y.sh.getD .uw
+      if x.pend || y.pend then none else
+      if l = .nt ∨ r = .nt then none else
+      if 2 ^ 20 ≤ l.width + r.width then none else
+      (mkNode { st with ty := some (.p l r) } 6 2 0 (some (.p l r)) false 2).map fun st => ([], st)
     | _ => none
   | .rparen, st =>
     match st.toks with
@@ -386,9 +387,12 @@ def stepF : Frame → St → Option (List Frame × St)
   | .mkIte c, st =>
     match st.vals with
     | e :: t :: b :: a :: _ =>
-      if a.sh = some .uw ∧ b.sh = some .uw ∧ t.sh = e.sh then
-        (mkNode st 4 c 0 e.sh (t.pend || e.pend) 4).map fun st => ([], st)
-      else none
+      match joinS a.sh b.sh, joinS t.sh e.sh with
+      | some c1, some w =>
+        if c1 = none ∨ c1 = some .uw ∨ c1 = some .nt then
+          (mkNode st 4 c 0 w (t.pend || e.pend) 4).map fun st => ([], st)
+        else none
+      | _, _ => none
     | _ => none
   | .letStart tl, st =>
     match st.toks with
@@ -398,10 +402,9 @@ def stepF : Frame → St → Option (List Frame × St)
   | .letSemi x tl, st =>
     match st.toks, st.vals with
     | .k 13 :: r, v :: _ =>
-      if v.sh = some .nt then none else
       if 2 ^ 20 ≤ st.nx + cw v.sh then none else
       some ([.expr 0 (bm tl), .letEnd st.nx st.binds.length],
-        { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, v.sh, false⟩] })
+        { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, some (v.sh.getD .nt), false⟩] })
     | _, _ => none
   | .letEnd s d, st =>
     match st.vals with
@@ -448,8 +451,8 @@ def stepF : Frame → St → Option (List Frame × St)
         | some d => if d.params.length = 0 then (mkNode { st with toks := r } 8 j 0 d.res false 0).map fun st => ([], st) else none
         | none => none
       | none => none
-    | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 .ls)
-    | .k 43 :: r => some ([], leaf { st with toks := r } 9 5 0 .bf)
+    | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 (some .ls))
+    | .k 43 :: r => some ([], leaf { st with toks := r } 9 5 0 (some .bf))
     | _ => none
   | .mkCallN c d, st =>
     let n := st.vals.length - d
@@ -463,7 +466,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | k + 1 =>
       match st.vals[k]?, parCode st c (arity st c - (k + 1)) with
       | some v, some w =>
-        if v.sh = some w ∨ (w = .nt ∧ (v.tag = 1 ∨ (v.tag = 9 ∧ v.a = 1))) then some ([.argCheck c k], st) else none
+        if joinS v.sh (some w) = some (some w) then some ([.argCheck c k], st) else none
       | _, _ => none
   | .mkCall c n, st => match c with
     | .df j => match (rows st)[j]? with
@@ -475,13 +478,13 @@ def stepF : Frame → St → Option (List Frame × St)
     let j := st.cur.params.length - 1
     let k := st.cur.kd - 1
     some ([.args (.df f) k, .cntArg, .args (.df f) (j - k), .argCheck (.df f) j, if nt then .mkCall (.df f) (j + 1) else .mkCont f j],
-      if nt then leaf st 2 0 1 .nt else st)
+      if nt then leaf st 2 0 1 (some .nt) else st)
   | .cntArg, st =>
     match st.toks with
     | .id x :: r =>
       match findB st.binds x with
       | some bd =>
-        if bd.sh = some .nt then
+        if bd.sh = none then
           some ([], { st with toks := r })
         else none
       | none => none
@@ -549,7 +552,6 @@ def stepF : Frame → St → Option (List Frame × St)
     if a = st.binds.length then some ([], st) else
     match st.ty, st.binds[a]? with
     | some w, some bd =>
-      if w = .nt then none else
       -- fix J: a multi-name `List UInt8` group before the input is rejected
       if w = .ls ∧ sz ≠ 1 ∧ !((st.binds.take a).any Bd.inp) then none else
       let n1 := w == .ls && sz == 1 && !((st.binds.take a).any Bd.inp)
@@ -560,7 +562,6 @@ def stepF : Frame → St → Option (List Frame × St)
                   cur := { st.cur with params := st.cur.params ++ [w], nni := if n1 then st.cur.nni else st.cur.nni + 1 } })
     | _, _ => none
   | .plainBody, st =>
-    if st.ty = some .nt then none else
     let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
     match st.toks with
     | .k 9 :: r => some ([.expr 0 0, .defEnd], { st with toks := r })
@@ -568,16 +569,16 @@ def stepF : Frame → St → Option (List Frame × St)
   | .afterColon, st =>
     match st.toks with
     | .k 9 :: r =>
-      if st.ty = some .nt then none else
       let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
       some ([.expr 0 0, .defEnd], { st with toks := r })
-    | .k 17 :: _ => stateF { st with cur := { st.cur with npw := 1, kd := 0, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } }
+    | .k 17 :: _ => stateF { st with cur := { st.cur with npw := 0 } }
     | _ => none
   | .stateTy, st => stateF st
   | .armsStart, st =>
-    if st.ty = some .nt then none else
-    let st := { st with cur := { st.cur with res := st.ty }, nx := st.cur.npw }
-    startA false st
+    let j := cntAt (st.toks.drop 1)
+    if 1 < st.cur.params.length ∧ st.cur.params[j]? = some .nt then
+      startA false { st with cur := { st.cur with res := st.ty, kd := j + 1, params := ParSpec.fr j st.cur.params }, nx := st.cur.npw }
+    else none
   | .armBind stp b, st =>
     match st.cur.params[b]?, st.toks with
     | some w, .id x :: t :: r =>
@@ -599,21 +600,21 @@ def stepF : Frame → St → Option (List Frame × St)
     | .id nb :: .k 10 :: .num 1 :: t :: r =>
       match findB st.binds nb with
       | some _ => none
-      | none => nextA true b t { st with toks := r, binds := st.binds ++ [⟨nb, 0, some .nt, false⟩] }
+      | none => nextA true b t { st with toks := r, binds := st.binds ++ [⟨nb, 0, none, false⟩] }
     | _ => none
   | .zeroDone, st =>
     match st.vals with
     | z :: _ =>
-      if z.sh = st.cur.res then startA true { st with arm := true } else none
+      if joinS z.sh st.cur.res = some st.cur.res then startA true { st with arm := true } else none
     | [] => none
   | .mkLoop, st =>
     match st.vals with
-    | s :: _ => if s.sh = st.cur.res then (mkNode st 10 0 0 st.cur.res false 2).map fun st => ([], st) else none
+    | s :: _ => if joinS s.sh st.cur.res = some st.cur.res then (mkNode st 10 0 0 st.cur.res false 2).map fun st => ([], st) else none
     | [] => none
   | .defEnd, st =>
     match st.vals with
     | [z] =>
-      if z.sh = st.cur.res ∧ !z.isInp ∧ st.nx < 2 ^ 20 ∧ cw st.cur.res < 2 ^ 20 then
+      if joinS z.sh st.cur.res = some st.cur.res ∧ !z.isInp ∧ st.nx < 2 ^ 20 ∧ cw st.cur.res < 2 ^ 20 then
         some ([.flat z, .defClose], { st with out := st.out ++
           [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then 0 else 1), (cw st.cur.res).toUInt64] })
       else none

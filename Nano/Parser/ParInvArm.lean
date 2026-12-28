@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvArm: Layer-3 handlers for the fuel-loop ARMS (box G, taken over from the parser lead): `h_mkLoop` (task 79, v140:
-the step arm's shape code equals the def's result code, then the LOOP node, tag 10, two children), `h_zeroDone` (task 77, v139), `h_armBind` (task 76, v138). -/
+the step arm's shape code fits the def's result code (`v216`), then the LOOP node, tag 10, two children), `h_zeroDone` (task 77, v139), `h_armBind` (task 76, v138). -/
 import Nano.Parser.ParInvPair
 import Nano.Parser.ParInvHdr
 import Nano.Parser.ParInvNum
@@ -16,11 +16,11 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have ev : step h = (if bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3) then
+  have ev : step h = (if v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3)) (bget g (d7 + 8 * bget g 12 + 3)) = bget g (d7 + 8 * bget g 12 + 3) + 1 then
       v5 g (10 : Nat).toUInt64 (0 : Nat).toUInt64 (0 : Nat).toUInt64 (bget g (d7 + 8 * bget g 12 + 3)) (b01 false) (2 : Nat).toUInt64
       else bset g 0 0) := by rw [E]; simp [v96, v140, b01]
   rw [ev] at hs ⊢
-  by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3)
+  by_cases c1 : v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3)) (bget g (d7 + 8 * bget g 12 + 3)) = bget g (d7 + 8 * bget g 12 + 3) + 1
   · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.arena
     have rD : DefsRep g st true := hD ▸ R1.defs
@@ -38,8 +38,8 @@ theorem h_mkLoop {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkL
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fs' : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
-    rw [← o0, c1] at fs'
-    have hsh := ShOpt.det' fs' hres
+    rw [← o0] at fs'
+    have hsh := v216_fits fs' hres c1
     simp only [ev2, List.getElem_cons_zero] at hsh
     exact ⟨[], st', by simp [stepF, ev2, hsh, em], R2⟩
   · rw [ite_eq_right c1] at hs; exact absurd (stat0 _ (by omega)) hs
@@ -116,10 +116,10 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
   generalize (taskAt h fs.length).b = b at E
   generalize bset h 5 fs.length.toUInt64 = g at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have ev : step h = if bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3) then v214 (bset g 30 1) 1 0 else bset g 0 0 := by
+  have ev : step h = if v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3)) (bget g (d7 + 8 * bget g 12 + 3)) = bget g (d7 + 8 * bget g 12 + 3) + 1 then v214 (bset g 30 1) 1 0 else bset g 0 0 := by
     rw [E]; simp [v96, v139]
   rw [ev] at hs ⊢
-  by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = bget g (d7 + 8 * bget g 12 + 3)
+  by_cases c1 : v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3)) (bget g (d7 + 8 * bget g 12 + 3)) = bget g (d7 + 8 * bget g 12 + 3) + 1
   · rw [ite_eq_left c1] at hs ⊢
     have rA := R1.arena
     have rD : DefsRep g st true := hD ▸ R1.defs
@@ -135,8 +135,8 @@ theorem h_zeroDone {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.z
     simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
     obtain ⟨_, rs⟩ := val_rep rA 0 l0
     have fz : ShOpt g (bget g (d5 + 8 * opAt g (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l0).sh := rs.fields.2.2.2.1
-    rw [← o0, c1] at fz
-    have hsh := ShOpt.det' fz hres
+    rw [← o0] at fz
+    have hsh := v216_fits fz hres c1
     simp only [ev2, List.getElem_cons_zero] at hsh
     obtain ⟨k, st', e1, e2⟩ := start_core (rep_arm R1 true) hD true 1 0 rfl hs
     refine ⟨k, st', ?_, e2⟩
@@ -275,7 +275,7 @@ theorem h_armCnt1 {h ts : Buf} {st : St} {b0 : Nat} {fs : List Frame} (r : Rep h
   have a0 : a = 1 := ea.1
   have ev : step h = if bget g (d11 + bget g 3) = 14 then
       (if bget (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) 21 = 0 then
-        cntSucc (v6 (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) (bget g 3) 0 4) a b
+        cntSucc (v6 (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) (bget g 3) 0 0) a b
        else bset (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) 0 0)
       else bset g 0 0 := by
     rw [E]; simp only [v96, v212, a0, cntSucc]; simp
@@ -286,8 +286,8 @@ theorem h_armCnt1 {h ts : Buf} {st : St} {b0 : Nat} {fs : List Frame} (r : Rep h
     rw [e3] at hs ⊢
     by_cases h21 : bget g3 21 = 0
     · rw [ite_eq_left h21] at hs ⊢
-      have hs6 : bget (v6 g3 (bget g 3) 0 4) 0 ≠ 0 := fun z => hs (cntSucc_zero _ _ _ z)
-      have R4 := rep_v6 R3 (bget g 3) 0 4 nm 0 (some .nt) hx rfl ShapeCode.nt hs6
+      have hs6 : bget (v6 g3 (bget g 3) 0 0) 0 ≠ 0 := fun z => hs (cntSucc_zero _ _ _ z)
+      have R4 := rep_v6 R3 (bget g 3) 0 0 nm 0 none hx rfl rfl hs6
       obtain ⟨t, rr, fr, et4, e1, R5⟩ := cntSucc_ok R4 hD ea.1 ea.2 hs
       simp only at et4
       refine ⟨fr, _, ?_, R5⟩

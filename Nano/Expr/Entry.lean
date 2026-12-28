@@ -17,7 +17,7 @@ theorem lookup_mem : ∀ (P : Prog) (n : String) (b : X), P.lookup n = some b �
 
 /-- `e` is the emitted Expr table of the program text `t` -/
 def InSlice (e : List (String × X × X)) (t : List UInt8) : Prop :=
-  ∃ p ds st dm, pOf t = some p ∧ emitAll ds (p.map (·.kind)) 0 p st = some e ∧
+  ∃ p ds st dm, pOf t = some p ∧ emitAll ds 0 p st = some e ∧
     (e.map (·.1)).Nodup ∧ NamesOK (progOf e) ∧ ds[p.length - 1]? = some dm ∧ dm.name = [109] ∧
     dm.params = [.inp] ∧ dm.res = .ls
 

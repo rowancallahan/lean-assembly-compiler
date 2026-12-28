@@ -111,6 +111,8 @@ theorem t116 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 116) = decide
   kw_tag w _ 116 (by decide) (by decide) (by decide)
 theorem t88 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 106) = decide (w = [119, 104, 101, 114, 101]) :=
   kw_tag w _ 106 (by decide) (by decide) (by decide)
+theorem tU8 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 38) = decide (w = [85, 73, 110, 116, 56]) :=
+  kw_tag w _ 38 (by decide) (by decide) (by decide)
 theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (w = [116, 104, 101, 110]) :=
   kw_tag w _ 33 (by decide) (by decide) (by decide)
 theorem t34 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 34) = decide (w = [101, 108, 115, 101]) :=
@@ -362,7 +364,7 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   have k3 := s3_w x i j hx (by omega) hj
   generalize hw : (x.drop i).take (j - i) = w at q18 k3
   unfold l19 l20 word
-  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t107, t116, t88, bvb1]
+  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t107, t116, t88, tU8, bvb1]
   -- the six outcomes
   have O_hdr : Enc (l14 h (s.col + (j - i)).toUInt64) (hdrTok s (s.col + (j - i))) ∧
       (l14 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (hdrTok s (s.col + (j - i))) j :=
@@ -374,6 +376,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
       (l13 h 0 0 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s false false (s.col + (j - i))) j :=
     ⟨l13_eq E Bj false false _, by rw [len_l13]; omega, Bnd_tok Bj false false Bw⟩
   have O_id := l31_eq E Bj (s.col + (j - i)) Bw (by omega) (by omega)
+  have O_arg : Enc (l13 h 1 1 (s.col + (j - i)).toUInt64) (tok s true true (s.col + (j - i))) ∧
+      (l13 h 1 1 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s true true (s.col + (j - i))) j :=
+    ⟨l13_eq E Bj true true _, by rw [len_l13]; omega, Bnd_tok Bj true true Bw⟩
   have O_with := with_eq E Bj (s.col + (j - i)) Bw (by omega)
   have O_wh : Enc (bset (l13 h 0 0 (s.col + (j - i)).toUInt64) 2 3) { tok s false false (s.col + (j - i)) with pk := 3 } ∧
       (bset (l13 h 0 0 (s.col + (j - i)).toUInt64) 2 3).length ≤ 9 + 4 * j ∧
@@ -431,7 +436,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f4; simpa using O_with
     by_cases f5 : w = [119, 104, 101, 114, 101]
     · subst f5; simpa using O_wh
-    simp only [m1, l1, l2, f1, f2, f3, f4, f5, decide_false, Bool.false_eq_true, ite_false, or_self]
+    by_cases f6 : w = [85, 73, 110, 116, 56]
+    · subst f6; simpa using O_arg
+    simp only [m1, l1, l2, f1, f2, f3, f4, f5, f6, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
   · simp only [bl, Bool.false_eq_true, false_and, ite_false]
     by_cases m1 : w = [109, 97, 116, 99, 104]
@@ -450,7 +457,9 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
     · subst f4; simpa using O_with
     by_cases f5 : w = [119, 104, 101, 114, 101]
     · subst f5; simpa using O_wh
-    simp only [m1, l1, l2, f1, f2, f3, f4, f5, decide_false, Bool.false_eq_true, ite_false, or_self]
+    by_cases f6 : w = [85, 73, 110, 116, 56]
+    · subst f6; simpa using O_arg
+    simp only [m1, l1, l2, f1, f2, f3, f4, f5, f6, decide_false, Bool.false_eq_true, ite_false, or_self]
     simpa using O_id
 
 

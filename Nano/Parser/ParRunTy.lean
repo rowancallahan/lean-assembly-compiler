@@ -18,6 +18,12 @@ theorem _root_.ParSpec.Sh.hasN_of_nnt {s : Sh} (h : s.nnt = true) (hn : s ≠ .n
   | nt => exact absurd rfl hn
   | _ => rfl
 
+/-- no pair inside has a Nat -/
+theorem _root_.ParSpec.Sh.pairN_of_nnt {s : Sh} (h : s.nnt = true) : s.pairN = false := by
+  cases s with
+  | p a b => exact Sh.hasN_of_nnt h (by simp)
+  | _ => rfl
+
 /-- the state after a type: only the tokens and `ty` change -/
 def St.withTy (st : St) (r : List Tok) (s : Sh) : St := { st with toks := r, ty := some s }
 

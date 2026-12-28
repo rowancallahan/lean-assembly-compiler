@@ -13,7 +13,7 @@ Lines of code without comments and blank lines, counted on `keep_round1_typerec`
 |--:|---|--:|---|---|
 | 1 | `TypSpec`: `mkS`, `splits`, `tyW`, `valW`, `splitW` | 27 | a structure is the nested pair of its fields; `p` is split into `p.x`, `p.y` | fields exchanged: **silent wrong value** |
 | 2 | `TypSpec`: `K`, `St`, `push`, `back`, `after`, `done`, `close` | 42 | the type check: an operand has the type its place expects | a structure taken for another one with the same fields: silent, Lean refuses the program |
-| 3 | `TypSpec`: `wrap`, `opn`, `shut`, `keep`, `tail`, `fldEq` | 14 | a `UInt64` field's value in a `let` goes through a def on `UInt64`; `with` keeps the other fields | a number computed as `Nat` instead of `UInt64`: **silent wrong value**; a `Buf` in a `UInt64` field: silent, Lean refuses. **Wrong three times so far** (`7 + (a <<< 3)`, a `match`, a `Buf`); a test found one, reading the rules the other two |
+| 3 | `TypSpec`: `wrap`, `opn`, `shut`, `keep`, `tail`, `fldEq` | 14 | a field's value in a `let` goes through a def on the field's type (`UInt64`; `Buf`, `List UInt8`: next section); `with` keeps the other fields | a number computed as `Nat` instead of `UInt64`: **silent wrong value**; a `Buf` in a `UInt64` field: silent, Lean refuses. **Wrong three times so far** (`7 + (a <<< 3)`, a `match`, a `Buf`); a test found one, reading the rules the other two |
 | 4 | `TypSpec`: `opnd` | 54 | one case for each form that can start an operand | silent, mostly an invalid program accepted |
 | 5 | `TypSpec`: `oper`, `expr` | 45 | what may follow an operand; the end of a body | the same |
 | 6 | `TypSpec`: `codeOf`, `okVar`, `fld`, `proj`, `path`, `local?` | 16 | what a name means: a variable, a field, a structure | a name read as something else than in Lean. **Wrong three times so far**: a loop's counter, a pattern's `true`, a field that hides a type |
@@ -38,6 +38,19 @@ Lines of code without comments and blank lines, counted on `keep_round1_typerec`
 
 Not to review, because proved: `Typ.lean` (the code) does what these rules say (`t10_sound`), and every accepted program has a term
 (`emitXs_of_compile`). Both use only the three standard axioms.
+
+## Fields of type `Buf` and `List UInt8` (branch `keep_round1_structbuf`)
+
+On top of the table: 33 changed lines in `TypSpec`, 1 in `LaySpec`, 9 in `TypeRec`, compared with the version with enums.
+
+| file, definitions | what they decide | what goes wrong if they are wrong |
+|---|---|---|
+| `TypSpec`: `norm`, `row`, `tyW`, `codeOf` | codes 1 `UInt64`, 2 `Buf`, 3 `List UInt8`, from 4 structures and enums; the first three agree with each other here | a `Buf` for a `UInt64`: loud in a call or result (the parser), and in a `let` by the next row |
+| `TypSpec`: `wrap`, `opn`, `BDEF`, `LDEF` | a field's value in a `let` goes through a def with the field's type | silent: a value of another type accepted, Lean refuses the program |
+| `TypSpec`: `fldTy`, and in `top` the refusal of a single `List UInt8` field | which field types exist | silent: `m` could return a structure (found in the first version of these rules and closed, 2026-12-28) |
+| `LaySpec.word`: `UInt8` | in `o : List UInt8` the `UInt8` is no new field | loud |
+
+A wrong VALUE through a write in place is not a matter of these rules: the ownership check sees every field as a variable, and `compiler_correctG` covers it.
 
 ## Where Lean and nano could differ
 

@@ -86,7 +86,7 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
   -- an operand that is not an argument
   have plain : ∀ {q g a b p h ex cu i0 : UInt64}, At u r.toNat [q, g, a, b, p, h, ex, lb l, cu, i0] → g ≠ 8 → Scope t ss P ds u h env → h.toNat < 33554432 →
       ExR P e ex → (∀ f fs, stk = f :: fs → isArg f.k = false) →
-      if e ≠ 0 ∧ e ≠ cn then Rej u (t212 u r c i o).1 else (t212 u r c i o).2 = o ∧ Goes t ss P ds u (t212 u r c i o).1 ⟨env, stk, e, cn, l⟩ i := by
+      if e ≠ 0 ∧ norm e ≠ norm cn then Rej u (t212 u r c i o).1 else (t212 u r c i o).2 = o ∧ Goes t ss P ds u (t212 u r c i o).1 ⟨env, stk, e, cn, l⟩ i := by
     intro q g a b p h ex cu i0 A hg S hh he hn
     have r1 := A.rd (by omega) 1 (by simp); have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp)
     simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r5 r6
@@ -96,11 +96,10 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
     · have : ex = 0 := (he.zero Wd).2 e0
       simp only [this, ite_true, e0, ne_eq, not_true_eq_false, false_and, ite_false]; subst e0; subst this; exact ⟨trivial, go⟩
     · have x0 : ex ≠ 0 := fun h => e0 ((he.zero Wd).1 h)
-      have T := (he.get e0).eq_iff Wd hc
-      by_cases ec : e = cn
-      · have := T.2 ec; subst ec this; simp only [x0, ite_false, ite_true, ne_eq, not_true_eq_false, and_false]; exact ⟨trivial, go⟩
-      · have xc : ex ≠ c := fun h => ec (T.1 h)
-        simp only [x0, xc, ite_false, ne_eq, e0, ec, not_false_eq_true, and_self, ite_true]
+      have T := (he.get e0).same Wd hc
+      by_cases ec : norm e = norm cn
+      · simp only [x0, T, ec, ite_false, ite_true, ne_eq, not_true_eq_false, and_false]; exact ⟨trivial, go⟩
+      · simp only [x0, T, ite_false, ne_eq, e0, ec, not_false_eq_true, and_self, ite_true]
         exact rej_same hu H _ _ _
   cases H with
   | @body _ q a b p h ex cu i0 _ _ _ f B B1 B2 B3 B4 B5 =>
@@ -109,9 +108,9 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
     subst B4'
     have := plain B (by decide) B1 B2 B3 (by intro f fs h; injection h with h _; subst h; rfl)
     rename_i e2 n2 l2
-    have d : done ⟨env, [⟨.body, e2, n2, l2⟩], e, c0, l⟩ cn = if e ≠ 0 ∧ e ≠ cn then none else some ([], ⟨env, [⟨.body, e2, n2, l2⟩], e, cn, l⟩) := rfl
+    have d : done ⟨env, [⟨.body, e2, n2, l2⟩], e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, [⟨.body, e2, n2, l2⟩], e, cn, l⟩) := rfl
     rw [d]
-    by_cases hb : e ≠ 0 ∧ e ≠ cn
+    by_cases hb : e ≠ 0 ∧ norm e ≠ norm cn
     · rw [ite_eq_left hb] at this ⊢; exact this
     · rw [ite_eq_right hb] at this ⊢; simpa using this
   | part B B1 B2 B3 B4 B5 B6 Ba B7 =>
@@ -123,10 +122,10 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
         cases k <;> simp only [KR, isArg] at B1 ka <;> first | (rw [B1]; decide) | (rw [B1.1]; decide) | cases ka
       have := plain B hg B2 B3 B4 (by intro f fs h; injection h with h _; subst h; exact ka)
       have w : want ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ = e := by cases k <;> first | rfl | cases ka
-      have d : done ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ cn = if e ≠ 0 ∧ e ≠ cn then none else some ([], ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, cn, l⟩) := by
+      have d : done ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, c0, l⟩ cn = if e ≠ 0 ∧ norm e ≠ norm cn then none else some ([], ⟨env, ⟨k, e1, n1, l1⟩ :: stk, e, cn, l⟩) := by
         unfold done; rw [w]; cases k <;> first | rfl | cases ka
       rw [d]
-      by_cases hb : e ≠ 0 ∧ e ≠ cn
+      by_cases hb : e ≠ 0 ∧ norm e ≠ norm cn
       · rw [ite_eq_left hb] at this ⊢; exact this
       · rw [ite_eq_right hb] at this ⊢; simpa using this
     | true =>
@@ -151,22 +150,20 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
       have L3 := R3.lt (by omega)
       have hp1 : TyR P p1 v1 := R2
       have p10 := (hp1.pos Wd).1
-      have T := hp1.eq_iff Wd hc
+      have T := hp1.same Wd hc
       have drop0 : env.drop (env.length - n1) = env := by rw [en, Nat.sub_self]; rfl
       rw [drop0] at B7 S'
       have pe : (if (p == 1) = true then bpush o 15 else o) = o ++ (if mk then [15] else []) ∧ (if (p == 1) = true then bpush o 7 else o) = o ++ (if mk then [7] else []) := by
         rw [hp]; cases mk <;> simp [bpush]
       simp only [t212, r0, r1, r2, r3, r4, r6, r7, b1, a3, a5, s5, s6, beq_self_eq_true, ite_true, pe.1, pe.2]
       simp only [done, want]
-      by_cases ec : p1 = cn
-      · have vc := T.2 ec
-        subst ec; subst vc
-        simp only [beq_self_eq_true, ite_true, ne_eq, not_true_eq_false, and_false, ite_false]
+      by_cases ec : norm p1 = norm cn
+      · simp only [beq_iff_eq, T, ec, ite_true, ne_eq, not_true_eq_false, and_false, ite_false]
         by_cases hl : ps1 = []
         · subst hl
           have : ¬ b + 2 < fe := by rw [UInt64.lt_iff_toNat_lt]; simp only [List.length_nil] at L3; omega
           simp only [this, ite_false, not_true_eq_false, ne_eq]
-          have TT := fun h0 => (he'.get h0).eq_iff Wd hv
+          have TT := fun h0 => (he'.get h0).same Wd hv
           have go := goes_same hu B7 (cu := v) (c' := res) S' hh' he' (.inr hv) i (fun _ _ _ h => ⟨h, rfl⟩) (fun _ _ _ _ => ⟨rfl, rfl⟩)
           have bk : ({ (back ⟨env, ⟨.args [p1] res mk, e1, n1, l1⟩ :: stk, 0, c0, l⟩ ⟨.args [] res mk, e1, n1, l1⟩ stk) with c := res } : St) = ⟨env, stk, e1, res, l1⟩ := by
             simp [back, en]
@@ -175,12 +172,10 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
             simp only [e0, x0, beq_self_eq_true, ite_true, ne_eq, not_true_eq_false, false_and, ite_false]
             rw [e0] at bk go; rw [x0] at go; rw [bk]; exact ⟨trivial, go⟩
           · have x0 : ex' ≠ 0 := fun h => e0 ((he'.zero Wd).1 h)
-            by_cases er : e1 = res
-            · have xv := (TT e0).2 er
-              simp only [beq_iff_eq, x0, ite_false, xv, ite_true, ne_eq, er, not_true_eq_false, and_false]
-              rw [← er] at bk ⊢; rw [bk]; rw [← xv, ← er] at go; rw [← xv]; exact ⟨trivial, by simpa [x0] using go⟩
-            · have xv : ex' ≠ v := fun h => er ((TT e0).1 h)
-              simp only [beq_iff_eq, x0, ite_false, xv, ne_eq, e0, er, not_false_eq_true, and_self, ite_true]
+            by_cases er : norm e1 = norm res
+            · simp only [x0, ite_false, TT e0, ite_true, ne_eq, er, not_true_eq_false, and_false]
+              rw [bk]; exact ⟨trivial, go⟩
+            · simp only [x0, ite_false, TT e0, ne_eq, e0, er, not_false_eq_true, and_self, ite_true]
               exact rej_same hu B7 _ _ _
         · have : b + 2 < fe := by
             rw [UInt64.lt_iff_toNat_lt]; have : 0 < ps1.length := List.length_pos_iff.2 hl; omega
@@ -189,11 +184,10 @@ theorem t212_ok (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s
           have := goes_push (c := c0) hu B7 (k := .args ps1 res mk) (g := 8) (a := a) (b := b + 2) (p := p) ⟨rfl, hl, hp, q1, x1, k1, v, fs, fe, A1, hv, R3⟩ (by simp)
             (e' := 0) (ex := 0) (.inl ⟨rfl, rfl⟩) (fun _ => rfl) l i
           simpa [push, en] using this
-      · have vc : v1 ≠ c := fun h => ec (T.1 h)
-        simp only [beq_iff_eq, vc, ite_false, ne_eq, p10, ec, not_false_eq_true, and_self, ite_true]
+      · simp only [beq_iff_eq, T, ite_false, ne_eq, p10, ec, not_false_eq_true, and_self, ite_true]
         split
         · exact rej_push (by omega) B7 _ _ _ _ _ _
-        · have : (if ex' = 0 then (0 : UInt64) else if ex' = v then 0 else 0) = 0 := by
+        · have : (if ex' = 0 then (0 : UInt64) else if t276 ex' v = 1 then 0 else 0) = 0 := by
             split
             · rfl
             · split <;> rfl

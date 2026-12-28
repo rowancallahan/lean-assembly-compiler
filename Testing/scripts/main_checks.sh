@@ -401,6 +401,10 @@ s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, abo
   Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
   grep -q '^structnative: OK$' "$W/structnative.out"
 }
+s_crossnative() {  # Nat, structures, enums, Bool and Buf fields together vs Lean, the rules and B2.bin, about 12 min (Testing/nano/crossnative)
+  Testing/nano/crossnative/run.sh "$W/crossnative" "$SEED" | tee "$W/crossnative.out"
+  grep -q '^crossnative: OK$' "$W/crossnative.out"
+}
 s_enumnative() {  # enums and Bool in nano's own front end vs Lean, the rules and B2.bin, about 10 min (Testing/notes/ENUM_DESIGN.md)
   Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
   grep -q '^enumnative: OK$' "$W/enumnative.out"
@@ -418,6 +422,7 @@ s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, 
   lake env lean "$W/AxL.lean" | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" > "$W/axl.txt"
   [ "$(wc -l < "$W/axl.txt")" = 11 ]
   ! grep -v -E "\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]" "$W/axl.txt" || exit 1
+  ( cd bridge && lake build Bridge.Close.Final Bridge.Close.ProgCkEmit ) > "$W/mathe2e.build" 2>&1 || { tail -20 "$W/mathe2e.build"; exit 1; }
   ( cd bridge && lake env lean ../Testing/nano/lib/MathE2E.lean ) | tee "$W/mathe2e.out"
   grep -q "^MathE2E: .* programs, emitXs ok" "$W/mathe2e.out"
   python3 Testing/nano/lib/math_diff.py "$SEED" "${NL:-12}" "$W/ml"
@@ -427,7 +432,8 @@ s_leanc() {
   XOUT=true Testing/nano/expr/lean_side.sh "$W/LS" $V/self_S_input.txt
   python3 Testing/nano/expr/gen_leanc.py "$W/LS.x" "$W/LeanC.lean"
   cmp "$W/LeanC.lean" Nano/Expr/LeanC.lean
-  ( cd Main && lake build Nano.Expr.CLean )
+  local m   # one after the other: together they need more than 15 GB
+  for m in Nano.Expr.CExpr Nano.Expr.LeanC Nano.Expr.CLean; do ( cd Main && LEAN_NUM_THREADS=2 lake build $m ); done
   echo "LeanC regenerates identically; CLean (C_lean_all) builds"
 }
 s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md); or a kernel-checked proof that they are equal
@@ -480,6 +486,7 @@ step type_place_struct s_type_place_struct
 step numrule s_numrule
 step structnative s_structnative
 step enumnative s_enumnative
+step crossnative s_crossnative
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

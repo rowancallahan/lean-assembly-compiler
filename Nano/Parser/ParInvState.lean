@@ -123,6 +123,9 @@ structure DefTab (h : Buf) (defs : List DefR) (cur : DefR) (inDef : Bool) : Prop
   curRow : if inDef then ((RowRep h defs.length cur) ∧
       ((bget h (d7 + 8 * defs.length.toUInt64 + 5)).toNat + cur.params.length = (bget h 27).toNat)) ∧ (defs.length < ly%cap)
     else defs.length < ly%cap → RowZero h defs.length
+  /-- the finished rows' parameter lists end below the current def's: moving the counter's code inside the current list touches no other row -/
+  below : inDef = true → ∀ (j : Nat) (hj : j < defs.length), (bget h (d7 + 8 * j.toUInt64 + 5)).toNat + (defs[j]'hj).params.length ≤
+    (bget h (d7 + 8 * defs.length.toUInt64 + 5)).toNat
   zeroAbove : ∀ (j : Nat), defs.length < j → j < ly%cap → RowZero h j
   /-- the parameter cells from h[27] on are zero -/
   pfreeZero : ∀ (i : Nat), (bget h 27).toNat ≤ i → i < ly%npar → bget h (d6 + i.toUInt64) = 0

@@ -29,7 +29,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
   rw [ev, v141_eq g a b (by omega)] at hs ⊢
   simp only [] at hs ⊢
   generalize hz : bget g (d3 + bget g 8 - 1) = z at hs ⊢
-  by_cases hc : bget g 8 = 1 ∧ bget g ((d5 + 8 * z) + 3) = bget g ((d7 + 8 * bget g 12) + 3) ∧ inpC g z ≠ 1
+  by_cases hc : bget g 8 = 1 ∧ v216 (bget g ((d5 + 8 * z) + 3)) (bget g ((d7 + 8 * bget g 12) + 3)) = bget g ((d7 + 8 * bget g 12) + 3) + 1 ∧ inpC g z ≠ 1
   · rw [ite_eq_left hc] at hs ⊢
     obtain ⟨h8, hsh, hinp⟩ := hc
     have rD := R1.defs
@@ -59,8 +59,7 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
     rw [hj] at hsh hs ⊢
     -- shapes and the input test
     have rzsh : ShOpt g (fld g z 3) zn.sh := rz.shOpt
-    have rzsh' : ShOpt g (bget g (d7 + 8 * st.defs.length.toUInt64 + 3)) zn.sh := by rw [← hsh]; exact rzsh
-    have hshape : zn.sh = st.cur.res := ShOpt.det' rzsh' rres
+    have hshape : joinS zn.sh st.cur.res = some st.cur.res := v216_fits rzsh rres hsh
     have hni : zn.isInp = false := by
       have := inpC_isInp hW rz
       cases hi : zn.isInp

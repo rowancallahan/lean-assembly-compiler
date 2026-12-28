@@ -1,6 +1,6 @@
 /- Nano/Parser/ParRunWF: the Layer-2 invariant `WF fs st` for box C (machine ↔ Layer 2).  Under `WF`, a `none` of `stepF`
 is a genuine machine failure: the reads that Layer 2 cannot express (operand stack too shallow, `ty` unset, row / parameter
-index out of range, a binder placeholder used as a value, a CALL / CONT whose callee has no result code) are excluded.
+index out of range, a CALL / CONT whose callee has no result code) are excluded.
 The task stack is read top-down with a ghost state `G` (operand depth `v`, binding count `b`, `t` = "`ty` is set"); each frame has a
 "big-step" effect `effF` (what it and everything it pushes do to `G`) and a precondition. -/
 import Nano.Parser.ParRunStar
@@ -46,6 +46,9 @@ def Ctx.npar (c : Ctx) : Nat := (c.rows.getLast?.map fun d => d.params.length).g
 
 /-- the kind of the current row -/
 def Ctx.lkd (c : Ctx) : Nat := (c.rows.getLast?.map DefR.kd).getD 0
+
+/-- the current row has a result code -/
+def Ctx.lres (c : Ctx) : Bool := (c.rows.getLast?.bind DefR.res).isSome
 
 instance (c : Ctx) (x : Callee) : Decidable (c.callee x) := by cases x <;> unfold Ctx.callee <;> infer_instance
 instance (c : Ctx) (x : Callee) : Decidable (c.callTgt x) := by cases x <;> unfold Ctx.callTgt <;> infer_instance
@@ -96,12 +99,13 @@ def effF (c : Ctx) : Frame → G → Option G
   | .stateTy, g => if g.t ∧ 1 ≤ c.npar ∧ c.arm = false then some g else none
   | .plainBody, g => if g.t ∧ c.arm = false then some g else none
   | .afterColon, g => if g.t ∧ c.arm = false then some g else none
-  | .armsStart, g => if g.t ∧ 2 ≤ c.npar ∧ 1 ≤ c.lkd then some g else none
-  | .zeroDone, g => if 1 ≤ g.v ∧ 2 ≤ c.npar ∧ 1 ≤ c.lkd then some g else none
+  | .armsStart, g => if g.t then some g else none
+  | .zeroDone, g => if 1 ≤ g.v ∧ 2 ≤ c.npar ∧ 1 ≤ c.lkd ∧ c.lres then some g else none
   | .mkLoop, ⟨v, b, t⟩ => if 2 ≤ v then some ⟨v - 1, b, t⟩ else none
-  | .armBind stp i, g => if 1 ≤ i ∧ i < c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd then some g else none
-  | .armCnt stp i, g => if 1 ≤ i ∧ 2 ≤ c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd then some g else none
-  | .defClose, g => if (c.rows.getLast?.bind DefR.res).isSome then some g else none
+  | .armBind stp i, g => if 1 ≤ i ∧ i < c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd ∧ c.lres then some g else none
+  | .armCnt stp i, g => if 1 ≤ i ∧ 2 ≤ c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd ∧ c.lres then some g else none
+  | .defEnd, g => if c.lres then some g else none
+  | .defClose, g => if c.lres then some g else none
   | _, g => some g
 
 def effL (c : Ctx) : List Frame → G → Option G
@@ -120,12 +124,8 @@ def Shape (fs : List Frame) : Prop :=
   (∀ a, .group a ∈ fs → fs = [.group a]) ∧
   (∀ a sz, .assign a sz ∈ fs → ∃ tys, (∀ f ∈ tys, f.isTy) ∧ fs = tys ++ [.assign a sz, .binders])
 
-/-- binder placeholders (shape code 0) exist only while their group is being parsed -/
-def PhOK (fs : List Frame) (st : St) : Prop :=
-  ∀ i (h : i < st.binds.length), st.binds[i].sh = none → ∃ a ≤ i, .group a ∈ fs ∨ ∃ sz, .assign a sz ∈ fs
-
 /-- the state invariants -/
-def SInv (st : St) : Prop := (∀ x ∈ st.vals, x.sh.isSome) ∧ (∀ d ∈ st.defs, d.res.isSome) ∧ (st.arm → st.cur.res.isSome)
+def SInv (st : St) : Prop := (∀ d ∈ st.defs, d.res.isSome) ∧ (st.arm → st.cur.res.isSome)
 
 /-- the kinds: a counter's place lies in the parameter list; a step clause belongs to a loop -/
 def KInv (st : St) : Prop := (∀ d ∈ rows st, d.kd ≤ d.params.length) ∧ (st.arm = true → 1 ≤ st.cur.kd)
@@ -133,16 +133,14 @@ def KInv (st : St) : Prop := (∀ d ∈ rows st, d.kd ≤ d.params.length) ∧ (
 structure WF (fs : List Frame) (st : St) : Prop where
   ghost : (effL st.ctx fs st.g).isSome
   shape : Shape fs
-  ph : PhOK fs st
   inv : SInv st
   kinv : KInv st
 
 theorem wf_init (toks : List Tok) : WF [.defs] (init toks) := by
-  refine ⟨by simp [effL, effF, St.g, init], ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨by simp [effL, effF, St.g, init], ⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · rfl
   · intro a ha; simp at ha
   · intro a sz ha; simp at ha
-  · intro i h; simp [init] at h
   · simp [SInv, init]
   · simp [KInv, init, rows, DefR.fresh]
 
