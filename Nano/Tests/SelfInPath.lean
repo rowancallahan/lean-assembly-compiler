@@ -252,16 +252,15 @@ theorem X28T : F [] 266 PC.d266 [.b []] = .ok [.b []] :=
     (cal 265 266 PC.d265 rfl) X80
 
 /-! the ascription stage on no tokens: `t133` (push-free) finds no ascribed let, so `t137` returns its input -/
-theorem X133 : F [] 268 PC.d268 [.w 16777216, .b [], .w 0] = .ok [.w 1] := by
-  have h := exact (ok_268 [] _ (by decide) (good 268 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 268 (by decide) (by decide) _)
-  have e : C.t133 16777216 [] 0 = 1 := by decide
+theorem X133 (c : UInt64) (hc : c = 64 ∨ c = 38) : F [] 268 PC.d268 [.w 16777216, .b [], .w 0, .w c] = .ok [.w 1] := by
+  have h := exact (ok_268 [] _ (by decide) (good 268 (by decide)) 16777216 [] 0 c (by decide)) (quiet [] 268 (by decide) (by decide) _)
+  have e : C.t133 16777216 [] 0 c = 1 := by rcases hc with rfl | rfl <;> decide
   simpa [enc, Enc.enc, e, F] using h
-
-theorem g137 (ms : List Fn) (G133 : Fn) (h133 : ms[268]? = some G133) (e133 : G133 [.w 16777216, .b [], .w 0] = .ok [.w 1]) :
+theorem g137 (ms : List Fn) (G133 : Fn) (h133 : ms[268]? = some G133) (e1 : G133 [.w 16777216, .b [], .w 0, .w 64] = .ok [.w 1]) (e2 : G133 [.w 16777216, .b [], .w 0, .w 38] = .ok [.w 1]) :
     defMean [] κC ms PC.d272 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d272]
-  simp [PC.b272, ev, evL, NanoMain.val, h133, e133, bind, Except.bind, pure, Except.pure]
-theorem X137 : F [] 272 PC.d272 [.b []] = .ok [.b []] := g137 _ _ (cal 268 272 PC.d268 rfl) X133
+  simp [PC.b272, ev, evL, NanoMain.val, prim, binop, setSlots, h133, e1, e2, bind, Except.bind, pure, Except.pure]
+theorem X137 : F [] 272 PC.d272 [.b []] = .ok [.b []] := g137 _ _ (cal 268 272 PC.d268 rfl) (X133 _ (.inl rfl)) (X133 _ (.inr rfl))
 
 /-! the def-name check on no tokens: `j10` (push-free) accepts, so `t10` returns what `t137 (t92 (t138 t))` returns -/
 theorem X27j : F [] 88 PC.d88 [.b []] = .ok [.w 1] := by
