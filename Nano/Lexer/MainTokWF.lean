@@ -7,10 +7,10 @@ import Nano.Lexer.NlSpec
 namespace NanoMain
 open ParSpec
 
-/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 106
-(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`), which `TypSpec.tyDs` removes -/
-def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 106))
-theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 106)) := by
+/-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 120
+(`{` `}` `⟨` `⟩`, `with`, `structure`, `where`, enums, `deriving` and `Bool`), which `TypSpec.tyDs` removes -/
+def dsTag (k : Nat) : Bool := okTag k || (decide (100 ≤ k) && decide (k ≤ 120))
+theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 120)) := by
   unfold dsTag okTag at h; simp at h; omega
 
 /-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/
@@ -75,9 +75,12 @@ theorem lookup_mem {α β : Type} [BEq α] : ∀ (l : List (α × β)) (a : α) 
     · cases h; exact ⟨x, by simp⟩
     · obtain ⟨a', h'⟩ := lookup_mem r a b h; exact ⟨a', List.mem_cons_of_mem _ h'⟩
 
+/-- a condition token (60-66) or a propositional spelling (77-83) -/
+abbrev CmU (k : UInt64) : Prop := k ≤ 66 ∨ (77 ≤ k ∧ k ≤ 83)
+
 /-- token words with the lexer's scope markers (`LexSpec.scopeTok`), pipeline tokens (52 `<|` `$`, 53 `|>`), operator tokens (54 `~~~`, 55 `.`), the
-condition tokens (60-66), the `fun` tokens (71-73) and, if `p`, the propositional tokens (77-84) between whole tokens: what `Lexes` produces (`TokLX`);
-`PropSpec.props` removes the propositional tokens (`DsSpec.props_tokWF`), `DsSpec.frame` the markers
+condition tokens (60-66 and the propositional spellings 77-83), the `fun` tokens (71-73) and, if `p`, the token 84 (`=~`) between whole tokens: what `Lexes` produces (`TokLX`);
+`PropSpec.props` refuses 84 (`DsSpec.props_tokWF`), `ValSpec.vals` removes 77 to 83 (`DsSpec.vals_tokWF`), `DsSpec.frame` the markers
 (`DsSpec.frame_tokWF`), `OpSpec.ops` the operator tokens (`DsSpec.ops_tokWF`), `FunSpec.fnDs` the `fun` tokens (`DsSpec.fnDs_tokWF`), `PipeSpec.pipe` the pipeline tokens (`DsSpec.pipe_tokWF`), `DsSpec.cmpDs` the condition tokens
 (`DsSpec.ds_tokWF`) -/
 inductive TokLB (p : Bool) : List UInt64 → Prop
@@ -88,7 +91,7 @@ inductive TokLB (p : Bool) : List UInt64 → Prop
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLB p r → TokLB p (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLB p r → TokLB p (t :: r)
   | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLB p r → TokLB p (t :: r)
-  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → t ≤ 66 → TokLB p r → TokLB p (t :: r)
+  | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → CmU t → TokLB p r → TokLB p (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLB p r → TokLB p (t :: r)
   | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 84 → TokLB p r → TokLB p (t :: r)
 /-- what the lexer gives -/
@@ -151,7 +154,7 @@ theorem step_tok {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpe
       · exact .kw k a b c' ht
       · exact .pp k c' ht
       · exact .op k c' ht
-      · exact .cm k l u ht
+      · exact .cm k l (.inl u) ht
       · exact .fn k l u ht
       · exact .pr k rfl l u ht
     rcases if_some h with ⟨-, h⟩ | ⟨-, h⟩

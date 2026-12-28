@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypTop: the declarations (`t253`) against `TypSpec.top`. -/
-import Nano.Lexer.TypTab
+import Nano.Lexer.TypCtr
 import Nano.Lexer.NameSound
 namespace TypSound
 open C DsSpec TypSpec
@@ -69,6 +69,12 @@ def strR (t : Buf) (i j r a b : UInt64) : UInt64 :=
 def strC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
   let (r, u1) := t246 F t h (j + 1) (bsize u) u
   (strR t i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1)
+/-- where the text goes on after the constructors end at `r` (0: reject) -/
+def enR (t : Buf) (i j r a b : UInt64) : UInt64 :=
+  if (if bget t j == 106 then k1 else if bget t j == 116 then 1 else if bget t j == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0
+def enC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
+  let (r, u1) := t310 F t (j + 1) (bsize u) u
+  (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) (if bget t j == 106 then 10 else 11) u1)
 /-- the clauses of a fuel loop after its head `p`; `a`: where the rows of its head start -/
 def fuelE (t : Buf) (h i a : UInt64) (p : UInt64 × Buf × Buf) : Buf × Buf × UInt64 :=
   let b := bsize p.2.1 - 2
@@ -124,6 +130,7 @@ theorem t253_eqL (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t
     else if i < bsize t then
       if newC t u h i == 0 then bnew
       else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 107 then t253 n t (bsize (enC 16777216 t u h i (t0 t (i + 1))).2 - 12) (enC 16777216 t u h i (t0 t (i + 1))).1 (enC 16777216 t u h i (t0 t (i + 1))).2 o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
           t253 n t (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelL 16777216 t u h i (t0 t (i + 1)) o).1 (fuelL 16777216 t u h i (t0 t (i + 1)) o).2.1
@@ -135,6 +142,7 @@ theorem t253_eq (n : Nat) (t : Buf) (h i : UInt64) (u o : Buf) : t253 (n + 1) t 
     else if i < bsize t then
       if newC t u h i == 0 then bnew
       else if bget t i == 105 then t253 n t (bsize (strC 16777216 t u h i (t0 t (i + 1))).2 - 10) (strC 16777216 t u h i (t0 t (i + 1))).1 (strC 16777216 t u h i (t0 t (i + 1))).2 o
+      else if bget t i == 107 then t253 n t (bsize (enC 16777216 t u h i (t0 t (i + 1))).2 - 12) (enC 16777216 t u h i (t0 t (i + 1))).1 (enC 16777216 t u h i (t0 t (i + 1))).2 o
       else if bget t i == 1 then
         if (if bget t (t0 t (i + 1)) == 8 then bget t (t232 t u h (t0 t (i + 1) + 1)).1 else 0) == 17 then
           t253 n t (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.2 (bget (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (bsize (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 - 1)) (fuelC 16777216 t u h i (t0 t (i + 1)) o).1 (fuelC 16777216 t u h i (t0 t (i + 1)) o).2.1
@@ -450,6 +458,72 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
     have s2 : (bsize u2).toNat = u2.length := size_nat (by omega)
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, s2]; simp; omega), s2]; omega
 
+/-- an enum: its constructors; the tables with it -/
+theorem enC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (h20 : 20 ≤ u.length) (small : u.length ≤ 16777216)
+    (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
+    (enC F t u h i j).1 = 0 ∨ ∃ cs r1, (bget t j = WHE ∨ bget t j = 116 ∨ bget t j = 118) ∧ t.drop j.toNat = bget t j :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ names (r1.length + 1) r1 = (cs, t.drop (enC F t u h i j).1.toNat) ∧ cs ≠ [] ∧ cs.length ≤ 62 ∧ ctrsOk cs = true ∧
+      j.toNat < (enC F t u h i j).1.toNat ∧ (enC F t u h i j).1.toNat ≤ t.length ∧ 20 ≤ (enC F t u h i j).2.length ∧ (enC F t u h i j).2.length < 2 ^ 62 ∧
+      World t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) (enC F t u h i j).2 ∧
+      Scope t (ss ++ [mkE (14 :: m) cs (bget t j != WHE)]) (P ++ [bsize (enC F t u h i j).2 - 12]) ds (enC F t u h i j).2 (bsize (enC F t u h i j).2 - 12) [] ∧ (bsize (enC F t u h i j).2 - 12).toNat < 33554432 := by
+  have L := ht.1
+  have su : (bsize u).toNat = u.length := size_nat (by omega)
+  cases hp : t310 F t (j + 1) (bsize u) u with
+  | mk r u1 =>
+  have E : enC F t u h i j = (enR t i j r (bsize u) (bsize u1), t321 h (i + 2) (bsize u) (bsize u1) (if bget t j == 106 then 10 else 11) u1) := by unfold enC; rw [hp]
+  rw [E]
+  show enR t i j r (bsize u) (bsize u1) = 0 ∨ _
+  by_cases r0' : enR t i j r (bsize u) (bsize u1) = 0
+  · exact .inl r0'
+  right
+  have r1' := r0'
+  simp only [enR, beq_iff_eq] at r1'
+  by_cases h88 : (if bget t j = 106 then k1 else if bget t j = 116 then 1 else if bget t j = 118 then 1 else 0) = 1
+  rotate_left
+  · rw [ite_eq_right h88] at r1'; exact absurd rfl r1'
+  have hw : bget t j = WHE ∨ bget t j = 116 ∨ bget t j = 118 := by
+    by_cases a : bget t j = 106
+    · exact .inl a
+    by_cases b : bget t j = 116
+    · exact .inr (.inl b)
+    by_cases c : bget t j = 118
+    · exact .inr (.inr c)
+    · rw [ite_eq_right a, ite_eq_right b, ite_eq_right c] at h88; exact absurd h88 (by decide)
+  obtain ⟨y1, y2, y3⟩ := word_at (t := t) (i := j) rfl (by rcases hw with h | h | h <;> rw [h] <;> decide) L
+  rw [ite_eq_left h88] at r1'
+  by_cases j4e : j4 t (i + 2) = 1
+  · rw [ite_eq_left j4e] at r1'; exact absurd rfl r1'
+  rw [ite_eq_right j4e] at r1'
+  by_cases j9e : j9 (j1 16777216 t (i + 2) 0) = 1
+  · rw [ite_eq_left j9e] at r1'; exact absurd rfl r1'
+  rw [ite_eq_right j9e] at r1'
+  by_cases ab : bsize u = bsize u1
+  · rw [ite_eq_left ab] at r1'; exact absurd rfl r1'
+  rw [ite_eq_right ab] at r1'
+  by_cases big : 124 < bsize u1 - bsize u
+  · rw [ite_eq_left big] at r1'; exact absurd rfl r1'
+  rw [ite_eq_right big] at r1'
+  have Er : enR t i j r (bsize u) (bsize u1) = r := by
+    simp only [enR, beq_iff_eq]; rw [ite_eq_left h88, ite_eq_right j4e, ite_eq_right j9e, ite_eq_right ab, ite_eq_right big]
+  have T6 := t310_ok ht (a := bsize u) (by omega) F (j + 1) u ((t.drop (j + 1).toNat).length + 1) [] (by omega) (by simp) (by omega) .nil (by omega)
+  rw [hp] at T6
+  rcases T6 with T6 | ⟨cs, w', d1, d2, d3, d4, d5, d6, d7, -⟩
+  · exact absurd T6 r1'
+  simp only at d1 d2 d3 d4 d5 d6
+  subst d2
+  simp only [List.nil_append] at d3
+  have cs0 : cs ≠ [] := by rintro rfl; exact ab d3.nil_inv
+  have lu : (u ++ w').length = u.length + w'.length := List.length_append
+  have LL := d3.lt (by omega)
+  have s1 : (bsize (u ++ w')).toNat = u.length + w'.length := by rw [size_nat (by omega), lu]
+  have c62 : cs.length ≤ 62 := by
+    rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega)] at big
+    simp only [UInt64.reduceToNat] at big; omega
+  obtain ⟨e1, e2, e3, e4⟩ := t321_ok (ds := ds) (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (cs := cs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) cs0 c62 (v := if bget t j == 106 then 10 else 11) (q := bget t j != WHE) (by by_cases a : bget t j = 106 <;> simp [a, WHE])
+  generalize t321 h (i + 2) (bsize u) (bsize (u ++ w')) (if (bget t j == 106) = true then 10 else 11) (u ++ w') = u2 at *
+  rw [Er]
+  simp only [e2]
+  refine ⟨cs, t.drop (j + 1).toNat, hw, y3, root_ok L hi2 hm j4e j9e, d1, cs0, c62, d7, by omega, d5, by omega, by omega, e3, e4, by omega⟩
+
 /-- the test for a loop: `: T →` after the name -/
 theorem isLp_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h j : UInt64} (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) :
     ((if bget t j == 8 then bget t (t232 t u h (j + 1)).1 else 0) == 17) = isLp ss (t.drop j.toNat) := by
@@ -483,6 +557,13 @@ theorem isLp_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
         simpa using this
 
 /-! ### the rules at a declaration -/
+theorem top_ind {F : Nat} {ts r r1 n : W} {cs : List W} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) {w : UInt64} (hw : w = WHE ∨ w = 116 ∨ w = 118) (e : r = w :: r1)
+    (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : names (r1.length + 1) r1 = (cs, r2)) (h0 : cs ≠ []) (h62 : cs.length ≤ 62) (hk : ctrsOk cs = true) :
+    top (F + 1) ss ds (107 :: ts) = top F (ss ++ [mkE n cs (w != WHE)]) ds r2 := by
+  subst e
+  have hw' : ¬ (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) := fun ⟨a, b, c⟩ => by rcases hw with h | h | h; exact a h; exact b h; exact c h
+  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((107 : UInt64) = 105) by decide, ite_true, hr, hw', hd, h0, hk,
+    show ¬ 62 < cs.length by omega, Bool.true_eq_false, or_self]
 theorem top_str {F : Nat} {ts r r1 n : W} {fs : List (W × Nat)} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (e : r = WHE :: r1)
     (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : decls ss (r1.length + 1) r1 = some (fs, r2)) (h0 : fs ≠ []) :
     top (F + 1) ss ds (105 :: ts) = top F (ss ++ [mkS ss n fs]) ds r2 := by
@@ -490,7 +571,7 @@ theorem top_str {F : Nat} {ts r r1 n : W} {fs : List (W × Nat)} {r2 : W} (hn : 
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, ite_true, hr, ne_eq, not_true_eq_false, hd, h0]
 theorem top_fuel {F : Nat} {ts r1 n : W} (hn : name ts = some (n, 8 :: r1)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (hl : isLp ss (8 :: r1) = true) :
     top (F + 1) ss ds (1 :: ts) = (headFuel ss ds n r1).bind fun (ps, c, w, r4) => (top F ss (ds ++ [⟨n, ps, c⟩]) r4).map fun o => [1] ++ n ++ [8] ++ w ++ o := by
-  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 105) by decide, ite_true, headFuel, hl, List.tail_cons]
+  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((1 : UInt64) = 105) by decide, show ¬ ((1 : UInt64) = 107) by decide, ite_true, headFuel, hl, List.tail_cons]
   cases arrows ss (r1.length + 1) r1 with
   | none => rfl
   | some q =>
@@ -512,7 +593,7 @@ theorem top_def {F : Nat} {ts r n : W} (hn : name ts = some (n, r)) (ok : okVar 
             (top F ss (ds ++ [⟨n, bs.map (·.2), c⟩]) r5).map fun o' => [1] ++ n ++ w ++ [8] ++ w' ++ [9] ++ o ++ o'
           | _ => none
         | _ => none := by
-    simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, show ¬ ((1 : UInt64) = 105) by decide, ite_true, hr]
+    simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((1 : UInt64) = 105) by decide, show ¬ ((1 : UInt64) = 107) by decide, ite_true, hr]
     rfl
   rw [E, headDef]
   cases binders ss (r.length + 1) r with

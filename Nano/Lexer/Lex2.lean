@@ -46,19 +46,21 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   let d := e - p;
   let a := s82 x p e;
   if d == 2 then (if a == 26217 then 32 else if a == 25714 then 40 else 14)
-  else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else 14)
-  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else 14)
-  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else 14)
+  else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
+  else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else 14)
+  else if d == 5 then (if a == 242471553365 then 38 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
   else if d == 6 then (if a == 57408486263125 then 3 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
-  else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else 14)
+  else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
+  else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else if a == 7310583966391103049 then (if s82 x (p + 8) e == 100 then 120 else 14) else 14)
+  else if d == 11 then (if a == 7809911787706606916 then (if s82 x (p + 8) e == 7423333 then 117 else 14) else 14)
   else 14
 
 def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     let c := rd x p;
     let d := rd x (p + 1);
     let f := rd x (p + 2);
-    if c == 32 then 90
+    if c == 32 then if d == 46 then 108 else 90
     else if c == 10 then 90
     else if c == 13 then if d == 10 then 90 else 0
     else if c == 40 then 6
@@ -101,6 +103,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
 
 def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   if k == 9 then p + 2
+  else if k == 108 then p + 2
   else if k == 16 then p + 2
   else if k == 19 then p + 2
   else if k == 23 then p + 2
@@ -299,14 +302,14 @@ def s17 (x : List UInt8) (i k : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
   if j == 0 then 0
   else if k == 2 then if rd x j == 64 then if rd x (j + 1) == 91 then 1 else s18 x j k
-    else if s45 x j == 105 then 1 else s18 x j k
+    else if s45 x j == 105 then 1 else if s45 x j == 107 then 1 else s18 x j k
   else s18 x j k
 
 def s23 (k : UInt64) : UInt64 := if k == 92 then 1 else if k == 97 then 1 else if k == 98 then 1 else 0
 
 def s25 (x : List UInt8) (j : UInt64) : UInt64 :=
   let k := s45 x j;
-  if k == 105 then 1 else s23 k
+  if k == 105 then 1 else if k == 107 then 1 else s23 k
 
 def s24 (x : List UInt8) (i : UInt64) : UInt64 :=
   let j := s15 (len' x) x i;
@@ -404,7 +407,6 @@ def s86 (d a b c f : UInt64) : UInt64 :=
   if d == 8 then
     (if a == 7809653406602519139 then 1 else 0) +
     (if a == 7310870969309884259 then 1 else 0) +
-    (if a == 7453010390640911716 then 1 else 0) +
     (if a == 7165071359367279460 then 1 else 0) +
     (if a == 7305804385369681513 then 1 else 0) +
     (if a == 8246223294503871852 then 1 else 0) +
@@ -424,7 +426,6 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 7161130726638183012 then if b == 101 then 1 else 0 else 0) +
     (if a == 7310028700318266981 then if b == 99 then 1 else 0 else 0) +
     (if a == 7598259076469978725 then if b == 111 then 1 else 0 else 0) +
-    (if a == 8532478939550215785 then if b == 101 then 1 else 0 else 0) +
     (if a == 8031450165274046057 then if b == 116 then 1 else 0 else 0) +
     (if a == 7310577382525465200 then if b == 100 then 1 else 0 else 0) +
     (if a == 8243122646346066035 then if b == 109 then 1 else 0 else 0) +
@@ -455,14 +456,14 @@ def s86 (d a b c f : UInt64) : UInt64 :=
     (if a == 7234308641135226732 then if b == 491496043077 then 1 else 0 else 0) +
     (if a == 8462384025006141294 then if b == 435610083700 then 1 else 0 else 0) +
     (if a == 7809078353699040885 then if b == 495874305385 then 1 else 0 else 0)
-  else 0
-
-def s87 (d a b c f : UInt64) : UInt64 :=
-  if d == 14 then
+  else if d == 14 then
     (if a == 6874584755139077484 then if b == 125780054139248 then 1 else 0 else 0) +
     (if a == 8243122646346066035 then if b == 108170569932653 then 1 else 0 else 0) +
     (if a == 8386105380227409268 then if b == 133463414828905 then 1 else 0 else 0)
-  else if d == 15 then
+  else 0
+
+def s87 (d a b c f : UInt64) : UInt64 :=
+  if d == 15 then
     (if a == 6876549629797299554 then if b == 27988559997528435 then 1 else 0 else 0) +
     (if a == 7953743301866779239 then if b == 28259048196697966 then 1 else 0 else 0) +
     (if a == 8317666317476195945 then if b == 32441526037406068 then 1 else 0 else 0) +

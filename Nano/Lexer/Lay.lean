@@ -122,11 +122,14 @@ def l16 (h : Buf) (k c : UInt64) : Buf :=
 def l37 (a b : UInt64) : UInt64 :=
   if s0 a == 0 then 0 else if a < 48 then 1 else if a < 58 then (if a == 48 then 0 else if s0 b == 0 then 1 else 0) else 1
 
--- the `.` of `UInt64.add` (D); w: 1 when a word starts right after it
-def l25 (h : Buf) (w : UInt64) : Buf :=
-  let a := bget h 3 + w;
-  let g := l16 h 0 (bget h 0 + 1);
-  if a == 2 then g else bset g 7 0
+-- a `.` (D): of `UInt64.add`, or of `.red`; w: 1 when a word starts right after it, b: 1 when a space is right before it,
+-- p: 1 when a word is right before it, r: 0 when it starts no `let` body (l21)
+def l25 (h : Buf) (w b r p : UInt64) : Buf :=
+  let a := bget h 3;
+  let c := bget h 0 + 1;
+  let z := if w == 0 then 0 else if a == 1 then 1 else if p == 1 then 0 else if r == 0 then (if bget h 2 == 1 then b else 1) else 0;
+  let g := if a == 1 then l16 h 0 c else l13 h 1 0 c;
+  if z == 1 then g else bset g 7 0
 
 -- an arm `|` (R2)
 def l17 (h : Buf) : Buf :=
@@ -191,7 +194,7 @@ def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let k := s3 x i j;
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
-  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c
+  if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c else if k == 107 then l14 h c else if k == 116 then l14 h c
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
@@ -304,7 +307,11 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
         l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
         (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
-      else if c == 46 then l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))))
+      else if c == 46 then
+        let r := l21 h 0 (l8 (len' x) h 2 (bget h 6) (bget h 8));
+        let b := if i == 0 then k0 else if rd x (i - 1) == 32 then 1 else 0;
+        let p := if i == 0 then k0 else s0 (rd x (i - 1));
+        l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))) b r p)
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
         let r := l22 x i j h (l8 (len' x) h 2 (bget h 6) (bget h 8));

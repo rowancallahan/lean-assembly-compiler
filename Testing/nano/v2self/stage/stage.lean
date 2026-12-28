@@ -1,6 +1,6 @@
 /- Testing/nano/v2self/stage/stage.lean: which stage of nano refuses a text.  UNPROVEN test glue (stages.py).
 `stage LISTFILE`: per file `PATH STAGE`.  Up to the parser the first stage that refuses: `lexer`, the parts of `DsSpec.ds` (`mixed`: `&&` next to `∧`,
-`scope`, `dots`, `result-field`, `operator`, `fun`, `counter`, `pipe`, `cond`, `match`, `clause`, `wild`, `hole`, `let`, `name`, `types`), `parser`, `main` (the last def is not `m`).
+`scope`, `dots`, `result-field`, `operator`, `fun`, `counter`, `pipe`, `value`, `cond`, `match`, `clause`, `wild`, `hole`, `let`, `name`, `types`), `parser`, `main` (the last def is not `m`).
 Then the three checks of the parsed program, ALL that refuse, joined with `+`: `number` (NumSpec), `owner` (C.o41), `layout` (LaySpec); then `codegen` (C.g41);
 `ok` if none. -/
 import Nano.Lexer.DsSpec
@@ -18,6 +18,7 @@ def desugar (a : List UInt64) : Except String (List UInt64) := do
   let some b := FunSpec.fnDs b | throw "fun"
   let some b := ctrDs b | throw "counter"
   let some b := PipeSpec.pipe b | throw "pipe"
+  let some b := ValSpec.vals b | throw "value"
   let some b := cmpDs b | throw "cond"
   let some b := ds0 b | throw "match"
   let some b := dsS b | throw "clause"

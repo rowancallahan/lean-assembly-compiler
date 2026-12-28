@@ -115,7 +115,7 @@ add("def fun (a : UInt64) : UInt64 := a", "a", False); add("def k : UInt64 → U
 # ---- names in patterns: Lean's constructors and repeated names (accepted before this stage)
 for c in ["none", "some", "true", "false", "isTrue", "isFalse", "rfl"]:
     for e in [f"match a with | {c} => 1", f"match a with | 0 => 1 | {c} => 2", f"let ({c}, y) := (a, b); y", f"let (y, {c}) := (a, b); y", f"match (a, b) with | (y, {c}) => y"]: add("", e, False, e)
-    add("", f"let {c} := a; {c} + b", c != "rfl", f"let {c}"); add(f"def k ({c} : UInt64) : UInt64 := {c}", C1, c != "rfl")
+    add("", f"let {c} := a; {c} + b", c not in ("rfl", "true", "false"), f"let {c}"); add(f"def k ({c} : UInt64) : UInt64 := {c}", C1, c not in ("rfl", "true", "false"))   # `true`, `false`: values of `Bool`, no local names in nano
     add(f"def f : Nat → UInt64 → UInt64\n  | 0, {c} => 1\n  | n + 1, a => f n a", "f 3 a", False); add(f"def f : Nat → UInt64 → UInt64\n  | 0, a => a\n  | {c} + 1, a => 7", "f 3 a", False)
 for e in ["let (y, y) := (a, b); y", "match (a, b) with | (y, y) => y", "let (y, y) := (b, a); 3"]: add("", e, False, e)
 for c in ["trivial", "pure", "default", "id", "get", "none1", "nones", "non", "ok", "error", "nil", "isTrue1", "Some", "h", "zero"]: add("", f"match a with | 0 => 1 | {c} => {c} + b", True, f"pattern {c}")

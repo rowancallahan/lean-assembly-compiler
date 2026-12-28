@@ -20,8 +20,8 @@ theorem t245_ok (L : t.length < 16777216) {i : UInt64} {m r : W} (h : identTok (
   apply hb
   simp only [t245, t258_ok L 5 i m r 0 h]
   have : ∀ x ∈ badFld, (let v := pack 5 (x.drop 1) 0
-      if v == 28011 then (1 : UInt64) else if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1
-  else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else 0) = 1 := by decide
+      if v == 28011 then (1 : UInt64) else if v == 427155223109 then 1 else if v == 7497059 then 1 else if v == 491327278958 then 1 else if v == 426836714867 then 1
+  else if v == 427155223113 then 1 else if v == 474313092974 then 1 else if v == 409958185573 then 1 else if v == 478457782644 then 1 else 0) = 1 := by decide
   exact this _ hm
 
 /-- a field of `mkS` -/

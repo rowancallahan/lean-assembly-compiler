@@ -59,6 +59,14 @@ theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (P : List UInt64) (
       rw [D, q87, top_str hn ok an e1 e2 e3 e4]
       exact (t253_ok ht n F _ _ ds _ _ _ o e9 e7 e8 e6 (by omega)).imp id fun ⟨w, f1, f2, f3⟩ => ⟨w, f1, f2, by omega⟩
     rw [ite_eq_right (by simp [q87])]
+    by_cases q107 : bget t i = 107
+    · rw [ite_eq_left (by simp [q107])]
+      rcases enC_ok (F := 16777216) rfl ht Wd Sc h20 small (i := i) g2 (by omega) Nn hm hc hd with Z | ⟨cs, r1, e0, e1, e2, e3, e4, e4a, e4b, e5, e6, e7, e8, e9⟩
+      · rw [Z, t253_zero]; exact .inl rfl
+      generalize enC 16777216 t u h i j = p at *
+      rw [D, q107, top_ind hn ok an e0 e1 e2 e3 e4 e4a e4b]
+      exact (t253_ok ht n F _ _ ds _ _ _ o (fun _ => e9) e7 e8 e6 (by omega)).imp id fun ⟨w, f1, f2, f3⟩ => ⟨w, f1, f2, by omega⟩
+    rw [ite_eq_right (by simp [q107])]
     by_cases q1 : bget t i = 1
     rotate_left
     · rw [ite_eq_right (by simp [q1])]; exact .inl rfl

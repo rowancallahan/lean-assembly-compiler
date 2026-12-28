@@ -97,10 +97,15 @@ theorem t214_eq (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
 def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ ∃ q x k v fs fe f y w,
   At u a.toNat [q, x, k, v, fs, fe] ∧ (flds ss c)[i]? = some f ∧ b.toNat = fs.toNat + 2 * i ∧ At u b.toNat [y, w] ∧ TyR P f.ty w ∧
   Rows (FldR t ss P) u (b + 2) fe ((flds ss c).drop (i + 1))
+/-- the number of constructors -/
+def nc (ss : List S) (c : Nat) : Nat := match row ss c with | some s => s.ctrs.length | none => 0
+/-- the bits of `m` are the constructors `l` of an enum with `N` -/
+def MaskR (m : UInt64) (l : List Nat) (N : Nat) : Prop := (∀ k, m.toNat.testBit k = l.contains k) ∧ ∀ k ∈ l, k < N
 /-- what the row of the part `k` says -/
 def KR (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : K → UInt64 → UInt64 → UInt64 → UInt64 → Prop
   | .body, g, _, _, _ => g = 1
-  | .letv x, g, a, _, _ => g = 2 ∧ Nm t a x ∧ codeOf ss x = none
+  | .letv x m, g, a, b, _ => g = 2 ∧ Nm t a x ∧ codeOf ss x = none ∧ m ≤ 2 ∧ b = UInt64.ofNat m
+  | .arm c seen ty, g, a, b, p => g = 12 ∧ TyR P c a ∧ isE ss c = true ∧ MaskR b seen (nc ss c) ∧ ExR P ty p
   | .letp x y, g, a, b, _ => g = 3 ∧ (Nm t a x ∧ codeOf ss x = none) ∧ Nm t b y ∧ codeOf ss y = none
   | .cond, g, _, _, _ => g = 4
   | .thn, g, _, _, _ => g = 5

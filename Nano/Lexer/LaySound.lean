@@ -479,31 +479,74 @@ theorem l37_ok (a b : UInt8) : l37 a.toUInt64 b.toUInt64 = bv (afterDot a b) := 
   cases LexSpec.isW a <;> cases LexSpec.isW b <;> simp [bv]
   all_goals (repeat' split) <;> first | rfl | omega | (simp_all; done) | (simp_all; omega)
 
-/-- the `.` of `UInt64.add` -/
+/-- a `.` -/
 theorem step_dot (K : Next n x) (A : At x i h s) :
-    l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2)))) =
-      fin o (go n x (i.toNat + 1) (dotTok s (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)))) := by
+    l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))) (if i == 0 then 0 else if rd x (i - 1) == 32 then 1 else 0)
+        (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) (if i == 0 then 0 else s0 (rd x (i - 1)))) =
+      fin o (go n x (i.toNat + 1) (dotTok s (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)) (i.toNat != 0 && byte x (i.toNat - 1) == 32)
+        (i.toNat != 0 && LexSpec.isW (x.getD (i.toNat - 1) 0)))) := by
   at_facts
   have p3 : bget h 3 = bv s.adj := E.adj
   have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have p2 : (bget h 2 == 1) = (s.pk == 1) := by
+    rw [show bget h 2 = s.pk.toUInt64 from E.pk]; exact nbeq (b := 1) (by omega) (by omega)
   have k1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := A.col 1 (by omega)
   have i2' : (i + 2).toNat = i.toNat + 2 := by rw [UInt64.toNat_add]; simp; omega
   have w0 : l37 (rd x (i + 1)) (rd x (i + 2)) = bv (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)) := by
     rw [LexSpec.rd_eq, LexSpec.rd_eq, i1, i2']; exact l37_ok _ _
-  have Eg := l16_eq E Bd 0 (s.col + 1)
-  have Bo := Bnd_op (Bm (i.toNat + 1) (by omega) (by omega)) (k := 0) (by omega) (show s.col + 1 ≤ i.toNat + 1 by omega)
-  have Lg := len_l16 h 0 (s.col + 1).toUInt64
-  rw [show (0 : Nat).toUInt64 = 0 from rfl] at Eg
-  have Ez : Enc (bset (l16 h 0 (s.col + 1).toUInt64) 7 0) { opTok s 0 (s.col + 1) with ok := false } := Enc_ok0 Eg
-  have B' : ∀ b, Bnd { opTok s 0 (s.col + 1) with ok := b } (i.toNat + 1) := fun b =>
-    ⟨Bo.B32, Bo.col, Bo.pk, Bo.dcol, Bo.depth, Bo.len, Bo.ps⟩
+  have b0 : (if i == 0 then (0 : UInt64) else if rd x (i - 1) == 32 then 1 else 0) = bv (i.toNat != 0 && byte x (i.toNat - 1) == 32) := by
+    by_cases z : i = 0
+    · subst z; rfl
+    · have z' : i.toNat ≠ 0 := fun e => z (UInt64.toNat_inj.1 e)
+      have q : (i - 1).toNat = i.toNat - 1 := by rw [usub (by simp; omega)]; rfl
+      rw [ite_eq_right (by simpa using z), rdb, q]
+      have z2 : (i.toNat != 0) = true := by simpa using z'
+      rw [z2, Bool.true_and]
+      cases hb : byte x (i.toNat - 1) == 32 <;> simp [bv, hb]
+  have a0 : (if i == 0 then (0 : UInt64) else s0 (rd x (i - 1))) = bv (i.toNat != 0 && LexSpec.isW (x.getD (i.toNat - 1) 0)) := by
+    by_cases z : i = 0
+    · subst z; rfl
+    · have z' : i.toNat ≠ 0 := fun e => z (UInt64.toNat_inj.1 e)
+      have q : (i - 1).toNat = i.toNat - 1 := by rw [usub (by simp; omega)]; rfl
+      have z2 : (i.toNat != 0) = true := by simpa using z'
+      rw [ite_eq_right (by simpa using z), LexSpec.rd_eq, LexSpec.s0_eq, q, z2, Bool.true_and]
+      cases LexSpec.isW (x.getD (i.toNat - 1) 0) <;> rfl
+  have r0 : (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)) == 0) = !(nlR s false).isSome := by
+    rw [A.l8, l21_eq0 E Bd]
+    cases hr : nlR s false with
+    | none => rfl
+    | some r =>
+      obtain ⟨pre, hp⟩ := nlR_suffix hr
+      have : r.length ≤ s.ps.length := by rw [hp]; simp
+      simp only [code, Option.map_some, Option.getD_some, Option.isSome_some, Bool.not_true]
+      rw [ub, u64_of _ (by omega)]; simp
+  have Bi := Bm (i.toNat + 1) (by omega) (by omega)
+  -- the state without the test, and the test
+  have T : ∃ g t, (if (bv s.adj == 1) = true then l16 h 0 (s.col + 1).toUInt64 else l13 h 1 0 (s.col + 1).toUInt64) = g ∧
+      (if s.adj = true then opTok s 0 (s.col + 1) else tok s true false (s.col + 1)) = t ∧ Enc g t ∧ Bnd t (i.toNat + 1) ∧
+      g.length = h.length := by
+    cases s.adj
+    · exact ⟨_, _, rfl, rfl, l13_eq E Bi true false (s.col + 1), Bnd_tok Bi true false (by omega), len_l13 _ _ _ _⟩
+    · exact ⟨_, _, rfl, rfl, l16_eq E Bi 0 (s.col + 1), Bnd_op Bi (by omega) (by omega), len_l16 _ _ _⟩
+  obtain ⟨g, t, hg, ht, Eg, Bt, Lg⟩ := T
+  rw [w0, b0, a0]
+  generalize afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0) = w
+  generalize (i.toNat != 0 && byte x (i.toNat - 1) == 32) = b
+  generalize (i.toNat != 0 && LexSpec.isW (x.getD (i.toNat - 1) 0)) = p
+  have Z : (if bv w == 0 then (0 : UInt64) else if bv s.adj == 1 then 1 else if bv p == 1 then 0 else
+      if l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)) == 0 then (if bget h 2 == 1 then bv b else 1) else 0) =
+      bv (w && (s.adj || (!p && ((s.pk != 1 || b) && !(nlR s false).isSome)))) := by
+    rw [r0, p2]
+    simp only [bne]
+    cases w <;> cases s.adj <;> cases (nlR s false).isSome <;> cases (s.pk == 1) <;> cases b <;> cases p <;> rfl
   unfold l25 dotTok
-  simp only [p3, p0, k1, w0]
-  cases s.adj <;> cases afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0) <;>
-    simp only [bv, show ((0 : UInt64) + 0 == 2) = false from rfl, show ((0 : UInt64) + 1 == 2) = false from rfl, show ((1 : UInt64) + 0 == 2) = false from rfl, show ((1 : UInt64) + 1 == 2) = true from rfl, Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true]
-  all_goals first
-    | exact K o _ _ _ _ i1 (by omega) Eg Bo (by rw [Lg]; omega)
-    | exact K o _ _ _ _ i1 (by omega) Ez (B' _) (by rw [show ∀ g : Buf, (bset g 7 0).length = g.length from fun g => by simp [BufL.length_bset], Lg]; omega)
+  simp only [p3, p0, k1, Z, hg, ht]
+  generalize (w && (s.adj || (!p && ((s.pk != 1 || b) && !(nlR s false).isSome)))) = q
+  cases q
+  · simp only [bv, Bool.and_false, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false]
+    exact K o _ _ _ _ i1 (by omega) (Enc_ok0 Eg) ⟨Bt.B32, Bt.col, Bt.pk, Bt.dcol, Bt.depth, Bt.len, Bt.ps⟩ (by rw [BufL.length_bset, Lg]; omega)
+  · simp only [bv, Bool.and_true, show ((1 : UInt64) == 1) = true from rfl, ite_true]
+    exact K o _ _ _ _ i1 (by omega) Eg Bt (by rw [Lg]; omega)
 
 /-- any other byte: an operator of its column width -/
 theorem step_other (K : Next n x) (A : At x i h s) :

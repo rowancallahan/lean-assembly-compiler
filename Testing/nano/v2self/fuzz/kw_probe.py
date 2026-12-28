@@ -3,7 +3,7 @@
 list (KwRes.resWords, read from Testing/scripts/kwres_gen.py), the desugaring's `match` / `with` / `_`, and words starting
 with `'`, each as a `let` name, a parameter name and a def name: Lean must reject the text (plain `lean`, no import) and
 B2 (RISC-V) and GA_arm (native A64) under qemu, and N_x86 (native x86-64; main_checks X86=1) when DIR has N_x86.bin and
-shim_x86, must reject it with a driver `m` that uses the name.  Names that must stay names, and `_` as a binder (`this`, `true`, `false`,
+shim_x86, must reject it with a driver `m` that uses the name.  Names that must stay names, and `_` as a binder (`this`,
 `fun_prop`, keyword-prefixed words like `fun1`, `doit`, `inx`): Lean (Prelude inlined, `#eval m` on a fixed input) and
 nano accept, with the same output.  FAIL (exit 1): nano accepts a text Lean rejects (GAP), nano rejects a name that must
 stay valid, or the outputs differ (MEANING).  A reject probe Lean accepts is listed as narrow (allowed).
@@ -22,7 +22,7 @@ POS = [  # (position, the text with the name W, the driver's call)
     ("param", "def g ( W b c : UInt64 ) : UInt64 := W + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     ("def", "def W ( a b c : UInt64 ) : UInt64 := a + b\n", "W ( rd x 0 ) ( rd x 1 ) 2"),
 ]
-REJ = WORDS + ["fun", "structure", "where", "λ", "match", "with", "_", "'x", "'a'", "'"]
+REJ = WORDS + ["fun", "structure", "where", "inductive", "deriving", "true", "false", "Bool", "λ", "match", "with", "_", "'x", "'a'", "'"]
 EXTRA_REJ = [  # the desugaring's words in a match (pattern names, a hole as a value)
     ("pattern `match`", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | match => b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     ("pattern `with`", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | with => b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
@@ -40,10 +40,7 @@ EXTRA_REJ = [  # the desugaring's words in a match (pattern names, a hole as a v
     ('`match _ with`', 'def g ( a b c : UInt64 ) : UInt64 := match _ with\n  | 3 => b\n  | _ => c\n', "g ( rd x 0 ) ( rd x 1 ) 2"),
     ('result type `_`', 'def g ( a b c : UInt64 ) : _ := _\n', "g ( rd x 0 ) ( rd x 1 ) 2"),
 ]
-ACC = ["this", "true", "false", "fun_prop", "fun1", "doit", "inx", "only", "at1", "with_", "match1", "x_"]
-# def names the def-name check (NameSpec, keep_round1_strictgaps) rejects: `export` aliases of Lean's root.  At root
-# `def true : UInt64 := 3` with `let k := true ; k` is rejected by Lean (ambiguous); this probe runs Lean in a namespace
-ALIAS = ["true", "false"]
+ACC = ["this", "fun_prop", "fun1", "doit", "inx", "only", "at1", "with_", "match1", "x_"]
 EXTRA_ACC = [  # the desugaring's words where Lean reads them: unchanged
     ("match with a `_` arm", "def g ( a b c : UInt64 ) : UInt64 := match a with\n  | 3 => b\n  | _ => a + b\n", "g ( rd x 0 ) ( rd x 1 ) 2"),
     # `_` as a binder (DsSpec.holes)
@@ -99,7 +96,7 @@ for name, text, call in EXTRA_REJ:
 for w in ACC:
     for pos, text, call in POS:
         t = text.replace("W", w) + M(call.replace("W", w))
-        P.append((f"accept {pos} {w}", None if pos == "def" and w in ALIAS else False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
+        P.append((f"accept {pos} {w}", False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
 for name, text, call in EXTRA_ACC:
     t = text + M(call)
     P.append((f"accept {name}", False, pre + f"\nnamespace P\n{t}\n#eval (m {list(INP)}).map (·.toNat)\nend P\n", t))
@@ -113,7 +110,6 @@ for i, ((name, rej, _, nsrc), lout) in enumerate(zip(P, louts)):
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
     elif rej and L == "ok": flag = "  (narrow: Lean accepts)"; narrow += 1
-    elif rej is None and N == "REJ": flag = "  (narrow: def-name check, an alias of Lean's root)"; narrow += 1
     elif not rej and N == "REJ": flag = "  <== must stay a name"; fails += 1
     elif not rej:
         lv = re.findall(r"\[[0-9, ]*\]", lout)

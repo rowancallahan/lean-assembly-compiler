@@ -1,11 +1,14 @@
 """buffuzz.py SEED N : random programs whose structures have `Buf` and `List UInt8` fields.  Variables are used again on purpose (an old copy after a write, one buffer in
-two fields, one structure twice in a call): the ownership check must refuse, or the program gives Lean's value.  Lean accepts every program here; `chk.run` compares
+two fields, one structure twice in a call, an old copy as a second loop state, `match` arms of which one writes): the ownership check must refuse, or the program gives Lean's value.  Lean accepts every program here; `chk.run` compares
 the values.  Run build.sh first.  Test glue, proves nothing."""
 import random, sys, collections, chk
 chk.OWN = True
 H = """structure Out where
   buf : Buf
   n : UInt64
+inductive Op where
+  | keep | write | swp
+deriving DecidableEq
 structure Two where
   k : UInt64
   a : Buf
@@ -17,6 +20,7 @@ structure Nest where
   out : Out
   z : UInt64
   two : Two
+def op (a : UInt64) : Op := if a < 2 then .keep else if a < 4 then .write else .swp
 def push1 (o : Out) (v : UInt64) : Out := { o with buf := bpush o.buf v, n := o.n + 1 }
 def sn1 (o : Out) (v : UInt64) : Out := { o with n := v }
 def get1 (o : Out) (i : UInt64) : UInt64 := if i < bsize o.buf then bget o.buf i else o.n
@@ -27,6 +31,8 @@ def both1 (p : Out) (q : Buf) : UInt64 := let c := bpush p.buf 1000; bsize c * 1
 def pop1 (o : Out) : Buf × UInt64 := (o.buf, o.n)
 def add1 (t : Txt) (v : UInt64) : Txt := { t with o := put t.o v, c := t.c + 1 }
 """
+H += "".join(f"def id{t} (k : UInt64) (x : {T}) : {T} := x\n" for t, T in [("B", "Buf"), ("O", "Out"), ("T", "Two"), ("X", "Txt")])
+H += "def idL (p : UInt64 × List UInt8) : List UInt8 := let (a, x) := p; x\n"   # nano takes a list only in a pair (or as the input)
 F = {"U": {}, "B": {}, "L": {}, "O": {"buf": "B", "n": "U"}, "T": {"k": "U", "a": "B", "b": "B"}, "X": {"o": "L", "c": "U"}, "N": {"out": "O", "z": "U", "two": "T"}}
 TY = {"U": "UInt64", "B": "Buf", "L": "List UInt8", "O": "Out", "T": "Two", "X": "Txt", "N": "Nest"}
 class G:
@@ -75,7 +81,12 @@ class G:
     def let(s):
         r = s.r; t = r.choice("UBLOOOTTXN"); s.k += 1; x = f"v{s.k}"
         if r.random() < .08 and (v := s.var("O")): s.env += [(x, "B"), (x + "n", "U")]; return f"let ({x}, {x}n) := pop1 {v}"
-        if r.random() < .15 and t in "OTX":
+        if r.random() < .3 and t in "BLOTX":   # a match whose arms use the same old values; often only one arm writes; in an argument, nano has none as the value of a `let`
+            u0 = set(s.used); A = []; u1 = set(u0); num = r.random() < .5
+            for _ in range(3): s.used = set(u0); A.append((s.e(t) if r.random() < .5 else None) or s.e(t, 0)); u1 |= s.used
+            s.used = u1; p = ("0", "1", "_") if num else (".keep", ".write", ".swp")
+            o = f"id{t} {'(0, ' if t == 'L' else '0 '}(match {s.u(0) if num else 'op ' + r.choice(['a', '1', '3', '7'])} with " + " ".join(f"| {q} => {x}" for q, x in zip(p, A)) + ("))" if t == "L" else ")")
+        elif r.random() < .15 and t in "OTX":
             u0 = set(s.used); a = s.e(t); u1 = s.used; s.used = set(u0); b = s.e(t); s.used |= u1; o = f"if {s.u(0)} < {r.randrange(1, 9)} then {a} else {b}"
         else: o = s.e(t)
         if r.random() < .25 and s.env: x = r.choice([v for v, u in s.env if u == t] or [x])
@@ -89,6 +100,16 @@ class G:
             if t == "U": o.append(v)
             elif t != "B" and t != "L": o.append(v + {"O": ".n", "T": ".k", "X": ".c", "N": ".z"}[t])
         s.r.shuffle(o); return " + ".join(o[:8] or ["a"])
+def prog2(seed):
+    """two loop states of one type: `s` is written, `q` keeps an old copy (or a part of one) from some step on"""
+    r = random.Random(seed); g = G(r, r.choice([0, 0, .2])); t = r.choice("OOTX"); T = TY[t]; g.env = [("s", t), ("q", t), ("a", "U")]
+    L = "; ".join(g.let() for _ in range(r.randrange(0, 2))); par = lambda x: x if x[0] in "({⟨" or " " not in x else f"({x})"
+    old = r.choice(["s", "q", None]) ; x = par(g.e(t)); y = old or par(g.e(t))
+    if r.random() < .3: x, y = y, x
+    s = H + f"def lp : Nat → {T} → {T} → UInt64 → UInt64\n  | 0, s, q, a => "
+    k = G(r, .5); k.env = [("s", t), ("q", t), ("a", "U")]; s += k.end() + f"\n  | j + 1, s, q, a => {L + '; ' if L else ''}lp j {x} {y} (a + 1)\n"
+    g = G(r, r.choice([0, 0, .3])); g.env = [("a", "U")]; b = "; ".join(g.let() for _ in range(r.randrange(1, 4))); i = par(g.e(t)); j = r.choice([i, par(g.e(t))])
+    return s + f"def f (a : UInt64) : UInt64 := {b}; lp {r.randrange(5)} {i} {j} a\ndef m (i : List UInt8) : List UInt8 := put [] (f (rd i 0))\n"
 def prog(seed):
     r = random.Random(seed); g = G(r, r.choice([0, 0, 0, .1, .4])); t = r.choice("OOTXN"); s = H
     g.env = [("s", t), ("a", "U")]; L = "; ".join(g.let() for _ in range(r.randrange(0, 3))); nx = g.e(t); nx = nx if nx[0] in "({⟨" or " " not in nx else f"({nx})"
@@ -98,5 +119,5 @@ def prog(seed):
     s += f"def f (a : UInt64) : UInt64 := {b}; {g.end()}\n"; x = g.var("L")
     return s + "def m (i : List UInt8) : List UInt8 := put [] (f (rd i 0))\n"
 if __name__ == "__main__":
-    seed, n = int(sys.argv[1]), int(sys.argv[2]); C = [(f"b{k}", prog(seed + k)) for k in range(n)]
+    seed, n = int(sys.argv[1]), int(sys.argv[2]); C = [(f"b{k}", (prog if k % 2 else prog2)(seed + k)) for k in range(n)]
     v = chk.run(chk.S + "/buffuzz", C, verbose=False); print(collections.Counter(v.values())); assert sum(x == "ACCEPT" for x in v.values()) > n // 20

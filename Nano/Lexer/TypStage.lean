@@ -115,7 +115,7 @@ theorem copy_all (L : t.length < 16777216) (o : W) : t6 16777216 t 0 (bsize t) o
 theorem world0 (t : Buf) : World t [] [] t259 := by
   have e : t259 = [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4] := by decide
   rw [e]
-  exact ⟨⟨[], [], by simp, rfl⟩, rfl, by simp, by simp, by simp, by simp, by simp, by simp⟩
+  exact ⟨⟨[], [], by simp, rfl⟩, rfl, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩
 
 /-- copying stops when the fuel is gone -/
 theorem t6_full : ∀ (n : Nat) (a b : UInt64) (o : W), a.toNat + n ≤ b.toNat → (t6 n t a b o).length = o.length + n
