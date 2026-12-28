@@ -60,6 +60,17 @@ Proof: `bridge/Bridge/Close/Loop.lean`. The loop's stored value is `fun ts => Na
 `ins_eq` says that a function with one more parameter at place `c` is the function without it, applied at that place.
 The `.zero` and `.succ` equations have `0` and `n + 1` at place `c` of the left side. For `c = 0` these are the statements from before.
 
+Cost and tests (on batch next7, 8c5ecf9b):
+
+| | |
+|---|---|
+| a loop with the counter first or second | the same machine code, byte for byte |
+| compiler | 8 defs more (487), `B2.bin` 600,836 bytes (+3,076) |
+| compiling the compiler's source | 1,779,099,326 instructions (+0.2 %, same source text) |
+| fixpoints | RISC-V, native ARM, translated ARM, x86-64 |
+| `ctr_fuzz.py` (in `numrule/run.sh`), counter at every place, names that clash | 0 wrong accepts, 0 wrong values |
+| proof tool (`Testing/trialexport`, `newforms.py`) | 207 programs, 0 bad: for each accepted one the kernel checks that nano's term is Lean's function |
+
 Together with structures (`keep_round1_struct1b` @ 58a7f6d2, trial merge, not pushed): only generated files, the lexer README and `bridge/lakefile.toml` conflict;
 the merged compiler reaches its fixpoint (663,500 bytes). `names.py`: 2,535 programs, 0 wrong accepts; with the 949 new ones of `counter/names_later.patch`
 (counter in a later place) also 0 wrong, but **all 663 valid ones are refused**: `TypSpec.top` and `clause` read a loop only as `Nat → …`, `| 0 , …`, `| n + 1 , …`.
