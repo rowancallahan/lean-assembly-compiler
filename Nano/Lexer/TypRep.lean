@@ -68,7 +68,7 @@ structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
   row : ∀ k p, P[k]? = some p → 46 < p.toNat ∧ TyRow t ss P u (k + 4) p
   inj : ∀ (j k : Nat) p, P[j]? = some p → P[k]? = some p → j = k
   en : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → EnR t u p s
-  nam : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → ∃ q x, At u p.toNat [q, x] ∧ Nm t x s.name
+  nam : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → ∃ q x, At u p.toNat [q, x] ∧ x ≠ 0 ∧ Nm t x s.name
   op : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → s.opt = true → ∃ q, At u p.toNat [q] ∧ ((k = 0 ∧ q = 0) ∨ ∃ j, k = j + 1 ∧ P[j]? = some q)
   dot : ∀ (k : Nat) s, ss[k]? = some s → (pieces s.name.tail).length = 1
   th : ∀ (k : Nat) s, ss[k]? = some s → ∀ w ∈ s.type, w ≠ 256
