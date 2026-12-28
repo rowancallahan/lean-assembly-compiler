@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """fuzz.py OUTDIR [N [NAME ..]]: the compiled programs of nano/ under Linux against models written separately in Python; random inputs, all cores. UNPROVEN test glue."""
-import os, random, subprocess, sys, tempfile
+import os, random, struct, subprocess, sys, tempfile
+import mem_model
 from screen_model import picture
 from fat_model import host, model, name83, entries, scatter_all, wild
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 400
@@ -60,7 +61,14 @@ def fat(R, i):       # a random disk made by mtools: the files as written and as
             if R.random() < .2 and (big := [e for e in entries(keep) if not e[2] & 16 and int.from_bytes(keep[e[0] + 28:e[0] + 32], "little") > per * 512]): img[:] = keep; e = R.choice(big); wild(img, e[3]); p = [e[1]]
             want, got = model(img, p), go(p); assert got == want, f"damaged disk, {p}: {got and len(got)} bytes, not {want and len(want)}"
             img[:] = keep
-ALL = {"screen": screen, "keys": keys, "fat": fat}
+def mem(R, i):      # maps as a firmware makes them (in a row), with holes, overlaps, any order, and entries that run over the end
+    d = R.choice([32, 40, 48, 49, 300]); wild = R.random() < .5; p = 0; raw = b""
+    for _ in range(R.choice([0, 1, 2, 10, 150])):
+        n = R.choice([0, 1, 2, 160, R.randrange(100000)]); p += R.choice([0, 0, 0, 1, 500]); a = R.randrange(300) if wild else p; p += n
+        if wild and R.random() < .05: a, n = R.choice([2 ** 52 - 1, 2 ** 52 - 100, 7]), R.choice([1, 200, 2 ** 52, 2 ** 64 - 1])
+        raw += struct.pack("<I4xQ8xQ", R.choice([7, 7, 7, 0, 2, 4, 11, 263]), a * 4096 + (R.randrange(4096) if wild else 0), n if not wild or n > 2 ** 40 else n % 50).ljust(d, b"\xaa")
+    raw += b"\x07" * R.randrange(d) * wild; got, want = mem_model.ranges(run("mem", struct.pack("<H", d) + raw)), mem_model.free(d, raw); assert got == want, f"entries of {d} bytes: {got[:4]}, not {want[:4]}"
+ALL = {"screen": screen, "keys": keys, "fat": fat, "mem": mem}
 def one(a):
     name, i = a
     try: ALL[name](random.Random(f"{name} {i}"), i)

@@ -211,17 +211,24 @@ static u64 E d_pages(u32 how, u32 type, u64 n, u64 *a) {
   *a = *p; *p += n * 4096; *left -= n; return 0;
 }
 static u64 E d_watchdog(u64 a, u64 b, u64 c, u16 *d) { return 0; }
+static u8 map[1 << 16]; static u64 mapsize, mapeach;
 static void goodbye(void *h) {       /* ExitBootServices, UEFI 2.10, 7.4: from here on no firmware, except to switch off */
-  static u8 map[1 << 16]; u64 size, key, each, r; u32 ver; int k = 0;
+  u64 size, key, each, r; u32 ver; int k = 0;
   do { size = sizeof map; MUST(BOOTFN(56, u64 *, void *, u64 *, u64 *, u32 *)(&size, map, &key, &each, &ver) == 0); } while ((r = BOOTFN(232, void *, u64)(h, key)) && ++k < 3);      /* the first call may change the map */
-  MUST(r == 0); __asm__("cli");
+  MUST(r == 0); __asm__("cli"); mapsize = size; mapeach = each;
+}
+/* nano/mem: which pages are free. Nothing uses the list yet, how to give out memory is not decided; it goes to the serial line with the firmware's own map, and test.py compares */
+static void hex(const char *s, const u8 *p, u64 n) { while (*s) outb(0x3f8, *s++); for (u64 i = 0; i < n; i++) outb(0x3f8, "0123456789abcdef"[p[i] >> 4]), outb(0x3f8, "0123456789abcdef"[p[i] & 15]); outb(0x3f8, 10); }
+static void memory(void) {
+  MUST(mapeach < 65536 && mapsize <= sizeof map); DIN[0] = mapeach; DIN[1] = mapeach >> 8; memcpy(DIN + 2, map, mapsize); hex("MAP ", DIN, 2 + mapsize);
+  u64 n = NANO(mem, 2 + mapsize); MUST(n && n % 16 == 0); hex("FREE ", DOUT, n);
 }
 u64 E efi_main(void *h, Sys *s) {
   static Sys my; static Boot boot; static Out out; static In in;
   fw = S = s; piece = 256; setup(); win.mem = mem; win.cr3 = newcr3; win.tramp = tramp; piece = 1024;
   low = take(lowpages, 0x7fffffff); pool = ~0ULL; poolpages = 1024 * 256 + 512 + 257 + 1024;      /* what boot.c takes, with 1 GiB for nano; or with 256 MiB */
   if (fw->boot->pages(1, 2, poolpages, &pool)) poolpages -= 768 * 256, pool = take(poolpages, ~0ULL);
-  screen_start(); goodbye(h); keys_start(); disks_start();
+  screen_start(); goodbye(h); memory(); keys_start(); disks_start();
   boot.pages = d_pages; boot.wait = d_wait; boot.handle = d_handle; boot.watchdog = d_watchdog; out.str = d_str; out.clear = d_clear; in.key = d_key;
   my.in = &in; my.out = &out; my.boot = &boot; my.run = s->run; return box_main(h, &my);
 }

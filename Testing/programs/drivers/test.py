@@ -3,6 +3,7 @@
 what the same tools say under Linux, and what is printed on the keys. Machines run in parallel. Needs qemu-system-x86, ovmf, mtools. UNPROVEN test glue."""
 import hashlib, os, random, re, shutil, struct, subprocess, sys, time, uuid, zlib
 from multiprocessing import Pool
+import mem_model
 from screen_model import picture
 from fat_model import damage, scatter_all
 from vm import VM, keys, png
@@ -31,8 +32,11 @@ def files():      # what lies on the disks
     for i in range(300): w(f"many/n{i}.txt", b"number %d\n" % i)
     shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
 class Box(VM):
-    def __init__(self, name, disk, nvme=False):
-        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme); self.name, self.text, self.log = name, PROMPT, []; self.expect("the prompt", 60)
+    def __init__(self, name, disk, nvme=False, mem="2G"):
+        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme, mem); self.name, self.text, self.log = name, PROMPT, []; self.expect("the prompt", 60); self.memory()
+    def memory(self):      # nano's list of free pages against the firmware's map
+        raw, got = (bytes.fromhex(re.search(k + " ([0-9a-f]+)\n", self.said())[1]) for k in ("MAP", "FREE")); d = raw[0] | raw[1] << 8; got, want = mem_model.ranges(got), mem_model.free(d, raw[2:])
+        assert got == want and got, f"BAD  {self.name}: free pages: {got}, not {want}"; self.log.append(f"ok   {self.name}: memory: {len(raw) // d} entries of the firmware, {len(got)} free ranges, {sum(b - a for a, b in got) // 256} MiB")
     def sha(self): return hashlib.file_digest(open(self.disk, "rb"), "sha256").hexdigest()
     def expect(self, what, sec=float(os.environ.get("PATIENCE", 20))):      # the screen shows the end of self.text
         t = time.time()
@@ -63,7 +67,7 @@ def commands():      # an AHCI disk without partitions
         return vm.off()
     finally: vm.stop()
 def nvme():      # an NVMe disk with a new partition table (GPT); and nano compiles itself, from this disk
-    vm = Box("nvme", image("nvme", "gpt", 1), True); size = lambda f: os.path.getsize(f"{O}/files/{f}")
+    vm = Box("nvme", image("nvme", "gpt", 1), True, "3G"); size = lambda f: os.path.getsize(f"{O}/files/{f}")
     try:
         for c in ["cat < a.txt", "cat < big.txt", "bytesrev < full.bin | lines", "lines < late.txt", "cat < many/n150.txt", "grep '90 ' < late.txt | headn 5"]: vm.command(c, linux(c.replace("late", "pieces")))
         vm.command("cat < late.txt | same pieces.txt", b"the same, %d bytes\n" % size("pieces.txt")); vm.command("try g.lea foo < a.txt", b"hello foo\nhello foo\nfoobar\n"); vm.command("nano < self.txt | same b2.bin", b"the same, %d bytes\n" % size("b2.bin")); return vm.off()
