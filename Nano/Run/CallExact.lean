@@ -52,26 +52,26 @@ theorem g29_exact (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ (n j : Nat) (o
       have e : j.toUInt64 + 1 = (j + 1).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
       rw [e, g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
       rw [show q - j = (q - (j + 1)) + 1 by omega]
-      simp [copyR, copyJ, encG, bpush, u_ld q j hlt]
+      simp [copyR, copyJ, encG, g83, bpush, u_ld q j hlt]
       rw [u_sd' p j]
     · have : j = q := by omega
       subst this
-      simp [g29, copyR, epiTail, encG, bpush, g10, g2]
+      simp [g29, copyR, epiTail, encG, g83, bpush, g10, g2]
       rw [u_tail' p j]
       have i0 : iu 0 = 0 := by decide
       simp [i0]
 
 /-- the whole epilogue as emitted by g37 (`g29 512 p q 0` after the two loads of ra/s0) -/
 theorem epi_exact (o : Buf) (p q : Nat) (hp : p < 251) (hq : q < 251) :
-    g29 512 p.toUInt64 q.toUInt64 0 (bpush (bpush o (g11 14 8 8)) (g11 15 8 0)) = o ++ (epi p q).map encG := by
-  have h := g29_exact p q hp hq 512 0 (bpush (bpush o (g11 14 8 8)) (g11 15 8 0)) (by omega) (by omega)
+    g29 512 p.toUInt64 q.toUInt64 0 (g83 (g83 o (g11 14 8 8)) (g11 15 8 0)) = o ++ (epi p q).map encG := by
+  have h := g29_exact p q hp hq 512 0 (g83 (g83 o (g11 14 8 8)) (g11 15 8 0)) (by omega) (by omega)
   have e0 : (0 : Nat).toUInt64 = 0 := rfl
   rw [e0] at h
   rw [h, show epi p q = [.ld 14 8 8, .ld 15 8 0] ++ (copyR p q 0 q ++ epiTail p q) by
     simp [epi, epiTail, copy_eq_copyR]]
   have i8 : iu 8 = 8 := by decide
   have i0 : iu 0 = 0 := by decide
-  simp [encG, bpush, i8, i0]
+  simp [encG, g83, bpush, i8, i0]
 
 theorem u_neg16 (r : Nat) (hr : r < 251) : g_0 - ((r.toUInt64 <<< 3) + 16) = iu (-(8 * (r : Int)) - 16) := by
   apply UInt64.toNat.inj; rw [iu_toNat]
@@ -83,7 +83,7 @@ theorem u_pos (r c : Nat) (_hr : r < 251) (_hc : c < 2048) : (r.toUInt64 <<< 3) 
 
 /-- the prologue as g38 emits it (`proW` with ns − p = r): `addi t6 t6 −(8r + 16)`, `bgeu t6 t5 +8`, `jal` to the stub, the two stores, s0 -/
 theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 6 < 2 ^ 32) :
-    bpush (bpush (bpush (bpush (bpush (bpush o (g10 31 31 (g_0 - ((r.toUInt64 <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+    g83 (g83 (g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - ((r.toUInt64 <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
       (g12 1 31 ((r.toUInt64 <<< 3) + 8))) (g12 8 31 (r.toUInt64 <<< 3))) (g10 8 31 (r.toUInt64 <<< 3)) = o ++ (proA 1 o.length r).map encG := by
   have ju := jal_off o.length (by omega)
   have jw : g13 0 (bsize o + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((o.length : Int) + 2))) := by
@@ -92,6 +92,6 @@ theorem pro_exact (o : Buf) (r : Nat) (hr : r < 251) (ho : o.length + 6 < 2 ^ 32
   have p0 : r.toUInt64 <<< 3 = iu (8 * (r : Int)) := by have := u_pos r 0 hr (by omega); simpa using this
   have i8 : iu 8 = 8 := by decide
   rw [u_neg16 r hr, p8, p0, jw]
-  simp [proA, encG, bpush, i8]
+  simp [proA, encG, g83, bpush, i8]
 
 end CallProbe

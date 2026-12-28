@@ -420,7 +420,7 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
 /-- SCALAR_FREE: the restore `g60 o 1` is `restT` -/
 theorem g60_rest (o : Buf) : g60 o 1 = o ++ restT.map encG := by
   unfold g60; simp [restT]
-  simp [encG, bpush, iu, g10, g11, g12, g2, g3, g_3, g_19, g_31, g_35, g_127, g_4095]
+  simp [encG, g83, bpush, iu, g10, g11, g12, g2, g3, g_3, g_19, g_31, g_35, g_127, g_4095]
 
 /-- a releasing PRIM's code: `g32`, then `restT` when it releases -/
 theorem g60_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (b : Bool) (o : Buf) (ho : o.length + 50 < 2 ^ 32) :

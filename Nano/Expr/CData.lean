@@ -564,6 +564,7 @@ def ds : List DefI := [
   ⟨[103, 95, 57, 48, 56], [], .uw, false, 0, 0⟩,
   ⟨[103, 95, 57, 57, 57], [], .uw, false, 0, 0⟩,
   ⟨[103, 95, 57, 57, 55], [], .uw, false, 0, 0⟩,
+  ⟨[103, 56, 51], [(.sh .bf), (.sh .uw)], .bf, false, 2, 0⟩,
   ⟨[103, 49], [(.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw)], .uw, false, 5, 0⟩,
   ⟨[103, 50], [(.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw)], .uw, false, 5, 0⟩,
   ⟨[103, 51], [(.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw)], .uw, false, 4, 0⟩,

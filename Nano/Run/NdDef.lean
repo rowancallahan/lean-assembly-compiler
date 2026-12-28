@@ -64,7 +64,7 @@ theorem Mt.patch {c : List UInt64} {l : List J} {h : Nat} {E : List Nat} {o0 : B
 
 /-- **one def's words**: DefC's output is the def template `.map encG` (body = the AST node at i + 6) -/
 theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : Nat} (hD : DefC X u T i o o' i')
-    {S : SC} {e : Nd} (hS : SK S (dK X u (bpush T (bsize o)) i)) (hnl : S.nl = (tg X (i + 3)).toNat)
+    {S : SC} {e : Nd} (hS : SK S (dK X u (g83 T (bsize o)) i)) (hnl : S.nl = (tg X (i + 3)).toNat)
     (nb : NB S.p e) (sa : SerAt X (i + 6) e.ser) (hlen : o'.length < 2 ^ 24) :
     i' = i + 6 + e.ser.length + 1 ∧ o' = o ++ (defT S e o.length (tg X (i + 5)).toNat).map encG ∧ OpV e := by
   obtain ⟨t20, hns, hpn, hq, _, c, i1, E, hcg, t21, rfl, rfl, _⟩ := hD
@@ -78,7 +78,7 @@ theorem defWords {X : Buf} {u : UInt64} {T : Buf} {i : Nat} {o o' : Buf} {i' : N
     apply UInt64.toNat.inj
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), hnl, hp, U64.toU_toNat _ (by omega)]
   -- the epilogue
-  have eq' : ∀ w : Buf, g29 512 (tg X (i + 2)) (tg X (i + 5)) 0 (bpush (bpush w (g11 14 8 8)) (g11 15 8 0)) =
+  have eq' : ∀ w : Buf, g29 512 (tg X (i + 2)) (tg X (i + 5)) 0 (g83 (g83 w (g11 14 8 8)) (g11 15 8 0)) =
       w ++ (epi S.p (tg X (i + 5)).toNat).map encG := by
     intro w
     have := epi_exact w (tg X (i + 2)).toNat (tg X (i + 5)).toNat (by omega) q251
