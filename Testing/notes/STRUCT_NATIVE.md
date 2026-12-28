@@ -447,3 +447,8 @@ parser. At a parameter or a result the parser sees the type. The value of a `let
 A field's name is a local in the types of the fields after it. nano accepted `B`. Now a field may not have the name of a structure declared before (`TypSpec.decls` uses `okVar`, as every other place
 that binds a name; code `t246`). Valid programs lost: a field named like an earlier structure that no later field needs. `names.py` has eight new rows for fields; without the fix it reports 5 of
 540 programs, with it 0. This is the rule of the section "A wrong accept in this step" again: **every place that binds a name needs `okVar`.** With this one, all places in `TypSpec` have it.
+
+### Everything together (`keep_round1_ctrstruct`, 2026-12-28)
+
+Green 0fdf1c30, the counter at any place, stages 1 and 2 of the structures with both repairs (a `Buf` in a `UInt64` field; a field named like a structure), the type records, the names of
+`keep_round1_mainname`, the proof tool. `B2.bin` 686,788 bytes, fixpoints on RISC-V, ARM (native and translated) and x86-64; `stages.txt`: the only new lines are the names refused now.
