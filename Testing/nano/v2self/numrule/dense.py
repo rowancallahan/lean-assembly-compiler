@@ -81,5 +81,6 @@ if __name__ == '__main__':
         res = [x for o, _ in out for x in o]; bad = [x for _, b in out for x in b]; c = lambda f: sum(1 for x in res if f(x[1]))
         print(f'{len(res)} programs; accepted {c(lambda r: r[0] == "ok")}, refused by the number rule {c(lambda r: r[0] == "num")}; '
               f'wrong accepts {sum(b[1] == "STRICT" for b in bad)}, wrong values {sum(b[1] == "VALUE" for b in bad)}')
+        assert 10 * c(lambda r: r[0] == "ok") >= len(res), 'the rule accepts under a tenth of the programs: the test covers little'
     for b in sorted(bad, key=lambda b: len(b[2]))[:12]: print(b[0], b[1], b[3], b[4]); print(b[2])
     sys.exit(1 if bad else 0)

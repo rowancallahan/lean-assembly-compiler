@@ -120,7 +120,8 @@ for i, (name, src) in enumerate(P):
     N = "REJ" if n["rv"] is None else "ok"
     flag = ""
     if L == "REJ" and N == "ok": flag = "  <== GAP"; fails += 1
-    elif L == "ok" and N == "REJ": flag = "  (narrow)"; narrow += 1
+    elif L == "ok" and N == "REJ" and "(narrow" in name: flag = "  (narrow)"; narrow += 1   # known, by name; any other refusal FAILS
+    elif L == "ok" and N == "REJ": flag = "  <== REJECTED (a supported form)"; fails += 1
     elif L == "ok" and N == "ok" and not all(n[t[0]] == lv for t in TARGETS): flag = f"  <== MEANING lean={lv} nano={n}"; fails += 1
     print(f"lean={L:3} nano={N:3} :: {name}{flag}")
 print(f"cmp_probe: {len(P)} probes on {' '.join(t[0] for t in TARGETS)}, {fails} FAIL, {narrow} narrow")

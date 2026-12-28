@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Differential fuzzer for UInt64 arithmetic in nano (UNPROVEN glue, report-only).
 
-Random programs over + - * &&& ||| <<< >>> , literals up to 2^64-1, shift amounts 0..70 and variable shifts,
+Random programs over + - * &&& ||| ^^^ / % <<< >>> , literals up to 2^64-1, shift amounts 0..70 and variable shifts,
 comparisons < == (and <=, != as swapped / negated forms the compiler accepts). Each program is checked three ways:
   model : a Python evaluator of the generated AST (UInt64, shifts mod 64, unsigned compare)
   rv    : B2 compiles it (nanorun), nanorun runs the RISC-V code
@@ -24,7 +24,7 @@ QEMU_RV = '/usr/bin/qemu-riscv64-static'
 CONSTS = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 70, 127, 128, 255, 256, 2047, 2048, 4095, 4096,
           65535, 65536, 2**31 - 1, 2**31, 2**32 - 1, 2**32, 2**52, 2**63 - 1, 2**63, 2**64 - 2, 2**64 - 1]
 SHIFT_AMTS = list(range(0, 71))
-BIN = ['+', '-', '*', '&&&', '|||', '<<<', '>>>']
+BIN = ['+', '-', '*', '&&&', '|||', '<<<', '>>>', '^^^', '/', '%']
 
 
 def rnd_const(r):
@@ -56,7 +56,7 @@ def ev(e, env):
         a, b = ev(e[2], env), ev(e[3], env)
         op = e[1]
         return {'+': (a + b) & M, '-': (a - b) & M, '*': (a * b) & M, '&&&': a & b, '|||': a | b,
-                '<<<': (a << (b % 64)) & M, '>>>': a >> (b % 64)}[op]
+                '<<<': (a << (b % 64)) & M, '>>>': a >> (b % 64), '^^^': a ^ b, '/': a // b if b else 0, '%': a % b if b else a}[op]
     a, b = ev(e[2], env), ev(e[3], env)
     t, f = ev(e[4], env), ev(e[5], env)
     if e[1] == 'lt':
