@@ -128,12 +128,12 @@ theorem holes_noWild : ∀ (f : Nat) (ts : List UInt64) (p : Nat), noWild f ts =
     rw [ite_eq_right h.1, holes_noWild f r _ h.2, splitTok_app hs]; rfl
 
 /-- the desugaring before the def-name check meets `dsN`, and its output is below 2^24 words -/
-theorem t92_sound (t : Buf) (ht : t.length < 16777216) (h : t92 t ≠ []) :
+theorem t92_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : t92 t ≠ []) :
     dsN t = some (t92 t) ∧ (t92 t).length < 16777216 := by
   unfold t92 at h ⊢
   have hF : t54 (t58 (t50 t)) ≠ [] := by
     intro e; rw [e, show t80 16777216 [] 0 0 = [] by simp [t80, bsize]] at h; exact h rfl
-  obtain ⟨hm, hl⟩ := tF_sound t ht hF
+  obtain ⟨hm, hl⟩ := tF_sound t ht hB hF
   obtain ⟨out, g1, g2⟩ := t80_sound 16777216 (t54 (t58 (t50 t))) 0 0 ((t54 (t58 (t50 t))).length + 1) hl (by simp)
     (by simp) h
   have g1' : holes ((t54 (t58 (t50 t))).length + 1) (t54 (t58 (t50 t))) 0 = some out := by simpa using g1

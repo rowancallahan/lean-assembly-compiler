@@ -256,11 +256,11 @@ theorem t54_nil : t54 [] = [] := by simp [t54, t51, bsize]
 
 /-- **stages 1-7 meet `dsF`** (frame, operator forms, definition forms, pipeline, conditions, match, then the fuel-loop clause order and wildcards); the
 output is shorter than 2^24 words.  The last stage and `t10_sound`: HoleSound.lean. -/
-theorem tF_sound (t : Buf) (ht : t.length < 16777216) (h : t54 (t58 (t50 t)) ≠ []) :
+theorem tF_sound (t : Buf) (ht : t.length < 16777216) (hB : DotSpec.By t) (h : t54 (t58 (t50 t)) ≠ []) :
     dsF t = some (t54 (t58 (t50 t))) ∧ (t54 (t58 (t50 t))).length < 16777216 := by
   have h38 : t58 (t50 t) ≠ [] := by intro e; rw [e, t54_nil] at h; exact h rfl
   have h30 : t50 t ≠ [] := by intro e; rw [e, t58_nil] at h38; exact h38 rfl
-  have hm := t50_sound t ht h30
+  have hm := t50_sound t ht hB h30
   obtain ⟨b, -, hb⟩ := Option.bind_eq_some_iff.1 (by unfold dsM at hm; exact hm)
   obtain ⟨d, -, hd⟩ := Option.bind_eq_some_iff.1 hb
   obtain ⟨q, -, hq⟩ := Option.bind_eq_some_iff.1 hd
