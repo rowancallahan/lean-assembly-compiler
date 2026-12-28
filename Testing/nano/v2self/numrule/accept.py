@@ -22,4 +22,5 @@ bad = [f for f in fs if c[f] and s[f] != "ok"]; other = [f for f in fs if not c[
 print(f"{len(fs)} texts, {sum(c.values())} accepted by the compiler; stage where emitXs stops: {dict(collections.Counter(s.values()))}; only the compiler accepts {len(bad)}; only emitXs accepts {len(other)}")
 for f in bad[:20]: print("ONLY THE COMPILER accepts", f, s[f])
 for f in other[:20]: print("only emitXs accepts", f)
+assert 20 * len(other) <= sum(c.values()), "the compiler refuses too many texts that emitXs accepts: the test covers little"
 sys.exit(1 if bad else 0)

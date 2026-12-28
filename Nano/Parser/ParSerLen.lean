@@ -24,9 +24,21 @@ theorem L_mkPairFlat : ∀ cs : List Nd, L (mkPairFlat cs) ≤ 2 + (serL cs).len
   | [c] => by simp [mkPairFlat, serL]
   | c :: d :: r => by simp only [L, mkPairFlat, Nd.ser, List.length_cons]; omega
 
+theorem serL_app : ∀ a b : List Nd, serL (a ++ b) = serL a ++ serL b
+  | [], _ => rfl
+  | c :: a, b => by simp only [List.cons_append, serL, serL_app a b, List.append_assoc]
+theorem serL_mv (j : Nat) (l : List Nd) : (serL (mv j l)).length = (serL l).length := by
+  cases l with
+  | nil => rfl
+  | cons a l =>
+    have h := congrArg (fun l => (serL l).length) (List.take_append_drop j l)
+    simp only [mv, serL, serL_app, List.length_append] at h ⊢; omega
+theorem serL_fr (j : Nat) (l : List Nd) : (serL (fr j l)).length = (serL l).length := by
+  conv => rhs; rw [← mv_fr j l, serL_mv]
+
 /-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
-theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b ≤ 3 * c) :
-    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1 + 1) := by
+theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b + 3 ≤ 3 * c) :
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1) := by
   have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
 /-- at most 3 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
@@ -68,18 +80,19 @@ theorem len_all (f : Nat) :
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
-    have := L_mkPairFlat (dropInp sps (as.map (·.1))); have := serL_dropInp sps (as.map (·.1))
-    simp only [L, Nd.ser, List.length_cons] at *; omega
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ _ ng0 ng
+    have := L_mkPairFlat (dropInp sps ((as0 ++ as).map (·.1))); have := serL_dropInp sps ((as0 ++ as).map (·.1))
+    rw [List.map_append, serL_app, List.length_append] at this
+    simp only [L, Nd.ser, List.length_cons, List.map_append] at *; omega
   case A.self =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ ng0 ng
     simp only [L, Nd.ser, serL_len_cons, List.length_cons] at *
-    exact g5_bound _ _ _ _ ng
+    exact g5_bound _ _ _ _ (by rw [List.map_append, serL_app, List.length_append]; omega)
   case A.call =>
     intro cx tl n r nx e ty r' nx' _ _ _ nc; simp only [List.length_cons] at *; omega
   case C =>
-    intro cx n r nx id d as r1 nx1 _ _ ng
-    have := serL_dropInp d.params (as.map (·.1))
+    intro cx n r nx id d as r1 nx1 _ _ _ ng
+    have := serL_dropInp d.params (fr d.cj (as.map (·.1))); rw [serL_fr] at this
     simp only [L, Nd.ser, List.length_cons]; omega
   case G.nil =>
     intro cx ts nx; simp [serL]
@@ -209,72 +222,16 @@ theorem armPat_le (n : Nat) : ∀ ts l r, armPat n ts = some (l, r) → r.length
 /-! ## defs and programs -/
 theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) :
     da.ser.length + 4 * r.length ≤ 4 * ts.length := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · cases h
-    · split at h
-      · -- fuel loop
-        obtain ⟨⟨tys, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        have e1 := pArrows_le _ _ _ _ h1
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-              have e3 := armPat_le _ _ _ _ h3
-              split at h
-              · cases h
-              · obtain ⟨envZ, -, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, h4, h⟩ := Option.bind_eq_some_iff.1 h
-                have e4 := pExpr_len h4
-                simp only at h
-                split at h
-                · cases h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, h6, h⟩ := Option.bind_eq_some_iff.1 h
-                    have e6 := armPat_le _ _ _ _ h6
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, -, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
-                      have e7 := pExpr_len h7
-                      simp only at h
-                      split at h
-                      · split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl, rfl⟩ := h
-                        simp only [DefA.ser, L, Nd.ser, List.length_append, List.length_cons, List.length_nil] at *
-                        omega
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · -- plain def
-        obtain ⟨⟨groups, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        have e1 := pBinders_le _ _ _ _ _ h1
-        simp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-          have e3 := (pTy_le _).2 _ _ _ h3
-          simp only at h
-          split at h
-          · split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
-              have e5 := pExpr_len h5
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl, rfl⟩ := h
-                simp only [DefA.ser, L, List.length_append, List.length_cons, List.length_nil] at *
-                omega
-          · cases h
-        · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+    have e1 := pArrows_le _ _ _ _ hty; have e2 := armPre_le hz0; have e3 := armPat_le _ _ _ _ hz1; have e4 := pExpr_len hz
+    have e5 := armPre_le hs0; have e6 := armPat_le _ _ _ _ hs1; have e7 := pExpr_len hs
+    simp only [DefA.ser, L, Nd.ser, List.length_append, List.length_cons, List.length_nil] at *
+    omega
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+    have e1 := pBinders_le _ _ _ _ _ hbi; have e3 := (pTy_le _).2 _ _ _ hty; have e5 := pExpr_len hb
+    simp only [DefA.ser, L, List.length_append, List.length_cons, List.length_nil] at *
+    omega
 
 theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → (as.flatMap DefA.ser).length ≤ 4 * ts.length

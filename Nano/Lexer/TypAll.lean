@@ -67,61 +67,36 @@ theorem t253_ok (ht : Txt t) : ∀ (n F : Nat) (ss : List S) (P : List UInt64) (
     simp only [List.length_cons] at lm
     have sn : slice t i.toNat j.toNat = [1] ++ (14 :: m) := by
       rw [slice_split (b := (i + 1).toNat) (by omega) (by omega), hsl, slice_one q1 (by decide) L]
-    by_cases hf : bget t j = 8 ∧ bget t (j + 1) = 35 ∧ bget t (j + 2) = 17
-    · -- a fuel loop
-      obtain ⟨k1, k2, k3⟩ := hf
-      rw [ite_eq_left (by simp [k1, k2, k3])]
+    have IL := isLp_ok ht (by omega) Wd (j := j) Sc hh
+    by_cases hf : isLp ss (t.drop j.toNat) = true
+    · -- a loop
+      have k1 : bget t j = 8 := by
+        rcases Classical.em (bget t j = 8) with h | h
+        · exact h
+        · unfold isLp at hf; split at hf
+          · rename_i e; exact absurd e (word_no h)
+          · cases hf
+      rw [ite_eq_left (by rw [IL, hf])]
       obtain ⟨a1, a2, a3⟩ := word_at k1 (by decide) L
-      obtain ⟨b1, b2, b3⟩ := word_at k2 (by decide) L
-      obtain ⟨c1, c2, c3⟩ := word_at k3 (by decide) L
-      have j2 : j + 1 + 1 = j + 2 := by rw [UInt64.add_assoc]; rfl
-      have j3 : j + 2 + 1 = j + 3 := by rw [UInt64.add_assoc]; rfl
-      rw [j2] at b2 b3; rw [j3] at c2 c3
-      have sj : slice t j.toNat (j + 3).toNat = [8, 35, 17] := by
-        simp only [slice, a3, b3, c3, show (j + 3).toNat - j.toNat = 3 by omega]; rfl
+      have sj : slice t j.toNat (j + 1).toNat = [8] := slice_one k1 (by decide) L
       rcases fuelC_ok (F := 16777216) rfl ht Wd Sc hh h20 small (i := i) (j := j) (by omega) i0 (by omega) (by omega) Nn hc hd o with Z | ⟨ps, c, w, e1, e2, e3, e4, e5, e6, e7, e8, e9⟩
       · rw [Z, t253_zero]; exact .inl rfl
       generalize fuelC 16777216 t u h i j o = p at *
-      have TF : top (F + 1) ss ds (t.drop i.toNat) = (headFuel ss ds (14 :: m) (t.drop (j + 3).toNat)).bind fun (ps, c, w, r4) => (top F ss (ds ++ [⟨14 :: m, 1 :: ps, c⟩]) r4).map fun o => [1] ++ (14 :: m) ++ [8, 35, 17] ++ w ++ o := by
-        rw [D, q1]; exact top_fuel (by rw [hn, a3, b3, c3]) ok an
+      have TF : top (F + 1) ss ds (t.drop i.toNat) = (headFuel ss ds (14 :: m) (t.drop (j + 1).toNat)).bind fun (ps, c, w, r4) => (top F ss (ds ++ [⟨14 :: m, ps, c⟩]) r4).map fun o => [1] ++ (14 :: m) ++ [8] ++ w ++ o := by
+        rw [D, q1]; exact top_fuel (by rw [hn, a3]) ok an (by rw [← a3]; exact hf)
       rw [TF, e1]
-      rcases t253_ok ht n F ss P (ds ++ [⟨14 :: m, 1 :: ps, c⟩]) p.2.2 (bget p.1 (bsize p.1 - 1)) p.1 p.2.1 (fun _ => ⟨e7, e8, e9⟩) e5 (by omega) e4 (by omega) with Z | ⟨w2, f1, f2, f3⟩
+      rcases t253_ok ht n F ss P (ds ++ [⟨14 :: m, ps, c⟩]) p.2.2 (bget p.1 (bsize p.1 - 1)) p.1 p.2.1 (fun _ => ⟨e7, e8, e9⟩) e5 (by omega) e4 (by omega) with Z | ⟨w2, f1, f2, f3⟩
       · exact .inl Z
       · refine .inr ⟨_, by simp only [Option.bind_some, f1, Option.map_some]; rfl, ?_, ?_⟩
         · rw [f2, e2, slice_split (b := j.toNat) (by omega) (by omega), sn, sj]; simp
         · have := (headFuel_len Wd.small e1).2; simp only [List.length_drop] at this; simp only [List.length_append, List.length_cons, List.length_nil]; omega
     · -- another def
-      rw [ite_eq_right (by
-        intro e; apply hf
-        by_cases k1 : bget t j = 8
-        · by_cases k2 : bget t (j + 1) = 35
-          · simp only [k1, k2, beq_self_eq_true, ite_true, beq_iff_eq] at e; exact ⟨k1, k2, e⟩
-          · simp [k1, k2] at e
-        · simp [k1] at e)]
+      rw [ite_eq_right (by rw [IL]; exact hf)]
       rcases defC_ok (F := 16777216) rfl ht Wd Sc hh h20 small (i := i) (j := j) (by omega) g2 Nn hc hd o with Z | ⟨bs, c, w, e1, e2, e3, e4, e5, e6, e7, e8, e9⟩
       · rw [Z, t253_zero]; exact .inl rfl
       generalize defC 16777216 t u h i j o = p at *
       have TF : top (F + 1) ss ds (t.drop i.toNat) = (headDef ss ds (t.drop j.toNat)).bind fun (bs, c, w, r4) => (top F ss (ds ++ [⟨14 :: m, bs.map (·.2), c⟩]) r4).map fun o => [1] ++ (14 :: m) ++ w ++ o := by
-        rw [D, q1]; refine top_def hn ok an ?_
-        intro r1 e; apply hf
-        have k1 : bget t j = 8 := by
-          rcases Classical.em (bget t j = 8) with h | h
-          · exact h
-          · exact absurd e (word_no h)
-        obtain ⟨a1, a2, a3⟩ := word_at k1 (by decide) L
-        rw [a3] at e; injection e with _ e
-        have k2 : bget t (j + 1) = 35 := by
-          rcases Classical.em (bget t (j + 1) = 35) with h | h
-          · exact h
-          · exact absurd e (word_no h)
-        obtain ⟨b1, b2, b3⟩ := word_at k2 (by decide) L
-        rw [b3] at e; injection e with _ e
-        have j2 : j + 1 + 1 = j + 2 := by rw [UInt64.add_assoc]; rfl
-        rw [j2] at e
-        refine ⟨k1, k2, ?_⟩
-        rcases Classical.em (bget t (j + 2) = 17) with h | h
-        · exact h
-        · exact absurd e (word_no h)
+        rw [D, q1]; exact top_def hn ok an (by simpa using hf)
       rw [TF, e1]
       rcases t253_ok ht n F ss P (ds ++ [⟨14 :: m, bs.map (·.2), c⟩]) p.2.2.1 p.2.2.2 p.1 p.2.1 (fun _ => ⟨e7, e8, e9⟩) e5 (by omega) e4 (by omega) with Z | ⟨w2, f1, f2, f3⟩
       · exact .inl Z

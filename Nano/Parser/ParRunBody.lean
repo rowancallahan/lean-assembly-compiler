@@ -13,7 +13,7 @@ theorem CxRel.cur_change {st : St} {cx : Cx} (h : CxRel st cx) (harm : st.arm = 
   exact ⟨h1, h2, h3, h4, h5, h6, fun e => absurd e (by simp [harm]), h8⟩
 
 /-- the current row after `plainBody` / `afterColon`'s `:=` -/
-def bodyRow (st : St) : DefR := { st.cur with npw := st.nx, res := st.ty, loop := false }
+def bodyRow (st : St) : DefR := { st.cur with npw := st.nx, res := st.ty, kd := 0 }
 
 /-- **plain body** -/
 theorem body_spec {n : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {w : Sh} (h : StarN n (.plainBody :: ks, st) ([], fin))

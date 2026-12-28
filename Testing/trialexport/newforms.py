@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TRIAL: newforms.py DIR SEED N [JOBS]: programs of the repo's own generators, for two forms: `match` on a def's own counter (numrule's ctr_fuzz.py) and buffers handed on by
 defs, pairs, ifs and loops (own/pass.py: its fixed programs and random ones).
-1. All 3 N + N through oracle.py with the program itself as text. Allowed: proved, nano_rejects, lean_rejects; at least a twentieth proved.
+1. All 3 N + N through oracle.py with the program itself as text. Allowed: proved, nano_rejects, lean_rejects; proved must be: 1 in 20 of the loops, all fixed programs, 3 in 4 of the random buffer programs.
 2. The first N/10 of each that were proved, through generate mode: proof, code from B2, 50 inputs against Lean's `m`. Two refusals are allowed and counted: programs that B2
    also refuses as written (a buffer used twice), and the clear errors of the tool.
 Exit 1 on anything else."""
@@ -21,7 +21,7 @@ L = []
 for n, s in P.items(): open(f'{D}/{n}.lean', 'w').write(s if s.endswith('\n') else s + '\n'); L.append((n, f'{D}/{n}.lean', f'{D}/{n}.lean'))
 R = check(L, jobs=J); bad = 0; ok = []
 for k in 'cob':
-    q = [x for x in R if x['id'][0] == k]; c = collections.Counter(x['verdict'] for x in q); print({'c': 'counter loops', 'o': 'buffers, fixed', 'b': 'buffers, random'}[k], dict(c)); assert c['proved'] * 20 >= len(q), c
+    q = [x for x in R if x['id'][0] == k]; c = collections.Counter(x['verdict'] for x in q); print({'c': 'counter loops', 'o': 'buffers, fixed', 'b': 'buffers, random'}[k], dict(c)); assert c['proved'] >= len(q) * {'c': 1 / 20, 'o': 1, 'b': 3 / 4}[k], c
     ok.append([x['id'] for x in q if x['verdict'] == 'proved'])
 for x in R:
     if x['verdict'] not in ('proved', 'nano_rejects', 'lean_rejects'): bad += 1; print('ORACLE', x['verdict'], x['id'], x['detail'][:300], '\n' + P[x['id']])
@@ -37,6 +37,7 @@ def gen(n):
 G = ok[0][:N // 10] + ok[1] + ok[2][:N // 10]
 with ThreadPoolExecutor(J) as p: res = list(p.map(gen, G))
 print('generate mode:', dict(collections.Counter(k for _, k, _ in res)))
+assert sum(k.startswith('proved') for _, k, _ in res) * 2 >= len(G)
 for n, k, s in res:
     if k == 'BAD': bad += 1; print('GENERATE', n, s, '\n' + P[n])
 print(f'{len(P)} programs, {len(G)} also generated, {bad} bad'); sys.exit(bad > 0)

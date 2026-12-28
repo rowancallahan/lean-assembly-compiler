@@ -24,7 +24,7 @@ structure R where
 """
 F={'P':[('x','U'),('y','U')],'Q':[('x','U'),('p','P'),('z','U')],'W':[('v','U')],'T':[('y','U'),('x','U')],'R':[('a','P'),('n','U'),('b','P'),('t','T')]}
 class G:
-    def __init__(s,r): s.r=r; s.n=0; s.have=set()
+    def __init__(s,r): s.r=r; s.n=0; s.have=set(); s.lp=r.randrange(4)
     def fresh(s): s.n+=1; return f"v{s.n}"
     def paths(s,env,t):
         out=[]
@@ -34,6 +34,7 @@ class G:
         for n,ty in env.items(): w(n,ty)
         return out
     def num(s): return s.r.choice(["0","1","2","3","7","300","18446744073709551615"])
+    def loop(s,p): return [lambda: f"lp {s.fuel()} {p()}", lambda: f"lp {p()} {s.fuel()}", lambda: f"lp {p()} {s.fuel()} {p()}", lambda: f"lp {p()} {p()} {s.fuel()}"][s.lp]()   # the counter at any place
     def fuel(s): return s.r.choice(["0","1","5"])
     def u(s,env,d):          # operand expression, U
         r=s.r; k=r.random(); ps=s.paths(env,'U')
@@ -76,7 +77,7 @@ class G:
         if t in F:
             if k<.7: return s.ctor(env,t,d)
             if k<.8: return f"{t}.mk "+" ".join(s.a(env,ft,d-1) for _,ft in F[t])
-            if t=='P' and k<.95 and 'lp' in s.have: return r.choice([f"fp {s.a(env,'P',d-1)} {s.a(env,'U',d-1)}",f"lp {s.fuel()} {s.a(env,'P',d-1)}"])
+            if t=='P' and k<.95 and 'lp' in s.have: return r.choice([f"fp {s.a(env,'P',d-1)} {s.a(env,'U',d-1)}",s.loop(lambda: s.a(env,'P',d-1))])
             if t=='W' and k<.95 and 'fw' in s.have: return f"fw {s.a(env,'U',d-1)}"
         return s.a(env,t,d)
     def let(s,env,t,d):
@@ -92,10 +93,14 @@ def prog(seed):
     g.have.add('hu')
     s+=f"def fp (p : P) (a : UInt64) : P := {E({'p':'P','a':'U'},'P',d)}\ndef fw (a : UInt64) : W := {E({'a':'U'},'W',d)}\n"
     g.have.add('fw')
-    s+=f"def lp : Nat → P → P\n  | 0, p => {E({'p':'P'},'P',1)}\n  | n + 1, p => lp n {g.a({'p':'P'},'P',d)}\n"
+    z=E({'p':'P','q':'P'} if g.lp>1 else {'p':'P'},'P',1); a=lambda: g.a({'p':'P','q':'P'} if g.lp>1 else {'p':'P'},'P',d)
+    s+=[lambda: f"def lp : Nat → P → P\n  | 0, p => {z}\n  | n + 1, p => lp n {a()}\n",
+        lambda: f"def lp : P → Nat → P\n  | p, 0 => {z}\n  | p, n + 1 => lp {a()} n\n",
+        lambda: f"def lp : P → Nat → P → P\n  | p, n + 1, q => lp {a()} n {a()}\n  | p, 0, q => {z}\n",
+        lambda: f"def lp (p : P) (q : P) (n : Nat) : P :=\n  match n with\n  | 0 => {z}\n  | k + 1 => lp {a()} {a()} k\n"][g.lp]()
     g.have.add('lp')
     s+=f"def hp (p : P) (q : Q) (a : UInt64) : P := {E({'p':'P','q':'Q','a':'U'},'P',d)}\ndef hr (r : R) (a : UInt64) : R := {E({'r':'R','a':'U'},'R',d)}\ndef ht (r : R) (p : P) : T := {E({'r':'R','p':'P'},'T',d)}\n"
-    s+="def out (x : List UInt8) (p : P) (o : List UInt8) : List UInt8 := put (put o p.x) p.y\ndef m (x : List UInt8) : List UInt8 :=\n  let p := fp (P.mk (rd x 0) (rd x 1)) (rd x 2);\n  let q := Q.mk (rd x 3) p (rd x 4);\n  let w := fw p.y;\n  let r := hr (R.mk p (fu p) (hp p q w.v) (T.mk (rd x 1) (rd x 2))) (rd x 1);\n  let t := ht r (lp 3 p);\n  put (put (out x r.a (out x r.b [])) (r.n + hu q w.v)) (t.x + t.y * 3)\n"
+    s+="def out (x : List UInt8) (p : P) (o : List UInt8) : List UInt8 := put (put o p.x) p.y\ndef m (x : List UInt8) : List UInt8 :=\n  let p := fp (P.mk (rd x 0) (rd x 1)) (rd x 2);\n  let q := Q.mk (rd x 3) p (rd x 4);\n  let w := fw p.y;\n  let r := hr (R.mk p (fu p) (hp p q w.v) (T.mk (rd x 1) (rd x 2))) (rd x 1);\n  let t := ht r ("+["lp 3 p","lp p 3","lp p 3 r.a","lp p r.b 3"][g.lp]+");\n  put (put (out x r.a (out x r.b [])) (r.n + hu q w.v)) (t.x + t.y * 3)\n"
     return s
 V=chk.ROOT+"/Testing/nano/v2self/B2.bin"
 def mach(W,n,want):

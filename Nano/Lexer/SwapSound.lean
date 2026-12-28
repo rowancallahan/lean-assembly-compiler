@@ -1,6 +1,7 @@
 /- Nano/Lexer/SwapSound: the clause-order step `C.t58` (Nano/Lexer/Dsg.lean) meets its specification `DsSpec.dsS`:
 `t58_sound : C.t58 t ≠ [] → DsSpec.dsS t = some (C.t58 t)`.  Testing/notes/FE_FUEL.md. -/
 import Nano.Lexer.DsSound
+import Nano.Lexer.FunSound
 namespace DsSpec
 open C
 
@@ -9,6 +10,56 @@ theorem head_drop (t : Buf) (e x : UInt64) (hx : x ≠ 0) : (t.drop e.toNat).hea
   cases t[e.toNat]? with
   | none => simp; exact fun e' => hx e'.symm
   | some y => simp
+
+/-- a step pattern: a `+` before the `=>` (t158) -/
+theorem t158_eq : ∀ (n f : Nat) (t : Buf) (i : UInt64), t.length < 16777216 → i.toNat ≤ t.length → t.length - i.toNat < f →
+    t.length - i.toNat < n → (t158 n t i == 1) = plusP f (t.drop i.toNat)
+  | 0, _, _, _, _, _, _, h => by omega
+  | n + 1, f, t, i, ht, hi, hf, hn => by
+    obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
+    simp only [t158, plusP]
+    by_cases hlt : i < bsize t
+    case neg =>
+      have := (not_congr (lt_bsize ht)).1 hlt
+      rw [ite_eq_right hlt, List.drop_eq_nil_of_le (by omega)]; simp [splitTok]
+    have hl := (lt_bsize ht).1 hlt
+    rw [ite_eq_left hlt]
+    by_cases c1 : t0 t i = 0
+    · rw [FunSpec.t0_none t i ht hl c1, ite_eq_left (bT c1)]; rfl
+    rw [ite_eq_right (bN c1)]
+    have a := FunSpec.at_tok t i ht hl c1
+    rw [a.sp]
+    simp only []
+    by_cases h10 : bget t i = 10
+    · have := (a.one 10 (by decide) (by decide)).2 h10
+      rw [ite_eq_left (bT h10), this]; rfl
+    have n10 := (not_congr (a.one 10 (by decide) (by decide))).2 h10
+    rw [ite_eq_right (bN h10)]
+    by_cases h19 : bget t i = 19
+    · have := (a.one 19 (by decide) (by decide)).2 h19
+      rw [ite_eq_left (bT h19), this]; rfl
+    have n19 := (not_congr (a.one 19 (by decide) (by decide))).2 h19
+    have := a.lt; have := a.le
+    rw [ite_eq_right (bN h19), t158_eq n f t _ ht a.le (by omega) (by omega)]
+    rw [beq_eq_false_iff_ne.2 n10, bne_iff_ne.2 n19]; rfl
+
+/-- `plusP` does not depend on its fuel where the text has tokens to the end -/
+theorem plusP_fuel : ∀ (f g : Nat) (r : List UInt64) (b : Bool), noSwap g r b = true → plusP g r = false → plusP f r = false
+  | 0, _, _, _, _, _ => rfl
+  | _ + 1, 0, _, _, h, _ => by simp [noSwap] at h
+  | f + 1, g + 1, [], _, _, _ => rfl
+  | f + 1, g + 1, x :: xs, b, h, hp => by
+    simp only [noSwap] at h
+    simp only [plusP] at hp ⊢
+    split at h
+    · cases h
+    rename_i y r hs
+    rw [hs] at hp ⊢
+    simp only [Bool.or_eq_false_iff, Bool.and_eq_false_iff] at hp ⊢
+    refine ⟨hp.1, hp.2.imp id fun e => ?_⟩
+    split at h
+    · exact plusP_fuel f g r _ (Bool.and_eq_true_iff.1 h).2 e
+    · exact plusP_fuel f g r _ h e
 
 theorem slice_split {t : Buf} {i e b : Nat} (h1 : i ≤ e) (h2 : e ≤ b) : slice t i b = slice t i e ++ slice t e b := by
   unfold slice
@@ -48,15 +99,13 @@ theorem t55_sound : ∀ (n f : Nat) (t : Buf) (i a : UInt64), t.length < 1677721
         have IH := t55_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
         simp only [b01] at IH
         simp [IH]
-      · simp only [b11, ite_true] at h
-        by_cases k14 : bget t E = 14
-        · rw [ite_eq_left (bT k14)] at h; cases h
-        rw [ite_eq_right (bN k14)] at h
+      · simp only [b11, ite_true, t158_eq 16777216 f t E ht e2 (by omega) (by omega)] at h
+        by_cases k14 : plusP f (t.drop E.toNat) = true
+        · rw [ite_eq_left k14] at h; cases h
+        rw [ite_eq_right k14] at h
         have IH := t55_sound n f t E 0 ht e2 (by omega) (.inl rfl) h
         simp only [b01] at IH
-        have : ¬ (t.drop E.toNat).head? = some 14 := fun e' => k14 ((head_drop t E 14 (by decide)).1 e')
-        have this' : ¬ t[E.toNat]? = some 14 := by simpa using this
-        simp [IH, this']
+        simp [IH, k14]
     have nA18 : A ≠ [18] := fun e' => k18 ((single 18 (by decide) (by decide)).1 e')
     simp only [bF k18, Bool.false_eq_true, ite_false, nA18] at h ⊢
     by_cases k17 : bget t i = 17
@@ -89,11 +138,11 @@ theorem swap_noSwap : ∀ (f g : Nat) (ts : List UInt64) (a : Bool) (out : List 
     · rw [ite_eq_left h18] at hn h
       simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff] at hn
       obtain ⟨hm, hr⟩ := hn
-      have nw : ¬ (a = true ∧ r.head? = some 14) := by
+      have nw : ¬ (a = true ∧ plusP f r = true) := by
         rintro ⟨e1, e2⟩
         rcases hm with e | e
         · rw [e1] at e; cases e
-        · rw [e2] at e; simp at e
+        · rw [plusP_fuel f g r _ hr e] at e2; cases e2
       rw [ite_eq_right nw] at h
       obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
       rw [swap_noSwap f g r false o' hr h1, ea, h18]; rfl
@@ -204,13 +253,12 @@ theorem t57_sound : ∀ (n : Nat) (t : Buf) (i a : UInt64) (o : Buf) (f : Nat),
       · simp only [b01, Bool.false_eq_true, ite_false, ite_false, false_and] at h ⊢
         exact plain h
       simp only [b11, ite_true, ite_true, true_and] at h ⊢
-      by_cases k14 : bget t E = 14
+      simp only [t158_eq 16777216 f t E ht e2 (by omega) (by omega)] at h ⊢
+      by_cases k14 : plusP f (t.drop E.toNat) = true
       case neg =>
-        have : ¬ (t.drop E.toNat).head? = some 14 := fun e' => k14 ((head_drop t E 14 (by decide)).1 e')
-        simp only [bF k14, Bool.false_eq_true, ite_false, ite_false, this] at h ⊢
+        simp only [k14, Bool.false_eq_true, ite_false, ite_false] at h ⊢
         exact plain h
-      have h14 : (t.drop E.toNat).head? = some 14 := (head_drop t E 14 (by decide)).2 k14
-      simp only [bT k14, ite_true, ite_true, h14] at h ⊢
+      simp only [k14, ite_true, ite_true] at h ⊢
       generalize hB : t56 16777216 t E = B at h ⊢
       have hB0 : B ≠ 0 := by
         intro e'; simp only [e', beq_self_eq_true, ite_true, ite_true] at h; exact hnb rfl h

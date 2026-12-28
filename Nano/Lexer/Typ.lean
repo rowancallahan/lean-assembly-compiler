@@ -380,17 +380,29 @@ def t239 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       else (bpush u 0, o)
     else t230 16777216 t (bpush (bpush (bpush (bpush (bpush (bpush (t205 u 0 1 0 0) 0) h) c) 0) 0) i) o
 
--- a clause at i with states of the types of the rows [a, b) and the result type v; z = 1: `| n + 1 …`, else `| 0 …`
+-- `a , b ,` from i on as field rows of the types of the rows from a on, before b: the position after them, the next row
+def t159 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × UInt64 × Buf
+  | 0, t, i, a, b, u => (i, a, u)
+  | n + 1, t, i, a, b, u =>
+    let j := t0 t i;
+    if (if a < b then if bget t i == 14 then if j == 0 then 0 else bget t j else 0 else 0) == 15 then
+      let c := bget u (a + 1);
+      t159 n t (j + 1) (a + 2) b (bpush (bpush u (i + 1)) c)
+    else (i, a, u)
+
+-- a clause at i with parameters of the types of the rows [a, b) and the result type v; z = 1: `| … n + 1 …`, else `| … 0 …`
 def t241 (t : Buf) (h i z a b v : UInt64) (u o : Buf) : Buf × Buf :=
-  let j := t0 t (i + 1);
-  let w := if z == 1 then j + 1 else i + 1;
   let f := bsize u;
-  let (q, u1) := t238 16777216 t (w + 9) a b u;
+  let (e, y) := t159 16777216 t (i + 1) a b u;
+  let (a1, u0) := y;
+  let j := t0 t e;
+  let w := if z == 1 then j + 1 else e;
+  let (q, u1) := t238 16777216 t (w + 9) (a1 + 2) b u0;
   let k := if bget t i == 18 then if j == 0 then 0 else if (if z == 1 then bget t j else 10) == 10 then
-      if bget t (i + 1) == (if z == 1 then 14 else 5) then if bget t w == 5 then
+      if bget t e == (if z == 1 then 14 else 5) then if bget t w == 5 then
       if (bget t (w + 1) ^^^ z) ||| bget t (w + 2) ||| bget t (w + 3) ||| bget t (w + 4) ||| bget t (w + 5) ||| bget t (w + 6) |||
         bget t (w + 7) ||| bget t (w + 8) == 0 then q else 0 else 0 else 0 else 0 else 0;
-  let u2 := if z == 1 then bpush (bpush u1 (i + 2)) 10 else u1;
+  let u2 := if z == 1 then bpush (bpush u1 (e + 1)) 10 else u1;
   t239 16777216 t h f (bsize u2) v k u2 (t6 16777216 t i q o)
 
 -- Lean refuses a field with the name at i (`TypSpec.badFld`; by the first 5 characters, so a few more names are refused)
@@ -408,7 +420,7 @@ def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Bu
       let k := bget t (j + 1);
       let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, k0 + 10);
       let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t245 t (i + 1) == 1 then 0
-        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t201 16777216 t (i + 1) else 0 else 0;
+        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t211 t u h (i + 1) else 0 else 0;
       if z == 1 then t246 n t h r a (bpush (bpush u (i + 1)) c) else (0, u)
     else (i, u)
 
@@ -462,14 +474,14 @@ def t252 (t : Buf) (h x a b : UInt64) (u : Buf) : Buf :=
 -- the fuel loop at i, `j` after its name: the rows (the last word: the position after it, 0: reject), the text, the new h
 def t261 (t : Buf) (h i j : UInt64) (u o : Buf) : Buf × Buf × UInt64 :=
   let a := bsize u;
-  let (r, z) := t237 16777216 t h (j + 3) (bpush (bpush u 0) 10) (t6 16777216 t i (j + 3) o);
+  let (r, z) := t237 16777216 t h (j + 1) u (t6 16777216 t i (j + 1) o);
   let (u1, o1) := z;
   let b := bsize u1 - 2;
   let v := bget u1 (b + 1);
-  let (u2, o2) := t241 t h r 0 (a + 2) b v u1 o1;
+  let (u2, o2) := t241 t h r 0 a b v u1 o1;
   let d := bsize u2;
   let r2 := bget u2 (d - 1);
-  let (u3, o3) := t241 t d r2 1 (a + 2) b v (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2;
+  let (u3, o3) := t241 t d r2 1 a b v (bpush (bpush (t205 u2 h (i + 2) 1 v) a) b) o2;
   (u3, o3, d)
 
 -- any other def at i: the rows, the text, the new h, the position after it (0: reject)
@@ -503,7 +515,8 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         t253 n t (bsize u2 - 10) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
           else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0) u2 o
       else if q == 1 then
-        if (if bget t j == 8 then (if bget t (j + 1) == 35 then bget t (j + 2) else 0) else 0) == 17 then
+        let (g, c) := t232 t u h (j + 1);
+        if (if bget t j == 8 then bget t g else 0) == 17 then
           let (u1, z) := t261 t h i j u o;
           let (o1, d) := z;
           t253 n t d (bget u1 (bsize u1 - 1)) u1 o1

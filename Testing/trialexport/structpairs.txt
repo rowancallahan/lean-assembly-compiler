@@ -468,3 +468,25 @@ def m (x : List UInt8) : List UInt8 :=
 def lim ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; if z_p__x > z_p__y then ( z_p__y , z_p__x ) else ( z_p__x , z_p__y )
 def f : Nat → UInt64 → UInt64 → UInt64 | 0 , a , b => b | n + 1 , a , b => if a > 7 then f n ( a - 1 ) ( b + 3 ) else b
 def m ( x : List UInt8 ) : List UInt8 := let p := lim ( rd x 0 , rd x 1 ) ; let ( z_p__x , z_p__y ) := p ; put ( put [] z_p__x ) ( f 40 z_p__y z_p__x )
+## counter_middle
+def f (a : UInt64) (n : Nat) (s : UInt64) : UInt64 :=
+  match n with
+  | 0 => s - a
+  | k + 1 => f (a + s) k (a * 3)
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) 5 (rd x 1))
+-- nano:
+def f (a : UInt64) (n : Nat) (s : UInt64) : UInt64 :=
+  match n with
+  | 0 => s - a
+  | k + 1 => f (a + s) k (a * 3)
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) 5 (rd x 1))
+## counter_last
+def g : List UInt8 → UInt64 → UInt64 × UInt64 → Nat → UInt64
+  | x, a, p, n + 1 => let (u, v) := p; g x (a + rd x u) (v, a) n
+  | _, a, p, 0 => let (u, v) := p; u - v + a
+def m (x : List UInt8) : List UInt8 := put [] (g x (rd x 0) (1, rd x 1) (len' x))
+-- nano:
+def g : List UInt8 → UInt64 → UInt64 × UInt64 → Nat → UInt64
+  | x, a, p, n + 1 => let (u, v) := p; g x (a + rd x u) (v, a) n
+  | _, a, p, 0 => let (u, v) := p; u - v + a
+def m (x : List UInt8) : List UInt8 := put [] (g x (rd x 0) (1, rd x 1) (len' x))

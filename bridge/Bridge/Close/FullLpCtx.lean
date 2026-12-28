@@ -14,7 +14,7 @@ structure LoopCtx (o : List (String × X × X)) (kf : Nat) (e : String × X × X
   mem : e ∈ renameProg o
   sig : sigTy e.2.1 = some (ps, res)
   body : strip ps.length e.2.2 = some (.app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T0 s))
-  shape : fi + 1 = ps.length ∧ ps.head? = some .nt
+  shape : ps.reverse[fi]? = some Sh.nt
 
 /-- the full table -/
 def lpT (o : List (String × X × X)) (kf : Nat) : Tab := closeTab (Gen.progHeadsF kf (renameProg o))

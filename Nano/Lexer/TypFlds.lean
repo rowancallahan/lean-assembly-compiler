@@ -120,12 +120,13 @@ theorem t246_ok (ht : Txt t) {h a : UInt64} (hh : h.toNat < 33554432) (ha : 0 < 
       · exact h
       · simp only [h, ite_false] at hz; exact absurd hz (by decide)
     simp only [b3, ite_true] at hz
-    have pc : (pieces m).length = 1 := by
-      have T3 := t201_ok L 16777216 (i + 1) m _ (by omega) hm
+    have ov : okVar ss (14 :: m) = true := by
+      have T3 := t211_ok L (by omega) (i := i + 1) (by omega) hm Sc hh
       rw [hz] at T3
-      rcases Classical.em ((pieces m).length = 1) with h | h
+      rcases Classical.em (okVar ss (14 :: m) = true) with h | h
       · exact h
       · rw [ite_eq_right h] at T3; exact absurd T3 (by decide)
+    have pc : (pieces m).length = 1 := by simp only [okVar, List.tail_cons, Bool.and_eq_true, beq_iff_eq] at ov; exact ov.2
     have po := pieces_one hm pc
     obtain ⟨cn, T1, T2, T3, T4⟩ := TT r c rfl (by simp only [r0, k3, ite_false, ite_true])
     have LF := R.lt (by omega)
@@ -148,10 +149,10 @@ theorem t246_ok (ht : Txt t) {h a : UInt64} (hh : h.toNat < 33554432) (ha : 0 < 
           simp only [List.any_eq_false, beq_iff_eq]
           intro q hq e; exact d7 q hq (mkF ss (14 :: m, cn)) (by simp) (by simp [mkF, e])
         have D : decls ss (F + 1) (t.drop i.toNat) = (match t.drop (j + 1).toNat with | 3 :: r1 => some (1, r1) | _ => (name (t.drop (j + 1).toNat)).bind fun (T, r1) => (codeOf ss T).map (·, r1)).bind fun (c, r1) => (decls ss F r1).bind fun (l, r2) =>
-            if (14 :: m) ∈ badFld ∨ (pieces (14 :: m).tail).length ≠ 1 ∨ (l.any fun q => q.1 == 14 :: m) = true then none else some ((14 :: m, c) :: l, r2) := by
+            if (14 :: m) ∈ badFld ∨ okVar ss (14 :: m) = false ∨ (l.any fun q => q.1 == 14 :: m) = true then none else some ((14 :: m, c) :: l, r2) := by
           simp only [decls, hn, y3]; rfl
         rw [D, T4]
-        simp only [Option.bind_some, d1, List.tail_cons, pc, t245_ok L hm b5, nd, ne_eq, not_true_eq_false, or_self, Bool.false_eq_true, ite_false]
+        simp only [Option.bind_some, d1, ov, t245_ok L hm b5, nd, Bool.true_eq_false, or_self, Bool.false_eq_true, ite_false]
       · rw [← List.append_assoc]; simpa using d3
       · have : cost (((14 :: m, cn) :: fs).map (mkF ss)) = (14 :: m).length + 2 + cost (fs.map (mkF ss)) := by simp [cost, mkF]
         rw [this, ln]; omega

@@ -343,19 +343,18 @@ theorem ent_lf (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String 
             · exact lfree_auxRec hy en hen
             · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
                 (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
-              · rcases List.mem_cons.mp ha with rfl | ha
+              · rcases List.mem_cons.mp (mv_mem.1 ha) with rfl | ha
                 · rfl
                 · exact lfree_bvarsE _ a ha
-              · rcases List.mem_append.mp ha with ha | ha
-                · simp only [List.mem_map] at ha; obtain ⟨i, -, rfl⟩ := ha; rfl
-                · simp at ha; subst ha; rfl
+              · rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩ <;> rfl
             · refine lfree_piV _ _ (lfree_trS_list _) (lfree_eqE (lfree_trS _) (lfree_apps _ _ rfl (fun a ha => ?_))
                 (lfree_substB (fun a ha => ?_) _ (lfree_N _ _ _ _)))
-              · rcases List.mem_cons.mp ha with rfl | ha
+              · rcases List.mem_cons.mp (mv_mem.1 ha) with rfl | ha
                 · rfl
                 · exact lfree_bvarsE _ a ha
-              · simp only [loopSub, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at ha
-                rcases ha with rfl | ⟨i, -, rfl⟩ | rfl <;> rfl
+              · rcases List.mem_cons.mp ha with rfl | ha
+                · rfl
+                · rcases mem_ctrSub ha with rfl | ⟨i, -, rfl⟩ <;> rfl
         · simp at hx
       · simp only [List.mem_append, List.mem_filterMap, List.mem_singleton] at hx
         rcases hx with (⟨t, -, ht⟩ | hx) | rfl
@@ -399,18 +398,15 @@ theorem own_d (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String) 
     unfold Gen.bodyOkB at hbo
     split
     · rename_i ls Mo fi z T s
-      have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+      have hc : ps.reverse[fi]? = some Sh.nt := by
         simp [GenR.noNC, GenR.outside] at hbo
         exact hbo.1.1.1.1.1.1
       rw [ite_eq_left hc]
       refine ⟨_, List.mem_append_right _ List.mem_cons_self, ?_⟩
-      obtain ⟨-, hhd⟩ := hc
-      cases ps with
-      | nil => simp at hhd
-      | cons p rest =>
-        simp only [List.head?_cons, Option.some.injEq] at hhd
-        subst hhd
-        exact ⟨loopValX n rest res z s, .regular 1, by simp [RK.toG]⟩
+      refine ⟨loopValX n (Gen.placeOf ps fi) (restOf ps fi) res z s, .regular 1, ?_⟩
+      simp only [RK.toG]
+      rw [← (Gen.at_place hc).1]
+      exact List.mem_cons_self
     · exact ⟨_, List.mem_append_right _ List.mem_cons_self, Gen.lamV (ps.map trS) (tr b), .regular 1,
         by simp [RK.toG]⟩
 
@@ -487,7 +483,7 @@ theorem def_heads (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : Stri
         · rename_i hx; exact (hx _ _ _ _ _ _ rfl).elim
         rename_i heq
         cases heq
-        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        by_cases hc : ps.reverse[fi]? = some Sh.nt
         · rw [ite_eq_left hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht

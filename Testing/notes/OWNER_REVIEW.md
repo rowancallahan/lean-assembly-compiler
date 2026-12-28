@@ -20,12 +20,26 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Base/CmpTab.lean` (`row`, `CmpOk`) | 1 row | **the meaning of `>`**: comparison code 4 is `b < a`, the machine branch is `bltu` with the operands exchanged. `Sem` reads this table | the row: `sem` is `y < x`, `swap` is true. Code 3, a signed `<`, is still no source comparison (`CmpOk`) |
 | the rest of `>` (`FE_GT.md`): `DsSpec` `cmpCore`, `isNew`, `cls`, `scan`, `kOf`, `cgo`; `ParSpec` `okTag`, `pExpr`; `ExprSpec` `iteX`, `iteC` | about 40 lines, shorter than before | `a > b` stays `>` (before: both sides xor-ed with 2^64 - 1 and compared with `<`); `a <= b` is still "not `a > b`" | the operands stay in the order of the source; `iteX` writes `b < a`, which is what Lean's `a > b` unfolds to |
 | `Nano/Lexer/CtrSpec.lean` | 106, new | `def f (n : Nat) … := match n with \| 0 => … \| k + 1 => …` becomes the clause form | names: `n` may not occur in an arm, and a predecessor with the name of another parameter is refused (`occ`, `hdr`; `COUNTER.md`); `hdr`: are names, types and patterns in the right order |
+| **the loop counter at any place** (`COUNTER.md`): `Nano/Parser/ParSpec.lean` | 63 added, 17 removed | `DefI.cj` is the counter's place in the source; `mv` and `fr` move the counter from the first place to that one and back; `isLoop`, `armPre`, `cntOk`; changed: `pDef`, `pApp`, `pCallDef` | `mv j (x :: xs)` = the first `j` of `xs`, then `x`, then the rest. Which `Nat` is the counter: the first parameter that is a bare `Nat`; a second one is refused |
+| the same: `Nano/Expr/ExprSpec.lean` | 10 added, 9 removed | the Lean term has the parameters in the order of the source: type, `fun`s, calls, self-calls (`mv d.cj`, `mv cx.j`) | the index of the counter's variable in `emitDef`: `bs.length - 1 - di.cj` |
+| the same: `Nano/Lexer/FunSpec.lean` (`hasNat`), `DsSpec.lean` (`plusP`) | 6 and 7 added | which defs are loops and which clause is the step clause, now that `Nat`, `0` and `k + 1` need not come first | `hasNat`: a type that is only `Nat`, before an `→` |
+| the same: `Nano/Lexer/TypSpec.lean` (`pre`, `clause`, `isLp`, `top`) | 21 added, 9 removed | the types stage of structures reads loops with the counter at any place (last section of `STRUCT_NATIVE.md`) | `clause`: the names before and after the counter's pattern get the types without the counter's place, `cs.eraseIdx n0.length` |
+| the same: `bridge/Bridge/Gen/Prog.lean` | 58 added, 46 removed | how a loop is stored: `genDef`, `loopShape`, `isSelf`, `callArgs`, `remapH`, `zIx`, `sIx` | next section |
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
 | `Nano/Lexer/FunSpec.lean` | 156, new | `def f : T → U := fun x => …` and definitions by cases become plain definitions | are names and types paired in the right order; which names a pattern may bind |
 | `Nano/Lexer/NameSpec.lean`, `NameData.lean` | 45 new; 2,108 new, generated | names Lean already uses can't be defined | read the 45 lines; the data is a list made by Lean, plus `bgetN` and `bsetN` by hand: names of nano's own helpers in the term (`ACCEPT.md`) |
 | `Nano/SelfHost/Bridge/SemX.lean` (`svF`, `stF`, `rightF`), `Nano/Run/NdSem.lean` (`leafR`) and `sv`, `st`, `rightS` | about 10 lines | how much memory a program is said to need | old and new side by side in `CODE_LIMIT.md`; `AuditSpace.spaceC_ex1_eq` went from 16777328 to 16777320 bytes |
 | `Nano/Expr/ExprSpec.lean` | 8 lines | `emitXs` reads text with the new `let` rule | uses `lexN` |
+
+**A loop at place `c`: why it means the same as in Lean.** nano's term for `def f (xs) (n : Nat) (ys) : R` with the arms `Z` and `S` is
+`fun xs n ys => Nat.casesOn n Z (fun k => S)`, where `S` calls `f` itself. con-leche has no recursive defs, so what is stored is
+`fun xs n ys => Nat.rec (fun xs ys => Z) (fun k ih xs ys => S with "f xs' k ys'" replaced by "ih xs' ys'") n xs ys`.
+The motive is the function of the *other* parameters, so a self-call may change them, as in the source. Two equations are proved about
+the stored value: `f xs 0 ys = Z` and `f xs (k + 1) ys = S`, with `S` as written, that is, with calls of `f`. By induction on the counter
+only one function satisfies both; Lean's `f` satisfies them because they are its own two clauses. So both are the same function, for every `c`. The proof needs
+that `Z` and `S` do not use `n` itself (the parser refuses it) and that every call of `f` in `S` has `c` arguments and then `k` (`selfOk`, proved
+for every accepted program). For `c = 0` this is the loop from before. Not proved, only tested: that Lean elaborates the text to this function.
 
 What stands behind these rules today: tests only. The `terms` step compares nano's term with Lean's own for 12,560
 functions (0 different), and fuzzing compares outputs. Programs of a shape nobody generated are not covered.

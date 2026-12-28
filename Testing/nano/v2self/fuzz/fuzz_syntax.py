@@ -4,7 +4,8 @@ namespace/section/open/end, private) and `match`.  UNPROVEN test glue.
 Each case is a random program, generated as an AST and rendered twice:
   NEW = with `match`, random trivia, some hex / binary / octal numerals, `_` digit separators and some CR LF line ends (what the new compiler must accept), compiled by the NEW B2 / NEW native-ARM compiler;
   OLD = trivia stripped, `match` desugared by hand exactly as DsSpec.ds does, compiled by MAIN's B2 / native-ARM compiler.
-Checks (a) code bytes NEW == OLD (RISC-V and A64) and run outputs RISC-V == A64 on random inputs (QEMU);
+Checks (a) code bytes NEW == OLD (RISC-V and A64), or, where `match` gives other code than the `if` chain, equal outputs of both, and run outputs
+RISC-V == A64 on random inputs (QEMU); exit 1 on a MISMATCH or when nano accepts under 85 % of the valid programs;
 (b) the outputs equal Lean's own `#eval` of NEW; (c) mutants (token edits, broken comments/attributes, missing or
 redundant match arms, layout edits: a dedented body line or an argument glued to its function): if the new compiler accepts one, Lean must accept it with the same outputs (never miscompiled).
 G5: N_G5 recursive fuel-loop programs from templates (deep, shallow, out of fuel, buffer / pair results), checked RISC-V == A64
@@ -65,6 +66,7 @@ class G:
             op, a, b = r.choice(OPS), s.expr(d - 1, vs, defs, nm, True), s.expr(d - 1, vs, defs, nm, True)
             if op in ("<<<", ">>>"): b = s.amt(d - 1, vs, defs, nm)
             if op in ("/", "%") and r.random() < 0.3: b = ("lit", 0)  # x/0 = 0, x%0 = x
+            if op in ("<<<", ">>>"): a = s.pin(a, vs)   # nano refuses `3 <<< b`
             if op in ("<<<", ">>>", "&&&", "|||", "^^^") and not typed(a) and not typed(b): a = s.pin(a, vs)  # Lean: no Nat default
             return ("bin", op, a, b)
         if k < 0.50: return ("if", r.choice(["==", "<"]), s.pin(s.expr(d - 1, vs, defs, nm, True), vs), s.pin(s.expr(d - 1, vs, defs, nm, True), vs),
@@ -106,6 +108,35 @@ def A(toks): return ["(", "("] + toks + [")", ":", "UInt64", ")"] if ASC[0] else
 def sep(d, k, lead):   # `_` separators as Lean's takeDigitsFn allows: runs of `_` before a digit (lead: also before the first, after 0x); not `0_…`
     return "".join(("_" * (1 + (k + j) % 2) if (k + j) % 3 == 0 and (j > 1 or (j == 1 and d[0] != "0") or (j == 0 and lead)) else "") + c
                    for j, c in enumerate(d))
+def ty(e):   # `let v : UInt64 := e`: always where the number rule wants it (NUM_RULE.md: a literal-only value, an `if`, a match, a let), else every second one
+    return [":", "UInt64"] if e[0] not in ("var", "call", "bin", "chain") or not typed(e) or len(str(e)) % 2 else []
+def lits(e): return e[0] == "lit" or any(lits(x) if isinstance(x, tuple) else isinstance(x, list) and any(isinstance(y, tuple) and lits(y) for y in x) for x in e[1:] if x)
+def lets(e, new, cnt):
+    """(tokens of `let .. ;` in front, tokens of the rest) of a value: a `let` in the value of a `let` is refused by the number rule, so they stand one after another"""
+    if e[0] == "let": (p, v), (q, b) = lets(e[2], new, cnt), lets(e[3], new, cnt); return p + ["let", e[1]] + ty(e[2]) + [":="] + A(v) + [";"] + q, b
+    if e[0] in ("match", "pmatch"): return split(e, new, cnt)
+    return [], rn(e, new, False, cnt)
+def scrut(e, new, cnt):
+    """the same for a scrutinee; one with a literal, a `let` or a match in it gets a typed `let` of its own, as the number rule wants"""
+    p, v = lets(e, new, cnt)
+    if not lits(e) and not any(t in ("let", "match") for t in v): return p, A(v)
+    cnt[0] += 1; z = f"zs{cnt[0]}"; return p + ["let", z, ":", "UInt64", ":="] + A(v) + [";"], [z]
+def split(e, new, cnt):
+    """a match as (`let`s in front, the match itself: NEW `match`, OLD the `if` chain or the pair `let`)"""
+    if e[0] == "pmatch":
+        (l1, s1), (l2, s2) = scrut(e[1], new, cnt), scrut(e[2], new, cnt); pair = ["("] + s1 + [","] + s2 + [")"]
+        if new: return l1 + l2, ["match"] + pair + ["with", "|", "(", e[3], ",", e[4], ")", "=>"] + rn(e[5], new, True, cnt)
+        cnt[0] += 1; z = f"zq{cnt[0]}"; q, b = lets(e[5], new, cnt)
+        return l1 + l2 + ["let", z, ":="] + pair + [";", "let", "(", e[3], ",", e[4], ")", ":=", z, ";"] + q, b
+    _, sc, arms, c = e; cbody = c[1] if c[0] == "wild" else c[2]; pre, sc = scrut(sc, new, cnt)
+    if new:
+        out = ["match"] + sc + ["with"]
+        for l, b in arms: out += ["|", str(l), "=>"] + rn(b, new, False, cnt)
+        return pre, out + ["|", "_" if c[0] == "wild" else c[1], "=>"] + rn(cbody, new, True, cnt)
+    cnt[0] += 1; z = f"zq{cnt[0]}"; pre += ["let", z, ":", "UInt64", ":="] + sc + [";"]; out = []
+    if c[0] == "var": pre += ["let", c[1], ":", "UInt64", ":=", z, ";"]
+    for i, (l, b) in enumerate(arms): out += ["if", z, "==", str(l), "then"] + rn(b, new, False, cnt) + ["else"]
+    return pre, out + rn(cbody, new, True, cnt)
 def rn(e, new, tail, cnt):
     t = e[0]
     if t == "lit":   # NEW: some literals as hex (0x / 0X, either case), binary, octal numerals and with `_` separators, the same number token
@@ -127,35 +158,14 @@ def rn(e, new, tail, cnt):
     if t == "if":
         return ["(", "if"] + A(rn(e[2], new, False, cnt)) + [e[1]] + A(rn(e[3], new, False, cnt)) + ["then"] + \
                rn(e[4], new, True, cnt) + ["else"] + rn(e[5], new, True, cnt) + [")"]
-    if t == "let": return ["(", "let", e[1], ":="] + A(rn(e[2], new, True, cnt)) + [";"] + rn(e[3], new, True, cnt) + [")"]
+    if t == "let": p, b = lets(e, new, cnt); return ["("] + p + b + [")"]
     if t == "call":
         out = ["(", e[1]]
         for a in e[2]: out += rn(a, new, False, cnt)
         return out + [")"]
-    if t == "pmatch":
-        pair = ["("] + A(rn(e[1], new, False, cnt)) + [","] + A(rn(e[2], new, False, cnt)) + [")"]
-        if new:
-            body = ["match"] + pair + ["with", "|", "(", e[3], ",", e[4], ")", "=>"] + rn(e[5], new, True, cnt)
-            if ASC[0]: return A(body)
-            return body if tail and simple(e[5]) else ["("] + body + [")"]
-        cnt[0] += 1; z = f"zq{cnt[0]}"
-        return ["(", "let", z, ":="] + pair + [";", "let", "(", e[3], ",", e[4], ")", ":=", z, ";"] + rn(e[5], new, True, cnt) + [")"]
-    if t == "match":
-        _, sc, arms, c = e
-        cbody = c[1] if c[0] == "wild" else c[2]
-        if new:
-            out = ["match"] + A(rn(sc, new, False, cnt)) + ["with"]
-            for l, b in arms: out += ["|", str(l), "=>"] + rn(b, new, False, cnt)
-            out += ["|", "_" if c[0] == "wild" else c[1], "=>"] + rn(cbody, new, True, cnt)
-            if ASC[0]: return A(out)
-            return out if tail and simple(cbody) else ["("] + out + [")"]
-        cnt[0] += 1; z = f"zq{cnt[0]}"
-        out = ["(", "let", z, ":="] + rn(sc, new, False, cnt) + [";"]
-        for i, (l, b) in enumerate(arms):
-            out += (["else"] if i else []) + ["if", z, "==", str(l), "then"] + rn(b, new, False, cnt)
-        out += ["else"] if arms else []
-        if c[0] == "var": out += ["let", c[1], ":=", z, ";"]
-        return out + rn(cbody, new, True, cnt) + [")"]
+    if t in ("match", "pmatch"):
+        p, m = split(e, new, cnt); last = e[5] if t == "pmatch" else e[3][-1]
+        return (p + A(m) if ASC[0] and not p else ["("] + p + m + [")"]) if ASC[0] or p or not new or not (tail and simple(last)) else m
 
 # nano rejects an operator tree (bin/chain nodes, parentheses ignored) holding both a shift and a literal or untyped
 # leaf, e.g. `97 / ((c <<< 2) + i)`, also a shift inside a leaf (`if` branches, call arguments: NumSpec.reach; both sides
@@ -296,13 +306,16 @@ def case_valid(i):
     an, ao = comp("GA_new.bin", True, new), comp("GA_main.bin", True, old)
     r = {"i": i, "kind": "valid", "ns": ns, "src": new, "lsrc": render_lean(prog, ns)}
     if not ro: r["res"] = "old-rejects"; return r          # generator produced something the old compiler rejects
-    if not rn_: r["res"] = "MISMATCH new-rejects"; return r
-    if rn_ != ro: r["res"] = "MISMATCH rv-code"; return r
-    if an != ao: r["res"] = "MISMATCH a64-code"; return r
+    if not rn_:   # refused without the trivia too: the number rule refuses the `match` form (narrow, allowed); else the trivia are to blame
+        plain = "\n".join(" ".join(deftoks(*d, True)) for d in prog) + "\n" + " ".join(LOOP) + "\n"
+        r["res"] = "MISMATCH new-rejects" if comp("B2_new.bin", False, plain) else "narrow"; return r
+    if not an or not ao: r["res"] = "MISMATCH a64-rejects"; return r
+    r["twin"] = rn_ == ro and an == ao   # False: `match` is compiled better than its hand-written `if` chain; then the outputs decide
     outs = []
     for inp in inputs(rng):
         o1, s1 = run(rn_, False, inp, tmp); o2, s2 = run(an, True, inp, tmp)
         if (o1, s1) != (o2, s2): r["res"] = f"MISMATCH rv-vs-a64 {s1} {s2}"; return r
+        if not r["twin"] and (run(ro, False, inp, tmp + "o"), run(ao, True, inp, tmp + "o")) != ((o1, s1), (o2, s2)): r["res"] = f"MISMATCH output of the twin {s1}"; return r
         outs.append([list(inp), s1, list(o1)])
     r["res"] = "ok"; r["outs"] = outs; return r
 
@@ -456,3 +469,6 @@ if __name__ == "__main__":
     print(Counter(r["res"].split(" ")[0] if r["res"].startswith("MISMATCH") else r["res"] for r in res))
     for r in res:
         if r["res"].startswith("MISMATCH"): print(r["i"], r["kind"], r["res"]); print(r["src"][:600]); break
+    ok = sum(r["kind"] == "valid" and r["res"] == "ok" for r in res); print(f"valid programs accepted: {ok} of {NV}, code unlike the twin's: {sum(r.get('twin') is False for r in res)}")
+    assert NV < 10 or ok >= 0.85 * NV, "too many programs refused: the set tests little"
+    if any(r["res"].startswith("MISMATCH") for r in res): sys.exit(1)

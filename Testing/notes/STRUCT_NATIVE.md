@@ -333,7 +333,7 @@ Branch `keep_round1_struct1b`: b07d376e merged with `keep_round1_batch_next5` (1
 * **Conditions.** `=`, `≠`, `≤`, `≥`, `∧`, `∨`, `¬` work on fields, also inside a field's value. This needed no change.
 * **Counter loops.** `match n with | 0 => … | k + 1 => …` refused every structure parameter and result: the stage only knew the words of the built-in types.
   Now a binder's type and the result may be a name (`CtrSpec.tyG`, `tyR`; code `t154`, `t155`). Whether the name is a structure is checked later, by the types stage.
-  Not accepted: the counter as a second parameter, and `Nat → P → UInt64 := fun n p => match n with …` with a structure.
+  Not accepted: `Nat → P → UInt64 := fun n p => match n with …` with a structure. The counter may now stand at any place (next section but one).
 * **Buffers.** Handing a buffer on in a function that also has structures works, in loops too. A structure in a tuple (`P × Buf`) is still refused.
 * **`wrap` and rule 6 of NUM_RULE.md (`openP`).** `wrap` stays as it is. `openP` looks at `let y : UInt64 := …`; `wrap` is about a field's value, which sits inside a pair,
   where `openP` does not look. Neither covers the other's case.
@@ -360,6 +360,27 @@ The same happened with `P` as the result type and with `P.mk` in a body. Now the
 * `cmp.py` (new): ten ways to write a comparison, eight operands, ten places. Step 5: 1,260 programs, 700 accepted, 0 wrong. The refusals are the number rule's.
 * `names.py`, `grid.py 31` and `combo.py` give the same counts as before the merge, 0 wrong.
 * `B2.bin` is 660,488 bytes; the batch alone is 597,760, so structures cost 62,728.
+
+### The counter at any place (`keep_round1_ctrstruct`: struct1c + `keep_round1_ctrany`)
+
+The types stage read a loop only as `Nat → …` with `| 0 , …` and `| n + 1 , …`. Now, in `TypSpec`:
+
+* A def is a loop if `: T →` follows its name, whatever `T` is (`isLp`; before: the words `: Nat →`). `Nat` is one of the parameter types, with the code 1 like the other plain types.
+* `pre` reads the names `a , b ,` before the counter's pattern. The counter's place is their number; `clause` pairs the names before and after it with the types without that place.
+* The counter's place needs no check here: the stage hands the text on, and `ParSpec` refuses a loop whose counter is not a `Nat` or stands at different places in the two clauses.
+
+Code: `t159` (the names of `pre`), `t241`, `t261`, `t253`. Proofs: `t159_ok`, `t241_ok`, `fuelC_ok`, `isLp_ok`. No hypothesis was added to a theorem.
+
+| test | result |
+|---|---|
+| `names.py`, with ten places for a counter that is not first | 3,476 programs, Lean accepts 2,637, nano 1,617, 0 wrong; before this change 1,208 |
+| each such place against the same loop with the counter first | as many accepted |
+| `combo.py`, five new loops | accepted, right values |
+| `fuzz.py 5 300`: its loop now has the counter at the first, second or third place | 300 programs, 79 accepted, 0 wrong (values from the machine code) |
+| `fuzz.py 1005 200 mut` | 200 damaged programs, 17 accepted, 0 wrong |
+
+`names.py` leaves out four names at one place: a state called `true`, `none`, `some` or `rfl`. Lean and nano accept the source, but in the text without structures the clause is `| none , 0`, which Lean reads as a constructor.
+That text is only a tool of the test; the proof is about the source.
 
 # Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
 
@@ -417,3 +438,12 @@ parser. At a parameter or a result the parser sees the type. The value of a `let
 | `typeplace.py plain` | 2,262 | 394 | 243 | 0 |
 
 `keep_round1_batch_next9` (no structures) accepts the same 243 of the last row: the hole was only in the structures.
+
+## A second one, found by CODE-SIZE-2: a field may hide a type (2026-12-28)
+
+    structure A where v : UInt64
+    structure B where A : UInt64  q : A          -- Lean: `A` is the field here, not the structure
+
+A field's name is a local in the types of the fields after it. nano accepted `B`. Now a field may not have the name of a structure declared before (`TypSpec.decls` uses `okVar`, as every other place
+that binds a name; code `t246`). Valid programs lost: a field named like an earlier structure that no later field needs. `names.py` has eight new rows for fields; without the fix it reports 5 of
+540 programs, with it 0. This is the rule of the section "A wrong accept in this step" again: **every place that binds a name needs `okVar`.** With this one, all places in `TypSpec` have it.

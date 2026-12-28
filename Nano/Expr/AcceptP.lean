@@ -97,8 +97,8 @@ theorem suf (f : Nat) :
   case L.bin => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
-  case A.cont => intros; rename_i h1; exact c1 (c1 h1)
-  case A.self => intros; rename_i h1; exact c1 (c1 h1)
+  case A.cont => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
+  case A.self => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
   case A.call => intros; rename_i h1; exact c1 h1
   case C => intros; assumption
   case G.nil => intros; exact List.suffix_refl _
@@ -203,78 +203,32 @@ theorem pBinders_suf : ∀ (f : Nat) (b : Bool) (ts : List Tok) l r, pBinders f 
       · cases h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_refl _
 
+theorem armPre_suf : ∀ (j : Nat) (ts : List Tok) l r, armPre j ts = some (l, r) → r <:+ ts
+  | 0, ts, l, r, h => by simp only [armPre, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_refl _
+  | j + 1, ts, l, r, h => by
+    unfold armPre at h
+    split at h
+    · cases ‹_ + 1 = 0›
+    · rename_i e
+      obtain ⟨⟨l', r'⟩, h1, h2⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at h2; obtain ⟨-, rfl⟩ := h2
+      cases e
+      exact suf1 (suf1 (armPre_suf j _ _ _ h1))
+    · cases h
+
 theorem pDef_suf {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da : DefA} {r : List Tok} (h : pDef fuel defs ts = some (di, da, r)) :
     (∃ post, ts = .k 1 :: .id di.name :: post) ∧ r <:+ ts := by
   have hE := (suf fuel).1
-  unfold pDef at h
-  split at h
-  · rename_i name ts0
-    split at h
-    · cases h
-    split at h
-    · rename_i r0
-      obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-      have s1 := pArrows_suf _ _ _ _ ha
-      simp only at h
-      split at h
-      · split at h
-        · cases h
-        · split at h
-          · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-            have s2 := armPat_suf _ _ _ _ _ (Nat.le_refl _) hz
-            simp only at h
-            split at h
-            · cases h
-            · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-              obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-              have s3 := hE _ _ _ _ _ _ _ _ hpz
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                  have s4 := armPat_suf _ _ _ _ _ (Nat.le_refl _) hs
-                  simp only at h
-                  split at h
-                  · cases h
-                  · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                    obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                    have s5 := hE _ _ _ _ _ _ _ _ hps
-                    simp only at h
-                    split at h
-                    · split at h
-                      · cases h
-                      simp only [Option.some.injEq, Prod.mk.injEq] at h
-                      obtain ⟨rfl, -, rfl⟩ := h
-                      refine ⟨⟨_, rfl⟩, ?_⟩
-                      exact suf1 (suf1 (suf1 (suf1 (suf1 ((s5.trans (s4.trans (suf2 (suf2 (suf2 (suf2 s3)))))).trans (s2.trans (suf2 (suf2 s1))))))))
-                    · cases h
-                · cases h
-          · cases h
-      · cases h
-    · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-      have s1 := pBinders_suf _ _ _ _ _ hb
-      simp only at h
-      split at h
-      · obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-        have s2 := (pTy_suf _).2 _ _ _ ht
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-            have s3 := hE _ _ _ _ _ _ _ _ hpe
-            simp only at h
-            split at h
-            · cases h
-            · split at h
-              · cases h
-              simp only [Option.some.injEq, Prod.mk.injEq] at h
-              obtain ⟨rfl, -, rfl⟩ := h
-              exact ⟨⟨_, rfl⟩, suf1 (suf1 ((s3.trans (suf2 s2)).trans (suf2 s1)))⟩
-        · cases h
-      · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh _ _ hty _ _ _ _ _ _ _ hz0 hz1 _ _ hz _ hs0 hs1 _ _ hs =>
+    refine ⟨⟨_, rfl⟩, suf1 (suf1 (suf1 ?_))⟩
+    have e1 := (suf2 (armPre_suf _ _ _ _ hz0)).trans (suf2 (pArrows_suf _ _ _ _ hty))   -- r2, the zero arm's own patterns
+    have e2 := (suf2 (hE _ _ _ _ _ _ _ _ hz)).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hz1).trans e1)   -- r4, the step arm
+    have e3 := (suf2 (suf2 (suf2 (armPre_suf _ _ _ _ hs0)))).trans e2
+    exact (hE _ _ _ _ _ _ _ _ hs).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hs1).trans e3)
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx _ _ hbi hty _ _ hb =>
+    refine ⟨⟨_, rfl⟩, suf1 (suf1 ?_)⟩
+    exact (hE _ _ _ _ _ _ _ _ hb).trans ((suf2 ((pTy_suf _).2 _ _ _ hty)).trans (suf2 (pBinders_suf _ _ _ _ _ hbi)))
 
 theorem pDefs_names (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA), pDefs fuel f defs ts = some (ds, as) →
     ∀ d ∈ ds, d ∈ defs ∨ ∃ post, (.k 1 :: .id d.name :: post) <:+ ts

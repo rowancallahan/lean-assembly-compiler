@@ -245,8 +245,8 @@ theorem kindB_off {R : List (List Ent)} : ∀ (x : RK), AvoidK sig kf L x →
 /-- a loop group's check, at the table of the names before it (`Close.LoopGroup`; ALT-B's `lpAt_of_full`) -/
 def LpOkA (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (R : List (List Ent)) (ys : List RK) : RK → Prop
-  | .lp nS rest res z s iz isu sAux hint =>
-    lpB (tabB tabF (ys.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
+  | .lp nS cj rest res z s iz isu sAux hint =>
+    lpB (tabB tabF (ys.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint = true
   | _ => True
 
 /-- **`allSuf` from the full table**: `kindB` at `tabF` for every non-loop record, each record's checked terms avoid
@@ -264,7 +264,7 @@ theorem allSuf_full {tabF : Tab} {R : List (List Ent)} : ∀ (xs : List RK),
       (fun y ys h => hlp y ys (h.trans (List.suffix_cons x xs)))⟩
     have hl := hlp x xs (List.suffix_refl _)
     cases x with
-    | lp nS rest res z s iz isu sAux hint => exact hl
+    | lp nS cj rest res z s iz isu sAux hint => exact hl
     | _ =>
       unfold tabB
       rw [kindB_off _ (hav _ xs (List.suffix_refl _))]

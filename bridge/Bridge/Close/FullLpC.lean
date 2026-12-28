@@ -32,10 +32,10 @@ theorem loopCtx_allC {o : List (String × X × X)} {kf : Nat} {e : String × X �
 /-- the `LpPartsC` conjuncts from `selfOk` of the succ body (the open parser fact `nsc`, see `loop_succ_selfOk_ren`) -/
 theorem lpPartsC_of_selfOk {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s)
-    (hself : selfOk e.1 s 0 = true) :
+    (hself : selfOk e.1 (Gen.placeOf ps fi) s 0 = true) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsC (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
-  refine ⟨0, fun K _ => ⟨lp_noC _ _ hself, lp_noCs ?_ _ _ (loopCtx_allC hc)⟩⟩
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+  refine ⟨0, fun K _ => ⟨lp_noC _ _ _ hself, lp_noCs ?_ _ _ _ (loopCtx_allC hc)⟩⟩
   intro r hr
   simp only [lpSAux, List.mem_filterMap] at hr
   obtain ⟨a, _, ha⟩ := hr

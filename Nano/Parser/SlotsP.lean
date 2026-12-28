@@ -63,6 +63,51 @@ theorem mkPairFlat_bnds (cs : List Nd) : bnds (mkPairFlat cs) = bndsL cs := by
   | [] => simp [mkPairFlat, bnds]
   | _ :: _ :: _ => simp [mkPairFlat, bnds]
 
+theorem bndsL_append : ∀ xs ys : List Nd, bndsL (xs ++ ys) = bndsL xs ++ bndsL ys
+  | [], _ => rfl
+  | x :: xs, ys => by simp [bndsL, bndsL_append xs ys]
+
+theorem args_len {f cx ps ts nx as r nx'} (h : pArgs f cx ps ts nx = some (as, r, nx')) : as.length = ps.length :=
+  ((nd_all (P := fun _ => True) (by constructor <;> intros <;> trivial) f).2.2.2.2.2.1 _ _ _ _ _ _ _ h).1
+
+/-- `len'` has no argument node (its argument is the input) -/
+theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
+  constructor
+  case prim =>
+    intro t pid ps rs xs hp hl _ w e
+    cases e
+    have hps : ps = [.inp] := by unfold primSig at hp; split at hp <;> simp_all
+    subst hps
+    match xs, hl with
+    | [x], _ => rfl
+  all_goals intros; simp_all
+
+/-- arguments read before and after the counter's name -/
+theorem split_ch {j : Nat} {ps : List Ps} {a0 a : List (Nd × Ty)} {nx n0 n1 : Nat} (hl : a0.length = (ps.take j).length)
+    (h0 : Ch nx (bndsL (dropInp (ps.take j) (a0.map (·.1)))) n0) (h1 : Ch n0 (bndsL (dropInp (ps.drop j) (a.map (·.1)))) n1) :
+    Ch nx (bndsL (dropInp ps ((a0 ++ a).map (·.1)))) n1 := by
+  rw [dropInp_split j hl, bndsL_append]; exact h0.app h1
+
+/-- a counter's argument without binders can stand first -/
+theorem ctr_bnds {j : Nat} {ps : List Ps} {as : List Nd} (hl : as.length = ps.length) (h : ∀ a l, fr j as = a :: l → bnds a = []) :
+    bndsL (dropInp ps (fr j as)) = bndsL (dropInp (mv j ps) as) := by
+  have hf : (fr j as).length = ps.length := by rw [fr_length, hl]
+  conv => rhs; rw [← mv_fr j as]
+  generalize fr j as = bs at h hf
+  cases bs with
+  | nil => cases ps with | nil => rfl | cons _ _ => simp at hf
+  | cons a l =>
+    cases ps with
+    | nil => simp at hf
+    | cons p ps =>
+      have ha := h a l rfl
+      have hf : l.length = ps.length := by simpa using hf
+      have e : ∀ ps' l', bndsL (dropInp (p :: ps') (a :: l')) = bndsL (dropInp ps' l') := fun ps' l' => by
+        cases p <;> simp [dropInp, bndsL, ha]
+      have h1 : (l.take j).length = (ps.take j).length := by simp [hf]
+      simp only [mv]
+      rw [e, dropInp_append h1, bndsL_append, e, ← bndsL_append, ← dropInp_append h1, List.take_append_drop, List.take_append_drop]
+
 theorem ch_all (f : Nat) :
     (HE (fun _ _ _ _ nx e _ _ nx' => B1 nx e nx') f) ∧ (HB (fun _ _ _ _ _ nx e _ _ nx' => B1 nx e nx') f) ∧
     (HL (fun _ _ _ a _ _ nx e _ _ nx' => ∀ n0, B1 n0 a nx → B1 n0 e nx') f) ∧
@@ -90,11 +135,36 @@ theorem ch_all (f : Nat) :
     exact nl n0 (na.app nb)
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ n0 n1
     show Ch nx (bnds (mkPairFlat _)) nx2
-    rw [mkPairFlat_bnds]; exact ng sps
-  case A.self => intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ ng; exact ng sps
-  case C => intro cx n r nx id d as r1 nx1 _ _ ng; exact ng d.params
+    rw [mkPairFlat_bnds]; exact split_ch (args_len hg0) (n0 _) (n1 _)
+  case A.self =>
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ n0 n1; exact split_ch (args_len hg0) (n0 _) (n1 _)
+  case C =>
+    intro cx n r nx id d as r1 nx1 _ hg hc ng
+    show Ch nx (bndsL (dropInp d.params (fr d.cj (as.map (·.1))))) nx1
+    by_cases hj : d.cj = 0
+    · rw [hj, fr_zero]; exact ng d.params
+    · rw [ctr_bnds (by rw [List.length_map, args_len hg, mv_length]) ?_]; exact ng _
+      intro a l e
+      rw [fr_map] at e
+      have hcc := hc (.inl hj)
+      cases hf : fr d.cj as with
+      | nil => rw [hf] at e; cases e
+      | cons x l' =>
+        rw [hf] at e hcc
+        obtain ⟨x, t⟩ := x
+        cases e
+        have hP : ∀ y ∈ as, ∀ w, y.1 = .prim 1 w → w = [] :=
+          ((nd_all (P := fun e => ∀ w, e = .prim 1 w → w = []) len_cl f).2.2.2.2.2.1 _ _ _ _ _ _ _ hg).2
+        have hx := hP (x, t) (fr_mem.1 (hf ▸ List.mem_cons_self))
+        have hc0 : (d.cj == 0) = false := by simpa using hj
+        unfold cntOk at hcc
+        split at hcc
+        · rename_i e; cases e; rfl
+        · rename_i e; cases e; rw [hx _ rfl]; rfl
+        · rw [hc0] at hcc; cases hcc
+        · cases hcc
   case G.nil => intro cx ts nx ps; cases ps <;> exact Nat.le_refl _
   case G.cons => intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng; exact dropInp_ch na ng
   case T.tup =>
@@ -112,66 +182,9 @@ def DefA.bnds (d : DefA) : List (Nat × Nat) := (0, d.npw) :: ParSpec.bnds d.bod
 
 theorem pDef_ch (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : Ch da.npw (ParSpec.bnds da.body) da.nslots := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · cases h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                      simp only at h
-                      split at h
-                      · split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h
-                        obtain ⟨-, rfl, -⟩ := h
-                        exact (pExpr_ch hpz).app (pExpr_ch hps)
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
-            simp only [hbs] at h
-            split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h
-                obtain ⟨-, rfl, -⟩ := h
-                exact pExpr_ch hpe
-          · cases h
-        · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact (pExpr_ch hz).app (pExpr_ch hs)
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 => exact pExpr_ch hb
 
 theorem pDefs_ch (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∀ d ∈ as, Ch d.npw (ParSpec.bnds d.body) d.nslots

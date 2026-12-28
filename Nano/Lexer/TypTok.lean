@@ -734,15 +734,34 @@ theorem g_num {b1 b2 b3 b4 b5 b6 b7 b8 : UInt64} {r : W} (h : TokQ (5 :: b1 :: b
   (g_split h (a := [5, b1, b2, b3, b4, b5, b6, b7, b8]) (r := r) (by simp [splitTok])).1
 theorem fg_num (b : UInt64) (hb : b.toNat < 256) : Fg [5, b, 0, 0, 0, 0, 0, 0, 0] := fun r t hr =>
   ⟨[.num _], by simpa using TokG.num [b, 0, 0, 0, 0, 0, 0, 0] rfl (by simp; exact hb) hr, by simp⟩
+theorem pre_g : ∀ (f : Nat) {ts w r : W} {ns : List W}, TokQ ts → pre f ts = (ns, w, r) → Fg w ∧ TokQ r ∧ ∀ n ∈ ns, IdG n
+  | 0, ts, w, r, ns, ht, h => by simp only [pre] at h; cases h; exact ⟨.kws [] (by decide), ht, by simp⟩
+  | f + 1, ts, w, r, ns, ht, h => by
+    simp only [pre] at h
+    split at h
+    · rename_i n r1 hn
+      obtain ⟨n1, l1⟩ := g_name ht hn
+      cases hp : pre f r1 with
+      | mk ns1 q =>
+      obtain ⟨w1, r2⟩ := q
+      obtain ⟨g1, g2, g3⟩ := pre_g f (g_tail l1 (by decide)) hp
+      rw [hp] at h; cases h
+      exact ⟨((Fg.id n1).app (.kws [15] (by decide))).app g1, g2, fun x hx => by rcases List.mem_cons.1 hx with rfl | hx; exact n1; exact g3 x hx⟩
+    · cases h; exact ⟨.kws [] (by decide), ht, by simp⟩
 theorem clause_g (T : TOk ss) {step : Bool} {cs : List Nat} {res : Nat} {ts w r : W} (ht : TokQ ts) (h : clause ss ds step cs res ts = some (w, r)) :
     Fg w ∧ TokQ r := by
   unfold clause at h
   split at h
   · rename_i r0
     have g0 := g_tail ht (by decide)
+    cases hp : pre (r0.length + 1) r0 with
+    | mk n0 q =>
+    obtain ⟨w0, rr⟩ := q
+    rw [hp] at h
     simp only [Option.bind_eq_some_iff, Prod.exists] at h
     obtain ⟨a, r1, h1, wa, nb, r2, h2, ns, w', r3, h3, h⟩ := h
-    obtain ⟨g1, ga⟩ := g_split g0 h1
+    obtain ⟨y1, y2, y3⟩ := pre_g _ g0 hp
+    obtain ⟨g1, ga⟩ := g_split y2 h1
     have X : Fg wa ∧ TokQ r2 ∧ ∀ b ∈ nb, IdG b.1 := by
       split at h2
       · split at h2
@@ -766,8 +785,8 @@ theorem clause_g (T : TOk ss) {step : Bool} {cs : List Nat} {res : Nat} {ts w r 
     · cases h
     · simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
       obtain ⟨o, r4, h4, rfl, rfl⟩ := h
-      obtain ⟨b1, b2⟩ := body_g T (fun b hb => by rcases List.mem_append.1 hb with hb | hb; exact zip_g _ _ p3 b hb; exact x3 b hb) p2 h4
-      exact ⟨(((Fg.kws [18] (by decide)).app x1).app p1).app b1, b2⟩
+      obtain ⟨b1, b2⟩ := body_g T (fun b hb => by rcases List.mem_append.1 hb with hb | hb; exact zip_g _ _ (fun x hx => (List.mem_append.1 hx).elim (y3 x) (p3 x)) b hb; exact x3 b hb) p2 h4
+      exact ⟨((((Fg.kws [18] (by decide)).app y1).app x1).app p1).app b1, b2⟩
   · cases h
 theorem headDef_g (T : TOk ss) {ts w r : W} {bs : List (W × Nat)} {c : Nat} (ht : TokQ ts) (h : headDef ss ds ts = some (bs, c, w, r)) : Fg w ∧ TokQ r := by
   simp only [headDef, Option.bind_eq_some_iff, Prod.exists] at h
@@ -957,14 +976,17 @@ theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss →
     · rename_i hk; subst hk
       obtain ⟨-, l1⟩ := g_name (g_tail ht (by decide)) hn
       obtain ⟨m, m1, m2, m3, em⟩ := g_def ht hn (by have := hv.1; unfold okVar at this; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2)
-      by_cases hr : ∃ r1, r = 8 :: 35 :: 17 :: r1
-      · obtain ⟨r1, rfl⟩ := hr
-        rw [top_fuel hn hv.1 hv.2] at h0
+      by_cases hr : isLp ss r = true
+      · obtain ⟨r1, rfl⟩ : ∃ r1, r = 8 :: r1 := by
+          unfold isLp at hr; split at hr
+          · exact ⟨_, rfl⟩
+          · cases hr
+        rw [top_fuel hn hv.1 hv.2 hr] at h0
         simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at h0
         obtain ⟨ps, c, w, r4, h1, o', h2, rfl⟩ := h0
-        obtain ⟨g1, g2⟩ := headFuel_g T (g_tail (g_tail (g_tail l1 (by decide)) (by decide)) (by decide)) h1
-        rw [em]; have := TopT.decl m1 m2 m3 ((Fg.kws [8, 35, 17] (by decide)).app g1) (top_g f T g2 h2); simpa using this
-      · rw [top_def hn hv.1 hv.2 (fun r1 e => hr ⟨r1, e⟩)] at h0
+        obtain ⟨g1, g2⟩ := headFuel_g T (g_tail l1 (by decide)) h1
+        rw [em]; have := TopT.decl m1 m2 m3 ((Fg.kws [8] (by decide)).app g1) (top_g f T g2 h2); simpa using this
+      · rw [top_def hn hv.1 hv.2 (by simpa using hr)] at h0
         simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at h0
         obtain ⟨bs, c, w, r4, h1, o', h2, rfl⟩ := h0
         obtain ⟨g1, g2⟩ := headDef_g T l1 h1

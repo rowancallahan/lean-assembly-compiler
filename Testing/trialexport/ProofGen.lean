@@ -72,7 +72,8 @@ abbrev M := ReaderT Rd (StateRefT St MetaM)
 structure Ctx where
   ents : List (Option FVarId) := []
   env : Expr := mkApp (mkConst ``List.nil [0]) vT
-  self : Option (Name × FVarId × Expr) := none
+  /-- the def whose body this is: its name, the predecessor, the induction hypothesis, the counter's place among the arguments -/
+  self : Option (Name × FVarId × Expr × Nat) := none
 
 def Ctx.push (c : Ctx) (f : Option FVarId) (v : Expr) : Ctx :=
   { c with ents := f :: c.ents, env := mkApp3 (mkConst ``List.cons [0]) vT v c.env }
@@ -941,7 +942,7 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     let hs := evL r c (ps.zip vs).toList
     let xs := ps.toList.map (·.1)
     let x := T.apps (.c (← strOf n)) xs
-    if let some (f, k, ih) := c.self then
+    if let some (f, k, ih, ix) := c.self then
       if f == n && r.nat then
         let some i := c.ents.idxOf? (some k) | err m!"the counter of `{n}`"
         let F := T.bv i
@@ -949,8 +950,8 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
         let hs := mkAppN (mkConst ``ExprSpec.EvL.cons) #[P r, c.env, F.e, listE xT (xs.map (·.e)), vk, listE vT vs.toList, bvP r c.env i vk, hs]
         return (T.apps (.c (← strOf n)) (F :: xs), mkAppN ih (#[c.env, listE xT ((F :: xs).map (·.e))] ++ as ++ #[hs]))
       if f == n then
-        if (← hn as[0]!) != .fvar k then needNat m!"the recursive call does not have the predecessor as its fuel: {e}"
-        return (x, mkAppN ih (#[c.env, listE xT (xs.map (·.e))] ++ as.extract 1 as.size ++ #[hs]))
+        if (← hn as[ix]!) != .fvar k then needNat m!"the recursive call does not have the predecessor as its fuel: {e}"
+        return (x, mkAppN ih (#[c.env, listE xT (xs.map (·.e))] ++ as.eraseIdxIfInBounds ix ++ #[hs]))
     need n
     let en ← evName n
     unless (← get).outs.any fun d => d.decls.any (·.1 == en) do err m!"`{n}`: mutual recursion is not supported"
@@ -1189,6 +1190,8 @@ partial def hoist (_c : Ctx) (n : Name) (as : Array Expr) : M (Option Expr) := d
     else operandsOf n as
   for a in args do
     if a.hasLooseBVars then continue
+    -- a loop's count stays where it is: nano has no `let` of a `Nat`
+    if !(← read).nat && (← whnfR (← inferType a)).isConstOf ``Nat then continue
     if (← mustBind n as a) || (← complex a) then
       -- the replacement works on the whole term: bvars under binders are shifted by `abstract`
       let t ← inferType a
@@ -1592,7 +1595,13 @@ partial def need (n : Name) : M Unit := do
     let pick (i : Nat) : String := if tn.getD i "" != "" then tn.getD i "" else (arms.lookup xs[i]!.fvarId!).getD ""
     let pn := pn.zipIdx.map fun (_, i) => pick i
     let isLoop := !r.nat && xs.size > 0 && (b.isAppOf ``Nat.casesOn || b.isAppOf ``Nat.rec)
-    let lam (b : T) : T := (tys.toList.zip (if isLoop then "fuel" :: pn.drop 1 else pn)).foldr (fun (t, s) b => .lam t.x b s) b
+    -- the counter's place among the parameters
+    let ix ← if !isLoop then pure 0 else do
+      let bs := b.getAppArgs
+      if bs.size != 4 then needNat m!"`{s}`: a `match` on a `Nat` with more arguments: {b}"
+      let some ix := xs.idxOf? (← hn (if b.isAppOf ``Nat.casesOn then bs[1]! else bs[3]!)) | needNat m!"`{s}`: the match on a `Nat` is not on a parameter: {b}"
+      pure ix
+    let lam (b : T) : T := (tys.toList.zip (if isLoop then pn.set ix "fuel" else pn)).foldr (fun (t, s) b => .lam t.x b s) b
     let nmE := mkStrLit s
     let stmt (as : Array Expr) (vs : Expr) (env asE : Expr) : Expr × Expr :=
       (mkApp4 (mkConst ``ExprSpec.EvL) (P r) env asE vs, mkApp4 (mkConst ``ExprSpec.Ev) (P r) env
@@ -1628,7 +1637,7 @@ partial def need (n : Name) : M Unit := do
       let (sx, sp) ← withLocalDeclD `k natT fun k => do
         let succ := mkApp (mkConst ``Nat.succ) k
         withLocalDeclD `ih (motive.beta #[k]) fun ih => do
-          let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih) }
+          let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih, 0) }
           let (x, p) ← tr c1 false b
           return (x, ← mkLambdaFVars #[k, ih] p)
       let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx "steps"]
@@ -1657,33 +1666,32 @@ partial def need (n : Name) : M Unit := do
           return (← mkForallFVars all hc, ← mkLambdaFVars all (call xs vT' env asE h x (enc iR (body.beta xs)) p))
       return (lam x, thm, pf)
     let bs := b.getAppArgs
-    let (mj, z, sc) := if b.isAppOf ``Nat.casesOn then (bs[1]!, bs[2]!, bs[3]!) else (bs[3]!, bs[1]!, bs[2]!)
-    if bs.size != 4 || (← hn mj) != xs[0]! then needNat m!"`{s}`: the match on a `Nat` is not on the first parameter: {b}"
-    let rest := xs.extract 1 xs.size
-    let restT := tys.extract 1 tys.size
-    let ctxAt (v : Expr) : Ctx := (rest.zip restT).foldl (fun c (x, t) => c.push (some x.fvarId!) (enc t x)) (({} : Ctx).push none v)
-    let vsAt (k : Expr) := listE vT (vn k :: (rest.zip restT).toList.map fun (x, t) => enc t x)
+    let (z, sc) := if b.isAppOf ``Nat.casesOn then (bs[2]!, bs[3]!) else (bs[1]!, bs[2]!)
+    let rest := xs.eraseIdxIfInBounds ix
+    let ps := (xs.zip tys).toList.zipIdx
+    let ctxAt (v : Expr) : Ctx := ps.foldl (fun c ((x, t), i) => if i == ix then c.push none v else c.push (some x.fvarId!) (enc t x)) {}
+    let vsAt (k : Expr) := listE vT (ps.map fun ((x, t), i) => if i == ix then vn k else enc t x)
     let natT := mkConst ``Nat
     let motive ← withLocalDeclD `n natT fun k => withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
-      let (ha, hc) := stmt (#[k] ++ rest) (vsAt k) env asE
+      let (ha, hc) := stmt (xs.set! ix k) (vsAt k) env asE
       return ← mkLambdaFVars #[k] (← mkForallFVars (#[env, asE] ++ rest) (.forallE `h ha hc .default))
     let zero := mkConst ``Nat.zero
-    let (zx, zp) ← tr (ctxAt (vn zero)) false (z.replaceFVar xs[0]! zero)
-    let ixF := xs.size - 1
+    let (zx, zp) ← tr (ctxAt (vn zero)) false (z.replaceFVar xs[ix]! zero)
+    let ixF := xs.size - 1 - ix
     let M' := T.lam tNat iR.x
     let (sx, sp) ← withLocalDeclD `k natT fun k => do
       let succ := mkApp (mkConst ``Nat.succ) k
       withLocalDeclD `ih (motive.beta #[k]) fun ih => do
-        let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih) }
+        let c1 := { (ctxAt (vn succ)).push (some k.fvarId!) (vn k) with self := some (n, k.fvarId!, ih, ix) }
         let scb := if b.isAppOf ``Nat.casesOn then sc.beta #[k] else sc.beta #[k, mkConst ``False]
         if scb.find? (·.isConstOf ``False) |>.isSome then needNat m!"`{s}`: a recursor with an induction hypothesis"
-        let (x, p) ← tr c1 false (scb.replaceFVar xs[0]! succ)
+        let (x, p) ← tr c1 false (scb.replaceFVar xs[ix]! succ)
         return (x, ← mkLambdaFVars #[k, ih] p)
-    let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx (if pn.getD 0 "" == "" then "n" else pn.getD 0 "")]
+    let bx := T.apps (.c "Nat.casesOn" [1]) [M', .bv ixF, zx, .lam tNat sx (if pn.getD ix "" == "" then "n" else pn.getD ix "")]
     let minor (kv : Expr) (mk : Expr → Expr → Expr) : M Expr := do
       -- `mk env' value`: the proof about the body
       withLocalDeclD `env evT fun env => withLocalDeclD `as xsT fun asE => do
-        let as := #[kv] ++ rest
+        let as := xs.set! ix kv
         let (ha, _) := stmt as (vsAt kv) env asE
         withLocalDeclD `h ha fun h => do
           let v := enc iR (body.beta as)
@@ -1698,7 +1706,7 @@ partial def need (n : Name) : M Unit := do
       let (ha, hc) := stmt xs vT' env asE
       withLocalDeclD `h ha fun h => do
         let all := #[env, asE] ++ xs ++ #[h]
-        let p := mkAppN (mkConst ``Nat.rec [0]) #[motive, hz, hs, xs[0]!]
+        let p := mkAppN (mkConst ``Nat.rec [0]) #[motive, hz, hs, xs[ix]!]
         return (← mkForallFVars all hc, ← mkLambdaFVars all (mkAppN p (#[env, asE] ++ rest ++ #[h])))
     return (lam bx, thm, pf)
   let tyX ← forallTelescope ci.type fun xs R => do

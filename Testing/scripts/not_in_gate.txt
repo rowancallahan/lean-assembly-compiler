@@ -175,4 +175,5 @@ Testing/trialexport/densefuzz.py | tool | long; needs feat_fuzz.py of the branch
 Testing/trialexport/one.sh | tool | by hand: what the tool says about one program
 Testing/trialexport/run.sh | tool | driver of the first prototype
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
-Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of keep_round1_trialexport, which is not in this tree
+Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
+Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)

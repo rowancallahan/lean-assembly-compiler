@@ -7,6 +7,7 @@
 set -euo pipefail
 [ $# -ge 1 ] || { echo "usage: nanoc.sh USER.lean [OUTDIR]" >&2; exit 2; }
 H=$(cd "$(dirname "$0")" && pwd); U=$(readlink -f "$1"); N=$(basename "$U" .lean); O=${2:-$PWD/$N.nanoc}; mkdir -p "$O"; O=$(readlink -f "$O"); V=$H/../nano/v2self
+export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 [ -f "$H/.lake/build/lib/lean/ProofGen.olean" ] || (cd "$H" && lake build ProofGen)
 # the translators (RISC-V code -> ARM / x86-64 code), compiled once by B2; the key is the hash of all their inputs
 K=$(cat "$V/B2.bin" "$V/run/nanorun.c" "$V"/run/shim/shim_{arm,x86}.c "$V/native_arm/build_jarm.py" "$V/native_x86/build_jx86.py" "$H/../../Nano/Codegen/JArm.lean" "$H/../x86/X86K/JX86.lean" | sha256sum | cut -c1-16)

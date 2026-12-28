@@ -72,4 +72,5 @@ for i,c,n,l,s in rows:
     print(i,c,tag,'|','⏎'.join(ls)[:150])
 gaps=sum(1 for r in rows if r[2] and not r[3]); nar=sum(1 for r in rows if r[3] and not r[2])
 print(f"extra_probe: {len(rows)} probes, {gaps} GAP, {nar} narrow")
+both = sum(1 for r in rows if r[2] and r[3]); assert 3 * both >= len(rows), f"nano accepts {both} of {len(rows)} probes, under a third: the test covers little"
 sys.exit(1 if gaps else 0)

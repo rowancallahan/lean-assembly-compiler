@@ -77,16 +77,54 @@ import Nano.SelfHost.SrcLink.Data74
 import Nano.SelfHost.SrcLink.Data75
 import Nano.SelfHost.SrcLink.Data76
 import Nano.SelfHost.SrcLink.Data77
+import Nano.SelfHost.SrcLink.Data78
+import Nano.SelfHost.SrcLink.Data79
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 603432
-def T568 : List Tok := []
-def X567 : List UInt8 := x567
-def W567 : List UInt64 := w567
-def Ls568 : List DefA := []
+def F : Nat := 607184
+def T577 : List Tok := []
+def X576 : List UInt8 := x576
+def W576 : List UInt64 := w576
+def Ls577 : List DefA := []
+def T576 : List Tok := S576 ++ T577
+def Ls576 : List DefA := d576 :: Ls577
+def T575 : List Tok := S575 ++ T576
+def Ls575 : List DefA := d575 :: Ls576
+def X575 : List UInt8 := x575 ++ X576
+def W575 : List UInt64 := w575 ++ W576
+def T574 : List Tok := S574 ++ T575
+def Ls574 : List DefA := d574 :: Ls575
+def X574 : List UInt8 := x574 ++ X575
+def W574 : List UInt64 := w574 ++ W575
+def T573 : List Tok := S573 ++ T574
+def Ls573 : List DefA := d573 :: Ls574
+def X573 : List UInt8 := x573 ++ X574
+def W573 : List UInt64 := w573 ++ W574
+def T572 : List Tok := S572 ++ T573
+def Ls572 : List DefA := d572 :: Ls573
+def X572 : List UInt8 := x572 ++ X573
+def W572 : List UInt64 := w572 ++ W573
+def T571 : List Tok := S571 ++ T572
+def Ls571 : List DefA := d571 :: Ls572
+def X571 : List UInt8 := x571 ++ X572
+def W571 : List UInt64 := w571 ++ W572
+def T570 : List Tok := S570 ++ T571
+def Ls570 : List DefA := d570 :: Ls571
+def X570 : List UInt8 := x570 ++ X571
+def W570 : List UInt64 := w570 ++ W571
+def T569 : List Tok := S569 ++ T570
+def Ls569 : List DefA := d569 :: Ls570
+def X569 : List UInt8 := x569 ++ X570
+def W569 : List UInt64 := w569 ++ W570
+def T568 : List Tok := S568 ++ T569
+def Ls568 : List DefA := d568 :: Ls569
+def X568 : List UInt8 := x568 ++ X569
+def W568 : List UInt64 := w568 ++ W569
 def T567 : List Tok := S567 ++ T568
 def Ls567 : List DefA := d567 :: Ls568
+def X567 : List UInt8 := x567 ++ X568
+def W567 : List UInt64 := w567 ++ W568
 def T566 : List Tok := S566 ++ T567
 def Ls566 : List DefA := d566 :: Ls567
 def X566 : List UInt8 := x566 ++ X567
@@ -2924,5 +2962,14 @@ def D565 : List DefI := D564 ++ [di564]
 def D566 : List DefI := D565 ++ [di565]
 def D567 : List DefI := D566 ++ [di566]
 def D568 : List DefI := D567 ++ [di567]
+def D569 : List DefI := D568 ++ [di568]
+def D570 : List DefI := D569 ++ [di569]
+def D571 : List DefI := D570 ++ [di570]
+def D572 : List DefI := D571 ++ [di571]
+def D573 : List DefI := D572 ++ [di572]
+def D574 : List DefI := D573 ++ [di573]
+def D575 : List DefI := D574 ++ [di574]
+def D576 : List DefI := D575 ++ [di575]
+def D577 : List DefI := D576 ++ [di576]
 
 end SrcGen

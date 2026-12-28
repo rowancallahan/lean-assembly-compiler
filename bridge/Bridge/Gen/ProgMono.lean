@@ -22,8 +22,8 @@ theorem bodyOkB_mono (hk : k ≤ k') {d : Name} {ps : List Sh} {res : Sh} {b : X
   · right
     split at h
     · simp only [Bool.and_eq_true, beq_iff_eq] at h ⊢
-      obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-      exact ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, xsh_le' hk h5⟩, xsh_le' hk h6⟩, h7⟩, h8⟩
+      obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+      exact ⟨⟨⟨⟨⟨⟨h2, h3⟩, h4⟩, xsh_le' hk h5⟩, xsh_le' hk h6⟩, h7⟩, h8⟩
     · cases h
 
 theorem entryOkB_mono (hk : k ≤ k') {e : String × X × X} (h : Gen.entryOkB sig k e = true) :

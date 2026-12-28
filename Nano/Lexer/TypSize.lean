@@ -587,15 +587,38 @@ theorem zip_len : ∀ (ns : List W) (cs : List Nat), (∀ n ∈ ns, 1 ≤ n.leng
     rcases hb with rfl | hb
     · exact h n (by simp)
     · exact ih.2 b hb
+theorem pre_len : ∀ (f : Nat) {ts w r : W} {ns : List W}, pre f ts = (ns, w, r) → r.length ≤ ts.length ∧ w.length + r.length ≤ ts.length ∧ (∀ n ∈ ns, 1 ≤ n.length) ∧ (ns.map (·.length)).sum + r.length ≤ ts.length
+  | 0, ts, w, r, ns, h => by simp only [pre] at h; cases h; simp
+  | f + 1, ts, w, r, ns, h => by
+    simp only [pre] at h
+    split at h
+    · rename_i n r1 hn
+      have nl := name_len hn
+      simp only [List.length_cons] at nl
+      cases hp : pre f r1 with
+      | mk ns1 q =>
+      obtain ⟨w1, r2⟩ := q
+      obtain ⟨g1, g2, g3, g4⟩ := pre_len f hp
+      rw [hp] at h; cases h; dsimp only
+      refine ⟨by omega, by simp; omega, fun x hx => ?_, by simp; omega⟩
+      rcases List.mem_cons.1 hx with rfl | hx
+      · omega
+      · exact g3 x hx
+    · cases h; simp
 theorem clause_len (Q : Small ss) {step : Bool} {cs : List Nat} {res : Nat} {ts w r : W} (h : clause ss ds step cs res ts = some (w, r)) :
     r.length ≤ ts.length ∧ w.length ≤ 34359738368 * (ts.length - r.length) := by
   unfold clause at h
   split at h
   · rename_i r0
+    cases hp : pre (r0.length + 1) r0 with
+    | mk n0 q =>
+    obtain ⟨w0, rr⟩ := q
+    rw [hp] at h
     simp only [Option.bind_eq_some_iff, Prod.exists] at h
     obtain ⟨a, r1, h1, wa, nb, r2, h2, ns, w', r3, h3, h⟩ := h
+    obtain ⟨y1, y2, y3, y4⟩ := pre_len _ hp
     have ta := splitTok_app h1; have la := splitTok_len h1
-    have tl : r0.length = a.length + r1.length := by rw [ta, List.length_append]
+    have tl : rr.length = a.length + r1.length := by rw [ta, List.length_append]
     have X : r2.length ≤ r1.length ∧ wa.length ≤ a.length + 10 ∧ nsum nb ≤ a.length ∧ okB nb := by
       split at h2
       · split at h2
@@ -608,7 +631,8 @@ theorem clause_len (Q : Small ss) {step : Bool} {cs : List Nat} {res : Nat} {ts 
         · cases h2
     obtain ⟨x1, x2, x3, x4⟩ := X
     obtain ⟨p1, p2, p3⟩ := pats_len _ h3
-    obtain ⟨z1, z2⟩ := zip_len ns cs p2
+    obtain ⟨z1, z2⟩ := zip_len (n0 ++ ns) (cs.eraseIdx n0.length) (fun x hx => (List.mem_append.1 hx).elim (y3 x) (p2 x))
+    rw [List.map_append, List.sum_append] at z1
     split at h
     · cases h
     · simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h

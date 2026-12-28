@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # main_checks.sh [WORKDIR] : the owner's MAIN CHECKS (2026-12-03), the gate for every merge to green.
-# One PASS / FAIL / SKIP line per check; exit 1 on any FAIL. SKIP = needs another machine (slot 6 / S5), or an env var
+# One PASS / FAIL / SKIP line per check; exit 1 on any FAIL and on any SKIP that ALLOW_SKIP="step .." does not name. SKIP = needs another machine (slot 6 / S5), or an env var
 # below. Run from a clean checkout; it builds what it checks.
 #   0 spec       Testing/scripts/spec_check.sh: every file under Spec/ matches Spec/FROZEN.sha256
 #   1 headline   Main/: `lake build Joint JointLean`, `#print axioms` of the Joint.* finals = the 3 standard axioms,
@@ -32,6 +32,7 @@
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                type_place: fuzz/type_place.py, every value type in every place vs Lean (TPSTEP=1: all programs);
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
 #                stages: stage/stages.py: every must-reject program is refused by the stage it was written for (stages.txt)
@@ -86,10 +87,17 @@ fi
 stray_warn() { [ -z "$stray" ] || { echo "WARN  stray .lean files (ALLOW_STRAY=1; the lakefile libs list modules explicitly):"; echo "$stray" | sed 's/^/        /'; }; }
 stray_warn
 fail=0
+# GATE_STEPS="generated spec joint x86": just these steps, in the script's order (a gate split over machines); every other one is a SKIP line, and a name that is no step is a FAIL.
+# selfhost builds what fuzz_lean, fuzz_j, own, fuzz_feat, regress.. use: name it too.
+GATE_STEPS=${GATE_STEPS:-}; for s in $GATE_STEPS; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  GATE_STEPS: no step $s"; exit 1; }; done
+# ALLOW_SKIP="arm nk_lean": the steps that may SKIP on this machine; any other SKIP makes the exit non-zero (a missing dependency is no pass).
+ALLOW_SKIP=${ALLOW_SKIP:-}; for s in $ALLOW_SKIP; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  ALLOW_SKIP: no step $s"; exit 1; }; done
+: > "$W/left_out"; : > "$W/skipped"
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
+  [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; echo "$1" >> "$W/left_out"; return; }
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
   if [ $rc = 0 ]; then echo "PASS  $1 $dt  $(tail -1 "$W/$1.log")"
-  elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
+  elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"; echo "$1" >> "$W/skipped"
   else echo "FAIL  $1 $dt  (exit $rc, log $W/$1.log): $(tail -1 "$W/$1.log")"; fail=1; fi
 }
 # bg NAME FUNC / join NAME: `step NAME FUNC` in the background, its line printed by `join NAME`. Only for leanchecker
@@ -110,6 +118,8 @@ s_joint() {
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
+  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
+  SCAN_DIR=Main Testing/scripts/sorry_scan.sh Joint Stops Accept
   echo "Joint + JointLean + CleanStop + JointAccept build; $(echo $FINALS | wc -w) finals depend on $STD"
 }
 s_nocap() {  # noCap_iff (NoCap ↔ NoCap'): nothing imports it yet, so build it explicitly
@@ -153,7 +163,8 @@ s_leanchecker() {  # two independent single-core replays, side by side
 }
 s_bridge() {
   ( cd bridge && lake build BridgeReal > "$W/bridge.build" 2>&1 ) || { tail -20 "$W/bridge.build"; exit 1; }
-  echo "bridge/: lake build BridgeReal: exit 0"
+  SCAN_DIR=bridge SCAN_ROOT=Bridge Testing/scripts/sorry_scan.sh BridgeReal   # a sorry is only a warning; the finals' axioms show one only if a final uses it
+  echo "bridge/: lake build BridgeReal: exit 0; no sorry in it"
 }
 s_close_e2e() {
   ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
@@ -168,7 +179,7 @@ s_close_e2e() {
 }
 s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
   [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
-  Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
+  REEXPORT= Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
   ! grep -q "FAIL" "$W/prelude.out" || exit 1
   [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
   echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
@@ -211,6 +222,7 @@ s_arm() {
   ( cd Main && $L env lean "$W/AxDM.lean" ) | tr -d '\n' | tee "$W/axdm.txt"; echo
   grep -q "nano_theorem_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_dm' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/axdm.txt"; done
+  ( cd Main && ../Testing/scripts/headline_pin.sh "$L" JointAcceptDM $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseDM.${m}_dm"; done) )
   echo "JointCloseDM + ApcSrc + BlocksSrc (all of Arm/apc) build; nano_theorem_dm: axioms $STD; leanchecker --fresh JointAcceptDM (covers JointCloseDM): exit 0"
 }
 s_x86() {
@@ -221,6 +233,7 @@ s_x86() {
   ( cd Main && $L build JointCloseX86 JointAcceptX86 2>&1 | tee "$W/x86.build" | tail -3 )
   grep -q "nano_theorem_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"
   for m in nano_theorem_compiled $STOPS; do grep -q "${m}_x86' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$W/x86.build"; done
+  ( cd Main && ../Testing/scripts/headline_pin.sh "$L" JointAcceptX86 $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseX86.${m}_x86"; done) )
   ( cd Main && replay "$L" JointAcceptX86 Joint:Joint.nano_theorem JointCloseX86:JointCloseX86.nano_theorem_x86 ) & local ck=$!   # one core; the native checks run meanwhile
   ( cd Testing/x86/check && python3 ./objdump_check.py 200 && ./m1_native.sh )
   Testing/nano/v2self/native_x86/test_jx86.sh "$W/x86"
@@ -264,6 +277,7 @@ s_rv() {  # the RISC-V headline, in the ROOT package (lakefile.toml lib JointRV;
   printf 'import JointAcceptRV\n#print axioms JointCloseRV.nano_theorem_compiled_rv\n' > "$W/AxRV.lean"   # the same from the compiler's answer alone (ACCEPT.md)
   lake env lean "$W/AxRV.lean" | tr -d '\n' | grep -o "nano_theorem_compiled_rv' depends on axioms: \[[^]]*\]" | grep -o "\[[^]]*\]" | tr -s ' ' > "$W/axrv_compiled.txt"
   cmp "$W/axrv_compiled.txt" "$W/axrv.pin"
+  Testing/scripts/headline_pin.sh lake JointAcceptRV $(for m in nano_theorem nano_theorem_compiled $STOPS; do echo "JointCloseRV.${m}_rv"; done)
   echo "nano_theorem_rv: axioms = pinned C_correctLO list ($(tr ',' '\n' < "$W/axrv.txt" | wc -l): standard 3 + Sail RV model's); leanchecker: step rv_leanchecker"
 }
 s_rv_leanchecker() {  # the replay of the rv step's build; started after the root step (memory), joined after the leanc step
@@ -310,6 +324,10 @@ s_fuzz_lean() {
   python3 $V/fuzz/cmp_probe.py "$P"                 # if conditions > >= <= != && || ! ( ): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/kw_probe.py "$P"                  # Lean keywords (KwRes) and match/with/_ as names: rejected as by Lean; this/true/fun1/.. kept
 }
+s_type_place() {  # every value type in every place, used and unused, vs Lean (fuzz/type_place.py): every 7th program, about 4 min; TPSTEP=1: all, about 26 min
+  STEP=${TPSTEP:-7} python3 $V/fuzz/type_place.py "$W/tp" | tee "$W/tp.out"
+  grep -q '^type_place: OK$' "$W/tp.out"
+}
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
   prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
@@ -321,6 +339,7 @@ s_fuzz_j() {
   qemu-riscv64 "$W/gate/na/shim_rv" $V/B2.bin < $N/jarm_input.txt > "$W/gate/na/jarm_rv.bin" 2>/dev/null
   [ -s "$W/gate/na/jarm_rv.bin" ] || { echo "B2 rejects the J -> ARM translator"; exit 1; }
   NA="$W/gate/na" FAM=gen python3 $N/fuzz_jarm.py "$SEED" "$NJ" "$W/fj"
+  NA="$W/gate/na" FAM=arith python3 $N/fuzz_jarm.py "$SEED" 60 "$W/fja"   # every operator, against a model: FAM=gen's programs mostly ignore their input
   python3 $N/edge_j/divrem_j.py "$W/gate/na" "$ND" "$SEED"
 }
 s_proofgen() {  # Lean's own `m` against nano's table and code, proved per program
@@ -423,6 +442,7 @@ s_generated() {
   RUN="qemu-aarch64 $W/shim_arm_gen $V/arm/rv2arm_arm.bin" $V/arm/rv2arm.sh $V/B2.bin > "$W/B2_arm.bin"
   cmp "$W/B2_arm.bin" $V/arm/B2_arm.bin
   ( cd $V/arm && sha256sum -c --quiet SHA256SUMS )
+  ( cd $N && sha256sum -c --quiet SHA256SUMS ); [ "$(cut -c1-64 $V/B2.sha256)" = "$(sha256sum < $V/B2.bin | cut -c1-64)" ]
   python3 Testing/scripts/kwres_gen.py --check
   echo "generated.py --check OK; kwres_gen --check OK; arm/B2_arm.bin = rv2arm(B2.bin), SHA256SUMS OK"
 }
@@ -444,6 +464,7 @@ step root s_root
 bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
+step type_place s_type_place
 step numrule s_numrule
 step structnative s_structnative
 step stages s_stages
@@ -464,5 +485,10 @@ join rv_leanchecker
 step nk_lean s_nk
 step probes s_probes
 stray_warn
-[ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
+grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
+[ -z "$GATE_STEPS" ] || echo "PART OF THE GATE, GATE_STEPS: $GATE_STEPS"
+sk=$(tr '\n' ' ' < "$W/skipped"); bad=; for s in $sk; do [[ " $ALLOW_SKIP " == *" $s "* ]] || bad="$bad $s"; done
+[ -z "$bad" ] || { echo "FAIL  skipped, but not in ALLOW_SKIP:$bad"; fail=1; }
+[ $fail = 0 ] && r="MAIN CHECKS: no FAIL" || r="MAIN CHECKS FAILED"
+echo "$r; skipped: ${sk:-none }; not in GATE_STEPS: $([ -s "$W/left_out" ] && tr '\n' ' ' < "$W/left_out" || echo none)"
 exit $fail

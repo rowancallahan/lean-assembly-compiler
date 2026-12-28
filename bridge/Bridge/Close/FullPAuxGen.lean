@@ -18,7 +18,7 @@ theorem genClose_sub {kf : Nat} {o : List (String × X × X)} {x : RK} (h : x �
 def's aux equations -/
 theorem thm_of_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e : String × X × X} {x : RK}
     (h : x ∈ defRecs sig kf e) (hit : ∀ s, x ≠ .it s) (hpd : ∀ ps res b n en hint, x ≠ .pd ps res b n en hint)
-    (hlp : ∀ nS rest res z s iz isu sAux hint, x ≠ .lp nS rest res z s iz isu sAux hint) :
+    (hlp : ∀ nS cj rest res z s iz isu sAux hint, x ≠ .lp nS cj rest res z s iz isu sAux hint) :
     ∃ d i Γ b u, u ∈ auxEqs sig kf d i Γ b ∧ u ∈ defEqs sig kf e ∧ thmRK u = some x := by
   obtain ⟨n, ty, val⟩ := e
   unfold defRecs at h
@@ -41,7 +41,7 @@ theorem thm_of_defRecs {sig : String → Option (List Sh × Sh)} {kf : Nat} {e :
           · obtain ⟨s', rfl⟩ := itRK_it hu; exact absurd rfl (hit s')
           · exact ⟨_, _, _, _, u, hu, by
               simp only [List.mem_append, List.mem_cons]; exact .inl (.inr hu), hx⟩
-          · exact absurd rfl (hlp _ _ _ _ _ _ _ _ _)
+          · exact absurd rfl (hlp _ _ _ _ _ _ _ _ _ _)
         · cases h
       · rename_i hnl
         simp only [List.mem_append, List.mem_filterMap, List.mem_reverse, List.mem_cons, List.not_mem_nil,

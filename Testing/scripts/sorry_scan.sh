@@ -5,10 +5,11 @@
 # recovery, an auxiliary definition, or a `decreasing_by` that fell back to `sorry`.  Also lists every `axiom`
 # declaration the modules reach (expected: the RISC-V model's platform/float opaques only).
 # usage: Testing/scripts/sorry_scan.sh [LIB ...]   (after the libraries are built; prints, exits 1 if any sorryAx)
+#   SCAN_DIR=bridge (or Main): scan the libraries of that package instead of the root's.  SCAN_ROOT=Bridge: also every imported module Bridge.*, not only the libraries' roots.
 #   SCAN_ONLY / SCAN_EXCLUDE: Python regexes on module names.  Modules that cannot be imported together (Cert and
 #   CertArm both define `Cert.*`) are scanned in two runs:  SCAN_EXCLUDE=CertArm …  then  SCAN_ONLY=CertArm …
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../${SCAN_DIR:-.}"
 export PATH=$HOME/.elan/bin:$PATH
 T=$(mktemp -d)
 python3 - "$T/mods.txt" "$@" <<'PY'
@@ -17,10 +18,11 @@ out, libs = sys.argv[1], sys.argv[2:]
 cfg = tomllib.load(open("lakefile.toml", "rb"))
 L = {l["name"]: l for l in cfg["lean_lib"]}
 libs = libs or cfg["defaultTargets"]
-mods = {"Nano.Main.REVIEW"} if not sys.argv[2:] else set()
+mods = {"Nano.Main.REVIEW"} if not sys.argv[2:] and not os.environ.get("SCAN_DIR") else set()
 files = {f[:-5].replace("/", "."): f for f in glob.glob("**/*.lean", recursive=True) if not f.startswith((".lake/", "Testing/", "Arm/"))}
 for n in libs:
-    l = L[n]
+    l = L[n]; src = l.get("srcDir", ".")
+    if src != ".": files.update({f[len(src) + 1:-5].replace("/", "."): f for f in glob.glob(src + "/**/*.lean", recursive=True) if "/.lake/" not in f})
     for r in l.get("roots", []): mods.add(r)
     for g in l.get("globs", []):
         if g.endswith(".+"): mods |= {m for m in files if m == g[:-2] or m.startswith(g[:-2] + ".")}
@@ -39,6 +41,8 @@ open Lean in
 run_cmd do
   let env ← getEnv
   let mods : Std.HashSet Name := (← IO.FS.lines (← IO.getEnv "SCAN_MODS").get!).foldl (fun s l => s.insert l.toName) {}
+  let pre := ((← IO.getEnv "SCAN_ROOT").getD "").toName
+  let mods := env.header.moduleNames.foldl (fun s m => if m.getRoot == pre then s.insert m else s) mods
   -- every constant reachable from ours is visited once; a hit is a visited constant that names sorryAx directly
   let mut seen : Std.HashSet Name := {}
   let mut stack : Array Name := #[]
