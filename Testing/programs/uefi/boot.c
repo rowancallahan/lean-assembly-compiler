@@ -1,5 +1,6 @@
 /* boot: the tools of Testing/programs/cli without an operating system: a UEFI program with a small command line. UNPROVEN GLUE; each tool's code is what nano made.
-   TOOL ARGS [< FILE] [| TOOL ARGS ..]; also: help, off. A file is read from the disk this program was started from.
+   TOOL ARGS [< FILE] [| TOOL ARGS ..]; also: help, off, `same FILE` (after a |: is it this file, byte for byte?) and `try SOURCE ARGS`: nano, which is
+   one of the tools here, compiles SOURCE and its translator makes x86-64 code of that; then it runs. A file is read from the disk this program was started from.
    nano's code wants its blocks between 2 and 3 GiB (as cli_x86.c). A machine may have no free memory there, or this program itself may lie there, so for each run the processor gets other page tables,
    in which that one gigabyte is memory taken from the firmware. The switch is done by a few instructions copied below 2 GiB, with interrupts off. The firmware's own tables are not written. */
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;
@@ -27,7 +28,8 @@ static void stop(const char *s) { say("STOP: "); say(s); ch(10); for (;;) __asm_
 
 #include "tools.h" /* made by build.sh: blob_NAME, and Tool tools[] = {name, code, end, stdin, files, status, empty} */
 
-enum { MB = 1 << 20, IN = MB, OUT = 15 * MB, PIECE = 256 };     /* PIECE: MiB of real memory behind the window: 0x80000000 .. 0x90000000 */
+enum { MB = 1 << 20, IN = MB, OUT = 15 * MB };
+static u64 piece = 1024;      /* MiB of real memory behind the window that starts at 0x80000000; 256 if there is not enough: too little for nano itself */
 static u8 *mem; static u64 newcr3; static u8 *tramp;
 #define CODEB (mem)
 #define INB (mem + 16 * MB)
@@ -35,20 +37,22 @@ static u8 *mem; static u64 newcr3; static u8 *tramp;
 /* tramp(input length rcx) -> status rax, length in the second slot. Runs below 2 GiB; its two slots follow the code. */
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
-  " mov %cr3, %rax\n mov %rax, 2f(%rip)\n mov %rcx, %rsi\n mov %rdx, %cr3\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov $0x82000000, %r8d\n mov $0x90000000, %esp\n"
+  " mov %cr3, %rax\n mov %rax, 2f(%rip)\n mov %rcx, %rsi\n mov %rdx, %cr3\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov %r8, %rsp\n mov $0x82000000, %r8d\n"
   " lea 1f(%rip), %r15\n mov $0x80000000, %eax\n jmp *%rax\n1: mov 2f(%rip), %rax\n mov %rax, %cr3\n mov %rbx, %rsp\n mov %rsi, 3f(%rip)\n mov %rdi, %rax\n"
   " popfq\n pop %r15\n pop %r14\n pop %r13\n pop %r12\n pop %rsi\n pop %rdi\n pop %rbp\n pop %rbx\n ret\n.balign 8\n2: .quad 0\n3: .quad 0\nt1:\n");
 static u64 take(u64 pages, u64 below) { u64 a = below; MUST(S->boot->pages(1, 2, pages, &a) == 0); return a; }   /* AllocateMaxAddress, LoaderData */
 static void setup(void) {
+  u64 at = ~0ULL;
   u64 cr3, cr4; __asm__("mov %%cr3, %0\n mov %%cr4, %1" : "=r"(cr3), "=r"(cr4)); MUST(!(cr4 >> 12 & 1));   /* four levels of tables */
   u32 ra = 1, rb, rc, rd; __asm__("cpuid" : "+a"(ra), "=b"(rb), "=c"(rc), "=d"(rd)); MUST(rc >> 26 & rc >> 28 & 1);       /* nano divides with AVX instructions; firmware leaves them off */
   __asm__("mov %0, %%cr4\n xsetbv" : : "r"(cr4 | 1 << 18), "a"(7), "d"(0), "c"(0));
-  mem = (u8 *)(take(PIECE * 256 + 512, ~0ULL) + 2 * MB - 1 & ~(u64)(2 * MB - 1));
+  if (S->boot->pages(1, 2, piece * 256 + 512, &at)) piece = 256, at = take(piece * 256 + 512, ~0ULL);
+  mem = (u8 *)(at + 2 * MB - 1 & ~(u64)(2 * MB - 1));
   u64 *t = (u64 *)take(4, 0x7fffffff), A = 0x000ffffffffff000ULL, *l4 = (u64 *)(cr3 & A), *l3 = (u64 *)(l4[0] & A);
   MUST(l4[0] & 1);
   memcpy(t, l4, 4096); memcpy(t + 512, l3, 4096); memset(t + 1024, 0, 4096);
   t[0] = (u64)(t + 512) | 3; t[512 + 2] = (u64)(t + 1024) | 3;
-  for (int i = 0; i < PIECE / 2; i++) t[1024 + i] = (u64)mem + i * 2ULL * MB | 0x83;      /* 2 MiB pages, writable; everything else in that gigabyte faults */
+  for (int i = 0; i < piece / 2; i++) t[1024 + i] = (u64)mem + i * 2ULL * MB | 0x83;      /* 2 MiB pages, writable; everything else in that gigabyte faults */
   newcr3 = (u64)t; tramp = (u8 *)(t + 1536); MUST(t1 - t0 < 4096); memcpy(tramp, t0, t1 - t0);
 }
 static int load(const char *name, u8 *to, u64 room, u64 *n) {   /* a file of the disk we came from */
@@ -59,10 +63,8 @@ static int load(const char *name, u8 *to, u64 room, u64 *n) {   /* a file of the
   if (S->boot->handle(me, &gi, (void **)&im) || S->boot->handle(im->dev, &gv, (void **)&v) || v->open(v, &root) || root->open(root, &f, w, 1, 0)) return 0;
   int ok = f->read(f, n, to) == 0 && *n < room; f->close(f); root->close(root); return ok;
 }
-static u8 *last; static u64 lastn;    /* output of the command before a `|` */
-static int run(int argc, char **argv, const char *from, int piped, int show) {   /* -> exit status, or -1 */
-  const Tool *t = tools; while (t->name && !same(t->name, argv[0])) t++;
-  if (!t->name) return say(argv[0]), say(": no such tool; try help\n"), -1;
+static u8 *last, *made; static u64 lastn;    /* output of the command before a `|` */
+static int runtool(const Tool *t, int argc, char **argv, const char *from, int piped, int show) {   /* -> exit status, or -1 */
   if (argc - 1 < t->files) return say("missing file name\n"), -1;
   u64 n = 0, k;
   for (int i = 1; i < argc - t->files; i++) { char *a = argv[i]; do INB[n++] = *a; while (*a++); }
@@ -76,12 +78,35 @@ static int run(int argc, char **argv, const char *from, int piped, int show) {  
     else return say("this tool wants input: TOOL < FILE, or a | before it\n"), -1;
   }
   memcpy(CODEB, t->code, t->end - t->code);
-  u64 st = ((u64 (E *)(u64, u64))tramp)(n, newcr3), len = *(u64 *)(tramp + (t1 - t0) - 8);
+  u64 st = ((u64 (E *)(u64, u64, u64))tramp)(n, newcr3, 0x80000000 + piece * MB), len = *(u64 *)(tramp + (t1 - t0) - 8);
   if (st > 1 || len > OUT || (t->status && !len)) return say("the code stopped, status "), num(-st), ch(10), -1;
   int rc = t->status ? OUTB[0] : len || !t->empty ? 0 : t->empty; u8 *o = OUTB + t->status; len -= t->status;
   if (show) for (u64 i = 0; i < len; i++) ch(o[i]);
   else { if (len > IN) return say("output over 1 MiB in a pipe\n"), -1; memcpy(last, o, len); lastn = len; }
   return rc;
+}
+static int has(const u8 *a, u64 n, const char *b) { for (u64 i = 0; i < n; i++) { u64 j = 0; while (b[j] && i + j < n && a[i + j] == (u8)b[j]) j++; if (!b[j]) return 1; } return 0; }
+static const Tool *find(const char *n) { const Tool *t = tools; while (t->name && !same(t->name, n)) t++; return t; }
+static int run(int argc, char **argv, const char *from, int piped, int show) {
+  const Tool *t = find(argv[0]); u64 k;
+  if (same(argv[0], "same") && argc == 2 && piped) {
+    if (!load(argv[1], made, 2 * MB, &k)) return say(argv[1]), say(": cannot read\n"), -1;
+    if (k != lastn) return say("no, "), num(lastn), say(" bytes, not "), num(k), ch(10), 1;
+    for (u64 i = 0; i < k; i++) if (made[i] != last[i]) return say("no, from byte "), num(i), ch(10), 1;
+    return say("the same, "), num(k), say(" bytes\n"), 0;
+  }
+  if (same(argv[0], "try") && argc >= 2) {
+    char *a[] = {"nano"}, *b[] = {"tox86"}; static Tool mine;
+    if (piped) return say("no | before try\n"), -1;
+    if (runtool(find("nano"), 1, a, argv[1], 0, 0) < 0) return -1;
+    if (!lastn) return say("nano refuses this program\n"), -1;
+    if (!load(argv[1], made, MB, &k)) return -1;
+    mine = (Tool){argv[1], made, 0, has(made, k, "\n-- stdin: yes"), 0, has(made, k, "\n-- status: first"), has(made, k, "\n-- empty: 1")};
+    if (runtool(find("tox86"), 1, b, 0, 1, 0) < 0) return -1;
+    memcpy(made, last, lastn); mine.end = made + lastn; return runtool(&mine, argc - 1, argv + 1, from, 0, show);
+  }
+  if (!t->name) return say(argv[0]), say(": no such tool; try help\n"), -1;
+  return runtool(t, argc, argv, from, piped, show);
 }
 static void line(char *s) {   /* words, '..' and "..", one `< FILE` per command, `|` */
   static char b[512]; char *a[32], *from = 0, *w = b; int n = 0, piped = 0, rc = 0, want = 0;
@@ -102,7 +127,7 @@ static void line(char *s) {   /* words, '..' and "..", one `< FILE` per command,
   }
 }
 u64 E efi_main(void *h, Sys *s) {
-  S = s; me = h; S->boot->watchdog(0, 0, 0, 0); S->out->clear(S->out); setup(); last = (u8 *)take(257, ~0ULL);
+  S = s; me = h; S->boot->watchdog(0, 0, 0, 0); S->out->clear(S->out); setup(); last = (u8 *)take(257, ~0ULL); made = (u8 *)take(1024, ~0ULL);
   say("nanobox: no operating system. Tools compiled by nano, each with a proved theorem. Type help.\n");
   for (;;) {
     static char l[512]; int n = 0; say("# ");
@@ -114,7 +139,7 @@ u64 E efi_main(void *h, Sys *s) {
       else if (k.ch >= 32 && k.ch < 127 && n < 500) ch(l[n++] = k.ch);
     }
     l[n] = 0; ch(10);
-    if (same(l, "help")) { say("tools:"); for (const Tool *t = tools; t->name; t++) ch(32), say(t->name); say("\nTOOL WORDS [< FILE] [| TOOL WORDS ..]   off: switch off\n"); }
+    if (same(l, "help")) { say("tools:"); for (const Tool *t = tools; t->name; t++) ch(32), say(t->name); say("\nTOOL WORDS [< FILE] [| TOOL WORDS ..]   try SOURCE WORDS: compile and run   off: switch off\n"); }
     else if (same(l, "off")) S->run->reset(2, 0, 0, 0);
     else line(l);
   }
