@@ -6,6 +6,34 @@ import Nano.Parser.ParRunSelf
 namespace ParRun
 open ParSpec
 
+theorem noPair {ps : List Ps} (h : ∀ p ∈ ps, (psCode p).nnt = true) : (ps.any fun p => match p with | .sh s => s.pairN | _ => false) = false := by
+  rw [List.any_eq_false]; intro p hp
+  have := h p hp
+  cases p <;> simp_all [psCode, Sh.pairN_of_nnt]
+
+theorem tyOk_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hb : t ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false)
+    (hs : joinS v.sh (some s) = some (some s)) : tyOk s t = true := by
+  have js := joinS_some hs
+  rw [h.shE hb hp] at js
+  cases t with
+  | s s' => simp [tyS] at js; simp [tyOk, js.1]
+  | lit => simp [tyS] at js; rcases js with rfl | rfl <;> rfl
+  | inp => rw [h.1] at hi; cases hi
+  | bot => exact absurd rfl hb
+
+theorem join_s_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hi : v.isInp = false) (hs : joinS v.sh (some s) = some (some s)) :
+    ∃ x, t.join (.s s) = some (.s x) := by
+  have js := joinS_some hs
+  cases t with
+  | s s' => rw [h.1] at js; simp at js; exact ⟨s, by simp [Ty.join, js.1]⟩
+  | lit =>
+    rcases h.2.2 with h | ⟨_, h | h⟩ <;> rw [h] at js <;> simp at js
+    · rcases js with rfl | rfl <;> exact ⟨_, rfl⟩
+    · rw [← js.1]; exact ⟨_, rfl⟩
+    · rw [← js.1]; exact ⟨_, rfl⟩
+  | inp => rw [h.1] at hi; cases hi
+  | bot => exact ⟨s, rfl⟩
+
 /-- G's `CxRel` does not look at the current row or the tokens while the arm flag is off -/
 theorem CxRel.cur_change {st : St} {cx : Cx} (h : CxRel st cx) (harm : st.arm = false) (c : DefR) (r : List Tok) :
     CxRel { st with cur := c, toks := r } cx := by
