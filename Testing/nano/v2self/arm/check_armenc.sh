@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ArmEnc (Nano/Run/ArmEnc.lean, lake-built) = rv2arm's oracle, word for word: #guards on
 # B2's instructions (every distinct J instruction of B2, the examples and synth_rv.py, plus the extra forms of gen_check.py),
-# with ArmBlock.blockJ replaced by ArmEnc.blockJ.  Needs: lake build Nano.Run.ArmEnc,
+# with ArmBlock.blockJ replaced by ArmEnc.blockJ.  Needs:
 # riscv64-linux-gnu-gcc, qemu-riscv64(-static), python3.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../../../.." && pwd); V=$D/..; T=$(mktemp -d)
@@ -26,5 +26,6 @@ python3 "$D/gen_check.py" "$V/B2.bin" "$D/rv2arm_rv.bin" "$T"/*.rv \
   > "$T/ArmEncCheck.lean"
 n=$(head -1 "$T/ArmEncCheck.lean" | grep -o '[0-9]* distinct' | cut -d' ' -f1)   # 19,268 with B2 of 8c5ecf9b; the samples come from B2 and the examples
 [ "$n" -ge 10000 ] || { echo "check_armenc: only $n distinct instructions: the test covers little" >&2; exit 1; }
+lake build Nano.Run.ArmEnc > "$T/build.log" 2>&1 || { tail -20 "$T/build.log" >&2; exit 1; }      # nothing else builds it in a clean checkout
 lake env lean "$T/ArmEncCheck.lean"
 echo "OK $(head -1 "$T/ArmEncCheck.lean" | grep -o '[0-9]* distinct') J instructions: ArmEnc.blockJ = rv2arm oracle"
