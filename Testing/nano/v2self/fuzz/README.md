@@ -65,4 +65,4 @@ predecessor, 2^64, functions) into 572 places, directly or through a `let`, a ty
 afterwards. Lean alone decides what is well typed. It fails if nano accepts a text Lean rejects, or if the outputs differ.
 RISC-V `B2.bin` only. Default: every 7th program, about 4 min on 4 cores; `STEP=1`: all 85,921, about 26 min.
 On 90c03b76 (`STEP=1`): 8,105 accepted, 0 findings. It prints the 166 places where nano accepts no program: those test nothing
-but the refusal. Not in `main_checks.sh`.
+but the refusal. Step `type_place` of `main_checks.sh` runs the default (`TPSTEP=1`: all).

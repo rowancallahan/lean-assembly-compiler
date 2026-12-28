@@ -32,6 +32,7 @@
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
+#                type_place: fuzz/type_place.py, every value type in every place vs Lean (TPSTEP=1: all programs);
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
 #                stages: stage/stages.py: every must-reject program is refused by the stage it was written for (stages.txt)
@@ -320,6 +321,10 @@ s_fuzz_lean() {
   python3 $V/fuzz/cmp_probe.py "$P"                 # if conditions > >= <= != && || ! ( ): Lean's verdict and output (RV + A64)
   python3 $V/fuzz/kw_probe.py "$P"                  # Lean keywords (KwRes) and match/with/_ as names: rejected as by Lean; this/true/fun1/.. kept
 }
+s_type_place() {  # every value type in every place, used and unused, vs Lean (fuzz/type_place.py): every 7th program, about 4 min; TPSTEP=1: all, about 26 min
+  STEP=${TPSTEP:-7} python3 $V/fuzz/type_place.py "$W/tp" | tee "$W/tp.out"
+  grep -q '^type_place: OK$' "$W/tp.out"
+}
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
   prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
@@ -452,6 +457,7 @@ step root s_root
 bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
+step type_place s_type_place
 step numrule s_numrule
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
