@@ -3,7 +3,7 @@
 (the counter of `match n with | 0 => … | k + 1 => …` was such a hole).  A new way to bind a name adds a row to P.  From Testing/nano/enumnative/names.py.  Test glue."""
 import re, grid
 H = "structure S where\n  x : UInt64\n  y : UInt64\nstructure R where\n  s : S\n  z : UInt64\ndef k (y : UInt64) : UInt64 := y + 5\ndef g (y : UInt64) : S := ⟨y, 5⟩\n"
-N = ["S", "R", "x", "s", "k", "g", "mk", "f", "l", "m", "UInt64", "Nat", "true", "none", "some", "rfl", "q"]
+N = ["S", "R", "x", "s", "k", "g", "mk", "f", "l", "m", "UInt64", "Nat", "true", "none", "some", "rfl", "q", "B"]
 U = ["a", "N", "(let r : S := { x := a, y := 1 }; r.x)", "(let r := S.mk a 2; r.y)", "(let r : S := ⟨a, 2⟩; r.x)", "(let r : R := ⟨⟨a, 1⟩, 2⟩; r.s.x)", "k a", "(let r : S := ⟨a, 2⟩; let t : S := { r with y := 3 }; t.y)", "(g a).x", "(S.mk a 3).y", "(match g a with | ⟨c, d⟩ => c - d)", "(let r := g a; r.2)"]
 G = "def f (a b : UInt64) : UInt64 := "
 P = {
@@ -20,6 +20,12 @@ P = {
  "fun": "def h : UInt64 → UInt64 → UInt64 := fun N a => E\n" + G + "h b a", "fun, struct": "def h : S → UInt64 → UInt64 := fun N a => E\n" + G + "h ⟨b, 1⟩ a", "pipe fun": G + "b |> fun N => E", "def": "def N (a : UInt64) : UInt64 := E\n" + G + "N a + b",
  "pattern": G + "match g b with | ⟨N, z⟩ => E", "pattern 2": G + "match g b with | ⟨_, N⟩ => E", "pattern type": G + "let N := b; match g N with | ⟨z, w⟩ => E",
  "def, no arg": "def N : UInt64 := 7\n" + G + "E", "scope": "namespace N1\ndef l (N : Nat) (d : S) (a : UInt64) : UInt64 := match N with | 0 => a | p + 1 => l p d (a + 1)\nend N1\n" + G + "N1.l 3 ⟨1, 2⟩ a + b"}
+B = "structure B where\n"
+P |= {   # a field's name is a local in the types of the later fields
+ "field": B + "  N : UInt64\n" + G + "let r : B := ⟨b⟩; r.N + E", "field, own type": B + "  N : S\n" + G + "let r : B := ⟨⟨b, 1⟩⟩; r.N.x + E", "field, later type": B + "  N : UInt64\n  c : S\n" + G + "let r : B := ⟨b, ⟨a, 1⟩⟩; r.c.x + r.N",
+ "field, later R": B + "  N : UInt64\n  c : R\n" + G + "let r : B := ⟨b, ⟨⟨a, 1⟩, 2⟩⟩; r.c.s.x + r.N", "field, later number": B + "  N : R\n  c : UInt64\n" + G + "let r : B := ⟨⟨⟨a, 1⟩, 2⟩, b⟩; r.c + r.N.z",
+ "field between": B + "  c : S\n  N : S\n  d : UInt64\n  e : S\n" + G + "let r : B := ⟨⟨a, 1⟩, ⟨a, 2⟩, b, ⟨a, 3⟩⟩; r.e.y + r.N.y", "field, unused": B + "  N : UInt64\n  c : S\n  d : R\n" + G + "a + b",
+ "field before": B + "  c : S\n  d : R\n  N : UInt64\n" + G + "let r : B := ⟨⟨a, 1⟩, ⟨⟨a, 1⟩, 2⟩, b⟩; r.c.x + r.N"}
 IT = [(n, p, u) for n in N for p in P for u in U if "E" in P[p] or u == "a"]
 def text(n, p, u): return H + re.sub(r"\bN\b", n, re.sub(r"\bE\b", u, P[p])) + "\ndef m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) (rd x 1))\n"
 if __name__ == "__main__": grid.main(IT, text, "names", ("name", "place", "use"), len(H))
