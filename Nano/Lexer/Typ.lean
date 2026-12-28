@@ -648,7 +648,8 @@ def t253 : Nat → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         let b := bsize u1;
         let u2 := t252 t h (i + 2) a b u1;
         t253 n t (bsize u2 - 10) (if bget t j == 106 then if j4 t (i + 2) == 1 then 0
-          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0) u2 o
+          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0
+          else if b == a + 2 then (if bget u1 (a + 1) == 37 then 0 else r) else r else 0) u2 o
       else if q == 107 then
         let (r, u1) := t310 16777216 t (j + 1) a u;
         let b := bsize u1;

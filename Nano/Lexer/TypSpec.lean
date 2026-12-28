@@ -25,7 +25,8 @@ is written as an argument of the identity def `@` (`UID`, `AscSpec.IDN`): `( @ (
 alone it would hide Lean's rule for shifts), and the parser refuses a value of another type, as a `Buf`.  Outside of a `let` value a
 parameter's or a result's type does this.  A `let` in such a value, which `match` also is, is refused unless it is in a call's
 argument: Lean postpones it, and `if p.x < 5` would find an open type.
-Stricter than Lean: fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
+Stricter than Lean: no structure with a `List UInt8` as its only field (the parser reads `( List UInt8 )` as the program's input or output: `m` could
+have the structure's type); fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
 import Nano.Lexer.AscSpec
 import Nano.Lexer.Lex2Spec
 import Nano.Lexer.NameSpec
@@ -555,7 +556,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => if w ≠ WHE then none else (decls ss (r1.length + 1) r1).bind fun (fs, r2) =>
-          if fs = [] then none else top f (ss ++ [mkS ss n fs]) ds r2
+          if fs = [] ∨ fs.map (·.2) = [3] then none else top f (ss ++ [mkS ss n fs]) ds r2
       | [] => none
     else if k = IND then
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else

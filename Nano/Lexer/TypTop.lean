@@ -64,11 +64,11 @@ def newC (t u : Buf) (h i : UInt64) : UInt64 :=
   if bget t (i + 1) == 14 then if t0 t (i + 1) == 0 then 0 else if 16777216 < bsize u then 0
         else if t202 16777216 t u (i + 2) h == 0 then t201 16777216 t (i + 2) else 0 else 0
 /-- where the text goes on after the fields end at `r` (0: reject) -/
-def strR (t : Buf) (i j r a b : UInt64) : UInt64 :=
-  if bget t j == 106 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else r else 0
+def strR (t u : Buf) (i j r a b : UInt64) : UInt64 :=
+  if bget t j == 106 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if b == a + 2 then (if bget u (a + 1) == 37 then 0 else r) else r else 0
 def strC (F : Nat) (t u : Buf) (h i j : UInt64) : UInt64 × Buf :=
   let (r, u1) := t246 F t h (j + 1) (bsize u) u
-  (strR t i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1)
+  (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1)
 /-- where the text goes on after the constructors end at `r` (0: reject) -/
 def enR (t : Buf) (i j r a b : UInt64) : UInt64 :=
   if (if bget t j == 106 then k1 else if bget t j == 116 then 1 else if bget t j == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0 else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if a == b then 0 else if 124 < b - a then 0 else r else 0
@@ -406,7 +406,7 @@ theorem fuelC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd
 /-- a structure: its fields; the tables with it -/
 theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd : World t ss P u) (Sc : Scope t ss P ds u h []) (hh : h.toNat < 33554432) (h20 : 47 ≤ u.length) (small : u.length ≤ 16777216)
     (hj : j.toNat ≤ t.length) (hi2 : (i + 2).toNat < 2 ^ 25) {m r0 : W} (N : Nm t (i + 2) (14 :: m)) (hm : identTok (t.drop (i + 2).toNat) = some (m, r0)) (hc : codeOf ss (14 :: m) = none) (hd : ds.find? (fun d => d.name == 14 :: m) = none) :
-    (strC F t u h i j).1 = 0 ∨ ∃ fs r1, t.drop j.toNat = WHE :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ decls ss (r1.length + 1) r1 = some (fs, t.drop (strC F t u h i j).1.toNat) ∧ fs ≠ [] ∧
+    (strC F t u h i j).1 = 0 ∨ ∃ fs r1, t.drop j.toNat = WHE :: r1 ∧ NameSpec.rootNames.contains (NameSpec.nm m) = false ∧ decls ss (r1.length + 1) r1 = some (fs, t.drop (strC F t u h i j).1.toNat) ∧ (fs ≠ [] ∧ fs.map (·.2) ≠ [3]) ∧
       j.toNat < (strC F t u h i j).1.toNat ∧ (strC F t u h i j).1.toNat ≤ t.length ∧ 47 ≤ (strC F t u h i j).2.length ∧ (strC F t u h i j).2.length < 2 ^ 62 ∧
       ((strC F t u h i j).2.length ≤ 16777216 → World t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) (strC F t u h i j).2 ∧
         Scope t (ss ++ [mkS ss (14 :: m) fs]) (P ++ [bsize (strC F t u h i j).2 - 10]) ds (strC F t u h i j).2 (bsize (strC F t u h i j).2 - 10) [] ∧ (bsize (strC F t u h i j).2 - 10).toNat < 33554432) := by
@@ -414,10 +414,10 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   have su : (bsize u).toNat = u.length := size_nat (by omega)
   cases hp : t246 F t h (j + 1) (bsize u) u with
   | mk r u1 =>
-  have E : strC F t u h i j = (strR t i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1) := by unfold strC; rw [hp]
+  have E : strC F t u h i j = (strR t u1 i j r (bsize u) (bsize u1), t252 t h (i + 2) (bsize u) (bsize u1) u1) := by unfold strC; rw [hp]
   rw [E]
-  show strR t i j r (bsize u) (bsize u1) = 0 ∨ _
-  by_cases r0' : strR t i j r (bsize u) (bsize u1) = 0
+  show strR t u1 i j r (bsize u) (bsize u1) = 0 ∨ _
+  by_cases r0' : strR t u1 i j r (bsize u) (bsize u1) = 0
   · exact .inl r0'
   right
   have r1' := r0'
@@ -436,8 +436,15 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   by_cases ab : bsize u = bsize u1
   · rw [ite_eq_left ab] at r1'; exact absurd rfl r1'
   rw [ite_eq_right ab] at r1'
-  have Er : strR t i j r (bsize u) (bsize u1) = r := by
+  have lone : ¬ (bsize u1 = bsize u + 2 ∧ bget u1 (bsize u + 1) = 37) := fun h => by
+    rw [ite_eq_left h.1, ite_eq_left h.2] at r1'; exact absurd rfl r1'
+  have Er : strR t u1 i j r (bsize u) (bsize u1) = r := by
     simp only [strR, beq_iff_eq]; rw [ite_eq_left h88, ite_eq_right j4e, ite_eq_right j9e, ite_eq_right ab]
+    by_cases x : bsize u1 = bsize u + 2
+    · rw [ite_eq_left x, ite_eq_right (fun y => lone ⟨x, y⟩)]
+    · rw [ite_eq_right x]
+  rw [Er] at r0'
+  replace r1' := r0'
   have T6 := t246_ok (ds := ds) (a := bsize u) ht hh (by omega) F (j + 1) u ((t.drop (j + 1).toNat).length + 1) [] Wd Sc (by omega) (by simp) (by omega) .nil (by omega)
   rw [hp] at T6
   rcases T6 with T6 | ⟨fs, w', d1, d2, d3, d4, d5, d6, -⟩
@@ -446,11 +453,30 @@ theorem strC_ok {F : Nat} (hF : F = 16777216) (ht : Txt t) {h i j : UInt64} (Wd 
   subst d2
   have fs0 : fs ≠ [] := by rintro rfl; exact ab d3.nil_inv
   simp only [List.nil_append] at d3
+  have fs3 : fs.map (·.2) ≠ [3] := fun e => by
+    have H := d3
+    obtain ⟨q, rfl⟩ : ∃ q, fs = [q] := by
+      match fs, e with
+      | [q], _ => exact ⟨q, rfl⟩
+      | [], e => cases e
+      | _ :: _ :: _, e => simp at e
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e
+    rw [List.map_cons, List.map_nil] at H
+    generalize hb : bsize (u ++ w') = b at H
+    cases H with
+    | cons g1 g2 g3 =>
+      cases g3
+      have T := g2.2.2.1
+      simp only [mkF, e] at T
+      have p37 := (T.eq_iff (Wd.app w') (.inl (.inr (.inr ⟨rfl, rfl⟩)))).2 rfl
+      have := g1.rd (by simp only [List.length_append]; omega) 1 (by simp)
+      simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at this
+      exact lone ⟨hb, by rw [this, p37]⟩
   have lu : (u ++ w').length = u.length + w'.length := List.length_append
   obtain ⟨e1, e2, e3⟩ := t252_ok (ds := ds) ht (Wd.app w') (h := h) (x := i + 2) (a := bsize u) (n := 14 :: m) (fs := fs) (Sc.app w') N hc hd (by omega) (by omega) d3 (by omega) fs0 (by omega)
   generalize t252 t h (i + 2) (bsize u) (bsize (u ++ w')) (u ++ w') = u2 at *
   rw [Er]
-  refine ⟨fs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, fs0, ?_, d4, ?_, e1, fun sm => ⟨(e3 sm).1, (e3 sm).2, ?_⟩⟩
+  refine ⟨fs, t.drop (j + 1).toNat, y3, root_ok L hi2 hm j4e j9e, d1, ⟨fs0, fs3⟩, ?_, d4, ?_, e1, fun sm => ⟨(e3 sm).1, (e3 sm).2, ?_⟩⟩
   · show j.toNat < r.toNat; omega
   · show 47 ≤ u2.length; omega
   · show (bsize u2 - 10).toNat < 33554432
@@ -565,10 +591,10 @@ theorem top_ind {F : Nat} {ts r r1 n : W} {cs : List W} {r2 : W} (hn : name ts =
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((107 : UInt64) = 105) by decide, ite_true, hr, hw', hd, h0, hk,
     show ¬ 62 < cs.length by omega, Bool.true_eq_false, or_self]
 theorem top_str {F : Nat} {ts r r1 n : W} {fs : List (W × Nat)} {r2 : W} (hn : name ts = some (n, r)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (e : r = WHE :: r1)
-    (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : decls ss (r1.length + 1) r1 = some (fs, r2)) (h0 : fs ≠ []) :
+    (hr : NameSpec.rootNames.contains (NameSpec.nm n.tail) = false) (hd : decls ss (r1.length + 1) r1 = some (fs, r2)) (h0 : fs ≠ [] ∧ fs.map (·.2) ≠ [3]) :
     top (F + 1) ss ds (105 :: ts) = top F (ss ++ [mkS ss n fs]) ds r2 := by
   subst e
-  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, ite_true, hr, ne_eq, not_true_eq_false, hd, h0]
+  simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, ite_true, hr, ne_eq, not_true_eq_false, hd, h0.1, h0.2, or_self]
 theorem top_fuel {F : Nat} {ts r1 n : W} (hn : name ts = some (n, 8 :: r1)) (ok : okVar ss n = true) (an : (ds.any fun d => d.name == n) = false) (hl : isLp ss (8 :: r1) = true) :
     top (F + 1) ss ds (1 :: ts) = (headFuel ss ds n r1).bind fun (ps, c, w, r4) => (top F ss (ds ++ [⟨n, ps, c⟩]) r4).map fun o => [1] ++ n ++ [8] ++ w ++ o := by
   simp only [top, hn, Option.bind_some, ok, an, Bool.not_true, Bool.or_self, Bool.false_eq_true, ite_false, STR, IND, show ¬ ((1 : UInt64) = 105) by decide, show ¬ ((1 : UInt64) = 107) by decide, ite_true, headFuel, hl, List.tail_cons]
