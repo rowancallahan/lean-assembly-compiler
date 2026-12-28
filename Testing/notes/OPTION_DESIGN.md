@@ -10,7 +10,7 @@ Branch `keep_round1_option`, from `keep_round1_enumall` @ 3fadf1b3 (structures, 
     def safeDiv (a b : UInt64) : Option UInt64 := if b == 0 then none else some (a / b)
 
 * **First step:** both of these, with `match`. It takes 7 of ten natural programs (M). `getD`, `isSome`, `== none`, `if let` are a second, small step: 9 of ten.
-* **It does not fit the size limit today.** 133 of 140 KB are used and I expect 15 to 20 KB (E). Decision 1 below.
+* **It does not fit the size limit today.** 136 of 140 KB are used and I expect 15 to 20 KB (E). Decision 1 below.
 
 ## The lowering
 
@@ -129,9 +129,11 @@ For the first nine I wrote the pairs by hand: nano's front end accepts all nine 
 
 All E. For comparison, measured: enums, `Bool` and `==` changed 370 lines in the rule files and added 4,154 to the proofs. Estimates here were too low before: `Bool` came to 20.5 KB instead of 10, structures to 74 instead of 55. **Expect up to 35 KB.**
 
-**Size now (M):** 731,184 bytes, 133,424 over 8c5ecf9b (597,760). The types stage is 86 KB of it, `(f a).x` 10 KB, comparisons as values 11 KB. 6.6 KB are left, and buffer fields (4 KB, E) come first.
-**What would have to shrink first.** No part of the new stages is dead weight that could simply go. Three real ways:
-* groups for every run of leaves, not only the first one (CODE_SIZE_2.md, section 4): 14 KB there, one more proof case. The only saving with a measured prototype and small proof work;
+**Size now (M), over the baseline of 601,268 bytes:** this branch 731,184, so 129,916 more; the merged branch acb4da1e 737,332, so 136,064 more. About 3.9 KB are left, and buffer fields (4 KB, E) come first.
+In this branch the types stage is 86 KB, `(f a).x` 10 KB, comparisons as values 11 KB.
+**What would have to shrink first.** No part of the new stages is dead weight that could simply go. The ways, in the order decided by the coordinating session:
+* **share `bpush`**: 21 KB for 0.9 % more time (measured elsewhere; FE-UNARY writes the note);
+* groups for every run of leaves, not only the first one (CODE_SIZE_2.md, section 4): 14 KB there, one more proof case;
 * results in a register instead of on the stack (same place): 89 KB, about 2,500 lines of proof;
 * leave `(f a).x` out: 10 KB, but users lose it.
 
@@ -149,11 +151,11 @@ Only an outlook. In `Option`, `let x ← e; B` is `match e with | none => none |
 2. The code, its size measured **before** any proof. 3. The proofs. 4. `Option` in front of the text. 5. The second step.
 In the gate: `facts.py` (a new Lean version may answer differently), `grid.py`, `sums.py`, and CODE-SIZE-2's attack files with `Option` in their lists of types.
 
-## Decisions wanted
+## Decisions (coordinating session, 2026-12-28; the design is the plan, nothing is built now)
 
-1. **Size.** Raise the limit by about 20 KB, or do the "every run of leaves" saving first? I recommend the saving first: it pays for this step and is needed by whatever comes next.
-2. **One mechanism**, so the user's own types with fields come in the same step as `Option`. I recommend yes.
-3. **Rule 1** loses `let q := some (a + 3)`. A later version could allow it when the value is certainly a `UInt64`; I recommend to start without.
-4. **For the owner, with MUST_FIX_TYPE_ENCODING.md:** is "unused words are 0" a rule of the encoding, or only of nano's inside? Until it is decided I treat it as inside only.
-5. **`none` and `some` as names of variables**: nano accepts them today (as defs it does not). I recommend to refuse them; a few programs that compile now would no longer.
-6. **A `let` whose value is a `match` that gives a structure or an `Option`** is refused by the number rule. Fix it first, or accept the loss at the start? I recommend first: it helps structures too.
+1. **Size:** the limit stays. First share `bpush`, then "every run of leaves".
+2. **One mechanism:** the user's own types with fields come in the same step as `Option`.
+3. **Rule 1 stays strict** at the start; it loses `let q := some (a + 3)`.
+4. **Open, for the owner, with MUST_FIX_TYPE_ENCODING.md:** is "unused words are 0" a rule of the encoding? Until then it is inside nano only.
+5. **`none` and `some` as names of variables are refused.** nano accepts them today (as defs it does not), so a few programs that compile now no longer will.
+6. **A `let` whose value is a `match` that gives a structure or an `Option`** is refused by the number rule today. That is fixed first, as a step of its own.
