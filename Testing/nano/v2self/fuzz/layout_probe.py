@@ -103,6 +103,9 @@ pre = open(f"{R}/Nano/Main/Prelude.lean").read()
 T = tempfile.mkdtemp()
 lean = os.path.expanduser("~/.elan/bin/lean")
 gaps = narrow = 0
+# the valid texts nano is known to refuse; a refusal of any other one FAILS (else a compiler that refuses everything would pass)
+KNOWN = {p + "ok: " + n for p in ("", "have: ") for n in ("else at the let's col", "inner let as a let value on the let's col", "match in a let value closed by ;")}
+assert KNOWN <= {n for n, _ in P}
 for i, (name, src) in enumerate(P):
     open(f"{T}/p{i}.lean", "w").write(pre + f"\nnamespace P{i}\n{src}\nend P{i}\n")
     out = subprocess.run([lean, f"{T}/p{i}.lean"], capture_output=True, text=True)
@@ -115,7 +118,8 @@ for i, (name, src) in enumerate(P):
     assert n["rv"] == n["arm"], f"RV and A64 compilers disagree on {name}"
     flag = ""
     if L == "REJ" and n["rv"] == "ok": flag = "  <== GAP"; gaps += 1
-    elif L == "ok" and n["rv"] == "REJ": flag = "  (narrow)"; narrow += 1
+    elif L == "ok" and n["rv"] == "REJ" and name in KNOWN: flag = "  (narrow)"; narrow += 1
+    elif L == "ok" and n["rv"] == "REJ": flag = "  <== REJECTED (a supported form)"; gaps += 1
     print(f"lean={L:3} nano={n['rv']:3} :: {name}{flag}")
 print(f"layout_probe: {len(P)} probes, {gaps} GAP, {narrow} narrow")
 sys.exit(1 if gaps else 0)

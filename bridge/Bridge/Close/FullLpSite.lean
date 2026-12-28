@@ -275,7 +275,7 @@ end AuxIteSec
 theorem lpCtx_ite {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     AuxIte (sigOf (renameProg o)) kf (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s := by
-  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
+  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hsh⟩ := hc
   obtain ⟨n, ty, v⟩ := e
   have hsr := Gen.RenProg.emitXs_sig_res_ren hsrc
   have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
@@ -286,7 +286,7 @@ theorem lpCtx_ite {o : List (String × X × X)} {kf : Nat} {e : String × X × X
     unfold Gen.entryOkB at hok
     simp only [hsig, hbody, Bool.and_eq_true] at hok
     exact Gen.bodyOk_of hok.2
-  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hfi', hhd', hncz, hncs, hxz, hxs, -, -⟩
+  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hhd', hncz, hncs, hxz, hxs, -, -⟩
   · simp [ExprSpec.apps, noNC, outside] at hnc
   · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
     simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
@@ -297,8 +297,8 @@ theorem lpCtx_ite {o : List (String × X × X)} {kf : Nat} {e : String × X × X
 /-- the zero arm's `AuxIte` (as `FullLpSzX` takes it) -/
 theorem lpCtx_iteZ {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
-    AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (Sh.nt :: ps.tail).reverse z := by
-  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
+    AuxIte (sigOf (renameProg o)) kf (loopZPos ls Mo fi) (mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi)).reverse z := by
+  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hsh⟩ := hc
   obtain ⟨n, ty, v⟩ := e
   have hsr := Gen.RenProg.emitXs_sig_res_ren hsrc
   have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
@@ -309,16 +309,12 @@ theorem lpCtx_iteZ {o : List (String × X × X)} {kf : Nat} {e : String × X × 
     unfold Gen.entryOkB at hok
     simp only [hsig, hbody, Bool.and_eq_true] at hok
     exact Gen.bodyOk_of hok.2
-  cases ps with
-  | nil => simp at hhd
-  | cons a ps' =>
-    simp only [List.head?_cons, Option.some.injEq] at hhd
-    subst hhd
-    rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hfi', hhd', hncz, hncs, hxz, hxs, -, -⟩
-    · simp [ExprSpec.apps, noNC, outside] at hnc
-    · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
-      simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
-      exact auxN _ kf hsr kf _ _ z _ (Nat.le_refl _) hxz hncz
+  rw [← (Gen.at_place hsh).1]
+  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hhd', hncz, hncs, hxz, hxs, -, -⟩
+  · simp [ExprSpec.apps, noNC, outside] at hnc
+  · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
+    simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
+    exact auxN _ kf hsr kf _ _ z _ (Nat.le_refl _) hxz hncz
 
 end Bridge.Close

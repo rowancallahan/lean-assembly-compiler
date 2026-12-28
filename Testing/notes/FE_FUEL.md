@@ -48,7 +48,7 @@ that is the whole body of a clause followed by another clause (nano ends a match
 | `def f (n : Nat) (a : T) : R := match n with \| 0 => .. \| k + 1 => ..` | done since: `COUNTER.md` |
 | `Nat.succ k`, `.succ k`, `Nat.zero`, `.zero` | the lexer rejects `.`; needs Lex2Spec/Lex2/Lex2Sound first |
 | `(n)`, `(n + 1)`, `(0)` in patterns; `(Nat) →`, `(n : Nat) →` in the type | not safe as a context-free token rewrite (it would also accept texts Lean rejects); belongs in ParSpec/Par1 |
-| fuel parameter not first | the recogniser and the loop code generator fix fuel = first parameter; parser + codegen change |
+| fuel parameter not first | done since: `COUNTER.md` |
 | a `match` as a whole clause body before the next clause | match-end rule in `dsM` (the FE-MATCH session's area) |
 | fuel expressions at call sites: `f (len' x + 1)`, `f (len' x * 2)`, `f x.length`, `f (len x).toNat` | **stopped.** The fuel argument is a literal or a plain `Nat` name today. An expression needs `Nat` arithmetic in the expression semantics with a bound (a `Nat` has no size limit, the machine word does), i.e. a change to the trusted Sem/ExprSpec and the bridge. Not a desugarer job; needs an owner decision. `x.length` also needs the lexer `.`. |
 

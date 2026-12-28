@@ -389,8 +389,8 @@ variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)
 
 /-- what the context supplies: the callees' and the loop's signatures, and no def named like a primitive -/
 structure CxOK : Prop where
-  defs : ∀ (i : Nat) (d : DefI), cx.defs[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some (d.params.map psSh, d.res)
-  self : cx.loop = true → cx.self.1 ∉ resNames ∧ sig cx.self.1 = some (.nt :: cx.self.2.map psSh, cx.res)
+  defs : ∀ (i : Nat) (d : DefI), cx.defs[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res)
+  self : cx.loop = true → cx.self.1 ∉ resNames ∧ sig cx.self.1 = some (mv cx.j (.nt :: cx.self.2.map psSh), cx.res)
   prims : ∀ n, VType.primSig n ≠ none → sig n = none
 
 /-- **the node invariant** -/
@@ -405,6 +405,33 @@ abbrev XM : MotN := fun bs exp _ x os => XOK sig (ctx bs) x (os.getD cx.res) ∧
 abbrev XA : MotA := fun bs ps _ xs => XL sig (ctx bs) xs (ps.map psSh)
 
 variable {sig cx}
+
+theorem mapM_mv {α β : Type} {f : α → Option β} (j : Nat) {xs : List α} {ys : List β} (h : xs.mapM f = some ys) :
+    (mv j xs).mapM f = some (mv j ys) := by
+  have split : ∀ (n : Nat) {xs : List α} {ys : List β}, xs.mapM f = some ys → (xs.take n).mapM f = some (ys.take n) ∧ (xs.drop n).mapM f = some (ys.drop n) := by
+    intro n; induction n with
+    | zero => intro xs ys h; exact ⟨by simp, by simpa using h⟩
+    | succ n ih =>
+      intro xs ys h
+      cases xs with
+      | nil => simp at h; subst h; simp
+      | cons x xs =>
+        simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+        obtain ⟨y, hy, ys, hys, rfl⟩ := h
+        obtain ⟨h1, h2⟩ := ih hys
+        exact ⟨by simp [hy, h1], by simpa using h2⟩
+  cases xs with
+  | nil => simp at h; subst h; rfl
+  | cons x xs =>
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨y, hy, ys, hys, rfl⟩ := h
+    obtain ⟨h1, h2⟩ := split j hys
+    simp [mv, List.mapM_append, h1, h2, hy]
+
+/-- arguments moved to their places in the source -/
+theorem XL_mv {Γ : List Sh} (j : Nat) {xs : List X} {ss : List Sh} (h : XL sig Γ xs ss) : XL sig Γ (mv j xs) (mv j ss) := by
+  obtain ⟨⟨k, hk⟩, h2⟩ := h
+  exact ⟨⟨k, fun k' hk' => mapM_mv j (hk k' hk')⟩, fun x hx => h2 x (mv_mem.1 hx)⟩
 
 /-- a branch at the `ite`'s shape `r` -/
 theorem branch {bs : Bs} {exp : Option Sh} {x : X} {ts : Option Sh} {r : Sh}
@@ -489,7 +516,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
   call := by
     intro bs exp i as d xs h1 _ _ na
     obtain ⟨hn, hs⟩ := H.defs i d h1
-    exact ⟨call_ok hn (.inl hs) na, by simp⟩
+    exact ⟨call_ok hn (.inl hs) (mv_map psSh d.cj d.params ▸ XL_mv d.cj na), by simp⟩
   self := by
     -- G5: a non-tail self-call, `d` applied to the fuel binder and the rest
     intro bs exp i a0 rest d fi b xs h1 _ _ hph hfi _ _ _ na
@@ -500,7 +527,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
       | nil => rw [hp] at hph; cases hph
       | cons p ps => rw [hp] at hph; simp only [List.head?_cons, Option.some.injEq] at hph; subst hph; rfl
     refine ⟨call_ok hn (.inl hs) ?_, by simp⟩
-    rw [hps]; simpa [psSh] using XL_cons hfv na
+    rw [← mv_map, hps]; exact XL_mv d.cj (by simpa [psSh] using XL_cons hfv na)
   nil := by
     refine ⟨fun _ _ => ⟨nilL_ok sig _, by simp⟩, fun _ _ => ?_⟩
     have hb : VType.primSig "bnew" = some ([], .bf) := rfl
@@ -519,12 +546,12 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
     have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
     have hxe : XOK sig (ctx bs) x (psSh p) := by simpa using ne.1
     have hxs := single_XL hxe (single_eq hlen hp) hm
-    exact ⟨call_ok hn (.inl hsig) (XL_cons hfv hxs), fun _ => hexp⟩
+    exact ⟨call_ok hn (.inl hsig) (XL_mv cx.j (XL_cons hfv hxs)), fun _ => hexp⟩
   contp := by
     intro bs exp cs fi xs hexp hloop hfi _ _ na
     obtain ⟨hn, hsig⟩ := H.self hloop
     have hfv : XOK sig (ctx bs) (.bv fi) .nt := bv_ok sig (findB_ctx (p := .fuel) (fun b hb => by simpa using hb) hfi)
-    exact ⟨call_ok hn (.inl hsig) (XL_cons hfv na), fun _ => hexp⟩
+    exact ⟨call_ok hn (.inl hsig) (XL_mv cx.j (XL_cons hfv na)), fun _ => hexp⟩
   anil := fun _ _ _ h => inps_ok sig h
   acons := by
     intro bs ps a as n p ps' ix x rest hl hix _ _ na nas

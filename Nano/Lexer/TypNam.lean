@@ -24,7 +24,8 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     intro n x h
     by_cases e : n = 1 <;> simp [T10 h, e, hz]
   cases el : local? ss s.env (14 :: m) with
-  | some c =>
+  | some cn =>
+    obtain ⟨c, cn⟩ := cn
     rw [el] at T; obtain ⟨pt, T1, T2⟩ := T
     simp only [nameR, el]
     obtain ⟨q', x', k', a', b', a0, a1, a2, a3, R1, -, -, -, R2, -, -, R3, R4, R5⟩ := T1.trow Wd
@@ -40,7 +41,39 @@ theorem t220_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have c1 : pt + 1 - 1 = pt := by simp
     have e11 : pt + 1 = 11 ↔ pt = 10 := by rw [show (11 : UInt64) = 10 + 1 from rfl, UInt64.add_left_inj]
     simp only [T2, beq_iff_eq, e11, n0, n1, ite_false, show ¬ ((0 : UInt64) = 1) by decide, c6, c7, c1, w7, w8]
-    rw [t208_eq L (by omega) ⟨m, _, rfl, hm⟩ (s := none) rfl _ _ _ _ _ (by omega) R2 R3, ← valW_eq (nam_of ht hm)]
+    -- the canonical name
+    rcases e : pieces m with _ | ⟨n0, ps⟩
+    · exact absurd e (pieces_ne m)
+    have SC := scope_ok L (by omega) (i := i + 1) (by omega) hm e S hh
+    simp only [local?, List.tail_cons, e, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at el
+    obtain ⟨c0, el, c1, w, ep, rfl, rfl⟩ := el
+    rw [el] at SC; simp only at SC; obtain ⟨-, q2, x2, pt2, -, S2, S3, -⟩ := SC
+    have l3 := S2.rd (by omega) 3 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at l3
+    obtain ⟨P1, P2, P3⟩ := t263_ok L 16777216 (i + 1) m _ n0 ps (by omega) (by omega) hm e
+    have nd : n0.dropLast = 14 :: slice t (i + 1).toNat (t263 16777216 t (i + 1)).toNat := by rw [P3]; exact List.dropLast_concat (l₁ := 14 :: _)
+    have b256 : ∀ k ∈ t, k ≠ 256 := fun k hk e => by have := ht.2.1 k hk; rw [e] at this; exact absurd this (by decide)
+    have L' := P1.2.1
+    have hw : ∀ o, t265 16777216 t u (bget u (t202 16777216 t u (i + 1) h + 3)) (t263 16777216 t (i + 1)) (t6 16777216 t i (t263 16777216 t (i + 1)) o) =
+        o ++ (n0.dropLast ++ w).dropLast := fun o => by
+      obtain ⟨G1, G2, G3⟩ := t265_ok L b256 (by omega) Wd 16777216 c0 pt2 _ ps c1 w (t6 16777216 t i (t263 16777216 t (i + 1)) o) (by omega) S3 P1 ep
+      have w0 : w ≠ [] := by intro h; rw [h] at G2; simp at G2
+      rw [l3, G1, copy_ok ht (by omega) (by omega), List.dropLast_append_of_ne_nil w0, nd]
+      have : slice t i.toNat (t263 16777216 t (i + 1)).toNat = 14 :: slice t (i + 1).toNat (t263 16777216 t (i + 1)).toNat := by
+        have hd : (slice t i.toNat j.toNat).head? = some 14 := by rw [hs]; rfl
+        have : t.drop i.toNat = 14 :: t.drop (i.toNat + 1) := by
+          have hl : i.toNat < t.length := by omega
+          unfold slice at hd; rw [drop_cons' hl, show j.toNat - i.toNat = (j.toNat - i.toNat - 1) + 1 by omega, List.take_succ_cons] at hd
+          simp only [List.head?_cons, Option.some.injEq] at hd; rw [drop_cons' hl, hd]
+        unfold slice; rw [this, hi1, show (t263 16777216 t (i + 1)).toNat - i.toNat = ((t263 16777216 t (i + 1)).toNat - (i.toNat + 1)) + 1 by omega, List.take_succ_cons]
+      rw [this]; simp
+    have nn : Nam (n0.dropLast ++ w) := by
+      obtain ⟨-, G2, G3⟩ := t265_ok L b256 (by omega) Wd 16777216 c0 pt2 _ ps c1 w o (by omega) S3 P1 ep
+      have w0 : w ≠ [] := by intro h; rw [h] at G2; simp at G2
+      refine ⟨slice t (i + 1).toNat (t263 16777216 t (i + 1)).toNat ++ w, by rw [nd]; simp, by simp [w0], by rw [List.dropLast_append_of_ne_nil w0, List.append_assoc, G2], fun k hk => ?_⟩
+      rcases List.mem_append.1 hk with hk | hk
+      · exact b256 k (List.mem_of_mem_drop (List.mem_of_mem_take hk))
+      · exact G3 k hk
+    rw [t266_eq (by omega) hw _ _ _ _ _ (by omega) R2 R3, show (n0.dropLast ++ w).dropLast = hole (n0.dropLast ++ w) none by simp [hole, suf], ← valW_eq nn]
     exact atom_ok hu Wd H T1 hij hj o _ (Z T1)
   | none =>
     rw [el] at T; simp only at T

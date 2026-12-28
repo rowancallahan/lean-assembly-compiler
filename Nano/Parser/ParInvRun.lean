@@ -26,6 +26,7 @@ import Nano.Parser.ParInvExpr2
 import Nano.Parser.ParInvBuild
 import Nano.Parser.ParInvCall
 import Nano.Parser.ParInvArg
+import Nano.Parser.ParInvRot
 import Nano.Parser.ParInvAtom
 import Nano.Parser.ParInvArgName
 import Nano.Parser.ParInvPrev
@@ -77,12 +78,12 @@ theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k 
 theorem rep_tok0 {h ts : Buf} {st : St} {fs : List Frame} {toks : List Tok} (hT : TokL ts toks) (r : Rep h ts st fs) :
     TokAt h 0 toks := tokAt_of r.tokens.word r.tsLen r.tokens.count hT 0 (Nat.zero_le _) rfl
 
-/-- `hprev` of task 73 from the reachability obligation "the token before `afterColon` is no numeral" -/
-theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List Frame} {st : St}
-    (r : Rep h ts st (.afterColon :: fs)) (hR : Reach toks (.afterColon :: fs) st) :
+/-- `hprev` of tasks 73 and 74 from the reachability obligation "the token before is no numeral" -/
+theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} {fs : List Frame} {st : St}
+    (hf : f.isHdr = true) (r : Rep h ts st (f :: fs)) (hR : Reach toks (f :: fs) st) :
     bget h (d11 + bget h 3 - 1) = 35 → prevTok st = some (.k 35) := by
   intro hc
-  obtain ⟨t, ht, hnum⟩ := reach_prev hR
+  obtain ⟨t, ht, hnum⟩ := reach_prev hf hR
   obtain ⟨hall, ⟨pre, hpre⟩⟩ := hR.toks
   simp only [ParRun.init] at hall hpre
   have hp : prevTok st = pre.getLast? := by
@@ -105,7 +106,7 @@ theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {fs : List F
 
 /-- **one running step** of every frame but `.defs` / `.defClose` -/
 theorem step_sim {h ts : Buf} {toks : List Tok} 
-    (hprev : ∀ {fs st}, Rep h ts st (.afterColon :: fs) → Reach toks (.afterColon :: fs) st →
+    (hprev : ∀ {f fs st}, f.isHdr = true → Rep h ts st (f :: fs) → Reach toks (f :: fs) st →
       bget h (d11 + bget h 3 - 1) = 35 → prevTok st = some (.k 35))
     {f : Frame} {fs : List Frame} {st : St} (r : Rep h ts st (f :: fs)) (hR : Reach toks (f :: fs) st)
     (hf : f ≠ .defs) (hf2 : f ≠ .defClose) (hs : bget (step h) 0 ≠ 0) :
@@ -119,7 +120,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm
   dsimp only at sm1 sm2 sm3 sm4 sm6 sm9
   have hv4 : st.vals.length ≤ 4096 := r.arena.valsLe
-  have hnni : st.cur.nni < 2 ^ 63 := by
+  have hnni1 : st.cur.nni < 2 ^ 63 - 1 := by
     have rD := r.defs
     have hfd : f.isDefs = false := by cases f <;> first | rfl | exact absurd rfl hf
     have hD2 : inDefF (f :: fs) = true := by
@@ -128,6 +129,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     have := rD.curRow.1.1.pfit
     have := reach_nni hR
     unfold NniOK at this; omega
+  have hnni : st.cur.nni < 2 ^ 63 := by omega
   cases f with
   | expr m md => exact h_expr r hs
   | binLoop m => simp [effF, St.g] at hg; exact h_binLoop r (by intro e; simp [e] at hg) hs
@@ -146,8 +148,25 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | mkPair => simp [effF, St.g] at hg; exact h_mkPair r (hN rfl) hg.1 hsv sm6 hs
   | argAtom => exact h_argAtom r (hN rfl) hs
   | args c k => exact h_args r hs
-  | mkCallN c d => simp [effF, St.g] at hg; exact h_mkCallN r hg.1.1 hs
-  | selfArgs nt => exact h_selfArgs r hD (hN rfl) (reach_selfP hR) hs
+  | mkCallN c d =>
+    simp [effF, St.g] at hg
+    have hal : st.vals.length - d = arity st c := by have := hg.1.2.1; cases c <;> simpa [arity, Ctx.arity, St.ctx] using this
+    refine h_mkCallN r hD hg.1.1 ?_ ?_ hs
+    · cases c with
+      | df j => have := hg.1.2.2.1; simp [calleeOK, Ctx.callTgt, St.ctx] at this ⊢; first | omega | exact this.1
+      | pr p => exact reach_prim32 hR ⟨d, Or.inr (Or.inr rfl)⟩
+    · rw [hal]
+      cases c with
+      | pr p => exact Nat.zero_le _
+      | df j =>
+        simp only [place, arity]
+        cases hj : (rows st)[j]? with
+        | none => exact Nat.le_refl _
+        | some dd => exact W.kinv.1 dd (List.mem_of_getElem? hj)
+  | selfArgs nt =>
+    simp [effF, St.g] at hg
+    exact h_selfArgs r hD (hN rfl) (W.kinv.2 (by simpa [St.ctx] using hg.1)) (W.kinv.1 _ (by simp [rows])) hs
+  | cntArg => exact h_cntArg r hs
   | argCheck c k =>
     simp [effF, St.g] at hg
     refine h_argCheck r hD hg.1.1 ?_ ?_ hs
@@ -160,7 +179,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     refine h_mkCall r hD (hN rfl) (by have := hg.1.1; omega) ?_ hs
     cases c with
     | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgtM, St.ctx] at this ⊢; first | omega | exact this.1
-    | pr p => exact reach_prim32 hR ⟨n, Or.inr rfl⟩
+    | pr p => exact reach_prim32 hR ⟨n, Or.inr (Or.inl rfl)⟩
   | letPairX tl => exact h_letPairX r hs
   | letPairY x tl => exact h_letPairY r hs
   | stash x => exact h_stash r
@@ -179,16 +198,16 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | assign i sz => simp [effF, St.g] at hg; exact h_assign r hD hg.1.1 (reach_assignTy hR) hnni sm1 sm3 hs
   | plainBody =>
     simp [effF, St.g] at hg
-    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
     obtain ⟨st', a, b⟩ := h_plainBody r hD hw hs; exact ⟨_, st', a, b⟩
   | afterColon =>
     simp [effF, St.g] at hg
-    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1
-    exact h_afterColon r hD hw hnni (hprev r hR) hs
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
+    exact h_afterColon r hD hw hnni1 sm3 (hprev rfl r hR) hs
   | stateTy =>
     simp [effF, St.g] at hg
     obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
-    exact h_stateTy r hD hw hnni sm2 sm3 hs
+    exact h_stateTy r hD hw hnni sm2 sm3 (hprev rfl r hR) hs
   | armsStart =>
     simp [effF, St.g] at hg
     obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
@@ -196,6 +215,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | armBind stp b0 =>
     simp [effF, St.g] at hg
     exact h_armBind r hD (by have := hg.1.2.1; simpa [Ctx.npar, St.ctx, rows] using this) hs
+  | armCnt stp b0 => exact h_armCnt r hD hs
   | zeroDone => simp [effF, St.g] at hg; exact h_zeroDone r hD (by intro e; simp [e] at hg) hs
   | mkLoop => exact h_mkLoop r hD (hN rfl) hs
   | defEnd => exact h_defEnd r hD sm1 sm4 hs
@@ -238,7 +258,7 @@ theorem step_any {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} 
   by_cases hc : f = .defClose
   · subst hc; have e := reach_defClose hR; subst e
     obtain ⟨k, st', a, b⟩ := h_defClose r; exact ⟨k, st', a, by simpa using b⟩
-  · exact step_sim (fun r hR => hprev_of hT r hR) r hR hf hc hs
+  · exact step_sim (fun hf r hR => hprev_of hT hf r hR) r hR hf hc hs
 
 /-- **Layer 3 meets `RepAPI`** -/
 theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :

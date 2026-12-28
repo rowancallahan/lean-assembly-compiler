@@ -554,18 +554,18 @@ theorem t344_sound (t : Buf) (L : t.length < 16777216) (h : t344 t ≠ []) : val
   have hl := go_len _ _ _ _ _ g1; simp at hl
   rw [g2] at h ⊢
   have hr : r.length < 2 ^ 62 := by omega
-  have hc : ((if bsize t < bsize r then (if (bget t 0 == 107) = true then (if (bget t 3 == 35) = true then k0 else 1) else 1) else 0) == 1) = true ↔
-      (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 35)) := by
+  have hc : ((if bsize t < bsize r then (if (bget t 0 == 107) = true then (if (bget t 3 == 37) = true then k0 else 1) else 1) else 0) == 1) = true ↔
+      (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 37)) := by
     have e1 : bsize t < bsize r ↔ t.length < r.length := by
       rw [UInt64.lt_iff_toNat_lt]; simp only [bsize]
       simp; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     have e2 : bget t 0 = t.getD 0 0 := BufL.bget_eq_getD t 0
     have e3 : bget t 3 = t.getD 3 0 := BufL.bget_eq_getD t 3
     rw [← e1, e2, e3]
-    by_cases a : bsize t < bsize r <;> by_cases b : t.getD 0 0 = 107 <;> by_cases c : t.getD 3 0 = 35 <;> simp_all [k0]
-  have hh : ∀ X Y : Buf, (if ((if bsize t < bsize r then (if (bget t 0 == 107) = true then (if (bget t 3 == 35) = true then k0 else 1) else 1) else 0) == 1) = true then X else Y) =
-      if (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 35)) then X else Y := by
-    intro X Y; by_cases a : (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 35))
+    by_cases a : bsize t < bsize r <;> by_cases b : t.getD 0 0 = 107 <;> by_cases c : t.getD 3 0 = 37 <;> simp_all [k0]
+  have hh : ∀ X Y : Buf, (if ((if bsize t < bsize r then (if (bget t 0 == 107) = true then (if (bget t 3 == 37) = true then k0 else 1) else 1) else 0) == 1) = true then X else Y) =
+      if (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 37)) then X else Y := by
+    intro X Y; by_cases a : (t.length < r.length ∧ ¬ (t.getD 0 0 = 107 ∧ t.getD 3 0 = 37))
     · rw [ite_eq_left (hc.2 a), ite_eq_left a]
     · rw [ite_eq_right (mt hc.1 a), ite_eq_right a]
   rw [hh] at h ⊢

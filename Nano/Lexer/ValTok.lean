@@ -305,7 +305,7 @@ theorem vals_id {ts : List UInt64} (h : noVal (ts.length + 1) ts [0] 0 = true) (
   unfold vals
   rw [noVal_go _ _ _ _ h (by simp) [0] (.same 0 (by omega) .nil) _ (by omega), Option.bind_some]
   dsimp only
-  have : ¬ (ts.length < ts.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 35)) := fun h => Nat.lt_irrefl _ h.1
+  have : ¬ (ts.length < ts.length ∧ ¬ (ts.getD 0 0 = 107 ∧ ts.getD 3 0 = 37)) := fun h => Nat.lt_irrefl _ h.1
   rw [ite_eq_right this]
   exact ite_eq_left hl
 

@@ -111,7 +111,7 @@ def bodyOkB (sig : String → Option (List Sh × Sh)) (kf : Nat) (d : Name) (ps 
   (noNC b && xsh sig kf ps.reverse b == some res) ||
   match b with
   | .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) =>
-    fi + 1 == ps.length && ps.head? == some .nt && noNC z && noNC s && xsh sig kf ps.reverse z == some res &&
+    ps.reverse[fi]? == some .nt && noNC z && noNC s && xsh sig kf ps.reverse z == some res &&
       xsh sig kf (.nt :: ps.reverse) s == some res && sc ps.length (N d (loopZPos ls Mo fi) ps.reverse z) &&
       sc (ps.length + 1) (N d (loopSPos ls Mo fi z T) (.nt :: ps.reverse) s)
   | _ => false
@@ -202,8 +202,8 @@ theorem bodyOk_of {sig kf d ps res b} (h : bodyOkB sig kf d ps res b = true) : B
     split at h
     · rename_i _ ls Mo fi z T s _
       simp only [Bool.and_eq_true, beq_iff_eq] at h
-      obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-      exact ⟨ls, Mo, fi, z, T, s, rfl, h1, h2, h3, h4, h5, h6, h7, h8⟩
+      obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+      exact ⟨ls, Mo, fi, z, T, s, rfl, h2, h3, h4, h5, h6, h7, h8⟩
     · cases h
 
 theorem progOk_of {kf : Nat} {o : List (String × X × X)} (h : progOkB kf o = true) :

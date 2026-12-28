@@ -18,11 +18,11 @@ partial def nd : Nd → String
 def shS : Sh → String
   | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
-def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}⟩"
+def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
 def daS (d : DefA) : String :=
   s!"\{ id := {d.id}, npw := {d.npw}, nslots := {d.nslots}, kind := {d.kind}, nres := {d.nres}, body := {nd d.body} }"
 def tokS : Tok → String | .k t => s!"(.k {t})" | .num v => s!"(.num {v})" | .id n => s!"(.id {n})"
-instance : Inhabited DefI := ⟨⟨[], [], .uw, false, 0⟩⟩
+instance : Inhabited DefI := ⟨⟨[], [], .uw, false, 0, 0⟩⟩
 instance : Inhabited DefA := ⟨⟨0, 0, 0, 0, 0, .const 0⟩⟩
 def lst {α} (f : α → String) (l : List α) : String := s!"[{",".intercalate (l.map f)}]"
 

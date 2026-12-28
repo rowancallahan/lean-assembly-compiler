@@ -2,6 +2,7 @@
 The decision term of a `<` holds the operands with their leading unused `let`s dropped (`X.dropHead`), so the work is to show that dropping a `let` (lowering the
 variables above it) keeps the property. -/
 import Nano.Expr.ExprSpec
+import Nano.Parser.ParInduct
 namespace ExprSpec
 open ParSpec
 
@@ -344,7 +345,7 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
       · cases h
       · exact self_dd as _ _ hn _ _ h
     · obtain ⟨xs, h1, h⟩ := Option.bind_eq_some_iff.1 h
-      cases h; exact dd_app hn (args_dd as _ _ _ h1)
+      cases h; exact dd_app hn (fun y hy => args_dd as _ _ _ h1 y (mv_mem.1 hy))
   | .nil l, _, _, x, _, h => by
     simp only [emit, Option.some.injEq] at h; cases l <;> cases h <;> rfl
   | .prim p as, bs, exp, x, sh, h => by
@@ -373,7 +374,7 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
       obtain ⟨xs, h2, h⟩ := Option.bind_eq_some_iff.1 h
       cases h
       refine dd_app hd2 (fun y hy => ?_)
-      rcases List.mem_cons.1 hy with rfl | hy
+      rcases List.mem_cons.1 (mv_mem.1 hy) with rfl | hy
       · rfl
       · obtain ⟨q, _, h3⟩ := mapM_mem h2 y hy
         split at h3
@@ -384,7 +385,7 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
         obtain ⟨xs, h2, h⟩ := Option.bind_eq_some_iff.1 h
         cases h
         refine dd_app hd2 (fun y hy => ?_)
-        rcases List.mem_cons.1 hy with rfl | hy
+        rcases List.mem_cons.1 (mv_mem.1 hy) with rfl | hy
         · rfl
         · exact args_dd cs _ _ _ h2 y hy
       · cases h
@@ -427,7 +428,7 @@ theorem self_dd : ∀ (as : List Na) (bs : Bs) (d : DefI), nameS d.name ≠ "ite
     obtain ⟨xs, h1, h⟩ := Option.bind_eq_some_iff.1 h
     cases h
     refine dd_app hn (fun y hy => ?_)
-    rcases List.mem_cons.1 hy with rfl | hy
+    rcases List.mem_cons.1 (mv_mem.1 hy) with rfl | hy
     · rfl
     · exact args_dd rest _ _ _ h1 y hy
 end

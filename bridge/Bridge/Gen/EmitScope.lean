@@ -228,12 +228,12 @@ theorem emit_cl : EmitCl cx SM SA where
   call := by
     intro bs exp i as d xs _ _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
     show scX _ _ = true
-    simpa [scX_apps, scX] using na
+    simpa [scX_apps, scX, mv_mem] using na
   self := by
     -- G5 self-call: the def applied to the fuel binder and the rest
     intro bs exp i a0 rest d fi b xs _ _ _ _ hfi _ _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
     show scX _ _ = true
-    simpa [scX_apps, scX, findB_lt hfi] using na
+    simpa [scX_apps, scX, mv_mem, findB_lt hfi] using na
   nil := ⟨fun _ _ => by show scX _ _ = true; simp [scX], fun _ _ => by show scX _ _ = true; simp [scX]⟩
   prim := by
     intro bs exp p as xs _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
@@ -243,11 +243,11 @@ theorem emit_cl : EmitCl cx SM SA where
     intro bs exp e fi p x xs _ _ hfi _ _ _ hm ne
     have := single_sc ne hm
     show scX _ _ = true
-    simpa [scX_apps, scX] using And.intro (findB_lt hfi) this
+    simpa [scX_apps, scX, mv_mem] using And.intro (findB_lt hfi) this
   contp := by
     intro bs exp cs fi xs _ _ hfi _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
     show scX _ _ = true
-    simpa [scX_apps, scX] using And.intro (findB_lt hfi) na
+    simpa [scX_apps, scX, mv_mem] using And.intro (findB_lt hfi) na
   anil := fun _ _ _ h => inps_sc h
   acons := by
     intro bs ps a as n p ps' ix x rest _ hix _ _ na nas y hy
@@ -281,24 +281,24 @@ theorem scX_piX (r : Sh) (k : Nat) : ∀ ps : List Ps, scX k (piX ps (shTy r)) =
 
 theorem emitDef_scope {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
     (h : emitDef ds nat di b = some (ty, v)) :
-    ∃ bx, v = lamX di.params bx ∧ EngineLam.wfk di.params.length (tr bx) = true ∧ EngineLam.wfk 0 (tr ty) = true := by
+    ∃ bx, v = lamX (mv di.cj di.params) bx ∧ EngineLam.wfk di.params.length (tr bx) = true ∧ EngineLam.wfk 0 (tr ty) = true := by
   have hty := emitDef_ty h
   rw [tr_wfk, hty]
   refine ?_
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h
-  have hbl : (binders 0 di.params []).length = di.params.length := by simp [binders_len]
+  have hbl : (srcV di.cj (binders 0 di.params [])).length = di.params.length := XshProg.src_len _ _
   split at h
   · rename_i z s
     split at h
     · cases h
     rename_i hhead
     simp only [bind, Option.bind] at h
-    rcases hz : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
+    rcases hz : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz] at h <;> simp only at h
     · cases h
-    rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+    rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
       simp only at h
     · cases h
     split at h
@@ -314,11 +314,11 @@ theorem emitDef_scope {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na}
       rw [tr_wfk]
       simp only [List.length_cons] at h2
       rw [hbl] at h1 h2 ⊢
-      have hl : di.params.length - 1 < di.params.length := by rw [hps]; simp
+      have hl : di.params.length - 1 - di.cj < di.params.length := by rw [hps]; simp; omega
       simp [scX_apps, scX, scX_shTy, h1, h2, hl]
     · cases h
   · simp only [bind, Option.bind] at h
-    rcases hb : emit cx (binders 0 di.params []) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
+    rcases hb : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;> rw [hb] at h <;> simp only at h
     · cases h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -343,6 +343,6 @@ theorem emitXs_scope {src : List UInt8} {o : List (String × X × X)} (h : emitX
   cases hs
   rw [List.length_map, strip_lamX] at hb
   cases hb
-  simpa using hw
+  simpa [mv_length] using hw
 
 end Bridge.Gen.EmitScope

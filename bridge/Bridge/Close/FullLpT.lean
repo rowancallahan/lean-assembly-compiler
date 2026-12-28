@@ -161,14 +161,11 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     (hddz : DdAll z) (hdds : DdAll s)
     (hite : AuxIte (sigOf (renameProg o)) kf (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s) :
     ∃ K0, ∀ K, K0 ≤ K → LpPartsT (lpT o kf) Gen.fragEqs K (sigOf (renameProg o)) kf (groupsOf kf (renameProg o)) e.1
-      ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
-  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
+      (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) (lpSAux o kf e ps ls Mo fi z T0 s) (.regular 1) := by
+  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hsh⟩ := hc
   obtain ⟨n, ty, v⟩ := e
-  cases ps with
-  | nil => simp at hhd
-  | cons a ps' =>
-  simp only [List.head?_cons, Option.some.injEq] at hhd
-  subst hhd
+  obtain ⟨hps, hcf⟩ := Gen.at_place hsh
+  have hps' : mv (Gen.placeOf ps fi) (Sh.nt :: restOf ps fi) = ps := hps.symm
   obtain ⟨hnd, hres⟩ := Gen.ProgAll.emitXs_names hsrc
   have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
   have hN := namesOk_renameProg hnd hdot
@@ -181,7 +178,7 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
   have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
     simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hprog
     exact hprog.1.1.1 _ hmem
-  have hbo : BodyOk (sigOf (renameProg o)) kf (trName n) (Sh.nt :: ps') res
+  have hbo : BodyOk (sigOf (renameProg o)) kf (trName n) ps res
       (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) := by
     unfold Gen.entryOkB at hok
     simp only [hsig, hbody, Bool.and_eq_true] at hok
@@ -190,25 +187,25 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
   have hdef := Gen.defTab_names (kf := kf) hN (fun p hp => by rw [hmain] at hp; cases hp; rfl)
   have hph := progHeads_deq (kf := kf) hnm
   have hx := closeTab_ext hph
-  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hfi', hhd', hncz, hncs, hxz, hxs, -, -⟩
+  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hhd', hncz, hncs, hxz, hxs, -, -⟩
   · simp [ExprSpec.apps, noNC, outside] at hnc
   · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
     simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
-    have hd := GenCases.defEqs_loop (sig := sigOf (renameProg o)) (k := kf) (n := n) hsig hbody hfi hhd'
+    have hd := GenCases.defEqs_loop (sig := sigOf (renameProg o)) (k := kf) (n := n) hsig hbody hps hcf
     have hKz : KTab (sigOf (renameProg o)) (Gen.progHeadsF kf (renameProg o)) kf (trName n) (loopZPos ls Mo fi)
-        (Sh.nt :: ps').reverse z :=
+        ps.reverse z :=
       fun t ht m h hh => Gen.fragTab_aux hnd' hinj hA t (List.mem_flatMap.2 ⟨_, hmem, hd.2.2.1 t ht⟩) m h hh
     have hKs : KTab (sigOf (renameProg o)) (Gen.progHeadsF kf (renameProg o)) kf (trName n)
-        (loopSPos ls Mo fi z T0) (.nt :: (Sh.nt :: ps').reverse) s :=
+        (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s :=
       fun t ht m h hh => Gen.fragTab_aux hnd' hinj hA t (List.mem_flatMap.2 ⟨_, hmem, hd.2.2.2 t ht⟩) m h hh
     obtain ⟨hnz, hns⟩ := nok_loop hN hmain hsr hnm hmem hok hsig hbody haz has hddz hdds
     have tz := tyN hdef hsr hx (k := kf) (Nat.le_refl _) hxz hncz hKz
     have ts := tyN hdef hsr hx (k := kf) (Nat.le_refl _) hxs hncs hKs
     have hsAux : ∀ p ∈ auxRecs (sigOf (renameProg o)) kf (trName n) (loopSPos ls Mo fi z T0)
-        (.nt :: (Sh.nt :: ps').reverse) s,
+        (.nt :: ps.reverse) s,
         (∃ hd : Head, closeTab (Gen.progHeadsF kf (renameProg o)) p.1 = some hd ∧ hd.ps = []) ∧
-          ∃ g ∈ (lpSAux o kf (n, ty, v) (Sh.nt :: ps') ls Mo fi z T0 s).map RK.toG, p ∈ defsOf g := by
+          ∃ g ∈ (lpSAux o kf (n, ty, v) ps ls Mo fi z T0 s).map RK.toG, p ∈ defsOf g := by
       intro p hp
       obtain ⟨t, ht, r, hd, hr, hpm, hah, hps⟩ := auxRecs_rec _ kf (trName n) _ _ _ hite p hp
       refine ⟨⟨hd, hx _ _ (hKs t ht _ _ hah), hps⟩, r.toG, List.mem_map.2 ⟨r, ?_, rfl⟩, hpm⟩
@@ -217,7 +214,8 @@ theorem lpPartsT_full {o : List (String × X × X)} {kf : Nat} {e : String × X 
     obtain ⟨K2, h2⟩ := hns
     obtain ⟨K3, h3⟩ := tz
     obtain ⟨K4, h4⟩ := ts
-    refine ⟨K1 + K2 + K3 + K4, fun K hK => ⟨h1 K (by omega), h2 K (by omega), h3 K (by omega), h4 K (by omega), ?_⟩⟩
-    exact auxInB_of hsAux
+    refine ⟨K1 + K2 + K3 + K4, fun K hK => ⟨by rw [hps']; exact h1 K (by omega), by rw [hps']; exact h2 K (by omega),
+      by rw [hps']; exact h3 K (by omega), by rw [hps']; exact h4 K (by omega), ?_⟩⟩
+    rw [hps']; exact auxInB_of hsAux
 
 end Bridge.Close

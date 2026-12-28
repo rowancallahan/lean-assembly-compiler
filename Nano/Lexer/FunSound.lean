@@ -116,6 +116,37 @@ theorem head_bget (t : Buf) (p : UInt64) (hp : p.toNat < t.length) : (t.drop p.t
 theorem bget_end {t : Buf} {p : UInt64} (hp : t.length ≤ p.toNat) : bget t p = 0 := by
   rw [BufL.bget_eq_getD, getD_none hp]
 
+/-- a bare `Nat` before an `→` (t157) -/
+theorem t157_eq : ∀ (n : Nat) (t : Buf) (p s : UInt64), t.length < 16777216 → p.toNat ≤ t.length → t.length - p.toNat ≤ n →
+    (t157 n t p s == 1) = hasNat (s == 1) (t.drop p.toNat)
+  | 0, t, p, s, _, hp, hn => by
+    rw [List.drop_eq_nil_of_le (by omega)]; rfl
+  | n + 1, t, p, s, ht, hp, hn => by
+    simp only [t157]
+    by_cases hlt : p < bsize t
+    case neg =>
+      have := (not_congr (lt_bsize ht)).1 hlt
+      rw [ite_eq_right hlt, List.drop_eq_nil_of_le (by omega)]; rfl
+    have hl := (lt_bsize ht).1 hlt
+    have h1 := add1 (p := p) (by omega)
+    rw [ite_eq_left hlt, t112_one, head_bget t p hl, hasNat]
+    by_cases hk : isTy (bget t p) = true
+    case neg => rw [ite_eq_right hk]; simp [hk]
+    have h17 : (t.drop (p.toNat + 1)).head? = some 17 ↔ bget t (p + 1) = 17 := by
+      by_cases hl1 : p.toNat + 1 < t.length
+      · rw [← h1, head_bget t (p + 1) (by omega)]; simp
+      · rw [bget_end (p := p + 1) (by omega), List.drop_eq_nil_of_le (by omega)]; simp
+    have IH := t157_eq n t (p + 1) (if bget t p == 17 then 1 else 0) ht (by omega) (by omega)
+    have e1 : ((if bget t p == 17 then (1 : UInt64) else 0) == 1) = (bget t p == 17) := by cases bget t p == 17 <;> rfl
+    rw [e1, h1] at IH
+    rw [ite_eq_left hk, hk, Bool.true_and, ← IH]
+    have e2 : ((t.drop (p.toNat + 1)).head? == some 17) = (bget t (p + 1) == 17) := by
+      by_cases h : bget t (p + 1) = 17
+      · rw [bT h, h17.2 h]; rfl
+      · rw [bF h]; exact beq_eq_false_iff_ne.2 fun e => h (h17.1 e)
+    rw [e2]
+    cases s == 1 <;> cases bget t p == 35 <;> cases bget t (p + 1) == 17 <;> simp (config := {decide := true})
+
 theorem t115_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hi : i.toNat ≤ t.length) :
     t115 t i = if hdK (t.drop i.toNat) then 1 else 0 := by
   obtain ⟨a1, a2, a3, -⟩ := t113_sound 16777216 t i ht hi (by omega)
@@ -123,12 +154,6 @@ theorem t115_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hi : i.toNat 
   simp only []
   rw [a3]
   generalize t113 16777216 t i = j at *
-  have hh : (t.drop i.toNat).head? ≠ some 35 ↔ bget t i ≠ 35 := by
-    have h2 : (t.drop i.toNat).head? = some 35 ↔ bget t i = 35 := by
-      by_cases hl : i.toNat < t.length
-      · rw [head_bget t i hl]; simp
-      · rw [bget_end (by omega), List.drop_eq_nil_of_le (by omega)]; simp
-    rw [ne_eq, h2]
   by_cases hl : j.toNat < t.length
   case neg =>
     rw [bget_end (by omega), List.drop_eq_nil_of_le (by omega)]; simp (config := {decide := true})
@@ -142,13 +167,8 @@ theorem t115_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hi : i.toNat 
   rw [ite_eq_right (bN h9)]
   by_cases h18 : bget t j = 18
   · simp only [h18, beq_self_eq_true, ite_true]
-    by_cases h35 : bget t i = 35
-    · have := (not_congr hh).2 (by simpa using h35)
-      have : (t.drop i.toNat).head? = some 35 := by simpa using this
-      simp only [bT h35, ite_true, this, bne_self_eq_false, Bool.false_eq_true, ite_false]
-    · have := hh.2 h35
-      have e : ((t.drop i.toNat).head? != some 35) = true := by simpa using this
-      simp only [bF h35, Bool.false_eq_true, ite_false, e, ite_true]
+    rw [t157_eq 16777216 t i 1 ht hi (by omega), b11]
+    cases hasNat true (t.drop i.toNat) <;> rfl
   · rw [ite_eq_right (bN h18)]
     split
     · rename_i e; exact absurd (List.cons.inj e).1 h9

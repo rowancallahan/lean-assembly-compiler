@@ -75,16 +75,16 @@ if FULL:   # C (also the step `leanc`, in the kernel) and E, the emitter in nano
     e = f"{O}/E.src"; subprocess.run([sys.executable, f"{H}/build_E.py", e], check=True, stdout=subprocess.DEVNULL); add("E", "E", rd(e))
     add("C", "self_S_input", rd(f"{V}/self_S_input.txt"))
 
-# a program with a `structure`, an `inductive` or `Bool`: nano's term has pairs and numbers where Lean's has the structure, the constructor, the truth value, so the terms
-# cannot be compared here; Testing/nano/structnative/prove.py proves for structures that nano's text computes Lean's `m`; enums and `Bool`: values only (enumnative/run.sh)
-ST = {(s, n) for s, n, t in P if re.search(rb"(?m)^\s*(structure|inductive)\b|\bBool\b", re.sub(rb"--.*", b"", t))}; P = [p for p in P if p[:2] not in ST]
-print("not compared (structures, enums, Bool):", *sorted("/".join(x) for x in ST))
 # programs that are valid Lean and refused on purpose (numrule/refused.txt): the set gets them with written types, the originals are a set of their own
 GEN = ("C", "E", "ctr_fuzz", "fuzz-nanogen", "fuzz-feat", "fuzz-feat-mutants")
 if os.environ.get("DUMP"):   # for numrule/refused.py: the fixed programs, one file each; DUMP_GEN=1 (numrule/run.sh): the generated ones too
     for s, n, t in P:
         if s not in GEN or os.environ.get("DUMP_GEN"): f = f"{os.environ['DUMP']}/{s}/{n.replace('/', '_')}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(t)
     sys.exit(0)
+# a program with a `structure`, an `inductive` or `Bool`: nano's term has pairs and numbers where Lean's has the structure, the constructor, the truth value, so the terms
+# cannot be compared here; structures: Testing/nano/structnative/prove.py proves that nano's text computes Lean's `m`; enums and `Bool`: values (enumnative/run.sh)
+ST = {(s, n) for s, n, t in P if re.search(rb"(?m)^\s*(structure|inductive)\b|\bBool\b", re.sub(rb"--.*", b"", t))}; P = [p for p in P if p[:2] not in ST]
+print("not compared (structures, enums, Bool):", *sorted("/".join(x) for x in ST))
 sys.path.insert(0, f"{V}/numrule"); import refused as RF
 REF = RF.load(); Q = []; here = set()
 for s, n, t in P:

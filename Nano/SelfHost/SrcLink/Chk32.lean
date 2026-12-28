@@ -37,13 +37,5 @@ theorem lex240 : lexAll (x240.length + 1) x240 = some w240 := by decide +kernel
 theorem tok240 : tokens w240 = some S240 := by decide +kernel
 theorem nl240 : x240.getLast? = some 10 := by decide +kernel
 theorem chk240 : chkDef (pDef F D240 T240) di240 d240 T241 = true := by decide +kernel
-theorem lex241 : lexAll (x241.length + 1) x241 = some w241 := by decide +kernel
-theorem tok241 : tokens w241 = some S241 := by decide +kernel
-theorem nl241 : x241.getLast? = some 10 := by decide +kernel
-theorem chk241 : chkDef (pDef F D241 T241) di241 d241 T242 = true := by decide +kernel
-theorem lex242 : lexAll (x242.length + 1) x242 = some w242 := by decide +kernel
-theorem tok242 : tokens w242 = some S242 := by decide +kernel
-theorem nl242 : x242.getLast? = some 10 := by decide +kernel
-theorem chk242 : chkDef (pDef F D242 T242) di242 d242 T243 = true := by decide +kernel
 
 end SrcGen

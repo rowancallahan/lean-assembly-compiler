@@ -681,8 +681,26 @@ def v120 (h : Buf) (a b : UInt64) : Buf :=
         let h := v1 h 55 (0) (0);
         h
 
+/-- moves the entry `p + j` of the node stack to `p`; the entries before it move up by one -/
+def v206 : Nat → Buf → UInt64 → UInt64 → Buf
+  | 0, h, p, j => bset h 0 0
+  | n + 1, h, p, j =>
+    if j == 0 then h else
+    let x := bget h (d3 + p + j);
+    let y := bget h (d3 + p + j - 1);
+    let h := bset h (d3 + p + j) y;
+    let h := bset h (d3 + p + j - 1) x;
+    v206 n h p (j - 1)
+
+/-- 1 iff the node at `q` is a number or `len' x` (`ParSpec.cntOk`) -/
+def v215 (h : Buf) (q : UInt64) : UInt64 :=
+  if bget h q == 1 then 1 else if bget h q == 9 then (if bget h (q + 1) == 1 then 1 else 0) else 0
+
+/-- the arguments are read: a loop's counter becomes the first (its place in the source, plus 1, is the def's kind) -/
 def v121 (h : Buf) (a b : UInt64) : Buf :=
   let n := (bget h 8) - b;
+  let k := if a < d2 then bget h (d7+8*a+4) else 0;
+  let h := if k < 2 then h else if v215 h (d5 + 8 * (bget h (d3 + b + k - 1))) == 1 then v206 16777216 h b (k - 1) else bset h 0 0;
   let h := v1 h 48 (a) (n);
   let h := v1 h 47 (a) (n);
   h
@@ -725,36 +743,26 @@ def v123 (h : Buf) (a b : UInt64) : Buf :=
   else
     v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
 
-/-- a self-call of the loop being defined (after its name): the fuel binder, then the state arguments.  a = 0 (tail position):
+/-- the counter's argument in a self-call: the fuel binder -/
+def v207 (h : Buf) (a b : UInt64) : Buf :=
+  let p := bget h 3;
+  if bget h (d11 + p) == 14 then
+    let h := v7 16777216 h (bget h 4) p;
+    if bget h 21 == 0 then bset h 0 0 else
+    if bget h (d9 + 4*((bget h 21) - 1) + 2) == 4 then v86 16777216 h (p + 1) else bset h 0 0
+  else bset h 0 0
+
+/-- a self-call of the loop being defined (after its name): the state arguments, with the fuel binder (`v207`) at the counter's place.  a = 0 (tail position):
 `v125` decides; a = 1 (G5, not tail position): CALL of this def with `LOCAL 0 1` (the fuel slot) first, of the def's result shape -/
 def v124 (h : Buf) (a b : UInt64) : Buf :=
-  if (bget h (d11 + (bget h 3) + 0)) == 14 then
-    let z40 := (bget h 4);
-    let z41 := (bget h 3);
-    let h := v7 16777216 h z40 z41;
-    if (bget h 21) == 0 then
-      bset h 0 0
-    else
-      if bget h (d9 + 4*((bget h 21) - 1) + 2) == 4 then
-        let z40 := ((bget h 3) + 1);
-        let h := v86 16777216 h z40;
-        let f := bget h 12;
-        let j := bget h (d7+8*f+6) - 1;
-        if a == 0 then
-          let h := v1 h 54 f j;
-          let h := v1 h 47 f j;
-          let h := v1 h 44 f j;
-          h
-        else
-          let h := v5 h 2 0 1 4 0 0;
-          let h := v1 h 48 f (j + 1);
-          let h := v1 h 47 f j;
-          let h := v1 h 44 f j;
-          h
-      else
-        bset h 0 0
-  else
-    bset h 0 0
+  let f := bget h 12;
+  let j := bget h (d7+8*f+6) - 1;
+  let k := bget h (d7+8*f+4) - 1;
+  let h := if a == 0 then v1 h 54 f j else v1 (v5 h 2 0 1 4 0 0) 48 f (j + 1);
+  let h := v1 h 47 f j;
+  let h := v1 h 44 f (j - k);
+  let h := v1 h 56 0 0;
+  v1 h 44 f k
 
 /-- G5: 1 iff, after any `)` from token `p`, a binary operator or a tuple comma follows -/
 def v208 : Nat → Buf → UInt64 → UInt64
@@ -1029,34 +1037,26 @@ def v200 (h : Buf) (w n1 : UInt64) : Buf :=
     bset (bset h (f+2) (a + 1 - n1)) (f+6) (b6 + 1)
   else bset h 0 0
 
-def v135 (h : Buf) (a b : UInt64) : Buf :=
-  let p := bget h 3;
-  let f := d7 + 8 * bget h 12;
-  let w := bget h 25;
-  if bget h (d11+p) == 9 then v134 h 0 0 else
-  if w == 4 then
-    if bget h (d11+p) == k42 then
-      if bget h (d11+p-1) == 35 then
-      let h := bset h 3 (p+1);
-      let h := bset h (f+1) 1;
-      let h := bset h (f+4) 1;
-      let h := v200 h 4 k0;
-      let h := v1 h 74 0 0;
-      v1 h 61 0 0
-      else bset h 0 0
-    else bset h 0 0
-  else bset h 0 0
-
+/-- after a type of a loop's header.  The parameter codes: 4 (the counter) first, then the states; the row's kind is the counter's place plus 1 (0: no `Nat` yet) -/
 def v136 (h : Buf) (a b : UInt64) : Buf :=
   let p := bget h 3;
   let f := d7 + 8 * bget h 12;
   let w := bget h 25;
-  let s1 := bget h (f+5);
-  let c1 := (bget h 27) - s1;
-  let i1 := if w == 3 then v203 16777216 h s1 c1 else 1;
-  let n1 := if i1 == 0 then k1 else k0;
   if bget h (d11+p) == k42 then
-    if w == 4 then bset h 0 0 else
+    if w == 4 then
+      if bget h (f+4) == 0 then
+        if bget h (d11+p-1) == 35 then
+          let h := bset h (f+4) (bget h (f+6));
+          let h := bset h 3 (p+1);
+          let h := v1 h 74 0 0;
+          v1 h 61 0 0
+        else bset h 0 0
+      else bset h 0 0
+    else
+    let s1 := bget h (f+5);
+    let c1 := (bget h 27) - s1;
+    let i1 := if w == 3 then v203 16777216 h s1 c1 else 1;
+    let n1 := if i1 == 0 then k1 else k0;
     let q := bget h (f+1);
     let h := v9 h w;
     let z := bget h 31;
@@ -1066,45 +1066,81 @@ def v136 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h 3 (p+1);
     let h := v1 h 74 0 0;
     v1 h 61 0 0
+  else if bget h (f+4) == 0 then bset h 0 0
   else if bget h (f+6) == 1 then bset h 0 0 else v1 h 75 0 0
+
+def v135 (h : Buf) (a b : UInt64) : Buf :=
+  let p := bget h 3;
+  let f := d7 + 8 * bget h 12;
+  if bget h (d11+p) == 9 then v134 h 0 0 else
+  if bget h (d11+p) == k42 then
+    let h := bset h (f+1) 1;
+    let h := bset h (f+4) 0;
+    let h := v200 h 4 k0;
+    v136 h 0 0
+  else bset h 0 0
+
+/-- a clause's patterns begin (`a` = 1: the step clause): the counter's pattern is `v212`, a state's `v138` -/
+def v214 (h : Buf) (a b : UInt64) : Buf :=
+  if bget h (d11 + (bget h 3)) == k43 then
+    let h := bset h 3 ((bget h 3) + 1);
+    let h := bset h 4 0;
+    let h := bset h 32 1;
+    if bget h (d7 + 8 * (bget h 12) + 4) == 1 then v1 h 78 a 1 else v1 h 76 a 1
+  else bset h 0 0
 
 def v137 (h : Buf) (a b : UInt64) : Buf :=
   if bget h 25 == 4 then bset h 0 0 else
-  let z40 := (d7 + 8 * ((bget h 12)) + 3);
-  let z41 := ((bget h 25));
-  let h := bset h z40 z41;
-  let z40 := ((bget h (d7 + 8 * ((bget h 12)) + 1)));
-  let h := bset h (11) z40;
-  if (bget h (d11 + (bget h 3) + 0)) == k43 then
-    let z40 := ((bget h 3) + 1);
-    let h := bset h (3) z40;
-    if (bget h (d11 + (bget h 3) + 0)) == 5 then
-      let z40 := (bget h 3);
-      let h := v87 h z40;
-      let z21 := bget h 31;
-      if z21 == 0 then
-        let z40 := ((bget h 3) + 9);
-        let h := bset h (3) z40;
-        if (bget h (d11 + (bget h 3) + 0)) == k40 then
-          let z40 := ((bget h 3) + 1);
-          let h := bset h (3) z40;
-          let h := bset h 32 1;
-            let h := v1 h 76 (0) (1);
-          h
-        else
-          bset h 0 0
-      else
-        bset h 0 0
+  let f := d7 + 8 * bget h 12;
+  let h := bset h (f+3) (bget h 25);
+  let h := bset h 11 (bget h (f+1));
+  v214 h 0 0
+
+/-- after a pattern that is not the counter's next neighbour: `,` and the next state, or `=>` and the clause's body.  `b` = the next state -/
+def v213 (h : Buf) (a b : UInt64) : Buf :=
+  let x := bget h 3;
+  let t := bget h (d11+x);
+  let h := bset h 3 (x+1);
+  if b < bget h (d7 + 8 * (bget h 12) + 6) then
+    if t == k40 then v1 h 76 a b else bset h 0 0
+  else if t == k44 then
+    if a == 0 then
+      let h := v1 h 77 0 0;
+      v1 h 1 0 0
     else
-      bset h 0 0
+      let h := v1 h 80 0 0;
+      let h := v1 h 79 0 0;
+      v1 h 1 0 1
+  else bset h 0 0
+
+/-- the counter's pattern: `0`, or `n + 1` in the step clause -/
+def v212 (h : Buf) (a b : UInt64) : Buf :=
+  let p := bget h 3;
+  if a == 0 then
+    if bget h (d11+p) == 5 then
+      let h := v87 h p;
+      if bget h 31 == 0 then v213 (bset h 3 (p + 9)) a b else bset h 0 0
+    else bset h 0 0
   else
-    bset h 0 0
+  if bget h (d11+p) == 14 then
+    let h := v86 16777216 h (p+1);
+    let h := v7 16777216 h (bget h 4) p;
+    if bget h 21 == 0 then
+      let h := v6 h p 0 4;
+      let q := bget h 3;
+      if bget h (d11+q) == 10 then
+        if bget h (d11+q+1) == 5 then
+          let h := v87 h (q+1);
+          if bget h 31 == 1 then v213 (bset h 3 (q + 10)) a b else bset h 0 0
+        else bset h 0 0
+      else bset h 0 0
+    else bset h 0 0
+  else bset h 0 0
 
 def v138 (h : Buf) (a b : UInt64) : Buf :=
   let p := bget h 3;
   let f := d7 + 8 * bget h 12;
   let j := bget h (f+5);
-  let z := bget h (f+6);
   let w := bget h (d6+j+b);
   let s := bget h 32;
   let i1 := if w == 3 then v203 16777216 h j b else 1;
@@ -1118,63 +1154,17 @@ def v138 (h : Buf) (a b : UInt64) : Buf :=
       let h := v9 h w;
       let q := bget h 31;
       let h := bset h 32 (s + q - q * n1);
-      let x := bget h 3;
-      let t := bget h (d11+x);
-      let h := bset h 3 (x+1);
-      if b+1 < z then
-        if t == k40 then v1 h 76 a (b+1) else bset h 0 0
-      else if t == k44 then
-        if a == 0 then
-          let h := v1 h 77 0 0;
-          v1 h 1 0 0
-        else
-          let h := v1 h 80 0 0;
-          let h := v1 h 79 0 0;
-          v1 h 1 0 1
-      else bset h 0 0
+      if b + 1 == bget h (f+4) then
+        let x := bget h 3;
+        let h := bset h 3 (x+1);
+        if bget h (d11+x) == k40 then v1 h 78 a (b+1) else bset h 0 0
+      else v213 h a (b+1)
     else bset h 0 0
   else bset h 0 0
 
 def v139 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) == (bget h (d7 + 8 * ((bget h 12)) + 3)) then
-    if (bget h (d11 + (bget h 3) + 0)) == k43 then
-      let z40 := ((bget h 3) + 1);
-      let h := bset h (3) z40;
-      if (bget h (d11 + (bget h 3) + 0)) == 14 then
-        let x := (bget h 3);
-        let z40 := ((bget h 3) + 1);
-        let h := v86 16777216 h z40;
-        let h := bset h (4) (0);
-        let h := v6 h x 0 4;
-        if (bget h (d11 + (bget h 3) + 0)) == 10 then
-          let z40 := ((bget h 3) + 1);
-          let h := bset h (3) z40;
-          if (bget h (d11 + (bget h 3) + 0)) == 5 then
-            let z40 := (bget h 3);
-            let h := v87 h z40;
-            let z21 := bget h 31;
-            if z21 == 1 then
-              let z40 := ((bget h 3) + 9);
-              let h := bset h (3) z40;
-              let h := bset h (30) (1);
-              if (bget h (d11 + (bget h 3) + 0)) == k40 then
-                let z40 := ((bget h 3) + 1);
-                let h := bset h (3) z40;
-                let h := bset h 32 1;
-                let h := v1 h 76 (1) (1);
-                h
-              else
-                bset h 0 0
-            else
-              bset h 0 0
-          else
-            bset h 0 0
-        else
-          bset h 0 0
-      else
-        bset h 0 0
-    else
-      bset h 0 0
+    v214 (bset h 30 1) 1 0
   else
     bset h 0 0
 
@@ -1193,7 +1183,7 @@ def v141 (h : Buf) (a b : UInt64) : Buf :=
       if zi == 1 then bset h 0 0 else
       let q := (bget h (d7 + 8 * ((bget h 12)) + 1));
       let w := (bget h 11);
-      let t := (bget h (d7 + 8 * ((bget h 12)) + 4));
+      let t := if bget h (d7 + 8 * ((bget h 12)) + 4) == 0 then k0 else k1;
       let z40 := ((bget h (d7 + 8 * ((bget h 12)) + 3)));
       let h := v9 h z40;
       let z21 := bget h 31;
@@ -1289,6 +1279,7 @@ def v96 (h : Buf) (c a b : UInt64) : Buf :=
     if c == 46 then v124 h a b else 
     if c == 54 then v125 h a b else 
     if c == 55 then v126 h a b else 
+    if c == 56 then v207 h a b else 
     if c == 60 then v127 h a b else 
     if c == 61 then v128 h a b else 
     if c == 62 then v129 h a b else 
@@ -1302,6 +1293,7 @@ def v96 (h : Buf) (c a b : UInt64) : Buf :=
     if c == 75 then v137 h a b else 
     if c == 76 then v138 h a b else 
     if c == 77 then v139 h a b else 
+    if c == 78 then v212 h a b else 
     if c == 79 then v140 h a b else 
     if c == 80 then v141 h a b else 
     if c == 81 then v142 h a b else 

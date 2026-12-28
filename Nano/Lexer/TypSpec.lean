@@ -3,7 +3,7 @@ one.  It knows the type of every name and removes user structures: the parser re
 
   `structure P where x : UInt64  y : UInt64`   removed; `P` as a type is `( UInt64 × UInt64 )`
   a variable `p : P`, where it is bound        followed by `let ( p.x , p.y ) := p ;`: its fields become variables
-  `p.x`                                        unchanged: one name for the parser
+  `p.x`                                        unchanged: one name for the parser; `p.1` is `p.x`
   `p`                                          `( p.x , p.y )`
   `P.mk a b`, `⟨ a , b ⟩`, `{ x := a , y := b }`   `( a , b )`
   `{ p with y := b }`                          `( p.x , b )`
@@ -116,8 +116,8 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
 def mkE (n : W) (cs : List W) (q : Bool) : S :=
   { eq := q, name := n, flds := [], ctrs := cs, type := [3], val := [H, 0], split := [] }
-/-- the type `Bool`: the enum `#` (`DotSpec.BOOL`) -/
-def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.name == [14, 1, 35, 0] | none => false
+/-- the type `Bool`: the enum `%` (`DotSpec.BOOL`) -/
+def isB (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.name == [14, 1, 37, 0] | none => false
 /-- an enum with `==` -/
 def isQ (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty && s.eq | none => false
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
@@ -161,15 +161,24 @@ def orW : List Nat → W
 /-- the test of an arm -/
 def armW (l : List Nat) : W := [32] ++ (if l.length = 1 then orW l else [6] ++ orW l ++ [7]) ++ [23] ++ MUW ++ [33]
 
-/-- the type of `p.x.y` from the type `c` of `p` -/
-def path (ss : List S) : Nat → List W → Option Nat
-  | c, [] => some c
-  | c, x :: r => (fld ss c x).bind fun (_, f) => path ss f.ty r
+/-- the number of a piece that is one digit from 1 to 9 (`p.1`; no name starts with a digit), else 0 -/
+def digit (x : W) : Nat := match x with | [14, 1, d, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the same for a digit and a `$` (`DotSpec.pat`): the last field -/
+def lastd (x : W) : Nat := match x with | [14, 1, d, 1, 36, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the field of `.x`, of `.1` or of `.2$` (with a digit its name has fewer than 128 characters: the text written stays small) -/
+def proj (ss : List S) (c : Nat) (x : W) : Option Fld :=
+  if digit x + lastd x = 0 then (fld ss c x).map (·.2)
+  else ((row ss c).bind fun s => if digit x = 0 ∧ lastd x ≠ s.flds.length then none else s.flds[digit x + lastd x - 1]?).filter fun f => f.name.length ≤ 255
 
-/-- the type of a name that starts with a local -/
-def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option Nat :=
+/-- the type of `p.x.y` from the type `c` of `p`, and the words of `.x.y`, a field by its name also after `.1` -/
+def path (ss : List S) : Nat → List W → Option (Nat × W)
+  | c, [] => some (c, [0])
+  | c, x :: r => (proj ss c x).bind fun f => (path ss f.ty r).map fun (c', w) => (c', [1, 46] ++ (f.name.drop 1).dropLast ++ w)
+
+/-- the type of a name that starts with a local, and the name with its fields by name -/
+def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option (Nat × W) :=
   match pieces n.tail with
-  | b :: r => (env.lookup b).bind fun c => path ss c r
+  | b :: r => (env.lookup b).bind fun c => (path ss c r).map fun (c', w) => (c', b.dropLast ++ w)
   | [] => none
 
 /-- `mk`, and the names of what Lean itself defines for every structure (`rec` `recOn` `casesOn` `ctorIdx` `noConfusion`
@@ -329,7 +338,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
         let b := wrap ss s.l f.ty; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
         let b := wrap ss s.l f.ty; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
-      else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun c =>
+      else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
           let b := wrap ss s.l f.ty; ([6] ++ keep t p 0 i ++ opn b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
@@ -339,7 +348,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
   else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] 1 r1 | _ => none)
   else if a.head? = some 14 then
     match local? ss s.env a with
-    | some c => fin (valW ss c a) c r
+    | some (c, n) => fin (valW ss c n) c r
     | none =>
       match ctr? ss s.env (want s) a with
       | some (c, i) => (done s c).map fun (w', s2) => (ctrW i ++ w', s2, r)
@@ -477,15 +486,22 @@ def body (ss : List S) (ds : List D) (bs : List (W × Nat)) (res : Nat) (ts : W)
       fun (w, r) => ((bs.map fun b => splitW ss b.2 b.1).flatten ++ w, r)
   else none
 
-/-- a clause of a fuel loop: `| 0 , a , b => e`, or `| n + 1 , a , b => e` (`step`) -/
+/-- `a , b ,`: the names before the counter's pattern, their words, the rest -/
+def pre : Nat → W → List W × W × W
+  | 0, ts => ([], [], ts)
+  | f + 1, ts => match name ts with
+    | some (n, 15 :: r) => let (l, w, r') := pre f r; (n :: l, n ++ [15] ++ w, r')
+    | _ => ([], [], ts)
+
+/-- a clause of a fuel loop: `| a , 0 , b => e`, or `| a , n + 1 , b => e` (`step`); `cs`: all parameters, the counter too -/
 def clause (ss : List S) (ds : List D) (step : Bool) (cs : List Nat) (res : Nat) (ts : W) : Option (W × W) :=
   match ts with
-  | 18 :: r => (splitTok r).bind fun (a, r1) =>
+  | 18 :: r0 => let (n0, w0, r) := pre (r0.length + 1) r0; (splitTok r).bind fun (a, r1) =>
     (if step then (if a.head? = some 14 ∧ r1.take 10 = [10, 5, 1, 0, 0, 0, 0, 0, 0, 0] then some (a ++ r1.take 10, [(a, 1)], r1.drop 10) else none)
      else if a = [5, 0, 0, 0, 0, 0, 0, 0, 0] then some (a, [], r1) else none).bind fun (w, nb, r2) =>
     (pats (r2.length + 1) r2).bind fun (ns, w', r3) =>
-      if ns.length ≠ cs.length then none else
-      (body ss ds (ns.zip cs ++ nb) res r3).map fun (o, r4) => ([18] ++ w ++ w' ++ o, r4)
+      if n0.length + 1 + ns.length ≠ cs.length then none else
+      (body ss ds ((n0 ++ ns).zip (cs.eraseIdx n0.length) ++ nb) res r3).map fun (o, r4) => ([18] ++ w0 ++ w ++ w' ++ o, r4)
   | _ => none
 
 /-- the fields of a declaration: `x : UInt64` or `x : P`, `P` an earlier structure -/
@@ -503,6 +519,11 @@ def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
 def ctrsOk : List W → Bool
   | [] => true
   | x :: r => !badFld.contains x && (pieces x.tail).length == 1 && !r.contains x && ctrsOk r
+
+/-- `: T →` after a def's name: a loop -/
+def isLp (ss : List S) : W → Bool
+  | 8 :: r => (ty ss r).any fun (_, _, r1) => r1.head? == some 17
+  | _ => false
 
 /-- **the declarations** -/
 def top : Nat → List S → List D → W → Option W
@@ -523,13 +544,13 @@ def top : Nat → List S → List D → W → Option W
         if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk cs = false then none else top f (ss ++ [mkE n cs (w != WHE)]) ds r2
       | [] => none
     else if k = 1 then
-      match r with
-      | 8 :: 35 :: 17 :: r1 => (arrows ss (r1.length + 1) r1).bind fun (cs, w, r2) =>
+      if isLp ss r then
+        (arrows ss (r.tail.length + 1) r.tail).bind fun (cs, w, r2) =>
         (clause ss ds false cs.dropLast (cs.getLast?.getD 0) r2).bind fun (z, r3) =>
-        let ds' := ds ++ [⟨n, 1 :: cs.dropLast, cs.getLast?.getD 0⟩]
+        let ds' := ds ++ [⟨n, cs.dropLast, cs.getLast?.getD 0⟩]
         (clause ss ds' true cs.dropLast (cs.getLast?.getD 0) r3).bind fun (s, r4) =>
-        (top f ss ds' r4).map fun o => [1] ++ n ++ [8, 35, 17] ++ w ++ z ++ s ++ o
-      | _ => (binders ss (r.length + 1) r).bind fun (bs, w, r1) => match r1 with
+        (top f ss ds' r4).map fun o => [1] ++ n ++ [8] ++ w ++ z ++ s ++ o
+      else (binders ss (r.length + 1) r).bind fun (bs, w, r1) => match r1 with
         | 8 :: r2 => (ty ss r2).bind fun (c, w', r3) => match r3 with
           | 9 :: r4 => (body ss ds bs c r4).bind fun (o, r5) =>
             (top f ss (ds ++ [⟨n, bs.map (·.2), c⟩]) r5).map fun o' => [1] ++ n ++ w ++ [8] ++ w' ++ [9] ++ o ++ o'

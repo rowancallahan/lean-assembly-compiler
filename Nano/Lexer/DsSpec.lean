@@ -47,6 +47,7 @@ import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
 import Nano.Lexer.TypSpec
 import Nano.Lexer.AscSpec
+import Nano.Lexer.PrjSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -524,7 +525,12 @@ def ctrDs (ts : List UInt64) : Option (List UInt64) :=
 
 /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (OpSpec.ops d).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
+  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
+
+/-- the pattern of a clause (the words before its `=>`) holds a `+`: it is a step clause -/
+def plusP : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | f + 1, ts => match splitTok ts with | some (a, r) => a == [10] || (a != [19] && plusP f r) | none => false
 
 /-- no fuel loop has its step clause first.  `a`: an `→` was read and no `|` since, so the next `|` starts the first
 clause of a loop (only the type of a fuel loop has an `→`) -/
@@ -534,7 +540,7 @@ def noSwap : Nat → List UInt64 → Bool → Bool
   | f + 1, ts, a => match splitTok ts with
     | none => false
     | some (x, r) =>
-      if x = [18] then !(a && r.head? == some 14) && noSwap f r false
+      if x = [18] then !(a && plusP f r) && noSwap f r false
       else noSwap f r (a || x == [17])
 
 /-- the tokens before the next `|` or `def` (or the end), and the rest -/
@@ -553,7 +559,7 @@ def swap : Nat → List UInt64 → Bool → Option (List UInt64)
   | _ + 1, [], _ => some []
   | f + 1, ts, a => (splitTok ts).bind fun (x, r) =>
     if x = [18] then
-      if a = true ∧ r.head? = some 14 then
+      if a = true ∧ plusP f r = true then
         (seg f r).bind fun (s1, r1) =>
           match r1 with
           | 18 :: r2 => (seg f r2).bind fun (s2, r3) => (swap f r3 false).map fun o => 18 :: s2 ++ 18 :: s1 ++ o

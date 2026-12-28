@@ -1,6 +1,6 @@
 /- Bridge.Close.LoopGroup (CLOSE-B): **a fuel loop as ONE group of the record fold.**
 
-The group of `RK.lp nS rest res z s iz isu sAux hint` is the loop def `n := loopValX …` (its EMITTED value, `Gen.genDef`'s `Nat.rec`
+The group of `RK.lp nS cj rest res z s iz isu sAux hint` is the loop def `n := loopValX …` (its EMITTED value, `Gen.genDef`'s `Nat.rec`
 translation, not the source's `Nat.casesOn` + self-call),
 then the aux records of the succ body `s` (`sAux`), then `n.zero` and `n.succ`. The aux records of the zero body
 `z` are ordinary groups placed before it. `lp_out` is the group's step:
@@ -79,24 +79,25 @@ def auxInB (tab : Tab) (R : List (List Ent)) (L : List (Name × Expr)) : Bool :=
   L.all fun p => (match tab p.1 with | some h => h.ps.isEmpty | none => false) && R.any fun g => (defsOf g).contains p
 
 def lpB (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
-    (L0 : List (List Ent)) (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
+    (L0 : List (List Ent)) (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK)
     (hint : ReducibilityHint) : Bool :=
-  let G := (RK.lp nS rest res z s iz isu sAux hint).toG
+  let G := (RK.lp nS cj rest res z s iz isu sAux hint).toG
   let A := tabOff tab2 fun m => (gNames G).contains m
   let Rs := sAux.map RK.toG
   let n := trName nS
-  let T := piV ((Sh.nt :: rest).map trS) (trS res)
-  let v := loopValX nS rest res z s
+  let T := piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)
+  let v := loopValX nS cj rest res z s
   let zn := n.str "zero"
   let sn := n.str "succ"
-  let Γz := (Sh.nt :: rest).reverse
-  let Γs := Sh.nt :: (Sh.nt :: rest).reverse
+  let Γz := (mv cj (Sh.nt :: rest)).reverse
+  let Γs := Sh.nt :: (mv cj (Sh.nt :: rest)).reverse
   -- the loop def at the group's table `A` (`LoopCk`, `loop_def_out`)
   A (nm "Prod") == some GenIte.prodHead && rest.all (fun sh => tyOk A eqs [] K (trS sh) (.sort L1)) &&
   tyOk A eqs [] K (trS res) (.sort L1) && nok sig kf K A eqs (trName nS) iz Γz z && auxInB A L0 (auxRecs sig kf (trName nS) iz Γz z) &&
-  tyOk A eqs (Γz.map trS) K (N (trName nS) iz Γz z) (trS res) && EngineLam.wfk rest.length (tr z) &&
-  EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap rest.length z))) &&
-  EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS) (tr (sRemap nS rest.length s))) &&
+  tyOk A eqs (Γz.map trS) K (N (trName nS) iz Γz z) (trS res) && decide (cj ≤ rest.length) &&
+  EngineLam.wfk (rest.length + 1) (tr z) && !Gen.NoFuel.mentions (rest.length - cj) z &&
+  EngineLam.wfk 0 (Gen.lamV (rest.map trS) (tr (zRemap cj rest.length z))) &&
+  EngineLam.wfk 0 (Gen.lamV (natC :: piV (rest.map trS) (trS res) :: rest.map trS) (tr (sRemap nS cj rest.length s))) &&
   deqB A eqs K && n != falseName && n != eqName && EngineLam.wfk 0 v && EngineLam.wfk 0 T && ecl v && ecl T &&
   eqs.all (fun p => noC n p.1) &&
   -- the succ body's typing (`succTyped_fold`) and the equations at the table after the group, `tab2`
@@ -104,15 +105,15 @@ def lpB (tab2 : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Opt
   letFree T && decide (gNames G).Nodup && Rs.all (fun g => g.all (hdB tab2)) && allSufK tab2 eqs K sig kf Rs sAux &&
   tab2 (nm "Prod") == some GenIte.prodHead && nok sig kf K tab2 eqs (trName nS) isu Γs s &&
   tyOk tab2 eqs (Γs.map trS) K (N (trName nS) isu Γs s) (trS res) && auxInB tab2 Rs (auxRecs sig kf (trName nS) isu Γs s) &&
-  EngineLam.wfk (rest.length + 1) (tr s) && noC n (tr (sRemap nS rest.length s)) &&
-  noCs (fun m => (recNames Rs).contains m) (tr (sRemap nS rest.length s)) && deqB tab2 eqs K &&
+  EngineLam.wfk (rest.length + 2) (tr s) && !Gen.NoFuel.mentions (rest.length - cj + 1) s && noC n (tr (sRemap nS cj rest.length s)) &&
+  noCs (fun m => (recNames Rs).contains m) (tr (sRemap nS cj rest.length s)) && deqB tab2 eqs K &&
   rest.all (fun sh => tyOk tab2 eqs [] K (trS sh) (.sort L1)) && tyOk tab2 eqs [] K (trS res) (.sort L1) &&
   nok sig kf K tab2 eqs (trName nS) iz Γz z && tyOk tab2 eqs (Γz.map trS) K (N (trName nS) iz Γz z) (trS res) &&
   tab2 zn == none && tab2 sn == none &&
   sc (rest.length + 1) (N (trName nS) iz Γz z) && sc (rest.length + 2) (N (trName nS) isu Γs s) &&
   zn != falseName && zn != eqName && sn != falseName && sn != eqName &&
-  EngineLam.wfk 0 (stmtZ nS rest res z iz) && EngineLam.wfk 0 (stmtS nS rest res s isu) &&
-  ecl (stmtZ nS rest res z iz) && ecl (stmtS nS rest res s isu) && eqs.all (fun p => noC zn p.1 && noC sn p.1)
+  EngineLam.wfk 0 (stmtZ nS cj rest res z iz) && EngineLam.wfk 0 (stmtS nS cj rest res s isu) &&
+  ecl (stmtZ nS cj rest res z iz) && ecl (stmtS nS cj rest res s isu) && eqs.all (fun p => noC zn p.1 && noC sn p.1)
 
 /-! ## the group's step -/
 
@@ -136,43 +137,44 @@ theorem adel_of {env : Env} {M : Model V env} {tab : Tab} (htab : TabOk M tab) {
     obtain ⟨g, hgL, hpg⟩ := List.any_eq_true.mp hr
     exact ⟨dC, fun φ ρ => hd g hgL p (List.elem_iff.mp hpg) (const_found (dC φ ρ)) φ ρ⟩
 
-theorem lp_toG (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint) :
-    (RK.lp nS rest res z s iz isu sAux hint).toG =
-      .d (trName nS) (piV ((Sh.nt :: rest).map trS) (trS res)) (loopValX nS rest res z s) hint ::
+theorem lp_toG (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint) :
+    (RK.lp nS cj rest res z s iz isu sAux hint).toG =
+      .d (trName nS) (piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)) (loopValX nS cj rest res z s) hint ::
         ((sAux.map RK.toG).flatten ++
-          [.t ((trName nS).str "zero") (stmtZ nS rest res z iz) (.bvar 0),
-           .t ((trName nS).str "succ") (stmtS nS rest res s isu) (.bvar 0)]) := by
+          [.t ((trName nS).str "zero") (stmtZ nS cj rest res z iz) (.bvar 0),
+           .t ((trName nS).str "succ") (stmtS nS cj rest res s isu) (.bvar 0)]) := by
   rw [RK.toG]
 
 /-- **the loop group's step** -/
 theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : List (Expr × Expr)} {K : Nat}
     {sig : String → Option (List Sh × Sh)} {kf : Nat} (L0 : List (List Ent)) (tab2 : Tab)
-    (nS : String) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint)
+    (nS : String) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint)
     (hB : BB eqs L0 M) (hLP : LoopPre env) (hst : Stores ds env)
     (hdeq : ∀ t ∈ deqThms, ∃ v, Declaration.thmDecl ⟨t.n, [], t.stmt⟩ v ∈ ds)
-    (htab : TabOk M (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m))
-    (hfr : ∀ n ∈ gNames (RK.lp nS rest res z s iz isu sAux hint).toG, env.find? n = none)
-    (hx : lpB tab2 eqs K sig kf L0 nS rest res z s iz isu sAux hint = true) :
-    StepOut (tabOff tab2 fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m) eqs M
-      (RK.lp nS rest res z s iz isu sAux hint).toG := by
+    (htab : TabOk M (tabOff tab2 fun m => (gNames (RK.lp nS cj rest res z s iz isu sAux hint).toG).contains m))
+    (hfr : ∀ n ∈ gNames (RK.lp nS cj rest res z s iz isu sAux hint).toG, env.find? n = none)
+    (hx : lpB tab2 eqs K sig kf L0 nS cj rest res z s iz isu sAux hint = true) :
+    StepOut (tabOff tab2 fun m => (gNames (RK.lp nS cj rest res z s iz isu sAux hint).toG).contains m) eqs M
+      (RK.lp nS cj rest res z s iz isu sAux hint).toG := by
   -- names
-  let G := (RK.lp nS rest res z s iz isu sAux hint).toG
+  let G := (RK.lp nS cj rest res z s iz isu sAux hint).toG
   let Rs := sAux.map RK.toG
   let n := trName nS
-  let T := piV ((Sh.nt :: rest).map trS) (trS res)
-  let v := loopValX nS rest res z s
+  let T := piV ((mv cj (Sh.nt :: rest)).map trS) (trS res)
+  let v := loopValX nS cj rest res z s
   let zn := n.str "zero"
   let sn := n.str "succ"
   let A := tabOff tab2 fun m => (gNames G).contains m
-  have hG : G = .d n T v hint :: (Rs.flatten ++ [.t zn (stmtZ nS rest res z iz) (.bvar 0),
-      .t sn (stmtS nS rest res s isu) (.bvar 0)]) := lp_toG nS rest res z s iz isu sAux hint
+  have hG : G = .d n T v hint :: (Rs.flatten ++ [.t zn (stmtZ nS cj rest res z iz) (.bvar 0),
+      .t sn (stmtS nS cj rest res s isu) (.bvar 0)]) := lp_toG nS cj rest res z s iz isu sAux hint
   have hGn : gNames G = n :: (recNames Rs ++ [zn, sn]) := by
     rw [hG]; simp [gNames, Ent.name, ← gNames_flatten]
-  simp only [lpB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true] at hx
-  obtain ⟨hPrA, hTA, hresA, hokzA, hdelzB, htyzA, hwz, hwZ, hwS, hdqA, hnF, hnE, hw, hwT, he, heT, hnoCn, hhN,
-    hlT, hndG, hhdRs, hallRs, hPr2, hoks, htys, hauxB, hws, hnoN, hnoR, hdq2, hT2, hres2, hokz2, htyz2, hz0, hs0,
+  simp only [lpB, Bool.and_eq_true, and_assoc, beq_iff_eq, bne_iff_ne, ne_eq, List.all_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq] at hx
+  obtain ⟨hPrA, hTA, hresA, hokzA, hdelzB, htyzA, hcj, hwz, hmz, hwZ, hwS, hdqA, hnF, hnE, hw, hwT, he, heT, hnoCn, hhN,
+    hlT, hndG, hhdRs, hallRs, hPr2, hoks, htys, hauxB, hws, hms, hnoN, hnoR, hdq2, hT2, hres2, hokz2, htyz2, hz0, hs0,
     hscz, hscs, hzF, hzE, hsF, hsE, hwZs, hwSs, heZ, heS, hnoCzs⟩ := hx
-  have hndG' : (gNames G).Nodup := of_decide_eq_true hndG
+  have hndG' : (gNames G).Nodup := hndG
   rw [hGn] at hndG'
   obtain ⟨hnI, hnd1⟩ := List.nodup_cons.mp hndG'
   have hnR : n ∉ recNames Rs := fun h => hnI (List.mem_append_left _ h)
@@ -204,10 +206,11 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     exact ⟨⟨w, hsub _ hw⟩, tyOk_sound h1, tyOk_sound h2, tyOk_sound h3⟩
   -- the succ body is typed at every `ih` (temp model)
   have hkeyRs : KeyUniq Rs := keyUniq_of hndR
-  have hS : SuccTyped M nS rest res s := by
+  have hS : SuccTyped M nS cj rest res s := by
     refine succTyped_fold tab2 v hint sAux hb hst (deqOk hdq2 fun _ h => h) ?_ (fun h ht => ?_) hfrN hnF hnE hwT heT
       hlT hnoCn hfrR (List.nodup_cons.mpr ⟨hnR, hndR⟩) hkeyRs (fun g hg e he => ?_) (allSufK_at hallRs) hPr2 hoks
-      htys (fun p hp => ?_) hws hnoN hnoR
+      htys (fun p hp => ?_)
+      (fun φ T hT => ?_) hcj hws hms hnoN hnoR
     · refine tabOk_sub htab fun m hd hm => ?_
       simp only [tabOff] at hm ⊢
       by_cases hc : (m == n || (recNames Rs).contains m) = true
@@ -246,9 +249,11 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
         | some h => rw [ht] at hh; exact ⟨h, rfl, List.isEmpty_iff.mp hh⟩
       · obtain ⟨g, hg, hpg⟩ := List.any_eq_true.mp hr
         exact ⟨g, hg, List.elem_iff.mp hpg⟩
+    · obtain ⟨sh, hsh, rfl⟩ := List.mem_map.mp hT
+      exact (closed_ty1 hb.hP hb.hnat htab hb.heqs φ (GenNorm.sc_trS sh) (hTA sh hsh)).imp fun A h => h.1
   -- 1. the loop def
-  have c : LoopCk M A eqs sig kf K nS rest res z s (nm "u") cR cC iz :=
-    ⟨hPrA, hfC, hlC, hfR, hrmR, hlpR, hTA, hresA, hokzA, adel_of htab hd hdelzB, htyzA, hwz, hwZ, hwS, hS⟩
+  have c : LoopCk M A eqs sig kf K nS cj rest res z s (nm "u") cR cC iz :=
+    ⟨hPrA, hfC, hlC, hfR, hrmR, hlpR, hTA, hresA, hokzA, adel_of htab hd hdelzB, htyzA, hcj, hwz, hmz, hwZ, hwS, hS⟩
   obtain ⟨M1, hP1, hnat1, htab1, heqs1, hsame1, htr1, hδ1⟩ :=
     loop_def_out hb.hP hb.hnat htab hb.heqs hst (deqOk hdqA fun _ h => h) c hint hfrN hnF hnE hw hwT he heT hnoCn
   have hfr1 : ∀ m ∈ gNames [Ent.d n T v hint], env.find? m = none := fun m hm => by
@@ -332,13 +337,13 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
       simp [gNames, Ent.name] at h; exact hm ((hmemG m).mpr (.inl h))
     rw [hsame2 m h1, hsame1 m h2]
   -- 3. the equations
-  have c2 : LoopCk M2 tab2 eqs sig kf K nS rest res z s (nm "u") cR2 cC2 iz :=
+  have c2 : LoopCk M2 tab2 eqs sig kf K nS cj rest res z s (nm "u") cR2 cC2 iz :=
     ⟨hPr2, hfC2, hlC2, hfR2, hrmR2, hlpR2, hT2, hres2, hokz2,
       Del_mono htr02 (fun p hp => hsame02 p.1 (fun hm => by
         have hdz := adel_of htab hd hdelzB p hp
         exact absurd (const_found (hdz.1 (fun _ => 0) (fun _ => empty))) (by rw [hfr p.1 hm]; simp)))
         (adel_of htab hd hdelzB),
-      htyz2, hwz, hwZ, hwS, SuccTyped.mono hb.hP hb.hnat htab hb.heqs hTA hresA htr02 hS⟩
+      htyz2, hcj, hwz, hmz, hwZ, hwS, SuccTyped.mono hb.hP hb.hnat htab hb.heqs hTA hresA htr02 hS⟩
   have hfn2 : env2.find? n = some (Ent.d n T v hint).ci := by
     rw [find_extL_ne Rs _ hnR]
     show (ext env (Ent.d n T v hint).ci).find? (Ent.d n T v hint).ci.name = _
@@ -346,8 +351,8 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
   have hδ2n : ∀ φ ρ, Denotes M2.cval env2 φ ρ v (M2.cval n φ) := fun φ ρ => by
     rw [hsame2 n hnR]
     exact htr2 φ ρ _ _ (hδ1 (n, v) (by simp [defsOf]; exact ⟨rfl, rfl⟩) φ ρ)
-  have q : LoopEq M2 tab2 eqs sig kf K nS rest res z s (Ent.d n T v hint).ci cZ2 cS2 iz isu :=
-    ⟨hfn2, rfl, hδ2n, hfZ2, hrmZ2, hfS2, hrmS2, hb2.hEq, hoks, adel_of htab' hd2 hauxB, htys, hws, hscz, hscs⟩
+  have q : LoopEq M2 tab2 eqs sig kf K nS cj rest res z s (Ent.d n T v hint).ci cZ2 cS2 iz isu :=
+    ⟨hfn2, rfl, hδ2n, hfZ2, hrmZ2, hfS2, hrmS2, hb2.hEq, hoks, adel_of htab' hd2 hauxB, htys, hws, hms, hscz, hscs⟩
   have hfz2 : env2.find? zn = none := by
     rw [find_extL_ne Rs _ hzR, find_extG_ne (by simp [gNames, Ent.name]; exact Ne.symm hnz)]; exact hfz
   have hfs2 : env2.find? sn = none := by
@@ -356,7 +361,7 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     (deqOk hdq2 fun x h => mem_recDs (mem_pushG_ds h)) c2 q zn sn (.bvar 0) (.bvar 0) hfz2 hfs2 (Ne.symm hzs)
     hzF hzE hsF hsE hwZs hwSs heZ heS hnoCzs
   -- the group
-  have eenv : extG env G = extG env2 [.t zn (stmtZ nS rest res z iz) (.bvar 0), .t sn (stmtS nS rest res s isu) (.bvar 0)] := by
+  have eenv : extG env G = extG env2 [.t zn (stmtZ nS cj rest res z iz) (.bvar 0), .t sn (stmtS nS cj rest res s isu) (.bvar 0)] := by
     show extG env G = extG (extL (extG env [Ent.d n T v hint]) Rs) _
     rw [hG, extL_flatten]
     show extG (ext env (Ent.d n T v hint).ci) (Rs.flatten ++ _) = _
@@ -369,11 +374,11 @@ theorem lp_out {env : Env} {M : Model V env} {ds : Array Declaration} {eqs : Lis
     by_cases hc : (gNames G).contains m = true
     · rw [ite_eq_left hc] at hm; cases hm
     · rw [ite_eq_right hc] at hm; exact hm
-  · have h3 : m ∉ gNames [Ent.t zn (stmtZ nS rest res z iz) (.bvar 0), Ent.t sn (stmtS nS rest res s isu) (.bvar 0)] :=
+  · have h3 : m ∉ gNames [Ent.t zn (stmtZ nS cj rest res z iz) (.bvar 0), Ent.t sn (stmtS nS cj rest res s isu) (.bvar 0)] :=
       fun h => by simp [gNames, Ent.name] at h; exact hm ((hmemG m).mpr (.inr (.inr h)))
     rw [hsame3 m h3, hsame02 m hm]
   · have hnot : ∀ m, m = n ∨ m ∈ recNames Rs →
-        m ∉ gNames [Ent.t zn (stmtZ nS rest res z iz) (.bvar 0), Ent.t sn (stmtS nS rest res s isu) (.bvar 0)] := by
+        m ∉ gNames [Ent.t zn (stmtZ nS cj rest res z iz) (.bvar 0), Ent.t sn (stmtS nS cj rest res s isu) (.bvar 0)] := by
       intro m hm h
       simp [gNames, Ent.name] at h
       rcases hm with hm | hm <;> rcases h with h | h

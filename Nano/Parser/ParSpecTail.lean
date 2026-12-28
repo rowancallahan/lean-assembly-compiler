@@ -67,6 +67,9 @@ theorem flip_all (f : Nat) :
     | (intros; trivial)
     | (intros; refine Or.inr ⟨?_, ?_, ?h⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
     | skip
+  case A.cont =>
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 hn hself hsn hg0 hfn hg _ _ _ _
+    exact Or.inr ⟨_, _, by simp only [pApp, hn, hself, hsn, hg0, hfn, hg, Option.bind_some, Option.map_some, ite_true, Bool.false_eq_true, ite_false]; rfl⟩
   case E.let_ =>
     intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ hni _ nb htl
     simp only [pExpr, hw, Option.bind_some, hs]
@@ -299,11 +302,11 @@ theorem up_all (f : Nat) :
     intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
   case A.self =>
     -- the non-tail self-call is a CONTINUE with the flag on: it needs a non-fuel argument, which `SP` gives
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 hn hself hsn hfn hg _ _ hsp
-    cases hd : dropInp sps (as.map (·.1)) with
-    | nil => simp [Nd.SP, hd] at hsp
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 hn hself hsn hg0 hfn hg _ _ _ hsp
+    cases hd : dropInp sps ((as0 ++ as).map (·.1)) with
+    | nil => rw [List.map_append] at hd; simp [Nd.SP, hd] at hsp
     | cons c cs =>
-      exact ⟨.cont (mkPairFlat (c :: cs)), .bot, by simp [pApp, hn, hself, hsn, hfn, hg, hd], Or.inr (Or.inl rfl)⟩
+      exact ⟨.cont (mkPairFlat (c :: cs)), .bot, by simp only [pApp, hn, hself, hsn, hg0, hfn, hg, hd, Option.bind_some, ite_true], Or.inr (Or.inl rfl)⟩
   case T.paren =>
     intro cx tl r nx e t r2 nx1 _ n1 htl hsp
     obtain ⟨e', t', he', R⟩ := n1 htl hsp

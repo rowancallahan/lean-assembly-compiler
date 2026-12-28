@@ -172,7 +172,7 @@ def glbR (ss : List S) (ds : List D) (s : St) (m r : W) : List W → Option (W �
 /-- what `opnd` does at the name `14 :: m` -/
 def nameR (ss : List S) (ds : List D) (s : St) (m r : W) : Option (W × St × W) :=
   match local? ss s.env (14 :: m) with
-  | some c => atom s (valW ss c (14 :: m)) c r
+  | some (c, n) => atom s (valW ss c n) c r
   | none => match ctr? ss s.env (want s) (14 :: m) with
     | some (c, i) => (done s c).map fun (w', s2) => (ctrW i ++ w', s2, r)
     | none => glbR ss ds s m r (pieces m)

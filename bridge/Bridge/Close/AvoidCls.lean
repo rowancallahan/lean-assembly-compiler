@@ -70,10 +70,10 @@ theorem defRecs_names (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : 
     exact it_names_cls s n hny
   have thc : ∀ i Γ x a, a ∈ auxEqs sig kf (trName e.1) i Γ x → thmRK a = some y → IsPre (trName e.1) n :=
     fun i Γ x a ha hr => thmRK_pre sig kf _ i Γ x ha hr n hny
-  have lpc : ∀ (sA : List RK) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (h : ReducibilityHint),
+  have lpc : ∀ (sA : List RK) (cj : Nat) (rest : List Sh) (res : Sh) (z s : X) (iz isu : Nat) (h : ReducibilityHint),
       (∀ r ∈ sA, ∀ m ∈ gNames r.toG, IsPre (trName e.1) m) →
-      y = RK.lp e.1 rest res z s iz isu sA h → IsPre (trName e.1) n := by
-    intro sA rest res z s iz isu h hsA hy
+      y = RK.lp e.1 cj rest res z s iz isu sA h → IsPre (trName e.1) n := by
+    intro sA cj rest res z s iz isu h hsA hy
     subst hy
     simp only [RK.toG, gNames, List.map_cons, Ent.name, List.mem_cons, List.map_append, List.mem_append,
       List.mem_flatten, List.mem_map] at hny
@@ -99,7 +99,7 @@ theorem defRecs_names (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : 
       rcases hy with (⟨a, ha, hr⟩ | ⟨a, ha, hr⟩) | rfl
       · exact Or.inr (itc a hr)
       · exact Or.inl (thc _ _ _ a ha hr)
-      · refine Or.inl (lpc _ _ _ _ _ _ _ _ ?_ rfl)
+      · refine Or.inl (lpc _ _ _ _ _ _ _ _ _ ?_ rfl)
         intro r hr m hm
         obtain ⟨a, ha, hr⟩ := List.mem_filterMap.mp hr
         exact thmRK_pre sig kf _ _ _ _ (List.mem_reverse.mp ha) hr m hm

@@ -129,16 +129,17 @@ theorem sm_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ _ _ _ _ _ ng
-    exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map ng)))
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ ng0 ng
+    exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0))))))
   case A.self =>
     -- G5: a non-tail self-call
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ ng
-    exact SM_self (by simp [hself]) (SML_dropInp (SML_map ng))
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 _ _ ng0 ng
+    exact SM_self (by simp [hself]) (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0)))))
   case C =>
-    intro cx n r nx id d as r1 nx1 hd _ ng
+    intro cx n r nx id d as r1 nx1 hd _ _ ng
     have hi : id < cx.defs.length := (List.getElem?_eq_some_iff.1 (findDef_get hd)).1
-    exact SM_call hi (SML_dropInp (SML_map ng))
+    rw [fr_map]
+    exact SM_call hi (SML_dropInp (SML_map (fun x hx => ng x (fr_mem.1 hx))))
   case G.nil =>
     intro cx ts nx; exact fun _ h => by simp at h
   case G.cons =>
@@ -180,72 +181,18 @@ theorem SM_selfOK_loop {defs : List DefI} {cx0 cx1 : Cx} {n0 n1 : Nat} {z s : Nd
 /-- **B5**: a def the parser accepts, as the `defs.length`-th def, satisfies `SelfOK` -/
 theorem pDef_selfOK (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : SelfOK defs.length da = true := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · cases h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                      simp only at h
-                      split at h
-                      · split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h
-                        obtain ⟨-, rfl, -⟩ := h
-                        have m1 := mE hpz
-                        unfold SelfOK
-                        exact SM_selfOK_loop rfl rfl rfl (by simp) (by omega) (pExpr_sm hpz) (pExpr_sm hps)
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · rcases hbs : bindSlots 0 false groups with ⟨env, ps, npw⟩
-            simp only [hbs] at h
-            split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h
-                obtain ⟨-, rfl, -⟩ := h
-                have hb := pExpr_sm hpe
-                unfold SelfOK
-                split
-                · rename_i z s heq; exact absurd heq (hb.2.2 z s)
-                · exact hb.1 rfl
-          · cases h
-        · cases h
-  · cases h
+  cases pDef_inv h with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+    have m1 := mE hz
+    subst hnpw
+    unfold SelfOK
+    exact SM_selfOK_loop rfl rfl rfl (by simp) (by omega) (pExpr_sm hz) (pExpr_sm hs)
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+    have hb := pExpr_sm hb
+    unfold SelfOK
+    split
+    · rename_i z s heq; exact absurd heq (hb.2.2 z s)
+    · exact hb.1 rfl
 
 theorem pDefs_selfOK (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∀ (i : Nat) (d : DefA), as[i]? = some d → SelfOK (defs.length + i) d = true
