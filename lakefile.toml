@@ -12,3 +12,7 @@ globs = ["Sim.+"]
 [[lean_exe]]
 name = "simtest"
 root = "SimMain"
+
+[[lean_lib]]
+name = "Bytes"
+globs = ["Bytes.+"]

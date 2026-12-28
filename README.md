@@ -31,10 +31,26 @@ the seL4 project, and nothing that is proved about seL4 is proved about this por
 | `SEL4/Kernel/FaultHandler.lean` | `SEL4/Kernel/FaultHandler.lhs` |
 | `SEL4/Object/ObjectType.lean` | `SEL4/Object/ObjectType.lhs` (decode, perform), `SEL4/API/Invocation.lhs` |
 | `SEL4/API/Syscall.lean` | `SEL4/API/Syscall.lhs`, `SEL4.lhs` (`callKernel`) |
-| `SEL4/Entry.lean`, `Sim/`, `SimMain.lean` | not ported: two fixed systems, the entry point, the simulator |
+| `Bytes/Lookup.lean` | `SEL4/Kernel/CSpace.lhs` (`resolveAddressBits`), on bytes |
+| `SEL4/Entry.lean`, `Sim/`, `SimMain.lean`, `Bytes/Prelude.lean`, `qemu/`, `nano/` | not ported: two fixed systems, the entry point, the simulator, the QEMU part, the use of nano |
 
 Names and structure are Haskell's. What differs is said at the place: `PPtr .TCB` for `PPtr TCB`; `kassert` for `assert`;
 an object is found by its exact address; three functions got an `if h : ..`; modules that import each other were cut anew.
+
+## On QEMU
+
+`qemu/build.sh` makes programs for `qemu-system-riscv64 -machine virt -bios none`: the kernel in machine mode, the threads in user
+mode (they can only touch the 64 KiB with all programs; not separated from each other, for there is no virtual memory).
+
+* **The port itself runs, through Lean's own C output** (`lake build` writes it). Lean's runtime is replaced by
+  `qemu/rt.c` (memory with free lists, reference counts, closures, arrays; no big numbers); the few functions of
+  Lean's library that are used are compiled from the toolchain's source. `qemu/start.S` and `qemu/glue.c`: start-up,
+  trap entry, registers, trace. None of this is proved.
+* `ipc`: the clients, server and fault handler; the trace is, byte for byte, the simulator's.
+* `spin`: three threads that never call the kernel; the timer interrupts them, they take turns. QEMU prints the registers at
+  each trap; the simulator, given the same registers, says the same.
+* `lookup`: **capability lookup alone, written on bytes in nano's subset** (`Bytes/Lookup.lean`), compiled by nano (a verified
+  compiler, cloned as a tool by `nano/clone.sh`, not part of this port). It answers like the port on 400 random capability spaces.
 
 ## What is there
 
@@ -54,7 +70,8 @@ reply capability (with its derivation links); notifications, also bound ones; fa
 
 ## Run
 
-    ./test.sh                          # builds, compares the traces (needs Lean 4.35.0-rc3)
+    ./test.sh                          # builds, compares the traces (needs Lean 4.35.0-rc3,
+                                       # riscv64-linux-gnu-gcc, qemu-system-riscv64; clones nano)
     .lake/build/bin/simtest ipc        # the simulator's trace
 
 `Testing/ipc.expected`: two clients, a server and a fault handler. `K kind number -> thread pc a0 .. a5 t0` is one run of the
