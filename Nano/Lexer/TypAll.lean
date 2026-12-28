@@ -7,10 +7,12 @@ variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 /-- a value with zeros is at most 18 times as long as its template with a name of two words or more -/
 theorem zer_len {n : W} (h : 2 ≤ n.length) : ∀ (b : Bool) (T : W), (zer b T).length ≤ 18 * (sub n T).length
   | b, [] => by cases b <;> simp [zer]
-  | true, w :: r => by
-    have ih := zer_len h (w != 0) r
-    have e : sub n (w :: r) = (if w = H then n.dropLast else [w]) ++ sub n r := by simp [sub]
-    rw [e, List.length_append]; simp only [zer]; omega
+  | true, [_] => by simp [zer]
+  | true, w :: c :: r => by
+    have i1 := zer_len h false (c :: r); have i2 := zer_len h true r
+    have e : ∀ w r, (sub n r).length ≤ (sub n (w :: r)).length := fun w r => by simp [sub]
+    have e1 := e w (c :: r); have e2 := e c r
+    rw [zer]; split <;> omega
   | false, w :: r => by
     have e : sub n (w :: r) = (if w = H then n.dropLast else [w]) ++ sub n r := by simp [sub]
     rw [e, List.length_append]

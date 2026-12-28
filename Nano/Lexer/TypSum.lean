@@ -110,19 +110,32 @@ theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt6
     have : ¬ a < b := by rw [UInt64.lt_iff_toNat_lt]; simp at hb; omega
     simp [t373, this, zer]
   | _, 0, _, _, _, _, h, _, _ => by omega
-  | w :: ws, n + 1, a, b, z, o, hn, A, hb => by
+  | [w], n + 1, a, b, true, o, hn, A, hb => by
+    have L := A.lt; simp only [List.length_cons, List.length_nil] at L hn hb
+    have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
+    have a2 : (a + 2).toNat = a.toNat + 2 := by rw [toU (by simp; omega)]; rfl
+    have E : ∀ (m : Nat) (c s : UInt64), b.toNat ≤ c.toNat → t373 m u c b s o = o := fun m c s h => by
+      have : ¬ c < b := by rw [UInt64.lt_iff_toNat_lt]; omega
+      cases m <;> simp [t373, this]
+    simp only [t373, ite_true, E n (a + 1) _ (by omega), E n (a + 2) _ (by omega), zer, ite_self]; simp
+  | w :: c :: ws, n + 1, a, b, true, o, hn, A, hb => by
+    have L := A.lt; simp only [List.length_cons] at L hn hb
+    have ab : a < b := by rw [UInt64.lt_iff_toNat_lt]; omega
+    have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
+    have a2 : (a + 2).toNat = a.toNat + 2 := by rw [toU (by simp; omega)]; rfl
+    have w0 := A.rd0 (by simp); simp only [List.getD_cons_zero] at w0
+    have I1 := t373_ok hu (c :: ws) n (a + 1) b false o (by simp; omega) (by rw [a1]; exact At.right (a := [w]) A) (by simp; omega)
+    have I2 := t373_ok hu ws n (a + 2) b true o (by omega) (by rw [a2]; exact At.right (a := [w, c]) A) (by omega)
+    simp only [ite_true, Bool.false_eq_true, ite_false] at I1 I2
+    simp only [t373, ab, ite_true, w0, beq_iff_eq, I1, I2, zer]; split <;> simp
+  | w :: ws, n + 1, a, b, false, o, hn, A, hb => by
     have L := A.lt; simp only [List.length_cons] at L hn hb
     have ab : a < b := by rw [UInt64.lt_iff_toNat_lt]; omega
     have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
     have w0 := A.rd0 (by simp); simp only [List.getD_cons_zero] at w0
     have IH := fun z o => t373_ok hu ws n (a + 1) b z o (by omega) (by rw [a1]; exact At.right (a := [w]) A) (by omega)
     simp only [t373, ab, ite_true, w0, beq_iff_eq]
-    cases z with
-    | true =>
-      have := IH (w != 0) o
-      by_cases w0 : w = 0 <;> simpa [zer, w0] using this
-    | false =>
-      by_cases w1 : w = 256
+    · by_cases w1 : w = 256
       · have T := t315_ok (k := 0) (by omega) o
         have := IH true (t315 0 o)
         simp only [ite_true] at this

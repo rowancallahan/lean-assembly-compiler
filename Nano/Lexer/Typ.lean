@@ -134,7 +134,7 @@ def t373 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
   | n + 1, u, a, b, s, o =>
     if a < b then
       let w := bget u a;
-      if s == 1 then t373 n u (a + 1) b (if w == 0 then 0 else 1) o
+      if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)
       else if w == 256 then t373 n u (a + 1) b 1 (t315 0 o) else t373 n u (a + 1) b 0 (t26 o w)
     else o
 -- a `,` and the value 0 for each of the fields [a, b)

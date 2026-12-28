@@ -120,7 +120,8 @@ def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => 
 /-- the words of a value with `( @ ( 0 ) )` for every name in it (`b`: inside a name) -/
 def zer : Bool → W → W
   | _, [] => []
-  | true, w :: r => zer (w != 0) r
+  | true, [_] => []
+  | true, w :: c :: r => if w = 0 then zer false (c :: r) else zer true r
   | false, w :: r => if w = H then ctrW 0 ++ zer true r else w :: zer false r
 /-- a value of type `c` whose numbers are all 0.  A structure with a `Buf` gets a 0 there too: the parser refuses it where the type is known, and nothing can read it elsewhere -/
 def zeroW (ss : List S) (c : Nat) : W := zer false (match row ss c with | some s => s.val | none => [H, 0])
