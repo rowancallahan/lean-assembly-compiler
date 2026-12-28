@@ -27,7 +27,8 @@ a line that looks like a command was typed, key by key, and the lines under it a
 
 ## What is wrong today (measured on the fonts at 5850fd92)
 * The 94 visible characters all differ, in all three sizes. The nearest pair is `h` and `n`.
-* **160 other bytes look exactly like a space** (0 to 31 without the newline, 127 to 255): tab, control characters, everything from 127 up. Two different files can give the same picture. They need a visible form, for example `\x1b` in a colour of its own, or in the reserved cells.
+* **160 other bytes look exactly like a full stop** (0 to 31 without the newline, 127 to 255): the C starter turns each into `.` before it is drawn (`ch` in `uefi/boot.c`), so tabs, control characters and real full stops cannot be told apart. In the font itself they are empty, like a space. They need the visible forms below.
+* No file can write over the screen today, for the same reason; but that rests on one line of unproved C. The screen driver behind it (`put` in `drivers.c`) does obey a backspace and drops a carriage return. In the new program neither exists.
 * `typed` and `output` differ only in the shade: white and light grey. Too close to rely on.
 * A long line that is broken looks like two lines.
 
