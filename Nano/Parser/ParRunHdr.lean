@@ -98,7 +98,7 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
     ∀ (ns : List (List Nat)) (n a : Nat) {ks : List Frame} {st fin : St} (P : List Bd),
     StarN n (.assign a sz :: ks, st) ([], fin) → st.ty = some (trRes t) → st.binds = P ++ ns.map phB → a = P.length →
     (sz = 1 → ns ≠ [] → P.any Bd.inp = used) → (sz = 1 → ns.length ≤ 1) →
-    ∃ n', n' < n ∧ (ns ≠ [] → trRes t ≠ .nt) ∧ (ns ≠ [] → t = .lst → sz ≠ 1 → P.any Bd.inp = true) ∧
+    ∃ n', n' < n ∧ (ns ≠ [] → t = .lst → sz ≠ 1 → P.any Bd.inp = true) ∧
       Star (.assign a sz :: ks, st) (ks, { st with
         binds := P ++ List.map toBd (bindSlots.go (pickPs used (sz == 1) t).1 st.nx ns).1
         nx := (bindSlots.go (pickPs used (sz == 1) t).1 st.nx ns).2.2
@@ -131,7 +131,7 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
         simp only [go_nil, List.map_nil, List.append_nil, List.length_nil, ite_self, Nat.add_zero]
         simp only [List.map_nil, List.append_nil] at hb
         rw [← hb]
-      exact ⟨n, by omega, fun e => absurd rfl e, fun e => absurd rfl e, by rw [e]; simpa using hs1, by rw [e]; simpa using h2⟩
+      exact ⟨n, by omega, fun e => absurd rfl e, by rw [e]; simpa using hs1, by rw [e]; simpa using h2⟩
   | cons x ns ih =>
     intro n a ks st fin P h hty hb ha hu hsz
     match n, h with
@@ -142,9 +142,6 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
       have hget : st.binds[a]? = some (phB x) := by rw [hb, ha]; simp
       have htake : st.binds.take a = P := by rw [hb, ha]; simp
       simp only [stepF, hne, ite_false, hty, hget, htake] at h1
-      split at h1
-      · cases h1
-      rename_i hnt
       split at h1
       · cases h1
       rename_i hJ
@@ -164,12 +161,12 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
         rw [hb, ha, hn1]; simp [toBd, phB, pk]
       rw [hset, List.singleton_append] at h2
       rw [hset, List.singleton_append] at hs1
-      obtain ⟨n', hn', _, _, hst, h3⟩ := ih n (a + 1) (P ++ [toBd (x, st.nx, (pickPs used (sz == 1) t).1)]) h2
+      obtain ⟨n', hn', _, hst, h3⟩ := ih n (a + 1) (P ++ [toBd (x, st.nx, (pickPs used (sz == 1) t).1)]) h2
         rfl rfl (by simp [ha])
         (fun e1 e2 => absurd (List.eq_nil_of_length_eq_zero (by have := hsz e1; rw [List.length_cons] at this; omega)) e2)
         (fun e1 => by have := hsz e1; rw [List.length_cons] at this; omega)
       have both := And.intro (hs1.trans hst) h3
-      refine ⟨n', by omega, fun _ => hnt, fun _ hl hs1' => ?_, ?_⟩
+      refine ⟨n', by omega, fun _ hl hs1' => ?_, ?_⟩
       · subst hl
         cases hc : P.any Bd.inp
         · exact absurd ⟨rfl, hs1', by simp [hc]⟩ hJ
@@ -236,7 +233,7 @@ def FixJ : Bool → List (List (List Nat) × TyR) → Prop
 theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool), StarN n (.binders :: ks, st) ([], fin) →
     ∃ groups r n' ty' nni', n' < n ∧ r.length < st.toks.length ∧
       (∀ f, 3 * st.toks.length + 3 ≤ f → pBinders f b st.toks = some (groups, .k 8 :: r)) ∧
-      (∀ p ∈ (bindSlots st.nx (st.binds.any Bd.inp) groups).2.1, p ≠ .fuel ∧ psCode p ≠ .nt ∧ (psCode p).nnt = true) ∧
+      (∀ p ∈ (bindSlots st.nx (st.binds.any Bd.inp) groups).2.1, p ≠ .fuel ∧ (psCode p).nnt = true) ∧
       FixJ (st.binds.any Bd.inp) groups ∧
       Star (.binders :: ks, st) (.tyAtom :: .plainBody :: ks, { st with
         toks := r
@@ -283,7 +280,7 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
       obtain ⟨rfl, rfl⟩ := h5
       have hsz : st.binds.length + ns.length - st.binds.length = ns.length := by omega
       simp only [List.nil_append, hsz] at h6 hs5 hst4 hsg
-      obtain ⟨n4, hn4, hnt, hfj, hsa, h7⟩ := assign_spec htl (used := st.binds.any Bd.inp) ns n3 st.binds.length st.binds h6 rfl rfl rfl
+      obtain ⟨n4, hn4, hfj, hsa, h7⟩ := assign_spec htl (used := st.binds.any Bd.inp) ns n3 st.binds.length st.binds h6 rfl rfl rfl
         (fun _ _ => rfl) (fun e => by omega)
       obtain ⟨g, r, n5, ty', nni', hn5, hlr, hpB, hps, hfj', hst8, h8⟩ := ih n4 (by omega) false h7
       have both := And.intro (hs1.trans (hsg.trans (hst4.trans (hs5.trans (hsa.trans hst8))))) h8
@@ -317,7 +314,7 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
         · have := mem_go _ _ _ _ hp
           subst this
           obtain ⟨pk, _, pf⟩ := pick_ok htl (st.binds.any Bd.inp) (ns.length == 1)
-          exact ⟨pf, by rw [pk]; exact hnt hne, by rw [pk]; exact hnnt⟩
+          exact ⟨pf, by rw [pk]; exact hnnt⟩
         · exact hps p hp
       · rw [bindSlots_cons]
         simpa [List.append_assoc, List.map_append] using both
@@ -339,19 +336,16 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
 def DRel (ds : List DefR) (dis : List DefI) : Prop :=
   ds.length = dis.length ∧ (∀ x, (findDef dis x).map (fun e => e.1) = findD ds x) ∧
   ∀ x j di, findDef dis x = some (j, di) → ∃ d, ds[j]? = some d ∧ di.params.map psCode = d.params ∧ d.res = some di.res ∧
-    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧ (∀ p ∈ di.params, p ≠ .sh .nt) ∧
+    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧
     ((d.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (d.kd = di.cj + 1 ∧ di.params.head? = some .fuel))
 
 /-- the kind a typed Layer-2 binding of a spec entry carries -/
-theorem bdPs_toBd {e : List Nat × Nat × Ps} (h1 : e.2.2 ≠ .fuel) (h2 : psCode e.2.2 ≠ .nt) : bdPs (toBd e) = some e.2.2 := by
+theorem bdPs_toBd {e : List Nat × Nat × Ps} (h1 : e.2.2 ≠ .fuel) : bdPs (toBd e) = some e.2.2 := by
   obtain ⟨x, s, p⟩ := e
   cases p with
   | inp => rfl
   | fuel => exact absurd rfl h1
-  | sh w =>
-    simp only [psCode] at h2
-    simp only [toBd, bdPs, psCode]
-    cases w <;> simp_all
+  | sh w => simp [toBd, bdPs, psCode]
 
 theorem findB_toBd (env : List (List Nat × Nat × Ps)) (x : List Nat) :
     findB (env.map toBd) x = (env.reverse.find? fun e => e.1 == x).map toBd := by
@@ -360,12 +354,9 @@ theorem findB_toBd (env : List (List Nat × Nat × Ps)) (x : List Nat) :
 
 /-- **G's `CxRel` at a plain body start**: bindings = the spec env (in order), no self, arm off -/
 theorem cxrel_body {st : St} {dis : List DefI} {env : List (List Nat × Nat × Ps)} (hD : DRel st.defs dis)
-    (hb : st.binds = env.map toBd) (he : ∀ e ∈ env, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt) (harm : st.arm = false) :
+    (hb : st.binds = env.map toBd) (he : ∀ e ∈ env, e.2.2 ≠ .fuel) (harm : st.arm = false) :
     CxRel st { defs := dis, env := env.reverse, self := none } := by
-  refine ⟨fun x bd h => ?_, fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e), hD.1.symm⟩
-  · rw [hb, findB_toBd] at h
-    obtain ⟨e, _, rfl⟩ := Option.map_eq_some_iff.mp h
-    simp [toBd]
+  refine ⟨fun x bd h hi => ?_, fun x => ?_, hD.2.1, hD.2.2, fun _ _ e => (by cases e), fun e => (by rw [harm] at e; cases e), hD.1.symm⟩
   · rw [hb, findB_toBd] at h
     obtain ⟨e, _, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨x, s, p⟩ := e
@@ -377,8 +368,7 @@ theorem cxrel_body {st : St} {dis : List DefI} {env : List (List Nat × Nat × P
     | none => rfl
     | some e =>
       have hm : e ∈ env := List.mem_reverse.mp (List.mem_of_find?_eq_some hf)
-      obtain ⟨h1, h2⟩ := he e hm
-      simp only [Option.map_some, Option.bind_some, bdPs_toBd h1 h2]
+      simp only [Option.map_some, Option.bind_some, bdPs_toBd (he e hm)]
       rfl
 
 
@@ -499,7 +489,7 @@ theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
 /-- the def table after `defClose`: a fresh row whose spec `DefI` matches -/
 theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : DefR} {di : DefI} (hfr : findD ds cur.name = none)
     (hn : di.name = cur.name) (hp : di.params.map psCode = cur.params) (hr : cur.res = some di.res)
-    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs cur.params i)) (hnt : ∀ p ∈ di.params, p ≠ .sh .nt)
+    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs cur.params i))
     (hk : (cur.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel)) :
     DRel (ds ++ [cur]) (dis ++ [di]) := by
   obtain ⟨hl, hf, hrow⟩ := hD
@@ -514,14 +504,14 @@ theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : D
     cases h1 : findDef dis x with
     | some e =>
       have h' : findDef dis x = some (j, d') := by rw [h1] at h ⊢; simpa using h
-      obtain ⟨d, hd, r1, r2, r3, r4⟩ := hrow x _ _ h'
+      obtain ⟨d, hd, r1, r2, r3⟩ := hrow x _ _ h'
       have hj : j < ds.length := (List.getElem?_eq_some_iff.mp hd).1
-      exact ⟨d, by rw [List.getElem?_append_left hj]; exact hd, r1, r2, r3, r4⟩
+      exact ⟨d, by rw [List.getElem?_append_left hj]; exact hd, r1, r2, r3⟩
     | none =>
       rw [h1] at h
       by_cases hx : cur.name = x
       · simp [hx] at h; obtain ⟨rfl, rfl⟩ := h
-        refine ⟨cur, by rw [← hl]; simp, hp, hr, hi, hnt, hk⟩
+        refine ⟨cur, by rw [← hl]; simp, hp, hr, hi, hk⟩
       · simp [hx] at h
 
 end ParRun

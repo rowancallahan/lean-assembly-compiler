@@ -83,8 +83,8 @@ theorem flip_all (f : Nat) :
     · simp [h]
     · by_cases hi : tb' = .inp <;> simp [h, hi]
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ _ _ _ nt ne htl
-    simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub]
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub hab _ _ _ _ _ nt ne htl
+    simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, hab, Bool.and_self]
     rcases nt htl with h | ⟨t', tt', h⟩
     · simp [h]
     · simp only [h, Option.bind_some]
@@ -197,7 +197,7 @@ theorem nobot_all (f : Nat) :
     | (intros; simp; done)
     | skip
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ hj _ _ nt _ h
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ hj _ _ nt _ h
     exact join_ne_bot hj (nt h)
   case B.one =>
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
@@ -214,10 +214,32 @@ theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r
     fun _ _ _ _ hr => h.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ hr => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl⟩
 
 
+/-- with the tail flag off, no parse has a CONTINUE on its tail spine -/
+theorem notail_all (f : Nat) :
+    (HE (fun _ _ tl _ _ e _ _ _ => tl = false → e.tailCont = false) f) ∧ (HB (fun _ _ tl _ _ _ e _ _ _ => tl = false → e.tailCont = false) f) ∧
+    (HL (fun _ _ _ a _ _ _ e _ _ _ => a.tailCont = false → e.tailCont = false) f) ∧ (HA (fun _ _ tl _ _ e _ _ _ => tl = false → e.tailCont = false) f) ∧
+    (HC (fun _ _ _ _ _ e _ _ _ => e.tailCont = false) f) ∧ (HG (fun _ _ _ _ _ _ _ _ => True) f) ∧
+    (HT (fun _ _ tl _ _ e _ _ _ => tl = false → e.tailCont = false) f) ∧ (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  all_goals first
+    | (intros; trivial)
+    | (intros; rename_i n h; exact n h)
+    | (intros; rename_i n _; exact n)
+    | (intros; simp [Nd.tailCont]; done)
+    | (intros; simp_all [Nd.tailCont]; done)
+    | skip
+
+theorem notail (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.1.tailCont = false) ∧
+    (∀ cx m ts nx r, pBin f cx false m ts nx = some r → r.1.tailCont = false) ∧
+    (∀ cx ts nx r, pAtom f cx false ts nx = some r → r.1.tailCont = false) :=
+  have h := notail_all f
+  ⟨fun _ _ _ _ hr => h.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ _ hr => h.2.1 _ _ _ _ _ _ _ _ _ hr rfl,
+    fun _ _ _ _ hr => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl⟩
+
 /-! ## G5: the tail parse exists whenever the non-tail parse does (and no tail-spine self-call is empty) -/
 
-/-- `x` is a type a tail parse may give where the non-tail parse gives `y`: a CONTINUE is `bot`; `lit` below `s uw` -/
-def Ty.R (x y : Ty) : Prop := x = y ∨ x = .bot ∨ (x = .lit ∧ y = .s .uw)
+/-- `x` is a type a tail parse may give where the non-tail parse gives `y`: a CONTINUE is `bot`; `lit` below `s uw` and `s nt` -/
+def Ty.R (x y : Ty) : Prop := x = y ∨ x = .bot ∨ (x = .lit ∧ (y = .s .uw ∨ y = .s .nt))
 
 /-- the left spine of a node (the first operand of an operator, the branches of an `if`, the body of a `let`, the first
 element of a tuple) holds no self-call (`dl` = the number of earlier defs) with only the fuel argument: such a self-call
@@ -240,7 +262,7 @@ theorem join_R {x' x y' y z : Ty} (hx : Ty.R x' x) (hy : Ty.R y' y) (h : x.join 
   unfold Ty.R at *
   rcases x with (_|_|_|_|⟨a,b⟩) | _ | _ | _ <;> rcases y with (_|_|_|_|⟨c,d⟩) | _ | _ | _ <;>
   rcases hx with rfl | rfl | ⟨rfl, h1⟩ <;> rcases hy with rfl | rfl | ⟨rfl, h2⟩ <;>
-    simp_all [Ty.join] <;> (try subst_vars) <;> simp_all
+    (first | (simp_all [Ty.join]; done) | (simp_all [Ty.join] <;> (try subst_vars) <;> (try simp_all) <;> (obtain ⟨_, rfl⟩ := h; simp_all)))
 
 /-- the tail parse exists whenever the non-tail parse does and its node has no empty self-call on the left spine; it
 stops at the same token and slot counter, with a type below (`pLoop`: the left spine of the result holds the left
@@ -273,13 +295,13 @@ theorem up_all (f : Nat) :
     exact ⟨.letE nx1 (l.width + rr.width) w b', tb',
       by simp only [pExpr, hw, Option.bind_some, hs, hb', R.ne_inp hni, ite_false], R⟩
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub _ _ hj _ _ nt ne htl hsp
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha hua hc hb hub hab _ _ hj _ _ nt ne htl hsp
     simp only [Nd.SP] at hsp
     obtain ⟨t', tt', ht', R5⟩ := nt htl hsp.1
     obtain ⟨e', te', he', R7⟩ := ne htl hsp.2
     obtain ⟨z', hz', Rz⟩ := join_R R5 R7 hj
     exact ⟨.ite (if c = 23 then 1 else if c = 20 then 2 else 4) a b t' e', z',
-      by simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, ht', he', hz', Option.map_some], Rz⟩
+      by simp only [pExpr, ha, Option.bind_some, hua, hc, ite_true, hb, hub, hab, Bool.and_self, ht', he', hz', Option.map_some], Rz⟩
   case E.bin =>
     intro cx tl ts nx e ty r nx' _ hft nb htl hsp; rw [hft]; exact nb htl hsp
   case B.one =>

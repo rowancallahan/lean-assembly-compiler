@@ -146,14 +146,14 @@ def tyMatch : Ps → Ty → Bool
 def dropInp (ps : List Ps) (as : List Nd) : List Nd :=
   (List.zip ps as).filterMap fun (p, a) => match p with | .inp => none | _ => some a
 
-/-- the counter's argument in a call: a number, a variable or `len' x`; if the counter is the first parameter (`j` = 0), also a block whose type is `Nat`.  (A block after
-another argument: the node's first child would not be the first argument in the text, which is the order of `sideLets` / `sideNils` in ExprSpec.lean.) -/
-def cntOk (j : Nat) : List (Nd × Ty) → Bool
-  | (.const _, _) :: _ => true
-  | (.prim 1 _, _) :: _ => true
-  | (.loc _ _, _) :: _ => true
-  | (_, .s .nt) :: _ => j == 0
-  | _ => false
+/-- the counter's argument in a call: anything if the counter is the first parameter (`j` = 0), else a number, a variable or `len' x`.  (With a block after
+another argument the node's first child would not be the first argument in the text, which is the order of `sideLets` / `sideNils` in ExprSpec.lean.) -/
+def cntOk (j : Nat) (as : List (Nd × Ty)) : Bool :=
+  j == 0 || match as with
+    | (.const _, _) :: _ => true
+    | (.prim 1 _, _) :: _ => true
+    | (.loc _ _, _) :: _ => true
+    | _ => false
 
 def mkPairFlat : List Nd → Nd | [c] => c | cs => .pair cs
 
@@ -275,7 +275,7 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
     match findDef cx.defs n with
     | some (id, d) =>
       (pArgs f cx (mv d.cj d.params) r nx).bind fun (as, r1, nx1) =>
-        if (d.cj ≠ 0 ∨ d.params.head? = some .fuel) ∧ cntOk d.cj (fr d.cj as) = false then none else
+        if cntOk d.cj (fr d.cj as) = false then none else
         some (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
     | none => none
 
@@ -445,7 +445,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
         match tys.reverse with
         | resT :: revSt =>
           let j := match r1 with | .k 18 :: r => cntAt r | _ => 0
-          if (match revSt.reverse[j]? with | some t => isNt t | none => false) = false then none else
+          if !(revSt.reverse[j]?).any isNt then none else
           let sts := revSt.reverse.eraseIdx j
           let ps : List Ps := stateKinds false sts
           let res := trRes resT

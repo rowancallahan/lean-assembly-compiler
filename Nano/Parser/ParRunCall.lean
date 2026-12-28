@@ -42,10 +42,10 @@ theorem mkCallN_eq (c : Callee) (d : Nat) (st : St) :
     | some v => cases hv : v.isCnt <;> simp [hv, show 2 ≤ place st c by omega]
 
 /-! ## argCheck (47) -/
-/-- operand `k` (0 = top) has the shape of its parameter (a numeral or `len'` may stand for a Nat fuel parameter) -/
+/-- operand `k` (0 = top) has the shape of its parameter (a plain number: UInt64 or Nat) -/
 def argOK (st : St) (c : Callee) (k : Nat) : Prop :=
   ∃ v w, st.vals[k]? = some v ∧ parCode st c (arity st c - (k + 1)) = some w ∧
-    (v.sh = some w ∨ (w = .nt ∧ (v.tag = 1 ∨ (v.tag = 9 ∧ v.a = 1))))
+    joinS v.sh (some w) = some (some w)
 
 theorem argCheck_zero (c : Callee) (st : St) : stepF (.argCheck c 0) st = some ([], st) := by simp [stepF]
 
@@ -90,12 +90,12 @@ theorem mkCall_inv {c : Callee} {n : Nat} {st st' : St} {fr : List Frame} (h : s
 /-! ## atoms (43 / 55) -/
 /-- the non-parenthesised argument atoms, clause by clause as `ParSpec.pAtom` -/
 inductive AtomLeaf (st : St) : St → Prop
-  | num {v r} : st.toks = .num v :: r → AtomLeaf st (leaf { st with toks := r } 1 v 0 .uw)
+  | num {v r} : st.toks = .num v :: r → AtomLeaf st (leaf { st with toks := r } 1 v 0 none)
   | loc {x r bd st1} : st.toks = .id x :: r → findB st.binds x = some bd → locOf { st with toks := r } bd = some st1 → AtomLeaf st st1
   | cst {x r j d st1} : st.toks = .id x :: r → findB st.binds x = none → findD st.defs x = some j → st.defs[j]? = some d →
       d.params.length = 0 → mkNode { st with toks := r } 8 j 0 d.res false 0 = some st1 → AtomLeaf st st1
-  | nil {r} : st.toks = .k 30 :: .k 31 :: r → AtomLeaf st (leaf { st with toks := r } 9 5 0 .ls)
-  | bnew {r} : st.toks = .k 43 :: r → AtomLeaf st (leaf { st with toks := r } 9 5 0 .bf)
+  | nil {r} : st.toks = .k 30 :: .k 31 :: r → AtomLeaf st (leaf { st with toks := r } 9 5 0 (some .ls))
+  | bnew {r} : st.toks = .k 43 :: r → AtomLeaf st (leaf { st with toks := r } 9 5 0 (some .bf))
 
 theorem argAtom_inv {st st' : St} {fr : List Frame} (h : stepF .argAtom st = some (fr, st')) :
     (∃ r, st.toks = .k 6 :: r ∧ fr = [.expr 0 0, .parenClose] ∧ st' = { st with toks := r }) ∨
@@ -122,8 +122,8 @@ theorem argName_inv {st st' : St} {fr : List Frame} (h : stepF .argName st = som
     fr = [] ∧
     ((∃ x r j d, st.toks = .id x :: r ∧ findD st.defs x = some j ∧ st.defs[j]? = some d ∧ d.params.length = 0 ∧
         mkNode { st with toks := r } 8 j 0 d.res false 0 = some st') ∨
-     (∃ r, st.toks = .k 30 :: .k 31 :: r ∧ st' = leaf { st with toks := r } 9 5 0 .ls) ∨
-     (∃ r, st.toks = .k 43 :: r ∧ st' = leaf { st with toks := r } 9 5 0 .bf)) := by
+     (∃ r, st.toks = .k 30 :: .k 31 :: r ∧ st' = leaf { st with toks := r } 9 5 0 (some .ls)) ∨
+     (∃ r, st.toks = .k 43 :: r ∧ st' = leaf { st with toks := r } 9 5 0 (some .bf))) := by
   simp only [stepF] at h
   split at h
   · split at h
@@ -139,7 +139,7 @@ theorem argName_inv {st st' : St} {fr : List Frame} (h : stepF .argName st = som
   · simp at h
 
 theorem prim_num {md : Nat} {st : St} {v : Nat} {r : List Tok} (h : st.toks = .num v :: r) :
-    stepF (.prim md) st = some ([], leaf { st with toks := r } 1 v 0 .uw) := by
+    stepF (.prim md) st = some ([], leaf { st with toks := r } 1 v 0 none) := by
   simp [stepF, h]
 
 /-- an argument atom: a parenthesised expression / tuple, or a leaf -/

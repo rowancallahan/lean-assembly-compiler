@@ -60,7 +60,7 @@ theorem callInv_mkNode {st st' : St} {t a b : Nat} {sh : Option Sh} {p : Bool} {
     · rw [List.mem_singleton.mp hm] at h8 ⊢; exact ht h8
   · cases h
 
-theorem callInv_leaf {st : St} {t a b : Nat} {s : Sh} (ht : t ≠ 8) (hi : CallInv st) : CallInv (leaf st t a b s) := by
+theorem callInv_leaf {st : St} {t a b : Nat} {s : Option Sh} (ht : t ≠ 8) (hi : CallInv st) : CallInv (leaf st t a b s) := by
   intro m hm h8
   rcases List.mem_append.mp hm with hm | hm
   · exact hi m hm h8
