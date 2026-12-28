@@ -9,7 +9,7 @@ import SEL4.API.Failures
 import SEL4.Object.Structures
 
 /-! The abstract specification has addresses of capabilities as lists of bits, CNodes as functions, queues as lists. Its
-nondeterministic monad is here a partial function on states: this part of it has at most one result. -/
+nondeterministic monad is here a function to at most one result, enough for this part of it. -/
 
 namespace Abstract
 open SEL4 (Word Domain Priority UserContext)
@@ -40,6 +40,7 @@ inductive thread_state where
   | BlockedOnReceive (ep : obj_ref) (can_grant : Bool)
   | BlockedOnSend (ep : obj_ref) (badge : Word) (can_grant : Bool) (can_grant_reply : Bool) (is_call : Bool)
   | BlockedOnNotification (ntfn : obj_ref)
+deriving DecidableEq
 
 inductive endpoint where
   | IdleEP
@@ -51,6 +52,7 @@ structure tcb where
   tcb_state : thread_state
   tcb_priority : Priority
   tcb_domain : Domain
+  tcb_fault : Option SEL4.Fault
   tcb_context : UserContext
 
 inductive kernel_object where
@@ -62,6 +64,7 @@ inductive scheduler_action where
   | resume_cur_thread
   | switch_thread (t : obj_ref)
   | choose_new_thread
+deriving DecidableEq
 
 structure state where
   kheap : obj_ref → Option kernel_object

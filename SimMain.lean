@@ -4,6 +4,7 @@ Not a port: command line of the simulator.
 -/
 import Sim.Programs
 import Sim.LookupCases
+import Sim.Check
 
 open SEL4 Sim
 
@@ -30,8 +31,9 @@ def writeLookupCases (file : String) : IO Unit := do
 def main (args : List String) : IO Unit := do
   match args with
   | ["ipc"] => (runUser ipcPrograms 1000 (boot 0)).out.forM IO.println
+  | ["check"] => IO.println (← IO.ofExcept checkAll)
   | ["asm", "ipc"] => IO.print (programsAsm ipcPrograms)
   | ["asm", "spin"] => IO.print (programsAsm spinPrograms)
   | ["replay", file] => (replay (← IO.FS.lines file).toList).forM IO.println
   | ["lookup", file] => writeLookupCases file
-  | _ => throw (IO.userError "ipc | asm ipc | asm spin | replay FILE | lookup FILE")
+  | _ => throw (IO.userError "ipc | check | asm ipc | asm spin | replay FILE | lookup FILE")

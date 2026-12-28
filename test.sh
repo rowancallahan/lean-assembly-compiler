@@ -8,6 +8,7 @@ lake build
 mkdir -p build
 diff Testing/ipc.expected <(.lake/build/bin/simtest ipc)
 echo "simulator: ipc trace as expected"
+.lake/build/bin/simtest check
 if grep -rnE '\b(sorry|admit|native_decide|axiom|partial|unsafe)\b' --include='*.lean' SEL4 Sim Bytes Abstract Proofs SimMain.lean; then exit 1; fi
 lake env lean Testing/Axioms.lean > build/axioms.txt
 [ "$(grep -c "' depends on axioms: \[propext, Classical.choice, Quot.sound\]$" build/axioms.txt)" = "$(grep -c '^#print' Testing/Axioms.lean)" ]

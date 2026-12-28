@@ -31,6 +31,14 @@ the seL4 project, and nothing that is proved about seL4 is proved about this por
 | `SEL4/Kernel/FaultHandler.lean` | `SEL4/Kernel/FaultHandler.lhs` |
 | `SEL4/Object/ObjectType.lean` | `SEL4/Object/ObjectType.lhs` (decode, perform), `SEL4/API/Invocation.lhs` |
 | `SEL4/API/Syscall.lean` | `SEL4/API/Syscall.lhs`, `SEL4.lhs` (`callKernel`) |
+| `Abstract/Structures.lean` | `l4v/spec/abstract/`: `CapRights_A`, `Structures_A`, `ExceptionTypes_A`, `KHeap_A`, `CSpaceAcc_A` (`.thy`) |
+| `Abstract/CSpace.lean` | `l4v/spec/abstract/CSpace_A.thy` |
+| `Abstract/Ipc.lean` | `l4v/spec/abstract/`: `KHeap_A`, `TcbAcc_A`, `Tcb_A`, `Ipc_A` (`.thy`) |
+| `Proofs/Lookup.lean` | statement after `rab_corres'`, `lookupSlotForThread_corres` (`l4v/proof/refine/CSpace1_R.thy`); own proof |
+| `Proofs/StateRelation.lean` | relations after `l4v/proof/refine/StateRelation.thy` |
+| `Proofs/Enqueue.lean`, `SendIpc.lean` | statements after `tcbSchedEnqueue_corres` (`TcbAcc_R.thy`), `sendIPC_corres` (`Ipc_R.thy`); own proofs |
+| `Proofs/EndpointInv.lean` | after `sym_refs`, `valid_ep` in `l4v/proof/invariant-abstract/`; own statement and proof |
+| `Proofs/Monad.lean`, `Proofs/Wp.lean` | not ported |
 | `Bytes/Lookup.lean` | `SEL4/Kernel/CSpace.lhs` (`resolveAddressBits`), on bytes |
 | `SEL4/Entry.lean`, `Sim/`, `SimMain.lean`, `Bytes/Prelude.lean`, `qemu/`, `nano/` | not ported: two fixed systems, the entry point, the simulator, the QEMU part, the use of nano |
 
@@ -51,6 +59,18 @@ mode (they can only touch the 64 KiB with all programs; not separated from each 
   each trap; the simulator, given the same registers, says the same.
 * `lookup`: **capability lookup alone, written on bytes in nano's subset** (`Bytes/Lookup.lean`), compiled by nano (a verified
   compiler, cloned as a tool by `nano/clone.sh`, not part of this port). It answers like the port on 400 random capability spaces.
+
+## Proved
+
+Details, sizes and an estimate for the whole: `PROOFS.md`. All with the axioms propext, Classical.choice, Quot.sound; `test.sh` checks this.
+
+1. `Refine.resolve_address_bits_corres`, `lookup_slot_for_thread_corres`: the port's capability lookup gives the abstract specification's result, errors included.
+2. `SEL4.sendIPC_inv`, `receiveIPC_inv`: they keep "a thread waits on an endpoint iff it is in that endpoint's queue".
+3. `Refine.tcbSchedEnqueue_corres`, `send_ipc_corres`: the linked ready queue refines a list; `sendIPC` refines `send_ipc` (except calls
+   that meet a waiting receiver, and senders with a fault: there the abstract function here is undefined and the theorem says nothing).
+
+**Not proved:** everything else, in particular the whole system call, the scheduler's choice, reply and revocation, that these states are
+reached from start-up (only tested, `simtest check`), Lean's compiler, `qemu/`, and nano's lookup on bytes (only tested).
 
 ## What is there
 
