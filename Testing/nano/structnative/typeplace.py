@@ -9,7 +9,7 @@ chk.OWN = True
 T = {"U": "UInt64", "B": "Buf", "L": "List UInt8", "UU": "UInt64 × UInt64", "BU": "Buf × UInt64", "UB": "UInt64 × Buf", "N": "Nat"} | ({} if PLAIN else {"P": "P", "Q": "Q", "R": "R"})
 # values: variables first (every type), then calls and expressions; `n` is the counter of the loop they stand in
 V = {"U": ["b", "k0", "(b + 1)", "(h b)", "3"], "B": ["bb", "kb", "bnew", "(bpush bb b)", "(idb bb)", "(if b < 3 then bb else bpush bnew 1)"], "L": ["ll", "[]", "(put ll b)", "(idl ll)"],
-     "UU": ["tt", "(b, b)", "(tup b)"], "BU": ["bt", "(bb, b)", "(mbt b)"], "UB": ["tb", "(b, bb)"], "N": ["n", "(n)", "(len i)"]} | ({} if PLAIN else
+     "UU": ["tt", "(b, b)", "(tup b)"], "BU": ["bt", "(bb, b)", "(mbt b)"], "UB": ["tb", "(b, bb)"], "N": ["(len' i)", "n", "(n)", "(len i)"]} | ({} if PLAIN else
      {"P": ["p0", "(P.mk b b)", "(idp p0)", "r0.p", "{ p0 with x := b }"], "Q": ["q0", "(Q.mk b b)", "(idq q0)"], "R": ["r0", "(R.mk p0 b)", "(idr r0)"]})
 USE = {"U": "{} + 1", "B": "bsize {}", "L": "(let zz := put {} b; b)", "UU": "(let (c, d) := {}; c + d)", "BU": "(let (c, d) := {}; bsize c + d)", "UB": "(let (c, d) := {}; bsize d + c)", "N": "b"} | ({} if PLAIN else
      {"P": "{}.x + {}.y", "Q": "{}.x", "R": "{}.p.y + {}.z"})
