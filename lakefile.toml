@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name = "sel4slice"
+defaultTargets = ["SEL4", "Sim", "simtest"]
+
+[[lean_lib]]
+name = "SEL4"
+
+[[lean_lib]]
+name = "Sim"
+globs = ["Sim.+"]
+
+[[lean_exe]]
+name = "simtest"
+root = "SimMain"
