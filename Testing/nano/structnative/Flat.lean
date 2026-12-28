@@ -33,7 +33,8 @@ def verdict (x : List UInt8) : String × List Tok :=
       | .ok _ => ("ACCEPT", t)
 /-- `$`, `.`, `@` and `#` in names spelled so that Lean reads them -/
 def spell (n : List Nat) : List UInt8 :=
-  if n.any (fun b => b = 35 || b = 36 || b = 46 || b = 64) then "z_".toUTF8.toList ++ n.flatMap fun b => if b = 36 then [100, 95] else if b = 46 then [95, 95] else if b = 64 then [97, 95] else if b = 35 then [104, 95] else [b.toUInt8] else n.map (·.toUInt8)
+  let odd := [(35, "h_"), (36, "d_"), (46, "__"), (64, "a_"), (37, "p_"), (58, "c_"), (32, "s_")]
+  if n.any fun b => (odd.lookup b).isSome then "z_".toUTF8.toList ++ n.flatMap fun b => match odd.lookup b with | some s => s.toUTF8.toList | none => [b.toUInt8] else n.map (·.toUInt8)
 def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .k 1 => "\ndef".toUTF8.toList
   | .k t => 32 :: ((LexSpec.opTable ++ LexSpec.kwTable).find? (fun e => e.2.toNat == t)).get!.1

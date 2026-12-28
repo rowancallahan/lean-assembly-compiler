@@ -18,7 +18,11 @@ one of the three.  For the later stages `Bool` is an enum like any other; `if p 
 
   `inductive C where | red | green`   is `inductive C where red green`: no later stage meets a `|` that is no arm.  A name without its `|` is refused.
   `deriving DecidableEq` makes this `inductive C 116 red green`: `==`, `!=`, `=`, `≠` on `C`.  `deriving BEq` alone gives `inductive C 118 red green`: `==` and `!=`; Lean refuses `=` and `≠` then, and as the later
-stages read `=` as `==`, such a program may have no `=` and no `≠` at all.  `Repr` and `Inhabited` are read and give nothing.  `deriving` stands nowhere else -/
+stages read `=` as `==`, such a program may have no `=` and no `≠` at all.  `Repr` and `Inhabited` are read and give nothing.  `deriving` stands nowhere else.
+
+  `| rect (w h : T)`   is `rect ( w rect@1 h rect@2 : T )`: field 2 of the constructor `rect` is called `rect@2`, a name no text can write; the user's `h` stays only
+because it may hide a type (`TypSpec.ctrF`).  At most 9 fields
+  `Option T`, `none`, `some`  are the word 121 before `T`, `%o.none`, `%o.some`, and `Option UInt64` is declared in front (`OPT`), and `Bool` with it.  So no variable, field or type can have one of these names -/
 import Nano.Lexer.FunSpec
 namespace DotSpec
 open DsSpec
@@ -33,6 +37,42 @@ def has (l u : UInt64) : Nat → List UInt64 → Bool
   | f + 1, ts => match splitTok ts with | some (a, r) => (l ≤ a.headD 0 && a.headD 0 ≤ u) || has l u f r | none => false
 /-- `true`, `false` or `Bool` occurs -/
 abbrev hasBool : Nat → List UInt64 → Bool := has 111 113
+
+/-! ## `Option` and constructors with fields (Testing/notes/OPTION_DESIGN.md) -/
+/-- `Option`, `none`, `some` as written -/
+def OPTW : List UInt64 := [14, 1, 79, 1, 112, 1, 116, 1, 105, 1, 111, 1, 110, 0]
+def NONEW : List UInt64 := [14, 1, 110, 1, 111, 1, 110, 1, 101, 0]
+def SOMEW : List UInt64 := [14, 1, 115, 1, 111, 1, 109, 1, 101, 0]
+/-- `%o`, which no text can write: `Option` in front of a `.`; `none` is `%o.none`, `some` is `%o.some`.  Before a type `Option` is the word 121 -/
+def ON : List UInt64 := [14, 1, 37, 1, 111, 0]
+/-- the name `c@k`: field `k` of the constructor `c` -/
+def fldN (c : List UInt64) (k : Nat) : List UInt64 := c.dropLast ++ [1, 64, 1, 48 + UInt64.ofNat k, 0]
+/-- `inductive %o where | none | some (a : UInt64)`, that is `Option UInt64`; the types stage adds `Option T` next to every type `T` after it -/
+def OPT : List UInt64 := [107] ++ ON ++ [106] ++ NONEW ++ SOMEW ++ [6, 14, 1, 97, 0] ++ fldN SOMEW 1 ++ [8, 3, 7]
+/-- the word for a name without a dot -/
+def opt (a : List UInt64) : List UInt64 :=
+  if a = OPTW then [121] else if a = NONEW ∨ a = SOMEW then ON.dropLast ++ [1, 46] ++ a.tail else a
+
+/-- a field's type in a constructor: one word or name, or `Option` and one -/
+def cty (ts : List UInt64) : Option (List UInt64 × List UInt64) :=
+  let one (ts : List UInt64) := (splitTok ts).bind fun (a, r) =>
+    if a = [3] ∨ (a.head? = some 14 ∧ a ≠ OPTW) then some (a, r) else if a = [113] then some (bool 113, r) else none
+  match splitTok ts with
+  | some (a, r) => if a = OPTW then (one r).map fun (w, r') => (121 :: w, r') else one ts
+  | none => none
+/-- the names `a b :` of a group of the constructor `c`, field `k` first: `a c@k b c@k+1 :`; at most 9 fields -/
+def cnms (c : List UInt64) : Nat → Nat → List UInt64 → Option (Nat × List UInt64 × List UInt64)
+  | 0, _, _ => none
+  | f + 1, k, ts => (splitTok ts).bind fun (a, r) =>
+    if a = [8] then some (k, [8], r)
+    else if a.head? = some 14 ∧ a ≠ WILD ∧ k ≤ 9 then (cnms c f (k + 1) r).map fun (k', w, r') => (k', a ++ fldN c k ++ w, r') else none
+/-- the groups `( a b : T ) …` of the constructor `c` -/
+def cgrp (c : List UInt64) : Nat → Nat → List UInt64 → Option (List UInt64 × List UInt64)
+  | 0, _, _ => none
+  | f + 1, k, 6 :: ts => (cnms c (f + 1) k ts).bind fun (k', w, r) => (cty r).bind fun (t, r1) => match r1 with
+    | 7 :: r2 => if k' = k then none else (cgrp c f k' r2).map fun (w', r3) => ([6] ++ w ++ t ++ [7] ++ w', r3)
+    | _ => none
+  | _ + 1, _, ts => some ([], ts)
 
 /-- the classes after `deriving`: `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120, with commas.  `z`: 116 after a `DecidableEq`, 118 after a `BEq` alone, 106 after neither -/
 def classes : Nat → List UInt64 → UInt64 → Option (UInt64 × List UInt64)
@@ -85,10 +125,12 @@ def isWith : Nat → List UInt64 → Bool
         (if r.head? = some 55 then isWith f r.tail else (match splitTok r with | some (b, _) => b == WITH | none => false))
     | none => false
 
-/-- `| red | green …`: the names, one after the other, and the rest -/
+/-- `| red | rect (w h : T) …`: the constructors with their fields, one after the other, and the rest -/
 def bars : Nat → List UInt64 → List UInt64 × List UInt64
   | f + 1, 18 :: ts => match splitTok ts with
-    | some (a, r) => if a.head? = some 14 then (a ++ (bars f r).1, (bars f r).2) else ([], 18 :: ts)
+    | some (a, r) => if a.head? = some 14 then (match cgrp a (r.length + 1) 1 r with
+        | some (w, r1) => (a ++ w ++ (bars f r1).1, (bars f r1).2)
+        | none => ([], 18 :: ts)) else ([], 18 :: ts)
     | none => ([], 18 :: ts)
   | _, ts => ([], ts)
 
@@ -99,9 +141,9 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
     if ts = [] then (if c || w then none else some [])
     else (splitTok ts).bind fun (a, r) =>
       if a.head? = some 14 then
-        if r.head? = some 55 then (go f r.tail true w).map ((if c then a.tail else a).dropLast ++ [1, 46] ++ ·)
+        if r.head? = some 55 then (go f r.tail true w).map ((if c then a.tail else if a = OPTW then ON else a).dropLast ++ [1, 46] ++ ·)
         else (if w then (splitTok r).map (·.2) else some r).bind fun r' =>
-          (go f r' false false).map ((if c then a.tail else a) ++ ·)
+          (go f r' false false).map ((if c then a.tail else opt a) ++ ·)
       else if c || w then none
       else if a = [107] then (splitTok r).bind fun (n, r1) =>
         let (w', r2) := bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)
@@ -118,10 +160,15 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
       else if a = [101] ∨ a = [103] then (go f r false false).map (a ++ [7] ++ ·)
       else (go f r false false).map (a ++ ·)
 
+/-- `Option`, `none` or `some` occurs -/
+def hasOpt : Nat → List UInt64 → Bool
+  | 0, _ => false
+  | f + 1, ts => match splitTok ts with | some (a, r) => a == OPTW || a == NONEW || a == SOMEW || hasOpt f r | none => false
+
 /-- **the stage**: fewer than 2^24 words out; no `=`, `≠` next to an enum that derives `BEq` alone -/
 def dots (ts : List UInt64) : Option (List UInt64) :=
   (dig (ts.length + 1) ts).bind fun ts => (go (ts.length + 1) ts false false).bind fun o =>
-    let o' := if hasBool (ts.length + 1) ts then BOOL ++ o else o
+    let o' := if hasOpt (ts.length + 1) ts then OPT ++ BOOL ++ o else if hasBool (ts.length + 1) ts then BOOL ++ o else o
     if o'.length < 2 ^ 24 ∧ ¬ (has 118 118 (o'.length + 1) o' = true ∧ (has 79 79 (o'.length + 1) o' = true ∨ has 83 83 (o'.length + 1) o' = true)) then some o' else none
 
 end DotSpec

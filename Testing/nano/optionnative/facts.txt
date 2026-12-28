@@ -1,0 +1,243 @@
+match | 10 | match o with | none => 0 | some x => x + a
+match | 10 | match o with | some x => x + a | none => 0
+match | 7 | match o with | some x => x | _ => 0
+match | 2 | match o with | none => 1 | _ => 2
+match | 7 | match o with | none => 1 | r => match r with | some x => x | none => 2
+match | refused | match o with | none => 1   -- : Missing cases:
+match | refused | match o with | some x => x   -- : Missing cases:
+match | refused | match o with | none => 1 | none => 2 | some x => x   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+match | refused | match o with | some x => x | some y => y | none => 1   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+match | refused | match o with | none => 1 | some x => x | _ => 3   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+match | refused | match o with | _ => 3 | none => 1   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+match | 1 | match o with | none | some _ => 1
+match | 1 | match o with | some x | none => 1
+match | refused | match o with | some x | none => x   -- (lean.unknownIdentifier): Unknown identifier `x`
+match | 1 | match o with | some 7 => 1 | some x => x | none => 2
+match | refused | match o with | some 7 => 1 | none => 2   -- : Failed to compile pattern matching: Stuck at
+match | 1 | match o with | some 7 | none => 1 | some x => x
+match | 7 | match o with | some (x) => x | none => 2
+match | 7 | match o with | (some x) => x | none => 2
+match | refused | match o with | some x y => x | none => 2   -- : Invalid pattern: Too many arguments to `some`; expected 1 explicit argument
+match | refused | match o with | some => 1 | none => 2   -- : Invalid pattern: Not enough arguments to `some`; expected 1 explicit argument
+match | refused | match o with | none x => 1 | some x => 2   -- : Invalid pattern: Too many arguments to `none`; expected 0 explicit arguments
+match | 7 | match o with | .none => 1 | .some x => x
+match | 7 | match o with | Option.none => 1 | Option.some x => x
+match | 7 | match (o) with | none => 1 | some x => x
+match | 7 | match o, p with | none, none => 1 | some x, none => x | _, some y => y
+match | 7 | match o with | some a => a | none => a
+match | 16 | match o with | some x => let y := x + 1; y * 2 | none => 0
+match | 7 | match o with ⏎   | some x => x ⏎   | none => 0
+match | 3 | match some a with | some x => x | none => 0
+match | 3 | match some 3 with | some x => x | none => 0
+match | 0 | match none with | some x => x | none => 0
+match | 0 | match (none : Option UInt64) with | some x => x | none => 0
+match | 3 | match (if a < b then some a else none) with | some x => x | none => 0
+match | 0 | match (if a < b then none else some a) with | some x => x | none => 0
+match | 3 | match (if a < b then some 3 else o) with | some x => x | none => 0
+match | 3 | match (if a < b then some 3 else none) with | some x => x | none => 0
+match | 7 | match o with | none => 1 | some x => match p with | none => x | some y => y
+match | refused | match o with | none => match p with | none => 1 | some y => y | some x => x   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+match | 7 | match o with | none => (match p with | none => 1 | some y => y) | some x => x
+match | 7 | if a < 3 then match o with | none => 1 | some x => x else 7
+elaboration | refused | let q := none; a   -- : don't know how to synthesize implicit argument `α`
+elaboration | 1 | let q := none; match q with | none => 1 | some x => x
+elaboration | 1 | let q : Option UInt64 := none; match q with | none => 1 | some x => x
+elaboration | 3 | let q := some a; match q with | none => 1 | some x => x
+elaboration | 3 | let q := some 3; match q with | none => a | some x => a
+elaboration | 3 | let q := some 3; match q with | none => a | some x => x
+elaboration | 6 | let q := some 3; match q with | none => a | some x => x + a
+elaboration | 6 | let q : Option UInt64 := some 3; match q with | none => a | some x => x + a
+elaboration | 6 | let q := some (3 : UInt64); match q with | none => a | some x => x + a
+elaboration | 6 | let q := some (a + 3); match q with | none => a | some x => x
+elaboration | 1 | let q := some (3 - 5); match q with | none => a | some x => if x < 1 then 1 else 2
+elaboration | 2 | let q : Option UInt64 := some (3 - 5); match q with | none => a | some x => if x < 1 then 1 else 2
+elaboration | 3 | let q := if a < b then some a else none; match q with | none => 1 | some x => x
+elaboration | 1 | let q := if a < b then none else some a; match q with | none => 1 | some x => x
+elaboration | 1 | let q := if a < b then none else o; match q with | none => 1 | some x => x
+elaboration | 3 | let q := if a < b then some 3 else some a; match q with | none => 1 | some x => x
+elaboration | 3 | let q := if a < b then some 3 else o; match q with | none => 1 | some x => x
+elaboration | refused | let q := (none, a); a   -- : don't know how to synthesize implicit argument `α`
+elaboration | 7 | let q := o; match q with | none => 1 | some x => x
+elaboration | 3 | let k := 3; let q := some k; match q with | none => a | some x => x
+elaboration | 3 | let k := 3; let q := some k; match q with | none => a | some x => a
+elaboration | 3 | let k := 3; let q : Option UInt64 := some k; a
+elaboration | 10 | let k := 3; match o with | none => a | some x => x + k
+elaboration | 1 | let v := (match o with | none => 3 | some x => x); if 1 < v then 1 else 2
+elaboration | 1 | let v : UInt64 := match o with | none => 3 | some x => x; if 1 < v then 1 else 2
+elaboration | 1 | let v : UInt64 := match some (b + 1) with | none => 3 | some x => x; if 1 < v then 1 else 2
+elaboration | refused | let v : UInt64 := match (if a < b then some (b + 1) else none) with | none => 3 | some x => x; if 1 < v then 1 else 2   -- : typeclass instance problem is stuck, it is often due to metavariables
+elaboration | refused | let v : UInt64 := match (if a < b then none else some (b + 1)) with | none => 3 | some x => x; if 1 < v then 1 else 2   -- : typeclass instance problem is stuck, it is often due to metavariables
+elaboration | 1 | let v : UInt64 := match (if a < b then none else some b) with | none => 3 | some x => x; if 1 < v then 1 else 2
+elaboration | 7 | let q := (match o with | none => some 3 | some x => some x); match q with | none => 1 | some x => x
+elaboration | 1 | let q : Option UInt64 := match o with | none => some 3 | some x => none; match q with | none => 1 | some x => x
+elaboration | 1 | let q : Option UInt64 := match b + 1 with | 1 => none | _ => some b; match q with | none => 1 | some x => if 1 < x then 1 else 2
+elaboration | 1 | let q := (match b with | 1 => none | _ => some b); match q with | none => 1 | some x => if 1 < x then 1 else 2
+elaboration | 56 | match o with | none => 1 | some x => x <<< 3
+elaboration | 384 | match o with | none => 1 | some x => 3 <<< x
+elaboration | 71 | match o with | none => 1 | some x => 64 + x
+elaboration | 1 | let q := some a; match q with | none => 1 | some x => match 64 + x with | 67 => 1 | _ => 2
+elaboration | 1 | let q := if a < b then none else some a; match q with | none => 1 | some x => match 64 + x with | 67 => 1 | _ => 2
+elaboration | 1 | let q := if a < b then none else some a; match q with | none => 1 | some x => x >>> 1
+elaboration | 1 | let q := if a < b then none else some a; match q with | none => 1 | some x => if x < 5 then 1 else 2
+values | refused | a + o   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+values | refused | o + 1   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+values | refused | if o then 1 else 2   -- : Application type mismatch: The argument
+values | refused | let q : UInt64 := o; q   -- : Type mismatch
+values | refused | match o with | 0 => 1 | _ => 2   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+values | refused | match a with | none => 1 | some x => x   -- : Type mismatch
+values | refused | match some a + 1 with | none => 1 | some x => x   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+values | 4 | match some (a + 1) with | none => 1 | some x => x
+values | 1 | let q : Option UInt64 := a; 1
+values | refused | let q : Option UInt64 := some o; 1   -- : Application type mismatch: The argument
+values | refused | let q : Option UInt64 := some; 1   -- : Type mismatch
+values | refused | let q : Option UInt64 := some a b; 1   -- : Function expected at
+values | refused | let q : Option UInt64 := none a; 1   -- : Function expected at
+values | 3 | let q : Option UInt64 := .some a; match q with | .some x => x | .none => 1
+values | 1 | let q : Option UInt64 := .none; 1
+values | 1 | let q : Option UInt64 := Option.some a; 1
+values | refused | let q : Option UInt64 := ⟨a⟩; 1   -- : Invalid `⟨...⟩` notation: The expected type `Option UInt64` has more than one constructor
+values | 4 | let q : Option UInt64 := some <| a + 1; match q with | none => 1 | some x => x
+values | 4 | let q : Option UInt64 := some $ a + 1; match q with | none => 1 | some x => x
+values | 3 | let q : Option UInt64 := a |> some; match q with | none => 1 | some x => x
+values | 1 | let q : Option UInt64 := (some a); 1
+values | refused | let q : Option UInt64 := some (some a); 1   -- : Application type mismatch: The argument
+values | 2 | let q : Option (Option UInt64) := some none; match q with | none => 1 | some none => 2 | some (some x) => x
+values | 3 | let q : Option (Option UInt64) := some (some a); match q with | none => 1 | some r => match r with | none => 2 | some x => x
+values | 35 | let q : Option (UInt64 × UInt64) := some (a, b); match q with | none => 1 | some (x, y) => x * 10 + y
+values | 3 | let q : Option (UInt64 × UInt64) := some (a, b); match q with | none => 1 | some z => a
+equality | 2 | if o == p then 1 else 2
+equality | 1 | if o != p then 1 else 2
+equality | 2 | if o = p then 1 else 2
+equality | 1 | if o ≠ p then 1 else 2
+equality | 2 | if o == none then 1 else 2
+equality | 2 | if none == o then 1 else 2
+equality | 2 | if o = none then 1 else 2
+equality | 1 | if o ≠ none then 1 else 2
+equality | 1 | if o == some 7 then 1 else 2
+equality | 2 | if o = some a then 1 else 2
+equality | 1 | if some 7 == o then 1 else 2
+equality | 1 | if some 3 == some a then 1 else 2
+equality | refused | if o < p then 1 else 2   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+equality | refused | if o == 7 then 1 else 2   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+equality | refused | if none == none then 1 else 2   -- : typeclass instance problem is stuck
+equality | 2 | if o == none && p == none then 1 else 2
+functions | 1 | if o.isSome then 1 else 2
+functions | 2 | if o.isNone then 1 else 2
+functions | 7 | o.getD 0
+functions | 8 | o.getD a + 1
+functions | 7 | o.get!
+functions | 8 | (o.map (· + 1)).getD 0
+functions | 7 | (o <|> p).getD 0
+functions | 7 | if let some x := o then x else 0
+functions | 2 | if let none := o then 1 else 2
+functions | 10 | if let some x := o then x + a else match p with | none => 1 | some y => y
+functions | refused | if let some x := p then x   -- : unexpected token '#eval'; expected 'else'
+functions | 7 | o.elim 0 fun x => x
+functions | refused | let some x := o | 0; x + 1   -- : expected ';' or line break
+functions | refused | let some x := o | a ⏎   x + 1   -- : expected ';' or line break
+functions | 0 | match o with | none => 0 | some x => g x b none none
+functions | 9 | (do let x ← o; let y ← p; pure (x + y)).getD 9
+functions | 8 | (do let x ← o; return x + 1).getD 9
+functions | 8 | (o.bind fun x => if x < 9 then some (x + 1) else none).getD 0
+functions | 1 | if o matches some _ then 1 else 2
+names | 3 | let none := a; none
+names | 4 | let some := a; some + 1
+names | refused | let none := a; match o with | none => 1 | some x => x   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+names | refused | let some := a; match o with | none => 1 | some x => x   -- : Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`
+names | 1 | let none := a; let q : Option UInt64 := none; 1
+names | refused | let some := a; let q : Option UInt64 := some a; 1   -- : Function expected at
+names | 1 | let none := a; let q : Option UInt64 := .none; 1
+names | 3 | let Option := a; Option
+names | refused | let Option := a; let q : Option UInt64 := none; 1   -- : Function expected at
+names | refused | match o with | none => 1 | some none => none   -- : Application type mismatch: The argument
+names | refused | match o with | none => 1 | some some => some   -- : Invalid pattern: Not enough arguments to `some`; expected 1 explicit argument
+names | refused | match a with | none => none   -- : Type mismatch
+names | refused | match a with | 0 => 1 | some => some   -- : Invalid pattern: Not enough arguments to `some`; expected 1 explicit argument
+names | refused | def none (a : UInt64) : UInt64 := a ⏎ none a   -- : Application type mismatch: The argument
+names | 3 | def some (a : UInt64) : UInt64 := a ⏎ some a
+names | refused | def none (a : UInt64) : UInt64 := a ⏎ match o with | none => 1 | some x => x   -- (lean.redundantMatchAlt): Redundant alternative: Any expression matching
+names | refused | def some (a : UInt64) : UInt64 := a ⏎ match o with | none => 1 | some x => x   -- : Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`
+names | 1 | def some (a : UInt64) : UInt64 := a ⏎ let q : Option UInt64 := some a; 1
+names | refused | structure Option where ⏎   x : UInt64 ⏎ a   -- : Function expected at
+names | refused | inductive Option where ⏎   | l | r ⏎ a   -- : Function expected at
+names | 3 | structure S where ⏎   some : UInt64 ⏎   none : UInt64 ⏎ a
+names | 1 | inductive K where ⏎   | none | some ⏎ let c : K := .none; match c with | .none => 1 | .some => 2
+names | refused | inductive K where ⏎   | none | some ⏎ let c : K := .none; match c with | none => 1 | some => 2   -- : Type mismatch
+names | refused | inductive K where ⏎   | none | some ⏎ let c : K := none; 1   -- : Type mismatch
+names | 7 | inductive K where ⏎   | none | some ⏎ let c : K := .none; match o with | .none => 1 | .some x => x
+names | 8 | structure S where ⏎   some : UInt64 ⏎   none : UInt64 ⏎ let s : S := ⟨a, b⟩; s.some + s.none
+names | refused | def g (a b : UInt64) (none some : Option UInt64) : UInt64 := match none with | none => 1 | some x => x   -- : Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`
+names | refused | def g (a b : UInt64) (o some : Option UInt64) : UInt64 := match o with | none => 1 | some x => x   -- : Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`
+names | refused | def g (Option b : UInt64) (o p : Option UInt64) : UInt64 := 1   -- : Function expected at
+payload | 2 | inductive C where ⏎   | red | green ⏎ let q : Option C := some .red; match q with | none => 1 | some .red => 2 | some .green => 3
+payload | 2 | inductive C where ⏎   | red | green ⏎ let q : Option C := some .red; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3
+payload | 2 | inductive C where ⏎   | red | green ⏎ let q := some C.red; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3
+payload | refused | inductive C where ⏎   | red | green ⏎ let q := some .red; 1   -- (lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.red` could not be determ
+payload | refused | inductive C where ⏎   | red | green ⏎ let q : Option C := some .red; match q with | none => 1 | some .red => 2   -- : Missing cases:
+payload | refused | inductive C where ⏎   | red | green ⏎ let q : Option C := some a; 1   -- : Application type mismatch: The argument
+payload | refused | inductive C where ⏎   | red | green ⏎ let q : Option C := o; 1   -- : Type mismatch
+payload | 8 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let q : Option P := some ⟨a, b⟩; match q with | none => 1 | some r => r.x + r.y
+payload | 35 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let q := some (P.mk a b); match q with | none => 1 | some r => r.x * 10 + r.y
+payload | 67 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let q := some (P.mk 3 b); match q with | none => 1 | some r => 64 + r.x
+payload | 35 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let q : Option P := some { x := a, y := b }; match q with | none => 1 | some ⟨x, y⟩ => x * 10 + y
+payload | refused | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let q := some ⟨a, b⟩; 1   -- : Invalid `⟨...⟩` notation: The expected type of this term could not be determined
+payload | 15 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let r : P := ⟨a, b⟩; let q := some { r with x := 1 }; match q with | none => 1 | some r => r.x * 10 + r.y
+payload | 1 | structure P where ⏎   x : UInt64 ⏎   y : UInt64 ⏎ let r : P := ⟨a, b⟩; let q := some { r with x := 1 }; match q with | none => 1 | some r => match 64 + r.x with | 65 => 1 | _ => 2
+payload | 5 | structure S where ⏎   x : UInt64 ⏎   o : Option UInt64 ⏎ let s : S := ⟨a, some b⟩; match s.o with | none => 1 | some x => x
+payload | 1 | structure S where ⏎   x : UInt64 ⏎   o : Option UInt64 ⏎ let s : S := ⟨a, none⟩; match s.o with | none => 1 | some x => x
+payload | refused | structure S where ⏎   x : UInt64 ⏎   o : Option UInt64 ⏎ let s : S := ⟨a, 7⟩; 1   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+payload | 0 | let q : Option Buf := some bnew; match q with | none => 1 | some r => bsize r
+payload | 3 | let q : Option Bool := some (a == b); match q with | none => 1 | some true => 2 | some false => 3
+payload | 1 | let q : Option Bool := some (a < b); 1
+payload | 1 | let q := some (a < b); 1
+payload | 3 | let q := some (a == b); match q with | none => 1 | some r => if r then 2 else 3
+payload | 2 | let q : Option Nat := some 3; match q with | none => 1 | some n => 2
+inductive | 35 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .circle r => r | .rect w h => w * 10 + h | .dot => 0
+inductive | 33 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s := S.rect a 3; match s with | .rect w h => w * 10 + h | _ => 0
+inductive | 2 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s := S.circle (3 - 5); match s with | .circle r => if r < 1 then 1 else 2 | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s := .circle a; 1   -- (lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.circle` could not be det
+inductive | 3 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := .circle a; match s with | .circle r => r | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := .rect a; 1   -- : Type mismatch
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := .rect a b a; 1   -- : Function expected at
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := .dot a; 1   -- : Function expected at
+inductive | 53 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := .rect (h := a) (w := b); match s with | .rect w h => w * 10 + h | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect w => w | _ => 0   -- : Type mismatch
+inductive | 5 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect _ h => h | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect w w => w | _ => 0   -- : Invalid pattern variable: Variable name `w` was already used
+inductive | 1 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect .. => 1 | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect w h => w | .circle r => r   -- : Missing cases:
+inductive | 3 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect w h | .circle w => w | .dot => 0
+inductive | 3 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect w _ | .circle w => w | .dot => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ if S.dot == S.dot then 1 else 2   -- (lean.synthInstanceFailed): failed to synthesize instance of type class
+inductive | 1 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎   deriving BEq ⏎ if S.circle a == S.circle a then 1 else 2
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s := S.circle a; s.r   -- (lean.invalidField): Invalid field `r`: The environment does not contain `N212.S.r`, so it is not possible to 
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s := S.circle a; s.1   -- : Invalid projection: Projections extract constructor fields for one-constructor inductive types. The expressi
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ let s : S := ⟨a⟩; 1   -- : Invalid `⟨...⟩` notation: The expected type `S` has more than one constructor
+inductive | 3 | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.rect a b with | .rect circle dot => circle | _ => 0
+inductive | refused | inductive S where ⏎   | circle (r : UInt64) ⏎   | rect (w h : UInt64) ⏎   | dot ⏎ match S.circle a with | S.circle S => S | _ => 0   -- (lean.invalidField): Invalid field notation: Type of
+inductive | refused | inductive A where ⏎   | x ⏎ inductive B where ⏎   | c (A : UInt64) (q : A) ⏎ 1   -- : type expected, got
+inductive | 1 | inductive A where ⏎   | x ⏎ inductive B where ⏎   | c (q : A) (A : UInt64) ⏎ 1
+inductive | 1 | inductive B where ⏎   | c (q : B) ⏎ 1
+inductive | 1 | inductive B where ⏎   | e ⏎   | c (q : B) ⏎ 1
+inductive | 1 | inductive B where ⏎   | c (r : UInt64) (r : UInt64) ⏎ 1
+inductive | 1 | inductive B where ⏎   | c (mk rec : UInt64) ⏎ 1
+inductive | refused | inductive B where ⏎   | rec (r : UInt64) ⏎ 1   -- : (kernel) constant has already been declared 'N223.B.rec'
+inductive | 3 | inductive B where ⏎   | c : UInt64 → B ⏎ match B.c a with | .c r => r
+inductive | 1 | inductive B ⏎   | c (r : UInt64) | d ⏎ 1
+inductive | refused | inductive B where ⏎   | c (r : UInt64) ⏎ def B.c (a : UInt64) : UInt64 := a ⏎ 1   -- : `N226.B.c` has already been declared
+inductive | refused | inductive B where ⏎   | c (r : UInt64) ⏎ def B.c.inj (a : UInt64) : UInt64 := a ⏎ 1   -- : `N227.B.c.inj` has already been declared
+inductive | 1 | inductive B where ⏎   | c (r : Option UInt64) ⏎ 1
+types | 4 | def h (a : UInt64) : Option UInt64 := if a < 4 then some (a + 1) else none ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h (a : UInt64) : Option UInt64 := match a with | 0 => none | _ => some a ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h (a : UInt64) : Option (UInt64) := some a ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h (a : UInt64) : (Option UInt64) := some a ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h : UInt64 → Option UInt64 := fun a => some a ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h : UInt64 → Option UInt64 ⏎   | 0 => none ⏎   | a => some a ⏎ match h a with | none => 1 | some x => x
+types | refused | def h (a : UInt64) : Option := none ⏎ match h a with | none => 1 | some x => x   -- : type expected, got
+types | refused | def h (a : UInt64) : Option UInt64 UInt64 := none ⏎ match h a with | none => 1 | some x => x   -- : Function expected at
+types | 3 | def h (a : UInt64) : Option UInt64 × UInt64 := (none, a) ⏎ let (u, v) := h a; v
+types | 0 | def k : Nat → UInt64 → Option UInt64 ⏎   | 0, _ => none ⏎   | n + 1, a => if a == 0 then some a else k n (a - 1) ⏎ def h (a : UInt64) : Option UInt64 := k 9 a ⏎ match h a with | none => 1 | some x => x
+types | 1 | def k : Nat → Option UInt64 → Option UInt64 ⏎   | 0, o => o ⏎   | n + 1, o => match o with | none => some 1 | some x => k n (some (x + 1)) ⏎ def h (a : UInt64) : Option UInt64 := k 9 none ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h (a : UInt64) : Option UInt64 := a ⏎ match h a with | none => 1 | some x => x
+types | 4 | def h (a : UInt64) : Option UInt64 := do ⏎   let x ← some a ⏎   return x + 1 ⏎ match h a with | none => 1 | some x => x
+types | 3 | def h (a : UInt64) : Option UInt64 := do ⏎   if a < 1 then none ⏎   some a ⏎ match h a with | none => 1 | some x => x

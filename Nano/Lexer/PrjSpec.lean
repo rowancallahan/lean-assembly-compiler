@@ -53,11 +53,14 @@ def pn (n x : W) : W := [14, 1, 64] ++ ((base n).drop 1).dropLast ++ [1, 64] ++ 
 /-- `def @T@x ( $ : T ) : U := $.x` -/
 def pdef (T x U : W) : W := [1] ++ pn T x ++ [6, 14, 1, 36, 0, 8] ++ T ++ [7, 8] ++ U ++ [9, 14, 1, 36, 1, 46] ++ x.drop 1
 
+/-- a field's type: one word or name, or two: `List UInt8`, `Option T` -/
+def fty (ts : W) : Option (W × W) :=
+  (splitTok ts).bind fun (a, r) => if a = [37] ∨ a = [121] then (splitTok r).map fun (b, r1) => (a ++ b, r1) else some (a, r)
 /-- the fields `x : U` of a declaration: their words, their defs, the rest -/
 def flds (T : W) : Nat → W → W × W × W
   | 0, ts => ([], [], ts)
   | f + 1, ts => match name ts with
-    | some (x, 8 :: r) => (match splitTok r with
+    | some (x, 8 :: r) => (match fty r with
         | some (U, r1) => let (w, d, r2) := flds T f r1; (x ++ [8] ++ U ++ w, pdef T x U ++ d, r2)
         | none => ([], [], ts))
     | _ => ([], [], ts)

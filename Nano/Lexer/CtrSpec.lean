@@ -59,11 +59,17 @@ def tyT : List UInt64 → Option (List UInt64 × List UInt64)
     if k = 7 ∧ (r.head? = some 6 ∨ r.head? = some 8) then some ([], r)
     else if isTy k then (tyT r).map fun (T, r') => (k :: T, r') else none
 
-/-- the same for a group's type that is a structure's name -/
+/-- the words after an `Option` (121) -/
+def unO (l : List UInt64) : List UInt64 := if l.head? = some 121 then l.tail else l
+
+/-- the same for a group's type that is a structure's name, also after `Option` -/
 def tyG (l : List UInt64) : Option (List UInt64 × List UInt64) :=
-  if l.head? = some 14 then (splitTok l).bind fun (a, r) => if r.head? = some 7 then some (a, r.tail) else none else tyT l
+  if (unO l).head? = some 14 then (splitTok (unO l)).bind fun (a, r) => if r.head? = some 7 then some (l.take (l.length - r.length), r.tail) else none
+  else if l.take 1 = [121] then (if (l.drop 1).take 2 = [3, 7] then some ([121, 3], l.drop 3) else none) else tyT l
 /-- the type at the start of `l` (a structure's name, or the words of a type without one) and the rest -/
-def tyR (l : List UInt64) : List UInt64 × List UInt64 := if l.head? = some 14 then (splitTok l).getD ([], []) else (l.takeWhile isTy, aft l)
+def tyR (l : List UInt64) : List UInt64 × List UInt64 :=
+  if (unO l).head? = some 14 then (let r := ((splitTok (unO l)).getD ([], [])).2; (l.take (l.length - r.length), r))
+  else (l.take (l.length - (aft (unO l)).length), aft (unO l))
 
 /-- the header's binder groups, written anew: `P = none`: `T →` for each name, then the result type; `P = some p`: the names with `,` between them, `n` replaced
 by the pattern `p`.  `g`: inside a group; `z`: no name has been written yet -/
