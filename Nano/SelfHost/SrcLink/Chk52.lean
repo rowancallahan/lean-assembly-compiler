@@ -37,5 +37,9 @@ theorem lex398 : lexAll (x398.length + 1) x398 = some w398 := by decide +kernel
 theorem tok398 : tokens w398 = some S398 := by decide +kernel
 theorem nl398 : x398.getLast? = some 10 := by decide +kernel
 theorem chk398 : chkDef (pDef F D398 T398) di398 d398 T399 = true := by decide +kernel
+theorem lex399 : lexAll (x399.length + 1) x399 = some w399 := by decide +kernel
+theorem tok399 : tokens w399 = some S399 := by decide +kernel
+theorem nl399 : x399.getLast? = some 10 := by decide +kernel
+theorem chk399 : chkDef (pDef F D399 T399) di399 d399 T400 = true := by decide +kernel
 
 end SrcGen
