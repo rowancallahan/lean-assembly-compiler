@@ -119,7 +119,7 @@ Testing/programs/cli/qemu.py | tool | the tools on RISC-V and ARM under QEMU, 5 
 Testing/programs/drivers/build.sh | tool | the nano programs of the drivers: compiles them
 Testing/programs/drivers/image.sh | tool | the drivers and the command line without an operating system; needs mingw
 Testing/programs/drivers/prove.sh | tool | the theorems of the drivers' nano programs, seconds
-Testing/programs/drivers/prove_kraken.sh | tool | the box around Kraken's x86-64 semantics, half a minute; needs the clone of Kraken
+Testing/programs/drivers/prove_kraken.sh | tool | the box around Kraken's x86-64 and AArch64 semantics, half a minute; needs the clone of Kraken
 Testing/programs/drivers/fuzz.py | tool | the drivers' nano programs against Python models, seconds, after build.sh
 Testing/programs/drivers/test.py | tool | starts the drivers in QEMU and compares the screen, a minute, after image.sh; needs qemu-system-x86, ovmf and mtools
 Testing/programs/drivers/faults.py | tool | plants mistakes that prove.sh, fuzz.py and test.py must catch, two minutes

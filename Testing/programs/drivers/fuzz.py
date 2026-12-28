@@ -84,7 +84,9 @@ def boxtables(R, i):      # good places, and places with one thing wrong; then t
         for va in edges: a, b = box_model.walk(got, p[0], va % 2 ** 64), box_model.allowed(p, pages, va % 2 ** 64); assert a == b, f"{[hex(a) for a in p]}, {pages} pages, address {va:#x}: {a}, not {b}"
 def boxend(R, i):
     for _ in range(20): t = [R.choice([128, 128, 128, R.randrange(256), 32, 14, 13, 6, 0, 384]), R.choice([0, R.randrange(64), R.randrange(2 ** 64)]), R.choice([35, 35, 35, 8, 32, R.randrange(2 ** 64)]), R.choice([0, 1, 255, 256, 2 ** 32, R.randrange(2 ** 64)]), 0, R.choice([15 << 20, 0, 2 ** 32 - 1, 2 ** 32])]; t[4] = R.choice([0, t[5], t[5] + 1, t[5] - 1, 2 ** 32 + 5, R.randrange(t[5] + 1), R.randrange(2 ** 64)]) % 2 ** 64; got, want = run("boxend", b"".join(a.to_bytes(8, "big") for a in t)), box_model.end(*t); assert got == want, f"{t}: {got.hex()}, not {want.hex()}"
-ALL = {"screen": screen, "keys": keys, "fat": fat, "mem": mem, "boxtables": boxtables, "boxend": boxend}
+def boxgates(R, i):
+    for _ in range(5): t = [R.randrange(2 ** 64) >> R.randrange(60) for _ in range(3)]; t[2] %= 2 ** 64 - 4096; got, want = run("boxgates", b"".join(a.to_bytes(8, "big") for a in t)), box_model.gates(*t); assert got == want, f"{[hex(a) for a in t]}: first difference at byte {next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), len(got))}"
+ALL = {"screen": screen, "keys": keys, "fat": fat, "mem": mem, "boxtables": boxtables, "boxend": boxend, "boxgates": boxgates}
 def one(a):
     name, i = a
     try: ALL[name](random.Random(f"{name} {i}"), i)

@@ -1,11 +1,8 @@
--- uses: Num Place Blocks
+-- uses: Num Place Blocks Words
 /-! ## What page tables mean: Intel SDM volume 3, 4.5, four levels (4-level paging, no reserved address bits assumed below 2^52) -/
-/-- 8 bytes of memory, the low one first -/
-def word (mem : Nat → UInt8) (a : Nat) : Nat := (List.range 8).foldr (fun i n => (mem (a + i)).toNat + 256 * n) 0
 /-- what an address leads to: a place in real memory, and the rights of all levels together -/
 structure Page where (place : Nat) (user write exec : Bool)
   deriving DecidableEq
-def bit (n e : Nat) : Bool := e / 2 ^ n % 2 = 1
 /-- the walk from a table of level `l + 1` at `t`; `none` is a page fault -/
 def walk (mem : Nat → UInt8) : Nat → Nat → Nat → Page → Option Page
   | 0, _, _, _ => none
@@ -198,13 +195,6 @@ theorem entry_nat (p : Places) (x : List UInt8) (r : Reads p x) (g : p.Good) (i 
   by_cases c3 : i.toNat < 1536
   · rw [if_pos ((lt' _ _).2 c3), if_pos c3]; exact user_nat p x r g _ _ (less rfl (by decide) (by omega)) (by omega)
   rw [if_neg (fun k => c3 ((lt' _ _).1 k)), if_neg c3]; exact (T _ _ (less rfl (by decide) (by omega))).2.2
-def le8 (a : Nat) : List UInt8 := [.ofNat a, .ofNat (a / 2 ^ 8), .ofNat (a / 2 ^ 16), .ofNat (a / 2 ^ 24), .ofNat (a / 2 ^ 32), .ofNat (a / 2 ^ 40), .ofNat (a / 2 ^ 48), .ofNat (a / 2 ^ 56)]
-theorem p8_eq (x o : List UInt8) (a : UInt64) : p8 x o a = o ++ le8 a.toNat := by
-  have k : ∀ s : UInt64, s.toNat < 64 → (a >>> s).toUInt8 = UInt8.ofNat (a.toNat / 2 ^ s.toNat) := fun s hs => by
-    apply UInt8.toNat_inj.1; rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hs, Nat.shiftRight_eq_div_pow, UInt8.toNat_ofNat']
-  have k0 : a.toUInt8 = UInt8.ofNat a.toNat := by apply UInt8.toNat_inj.1; simp
-  simp only [p8, put, le8, List.append_assoc, List.cons_append, List.nil_append, k0]
-  rw [k 56 (by decide), k 48 (by decide), k 40 (by decide), k 32 (by decide), k 24 (by decide), k 16 (by decide), k 8 (by decide)]; rfl
 theorem go_eq (p : Places) (x : List UInt8) (r : Reads p x) (g : p.Good) (n : Nat) : ∀ (i : UInt64) (o : List UInt8), i.toNat + n = 2048 → go n x i o = o ++ (List.range n).flatMap fun j => le8 (ent p (i.toNat + j)) := by
   induction n with
   | zero => intro i o _; simp [go]
@@ -233,10 +223,7 @@ theorem word_eq (p : Places) (h : p.Small) (g : p.Good) (mem : Nat → UInt8) (h
   have e : ∀ j < 8, mem (p.tables + i * 8 + j) = (le8 (ent p i)).getD j 0 := fun j hj => by
     rw [Nat.add_assoc, hm _ (by omega), (tables_eq p h).1 g]; exact b i j hi hj
   have l := ent_lt p g i hi
-  generalize ent p i = a at *
-  simp only [word, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl, List.foldr_cons, List.foldr_nil, e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide), e 4 (by decide), e 5 (by decide), e 6 (by decide), e 7 (by decide),
-    le8, List.getD_cons_zero, List.getD_cons_succ, UInt8.toNat_ofNat']
-  omega
+  exact word_le8 _ _ _ l e
 section
 variable (mem : Nat → UInt8) (va : Nat)
 theorem walk_absent (l t : Nat) (r : Page) (h : word mem (t + va / 2 ^ (12 + 9 * l) % 512 * 8) = 0) : walk mem (l + 1) t va r = none := by

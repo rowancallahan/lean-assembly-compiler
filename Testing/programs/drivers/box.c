@@ -1,4 +1,4 @@
-/* box: runs a program that nobody has proved, in ring 3, with page tables of its own. UNPROVEN GLUE around nano/boxtables (what the program may touch) and nano/boxend (what its end means).
+/* box: runs a program that nobody has proved, in ring 3, with page tables of its own. UNPROVEN GLUE around nano/boxtables (what the program may touch), nano/boxgates (segments, gates and task state: the ways out of ring 3) and nano/boxend (what its end means).
    From the Intel 64 and IA-32 Architectures Software Developer's Manual, volume 3: 3.4.5 and 8.2 (segments), 6.14 (traps), 7.7 (TSS), 4.5 (page tables), 10 (local APIC), 13 (XSAVE).
    The program is a flat binary for address 0x80000000 and starts as cli_x86.c starts nano's code: rdi input, rsi its length, rdx work, r8 output, rax and rsp the end of work, r15 where to jump at the end.
    Its only call is `int $0x80`, "I am finished": rdi status (0 to 255), rsi bytes of output. r15 points to this instruction, so code made by nano runs here as it is. */
@@ -62,20 +62,19 @@ static void box_start(void) {
   box.cr4 = cr4 & 64 | 1 << 2 | 1 << 5 | 1 << 9 | 1 << 10 | 1 << 18 | (c >> 2 & 1) << 11 | (b >> 7 & 1) << 20 | (b >> 20 & 1) << 21;      /* machine checks as they are; no rdtsc in ring 3, PAE, SSE, XSAVE; UMIP, SMEP, SMAP if the processor has them */
   wrmsr(0xC0000080, rdmsr(0xC0000080) & ~1ULL | 1 << 11); wrmsr(0x174, 0);      /* EFER: no syscall, pages can be not executable; no sysenter */
   u8 *s = box.boss; u64 at = (u64)s; memset(s, 0, STACK + 4096); MUST(b1 - b0 < SEGS); memcpy(s, b0, b1 - b0);
-  u64 *g = (u64 *)(s + SEGS), t = at + TSS; g[1] = 0x00af9a000000ffff; g[2] = 0x00cf92000000ffff; g[3] = 0x00cff2000000ffff; g[4] = 0x00affa000000ffff;      /* code and data of ring 0, data and code of ring 3 */
-  *(u64 *)(s + TSS + 4) = at + STACK + 4096; *(u16 *)(s + TSS + 102) = 104;      /* the stack for traps; no list of ports, so no port is allowed */
-  for (int i = 0; i < 256; i++) { u64 f = at + (b_stubs - b0) + 16 * i, *e = (u64 *)(s + GATES) + 2 * i; e[0] = f & 0xffff | 8 << 16 | (i == 0x80 ? 0xEEULL : 0x8EULL) << 40 | (f >> 16 & 0xffff) << 48; e[1] = f >> 32; }      /* interrupts off on entry; only 0x80 may be called from ring 3 */
   u8 *n = s + (b_new - b0); *(u16 *)n = 7 * 8 - 1; *(u64 *)(n + 2) = at + SEGS; *(u16 *)(n + 16) = 4095; *(u64 *)(n + 18) = at + GATES;
   outb(0x21, 0xff); outb(0xA1, 0xff);      /* no interrupts from the old controllers */
   MUST(rdmsr(0x1B) >> 11 & 1); box.x2 = rdmsr(0x1B) >> 10 & 1; apicw(0xF0, 0x1ff); apicw(0x80, 0); apicw(0x320, 0x10000); apicw(0x350, 0x10000); apicw(0x370, 0x10000); apicw(0x3E0, 3);      /* on; timer, old controllers and errors masked; the clock divided by 16 */
   apicw(0x380, ~0u); for (u64 t = tsc(); tsc() - t < 10 * box.tsc;); u32 k = ~0u - apic(0x390); apicw(0x380, 0); box.tick = k / 10; MUST(box.tick > 10 && box.tick < ~0u / BOXMS);
   hex("BOX ", (u8 *)&at, 8);
 }
+static u8 *put8(u8 *p, u64 x) { for (int i = 56; i >= 0; i -= 8) *p++ = x >> i; return p; }
 static u64 *go(u64 n, u32 time) {      /* -> number, error code, code segment, status, length, address */
-  u8 *s = box.boss, *p = DIN; u64 a[6] = {(u64)s + TABLES, (u64)s, (u64)box.code, (u64)box.in, (u64)box.out, (u64)box.work}, *g = (u64 *)(s + SEGS), t = (u64)s + TSS, *got = (u64 *)(s + (b_got - b0));
-  for (int i = 0; i < 6; i++) for (int j = 0; j < 8; j++) *p++ = a[i] >> 56 - 8 * j;
+  u8 *s = box.boss, *p = DIN; u64 a[6] = {(u64)s + TABLES, (u64)s, (u64)box.code, (u64)box.in, (u64)box.out, (u64)box.work}, *got = (u64 *)(s + (b_got - b0));
+  for (int i = 0; i < 6; i++) p = put8(p, a[i]);
   *p++ = WORK >> 8; *p++ = WORK; MUST(NANO(boxtables, 50) == 16384); memcpy(s + TABLES, DOUT, 16384);
-  g[5] = 103 | (t & 0xffffff) << 16 | 0x89ULL << 40 | (t >> 24 & 0xff) << 56; g[6] = t >> 32;      /* the TSS, not busy */
+  put8(put8(put8(DIN, (u64)s + TSS), (u64)s + STACK + 4096), (u64)s + (b_stubs - b0)); MUST(NANO(boxgates, 24) == 4256);      /* each time: the processor marks the TSS as busy */
+  memcpy(s + SEGS, DOUT, 56); memcpy(s + TSS, DOUT + 56, 104); memcpy(s + GATES, DOUT + 160, 4096);
   apicw(0x320, 0x20); apicw(0x380, time); ((u64 (E *)(u64, u64, u64, u64))s)((u64)s + TABLES, box.cr4, (u64)s + STACK + 4096, n); apicw(0x320, 0x10000); apicw(0x380, 0);
   if (got[0] >= 32 && got[0] != 128) apicw(0xB0, 0);      /* an interrupt has been dealt with */
   return got;
@@ -92,7 +91,7 @@ static int box_run(int argc, char **argv, const char *from, int piped, int show)
   for (int i = 2; i < argc; i++) { char *a = argv[i]; do box.in[n++] = *a; while (*a++); }
   if (from) { if (!load(from, box.in + n, IN + 1 - n, &k)) return say(from), say(": cannot read, or over 1 MiB\n"), -1; n += k; }
   else if (piped) { if (n + lastn > IN) return say("input over 1 MiB\n"), -1; memcpy(box.in + n, last, lastn); n += lastn; }
-  g = go(n, box.tick * BOXMS); u64 a[6] = {g[0], g[1], g[2], g[3], g[4], OUT}; for (int i = 0; i < 48; i++) DIN[i] = a[i / 8] >> 56 - i % 8 * 8;
+  g = go(n, box.tick * BOXMS); u8 *p = DIN; for (int i = 0; i < 5; i++) p = put8(p, g[i]); put8(p, OUT);
   k = NANO(boxend, 48); MUST(k == (DOUT[0] ? 6 : 2)); if (!DOUT[0]) { MUST(DOUT[1] >= 1 && DOUT[1] <= 9); return say("the box stopped the program: "), say(why[DOUT[1]]), ch(10), -1; }
   int rc = DOUT[1]; k = big(DOUT + 2); MUST(k <= OUT);
   if (show) for (u64 i = 0; i < k; i++) ch(box.out[i]); else { if (k > IN) return say("output over 1 MiB in a pipe\n"), -1; memcpy(last, box.out, k); lastn = k; }
