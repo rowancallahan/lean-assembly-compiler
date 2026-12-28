@@ -189,7 +189,7 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 
 | | before (c80d5875) | now | the design's estimate |
 |---|--:|--:|--:|
-| B2.bin | 711,492 | 739,628 (+28,136) | 17 KB, "expect up to 35 KB" |
+| B2.bin | 711,492 | 739,628 (+28,136); with the merge below 740,316 | 17 KB, "expect up to 35 KB" |
 | rules, lines added | | 258 | 110 |
 | `Nano/Lexer`, lines added / removed | | 5,282 / 1,470 | 1,800 |
 | instructions, 33 programs | | +0.3 %, worst file +2.0 % | |
@@ -199,8 +199,54 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 `def @` in front of it, so every program with `Option` and a `let x : UInt64 :=` was refused. Now `def @` comes after it, and `attack.py` has such programs.
 
 **Tests** (gate step `optionnative`, `Testing/nano/optionnative/run.sh`): everything above goes through the rules, the stage's code (`code.lean`) and the binary (`binary.py`). `EVERY=1` runs all 18,910 combinations.
-`plant.py` plants 8 mistakes in the rules and 2 in the code, and all are found. The eleventh change is rule 2 for a type of the user: the test says that no wrong answer shows its loss and names the two programs that nano accepts more, both right.
+`plant.py` plants 9 mistakes in the rules and 2 in the code, and all are found. The eleventh change is rule 2 for a type of the user: the test says that no wrong answer shows its loss and names the two programs that nano accepts more, both right.
 Refused, though valid, because of the page: `Option` at the end of a line with its argument on the next one.
 **Type records:** TYPE_REC.md. **Proof tool:** TRIAL_PROOFGEN.md; every accepted program of the tests is proved to compute what Lean's own `m` does.
 
-**Second step** (`getD`, `isSome`, `isNone`, `== none`, `if let`): not built. 5,000 bytes are left under the limit of 744,628.
+**Second step** (`getD`, `isSome`, `isNone`, `== none`, `if let`): not built. 4,312 bytes are left under the limit of 744,628.
+
+## A RULE WAS CHANGED: `NumSpec.openP` (2026-12-28; for the owner's review)
+
+The full grid (all 14,490 programs) found 37 wrong accepts: Lean refuses the program, nano compiled it. No wrong value was seen. `93cbab04` (`Buf` fields) had the same fault, `7575fd14` and `c134a4c6` did not:
+
+```
+structure O where
+  buf : Buf
+  n : UInt64
+def z (u : UInt64) (c : Buf) : O := let q : O := ⟨c, u⟩; q
+def g (a b : UInt64) : UInt64 := let w : UInt64 := match b + 1 with | 0 => 3 | _ => b; if 1 < w then 9 else a
+```
+
+Lean: `typeclass instance problem is stuck`, for `1 < w`. The rule for open lets refuses such a `let`, which the stages write as `let w := @ (…)`. But it knew `@` as **def 0**. The types stage writes `@b` (a `Buf` field in a `let`) or
+`@: UInt64` (a block of type `Option UInt64`) in front of `@`. Then the rule was off for the whole program.
+
+Old text:
+```lean
+def openN (f : Nat) : Nd → Bool
+  | .letE _ _ (.call i [e]) _ => !(i == 0 && waits f e)
+  | _ => true
+def openP (f : Nat) (p : List DefA) : Bool := match p with
+  | [] => true
+  | d :: _ => !isId d.body || p.all fun d => (nodes f d.body).all (openN f)
+```
+New text:
+```lean
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => isId d.body
+def openN (f : Nat) (p : List DefA) : Nd → Bool
+  | .letE _ _ (.call i [e]) _ => !(isAt p i && waits f e)
+  | _ => true
+def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).all (openN f p)
+```
+
+`@` is now known by its body, wherever it stands. **The new rule refuses everything the old one refused**: `openP_old`, proven in `Nano/Tests/OpenLets.lean`.
+**Known loss:** a user's own identity function around a number that waits, `def id1 (a : UInt64) : UInt64 := a` with `let y := id1 (let s := b + 1; s)`; before, this was refused only if `id1` was the first def.
+
+**The class, not only the case** (`Testing/scripts/front.py`): six unrelated declarations and two pairs of them are put in front of each program; nano's verdict must stay the same. It is part of `run.sh`, and `attack.py` has 32 programs for this fault.
+
+**Other places that go by position.** The rules and the stages were searched for "def 0", the first declaration and fixed word numbers. No other rule goes by the number of a def, except that `m` is the last def, which is what Lean's program means too.
+Three places look at the first words of the text, each for a declaration that nano itself writes there: `DotSpec.OPT` in `AscSpec.dsA` and `TypSpec.tyDs`, and the type `%` or `%o` in `ValSpec`. No user's text can start with these words, and no later stage writes in front of them before they are read.
+
+## Programs that only the older compiler accepts
+
+`Testing/scripts/accept_cmp.py` compares two compilers over all programs of a folder. `7575fd14` against this branch, 6,354 programs of the stages test: five are refused only here, all because a local has the name `none` or `some` (decision 5):
+`let none := …`, `let some := …`, `def k (none : UInt64)`, `def k (some : UInt64)`, `fun none b c => none - b`.

@@ -6326,12 +6326,21 @@ def u123 : Nat → Buf → UInt64 → UInt64
       (if u122 16777216 x (i + 3) 1 == 0 then (let q := u15 x (i + 3); if q == 0 then 1 else u123 n x q) else 1)
     else 0
 
--- the node at i is no let of `@` (def 0) on a block that waits (`openN`): 1
+-- the k-th def from the one at i on is an identity function (`isAt`), or an error: 1
+def u128 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, i, k => 1
+  | n + 1, x, i, k =>
+    if i < bsize x then
+      (if k == 0 then (if bget x (i + 6) == 2 then (if bget x (i + 7) == 0 then (if bget x (i + 8) == 1 then 1 else 0) else 0) else 0)
+       else (let e := u15 x (i + 6); if e == 0 then 1 else u128 n x (e + 1) (k - 1)))
+    else 0
+
+-- the node at i is no let of `@` on a block that waits (`openN`): 1
 def u124 (x : Buf) (i : UInt64) : UInt64 :=
   if bget x i == 5 then
     (if bget x (i + 3) == 8 then
-       (if bget x (i + 4) == 0 then
-          (if bget x (i + 5) == 1 then (if u123 16777216 x (i + 6) == 0 then 1 else 0) else 1)
+       (if bget x (i + 5) == 1 then
+          (if u123 16777216 x (i + 6) == 0 then 1 else if u128 16777216 x 1 (bget x (i + 4)) == 0 then 1 else 0)
         else 1)
      else 1)
   else 1
@@ -6352,9 +6361,8 @@ def u126 : Nat → Buf → UInt64 → UInt64
       (if u125 16777216 x (i + 6) 1 == 1 then (let e := u15 x (i + 6); if e == 0 then 0 else u126 n x (e + 1)) else 0)
     else 1
 
--- no let with a written type has an open value (`openP`: 1); only looked at if def 0 is `@`
-def u127 (x : Buf) : UInt64 :=
-  if bget x 7 == 2 then (if bget x 8 == 0 then (if bget x 9 == 1 then u126 16777216 x 1 else 1) else 1) else 1
+-- no let with a written type has an open value (`openP`: 1)
+def u127 (x : Buf) : UInt64 := u126 16777216 x 1
 
 -- `fit`
 def k2 (x t : UInt64) : UInt64 := if x == 0 then t else 3

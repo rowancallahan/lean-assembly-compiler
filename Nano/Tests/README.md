@@ -10,6 +10,7 @@ Not imported by the final theorems. `Nano/Main/REVIEW.lean` imports `AuditSpace`
 | `MainCert.lean` | per-program meaning certificates: `srcRun ⟨x⟩ inp = some (f inp)` via `progEq`, `sem`, `cert` |
 | `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777320` (kernel run + `shiftInv`) |
 | `AuditWitness.lean` | `C_correctLO` instantiated for `ex1` (`ex1_computes`, `ex1_compiles`, `ex1_applies`) |
+| `OpenLets.lean` | the rule for open lets (`NumSpec.openP`) refuses everything that its version before 2026-12-28 refused (`openP_old`) |
 | `SelfInCapFree.lean` | step A: push-free defs never report `cap` (`ev_nocap`, `Quiet`) |
 | `SelfInQuiet.lean` | step B: the 253 push-free defs of C in the list `S` are quiet on all inputs (`quiet`) |
 | `SelfInPath.lean` | step C: on `[]` no def reports `cap` (the push-reaching defs on the path by hand, `X<i>`; `CapFree.sem_nil`) |

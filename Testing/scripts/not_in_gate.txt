@@ -110,3 +110,4 @@ Testing/trialexport/run.sh | tool | driver of the first prototype
 Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
 Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)
+Testing/scripts/accept_cmp.py | tool | compares two versions of B2.bin: what the older one accepts and the newer one refuses (accept_lost.txt); needs the commit to compare with; run it when a rule changes

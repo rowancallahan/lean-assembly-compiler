@@ -1,0 +1,1 @@
+# front_lost.txt: programs that nano accepts alone and refuses with an unrelated declaration in front (front.py).  `REGEX | REASON`, searched in the program

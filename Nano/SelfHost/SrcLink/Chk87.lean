@@ -53,5 +53,9 @@ theorem lex647 : lexAll (x647.length + 1) x647 = some w647 := by decide +kernel
 theorem tok647 : tokens w647 = some S647 := by decide +kernel
 theorem nl647 : x647.getLast? = some 10 := by decide +kernel
 theorem chk647 : chkDef (pDef F D647 T647) di647 d647 T648 = true := by decide +kernel
+theorem lex648 : lexAll (x648.length + 1) x648 = some w648 := by decide +kernel
+theorem tok648 : tokens w648 = some S648 := by decide +kernel
+theorem nl648 : x648.getLast? = some 10 := by decide +kernel
+theorem chk648 : chkDef (pDef F D648 T648) di648 d648 T649 = true := by decide +kernel
 
 end SrcGen

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # optionnative/run.sh OUTDIR : `Option` and types whose constructors have fields (Testing/notes/OPTION_DESIGN.md) in nano's front end, against REAL Lean, against its rules, and in the binary B2.bin.  UNPROVEN test glue.
 # facts (programs with Lean's answer written down), natural (programs as a user writes them), attack (traps), grid and sums (value x place x use; EVERY=n: every n-th, 1 = all 18,910), design (the pairs written by hand);
-# binary.py runs the texts of all of them through the stage's code and through the compiler itself; plant.py: planted mistakes that these tests must find.  About 15 min; all of it (EVERY=1) about 1.5 hours.
+# front.py: unrelated declarations in front change no verdict; binary.py runs the texts of all of them through the stage's code and through the compiler itself; plant.py: planted mistakes that these tests must find.  About 15 min; all of it (EVERY=1) about 1.5 hours.
 set -euo pipefail
 O=$(mkdir -p "$1" && cd "$1" && pwd); H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd); cd "$R"; E=${EVERY:-13}
 pkg() { mkdir -p "$O/$1"; cp lean-toolchain "$O/$1/"
@@ -21,5 +21,6 @@ run design python3 "$H/grid.py" "$CH" "$O/design" "$((7 * E))"
 run dsums python3 "$H/sums.py" "$CH" "$O/dsums" "$((7 * E))"
 run dnatural python3 "$H/natural.py" "$CH" "$O/dnatural"
 for d in facts natural attack sums grid; do echo "== binary: $d"; python3 "$H/../enumnative/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
+run front python3 Testing/scripts/front.py "$O/nanorun" Testing/nano/v2self/B2.bin "$O/attack" "$O/natural"   # the same verdict with unrelated declarations in front
 run plant python3 "$H/plant.py" "$O"
 echo "optionnative: OK"
