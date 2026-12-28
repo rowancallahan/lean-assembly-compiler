@@ -153,19 +153,18 @@ def waits (f : Nat) : Nd → Bool
   | .letE _ _ v b => (nodes f v).any numN || waits f b
   | _ => false
 
-/-- a node that is no `let y := @ (E); …` where `E` waits (`@`: the def 0, `openP`) -/
-def openN (f : Nat) : Nd → Bool
-  | .letE _ _ (.call i [e]) _ => !(i == 0 && waits f e)
+/-- def `i` is an identity function on one word, as `@` is -/
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => isId d.body
+/-- a node that is no `let y := @ (E); …` where `E` waits -/
+def openN (f : Nat) (p : List DefA) : Nd → Bool
+  | .letE _ _ (.call i [e]) _ => !(isAt p i && waits f e)
   | _ => true
 
 /-- OPEN LETS.  `let y : UInt64 := match b + 1 with …; if y < 5 then …` (AscSpec: `let y := @ (match …)`): Lean postpones the
 match until the 1 has its type, meets the comparison while y's value is still open, and rejects the def (`typeclass
 instance problem is stuck`).  nano rejects the let itself, whatever follows.  Way out: `let s : UInt64 := b + 1` first.
-Only a program whose def 0 is `@` is looked at (or one that starts with the same identity function) -/
-def openP (f : Nat) (p : List DefA) : Bool :=
-  match p with
-  | [] => true
-  | d :: _ => !isId d.body || p.all fun d => (nodes f d.body).all (openN f)
+`@` is known by its body (`isAt`), not by its place: the types stage may write other defs in front of it -/
+def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).all (openN f p)
 
 /-- **the program's plain numbers mean what Lean's mean** -/
 def numOkP (p : List DefA) : Bool := p.all numOkD && openP (2 ^ 24) p

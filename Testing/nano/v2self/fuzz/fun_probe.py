@@ -23,7 +23,7 @@ for b in ["+fun a b c => a + b * c", "+λ a b c => a + b * c", "+fun a b c ↦ a
           "+fun (a : UInt64) => λ (b c : UInt64) ↦ a - c", "+\n  fun a b c => a - b", "+fun\n    a b\n    c =>\n    a - b", "+fun a b c => let d := a + b; d * c",
           "+fun a b c =>\n  let d := a + b\n  d * c", "+fun a b c => if a < b then c else a", "+fun a b c => if a > b && b != 3 then 1 else 0",
           "+fun a b c => match a with | 0 => b | n => n + c", "+fun a b c => match a, b with | 0, _ => c | _, 3 => 1 | _, _ => 2", "+fun a a b => a - b", "+fun h k c => h - k",
-          "+fun a b c => a |> h", "+fun a b c => h <| a + b", "+λa b c=>a-b", "+fun a b c =>\na - b", "+fun a b => fun | 0 => a | n => n - b", "+fun a => fun b => fun | c => c - a", "+fun none b c => none - b",
+          "+fun a b c => a |> h", "+fun a b c => h <| a + b", "+λa b c=>a-b", "+fun a b c =>\na - b", "+fun a b => fun | 0 => a | n => n - b", "+fun a => fun b => fun | c => c - a", "fun none b c => none - b",
           "fun a => fun | 0, c => c | _, _ => a", "fun a b => a", "fun a b c d => a", "fun a b => fun c => h", "(fun a b c => a)", "fun (a b : UInt64 → UInt64) c => a", "fun (a b c : Nat) => a",
           "fun (a b c : Buf) => a", "fun (a b) c => a", "fun a b c : UInt64 => a", "fun a b c -> a", "fun a b c = a", "fun a, b, c => a", "fun a b (c) => a", "fun match b c => b", "fun 1 b c => b",
           "fun a b c => k a b c", "fun(a b c : UInt64) => a", "fun a b c => a > b", "fun a b c =>", "fun => a", "fun () => 1", "fun", "λ", "fun a b c => fun => a", "fun a b c => ↦ a", "fun a b => ↦ c => a",
@@ -115,7 +115,7 @@ add("def fun (a : UInt64) : UInt64 := a", "a", False); add("def k : UInt64 → U
 # ---- names in patterns: Lean's constructors and repeated names (accepted before this stage)
 for c in ["none", "some", "true", "false", "isTrue", "isFalse", "rfl"]:
     for e in [f"match a with | {c} => 1", f"match a with | 0 => 1 | {c} => 2", f"let ({c}, y) := (a, b); y", f"let (y, {c}) := (a, b); y", f"match (a, b) with | (y, {c}) => y"]: add("", e, False, e)
-    add("", f"let {c} := a; {c} + b", c not in ("rfl", "true", "false"), f"let {c}"); add(f"def k ({c} : UInt64) : UInt64 := {c}", C1, c not in ("rfl", "true", "false"))   # `true`, `false`: values of `Bool`, no local names in nano
+    add("", f"let {c} := a; {c} + b", c not in ("rfl", "true", "false", "none", "some"), f"let {c}"); add(f"def k ({c} : UInt64) : UInt64 := {c}", C1, c not in ("rfl", "true", "false", "none", "some"))   # `true`, `false`: values of `Bool`, `none`, `some`: values of `Option`: no local names in nano (OPTION_DESIGN.md, decision 5)
     add(f"def f : Nat → UInt64 → UInt64\n  | 0, {c} => 1\n  | n + 1, a => f n a", "f 3 a", False); add(f"def f : Nat → UInt64 → UInt64\n  | 0, a => a\n  | {c} + 1, a => 7", "f 3 a", False)
 for e in ["let (y, y) := (a, b); y", "match (a, b) with | (y, y) => y", "let (y, y) := (b, a); 3"]: add("", e, False, e)
 for c in ["trivial", "pure", "default", "id", "get", "none1", "nones", "non", "ok", "error", "nil", "isTrue1", "Some", "h", "zero"]: add("", f"match a with | 0 => 1 | {c} => {c} + b", True, f"pattern {c}")

@@ -1,4 +1,4 @@
-# `Option` in nano: design (nothing built)
+# `Option` in nano: design, and what was built (last section)
 
 Branch `keep_round1_option`, from `keep_round1_enumall` @ 3fadf1b3 (structures, enums, `Bool`), 2026-12-28. Every statement about Lean was tried with 4.35.0-rc3. **M** = measured here, **E** = my estimate.
 
@@ -182,3 +182,25 @@ They read the user's own text, so nothing in the tests below is lowered by hand.
 `natural.py`: all 7 programs of the first step compile with Lean's values. Half of the refusals in `grid` are uses of the second step.
 **Planted mistakes:** 8 of 9 are found (zeros in the wrong place, numbers exchanged, fields exchanged, `none` without a type, field count not checked, a field that hides a type, a user's field `S`, one row for all payloads).
 **Not found: rule 2 for a type of the user.** Without it nano accepts 2 more of the 222 programs, both right. For `Option`, rule 1 already refuses the programs that rule 2 is for. I know no program that needs rule 2 for a sum; it stays because it was decided.
+
+## State: step 3, built and proved (2026-12-28, `keep_round1_optionbuild`)
+
+The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage's code does what the rules say) and everything above it hold with the three standard axioms; the headlines are unchanged.
+
+| | before (c80d5875) | now | the design's estimate |
+|---|--:|--:|--:|
+| B2.bin | 711,492 | 739,628 (+28,136) | 17 KB, "expect up to 35 KB" |
+| rules, lines added | | 258 | 110 |
+| `Nano/Lexer`, lines added / removed | | 5,282 / 1,470 | 1,800 |
+| instructions, 33 programs | | +0.3 %, worst file +2.0 % | |
+
+**What the proof changed in the rules** (each refuses more or says the same in another way): the type of a name is the last row with it (only `%o`, the name of every `Option`, has more than one); a field's key `c@k` has no dot;
+`zer` reads a name in pairs; `blkAt` is a def of its own. **The declaration of `Option UInt64` is no longer read as a declaration**: `tyDs` takes it off the front of the text and starts with the row. That cost a feature for some hours: `AscSpec.dsA` put
+`def @` in front of it, so every program with `Option` and a `let x : UInt64 :=` was refused. Now `def @` comes after it, and `attack.py` has such programs.
+
+**Tests** (gate step `optionnative`, `Testing/nano/optionnative/run.sh`): everything above goes through the rules, the stage's code (`code.lean`) and the binary (`binary.py`). `EVERY=1` runs all 18,910 combinations.
+`plant.py` plants 8 mistakes in the rules and 2 in the code, and all are found. The eleventh change is rule 2 for a type of the user: the test says that no wrong answer shows its loss and names the two programs that nano accepts more, both right.
+Refused, though valid, because of the page: `Option` at the end of a line with its argument on the next one.
+**Type records:** TYPE_REC.md. **Proof tool:** TRIAL_PROOFGEN.md; every accepted program of the tests is proved to compute what Lean's own `m` does.
+
+**Second step** (`getD`, `isSome`, `isNone`, `== none`, `if let`): not built. 5,000 bytes are left under the limit of 744,628.
