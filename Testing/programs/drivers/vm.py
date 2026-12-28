@@ -16,9 +16,13 @@ class VM:
         while not os.path.exists(f"{self.d}/qmp"): assert time.time() - t < 10 and self.p.poll() is None; time.sleep(.02)
         self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(20); self.s.connect(f"{self.d}/qmp"); self.f = self.s.makefile("r"); self.f.readline(); self.do("qmp_capabilities")
     def do(self, cmd, **a):
-        self.s.sendall(json.dumps({"execute": cmd, "arguments": a}).encode() + b"\n")
+        ended = f"BAD  the machine has ended; serial: {self.said()[-300:] if os.path.exists(self.serial) else ''!r}"
+        try: self.s.sendall(json.dumps({"execute": cmd, "arguments": a}).encode() + b"\n")
+        except OSError as e: raise AssertionError(ended) from e
         while True:
-            l = self.f.readline(); assert l, f"BAD  the machine has ended; serial: {self.said()[-300:]!r}"; r = json.loads(l); assert "error" not in r, r
+            try: l = self.f.readline()
+            except ConnectionError as e: raise AssertionError(ended) from e
+            assert l, ended; r = json.loads(l); assert "error" not in r, r
             if "return" in r: return r["return"]
     def key(self, ks, hold=4): self.do("send-key", keys=[{"type": "qcode", "data": k} for k in ks], **{"hold-time": hold}); time.sleep(hold / 1000 * 2 + .004)
     def down(self, k, d): self.do("input-send-event", events=[{"type": "key", "data": {"down": d, "key": {"type": "qcode", "data": k}}}]); time.sleep(.012)

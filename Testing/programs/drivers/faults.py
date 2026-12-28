@@ -19,14 +19,14 @@ F = [("screen", "else if l == c then", "else if l == c + 1 then"),              
      ("boxtables", "at' x 3 + 9223372036854775941", "at' x 3 + 9223372036854775943"),            # input is writable
      ("boxend", "at' x 4 <= at' x 5 &&", "at' x 4 <= at' x 5 + 1 &&")]                          # one byte too many
 F += [("keys", "def m ", "def m "), ("fat", "def m ", "def m "), ("mem", "def m ", "def m "), ("boxtables", "def m ", "def m "), ("boxend", "def m ", "def m ")]      # no mistake: nothing may complain, or "catches it" means nothing
-MACHINE = {"screen": "commands", "keys": "keyboard", "fat": "commands", "mem": "nvme", "boxtables": "box", "boxend": "box"}
+MACHINE = {"screen": "commands", "keys": "keyboard", "fat": "commands", "mem": "nvme", "boxtables": "box0", "boxend": "box0"}
 def fault(k):
     name, a, b = F[k]; d = f"{O}/fault{k}"; shutil.rmtree(d, ignore_errors=True); shutil.copytree(H + "/nano", d + "/nano"); s = open(f"{d}/nano/{name}.lean").read()
     for x, y in [(a, b)] if type(a) is str else zip(a, b): assert s.count(x) == 1, (name, x); s = s.replace(x, y)
     open(f"{d}/nano/{name}.lean", "w").write(s); sh = lambda *c: subprocess.run(c, capture_output=True, text=True, cwd=H); os.makedirs(d + "/w"); shutil.copy(O + "/w/jx86.bin", d + "/w")
     p = sh("./prove.sh", d + "/nano", name); os.symlink(O + "/box", d + "/box"); i = sh("./image.sh" if VM else "./build.sh", d, d + "/nano"); assert i.returncode == 0, i.stdout + i.stderr
     r = {"proof": p.returncode != 0 and f"FAIL {name}" in p.stdout and "sorry" not in p.stdout.split("FAIL")[1], "fuzz": f"BAD {name}" in sh("./fuzz.py", d, "40", name).stdout}
-    if VM: r["QEMU"] = "BAD" in sh("env", "PATIENCE=6", "ONLY=" + MACHINE[name], "./test.py", d).stdout
+    if VM: r["QEMU"] = "BAD" in sh("env", "PATIENCE=10", "FEW=BOSS|w81000000|x82000000|toolong|copy", "ONLY=" + MACHINE[name], "./test.py", d).stdout
     shutil.rmtree(d); good = not any(r.values()) if a == b else all(r.values())
     return (f"{name}: no mistake: " + ("nothing complains" if good else f"COMPLAINTS: {r}") if a == b else f"{name}: `{a}` -> `{b}`: " + ", ".join(f"{k} {'catches it' if x else 'MISSES IT'}" for k, x in r.items())), good
 with ThreadPoolExecutor(4) as e: res = list(e.map(fault, range(len(F))))

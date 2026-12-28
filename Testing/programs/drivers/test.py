@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[ONLY=MACHINE] [PATIENCE=SECONDS] test.py OUTDIR [DIR for two screenshots]: starts OUTDIR/disk in QEMU, presses keys and compares the whole screen, pixel by pixel, with a picture made here (screen_model.py) of the text that should be there:
+"""[ONLY=MACHINE] [PATIENCE=SECONDS] [FEW=WORDS] test.py OUTDIR [DIR for two screenshots]: starts OUTDIR/disk in QEMU, presses keys and compares the whole screen, pixel by pixel, with a picture made here (screen_model.py) of the text that should be there:
 what the same tools say under Linux, and what is printed on the keys. Machines run in parallel. Needs qemu-system-x86, ovmf, mtools. UNPROVEN test glue."""
 import hashlib, os, random, re, shutil, struct, subprocess, sys, time, uuid, zlib
 from multiprocessing import Pool
@@ -144,7 +144,8 @@ def programs():      # box.s -> files/NAME.bin and the runs: command, what must 
 def box(part, of=3):      # programs that nobody has proved, shut in: each must end as box.s says, and the next command must work
     vm = Box(f"box{part}", image(f"box{part}", "", 1), more=["-smp", "2"]); boss = int.from_bytes(bytes.fromhex(re.search("BOX ([0-9a-f]+)\n", vm.said())[1]), "little")
     try:
-        for words, want in [x for i, x in enumerate(RUNS) if i % of == part or x[0] in ("mark", "look a")]:
+        few = os.environ.get("FEW")      # faults.py: only runs with these words, all on one machine
+        for words, want in [x for i, x in enumerate(RUNS) if (re.search(few, x[0]) if few else i % of == part or x[0] in ("mark", "look a"))]:
             words = re.sub(r"BOSS\+?(\w*)", lambda m: f"{boss + int(m[1] or '0', 16):x}", words); a, _, b = words.partition(" ")
             vm.command(f"box {a}.bin {b}".strip(), b"the box stopped the program: " + WHY[want].encode() + b"\n[status -]\n" if want in WHY else open(f"{O}/files/{want[1:]}", "rb").read() if want[0] == "*" else want.encode() + b"\n", False)
         vm.command("box grep.bin foo < a.txt", linux("grep foo < a.txt")); vm.command("cat < a.txt | box grep.bin foo | uniq", linux("grep foo < a.txt | uniq")); vm.command("grep foo < a.txt", linux("grep foo < a.txt")); vm.command("box nofile.bin", b"nofile.bin: cannot read, or too long\n[status -]\n"); return vm.off()

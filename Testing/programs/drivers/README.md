@@ -4,11 +4,12 @@ The part of a driver that decides something is a nano program with a theorem; th
 `drivers.c` includes `../uefi/boot.c` unchanged and gives it our own devices instead of the firmware's. Asked for by the owner, 2026-12-28.
 
     ./prove.sh                 # the theorems, in Lean, seconds
+    ./prove_kraken.sh          # the theorem about whatever runs in the box; needs a clone of Kraken, see Testing/x86/README.md
     ./image.sh OUT             # nano compiles nano/*.lean; OUT/disk is the USB stick (needs x86_64-w64-mingw32-gcc)
     ./fuzz.py OUT              # the compiled programs under Linux against separate models in Python
     ./test.py OUT              # eight machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
     ./faults.py OUT --vm       # planted mistakes: proof, fuzz and QEMU must each catch them
-    ./check.sh OUT --all       # all of these, about six minutes; without --all the planted mistakes are not tried in QEMU
+    ./check.sh OUT --all       # all of these, about six minutes, with `prove_kraken.sh`; without --all the planted mistakes are not tried in QEMU
 
 | program | input -> output | theorem (`proofs/`) |
 |---|---|---|
@@ -35,7 +36,12 @@ Every fault, and a timer after 3 seconds, ends the program with a message, and t
 
 What the protection rests on:
 * **Proved:** the bytes of the page tables and the decision about the end (table above). `walk` in `proofs/boxtables.lean` is our own reading of the Intel manual, volume 3, 4.5, not a model of a processor. The processor sets the bits "accessed" and "dirty" in the tables; `walk` does not look at them.
-* **Not proved, tested in QEMU:** `box.c`: 70 lines of assembly that load the tables, clear the registers, enter ring 3 and come back; segments, gates and the TSS; the timer (local APIC); that `box.c` loads the tables that `boxtables` gave. And the processor itself.
+* **Proved about a model of the processor** (`kraken/Box.lean`, `prove_kraken.sh`), for Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, not changed), for whatever code runs, every start, every value that Kraken leaves open and every number of steps:
+  real memory outside output and work never changes (`box_safe`); two machines that differ only outside the four areas do the same in every step (`box_blind`), so nothing else can be read. The page tables lie as bytes in that memory, and every access is looked up in them with `translate`.
+  Kraken itself lets every access pass and has one flat memory; the layer around it answers its `require_read_access`, `require_write_access` and `require_exec_access` by the page walk and stops the program if ring 3 may not do it. That works because Kraken touches memory in four functions only (`load`, `store`, `loadAvx`, `storeAvx`), each behind the request that belongs to it;
+  `operation_ok` and `avxOperation_ok` check this for every instruction it has. `back_keeps` and `box_runs`: writes arrive where the tables say, and the model does run something.
+  What it does not say: Kraken has no privileged instructions, ports, interrupts, faults or paging. That ring 3 stops the first ones, that the processor walks the tables as `walk` does, and that a fault leads to our entry, are assumptions, tested in QEMU. An instruction that Kraken lacks stops the program in the model. A program that is stopped in the middle of an instruction (`rep stos`) keeps none of that instruction's writes in the model; a processor may have done some of them, in output or work.
+* **Not proved, tested in QEMU:** `box.c`: 100 instructions of assembly that load the tables, clear the registers, enter ring 3 and come back; segments, gates and the TSS; the timer (local APIC); that `box.c` loads the tables that `boxtables` gave. And the processor itself.
 * **Not covered:** side channels such as timing and caches (`rdtsc` is forbidden, that is all); instructions that leave for a hypervisor if there is one; random numbers of the processor are allowed.
 * SMEP, SMAP and UMIP are on if the processor has them. It must have an APIC, XSAVE and AVX, and pages that are not executable; else the machine stops at the start.
 
