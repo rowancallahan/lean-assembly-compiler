@@ -7,3 +7,6 @@ pair match_on_if1: + -> - after ' 3) then 1 '	it is only the divisor of 0
 pair match_on_if1: 7 -> 8 after ') then 1 + '	it is only the divisor of 0
 pair literals: 0 -> 1 after '1 then q.y else '	this branch is never taken
 sab kadane.lean: + -> - after ':= if a '	a + 2^63 = a - 2^63 mod 2^64
+pair match_on_if3: 0 -> 1 after ':= if q.p.y < '	both branches are q
+pair match_on_if2: 0 -> 1 after 'x := p.x &&& '	the field x is only used in k1, which is never used
+pair match_on_if2: 1 -> 2 after ' := (k0.x + '	k1 is never used

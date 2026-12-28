@@ -128,4 +128,5 @@ if __name__ == '__main__':
         else: both += 1
     print('amount_probe: %d programs; both accept with equal outputs on %d inputs %d, both reject %d, Lean accepts and nano rejects %d '
           '(allowed), violations %d: %s' % (len(progs), len(INS), both, neither, lonly, bad, 'OK' if bad == 0 else 'FAIL'))
+    assert 4 * both >= len(progs), f'nano accepts {both} of {len(progs)} programs, under a quarter: the test covers little'
     sys.exit(1 if bad else 0)
