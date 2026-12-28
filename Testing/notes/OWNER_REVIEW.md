@@ -29,6 +29,11 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | the same: `Nano/Parser/NumSpec.lean` | 44 added, 57 removed | `Nat` leaves this rule; it only says where a plain number may still wait for its type | `T`, `fit`, `join`, `opT`: the five types became four; the condition for `let` and for the right operand is unchanged |
 | the same: `Nano/Expr/ExprSpec.lean` | 17 added, 32 removed | `natE` reads from the types of variables and calls whether a comparison or a `let` in the Lean term is one of `Nat`s; before, the number rule gave a list | `natE` must say yes for exactly the values that Lean types as `Nat`. The step `terms` compares the terms with Lean's own |
 | **the `n` of `\| n + 1` as a value, part 3b** (`NAT_STEP3.md`): `ParSpec.lean` (`pAtom`), `ExprSpec.lean` (`findSlot`) | 1 changed, 1 added | a loop's counter may be read in the step clause: slot 0, a `Nat` | `pApp` is unchanged and comes first: in a recursive call the counter's place takes only the name itself. `findSlot`: the nearest binder with this slot, so the predecessor and not the parameter |
+| **`let k : Nat := e`, part 3d** (`NAT_STEP3.md`): `Nano/Lexer/AscSpec.lean` | 27 added, 14 removed | becomes a call of a second identity function, `&`, for `Nat` | `ascHead`: `: UInt64` gives `@`, `: Nat` gives `&`; `dsA`: a def is put in front exactly if its `let` occurs |
+| **a `Nat` in a tuple or a structure, part 3c** (`NAT_STEP3.md`): `ParSpec` | 3 added, 8 removed | the refusals of a tuple with a `Nat` go | `tyShape`: a plain number in a tuple is still a `UInt64` |
+| the same: `ExprSpec` (`expP`) | 6 added, 1 removed | the Lean term of a tuple asks a `Nat` field's value for a `Nat` | `terms` compares the terms with Lean's own |
+| the same: `Nano/Lexer/TypSpec.lean` | 25 added, 23 removed | `Nat` has its own type code; every value of a `Nat` field is an argument of `&`, so that the parser refuses a `UInt64` there | `wrap`, `opn`, `shut`, `cflds`, `tyDs`; that no way to build a structure forgets the `&` |
+| **a definition that the headline statements mention**: `Nano/Expr/TypeRec.lean` | see below | a structure's declaration may have a field of type `Nat` | next section |
 | `Nano/Lexer/AscSpec.lean` | 54, new | `let x : UInt64 := e` | becomes a call of an identity function that no user can name |
 | **types whose constructors have fields, and `Option`** (`OPTION_DESIGN.md`): `TypSpec` 152 added, 42 removed; `DotSpec` 55, 11; `DsSpec` 27, 2; a few in `CtrSpec`, `PrjSpec`, `LaySpec`, `AscSpec` | 258 lines added | a value is the constructor's number and all fields, unused ones 0; `Option T` is such a type, in front of the program | the table in `STRUCT_REVIEW.md`; first `conA`/`conZ`, `arm`, `clets`: a mistake there is a wrong value |
 | `Nano/Lexer/OpSpec.lean` | 171, new | `-a`, `~~~a`, `UInt64.add a b`, `max`, `min` | operand order; what `-a` turns into |
@@ -39,6 +44,16 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 
 **`NoCap` after part 3a.** Its name, the pinned headline and its definition are unchanged: no value of type `Nat` can reach 2^64 in step 3 (numbers in the text, lengths, copies of these; no arithmetic).
 Step 4 brings operators on `Nat`. Then the definition grows by "no number reached 2^64", and the definitions report will show that. The owner agreed to it on 2026-12-28; `MUST_FIX_NAT_64BIT.md` stays open.
+
+**`TypeRec` in part 3c: old and new text.** The headline statements speak about the declared types through these definitions, so their meaning grows; for a program without a `Nat` field it is the same. `encoding` stays undefined.
+
+| | old | new |
+|---|---|---|
+| `FieldTy` | `u64`, `buf`, `list`, `named`, `option` | the same and `nat` |
+| `FieldTy.words` | five cases | the same and `.nat => [35]`, the word `Nat` |
+| `fieldTy` | | the same and `35 :: _ => .nat` |
+| `fieldSh` | `… else if c < 4 then .uw else match rs[c - 4]? …` | `… else if c = 4 then .nt else if c < 5 then .uw else match rs[c - 5]? …` |
+| `Helpers` | `∃ a b c, p = (a: IDDEF) ++ (b: BDEF) ++ (c: LDEF)` | `∃ a d b c, p = (a: IDDEF) ++ (d: IDDEFK) ++ (b: BDEF) ++ (c: LDEF)` |
 
 **A loop at place `c`: why it means the same as in Lean.** nano's term for `def f (xs) (n : Nat) (ys) : R` with the arms `Z` and `S` is
 `fun xs n ys => Nat.casesOn n Z (fun k => S)`, where `S` calls `f` itself. con-leche has no recursive defs, so what is stored is

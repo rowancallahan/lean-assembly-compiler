@@ -1,11 +1,11 @@
 # `Nat` as a type (step 3 of NAT_PLAN.md): the rule and what must be trusted
 
-**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). **3c and 3d wait for the merged version of `Option`**; see "3d" at the end.
+**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). 3c and 3d: branch `keep_round1_nat3d`, on 3b merged with `Option`; see "3c and 3d" at the end.
 Rule 3 and the order 3a to 3d are approved by the coordinating session (2026-12-28), with the conditions in rule 3, a to e. The owner released steps 3 and 4 on 2026-12-28.
 
 ## What a user can write
 
-`Nat` may be the type of a parameter, a result and a tuple field. `let k := 3` is a `Nat` already today; it may now also be passed on, returned and stored.
+`Nat` may be the type of a parameter, a result, a tuple field and a structure's field, and of a `let` (`let k : Nat := e`). `let k := 3` is a `Nat` already today; it may now also be passed on, returned and stored.
 `<`, `>`, `<=`, `==`, `=`, `≤` … work on two `Nat`s, and so does `match k with | 0 => … | 5 => … | _ => …`.
 The `n` of `| n + 1 => …` may be used as a value (part 3b). **No arithmetic**: `n + 1` as an expression stays refused until step 4.
 
@@ -33,11 +33,11 @@ So **`NoCap` does not change in step 3**. It grows by "no number reached 2^64" i
    * d. The types stage has one code for every plain type, so **only the parser's types keep a `Nat` out of a `UInt64` field**. Before part 3c a pair with a `Nat` in it is refused, also if it comes from a structure.
    * e. For every program without a second `Nat` the machine code is the same byte for byte, the compiler's own source included.
 4. The counter's argument in a call, if the counter is not the first parameter: a number, `len' x`, or (new) a variable. Still no `if` or `let` there. (`cntOk`; a call from another def, not the recursive one.)
-5. Refused as before: operators and shifts on `Nat`, `Nat` mixed with `UInt64`, a structure's field of type `Nat`.
+5. Refused as before: operators and shifts on `Nat`, `Nat` mixed with `UInt64`.
 
 ## Trusted definitions that change
 
-Done in 3a: all rows but the last two.  3b adds two lines: `ParSpec.pAtom` (a loop's counter as a variable: slot 0, type `Nat`; before: refused) and `ExprSpec.findSlot` (the same binder in the Lean term). `FunSpec`, `CtrSpec`, `DsSpec` and `bridge/…/Prog.lean` needed **no** change: they already took the first clause's `0` or `k + 1` as the counter's place.
+Done in 3a: all rows but the last two.  What 3c and 3d change is in their own section.  3b adds two lines: `ParSpec.pAtom` (a loop's counter as a variable: slot 0, type `Nat`; before: refused) and `ExprSpec.findSlot` (the same binder in the Lean term). `FunSpec`, `CtrSpec`, `DsSpec` and `bridge/…/Prog.lean` needed **no** change: they already took the first clause's `0` or `k + 1` as the counter's place.
 Lines added and removed: `ParSpec` 31 / 18, `NumSpec` 44 / 57, `ExprSpec` 17 / 32, `Entry` and `Chk` one each (`emitAll` lost an argument).
 
 | file | definition | change |
@@ -46,13 +46,13 @@ Lines added and removed: `ParSpec` 31 / 18, `NumSpec` 44 / 57, `ExprSpec` 17 / 3
 | | `tyLet` (new) | the type a `let` gives its variable: a plain number is a `Nat`; `tyShape` stays for tuples |
 | | `pExpr` (`if`) | the two sides of a comparison: both `UInt64` or both `Nat` |
 | | `cntOk` | rule 4 |
-| | `pDef` | no refusal of a plain `Nat` (still of a tuple with one); the counter's place from the first clause (rule 3) |
+| | `pDef` | no refusal of a plain `Nat` (of a tuple with one: until 3c); the counter's place from the first clause (rule 3) |
 | `NumSpec` | `T`, `fit`, `join`, `opT`, `ty`, `tys`, `numOkD`, `numOkP` | **shorter**: `Nat` and the slot lists leave |
 | `ExprSpec` | `natE`, `emit`, `emitDef`, `emitAll` | the type of a variable and a call comes from the parser's types; `natList` leaves |
 | `FunSpec`, `CtrSpec`, `DsSpec` | `hasNat`, `plusP`, the clause forms | with several `Nat`s: which def is a loop, which clause is the step clause |
 | `bridge/…/Gen/Prog.lean` | `genDef`, `loopShape` | parameter types; the counter's variable in the step clause |
 
-Not touched: `Spec/`, `Sem` (`SemCore`: slot 0 already holds `n` in the step clause), the code generator's output for today's programs, the headline statements, `NoCap`, `TypSpec` (a plain type has one code).
+Not touched: `Spec/`, `Sem` (`SemCore`: slot 0 already holds `n` in the step clause), the code generator's output for today's programs, the headline statements, `NoCap`, and in 3a and 3b `TypSpec` (a plain type has one code; 3c gives `Nat` its own).
 
 ## In parts that merge alone
 
@@ -60,7 +60,7 @@ Not touched: `Spec/`, `Sem` (`SemCore`: slot 0 already holds `n` in the step cla
 |---|---|
 | 3a | `Nat` parameters and results, comparisons, number patterns; the counter found by its clauses |
 | 3b | the `n` of `\| n + 1` as a value |
-| 3c | tuple fields |
+| 3c | tuple fields, structure fields |
 | 3d | `let k : Nat := e` (`AscSpec`, an identity function for `Nat` next to `@`) |
 
 ## How the code holds a `Nat` (for whoever changes it)
@@ -96,10 +96,13 @@ New invariant: `ParInvState.DefTab.below` (the finished defs' parameter lists en
 | `Nano/Parser`, lines | 28,136 | 27,529 |
 | trusted: `ParSpec`, `NumSpec`, `ExprSpec`, lines | | +92 / -107 |
 
-## Still refused after 3b, although Lean accepts it
+## Known gaps: still refused after 3d, although Lean accepts it
 
-a tuple with a `Nat` (3c), so also `let (p, q) := (3, a)`; `let k : Nat := e` (3d); `let k := match … with | 0 => 3 | _ => 4` (the number rule: the block's type comes late);
-`let q := (3 : UInt64)` (no typed expressions in nano; write `let q : UInt64 := 3`); an `if` or `let` as the counter's argument of a call when the counter is not the first parameter; every operator on `Nat` (step 4).
+* a `Nat` field in a constructor of a type with several constructors (`| some3 (n : Nat)`), and `Option Nat`;
+* a plain number at a `Nat`'s place in a tuple, `tb (3, a)` or `let (p, q) := (3, a)`; a variable or a call there is fine;
+* a block (`let …; e` or `match`) as the value of a `Nat` field;
+* `let k := match … with | 0 => 3 | _ => 4` without a type (the number rule: the block's type comes late); with `: Nat` it is accepted;
+* `let q := (3 : UInt64)` (no typed expressions in nano; write `let q : UInt64 := 3`); an `if` or `let` as the counter's argument of a call when the counter is not the first parameter; every operator on `Nat` (step 4).
 
 ## 3b: what was needed
 
@@ -112,12 +115,35 @@ a tuple with a `Nat` (3c), so also `let (p, q) := (3, a)`; `let k : Nat := e` (3
   `cnt` (any `Nat` may stand at the counter's place), both found by the rows and the random programs. Every row is also run with 7 kinds of unused declarations in front: no verdict may change.
 * Three old must-reject texts are accepted now, as they should be (`fun_probe/p212`, `op_probe/p860`, `prop_probe/p266`: `j == 1`, `max n 1 == 1`, `n = 2`).
 
-## 3d: the plan, tried out (rule only, branch `keep_round1_nat3d`)
+## 3c and 3d: what was needed
 
-`let k : Nat := e` means `let k := % (e)`, `%` an identity def for `Nat`, next to `@` in `AscSpec`. The types stage, the parser and the number rule's treatment of blocks then need no change of their own.
-**One thing must change with it**: with a `: UInt64` let in the same text, `%` is not def 0, and `NumSpec.openP` looks at def 0 only. Lean refuses
-`let r : UInt64 := a; let q : Nat := match r + 1 with | 0 => 3 | _ => 4; if q < 5 then 1 else 2` ("typeclass instance problem is stuck"), as it does for `UInt64`; the prototype accepted it. So `openP` must look at every identity def
-that nano adds. A clause in the parser (`let x : Nat := e`, no call) was tried as well: it refuses blocks as values, since the number rule does not see the type.
+**3d, `let k : Nat := e`** becomes `let k := & (e)`, where `&` is an identity def for `Nat`, `def & (a : Nat) : Nat := a`, next to `@` for `UInt64` (`AscSpec`). No text can write the name `&` (`%` is taken: `Bool`).
+If a text has both kinds of `let`, `@` comes first, then `&`. The parser needs no change. The number rule needs none either, since `openN` treats every def whose body is the identity alike, at any place:
+Lean refuses `let r : UInt64 := a; let q : Nat := match r + 1 with | 0 => 3 | _ => 4; if q < 5 then 1 else 2` ("typeclass instance problem is stuck"), and so does nano, with one kind of `let` in the text or both.
+
+**3c, tuples.** `ParSpec` only loses text: the two refusals of a tuple with a `Nat` go (`Sh.hasN`, `Sh.pairN`). `ExprSpec.expP` is new: in `(if c then 3 else k, a)` the Lean term needs the type of the first field, `Nat`.
+
+**3c, structures.** The types stage writes a structure as a nested tuple. It had one code for all plain types, so nothing would stop a `UInt64` in a `Nat` field before the parser. Now `Nat` has its own code, 4 (declared types: `k + 5`, before `k + 4`).
+**Every value of a `Nat` field is written as an argument of `&`**: `P.mk e` with a field `n : Nat` becomes `( & ( e ) , … )`. For a `UInt64` field `@` is written only where a number could be read wrongly; for `Nat` it is needed always, because a plain number
+in a tuple is a `UInt64`. So the parser checks the type, and a `UInt64` there is refused. A variable that is only passed on (a field of another structure, a `let`) needs no `&`.
+`TypeRec.FieldTy` has a new case `nat` (the type declarations that the theorem speaks about), `TypeRec.Helpers` one more identity def.
+
+| file | what a reviewer should compare with Lean |
+|---|---|
+| `AscSpec` | `IDK`, `IDDEFK` (the words of the def), `ascHead` (which identity for which type), `dsA` (which defs come in front) |
+| `ParSpec` | `tyShape`, `tyLet`: a plain number in a tuple is a `UInt64` until the tuple's type says something else |
+| `ExprSpec` | `expP` |
+| `TypSpec` | `NID`, `wrap`, `opn`, `shut` (where `( & (` opens and closes), `fldTy` (word 35 is code 4), the condition of `if` (`s.c = 4`), `cflds` (refuses a `Nat` in a constructor), `tyDs` (when `IDDEFK` is written) |
+| `TypeRec` | `FieldTy.nat`, its words, `fieldSh`, `fieldTy`, `Helpers` |
+
+Tests: `rows3a.py` has 361 rows now (`ann`, `tup`, `str` and others), each also with 9 kinds of declarations in front; `fuzz3a.py` writes typed `let`s, blocks and tuples; `crossnative/cross.py` has structures with `Nat` fields and runs the compiled code.
+
+| size of `B2.bin` | bytes | change |
+|---|---|---|
+| 3b, merged with `Option` | 740,276 | |
+| with 3d | 740,896 | +620 |
+| with the tuples of 3c | 740,656 | -240 |
+| with the structures of 3c | 741,656 | +1,000 |
 
 ## Largest risks
 
