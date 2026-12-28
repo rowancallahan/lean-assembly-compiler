@@ -6,7 +6,7 @@ The part of a driver that decides something is a nano program with a theorem; th
     ./prove.sh                 # the theorems, in Lean, seconds
     ./image.sh OUT             # nano compiles nano/*.lean; OUT/disk is the USB stick (needs x86_64-w64-mingw32-gcc)
     ./fuzz.py OUT              # the compiled programs under Linux against separate models in Python
-    ./test.py OUT              # starts OUT/disk in QEMU, types, compares every pixel (needs qemu-system-x86 and ovmf)
+    ./test.py OUT              # three machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
     ./faults.py OUT --vm       # planted mistakes: proof, fuzz and QEMU must each catch them
     ./check.sh OUT             # all of these
 
@@ -14,18 +14,41 @@ The part of a driver that decides something is a nano program with a theorem; th
 |---|---|---|
 | `screen` | columns, rows, font, text -> a bit per pixel | **the output is the picture**: rows * 16 lines of `columns` bytes, and pixel (x, y) is bit x mod 8 (from the left) of line y mod 16 of the letter in cell (x / 8, y / 16) of the last rows of the wrapped text, background where there is none; for every font and every text |
 | `keys` | state, scan codes -> characters, new state | **what comes out is what was typed**: the output is `typed`, a fold of two small functions over a table of the American keyboard (left and right shift and control, caps lock that switches once while held, E0 keys, the pause key), for every state and every sequence of bytes |
+| `fat` | a path, the sectors read so far -> the sector it wants next, or the file's size and clusters, or "none" | **started again with each sector it wants, it finds the bytes of the file, or says that there is none**: `host D path (sectors + 2) [] = some (file D path)`, for every disk `D`, also a damaged one, and every path of 1 to 255 names. It never wants a sector twice and none behind the end of the disk (`step_eq`); no cluster of a file comes twice (`chain_once`) |
+
+`file` is the specification of FAT32, about 60 lines: sector 0, the chain of clusters in the table, a name in a directory, a path. Written from Microsoft's "FAT32 File System Specification", 1.03. Only short names (8.3).
+Damaged means "none": a circle, a number that is no cluster, a file whose chain is shorter or longer than its size says, a directory of more than 4096 clusters.
 
 ![the screen](screen.png)
 
 ## Proved and not proved
-* **Proved:** the programs in `nano/`, read as Lean. That nano's compiled code does the same is the compiler's theorem, with its conditions (memory, input up to 1 MiB).
-* **Not proved:** `drivers.c`: finding the framebuffer (Graphics Output Protocol, UEFI 2.10, 12.9), copying the picture there, leaving the firmware (`ExitBootServices`), the keyboard controller (i8042: ports 0x60 and 0x64, polled, no interrupts), the memory for the programs. It stops with white lines on the screen when something is not as expected.
-* Tried in QEMU only, not on a real machine.
+* **Proved:** the programs in `nano/`, read as Lean. That nano's compiled code does the same is the compiler's theorem, with its conditions (memory, input up to 1 MiB: for `fat` 2031 sectors of tables and directories on the way to one file).
+* **Not proved:** `drivers.c`, all of it. Finding the framebuffer (Graphics Output Protocol, UEFI 2.10, 12.9) and copying the picture; leaving the firmware (`ExitBootServices`); the keyboard controller (i8042: ports 0x60 and 0x64, polled, no interrupts);
+  the PCI bus, AHCI (1.3.1) and NVMe (1.4), one command at a time; partition tables; names to 8.3; the loop around `fat` and putting the clusters together; the memory for the programs.
+* **Reads only:** every disk command starts in `ata` or `nvm`, which stop the machine unless the command is READ DMA EXT, IDENTIFY, NVMe Read, Identify or "create queue". The test compares the disk's hash before and after.
+* When something is not as expected it stops, with white lines on the screen and the reason on the serial line.
+* **Tried in QEMU only, not on a real machine.** After `ExitBootServices` there is no USB: started from a stick, it finds files only on the laptop's own FAT32 partitions, not on the stick. For a USB stick or a USB keyboard an xHCI driver is missing.
+  Not handled: the hand-over between BIOS and system of AHCI controllers that ask for it, disks behind Intel RST/VMD, disks with sectors of 4096 bytes (left out).
+
+## Device access inside nano: what it would need
+Today a nano program is a function from bytes to bytes, and `Spec` says only what the output block holds at the end. For a program that reads and writes device registers itself:
+1. two primitives, read and write at a port or address, with a width;
+2. a meaning for them: a run is no longer a function but a list of events, with the device's answers from outside. The headline theorem would say: the machine code makes the same events in the same order, each once;
+3. the machine models must have it: uncached memory and barriers (RISC-V, ARM), `in` and `out` (x86-64);
+4. memory that the device writes by itself (DMA) breaks "nobody else writes my blocks". A rule is needed for when a block belongs to the device.
+
+Point 2 is not academic: the first version here had an `asm` without `volatile`, the C compiler moved the port read out of the loop, and the keyboard was dead.
+Cheaper, and possible without a change of `Spec`: write the driver as a step function, state and last answer -> new state and next register access, as `fat` does with sectors. Then the C part is one loop that carries out accesses and knows no device.
 
 ## Gaps in nano met here
+* A program cannot ask for more input while it runs, so `fat` starts from the beginning for each sector, and searches the sector it needs from the first one on (LIST_PARAM.md for the unused `x` in `p4`).
+* No pairs of results with a tag: `fat` packs "found, wanted, nothing, go on" into the low bits of a number, and half of the proof is about that. `Option` or a small `inductive` as a result would remove it.
 * No characters or strings, no tables: `keys` has its table as eight characters in a 64-bit number, 22 numbers behind `if`s. The proof compares them with the table of the specification.
 * The font is part of the input: nano has no constant tables.
 * A loop's count must be a number in the source or the input's length, so `screen` counts to 4096 lines of 256 letters and leaves early. One byte each for columns and rows: at most 255 x 255 letters.
+
+## What test.py runs
+`commands`: an AHCI disk without partitions; files in pieces, 300 files in a directory, a full MiB, damaged files and directories. `keyboard`: every key, with an old partition table (MBR). `nvme`: an NVMe disk with a GPT; there nano compiles itself, with our screen, keyboard and disk and no firmware.
 
 ## Font
 `font.txt`: the letters 32 to 126 of Spleen 8x16 2.0.2 by Frederic Cambus, BSD 2-Clause (the licence is in the file).

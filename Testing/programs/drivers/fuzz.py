@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """fuzz.py OUTDIR [N [NAME ..]]: the compiled programs of nano/ under Linux against models written separately in Python; random inputs, all cores. UNPROVEN test glue."""
-import os, random, subprocess, sys
+import os, random, subprocess, sys, tempfile
 from screen_model import picture
+from fat_model import host, model, name83, entries, scatter_all, wild
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 400
 def run(name, data):
     r = subprocess.run([f"{O}/{name}"], input=data, capture_output=True); assert r.returncode == 0, (name, r.returncode, r.stderr); return r.stdout
@@ -32,7 +33,34 @@ def keys(R, i):      # the first 256 cases: every state with a quarter of the co
     if i < 256: cases = [bytes([i, c]) for c in range(0 if "ALL" in os.environ else i % 4, 256, 1 if "ALL" in os.environ else 4)]
     else: cases = [bytes([R.randrange(256)]) + bytes(R.choice([0xE0, 0xE1, 0x2A, 0xAA, 0x1D, 0x9D, 0x3A, 0xBA, R.randrange(256), R.randrange(128), R.randrange(128)]) for _ in range(R.randrange(3000)))]
     for x in cases: got, want = run("keys", x), keyboard(x[0], x[1:]); assert got == want, f"{x[:20].hex(' ')}: {got[:40]!r}, not {want[:40]!r}"
-ALL = {"screen": screen, "keys": keys}
+def fat(R, i):       # a random disk made by mtools: the files as written and as mtools reads them; then the same disk damaged, against the model
+    with tempfile.TemporaryDirectory() as d:
+        sh = lambda *c: subprocess.run(c, check=True, capture_output=True, env={**os.environ, "MTOOLS_SKIP_CHECK": "1"}).stdout; f = d + "/img"; per = R.choice([1, 1, 2, 4, 8, 64])
+        sectors = R.randrange(300, 3000) * per + 100; open(f, "wb").truncate(sectors * 512); sh("mformat", "-F", "-i", f, "-T", str(sectors), "-h", "16", "-s", "63", "-c", str(per), "::")
+        with open(f, "r+b") as h: h.seek(19); h.write(b"\0\0"); h.seek(32); h.write(sectors.to_bytes(4, "little"))      # mtools puts a number below 65536 where only FAT12 and FAT16 have it
+        files = {}; dirs = [""]
+        for k in range(R.randrange(1, 14)):
+            if R.random() < .3: n = R.choice(dirs) + f"/dir{k}"; sh("mmd", "-i", f, "::" + n); dirs.append(n); continue
+            if files and R.random() < .3: n = R.choice(list(files)); del files[n]; sh("mdel", "-i", f, "::" + n); continue      # leaves holes, so that later files lie in pieces
+            n = R.choice(dirs) + "/" + R.choice([f"f{k}.txt", f"LONG{k:03}X.B", f"a{k}", f"a long name {k}.text"]); b = R.randbytes(R.choice([0, 1, 511, 512, 513, 512 * per, 512 * per + 1, R.randrange(100000)]))
+            if sum(map(len, files.values())) + len(b) > sectors * 300: continue
+            open(d + "/x", "wb").write(b); sh("mcopy", "-i", f, d + "/x", "::" + n); files[n] = b
+        img = bytearray(open(f, "rb").read()); scatter_all(img, R); open(f, "wb").write(img); short = lambda n: [name83(p) for p in n.strip("/").split("/")]; go = lambda path: host(lambda q: run("fat", q), img, path)[0]
+        for n, b in files.items():
+            if " " in n: continue
+            assert sh("mtype", "-i", f, "::" + n) == b == model(img, short(n)) == go(short(n)), f"file {n}, {len(b)} bytes, {per} sectors per cluster"
+        paths = [short(n) for n in files if " " not in n] + [short(n) for n in dirs[1:]] + [p[:-1] + [p[-1][:10] + b"~"] for p in map(short, [n for n in files if " " not in n])] + [[b"NOTTHERE   "], [b"NOTTHERE   "] * 2]; assert all(go(p) is None for p in paths[-2:])
+        rsv, tab = int.from_bytes(img[14:16], "little"), int.from_bytes(img[36:40], "little"); root = (rsv + img[16] * tab) * 512
+        for _ in range(12):
+            keep = bytes(img)
+            for _ in range(R.choice([1, 1, 3])):
+                a = R.choice([R.choice([11, 13, 14, 16, 17, 22, 32, 33, 34, 36, 37, 44, 45, 510]), rsv * 512 + R.randrange(400) * 4 + R.choice([0, 1, 3]), root + R.randrange(12) * 32 + R.choice([0, 11, 20, 26, 27, 28, 29, 30, 31])]); img[a % len(img)] = R.choice([0, 1, 2, 3, 8, 16, 229, 255, R.randrange(256)])
+            if R.random() < .3: c = R.randrange(2, 40); img[rsv * 512 + c * 4:rsv * 512 + c * 4 + 4] = R.randrange(2, 40).to_bytes(4, "little")      # often a circle
+            p = R.choice(paths)
+            if R.random() < .2 and (big := [e for e in entries(keep) if not e[2] & 16 and int.from_bytes(keep[e[0] + 28:e[0] + 32], "little") > per * 512]): img[:] = keep; e = R.choice(big); wild(img, e[3]); p = [e[1]]
+            want, got = model(img, p), go(p); assert got == want, f"damaged disk, {p}: {got and len(got)} bytes, not {want and len(want)}"
+            img[:] = keep
+ALL = {"screen": screen, "keys": keys, "fat": fat}
 def one(a):
     name, i = a
     try: ALL[name](random.Random(f"{name} {i}"), i)

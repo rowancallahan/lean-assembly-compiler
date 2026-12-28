@@ -1,6 +1,6 @@
 /* drivers: the command line of ../uefi/boot.c, which is included here unchanged, on devices of our own instead of the firmware's. UNPROVEN GLUE around the programs in nano/.
    boot.c asks a table `Sys` for everything. It gets one of ours, after ExitBootServices: the text goes to `put`, and nano/screen makes a picture of it, which is copied to the framebuffer;
-   scan codes come from the keyboard controller, and nano/keys makes characters of them. */
+   scan codes come from the keyboard controller, and nano/keys makes characters of them; sectors come from an AHCI or NVMe disk, and nano/fat finds the file in them. */
 #define efi_main box_main
 #include "../uefi/boot.c"
 #undef efi_main
@@ -90,6 +90,119 @@ static u64 E d_wait(u64 n, void **ev, u64 *which) {      /* until a character is
 }
 static u64 E d_key(In *in, Key *k) { MUST(typed); k->scan = 0; k->ch = typed; typed = 0; return 0; }
 
+/* disks: AHCI and NVMe controllers found on the PCI bus, polled, one command at a time. This file sends only commands that read: `ata` and `nvm` are the only places that start a command, and they check it */
+#define R32(a) (*(volatile u32 *)(a))
+#define R64(a) (*(volatile u64 *)(a))
+#define UNTIL(c) do { u32 k = 0; while (!(c)) MUST(++k < 1u << 28); } while (0)
+static u32 pci(u32 at, int off) { __asm__ volatile("outl %0, %w1" : : "a"(0x80000000 | at << 8 | off), "d"(0xcf8)); u32 r; __asm__ volatile("inl %w1, %0" : "=a"(r) : "d"(0xcfc)); return r; }
+static void pciw(u32 at, int off, u32 x) { pci(at, off); __asm__ volatile("outl %0, %w1" : : "a"(x), "d"(0xcfc)); }
+typedef struct Disk { u64 regs, sectors; int nvme; u32 bell; u8 *mem; } Disk;      /* mem: 5 pages. AHCI: command list, received FIS, command table; NVMe: admin queues, read queues; the last page is for the data */
+static Disk disks[8]; static int ndisks; static u8 pages[8 * 5 * 4096] __attribute__((aligned(4096)));
+#define DATA(d) ((d)->mem + 4 * 4096)
+static void ata(Disk *d, u8 cmd, u64 lba, u32 n) {      /* AHCI 1.3.1, 4.2 and 5.5; the command as in ATA8-ACS: 0x25 READ DMA EXT, 0xEC IDENTIFY DEVICE */
+  MUST(cmd == 0x25 || cmd == 0xEC); MUST(n >= 1 && n <= 8);
+  u32 *h = (u32 *)d->mem; u8 *t = d->mem + 2 * 4096; memset(h, 0, 32); memset(t, 0, 0x90);
+  h[0] = 5 | 1 << 16; *(u64 *)(h + 2) = (u64)t;                      /* 5 words of command, one piece of memory; bit 6, write, is 0 */
+  t[0] = 0x27; t[1] = 0x80; t[2] = cmd; t[7] = 0x40; for (int i = 0; i < 3; i++) t[4 + i] = lba >> 8 * i, t[8 + i] = lba >> 24 + 8 * i;
+  if (cmd == 0x25) t[12] = n;
+  *(u64 *)(t + 0x80) = (u64)DATA(d); *(u32 *)(t + 0x8c) = n * 512 - 1;
+  __asm__ volatile("mfence" : : : "memory"); UNTIL(!(R32(d->regs + 0x20) & 0x88)); R32(d->regs + 0x10) = ~0u; R32(d->regs + 0x38) = 1;
+  UNTIL(!(R32(d->regs + 0x38) & 1) || R32(d->regs + 0x10) >> 30 & 1); MUST(!(R32(d->regs + 0x10) >> 30 & 1) && !(R32(d->regs + 0x20) & 1)); MUST(h[1] == n * 512);
+}
+static void ahci(u64 bar) {
+  R32(bar + 4) |= 1u << 31; u32 ports = R32(bar + 12);
+  for (int p = 0; p < 32; p++) {
+    u64 r = bar + 0x100 + 0x80 * p; if (!(ports >> p & 1) || (R32(r + 0x28) & 15) != 3 || R32(r + 0x24) != 0x101) continue;      /* a disk is there */
+    MUST(ndisks < 8); Disk *d = disks + ndisks; *d = (Disk){r, 0, 0, 0, pages + ndisks * 5 * 4096};
+    R32(r + 0x18) &= ~1u; UNTIL(!(R32(r + 0x18) >> 15 & 1)); R32(r + 0x18) &= ~0x10u; UNTIL(!(R32(r + 0x18) >> 14 & 1));
+    R32(r) = (u64)d->mem; R32(r + 4) = (u64)d->mem >> 32; R32(r + 8) = (u64)d->mem + 4096; R32(r + 12) = (u64)d->mem + 4096 >> 32; R32(r + 0x14) = 0; R32(r + 0x30) = ~0u;
+    R32(r + 0x18) |= 0x10; UNTIL(!(R32(r + 0x20) & 0x88)); R32(r + 0x18) |= 1;
+    ata(d, 0xEC, 0, 1); u16 *w = (u16 *)DATA(d); MUST(w[83] >> 10 & 1); d->sectors = *(u64 *)(w + 100);
+    if ((w[106] & 0xd000) != 0x5000) ndisks++;                       /* sectors of 512 bytes; other disks are left out */
+  }
+}
+static void nvm(Disk *d, int q, u8 op, u32 ns, u64 where, u64 c10, u32 c12) {      /* queue 0 or 1. NVM Express 1.4, 4.2 and 4.6. Queue 0: 6 Identify, 5 and 1 make our two queues in memory; queue 1: 2 Read */
+  static u32 at[8][2]; MUST(q ? op == 2 : op == 6 || op == 5 || op == 1);
+  u32 *tail = &at[d - disks][q], i = *tail % 16, *s = (u32 *)(d->mem + q * 8192) + i * 16; volatile u32 *c = (u32 *)(d->mem + q * 8192 + 4096) + i * 4;
+  memset(s, 0, 64); s[0] = op | i << 16; s[1] = ns; *(u64 *)(s + 6) = where; *(u64 *)(s + 10) = c10; s[12] = c12;
+  __asm__ volatile("mfence" : : : "memory"); R32(d->regs + 0x1000 + 2 * q * d->bell) = (i + 1) % 16;
+  UNTIL((c[3] >> 16 & 1) != (*tail / 16 & 1)); MUST(c[3] >> 17 == 0 && (c[3] & 0xffff) == i); ++*tail; R32(d->regs + 0x1000 + (2 * q + 1) * d->bell) = *tail % 16;
+}
+static void nvme(u64 bar) {
+  MUST(ndisks < 8); Disk *d = disks + ndisks; *d = (Disk){bar, 0, 1, 4u << (R64(bar) >> 32 & 15), pages + ndisks * 5 * 4096}; memset(d->mem, 0, 5 * 4096); MUST((R64(bar) >> 48 & 15) == 0);      /* pages of 4 KiB */
+  R32(bar + 0x14) = 0; UNTIL(!(R32(bar + 0x1c) & 1)); R32(bar + 0xc) = ~0u; R32(bar + 0x24) = 15 << 16 | 15; R64(bar + 0x28) = (u64)d->mem; R64(bar + 0x30) = (u64)d->mem + 4096;
+  R32(bar + 0x14) = 4 << 20 | 6 << 16 | 1; UNTIL(R32(bar + 0x1c) & 3); MUST(!(R32(bar + 0x1c) & 2));
+  nvm(d, 0, 5, 0, (u64)d->mem + 12288, 1ULL << 32 | 15 << 16 | 1, 0); nvm(d, 0, 1, 0, (u64)d->mem + 8192, 0x10001ULL << 32 | 15 << 16 | 1, 0);
+  nvm(d, 0, 6, 1, (u64)DATA(d), 0, 0); u8 *n = DATA(d); d->sectors = *(u64 *)n; if (n[128 + 4 * (n[26] & 15) + 2] == 9) ndisks++;      /* the first namespace, if its sectors have 512 bytes */
+}
+static u8 *sectors(Disk *d, u64 lba, u32 n) {     /* 1 to 8 */
+  MUST(n >= 1 && n <= 8 && lba < d->sectors && n <= d->sectors - lba); if (d->nvme) nvm(d, 1, 2, 1, (u64)DATA(d), lba, n - 1); else ata(d, 0x25, lba, n); return DATA(d);
+}
+static struct { Disk *d; u64 start, n; } vols[32]; static int nvols;
+static void vol(Disk *d, u64 start, u64 n) { MUST(nvols < 32 && start < d->sectors && n <= d->sectors - start); if (n) vols[nvols].d = d, vols[nvols].start = start, vols[nvols++].n = n; }
+static void disks_start(void) {      /* every place where a FAT32 volume can begin: a whole disk, a partition of an old table (MBR) or of a new one (GPT: UEFI 2.10, 5.3) */
+  for (u32 at = 0; at < 65536; at++) {
+    if ((pci(at, 0) & 0xffff) == 0xffff || (at & 7 && !(pci(at & ~7u, 12) >> 23 & 1))) continue;      /* no such function */
+    u32 c = pci(at, 8) >> 8; if (c != 0x010601 && c != 0x010802) continue;
+    int o = c == 0x010601 ? 0x24 : 0x10; u64 bar = pci(at, o) & ~15u; if ((pci(at, o) & 6) == 4) bar |= (u64)pci(at, o + 4) << 32;
+    MUST(bar); pciw(at, 4, pci(at, 4) & 0xffff | 0x406); if (o == 0x24) ahci(bar); else nvme(bar);      /* memory and bus master on, interrupt off */
+  }
+  for (Disk *d = disks; d < disks + ndisks; d++) {
+    static u8 b[512]; memcpy(b, sectors(d, 0, 1), 512); if (b[510] != 0x55 || b[511] != 0xAA) continue;
+    if (b[11] == 0 && b[12] == 2 && b[16]) { vol(d, 0, d->sectors); continue; }
+    for (int i = 0; i < 4; i++) {
+      u8 *e = b + 446 + 16 * i; u32 s = *(u32 *)(e + 8), n = *(u32 *)(e + 12);
+      if (e[4] == 0x0B || e[4] == 0x0C || e[4] == 0xEF) vol(d, s, n);
+      if (e[4] != 0xEE) continue;
+      u8 *h = sectors(d, 1, 1); MUST(*(u64 *)h == 0x5452415020494645ULL && *(u32 *)(h + 84) == 128); u64 t = *(u64 *)(h + 72); u32 k = *(u32 *)(h + 80); MUST(k <= 1024);
+      for (u32 j = 0; j < k; j++) { u64 *g = (u64 *)(sectors(d, t + j / 4, 1) + j % 4 * 128); static Guid efi = {0xC12A7328, 0xF81F, 0x11D2, {0xBA, 0x4B, 0, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B}}, data = {0xEBD0A0A2, 0xB9E5, 0x4433, {0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7}};
+        if ((g[0] == *(u64 *)&efi && g[1] == *((u64 *)&efi + 1)) || (g[0] == *(u64 *)&data && g[1] == *((u64 *)&data + 1))) vol(d, g[4], g[5] - g[4] + 1); }
+    }
+  }
+}
+
+/* files: nano/fat says which sector it wants, until it has found the file */
+static u8 ans[6 + 4 * 65536]; static u32 clusters; static int where;
+static u32 big(const u8 *p) { return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static int name83(const u16 *w, u8 *q) {      /* "dir\\a.txt" -> 2, "DIR        ", "A       TXT"; 0 if it is not such a name */
+  int n = 0, i = 0, dot = 0; memset(q + 1, ' ', 11 * 16);
+  for (;; w++) {
+    if (*w == 0 || *w == '\\') { if (!i || ++n == 16) return 0; if (!*w) break; i = dot = 0; continue; }
+    if (*w == '.') { if (dot || !i) return 0; dot = 1; i = 8; continue; }
+    if (*w <= 32 || *w > 126 || i == (dot ? 11 : 8)) return 0;
+    q[1 + 11 * n + i++] = *w >= 'a' && *w <= 'z' ? *w - 32 : *w;
+  }
+  return q[0] = n;
+}
+static int find_file(const u16 *w) {
+  for (where = 0; where < nvols; where++) {
+    int k = name83(w, DIN); if (!k) return 0;
+    for (u64 n = 1 + 11 * k;;) {
+      u64 len = NANO(fat, n); u8 *o = DOUT; if (o[0] == 0) break;
+      if (o[0] == 2) { MUST(len <= sizeof ans); memcpy(ans, o, len); clusters = (len - 6) / 4; return 1; }
+      u32 s = big(o + 1); MUST(o[0] == 1 && len == 5 && s < vols[where].n && n + 516 <= IN); memcpy(DIN + n, o + 1, 4); memcpy(DIN + n + 4, sectors(vols[where].d, vols[where].start + s, 1), 512); n += 516;
+    }
+  }
+  return 0;
+}
+static u64 E f_close(File *f) { return 0; }
+static u64 E f_read(File *f, u64 *n, void *to) {      /* the clusters one after another, up to the size */
+  u64 size = big(ans + 2), at = 0; if (size < *n) *n = size;
+  for (u32 i = 0; i < clusters && at < *n; i++) for (u32 j = 0; j < ans[1] && at < *n; j += 8) {
+    u32 k = ans[1] - j < 8 ? ans[1] - j : 8, s = big(ans + 6 + 4 * i) + j; MUST(s < vols[where].n && k <= vols[where].n - s);
+    u8 *b = sectors(vols[where].d, vols[where].start + s, k); u64 m = *n - at < k * 512 ? *n - at : k * 512; memcpy((u8 *)to + at, b, m); at += m;
+  }
+  MUST(at == *n); return 0;
+}
+static u64 E f_open(File *r, File **f, u16 *w, u64 mode, u64 attr);
+static File root = {0, f_open, f_close}, afile = {0, 0, f_close, 0, f_read};
+static u64 E f_open(File *r, File **f, u16 *w, u64 mode, u64 attr) { MUST(mode == 1); *f = &afile; return find_file(w) ? 0 : 14; }
+static u64 E v_open(Vol *v, File **f) { *f = &root; return 0; }
+static u64 E d_handle(void *h, Guid *g, void **p) {
+  static Vol v = {0, v_open}; static Image im; MUST(g->a == 0x5B1B31A1 || g->a == 0x964e5b22);
+  *p = g->a == 0x5B1B31A1 ? (void *)&im : (void *)&v; return 0;
+}
+
 /* what boot.c asks for after the firmware has gone */
 static u64 pool, poolpages, low, lowpages = 4;
 static u64 E d_pages(u32 how, u32 type, u64 n, u64 *a) {
@@ -97,7 +210,6 @@ static u64 E d_pages(u32 how, u32 type, u64 n, u64 *a) {
   if (n > *left) return 9;
   *a = *p; *p += n * 4096; *left -= n; return 0;
 }
-static u64 E d_handle(void *h, Guid *g, void **p) { return 14; }      /* no files yet */
 static u64 E d_watchdog(u64 a, u64 b, u64 c, u16 *d) { return 0; }
 static void goodbye(void *h) {       /* ExitBootServices, UEFI 2.10, 7.4: from here on no firmware, except to switch off */
   static u8 map[1 << 16]; u64 size, key, each, r; u32 ver; int k = 0;
@@ -109,7 +221,7 @@ u64 E efi_main(void *h, Sys *s) {
   fw = S = s; piece = 256; setup(); win.mem = mem; win.cr3 = newcr3; win.tramp = tramp; piece = 1024;
   low = take(lowpages, 0x7fffffff); pool = ~0ULL; poolpages = 1024 * 256 + 512 + 257 + 1024;      /* what boot.c takes, with 1 GiB for nano; or with 256 MiB */
   if (fw->boot->pages(1, 2, poolpages, &pool)) poolpages -= 768 * 256, pool = take(poolpages, ~0ULL);
-  screen_start(); goodbye(h); keys_start();
+  screen_start(); goodbye(h); keys_start(); disks_start();
   boot.pages = d_pages; boot.wait = d_wait; boot.handle = d_handle; boot.watchdog = d_watchdog; out.str = d_str; out.clear = d_clear; in.key = d_key;
   my.in = &in; my.out = &out; my.boot = &boot; my.run = s->run; return box_main(h, &my);
 }
