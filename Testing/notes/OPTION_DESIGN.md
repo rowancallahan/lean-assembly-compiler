@@ -203,7 +203,16 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 Refused, though valid, because of the page: `Option` at the end of a line with its argument on the next one.
 **Type records:** TYPE_REC.md. **Proof tool:** TRIAL_PROOFGEN.md; every accepted program of the tests is proved to compute what Lean's own `m` does.
 
-**Second step** (`getD`, `isSome`, `isNone`, `== none`, `if let`): not built. 4,312 bytes are left under the limit of 744,628.
+**Second step: measured, not built.** A prototype without rules and proofs, compiled by nano itself; it gave Lean's values on the 11 programs tried. B2.bin has 740,316 bytes, the limit is 744,628:
+
+| part | bytes | B2.bin | |
+|---|--:|--:|---|
+| `if let some x := e then a else b` | +3,256 | 743,572 | fits, 1,056 left |
+| `o.isSome`, `o.isNone` | +3,876 | 744,192 | fits, 436 left |
+| these two and `o.getD d` (`UInt64` only) | +5,020 | 745,336 | 708 over |
+| all of it, with `o == none`, `o != none` | +9,260 | 749,576 | 4,948 over |
+
+The design's estimate was 4 KB. The first parts to be built should not be chosen by size alone: every part also needs its rules, its proof and its grid. The prototype has no refusals of its own, so the real code will be larger.
 
 ## A RULE WAS CHANGED: `NumSpec.openP` (2026-12-28; for the owner's review)
 
