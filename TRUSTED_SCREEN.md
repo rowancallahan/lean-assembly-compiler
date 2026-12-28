@@ -24,9 +24,22 @@ a line that looks like a command was typed, key by key, and the lines under it a
 
 ## What is wrong today (measured on the fonts at 5850fd92)
 * The 94 visible characters all differ, in all three sizes. The nearest pair is `h` and `n`.
-* **161 other bytes look exactly like a space**: tab, control characters, everything from 127 up. Two different files can give the same picture. They need a visible form, for example `\x1b` in a colour of its own, or in the reserved cells.
+* **160 other bytes look exactly like a space** (0 to 31 without the newline, 127 to 255): tab, control characters, everything from 127 up. Two different files can give the same picture. They need a visible form, for example `\x1b` in a colour of its own, or in the reserved cells.
 * `typed` and `output` differ only in the shade: white and light grey. Too close to rely on.
 * A long line that is broken looks like two lines.
+
+## Every byte has its own look (no exceptions, so that theorem 4 has none)
+| byte | on the screen |
+|---|---|
+| space | empty; at the end of a line a dim dot |
+| newline | a new line; a missing one at the end of the file is marked |
+| tab | a dim arrow, then empty up to the next multiple of 8, in cells that are not space (a dim line) |
+| carriage return | a dim `\r`: files from Windows have one in each line, and on a usual terminal it can hide text |
+| 0 to 31, 127 | dim `\x1b` and so on |
+| 128 to 255 | dim `\xc3` and so on; letters such as é later, only those whose picture differs from all others |
+
+"Dim" is a colour that only the screen program gives, so a file that contains the four characters `\x1b` looks different.
+Later, if the marks are in the way: a command `plain` that hides them, with a bar of another colour as long as it is on. Theorem 4 then holds only without `plain`.
 
 ## What stays an assumption, to be written on one page
 * The keys: that a scan code means that a person pressed that key (a USB device can pretend), and, with the firmware's drivers, that the firmware passes keys and disk bytes on as they are and shows the pixels that it is given.
