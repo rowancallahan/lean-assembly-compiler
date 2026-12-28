@@ -86,11 +86,11 @@ fi
 stray_warn() { [ -z "$stray" ] || { echo "WARN  stray .lean files (ALLOW_STRAY=1; the lakefile libs list modules explicitly):"; echo "$stray" | sed 's/^/        /'; }; }
 stray_warn
 fail=0
-# ONLY="generated spec joint x86": just these steps, in the script's order (a gate split over machines); every other one is a SKIP line, and a name that is no step is a FAIL.
+# GATE_STEPS="generated spec joint x86": just these steps, in the script's order (a gate split over machines); every other one is a SKIP line, and a name that is no step is a FAIL.
 # selfhost builds what fuzz_lean, fuzz_j, own, fuzz_feat, regress.. use: name it too.
-ONLY=${ONLY:-}; for s in $ONLY; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  ONLY: no step $s"; exit 1; }; done
+GATE_STEPS=${GATE_STEPS:-}; for s in $GATE_STEPS; do grep -qE "^(step|bg) $s s_" "$R/Testing/scripts/main_checks.sh" || { echo "FAIL  GATE_STEPS: no step $s"; exit 1; }; done
 step() {  # step NAME FUNC: strict subshell (NOT `( … ) || rc=$?`: bash ignores set -e on the left of ||)
-  [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || { echo "SKIP  $1  not in ONLY"; return; }
+  [ -z "$GATE_STEPS" ] || [[ " $GATE_STEPS " == *" $1 "* ]] || { echo "SKIP  $1  not in GATE_STEPS"; return; }
   local rc t0=$(date +%s); ( set -euo pipefail; "$2" ) > "$W/$1.log" 2>&1; rc=$?; local dt="[$(( $(date +%s) - t0 ))s]"
   if [ $rc = 0 ]; then echo "PASS  $1 $dt  $(tail -1 "$W/$1.log")"
   elif [ $rc = 77 ]; then echo "SKIP  $1  $(tail -1 "$W/$1.log")"
@@ -472,6 +472,6 @@ step nk_lean s_nk
 step probes s_probes
 stray_warn
 grep -hE "^REPORT " "$W"/{joint,arm,x86,rv}.log 2>/dev/null | sort -u || true   # definitions under the headlines that changed (headline_pin.sh): for the owner's review
-[ -z "$ONLY" ] || echo "PART OF THE GATE, ONLY: $ONLY"
+[ -z "$GATE_STEPS" ] || echo "PART OF THE GATE, GATE_STEPS: $GATE_STEPS"
 [ $fail = 0 ] && echo "MAIN CHECKS: no FAIL (see SKIP lines for the parts slot 6 / S5 must run)" || echo "MAIN CHECKS FAILED"
 exit $fail
