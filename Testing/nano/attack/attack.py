@@ -9,8 +9,18 @@ H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(H + "/../
 PRE = open(ROOT + "/Nano/Main/Prelude.lean").read(); IN = [[], [1, 200], [3, 1], [8, 5], [255, 255, 7]]
 W, F = os.path.abspath(sys.argv[1]), sys.argv[2]; RUN = os.environ["NANORUN"]; BINS = dict(b.split("=") for b in os.environ["BINS"].split())
 def sh(a): return subprocess.run(a, capture_output=True, text=True, timeout=120)
+def entry(t):
+    """the full name of the text's `m`: the namespaces open at its `def m`"""
+    st = []
+    for l in t.split("\n"):
+        w = l.split()
+        if w[:1] == ["namespace"]: st.append(w[1])
+        elif w == ["section"]: st.append("")
+        elif w[:1] == ["end"]: st.pop()
+        elif w[:2] == ["def", "m"]: return ".".join(["_root_"] + [x for x in st if x] + ["m"])
+    return "m"
 def lean(d, t):
-    open(d + "/p.lean", "w").write(PRE + "\n" + t + "\n" + "example : List UInt8 → List UInt8 := m\n" + "".join(f'#eval IO.println s!"V {{m {i}}}"\n' for i in IN))
+    open(d + "/p.lean", "w").write(PRE + "\n" + t + "\n" + f"example : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := {entry(t)}\n" + "".join(f'#eval IO.println s!"V {{{entry(t)} {i}}}"\n' for i in IN))
     r = sh(["lean", "-Dlinter.all=false", d + "/p.lean"]); assert r.returncode in (0, 1), r.stderr
     e = [l for l in (r.stdout + r.stderr).split("\n") if ": error" in l]; v = [l[2:] for l in r.stdout.split("\n") if l.startswith("V ")]
     assert e or len(v) == len(IN), r.stdout[:800]
