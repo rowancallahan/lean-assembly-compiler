@@ -1,6 +1,6 @@
 # `Nat` as a type (step 3 of NAT_PLAN.md): the rule and what must be trusted
 
-**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). 3c and 3d: branch `keep_round1_nat3d`, on 3b merged with `Option`; see "3c and 3d" at the end.
+**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). 3c and 3d are built and proved as well, on 3b merged with `Option` (the test gate on that version is still to run); see "3c and 3d" at the end.
 Rule 3 and the order 3a to 3d are approved by the coordinating session (2026-12-28), with the conditions in rule 3, a to e. The owner released steps 3 and 4 on 2026-12-28.
 
 ## What a user can write
