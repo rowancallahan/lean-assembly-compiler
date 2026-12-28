@@ -1,0 +1,1119 @@
+plain :: % both, unused :: u-expr :: direct
+plain :: % both, used :: u-expr :: direct
+plain :: % left, unused :: u-expr :: direct
+plain :: % left, used :: u-expr :: direct
+plain :: % right, unused :: u-expr :: direct
+plain :: % right, used :: u-expr :: direct
+plain :: &&& both, unused :: u-expr :: direct
+plain :: &&& both, used :: u-expr :: direct
+plain :: &&& left, unused :: u-expr :: direct
+plain :: &&& left, used :: u-expr :: direct
+plain :: &&& right, unused :: u-expr :: direct
+plain :: &&& right, used :: u-expr :: direct
+plain :: * both, unused :: u-expr :: direct
+plain :: * both, used :: u-expr :: direct
+plain :: * left, unused :: u-expr :: direct
+plain :: * left, used :: u-expr :: direct
+plain :: * right, unused :: u-expr :: direct
+plain :: * right, used :: u-expr :: direct
+plain :: + both, unused :: u-expr :: direct
+plain :: + both, used :: u-expr :: direct
+plain :: + left, unused :: u-expr :: direct
+plain :: + left, used :: u-expr :: direct
+plain :: + right, unused :: u-expr :: direct
+plain :: + right, used :: u-expr :: direct
+plain :: - both, unused :: u-expr :: direct
+plain :: - both, used :: u-expr :: direct
+plain :: - left, unused :: u-expr :: direct
+plain :: - left, used :: u-expr :: direct
+plain :: - right, unused :: u-expr :: direct
+plain :: - right, used :: u-expr :: direct
+plain :: / both, unused :: u-expr :: direct
+plain :: / both, used :: u-expr :: direct
+plain :: / left, unused :: u-expr :: direct
+plain :: / left, used :: u-expr :: direct
+plain :: / right, unused :: u-expr :: direct
+plain :: / right, used :: u-expr :: direct
+plain :: <<< both, unused :: u-expr :: direct
+plain :: <<< both, used :: u-expr :: direct
+plain :: <<< left, unused :: u-expr :: direct
+plain :: <<< left, used :: u-expr :: direct
+plain :: <<< right, unused :: u-expr :: direct
+plain :: <<< right, used :: u-expr :: direct
+plain :: <| into parameter B :: b-new :: direct
+plain :: <| into parameter L :: l-input :: direct
+plain :: <| into parameter N :: n-left :: direct
+plain :: <| into parameter N2 :: n-right :: direct
+plain :: <| into parameter P :: p-pair :: direct
+plain :: <| into parameter PB :: pb :: direct
+plain :: <| into parameter U :: u-expr :: direct
+plain :: >>> both, unused :: u-expr :: direct
+plain :: >>> both, used :: u-expr :: direct
+plain :: >>> left, unused :: u-expr :: direct
+plain :: >>> left, used :: u-expr :: direct
+plain :: >>> right, unused :: u-expr :: direct
+plain :: >>> right, used :: u-expr :: direct
+plain :: ^^^ both, unused :: u-expr :: direct
+plain :: ^^^ both, used :: u-expr :: direct
+plain :: ^^^ left, unused :: u-expr :: direct
+plain :: ^^^ left, used :: u-expr :: direct
+plain :: ^^^ right, unused :: u-expr :: direct
+plain :: ^^^ right, used :: u-expr :: direct
+plain :: applied, unused :: def-name :: direct
+plain :: applied, used :: def-name :: direct
+plain :: arms: compared :: u/u :: arms
+plain :: arms: if :: u/u :: arms
+plain :: arms: if in tuple :: u/u :: arms
+plain :: arms: if operand :: u/u :: arms
+plain :: arms: if result :: l/l :: arms
+plain :: arms: match argument :: u/u :: arms
+plain :: arms: match to unused parameter :: u/u :: arms
+plain :: arms: nested if :: u/u :: arms
+plain :: arms: tuple if :: u/u :: arms
+plain :: bget 1, unused :: b-new :: direct
+plain :: bget 1, used :: b-new :: direct
+plain :: bget 2, unused :: u-expr :: direct
+plain :: bget 2, used :: u-expr :: direct
+plain :: bpush 1, unused :: b-new :: direct
+plain :: bpush 1, used :: b-new :: direct
+plain :: bpush 2, unused :: u-expr :: direct
+plain :: bpush 2, used :: u-expr :: direct
+plain :: bset 1, unused :: b-new :: direct
+plain :: bset 1, used :: b-new :: direct
+plain :: bset 2, unused :: u-expr :: direct
+plain :: bset 2, used :: u-expr :: direct
+plain :: bset 3, unused :: u-expr :: direct
+plain :: bset 3, used :: u-expr :: direct
+plain :: bsize, unused :: b-new :: direct
+plain :: bsize, used :: b-new :: direct
+plain :: clause parameter B, unused :: b-new :: direct
+plain :: clause parameter L, unused :: l-input :: direct
+plain :: clause parameter N, unused :: n-left :: direct
+plain :: clause parameter N2, unused :: n-right :: direct
+plain :: clause parameter P, unused :: p-pair :: direct
+plain :: clause parameter PB, unused :: pb :: direct
+plain :: clause parameter U, unused :: u-expr :: direct
+plain :: condition ! :: cmp-lt :: direct
+plain :: condition && :: cmp-lt :: direct
+plain :: condition :: cmp-lt :: direct
+plain :: condition || :: cmp-lt :: direct
+plain :: condition ¬ :: cmp-lt :: direct
+plain :: condition ∧ :: cmp-lt :: direct
+plain :: counter :: u-lit :: direct
+plain :: counter, unused :: u-lit :: direct
+plain :: fun parameter B, unused :: b-new :: direct
+plain :: fun parameter L, unused :: l-input :: direct
+plain :: fun parameter N, unused :: n-left :: direct
+plain :: fun parameter N2, unused :: n-right :: direct
+plain :: fun parameter P, unused :: p-pair :: direct
+plain :: fun parameter PB, unused :: pb :: direct
+plain :: fun parameter U, unused :: u-expr :: direct
+plain :: if != both :: u-expr :: direct
+plain :: if != both, value unused :: u-expr :: direct
+plain :: if != left :: u-expr :: direct
+plain :: if != left, value unused :: u-expr :: direct
+plain :: if != right :: u-expr :: direct
+plain :: if != right, value unused :: u-expr :: direct
+plain :: if < both :: u-expr :: direct
+plain :: if < both, value unused :: u-expr :: direct
+plain :: if < left :: u-expr :: direct
+plain :: if < left, value unused :: u-expr :: direct
+plain :: if < right :: u-expr :: direct
+plain :: if < right, value unused :: u-expr :: direct
+plain :: if = both :: u-expr :: direct
+plain :: if = both, value unused :: u-expr :: direct
+plain :: if = left :: u-expr :: direct
+plain :: if = left, value unused :: u-expr :: direct
+plain :: if = right :: u-expr :: direct
+plain :: if = right, value unused :: u-expr :: direct
+plain :: if == both :: u-expr :: direct
+plain :: if == both, value unused :: u-expr :: direct
+plain :: if == left :: u-expr :: direct
+plain :: if == left, value unused :: u-expr :: direct
+plain :: if == right :: u-expr :: direct
+plain :: if == right, value unused :: u-expr :: direct
+plain :: if > both :: u-expr :: direct
+plain :: if > both, value unused :: u-expr :: direct
+plain :: if > left :: u-expr :: direct
+plain :: if > left, value unused :: u-expr :: direct
+plain :: if > right :: u-expr :: direct
+plain :: if > right, value unused :: u-expr :: direct
+plain :: if argument, 1st arm, parameter U unused :: u-expr :: direct
+plain :: if argument, both arms, parameter B unused :: b-new :: direct
+plain :: if argument, both arms, parameter N unused :: n-left :: direct
+plain :: if argument, both arms, parameter N2 unused :: n-right :: direct
+plain :: if argument, both arms, parameter P unused :: p-pair :: direct
+plain :: if argument, both arms, parameter PB unused :: pb :: direct
+plain :: if argument, both arms, parameter U unused :: u-expr :: direct
+plain :: if argument, last arm, parameter U unused :: u-expr :: direct
+plain :: if value, both, use B :: b-push :: direct
+plain :: if value, both, use Lput :: l-put :: direct
+plain :: if value, both, use P :: p-pair :: direct
+plain :: if value, both, use U :: u-expr :: direct
+plain :: if value, both, use no :: u-expr :: direct
+plain :: if value, else, use U :: u-expr :: direct
+plain :: if value, else, use no :: u-expr :: direct
+plain :: if value, then, use U :: u-expr :: direct
+plain :: if value, then, use no :: u-expr :: direct
+plain :: if ≠ both :: u-expr :: direct
+plain :: if ≠ both, value unused :: u-expr :: direct
+plain :: if ≠ left :: u-expr :: direct
+plain :: if ≠ left, value unused :: u-expr :: direct
+plain :: if ≠ right :: u-expr :: direct
+plain :: if ≠ right, value unused :: u-expr :: direct
+plain :: if ≤ both :: u-expr :: direct
+plain :: if ≤ both, value unused :: u-expr :: direct
+plain :: if ≤ left :: u-expr :: direct
+plain :: if ≤ left, value unused :: u-expr :: direct
+plain :: if ≤ right :: u-expr :: direct
+plain :: if ≤ right, value unused :: u-expr :: direct
+plain :: if ≥ both :: u-expr :: direct
+plain :: if ≥ both, value unused :: u-expr :: direct
+plain :: if ≥ left :: u-expr :: direct
+plain :: if ≥ left, value unused :: u-expr :: direct
+plain :: if ≥ right :: u-expr :: direct
+plain :: if ≥ right, value unused :: u-expr :: direct
+plain :: in a loop: bpush value :: u-expr :: direct
+plain :: in a loop: condition :: u-expr :: direct
+plain :: in a loop: let, use B :: b-new :: direct
+plain :: in a loop: let, use Bpush :: b-new :: direct
+plain :: in a loop: let, use Lput :: l-put :: direct
+plain :: in a loop: let, use Lres :: l-put :: direct
+plain :: in a loop: let, use P :: p-pair :: direct
+plain :: in a loop: let, use P1 :: p-pair :: direct
+plain :: in a loop: let, use PB :: pb :: direct
+plain :: in a loop: let, use U :: u-expr :: direct
+plain :: in a loop: let, use no :: u-expr :: direct
+plain :: in a loop: max :: u-expr :: let
+plain :: in a loop: operand :: u-expr :: direct
+plain :: in a loop: operand, unused :: u-expr :: direct
+plain :: in a loop: put value :: u-expr :: direct
+plain :: in a loop: rd index :: u-expr :: direct
+plain :: in a loop: scrutinee :: u-expr :: direct
+plain :: in a loop: state :: u-expr :: direct
+plain :: in a loop: tuple part :: u-expr :: direct
+plain :: len, unused :: l-input :: direct
+plain :: len, used :: l-input :: direct
+plain :: let : U, unused :: u-expr :: direct
+plain :: let : U, used :: u-expr :: direct
+plain :: let, use B :: b-new :: direct
+plain :: let, use Bpush :: b-new :: direct
+plain :: let, use Lput :: l-put :: direct
+plain :: let, use Lres :: l-put :: direct
+plain :: let, use P :: p-pair :: direct
+plain :: let, use P1 :: p-pair :: direct
+plain :: let, use PB :: pb :: direct
+plain :: let, use U :: u-expr :: direct
+plain :: let, use no :: u-expr :: direct
+plain :: loop result B :: b-new :: direct
+plain :: loop result B at n + 1 :: b-new :: direct
+plain :: loop result N :: n-left :: direct
+plain :: loop result N at n + 1 :: n-left :: direct
+plain :: loop result N2 :: n-right :: direct
+plain :: loop result N2 at n + 1 :: n-right :: direct
+plain :: loop result P :: p-pair :: direct
+plain :: loop result P at n + 1 :: p-pair :: direct
+plain :: loop result PB :: pb :: direct
+plain :: loop result PB at n + 1 :: pb :: direct
+plain :: loop result U :: u-expr :: direct
+plain :: loop result U at n + 1 :: u-expr :: direct
+plain :: loop start B, unused :: b-new :: direct
+plain :: loop start B, used :: b-new :: direct
+plain :: loop start N, unused :: n-left :: direct
+plain :: loop start N2, unused :: n-right :: direct
+plain :: loop start P, unused :: p-pair :: direct
+plain :: loop start P, used :: p-pair :: direct
+plain :: loop start PB, unused :: pb :: direct
+plain :: loop start PB, used :: pb :: direct
+plain :: loop start U, unused :: u-expr :: direct
+plain :: loop start U, used :: u-expr :: direct
+plain :: loop state B, unused :: b-new :: direct
+plain :: loop state B, used :: b-new :: direct
+plain :: loop state N, unused :: n-left :: direct
+plain :: loop state N2, unused :: n-right :: direct
+plain :: loop state P, unused :: p-pair :: direct
+plain :: loop state P, used :: p-pair :: direct
+plain :: loop state PB, unused :: pb :: direct
+plain :: loop state PB, used :: pb :: direct
+plain :: loop state U, unused :: u-expr :: direct
+plain :: loop state U, used :: u-expr :: direct
+plain :: match (_, _), unused :: p-pair :: direct
+plain :: match (p, q), unused :: p-pair :: direct
+plain :: match argument, 1st arm, bpush :: u-expr :: direct
+plain :: match argument, 1st arm, parameter U unused :: u-expr :: direct
+plain :: match argument, 1st arm, put :: u-expr :: direct
+plain :: match argument, both arms, bget :: b-new :: direct
+plain :: match argument, both arms, bpush :: u-expr :: direct
+plain :: match argument, both arms, parameter B unused :: b-new :: direct
+plain :: match argument, both arms, parameter N unused :: n-left :: direct
+plain :: match argument, both arms, parameter N2 unused :: n-right :: direct
+plain :: match argument, both arms, parameter P unused :: p-pair :: direct
+plain :: match argument, both arms, parameter PB unused :: pb :: direct
+plain :: match argument, both arms, parameter U unused :: u-expr :: direct
+plain :: match argument, both arms, put :: u-expr :: direct
+plain :: match argument, last arm, bpush :: u-expr :: direct
+plain :: match argument, last arm, parameter U unused :: u-expr :: direct
+plain :: match argument, last arm, put :: u-expr :: direct
+plain :: match argument, scrutinee :: u-expr :: direct
+plain :: match argument, scrutinee and rest :: u-expr :: direct
+plain :: max 1, unused :: u-expr :: let
+plain :: max 1, used :: u-expr :: let
+plain :: max 2, unused :: u-expr :: let
+plain :: max 2, used :: u-expr :: let
+plain :: min 1, unused :: u-expr :: let
+plain :: min 1, used :: u-expr :: let
+plain :: min 2, unused :: u-expr :: let
+plain :: min 2, used :: u-expr :: let
+plain :: nested in two steps, left, inner unused :: n-left :: direct
+plain :: nested in two steps, left, inner used :: n-left :: direct
+plain :: nested in two steps, right, inner unused :: n-right :: direct
+plain :: nested in two steps, right, inner used :: n-right :: direct
+plain :: nested tuple kept :: u-expr :: direct
+plain :: one clause argument, result B :: b-new :: direct
+plain :: one clause argument, result N :: n-left :: direct
+plain :: one clause argument, result P :: p-pair :: direct
+plain :: one clause argument, result PB :: pb :: direct
+plain :: one clause argument, result U :: u-expr :: direct
+plain :: parameter B 2nd, unused :: b-new :: direct
+plain :: parameter B, unused :: b-new :: direct
+plain :: parameter B, used :: b-new :: direct
+plain :: parameter L 2nd, unused :: l-input :: direct
+plain :: parameter L, unused :: l-input :: direct
+plain :: parameter L, used :: l-input :: direct
+plain :: parameter N 2nd, unused :: n-left :: direct
+plain :: parameter N, unused :: n-left :: direct
+plain :: parameter N2 2nd, unused :: n-right :: direct
+plain :: parameter N2, unused :: n-right :: direct
+plain :: parameter P 2nd, unused :: p-pair :: direct
+plain :: parameter P, unused :: p-pair :: direct
+plain :: parameter P, used :: p-pair :: direct
+plain :: parameter PB 2nd, unused :: pb :: direct
+plain :: parameter PB, unused :: pb :: direct
+plain :: parameter PB, used :: pb :: direct
+plain :: parameter U 2nd, unused :: u-expr :: direct
+plain :: parameter U, unused :: u-expr :: direct
+plain :: parameter U, used :: u-expr :: direct
+plain :: part of a nested pair, left 2nd, unused :: u-expr :: direct
+plain :: part of a nested pair, left 2nd, used :: u-expr :: direct
+plain :: part of a nested pair, left, unused :: u-expr :: direct
+plain :: part of a nested pair, left, used :: u-expr :: direct
+plain :: part of a nested pair, right last, unused :: u-expr :: direct
+plain :: part of a nested pair, right last, used :: u-expr :: direct
+plain :: part of a nested pair, right, unused :: u-expr :: direct
+plain :: part of a nested pair, right, used :: u-expr :: direct
+plain :: pattern (_, _), unused :: p-pair :: direct
+plain :: pattern (p, q), unused :: p-pair :: direct
+plain :: pipe <| bpush bnew :: u-expr :: direct
+plain :: pipe <| bsize :: b-new :: direct
+plain :: pipe <| len :: l-input :: direct
+plain :: pipe <| put [] :: u-expr :: direct
+plain :: pipe <| rd x :: u-expr :: direct
+plain :: pipe into parameter B :: b-new :: direct
+plain :: pipe into parameter L :: l-input :: direct
+plain :: pipe into parameter N :: n-left :: direct
+plain :: pipe into parameter N2 :: n-right :: direct
+plain :: pipe into parameter P :: p-pair :: direct
+plain :: pipe into parameter PB :: pb :: direct
+plain :: pipe into parameter U :: u-expr :: direct
+plain :: pipe |> bpush bnew :: u-expr :: direct
+plain :: pipe |> bsize :: b-new :: direct
+plain :: pipe |> len :: l-input :: direct
+plain :: pipe |> put [] :: u-expr :: direct
+plain :: pipe |> rd x :: u-expr :: direct
+plain :: predecessor match, result B :: b-new :: direct
+plain :: predecessor match, result N :: n-left :: direct
+plain :: predecessor match, result P :: p-pair :: direct
+plain :: predecessor match, result PB :: pb :: direct
+plain :: predecessor match, result U :: u-expr :: direct
+plain :: put 1, unused :: l-put :: direct
+plain :: put 2, unused :: u-expr :: direct
+plain :: rd 1, unused :: l-input :: direct
+plain :: rd 1, used :: l-input :: direct
+plain :: rd 2, unused :: u-expr :: direct
+plain :: rd 2, used :: u-expr :: direct
+plain :: result B of fun :: b-new :: direct
+plain :: result B under if, unused :: b-new :: direct
+plain :: result B under if, used :: b-new :: direct
+plain :: result B under match, unused :: b-new :: direct
+plain :: result B under match, used :: b-new :: direct
+plain :: result B, unused :: b-new :: direct
+plain :: result B, used :: b-new :: direct
+plain :: result L of fun :: l-put :: direct
+plain :: result L under if, unused :: l-put :: direct
+plain :: result L under match, unused :: l-put :: direct
+plain :: result L, unused :: l-put :: direct
+plain :: result N of fun :: n-left :: direct
+plain :: result N under if, unused :: n-left :: direct
+plain :: result N under match, unused :: n-left :: direct
+plain :: result N, unused :: n-left :: direct
+plain :: result N2 of fun :: n-right :: direct
+plain :: result N2 under if, unused :: n-right :: direct
+plain :: result N2 under match, unused :: n-right :: direct
+plain :: result N2, unused :: n-right :: direct
+plain :: result P of fun :: p-pair :: direct
+plain :: result P under if, unused :: p-pair :: direct
+plain :: result P under if, used :: p-pair :: direct
+plain :: result P under match, unused :: p-pair :: direct
+plain :: result P under match, used :: p-pair :: direct
+plain :: result P, unused :: p-pair :: direct
+plain :: result P, used :: p-pair :: direct
+plain :: result PB of fun :: pb :: direct
+plain :: result PB under if, unused :: pb :: direct
+plain :: result PB under if, used :: pb :: direct
+plain :: result PB under match, unused :: pb :: direct
+plain :: result PB under match, used :: pb :: direct
+plain :: result PB, unused :: pb :: direct
+plain :: result PB, used :: pb :: direct
+plain :: result U of fun :: u-expr :: direct
+plain :: result U under if, unused :: u-expr :: direct
+plain :: result U under if, used :: u-expr :: direct
+plain :: result U under match, unused :: u-expr :: direct
+plain :: result U under match, used :: u-expr :: direct
+plain :: result U, unused :: u-expr :: direct
+plain :: result U, used :: u-expr :: direct
+plain :: result of m :: l-put :: direct
+plain :: result of m, if :: l-put :: direct
+plain :: result of m, match :: l-put :: direct
+plain :: scrutinee pair, 1st :: u-expr :: direct
+plain :: scrutinee pair, 2nd :: u-expr :: direct
+plain :: scrutinee, `_` only :: u-expr :: direct
+plain :: scrutinee, literal 0 :: u-expr :: direct
+plain :: scrutinee, literal 0, named rest :: u-expr :: direct
+plain :: scrutinee, literal 300 :: u-expr :: direct
+plain :: scrutinee, literal 300, named rest :: u-expr :: direct
+plain :: scrutinee, name only :: u-expr :: direct
+plain :: shift amount +, unused :: u-expr :: direct
+plain :: shift amount +, used :: u-expr :: direct
+plain :: tuple kept :: u-expr :: direct
+plain :: tuple kept, part 2 :: u-expr :: direct
+plain :: tuple part 1, use B :: b-push :: direct
+plain :: tuple part 1, use Lput :: l-put :: direct
+plain :: tuple part 1, use P :: p-pair :: direct
+plain :: tuple part 1, use U :: u-expr :: direct
+plain :: tuple part 1, use no :: u-expr :: direct
+plain :: tuple part 2, use B :: b-push :: direct
+plain :: tuple part 2, use Lput :: l-put :: direct
+plain :: tuple part 2, use P :: p-pair :: direct
+plain :: tuple part 2, use U :: u-expr :: direct
+plain :: tuple part 2, use no :: u-expr :: direct
+plain :: unary - :: u-expr :: direct
+plain :: unary ~~~ :: u-expr :: direct
+plain :: ||| both, unused :: u-expr :: direct
+plain :: ||| both, used :: u-expr :: direct
+plain :: ||| left, unused :: u-expr :: direct
+plain :: ||| left, used :: u-expr :: direct
+plain :: ||| right, unused :: u-expr :: direct
+plain :: ||| right, used :: u-expr :: direct
+struct :: % both, unused :: u-expr :: through W
+struct :: % both, used :: u-expr :: through W
+struct :: % left, unused :: u-expr :: through W
+struct :: % left, used :: u-expr :: through W
+struct :: % right, unused :: u-expr :: through W
+struct :: % right, used :: u-expr :: through W
+struct :: &&& both, unused :: u-expr :: through W
+struct :: &&& both, used :: u-expr :: through W
+struct :: &&& left, unused :: u-expr :: through W
+struct :: &&& left, used :: u-expr :: through W
+struct :: &&& right, unused :: u-expr :: through W
+struct :: &&& right, used :: u-expr :: through W
+struct :: * both, unused :: u-expr :: through W
+struct :: * both, used :: u-expr :: through W
+struct :: * left, unused :: u-expr :: through W
+struct :: * left, used :: u-expr :: through W
+struct :: * right, unused :: u-expr :: through W
+struct :: * right, used :: u-expr :: through W
+struct :: + both, unused :: u-expr :: through W
+struct :: + both, used :: u-expr :: through W
+struct :: + left, unused :: u-expr :: through W
+struct :: + left, used :: u-expr :: through W
+struct :: + right, unused :: u-expr :: through W
+struct :: + right, used :: u-expr :: through W
+struct :: - both, unused :: u-expr :: through W
+struct :: - both, used :: u-expr :: through W
+struct :: - left, unused :: u-expr :: through W
+struct :: - left, used :: u-expr :: through W
+struct :: - right, unused :: u-expr :: through W
+struct :: - right, used :: u-expr :: through W
+struct :: .1, unused :: s-mk :: let
+struct :: .1, used :: s-mk :: let
+struct :: .2, unused :: s-mk :: let
+struct :: .2, used :: s-mk :: let
+struct :: / both, unused :: u-expr :: through W
+struct :: / both, used :: u-expr :: through W
+struct :: / left, unused :: u-expr :: through W
+struct :: / left, used :: u-expr :: through W
+struct :: / right, unused :: u-expr :: through W
+struct :: / right, used :: u-expr :: through W
+struct :: <<< both, unused :: u-expr :: through W
+struct :: <<< both, used :: u-expr :: through W
+struct :: <<< left, unused :: u-expr :: through W
+struct :: <<< left, used :: u-expr :: through W
+struct :: <<< right, unused :: u-expr :: through W
+struct :: <<< right, used :: u-expr :: through W
+struct :: <| into parameter Q :: s-anon :: direct
+struct :: <| into parameter R :: r-mk :: direct
+struct :: <| into parameter S :: s-mk :: direct
+struct :: <| into parameter U :: u-expr :: through W
+struct :: <| into parameter W :: w-mk :: direct
+struct :: >>> both, unused :: u-expr :: through W
+struct :: >>> both, used :: u-expr :: through W
+struct :: >>> left, unused :: u-expr :: through W
+struct :: >>> left, used :: u-expr :: through W
+struct :: >>> right, unused :: u-expr :: through W
+struct :: >>> right, used :: u-expr :: through W
+struct :: ^^^ both, unused :: u-expr :: through W
+struct :: ^^^ both, used :: u-expr :: through W
+struct :: ^^^ left, unused :: u-expr :: through W
+struct :: ^^^ left, used :: u-expr :: through W
+struct :: ^^^ right, unused :: u-expr :: through W
+struct :: ^^^ right, used :: u-expr :: through W
+struct :: arms: compared :: u/s.i :: arms
+struct :: arms: if :: u/s.i :: arms
+struct :: arms: if in tuple :: u/s.i :: arms
+struct :: arms: if operand :: u/s.i :: arms
+struct :: arms: match argument :: u/s.i :: arms
+struct :: arms: match to unused parameter :: u/s.i :: arms
+struct :: arms: nested if :: u/s.i :: arms
+struct :: arms: tuple if :: u/s.i :: arms
+struct :: bget 2, unused :: u-expr :: through W
+struct :: bget 2, used :: u-expr :: through W
+struct :: bpush 2, unused :: u-expr :: through W
+struct :: bpush 2, used :: u-expr :: through W
+struct :: bset 2, unused :: u-expr :: through W
+struct :: bset 2, used :: u-expr :: through W
+struct :: bset 3, unused :: u-expr :: through W
+struct :: bset 3, used :: u-expr :: through W
+struct :: clause parameter U, unused :: u-expr :: through W
+struct :: field Q.mk @ a, in if, unused :: u-expr :: direct
+struct :: field Q.mk @ a, in if, v.i :: u-expr :: direct
+struct :: field Q.mk @ a, in if, v.j :: u-expr :: direct
+struct :: field Q.mk @ a, loop state :: u-expr :: direct
+struct :: field Q.mk @ a, matched :: u-expr :: direct
+struct :: field Q.mk @ a, parameter :: u-expr :: direct
+struct :: field Q.mk @ a, read at once :: u-expr :: direct
+struct :: field Q.mk @ a, result :: u-expr :: direct
+struct :: field Q.mk @ a, typed, unused :: u-expr :: direct
+struct :: field Q.mk @ a, typed, v.i :: u-expr :: direct
+struct :: field Q.mk @ a, typed, v.j :: u-expr :: direct
+struct :: field Q.mk @ a, untyped, unused :: u-expr :: direct
+struct :: field Q.mk @ a, untyped, v.i :: u-expr :: direct
+struct :: field Q.mk @ a, untyped, v.j :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, in if, unused :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, in if, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, in if, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, in if, v.u.j :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, loop state :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, matched :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, parameter :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, result :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, through a call :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, typed, unused :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, typed, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, typed, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, typed, v.u.j :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, untyped, unused :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, untyped, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, untyped, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk @ a) b, untyped, v.u.j :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, in if, unused :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, in if, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, in if, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, in if, v.u.j :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, loop state :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, matched :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, parameter :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, result :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, through a call :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, typed, unused :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, typed, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, typed, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, typed, v.u.j :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, untyped, unused :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, untyped, v.t :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, untyped, v.u.i :: u-expr :: direct
+struct :: field R.mk (S.mk a @) b, untyped, v.u.j :: u-expr :: direct
+struct :: field R.mk (ms a b) @, in if, unused :: u-expr :: direct
+struct :: field R.mk (ms a b) @, in if, v.t :: u-expr :: direct
+struct :: field R.mk (ms a b) @, in if, v.u.i :: u-expr :: direct
+struct :: field R.mk (ms a b) @, in if, v.u.j :: u-expr :: direct
+struct :: field R.mk (ms a b) @, loop state :: u-expr :: direct
+struct :: field R.mk (ms a b) @, matched :: u-expr :: direct
+struct :: field R.mk (ms a b) @, parameter :: u-expr :: direct
+struct :: field R.mk (ms a b) @, result :: u-expr :: direct
+struct :: field R.mk (ms a b) @, through a call :: u-expr :: direct
+struct :: field R.mk (ms a b) @, typed, unused :: u-expr :: direct
+struct :: field R.mk (ms a b) @, typed, v.t :: u-expr :: direct
+struct :: field R.mk (ms a b) @, typed, v.u.i :: u-expr :: direct
+struct :: field R.mk (ms a b) @, typed, v.u.j :: u-expr :: direct
+struct :: field R.mk (ms a b) @, untyped, unused :: u-expr :: direct
+struct :: field R.mk (ms a b) @, untyped, v.t :: u-expr :: direct
+struct :: field R.mk (ms a b) @, untyped, v.u.i :: u-expr :: direct
+struct :: field R.mk (ms a b) @, untyped, v.u.j :: u-expr :: direct
+struct :: field R.mk @ a, in if, unused :: s-mk :: direct
+struct :: field R.mk @ a, in if, v.t :: s-mk :: direct
+struct :: field R.mk @ a, in if, v.u.i :: s-mk :: direct
+struct :: field R.mk @ a, in if, v.u.j :: s-mk :: direct
+struct :: field R.mk @ a, loop state :: s-mk :: direct
+struct :: field R.mk @ a, matched :: s-mk :: direct
+struct :: field R.mk @ a, parameter :: s-mk :: direct
+struct :: field R.mk @ a, result :: s-mk :: direct
+struct :: field R.mk @ a, through a call :: s-mk :: direct
+struct :: field R.mk @ a, typed, unused :: s-mk :: direct
+struct :: field R.mk @ a, typed, v.t :: s-mk :: direct
+struct :: field R.mk @ a, typed, v.u.i :: s-mk :: direct
+struct :: field R.mk @ a, typed, v.u.j :: s-mk :: direct
+struct :: field R.mk @ a, untyped, unused :: s-mk :: direct
+struct :: field R.mk @ a, untyped, v.t :: s-mk :: direct
+struct :: field R.mk @ a, untyped, v.u.i :: s-mk :: direct
+struct :: field R.mk @ a, untyped, v.u.j :: s-mk :: direct
+struct :: field S.mk @ a, in if, unused :: u-expr :: direct
+struct :: field S.mk @ a, in if, v.i :: u-expr :: direct
+struct :: field S.mk @ a, in if, v.j :: u-expr :: direct
+struct :: field S.mk @ a, loop state :: u-expr :: direct
+struct :: field S.mk @ a, matched :: u-expr :: direct
+struct :: field S.mk @ a, parameter :: u-expr :: direct
+struct :: field S.mk @ a, read at once :: u-expr :: direct
+struct :: field S.mk @ a, result :: u-expr :: direct
+struct :: field S.mk @ a, through a call :: u-expr :: direct
+struct :: field S.mk @ a, typed, unused :: u-expr :: direct
+struct :: field S.mk @ a, typed, v.i :: u-expr :: direct
+struct :: field S.mk @ a, typed, v.j :: u-expr :: direct
+struct :: field S.mk @ a, untyped, unused :: u-expr :: direct
+struct :: field S.mk @ a, untyped, v.i :: u-expr :: direct
+struct :: field S.mk @ a, untyped, v.j :: u-expr :: direct
+struct :: field S.mk a @, in if, unused :: u-expr :: direct
+struct :: field S.mk a @, in if, v.i :: u-expr :: direct
+struct :: field S.mk a @, in if, v.j :: u-expr :: direct
+struct :: field S.mk a @, loop state :: u-expr :: direct
+struct :: field S.mk a @, matched :: u-expr :: direct
+struct :: field S.mk a @, parameter :: u-expr :: direct
+struct :: field S.mk a @, read at once :: u-expr :: direct
+struct :: field S.mk a @, result :: u-expr :: direct
+struct :: field S.mk a @, through a call :: u-expr :: direct
+struct :: field S.mk a @, typed, unused :: u-expr :: direct
+struct :: field S.mk a @, typed, v.i :: u-expr :: direct
+struct :: field S.mk a @, typed, v.j :: u-expr :: direct
+struct :: field S.mk a @, untyped, unused :: u-expr :: direct
+struct :: field S.mk a @, untyped, v.i :: u-expr :: direct
+struct :: field S.mk a @, untyped, v.j :: u-expr :: direct
+struct :: field W.mk @, in if, unused :: u-expr :: direct
+struct :: field W.mk @, in if, v.k :: u-expr :: direct
+struct :: field W.mk @, loop state :: u-expr :: direct
+struct :: field W.mk @, matched :: u-expr :: direct
+struct :: field W.mk @, parameter :: u-expr :: direct
+struct :: field W.mk @, read at once :: u-expr :: direct
+struct :: field W.mk @, result :: u-expr :: direct
+struct :: field W.mk @, through a call :: u-expr :: direct
+struct :: field W.mk @, typed, unused :: u-expr :: direct
+struct :: field W.mk @, typed, v.k :: u-expr :: direct
+struct :: field W.mk @, untyped, unused :: u-expr :: direct
+struct :: field W.mk @, untyped, v.k :: u-expr :: direct
+struct :: field { @ with i := a }, in if, unused :: s-mk :: let
+struct :: field { @ with i := a }, in if, v.i :: s-mk :: let
+struct :: field { @ with i := a }, in if, v.j :: s-mk :: let
+struct :: field { @ with i := a }, loop state :: s-mk :: let
+struct :: field { @ with i := a }, parameter :: s-mk :: let
+struct :: field { @ with i := a }, result :: s-mk :: let
+struct :: field { @ with i := a }, through a call :: s-mk :: let
+struct :: field { @ with i := a }, typed, unused :: s-mk :: let
+struct :: field { @ with i := a }, typed, v.i :: s-mk :: let
+struct :: field { @ with i := a }, typed, v.j :: s-mk :: let
+struct :: field { @ with j := a }, in if, unused :: s-mk :: let
+struct :: field { @ with j := a }, in if, v.i :: s-mk :: let
+struct :: field { @ with j := a }, in if, v.j :: s-mk :: let
+struct :: field { @ with j := a }, loop state :: s-mk :: let
+struct :: field { @ with j := a }, parameter :: s-mk :: let
+struct :: field { @ with j := a }, result :: s-mk :: let
+struct :: field { @ with j := a }, through a call :: s-mk :: let
+struct :: field { @ with j := a }, typed, unused :: s-mk :: let
+struct :: field { @ with j := a }, typed, v.i :: s-mk :: let
+struct :: field { @ with j := a }, typed, v.j :: s-mk :: let
+struct :: field { @ with t := a }, in if, unused :: r-mk :: let
+struct :: field { @ with t := a }, in if, v.t :: r-mk :: let
+struct :: field { @ with t := a }, in if, v.u.i :: r-mk :: let
+struct :: field { @ with t := a }, in if, v.u.j :: r-mk :: let
+struct :: field { @ with t := a }, loop state :: r-mk :: let
+struct :: field { @ with t := a }, parameter :: r-mk :: let
+struct :: field { @ with t := a }, result :: r-mk :: let
+struct :: field { @ with t := a }, through a call :: r-mk :: let
+struct :: field { @ with t := a }, typed, unused :: r-mk :: let
+struct :: field { @ with t := a }, typed, v.t :: r-mk :: let
+struct :: field { @ with t := a }, typed, v.u.i :: r-mk :: let
+struct :: field { @ with t := a }, typed, v.u.j :: r-mk :: let
+struct :: field { @ with u := ms a b }, in if, unused :: r-mk :: let
+struct :: field { @ with u := ms a b }, in if, v.t :: r-mk :: let
+struct :: field { @ with u := ms a b }, in if, v.u.i :: r-mk :: let
+struct :: field { @ with u := ms a b }, in if, v.u.j :: r-mk :: let
+struct :: field { @ with u := ms a b }, loop state :: r-mk :: let
+struct :: field { @ with u := ms a b }, parameter :: r-mk :: let
+struct :: field { @ with u := ms a b }, result :: r-mk :: let
+struct :: field { @ with u := ms a b }, through a call :: r-mk :: let
+struct :: field { @ with u := ms a b }, typed, unused :: r-mk :: let
+struct :: field { @ with u := ms a b }, typed, v.t :: r-mk :: let
+struct :: field { @ with u := ms a b }, typed, v.u.i :: r-mk :: let
+struct :: field { @ with u := ms a b }, typed, v.u.j :: r-mk :: let
+struct :: field { i := @, j := a }, in if, unused :: u-expr :: direct
+struct :: field { i := @, j := a }, in if, v.i :: u-expr :: direct
+struct :: field { i := @, j := a }, in if, v.j :: u-expr :: direct
+struct :: field { i := @, j := a }, loop state :: u-expr :: direct
+struct :: field { i := @, j := a }, parameter :: u-expr :: direct
+struct :: field { i := @, j := a }, result :: u-expr :: direct
+struct :: field { i := @, j := a }, through a call :: u-expr :: direct
+struct :: field { i := @, j := a }, typed, unused :: u-expr :: direct
+struct :: field { i := @, j := a }, typed, v.i :: u-expr :: direct
+struct :: field { i := @, j := a }, typed, v.j :: u-expr :: direct
+struct :: field { i := a, j := @ }, in if, unused :: u-expr :: direct
+struct :: field { i := a, j := @ }, in if, v.i :: u-expr :: direct
+struct :: field { i := a, j := @ }, in if, v.j :: u-expr :: direct
+struct :: field { i := a, j := @ }, loop state :: u-expr :: direct
+struct :: field { i := a, j := @ }, parameter :: u-expr :: direct
+struct :: field { i := a, j := @ }, result :: u-expr :: direct
+struct :: field { i := a, j := @ }, through a call :: u-expr :: direct
+struct :: field { i := a, j := @ }, typed, unused :: u-expr :: direct
+struct :: field { i := a, j := @ }, typed, v.i :: u-expr :: direct
+struct :: field { i := a, j := @ }, typed, v.j :: u-expr :: direct
+struct :: field { k := @ }, in if, unused :: u-expr :: direct
+struct :: field { k := @ }, in if, v.k :: u-expr :: direct
+struct :: field { k := @ }, loop state :: u-expr :: direct
+struct :: field { k := @ }, parameter :: u-expr :: direct
+struct :: field { k := @ }, result :: u-expr :: direct
+struct :: field { k := @ }, through a call :: u-expr :: direct
+struct :: field { k := @ }, typed, unused :: u-expr :: direct
+struct :: field { k := @ }, typed, v.k :: u-expr :: direct
+struct :: field { s0 with i := @ }, in if, unused :: u-expr :: direct
+struct :: field { s0 with i := @ }, in if, v.i :: u-expr :: direct
+struct :: field { s0 with i := @ }, in if, v.j :: u-expr :: direct
+struct :: field { s0 with i := @ }, loop state :: u-expr :: direct
+struct :: field { s0 with i := @ }, parameter :: u-expr :: direct
+struct :: field { s0 with i := @ }, result :: u-expr :: direct
+struct :: field { s0 with i := @ }, through a call :: u-expr :: direct
+struct :: field { s0 with i := @ }, typed, unused :: u-expr :: direct
+struct :: field { s0 with i := @ }, typed, v.i :: u-expr :: direct
+struct :: field { s0 with i := @ }, typed, v.j :: u-expr :: direct
+struct :: field { s0 with j := @ }, in if, unused :: u-expr :: direct
+struct :: field { s0 with j := @ }, in if, v.i :: u-expr :: direct
+struct :: field { s0 with j := @ }, in if, v.j :: u-expr :: direct
+struct :: field { s0 with j := @ }, loop state :: u-expr :: direct
+struct :: field { s0 with j := @ }, parameter :: u-expr :: direct
+struct :: field { s0 with j := @ }, result :: u-expr :: direct
+struct :: field { s0 with j := @ }, through a call :: u-expr :: direct
+struct :: field { s0 with j := @ }, typed, unused :: u-expr :: direct
+struct :: field { s0 with j := @ }, typed, v.i :: u-expr :: direct
+struct :: field { s0 with j := @ }, typed, v.j :: u-expr :: direct
+struct :: field { s0 with k := @ }, in if, unused :: u-expr :: direct
+struct :: field { s0 with k := @ }, in if, v.k :: u-expr :: direct
+struct :: field { s0 with k := @ }, loop state :: u-expr :: direct
+struct :: field { s0 with k := @ }, parameter :: u-expr :: direct
+struct :: field { s0 with k := @ }, result :: u-expr :: direct
+struct :: field { s0 with k := @ }, through a call :: u-expr :: direct
+struct :: field { s0 with k := @ }, typed, unused :: u-expr :: direct
+struct :: field { s0 with k := @ }, typed, v.k :: u-expr :: direct
+struct :: field { s0 with t := @ }, in if, unused :: u-expr :: direct
+struct :: field { s0 with t := @ }, in if, v.t :: u-expr :: direct
+struct :: field { s0 with t := @ }, in if, v.u.i :: u-expr :: direct
+struct :: field { s0 with t := @ }, in if, v.u.j :: u-expr :: direct
+struct :: field { s0 with t := @ }, loop state :: u-expr :: direct
+struct :: field { s0 with t := @ }, parameter :: u-expr :: direct
+struct :: field { s0 with t := @ }, result :: u-expr :: direct
+struct :: field { s0 with t := @ }, through a call :: u-expr :: direct
+struct :: field { s0 with t := @ }, typed, unused :: u-expr :: direct
+struct :: field { s0 with t := @ }, typed, v.t :: u-expr :: direct
+struct :: field { s0 with t := @ }, typed, v.u.i :: u-expr :: direct
+struct :: field { s0 with t := @ }, typed, v.u.j :: u-expr :: direct
+struct :: field { s0 with u := @ }, in if, unused :: s-mk :: direct
+struct :: field { s0 with u := @ }, in if, v.t :: s-mk :: direct
+struct :: field { s0 with u := @ }, in if, v.u.i :: s-mk :: direct
+struct :: field { s0 with u := @ }, in if, v.u.j :: s-mk :: direct
+struct :: field { s0 with u := @ }, loop state :: s-mk :: direct
+struct :: field { s0 with u := @ }, parameter :: s-mk :: direct
+struct :: field { s0 with u := @ }, result :: s-mk :: direct
+struct :: field { s0 with u := @ }, through a call :: s-mk :: direct
+struct :: field { s0 with u := @ }, typed, unused :: s-mk :: direct
+struct :: field { s0 with u := @ }, typed, v.t :: s-mk :: direct
+struct :: field { s0 with u := @ }, typed, v.u.i :: s-mk :: direct
+struct :: field { s0 with u := @ }, typed, v.u.j :: s-mk :: direct
+struct :: field { u := @, t := a }, in if, unused :: s-mk :: direct
+struct :: field { u := @, t := a }, in if, v.t :: s-mk :: direct
+struct :: field { u := @, t := a }, in if, v.u.i :: s-mk :: direct
+struct :: field { u := @, t := a }, in if, v.u.j :: s-mk :: direct
+struct :: field { u := @, t := a }, loop state :: s-mk :: direct
+struct :: field { u := @, t := a }, parameter :: s-mk :: direct
+struct :: field { u := @, t := a }, result :: s-mk :: direct
+struct :: field { u := @, t := a }, through a call :: s-mk :: direct
+struct :: field { u := @, t := a }, typed, unused :: s-mk :: direct
+struct :: field { u := @, t := a }, typed, v.t :: s-mk :: direct
+struct :: field { u := @, t := a }, typed, v.u.i :: s-mk :: direct
+struct :: field { u := @, t := a }, typed, v.u.j :: s-mk :: direct
+struct :: field { u := ms a b, t := @ }, in if, unused :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, in if, v.t :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, in if, v.u.i :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, in if, v.u.j :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, loop state :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, parameter :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, result :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, through a call :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, typed, unused :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, typed, v.t :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, typed, v.u.i :: u-expr :: direct
+struct :: field { u := ms a b, t := @ }, typed, v.u.j :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, in if, unused :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, in if, v.t :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, in if, v.u.i :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, in if, v.u.j :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, loop state :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, parameter :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, result :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, through a call :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, typed, unused :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, typed, v.t :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, typed, v.u.i :: u-expr :: direct
+struct :: field { u := ⟨a, @⟩, t := b }, typed, v.u.j :: u-expr :: direct
+struct :: field ⟨@, a⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨@, a⟩, in if, v.i :: u-expr :: direct
+struct :: field ⟨@, a⟩, in if, v.j :: u-expr :: direct
+struct :: field ⟨@, a⟩, in if, v.t :: s-mk :: direct
+struct :: field ⟨@, a⟩, in if, v.u.i :: s-mk :: direct
+struct :: field ⟨@, a⟩, in if, v.u.j :: s-mk :: direct
+struct :: field ⟨@, a⟩, loop state :: u-expr :: direct
+struct :: field ⟨@, a⟩, parameter :: u-expr :: direct
+struct :: field ⟨@, a⟩, result :: u-expr :: direct
+struct :: field ⟨@, a⟩, through a call :: u-expr :: direct
+struct :: field ⟨@, a⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨@, a⟩, typed, v.i :: u-expr :: direct
+struct :: field ⟨@, a⟩, typed, v.j :: u-expr :: direct
+struct :: field ⟨@, a⟩, typed, v.t :: s-mk :: direct
+struct :: field ⟨@, a⟩, typed, v.u.i :: s-mk :: direct
+struct :: field ⟨@, a⟩, typed, v.u.j :: s-mk :: direct
+struct :: field ⟨@⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨@⟩, in if, v.k :: u-expr :: direct
+struct :: field ⟨@⟩, loop state :: u-expr :: direct
+struct :: field ⟨@⟩, parameter :: u-expr :: direct
+struct :: field ⟨@⟩, result :: u-expr :: direct
+struct :: field ⟨@⟩, through a call :: u-expr :: direct
+struct :: field ⟨@⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨@⟩, typed, v.k :: u-expr :: direct
+struct :: field ⟨a, @⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨a, @⟩, in if, v.i :: u-expr :: direct
+struct :: field ⟨a, @⟩, in if, v.j :: u-expr :: direct
+struct :: field ⟨a, @⟩, loop state :: u-expr :: direct
+struct :: field ⟨a, @⟩, parameter :: u-expr :: direct
+struct :: field ⟨a, @⟩, result :: u-expr :: direct
+struct :: field ⟨a, @⟩, through a call :: u-expr :: direct
+struct :: field ⟨a, @⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨a, @⟩, typed, v.i :: u-expr :: direct
+struct :: field ⟨a, @⟩, typed, v.j :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, in if, v.t :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, in if, v.u.i :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, in if, v.u.j :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, loop state :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, parameter :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, result :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, through a call :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, typed, v.t :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, typed, v.u.i :: u-expr :: direct
+struct :: field ⟨ms a b, @⟩, typed, v.u.j :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, in if, v.t :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, in if, v.u.i :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, in if, v.u.j :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, loop state :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, parameter :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, result :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, through a call :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, typed, v.t :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, typed, v.u.i :: u-expr :: direct
+struct :: field ⟨⟨@, a⟩, b⟩, typed, v.u.j :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, in if, unused :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, in if, v.t :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, in if, v.u.i :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, in if, v.u.j :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, loop state :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, parameter :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, result :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, through a call :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, typed, unused :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, typed, v.t :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, typed, v.u.i :: u-expr :: direct
+struct :: field ⟨⟨a, @⟩, b⟩, typed, v.u.j :: u-expr :: direct
+struct :: fun parameter U, unused :: u-expr :: through W
+struct :: if != both :: u-expr :: through W
+struct :: if != both, value unused :: u-expr :: through W
+struct :: if != left :: u-expr :: through W
+struct :: if != left, value unused :: u-expr :: through W
+struct :: if != right :: u-expr :: through W
+struct :: if != right, value unused :: u-expr :: through W
+struct :: if < both :: u-expr :: through W
+struct :: if < both, value unused :: u-expr :: through W
+struct :: if < left :: u-expr :: through W
+struct :: if < left, value unused :: u-expr :: through W
+struct :: if < right :: u-expr :: through W
+struct :: if < right, value unused :: u-expr :: through W
+struct :: if = both :: u-expr :: through W
+struct :: if = both, value unused :: u-expr :: through W
+struct :: if = left :: u-expr :: through W
+struct :: if = left, value unused :: u-expr :: through W
+struct :: if = right :: u-expr :: through W
+struct :: if = right, value unused :: u-expr :: through W
+struct :: if == both :: u-expr :: through W
+struct :: if == both, value unused :: u-expr :: through W
+struct :: if == left :: u-expr :: through W
+struct :: if == left, value unused :: u-expr :: through W
+struct :: if == right :: u-expr :: through W
+struct :: if == right, value unused :: u-expr :: through W
+struct :: if > both :: u-expr :: through W
+struct :: if > both, value unused :: u-expr :: through W
+struct :: if > left :: u-expr :: through W
+struct :: if > left, value unused :: u-expr :: through W
+struct :: if > right :: u-expr :: through W
+struct :: if > right, value unused :: u-expr :: through W
+struct :: if argument, 1st arm, parameter U unused :: u-expr :: through W
+struct :: if argument, both arms, parameter Q unused :: s-anon :: direct
+struct :: if argument, both arms, parameter R unused :: r-mk :: direct
+struct :: if argument, both arms, parameter S unused :: s-mk :: direct
+struct :: if argument, both arms, parameter U unused :: u-expr :: through W
+struct :: if argument, both arms, parameter W unused :: w-mk :: direct
+struct :: if argument, last arm, parameter U unused :: u-expr :: through W
+struct :: if value, both, use U :: u-expr :: through W
+struct :: if value, both, use no :: u-expr :: through W
+struct :: if value, else, use U :: u-expr :: through W
+struct :: if value, else, use no :: u-expr :: through W
+struct :: if value, then, use U :: u-expr :: through W
+struct :: if value, then, use no :: u-expr :: through W
+struct :: if ≠ both :: u-expr :: through W
+struct :: if ≠ both, value unused :: u-expr :: through W
+struct :: if ≠ left :: u-expr :: through W
+struct :: if ≠ left, value unused :: u-expr :: through W
+struct :: if ≠ right :: u-expr :: through W
+struct :: if ≠ right, value unused :: u-expr :: through W
+struct :: if ≤ both :: u-expr :: through W
+struct :: if ≤ both, value unused :: u-expr :: through W
+struct :: if ≤ left :: u-expr :: through W
+struct :: if ≤ left, value unused :: u-expr :: through W
+struct :: if ≤ right :: u-expr :: through W
+struct :: if ≤ right, value unused :: u-expr :: through W
+struct :: if ≥ both :: u-expr :: through W
+struct :: if ≥ both, value unused :: u-expr :: through W
+struct :: if ≥ left :: u-expr :: through W
+struct :: if ≥ left, value unused :: u-expr :: through W
+struct :: if ≥ right :: u-expr :: through W
+struct :: if ≥ right, value unused :: u-expr :: through W
+struct :: in a loop: bpush value :: u-expr :: through W
+struct :: in a loop: condition :: u-expr :: through W
+struct :: in a loop: let, use Q :: s-mk :: direct
+struct :: in a loop: let, use R :: r-mk :: direct
+struct :: in a loop: let, use R.t :: r-mk :: direct
+struct :: in a loop: let, use S :: s-mk :: direct
+struct :: in a loop: let, use S pattern :: s-mk :: direct
+struct :: in a loop: let, use S pattern, unused :: s-mk :: direct
+struct :: in a loop: let, use S with :: s-mk :: direct
+struct :: in a loop: let, use U :: u-expr :: through W
+struct :: in a loop: let, use W :: w-mk :: direct
+struct :: in a loop: let, use no :: u-expr :: through W
+struct :: in a loop: max :: u-expr :: through W
+struct :: in a loop: operand :: u-expr :: through W
+struct :: in a loop: operand, unused :: u-expr :: through W
+struct :: in a loop: put value :: u-expr :: through W
+struct :: in a loop: rd index :: u-expr :: through W
+struct :: in a loop: scrutinee :: u-expr :: through W
+struct :: in a loop: state :: u-expr :: through W
+struct :: in a loop: tuple part :: u-expr :: through W
+struct :: let : Q, unused :: s-anon :: direct
+struct :: let : Q, used :: s-anon :: direct
+struct :: let : R, unused :: r-mk :: direct
+struct :: let : R, used :: r-mk :: direct
+struct :: let : S, unused :: s-mk :: direct
+struct :: let : S, used :: s-mk :: direct
+struct :: let : U, unused :: u-expr :: through W
+struct :: let : U, used :: u-expr :: through W
+struct :: let : W, unused :: w-mk :: direct
+struct :: let : W, used :: w-mk :: direct
+struct :: let, use Q :: s-mk :: direct
+struct :: let, use R :: r-mk :: direct
+struct :: let, use R.t :: r-mk :: direct
+struct :: let, use S :: s-mk :: direct
+struct :: let, use S pattern :: s-mk :: direct
+struct :: let, use S pattern, unused :: s-mk :: direct
+struct :: let, use S with :: s-mk :: direct
+struct :: let, use U :: u-expr :: through W
+struct :: let, use W :: w-mk :: direct
+struct :: let, use no :: u-expr :: through W
+struct :: loop result Q :: s-anon :: direct
+struct :: loop result Q at n + 1 :: s-anon :: direct
+struct :: loop result R :: r-mk :: direct
+struct :: loop result R at n + 1 :: r-mk :: direct
+struct :: loop result S :: s-mk :: direct
+struct :: loop result S at n + 1 :: s-mk :: direct
+struct :: loop result U :: u-expr :: through W
+struct :: loop result U at n + 1 :: u-expr :: through W
+struct :: loop result W :: w-mk :: direct
+struct :: loop result W at n + 1 :: w-mk :: direct
+struct :: loop start Q, unused :: s-anon :: direct
+struct :: loop start Q, used :: s-anon :: direct
+struct :: loop start R, unused :: r-mk :: direct
+struct :: loop start R, used :: r-mk :: direct
+struct :: loop start S, unused :: s-mk :: direct
+struct :: loop start S, used :: s-mk :: direct
+struct :: loop start U, unused :: u-expr :: through W
+struct :: loop start U, used :: u-expr :: through W
+struct :: loop start W, unused :: w-mk :: direct
+struct :: loop start W, used :: w-mk :: direct
+struct :: loop state Q, unused :: s-anon :: direct
+struct :: loop state Q, used :: s-anon :: direct
+struct :: loop state R, unused :: r-mk :: direct
+struct :: loop state R, used :: r-mk :: direct
+struct :: loop state S, unused :: s-mk :: direct
+struct :: loop state S, used :: s-mk :: direct
+struct :: loop state U, unused :: u-expr :: through W
+struct :: loop state U, used :: u-expr :: through W
+struct :: loop state W, unused :: w-mk :: direct
+struct :: loop state W, used :: w-mk :: direct
+struct :: match argument, 1st arm, bpush :: u-expr :: through W
+struct :: match argument, 1st arm, parameter U unused :: u-expr :: through W
+struct :: match argument, 1st arm, put :: u-expr :: through W
+struct :: match argument, both arms, bpush :: u-expr :: through W
+struct :: match argument, both arms, parameter Q unused :: s-anon :: direct
+struct :: match argument, both arms, parameter R unused :: r-mk :: direct
+struct :: match argument, both arms, parameter S unused :: s-mk :: direct
+struct :: match argument, both arms, parameter U unused :: u-expr :: through W
+struct :: match argument, both arms, parameter W unused :: w-mk :: direct
+struct :: match argument, both arms, put :: u-expr :: through W
+struct :: match argument, last arm, bpush :: u-expr :: through W
+struct :: match argument, last arm, parameter U unused :: u-expr :: through W
+struct :: match argument, last arm, put :: u-expr :: through W
+struct :: match argument, scrutinee :: u-expr :: through W
+struct :: match argument, scrutinee and rest :: u-expr :: through W
+struct :: match ⟨_, _⟩ of a name, unused :: s-mk :: direct
+struct :: match ⟨_, _⟩, unused :: s-mk :: direct
+struct :: match ⟨p, _⟩ of a name, unused :: s-mk :: direct
+struct :: match ⟨p, _⟩, unused :: s-mk :: direct
+struct :: match ⟨p, q⟩, unused :: s-mk :: direct
+struct :: match ⟨p⟩ of a name, unused :: w-mk :: direct
+struct :: match ⟨p⟩, unused :: w-mk :: let
+struct :: max 1, unused :: u-expr :: through W
+struct :: max 1, used :: u-expr :: through W
+struct :: max 2, unused :: u-expr :: through W
+struct :: max 2, used :: u-expr :: through W
+struct :: min 1, unused :: u-expr :: through W
+struct :: min 1, used :: u-expr :: through W
+struct :: min 2, unused :: u-expr :: through W
+struct :: min 2, used :: u-expr :: through W
+struct :: nested tuple kept :: u-expr :: through W
+struct :: one clause argument, result U :: u-expr :: through W
+struct :: parameter Q 2nd, unused :: s-anon :: direct
+struct :: parameter Q, unused :: s-anon :: direct
+struct :: parameter Q, used :: s-anon :: direct
+struct :: parameter R 2nd, unused :: r-mk :: direct
+struct :: parameter R, unused :: r-mk :: direct
+struct :: parameter R, used :: r-mk :: direct
+struct :: parameter S 2nd, unused :: s-mk :: direct
+struct :: parameter S, unused :: s-mk :: direct
+struct :: parameter S, used :: s-mk :: direct
+struct :: parameter U 2nd, unused :: u-expr :: through W
+struct :: parameter U, unused :: u-expr :: through W
+struct :: parameter U, used :: u-expr :: through W
+struct :: parameter W 2nd, unused :: w-mk :: direct
+struct :: parameter W, unused :: w-mk :: direct
+struct :: parameter W, used :: w-mk :: direct
+struct :: part of a nested pair, left 2nd, unused :: u-expr :: through W
+struct :: part of a nested pair, left 2nd, used :: u-expr :: through W
+struct :: part of a nested pair, left, unused :: u-expr :: through W
+struct :: part of a nested pair, left, used :: u-expr :: through W
+struct :: part of a nested pair, right last, unused :: u-expr :: through W
+struct :: part of a nested pair, right last, used :: u-expr :: through W
+struct :: part of a nested pair, right, unused :: u-expr :: through W
+struct :: part of a nested pair, right, used :: u-expr :: through W
+struct :: pipe <| bpush bnew :: u-expr :: through W
+struct :: pipe <| put [] :: u-expr :: through W
+struct :: pipe <| rd x :: u-expr :: through W
+struct :: pipe into parameter Q :: s-anon :: direct
+struct :: pipe into parameter R :: r-mk :: direct
+struct :: pipe into parameter S :: s-mk :: direct
+struct :: pipe into parameter U :: u-expr :: through W
+struct :: pipe into parameter W :: w-mk :: direct
+struct :: pipe |> bpush bnew :: u-expr :: through W
+struct :: pipe |> put [] :: u-expr :: through W
+struct :: pipe |> rd x :: u-expr :: through W
+struct :: predecessor match, result Q :: s-anon :: direct
+struct :: predecessor match, result R :: r-mk :: direct
+struct :: predecessor match, result S :: s-mk :: direct
+struct :: predecessor match, result U :: u-expr :: through W
+struct :: predecessor match, result W :: w-mk :: direct
+struct :: projection .1 of a name :: s-mk :: direct
+struct :: projection .1 of a name, unused :: s-mk :: direct
+struct :: projection .1.1 of a name :: r-mk :: direct
+struct :: projection .1.1 of a name, unused :: r-mk :: direct
+struct :: projection .1.2 of a name :: r-mk :: direct
+struct :: projection .1.2 of a name, unused :: r-mk :: direct
+struct :: projection .2 of a name :: s-mk :: direct
+struct :: projection .2 of a name, unused :: s-mk :: direct
+struct :: projection .i of a name :: s-mk :: direct
+struct :: projection .i of a name, unused :: s-mk :: direct
+struct :: projection .j of a name, unused :: s-mk :: direct
+struct :: projection .k of a name, unused :: w-mk :: direct
+struct :: projection .t of a name, unused :: r-mk :: direct
+struct :: projection .u of a name, unused :: r-mk :: direct
+struct :: projection .u.i of a name :: r-mk :: direct
+struct :: projection .u.i of a name, unused :: r-mk :: direct
+struct :: projection .u.j of a name :: r-mk :: direct
+struct :: projection .u.j of a name, unused :: r-mk :: direct
+struct :: put 2, unused :: u-expr :: through W
+struct :: rd 2, unused :: u-expr :: through W
+struct :: rd 2, used :: u-expr :: through W
+struct :: result Q under if, unused :: s-anon :: direct
+struct :: result Q under if, used :: s-anon :: direct
+struct :: result Q under match, unused :: s-anon :: direct
+struct :: result Q under match, used :: s-anon :: direct
+struct :: result Q, unused :: s-anon :: direct
+struct :: result Q, used :: s-anon :: direct
+struct :: result R under if, unused :: r-mk :: direct
+struct :: result R under if, used :: r-mk :: direct
+struct :: result R under match, unused :: r-mk :: direct
+struct :: result R under match, used :: r-mk :: direct
+struct :: result R, unused :: r-mk :: direct
+struct :: result R, used :: r-mk :: direct
+struct :: result S under if, unused :: s-mk :: direct
+struct :: result S under if, used :: s-mk :: direct
+struct :: result S under match, unused :: s-mk :: direct
+struct :: result S under match, used :: s-mk :: direct
+struct :: result S, unused :: s-mk :: direct
+struct :: result S, used :: s-mk :: direct
+struct :: result U of fun :: u-expr :: through W
+struct :: result U under if, unused :: u-expr :: through W
+struct :: result U under if, used :: u-expr :: through W
+struct :: result U under match, unused :: u-expr :: through W
+struct :: result U under match, used :: u-expr :: through W
+struct :: result U, unused :: u-expr :: through W
+struct :: result U, used :: u-expr :: through W
+struct :: result W under if, unused :: w-mk :: direct
+struct :: result W under if, used :: w-mk :: direct
+struct :: result W under match, unused :: w-mk :: direct
+struct :: result W under match, used :: w-mk :: direct
+struct :: result W, unused :: w-mk :: direct
+struct :: result W, used :: w-mk :: direct
+struct :: scrutinee pair, 1st :: u-expr :: through W
+struct :: scrutinee pair, 2nd :: u-expr :: through W
+struct :: scrutinee, `_` only :: u-expr :: through W
+struct :: scrutinee, literal 0 :: u-expr :: through W
+struct :: scrutinee, literal 0, named rest :: u-expr :: through W
+struct :: scrutinee, literal 300 :: u-expr :: through W
+struct :: scrutinee, literal 300, named rest :: u-expr :: through W
+struct :: scrutinee, name only :: u-expr :: through W
+struct :: shift amount +, unused :: u-expr :: through W
+struct :: shift amount +, used :: u-expr :: through W
+struct :: tuple kept :: u-expr :: through W
+struct :: tuple kept, part 2 :: u-expr :: through W
+struct :: tuple part 1, use U :: u-expr :: through W
+struct :: tuple part 1, use no :: u-expr :: through W
+struct :: tuple part 2, use U :: u-expr :: through W
+struct :: tuple part 2, use no :: u-expr :: through W
+struct :: unary - :: u-expr :: through W
+struct :: unary ~~~ :: u-expr :: through W
+struct :: ||| both, unused :: u-expr :: through W
+struct :: ||| both, used :: u-expr :: through W
+struct :: ||| left, unused :: u-expr :: through W
+struct :: ||| left, used :: u-expr :: through W
+struct :: ||| right, unused :: u-expr :: through W
+struct :: ||| right, used :: u-expr :: through W
