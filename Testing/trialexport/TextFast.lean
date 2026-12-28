@@ -40,7 +40,7 @@ theorem isWn_eq (b : UInt8) : isWn b.toNat = LexSpec.isW b := by
   rwa [UInt8.ofNat_toNat] at this
 
 /-! ## the scan: `LaySpec`'s functions on the number (`N`: the text, `L`: its length) -/
-open LexSpec (DEF PRIV END NS SEC)
+open LexSpec (DEF PRIV STRUCT END NS SEC)
 
 /-- `(x.drop i).take n` -/
 def sl (N L : Nat) (i : Nat) : Nat → List UInt8
@@ -109,14 +109,22 @@ def nlSN (N L : Nat) (i j : Nat) (s : St) : St :=
 def wordN (N L : Nat) (i j : Nat) (s : St) : St :=
   let w := sl N L i (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
   else if w = [104, 97, 118, 101] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
-  else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then
-    tok s false false c
-  else tok s true true c
+  else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] then tok s false false c
+  else if w = [119, 105, 116, 104] then withTok s c
+  else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
+  else nameTok s c
+
+def openN (N i : Nat) : Nat :=
+  if byt N i == 40 || byt N i == 123 then 1
+  else if byt N i == 226 && byt N (i + 1) == 159 && byt N (i + 2) == 168 then 3 else 0
+def closeN (N i : Nat) : Nat :=
+  if byt N i == 41 || byt N i == 125 then 1
+  else if byt N i == 226 && byt N (i + 1) == 159 && byt N (i + 2) == 169 then 3 else 0
 
 /-- one token (or blank) at `i`: `LaySpec.go`'s body, with the next position and state in place of the recursive call -/
 def stp (N L : Nat) (i : Nat) (s : St) : Nat × St :=
@@ -159,10 +167,11 @@ def stp (N L : Nat) (i : Nat) (s : St) : Nat × St :=
       let j := findBN N L L (i + 2) 93
       ((j + 1), (hdrTok s (s.col + (j + 1 - i))))
     else ((i + 1), (opTok s 0 (s.col + 1)))
-  else if c == 40 then
-    (((i + 1), { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1 }))
-  else if c == 41 then
-    ((i + 1), { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps })
+  else if openN N i != 0 then
+    ((i + openN N i), { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1, pk := if c == 123 then 3 else 0 })
+  else if closeN N i != 0 then
+    ((i + closeN N i), { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps })
+  else if c == 44 then ((i + 1), (comma s))
   else if c == 91 then (((i + 1), (tok (nl s false) true false (s.col + 1))))
   else if c == 93 then ((i + 1), (tok s false true (s.col + 1)))
   else if c == 59 then
@@ -221,6 +230,9 @@ theorem wordNl_eq (i j : Nat) : wordNlN (num x) x.length i j = wordNl x i j := b
 theorem nlS_eq (i j : Nat) (s : St) : nlSN (num x) x.length i j s = nlS x i j s := by simp only [nlSN, nlWN, nlS, nlW, wordNl_eq]; rfl
 theorem word_eq (i j : Nat) (s : St) : wordN (num x) x.length i j s = word x i j s := by simp only [wordN, word, sl_eq]
 
+theorem openN_eq (i : Nat) : openN (num x) i = openW x i := by simp only [openN, openW, byt_num]
+theorem closeN_eq (i : Nat) : closeN (num x) i = closeW x i := by simp only [closeN, closeW, byt_num]
+
 theorem con_fst (b : Bool) (i : Nat) (r : Bool × List Nat) : (con b i r).1 = r.1 := by unfold con; split <;> rfl
 
 theorem go_run : ∀ (f i : Nat) (s : St), (go f x i s).1 = fin x.length (run (num x) x.length f (i, s))
@@ -230,7 +242,7 @@ theorem go_run : ∀ (f i : Nat) (s : St), (go f x i s).1 = fin x.length (run (n
     have ih : ∀ j t, (go f x j t).1 = g (j, t) := fun j t => (go_run f j t).trans (hg _)
     simp only [run]; rw [hg]
     by_cases h : i < x.length
-    · simp only [go, ite_eq_left h, stp, byt_num, isW_eq', findB_eq, blk_eq, pre_eq, wordEnd_eq, nlS_eq, word_eq, apply_ite Prod.fst, apply_ite g, con_fst, ih]
+    · simp only [go, ite_eq_left h, stp, byt_num, openN_eq, closeN_eq, isW_eq', findB_eq, blk_eq, pre_eq, wordEnd_eq, nlS_eq, word_eq, apply_ite Prod.fst, apply_ite g, con_fst, ih]
     · simp only [ite_eq_right h]; rw [← ih]
       cases f <;> simp [go, h]
 end
@@ -304,7 +316,7 @@ def sit (N L : Nat) (i : Nat) (s : St) : Bool :=
   let c := byt N i
   if c == 10 then false else if c == 32 then false else if c == 13 then false else if c == 45 then false else if c == 47 then false
   else if c == 124 then false else if c == 60 then false else if c == 64 then false
-  else if c == 40 then (nlR s false).isSome else if c == 41 then false else if c == 91 then (nlR s false).isSome
+  else if openN N i != 0 then (nlR s false).isSome else if closeN N i != 0 then false else if c == 44 then false else if c == 91 then (nlR s false).isSome
   else if c == 93 then false else if c == 59 then false else if c == 61 then false else if c == 46 then false
   else if isWn (byt N i) then (nlWN N L i (wordEndN N L L i) s).isSome else false
 
@@ -319,39 +331,41 @@ theorem nlW_eq (x : List UInt8) (i j : Nat) (s : St) : nlWN (num x) x.length i j
 theorem go_one (x : List UInt8) (f i : Nat) (s : St) (h : i < x.length) :
     go (f + 1) x i s = con (sit (num x) x.length i s) i (go f x (stp (num x) x.length i s).1 (stp (num x) x.length i s).2) := by
   by_cases h10 : (byte x i == 10) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h32 : (byte x i == 32) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h13 : (byte x i == 13) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h45 : (byte x i == 45) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
   by_cases h47 : (byte x i == 47) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
     all_goals rfl
   by_cases h124 : (byte x i == 124) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
     all_goals rfl
   by_cases h60 : (byte x i == 60) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; repeat' split
     all_goals rfl
   by_cases h64 : (byte x i == 64) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
-  by_cases h40 : (byte x i == 40) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
-  by_cases h41 : (byte x i == 41) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  by_cases h40 : (openW x i != 0) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h41 : (closeW x i != 0) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  by_cases h44 : (byte x i == 44) = true
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h91 : (byte x i == 91) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h93 : (byte x i == 93) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h59 : (byte x i == 59) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]
   by_cases h61 : (byte x i == 61) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, Bool.false_eq_true, ite_true, ite_false, findB_eq, blk_eq, pre_eq, con]; split <;> rfl
   by_cases h46 : (byte x i == 46) = true
-  · simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_true, ite_false, isW_eq', con]
-  simp only [go, ite_eq_left h, stp, sit, byt_num, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
+  · simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_true, ite_false, isW_eq', con]
+  simp only [go, ite_eq_left h, stp, sit, byt_num, openN_eq, closeN_eq, h10, h32, h13, h45, h47, h124, h60, h64, h40, h41, h44, h91, h93, h59, h61, h46, Bool.false_eq_true, ite_false, isW_eq', wordEnd_eq, nlS_eq, word_eq, nlW_eq]
   split <;> rfl
 
 theorem go_sites (x : List UInt8) : ∀ (f i : Nat) (s : St), (go f x i s).2 = sitL (num x) x.length f (i, s)
