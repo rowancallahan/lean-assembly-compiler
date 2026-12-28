@@ -59,6 +59,10 @@ for v, t in [("ok", "if j < 3 then a else fn j (a + 1)"), ("ok", "fn j (mix a j)
 loop("pred", "desugar", A + "  | 0, z, a => mix a j\n  | j + 1, i, a => a"); loop("pred", "desugar", A + "  | j + 1, i, a => a\n  | 0, z, a => mix a j")
 loop("pred", "ok", "def f (lim n : Nat) (a : UInt64) : UInt64 :=\n  match n with\n  | 0 => a\n  | j + 1 => if lim < j then f j j (a + 1) else mix a j" .replace("f j j", "f lim j")); loop("pred", "desugar", "def f (lim n : Nat) (a : UInt64) : UInt64 :=\n  match n with\n  | 0 => a\n  | j + 1 => if n < j then a else f lim j (a + 1)")
 loop("pred", "ok", "def f (n : Nat) (lim : Nat) (a : UInt64) : UInt64 :=\n  match n with\n  | 0 => a\n  | n + 1 => if n < lim then mix a n else f n n (a + 1)")
+# declarations that a program does not use, in front of it: no verdict may change (the def `@` and the helpers of the types stage move the defs' numbers)
+FRONT = dict(d="def zz (a : UInt64) : UInt64 := a\n", id="def zz (a : Nat) : Nat := a\n", lp="def zz : Nat → Nat → Nat\n  | 0, i => i\n  | n + 1, i => zz n n\n", tl="def zz (a : UInt64) : UInt64 := let q : UInt64 := a; q\n",
+             en="inductive ZZ where\n  | u | w\ndef zz (c : ZZ) : Nat := match c with | .u => 3 | .w => 4\n", buf="structure ZZ where\n  b : Buf\n  k : UInt64\ndef zz (s : ZZ) : ZZ := { s with k := 1 }\ndef zy (b : Buf) : ZZ := ⟨b, 3⟩\n",
+             st="structure ZZ where\n  k : UInt64\n  l : UInt64\ndef zz (s : ZZ) : ZZ := { s with k := 1 }\n")
 INS = [[0, 0, 0], [1, 2, 200], [3, 50, 1], [250, 200, 50]]
 def main():
     check, D = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); os.makedirs(D, exist_ok=True); bad = 0; n = len(R); narrow = 0
@@ -79,5 +83,12 @@ def main():
         if os.environ.get("CODE") and "CODE DIFFERS" in V[i]: f = "CODE DIFFERS FROM THE RULE"
         narrow += st != "ok" and not rej; bad += bool(f)
         if f or os.environ.get("ALL"): print(f"{k:5} nano {st:7} Lean {'refuses' if rej else 'accepts'}  {f}\n{t[len(HEAD):-len(TAIL)]}\n")
-    print(f"{n} rows, {sum(v.startswith('ok') for v in V)} accepted, {narrow} valid ones refused, {bad} findings"); sys.exit(bool(bad))
+    fs = [(i, k) for k in FRONT for i in range(n)]
+    for i, k in fs: open(f"{D}/{k}{i}.lean", "w").write(FRONT[k] + R[i][2])
+    open(f"{D}/list2", "w").write("".join(f"{D}/{k}{i}.lean\n" for i, k in fs)); W = [l.split(" ", 1)[1] for l in subprocess.run([check, f"{D}/list2", f"{D}/ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(W) == len(fs)
+    p = subprocess.run([LEAN, "/dev/stdin"], input=PRE + "".join(f"namespace F{k}\n{t}end F{k}\n" for k, t in FRONT.items()), capture_output=True, text=True); assert p.returncode == 0, p.stdout
+    for (i, k), v in zip(fs, W):
+        a = V[i] if V[i].startswith("ok") else ("refused" if not v.startswith("ok") else V[i])   # a refusal may move to another stage: a text with a type of its own is read by the types stage
+        if a != (v if v.startswith("ok") else "refused"): bad += 1; print(f"IN FRONT {k}: {V[i]} becomes {v}\n{R[i][2][len(HEAD):-len(TAIL)]}\n")
+    print(f"{n} rows, {sum(v.startswith('ok') for v in V)} accepted, {narrow} valid ones refused; with {len(FRONT)} kinds of declarations in front the same verdicts; {bad} findings"); sys.exit(bool(bad))
 main()

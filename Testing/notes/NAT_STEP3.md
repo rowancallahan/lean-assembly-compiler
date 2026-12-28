@@ -1,13 +1,13 @@
 # `Nat` as a type (step 3 of NAT_PLAN.md): the rule and what must be trusted
 
-**State 2026-12-28: part 3a is built and proved** (branch `keep_round1_nat2`, base: the combined structures sha 56ce2e1f). **3b, 3c, 3d are not started**; see "To start 3b" at the end.
+**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). **3c and 3d wait for the merged version of `Option`**; see "3d" at the end.
 Rule 3 and the order 3a to 3d are approved by the coordinating session (2026-12-28), with the conditions in rule 3, a to e. The owner released steps 3 and 4 on 2026-12-28.
 
 ## What a user can write
 
 `Nat` may be the type of a parameter, a result and a tuple field. `let k := 3` is a `Nat` already today; it may now also be passed on, returned and stored.
 `<`, `>`, `<=`, `==`, `=`, `≤` … work on two `Nat`s, and so does `match k with | 0 => … | 5 => … | _ => …`.
-The `n` of `| n + 1 => …` may be used as a value (part 3b; today it may only stand in the recursive call). **No arithmetic**: `n + 1` as an expression stays refused until step 4.
+The `n` of `| n + 1 => …` may be used as a value (part 3b). **No arithmetic**: `n + 1` as an expression stays refused until step 4.
 
     def pick (n : Nat) (a b : UInt64) : UInt64 := if n < 10 then a else b
     def f : Nat → Nat → UInt64 → UInt64
@@ -37,7 +37,7 @@ So **`NoCap` does not change in step 3**. It grows by "no number reached 2^64" i
 
 ## Trusted definitions that change
 
-Done in 3a: all rows but the last two. `FunSpec`, `CtrSpec`, `DsSpec` and `bridge/…/Prog.lean` needed **no** change: they already took the first clause's `0` or `k + 1` as the counter's place.
+Done in 3a: all rows but the last two.  3b adds two lines: `ParSpec.pAtom` (a loop's counter as a variable: slot 0, type `Nat`; before: refused) and `ExprSpec.findSlot` (the same binder in the Lean term). `FunSpec`, `CtrSpec`, `DsSpec` and `bridge/…/Prog.lean` needed **no** change: they already took the first clause's `0` or `k + 1` as the counter's place.
 Lines added and removed: `ParSpec` 31 / 18, `NumSpec` 44 / 57, `ExprSpec` 17 / 32, `Entry` and `Chk` one each (`emitAll` lost an argument).
 
 | file | definition | change |
@@ -68,7 +68,8 @@ Not touched: `Spec/`, `Sem` (`SemCore`: slot 0 already holds `n` in the step cla
 * `ParSpec`: type `.s .nt`, parameter `.sh .nt`; the counter itself is `.fuel` and always parameter 0 inside nano (`DefI.cj` = its place in the source, `mv` / `fr` move it).
 * `Par1` (the parser's code): shape codes 0 a plain number (type still open), 1 `UInt64`, 2 `Buf`, 3 `List UInt8`, 4 `Nat`, from 5 on pairs. A loop's header pushes the types in the order of the source;
   at the first clause the number of names before the first `0` or `k + 1` is the counter's place (`v217` = `ParSpec.cntAt`), and `v206` moves its code to the front. The kind of a def is that place + 1, 0 for a plain def.
-  In the step clause the name of the predecessor has code 0 in the list of names: that is why it can only be used in the recursive call (`v215` checks the counter's argument, `ParSpec.cntOk`).
+  In the step clause the name of the predecessor has code 0 in the list of names. As a value (`v104b`, `v120`) code 0 is read as 4, `Nat`; at the counter's place of the recursive call
+  (`v207`) only a name with code 0 is accepted, so a copy (`let q := n`) is refused there. (`v215` checks the counter's argument of a call from another def, `ParSpec.cntOk`.)
 * `NumC`: types 0 num, 1 ar, 3 known, 4 known with a plain number in it, 5 refused. Code 2 (`Nat`) is gone.
 * `ExprSpec.natE`: is a value a `Nat` in the Lean term? Read from the types of variables and calls. The number rule refuses a `let` or `match` as the value of a `let` with open numbers, so `natE` need not look into one.
 * Machine code: a `Nat` is a word, like a `UInt64`. The code generator does not know the difference.
@@ -95,24 +96,28 @@ New invariant: `ParInvState.DefTab.below` (the finished defs' parameter lists en
 | `Nano/Parser`, lines | 28,136 | 27,529 |
 | trusted: `ParSpec`, `NumSpec`, `ExprSpec`, lines | | +92 / -107 |
 
-## Still refused after 3a, although Lean accepts it
+## Still refused after 3b, although Lean accepts it
 
-`n` of `| n + 1` as a value (3b); a tuple with a `Nat` (3c), so also `let (p, q) := (3, a)`; `let k : Nat := e` (3d); `let k := match … with | 0 => 3 | _ => 4` (the number rule: the block's type comes late);
+a tuple with a `Nat` (3c), so also `let (p, q) := (3, a)`; `let k : Nat := e` (3d); `let k := match … with | 0 => 3 | _ => 4` (the number rule: the block's type comes late);
 `let q := (3 : UInt64)` (no typed expressions in nano; write `let q : UInt64 := 3`); an `if` or `let` as the counter's argument of a call when the counter is not the first parameter; every operator on `Nat` (step 4).
 
-## To start 3b
+## 3b: what was needed
 
-Goal: `| n + 1, … => … n …` may use `n` as a value (compare, pass on, bind, return), and `len'`-like places accept it.
+* `ParSpec`, `ExprSpec`: one line each. `NumSpec`, `Sem`, the code generator, the desugaring: nothing.
+* The slot of the counter holds `n` during the whole step clause (`Correct.FuelSl`, `FuelAt.head`); before, the correctness proof did not need to know what the counter's binder holds there.
+  In a step clause two binders have slot 0, the parameter and its predecessor: a read finds the nearer one.
+* `bridge`: the zero clause never reads slot 0 (`NoContZ.no0`, proven from the parser: its names have slots from 1 on). So the parameter itself occurs in neither clause, which the translation to `Nat.rec` needs.
+* The code of the programs that were accepted before: @@SAME@@. The compiler: 733,368 bytes, 40 fewer.
+* Tests: 85 more rows in `rows3a.py` (`pred`); `n` as a value in the random programs of `fuzz3a.py` and of `crossnative` (which runs the compiled code); two more planted mistakes, `pred` (the type of `n` is `UInt64`) and
+  `cnt` (any `Nat` may stand at the counter's place), both found by the rows and the random programs. Every row is also run with 7 kinds of unused declarations in front: no verdict may change.
+* Three old must-reject texts are accepted now, as they should be (`fun_probe/p212`, `op_probe/p860`, `prop_probe/p266`: `j == 1`, `max n 1 == 1`, `n = 2`).
 
-1. `ParSpec.pApp` / the variable case of `pPrim`: a name bound to `.fuel` gives the type `.s .nt` at slot 0, width 1, outside the counter's place of the recursive call. In the recursive call the counter's place stays
-   **exactly** that name (condition b): this check must look at the slot, before the general variable case. `| 0, …` binds no name, so nothing changes there.
-2. `Par1`: the name's code is 0 today; it must read as `Nat` (4) in expressions, while `v215`'s test in the recursive call still sees "the predecessor". Do not reuse code 0: it also means "plain number".
-3. `Sem`: slot 0 already holds `n` in the step clause. Check that the generator does not reuse slot 0's register before the body's last use of `n` (`Gen`, the loop's step).
-4. `ExprSpec.emit`, `.loc`: `findSlot` skips a `.fuel` binder; it must find it, with shape `nt`. `Correct`: `R .nt` for that binder needs the counter's value below 2^64, which `FuelAll` gives.
-5. `NumSpec`: nothing (a variable has a known type). `ShapeP.STy.loc` and `EmitSome` case `loc`: the fuel binder.
-6. `bridge`: `isSelf` / `remapH` replace the recursive call by `ih`; a free `n` in the arm is new for `loopShape` (the arm is under `fun k ih`), so `sIx` must map it. This is the part with the most risk.
-7. Tests: new rows in `rows3a.py` for `n` as a value in every place (compared, passed on, bound, returned, in a `UInt64` place: refused), `n` in the text of `fuzz3a.py`'s step arms; the rows of condition b stay as they are.
-First compare the lowered text of all today's programs before and after, as for 3a: the machine code of accepted programs must not change.
+## 3d: the plan, tried out (rule only, branch `keep_round1_nat3d`)
+
+`let k : Nat := e` means `let k := % (e)`, `%` an identity def for `Nat`, next to `@` in `AscSpec`. The types stage, the parser and the number rule's treatment of blocks then need no change of their own.
+**One thing must change with it**: with a `: UInt64` let in the same text, `%` is not def 0, and `NumSpec.openP` looks at def 0 only. Lean refuses
+`let r : UInt64 := a; let q : Nat := match r + 1 with | 0 => 3 | _ => 4; if q < 5 then 1 else 2` ("typeclass instance problem is stuck"), as it does for `UInt64`; the prototype accepted it. So `openP` must look at every identity def
+that nano adds. A clause in the parser (`let x : Nat := e`, no call) was tried as well: it refuses blocks as values, since the number rule does not see the type.
 
 ## Largest risks
 
