@@ -83,7 +83,9 @@ def l8 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
 
 -- R1: an argument is right of every position saved at its depth (the declaration's at depth 0)
 def l11 (h : Buf) : UInt64 :=
-  if bget h 2 == 1 then
+  let p := bget h 2;
+  if (if p == 4 then bget h 1 else 0) == 1 then 0
+  else if (if p == 4 then 1 else p) == 1 then
     if bget h 6 == 0 then (if bget h 0 < bget h 5 then 0 else if bget h 0 < l5 h 0 then 0 else 1)
     else if bget h 0 < l5 h (bget h 6) then 0 else 1
   else 1
@@ -189,13 +191,14 @@ def l20 (h : Buf) (k q c : UInt64) : Buf :=
   else if q == 2 then (if l29 h == 1 then bset (bset (l13 h 0 0 c) 8 (s - 1)) 2 3 else l13 h 0 0 c)
   else if k == 106 then bset (l13 h 0 0 c) 2 3 else if k == 38 then l13 h 1 1 c else l31 h c
 
--- the word from i to j
+-- the word from i to j; `Option` (its bytes packed): its argument stands on the same line
 def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let k := s3 x i j;
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
   if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c else if k == 107 then l14 h c else if k == 116 then l14 h c
   else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
+  else if (if k == 14 then (if j - i == 6 then s82 x i j else 0) else 0) == 121424789663823 then bset (l31 h c) 2 4
   else l20 h k q c
 
 -- NL: does the token at the scan start the body of a `let` without `;`? a: 1 for if / let / match, 0 for a token that

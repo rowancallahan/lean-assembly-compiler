@@ -126,13 +126,10 @@ def isWith : Nat → List UInt64 → Bool
     | none => false
 
 /-- `| red | rect (w h : T) …`: the constructors with their fields, one after the other, and the rest -/
-def bars : Nat → List UInt64 → List UInt64 × List UInt64
-  | f + 1, 18 :: ts => match splitTok ts with
-    | some (a, r) => if a.head? = some 14 then (match cgrp a (r.length + 1) 1 r with
-        | some (w, r1) => (a ++ w ++ (bars f r1).1, (bars f r1).2)
-        | none => ([], 18 :: ts)) else ([], 18 :: ts)
-    | none => ([], 18 :: ts)
-  | _, ts => ([], ts)
+def bars : Nat → List UInt64 → Option (List UInt64 × List UInt64)
+  | f + 1, 18 :: ts => (splitTok ts).bind fun (a, r) => if a.head? ≠ some 14 then none else
+      (cgrp a (r.length + 1) 1 r).bind fun (w, r1) => (bars f r1).map fun (w', r2) => (a ++ w ++ w', r2)
+  | _, ts => some ([], ts)
 
 /-- the rewrite.  `c`: a name continues after its `.`; `w`: in the name after a `{`, and a `with` follows it -/
 def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
@@ -146,7 +143,7 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
           (go f r' false false).map ((if c then a.tail else opt a) ++ ·)
       else if c || w then none
       else if a = [107] then (splitTok r).bind fun (n, r1) =>
-        let (w', r2) := bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)
+        (bars (r.length + 1) (if r1.head? = some 106 then r1.tail else r1)).bind fun (w', r2) =>
         (derive r2).bind fun (z, r3) =>
         if n.head? = some 14 ∧ r3.head? ≠ some 14 then (go f r3 false false).map ([107] ++ n ++ [z] ++ w' ++ ·) else none
       else if a = [55] ∨ a = [108] then (go f r true false).map ([14, 1, 46] ++ ·)
