@@ -1,0 +1,9 @@
+pair match_gives_struct_loop: 1 -> 2 after 'match p.x with | '	both arms give p
+pair p_lit_field_let: 2 -> 3 after 'p := P.mk 1 '	the field is never read
+pair match_on_if3: q.p.y -> q.p.x after 'have v1 := if '	never true, and both branches are q
+pair kadane.lean: + -> - after 'UInt64 := if a '	a + 2^63 = a - 2^63 mod 2^64
+pair match_on_if2: p.x -> p.y after 'else { x := '	0 either way
+pair match_on_if1: + -> - after ' 3) then 1 '	it is only the divisor of 0
+pair match_on_if1: 7 -> 8 after ') then 1 + '	it is only the divisor of 0
+pair literals: 0 -> 1 after '1 then q.y else '	this branch is never taken
+sab kadane.lean: + -> - after ':= if a '	a + 2^63 = a - 2^63 mod 2^64
