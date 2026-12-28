@@ -111,3 +111,23 @@ Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs th
 Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
 Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)
 Testing/scripts/accept_cmp.py | tool | compares two versions of B2.bin: what the older one accepts and the newer one refuses (accept_lost.txt); needs the commit to compare with; run it when a rule changes
+Testing/programs/cli/build.sh | tool | command line tools: compiles them; not a gate step yet
+Testing/programs/cli/fuzz.py | tool | command line tools against the real programs, 35 seconds for 1000 runs, after build.sh; to become a step with prove.sh
+Testing/programs/cli/prove.sh | tool | command line tools: their theorems, about a minute; to become a step with fuzz.py
+Testing/programs/uefi/build.sh | tool | the command line tools without an operating system; needs mingw
+Testing/programs/uefi/test.py | tool | starts them in QEMU, types commands, compiles the tools and nano itself there, about 40 seconds; needs qemu-system-x86 and ovmf
+Testing/programs/cli/qemu.py | tool | the tools on RISC-V and ARM under QEMU, 5 seconds, after build.sh
+Testing/programs/drivers/build.sh | tool | the nano programs of the drivers: compiles them
+Testing/programs/drivers/image.sh | tool | the drivers and the command line without an operating system; needs mingw
+Testing/programs/drivers/prove.sh | tool | the theorems of the drivers' nano programs, seconds
+Testing/programs/drivers/prove_kraken.sh | tool | the box around Kraken's x86-64 and AArch64 semantics, half a minute; needs the clone of Kraken
+Testing/programs/drivers/fuzz.py | tool | the drivers' nano programs against Python models, seconds, after build.sh
+Testing/programs/drivers/test.py | tool | starts the drivers in QEMU and compares the screen, a minute, after image.sh; needs qemu-system-x86, ovmf and mtools
+Testing/programs/drivers/faults.py | tool | plants mistakes that prove.sh, fuzz.py and test.py must catch, two minutes
+Testing/programs/drivers/vm.py | tool | QEMU for test.py, no verdict
+Testing/programs/drivers/fat_model.py | tool | the model of FAT32 for fuzz.py and test.py, no verdict
+Testing/programs/drivers/mem_model.py | tool | the model of the free memory for fuzz.py and test.py, no verdict
+Testing/programs/drivers/screen_model.py | tool | the model of the screen for fuzz.py and test.py, no verdict
+Testing/programs/drivers/box_model.py | tool | the page walk and the end of a run in the box for fuzz.py, no verdict
+Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, six minutes with --all
+Testing/programs/drivers/fonts/draw.py | tool | draws the committed letters from the font, by hand; needs Pillow
