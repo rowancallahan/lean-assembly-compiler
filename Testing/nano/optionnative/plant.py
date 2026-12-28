@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""plant.py OUT [NAME ...] : planted mistakes (OUT = the folder of run.sh, with its `check` and `code`).  Each is one change in a copy of nano; the tests of this folder must find it.
+RULES: a change in the rules; attack.py, then the grids, must report a wrong accept, a wrong value or a program that must be accepted.  CODE: a change in the stage's own source; code.lean must see that it no longer does what
+the rules say.  One change is NOT found by a wrong answer: see SCRUT.  Exit 1 if a mistake is not found, or if SCRUT changes something else than the two programs below."""
+import glob, os, shutil, subprocess, sys
+H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + "/../../.."); O = os.path.abspath(sys.argv[1]); sys.path.insert(0, H + "/../enumnative"); import both
+RULES = {  # name: (file, old, new)
+ "pad": ("TypSpec", "let a := (s.ars.take i).sum\n", "let a := (s.ars.take (i - 1)).sum\n"),
+ "tag": ("TypSpec", "  | [i] => 5 :: LexSpec.le8 i\n", "  | [i] => 5 :: LexSpec.le8 (if i = 1 then 0 else if i = 0 then 1 else i)\n"),
+ "swap": ("DsSpec", "clets c (k + 1) r", "clets c (if k = 1 then 1 else k + 1) r"),
+ "anytype": ("TypSpec", "if n = DotSpec.ON then (if isO ss e then some e else none)", "if n = DotSpec.ON then (if isO ss e then some e else codeOf ss DotSpec.ON)"),
+ "arity": ("TypSpec", " ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i", ""),
+ "hide": ("TypSpec", "if okVar ss a && (pieces x.tail).length == 1 then", "if (pieces x.tail).length == 1 then"),
+ "field0": ("TypSpec", "let l := if s.ctrs = [] then s.flds else s.flds.tail\n", "let l := s.flds\n"),
+ "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (4, r1) else none")}
+CODE = {"row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
+ "zero": ("Typ", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 0 o)")}
+# RULE 2 OF THE DESIGN (OPTION_DESIGN.md): a match looks at a name or a call.  Without it for a user's own type (it stays for enums) nano accepts more programs of attack.py, and every one has Lean's values:
+# NO TEST HERE SHOWS THAT THE RULE IS NEEDED FOR THEM.  It is kept because the design decides it for all types alike.  The programs, by their scrutinee:
+SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)"); MORE = []
+def build(n, exe, src, f, a, b):
+    """a copy of nano with one change, and `exe` built from it"""
+    D = f"{O}/plant_{n}"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D + "/pkg"); subprocess.run(["cp", "-r", R + "/Nano", R + "/Spec", D], check=True); subprocess.run(["cp", "-r", f"{O}/{exe}/.lake", R + "/lean-toolchain", D + "/pkg"], check=True)
+    p = f"{D}/Nano/Lexer/{f}.lean"; t = open(p).read(); assert t.count(a) == 1, (n, t.count(a), "the planted mistake no longer fits"); open(p, "w").write(t.replace(a, b))
+    t = open(f"{O}/{exe}/lakefile.toml").read(); assert f'srcDir = "{R}"' in t; open(D + "/pkg/lakefile.toml", "w").write(t.replace(f'srcDir = "{R}"', f'srcDir = "{D}"'))
+    r = subprocess.run(["lake", "build", exe], cwd=D + "/pkg", capture_output=True, text=True); assert r.returncode == 0, (n, r.stdout[-1500:]); return D, f"{D}/pkg/.lake/build/bin/{exe}"
+def rules(n):
+    D, ck = build(n, "check", R, *RULES[n])
+    for a in (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
+        q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
+        if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"
+def code(n):
+    D, co = build(n, "code", R, *CODE[n]); L = [p for d in ("attack", "sums") for p in sorted(glob.glob(f"{O}/{d}/p*"))][:600]; assert L; open(D + "/l", "w").write("".join(x + "\n" for x in L))
+    k = subprocess.run([co, D + "/l"], capture_output=True, text=True, check=True).stdout.count("DIFFERS"); return f"found by code.lean: {k} texts differ" if k else None
+def scrut():
+    import attack
+    D, ck = build("scrut", "check", R, *SCRUT); T = [t[1:] for t in attack.T]; A = both.run(f"{O}/check/.lake/build/bin/check", D + "/a", T); B = both.run(ck, D + "/b", T); assert [l for l, _ in A] == [l for l, _ in B]
+    for (l, v) in B: assert not v.startswith("ok") or v[5:] == l, "a wrong answer without rule 2: the note above is out of date"
+    more = [T[i] for i in range(len(T)) if B[i][1].startswith("ok") and not A[i][1].startswith("ok")]; got = sorted(m for m in MORE for t in more if m in t)
+    if len(more) != len(MORE) or got != sorted(MORE): print("\n".join(more)); return None
+    return f"as written down: {len(more)} programs more, all with Lean's values"
+bad = 0; names = sys.argv[2:] or [*RULES, *CODE, "scrut"]
+for n in names:
+    r = rules(n) if n in RULES else code(n) if n in CODE else scrut(); print(f"plant {n}: {r or 'NOT FOUND'}", flush=True); bad += not r; shutil.rmtree(f"{O}/plant_{n}")
+print(f"plant: {len(names)} planted mistakes, {bad} not as expected"); sys.exit(1 if bad else 0)

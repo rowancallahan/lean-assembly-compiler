@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""user.py CHECK DIR facts|grid|sums [EVERY [FROM]] : `Option` and types with fields as a user writes them, through nano's rules (CHECK = numrule/check.lean), against Lean.  Nothing is lowered by hand here.
-Must hold: nano accepts => Lean accepts, with the same values.  facts: the programs of facts.txt, where Lean's answer is written down.  grid, sums: value x place x use of grid.py and sums.py,
+"""user.py CHECK DIR facts|natural|grid|sums [EVERY [FROM]] : `Option` and types with fields as a user writes them, through nano's rules (CHECK = numrule/check.lean), against Lean.  Nothing is lowered by hand here.
+Must hold: nano accepts => Lean accepts, with the same values.  facts: the programs of facts.txt, where Lean's answer is written down.  natural: the user's text of natural.py.  grid, sums: value x place x use of grid.py and sums.py,
 also the combinations that the two rules of the design refuse.  Exit 1 on a wrong accept or a wrong value, or if a value, place or use of step 1 has no accepted program."""
 import collections, os, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); CH, W, what = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
@@ -16,6 +16,11 @@ if what == "facts":
         if ok and (want is None or l is None or set(v[5:].split(";")) != {want}): bad += 1; print("  BAD", d, l, v)
         if not ok and want: ref[g] += 1; "-v" in sys.argv and print("  valid, refused:", v, "|", d[2][:200])
     print(f"facts: {len(L)} programs, Lean accepts {sum(d[1] != 'refused' for d in D)}, nano {acc}, bad {bad}; valid ones refused {dict(ref)}"); sys.exit(1 if bad else 0)
+if what == "natural":   # step 1: nano must accept them; the others need what it refuses for now
+    import natural
+    R = both.run(CH, W, [t[2] for t in natural.T]); bad = 0
+    for t, (l, v) in zip(natural.T, R): e = l is None or (v != "ok = " + l if t[1] == 1 else v.startswith("ok") and v != "ok = " + l); bad += e; print("BAD" if e else "ok ", t[0], "| step", t[1], "| nano", v[:60])
+    print(f"natural: {len(R)} programs, nano accepts {sum(v.startswith('ok') for _, v in R)}, bad {bad}"); sys.exit(1 if bad else 0)
 if what == "sums": import sums
 I = list(range(F, len(G.IT), E)); T = [G.HL + G.text(i, 0) + G.M for i in I]; R = both.run(CH, W, T); X, Y = both.report(T, R)
 A = [G.IT[i] for i, (_, v) in zip(I, R) if v.startswith("ok")]; V = [G.IT[i] for i, (l, v) in zip(I, R) if l is not None and not v.startswith("ok")]

@@ -323,7 +323,7 @@ def t215 (t u : Buf) (r i : UInt64) (o : Buf) : Buf × Buf :=
     else
       let (y, c) := if k == 8 then t232 t u h (x + 1) else (x, k0);
       let z := if c == 10 then 0 else bget t y;
-      let e := if 2 < t311 u c then 1 else if c == 0 then 0 else if bget t (t324 16777216 t (y + 1)) == 2 then 2 else 0;
+      let e := if 2 < t311 u c then k1 else if c == 0 then 0 else if bget t (t324 16777216 t (y + 1)) == 2 then 2 else 0;
       let m := if 0 < e then k1 else if c == 0 then (if bget t (g + 2) == 36 then (if x == g + 4 then (if bget t (t324 16777216 t (y + 1)) == 14 then 0 else 2) else 0) else 0) else 0;
       let o1 := t26 (t6 16777216 t i x o) 9;
       let o2 := if e == 0 then o1 else if e == 1 then t260 5 412333638158 o1 else t26 (t385 t u c o1) 6;

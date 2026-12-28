@@ -4,3 +4,10 @@
 rv2arm.lean | 100356212
 kernels (23) | 235013433
 self_S, per 1000 bytes | 9206322
+
+## Option and types with fields; two new inputs, types.lean and sums.lean (against c80d5875: rv2arm.lean and kernels +0.3 %, types.lean +2.0 %; green c134a4c6 refuses the two new inputs)
+rv2arm.lean | 100039802
+kernels (23) | 234763382
+types.lean | 40345804
+sums.lean | 42430343
+self_S, per 1000 bytes | 9258235

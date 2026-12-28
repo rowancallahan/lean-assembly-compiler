@@ -423,7 +423,7 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have ST : splitTok (2 :: t.drop (i + 1).toNat) = some ([2], t.drop (i + 1).toNat) := by
     simp only [splitTok, show ¬ ((2 : UInt64) = 5) by decide, show ¬ ((2 : UInt64) = 14) by decide, ite_false]
   rw [O0]
-  simp only [opnd, ST, Option.bind_some, ite_true, hia, hl, or_self, Bool.false_eq_true, ite_false, t215, show k0 = 0 from rfl, r5]
+  simp only [opnd, ST, Option.bind_some, ite_true, hia, hl, or_self, Bool.false_eq_true, ite_false, t215, show k0 = 0 from rfl, show k1 = 1 from rfl, r5]
   by_cases h6 : bget t (i + 1) = 6
   · -- `let ( x , y ) :=`
     obtain ⟨j1, j2, j3⟩ := word_at h6 (by decide) L

@@ -148,14 +148,16 @@ def flat (l : List (List (W × W) × FieldTy × Nat)) : List (W × Nat) := l.fla
 def recOf (rs : List Rec) (ss : List S) (n : W) (fs : List (W × FieldTy × Nat)) : Rec :=
   { name := chars n.tail, decl := .struct (fs.map fun f => (chars f.1.tail, f.2.1)), stands := pairs (fs.map fun f => fieldSh rs f.2.2),
     words := (mkS ss n (fs.map fun f => (f.1, f.2.2))).type, encoding := .undefined }
-/-- the record of the enum `n` with the constructors `cs`; `w`: the word after its name -/
-def recE (n : W) (cs : List W) (w : UInt64) : Rec :=
-  { name := chars n.tail, decl := if [IND] ++ n ++ [w] ++ cs.flatten = DotSpec.BOOL then .bool else .enum (cs.map fun c => chars c.tail) (eqOf w),
-    stands := .uw, words := [3], encoding := .undefined }
-/-- the record of the type `n` whose constructors have fields -/
-def recM (rs : List Rec) (ss : List S) (n : W) (cs : List (W × List (List (W × W) × FieldTy × Nat))) (w : UInt64) : Rec :=
-  { name := chars n.tail, decl := .sum (cs.map fun c => (chars c.1.tail, c.2.map fun g => ⟨g.1.map fun x => (chars x.1.tail, chars x.2.tail), g.2.1⟩)) (eqOf w),
-    stands := pairs (.uw :: (cs.flatMap fun c => flat c.2).map fun f => fieldSh rs f.2), words := (mkM ss n (cs.map fun c => (c.1, flat c.2))).type, encoding := .undefined }
+/-- the type `n` with the constructors `cs`: for the types stage (`TypSpec.top`), and its record; `w`: the word after its name -/
+def ctrT (ss : List S) (n : W) (cs : List (W × List (List (W × W) × FieldTy × Nat))) (w : UInt64) : S :=
+  if (cs.map fun c => (c.1, flat c.2)).all (·.2.isEmpty) then mkE n (cs.map (·.1)) (w != WHE) else mkM ss n (cs.map fun c => (c.1, flat c.2))
+def recI (rs : List Rec) (ss : List S) (n : W) (cs : List (W × List (List (W × W) × FieldTy × Nat))) (w : UInt64) : Rec :=
+  { name := chars n.tail
+    decl := if cs.all (·.2.isEmpty) then (if [IND] ++ n ++ [w] ++ (cs.map (·.1)).flatten = DotSpec.BOOL then .bool else .enum (cs.map fun c => chars c.1.tail) (eqOf w))
+      else .sum (cs.map fun c => (chars c.1.tail, c.2.map fun g => ⟨g.1.map fun x => (chars x.1.tail, chars x.2.tail), g.2.1⟩)) (eqOf w)
+    stands := if (cs.map fun c => (c.1, flat c.2)).all (·.2.isEmpty) then .uw else pairs ((((n, 1) :: (cs.map fun c => (c.1, flat c.2)).flatMap (·.2)) : List (W × Nat)).map fun f => fieldSh rs f.2)
+    words := (ctrT ss n cs w).type
+    encoding := .undefined }
 
 /-- the records of the declarations in the words the types stage reads (after `DotSpec.OPT`), in its own order (`TypSpec.addT`) -/
 def recs : Nat → List Rec → List S → W → Option (List Rec)
@@ -166,9 +168,7 @@ def recs : Nat → List Rec → List S → W → Option (List Rec)
       | _ :: r2 => (readFields ss (r2.length + 1) r2).bind fun (fs, r3) => recs f (rs ++ (recOf rs ss n fs).withO rs) (addT ss (mkS ss n (fs.map fun f => (f.1, f.2.2)))) r3
       | [] => none
     else if a = [IND] then (name r).bind fun (n, r1) => match r1 with
-      | w :: r2 => (readCtors ss (r2.length + 1) r2).bind fun (cs, r3) =>
-        if cs.all (flat ·.2 |>.isEmpty) then recs f (rs ++ (recE n (cs.map (·.1)) w).withO rs) (addT ss (mkE n (cs.map (·.1)) (w != WHE))) r3
-        else recs f (rs ++ (recM rs ss n cs w).withO rs) (addT ss (mkM ss n (cs.map fun c => (c.1, flat c.2)))) r3
+      | w :: r2 => (readCtors ss (r2.length + 1) r2).bind fun (cs, r3) => recs f (rs ++ (recI rs ss n cs w).withO rs) (addT ss (ctrT ss n cs w)) r3
       | [] => none
     else recs f rs ss r
 
