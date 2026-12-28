@@ -50,7 +50,7 @@ def two(f=data):  # two texts, often nearly the same
 @tool("comm")
 def _(): return bad(some("-1", "-2", "-3", "-12", "-23")), [sorted_text() for _ in range(2)], b""
 @tool("cmp")
-def _(): return some("-s"), two(), b""
+def _(): return ["-s"] * (R.random() < .25), two(), b""
 @tool("paste")
 def _(): return some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x"])) if R.random() < .5 else []), two(), b""
 @tool("nl")
@@ -186,6 +186,19 @@ def _():
     n = lambda: str(R.choice([1, 2, 3, 5, 10])); ad = R.choice(["", "", "", n(), "$", n() + "," + n(), n() + ",$", "0"] + ["0,5", "2,", "1,x"] * (R.random() < .1)); c = R.choice(["d", "p"] + ["s/%s/%s/%s" % (sword(), R.choice(["", "x", "ab", "b a"]), R.choice(["", "g"]))] * 3 + ["", "j", "s/a/b", "s/a/b/x", "dd", "s"] * (R.random() < .1))
     return ["-Q"] * (R.random() < .02) + some("-n") + [ad + c or "d"] if R.random() < .97 else R.choice([[], ["-n"]]), [], data([b"ab \n", b"aab\n", b"a\n", bytes(range(256))])
 
+def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
+    w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
+    if me[1]: return me == (b"", 1) and ref[1] == 1
+    return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
+CHECKS = {"tsort": tsort_ok}
+@tool("tsort")
+def _():
+    k = R.choice([2, 4, 9, 30, 120]); w = lambda n: bytes([97 + n % 26, 97 + n // 26][:1 + (n > 25)]); L = []
+    for _ in range(R.choice([0, 1, 3, 10, 60])):
+        a, b = R.randrange(k), R.randrange(k); a, b = (a, b) if R.random() < .03 else (min(a, b), max(a, b)); L += [w(a), w(b)]
+    if R.random() < .05: L.append(b"z")
+    return ["-Q"] * (R.random() < .01), [], b"".join(x + R.choice([b" ", b"\n", b"\t \n"]) for x in L)[:-1 if L and R.random() < .2 else None]
+
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
 assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
@@ -205,7 +218,7 @@ def one_tool(t):
         for k in range(N):
             a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
-            assert me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+            assert CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
     assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c

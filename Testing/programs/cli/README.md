@@ -1,7 +1,7 @@
 # Command line tools written for nano
 
-40 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
-[POSIX.md](POSIX.md) goes through the full list of 155: 40 done, 1 possible now, 16 in part, 83 need something nano lacks, 15 too big.
+41 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
+[POSIX.md](POSIX.md) goes through the full list of 155: 41 done, 16 in part, 83 need something nano lacks, 15 too big.
 
     ./build.sh OUT              # nano compiles all tools: OUT/cat, OUT/grep, .., and OUT/nanobox (no Lean needed)
     ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
@@ -16,7 +16,7 @@ A tool is made of its own file and the pieces of `lib/` that its header names; i
 ## The tools
 
 **full**: for all arguments, files and stdin (below 4 GiB, up to 255 arguments) the output and the exit status are what `spec` in `proofs/TOOL.lean` says, wrong options too. "Full" is about the options in this table, not about all of the real tool. **partial**: something smaller is proved.
-Each of them equals the real program in the fuzzing, except as the last column says. Everything is with `LC_ALL=C`.
+Each of them equals the real program in the fuzzing (`tsort`: is as right as the real one), except as the last column says. Everything is with `LC_ALL=C`.
 
 | tool | options | theorem | other than the real one |
 |---|---|---|---|
@@ -53,6 +53,7 @@ Each of them equals the real program in the fuzzing, except as the last column s
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -d -s`, ranges, classes, escapes | full | no `[=c=]` and `[c*n]`; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
+| `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
 | `unexpand` | `-a -t` | full | as `expand` |
 | `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
@@ -65,7 +66,7 @@ The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back
 
 ## What is proved and what is not
 * The theorems are about the tool's source, read as Lean. No `sorry`, only the three axioms of Lean; `prove.sh` checks both. That nano's compiled code computes the same is the compiler's theorem, which has conditions: enough memory, input up to 1 MiB, output below the buffer's capacity.
-* A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode` and `echo` have no spec that can be run.
+* A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode`, `echo` and `tsort` have no spec that can be run.
 * `Testing/trialexport/prove.sh check` ties nano's reading of a text to Lean's `m`. Run by hand on the first nine files on 2026-12-28, not on the tools that came later.
 * **Not proved:** `cli_x86.c` (it builds the input block from arguments, files and stdin, and gives back output and status) and the run of the compiler itself.
 * The proof work found one mistake that the fuzzer had not: `join -v 0` was taken as a plain `join`. **nano never gave a wrong result here, only refusals.**
@@ -76,7 +77,7 @@ Arguments, files and stdin together up to 1 MiB, all read before anything is wri
 What a header may say: `-- lib: A B` (pieces of `lib/`), `-- stdin: yes`, `-- files: 2` (the last two arguments are files) or `all`, `-- names: yes` (the program sees the file names too), `-- args: count` (the first byte is their number), `-- status: first` (the first output byte is the exit status), `-- empty: 1` (status 1 if nothing comes out).
 
 ## What was missing while writing them
-nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the first 35 tools (without dd, gettext, more, ngettext, sed) would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
+nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the first 35 tools (without dd, gettext, more, ngettext, sed, tsort) would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
 
 | wanted | helps | instead |
 |---|---|---|
@@ -106,14 +107,14 @@ What tools need from outside, seen in the 155:
 | messages on stderr | none, but all 35 are silent where the real one explains |
 
 ## One program with all tools
-`nanobox` holds the machine code of the 45 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)); `boot.c` there needs `new_headers.patch` for the headers `args: count`, `files: all` and `names`. As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
+`nanobox` holds the machine code of the 46 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
 For a theorem two things are missing: a tool gets the block without the program's name, and "the input without its first word" can't be made and passed on (`x.drop k`); and the proofs would have to follow the renaming, for want of namespaces.
 
 ## Ranking: what to add first
 1. **Lists as ordinary values** (match, a built list that can be read, a part of a list, functions that return a list without having the input). Rows 1, 5, 6, 7, 8: helps every tool, removes most of `lib/` and the largest part of the proofs, and is what `nanobox` with a theorem and pipes need. By far the most expensive one too: it is the question of memory.
 2. **Modules or at least namespaces.** Row 2: 32 tools, and with it one `nanobox` in one source. No new meaning, only names; the check that the pasted text is the proved text would go away.
 3. **Characters and strings as constants.** 27 tools. A literal is a number for the compiler; cheap, and the sources become readable.
-4. **`Bool` as a type of functions and variables.** 20 tools; cheap: 0 and 1 exist already.
+4. **`Bool` as a type of functions and variables.** 20 tools; cheap: 0 and 1 exist already. Mostly there: `Bool`, `==` and enums are in the candidate `keep_round1_batch_enum` (7575fd14), structures in green (c134a4c6). Not tried on these tools.
 5. **A refusal with a line and a reason.** Helps whoever writes the next tool at every step; no proof is touched if it is only the message.
 6. **Writing and creating files, stderr, reading in pieces.** The next utilities of the list can't start without it. A way that leaves `Spec` and the compiler as they are: [REQUESTS.md](REQUESTS.md), a design, nothing of it is built.
 

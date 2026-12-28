@@ -1,13 +1,13 @@
 # The utilities of POSIX.1-2024 and nano
 
-**155 utilities:** 40 done, 1 can be done now, 16 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
+**155 utilities:** 41 done, 0 can be done now, 16 a useful part can be done, 83 needs something nano lacks, 15 too big. 79 of them are also in BusyBox.
 
 Where the list comes from: the names of POSIX.1-2017 from Ubuntu's package `manpages-posix` 2017a; the site of the 2024 edition could not be reached (2026-12-28).
 The differences to 2024 are **from memory**: removed `fort77` and the eleven batch tools `qalter` .. `qsub`; `c99` became `c17`; added `gettext`, `msgfmt`, `ngettext`, `xgettext`, `readlink`, `realpath`, `timeout`.
 Not counted: the 15 special commands inside the shell (`break`, `:`, `.`, `eval`, `exec`, `exit`, `export`, ..). The BB column: BusyBox 1.36.1 as Ubuntu builds it has it (names only, no code was read).
 Done means: compiled by nano, fuzzed against the real tool, with a theorem; which options and what is proved is in README.md.
 
-## Done (40)
+## Done (41)
 
 | utility | BB | note |
 |---|---|---|
@@ -46,17 +46,12 @@ Done means: compiled by nano, fuzzed against the real tool, with a theorem; whic
 | `test` | yes | strings and numbers, up to 4 arguments; the file tests need files |
 | `tr` | yes | sets, ranges, classes, -d -s -c |
 | `true` | yes | always status 0 |
+| `tsort` |  | stdin; any right order, not GNU's |
 | `unexpand` | yes | -a -t |
 | `uniq` | yes | -c -d -u |
 | `uudecode` | yes | to stdout; theorem partial |
 | `uuencode` | yes | stdin, name and mode as arguments |
 | `wc` | yes | -l -w -c -m |
-
-## Can be done now, not started (1)
-
-| utility | BB | note |
-|---|---|---|
-| `tsort` |  | not done: several orders are right, so equal bytes is not the right statement |
 
 ## A useful part can be done, not started (16)
 
