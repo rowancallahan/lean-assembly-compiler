@@ -5,7 +5,7 @@ lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the wo
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
 end namespace section open private fun`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
 `DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
-as a pattern and as the whole body of a def.  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
+as a pattern and as the whole body of a def.  And ten ordinary names that Lean refuses in some places (`rec`, `_hyg`, .., the last ones of the list).  Generated with C's table `C.s83` from one list by Testing/scripts/kwres_gen.py; how the list was
 found: Testing/notes/LEX_KEYWORDS.md.  Rejecting a word Lean accepts only narrows nano; accepting one Lean rejects
 would break the strict subset, so the list errs on the side of more words. -/
 namespace KwRes
@@ -178,7 +178,17 @@ def resWords : List (List UInt8) :=
    [119, 104, 101, 114, 101],  -- where
    [119, 104, 105, 108, 101],  -- while
    [119, 105, 116, 104, 95, 119, 101, 97, 107, 95, 110, 97, 109, 101, 115, 112, 97, 99, 101],  -- with_weak_namespace
-   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101]]  -- without_expected_type
+   [119, 105, 116, 104, 111, 117, 116, 95, 101, 120, 112, 101, 99, 116, 101, 100, 95, 116, 121, 112, 101],  -- without_expected_type
+   [95, 104, 121, 103],  -- _hyg
+   [95, 114, 111, 111, 116, 95],  -- _root_
+   [95, 117, 110, 115, 97, 102, 101, 95, 114, 101, 99],  -- _unsafe_rec
+   [101, 110, 117, 109, 84, 111, 66, 105, 116, 86, 101, 99],  -- enumToBitVec
+   [101, 110, 117, 109, 84, 111, 66, 105, 116, 86, 101, 99, 95, 108, 101],  -- enumToBitVec_le
+   [101, 113, 95, 105, 102, 102, 95, 101, 110, 117, 109, 84, 111, 66, 105, 116, 86, 101, 99, 95, 101, 113],  -- eq_iff_enumToBitVec_eq
+   [114, 101, 99],  -- rec
+   [103, 105, 118, 101, 110],  -- given
+   [114, 101, 113, 117, 105, 114, 101, 115],  -- requires
+   [101, 110, 115, 117, 114, 101, 115]]  -- ensures
 
 /-- `w` is no identifier: it starts with `'` or is a keyword -/
 def reserved (w : List UInt8) : Bool := w.head? == some 39 || resWords.contains w
