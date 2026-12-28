@@ -8,10 +8,9 @@ one.  It knows the type of every name and removes user structures: the parser re
   `P.mk a b`, `⟨ a , b ⟩`, `{ x := a , y := b }`   `( a , b )`
   `{ p with y := b }`                          `( p.x , b )`
 
-THE TABLE.  A type is a code: 1 every type without a structure (the parser checks those), `k + 2` row `k` of `ss`; 0: not known.
-The first two rows are `Buf` (code 2) and `List UInt8` (3), types without fields that a field may have (`base`); then the structures.
-A value of a plain type is 1 or, if a field gives its type, 2 or 3: these three agree with each other here (`norm`), the parser and the
-field's `@` (below) tell them apart.
+THE TABLE.  A type is a code: 1 every type without a structure (the parser checks those), 2 `Buf` and 3 `List UInt8` where a field has
+this type, `k + 4` structure or enum `k`; 0: not known.  1, 2 and 3 agree with each other here (`norm`): the parser and the field's `@`
+(below) tell them apart.
 `ss` has a row per structure, `ds` the codes of each def's parameters and result, `env` the code of each local name.
 TYPING IS NOMINAL: where one of two types that must agree is a structure the codes must be equal, so two structures with the
 same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`, `{ }` and `{ p with }` need a known expected type:
@@ -95,6 +94,8 @@ def sep (k : UInt64) : List W → W
   | [a] => a
   | a :: r => a ++ [k] ++ sep k r
 
+/-- the plain types are one type for this stage -/
+def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 then 1 else c
 /-- the `let`s that split `cur` into the fields: the first, then the rest -/
 def splits : Nat → W → List Fld → W
   | _, _, [] => []
@@ -102,10 +103,10 @@ def splits : Nat → W → List Fld → W
   | _, cur, [a, b] => [2, 6] ++ dot a.name ++ [15] ++ dot b.name ++ [7, 9] ++ cur ++ [13]
   | j, cur, a :: r => [2, 6] ++ dot a.name ++ [15] ++ rest j ++ [7, 9] ++ cur ++ [13] ++ splits (j + 1) (rest j) r
 
-def row (ss : List S) (c : Nat) : Option S := if c < 2 then none else ss[c - 2]?
+def row (ss : List S) (c : Nat) : Option S := if c < 4 then none else ss[c - 4]?
 
 /-- the type words, the value of variable `n` and the splitting of variable `n`, for a type code -/
-def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => [3]
+def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if c = 2 then [36] else if c = 3 then [37, 38] else [3]
 def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.val | none => n
 def splitW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.split | none => []
 
@@ -116,10 +117,6 @@ def mkS (ss : List S) (n : W) (fs : List (W × Nat)) : S :=
     val := [6] ++ sep 15 (fl.map (·.val)) ++ [7],
     split := splits 0 [H, 0] fl ++ (fs.map fun (x, c) => splitW ss c (dot x)).flatten }
 
-/-- the plain types that a field may have besides `UInt64`, as rows without fields (no text can write their names) -/
-def base : List S := [{ name := [], flds := [], type := [36], val := [H, 0], split := [] }, { name := [0], flds := [], type := [37, 38], val := [H, 0], split := [] }]
-/-- the plain types are one type for this stage -/
-def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 then 1 else c
 
 /-! ## enums: a type without fields that is a word for the parser; constructor `i` has the value `( @ ( i ) )` -/
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
@@ -132,7 +129,7 @@ def isQ (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctr
 def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctrs.isEmpty | none => false
 
 /-! ## names -/
-def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 2)
+def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 4)
 /-- a name a def, a parameter, a `let` or a field may bind: no dot, not a structure's name -/
 def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail).length == 1
 
@@ -595,9 +592,9 @@ def occurs (n : W) : Nat → W → Bool
 `@` (`AscSpec.dsA` has put it there if the text has a `let x : UInt64 :=`); fewer than 2^24 words out -/
 def tyDs (ts : W) : Option W :=
   if noTy (ts.length + 1) ts then some ts else
-  (top (ts.length + 1) base [] ts).bind fun o =>
-    let o := (if occurs BID (o.length + 1) o then BDEF else []) ++ (if occurs LID (o.length + 1) o then LDEF else []) ++ o
-    let o' := if occurs UID (o.length + 1) o && !occurs UID (ts.length + 1) ts then AscSpec.IDDEF ++ o else o
+  (top (ts.length + 1) [] [] ts).bind fun o =>
+    let has (n : W) (d : W) : W := if occurs n (o.length + 1) o then d else []
+    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ has BID BDEF ++ has LID LDEF ++ o
     if o'.length < 2 ^ 24 then some o' else none
 
 end TypSpec
