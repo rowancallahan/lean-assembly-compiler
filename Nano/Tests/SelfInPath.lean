@@ -48,6 +48,12 @@ theorem loopRun_big (fz fs : List W → Out) (env : List W) :
       match ← fs env1 with
       | .inl v => pure v
       | .inr st => loopRun fz fs 16777215 (← setSlots env1 1 st)) := rfl
+theorem loopRun_big3 (fz fs : List W → Out) (env : List W) :
+    loopRun fz fs 50331648 env = (do
+      let env1 ← setSlots env 0 [.w (UInt64.ofNat 50331647)]
+      match ← fs env1 with
+      | .inl v => pure v
+      | .inr st => loopRun fz fs 50331647 (← setSlots env1 1 st)) := rfl
 theorem loopRun_big2 (fz fs : List W → Out) (env : List W) :
     loopRun fz fs 16777215 env = (do
       let env1 ← setSlots env 0 [.w (UInt64.ofNat 16777214)]
@@ -157,17 +163,37 @@ theorem g28h (ms : List Fn) (G11 : Fn) (h11 : ms[117]? = some G11) (e11 : G11 [.
   simp [PC.b193, ev, evL, NanoMain.val, prim, h11, e11, bind, Except.bind, pure, Except.pure]
 theorem X28h : F [] 193 PC.d193 [.b []] = .ok [.b []] := g28h _ _ (cal 117 193 PC.d117 rfl) X27
 
-/-! `t128`: the definition forms, the counter stage, the pipeline pass, the condition stage, the match desugaring -/
-theorem g28g (ms : List Fn) (G45 G30 G41 G127 G152 : Fn)
+/-! comparisons as values on no tokens: `t343` ends at once, so `t344` returns the empty Buf -/
+theorem X0e : F [] 89 PC.d89 [.b [], .w 0] = .ok [.w 1] := by
+  have h := exact (ok_89 [] _ (by decide) (good 89 (by decide)) [] 0) (quiet [] 89 (by decide) (by decide) _)
+  have e : C.t0 [] 0 = 1 := by decide
+  simpa [enc, Enc.enc, e, F] using h
+theorem Xk0 : F [] 1 PC.d1 [] = .ok [.w 0] :=
+  exact (ok_1 [] _ (by decide) (good 1 (by decide))) (quiet [] 1 (by decide) (by decide) _)
+theorem g343 (ms : List Fn) (G0 K0 : Fn) (h0 : ms[89]? = some G0) (e0 : G0 [.b [], .w 0] = .ok [.w 1]) (h1 : ms[1]? = some K0) (e1 : K0 [] = .ok [.w 0]) :
+    defMean [] κC ms PC.d206 [.w 50331648, .b [], .w 0, .w 0, .b [0], .w 0, .b []] = .ok [.b []] := by
+  simp only [defMean, PC.d206, ev]
+  simp [loopRun_big3, PC.z206, PC.s206, ev, evL, NanoMain.val, prim, setSlots, show binop 4 0 7 = .ok 0 from rfl, h0, e0, h1, e1, bind, Except.bind, pure, Except.pure]
+theorem X343 : F [] 206 PC.d206 [.w 50331648, .b [], .w 0, .w 0, .b [0], .w 0, .b []] = .ok [.b []] := g343 _ _ _ (cal 89 206 PC.d89 rfl) X0e (cal 1 206 PC.d1 rfl) Xk0
+theorem push0 : push κC [] 0 = .ok [.b [0]] := by simp [push, κC]
+theorem g344 (ms : List Fn) (G343 : Fn) (h343 : ms[206]? = some G343)
+    (e343 : G343 [.w 50331648, .b [], .w 0, .w 0, .b [0], .w 0, .b []] = .ok [.b []]) : defMean [] κC ms PC.d207 [.b []] = .ok [.b []] := by
+  simp only [defMean, PC.d207]
+  simp [PC.b207, ev, evL, NanoMain.val, prim, setSlots, push0, h343, e343, bind, Except.bind, pure, Except.pure]
+theorem X344 : F [] 207 PC.d207 [.b []] = .ok [.b []] := g344 _ _ (cal 206 207 PC.d206 rfl) X343
+
+/-! `t128`: the definition forms, the counter stage, the pipeline pass, the values, the condition stage, the match desugaring -/
+theorem g28g (ms : List Fn) (G45 G30 G41 G127 G152 G344 : Fn)
     (h45 : ms[120]? = some G45) (e45 : G45 [.b []] = .ok [.b []]) (h30 : ms[134]? = some G30) (e30 : G30 [.b []] = .ok [.b []])
     (h41 : ms[145]? = some G41) (e41 : G41 [.b []] = .ok [.b []]) (h127 : ms[176]? = some G127) (e127 : G127 [.b []] = .ok [.b []])
-    (h152 : ms[193]? = some G152) (e152 : G152 [.b []] = .ok [.b []]) :
+    (h152 : ms[193]? = some G152) (e152 : G152 [.b []] = .ok [.b []])
+    (h344 : ms[207]? = some G344) (e344 : G344 [.b []] = .ok [.b []]) :
     defMean [] κC ms PC.d208 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d208]
-  simp [PC.b208, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, h152, e152, bind, Except.bind, pure, Except.pure]
+  simp [PC.b208, ev, evL, NanoMain.val, h45, e45, h30, e30, h41, e41, h127, e127, h152, e152, h344, e344, bind, Except.bind, pure, Except.pure]
 theorem X28g : F [] 208 PC.d208 [.b []] = .ok [.b []] :=
-  g28g _ _ _ _ _ _ (cal 120 208 PC.d120 rfl) X28a (cal 134 208 PC.d134 rfl) X28b (cal 145 208 PC.d145 rfl) X28d
-    (cal 176 208 PC.d176 rfl) X28f (cal 193 208 PC.d193 rfl) X28h
+  g28g _ _ _ _ _ _ _ (cal 120 208 PC.d120 rfl) X28a (cal 134 208 PC.d134 rfl) X28b (cal 145 208 PC.d145 rfl) X28d
+    (cal 176 208 PC.d176 rfl) X28f (cal 193 208 PC.d193 rfl) X28h (cal 207 208 PC.d207 rfl) X344
 
 /-! the operator pass on no tokens: `t96` (push-free) finds no operator form, so `t97` returns its input -/
 theorem X96 : F [] 156 PC.d156 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 1] := by
