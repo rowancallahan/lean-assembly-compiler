@@ -32,7 +32,7 @@
 #                (comparisons, pipes, newline lets, match forms, variable shifts, UInt32, ascription, fuel, trivia, prefix operators, literal-only operands) vs Lean; mathlib: Nano/Lib (math library) builds, its theorems use the 3 standard axioms,
 #                bridge/ MathE2E.lean (emitXs accepts the library programs), Testing/nano/lib/math_diff.py
 #                (RISC-V = ARM = Sem = Lean #eval = Lean's own defs, NL random cases per op)
-#                type_place: fuzz/type_place.py, every value type in every place vs Lean (TPSTEP=1: all programs);
+#                type_place: fuzz/type_place.py, every value type in every place vs Lean (TPSTEP=1: all programs); type_place_struct: with structures (TPSTRUCT=1: all);
 #                numrule: numrule/run.sh, which numbers are Nat and which UInt64: NR programs in each of 3 modes vs Lean, and
 #                every mode must find a mistake planted in the rule; Testing/notes/NUM_RULE.md
 #                stages: stage/stages.py: every must-reject program is refused by the stage it was written for (stages.txt)
@@ -328,6 +328,10 @@ s_type_place() {  # every value type in every place, used and unused, vs Lean (f
   STEP=${TPSTEP:-7} python3 $V/fuzz/type_place.py "$W/tp" | tee "$W/tp.out"
   grep -q '^type_place: OK$' "$W/tp.out"
 }
+s_type_place_struct() {  # the same with structures as values, places and ways a value travels: every 61st program, about 3 min; TPSTRUCT=1: all, about 85 min
+  STRUCT=1 STEP=${TPSTRUCT:-61} python3 $V/fuzz/type_place.py "$W/tps" | tee "$W/tps.out"
+  grep -q '^type_place: OK$' "$W/tps.out"
+}
 s_fuzz_qemu() { prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main; REFPKG=${REFPKG:-$rp} python3 $V/fuzz/qfuzz.py "$SEED" "$NQ" "$W/qf" 3 | tee "$W/qf.out"; ! grep -q "ALARM" "$W/qf.out"; }
 s_varshift() {  # variable shift amounts (Testing/notes/VAR_SHIFT.md): RISC-V = ARM (= x86-64) = Sem = Lean = model; amount forms vs Lean
   prep_run; local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
@@ -465,6 +469,7 @@ bg rv_leanchecker s_rv_leanchecker
 step selfhost s_selfhost
 step fuzz_lean s_fuzz_lean
 step type_place s_type_place
+step type_place_struct s_type_place_struct
 step numrule s_numrule
 step structnative s_structnative
 step stages s_stages
