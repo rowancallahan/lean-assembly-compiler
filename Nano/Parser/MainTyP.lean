@@ -190,7 +190,7 @@ theorem setK_append (Γ : List (Option Kd)) (s : Nat) (a b : List Kd) (h : s + a
 
 theorem tyShape_fits {t : Ty} {s : Sh} (h : tyShape t = some s) : t.fits s.kinds := by
   cases t with
-  | s s' => simp [tyShape] at h; obtain ⟨-, rfl⟩ := h; rfl
+  | s s' => simp [tyShape] at h; subst h; rfl
   | lit => simp [tyShape] at h; subst h; rfl
   | inp => simp [tyShape] at h
   | bot => simp [tyShape] at h
@@ -198,7 +198,6 @@ theorem tyShape_fits {t : Ty} {s : Sh} (h : tyShape t = some s) : t.fits s.kinds
 theorem tyLet_fits {t : Ty} {s : Sh} (h : tyLet t = some s) : t.fits s.kinds := by
   unfold tyLet at h
   split at h
-  · cases h; rfl
   · cases h; rfl
   · exact tyShape_fits h
 
@@ -589,7 +588,7 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
     TyDef (defs.map sigOf ++ [sigOf di]) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
   obtain ⟨hE, -⟩ := p_all fuel
   cases pDef_inv h with
-  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have hF := stateKinds_nf false (revSt.reverse.eraseIdx j)
     rw [← hps] at hF
     have hx := join_s hts; subst hx
@@ -622,7 +621,7 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
       · rcases List.mem_cons.1 he with rfl | he
         · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
         · exact (eS.mono (by omega)).2.2 e he hf
-  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
     obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hsl
     have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hsl] at this; exact this
     obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hb

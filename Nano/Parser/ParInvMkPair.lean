@@ -94,13 +94,13 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
       have zy : pY = 0 := by rw [fY.2.2.2.2, hpy]; rfl
       simp only [zx, zy, beq_self_eq_true, ite_true] at hs ⊢
       have hs2 : bget (v10 16777216 h1 dX dY 0) 0 ≠ 0 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
-      obtain ⟨nl, nr, hsum, R2⟩ := rep_intern R1 dX dY l rr sX sY hlw hrw hs2
+      obtain ⟨hsum, R2⟩ := rep_intern R1 dX dY l rr sX sY hlw hrw hs2
       have w2 : ShOpt (v10 16777216 h1 dX dY 0) (bget (v10 16777216 h1 dX dY 0) 25) (some (.p l rr)) :=
         R2.ty _ rfl
       obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 2 6 2 0 (some (.p l rr)) false _ w2 (by decide) (fun _ _ => ⟨by decide, by decide⟩)
         (by decide) hs
       refine ⟨[], st', ?_, R3⟩
-      simp only [stepF, evs, hl, hr, hpx, hpy, Bool.or_false, Bool.false_eq_true, ite_false, nl, nr, or_self,
+      simp only [stepF, evs, hl, hr, hpx, hpy, Bool.or_false, Bool.false_eq_true, ite_false,
         show ¬ 2 ^ 20 ≤ l.width + rr.width by omega]
       rw [show (vy :: vx :: rest) = st.vals from evs.symm, em]; rfl
     · have zy : pY = 1 := by rw [fY.2.2.2.2, hpy]; rfl

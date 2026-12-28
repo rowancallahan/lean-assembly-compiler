@@ -6,11 +6,6 @@ import Nano.Parser.ParRunSelf
 namespace ParRun
 open ParSpec
 
-theorem noPair {ps : List Ps} (h : ∀ p ∈ ps, (psCode p).nnt = true) : (ps.any fun p => match p with | .sh s => s.pairN | _ => false) = false := by
-  rw [List.any_eq_false]; intro p hp
-  have := h p hp
-  cases p <;> simp_all [psCode, Sh.pairN_of_nnt]
-
 theorem tyOk_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hb : t ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false)
     (hs : joinS v.sh (some s) = some (some s)) : tyOk s t = true := by
   have js := joinS_some hs

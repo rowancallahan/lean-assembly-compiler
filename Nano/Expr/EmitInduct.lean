@@ -78,9 +78,9 @@ abbrev LetPairCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (s w : Na
 
 /-- a 2-tuple -/
 abbrev PairCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (a b : Na) (ax bx : X) (A B : Sh),
-  emit cx bs (expSplit exp).1 a = some (ax, some A) → emit cx bs (expSplit exp).2 b = some (bx, some B) →
-  (agree A (expSplit exp).1 = true) ∧ (agree B (expSplit exp).2 = true) →
-  ME bs (expSplit exp).1 a ax (some A) → ME bs (expSplit exp).2 b bx (some B) →
+  emit cx bs (expP cx.defs bs exp a b).1 a = some (ax, some A) → emit cx bs (expP cx.defs bs exp a b).2 b = some (bx, some B) →
+  (agree A (expP cx.defs bs exp a b).1 = true) ∧ (agree B (expP cx.defs bs exp a b).2 = true) →
+  ME bs (expP cx.defs bs exp a b).1 a ax (some A) → ME bs (expP cx.defs bs exp a b).2 b bx (some B) →
   ME bs exp (.pair [a, b]) (apps (.c "Prod.mk" [0, 0]) [shTy A, shTy B, ax, bx]) (some (.p A B))
 
 /-- the call of another def -/
@@ -231,9 +231,9 @@ theorem emit_pair {ME : MotN} (c : PairCl cx ME) {a b : Na} (iha : EH cx ME a) (
     EH cx ME (.pair [a, b]) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
+  rcases h1 : emit cx bs (expP cx.defs bs exp a b).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
+  rcases h2 : emit cx bs (expP cx.defs bs exp a b).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   rcases sa with _ | A <;> simp only at h
   · cases h

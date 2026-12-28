@@ -200,6 +200,11 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .prim p _ => p == 1
   | _ => false
 
+/-- the shapes to ask a tuple's fields for: `expSplit`; if none is known, Nat for a Nat: `(if c then 3 else k, a)` -/
+def expP (ds : List DefI) (bs : Bs) (exp : Option Sh) (a b : Na) : Option Sh × Option Sh :=
+  let n (e : Na) := if natE ds bs e then some Sh.nt else none
+  ((expSplit exp).1 <|> n a, (expSplit exp).2 <|> n b)
+
 def nameS (n : List Nat) : String := String.ofList (n.map Char.ofNat)
 
 /-- leading input parameters: their count and the rest -/
@@ -259,7 +264,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
       let (bx, bsh) ← emit cx ((s, .sh vsh) :: bs) exp b
       some (.lt true (shTy vsh) vx bx, bsh)
   | .pair [a, b] => do
-    let (ea, eb) := expSplit exp
+    let (ea, eb) := expP cx.defs bs exp a b
     let (ax, sa) ← emit cx bs ea a
     let (bx, sb) ← emit cx bs eb b
     let A ← sa

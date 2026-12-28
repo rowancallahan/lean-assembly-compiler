@@ -155,7 +155,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     | 0, h3 => exact absurd h3.zero_nil.1 (by simp)
     | n2 + 1, h3 =>
     obtain ⟨k4, st3, hs4, h4⟩ := h3.head
-    obtain ⟨y, x, rest, l, rr, hv4, hxl, hyr, hxp, _, hl, hrr, rfl, hst3⟩ := mkPair_inv hs4
+    obtain ⟨y, x, rest, l, rr, hv4, hxl, hyr, hxp, _, rfl, hst3⟩ := mkPair_inv hs4
     rw [hp2.vals] at hv4; simp only [List.cons.injEq] at hv4; obtain ⟨rfl, hv4⟩ := hv4
     rw [hpE.vals] at hv4; simp only [List.cons.injEq] at hv4; obtain ⟨rfl, rfl⟩ := hv4
     simp only [List.nil_append] at h4
@@ -171,16 +171,12 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     · rw [hst3]; simp; omega
     · rw [hst3]; have := hpE.nx; simp at this ⊢; omega
     · rw [hst3]; simp; omega
-    · intro s hs; cases hs
-      have hnn1 := hnvE.getD (d := .uw) rfl; have hnn2 := hnv2.getD (d := .uw) rfl
-      rw [hxl] at hnn1; rw [hyr] at hnn2
-      simp [Sh.nnt, hl, hrr, hnn1, hnn2]
+    · intro s _; rfl
     have hok := hvt.self
     have hni := nodeOK_pair_noInp hok
     have hne := hni e (by simp); have hnw := hni w (by simp)
     obtain ⟨t, ht', hpt, hSPe, hf⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows] using this)
-    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
-      (by rw [hyr]; exact hrr) hnw
+    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this) hnw
     refine ⟨.s (.p l rr), ⟨by simp [RN.sh], by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
       (by show _ = false; rw [pairNode_toNd hne hnw]; rfl),
       fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (bm_eq_one.mpr hm), fun f hf' _ => ?_⟩
@@ -208,7 +204,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
         exact ⟨a', t', by simpa [htl] using hr'⟩
     obtain ⟨a', t', hfirst⟩ := hfirst
     rw [ht, pApp_paren, pAtom_paren, hfirst]; simp only [Option.bind_some, hr2]
-    rw [pE']; simp only [Option.bind_some, fld_shape ht' (hnvE.getD rfl) (by rw [hxl]; exact hl) hb hne hxp, hr2]
+    rw [pE']; simp only [Option.bind_some, fld_shape ht' hb hne hxp, hr2]
     rw [p2]
     simp [hxl, hyr, pairNode_toNd hne hnw, hst3]
 

@@ -361,9 +361,9 @@ theorem pair_case_c {a b : Na} (iha : EPc cx a) (ihb : EPc cx b) : EPc cx (.pair
   intro bs exp x os h
   have hPm := CQ_consts cx "Prod.mk" (by decide)
   simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
+  rcases h1 : emit cx bs (expP cx.defs bs exp a b).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
+  rcases h2 : emit cx bs (expP cx.defs bs exp a b).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   rcases sa with _ | A <;> simp only at h
   · cases h
@@ -1174,9 +1174,9 @@ theorem pair_case_s {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.pair
   intro hn bs d exp x os hbs h
   simp only [nsc, nscL, Bool.and_true, Bool.and_eq_true] at hn
   simp only [emit, bind, Option.bind] at h
-  rcases h1 : emit cx bs (expSplit exp).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
+  rcases h1 : emit cx bs (expP cx.defs bs exp a b).1 a with _ | ⟨ax, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : emit cx bs (expSplit exp).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
+  rcases h2 : emit cx bs (expP cx.defs bs exp a b).2 b with _ | ⟨bx, sb⟩ <;> rw [h2] at h <;> simp only at h
   · cases h
   rcases sa with _ | A <;> simp only at h
   · cases h

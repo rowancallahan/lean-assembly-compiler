@@ -1043,8 +1043,6 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, ite_false, hlp, hA, Option.bind_some, List.reverse_append,
       List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.length_reverse]
     simp only [← List.reverse_cons, ← List.reverse_append, List.append_assoc, List.singleton_append, List.reverse_reverse, List.length_reverse, hr1, hjc, hjn, Bool.not_true, Bool.false_eq_true, ite_false, hei]
-    have hN1 : (trRes res).pairN = false := Sh.pairN_of_nnt hres
-    have hN2 := noPair fun p hp => (hpsP p hp).2
     have hnpw : C.npw = 1 + List.foldl (fun x1 x2 => x1 + x2) 0 (List.map Ps.width (stateKinds false ts)) := by
       rw [hfn, foldl_add_eq_sum]
     rw [hnpw] at hZ
@@ -1059,7 +1057,6 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hw20 : (trRes res).width < 2 ^ 20 := by have := hcap2; rw [hcur7] at this; simpa [cw] using this
     have hn20 : S7.nx < 2 ^ 20 := by simpa using hcap1
     rw [hcur7, loopNode_toNd hzi hsi]
-    simp only [hN1, hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, ite_false]
-    exact ite_eq_right fun h => by rw [Bool.false_or] at h; exact Bool.noConfusion (h.symm.trans hN2)
+    simp only [hnpw, show ¬ (2 ^ 20 ≤ S7.nx ∨ 2 ^ 20 ≤ (trRes res).width) by omega, ite_false]
 
 end ParRun

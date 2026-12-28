@@ -174,13 +174,11 @@ theorem STy.inp_inv {C bs tl nx a nx'} (h : STy C bs tl nx a .inp nx') : (∃ s,
 
 theorem tyShape_hasN {t : Ty} {s : Sh} (h : tyShape t = some s) : tyShape (.s s) = some s := by
   cases t with
-  | s s' => simp only [tyShape] at h; split at h <;> cases h; rename_i hn; simp [tyShape, hn]
+  | s s' => rfl
   | lit => cases h; rfl
   | _ => cases h
 theorem tyShape_pair {a b : Sh} {ta tb : Ty} (ha : tyShape ta = some a) (hb : tyShape tb = some b) : tyShape (.s (.p a b)) = some (.p a b) := by
-  have h1 := tyShape_hasN ha; have h2 := tyShape_hasN hb
-  simp only [tyShape] at h1 h2 ⊢
-  cases h3 : a.hasN <;> cases h4 : b.hasN <;> simp_all [Sh.hasN]
+  rfl
 
 def scOf (cx : ParSpec.Cx) : SC := ⟨cx.defs, cx.self, cx.sres⟩
 
@@ -791,7 +789,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     (h : pDef fuel defs ts = some (di, da, r)) :
     (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none := by
   cases pDef_inv h with
-  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hN hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf false _
     simp only [NanoMain.width_sum] at hnpw
     subst hnpw
@@ -813,7 +811,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
         armPat_sd _ _ _ _ _ (Nat.le_refl _) hs1]
     rw [e1]; rw [e2] at a1
     simp only [annot, bind, a1, a3, Option.bind_some, pure]
-  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hN hb htb hb1 hb2 =>
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
     obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 false env ps npw hsl
     have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
     subst hnpw

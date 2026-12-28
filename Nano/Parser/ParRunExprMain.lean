@@ -549,27 +549,23 @@ theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.
   rw [RN.toNd_mk]; simp [RN.toNdL, hv, hb]
 
 /-- a tuple's or a field's ParSpec shape is its machine shape (a plain number: UInt64) -/
-theorem fld_shape {v : RN} {tv : Ty} (hrel : TyRel v tv) (hnn : (v.sh.getD .uw).nnt = true) (hnt : v.sh.getD .uw ≠ .nt)
+theorem fld_shape {v : RN} {tv : Ty} (hrel : TyRel v tv)
     (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyShape tv = some (v.sh.getD .uw) := by
   have e := hrel.shE hb hp
-  rw [e] at hnn hnt ⊢
+  rw [e]
   cases tv with
-  | s s => simp only [tyS, Option.getD_some] at hnn hnt ⊢; simp [tyShape, Sh.hasN_of_nnt hnn hnt]
+  | s s => rfl
   | lit => rfl
   | inp => rw [hrel.1] at hi; cases hi
   | bot => exact absurd rfl hb
 
 /-- the variable of a `let` has the value's machine shape (a plain number: Nat) -/
-theorem let_shape {v : RN} {tv : Ty} (hrel : TyRel v tv) (hnn : ShNN v.sh)
+theorem let_shape {v : RN} {tv : Ty} (hrel : TyRel v tv)
     (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyLet tv = some (v.sh.getD .nt) := by
   have e := hrel.shE hb hp
-  rw [e] at hnn ⊢
+  rw [e]
   cases tv with
-  | s s =>
-    by_cases h : s = .nt
-    · subst h; rfl
-    · have : tyLet (.s s) = tyShape (.s s) := by cases s <;> first | rfl | exact absurd rfl h
-      rw [this]; simp only [tyS, Option.getD_some]; simp [tyShape, Sh.hasN_of_nnt (hnn s rfl) h]
+  | s s => rfl
   | lit => rfl
   | inp => rw [hrel.1] at hi; cases hi
   | bot => exact absurd rfl hb
@@ -688,7 +684,7 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       rw [hopB] at pB
       simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
       have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
-      have hshape := let_shape htv hnvV hvb hnv (pend_of hptv pV)
+      have hshape := let_shape htv hvb hnv (pend_of hptv pV)
       rw [ht, pExpr_let, pV]; simp only [Option.bind_some, hshape, hr2]
       rw [cw_getD] at pB
       rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, cw_getD]
@@ -774,17 +770,14 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     simp only [Option.some.injEq] at hv7 hr2 hx'; subst hx'
     rw [hpV.vals] at hv7; injection hv7 with hv7 hrest; subst hv7 hrest
     simp only [List.cons_append, List.nil_append] at h7
-    have hsnn := hnvV _ hsv
-    simp only [Sh.nnt, Bool.and_eq_true, bne_iff_ne, ne_eq] at hsnn
-    obtain ⟨⟨⟨hl, hrr⟩, hlnn⟩, hrnn⟩ := hsnn
     -- the body, in the context extended by both components
     have hc1 : CxRel { stV with binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩] } { cx with env := (x, stV.nx, .sh l) :: cx.env } :=
       CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) rfl rfl rfl rfl
     have hcB := CxRel.push (x := y) (slot := stV.nx + l.width) (s := rr) hc1
       (st' := { stV with toks := r2, nx := stV.nx + cw v.sh, stash := some x, binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩, ⟨y, stV.nx + l.width, some rr, false⟩] }) (by simp) rfl rfl rfl
     have hn1 : CxNN { stV with binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩] } :=
-      CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => by cases h; exact hlnn) rfl rfl rfl
-    have hnB := CxNN.push (bd := ⟨y, stV.nx + l.width, some rr, false⟩) hn1 (fun s h => by cases h; exact hrnn)
+      CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => rfl) rfl rfl rfl
+    have hnB := CxNN.push (bd := ⟨y, stV.nx + l.width, some rr, false⟩) hn1 (fun s h => rfl)
       (st' := { stV with toks := r2, nx := stV.nx + cw v.sh, stash := some x, binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩, ⟨y, stV.nx + l.width, some rr, false⟩] }) (by simp) rfl rfl
     obtain ⟨b, stB, nB, hnB', hpB, hltB, hB, hstopB, hnvB, hspB⟩ :=
       hE nV (by omega) (bm (md == 1)) _ _ fin _ (by cases md == 1 <;> simp [bm]) h7 hcB hnB
@@ -836,8 +829,7 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     rw [hopB] at pB
     simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
     have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
-    have hnnt : (Sh.p l rr).nnt = true := by simp [Sh.nnt, hl, hrr, hlnn, hrnn]
-    have hshape := fld_shape htv (by rw [hsv]; exact hnnt) (by rw [hsv]; simp) hvb hnv (pend_of hptv pV)
+    have hshape := fld_shape htv hvb hnv (pend_of hptv pV)
     rw [hsv, Option.getD_some] at hshape
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
     rw [hsv] at pB; simp only [cw, Sh.width] at pB

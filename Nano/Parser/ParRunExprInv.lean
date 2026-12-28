@@ -94,7 +94,7 @@ theorem tupRest_inv {st k st'} (h : stepF .tupRest st = some (k, st')) :
 
 theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
     ∃ y x rest l r, st.vals = y :: x :: rest ∧ x.sh.getD .uw = l ∧ y.sh.getD .uw = r ∧ x.pend = false ∧ y.pend = false ∧
-      l ≠ .nt ∧ r ≠ .nt ∧ k = [] ∧
+      k = [] ∧
       st' = { st with ty := some (.p l r), vals := RN.mk 6 2 0 (some (.p l r)) false [x, y] :: rest,
                       arena := st.arena ++ [RN.mk 6 2 0 (some (.p l r)) false [x, y]] } := by
   simp only [stepF] at h
@@ -104,12 +104,10 @@ theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
     · simp at h
     · split at h
       · simp at h
-      · split at h
-        · simp at h
-        obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
-        simp at he; obtain ⟨rfl, rfl⟩ := he
-        obtain ⟨_, rfl⟩ := mkNode_inv hm
-        refine ⟨y, x, rest, _, _, hv, rfl, rfl, ?_, ?_, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
+      obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
+      simp at he; obtain ⟨rfl, rfl⟩ := he
+      obtain ⟨_, rfl⟩ := mkNode_inv hm
+      refine ⟨y, x, rest, _, _, hv, rfl, rfl, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
   · simp at h
 
 theorem expr_eq (m md : Nat) (st : St) : stepF (.expr m md) st = some ([.prim md, .binLoop m], st) := rfl

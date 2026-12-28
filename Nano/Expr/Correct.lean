@@ -642,7 +642,7 @@ theorem pair_ok {P cx cxe res k Kont a b} (ha : NodeOK P cx cxe res k Kont a) (h
     NodeOK P cx cxe res k Kont (.pair [a, b]) := by
   intro bs exp x sh env venv he hr hfu
   unfold emit at he
-  generalize expSplit exp = pe at he
+  generalize expP cxe.defs bs exp a b = pe at he
   obtain ⟨ea, eb⟩ := pe
   simp only at he
   rcases hea : emit cxe bs ea a with _ | ⟨xa, sa⟩ <;> simp only [hea, bind, Option.bind] at he

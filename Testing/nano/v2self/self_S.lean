@@ -3928,7 +3928,6 @@ def v10 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | n + 1, h, x, y, j =>
     let b := d6 + d8 + 3*j;
     if j == bget h 26 then
-      if x == 4 then bset h 0 0 else if y == 4 then bset h 0 0 else
       if j < d15 then
         let h := v9 h x;
         let z21 := bget h 31;

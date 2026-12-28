@@ -364,7 +364,6 @@ def stepF : Frame → St → Option (List Frame × St)
       let l := x.sh.getD .uw
       let r := y.sh.getD .uw
       if x.pend || y.pend then none else
-      if l = .nt ∨ r = .nt then none else
       if 2 ^ 20 ≤ l.width + r.width then none else
       (mkNode { st with ty := some (.p l r) } 6 2 0 (some (.p l r)) false 2).map fun st => ([], st)
     | _ => none
@@ -523,7 +522,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | _ => some ([], st)
   | .tyPair l, st =>
     match st.ty with
-    | some r => if l = .nt ∨ r = .nt then none else if 2 ^ 20 ≤ l.width + r.width then none else
+    | some r => if 2 ^ 20 ≤ l.width + r.width then none else
         some ([], { st with ty := some (.p l r) })
     | none => none
   -- defs
