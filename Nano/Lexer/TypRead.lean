@@ -12,20 +12,20 @@ theorem lt_of_ne {i : UInt64} (h : bget t i ≠ 0) : i.toNat < t.length := by
 theorem Txt.zero (ht : Txt t) : bget t 0 = 0 := ht.2.2
 
 /-- a name at `i` -/
-theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
+theorem name_okL (ht : t.length < 16777216) {i : UInt64} (h14 : bget t i = 14) :
     (t0 t i = 0 ∧ name (t.drop i.toNat) = none) ∨
     (t0 t i ≠ 0 ∧ i.toNat + 1 < (t0 t i).toNat ∧ (t0 t i).toNat ≤ t.length ∧ (i + 1).toNat = i.toNat + 1 ∧ ∃ m, name (t.drop i.toNat) = some (14 :: m, t.drop (t0 t i).toNat) ∧
       slice t i.toNat (t0 t i).toNat = 14 :: m ∧ identTok (t.drop (i + 1).toNat) = some (m, t.drop (t0 t i).toNat)) := by
   have hi : i.toNat < t.length := lt_of_ne (by rw [h14]; decide)
-  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by have := ht.1; omega)
+  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by have := ht; omega)
   have hd := drop_cons' hi
   rw [← BufL.bget_eq_getD, h14] at hd
   by_cases h0 : t0 t i = 0
   · left; refine ⟨h0, ?_⟩
-    have := t0_none t i ht.1 hi h0
+    have := t0_none t i ht hi h0
     simp only [name, this, Option.bind_none]
   · right
-    obtain ⟨a1, a2, a3⟩ := t0_sound t i ht.1 hi h0
+    obtain ⟨a1, a2, a3⟩ := t0_sound t i ht hi h0
     have a3' := a3
     rw [hd] at a3
     simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at a3
@@ -36,6 +36,11 @@ theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
       rw [← b2] at l; simp only [List.length_cons] at l
       have : 0 < m.length := List.length_pos_iff.2 (ident_ne b1); omega
     · simp only [name, a3', Option.bind_some, ← b2, List.head?_cons, ite_true]
+theorem name_ok (ht : Txt t) {i : UInt64} (h14 : bget t i = 14) :
+    (t0 t i = 0 ∧ name (t.drop i.toNat) = none) ∨
+    (t0 t i ≠ 0 ∧ i.toNat + 1 < (t0 t i).toNat ∧ (t0 t i).toNat ≤ t.length ∧ (i + 1).toNat = i.toNat + 1 ∧ ∃ m, name (t.drop i.toNat) = some (14 :: m, t.drop (t0 t i).toNat) ∧
+      slice t i.toNat (t0 t i).toNat = 14 :: m ∧ identTok (t.drop (i + 1).toNat) = some (m, t.drop (t0 t i).toNat)) :=
+  name_okL ht.1 h14
 theorem name_no {i : UInt64} (h14 : bget t i ≠ 14) : name (t.drop i.toNat) = none := by
   rcases Nat.lt_or_ge i.toNat t.length with h' | h'
   · rw [drop_cons' h', ← BufL.bget_eq_getD]
@@ -63,20 +68,6 @@ theorem Rows.names {l a b} (H : Rows (FldR t ss P) u a b l) : ∀ f ∈ l, ∃ x
   induction H with
   | nil => simp
   | cons h1 h2 _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, h2.2.1⟩; exact ih f hf
-/-- the row of the field `k` -/
-theorem Rows.at {α} {R : α → UInt64 → UInt64 → Prop} (hu : u.length < 33554432) : ∀ {l : List α} {a b : UInt64} {k : Nat} {f : α}, Rows R u a b l → l[k]? = some f →
-    ∀ v : UInt64, v.toNat = a.toNat + 2 * k → ∃ x q, At u v.toNat [x, q] ∧ R f x q ∧ Rows R u (v + 2) b (l.drop (k + 1))
-  | [], _, _, _, _, _, h, _, _ => by simp at h
-  | g :: l, a, b, k, f, H, h, v, hv => by
-    cases H with | cons h1 h2 h3 =>
-    cases k with
-    | zero =>
-      have : v = a := UInt64.toNat_inj.1 (by omega)
-      subst this; simp at h; subst h; exact ⟨_, _, h1, h2, h3⟩
-    | succ k =>
-      have := h1.lt; simp only [List.length_cons, List.length_nil] at this
-      exact Rows.at hu h3 (by simpa using h) v (by rw [toU (by simp; omega)]; simp; omega)
-
 /-- **`x :=`** at `i`, where a field of the type `c` must come -/
 theorem t213_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp i : UInt64} (hc : TyR P c cp) :
     match fldEq ss c (t.drop i.toNat) with

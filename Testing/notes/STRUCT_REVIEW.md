@@ -1,6 +1,6 @@
 # Structures: what the owner has to review
 
-Branch `keep_round1_struct1b`, compared with `keep_round1_batch_next5` @ 10bdb90f. **No file in `Spec/` and no headline statement changes.**
+Branch `keep_round1_struct2` (stage 1 on the second batch, and `p.1`, `(f a).x`, `match p with | ⟨a, b⟩`), compared with `keep_round1_batch_next5` @ 10bdb90f. **No file in `Spec/` and no headline statement changes.**
 What changes is the meaning of "nano's reading of the source" (`DsSpec.ds`), which the headline uses. An error there would make nano compile
 another program than the one Lean reads. It is tested against Lean, not proved: nano has no formal model of Lean's own elaborator.
 
@@ -10,15 +10,16 @@ Lines of code, without comments and blank lines; "changed" counts the added ones
 
 | file (`Nano/Lexer/`) | lines | what they decide |
 |---|---|---|
-| `TypSpec.lean` | 326, new | which structure programs are accepted, and how fields become nested pairs |
-| `DotSpec.lean` | 27, new | `p . x` becomes one name; brackets `{ }`, `⟨ ⟩` |
-| `LaySpec.lean` | 45 changed | Lean's layout rules for `structure … where` and its fields |
-| `DsSpec.lean` | 9 changed | the order of the stages |
+| `TypSpec.lean` | 331, new | which structure programs are accepted, and how fields become nested pairs |
+| `DotSpec.lean` | 48, new | `p . x` becomes one name; brackets `{ }`, `⟨ ⟩`; `p.1`; the pattern `⟨a, b⟩` |
+| `PrjSpec.lean` | 54, new | `( f a ) . x` becomes the call of a projection |
+| `LaySpec.lean` | 47 changed | Lean's layout rules for `structure … where` and its fields |
+| `DsSpec.lean` | 10 changed | the order of the stages |
 | `Lex2Spec.lean` | 8 changed | the tokens `{ } ⟨ ⟩ structure where`; a doc comment before `structure` |
 | `FunSpec.lean` | 2 changed | the new tokens are not `fun` arrows |
 | `CtrSpec.lean` | 17 changed | a loop's binder and result types may be a structure's name; its counter may not be called like one |
 | `PropSpec.lean` | 1 changed | the structures' tokens pass through |
-| **total** | **435** | |
+| **total** | **518** | |
 
 Not to review, because proved: `Typ.lean` (the code) does what these rules say (`t10_sound`), and every accepted program has a term
 (`emitXs_of_compile`). Both use only the three standard axioms.

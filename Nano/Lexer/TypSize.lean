@@ -1,4 +1,4 @@
-/- Nano/Lexer/TypSize: the rules write at most 2^25 words per word they read (`expr_len` and the heads of declarations), as long as the
+/- Nano/Lexer/TypSize: the rules write at most 2^35 words per word they read (`expr_len` and the heads of declarations), as long as the
 templates are shorter than 2^24.  What an open part may still write is counted when it is opened (`phi`). -/
 import Nano.Lexer.TypTop
 namespace TypSound
@@ -29,6 +29,39 @@ theorem valW_len (Q : Small ss) (c : Nat) {n : W} (hn : 1 ≤ n.length) : (valW 
   unfold valW; cases e : row ss c with
   | none => simp only; omega
   | some s => exact Nat.le_trans (sub_len hn _) (Nat.mul_le_mul_right _ (Q.val c s e).1)
+theorem path_len : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss c ps = some (c', w) → w.length ≤ 1 + (ps.map fun p => p.length + 257).sum
+  | [], c, c', w, h => by simp only [path, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.2]; simp
+  | x :: ps, c, c', w, h => by
+    simp only [path, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+    obtain ⟨f, ef, c2, w2, ep, rfl, rfl⟩ := h
+    have ih := path_len ps ep
+    have : f.name.length ≤ x.length + 255 := by
+      unfold proj at ef; split at ef
+      · simp only [fld, Option.map_eq_some_iff, Option.bind_eq_some_iff, Prod.exists, Prod.mk.injEq] at ef
+        obtain ⟨_, f', ⟨st, -, i, hi, g, hg, rfl, rfl⟩, rfl⟩ := ef
+        obtain ⟨h1, h2, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hi
+        rw [List.getElem?_eq_getElem h1] at hg; injection hg with hg; subst hg
+        have := beq_iff_eq.1 h2; rw [this]; omega
+      · have := Option.filter_eq_some_iff.1 ef; have := this.2; simp at this; omega
+    simp only [List.length_append, List.length_cons, List.length_nil, List.length_dropLast, List.length_drop, List.map_cons, List.sum_cons]; omega
+theorem local_len {env : List (W × Nat)} {a n : W} {c : Nat} (h : local? ss env a = some (c, n)) : 1 ≤ n.length ∧ n.length ≤ 512 * a.length + 600 := by
+  unfold local? at h
+  split at h
+  · rename_i b r hp
+    simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+    obtain ⟨c0, -, c1, w, ep, rfl, rfl⟩ := h
+    have h1 := pieces_sum a.tail; have h2 := path_len r ep
+    have h3 : (r.map fun p => p.length + 257).sum ≤ 258 * (r.map (·.length)).sum := by
+      have : ∀ p ∈ r, 1 ≤ p.length := fun p hp' => h1.2 p (by rw [hp]; simp [hp'])
+      clear hp h1 h2 ep
+      induction r with
+      | nil => simp
+      | cons p r ih => have := ih fun q hq => this q (by simp [hq]); have := ‹∀ p' ∈ p :: r, 1 ≤ p'.length› p (by simp); simp only [List.map_cons, List.sum_cons]; omega
+    have w1 : 1 ≤ w.length := by cases r <;> simp only [path, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq, Option.some.injEq] at ep <;>
+      first | (rw [← ep.2]; simp) | (obtain ⟨_, -, _, _, -, -, rfl⟩ := ep; simp)
+    rw [hp] at h1; simp only [List.map_cons, List.sum_cons, List.length_tail] at h1
+    simp only [List.length_append, List.length_dropLast]; omega
+  · cases h
 theorem splitW_len (Q : Small ss) (c : Nat) {n : W} (hn : 1 ≤ n.length) : (splitW ss c n).length ≤ 16777216 * n.length := by
   unfold splitW; cases e : row ss c with
   | none => simp
@@ -95,8 +128,8 @@ theorem opn_len (b : Bool) : (opn b).length ≤ 6 := by cases b <;> decide
 theorem shut_len (b : Bool) : (shut b).length ≤ 2 := by cases b <;> decide
 /-- a step reads `n` words, writes `w` -/
 def StepLen (ss : List S) (s s' : St) (n : Nat) (w r : W) : Prop :=
-  r.length < n ∧ w.length + phi ss s'.stk ≤ phi ss s.stk + 33554432 * (n - r.length) ∧ okS s'.stk
-theorem push_len {s : St} (ok : okS s.stk) {k : K} {e : Nat} {l : Nat} (hk : okK k) {n : Nat} {w r : W} (h1 : r.length < n) (h2 : w.length + phiK ss k ≤ 33554432 * (n - r.length)) :
+  r.length < n ∧ w.length + phi ss s'.stk ≤ phi ss s.stk + 34359738368 * (n - r.length) ∧ okS s'.stk
+theorem push_len {s : St} (ok : okS s.stk) {k : K} {e : Nat} {l : Nat} (hk : okK k) {n : Nat} {w r : W} (h1 : r.length < n) (h2 : w.length + phiK ss k ≤ 34359738368 * (n - r.length)) :
     StepLen ss s (push s k e l) n w r := by
   refine ⟨h1, ?_, ?_⟩
   · simp only [push, phi_cons]; omega
@@ -105,7 +138,7 @@ theorem push_len {s : St} (ok : okS s.stk) {k : K} {e : Nat} {l : Nat} (hk : okK
     · exact hk
     · exact ok f hf
 theorem fin_step {s : St} (ok : okS s.stk) {c : Nat} {w0 r0 w r : W} {s' : St} {n : Nat} (h : ((done s c).map fun (w', s2) => (w0 ++ w', s2, r0)) = some (w, s', r))
-    (h1 : r0.length < n) (h2 : w0.length + 1 ≤ 33554432 * (n - r0.length)) : StepLen ss s s' n w r := by
+    (h1 : r0.length < n) (h2 : w0.length + 1 ≤ 34359738368 * (n - r0.length)) : StepLen ss s s' n w r := by
   obtain ⟨g1, g2, g3, rfl⟩ := fin_len (ss := ss) h
   exact ⟨h1, by omega, g3 ok⟩
 
@@ -193,7 +226,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
           exact push_len ok (by trivial) (by omega) (by have := @opn_len; simp only [List.length_append, List.length_singleton, phiK]; grind)
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
-        obtain ⟨p, r2, hn, c, -, H⟩ := H
+        obtain ⟨p, r2, hn, c, _, -, H⟩ := H
         have l1 := name_len hn
         split at H
         · cases H
@@ -221,8 +254,9 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
     · cases H
   split at H
   · split at H
-    · rename_i c _
-      exact fin_step ok H (by omega) (by have := valW_len Q c la; omega)
+    · rename_i c n hl
+      have l := local_len hl
+      exact fin_step ok H (by omega) (by have := valW_len Q c l.1; omega)
     · split at H
       · split at H
         · cases H
@@ -287,7 +321,7 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
   have B : ∀ {w r : W} {s' : St}, s'.stk = st → r.length ≤ r0.length → w.length ≤ phiK ss k' + 1 → StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ s' (r0.length + 1) w r := by
     intro w r s' h1 h2 h3
     exact ⟨by omega, by rw [h1, ps]; simp only; omega, by rw [h1]; exact okb⟩
-  have U : ∀ {w r : W} {K' : K} {e' : Nat} {l' : Nat} {s0 : St}, s0.stk = st → okK K' → r.length ≤ r0.length → w.length + phiK ss K' ≤ phiK ss k' + 33554432 * (r0.length + 1 - r.length) →
+  have U : ∀ {w r : W} {K' : K} {e' : Nat} {l' : Nat} {s0 : St}, s0.stk = st → okK K' → r.length ≤ r0.length → w.length + phiK ss K' ≤ phiK ss k' + 34359738368 * (r0.length + 1 - r.length) →
       StepLen ss ⟨env, ⟨k', e2, n, l2⟩ :: st, e, c, l⟩ (push s0 K' e' l') (r0.length + 1) w r := by
     intro w r K' e' l' s0 h0 h1 h2 h3
     refine ⟨by omega, by simp only [push, phi_cons, h0]; omega, fun f hf => ?_⟩
@@ -381,11 +415,11 @@ theorem oper_len (Q : Small ss) {s : St} (ok : okS s.stk) {k : UInt64} {r0 w r :
       · cases H
   all_goals cases H
 
-theorem expr_len (Q : Small ss) : ∀ (f : Nat) {s : St} {ts w r : W}, okS s.stk → expr ss ds f s ts = some (w, r) → r.length ≤ ts.length ∧ w.length ≤ phi ss s.stk + 33554432 * (ts.length - r.length)
+theorem expr_len (Q : Small ss) : ∀ (f : Nat) {s : St} {ts w r : W}, okS s.stk → expr ss ds f s ts = some (w, r) → r.length ≤ ts.length ∧ w.length ≤ phi ss s.stk + 34359738368 * (ts.length - r.length)
   | 0, _, _, _, _, _, h => by cases h
   | f + 1, s, ts, w, r, ok, h => by
     have go : ∀ {w1 : W} {s1 : St} {r1 : W} {n : Nat}, n = ts.length → StepLen ss s s1 n w1 r1 → ((expr ss ds f s1 r1).map fun (o, r') => (w1 ++ o, r')) = some (w, r) →
-        r.length ≤ ts.length ∧ w.length ≤ phi ss s.stk + 33554432 * (ts.length - r.length) := by
+        r.length ≤ ts.length ∧ w.length ≤ phi ss s.stk + 34359738368 * (ts.length - r.length) := by
       intro w1 s1 r1 n hn hs h
       subst hn
       simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
@@ -420,7 +454,7 @@ theorem splits_len (Q : Small ss) : ∀ {bs : List (W × Nat)}, okB bs → ((bs.
     have h2 := splits_len Q (bs := bs) fun b hb => h b (by simp [hb])
     simp only [List.map_cons, List.flatten_cons, List.length_append, nsum, List.sum_cons, Nat.mul_add] at h2 ⊢; omega
 theorem body_len (Q : Small ss) {bs : List (W × Nat)} (hb : okB bs) {res : Nat} {ts w r : W} (h : body ss ds bs res ts = some (w, r)) :
-    r.length ≤ ts.length ∧ w.length ≤ 16777216 * nsum bs + 33554432 * (ts.length - r.length) := by
+    r.length ≤ ts.length ∧ w.length ≤ 16777216 * nsum bs + 34359738368 * (ts.length - r.length) := by
   unfold body at h
   split at h
   · simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
@@ -470,7 +504,7 @@ theorem names_len : ∀ (f : Nat) (ts : W), ((names f ts).1.map (·.length)).sum
       · exact ih.2 x hx
     · simp
 theorem nsum_app (a b : List (W × Nat)) : nsum (a ++ b) = nsum a + nsum b := by simp [nsum]
-theorem binders_len (Q : Small ss) : ∀ (f : Nat) {ts w r : W} {bs : List (W × Nat)}, binders ss f ts = some (bs, w, r) → r.length ≤ ts.length ∧ okB bs ∧ w.length + 16777216 * nsum bs ≤ 33554432 * (ts.length - r.length)
+theorem binders_len (Q : Small ss) : ∀ (f : Nat) {ts w r : W} {bs : List (W × Nat)}, binders ss f ts = some (bs, w, r) → r.length ≤ ts.length ∧ okB bs ∧ w.length + 16777216 * nsum bs ≤ 34359738368 * (ts.length - r.length)
   | 0, _, _, _, _, h => by cases h
   | f + 1, ts, w, r, bs, h => by
     unfold binders at h
@@ -505,7 +539,7 @@ theorem binders_len (Q : Small ss) : ∀ (f : Nat) {ts w r : W} {bs : List (W ×
       · cases h
     · injection h with h; injection h with h1 h; injection h with h2 h3; subst h1 h2 h3
       exact ⟨Nat.le_refl _, by simp [okB], by simp [nsum]⟩
-theorem arrows_len (Q : Small ss) : ∀ (f : Nat) {ts w r : W} {cs : List Nat}, arrows ss f ts = some (cs, w, r) → r.length ≤ ts.length ∧ w.length ≤ 33554432 * (ts.length - r.length)
+theorem arrows_len (Q : Small ss) : ∀ (f : Nat) {ts w r : W} {cs : List Nat}, arrows ss f ts = some (cs, w, r) → r.length ≤ ts.length ∧ w.length ≤ 34359738368 * (ts.length - r.length)
   | 0, _, _, _, _, h => by cases h
   | f + 1, ts, w, r, cs, h => by
     simp only [arrows, Option.bind_eq_some_iff, Prod.exists] at h
@@ -567,7 +601,7 @@ theorem pre_len : ∀ (f : Nat) {ts w r : W} {ns : List W}, pre f ts = (ns, w, r
       · exact g3 x hx
     · cases h; simp
 theorem clause_len (Q : Small ss) {step : Bool} {cs : List Nat} {res : Nat} {ts w r : W} (h : clause ss ds step cs res ts = some (w, r)) :
-    r.length ≤ ts.length ∧ w.length ≤ 33554432 * (ts.length - r.length) := by
+    r.length ≤ ts.length ∧ w.length ≤ 34359738368 * (ts.length - r.length) := by
   unfold clause at h
   split at h
   · rename_i r0
@@ -603,7 +637,7 @@ theorem clause_len (Q : Small ss) {step : Bool} {cs : List Nat} {res : Nat} {ts 
       simp only [List.length_cons]
       exact ⟨by omega, by simp only [List.length_append, List.length_singleton]; omega⟩
   · cases h
-theorem headDef_len (Q : Small ss) {ts w r : W} {bs : List (W × Nat)} {c : Nat} (h : headDef ss ds ts = some (bs, c, w, r)) : r.length ≤ ts.length ∧ w.length ≤ 33554432 * (ts.length - r.length) := by
+theorem headDef_len (Q : Small ss) {ts w r : W} {bs : List (W × Nat)} {c : Nat} (h : headDef ss ds ts = some (bs, c, w, r)) : r.length ≤ ts.length ∧ w.length ≤ 34359738368 * (ts.length - r.length) := by
   simp only [headDef, Option.bind_eq_some_iff, Prod.exists] at h
   obtain ⟨bs', w1, r1, h1, h⟩ := h
   obtain ⟨g1, g2, g3⟩ := binders_len Q _ h1
@@ -620,7 +654,7 @@ theorem headDef_len (Q : Small ss) {ts w r : W} {bs : List (W × Nat)} {c : Nat}
       exact ⟨by omega, by simp only [List.length_append, List.length_singleton]; omega⟩
     · cases h
   · cases h
-theorem headFuel_len (Q : Small ss) {n ts w r : W} {ps : List Nat} {c : Nat} (h : headFuel ss ds n ts = some (ps, c, w, r)) : r.length ≤ ts.length ∧ w.length ≤ 33554432 * (ts.length - r.length) := by
+theorem headFuel_len (Q : Small ss) {n ts w r : W} {ps : List Nat} {c : Nat} (h : headFuel ss ds n ts = some (ps, c, w, r)) : r.length ≤ ts.length ∧ w.length ≤ 34359738368 * (ts.length - r.length) := by
   simp only [headFuel, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
   obtain ⟨cs, w1, r2, h1, z, r3, h2, s, r4, h3, rfl, rfl, rfl, rfl⟩ := h
   have a1 := arrows_len Q _ h1; have a2 := clause_len Q h2; have a3 := clause_len Q h3

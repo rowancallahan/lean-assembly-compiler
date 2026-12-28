@@ -3,7 +3,7 @@ one.  It knows the type of every name and removes user structures: the parser re
 
   `structure P where x : UInt64  y : UInt64`   removed; `P` as a type is `( UInt64 × UInt64 )`
   a variable `p : P`, where it is bound        followed by `let ( p.x , p.y ) := p ;`: its fields become variables
-  `p.x`                                        unchanged: one name for the parser
+  `p.x`                                        unchanged: one name for the parser; `p.1` is `p.x`
   `p`                                          `( p.x , p.y )`
   `P.mk a b`, `⟨ a , b ⟩`, `{ x := a , y := b }`   `( a , b )`
   `{ p with y := b }`                          `( p.x , b )`
@@ -109,15 +109,24 @@ def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail
 def fld (ss : List S) (c : Nat) (x : W) : Option (Nat × Fld) :=
   (row ss c).bind fun s => (s.flds.findIdx? fun f => f.name == x).bind fun i => (s.flds[i]?).map fun f => (i, f)
 
-/-- the type of `p.x.y` from the type `c` of `p` -/
-def path (ss : List S) : Nat → List W → Option Nat
-  | c, [] => some c
-  | c, x :: r => (fld ss c x).bind fun (_, f) => path ss f.ty r
+/-- the number of a piece that is one digit from 1 to 9 (`p.1`; no name starts with a digit), else 0 -/
+def digit (x : W) : Nat := match x with | [14, 1, d, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the same for a digit and a `$` (`DotSpec.pat`): the last field -/
+def lastd (x : W) : Nat := match x with | [14, 1, d, 1, 36, 0] => if 49 ≤ d ∧ d ≤ 57 then d.toNat - 48 else 0 | _ => 0
+/-- the field of `.x`, of `.1` or of `.2$` (with a digit its name has fewer than 128 characters: the text written stays small) -/
+def proj (ss : List S) (c : Nat) (x : W) : Option Fld :=
+  if digit x + lastd x = 0 then (fld ss c x).map (·.2)
+  else ((row ss c).bind fun s => if digit x = 0 ∧ lastd x ≠ s.flds.length then none else s.flds[digit x + lastd x - 1]?).filter fun f => f.name.length ≤ 255
 
-/-- the type of a name that starts with a local -/
-def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option Nat :=
+/-- the type of `p.x.y` from the type `c` of `p`, and the words of `.x.y`, a field by its name also after `.1` -/
+def path (ss : List S) : Nat → List W → Option (Nat × W)
+  | c, [] => some (c, [0])
+  | c, x :: r => (proj ss c x).bind fun f => (path ss f.ty r).map fun (c', w) => (c', [1, 46] ++ (f.name.drop 1).dropLast ++ w)
+
+/-- the type of a name that starts with a local, and the name with its fields by name -/
+def local? (ss : List S) (env : List (W × Nat)) (n : W) : Option (Nat × W) :=
   match pieces n.tail with
-  | b :: r => (env.lookup b).bind fun c => path ss c r
+  | b :: r => (env.lookup b).bind fun c => (path ss c r).map fun (c', w) => (c', b.dropLast ++ w)
   | [] => none
 
 /-- `mk`, and the names of what Lean itself defines for every structure (`rec` `recOn` `casesOn` `ctorIdx` `noConfusion`
@@ -253,7 +262,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
         let b := wrap s.l f.ty r1; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
         let b := wrap s.l f.ty r2; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
-      else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun c =>
+      else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
           let b := wrap s.l f.ty r3; ([6] ++ keep t p 0 i ++ opn b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
@@ -263,7 +272,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
   else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] s 1 r1 | _ => none)
   else if a.head? = some 14 then
     match local? ss s.env a with
-    | some c => fin (valW ss c a) s c r
+    | some (c, n) => fin (valW ss c n) s c r
     | none =>
       match pieces a.tail with
       | [n] =>

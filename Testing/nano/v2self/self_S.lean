@@ -678,6 +678,10 @@ def l15 (h : Buf) (c : UInt64) : Buf :=
 def l16 (h : Buf) (k c : UInt64) : Buf :=
   bset (bset (bset (bset (bset (bset h 7 (if bget h 7 == 0 then 0 else if l12 h == 0 then 0 else 1)) 1 0) 2 k) 3 0) 4 0) 0 c
 
+-- the bytes a, b after a `.`: a name, or one digit from 1 to 9
+def l37 (a b : UInt64) : UInt64 :=
+  if s0 a == 0 then 0 else if a < 48 then 1 else if a < 58 then (if a == 48 then 0 else if s0 b == 0 then 1 else 0) else 1
+
 -- the `.` of `UInt64.add` (D); w: 1 when a word starts right after it
 def l25 (h : Buf) (w : UInt64) : Buf :=
   let a := bget h 3 + w;
@@ -860,7 +864,7 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
         l9 n x o (i + 1) (if r == 0 then bset g 7 0 else bset g 8 (r - 1))
       else if c == 61 then
         (if rd x (i + 1) == 62 then l9 n x o (i + 2) (l16 h 2 (k + 2)) else l9 n x o (i + 1) (l16 h 0 (k + 1)))
-      else if c == 46 then l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1))))
+      else if c == 46 then l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2))))
       else if s0 c == 1 then
         let j := s1 (len' x) x i;
         let r := l22 x i j h (l8 (len' x) h 2 (bget h 6) (bget h 8));
@@ -2135,15 +2139,189 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
       else bnew
     else if q == 0 then o else bnew
 
+-- n words of 9 bits, packed in a
+def t260 : Nat → UInt64 → Buf → Buf
+  | 0, a, o => o
+  | n + 1, a, o => t260 n (a >>> 9) (bpush o (a &&& 511))
+
+-- the piece of a name at i is the whole name at b: the position after it (its closing 0 or its dot), else 0
+def t200 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, b => 0
+  | n + 1, t, i, b =>
+    if bget t b == 0 then (if bget t i == 0 then i else if bget t (i + 1) == 46 then i else 0)
+    else if bget t i == 0 then 0
+    else if bget t (i + 1) == bget t (b + 1) then t200 n t (i + 2) (b + 2) else 0
+
+-- the name at i, not `_`, is one of the names from s to i, a `,` after each: 1
+def t274 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, s, i => 0
+  | n + 1, t, s, i =>
+    if s < i then (if t17 16777216 t s (t0 t s) i == 1 then 1 - t4 t i (t0 t i) else t274 n t (t0 t s + 1) i) else 0
+
+-- the names `a , b , … ⟩ =>` from i on, the first at s, of the fields from k on, as `let a := @$.1 ; let b := @$.2$ ;`; the position after them (0: reject)
+def t275 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
+  | 0, t, s, i, k, o => (0, o)
+  | n + 1, t, s, i, k, o =>
+    let j := t0 t i;
+    let q := bget t j;
+    if (if bget t i == 14 then if j == 0 then 0 else if k < 10 then if t274 16777216 t s i ||| t125 t i == 0 then (if q == 15 then q else if q == 103 then bget t (j + 1) else 0) else 0 else 0 else 0) == (if q == 15 then q else 19) then
+      let o1 := bpush (bpush (bpush (t260 7 19281113214360585 (t6 16777216 t i j (bpush o 2))) 46) 1) (48 + k);
+      if q == 15 then t275 n t s (j + 1) (k + 1) (bpush (bpush o1 0) 13)
+      else (j + 2, t260 4 1744848897 o1)
+    else (0, o)
+
+-- a number after a `.` becomes a name of one digit; `| ⟨ a , b ⟩ => …` becomes `| @$ => let a := @$.1 ; let b := @$.2$ ; …`
+def t163 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    if i < bsize t then
+      let e := t0 t i;
+      if e == 0 then bnew
+      else if (if bget t i == 55 then bget t e else 0) == 5 then
+        let b := bget t (e + 1);
+        if (if t0 t e == 0 then 1 else if b == 0 then 1 else if b < 10 then bget t (e + 2) ||| bget t (e + 3) ||| bget t (e + 4) ||| bget t (e + 5) ||| bget t (e + 6) |||
+          bget t (e + 7) ||| bget t (e + 8) else 1) == 0 then t163 n t (e + 9) (bpush (bpush (bpush (bpush (bpush o 55) 14) 1) (48 + b)) 0)
+        else bnew
+      else if (if bget t i == 18 then bget t e else 0) == 102 then
+        let (j, r) := t275 16777216 t (e + 1) (e + 1) 1 (bpush (bpush (t260 6 1266714704878610 o) 0) 19);
+        if j == 0 then bnew else t163 n t j r
+      else t163 n t e (t6 16777216 t i e o)
+    else o
+
 def t162 (t : Buf) : Buf :=
-  let o := t161 16777216 t 0 0 bnew;
-  if bsize o < 16777216 then o else bnew
+  let a := t163 16777216 t 0 bnew;
+  if bsize a < 16777216 then
+    let o := t161 16777216 a 0 0 bnew;
+    if bsize o < 16777216 then o else bnew
+  else bnew
+
+-- no dot in the name at i
+def t201 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i => if bget t i == 0 then 1 else if bget t (i + 1) == 46 then 0 else t201 n t (i + 2)
+
+-- the end of the piece of a name at i: its closing 0 or its dot
+def t263 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => i
+  | n + 1, t, i => if bget t i == 0 then i else if bget t (i + 1) == 46 then i else t263 n t (i + 2)
+
+-- the characters of the name at i, without the closing 0
+def t207 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => o
+  | n + 1, t, i, o => if bget t i == 0 then o else t207 n t (i + 2) (bpush (bpush o (bget t i)) (bget t (i + 1)))
+
+-- the position after the `)` that closes the innermost of d + 1 open `(`, from i on (0: there is none)
+def t164 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, d => 0
+  | n + 1, t, i, d =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then 0 else if q == 6 then t164 n t j (d + 1)
+      else if q == 7 then (if d == 0 then j else t164 n t j (d - 1)) else t164 n t j d
+    else 0
+
+-- the position after the first `def` from i on whose name is the piece at b, or 0
+def t165 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, b => 0
+  | n + 1, t, i, b =>
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then 0
+      else if (if bget t i == 1 then if bget t j == 14 then if t0 t j == 0 then 0 else t200 16777216 t b (j + 1) else 0 else 0) == 0 then t165 n t j b
+      else t0 t j
+    else 0
+
+-- the token before the first `:=` or `|` from i on (l: the token before i), or 0
+def t166 : Nat → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, i, l => 0
+  | n + 1, t, i, l =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then (if j == 0 then 0 else if q == 9 then l else if q == 18 then l else t166 n t j i) else 0
+
+-- a name that starts with the structure of the expression at i (a guess; 0: none)
+def t167 (t : Buf) (i : UInt64) : UInt64 :=
+  if bget t i == 14 then
+    if t0 t i == 0 then 0 else if t201 16777216 t (i + 1) == 0 then i
+    else
+      let j := t165 16777216 t 0 (i + 1);
+      let l := if j == 0 then j else t166 16777216 t j 0;
+      if l == 0 then 0 else if bget t l == 14 then l else 0
+  else 0
+
+-- the name `@T@x`; T: the first piece of the name at i, x: the name at j
+def t168 (t : Buf) (i j : UInt64) (o : Buf) : Buf :=
+  bpush (t207 16777216 t (j + 1) (bpush (bpush (t6 16777216 t (i + 1) (t263 16777216 t (i + 1)) (bpush (bpush (bpush o 14) 1) 64)) 1) 64)) 0
+
+-- the end of the fields `x : U` from i on
+def t270 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => i
+  | n + 1, t, i =>
+    let j := t0 t i;
+    let k := t0 t (j + 1);
+    if (if bget t i == 14 then if j == 0 then 0 else bget t j else 0) == 8 then
+      if j + 1 < bsize t then (if k == 0 then i else t270 n t k) else i
+    else i
+
+-- their defs `def @T@x ( $ : T ) : U := $.x`; T: the name from x to y
+def t271 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, x, y, i, e, o => o
+  | n + 1, t, x, y, i, e, o =>
+    if i < e then
+      let j := t0 t i;
+      let k := t0 t (j + 1);
+      let o1 := t6 16777216 t x y (t260 6 281479808818182 (t168 t x i (bpush o 1)));
+      let o2 := t6 16777216 t (j + 1) k (bpush (bpush o1 7) 8);
+      t271 n t x y k e (bpush (t207 16777216 t (i + 1) (t260 6 1618554667670537 o2)) 0)
+    else o
+
+-- the rewrite from i on
+def t169 : Nat → Buf → UInt64 → Buf → Buf
+  | 0, t, i, o => bnew
+  | n + 1, t, i, o =>
+    let q := bget t i;
+    let j := t0 t i;
+    if i < bsize t then
+      if j == 0 then bnew
+      else if (if q == 7 then bget t j else 0) == 55 then
+        let k := t0 t (j + 1);
+        if bget t (j + 1) == 14 then (if k == 0 then bnew else t169 n t k (bpush (bpush o 7) 7)) else bnew
+      else if q == 6 then
+        let e := t164 16777216 t j 0;
+        if (if e == 0 then 0 else bget t e) == 55 then
+          let x := if bget t (e + 1) == 14 then t0 t (e + 1) else 0;
+          let p := t167 t j;
+          if x == 0 then bnew else if p == 0 then bnew else t169 n t j (bpush (t168 t p (e + 1) (bpush o 6)) 6)
+        else t169 n t j (bpush o 6)
+      else if q == 105 then
+        let k := t0 t j;
+        if (if bget t j == 14 then if k == 0 then 0 else bget t k else 0) == 106 then
+          let e := t270 16777216 t (k + 1);
+          t169 n t e (t271 16777216 t j k (k + 1) e (t6 16777216 t i e o))
+        else bnew
+      else t169 n t j (t6 16777216 t i j o)
+    else o
+
+-- no `) .`: 1
+def t272 : Nat → Buf → UInt64 → UInt64
+  | 0, t, i => 0
+  | n + 1, t, i =>
+    let j := t0 t i;
+    if i < bsize t then (if j == 0 then 0 else if (if bget t i == 7 then bget t j else 0) == 55 then 0 else t272 n t j) else 1
+
+-- the projections `( f a ) . x` (PrjSpec)
+def t273 (t : Buf) : Buf :=
+  if t272 16777216 t 0 == 1 then t
+  else
+    let o := t169 16777216 t 0 bnew;
+    if bsize o < 16777216 then o else bnew
 
 -- the scope frame, the operator forms `t97`, then `t128` (`DsSpec.dsM`)
 def t50 (t : Buf) : Buf :=
   if bsize t < 16777216 then
-    if t19 16777216 t 0 == 1 then t128 (t97 (t162 t))
-    else if t19 16777216 t 0 == 2 then t128 (t97 (t162 (t16 16777216 t 0 0 bnew 0 bnew)))
+    if t19 16777216 t 0 == 1 then t128 (t97 (t273 (t162 t)))
+    else if t19 16777216 t 0 == 2 then t128 (t97 (t273 (t162 (t16 16777216 t 0 0 bnew 0 bnew))))
     else bnew
   else bnew
 
@@ -2315,24 +2493,6 @@ def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
     else t
 
 -- ===== Typ =====
--- n words of 9 bits, packed in a
-def t260 : Nat → UInt64 → Buf → Buf
-  | 0, a, o => o
-  | n + 1, a, o => t260 n (a >>> 9) (bpush o (a &&& 511))
-
--- the piece of a name at i is the whole name at b: the position after it (its closing 0 or its dot), else 0
-def t200 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, i, b => 0
-  | n + 1, t, i, b =>
-    if bget t b == 0 then (if bget t i == 0 then i else if bget t (i + 1) == 46 then i else 0)
-    else if bget t i == 0 then 0
-    else if bget t (i + 1) == bget t (b + 1) then t200 n t (i + 2) (b + 2) else 0
-
--- no dot in the name at i
-def t201 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i => if bget t i == 0 then 1 else if bget t (i + 1) == 46 then 0 else t201 n t (i + 2)
-
 -- the row, from h on, named by the piece at i, or 0
 def t202 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, i, h => 0
@@ -2345,21 +2505,45 @@ def t203 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | n + 1, t, u, i, a, b =>
     if a < b then if t200 16777216 t i (bget u a) == 0 then t203 n t u i (a + 2) b else a else 0
 
+-- a digit from 1 to 9
+def t267 (d : UInt64) : UInt64 := if d < 49 then 0 else if d < 58 then 1 else 0
+
+-- the field row of the type c for the piece at i, a name or one digit (`2$`: it must be the last field), or 0
+def t264 (t u : Buf) (c i : UInt64) : UInt64 :=
+  let a := bget u (c + 4);
+  let b := bget u (c + 5);
+  let d := bget t (i + 1);
+  let e := t263 16777216 t i;
+  if (if e == i + 2 then t267 d else if e == i + 4 then (if bget t (i + 3) == 36 then t267 d else 0) else 0) == 1 then
+    let r := a + (d - 49) * 2;
+    if r < (if e == i + 2 then b else if r + 2 == b then b else 0) then (if t263 16777216 t (bget u r) - bget u r < 254 then r else 0) else 0
+  else t203 16777216 t u i a b
+
 -- the type of the path that goes on at i (a closing 0 or a dot) from type c, or 0
 def t206 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, c, i => 0
   | n + 1, t, u, c, i =>
     if bget t i == 0 then c else
-    let r := t203 16777216 t u (i + 2) (bget u (c + 4)) (bget u (c + 5));
-    if r == 0 then 0 else t206 n t u (bget u (r + 1)) (t200 16777216 t (i + 2) (bget u r))
-
--- the characters of the name at i, without the closing 0
-def t207 : Nat → Buf → UInt64 → Buf → Buf
-  | 0, t, i, o => o
-  | n + 1, t, i, o => if bget t i == 0 then o else t207 n t (i + 2) (bpush (bpush o (bget t i)) (bget t (i + 1)))
+    let r := t264 t u c (i + 2);
+    if r == 0 then 0 else t206 n t u (bget u (r + 1)) (t263 16777216 t (i + 2))
 
 -- a dot and the name at x, if there is one
 def t204 (t : Buf) (x : UInt64) (o : Buf) : Buf := if x == 0 then o else t207 16777216 t x (bpush (bpush o 1) 46)
+
+-- the path that goes on at i from type c, its fields by name
+def t265 : Nat → Buf → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, u, c, i, o => o
+  | n + 1, t, u, c, i, o =>
+    if bget t i == 0 then o else
+    let r := t264 t u c (i + 2);
+    if r == 0 then o else t265 n t u (bget u (r + 1)) (t263 16777216 t (i + 2)) (t204 t (bget u r) o)
+
+-- the template u[a, b), in its holes the words t[i, j) (a local of type c) and the path that goes on at j
+def t266 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, u, a, b, c, i, j, o => o
+  | n + 1, t, u, a, b, c, i, j, o =>
+    if a < b then t266 n t u (a + 1) b c i j
+      (if bget u a == 256 then t265 16777216 t u c j (t6 16777216 t i j o) else bpush o (bget u a)) else o
 
 -- the template u[a, b), in its holes the name at i (and field x of it)
 def t208 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
@@ -2526,7 +2710,8 @@ def t220 (t u : Buf) (r i j ia : UInt64) (o : Buf) : Buf × Buf :=
     if f == bget u (d + 5) then t212 u r (bget u (d + 3)) (if z == 1 then j else 0) o1
     else (t209 u r 8 d f (k - 1) 0 (if k == 2 then bget u (r + 7) else 0) (if ia == 1 then 0 else if z == 1 then j else 0), o1)
   else
-    let o1 := t208 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (i + 1) 0 o;
+    let l := t202 16777216 t u (i + 1) h;
+    let o1 := t266 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (bget u (l + 3)) i (t263 16777216 t (i + 1)) o;
     t212 u r (c - 1) (if c == 1 then 0 else j) o1
 
 -- the number of arguments of the primitive q, 9: it is none

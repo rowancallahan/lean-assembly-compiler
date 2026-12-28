@@ -108,7 +108,7 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → s.flds ≠ []) {s : St} (h
         · cases e1 H; exact push_wf h (by simp) trivial
       split at H
       · simp only [Option.bind_eq_some_iff, Prod.exists] at H
-        obtain ⟨_, _, -, _, -, H⟩ := H
+        obtain ⟨_, _, -, _, _, -, H⟩ := H
         split at H
         · cases H
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at H

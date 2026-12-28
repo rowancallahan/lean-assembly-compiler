@@ -46,6 +46,7 @@ import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
 import Nano.Lexer.TypSpec
 import Nano.Lexer.AscSpec
+import Nano.Lexer.PrjSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -487,7 +488,7 @@ def ctrDs (ts : List UInt64) : Option (List UInt64) :=
 
 /-- the scope frame (`frame`), dotted names and brackets (`DotSpec.dots`), the operator forms (`OpSpec.ops`), the definition forms (`FunSpec.fnDs`: `fun` bodies and equations), the counter stage (`ctrDs`), then `dsQ` -/
 def dsM (ts : List UInt64) : Option (List UInt64) :=
-  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (OpSpec.ops d).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
+  (frame (ts.length + 1) ts 0 []).bind fun a => (DotSpec.dots a).bind fun d => (PrjSpec.prj d).bind fun d => (OpSpec.ops d).bind fun p => (FunSpec.fnDs p).bind fun q => (ctrDs q).bind dsQ
 
 /-- the pattern of a clause (the words before its `=>`) holds a `+`: it is a step clause -/
 def plusP : Nat → List UInt64 → Bool

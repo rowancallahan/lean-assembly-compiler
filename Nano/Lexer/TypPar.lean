@@ -52,7 +52,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
         (([6] : W) ++ opn (wrap s.l f.ty (t.drop (i + 2).toNat)), push s (.anon (want s) 0) f.ty (inl s.l f.ty (t.drop (i + 2).toNat)), t.drop (i + 2).toNat)
       else if bget t (i + 1) = LB then (fldEq ss (want s) (t.drop (i + 2).toNat)).bind fun (k, f, r2) =>
         if k ≠ 0 then none else some ([6] ++ opn (wrap s.l f.ty r2), push s (.recd (want s) 0) f.ty (inl s.l f.ty r2), r2)
-      else if bget t (i + 1) = LW then (name (t.drop (i + 2).toNat)).bind fun (p, r2) => (local? ss s.env p).bind fun c =>
+      else if bget t (i + 1) = LW then (name (t.drop (i + 2).toNat)).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
         (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap s.l f.ty r3), push s (.wth c k p) f.ty (inl s.l f.ty r3), r3)
       else some (opn (inFld s && wrap s.l (want s) (t.drop i.toNat)) ++ [6], push s .par (want s) (if inFld s && wrap s.l (want s) (t.drop i.toNat) then 2 else s.l), t.drop (i + 1).toNat) := by
@@ -154,7 +154,8 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           have : t216 t u h (i + 3) ≠ w + 1 := by
             intro e; rcases T with ⟨T, -⟩ | ⟨T, -⟩ <;> rw [T] at e <;> rw [← e] at w1 <;> simp at w1 <;> omega
           simp only [this, ite_false, ite_true, Option.bind_none]; exact t209_rej _ _ _ _ _ _ _ _
-        | some c =>
+        | some cn =>
+          obtain ⟨c, cn⟩ := cn
           rw [el] at T; obtain ⟨pt, T1, T2⟩ := T
           simp only [T2, Option.bind_some, UInt64.add_left_inj]
           have E := T1.eq_iff Wd Tw

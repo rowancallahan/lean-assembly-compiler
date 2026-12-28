@@ -32,6 +32,7 @@
 | `NameC.lean`, `NameTab.lean` | the code: the def-name check `j10` (called by `t10`) and its table of 21-bit name hashes `j9`, `j5` (generated) |
 | `NameSound.lean`, `NameTabP.lean` | `j10_sound : j10 x = 1 → namesOk x` (one direction: a hash collision, 0.06% of other names, and every name `inst` + capital letter, only rejects); `j9_root` (generated, kernel-evaluated) |
 | `DotSpec.lean`, `DotSound.lean` | `DotSpec.dots`: `x . y . z` becomes one name with dots, `{ … }` and `⟨ … ⟩` get parentheses around them, `{ p with` its own token (trusted, part of `ds`, right after the frame); `t162_sound` |
+| `PrjSpec.lean`, `PrjSound.lean` | `PrjSpec.prj`: `( f a ) . x` becomes a call of a projection def `@T@x` (trusted, part of `ds`, right after the names with dots); `t273_sound` |
 | `TypSpec.lean` | `TypSpec.tyDs`: structures split into their fields (trusted, the last step of `ds`; Testing/notes/STRUCT_NATIVE.md) |
 | `TypName.lean` … `TypAll.lean`, `TypStage.lean`, `TypTok.lean` | `t255_ok`: the types stage meets `tyDs`; `tyDs_tokWF`: what it writes is `TokWF` (list of the files: STRUCT_NATIVE.md) |
 | `DsTop.lean` | the whole desugaring: `t10_sound`: `TokLM t`, `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)`; `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`; `ds_tokDefs`: also, every def of `ts'` has a proper name (used by Nano/Expr/AcceptP.lean); `ds_id` |
@@ -56,12 +57,12 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t162, t200–t262) | 100–109 (used: 100–106) |
+| types (structures; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t169, t200–t275) | 100–109 (used: 100–106) |
 | propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
 | counter match (`t152`; `CtrSpec`) | t140–t156 | – |
 | counter at any place (`t157` `hasNat`, `t158` `plusP`; `t159` `TypSpec.pre`, Typ.lean) | t157–t159 | – |
 | free | t105–t111 | 56–59, 67–70, 74–76 |
-| next free | t274– | 85–89 (90–99: lexer-internal kinds) |
+| next free | t276– | 85–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 

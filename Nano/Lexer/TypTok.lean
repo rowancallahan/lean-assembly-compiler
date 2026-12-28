@@ -147,6 +147,7 @@ structure SOk (s : S) : Prop where
   val : Tm s.val
   split : Tm s.split
   flds : ∀ f ∈ s.flds, Tm f.val
+  names : ∀ f ∈ s.flds, IdG f.name
 def TOk (ss : List S) : Prop := ∀ s ∈ ss, SOk s
 
 theorem TOk.row (h : TOk ss) {c : Nat} {s : S} (e : row ss c = some s) : SOk s := by
@@ -190,13 +191,57 @@ theorem splits_tm : ∀ (fl : List Fld) (j : Nat) (cur : W), Tm cur → (∀ f �
 theorem mkS_ok (h : TOk ss) (n : W) {fs : List (W × Nat)} (hf : ∀ f ∈ fs, IdG f.1) : SOk (mkS ss n fs) := by
   have hv : ∀ f ∈ (fs.map fun (x, c) => ({ name := x, ty := c, val := valW ss c (dot x) } : Fld)), Tm f.val ∧ IdG f.name := by
     intro f hx; obtain ⟨⟨x, c⟩, h1, rfl⟩ := List.mem_map.1 hx; exact ⟨valW_tm h c (hf _ h1), hf _ h1⟩
-  refine ⟨?_, ?_, ?_, fun f hx => (hv f hx).1⟩
+  refine ⟨?_, ?_, ?_, fun f hx => (hv f hx).1, fun f hx => (hv f hx).2⟩
   · exact ((Fg.kws [6] (by decide)).app (.sep 16 (by decide) _ fun a ha => by
       obtain ⟨f, -, rfl⟩ := List.mem_map.1 ha; exact tyW_fg h _)).app (.kws [7] (by decide))
   · exact ((Tm.kws [6] (by decide)).app (.sep 15 (by decide) _ fun a ha => by
       obtain ⟨f, hx, rfl⟩ := List.mem_map.1 ha; exact (hv f hx).1)).app (.kws [7] (by decide))
   · exact (splits_tm _ 0 _ .hole fun f hx => (hv f hx).2).app (.flat _ fun a ha => by
       obtain ⟨⟨x, c⟩, hx, rfl⟩ := List.mem_map.1 ha; exact splitW_tm h c (hf _ hx))
+
+/-! ### the name of a local with its fields -/
+/-- characters: bytes, each after a 1 -/
+def Chs (w : W) (m : W) : Prop := (∀ c ∈ m, c.toNat < 256) ∧ w = m.flatMap (fun c => [1, c])
+theorem IdG.chs {n : W} (h : IdG n) : ∃ m, Chs ((n.drop 1).dropLast) m := by
+  obtain ⟨m, -, hb, rfl⟩ := h
+  exact ⟨m, hb.1, by rw [List.cons_append, List.drop_succ_cons, List.drop_zero]; exact List.dropLast_concat⟩
+theorem path_chs (T : TOk ss) : ∀ (ps : List W) {c c' : Nat} {w : W}, path ss c ps = some (c', w) → ∃ m, Chs w.dropLast m ∧ w = m.flatMap (fun c => [1, c]) ++ [0] ∧ (ps = [] ∧ m = [] ∨ (46 : UInt64) ∈ m)
+  | [], c, c', w, h => by simp only [path, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.2]; exact ⟨[], ⟨by simp, by simp⟩, by simp, .inl ⟨rfl, rfl⟩⟩
+  | x :: ps, c, c', w, h => by
+    simp only [path, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+    obtain ⟨f, ef, c2, w2, ep, rfl, rfl⟩ := h
+    obtain ⟨m2, ⟨h1, -⟩, h3, -⟩ := path_chs T ps ep
+    have : IdG f.name := by
+      unfold proj at ef; split at ef
+      · simp only [fld, Option.map_eq_some_iff, Option.bind_eq_some_iff, Prod.exists, Prod.mk.injEq] at ef
+        obtain ⟨_, f', ⟨st, hr, i, hi, g, hg, rfl, rfl⟩, rfl⟩ := ef
+        exact (T.row hr).names _ (List.mem_of_getElem? hg)
+      · obtain ⟨st, hr, hg⟩ := Option.bind_eq_some_iff.1 (Option.filter_eq_some_iff.1 ef).1
+        split at hg
+        · cases hg
+        exact (T.row hr).names _ (List.mem_of_getElem? hg)
+    obtain ⟨m1, k1, k2⟩ := this.chs
+    have e : [1, 46] ++ (f.name.drop 1).dropLast ++ w2 = (46 :: m1 ++ m2).flatMap (fun c => [1, c]) ++ [0] := by rw [k2, h3]; simp
+    refine ⟨46 :: m1 ++ m2, ⟨?_, by rw [e]; exact List.dropLast_concat⟩, e, .inr (by simp)⟩
+    intro c hc; simp only [List.cons_append, List.mem_cons, List.mem_append] at hc
+    rcases hc with rfl | hc | hc
+    · decide
+    · exact k1 c hc
+    · exact h1 c hc
+theorem pre_nodot : ∀ w ∈ preW.map (·.map UInt8.toUInt64), (46 : UInt64) ∉ w := by decide
+theorem local_id (T : TOk ss) {env : List (W × Nat)} {a n : W} {c : Nat} (ha : IdG a) (h : local? ss env a = some (c, n)) : IdG n := by
+  obtain ⟨m, m1, m2, rfl⟩ := ha
+  obtain ⟨m0, ps, h1, h2, h3⟩ := pieces_flat m
+  simp only [local?, List.cons_append, List.tail_cons, h1, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+  obtain ⟨c0, -, c1, w, ep, rfl, rfl⟩ := h
+  obtain ⟨mw, ⟨w1, -⟩, w3, w4⟩ := path_chs T ps ep
+  have e : (14 :: (m0.flatMap (fun c => [1, c]) ++ [0])).dropLast = 14 :: m0.flatMap (fun c => [1, c]) := dl _
+  rcases w4 with ⟨rfl, rfl⟩ | w4
+  · rw [h3 rfl] at e ⊢; exact ⟨m, m1, m2, by rw [w3, e]; simp⟩
+  · refine ⟨m0 ++ mw, by intro h; simp only [List.append_eq_nil_iff] at h; rw [h.2] at w4; simp at w4, ⟨fun c hc => ?_, fun hp => pre_nodot _ hp (by simp [w4])⟩, by rw [w3, e]; simp⟩
+    rcases List.mem_append.1 hc with hc | hc
+    · exact m2.1 c (h2 c hc)
+    · exact w1 c hc
 
 /-! ### the words read -/
 theorem g_tail {k : UInt64} {r : W} (h : TokQ (k :: r)) (hk : ((k != 5) && (k != 14)) = true) : TokQ r := by
@@ -383,7 +428,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       split at H
       · rename_i hk; subst hk
         simp only [Option.bind_eq_some_iff, Prod.exists] at H
-        obtain ⟨p, r2, hn, c, -, H⟩ := H
+        obtain ⟨p, r2, hn, c, _, -, H⟩ := H
         obtain ⟨n1, l1⟩ := g_name (g_tail g0 (by decide)) hn
         split at H
         · cases H
@@ -412,7 +457,7 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
       · rw [g] at h14; simp at h14
       · simp at h14; exact absurd h14 g
     split at H
-    · exact fin_g ok H (valW_fg T _ na) g0
+    · rename_i hl; exact fin_g ok H (valW_fg T _ (local_id T na hl)) g0
     · split at H
       · split at H
         · cases H

@@ -15,24 +15,6 @@ import Nano.Lexer.Dsg
 set_option linter.unusedVariables false
 namespace C
 
--- n words of 9 bits, packed in a
-def t260 : Nat → UInt64 → Buf → Buf
-  | 0, a, o => o
-  | n + 1, a, o => t260 n (a >>> 9) (bpush o (a &&& 511))
-
--- the piece of a name at i is the whole name at b: the position after it (its closing 0 or its dot), else 0
-def t200 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, t, i, b => 0
-  | n + 1, t, i, b =>
-    if bget t b == 0 then (if bget t i == 0 then i else if bget t (i + 1) == 46 then i else 0)
-    else if bget t i == 0 then 0
-    else if bget t (i + 1) == bget t (b + 1) then t200 n t (i + 2) (b + 2) else 0
-
--- no dot in the name at i
-def t201 : Nat → Buf → UInt64 → UInt64
-  | 0, t, i => 0
-  | n + 1, t, i => if bget t i == 0 then 1 else if bget t (i + 1) == 46 then 0 else t201 n t (i + 2)
-
 -- the row, from h on, named by the piece at i, or 0
 def t202 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, i, h => 0
@@ -45,21 +27,45 @@ def t203 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | n + 1, t, u, i, a, b =>
     if a < b then if t200 16777216 t i (bget u a) == 0 then t203 n t u i (a + 2) b else a else 0
 
+-- a digit from 1 to 9
+def t267 (d : UInt64) : UInt64 := if d < 49 then 0 else if d < 58 then 1 else 0
+
+-- the field row of the type c for the piece at i, a name or one digit (`2$`: it must be the last field), or 0
+def t264 (t u : Buf) (c i : UInt64) : UInt64 :=
+  let a := bget u (c + 4);
+  let b := bget u (c + 5);
+  let d := bget t (i + 1);
+  let e := t263 16777216 t i;
+  if (if e == i + 2 then t267 d else if e == i + 4 then (if bget t (i + 3) == 36 then t267 d else 0) else 0) == 1 then
+    let r := a + (d - 49) * 2;
+    if r < (if e == i + 2 then b else if r + 2 == b then b else 0) then (if t263 16777216 t (bget u r) - bget u r < 254 then r else 0) else 0
+  else t203 16777216 t u i a b
+
 -- the type of the path that goes on at i (a closing 0 or a dot) from type c, or 0
 def t206 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
   | 0, t, u, c, i => 0
   | n + 1, t, u, c, i =>
     if bget t i == 0 then c else
-    let r := t203 16777216 t u (i + 2) (bget u (c + 4)) (bget u (c + 5));
-    if r == 0 then 0 else t206 n t u (bget u (r + 1)) (t200 16777216 t (i + 2) (bget u r))
-
--- the characters of the name at i, without the closing 0
-def t207 : Nat → Buf → UInt64 → Buf → Buf
-  | 0, t, i, o => o
-  | n + 1, t, i, o => if bget t i == 0 then o else t207 n t (i + 2) (bpush (bpush o (bget t i)) (bget t (i + 1)))
+    let r := t264 t u c (i + 2);
+    if r == 0 then 0 else t206 n t u (bget u (r + 1)) (t263 16777216 t (i + 2))
 
 -- a dot and the name at x, if there is one
 def t204 (t : Buf) (x : UInt64) (o : Buf) : Buf := if x == 0 then o else t207 16777216 t x (bpush (bpush o 1) 46)
+
+-- the path that goes on at i from type c, its fields by name
+def t265 : Nat → Buf → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, t, u, c, i, o => o
+  | n + 1, t, u, c, i, o =>
+    if bget t i == 0 then o else
+    let r := t264 t u c (i + 2);
+    if r == 0 then o else t265 n t u (bget u (r + 1)) (t263 16777216 t (i + 2)) (t204 t (bget u r) o)
+
+-- the template u[a, b), in its holes the words t[i, j) (a local of type c) and the path that goes on at j
+def t266 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, t, u, a, b, c, i, j, o => o
+  | n + 1, t, u, a, b, c, i, j, o =>
+    if a < b then t266 n t u (a + 1) b c i j
+      (if bget u a == 256 then t265 16777216 t u c j (t6 16777216 t i j o) else bpush o (bget u a)) else o
 
 -- the template u[a, b), in its holes the name at i (and field x of it)
 def t208 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
@@ -226,7 +232,8 @@ def t220 (t u : Buf) (r i j ia : UInt64) (o : Buf) : Buf × Buf :=
     if f == bget u (d + 5) then t212 u r (bget u (d + 3)) (if z == 1 then j else 0) o1
     else (t209 u r 8 d f (k - 1) 0 (if k == 2 then bget u (r + 7) else 0) (if ia == 1 then 0 else if z == 1 then j else 0), o1)
   else
-    let o1 := t208 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (i + 1) 0 o;
+    let l := t202 16777216 t u (i + 1) h;
+    let o1 := t266 16777216 t u (bget u (c + 6)) (bget u (c + 7)) (bget u (l + 3)) i (t263 16777216 t (i + 1)) o;
     t212 u r (c - 1) (if c == 1 then 0 else j) o1
 
 -- the number of arguments of the primitive q, 9: it is none

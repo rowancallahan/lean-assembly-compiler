@@ -381,3 +381,38 @@ Code: `t159` (the names of `pre`), `t241`, `t261`, `t253`. Proofs: `t159_ok`, `t
 
 `names.py` leaves out one name at one place: a state called `true`. Lean and nano accept it and agree, but in the text without structures the clause is `| true , 0`, which Lean reads as the Bool.
 That text is only a tool of the test; the proof is about the source.
+
+# Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
+
+## `p.1`: a field by its number
+
+* `p.1` is the first field, also in paths: `r.1.y`, `r.p.2`. One digit, 1 to 9. As in Lean `p.0`, `p.01`, `p. 1` and `p .1` are errors; so is a number above the last field.
+* The layout rules let a digit follow the `.` (`LaySpec.afterDot`), the dots stage makes it a one-digit name (`DotSpec.dig`), the types stage finds the field (`TypSpec.proj`) and writes the field's name.
+* Stricter than Lean: `p.10`, and a digit for a field whose name has more than 126 characters (the bound on the length of the output needs a limit).
+* **Tests:** 13 hand-made forms agree with Lean. `grid.py` has `s.1`, `s.2 - 3` as values, a use and a place with digits: 1,138 programs, 541 accepted, 0 wrong.
+* **Size:** +6,280 bytes (637,360 to 643,640); 67,336 in all.
+
+## `(f a).x`: a field of a result
+
+* A stage of its own, right after the names with dots (`PrjSpec`; code `t164`–`t169`, `t270`–`t273`): `( E ) . x` becomes `( @T@x ( E ) )`, and after `structure T where … x : U` comes
+  `def @T@x ( $ : T ) : U := $.x`. No Lean name contains `@`.
+* `T` is only guessed, from the def that `E` starts with (its result type, or `T.mk`). A wrong guess is harmless: the types stage checks the call like any other.
+* Refused although Lean accepts: `(f a).1`, `(f a).p.y`, `(p).x`, `((f a)).x`.
+* **Tests:** `proj.py`, 87 hand texts: 52 accepted, 17 valid ones refused, 0 wrong.
+* **Size:** +10,148 bytes. Every field costs a def only in programs that use the form.
+
+## `match p with | ⟨a, b⟩ => …`
+
+* `DotSpec.dig` writes the arm as `| @$ => let a := @$.1; let b := @$.2$; …`. `2$` is field 2 and must be the last one (`TypSpec.lastd`), so a pattern with too few names is refused.
+* At most 9 fields, names all different or `_`. The names may not be constructors that Lean knows (`true`, `none`, …; `FunSpec.ctors`): `| ⟨true, z⟩` is an error in Lean and was accepted
+  here at first; `names.py` found it. Refused although Lean accepts: nested patterns, numbers in the pattern, two structures at once (`match p, q with`), the pattern in an equation def.
+* **Tests:** `pat.py`, 73 hand texts: 34 accepted, 25 valid ones refused, 0 wrong.
+* **Size:** +3,760 bytes.
+
+## All three together, on the second batch
+
+`B2.bin` is 683,328 bytes, 82,060 over the batch without structures (601,268); the limit with enums is 110,000.
+`grid.py 61` with the new values, places and uses: 2,086 programs, Lean accepts 1,704, nano 1,025, 0 wrong. Many of the refusals are the number rule's (401).
+
+On the third batch (merged with struct1c): `B2.bin` is 680,728 bytes, 82,968 over that batch (597,760).
+`names.py 5` 1,112 programs, `cmp.py 5` 1,260, `grid.py 121` 1,052, `pat.py`, `proj.py`, `combo.py`: 0 wrong.

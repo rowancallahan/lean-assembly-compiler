@@ -2,9 +2,9 @@
 => Lean accepts, before and after lowering, with the same values.  A stage that drops a name from the text must refuse it itself: the types stage no longer sees it
 (the counter of `match n with | 0 => … | k + 1 => …` was such a hole).  A new way to bind a name adds a row to P.  From Testing/nano/enumnative/names.py.  Test glue."""
 import re, grid
-H = "structure S where\n  x : UInt64\n  y : UInt64\nstructure R where\n  s : S\n  z : UInt64\ndef k (y : UInt64) : UInt64 := y + 5\n"
-N = ["S", "R", "x", "s", "k", "mk", "f", "l", "m", "UInt64", "Nat", "true", "q"]
-U = ["a", "N", "(let r : S := { x := a, y := 1 }; r.x)", "(let r := S.mk a 2; r.y)", "(let r : S := ⟨a, 2⟩; r.x)", "(let r : R := ⟨⟨a, 1⟩, 2⟩; r.s.x)", "k a", "(let r : S := ⟨a, 2⟩; let t : S := { r with y := 3 }; t.y)"]
+H = "structure S where\n  x : UInt64\n  y : UInt64\nstructure R where\n  s : S\n  z : UInt64\ndef k (y : UInt64) : UInt64 := y + 5\ndef g (y : UInt64) : S := ⟨y, 5⟩\n"
+N = ["S", "R", "x", "s", "k", "g", "mk", "f", "l", "m", "UInt64", "Nat", "true", "none", "some", "rfl", "q"]
+U = ["a", "N", "(let r : S := { x := a, y := 1 }; r.x)", "(let r := S.mk a 2; r.y)", "(let r : S := ⟨a, 2⟩; r.x)", "(let r : R := ⟨⟨a, 1⟩, 2⟩; r.s.x)", "k a", "(let r : S := ⟨a, 2⟩; let t : S := { r with y := 3 }; t.y)", "(g a).x", "(S.mk a 3).y", "(match g a with | ⟨c, d⟩ => c - d)", "(let r := g a; r.2)"]
 G = "def f (a b : UInt64) : UInt64 := "
 P = {
  "let": G + "let N := b; E", "typed let": G + "let N : UInt64 := b; E", "struct let": G + "let N : S := ⟨b, 1⟩; E", "param": "def h (N a : UInt64) : UInt64 := E\n" + G + "h b a",
@@ -18,6 +18,7 @@ P = {
  "counter, result": "def l (N : Nat) (a : UInt64) : S := match N with | 0 => ⟨a, 1⟩ | p + 1 => l p (a + 1)\n" + G + "let r := l 3 a; r.x + b", "counter, fun": "def l : Nat → UInt64 → UInt64 := fun N a => match N with | 0 => E | p + 1 => l p (a + 1)\n" + G + "l 3 a + b",
  "param, later type": "def h (N : UInt64) (d : S) (a : UInt64) : UInt64 := E\n" + G + "h b ⟨1, 2⟩ a", "param, result": "def h (N : UInt64) (a : UInt64) : S := ⟨E, 1⟩\n" + G + "let r := h b a; r.x",
  "fun": "def h : UInt64 → UInt64 → UInt64 := fun N a => E\n" + G + "h b a", "fun, struct": "def h : S → UInt64 → UInt64 := fun N a => E\n" + G + "h ⟨b, 1⟩ a", "pipe fun": G + "b |> fun N => E", "def": "def N (a : UInt64) : UInt64 := E\n" + G + "N a + b",
+ "pattern": G + "match g b with | ⟨N, z⟩ => E", "pattern 2": G + "match g b with | ⟨_, N⟩ => E", "pattern type": G + "let N := b; match g N with | ⟨z, w⟩ => E",
  "def, no arg": "def N : UInt64 := 7\n" + G + "E", "later counter": "def l (a : UInt64) (N : Nat) : UInt64 := match N with | 0 => E | p + 1 => l (a + 1) p\n" + G + "l a 3 + b", "later counter step": "def l (a : UInt64) (N : Nat) : UInt64 := match N with | 0 => a | p + 1 => l E p\n" + G + "l a 3 + b",
  "later counter pred": "def l (a : UInt64) (n : Nat) : UInt64 := match n with | 0 => a | N + 1 => E\n" + G + "l a 3 + b", "later counter = pred": "def l (a : UInt64) (N : Nat) : UInt64 := match N with | 0 => a | N + 1 => l E N\n" + G + "l a 3 + b",
  "later counter, state": "def l (N : UInt64) (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => E | p + 1 => l a p N\n" + G + "l b 3 a", "later counter, struct before": "def l (d : S) (N : Nat) (a : UInt64) : UInt64 := match N with | 0 => E + d.x | p + 1 => l d p (a + 1)\n" + G + "l ⟨1, 2⟩ 3 a + b",
