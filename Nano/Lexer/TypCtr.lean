@@ -165,7 +165,7 @@ theorem t310_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
     (t310 n t h i u z).1 = 0 ∨ ∃ (cs : List (W × List (W × Nat))) (w' zw : W), ctrF ss F (t.drop i.toNat) = some (cs, t.drop (t310 n t h i u z).1.toNat) ∧ (t310 n t h i u z).2.1 = u ++ w' ∧ (t310 n t h i u z).2.2 = z ++ zw ∧
       zw.length = 2 * cs.length ∧ w'.length = 2 * (cs.flatMap (·.2)).length ∧ Rows (FldR t ss P) (u ++ w') (bsize u) (bsize (u ++ w')) ((cs.flatMap (·.2)).map (mkF ss)) ∧
       Rows (CtrR t) (z ++ zw) 2 (bsize (z ++ zw)) (cl ++ cends u.length (cs.map (·.1)) (cs.map (·.2.length))) ∧
-      (t310 n t h i u z).1.toNat ≤ t.length ∧ cost ((cs.flatMap (·.2)).map (mkF ss)) + i.toNat ≤ (t310 n t h i u z).1.toNat ∧ ctrsOk (cs.map (·.1)) = true ∧ ∀ c ∈ cs.map (·.1), c ∉ cl.map (·.1)
+      (t310 n t h i u z).1.toNat ≤ t.length ∧ cost ((cs.flatMap (·.2)).map (mkF ss)) + zw.length + i.toNat ≤ (t310 n t h i u z).1.toNat ∧ ctrsOk (cs.map (·.1)) = true ∧ ∀ c ∈ cs.map (·.1), c ∉ cl.map (·.1)
   | 0, _, _, _, _, _, _, _, h, _, _, _, _, _ => by omega
   | n + 1, i, u, z, 0, _, _, _, _, h2, _, _, _, _ => by omega
   | n + 1, i, u, z, F + 1, cl, Wd, Sc, h1, h2, hi, R, hu, hz => by
@@ -224,7 +224,7 @@ theorem t310_ok (ht : Txt t) {h : UInt64} (hh : h.toNat < 33554432) : ∀ (n : N
       · rw [← List.append_assoc]; simp only [List.flatMap_cons, List.map_append]; exact (c4.app w').append d6
       · rw [← List.append_assoc]; rw [List.length_append, c3] at d7
         simpa [cends] using d7
-      · simp only [List.flatMap_cons, List.map_append, cost_app]; omega
+      · simp only [List.flatMap_cons, List.map_append, cost_app, List.length_append, List.length_cons, List.length_nil]; omega
       · refine ctrsOk_cons.2 ⟨t245_ok L hm b1, b3, fun h => d11 _ h (by simp), d10⟩
       · intro c hc
         rcases List.mem_cons.1 hc with rfl | hc
