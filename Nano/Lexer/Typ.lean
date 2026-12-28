@@ -204,7 +204,7 @@ def t231 : Nat → Buf → UInt64 → UInt64 → UInt64
 -- the row of `Option` of the type c (0: `UInt64`), from h on, or 0
 def t377 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, u, h, c => 0
-  | n + 1, u, h, c => if h == 0 then 0 else if bget u h == c then (if t311 u h == 2 then h else 0) else t377 n u (bget u h) c
+  | n + 1, u, h, c => if h == 0 then 0 else if bget u h == c then (if bget u (h + 2) == 2 then (if t311 u h == 2 then h else 0) else 0) else t377 n u (bget u h) c
 def t232 (t u : Buf) (h i : UInt64) : UInt64 × UInt64 :=
   let p := if bget t i == 121 then i + 1 else i;
   if bget t p == 14 then

@@ -6,7 +6,7 @@ import Nano.Lexer.LaySoundNl
 namespace LaySpec
 open C
 
-theorem Bnd_upd {s s' : St} {B : Nat} (Bd : Bnd s B) (hps : s'.ps = s.ps) (hpk : s'.pk ≤ 3) (hdc : s'.dcol ≤ B + 1)
+theorem Bnd_upd {s s' : St} {B : Nat} (Bd : Bnd s B) (hps : s'.ps = s.ps) (hpk : s'.pk ≤ 4) (hdc : s'.dcol ≤ B + 1)
     (hd : s'.depth ≤ B) (hc : s'.col ≤ B) : Bnd s' B :=
   ⟨Bd.B32, hc, hpk, hdc, hd, hps ▸ Bd.len, hps ▸ Bd.ps⟩
 
@@ -265,7 +265,7 @@ theorem step_lp (K : Next n x) (A : At x i h s) (m v : Nat) (h2 : m ≤ 3) (h1 :
     apply UInt64.toNat_inj.1; rw [inc1 (by rw [u64_of _ (by omega)]; omega), u64_of _ (by omega), u64_of _ (by omega)]
   rw [dd]
   exact K o _ _ _ _ (inc m (by omega) (by omega)) (by omega) (Enc_pk (Enc_depth Et (s.depth + 1)) v)
-    (Bnd_upd B1 rfl (by dsimp only; exact hv) (by dsimp only [tok]; omega)
+    (Bnd_upd B1 rfl (by dsimp only; exact (Nat.le_trans hv (by decide))) (by dsimp only [tok]; omega)
       (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)) (by simp [BufL.length_bset, len_l13]; omega)
 
 /-- `)` `}` `⟩` (`m` bytes): an argument end; drops the positions of its depth -/

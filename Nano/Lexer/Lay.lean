@@ -197,8 +197,8 @@ def l19 (x : List UInt8) (i j : UInt64) (h : Buf) : Buf :=
   let q := l18 x i j;
   let c := bget h 0 + (j - i);
   if k == 1 then l14 h c else if k == 93 then l14 h c else if k == 105 then l14 h c else if k == 107 then l14 h c else if k == 116 then l14 h c
-  else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else if (if k == 14 then (if j - i == 6 then s82 x i j else 0) else 0) == 121424789663823 then bset (l31 h c) 2 4
+  else if bget h 1 == 1 then (if k == 97 then l15 h c else if k == 92 then l15 h c else if k == 98 then l15 h c else l20 h k q c)
   else l20 h k q c
 
 -- NL: does the token at the scan start the body of a `let` without `;`? a: 1 for if / let / match, 0 for a token that

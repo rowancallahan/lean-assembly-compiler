@@ -99,7 +99,7 @@ theorem flds_len (hu : u.length < 33554432) {c a b} (H : Rows (FldR t ss P) u a 
   · have := this.2 h; omega
 
 theorem fld_eq {c : Nat} {x : W} : fld ss c x = ((flds ss c).findIdx? fun f => f.name == x).bind fun i => ((flds ss c)[i]?).map fun f => (i, f) := by
-  unfold fld flds; cases row ss c <;> simp
+  unfold fld flds; cases row ss c <;> rfl
 
 /-- **a field of a type**, named by the piece at `i` -/
 theorem fld_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : World t ss P u) {i : UInt64} {m r p : W} {ps : List W} (hi : 0 < i.toNat)

@@ -40,8 +40,8 @@ def FldR (t : Buf) (ss : List S) (P : List UInt64) (f : Fld) (x p : UInt64) : Pr
   x ≠ 0 ∧ Nm t x f.name ∧ TyR P f.ty p ∧ f.val = valW ss f.ty (dot f.name)
 def ParR (P : List UInt64) (c : Nat) (_ p : UInt64) : Prop := TyR P c p
 
-/-- fields and templates of a type; the plain types have none and the variable itself -/
-def flds (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => s.flds | none => []
+/-- fields (without the number of a sum's constructor) and templates of a type; the plain types have none and the variable itself -/
+def flds (ss : List S) (c : Nat) : List Fld := match row ss c with | some s => if s.ctrs = [] then s.flds else s.flds.tail | none => []
 def valT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.val | none => [H, 0]
 def splT (ss : List S) (c : Nat) : W := match row ss c with | some s => s.split | none => []
 /-- the row `p` of the type `c`, with its fields and templates -/
@@ -49,21 +49,27 @@ def TyRow (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c : Nat) (p : UIn
   At u p.toNat [q, x, k, p, a, b, a0, a1, a2, a3] ∧ 10 ≤ a.toNat ∧ Rows (FldR t ss P) u a b (flds ss c) ∧
   At u a0.toNat (tyW ss c) ∧ At u a1.toNat (valT ss c) ∧ At u a2.toNat (splT ss c) ∧
   a1.toNat = a0.toNat + (tyW ss c).length ∧ a2.toNat = a1.toNat + (valT ss c).length ∧ a3.toNat = a2.toNat + (splT ss c).length ∧ a3.toNat < 16777216
-def CtrR (t : Buf) (n : W) (x _ : UInt64) : Prop := x ≠ 0 ∧ Nm t x n
-/-- what the row `p` says about constructors: a structure's type template is not one of the plain types (these stand before 24); an enum's is (it is the one of the plain types), and it goes on with its constructors -/
-def EnR (t u : Buf) (p : UInt64) (s : S) : Prop :=
-  (s.ctrs = [] ∧ s.flds ≠ [] ∧ ∃ a, At u (p.toNat + 6) [a] ∧ 24 ≤ a.toNat) ∨
-  (s.ctrs ≠ [] ∧ s.flds = [] ∧ At u (p.toNat + 6) [1] ∧ ∃ a b, At u (p.toNat + 10) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (CtrR t) u a b s.ctrs ∧ s.ctrs.length ≤ 62)
+def CtrR (t : Buf) (n : W × Nat) (x q : UInt64) : Prop := x ≠ 0 ∧ Nm t x n.1 ∧ q.toNat = n.2
+/-- the constructors `cs`, each with the end of its field rows; `b`: where those of the first one start; `ar`: how many fields each has -/
+def ends : Nat → List W → List Nat → List (W × Nat)
+  | _, [], _ => []
+  | b, c :: cs, ar => (c, b + 2 * ar.headD 0) :: ends (b + 2 * ar.headD 0) cs ar.tail
+/-- the kind of a type: 0 a structure, 1 a sum, 2 an `Option`, 3 an enum, 4 an enum with `==` -/
+def knd (s : S) : UInt64 := if s.ctrs = [] then 0 else if s.flds = [] then (if s.eq then 4 else 3) else if s.opt then 2 else 1
+/-- what the row `p` says about constructors.  The type template of an enum is the one of the plain types, at 1; that of another type does not stand before 24 -/
+def EnR (t u : Buf) (p : UInt64) (s : S) : Prop := ∃ a a0 f e : UInt64,
+  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (ends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
+  (if s.flds = [] then s.ctrs ≠ [] ∧ a0 = 1 else 24 ≤ a0.toNat) ∧ (s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) ∧ (s.eq = true → s.flds = []) ∧ (s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
-  base : At u 0 [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
+  base : At u 0 [if isO ss 4 then 1 else 0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0,
     0, 0, 9, 27, 10, 10, 20, 21, 23, 23, 0, 0, 9, 37, 10, 10, 23, 25, 27, 27]
   len : P.length = ss.length
   row : ∀ k p, P[k]? = some p → 46 < p.toNat ∧ TyRow t ss P u (k + 4) p
   inj : ∀ (j k : Nat) p, P[j]? = some p → P[k]? = some p → j = k
   en : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → EnR t u p s
   nam : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → ∃ q x, At u p.toNat [q, x] ∧ Nm t x s.name
-  qf : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → s.ctrs ≠ [] → At u (p.toNat + 4) [if s.eq then 11 else 10]
+  op : ∀ (k : Nat) p s, P[k]? = some p → ss[k]? = some s → s.opt = true → ∃ q, At u p.toNat [q] ∧ ((k = 0 ∧ q = 0) ∨ ∃ j, k = j + 1 ∧ P[j]? = some q)
   dot : ∀ (k : Nat) s, ss[k]? = some s → (pieces s.name.tail).length = 1
   th : ∀ (k : Nat) s, ss[k]? = some s → ∀ w ∈ s.type, w ≠ 256
   sum : ∀ (k : Nat) s, ss[k]? = some s → (s.flds.map fun f => f.val.length + 1).sum ≤ s.val.length
@@ -84,9 +90,11 @@ def Glob (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (g : List (W ×
   (∀ q, g.lookup n = some q → (∃ d, codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = some d ∧ DefR P u d q) ∨
     ∃ c, codeOf ss n = some c ∧ TyR P c q ∧ 4 ≤ c ∧ ds.find? (fun d => d.name == n) = none ∧ ∃ h x p, At u q.toNat [h, x, 2, p]) ∧
   (g.lookup n = none → codeOf ss n = none ∧ ds.find? (fun d => d.name == n) = none)
+/-- only the rows of types have the kind 2 -/
+def Kds (P : List UInt64) (u : Buf) (g : List (W × UInt64)) : Prop := ∀ n q, (n, q) ∈ g → (∃ k : Nat, P[k]? = some q) ∨ ∃ h x y, At u q.toNat [h, x, y] ∧ y ≠ 2
 /-- the scope `env` in front of the defs and structures, from the row `h` on -/
 def Scope (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) (h : UInt64) (env : List (W × Nat)) : Prop :=
-  ∃ l g, Chain t u h (l ++ g) ∧ Locs ss P u env l ∧ Glob ss P ds u g
+  ∃ l g, Chain t u h (l ++ g) ∧ Locs ss P u env l ∧ Glob ss P ds u g ∧ Kds P u g
 
 /-! ### everything persists when words are appended -/
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -98,12 +106,11 @@ theorem TyRow.app {c p} (h : TyRow t ss P u c p) (w : W) : TyRow t ss P (u ++ w)
   obtain ⟨q, x, k, a, b, a0, a1, a2, a3, h1, ha, h2, h3, h4, h5, h6⟩ := h
   exact ⟨q, x, k, a, b, a0, a1, a2, a3, h1.app w, ha, h2.app w, h3.app w, h4.app w, h5.app w, h6⟩
 theorem EnR.app {p : UInt64} {s : S} (h : EnR t u p s) (w : W) : EnR t (u ++ w) p s := by
-  rcases h with ⟨h1, h2, a, h3, h4⟩ | ⟨h1, h2, h3, a, b, h4, h5, h6, h7⟩
-  · exact .inl ⟨h1, h2, a, h3.app w, h4⟩
-  · exact .inr ⟨h1, h2, h3.app w, a, b, h4.app w, h5, h6.app w, h7⟩
+  obtain ⟨a, a0, f, e, h1, h2, h3, h4, h5, h6⟩ := h
+  exact ⟨a, a0, f, e, h1.app w, h2.app w, h3.app w, h4, h5.app w, h6⟩
 theorem World.app (H : World t ss P u) (w : W) : World t ss P (u ++ w) :=
   ⟨H.base.app w, H.len, fun k p h => ⟨(H.row k p h).1, (H.row k p h).2.app w⟩, H.inj, fun k p s h1 h2 => (H.en k p s h1 h2).app w,
-    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.qf k p s h1 h2 h3).app w, H.dot, H.th, H.sum⟩
+    fun k p s h1 h2 => (H.nam k p s h1 h2).imp fun _ h => h.imp fun _ h => ⟨h.1.app w, h.2⟩, fun k p s h1 h2 h3 => (H.op k p s h1 h2 h3).imp fun _ h => ⟨h.1.app w, h.2⟩, H.dot, H.th, H.sum⟩
 theorem Chain.app {h l} (H : Chain t u h l) (w : W) : Chain t (u ++ w) h l := by
   induction H with
   | nil => exact .nil
@@ -113,9 +120,10 @@ theorem Glob.app {g} (H : Glob ss P ds u g) (w : W) : Glob ss P ds (u ++ w) g :=
     rcases (H n).1 q h with ⟨d, h1, h2, h', x, p, a, b, h3, h4, h5⟩ | ⟨c, h1, h2, h3, h4, h', x, p, h5⟩
     · exact .inl ⟨d, h1, h2, h', x, p, a, b, h3.app w, h4, h5.app w⟩
     · exact .inr ⟨c, h1, h2, h3, h4, h', x, p, h5.app w⟩, (H n).2⟩
+theorem Kds.app {g} (H : Kds P u g) (w : W) : Kds P (u ++ w) g := fun n q h => (H n q h).imp id fun ⟨a, b, c, d, e⟩ => ⟨a, b, c, d.app w, e⟩
 theorem Scope.app {h env} (H : Scope t ss P ds u h env) (w : W) : Scope t ss P ds (u ++ w) h env := by
-  obtain ⟨l, g, h1, h2, h3⟩ := H
-  refine ⟨l, g, h1.app w, ?_, h3.app w⟩
+  obtain ⟨l, g, h1, h2, h3, h4⟩ := H
+  refine ⟨l, g, h1.app w, ?_, h3.app w, h4.app w⟩
   clear h1
   induction h2 with
   | nil => exact .nil
@@ -162,20 +170,21 @@ theorem TyR.same {c c' p p'} (W : World t ss P u) (h : TyR P c p) (h' : TyR P c'
 theorem TyR.trow {c p} (W : World t ss P u) (h : TyR P c p) : TyRow t ss P u c p := by
   rcases h with h | ⟨h1, h2⟩
   · have B := W.base
+    generalize (if isO ss 4 = true then (1 : UInt64) else 0) = g0 at B
     have e : ∀ (a b c : List UInt64), At u 0 (a ++ b ++ c) → At u a.length b := fun a b c h => by simpa using h.left.right
     rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · refine ⟨0, 0, 9, 10, 10, 1, 2, 4, 4, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
-      · exact e [0] [3] _ B
-      · exact e [0, 3] [256, 0] _ B
-      · exact e [0, 3, 256, 0] [] _ B
-    · refine ⟨0, 0, 9, 10, 10, 20, 21, 23, 23, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4] [36] _ B
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36] [256, 0] _ B
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [] _ B
-    · refine ⟨0, 0, 9, 10, 10, 23, 25, 27, 27, e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0, 0, 0, 9, 27, 10, 10, 20, 21, 23, 23] _ [] B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [37, 38] _ B
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38] [256, 0] _ B
-      · exact e [0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] [] _ B
+    · refine ⟨0, 0, 9, 10, 10, 1, 2, 4, 4, e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [g0] [3] _ B
+      · exact e [g0, 3] [256, 0] _ B
+      · exact e [g0, 3, 256, 0] [] _ B
+    · refine ⟨0, 0, 9, 10, 10, 20, 21, 23, 23, e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] _ _ B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4] [36] _ B
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36] [256, 0] _ B
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [] _ B
+    · refine ⟨0, 0, 9, 10, 10, 23, 25, 27, 27, e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0, 0, 0, 9, 27, 10, 10, 20, 21, 23, 23] _ [] B, by decide, .nil, ?_, ?_, ?_, rfl, rfl, rfl, by decide⟩
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0] [37, 38] _ B
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38] [256, 0] _ B
+      · exact e [g0, 3, 256, 0, 0, 10, 0, 10, 0, 10, 0, 0, 9, 10, 10, 10, 1, 2, 4, 4, 36, 256, 0, 37, 38, 256, 0] [] _ B
   · have := (W.row _ _ h2).2; rwa [show c - 4 + 4 = c by omega] at this
 
 /-! ### lookup -/
@@ -243,7 +252,7 @@ theorem scope_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i h : UI
       | none => match ds.find? (fun d => d.name == p) with
         | some d => t202 16777216 t u i h ≠ 0 ∧ DefR P u d (t202 16777216 t u i h)
         | none => t202 16777216 t u i h = 0 := by
-  obtain ⟨l, g, h1, h2, h3⟩ := S
+  obtain ⟨l, g, h1, h2, h3, -⟩ := S
   have L := t202_ok ht hu hi H hp 16777216 h _ (by have := h1.len; omega) h1
   have E := loc_lookup h2 p
   rw [lookup_app] at L
