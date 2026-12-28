@@ -13,6 +13,8 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 5. Nothing here is made or endorsed by the Linux or seL4 projects, and nothing proved about seL4 is proved about this code.
 6. Written with the help of an AI tool, as the commit messages say. Linux asks that a human reviews such code and signs it off before it is sent to them; nothing here has been sent.
 
+**The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems.
+
 ## First scope
 Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Disk, keyboard and screen through the UEFI firmware first. Nothing here writes to a disk.
 

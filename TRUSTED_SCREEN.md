@@ -1,0 +1,43 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+# What you see is what ran
+
+The first goal of this branch, asked for by the owner on 2026-12-28: a small machine to look for and read files on a disk (`ls`, `cat`, `grep`, `find`), where the picture on the screen can be trusted:
+a line that looks like a command was typed, key by key, and the lines under it are exactly what that tool gives for these words and this disk.
+**A design. Nothing in this file is proved yet, except where it says so.**
+
+## The model
+    Event   = a key pressed
+    Line    = typed (text) | output (text) | message (text) | more (hidden lines)
+    session : Disk -> List Event -> List Line        -- the specification, short enough to read in one sitting
+    picture : List Line -> Pixels                    -- what must be on the screen
+
+## The theorems
+1. **Shown = session.** After any keys `ks`, the pixels are `picture (session D ks)`.
+   There today: `screen_picture` (pixels = picture of a coloured text), `keys_typed` (scan codes to characters), a theorem for each tool. Missing: `session` and the program that carries it out.
+2. **A command line comes from keys only.** Each `typed` line in `session D ks` is `edit` of one block of consecutive keys in `ks` that ends with Enter, in order; none comes from a file or a tool. `edit` is a fold: a character is added, Backspace removes one, Enter ends.
+3. **Its output is the function's output.** The lines after `typed c` are `run (parse c) D`: the words, the bytes of the named files on `D` (`file D path`, the FAT32 specification, there today), then the tools' own functions, joined by `|`. Nothing else, nothing left out: `more n` says how many lines are hidden.
+4. **Two different screens of text never look the same.** `picture a = picture b -> visible a = visible b`. So a reader can go back from pixels to text without a doubt. This needs, all decidable for a fixed font:
+   * different characters have different pictures, in every size, also after the colours are mixed;
+   * the kinds of line differ in more than colour: a bar at the left edge that only the screen program can draw, green for `typed`, grey for `output`, red for `message`. A file that contains `# cat file.txt` then does not look like a command;
+   * a line that is broken at the edge is marked, and so is a space at the end of a line.
+5. **The compiled code does it.** nano's theorem carries 1 to 4 from the Lean source to the x86-64 code, on Kraken.
+
+## What is wrong today (measured on the fonts at 5850fd92)
+* The 94 visible characters all differ, in all three sizes. The nearest pair is `h` and `n`.
+* **161 other bytes look exactly like a space**: tab, control characters, everything from 127 up. Two different files can give the same picture. They need a visible form, for example `\x1b` in a colour of its own, or in the reserved cells.
+* `typed` and `output` differ only in the shade: white and light grey. Too close to rely on.
+* A long line that is broken looks like two lines.
+
+## What stays an assumption, to be written on one page
+* The keys: that a scan code means that a person pressed that key (a USB device can pretend), and, with the firmware's drivers, that the firmware passes keys and disk bytes on as they are and shows the pixels that it is given.
+* The graphics hardware and the monitor show the memory they are given; the processor does what Kraken says.
+* "The disk" is what the disk answers. That a file is genuine is another question; a list of SHA-256 sums could answer it later.
+* Until it is replaced, the C starter that carries bytes between the programs.
+
+## Order
+1. `session`, `edit`, `parse`, `run` as Lean definitions; theorems 2 and 3 about them.
+2. The new screen program: bars, visible forms, marks for broken lines; theorem 4, for the three fonts.
+3. The nano program for one step (state, key or file bytes -> new state, what to draw or which file to read) and theorem 1. It has the form of `fat`: called again with each answer, so it needs no memory between calls inside nano.
+4. `ls` and `find`: a directory as text, on the same FAT32 specification.
+5. A test in QEMU: random keys and random disks, also with files made to look like commands; the picture is read back to text and compared with `session`.
+6. Then the C, piece by piece.
