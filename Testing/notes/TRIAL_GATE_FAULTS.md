@@ -13,6 +13,7 @@ step that must notice it. **State (2026-12-27): every fault is noticed, every st
 | kernels | nano's front end reads `-` as `+` | fast |
 | probes | nano's front end reads `-` as `+` | full |
 | oracle | an oracle that says "proved" for "different"; a pair whose text is another program | fast |
+| structures read by nano itself (`structprogs.py`) | nano's front end reads field x as y | fast |
 | fuzz | the compiler makes `+` for `-`; Lean rejects every program | fast |
 | loops by match, buffers handed on | the compiler makes `+` for `-` | full |
 | fuzz Nat, fuzz Int | the compiler makes `+` for `-` | fast |

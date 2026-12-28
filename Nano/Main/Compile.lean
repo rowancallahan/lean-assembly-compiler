@@ -7,7 +7,7 @@ import Nano.Parser.ParInvRun
 import Nano.Ownership.OwnStage
 import Nano.Base.Compiler.AllocSpec
 import Nano.Run.RunsDef
-import Nano.Lexer.DsTok
+import Nano.Lexer.DsTop
 import Nano.Lexer.OpSound
 import Nano.Parser.NumSound
 import Nano.Lexer.NlSound
@@ -125,9 +125,8 @@ theorem compiler_correctG (HB : BndStage)
   · have hs0 : C.s10 x ≠ [] := fun e => h0 (by rw [e]; exact t10_nil)
     have hL := LexSpec.s10_sound x (by omega) _ rfl hs0
     have hb := LexSpec.s10_len x hx
-    have hd := DsSpec.t10_sound _ hb h0
-    obtain ⟨hW', hts⟩ := DsSpec.ds_tokWF (lexesN_tokWF hL) hd
-    have hW := hW'.wf
+    have hd := DsSpec.t10_sound _ hb (lexesN_tokWF hL) h0
+    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexesN_tokWF hL) hd
     obtain ⟨p, hp, he⟩ := parStage _ hW hts hy
     have hg : C.g41 x (serialize p) ≠ [] := by rw [← he, ← hue, ← hoe, ← hm]; exact h
     have hbd := HB x _ p hp hts hg

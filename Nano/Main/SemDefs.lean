@@ -5,7 +5,7 @@ import this file and so do not rebuild when a lexer proof (Nano/Lexer/Lex2Sound.
 import Nano.Lexer.Lex2
 import Nano.Lexer.Lay
 import Nano.Parser.Par1
-import Nano.Lexer.Dsg
+import Nano.Lexer.Typ
 import Nano.Codegen.Gen
 import Nano.Ownership.Own
 import Nano.Ownership.OwnSpec

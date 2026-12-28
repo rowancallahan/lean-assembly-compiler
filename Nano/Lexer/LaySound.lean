@@ -6,7 +6,7 @@ import Nano.Lexer.LaySoundNl
 namespace LaySpec
 open C
 
-theorem Bnd_upd {s s' : St} {B : Nat} (Bd : Bnd s B) (hps : s'.ps = s.ps) (hpk : s'.pk ≤ 2) (hdc : s'.dcol ≤ B + 1)
+theorem Bnd_upd {s s' : St} {B : Nat} (Bd : Bnd s B) (hps : s'.ps = s.ps) (hpk : s'.pk ≤ 3) (hdc : s'.dcol ≤ B + 1)
     (hd : s'.depth ≤ B) (hc : s'.col ≤ B) : Bnd s' B :=
   ⟨Bd.B32, hc, hpk, hdc, hd, hps ▸ Bd.len, hps ▸ Bd.ps⟩
 
@@ -76,7 +76,7 @@ theorem step_sp (K : Next n x) (A : At x i h s) :
     (by simp [BufL.length_bset]; omega)
 
 /-- an operator: `m` bytes after which only the column moves (`kk`: the kind it leaves, 2 for `=>`) -/
-theorem step_op (K : Next n x) (A : At x i h s) (kk m : Nat) (hk : kk ≤ 2) (h1 : 1 ≤ m) (h2 : m ≤ 3)
+theorem step_op (K : Next n x) (A : At x i h s) (kk m : Nat) (hk : kk ≤ 3) (h1 : 1 ≤ m) (h2 : m ≤ 3)
     (h3 : i.toNat + m ≤ x.length + 2) :
     l9 n x o (i + m.toUInt64) (l16 h kk.toUInt64 (s.col + m).toUInt64) =
       fin o (go n x (i.toNat + m) (opTok s kk (s.col + m))) := by
@@ -85,7 +85,7 @@ theorem step_op (K : Next n x) (A : At x i h s) (kk m : Nat) (hk : kk ≤ 2) (h1
     (Bnd_op (Bm _ (by omega) h3) hk (by omega)) (by rw [len_l16]; omega)
 
 /-- a one-byte operator -/
-theorem step_op1 (K : Next n x) (A : At x i h s) (kk : Nat) (hk : kk ≤ 2) :
+theorem step_op1 (K : Next n x) (A : At x i h s) (kk : Nat) (hk : kk ≤ 3) :
     l9 n x o (i + 1) (l16 h kk.toUInt64 (s.col + 1).toUInt64) = fin o (go n x (i.toNat + 1) (opTok s kk (s.col + 1))) :=
   step_op K A kk 1 hk (by omega) (by omega) (by have := A.lt; omega)
 
@@ -218,30 +218,67 @@ theorem step_attr (K : Next n x) (A : At x i h s) (d91 : (byte x (i.toNat + 1) =
   have Bj := Bm (findB x.length x (i.toNat + 2) 93 + 1) (by omega) (by omega)
   exact K o _ _ _ _ j1 (by omega) (l14_eq E Bj _) (Bnd_hdr Bj (by omega)) (by rw [len_l14]; omega)
 
-/-- `(`: an argument start; one paren deeper -/
-theorem step_lp (K : Next n x) (A : At x i h s) :
-    l9 n x o (i + 1) (bset (l13 h 1 0 (s.col + 1).toUInt64) 6 (s.depth.toUInt64 + 1)) =
-      fin o (go n x (i.toNat + 1) { tok s true false (s.col + 1) with depth := s.depth + 1 }) := by
+/-- the length of a bracket -/
+theorem openW_cases (x : List UInt8) (i : Nat) : openW x i = 0 ∨ openW x i = 1 ∨ (openW x i = 3 ∧ byte x (i + 2) ≠ 0) := by
+  unfold openW; split
+  · exact .inr (.inl rfl)
+  · split
+    · rename_i h; simp at h; exact .inr (.inr ⟨rfl, by omega⟩)
+    · exact .inl rfl
+theorem closeW_cases (x : List UInt8) (i : Nat) : closeW x i = 0 ∨ closeW x i = 1 ∨ (closeW x i = 3 ∧ byte x (i + 2) ≠ 0) := by
+  unfold closeW; split
+  · exact .inr (.inl rfl)
+  · split
+    · rename_i h; simp at h; exact .inr (.inr ⟨rfl, by omega⟩)
+    · exact .inl rfl
+
+/-- `l26` is `openW`, else `closeW` -/
+theorem l26_eq (A : At x i h s) :
+    l26 x i (rd x i) = (if openW x i.toNat != 0 then openW x i.toNat else if closeW x i.toNat != 0 then closeW x i.toNat + 4 else 0).toUInt64 := by
+  unfold l26 openW closeW
+  simp only [rdb, A.i1, A.i2, UInt64.reduceToNat]
+  by_cases a : byte x i.toNat = 40
+  · simp [a]
+  by_cases b : byte x i.toNat = 123
+  · simp [b]
+  by_cases c : byte x i.toNat = 41
+  · simp [c]
+  by_cases d : byte x i.toNat = 125
+  · simp [d]
+  by_cases e : byte x i.toNat = 226
+  · by_cases f : byte x (i.toNat + 1) = 159
+    · by_cases g : byte x (i.toNat + 2) = 168
+      · simp [e, f, g]
+      · by_cases k : byte x (i.toNat + 2) = 169 <;> simp [e, f, g, k]
+    · simp [e, f]
+  · simp [a, b, c, d, e]
+
+/-- `(` `{` `⟨` (`m` bytes): an argument start; one paren deeper; `v`: what comes next (3: a field) -/
+theorem step_lp (K : Next n x) (A : At x i h s) (m v : Nat) (h2 : m ≤ 3) (h1 : 1 ≤ m) (h3 : i.toNat + m ≤ x.length + 2)
+    (hv : v ≤ 3) :
+    l9 n x o (i + m.toUInt64) (bset (bset (l13 h 1 0 (s.col + 1).toUInt64) 6 (s.depth.toUInt64 + 1)) 2 v.toUInt64) =
+      fin o (go n x (i.toNat + m) { tok s true false (s.col + 1) with depth := s.depth + 1, pk := v }) := by
   at_facts
-  have Et := l13_eq E (Bm (i.toNat + 1) (by omega) (by omega)) true false (s.col + 1)
+  have B1 := Bm (i.toNat + m) (by omega) (by omega)
+  have Et := l13_eq E B1 true false (s.col + 1)
   have dd : s.depth.toUInt64 + 1 = (s.depth + 1).toUInt64 := by
     apply UInt64.toNat_inj.1; rw [inc1 (by rw [u64_of _ (by omega)]; omega), u64_of _ (by omega), u64_of _ (by omega)]
   rw [dd]
-  exact K o _ _ _ _ i1 (by omega) (Enc_depth Et (s.depth + 1))
-    (Bnd_upd (Bm _ (by omega) (by omega)) rfl (by dsimp only [tok]; split <;> omega) (by dsimp only [tok]; omega)
+  exact K o _ _ _ _ (inc m (by omega) (by omega)) (by omega) (Enc_pk (Enc_depth Et (s.depth + 1)) v)
+    (Bnd_upd B1 rfl (by dsimp only; exact hv) (by dsimp only [tok]; omega)
       (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)) (by simp [BufL.length_bset, len_l13]; omega)
 
-/-- `)`: an argument end; drops the positions of its depth -/
-theorem step_rp (K : Next n x) (A : At x i h s) :
-    l9 n x o (i + 1) (bset (l7 (len' x) (l13 h 0 1 (s.col + 1).toUInt64) s.depth.toUInt64) 6
+/-- `)` `}` `⟩` (`m` bytes): an argument end; drops the positions of its depth -/
+theorem step_rp (K : Next n x) (A : At x i h s) (m : Nat) (h2 : m ≤ 3) (h1 : 1 ≤ m) (h3 : i.toNat + m ≤ x.length + 2) :
+    l9 n x o (i + m.toUInt64) (bset (l7 (len' x) (l13 h 0 1 (s.col + 1).toUInt64) s.depth.toUInt64) 6
         (if (s.depth.toUInt64 == 0) = true then 0 else s.depth.toUInt64 - 1)) =
-      fin o (go n x (i.toNat + 1)
+      fin o (go n x (i.toNat + m)
         { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }) := by
   at_facts
-  have B1 := Bm (i.toNat + 1) (by omega) (by omega)
+  have B1 := Bm (i.toNat + m) (by omega) (by omega)
   have Et : Enc (l13 h 0 1 (s.col + 1).toUInt64) (tok s false true (s.col + 1)) := l13_eq E B1 false true (s.col + 1)
-  have Bt := Bnd_tok B1 false true (show s.col + 1 ≤ i.toNat + 1 by omega)
-  obtain ⟨E7, L7⟩ := l7_eq (len' x) _ _ (i.toNat + 1) s.depth Et Bt (by omega)
+  have Bt := Bnd_tok B1 false true (show s.col + 1 ≤ i.toNat + m by omega)
+  obtain ⟨E7, L7⟩ := l7_eq (len' x) _ _ (i.toNat + m) s.depth Et Bt (by omega)
     (by show s.ps.length ≤ x.length; omega)
   have dd : (if (s.depth.toUInt64 == 0) = true then (0 : UInt64) else s.depth.toUInt64 - 1) = (s.depth - 1).toUInt64 := by
     have z0 : (s.depth.toUInt64 == 0) = (s.depth == 0) := nbeq (b := 0) (by omega) (by omega)
@@ -252,7 +289,7 @@ theorem step_rp (K : Next n x) (A : At x i h s) :
       rw [usub (by rw [u64_of _ (by omega)]; simp; omega), u64_of _ (by omega), u64_of _ (by omega)]; simp
   rw [dd]
   have Bp := Bnd_suffix Bt (popTo_suffix s.depth s.ps).choose_spec
-  exact K o _ _ _ _ i1 (by omega) (Enc_depth E7 (s.depth - 1))
+  exact K o _ _ _ _ (inc m (by omega) (by omega)) (by omega) (Enc_depth E7 (s.depth - 1))
     (Bnd_upd Bp rfl (by dsimp only [tok]; simp) (by dsimp only [tok]; omega) (by dsimp only [tok]; omega)
       (by dsimp only [tok]; omega)) (by rw [BufL.length_bset, L7, len_l13]; omega)
 
@@ -268,10 +305,10 @@ theorem step_tok (K : Next n x) (A : At x i h s) (arg te : Bool) :
 /-- `;`: closes the innermost `let` of its depth -/
 theorem step_semi (K : Next n x) (A : At x i h s) :
     l9 n x o (i + 1)
-        (if (l8 (len' x) (l13 h 0 0 (s.col + 1).toUInt64) s.depth.toUInt64 (bget (l13 h 0 0 (s.col + 1).toUInt64) 8)
+        (if (l8 (len' x) (l13 h 0 0 (s.col + 1).toUInt64) 2 s.depth.toUInt64 (bget (l13 h 0 0 (s.col + 1).toUInt64) 8)
             == 0) = true then bset (l13 h 0 0 (s.col + 1).toUInt64) 7 0
           else bset (l13 h 0 0 (s.col + 1).toUInt64) 8
-            (l8 (len' x) (l13 h 0 0 (s.col + 1).toUInt64) s.depth.toUInt64 (bget (l13 h 0 0 (s.col + 1).toUInt64) 8) - 1)) =
+            (l8 (len' x) (l13 h 0 0 (s.col + 1).toUInt64) 2 s.depth.toUInt64 (bget (l13 h 0 0 (s.col + 1).toUInt64) 8) - 1)) =
       fin o (go n x (i.toNat + 1) { tok s false false (s.col + 1) with
         ps := (popLet s.depth s.ps).getD s.ps,
         ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }) := by
@@ -325,7 +362,7 @@ theorem At.cut (A : At x i h s) (ro : Option (List Pos)) (hs : ∀ r, ro = some 
 
 /-- `l8` on the scan's state: the code of `popLet` -/
 theorem At.l8 (A : At x i h s) :
-    l8 (len' x) h s.depth.toUInt64 (bget h 8) = (code (popLet s.depth s.ps)).toUInt64 := by
+    l8 (len' x) h 2 s.depth.toUInt64 (bget h 8) = (code (popLet s.depth s.ps)).toUInt64 := by
   at_facts
   rw [show bget h 8 = s.ps.length.toUInt64 from E.sp]
   exact l8_eq (len' x) h s.ps i.toNat s.depth E.ps (by omega) Bd.ps Bd.len (by omega)
@@ -342,22 +379,60 @@ theorem At.code (A : At x i h s) (ro : Option (List Pos)) (hs : ∀ r, ro = some
     rw [List.length_append] at hh
     show r.length + 1 < 2 ^ 64; omega
 
-/-- `(` with NL -/
-theorem step_lpN (K : Next n x) (A : At x i h s) :
-    l9 n x (l24 o (l21 h 0 (l8 (len' x) h s.depth.toUInt64 (bget h 8))) i) (i + 1)
-        (bset (l13 (l23 h (l21 h 0 (l8 (len' x) h s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) 6
-          (s.depth.toUInt64 + 1)) =
+/-- `(` `{` `⟨` with NL -/
+theorem step_lpN (K : Next n x) (A : At x i h s) (m v : Nat) (h2 : m ≤ 3) (h1 : 1 ≤ m) (h3 : i.toNat + m ≤ x.length + 2)
+    (hv : v ≤ 3) :
+    l9 n x (l24 o (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) (i + m.toUInt64)
+        (bset (bset (l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) 6
+          (s.depth.toUInt64 + 1)) 2 v.toUInt64) =
       fin o (con (nlR s false).isSome i.toNat
-        (go n x (i.toNat + 1) { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1 })) := by
+        (go n x (i.toNat + m) { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1, pk := v })) := by
   rw [A.l8, l21_eq0 A.E A.Bd]
-  have S := step_lp K (A.cut (nlR s false) (fun r => nlR_suffix)) (o := l24 o (code (nlR s false)).toUInt64 i)
+  have S := step_lp K (A.cut (nlR s false) (fun r => nlR_suffix)) m v h2 h1 h3 hv (o := l24 o (code (nlR s false)).toUInt64 i)
   rw [cut_col, cut_depth] at S
   rw [S, nl_fin _ _ _ _ (A.code _ (fun r => nlR_suffix))]; rfl
 
+/-- a `,` -/
+theorem step_comma (K : Next n x) (A : At x i h s) :
+    l9 n x o (i + 1) (l32 h (l8 (len' x) h 3 s.depth.toUInt64 (bget h 8))) = fin o (go n x (i.toNat + 1) (comma s)) := by
+  at_facts
+  have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have k1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := A.col 1 (by omega)
+  have B1 := Bm (i.toNat + 1) (by omega) (by omega)
+  have q := l8_kd (len' x) h s.ps i.toNat 3 s.depth E.ps (by omega) Bd.ps (by omega) Bd.len (by omega)
+    (by show s.ps.length ≤ x.length; omega)
+  rw [popKd_fld] at q
+  rw [show bget h 8 = s.ps.length.toUInt64 from E.sp, show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, q]
+  unfold l32 comma; simp only [p0, k1]
+  cases hp : popFld s.depth s.ps with
+  | none => exact step_op1 K A 0 (by omega)
+  | some r =>
+    obtain ⟨pre, hpre⟩ := popFld_suffix _ _ _ hp
+    have hne : r.length ≠ 0 := by
+      intro e
+      have : ∀ (t r : List Pos), popFld s.depth t = some r → r.length ≠ 0 := by
+        intro t; induction t with
+        | nil => intro r h; simp [popFld] at h
+        | cons e t ih =>
+          obtain ⟨e1, k, c⟩ := e; intro r h; simp only [popFld] at h
+          split at h
+          · split at h
+            · cases h; simp
+            · exact ih r h
+          · cases h
+      exact this _ _ hp e
+    have hh := congrArg List.length hpre; rw [List.length_append] at hh
+    have z : (r.length.toUInt64 == 0) = false := by rw [ub, u64_of _ (by omega)]; simpa using hne
+    simp only [Option.map_some, Option.getD_some, z, Bool.false_eq_true, ite_false]
+    have Eo := l16_eq E B1 3 (s.col + 1)
+    have Bo := Bnd_op B1 (k := 3) (by omega) (show s.col + 1 ≤ i.toNat + 1 by omega)
+    exact K o _ _ _ _ i1 (by omega) (Enc_suffix Eo (pre := pre) hpre) (Bnd_suffix Bo (pre := pre) hpre)
+      (by rw [BufL.length_bset, len_l16]; omega)
+
 /-- `[` with NL -/
 theorem step_lbN (K : Next n x) (A : At x i h s) :
-    l9 n x (l24 o (l21 h 0 (l8 (len' x) h s.depth.toUInt64 (bget h 8))) i) (i + 1)
-        (l13 (l23 h (l21 h 0 (l8 (len' x) h s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) =
+    l9 n x (l24 o (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) (i + 1)
+        (l13 (l23 h (l21 h 0 (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8)))) 1 0 (s.col + 1).toUInt64) =
       fin o (con (nlR s false).isSome i.toNat (go n x (i.toNat + 1) (tok (nl s false) true false (s.col + 1)))) := by
   rw [A.l8, l21_eq0 A.E A.Bd]
   have S := step_tok K (A.cut (nlR s false) (fun r => nlR_suffix)) true false
@@ -368,9 +443,9 @@ theorem step_lbN (K : Next n x) (A : At x i h s) :
 
 /-- a word with NL -/
 theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.toNat 0) = true) :
-    l9 n x (l24 o (l22 x i (s1 (len' x) x i) h (l8 (len' x) h s.depth.toUInt64 (bget h 8))) i) (s1 (len' x) x i)
+    l9 n x (l24 o (l22 x i (s1 (len' x) x i) h (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))) i) (s1 (len' x) x i)
         (l19 x i (s1 (len' x) x i)
-          (l23 h (l22 x i (s1 (len' x) x i) h (l8 (len' x) h s.depth.toUInt64 (bget h 8))))) =
+          (l23 h (l22 x i (s1 (len' x) x i) h (l8 (len' x) h 2 s.depth.toUInt64 (bget h 8))))) =
       fin o (con (nlW x i.toNat (wordEnd x.length x i.toNat) s).isSome i.toNat
         (go n x (wordEnd x.length x i.toNat)
           (word x i.toNat (wordEnd x.length x i.toNat) (nlS x i.toNat (wordEnd x.length x i.toNat) s)))) := by
@@ -390,16 +465,31 @@ theorem step_wordN (K : Next n x) (A : At x i h s) (cw0 : LexSpec.isW (x.getD i.
     (o := l24 o (code (nlW x i.toNat (wordEnd x.length x i.toNat) s)).toUInt64 i)
   rw [S, nl_fin _ _ _ _ (A.code _ (fun r => nlW_suffix))]; rfl
 
+theorem l37_ok (a b : UInt8) : l37 a.toUInt64 b.toUInt64 = bv (afterDot a b) := by
+  unfold l37 afterDot LexSpec.isD
+  simp only [LexSpec.s0_eq, beq_iff_eq]
+  have E : ∀ n : UInt64, a.toUInt64 = n ↔ a.toNat = n.toNat := fun n => by rw [← UInt64.toNat_inj]; simp
+  have e48 : (a != 48) = decide (a.toNat ≠ 48) := by
+    by_cases h : a = 48
+    · subst h; rfl
+    · have : a.toNat ≠ 48 := fun e => h (UInt8.toNat_inj.1 e)
+      simp [h, this]
+  simp only [e48, UInt64.lt_iff_toNat_lt, UInt8.le_iff_toNat_le, E, UInt8.toNat_toUInt64]
+  have h0 : LexSpec.isW a = true → True := fun _ => trivial
+  cases LexSpec.isW a <;> cases LexSpec.isW b <;> simp [bv]
+  all_goals (repeat' split) <;> first | rfl | omega | (simp_all; done) | (simp_all; omega)
+
 /-- the `.` of `UInt64.add` -/
 theorem step_dot (K : Next n x) (A : At x i h s) :
-    l9 n x o (i + 1) (l25 h (s0 (rd x (i + 1)))) =
-      fin o (go n x (i.toNat + 1) (dotTok s (LexSpec.isW (x.getD (i.toNat + 1) 0)))) := by
+    l9 n x o (i + 1) (l25 h (l37 (rd x (i + 1)) (rd x (i + 2)))) =
+      fin o (go n x (i.toNat + 1) (dotTok s (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)))) := by
   at_facts
   have p3 : bget h 3 = bv s.adj := E.adj
   have p0 : bget h 0 = s.col.toUInt64 := E.col
   have k1 : s.col.toUInt64 + 1 = (s.col + 1).toUInt64 := A.col 1 (by omega)
-  have w0 : s0 (rd x (i + 1)) = bv (LexSpec.isW (x.getD (i.toNat + 1) 0)) := by
-    rw [LexSpec.rd_eq, LexSpec.s0_eq, i1]; cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;> rfl
+  have i2' : (i + 2).toNat = i.toNat + 2 := by rw [UInt64.toNat_add]; simp; omega
+  have w0 : l37 (rd x (i + 1)) (rd x (i + 2)) = bv (afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0)) := by
+    rw [LexSpec.rd_eq, LexSpec.rd_eq, i1, i2']; exact l37_ok _ _
   have Eg := l16_eq E Bd 0 (s.col + 1)
   have Bo := Bnd_op (Bm (i.toNat + 1) (by omega) (by omega)) (k := 0) (by omega) (show s.col + 1 ≤ i.toNat + 1 by omega)
   have Lg := len_l16 h 0 (s.col + 1).toUInt64
@@ -409,7 +499,7 @@ theorem step_dot (K : Next n x) (A : At x i h s) :
     ⟨Bo.B32, Bo.col, Bo.pk, Bo.dcol, Bo.depth, Bo.len, Bo.ps⟩
   unfold l25 dotTok
   simp only [p3, p0, k1, w0]
-  cases s.adj <;> cases LexSpec.isW (x.getD (i.toNat + 1) 0) <;>
+  cases s.adj <;> cases afterDot (x.getD (i.toNat + 1) 0) (x.getD (i.toNat + 2) 0) <;>
     simp only [bv, show ((0 : UInt64) + 0 == 2) = false from rfl, show ((0 : UInt64) + 1 == 2) = false from rfl, show ((1 : UInt64) + 0 == 2) = false from rfl, show ((1 : UInt64) + 1 == 2) = true from rfl, Bool.false_eq_true, ite_true, ite_false, Bool.and_false, Bool.and_true]
   all_goals first
     | exact K o _ _ _ _ i1 (by omega) Eg Bo (by rw [Lg]; omega)
@@ -522,12 +612,50 @@ theorem l9_eq : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (h : Buf) (s : St), 
         · rw [ite_eq_left d91, ite_eq_left d91]; exact step_attr K A d91
         · rw [ite_eq_right d91, ite_eq_right d91]; exact step_op1 K A 0 (by omega)
       rw [ite_eq_right c64, ite_eq_right c64]
-      by_cases c40 : (byte x i.toNat == 40) = true
-      · rw [ite_eq_left c40, ite_eq_left c40]; exact step_lpN K A
-      rw [ite_eq_right c40, ite_eq_right c40]
-      by_cases c41 : (byte x i.toNat == 41) = true
-      · rw [ite_eq_left c41, ite_eq_left c41]; exact step_rp K A
-      rw [ite_eq_right c41, ite_eq_right c41]
+      have w26 := l26_eq A
+      by_cases c40 : (openW x i.toNat != 0) = true
+      · rw [ite_eq_left c40] at w26
+        have hw : openW x i.toNat = 1 ∨ (openW x i.toNat = 3 ∧ byte x (i.toNat + 2) ≠ 0) := by
+          rcases openW_cases x i.toNat with e | e
+          · simp [e] at c40
+          · exact e
+        have hw3 : openW x i.toNat ≤ 3 := by omega
+        have hw1 : 1 ≤ openW x i.toNat := by omega
+        have hwl : i.toNat + openW x i.toNat ≤ x.length + 2 := by
+          rcases hw with e | ⟨e, e2⟩
+          · omega
+          · have := byte_pos e2; omega
+        have g0 : 0 < l26 x i (rd x i) := by rw [w26, ult, u64_of _ (by omega)]; simp; omega
+        have g4 : l26 x i (rd x i) < 4 := by rw [w26, ult, u64_of _ (by omega)]; simp; omega
+        have v3 : (if (byte x i.toNat == 123) = true then (3 : UInt64) else 0) =
+            (if (byte x i.toNat == 123) = true then 3 else 0 : Nat).toUInt64 := by split <;> rfl
+        rw [ite_eq_left g0, ite_eq_left g4, ite_eq_left c40, w26, v3]
+        exact step_lpN K A _ _ hw3 hw1 hwl (by split <;> omega)
+      rw [ite_eq_right c40] at w26
+      by_cases c41 : (closeW x i.toNat != 0) = true
+      · rw [ite_eq_left c41] at w26
+        have hw : closeW x i.toNat = 1 ∨ (closeW x i.toNat = 3 ∧ byte x (i.toNat + 2) ≠ 0) := by
+          rcases closeW_cases x i.toNat with e | e
+          · simp [e] at c41
+          · exact e
+        have hw3 : closeW x i.toNat ≤ 3 := by omega
+        have hw1 : 1 ≤ closeW x i.toNat := by omega
+        have hwl : i.toNat + closeW x i.toNat ≤ x.length + 2 := by
+          rcases hw with e | ⟨e, e2⟩
+          · omega
+          · have := byte_pos e2; omega
+        have g0 : 0 < l26 x i (rd x i) := by rw [w26, ult, u64_of _ (by omega)]; simp
+        have g4 : ¬ l26 x i (rd x i) < 4 := by rw [w26, ult, u64_of _ (by omega)]; simp
+        have g5 : l26 x i (rd x i) - 4 = (closeW x i.toNat).toUInt64 := by
+          rw [w26]; apply UInt64.toNat_inj.1
+          rw [usub (by rw [u64_of _ (by omega)]; simp), u64_of _ (by omega), u64_of _ (by omega)]; simp
+        rw [ite_eq_left g0, ite_eq_right g4, ite_eq_right c40, ite_eq_left c41, g5]
+        exact step_rp K A _ hw3 hw1 hwl
+      rw [ite_eq_right c41] at w26
+      rw [ite_eq_right (by rw [w26]; decide), ite_eq_right c40, ite_eq_right c41]
+      by_cases c44 : (byte x i.toNat == 44) = true
+      · rw [ite_eq_left c44, ite_eq_left c44]; exact step_comma K A
+      rw [ite_eq_right c44, ite_eq_right c44]
       by_cases c91 : (byte x i.toNat == 91) = true
       · rw [ite_eq_left c91, ite_eq_left c91]; exact step_lbN K A
       rw [ite_eq_right c91, ite_eq_right c91]

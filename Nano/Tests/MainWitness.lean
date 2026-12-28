@@ -9,7 +9,7 @@ import Nano.Lexer.NlSound
 import Nano.Lexer.Lex2Sound
 import Nano.Main.SemCore
 import Nano.Main.SemDefs
-import Nano.Lexer.HoleSound
+import Nano.Lexer.DsTop
 namespace NanoMain.Witness
 open ParSpec
 
@@ -34,8 +34,10 @@ theorem stages (x : List UInt8) (ts a : List UInt64) (Ks : List (List Nat)) (hx 
   have hlin : LinearK p := ⟨Ks, hpo, fun K hK' k hk => by
     simp only [List.all_eq_true, decide_eq_true_eq] at hK; exact hK K hK' k hk⟩
   refine ⟨?_, ⟨p, hp1, hp2, hlin, hp2 ▸ hoa, hp2 ▸ hne⟩, fun hy => ?_⟩
-  · exact ⟨ts, LexSpec.s10_sound x hx ts hl hts, by
-      have := DsSpec.t10_sound ts (by omega) (by rw [hd]; exact hts); rwa [hd] at this⟩
+  · have hL := LexSpec.s10_sound x hx ts hl hts
+    have := DsSpec.t10_sound ts (by omega) (NanoMain.lexesN_tokWF hL) (by rw [hd]; exact hts)
+    rw [hd] at this
+    exact ⟨ts, hL, this⟩
   · simp only [mC, hlay, ite_true, hl, hd, hy, hua, hoa]; exact hne
 
 set_option maxRecDepth 100000

@@ -5,17 +5,13 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex37 : lexAll (x37.length + 1) x37 = some w37 := by decide +kernel
-theorem tok37 : tokens w37 = some S37 := by decide +kernel
-theorem nl37 : x37.getLast? = some 10 := by decide +kernel
-theorem chk37 : chkDef (pDef F D37 T37) di37 d37 T38 = true := by decide +kernel
-theorem lex38 : lexAll (x38.length + 1) x38 = some w38 := by decide +kernel
-theorem tok38 : tokens w38 = some S38 := by decide +kernel
-theorem nl38 : x38.getLast? = some 10 := by decide +kernel
-theorem chk38 : chkDef (pDef F D38 T38) di38 d38 T39 = true := by decide +kernel
-theorem lex39 : lexAll (x39.length + 1) x39 = some w39 := by decide +kernel
-theorem tok39 : tokens w39 = some S39 := by decide +kernel
-theorem nl39 : x39.getLast? = some 10 := by decide +kernel
-theorem chk39 : chkDef (pDef F D39 T39) di39 d39 T40 = true := by decide +kernel
+theorem lex40 : lexAll (x40.length + 1) x40 = some w40 := by decide +kernel
+theorem tok40 : tokens w40 = some S40 := by decide +kernel
+theorem nl40 : x40.getLast? = some 10 := by decide +kernel
+theorem chk40 : chkDef (pDef F D40 T40) di40 d40 T41 = true := by decide +kernel
+theorem lex41 : lexAll (x41.length + 1) x41 = some w41 := by decide +kernel
+theorem tok41 : tokens w41 = some S41 := by decide +kernel
+theorem nl41 : x41.getLast? = some 10 := by decide +kernel
+theorem chk41 : chkDef (pDef F D41 T41) di41 d41 T42 = true := by decide +kernel
 
 end SrcGen

@@ -2,6 +2,8 @@
 (Nano/Lexer/OpSpec.lean): `t97_sound : C.t97 t ≠ [] → OpSpec.ops t = some (C.t97 t)`, and with it `t50_sound` (frame,
 operator forms, pipe, conditions, match: `DsSpec.dsM`).  The stack is `DsSpec.Rep`, as in CmpSound. -/
 import Nano.Lexer.PipeSound
+import Nano.Lexer.DotSound
+import Nano.Lexer.PrjSound
 namespace OpSpec
 open C DsSpec
 
@@ -782,7 +784,11 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     have := t19_sound _ (t.length + 1) t 0 ht (by simp) (by simp) h19 0 (.inl rfl) []
     simp only [UInt64.toNat_zero, List.drop_zero] at this
     rw [this, Option.bind_some]
-    have ho := OpSpec.t97_sound t ht (by intro e; rw [e, te] at h; exact h rfl)
+    have hd := DotSpec.t162_sound t ht (by intro e; rw [e, show C.t97 (C.t273 []) = [] from by decide, te] at h; exact h rfl)
+    rw [hd.1, Option.bind_some]
+    have hq := PrjSpec.t273_sound _ hd.2 (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    rw [hq.1, Option.bind_some]
+    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
     exact t128_sound _ ho.2 h
   rw [ite_eq_right (bN h19)] at h ⊢
@@ -797,7 +803,11 @@ theorem t50_sound (t : Buf) (ht : t.length < 16777216) (h : t50 t ≠ []) : dsM 
     rw [g3] at h ⊢
     simp only [bnew, List.nil_append] at h ⊢
     rw [g1, Option.bind_some]
-    have ho := OpSpec.t97_sound body (by omega) (by intro e; rw [e, te] at h; exact h rfl)
+    have hd := DotSpec.t162_sound body (by omega) (by intro e; rw [e, show C.t97 (C.t273 []) = [] from by decide, te] at h; exact h rfl)
+    rw [hd.1, Option.bind_some]
+    have hq := PrjSpec.t273_sound _ hd.2 (by intro e; rw [e, show C.t97 [] = [] from by decide, te] at h; exact h rfl)
+    rw [hq.1, Option.bind_some]
+    have ho := OpSpec.t97_sound _ hq.2 (by intro e; rw [e, te] at h; exact h rfl)
     rw [ho.1, Option.bind_some]
     exact t128_sound _ ho.2 h
   · rw [ite_eq_right (bN h192)] at h; exact absurd rfl h

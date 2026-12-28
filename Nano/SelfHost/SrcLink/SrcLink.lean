@@ -255,12 +255,13 @@ theorem declNext_app (k : Nat) (t m : List UInt8) (ht : t.getLast? = some 10) (h
   | none => rw [hd] at h; cases h
   | some u =>
     rw [hd] at h
-    have hu : u ≠ [] := by rintro rfl; simp [startsWord, PRIV, DEF, List.isPrefixOf] at h
+    have hu : u ≠ [] := by rintro rfl; simp [startsWord, PRIV, DEF, STRUCT, List.isPrefixOf] at h
     obtain ⟨a1, a2⟩ := docWs_app _ ((t ++ m).length + 1) t m u (by simp) ht hd hu
     rw [a1]
     have hul : u.getLast? = some 10 := by rw [← ht]; exact last_of_suffix a2 hu
     simp only
-    rw [isPrefixOf_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul]
+    rw [isPrefixOf_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul,
+      startsWord_app _ u m (by decide) hul]
     exact h
 
 theorem cmdNext_app (t m : List UInt8) (ht : t.getLast? = some 10) (h : cmdNext t = true) : cmdNext (t ++ m) = true := by
@@ -269,14 +270,14 @@ theorem cmdNext_app (t m : List UInt8) (ht : t.getLast? = some 10) (h : cmdNext 
   | none => rw [hd] at h; cases h
   | some u =>
     rw [hd] at h
-    have hu : u ≠ [] := by rintro rfl; simp [startsWord, PRIV, DEF, NS, SEC, END, List.isPrefixOf] at h
+    have hu : u ≠ [] := by rintro rfl; simp [startsWord, PRIV, DEF, STRUCT, NS, SEC, END, List.isPrefixOf] at h
     obtain ⟨a1, a2⟩ := docWs_app _ ((t ++ m).length + 1) t m u (by simp) ht hd hu
     rw [a1]
     have hul : u.getLast? = some 10 := by rw [← ht]; exact last_of_suffix a2 hu
     simp only
     rw [isPrefixOf_app _ u m (by decide) hul, isPrefixOf_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul,
       startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul,
-      startsWord_app _ u m (by decide) hul]
+      startsWord_app _ u m (by decide) hul, startsWord_app _ u m (by decide) hul]
     exact h
 
 theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.getLast? = some 10)
@@ -363,13 +364,13 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
         have hdn' : (r1.head? == some 45 && !declNext 2 (t ++ m)) = false := by
           by_cases e : r1.head? = some 45
           · have d := hdn e
-            have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, List.isPrefixOf] at d
+            have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, STRUCT, List.isPrefixOf] at d
             simp [declNext_app 2 t m (by rw [← hl]; exact last_of_suffix st htn) d]
           · simp [e]
         have hcn' : (r1.head? == some 33 && !cmdNext (t ++ m)) = false := by
           by_cases e : r1.head? = some 33
           · have d := hcn e
-            have htn : t ≠ [] := by rintro rfl; simp [cmdNext, docWs, List.isPrefixOf, startsWord, PRIV, DEF, NS, SEC, END] at d
+            have htn : t ≠ [] := by rintro rfl; simp [cmdNext, docWs, List.isPrefixOf, startsWord, PRIV, DEF, STRUCT, NS, SEC, END] at d
             simp [cmdNext_app t m (by rw [← hl]; exact last_of_suffix st htn) d]
           · simp [e]
         simp only [hdn', hcn', Bool.false_eq_true, ite_false]; exact ⟨trivial, suf _ st⟩
@@ -400,7 +401,7 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
           exact ⟨rfl, he.1.symm, he.2⟩
       obtain ⟨b1, b2⟩ := attrEnd_app r1 [] false m t hb
       have st : t <:+ c :: a0 :: r1 := b2.trans sr1
-      have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, List.isPrefixOf] at hdn
+      have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, STRUCT, List.isPrefixOf] at hdn
       rw [b1, Option.bind_some]
       simp only [declNext_app 1 t m (by rw [← hl]; exact last_of_suffix st htn) hdn, ite_true]
       exact ⟨trivial, suf _ st⟩

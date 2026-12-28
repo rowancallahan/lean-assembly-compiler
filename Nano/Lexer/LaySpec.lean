@@ -23,6 +23,11 @@ or the end of the text).  Only the positions of the current paren depth apply (p
 * W (`checkWsBefore` of an argument): a token that can be an argument does not touch (no whitespace or comment
   between) a preceding identifier, number, `)` or `]`.
 * D (a `.` in a name): the `.` of `UInt64.add` touches the word before it and a word after it.
+* F (fields).  In `{ x := a, y := b }`, and after the `with` of `{ p with … }`, the first field's column is a saved position of the
+  brace's depth (Lean: `sepByIndent` saves it), and every field after a `,` is at or right of it.  After `structure P where`
+  the first field is right of the declaration's column and saves its own; the word after a field's type is the next
+  field and stands on exactly this column (Lean: `manyIndent`; further right it would be an argument of the type, further
+  left the declaration has ended).  Brackets `{ }`, `⟨ ⟩` are otherwise read as `( )`.
 * NL (`let` = `… optSemicolon term`, `optSemicolon` = `";" <|> checkLinebreakBefore`): a `let` without `;` whose body
   starts on a new line.  A token starts the body of the innermost open `let` of its depth (`nlR`) when it is the first
   token of its line, follows a token an argument can follow, and cannot continue the value: it is `if`, `let` or
@@ -87,7 +92,7 @@ def pre : Nat → List UInt8 → Nat → Nat → Bool → Nat × Nat × Bool
     else (i, c, nl)
 
 /-- a saved position: paren depth, kind (0: a match before its first `|`, 1: a match at its first `|`'s column,
-2: an open `let` at its column), column -/
+2: an open `let` at its column, 3: a list of fields at the first one's column), column -/
 abbrev Pos := Nat × Nat × Nat
 
 /-- 1 + the rightmost column saved at paren depth `d` (0: none); positions are saved innermost first and their depths
@@ -102,7 +107,8 @@ structure St where
   col : Nat
   /-- no token yet on this line -/
   bol : Bool
-  /-- the previous token: 1 an identifier, number, `)` or `]` (what an argument can follow), 2 `=>`, 0 other -/
+  /-- the previous token: 1 an identifier, number, `)` or `]` (what an argument can follow), 2 `=>`,
+  3 a token before a field: `{`, `where`, and a `with` or `,` of a `{ }`; 0 other -/
   pk : Nat
   /-- `pk = 1` and nothing (no whitespace, no comment) after that token -/
   adj : Bool
@@ -145,7 +151,9 @@ def scopeTok (s : St) (c : Nat) : St :=
 `=>` -/
 def opTok (s : St) (k c : Nat) : St := { s with ok := s.ok && rhs s, bol := false, pk := k, adj := false, hdr := false, col := c }
 
-/-- the `.` of `UInt64.add` (D): right after a token an argument can follow; `w`: a word starts right after it -/
+/-- the bytes `a`, `b` after a `.` start a name, or are Lean's field index: one digit from 1 to 9 (Lean: no `p.01`; nano: no `p.10`) -/
+def afterDot (a b : UInt8) : Bool := LexSpec.isW a && (!LexSpec.isD a || (a != 48 && !LexSpec.isW b))
+/-- the `.` of `UInt64.add`, `p.x`, `p.1` (D): right after a token an argument can follow; `w`: `afterDot` -/
 def dotTok (s : St) (w : Bool) : St :=
   { opTok s 0 (s.col + 1) with ok := (opTok s 0 (s.col + 1)).ok && (s.adj && w) }
 
@@ -171,6 +179,54 @@ def popTo (d : Nat) : List Pos → List Pos
 def popLet (d : Nat) : List Pos → Option (List Pos)
   | (e, k, _) :: r => if e == d then (if k == 2 then some r else popLet d r) else none
   | [] => none
+
+/-- the positions from the innermost list of fields of depth `d` on (a `,` ends the matches of the field before it) -/
+def popFld (d : Nat) : List Pos → Option (List Pos)
+  | (e, k, c) :: r => if e == d then (if k == 3 then some ((e, k, c) :: r) else popFld d r) else none
+  | [] => none
+
+/-- a `,` (F) -/
+def comma (s : St) : St :=
+  match popFld s.depth s.ps with
+  | some r => { opTok s 3 (s.col + 1) with ps := r }
+  | none => opTok s 0 (s.col + 1)
+
+/-- the column of the list of fields that the scan is directly in -/
+def topFld (s : St) : Option Nat :=
+  match s.ps with
+  | (d, k, c) :: _ => if d == s.depth && k == 3 then some c else none
+  | [] => none
+
+/-- the word `with` (F): the fields of `{ p with … }` start anew -/
+def withTok (s : St) (c : Nat) : St :=
+  match topFld s with
+  | some _ => { tok s false false c with ps := s.ps.tail, pk := 3 }
+  | none => tok s false false c
+
+/-- a word that is a field's name (F); `b`: its column is allowed -/
+def fldTok (s : St) (c : Nat) (b : Bool) : St :=
+  let t := tok { s with pk := 0 } true true c
+  { t with ok := t.ok && b }
+
+/-- an identifier, a number or a type name: a field's name (F) or a token that can be an argument -/
+def nameTok (s : St) (c : Nat) : St :=
+  match topFld s with
+  | some b =>
+    if s.pk == 3 then fldTok s c (decide (b ≤ s.col))
+    else if s.pk == 1 && s.depth == 0 then fldTok s c (s.col == b)
+    else tok s true true c
+  | none =>
+    if s.pk == 3 then
+      { fldTok s c (s.depth != 0 || decide (s.dcol ≤ s.col)) with ps := (s.depth, 3, s.col) :: s.ps }
+    else tok s true true c
+
+/-- an opening bracket `(` `{` `⟨` at byte `i`: its length in bytes, else 0; `)` `}` `⟩` likewise -/
+def openW (x : List UInt8) (i : Nat) : Nat :=
+  if byte x i == 40 || byte x i == 123 then 1
+  else if byte x i == 226 && byte x (i + 1) == 159 && byte x (i + 2) == 168 then 3 else 0
+def closeW (x : List UInt8) (i : Nat) : Nat :=
+  if byte x i == 41 || byte x i == 125 then 1
+  else if byte x i == 226 && byte x (i + 1) == 159 && byte x (i + 2) == 169 then 3 else 0
 
 /-- an argument-capable token here is not an argument of the innermost term: it is at or left of the innermost saved
 position (a match's first `|` or a `let`) -/
@@ -223,19 +279,20 @@ def nlS (x : List UInt8) (i j : Nat) (s : St) : St :=
   | none => s
 
 open LexSpec in
-/-- the word from `i` to `j`: a header, a scope word (at a line start), a keyword (not an argument; `match` and `let`
+/-- the word from `i` to `j`: a header (`def`, `structure`, `private`), a scope word (at a line start), a keyword (not an argument; `match` and `let`
 save a position), or an identifier / number / type name -/
 def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   let w := (x.drop i).take (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
   else if w = [104, 97, 118, 101] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
-  else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] ∨ w = [119, 105, 116, 104] then
-    tok s false false c
-  else tok s true true c
+  else if w = [105, 102] ∨ w = [116, 104, 101, 110] ∨ w = [101, 108, 115, 101] then tok s false false c
+  else if w = [119, 105, 116, 104] then withTok s c
+  else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
+  else nameTok s c
 
 /-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/
 def go : Nat → List UInt8 → Nat → St → Bool × List Nat
@@ -281,11 +338,13 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           let j := findB x.length x (i + 2) 93
           go f x (j + 1) (hdrTok s (s.col + (j + 1 - i)))
         else go f x (i + 1) (opTok s 0 (s.col + 1))
-      else if c == 40 then
+      else if openW x i != 0 then
         con (nlR s false).isSome i
-          (go f x (i + 1) { tok (nl s false) true false (s.col + 1) with depth := s.depth + 1 })
-      else if c == 41 then
-        go f x (i + 1) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
+          (go f x (i + openW x i) { tok (nl s false) true false (s.col + 1) with
+            depth := s.depth + 1, pk := if c == 123 then 3 else 0 })
+      else if closeW x i != 0 then
+        go f x (i + closeW x i) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
+      else if c == 44 then go f x (i + 1) (comma s)
       else if c == 91 then con (nlR s false).isSome i (go f x (i + 1) (tok (nl s false) true false (s.col + 1)))
       else if c == 93 then go f x (i + 1) (tok s false true (s.col + 1))
       else if c == 59 then
@@ -293,7 +352,7 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
           ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome }
       else if c == 61 then
         (if byte x (i + 1) == 62 then go f x (i + 2) (opTok s 2 (s.col + 2)) else go f x (i + 1) (opTok s 0 (s.col + 1)))
-      else if c == 46 then go f x (i + 1) (dotTok s (LexSpec.isW (x.getD (i + 1) 0)))
+      else if c == 46 then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))

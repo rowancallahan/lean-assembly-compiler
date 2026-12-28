@@ -6,7 +6,7 @@ theorem `compiler_correctG` is in Nano/Main/Compile.lean, the machine side in Na
 import Nano.Lexer.Lex2Sound
 import Nano.Lexer.Lay
 import Nano.Parser.Par1
-import Nano.Lexer.Dsg
+import Nano.Lexer.Typ
 import Nano.Codegen.Gen
 import Nano.Ownership.Own
 import Nano.Ownership.OwnSpec

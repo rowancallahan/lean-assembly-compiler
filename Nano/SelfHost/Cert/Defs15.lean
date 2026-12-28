@@ -8,22 +8,22 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_70 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 70) :
-    Spec70 inp (defMean inp κC ms PC.d70) := by
+theorem ok_76 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 76) :
+    Spec76 inp (defMean inp κC ms PC.d76) := by
   have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a2 : Buf) (a3 : UInt64) (a4 : Buf),
-      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z70 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s70 e) n ([.w w0, .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (enc (C.l9 n inp a2 a3 a4)) := by
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z76 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s76 e) n ([.w w0, .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (enc (C.l9 n inp a2 a3 a4)) := by
     intro n
     induction n with
-    | zero => intro _ w0 a2 a3 a4; rw [C.l9.eq_def]; den_match 0; unfold PC.z70; exact loop_zero (by den)
+    | zero => intro _ w0 a2 a3 a4; rw [C.l9.eq_def]; den_match 0; unfold PC.z76; exact loop_zero (by den)
     | succ n ih =>
       intro hn w0 a2 a3 a4
       rw [C.l9.eq_def]
       den_match 1
       refine loop_succ (env1 := [.w (UInt64.ofNat n), .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0)) rfl ?_
       have hc : ∀ (a2' : Buf) (a3' : UInt64) (a4' : Buf) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a2', a3', a4') →
-          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z70 e) PC.s70 n ([.w (UInt64.ofNat n), .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (.cont e) env (C.l9 n inp a2' a3' a4') :=
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z76 e) PC.s76 n ([.w (UInt64.ofNat n), .b a2, .w a3, .b a4] ++ List.replicate 40 (.w 0))) (.cont e) env (C.l9 n inp a2' a3' a4') :=
         fun a2' a3' a4' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a2' a3' a4'⟩
-      unfold PC.s70
+      unfold PC.s76
       den [hc]
   intro a0 a2 a3 a4 hn
   refine defMean_loop (C.l9 a0 inp a2 a3 a4) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)

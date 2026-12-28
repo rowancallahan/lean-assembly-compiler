@@ -51,7 +51,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "JointRV"
 srcDir = "Main"
-roots = ["Joint", "CleanStop", "JointCloseRV", "JointAccept", "JointAcceptRV"]
+roots = ["Joint", "CleanStop", "JointCloseRV", "JointAccept", "JointTypes", "JointAcceptRV"]
 
 # all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
 [[lean_lib]]

@@ -71,8 +71,4 @@ Cost and tests (on batch next7, 8c5ecf9b):
 | `ctr_fuzz.py` (in `numrule/run.sh`), counter at every place, names that clash | 0 wrong accepts, 0 wrong values |
 | proof tool (`Testing/trialexport`, `newforms.py`) | 207 programs, 0 bad: for each accepted one the kernel checks that nano's term is Lean's function |
 
-Together with structures (`keep_round1_struct1b` @ 58a7f6d2, trial merge, not pushed): only generated files, the lexer README and `bridge/lakefile.toml` conflict;
-the merged compiler reaches its fixpoint (663,500 bytes). `names.py`: 2,535 programs, 0 wrong accepts; with the 949 new ones of `counter/names_later.patch`
-(counter in a later place) also 0 wrong, but **all 663 valid ones are refused**: `TypSpec.top` and `clause` read a loop only as `Nat → …`, `| 0 , …`, `| n + 1 , …`.
-A text without a structure skips that stage and is not affected. To do when both are in one base: `TypSpec.top`, `clause`, the same in `Typ.lean`, and
-`TypClause`, `TypTop`, `TypSize`, `TypTok`.
+Together with structures: done on `keep_round1_ctrstruct`, see the last section of `STRUCT_NATIVE.md`.

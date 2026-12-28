@@ -103,6 +103,10 @@ theorem t2 (w : List UInt8) :
   · rintro (h | h) <;> subst h <;> rfl
 theorem t32 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 32) = decide (w = [105, 102]) :=
   kw_tag w _ 32 (by decide) (by decide) (by decide)
+theorem t87 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 105) = decide (w = LexSpec.STRUCT) :=
+  kw_tag w _ 105 (by decide) (by decide) (by decide)
+theorem t88 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 106) = decide (w = [119, 104, 101, 114, 101]) :=
+  kw_tag w _ 106 (by decide) (by decide) (by decide)
 theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (w = [116, 104, 101, 110]) :=
   kw_tag w _ 33 (by decide) (by decide) (by decide)
 theorem t34 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 34) = decide (w = [101, 108, 115, 101]) :=
@@ -117,119 +121,17 @@ theorem len_l16 (h : Buf) (k c : UInt64) : (l16 h k c).length = h.length := by s
 
 theorem Bnd_tok {s : St} {B : Nat} (Bd : Bnd s B) (a t : Bool) {c : Nat} (hc : c ≤ B) : Bnd (tok s a t c) B :=
   ⟨Bd.B32, hc, by simp only [tok]; split <;> omega, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
-theorem Bnd_op {s : St} {B : Nat} (Bd : Bnd s B) {k c : Nat} (hk : k ≤ 2) (hc : c ≤ B) : Bnd (opTok s k c) B :=
+theorem Bnd_op {s : St} {B : Nat} (Bd : Bnd s B) {k c : Nat} (hk : k ≤ 3) (hc : c ≤ B) : Bnd (opTok s k c) B :=
   ⟨Bd.B32, hc, hk, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
 theorem Bnd_hdr {s : St} {B : Nat} (Bd : Bnd s B) {c : Nat} (hc : c ≤ B) : Bnd (hdrTok s c) B :=
   ⟨Bd.B32, hc, by simp [hdrTok], by have := Bd.col; have := Bd.dcol; simp only [hdrTok]; split <;> omega,
     by simp [hdrTok], by simp [hdrTok], by simp [hdrTok]⟩
 theorem Bnd_scope {s : St} {B : Nat} (Bd : Bnd s B) {c : Nat} (hc : c ≤ B) : Bnd (scopeTok s c) B :=
   ⟨Bd.B32, hc, by simp [scopeTok], by simp [scopeTok], by simp [scopeTok], by simp [scopeTok], by simp [scopeTok]⟩
-theorem Bnd_push {s : St} {B : Nat} (Bd : Bnd s B) {d k c : Nat} (hd : d ≤ B) (hk : k ≤ 2) (hc : c ≤ B)
+theorem Bnd_push {s : St} {B : Nat} (Bd : Bnd s B) {d k c : Nat} (hd : d ≤ B) (hk : k ≤ 3) (hc : c ≤ B)
     (hl : s.ps.length + 1 ≤ B) : Bnd { s with ps := (d, k, c) :: s.ps } B :=
   ⟨Bd.B32, Bd.col, Bd.pk, Bd.dcol, Bd.depth, by simp; omega,
     fun e he => by simp at he; rcases he with rfl | he; exact ⟨hd, hk, hc⟩; exact Bd.ps e he⟩
-
-/-! ### a word -/
-
-/-- `l19` is `word` -/
-theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < j) (hj : j ≤ x.length) {h : Buf}
-    {s : St} (E : Enc h s) (Bd : Bnd s i) (hl : h.length ≤ 9 + 4 * i) :
-    Enc (l19 x i.toUInt64 j.toUInt64 h) (word x i j s) ∧ (l19 x i.toUInt64 j.toUInt64 h).length ≤ 9 + 4 * j ∧
-      Bnd (word x i j s) j := by
-  have hB : j < 2 ^ 32 := by omega
-  have Bj : Bnd s j := Bnd_mono Bd (by omega) hB
-  have Bc := Bd.col; have Bl := Bd.len; have Bdp := Bd.depth
-  have p0 : bget h 0 = s.col.toUInt64 := E.col
-  have p1 : bget h 1 = bv s.bol := E.bol
-  have p6 : bget h 6 = s.depth.toUInt64 := E.depth
-  have hc : s.col.toUInt64 + (j.toUInt64 - i.toUInt64) = (s.col + (j - i)).toUInt64 := by
-    apply UInt64.toNat_inj.1
-    rw [U64.toNat_add _ _ (by rw [usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]; simp; omega),
-      usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]
-    simp; omega
-  have Bw : s.col + (j - i) ≤ j := by omega
-  have q18 := l18_eq x i j hx (by omega) hj
-  have k3 := s3_w x i j hx (by omega) hj
-  generalize hw : (x.drop i).take (j - i) = w at q18 k3
-  unfold l19 l20 word
-  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, bvb1]
-  -- the six outcomes
-  have O_hdr : Enc (l14 h (s.col + (j - i)).toUInt64) (hdrTok s (s.col + (j - i))) ∧
-      (l14 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (hdrTok s (s.col + (j - i))) j :=
-    ⟨l14_eq E Bj _, by rw [len_l14]; omega, Bnd_hdr Bj Bw⟩
-  have O_sc : Enc (l15 h (s.col + (j - i)).toUInt64) (scopeTok s (s.col + (j - i))) ∧
-      (l15 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (scopeTok s (s.col + (j - i))) j :=
-    ⟨l15_eq E _, by rw [len_l15]; omega, Bnd_scope Bj Bw⟩
-  have O_kw : Enc (l13 h 0 0 (s.col + (j - i)).toUInt64) (tok s false false (s.col + (j - i))) ∧
-      (l13 h 0 0 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s false false (s.col + (j - i))) j :=
-    ⟨l13_eq E Bj false false _, by rw [len_l13]; omega, Bnd_tok Bj false false Bw⟩
-  have O_id : Enc (l13 h 1 1 (s.col + (j - i)).toUInt64) (tok s true true (s.col + (j - i))) ∧
-      (l13 h 1 1 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s true true (s.col + (j - i))) j :=
-    ⟨l13_eq E Bj true true _, by rw [len_l13]; omega, Bnd_tok Bj true true Bw⟩
-  have O_push : ∀ (k c : Nat), k ≤ 2 → c ≤ i →
-      Enc (l6 (l13 h 0 0 (s.col + (j - i)).toUInt64) s.depth.toUInt64 k.toUInt64 c.toUInt64)
-        { tok s false false (s.col + (j - i)) with ps := (s.depth, k, c) :: s.ps } ∧
-      (l6 (l13 h 0 0 (s.col + (j - i)).toUInt64) s.depth.toUInt64 k.toUInt64 c.toUInt64).length ≤ 9 + 4 * j ∧
-      Bnd { tok s false false (s.col + (j - i)) with ps := (s.depth, k, c) :: s.ps } j := by
-    intro k c hk hc'
-    have Et := l13_eq E Bj false false (s.col + (j - i))
-    have Bt := Bnd_tok Bj false false Bw
-    have tps : (tok s false false (s.col + (j - i))).ps = s.ps := rfl
-    obtain ⟨E2, L2⟩ := l6_eq Et Bt (by rw [len_l13]; omega) s.depth k c (by omega) hk (by omega) (by rw [tps]; omega)
-    exact ⟨E2, L2, Bnd_push Bt (by omega) hk (by omega) (by rw [tps]; omega)⟩
-  have O_m := O_push 0 0 (by omega) (by omega)
-  have O_l := O_push 2 s.col (by omega) Bc
-  rw [show (0 : Nat).toUInt64 = 0 from rfl] at O_m
-  rw [show (2 : Nat).toUInt64 = 2 from rfl] at O_l
-  -- case analysis on the word, in the spec's order
-  by_cases a1 : w = LexSpec.DEF
-  · subst a1; simpa using O_hdr
-  by_cases a2 : w = LexSpec.PRIV
-  · subst a2; simpa using O_hdr
-  simp only [a1, a2, decide_false, Bool.false_eq_true, ite_false, false_or]
-  by_cases bl : s.bol = true
-  · simp only [bl, ite_true, true_and]
-    by_cases b1 : w = LexSpec.END
-    · subst b1; simpa using O_sc
-    by_cases b2 : w = LexSpec.NS
-    · subst b2; simpa using O_sc
-    by_cases b3 : w = LexSpec.SEC
-    · subst b3; simpa using O_sc
-    simp only [b1, b2, b3, decide_false, Bool.false_eq_true, ite_false, or_self, ite_false]
-    by_cases m1 : w = [109, 97, 116, 99, 104]
-    · subst m1; simpa using O_m
-    by_cases l1 : w = [108, 101, 116]
-    · subst l1; simpa using O_l
-    by_cases l2 : w = [104, 97, 118, 101]
-    · subst l2; simpa using O_l
-    by_cases f1 : w = [105, 102]
-    · subst f1; simpa using O_kw
-    by_cases f2 : w = [116, 104, 101, 110]
-    · subst f2; simpa using O_kw
-    by_cases f3 : w = [101, 108, 115, 101]
-    · subst f3; simpa using O_kw
-    by_cases f4 : w = [119, 105, 116, 104]
-    · subst f4; simpa using O_kw
-    simp only [m1, l1, l2, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
-    simpa using O_id
-  · simp only [bl, Bool.false_eq_true, false_and, ite_false]
-    by_cases m1 : w = [109, 97, 116, 99, 104]
-    · subst m1; simpa using O_m
-    by_cases l1 : w = [108, 101, 116]
-    · subst l1; simpa using O_l
-    by_cases l2 : w = [104, 97, 118, 101]
-    · subst l2; simpa using O_l
-    by_cases f1 : w = [105, 102]
-    · subst f1; simpa using O_kw
-    by_cases f2 : w = [116, 104, 101, 110]
-    · subst f2; simpa using O_kw
-    by_cases f3 : w = [101, 108, 115, 101]
-    · subst f3; simpa using O_kw
-    by_cases f4 : w = [119, 105, 116, 104]
-    · subst f4; simpa using O_kw
-    simp only [m1, l1, l2, f1, f2, f3, f4, decide_false, Bool.false_eq_true, ite_false, or_self]
-    simpa using O_id
-
 
 /-! ### scalar writes -/
 
@@ -288,6 +190,261 @@ theorem Enc_adj {h : Buf} {s : St} (E : Enc h s) : Enc (bset h 3 0) { s with adj
     all_goals first | rfl | omega
   all_goals simp only; slots
   all_goals first | rfl | omega | assumption
+
+theorem Enc_pk {h : Buf} {s : St} (E : Enc h s) (v : Nat) : Enc (bset h 2 v.toUInt64) { s with pk := v } := by
+  have L := len9 E
+  have e0 := E.col; have e1 := E.bol; have e3 := E.adj; have e4 := E.hdr; have e5 := E.dcol; have e6 := E.depth
+  have e7 := E.ok; have e8 := E.sp
+  apply Enc_of (s' := { s with pk := v }) E rfl (by simp [BufL.length_bset])
+  · intro n hn; slots
+    all_goals first | rfl | omega
+  all_goals simp only; slots
+  all_goals first | rfl | omega | assumption
+
+theorem Bnd_pk {s : St} {B : Nat} (Bd : Bnd s B) {v : Nat} (h : v ≤ 3) : Bnd { s with pk := v } B :=
+  ⟨Bd.B32, Bd.col, h, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
+theorem Bnd_okb {s : St} {B : Nat} (Bd : Bnd s B) (b : Bool) : Bnd { s with ok := b } B :=
+  ⟨Bd.B32, Bd.col, Bd.pk, Bd.dcol, Bd.depth, Bd.len, Bd.ps⟩
+
+/-! ### fields (F) -/
+
+/-- `l29`: the scan is directly in a list of fields -/
+theorem l29_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) : l29 h = bv (topFld s).isSome := by
+  have hB := Bd.B32; have Bdp := Bd.depth
+  have p6 : bget h 6 = s.depth.toUInt64 := E.depth
+  have p8 : bget h 8 = s.ps.length.toUInt64 := E.sp
+  unfold l29 topFld; simp only [p6, p8]
+  cases hp : s.ps with
+  | nil => rfl
+  | cons e r =>
+    obtain ⟨d, k, c⟩ := e
+    obtain ⟨t5, t6, -, -⟩ := top_eq E Bd hp
+    have z := sp_ne0 Bd hp
+    have he := Bd.ps (d, k, c) (by rw [hp]; simp); simp only at he
+    rw [hp] at t5 t6 z
+    have db : (d.toUInt64 == s.depth.toUInt64) = (d == s.depth) := nbeq (by omega) (by omega)
+    have kb : (k.toUInt64 == 3) = (k == 3) := nbeq (b := 3) (by omega) (by omega)
+    simp only [z, Bool.false_eq_true, ite_false, t5, t6, db, kb]
+    cases d == s.depth <;> cases k == 3 <;> rfl
+
+theorem topFld_some {s : St} {b : Nat} (h : topFld s = some b) : ∃ r, s.ps = (s.depth, 3, b) :: r := by
+  unfold topFld at h
+  split at h
+  · rename_i d k c r hp
+    split at h
+    · rename_i q; simp at q; cases h; exact ⟨r, by rw [hp, q.1, q.2]⟩
+    · cases h
+  · cases h
+
+theorem len_l30 (h : Buf) (c b : UInt64) : (l30 h c b).length = h.length := by
+  unfold l30; simp only; split <;> simp [BufL.length_bset, len_l13]
+
+/-- `l30` is `fldTok` -/
+theorem l30_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (c : Nat) (hc : c ≤ B) (b : Bool) :
+    Enc (l30 h c.toUInt64 (bv b)) (fldTok s c b) ∧ Bnd (fldTok s c b) B := by
+  have E0 : Enc (bset h 2 0) { s with pk := 0 } := Enc_pk E 0
+  have B0 := Bnd_pk Bd (v := 0) (by omega)
+  have E1 : Enc (l13 (bset h 2 0) 1 1 c.toUInt64) (tok { s with pk := 0 } true true c) := l13_eq E0 B0 true true c
+  have B1 := Bnd_tok B0 true true hc
+  refine ⟨?_, Bnd_okb B1 _⟩
+  unfold l30 fldTok; simp only [bvb0]
+  cases b
+  · simpa using Enc_ok0 E1
+  · simpa using E1
+
+/-- `l31` is `nameTok` -/
+theorem l31_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (c : Nat) (hc : c ≤ B)
+    (hl : h.length ≤ 9 + 4 * B) (hsp : s.ps.length < B) :
+    Enc (l31 h c.toUInt64) (nameTok s c) ∧ (l31 h c.toUInt64).length ≤ 9 + 4 * B ∧ Bnd (nameTok s c) B := by
+  have hB := Bd.B32; have Bdp := Bd.depth; have Bc := Bd.col; have Bdc := Bd.dcol; have Bpk := Bd.pk
+  have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have p2 : bget h 2 = s.pk.toUInt64 := E.pk
+  have p5 : bget h 5 = s.dcol.toUInt64 := E.dcol
+  have p6 : bget h 6 = s.depth.toUInt64 := E.depth
+  have p8 : bget h 8 = s.ps.length.toUInt64 := E.sp
+  have k3 : (s.pk.toUInt64 == 3) = (s.pk == 3) := nbeq (b := 3) (by omega) (by omega)
+  have k1 : (s.pk.toUInt64 == 1) = (s.pk == 1) := nbeq (b := 1) (by omega) (by omega)
+  have d0 : (s.depth.toUInt64 == 0) = (s.depth == 0) := nbeq (b := 0) (by omega) (by omega)
+  have O : Enc (l13 h 1 1 c.toUInt64) (tok s true true c) ∧ (l13 h 1 1 c.toUInt64).length ≤ 9 + 4 * B ∧
+      Bnd (tok s true true c) B := ⟨l13_eq E Bd true true c, by rw [len_l13]; exact hl, Bnd_tok Bd true true hc⟩
+  have F : ∀ b : Bool, Enc (l30 h c.toUInt64 (bv b)) (fldTok s c b) ∧ (l30 h c.toUInt64 (bv b)).length ≤ 9 + 4 * B ∧
+      Bnd (fldTok s c b) B := fun b => ⟨(l30_eq E Bd c hc b).1, by rw [len_l30]; exact hl, (l30_eq E Bd c hc b).2⟩
+  unfold l31 nameTok
+  simp only [p0, p2, p5, p6, p8, l29_eq E Bd, bvb1, k3, k1, d0]
+  cases ht : topFld s with
+  | some b =>
+    obtain ⟨r, hp⟩ := topFld_some ht
+    obtain ⟨-, -, t7, -⟩ := top_eq E Bd hp
+    have he := Bd.ps (s.depth, 3, b) (by rw [hp]; simp); simp only at he
+    simp only [Option.isSome_some, ite_true, t7]
+    by_cases a : s.pk = 3
+    · have q : (if s.col.toUInt64 < b.toUInt64 then (0 : UInt64) else 1) = bv (decide (b ≤ s.col)) := by
+        have : (s.col.toUInt64 < b.toUInt64) ↔ s.col < b := U64.toU_lt _ _ (by omega) (by omega)
+        by_cases z : s.col < b
+        · rw [ite_eq_left (this.2 z), show decide (b ≤ s.col) = false by simp; omega]; rfl
+        · rw [ite_eq_right (fun e => z (this.1 e)), show decide (b ≤ s.col) = true by simp; omega]; rfl
+      simp only [a, beq_self_eq_true, ite_true, q]; exact F _
+    · simp only [beq_iff_eq, a, ite_false]
+      by_cases a1 : s.pk = 1
+      · by_cases z : s.depth = 0
+        · have q : (if (s.col.toUInt64 == b.toUInt64) = true then (1 : UInt64) else 0) = bv (s.col == b) := by
+            rw [nbeq (by omega) (by omega)]; rfl
+          simp only [a1, z, ite_true, beq_self_eq_true, Bool.and_self]; simp only [beq_iff_eq] at q ⊢; rw [q]; exact F _
+        · simpa [a1, z] using O
+      · simpa [a1] using O
+  | none =>
+    simp only [Option.isSome_none, Bool.false_eq_true, ite_false]
+    by_cases a : s.pk = 3
+    · have q : (if (s.depth == 0) = true then (if s.col.toUInt64 < s.dcol.toUInt64 then (0 : UInt64) else 1) else 1) =
+          bv (s.depth != 0 || decide (s.dcol ≤ s.col)) := by
+        have : (s.col.toUInt64 < s.dcol.toUInt64) ↔ s.col < s.dcol := U64.toU_lt _ _ (by omega) (by omega)
+        by_cases y : s.depth = 0
+        · by_cases z : s.col < s.dcol
+          · rw [ite_eq_left (by simp [y]), ite_eq_left (this.2 z), show decide (s.dcol ≤ s.col) = false by simp; omega]; simp [y, bv]
+          · rw [ite_eq_left (by simp [y]), ite_eq_right (fun e => z (this.1 e)), show decide (s.dcol ≤ s.col) = true by simp; omega]; simp [bv]
+        · rw [ite_eq_right (by simp [y])]; simp [y, bv]
+      simp only [a, beq_self_eq_true, ite_true, q]
+      obtain ⟨E1, L1, B1⟩ := F (s.depth != 0 || decide (s.dcol ≤ s.col))
+      obtain ⟨E2, L2⟩ := l6_eq E1 B1 L1 s.depth 3 s.col Bdp (by omega) Bc hsp
+      exact ⟨E2, L2, Bnd_push B1 Bdp (by omega) Bc hsp⟩
+    · simp only [beq_iff_eq, a, ite_false]; exact O
+
+/-- the word `with` -/
+theorem with_eq {h : Buf} {s : St} {B : Nat} (E : Enc h s) (Bd : Bnd s B) (c : Nat) (hc : c ≤ B)
+    (hl : h.length ≤ 9 + 4 * B) :
+    let g := if (l29 h == 1) = true then bset (bset (l13 h 0 0 c.toUInt64) 8 (bget h 8 - 1)) 2 3 else l13 h 0 0 c.toUInt64
+    Enc g (withTok s c) ∧ g.length ≤ 9 + 4 * B ∧ Bnd (withTok s c) B := by
+  have Et : Enc (l13 h 0 0 c.toUInt64) (tok s false false c) := l13_eq E Bd false false c
+  have Bt := Bnd_tok Bd false false hc
+  intro g
+  have hg : g = if (l29 h == 1) = true then bset (bset (l13 h 0 0 c.toUInt64) 8 (bget h 8 - 1)) 2 3 else l13 h 0 0 c.toUInt64 := rfl
+  rw [l29_eq E Bd, bvb1] at hg
+  rw [hg]; unfold withTok
+  cases ht : topFld s with
+  | none => exact ⟨Et, by simp only [Option.isSome_none, Bool.false_eq_true, ite_false]; rw [len_l13]; exact hl, Bt⟩
+  | some b =>
+    obtain ⟨r, hp⟩ := topFld_some ht
+    have p8 : bget h 8 = s.ps.length.toUInt64 := E.sp
+    have hm : s.ps.length.toUInt64 - 1 = r.length.toUInt64 := by
+      apply UInt64.toNat_inj.1; have := Bd.B32
+      have h2 := Bd.len; rw [hp] at h2 ⊢; simp at h2
+      rw [usub (by simp; omega)]; simp; omega
+    have hT : s.ps.tail = r := by rw [hp]; rfl
+    simp only [Option.isSome_some, ite_true, p8, hm, hT]
+    have E8 := Enc_suffix Et (pre := [(s.depth, 3, b)]) (r := r) (by show s.ps = _; rw [hp]; rfl)
+    have B8 := Bnd_suffix Bt (pre := [(s.depth, 3, b)]) (r := r) (by show s.ps = _; rw [hp]; rfl)
+    exact ⟨Enc_pk E8 3, by simp [BufL.length_bset, len_l13]; omega, Bnd_pk B8 (by omega)⟩
+
+/-! ### a word -/
+
+/-- `l19` is `word` -/
+theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < j) (hj : j ≤ x.length) {h : Buf}
+    {s : St} (E : Enc h s) (Bd : Bnd s i) (hl : h.length ≤ 9 + 4 * i) :
+    Enc (l19 x i.toUInt64 j.toUInt64 h) (word x i j s) ∧ (l19 x i.toUInt64 j.toUInt64 h).length ≤ 9 + 4 * j ∧
+      Bnd (word x i j s) j := by
+  have hB : j < 2 ^ 32 := by omega
+  have Bj : Bnd s j := Bnd_mono Bd (by omega) hB
+  have Bc := Bd.col; have Bl := Bd.len; have Bdp := Bd.depth
+  have p0 : bget h 0 = s.col.toUInt64 := E.col
+  have p1 : bget h 1 = bv s.bol := E.bol
+  have p6 : bget h 6 = s.depth.toUInt64 := E.depth
+  have hc : s.col.toUInt64 + (j.toUInt64 - i.toUInt64) = (s.col + (j - i)).toUInt64 := by
+    apply UInt64.toNat_inj.1
+    rw [U64.toNat_add _ _ (by rw [usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]; simp; omega),
+      usub (by rw [u64_of i (by omega), u64_of j (by omega)]; omega)]
+    simp; omega
+  have Bw : s.col + (j - i) ≤ j := by omega
+  have q18 := l18_eq x i j hx (by omega) hj
+  have k3 := s3_w x i j hx (by omega) hj
+  generalize hw : (x.drop i).take (j - i) = w at q18 k3
+  unfold l19 l20 word
+  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t88, bvb1]
+  -- the six outcomes
+  have O_hdr : Enc (l14 h (s.col + (j - i)).toUInt64) (hdrTok s (s.col + (j - i))) ∧
+      (l14 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (hdrTok s (s.col + (j - i))) j :=
+    ⟨l14_eq E Bj _, by rw [len_l14]; omega, Bnd_hdr Bj Bw⟩
+  have O_sc : Enc (l15 h (s.col + (j - i)).toUInt64) (scopeTok s (s.col + (j - i))) ∧
+      (l15 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (scopeTok s (s.col + (j - i))) j :=
+    ⟨l15_eq E _, by rw [len_l15]; omega, Bnd_scope Bj Bw⟩
+  have O_kw : Enc (l13 h 0 0 (s.col + (j - i)).toUInt64) (tok s false false (s.col + (j - i))) ∧
+      (l13 h 0 0 (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (tok s false false (s.col + (j - i))) j :=
+    ⟨l13_eq E Bj false false _, by rw [len_l13]; omega, Bnd_tok Bj false false Bw⟩
+  have O_id := l31_eq E Bj (s.col + (j - i)) Bw (by omega) (by omega)
+  have O_with := with_eq E Bj (s.col + (j - i)) Bw (by omega)
+  have O_wh : Enc (bset (l13 h 0 0 (s.col + (j - i)).toUInt64) 2 3) { tok s false false (s.col + (j - i)) with pk := 3 } ∧
+      (bset (l13 h 0 0 (s.col + (j - i)).toUInt64) 2 3).length ≤ 9 + 4 * j ∧
+      Bnd { tok s false false (s.col + (j - i)) with pk := 3 } j :=
+    ⟨Enc_pk O_kw.1 3, by rw [BufL.length_bset]; exact O_kw.2.1, Bnd_pk O_kw.2.2 (by omega)⟩
+  have O_push : ∀ (k c : Nat), k ≤ 3 → c ≤ i →
+      Enc (l6 (l13 h 0 0 (s.col + (j - i)).toUInt64) s.depth.toUInt64 k.toUInt64 c.toUInt64)
+        { tok s false false (s.col + (j - i)) with ps := (s.depth, k, c) :: s.ps } ∧
+      (l6 (l13 h 0 0 (s.col + (j - i)).toUInt64) s.depth.toUInt64 k.toUInt64 c.toUInt64).length ≤ 9 + 4 * j ∧
+      Bnd { tok s false false (s.col + (j - i)) with ps := (s.depth, k, c) :: s.ps } j := by
+    intro k c hk hc'
+    have Et := l13_eq E Bj false false (s.col + (j - i))
+    have Bt := Bnd_tok Bj false false Bw
+    have tps : (tok s false false (s.col + (j - i))).ps = s.ps := rfl
+    obtain ⟨E2, L2⟩ := l6_eq Et Bt (by rw [len_l13]; omega) s.depth k c (by omega) hk (by omega) (by rw [tps]; omega)
+    exact ⟨E2, L2, Bnd_push Bt (by omega) hk (by omega) (by rw [tps]; omega)⟩
+  have O_m := O_push 0 0 (by omega) (by omega)
+  have O_l := O_push 2 s.col (by omega) Bc
+  rw [show (0 : Nat).toUInt64 = 0 from rfl] at O_m
+  rw [show (2 : Nat).toUInt64 = 2 from rfl] at O_l
+  -- case analysis on the word, in the spec's order
+  by_cases a1 : w = LexSpec.DEF
+  · subst a1; simpa using O_hdr
+  by_cases a2 : w = LexSpec.PRIV
+  · subst a2; simpa using O_hdr
+  by_cases a3 : w = LexSpec.STRUCT
+  · subst a3; simpa using O_hdr
+  simp only [a1, a2, a3, decide_false, Bool.false_eq_true, ite_false, false_or]
+  by_cases bl : s.bol = true
+  · simp only [bl, ite_true, true_and]
+    by_cases b1 : w = LexSpec.END
+    · subst b1; simpa using O_sc
+    by_cases b2 : w = LexSpec.NS
+    · subst b2; simpa using O_sc
+    by_cases b3 : w = LexSpec.SEC
+    · subst b3; simpa using O_sc
+    simp only [b1, b2, b3, decide_false, Bool.false_eq_true, ite_false, or_self, ite_false]
+    by_cases m1 : w = [109, 97, 116, 99, 104]
+    · subst m1; simpa using O_m
+    by_cases l1 : w = [108, 101, 116]
+    · subst l1; simpa using O_l
+    by_cases l2 : w = [104, 97, 118, 101]
+    · subst l2; simpa using O_l
+    by_cases f1 : w = [105, 102]
+    · subst f1; simpa using O_kw
+    by_cases f2 : w = [116, 104, 101, 110]
+    · subst f2; simpa using O_kw
+    by_cases f3 : w = [101, 108, 115, 101]
+    · subst f3; simpa using O_kw
+    by_cases f4 : w = [119, 105, 116, 104]
+    · subst f4; simpa using O_with
+    by_cases f5 : w = [119, 104, 101, 114, 101]
+    · subst f5; simpa using O_wh
+    simp only [m1, l1, l2, f1, f2, f3, f4, f5, decide_false, Bool.false_eq_true, ite_false, or_self]
+    simpa using O_id
+  · simp only [bl, Bool.false_eq_true, false_and, ite_false]
+    by_cases m1 : w = [109, 97, 116, 99, 104]
+    · subst m1; simpa using O_m
+    by_cases l1 : w = [108, 101, 116]
+    · subst l1; simpa using O_l
+    by_cases l2 : w = [104, 97, 118, 101]
+    · subst l2; simpa using O_l
+    by_cases f1 : w = [105, 102]
+    · subst f1; simpa using O_kw
+    by_cases f2 : w = [116, 104, 101, 110]
+    · subst f2; simpa using O_kw
+    by_cases f3 : w = [101, 108, 115, 101]
+    · subst f3; simpa using O_kw
+    by_cases f4 : w = [119, 105, 116, 104]
+    · subst f4; simpa using O_with
+    by_cases f5 : w = [119, 104, 101, 114, 101]
+    · subst f5; simpa using O_wh
+    simp only [m1, l1, l2, f1, f2, f3, f4, f5, decide_false, Bool.false_eq_true, ite_false, or_self]
+    simpa using O_id
+
 
 /-! ### an arm `|` -/
 
