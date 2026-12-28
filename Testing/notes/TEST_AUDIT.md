@@ -64,6 +64,21 @@ The last commit that has them is 0fdf1c300: `git checkout 0fdf1c300 -- FILE` bri
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
 
+### Data left over (NOT deleted, not part of the approval above)
+Files that only the deleted scripts read, or nothing. Found by file name in all scripts, Lean files and build files at 765adfbb; logs under `notes/archive` may still cite them.
+
+| files | bytes | was used by |
+|---|--:|---|
+| `asm-arm/` (all 4) | 5,901 | input and output of `asm-arm/run.py`, the v1 ARM sort |
+| `dashboard/` (both) | 201,454 | page and data of `build.py`, `yield.py` |
+| `nano/driver.c`, `nano/elabb_end.tmpl`, `nano/elabb_step.tmpl` | 6,772 | C driver and templates of the nano v1 tests and generators |
+| `nano/selfrun/` (all 4), `nano/selfrun_s3/` (both) | 37,521 | logs and cases of two self-runs of nano v1 |
+| `nano/v2f/` (all 32) | 8,229 | hand cases of `v2f/fuzz.py`; the comment in `Nano/Main/Prelude.lean` names `Prelude.lean.txt` |
+| `nano/v2self/c_source_ast.bin`, `c_source_input.txt`, `self_S_sigs.txt` | 148,773 | an older text of the compiler and its tables |
+| **together: 50 files** | **408,650** | |
+
+To check by hand first: 12 exports `denotes_real/tiny*.ndjson` (36 MB, without `tinyg` and `tinyt`). No script names them, but some build the name from a tag, and their README calls the sources pinned.
+
 ## 5. The random generators
 A refused program tests nothing, and the number rule had made some generators weak. Unmutated programs that nano accepts:
 
