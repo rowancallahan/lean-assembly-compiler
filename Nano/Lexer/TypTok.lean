@@ -1293,7 +1293,6 @@ theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss →
     · cases h
     rename_i hv
     simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_false, Bool.not_eq_true] at hv
-    split at h
     have okn : (pieces n.tail).length = 1 := by have := hv.1; unfold okVar at this; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2
     -- a new type
     have next : ∀ {s : S} {r2 : W}, SOk s → TokQ r2 → ((top f (addT ss s) ds r2).map (defT ss s r2 ++ ·)) = some o → TopT o := by
@@ -1441,14 +1440,15 @@ theorem tyDs_tokWF {ts o : W} (ht : TokQ ts) (hl : ts.length < 2 ^ 24) (h : tyDs
   · obtain ⟨o1, h1, h⟩ := Option.bind_eq_some_iff.1 h
     have g : TopT o1 := by
       obtain ⟨o2, h2, rfl⟩ := Option.map_eq_some_iff.1 h1
-      split at h2
-      · rename_i hp
+      by_cases hp : DotSpec.OPT.isPrefixOf ts = true
+      · simp only [hp, ite_true] at h2 ⊢
         have T0 : TOk [mkO [] 1] := fun s hs => by rw [List.mem_singleton.1 hs]; exact mkO_ok (fun s hs => by cases hs) 1
         have hr : TokQ (ts.drop DotSpec.OPT.length) := by
           obtain ⟨r, rfl⟩ := List.isPrefixOf_iff_prefix.1 hp
           rw [List.drop_left]; exact opt_g ht
         rw [ite_eq_right (by simp)]; exact tdef_top T0 4 _ (top_g _ T0 hr h2)
-      · exact top_g _ (fun s hs => by cases hs) ht h2
+      · simp only [Bool.eq_false_iff.2 hp, Bool.false_eq_true, ite_false] at h2 ⊢
+        exact top_g _ (fun s hs => by cases hs) ht h2
     simp only at h
     have ia : Fg [14, 1, 97, 0] := .id ⟨[97], by decide, by decide, rfl⟩
     have ib : Fg [14, 1, 98, 0] := .id ⟨[98], by decide, by decide, rfl⟩

@@ -55,6 +55,7 @@ theorem names : NameSpec.namesOk SrcGen.W0 = true := NameSpec.namesOk_short (by 
 
 set_option maxRecDepth 200000 in
 /-- C's own text has no structure, no brace or `⟨ ⟩` and no `x.f` -/
+theorem noOpt : DotSpec.hasOpt (SrcGen.W0.length + 1) SrcGen.W0 = false := by decide +kernel
 theorem noTy : TypSpec.noTy (SrcGen.W0.length + 1) SrcGen.W0 = true := by decide +kernel
 
 end SrcFacts
