@@ -69,7 +69,7 @@ theorem Rows.names {l a b} (H : Rows (FldR t ss P) u a b l) : ∀ f ∈ l, ∃ x
   | nil => simp
   | cons h1 h2 _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, h2.2.1⟩; exact ih f hf
 /-- **`x :=`** at `i`, where a field of the type `c` must come -/
-theorem t213_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp i : UInt64} (hc : TyR P c cp) :
+theorem t213_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {cp i : UInt64} (hc : TyR P c cp) (hM : isM ss c = false) :
     match fldEq ss c (t.drop i.toNat) with
     | none => t213 t u cp i = 0
     | some (k, f, r) => (flds ss c)[k]? = some f ∧ t213 t u cp i ≠ 0 ∧ (t213 t u cp i).toNat = (bget u (cp + 4)).toNat + 2 * k ∧
@@ -97,7 +97,7 @@ theorem t213_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c
             obtain ⟨q', x', k', a, b, a0, a1, a2, a3, r1, ha, r2, -⟩ := hc.trow Wd
             have r4 := r1.rd hu 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r4
             obtain ⟨y, w, g1, g2, g3⟩ := r2.at hu F1 _ (by rw [F3, r4])
-            exact ⟨F1, F2, F3, ⟨hc, q', x', k', cp, a, b, f, y, w, At.left (b := [a0, a1, a2, a3]) r1, F1, by rw [F3, r4], g1, g2.2.2.1, g3⟩,
+            exact ⟨F1, F2, F3, ⟨hc, hM, q', x', k', cp, a, b, f, y, w, At.left (b := [a0, a1, a2, a3]) r1, F1, by rw [F3, r4], g1, g2.2.2.1, g3⟩,
               trivial, by omega, by omega, w2⟩
         · have : fld ss c (14 :: m) = none := by
             rw [fld_eq]

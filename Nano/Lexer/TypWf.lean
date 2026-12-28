@@ -15,7 +15,7 @@ def Wf (s : St) : Prop := WfS s.stk ∧ (s.c ≠ 0 → topArg s.stk = false)
 theorem push_wf {s : St} (h : Wf s) {k : K} {e : Nat} {l : Nat} (h2 : argOk s.stk k) : Wf (push s k e l) :=
   ⟨⟨h2, h.1⟩, fun h => absurd rfl h⟩
 theorem back_wf {s : St} {f : Fr} {fs : List Fr} (h : WfS (f :: fs)) : Wf (back s f fs) := ⟨h.2, fun h => absurd rfl h⟩
-theorem done_wf {s : St} (h : Wf s) {c : Nat} {w : W} {s' : St} (H : done s c = some (w, s')) : Wf s' := by
+theorem done_wf {s : St} (h : Wf s) {c : Nat} {w : W} {s' : St} (H : done ss s c = some (w, s')) : Wf s' := by
   obtain ⟨env, stk, e, c0, l⟩ := s
   unfold done at H
   split at H
@@ -44,7 +44,7 @@ theorem done_wf {s : St} (h : Wf s) {c : Nat} {w : W} {s' : St} (H : done s c = 
           | cons p ps => exact absurd rfl (hn p ps res mk e1 n l1 r)
         | _ => rfl
 theorem fin_wf {s : St} (h : Wf s) {c : Nat} {w : W} {r : W} {w' : W} {s' : St} {r' : W}
-    (H : ((done s c).map fun (w', s2) => (w ++ w', s2, r)) = some (w', s', r')) : Wf s' := by
+    (H : ((done ss s c).map fun (w', s2) => (w ++ w', s2, r)) = some (w', s', r')) : Wf s' := by
   simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at H
   obtain ⟨a, b, h1, -, rfl, -⟩ := H
   exact done_wf h h1
@@ -54,7 +54,15 @@ theorem ite_some {α : Type} {p : Prop} [Decidable p] {a b : Option α} {c : α}
   by_cases hp : p
   · rw [ite_eq_left hp] at h; exact .inl ⟨hp, h⟩
   · rw [ite_eq_right hp] at h; exact .inr ⟨hp, h⟩
-theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ []) {s : St} (h : Wf s) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Wf s' := by
+theorem ctr?_M {env : List (W × Nat)} {e c i : Nat} {a : W} (h : ctr? ss env e a = some (c, i)) : isM ss c = true := by
+  unfold ctr? at h; split at h
+  · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨c', -, s, r, k, hk, h⟩ := h
+    injection h with h _; subst h
+    have : s.ctrs ≠ [] := fun e => by rw [e] at hk; cases hk
+    simp [isM, r, this]
+  · cases h
+theorem opnd_wf (hne : ∀ c s, row ss c = some s → isM ss c = false → s.flds ≠ []) (hpa : ∀ c i, isM ss c = true → arity ss c i ≠ 0 → part ss c i 1 ≠ []) {s : St} (h : Wf s) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Wf s' := by
   have e1 : ∀ {α : Type} {p : W × α × W} {w r : W} {s' : α}, some p = some (w, s', r) → p.2.1 = s' := fun h => by injection h with h; rw [h]
   unfold opnd at H
   obtain ⟨⟨a, r0⟩, -, H⟩ := Option.bind_eq_some_iff.1 H
@@ -85,9 +93,11 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
         split at H
         · exact L H
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H
-          obtain ⟨y, r3, -, c, -, H⟩ := H
+          obtain ⟨c, r3, -, H⟩ := H
           split at H
-          · split at H <;> exact L H
+          · split at H
+            · exact L H
+            · split at H <;> exact L H
           · cases H
         · cases H
   rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
@@ -115,6 +125,8 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
   rcases ite_some H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · split at H
+      · cases H
+      split at H
       · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
         obtain ⟨_, -, _, -, H⟩ := H; injection H with _ H; injection H with H _; subst H; exact push_wf h trivial
       split at H
@@ -142,7 +154,13 @@ theorem opnd_wf (hne : ∀ c s, row ss c = some s → isE ss c = false → s.fld
   · split at H
     · exact fin_wf h H
     · split at H
-      · exact fin_wf h H
+      · rename_i c i hc
+        split at H
+        · exact fin_wf h H
+        · rename_i ha
+          split at H
+          · cases H
+          · rename_i hi; cases e1 H; exact push_wf h ⟨hpa _ _ (ctr?_M hc) ha, by rw [← inArgs_top]; simpa using hi⟩
       split at H
       · split at H
         · cases H

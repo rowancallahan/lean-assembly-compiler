@@ -114,8 +114,8 @@ theorem t217_end (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {
   refine K _ ?_
   split
   · split
-    · exact K2
     · exact .inl rfl
+    · exact K2
   · exact .inl rfl
 
 /-- **the loop**: it rejects, or it does what `expr` does -/
@@ -146,16 +146,33 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
     have small : u.length ≤ 16777226 := by
       rw [UInt64.lt_iff_toNat_lt] at big; simp at big; omega
     have hu' : u.length < 33554000 := by omega
-    have hne : ∀ c s, row ss c = some s → isE ss c = false → s.flds ≠ [] := fun c s h hE => by
+    have rowT : ∀ {c s}, row ss c = some s → ∃ p, TyR P c p := fun {c s} h => by
       have hc : 4 ≤ c := by
         rcases Nat.lt_or_ge c 4 with h' | h'
         · simp [row, h'] at h
         · exact h'
       have h' : ss[c - 4]? = some s := by simpa [row, show ¬ c < 4 by omega] using h
-      have lt : c - 4 < P.length := by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1
-      rcases Wd.en _ _ _ (List.getElem?_eq_getElem lt) h' with ⟨_, h1, _⟩ | ⟨h1, _⟩
-      · exact h1
-      · simp [isE, h, h1] at hE
+      exact ⟨_, .inr ⟨hc, List.getElem?_eq_getElem (by rw [Wd.len]; exact (List.getElem?_eq_some_iff.1 h').1)⟩⟩
+    have hne : ∀ c s, row ss c = some s → isM ss c = false → s.flds ≠ [] := fun c s h hM => by
+      obtain ⟨p, T⟩ := rowT h
+      obtain ⟨s', -, -, r', _, _, _, _, -, -, -, -, -, -, E, -⟩ := T.en Wd (by
+        rcases Nat.lt_or_ge c 4 with h' | h'
+        · simp [row, h'] at h
+        · exact h')
+      rw [h] at r'; injection r' with r'; subst r'
+      intro f; rw [ite_eq_left f] at E; exact E.1 (by simpa [isM, h] using hM)
+    have hpa : ∀ c i, isM ss c = true → arity ss c i ≠ 0 → part ss c i 1 ≠ [] := fun c i hM ha => by
+      obtain ⟨s, r⟩ : ∃ s, row ss c = some s := by
+        cases r : row ss c with
+        | none => simp [isM, r] at hM
+        | some s => exact ⟨s, rfl⟩
+      obtain ⟨p, T⟩ := rowT r
+      obtain ⟨s', _, _, _, _, r', -, -, -, -, -, -, -, -, -, -, hs⟩ := T.ctr Wd hM
+      rw [r] at r'; injection r' with r'; subst r'
+      have := sum_le s.ars (i + 1); rw [at_sum] at this
+      simp only [arity, r] at ha
+      intro e; have := congrArg List.length e
+      simp only [part, r, show ¬ (1 = 0) by decide, ite_false, ite_true, List.length_take, List.length_drop, List.length_map, List.length_nil] at this; omega
     -- the rest of the loop after a step
     have rest : ∀ {p : Buf × Buf} {res : Option (W × St × W)} {f' : Nat}, t.length - i.toNat < f' + 1 → StepOk t ss P ds u o i res p → (∀ w s' r, res = some (w, s', r) → Wf s') →
         LoopOk t ss ds u o i (res.bind fun (w, s', r) => (expr ss ds f' s' r).map fun (o, r') => (w ++ o, r')) (t230 n t p.1 p.2) := by
@@ -187,7 +204,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
         simp only [expr, c0, ite_true]
       rw [ES, EX]
       by_cases hend : bget t i = 6 → i.toNat + 1 < t.length
-      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hw h)
+      · exact rest hf (t224_ok ht hu' Wd H c0 hend hi o) (fun w s' r h => opnd_wf hne hpa hw h)
       · -- the text ends after `(`
         have q6 : bget t i = 6 := by
           rcases Classical.em (bget t i = 6) with h | h
@@ -203,7 +220,7 @@ theorem t230_ok (ht : Txt t) : ∀ (n : Nat) (u : Buf) (o : W) (s : St) (i : UIn
           cases f with
           | zero => rfl
           | succ f => simp only [expr, h, ite_true]; rfl
-        obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu'
+        obtain ⟨q', g, a, b, p, h, ex, cu', i', A, S, hh, he, g8, W1, W2⟩ := H.look hu'
         have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r6 := A.rd (by omega) 6 (by simp)
         simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r6
         obtain ⟨l', o', E1, E2⟩ := t217_end (i := i) hu' Wd H W1 (by omega) o

@@ -128,11 +128,11 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     rw [this]
     rw [t257_ok r7 (T10 g2.2.2.1), lb_add, t219_ok Wd (.inr g2.2.2.1)]
     refine .inr ⟨by simp [bpush], i + 2, ?_, by omega, by omega, rfl⟩
-    exact goes_push hu H (k := .anon _ 0) ⟨rfl, rfl, Tw, q', x', k', w, a', b', _, x, v, At.left (b := [a0, a1, a2, a3]) R1, f0, by omega, g1, g2.2.2.1, g3⟩
+    exact goes_push hu H (k := .anon _ 0) ⟨rfl, rfl, Tw, hM, q', x', k', w, a', b', _, x, v, At.left (b := [a0, a1, a2, a3]) R1, f0, by omega, g1, g2.2.2.1, g3⟩
       (by simp) (.inr g2.2.2.1) (by simp [isArg]) _ _
   by_cases k82 : bget t (i + 1) = 100
   · -- {
-    have F := t213_ok ht (by omega) Wd (i := i + 2) Tw
+    have F := t213_ok ht (by omega) Wd (i := i + 2) Tw hM
     simp only [k82, LA, LB, ite_true, beq_self_eq_true, beq_iff_eq, show ¬ ((100 : UInt64) = 102) by decide, ite_false, show ¬ ((100 : UInt64) = 104) by decide,
       show ¬ ((100 : UInt64) = 103) by decide, show ¬ ((100 : UInt64) = 101) by decide, show ¬ ((104 : UInt64) < 100) by decide]
     generalize t213 t u w (i + 2) = v at F ⊢
@@ -147,7 +147,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · subst k0
         have : v = a' := UInt64.toNat_inj.1 (by omega)
         subst this
-        obtain ⟨-, _, _, _, _, _, _, f', x, y, -, G1, -, G2, G3, -⟩ := id F4
+        obtain ⟨-, -, _, _, _, _, _, _, f', x, y, -, G1, -, G2, G3, -⟩ := id F4
         rw [F1] at G1; injection G1 with G1; subst G1
         have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
         simp only [ite_true, ne_eq, not_true_eq_false, ite_false, v1, empty]
@@ -165,7 +165,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · have : t213 t u w 0 = 0 := by simp [t213, ht.zero]
         simp only [h0, this, ite_true]; exact step_rej (t209_rej _ _ _ _ _ _ _ _)
       · rw [j3] at hm h3
-        have F := t213_ok ht (by omega) Wd (i := t0 t (i + 2)) Tw
+        have F := t213_ok ht (by omega) Wd (i := t0 t (i + 2)) Tw hM
         have T := t216_ok L (by omega) Wd (i := i + 3) (by omega) hm S hh
         simp only [hn, Option.bind_some, h14, ite_true]
         generalize t213 t u w (t0 t (i + 2)) = v at F ⊢
@@ -198,7 +198,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
               obtain ⟨k, f, r2⟩ := kf
               rw [e] at F; simp only at F; obtain ⟨F1, F2, F3, F4, F5, F6, F7, F8⟩ := F
               rw [w4] at F3
-              obtain ⟨-, _, _, _, _, _, _, f', x, y, -, G1, -, G2, G3, -⟩ := id F4
+              obtain ⟨-, -, _, _, _, _, _, _, f', x, y, -, G1, -, G2, G3, -⟩ := id F4
               rw [F1] at G1; injection G1 with G1; subst G1
               have v1 := G2.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
               have kl : k < (flds ss c).length := (List.getElem?_eq_some_iff.1 F1).1

@@ -36,18 +36,18 @@ theorem sum_le (l : List Nat) (i : Nat) : (l.take i).sum ≤ l.sum := by
   have := congrArg List.sum (List.take_append_drop i l); rw [List.sum_append] at this; omega
 
 /-! ### the constructors of a type -/
-theorem ends_len (b : Nat) (cs : List W) (ar : List Nat) : (ends b cs ar).length = cs.length := by
+theorem cends_len (b : Nat) (cs : List W) (ar : List Nat) : (cends b cs ar).length = cs.length := by
   induction cs generalizing b ar with
   | nil => rfl
-  | cons c cs ih => simp only [ends, List.length_cons, ih]
-theorem ends_at {b : Nat} {cs : List W} {ar : List Nat} {k : Nat} {c : W} (h : cs[k]? = some c) : (ends b cs ar)[k]? = some (c, b + 2 * (ar.take (k + 1)).sum) := by
+  | cons c cs ih => simp only [cends, List.length_cons, ih]
+theorem cends_at {b : Nat} {cs : List W} {ar : List Nat} {k : Nat} {c : W} (h : cs[k]? = some c) : (cends b cs ar)[k]? = some (c, b + 2 * (ar.take (k + 1)).sum) := by
   induction cs generalizing b ar k with
   | nil => simp at h
   | cons d cs ih =>
     cases k with
-    | zero => simp at h; subst h; cases ar <;> simp [ends]
+    | zero => simp at h; subst h; cases ar <;> simp [cends]
     | succ k =>
-      simp only [ends, List.getElem?_cons_succ] at h ⊢
+      simp only [cends, List.getElem?_cons_succ] at h ⊢
       rw [ih h]; cases ar with
       | nil => simp
       | cons a ar => simp only [List.headD_cons, List.tail_cons, List.take_succ_cons, List.sum_cons]; congr 2; omega
@@ -57,7 +57,7 @@ theorem isM_lt {c : Nat} (h : isM ss c = true) : 4 ≤ c := by
   · exact h'
 /-- what stands in the row of a type with constructors -/
 theorem TyR.ctr (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) : ∃ s a b f e, row ss c = some s ∧ s.ctrs ≠ [] ∧ flds ss c = s.flds.tail ∧ nc ss c = s.ctrs.length ∧
-    At u (p.toNat + 4) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (FldR t ss P) u a b s.flds.tail ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (ends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
+    At u (p.toNat + 4) [a, b] ∧ 10 ≤ a.toNat ∧ Rows (FldR t ss P) u a b s.flds.tail ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
     s.flds.tail.length = s.ars.sum := by
   obtain ⟨s, -, -, r, a, a0, f, e, h1, -, h3, h4, h5, h6, -, h7, -⟩ := h.en Wd (isM_lt hM)
   have cs : s.ctrs ≠ [] := by simpa [isM, r] using hM
@@ -82,12 +82,12 @@ theorem t372_ok (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : 
   | succ k =>
     simp only [Nat.add_one_ne_zero, ite_false]
     obtain ⟨c', hc'⟩ : ∃ c', s.ctrs[k]? = some c' := ⟨_, List.getElem?_eq_getElem (by omega)⟩
-    have L := R.lt hu; rw [ends_len] at L
-    have fl := L.2 (by intro h; have := congrArg List.length h; rw [ends_len] at this; simp at this; rw [this] at hx; simp at hx)
+    have L := R.lt hu; rw [cends_len] at L
+    have fl := L.2 (by intro h; have := congrArg List.length h; rw [cends_len] at this; simp at this; rw [this] at hx; simp at hx)
     have xn : (UInt64.ofNat (k + 1)).toNat = k + 1 := by simp; omega
     have k2 : (UInt64.ofNat (2 * k)).toNat = 2 * k := by simp; omega
     have fk : (f + UInt64.ofNat (2 * k)).toNat = f.toNat + 2 * k := by rw [toU (by omega), k2]
-    obtain ⟨y, q, C, ⟨-, -, D⟩, -⟩ := R.at hu (ends_at hc') _ fk
+    obtain ⟨y, q, C, ⟨-, -, D⟩, -⟩ := R.at hu (cends_at hc') _ fk
     have := C.rd hu 1 (by simp)
     have ee : f + UInt64.ofNat (k + 1) * 2 - 1 = f + UInt64.ofNat (2 * k) + 1 := by
       have : UInt64.ofNat (k + 1) = UInt64.ofNat k + 1 := by simp

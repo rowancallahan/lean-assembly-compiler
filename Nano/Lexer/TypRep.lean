@@ -51,14 +51,14 @@ def TyRow (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c : Nat) (p : UIn
   a1.toNat = a0.toNat + (tyW ss c).length ∧ a2.toNat = a1.toNat + (valT ss c).length ∧ a3.toNat = a2.toNat + (splT ss c).length ∧ a3.toNat < 16777216
 def CtrR (t : Buf) (n : W × Nat) (x q : UInt64) : Prop := x ≠ 0 ∧ Nm t x n.1 ∧ q.toNat = n.2
 /-- the constructors `cs`, each with the end of its field rows; `b`: where those of the first one start; `ar`: how many fields each has -/
-def ends : Nat → List W → List Nat → List (W × Nat)
+def cends : Nat → List W → List Nat → List (W × Nat)
   | _, [], _ => []
-  | b, c :: cs, ar => (c, b + 2 * ar.headD 0) :: ends (b + 2 * ar.headD 0) cs ar.tail
+  | b, c :: cs, ar => (c, b + 2 * ar.headD 0) :: cends (b + 2 * ar.headD 0) cs ar.tail
 /-- the kind of a type: 0 a structure, 1 a sum, 2 an `Option`, 3 an enum, 4 an enum with `==` -/
 def knd (s : S) : UInt64 := if s.ctrs = [] then 0 else if s.flds = [] then (if s.eq then 4 else 3) else if s.opt then 2 else 1
 /-- what the row `p` says about constructors.  The type template of an enum is the one of the plain types, at 1; that of another type does not stand before 24 -/
 def EnR (t u : Buf) (p : UInt64) (s : S) : Prop := ∃ a a0 f e : UInt64,
-  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (ends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
+  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
   (if s.flds = [] then s.ctrs ≠ [] ∧ a0 = 1 else 24 ≤ a0.toNat) ∧ (s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) ∧ (s.eq = true → s.flds = []) ∧ (s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where

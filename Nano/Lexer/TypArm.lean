@@ -51,7 +51,7 @@ theorem t318_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have d10 : bget u (cp + 10) = ra := by simpa using At.rdo (k := 10) R1 (by omega) (by simp)
   have d11 : bget u (cp + 11) = rb := by simpa using At.rdo (k := 11) (At.right (a := [ra]) R1) (by omega) (by simp)
   have N : (rb - ra) >>> 1 = UInt64.ofNat (nc ss c) := by
-    have := (R3.lt (by omega)).1; rw [ends_len] at this
+    have := (R3.lt (by omega)).1; rw [cends_len] at this
     apply UInt64.toNat_inj.1
     rw [UInt64.toNat_shiftRight, UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), this, n1]
     simp [Nat.shiftRight_eq_div_pow]; omega

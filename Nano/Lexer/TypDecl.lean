@@ -112,10 +112,10 @@ theorem t236_ok (ht : Txt t) : ∀ (n : Nat) (h i : UInt64) (u : Buf) (o : W) (F
         have T := t232_ok ht (by omega) Wd (i := j + 1) Sc hh (by omega)
         simp only [h8, ite_true]
         cases et : ty ss (t.drop (j + 1).toNat) with
-        | none => rw [et] at T; simp only at T; simp only [T, ite_true, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
+        | none => rw [et] at T; simp only [TyAt] at T; simp only [T, ite_true, show ¬ ((0 : UInt64) = 7) by decide, ite_false]; exact .inl trivial
         | some q =>
           obtain ⟨c, w, r⟩ := q
-          rw [et] at T; simp only at T
+          rw [et] at T; simp only [TyAt] at T
           generalize t232 t u h (j + 1) = rc at *
           obtain ⟨r1, c1⟩ := rc
           simp only at T ⊢
@@ -161,10 +161,10 @@ theorem t237_ok (ht : Txt t) : ∀ (n : Nat) (h i : UInt64) (u : Buf) (o : W) (F
     have T := t232_ok ht (by omega) Wd (i := i) Sc hh hi
     simp only [t237, beq_iff_eq]
     cases et : ty ss (t.drop i.toNat) with
-    | none => rw [et] at T; simp only at T; simp only [T, ite_true]; exact .inl trivial
+    | none => rw [et] at T; simp only [TyAt] at T; simp only [T, ite_true]; exact .inl trivial
     | some q =>
       obtain ⟨c, w, r⟩ := q
-      rw [et] at T; simp only at T
+      rw [et] at T; simp only [TyAt] at T
       generalize t232 t u h i = rc at *
       obtain ⟨r1, c1⟩ := rc
       simp only at T ⊢

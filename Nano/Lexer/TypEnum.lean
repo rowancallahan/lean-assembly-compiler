@@ -105,10 +105,10 @@ theorem nc_le (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (he :
 def ctrT (ss : List S) (c : Nat) : List W → Option (Nat × Nat)
   | [y] => (row ss c).bind fun s => (s.ctrs.findIdx? fun x => x == y).map fun i => (c, i)
   | _ => none
-theorem ends_find (p : W) (b : Nat) (cs : List W) (ar : List Nat) : (ends b cs ar).findIdx? (fun f => f.1 == p) = cs.findIdx? fun f => f == p := by
+theorem cends_find (p : W) (b : Nat) (cs : List W) (ar : List Nat) : (cends b cs ar).findIdx? (fun f => f.1 == p) = cs.findIdx? fun f => f == p := by
   induction cs generalizing b ar with
   | nil => rfl
-  | cons c cs ih => simp only [ends, List.findIdx?_cons, ih]
+  | cons c cs ih => simp only [cends, List.findIdx?_cons, ih]
 /-- what `t312` finds -/
 def CtrOk (ss : List S) (P : List UInt64) (res : Option (Nat × Nat)) (p : UInt64 × UInt64) : Prop :=
   match res with
@@ -156,14 +156,14 @@ theorem ctrT_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
     · rfl
   have e := pieces_one h3 hp
   simp only [h1, T2, hp, ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false] at hf
-  have G := t203_gen (key := Prod.fst) (fun _ _ _ h => h.2.1) ht hu (i := x + 2) (by omega) h3 e _ 16777216 a b (by rw [ends_len]; omega) (by omega) R
-  rw [← hf, ends_find] at G
+  have G := t203_gen (key := Prod.fst) (fun _ _ _ h => h.2.1) ht hu (i := x + 2) (by omega) h3 e _ 16777216 a b (by rw [cends_len]; omega) (by omega) R
+  rw [← hf, cends_find] at G
   rw [e]; simp only [ctrT, r, Option.bind_some]
   cases ef : s.ctrs.findIdx? (fun f => f == 14 :: m) with
   | none => rw [ef] at G; simp only at G; simp [G, CtrOk]
   | some k =>
     rw [ef] at G; obtain ⟨y, z, q, g1, g2, g3, -⟩ := G
-    have kl : k < s.ctrs.length := by rw [← ends_len]; exact (List.getElem?_eq_some_iff.1 g1).1
+    have kl : k < s.ctrs.length := by rw [← cends_len]; exact (List.getElem?_eq_some_iff.1 g1).1
     simp only [Option.map_some, CtrOk, beq_iff_eq, g2, ite_false]
     refine ⟨?_, hd', ?_, by omega, he⟩
     · intro h; have := (hd'.pos Wd).2.1; rw [h] at this; simp at this

@@ -94,7 +94,7 @@ theorem t214_eq (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
 
 /-! ### the open parts -/
 /-- `a` is the row of the type `c`, `b` that of its field `i` -/
-def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ ∃ q x k v fs fe f y w,
+def CurF (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) (c i : Nat) (a b : UInt64) : Prop := TyR P c a ∧ isM ss c = false ∧ ∃ q x k v fs fe f y w,
   At u a.toNat [q, x, k, v, fs, fe] ∧ (flds ss c)[i]? = some f ∧ b.toNat = fs.toNat + 2 * i ∧ At u b.toNat [y, w] ∧ TyR P f.ty w ∧
   Rows (FldR t ss P) u (b + 2) fe ((flds ss c).drop (i + 1))
 /-- the number of constructors -/
@@ -133,8 +133,8 @@ inductive Stk (t : Buf) (ss : List S) (P : List UInt64) (ds : List D) (u : Buf) 
 
 theorem KR.app {k g a b p} (h : KR t ss P u k g a b p) (w : W) : KR t ss P (u ++ w) k g a b p := by
   have C : ∀ {c i a b}, CurF t ss P u c i a b → CurF t ss P (u ++ w) c i a b := by
-    rintro c i a b ⟨h, q, x, k, v, fs, fe, f, y, z, h1, h2, h3, h4, h5, h6⟩
-    exact ⟨h, q, x, k, v, fs, fe, f, y, z, h1.app w, h2, h3, h4.app w, h5, h6.app w⟩
+    rintro c i a b ⟨h, hM, q, x, k, v, fs, fe, f, y, z, h1, h2, h3, h4, h5, h6⟩
+    exact ⟨h, hM, q, x, k, v, fs, fe, f, y, z, h1.app w, h2, h3, h4.app w, h5, h6.app w⟩
   cases k <;> simp only [KR] at h ⊢ <;> first
     | exact h
     | exact ⟨h.1, h.2.1, C h.2.2⟩
