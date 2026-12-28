@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""[ONLY=MACHINE] [PATIENCE=SECONDS] test.py OUTDIR [PNG]: starts OUTDIR/disk in QEMU, presses keys and compares the whole screen, pixel by pixel, with a picture made here (screen_model.py) of the text that should be there:
+"""[ONLY=MACHINE] [PATIENCE=SECONDS] test.py OUTDIR [DIR for two screenshots]: starts OUTDIR/disk in QEMU, presses keys and compares the whole screen, pixel by pixel, with a picture made here (screen_model.py) of the text that should be there:
 what the same tools say under Linux, and what is printed on the keys. Machines run in parallel. Needs qemu-system-x86, ovmf, mtools. UNPROVEN test glue."""
 import hashlib, os, random, re, shutil, struct, subprocess, sys, time, uuid, zlib
 from multiprocessing import Pool
 import mem_model
-from screen_model import picture
+from screen_model import pgm, picture
 from fat_model import damage, scatter_all
 from vm import VM, keys, png
-H = os.path.dirname(os.path.abspath(__file__)); V = H + "/../../nano/v2self"; O = os.path.abspath(sys.argv[1]); font = open(O + "/font.bin", "rb").read()
-PROMPT = b"nanobox: no operating system. Tools compiled by nano, each with a proved theorem. Type help.\n# "
+H = os.path.dirname(os.path.abspath(__file__)); V = H + "/../../nano/v2self"; O = os.path.abspath(sys.argv[1]); FONT = {n: pgm(f"{H}/fonts/{n}.pgm") for n in ("small", "medium", "large")}
+COLOURS = [(205, 209, 217), (255, 255, 255), (126, 200, 145)] + [(0, 0, 0)] * 13 + [(24, 26, 31)]      # output, what is typed, the prompt; the last one is behind the letters
+def screen(w, h, font, text):   # the pixels that should be there; text: pairs of letter and colour
+    cw, ch, _ = FONT[font]; cols, rows = min(w // cw, 255), min(h // ch, 255); back = bytes(COLOURS[16]); o = bytearray(back * (w * h))
+    for y, l in enumerate(picture(cols, rows, FONT[font], COLOURS, text + [(95, 1)])):
+        for j in range(3): o[y * w * 3 + j:(y * w + cols * cw) * 3 + j:3] = l[j::4]
+    return bytes(o)
 sh = lambda *c, **k: subprocess.run(c, check=True, stdout=subprocess.DEVNULL, **k)
 def partition(f, table, start, n):      # one FAT32 partition. MBR: UEFI 2.10, 5.2; GPT: 5.3
     old = lambda kind, start, n: bytes(446) + bytes([0, 0, 2, 0, kind, 255, 255, 255]) + struct.pack("<II", start, n) + bytes(48) + b"\x55\xaa"; last = os.path.getsize(f) // 512 - 1
@@ -28,12 +33,12 @@ def image(name, table, per, mb=70, box="disk"):   # a FAT32 disk with the files,
 def files():      # what lies on the disks
     d = O + "/files"; subprocess.run(["rm", "-rf", d], check=True); os.makedirs(d + "/sub/dir"); os.makedirs(d + "/many"); w = lambda n, b: open(f"{d}/{n}", "wb").write(b)
     w("a.txt", b"hello foo\nhello foo\nbar\nbar\nfoobar\nThe last line\n"); w("a.txa", b"not this one\n"); w("big.txt", b"".join(b"line %d of many\n" % i for i in range(3000))); w("ascii.txt", bytes(range(32, 127)) * 7 + b"\n"); w("empty.txt", b"")
-    w("full.bin", b"0123456789abcd\n\n" * 65536); w("over.bin", b"x" * (1 << 20 | 1)); w("sub/dir/deep.txt", b"far down\n"); w("pieces.txt", b"".join(b"piece %d\n" % (i * i) for i in range(50000)))
+    w("full.bin", b"0123456789abcd\n\n" * 65536); w("over.bin", b"x" * (1 << 20 | 1)); w("sub/dir/deep.txt", b"far down\n"); w("sub/say.txt", b"Every letter here is drawn by a program that nano compiled,\nand a theorem says that the picture is right.\n"); w("pieces.txt", b"".join(b"piece %d\n" % (i * i) for i in range(50000)))
     for i in range(300): w(f"many/n{i}.txt", b"number %d\n" % i)
     shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
 class Box(VM):
-    def __init__(self, name, disk, nvme=False, mem="2G"):
-        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme, mem); self.name, self.text, self.log = name, PROMPT, []
+    def __init__(self, name, disk, nvme=False, mem="2G", more=(), font="small"):
+        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme + list(more), mem); self.name, self.text, self.log, self.font = name, [], [], font; self.add(b"nanobox: no operating system. Tools compiled by nano, each with a proved theorem. Type help.\n", 0); self.prompt()
         try: self.expect("the prompt", 60); self.memory()
         except: self.stop(); raise
     def memory(self):      # nano's list of free pages against the firmware's map
@@ -43,27 +48,39 @@ class Box(VM):
     def expect(self, what, sec=float(os.environ.get("PATIENCE", 20))):      # the screen shows the end of self.text
         t = time.time()
         while True:
-            w, got = self.pixels(); cols, rows = min(w // 8, 255), min(len(got) // 16, 255)
-            want = [l + bytes(w - cols * 8) for l in picture(cols, rows, font, self.text + b"_")]; want += [bytes(w)] * (len(got) - len(want))
-            if got == want: self.log.append(f"ok   {self.name}: {what}  [{time.time() - t:.2f} s]"); return w, got
+            w, h, got = self.pixels(); want = screen(w, h, self.font, self.text)
+            if got == want:
+                if what: self.log.append(f"ok   {self.name}: {what}  [{time.time() - t:.2f} s]")
+                return w, h, got
             if time.time() - t > sec or self.p.poll() is not None or "STOP" in self.said():
-                f = f"{O}/{self.name}"; png(f + ".got.png", w, got); png(f + ".want.png", w, want); bad = sum(a != b for g, k in zip(got, want) for a, b in zip(g, k))
+                f = f"{O}/{self.name}"; png(f + ".got.png", w, h, got); png(f + ".want.png", w, h, want); bad = sum(got[i:i + 3] != want[i:i + 3] for i in range(0, len(got), 3))
                 raise AssertionError("\n".join(self.log + [f"BAD  {self.name}: {what}: {bad} pixels differ; {f}.got.png, {f}.want.png; serial: {self.said()[-300:]!r}"]))
             time.sleep(.02)
     def command(self, c, answer):
-        self.type(c + "x\b"); self.text += c.encode(); self.expect("typed: " + c[:60]); self.type("\n"); self.text += b"\n" + answer + b"# "; return self.expect("   answered")
+        self.write(c + "x\b"); self.expect("typed: " + c[:60]); self.type("\n"); self.add(b"\n" + answer, 0); self.prompt(); return self.expect("   answered")
+    def press(self, l, colour=1):      # keys and what they print; "\b" rubs out. QEMU's keyboard keeps 16 scan codes, and this machine may stand still for a while: so wait for the echo before there are more
+        n = 0
+        for k, c in l:
+            if n + 3 * len(k) > 12: self.expect(""); n = 0
+            self.key(k); n += 3 * len(k)
+            if c == "\b": self.text = self.text[:-1]
+            else: self.add(c.encode(), colour)
+    def write(self, s): self.press([(keys(c), c) for c in s])
+    def add(self, b, colour): self.text = self.text + [(x, colour) for x in b]
+    def prompt(self): self.add(b"# ", 2)
     def off(self):
         self.type("off\n"); self.p.wait(20); assert self.sha() == self.hash, f"BAD  {self.name}: something wrote to the disk"
         return "\n".join(self.log + [f"ok   {self.name}: switched off, not a byte of the disk has changed"])
-def read(w, got):      # the lines of text on the screen
-    glyph = {font[i * 16:i * 16 + 16]: chr(i) for i in range(32, 127)}; cells = lambda y: "".join(glyph[bytes(int("".join(map(str, got[y + k][x:x + 8])), 2) for k in range(16))] for x in range(0, w // 8 * 8, 8)); return [cells(y).rstrip() for y in range(0, len(got) // 16 * 16, 16)]
+def read(w, h, got):      # the lines of text on the screen, in small letters
+    cw, ch, _ = FONT["small"]; glyph = {bytes(x for i, x in enumerate(b"".join(picture(1, 1, FONT["small"], COLOURS, [(c, k)]))) if i % 4 < 3): chr(c) for c in range(32, 127) for k in range(3)}
+    return ["".join(glyph[b"".join(got[((y + k) * w + x) * 3:((y + k) * w + x + cw) * 3] for k in range(ch))] for x in range(0, w // cw * cw, cw)).rstrip() for y in range(0, h // ch * ch, ch)]
 def linux(c, d=O + "/files"):      # the answer of the same tools under Linux
     r = subprocess.run(["bash", "-c", f"cd {d}; set -o pipefail; " + re.sub(r"(^|\| )(\w+)", lambda m: m[1] + O + "/box/tools/" + m[2], c)], capture_output=True); assert r.returncode in (0, 1), r; return r.stdout + (b"[status 1]\n" if r.returncode else b"")
 def commands():      # an AHCI disk without partitions
     vm = Box("commands", image("commands", "", 1))
     try:
         for c in ["echo no operating system here", "cat < a.txt", "grep foo < a.txt | uniq", "grep zzz < a.txt"]: pic = vm.command(c, linux(c))
-        if len(sys.argv) > 2: png(sys.argv[2], *pic)
+        if len(sys.argv) > 2: png(sys.argv[2] + "/screen.png", *pic)
         for c in ["cat < ascii.txt", "cat < empty.txt", "glob '*9?9 *' < big.txt", "cat < big.txt", "lines < full.bin", "cat < sub/dir/deep.txt", "cat < many/n299.txt", "echo '" + "wrap " * 60 + "'"]: vm.command(c, linux(c))
         vm.command("echo 'a  b' \"C|D\" ~!@#$%^&*()_+{}:?>", b"a  b C|D ~!@#$%^&*()_+{}:?>\n")
         vm.command("cat < late.txt | same pieces.txt", b"the same, %d bytes\n" % os.path.getsize(O + "/files/pieces.txt"))      # its clusters lie in any order
@@ -83,15 +100,25 @@ def keyboard():      # an AHCI disk with an old partition table (MBR)
         every = [(keys(a)[-1], a, b) for p, q in rows for a, b in zip(p, q)] + [(f"kp_{n}", c, c) for n, c in zip(["7", "8", "9", "subtract", "4", "5", "6", "add", "1", "2", "3", "0", "decimal", "multiply", "divide"], "789-456+1230.*/")]
         for shift, caps in ("", 0), ("", 1), ("shift", 0), ("shift", 1), ("shift_r", 0), ("shift_r", 1):
             if caps: [vm.down("caps_lock", d) for d in (True, True, True, True, False)]      # held: it repeats, an even number of times, and switches once
-            for k in "up", "delete", "home", "f1", "f12", "num_lock", "scroll_lock", "alt", "alt_r", "pause", "print", "insert": vm.key([k])      # nothing visible
+            for k in "up", "delete", "home", "f1", "f12", "num_lock", "scroll_lock", "alt", "alt_r", "pause", "print", "insert": vm.key([k]); vm.write("7"); vm.expect(""); vm.write("\b"); vm.expect("")      # nothing visible
             if shift: vm.down(shift, True)
-            for k, _, _ in every: vm.key([k])
+            before = vm.text; vm.press([([k], b if (a.isalpha() and bool(shift) != bool(caps)) or (not a.isalpha() and shift) else a) for k, a, b in every])
             if shift: vm.down(shift, False)
-            line = "".join((b if (a.isalpha() and bool(shift) != bool(caps)) or (not a.isalpha() and shift) else a) for _, a, b in every); before = vm.text; vm.text += line.encode(); vm.expect(f"every key, {shift or 'no shift'}, caps lock {'on' if caps else 'off'}")
+            vm.expect(f"every key, {shift or 'no shift'}, caps lock {'on' if caps else 'off'}")
             if caps: vm.key(["caps_lock"])
-            for i in range(len(line)): vm.key(["ctrl" if i % 2 else "ctrl_r", "h"])      # control-h rubs out
-            vm.text = before; vm.expect("   control-h")
-        vm.type("echo 1"); vm.key(["kp_enter"]); vm.text += b"echo 1\n1\n# "; vm.expect("the other enter"); return vm.off()
+            vm.press([(["ctrl" if i % 2 else "ctrl_r", "h"], "\b") for i in range(len(every))])      # control-h rubs out
+            assert vm.text == before; vm.expect("   control-h")
+        vm.write("echo 1"); vm.key(["kp_enter"]); vm.add(b"\n1\n", 0); vm.prompt(); vm.expect("the other enter"); return vm.off()
+    finally: vm.stop()
+def fonts():      # three sizes, on a screen of 1920 x 1080
+    vm = Box("fonts", image("fonts", "", 1), more=["-vga", "none", "-device", "VGA,edid=on,xres=1920,yres=1080,vgamem_mb=32"], font="medium")
+    try:
+        w, _, b = vm.command("cat < sub/say.txt", linux("cat < sub/say.txt"))
+        if len(sys.argv) > 2: png(sys.argv[2] + "/screen_1080.png", w, 320, b)      # the upper part
+        vm.command("cat < big.txt", linux("cat < big.txt"))
+        for f in "large", "small", "medium", "large":
+            vm.write("font " + f); vm.type("\n"); vm.add(b"\n", 0); vm.prompt(); vm.font = f; vm.expect("font " + f); vm.command("cat < ascii.txt", linux("cat < ascii.txt"))
+        vm.command("font huge", b"font small, font medium or font large\n[status -]\n"); vm.command("echo a longer line | font small", b"font small, font medium or font large\n[status -]\n"); return vm.off()
     finally: vm.stop()
 def flood():      # keys come faster than a slow machine takes them: some are lost, it goes on, and neither shift nor control is stuck
     vm = Box("flood", image("flood", "", 1, box="slow"))
@@ -108,8 +135,10 @@ def flood():      # keys come faster than a slow machine takes them: some are lo
 if __name__ == "__main__":
     files()
     with Pool() as p:
-        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme, flood) if os.environ.get("ONLY", f.__name__) == f.__name__]; bad = 0; assert jobs
+        jobs = [p.apply_async(f) for f in (commands, keyboard, nvme, flood, fonts) if os.environ.get("ONLY", f.__name__) == f.__name__]; bad = 0; assert jobs
         for j in jobs:
-            try: print(j.get(100))
-            except AssertionError as e: print(e); bad = 1
+            try: print(j.get(200))
+            except AssertionError as e:
+                if not str(e).startswith(("ok", "BAD")): raise
+                print(e); bad = 1
     sys.exit(bad)

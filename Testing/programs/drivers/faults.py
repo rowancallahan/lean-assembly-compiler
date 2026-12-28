@@ -3,8 +3,9 @@
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); O = os.path.abspath(sys.argv[1]); VM = "--vm" in sys.argv
-F = [("screen", "i - s == c then", "i - s == c + 1 then"),                         # a row one letter too long
+F = [("screen", "else if l == c then", "else if l == c + 1 then"),                         # a row one letter too long
      ("screen", "bsize b - rd x 1 else", "bsize b - rd x 1 - 1 else"),             # scrolls one row too few
+     ("screen", "* 32897) >>> 23", "* 32896) >>> 23"),                                    # some mixed colours a little too dark
      ("keys", "if i == 2 then 0x6975797472657771", "if i == 2 then 0x6975747972657771"),   # t and y changed places
      ("keys", "(if s &&& 32 == 0 then (s ^^^ 16) ||| 32 else s)", "((s ^^^ 16) ||| 32)"),      # caps lock switches again and again while it is held
      ("fat", "eq 11 x q p == 1", "eq 10 x q p == 1"),                                   # the last letter of a name does not count

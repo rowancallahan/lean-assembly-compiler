@@ -2,16 +2,16 @@
 """fuzz.py OUTDIR [N [NAME ..]]: the compiled programs of nano/ under Linux against models written separately in Python; random inputs, all cores. UNPROVEN test glue."""
 import os, random, struct, subprocess, sys, tempfile
 import mem_model
-from screen_model import picture
+from screen_model import ask, picture
 from fat_model import host, model, name83, entries, scatter_all, wild
 O = os.path.abspath(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 400
 def run(name, data):
     r = subprocess.run([f"{O}/{name}"], input=data, capture_output=True); assert r.returncode == 0, (name, r.returncode, r.stderr); return r.stdout
 def screen(R, i):
-    c, r = (255, 255) if i == 0 else (R.choice([1, 2, 5, 80, 160, 255]), R.choice([1, 2, 3, 25, 50])); font = R.randbytes(4096)
-    text = b"\n" * 1000000 if i == 1 else bytes(R.choices([10, 65, 0, 255, 98], [R.choice([0, 1, 5]), 9, 1, 1, 9], k=R.choice([0, 1, c - 1, c, c + 1, 2 * c, 2 * c + 1, R.randrange(3000), c * r + R.randrange(-2, 3)]) % 99999))
-    want = b"".join(int("".join(map(str, l)), 2).to_bytes(c, "big") for l in picture(c, r, font, text)); got = run("screen", bytes([c, r]) + font + text)
-    assert got == want, f"{c} x {r}, text {text[:60]!r}: first difference at byte {next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))}"
+    c, r, cw, ch = (255, 255, 3, 5) if i == 0 else (171, 45, 11, 24) if i < 3 else (R.choice([1, 2, 5, 80]), R.choice([1, 2, 3, 25]), R.randrange(1, 12), R.randrange(1, 20)); cell = cw, ch, bytes(R.choices([0, 255, *R.randbytes(9)], k=256 * cw * ch)); cl = [tuple(R.randbytes(3)) for _ in range(17)]
+    n = R.choice([0, 1, c - 1, c, c + 1, 2 * c, 2 * c + 1, R.randrange(3000), c * r + R.randrange(-2, 3)]) % 99999; text = [(10, 0)] * 400000 if i == 1 else list(zip(R.choices([10, 65, 0, 255, 98], [R.choice([0, 1, 5]), 9, 1, 1, 9], k=n), R.randbytes(n)))
+    y = R.choice([0, R.randrange(r * ch)]); n = min(r * ch - y, 2 ** 21 // (4 * c * cw), R.choice([9999, 1, 30])); want = b"".join(picture(c, r, cell, cl, text)[y:y + n]); got = run("screen", ask(c, r, cell, cl, text, y, n))
+    assert got == want, f"{c} x {r} of {cw} x {ch}, text {text[:20]!r}: first difference at byte {next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))}"
 def keyboard(st, codes):      # a dictionary of what is held, instead of bits; the layout by rows
     rows = {2: ("1234567890-=", "!@#$%^&*()_+"), 16: ("qwertyuiop[]", "QWERTYUIOP{}"), 30: ("asdfghjkl;'`", 'ASDFGHJKL:"~'), 43: ("\\zxcvbnm,./", "|ZXCVBNM<>?"), 71: ("789-456+1230.",) * 2, 86: ("\\", "|"), 1: ("\x1b",) * 2, 14: ("\b\t",) * 2, 28: ("\r",) * 2, 55: ("*",) * 2, 57: (" ",) * 2}
     keys = {a + i: (x, y) for a, (p, q) in rows.items() for i, (x, y) in enumerate(zip(p, q))}

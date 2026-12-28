@@ -2,9 +2,10 @@
    boot.c asks a table `Sys` for everything. It gets one of ours, after ExitBootServices: the text goes to `put`, and nano/screen makes a picture of it, which is copied to the framebuffer;
    scan codes come from the keyboard controller, and nano/keys makes characters of them; sectors come from an AHCI or NVMe disk, and nano/fat finds the file in them. */
 #define efi_main box_main
+#define MORE "font small|medium|large: the size of the letters\n"
 #include "../uefi/boot.c"
 #undef efi_main
-#include "drv.h" /* made by image.sh: blob_screen, .. and blob_font */
+#include "drv.h" /* made by image.sh: blob_screen, .. and blob_small, blob_medium, blob_large */
 static Sys *fw;                                                      /* the firmware's own table */
 #define BOOTFN(off, ...) ((u64 (E *)(__VA_ARGS__))*(u64 *)((u8 *)fw->boot + off))      /* a boot service by its place in the table, UEFI 2.10, 4.4 */
 static void die(const char *s);
@@ -38,24 +39,43 @@ static u64 nano(const u8 *code, const u8 *end, u64 n) {     /* input: n bytes at
 #define NANO(name, n) nano(blob_##name, end_##name, n)
 
 /* screen */
-static struct { u32 *fb; u32 stride, w, h, cols, rows; } scr;
-static u8 text[1 << 17], old[255 * 255 * 16]; static u32 tn;
+static struct { u32 *fb, *old; u32 stride, w, h, cols, rows; const u8 *font; } scr;      /* old: what is on the screen; the framebuffer itself is slow to read */
+static const u8 colours[17][3] = {{205, 209, 217}, {255, 255, 255}, {126, 200, 145}, [16] = {24, 26, 31}};      /* red, green, blue: output, what is typed, the prompt; behind the letters */
+static int rgb;                                                       /* the framebuffer has red first */
+static u8 text[1 << 17], tint[1 << 17], colour, shown[1 << 17]; static u32 tn, sn, srows, fresh = 1;
+static u32 row(u32 n) {      /* in which row is place n; only to draw less: nano/screen decides where a letter goes */
+  u32 r = 0, l = 0; for (u32 i = 0; i < n; i++) if (text[i] == 10) r++, l = 0; else if (l == scr.cols) r++, l = 1; else l++;
+  return r;
+}
+static void setfont(const u8 *f) {
+  scr.font = f; scr.cols = scr.w / f[0] < 255 ? scr.w / f[0] : 255; scr.rows = scr.h / f[1] < 255 ? scr.h / f[1] : 255; MUST(scr.cols && scr.rows); srows = ~0u;
+  const u8 *c = colours[16]; u32 back = rgb ? c[0] | c[1] << 8 | c[2] << 16 : c[2] | c[1] << 8 | c[0] << 16; for (u64 i = 0; i < (u64)scr.stride * scr.h; i++) scr.fb[i] = scr.old[i] = back;
+}
 static void render(void) {
-  u8 *in = DIN; in[0] = scr.cols; in[1] = scr.rows; memcpy(in + 2, blob_font, 4096); memcpy(in + 4098, text, tn); in[4098 + tn] = '_';
-  u64 n = NANO(screen, 4099 + tn); MUST(n == scr.cols * scr.rows * 16);
-  for (u32 i = 0; i < n; i++) {
-    if (i % scr.cols == 0) poll();
-    if (DOUT[i] == old[i]) continue;
-    u32 *p = scr.fb + i / scr.cols * scr.stride + i % scr.cols * 8; old[i] = DOUT[i];
-    for (int k = 0; k < 8; k++) p[k] = DOUT[i] >> (7 - k) & 1 ? 0xffffff : 0;
+  u32 cw = scr.font[0], ch = scr.font[1], size = 256 * cw * ch, k = 0; u8 *in = DIN; in[0] = scr.cols; in[1] = scr.rows; in[2] = cw; in[3] = ch;
+  for (int i = 0; i < 17; i++) for (int j = 0; j < 3; j++) in[8 + 3 * i + j] = colours[i][rgb ? j : 2 - j];
+  memcpy(in + 59, scr.font + 2, size); text[tn] = '_'; tint[tn] = 1; u8 *t = in + 59 + size; for (u32 i = 0; i <= tn; i++) t[2 * i] = text[i], t[2 * i + 1] = tint[i];
+  /* what has not changed is not drawn again: the rows before the first letter that is new, if the text did not move */
+  while (k < tn && k < sn && text[k] == shown[k]) k++;
+  u32 r = row(tn + 1) + 1, a = row(k), e = r, top = r > scr.rows ? r - scr.rows : 0; if (srows != ~0u && (srows > scr.rows ? srows - scr.rows : 0) == top) e = srows > r ? srows : r; else a = top, e = top + scr.rows;
+  memcpy(shown, text, tn); sn = tn; srows = r; a = a > top ? a - top : 0; e -= top; if (e > scr.rows) e = scr.rows;
+  u32 wide = scr.cols * cw, band = (2 << 20) / (4 * wide); if (band > 8 * ch) band = 8 * ch;      /* nano's lists hold 2 MiB; and a look at the keyboard now and then */
+  for (u32 y = a * ch, n; y < e * ch; y += n) {
+    n = e * ch - y < band ? e * ch - y : band; in[4] = y >> 8; in[5] = y; in[6] = n >> 8; in[7] = n; MUST(NANO(screen, 59 + size + 2 * tn + 2) == 4 * wide * n); u32 *p = (u32 *)DOUT;
+    for (u32 i = 0; i < n; i++) { poll(); u32 *f = scr.fb + (y + i) * scr.stride, *o = scr.old + (y + i) * scr.stride; for (u32 x = 0; x < wide; x++, p++) if (*p != o[x]) f[x] = o[x] = *p; }
   }
 }
 static void put(u8 c) {
   if (c == 13) return;
   if (c == 8) { MUST(tn && text[tn - 1] != 10); tn--; return; }
-  if (tn == sizeof text) { u32 k = tn / 2; while (k < tn && text[k - 1] != 10) k++; memcpy(text, text + k, tn -= k); }      /* forget the older half, whole lines */
-  text[tn++] = c;
+  if (tn == sizeof text - 1) { u32 k = tn / 2; while (k < tn && text[k - 1] != 10) k++; memcpy(text, text + k, tn - k); memcpy(tint, tint + k, tn - k); tn -= k; srows = ~0u; }      /* forget the older half, whole lines */
+  text[tn] = c; tint[tn++] = colour;
   if (c == 10) { u32 k = tn - 1; while (k && text[k - 1] != 10) k--; if (has(text + k, 6, "STOP: ")) render(); }           /* boot.c says this and halts */
+}
+static int font(const char *n) { const u8 *f = same(n, "small") ? blob_small : same(n, "medium") ? blob_medium : same(n, "large") ? blob_large : 0; if (f) setfont(f); return !!f; }
+static int more(int argc, char **argv, const char *from, int piped, int show, int *status) {
+  if (same(argv[0], "font")) return *status = argc == 2 && !from && !piped && show && font(argv[1]) ? 0 : (say("font small, font medium or font large\n"), -1), 1;
+  return 0;
 }
 static void die(const char *s) {      /* no nano here: it may be what failed. White lines on the screen, and the text on the serial line */
   for (const char *p = "STOP: "; *p; p++) outb(0x3f8, *p);
@@ -64,15 +84,13 @@ static void die(const char *s) {      /* no nano here: it may be what failed. Wh
   for (;;) __asm__("cli\n hlt");
 }
 static u64 E d_str(Out *o, u16 *s) { while (*s) put(*s++); return 0; }
-static u64 E d_clear(Out *o) { tn = 0; return 0; }
+static u64 E d_clear(Out *o) { tn = 0; srows = ~0u; return 0; }
 static void screen_start(void) {     /* the Graphics Output Protocol, UEFI 2.10, 12.9 */
   static Guid g = {0x9042a9de, 0x23dc, 0x4a38, {0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a}};
   struct { u64 fn[3]; struct { u32 max, mode; struct { u32 ver, w, h, format, mask[4], stride; } *info; u64 infosize, fb, size; } *mode; } *gop;
-  MUST(BOOTFN(320, Guid *, void *, void **)(&g, 0, (void **)&gop) == 0); MUST(gop->mode->info->format < 2);      /* 32 bits per pixel, red or blue first: the same for black and white */
+  MUST(BOOTFN(320, Guid *, void *, void **)(&g, 0, (void **)&gop) == 0); MUST(gop->mode->info->format < 2);      /* 32 bits per pixel, red or blue first */
   scr.w = gop->mode->info->w; scr.h = gop->mode->info->h; scr.stride = gop->mode->info->stride; scr.fb = (u32 *)gop->mode->fb;
-  scr.cols = scr.w / 8 < 255 ? scr.w / 8 : 255; scr.rows = scr.h / 16 < 255 ? scr.h / 16 : 255;
-  MUST(scr.cols && scr.rows && (u64)scr.stride * scr.h * 4 <= gop->mode->size);
-  for (u64 i = 0; i < (u64)scr.stride * scr.h; i++) scr.fb[i] = 0;
+  rgb = gop->mode->info->format == 0; MUST((u64)scr.stride * scr.h * 4 <= gop->mode->size && scr.h < 65536); scr.old = (u32 *)take(((u64)scr.stride * scr.h * 4 + 4095) / 4096, ~0ULL); setfont(scr.w >= 1600 ? blob_medium : blob_small);
 }
 
 /* keyboard: the i8042 controller by its ports, polled (IBM PS/2 Technical Reference, keyboard and auxiliary device controller) */
@@ -86,6 +104,7 @@ static void keys_start(void) {
   kwrite(0x64, 0xAE); kwrite(0x60, 0xF6); MUST(kread() == 0xFA); kwrite(0x60, 0xF4); MUST(kread() == 0xFA); keyson = 1;      /* the keyboard's defaults, then send */
 }
 static u64 E d_wait(u64 n, void **ev, u64 *which) {      /* until a character is typed; the picture is made when nothing waits */
+  if (fresh && tn > 1) tint[tn - 1] = tint[tn - 2] = 2, fresh = 0;       /* the prompt, too */
   for (poll(); attyped == ntyped; poll()) {
     if (ncodes) {
       for (u32 i = 0; i < SLOW; i++) poll();
@@ -96,7 +115,7 @@ static u64 E d_wait(u64 n, void **ev, u64 *which) {      /* until a character is
   }
   dirty = 1; *which = 0; return 0;
 }
-static u64 E d_key(In *in, Key *k) { MUST(attyped < ntyped); k->scan = 0; k->ch = typed[attyped++]; return 0; }
+static u64 E d_key(In *in, Key *k) { MUST(attyped < ntyped); k->scan = 0; k->ch = typed[attyped++]; fresh = k->ch == 13; colour = !fresh; return 0; }      /* what is typed has a colour of its own */
 
 /* disks: AHCI and NVMe controllers found on the PCI bus, polled, one command at a time. This file sends only commands that read: `ata` and `nvm` are the only places that start a command, and they check it */
 #define R32(a) (*(volatile u32 *)(a))

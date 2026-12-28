@@ -9,6 +9,6 @@ one() { set -euo pipefail; w=$O/w/$1; rm -f "$w".*
   "$O/w/nanorun" "$O/w/jx86.bin" "$w.rv" "$w.x86" 1024 2> "$w.xlog"; [ -s "$w.x86" ]
   cc -O2 -DCODE_FILE="\"$w.x86\"" -DSTDIN=1 -DEMPTY=0 -DFILES=0 -DSTATUS=0 "$H/../cli/cli_x86.c" -o "$O/$1"; echo "$1: $(stat -c %s "$w.x86") bytes of code"; }
 export -f one; (cd "$T" && ls *.lean | sed 's/\.lean$//') | xargs -P 4 -I{} bash -c 'one {}'
-python3 -c '
-import sys; g = {int(l[:2], 16): bytes.fromhex(l[3:]) for l in open(sys.argv[1]) if l[0] != "#"}; assert sorted(g) == list(range(32, 127)) and all(len(b) == 16 for b in g.values())
-open(sys.argv[2], "wb").write(b"".join(g.get(i, bytes(16)) for i in range(256)))' "$H/font.txt" "$O/font.bin"
+PYTHONPATH=$H python3 -c '
+import sys, screen_model
+for n in "small", "medium", "large": w, h, g = screen_model.pgm(f"{sys.argv[1]}/{n}.pgm"); open(f"{sys.argv[2]}/{n}.font", "wb").write(bytes([w, h]) + g)' "$H/fonts" "$O"

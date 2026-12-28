@@ -6,13 +6,13 @@ The part of a driver that decides something is a nano program with a theorem; th
     ./prove.sh                 # the theorems, in Lean, seconds
     ./image.sh OUT             # nano compiles nano/*.lean; OUT/disk is the USB stick (needs x86_64-w64-mingw32-gcc)
     ./fuzz.py OUT              # the compiled programs under Linux against separate models in Python
-    ./test.py OUT              # four machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
+    ./test.py OUT              # five machines in QEMU: types, compares every pixel (needs qemu-system-x86, ovmf, mtools)
     ./faults.py OUT --vm       # planted mistakes: proof, fuzz and QEMU must each catch them
-    ./check.sh OUT --all       # all of these, about three minutes; without --all the planted mistakes are not tried in QEMU
+    ./check.sh OUT --all       # all of these, about four minutes; without --all the planted mistakes are not tried in QEMU
 
 | program | input -> output | theorem (`proofs/`) |
 |---|---|---|
-| `screen` | columns, rows, font, text -> a bit per pixel | **the output is the picture**: rows * 16 lines of `columns` bytes, and pixel (x, y) is bit x mod 8 (from the left) of line y mod 16 of the letter in cell (x / 8, y / 16) of the last rows of the wrapped text, background where there is none; for every font and every text |
+| `screen` | columns, rows, size of a letter, 16 colours and one behind, the font, the text with a colour for each letter, which lines -> their pixels, 4 bytes each | **the output is those lines of the picture**: the letter in cell (x / w, y / h) of the last rows of the wrapped text; a byte `a` of the font says how much of its pixel is covered; each of red, green and blue is (behind * (255 - a) + letter * a) / 255, and `behind` where there is no letter; for every font, size, colours and text |
 | `keys` | state, scan codes -> characters, new state | **what comes out is what was typed**: the output is `typed`, a fold of two small functions over a table of the American keyboard (left and right shift and control, caps lock that switches once while held, E0 keys, the pause key), for every state and every sequence of bytes |
 | `fat` | a path, the sectors read so far -> the sector it wants next, or the file's size and clusters, or "none" | **started again with each sector it wants, it finds the bytes of the file, or says that there is none**: `host D path (sectors + 2) [] = some (file D path)`, for every disk `D`, also a damaged one, and every path of 1 to 255 names. It never wants a sector twice and none behind the end of the disk (`step_eq`); no cluster of a file comes twice (`chain_once`) |
 | `mem` | the firmware's memory map -> ranges of free pages | **exactly the free memory**: sorted ranges, none empty, a gap between any two, and a page lies in one if and only if an entry of type 7 covers it and no entry of another type does; for every map, also with overlaps and entries that run over the end |
@@ -21,6 +21,10 @@ The part of a driver that decides something is a nano program with a theorem; th
 Damaged means "none": a circle, a number that is no cluster, a file whose chain is shorter or longer than its size says, a directory of more than 4096 clusters.
 
 ![the screen](screen.png)
+![1920 x 1080](screen_1080.png)
+
+`font small`, `font medium` and `font large` change the size of the letters (cells of 8 x 18, 11 x 24, 17 x 37 pixels) and draw everything again.
+Drawing takes, in QEMU without KVM at 1280 x 800, about 0.2 s for the whole screen and 0.01 to 0.02 s for one row; `drivers.c` draws only the rows that changed.
 
 ## Proved and not proved
 * **Proved:** the programs in `nano/`, read as Lean. That nano's compiled code does the same is the compiler's theorem, with its conditions (memory, input up to 1 MiB: for `fat` 2031 sectors of tables and directories on the way to one file).
@@ -48,10 +52,13 @@ Cheaper, and possible without a change of `Spec`: write the driver as a step fun
 * No pairs of results with a tag: `fat` packs "found, wanted, nothing, go on" into the low bits of a number, and half of the proof is about that. `Option` or a small `inductive` as a result would remove it.
 * No characters or strings, no tables: `keys` has its table as eight characters in a 64-bit number, 22 numbers behind `if`s. The proof compares them with the table of the specification.
 * The font is part of the input: nano has no constant tables.
-* A loop's count must be a number in the source or the input's length, so `screen` counts to 4096 lines of 256 letters and leaves early. One byte each for columns and rows: at most 255 x 255 letters.
+* A list in nano's compiled code holds 2 MiB, less than a picture in colour (1920 x 1080 is 8.3 MB), so `screen` draws any band of lines, and is started several times.
+* A loop's count must be a number in the source or the input's length, so the loops count to 256 or 65536 and leave early. One byte each for columns and rows: at most 255 x 255 letters.
+* `/ 255` is slow (x86-64: through AVX), so the program multiplies and shifts; the proof says that it is the same for these numbers.
+* One expression with ten operations and brackets inside brackets was refused without a reason; as two definitions it is accepted.
 
 ## What test.py runs
-`commands`: an AHCI disk without partitions; files in pieces, 300 files in a directory, a full MiB, damaged files and directories. `keyboard`: every key, with an old partition table (MBR). `nvme`: an NVMe disk with a GPT; there nano compiles itself, with our screen, keyboard and disk and no firmware. `flood`: more keys than a slow machine can take.
+`commands`: an AHCI disk without partitions; files in pieces, 300 files in a directory, a full MiB, damaged files and directories. `keyboard`: every key, with an old partition table (MBR). `nvme`: an NVMe disk with a GPT; there nano compiles itself, with our screen, keyboard and disk and no firmware. `flood`: more keys than a slow machine can take. `fonts`: the three sizes at 1920 x 1080.
 
 ## Font
-`font.txt`: the letters 32 to 126 of Spleen 8x16 2.0.2 by Frederic Cambus, BSD 2-Clause (the licence is in the file).
+`fonts/`: the letters 32 to 126 of JetBrains Mono Regular 2.304, SIL Open Font License 1.1 (`fonts/OFL.txt`), drawn by `fonts/draw.py` into grey pictures of 14, 18 and 28 pixels. The pictures are committed; the build needs neither the font nor the network.

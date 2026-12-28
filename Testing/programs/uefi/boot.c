@@ -87,8 +87,14 @@ static int runtool(const Tool *t, int argc, char **argv, const char *from, int p
 }
 static int has(const u8 *a, u64 n, const char *b) { for (u64 i = 0; i < n; i++) { u64 j = 0; while (b[j] && i + j < n && a[i + j] == (u8)b[j]) j++; if (!b[j]) return 1; } return 0; }
 static const Tool *find(const char *n) { const Tool *t = tools; while (t->name && !same(t->name, n)) t++; return t; }
+#ifdef MORE      /* ../drivers has more commands and says so in help; without it nothing changes here */
+static int more(int argc, char **argv, const char *from, int piped, int show, int *status);
+#endif
 static int run(int argc, char **argv, const char *from, int piped, int show) {
   const Tool *t = find(argv[0]); u64 k;
+#ifdef MORE
+  int status; if (more(argc, argv, from, piped, show, &status)) return status;
+#endif
   if (same(argv[0], "same") && argc == 2 && piped) {
     if (!load(argv[1], made, 2 * MB, &k)) return say(argv[1]), say(": cannot read\n"), -1;
     if (k != lastn) return say("no, "), num(lastn), say(" bytes, not "), num(k), ch(10), 1;
@@ -139,7 +145,11 @@ u64 E efi_main(void *h, Sys *s) {
       else if (k.ch >= 32 && k.ch < 127 && n < 500) ch(l[n++] = k.ch);
     }
     l[n] = 0; ch(10);
-    if (same(l, "help")) { say("tools:"); for (const Tool *t = tools; t->name; t++) ch(32), say(t->name); say("\nTOOL WORDS [< FILE] [| TOOL WORDS ..]   try SOURCE WORDS: compile and run   off: switch off\n"); }
+    if (same(l, "help")) { say("tools:"); for (const Tool *t = tools; t->name; t++) ch(32), say(t->name); say("\nTOOL WORDS [< FILE] [| TOOL WORDS ..]   try SOURCE WORDS: compile and run   off: switch off\n");
+#ifdef MORE
+      say(MORE);
+#endif
+    }
     else if (same(l, "off")) S->run->reset(2, 0, 0, 0);
     else line(l);
   }
