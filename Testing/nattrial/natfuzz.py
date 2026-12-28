@@ -166,6 +166,7 @@ def one(seed, make=program):
         lean = [bytes(eval(x)) for x in re.findall(r'^\[[^\]]*\]', r.stdout.replace('Classical', ''), re.M) if re.fullmatch(r'[\[\]\d, \n]*', x)]
         assert len(lean) == len(ins), r.stdout[:2000]
         c = subprocess.run([H + '/nr.sh', d + '/t.nano'], capture_output=True, text=True)
+        assert c.returncode == 0 or c.stdout.startswith('REJECTED '), ('nano did not run: this is no refusal', seed, c.returncode, c.stderr[-500:])
         if c.returncode: return ('rejected', seed, open(d + '/t.nano').read()[-600:])
         eq = stop = un = 0
         for i, l, (w, must, may) in zip(ins, lean, wants):

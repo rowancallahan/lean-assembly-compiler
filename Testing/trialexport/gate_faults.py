@@ -15,6 +15,8 @@ def wrong_compiler():                      # nano's compiler, compiled from its 
     s = open(V + '/self_S_input.txt').read(); a = 'g1 32 0 5 5 6'; assert s.count(a) == 1; open(C + '/bad.txt', 'w').write(s.replace(a, 'g1 0 0 5 5 6'))
     subprocess.run(['cc', '-O2', V + '/run/nanorun.c', '-o', C + '/nr'], check=True); subprocess.run([C + '/nr', V + '/B2.bin', C + '/bad.txt', C + '/bad.bin', '1024'], check=True, capture_output=True)
     b = open(C + '/bad.bin', 'rb').read(); assert len(b) == os.path.getsize(V + '/B2.bin'); open(V + '/B2.bin', 'wb').write(b)
+def cut_compiler(): b = open(V + '/B2.bin', 'rb').read(); open(V + '/B2.bin', 'wb').write(b[:400])      # it crashes: must not count as `nano refuses`
+CUT = cut_compiler, [V + '/B2.bin']
 BAD = wrong_compiler, [V + '/B2.bin']
 FRONT = sub(T + '/prove.sh', '[ "$M" = gen ] && T=$W/$N\n', '[ "$M" = gen ] && T=$W/$N\n[ "$M" = check ] && { sed "s/ - / + /g" "$U" > "$W/planted"; T=$W/planted; }\n')      # nano's front end reads another program than Lean
 YES = sub(T + '/prove.sh', 'set -euo pipefail\n', 'echo "nano_prove ok: x; m = m;"; exit 0\nset -euo pipefail\n')      # a tool that says yes to everything
@@ -32,10 +34,12 @@ P = [  # step, gate mode, fault in words, the fault, text that must be in the ou
  ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT THE CHANGED PROGRAM'),
  ('oracle: structure pairs, examples, kernels, damaged pairs', 'fast', "a pair whose text is another program", sub(T + '/structpairs.txt', 'if a > 7 then f n ( a - 1 )', 'if a > 8 then f n ( a - 1 )'), 'NOT PROVED'),
  ('structures read by nano itself', 'fast', 'front end: field x read as y', sub(T + '/structprogs.py', "'w').write(s); L.append", "'w').write(s.replace('.x', '.y')); L.append"), "'different': "),
+ ('enums read by nano itself', 'fast', 'an oracle that says proved for different', YES2, 'PROVED, BUT NANO READS ANOTHER PROGRAM'),
  ('fuzz', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG OUTPUT'),
  ('fuzz', 'fast', 'Lean rejects every program', LEAN, 'too few programs proved'),
  ('loops by match, buffers handed on', 'full', 'compiler: `-` compiled as `+`', BAD, 'GENERATE'),
  ('fuzz Nat', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired|no stop although a number did not fit|a stop without reason'),
+ ('fuzz Nat', 'fast', 'compiler cut to 400 bytes', CUT, 'this is no refusal'),
  ('fuzz Int', 'fast', 'compiler: `-` compiled as `+`', BAD, 'WRONG ANSWER|TimeoutExpired|no stop although a number did not fit|a stop without reason'),
  ('ordinary Lean forms', 'full', 'compiler: `-` compiled as `+`', BAD, 'AssertionError|Timeout'),
  ('ordinary Lean forms', 'full', 'a form the tool does not know', add(T + '/forms.txt', '\n## planted\ndef m (x : List UInt8) : List UInt8 := x.reverse\n'), "('planted'"),

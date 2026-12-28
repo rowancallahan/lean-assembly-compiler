@@ -53,7 +53,7 @@ theorem dotN_eq (a b : UInt8) : dotN a.toNat b.toNat = LaySpec.afterDot a b := b
   simp only [dotN, LaySpec.afterDot, isWn_eq, isDn_eq, this]
 
 /-! ## the scan: `LaySpec`'s functions on the number (`N`: the text, `L`: its length) -/
-open LexSpec (DEF PRIV STRUCT END NS SEC)
+open LexSpec (DEF PRIV STRUCT INDU END NS SEC)
 
 /-- `(x.drop i).take n` -/
 def sl (N L : Nat) (i : Nat) : Nat → List UInt8
@@ -122,7 +122,7 @@ def nlSN (N L : Nat) (i j : Nat) (s : St) : St :=
 def wordN (N L : Nat) (i j : Nat) (s : St) : St :=
   let w := sl N L i (j - i)
   let c := s.col + (j - i)
-  if w = DEF ∨ w = PRIV ∨ w = STRUCT then hdrTok s c
+  if w = DEF ∨ w = PRIV ∨ w = STRUCT ∨ w = INDU ∨ w = LexSpec.DERIV then hdrTok s c
   else if s.bol ∧ (w = END ∨ w = NS ∨ w = SEC) then scopeTok s c
   else if w = [109, 97, 116, 99, 104] then { tok s false false c with ps := (s.depth, 0, 0) :: s.ps }
   else if w = [108, 101, 116] then { tok s false false c with ps := (s.depth, 2, s.col) :: s.ps }
@@ -192,7 +192,7 @@ def stp (N L : Nat) (i : Nat) (s : St) : Nat × St :=
       ps := (popLet s.depth s.ps).getD s.ps, ok := (tok s false false (s.col + 1)).ok && (popLet s.depth s.ps).isSome })
   else if c == 61 then
     (if byt N (i + 1) == 62 then ((i + 2), (opTok s 2 (s.col + 2))) else ((i + 1), (opTok s 0 (s.col + 1))))
-  else if c == 46 then ((i + 1), (dotTok s (dotN (byt N (i + 1)) (byt N (i + 2)))))
+  else if c == 46 then ((i + 1), (dotTok s (dotN (byt N (i + 1)) (byt N (i + 2))) (i != 0 && byt N (i - 1) == 32) (i != 0 && isWn (byt N (i - 1)))))
   else if isWn (byt N i) then
     let j := wordEndN N L L i
     ((j, (wordN N L i j (nlSN N L i j s))))
@@ -433,7 +433,7 @@ theorem step_lt {l : List UInt8} {e : List UInt64} {r : List UInt8} (h : LexSpec
     simp only [LexSpec.step] at h
     have htl : rr.tail.length ≤ rr.length := by cases rr <;> simp
     have htt : rr.tail.tail.length ≤ rr.tail.length := by cases rr.tail <;> simp
-    by_cases i1 : (c == 32 || c == 10 || (c == 13 && rr.head? == some 10)) = true
+    by_cases i1 : ((c == 32 && rr.head? != some 46) || c == 10 || (c == 13 && rr.head? == some 10)) = true
     · rw [ite_eq_left i1] at h; cases h; simp
     rw [ite_eq_right i1] at h
     by_cases i2 : (c == 45 && rr.head? == some 45) = true

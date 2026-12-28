@@ -17,7 +17,9 @@ def one(p):
         r = subprocess.run(['lean', '--tstack=400000', '-DElab.async=false', '-DmaxRecDepth=100000', '-o', 't.olean', 't.lean'], capture_output=True, text=True, env=env, cwd=d)
         k = re.search(r'nano_prove ok: [^;]*; m = ([^;]*);', r.stdout)
         if not k: return name, 'FAILED ' + (re.search(r'error[^\n]*(\n[^\n]*)?', r.stdout) or [r.stdout[:300] + r.stderr[:300]])[0][:400]
-        if subprocess.run([H + '/nr.sh', d + '/t.nano'], capture_output=True).returncode: return name, 'FAILED B2 rejects the text'
+        c = subprocess.run([H + '/nr.sh', d + '/t.nano'], capture_output=True, text=True)
+        assert c.returncode == 0 or c.stdout.startswith('REJECTED '), ('nano did not run: this is no refusal', name, c.returncode, c.stderr[-500:])
+        if c.returncode: return name, 'FAILED B2 rejects the text'
         open(d + '/ev.lean', 'w').write('import t\n' + ''.join(f'#eval {k[1]} {i}\n' for i in INS))
         r = subprocess.run(['lean', d + '/ev.lean'], capture_output=True, text=True, env=dict(env, LEAN_PATH=d + ':' + env['LEAN_PATH'])); assert r.returncode == 0, r.stdout[:800]
         want = [bytes(eval(l)) for l in r.stdout.replace(',\n', ',').splitlines()]; assert len(want) == len(INS); st = 0
