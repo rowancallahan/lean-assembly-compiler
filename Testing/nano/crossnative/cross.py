@@ -2,7 +2,7 @@
 """cross.py CHECK NANORUN DIR SEED N : random programs that use `Nat` (parameters, results, loop states, patterns), structures, enums, `Bool` and `Buf` fields TOGETHER, against Lean.  UNPROVEN test glue.
 For each program: the rules (CHECK: numrule/check.lean) with `Sem`'s output, the compiler B2.bin run by NANORUN with the output of the code it makes, and Lean.
 Findings (exit 1): nano accepts what Lean refuses; a value is not Lean's; the compiler and the rules disagree (the ownership stage alone may refuse more: a program with a `Buf`);
-the term writer refuses what the parser accepts.  One program in three has ONE value of a wrong type on purpose: the summary counts them as `wanted<-given` (what Lean refuses of them).
+the term writer refuses what the parser accepts.  Two programs in five have ONE value of a wrong type on purpose: the summary counts them as `wanted<-given` (what Lean refuses of them).
 B2=file: another compiler.  RULES=1: without the compiler (for a planted mistake in the rules)."""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -57,7 +57,7 @@ T = dict(U="UInt64", N="Nat", C="C", B="Bool", P="P", E="E", O="O", Q="Q", F="Bu
 FL = dict(P=[("x", "U"), ("y", "U")], E=[("c", "C"), ("f", "B"), ("n", "U")], O=[("buf", "F"), ("n", "U")], Q=[("p", "P"), ("e", "E"), ("k", "U")])
 TOU = dict(U="%s", N="nu %s", C="cu %s", B="bu %s 5", P="shP %s", E="shE %s", O="osum %s", Q="shQ %s")
 class G:
-    def __init__(s, r): s.r, s.c, s.lp, s.kind = r, 0, [], "-"; s.left = 1 if r.random() < .33 else 0
+    def __init__(s, r): s.r, s.c, s.lp, s.kind = r, 0, [], "-"; s.left = 1 if r.random() < .4 else 0
     def p(s, x): return s.r.random() < x
     def fresh(s): s.c += 1; return f"v{s.c}"
     def paths(s, t, env):
@@ -73,8 +73,8 @@ class G:
                 "P": lambda: f"(P.mk {s.lit('U')} a)", "E": lambda: f"(E.mk {s.lit('C')} {s.lit('B')} 4)", "O": lambda: f"(onew {s.lit('U')})", "Q": lambda: f"(mkq {s.lit('P')} {s.lit('E')})", "F": lambda: f"(bpush bnew {s.lit('U')})"}[t]()
     def var(s, t, env): P = s.paths(t, env); return s.r.choice(P[-6:]) if P else s.lit(t)
     def swap(s, t):   # the one wrong type
-        if s.left and s.p(.07):
-            u = s.r.choice([w for w in ("NNUCBPEQ" if t == "U" else "UUCBP" if t == "N" else "UNCBPEQO") if w != t]); s.left = 0; s.kind = f"{t}<-{u}"; return u
+        if s.left and s.p(.12):
+            u = s.r.choice([w for w in ("NNNNNNCBPEQ" if t == "U" else "UUUUCBP" if t == "N" else "UNCBPEQO") if w != t]); s.left = 0; s.kind = f"{t}<-{u}"; return u
         return t
     def at(s, t, env, d):   # an argument
         e = s.ex(t, env, d); return e if e[0] in "({⟨" or " " not in e else f"({e})"
