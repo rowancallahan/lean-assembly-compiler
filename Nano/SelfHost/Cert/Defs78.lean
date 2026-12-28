@@ -11,7 +11,7 @@ open NanoMain ParSpec
 theorem ok_440 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 440) :
     Spec440 inp (defMean inp κC ms PC.d440) := by
   intro a0 a1 a2
-  refine defMean_den (C.v141 a0 a1 a2) PC.b440 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v212 a0 a1 a2) PC.b440 ([.b a0, .w a1, .w a2] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b440
   den_unfold
   den
@@ -19,7 +19,7 @@ theorem ok_440 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_441 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 441) :
     Spec441 inp (defMean inp κC ms PC.d441) := by
   intro a0 a1 a2
-  refine defMean_den (C.v142 a0 a1 a2) PC.b441 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v138 a0 a1 a2) PC.b441 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b441
   den_unfold
   den
@@ -27,7 +27,7 @@ theorem ok_441 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_442 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 442) :
     Spec442 inp (defMean inp κC ms PC.d442) := by
   intro a0 a1 a2
-  refine defMean_den (C.v143 a0 a1 a2) PC.b442 ([.b a0, .w a1, .w a2] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v139 a0 a1 a2) PC.b442 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b442
   den_unfold
   den
@@ -35,7 +35,7 @@ theorem ok_442 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_443 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 443) :
     Spec443 inp (defMean inp κC ms PC.d443) := by
   intro a0 a1 a2
-  refine defMean_den (C.v144 a0 a1 a2) PC.b443 ([.b a0, .w a1, .w a2] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v140 a0 a1 a2) PC.b443 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b443
   den_unfold
   den

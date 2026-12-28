@@ -21,9 +21,5 @@ theorem lex446 : lexAll (x446.length + 1) x446 = some w446 := by decide +kernel
 theorem tok446 : tokens w446 = some S446 := by decide +kernel
 theorem nl446 : x446.getLast? = some 10 := by decide +kernel
 theorem chk446 : chkDef (pDef F D446 T446) di446 d446 T447 = true := by decide +kernel
-theorem lex447 : lexAll (x447.length + 1) x447 = some w447 := by decide +kernel
-theorem tok447 : tokens w447 = some S447 := by decide +kernel
-theorem nl447 : x447.getLast? = some 10 := by decide +kernel
-theorem chk447 : chkDef (pDef F D447 T447) di447 d447 T448 = true := by decide +kernel
 
 end SrcGen

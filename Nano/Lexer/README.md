@@ -59,13 +59,13 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | def names (strictgaps; `j1`–`j10` in NameC / NameTab) | t92 | – |
 | definition forms (`t127`, fefun; second stage after the frame) | t112–t131 | 71–73 |
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
-| types (structures, enums; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t169, t200–t275, enums t310–t321, `Bool` t322–t324, `==` on enums t325–t329) | 100–120 (enums: 107–110, `Bool`: 111–115, `deriving` and its classes: 116–120) |
-| comparisons as values (`t344`, `ValSpec.vals`, between the pipelines and the conditions; `t330`–`t334` the words of `Bool` in the dot stage; `t346`, `t347` `deriving`) | t330–t349 | – |
+| types (structures, enums; `t162` the names with dots, Dsg.lean; `t255`, Typ.lean, the last stage) | t160– (used: t160–t169, t200–t275, enums t310–t321, `Bool` t322–t324, `==` on enums t325–t329; `t352` runs `t162` and `t273`, or neither after the scan `t351`) | 100–120 (enums: 107–110, `Bool`: 111–115, `deriving` and its classes: 116–120) |
+| comparisons as values (`t344`, `ValSpec.vals`, between the pipelines and the conditions; `t330`–`t334` the words of `Bool` in the dot stage; `t346`, `t347` `deriving`; `t353` the stage, `t350` the scan before it) | t330–t350, t353 | – |
 | propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
 | counter match (`t152`; `CtrSpec`) | t140–t156 | – |
 | counter at any place (`t157` `hasNat`, `t158` `plusP`; `t159` `TypSpec.pre`, Typ.lean) | t157–t159 | – |
 | free | t105–t111 | 56–59, 67–70, 74–76 |
-| next free | t276–t309, t350– | 85–89 (90–99: lexer-internal kinds) |
+| next free | t276–t309, t354– | 85–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 
