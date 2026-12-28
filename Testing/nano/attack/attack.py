@@ -31,7 +31,9 @@ def nano(d, b, t):
     if "a0 = 0 " not in p.stderr: return None
     o = []
     for i in IN:
-        open(d + "/i", "wb").write(bytes(i)); q = sh([RUN, d + f"/{b}.bin", d + "/i", d + "/o"]); o.append(str(list(open(d + "/o", "rb").read())) if "a0 = 0 " in q.stderr else q.stderr.strip()[:60])
+        open(d + "/i", "wb").write(bytes(i)); q = sh([RUN, d + f"/{b}.bin", d + "/i", d + "/o"]); ok, empty = "a0 = 0 " in q.stderr, "a0 = 1 (ok, empty output)" in q.stderr
+        v = list(open(d + "/o", "rb").read()) if ok or empty else None; assert not empty or v == [], (q.stderr, v)   # status 1: the output is the empty list, a value like any other
+        o.append(q.stderr.strip()[:60] if v is None else str(v))
     return o
 def job(z):
     k, (n, t) = z; d = f"{W}/{k}"; os.makedirs(d, exist_ok=True); l, e = lean(d, t); return n, l, e, {b: nano(d, b, t) for b in BINS}
