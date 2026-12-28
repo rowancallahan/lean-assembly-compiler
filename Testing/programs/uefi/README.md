@@ -4,7 +4,7 @@
 A first step of the route in `Testing/notes/OS_IDEAS.md`.
 
     ./build.sh OUT       # OUT/disk/EFI/BOOT/BOOTX64.EFI, 1.4 MB with the compiler (needs x86_64-w64-mingw32-gcc)
-    ./test.py OUT        # starts it in QEMU, types 36 commands, compares with the same tools under Linux (needs qemu-system-x86 and ovmf)
+    ./test.py OUT        # starts it in QEMU, types 91 commands, compares with the same tools under Linux (needs qemu-system-x86 and ovmf)
 
     # grep foo < a.txt | uniq        help        off
     # try uniq.lea < a.txt           nano compiles the source on the disk, here, and it runs

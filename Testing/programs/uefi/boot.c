@@ -26,7 +26,7 @@ static void num(u64 n) { if (n > 9) num(n / 10); ch(48 + n % 10); }
 static void stop(const char *s) { say("STOP: "); say(s); ch(10); for (;;) __asm__("hlt"); }
 #define MUST(c) do { if (!(c)) stop(#c); } while (0)
 
-#include "tools.h" /* made by build.sh: blob_NAME, and Tool tools[] = {name, code, end, stdin, files, status, empty} */
+#include "tools.h" /* made by build.sh: blob_NAME, and Tool tools[] = {name, code, end, stdin, files (-1: all), status, empty, count, names} */
 
 enum { MB = 1 << 20, IN = MB, OUT = 15 * MB };
 static u64 piece = 1024;      /* MiB of real memory behind the window that starts at 0x80000000; 256 if there is not enough: too little for nano itself */
@@ -65,11 +65,15 @@ static int load(const char *name, u8 *to, u64 room, u64 *n) {   /* a file of the
 }
 static u8 *last, *made; static u64 lastn;    /* output of the command before a `|` */
 static int runtool(const Tool *t, int argc, char **argv, const char *from, int piped, int show) {   /* -> exit status, or -1 */
-  if (argc - 1 < t->files) return say("missing file name\n"), -1;
+  static char *only[] = {"", "-"}; if (t->files < 0 && argc == 1) argc = 2, argv = only;   /* no file: stdin */
+  int files = t->files < 0 ? argc - 1 : t->files, words = argc - 1 - (t->names ? 0 : files);
+  if (argc - 1 < files) return say("missing file name\n"), -1;
   u64 n = 0, k;
-  for (int i = 1; i < argc - t->files; i++) { char *a = argv[i]; do INB[n++] = *a; while (*a++); }
-  for (int i = argc - t->files; i < argc; i++) {
-    if (!load(argv[i], INB + n + 4, IN + 1 - n - 4, &k)) return say(argv[i]), say(": cannot read\n"), -1;
+  if (t->count) INB[n++] = words;
+  for (int i = 1; i <= words; i++) { char *a = argv[i]; do INB[n++] = *a; while (*a++); }
+  for (int i = argc - files; i < argc; i++) {
+    if (same(argv[i], "-") && piped) { if (n + 4 + lastn > IN) return say("input over 1 MiB\n"), -1; memcpy(INB + n + 4, last, k = lastn); }
+    else if (!load(same(argv[i], "-") && from ? from : argv[i], INB + n + 4, IN + 1 - n - 4, &k)) return say(argv[i]), say(": cannot read\n"), -1;
     INB[n] = k >> 24; INB[n + 1] = k >> 16; INB[n + 2] = k >> 8; INB[n + 3] = k; n += 4 + k;
   }
   if (t->in) {
@@ -101,7 +105,7 @@ static int run(int argc, char **argv, const char *from, int piped, int show) {
     if (runtool(find("nano"), 1, a, argv[1], 0, 0) < 0) return -1;
     if (!lastn) return say("nano refuses this program\n"), -1;
     if (!load(argv[1], made, MB, &k)) return -1;
-    mine = (Tool){argv[1], made, 0, has(made, k, "\n-- stdin: yes"), 0, has(made, k, "\n-- status: first"), has(made, k, "\n-- empty: 1")};
+    mine = (Tool){argv[1], made, 0, has(made, k, "\n-- stdin: yes"), has(made, k, "\n-- files: all") ? -1 : has(made, k, "\n-- files: 2") ? 2 : 0, has(made, k, "\n-- status: first"), has(made, k, "\n-- empty: 1"), has(made, k, "\n-- args: count"), has(made, k, "\n-- names: yes")};
     if (runtool(find("tox86"), 1, b, 0, 1, 0) < 0) return -1;
     memcpy(made, last, lastn); mine.end = made + lastn; return runtool(&mine, argc - 1, argv + 1, from, 0, show);
   }

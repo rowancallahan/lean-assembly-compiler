@@ -5,14 +5,15 @@ import os, re, shutil, subprocess, sys, time
 H = os.path.dirname(os.path.abspath(__file__)); V = H + "/../../nano/v2self"; O = os.path.abspath(sys.argv[1]); F = sys.argv[2] if len(sys.argv) > 2 else "/usr/share/OVMF"
 A = "hello foo\nhello foo\nbar\nbar\nfoobar\nThe last line\n"; open(f"{O}/disk/a.txt", "w").write(A); open(f"{O}/disk/big.txt", "w").write("".join(f"line {i} of many\n" for i in range(50000)))
 shutil.copy(f"{F}/OVMF_VARS_4M.fd", f"{O}/vars.fd")
-C = ["echo no operating system here", "cat < a.txt", "upper < a.txt", "grep foo < a.txt", "grep zzz < a.txt", "glob 'h*o' < a.txt", "uniq < a.txt | lines", "headn 2 < a.txt", "head1 < a.txt", "tr1 o 0 < a.txt",
-     "rot13 < a.txt | rot13", "bytesrev < a.txt | bytesrev", "rot13 < a.txt", "lines < big.txt", "grep 4999 < big.txt | headn 3", "echo a 'b  c' \"\" d | upper"]
+C = ["echo no operating system here", "cat < a.txt", "upper < a.txt", "grep foo < a.txt", "grep zzz < a.txt", "glob 'h*o' < a.txt", "uniq < a.txt | wc -l", "head -n 2 < a.txt", "head -n 1 < a.txt", "tr1 o 0 < a.txt",
+     "rot13 < a.txt | rot13", "bytesrev < a.txt | bytesrev", "rot13 < a.txt", "wc -l < big.txt", "grep 4999 < big.txt | head -n 3", "echo a 'b  c' \"\" d | upper", "cat a.txt a.txt", "cat < a.txt | cat", "sort < a.txt | uniq -c", "comm -12 a.txt a.txt", "cmp a.txt big.txt", "join a.txt a.txt", "cut -d ' ' -f 2 < a.txt", "od -b < a.txt", "tr a-z A-Z < a.txt | sort -r",
+     "cal 9 1752", "expr 6 '*' 7", "printf '%s is %d\\n' nine 9", "test 3 -lt 2", "uuencode x < a.txt | uudecode | cksum", "wc < a.txt", "tail -n 2 < big.txt", "fold -w 5 < a.txt", "tail -n 3 < big.txt | nl -s :", "basename /usr/lib/x.c .c", "true", "false", "grep -Q x < a.txt"]
 # nano without an operating system: compile a tool and run it; make the same code as under Linux; compile itself
-shutil.copy(H + "/../cli/tools/grep.lean", f"{O}/disk/g.lea"); shutil.copy(f"{O}/tools/w/grep.rv", f"{O}/disk/grep.rv"); shutil.copy(f"{O}/tools/w/grep.x86", f"{O}/disk/grep.x86"); shutil.copy(V + "/B2.bin", f"{O}/disk/b2.bin"); shutil.copy(V + "/self_S_input.txt", f"{O}/disk/self.txt")
+shutil.copy(f"{O}/tools/w/grep.lean", f"{O}/disk/g.lea"); shutil.copy(f"{O}/tools/w/grep.rv", f"{O}/disk/grep.rv"); shutil.copy(f"{O}/tools/w/grep.x86", f"{O}/disk/grep.x86"); shutil.copy(V + "/B2.bin", f"{O}/disk/b2.bin"); shutil.copy(V + "/self_S_input.txt", f"{O}/disk/self.txt")
 size = lambda f: os.path.getsize(f"{O}/disk/{f}"); X = {"try g.lea foo < a.txt": b"hello foo\nhello foo\nfoobar\n", "nano < g.lea | same grep.rv": b"the same, %d bytes\n" % size("grep.rv"), "nano < g.lea | tox86 | same grep.x86": b"the same, %d bytes\n" % size("grep.x86"),
      "try a.txt": b"nano refuses this program\n[status -]\n", "nano < self.txt | same b2.bin": b"the same, %d bytes\n" % size("b2.bin")}
 for t in sorted(f[:-5] for f in os.listdir(H + "/../cli/tools")):      # every tool, compiled there: the same x86-64 code as under Linux
-    shutil.copy(f"{H}/../cli/tools/{t}.lean", f"{O}/disk/{t}.lea"); shutil.copy(f"{O}/tools/w/{t}.x86", f"{O}/disk/{t}.x86"); X[f"nano < {t}.lea | tox86 | same {t}.x86"] = b"the same, %d bytes\n" % size(f"{t}.x86")
+    shutil.copy(f"{O}/tools/w/{t}.lean", f"{O}/disk/{t}.lea"); shutil.copy(f"{O}/tools/w/{t}.x86", f"{O}/disk/{t}.x86"); X[f"nano < {t}.lea | tox86 | same {t}.x86"] = b"the same, %d bytes\n" % size(f"{t}.x86")
 X["try uniq.lea < a.txt"] = b"hello foo\nbar\nfoobar\nThe last line\n"; X["try glob.lea 'b?r' < a.txt"] = b"bar\nbar\nfoobar\n"; X["try echo.lea compiled a moment ago"] = b"compiled a moment ago\n"
 C += X
 p = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35", "-cpu", os.environ.get("CPU", "max"), "-m", os.environ.get("MEM", "2G"), "-nographic", "-net", "none", "-no-reboot", "-drive", f"if=pflash,format=raw,readonly=on,file={F}/OVMF_CODE_4M.fd",
