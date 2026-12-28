@@ -438,3 +438,12 @@ parser. At a parameter or a result the parser sees the type. The value of a `let
 | `typeplace.py plain` | 2,262 | 394 | 243 | 0 |
 
 `keep_round1_batch_next9` (no structures) accepts the same 243 of the last row: the hole was only in the structures.
+
+## A second one, found by CODE-SIZE-2: a field may hide a type (2026-12-28)
+
+    structure A where v : UInt64
+    structure B where A : UInt64  q : A          -- Lean: `A` is the field here, not the structure
+
+A field's name is a local in the types of the fields after it. nano accepted `B`. Now a field may not have the name of a structure declared before (`TypSpec.decls` uses `okVar`, as every other place
+that binds a name; code `t246`). Valid programs lost: a field named like an earlier structure that no later field needs. `names.py` has eight new rows for fields; without the fix it reports 5 of
+540 programs, with it 0. This is the rule of the section "A wrong accept in this step" again: **every place that binds a name needs `okVar`.** With this one, all places in `TypSpec` have it.

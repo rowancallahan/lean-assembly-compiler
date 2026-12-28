@@ -50,5 +50,6 @@ def text(tv, v, tp, j):
     elif d.startswith("STATE "): d, e = f"def g : Nat → List UInt8 → UInt64 → {d[6:]} → UInt64\n  | 0, i, b, w => b\n  | n + 1, i, b, w => {LETS}g n i b {e if e[0] in '([⟨{' or ' ' not in e else '(' + e + ')'}", "b"
     return H + d + ("\n" if d else "") + f"def f : Nat → List UInt8 → UInt64 → UInt64\n  | 0, i, b => b\n  | n + 1, i, b => {LETS}{e}\ndef m (i : List UInt8) : List UInt8 := put [] (f 2 i (rd i 0))\n"
 if __name__ == "__main__":
-    print(len(IT), "programs in all"); acc = grid.main(IT, text, "typeplace" + "P" * PLAIN, ("type", "value", "place", "nr"), len(H), 40)
+    step = int((sys.argv + ["1"])[1]); sys.argv = sys.argv[:1]; S = set(IT[::step]) | {x for x in IT if x[0] == x[2] and x[1] == V[x[0]][0]}   # each type in its own places: always
+    print(len(IT), "programs in all"); IT = [x for x in IT if x in S]; acc = grid.main(IT, text, "typeplace" + "P" * PLAIN, ("type", "value", "place", "nr"), len(H), 40)
     assert {x[0] for x in acc if x[0] == x[2]} == set(T), collections.Counter(x[0] for x in acc if x[0] == x[2])
