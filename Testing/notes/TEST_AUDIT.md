@@ -64,8 +64,8 @@ The last commit that has them is 0fdf1c300: `git checkout 0fdf1c300 -- FILE` bri
   (by `run/validate.py`), `arm/check_lean.sh` (by `check_armenc.sh`), `cap_test.lean` and `wrap.lean` (by `cap_regress.py`), `GenFragE2E.lean` and `XshC.lean` (by `close_e2e`).
 * **Old versions**: `v2self/gen_cert.py`, `ast_dump.lean`, `ast_check.py`, `desugar.py`, `litcheck.lean`.
 
-### Data left over (NOT deleted, not part of the approval above)
-Files that only the deleted scripts read, or nothing. Found by file name in all scripts, Lean files and build files at 765adfbb; logs under `notes/archive` may still cite them.
+### Data deleted afterwards (50 files, approved by the owner on 2026-12-28)
+The last commit that has them is d804fa4dd: `git checkout d804fa4dd -- FILE` brings one back. Files that only the deleted scripts read, or nothing. Found by file name in all scripts, Lean files and build files at 765adfbb; logs under `notes/archive` may still cite them.
 
 | files | bytes | was used by |
 |---|--:|---|
@@ -77,7 +77,7 @@ Files that only the deleted scripts read, or nothing. Found by file name in all 
 | `nano/v2self/c_source_ast.bin`, `c_source_input.txt`, `self_S_sigs.txt` | 148,773 | an older text of the compiler and its tables |
 | **together: 50 files** | **408,650** | |
 
-To check by hand first: 12 exports `denotes_real/tiny*.ndjson` (36 MB, without `tinyg` and `tinyt`). No script names them, but some build the name from a tag, and their README calls the sources pinned.
+Not deleted, to check by hand first: 12 exports `denotes_real/tiny*.ndjson` (36 MB, without `tinyg` and `tinyt`). No script names them, but some build the name from a tag, and their README calls the sources pinned.
 
 ## 5. The random generators
 A refused program tests nothing, and the number rule had made some generators weak. Unmutated programs that nano accepts:
