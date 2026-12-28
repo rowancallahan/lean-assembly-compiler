@@ -7,7 +7,7 @@ import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
 def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E); return p.stdout, p.returncode
-SMALL = False
+SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
     a = R.choice(alphabets or [bytes(range(256)), b"ab\n", b"abc \n", b"aAzZmMnN09\n\0", b"foo bar\n", b"\n", b"a\n"])
@@ -102,7 +102,7 @@ def _():
 def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
-have = [t for t in have if t != "tr"]; assert set(have) <= set(T), set(have) - set(T)
+assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
     n = [os.path.join(d, str(k)) for k in range(len(fs))]
     for p, b in zip(n, fs): open(p, "wb").write(b)
@@ -119,9 +119,9 @@ def one_tool(t):
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
             a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
-            if me[1] == 3 and len(ref[0]) >= 1 << 20: big += 1; continue  # a clean stop: the output buffer of nano's programs holds 1 MiB
+            if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} with output over 1 MiB, stopped" if big else "")
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
