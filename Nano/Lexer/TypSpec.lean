@@ -392,7 +392,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
   (splitTok ts).bind fun (a, r) =>
   /- the operand `w` of type `t`; an argument of `P.mk` is a field's value (an enum's needs no `@`: its type is known) -/
   let fin (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
-    let b := inFld s && (want s == 4 || (s.l == 1 && norm t == 1)); (done ss s t).map fun (w', s2) => (opn (want s) b ++ w ++ shut b ++ w', s2, r)
+    let b := inFld s && (want s == 4 || s.l == 1) && norm t == 1; (done ss s t).map fun (w', s2) => (opn (want s) b ++ w ++ shut b ++ w', s2, r)
   if a = [2] then
     if inArgs s ∨ 1 < s.l then none else
     match r with
