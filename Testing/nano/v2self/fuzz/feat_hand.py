@@ -3,7 +3,7 @@
 `def g (a b c : UInt64) : UInt64 :=`, separated by `====` lines; helpers `h a = a * 3 + 1`, `k a b = a - b`; a probe
 with its own `def m` is a whole program).  Each
 is wrapped like feat_fuzz.py's programs and gets its verdict (nano on every target in DIR vs Lean, 11 inputs).
-PRELUDE env: the prelude to inline.  Prints one line per probe; exit 1 if any is STRICT / VALUE / TARGETS.  UNPROVEN test glue."""
+PRELUDE env: the prelude to inline.  Prints one line per probe; exit 1 if any is STRICT / VALUE / TARGETS, or if nano accepts under a quarter of 100 or more probes.  UNPROVEN test glue."""
 import os, random, sys
 D, FILES = sys.argv[1], sys.argv[2:]
 sys.argv = ["feat_hand", D, "777", "1"]; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,5 +27,7 @@ if __name__ == "__main__":
     res = Pool(F.JOBS).map(one, list(enumerate(bodies)))
     for _, line in res: print(line)
     bad = sum(r[0] for r in res)
-    print(f"feat_hand: {len(res)} probes, {bad} findings")
+    acc = sum(" nano=ACC lean=ok" in r[1] for r in res)
+    assert len(res) < 100 or 4 * acc >= len(res), f"nano accepts {acc} of {len(res)} probes, under a quarter: the test covers little"   # the whole set, not one file
+    print(f"feat_hand: {len(res)} probes, {acc} accepted by both, {bad} findings")
     sys.exit(1 if bad else 0)
