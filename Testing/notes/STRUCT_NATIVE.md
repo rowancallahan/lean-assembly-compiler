@@ -379,7 +379,7 @@ Code: `t159` (the names of `pre`), `t241`, `t261`, `t253`. Proofs: `t159_ok`, `t
 | `fuzz.py 5 300`: its loop now has the counter at the first, second or third place | 300 programs, 79 accepted, 0 wrong (values from the machine code) |
 | `fuzz.py 1005 200 mut` | 200 damaged programs, 17 accepted, 0 wrong |
 
-`names.py` leaves out one name at one place: a state called `true`. Lean and nano accept it and agree, but in the text without structures the clause is `| true , 0`, which Lean reads as the Bool.
+`names.py` leaves out four names at one place: a state called `true`, `none`, `some` or `rfl`. Lean and nano accept the source, but in the text without structures the clause is `| none , 0`, which Lean reads as a constructor.
 That text is only a tool of the test; the proof is about the source.
 
 # Stage 2 (branch `keep_round1_struct2`, from b07d376e; limit for structures, stage 2 and enums together: 110,000 bytes)
@@ -438,3 +438,12 @@ parser. At a parameter or a result the parser sees the type. The value of a `let
 | `typeplace.py plain` | 2,262 | 394 | 243 | 0 |
 
 `keep_round1_batch_next9` (no structures) accepts the same 243 of the last row: the hole was only in the structures.
+
+## A second one, found by CODE-SIZE-2: a field may hide a type (2026-12-28)
+
+    structure A where v : UInt64
+    structure B where A : UInt64  q : A          -- Lean: `A` is the field here, not the structure
+
+A field's name is a local in the types of the fields after it. nano accepted `B`. Now a field may not have the name of a structure declared before (`TypSpec.decls` uses `okVar`, as every other place
+that binds a name; code `t246`). Valid programs lost: a field named like an earlier structure that no later field needs. `names.py` has eight new rows for fields; without the fix it reports 5 of
+540 programs, with it 0. This is the rule of the section "A wrong accept in this step" again: **every place that binds a name needs `okVar`.** With this one, all places in `TypSpec` have it.

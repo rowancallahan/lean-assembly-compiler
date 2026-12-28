@@ -57,3 +57,12 @@ Notes:
 
 The generator and driver only call `nanorun`-style executables: `B2` and the run step are the two places to replace
 with an ARM back end (`shim_arm` under qemu-aarch64) and the same reference.
+
+## type_place.py: every value type in every place
+
+`python3 type_place.py [WORKDIR]` writes 40 values (numbers, buffers, byte lists, pairs, nested pairs, comparisons, a loop's
+predecessor, 2^64, functions) into 572 places, directly or through a `let`, a typed `let` or a pattern, used and unused
+afterwards. Lean alone decides what is well typed. It fails if nano accepts a text Lean rejects, or if the outputs differ.
+RISC-V `B2.bin` only. Default: every 7th program, about 4 min on 4 cores; `STEP=1`: all 85,921, about 26 min.
+On 90c03b76 (`STEP=1`): 8,105 accepted, 0 findings. It prints the 166 places where nano accepts no program: those test nothing
+but the refusal. Step `type_place` of `main_checks.sh` runs the default (`TPSTEP=1`: all).

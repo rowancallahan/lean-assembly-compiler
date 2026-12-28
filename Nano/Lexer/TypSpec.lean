@@ -124,7 +124,7 @@ def isE (ss : List S) (c : Nat) : Bool := match row ss c with | some s => !s.ctr
 
 /-! ## names -/
 def codeOf (ss : List S) (n : W) : Option Nat := (ss.findIdx? fun s => s.name == n).map (· + 2)
-/-- a name a def, a parameter or a `let` may bind: no dot, not a structure's name -/
+/-- a name a def, a parameter, a `let` or a field may bind: no dot, not a structure's name -/
 def okVar (ss : List S) (n : W) : Bool := (codeOf ss n).isNone && (pieces n.tail).length == 1
 
 /-- field `x` of type `c`: its index and row -/
@@ -504,7 +504,8 @@ def clause (ss : List S) (ds : List D) (step : Bool) (cs : List Nat) (res : Nat)
       (body ss ds ((n0 ++ ns).zip (cs.eraseIdx n0.length) ++ nb) res r3).map fun (o, r4) => ([18] ++ w0 ++ w ++ w' ++ o, r4)
   | _ => none
 
-/-- the fields of a declaration: `x : UInt64` or `x : P`, `P` an earlier structure -/
+/-- the fields of a declaration: `x : UInt64` or `x : P`, `P` an earlier structure.  A field may not have the name of an earlier
+structure: it is a local in the types of the fields after it, so there Lean would not read the name as the structure -/
 def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
   | 0, _ => none
   | f + 1, ts => match name ts with
@@ -512,7 +513,7 @@ def decls (ss : List S) : Nat → W → Option (List (W × Nat) × W)
         | 3 :: r1 => some (1, r1)
         | _ => (name r).bind fun (T, r1) => (codeOf ss T).map (·, r1)).bind fun (c, r1) =>
       (decls ss f r1).bind fun (l, r2) =>
-        if x ∈ badFld ∨ (pieces x.tail).length ≠ 1 ∨ (l.any fun q => q.1 == x) = true then none else some ((x, c) :: l, r2)
+        if x ∈ badFld ∨ okVar ss x = false ∨ (l.any fun q => q.1 == x) = true then none else some ((x, c) :: l, r2)
     | _ => some ([], ts)
 
 /-- the constructors of an enum: different names without a dot -/

@@ -2936,7 +2936,7 @@ def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Bu
       let k := bget t (j + 1);
       let (r, c) := if k == 14 then t232 t u h (j + 1) else (j + 2, k0 + 10);
       let z := if r == 0 then 0 else if (if k == 3 then 14 else k) == 14 then if t245 t (i + 1) == 1 then 0
-        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t201 16777216 t (i + 1) else 0 else 0;
+        else if t203 16777216 t u (i + 1) a (bsize u) == 0 then t211 t u h (i + 1) else 0 else 0;
       if z == 1 then t246 n t h r a (bpush (bpush u (i + 1)) c) else (0, u)
     else (i, u)
 
