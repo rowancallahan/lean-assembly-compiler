@@ -68,3 +68,14 @@ def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
   let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v ≥ 1 then 9 else b
 ====
   let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v == 1 ∧ v = b then 9 else b
+====
+def main (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (main (rd x 0))
+====
+namespace N1
+def main (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (main (rd x 0))
+end N1
+====
+def g (a : UInt64) : UInt64 := let main := a + 1; main * 2
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))

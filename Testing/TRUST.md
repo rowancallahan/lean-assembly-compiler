@@ -98,7 +98,7 @@ the A6 regeneration and the selfhost/fuzz gates).
 
 **Trusted-definition changes (changed 2026-12-27, not yet reviewed by the owner; Testing/notes/ACCEPT.md, with the old and new lines).** Both only
 reject more. 1. `ParSpec` (`Ty.join`, the two `let` clauses of `pExpr`): the input cannot be the value of an `if` or a `let`; the compiler always refused
-these. 2. `NameSpec.rootNames` also has `bgetN` and `bsetN`, names of nano's own helpers in the term. With them it is proved that `emitXs` accepts every
+these. 2. `NameSpec.rootNames` also has `bgetN` and `bsetN`, names of nano's own helpers in the term (and `main`, for another reason: LEX_KEYWORDS.md). With them it is proved that `emitXs` accepts every
 program the compiler accepts (`ExprSpec.emitXs_of_accept`, `emitXs_of_compile`).
 
 **Trusted-definition change: THE NUMBER RULE IS NEW (changed 2026-12-27, not yet reviewed by the owner; Testing/notes/NUM_RULE.md).** `NumSpec.numOkP`
@@ -121,7 +121,7 @@ All only REJECT more; an accepted program keeps its meaning.
    (d) new conjunct `nilOk`: no let's value has `[]` as a result leaf (through `if` branches, let bodies, tuple
    fields): Lean rejects an untyped `[]` that no later use fixes; nano rejects every such let.
 2. `DsSpec.ds` ends with `NameSpec.keep`: no def is named like a root name of Lean's initial environment
-   (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2003 names, generated from Lean 4.35.0-rc3 by
+   (`NameSpec.rootNames`, Nano/Lexer/NameData.lean: 2004 names, generated from Lean 4.35.0-rc3 by
    Testing/nano/v2self/names/gen_names.sh; `gen_names.sh check` re-derives them). New trusted data: NameData.lean.
 3. `DsSpec.ds` has a new step before `NameSpec.keep`, `AscSpec.dsA` (Nano/Lexer/AscSpec.lean, 50 lines, new trusted
    file): `let x : UInt64 := E; B` is read as `let x := @ (E); B`, with `def @ (a : UInt64) : UInt64 := a` put before

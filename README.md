@@ -118,7 +118,7 @@ Without it, nano refuses the program. Lean does too if `v` is compared later, as
 and when it reaches `1 < v`, the value of `v` is still open ("typeclass instance problem is stuck").
 
 ## Names nano refuses
-* **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
+* **For a definition:** every name Lean already has (`id`, `max`, `List`, ..), names like `instAdd`, two names of nano's own proofs (`bgetN`, `bsetN`), and `main`: Lean accepts a root `main` only with an `IO` type (nano refuses it in a namespace too).
   A variable may have these names.
 * **Everywhere:** Lean's keywords (167), and ten names Lean refuses only in some places: `rec`, `given`, `requires`, `ensures`, `enumToBitVec`, `enumToBitVec_le`, `eq_iff_enumToBitVec_eq`,
   `_root_`, `_hyg`, `_unsafe_rec` (`Testing/notes/LEX_KEYWORDS.md`).
