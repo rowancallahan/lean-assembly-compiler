@@ -3,8 +3,11 @@
 Branch `keep_round1_batch_natbuf`, 2026-12-28. Real merges of `7575fd14` (structures, enums, `Bool`, `==`, type records, the proof tool), `ba070f0f` (`Buf` and `List UInt8` fields)
 and `fd72956b` (`NAT_STEP3.md`, part 3a).
 
-**No rule, no code and no proof was changed by hand for the merge.** Git merged the sources; only generated files conflicted, and they were made again: `B2.bin`, the certificates, `SrcLink`, `CData`,
-`LeanC`, the list in `SelfInQuiet`, the ARM binaries, `stages.txt`.
+**No rule, no code and no proof of the compiler was changed by hand for the merge.** Git merged the sources; only generated files conflicted, and they were made again: `B2.bin`, the certificates,
+`SrcLink`, `CData`, `LeanC`, the list in `SelfInQuiet`, the ARM binaries, `stages.txt`.
+
+One line of the proof tool was missing, and the gate step `proofgen` found it: `Testing/trialexport/TextFast.lean` holds a fast copy of the layout rules, proven equal to `LaySpec`. The branch with
+`Buf` fields gave `LaySpec.word` a rule for `UInt8` and did not update the copy, so the proof of equality no longer built (on `ba070f0f` the copy lacks the line too). Git shows no conflict for this.
 
 ## Where the features meet
 
@@ -21,7 +24,10 @@ and `fd72956b` (`NAT_STEP3.md`, part 3a).
 `cross.py` makes programs that use all of these types at once: nested structures, `{ p with … }`, enums in structures, loops with up to four states of any type and the counter at any place.
 Two in five have one value of a wrong type on purpose. Each program goes through the rules, through `B2.bin` (and its code is run), and through Lean.
 
-@@CROSS@@
+| programs | Lean accepts | nano accepts | nano refuses, valid Lean | findings |
+|--:|--:|--:|---|--:|
+| 6,000 (seed 77, with fewer planted wrong types) | 4,803 | 4,109 | 694: 618 for a `Nat` field or `let k : Nat`, 43 ownership, 29 parser, 4 number rule | 0 |
+| 1,500 (gate step) | 1,064 | 903 | 161: 137, 17, 7, 0 | 0 |
 
 Three planted mistakes must be found, each time the step runs: `nat` (a `Nat` accepted as a `UInt64`), `word` (a `UInt64` accepted as an enum), `ctor` (a wrong number for a constructor).
 
