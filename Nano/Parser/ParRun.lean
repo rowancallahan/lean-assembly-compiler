@@ -225,9 +225,6 @@ def locOf (st : St) (bd : Bd) : Option St :=
   let nd := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []
   some { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
 
-/-- the token just before the cursor -/
-def prevTok (st : St) : Option Tok := (st.all.take (st.all.length - st.toks.length)).getLast?
-
 /-- the mode cell of a non-operand expression task -/
 def bm (tl : Bool) : Nat := if tl then 1 else 0
 

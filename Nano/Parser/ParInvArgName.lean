@@ -4,7 +4,7 @@ import Nano.Parser.ParInvName
 namespace ParInv
 open C BufL ParSpec ParRun
 
-theorem mkNode_leaf (st : St) (t a b : Nat) (s : Sh) : mkNode st t a b (some s) false 0 = some (leaf st t a b s) := by
+theorem mkNode_leaf (st : St) (t a b : Nat) (s : Option Sh) : mkNode st t a b s false 0 = some (leaf st t a b s) := by
   simp [mkNode, leaf]
 
 theorem v0_ne (t : UInt64) (h : t ≠ 43) : (if 38 < t then if t < 48 then t - 38 else 0 else 0 : UInt64) ≠ 5 := by

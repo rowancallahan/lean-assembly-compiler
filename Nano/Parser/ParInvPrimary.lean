@@ -11,7 +11,7 @@ theorem v104b_cell (g : Buf) (a b : UInt64) :
       (if bget g (d11 + bget g 3) == 32 then v1 (v1 (bset g 3 (bget g 3 + 1)) 6 0 b) 1 0 2
       else if bget g (d11 + bget g 3) == 2 then v1 (bset g 3 (bget g 3 + 1)) 41 0 b
       else if bget g (d11 + bget g 3) == 5 then
-        v5 (bset (v87 g (bget g 3)) 3 (bget (v87 g (bget g 3)) 3 + 9)) 1 (bget (v87 g (bget g 3)) 31) 0 1 0 0
+        v5 (bset (v87 g (bget g 3)) 3 (bget (v87 g (bget g 3)) 3 + 9)) 1 (bget (v87 g (bget g 3)) 31) 0 0 0 0
       else if bget g (d11 + bget g 3) == 6 then v1 (v1 (bset g 3 (bget g 3 + 1)) 40 0 0) 1 0 b
       else if bget g (d11 + bget g 3) == 14 then v104b g a b
       else if bget g (d11 + bget g 3) == 30 then
@@ -322,11 +322,11 @@ theorem prim_id {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : Nat}
     obtain ⟨_, a1, a2, a3⟩ := rB.2.2 i hi
     simp only at a1 a2 a3
     generalize hw : bget G (d9 + 4 * i.toUInt64 + 2) = w at hs a2 ⊢
-    by_cases w4 : w = 4
+    by_cases w4 : w = 0
     · simp only [w4, beq_self_eq_true, ite_true] at hs; exact (dead _ rfl hs).elim
-    have nw : (w == 4) = false := by simpa using w4
+    have nw : (w == 0) = false := by simpa using w4
     simp only [nw, Bool.false_eq_true, ite_false] at hs ⊢
-    have hnt : (st.binds[i]'hi).sh ≠ some .nt := by intro e; rw [e] at a2; exact w4 (ShapeCode.nt_code a2)
+    have hnt : (st.binds[i]'hi).sh ≠ none := by intro e; rw [e] at a2; exact w4 a2
     have ev9 : v9 G w = bset G 31 (cw (st.binds[i]'hi).sh).toUInt64 := by unfold v9; rw [v9_cw a2]
     rw [ev9] at hs ⊢
     have c31 : ∀ k : UInt64, k.toNat ≠ 31 → bget (bset G 31 (cw (st.binds[i]'hi).sh).toUInt64) k = bget G k :=

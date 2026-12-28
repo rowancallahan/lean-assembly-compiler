@@ -321,7 +321,7 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
   refine {
     nDefs := by rw [e12]; exact r.nDefs, defsLe := r.defsLe, pfreeLe := by rw [e27]; exact r27,
     row := fun j hj => ⟨row_frameN (by have := r.defsLe; omega) (rd j hj).1 er et hn es, by rw [c5 j (by have := r.defsLe; omega), e27]; exact (rd j hj).2⟩,
-    curRow := ?_, zeroAbove := fun j h1 h2 => rowZero_frame h2 (r.zeroAbove j h1 h2) er,
+    curRow := ?_, below := fun e j hj => ?_, zeroAbove := fun j h1 h2 => rowZero_frame h2 (r.zeroAbove j h1 h2) er,
     pfreeZero := fun i h1 h2 => by
       rw [er _ (by rw [parCell0 i h2]; omega) (by rw [parCell0 i h2]; omega)]; exact r.pfreeZero i (by rw [← e27]; exact h1) h2,
     hashRows := hH',
@@ -333,6 +333,8 @@ theorem defs_frameN {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
         fun q hq => es _ (by rw [shRowK k (by omega) q hq]; omega) (by rw [shRowK k (by omega) q hq]; omega)
       have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
       exact ⟨l, r, by rw [c0]; exact a.frame es, by rw [c 1 (by decide)]; exact b.frame es, by rw [c 2 (by decide)]; exact w⟩)⟩ }
+  rotate_left
+  · subst e; simp only [ite_true] at rc; rw [c5 j (by have := r.defsLe; omega), c5 _ rc.2]; exact r.below rfl j hj
   cases b with
   | true =>
     simp only [ite_true] at rc ⊢

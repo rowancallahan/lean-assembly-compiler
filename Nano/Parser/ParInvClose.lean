@@ -38,7 +38,7 @@ theorem defsRep_close {g g1 : Buf} {st : St} (rD : DefsRep g st true) (e12 : bge
         have := r.pfit
         rw [parCell _ i (by omega)]; omega)) et hn es
   refine {
-    nDefs := ?_, defsLe := by simp; omega, pfreeLe := by rw [c27]; exact d27, row := fun j hj => ?_, curRow := ?_,
+    nDefs := ?_, defsLe := by simp; omega, pfreeLe := by rw [c27]; exact d27, row := fun j hj => ?_, curRow := ?_, below := fun e => (by cases e),
     zeroAbove := fun j h1 h2 => ?_, pfreeZero := fun i h1 h2 => ?_, shRows := ?_, hashRows := ?_ }
   · rw [e12]; simp only [List.length_append, List.length_singleton]
     rw [UInt64.toNat_add]; simp; omega

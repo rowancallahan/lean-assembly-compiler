@@ -572,6 +572,18 @@ theorem fr_zero (l : List α) : fr 0 l = l := by
   have := fr_mv 0 l; cases l with
   | nil => simp [fr]
   | cons a l => simpa [mv] using this
+/-- entry `i` of `fr j l` -/
+theorem fr_get {α : Type} {j : Nat} {l : List α} (hj : j < l.length) (i : Nat) :
+    (fr j l)[i]? = if i = 0 then l[j]? else if i ≤ j then l[i - 1]? else l[i]? := by
+  unfold fr
+  simp only [show min j (l.length - 1) = j by omega, List.getElem?_eq_getElem hj]
+  cases i with
+  | zero => rfl
+  | succ i =>
+    rw [List.getElem?_cons_succ, List.getElem?_eraseIdx]
+    by_cases h : i < j
+    · rw [ite_eq_left h]; simp [show i + 1 ≤ j from h]
+    · rw [ite_eq_right h]; simp [show ¬ i + 1 ≤ j by omega]
 theorem fr_mem {j : Nat} {l : List α} {x : α} : x ∈ fr j l ↔ x ∈ l := by
   conv => rhs; rw [← mv_fr j l]
   exact mv_mem.symm

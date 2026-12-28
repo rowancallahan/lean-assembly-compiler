@@ -25,17 +25,10 @@ def arW (g : Buf) (a b : UInt64) : UInt64 :=
 /-- the heap after the two scratch writes -/
 def arG (g : Buf) (a b : UInt64) : Buf := bset (bset g 31 (arAr g a)) 31 (arW g a b)
 
-/-- task 47 as one expression: the operand's shape code is read before the scratch writes, its tag / `a` field after them -/
+/-- task 47 as one expression -/
 theorem v122_eq (g : Buf) (a b : UInt64) (hb : b ≠ 0) (hl : 31 < g.length) :
     v122 g a b =
-      if bget g ((d5 + 8 * (bget g (d3 + (bget g 8) - b))) + 3) == arW g a b then v1 (arG g a b) 47 a (b - 1)
-      else if arW g a b == 4 then
-        (if bget (arG g a b) ((d5 + 8 * (bget (arG g a b) (d3 + (bget (arG g a b) 8) - b))) + 0) == 1 then v1 (arG g a b) 47 a (b - 1)
-         else if bget (arG g a b) ((d5 + 8 * (bget (arG g a b) (d3 + (bget (arG g a b) 8) - b))) + 0) == 9 then
-           (if bget (arG g a b) ((d5 + 8 * (bget (arG g a b) (d3 + (bget (arG g a b) 8) - b))) + 1) == 1 then v1 (arG g a b) 47 a (b - 1)
-            else bset (arG g a b) 0 0)
-         else bset (arG g a b) 0 0)
-      else bset (arG g a b) 0 0 := by
+      if v216 (bget g ((d5 + 8 * (bget g (d3 + (bget g 8) - b))) + 3)) (arW g a b) == arW g a b + 1 then v1 (arG g a b) 47 a (b - 1) else bset (arG g a b) 0 0 := by
   unfold v122 v15 v14 arG arW arAr
   simp only [beq_iff_eq, hb, ite_false, bb31 g hl, bb31' g hl]
 
@@ -174,50 +167,20 @@ theorem h_argCheck {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Fram
     obtain ⟨hn, hl, har⟩ := rep_bounds R1
     have eb1 : (b - 1).toNat = k := by
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; simp; omega
-    obtain ⟨t, A, B, sh, p, ks, hv, f0, f1, fsh, ht, hA, hu, hcell⟩ := operand_fld R1.arena (k := k) (by omega) eb
+    obtain ⟨t, A, B, sh, p, ks, hv, -, -, fsh, -, -, -, -⟩ := operand_fld R1.arena (k := k) (by omega) eb
     obtain ⟨wS, hpc, hw⟩ := arW_code R1 hD ea eb hka hc
-    have e8 : bget (arG g a b) 8 = bget g 8 := arG_get g a b 8 (by decide)
-    have eu : bget (arG g a b) (d3 + bget g 8 - b) = bget g (d3 + bget g 8 - b) := arG_get g a b _ (by rw [hcell]; omega)
-    have e0 : bget (arG g a b) (d5 + 8 * bget g (d3 + bget g 8 - b) + 0) = t.toUInt64 := by
-      rw [arG_get g a b _ (by rw [recK _ _ hu (by decide)]; omega)]; exact f0
-    have e1 : bget (arG g a b) (d5 + 8 * bget g (d3 + bget g 8 - b) + 1) = A.toUInt64 := by
-      rw [arG_get g a b _ (by rw [recK _ _ hu (by decide)]; omega)]; exact f1
     have ev : step h = v122 g a b := by rw [E]; simp [v96]
     rw [ev, v122_eq g a b bne (by omega)] at hs ⊢
-    simp only [e8, eu, e0, e1, beq_iff_eq] at hs ⊢
-    have fin : (sh = some wS ∨ (wS = .nt ∧ (t = 1 ∨ (t = 9 ∧ A = 1)))) →
-        bget (v1 (arG g a b) 47 a (b - 1)) 0 ≠ 0 →
-        ∃ fr st', stepF (.argCheck c (k + 1)) st = some (fr, st') ∧ Rep (v1 (arG g a b) 47 a (b - 1)) ts st' (fr ++ fs) := by
-      intro hcond hs'
-      have R2 : Rep (arG g a b) ts st fs := rep_scratch R1 (fun i _ h31 => arG_get g a b i h31) (arG_drop g a b)
-      have R3 := rep_push (.argCheck c k) a (b - 1) R2 rfl ⟨ea, eb1⟩ hs'
-      refine ⟨[.argCheck c k], st, ?_, R3⟩
-      simp only [stepF, hv, hpc, RN.sh, RN.tag, RN.a]
-      exact ite_eq_left hcond
-    have dead : bget (bset (arG g a b) 0 0) 0 ≠ 0 → False := fun x => x (stat0 _ (by rw [arG_len]; omega))
-    by_cases c1 : bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 3) = arW g a b
+    simp only [beq_iff_eq] at hs ⊢
+    by_cases c1 : v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 3)) (arW g a b) = arW g a b + 1
     · rw [ite_eq_left c1] at hs ⊢
-      refine fin (Or.inl ?_) hs
-      have fsh' : ShOpt g (arW g a b) sh := by rw [← c1]; exact fsh
-      cases sh with
-      | none => exact absurd fsh' hw.ne0
-      | some s => exact congrArg some (ShapeCode.det fsh' hw)
-    · rw [ite_eq_right c1] at hs ⊢
-      by_cases c2 : arW g a b = 4
-      · rw [ite_eq_left c2] at hs ⊢
-        have wnt : wS = .nt := ShapeCode.det (c2 ▸ hw) .nt
-        by_cases c3 : t.toUInt64 = 1
-        · rw [ite_eq_left c3] at hs ⊢; exact fin (Or.inr ⟨wnt, Or.inl (u_one ht (c := 1) (by decide) c3)⟩) hs
-        · rw [ite_eq_right c3] at hs ⊢
-          by_cases c4 : t.toUInt64 = 9
-          · rw [ite_eq_left c4] at hs ⊢
-            by_cases c5 : A.toUInt64 = 1
-            · rw [ite_eq_left c5] at hs ⊢
-              have t9 := u_one ht (c := 9) (by decide) c4
-              exact fin (Or.inr ⟨wnt, Or.inr ⟨t9, u_one (hA (by omega) (by omega)) (c := 1) (by decide) c5⟩⟩) hs
-            · rw [ite_eq_right c5] at hs; exact (dead hs).elim
-          · rw [ite_eq_right c4] at hs; exact (dead hs).elim
-      · rw [ite_eq_right c2] at hs; exact (dead hs).elim
+      have R2 : Rep (arG g a b) ts st fs := rep_scratch R1 (fun i _ h31 => arG_get g a b i h31) (arG_drop g a b)
+      have R3 := rep_push (.argCheck c k) a (b - 1) R2 rfl ⟨ea, eb1⟩ hs
+      refine ⟨[.argCheck c k], st, ?_, R3⟩
+      simp only [stepF, hv, hpc, RN.sh]
+      exact ite_eq_left (v216_fits (sb := some wS) fsh hw c1)
+    · rw [ite_eq_right c1] at hs
+      exact absurd (stat0 _ (by rw [arG_len]; omega)) hs
 
 /-! ## task 48: `mkCall c n` (v123) -/
 theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame} (r : Rep h ts st (.mkCall c n :: fs))

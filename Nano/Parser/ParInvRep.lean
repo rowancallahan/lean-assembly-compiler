@@ -32,6 +32,106 @@ def ShOpt (h : Buf) (c : UInt64) : Option Sh → Prop
   | none => c = 0
   | some s => ShapeCode h c s
 
+theorem ShapeCode.det {h : Buf} {c : UInt64} {s s' : Sh} (r : ShapeCode h c s) (r' : ShapeCode h c s') : s = s' := by
+  induction r generalizing s' with
+  | uw => cases r' with
+    | uw => rfl
+    | pr h5 => simp at h5
+  | bf => cases r' with
+    | bf => rfl
+    | pr h5 => simp at h5
+  | ls => cases r' with
+    | ls => rfl
+    | pr h5 => simp at h5
+  | nt => cases r' with
+    | nt => rfl
+    | pr h5 => simp at h5
+  | pr h5 _ el er _ _ _ iha ihb =>
+    cases r' with
+    | uw => simp at h5
+    | bf => simp at h5
+    | ls => simp at h5
+    | nt => simp at h5
+    | pr _ _ el' er' _ ra rb =>
+      subst el er el' er'
+      rw [iha ra, ihb rb]
+
+
+/-- a shape code decodes to one optional shape -/
+theorem ShOpt.det' {h : Buf} {c : UInt64} {o o' : Option Sh} (r : ShOpt h c o) (r' : ShOpt h c o') : o = o' := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => rfl
+    | some s' => simp only [ShOpt] at r r'; subst r; cases r' with | pr h5 => simp at h5
+  | some s =>
+    cases o' with
+    | none => simp only [ShOpt] at r r'; subst r'; cases r with | pr h5 => simp at h5
+    | some s' => exact congrArg some (ShapeCode.det r r')
+
+
+theorem ShapeCode.bound {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c.toNat < 5 + 8192 := by
+  cases r <;> first | decide | assumption
+
+
+/-- code 0 is "no type yet" -/
+theorem ShOpt.zero {h : Buf} {o : Option Sh} (r : ShOpt h 0 o) : o = none := ShOpt.det' (o' := none) r rfl
+
+/-- a plain number becomes a UInt64 (code 1) -/
+theorem ShOpt.toUw {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 then 1 else c) (o.getD .uw) := by
+  cases o with
+  | none => simp only [ShOpt] at r; subst r; exact .uw
+  | some s => rw [ite_eq_right (ShapeCode.ne0 r)]; exact r
+
+/-- a plain number becomes a Nat (code 4) -/
+theorem ShOpt.toNt {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 then 4 else c) (o.getD .nt) := by
+  cases o with
+  | none => simp only [ShOpt] at r; subst r; exact .nt
+  | some s => rw [ite_eq_right (ShapeCode.ne0 r)]; exact r
+
+/-- **the common type** (`v216` ↔ `joinS`) -/
+theorem v216_join {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa) (hb : ShOpt h b sb) (hne : v216 a b ≠ 0) :
+    ∃ w, ParRun.joinS sa sb = some w ∧ ShOpt h (v216 a b - 1) w := by
+  unfold v216 at hne ⊢
+  simp only [beq_iff_eq] at hne ⊢
+  by_cases c1 : a = b
+  · subst c1
+    have e := ShOpt.det' ha hb
+    exact ⟨sa, by simp [ParRun.joinS, e], by simpa using ha⟩
+  rw [ite_eq_right c1] at hne ⊢
+  by_cases c2 : a = 0
+  · subst c2
+    have ea := ha.zero; subst ea
+    simp only [ite_true] at hne ⊢
+    by_cases b1 : b = 1
+    · subst b1; have eb := ShOpt.det' (o' := some .uw) hb ShapeCode.uw; subst eb; exact ⟨some .uw, rfl, ShapeCode.uw⟩
+    by_cases b4 : b = 4
+    · subst b4; have eb := ShOpt.det' (o' := some .nt) hb ShapeCode.nt; subst eb; exact ⟨some .nt, rfl, ShapeCode.nt⟩
+    · simp [b1, b4] at hne
+  rw [ite_eq_right c2] at hne ⊢
+  by_cases c3 : b = 0
+  · subst c3
+    have eb := hb.zero; subst eb
+    simp only [ite_true] at hne ⊢
+    by_cases a1 : a = 1
+    · subst a1; have ea := ShOpt.det' (o' := some .uw) ha ShapeCode.uw; subst ea; exact ⟨some .uw, rfl, ShapeCode.uw⟩
+    by_cases a4 : a = 4
+    · subst a4; have ea := ShOpt.det' (o' := some .nt) ha ShapeCode.nt; subst ea; exact ⟨some .nt, rfl, ShapeCode.nt⟩
+    · simp [a1, a4] at hne
+  · simp [c3] at hne
+
+/-- the test `v216 a b == b + 1`: a value of type `a` fits the type `b` -/
+theorem v216_fits {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa) (hb : ShOpt h b sb) (e : v216 a b = b + 1) :
+    ParRun.joinS sa sb = some sb := by
+  have hlt : b.toNat < 5 + 8192 := by
+    cases sb with
+    | none => simp only [ShOpt] at hb; subst hb; decide
+    | some s => exact ShapeCode.bound hb
+  obtain ⟨w, h1, h2⟩ := v216_join ha hb (by
+    rw [e]; intro z; have := congrArg UInt64.toNat z; rw [UInt64.toNat_add] at this; simp at this; omega)
+  rw [e, UInt64.add_sub_cancel] at h2
+  rw [h1, ShOpt.det' h2 hb]
+
 open ParRun in
 mutual
 inductive RNRep (h : Buf) : UInt64 → RN → List UInt64 → Prop
