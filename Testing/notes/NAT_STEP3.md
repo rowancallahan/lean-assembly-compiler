@@ -20,15 +20,16 @@ So **`NoCap` does not change in step 3**. It grows by "no number reached 2^64" i
 
 ## The rule
 
-1. Inside nano a `Nat` is one word, like a `UInt64`. The parser counts words and does not tell the two apart; each def keeps the true types of its parameters and its result.
-2. The number rule (`NumSpec`) gives every expression one type and keeps the two apart. New is only that it now knows `Nat` parameters, `Nat` results and tuples with a `Nat` field.
-   A plain number that nothing decides is a `Nat`, at once, as today.
+1. **The parser keeps `Nat` and `UInt64` apart.** It already has a type `Nat` for expressions (`len' x`). New: it is the type of parameters and results too, and **`let k := 3` gives `k` the type `Nat`
+   in the parser**; until now the parser called it a word and the number rule corrected that later. Two sides of a comparison, two branches of an `if` and an argument must have equal types; a plain number fits both.
+2. **The number rule (`NumSpec`) no longer knows `Nat`.** What stays is its real subject: when a plain number may still wait for its type. The list of `Nat` variables per def goes away, in the rule, its code,
+   the emitter and the proofs. (The first draft had it the other way round, the parser blind and the number rule with all types, as in the prototype NAT1. That needed more trusted text.)
 3. **Which `Nat` is the counter.** Today: the one `Nat` in the type. Now there can be several. The counter is the parameter at the place where the clauses have `0` and `k + 1`; both clauses must have it at the same place.
    * a. Exactly one place has `0` in one clause and `k + 1` in the other. Refused: two such places (`| 0, 0` with `| n + 1, m + 1`), a number at any other place, a second `Nat` bound by `_ + 1`.
    * b. In every recursive call the argument at the counter's place is exactly the clause's predecessor, by its slot and not only by its name. Refused: `f lim n a` (swapped), `lim` at the
      counter's place, a number there, and a name that a `let` or a `fun` has bound again.
    * c. `match n with | 0 => … | k + 1 => …` as the def's body: `n` must be the counter's parameter. A match on another `Nat` is only the plain match on a value (numbers and `_`).
-   * d. The types stage has one code for every plain type, so **only the number rule keeps a `Nat` out of a `UInt64` field**. Before part 3c a pair with a `Nat` in it is refused, also if it comes from a structure.
+   * d. The types stage has one code for every plain type, so **only the parser's types keep a `Nat` out of a `UInt64` field**. Before part 3c a pair with a `Nat` in it is refused, also if it comes from a structure.
    * e. For every program without a second `Nat` the machine code is the same byte for byte, the compiler's own source included.
 4. The counter's argument in a call, if the counter is not the first parameter: a number, `len' x`, or (new) a variable. Still no `if` or `let` there.
 5. Refused as before: operators and shifts on `Nat`, `Nat` mixed with `UInt64`, a structure's field of type `Nat`.
@@ -37,16 +38,13 @@ So **`NoCap` does not change in step 3**. It grows by "no number reached 2^64" i
 
 | file | definition | change |
 |---|---|---|
-| `ParSpec` | `er` (new) | the shape without the difference: `Nat` → word, also inside tuples |
-| | `primSig` | `len'` gives a word |
-| | `tyMatch`, `tyOk`, `tyShape` | compare shapes through `er`; "a Nat is never stored" goes away |
+| `ParSpec` | `Ty.join`, `tyMatch`, `tyOk` | a plain number fits `Nat` as it fits `UInt64` |
+| | `tyLet` (new) | the type a `let` gives its variable: a plain number is a `Nat`; `tyShape` stays for tuples |
+| | `pExpr` (`if`) | the two sides of a comparison: both `UInt64` or both `Nat` |
 | | `cntOk` | rule 4 |
-| | `pAtom` | the counter's variable is a value (slot 0) |
-| | `pApp`, `pCallDef` | the result's shape through `er` |
-| | `pDef`, `isNt` | no refusal of `Nat` (`hasN`); the counter's place from the clauses (rule 3) |
-| `NumSpec` | `T`, `fit`, `join`, `branch` | a known type is a shape, so that a tuple can say which field is a `Nat` |
-| | `ty`, `tys`, `natsD`, `numOkP` | the types of parameters and results of every def, instead of one bit per def |
-| `ExprSpec` | `natE`, `emit` | the type of a variable, a call and a tuple is taken from the types above |
+| | `pDef` | no refusal of a plain `Nat` (still of a tuple with one); the counter's place from the first clause (rule 3) |
+| `NumSpec` | `T`, `fit`, `join`, `opT`, `ty`, `tys`, `numOkD`, `numOkP` | **shorter**: `Nat` and the slot lists leave |
+| `ExprSpec` | `natE`, `emit`, `emitDef`, `emitAll` | the type of a variable and a call comes from the parser's types; `natList` leaves |
 | `FunSpec`, `CtrSpec`, `DsSpec` | `hasNat`, `plusP`, the clause forms | with several `Nat`s: which def is a loop, which clause is the step clause |
 | `bridge/…/Gen/Prog.lean` | `genDef`, `loopShape` | parameter types; the counter's variable in the step clause |
 
