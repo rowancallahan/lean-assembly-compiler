@@ -1,0 +1,121 @@
+# Command line tools written for nano
+
+41 utilities of POSIX as real x86-64 Linux programs, and 5 small extra ones: the source is in `tools/`, nano compiles it, `cli_x86.c` puts the code into a program with arguments, files and stdin.
+[POSIX.md](POSIX.md) goes through the full list of 155: 41 done, 16 in part, 83 need something nano lacks, 15 too big.
+
+    ./build.sh OUT              # nano compiles all tools: OUT/cat, OUT/grep, .., and OUT/nanobox (no Lean needed)
+    ./fuzz.py OUT 1000          # each against the real program: output bytes and exit status, random inputs
+    ./fuzz.py --spec 200        # the same inputs against the *definition* that the theorem is about, evaluated in Lean
+    ./prove.sh                  # each tool's theorem, in Lean (about a minute)
+    ./qemu.py OUT 50            # the tools' RISC-V and ARM code under QEMU against the x86-64 program
+    OUT/nanobox wc -l < FILE    # one program with all tools, as BusyBox; OUT/box/wc is a link to it
+
+`build.sh OUT TOOL ..`, `prove.sh TOOL ..` and `fuzz.py OUT N SEED TOOL ..` take single tools. `REF=DIR fuzz.py ..` looks for the real programs in DIR first: `cal` is in Ubuntu's `ncal`, `uuencode` in `sharutils`, `gettext` in `gettext-base`.
+A tool is made of its own file and the pieces of `lib/` that its header names; its proof the same way from `proofs/`. nano has no imports: the scripts put the texts together.
+
+## The tools
+
+**full**: for all arguments, files and stdin (below 4 GiB, up to 255 arguments) the output and the exit status are what `spec` in `proofs/TOOL.lean` says, wrong options too. "Full" is about the options in this table, not about all of the real tool. **partial**: something smaller is proved.
+Each of them equals the real program in the fuzzing (`tsort`: is as right as the real one), except as the last column says. Everything is with `LC_ALL=C`.
+
+| tool | options | theorem | other than the real one |
+|---|---|---|---|
+| `asa` | | full | no real one here: fuzzed against a few lines of Python from the text of the standard |
+| `basename` | `NAME [SUFFIX]` | full | |
+| `cal` | `MONTH YEAR` | full: the days are counted from the year 1 on | needs both; no whole year, no month names |
+| `cat` | `FILE ..`, `-` | full, for files | no options; the launcher reads the files |
+| `cksum` | | full: the CRC bit by bit | stdin only |
+| `cmp` | `-s` | full | two files, no `-l` |
+| `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
+| `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
+| `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
+| `dirname` | `NAME` | full | |
+| `echo` | | full | `-n` is a word (POSIX leaves it open) |
+| `expand` | `-t N` | full | one N up to 4096, no list |
+| `expr` | `A`, `A OP B`, `( A )` | full | one operator; no `:`; numbers below 2^40, for `*` below 2^32, larger ones count as words |
+| `false`, `true` | | full | |
+| `fold` | `-b -s -w` | full | |
+| `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
+| `grep` | `-F -v -c -i -x -n -q` | full: exactly the lines that contain WORD | always a plain word as with `-F`, no patterns; `-vc ''` prints 0 |
+| `head` | `-n -c` | full | both at once: status 1 |
+| `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
+| `join` | `-t`, `-a 1`, `-v 1`, `-v 2` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
+| `more` | `FILE ..` | full, for as many names as files | only what it does when it does not write to a terminal, with the headings of the Linux one |
+| `nl` | `-b a/t/n -w -s -v -i` | full | no pages (`\:`), no patterns, `-w` up to 4096 |
+| `od` | `-A -t -b -c -v` | full | one format of 1 or 2 bytes at a time, no `-j -N` |
+| `paste` | `-d -s` | full | exactly two files |
+| `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
+| `printf` | `%s %c %d %i %%`, escapes | full | no widths, no `%b %x %o`; a mistake gives no output at all, the real one prints what comes before it; numbers below 2^40, `010` is refused |
+| `sed` | `-n`; `d`, `p`, `s/OLD/NEW/`, `s/OLD/NEW/g`; in front `N`, `$`, `N,M`, `N,$` | full | one command. OLD and NEW are plain words: a script with a character that means something in a pattern is refused, status 1 |
+| `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
+| `strings` | `-a -n` | full | |
+| `tail` | `-n -c`, also `+N` | full | no `-f` |
+| `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
+| `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
+| `tr` | `-c -d -s`, ranges, classes, escapes | full | no `[=c=]` and `[c*n]`; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
+| `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
+| `unexpand` | `-a -t` | full | as `expand` |
+| `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |
+| `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
+| `uuencode` | `-m` | full | stdin only, the mode is always 644 |
+| `wc` | `-l -w -c -m` | full | stdin only, `-m` is `-c` |
+
+For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read; no messages, only the exit status (a missing file: status 2 from the launcher).
+
+The extra ones, each with a theorem: `upper`, `rot13` (twice gives the text back), `tr1 A B`, `bytesrev`, `glob PATTERN` (exactly the lines with a piece that fits; `*` and `?`).
+
+## What is proved and what is not
+* The theorems are about the tool's source, read as Lean. No `sorry`, only the three axioms of Lean; `prove.sh` checks both. That nano's compiled code computes the same is the compiler's theorem, which has conditions: enough memory, input up to 1 MiB, output below the buffer's capacity.
+* A spec can be wrong too. So `fuzz.py --spec` runs the spec itself against the real program. `uudecode`, `echo` and `tsort` have no spec that can be run.
+* `Testing/trialexport/prove.sh check` ties nano's reading of a text to Lean's `m`. Run by hand on the first nine files on 2026-12-28, not on the tools that came later.
+* **Not proved:** `cli_x86.c` (it builds the input block from arguments, files and stdin, and gives back output and status) and the run of the compiler itself.
+* The proof work found one mistake that the fuzzer had not: `join -v 0` was taken as a plain `join`. **nano never gave a wrong result here, only refusals.**
+
+## Limits
+Arguments, files and stdin together up to 1 MiB, all read before anything is written (`yes | head` does not work). The output buffer is full above about 1.4 MB: status 3, nothing written.
+
+What a header may say: `-- lib: A B` (pieces of `lib/`), `-- stdin: yes`, `-- files: 2` (the last two arguments are files) or `all`, `-- names: yes` (the program sees the file names too), `-- args: count` (the first byte is their number), `-- status: first` (the first output byte is the exit status), `-- empty: 1` (status 1 if nothing comes out).
+
+## What was missing while writing them
+nano refuses each of these; Lean accepts all (each one tried on 2026-12-28 with the self-compiled compiler). "Helps": how many of the first 35 tools (without dd, gettext, more, ngettext, sed, tsort) would lose code or a workaround, counted in the sources with a small script, or by reading where it says less than 20.
+
+| wanted | helps | instead |
+|---|---|---|
+| `match x with \| [] \| b :: t`, recursion on a list, `x.map f`, `x.filter p`, `x.foldl`, `x.reverse`, `x ++ y` | 33: all but `true`, `false` | loops over indexes i, e with a count (`Nat`); most lines of the proofs are about these indexes (`Seg`) |
+| files put together from modules: `import`, `namespace`, dotted names | 32 use `lib/`, 22 of them the same option reader | `build.sh` pastes texts. All tools in one source file need every name renamed by a script |
+| text: `"January"`, `'a'`, `'a'.toNat` | 27 | characters packed in hex numbers (`0x6e2d` is `-n`), and a loop that unpacks them |
+| `def isUpper (b : UInt64) : Bool` | 20 | a function with 0 or 1, and `== 1` at each use; each needs a lemma |
+| a function that builds a list and does not take the input: `dec k o` | 12 that use the number printer | the input goes along unused |
+| `let o := if c then put o 1 else o2 ..` with a different start in each branch (`put [] 1` / `put [] 2`), and a function that returns one of two buffers | several, not counted | the whole rest of the program in both branches |
+| read a list that was built: `rd o i`, `len o`, `second (first x)`; one buffer used twice | `sort`, `cut`, `tr`, and `split`-like tools; pipes inside one program | fixed cells in a buffer, copies, a second loop from the input. `sort` has its limit from this |
+| `x.drop 1` or another part of the input as the input of a function | 33, `nanobox` most | every function takes where it starts and ends |
+| a count for a loop other than a number or `len' x`: `len' x + 1`, `a.length * b.length` | `join`, `printf`, `tr`, `uniq` | larger counts than needed (65536), loops in loops |
+| `(f k).2`, `max a b` | few, not counted | two functions, `if` |
+| names: `given`, `One`, `compare` can't be a name of one's own (`given` is no word of Lean; nano says only "refused") | met three times | another name. **What hurt more: a refusal has no line and no reason**, only trying the definitions one after the other finds the place |
+| arithmetic on `UInt8` | not counted | `UInt64` |
+
+What tools need from outside, seen in the 155:
+
+| missing in the launcher and the memory design | utilities that wait for it |
+|---|---|
+| directories, properties of files, creating, writing, renaming and removing files | 33: `ls cp mv rm mkdir ln chmod touch find du` .., the SCCS tools; also the rest of `tee`, `split`, `csplit`, `test -f`, `cmp -` |
+| processes, signals, the time | 21: `date sleep env kill nice xargs time` .., `cal` without arguments |
+| the state of the shell | 13: `cd read umask` .., they belong to `sh` |
+| a terminal, network, printer | 11 |
+| the system's and the user's names and limits | 5: `uname id logname getconf logger` |
+| input in pieces, output before the end of the input, more than 1 MiB | no utility waits for it, but the 20 that read stdin are limited by it: `yes \| head`, `tail -f`, `sort` of a large file |
+| messages on stderr | none, but all 35 are silent where the real one explains |
+
+## One program with all tools
+`nanobox` holds the machine code of the 46 tools side by side; C picks one. The same tools also run without an operating system, started by the firmware ([../uefi](../uefi/README.md)). As *one nano program with one theorem* it was tried: the 30 tools of that day with all names made different by a script are 151 functions, 122 KB of RISC-V code, compiled in 7 seconds. The compiler is no obstacle.
+For a theorem two things are missing: a tool gets the block without the program's name, and "the input without its first word" can't be made and passed on (`x.drop k`); and the proofs would have to follow the renaming, for want of namespaces.
+
+## Ranking: what to add first
+1. **Lists as ordinary values** (match, a built list that can be read, a part of a list, functions that return a list without having the input). Rows 1, 5, 6, 7, 8: helps every tool, removes most of `lib/` and the largest part of the proofs, and is what `nanobox` with a theorem and pipes need. By far the most expensive one too: it is the question of memory.
+2. **Modules or at least namespaces.** Row 2: 32 tools, and with it one `nanobox` in one source. No new meaning, only names; the check that the pasted text is the proved text would go away.
+3. **Characters and strings as constants.** 27 tools. A literal is a number for the compiler; cheap, and the sources become readable.
+4. **`Bool` as a type of functions and variables.** 20 tools; cheap: 0 and 1 exist already. Mostly there: `Bool`, `==` and enums are in the candidate `keep_round1_batch_enum` (7575fd14), structures in green (c134a4c6). Not tried on these tools.
+5. **A refusal with a line and a reason.** Helps whoever writes the next tool at every step; no proof is touched if it is only the message.
+6. **Writing and creating files, stderr, reading in pieces.** The next utilities of the list can't start without it. A way that leaves `Spec` and the compiler as they are: [REQUESTS.md](REQUESTS.md), a design, nothing of it is built.
+
+For the first 35 the source is 1,230 lines for nano and the proofs are 6,700 lines, five to one. With point 1 many of the proofs would be a few lines, because the specs are already written with `map`, `filter` and `lines`.

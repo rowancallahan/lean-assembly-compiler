@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""fuzz.py BINDIR [N] [SEED] [TOOL ..]: every tool built by build.sh against the real program, on N random inputs each: output bytes and exit status, LC_ALL=C. Shows the first difference of each tool with the input; then the exit status is 1.
+fuzz.py --spec [N] [SEED] [TOOL ..]: the same inputs (small ones), but the tool is not run: Lean evaluates `spec` from proofs/TOOL.lean, the definition its theorem is about, against the real program. No BINDIR needed.
+Inputs: random bytes, text over few letters (many matches), lines without a last newline, empty, up to 200 KB. The real programs are those of the system; REF=DIR is searched first (cal, uuencode, uudecode from the
+packages ncal, sharutils are often not installed). A tool whose real program is missing is skipped with a line that says so. UNPROVEN test glue."""
+import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
+H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
+E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
+def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E); return p.stdout, p.returncode
+SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
+def data(alphabets=None):
+    k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
+    a = R.choice(alphabets or [bytes(range(256)), b"ab\n", b"abc \n", b"aAzZmMnN09\n\0", b"foo bar\n", b"\n", b"a\n"])
+    return bytes(R.choices(a, k=k))
+def word(): return "".join(R.choices(R.choice(["ab", "abc fo", "azAZ09 ."]), k=R.randint(0, 6)))
+one = lambda: R.choice("abcmzAZ09 .")
+def cut(i):  # a word for grep: half the time a piece of the text
+    p = R.randrange(len(i) + 1); w = i[p:p + R.randint(1, 5)]
+    return w.decode() if R.random() < .5 and w.isascii() and not set(w) & {0, 10} and w[:1] != b"-" else word()
+def some(*a): return [w for w in a if R.random() < .4]
+def val(o, w): return R.choice([[o + w], [o, w]]) if w else [o, w]  # an option with its value, in one word or two
+def count(): return R.choice(["0", "1", "2", "3", "7", "10", "007", "100", "99999999999"])
+def bad(a, w=("-Q", "x", "")): return a if R.random() < .97 else a + [R.choice(w)]
+# TOOL: (a function that makes (arguments, files, stdin), the real program or a function from (arguments, file names) to its words, or a Python function from (arguments, files, stdin) to (output, status))
+T = {}
+def tool(name, real=None):
+    def d(f): T[name] = (f, real or name); return f
+    return d
+def esc(p): return re.sub(r"[][\\.^$]", r"\\\g<0>", p).replace("*", ".*").replace("?", ".")
+@tool("echo", lambda a, f: ["/bin/echo"] + a)
+def _(): return [word() for _ in range(R.randint(0, 6))], [], b""
+for t, w in {"upper": ["tr", "a-z", "A-Z"], "rot13": ["tr", "A-Za-z", "N-ZA-Mn-za-m"]}.items():
+    T[t] = (lambda: ([], [], data()), lambda a, f, w=w: w)
+T["bytesrev"] = (lambda: ([], [], data()), lambda a, f, i: (i[::-1], 0))
+T["tr1"] = (lambda: ([one(), one()], [], data()), lambda a, f: ["tr"] + a)
+@tool("glob", lambda a, f: ["grep", "-ae", esc(a[0])])
+def _(): i = data(); return ["".join(R.choices([c, "*", "?", c + "*"], [6, 1, 2, 1])[0] for c in cut(i))], [], i
+@tool("cat")
+def _(): return ([], [], data()) if R.random() < .3 else ([], [data() for _ in range(R.randint(1, 4))], b"")
+@tool("grep", lambda a, f: ["grep", "-aF"] + a)
+def _():
+    i = data(); w = cut(i); w = w.swapcase() if R.random() < .2 else i.split(b"\n")[0][:30].decode("latin1").replace("\0", "").lstrip("-") if R.random() < .2 and i.isascii() else w
+    o = bad(some("-v", "-c", "-i", "-x", "-n", "-q", "-vi", "-F"), ["-Q"]); return [l for l in o if w or l != "-c"] + [w], [], i  # GNU prints no number for -vc and an empty word
+@tool("uniq")
+def _(): return bad(some("-c", "-d", "-u", "-cd")[:2]), [], data()
+def sorted_text(): i = data(); return b"\n".join(sorted(i.split(b"\n"))) + b"\n" * R.randint(0, 1)
+def two(f=data):  # two texts, often nearly the same
+    a = f(); b = f() if R.random() < .5 else a if R.random() < .3 else a[:R.randint(0, len(a))] if R.random() < .3 else a[:len(a) // 2] + bytes([R.choice(a or b"x")]) + a[len(a) // 2 + 1:]
+    return [a, b]
+@tool("comm")
+def _(): return bad(some("-1", "-2", "-3", "-12", "-23")), [sorted_text() for _ in range(2)], b""
+@tool("cmp")
+def _(): return ["-s"] * (R.random() < .25), two(), b""
+@tool("paste")
+def _(): return some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x"])) if R.random() < .5 else []), two(), b""
+@tool("nl")
+def _(): return bad(sum(some(val("-b", R.choice("atn")), val("-w", R.choice(["1", "2", "6", "11"])), val("-s", R.choice([":", "", "ab "])), val("-v", R.choice(["0", "5", "98", "99999"])), val("-i", R.choice(["1", "0", "7"]))), [])), [], data()
+@tool("true", lambda a, f: ["/bin/true"] + a)
+def _(): return [], [], b""
+@tool("false", lambda a, f: ["/bin/false"] + a)
+def _(): return [], [], b""
+def path(): return "".join(R.choices(R.choice(["/a", "/ab.", "/"]), k=R.randint(0, 9)))
+@tool("basename", lambda a, f: ["basename", "--"] + a)
+def _(): return [path()] + ([word() if R.random() < .3 else path()[-R.randint(1, 3):]] if R.random() < .6 else []) + ["x"] * (R.random() < .05), [], b""
+@tool("dirname", lambda a, f: ["dirname", "--"] + a)
+def _(): return [path()] if R.random() < .97 else [], [], b""
+@tool("wc")
+def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc")), [], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
+@tool("head")
+def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
+@tool("tail")
+def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
+@tool("tee")
+def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
+def tabs(): return data([b"a \t\n", b"  \tab\b\n", b"a  \n", bytes(range(256)), b" a\r\t\b"])
+@tool("expand")
+def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x"])) if R.random() < .6 else []), [], tabs()
+@tool("unexpand")
+def _(): return bad(some("-a") + (val("-t", R.choice(["1", "2", "3", "4", "8", "0"])) if R.random() < .5 else [])), [], tabs()
+@tool("fold")
+def _(): return bad(some("-b", "-s", "-bs") + (val("-w", R.choice(["1", "2", "5", "10", "40", "0"])) if R.random() < .7 else [])), [], tabs() if R.random() < .7 else data()
+def asa(a, f, i):  # no such program here: written from the text of the standard
+    if a: return b"", 1
+    o = b""
+    for k, l in enumerate(i.split(b"\n")[:-1] if i.endswith(b"\n") else i.split(b"\n") if i else []):
+        c = l[:1]; o += (b"" if k == 0 else b"\r" if c == b"+" else b"\n") + {b"0": b"\n", b"1": b"\f"}.get(c, b"") + l[1:]
+    return o + b"\n" if i else b"", 0
+@tool("asa", asa)
+def _(): return bad([]), [], data([b"01+ \n", b"01+ a\n", b"01+ abc\n\n", b"\n+"])
+@tool("cksum")
+def _(): return bad([], ["-Q"]), [], data()
+@tool("strings", lambda a, f: ["strings", "-a"] + a)
+def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
+def cutlist(): return ",".join(R.choice(["1", "2", "3", "1-2", "2-4", "3-", "-2", "5", "2-2", "7-9", "10-", "1-"] + ["0", "3-1", "-", "", "a", "1-2-3", "1 3"] * (R.random() < .1)) for _ in range(R.randint(1, 3)))
+@tool("cut")
+def _():
+    a = val(R.choice(["-b", "-c", "-f", "-f", "-f"]), cutlist()); r = R.random()
+    if a[0][:2] == "-f" or r < .05: a += some("-s") + ([] if R.random() < .3 else val("-d", R.choice([":", " ", "a", "", "xy"] if r < .1 else [":", " ", "a"])))
+    if r > .97: a += R.choice([["-Q"], ["-c1" if a[0][1] in "fb" else "-f1"], ["x"], ["-d"]])
+    return a, [], data([b"ab:\n", b"a: \t\n", b"abcdefgh ::\n", bytes(range(256))])
+@tool("sort")
+def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
+CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
+def trset(two=False):
+    w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
+    while re.search(r"\[:(?!(%s):\])" % "|".join(CL), w): w = "".join(R.choice([R.choice("abcxyz012 A-Z:]"), "a-c", "x-z", "0-9", "A-Z", "\\n", "\\t", "\\\\", "\\-", "\\141", "\\60", "\\7", "\\0", "\\141-\\143", "\\q"] + ["b-a", "["] * (R.random() < .1) + ["[:%s:]" % R.choice(CL)] * (0 if two else 5)) for _ in range(R.randint(1, 3)))
+    return w
+@tool("tr")
+def _():
+    f = R.choice([[], [], [], ["-c"], ["-d"], ["-s"], ["-ds"], ["-cd"], ["-cs"], ["-cds"], ["-C", "-d"]]); g = "".join(f); n = 1 if "d" in g and "s" not in g else 2 if "d" in g or "s" not in g else R.choice([1, 2])
+    a = [trset(R.random() < .5) for _ in range(n)]
+    if n == 2: a[1] = trset(True)
+    if "c" in g and n == 2: a[0] = trset(True)  # GNU has a rule of its own for -c with a class and a second set
+    a = [w if w[:1] != "-" else "_" + w for w in a]
+    return f + (a if R.random() < .95 else R.choice([a[:-1], a + ["a", "b"], a[:1] + [""], ["-Q"]])), [], data([b"abcxyz012 AZ-:\n\t\\", bytes(range(256)), b"aab\n", b"a  \n"])
+@tool("pathchk")
+def _(): return ["-p"] + some("-P") + ([R.choice(["a/", "abc._-/", "/", "-a/", "a b"]) * R.choice([1, 3, 40, 128]) + "".join(R.choices("aZ0/._-" + "% " * (R.random() < .2), k=R.choice([0, 1, 5, 14, 15, 16]))) for _ in range(R.randint(1, 3))] if R.random() < .97 else []), [], b""
+def tnum(): return R.choice(["", "-", "+"]) + R.choice(["0", "00", "1", "7", "007", "12", "99999999999", "x", ""][:R.choice([7, 9])])
+def tword(): return R.choice(["", "a", "b", "ab", "!", "=", "-n", "(", ")", "-z", "-eq", "1", "01"])
+def texpr(n):
+    r = R.random()
+    if n == 3 and r < .4: return [tnum(), R.choice(["-eq", "-ne", "-lt", "-le", "-gt", "-ge"]), tnum()]
+    if n == 3 and r < .7: return [tword(), R.choice(["=", "==", "!="]), tword()]
+    if n > 1 and r < .85: return ["!"] + texpr(n - 1)
+    if n > 2 and r < .95: return ["("] + texpr(n - 2) + [")"]
+    return [tword() for _ in range(n)]
+@tool("test")
+def _(): return texpr(R.choice([0, 1, 2, 3, 3, 3, 4, 4])), [], b""
+@tool("uuencode")
+def _(): return some("-m") + [R.choice(["name", "a b", "x"])] + ["y"] * (R.random() < .02), [], data()
+
+def ew(): return R.choice([tnum(), "", "a", "ab", "b", "-", "0", "00", "-0", "5", "-3", "12", "999999", "4294967295", "-", "(", ")", "+"][:R.choice([15, 15, 18])])
+@tool("expr", lambda a, f: ["/usr/bin/expr"] + a)
+def _():
+    if R.random() < .1: a = [ew() for _ in range(R.choice([0, 1, 1, 1, 2]))]; return ["a"] if a[:1] == ["+"] and len(a) == 2 else a, [], b""  # `+ WORD` is GNU's own
+    o = R.choice(["|", "&", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "+", "-", "*", "/", "%", "x"]); a = [ew(), o, ew()]
+    if o in "+-*/%": a = [a[k] if k == 1 or R.random() < .1 else R.choice(["", "-"]) + str(R.randrange(10 ** R.randint(1, 9))) for k in range(3)]
+    if o == "*": a = [w.replace("9" * 11, "9") for w in a]  # `*` takes numbers below 2^32
+    return ["(", ew(), ")"] if R.random() < .05 else a, [], b""
+def pf():
+    f = "".join(R.choice(["%s", "%s", "%d", "%i", "%c", "%%", "a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v"] + ["%k", "\\"] * (R.random() < .05)) for _ in range(R.randint(1, 5)))
+    return pf() if re.search(r"(?<!\\)(\\\\)*\\[%xeEuUc]", f) else f  # GNU knows more escapes
+def all_or_nothing(a, f, i): o, st = sh(["/usr/bin/printf"] + a, i); return (b"" if st else o), st  # the real one writes what comes before the mistake
+@tool("printf", all_or_nothing)
+def _():
+    if R.random() < .03: return R.choice([[], ["--"], ["--", "%s", "a"], [""], ["", "a"], ["%"], ["a%"]]), [], b""
+    f = pf(); a = [R.choice(["", "0", "5", "-12", "+7", "99999999999"]) if "%d" in f or "%i" in f else word() for _ in range(R.choice([0, 1, 2, 3, 8]))]
+    if re.sub(r"%[^sdic%]|%$", "", re.sub("%%", "", f)) != re.sub("%%", "", f): return [f.replace("%s", "%")], [], b""
+    return [f] + a, [], b""
+@tool("od")
+def _():
+    a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])
+    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
+def table(c):
+    f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))
+    L = [(R.choice(["", " ", "  "]) if c == " " else "") + (R.choice([" ", "  ", "\t"]) if c == " " else c).join(f() for _ in range(R.randint(1, 4))) for _ in range(R.choice([0, 1, 3, 10, 40]))]
+    L.sort(key=lambda l: (l.split() or [""])[0] if c == " " else l.split(c)[0]); return "\n".join(L).encode() + b"\n" * (R.random() < .9 or not L or not L[-1])
+@tool("join")
+def _():
+    c = R.choice([" ", ":", "a", "\t"]); a = ([] if c == " " else val("-t", c)) + R.choice([[], val("-a", "1"), val("-v", "1"), val("-v", "2")])
+    return bad(a, ["-Q", "-ax", "-v3", "-v0", "-a", "-txy"]), [table(c), table(c)], b""
+
+@tool("cal")
+def _(): return ([str(R.randint(1, 12)), str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110)]))] if R.random() < .93 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""]])), [], b""
+@tool("iconv")
+def _(): return ["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"], [], data()
+def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + sh(["uuencode"] + some("-m") + ["name"], i)[0] + R.choice([b"", b"more\n"])
+@tool("uudecode", lambda a, f: ["uudecode", "-o", "/dev/stdout"])
+def _(): return [], [], packed(data())
+
+def msg(): return R.choice(["one", "two words", "", "%d", "x"])
+@tool("gettext")
+def _(): return [msg() for _ in range(R.choice([1, 1, 2, 3] if R.random() < .3 else [1, 2]))], [], b""
+@tool("ngettext")
+def _(): return ["dom"] * (R.random() < .3) + [msg(), msg(), R.choice(["1", "2", "0", "01", "x", "", "99999999999"])], [], b""
+@tool("more")
+def _(): return ([], [], data()) if R.random() < .3 else ([], [data([b"ab\n", b"a b c\n"]) for _ in range(R.choice([1, 1, 2, 3]))], b"")
+def part(a, f, i): o, st = sh(["dd"] + a, i); return (b"" if st else o), st
+@tool("dd", part)
+def _():
+    a = some("bs=" + R.choice(["1", "3", "7", "100", "0", "x"]), "skip=" + R.choice(["0", "1", "2", "9"]), "count=" + R.choice(["0", "1", "2", "5", "100"]), "conv=" + R.choice(["lcase", "ucase"])); R.shuffle(a)
+    return bad(a, ["foo=1", "x", "conv=y"]), [], data()
+def sword(): return "".join(R.choices("ab ", k=R.choice([1, 1, 2, 3])))
+@tool("sed", lambda a, f: ["sed"] + a)
+def _():
+    n = lambda: str(R.choice([1, 2, 3, 5, 10])); ad = R.choice(["", "", "", n(), "$", n() + "," + n(), n() + ",$", "0"] + ["0,5", "2,", "1,x"] * (R.random() < .1)); c = R.choice(["d", "p"] + ["s/%s/%s/%s" % (sword(), R.choice(["", "x", "ab", "b a"]), R.choice(["", "g"]))] * 3 + ["", "j", "s/a/b", "s/a/b/x", "dd", "s"] * (R.random() < .1))
+    return ["-Q"] * (R.random() < .02) + some("-n") + [ad + c or "d"] if R.random() < .97 else R.choice([[], ["-n"]]), [], data([b"ab \n", b"aab\n", b"a\n", bytes(range(256))])
+
+def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one
+    w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
+    if me[1]: return me == (b"", 1) and ref[1] == 1
+    return ref[1] == 0 and me[1] == 0 and len(o) == len(at) and set(o) == set(w) and all(a == b or at[a] < at[b] for a, b in zip(w[::2], w[1::2]))
+CHECKS = {"tsort": tsort_ok}
+@tool("tsort")
+def _():
+    k = R.choice([2, 4, 9, 30, 120]); w = lambda n: bytes([97 + n % 26, 97 + n // 26][:1 + (n > 25)]); L = []
+    for _ in range(R.choice([0, 1, 3, 10, 60])):
+        a, b = R.randrange(k), R.randrange(k); a, b = (a, b) if R.random() < .03 else (min(a, b), max(a, b)); L += [w(a), w(b)]
+    if R.random() < .05: L.append(b"z")
+    return ["-Q"] * (R.random() < .01), [], b"".join(x + R.choice([b" ", b"\n", b"\t \n"]) for x in L)[:-1 if L and R.random() < .2 else None]
+
+have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
+assert set(have) <= set(T), set(have) - set(T)
+def files(d, fs):
+    n = [os.path.join(d, str(k)) for k in range(len(fs))]
+    for p, b in zip(n, fs): open(p, "wb").write(b)
+    return n
+def real(t, a, names, fs, i):
+    f = T[t][1]
+    if callable(f) and f.__code__.co_argcount - len(f.__defaults__ or ()) == 3: return f(a, fs, i)
+    return sh(f(a, names) if callable(f) else [f] + a + names, i)
+def missing(t):
+    f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
+def one_tool(t):
+    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    full = good = big = 0; R.seed(SEED + t)
+    with tempfile.TemporaryDirectory() as d:
+        for k in range(N):
+            a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
+            if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
+            assert CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
+CHECK = """
+def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
+where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
+#eval show IO Unit from do
+  let mut n := 0
+  for l in (← IO.FS.lines "CASES") do
+    let p := l.splitOn " "
+    let list := fun (s : String) => if s == "-" then [] else (s.splitOn ",").map unhex
+    let r := spec (list p[0]!) (list p[1]!) (unhex p[2]!)
+    if r != ((unhex p[3]!).getD 0 0, unhex p[4]!) then throw (IO.userError s!"case {n}: spec says {r.1}, {(r.2.take 100)}")
+    n := n + 1
+  IO.println s!"{n} runs equal"
+"""
+def one_spec(t):
+    text = subprocess.run([f"{H}/prove.sh", "--text", t], capture_output=True, text=True, check=True).stdout
+    if not re.search(r"^def spec ", text, re.M): return f"{t}: no spec to evaluate"
+    if missing(t): return f"{t}: SKIPPED, the real program is not here"
+    named = "-- names: yes" in open(f"{H}/tools/{t}.lean").read(); R.seed(SEED + "spec" + t); C = []; h = lambda l: ",".join(x.hex() for x in l) if l else "-"
+    with tempfile.TemporaryDirectory() as d:
+        with open(f"{d}/cases", "w") as o:
+            for k in range(N):
+                a, fs, i = T[t][0](); names = files(d, fs); out, st = real(t, a, names, fs, i); a += names if named else []; a, fs, i = (["-"] if named else a, [i], b"") if t in ("cat", "more") and not fs else (a, fs, i); C.append((a, fs, i, out, st))
+                o.write(f"{h([w.encode() for w in a])} {h(fs)} {i.hex()} {st:02x} {out.hex()}\n")
+        open(f"{d}/s.lean", "w").write(text + CHECK.replace("CASES", f"{d}/cases"))
+        p = subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", f"{d}/s.lean"], capture_output=True, text=True, env=dict(os.environ, ELAN_TOOLCHAIN=open(f"{H}/../../../lean-toolchain").read().strip()))
+        m = re.search(r"case (\d+): .*", p.stdout, re.S); assert not m, f"{t} {C[int(m[1])]} {m[0]}"
+        assert p.returncode == 0 and f"{N} runs equal" in p.stdout, (t, p.stdout[-2000:]); return f"{t}: spec, {N} runs equal"
+if __name__ == "__main__":
+    A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
+    with multiprocessing.Pool(os.cpu_count()) as p:
+        L = [(t, p.apply_async(one_spec if SMALL else one_tool, (t,))) for t in A or have]; bad_ones = 0
+        for t, r in L:
+            try: print(r.get(), flush=True)
+            except AssertionError as e: print(f"DIFFERENT {t}:", str(e)[:1500], flush=True); bad_ones += 1
+    sys.exit(bad_ones > 0)
