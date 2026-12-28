@@ -7,7 +7,7 @@ open ParSpec
 def PrimSpec (n : Nat) : Prop := ∀ md ks st fin cx, StarN n (.prim md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
   (md = 2 ∨ ((∀ r, st.toks ≠ .k 32 :: r) ∧ (∀ r, st.toks ≠ .k 2 :: r))) →
   ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ (v.toNd.tailCont = true → v.pend = true) ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
       ∀ f, 4 * st.toks.length + 2 ≤ f → Gd md v st'.toks →
         pApp f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
@@ -194,38 +194,101 @@ theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
+theorem joinS_some {a b w : Option Sh} (h : joinS a b = some w) :
+    (a = b ∧ w = a) ∨ (a = none ∧ w = b ∧ (b = some .uw ∨ b = some .nt)) ∨ (b = none ∧ w = a ∧ (a = some .uw ∨ a = some .nt)) := by
+  unfold joinS at h
+  split at h
+  · cases h; exact .inl ⟨‹_›, rfl⟩
+  · split at h
+    · split at h
+      · cases h; exact .inr (.inl ⟨‹_›, rfl, ‹_›⟩)
+      · cases h
+    · split at h
+      · split at h
+        · cases h; exact .inr (.inr ⟨‹_›, rfl, ‹_›⟩)
+        · cases h
+      · cases h
+
 /-- the join of the branch types, when neither branch is the input and the branch shapes agree -/
-theorem join_rel {t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e te) (hti : tt ≠ .inp) (hei : te ≠ .inp)
-    (hsh : t.sh = e.sh) {c : Nat} :
-    ∃ ty, tt.join te = some ty ∧ TyRel (RN.mk 4 c 0 e.sh (t.pend || e.pend) [a, b, t, e]) ty := by
+theorem join_rel {a b t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e te) (hti : tt ≠ .inp) (hei : te ≠ .inp)
+    {w : Option Sh} (hsh : joinS t.sh e.sh = some w) {c : Nat} :
+    ∃ ty, tt.join te = some ty ∧ TyRel (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]) ty := by
+  have ni : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).isInp = false := by simp [RN.isInp, RN.tag]
+  have n1 : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).tag ≠ 1 := by simp [RN.tag]
+  have n6 : (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]).tag ≠ 6 := by simp [RN.tag]
+  have sh : ∀ {s : Sh}, w = some s → TyRel (RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]) (.s s) := fun h => ⟨h, fun h => (by rw [ni] at h; cases h), n1⟩
+  have js := joinS_some hsh
   cases tt with
   | inp => exact absurd rfl hti
   | bot =>
+    have hp : t.pend = true := htt
     refine ⟨te, by cases te <;> first | rfl | exact absurd rfl hei, ?_⟩
     cases te with
-    | s s => exact ⟨hte.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
-    | lit => exact ⟨hte.1, rfl⟩
+    | s s => refine sh ?_; have := hte.1; rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
+    | lit =>
+      refine ⟨ni, n6, ?_⟩
+      have h0 := hte.2.2
+      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
+      rw [hp]
+      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
     | inp => exact absurd rfl hei
     | bot => simp [TyRel, RN.pend]; exact Or.inr hte
   | lit =>
+    have h0 := htt.2.2
     cases te with
     | s s =>
-      have hs : s = .uw := by rw [htt.1, hte.1] at hsh; cases hsh; rfl
-      subst hs; exact ⟨.s .uw, rfl, hte.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
-    | lit => exact ⟨.lit, rfl, hte.1, rfl⟩
+      have h5 := hte.1
+      have hs : (s = .uw ∨ s = .nt) ∧ w = some s := by
+        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
+      obtain ⟨rfl | rfl, h6⟩ := hs
+      · exact ⟨_, rfl, sh h6⟩
+      · exact ⟨_, rfl, sh h6⟩
+    | lit =>
+      refine ⟨.lit, rfl, ni, n6, ?_⟩
+      have h5 := hte.2.2
+      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
+      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨h4, h0 | h0⟩ <;> rcases h5 with h5 | ⟨h6, h5 | h5⟩ <;> simp_all
     | inp => exact absurd rfl hei
-    | bot => exact ⟨.lit, rfl, by rw [← hsh]; exact htt.1, rfl⟩
+    | bot =>
+      refine ⟨.lit, rfl, ni, n6, ?_⟩
+      have hp : e.pend = true := hte
+      show w = none ∨ ((t.pend || e.pend) = true ∧ (w = some .uw ∨ w = some .nt))
+      rw [hp]
+      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h0 with h0 | ⟨-, h0 | h0⟩ <;> simp_all
   | s s =>
+    have h0 := htt.1
     cases te with
     | s s' =>
-      have hs : s = s' := by rw [htt.1, hte.1] at hsh; cases hsh; rfl
-      subst hs; exact ⟨.s s, by simp [Ty.join], hte.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
+      have h5 := hte.1
+      have hs : s = s' ∧ w = some s := by
+        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
+      obtain ⟨rfl, h6⟩ := hs
+      exact ⟨.s s, by simp [Ty.join], sh h6⟩
     | lit =>
-      have hs : s = .uw := by rw [htt.1, hte.1] at hsh; cases hsh; rfl
-      subst hs; exact ⟨.s .uw, rfl, hte.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
+      have h5 := hte.2.2
+      have hs : (s = .uw ∨ s = .nt) ∧ w = some s := by
+        rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> rcases h5 with h5 | ⟨-, h5 | h5⟩ <;> simp_all
+      obtain ⟨rfl | rfl, h6⟩ := hs
+      · exact ⟨_, rfl, sh h6⟩
+      · exact ⟨_, rfl, sh h6⟩
     | inp => exact absurd rfl hei
-    | bot => exact ⟨.s s, by cases s <;> rfl, by rw [← hsh]; exact htt.1, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩
+    | bot =>
+      refine ⟨.s s, by cases s <;> rfl, sh ?_⟩
+      rcases js with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ <;> simp_all
 
+/-- the operands of a comparison: both UInt64 or both Nat -/
+theorem cmp_rel {a b : RN} {ta tb : Ty} (hta : TyRel a ta) (htb : TyRel b tb) (hna : ta ≠ .bot) (hnb : tb ≠ .bot) (hpa : a.pend = false) (hpb : b.pend = false)
+    {c1 : Option Sh} (hj : joinS a.sh b.sh = some c1) (h1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt) :
+    isNum ta = true ∧ (isNum tb && (ta.join tb).isSome) = true := by
+  have ea := hta.shE hna hpa
+  have eb := htb.shE hnb hpb
+  rw [ea, eb] at hj
+  clear ea eb hta htb hpa hpb
+  rcases ta with (_|_|_|_|⟨x,y⟩) | _ | _ | _ <;> rcases tb with (_|_|_|_|⟨z,w⟩) | _ | _ | _ <;> simp [tyS, joinS] at hj hna hnb <;>
+    (try subst hj) <;> first | exact ⟨rfl, rfl⟩ | (simp at h1; done) | (rename_i h; obtain ⟨-, rfl⟩ := h; simp at h1) | (obtain ⟨-, h⟩ := hj; subst h; simp at h1) | (simp_all; done)
+
+theorem ShNN.join {a b w : Option Sh} (ha : ShNN a) (hb : ShNN b) (h : joinS a b = some w) : ShNN w := by
+  rcases joinS_some h with ⟨_, rfl⟩ | ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ <;> assumption
 
 theorem binLoop_stop0 {ks st fin n} (h : StarN (n + 1) (.binLoop 0 :: ks, st) ([], fin)) (hs : Stop 0 st.toks) :
     StarN n (ks, st) ([], fin) := by
@@ -236,11 +299,11 @@ theorem binLoop_stop0 {ks st fin n} (h : StarN (n + 1) (.binLoop 0 :: ks, st) ([
 
 theorem pExpr_if {f cx tl r nx} : pExpr (f + 1) cx tl (.k 32 :: r) nx =
     (pBin f cx false 0 r nx).bind fun (a, ta, r1, nx1) =>
-      match isU ta, r1 with
+      match isNum ta, r1 with
       | true, .k c :: r2 =>
         if c = 23 ∨ c = 20 ∨ c = 60 then
           (pBin f cx false 0 r2 nx1).bind fun (b, tb, r3, nx2) =>
-            match isU tb, r3 with
+            match isNum tb && (ta.join tb).isSome, r3 with
             | true, .k 33 :: r4 =>
               (pExpr f cx tl r4 nx2).bind fun (t, tt, r5, nx3) =>
                 match r5 with
@@ -297,7 +360,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     obtain ⟨r4, hr4, rfl, rfl⟩ := ifThen_inv hs4
     simp only [List.cons_append, List.nil_append] at hB'
     -- then branch
-    obtain ⟨t, stT, nT, hnT, hpT, hltT, hT, _, _, hspT⟩ :=
+    obtain ⟨t, stT, nT, hnT, hpT, hltT, hT, _, hnT', hspT⟩ :=
       hE nB (by omega) (bm (md == 1)) _ _ fin cx (by cases md == 1 <;> simp [bm]) hB'
         (CxRel.transport hc (by simp [hpB.binds, hpA.binds]) (by simp [hpB.defs, hpA.defs]) (by simp [hpB.cur, hpA.cur]) (by simp [hpB.arm, hpA.arm]))
         (CxNN.transport hnn (by simp [hpB.binds, hpA.binds]) (by simp [hpB.defs, hpA.defs]) (by simp [hpB.cur, hpA.cur]))
@@ -317,7 +380,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     | 0, hEr => exact absurd hEr.zero_nil.1 (by simp)
     | nE + 1, hEr =>
     obtain ⟨k6, stI, hs6, hI⟩ := hEr.head
-    obtain ⟨e', t', b', a', rest, hv6, hau, hbu, htsh, rfl, hstI⟩ := mkIte_inv hs6
+    obtain ⟨e', t', b', a', rest, w6, hv6, ⟨c1, hcj, hc1⟩, htsh, rfl, hstI⟩ := mkIte_inv hs6
     rw [hpE.vals] at hv6; simp only at hv6
     rw [hpT.vals, hpB.vals, hpA.vals] at hv6
     simp only [List.cons.injEq] at hv6
@@ -335,7 +398,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     have l0 : st.toks.length = r.length + 1 := by simp [ht]
     simp only at hltA hltB hltT hltE
     refine ⟨_, stI, nE, by omega, ⟨by rw [hstI], ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hstI]; simp [hpE.out, hpT.out, hpB.out, hpA.out]⟩, ?_, hI', by rw [hsI]; exact hstopE,
-      by simpa [RN.sh] using hnE', fun hvt => ?_⟩
+      by simpa [RN.sh] using hnT'.join hnE' htsh, fun hvt => ?_⟩
     · rw [hstI]; simp [hpE.binds, hpT.binds, hpB.binds, hpA.binds]
     · rw [hstI]; simp [hpE.defs, hpT.defs, hpB.defs, hpA.defs]
     · rw [hstI]; simp [hpE.cur, hpT.cur, hpB.cur, hpA.cur]
@@ -353,21 +416,18 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
     have dA := hpA.defs; have cA := hpA.cur; have dB := hpB.defs; have cB := hpB.cur
     have dT := hpT.defs; have cT := hpT.cur
     simp only at dA cA dB cB dT cT
-    obtain ⟨ta, hta, _, hfA⟩ := hspA (by have := hvt.kid (k := a) (by simp); simpa [ParRun.rows] using this)
-    obtain ⟨tb, htb, _, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dA, cA] using this)
+    obtain ⟨ta, hta, hptA, hfA⟩ := hspA (by have := hvt.kid (k := a) (by simp); simpa [ParRun.rows] using this)
+    obtain ⟨tb, htb, hptB, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dA, cA] using this)
     obtain ⟨tt, htt, hptt, hSPt, hfT⟩ := hspT (by have := hvt.kid (k := t) (by simp); simpa [ParRun.rows, dB, cB, dA, cA] using this)
     obtain ⟨te, hte, hpte, hSPe, hfE⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows, dT, cT, dB, cB, dA, cA] using this)
     have hti : tt ≠ .inp := by rintro rfl; rw [htt.1] at hnt; cases hnt
     have hei : te ≠ .inp := by rintro rfl; rw [hte.1] at hne; cases hne
     obtain ⟨ty, hjoin, hty⟩ := join_rel (a := a) (b := b) (c := c) htt hte hti hei htsh
     refine ⟨ty, hty, ?_, ?_, fun f hf hG => ?_⟩
-    · intro hc'
-      rw [iteNode_toNd hna hnb hnt hne] at hc'
-      simp only [Nd.tailCont, Bool.or_eq_true] at hc'
-      simp only [RN.pend, Bool.or_eq_true]
-      rcases hc' with hc' | hc'
-      · exact Or.inl (hptt hc')
-      · exact Or.inr (hpte hc')
+    · show _ = (t.pend || e.pend)
+      rw [iteNode_toNd hna hnb hnt hne]
+      simp only [Nd.tailCont]
+      rw [show t.toNd.tailCont = t.pend from hptt, show e.toNd.tailCont = e.pend from hpte]
     · intro hm1
       rw [iteNode_toNd hna hnb hnt hne]
       have hb1 : bm (md == 1) = 1 := bm_eq_one.mpr hm1
@@ -395,10 +455,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
           cases hpp : t.pend
           · rfl
           · exact absurd ⟨hmd1, (Bool.and_eq_true_iff.mp hon).2, by show (t.pend || e.pend) = true; rw [hpp]; rfl⟩ hG
-        have hn : t.toNd.tailCont = false := by
-          cases hc' : t.toNd.tailCont
-          · rfl
-          · have := hptt hc'; rw [hpt] at this; cases this
+        have hn : t.toNd.tailCont = false := hptt.trans hpt
         have e1 : tlS md stI.toks = false := by
           have := Bool.and_eq_true_iff.mp hon
           simp only [tlS, this.1, this.2]; rfl
@@ -414,18 +471,7 @@ theorem expr_if {n : Nat} (hB : ∀ n' < n, BinSpec n') (hE : ∀ n' < n, ExprSp
         rw [e1]; exact pT
     have hnbA : ta ≠ .bot := (nobot g).2.1 _ _ _ _ _ pA
     have hnbB : tb ≠ .bot := (nobot g).2.1 _ _ _ _ _ pB
-    have huA : isU ta = true := by
-      cases ta with
-      | s s => rw [hta.1] at hau; cases hau; rfl
-      | lit => rfl
-      | inp => rw [hta.2] at hau; cases hau
-      | bot => exact absurd rfl hnbA
-    have huB : isU tb = true := by
-      cases tb with
-      | s s => rw [htb.1] at hbu; cases hbu; rfl
-      | lit => rfl
-      | inp => rw [htb.2] at hbu; cases hbu
-      | bot => exact absurd rfl hnbB
+    obtain ⟨huA, huB⟩ := cmp_rel hta htb hnbA hnbB (pend_ofB hptA pA) (pend_ofB hptB pB) hcj hc1
     rw [ht, pExpr_if, pA]; simp only [Option.bind_some, huA]
     rcases hcr with ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩ | ⟨hcA, rfl⟩
     · rw [hcA]; simp only [ite_true]
@@ -461,18 +507,15 @@ theorem findEnv_cons (env : List (List Nat × Nat × Ps)) (x : List Nat) (slot :
     findEnv ((x, slot, p) :: env) y = if x == y then some (slot, p) else findEnv env y := by
   unfold findEnv; simp only [List.find?_cons]; split <;> simp_all
 
-/-- a typed, non-input, non-Nat binding extends the context relation -/
-theorem CxRel.push {st st' : St} {cx : Cx} {x : List Nat} {slot : Nat} {s : Sh} (hc : CxRel st cx) (hs : s ≠ .nt)
+/-- a typed, non-input binding extends the context relation -/
+theorem CxRel.push {st st' : St} {cx : Cx} {x : List Nat} {slot : Nat} {s : Sh} (hc : CxRel st cx)
     (hb : st'.binds = st.binds ++ [⟨x, slot, some s, false⟩]) (hd : st'.defs = st.defs)
     (hcu : st'.cur = st.cur) (har : st'.arm = st.arm) :
     CxRel st' { cx with env := (x, slot, .sh s) :: cx.env } := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hc
+  obtain ⟨h2, h3, h4, h5, h6, h7, h8⟩ := hc
   have hps : bdPs ⟨x, slot, some s, false⟩ = some (.sh s) := by
-    unfold bdPs; cases s <;> simp_all
-  refine ⟨?_, ?_, ?_, by rw [hd]; exact h4, by rw [hd]; exact h5, h6, by rw [hcu, har]; exact h7, by rw [hd]; exact h8⟩
-  · intro y bd hy; rw [hb, findB_push] at hy; split at hy
-    · cases hy; rfl
-    · exact h1 y bd hy
+    simp [bdPs]
+  refine ⟨?_, ?_, by rw [hd]; exact h4, by rw [hd]; exact h5, h6, by rw [hcu, har]; exact h7, by rw [hd]; exact h8⟩
   · intro y bd hy hi; rw [hb, findB_push] at hy; split at hy
     · cases hy; cases hi
     · exact h2 y bd hy hi
@@ -494,7 +537,7 @@ theorem CxNN.push {st st' : St} {bd : Bd} (h : CxNN st) (hbd : ShNN bd.sh) (hb :
 
 theorem pExpr_let {f cx tl x r nx} : pExpr (f + 1) cx tl (.k 2 :: .id x :: .k 9 :: r) nx =
     (pExpr f cx false r nx).bind fun (v, tv, r1, nx1) =>
-      match tyShape tv, r1 with
+      match tyLet tv, r1 with
       | some s, .k 13 :: r2 =>
         (pExpr f { cx with env := (x, nx1, .sh s) :: cx.env } tl r2 (nx1 + s.width)).bind fun (b, tb, r3, nx3) =>
           if tb = .inp then none else some (.letE nx1 s.width v b, tb, r3, nx3)
@@ -505,22 +548,46 @@ theorem letNode_toNd {s w : Nat} {sh : Option Sh} {p : Bool} {v b : RN} (hv : v.
     (RN.mk 5 s w sh p [v, b]).toNd = .letE s w v.toNd b.toNd := by
   rw [RN.toNd_mk]; simp [RN.toNdL, hv, hb]
 
-/-- the value of a `let` has a storable ParSpec shape equal to its machine shape -/
-theorem let_shape {v : RN} {tv : Ty} {s : Sh} (hrel : TyRel v tv) (hsh : v.sh = some s) (hnn : s.nnt = true) (hnt : s ≠ .nt)
-    (hb : tv ≠ .bot) (hi : tv ≠ .inp) : tyShape tv = some s := by
+/-- a tuple's or a field's ParSpec shape is its machine shape (a plain number: UInt64) -/
+theorem fld_shape {v : RN} {tv : Ty} (hrel : TyRel v tv) (hnn : (v.sh.getD .uw).nnt = true) (hnt : v.sh.getD .uw ≠ .nt)
+    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyShape tv = some (v.sh.getD .uw) := by
+  have e := hrel.shE hb hp
+  rw [e] at hnn hnt ⊢
   cases tv with
-  | s s' => rw [hrel.1] at hsh; cases hsh; simp [tyShape, Sh.hasN_of_nnt hnn hnt]
-  | lit => rw [hrel.1] at hsh; cases hsh; rfl
-  | inp => exact absurd rfl hi
+  | s s => simp only [tyS, Option.getD_some] at hnn hnt ⊢; simp [tyShape, Sh.hasN_of_nnt hnn hnt]
+  | lit => rfl
+  | inp => rw [hrel.1] at hi; cases hi
   | bot => exact absurd rfl hb
 
+/-- the variable of a `let` has the value's machine shape (a plain number: Nat) -/
+theorem let_shape {v : RN} {tv : Ty} (hrel : TyRel v tv) (hnn : ShNN v.sh)
+    (hb : tv ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false) : tyLet tv = some (v.sh.getD .nt) := by
+  have e := hrel.shE hb hp
+  rw [e] at hnn ⊢
+  cases tv with
+  | s s =>
+    by_cases h : s = .nt
+    · subst h; rfl
+    · have : tyLet (.s s) = tyShape (.s s) := by cases s <;> first | rfl | exact absurd rfl h
+      rw [this]; simp only [tyS, Option.getD_some]; simp [tyShape, Sh.hasN_of_nnt (hnn s rfl) h]
+  | lit => rfl
+  | inp => rw [hrel.1] at hi; cases hi
+  | bot => exact absurd rfl hb
+
+theorem cw_getD (o : Option Sh) : cw o = (o.getD .nt).width := by cases o <;> rfl
+
+theorem ShNN.getD {o : Option Sh} (h : ShNN o) {d : Sh} (hd : d.nnt = true) : (o.getD d).nnt = true := by
+  cases o with
+  | none => exact hd
+  | some s => exact h s rfl
+
 theorem body_rel {t a w : Nat} {sh : Option Sh} {p : Bool} {kids : List RN} {b : RN} {tb : Ty}
-    (hrel : TyRel b tb) (hsh : sh = b.sh) (hp : p = b.pend) (hi : tb ≠ .inp) (ht : t ≠ 1 ∧ t ≠ 2) :
+    (hrel : TyRel b tb) (hsh : sh = b.sh) (hp : p = b.pend) (hi : tb ≠ .inp) (ht : t ≠ 1 ∧ t ≠ 2 ∧ t ≠ 6) :
     TyRel (RN.mk t a w sh p kids) tb := by
   subst hsh hp
   cases tb with
-  | s s => exact ⟨hrel.1, by simp [RN.isInp, RN.tag, ht.2], by simp [RN.tag, ht.1]⟩
-  | lit => exact ⟨hrel.1, by simp [RN.isInp, RN.tag, ht.2]⟩
+  | s s => exact ⟨hrel.1, by simp [RN.isInp, RN.tag, ht.2.1], by simp [RN.tag, ht.1]⟩
+  | lit => exact ⟨by simp [RN.isInp, RN.tag, ht.2.1], by simp [RN.tag, ht.2.2], hrel.2.2⟩
   | inp => exact absurd rfl hi
   | bot => exact hrel
 
@@ -561,17 +628,15 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       | 0, hV => exact absurd hV.zero_nil.1 (by simp)
       | nV + 1, hV =>
       obtain ⟨k4, st4, hs4, h4⟩ := hV.head
-      obtain ⟨r2, v', rest, hr2, hv4, hnt, rfl, rfl⟩ := letSemi_inv hs4
+      obtain ⟨r2, v', rest, hr2, hv4, rfl, rfl⟩ := letSemi_inv hs4
       rw [hpV.vals] at hv4; injection hv4 with hv4 hrest; subst hv4 hrest
       simp only [List.cons_append, List.nil_append] at h4
-      obtain ⟨s, hsv, hsnn⟩ := hnvV
-      have hsnt : s ≠ .nt := by rintro rfl; exact hnt hsv
       -- the body, in the extended context
-      have hcB : CxRel { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, v.sh, false⟩] }
-          { cx with env := (x, stV.nx, .sh s) :: cx.env } :=
-        CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) hsnt (by simp [hsv]) rfl rfl rfl
-      have hnB : CxNN { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, v.sh, false⟩] } :=
-        CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) ⟨s, hsv, hsnn⟩ rfl rfl rfl
+      have hcB : CxRel { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (v.sh.getD .nt), false⟩] }
+          { cx with env := (x, stV.nx, .sh (v.sh.getD .nt)) :: cx.env } :=
+        CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) rfl rfl rfl rfl
+      have hnB : CxNN { stV with toks := r2, nx := stV.nx + cw v.sh, binds := stV.binds ++ [⟨x, stV.nx, some (v.sh.getD .nt), false⟩] } :=
+        CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => by cases h; exact hnvV.getD rfl) rfl rfl rfl
       obtain ⟨b, stB, nB, hnB', hpB, hltB, hB, hstopB, hnvB, hspB⟩ :=
         hE nV (by omega) (bm (md == 1)) _ _ fin _ (by cases md == 1 <;> simp [bm]) h4 hcB hnB
       match nB, hB with
@@ -606,11 +671,11 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       have hnv := hni v (by simp); have hnb := hni b (by simp)
       have dV := hpV.defs; have cV := hpV.cur; have dB := hpB.defs; have cB := hpB.cur
       simp only at dV cV dB cB
-      obtain ⟨tv, htv, _, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
+      obtain ⟨tv, htv, hptv, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
       obtain ⟨tb, htb, hptb, hSPb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
       have hbi : tb ≠ .inp := by rintro rfl; rw [htb.1] at hnb; cases hnb
       refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, ?_, fun f hf hG => ?_⟩
-      · intro hc'; rw [letNode_toNd hnv hnb] at hc'; simp only [Nd.tailCont] at hc'; exact hptb hc'
+      · show _ = b.pend; rw [letNode_toNd hnv hnb]; exact hptb
       · intro hm1; rw [letNode_toNd hnv hnb]; exact hSPb (bm_eq_one.mpr hm1)
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       have hGV : Gd 0 v stV.toks := by simp [Gd]
@@ -623,11 +688,10 @@ theorem expr_let {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x r}
       rw [hopB] at pB
       simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
       have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
-      have hvi : tv ≠ .inp := by rintro rfl; rw [htv.1] at hnv; cases hnv
-      have hshape := let_shape htv hsv hsnn hsnt hvb hvi
+      have hshape := let_shape htv hnvV hvb hnv (pend_of hptv pV)
       rw [ht, pExpr_let, pV]; simp only [Option.bind_some, hshape, hr2]
-      rw [hsv] at pB; simp only [cw] at pB
-      rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, hsv, cw]
+      rw [cw_getD] at pB
+      rw [pB]; simp only [Option.bind_some, hbi, ite_false, letNode_toNd hnv hnb, hsL, cw_getD]
       simp [hstL]
     · simp at hx
   | ifs _ ht' => rw [ht] at ht'; cases ht'
@@ -710,18 +774,17 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     simp only [Option.some.injEq] at hv7 hr2 hx'; subst hx'
     rw [hpV.vals] at hv7; injection hv7 with hv7 hrest; subst hv7 hrest
     simp only [List.cons_append, List.nil_append] at h7
-    obtain ⟨s, hsv', hsnn⟩ := hnvV
-    rw [hsv] at hsv'; cases hsv'
+    have hsnn := hnvV _ hsv
     simp only [Sh.nnt, Bool.and_eq_true, bne_iff_ne, ne_eq] at hsnn
     obtain ⟨⟨⟨hl, hrr⟩, hlnn⟩, hrnn⟩ := hsnn
     -- the body, in the context extended by both components
     have hc1 : CxRel { stV with binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩] } { cx with env := (x, stV.nx, .sh l) :: cx.env } :=
-      CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) hl rfl rfl rfl rfl
-    have hcB := CxRel.push (x := y) (slot := stV.nx + l.width) hc1 hrr
+      CxRel.push (CxRel.transport (st' := stV) hc (by rw [hpV.binds]) (by rw [hpV.defs]) (by rw [hpV.cur]) (by rw [hpV.arm])) rfl rfl rfl rfl
+    have hcB := CxRel.push (x := y) (slot := stV.nx + l.width) (s := rr) hc1
       (st' := { stV with toks := r2, nx := stV.nx + cw v.sh, stash := some x, binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩, ⟨y, stV.nx + l.width, some rr, false⟩] }) (by simp) rfl rfl rfl
     have hn1 : CxNN { stV with binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩] } :=
-      CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) ⟨l, rfl, hlnn⟩ rfl rfl rfl
-    have hnB := CxNN.push (bd := ⟨y, stV.nx + l.width, some rr, false⟩) hn1 ⟨rr, rfl, hrnn⟩
+      CxNN.push (CxNN.transport (st' := stV) hnn hpV.binds hpV.defs hpV.cur) (fun s h => by cases h; exact hlnn) rfl rfl rfl
+    have hnB := CxNN.push (bd := ⟨y, stV.nx + l.width, some rr, false⟩) hn1 (fun s h => by cases h; exact hrnn)
       (st' := { stV with toks := r2, nx := stV.nx + cw v.sh, stash := some x, binds := stV.binds ++ [⟨x, stV.nx, some l, false⟩, ⟨y, stV.nx + l.width, some rr, false⟩] }) (by simp) rfl rfl
     obtain ⟨b, stB, nB, hnB', hpB, hltB, hB, hstopB, hnvB, hspB⟩ :=
       hE nV (by omega) (bm (md == 1)) _ _ fin _ (by cases md == 1 <;> simp [bm]) h7 hcB hnB
@@ -756,11 +819,11 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     have hnv := hni v (by simp); have hnb := hni b (by simp)
     have dV := hpV.defs; have cV := hpV.cur
     simp only at dV cV
-    obtain ⟨tv, htv, _, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
+    obtain ⟨tv, htv, hptv, _, hfV⟩ := hspV (by have := hvt.kid (k := v) (by simp); simpa [ParRun.rows] using this)
     obtain ⟨tb, htb, hptb, hSPb, hfB⟩ := hspB (by have := hvt.kid (k := b) (by simp); simpa [ParRun.rows, dV, cV] using this)
     have hbi : tb ≠ .inp := by rintro rfl; rw [htb.1] at hnb; cases hnb
     refine ⟨tb, body_rel htb rfl rfl hbi (by decide), ?_, ?_, fun f hf hG => ?_⟩
-    · intro hc'; rw [letNode_toNd hnv hnb] at hc'; simp only [Nd.tailCont] at hc'; exact hptb hc'
+    · show _ = b.pend; rw [letNode_toNd hnv hnb]; exact hptb
     · intro hm1; rw [letNode_toNd hnv hnb]; exact hSPb (bm_eq_one.mpr hm1)
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have hGV : Gd 0 v stV.toks := by simp [Gd]
@@ -773,9 +836,9 @@ theorem expr_letpair {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md ks st fin cx x
     rw [hopB] at pB
     simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at pV
     have hvb : tv ≠ .bot := (nobot g).1 _ _ _ _ pV
-    have hvi : tv ≠ .inp := by rintro rfl; rw [htv.1] at hnv; cases hnv
     have hnnt : (Sh.p l rr).nnt = true := by simp [Sh.nnt, hl, hrr, hlnn, hrnn]
-    have hshape := let_shape htv hsv hnnt (by simp) hvb hvi
+    have hshape := fld_shape htv (by rw [hsv]; exact hnnt) (by rw [hsv]; simp) hvb hnv (pend_of hptv pV)
+    rw [hsv, Option.getD_some] at hshape
     rw [ht, pExpr_letpair, pV]; simp only [Option.bind_some, hshape, hr2]
     rw [hsv] at pB; simp only [cw, Sh.width] at pB
     simp only [Nat.add_assoc]

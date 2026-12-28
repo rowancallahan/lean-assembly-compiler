@@ -28,7 +28,7 @@ theorem emitXs_chk {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h
@@ -87,7 +87,7 @@ theorem emitXs_lay {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
   simp only [hl, hmd] at h
   by_cases hn : NumSpec.numOkP as = true
   · simp only [hn, Bool.not_true, Bool.false_eq_true, ite_false] at h
-    rcases he : emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) with _ | o' <;>
+    rcases he : emitAll ds 0 as (sideLets toks, sideNils toks) with _ | o' <;>
       rw [he] at h <;> simp only at h
     · cases h
     rw [ite_eq_left trivial] at h

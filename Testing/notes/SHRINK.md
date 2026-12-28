@@ -21,7 +21,7 @@ Measured on `keep_round1_enumall` b3ffaba42 (731,184 B, 2026-12-28) on whole sel
 
 ## Built (2026-12-28, `keep_round1_optionbuild`)
 
-`def t26 (o : Buf) (a : UInt64) : Buf := bpush o a` in `Dsg.lean`, used by every `t` def (`Dsg.lean`, `Typ.lean`): 740,380 to **718,464 bytes, −21,916**.
+`def t26 (o : Buf) (a : UInt64) : Buf := bpush o a` in `Dsg.lean`, used by every `t` def (`Dsg.lean`, `Typ.lean`): 740,380 to **718,464 bytes, −21,916** (711,492 with `keep_round1_batch_natbuf` merged).
 * **Proofs:** `attribute [reducible] t26` is enough for `simp`; only `rw` and hand-written copies of the code had to spell `t26` (about 130 replaced words, no new lemma). The source builders drop the `attribute` line.
 * **Speed:** `speed.py` cannot see this change: its inputs use no sugar, so the `t` stages pass them through and the counts are equal to the digit. On programs with sugar (M):
   the natural kernels +0.06 %, `examples_syntax` +0.21 %, 405 probe programs +0.01 %, worst single file +0.32 %. The +0.9 % above was measured before the scans `t350`, `t351`.

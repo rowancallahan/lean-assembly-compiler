@@ -563,7 +563,7 @@ theorem reads_of {src : List UInt8} {w ts : List UInt64} {k : List Tok} {ds : Li
     (hx' : lexN src = some w) (hd : DsSpec.ds w = some ts) (ht : tokens ts = some k)
     (hp : pDefs (8 * k.length + 8) (k.length + 1) [] k = some (ds, as))
     (hm : (match ds.getLast? with | some d => isMain d | none => false) = true) (hn : NumSpec.numOkP as = true)
-    (he : emitAll ds (as.map (·.kind)) 0 as (sideLets k, sideNils k) = some o)
+    (he : emitAll ds 0 as (sideLets k, sideNils k) = some o)
     (hs : (Nat.beq (o.map (·.1)).eraseDups.length (o.map (·.1)).length && !(o.map (·.1)).any reserved) = true) (hf : namesB o = true)
     (hg : ((ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true)
     (ha : (o.all fun e => ddAllB e.2.2) = true) (hl : LaySpec.layOk src = true) : emitXs src = .ok o := by

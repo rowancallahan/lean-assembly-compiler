@@ -33,7 +33,7 @@ def asgHeap (g : Buf) (a wv n1 z : UInt64) : Buf :=
 
 theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
-    (hw4 : bget g 25 ≠ 4) (hwb : (bget g 25).toNat < 5 + 8192)
+    (hwb : (bget g 25).toNat < 5 + 8192)
     (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) ≠ 1)
     (hcap : ¬ (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)) :
     v133 g a b = v1 (asgHeap g a (bget g 25)
@@ -89,7 +89,7 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
         (d6 + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
   unfold v133 v211 v9 asgHeap
-  simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
+  simp only [beq_iff_eq, hne, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
   · simp only [h5, ite_true]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
@@ -106,7 +106,7 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
 
 theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
-    (hw4 : bget g 25 ≠ 4) (hwb : (bget g 25).toNat < 5 + 8192)
+    (hwb : (bget g 25).toNat < 5 + 8192)
     (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) ≠ 1)
     (hcap : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)) :
     bget (v133 g a b) 0 = 0 := by
@@ -160,7 +160,7 @@ theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) 
         (d6 + bget g 27) pv) 27 jv) (d7 + 8 * bget g 12 + 2) = bget g (d7 + 8 * bget g 12 + 2) :=
     fun x1 x2 x3 z v pv jv => C x1 x2 x3 z v pv jv _ (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega) (by rw [cr2]; omega)
   unfold v133 v211 v9
-  simp only [beq_iff_eq, hne, hw4, k0, k1, ite_false, hgd]
+  simp only [beq_iff_eq, hne, k0, k1, ite_false, hgd]
   by_cases h5 : bget g 25 < 5
   · simp only [h5, ite_true]
     simp only [B11, B27, j4, ite_true, B31', C12, CCR, C6]
@@ -327,6 +327,8 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
     refine {
       nDefs := by rw [cS 12 (by decide) (by decide) (by decide) (by decide)]; exact d12, defsLe := dl, pfreeLe := by rw [e27n]; omega,
       row := fun j hj => ?_, curRow := ?_,
+      below := fun _ j hj => by
+        rw [cDef j (by omega) 5 (by decide) (Or.inl (by omega)), cDef st.defs.length dl' 5 (by decide) (Or.inr ⟨by decide, by decide⟩)]; exact rD.below rfl j hj,
       zeroAbove := fun j h1 h2 k hk => by rw [cDef j h2 k hk (Or.inl (by omega))]; exact dzero j h1 h2 k hk,
       pfreeZero := fun i h1 h2 => by
         rw [e27n] at h1
@@ -393,9 +395,6 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
           simpa using scG
       · rw [c5, e27n]; simp only [List.length_append, List.length_singleton]; omega
 
-theorem ShapeCode.bound {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c.toNat < 5 + 8192 := by
-  cases r <;> first | decide | assumption
-
 theorem ShapeCode.ls_code {h : Buf} {c : UInt64} (r : ShapeCode h c .ls) : c = 3 := by
   cases r; rfl
 
@@ -412,9 +411,6 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
         bget_bset_other _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset_other _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
   unfold v133 v211 v9
   simp only [beq_iff_eq, hne, ite_false, k0, k1]
-  by_cases c4 : bget g 25 = 4
-  · simp only [c4, ite_true]; exact stat0 _ (by omega)
-  simp only [c4, ite_false]
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
   · simp only [cg, ite_true]; exact stat0 _ (by omega)
   simp only [cg, ite_false]
@@ -457,20 +453,17 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have rD : DefsRep g st true := hD ▸ R1.defs
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
   have dead : ∀ X : Buf, X.length = g.length → bget X 0 ≠ 0 → X ≠ bset g 0 0 := fun X _ hx e => hx (by rw [e]; exact stat0 _ (by omega))
-  by_cases c4 : bget g 25 = 4
-  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, ite_true]; exact stat0 _ (by omega)
   by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
-  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, c4, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
+  · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
   have dlt : st.defs.length < ly%cap := by have := rD.curRow; simp only [ite_true] at this; exact this.2
   by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)
-  · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp) hs
-  rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq c4 sc.bound cg hcp] at hs ⊢
+  · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp) hs
+  rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp] at hs ⊢
   -- decode the machine's flags
   have hw3 : bget g 25 = 3 ↔ w = .ls := ⟨fun e => ShapeCode.det (e ▸ sc) .ls, fun e => (e ▸ sc).ls_code⟩
   have hb1 : b = 1 ↔ sz = 1 := ⟨fun e => by rw [← eb, e]; rfl, fun e => UInt64.toNat_inj.mp (by rw [eb, e]; rfl)⟩
   have hv := v201_eq rB i0 16777216 hia (by omega)
   rw [← ha] at hv
-  have hwnt : w ≠ .nt := fun e => c4 (e ▸ sc).nt_code
   have en1 : (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then (1 : UInt64) else 0) =
       b01 (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) := by
     rw [hv]
@@ -502,6 +495,6 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
   have R3 := rep_push (.assign (i0 + 1) sz) (i0.toUInt64 + 1) b R2 rfl ⟨ea1, eb⟩ hs
   refine ⟨[.assign (i0 + 1) sz], _, ?_, R3⟩
-  simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hwnt, ite_eq_right hgj, capN, ↓reduceIte]
+  simp only [stepF, ite_eq_right hne, hw, List.getElem?_eq_getElem hilt, ite_eq_right hgj, capN, ↓reduceIte]
 
 end ParInv

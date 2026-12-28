@@ -22,17 +22,21 @@ theorem ifElse_inv {st k st'} (h : stepF .ifElse st = some (k, st')) :
   inv_auto
 
 theorem mkIte_inv {c st k st'} (h : stepF (.mkIte c) st = some (k, st')) :
-    ∃ e t b a rest, st.vals = e :: t :: b :: a :: rest ∧ a.sh = some .uw ∧ b.sh = some .uw ∧ t.sh = e.sh ∧ k = [] ∧
-      st' = { st with vals := RN.mk 4 c 0 e.sh (t.pend || e.pend) [a, b, t, e] :: rest,
-                      arena := st.arena ++ [RN.mk 4 c 0 e.sh (t.pend || e.pend) [a, b, t, e]] } := by
+    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
+      st' = { st with vals := RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e] :: rest,
+                      arena := st.arena ++ [RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]] } := by
   simp only [stepF] at h
   split at h
   · rename_i e t b a rest hv
     split at h
-    · obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
-      simp at he; obtain ⟨rfl, rfl⟩ := he
-      obtain ⟨_, rfl⟩ := mkNode_inv hm
-      exact ⟨e, t, b, a, rest, hv, ‹_ ∧ _ ∧ _›.1, ‹_ ∧ _ ∧ _›.2.1, ‹_ ∧ _ ∧ _›.2.2, rfl, by simp [hv]⟩
+    · rename_i c1 w hc1 hw
+      split at h
+      · rename_i h1
+        obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
+        simp at he; obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨_, rfl⟩ := mkNode_inv hm
+        exact ⟨e, t, b, a, rest, w, hv, ⟨c1, hc1, h1⟩, hw, rfl, by simp [hv]⟩
+      · simp at h
     · simp at h
   · simp at h
 
@@ -42,9 +46,9 @@ theorem letStart_inv {tl st k st'} (h : stepF (.letStart tl) st = some (k, st'))
   inv_auto
 
 theorem letSemi_inv {x tl st k st'} (h : stepF (.letSemi x tl) st = some (k, st')) :
-    ∃ r v rest, st.toks = .k 13 :: r ∧ st.vals = v :: rest ∧ v.sh ≠ some .nt ∧
+    ∃ r v rest, st.toks = .k 13 :: r ∧ st.vals = v :: rest ∧
       k = [.expr 0 (bm tl), .letEnd st.nx st.binds.length] ∧
-      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, v.sh, false⟩] } := by
+      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, some (v.sh.getD .nt), false⟩] } := by
   inv_auto
 
 theorem letEnd_inv {s d st k st'} (h : stepF (.letEnd s d) st = some (k, st')) :
@@ -89,7 +93,7 @@ theorem tupRest_inv {st k st'} (h : stepF .tupRest st = some (k, st')) :
   inv_auto
 
 theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
-    ∃ y x rest l r, st.vals = y :: x :: rest ∧ x.sh = some l ∧ y.sh = some r ∧ x.pend = false ∧ y.pend = false ∧
+    ∃ y x rest l r, st.vals = y :: x :: rest ∧ x.sh.getD .uw = l ∧ y.sh.getD .uw = r ∧ x.pend = false ∧ y.pend = false ∧
       l ≠ .nt ∧ r ≠ .nt ∧ k = [] ∧
       st' = { st with ty := some (.p l r), vals := RN.mk 6 2 0 (some (.p l r)) false [x, y] :: rest,
                       arena := st.arena ++ [RN.mk 6 2 0 (some (.p l r)) false [x, y]] } := by
@@ -97,18 +101,15 @@ theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
   split at h
   · rename_i y x rest hv
     split at h
-    · rename_i l r hl hr
-      split at h
+    · simp at h
+    · split at h
       · simp at h
       · split at h
         · simp at h
-        · split at h
-          · simp at h
-          obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
-          simp at he; obtain ⟨rfl, rfl⟩ := he
-          obtain ⟨_, rfl⟩ := mkNode_inv hm
-          refine ⟨y, x, rest, l, r, hv, hl, hr, ?_, ?_, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
-    · simp at h
+        obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
+        simp at he; obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨_, rfl⟩ := mkNode_inv hm
+        refine ⟨y, x, rest, _, _, hv, rfl, rfl, ?_, ?_, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
   · simp at h
 
 theorem expr_eq (m md : Nat) (st : St) : stepF (.expr m md) st = some ([.prim md, .binLoop m], st) := rfl

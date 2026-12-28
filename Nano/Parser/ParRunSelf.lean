@@ -8,7 +8,7 @@ theorem selfArgs_inv {nt st k st'} (h : stepF (.selfArgs nt) st = some (k, st'))
     let j := st.cur.params.length - 1
     let k0 := st.cur.kd - 1
     (nt = true ∧ k = [.args (.df st.defs.length) k0, .cntArg, .args (.df st.defs.length) (j - k0), .argCheck (.df st.defs.length) j, .mkCall (.df st.defs.length) (j + 1)] ∧
-      st' = leaf st 2 0 1 .nt) ∨
+      st' = leaf st 2 0 1 (some .nt)) ∨
     (nt = false ∧ k = [.args (.df st.defs.length) k0, .cntArg, .args (.df st.defs.length) (j - k0), .argCheck (.df st.defs.length) j, .mkCont st.defs.length j] ∧ st' = st) := by
   simp only [stepF] at h
   cases nt
@@ -16,7 +16,7 @@ theorem selfArgs_inv {nt st k st'} (h : stepF (.selfArgs nt) st = some (k, st'))
   · simp only [ite_true, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact .inl ⟨rfl, rfl, rfl⟩
 
 theorem cntArg_inv {st k st'} (h : stepF .cntArg st = some (k, st')) :
-    ∃ fn r bd, st.toks = .id fn :: r ∧ findB st.binds fn = some bd ∧ bd.sh = some .nt ∧ k = [] ∧ st' = { st with toks := r } := by
+    ∃ fn r bd, st.toks = .id fn :: r ∧ findB st.binds fn = some bd ∧ bd.sh = none ∧ k = [] ∧ st' = { st with toks := r } := by
   simp only [stepF] at h
   split at h
   · split at h
@@ -43,7 +43,7 @@ theorem selfA_run {N n k m : Nat} (hE : ∀ n' < N, ExprSpec n') {cx : Cx} {c c'
       st3.binds = st.binds ∧ st3.defs = st.defs ∧ st3.cur = st.cur ∧ st3.arm = st.arm ∧ st3.all = st.all ∧ st3.out = st.out ∧
       st3.toks.length < st.toks.length ∧ st.nx ≤ st3.nx ∧ (∀ v ∈ vs, ShNN v.sh) ∧
       ((∀ v ∈ vs, VT (rows st) v) → ∃ vts : List (RN × Ty), vts.map (·.1) = vs ∧
-        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ (p.1.tag = 9 → p.1.a = 1 → p.2 = .s .nt)) ∧
+        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ p.1.pend = false) ∧
         ∀ ps, ArgsMatch ps vts → ∀ f, 4 * st.toks.length + 2 ≤ f →
           pSelfA f cx ps st.toks st.nx = some (vts.map (fun p => (p.1.toNd, p.2)), st3.toks, st3.nx)) := by
   obtain ⟨st1, m1, n1, hat1, hn1, hk1⟩ := args_run _ h
@@ -109,16 +109,16 @@ theorem nodeOK_spair {ds : List DefR} {k : Nat} {kids : List RN} (h : nodeOK ds 
 
 /-- fix M: a CONTINUE over one non-tuple state is checked against the last row like a tuple -/
 theorem nodeOK_cont1 {ds : List DefR} {sh : Option Sh} {c : RN} (h : nodeOK ds (RN.mk 11 0 0 sh true [c]) = true)
-    (hc : c.sh.isSome = true) :
+    (hc : c.tag = 6 → c.sh.isSome = true) :
     ∃ d, ds.getLast? = some d ∧ d.params.length = [c].length + 1 ∧ inpMatch d.params.tail false [c] = true := by
   obtain ⟨t, a, b, s, p, ks⟩ := c
-  simp only [RN.sh] at hc
-  obtain ⟨s0, rfl⟩ : ∃ s0, s = some s0 := by cases s <;> simp_all
+  have hc : ¬ (t = 6 ∧ s = none) := fun ⟨h1, h2⟩ => by subst h1 h2; simp [RN.tag, RN.sh] at hc
   cases hd : ds.getLast? with
-  | none => simp [nodeOK, RN.tag, RN.kids, RN.sh, hd] at h
+  | none => simp [nodeOK, RN.tag, RN.kids, RN.sh, hd] at h; exact absurd h.2 hc
   | some d =>
     simp [nodeOK, RN.tag, RN.kids, RN.sh, hd] at h
-    exact ⟨d, rfl, by simpa using h.2.1, h.2.2⟩
+    have h3 := h.2.resolve_left hc
+    exact ⟨d, rfl, by simpa using h3.1, h3.2⟩
 
 theorem dropInp_ne_nil {ps : List Ps} {as : List Nd} (hl : ps.length = as.length) {i : Nat} (hi : i < ps.length)
     (hp : ps[i] ≠ .inp) : dropInp ps as ≠ [] := by
@@ -270,17 +270,17 @@ theorem self_core {cx : Cx} {st st2 st3 : St} {x : List Nat} {r1 : List Tok} {vs
     (hd : st3.defs = st.defs) (hcu : st3.cur = st.cur) (hrw2 : rows st2 = rows st) (hr1 : st2.toks = r1) (hnx2 : st2.nx = st.nx)
     (hok : ∀ i, i < st.cur.params.length - 1 → argOK st3 (.df st.defs.length) i)
     (hsps : (∀ v ∈ vs, VT (rows st2) v) → ∃ vts : List (RN × Ty), vts.map (·.1) = vs ∧
-        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ (p.1.tag = 9 → p.1.a = 1 → p.2 = .s .nt)) ∧
+        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ p.1.pend = false) ∧
         ∀ ps, ArgsMatch ps vts → ∀ f, 4 * st2.toks.length + 2 ≤ f →
           pSelfA f cx ps st2.toks st2.nx = some (vts.map (fun p => (p.1.toNd, p.2)), st3.toks, st3.nx)) :
     ∃ sps, cx.self = some (x, sps) ∧ sps.length = vs.length ∧ sps ≠ [] ∧
       (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ st.cur.res = some cx.sres ∧
       findEnv cx.env x = none ∧
       ((∀ v ∈ vs, VT (rows st) v) → ∃ vts : List (RN × Ty), vts.map (·.1) = vs ∧
-        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ (p.1.tag = 9 → p.1.a = 1 → p.2 = .s .nt)) ∧ (InpPair sps vs →
+        (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ p.1.pend = false) ∧ (InpPair sps vs →
           RN.toNdL vs = dropInp sps (vts.map (fun p => p.1.toNd)) ∧
           ∀ g, 4 * r1.length + 2 ≤ g → pSelfA g cx sps r1 st.nx = some (vts.map (fun p => (p.1.toNd, p.2)), st3.toks, st3.nx))) := by
-  obtain ⟨sps, hself, hsne, hpar, hinv, hnnp, hres, -, -⟩ := hc.self harm
+  obtain ⟨sps, hself, hsne, hpar, hinv, hres, -, -⟩ := hc.self harm
   rw [hcn] at hself
   have hspl : sps.length = st.cur.params.length - 1 := by
     have := congrArg List.length hpar; simpa using this
@@ -311,7 +311,7 @@ theorem self_core {cx : Cx} {st st2 st3 : St} {x : List Nat} {r1 : List Tok} {vs
       simpa [List.getElem?_eq_getElem i2, List.getElem?_eq_getElem i3] using this
     obtain ⟨f1, f2, f3⟩ := hfacts _ (List.getElem_mem i2)
     rw [hvi] at f1 f3
-    exact tyMatch_of2 f1 f2 f3 (hnnp _ (List.getElem_mem i1)) (by have := hinp.get idx i1 i3; simpa using this) hcond
+    exact tyMatch_of2 f1 f2 f3 (by have := hinp.get idx i1 i3; simpa using this) hcond
   refine ⟨?_, fun g hg => ?_⟩
   · rw [toNdL_dropInp hinp, ← hmap]; simp [Function.comp_def]
   · have := hpargs sps hm g (by rw [hr1, hnx2] at *; omega)
@@ -371,7 +371,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     · exact absurd (findD_lt hj) (by omega)
   have hmemR : st.cur ∈ rows st := List.mem_of_getElem? (rows_last st)
   obtain ⟨hj1, hsj, hsjl⟩ : 1 ≤ st.cur.params.length - 1 ∧ cx.sj = st.cur.kd - 1 ∧ st.cur.kd - 1 ≤ st.cur.params.length - 1 := by
-    obtain ⟨sps, _, hsne, hpar, _, _, _, hkd, hsl⟩ := hc.self harm
+    obtain ⟨sps, _, hsne, hpar, _, _, hkd, hsl⟩ := hc.self harm
     have : sps.length ≠ 0 := fun h0 => hsne (List.eq_nil_of_length_eq_zero h0)
     have := congrArg List.length hpar; simp at this; omega
   rcases hk with ⟨hnt', rfl, rfl⟩ | ⟨hnt', rfl, rfl⟩
@@ -384,7 +384,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     replace hcu : st3.cur = st.cur := hcu
     obtain ⟨hok, n3, hnq, hk3⟩ := argCheck_run _ hk
     obtain ⟨sps, hself, hspl, hsne, hinv, hres, henv, hcore⟩ :=
-      self_core (st3 := st3) (st2 := leaf { st with toks := r } 2 0 1 .nt) (r1 := r) (vs := vs) (base := RN.mk 2 0 1 (some .nt) false [] :: st.vals)
+      self_core (st3 := st3) (st2 := leaf { st with toks := r } 2 0 1 (some .nt)) (r1 := r) (vs := vs) (base := RN.mk 2 0 1 (some .nt) false [] :: st.vals)
         hc harm hb hcn (by simpa [leaf] using hvals) (by omega) hd hcu rfl rfl rfl (by simpa using hok) (by simpa [rows, leaf] using hsps)
     match n3, hk3 with
     | 0, hk3 => exact absurd hk3.zero_nil.1 (by simp)
@@ -425,7 +425,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
           .call st.defs.length (.loc 0 1 :: dropInp sps (vts.map (fun p => p.1.toNd))) := by
         rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
       refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
-        fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun hm => absurd hm hmd, fun f hf' _ => ?_⟩
+        (by show _ = false; rw [htn]; rfl), fun hm => absurd hm hmd, fun f hf' _ => ?_⟩
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       rw [tlS_not_one hmd, ht, pApp_self_nt henv hself, hpargs g (by rw [ht] at hf'; simp at hf' ⊢; omega)]
       simp only [Option.map_some, List.map_map]
@@ -466,7 +466,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
           rw [← hdn]; simp [RN.toNd, RN.toNdL_cons, selfLoc_isInp, hl0]
         have hne : RN.toNdL vs ≠ [] := toNdL_ne_nil (by omega)
         refine ⟨.s cx.sres, ⟨by simpa [RN.sh] using hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
-          fun hc' => by rw [htn] at hc'; simp [Nd.tailCont] at hc', fun _ => ?_, fun f hf' _ => ?_⟩
+          (by show _ = false; rw [htn]; rfl), fun _ => ?_, fun f hf' _ => ?_⟩
         · rw [htn]; simp only [Nd.SP]
           rintro ⟨_, hl⟩
           rw [hdn] at hne
@@ -499,14 +499,14 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
       have hinp : InpPair sps vs := by
         by_cases h1 : st.cur.params.length - 1 = 1
         · have e := hc1 (by omega)
-          have hcs : c.sh.isSome = true := by
+          have hcs : c.tag = 6 → c.sh.isSome = true := by
             obtain ⟨⟨c', ty⟩, hcm, rfl⟩ : ∃ q ∈ vts, q.1 = c := by
               have : c ∈ vts.map (·.1) := by rw [hmap, e]; simp
               simpa using this
             obtain ⟨f1, f2, _⟩ := hfacts _ hcm
             cases ty with
             | s s => simp [f1.1]
-            | lit => simp [f1.1]
+            | lit => exact fun h => absurd h f1.2.1
             | inp => simp [f1.2]
             | bot => exact absurd rfl f2
           obtain ⟨d, hd1, _, hm⟩ := nodeOK_cont1 hvt.self hcs
@@ -534,7 +534,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
         by_cases h1 : st.cur.params.length - 1 = 1
         · have e := hc1 (by omega); subst e; simp [RN.toNdL, hci, mkPairFlat]
         · rw [hc2 (by omega), toNd_spair]
-      refine ⟨.bot, rfl, fun _ => rfl, fun _ => by rw [htn]; trivial, fun f hf' _ => ?_⟩
+      refine ⟨.bot, rfl, (by show _ = true; rw [htn]; rfl), fun _ => by rw [htn]; trivial, fun f hf' _ => ?_⟩
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       have e1 : tlS 1 ({ st3 with vals := RN.mk 11 0 0 st.cur.res true [c] :: st.vals, arena := ar } : St).toks = true := by
         simp [tlS, hno]

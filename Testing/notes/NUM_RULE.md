@@ -5,7 +5,10 @@ Proof that the code follows the rule: `NumSound.lean` (`u10_sound`). It replaces
 
 ## The rule
 
-Lean decides late whether a plain number is a `Nat` or a `UInt64`; nano always computes with `UInt64`. So nano must refuse a program when it cannot be sure.
+Lean decides late whether a plain number is a `Nat` or a `UInt64`. nano's parser reads the type off at once, so nano must refuse a program when it cannot be sure.
+
+**Since NAT_STEP3.md part 3a the rule no longer knows `Nat`**: that `Nat` and `UInt64` never mix is now checked by the parser's types (`ParSpec`), and the rule only says when a
+plain number may still wait for its type. Where this note speaks of a list of `Nat` variables, or of rule 4 as part of `NumSpec`, it describes the state before 3a.
 
 1. A plain number is a `UInt64` where its type is known from outside: an argument, a def's result, a branch or the end of a `let` block there, a shift amount.
 2. It is also a `UInt64` in an operator tree or comparison with an operand of known type, if no operand to its right contains a shift, a `let` or a `match`.

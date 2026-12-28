@@ -19,10 +19,10 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
     exact hres e he
-  obtain ⟨ds, ns, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he
+  obtain ⟨ds, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
+  obtain ⟨hol, hspec⟩ := emitAll_spec he
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem he0
-  obtain ⟨di, ty, v, nat, b, e1, e2, e3, e4⟩ := hsp j (by omega)
+  obtain ⟨di, ty, v, b, e1, e2, e3, e4⟩ := hsp j (by omega)
   rw [List.getElem?_eq_getElem hj, hje] at e2
   simp only [Option.some.injEq] at e2
   subst e2
@@ -44,7 +44,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
         nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
       intro i d hi
       have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-      obtain ⟨di, ty, v, nat, b, f1, f2, f3⟩ := hspec i hil
+      obtain ⟨di, ty, v, b, f1, f2, f3⟩ := hspec i hil
       simp only [Nat.zero_add] at f1
       rw [hi] at f1; cases f1
       have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? f2

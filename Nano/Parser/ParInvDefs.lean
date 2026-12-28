@@ -399,7 +399,7 @@ theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : L
   · rw [hD]
     refine {
       nDefs := by rw [w 12 (by decide), v12]; exact d12, defsLe := dlt, pfreeLe := by rw [w 27 (by decide), v27]; exact d27,
-      row := fun j hj => ?_, curRow := ?_, zeroAbove := fun j h1 h2 => ?_, pfreeZero := fun i h1 h2 => ?_, shRows := ?_, hashRows := ?_ }
+      row := fun j hj => ?_, curRow := ?_, below := ?_, zeroAbove := fun j h1 h2 => ?_, pfreeZero := fun i h1 h2 => ?_, shRows := ?_, hashRows := ?_ }
     · have hj : j < st.defs.length := hj
       obtain ⟨rr, rs⟩ := drows j hj
       refine ⟨rowRep_frame' rr (fun k hk => ?_) (fun i a b => big i a (by have := hz.1; omega)) et hn es, ?_⟩
@@ -433,6 +433,18 @@ theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : L
       · rw [rz 6 (by decide) (by decide) (by decide) (by decide)]; rfl
       · rw [c5]; simp [DefR.fresh]; omega
       · rw [c5, w 27 (by decide), v27]; simp [DefR.fresh]
+    · intro _ j hj
+      have hj : j < st.defs.length := hj
+      have rs := (drows j hj).2
+      rw [hj'] at vR5
+      rw [rc 5 (by decide), vR5, oth (d7 + 8 * j.toUInt64 + 5) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega) (by rw [defCell j (by omega) 5 (by decide)]; (try simp) <;> omega)
+          (by rw [defCell j (by omega) 5 (by decide)]; have := hz.1; (try simp) <;> omega)]
+      exact rs
     · have h1 : st.defs.length < j := h1
       exact fun k hk => by
         rw [oth _ (by rw [defCell j h2 k hk]; omega) (by rw [defCell j h2 k hk]; omega) (by rw [defCell j h2 k hk]; omega)

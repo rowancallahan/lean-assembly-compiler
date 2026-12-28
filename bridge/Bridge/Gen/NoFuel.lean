@@ -347,11 +347,11 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     exact OK_iteX _ _ _ _ (na j (GD_mono hg' (by simp_all))) (nb j (GD_mono hg' (by simp_all)))
       (nt j (GD_mono hg' (by simp_all))) (ne j (GD_mono hg' (by simp_all)))
   let_ := by
-    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ _ n1 nb j hg
+    intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ n1 nb j hg
     have hg' : GD j bs (ncs cx e1 && ncs cx b) := by simpa [ncs, ncsL] using hg
     exact OK_lt (OK_shTy _ _) (n1 j (GD_mono hg' (by simp_all))) (nb (j + 1) (GD_push _ (GD_mono hg' (by simp_all))))
   letp := by
-    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ _ n1 nb j hg
+    intro bs exp s w e1 b x1 l r bx bsh R _ _ _ _ _ n1 nb j hg
     have hg' : GD j bs (ncs cx e1 && ncs cx b) := by simpa [ncs, ncsL] using hg
     have h1 := n1 j (GD_mono hg' (by simp_all))
     have hb := nb (j + 2) (GD_push _ (GD_push _ (GD_mono hg' (by simp_all))))
@@ -474,16 +474,16 @@ theorem binders_pos {ps : List Ps} (cj : Nat) (h : ps.head? = some .fuel) : 0 < 
 CONTINUE-free zero arm (the parser parses the zero arm with no self call), the zero body `zx` does not mention the
 fuel parameter (index `bs.length - 1 - cj`, `cj` its place among the parameters) and the succ body `sx` does not mention it
 either (one more, under the succ binder). The succ arm's CONTINUEs refer to the succ binder (index 0), the predecessor. -/
-theorem emitDef_noFuel {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
-    (h : emitDef defs nat di (.loop z s) = some (ty, v))
-    (hz : ncs (ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) z = true) :
+theorem emitDef_noFuel {defs : List DefI} {di : DefI} {z s : Na} {ty v : X}
+    (h : emitDef defs di (.loop z s) = some (ty, v))
+    (hz : ncs (ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)) z = true) :
     ∃ zx sx, v = lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
         .bv ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx]) ∧
       mentions ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj) zx = false ∧
       mentions ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj + 1) sx = false := by
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h hz
   split at h
   · cases h
@@ -506,7 +506,7 @@ theorem emitDef_noFuel {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s 
 
 /-- the zero arm CAN mention the fuel when it contains a CONTINUE (which the parser never produces there): the smallest
 witness, `emit` on `CONTINUE 0` in a def `[fuel, state]` (zero body `f #fuel #state`) -/
-example : ((emit { defs := [], self := ("f", [.sh .uw]), res := .uw, loop := true, nat := fun _ => false }
+example : ((emit { defs := [], self := ("f", [.sh .uw]), res := .uw, loop := true }
     [(1, .sh .uw), (0, .fuel)] (some .uw) (.cont (.const 0))).map fun p => mentions 1 p.1) = some true := by
   decide +kernel
 

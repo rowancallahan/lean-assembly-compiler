@@ -142,7 +142,7 @@ theorem mkNode_arena {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n :
     rw [← List.append_assoc, ← List.flatMap_append, ← List.reverse_append, List.take_append_drop]
   · cases h
 
-theorem leaf_arena (st : St) (t a b : Nat) (s : Sh) (hi : ArenaInv st) : ArenaInv (leaf st t a b s) := by
+theorem leaf_arena (st : St) (t a b : Nat) (s : Option Sh) (hi : ArenaInv st) : ArenaInv (leaf st t a b s) := by
   unfold ArenaInv leaf at *
   refine (hi.append_right _).trans (List.Perm.of_eq ?_)
   simp [nodes, nodesL]
@@ -194,8 +194,8 @@ theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
   | armBind stp i => simp only [stepF, nextA] at h; (repeat' split at h) <;> first | (cases h; done) | (cases h; exact arena_congr rfl rfl hi)
   | afterColon => rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
                   · exact arena_congr rfl rfl hi
-                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact arena_congr rfl rfl hi
-  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact arena_congr rfl rfl hi
+                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl⟩ <;> exact arena_congr rfl rfl hi
+  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl⟩ <;> exact arena_congr rfl rfl hi
   | _ =>
    simp only [stepF, startA] at h <;> (repeat' split at h) <;>
     first
@@ -232,7 +232,7 @@ theorem mkNode_cnt {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
       exact hc _ (by simp; omega)
   · cases h
 
-theorem leaf_cnt (st : St) (t a b : Nat) (s : Sh) (ht : t = 1 ∨ t = 2 ∨ t = 9) (hi : CntInv st) : CntInv (leaf st t a b s) := by
+theorem leaf_cnt (st : St) (t a b : Nat) (s : Option Sh) (ht : t = 1 ∨ t = 2 ∨ t = 9) (hi : CntInv st) : CntInv (leaf st t a b s) := by
   intro m hm
   rcases List.mem_append.mp hm with e | e
   · exact hi m e
@@ -267,15 +267,15 @@ theorem stepF_cnt {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
   | armBind stp i => simp only [stepF, nextA] at h; (repeat' split at h) <;> first | (cases h; done) | (cases h; exact cnt_congr rfl hi)
   | afterColon => rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
                   · exact cnt_congr rfl hi
-                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact cnt_congr rfl hi
-  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact cnt_congr rfl hi
+                  · rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl⟩ <;> exact cnt_congr rfl hi
+  | stateTy => rcases stateF_some h with ⟨r, c, rfl, rfl, -⟩ | ⟨rfl, rfl⟩ <;> exact cnt_congr rfl hi
   | _ =>
    simp only [stepF, startA] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; exact hi)
     | (cases h; exact cnt_congr rfl hi)
-    | (cases h; exact leaf_cnt _ _ _ _ _ (by simp) (cnt_congr rfl hi))
+    | (cases h; refine leaf_cnt _ _ _ _ _ ?_ (cnt_congr rfl hi); first | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr rfl))
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
        | exact mkNode_cnt h2 (by intro ks hk; simp [cntOK, RN.tag, RN.kids, RN.b, hk]) (cnt_congr rfl hi)

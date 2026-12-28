@@ -52,7 +52,7 @@ theorem binLoop_inv {m st k st'} (h : stepF (.binLoop m) st = some (k, st')) :
 
 
 theorem mkBin_inv {op st k st'} (h : stepF (.mkBin op) st = some (k, st')) :
-    ∃ y x rest, st.vals = y :: x :: rest ∧ x.sh = some .uw ∧ y.sh = some .uw ∧ k = [] ∧
+    ∃ y x rest, st.vals = y :: x :: rest ∧ isUS x.sh = true ∧ isUS y.sh = true ∧ k = [] ∧
       st' = { st with vals := RN.mk 3 op 0 (some .uw) false [x, y] :: rest, arena := st.arena ++ [RN.mk 3 op 0 (some .uw) false [x, y]] } := by
   simp only [stepF] at h
   split at h
@@ -68,25 +68,37 @@ theorem mkBin_inv {op st k st'} (h : stepF (.mkBin op) st = some (k, st')) :
 
 theorem CxRel.transport {st st' : St} {cx : Cx} (h : CxRel st cx) (hb : st'.binds = st.binds) (hd : st'.defs = st.defs)
     (hcu : st'.cur = st.cur) (har : st'.arm = st.arm) : CxRel st' cx := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  exact ⟨by rw [hb]; exact h1, by rw [hb]; exact h2, by rw [hb]; exact h3, by rw [hd]; exact h4, by rw [hd]; exact h5, h6,
+  obtain ⟨h2, h3, h4, h5, h6, h7, h8⟩ := h
+  exact ⟨by rw [hb]; exact h2, by rw [hb]; exact h3, by rw [hd]; exact h4, by rw [hd]; exact h5, h6,
     by rw [hcu, har]; exact h7, by rw [hd]; exact h8⟩
 
-theorem TyRel.notInp {v : RN} {ty : Ty} (h : TyRel v ty) (hu : v.sh = some .uw) (hb : ty ≠ .bot) : v.isInp = false := by
+/-- the shape code of a type that is no `bot` -/
+def tyS : Ty → Option Sh | .s s => some s | .inp => some .ls | _ => none
+
+theorem TyRel.shE {v : RN} {ty : Ty} (h : TyRel v ty) (hb : ty ≠ .bot) (hp : v.pend = false) : v.sh = tyS ty := by
+  cases ty with
+  | s s => exact h.1
+  | lit => rcases h.2.2 with h | ⟨h, _⟩
+           · exact h
+           · rw [hp] at h; cases h
+  | inp => exact h.2
+  | bot => exact absurd rfl hb
+
+theorem TyRel.notInp {v : RN} {ty : Ty} (h : TyRel v ty) (hu : isUS v.sh = true) (hb : ty ≠ .bot) : v.isInp = false := by
   cases ty with
   | s s =>
     cases hi : v.isInp
     · rfl
-    · obtain ⟨l, r, rfl⟩ := h.2.1 hi; rw [h.1] at hu; cases hu
-  | lit => exact h.2
-  | inp => rw [h.2] at hu; cases hu
+    · obtain ⟨l, r, rfl⟩ := h.2.1 hi; rw [h.1] at hu; simp [isUS] at hu
+  | lit => exact h.1
+  | inp => rw [h.2] at hu; simp [isUS] at hu
   | bot => exact absurd rfl hb
 
-theorem TyRel.isU {v : RN} {ty : Ty} (h : TyRel v ty) (hu : v.sh = some .uw) (hp : v.pend = false) : isU ty = true := by
+theorem TyRel.isU {v : RN} {ty : Ty} (h : TyRel v ty) (hu : isUS v.sh = true) (hp : v.pend = false) : isU ty = true := by
   cases ty with
-  | s s => rw [h.1] at hu; cases hu; rfl
+  | s s => rw [h.1] at hu; simp [isUS] at hu; subst hu; rfl
   | lit => rfl
-  | inp => rw [h.2] at hu; cases hu
+  | inp => rw [h.2] at hu; simp [isUS] at hu
   | bot => have := h; simp [TyRel] at this; rw [this] at hp; cases hp
 
 theorem pLoop_stop {f cx m a ta ts nx} (hf : 1 ≤ f) (hs : ∀ t r op p, ts = .k t :: r → opInfo t = some (op, p) → p < m) :
@@ -101,7 +113,7 @@ theorem pLoop_stop {f cx m a ta ts nx} (hf : 1 ≤ f) (hs : ∀ t r op p, ts = .
   · rfl
 
 
-def ShNN (o : Option Sh) : Prop := ∃ s, o = some s ∧ s.nnt = true
+def ShNN (o : Option Sh) : Prop := ∀ s, o = some s → s.nnt = true
 
 /-- the tables hold no nested Nat -/
 def CxNN (st : St) : Prop := (∀ bd ∈ st.binds, ShNN bd.sh) ∧ (∀ d ∈ rows st, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
@@ -110,8 +122,13 @@ theorem CxNN.transport {st st' : St} (h : CxNN st) (hb : st'.binds = st.binds) (
     CxNN st' := by
   unfold CxNN ParRun.rows at *; rw [hb, hd, hc]; exact h
 
-/-- a tail CONTINUE inside `v` makes `v` pending (what `binLoop` / `mkPair` test instead of the spec's tail flag) -/
-def PT (v : RN) : Prop := v.toNd.tailCont = true → v.pend = true
+/-- `v` is pending iff it has a tail CONTINUE inside (what `binLoop` / `mkPair` test instead of the spec's tail flag) -/
+def PT (v : RN) : Prop := v.toNd.tailCont = v.pend
+
+theorem pend_of {v : RN} (h : PT v) {f cx ts nx ty r nx'} (hp : pExpr f cx false ts nx = some (v.toNd, ty, r, nx')) : v.pend = false :=
+  h.symm.trans ((notail f).1 _ _ _ _ hp)
+theorem pend_ofB {v : RN} (h : PT v) {f cx m ts nx ty r nx'} (hp : pBin f cx false m ts nx = some (v.toNd, ty, r, nx')) : v.pend = false :=
+  h.symm.trans ((notail f).2.1 _ _ _ _ _ hp)
 
 /-- G5: the tail flag the machine's result corresponds to: a tail primary is parsed as a non-tail one when an operator, a comma,
 or `)` + one of those follows (`opNext`, the lookahead of `mkCont`) -/
@@ -146,11 +163,11 @@ theorem binNode_toNd {op : Nat} {x y : RN} (hx : x.isInp = false) (hy : y.isInp 
   rw [RN.toNd_mk]; simp [RN.toNdL, hx, hy]
 
 theorem PT_bin (op : Nat) (x y : RN) : PT (RN.mk 3 op 0 (some .uw) false [x, y]) := by
-  intro h
-  rw [RN.toNd_mk] at h
-  simp only [show ¬ (3 = 9 ∧ op < 4) by omega, ite_false, show (3 : Nat) ≠ 1 by omega, show (3 : Nat) ≠ 2 by omega, ite_true] at h
-  generalize RN.toNdL [x, y] = l at h
-  rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> simp [Nd.tailCont] at h
+  show _ = false
+  rw [RN.toNd_mk]
+  simp only [show ¬ (3 = 9 ∧ op < 4) by omega, ite_false, show (3 : Nat) ≠ 1 by omega, show (3 : Nat) ≠ 2 by omega, ite_true]
+  generalize RN.toNdL [x, y] = l
+  rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> simp [Nd.tailCont]
 
 theorem VT.kid {ds : List DefR} {t a b : Nat} {s : Option Sh} {p : Bool} {ks : List RN} {k : RN} (h : VT ds (.mk t a b s p ks))
     (hk : k ∈ ks) : VT ds k := fun u hu => h u (kid_nodes_sub hk hu)
@@ -192,7 +209,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
     obtain ⟨v, st', n', hn', hp, hsub, hrun, hstop, hnv, hstay, hspec⟩ :=
       ihL n2 (by omega) (fun n'' hn'' => IHB n'' (by omega)) m ks _ fin cx _ _ _ h3 hv3' hc3
         (CxNN.transport hnn (by rw [hst3]; exact hp2.binds) (by rw [hst3]; exact hp2.defs) (by rw [hst3]; exact hp2.cur))
-        ⟨.uw, rfl, rfl⟩ (fun _ => ⟨hb, PT_bin _ _ _⟩)
+        (fun s h => by cases h; rfl) (fun _ => ⟨hb, PT_bin _ _ _⟩)
     have hrows : rows st3 = rows st := by simp [hst3, rows, hp2.defs, hp2.cur]
     rw [hrows] at hspec
     have hsubb : ∀ u ∈ nodes (RN.mk 3 op 0 (some .uw) false [a, y]), u ∈ nodes v := hsub
@@ -206,7 +223,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
     have hvb : VT (rows st) (RN.mk 3 op 0 (some .uw) false [a, y]) := fun u hu => hvt u (hsubb u hu)
     have hta := (ha (hvb.kid (List.mem_cons_self ..))).1
     have hrows1 : rows ({ st with toks := r } : St) = rows st := rfl
-    obtain ⟨tyy, htyy, _, hfy⟩ := hspec2 (by rw [hrows1]; exact hvb.kid (by simp))
+    obtain ⟨tyy, htyy, hpty, hfy⟩ := hspec2 (by rw [hrows1]; exact hvb.kid (by simp))
     have hu := hta.isU hx hpend
     have hni : a.isInp = false := by
       cases ta with
@@ -215,12 +232,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     have hpy := hfy g (by simp [ht] at hf' ⊢; omega)
     have hnb : tyy ≠ .bot := (nobot g).2.1 _ _ _ _ _ hpy
-    have huy : isU tyy = true := by
-      cases tyy with
-      | s s => rw [htyy.1] at hy; cases hy; rfl
-      | lit => rfl
-      | inp => rw [htyy.2] at hy; cases hy
-      | bot => exact absurd rfl hnb
+    have huy : isU tyy = true := htyy.isU hy (pend_ofB hpty hpy)
     have hniy : y.isInp = false := htyy.notInp hy hnb
     rw [ht, pLoop.eq_def]; simp only [hop]
     rw [ite_eq_right (by omega), ite_eq_left hu]

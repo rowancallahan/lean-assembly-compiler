@@ -189,7 +189,7 @@ theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.leng
     refine {
       nDefs := c 12 (by decide) (by decide) (by decide) (by decide) (by decide), defsLe := by simp [ParRun.init],
       pfreeLe := by rw [c 27 (by decide) (by decide) (by decide) (by decide) (by decide)]; decide,
-      row := fun j hj => by simp [ParRun.init] at hj, curRow := ?_,
+      row := fun j hj => by simp [ParRun.init] at hj, curRow := ?_, below := fun _ j hj => by simp [ParRun.init] at hj,
       zeroAbove := fun j _ hj => row0 j hj, pfreeZero := ?_, shRows := ?_, hashRows := ?_ }
     · simp only [inDefF, List.all_cons, List.all_nil, Frame.isDefs, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false]
       exact fun _ => row0 0 (by decide)

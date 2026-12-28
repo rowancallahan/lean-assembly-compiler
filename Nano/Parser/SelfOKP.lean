@@ -115,7 +115,7 @@ theorem sm_all (f : Nat) :
     have m1 := mE hw
     exact SM_let nw (nb.anti (by omega)) m1
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ ht _ _ na nb nt ne
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty ha _ _ hb _ _ ht _ _ na nb nt ne
     have m1 := mB ha; have m2 := mB hb; have m3 := mE ht
     exact SM_ite na (nb.anti m1) (nt.anti (by omega)) (ne.anti (by omega))
   case B.op =>

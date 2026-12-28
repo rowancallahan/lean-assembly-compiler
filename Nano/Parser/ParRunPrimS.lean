@@ -7,7 +7,7 @@ open ParSpec
 /-- the conclusion of `PrimSpec` -/
 def PrimConcl (n md : Nat) (ks : List Frame) (st fin : St) (cx : Cx) : Prop :=
   ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ (v.toNd.tailCont = true → v.pend = true) ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
       ∀ f, 4 * st.toks.length + 2 ≤ f → Gd md v st'.toks →
         pApp f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
@@ -50,9 +50,9 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
   refine ⟨v, st1, n, by omega, ?_, by rw [hst]; exact hlt, h1, ?_, fun _ => ?_⟩
   · rw [hst]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, by simp; omega, Nat.le_refl _, rfl⟩
   · cases hl with
-    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.uw, rfl, rfl⟩
-    | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.ls, rfl, rfl⟩
-    | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.bf, rfl, rfl⟩
+    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h
+    | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
+    | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | loc ht hbd hlo =>
       unfold locOf at hlo; split at hlo
       · cases hlo
@@ -68,7 +68,7 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
     have hr : r' = r := by
       have := congrArg St.toks hst'; simp at this; exact this.symm
     subst hv hr
-    refine ⟨ty, hty, (fun h' => by rw [leaf_tc hk] at h'; cases h'), fun _ => ?_, fun f hf' _ => ?_⟩
+    refine ⟨ty, hty, (leaf_tc hk).trans hp'.symm, fun _ => ?_, fun f hf' _ => ?_⟩
     · cases hl with
       | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, Nd.SP]
       | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, RN.toNdL, Nd.SP]
@@ -97,11 +97,10 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
       obtain ⟨h1', h2', h3'⟩ := this; rw [← h1', ← h2', ← h3']
     | @loc x r0 bd _ ht hbd _ =>
       have henv := hc.env x; rw [hbd] at henv
-      obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (hc.typed x bd hbd)
       have hps : (bdPs bd).isSome := by
         unfold bdPs; split
         · rfl
-        · rw [hs]; cases s <;> rfl
+        · split <;> rfl
       obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hps
       rw [ht, pApp_bound (p := (bd.slot, p)) (by rw [henv]; simp [hp]), ← ht]; exact hf' g
     | cst ht hbd => exact absurd (hb _ _ ht) (by simp [hbd])
@@ -175,24 +174,18 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     · rw [hst3]; simp; omega
     · rw [hst3]; have := hpE.nx; simp at this ⊢; omega
     · rw [hst3]; simp; omega
-    · obtain ⟨s1, hs1, hnn1⟩ := hnvE; obtain ⟨s2, hs2, hnn2⟩ := hnv2
-      rw [hxl] at hs1; cases hs1; rw [hyr] at hs2; cases hs2
-      exact ⟨.p l rr, by simp [RN.sh], by simp [Sh.nnt, hl, hrr, hnn1, hnn2]⟩
+    · intro s hs; cases hs
+      have hnn1 := hnvE.getD (d := .uw) rfl; have hnn2 := hnv2.getD (d := .uw) rfl
+      rw [hxl] at hnn1; rw [hyr] at hnn2
+      simp [Sh.nnt, hl, hrr, hnn1, hnn2]
     have hok := hvt.self
     have hni := nodeOK_pair_noInp hok
     have hne := hni e (by simp); have hnw := hni w (by simp)
-    obtain ⟨s1, hs1, hnn1⟩ := hnvE
-    rw [hxl] at hs1; cases hs1
     obtain ⟨t, ht', hpt, hSPe, hf⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows] using this)
-    obtain ⟨sr, hsr, hf2⟩ := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
-      (by intro s hs; rw [hyr] at hs; cases hs; exact hrr) hnw
-    rw [hyr] at hsr; cases hsr
-    have htc : e.toNd.tailCont = false := by
-      cases hc' : e.toNd.tailCont
-      · rfl
-      · have := hpt hc'; rw [hxp] at this; cases this
+    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
+      (by rw [hyr]; exact hrr) hnw
     refine ⟨.s (.p l rr), ⟨by simp [RN.sh], by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
-      (fun h' => by rw [pairNode_toNd hne hnw] at h'; simp [Nd.tailCont] at h'),
+      (by show _ = false; rw [pairNode_toNd hne hnw]; rfl),
       fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (bm_eq_one.mpr hm), fun f hf' _ => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hGe : Gd (bm (md == 1)) e stE.toks := by
@@ -218,9 +211,9 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
         exact ⟨a', t', by simpa [htl] using hr'⟩
     obtain ⟨a', t', hfirst⟩ := hfirst
     rw [ht, pApp_paren, pAtom_paren, hfirst]; simp only [Option.bind_some, hr2]
-    rw [pE']; simp only [Option.bind_some, comp_shape ht' hxl hnn1 hl hb hne, hr2]
+    rw [pE']; simp only [Option.bind_some, fld_shape ht' (hnvE.getD rfl) (by rw [hxl]; exact hl) hb hne hxp, hr2]
     rw [p2]
-    simp [pairNode_toNd hne hnw, hst3]
+    simp [hxl, hyr, pairNode_toNd hne hnw, hst3]
 
 
 theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : PrimSpec n := by

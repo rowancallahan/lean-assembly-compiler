@@ -6,11 +6,39 @@ import Nano.Parser.ParRunSelf
 namespace ParRun
 open ParSpec
 
+theorem noPair {ps : List Ps} (h : ∀ p ∈ ps, (psCode p).nnt = true) : (ps.any fun p => match p with | .sh s => s.pairN | _ => false) = false := by
+  rw [List.any_eq_false]; intro p hp
+  have := h p hp
+  cases p <;> simp_all [psCode, Sh.pairN_of_nnt]
+
+theorem tyOk_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hb : t ≠ .bot) (hi : v.isInp = false) (hp : v.pend = false)
+    (hs : joinS v.sh (some s) = some (some s)) : tyOk s t = true := by
+  have js := joinS_some hs
+  rw [h.shE hb hp] at js
+  cases t with
+  | s s' => simp [tyS] at js; simp [tyOk, js.1]
+  | lit => simp [tyS] at js; rcases js with rfl | rfl <;> rfl
+  | inp => rw [h.1] at hi; cases hi
+  | bot => exact absurd rfl hb
+
+theorem join_s_of {v : RN} {t : Ty} {s : Sh} (h : TyRel v t) (hi : v.isInp = false) (hs : joinS v.sh (some s) = some (some s)) :
+    ∃ x, t.join (.s s) = some (.s x) := by
+  have js := joinS_some hs
+  cases t with
+  | s s' => rw [h.1] at js; simp at js; exact ⟨s, by simp [Ty.join, js.1]⟩
+  | lit =>
+    rcases h.2.2 with h | ⟨_, h | h⟩ <;> rw [h] at js <;> simp at js
+    · rcases js with rfl | rfl <;> exact ⟨_, rfl⟩
+    · rw [← js.1]; exact ⟨_, rfl⟩
+    · rw [← js.1]; exact ⟨_, rfl⟩
+  | inp => rw [h.1] at hi; cases hi
+  | bot => exact ⟨s, rfl⟩
+
 /-- G's `CxRel` does not look at the current row or the tokens while the arm flag is off -/
 theorem CxRel.cur_change {st : St} {cx : Cx} (h : CxRel st cx) (harm : st.arm = false) (c : DefR) (r : List Tok) :
     CxRel { st with cur := c, toks := r } cx := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, _, h8⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, fun e => absurd e (by simp [harm]), h8⟩
+  obtain ⟨h2, h3, h4, h5, h6, _, h8⟩ := h
+  exact ⟨h2, h3, h4, h5, h6, fun e => absurd e (by simp [harm]), h8⟩
 
 /-- the current row after `plainBody` / `afterColon`'s `:=` -/
 def bodyRow (st : St) : DefR := { st.cur with npw := st.nx, res := st.ty, kd := 0 }
@@ -18,7 +46,7 @@ def bodyRow (st : St) : DefR := { st.cur with npw := st.nx, res := st.ty, kd := 
 /-- **plain body** -/
 theorem body_spec {n : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {w : Sh} (h : StarN n (.plainBody :: ks, st) ([], fin))
     (hty : st.ty = some w) (hc : CxRel st cx) (harm : st.arm = false) (hn : CxNN { st with cur := bodyRow st }) :
-    ∃ r4 v st' n', n' < n ∧ st.toks = .k 9 :: r4 ∧ w ≠ .nt ∧ Post { st with cur := bodyRow st, toks := r4 } st' st.vals v ∧
+    ∃ r4 v st' n', n' < n ∧ st.toks = .k 9 :: r4 ∧ Post { st with cur := bodyRow st, toks := r4 } st' st.vals v ∧
       Star (.plainBody :: ks, st) (.defEnd :: ks, st') ∧
       StarN n' (.defEnd :: ks, st') ([], fin) ∧ Star ([.expr 0 0], { st with cur := bodyRow st, toks := r4 }) ([], st') ∧
       ShNN v.sh ∧ Stop 0 st'.toks ∧
@@ -28,19 +56,17 @@ theorem body_spec {n : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {w : Sh} (
   | n + 1, h =>
     obtain ⟨k, st1, h1, h2⟩ := h.head
     have hs0 := Star.one (fs := ks) h1
-    have hw : w ≠ .nt := by
-      intro e; subst e; simp [stepF, hty] at h1
     obtain ⟨r4, ht⟩ : ∃ r4, st.toks = .k 9 :: r4 := by
       rcases ht : st.toks with _ | ⟨tk, r4⟩
-      · simp [stepF, hty, hw, ht] at h1
+      · simp [stepF, hty, ht] at h1
       · cases tk with
         | k c =>
           by_cases hc9 : c = 9
           · subst hc9; exact ⟨r4, rfl⟩
-          · simp [stepF, hty, hw, ht, hc9] at h1
-        | num v => simp [stepF, hty, hw, ht] at h1
-        | id x => simp [stepF, hty, hw, ht] at h1
-    simp [stepF, hty, hw, ht] at h1
+          · simp [stepF, hty, ht, hc9] at h1
+        | num v => simp [stepF, hty, ht] at h1
+        | id x => simp [stepF, hty, ht] at h1
+    simp [stepF, hty, ht] at h1
     obtain ⟨rfl, rfl⟩ := h1
     simp only [List.cons_append, List.nil_append] at hs0
     have hc' := hc.cur_change harm (bodyRow st) r4
@@ -51,7 +77,7 @@ theorem body_spec {n : Nat} {ks : List Frame} {st fin : St} {cx : Cx} {w : Sh} (
     obtain ⟨rfl, he⟩ := StarN.nil_inv h3
     have e3 : st' = st'' := by have := congrArg Prod.snd he; simpa using this.symm
     subst e3
-    refine ⟨r4, v, st', n2, by omega, ht, hw, by simpa [bodyRow, hty] using hP,
+    refine ⟨r4, v, st', n2, by omega, ht, by simpa [bodyRow, hty] using hP,
       hs0.trans (by simpa using Star.append (.defEnd :: ks) e1.toStar), e2, by simpa [bodyRow, hty] using e1.toStar,
       hNN, hS, fun hvt => ?_⟩
     obtain ⟨ty, h4, h5, _, h6⟩ := hV (by simpa [bodyRow, hty, rows] using hvt)
