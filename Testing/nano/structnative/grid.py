@@ -40,7 +40,7 @@ def job(z):
         eq = collections.Counter(re.findall(r"EQ (\d+) true", p.stdout)); assert (p.returncode == 1) == bool(L)
         for j, a, b, c in at: r[j] = (not any(a < l <= b for l in L), not any(b < l <= c for l in L) and eq[str(j)] == len(chk.INS))
     return r
-def main(IT, text, dir, names, skip):
+def main(IT, text, dir, names, skip, least=8):
     W = chk.S + "/" + dir; shutil.rmtree(W, ignore_errors=True); STEP = int((sys.argv + ["1"])[1]); I = IT[::STEP]; n = 4
     for k in range(n): os.makedirs(f"{W}/{k}")
     for i, x in enumerate(I): open(f"{W}/{i % n}/{i}.src", "w").write(text(*x))
@@ -54,5 +54,6 @@ def main(IT, text, dir, names, skip):
         c = collections.Counter(I[i][k] for i in range(len(I)) if R[i][0] and V[str(i)] != "ACCEPT"); print("refused by", nm, c.most_common(14))
         if bad: print("BAD by", nm, collections.Counter(I[i][k] for i in bad).most_common(8))
     for i in bad[:4]: print(i, R[i], text(*I[i])[skip:])
-    assert not bad and len(acc) > len(I) // 8
+    assert not bad and len(acc) > len(I) // least
+    return [I[i] for i in acc]
 if __name__ == "__main__": main(IT, text, "grid", ("value", "build", "place", "use"), len(H))

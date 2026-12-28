@@ -16,13 +16,12 @@ same fields stay different and a structure is never a pair or a word.  `⟨ ⟩`
 `match 64 + q.y with` the 64 is a Nat.
 WHAT IT MAY ASSUME: `match`, `fun`, the conditions, pipes and `_` are gone (the stages before), so an expression is one of
 the parser's forms or a new one.  It need not check the grammar: a text it reads differently from the parser has no parse.
-PLAIN NUMBERS.  A field gives its value the type `UInt64`, a pair does not.  So inside a `let` value a field's value that starts
-with a number, a `(` or an `if` is written as an argument of the identity def `@` (`UID`, `AscSpec.IDN`): `( @ ( 7 + ( a <<< 3 ) ) )`
-(`wrap`).  Its parameter has type `UInt64`, so Lean elaborates the WHOLE value at the type it has in the program: also what it rejects
-there, as this one.  (Around the 7 alone it would hide Lean's rule for shifts.)  A `let` in such a value, which `match` also is, is
-refused unless it is in a call's argument: Lean postpones it, and `if p.x < 5` would find an open type.
-A value that starts with a name or a primitive stays as it is, and `NumSpec` reads it as a pair's field: a number that Lean would type
-by the field alone is a Nat there, and is rejected or has the same value.
+PLAIN FIELDS.  A field gives its value the type `UInt64`, a pair does not.  So inside a `let` value every value of a `UInt64` field
+is written as an argument of the identity def `@` (`UID`, `AscSpec.IDN`): `( @ ( 7 + ( a <<< 3 ) ) )` (`wrap`).  Its parameter has type
+`UInt64`, so Lean elaborates the WHOLE value at the type it has in the program: also what it rejects there, as this one (around the 7
+alone it would hide Lean's rule for shifts), and the parser refuses a value of another type, as a `Buf`.  Outside of a `let` value a
+parameter's or a result's type does this.  A `let` in such a value, which `match` also is, is refused unless it is in a call's
+argument: Lean postpones it, and `if p.x < 5` would find an open type.
 Stricter than Lean: fields in the order of the declaration; no structure inside a tuple type; projections only of names. -/
 import Nano.Lexer.AscSpec
 import Nano.Lexer.NameSpec
@@ -216,10 +215,9 @@ def arity (k : UInt64) : Option Nat :=
 /-- the identity def on `UInt64` (no Lean name) -/
 def UID : W := AscSpec.IDN
 
-/-- the value of a field of type `c` starts at `r`, in a part with `l`: is it written as `( @ ( … ) )`?  Not if it starts with a
-name or a primitive: that gives it a type.  A `let` (a `match` is one) in such a value is refused, except in an argument of a call:
-Lean postpones it, and a later `p.x < 5` finds the type of `p.x` open -/
-def wrap (l : Nat) (c : Nat) (r : W) : Bool := l == 1 && c == 1 && (r.headD 0 == 5 || r.headD 0 == 6 || r.headD 0 == 32)
+/-- is the value of a field of type `c`, in a part with `l`, written as `( @ ( … ) )`?  A `let` (a `match` is one) in such a value is
+refused, except in an argument of a call: Lean postpones it, and a later `p.x < 5` finds the type of `p.x` open -/
+def wrap (l : Nat) (c : Nat) : Bool := l == 1 && c == 1
 def opn (b : Bool) : W := if b then [6] ++ UID ++ [6] else []
 def shut (b : Bool) : W := if b then [7, 7] else []
 
@@ -237,7 +235,9 @@ def fldEq (ss : List S) (c : Nat) (r : W) : Option (Nat × Fld × W) :=
 /-- one step where an operand must come (`s.c = 0`): the words written, the new state, the rest -/
 def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :=
   (splitTok ts).bind fun (a, r) =>
-  let fin (w : W) (s' : St) (t : Nat) (r : W) : Option (W × St × W) := (done s' t).map fun (w', s2) => (w ++ w', s2, r)
+  /- the operand `w` of type `t`; an argument of `P.mk` is a field's value -/
+  let fin (w : W) (t : Nat) (r : W) : Option (W × St × W) :=
+    let b := inFld s && wrap s.l t; (done s t).map fun (w', s2) => (opn b ++ w ++ shut b ++ w', s2, r)
   if a = [2] then
     if inArgs s ∨ 1 < s.l then none else
     match r with
@@ -259,26 +259,26 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
     match r with
     | k :: r1 =>
       if k = LA then (row ss (want s)).bind fun t => (t.flds.head?).map fun f =>
-        let b := wrap s.l f.ty r1; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
+        let b := wrap s.l f.ty; ([6] ++ opn b, push s (.anon (want s) 0) f.ty (if b then 2 else s.l), r1)
       else if k = LB then (fldEq ss (want s) r1).bind fun (i, f, r2) =>
-        let b := wrap s.l f.ty r2; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
+        let b := wrap s.l f.ty; if i ≠ 0 then none else some ([6] ++ opn b, push s (.recd (want s) 0) f.ty (if b then 2 else s.l), r2)
       else if k = LW then (name r1).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
         (row ss c).bind fun t => (fldEq ss c r2).map fun (i, f, r3) =>
-          let b := wrap s.l f.ty r3; ([6] ++ keep t p 0 i ++ opn b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
-      else let b := inFld s && wrap s.l (want s) ts; some (opn b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
+          let b := wrap s.l f.ty; ([6] ++ keep t p 0 i ++ opn b, push s (.wth c i p) f.ty (if b then 2 else s.l), r3)
+      else let b := inFld s && wrap s.l (want s); some (opn b ++ [6], push s .par (want s) (if b then 2 else s.l), r)
     | [] => none
-  else if a.head? = some 5 then let b := inFld s && s.l == 1; fin (opn b ++ a ++ shut b) s 1 r
-  else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] s 1 r1 | _ => none)
+  else if a.head? = some 5 then fin a 1 r
+  else if a = [30] then (match r with | 31 :: r1 => fin [30, 31] 1 r1 | _ => none)
   else if a.head? = some 14 then
     match local? ss s.env a with
-    | some (c, n) => fin (valW ss c n) s c r
+    | some (c, n) => fin (valW ss c n) c r
     | none =>
       match pieces a.tail with
       | [n] =>
         if (s.env.lookup n).isSome then none else
         (ds.find? fun d => d.name == n).bind fun d =>
-          if d.ps = [] then fin a s d.res r
+          if d.ps = [] then fin a d.res r
           else if inArgs s then none else some (a, push s (.args d.ps d.res false) 0 0, r)
       | [n, m] =>
         if (s.env.lookup n).isSome ∨ m ≠ MK ∨ inArgs s = true then none else
@@ -286,7 +286,7 @@ def opnd (ss : List S) (ds : List D) (s : St) (ts : W) : Option (W × St × W) :
       | _ => none
   else match a with
     | [k] => (arity k).bind fun n =>
-        if n = 0 then fin a s 1 r else if inArgs s then none else some (a, push s (.args (List.replicate n 1) 1 false) 0 0, r)
+        if n = 0 then fin a 1 r else if inArgs s then none else some (a, push s (.args (List.replicate n 1) 1 false) 0 0, r)
     | _ => none
 
 /-- one step after an operand of type `s.c ≠ 0`, at the word `k` -/
@@ -312,15 +312,15 @@ def oper (ss : List S) (s0 : St) (k : UInt64) (r : W) : Option (W × St × W) :=
       if k = 7 then fin ([7] ++ e) s.c r
       else if k = 15 ∧ s.c = 1 ∧ s.e < 2 then some ([15], { s with e := 1, c := 0, env := s1.env }, r) else none
     | .anon c i => (row ss c).bind fun t => match t.flds[i + 1]? with
-      | some g => let b := wrap s1.l g.ty r; if k = 15 then some (e ++ [15] ++ opn b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
+      | some g => let b := wrap s1.l g.ty; if k = 15 then some (e ++ [15] ++ opn b, push s1 (.anon c (i + 1)) g.ty (if b then 2 else s1.l), r) else none
       | none => (match r with | 7 :: r1 => if k = RA then fin (e ++ [7]) c r1 else none | _ => none)
     | .recd c i => (row ss c).bind fun t => match t.flds[i + 1]? with
       | some g => if k = 15 then (fldEq ss c r).bind fun (j, _, r1) =>
-          let b := wrap s1.l g.ty r1; if j = i + 1 then some (e ++ [15] ++ opn b, push s1 (.recd c j) g.ty (if b then 2 else s1.l), r1) else none else none
+          let b := wrap s1.l g.ty; if j = i + 1 then some (e ++ [15] ++ opn b, push s1 (.recd c j) g.ty (if b then 2 else s1.l), r1) else none else none
       | none => (match r with | 7 :: r1 => if k = RB then fin (e ++ [7]) c r1 else none | _ => none)
     | .wth c i p => (row ss c).bind fun t =>
       if k = 15 then (fldEq ss c r).bind fun (j, g, r1) =>
-        let b := wrap s1.l g.ty r1; if i < j then some (e ++ [15] ++ keep t p (i + 1) j ++ opn b, push s1 (.wth c j p) g.ty (if b then 2 else s1.l), r1) else none
+        let b := wrap s1.l g.ty; if i < j then some (e ++ [15] ++ keep t p (i + 1) j ++ opn b, push s1 (.wth c j p) g.ty (if b then 2 else s1.l), r1) else none
       else if k = RB then
         match r with
         | 7 :: r1 => fin (e ++ tail t p (i + 1) ++ [7]) c r1

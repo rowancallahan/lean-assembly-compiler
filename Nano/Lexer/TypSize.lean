@@ -157,6 +157,13 @@ theorem fc_small (Q : Small ss) {c : Nat} {s : S} (hs : row ss c = some s) {p : 
   have h := Nat.mul_le_mul_left p.length (Q.val c s hs).2.2
   rw [Nat.mul_comm p.length 16777216] at h; omega
 
+/-- the same for an operand of `opnd`, with what may stand around it -/
+theorem atom_step {s : St} (ok : okS s.stk) {b : Bool} {c : Nat} {w0 r0 w r : W} {s' : St} {n : Nat}
+    (h : ((done s c).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r)) (h1 : r0.length < n) (h2 : w0.length + 9 ≤ 34359738368 * (n - r0.length)) :
+    StepLen ss s s' n w r := by
+  have o1 := opn_len b; have o2 := shut_len b
+  exact fin_step ok h h1 (by simp only [List.length_append]; omega)
+
 theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : StepLen ss s s' ts.length w r := by
   unfold opnd at H
   simp only [Option.bind_eq_some_iff, Prod.exists] at H
@@ -237,33 +244,31 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
           have G := fc_drop p t'.flds k
           refine push_len ok (by trivial) (by omega) ?_
           have e : flds ss c = t'.flds := by simp [flds, hr]
-          have ho := opn_len (wrap s.l f.ty r3)
+          have ho := opn_len (wrap s.l f.ty)
           rw [List.length_append, List.length_append, keep_len, List.drop_zero, Nat.sub_zero]
           simp only [phiK, e, List.length_singleton]; omega
       · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
         exact push_len ok (by trivial) (by simp; omega) (by have := @opn_len; simp only [List.length_append, List.length_singleton, List.length_cons, phiK]; grind)
     · cases H
   split at H
-  · refine fin_step ok H (by omega) ?_
-    have o1 := opn_len (inFld s && s.l == 1); have o2 := shut_len (inFld s && s.l == 1)
-    simp only [List.length_append]; omega
+  · exact atom_step ok H (by omega) (by omega)
   split at H
   · split at H
     · simp only [List.length_cons] at tl
-      exact fin_step ok H (by omega) (by simp; omega)
+      exact atom_step ok H (by omega) (by simp; omega)
     · cases H
   split at H
   · split at H
     · rename_i c n hl
       have l := local_len hl
-      exact fin_step ok H (by omega) (by have := valW_len Q c l.1; omega)
+      exact atom_step ok H (by omega) (by have := valW_len Q c l.1; omega)
     · split at H
       · split at H
         · cases H
         · simp only [Option.bind_eq_some_iff] at H
           obtain ⟨d, -, H⟩ := H
           split at H
-          · exact fin_step ok H (by omega) (by omega)
+          · exact atom_step ok H (by omega) (by omega)
           · split at H
             · cases H
             · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
@@ -278,7 +283,7 @@ theorem opnd_len (Q : Small ss) {s : St} (ok : okS s.stk) {ts w r : W} {s' : St}
     · simp only [Option.bind_eq_some_iff] at H
       obtain ⟨n, -, H⟩ := H
       split at H
-      · exact fin_step ok H (by omega) (by omega)
+      · exact atom_step ok H (by omega) (by omega)
       · split at H
         · cases H
         · injection H with H; injection H with H1 H; injection H with H2 H3; subst H1 H2 H3
