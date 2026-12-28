@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, parts 3a and 3b; no arithmetic on Nats);
+"""fuzz3a.py CHECK DIR SEED N : random programs with `Nat` as a type of parameters, results, lets and loop states (Testing/notes/NAT_STEP3.md, parts 3a, 3b and 3d; no arithmetic on Nats);
 nano's rules (CHECK: numrule/check.lean) against Lean.  UNPROVEN test glue.
 A program the rules accept => Lean accepts it, and `Sem` gives Lean's output.  Exit 1 otherwise.
 About one def in four has a mistake on purpose (class Bad): a Nat for a UInt64, two counters' patterns, a wrong argument at the counter's place, a shadowed predecessor."""
@@ -60,6 +60,11 @@ class G:
             v = s.fresh(); u = s.r.choice("UN")
             if s.p(.25): return f"let {v} := {s.lit('N') if s.p(.6) else f'if {s.cond(env, 0)} then {s.r.randrange(9)} else {s.r.randrange(9)}'}; {s.blk(t, env + [(v, 'N')] * 2, d - 1)}"
             if s.p(.1): v = s.r.choice([w for w, _ in env if w != "x"] or [v])   # shadows
+            if s.p(.4):   # `let v : Nat := …`, `let v : UInt64 := …`, also of a block (3d)
+                w = u
+                if s.bad and s.p(.15): w = "N" if u == "U" else "U"; s.kind = "annotation"
+                e = s.blk(u, env, d - 1) if s.p(.6) else s.lit(u) if s.p(.3) else s.ex(u, env, d - 1); e = f"({e})" if re.search(r"\bmatch\b|\blet\b", e) and s.p(.5) else e
+                return f"let {v} : {T[w]} := {e}; {s.blk(t, [e for e in env if e[0] != v] + [(v, u)] * 2, d - 1)}"
             return f"let {v} := {s.call(u, env, d - 1) if s.p(.5) else s.ex(u, env, d - 1)}; {s.blk(t, [e for e in env if e[0] != v] + [(v, u)], d - 1)}"
         if q < .55:
             u = s.r.choice("UNN"); return f"match {s.var(u, env)} with | {s.r.choice('0123')} => {s.ex(t, env, d - 1)}{f' | {s.r.choice([4, 5, 9])} => {s.ex(t, env, d - 1)}' if s.p(.4) else ''} | _ => {s.ex(t, env, d - 1)}"

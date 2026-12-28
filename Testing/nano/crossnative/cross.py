@@ -129,7 +129,7 @@ class G:
         if q < .55:
             u = r.choice("UNNCBPEOQ" + s.o); v = s.fresh(); e = s.ex(u, env, d - 1); u2 = u
             if s.p(.1): old = r.choice([w for w, _ in env if w != "a"] or [v]); env = [x for x in env if x[0] != old]; v = old
-            asc = f" : {T[u]}" if (u in FL or u in "CBSMJ" or (u == "U" and s.p(.5)) or (u == "N" and s.p(.1))) else ""
+            asc = f" : {T[u]}" if (u in FL or u in "CBSMJ" or (u == "U" and s.p(.5)) or (u == "N" and s.p(.4))) else ""
             return f"let {v}{asc} := {e}; {s.blk(t, env + [(v, u2)], d - 1)}"
         if q < .7:
             u = r.choice("UNC" + s.o)

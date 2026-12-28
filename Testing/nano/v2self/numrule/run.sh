@@ -9,6 +9,7 @@
 #    `occ` (the counter's name may stand in an arm, Nano/Lexer/CtrSpec.lean) in ctr_fuzz.py,
 #    `mix` (a Nat where a UInt64 parameter is) and `late` (`let k := 3` is a UInt64), both in ParSpec, in rows3a.py and fuzz3a.py,
 #    `pred` (the `j` of `| j + 1` is a UInt64) and `cnt` (any Nat may stand at the counter's place of a recursive call), both in ParSpec, in the same two,
+#    `ann` (`let k : Nat := …` is read as `let k : UInt64 := …`), in AscSpec, in the same two,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -71,15 +72,15 @@ selftest() { # selftest NAME MODE
 }
 plant event 'if x = .num ∨ p = .ar then none' 'if p = .ar then none'; selftest event dense
 plant order '| _, _ => if ev then none else some .um' '| _, _ => some .um'; selftest order order
-plant open '!isId d.body || p.all' 'true || p.all'
+plant open ': Bool := p.all fun d => (nodes f d.body).all (openN f p)' ': Bool := true || p.all fun d => (nodes f d.body).all (openN f p)'
 if PLANT=1 EVERY=11 python3 "$H/grid.py" "$O/open/$C" "$O/p_open" > "$O/p_open.out" 2>&1; then echo "FAIL: grid.py does not find the planted mistake \`open\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped for another reason"; tail -5 "$O/p_open.out"; F=1; }; echo "== planted mistake \`open\`: $(head -1 "$O/p_open.out")"
 plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
 if python3 "$H/../counter/ctr_fuzz.py" "$O/occ/$C" "$O/p_occ" "$SEED" 1000 > "$O/p_occ.out" 2>&1; then echo "FAIL: ctr_fuzz.py does not find the planted mistake \`occ\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_occ.out" || { echo "FAIL: ctr_fuzz.py stopped for another reason"; tail -5 "$O/p_occ.out"; F=1; }; echo "== planted mistake \`occ\`: $(head -1 "$O/p_occ.out")"
-natplant() { # natplant NAME OLD NEW : a mistake in the parser's types; the rows and the random programs must both find it.  (Not as a wrong accept: the term
+natplant() { # natplant NAME OLD NEW [FILE] : a mistake in the parser's types; the rows and the random programs must both find it.  (Not as a wrong accept: the term
   # writer checks the types again and refuses, stage `emit`)
-  plant "$1" "$2" "$3" Nano/Parser/ParSpec.lean
+  plant "$1" "$2" "$3" "${4:-Nano/Parser/ParSpec.lean}"
   if python3 "$H/../../nat3/rows3a.py" "$O/$1/$C" "$O/p_$1r" > "$O/p_$1r.out" 2>&1; then echo "FAIL: rows3a.py does not find the planted mistake \`$1\`"; F=1; fi
   grep -Eq "WRONG ACCEPT|verdict emit, expected parse" "$O/p_$1r.out" || { echo "FAIL: rows3a.py stopped for another reason"; tail -5 "$O/p_$1r.out"; F=1; }
   if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" 3000 > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
@@ -90,6 +91,7 @@ natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit
 natplant pred '    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)' '    | some (slot, .fuel) => some (.loc slot 1, .s .uw, r, nx)'
 T=$'              match findEnv cx.env fn with\n              | some (_, .fuel) =>\n                (pArgs f cx (sps.drop cx.sj) r1 nx0).'
 natplant cnt "${T}bind" "${T/(_, .fuel)/(_, .fuel) | some (_, .sh .nt)}bind"
+natplant ann 'then some (n, IDK, r1.drop 3) else none' 'then some (n, IDN, r1.drop 3) else none' Nano/Lexer/AscSpec.lean
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'
