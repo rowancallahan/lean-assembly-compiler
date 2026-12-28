@@ -1,36 +1,43 @@
 # Structures: what the owner has to review
 
-Branch `keep_round1_struct2` (stage 1 on the second batch, and `p.1`, `(f a).x`, `match p with | ⟨a, b⟩`), compared with `keep_round1_batch_next5` @ 10bdb90f. **No file in `Spec/` and no headline statement changes.**
+Branch `keep_round1_typerec` (structures with `p.1`, `(f a).x`, `match p with | ⟨a, b⟩`, and the type records), compared with `keep_round1_batch_next7` @ 8c5ecf9b. **No file in `Spec/` and no headline statement changes.**
 What changes is the meaning of "nano's reading of the source" (`DsSpec.ds`), which the headline uses. An error there would make nano compile
 another program than the one Lean reads. It is tested against Lean, not proved: nano has no formal model of Lean's own elaborator.
 
-## The trusted lines
+## What to read
 
-Lines of code, without comments and blank lines; "changed" counts the added ones.
+Lines of code without comments and blank lines, counted on `keep_round1_typerec` against batch_next7 (8c5ecf9b); "changed" counts the added ones. The first column is the order I would read in.
+**silent**: nano would accept the program and nothing afterwards would notice. **loud**: the parser, the ownership check or the code's own proof would refuse the program, or the build would fail.
 
-| file (`Nano/Lexer/`) | lines | what they decide |
-|---|---|---|
-| `TypSpec.lean` | 331, new | which structure programs are accepted, and how fields become nested pairs |
-| `DotSpec.lean` | 48, new | `p . x` becomes one name; brackets `{ }`, `⟨ ⟩`; `p.1`; the pattern `⟨a, b⟩` |
-| `PrjSpec.lean` | 54, new | `( f a ) . x` becomes the call of a projection |
-| `LaySpec.lean` | 47 changed | Lean's layout rules for `structure … where` and its fields |
-| `DsSpec.lean` | 10 changed | the order of the stages |
-| `Lex2Spec.lean` | 8 changed | the tokens `{ } ⟨ ⟩ structure where`; a doc comment before `structure` |
-| `FunSpec.lean` | 2 changed | the new tokens are not `fun` arrows |
-| `CtrSpec.lean` | 17 changed | a loop's binder and result types may be a structure's name; its counter may not be called like one |
-| `PropSpec.lean` | 1 changed | the structures' tokens pass through |
-| **total** | **518** | |
+| | file, definitions | lines | what they decide | what goes wrong if they are wrong |
+|--:|---|--:|---|---|
+| 1 | `TypSpec`: `mkS`, `splits`, `tyW`, `valW`, `splitW` | 27 | a structure is the nested pair of its fields; `p` is split into `p.x`, `p.y` | fields exchanged: **silent wrong value** |
+| 2 | `TypSpec`: `K`, `St`, `push`, `back`, `after`, `done`, `close` | 42 | the type check: an operand has the type its place expects | a structure taken for another one with the same fields: silent, Lean refuses the program |
+| 3 | `TypSpec`: `wrap`, `opn`, `shut`, `keep`, `tail`, `fldEq` | 14 | a `UInt64` field's value in a `let` goes through a def on `UInt64`; `with` keeps the other fields | a number computed as `Nat` instead of `UInt64`: **silent wrong value**; a `Buf` in a `UInt64` field: silent, Lean refuses. **Wrong three times so far** (`7 + (a <<< 3)`, a `match`, a `Buf`); a test found one, reading the rules the other two |
+| 4 | `TypSpec`: `opnd` | 54 | one case for each form that can start an operand | silent, mostly an invalid program accepted |
+| 5 | `TypSpec`: `oper`, `expr` | 45 | what may follow an operand; the end of a body | the same |
+| 6 | `TypSpec`: `codeOf`, `okVar`, `fld`, `proj`, `path`, `local?` | 16 | what a name means: a variable, a field, a structure | a name read as something else than in Lean. **Wrong three times so far**: a loop's counter, a pattern's `true`, a field that hides a type |
+| 7 | `TypSpec`: `decls`, `badFld` | 19 | which declarations are allowed | silent, an invalid declaration accepted |
+| 8 | `TypSpec`: `ty`, `names`, `binders`, `arrows`, `pats`, `pre`, `clause`, `body` | 56 | headers of defs and the clauses of loops | mostly loud: the parser reads the result again |
+| 9 | `TypSpec`: `isLp`, `top`, `noTy`, `occurs`, `tyDs` | 43 | the order of declarations; a text without structures stays as it is | mostly loud |
+| 10 | `TypSpec`: names of words, templates (`pieces`, `sub`, `dot`, `rest`) | 11 | notation for the rest of the file | loud |
+| 11 | `DotSpec`: all | 48 | `p . x` is one name; `p.1`; `⟨a, b⟩` as a pattern | wrong field read: **silent wrong value** |
+| 12 | `PrjSpec`: all | 54 | `(f a).x` calls a def that nano adds. The type of `f a` is guessed here and checked by row 2 | loud: a wrong guess is refused |
+| 13 | `CtrSpec`: `tyG`, `tyR`, `isStr` and their uses | 17 changed | structures in loops written with `match n with` | silent, an invalid program accepted (`isStr` is there because that happened) |
+| 14 | `LaySpec`: `popFld`, `comma`, `topFld`, `withTok`, `fldTok`, `nameTok`, `openW`, `closeW`, `afterDot` | 47 changed | where fields may stand on the page | silent, a text accepted that Lean reads differently or refuses |
+| 15 | `Lex2Spec`, `PropSpec`: tokens | 9 changed | `{ } ⟨ ⟩ structure where` | loud |
+| 16 | `DsSpec`: `dsN`, `ds` | 16 changed | the order of the stages | loud: the proofs of the stages would not fit |
+| 17 | `FunSpec` | 6 changed | the new tokens are not `fun` arrows | loud |
+| | **total, for the program's meaning** | **524** | | |
+| 18 | `Nano/Expr/TypeRec`: `Encoding`, `FieldTy`, `Decl`, `Rec`, `Rec.src`, `declared`, `Header`, `Lowered`, `Reads`, `Describes` | about 45 | what the type records say about a program | the theorem about the records would say less than it seems to. **The program and its compiled code do not change** |
+| 19 | `Main/JointTypes`: `nano_theorem_types` | 19 | the proposal: records beside the headline | the same |
+
+* Rows 8, 9 and 16 also contain the loop counter at any place (`pre`, `isLp`, part of `clause` and of `DsSpec`), which has its own section in `OWNER_REVIEW.md`.
+* Row 18: the functions that compute the records (`recOf`, `recs`, `pairs`, `typeRecs`) need no reading. `typeRecs_ok` ties what they return to the program's own words.
+* Which rows are silent is my judgement from reading the stages after them, not a proof.
 
 Not to review, because proved: `Typ.lean` (the code) does what these rules say (`t10_sound`), and every accepted program has a term
 (`emitXs_of_compile`). Both use only the three standard axioms.
-
-## Reading order for `TypSpec.lean`
-
-1. `mkS`, `splits`: a structure is the nested pair of its fields; a variable `p` is split into `p.x`, `p.y` where it is bound.
-2. `done`: the type check. A structure's code must be equal to the expected one, so two structures with the same fields stay different.
-3. `wrap`, `opn`, `shut`: when a field's value is written as `( @ ( … ) )`. **The part most likely to be wrong**, see below.
-4. `opnd`, `oper`: one case per syntax form.
-5. `top`, `decls`: declarations; field names that Lean refuses (`badFld`).
 
 ## Where Lean and nano could differ
 
