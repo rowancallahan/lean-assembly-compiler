@@ -34,7 +34,7 @@ def slotAt (cnode : Word) (i : Nat) : PPtr .CTE := ⟨cnode + i.toUInt64 * 32⟩
 def startThread (i : Nat) (prio : Priority) (croot : Capability) (faultHandler : CPtr) : Kernel Unit := do
   placeNewObject (tcbAt i).fromPPtr
     (.KOTCB { defaultTCB with tcbPriority := prio, tcbFaultHandler := faultHandler })
-  insertInitCap (getThreadCSpaceRoot (tcbAt i)) croot
+  if croot ≠ NullCap then insertInitCap (getThreadCSpaceRoot (tcbAt i)) croot
   setupReplyMaster (tcbAt i)
   asUser (tcbAt i) (setRegister FaultIP (codeAt i))
   setThreadState .Restart (tcbAt i)
@@ -90,7 +90,9 @@ def sel4Start (system : Word) : Except String KernelState := startSystem (if sys
 
 /-- seL4's numbers: -1 .. -8, in the order of `Syscall`. -/
 def syscallFromWord (w : Word) : Option Syscall :=
-  [Syscall.SysCall, .SysReplyRecv, .SysSend, .SysNBSend, .SysRecv, .SysReply, .SysYield, .SysNBRecv][(0 - w - 1).toNat]?
+  if 0 - w - 1 < 8 then
+    [Syscall.SysCall, .SysReplyRecv, .SysSend, .SysNBSend, .SysRecv, .SysReply, .SysYield, .SysNBRecv][(0 - w - 1).toNat]?
+  else none
 
 /-- kind 0: ecall with number `w`; 1: timer; else: fault with cause `w` -/
 def eventFromTrap (kind : Word) (w : Word) : Event :=
