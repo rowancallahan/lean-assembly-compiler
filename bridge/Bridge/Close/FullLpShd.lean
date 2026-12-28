@@ -56,13 +56,9 @@ theorem thmRK_ent {t : Thm} {r : RK} {k : Name} {h : Head} (hr : thmRK t = some 
 theorem lpCtx_hdBs {o : List (String × X × X)} {kf : Nat} {e : String × X × X} {ps : List Sh} {res : Sh}
     {ls : List Nat} {Mo : X} {fi : Nat} {z T0 s : X} (hc : LoopCtx o kf e ps res ls Mo fi z T0 s) :
     ((lpSAux o kf e ps ls Mo fi z T0 s).map RK.toG).all (fun g => g.all (hdB (lpT o kf))) = true := by
-  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hfi, hhd⟩ := hc
+  obtain ⟨⟨src, hsrc⟩, hprog, hmem, hsig, hbody, hsh⟩ := hc
   obtain ⟨n, ty, v⟩ := e
-  cases ps with
-  | nil => simp at hhd
-  | cons a ps' =>
-  simp only [List.head?_cons, Option.some.injEq] at hhd
-  subst hhd
+  obtain ⟨hps, hcf⟩ := Gen.at_place hsh
   obtain ⟨hnd, hres⟩ := Gen.ProgAll.emitXs_names hsrc
   have hdot : ∀ e ∈ o, '.' ∉ e.1.toList := fun e he => Gen.ProgAll.nodot_of_reserved (hres e he)
   have hN := namesOk_renameProg hnd hdot
@@ -74,7 +70,7 @@ theorem lpCtx_hdBs {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   have hok : Gen.entryOkB (sigOf (renameProg o)) kf (n, ty, v) = true := by
     simp only [Gen.progOkB, Bool.and_eq_true, List.all_eq_true] at hprog
     exact hprog.1.1.1 _ hmem
-  have hbo : BodyOk (sigOf (renameProg o)) kf (trName n) (Sh.nt :: ps') res
+  have hbo : BodyOk (sigOf (renameProg o)) kf (trName n) ps res
       (ExprSpec.apps (.c "Nat.casesOn" ls) [Mo, .bv fi, z, .lam T0 s]) := by
     unfold Gen.entryOkB at hok
     simp only [hsig, hbody, Bool.and_eq_true] at hok
@@ -82,14 +78,14 @@ theorem lpCtx_hdBs {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   obtain ⟨hnd', hinj, hA, -⟩ := hN.parts
   have hph := progHeads_deq (kf := kf) hnm
   have hx := closeTab_ext hph
-  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hfi', hhd', hncz, hncs, hxz, hxs, -, -⟩
+  rcases hbo with ⟨hnc, -⟩ | ⟨ls', Mo', fi', z', T', s', heq, hhd', hncz, hncs, hxz, hxs, -, -⟩
   · simp [ExprSpec.apps, noNC, outside] at hnc
   · obtain ⟨-, rfl, hl⟩ := Bridge.Real.NanoTiny.apps_c_inj heq
     simp only [List.cons.injEq, X.bv.injEq, X.lam.injEq, and_true] at hl
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hl
-    have hd := GenCases.defEqs_loop (sig := sigOf (renameProg o)) (k := kf) (n := n) hsig hbody hfi hhd'
+    have hd := GenCases.defEqs_loop (sig := sigOf (renameProg o)) (k := kf) (n := n) hsig hbody hps hcf
     have hKs : KTab (sigOf (renameProg o)) (Gen.progHeadsF kf (renameProg o)) kf (trName n)
-        (loopSPos ls Mo fi z T0) (.nt :: (Sh.nt :: ps').reverse) s :=
+        (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s :=
       fun t ht m h hh => Gen.fragTab_aux hnd' hinj hA t (List.mem_flatMap.2 ⟨_, hmem, hd.2.2.2 t ht⟩) m h hh
     refine List.all_eq_true.2 fun g hg => List.all_eq_true.2 fun en hen => ?_
     obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hg
@@ -133,6 +129,7 @@ theorem lpCtx_hdBs {o : List (String × X × X)} {kf : Nat} {e : String × X × 
           rw [hteq, hk0] at hk1
           simp only [Name.str.injEq] at hk1
           have h3 := hf e' he'
+          clear hps hcf hsh  -- `hps` rewrites `ps` for ever
           rcases hT with hT | ⟨y, hT⟩ <;> rcases h3 with h3 | ⟨y', h3⟩ <;>
             simp_all [Name.str.injEq]
       simp only [hnone]

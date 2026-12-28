@@ -461,9 +461,9 @@ theorem prim_info {t p ps rs} (h : primSig t = some (p, ps, rs)) (h5 : p ≠ 5) 
 theorem emit_cont_some {cx : Cx} {B : Bs} {i : Nat} (h1 : cx.loop = true) (h2 : findB (fun b => b.2 == .fuel) B = some i) (e : Na) :
     emit cx B (some cx.res) (.cont e) = if (cx.self.2.filter (· != .inp)).length = 1 then
         (cx.self.2.find? (· != .inp)).bind fun p => (emit cx B (some (psSh p)) e).bind fun y => if y.2 ≠ some (psSh p) then none else
-          (cx.self.2.mapM fun q => if q == .inp then inpX B else some y.1).bind fun xs => some (apps (.c cx.self.1 []) (.bv i :: xs), none)
+          (cx.self.2.mapM fun q => if q == .inp then inpX B else some y.1).bind fun xs => some (apps (.c cx.self.1 []) (mv cx.j (.bv i :: xs)), none)
       else match e with
-        | .pair cs => (args cx B cx.self.2 cs).bind fun xs => some (apps (.c cx.self.1 []) (.bv i :: xs), none)
+        | .pair cs => (args cx B cx.self.2 cs).bind fun xs => some (apps (.c cx.self.1 []) (mv cx.j (.bv i :: xs)), none)
         | _ => none := by
   rw [emit.eq_def]
   show (if _ then _ else _) = _
@@ -722,7 +722,7 @@ theorem emit_ok {C : SC} {cx : Cx} {ks Nf : List Nat} (K : Ctx C cx ks Nf) {bs t
     obtain ⟨hx, rfl, h0⟩ := ty_call h
     obtain ⟨k1, k2, k3, k4⟩ := K.call i d hd
     obtain ⟨xs, h1⟩ := ia.all _ _ _ h0 hN hlt hB k3 k4
-    exact .fix (X := apps (.c (nameS d.name) []) xs) (fun exp => by simp only [emit, k1, bind, Option.bind_some, k2, ite_false, h1])
+    exact .fix (X := apps (.c (nameS d.name) []) (mv d.cj xs)) (fun exp => by simp only [emit, k1, bind, Option.bind_some, k2, ite_false, h1])
       (fun h => absurd h hx) (fun _ => by decide) (fun _ h => by cases h) rfl (fun _ => rfl)
   case self =>
     intro bs tl nx sn sps as n1 hs hf _ ia N x t N' h hN hlt hB _ _
@@ -732,7 +732,7 @@ theorem emit_ok {C : SC} {cx : Cx} {ks Nf : List Nat} (K : Ctx C cx ks Nf) {bs t
     rw [(ty_loc h1).2] at h2
     obtain ⟨xs, h3⟩ := ia.all _ _ _ h2 hN hlt hB (fuel_head k3).symm (fun h => k3 (List.mem_of_mem_tail h))
     obtain ⟨i, bb, f1, f2, f3⟩ := nb_fuel (Nf := Nf) hf
-    refine .fix (X := apps (.c (nameS d.name) []) (.bv i :: xs)) (fun exp => ?_) (fun h => absurd h hx) (fun _ => by decide) (fun _ h => by cases h) rfl (fun _ => rfl)
+    refine .fix (X := apps (.c (nameS d.name) []) (mv d.cj (.bv i :: xs))) (fun exp => ?_) (fun h => absurd h hx) (fun _ => by decide) (fun _ h => by cases h) rfl (fun _ => rfl)
     simp only [emit, k6, bind, Option.bind_some, k7, k1, ite_true, Bool.true_eq_false, ite_false, emitSelf, k8, List.head?_cons, ne_eq, not_true_eq_false, f1, f2, f3, isFuelAt,
       beq_self_eq_true, Bool.and_self, List.drop_succ_cons, List.drop_zero, h3, k9]
   case prim =>
@@ -865,7 +865,7 @@ theorem findDef_none {ds : List DefI} {n : List Nat} (h : findDef ds n = none) :
 theorem ctx_of {ds : List DefI} {ks Nf : List Nat} {i : Nat} {di : DefI} (hi : ds[i]? = some di) (hK : KS ds ks) (hI : Inj ds)
     (hn : findDef (ds.take i) di.name = none) (self : Option (List Nat × List Ps)) (res : Sh)
     (hself : ∀ sn sps, self = some (sn, sps) → di.params = .fuel :: sps ∧ res = di.res) :
-    Ctx ⟨ds.take i, self, res⟩ { defs := ds, self := (nameS di.name, di.params.drop 1), res := di.res, loop := di.params.head? == some .fuel, nat := fun s => Nf.contains s } ks Nf := by
+    Ctx ⟨ds.take i, self, res⟩ { defs := ds, self := (nameS di.name, di.params.drop 1), res := di.res, j := di.cj, loop := di.params.head? == some .fuel, nat := fun s => Nf.contains s } ks Nf := by
   have hil : i < ds.length := (List.getElem?_eq_some_iff.1 hi).1
   refine ⟨fun s => by simp, fun j d hd => ?_, fun sn sps hs => ?_⟩
   · have hd' : ds[j]? = some d := by simp only [List.getElem?_take] at hd; split at hd <;> simp_all
@@ -894,6 +894,13 @@ theorem binders_BI {ps : List Ps} {start nx : Nat} {bs : Bs} {Nf : List Nat} (h1
       have := h1 _ h; have := width_pos sh; simp only [Ps.width] at *; omega
   exact ⟨⟨h1, fun s h => (key s _ h).1 rfl, fun s sh h hN => absurd hN (key s sh h).2⟩, nb_id fun s sh h => (key s sh h).2⟩
 
+theorem BI.src {bs nx Nf} (j : Nat) (h : BI bs nx Nf) : BI (srcV j bs) nx Nf :=
+  ⟨fun b hb => h.lo b (srcV_mem.1 hb), fun s hs => h.nt s (srcV_mem.1 hs), fun s sh hs => h.uw s sh (srcV_mem.1 hs)⟩
+theorem nb_src {Nf : List Nat} {bs : Bs} (j : Nat) (h : natBs Nf bs = bs) : natBs Nf (srcV j bs) = srcV j bs := by
+  conv => rhs; rw [← h]
+  unfold natBs srcV
+  rw [List.map_reverse, ← mv_map, List.map_reverse]
+
 theorem STy.no_loop {C bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : ∀ z s, a ≠ .loop z s := by cases h <;> intro z s <;> simp
 
 theorem emitDef_some {ds : List DefI} {ks Nf : List Nat} {i : Nat} {di : DefI} {da : DefA} {b : Na} (hi : ds[i]? = some di) (hK : KS ds ks) (hI : Inj ds)
@@ -916,6 +923,7 @@ theorem emitDef_some {ds : List DefI} {ks Nf : List Nat} {i : Nat} {di : DefI} {
     have gb := ty_grow hb _ _ _ _ h1
     have hN0 : HN [] da.npw Nf := HN.back (fun _ _ => Iff.rfl) gb
     obtain ⟨hB, hid⟩ := binders_BI (Nf := Nf) (ps := di.params) (start := 0) hlo hnt (by simp) (fun s _ h => by rw [hN0 s h]; simp)
+    replace hB := hB.src di.cj; replace hid := nb_src di.cj hid
     obtain ⟨m1, m2, m3⟩ := tyOk_mt ht
     obtain ⟨X, sh, h3, _, h4⟩ := (emit_ok K hb _ _ _ _ h1 (fun _ _ => Iff.rfl) (by simp) hB m3 (by simp)).u rfl _ m1 (by simp)
     rw [hid, h4 m2] at h3
@@ -942,12 +950,13 @@ theorem emitDef_some {ds : List DefI} {ks Nf : List Nat} {i : Nat} {di : DefI} {
     simp only [List.mem_cons, not_or] at hnt
     obtain ⟨hB, hid⟩ := binders_BI (Nf := Nf) (ps := ps) (start := 0 + Ps.width .fuel) (bs := [(0, .fuel)]) hlo hnt.2 (by simp) (fun s h h' => by
       rw [hN0 s h']; simp [Ps.width] at h ⊢; omega)
+    replace hB := hB.src di.cj; replace hid := nb_src di.cj hid
     have hbs : binders 0 di.params [] = binders (0 + Ps.width .fuel) ps [(0, .fuel)] := by rw [hp]; rfl
     rw [hbs] at hz hs
     obtain ⟨m1, m2, m3⟩ := tyOk_mt htz
     obtain ⟨X, sh, k1, _, k2⟩ := (emit_ok Kz hz _ _ _ _ q2 hN1 (by simp; omega) hB m3 (by simp)).u rfl _ m1 (by simp)
     rw [hid, k2 m2] at k1
-    have hB' : BI ((0, .fuel) :: binders (0 + Ps.width .fuel) ps [(0, .fuel)]) n1 Nf := by
+    have hB' : BI ((0, .fuel) :: srcV di.cj (binders (0 + Ps.width .fuel) ps [(0, .fuel)])) n1 Nf := by
       have hB1 := hB.mono gz.1
       refine ⟨fun b hb => ?_, fun s hs => ?_, fun s sh hs => ?_⟩
       · rcases List.mem_cons.1 hb with rfl | hb
@@ -959,7 +968,7 @@ theorem emitDef_some {ds : List DefI} {ks Nf : List Nat} {i : Nat} {di : DefI} {
       · rcases List.mem_cons.1 hs with h | h
         · cases h
         · exact hB1.uw s sh h
-    have hid' : natBs Nf ((0, .fuel) :: binders (0 + Ps.width .fuel) ps [(0, .fuel)]) = (0, .fuel) :: binders (0 + Ps.width .fuel) ps [(0, .fuel)] := by
+    have hid' : natBs Nf ((0, .fuel) :: srcV di.cj (binders (0 + Ps.width .fuel) ps [(0, .fuel)])) = (0, .fuel) :: srcV di.cj (binders (0 + Ps.width .fuel) ps [(0, .fuel)]) := by
       show (0, _) :: natBs Nf _ = _; rw [hid]; simp
     have hx := NanoMain.join_s hts
     have hms : Mt di.res ts := by subst hx; exact (mt_join hts (.inl rfl)).1

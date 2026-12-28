@@ -60,6 +60,8 @@ def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .armsStart, _, _ => True
   | .armBind stp i, a, b => a = b01 stp ∧ b.toNat = i
   | .zeroDone, _, _ => True
+  | .cntArg, _, _ => True
+  | .armCnt stp i, a, b => a = b01 stp ∧ b.toNat = i
   | .mkLoop, _, _ => True
   | .defEnd, _, _ => True
   | .flat n, a, _ => ∃ ids, RNRep h a n ids ∧ ∀ v ∈ ids, v.toNat < arena.length
@@ -87,7 +89,8 @@ structure RowRep (h : Buf) (j : Nat) (d : DefR) : Prop where
   nni : (bget h (d7 + 8 * j.toUInt64 + 2)).toNat = d.nni
   /-- cell 3: the result shape code (0 = untyped) -/
   res : ShOpt h (bget h (d7 + 8 * j.toUInt64 + 3)) d.res
-  loop : bget h (d7 + 8 * j.toUInt64 + 4) = b01 d.loop
+  /-- cell 4: the kind -/
+  loop : (bget h (d7 + 8 * j.toUInt64 + 4)).toNat = d.kd
   /-- cell 6: the parameter count -/
   nparams : (bget h (d7 + 8 * j.toUInt64 + 6)).toNat = d.params.length
   /-- cell 5: the start of the parameter codes; the list fits the parameter area -/

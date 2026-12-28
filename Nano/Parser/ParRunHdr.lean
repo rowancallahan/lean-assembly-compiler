@@ -339,7 +339,8 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
 def DRel (ds : List DefR) (dis : List DefI) : Prop :=
   ds.length = dis.length ∧ (∀ x, (findDef dis x).map (fun e => e.1) = findD ds x) ∧
   ∀ x j di, findDef dis x = some (j, di) → ∃ d, ds[j]? = some d ∧ di.params.map psCode = d.params ∧ d.res = some di.res ∧
-    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧ ∀ p ∈ di.params, p ≠ .sh .nt
+    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧ (∀ p ∈ di.params, p ≠ .sh .nt) ∧
+    ((d.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (d.kd = di.cj + 1 ∧ di.params.head? = some .fuel))
 
 /-- the kind a typed Layer-2 binding of a spec entry carries -/
 theorem bdPs_toBd {e : List Nat × Nat × Ps} (h1 : e.2.2 ≠ .fuel) (h2 : psCode e.2.2 ≠ .nt) : bdPs (toBd e) = some e.2.2 := by
@@ -498,7 +499,8 @@ theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
 /-- the def table after `defClose`: a fresh row whose spec `DefI` matches -/
 theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : DefR} {di : DefI} (hfr : findD ds cur.name = none)
     (hn : di.name = cur.name) (hp : di.params.map psCode = cur.params) (hr : cur.res = some di.res)
-    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs cur.params i)) (hnt : ∀ p ∈ di.params, p ≠ .sh .nt) :
+    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs cur.params i)) (hnt : ∀ p ∈ di.params, p ≠ .sh .nt)
+    (hk : (cur.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel)) :
     DRel (ds ++ [cur]) (dis ++ [di]) := by
   obtain ⟨hl, hf, hrow⟩ := hD
   have hfr' : findDef dis cur.name = none := by
@@ -519,7 +521,7 @@ theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : D
       rw [h1] at h
       by_cases hx : cur.name = x
       · simp [hx] at h; obtain ⟨rfl, rfl⟩ := h
-        refine ⟨cur, by rw [← hl]; simp, hp, hr, hi, hnt⟩
+        refine ⟨cur, by rw [← hl]; simp, hp, hr, hi, hnt, hk⟩
       · simp [hx] at h
 
 end ParRun

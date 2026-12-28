@@ -283,7 +283,7 @@ def RK.isLp : RK → Bool
 def lpAt (tabF : Tab) (eqs : List (Expr × Expr)) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat)
     (R : List (List Ent)) (x : RK) (S : List RK) : Bool :=
   match x with
-  | .lp nS rest res z s iz isu sAux hint => lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint
+  | .lp nS cj rest res z s iz isu sAux hint => lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint
   | _ => true
 
 /-! ## deps-first: a name of an earlier record is not in the suffix -/
@@ -647,28 +647,28 @@ theorem allSufK_ag {T : Tab} {K : Nat} {sig : String → Option (List Sh × Sh)}
 end
 
 /-- what `lpB` reads of its table avoids `L` -/
-structure LpAv (L : Name → Bool) (sig : String → Option (List Sh × Sh)) (kf : Nat) (nS : String) (rest : List Sh)
+structure LpAv (L : Name → Bool) (sig : String → Option (List Sh × Sh)) (kf : Nat) (nS : String) (cj : Nat) (rest : List Sh)
     (res : Sh) (z s : X) (iz isu : Nat) (sAux : List RK) (hint : ReducibilityHint) : Prop where
   prod : L (nm "Prod") = false
   deq : DeqAv L
   shapes : ∀ sh ∈ res :: rest, avoidC L (trS sh) = true
-  nokz : ∀ e ∈ nokTs sig kf (trName nS) iz (Sh.nt :: rest).reverse z, avoidC L e = true
-  noks : ∀ e ∈ nokTs sig kf (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s, avoidC L e = true
-  Nz : avoidC L (N (trName nS) iz (Sh.nt :: rest).reverse z) = true
-  Ns : avoidC L (N (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s) = true
-  auxz : ∀ p ∈ auxRecs sig kf (trName nS) iz (Sh.nt :: rest).reverse z, L p.1 = false
-  auxs : ∀ p ∈ auxRecs sig kf (trName nS) isu (Sh.nt :: (Sh.nt :: rest).reverse) s, L p.1 = false
+  nokz : ∀ e ∈ nokTs sig kf (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z, avoidC L e = true
+  noks : ∀ e ∈ nokTs sig kf (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s, avoidC L e = true
+  Nz : avoidC L (N (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z) = true
+  Ns : avoidC L (N (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s) = true
+  auxz : ∀ p ∈ auxRecs sig kf (trName nS) iz (mv cj (Sh.nt :: rest)).reverse z, L p.1 = false
+  auxs : ∀ p ∈ auxRecs sig kf (trName nS) isu (Sh.nt :: (mv cj (Sh.nt :: rest)).reverse) s, L p.1 = false
   names : L (trName nS) = false ∧ L ((trName nS).str "zero") = false ∧ L ((trName nS).str "succ") = false
   sNames : ∀ g ∈ sAux.map RK.toG, ∀ e ∈ g, L e.name = false
   sAv : ∀ x ∈ sAux, x.Av L sig kf
 
 theorem lpB_ag {T : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)} {kf : Nat}
-    {L0 : List (List Ent)} {L : Name → Bool} {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
-    {sAux : List RK} {hint : ReducibilityHint} (ha : LpAv L sig kf nS rest res z s iz isu sAux hint) :
-    lpB (tabOff T L) eqs K sig kf L0 nS rest res z s iz isu sAux hint =
-      lpB T eqs K sig kf L0 nS rest res z s iz isu sAux hint := by
+    {L0 : List (List Ent)} {L : Name → Bool} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
+    {sAux : List RK} {hint : ReducibilityHint} (ha : LpAv L sig kf nS cj rest res z s iz isu sAux hint) :
+    lpB (tabOff T L) eqs K sig kf L0 nS cj rest res z s iz isu sAux hint =
+      lpB T eqs K sig kf L0 nS cj rest res z s iz isu sAux hint := by
   have h2 := tabOff_ag T L
-  have hA := tabOff_off_ag T L (fun m => (gNames (RK.lp nS rest res z s iz isu sAux hint).toG).contains m)
+  have hA := tabOff_off_ag T L (fun m => (gNames (RK.lp nS cj rest res z s iz isu sAux hint).toG).contains m)
   have hr : ∀ (tb tb' : Tab), (∀ n, L n = false → tb' n = tb n) →
       rest.all (fun sh => Engine.tyOk tb' eqs [] K (trS sh) (.sort L1)) =
         rest.all (fun sh => Engine.tyOk tb eqs [] K (trS sh) (.sort L1)) := fun tb tb' hag =>
@@ -686,12 +686,12 @@ theorem lpB_ag {T : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String →
 /-- **a loop group's `allSuf` entry from the FULL table**: `lpB` at `tabF`, and what it reads is off the names of its
 suffix (its own names are present at its table) -/
 theorem lpAt_of_full {tabF : Tab} {eqs : List (Expr × Expr)} {K : Nat} {sig : String → Option (List Sh × Sh)}
-    {kf : Nat} {R : List (List Ent)} {nS : String} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
+    {kf : Nat} {R : List (List Ent)} {nS : String} {cj : Nat} {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat}
     {sAux : List RK} {hint : ReducibilityHint} {S : List RK}
-    (hf : lpB tabF eqs K sig kf R nS rest res z s iz isu sAux hint = true)
-    (ha : LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS rest res z s iz isu sAux hint) :
-    lpAt tabF eqs K sig kf R (.lp nS rest res z s iz isu sAux hint) S = true := by
-  show lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS rest res z s iz isu sAux hint = true
+    (hf : lpB tabF eqs K sig kf R nS cj rest res z s iz isu sAux hint = true)
+    (ha : LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS cj rest res z s iz isu sAux hint) :
+    lpAt tabF eqs K sig kf R (.lp nS cj rest res z s iz isu sAux hint) S = true := by
+  show lpB (tabB tabF (S.map RK.toG)) eqs K sig kf R nS cj rest res z s iz isu sAux hint = true
   rw [tabB, lpB_ag ha]; exact hf
 
 /-! ## the loop group's `LpAv` from its read-sets -/
@@ -757,14 +757,14 @@ def lpPre : List Name := nm "Prod" :: deqCs ++ fixedN
 /-- **`LpAv` from read-set avoidance**: the loop group avoids `L` when `L` misses the read-sets of its zero body
 (at `iz`) and succ body (at `isu`), the prelude names it reads, its own names and records, and each `sAux` record's
 reads -/
-theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String}
+theorem lpAv_of_reads {L : Name → Bool} {sig : String → Option (List Sh × Sh)} {kf : Nat} {nS : String} {cj : Nat}
     {rest : List Sh} {res : Sh} {z s : X} {iz isu : Nat} {sAux : List RK} {hint : ReducibilityHint}
     (hz : ∀ n, RDn (trName nS) iz z n → L n = false) (hs : ∀ n, RDn (trName nS) isu s n → L n = false)
     (hpre : ∀ n ∈ lpPre, L n = false)
     (hown : L (trName nS) = false ∧ L ((trName nS).str "zero") = false ∧ L ((trName nS).str "succ") = false)
     (hsN : ∀ g ∈ sAux.map RK.toG, ∀ e ∈ g, L e.name = false)
     (hsR : ∀ x ∈ sAux, ∀ n ∈ x.reads sig kf, L n = false) :
-    LpAv L sig kf nS rest res z s iz isu sAux hint := by
+    LpAv L sig kf nS cj rest res z s iz isu sAux hint := by
   have hfix : ∀ n ∈ fixedN, L n = false := fun n hn => hpre n (by simp [lpPre, hn])
   exact {
     prod := hpre _ (by simp [lpPre])

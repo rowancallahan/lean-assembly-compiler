@@ -30,8 +30,8 @@ def ProgCk' (K kf : Nat) (o : List (String × X × X)) : Bool :=
 def LpFull (tabF : Tab) (K : Nat) (sig : String → Option (List Sh × Sh)) (kf : Nat) (R : List (List Ent))
     (x : RK) (S : List RK) : Prop :=
   match x with
-  | .lp nS rest res z s iz isu sAux hint => lpB tabF Gen.fragEqs K sig kf R nS rest res z s iz isu sAux hint = true ∧
-      LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS rest res z s iz isu sAux hint
+  | .lp nS cj rest res z s iz isu sAux hint => lpB tabF Gen.fragEqs K sig kf R nS cj rest res z s iz isu sAux hint = true ∧
+      LpAv (fun n => (recNames (S.map RK.toG)).contains n) sig kf nS cj rest res z s iz isu sAux hint
   | _ => True
 
 /-- **every record's check at the FULL program table** -/

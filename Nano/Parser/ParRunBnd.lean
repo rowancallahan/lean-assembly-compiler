@@ -17,7 +17,15 @@ def Frame.prOK : Frame → Bool
 
 theorem stepF_pr {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.prOK = true) :
     k.all Frame.prOK = true := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simpa [Frame.prOK] using hf
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.prOK]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.prOK, Callee.small] at hf ⊢; try omega)
@@ -38,10 +46,10 @@ theorem Star.pr {c d : List Frame × St} (h : Star c d) (hi : c.1.all Frame.prOK
 
 /-- prim callees of the top call frames are small -/
 theorem reach_prim32 {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} {p : Nat}
-    (h : Star ([.defs], init toks) (f :: fs, st)) (hf : ∃ k, f = .argCheck (.pr p) k ∨ f = .mkCall (.pr p) k) : p < 2 ^ 32 := by
+    (h : Star ([.defs], init toks) (f :: fs, st)) (hf : ∃ k, f = .argCheck (.pr p) k ∨ f = .mkCall (.pr p) k ∨ f = .mkCallN (.pr p) k) : p < 2 ^ 32 := by
   have := h.pr rfl
   simp only [List.all_cons, Bool.and_eq_true] at this
-  obtain ⟨k, rfl | rfl⟩ := hf <;> simpa [Frame.prOK, Callee.small] using this.1
+  obtain ⟨k, rfl | rfl | rfl⟩ := hf <;> simpa [Frame.prOK, Callee.small] using this.1
 
 /-- non-input parameters are parameters -/
 def NniOK (st : St) : Prop := st.cur.nni ≤ st.cur.params.length
@@ -55,7 +63,15 @@ theorem locOf_cur' {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.cu
 
 theorem stepF_nni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : NniOK st) : NniOK st' := by
   unfold NniOK at hi ⊢
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    rw [est]; exact hi
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    have := c.nni; omega
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; first | exact hi | (simp at hi ⊢; done) | (simp [DefR.fresh] at hi ⊢; done) | (simp at hi ⊢; omega))
@@ -114,7 +130,17 @@ theorem stepF_inA_fl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st 
 
 theorem stepF_inA_nf {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isFlat = false)
     (hA : ArenaInv st) : ∀ x ∈ k, x.inA st'.arena := by
-  cases f <;> simp [Frame.isFlat] at hf <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f <;> simp [Frame.isFlat] at hf
+  case mkCallN => obtain ⟨rfl, -, -⟩ := mkCallN_step h; simp [Frame.inA]
+  case' afterColon => have c := ctr_step rfl h
+  case' stateTy => have c := ctr_step rfl h
+  case' armsStart => have c := ctr_step rfl h
+  case' zeroDone => have c := ctr_step rfl h
+  case' armBind => have c := ctr_step rfl h
+  case' armCnt => have c := ctr_step rfl h
+  case' afterColon | stateTy | armsStart | zeroDone | armBind | armCnt =>
+    rcases c.push with rfl | rfl | rfl | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.inA]
+  all_goals simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.inA]; done)
@@ -200,6 +226,13 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
       · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
         exact p9_mkNode h2 (fun e => absurd e (by decide)) hi
       · cases h
+  case afterColon => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case stateTy => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case armsStart => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case zeroDone => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case armBind => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case armCnt => have c := ctr_step rfl h; intro m hm; rw [c.eq] at hm; exact hi m hm
+  case mkCallN => obtain ⟨-, est, -⟩ := mkCallN_step h; intro m hm; rw [est] at hm; exact hi m hm
   all_goals simp only [stepF] at h
   all_goals (repeat' split at h)
   all_goals first

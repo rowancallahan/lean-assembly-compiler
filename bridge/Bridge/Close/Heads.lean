@@ -35,7 +35,7 @@ theorem key_mem {x : RK} (h : x.key ≠ .anonymous) : x.key ∈ gNames x.toG := 
   | nil => rw [hg] at h; exact absurd rfl h
   | cons e es => simp [gNames]
 
-theorem lp_key (nS : String) rest res z s iz isu sAux hint : (RK.lp nS rest res z s iz isu sAux hint).key = trName nS := by
+theorem lp_key (nS : String) rest res z s iz isu sAux hint : (RK.lp nS cj rest res z s iz isu sAux hint).key = trName nS := by
   simp [RK.key, RK.toG, Ent.name]
 theorem pd_key ps res b n en hint : (RK.pd ps res b n en hint).key = n := by simp [RK.key, RK.toG, Ent.name]
 theorem aux_key t k hint : (RK.aux t k hint).key = k := by simp [RK.key, RK.toG, Ent.name]
@@ -109,7 +109,7 @@ theorem def_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
       unfold Gen.bodyOkB at hbo
       split
       · rename_i ls Mo fi z T s
-        have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+        have hc : ps.reverse[fi]? = some Sh.nt := by
           simp [GenR.noNC, GenR.outside] at hbo
           exact hbo.1.1.1.1.1.1
         rw [ite_eq_left hc]
@@ -147,7 +147,7 @@ theorem aux_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
         · rename_i hx; exact (hx _ _ _ _ _ _ rfl).elim
         rename_i heq
         cases heq
-        by_cases hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt
+        by_cases hc : ps.reverse[fi]? = some Sh.nt
         · rw [ite_eq_left hc] at ht ⊢
           simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append] at ht
           rcases ht with rfl | rfl | ht | ht

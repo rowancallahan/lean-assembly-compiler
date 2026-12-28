@@ -212,9 +212,9 @@ theorem close_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
           fun t ht => let ⟨v, hv⟩ := hdeq0 t ht; ⟨v, hsub _ hv⟩
         have hout : StepOut (tabB (closeTab (Gen.progHeadsF kf o)) (x.toG :: xs.map RK.toG)) Gen.fragEqs M x.toG := by
           match x, hx, htab, hfr with
-          | .lp nS rest res z s iz isu sAux hint, hx, htab, hfr =>
+          | .lp nS cj rest res z s iz isu sAux hint, hx, htab, hfr =>
             rw [tabB_cons] at htab ⊢
-            exact lp_out _ _ nS rest res z s iz isu sAux hint hB hLP hst hdeq htab hfr hx
+            exact lp_out _ _ nS cj rest res z s iz isu sAux hint hB hLP hst hdeq htab hfr hx
           | .aux t k hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
           | .cs envTs A B S rhs a0 b0 k n hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr
           | .pd ps res b n en hint, hx, htab, hfr => exact kind_step _ hx hst hdeq hB htab hfr

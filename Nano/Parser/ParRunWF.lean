@@ -4,6 +4,7 @@ index out of range, a binder placeholder used as a value, a CALL / CONT whose ca
 The task stack is read top-down with a ghost state `G` (operand depth `v`, binding count `b`, `t` = "`ty` is set"); each frame has a
 "big-step" effect `effF` (what it and everything it pushes do to `G`) and a precondition. -/
 import Nano.Parser.ParRunStar
+import Nano.Parser.ParInduct
 namespace ParRun
 open ParSpec
 
@@ -43,13 +44,16 @@ def _root_.ParRun.Callee.need1 : Callee → Bool
 /-- the parameter count of the current (last) row -/
 def Ctx.npar (c : Ctx) : Nat := (c.rows.getLast?.map fun d => d.params.length).getD 0
 
+/-- the kind of the current row -/
+def Ctx.lkd (c : Ctx) : Nat := (c.rows.getLast?.map DefR.kd).getD 0
+
 instance (c : Ctx) (x : Callee) : Decidable (c.callee x) := by cases x <;> unfold Ctx.callee <;> infer_instance
 instance (c : Ctx) (x : Callee) : Decidable (c.callTgt x) := by cases x <;> unfold Ctx.callTgt <;> infer_instance
 instance (c : Ctx) (x : Callee) : Decidable (c.callTgtM x) := by cases x <;> unfold Ctx.callTgtM <;> infer_instance
 
 /-- frames below which nothing may stand (they never return to a frame below: the def header / body / close chain) -/
 def Frame.final : Frame → Bool
-  | .binders | .group _ | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .zeroDone | .defEnd | .defClose | .defs => true
+  | .binders | .group _ | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .armCnt .. | .zeroDone | .defEnd | .defClose | .defs => true
   | _ => false
 
 /-- big-step effect and precondition of a frame -/
@@ -76,7 +80,7 @@ def effF (c : Ctx) : Frame → G → Option G
   | .args _ k, ⟨v, b, t⟩ => some ⟨v + k, b, t⟩
   | .argAtom, ⟨v, b, t⟩ => some ⟨v + 1, b, t⟩
   | .argName, ⟨v, b, t⟩ => some ⟨v + 1, b, t⟩
-  | .mkCallN x d, ⟨v, b, t⟩ => if d ≤ v ∧ v - d ≤ c.arity x ∧ c.callTgt x ∧ (x.need1 = true → d < v) then some ⟨d + 1, b, t⟩ else none
+  | .mkCallN x d, ⟨v, b, t⟩ => if d ≤ v ∧ v - d = c.arity x ∧ c.callTgt x ∧ (x.need1 = true → d < v) then some ⟨d + 1, b, t⟩ else none
   | .argCheck x k, g => if k ≤ g.v ∧ k ≤ c.arity x ∧ c.callee x then some g else none
   | .mkCall x n, ⟨v, b, t⟩ => if n ≤ v ∧ c.callTgtM x ∧ (x.need1 = true → 1 ≤ n) then some ⟨v - n + 1, b, t⟩ else none
   | .selfArgs _, ⟨v, b, t⟩ => if c.arm then some ⟨v + 1, b, t⟩ else none
@@ -86,15 +90,17 @@ def effF (c : Ctx) : Frame → G → Option G
   | .tyPair _, g => if g.t then some g else none
   | .flat _, g => some g
   | .flatL _, g => some g
-  | .assign a _, g => if a ≤ g.b ∧ (a < g.b → g.t) then some g else none
-  | .group a, g => if a ≤ g.b then some g else none
-  | .stateTy, g => if g.t ∧ 1 ≤ c.npar then some g else none
-  | .plainBody, g => if g.t then some g else none
-  | .afterColon, g => if g.t then some g else none
-  | .armsStart, g => if g.t ∧ 2 ≤ c.npar then some g else none
-  | .zeroDone, g => if 1 ≤ g.v ∧ 2 ≤ c.npar then some g else none
+  | .binders, g => if c.arm = false then some g else none
+  | .assign a _, g => if a ≤ g.b ∧ (a < g.b → g.t) ∧ c.arm = false then some g else none
+  | .group a, g => if a ≤ g.b ∧ c.arm = false then some g else none
+  | .stateTy, g => if g.t ∧ 1 ≤ c.npar ∧ c.arm = false then some g else none
+  | .plainBody, g => if g.t ∧ c.arm = false then some g else none
+  | .afterColon, g => if g.t ∧ c.arm = false then some g else none
+  | .armsStart, g => if g.t ∧ 2 ≤ c.npar ∧ 1 ≤ c.lkd then some g else none
+  | .zeroDone, g => if 1 ≤ g.v ∧ 2 ≤ c.npar ∧ 1 ≤ c.lkd then some g else none
   | .mkLoop, ⟨v, b, t⟩ => if 2 ≤ v then some ⟨v - 1, b, t⟩ else none
-  | .armBind stp i, g => if 1 ≤ i ∧ i < c.npar ∧ (stp → 1 ≤ g.v) then some g else none
+  | .armBind stp i, g => if 1 ≤ i ∧ i < c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd then some g else none
+  | .armCnt stp i, g => if 1 ≤ i ∧ 2 ≤ c.npar ∧ (stp → 1 ≤ g.v) ∧ 1 ≤ c.lkd then some g else none
   | .defClose, g => if (c.rows.getLast?.bind DefR.res).isSome then some g else none
   | _, g => some g
 
@@ -121,18 +127,23 @@ def PhOK (fs : List Frame) (st : St) : Prop :=
 /-- the state invariants -/
 def SInv (st : St) : Prop := (∀ x ∈ st.vals, x.sh.isSome) ∧ (∀ d ∈ st.defs, d.res.isSome) ∧ (st.arm → st.cur.res.isSome)
 
+/-- the kinds: a counter's place lies in the parameter list; a step clause belongs to a loop -/
+def KInv (st : St) : Prop := (∀ d ∈ rows st, d.kd ≤ d.params.length) ∧ (st.arm = true → 1 ≤ st.cur.kd)
+
 structure WF (fs : List Frame) (st : St) : Prop where
   ghost : (effL st.ctx fs st.g).isSome
   shape : Shape fs
   ph : PhOK fs st
   inv : SInv st
+  kinv : KInv st
 
 theorem wf_init (toks : List Tok) : WF [.defs] (init toks) := by
-  refine ⟨by simp [effL, effF, St.g, init], ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨by simp [effL, effF, St.g, init], ⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · rfl
   · intro a ha; simp at ha
   · intro a sz ha; simp at ha
   · intro i h; simp [init] at h
   · simp [SInv, init]
+  · simp [KInv, init, rows, DefR.fresh]
 
 end ParRun

@@ -27,7 +27,7 @@ theorem defEqs_all_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name
       have hKsub : ∀ {Γ' : List Sh} {x : X} {p : Nat}, (∀ t ∈ auxEqs sig kf (trName n) p Γ' x, t ∈ defEqs sig kf (n, ty, v)) →
           KTab sig ph kf (trName n) p Γ' x := fun hs t ht => hK t (hs t ht)
       have hbo' := Gen.bodyOk_of hbo
-      rcases hbo' with ⟨hnc, -⟩ | ⟨ls, Mo, fi, z, T, s, rfl, hfi, hhd, hncz, hncs, hxz, hxs, hscz, hscs⟩
+      rcases hbo' with ⟨hnc, -⟩ | ⟨ls, Mo, fi, z, T, s, rfl, hhd, hncz, hncs, hxz, hxs, hscz, hscs⟩
       · -- plain body
         have ⟨hm, hsub⟩ := defEqs_plain (sig := sig) (k := kf) (n := n) hty hb hnc
         intro t ht
@@ -39,23 +39,23 @@ theorem defEqs_all_ok {sig : String → Option (List Sh × Sh)} {ph : List (Name
           · exact defEq_plain_ok hdef hres hsig (by rw [hsn, hty]) hx hnc (hKsub hsub)
           · exact auxEqs_ok hdef hres hsig _ 0 _ b res hflat hx hnc (hKsub hsub) t ht
       · -- loop body
-        have ⟨hz, hsu, hsubz, hsubs⟩ := defEqs_loop (sig := sig) (k := kf) (n := n) hty hb hfi hhd
+        obtain ⟨hps, hc⟩ := Gen.at_place hhd
+        have ⟨hz, hsu, hsubz, hsubs⟩ := defEqs_loop (sig := sig) (k := kf) (n := n) hty hb hps hc
         have hflatS : ∀ g ∈ (Sh.nt :: ps.reverse), flatSh g = true := by
           intro g hg; rcases List.mem_cons.1 hg with rfl | hg
           · rfl
           · exact hflat g hg
         intro t ht
         unfold defEqs at ht
-        simp only [hty, hb, ExprSpec.apps, List.foldl_cons, List.foldl_nil, hfi, hhd, and_self, ite_true,
+        simp only [hty, hb, ExprSpec.apps, List.foldl_cons, List.foldl_nil, hhd, ite_true,
           List.cons_append, List.mem_cons, List.mem_append, List.nil_append] at ht
-        obtain ⟨rest, rfl⟩ : ∃ rest, ps = Sh.nt :: rest := by
-          cases ps with
-          | nil => cases hhd
-          | cons p rest => cases hhd; exact ⟨rest, rfl⟩
-        have hsn' : sig n = some (Sh.nt :: rest, res) := by rw [hsn, hty]
+        have hsn' : sig n = some (ps, res) := by rw [hsn, hty]
+        generalize Gen.placeOf ps fi = c at hps hc ht
+        generalize ps.eraseIdx c = rest at hps hc ht
+        subst hps
         rcases ht with rfl | rfl | ht | ht
-        · exact defEq_zero_ok hdef hres hsig hph hsn' hxz hncz (hKsub hsubz) hscz
-        · exact defEq_succ_ok hdef hres hsig hph hsn' hxs hncs (hKsub hsubs) hscs
+        · exact defEq_zero_ok hdef hres hsig hph hc hsn' hxz hncz (hKsub hsubz) hscz
+        · exact defEq_succ_ok hdef hres hsig hph hc hsn' hxs hncs (hKsub hsubs) hscs
         · exact auxEqs_ok hdef hres hsig _ _ _ z res hflat hxz hncz (hKsub hsubz) t ht
         · exact auxEqs_ok hdef hres hsig _ _ _ s res hflatS hxs hncs (hKsub hsubs) t ht
     · cases he'

@@ -92,6 +92,15 @@ structure DefI where
   res : Sh
   resLst : Bool
   npw : Nat
+  /-- a loop's counter is always the first of `params` (slot 0); this is its place among the parameters in the source -/
+  cj : Nat := 0
+
+/-- internal order (the counter first) to source order (the counter at place `j`) -/
+def mv.{u} {α : Type u} (j : Nat) : List α → List α | [] => [] | x :: xs => xs.take j ++ x :: xs.drop j
+/-- source order to internal order -/
+def fr.{u} {α : Type u} (j : Nat) (l : List α) : List α :=
+  let j := min j (l.length - 1)
+  match l[j]? with | some x => x :: l.eraseIdx j | none => l
 
 structure Cx where
   defs : List DefI
@@ -99,6 +108,8 @@ structure Cx where
   self : Option (List Nat × List Ps)
   /-- the result shape of the loop being defined (G5: a non-tail self-call has this type) -/
   sres : Sh := .uw
+  /-- the place of the counter among the loop's parameters -/
+  sj : Nat := 0
 
 abbrev Res := Option (Nd × Ty × List Tok × Nat)
 
@@ -124,6 +135,14 @@ def tyMatch : Ps → Ty → Bool
 /-- keep the non-input arguments, in order -/
 def dropInp (ps : List Ps) (as : List Nd) : List Nd :=
   (List.zip ps as).filterMap fun (p, a) => match p with | .inp => none | _ => some a
+
+/-- the counter's argument in a call: a number or `len' x`; if the counter is the first parameter (`j` = 0), also a block whose type is `Nat`.  (A block after
+another argument: the node's first child would not be the first argument in the text, which is the order of `sideLets` / `sideNils` in ExprSpec.lean.) -/
+def cntOk (j : Nat) : List (Nd × Ty) → Bool
+  | (.const _, _) :: _ => true
+  | (.prim 1 _, _) :: _ => true
+  | (_, .s .nt) :: _ => j == 0
+  | _ => false
 
 def mkPairFlat : List Nd → Nd | [c] => c | cs => .pair cs
 
@@ -213,24 +232,26 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
       | some (sn, sps) =>
         if sn == n then
           if tl then
-            match r with
+            (pArgs f cx (sps.take cx.sj) r nx).bind fun (as0, r0, nx0) =>
+            match r0 with
             | .id fn :: r1 =>
               match findEnv cx.env fn with
               | some (_, .fuel) =>
-                (pArgs f cx sps r1 nx).bind fun (as, r2, nx2) =>
-                  match dropInp sps (as.map (·.1)) with
+                (pArgs f cx (sps.drop cx.sj) r1 nx0).bind fun (as, r2, nx2) =>
+                  match dropInp sps ((as0 ++ as).map (·.1)) with
                   | [] => none
                   | cs => some (.cont (mkPairFlat cs), .bot, r2, nx2)
               | _ => none
             | _ => none
           else
             -- G5: a non-tail self-call = a CALL of this def (id = the number of earlier defs), fuel = slot 0
-            match r with
+            (pArgs f cx (sps.take cx.sj) r nx).bind fun (as0, r0, nx0) =>
+            match r0 with
             | .id fn :: r1 =>
               match findEnv cx.env fn with
               | some (_, .fuel) =>
-                (pArgs f cx sps r1 nx).map fun (as, r2, nx2) =>
-                  (.call cx.defs.length (.loc 0 1 :: dropInp sps (as.map (·.1))), .s cx.sres, r2, nx2)
+                (pArgs f cx (sps.drop cx.sj) r1 nx0).map fun (as, r2, nx2) =>
+                  (.call cx.defs.length (.loc 0 1 :: dropInp sps ((as0 ++ as).map (·.1))), .s cx.sres, r2, nx2)
               | _ => none
             | _ => none
         else pCallDef f cx n r nx
@@ -242,7 +263,9 @@ def pCallDef : Nat → Cx → List Nat → List Tok → Nat → Res
   | f + 1, cx, n, r, nx =>
     match findDef cx.defs n with
     | some (id, d) =>
-      (pArgs f cx d.params r nx).map fun (as, r1, nx1) => (.call id (dropInp d.params (as.map (·.1))), .s d.res, r1, nx1)
+      (pArgs f cx (mv d.cj d.params) r nx).bind fun (as, r1, nx1) =>
+        if (d.cj ≠ 0 ∨ d.params.head? = some .fuel) ∧ cntOk d.cj (fr d.cj as) = false then none else
+        some (.call id (dropInp d.params (fr d.cj (as.map (·.1)))), .s d.res, r1, nx1)
     | none => none
 
 /-- exactly one atom per parameter -/
@@ -377,6 +400,17 @@ def armPat (n : Nat) : List Tok → Option (List (List Nat) × List Tok)
   | .k 19 :: r => some ([], r)
   | .k 15 :: .id a :: r => (armPat n r).map fun (l, r') => (a :: l, r')
   | _ => none
+/-- the `j` names before the counter's pattern, each with its `,` -/
+def armPre : Nat → List Tok → Option (List (List Nat) × List Tok)
+  | 0, r => some ([], r)
+  | j + 1, .id a :: .k 15 :: r => (armPre j r).map fun (l, r') => (a :: l, r')
+  | _, _ => none
+/-- the types of a loop: the place of its one `Nat`, the other states, the result; no `Nat` and no clause: no loop -/
+def isLoop (fuel : Nat) (ts : List Tok) : Bool :=
+  match ts with
+  | .k 8 :: r => match pArrows fuel r with | some (_, .k 18 :: _) => true | _ => false
+  | _ => false
+def isNt : TyR → Bool | .sh .nt => true | _ => false
 
 def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat × Nat × Ps))
   | [], [] => some []
@@ -391,42 +425,54 @@ widths ≥ 2^64, which `serialize` would write mod 2^64).  Par1 enforces it at e
 def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × List Tok)
   | .k 1 :: .id name :: ts =>
     if (findDef defs name).isSome then none else
-    match ts with
-    | .k 8 :: .k 35 :: .k 17 :: r =>
+    match isLoop fuel ts, ts with
+    | true, .k 8 :: r =>
       -- fuel loop
       (pArrows fuel r).bind fun (tys, r1) =>
         match tys.reverse with
         | resT :: revSt =>
-          let sts := revSt.reverse
+          let j := revSt.reverse.findIdx isNt
+          if revSt.length ≤ j then none else
+          let sts := revSt.reverse.eraseIdx j
           let ps : List Ps := stateKinds false sts
           let res := trRes resT
           if res.hasN || ps.any (fun p => match p with | .sh s => s.hasN | _ => false) then none else
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
-          | .k 18 :: .num 0 :: r2 =>
-            (armPat 0 r2).bind fun (zn, r3) =>
+          | .k 18 :: r1 =>
+            (armPre j r1).bind fun (z0, r1) =>
+            match r1 with
+            | .num 0 :: r2 =>
+            (armPat 0 r2).bind fun (z1, r3) =>
+              let zn := z0 ++ z1
               if zn.eraseDups.length != zn.length then none else
               (mkEnv 1 ps zn).bind fun envZ =>
                 let cx0 : Cx := { defs := defs, env := envZ.reverse, self := none }
                 (pExpr fuel cx0 false r3 npw).bind fun (z, tz, r4, nx1) =>
                   if !tyOk res tz then none else
                   match r4 with
-                  | .k 18 :: .id nb :: .k 10 :: .num 1 :: r5 =>
-                    (armPat 0 r5).bind fun (sn, r6) =>
+                  | .k 18 :: r4 =>
+                    (armPre j r4).bind fun (s0, r4) =>
+                    match r4 with
+                    | .id nb :: .k 10 :: .num 1 :: r5 =>
+                    (armPat 0 r5).bind fun (s1, r6) =>
+                      let sn := s0 ++ s1
                       if (nb :: sn).eraseDups.length != sn.length + 1 then none else
                       (mkEnv 1 ps sn).bind fun envS =>
-                        let cx1 : Cx := { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps), sres := res }
+                        let cx1 : Cx := { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps), sres := res, sj := j }
                         (pExpr fuel cx1 true r6 nx1).bind fun (s, ts', r7, nx2) =>
                           match ts'.join (.s res) with
                           | some (.s _) =>
                             if 2 ^ 20 ≤ nx2 ∨ 2 ^ 20 ≤ res.width then none else
-                            some ({ name, params := .fuel :: ps, res, resLst := false, npw },
+                            some ({ name, params := .fuel :: ps, res, resLst := false, npw, cj := j },
                                   { id := defs.length, npw, nslots := nx2, kind := 1, nres := res.width, body := .loop z s }, r7)
                           | _ => none
+                    | _ => none
                   | _ => none
+            | _ => none
           | _ => none
         | [] => none
-    | _ =>
+    | _, _ =>
       -- plain def / constant
       (pBinders fuel true ts).bind fun (groups, r1) =>
         match r1 with

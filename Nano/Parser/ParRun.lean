@@ -43,10 +43,12 @@ structure DefR where
   npw : Nat
   nni : Nat
   res : Option Sh
-  loop : Bool
+  /-- 0: no counter; otherwise the counter's place among the parameters in the source, plus 1 -/
+  kd : Nat
+  /-- the parameter codes; a loop's counter is always the first -/
   params : List Sh
 
-def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, loop := false, params := [] }
+def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [] }
 
 /-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
@@ -79,6 +81,7 @@ inductive Frame
   | letPairSemi (y : List Nat) (tl : Bool)   -- 53
   | mkCont (f k : Nat)                       -- 54
   | argName                                  -- 55
+  | cntArg                                   -- 56 the counter in a self-call
   | defs                                     -- 60
   | tyAtom                                   -- 61
   | tyCross                                  -- 62
@@ -92,6 +95,7 @@ inductive Frame
   | armsStart                                -- 75
   | armBind (step : Bool) (i : Nat)          -- 76
   | zeroDone                                 -- 77
+  | armCnt (step : Bool) (i : Nat)           -- 78 the counter's pattern; `i` = the next state
   | mkLoop                                   -- 79
   | defEnd                                   -- 80
   | flat (n : RN)                            -- 81
@@ -115,9 +119,9 @@ def Frame.code : Frame → Nat
   | .expr .. => 1 | .binLoop _ => 2 | .prim _ => 3 | .rparen => 4 | .mkBin _ => 5 | .ifCmp _ => 6 | .ifThen .. => 7 | .ifElse => 8
   | .mkIte _ => 9 | .letSemi .. => 11 | .letEnd .. => 12 | .parenClose => 40 | .letStart _ => 41 | .mkPair => 42 | .argAtom => 43
   | .args .. => 44 | .mkCallN .. => 45 | .selfArgs _ => 46 | .argCheck .. => 47 | .mkCall .. => 48 | .letPairX _ => 50
-  | .letPairY .. => 51 | .stash _ => 52 | .letPairSemi .. => 53 | .mkCont .. => 54 | .argName => 55 | .defs => 60 | .tyAtom => 61
+  | .letPairY .. => 51 | .stash _ => 52 | .letPairSemi .. => 53 | .mkCont .. => 54 | .argName => 55 | .cntArg => 56 | .defs => 60 | .tyAtom => 61
   | .tyCross => 62 | .tyPair _ => 63 | .binders => 66 | .group _ => 67 | .assign .. => 68 | .plainBody => 70 | .afterColon => 73
-  | .stateTy => 74 | .armsStart => 75 | .armBind .. => 76 | .zeroDone => 77 | .mkLoop => 79 | .defEnd => 80 | .flat _ => 81
+  | .stateTy => 74 | .armsStart => 75 | .armBind .. => 76 | .zeroDone => 77 | .armCnt .. => 78 | .mkLoop => 79 | .defEnd => 80 | .flat _ => 81
   | .flatL _ => 82 | .defClose => 83 | .tupRest => 90
 
 structure St where
@@ -247,6 +251,49 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
         | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail false n.kids | none => false))
     else true
   r && r2
+
+/-- the callee's kind -/
+def place (st : St) : Callee → Nat
+  | .df j => ((rows st)[j]?.map DefR.kd).getD 0
+  | .pr _ => 0
+
+/-- `v215`: a number or `len' x` -/
+def RN.isCnt (v : RN) : Bool := v.tag = 1 || (v.tag = 9 && v.a = 1)
+
+/-- what follows a clause's last pattern -/
+def armK : Bool → List Frame
+  | true => [.expr 0 1, .mkLoop, .defEnd]
+  | false => [.expr 0 0, .zeroDone]
+
+/-- `v213`: the token `t` after a pattern; `b` = the next state -/
+def nextA (stp : Bool) (b : Nat) (t : Tok) (st : St) : Option (List Frame × St) :=
+  if b < st.cur.params.length then (if t = .k 15 then some ([.armBind stp b], st) else none)
+  else if t = .k 19 then some (armK stp, st) else none
+
+/-- `v214`: a clause begins -/
+def startA (stp : Bool) (st : St) : Option (List Frame × St) :=
+  match st.toks with
+  | .k 18 :: r => some ([if st.cur.kd = 1 then .armCnt stp 1 else .armBind stp 1], { st with toks := r, binds := [], sslot := 1 })
+  | _ => none
+
+/-- `v136`: after a type of a loop's header -/
+def stateF (st : St) : Option (List Frame × St) :=
+  match st.ty with
+  | some w =>
+    let n1 := w == .ls && !(hasLs (st.cur.params.map some))
+    match st.toks with
+    | .k 17 :: r =>
+      if w = .nt then
+        if st.cur.kd = 0 ∧ prevTok st = some (.k 35) then
+          some ([.tyAtom, .stateTy], { st with toks := r, cur := { st.cur with kd := st.cur.params.length } })
+        else none
+      else
+      if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
+      let c := { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
+                             nni := if n1 then st.cur.nni else st.cur.nni + 1 }
+      some ([.tyAtom, .stateTy], { st with toks := r, cur := c })
+    | _ => if st.cur.kd = 0 then none else if st.cur.params.length = 1 then none else some ([.armsStart], st)
+  | none => none
 
 /-! ## the handlers -/
 /-- `v208`: after any `)`, a binary operator (`y8`) or a tuple comma follows (G5: the self-call just parsed is not a tail call) -/
@@ -404,7 +451,13 @@ def stepF : Frame → St → Option (List Frame × St)
     | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 .ls)
     | .k 43 :: r => some ([], leaf { st with toks := r } 9 5 0 .bf)
     | _ => none
-  | .mkCallN c d, st => some ([.argCheck c (st.vals.length - d), .mkCall c (st.vals.length - d)], st)
+  | .mkCallN c d, st =>
+    let n := st.vals.length - d
+    let k := place st c
+    if k < 2 then some ([.argCheck c n, .mkCall c n], st) else
+    match (st.vals.take n).reverse[k - 1]? with
+    | some v => if v.isCnt then some ([.argCheck c n, .mkCall c n], { st with vals := (ParSpec.fr (k - 1) (st.vals.take n).reverse).reverse ++ st.vals.drop n }) else none
+    | none => none
   | .argCheck c k, st => match k with
     | 0 => some ([], st)
     | k + 1 =>
@@ -418,15 +471,18 @@ def stepF : Frame → St → Option (List Frame × St)
       | none => none
     | .pr p => (mkNode st 9 p 0 (some (primRes p)) false n).map fun st => ([], st)
   | .selfArgs nt, st =>
+    let f := st.defs.length
+    let j := st.cur.params.length - 1
+    let k := st.cur.kd - 1
+    some ([.args (.df f) k, .cntArg, .args (.df f) (j - k), .argCheck (.df f) j, if nt then .mkCall (.df f) (j + 1) else .mkCont f j],
+      if nt then leaf st 2 0 1 .nt else st)
+  | .cntArg, st =>
     match st.toks with
     | .id x :: r =>
       match findB st.binds x with
       | some bd =>
         if bd.sh = some .nt then
-          let f := st.defs.length
-          let j := st.cur.params.length - 1
-          if nt then some ([.args (.df f) j, .argCheck (.df f) j, .mkCall (.df f) (j + 1)], leaf { st with toks := r } 2 0 1 .nt)
-          else some ([.args (.df f) j, .argCheck (.df f) j, .mkCont f j], { st with toks := r })
+          some ([], { st with toks := r })
         else none
       | none => none
     | _ => none
@@ -505,7 +561,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | _, _ => none
   | .plainBody, st =>
     if st.ty = some .nt then none else
-    let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, loop := false } }
+    let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
     match st.toks with
     | .k 9 :: r => some ([.expr 0 0, .defEnd], { st with toks := r })
     | _ => none
@@ -513,33 +569,15 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.toks with
     | .k 9 :: r =>
       if st.ty = some .nt then none else
-      let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, loop := false } }
+      let st := { st with cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }
       some ([.expr 0 0, .defEnd], { st with toks := r })
-    | .k 17 :: r =>
-      if st.ty = some .nt ∧ prevTok st = some (.k 35) then
-        let c := { st.cur with npw := 1, loop := true, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 }
-        some ([.tyAtom, .stateTy], { st with toks := r, cur := c })
-      else none
+    | .k 17 :: _ => stateF { st with cur := { st.cur with npw := 1, kd := 0, params := st.cur.params ++ [.nt], nni := st.cur.nni + 1 } }
     | _ => none
-  | .stateTy, st =>
-    match st.ty with
-    | some w =>
-      let n1 := w == .ls && !(hasLs (st.cur.params.map some))
-      match st.toks with
-      | .k 17 :: r =>
-        if w = .nt then none else
-        if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
-        let c := { st.cur with npw := if n1 then st.cur.npw else st.cur.npw + w.width, params := st.cur.params ++ [w],
-                               nni := if n1 then st.cur.nni else st.cur.nni + 1 }
-        some ([.tyAtom, .stateTy], { st with toks := r, cur := c })
-      | _ => if st.cur.params.length = 1 then none else some ([.armsStart], st)
-    | none => none
+  | .stateTy, st => stateF st
   | .armsStart, st =>
     if st.ty = some .nt then none else
     let st := { st with cur := { st.cur with res := st.ty }, nx := st.cur.npw }
-    match st.toks with
-    | .k 18 :: .num 0 :: .k 15 :: r => some ([.armBind false 1], { st with toks := r, sslot := 1 })
-    | _ => none
+    startA false st
   | .armBind stp b, st =>
     match st.cur.params[b]?, st.toks with
     | some w, .id x :: t :: r =>
@@ -549,20 +587,24 @@ def stepF : Frame → St → Option (List Frame × St)
       | none =>
         let st := { st with toks := r, binds := st.binds ++ [⟨x, st.sslot, some w, n1⟩],
                             sslot := if n1 then st.sslot else st.sslot + w.width }
-        if b + 1 < st.cur.params.length then (if t = .k 15 then some ([.armBind stp (b + 1)], st) else none)
-        else if t = .k 19 then
-          (if stp then some ([.expr 0 1, .mkLoop, .defEnd], st) else some ([.expr 0 0, .zeroDone], st))
-        else none
+        if b + 1 = st.cur.kd then (if t = .k 15 then some ([.armCnt stp (b + 1)], st) else none)
+        else nextA stp (b + 1) t st
     | _, _ => none
+  | .armCnt false b, st =>
+    match st.toks with
+    | .num 0 :: t :: r => nextA false b t { st with toks := r }
+    | _ => none
+  | .armCnt true b, st =>
+    match st.toks with
+    | .id nb :: .k 10 :: .num 1 :: t :: r =>
+      match findB st.binds nb with
+      | some _ => none
+      | none => nextA true b t { st with toks := r, binds := st.binds ++ [⟨nb, 0, some .nt, false⟩] }
+    | _ => none
   | .zeroDone, st =>
     match st.vals with
     | z :: _ =>
-      if z.sh = st.cur.res then
-        match st.toks with
-        | .k 18 :: .id nb :: .k 10 :: .num 1 :: .k 15 :: r =>
-          some ([.armBind true 1], { st with toks := r, binds := [⟨nb, 0, some .nt, false⟩], arm := true, sslot := 1 })
-        | _ => none
-      else none
+      if z.sh = st.cur.res then startA true { st with arm := true } else none
     | [] => none
   | .mkLoop, st =>
     match st.vals with
@@ -573,7 +615,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | [z] =>
       if z.sh = st.cur.res ∧ !z.isInp ∧ st.nx < 2 ^ 20 ∧ cw st.cur.res < 2 ^ 20 then
         some ([.flat z, .defClose], { st with out := st.out ++
-          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.loop then 1 else 0), (cw st.cur.res).toUInt64] })
+          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then 0 else 1), (cw st.cur.res).toUInt64] })
       else none
     | _ => none
   | .flat n, st =>

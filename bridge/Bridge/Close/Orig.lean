@@ -53,40 +53,28 @@ theorem own_rec (sig : String → Option (List Sh × Sh)) (kf : Nat) (n : String
       unfold Gen.bodyOkB at hbo
       split
       · rename_i ls Mo fi z T s
-        have hc : fi + 1 = ps.length ∧ ps.head? = some Sh.nt := by
+        have hc : ps.reverse[fi]? = some Sh.nt := by
           simp [GenR.noNC, GenR.outside] at hbo
           exact hbo.1.1.1.1.1.1
         rw [ite_eq_left hc]
         refine ⟨_, _, rfl, trivial, lp_key .., ?_⟩
         -- the generator's loop def
-        obtain ⟨hfi, hhd⟩ := hc
-        cases ps with
-        | nil => simp at hhd
-        | cons p rest =>
-          simp only [List.head?_cons, Option.some.injEq] at hhd
-          subst hhd
-          simp only [List.length_cons, Nat.add_right_cancel_iff] at hfi
-          subst hfi
-          cases Mo with
-          | lam M0 R =>
-            simp only [loopHeadB, Bool.and_eq_true, beq_iff_eq] at hlh
-            obtain ⟨rfl, rfl⟩ := hlh
-            rw [hval, hty]
-            have hv : tr (Gen.genDef n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res))
-                (Gen.genDef.lamX' ((Sh.nt :: rest).map shTy)
-                  (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z)
-                    (.lam T s)))).1.val = loopValX n rest res z s :=
-              genDef_loopVal n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res)) rest res M0 T z s
-            have hgt : (Gen.genDef n (Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res))
-                (Gen.genDef.lamX' ((Sh.nt :: rest).map shTy)
-                  (.app (.app (.app (.app (.c "Nat.casesOn" [1]) (.lam M0 (shTy res))) (.bv rest.length)) z)
-                    (.lam T s)))).1.ty = Gen.genDef.piX' ((Sh.nt :: rest).map shTy) (shTy res) := by
-              simp only [Gen.genDef]; split <;> rfl
-            refine ⟨.regular 1, ?_⟩
-            rw [hv, hgt, tr_ty]
-            simp only [RK.toG, List.tail_cons]
-            exact List.mem_cons_self
-          | _ => simp [loopHeadB] at hlh
+        obtain ⟨hps, hcf⟩ := Gen.at_place hc
+        cases Mo with
+        | lam M0 R =>
+          simp only [loopHeadB, Bool.and_eq_true, beq_iff_eq] at hlh
+          obtain ⟨rfl, rfl⟩ := hlh
+          have hv := genDef_loopVal n ty (Gen.placeOf ps fi) fi (restOf ps fi) hcf res M0 T z s
+          rw [← hps] at hv
+          have hv : tr (Gen.genDef n ty val).1.val = loopValX n (Gen.placeOf ps fi) (restOf ps fi) res z s := by rw [hval]; exact hv
+          have hgt : (Gen.genDef n ty val).1.ty = ty := by
+            simp only [Gen.genDef]; split <;> rfl
+          refine ⟨.regular 1, ?_⟩
+          rw [hv, hgt, hty, tr_ty]
+          simp only [RK.toG]
+          rw [← hps]
+          exact List.mem_cons_self
+        | _ => simp [loopHeadB] at hlh
       · rename_i hnl
         refine ⟨_, _, rfl, trivial, pd_key .., .regular 1, ?_⟩
         have hnl' : ∀ t c, b ≠ .lam t c := xsh_nonlam h.1

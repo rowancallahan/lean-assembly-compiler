@@ -8,16 +8,6 @@ import Nano.Expr.EmitInduct
 namespace Bridge.Gen.NoFuel
 open ExprSpec ParSpec
 
-/-- free occurrence of de Bruijn index `j` -/
-def mentions : Nat → X → Bool
-  | j, .bv i => i == j
-  | j, .app f a => mentions j f || mentions j a
-  | j, .lam t b => mentions j t || mentions (j + 1) b
-  | j, .pi t b => mentions j t || mentions (j + 1) b
-  | j, .lt _ t v b => mentions j t || mentions j v || mentions (j + 1) b
-  | _, .c _ _ => false
-  | _, .nat _ => false
-
 -- no CONTINUE anywhere
 mutual
 def noCont : Na → Bool
@@ -389,7 +379,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     · exact hb
   call := by
     intro bs exp i as d xs _ _ _ na j hg
-    exact OK_apps (OK_c _ _ _) (na j (GD_mono hg (by simp [ncs])))
+    exact OK_apps (OK_c _ _ _) fun y hy => na j (GD_mono hg (by simp [ncs])) y (mv_mem.1 hy)
   self := by
     -- G5 self-call: emits the nearest fuel binder, which is not `j` since `ncalls` excludes the self-call when no CONTINUE
     intro bs exp i a0 rest d fi b xs h1 hnm _ _ hfi _ _ _ na j hg
@@ -399,7 +389,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
       · exact h'
     refine OK_apps (OK_c _ _ _) ?_
     intro y hy
-    simp only [List.mem_cons] at hy
+    simp only [mv_mem, List.mem_cons] at hy
     rcases hy with rfl | hy
     · exact OK_bv (findB_ne hsh hfi)
     · exact na j (GD_mono hg (by simp [ncs, ncsL])) y hy
@@ -417,7 +407,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     have hxe := ne j hg'
     refine OK_apps (OK_c _ _ _) ?_
     intro y hy
-    simp only [List.mem_cons] at hy
+    simp only [mv_mem, List.mem_cons] at hy
     rcases hy with rfl | hy
     · exact OK_bv (findB_ne hsh hfi)
     · obtain ⟨q, _, hq⟩ := mapM_mem hm y hy
@@ -434,7 +424,7 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     have := na j (by simpa [ncs, ncsL] using hg')
     refine OK_apps (OK_c _ _ _) ?_
     intro y hy
-    simp only [List.mem_cons] at hy
+    simp only [mv_mem, List.mem_cons] at hy
     rcases hy with rfl | hy
     · exact OK_bv (findB_ne hsh hfi)
     · exact this y hy
@@ -458,63 +448,60 @@ theorem binders_kinds : ∀ (s : Nat) (ps : List Ps) (bs : Bs),
   | _, [], bs => by simp [binders]
   | s, p :: ps, bs => by rw [binders, binders_kinds]; simp
 
-theorem fuel_kd {ps : List Ps} (h : ps.head? = some .fuel) :
-    kd (binders 0 ps []) ((binders 0 ps []).length - 1) = some .fuel := by
-  have hk := binders_kinds 0 ps []
+/-- the counter's index in the binder stack in the order of the source -/
+theorem fuel_kd {ps : List Ps} (cj : Nat) (h : ps.head? = some .fuel) :
+    kd (srcV cj (binders 0 ps [])) ((srcV cj (binders 0 ps [])).length - 1 - cj) = some .fuel := by
   rcases ps with _ | ⟨p, ps'⟩
   · simp at h
   have hp : p = .fuel := by simpa using h
   subst hp
-  have hlen : (binders 0 (Ps.fuel :: ps') []).length = ps'.length + 1 := by
-    simpa using congrArg List.length hk
-  rw [hlen]
-  have : ((binders 0 (Ps.fuel :: ps') []).map (·.2))[ps'.length]? = some .fuel := by
-    rw [binders_kinds]; simp
-  simpa [kd, List.getElem?_map] using this
+  have hk : (srcV cj (binders 0 (Ps.fuel :: ps') [])).map (·.2) = srcV cj (ps'.reverse ++ [Ps.fuel]) := by
+    have := binders_kinds 0 (Ps.fuel :: ps') []
+    simp only [srcV, List.map_reverse, ← mv_map, this]; simp
+  have hlen : (srcV cj (binders 0 (Ps.fuel :: ps') [])).length = ps'.length + 1 := by
+    simp [srcV, mv_length, ExprSpec.binders_len]
+  rw [hlen, Nat.add_sub_cancel]
+  have := srcV_idx cj ps' Ps.fuel
+  rw [← hk, List.getElem?_map] at this
+  simpa [kd] using this
 
-theorem binders_pos {ps : List Ps} (h : ps.head? = some .fuel) : 0 < (binders 0 ps []).length := by
-  have := binders_kinds 0 ps []
+theorem binders_pos {ps : List Ps} (cj : Nat) (h : ps.head? = some .fuel) : 0 < (srcV cj (binders 0 ps [])).length := by
   rcases ps with _ | ⟨p, ps'⟩
   · simp at h
-  · have := congrArg List.length this
-    simp at this; omega
+  · simp [srcV, mv_length, ExprSpec.binders_len]
 
 /-- **the fuel variable is absent from the loop bodies**: for a def `emitDef` accepts whose body is a loop with a
 CONTINUE-free zero arm (the parser parses the zero arm with no self call), the zero body `zx` does not mention the
-fuel parameter (index `bs.length - 1`) and the succ body `sx` does not mention it either (index `bs.length`, under the
-succ binder). The succ arm's CONTINUEs refer to the succ binder (index 0), the predecessor. -/
+fuel parameter (index `bs.length - 1 - cj`, `cj` its place among the parameters) and the succ body `sx` does not mention it
+either (one more, under the succ binder). The succ arm's CONTINUEs refer to the succ binder (index 0), the predecessor. -/
 theorem emitDef_noFuel {defs : List DefI} {nat : Nat → Bool} {di : DefI} {z s : Na} {ty v : X}
     (h : emitDef defs nat di (.loop z s) = some (ty, v))
-    (hz : ncs (ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true) :
-    ∃ zx sx, v = lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
-        .bv ((binders 0 di.params []).length - 1), zx, .lam (.c "Nat" []) sx]) ∧
-      mentions ((binders 0 di.params []).length - 1) zx = false ∧
-      mentions (binders 0 di.params []).length sx = false := by
+    (hz : ncs (ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) z = true) :
+    ∃ zx sx, v = lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
+        .bv ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx]) ∧
+      mentions ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj) zx = false ∧
+      mentions ((srcV di.cj (binders 0 di.params [])).length - 1 - di.cj + 1) sx = false := by
   unfold emitDef at h
   dsimp only at h
-  generalize ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat
+  generalize ExprSpec.Cx.mk defs (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
     = cx at h hz
   split at h
   · cases h
   rename_i hhd
   have hhd : di.params.head? = some .fuel := by simpa using hhd
   simp only [bind, Option.bind] at h
-  rcases hz' : emit cx (binders 0 di.params []) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz'] at h <;>
+  rcases hz' : emit cx (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;> rw [hz'] at h <;>
     simp only at h
   · cases h
-  rcases hs : emit cx ((0, .fuel) :: binders 0 di.params []) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
+  rcases hs : emit cx ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;> rw [hs] at h <;>
     simp only at h
   · cases h
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨_, rfl⟩ := h
-    have hkd := fuel_kd hhd
+    have hkd := fuel_kd di.cj hhd
     refine ⟨zx, sx, rfl, (emit_ok z _ _ _ _ _ hz' ⟨hkd, Or.inl hz⟩).2, ?_⟩
-    refine (emit_ok s _ _ _ _ _ hs ⟨?_, Or.inr ⟨0, binders_pos hhd, by simp [kd]⟩⟩).2
-    have : (binders 0 di.params []).length = (binders 0 di.params []).length - 1 + 1 := by
-      have := binders_pos hhd; omega
-    rw [this]
-    simpa [kd] using hkd
+    exact (emit_ok s _ _ _ _ _ hs ⟨by simpa [kd] using hkd, Or.inr ⟨0, by omega, by simp [kd]⟩⟩).2
   · cases h
 
 /-- the zero arm CAN mention the fuel when it contains a CONTINUE (which the parser never produces there): the smallest

@@ -68,7 +68,7 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
   rw [hs] at h; simp only at h; rw [hb] at h; simp only at h
   split at h
   · rename_i hc
-    have hsub : ∀ y ∈ (auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z).reverse.filterMap thmRK ++ [(RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1))], y ∈ defRecs sig kf e := by
+    have hsub : ∀ y ∈ (auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z).reverse.filterMap thmRK ++ [(RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1))], y ∈ defRecs sig kf e := by
       intro y hy
       rw [hrecs]
       have : y ∈ Aj ++ x :: Bj := by
@@ -77,7 +77,7 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
         · exact List.mem_append_left _ (List.mem_append_right _ hy)
         · exact List.mem_append_right _ hy
       exact this
-    refine within_core sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z (((auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z) ++ (auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s)).filterMap itRK) (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1))
+    refine within_core sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z (((auxEqs sig kf (trName e.1) (loopZPos ls Mo fi) ps.reverse z) ++ (auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s)).filterMap itRK) (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1))
       (fun y hy => by obtain ⟨t, -, ht⟩ := List.mem_filterMap.mp hy; exact itRK_it ht) hzA
       (fun n hn => hcl n (by
         obtain ⟨y, hy, hny⟩ := mem_recNames_map.mp hn
@@ -88,10 +88,10 @@ theorem hloop_of (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : Strin
     rw [hr]
     have hyA := hx auxLike hzA
     have hyL := hx (lpL (trName e.1)) hzL
-    have hlpcl : ∀ m ∈ gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)).toG, closeName m = true := fun m hm =>
-      hcl m (mem_recNames_map.mpr ⟨(RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)), hsub (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)) (by simp), hm⟩)
+    have hlpcl : ∀ m ∈ gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)).toG, closeName m = true := fun m hm =>
+      hcl m (mem_recNames_map.mpr ⟨(RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)), hsub (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)) (by simp), hm⟩)
     refine avoidC_of_cnsts fun m hm => ?_
-    cases hc : (gNames (RK.lp e.1 ps.tail res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)).toG).contains m with
+    cases hc : (gNames (RK.lp e.1 (Gen.placeOf ps fi) (restOf ps fi) res z s (loopZPos ls Mo fi) (loopSPos ls Mo fi z T0) ((auxEqs sig kf (trName e.1) (loopSPos ls Mo fi z T0) (.nt :: ps.reverse) s).reverse.filterMap thmRK) (.regular 1)).toG).contains m with
     | false => rfl
     | true =>
       exfalso

@@ -85,12 +85,15 @@ theorem pAll (f : Nat) :
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
   case A.cont =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ _ hs; rw [hself] at hs; cases hs
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ _ hs; rw [hself] at hs; cases hs
   case A.self =>
-    intro cx n fn r1 nx sn sps s0 as r2 nx2 _ hself _ _ _ _ hs; rw [hself] at hs; cases hs
+    intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ hs; rw [hself] at hs; cases hs
   case C =>
-    intro cx n r nx id d as r1 nx1 _ _ ng hs
-    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+    intro cx n r nx id d as r1 nx1 _ _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp
+    intro a ha
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (fr_mem.1 ha)
+    exact ng hs p hp
   case G.nil =>
     intro cx ts nx _ p hp; cases hp
   case G.cons =>
@@ -106,78 +109,12 @@ theorem pAll (f : Nat) :
 theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → ncN z = true := by
   intro z s hb
-  unfold pDef at h
-  split at h
-  · split at h
-    · simp at h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        split at h
-        · try dsimp only at h
-          split at h
-          · simp at h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              split at h
-              · simp at h
-              · obtain ⟨envZ, h3, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                obtain ⟨⟨z', tz, r4, nx1⟩, h4, h⟩ := Option.bind_eq_some_iff.1 h
-                try dsimp only at h
-                have hz := (pAll fuel).1 _ _ _ _ _ rfl h4
-                split at h
-                · simp at h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, h5, h⟩ := Option.bind_eq_some_iff.1 h
-                    try dsimp only at h
-                    split at h
-                    · simp at h
-                    · obtain ⟨envS, h6, h⟩ := Option.bind_eq_some_iff.1 h
-                      try dsimp only at h
-                      obtain ⟨⟨s', ts', r7, nx2⟩, h7, h⟩ := Option.bind_eq_some_iff.1 h
-                      try dsimp only at h
-                      split at h
-                      · split at h
-                        · simp at h
-                        · have h' := Option.some.inj h
-                          simp only [Prod.mk.injEq] at h'
-                          obtain ⟨-, rfl, -⟩ := h'
-                          have := hb
-                          simp only [Nd.loop.injEq] at this
-                          rw [← this.1]; exact hz
-                      · simp at h
-                  · simp at h
-            · simp at h
-        · simp at h
-      · obtain ⟨⟨groups, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
-        try dsimp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
-          try dsimp only at h
-          split at h
-          · try dsimp only at h
-            split at h
-            · simp at h
-            · obtain ⟨⟨b, tb, r5, nx⟩, h3, h⟩ := Option.bind_eq_some_iff.1 h
-              try dsimp only at h
-              have hb' := (pAll fuel).1 _ _ _ _ _ rfl h3
-              split at h
-              · simp at h
-              · split at h
-                · simp at h
-                · have h' := Option.some.inj h
-                  simp only [Prod.mk.injEq] at h'
-                  obtain ⟨-, rfl, -⟩ := h'
-                  have := hb
-                  simp only at this
-                  subst this
-                  simp [ncN] at hb'
-                  exact hb'.1
-          · simp at h
-        · simp at h
-  · simp at h
+  cases pDef_inv h
+  case loop => rename_i hz _ _ _ _ _ _ _ _ _; cases hb; exact (pAll fuel).1 _ _ _ _ _ rfl hz
+  case plain =>
+    have h1 := (pAll fuel).1 _ _ _ _ _ rfl ‹pExpr _ _ _ _ _ = some _›
+    simp only at hb; subst hb
+    simp only [ncN, Bool.and_eq_true] at h1; exact h1.1
 
 theorem pDefs_loop (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) {ds : List DefI} {as : List DefA},
     pDefs fuel f defs ts = some (ds, as) → ∀ da ∈ as, ∀ z s, da.body = .loop z s → ncN z = true
@@ -310,7 +247,7 @@ theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : L
     (he' : emitAllL ds 0 ns as st = some o) (hnd : (o.map (·.1)).Nodup) :
     ∀ j, j < as.length → ∃ di ty v nat b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
       emitDef ds nat di b = some (ty, v) ∧ ∀ z s : Na, b = .loop z s → noCont z = true ∧
-        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res (di.params.head? == some Ps.fuel) nat) z = true := by
+        ncs (ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat) z = true := by
   intro j hjl
   obtain ⟨hl, hsp⟩ := Bridge.Gen.XshProg.emitAllL_spec he'
   obtain ⟨di, ty', v', nat, b, e1, e2, e3, ⟨da, hda, hera⟩, e4⟩ :=
@@ -334,7 +271,7 @@ theorem emitAllL_ncs {toks : List Tok} {ds : List DefI} {as : List DefA} {ns : L
     simp only [Nat.zero_add] at f1
     rw [hd] at f1; cases f1
     exact XshProg.getElem?_name_ne hnd hi f2 e2
-  exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res
+  exact ⟨hz, ncs_of (cx := ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj
       (di.params.head? == some Ps.fuel) nat) (k := j) hnm z hz hlt⟩
 
 end Bridge.Gen.NoContZ

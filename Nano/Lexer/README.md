@@ -54,8 +54,9 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | ascription (`t137`, strictgaps; `AscSpec.dsA`) | t132–t137 | – |
 | propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
 | counter match (`t152`; `CtrSpec`) | t140–t153 | – |
+| counter at any place (`t157` `hasNat`, `t158` `plusP`) | t157, t158 | – |
 | free | t105–t111 | 56–59, 67–70, 74–76 |
-| next free | t154– | 85–89 (90–99: lexer-internal kinds) |
+| next free | t159– (t154–t156: structures, keep_round1_struct1b) | 85–89 (90–99: lexer-internal kinds) |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean` are hash-pinned generator inputs (the compiler's own source).
 
