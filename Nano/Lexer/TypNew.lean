@@ -159,10 +159,24 @@ theorem on_free (S : Scope t ss P ds u h []) (hc : codeOf ss DotSpec.ON ≠ none
   | some q => rcases (G _).1 q e with ⟨_, h, _⟩ | ⟨_, _, _, _, h, _⟩
               · exact absurd h hc
               · exact h
+/-- the texts of the names of `Option` are there if the program has it -/
+def OptOk (t : Buf) (ss : List S) : Prop := isO ss 4 = true → OptTxt t ∧ codeOf ss DotSpec.ON ≠ none
+theorem OptOk.new {s : S} (H : OptOk t ss) (ho : ss = [] → s.opt = false) : OptOk t (addT ss s) := by
+  intro h
+  by_cases h0 : isO ss 4 = true
+  · obtain ⟨a, b⟩ := H h0
+    refine ⟨a, ?_⟩
+    simp only [addT, h0, ite_true]; rw [codeOf_app, codeOf_app]; split <;> (try split) <;> simp [b]
+  · exfalso
+    simp only [addT, h0] at h
+    by_cases n : ss = []
+    · subst n; have := ho rfl; simp [isO, row, this] at h
+    · rw [if_neg (by simp), isO_app n] at h; exact h0 h
+theorem addT_ne {s : S} : addT ss s ≠ [] := by unfold addT; dsimp only; split <;> simp
 theorem defT_nil {s : S} : defT ss s [] = [] := by simp [defT, tdef_nil]
-theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : isO ss 4 = true → OptTxt t ∧ codeOf ss DotSpec.ON ≠ none) (h1 : ss = [] → s.opt = false) (hp : p = bsize u - 13) (h47 : 47 ≤ u.length) (h62 : u.length < 2 ^ 62)
+theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : OptOk t ss) (h1 : ss = [] → s.opt = false) (hp : p = bsize u - 13) (h47 : 47 ≤ u.length) (h62 : u.length < 2 ^ 62)
     (inv : u.length ≤ 16777216 → World t (ss ++ [s]) (P ++ [p]) u ∧ Scope t (ss ++ [s]) (P ++ [p]) ds u p []) (o : W) :
-    47 ≤ (t389 t p i u o).1.length ∧ (t389 t p i u o).1.length < 2 ^ 62 ∧ (t.length ≤ i.toNat → (t389 t p i u o).2 = o) ∧ ((t389 t p i u o).1.length ≤ 16777216 → (t389 t p i u o).2 = o ++ defT ss s (t.drop i.toNat) ∧
+    u.length ≤ (t389 t p i u o).1.length ∧ (t389 t p i u o).1.length < 2 ^ 62 ∧ (t.length ≤ i.toNat → (t389 t p i u o).2 = o) ∧ ((t389 t p i u o).1.length ≤ 16777216 → (t389 t p i u o).2 = o ++ defT ss s (t.drop i.toNat) ∧
       ∃ P', World t (addT ss s) P' (t389 t p i u o).1 ∧ Scope t (addT ss s) P' ds (t389 t p i u o).1 (bsize (t389 t p i u o).1 - 13) [] ∧ (bsize (t389 t p i u o).1 - 13).toNat < 33554432) := by
   have L := ht.1
   have su : (bsize u).toNat = u.length := size_nat (by omega)
@@ -170,7 +184,7 @@ theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : isO ss 4 = true → Op
   by_cases big : 16777216 < bsize u
   · have : ¬ u.length ≤ 16777216 := by rw [UInt64.lt_iff_toNat_lt, su] at big; simp at big; omega
     simp only [t389, big, ite_true, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false]
-    refine ⟨h47, h62, fun h => ?_, fun h => absurd h this⟩
+    refine ⟨Nat.le_refl _, h62, fun h => ?_, fun h => absurd h this⟩
     split
     · rfl
     · exact En u h o
@@ -194,7 +208,7 @@ theorem t389_ok (ht : Txt t) {s : S} {p i : UInt64} (hO : isO ss 4 = true → Op
   cases hs : isO ss 4 with
   | false =>
     simp only [Bool.false_eq_true, ite_false]
-    refine ⟨h47, h62, fun h => ?_, fun _ => ⟨by simp [defT, hs], P ++ [p], ?_⟩⟩
+    refine ⟨Nat.le_refl _, h62, fun h => ?_, fun _ => ⟨by simp [defT, hs], P ++ [p], ?_⟩⟩
     · rw [List.drop_eq_nil_of_le h, tdef_nil]; simp
     · rw [← hp]; simp only [addT, hs, Bool.false_eq_true, ite_false]; exact ⟨Wd, Sc, pn⟩
   | true =>
