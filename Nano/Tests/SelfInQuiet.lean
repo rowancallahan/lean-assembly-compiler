@@ -1,5 +1,5 @@
 /- Nano/Tests/SelfInQuiet: step B towards `Nonempty SelfIn`.  `F inp j`: the meaning of def `j` of C's
-source inside the whole program; `quiet`: the 393 push-free defs (`S`, closed under calls; checked by the kernel) never
+source inside the whole program; `quiet`: the 405 push-free defs (`S`, closed under calls; checked by the kernel) never
 report `cap`, on any input and any arguments. -/
 import Nano.Tests.SelfInCapFree
 import Nano.SelfHost.Cert.PC
