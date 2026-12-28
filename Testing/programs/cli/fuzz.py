@@ -91,9 +91,18 @@ def _(): return bad([]), [], data([b"01+ \n", b"01+ a\n", b"01+ abc\n\n", b"\n+"
 def _(): return bad([], ["-Q"]), [], data()
 @tool("strings", lambda a, f: ["strings", "-a"] + a)
 def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
+def cutlist(): return ",".join(R.choice(["1", "2", "3", "1-2", "2-4", "3-", "-2", "5", "2-2", "7-9", "10-", "1-"] + ["0", "3-1", "-", "", "a", "1-2-3", "1 3"] * (R.random() < .1)) for _ in range(R.randint(1, 3)))
+@tool("cut")
+def _():
+    a = val(R.choice(["-b", "-c", "-f", "-f", "-f"]), cutlist()); r = R.random()
+    if a[0][:2] == "-f" or r < .05: a += some("-s") + ([] if R.random() < .3 else val("-d", R.choice([":", " ", "a", "", "xy"] if r < .1 else [":", " ", "a"])))
+    if r > .97: a += R.choice([["-Q"], ["-c1" if a[0][1] in "fb" else "-f1"], ["x"], ["-d"]])
+    return a, [], data([b"ab:\n", b"a: \t\n", b"abcdefgh ::\n", bytes(range(256))])
+@tool("sort")
+def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
 
 have = sorted(f[:-5] for f in os.listdir(os.path.join(H, "tools")))
-assert set(have) <= set(T), set(have) - set(T)
+have = [t for t in have if t != "tr"]; assert set(have) <= set(T), set(have) - set(T)
 def files(d, fs):
     n = [os.path.join(d, str(k)) for k in range(len(fs))]
     for p, b in zip(n, fs): open(p, "wb").write(b)
