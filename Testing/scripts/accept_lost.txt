@@ -1,2 +1,2 @@
-# accept_lost.txt: programs that an older compiler accepted and this one refuses on purpose (accept_cmp.py).  `REGEX | REASON`, searched in the program's text.
-(?m)(\blet |\bfun |\| |[(,] ?|\b)(none|some)( [a-z_]\w*)*( :=|,|\)| :| =>| [a-z_]\w* =>) | `none` and `some` are values of `Option` and no local names any more (OPTION_DESIGN.md, decision 5)
+# accept_lost.txt: programs that an older compiler accepted and this one refuses on purpose (accept_cmp.py).  `REGEX | WORDS | REASON`: REGEX is searched in the program's text; with other names for WORDS both compilers must accept it.
+(?m)(\blet |\bfun |\| |[(,] ?|\b)(none|some)( [a-z_]\w*)*( :=|,|\)| :| =>| [a-z_]\w* =>) | none some | `none` and `some` are values of `Option` and no local names any more (OPTION_DESIGN.md, decision 5)
