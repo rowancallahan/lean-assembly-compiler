@@ -11,7 +11,7 @@ open NanoMain ParSpec
 theorem ok_55 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 55) :
     Spec55 inp (defMean inp κC ms PC.d55) := by
   intro a0
-  refine defMean_den (C.l11 a0) PC.b55 ([.b a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.l11 a0) PC.b55 ([.b a0] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b55
   den_unfold
   den

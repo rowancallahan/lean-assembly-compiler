@@ -8,11 +8,35 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_574 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 574) :
-    Spec574 inp (defMean inp κC ms PC.d574) := by
-  intro a0 a1 a2 a3 a4
-  refine defMean_den (C.g36 a0 a1 a2 a3 a4) PC.b574 ([.b a0, .b a1, .b a2, .b a3, .w a4] ++ List.replicate 19 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b574
+theorem ok_588 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 588) :
+    Spec588 inp (defMean inp κC ms PC.d588) := by
+  intro a0 a1 a2
+  refine defMean_den (C.g32 a0 a1 a2) PC.b588 ([.b a0, .w a1, .w a2] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b588
+  den_unfold
+  den
+
+theorem ok_589 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 589) :
+    Spec589 inp (defMean inp κC ms PC.d589) := by
+  intro a0
+  refine defMean_den (C.g33 a0) PC.b589 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b589
+  den_unfold
+  den
+
+theorem ok_590 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 590) :
+    Spec590 inp (defMean inp κC ms PC.d590) := by
+  intro a0 a1
+  refine defMean_den (C.g59 a0 a1) PC.b590 ([.b a0, .w a1] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b590
+  den_unfold
+  den
+
+theorem ok_591 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 591) :
+    Spec591 inp (defMean inp κC ms PC.d591) := by
+  intro a0 a1
+  refine defMean_den (C.g60 a0 a1) PC.b591 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b591
   den_unfold
   den
 

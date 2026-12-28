@@ -5,10 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex255 : lexAll (x255.length + 1) x255 = some w255 := by decide +kernel
-theorem tok255 : tokens w255 = some S255 := by decide +kernel
-theorem nl255 : x255.getLast? = some 10 := by decide +kernel
-theorem chk255 : chkDef (pDef F D255 T255) di255 d255 T256 = true := by decide +kernel
 theorem lex256 : lexAll (x256.length + 1) x256 = some w256 := by decide +kernel
 theorem tok256 : tokens w256 = some S256 := by decide +kernel
 theorem nl256 : x256.getLast? = some 10 := by decide +kernel
@@ -37,5 +33,13 @@ theorem lex262 : lexAll (x262.length + 1) x262 = some w262 := by decide +kernel
 theorem tok262 : tokens w262 = some S262 := by decide +kernel
 theorem nl262 : x262.getLast? = some 10 := by decide +kernel
 theorem chk262 : chkDef (pDef F D262 T262) di262 d262 T263 = true := by decide +kernel
+theorem lex263 : lexAll (x263.length + 1) x263 = some w263 := by decide +kernel
+theorem tok263 : tokens w263 = some S263 := by decide +kernel
+theorem nl263 : x263.getLast? = some 10 := by decide +kernel
+theorem chk263 : chkDef (pDef F D263 T263) di263 d263 T264 = true := by decide +kernel
+theorem lex264 : lexAll (x264.length + 1) x264 = some w264 := by decide +kernel
+theorem tok264 : tokens w264 = some S264 := by decide +kernel
+theorem nl264 : x264.getLast? = some 10 := by decide +kernel
+theorem chk264 : chkDef (pDef F D264 T264) di264 d264 T265 = true := by decide +kernel
 
 end SrcGen

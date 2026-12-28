@@ -42,12 +42,16 @@ def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .id n => 32 :: spell n
 def str (n : List UInt64) : String := if n = [37] then "Bool" else String.ofList (n.map fun c => Char.ofNat c.toNat)   -- `%`: DotSpec.BOOL
 def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
+def showTy : TypeRec.FieldTy → String | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .named n => str n | .option t => "Option " ++ showTy t
 def showRec (r : TypeRec.Rec) : String :=
+  let q := fun (q : TypeRec.Equality) => if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else []
   let f := match r.decl with
-    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .named n => str n))
-    | .enum cs q => cs.map str ++ (if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else [])
+    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ showTy t)
+    | .enum cs e => cs.map str ++ q e
     | .bool => ["false", "true"]
-  s!"{str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
+    | .sum cs e => cs.map (fun (n, gs) => str n ++ "(" ++ ", ".intercalate (gs.flatMap fun g => g.fields.map fun x => str x.1 ++ ":" ++ showTy g.type) ++ ")") ++ q e
+    | .option t => ["none", "some(val:" ++ showTy t ++ ")"]
+  s!"{match r.decl with | .option t => showTy (.option t) | _ => str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
 end Flat
 def main (a : List String) : IO Unit := do
   for d in (← System.FilePath.readDir a[0]!) do
