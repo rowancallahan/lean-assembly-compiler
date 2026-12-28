@@ -207,7 +207,7 @@ theorem ite_ann {c : Nat} {a b t e : Na} (iha : EA sig cx a) (ihb : EA sig cx b)
     (ihe : EA sig cx e) : EA sig cx (.ite c a b t e) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  generalize hn : (natE cx.nat bs a && natE cx.nat bs b) = n at h
+  generalize hn : (natE cx.defs bs a && natE cx.defs bs b) = n at h
   generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
   rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
@@ -425,9 +425,7 @@ theorem let_ann (H : CxOK sig cx) {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EA 
     EA sig cx (.letE pr sl w v b) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  generalize hv : (if (!pr && cx.nat sl && natE cx.nat bs v) = true then some Sh.nt else none) = ev at h
+  generalize hv : (if (!pr && natE cx.defs bs v) = true then some Sh.nt else none) = ev at h
   rcases h1 : emit cx bs ev v with _ | ⟨vx, vs⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases vs with _ | vsh <;> simp only at h
@@ -521,15 +519,15 @@ def entryAnn (sig : String → Option (List Sh × Sh)) (kf : Nat) (e : String ×
 section
 variable {sig : String → Option (List Sh × Sh)}
 
-theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {ty v : X}
+theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
-    (h : emitDef ds nat di b = some (ty, v)) :
+    (h : emitDef ds di b = some (ty, v)) :
     ∃ k, ∀ k', k ≤ k' → entryAnn sig k' (nameS di.name, ty, v) = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -583,16 +581,16 @@ theorem emitDef_ann {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na} {
 end
 
 /-- **the annotation check for an emitted table** -/
-theorem annTable {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) :
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, entryAnn (sigOf o) k' e = true := by
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he
+  obtain ⟨hol, hspec⟩ := emitAll_spec he
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
     simp only [Nat.zero_add] at e1
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
@@ -606,7 +604,7 @@ theorem annTable {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : 
   have hent : ∀ e ∈ o, ∃ k, ∀ k', k ≤ k' → entryAnn (sigOf o) k' e = true := by
     intro e hm
     obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec j (by omega)
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
     exact emitDef_ann hD (hD j di e1) hP e3

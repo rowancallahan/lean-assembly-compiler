@@ -40,13 +40,14 @@ theorem tyMatch_fits : ∀ (p : Ps) (t : Ty), tyMatch p t = true → t.fits p.ki
   | .inp, .inp, _ => rfl
   | .sh s, .s t, h => by simp [tyMatch] at h; subst h; rfl
   | .sh .uw, .lit, _ => rfl
+  | .sh .nt, .lit, _ => rfl
   | .fuel, .s .nt, _ => rfl
   | .fuel, .lit, _ => rfl
   | .inp, .s _, h | .inp, .lit, h | .inp, .bot, h => by simp [tyMatch] at h
   | .fuel, .inp, h | .fuel, .bot, h => by simp [tyMatch] at h
   | .fuel, .s .uw, h | .fuel, .s .bf, h | .fuel, .s .ls, h | .fuel, .s (.p _ _), h => by simp [tyMatch] at h
   | .sh _, .inp, h | .sh _, .bot, h => by simp [tyMatch] at h
-  | .sh .bf, .lit, h | .sh .ls, .lit, h | .sh .nt, .lit, h | .sh (.p _ _), .lit, h => by simp [tyMatch] at h
+  | .sh .bf, .lit, h | .sh .ls, .lit, h | .sh (.p _ _), .lit, h => by simp [tyMatch] at h
 
 theorem primSig_ok : ∀ t pid ps rs, primSig t = some (pid, ps, rs) → primK pid (ps.flatMap Ps.kinds) = some rs.kinds := by
   intro t pid ps rs h
@@ -194,6 +195,20 @@ theorem tyShape_fits {t : Ty} {s : Sh} (h : tyShape t = some s) : t.fits s.kinds
   | inp => simp [tyShape] at h
   | bot => simp [tyShape] at h
 
+theorem tyLet_fits {t : Ty} {s : Sh} (h : tyLet t = some s) : t.fits s.kinds := by
+  unfold tyLet at h
+  split at h
+  · cases h; rfl
+  · cases h; rfl
+  · exact tyShape_fits h
+
+theorem isNum_fits {t : Ty} (h : isNum t = true) : t.fits [.w] := by
+  cases t with
+  | s s' => cases s' <;> simp [isNum, isU] at h <;> rfl
+  | lit => rfl
+  | inp => simp [isNum, isU] at h
+  | bot => simp [isNum, isU] at h
+
 theorem isU_fits {t : Ty} (h : isU t = true) : t.fits [.w] := by
   cases t with
   | s s' => cases s' <;> simp [isU] at h; rfl
@@ -208,6 +223,8 @@ theorem join_fits {a b t : Ty} {ks : List Kd} (h : a.join b = some t) (hk : t.fi
   · cases h
   · cases h; exact ⟨trivial, hk⟩
   · cases h; exact ⟨hk, trivial⟩
+  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
+  · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
   · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
   · cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds]
   · split at h
@@ -260,7 +277,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 _ hs _ _ ⟨m1, t1⟩ ⟨m2, t2⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     have hw : nx1 + s.width ≤ Γ.length := by omega
-    refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (Sh.kinds_length s) hw
+    refine TyN.letE (vs := s.kinds) (t1 Γ hΓ (by omega) none _ (.inl rfl) (tyLet_fits hs)) (Sh.kinds_length s) hw
       (fun k h1 h2 => hΓ.2.1 k (by omega) (by omega)) ?_
     exact t2 _ (EnvT.push x s (hΓ.mono m1) (Nat.le_refl _) hw) (by rw [setK_length (by rw [Sh.kinds_length]; exact hw)]; omega) S ks hS hk
   case E.letp =>
@@ -277,13 +294,13 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     refine t2 _ e2 ?_ S ks hS hk
     rw [setK_length (by rw [hL1, Sh.kinds_length]; omega), hL1]; omega
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ hua _ _ hub _ _ hj ⟨m1, t1⟩ ⟨m2, t2⟩
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ hua _ _ hub _ _ _ hj ⟨m1, t1⟩ ⟨m2, t2⟩
       ⟨m3, t3⟩ ⟨m4, t4⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     obtain ⟨k1, k2⟩ := join_fits hj hk
     refine TyN.ite (by repeat' split
-                       all_goals simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isU_fits hua))
-      (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isU_fits hub))
+                       all_goals simp) (t1 Γ hΓ (by omega) none _ (.inl rfl) (isNum_fits hua))
+      (t2 Γ (hΓ.mono m1) (by omega) none _ (.inl rfl) (isNum_fits hub))
       (t3 Γ (hΓ.mono (by omega)) (by omega) S ks hS k1) (t4 Γ (hΓ.mono (by omega)) hl S ks hS k2)
   case B.op =>
     intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ ⟨m1, t1⟩ ⟨m2, t2⟩ ⟨m3, t3⟩
@@ -540,7 +557,7 @@ end
 theorem tyOk_fits {res : Sh} {t : Ty} (h : tyOk res t = true) : t.fits res.kinds := by
   cases t with
   | s s => simp [tyOk] at h; subst h; rfl
-  | lit => simp [tyOk] at h; subst h; rfl
+  | lit => simp [tyOk] at h; rcases h with rfl | rfl <;> rfl
   | inp => simp [tyOk] at h
   | bot => simp [tyOk] at h
 

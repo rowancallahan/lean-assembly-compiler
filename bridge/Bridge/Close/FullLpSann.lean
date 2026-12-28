@@ -9,18 +9,18 @@ open Bridge.Real.NanoTiny (spine_c)
 open Bridge.Gen.XshOk Bridge.Gen.XshProg
 
 /-- a strengthening of `emitDef_ann`: a loop-shaped stripped body has both arms annotated -/
-theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List DefI} {nat : Nat → Bool} {di : DefI} {b : Na}
+theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List DefI} {di : DefI} {b : Na}
     {ty v : X}
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
-    (h : emitDef ds nat di b = some (ty, v)) :
+    (h : emitDef ds di b = some (ty, v)) :
     ∃ k, ∀ k', k ≤ k' → ∀ ps res bb, sigTy ty = some (ps, res) → strip ps.length v = some bb →
       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
         annOk sig k' ps.reverse z = true ∧ annOk sig k' (.nt :: ps.reverse) s = true := by
   unfold emitDef at h
   dsimp only at h
-  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel) nat
+  generalize hcx : ExprSpec.Cx.mk ds (nameS di.name, List.drop 1 di.params) di.res di.cj (di.params.head? == some Ps.fuel)
     = cx at h
   have H : CxOK sig cx := by
     subst hcx
@@ -81,18 +81,18 @@ theorem lpS_emitDef_ann2 {sig : String → Option (List Sh × Sh)} {ds : List De
       simp [noNC, outside] at nb
     · cases h
 
-theorem lpS_annTable2 {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {st : Sd} {o : List (String × X × X)}
-    (he : emitAllL ds 0 ns as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
+theorem lpS_annTable2 {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+    (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) :
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, ∀ ps res bb, sigTy e.2.1 = some (ps, res) → strip ps.length e.2.2 = some bb →
       ∀ ls Mo fi z T s, bb = .app (.app (.app (.app (.c "Nat.casesOn" ls) Mo) (.bv fi)) z) (.lam T s) →
         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true := by
-  obtain ⟨hol, hspec⟩ := emitAllL_spec he
+  obtain ⟨hol, hspec⟩ := emitAll_spec he
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
     intro i d hi
     have hil : i < as.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hi).1
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec i hil
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec i hil
     simp only [Nat.zero_add] at e1
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
@@ -109,7 +109,7 @@ theorem lpS_annTable2 {ds : List DefI} {ns : List (List Nat)} {as : List DefA} {
         annOk (sigOf o) k' ps.reverse z = true ∧ annOk (sigOf o) k' (.nt :: ps.reverse) s = true := by
     intro e hm
     obtain ⟨j, hj, hje⟩ := List.getElem_of_mem hm
-    obtain ⟨di, ty, v, nat, b, e1, e2, e3⟩ := hspec j (by omega)
+    obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
     exact lpS_emitDef_ann2 hD (hD j di e1) hP e3

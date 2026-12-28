@@ -8,16 +8,7 @@ import Nano.Parser.ParInvLook
 namespace ParInv
 open C BufL ParSpec ParRun
 
-theorem ShOpt.nt_iff {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : c = 4 ↔ o = some .nt := by
-  cases o with
-  | none => simp only [ShOpt] at r; subst r; simp
-  | some s =>
-    simp only [ShOpt] at r
-    constructor
-    · intro e; subst e; exact congrArg some (ShapeCode.det r .nt)
-    · intro e; cases e; exact r.nt_code
-
-/-- **task 56** (the counter in a self-call: a `Nat` binding) -/
+/-- **task 56** (the counter in a self-call: a binding without a value) -/
 theorem h_cntArg {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.cntArg :: fs)) (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF .cntArg st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨E, FA, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
@@ -56,11 +47,11 @@ theorem h_cntArg {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.cnt
     omega
   have hk : bget G1 (d9 + 4 * i.toUInt64 + 2) = bget g (d9 + 4 * i.toUInt64 + 2) := hS.2 _ (by rw [ic]; omega) (by rw [ic]; omega)
   rw [hk] at hs ⊢
-  by_cases c4 : ¬ bget g (d9 + 4 * i.toUInt64 + 2) = 4
-  · simp only [show (bget g (d9 + 4 * i.toUInt64 + 2) == 4) = false from by simpa using c4, Bool.false_eq_true, ite_false] at hs
+  by_cases c4 : ¬ bget g (d9 + 4 * i.toUInt64 + 2) = 0
+  · simp only [show (bget g (d9 + 4 * i.toUInt64 + 2) == 0) = false from by simpa using c4, Bool.false_eq_true, ite_false] at hs
     exact (dead hs).elim
-  have c4 : bget g (d9 + 4 * i.toUInt64 + 2) = 4 := Decidable.of_not_not c4
-  have hnt : (st.binds[i]'hi).sh = some .nt := hsh.nt_iff.mp c4
+  have c4 : bget g (d9 + 4 * i.toUInt64 + 2) = 0 := Decidable.of_not_not c4
+  have hnt : (st.binds[i]'hi).sh = none := (c4 ▸ hsh).zero
   simp only [c4, beq_self_eq_true, ite_true] at hs ⊢
   obtain ⟨hn14, hseq, hbnd⟩ := hNm
   have g3 : bget G1 3 = bget g 3 := hS.2 3 (by decide) (by decide)
@@ -139,7 +130,7 @@ theorem h_selfArgs {h ts : Buf} {st : St} {nt : Bool} {fs : List Frame} (r : Rep
     have hs1 : bget (v5 g (2 : Nat).toUInt64 (0 : Nat).toUInt64 (1 : Nat).toUInt64 4 (b01 false) (0 : Nat).toUInt64) 0 ≠ 0 :=
       fun e => hs2 (v1_zero _ _ _ _ e)
     obtain ⟨st1, hm, R2⟩ := rep_v5 R1 hnf 0 2 0 1 (some .nt) false 4 ShapeCode.nt (by decide) (by decide) (by decide) (by decide) hs1
-    have e1 : st1 = leaf st 2 0 1 .nt := by simp [mkNode] at hm; exact hm.symm
+    have e1 : st1 = leaf st 2 0 1 (some .nt) := by simp [mkNode] at hm; exact hm.symm
     subst e1
     have tj : J.toUInt64 + 1 = (J + 1).toUInt64 := by apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add]; simp
     exact fin _ _ (.mkCall (.df F) (J + 1)) (rep_push (.mkCall (.df F) (J + 1)) _ _ R2 (by simp [inDefF, Frame.isDefs]) ⟨rfl, by rw [tj]; exact tl _ (by omega)⟩ hs2)

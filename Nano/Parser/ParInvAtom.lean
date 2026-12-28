@@ -113,12 +113,12 @@ theorem h_argAtom {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
       obtain ⟨_, a1, a2, a3⟩ := rB.2.2 i hilt
       simp only [c2g 21 (by decide), hi1, hj1, rc 1 (by decide), rc 2 (by decide)] at hs ⊢
       generalize hwv : bget g (d9 + 4 * i.toUInt64 + 2) = wv at hs a2 ⊢
-      by_cases cw4 : wv = 4
+      by_cases cw4 : wv = 0
       · rw [ite_eq_left cw4] at hs
         exact absurd (stat0 _ (by simp only [length_bset]; rw [s21.1]; omega)) hs
       rw [ite_eq_right cw4] at hs ⊢
-      have hnt : (st.binds[i]'hilt).sh ≠ some .nt := by
-        intro e; rw [e] at a2; exact cw4 (ShapeCode.nt_code a2)
+      have hnt : (st.binds[i]'hilt).sh ≠ none := by
+        intro e; rw [e] at a2; exact cw4 a2
       have es2 : ShTabAgree g (bset g1 3 P) := fun j a _ => by rw [c2g j (by omega), s21.2 j (by omega) (by omega)]
       have ev9 : v9 (bset g1 3 P) wv = bset (bset g1 3 P) 31 (cw (st.binds[i]'hilt).sh).toUInt64 := by
         unfold v9; rw [v9_cw (a2.frame es2)]

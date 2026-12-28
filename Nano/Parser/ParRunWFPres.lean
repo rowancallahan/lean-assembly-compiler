@@ -83,75 +83,11 @@ theorem shape_step {f r k} (hs : Shape (f :: r)) (hk : KOK f k) : Shape (k ++ r)
           · exact hk3 (hty f (by simp)) x hx
           · exact hty x (by simp [hx])
 
-theorem noPh {f r st} (hs : Shape (f :: r)) (hp : PhOK (f :: r) st) (hf : f.isTy = false) (hg : ∀ a, f ≠ .group a)
-    (ha : ∀ a sz, f ≠ .assign a sz) : ∀ bd ∈ st.binds, bd.sh.isSome := by
-  intro bd hbd
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hbd
-  cases hsh : st.binds[i].sh with
-  | some _ => rfl
-  | none =>
-    exfalso
-    obtain ⟨a, _, hw | ⟨sz, hw⟩⟩ := hp i hi hsh
-    · have := hs.2.1 a hw; simp at this; exact hg a this.1
-    · obtain ⟨tys, hty, heq⟩ := hs.2.2 a sz hw
-      cases tys with
-      | nil => simp at heq; exact ha a sz heq.1
-      | cons t tys => simp at heq; obtain ⟨rfl, _⟩ := heq; rw [hty f (by simp)] at hf; simp at hf
-
-theorem ph_of_all {fs st} (h : ∀ bd ∈ st.binds, bd.sh.isSome) : PhOK fs st := by
-  intro i hi hn
-  have := h _ (List.getElem_mem hi); rw [hn] at this; simp at this
-
-theorem ph_same {f r k st st'} (hp : PhOK (f :: r) st) (hb : st'.binds = st.binds) (hf : ∀ a, f ≠ .group a ∧ ∀ sz, f ≠ .assign a sz) :
-    PhOK (k ++ r) st' := by
-  intro i hi hn
-  rw [hb] at hi
-  have hn' : st.binds[i].sh = none := by simpa [hb] using hn
-  obtain ⟨a, hai, hw | hw⟩ := hp i hi hn'
-  · rcases List.mem_cons.mp hw with hw | hw
-    · exact absurd hw.symm (hf a).1
-    · exact ⟨a, hai, Or.inl (List.mem_append_right _ hw)⟩
-  · obtain ⟨sz, hw⟩ := hw
-    rcases List.mem_cons.mp hw with hw | hw
-    · exact absurd hw.symm ((hf a).2 sz)
-    · exact ⟨a, hai, Or.inr ⟨sz, List.mem_append_right _ hw⟩⟩
-
-theorem ph_group {a st k st'} (h : stepF (.group a) st = some (k, st')) (hab : a ≤ st.binds.length)
-    (hp : PhOK [.group a] st) : PhOK k st' := by
-  step_norm
-  · intro i hi hn
-    simp at hi
-    by_cases hlt : i < st.binds.length
-    · have hn' : st.binds[i].sh = none := by simpa [List.getElem_append_left hlt] using hn
-      obtain ⟨a', hai, hw | ⟨_, hw⟩⟩ := hp i hlt hn' <;> simp at hw
-      exact ⟨a', hai, Or.inl (by simp [hw])⟩
-    · exact ⟨a, by omega, Or.inl (by simp)⟩
-  · intro i hi hn
-    obtain ⟨a', hai, hw | ⟨_, hw⟩⟩ := hp i hi hn <;> simp at hw
-    subst hw
-    exact ⟨_, hai, Or.inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))⟩⟩
-
-theorem ph_assign {a sz st k st'} (h : stepF (.assign a sz) st = some (k, st'))
-    (hp : PhOK [.assign a sz, .binders] st) : PhOK (k ++ [.binders]) st' := by
-  step_norm
-  · intro i hi hn
-    obtain ⟨a', hai, hw | ⟨_, hw⟩⟩ := hp i hi hn <;> simp at hw
-    omega
-  all_goals
-    intro i hi hn
-    simp at hi
-    have hne : i ≠ a := by
-      rintro rfl; simp at hn
-    have hn' : st.binds[i].sh = none := by simpa [List.getElem_set, Ne.symm hne] using hn
-    obtain ⟨a', hai, hw | ⟨_, hw⟩⟩ := hp i hi hn' <;> simp at hw
-    obtain ⟨rfl, rfl⟩ := hw
-    exact ⟨_, Nat.succ_le_of_lt (Nat.lt_of_le_of_ne hai (Ne.symm hne)), Or.inr ⟨_, List.mem_append_left _ (List.mem_singleton_self _)⟩⟩
-
 theorem wf_gen {f : Frame} {r k : List Frame} {st st' : St} {g1 : G} (hs : Shape (f :: r)) (hg : (effL st.ctx r g1).isSome)
     (hgh : ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (f.final = true ∨ g1.le g2)) (hk : KOK f k)
     (hr : f.final = false → ∀ g g', g.le g' → (effL st.ctx r g).isSome → (effL st'.ctx r g').isSome)
-    (hsi : SInv st') (hph : PhOK (k ++ r) st') (hki : KInv st') : WF (k ++ r) st' := by
-  refine ⟨?_, shape_step hs hk, hph, hsi, hki⟩
+    (hsi : SInv st') (hki : KInv st') : WF (k ++ r) st' := by
+  refine ⟨?_, shape_step hs hk, hsi, hki⟩
   obtain ⟨g2, hk2, hfin⟩ := hgh
   rw [effL_append, hk2]
   simp only [Option.bind_some]
@@ -193,13 +129,13 @@ theorem ki_all {f : Frame} {st k st' g1} (h : stepF f st = some (k, st')) (he : 
     have ha : st.arm = false := by simp only [effF] at he; split at he; exact (‹_ ∧ _›).2; cases he
     rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
     · exact hi.cur rfl (Nat.zero_le _) (am ha)
-    · rcases stateF_some h with ⟨r, cur', rfl, rfl, -, h1, h2⟩ | ⟨rfl, rfl, -⟩
-      · exact hi.cur rfl (by rcases h2 with h2 | h2 <;> simp only at h1 h2 ⊢ <;> omega) (am ha)
-      · exact hi.cur rfl (Nat.zero_le _) (am ha)
+    · rcases stateF_some h with ⟨r, cur', rfl, rfl, -, h1, h2⟩ | ⟨rfl, rfl⟩
+      · exact hi.cur rfl (by simp only at h1 h2 ⊢; omega) (am ha)
+      · exact hi.cur rfl hcur (am ha)
   | stateTy =>
     have ha : st.arm = false := by simp only [effF] at he; split at he; exact (‹_ ∧ _ ∧ _›).2.2; cases he
-    rcases stateF_some h with ⟨r, cur', rfl, rfl, -, h1, h2⟩ | ⟨rfl, rfl, -⟩
-    · exact hi.cur rfl (by rcases h2 with h2 | h2 <;> simp only at h1 h2 ⊢ <;> omega) (am ha)
+    rcases stateF_some h with ⟨r, cur', rfl, rfl, -, h1, h2⟩ | ⟨rfl, rfl⟩
+    · exact hi.cur rfl (by simp only at h1 h2 ⊢; omega) (am ha)
     · exact hi
   | plainBody =>
     have ha : st.arm = false := by simp only [effF] at he; split at he; exact (‹_ ∧ _›).2; cases he
@@ -225,19 +161,27 @@ theorem ki_all {f : Frame} {st k st' g1} (h : stepF f st = some (k, st')) (he : 
   | zeroDone =>
     have hz : 1 ≤ st.cur.kd := by
       simp only [effF] at he; split at he
-      · have := (‹_ ∧ _ ∧ _›).2.2; simpa [Ctx.lkd, St.ctx, rows] using this
+      · have := (‹_ ∧ _ ∧ _ ∧ _›).2.2.1; simpa [Ctx.lkd, St.ctx, rows] using this
       · cases he
     step_norm <;> exact hi.cur rfl hcur (fun _ => hz)
   | binders => step_norm <;> exact ⟨hi.1, hi.2⟩
   | group a => step_norm <;> exact ⟨hi.1, hi.2⟩
-  | armsStart => step_norm <;> exact hi.cur rfl hcur hi.2
+  | armsStart =>
+    simp only [stepF, startA] at h
+    split at h
+    case isFalse => cases h
+    rename_i hp
+    split at h
+    case h_2 => cases h
+    cases h
+    exact hi.cur rfl (by simp only [ParSpec.fr_length]; exact (List.getElem?_eq_some_iff.1 hp.2).1) (fun _ => Nat.succ_pos _)
   | armBind s i => cases s <;> step_norm <;> exact ⟨hi.1, hi.2⟩
   | armCnt s i => cases s <;> step_norm <;> exact ⟨hi.1, hi.2⟩
   | defEnd => step_norm <;> exact ⟨hi.1, hi.2⟩
   | _ => exact absurd rfl hc
 
 theorem wf_step {f r k st st'} (h : stepF f st = some (k, st')) (hw : WF (f :: r) st) : WF (k ++ r) st' := by
-  obtain ⟨hg, hs, hp, hi, hk⟩ := hw
+  obtain ⟨hg, hs, hi, hk⟩ := hw
   simp only [effL] at hg
   cases he : effF st.ctx f st.g with
   | none => simp [he] at hg
@@ -245,23 +189,14 @@ theorem wf_step {f r k st st'} (h : stepF f st = some (k, st')) (hw : WF (f :: r
   rw [he] at hg
   simp only [Option.bind_some] at hg
   have hr0 : f.final = true → r = [] := (finalsLast_cons hs.1).2
-  have nph := noPh hs hp
   have hki := ki_all h he hk
   cases f with
-  | group a => exact wf_gen hs hg (gh_group h hi.1 hk he) (ks_all h) (hr_final rfl) (si_group h he hi) (by have := hr0 rfl; subst this; simp only [List.append_nil]; exact ph_group h (by simp only [effF, St.g] at he; split at he; exact (‹_ ∧ _›).1; simp at he) hp) hki
   | assign a sz =>
     have ha' : st'.ctx.arm = false := by
       have ha : st.arm = false := by simp only [effF] at he; split at he; exact (‹_ ∧ _ ∧ _›).2.2; cases he
       step_norm <;> exact ha
-    exact wf_gen hs hg (gh_assign h he) (ks_all h) (fun _ _ _ _ _ => by obtain ⟨tys, _, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; simp [effL, effF, ha']) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at *)) (si_assign h he hi) (by obtain ⟨tys, hty, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; exact ph_assign h hp) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at hty)) hki
-  | _ =>
-    exact wf_gen hs hg (gh_all _ h hi.1 hk he) (ks_all h) (by first | exact hr_ctx (cx_all h rfl) | exact hr_final rfl)
-      (by first | exact si_all _ h he hi | exact si_all _ h he hi (nph rfl (by intro _ h; cases h) (by intro _ _ h; cases h)))
-      (by first
-        | exact ph_of_all (bs_all h rfl hi (nph rfl (by intro _ h; cases h) (by intro _ _ h; cases h)))
-        | exact ph_same hp (by step_norm <;> rfl)
-            (by intro _; exact ⟨(by intro h; cases h), (by intro _ h; cases h)⟩)) hki
-
+    exact wf_gen hs hg (gh_assign h he) (ks_all h) (fun _ _ _ _ _ => by obtain ⟨tys, _, heq⟩ := hs.2.2 _ _ (List.mem_cons_self ..); cases tys with | nil => (simp at heq; obtain ⟨_, rfl⟩ := heq; simp [effL, effF, ha']) | cons t _ => (simp at heq; obtain ⟨rfl, _⟩ := heq; simp [Frame.isTy] at *)) (si_assign h he hi) hki
+  | _ => exact wf_gen hs hg (gh_all _ h hk he) (ks_all h) (by first | exact hr_ctx (cx_all h rfl) | exact hr_final rfl) (si_all _ h he hi) hki
 
 /-- every configuration reachable from the initial one is WF -/
 theorem wf_reach {c d : List Frame × St} (h : Star c d) : WF c.1 c.2 → WF d.1 d.2 := by

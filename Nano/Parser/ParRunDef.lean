@@ -184,20 +184,20 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   obtain ⟨resT, r3, n2, hn2, hl3, hpT, hsT, h2, hnnt⟩ := ty_star h1
   dsimp only at hl3 hpT h2
   have hcur0 : st0.cur.params = [] := by rw [hS.cur]; rfl
-  have hE : ∀ e ∈ E, e.2.2 ≠ .fuel ∧ psCode e.2.2 ≠ .nt := fun e he => let h := hps _ (hkind e he); ⟨h.1, h.2.1⟩
-  obtain ⟨r4, v, st', n3, hn3, ht4, hw, hP, hsBody, h3, hstar, hNNv, _, hV⟩ := body_spec h2 rfl (cxrel_body hD rfl hE hS.arm) hS.arm (by
+  have hE : ∀ e ∈ E, e.2.2 ≠ .fuel := fun e he => (hps _ (hkind e he)).1
+  obtain ⟨r4, v, st', n3, hn3, ht4, hP, hsBody, h3, hstar, hNNv, _, hV⟩ := body_spec h2 rfl (cxrel_body hD rfl hE hS.arm) hS.arm (by
     refine ⟨fun bd hbd => ?_, fun d hd => ?_⟩
     · simp only [St.withTy, List.mem_map] at hbd
       obtain ⟨e, he, rfl⟩ := hbd
-      exact ⟨_, rfl, (hps _ (hkind e he)).2.2⟩
+      exact fun s h => by cases h; exact (hps _ (hkind e he)).2
     · simp only [rows, St.withTy, List.mem_append, List.mem_singleton] at hd
       rcases hd with hd | rfl
       · exact hNN d hd
-      · refine ⟨⟨_, rfl, hnnt⟩, fun p hp => ?_⟩
+      · refine ⟨fun s h => (by cases h; exact hnnt), fun p hp => ?_⟩
         simp only [bodyRow, hcur0, List.nil_append, List.mem_map] at hp
         obtain ⟨q, hq, rfl⟩ := hp
-        exact (hps q hq).2.2)
-  simp only [St.withTy, bodyRow] at hP hV hstar ht4 hw
+        exact (hps q hq).2)
+  simp only [St.withTy, bodyRow] at hP hV hstar ht4
   obtain ⟨z, n4, hn4, hz, hzs, hzi, hcap1, hcap2, hsE, h4⟩ := defEnd_tail h3
   have hsAll := (hsB.trans (hsT.trans (hsBody.trans hsE))).toks
   have hvz : z = v := by rw [hP.vals, hS.vals] at hz; simpa using hz.symm
@@ -211,7 +211,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   have hA : ∀ m ∈ nodes z, m ∈ st'.arena := fun m hm => inv.1.mem_iff.mpr (by rw [hP.vals, hS.vals]; simpa using hm)
   have hall : ∀ m ∈ nodes z, cntOK m = true ∧ nodeOK (st'.defs ++ [st'.cur]) m = true := fun m hm =>
     ⟨inv.2 m (hA m hm), List.all_eq_true.mp hval m (hA m hm)⟩
-  obtain ⟨ty, hTy, _, hpE⟩ := hV (fun u hu => by have := (hall u hu).2; rw [hP.defs, hP.cur] at this; exact this)
+  obtain ⟨ty, hTy, hpt, hpE⟩ := hV (fun u hu => by have := (hall u hu).2; rw [hP.defs, hP.cur] at this; exact this)
   have hwords := words_body hall
   have hfr' : findDef dis x = none := by
     have := hD.2.1 x; rw [hfr] at this; cases h : findDef dis x <;> simp_all
@@ -219,22 +219,10 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
     { id := dis.length, npw := NPW, nslots := st'.nx, kind := 0, nres := (trRes resT).width, body := z.toNd },
     fun f hf => ?_, ?_, ?_, ?_⟩
   · simp only [pDef, hfr', hnl f hf, Option.isSome_none, Bool.false_eq_true, ite_false]
-    · have hzres : z.sh = some (trRes resT) := by rw [hzs, hP.cur]
-      have hok : tyOk (trRes resT) ty = true := by
-        cases ty with
-        | s w' => obtain ⟨e1, _, _⟩ := hTy; rw [hzres] at e1; simp only [Option.some.injEq] at e1; simp [tyOk, e1]
-        | lit => obtain ⟨e1, _⟩ := hTy; rw [hzres] at e1; simp only [Option.some.injEq] at e1; simp [tyOk, e1]
-        | inp => exact absurd hTy.1 (by simp [hzi])
-        | bot =>
-          exact absurd rfl ((nobot f).1 _ _ _ _ (hpE f (by rw [ht4] at hl3; simp at hl3; omega)))
-      have hN1 : (trRes resT).hasN = false := Sh.hasN_of_nnt hnnt hw
-      have hN2 : (PS.any fun p => match p with | Ps.sh s => s.hasN | _ => false) = false := by
-        rw [List.any_eq_false]; intro p hp
-        obtain ⟨h1, h2, h3⟩ := hps p hp
-        cases p with
-        | inp => simp
-        | fuel => exact absurd rfl h1
-        | sh w' => simp only [psCode] at h2 h3; simp [Sh.hasN_of_nnt h3 h2]
+    · have hpf := hpE f (by rw [ht4] at hl3; simp at hl3; omega)
+      have hok : tyOk (trRes resT) ty = true := tyOk_of hTy ((nobot f).1 _ _ _ _ hpf) hzi (pend_of hpt hpf) (by rw [hP.cur] at hzs; exact hzs)
+      have hN1 : (trRes resT).pairN = false := Sh.pairN_of_nnt hnnt
+      have hN2 := noPair fun p hp => (hps p hp).2
       rw [hpB f (by omega)]
       simp only [Option.bind_some]
       subst ht4
@@ -245,8 +233,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
       have hw20 : (trRes resT).width < 2 ^ 20 := by
         have := hcap2; rw [hP.cur] at this; simpa [cw] using this
       simp [hok, hcap1, hw20]
-      refine ⟨fun p hp => by have h := List.any_eq_false.mp hN2 p hp; cases p <;> first | (simp; done) | simpa using h, ?_⟩
-      cases resT <;> rfl
+      exact ⟨fun p hp => by have h := List.any_eq_false.mp hN2 p hp; cases p <;> first | (simp; done) | simpa using h, by cases resT <;> rfl⟩
   · have eo := (Star.noOut hstar (by simp [isD, isOutF])).1
     dsimp only at eo
     have hc := hP.cur
@@ -260,10 +247,9 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
     show DRel (st'.defs ++ [st'.cur]) _
     rw [hd, hc]
     have hname : st0.cur.name = x := by rw [hS.cur]; rfl
-    refine drel_snoc hD (by simpa [hname] using hfr) (by simp [hname]) (by simp [hcur0]) rfl (fun i h => ?_) (fun p hp e => ?_)
+    refine drel_snoc hD (by simpa [hname] using hfr) (by simp [hname]) (by simp [hcur0]) rfl (fun i h => ?_)
       (.inl ⟨rfl, rfl, fun e => (hps _ (List.mem_of_head? e)).1 rfl⟩)
     · rw [hinp.1 i h]; simp [hcur0]
-    · subst e; exact (hps _ hp).2.1 rfl
   · have hc := hP.cur
     have hd := hP.defs
     dsimp only at hc hd
@@ -273,10 +259,10 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
     rcases List.mem_append.mp hd' with hd' | hd'
     · exact hNN d hd'
     · simp at hd'; subst hd'
-      refine ⟨⟨_, rfl, hnnt⟩, fun p hp => ?_⟩
+      refine ⟨fun s h => (by cases h; exact hnnt), fun p hp => ?_⟩
       simp only [hcur0, List.nil_append, List.mem_map] at hp
       obtain ⟨q, hq, rfl⟩ := hp
-      exact (hps q hq).2.2
+      exact (hps q hq).2
 
 
 /-- counted runs concatenate along a frame split -/
@@ -297,7 +283,6 @@ theorem StarN.cat {n1 n2 : Nat} {k ks : List Frame} {S S' fin : St} (h1 : StarN 
 /-- on `:=`, `afterColon` behaves as `plainBody` -/
 theorem afterColon_k9 {st : St} {r : List Tok} (ht : st.toks = .k 9 :: r) : stepF .afterColon st = stepF .plainBody st := by
   simp only [stepF, ht]
-  try (by_cases h : st.ty = some .nt <;> simp [h])
 
 theorem StarN.afterColon_k9 {n : Nat} {ks : List Frame} {st fin : St} {r : List Tok} (ht : st.toks = .k 9 :: r)
     (h : StarN n (.afterColon :: ks, st) ([], fin)) : StarN n (.plainBody :: ks, st) ([], fin) := by
@@ -363,7 +348,7 @@ def LoopStep : Prop := ∀ {n : Nat} {ks : List Frame} {st fin : St} {defs : Lis
     (VT (rows st') lp → st'.nx < 2 ^ 20 → cw st'.cur.res < 2 ^ 20 →
       ∃ di : DefI, di.name = name ∧ di.params.map psCode = st'.cur.params ∧ st'.cur.res = some di.res ∧ di.npw = st'.cur.npw ∧
         (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs st'.cur.params i)) ∧
-        (∀ p ∈ di.params, p ≠ .sh .nt) ∧ (st'.cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel) ∧ (di.res.nnt = true ∧ ∀ p ∈ st'.cur.params, p.nnt = true) ∧
+        (st'.cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel) ∧ (di.res.nnt = true ∧ ∀ p ∈ st'.cur.params, p.nnt = true) ∧
         ∀ f, 4 * st.toks.length + 8 ≤ f → pDef f defs (.k 1 :: .id name :: .k 8 :: st.toks) =
           some (di, { id := defs.length, npw := st'.cur.npw, nslots := st'.nx, kind := 1, nres := di.res.width,
                       body := lp.toNd }, st'.toks))
@@ -461,7 +446,7 @@ theorem defs_spec (hLS : LoopStep) : ∀ (n : Nat) {st fin : St} {dis : List Def
           have hA : ∀ m ∈ nodes z, m ∈ st''.arena := fun m hm => inv.1.mem_iff.mpr (by rw [hv]; simpa using hm)
           have hall : ∀ m ∈ nodes z, cntOK m = true ∧ nodeOK (st''.defs ++ [st''.cur]) m = true := fun m hm =>
             ⟨inv.2 m (hA m hm), List.all_eq_true.mp hval m (hA m hm)⟩
-          obtain ⟨di, hn, hp, hres, hnpw, hi, hnt, hcnt, ⟨hrn, hpn⟩, hpd⟩ := hVT (fun u hu => (hall u hu).2) hcap1 hcap2
+          obtain ⟨di, hn, hp, hres, hnpw, hi, hcnt, ⟨hrn, hpn⟩, hpd⟩ := hVT (fun u hu => (hall u hu).2) hcap1 hcap2
           have hwords := words_body hall
           refine ⟨di, { id := dis.length, npw := st''.cur.npw, nslots := st''.nx, kind := 1, nres := di.res.width, body := z.toNd },
             fun F hF => ?_, ?_, ?_, ?_⟩
@@ -470,14 +455,14 @@ theorem defs_spec (hLS : LoopStep) : ∀ (n : Nat) {st fin : St} {dis : List Def
             rfl
           · show DRel (st''.defs ++ [st''.cur]) _
             rw [hd]
-            exact drel_snoc hD (by rw [hname]; exact hfr) (by rw [hn, hname]) hp hres hi hnt (.inr hcnt)
+            exact drel_snoc hD (by rw [hname]; exact hfr) (by rw [hn, hname]) hp hres hi (.inr hcnt)
           · show DefsNN (st''.defs ++ [st''.cur])
             rw [hd]
             intro d hd'
             rcases List.mem_append.mp hd' with hd' | hd'
             · exact hNN d hd'
             · simp at hd'; subst hd'
-              exact ⟨⟨_, hres, hrn⟩, hpn⟩
+              exact ⟨fun s h => (by rw [hres] at h; cases h; exact hrn), hpn⟩
         · refine finish st2 n' (by omega) h2' (by rw [ht]; simp at hl ⊢; omega) ha (hsu.trans hrs) (fun hval => ?_)
           obtain ⟨di, da, hpd, hout, hD', hNN'⟩ := hv hval
           dsimp only at hpd

@@ -1,4 +1,5 @@
-/- Nano/Parser/ParInvLook: `v208` (G5 lookahead after a self-call: an operator or a comma follows, skipping `)`) = Layer 2's `opNext`. -/
+/- Nano/Parser/ParInvLook: `v208` (G5 lookahead after a self-call: an operator or a comma follows, skipping `)`) = Layer 2's `opNext`;
+`v217` (the counter's place, by the first clause) = `ParSpec.cntAt`. -/
 import Nano.Parser.ParInvBuild
 namespace ParInv
 open C BufL ParSpec ParRun
@@ -70,5 +71,67 @@ theorem rep_opNext {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs)
   have h7 : (bget h 7).toNat < 2 ^ 24 := by rw [r.tokens.count]; simp; have := r.tsLen; omega
   have := tokAt_len h (by omega) r.toks
   exact v208_eq h 16777216 _ _ r.toks (by omega)
+
+theorem TokAt.k_tail {h : Buf} {p : UInt64} {c : Nat} {r : List Tok} (x : TokAt h p (.k c :: r)) : TokAt h (p + 1) r := by
+  cases x with
+  | kw t _ _ _ _ _ tl => exact tl
+
+theorem cntAt_le : ∀ toks : List Tok, cntAt toks ≤ toks.length := by
+  intro toks
+  fun_induction cntAt toks with
+  | case1 => simp; omega
+  | case2 => omega
+
+theorem y0_skip : ∀ (nm : List UInt64) (n : Nat) (h : Buf) (a : UInt64), NameSeq h a nm →
+    a.toNat + 2 * nm.length < (bget h 7).toNat → nm.length + 1 ≤ n → y0 n h a = a + 2 * nm.length.toUInt64 + 1
+  | [], n + 1, h, a, hs, hl, _ => by
+    simp only [NameSeq] at hs
+    have ha : a < bget h 7 := by rw [UInt64.lt_iff_toNat_lt]; simpa using hl
+    simp [y0, ha, hs]
+  | c :: t, n + 1, h, a, hs, hl, hn => by
+    simp only [NameSeq] at hs
+    obtain ⟨h1, _, h3⟩ := hs
+    have ha : a < bget h 7 := by rw [UInt64.lt_iff_toNat_lt]; simp at hl; omega
+    have h0 : (bget h (d11 + a) == 0) = false := by rw [h1]; decide
+    have a2 : (a + 2).toNat = a.toNat + 2 := by
+      have := (bget h 7).toNat_lt; rw [UInt64.toNat_add]; simp at hl ⊢; omega
+    have ih := y0_skip t n h (a + 2) h3 (by rw [a2]; simp at hl; omega) (by simp at hn; omega)
+    simp only [y0, ha, ite_true, h0, Bool.false_eq_true, ite_false, ih]
+    simp [Nat.toUInt64]; grind
+  | _, 0, _, _, _, _, hn => by simp at hn
+
+/-- the counter's place: the number of names, each with its `,`, before the first other token -/
+theorem v217_eq {h ts : Buf} (hT : TokensAt h ts) (h7 : (bget h 7).toNat < 2 ^ 24) : ∀ (N : Nat) (p j : UInt64) (toks : List Tok), TokAt h p toks → toks.length < N →
+    v217 N h p j = j + (cntAt toks).toUInt64
+  | 0, _, _, _, _, hN => absurd hN (by omega)
+  | n + 1, p, j, toks, r, hN => by
+    rcases tok_cases r hT with ⟨rfl, hc⟩ | ⟨v, rest, rfl, hc⟩ | ⟨x, rest, rfl, hc⟩ | ⟨t, rest, rfl, hc, t0, t5, t14, tr⟩
+    · simp [v217, hc, cntAt]
+    · simp [v217, hc, cntAt]
+    · cases r with
+      | id nm hn x =>
+        obtain ⟨-, hs, hl⟩ := hn
+        have p1 : (p + 1).toNat = p.toNat + 1 := by rw [UInt64.toNat_add]; simp; omega
+        have ey : y1 h p = p + 2 + 2 * nm.length.toUInt64 := by
+          simp only [y1, hc, show ((14 : UInt64) == 5) = false from rfl, beq_self_eq_true, Bool.false_eq_true, ite_false, ite_true]
+          rw [y0_skip nm 16777216 h (p + 1) hs (by rw [p1]; omega) (by omega)]
+          simp [Nat.toUInt64]; grind
+        simp only [v217, hc, beq_self_eq_true, ite_true, ey]
+        rcases tok_cases x hT with ⟨rfl, hc⟩ | ⟨v, rest, rfl, hc⟩ | ⟨x, rest, rfl, hc⟩ | ⟨t, r2, rfl, hc, t0, t5, t14, tr⟩
+        · simp [hc, k40, cntAt]
+        · simp [hc, k40, cntAt]
+        · simp [hc, k40, cntAt]
+        · rw [hc]
+          by_cases t15 : t = 15
+          · subst t15
+            simp only [k40, beq_self_eq_true, ite_true, show (15 : UInt64).toNat = 15 from rfl, cntAt]
+            rw [v217_eq hT h7 n _ (j + 1) r2 tr (by simp at hN; omega)]
+            simp [Nat.toUInt64]; grind
+          · have : t.toNat ≠ 15 := fun e => t15 (UInt64.toNat_inj.mp e)
+            simp only [k40, show (t == 15) = false from by simpa using t15, Bool.false_eq_true, ite_false]
+            rw [cntAt]
+            · simp
+            · intro _ _ e; simp at e; first | exact this e.1.symm | exact this e.1 | exact this e.2.1 | exact this e.2.1.symm
+    · rw [v217, hc, show (t == 14) = false from by simpa using t14]; simp [cntAt]
 
 end ParInv

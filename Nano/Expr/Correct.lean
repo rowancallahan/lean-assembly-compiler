@@ -390,7 +390,7 @@ theorem ite_ok {P cx cxe res k Kont c a b t e} (ha : NodeOK P cx cxe res k Kont 
   intro bs exp x sh env venv he hr hfu
   unfold emit at he
   simp only at he
-  generalize (natE cxe.nat bs a && natE cxe.nat bs b) = n at he
+  generalize (natE cxe.defs bs a && natE cxe.defs bs b) = n at he
   generalize ho : (if n = true then Sh.nt else Sh.uw) = o at he
   rcases hea : emit cxe bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [hea] at he <;>
     simp only [bind, Option.bind] at he
@@ -457,9 +457,7 @@ theorem let_ok {P cx cxe res k Kont pr s w v b} (hv : NodeOK P cx cxe res k Kont
   intro bs exp x sh env venv he hr hfu
   unfold emit at he
   simp only at he
-  generalize (!pr && cxe.nat s && natE cxe.nat bs v) = n at he
-  split at he
-  · cases he
+  generalize (!pr && natE cxe.defs bs v) = n at he
   rcases hev : emit cxe bs (if n = true then some .nt else none) v with _ | ⟨xv, sv⟩ <;> rw [hev] at he <;>
     simp only [bind, Option.bind] at he
   · cases he
@@ -1192,10 +1190,10 @@ def DefsHyp (P : Prog) (cx : Ctx) (ds : List DefI) : Prop :=
     ∀ ws r vs, f ws = .ok r → ArgsR cx.inp d.params vs ws → ∃ v, EvCall P (nameS d.name) (mv d.cj vs) v ∧ R d.res v r
 
 /-- a fuel loop: at fuel m, from any slot environment whose parameter slots hold the states -/
-theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {nat : Nat → Bool} {di : DefI} {sps : List Ps} {z s : Na} {zx sx : X} {zs ss : Option Sh}
+theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {di : DefI} {sps : List Ps} {z s : Na} {zx sx : X} {zs ss : Option Sh}
     (hin : cx.inp.length < 2 ^ 64) (hdefs : DefsHyp P cx ds) (hps : di.params = .fuel :: sps)
-    (hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z = some (zx, zs))
-    (hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s = some (sx, ss))
+    (hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z = some (zx, zs))
+    (hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s = some (sx, ss))
     (hzs : agree di.res zs = true) (hss : agree di.res ss = true)
     (hl : P.lookup (nameS di.name) = some (lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
       .bv ((mv di.cj (binders 0 di.params []).reverse).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx]))) :
@@ -1211,7 +1209,7 @@ theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {nat : Nat → Bool} 
     rw [this]; exact srcV_idx _ _ _
   have hdefs' : ∀ k Kont, (∀ st r vs, Kont st = .ok r → ArgsR cx.inp (di.params.drop 1) vs st →
       ∃ v, EvCall P (nameS di.name) (mv di.cj (.n k :: vs)) v ∧ R di.res v r) →
-      Hyp P cx ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ di.res k Kont :=
+      Hyp P cx ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res k Kont :=
     fun k Kont hk => ⟨hin, hdefs, hk⟩
   intro m
   induction m with
@@ -1278,8 +1276,8 @@ theorem defMean_ok {inp κ ms d ws r} (h : defMean inp κ ms d ws = .ok r) :
 
 /-- **a def's meaning**: Sem's meaning of a def = the meaning of its emitted Expr, called on related arguments -/
 theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → Except Stop (List W))} {ds : List DefI}
-    {di : DefI} {da : DefA} {b : Na} {t val : X} {nat : Nat → Bool} (hin : inp.length < 2 ^ 64) (hdefs : DefsHyp P ⟨inp, κ, ms⟩ ds)
-    (hb : b.erase = da.body) (he : emitDef ds nat di b = some (t, val)) (hl : P.lookup (nameS di.name) = some val) :
+    {di : DefI} {da : DefA} {b : Na} {t val : X} (hin : inp.length < 2 ^ 64) (hdefs : DefsHyp P ⟨inp, κ, ms⟩ ds)
+    (hb : b.erase = da.body) (he : emitDef ds di b = some (t, val)) (hl : P.lookup (nameS di.name) = some val) :
     ∀ ws r vs, defMean inp κ ms da ws = .ok r → ArgsR inp di.params vs ws →
       ∃ v, EvCall P (nameS di.name) (mv di.cj vs) v ∧ R di.res v r := by
   intro ws r vs hm hA
@@ -1298,10 +1296,10 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
     split at he
     · cases he
     rename_i hhd
-    rcases hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;>
+    rcases hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z with _ | ⟨zx, zs⟩ <;>
       rw [hz] at he <;> simp only [bind, Option.bind] at he
     · cases he
-    rcases hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;>
+    rcases hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s with _ | ⟨sx, ss⟩ <;>
       rw [hs] at he <;> simp only at he
     · cases he
     split at he
@@ -1333,18 +1331,18 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
       exact ⟨v, ⟨_, _, hl, hstr, by rw [← hu]; simpa [srcV] using hv⟩, hR⟩
     · cases he
   · have he' : (do
-        let (bx, bsh) ← emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b
+        let (bx, bsh) ← emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b
         if bsh = some di.res then some (piX (mv di.cj di.params) (shTy di.res), lamX (mv di.cj di.params) bx) else none) = some (t, val) := by
       cases b with
       | loop z s => exact absurd ⟨z, s, rfl⟩ hlp
       | _ => unfold emitDef at he; exact he
-    rcases heb : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;>
+    rcases heb : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) b with _ | ⟨bx, bsh⟩ <;>
       rw [heb] at he' <;> simp only [bind, Option.bind] at he'
     · cases he'
     split at he'
     · rename_i hbs; simp at he'; obtain ⟨-, rfl⟩ := he'
       obtain ⟨k, hk⟩ := (hfx0.src di.cj).at
-      have H : Hyp P ⟨inp, κ, ms⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel, nat⟩ di.res k (fun _ => .error .stuck) :=
+      have H : Hyp P ⟨inp, κ, ms⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res k (fun _ => .error .stuck) :=
         ⟨hin, hdefs, fun _ _ _ h => by cases h⟩
       obtain ⟨v, s', hs', hv, hR⟩ := (node_ok H b _ _ _ _ _ _ heb (henv.src di.cj) hk).1 _ hev
       rw [hbs] at hs'; cases hs'
@@ -1370,14 +1368,13 @@ theorem lookup_of_mem {o : List (String × X × X)} (hnd : (o.map (·.1)).Nodup)
       rw [hne]; exact ih hnd.2 h
 
 theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin : inp.length < 2 ^ 64) :
-    ∀ (as : List DefA) (ns : List (List Nat)) (j : Nat) (ms : List (List W → Except Stop (List W))) (st : Sd)
-      (o' : List (String × X × X)), emitAllL ds j ns as st = some o' → (∀ n t v, (n, t, v) ∈ o' → P.lookup n = some v) → ms.length = j →
+    ∀ (as : List DefA) (j : Nat) (ms : List (List W → Except Stop (List W))) (st : Sd)
+      (o' : List (String × X × X)), emitAll ds j as st = some o' → (∀ n t v, (n, t, v) ∈ o' → P.lookup n = some v) → ms.length = j →
       DefsHyp P ⟨inp, κ, ms⟩ ds →
       (means inp κ ms as).length = j + as.length ∧ DefsHyp P ⟨inp, κ, means inp κ ms as⟩ ds
-  | [], _, j, ms, st, o', _, _, hl, hd => by simpa [means] using ⟨hl, hd⟩
-  | _ :: _, [], _, _, _, _, he, _, _, _ => by simp [emitAllL] at he
-  | da :: as, n :: ns, j, ms, st, o', he, hlk, hl, hd => by
-    unfold emitAllL at he
+  | [], j, ms, st, o', _, _, hl, hd => by simpa [means] using ⟨hl, hd⟩
+  | da :: as, j, ms, st, o', he, hlk, hl, hd => by
+    unfold emitAll at he
     split at he
     · cases he
     rename_i hid
@@ -1385,9 +1382,9 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
     · cases he
     rcases hdi : ds[j]? with _ | di <;> rw [hdi] at he <;> simp only at he
     · cases he
-    rcases hed : emitDef ds (fun s => n.contains s) di b with _ | ⟨t, v⟩ <;> rw [hed] at he <;> simp only at he
+    rcases hed : emitDef ds di b with _ | ⟨t, v⟩ <;> rw [hed] at he <;> simp only at he
     · cases he
-    rcases hrest : emitAllL ds (j + 1) ns as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he
+    rcases hrest : emitAll ds (j + 1) as st1 with _ | o2 <;> rw [hrest] at he <;> simp only at he
     · cases he
     simp at he; subst he
     -- one more entry `g` (at index j = this def) meeting def j's contract
@@ -1415,20 +1412,20 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
         exact def_ok (P := P) (κ := κ) hin (ext _ ih) (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
     have hd' : DefsHyp P ⟨inp, κ, ms ++ [defMeanX inp κ ms da]⟩ ds :=
       ext _ fun ws r vs h hA => hR _ ws r vs h hA
-    obtain ⟨h1, h2⟩ := prog_inv hin as ns (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
+    obtain ⟨h1, h2⟩ := prog_inv hin as (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
     simp only [means]
     exact ⟨by rw [h1]; simp; omega, h2⟩
 
 /-- **eval_emit**: for a program whose Exprs `emitAll` produces (distinct names; the last def is `m (x : List UInt8)
 : List UInt8`), every output Sem computes on an input is the meaning `Ev` of the emitted Expr of `m` applied to the
 input -/
-theorem eval_emitL {ds : List DefI} {ns : List (List Nat)} {p : List DefA} {st : Sd} {o : List (String × X × X)} {inp : List UInt8} {κ : Nat}
+theorem eval_emit {ds : List DefI} {p : List DefA} {st : Sd} {o : List (String × X × X)} {inp : List UInt8} {κ : Nat}
     {out : List UInt8} {dm : DefI}
-    (he : emitAllL ds 0 ns p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : inp.length < 2 ^ 64)
+    (he : emitAll ds 0 p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : inp.length < 2 ^ 64)
     (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109]) (hmp : dm.params = [.inp]) (hmr : dm.res = .ls)
     (hs : Sem κ p inp = .ok out) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) := by
   have hP : ∀ n t v, (n, t, v) ∈ o → (progOf o).lookup n = some v := fun n t v h => lookup_of_mem hnd h
-  obtain ⟨hlen, hdefs⟩ := prog_inv (P := progOf o) (κ := κ) hin p ns 0 [] st o he hP rfl
+  obtain ⟨hlen, hdefs⟩ := prog_inv (P := progOf o) (κ := κ) hin p 0 [] st o he hP rfl
     (fun i f d h => by simp at h)
   simp only [Sem] at hs
   rcases hlast : (means inp κ [] p).getLast? with _ | f <;> rw [hlast] at hs <;> simp only at hs
@@ -1448,14 +1445,6 @@ theorem eval_emitL {ds : List DefI} {ns : List (List Nat)} {p : List DefA} {st :
   rw [this] at hl
   rw [← hs, ho]
   exact Ev.call (as := [.bv 0]) (.cons (.bv rfl) .nil) hl hst hev
-
-/-- **eval_emit**: the same for `emitAll` (each def's Nat slots from `NumSpec.natsD`) -/
-theorem eval_emit {ds : List DefI} {ks : List Nat} {p : List DefA} {st : Sd} {o : List (String × X × X)}
-    {inp : List UInt8} {κ : Nat} {out : List UInt8} {dm : DefI}
-    (he : emitAll ds ks 0 p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : inp.length < 2 ^ 64)
-    (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109]) (hmp : dm.params = [.inp]) (hmr : dm.res = .ls)
-    (hs : Sem κ p inp = .ok out) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) :=
-  eval_emitL he hnd hin hm hmn hmp hmr hs
 
 theorem eraseDups_len_le {α : Type} [BEq α] [LawfulBEq α] : ∀ (n : Nat) (l : List α), l.length ≤ n →
     l.eraseDups.length ≤ l.length

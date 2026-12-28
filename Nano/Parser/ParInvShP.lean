@@ -124,12 +124,14 @@ theorem defs_frameP {h h' : Buf} {st : St} {b : Bool} (r : DefsRep h st b) (e12 
   refine {
     nDefs := by rw [e12]; exact r12, defsLe := rl, pfreeLe := by rw [e27]; exact r27,
     row := fun j hj => ⟨row_frameP (by omega) (rd j hj).1 er et hn es, by rw [c5 j (by omega), e27]; exact (rd j hj).2⟩,
-    curRow := ?_, zeroAbove := fun j h1 h2 => zr j h2 (rz j h1 h2),
+    curRow := ?_, below := fun e j hj => ?_, zeroAbove := fun j h1 h2 => zr j h2 (rz j h1 h2),
     pfreeZero := fun i h1 h2 => by
       rw [er _ (by rw [parCell0 i h2]; omega) (by rw [parCell0 i h2]; omega)]; exact r0 i (by rw [← e27]; exact h1) h2,
     shRows := hsr,
     hashRows := hashRep_frame hlen rH (fun i a _ => et.2 i a)
       (fun i hi => er _ (by rw [slot7Cell i hi]; omega) (by rw [slot7Cell i hi]; omega)) }
+  rotate_left
+  · subst e; simp only [ite_true] at rc; rw [c5 j (by have := r.defsLe; omega), c5 _ rc.2]; exact r.below rfl j hj
   cases b with
   | true =>
     simp only [ite_true] at rc ⊢

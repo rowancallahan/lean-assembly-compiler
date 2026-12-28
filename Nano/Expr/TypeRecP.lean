@@ -821,12 +821,11 @@ theorem typeRecs_ok {src : List UInt8} {o : List (String × ExprSpec.X × ExprSp
 
 /-! ## a program's input and output -/
 open ExprSpec in
-theorem emitAllL_last {ds : List DefI} : ∀ {as : List DefA} {i : Nat} {ns : List (List Nat)} {st : Sd} {o : List (String × X × X)}, emitAllL ds i ns as st = some o → as ≠ [] →
+theorem emitAll_last {ds : List DefI} : ∀ {as : List DefA} {i : Nat} {st : Sd} {o : List (String × X × X)}, emitAll ds i as st = some o → as ≠ [] →
     ∃ di v, ds[i + (as.length - 1)]? = some di ∧ o.getLast? = some (nameS di.name, piX (mv di.cj di.params) (shTy di.res), v)
-  | [], _, _, _, _, _, ne => absurd rfl ne
-  | _ :: _, _, [], _, _, h, _ => by simp [emitAllL] at h
-  | da :: as, i, n :: ns, st, o, h, _ => by
-    simp only [emitAllL] at h
+  | [], _, _, _, _, ne => absurd rfl ne
+  | da :: as, i, st, o, h, _ => by
+    simp only [emitAll] at h
     split at h
     · cases h
     simp only [bind, Option.bind_eq_some_iff, Prod.exists] at h
@@ -834,7 +833,7 @@ theorem emitAllL_last {ds : List DefI} : ∀ {as : List DefA} {i : Nat} {ns : Li
     injection h with h; subst h
     by_cases e : as = []
     · subst e
-      have hr' : rest = [] := by rw [emitAllL.eq_def] at hr; split at hr <;> simp_all
+      have hr' : rest = [] := by rw [emitAll.eq_def] at hr; split at hr <;> simp_all
       subst hr'
       refine ⟨di, v, by simpa using hd, ?_⟩
       have ht : t = piX (mv di.cj di.params) (shTy di.res) := by
@@ -850,7 +849,7 @@ theorem emitAllL_last {ds : List DefI} : ∀ {as : List DefA} {i : Nat} {ns : Li
           obtain ⟨_, _, _, he⟩ := he
           split at he <;> cases he; rfl
       simp [ht]
-    · obtain ⟨di', v', g1, g2⟩ := emitAllL_last hr e
+    · obtain ⟨di', v', g1, g2⟩ := emitAll_last hr e
       have : 0 < as.length := List.length_pos_iff.2 e
       refine ⟨di', v', by rw [← g1]; congr 1; simp; omega, ?_⟩
       cases rest with
@@ -884,7 +883,7 @@ theorem main_bytes {src : List UInt8} {o : List (String × X × X)} (h : emitXs 
       obtain ⟨_, ⟨nw, e1, e2⟩, -⟩ := pDefs_shape _ _ _ _ _ _ hp
       rw [e1]; simpa using e2
     simp [List.eq_nil_of_length_eq_zero this] at hd
-  obtain ⟨di, v, g1, g2⟩ := emitAllL_last e ne
+  obtain ⟨di, v, g1, g2⟩ := emitAll_last e ne
   rw [Nat.zero_add, hd] at g1; injection g1 with g1; subst g1
   refine ⟨v, ?_⟩
   rw [g2, m1, m2, m3]; simp [mv, piX, shTy, psSh, nameS]

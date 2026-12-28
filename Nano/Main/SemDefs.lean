@@ -64,10 +64,7 @@ theorem o41_ne (x : Buf) (h : C.o41 x ≠ []) : C.o41 x = x := by
 /-- `u10` returns its input or nothing -/
 theorem u10_ne (x : Buf) (h : C.u10 x ≠ []) : C.u10 x = x := by
   unfold C.u10 at *
-  generalize C.u11 x = V at h ⊢
-  obtain ⟨ok, b⟩ := V
-  dsimp only at h ⊢
-  by_cases hc : (ok == 1) = true
+  by_cases hc : (C.u11 x == 1) = true
   · by_cases h2 : (C.u127 x == 1) = true
     · rw [ite_eq_left hc, ite_eq_left h2]
     · rw [ite_eq_left hc, ite_eq_right h2] at h; exact absurd rfl h

@@ -43,6 +43,12 @@ theorem ty_small {st : St} (h3 : cw st.ty < 2 ^ 20) {w : Sh} (h : st.ty = some w
 
 theorem cw_none : cw none = 1 := rfl
 
+theorem width_getD (o : Option Sh) : (o.getD .nt).width = cw o := by cases o <;> rfl
+
+theorem joinS_small {a b w : Option Sh} (h : joinS a b = some w) (ha : cw a < 2 ^ 20) (hb : cw b < 2 ^ 20) : cw w < 2 ^ 20 := by
+  unfold joinS at h
+  (repeat' split at h) <;> cases h <;> assumption
+
 theorem pair_small {v : RN} {n : Nat} {l r : Sh} (hv : v.sh = some (.p l r)) (hc : ¬ 2 ^ 20 ≤ n + cw v.sh) :
     l.width < 2 ^ 20 ∧ r.width < 2 ^ 20 := by
   rw [hv] at hc; simp only [cw, Sh.width] at hc; omega
@@ -67,24 +73,16 @@ theorem small_stateF {fs k : List Frame} {st st' : St} (hi : Small (fs, st)) (h 
   have hw20 : w.width < 2 ^ 20 := ty_small h3 hw
   dsimp only at h
   split at h
-  · split at h
-    · split at h
-      · cases h; exact small_of hi h1 h2 rfl h4 h5 rfl h7 rfl (by simp)
-      · cases h
-    · generalize hq0 : (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
-      by_cases hq : 2 ^ 20 ≤ q
-      · rw [ite_eq_left hq] at h; cases h
-      · rw [ite_eq_right hq] at h
-        cases h
-        refine small_of hi h1 (by show q < _; omega) rfl h4 (fun s hs => ?_) rfl h7 rfl (by simp)
-        rcases List.mem_append.mp hs with hs | hs
-        · exact h5 s hs
-        · rw [List.mem_singleton.mp hs]; exact hw20
-  · split at h
-    · cases h
-    · split at h
-      · cases h
-      · cases h; exact small_of hi h1 h2 rfl h4 h5 rfl h7 rfl (by simp)
+  · generalize hq0 : (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+    by_cases hq : 2 ^ 20 ≤ q
+    · rw [ite_eq_left hq] at h; cases h
+    · rw [ite_eq_right hq] at h
+      cases h
+      refine small_of hi h1 (by show q < _; omega) rfl h4 (fun s hs => ?_) rfl h7 rfl (by simp)
+      rcases List.mem_append.mp hs with hs | hs
+      · exact h5 s hs
+      · rw [List.mem_singleton.mp hs]; exact hw20
+  · cases h; exact small_of hi h1 h2 rfl h4 h5 rfl h7 rfl (by simp)
 
 theorem small_nextA {fs k : List Frame} {st st' : St} {stp : Bool} {b : Nat} {t : Tok} (hi : Small (fs, st)) (h : nextA stp b t st = some (k, st')) : Small (k ++ fs, st') := by
   have hi' := hi
@@ -113,17 +111,16 @@ theorem small_ctr {f : Frame} {fs k : List Frame} {st st' : St} (hf : f.isCtr = 
   case afterColon =>
     simp only [stepF] at h
     split at h
-    · split at h
-      · cases h
-      · cases h; exact small_of ht h1 h1 rfl h3 h5 rfl h7 rfl (by simp)
+    · cases h; exact small_of ht h1 h1 rfl h3 h5 rfl h7 rfl (by simp)
     · refine small_stateF ?_ h
-      exact ⟨h1, show (1 : Nat) < 2 ^ 20 by decide, h3, h4, fun s hs => by rcases List.mem_append.mp hs with hs | hs; exact h5 s hs; rw [List.mem_singleton.mp hs]; decide, h6, h7, h8, h9⟩
+      exact ⟨h1, show (0 : Nat) < 2 ^ 20 by decide, h3, h4, h5, h6, h7, h8, h9⟩
     · cases h
   case armsStart =>
     simp only [stepF] at h
     split at h
+    · exact small_startA (st := { st with cur := { st.cur with res := st.ty, kd := cntAt (st.toks.drop 1) + 1, params := fr (cntAt (st.toks.drop 1)) st.cur.params }, nx := st.cur.npw })
+        ⟨h2, h2, h3, h3, fun s hs => h5 s (fr_mem.1 hs), h6, h7, h8, h9⟩ h
     · cases h
-    · exact small_startA (st := { st with cur := { st.cur with res := st.ty }, nx := st.cur.npw }) ⟨h2, h2, h3, h3, h5, h6, h7, h8, h9⟩ h
   case zeroDone =>
     simp only [stepF] at h
     split at h
@@ -210,6 +207,8 @@ macro "small_frame" : tactic => `(tactic| (
           | omega
           | trivial
           | exact h6' _
+          | exact ⟨joinS_small ‹joinS _ _ = some _› (h6 _ (by rw [‹st.vals = _›]; simp)) (h6 _ (by rw [‹st.vals = _›]; simp)), h6' _⟩
+          | exact ⟨h7, by rw [width_getD]; omega⟩
           | exact fun b hb => h7 b (List.mem_of_mem_take hb)
           | (intro _ hf; exact hf.elim)
           | exact ⟨by decide, h6' _⟩

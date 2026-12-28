@@ -47,7 +47,7 @@ abbrev BinCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (op : Nat) (a
 /-- `if a (==|<|>) b then t else e`: `n` = the comparison is at Nat, `r` = the branches' shape -/
 abbrev IteCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (cmp : Nat) (a b t e : Na) (n : Bool) (x y tx ex : X)
     (ts es : Option Sh) (r : Sh),
-  (natE cx.nat bs a && natE cx.nat bs b) = n →
+  (natE cx.defs bs a && natE cx.defs bs b) = n →
   emit cx bs (some (if n = true then Sh.nt else Sh.uw)) a = some (x, some (if n = true then Sh.nt else Sh.uw)) →
   emit cx bs (some (if n = true then Sh.nt else Sh.uw)) b = some (y, some (if n = true then Sh.nt else Sh.uw)) →
   emit cx bs exp t = some (tx, ts) → emit cx bs exp e = some (ex, es) → (exp <|> ts <|> es) = some r →
@@ -56,10 +56,10 @@ abbrev IteCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (cmp : Nat) (
   ME bs (some (if n = true then Sh.nt else Sh.uw)) b y (some (if n = true then Sh.nt else Sh.uw)) →
   ME bs exp t tx ts → ME bs exp e ex es → ME bs exp (.ite cmp a b t e) (iteX r n cmp x y tx ex) (some r)
 
-/-- `let x := e1; b`: `ev` = the expected shape of the value (Nat for a Nat-class slot), `s1` = its shape -/
+/-- `let x := e1; b`: `ev` = the expected shape of the value (Nat if the value is one), `s1` = its shape -/
 abbrev LetCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (s w : Nat) (e1 b : Na) (ev : Option Sh) (x1 : X) (s1 : Sh)
     (bx : X) (bsh : Option Sh),
-  natPair cx.nat bs s e1 = false → (if (cx.nat s && natE cx.nat bs e1) = true then some Sh.nt else none) = ev →
+  (if natE cx.defs bs e1 = true then some Sh.nt else none) = ev →
   emit cx bs ev e1 = some (x1, some s1) → (s1.width = w) ∧ (fresh s bs = true) →
   emit cx ((s, .sh s1) :: bs) exp b = some (bx, bsh) →
   ME bs ev e1 x1 (some s1) → ME ((s, .sh s1) :: bs) exp b bx bsh →
@@ -68,7 +68,7 @@ abbrev LetCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (s w : Nat) (
 /-- `let (x, y) := e1; b`: the value has a pair shape `l × r`, `R` = the body's shape -/
 abbrev LetPairCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (s w : Nat) (e1 b : Na) (x1 : X) (l r : Sh) (bx : X)
     (bsh : Option Sh) (R : Sh),
-  natPair cx.nat bs s e1 = false → emit cx bs none e1 = some (x1, some (.p l r)) →
+  emit cx bs none e1 = some (x1, some (.p l r)) →
   ((Sh.p l r).width = w) ∧ (fresh s bs = true) →
   emit cx ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b = some (bx, bsh) → (exp <|> bsh) = some R → agree R bsh = true →
   ME bs none e1 x1 (some (.p l r)) → ME ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b bx bsh →
@@ -168,7 +168,7 @@ theorem emit_ite {ME : MotN} (c : IteCl cx ME) {cmp : Nat} {a b t e : Na} (iha :
     (iht : EH cx ME t) (ihe : EH cx ME e) : EH cx ME (.ite cmp a b t e) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  generalize hn : (natE cx.nat bs a && natE cx.nat bs b) = n at h
+  generalize hn : (natE cx.defs bs a && natE cx.defs bs b) = n at h
   generalize ho : (if n = true then Sh.nt else Sh.uw) = o at h
   rcases h1 : emit cx bs (some o) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
@@ -193,11 +193,7 @@ theorem emit_let {ME : MotN} (c : LetCl cx ME) (cp : LetPairCl cx ME) {pr : Bool
     (ih1 : EH cx ME e1) (ihb : EH cx ME b) : EH cx ME (.letE pr s w e1 b) := by
   intro bs exp x os h
   simp only [emit, bind, Option.bind] at h
-  split at h
-  · cases h
-  rename_i hnp
-  have hnp : natPair cx.nat bs s e1 = false := by simpa using hnp
-  generalize hev : (if (!pr && cx.nat s && natE cx.nat bs e1) = true then some Sh.nt else none) = ev at h
+  generalize hev : (if (!pr && natE cx.defs bs e1) = true then some Sh.nt else none) = ev at h
   rcases h1 : emit cx bs ev e1 with _ | ⟨x1, vs⟩ <;> rw [h1] at h <;> simp only at h
   · cases h
   rcases vs with _ | s1 <;> simp only at h
@@ -221,7 +217,7 @@ theorem emit_let {ME : MotN} (c : LetCl cx ME) (cp : LetPairCl cx ME) {pr : Bool
     split at h
     · rename_i hag
       cases h
-      exact cp _ _ _ _ _ _ _ _ _ _ _ _ hnp h1 ⟨hck.1, hck.2.1⟩ h2 hR hag (ih1 _ _ _ _ h1) (ihb _ _ _ _ h2)
+      exact cp _ _ _ _ _ _ _ _ _ _ _ _ h1 ⟨hck.1, hck.2.1⟩ h2 hR hag (ih1 _ _ _ _ h1) (ihb _ _ _ _ h2)
     · cases h
   | false =>
     simp only [Bool.false_eq_true, ite_false] at h
@@ -229,7 +225,7 @@ theorem emit_let {ME : MotN} (c : LetCl cx ME) (cp : LetPairCl cx ME) {pr : Bool
     · cases h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact c _ _ _ _ _ _ _ _ _ _ _ hnp (by simpa using hev) h1 ⟨hck.1, hck.2.1⟩ h2 (ih1 _ _ _ _ h1) (ihb _ _ _ _ h2)
+    exact c _ _ _ _ _ _ _ _ _ _ _ (by simpa using hev) h1 ⟨hck.1, hck.2.1⟩ h2 (ih1 _ _ _ _ h1) (ihb _ _ _ _ h2)
 
 theorem emit_pair {ME : MotN} (c : PairCl cx ME) {a b : Na} (iha : EH cx ME a) (ihb : EH cx ME b) :
     EH cx ME (.pair [a, b]) := by

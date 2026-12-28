@@ -1,5 +1,5 @@
 /- Nano/Parser/ParRunWFFr: per-frame facts for the preservation of `WF`: the shape of the pushed frames (`ks_all`), the
-context is unchanged by non-final frames (`cx_all`), binder shape codes stay set outside binder groups (`bs_all`). -/
+context is unchanged by non-final frames (`cx_all`). -/
 import Nano.Parser.ParRunWFInv
 namespace ParRun
 open ParSpec
@@ -30,18 +30,7 @@ def Frame.keepsCtx : Frame → Bool
   | .expr .. | .binLoop .. | .prim .. | .rparen | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .cntArg | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .tyAtom | .tyCross | .tyPair .. | .mkLoop | .flat .. | .flatL .. | .tupRest => true
   | _ => false
 
-/-- the frames whose step keeps every binder's shape code set (`bs_all`) -/
-def Frame.keepsBs : Frame → Bool
-  | .expr .. | .binLoop .. | .prim .. | .mkBin .. | .ifCmp .. | .ifThen .. | .ifElse | .mkIte .. | .letSemi .. | .letEnd .. | .parenClose | .letStart .. | .mkPair | .argAtom | .args .. | .mkCallN .. | .selfArgs .. | .cntArg | .argCheck .. | .mkCall .. | .letPairX .. | .letPairY .. | .stash .. | .letPairSemi .. | .mkCont .. | .argName | .defs | .binders | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .armCnt .. | .zeroDone | .mkLoop | .defEnd | .flat .. | .flatL .. | .defClose | .tupRest => true
-  | _ => false
-
 theorem cx_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsCtx = true) : st'.ctx = st.ctx := by
   cases f <;> simp [Frame.keepsCtx] at hf <;> step_norm <;> simp [St.ctx, rows, leaf]
-
-theorem bs_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsBs = true) (hi : SInv st)
-    (hb : ∀ bd ∈ st.binds, bd.sh.isSome) : ∀ bd ∈ st'.binds, bd.sh.isSome := by
-  cases f <;> simp [Frame.keepsBs] at hf <;> step_norm <;> simp [SInv, leaf] at hi ⊢ <;> (try simp_all) <;> (try (intro bd hbd; exact hb bd (List.mem_of_mem_take hbd))) <;>
-    (try (intro bd hbd; rcases hbd with hbd | hbd | hbd <;> (first | exact hb _ hbd | (subst hbd; simp [hi.1.1]) | (subst hbd; simp))))
-  all_goals (intro bd hbd; (try simp only [List.mem_append, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hbd); rcases hbd with hbd | rfl | rfl <;> first | exact hb _ hbd | simp [hi.1.1] | simp)
 
 end ParRun

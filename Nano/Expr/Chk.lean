@@ -41,7 +41,7 @@ def chkText (t : List UInt8) (e : List (String × X × X)) : Bool :=
         | none => false
         | some (ds, as) =>
           (match ds.getLast? with | some d => isMain d | none => false) && NumSpec.numOkP as &&
-          emitAll ds (as.map (·.kind)) 0 as (sideLets toks, sideNils toks) == some e &&
+          emitAll ds 0 as (sideLets toks, sideNils toks) == some e &&
           decide (e.map (·.1)).Nodup && namesB e &&
           (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)
 

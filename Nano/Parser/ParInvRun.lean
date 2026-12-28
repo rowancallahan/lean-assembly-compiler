@@ -29,7 +29,6 @@ import Nano.Parser.ParInvArg
 import Nano.Parser.ParInvRot
 import Nano.Parser.ParInvAtom
 import Nano.Parser.ParInvArgName
-import Nano.Parser.ParInvPrev
 import Nano.Parser.ParInvApi
 import Nano.Parser.ParRunWFPres
 import Nano.Parser.ParRunCInv
@@ -59,55 +58,8 @@ theorem reach_noflat {toks : List Tok} {f : Frame} {fs : List Frame} {st : St} (
   exact cinv_noflat (hR.cinv (cinv_init _)) hf
 
 
-theorem tokL_kw {ts : Buf} {toks : List Tok} (hT : TokL ts toks) : ∀ t, Tok.k t ∈ toks → t < 2 ^ 64 := by
-  induction hT with
-  | nil => intro t ht; simp at ht
-  | kw x _ _ _ _ ih =>
-    intro t ht; rcases List.mem_cons.mp ht with e | e
-    · cases e; exact x.toNat_lt
-    · exact ih t e
-  | num _ _ _ _ ih =>
-    intro t ht; rcases List.mem_cons.mp ht with e | e
-    · cases e
-    · exact ih t e
-  | id _ _ _ ih =>
-    intro t ht; rcases List.mem_cons.mp ht with e | e
-    · cases e
-    · exact ih t e
-
-theorem rep_tok0 {h ts : Buf} {st : St} {fs : List Frame} {toks : List Tok} (hT : TokL ts toks) (r : Rep h ts st fs) :
-    TokAt h 0 toks := tokAt_of r.tokens.word r.tsLen r.tokens.count hT 0 (Nat.zero_le _) rfl
-
-/-- `hprev` of tasks 73 and 74 from the reachability obligation "the token before is no numeral" -/
-theorem hprev_of {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} {fs : List Frame} {st : St}
-    (hf : f.isHdr = true) (r : Rep h ts st (f :: fs)) (hR : Reach toks (f :: fs) st) :
-    bget h (d11 + bget h 3 - 1) = 35 → prevTok st = some (.k 35) := by
-  intro hc
-  obtain ⟨t, ht, hnum⟩ := reach_prev hf hR
-  obtain ⟨hall, ⟨pre, hpre⟩⟩ := hR.toks
-  simp only [ParRun.init] at hall hpre
-  have hp : prevTok st = pre.getLast? := by
-    simp only [prevTok, hall, ← hpre, List.length_append, Nat.add_sub_cancel, List.take_left']
-  rw [hp] at ht ⊢
-  have hne : pre ≠ [] := by intro e; simp [e] at ht
-  obtain ⟨hn, _, _⟩ := rep_bounds r
-  have x : TokAt h 0 (pre ++ st.toks) := by rw [hpre]; exact rep_tok0 hT r
-  rcases prev_cell hn x r.toks hne with ⟨t', e1, e2⟩ | ⟨y, e1, e2⟩ | ⟨v, e1⟩
-  · rw [e1] at ht ⊢
-    have hm : Tok.k t' ∈ toks := by rw [← hpre]; exact List.mem_append_left _ (List.mem_of_getLast? e1)
-    have := tokL_kw hT t' hm
-    rw [show d11 + (bget h 3 - 1) = d11 + bget h 3 - 1 by rw [UInt64.sub_eq_add_neg, UInt64.sub_eq_add_neg, UInt64.add_assoc]] at e2
-    rw [hc] at e2
-    have := congrArg UInt64.toNat e2; simp at this
-    rw [show t' = 35 by omega]
-  · rw [show d11 + (bget h 3 - 1) = d11 + bget h 3 - 1 by rw [UInt64.sub_eq_add_neg, UInt64.sub_eq_add_neg, UInt64.add_assoc]] at e2
-    rw [hc] at e2; exact absurd e2 (by decide)
-  · rw [e1] at ht; cases ht; exact absurd rfl (hnum v)
-
 /-- **one running step** of every frame but `.defs` / `.defClose` -/
-theorem step_sim {h ts : Buf} {toks : List Tok} 
-    (hprev : ∀ {f fs st}, f.isHdr = true → Rep h ts st (f :: fs) → Reach toks (f :: fs) st →
-      bget h (d11 + bget h 3 - 1) = 35 → prevTok st = some (.k 35))
+theorem step_sim {h ts : Buf} {toks : List Tok}
     {f : Frame} {fs : List Frame} {st : St} (r : Rep h ts st (f :: fs)) (hR : Reach toks (f :: fs) st)
     (hf : f ≠ .defs) (hf2 : f ≠ .defClose) (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
@@ -115,7 +67,6 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   obtain ⟨g1, hg⟩ := wf_pre W
   have hD := reach_inDef hR hf
   have hN := fun (e : f.isFlat = false) => reach_noflat hR e
-  have hsv := W.inv.1
   have hSm := hR.small (small_init _)
   obtain ⟨sm1, sm2, sm3, sm4, -, sm6, -, -, sm9⟩ := hSm
   dsimp only at sm1 sm2 sm3 sm4 sm6 sm9
@@ -145,7 +96,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
     simp [effF, St.g] at hg; exact h_letEnd r hg.1.2 (hN rfl) hs
   | parenClose => exact h_parenClose r hs
   | letStart tl => exact h_letStart r hs
-  | mkPair => simp [effF, St.g] at hg; exact h_mkPair r (hN rfl) hg.1 hsv sm6 hs
+  | mkPair => simp [effF, St.g] at hg; exact h_mkPair r (hN rfl) hg.1 sm6 hs
   | argAtom => exact h_argAtom r (hN rfl) hs
   | args c k => exact h_args r hs
   | mkCallN c d =>
@@ -203,14 +154,14 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
   | afterColon =>
     simp [effF, St.g] at hg
     obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
-    exact h_afterColon r hD hw hnni1 sm3 (hprev rfl r hR) hs
+    exact h_afterColon r hD hw hnni sm3 hs
   | stateTy =>
     simp [effF, St.g] at hg
     obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
-    exact h_stateTy r hD hw hnni sm2 sm3 (hprev rfl r hR) hs
+    exact h_stateTy r hD hw hnni sm2 sm3 hs
   | armsStart =>
     simp [effF, St.g] at hg
-    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1.1
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg.1
     exact h_armsStart r hD hw hs
   | armBind stp b0 =>
     simp [effF, St.g] at hg
@@ -251,14 +202,14 @@ theorem status_acc2 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs
   · rfl
 
 /-- the step of every frame (incl. `.defs` / `.defClose`) as long as the machine keeps running or is not `.defs` -/
-theorem step_any {h ts : Buf} {toks : List Tok} (hT : TokL ts toks) {f : Frame} {fs : List Frame} {st : St}
+theorem step_any {h ts : Buf} {toks : List Tok} {f : Frame} {fs : List Frame} {st : St}
     (r : RepR ts toks h (f :: fs) st) (hf : f ≠ .defs) (hs : bget (step h) 0 ≠ 0) :
     ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs) := by
   obtain ⟨r, hR, _⟩ := r
   by_cases hc : f = .defClose
   · subst hc; have e := reach_defClose hR; subst e
     obtain ⟨k, st', a, b⟩ := h_defClose r; exact ⟨k, st', a, by simpa using b⟩
-  · exact step_sim (fun hf r hR => hprev_of hT hf r hR) r hR hf hc hs
+  · exact step_sim r hR hf hc hs
 
 /-- **Layer 3 meets `RepAPI`** -/
 theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
@@ -275,7 +226,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
       have e := reach_defs hR; subst e
       obtain ⟨k, st', a, b⟩ := (h_defs r0 isInpW ((hR.inv (init_inv toks)).1) (callInv_defs_strict hR) ha hs).1 s1
       exact ⟨k, st', a, by simpa using b, by simpa using hR.trans (Star.one (fs := []) a), status_acc b s1⟩
-    · obtain ⟨k, st', a, b⟩ := step_any hT r hd hs
+    · obtain ⟨k, st', a, b⟩ := step_any r hd hs
       exact ⟨k, st', a, b, r.2.1.trans (Star.one a), status_acc b s1⟩
   accept := by
     intro h f fs st r s2
@@ -288,7 +239,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
       have hR' : Reach toks [] st' := by simpa using hR.trans (Star.one (fs := []) a)
       exact ⟨st', a, rfl, hacc, hl, fun _ => hdrop, fun h12 hm => main_of hD h12 hm (reach_names hT hR')⟩
     · exfalso
-      obtain ⟨k, st', a, b⟩ := step_any hT r hd hs
+      obtain ⟨k, st', a, b⟩ := step_any r hd hs
       have := (stepF_shape a).2 (status_acc2 b s2)
       rw [r.2.2] at this; simp [hd] at this
 

@@ -126,7 +126,7 @@ theorem ch_all (f : Nat) :
     intro cx tl x y r nx w tw r2 nx1 l rr b tb r3 nx3 _ _ _ _ nw nb
     exact Ch.app nw (m := (nx1, l.width + rr.width) :: _) ⟨Nat.le_refl _, by rw [← Nat.add_assoc]; exact nb⟩
   case E.ite =>
-    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ na nb nt ne
+    intro cx tl r nx a ta c r2 nx1 b tb r4 nx2 t tt r6 nx3 e te r7 nx4 ty _ _ _ _ _ _ _ _ _ na nb nt ne
     exact na.app (nb.app (nt.app ne))
   case B.op => intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ na' nl; exact nl nx na'
   case B.one => intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl nx na
@@ -148,7 +148,7 @@ theorem ch_all (f : Nat) :
     · rw [ctr_bnds (by rw [List.length_map, args_len hg, mv_length]) ?_]; exact ng _
       intro a l e
       rw [fr_map] at e
-      have hcc := hc (.inl hj)
+      have hcc := hc
       cases hf : fr d.cj as with
       | nil => rw [hf] at e; cases e
       | cons x l' =>
@@ -159,11 +159,11 @@ theorem ch_all (f : Nat) :
           ((nd_all (P := fun e => ∀ w, e = .prim 1 w → w = []) len_cl f).2.2.2.2.2.1 _ _ _ _ _ _ _ hg).2
         have hx := hP (x, t) (fr_mem.1 (hf ▸ List.mem_cons_self))
         have hc0 : (d.cj == 0) = false := by simpa using hj
-        unfold cntOk at hcc
+        simp only [cntOk, hc0, Bool.false_or] at hcc
         split at hcc
         · rename_i e; cases e; rfl
         · rename_i e; cases e; rw [hx _ rfl]; rfl
-        · rw [hc0] at hcc; cases hcc
+        · rename_i e; cases e; rfl
         · cases hcc
   case G.nil => intro cx ts nx ps; cases ps <;> exact Nat.le_refl _
   case G.cons => intro cx p ps ts nx a ta r1 nx1 as r2 nx2 _ _ _ na ng; exact dropInp_ch na ng

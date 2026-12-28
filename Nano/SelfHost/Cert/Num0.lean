@@ -4,5 +4,5 @@ import Nano.Parser.NumSpec
 namespace Cert
 set_option maxRecDepth 200000 in
 theorem num_0 : ((PC.all.drop 0).take 64).all
-    (NumSpec.numOkD (PC.all.map (·.kind))) = true := by decide +kernel
+    NumSpec.numOkD = true := by decide +kernel
 end Cert

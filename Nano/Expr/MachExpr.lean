@@ -17,7 +17,7 @@ abbrev mainX : X := .app (.c "m" []) (.bv 0)
 theorem computes_expr {α : Type} {x : List UInt8} {p : List DefA} {ds : List DefI} {st : Sd}
     {o : List (String × X × X)} {dm : DefI} {f : α → List UInt8} {encodeInput : α → List UInt8}
     (hc : Computes (⟨x⟩ : SrcC) f encodeInput id) (hp : pOf x = some p)
-    (he : emitAll ds (p.map (·.kind)) 0 p st = some o) (hnd : (o.map (·.1)).Nodup)
+    (he : emitAll ds 0 p st = some o) (hnd : (o.map (·.1)).Nodup)
     (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109]) (hmp : dm.params = [.inp]) (hmr : dm.res = .ls)
     (a : α) (hin : (encodeInput a).length < 2 ^ 64) :
     Ev (progOf o) [.l (encodeInput a)] mainX (.l (f a)) := by
@@ -34,7 +34,7 @@ def ExprCorrect (machine : Machine) (compile : SrcC → Option CompiledA) : Prop
     (call : Call), compile ⟨x⟩ = some compiled → Computes (⟨x⟩ : SrcC) f encodeInput id →
     StartCorrect machine startState call compiled.code (encodeInput a) → (f a).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput a) ≤ call.workLength →
-    pOf x = some p → emitAll ds (p.map (·.kind)) 0 p st = some o → (o.map (·.1)).Nodup →
+    pOf x = some p → emitAll ds 0 p st = some o → (o.map (·.1)).Nodup →
     ds[p.length - 1]? = some dm → dm.name = [109] → dm.params = [.inp] → dm.res = .ls →
     (encodeInput a).length < 2 ^ 64 →
     ∃ finishState, Runs machine startState finishState ∧
@@ -50,7 +50,7 @@ def ExprCorrectLoaded (machine : Machine) (Xp Wp : machine.State → Nat → Pro
     StartCorrect machine startState call compiled.code (encodeInput a) →
     LoaderMaps Xp Wp startState call compiled.code → (f a).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput a) ≤ call.workLength →
-    pOf x = some p → emitAll ds (p.map (·.kind)) 0 p st = some o → (o.map (·.1)).Nodup →
+    pOf x = some p → emitAll ds 0 p st = some o → (o.map (·.1)).Nodup →
     ds[p.length - 1]? = some dm → dm.name = [109] → dm.params = [.inp] → dm.res = .ls →
     (encodeInput a).length < 2 ^ 64 →
     ∃ finishState, Runs machine startState finishState ∧
