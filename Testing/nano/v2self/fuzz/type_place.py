@@ -6,7 +6,7 @@ FAIL (exit 1): nano (B2.bin on run/nanorun.c) accepts a program Lean rejects (GA
 (MEANING).  Many places never use the value afterwards: there only a type check can refuse it.  A program nano rejects is never a
 failure, so floors keep the test from passing on nothing: programs accepted, places and values with an accepted program, accepted
 programs per carrier, and off-diagonal programs (refused by nano AND by Lean, a sample).  Two planted faults per run must be found.
-A fixed accepted program per place (type_place_good.txt; UPDATE=1 STEP=1 writes it) is in every run and must stay accepted.
+A fixed accepted program per place (type_place_good.txt; UPDATE=1 writes it from the programs of that run) is in every run and must stay accepted.
 STRUCT=1: the programs with structures, for a nano that has them: S and Q (the same two UInt64 fields), W (one UInt64 field), R (a field S and
 a UInt64) as value types, as places (each field in each way to build one, projections, patterns, `with`), and as ways a value travels.
 ENUM=1: the programs with enums or Bool, for a nano that has them: E and G (enums of the same shape), Bool, D (a structure of an E, a Bool and a UInt64).
@@ -26,7 +26,7 @@ PRE = open(R + "/Nano/Main/Prelude.lean").read()
 INP = [[], [1], [7, 200, 3], [200, 7, 0, 9], [5, 5, 255]]
 for k, i in enumerate(INP): open(f"{T}/in{k}", "wb").write(bytes(i))
 # floors: programs accepted, places with an accepted program, values, accepted `arms` programs, sampled off-diagonal programs
-FLOOR = {("plain", 7): (1140, 310, 22, 4, 880), ("struct", 61): (225, 195, 15, 0, 300)}   # measured: 1170 320 23 5 917; 244 211 17 1 322
+FLOOR = {("plain", 7): (1400, 400, 22, 8, 880), ("struct", 61): (950, 700, 14, 5, 340)}   # measured on 1f62dd88: 1461 406 and 922 sampled; 990 713 and 370 sampled
 BIG = "18446744073709551616"
 U, B, L = "UInt64", "Buf", "List UInt8"
 P, N, N2, PB, PL = f"{U} × {U}", f"({U} × {U}) × {U}", f"{U} × {U} × {U}", f"{U} × {B}", f"{U} × {L}"
@@ -238,7 +238,7 @@ if STRUCT: C = [c for c in C if "structure " in c[3]]
 if ENUM: C = [c for c in C if re.search(r"inductive |\bBool\b|\btrue\b|\bfalse\b", c[3])]   # the rest is the run without STRUCT
 seen = set(); C = [c for c in C if not (c[3] in seen or seen.add(c[3]))]
 # the floor per place: type_place_good.txt names one accepted program of every place that has one; each is in every run and must stay accepted
-GOODF = HERE + "/type_place_good.txt"; UPDATE = os.environ.get("UPDATE") == "1"; assert not UPDATE or STEP == 1, "UPDATE=1 needs STEP=1"
+GOODF = HERE + "/type_place_good.txt"; UPDATE = os.environ.get("UPDATE") == "1"
 KEEP = [l.rstrip("\n").split(" :: ") for l in open(GOODF)]; MINE = {tuple(k[1:]) for k in KEEP if k[0] == KIND}
 assert UPDATE or MINE and MINE <= {c[:3] for c in C}, f"no such programs: {sorted(MINE - {c[:3] for c in C})[:5]}"
 C = [c for i, c in enumerate(C) if i % STEP == 0 or c[:3] in MINE] + [("planted", k, "planted", l) for k, _, l in PLANT]
@@ -250,12 +250,12 @@ def nano(i, src):
     open(f"{T}/p{i}.src", "w").write(src)
     code = RC.nanorun_compiled(NR, B2, f"{T}/p{i}.src", f"{T}/p{i}.bin")
     return None if code is None else [str(list(RC.nanorun(NR, f"{T}/p{i}.bin", f"{T}/in{k}", f"{T}/p{i}.out")[1])) for k in range(len(INP))]
-def lean(i, srcs):
-    """the texts, each in a namespace of its own: for each the first error, or the outputs"""
+def lean(i, srcs, run):
+    """the texts, each in a namespace of its own: for each the first error, or the outputs (run; a program nano refuses only needs a verdict: Lean may crash on a huge Nat in it)"""
     txt = PRE; at = []
     for j, s in enumerate(srcs):
         at.append(txt.count("\n") + 1)
-        txt += f"\nnamespace Q{j}\n{s}" + "".join(f'#eval IO.println s!"OUT {j} {{m {x}}}"\n' for x in INP) + f"end Q{j}\n"
+        txt += f"\nnamespace Q{j}\n{s}" + "".join(run * f'#eval IO.println s!"OUT {j} {{m {x}}}"\n' for x in INP) + f"end Q{j}\n"
     open(f"{T}/b{i}.lean", "w").write(txt)
     p = subprocess.run([LEAN, "-DmaxErrors=1000000", f"{T}/b{i}.lean"], capture_output=True, text=True, timeout=3000); o = p.stdout + p.stderr
     err = {}; out = {j: [] for j in range(len(srcs))}
@@ -266,12 +266,12 @@ def lean(i, srcs):
         if e: out[int(e[1])].append(e[2])
     assert p.returncode in (0, 1) and (p.returncode == 1) == bool(err), o[-2000:]
     r = [("REJ", err[j]) if j in err else ("ok", out[j]) for j in range(len(srcs))]
-    assert all(a == "REJ" or len(b) == len(INP) for a, b in r), o[-2000:]
+    assert not run or all(a == "REJ" or len(b) == len(INP) for a, b in r), o[-2000:]
     return r
 def judge(n, l): return None if n is None else "GAP" if l[0] == "REJ" else "MEANING" if n != l[1] else None
 def leans(idx, tag):
     ch = [idx[k:k + 150] for k in range(0, len(idx), 150)]
-    with ThreadPoolExecutor(JOBS) as ex: rs = list(ex.map(lambda a: lean(f"{tag}{a[0]}", [C[i][3] for i in a[1]]), enumerate(ch)))
+    with ThreadPoolExecutor(JOBS) as ex: rs = list(ex.map(lambda a: lean(f"{tag}{a[0]}", [C[i][3] for i in a[1]], tag == "a"), enumerate(ch)))
     return {i: r for c, rr in zip(ch, rs) for i, r in zip(c, rr)}
 
 with ThreadPoolExecutor(JOBS) as ex: NN = list(ex.map(lambda a: nano(*a), enumerate(NT)))
