@@ -2032,6 +2032,11 @@ def rules (ns : Name) (I : InductiveVal) : MetaM (List String × Name) := do
   thm cov t p
   return (out, cov)
 
+/-- the counter's place among the parameters of nano's loop `body` -/
+def counter (body : Expr) (n : Nat) : MetaM (Option Nat) := lambdaBoundedTelescope body n fun xs b => do
+  unless xs.size == n && b.isAppOfArity ``Nat.casesOn 4 do return none
+  return xs.idxOf? b.getAppArgs[1]!
+
 /-- nano's function `s` as a Lean def, and `low.s xs = nano's body` -/
 def lowDef (r : Rd) (s : String) (n : Name) : MetaM Name := do
   let some (t, x) := r.given.lookup s | throwError "nano_prove: {s}"
@@ -2047,25 +2052,25 @@ def lowDef (r : Rd) (s : String) (n : Name) : MetaM Name := do
       return (← mkForallFVars xs (← mkEq (mkAppN (mkConst n) xs) b), ← mkLambdaFVars xs (← mkEqRefl b))
     thm en t p
     return en
-  -- a loop: `fun k ys => Nat.casesOn k z (fun k => s)`, and every call of itself is on that `k`
+  -- a loop: `Nat.casesOn k z (fun k => s)` with a parameter `k`, and every call of itself has the new `k` there
+  let some ix := ← counter body (← forallTelescope ty fun xs _ => return xs.size) | throwError "nano_prove: nano's `{s}` is not a loop on one of its parameters"
   let v ← forallTelescope ty fun xs R => do
     let b := body.beta xs; let bs := b.getAppArgs
-    unless b.isAppOfArity ``Nat.casesOn 4 && xs.size > 0 && bs[1]! == xs[0]! do throwError "nano_prove: nano's `{s}` is not a loop on its first parameter"
-    let ys := xs.extract 1 xs.size; let mo ← mkForallFVars ys R; let nat := mkConst ``Nat
+    let ys := xs.eraseIdxIfInBounds ix; let mo ← mkForallFVars ys R; let nat := mkConst ``Nat
     let sc ← withLocalDeclD `k nat fun k => withLocalDeclD `ih mo fun ih => do
-      let b := (bs[3]!.beta #[k]).replace fun e => if e == mkApp (mkConst n) k then some ih else none
+      let b ← Core.transform (bs[3]!.beta #[k]) (post := fun e => return .done (if e.isAppOfArity n xs.size && e.getAppArgs[ix]! == k then mkAppN ih (e.getAppArgs.eraseIdxIfInBounds ix) else e))
       if b.getUsedConstants.contains n then throwError "nano_prove: a call of `{s}` in itself is not on the loop's counter"
       mkLambdaFVars (#[k, ih] ++ ys) b
-    mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [1]) (#[.lam `n nat mo .default, ← mkLambdaFVars ys bs[2]!, sc, xs[0]!] ++ ys))
+    mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [1]) (#[.lam `n nat mo .default, ← mkLambdaFVars ys bs[2]!, sc, xs[ix]!] ++ ys))
   add v
   let (t, p) ← forallTelescope ty fun xs _ => do
     let st (k : Expr) : MetaM Expr := do
-      let as := xs.set! 0 k; return ← mkEq (mkAppN (mkConst n) as) (body.beta as)
+      let as := xs.set! ix k; return ← mkEq (mkAppN (mkConst n) as) (body.beta as)
     let nat := mkConst ``Nat
     let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← st k)
-    let rf (k : Expr) : MetaM Expr := mkEqRefl (mkAppN (mkConst n) (xs.set! 0 k))
+    let rf (k : Expr) : MetaM Expr := mkEqRefl (mkAppN (mkConst n) (xs.set! ix k))
     let sc ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← rf (mkApp (mkConst ``Nat.succ) k))
-    return (← mkForallFVars xs (← st xs[0]!), ← mkLambdaFVars xs (mkAppN (.const ``Nat.casesOn [0]) #[mo, xs[0]!, ← rf (mkConst ``Nat.zero), sc]))
+    return (← mkForallFVars xs (← st xs[0]!), ← mkLambdaFVars xs (mkAppN (.const ``Nat.casesOn [0]) #[mo, xs[ix]!, ← rf (mkConst ``Nat.zero), sc]))
   thm en t p
   return en
 
@@ -2163,8 +2168,9 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
       return (st, mkApp2 (mkConst ``id [0]) st (← mkCongrArg p h))
   let (st, pf) ← forallTelescope ci.type fun xs Rt => do
     if !isLoop then return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (← side xs Rt []))
-    let ys := xs.extract 1 xs.size; let nat := mkConst ``Nat
-    let at' (k : Expr) := #[k] ++ ys
+    let some ix := ← counter nano xs.size | err m!"`{s}`: no counter"
+    let ys := xs.eraseIdxIfInBounds ix; let nat := mkConst ``Nat
+    let at' (k : Expr) := xs.set! ix k
     let mo ← withLocalDeclD `k nat fun k => do mkLambdaFVars #[k] (← mkForallFVars ys (← stmt (at' k) Rt))
     let hz ← mkLambdaFVars ys (← side (at' (mkConst ``Nat.zero)) Rt [])
     let hs ← withLocalDeclD `k nat fun k => withLocalDeclD `ih (mo.beta #[k]) fun ih => do
@@ -2175,7 +2181,7 @@ def equal (r : Rd) (R : Rules) (f n en : Name) (s : String) : M Rules := do
       let body ← withLocalDeclsD (hyT.zipIdx.map fun (t, i) => (Name.mkSimple s!"ih{i}", fun _ => pure t)) fun hs => do
         mkLambdaFVars hs (← side (at' (mkApp (mkConst ``Nat.succ) k)) Rt ((List.range hs.size).map fun i => s!"ih{i}"))
       mkLambdaFVars (#[k, ih] ++ ys) (mkAppN body hyP)
-    return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, xs[0]!] ++ ys)))
+    return (← mkForallFVars xs (← stmt xs Rt), ← mkLambdaFVars xs (mkAppN (mkConst ``Nat.rec [0]) (#[mo, hz, hs, xs[ix]!] ++ ys)))
   let pn := ns ++ `nano.low ++ Name.mkSimple s!"is_{s}"
   thm pn st pf
   let ps ← forallTelescope ci.type fun xs Rt => do
