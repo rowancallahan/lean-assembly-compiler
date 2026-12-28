@@ -33,7 +33,9 @@ def files():      # what lies on the disks
     shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
 class Box(VM):
     def __init__(self, name, disk, nvme=False, mem="2G"):
-        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme, mem); self.name, self.text, self.log = name, PROMPT, []; self.expect("the prompt", 60); self.memory()
+        self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme, mem); self.name, self.text, self.log = name, PROMPT, []
+        try: self.expect("the prompt", 60); self.memory()
+        except: self.stop(); raise
     def memory(self):      # nano's list of free pages against the firmware's map
         raw, got = (bytes.fromhex(re.search(k + " ([0-9a-f]+)\n", self.said())[1]) for k in ("MAP", "FREE")); d = raw[0] | raw[1] << 8; got, want = mem_model.ranges(got), mem_model.free(d, raw[2:])
         assert got == want and got, f"BAD  {self.name}: free pages: {got}, not {want}"; self.log.append(f"ok   {self.name}: memory: {len(raw) // d} entries of the firmware, {len(got)} free ranges, {sum(b - a for a, b in got) // 256} MiB")
