@@ -117,6 +117,12 @@ The last line: a `match` on an operator with a plain number in it (`b + 1`) need
 Without it, nano refuses the program. Lean does too if `v` is compared later, as in `1 < v`: it does the `match` only after the `1` in `b + 1` has its type,
 and when it reaches `1 < v`, the value of `v` is still open ("typeclass instance problem is stuck").
 
+## Names nano refuses
+* **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
+  A variable may have these names.
+* **Everywhere:** Lean's keywords (167), and ten names Lean refuses only in some places: `rec`, `given`, `requires`, `ensures`, `enumToBitVec`, `enumToBitVec_le`, `eq_iff_enumToBitVec_eq`,
+  `_root_`, `_hyg`, `_unsafe_rec` (`Testing/notes/LEX_KEYWORDS.md`).
+
 ## Build and check
 
 ```

@@ -7,7 +7,8 @@ WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` 
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
 else end namespace section open private`, `have`: the same token as `let`, and `fun`, `structure`, `where`: their own tokens, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
-`rfl`: no token, but Lean rejects it as a def name, as a pattern and as the whole body of a def (FE_FUN.md)."""
+`rfl`: no token, but Lean rejects it as a def name, as a pattern and as the whole body of a def (FE_FUN.md).
+CHECKED, added to them: names that are no keywords, but that Lean refuses in some places."""
 import os, sys
 
 WORDS = """Prop Sort StateRefT Type abbrev add_decl_doc assert_not_exists assert_not_imported at attribute axiom bif
@@ -27,6 +28,11 @@ repeat return rfl run_cmd run_elab run_meta scoped seal set_library_suggestions 
 simproc simproc_decl sorry suffices syntax tactic_alt tactic_extension tactic_name tactic_tag
 termination_by theorem throwNamedError throwNamedErrorAt trailing_parser try unif_hint universe unless unlock_limits
 unsafe unseal until using variable while with_weak_namespace without_expected_type""".split()
+
+# Ordinary names that Lean 4.35.0-rc3 refuses in SOME of the places where a program binds a name.  Refused everywhere: narrower on purpose.  Found by trying every identifier
+# in the string and name literals of Lean's source (15,755) in 16 positions (Testing/notes/LEX_KEYWORDS.md, section "Names Lean checks").
+CHECKED = """_hyg _root_ _unsafe_rec enumToBitVec enumToBitVec_le eq_iff_enumToBitVec_eq rec given requires ensures""".split()
+WORDS += CHECKED
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
