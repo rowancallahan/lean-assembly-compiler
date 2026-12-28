@@ -5,17 +5,21 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex442 : lexAll (x442.length + 1) x442 = some w442 := by decide +kernel
-theorem tok442 : tokens w442 = some S442 := by decide +kernel
-theorem nl442 : x442.getLast? = some 10 := by decide +kernel
-theorem chk442 : chkDef (pDef F D442 T442) di442 d442 T443 = true := by decide +kernel
-theorem lex443 : lexAll (x443.length + 1) x443 = some w443 := by decide +kernel
-theorem tok443 : tokens w443 = some S443 := by decide +kernel
-theorem nl443 : x443.getLast? = some 10 := by decide +kernel
-theorem chk443 : chkDef (pDef F D443 T443) di443 d443 T444 = true := by decide +kernel
-theorem lex444 : lexAll (x444.length + 1) x444 = some w444 := by decide +kernel
-theorem tok444 : tokens w444 = some S444 := by decide +kernel
-theorem nl444 : x444.getLast? = some 10 := by decide +kernel
-theorem chk444 : chkDef (pDef F D444 T444) di444 d444 T445 = true := by decide +kernel
+theorem lex464 : lexAll (x464.length + 1) x464 = some w464 := by decide +kernel
+theorem tok464 : tokens w464 = some S464 := by decide +kernel
+theorem nl464 : x464.getLast? = some 10 := by decide +kernel
+theorem chk464 : chkDef (pDef F D464 T464) di464 d464 T465 = true := by decide +kernel
+theorem lex465 : lexAll (x465.length + 1) x465 = some w465 := by decide +kernel
+theorem tok465 : tokens w465 = some S465 := by decide +kernel
+theorem nl465 : x465.getLast? = some 10 := by decide +kernel
+theorem chk465 : chkDef (pDef F D465 T465) di465 d465 T466 = true := by decide +kernel
+theorem lex466 : lexAll (x466.length + 1) x466 = some w466 := by decide +kernel
+theorem tok466 : tokens w466 = some S466 := by decide +kernel
+theorem nl466 : x466.getLast? = some 10 := by decide +kernel
+theorem chk466 : chkDef (pDef F D466 T466) di466 d466 T467 = true := by decide +kernel
+theorem lex467 : lexAll (x467.length + 1) x467 = some w467 := by decide +kernel
+theorem tok467 : tokens w467 = some S467 := by decide +kernel
+theorem nl467 : x467.getLast? = some 10 := by decide +kernel
+theorem chk467 : chkDef (pDef F D467 T467) di467 d467 T468 = true := by decide +kernel
 
 end SrcGen

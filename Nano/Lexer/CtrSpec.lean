@@ -4,8 +4,8 @@ Testing/notes/COUNTER.md), on token words.  A def whose body is a `match` on its
 Lean gives both the same meaning.  The clauses keep their order (`DsSpec.dsS` puts the zero clause first).  The parser checks the rest: `n` is the first
 parameter, a `Nat`, the patterns are `0` and `k + 1`, there is no third clause.
 In Lean the name `n` still means the whole counter in Z and S; nano has no word for it.  So `n` may not occur there, except in S if `k` is called `n` too.
-THIS STAGE DROPS THE NAME `n`, so the types stage never sees it.  In Lean it hides a structure with the same name in the rest of the def, also in the header.  So `n` may not
-be the name of a declared structure (`isStr`), the test that the types stage applies to every other variable (`TypSpec.okVar`). -/
+THIS STAGE DROPS THE NAME `n`, so the types stage never sees it.  In Lean it hides a structure or an enum with the same name in the rest of the def, also in the header.  So `n` may not
+be the name of a declared one (`isStr`), the test that the types stage applies to every other variable (`TypSpec.okVar`). -/
 import Nano.Lexer.FunSpec
 namespace CtrSpec
 open DsSpec FunSpec
@@ -90,11 +90,11 @@ def occ (n : List UInt64) (k : Nat) : Nat → List UInt64 → Bool
     | some (a, r) => if a = [1] then false else a == n || occ n k f r
     | none => true
 
-/-- `ts` declares a structure (105) with the name `n` (also true if malformed) -/
+/-- `ts` declares a structure (105) or an enum (107) with the name `n` (also true if malformed) -/
 def isStr (n : List UInt64) : Nat → List UInt64 → Bool
   | 0, _ => true
   | f + 1, ts => if ts = [] then false else match splitTok ts with
-    | some (a, r) => (a == [105] && (splitTok r).any (·.1 == n)) || isStr n f r
+    | some (a, r) => ((a == [105] || a == [107]) && (splitTok r).any (·.1 == n)) || isStr n f r
     | none => true
 
 /-- the def from its name on (`tx`: the whole text, `r`: the words after the name) up to the second `=>`, and the rest -/

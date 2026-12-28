@@ -41,6 +41,7 @@ import Nano.Lexer.PipeSpec
 import Nano.Lexer.OpSpec
 import Nano.Lexer.DotSpec
 import Nano.Lexer.PropSpec
+import Nano.Lexer.ValSpec
 import Nano.Lexer.FunSpec
 import Nano.Lexer.CtrSpec
 import Nano.Lexer.NameSpec
@@ -60,6 +61,7 @@ def ONE : List UInt64 := [5, 1, 0, 0, 0, 0, 0, 0, 0]
 /-- an arm's pattern and the rest after its `=>` -/
 inductive Pat | lit (w : List UInt64) | wild | var (y : List UInt64) | pair (x y : List UInt64)
   | or (ws : List (List UInt64))
+  | ctr (ws : List UInt64)
 
 /-- the literals of an or-pattern `l₁ | l₂ | … | lₖ =>` and the rest after its `=>` -/
 def lits : Nat → List UInt64 → Option (List (List UInt64) × List UInt64)
@@ -72,12 +74,30 @@ def lits : Nat → List UInt64 → Option (List (List UInt64) × List UInt64)
       | _ => none
     else none
 
+/-- an identifier with a dot: `.red`, `C.red` -/
+def hasDot : List UInt64 → Bool
+  | 1 :: b :: r => b == 46 || hasDot r
+  | _ => false
+
+/-- the constructors `C.red | .green | … =>` of a pattern, as words, and the rest after its `=>` -/
+def ctrs : Nat → List UInt64 → Option (List UInt64 × List UInt64)
+  | 0, _ => none
+  | f + 1, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 14 ∧ hasDot a.tail = true then
+      match r with
+      | 19 :: r' => some (a, r')
+      | 18 :: r' => (ctrs f r').map fun (ws, r2) => (a ++ [18] ++ ws, r2)
+      | _ => none
+    else none
+
 def pat (ts : List UInt64) : Option (Pat × List UInt64) :=
   (splitTok ts).bind fun (a, r) =>
     if a.head? = some 5 then
       (match r with | 19 :: r' => some (.lit a, r') | _ => (lits ts.length ts).map fun (ws, r2) => (.or ws, r2))
     else if a = WILD then (match r with | 19 :: r' => some (.wild, r') | _ => none)
-    else if a.head? = some 14 then (match r with | 19 :: r' => some (.var a, r') | _ => none)
+    else if a.head? = some 14 then
+      if hasDot a.tail = true then (ctrs ts.length ts).map fun (ws, r2) => (.ctr ws, r2)
+      else (match r with | 19 :: r' => some (.var a, r') | _ => none)
     else if a = [6] then
       (splitTok r).bind fun (x, r1) =>
         if x.head? = some 14 then
@@ -97,6 +117,7 @@ def orCode : List (List UInt64) → List UInt64
 /-- the code of an arm (`first`: the first arm of its match) and whether it is the catch-all arm; a variable named
 `match` or `with` is rejected (Lean keywords) -/
 def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
+  | .ctr _ => none
   | .lit w => some ((if first then [] else [34]) ++ [32] ++ w ++ [23] ++ MU ++ [33], false)
   | .wild => some ((if first then [] else [34]), true)
   | .var y => if y = MATCH ∨ y = WITH then none else some ((if first then [] else [34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], true)
@@ -107,6 +128,18 @@ def armCode (first : Bool) : Pat → Option (List UInt64 × Bool)
   | .or ws => some ((if first then [] else [34]) ++ [32, 6] ++ orCode ws ++ [7, 23] ++ MU ++ [33], false)
 
 def cell (c : Bool) : Nat := if c then 2 else 1
+
+/-- the same in a match on an enum (cell 6: no catch-all arm yet; it needs none if every constructor has its arm, which
+`TypSpec.tyDs` checks).  109: the constructors of its first arm follow, up to the `then`; 110: those of a later arm, or an `else` -/
+def armE (first : Bool) : Pat → Option (List UInt64 × Nat)
+  | .ctr ws => some ((if first then [109] else [110]) ++ ws ++ [33], 6)
+  | .wild => some (if first then [] else [110, 34], 2)
+  | .var y => if y = MATCH ∨ y = WITH then none else some ((if first then [] else [110, 34]) ++ [2] ++ y ++ [9] ++ MU ++ [13], 2)
+  | _ => none
+/-- the first arm of a match, and its cell -/
+def arm1 (p : Pat) : Option (List UInt64 × Nat) := match p with
+  | .ctr _ => armE true p
+  | _ => (armCode true p).map fun (w, c) => (w, cell c)
 
 /-- one pattern of a two-scrutinee arm, a literal (`some`) or `_` (`none`), and the rest -/
 def pat1 (ts : List UInt64) : Option (Option (List UInt64) × List UInt64) :=
@@ -140,8 +173,8 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
         match r with
         | 18 :: r1 =>
           if cs.head? = some 4 then
-            (pat r1).bind fun (p, r2) => (armCode true p).bind fun (w, c) =>
-              (go f r2 (cell c :: cs.tail) false).map fun o => [13] ++ w ++ o
+            (pat r1).bind fun (p, r2) => (arm1 p).bind fun (w, c) =>
+              (go f r2 (c :: cs.tail) false).map fun o => [13] ++ w ++ o
           else if cs.head? = some 5 then
             (pat2 r1).bind fun (p, q, r2) =>
               (go f r2 (cell2 (armCode2 true p q).2 :: cs.tail) false).map fun o => [13] ++ (armCode2 true p q).1 ++ o
@@ -167,6 +200,8 @@ def go : Nat → List UInt64 → List Nat → Bool → Option (List UInt64)
         (pat2 r).bind fun (p, q, r2) =>
           (go f r2 (cell2 (armCode2 false p q).2 :: cs.tail) false).map ((armCode2 false p q).1 ++ ·)
       else if cs.head? = some 2 then none
+      else if cs.head? = some 6 then
+        (pat r).bind fun (p, r2) => (armE false p).bind fun (w, c) => (go f r2 (c :: cs.tail) false).map (w ++ ·)
       else (go f r cs false).map (18 :: ·)
     else if a = [6] then (go f r (0 :: cs) false).map (6 :: ·)
     else if a = [7] then
@@ -341,16 +376,10 @@ unchanged (`noRw`). -/
 /-- `== 1 then` -/
 def EQ1 : List UInt64 := [23, 5, 1, 0, 0, 0, 0, 0, 0, 0, 33]
 
-/-- a comparison token: `<` 20, `==` 23, `>` 60, `>=` 61, `<=` 62, `!=` 63 -/
-def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (60 ≤ k && k ≤ 63)
 /-- its test: `==` for `==` and `!=`, `>` for `>` and `<=`, else `<` -/
 def cmpCore (k : UInt64) : UInt64 := if k == 23 || k == 63 then 23 else if k == 60 || k == 62 then 60 else 20
 /-- negated: `>=` `<=` `!=` -/
 def cmpNeg (k : UInt64) : Nat := if 61 ≤ k && k ≤ 63 then 1 else 0
-/-- a token an operand holds at its own depth: a numeral, a name, `+ - * ^^^ / % &&& ||| <<< >>> [ ]`, a prim -/
-def isOpnd : List UInt64 → Bool
-  | k :: _ => k == 5 || k == 14 || (10 ≤ k && k ≤ 12) || k == 22 || (24 ≤ k && k ≤ 31) || (39 ≤ k && k ≤ 47)
-  | [] => false
 /-- a token of this stage: `>=` `<=` `!=` `&&` `||` `!` (61-66) -/
 def isNew : List UInt64 → Bool
   | k :: _ => 61 ≤ k && k ≤ 66
@@ -425,7 +454,8 @@ def chainEnd (a : List UInt64) (cs : List Nat) : Option (List UInt64 × List Nat
 /-- **the condition rewrite**: `cs` the stack, innermost first.  0: outside a condition, or inside a parenthesised
 operand; an element of a condition: 1/2 expected (2: negated), 4/5 in its left operand (5: negated),
 6 in its right operand (8: negated), 10/11 finished (its `then` emitted; 11: negated, `0 else` emitted too); 12 an or-chain element; 13 the condition of
-an `if`; 15 a parenthesised condition. -/
+an `if`; 15 a parenthesised condition; 16 the condition `p` of `if p then`.
+A condition without a comparison is a `Bool`: `p` becomes `p` 114, the test `p == true`, and `TypSpec.oper` checks its type (word 114). -/
 def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
   | 0, _, _ => none
   | _ + 1, [], cs => if cs = [0] then some [] else none
@@ -437,6 +467,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
       else if a = [32] then
         if kOf r = 1 then (cgo f r (c :: rest)).map ([32] ++ ·)
         else if kOf r = 4 then (cgo f r (1 :: 12 :: 13 :: c :: rest)).map ([32, 6, 32] ++ ·)
+        else if kOf r = 0 ∧ r.head? ≠ some 6 then (cgo f r (16 :: c :: rest)).map ([32] ++ ·)
         else (cgo f r (1 :: 13 :: c :: rest)).map ([32] ++ ·)
       else if isNew a then none
       else (cgo f r (c :: rest)).map (a ++ ·)
@@ -455,6 +486,7 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
         | [k] =>
           if isCmp k then
             (cgo f r ((6 + 2 * ((c - 4 + cmpNeg k) % 2)) :: rest)).map ([7, cmpCore k, 6] ++ ·)
+          else if k = 64 ∨ k = 65 ∨ k = 7 ∨ k = 33 then (cgo f ts ((6 + c) :: rest)).map ([7, 114, 33] ++ (if c = 5 then ZERO ++ [34] else []) ++ ·)
           else none
         | _ => none
     else if 6 ≤ c ∧ c ≤ 9 then
@@ -467,6 +499,11 @@ def cgo : Nat → List UInt64 → List Nat → Option (List UInt64)
       if a = [64] then cgo f r (1 :: c :: rest)
       else if a = [65] ∨ a = [7] ∨ a = [33] then (chainEnd a (c :: rest)).bind fun (w, cs') => (cgo f r cs').map (w ++ ·)
       else none
+    else if c = 16 then
+      if a = [6] then (cgo f r (0 :: c :: rest)).map ([6] ++ ·)
+      else if isOpnd a then (cgo f r (c :: rest)).map (a ++ ·)
+      else if a = [33] then (cgo f r rest).map ([114, 33] ++ ·)
+      else none
     else none
 
 /-- **the condition stage**: fewer than 2^24 words in and out; a text with nothing to rewrite is unchanged -/
@@ -476,9 +513,9 @@ def cmpDs (ts : List UInt64) : Option (List UInt64) :=
     else (cgo (2 * ts.length + 2) ts [0]).bind fun o => if o.length < 2 ^ 24 then some o else none
   else none
 
-/-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
+/-- the pipeline sugar `<|`, `$`, `|>` (`PipeSpec.pipe`), the comparisons that are values (`ValSpec.vals`), the conditions (`cmpDs`), then the match desugaring (`ds0`: no
 `let x := []` (`noNilLet`), fewer than 2^24 words in and out; a text without `match` is unchanged; no redundant arm) -/
-def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (cmpDs b).bind ds0
+def dsQ (ts : List UInt64) : Option (List UInt64) := (PipeSpec.pipe ts).bind fun b => (ValSpec.vals b).bind fun b => (cmpDs b).bind ds0
 
 /-- **the counter stage** (`CtrSpec.go`): `def f (n : Nat) … := match n with | 0 => … | k + 1 => …` becomes a fuel loop.  A text without `match` is
 unchanged; fewer than 2^24 words out -/

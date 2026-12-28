@@ -49,9 +49,27 @@ knows the enum. The `match` stage before it only passes `.red` and `C.red` throu
 6. **Root names** (`Bool`, …) are refused by the same table as for structures.
 7. **A local named like the enum** hides it: with a parameter `C`, the type `C` is an error in Lean. nano refuses such a parameter already (`okVar`).
 
-## Cost (estimates)
+8. **Dots** (found by the mutants, `Testing/nano/enumnative/mut.py`). `else.red` is one name in Lean: no word character may touch the dot of `.red` (`LaySpec.dotTok`).
+   After an identifier, a number or a `)` the dot needs a space before it (`h .red`; `p.x` is a field).
+9. **A missing `|`** (`| red | green blue`): the dot stage drops the bars of a declaration, so it refuses a name without one.
+10. **An arm too many.** The match stage writes the arms of such a match with their own words (109, 110) and not with `if` and `else`. Otherwise `| _ => 9` after all constructors would be read as the
+   `else` of an `if` around the match. An inner match without parentheses is refused in every arm but a last `| _` or `| x`: in Lean it takes the arms that follow.
 
-45 to 60 lines of rules (types stage, match stage, two tokens, layout of `inductive`), about 10 KB of nano code, no change to the number rule.
+## State (branch `keep_round1_enumall`)
+
+Enums: rules, nano code (types stage: `t310` to `t325`, Typ.lean; dot stage: `t346`, `t347`, Dsg.lean) and the proof that the code follows the rules, from the lexer to the types stage (`DsTop`).
+The counter of `match n with | 0 => … | k + 1 => …` may not be named like an enum or a structure (`CtrSpec.isStr`): that stage drops the name before the types stage can check it.
+`Bool` is such an enum, put before the text (BOOL_DESIGN.md).
+`==` and `!=` on an enum need `deriving BEq` or `DecidableEq`; `=` and `≠` need `DecidableEq`. Read after `deriving`: `BEq`, `DecidableEq`, `Repr`, `Inhabited`, in any order, also in column 0 or on the next line. The enum's row has a flag for it.
+Refused, though valid in Lean: other classes; `deriving` on a structure; `.red == x` (write `x == .red` or `C.red == x`); `=` or `≠` anywhere in a program with an enum that has only `BEq` (the front end does not know at `=` which type it compares);
+a constructor `ofNat` or `ofNat_ctorIdx` (Lean itself refuses them with `DecidableEq`); `BEq`, `DecidableEq`, `Repr`, `Inhabited` as names of the program.
+Lean names the instances `instBEqC` and so on, and a later declaration of that name is an error. The compiler refuses every declared name `inst` + capital letter (`C.j4`, NameC.lean); the rules of the types stage are laxer here. `clash.py` tests it.
+The scrutinee may stand in parentheses: `match (f a) with …`. Any other scrutinee that is not a name or a call is refused; the way out is a typed `let`: `let z : C := …; match z with …`.
+
+## Tests
+
+Gate step `enumnative` (`Testing/nano/enumnative/run.sh`; it also runs the tests of `Bool`, `Testing/nano/boolnative`, and of `==`, `Testing/nano/enumeq`): every program goes to real Lean, to the rules, to the stages in nano code and to `B2.bin`; accepted ones run and must give Lean's values.
+`cases.py`: one program per rule and trap. `names.py`: a binder whose name also means something else, in every place that binds a name. `mut.py`: random changes. `grid.py`: all combinations (below).
 
 ## Tests before code
 

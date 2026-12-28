@@ -15,14 +15,14 @@ theorem Rows.take {α} {R : α → UInt64 → UInt64 → Prop} (hu : u.length < 
     have := h1.lt; simp only [List.length_cons, List.length_nil] at this
     exact .cons h1 h2 (Rows.take hu k h3 (by simpa using hk) v (by rw [toU (by simp; omega)]; simp; omega))
 /-- the code and its row; the fields of a structure -/
-theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 2 ≤ c) : ∃ s, row ss c = some s ∧ flds ss c = s.flds ∧ s.flds ≠ [] := by
+theorem TyR.struct (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hc : 2 ≤ c) : ∃ s, row ss c = some s ∧ flds ss c = s.flds := by
   rcases h with ⟨rfl, _⟩ | ⟨_, h⟩
   · omega
   · have : c - 2 < P.length := (List.getElem?_eq_some_iff.1 h).1
     rw [Wd.len] at this
     have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem this
     have r : row ss c = some ss[c - 2] := by simp [row, show ¬ c < 2 by omega, e]
-    exact ⟨_, r, by simp [flds, r], Wd.ne _ _ e⟩
+    exact ⟨_, r, by simp [flds, r]⟩
 theorem keep_eq {s : S} (p : W) (i j : Nat) (l : List Fld) (h : (s.flds.drop i).take (j - i) = l) :
     (l.flatMap fun f => if (0 : UInt64) = 1 then [15] ++ sub p f.val else sub p f.val ++ [15]) = keep s p i j := by
   simp [keep, h]
@@ -41,7 +41,7 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   have r5 := A.rd (by omega) 5 (by simp); have r7 := A.rd (by omega) 7 (by simp)
   have r1 := A.rd (by omega) 1 (by simp); have r4 := A.rd (by omega) 4 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r4 r5 r7
-  have T10 : ∀ {n x}, TyR P n x → (x = 10 ↔ n = 1) := fun h => h.eq_iff Wd (.inl ⟨rfl, rfl⟩)
+  have T10 : ∀ {n x}, TyR P n x → (bget u (x + 6) = 1 ↔ n = 1 ∨ isE ss n = true) := fun h => word_ok (by omega) Wd h
   obtain ⟨i1, i2, i3⟩ := word_at h6 (by decide) L
   have j2 : (i + 2).toNat = i.toNat + 2 := add2 (by omega)
   have j2' : i + 1 + 1 = i + 2 := by rw [UInt64.add_assoc]; rfl
@@ -49,32 +49,33 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     rw [drop_cons' (by omega), ← BufL.bget_eq_getD, i2, j2]
   have O : opnd ss ds s (t.drop i.toNat) =
       if bget t (i + 1) = LA then (row ss (want s)).bind fun t' => (t'.flds.head?).map fun f =>
-        (([6] : W) ++ opn (wrap s.l f.ty), push s (.anon (want s) 0) f.ty (inl s.l f.ty), t.drop (i + 2).toNat)
+        (([6] : W) ++ opn (wrap ss s.l f.ty), push s (.anon (want s) 0) f.ty (inl ss s.l f.ty), t.drop (i + 2).toNat)
       else if bget t (i + 1) = LB then (fldEq ss (want s) (t.drop (i + 2).toNat)).bind fun (k, f, r2) =>
-        if k ≠ 0 then none else some ([6] ++ opn (wrap s.l f.ty), push s (.recd (want s) 0) f.ty (inl s.l f.ty), r2)
+        if k ≠ 0 then none else some ([6] ++ opn (wrap ss s.l f.ty), push s (.recd (want s) 0) f.ty (inl ss s.l f.ty), r2)
       else if bget t (i + 1) = LW then (name (t.drop (i + 2).toNat)).bind fun (p, r2) => (local? ss s.env p).bind fun (c, _) =>
         if want s ≠ c then none else
-        (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap s.l f.ty), push s (.wth c k p) f.ty (inl s.l f.ty), r3)
-      else some (opn (inFld s && wrap s.l (want s)) ++ [6], push s .par (want s) (if inFld s && wrap s.l (want s) then 2 else s.l), t.drop (i + 1).toNat) := by
+        (row ss c).bind fun t' => (fldEq ss c r2).map fun (k, f, r3) => (([6] : W) ++ keep t' p 0 k ++ opn (wrap ss s.l f.ty), push s (.wth c k p) f.ty (inl ss s.l f.ty), r3)
+      else some (opn (inFld s && wrap ss s.l (want s)) ++ [6], push s .par (want s) (if inFld s && wrap ss s.l (want s) then 2 else s.l), t.drop (i + 1).toNat) := by
     rw [i3]; simp only [opnd, splitTok, show ¬ ((6 : UInt64) = 5) by decide, show ¬ ((6 : UInt64) = 14) by decide, ite_false, Option.bind_some]
-    simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, ite_false, ite_true, d1, inl]
+    simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, show ¬ (([6] : W) = [ARM]) by decide, show ¬ (([6] : W) = [PRP]) by decide, ite_false, ite_true, d1, inl]
   rw [O]
   simp only [t217, r1, r4, r5, r7, beq_iff_eq]
-  by_cases h82 : bget t (i + 1) < 100
-  · have n1 : ∀ k : UInt64, 100 ≤ k → bget t (i + 1) ≠ k := fun k hk e => by rw [e] at h82; exact absurd h82 (UInt64.not_lt.2 hk)
-    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide), n1 100 (by decide), n1 104 (by decide), ite_false]
-    have w10 : w = 10 ↔ want s = 1 := by
-      rcases hw with ⟨e, e'⟩ | h
-      · rw [e, e']; decide
-      · exact T10 h
-    have B : (if g = 8 then if p = 1 then t257 u r w else 0 else 0) = if (inFld s && wrap s.l (want s)) = true then (1 : UInt64) else 0 := by
+  have C : ((if bget t (i + 1) < 100 then k1 else if bget t (i + 1) = 115 then 1 else 0) = 1) = (bget t (i + 1) < 100 ∨ bget t (i + 1) = 115) := by
+    by_cases x : bget t (i + 1) < 100 <;> by_cases y : bget t (i + 1) = 115 <;> simp [x, y, k1]
+  simp only [C]
+  by_cases h82 : bget t (i + 1) < 100 ∨ bget t (i + 1) = 115
+  · have n1 : ∀ k : UInt64, 100 ≤ k → k ≠ 115 → bget t (i + 1) ≠ k := fun k hk h5 e => by
+      rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) h5
+    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), ite_false]
+    have w10 := word_okE (by omega) Wd hw
+    have B : (if g = 8 then if p = 1 then t257 u r w else 0 else 0) = if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0 := by
       rw [t257_ok r7 w10]
       by_cases e8 : g = 8 <;> by_cases e1 : p = 1 <;> cases e : inFld s <;> simp_all
-    have Bl : lb s.l + (if (inFld s && wrap s.l (want s)) = true then (1 : UInt64) else 0) =
-        lb (if inFld s && wrap s.l (want s) then 2 else s.l) := by
+    have Bl : lb s.l + (if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0) =
+        lb (if inFld s && wrap ss s.l (want s) then 2 else s.l) := by
       cases inFld s
       · simp
-      · simpa [inl] using lb_add s.l (want s)
+      · simpa [inl] using lb_add (ss := ss) s.l (want s)
     simp only [B, Bl, t219_ok]
     exact .inr ⟨by simp [bpush], i + 1, goes_push hu H (k := .par) rfl (by simp) hw (by simp [isArg]) _ _, by omega, by omega, rfl⟩
   simp only [h82, ite_false]
@@ -83,19 +84,25 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [hs, ite_false]
   have w2 : 2 ≤ want s := by have := (not_congr (ex_small Wd hw)).1 hs; omega
   have Tw : TyR P (want s) w := hw.get (by omega)
-  obtain ⟨st, S1, S2, S3⟩ := Tw.struct Wd w2
+  obtain ⟨st, S1, S2⟩ := Tw.struct Wd w2
   obtain ⟨q', x', k', a', b', a0, a1, a2, a3, R1, ha, R2, -⟩ := Tw.trow Wd
-  have w4 := R1.rd (by omega) 4 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w4
-  have hf0 : 0 < (flds ss (want s)).length := by rw [S2]; exact List.length_pos_iff.2 S3
-  have f0 : (flds ss (want s))[0]? = some (flds ss (want s))[0] := List.getElem?_eq_getElem hf0
+  have w4 := R1.rd (by omega) 4 (by simp); have w5 := R1.rd (by omega) 5 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w4 w5
   have a0' : a' ≠ 0 := fun e => by rw [e] at ha; simp at ha
   have empty : ∀ (z : UInt64) (o : W), t214 16777216 t u a' a' z 0 o = o := fun z o => by simp [t214]
-  simp only [w4]
+  simp only [w4, w5]
   by_cases k84 : bget t (i + 1) = 102
   · -- ⟨
+    by_cases em : flds ss (want s) = []
+    · have ab : a' = b' := by rw [em] at R2; cases R2; rfl
+      have hd : st.flds.head? = none := by rw [← S2, em]; rfl
+      simp only [k84, LA, ite_true, S1, Option.bind_some, hd, Option.map_none, ab]; exact t209_rej _ _ _ _ _ _ _ _
+    have hf0 : 0 < (flds ss (want s)).length := List.length_pos_iff.2 em
+    have f0 : (flds ss (want s))[0]? = some (flds ss (want s))[0] := List.getElem?_eq_getElem hf0
+    have ab : ¬ a' = b' := by
+      intro e; have := R2.lt (by omega); rw [e] at this; omega
     obtain ⟨x, v, g1, g2, g3⟩ := R2.at (by omega) f0 a' (by omega)
     have v1 := g1.rd (by omega) 1 (by simp); simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at v1
-    simp only [k84, LA, ite_true, beq_self_eq_true, S1, Option.bind_some, beq_iff_eq, a0', ite_false, show ¬ ((102 : UInt64) = 104) by decide,
+    simp only [k84, LA, ite_true, beq_self_eq_true, S1, Option.bind_some, beq_iff_eq, a0', ab, ite_false, show ¬ ((102 : UInt64) = 104) by decide,
       show ¬ ((102 : UInt64) = 103) by decide, show ¬ ((102 : UInt64) = 101) by decide, show ¬ ((104 : UInt64) < 102) by decide, v1, empty]
     have : st.flds.head? = some (flds ss (want s))[0] := by rw [← S2, List.head?_eq_getElem?, f0]
     rw [this]

@@ -94,7 +94,7 @@ theorem step_len' (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSp
     simp only [LexSpec.step] at h
     have htl : rr.tail.length ≤ rr.length := by cases rr <;> simp
     -- `by_cases` + `rw`, not `split at h`: the merged `step` makes `split`'s internal simp exceed its step bound
-    by_cases i1 : (c == 32 || c == 10 || (c == 13 && rr.head? == some 10)) = true
+    by_cases i1 : ((c == 32 && rr.head? != some 46) || c == 10 || (c == 13 && rr.head? == some 10)) = true
     · rw [ite_eq_left i1] at h; cases h; simp; omega
     rw [ite_eq_right i1] at h
     by_cases i2 : (c == 45 && rr.head? == some 45) = true

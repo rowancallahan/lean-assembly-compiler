@@ -30,7 +30,8 @@ def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then
 /-- operators, longest first: (bytes, tag).  52: Lean's `f <| x` and its other spelling `f $ x` (Lean wants whitespace
 after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
 54: `~~~`, 55: the `.` of `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`;
-71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`); 100 to 103: `{` `}` `⟨` `⟩` (`DotSpec.dots`, `TypSpec.tyDs`). -/
+71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`); 100 to 103: `{` `}` `⟨` `⟩` (`DotSpec.dots`, `TypSpec.tyDs`);
+108: a space and a `.` (a constructor `.red`). -/
 def opTable : List (List UInt8 × UInt64) :=
   [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
@@ -38,11 +39,11 @@ def opTable : List (List UInt8 × UInt64) :=
    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
    ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([61], 83), ([123], 100), ([125], 101),
-   ([226, 159, 168], 102), ([226, 159, 169], 103)]
+   ([226, 159, 168], 102), ([226, 159, 169], 103), ([32, 46], 108)]
 
 /-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
-`structure` 105, `where` 106 (`TypSpec.tyDs`). -/
+`structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113, `deriving` 116 and the classes `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120 (`DotSpec.go`). -/
 def kwTable : List (List UInt8 × UInt64) :=
   [([100, 101, 102], 1),
    ([108, 101, 116], 2),
@@ -66,7 +67,16 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([104, 97, 118, 101], 2),
    ([102, 117, 110], 72),
    ([119, 104, 101, 114, 101], 106),
-   ([115, 116, 114, 117, 99, 116, 117, 114, 101], 105)]
+   ([115, 116, 114, 117, 99, 116, 117, 114, 101], 105),
+   ([105, 110, 100, 117, 99, 116, 105, 118, 101], 107),
+   ([116, 114, 117, 101], 111),
+   ([102, 97, 108, 115, 101], 112),
+   ([66, 111, 111, 108], 113),
+   ([100, 101, 114, 105, 118, 105, 110, 103], 116),
+   ([68, 101, 99, 105, 100, 97, 98, 108, 101, 69, 113], 117),
+   ([66, 69, 113], 118),
+   ([82, 101, 112, 114], 119),
+   ([73, 110, 104, 97, 98, 105, 116, 101, 100], 120)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
 share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
@@ -156,16 +166,18 @@ def attrEnd : List UInt8 → List UInt8 → Bool → Option (List UInt8)
 /-- `w` followed by a non-name byte (or the end) starts `l` -/
 def startsWord (w l : List UInt8) : Bool := w.isPrefixOf l && !(((l.drop w.length).head?.map isW).getD false)
 
-/-- the words `def`, `structure`, `private` -/
+/-- the words `def`, `structure`, `inductive`, `private` -/
 def DEF : List UInt8 := [100, 101, 102]
 def STRUCT : List UInt8 := [115, 116, 114, 117, 99, 116, 117, 114, 101]
+def INDU : List UInt8 := [105, 110, 100, 117, 99, 116, 105, 118, 101]
+def DERIV : List UInt8 := [100, 101, 114, 105, 118, 105, 110, 103]
 def PRIV : List UInt8 := [112, 114, 105, 118, 97, 116, 101]
 
 /-- what may follow a declaration modifier, after Lean's whitespace and comments (`docWs`): `@[` or `structure` (`k = 2`: after a doc
 comment), `private` (`k ≥ 1`: after a doc comment or an attribute) or `def` (Lean: docComment? attributes? private? def) -/
 def declNext (k : Nat) (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => (k == 2 && ([64, 91].isPrefixOf u || startsWord STRUCT u)) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
+  | some u => (k == 2 && ([64, 91].isPrefixOf u || startsWord STRUCT u || startsWord INDU u)) || (1 ≤ k && startsWord PRIV u) || startsWord DEF u
   | none => false
 
 /-- what may follow a module doc comment (slash-dash-bang), after Lean's whitespace and comments: a command
@@ -173,7 +185,7 @@ def declNext (k : Nat) (l : List UInt8) : Bool :=
 comment and then expects a command.  Stricter than Lean: the end of the text is not accepted here -/
 def cmdNext (l : List UInt8) : Bool :=
   match docWs (l.length + 1) l with
-  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u || startsWord STRUCT u ||
+  | some u => [47, 45].isPrefixOf u || [64, 91].isPrefixOf u || startsWord PRIV u || startsWord DEF u || startsWord STRUCT u || startsWord INDU u ||
       startsWord NS u || startsWord SEC u || startsWord END u
   | none => false
 
@@ -220,7 +232,7 @@ def le8 (n : Nat) : List UInt64 := (List.range 8).map fun i => ((n / 256 ^ i) % 
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
-    if c == 32 || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
+    if (c == 32 && r.head? != some 46) || c == 10 || (c == 13 && r.head? == some 10) then some ([], r)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 45 && r.head? == some 62 then some ([17], r.tail)
     else if c == 47 && r.head? == some 45 then

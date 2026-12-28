@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypStep: a step where an operand must come: numbers and primitives (`t225`), all cases (`t224`). -/
-import Nano.Lexer.TypLet
+import Nano.Lexer.TypArm
 namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
@@ -41,13 +41,15 @@ theorem t221_ok (k : UInt64) : match arity k with
   · simp [f, g, show (40 ≤ n ∧ n ≤ 47) by omega]
   · simp [f, g, show ¬ (40 ≤ n ∧ n ≤ 47) by omega]
 
-theorem t220_rej (t u : Buf) (r i ia m : UInt64) (o : Buf) : Rej u (t220 t u r i 0 ia m o).1 := by
-  simp only [t220, ite_self]
-  split
-  · split
-    · exact t212_rej _ _ _ _
-    · exact t209_rej _ _ _ _ _ _ _ _
-  · exact t212_rej _ _ _ _
+theorem t220_rej (t u : Buf) (r i w ia m : UInt64) (o : Buf) : Rej u (t220 t u r i 0 w ia m o).1 := by
+  simp only [t220]
+  generalize t312 t u (bget u (r + 5)) w (i + 1) = p
+  obtain ⟨e, x⟩ := p
+  simp only [ite_self]
+  repeat' split
+  all_goals first
+    | exact t212_rej _ _ _ _
+    | exact t209_rej _ _ _ _ _ _ _ _
 
 /-- the arguments of a primitive: the row of the plain types -/
 theorem prim_ok (Wd : World t ss P u) {n : Nat} (h0 : n ≠ 0) (h3 : n ≤ 3) :
@@ -66,13 +68,13 @@ theorem prim_ok (Wd : World t ss P u) {n : Nat} (h0 : n ≠ 0) (h3 : n ≤ 3) :
 
 /-- **a step where an operand must come**; the text does not end after a `(` -/
 theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
-    {i : UInt64} (hend : bget t i = 6 → i.toNat + 1 < t.length) (hi : i.toNat ≤ t.length) (o : W) :
+    (hc0 : s.c = 0) {i : UInt64} (hend : bget t i = 6 → i.toNat + 1 < t.length) (hi : i.toNat ≤ t.length) (o : W) :
     StepOk t ss P ds u o i (opnd ss ds s (t.drop i.toNat)) (t224 t u r i (t0 t i) o) := by
   have L := ht.1
   obtain ⟨q', g, a, b, p, h, ex, cu, i0, A, S, hh, he, g8, W1, W2, W3⟩ := H.look hu
   have r1 := A.rd (by omega) 1 (by simp); have r3 := A.rd (by omega) 3 (by simp); have r4 := A.rd (by omega) 4 (by simp)
-  have r6 := A.rd (by omega) 6 (by simp); have r7 := A.rd (by omega) 7 (by simp)
-  simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r4 r6 r7
+  have r5 := A.rd (by omega) 5 (by simp); have r6 := A.rd (by omega) 6 (by simp); have r7 := A.rd (by omega) 7 (by simp)
+  simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at r1 r3 r4 r5 r6 r7
   have T1 : TyR P 1 10 := .inl ⟨rfl, rfl⟩
   simp only [t224, r1, r3, r4, r6, r7, beq_iff_eq]
   have Z : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1) = true then (1 : UInt64) else 0 := by
@@ -82,7 +84,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · rcases W3 e8 with e | e <;> simp [e8, e1, e]
       · simp [e1]
     · simp [e8]
-  have Z1 : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && wrap s.l 1) = true then (1 : UInt64) else 0 := by simpa [wrap] using Z
+  have Z1 : (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = if (inFld s && s.l == 1 && 1 == 1) = true then (1 : UInt64) else 0 := by simpa using Z
   generalize (if g = 8 then (if lb s.l = 1 then p else 0) else 0) = z at Z Z1 ⊢
   by_cases q5 : bget t i = 5
   · simp only [q5, ite_true]
@@ -96,7 +98,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       generalize et : slice t i.toNat (t0 t i).toNat = w at a3 hd
       have n1 : ∀ k : UInt64, k ≠ 5 → w ≠ [k] := by rintro k hk rfl; simp at hd; exact hk hd
       rw [copy_ok ht (Nat.le_of_lt a1) a2, et]
-      simp only [opnd, a3, Option.bind_some, n1 2 (by decide), n1 32 (by decide), n1 6 (by decide), ite_false, hd, ite_true]
+      simp only [opnd, a3, Option.bind_some, n1 2 (by decide), n1 32 (by decide), n1 ARM (by decide), n1 PRP (by decide), n1 6 (by decide), ite_false, hd, ite_true]
       exact atom_ok hu Wd H T1 a1 a2 o _ Z1
   simp only [q5, ite_false]
   by_cases q14 : bget t i = 14
@@ -104,10 +106,10 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     have ia : (if g = 8 then (1 : UInt64) else 0) = if inArgs s = true then 1 else 0 := by simp only [g8]
     rw [ia]
     rcases name_ok ht q14 with ⟨h0, hn⟩ | ⟨h0, h1, h2, h3, m, hn, hsl, hm⟩
-    · rw [h0]; exact step_rej (t220_rej _ _ _ _ _ _ _)
+    · rw [h0]; exact step_rej (t220_rej _ _ _ _ _ _ _ _)
     · obtain ⟨a1, a2, a3⟩ := t0_sound t i L (by omega) h0
       rw [hsl] at a3; rw [opnd_name s a3]
-      exact t220_ok ht hu Wd H (by omega) h2 h3 hsl hm o Z
+      exact t220_ok ht hu Wd H (by omega) h2 h3 hsl hm W1 o Z
   simp only [q14, ite_false]
   by_cases q6 : bget t i = 6
   · simp only [q6, ite_true]; exact t217_ok ht hu Wd H W1 q6 (hend q6) o
@@ -116,10 +118,10 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   · -- the end of the text, or a word 0
     have : opnd ss ds s (t.drop i.toNat) = none := by
       rcases Nat.lt_or_ge i.toNat t.length with hl | hl
-      · rw [drop_cons' hl, ← BufL.bget_eq_getD, q0]; simp [opnd, splitTok, arity]
+      · rw [drop_cons' hl, ← BufL.bget_eq_getD, q0]; simp [opnd, splitTok, arity, ARM, PRP]
       · rw [List.drop_eq_nil_of_le hl]; rfl
-    rw [this]; simp only [q0, show ¬ ((0 : UInt64) = 30) by decide, show ¬ ((0 : UInt64) = 43) by decide, show ¬ ((0 : UInt64) = 2) by decide,
-      show ¬ ((0 : UInt64) = 32) by decide, ite_false, show t221 0 = 9 by decide, ite_true]
+    rw [this]; simp only [q0, show ¬ ((0 : UInt64) = 30) by decide, show ¬ ((0 : UInt64) = 43) by decide, show ¬ ((0 : UInt64) = 115) by decide, show ¬ ((0 : UInt64) = 2) by decide,
+      show ¬ ((0 : UInt64) = 32) by decide, show ¬ ((0 : UInt64) = 109) by decide, ite_false, show t221 0 = 9 by decide, ite_true]
     split
     · exact rej0 _
     · exact t209_rej _ _ _ _ _ _ _ _
@@ -128,7 +130,7 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   by_cases q30 : bget t i = 30
   · simp only [q30, ite_true]
     rw [q30] at a3
-    simp only [opnd, a3, Option.bind_some, show ¬ (([30] : W) = [2]) by decide, show ¬ (([30] : W) = [32]) by decide, show ¬ (([30] : W) = [6]) by decide, ite_false,
+    simp only [opnd, a3, Option.bind_some, show ¬ (([30] : W) = [2]) by decide, show ¬ (([30] : W) = [32]) by decide, show ¬ (([30] : W) = [ARM]) by decide, show ¬ (([30] : W) = [PRP]) by decide, show ¬ (([30] : W) = [6]) by decide, ite_false,
       List.head?_cons, Option.some.injEq, show ¬ ((30 : UInt64) = 5) by decide, ite_true]
     by_cases k : bget t (t0 t i) = 31
     · obtain ⟨x1, x2, x3⟩ := word_at k (by decide) L
@@ -141,25 +143,40 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
       · exact t212_rej _ _ _ _
   simp only [q30, ite_false]
   -- what the rules do at a word that is none of the above
-  have O : bget t i ≠ 2 → bget t i ≠ 32 → opnd ss ds s (t.drop i.toNat) = (arity (bget t i)).bind fun n =>
+  have O : bget t i ≠ 2 → bget t i ≠ 32 → bget t i ≠ ARM → bget t i ≠ PRP → opnd ss ds s (t.drop i.toNat) = (arity (bget t i)).bind fun n =>
       if n = 0 then atom s [bget t i] 1 (t.drop (t0 t i).toNat)
       else if inArgs s then none else some ([bget t i], push s (.args (List.replicate n 1) 1 false) 0 0, t.drop (t0 t i).toNat) := by
-    intro q2 q32
+    intro q2 q32 q9 q11
     generalize bget t i = k at *
-    simp only [opnd, a3, Option.bind_some, List.cons.injEq, and_true, q2, q32, q6, q30, ite_false, List.head?_cons, Option.some.injEq, q5, q14, atom]
+    simp only [opnd, a3, Option.bind_some, List.cons.injEq, and_true, q2, q32, q9, q11, q6, q30, ite_false, List.head?_cons, Option.some.injEq, q5, q14, atom]
   have T := t221_ok (bget t i)
   by_cases q43 : bget t i = 43
-  · rw [O (by rw [q43]; decide) (by rw [q43]; decide)]
+  · rw [O (by rw [q43]; decide) (by rw [q43]; decide) (by rw [q43]; decide) (by rw [q43]; decide)]
     simp only [q43, ite_true, show arity 43 = some 0 by decide, Option.bind_some]
     exact atom_ok hu Wd H T1 (by omega) bound o _ Z1
   simp only [q43, ite_false]
+  by_cases q115 : bget t i = 115
+  · rw [q115] at a3
+    have IB := t322_ok L (by omega) Wd W1
+    rw [r5]
+    simp only [q115, ite_true, opnd, a3, Option.bind_some, show ¬ (([115] : W) = [2]) by decide, show ¬ (([115] : W) = [ARM]) by decide, show ([115] : W) = [PRP] from rfl, ite_false, IB]
+    by_cases hB : isB ss (want s) = true
+    · simp only [hB, ite_true]
+      have es : (⟨s.env, s.stk, s.e, 0, s.l⟩ : St) = s := by cases s; simp_all
+      have G := goes_same hu H S hh he (.inl ⟨rfl, rfl⟩) (t0 t i) (fun _ _ _ h => ⟨h, rfl⟩) (fun _ _ _ _ => ⟨rfl, rfl⟩)
+      rw [es] at G
+      exact .inr ⟨by simp, _, G, by omega, bound, rfl⟩
+    · simp only [hB, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]; exact t210_sh _ _ _ _ _
+  simp only [q115, ite_false]
   by_cases hia : inArgs s = true
   · simp only [g8.2 hia, ite_true]
     by_cases q2 : bget t i = 2
     · rw [q2] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, true_or]; exact rej0 _
     by_cases q32 : bget t i = 32
     · rw [q32] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([32] : W) = [2]) by decide, ite_false]; exact rej0 _
-    rw [O q2 q32]
+    by_cases q9 : bget t i = ARM
+    · rw [q9] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([ARM] : W) = [2]) by decide, ite_false, true_or]; exact rej0 _
+    rw [O q2 q32 q9 q115]
     cases ea : arity (bget t i) with
     | none => exact rej0 _
     | some n => rw [ea] at T; simp only [Option.bind_some, T.2.2, q43, ite_false, hia, ite_true]; exact rej0 _
@@ -175,9 +192,12 @@ theorem t224_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
   simp only [q2, ite_false]
   by_cases q32 : bget t i = 32
   · rw [q32] at a3; simp only [opnd, a3, Option.bind_some, ite_true, hia, show ¬ (([32] : W) = [2]) by decide, ite_false, q32, Bool.false_eq_true]
-    exact .inr ⟨rfl, _, goes_push hu H (k := .cond) rfl (by simp) (.inr T1) (by simp [isArg]) 0 _, by omega, bound, rfl⟩
+    exact .inr ⟨rfl, _, goes_push hu H (k := .cond) rfl (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) 0 _, by omega, bound, rfl⟩
   simp only [q32, ite_false]
-  rw [O q2 q32]
+  by_cases q9 : bget t i = 109
+  · simp only [q9, ite_true]; rw [e2]; exact t320_ok ht hu Wd H hc0 hia q9 o
+  simp only [q9, ite_false]
+  rw [O q2 q32 q9 q115]
   cases ea : arity (bget t i) with
   | none => rw [ea] at T; simp only [T, ite_true, Option.bind_none]; exact t209_rej _ _ _ _ _ _ _ _
   | some n =>

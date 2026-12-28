@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); V = os.path.dirname(H); TOP = os.path.abspath(f"{V}/../../.."); LIST = f"{H}/stages.txt"
 # SET -> the stage that must refuse every refused program of the set
 SAFETY = {"alias": "owner", "cap_regress": "c-parser", "def_cap": "c-parser", "def_cap/locals": "c-codegen", "strictgaps/g": "name", "strictgaps/al": "name"}
-EXCEPT = {"strictgaps/g14": "parser"}   # two defs of one name: the parser looks names up
+EXCEPT = {"strictgaps/g14": "parser", "strictgaps/al1": "types", "strictgaps/al2": "types"}   # two defs of one name: the parser looks names up; `def true`: a value of `Bool`
 sha = lambda b: hashlib.sha256(b).hexdigest()[:12]
 def part(f, end, argv):
     """the names a test script defines before its first line that matches `end`: its programs"""

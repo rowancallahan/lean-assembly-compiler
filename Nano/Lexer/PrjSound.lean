@@ -610,4 +610,30 @@ theorem t273_sound (t : Buf) (L : t.length < 16777216) (h : t273 t ≠ []) : prj
     rw [g2]; exact ⟨by rw [g1, Option.bind_some, ite_eq_left (by simpa using hl)], hl⟩
   · rw [ite_eq_right hs] at h; exact absurd rfl h
 
+theorem noPrj_plain : ∀ (f : Nat) (ts : W), plain f ts = true → noPrj f ts = true
+  | 0, _, h => by cases h
+  | f + 1, ts, h => by
+    cases ts with
+    | nil => rfl
+    | cons k l =>
+      cases hs : splitTok (k :: l) with
+      | none => cases plain_none h hs
+      | some q =>
+        obtain ⟨a, r⟩ := q
+        obtain ⟨-, -, h3, -, -⟩ := plain_cons h hs
+        have : (r.head? == some 55) = false := beq_eq_false_iff_ne.2 (plain_hd h3 (.inl rfl))
+        simp only [noPrj, hs, this, Bool.and_false, Bool.not_false, Bool.true_and]; exact noPrj_plain f r h3
+
+/-- **both stages, with the scan before them** -/
+theorem t352_sound (t : Buf) (L : t.length < 16777216) (h : t352 t ≠ []) : (dots t).bind prj = some (t352 t) ∧ (t352 t).length < 16777216 := by
+  unfold t352 at h ⊢
+  split at h
+  · rename_i e; rw [ite_eq_left e]
+    have P := t351_ok L 16777216 (t.length + 1) 0 (by simp) (by simp) (beq_iff_eq.1 e)
+    simp only [UInt64.toNat_zero, List.drop_zero] at P
+    rw [dots_id P L, Option.bind_some]; unfold prj; rw [ite_eq_left (noPrj_plain _ _ P)]; exact ⟨rfl, L⟩
+  · rename_i e; rw [ite_eq_right e]
+    have hd := t162_sound t L (by intro e; rw [e] at h; exact h (by decide))
+    rw [hd.1, Option.bind_some]; exact t273_sound _ hd.2 h
+
 end PrjSpec

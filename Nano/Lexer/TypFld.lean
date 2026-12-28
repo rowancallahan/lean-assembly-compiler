@@ -38,21 +38,22 @@ theorem t200_ge (ht : t.length < 16777216) : ∀ (n : Nat) (i b : UInt64), t200 
           exact this.imp id (by omega)
         · exact .inl rfl
 
-/-- `t203`: the field named by the piece at `i` -/
-theorem t203_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i : UInt64} {m r p : W} {ps : List W} (hi : 0 < i.toNat)
+/-- `t203`: the row (a field, a constructor) named by the piece at `i` -/
+theorem t203_gen {α : Type} {R : α → UInt64 → UInt64 → Prop} {key : α → W} (hR : ∀ f x p, R f x p → Nm t x (key f)) (ht : t.length < 16777216) (hu : u.length < 33554432) {i : UInt64} {m r p : W} {ps : List W} (hi : 0 < i.toNat)
     (H : identTok (t.drop i.toNat) = some (m, r)) (hp : pieces m = p :: ps) :
-    ∀ (l : List Fld) (n : Nat) (a b : UInt64), l.length < n → 0 < a.toNat → Rows (FldR t ss P) u a b l →
-      match l.findIdx? (fun f => f.name == p) with
+    ∀ (l : List α) (n : Nat) (a b : UInt64), l.length < n → 0 < a.toNat → Rows R u a b l →
+      match l.findIdx? (fun f => key f == p) with
       | none => t203 n t u i a b = 0
       | some k => ∃ f x q, l[k]? = some f ∧ t203 n t u i a b ≠ 0 ∧ (t203 n t u i a b).toNat = a.toNat + 2 * k ∧ At u (t203 n t u i a b).toNat [x, q] ∧
-          TyR P f.ty q ∧ PathAt t (t200 16777216 t i x) ps
+          R f x q ∧ PathAt t (t200 16777216 t i x) ps
   | [], n + 1, a, b, _, _, H' => by cases H'; simp [t203]
   | _, 0, _, _, hn, _, _ => by omega
   | f :: l, n + 1, a, b, hn, ha, H' => by
     have L := H'.lt hu
     cases H' with | cons h1 h2 h3 =>
     rename_i x q
-    obtain ⟨-, ⟨mb, rb, N0, N1, N2⟩, h4, -⟩ := h2
+    have h4 := h2
+    obtain ⟨mb, rb, N0, N1, N2⟩ := hR _ _ _ h2
     rw [N0] at N2
     have T := t200_ok ht 16777216 i x m r mb rb (by omega) hi H N1 N2
     have r0 := h1.rd0 (by simp); simp only [List.getD_cons_zero] at r0
@@ -65,8 +66,8 @@ theorem t203_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i : UInt6
       simp only [hz, ite_true, ne, ite_false]
       have a2 : (a + 2).toNat = a.toNat + 2 := by
         have := h1.lt; simp only [List.length_cons, List.length_nil] at this; rw [toU (by simp; omega)]; rfl
-      have IH := t203_ok ht hu hi H hp l n (a + 2) b (by simp at hn; omega) (by omega) h3
-      cases e : l.findIdx? (fun f => f.name == p) with
+      have IH := t203_gen hR ht hu hi H hp l n (a + 2) b (by simp at hn; omega) (by omega) h3
+      cases e : l.findIdx? (fun f => key f == p) with
       | none => rw [e] at IH; simpa using IH
       | some k =>
         rw [e] at IH; obtain ⟨f', x', q', i1, i2, i3, i4⟩ := IH
@@ -77,6 +78,18 @@ theorem t203_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i : UInt6
       rw [hp] at T1; injection T1 with T1 T3; subst T1 T3
       simp only [hz, ite_false, ite_true]
       exact ⟨f, x, q, rfl, a0, by omega, h1, h4, T2⟩
+
+/-- `t203`: the field named by the piece at `i` -/
+theorem t203_ok (ht : t.length < 16777216) (hu : u.length < 33554432) {i : UInt64} {m r p : W} {ps : List W} (hi : 0 < i.toNat)
+    (H : identTok (t.drop i.toNat) = some (m, r)) (hp : pieces m = p :: ps) (l : List Fld) (n : Nat) (a b : UInt64) (hn : l.length < n) (ha : 0 < a.toNat) (H' : Rows (FldR t ss P) u a b l) :
+      match l.findIdx? (fun f => f.name == p) with
+      | none => t203 n t u i a b = 0
+      | some k => ∃ f x q, l[k]? = some f ∧ t203 n t u i a b ≠ 0 ∧ (t203 n t u i a b).toNat = a.toNat + 2 * k ∧ At u (t203 n t u i a b).toNat [x, q] ∧
+          TyR P f.ty q ∧ PathAt t (t200 16777216 t i x) ps := by
+  have T := t203_gen (key := Fld.name) (fun _ _ _ h => h.2.1) ht hu hi H hp l n a b hn ha H'
+  split at T
+  · exact T
+  · obtain ⟨f, x, q, h1, h2, h3, h4, h5, h6⟩ := T; exact ⟨f, x, q, h1, h2, h3, h4, h5.2.2.1, h6⟩
 
 theorem flds_len (hu : u.length < 33554432) {c a b} (H : Rows (FldR t ss P) u a b (flds ss c)) :
     (flds ss c).length < 16777216 := by
@@ -260,11 +273,18 @@ theorem t264_ok (ht : t.length < 16777216) (hu : u.length < 33554432) (Wd : Worl
       · rcases hc with ⟨-, rfl⟩ | ⟨c2, hP⟩
         · have g := Wd.base.get 14 (by simp)
           rw [← r4, BufL.bget_eq_getD, show ((10 : UInt64) + 4).toNat = 14 by decide, g]; decide
-        · exfalso
-          have : c - 2 < P.length := (List.getElem?_eq_some_iff.1 hP).1
+        · have : c - 2 < P.length := (List.getElem?_eq_some_iff.1 hP).1
           rw [Wd.len] at this
           have e : ss[c - 2]? = some ss[c - 2] := List.getElem?_eq_getElem this
-          exact Wd.ne _ _ e (by simpa [flds, row, show ¬ c < 2 by omega, e] using hf)
+          have hf' : (ss[c - 2]).flds = [] := by simpa [flds, row, show ¬ c < 2 by omega, e] using hf
+          rcases Wd.en _ _ _ hP e with ⟨-, h, -⟩ | ⟨h, -⟩
+          · exact absurd hf' h
+          · obtain ⟨x, y, h1, h2⟩ := Wd.qf _ _ _ hP e h
+            have q : bget u (cp + 4) = if (ss[c - 2]).eq then 11 else 10 := by
+              have hl := congrArg List.length h1; simp only [List.length_append, List.length_singleton] at hl
+              have : (cp + 4).toNat = x.length := by rw [UInt64.toNat_add, h2]; simp; omega
+              rw [BufL.bget_eq_getD, this, h1]; simp
+            rw [← r4, q]; split <;> decide
       · have := LL.2 hf; omega
     have ev : (a + (d - 49) * 2).toNat = a.toNat + 2 * (digit p + lastd p - 1) := by
       have : (d - 49).toNat = d.toNat - 49 := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simpa using D2))

@@ -7,21 +7,21 @@ namespace TypeRec
 open DsSpec TypSpec TypSound ParSpec
 variable {ss : List S} {ds : List D}
 
-/-- from `ts` on, `r` is reached token by token, without a `structure` -/
+/-- from `ts` on, `r` is reached token by token, without a `structure` or `inductive` -/
 inductive Eat : W → W → Prop
   | nil {ts} : Eat ts ts
-  | tok {ts a r r' : W} (h : splitTok ts = some (a, r)) (n : a ≠ [STR]) (H : Eat r r') : Eat ts r'
+  | tok {ts a r r' : W} (h : splitTok ts = some (a, r)) (n : a ≠ [STR] ∧ a ≠ [IND]) (H : Eat r r') : Eat ts r'
 theorem Eat.trans {a b c : W} (h : Eat a b) (g : Eat b c) : Eat a c := by
   induction h with
   | nil => exact g
   | tok h n _ ih => exact .tok h n (ih g)
-theorem Eat.kw (k : UInt64) (h : (k != 5 && k != 14 && k != STR) = true) {r r' : W} (H : Eat r r') : Eat (k :: r) r' := by
-  simp at h; exact .tok (a := [k]) (by simp [splitTok, h.1.1, h.1.2]) (by simp [h.2]) H
+theorem Eat.kw (k : UInt64) (h : (k != 5 && k != 14 && k != STR && k != IND) = true) {r r' : W} (H : Eat r r') : Eat (k :: r) r' := by
+  simp at h; exact .tok (a := [k]) (by simp [splitTok, h.1.1.1, h.1.1.2]) (by simp [h.1.2, h.2]) H
 theorem Eat.name {ts n r r' : W} (h : TypSpec.name ts = some (n, r)) (H : Eat r r') : Eat ts r' := by
   simp only [TypSpec.name, Option.bind_eq_some_iff, Prod.exists] at h
   obtain ⟨a, b, h1, h2⟩ := h
   split at h2
-  · cases h2; rename_i e; exact .tok h1 (by rintro rfl; simp [STR] at e) H
+  · cases h2; rename_i e; exact .tok h1 (by constructor <;> (rintro rfl; simp [STR, IND] at e)) H
   · cases h2
 theorem Eat.len {a b : W} (h : Eat a b) : b.length ≤ a.length := by
   induction h with
@@ -47,14 +47,25 @@ theorem fin_eat {s : St} {t : Nat} {b : Bool} {w0 r0 w r : W} {s' : St} (h : ((d
 theorem fin2_eat {s : St} {t : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s t).map fun (w', s2) => (w0 ++ w', s2, r0)) = some (w, s', r)) : r = r0 := by
   simp only [Option.map_eq_some_iff, Prod.mk.injEq, Prod.exists] at h
   obtain ⟨_, _, _, _, _, h⟩ := h; exact h.symm
-theorem arity_kw {k : UInt64} {n : Nat} (h : arity k = some n) : k ≠ STR := by rintro rfl; simp [arity, STR] at h
+theorem arity_kw {k : UInt64} {n : Nat} (h : arity k = some n) : k ≠ STR ∧ k ≠ IND := by constructor <;> (rintro rfl; simp [arity, STR, IND] at h)
 
+theorem arm_eat {env : List (W × Nat)} {c : Nat} : ∀ (f : Nat) {seen l : List Nat} {ts r : W}, arm ss env c f seen ts = some (l, r) → Eat ts r
+  | 0, _, _, _, _, h => by cases h
+  | f + 1, seen, l, ts, r, h => by
+    simp only [arm, Option.bind_eq_some_iff, Prod.exists] at h
+    obtain ⟨a, r1, h1, c', i, -, h⟩ := h
+    split at h
+    · cases h
+    split at h
+    · cases h; exact .name h1 (.kw 33 (by decide) .nil)
+    · exact .name h1 (.kw 18 (by decide) (arm_eat f h))
+    · cases h
 theorem opnd_eat {s : St} {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w, s', r)) : Eat ts r := by
   unfold opnd at H
-  simp only [Option.bind_eq_some_iff, Prod.exists] at H
-  obtain ⟨a, r0, h0, H⟩ := H
-  split at H
-  · rename_i ha; refine .tok h0 (by rw [ha]; decide) ?_
+  obtain ⟨⟨a, r0⟩, h0, H⟩ := Option.bind_eq_some_iff.1 H
+  simp only at H
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
     split at H
     · cases H
     · split at H
@@ -78,16 +89,30 @@ theorem opnd_eat {s : St} {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w,
         · simp only [Option.bind_eq_some_iff, Prod.exists] at H
           obtain ⟨y, r3, h3, c, -, H⟩ := H
           split at H
-          · cases H; exact .name h1 (.kw 8 (by decide) (.name h3 (.kw 9 (by decide) .nil)))
+          · split at H <;> (cases H; exact .name h1 (.kw 8 (by decide) (.name h3 (.kw 9 (by decide) .nil))))
           · cases H
         · cases H
-  split at H
-  · rename_i ha; refine .tok h0 (by rw [ha]; decide) ?_
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
+    split at H
+    · cases H
+    · split at H
+      · split at H
+        · cases H
+        · simp only [Option.map_eq_some_iff, Prod.exists] at H
+          obtain ⟨l, r1, h1, H⟩ := H
+          split at H <;> (cases H; exact arm_eat _ h1)
+      · cases H
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
+    split at H <;> cases H; exact .nil
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
     split at H
     · cases H
     · cases H; exact .nil
-  split at H
-  · rename_i ha; refine .tok h0 (by rw [ha]; decide) ?_
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
     split at H
     · split at H
       · rename_i e; subst e
@@ -111,17 +136,19 @@ theorem opnd_eat {s : St} {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w,
           exact .kw _ (by decide) (.name hn (fldEq_eat hf))
       · cases H; exact .nil
     · cases H
-  split at H
-  · rename_i ha; rw [fin_eat H]; exact .tok h0 (by rintro rfl; simp [STR] at ha) .nil
-  split at H
-  · rename_i ha; refine .tok h0 (by rw [ha]; decide) ?_
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · rw [fin_eat H]; exact .tok h0 (by constructor <;> (rintro rfl; simp [STR, IND] at ha)) .nil
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by rw [ha]; decide) ?_
     split at H
     · rw [fin_eat H]; exact .kw 31 (by decide) .nil
     · cases H
-  split at H
-  · rename_i ha; refine .tok h0 (by rintro rfl; simp [STR] at ha) ?_
+  replace H := ite_some H; rcases H with ⟨ha, H⟩ | ⟨-, H⟩
+  · refine .tok h0 (by constructor <;> (rintro rfl; simp [STR, IND] at ha)) ?_
     split at H
     · rw [fin_eat H]; exact .nil
+    split at H
+    · rw [fin2_eat H]; exact .nil
     · split at H
       · split at H
         · cases H
@@ -133,7 +160,10 @@ theorem opnd_eat {s : St} {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w,
       · split at H
         · cases H
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
-          obtain ⟨_, -, _, -, H⟩ := H; cases H; exact .nil
+          obtain ⟨_, -, H⟩ := H
+          split at H
+          · cases H
+          · obtain ⟨_, -, H⟩ := Option.map_eq_some_iff.1 H; cases H; exact .nil
       · cases H
   · split at H
     · simp only [Option.bind_eq_some_iff] at H
@@ -144,9 +174,9 @@ theorem opnd_eat {s : St} {ts w r : W} {s' : St} (H : opnd ss ds s ts = some (w,
       · split at H <;> cases H; exact .nil
     · cases H
 
-theorem isOp_kw {k : UInt64} (h : isOp k = true) : (k != 5 && k != 14 && k != STR) = true := by
+theorem isOp_kw {k : UInt64} (h : isOp k = true) : (k != 5 && k != 14 && k != STR && k != IND) = true := by
   simp only [Bool.and_eq_true, bne_iff_ne]
-  refine ⟨⟨?_, ?_⟩, ?_⟩ <;> (rintro rfl; revert h; decide)
+  refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩ <;> (rintro rfl; revert h; decide)
 theorem oper_eat {s : St} {k : UInt64} {r0 w r : W} {s' : St} (H : oper ss s k r0 = some (w, s', r)) : Eat (k :: r0) r := by
   unfold oper at H
   split at H
@@ -157,10 +187,23 @@ theorem oper_eat {s : St} {k : UInt64} {r0 w r : W} {s' : St} (H : oper ss s k r
   split at H
   · cases H
   split at H
-  · split at H <;> cases H; rename_i e; subst e; exact .kw _ (by decide) .nil
+  · split at H <;> cases H; rename_i e; rw [e.1]; exact .kw _ (by decide) .nil
+  · split at H
+    · cases H
+    rename_i e; simp only [not_or, ne_eq, Decidable.not_not] at e; rw [e.1]
+    split at H
+    · rename_i e2; cases H
+      cases r0 with
+      | nil => cases e2
+      | cons x r0 => simp only [List.head?_cons, Option.some.injEq] at e2; subst e2; exact .kw _ (by decide) (.kw _ (by decide) .nil)
+    · simp only [Option.map_eq_some_iff, Prod.exists] at H
+      obtain ⟨l, r1, h1, H⟩ := H
+      split at H <;> (cases H; exact .kw _ (by decide) (arm_eat _ h1))
   · split at H <;> cases H; rename_i e; subst e; exact .kw _ (by decide) .nil
   · split at H
-    · cases H; rename_i e; rcases e with rfl | rfl | rfl <;> exact .kw _ (by decide) .nil
+    · rename_i e; subst e; split at H <;> cases H; exact .kw _ (by decide) .nil
+    split at H
+    · rename_i e; split at H <;> cases H; rcases e with rfl | rfl | rfl <;> exact .kw _ (by decide) .nil
     · split at H <;> cases H; rename_i e; subst e; exact .kw _ (by decide) .nil
   · split at H <;> cases H; rename_i e; subst e; exact .kw _ (by decide) .nil
   · split at H
@@ -267,7 +310,7 @@ theorem clause_eat {step : Bool} {cs : List Nat} {res : Nat} {ts w r : W} (h : c
       · split at h2 <;> cases h2
         rename_i e
         have t1 : r1 = [10, 5, 1, 0, 0, 0, 0, 0, 0, 0] ++ r1.drop 10 := by rw [← e.2, List.take_append_drop]
-        refine .tok h1 (by rintro rfl; simp [STR] at e) ?_
+        refine .tok h1 (by constructor <;> (rintro rfl; simp [STR, IND] at e)) ?_
         generalize r1.drop 10 = q at t1; subst t1
         exact .kw 10 (by decide) (.tok (a := [5, 1, 0, 0, 0, 0, 0, 0, 0]) (r := q) (by simp [splitTok]) (by decide) .nil)
       · split at h2 <;> cases h2
@@ -354,14 +397,14 @@ theorem plain_hdr : ∀ (ts : W) (d : Nat) {w r : W}, plainTy d ts = (w, r) → 
     · cases h; exact ⟨rfl, .nil, .nil⟩
     · split at h
       · rename_i hk
-        have hk' : (k != 5 && k != 14 && k != STR) = true := by
+        have hk' : (k != 5 && k != 14 && k != STR && k != IND) = true := by
           simp only [Bool.and_eq_true, bne_iff_ne]
-          refine ⟨⟨?_, ?_⟩, ?_⟩ <;> (rintro rfl; revert hk; decide)
+          refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩ <;> (rintro rfl; revert hk; decide)
         cases hp : plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) t with
         | mk w1 r1 =>
         obtain ⟨g1, g2, g3⟩ := plain_hdr t _ hp
         rw [hp] at h; cases h
-        exact ⟨by rw [g1]; rfl, (Header.kw k (by simp only [Bool.and_eq_true] at hk' ⊢; exact hk'.1)).app g2, .kw k hk' g3⟩
+        exact ⟨by rw [g1]; rfl, (Header.kw k (by simp only [Bool.and_eq_true] at hk' ⊢; exact hk'.1.1)).app g2, .kw k hk' g3⟩
       · cases h; exact ⟨rfl, .nil, .nil⟩
 theorem ty_hdr (R : Rel rs ss) {ts w r : W} {c : Nat} (h : ty ss ts = some (c, w, r)) : ∃ a, ts = a ++ r ∧ Header rs a w ∧ Eat ts r := by
   unfold ty at h
@@ -472,7 +515,7 @@ theorem recs_eat {ts r : W} (E : Eat ts r) {x : List Rec} (h : ∀ g, r.length <
     obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
     cases ts with
     | nil => cases e
-    | cons k t => simp only [recs, e, Option.bind_some, n, ite_false]; exact ih h g (by omega)
+    | cons k t => simp only [recs, e, Option.bind_some, n.1, n.2, ite_false]; exact ih h g (by omega)
 theorem declared_eat {ts r : W} (E : Eat ts r) {x : List W} (h : ∀ g, r.length < g → declared g r = x) : ∀ g, ts.length < g → declared g ts = x := by
   induction E with
   | nil => exact h
@@ -481,7 +524,26 @@ theorem declared_eat {ts r : W} (E : Eat ts r) {x : List W} (h : ∀ g, r.length
     have := splitTok_app e; have l := splitTok_len e
     have hl : ts.length = a.length + r.length := by rw [this, List.length_append]
     obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
-    simp only [declared, e, n, ite_false]; exact ih h g (by omega)
+    simp only [declared, e, n.1, n.2, or_self, ite_false]; exact ih h g (by omega)
+
+theorem names_src : ∀ (f : Nat) {ts r : W} {ns : List W}, names f ts = (ns, r) → (ns.map fun n => chars n.tail).flatMap wd = ns.flatten
+  | 0, ts, r, ns, h => by simp only [names] at h; cases h; rfl
+  | f + 1, ts, r, ns, h => by
+    simp only [names] at h
+    split at h
+    · rename_i n r1 hn
+      cases hp : names f r1 with
+      | mk ns1 r2 =>
+      rw [hp] at h; cases h
+      rw [List.map_cons, List.flatMap_cons, names_src f hp, (name_self hn).2.2, List.flatten_cons]
+    · cases h; rfl
+/-- an enum's record has the words of its declaration -/
+theorem recE_src {n : W} {cs : List W} {w : UInt64} (hn : wd (chars n.tail) = n) (hc : (cs.map fun c => chars c.tail).flatMap wd = cs.flatten)
+    (hw : w = WHE ∨ w = 116 ∨ w = 118) : (recE n cs w).src = [IND] ++ n ++ [w] ++ cs.flatten := by
+  by_cases e : [IND] ++ n ++ [w] ++ cs.flatten = DotSpec.BOOL
+  · simp only [Rec.src, recE, e, ite_true]
+  · have q : (eqOf w).word = w := by rcases hw with rfl | rfl | rfl <;> decide
+    simp only [Rec.src, recE, e, ite_false, hn, hc, q]
 
 /-! ## what the parser reads -/
 theorem reads_u : Reads [3] .uw := fun f rest h => by
@@ -588,11 +650,55 @@ theorem top_recs : ∀ (f : Nat) {rs : List Rec} {ss : List S} {ds : List D} {ts
           refine .decl _ (fun q hq e => R.none (okVar_none ok.1) q hq (by rw [e]; exact n3)) ?_
           rw [show rs ++ recOf rs ss n fs :: new = rs ++ [recOf rs ss n fs] ++ new by simp]; exact g2
         · obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
-          simp only [declared, e0, ite_true, hn]
+          simp only [declared, e0, true_or, ite_true, hn]
           rw [declared_eat (.name hn (.kw WHE (by decide) d2)) g3 g (by simp at hg; omega)]
           simp [recOf, n3]
       · cases h
     · split at h
+      · rename_i hk; subst hk
+        split at h
+        · cases h
+        split at h
+        · rename_i w r1
+          cases hp : names (r1.length + 1) r1 with
+          | mk cs r2 =>
+          rw [hp] at h; simp only at h
+          split at h
+          · cases h
+          rename_i bad; simp only [not_or, not_and, Decidable.not_not, ne_eq] at bad
+          have hw : w = WHE ∨ w = 116 ∨ w = 118 := by
+            rcases Classical.em (w = WHE) with a | a
+            · exact .inl a
+            · rcases Classical.em (w = 116) with b | b
+              · exact .inr (.inl b)
+              · exact .inr (.inr (bad.1 a b))
+          obtain ⟨d1, -, d2⟩ := names_hdr _ hp
+          have G' : ∀ r ∈ rs ++ [recE n cs w], Reads r.words r.stands := fun r hr => by
+            rcases List.mem_append.1 hr with hr | hr
+            · exact G r hr
+            · rw [List.mem_singleton.1 hr]; exact reads_u
+          have R' : Rel (rs ++ [recE n cs w]) (ss ++ [mkE n cs (w != WHE)]) :=
+            ⟨by simp only [List.map_append, R.name, List.map_cons, List.map_nil, recE, n3, mkE], by simp only [List.map_append, R.words, List.map_cons, List.map_nil, recE, mkE]⟩
+          obtain ⟨new, g1, g2, g3, g4⟩ := top_recs f R' G' h
+          have hl := d2.len
+          have l1 : ts.length = n.length + (r1.length + 1) := by rw [n1, List.length_append]; rfl
+          have e0 : splitTok (IND :: ts) = some ([IND], ts) := by simp [splitTok, IND]
+          have e1 : ([IND] : W) ≠ [STR] := by decide
+          refine ⟨recE n cs w :: new, fun g hg => ?_, ?_, fun g hg => ?_, by simpa using g4⟩
+          · obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
+            simp only [recs, e0, Option.bind_some, e1, ite_false, ite_true, hn, hp]
+            rw [g1 g (by simp at hg; omega)]; simp
+          · have src : (recE n cs w).src ++ r2 = IND :: ts := by
+              rw [recE_src n3 (names_src _ hp) hw, List.append_assoc _ _ r2, ← d1, n1]; simp
+            rw [← src]
+            refine .decl _ (fun q hq e => R.none (okVar_none ok.1) q hq (by rw [e]; exact n3)) ?_
+            rw [show rs ++ recE n cs w :: new = rs ++ [recE n cs w] ++ new by simp]; exact g2
+          · obtain ⟨g, rfl⟩ : ∃ g', g = g' + 1 := ⟨g - 1, by omega⟩
+            simp only [declared, e0, or_true, ite_true, hn]
+            rw [declared_eat (.name hn (.kw w (by rcases hw with rfl | rfl | rfl <;> decide) d2)) g3 g (by simp at hg; omega)]
+            simp [recE, n3]
+        · cases h
+      split at h
       rotate_left
       · cases h
       rename_i hk; subst hk
@@ -658,7 +764,7 @@ theorem noTy_eat : ∀ (f : Nat) (ts : W), noTy f ts = true → Eat ts []
     · cases h
     · rename_i a r e
       simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
-      exact .tok e (by rintro rfl; exact h.1.1 (by decide)) (noTy_eat f r h.2)
+      exact .tok e (by constructor <;> (rintro rfl; exact h.1.1 (by decide))) (noTy_eat f r h.2)
 theorem ds_eq (ws : W) : DsSpec.ds ws = (beforeTypes ws).bind tyDs := by simp only [DsSpec.ds, beforeTypes, Option.bind_assoc]
 
 /-- **every program nano's front end accepts has its type records, and they describe it**.  PROVED FROM THE WORDS THE TYPES STAGE READS

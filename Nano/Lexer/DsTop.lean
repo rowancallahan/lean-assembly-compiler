@@ -21,8 +21,9 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨b3, hb3, h2''⟩ := Option.bind_eq_some_iff.1 h2''
   unfold dsQ at h2''
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
+  obtain ⟨c', hc', h3⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hb') hb3) hc) hv) h4
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hb') hb3) hc) hc') hv) h4
   obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
@@ -69,11 +70,11 @@ theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLX t) (h : t10 t
 `ds` is the identity -/
 theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokL ts toks) (hm : noMatch (ts.length + 1) ts = true)
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
-    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true)
+    (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) 
     (ha : AscSpec.noAsc (ts.length + 1) ts = true) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) : ds ts = some ts := by
-  unfold ds PropSpec.props; rw [props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw ho hf, Option.bind_some]
+  unfold ds PropSpec.props; rw [props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf, Option.bind_some]
   unfold AscSpec.dsA; rw [ite_eq_left ha, Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   unfold TypSpec.tyDs; rw [ite_eq_left hy]

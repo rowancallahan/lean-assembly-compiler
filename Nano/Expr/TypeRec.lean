@@ -1,10 +1,10 @@
-/- Nano/Expr/TypeRec: THE TYPE RECORD.  nano's theorem speaks about a program in which every structure is a pair of its fields
-(`TypSpec`).  `typeRecs` says which pair is which structure: one record per declared type, in order, with the type that stands for it.
+/- Nano/Expr/TypeRec: THE TYPE RECORD.  nano's theorem speaks about a program in which every structure is a pair of its fields and every
+enum a number (`TypSpec`).  `typeRecs` says which pair is which structure and which number which constructor: one record per declared type, in order, with the type that stands for it.
 Specification only: nano's own code does not use it.  What is proved about it: Nano/Expr/TypeRecP.lean.
 ENCODING.  How a value of a user's type looks from outside (memory, output) is not decided (Testing/notes/MUST_FIX_TYPE_ENCODING.md):
 `Encoding.undefined`.  It is a value in Lean, not a byte, and nothing writes it.  Nothing needs it: a program is `List UInt8 → List UInt8`
 (`main_bytes`).  A feature that would need it must refuse the program instead.
-ENUMS: a new kind of declaration is one more constructor of `Decl` (its constructors in order), a line in `src` and one in `recs`. -/
+A new kind of declaration is one more constructor of `Decl`, a line in `src` and one in `recs`. -/
 import Nano.Expr.ExprSpec
 namespace TypeRec
 open DsSpec TypSpec ParSpec
@@ -20,13 +20,23 @@ inductive FieldTy
   | named (name : List UInt64)
   deriving DecidableEq, Repr
 
-/-- a declaration as written -/
-inductive Decl
-  | struct (fields : List (List UInt64 × FieldTy))
+/-- which `==` an enum has: none, `deriving DecidableEq`, or `deriving BEq` alone -/
+inductive Equality
+  | none
+  | decidableEq
+  | beq
   deriving DecidableEq, Repr
 
-/-- names are lists of characters.  `stands`: the type that takes its place in the theorem's program, a nested pair; `words`: the
-same as the types stage writes it, `( UInt64 × UInt64 )` -/
+/-- a declaration as written.  `enum`: its constructors in order; constructor `i` is the number `i` (`TypSpec.ctrW`).  `bool`: Lean's `Bool`,
+which the text does not declare: a program that uses it gets this row first, `false` is 0 and `true` is 1 -/
+inductive Decl
+  | struct (fields : List (List UInt64 × FieldTy))
+  | enum (ctors : List (List UInt64)) (eq : Equality)
+  | bool
+  deriving DecidableEq, Repr
+
+/-- names are lists of characters.  (`Bool` has the name `%`).  `stands`: the type that takes its place in the theorem's program, a nested pair or `UInt64`;
+`words`: the same as the types stage writes it, `( UInt64 × UInt64 )` -/
 structure Rec where
   name : List UInt64
   decl : Decl
@@ -43,9 +53,14 @@ def chars : W → List UInt64
   | _ => []
 def FieldTy.words : FieldTy → W | .u64 => [3] | .named n => wd n
 def fieldW (f : List UInt64 × FieldTy) : W := wd f.1 ++ [8] ++ f.2.words
-/-- the declaration's own words in the program: `structure P where x : UInt64 …` -/
+/-- the word after an enum's name -/
+def Equality.word : Equality → UInt64 | .none => WHE | .decidableEq => 116 | .beq => 118
+def eqOf (w : UInt64) : Equality := if w = 116 then .decidableEq else if w = 118 then .beq else .none
+/-- the declaration's own words in the program: `structure P where x : UInt64 …`, `inductive C where red green …` -/
 def Rec.src (r : Rec) : W := match r.decl with
   | .struct fs => [STR] ++ wd r.name ++ [WHE] ++ fs.flatMap fieldW
+  | .enum cs q => [IND] ++ wd r.name ++ [q.word] ++ cs.flatMap wd
+  | .bool => DotSpec.BOOL
 
 /-! ## computing the records -/
 /-- a nested pair -/
@@ -53,13 +68,18 @@ def pairs : List Sh → Sh
   | [] => .uw
   | [a] => a
   | a :: l => .p a (pairs l)
-/-- the type code `c` of the types stage: 1 is `UInt64`, `k + 2` is structure `k` -/
+/-- the type code `c` of the types stage: 1 is `UInt64`, `k + 2` is declaration `k` -/
 def fieldTy (rs : List Rec) (c : Nat) : FieldTy := match rs[c - 2]? with | some r => if c < 2 then .u64 else .named r.name | none => .u64
 def fieldSh (rs : List Rec) (c : Nat) : Sh := match rs[c - 2]? with | some r => if c < 2 then .uw else r.stands | none => .uw
 /-- the record of the structure `n` with the fields `fs`, after the types `rs` (`ss`: the same in the types stage) -/
 def recOf (rs : List Rec) (ss : List S) (n : W) (fs : List (W × Nat)) : Rec :=
   { name := chars n.tail, decl := .struct (fs.map fun f => (chars f.1.tail, fieldTy rs f.2)), stands := pairs (fs.map fun f => fieldSh rs f.2),
     words := (mkS ss n fs).type, encoding := .undefined }
+
+/-- the record of the enum `n` with the constructors `cs`; `w`: the word after its name -/
+def recE (n : W) (cs : List W) (w : UInt64) : Rec :=
+  { name := chars n.tail, decl := if [IND] ++ n ++ [w] ++ cs.flatten = DotSpec.BOOL then .bool else .enum (cs.map fun c => chars c.tail) (eqOf w),
+    stands := .uw, words := [3], encoding := .undefined }
 
 /-- the records of the declarations in the words the types stage reads.  The fields are read by the stage's own `TypSpec.decls` -/
 def recs : Nat → List Rec → List S → W → Option (List Rec)
@@ -68,6 +88,9 @@ def recs : Nat → List Rec → List S → W → Option (List Rec)
   | f + 1, rs, ss, ts => (splitTok ts).bind fun (a, r) =>
     if a = [STR] then (name r).bind fun (n, r1) => match r1 with
       | _ :: r2 => (decls ss (r2.length + 1) r2).bind fun (fs, r3) => recs f (rs ++ [recOf rs ss n fs]) (ss ++ [mkS ss n fs]) r3
+      | [] => none
+    else if a = [IND] then (name r).bind fun (n, r1) => match r1 with
+      | w :: r2 => let (cs, r3) := names (r2.length + 1) r2; recs f (rs ++ [recE n cs w]) (ss ++ [mkE n cs (w != WHE)]) r3
       | [] => none
     else recs f rs ss r
 
@@ -80,12 +103,12 @@ def typeRecs (src : List UInt8) : Option (List Rec) :=
   (ExprSpec.lexN src).bind fun ws => (beforeTypes ws).bind fun ts => recs (ts.length + 1) [] [] ts
 
 /-! ## what the records mean for the program -/
-/-- the names after the word `structure`, in order, read token by token (independent of `recs`) -/
+/-- the names after the words `structure` and `inductive`, in order, read token by token (independent of `recs`) -/
 def declared : Nat → W → List W
   | 0, _ => []
   | f + 1, ts => match splitTok ts with
     | none => []
-    | some (a, r) => if a = [STR] then (match name r with | some (n, _) => [n] | none => []) ++ declared f r else declared f r
+    | some (a, r) => if a = [STR] ∨ a = [IND] then (match name r with | some (n, _) => [n] | none => []) ++ declared f r else declared f r
 
 /-- a def's header and the header the types stage writes: every name of a declared type is replaced by the words that stand for it,
 every other token stays -/
@@ -112,12 +135,12 @@ def Reads (w : W) (sh : Sh) : Prop := ∀ f rest, w.length < f → pTyAtom f (w.
 the declarations of the text alone is tested, not proved -/
 structure Describes (rs : List Rec) (src : List UInt8) : Prop where
   /-- `ts`: the program before the types stage, `lo`: after it, which is what the theorem's program is parsed from.  One record per
-  `structure` in `ts`, in the same order; `lo` is `ts` without the declarations and with the records' types for the names (`Lowered`).  A text
-  without structures and field names is unchanged; `IDDEF`: the def of `@` in front -/
+  `structure` and `inductive` in `ts`, in the same order; `lo` is `ts` without the declarations and with the records' types for the names (`Lowered`).  A text
+  without types of its own and field names is unchanged; `IDDEF`: the def of `@` in front -/
   program : ∃ ws ts lo, ExprSpec.lexN src = some ws ∧ beforeTypes ws = some ts ∧ DsSpec.ds ws = some lo ∧
     (declared (ts.length + 1) ts = rs.map fun r => wd r.name) ∧
     ((lo = ts ∧ rs = []) ∨ ∃ o', Lowered [] ts o' rs ∧ (lo = o' ∨ lo = AscSpec.IDDEF ++ o'))
-  /-- the words that stand for a type are read as the nested pair in its record -/
+  /-- the words that stand for a type are read as the shape in its record -/
   pair : ∀ r ∈ rs, Reads r.words r.stands
   /-- no encoding is defined yet -/
   encoding : ∀ r ∈ rs, r.encoding = .undefined

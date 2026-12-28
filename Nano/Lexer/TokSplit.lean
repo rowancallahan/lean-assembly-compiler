@@ -25,4 +25,11 @@ def splitTok : List UInt64 → Option (List UInt64 × List UInt64)
     else if k = 14 then (identTok r).map fun (w, r') => (14 :: w, r')
     else some ([k], r)
 
+/-- a comparison token: `<` 20, `==` 23, `>` 60, `>=` 61, `<=` 62, `!=` 63 -/
+def isCmp (k : UInt64) : Bool := k == 20 || k == 23 || (60 ≤ k && k ≤ 63)
+/-- a token an operand holds at its own depth: a numeral, a name, `+ - * ^^^ / % &&& ||| <<< >>> [ ]`, a prim -/
+def isOpnd : List UInt64 → Bool
+  | k :: _ => k == 5 || k == 14 || (10 ≤ k && k ≤ 12) || k == 22 || (24 ≤ k && k ≤ 31) || (39 ≤ k && k ≤ 47)
+  | [] => false
+
 end DsSpec

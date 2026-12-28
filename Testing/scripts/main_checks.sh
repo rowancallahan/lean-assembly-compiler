@@ -212,7 +212,7 @@ s_arm() {
   # LEAN_NUM_THREADS bounds both lake's job pool and each lean's threads (ARM_JOBS, default 4; was 2).
   local L="lake -f lakefile-arm.toml --packages=lake-packages-arm.json"
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ARM_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
+  local H=${ARM_HEAVY:-"$hc Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc"} J=${ARM_JOBS:-4} m
   ( cd Main
     for m in $H; do
       LEAN_NUM_THREADS=$J $L build $(sed -n 's/^import //p' "../${m//.//}.lean")
@@ -252,7 +252,7 @@ s_x86() {
 # LEAN_NUM_THREADS bounds lake's job pool.
 root_heavy() {
   local hc; hc=$(heavy_cert)   # own line: `local x=$(..)` would hide a failure
-  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SelfSrc Nano.Main.SelfC"} m
+  local H=${ROOT_HEAVY:-"$hc Nano.Expr.CExpr Nano.Expr.SrcFacts Nano.Expr.SrcVal Nano.Expr.SelfSrc Nano.Main.SelfC"} m
   for m in $H; do
     LEAN_NUM_THREADS=${ROOT_JOBS:-4} lake build $(sed -n 's/^import //p' "${m//.//}.lean") >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
     LEAN_NUM_THREADS=${ROOT_HEAVY_THREADS:-2} lake build "$m" >> "$W/root_heavy.build" 2>&1 || { tail -20 "$W/root_heavy.build"; exit 1; }
@@ -401,6 +401,10 @@ s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, abo
   Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
   grep -q '^structnative: OK$' "$W/structnative.out"
 }
+s_enumnative() {  # enums and Bool in nano's own front end vs Lean, the rules and B2.bin, about 10 min (Testing/notes/ENUM_DESIGN.md)
+  Testing/nano/enumnative/run.sh "$W/enumnative" "$SEED" | tee "$W/enumnative.out"
+  grep -q '^enumnative: OK$' "$W/enumnative.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -475,6 +479,7 @@ step type_place s_type_place
 step type_place_struct s_type_place_struct
 step numrule s_numrule
 step structnative s_structnative
+step enumnative s_enumnative
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

@@ -512,11 +512,11 @@ theorem t156_sound : ∀ (n f : Nat) (t : Buf) (x y i : UInt64), t.length < 1677
     have a2 := a.le
     rw [a.sp]
     dsimp only
-    by_cases k : (if (bget t i == 105) = true then t150 t (t0 t i) (t147 t (t0 t i)) x y else 0) = 1
+    by_cases k : (if ((if (bget t i == 107) = true then 105 else bget t i) == 105) = true then t150 t (t0 t i) (t147 t (t0 t i)) x y else 0) = 1
     · rw [ite_eq_left (bT k)] at h; exact absurd rfl h
     rw [ite_eq_right (bN k)] at h
     rw [t156_sound n f t x y _ ht hxy hy a2 (by omega) h, Bool.or_false]
-    by_cases k5 : bget t i = 105
+    by_cases k5 : (if (bget t i == 107) = true then (105 : UInt64) else bget t i) = 105
     · rw [ite_eq_left (bT k5)] at k
       by_cases z : t147 t (t0 t i) = 0
       · rw [t147_none ht z]; simp
@@ -525,8 +525,11 @@ theorem t156_sound : ∀ (n f : Nat) (t : Buf) (x y i : UInt64), t.length < 1677
         have ne : (slice t (t0 t i).toNat (t147 t (t0 t i)).toNat == slice t x.toNat y.toNat) = false := by
           simpa using fun e => k ((t150_eq t _ _ x y ht (by have := b3.lt; rw [← b2] at this; omega) (by have := b3.le; rw [← b2] at this; exact this) hxy hy).2 e)
         simp [ne]
-    · have : (slice t i.toNat (t0 t i).toNat == [105]) = false := by simpa using fun e => k5 ((a.one 105 (by decide) (by decide)).1 e)
-      rw [this]; rfl
+    · have n1 : (slice t i.toNat (t0 t i).toNat == [105]) = false := by
+        simpa using fun e => k5 (by rw [(a.one 105 (by decide) (by decide)).1 e]; rfl)
+      have n2 : (slice t i.toNat (t0 t i).toNat == [107]) = false := by
+        simpa using fun e => k5 (by rw [(a.one 107 (by decide) (by decide)).1 e]; rfl)
+      rw [n1, n2]; rfl
 
 theorem app_ne {o w : Buf} (h : ¬ (bsize (o ++ w) == 0) = true) : o ++ w ≠ [] := by
   intro e; rw [e] at h; exact h rfl

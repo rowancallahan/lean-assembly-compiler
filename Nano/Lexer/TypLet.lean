@@ -136,6 +136,42 @@ theorem t232_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
 theorem slice_split {a b c : Nat} (h1 : a ≤ b) (h2 : b ≤ c) : slice t a c = slice t a b ++ slice t b c := by
   simp only [slice]
   rw [show c - a = (b - a) + (c - b) by omega, List.take_add, List.drop_drop, show a + (b - a) = b by omega]
+theorem head_drop {i : UInt64} {k : UInt64} (h0 : k ≠ 0) : (t.drop i.toNat).head? = some k ↔ bget t i = k := by
+  rcases Nat.lt_or_ge i.toNat t.length with h | h
+  · rw [drop_cons' h, ← BufL.bget_eq_getD]; simp
+  · rw [List.drop_eq_nil_of_le h, BufL.bget_eq_getD, getD_none h]; simp [Ne.symm h0]
+/-- the name at `g` is `$` -/
+theorem mu_ok (ht : t.length < 16777216) {g x : UInt64} {m r : W} (hg : (g + 1).toNat = g.toNat + 1) (h1 : (g + 1).toNat < x.toNat) (h2 : x.toNat ≤ t.length) (hs : slice t g.toNat x.toNat = 14 :: m)
+    (hm : identTok (t.drop (g + 1).toNat) = some (m, r)) : 14 :: m = MUW ↔ bget t (g + 2) = 36 ∧ x = g + 4 := by
+  have l := slice_len (t := t) (show g.toNat ≤ x.toNat by omega) h2
+  rw [hs] at l; simp only [List.length_cons] at l
+  have x4 : x = g + 4 ↔ m.length = 3 := by
+    rw [← UInt64.toNat_inj, toU (by simp; omega)]; simp; omega
+  have g2 : g + 1 + 1 = g + 2 := by rw [UInt64.add_assoc]; rfl
+  obtain ⟨-, C⟩ := name_cases ht hm
+  rw [g2] at C
+  rw [x4]
+  rcases C with ⟨_, rfl⟩ | ⟨b, m', i1, i2, rfl, i3, i4, i5⟩
+  · simp [MUW]
+  · rw [i2]
+    rcases ident_cases i5 with ⟨rfl, _⟩ | ⟨_, _, _, _, rfl, _⟩ <;> simp [MUW]
+/-- `t324` finds the first word that is no `(` -/
+theorem t324_ok (L : t.length < 16777216) : ∀ (n : Nat) (i : UInt64), t.length < n + i.toNat + 1 → ((opens (t.drop i.toNat)).head? = some 14 ↔ bget t (t324 n t i) = 14)
+  | 0, i, h => by
+    rw [t324, List.drop_eq_nil_of_le (by omega), BufL.bget_eq_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; simp [opens]
+  | n + 1, i, h => by
+    unfold t324
+    by_cases h6 : bget t i = 6
+    · obtain ⟨i1, i2, i3⟩ := word_at h6 (by decide) L
+      rw [ite_eq_left (by simpa using h6), i3, ← t324_ok L n (i + 1) (by omega)]; simp [opens]
+    · rw [ite_eq_right (by simpa using h6), ← head_drop (t := t) (i := i) (k := 14) (by decide)]
+      have : opens (t.drop i.toNat) = t.drop i.toNat := by
+        have e := headD_drop (t := t) i
+        cases hd : t.drop i.toNat with
+        | nil => rfl
+        | cons a l => rw [hd] at e; simp only [List.headD_cons] at e; subst e; exact List.dropWhile_cons_of_neg (by simpa using h6)
+      rw [this]
+
 /-- `t215` -/
 theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r : UInt64} {s : St} (H : Stk t ss P ds u r s.env s.e s.l s.stk)
     {i : UInt64} (h2 : bget t i = 2) (hia : inArgs s = false) (hl : ¬ 1 < s.l) (o : W) :
@@ -257,7 +293,17 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
           · obtain ⟨x1, x2, x3⟩ := word_at k9 (by decide) L
             rw [x3]
             simp only [k9, show ¬ ((9 : UInt64) = 8) by decide, ite_false, show ¬ ((0 : UInt64) = 10) by decide, ite_true]
-            exact .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
+            have O4 := t324_ok (t := t) L 16777216 (x + 1) (by omega)
+            generalize t324 16777216 t (x + 1) = x4 at O4 ⊢
+            have B : (if bget t (i + 1 + 2) = 36 then if x = i + 1 + 4 then if bget t x4 = 14 then (0 : UInt64) else 2 else 0 else 0) =
+                UInt64.ofNat (if 14 :: m = MUW ∧ (opens (t.drop (x + 1).toNat)).head? ≠ some 14 then 2 else 0) := by
+              have M := mu_ok L (g := i + 1) (by rw [d2]; exact h3) (by rw [d2]; omega) h2' hsl (by rw [d2]; exact hm)
+              simp only [M, ne_eq, O4]
+              by_cases a1 : bget t (i + 1 + 2) = 36 <;> by_cases a2 : x = i + 1 + 4 <;> by_cases a3 : bget t x4 = 14 <;> first | (simp [a1, eq_true a2, a3]; done) | simp [a1, a2, a3]
+            simp only [show ¬ ((0 : UInt64) = 1) by decide, ite_false]
+            have hle : (if 14 :: m = MUW ∧ (opens (t.drop (x + 1).toNat)).head? ≠ some 14 then 2 else 0) ≤ 2 := by split <;> omega
+            generalize (if 14 :: m = MUW ∧ (opens (t.drop (x + 1).toNat)).head? ≠ some 14 then 2 else 0) = m2 at B hle ⊢
+            refine .inr ⟨rfl, x + 1, goes_push hu H (k := .letv _ m2) ⟨rfl, Nx, Cx, by omega, B⟩ (by simp) (.inl ⟨rfl, rfl⟩) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
           by_cases k8 : bget t x = 8
           · obtain ⟨x1, x2, x3⟩ := word_at k8 (by decide) L
             rw [x3]
@@ -296,8 +342,15 @@ theorem t215_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
                 by_cases y9 : bget t y = 9
                 · obtain ⟨z1, z2, z3⟩ := word_at y9 (by decide) L
                   rw [T4, z3]
-                  simp only [y9, ite_true]
-                  exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _) ⟨rfl, Nx, Cx⟩ (by simp) (.inr T1) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
+                  have c0 : ¬ c = 0 := fun h => by have := (T1.pos Wd).2.1; rw [h] at this; simp at this
+                  have IE := t311_ok (by omega) Wd (.inr T1)
+                  simp only [y9, ite_true, c0, ite_false, IE]
+                  by_cases hE : isE ss cn = true
+                  · have pk : ∀ o : W, t260 5 412333638158 o = o ++ (UID ++ [6]) := fun o => by simp [t260, bpush]; decide
+                    simp only [hE, ite_true, pk]
+                    exact .inr ⟨by simp, y + 1, goes_push hu H (k := .letv _ 1) ⟨rfl, Nx, Cx, by omega, rfl⟩ (by simp) (.inr T1) (by simp [isArg]) 0 _, by omega, by omega, rfl⟩
+                  · simp only [hE, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide]
+                    exact .inr ⟨rfl, y + 1, goes_push hu H (k := .letv _ 0) ⟨rfl, Nx, Cx, by omega, rfl⟩ (by simp) (.inr T1) (by simp [isArg]) 1 _, by omega, by omega, rfl⟩
                 · rw [T4]; split
                   · rename_i r4 e; exact absurd e (word_no y9)
                   · simp only [y9, ite_false]; exact t209_rej _ _ _ _ _ _ _ _

@@ -1,7 +1,7 @@
 /- Test glue, proves nothing.  `flat DIR`: for each DIR/n.src runs nano's front end twice, once as the rules (LaySpec,
 LexSpec, DsSpec, ParSpec, NumSpec, ExprSpec) and once as the code (`l10`, `s10`, `t10`), and prints one verdict line: ACCEPT,
 REJECT stage, NOTERM (`emitXs` has no term, for a reason that the compiler does not check: it must refuse the program), `CODE refuses` (the rules accept, the code does not), or DISAGREE (a bug).  For an accepted program it writes n.low, the text the desugaring makes, spelled so that Lean reads it, and n.rec, its type
-records (Nano/Expr/TypeRec.lean): `name | field:type … | the pair that stands for it | encoding`. -/
+records (Nano/Expr/TypeRec.lean): `name | field:type … | the pair that stands for it | encoding`, for an enum `name | constructor … [deriving DecidableEq or BEq] | UInt64 | encoding`. -/
 import Nano.Expr.TypeRec
 import Nano.Lexer.NlSpec
 import Nano.Lexer.Typ
@@ -39,10 +39,13 @@ def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .k t => 32 :: ((LexSpec.opTable ++ LexSpec.kwTable).find? (fun e => e.2.toNat == t)).get!.1
   | .num n => 32 :: (toString n).toUTF8.toList
   | .id n => 32 :: spell n
-def str (n : List UInt64) : String := String.ofList (n.map fun c => Char.ofNat c.toNat)
+def str (n : List UInt64) : String := if n = [37] then "Bool" else String.ofList (n.map fun c => Char.ofNat c.toNat)   -- `%`: DotSpec.BOOL
 def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
 def showRec (r : TypeRec.Rec) : String :=
-  let f := match r.decl with | .struct fs => fs.map fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .named n => str n)
+  let f := match r.decl with
+    | .struct fs => fs.map (fun (n, t) => str n ++ ":" ++ (match t with | .u64 => "UInt64" | .named n => str n))
+    | .enum cs q => cs.map str ++ (if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else [])
+    | .bool => ["false", "true"]
   s!"{str r.name} | {" ".intercalate f} | {shape r.stands} | {match r.encoding with | .undefined => "undefined"}\n"
 end Flat
 def main (a : List String) : IO Unit := do

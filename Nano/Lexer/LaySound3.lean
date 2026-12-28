@@ -105,6 +105,10 @@ theorem t32 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 32) = decide (
   kw_tag w _ 32 (by decide) (by decide) (by decide)
 theorem t87 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 105) = decide (w = LexSpec.STRUCT) :=
   kw_tag w _ 105 (by decide) (by decide) (by decide)
+theorem t107 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 107) = decide (w = LexSpec.INDU) :=
+  kw_tag w _ 107 (by decide) (by decide) (by decide)
+theorem t116 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 116) = decide (w = LexSpec.DERIV) :=
+  kw_tag w _ 116 (by decide) (by decide) (by decide)
 theorem t88 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 106) = decide (w = [119, 104, 101, 114, 101]) :=
   kw_tag w _ 106 (by decide) (by decide) (by decide)
 theorem t33 (w : List UInt8) : ((LexSpec.kwX.lookup w).getD 14 == 33) = decide (w = [116, 104, 101, 110]) :=
@@ -358,7 +362,7 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   have k3 := s3_w x i j hx (by omega) hj
   generalize hw : (x.drop i).take (j - i) = w at q18 k3
   unfold l19 l20 word
-  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t88, bvb1]
+  simp only [k3, q18, p0, p1, p6, hc, hw, t1, t93, t97, t92, t98, t2, t32, t33, t34, t87, t107, t116, t88, bvb1]
   -- the six outcomes
   have O_hdr : Enc (l14 h (s.col + (j - i)).toUInt64) (hdrTok s (s.col + (j - i))) ∧
       (l14 h (s.col + (j - i)).toUInt64).length ≤ 9 + 4 * j ∧ Bnd (hdrTok s (s.col + (j - i))) j :=
@@ -397,7 +401,11 @@ theorem l19_eq (x : List UInt8) (i j : Nat) (hx : x.length < 2 ^ 32) (hij : i < 
   · subst a2; simpa using O_hdr
   by_cases a3 : w = LexSpec.STRUCT
   · subst a3; simpa using O_hdr
-  simp only [a1, a2, a3, decide_false, Bool.false_eq_true, ite_false, false_or]
+  by_cases a4 : w = LexSpec.INDU
+  · subst a4; simpa using O_hdr
+  by_cases a5 : w = LexSpec.DERIV
+  · subst a5; simpa using O_hdr
+  simp only [a1, a2, a3, a4, a5, decide_false, Bool.false_eq_true, ite_false, false_or]
   by_cases bl : s.bol = true
   · simp only [bl, ite_true, true_and]
     by_cases b1 : w = LexSpec.END

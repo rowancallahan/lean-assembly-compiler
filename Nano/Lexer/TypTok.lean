@@ -280,7 +280,7 @@ theorem g_name {ts n r : W} (ht : TokQ ts) (h : name ts = some (n, r)) : IdG n �
   · cases h
 
 /-! ### expressions -/
-def okF (st : List Fr) : Prop := ∀ f ∈ st, match f.k with | .letv x => IdG x | .wth _ _ p => IdG p | _ => True
+def okF (st : List Fr) : Prop := ∀ f ∈ st, match f.k with | .letv x _ => IdG x | .wth _ _ p => IdG p | _ => True
 
 theorem done_fg {s : St} {c : Nat} {w : W} {s' : St} (h : done s c = some (w, s')) : Fg w ∧ (okF s.stk → okF s'.stk) := by
   obtain ⟨env, stk, e, c0, l⟩ := s
@@ -310,7 +310,7 @@ theorem fin_g {s : St} (ok : okF s.stk) {c : Nat} {w0 r0 w r : W} {s' : St} (h :
   obtain ⟨a, b, h1, rfl, rfl, rfl⟩ := h
   obtain ⟨g1, g2⟩ := done_fg h1
   exact ⟨h0.app g1, hr, g2 ok⟩
-theorem push_ok {s : St} (ok : okF s.stk) {k : K} {e : Nat} {l : Nat} (hk : match k with | .letv x => IdG x | .wth _ _ p => IdG p | _ => True) : okF (push s k e l).stk := by
+theorem push_ok {s : St} (ok : okF s.stk) {k : K} {e : Nat} {l : Nat} (hk : match k with | .letv x _ => IdG x | .wth _ _ p => IdG p | _ => True) : okF (push s k e l).stk := by
   intro f hf; simp only [push, List.mem_cons] at hf
   rcases hf with rfl | hf
   · exact hk
@@ -367,14 +367,49 @@ theorem op_tag {k : UInt64} (h : isOp k = true) : ((k != 5) && (k != 14) && (k !
     · exact .inr (.inr (.inr (.inr h)))
   simp [n5, n14, n1, okTag]; omega
 
+/-! ### enums -/
+theorem fg_mu : Fg MUW := .id ⟨[36], by decide, by decide, rfl⟩
+theorem fg_le8 (i : Nat) : Fg (5 :: LexSpec.le8 i) := fun r t hr =>
+  ⟨[.num _], by simpa using TokG.num (LexSpec.le8 i) (NanoMain.le8_spec i).1 (NanoMain.le8_spec i).2 hr, by simp⟩
+theorem ctrW_fg (i : Nat) : Fg (ctrW i) := by
+  have : ctrW i = [6] ++ UID ++ [6] ++ (5 :: LexSpec.le8 i) ++ [7, 7] := by simp [ctrW, UID]
+  rw [this]; exact ((((Fg.kws [6] (by decide)).app fg_uid).app (.kws [6] (by decide))).app (fg_le8 i)).app (.kws [7, 7] (by decide))
+theorem orW_fg : ∀ l : List Nat, Fg (orW l)
+  | [] => .nil
+  | [i] => fg_le8 i
+  | i :: j :: l => by
+    have : orW (i :: j :: l) = [32] ++ (5 :: LexSpec.le8 i) ++ [23] ++ MUW ++ [33] ++ MUW ++ [34] ++ orW (j :: l) := by simp [orW]
+    rw [this]
+    exact (((((((Fg.kws [32] (by decide)).app (fg_le8 i)).app (.kws [23] (by decide))).app fg_mu).app (.kws [33] (by decide))).app fg_mu).app (.kws [34] (by decide))).app (orW_fg (j :: l))
+theorem armW_fg (l : List Nat) : Fg (armW l) := by
+  unfold armW
+  refine ((((Fg.kws [32] (by decide)).app ?_).app (.kws [23] (by decide))).app fg_mu).app (.kws [33] (by decide))
+  split
+  · exact orW_fg l
+  · exact ((Fg.kws [6] (by decide)).app (orW_fg l)).app (.kws [7] (by decide))
+theorem arm_g {env : List (W × Nat)} {c : Nat} : ∀ (f : Nat) {seen l : List Nat} {ts r : W}, TokQ ts → arm ss env c f seen ts = some (l, r) → TokQ r
+  | 0, _, _, _, _, _, h => by cases h
+  | f + 1, seen, l, ts, r, ht, h => by
+    simp only [arm, Option.bind_eq_some_iff, Prod.exists] at h
+    obtain ⟨a, r1, h1, c', i, -, h⟩ := h
+    have g := (g_name ht h1).2
+    split at h
+    · cases h
+    split at h
+    · cases h; exact g_tail g (by decide)
+    · exact arm_g f (g_tail g (by decide)) h
+    · cases h
+
 theorem atom_g {s : St} (ok : okF s.stk) {b : Bool} {c : Nat} {w0 r0 w r : W} {s' : St} (h : ((done s c).map fun (w', s2) => (opn b ++ w0 ++ shut b ++ w', s2, r0)) = some (w, s', r))
     (hw : Fg w0) (hr : TokQ r0) : StepG s' w r := fin_g ok h (((opn_fg _).app hw).app (shut_fg _)) hr
 theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht : TokQ ts) (H : opnd ss ds s ts = some (w, s', r)) : StepG s' w r := by
   unfold opnd at H
-  simp only [Option.bind_eq_some_iff, Prod.exists] at H
-  obtain ⟨a, r0, h0, H⟩ := H
+  replace H := Option.bind_eq_some_iff.1 H
+  obtain ⟨⟨a, r0⟩, h0, H⟩ := H
+  simp only at H
   obtain ⟨g0, ga⟩ := g_split ht h0
-  split at H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · cases H
     · split at H
@@ -405,14 +440,37 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
           obtain ⟨y, r3, h3, c, -, H⟩ := H
           obtain ⟨-, l3⟩ := g_name (g_tail l1 (by decide)) h3
           split at H
-          · cases H; exact ⟨W, g_tail l3 (by decide), push_ok ok n1⟩
+          · split at H <;> cases H
+            · exact ⟨(W.app fg_uid).app (.kws [6] (by decide)), g_tail l3 (by decide), push_ok ok n1⟩
+            · exact ⟨W, g_tail l3 (by decide), push_ok ok n1⟩
           · cases H
         · cases H
-  split at H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
+  · split at H
+    · cases H
+    split at H
+    · split at H
+      · cases H
+      · simp only [Option.map_eq_some_iff, Prod.exists] at H
+        obtain ⟨l, r1, h1, H⟩ := H
+        have g1 := arm_g _ g0 h1
+        split at H
+        · cases H; exact ⟨.nil, g1, ok⟩
+        · cases H; exact ⟨armW_fg _, g1, push_ok ok trivial⟩
+    · cases H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
+  · split at H
+    · cases H; exact ⟨.nil, g0, ok⟩
+    · cases H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · cases H
     · cases H; exact ⟨.kws _ (by decide), g0, push_ok ok trivial⟩
-  split at H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · rename_i k r1 _
       split at H
@@ -439,20 +497,23 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
           exact ⟨((Fg.kws [6] (by decide)).app (keep_fg (T.row hr) n1 _ _)).app (opn_fg _), fldEq_g l1 hf, push_ok ok n1⟩
       · cases H; exact ⟨(opn_fg _).app (.kws [6] (by decide)), g0, push_ok ok trivial⟩
     · cases H
-  split at H
-  · rename_i h5
+  replace H := ite_some H
+  rcases H with ⟨h5, H⟩ | ⟨-, H⟩
+  · have h5 := h5
     have fa : Fg a := by
       rcases ga with g | ⟨-, g⟩ | ⟨k, rfl, g, -⟩
       · exact .id g
       · exact g
       · simp at h5; exact absurd h5 g
     exact atom_g ok H fa g0
-  split at H
+  replace H := ite_some H
+  rcases H with ⟨-, H⟩ | ⟨-, H⟩
   · split at H
     · exact atom_g ok H (.kws _ (by decide)) (g_tail g0 (by decide))
     · cases H
-  split at H
-  · rename_i h14
+  replace H := ite_some H
+  rcases H with ⟨h14, H⟩ | ⟨-, H⟩
+  · have h14 := h14
     have na : IdG a := by
       rcases ga with g | ⟨g, -⟩ | ⟨k, rfl, -, g, -⟩
       · exact g
@@ -461,6 +522,8 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
     split at H
     · rename_i hl; exact atom_g ok H (valW_fg T _ (local_id T na hl)) g0
     · split at H
+      · exact fin_g ok H (ctrW_fg _) g0
+      split at H
       · split at H
         · cases H
         · simp only [Option.bind_eq_some_iff] at H
@@ -472,8 +535,10 @@ theorem opnd_g (T : TOk ss) {s : St} (ok : okF s.stk) {ts w r : W} {s' : St} (ht
             · cases H; exact ⟨.id na, g0, push_ok ok trivial⟩
       · split at H
         · cases H
-        · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at H
-          obtain ⟨_, -, _, -, H⟩ := H; cases H
+        · obtain ⟨_, -, H⟩ := Option.bind_eq_some_iff.1 H
+          split at H
+          · cases H
+          obtain ⟨_, -, H⟩ := Option.map_eq_some_iff.1 H; cases H
           exact ⟨.kws _ (by decide), g0, push_ok ok trivial⟩
       · cases H
   · split at H
@@ -518,19 +583,45 @@ theorem oper_g (T : TOk ss) {s : St} (ok : okF s.stk) {k : UInt64} {r0 w r : W} 
   have okb : okF st := fun f hf => ok1 f (by simp [hf])
   have S0 : ∀ {e' : Nat} {env' : List (W × Nat)}, okF (St.mk env' (⟨k', e2, n, l2⟩ :: st) e' 0 l).stk := fun {_ _} => ok1
   cases k' <;> simp only at H okf
-  case letv x =>
+  case letv x mm =>
     split at H
-    · rename_i hk; subst hk; cases H
-      exact ⟨(Fg.kws _ (by decide)).app (splitW_fg T _ okf), g_tail h0 (by decide), okb⟩
+    · rename_i hk; obtain ⟨rfl, -⟩ := hk; cases H
+      exact ⟨((show Fg (if mm = 1 then [7] else []) by split <;> exact .kws _ (by decide)).app (.kws [13] (by decide))).app (splitW_fg T _ okf), g_tail h0 (by decide), okb⟩
     · cases H
+  case arm c1 seen ty =>
+    split at H
+    · cases H
+    rename_i hk
+    have hk : k = 110 := Decidable.not_not.1 fun e => hk (.inl e)
+    subst hk
+    have g1 := g_tail h0 (by decide)
+    split at H
+    · rename_i h34; cases H
+      refine ⟨.kws _ (by decide), ?_, push_ok okb trivial⟩
+      rcases r0 with _ | ⟨x, r1⟩
+      · simp at h34
+      · simp at h34; subst h34; exact g_tail g1 (by decide)
+    · simp only [Option.map_eq_some_iff, Prod.exists] at H
+      obtain ⟨l', r1, h1, H⟩ := H
+      have g2 := arm_g _ g1 h1
+      split at H
+      · cases H; exact ⟨.kws _ (by decide), g2, push_ok okb trivial⟩
+      · cases H; exact ⟨(Fg.kws [34] (by decide)).app (armW_fg _), g2, push_ok okb trivial⟩
   case letp x y =>
     split at H
     · rename_i hk; subst hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), okb⟩
     · cases H
   case cond =>
     split at H
-    · rename_i hk; cases H
-      rcases hk with rfl | rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
+    · rename_i hk; subst hk
+      split at H
+      · cases H; exact ⟨(Fg.kws [23] (by decide)).app (show Fg (5 :: [1, 0, 0, 0, 0, 0, 0, 0]) from (by decide : LexSpec.le8 1 = [1, 0, 0, 0, 0, 0, 0, 0]) ▸ fg_le8 1), g_tail h0 (by decide), ok1⟩
+      · cases H
+    split at H
+    · rename_i hk; split at H
+      · cases H
+        rcases hk with rfl | rfl | rfl <;> exact ⟨.kws _ (by decide), g_tail h0 (by decide), ok1⟩
+      · cases H
     · split at H
       · rename_i hk; subst hk; cases H; exact ⟨.kws _ (by decide), g_tail h0 (by decide), push_ok okb trivial⟩
       · cases H
@@ -940,6 +1031,8 @@ theorem roots_of {ts : W} {t : List Tok} (h : TokT ts t) : ∀ f, NameSpec.okT f
       · cases h
       · exact ih f hf n post h
 
+theorem whe3 {w : UInt64} {P : Prop} (h : ¬ ((w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ P)) : w = WHE ∨ w = 116 ∨ w = 118 :=
+  Classical.byContradiction fun e => h (.inl ⟨fun a => e (.inl a), fun a => e (.inr (.inl a)), fun a => e (.inr (.inr a))⟩)
 theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss → TokQ ts → top f ss ds ts = some o → TopT o
   | 0, _, _, _, _, _, _, h => by cases h
   | f + 1, ss, ds, [], o, _, _, h => by simp only [top] at h; cases h; exact ⟨[], .nil, fun n post hs => by have := hs.length_le; simp at this⟩
@@ -971,6 +1064,22 @@ theorem top_g : ∀ (f : Nat) {ss : List S} {ds : List D} {ts o : W}, TOk ss →
         rcases List.mem_append.1 hs with hs | hs
         · exact T s hs
         · rw [List.mem_singleton.1 hs]; exact mkS_ok T n d2
+      · cases h
+    split at h
+    · rename_i hk; subst hk
+      obtain ⟨n1, l1⟩ := g_name (g_tail ht (by decide)) hn
+      split at h
+      · cases h
+      split at h
+      · split at h
+        · cases h
+        rename_i hw
+        have hw := whe3 hw
+        have d1 := fun F => (names_g F _ (g_tail l1 (by rcases hw with h | h | h <;> rw [h] <;> decide))).2
+        refine top_g f (fun s hs => ?_) (d1 _) h
+        rcases List.mem_append.1 hs with hs | hs
+        · exact T s hs
+        · rw [List.mem_singleton.1 hs]; exact ⟨.kws [3] (by decide), .hole, .nil, fun f hf => by simp [mkE] at hf, fun f hf => by simp [mkE] at hf⟩
       · cases h
     split at h
     · rename_i hk; subst hk
