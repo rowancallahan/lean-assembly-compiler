@@ -1,4 +1,6 @@
-# Lending a structure or a pair (proposal, no compiler code yet)
+# Lending a structure or a pair (approved, no compiler code yet)
+
+Starts when structures are on green and the enum attack is done, on the tree with buffer fields (keep_round1_structbuf). Stop and ask: more than about 1,000 lines of proof, or B2 more than 3 KB larger.
 
 **Now:** `rdo (b, 1) 0; rdo (b, 1) 3` is refused, although `rdo` only reads. Two reasons, so two changes in `OwnSpec`; one alone is not enough (measured).
 
@@ -27,7 +29,10 @@ The words of `(b, 1)` are checked one by one against the parameter's words, as i
 * **The buffer lives long enough.** It belongs to a caller further out, which cannot run before the def has returned.
 * **The proof says the same already.** Its invariant (`EnvI.dist`) wants an OWNED slot to differ from every other live one; two read-only slots may be equal: that is today's `f b b`.
 
-**What a mistake would do.** `OwnSpec` is in no headline statement and not in `headline_defs.txt`; `LinearK` is a step inside the proof. A wrong rule would make the compiler theorem unprovable, not give wrong values.
+**What a mistake would do: a proof fails, no value is wrong.** The theorem is `NanoMain.prog_ok` (Nano/SelfHost/Bridge/MainBridgeProg.lean): for every program with `OwnSpec.progOk [] [] Ks ds = true`,
+Gen's code, which writes in place, gives the value of `NanoMain.ev`, which never writes. If the rules accepted a program where the two differ, `prog_ok` would be false. The first proofs that would stop:
+`node_let` (change 1) and `node_call` (change 2) in MainBridgeNode.lean. To check that no headline depends on OwnSpec's text: `grep OwnSpec Testing/scripts/headline_defs.txt` finds nothing
+(that file lists every definition under the headline statements). A rule that is too strict fails no theorem: it only refuses more programs.
 
 ## Measured (rules only: `Testing/nano/attack/borrow/`, every choice of kinds tried; all programs run in Lean)
 
