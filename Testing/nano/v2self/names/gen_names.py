@@ -43,7 +43,7 @@ A = 647329329676988717
 tab = [n for n in ws if not re.match(r"inst[A-Z]", n)]
 G21 = lambda n: ((H(n) * A) % 2**64) >> 43
 gs = sorted(set(G21(n) for n in tab))
-for own in ["m", "j6", "j9", "t10", "s22", "g_999", "isEven"]: assert G21(own) not in gs, own
+for own in ["m", "j6", "j9", "t10", "s22", "g_999", "isEven", "main1"]: assert G21(own) not in gs, own
 while len(gs) % 3: gs.append(gs[-1])
 ks = [(gs[i], gs[i] | gs[i + 1] << 21 | gs[i + 2] << 42) for i in range(0, len(gs), 3)]   # (first value, constant)
 LEAF = 13
