@@ -1001,8 +1001,8 @@ theorem noCap_of {src : List UInt8} {o} {input : List UInt8} {r : V} (he : emitX
   have hP : ∀ n t x, (n, t, x) ∈ o → (progOf o).lookup n = some x := fun n t x h => lookup_of_mem hnd h
   have hso : ∀ (i : Nat) (d : DefA), p[i]? = some d → SelfOK (0 + i) d = true := by
     obtain ⟨ts, hts⟩ := pOf_parses hp; simpa using refParse_selfOK hts
-  have hc := NoStop.prog_cap (P := progOf o) hin p _ [] st o hemit hP hso (fun i f d h => by simp at h) (fun i f d h => by simp at h) (fun i d h => by simp at h)
-  have hlen := (Cap.prog_inv (P := progOf o) (κ := κC) ⟨hin, Nat.le_refl _⟩ p _ 0 [] st o hemit hP rfl (fun i f d h => by simp at h)).1
+  have hc := NoStop.prog_cap (P := progOf o) hin p [] st o hemit hP hso (fun i f d h => by simp at h) (fun i f d h => by simp at h) (fun i d h => by simp at h)
+  have hlen := (Cap.prog_inv (P := progOf o) (κ := κC) ⟨hin, Nat.le_refl _⟩ p 0 [] st o hemit hP rfl (fun i f d h => by simp at h)).1
   simp only [Sem] at hs
   rcases hlast : (means input κC [] p).getLast? with _ | f <;> rw [hlast] at hs <;> simp only at hs
   · cases hs
