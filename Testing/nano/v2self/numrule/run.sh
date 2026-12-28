@@ -2,10 +2,12 @@
 # numrule/run.sh OUTDIR [SEED] [N] : the number rule (Nano/Parser/NumSpec.lean) against REAL Lean.  UNPROVEN test glue.
 # 1. N programs in each mode: dense, dense with mostly plain numbers, order; the hand-made attacks; the must-reject list base_gaps.txt;
 #    grid.py: a block as the value of a let, every combination of scrutinee, form, place and later use (new syntax: a new row there); blk.py: random blocks in lets;
+#    ../../nat3/rows3a.py and fuzz3a.py: `Nat` as the type of parameters and results (Testing/notes/NAT_STEP3.md);
 #    ../counter/ctr_fuzz.py: loops written as a `match` on the counter (Testing/notes/COUNTER.md), verdicts and values.
 # 2. Self-tests: the rule with a planted mistake must give wrong accepts: `event` (rule 5: a block may stand anywhere) in the dense mode,
 #    `open` (`openP` off) in grid.py,
 #    `occ` (the counter's name may stand in an arm, Nano/Lexer/CtrSpec.lean) in ctr_fuzz.py,
+#    `mix` (a Nat where a UInt64 parameter is) and `late` (`let k := 3` is a UInt64), both in ParSpec, in rows3a.py and fuzz3a.py,
 #    `order` (rule 2 without its left-to-right condition) in the order mode.  A mode that misses its mistake FAILS: it would prove nothing.
 # 3. accept.py: on all these texts and the ones of the step `terms`, B2.bin accepts only what `ExprSpec.emitXs` accepts; self-test: a rule that is too
 #    strict (`strict`) must be reported.
@@ -56,6 +58,8 @@ echo "$(grep -c '^nano .*Lean ' "$O/run.out") programs, $(grep -c '^nano ok .*Le
 run "typed lets and blocks, every combination" python3 "$H/grid.py" "$O/rule/$C" "$O/grid"; cat "$O/run.out"
 run "random blocks in lets" python3 "$H/blk.py" "$O/rule/$C" "$O/blk" "$SEED" "$N"; head -40 "$O/run.out"
 run "loops, a match on the counter" python3 "$H/../counter/ctr_fuzz.py" "$O/rule/$C" "$O/ctr" "$SEED" "$N"; head -40 "$O/run.out"
+run "Nat parameters and results, hand-made rows" CODE=1 python3 "$H/../../nat3/rows3a.py" "$O/rule/$C" "$O/nat_rows"; tail -40 "$O/run.out"
+run "Nat parameters and results, random" CODE=1 python3 "$H/../../nat3/fuzz3a.py" "$O/rule/$C" "$O/nat_fuzz" "$SEED" "$N"; tail -40 "$O/run.out"
 CHECK="$O/rule/$C" python3 "$H/dense.py" "$O/d5" "$H/../fuzz/feat_hand/base_gaps.txt" > "$O/gaps.out" || true
 G=$(python3 -c 'import sys; print(sum(1 for b in open(sys.argv[1]).read().split("\n====\n") if b.strip()))' "$H/../fuzz/feat_hand/base_gaps.txt")
 if [ "$G" -lt 1 ] || [ "$(grep -c "^nano" "$O/gaps.out")" -lt "$G" ]; then echo "FAIL base_gaps.txt: $G programs, verdicts for $(grep -c '^nano' "$O/gaps.out")"; F=1; fi   # a crash is not a refusal
@@ -72,6 +76,15 @@ grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped f
 plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
 if python3 "$H/../counter/ctr_fuzz.py" "$O/occ/$C" "$O/p_occ" "$SEED" 1000 > "$O/p_occ.out" 2>&1; then echo "FAIL: ctr_fuzz.py does not find the planted mistake \`occ\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_occ.out" || { echo "FAIL: ctr_fuzz.py stopped for another reason"; tail -5 "$O/p_occ.out"; F=1; }; echo "== planted mistake \`occ\`: $(head -1 "$O/p_occ.out")"
+natplant() { # natplant NAME OLD NEW : a mistake in the parser's types; the rows and the random programs must both find it
+  plant "$1" "$2" "$3" Nano/Parser/ParSpec.lean
+  if python3 "$H/../../nat3/rows3a.py" "$O/$1/$C" "$O/p_$1r" > "$O/p_$1r.out" 2>&1; then echo "FAIL: rows3a.py does not find the planted mistake \`$1\`"; F=1; fi
+  grep -q "WRONG ACCEPT" "$O/p_$1r.out" || { echo "FAIL: rows3a.py stopped for another reason"; tail -5 "$O/p_$1r.out"; F=1; }
+  if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" "$N" > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
+  grep -qi "wrong accepts [1-9]" "$O/p_$1f.out" || { echo "FAIL: fuzz3a.py stopped for another reason"; tail -5 "$O/p_$1f.out"; F=1; }; echo "== planted mistake \`$1\`: $(tail -1 "$O/p_$1r.out")"
+}
+natplant mix '  | .sh s, .s t => s == t' '  | .sh s, .s t => s == t || (s == .uw && t == .nt)'
+natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit => some .uw | .s .nt => some .nt | t => tyShape t'
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'
