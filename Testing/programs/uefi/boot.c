@@ -73,7 +73,7 @@ static int runtool(const Tool *t, int argc, char **argv, const char *from, int p
   for (int i = 1; i <= words; i++) { char *a = argv[i]; do INB[n++] = *a; while (*a++); }
   for (int i = argc - files; i < argc; i++) {
     if (same(argv[i], "-") && piped) { if (n + 4 + lastn > IN) return say("input over 1 MiB\n"), -1; memcpy(INB + n + 4, last, k = lastn); }
-    else if (!load(same(argv[i], "-") && from ? from : argv[i], INB + n + 4, IN + 1 - n - 4, &k)) return say(argv[i]), say(": cannot read\n"), -1;
+    else { const char *name = same(argv[i], "-") && from ? from : argv[i]; if (!load(name, INB + n + 4, IN + 1 - n - 4, &k)) return say(name), say(": cannot read, or over 1 MiB\n"), -1; }
     INB[n] = k >> 24; INB[n + 1] = k >> 16; INB[n + 2] = k >> 8; INB[n + 3] = k; n += 4 + k;
   }
   if (t->in) {

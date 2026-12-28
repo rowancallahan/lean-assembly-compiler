@@ -35,7 +35,7 @@ def files():      # what lies on the disks
     w("a.txt", b"hello foo\nhello foo\nbar\nbar\nfoobar\nThe last line\n"); w("a.txa", b"not this one\n"); w("big.txt", b"".join(b"line %d of many\n" % i for i in range(3000))); w("ascii.txt", bytes(range(32, 127)) * 7 + b"\n"); w("empty.txt", b"")
     w("full.bin", b"0123456789abcd\n\n" * 65536); w("over.bin", b"x" * (1 << 20 | 1)); w("sub/dir/deep.txt", b"far down\n"); w("sub/say.txt", b"Every letter here is drawn by a program that nano compiled,\nand a theorem says that the picture is right.\n"); w("pieces.txt", b"".join(b"piece %d\n" % (i * i) for i in range(50000)))
     for i in range(300): w(f"many/n{i}.txt", b"number %d\n" % i)
-    shutil.copy(H + "/../cli/tools/grep.lean", d + "/g.lea"); shutil.copy(O + "/box/tools/w/grep.x86", d + "/grep.bin"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
+    shutil.copy(O + "/box/tools/w/grep.lean", d + "/g.lea"); shutil.copy(O + "/box/tools/w/glob.x86", d + "/glob.bin"); shutil.copy(V + "/B2.bin", d + "/b2.bin"); shutil.copy(V + "/self_S_input.txt", d + "/self.txt")
 class Box(VM):
     def __init__(self, name, disk, nvme=False, mem="2G", more=(), font="small"):
         self.disk = disk; self.hash = self.sha(); super().__init__(O, ["-drive", f"format=raw,file={disk}" + (",if=none,id=d" if nvme else "")] + ["-device", "nvme,drive=d,serial=1"] * nvme + list(more), mem); self.name, self.text, self.log, self.font = name, [], [], font; self.add(b"nanobox: no operating system. Tools compiled by nano, each with a proved theorem. Type help.\n", 0); self.prompt()
@@ -81,7 +81,8 @@ def commands():      # an AHCI disk without partitions
     try:
         for c in ["echo no operating system here", "cat < a.txt", "grep foo < a.txt | uniq", "grep zzz < a.txt"]: pic = vm.command(c, linux(c))
         if len(sys.argv) > 2: png(sys.argv[2] + "/screen.png", *pic)
-        for c in ["cat < ascii.txt", "cat < empty.txt", "glob '*9?9 *' < big.txt", "cat < big.txt", "lines < full.bin", "cat < sub/dir/deep.txt", "cat < many/n299.txt", "echo '" + "wrap " * 60 + "'"]: vm.command(c, linux(c))
+        for c in ["cat < ascii.txt", "cat < empty.txt", "glob '*9?9 *' < big.txt", "cat < big.txt", "cat < sub/dir/deep.txt", "cat < many/n299.txt", "echo '" + "wrap " * 60 + "'"]: vm.command(c, linux(c))
+        vm.command("bytesrev < full.bin | bytesrev | same full.bin", b"the same, %d bytes\n" % os.path.getsize(O + "/files/full.bin"))      # 1 MiB, the most a tool can take
         vm.command("echo 'a  b' \"C|D\" ~!@#$%^&*()_+{}:?>", b"a  b C|D ~!@#$%^&*()_+{}:?>\n")
         vm.command("cat < late.txt | same pieces.txt", b"the same, %d bytes\n" % os.path.getsize(O + "/files/pieces.txt"))      # its clusters lie in any order
         for f in "nofile.txt", "over.bin", "sub", "sub/a.txt", "a.txt/b", "alongername.txt", "loop.txt", "wild.txt", "ring/a.txt": vm.command("cat < " + f, f.encode() + b": cannot read, or over 1 MiB\n[status -]\n")
@@ -90,7 +91,8 @@ def commands():      # an AHCI disk without partitions
 def nvme():      # an NVMe disk with a new partition table (GPT); and nano compiles itself, from this disk
     vm = Box("nvme", image("nvme", "gpt", 1), True, "3G"); size = lambda f: os.path.getsize(f"{O}/files/{f}")
     try:
-        for c in ["cat < a.txt", "cat < big.txt", "bytesrev < full.bin | lines", "lines < late.txt", "cat < many/n150.txt", "grep '90 ' < late.txt | headn 5"]: vm.command(c, linux(c.replace("late", "pieces")))
+        for c in ["cat < a.txt", "cat < big.txt", "wc -l < late.txt", "cat < many/n150.txt", "grep '90 ' < late.txt | head -n 5"]: vm.command(c, linux(c.replace("late", "pieces")))
+        vm.command("bytesrev < full.bin | bytesrev | same full.bin", b"the same, %d bytes\n" % size("full.bin"))      # 1 MiB, the most a tool can take
         vm.command("cat < late.txt | same pieces.txt", b"the same, %d bytes\n" % size("pieces.txt")); vm.command("try g.lea foo < a.txt", b"hello foo\nhello foo\nfoobar\n"); vm.command("nano < self.txt | same b2.bin", b"the same, %d bytes\n" % size("b2.bin")); return vm.off()
     finally: vm.stop()
 def keyboard():      # an AHCI disk with an old partition table (MBR)
@@ -148,7 +150,7 @@ def box(part, of=3):      # programs that nobody has proved, shut in: each must 
         for words, want in [x for i, x in enumerate(RUNS) if (re.search(few, x[0]) if few else i % of == part or x[0] in ("mark", "look a"))]:
             words = re.sub(r"BOSS\+?(\w*)", lambda m: f"{boss + int(m[1] or '0', 16):x}", words); a, _, b = words.partition(" ")
             vm.command(f"box {a}.bin {b}".strip(), b"the box stopped the program: " + WHY[want].encode() + b"\n[status -]\n" if want in WHY else open(f"{O}/files/{want[1:]}", "rb").read() if want[0] == "*" else want.encode() + b"\n", False)
-        vm.command("box grep.bin foo < a.txt", linux("grep foo < a.txt")); vm.command("cat < a.txt | box grep.bin foo | uniq", linux("grep foo < a.txt | uniq")); vm.command("grep foo < a.txt", linux("grep foo < a.txt")); vm.command("box nofile.bin", b"nofile.bin: cannot read, or too long\n[status -]\n"); return vm.off()
+        vm.command("box glob.bin foo < a.txt", linux("grep foo < a.txt")); vm.command("cat < a.txt | box glob.bin foo | uniq", linux("grep foo < a.txt | uniq")); vm.command("grep foo < a.txt", linux("grep foo < a.txt")); vm.command("box nofile.bin", b"nofile.bin: cannot read, or too long\n[status -]\n"); return vm.off()
     finally: vm.stop()
 def box0(): return box(0)
 def box1(): return box(1)

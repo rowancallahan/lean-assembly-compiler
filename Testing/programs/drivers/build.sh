@@ -7,7 +7,7 @@ cc -O2 "$V/run/nanorun.c" -o "$O/w/nanorun"
 one() { set -euo pipefail; w=$O/w/$1; rm -f "$w".*
   "$O/w/nanorun" "$V/B2.bin" "$T/$1.lean" "$w.rv" 1024 2> "$w.log" || true; [ -s "$w.rv" ] || { echo "nano refuses $1: $(tail -1 "$w.log")"; exit 1; }
   "$O/w/nanorun" "$O/w/jx86.bin" "$w.rv" "$w.x86" 1024 2> "$w.xlog"; [ -s "$w.x86" ]
-  cc -O2 -DCODE_FILE="\"$w.x86\"" -DSTDIN=1 -DEMPTY=0 -DFILES=0 -DSTATUS=0 "$H/../cli/cli_x86.c" -o "$O/$1"; echo "$1: $(stat -c %s "$w.x86") bytes of code"; }
+  echo "T($1, \"$w.x86\", 1, 0, 0, 0, 0, 0)" > "$w.inc"; cc -O2 -DTABLE_FILE="\"$w.inc\"" "$H/../cli/cli_x86.c" -o "$O/$1"; echo "$1: $(stat -c %s "$w.x86") bytes of code"; }
 export -f one; (cd "$T" && ls *.lean | sed 's/\.lean$//') | xargs -P 4 -I{} bash -c 'one {}'
 PYTHONPATH=$H python3 -c '
 import sys, screen_model
