@@ -587,7 +587,7 @@ def ds : List DefI := [
   ⟨[103, 50, 51], [(.sh .bf), (.sh .uw), (.sh .uw)], .bf, false, 3, 0⟩,
   ⟨[103, 50, 52], [(.sh .uw), (.sh .uw)], .uw, false, 2, 0⟩,
   ⟨[103, 50, 53], [.fuel, (.sh .uw), (.sh .uw), (.sh .uw), (.sh .bf)], .bf, false, 5, 0⟩,
-  ⟨[103, 50, 54], [.fuel, (.sh .uw), (.sh .uw), (.sh .uw), (.sh .bf)], .bf, false, 5, 0⟩,
+  ⟨[103, 50, 54], [.fuel, (.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw), (.sh .bf)], .bf, false, 6, 0⟩,
   ⟨[103, 50, 55], [.fuel, (.sh .bf), (.sh .uw), (.sh .uw)], .bf, false, 4, 0⟩,
   ⟨[103, 50, 56], [.fuel, (.sh .uw), (.sh (.p .bf (.p .bf .bf)))], (.p .bf (.p .bf .bf)), false, 5, 0⟩,
   ⟨[103, 50, 57], [.fuel, (.sh .uw), (.sh .uw), (.sh .uw), (.sh .bf)], .bf, false, 5, 0⟩,

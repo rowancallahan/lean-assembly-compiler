@@ -5724,13 +5724,13 @@ def g25 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
     if w == 0 then o else
     let v := g11 5 8 (g24 p s);
     g25 n p (s + 1) (w - 1) (g21 (bpush o v))
-/-- pop the top w words into slots s+w-1 … s -/
-def g26 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
-  | 0, p, s, w, o => o
-  | n + 1, p, s, w, o =>
-    if w == 0 then o else
+/-- the words from offset d of the stack top on into slots s+w-1 … s; then t6 moves over all of them at once -/
+def g26 : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, p, s, w, d, o => o
+  | n + 1, p, s, w, d, o =>
+    if w == 0 then (if d == 0 then o else bpush o (g10 31 31 d)) else
     let v := g12 5 8 (g24 p (s + w - 1));
-    g26 n p s (w - 1) (bpush (bpush (bpush o (g11 5 31 0)) (g10 31 31 8)) v)
+    g26 n p s (w - 1) (d + 8) (bpush (bpush o (g11 5 31 d)) v)
 /-- push `c` items (tag 1 = visit, mode 0) -/
 def g27 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, k, n, c => k
@@ -5987,7 +5987,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     let (r2, o2) := g20 r1 o z;
     (r2, (o2, (k, f))) else
   if c == 6 then
-    let v := g26 256 (bget r1 1) z y o;
+    let v := g26 256 (bget r1 1) z y 0 o;
     (r1, (v, (k, f))) else
   if c == 7 then
     let (r2, o2) := (if z < bsize t then g19 r1 o 1 (bget t z) else (g16 r1, o));
@@ -6003,7 +6003,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 10 then
     let p := bget r1 1;
     let h := bget r1 3;
-    let o1 := g26 256 p 1 (p - 1) o;
+    let o1 := g26 256 p 1 (p - 1) 0 o;
     let (r2, o2) := g19 r1 o1 0 h;
     (r2, (o2, (k, f))) else
   if c == 11 then

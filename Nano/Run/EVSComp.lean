@@ -366,9 +366,9 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
 theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv : St → Prop} {Rv Wv Rb Wb : Nat → Prop}
     {SV SB : SemW} (hI : InvOKH hb p Inv)
     (hv : EVHwS KL C pc lv p nl Inv hb E0 Rv Wv w SV) (hS : At C (pc + lv) (popN p k0 w))
-    (hb' : EVHwS KL C (pc + lv + 3 * w) lb p nl Inv hb E0 Rb Wb wb SB)
+    (hb' : EVHwS KL C (pc + lv + popL w) lb p nl Inv hb E0 Rb Wb wb SB)
     (hk0 : k0 + w ≤ nl) (hsc : ∀ k, Rb k → ¬ (k0 ≤ k ∧ k < k0 + w) → ¬ Wv k) (hnl : nl < 251) :
-    EVHwS KL C pc (lv + 3 * w + lb) p nl Inv hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w)))
+    EVHwS KL C pc (lv + popL w + lb) p nl Inv hb E0 (fun k => Rv k ∨ (Rb k ∧ ¬ (k0 ≤ k ∧ k < k0 + w)))
       (fun k => Wv k ∨ (k0 ≤ k ∧ k < k0 + w) ∨ Wb k) wb (letS k0 w SV SB) where
   stable := fun env env' sp H h => by
     simp only [letS]
@@ -395,7 +395,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
       (fun j i hj hi => by
         rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
-    have ss2 : SStarX KL C (pc + lv, s1) (pc + lv + 3 * w, s2) := (popN_srun w (pc + lv) s1 hS (by omega)
+    have ss2 : SStarX KL C (pc + lv, s1) (pc + lv + popL w, s2) := (popN_srun w (pc + lv) s1 hS (by omega) (by omega)
       (fun j hj => by
         have hk : k0 + j < nl := by omega
         obtain ⟨g1, g2, g3, g4⟩ := slotT_wok (k := k0 + j) L1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩
@@ -442,7 +442,7 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
     obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, m3⟩ :=
       hb'.run s2 env2 H1 vs H' I2 z2 F2 ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩ R2 L2 A1 hSB2
     refine ⟨s3, env3, ?_, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, ?_⟩
-    · have : pc + lv + 3 * w + lb = pc + (lv + 3 * w + lb) := by omega
+    · have : pc + lv + popL w + lb = pc + (lv + popL w + lb) := by omega
       rw [← this]; exact (r1.trans ss2).trans r3
     · intro i hi; rw [x31] at v3; exact v3 i hi
     · intro k hk; simp only [not_or] at hk

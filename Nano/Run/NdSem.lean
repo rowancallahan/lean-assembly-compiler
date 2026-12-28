@@ -222,7 +222,7 @@ def lnV (K : SC) : Nd → Nat
   | .loc _ w => 5 * w
   | .bin op a b => lnV K a + rightL b 8 (lnV K b) + binOL op
   | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnV K t + lnV K e
-  | .letE _ w v b => lnV K v + 3 * w + lnV K b
+  | .letE _ w v b => lnV K v + popL w + lnV K b
   | .pair cs => grpL (ldW cap cs) + lnR K cs (ldN cap cs)
   | .call _ as => grpL (ldW cap as) + lnR K as (ldN cap as) + 1
   | .prim pn as => grpL (ldW cap as) + lnR K as (ldN cap as) + primLen K pn + relN (relP pn as)
@@ -230,8 +230,8 @@ def lnV (K : SC) : Nd → Nat
   | .cont _ => 0
 def lnT (K : SC) : Nd → Nat
   | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnT K t + lnT K e
-  | .letE _ w v b => lnV K v + 3 * w + lnT K b
-  | .cont e => lnV K e + 3 * (K.p - 1) + 1
+  | .letE _ w v b => lnV K v + popL w + lnT K b
+  | .cont e => lnV K e + popL (K.p - 1) + 1
   | e => lnV K e + 1
 /-- the operands behind the first m, one after the other -/
 def lnR (K : SC) : List Nd → Nat → Nat
@@ -253,7 +253,7 @@ def tm (K : SC) : Nd → Nat → List J
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnV K t) ++
       tm K t (h + lnV K a + rightL b 16 (lnV K b) + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
       tm K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t)
-  | .letE s w v b, h => tm K v h ++ popN K.p s w ++ tm K b (h + lnV K v + 3 * w)
+  | .letE s w v b, h => tm K v h ++ popN K.p s w ++ tm K b (h + lnV K v + popL w)
   | .pair cs, h => grpT K.p (ldW cap cs) h ++ tmR K cs (ldN cap cs) (h + grpL (ldW cap cs))
   | .call id as, h => grpT K.p (ldW cap as) h ++ tmR K as (ldN cap as) (h + grpL (ldW cap as)) ++
       [.jal 1 ((K.T id : Int) - ((h + lnL K as : Nat) : Int))]
@@ -271,9 +271,9 @@ def tmT (K : SC) : Nd → Nat → Nat → Nat → List J
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnT K t) ++
       tmT K t (h + lnV K a + rightL b 16 (lnV K b) + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
       tmT K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t) X Hd
-  | .letE s w v b, h, X, Hd => tm K v h ++ popN K.p s w ++ tmT K b (h + lnV K v + 3 * w) X Hd
+  | .letE s w v b, h, X, Hd => tm K v h ++ popN K.p s w ++ tmT K b (h + lnV K v + popL w) X Hd
   | .cont e, h, _, Hd => tm K e h ++ popN K.p 1 (K.p - 1) ++
-      [.jal 0 ((Hd : Int) - ((h + lnV K e + 3 * (K.p - 1) : Nat) : Int))]
+      [.jal 0 ((Hd : Int) - ((h + lnV K e + popL (K.p - 1) : Nat) : Int))]
   | e, h, X, _ => tm K e h ++ [.jal 0 ((X : Int) - ((h + lnV K e : Nat) : Int))]
 def tmR (K : SC) : List Nd → Nat → Nat → List J
   | [], _, _ => []

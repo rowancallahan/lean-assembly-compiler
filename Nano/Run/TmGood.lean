@@ -44,12 +44,17 @@ theorem liT_good (d : Nat) (v : UInt64) (hd : d < 32) : GL (liT d v) := by
 theorem push_good (r : Nat) (o : Int) (hr : r < 32) : GL (push r o) := by
   intro i hi; simp [push] at hi; rcases hi with rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW, hr]
 
-theorem popN_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ w, k0 + w ≤ nl → GL (popN p k0 w)
-  | 0, _ => GL.nil
-  | w + 1, h => by
-    refine GL.app ?_ (popN_good p nl k0 hnl hp w (by omega))
+theorem popG_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ w d, k0 + w ≤ nl → d + w < 251 → GL (popG p k0 d w)
+  | 0, _, _, _ => GL.nil
+  | w + 1, d, h, hd => by
+    refine GL.app ?_ (popG_good p nl k0 hnl hp w (d + 1) (by omega) (by omega))
     have := slotOff_rng (p := p) (k := k0 + w) (by omega) hnl hp
-    intro i hi; simp [popSlot] at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+    intro i hi; simp [popSlot] at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+theorem popN_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) (w : Nat) (h : k0 + w ≤ nl) : GL (popN p k0 w) := by
+  unfold popN; split
+  · exact GL.nil
+  · refine GL.app (popG_good p nl k0 hnl hp w 0 h (by omega)) ?_
+    intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
 theorem localT_good (tgt p nl : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ k q w, k + w ≤ nl → GL (localT tgt p k q w)
   | _, _, 0, _ => GL.nil

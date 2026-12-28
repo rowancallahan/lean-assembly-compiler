@@ -317,8 +317,8 @@ theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
-  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64) (h + cv.length) = (popN K.p.toNat s w).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64) (B := h + cv.length + 1)
+  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 0) (h + cv.length) = (popN K.p.toNat s w).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 0) (B := h + cv.length + 1)
       (t := fun _ => popN K.p.toNat s w) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 w s o (by omega) hsw) (by omega)
     rwa [← ep] at q
