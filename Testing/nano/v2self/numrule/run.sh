@@ -76,12 +76,13 @@ grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped f
 plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
 if python3 "$H/../counter/ctr_fuzz.py" "$O/occ/$C" "$O/p_occ" "$SEED" 1000 > "$O/p_occ.out" 2>&1; then echo "FAIL: ctr_fuzz.py does not find the planted mistake \`occ\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_occ.out" || { echo "FAIL: ctr_fuzz.py stopped for another reason"; tail -5 "$O/p_occ.out"; F=1; }; echo "== planted mistake \`occ\`: $(head -1 "$O/p_occ.out")"
-natplant() { # natplant NAME OLD NEW : a mistake in the parser's types; the rows and the random programs must both find it
+natplant() { # natplant NAME OLD NEW : a mistake in the parser's types; the rows and the random programs must both find it.  (Not as a wrong accept: the term
+  # writer checks the types again and refuses, stage `emit`)
   plant "$1" "$2" "$3" Nano/Parser/ParSpec.lean
   if python3 "$H/../../nat3/rows3a.py" "$O/$1/$C" "$O/p_$1r" > "$O/p_$1r.out" 2>&1; then echo "FAIL: rows3a.py does not find the planted mistake \`$1\`"; F=1; fi
-  grep -q "WRONG ACCEPT" "$O/p_$1r.out" || { echo "FAIL: rows3a.py stopped for another reason"; tail -5 "$O/p_$1r.out"; F=1; }
-  if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" "$N" > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
-  grep -qi "wrong accepts [1-9]" "$O/p_$1f.out" || { echo "FAIL: fuzz3a.py stopped for another reason"; tail -5 "$O/p_$1f.out"; F=1; }; echo "== planted mistake \`$1\`: $(tail -1 "$O/p_$1r.out")"
+  grep -Eq "WRONG ACCEPT|verdict emit, expected parse" "$O/p_$1r.out" || { echo "FAIL: rows3a.py stopped for another reason"; tail -5 "$O/p_$1r.out"; F=1; }
+  if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" 3000 > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
+  grep -Eq "wrong accepts [1-9]|disagree [1-9]" "$O/p_$1f.out" || { echo "FAIL: fuzz3a.py stopped for another reason"; tail -5 "$O/p_$1f.out"; F=1; }; echo "== planted mistake \`$1\`: $(tail -1 "$O/p_$1r.out"); $(head -1 "$O/p_$1f.out" | grep -o "wrong accepts.*")"
 }
 natplant mix '  | .sh s, .s t => s == t' '  | .sh s, .s t => s == t || (s == .uw && t == .nt)'
 natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit => some .uw | .s .nt => some .nt | t => tyShape t'

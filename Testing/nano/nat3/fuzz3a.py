@@ -114,6 +114,7 @@ def job(z):
         rej = any(rng[i][0] <= e <= rng[i][1] for e in err); r = R[i]; res.append((r.split(" ")[0], rej, kind))
         if not rej: assert all((i, j) in val for j in range(len(INS))), (F, i, o[:500])
         if "DIFF" in r: bad.append(("CODE DIFFERS FROM THE RULE", g, r[:40]))
+        if r.startswith("emit"): bad.append(("THE TERM WRITER REFUSES WHAT THE PARSER ACCEPTS", g, kind))   # proved impossible (EmitSome): the two disagree on a type
         if r.startswith("ok"):
             if rej: bad.append(("LEAN REJECTS", g, re.findall(rf"all\.lean:(?:{'|'.join(str(e) for e in err if rng[i][0] <= e <= rng[i][1])}):\d+: error:? ?(.*)", o)[:1]))
             else:
@@ -126,6 +127,6 @@ if __name__ == "__main__":
     with Pool(int(os.environ.get("JOBS", "4"))) as p: out = p.map(job, [(check, D, seed, k) for k in range(0, n, B)], chunksize=1)
     res = [x for o, _ in out for x in o]; bad = [x for _, b in out for x in b]; c = lambda f: sum(map(f, res)); ok = c(lambda r: r[0] == "ok"); K = collections.Counter(r[2] for r in res if r[1])
     print(f"{len(res)} programs; Lean accepts {c(lambda r: not r[1])}; the rules accept {ok}, refuse valid ones: {dict(collections.Counter(r[0] for r in res if r[0] != 'ok' and not r[1]))}; Lean refuses, by planted mistake: {dict(K)}; "
-          f"wrong accepts {sum(b[0] == 'LEAN REJECTS' for b in bad)}, wrong values {sum(b[0] == 'WRONG VALUE' for b in bad)}")
+          f"wrong accepts {sum(b[0] == 'LEAN REJECTS' for b in bad)}, wrong values {sum(b[0] == 'WRONG VALUE' for b in bad)}, parser and term writer disagree {sum('WRITER' in b[0] for b in bad)}")
     for b in sorted(bad, key=lambda b: len(b[1]))[:int(os.environ.get("SHOW", "6"))]: print(b[0], b[2]); print(b[1])
     assert ok * 4 >= len(res) or os.environ.get("NARROW"), "too few accepted"; sys.exit(bool(bad))
