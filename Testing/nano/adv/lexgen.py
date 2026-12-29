@@ -19,7 +19,7 @@ arms     match: every pattern of a list in each arm, with `|` between two, for o
 types    every type at every place of a type, with every kind of value
 auto     names that Lean makes itself for a type (`rec`, `casesOn`), as field, constructor, def; numbers after a dot
 big      the constructs of limits.py around the size where the compiler refuses or stops
-bytes    (not in gate and full until the compiler has it) `Bytes` as a type in every place, as a name, mixed with `List UInt8`
+newbytes (not in gate and full until the compiler has it) `Bytes` as a type in every place, as a name, mixed with `List UInt8`
 cut      the program ends after each token; or the definition does, and the driver follows
 splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
 clash    one name for two or three things (def, loop, structure, enum, sum, constructor, field, section, namespace, parameter, let, pair, arm, Nat) and every way to use it
@@ -177,6 +177,11 @@ def arms():
         for p in W:
             for q in W:
                 for k in (f"| {p}, {q} => 1 | _, _ => 2", f"| 3, 3 => 5 | {p}, {q} => 1", f"| 3, c => 5 | {p}, {q} => 1 | _, _ => 2", f"| c, 3 => 5 | {p}, {q} => 1", f"| 3, 1 | {p}, {q} => 1 | _, _ => 2", f"| {p}, {q} => 1", f"| {p}, {q} => 1 | _ => 2", f"| 3, 1 => 1 | 4, 1 => 2 | {p}, {q} => 3 | _, _ => 4"): P[G + h + " " + k + "\n" + M] = (h, p, q)
+    for i in range(8):   # two numbers that differ in one byte: the same pattern or not?
+        for x in (0, 1, 3, 255, 2 ** 63 + 5):
+            y = x ^ 1 << 8 * i
+            for h, k in (("match a with", f"| {x} => 1 | {y} => 2 | _ => 3"), ("match a with", f"| {x} | {y} => 1 | _ => 3"), ("match a, b with", f"| {x}, 1 => 1 | {y}, 1 => 2 | _, _ => 3"), ("match a, b with", f"| 1, {x} => 1 | 1, {y} => 2 | _, _ => 3"), ("match a, b with", f"| {x}, {y} => 1 | {y}, {x} => 2 | _, _ => 3"), ("match a, b with", f"| {x}, 3 => 1 | {y}, c => c | _, _ => 3"), ("match a, b with", f"| 3, {x} => 1 | c, {y} => c | _, _ => 3"), ("match a, b with", f"| {x}, 1 | {y}, 1 => 1 | _, _ => 3"), ("match a, b with", f"| {x}, 1 => 1 | {x}, 1 => 2 | _, _ => 3"), ("match a.toNat with", f"| {x} => 1 | {y} => 2 | _ => 3")):
+                for z in ("a", f"(a + {y})", f"(a * {1 << 8 * i})"): P[G + h.replace("match a", "match " + z) + " " + k + "\n" + M] = ("byte", i, x)
     for p in W:   # an equation of a loop
         for q in W:
             for k in (f"  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | 0, a => a\n  | {p}, {q} => f n (a * 3 + 1)", f"  | 0, 3 => 7\n  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | {p}, {q} => 1"): P["def f : Nat → UInt64 → UInt64\n" + k + "\n" + G + "f 5 a + b\n" + M] = ("loop", p, q)
@@ -196,8 +201,8 @@ def typed(TY, V):
                     if "{e}" in p or e == u[0]: d, g = p.format(t=t, v=v, e=e).split("@"); P[TD + (L if "l z a" in e else "") + d + G + "\n  " + g + "\n" + M] = (t, v, e)
     return P
 def types():
-    return typed("UInt64|Bool|Nat|Buf|K|Q|U|Option UInt64|Option Bool|Option K|Option Q|Option (Option UInt64)|Option Nat|Option Buf|Option (List UInt8)|Option|UInt64 × UInt64|UInt64 × Bool|Nat × UInt64|UInt64 × UInt64 × UInt64|(UInt64)|(UInt64 × UInt64)|List UInt8|List UInt64|List Bool|List|UInt8|Int|String|Char|Unit|Type|Prop|UInt64 → UInt64|Q × K|R|_|3|a|UInt64 UInt64|Option UInt64 UInt64|{t}".split("|")[:-1], "a|3|3 - 5|true|a < b|a == b|[]|i|bnew|bpush bnew a|some a|some 3|none|K.red|.red|(a, b)|⟨a, b⟩|{ x := a, y := b }|.no|.one a|put [] a|a.toNat|0|-1".split("|"))
-def bytes():
+    return typed("UInt64|Bool|Nat|Buf|K|Q|U|Option UInt64|Option Bool|Option K|Option Q|Option (Option UInt64)|Option Nat|Option Buf|Option (List UInt8)|Option|UInt64 × UInt64|UInt64 × Bool|Nat × UInt64|UInt64 × UInt64 × UInt64|(UInt64)|(UInt64 × UInt64)|List UInt8|List UInt64|List Bool|List|UInt8|Int|String|Char|Unit|Type|Prop|UInt64 → UInt64|Q × K|R|_|3|a|UInt64 UInt64|Option UInt64 UInt64|Option Option UInt64|Option Nat Nat|(Option) UInt64|Option.UInt64|{t}".split("|")[:-1], "a|3|3 - 5|true|a < b|a == b|[]|i|bnew|bpush bnew a|some a|some 3|none|K.red|.red|(a, b)|⟨a, b⟩|{ x := a, y := b }|.no|.one a|put [] a|a.toNat|0|-1".split("|"))
+def newbytes():
     """`Bytes`, a new word and a new type: as a type in every place, beside `List UInt8`, as a name of every kind, in names that begin or end with it"""
     assert "Bytes" in open(H + "/Pre.lean").read(), "the prelude Pre.lean has no Bytes yet"
     B = "Bytes|List UInt8|Buf|Option Bytes|Option (List UInt8)|Bytes × UInt64|Bytes × List UInt8|(Bytes)|List Bytes|Bytes UInt8|Bytes.x|_root_.Bytes|bytes|Bytes'|Bytes_|BytesX".split("|"); V = "[]|put [] a|put (put [] a) b|i|bnew|bpush bnew a|a|3|none|some []|some (put [] a)|([], a)|([], [])|(put [] a : Bytes)|(put [] a : List UInt8)|Bytes|[a]|[3]|put (put [] a : Bytes) b|if a < b then [] else put [] a".split("|")
@@ -301,7 +306,7 @@ def part(f, every=1, first=0):
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
 SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["bytes"], __doc__; seed = int(os.environ.get("SEED", 1))
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes"], __doc__; seed = int(os.environ.get("SEED", 1))
     if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 17)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
