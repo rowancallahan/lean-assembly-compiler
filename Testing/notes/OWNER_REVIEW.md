@@ -16,6 +16,7 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/Lex2Spec.lean` | 253, was 235 | the symbol table | `tags_distinct` proves no two symbols clash |
 | `Nano/Parser/ParSpec.lean` | about 20 lines | a shift amount can be any expression; the input can't be the value of an `if` or `let` | binds as in Lean; old and new lines in `ACCEPT.md` |
 | `Nano/Parser/NumSpec.lean` | 185, was 257 | when a plain number is a `UInt64` | one simple rule, and a separate check at the end (`openP`) that refuses `let v : UInt64 := match b + 1 with …`; the header states it and `NUM_RULE.md` argues why it is sound. It describes Lean 4.35.0-rc3 as tested, not proved: rerun its tests after a Lean update |
+| the same: `isAt`, and `ParSpec.kindOf` | 3 lines | which defs are nano's own identity functions: by their name (`@…`, `&`), no longer by the body `a`; old and new text in `OPTION_DESIGN.md` | can a user write a name that begins with `@` or `&`? (No: `Lex2Spec`.) Does every stage that writes such a def give it such a name? (`AscSpec.IDN`, `IDK`; `TypSpec.BID`, `LID`, `n`) |
 | `Nano/Lexer/PropSpec.lean` | 50, new | `=` `≠` `≤` `≥` `∧` `∨` `¬` in `if` conditions become `==` `!=` `<=` `>=` `&&` `\|\|` `!` | are the seven pairs right (small theorems in the file say so); a mixture of `&&` with `∧` must be refused, because the two group differently (`FE_PROP.md`) |
 | `Nano/Base/CmpTab.lean` (`row`, `CmpOk`) | 1 row | **the meaning of `>`**: comparison code 4 is `b < a`, the machine branch is `bltu` with the operands exchanged. `Sem` reads this table | the row: `sem` is `y < x`, `swap` is true. Code 3, a signed `<`, is still no source comparison (`CmpOk`) |
 | the rest of `>` (`FE_GT.md`): `DsSpec` `cmpCore`, `isNew`, `cls`, `scan`, `kOf`, `cgo`; `ParSpec` `okTag`, `pExpr`; `ExprSpec` `iteX`, `iteC` | about 40 lines, shorter than before | `a > b` stays `>` (before: both sides xor-ed with 2^64 - 1 and compared with `<`); `a <= b` is still "not `a > b`" | the operands stay in the order of the source; `iteX` writes `b < a`, which is what Lean's `a > b` unfolds to |
@@ -41,6 +42,18 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 | `Nano/Lexer/NameSpec.lean`, `NameData.lean` | 45 new; 2,108 new, generated | names Lean already uses can't be defined | read the 45 lines; the data is a list made by Lean, plus `bgetN` and `bsetN` by hand: names of nano's own helpers in the term (`ACCEPT.md`) |
 | `Nano/SelfHost/Bridge/SemX.lean` (`svF`, `stF`, `rightF`), `Nano/Run/NdSem.lean` (`leafR`) and `sv`, `st`, `rightS` | about 10 lines | how much memory a program is said to need | old and new side by side in `CODE_LIMIT.md`; `AuditSpace.spaceC_ex1_eq` went from 16777328 to 16777320 bytes |
 | `Nano/Expr/ExprSpec.lean` | 8 lines | `emitXs` reads text with the new `let` rule | uses `lexN` |
+
+**`isAt` / `kindOf`, 2026-12-29, old and new text** (why: `OPTION_DESIGN.md`, "A RULE WAS CHANGED: `NumSpec.isAt`"):
+```lean
+-- old
+def isId : Nd → Bool | .loc 0 1 => true | _ => false                                          -- NumSpec
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => isId d.body                 -- NumSpec
+  { id := defs.length, npw, nslots := nx, kind := 0, nres := res.width, body := b }           -- ParSpec.pDef, a def that is no loop
+-- new
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => d.kind == 2 && d.nres == 1  -- NumSpec
+def kindOf (name : List Nat) : Nat := if name.headD 0 = 64 ∨ name.headD 0 = 38 then 2 else 0  -- ParSpec
+  { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := res.width, body := b }
+```
 
 **`NoCap` after part 3a.** Its name, the pinned headline and its definition are unchanged: no value of type `Nat` can reach 2^64 in step 3 (numbers in the text, lengths, copies of these; no arithmetic).
 Step 4 brings operators on `Nat`. Then the definition grows by "no number reached 2^64", and the definitions report will show that. The owner agreed to it on 2026-12-28; `MUST_FIX_NAT_64BIT.md` stays open.

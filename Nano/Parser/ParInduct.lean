@@ -737,7 +737,7 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
       (hb : pExpr fuel { defs := defs, env := env.reverse, self := none } false r4 npw = some (b, tb, r5, nx)) (htb : tyOk (trRes resT) tb = true)
       (hb1 : nx < 2 ^ 20) (hb2 : (trRes resT).width < 2 ^ 20) :
       PDef fuel defs (.k 1 :: .id name :: ts) { name, params := ps, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw }
-        { id := defs.length, npw, nslots := nx, kind := 0, nres := (trRes resT).width, body := b } r5
+        { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := (trRes resT).width, body := b } r5
 
 theorem isLoop_k8 {fuel : Nat} {ts : List Tok} (h : isLoop fuel ts = true) : ∃ r tys r1, ts = .k 8 :: r ∧ pArrows fuel r = some (tys, .k 18 :: r1) := by
   unfold isLoop at h

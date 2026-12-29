@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """front.py NANORUN B2 DIR... : does nano's verdict on a program change when UNRELATED declarations stand in front of it?  It must not.  UNPROVEN test glue.
-B2: a B2.bin or a commit.  DIR: as for accept_cmp.py; EVERY=k: every k-th program; ONLY="buf word": these declarations.  The declarations (FRONT) make the stages write their own defs and types in front (`@`, `@b`, `@:T`, `Option`, `Bool`).
+B2: a B2.bin or a commit.  DIR: as for accept_cmp.py; EVERY=k: every k-th program; ONLY="buf word": these declarations.  The declarations (FRONT) make the stages write their own defs and types in front (`@`, `@b`, `@:T`, `Option`, `Bool`), or are identity functions as these are.
 A rule that knows something by its place is switched off by them: `NumSpec.openP` once looked at def 0 only, and a structure with a `Buf` field made nano accept programs that Lean refuses (93cbab04).
 GAINED: refused alone, accepted with a declaration; Lean is asked about the program alone, and WRONG means it refuses it.  LOST: the other way round.  Exit 1 for every GAINED, and for a LOST that front_lost.txt does not explain."""
 import collections, os, re, subprocess, sys
@@ -12,7 +12,8 @@ FRONT = {
  "buf": "structure Zqb where\n  zqc : Buf\n  zqn : UInt64\ndef zqb (u : UInt64) (c : Buf) : Zqb := let q : Zqb := ⟨c, u⟩; q\n",
  "enum": "inductive Zqe where\n  | zqr | zqg\nderiving DecidableEq\ndef zqe (c d : Zqe) : Zqe := let q : Zqe := match c with | .zqr => d | .zqg => .zqr; if q == d then c else d\n",
  "sum": "inductive Zqs where\n  | zqv (zqu : UInt64) | zqz\ndef zqs (s : Zqs) : Zqs := let q : Zqs := match s with | .zqv u => .zqz | .zqz => .zqv 3; q\n",
- "option": "def zqo (o : Option UInt64) : Option UInt64 := let q : Option UInt64 := match o with | none => some 3 | some x => none; q\n"}
+ "option": "def zqo (o : Option UInt64) : Option UInt64 := let q : Option UInt64 := match o with | none => some 3 | some x => none; q\n",
+ "id": "def zqi (a : UInt64) : UInt64 := a\ndef zqn (a : Nat) : Nat := a\ndef zqj (a : UInt64) : UInt64 := let v := zqi (let s := a + 1; s); v\n"}
 FRONT["buf+option"] = FRONT["buf"] + FRONT["option"]; FRONT["sum+enum"] = FRONT["sum"] + FRONT["enum"]
 if os.environ.get("ONLY"): FRONT = {n: FRONT[n] for n in os.environ["ONLY"].split()}
 def job(f):

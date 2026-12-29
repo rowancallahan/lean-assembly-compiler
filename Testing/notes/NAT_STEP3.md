@@ -118,7 +118,7 @@ New invariant: `ParInvState.DefTab.below` (the finished defs' parameter lists en
 ## 3c and 3d: what was needed
 
 **3d, `let k : Nat := e`** becomes `let k := & (e)`, where `&` is an identity def for `Nat`, `def & (a : Nat) : Nat := a`, next to `@` for `UInt64` (`AscSpec`). No text can write the name `&` (`%` is taken: `Bool`).
-If a text has both kinds of `let`, `@` comes first, then `&`. The parser needs no change. The number rule needs none either, since `openN` treats every def whose body is the identity alike, at any place:
+If a text has both kinds of `let`, `@` comes first, then `&`. The parser needs no change. The number rule needs none either, since `openN` treats `@` and `&` alike, at any place (since 2026-12-29 by their kind, `ParSpec.kindOf`):
 Lean refuses `let r : UInt64 := a; let q : Nat := match r + 1 with | 0 => 3 | _ => 4; if q < 5 then 1 else 2` ("typeclass instance problem is stuck"), and so does nano, with one kind of `let` in the text or both.
 
 **3c, tuples.** `ParSpec` only loses text: the two refusals of a tuple with a `Nat` go (`Sh.hasN`, `Sh.pairN`). `ExprSpec.expP` is new: in `(if c then 3 else k, a)` the Lean term needs the type of the first field, `Nat`.

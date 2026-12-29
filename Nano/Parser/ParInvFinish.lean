@@ -14,6 +14,18 @@ theorem RNRep.shOpt {h : Buf} {u : UInt64} {n : RN} {ids : List UInt64} (r : RNR
 
 theorem cwC_eq {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) : v9w h w = (cw o).toUInt64 := v9_cw r
 
+theorem v218_eq {h : Buf} {p : UInt64} {x : List Nat} (r : NameAt h p x) : v218 h p = (kindOf x).toUInt64 := by
+  obtain ⟨nm, ⟨_, hs, _⟩, rfl⟩ := r
+  cases nm with
+  | nil => simp only [NameSeq] at hs; simp [v218, hs, kindOf]
+  | cons c nm =>
+    simp only [NameSeq] at hs
+    have hc : bget h (d11 + (p + 2)) = c := by rw [← hs.2.1, UInt64.add_assoc d11, UInt64.add_assoc p]; rfl
+    have e1 : c = 64 ↔ c.toNat = 64 := UInt64.toNat_inj.symm
+    have e2 : c = 38 ↔ c.toNat = 38 := UInt64.toNat_inj.symm
+    simp only [v218, hs.1, hc, kindOf, List.map_cons, List.headD_cons, beq_iff_eq, e1, e2, ite_true]
+    by_cases h1 : c.toNat = 64 <;> by_cases h2 : c.toNat = 38 <;> simp [h1, h2]
+
 /-- **task 80 core** -/
 theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.defEnd :: fs)) (hW : IsInpW)
     (hfs : inDefF fs = true) (hn20 : st.nx < 2 ^ 20) (hres20 : cw st.cur.res < 2 ^ 20) (hs : bget (step h) 0 ≠ 0) :
@@ -66,10 +78,10 @@ theorem h_defEnd_core {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st 
       · rfl
       · rw [hi] at this; exact absurd this hinp
     have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
-    have rkd : (if bget g (d7 + 8 * st.defs.length.toUInt64 + 4) = 0 then (0 : UInt64) else 1) = if st.cur.kd = 0 then 0 else 1 := by
+    have rkd : (if bget g (d7 + 8 * st.defs.length.toUInt64 + 4) = 0 then v218 g (bget g (d7 + 8 * st.defs.length.toUInt64)) else 1) = if st.cur.kd = 0 then (kindOf st.cur.name).toUInt64 else 1 := by
       have : bget g (d7 + 8 * st.defs.length.toUInt64 + 4) = 0 ↔ st.cur.kd = 0 := by
         rw [← rloop, ← UInt64.toNat_inj]; rfl
-      simp only [this]
+      simp only [this, v218_eq crow.name]
     rw [rnpw, r11, rkd, cwC_eq rres] at hs ⊢
     have hH0 : bget (v1 (v1 (bset g 31 (cw st.cur.res).toUInt64) 83 0 0) 81 z 0) 0 ≠ 0 := by
       rw [bget_append_lt _ _ _ (by simp [v1_length, length_bset]; omega)] at hs; exact hs

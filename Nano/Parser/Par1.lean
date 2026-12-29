@@ -1166,6 +1166,10 @@ def v140 (h : Buf) (a b : UInt64) : Buf :=
   else
     bset h 0 0
 
+/-- the kind of the def whose name is at token `p` (`ParSpec.kindOf`) -/
+def v218 (h : Buf) (p : UInt64) : UInt64 :=
+  if bget h (d11 + (p + 1)) == 1 then (let c := bget h (d11 + (p + 2)); if c == 64 then 2 else if c == 38 then 2 else 0) else 0
+
 def v141 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h 8) == 1 then
     if v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) (bget h (d7 + 8 * ((bget h 12)) + 3)) == (bget h (d7 + 8 * ((bget h 12)) + 3)) + 1 then
@@ -1174,7 +1178,7 @@ def v141 (h : Buf) (a b : UInt64) : Buf :=
       if zi == 1 then bset h 0 0 else
       let q := (bget h (d7 + 8 * ((bget h 12)) + 1));
       let w := (bget h 11);
-      let t := if bget h (d7 + 8 * ((bget h 12)) + 4) == 0 then k0 else k1;
+      let t := if bget h (d7 + 8 * ((bget h 12)) + 4) == 0 then v218 h (bget h (d7 + 8 * ((bget h 12)))) else k1;
       let z40 := ((bget h (d7 + 8 * ((bget h 12)) + 3)));
       let h := v9 h z40;
       let z21 := bget h 31;

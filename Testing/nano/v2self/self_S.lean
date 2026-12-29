@@ -4828,6 +4828,10 @@ def v140 (h : Buf) (a b : UInt64) : Buf :=
   else
     bset h 0 0
 
+/-- the kind of the def whose name is at token `p` (`ParSpec.kindOf`) -/
+def v218 (h : Buf) (p : UInt64) : UInt64 :=
+  if bget h (d11 + (p + 1)) == 1 then (let c := bget h (d11 + (p + 2)); if c == 64 then 2 else if c == 38 then 2 else 0) else 0
+
 def v141 (h : Buf) (a b : UInt64) : Buf :=
   if (bget h 8) == 1 then
     if v216 (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3)) (bget h (d7 + 8 * ((bget h 12)) + 3)) == (bget h (d7 + 8 * ((bget h 12)) + 3)) + 1 then
@@ -4836,7 +4840,7 @@ def v141 (h : Buf) (a b : UInt64) : Buf :=
       if zi == 1 then bset h 0 0 else
       let q := (bget h (d7 + 8 * ((bget h 12)) + 1));
       let w := (bget h 11);
-      let t := if bget h (d7 + 8 * ((bget h 12)) + 4) == 0 then k0 else k1;
+      let t := if bget h (d7 + 8 * ((bget h 12)) + 4) == 0 then v218 h (bget h (d7 + 8 * ((bget h 12)))) else k1;
       let z40 := ((bget h (d7 + 8 * ((bget h 12)) + 3)));
       let h := v9 h z40;
       let z21 := bget h 31;
@@ -6335,12 +6339,12 @@ def u123 : Nat → Buf → UInt64 → UInt64
       (if u122 16777216 x (i + 3) 1 == 0 then (let q := u15 x (i + 3); if q == 0 then 1 else u123 n x q) else 1)
     else 0
 
--- the k-th def from the one at i on is an identity function (`isAt`), or an error: 1
+-- the k-th def from the one at i on is an identity function on one word that nano wrote (`isAt`), or an error: 1
 def u128 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, x, i, k => 1
   | n + 1, x, i, k =>
     if i < bsize x then
-      (if k == 0 then (if bget x (i + 6) == 2 then (if bget x (i + 7) == 0 then (if bget x (i + 8) == 1 then 1 else 0) else 0) else 0)
+      (if k == 0 then (if bget x (i + 4) == 2 then (if bget x (i + 5) == 1 then 1 else 0) else 0)
        else (let e := u15 x (i + 6); if e == 0 then 1 else u128 n x (e + 1) (k - 1)))
     else 0
 

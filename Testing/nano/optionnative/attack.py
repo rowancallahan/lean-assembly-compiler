@@ -8,6 +8,17 @@ SH = "inductive S where\n  | circle (r : UInt64)\n  | rect (w h : UInt64)\n  | d
 def m(e, pre=""): return pre + "def m (i : List UInt8) : List UInt8 :=\n  let a := rd i 0\n  let b := rd i 1\n  " + e + "\n"
 def u(e, pre=""): return pre + "def g (a b : UInt64) (o p : Option UInt64) : UInt64 := " + e + "\ndef m (i : List UInt8) : List UInt8 := put (put [] (g (rd i 0) (rd i 1) (if rd i 0 < 2 then none else some (rd i 1)) none)) (g (rd i 1) (rd i 0) none (if rd i 1 < 2 then none else some 7))\n"
 S = lambda e, pre=SH: u(e, pre)
+def ids():
+    """a let whose value is a block with a number that waits: in the user's own identity function Lean accepts it and nano must, without it a `match` is an error in Lean"""
+    r = []; L = "def lp : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => lp n (a * 3 + 1)\n"
+    for t, end in (("UInt64", "if 1 < v then 1 else 2"), ("Nat", "lp v a")):
+        I = f"def i1 (a : {t}) : {t} := a\n"; J = I.replace("i1", "i2"); O = "def f (a : UInt64) : UInt64 := a * 3\n"; Z = B + "def z (u : UInt64) (c : Buf) : B := let q : B := ⟨c, u⟩; q\n"
+        for D in (I, O + I, I + O, I + J, J + O + I, Z + I, I + Z):
+            for E, c in (("(let s := b + 1; if s < 2 then n else 3)", "?"), ("(match b + 1 with | 1 => 5 | _ => n)", "-"), ("(if a < b then n else 3)", "+")):
+                r += [c + pre + f"def g (n : {t}) (a b : UInt64) : UInt64 := let v{ty} := {x}; {end}\n" + "def m (i : List UInt8) : List UInt8 := put (put [] (g 5 (rd i 0) (rd i 1))) (g 2 (rd i 1) (rd i 0))\n"
+                      for c, ty, x in (("+", "", "i1 " + E), ("+", " : " + t, "i1 " + E), (c, " : " + t, E)) for pre in [D + L]]
+    return r
+IDS = ids()
 T = [
  # payloads
  "+" + u("let q : Option C := if a < b then some .red else none; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3", C), "+" + u("let q : Option C := some C.green; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3", C),
@@ -59,6 +70,8 @@ T = [
  *[c + u(f"let v : UInt64 := match {z} with {ar}; {k}if 1 < v then 1 else 2", D) for D in ("def f (a : UInt64) : UInt64 := a * 3\n", B + "def f (a : UInt64) : UInt64 := a * 3\ndef z (u : UInt64) (c : Buf) : B := let q : B := ⟨c, u⟩; q\n",
      "def f (a : UInt64) : UInt64 := a * 3\ndef z (o : Option UInt64) : Option UInt64 := let q : Option UInt64 := match o with | none => some 3 | some x => none; q\n", "def f (a : UInt64) : UInt64 := a * 3\ndef z (o : Option UInt64) : Option UInt64 := match o with | none => some 3 | some x => none\n")
    for c, z, ar in (("-", "b + 1", "| 1 => 5 | _ => b"), ("-", "f (b + 1)", "| 1 => 5 | _ => b"), ("+", "f b", "| 1 => 5 | _ => b"), ("+", "b", "| 1 => 5 | _ => b")) for k in ("", "let d := f a; ")],
+ # the same with identity functions of the user (`i1` first, last, twice, behind a type with a `Buf`): Lean sees a call and knows the type of its value; nano knows its own by their kind, not by their body
+ *IDS,
  # what a match looks at is a name or a call (rule 2); without the rule the first ones are wrong accepts
  *["?" + S(f"let v : UInt64 := match {z} with | .circle r => r | .rect w h => h | .dot => 3; {e}") for z in ("(if a < b then S.circle (b + 1) else S.dot)", "(if a < b then S.circle 3 else S.rect 1 (b + 1))", "(if a < 3 then S.dot else .circle (7 + a))", "(let z := b + 1; S.circle z)", "(match b + 1 with | 1 => S.circle 3 | _ => S.dot)", "S.circle (b + 1)", "(S.circle (b + 1))")
    for e in ("if 1 < v then 1 else 2", "match 64 + v with | 67 => 1 | _ => 2", "v >>> 1")],
