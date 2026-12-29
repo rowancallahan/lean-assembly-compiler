@@ -34,9 +34,9 @@ try:
         d.ok(b"z1,%x,1" % pc); d.ok(b"Z1,%x,1" % r15); d.go(); e = d.regs(); assert e[16] == r15, ("it does not end at the return address", hex(e[16]))
         assert all(e[i] == r[i] for i in KEPT) and e[5] in (0, 1) and e[4] <= OUTPUT, ("the end is not as the theorem says", name, e[5], e[4])
         d.ok(b"z1,%x,1" % r15); d.ok(b"Z1,%x,1" % pc); seen[name] = seen.get(name, 0) + 1
-        if k == 0: threading.Thread(target=press, daemon=True).start()
         if need <= set(seen): break
         last[0] = time.time()
+        if name == "pixels" and seen[name] == 1: threading.Thread(target=press, daemon=True).start()      # not before: the firmware would lose the first key
         d.go()
 finally: m.stop()
 assert need <= set(seen), ("never started", need - set(seen))
