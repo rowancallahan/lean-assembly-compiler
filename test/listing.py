@@ -170,7 +170,7 @@ def one(i):
         _, *l, _ = reads(s, cols); lost = lambda l: l == [(5, path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH", "")] or find and any(x[1].endswith(b" not looked into: cannot be opened, or takes too long") for x in l)
         if want is BIG: return l == [(5, path.encode() + b": more than 900000 bytes, or for sort 100000 lines", "")] or fail and lost(l) or (i, cmd, l, len(want))
         got = b"".join(t + b"\n" * (e != "%") for bar, t, e in l if bar == 4); rest = want[len(got):]
-        return "a file" if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []) else "unreadable" if fail and lost(l) else (i, cmd, l, want)
+        return "a file" if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes: Ctrl-F" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []) else "unreadable" if fail and lost(l) else (i, cmd, l, want)
     for k in range(rows):
         q = s[k * z // rows:(k + 1) * z // rows]
         if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))

@@ -33,9 +33,8 @@ theorem file_ask (h : Here x ev t s a d b g) {q n i j f : UInt64} {w tx : List U
   rw [output, e2]; simp
 
 /-! ## The end: the output of the last tool -/
-def status (said : Text) : List Line := if said = [] then [] else [.message (txt "status:" ++ said)]
 theorem done_eq (f : Fit t) (h : Here x ev t s a d b g) (sc : Screen) (hc : sc.cols = t.cols.toNat) (hr : sc.rows = t.rows.toNat) {i e tx} (hi : Seg x i e tx) (ht : tx.length < 1000000) (hs : Plain t.said) (hsl : t.said.length < 2 ^ 30) :
-    done x s d i e g = output 4 [] (t.finish (rowsBytes t.cols.toNat (fit sc (sc.rows - (t.used.toNat + ((status t.said).flatMap (Line.rows sc)).length + 2)) (outputLines [] tx) ++ status t.said))) := by
+    done x s d i e g = output 4 [] (t.close (sc.rows - (t.used.toNat + ((status t.said).flatMap (Line.rows sc)).length + 2)).toUInt8 tx (rowsBytes t.cols.toNat (fit sc (sc.rows - (t.used.toNat + ((status t.said).flatMap (Line.rows sc)).length + 2)) (outputLines [] tx) ++ status t.said))) := by
   obtain ⟨f1, f2, f3⟩ := f.c0' h
   have hz : (0 : UInt64).toNat = 0 := rfl
   have h7 : (7 : UInt64).toNat = 7 := rfl
@@ -80,14 +79,17 @@ theorem done_eq (f : Fit t) (h : Here x ev t s a d b g) (sc : Screen) (hc : sc.c
     rw [hr]; generalize rd x (s + 2) + 2 + (if t.said ≠ [] then hgt (rd x s) (wide (len' x) x d (argEnd (len' x) x d) 7) else 0) = V at key ⊢; split
     · rename_i q; rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [lt64] at q; omega)), key, hrd]; omega
     · rename_i q; rw [lt64, key, hrd] at q; rw [hz]; omega
-  have q := out_eq sc (rd x s) (by rw [hc, f3]) (by omega) f2 tx (len' x) x i e _ (fresh x s g []) hi hi.fuel ht (Nat.lt_of_le_of_lt (by rw [room, hr]; exact Nat.sub_le _ _) (by omega : t.rows.toNat < 1000))
   unfold done; simp only [hst]
-  rw [q, room, fresh_eq h, finish_more, f3]
+  generalize (if rd x (s + 2) + 2 + (if t.said ≠ [] then hgt (rd x s) (wide (len' x) x d (argEnd (len' x) x d) 7) else 0) < rd x (s + 1) then rd x (s + 1) - (rd x (s + 2) + 2 + (if t.said ≠ [] then hgt (rd x s) (wide (len' x) x d (argEnd (len' x) x d) 7) else 0)) else 0 : UInt64) = N at room ⊢
+  have q := out_eq sc (rd x s) (by rw [hc, f3]) (by omega) f2 tx (len' x) x i e N (close x s g i e N) hi hi.fuel ht (Nat.lt_of_le_of_lt (by rw [room, hr]; exact Nat.sub_le _ _) (by omega : t.rows.toNat < 1000))
+  have n8 : N.toUInt8 = (sc.rows - (t.used.toNat + ((status t.said).flatMap (Line.rows sc)).length + 2)).toUInt8 := by apply UInt8.toNat_inj.1; rw [← room]; simp [Nat.toUInt8]
+  rw [q, room, close_eq h hi (by omega), n8, close_more, f3]
+  generalize (sc.rows - (t.used.toNat + ((status t.said).flatMap (Line.rows sc)).length + 2)).toUInt8 = N8
   by_cases h0 : t.said = []
   · simp [h0, status, rowsBytes]
   · rw [if_pos h0]; simp only [status, if_neg h0]
     rw [pad_eq _ _ _ _ (by omega) f2, drw_inner t.said _ _ _ _ _ _ _ _ h.said h.said.fuel (by simp; omega), lit_eq _ _ _ _ _ _ _ (by simp), h7, inner_draw _ hs.2, draw_plain _ hs, show letters 8 _ = [115, 116, 97, 116, 117, 115, 58] by decide +kernel, w]
-    simp only [put, List.append_assoc]; rw [finish_more, rowsBytes_append]
+    simp only [put, List.append_assoc]; rw [close_more, rowsBytes_append]
     congr 2; simp only [List.nil_append]; congr 1
     simp only [rowsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil, rowBytes, Line.bar]
     rw [cl, rows_strip _ (by omega), k0, show ((plains ([115, 116, 97, 116, 117, 115, 58] ++ t.said)).map Cell.duo) = (plains [115, 116, 97, 116, 117, 115, 58]).map Cell.duo ++ (plains t.said).map Cell.duo by simp [plains], strip_append]

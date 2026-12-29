@@ -26,7 +26,7 @@ Looked for on purpose, as somebody who knows this program and wants the reader t
 
 What can still mislead, all of it known and none of it hidden by the screen:
 1. **Two entries with the same name.** `ls` shows both and does not mark them. Neither can be opened: `not there, there twice, damaged or slow`. A disk that was written properly has none.
-2. **The top of the screen.** The answer to the last command is always there from its first row, or a yellow line says how much is missing. Older rows leave at the top one by one: what stands there may be the middle of a line, or belong to a command that is no longer visible.
+2. **The top of the screen.** The answer to the last command is there from its first row, or a yellow line says how much is missing; another page of it begins with a yellow line that says how much is before it. The command itself has left the screen then. Older rows leave at the top one by one: what stands there may be the middle of a line, or belong to a command that is no longer visible.
 3. **`cat a b`** puts the files directly behind each other. If `a` does not end with a newline, the first line of `b` goes on in the last line of `a`; nothing shows where one ends. One file at a time is safe.
 4. **Letters that look alike**, `0` and `O`, `1` and `l`. Letters of other alphabets do not: they are shown as `\xd0\xb0`.
 5. **Only FAT32 is seen.** Other partitions, a disk's free space, what is behind the end of a file in its last cluster, and deleted files are not shown, and nothing says that they are there.

@@ -123,6 +123,7 @@ theorem cells_fit (l : Line) : Fits l.cells := by
   | .output t true => exact draw_fits t 0
   | .output t false => exact fits_tail _ _ (draw_fits t 0) (by unfold Good; decide)
   | .more l b => exact draw_fits _ 0
+  | .before l b => exact draw_fits _ 0
 
 /-! ## Rows -/
 structure Row.Ok (n : Nat) (r : Row) : Prop where
@@ -245,12 +246,18 @@ theorem word_split (a a' r r' : List UInt8) (ha : ∀ b ∈ a, 48 ≤ b ∧ b < 
     | cons b a' =>
       simp at h; obtain ⟨h1, h2⟩ := ih a' (fun b hb => ha b (by simp [hb])) (fun b hb => ha' b (by simp [hb])) h.2
       exact ⟨by rw [h.1, h1], h2⟩
-theorem more_inj (l b l' b' : Nat) (h : digits l ++ txt " more lines, " ++ digits b ++ txt " bytes" = digits l' ++ txt " more lines, " ++ digits b' ++ txt " bytes") : l = l' ∧ b = b' := by
-  rw [show txt " more lines, " = 32 :: txt "more lines, " by decide, show txt " bytes" = 32 :: txt "bytes" by decide] at h
+theorem more_inj (A Z A' Z' : Text) (l b l' b' : Nat) (h : digits l ++ (32 :: A) ++ digits b ++ (32 :: Z) = digits l' ++ (32 :: A') ++ digits b' ++ (32 :: Z')) (e : A.length = A'.length ∨ A.head? ≠ A'.head?) (hA : A ≠ [] ∧ A' ≠ []) : A = A' ∧ l = l' ∧ b = b' := by
   simp only [List.append_assoc, List.cons_append] at h
   obtain ⟨h1, h2⟩ := word_split _ _ _ _ (digits_small l) (digits_small l') h
-  obtain ⟨h3, _⟩ := word_split _ _ _ _ (digits_small b) (digits_small b') (List.append_cancel_left h2)
-  exact ⟨by rw [← undigits_digits l, h1, undigits_digits], by rw [← undigits_digits b, h3, undigits_digits]⟩
+  have e : A.length = A'.length := e.resolve_right fun q => q (by
+    cases A with
+    | nil => exact absurd rfl hA.1
+    | cons a A => cases A' with
+      | nil => exact absurd rfl hA.2
+      | cons a' A' => simp only [List.cons_append, List.cons.injEq] at h2; rw [List.head?_cons, List.head?_cons, h2.1])
+  obtain ⟨h0, h2⟩ := List.append_inj h2 e
+  obtain ⟨h3, _⟩ := word_split _ _ _ _ (digits_small b) (digits_small b') h2
+  exact ⟨h0, by rw [← undigits_digits l, h1, undigits_digits], by rw [← undigits_digits b, h3, undigits_digits]⟩
 theorem line_inj (l l' : Line) (h1 : l.bar = l'.bar) (h2 : l.cells = l'.cells) : l = l' := by
   have e1 : ('_'.toUInt8 : UInt8) = 95 := by decide
   have e2 : ('%'.toUInt8 : UInt8) = 37 := by decide
@@ -271,7 +278,13 @@ theorem line_inj (l l' : Line) (h1 : l.bar = l'.bar) (h2 : l.cells = l'.cells) :
     · have := (key _ _ [] _ n m (by simpa using h2)).2; simp at this
     · rw [key0 _ _ h2]
   · simp only [Line.cells] at h2; rw [key0 _ _ h2]
-  · simp only [Line.cells] at h2; have := more_inj _ _ _ _ (key0 _ _ h2); rw [this.1, this.2]
+  all_goals
+    simp only [Line.cells, show txt " more lines, " = 32 :: txt "more lines, " by decide, show txt " bytes: Ctrl-F" = 32 :: txt "bytes: Ctrl-F" by decide, show txt " lines before, " = 32 :: txt "lines before, " by decide, show txt " bytes: Ctrl-B" = 32 :: txt "bytes: Ctrl-B" by decide] at h2
+    have := more_inj _ _ _ _ _ _ _ _ (key0 _ _ h2) (by decide) (by decide)
+  · rw [this.2.1, this.2.2]
+  · exact absurd this.1 (by decide)
+  · exact absurd this.1 (by decide)
+  · rw [this.2.1, this.2.2]
 theorem rows_ne (s : Screen) (l : Line) : l.rows s ≠ [] := by obtain ⟨r, t, h, _⟩ := fold_bar s.cols l.bar l.cells; rw [Line.rows, h]; simp
 /-- the same rows are the same lines -/
 theorem flat_inj (s : Screen) (a : List Line) : ∀ b, flat s a = flat s b → a = b := by

@@ -58,7 +58,7 @@ theorem ask_step : Step.m ask0 = [0, 0, 0, 5, 224] ++ rows0 ++ [45, 16] ++ List.
   have S : Step.Small first := ⟨⟨by decide, by decide⟩, by decide, by decide, by decide, by rw [show first.grid.length = 1504 from List.length_replicate]; decide⟩
   obtain ⟨s, a, d, b, g, H, e⟩ := Step.here5 S (by decide) (by decide) rfl [] (by decide)
   have i : Step.input [] first = ask0 := by decide +kernel
-  rw [← i, e, Step.show_eq S.fit H (by intro c h; cases h) (by decide) (by decide) (by rw [show first.grid.length = 1504 from List.length_replicate]; decide)]
+  rw [← i, e, Step.show_eq S.fit H (by intro c h; cases h) (by decide) (by decide) (by rw [show first.grid.length = 1504 from List.length_replicate]; decide) rfl]
   exact (by decide +kernel : Step.output 0 first.view ⟨45, 16, 0, 0, [], [], [], first.grid.drop (first.grid.length - 16 * 94)⟩ = [0, 0, 0, 5, 224] ++ rows0 ++ [45, 16] ++ List.replicate 1512 0)
 theorem flat_len {A B : Type} (f : A → List B) (k : Nat) (h : ∀ a, (f a).length = k) (l : List A) : (l.flatMap f).length = l.length * k := by
   induction l with

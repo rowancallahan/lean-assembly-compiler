@@ -44,7 +44,7 @@ def case(i):
         for _ in range(R.randrange(1, 4)): k += R.choice([bytes(R.randrange(256) for _ in range(200)), (command(R, names).encode() + b" | ") * 40, b"cat" + b"|cat" * R.choice([48, 49, 50]), b"cat a" + b" a" * 97, b"'" * R.randrange(199, 203), b"echo " + b" " * 194 + b"xcat a", b"\b" * 300 + b"ls", b"echo " + b"'a' " * 60, b"<" * 200, b"cat a" + b" " * R.randrange(190, 210) + b"b"]) + b"\r"
         return cols, rows, fs, k
     if bad and R.random() < .6:      # the reader looks at one file after the other: see truth()
-        for _ in range(R.randrange(1, 5)): k += b"cat " + R.choice(names).encode() + b"\r"
+        for _ in range(R.randrange(1, 5)): k += b"cat " + R.choice(names).encode() + b"\r" + R.choice([b"", b"\6" * 40 + b"\2" * R.randrange(40)] if max(map(len, fs.values())) < 6000 else [b"", b"\6\6\2"])
         return cols, rows, fs, k
     for _ in range(R.randrange(1, 6)):
         c = command(R, names).encode()
@@ -52,6 +52,7 @@ def case(i):
             if R.random() < .03: k += bytes([R.choice([8, 65, 1, 9, 27, 200, 127, 0, 10]), 8])
             k += bytes([b])
         k += b"\r"
+        if R.random() < .4: k += b"".join(R.choice([b"\6", b"\6", b"\6", b"\2", b"x\b", b"\6" * 9, b"\2" * 4]) for _ in range(R.randrange(8 if max(map(len, fs.values())) < 6000 else 2)))      # pages. The specification, run on a long line, is slow
     if R.random() < .3: k += R.choice([b"x" * 230, b" " * 5, b"ab" * 80 + b"\b" * 170]) + b"\r"
     return cols, rows, fs, k
 def limits():      # at the limit of 900000 bytes, and one more: a file, the files of `cat` together (4 more for each), an output
@@ -64,6 +65,10 @@ def pictures(files, cols, rows, k):      # what the compiled programs show, befo
     r = subprocess.run([O + "/host", O + "/w", files, str(cols), str(rows)], input=k, capture_output=True, timeout=60); z = 2 * rows * (cols + 2)
     assert r.returncode == 0 and len(r.stdout) == z * (len(k) + 1), (r.stderr, files, cols, rows, k); return [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]
 numbers = lambda p: [int.from_bytes(b, "big") % (2 ** 61 - 1) for b in p]      # as Spec.lean gives them
+def tall():      # lines about as high as a page, or higher, and pages of one byte
+    for n in range(24):
+        R = random.Random(f"tall {SEED}/{n}"); line = lambda: b"x" * (45 * R.choice([12, 13, 14, 16]) - R.choice([0, 1])); f = b"\n".join(R.choice([line, line, lambda: b"", lambda: b"a"])() for _ in range(9)) + R.choice([b"", b"\n"])
+        yield 45, 16, {"a": f, "b.txt": b"1\n" * n}, R.choice([b"cat a", b"cat a", b"cat b.txt a", b"grep -v 1 a | grep x"]) + b"\r" + b"\6" * 14 + b"\2" * R.randrange(14) + b"\6\2\2"
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
@@ -71,41 +76,55 @@ def ours(c):
         p = pictures(d, cols, rows, k)
     truth(c, p); return numbers(p)
 def truth(c, p):      # what the reader is told is so: every picture shows what was typed, in this order, and nothing else as typed; and under `cat FILE` stands the file
-    cols, rows, fs, k = c; typed = []; now = b""; seen = []
+    cols, rows, fs, k = c; typed = []; now = b""; page = None      # page: how much of the file is before the one shown last, and what it shows
+    lines = lambda t: t.count(b"\n") + (t[-1:] not in (b"", b"\n"))
     for i, b in enumerate(p):
         if i:
             a = k[i - 1]
             if a == 13: typed.append(now); now = b""
             elif a == 8: now = now[:-1]
             elif 32 <= a < 127 and len(now) < 200: now += bytes([a])
-        if i and k[i - 1] != 13 and k[i - 1:i + 1] != b"\r" and i % 16: continue      # each answer, and some in between
+        if i and k[i - 1] not in (2, 6, 13) and k[i - 1:i + 1] != b"\r" and i % 16: continue      # each answer, and some in between
         try: ls = reads(b, cols)
         except AssertionError:
             if b[1] == 0 or not typed: raise
             ls = None      # the first row at the top belongs to a line whose beginning has left the screen: looked at from the next line on
         if ls is None: z = 2 * cols + 4; j = next(j for j in range(0, len(b), z) if b[j + z - 2:j + z] != b"+\2") + z; ls = reads(b[j:], cols)
         green = [t for bar, t, e in ls if bar == 3]; assert ls[-1] == (3, now, "_") and len(green) <= len(typed) + 1 and green[1:] == (exp := (typed + [now])[-len(green):])[1:] and exp[0].endswith(green[0]), ("false command", green, typed, c)
-        if i and k[i - 1] == 13 and typed[-1][:4] == b"cat " and typed[-1][4:].decode() in fs:
-            q = max(j for j, l in enumerate(ls[:-1]) if l[0] == 3); assert ls[q][1] == typed[-1]; f = fs[typed[-1][4:].decode()]; got = b""; left = b""
-            if ls[q + 1:-1] == [(5, typed[-1][4:] + b": more than 900000 bytes, or for sort 100000 lines", "")]: assert len(f) > 900000; continue
+        if i and k[i - 1] == 13: page = None
+        if i and k[i - 1] in (2, 6, 13) and typed and typed[-1][:4] == b"cat " and typed[-1][4:].decode() in fs:
+            f = fs[typed[-1][4:].decode()]; at = 0; got = b""; left = b""
+            if k[i - 1] == 13:
+                q = max(j for j, l in enumerate(ls[:-1]) if l[0] == 3); assert ls[q][1] == typed[-1]
+                if ls[q + 1:-1] == [(5, typed[-1][4:] + b": more than 900000 bytes, or for sort 100000 lines", "")]: assert len(f) > 900000; continue
+            elif page is None: continue
+            else:      # another page, if there is one: it says itself how much is before it
+                q = [j for j, l in enumerate(ls) if l[0] == 6 and l[1].endswith(b" bytes: Ctrl-B")]
+                if not q or k[i - 1] == 2 and page[0] == 0: page = page if not page[0] or k[i - 1] == 6 else None; continue      # the first page, once more: nothing is before it
+                q = q[-1]; at = int(ls[q][1].split()[3]); assert ls[q][1] == b"%d lines before, %d bytes: Ctrl-B" % (lines(f[:at]), at), ("false page", ls[q], c)
             for bar, t, e in ls[q + 1:-1]:
+                if left: got = None; break      # an older page above the newest: the first one came again
                 if bar == 6: left = t
-                else: assert bar == 4 and not left, ls; got += t + (b"" if e == "%" else b"\n")
-            rest = f[len(got):]; n = rest.count(b"\n") + (rest[-1:] not in (b"", b"\n")); want = b"%d more lines, %d bytes" % (n, len(rest)) if rest else b""
-            assert f.startswith(got) and left == want, ("false file", got, left, want, c)
+                else: assert bar == 4, ls; got += t + (b"" if e == "%" else b"\n")
+            if got is None: page = None; continue
+            rest = f[at + len(got):]; want = b"%d more lines, %d bytes: Ctrl-F" % (lines(rest), len(rest)) if rest else b""; assert f[at:].startswith(got) and left == want, ("false file", at, got, left, want, c)
+            if k[i - 1] == 6: assert at in (page[0], page[0] + len(page[1]) or f.index(b"\n") + 1, page[0] + f[page[0]:].find(b"\n") + 1) and (at > page[0] or not f[page[0] + len(page[1]):].partition(b"\n")[2] or page[1]), ("a page left out", page, at, c)      # nothing is left out but a line that is higher than a page
+            page = at, got
 def spec(cs):
     q = "".join(f"{bytes([c, r, len(fs)]).hex()}\n" + "".join(f"{n.encode().hex()}\n{b.hex()}\n" for n, b in fs.items()) + k.hex() + "\n" for c, r, fs, k in cs)
     r = subprocess.run([O + "/spec"], input=q, capture_output=True, text=True); assert r.returncode == 0, r.stderr; return [list(map(int, l.split())) for l in r.stdout.split("\n")[:-1]]
 # the specification as a program: Lean's own compiler, much faster than its interpreter. Only made again if something in it is new
 def build():
-    lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Session": L, "Spec": H}; E = {**os.environ, "LEAN_PATH": L}
+    lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Session": O, "Spec": H}; E = {**os.environ, "LEAN_PATH": L}
+    s = open(L + "/Session.lean").read(); at = "def Line.size : "; assert s.count(at) == 1; s = s.replace(at, open(H + "/quick.lean").read() + at)
+    if not os.path.exists(O + "/Session.lean") or open(O + "/Session.lean").read() != s: open(O + "/Session.lean", "w").write(s)
     if os.path.exists(O + "/spec") and all(os.path.getmtime(f"{d}/{m}.lean") < os.path.getmtime(O + "/spec") for m, d in src.items()): return
     def one(m): subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", "-c", f"{O}/{m}.c", f"{m}.lean"], cwd=src[m], env=E, check=True); subprocess.run([lean + "/leanc", "-O1", "-c", "-o", f"{O}/{m}.o", f"{O}/{m}.c"], check=True)
     with ThreadPoolExecutor(3) as p: list(p.map(one, src))
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
 if __name__ == "__main__":
     build()
-    C = [case(i) for i in range(N)] + list(limits()); N = len(C); J = os.cpu_count()
+    C = [case(i) for i in range(N)] + list(limits()) + list(tall()); N = len(C); J = os.cpu_count()
     with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
     for j in range(J): b[j::J] = parts[j]
     for c, x, y in zip(C, a, b):

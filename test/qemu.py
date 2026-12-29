@@ -56,7 +56,7 @@ def play(name, font, imgs, drives, fs, ks, R):      # starts the machine, presse
                 time.sleep(.01)
             seen += 1
             if i == len(ks): break
-            n = min(R.randrange(1, 9), len(ks) - i); [m.key(keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
+            n = min(R.randrange(1, 9), len(ks) - i); [m.key(["ctrl", chr(k + 96)] if k in (2, 6) else keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
         png(f"{O}/{name}.png", w, h, b)
     finally: m.stop()
     if hash() != before: return f"BAD  {name}: a disk was changed"
@@ -65,8 +65,8 @@ def machine(font):      # small: one disk. The others: two, and then a path need
     R = random.Random(f"{SEED}/{font}"); some = lambda: {n: R.choice([lambda: hostile(R, W // FONTS[font][0] - 2, ["a", "b.txt"])] * 2 + [lambda: text(R)])() for n in ("a", "b.txt", "c", "sub/deep.txt")}; imgs = [f"{O}/{font}.img"]; one = disk(imgs[0], 70, {**EVIL, **some()}, f"{O}/{font}.efi")
     if font == "small": fs = {n or "/": b for n, b in one.items()} | {"1:/" + n: b for n, b in one.items()}; at = ""; fs |= below(imgs[0], "") | below(imgs[0], "1:/")
     else: imgs.append(f"{O}/{font}2.img"); fs = {"1:/" + n: b for n, b in one.items()} | {"2:/" + n: b for n, b in disk(imgs[1], 40, {"ok.txt": b"the other disk\n", **some()}, None).items()} | {k: b"1:/ 70 MiB\n2:/ 40 MiB\n" for k in ("/", "//")} | below(imgs[0], "1:/"); fs |= below(imgs[1], "2:/"); at = "1:/"
-    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt", "odd.bin"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\rfind {at}sub {at}void/ | sort\rfind {at} | tail -n 30\recho typed by hand | cat\r".encode()      # all four bars
-    for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
+    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() + b"\6\6\2" * (n in ("many.txt", "long.txt")) for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt", "odd.bin"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\rfind {at}sub {at}void/ | sort\rfind {at} | tail -n 30\recho typed by hand | cat\r".encode()      # all four bars
+    for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r" + R.choice([b"", b"\6", b"\6\6\2\6"])
     return play(font, font, imgs, [a for f in imgs for a in ("-drive", "format=raw,file=" + f)], fs, ks[:-1], R)
 if __name__ == "__main__":
     build(); bad = 0

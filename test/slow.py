@@ -19,7 +19,7 @@ def find(img, rest):
     return t, [x[1] for x in reads(r.stdout[-2 * 60 * 152:], 150)[1:-1]]
 def same(img, strict=False):      # the whole answer: its beginning, how much is not shown, its end
     b = open(img, "rb").read(16 << 20); want = everything(b, "L/", lambda p: listing(b, p)); t, l = find(img, b""); ls = want.splitlines(); n = len(l) - 1; rest = want[len(b"".join(x + b"\n" for x in ls[:n])):]
-    assert l[:-1] == ls[:n] and l[-1] == b"%d more lines, %d bytes" % (len(ls) - n, len(rest)), (l[-3:], len(ls), len(want)); _, e = find(img, b" | tail -n 20"); assert e == ls[-20:], (e[-3:], ls[-3:]); return want
+    assert l[:-1] == ls[:n] and l[-1] == b"%d more lines, %d bytes: Ctrl-F" % (len(ls) - n, len(rest)), (l[-3:], len(ls), len(want)); _, e = find(img, b" | tail -n 20"); assert e == ls[-20:], (e[-3:], ls[-3:]); return want
 STOP = b"stopped here: more than 500000 bytes, or 1000 directories"
 with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
     for name, a, says in (("in itself", (1, 1, 0), b" not looked into"), ("14 times in itself", (1, 14, 0), STOP), ("120 times in itself", (8, 120, 0), STOP), ("400 loops", (1, 400, 100, 1900), b" not looked into: cannot be opened, or takes too long")):

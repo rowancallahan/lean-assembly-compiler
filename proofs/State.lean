@@ -65,6 +65,11 @@ theorem here {x ev t} (hx : x = input ev t) (h : x.length < 2 ^ 32) (hl : 0 ∉ 
   exact ⟨h, e1, by have := low; simp at this; omega, c1, r1, u1, f1, by rw [q1]; exact l1, by rw [q1]; exact z1, by rw [q1], by rw [q2]; exact m1, by rw [q2]; exact z2, by rw [q2],
     (Seg.join l1 (Seg.join (one l2) (Seg.join m1 (one m2)))).of_eq (by simp), ts, t1, t2, by rw [show e + 1 - 1 = e by simp]; exact l2⟩
 
+/-- what stands in front of something that is known -/
+theorem _root_.Seg.front {x i g e a b} (h : Seg x i e (a ++ b)) (h' : Seg x g e b) : Seg x i g a := by
+  obtain ⟨k, k1, k2⟩ := h.append
+  have : k = g := UInt64.toNat_inj.1 (by have := k2.le; have := h'.le; omega)
+  rw [← this]; exact k1
 /-! ## Writing -/
 theorem p4_eq (x : List UInt8) (n : UInt64) (o : List UInt8) (h : n.toNat < 2 ^ 32) : p4 x n o = o ++ size4 n.toNat := by
   have : ∀ k : Nat, (n >>> k.toUInt64).toUInt8 = (n >>> k.toUInt64).toUInt8 := fun _ => rfl
@@ -81,6 +86,12 @@ def St.finish (t : St) (new : List UInt8) : St := { t with used := 0, phase := 5
 theorem fresh_eq (h : Here x ev t s a d b g) : fresh x s g [] = output 4 [] (t.finish []) := by
   rw [fresh, ask_eq _ _ _ _ (by decide), top_eq h, p4_eq _ _ _ (by decide), cells_eq h]; simp [put, output, St.finish, St.bytes]
 theorem finish_more (t : St) (k : UInt8) (p new r : List UInt8) : output k p (t.finish new) ++ r = output k p (t.finish (new ++ r)) := by simp [output, St.finish, St.bytes]
+/-- the state after an output `out`: its pages have `n` rows, and the first one is shown -/
+def St.close (t : St) (n : UInt8) (out new : List UInt8) : St := { t with used := n, phase := 5, line := [], said := [], text := size4 0 ++ out, grid := t.grid ++ new }
+theorem close_eq (h : Here x ev t s a d b g) {i e n : UInt64} {tx : List UInt8} (hi : Seg x i e tx) (ht : tx.length < 2 ^ 31) : close x s g i e n = output 4 [] (t.close n.toUInt8 tx []) := by
+  have e1 : (4 + (e - i)).toNat = (size4 0 ++ tx).length := by rw [UInt64.toNat_add, hi.size]; simp [size4]; omega
+  rw [close, ask_eq _ _ _ _ (by decide), top_eq h, p4_eq _ (4 + (e - i)) _ (by rw [e1]; simp [size4]; omega), p4_eq _ _ _ (by decide), copy_all hi, cells_eq h, e1]; simp [put, output, St.close, St.bytes]
+theorem close_more (t : St) (k n : UInt8) (p out new r : List UInt8) : output k p (t.close n out new) ++ r = output k p (t.close n out (new ++ r)) := by simp [output, St.close, St.bytes]
 /-- characters that can be typed -/
 def Typed (l : List UInt8) : Prop := ∀ c ∈ l, 32 ≤ c ∧ c < 127
 theorem typed_len (l : Text) (h : Typed l) : ∀ p, (draw p l).length = l.length := by
@@ -145,14 +156,21 @@ theorem typed_hgt (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (h
   rw [fold_rows _ (by omega), typed_len _ hl]; split
   · omega
   · have : (t.line.length - 1) / (rd x s).toNat ≤ (t.line.length - 1) := Nat.div_le_self _ _; omega
+/-- all from the line on, as it is -/
+theorem still_all (h : Here x ev t s a d b g) : still x a (top x s (rd x (s + 2)) 5 (ask x 4 0 [])) = output 4 [] { t with phase := 5 } := by
+  have T := h.tail; rw [show d - 1 = argEnd (len' x) x a by rw [h.dd]; simp] at T
+  rw [still, copy_all (Seg.join h.line T), ask_eq _ _ _ _ (by decide), top_eq h, h.used]; simp [put, output, St.bytes]
 /-- **A key**: the line is edited .. -/
-theorem key_edit (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [k]) (hk : k ≠ 13) (hl : t.line.length ≤ 200) : key x s a d b g = output 4 [] { t with used := 0, phase := 5, line := edit t.line k, said := [], text := [] } := by
+theorem key_edit (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [k]) (hk : k ≠ 13 ∧ k ≠ 6 ∧ k ≠ 2) (hl : t.line.length ≤ 200) (hs : t.said = []) : key x s a d b g = output 4 [] { t with phase := 5, line := edit t.line k } := by
   subst he
   have hk4 : rd x 4 = k.toUInt64 := h.ev.cons.2.1
-  have hn : ¬ (k.toUInt64 == 13) = true := by simp [eqn, hk]
-  have tail : ∀ (o l : List UInt8), cells x g (p4 x 0 (put (put (top x s 0 5 (ask x 4 0 []) ++ l) 0) 0)) = output 4 [] { t with used := 0, phase := 5, line := l, said := [], text := [] } := fun _ l => by
-    rw [ask_eq _ _ _ _ (by decide), top_eq h, p4_eq _ _ _ (by decide), cells_eq h]; simp [put, output, St.bytes]
-  unfold key; simp only [hk4]; rw [if_neg hn]
+  have hn : ¬ (k.toUInt64 == 13) = true := by simp [eqn, hk.1]
+  have hn' : ¬ (k.toUInt64 == 6 || k.toUInt64 == 2) = true := by simp [eqn, hk.2.1, hk.2.2]
+  have dd : d - 1 + 1 = argEnd (len' x) x a + 1 := by rw [h.dd]; simp
+  have tail : ∀ (o l : List UInt8), still x (argEnd (len' x) x a + 1) (put (top x s (rd x (s + 2)) 5 (ask x 4 0 []) ++ l) 0) = output 4 [] { t with phase := 5, line := l } := fun _ l => by
+    have T := h.tail.cons.2.2.1; rw [dd] at T
+    rw [still, copy_all T, ask_eq _ _ _ _ (by decide), top_eq h, h.used]; simp [put, output, St.bytes]
+  unfold key; simp only [hk4]; rw [if_neg hn, if_neg hn']
   by_cases h8 : k = 8
   · subst h8; rw [if_pos (by decide)]
     have hc : Seg x a (if a < argEnd (len' x) x a then argEnd (len' x) x a - 1 else argEnd (len' x) x a) t.line.dropLast := by
@@ -173,7 +191,8 @@ theorem key_edit (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [k]) (hk : k
     · rw [if_pos (by simpa using hp)]
       have := tail [] (t.line ++ [k]); rw [← List.append_assoc] at this
       rw [edit, if_neg h8, if_pos hp, ← this]; simp [put]
-    · rw [if_neg (by simpa using hp), tail [], edit, if_neg h8, if_neg hp]
+    · rw [if_neg (by simpa using hp), edit, if_neg h8, if_neg hp]; exact still_all h
+
 /-- .. or ended: nothing to do, a line that cannot be read, or a tape -/
 theorem key_enter (f : Fit t) (h : Here x ev t s a d b g) (he : ev = [13]) (hl : Typed t.line) (hn : t.line.length ≤ 200) (sc : Screen) (hc : sc.cols = t.cols.toNat) :
     (parse t.line = some [] → key x s a d b g = output 4 [] (t.finish (rowsBytes t.cols.toNat [.typed t.line]))) ∧
@@ -215,8 +234,8 @@ def St.view (t : St) : List UInt8 :=
   let z := t.rows.toNat * (2 * t.cols.toNat + 4)
   let l := rowsBytes t.cols.toNat [.typing t.line]
   t.grid.drop (t.grid.length - z + l.length) ++ l
-theorem show_eq (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (hn : t.line.length ≤ 200) (hr : 6 ≤ t.rows.toNat) (hg : t.rows.toNat * (2 * t.cols.toNat + 4) ≤ t.grid.length) :
-    show1 x s a g = output 0 t.view { t with used := 0, phase := 0, said := [], text := [], grid := t.grid.drop (t.grid.length - t.rows.toNat * (2 * t.cols.toNat + 4)) } := by
+theorem show_eq (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (hn : t.line.length ≤ 200) (hr : 6 ≤ t.rows.toNat) (hg : t.rows.toNat * (2 * t.cols.toNat + 4) ≤ t.grid.length) (hs : t.said = []) :
+    show1 x s a g = output 0 t.view { t with phase := 0, grid := t.grid.drop (t.grid.length - t.rows.toNat * (2 * t.cols.toNat + 4)) } := by
   obtain ⟨f1, f2, f3⟩ := f.c0' h
   have hz : (0 : UInt64).toNat = 0 := rfl
   have w := (wide_eq t.line (len' x) x a _ 0 h.line h.line.fuel (by simp; omega)).1
@@ -251,8 +270,11 @@ theorem show_eq (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (hn 
   rw [h1, List.drop_drop] at g2
   have row := fun o => row_typing (rd x s) 3 .typed o h.line (by omega) f2 rfl (by omega)
   have vl : t.view.length = t.rows.toNat * (2 * t.cols.toNat + 4) := by unfold St.view; simp only [List.length_append, List.length_drop]; omega
+  have T : Seg x (argEnd (len' x) x a + 1) g (0 :: (size4 t.text.length ++ t.text)) := by
+    have z := h.tail.cons.2.2.1; rw [show d - 1 + 1 = argEnd (len' x) x a + 1 by rw [h.dd]; simp, hs, List.nil_append, ← List.cons_append] at z
+    exact z.front h.grid
   unfold show1; simp only []
-  simp only [cells]; rw [ask_eq _ _ _ _ (by omega), copy_all g2, row, top_eq h, keep, copy_all h.line, p4_eq _ _ _ (by decide), copy_all g1, z1, f3]
+  simp only [cells]; rw [ask_eq _ _ _ _ (by omega), copy_all g2, row, top_eq h, keep, copy_all h.line, copy_all T, copy_all g1, z1, f3, h.used]
   simp only [output, vl]
-  simp [St.view, put, St.bytes, rowsBytes, Line.bar, Line.cells]; rfl
+  simp [St.view, put, St.bytes, rowsBytes, Line.bar, Line.cells, hs]; rfl
 end Step

@@ -5,7 +5,7 @@ Read top to bottom: keys -> a command -> its output -> lines -> cells -> pixels.
 Not in this file: what the six tools do. Those are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
 
 abbrev Text := List UInt8
-/-- the character of a pressed key: 13 is Enter, 8 is Backspace -/
+/-- the character of a pressed key: 13 is Enter, 8 is Backspace, 6 and 2 are Ctrl-F and Ctrl-B -/
 abbrev Event := UInt8
 /-- the bytes of the file with this path, or none: not there, damaged, or too slow to read -/
 abbrev Disk := Text → Option Text
@@ -17,7 +17,8 @@ inductive Line where
   | typed (t : Text)                 -- a line that was ended with Enter
   | output (t : Text) (ended : Bool) -- a line that came from a tool; ended: with a newline
   | message (t : Text)               -- the screen program itself says something
-  | more (lines bytes : Nat)         -- so much of the output is not shown
+  | more (lines bytes : Nat)         -- so much of the output is behind this page
+  | before (lines bytes : Nat)       -- so much of it is before this page
 
 /-- The screen: `cols` cells for text in a row, `rows` rows, cells of `w` x `h` pixels; the font: how much of a pixel its letter covers, 0 to 255. -/
 structure Screen where
@@ -131,12 +132,13 @@ def Line.cells : Line → List Cell
   | .typing t => (draw 0 (t ++ txt "_")).dropLast ++ [⟨'_'.toUInt8, true⟩]  -- the cursor; a space in front of it is none at the end
   | .typed t | .message t | .output t true => draw 0 t
   | .output t false => draw 0 t ++ [⟨'%'.toUInt8, true⟩]  -- no newline at the end
-  | .more l b => draw 0 (digits l ++ txt " more lines, " ++ digits b ++ txt " bytes")
+  | .more l b => draw 0 (digits l ++ txt " more lines, " ++ digits b ++ txt " bytes: Ctrl-F")
+  | .before l b => draw 0 (digits l ++ txt " lines before, " ++ digits b ++ txt " bytes: Ctrl-B")
 /-- The bar at the left edge. -/
 inductive Bar where | typed | output | message | more
 deriving DecidableEq
 def Line.bar : Line → Bar
-  | .typing _ | .typed _ => .typed | .output _ _ => .output | .message _ => .message | .more _ _ => .more
+  | .typing _ | .typed _ => .typed | .output _ _ => .output | .message _ => .message | .more _ _ | .before _ _ => .more
 /-- A row of the screen; `broken`: its line goes on in the next row. -/
 structure Row where
   bar : Bar
@@ -157,22 +159,57 @@ def Line.size : Line → Nat | .output t ended => t.length + ended.toNat | _ => 
 def fit (s : Screen) (n : Nat) : List Line → List Line
   | [] => []
   | l :: t => if (l.rows s).length ≤ n then l :: fit s (n - (l.rows s).length) t else [.more (t.length + 1) ((l :: t).map Line.size).sum]
-/-- What a typed line is answered with. Everything fits on the screen below the typed line, with a row for `more` and one for the next command. -/
+/-- the last line of an answer, if a status was not 0 -/
+def status (said : Text) : List Line := if said = [] then [] else [.message (txt "status:" ++ said)]
+/-- How many rows an output has for itself: everything fits on the screen below the typed line, with a row for `more` and one for the next command. -/
+def room (s : Screen) (l said : Text) : Nat := s.rows - (((.typed l :: status said).flatMap (Line.rows s)).length + 2)
+/-- What a typed line is answered with. -/
 def answer (s : Screen) (D : Disk) (l : Text) : List Line :=
   match parse l with
   | none => [.message sayUsage]
   | some cs => match run D none cs with
     | .error e => [.message e]
-    | .ok (out, said) =>
-      let last := if said = [] then [] else [Line.message (txt "status:" ++ said)]
-      let used := ((.typed l :: last).flatMap (Line.rows s)).length + 2
-      fit s (s.rows - used) (outputLines [] out) ++ last
-/-- The lines that stay, and the line being typed. -/
-def press (s : Screen) (D : Disk) (a : List Line × Text) (k : Event) : List Line × Text :=
-  if k = 13 then (a.1 ++ .typed a.2 :: answer s D a.2, []) else (a.1, edit a.2 k)
-def session (s : Screen) (D : Disk) (ks : List Event) : List Line × Text := ks.foldl (press s D) ([], [])
+    | .ok (out, said) => fit s (room s l said) (outputLines [] out) ++ status said
+
+/-! ## The pages of the last output: Ctrl-F, 6, shows the next one, Ctrl-B, 2, the one before; below all that is there -/
+/-- how many of the lines `fit` shows -/
+def fitting (s : Screen) (n : Nat) : List Line → Nat
+  | [] => 0
+  | l :: t => if (l.rows s).length ≤ n then fitting s (n - (l.rows s).length) t + 1 else 0
+/-- For each page, what is left of the lines where it begins. A line that is higher than a page is counted, not shown: the next page begins behind it. -/
+def pages (s : Screen) (n : Nat) (ls : List Line) : List (List Line) :=
+  if _h : ls = [] then [] else ls :: pages s n (ls.drop (max 1 (fitting s n ls)))
+termination_by ls.length
+decreasing_by have := List.length_pos_iff.2 _h; simp; omega
+/-- the last output, how many rows a page of it has, and the page that was shown last, from 0 on -/
+structure Paper where
+  output : Text
+  rows : Nat
+  page : Nat
+/-- The pages of an answer; without an output there are none. -/
+def paper (s : Screen) (D : Disk) (l : Text) : Paper := match parse l with
+  | none => ⟨[], 0, 0⟩
+  | some cs => match run D none cs with
+    | .error _ => ⟨[], 0, 0⟩
+    | .ok (out, said) => ⟨out, room s l said, 0⟩
+def Paper.pages (s : Screen) (p : Paper) : List (List Line) := _root_.pages s p.rows (outputLines [] p.output)
+/-- Page `k`: how much is before it, its lines, how much is behind it. -/
+def Paper.sheet (s : Screen) (p : Paper) (k : Nat) : List Line :=
+  let rest := (p.pages s).getD k []
+  let gone := (outputLines [] p.output).take ((outputLines [] p.output).length - rest.length)
+  (if k = 0 then [] else [.before gone.length (gone.map Line.size).sum]) ++ fit s p.rows rest
+
+/-- The lines that stay, the line being typed, the last output. -/
+def press (s : Screen) (D : Disk) (a : List Line × Text × Paper) (k : Event) : List Line × Text × Paper :=
+  let (above, line, p) := a
+  if k = 13 then (above ++ .typed line :: answer s D line, [], paper s D line)
+  else if k = 6 ∨ k = 2 then
+    let next := if k = 6 then p.page + 1 else p.page - 1
+    if next ≠ p.page ∧ next < (p.pages s).length then (above ++ p.sheet s next, line, { p with page := next }) else a
+  else (above, edit line k, p)
+def session (s : Screen) (D : Disk) (ks : List Event) : List Line × Text × Paper := ks.foldl (press s D) ([], [], ⟨[], 0, 0⟩)
 /-- All lines on the screen. -/
-def shown (s : Screen) (D : Disk) (ks : List Event) : List Line := (session s D ks).1 ++ [.typing (session s D ks).2]
+def shown (s : Screen) (D : Disk) (ks : List Event) : List Line := (session s D ks).1 ++ [.typing (session s D ks).2.1]
 
 /-! ## The picture: a column with the bar, `cols` columns of text, a column with a dim `+` where a line is broken -/
 abbrev Colour := Nat × Nat × Nat

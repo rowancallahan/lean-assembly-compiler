@@ -21,10 +21,10 @@ def main : IO Unit := do
     let mut fs : List (Text × Text) := []
     for _ in [0:g[2]!.toNat] do fs := fs ++ [(← line, ← line)]
     let D : Disk := fun p => fs.lookup p
-    let mut a : List Line × Text := ([], [])
+    let mut a : List Line × Text × Paper := ([], [], ⟨[], 0, 0⟩)
     let mut o := s!"{view s [.typing []]}"
     for k in ← line do
       a := press s D a k
       a := (a.1.drop (a.1.length - s.rows), a.2)      -- a line has at least one row: older ones are not on the screen
-      o := o ++ s!" {view s (a.1 ++ [.typing a.2])}"
+      o := o ++ s!" {view s (a.1 ++ [.typing a.2.1])}"
     IO.println o

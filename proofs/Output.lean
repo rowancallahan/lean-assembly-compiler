@@ -194,8 +194,10 @@ theorem digits_plain (n : Nat) : ∀ b ∈ digits n, 48 ≤ b ∧ b < 58 := by
     · rw [List.mem_singleton] at hb; subst hb; exact this ⟨n % 10, Nat.mod_lt _ (by decide)⟩
 theorem plain_look (l : List UInt8) (n : Nat) (w : UInt8) (p : Nat) (h : p + l.length ≤ n) : strip n w p ((plains l).map Cell.duo) = l.flatMap fun b => [b, 1] := by
   rw [strip_plain _ _ _ _ (by simpa [plains] using h)]; simp [plains, Cell.duo, List.flatMap_map]
-theorem more_eq {x i e l} (c : UInt64) (o : List UInt8) (h : Seg x i e l) (h0 : 45 ≤ c.toNat) (hc : c.toNat ≤ 253) (hl : l.length < 1000000) :
-    more x c i e o = o ++ rowBytes c.toNat .more (Line.more (outputLines [] l).length l.length).cells := by
+/-- a yellow line: `A B` between the two numbers, `Z` at the end -/
+theorem tally_eq {x i e l A B Z} (c a b t z : UInt64) (o : List UInt8) (h : Seg x i e l) (h0 : 45 ≤ c.toNat) (hc : c.toNat ≤ 253) (hl : l.length < 1000000)
+    (hA : letters 8 a = A ∧ A.length = 8) (hB : letters 8 b = B ∧ t.toNat = 8 + B.length ∧ B.length ≤ 7) (hZ : letters 8 z = Z ∧ Z.length = 6) (hp : (∀ q ∈ A ++ B ++ Z, 32 ≤ q ∧ q < 127) ∧ Z.getLast? ≠ some 32) :
+    tally x c i e a b t z o = o ++ rowBytes c.toNat .more (draw 0 (digits (outputLines [] l).length ++ (A ++ B) ++ digits l.length ++ (txt " bytes: " ++ Z))) := by
   have hn := count_eq l (len' x) x i e 0 h h.fuel (by simp; omega)
   have hz : (0 : UInt64).toNat = 0 := rfl
   rw [hz, Nat.zero_add] at hn
@@ -205,34 +207,46 @@ theorem more_eq {x i e l} (c : UInt64) (o : List UInt8) (h : Seg x i e l) (h0 : 
   have d1 := digitCount_eq 20 (count (len' x) x i e 0) (by rw [hn]; omega) (by decide) (by decide)
   have d2 := digitCount_eq 20 (e - i) (by rw [hb]; omega) (by decide) (by decide)
   rw [hn] at d1; rw [hb] at d2
-  generalize hA : digits (outputLines [] l).length = A at *; generalize hB : digits l.length = B at *
+  generalize hC : digits (outputLines [] l).length = C at *; generalize hD : digits l.length = D at *
+  obtain ⟨a1, a2⟩ := hA; obtain ⟨b1, b2, b3⟩ := hB; obtain ⟨z1, z2⟩ := hZ
   have e1 := add_nat (digitCount 20 (count (len' x) x i e 0)) 8 (by simp; omega)
-  have e2 := add_nat (digitCount 20 (count (len' x) x i e 0)) 13 (by simp; omega)
-  have e3 := add_nat (digitCount 20 (count (len' x) x i e 0) + 13) (digitCount 20 (e - i)) (by rw [e2]; simp; omega)
-  have e4 := add_nat (digitCount 20 (count (len' x) x i e 0) + 13 + digitCount 20 (e - i)) 6 (by rw [e3, e2]; simp; omega)
-  rw [e2] at e3; rw [e3] at e4; simp only [UInt64.reduceToNat, d1, d2] at e1 e2 e3 e4
-  have t : txt " more lines, " = [32, 109, 111, 114, 101, 32, 108, 105] ++ [110, 101, 115, 44, 32] := by decide
-  have t' : txt " bytes" = [32, 98, 121, 116, 101, 115] := by decide
-  have pl : Plain (A ++ txt " more lines, " ++ B ++ txt " bytes") := by
+  have e2 := add_nat (digitCount 20 (count (len' x) x i e 0)) t (by omega)
+  have e3 := add_nat (digitCount 20 (count (len' x) x i e 0) + t) (digitCount 20 (e - i)) (by rw [e2]; omega)
+  have e4 := add_nat (digitCount 20 (count (len' x) x i e 0) + t + digitCount 20 (e - i)) 14 (by rw [e3, e2]; simp; omega)
+  have e5 := add_nat (digitCount 20 (count (len' x) x i e 0) + t + digitCount 20 (e - i)) 8 (by rw [e3, e2]; simp; omega)
+  rw [e2] at e3; rw [e3] at e4 e5; simp only [UInt64.reduceToNat, d1, d2, b2] at e1 e2 e3 e4 e5
+  have t' : txt " bytes: " = [32, 98, 121, 116, 101, 115, 58, 32] := by decide
+  have pl : Plain (C ++ (A ++ B) ++ D ++ (txt " bytes: " ++ Z)) := by
     have ds : ∀ n, ∀ b ∈ digits n, 32 ≤ b ∧ b < 127 := fun n b hb => by
       have := digits_plain n b hb; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
-    have r1 : ∀ b ∈ txt " more lines, ", 32 ≤ b ∧ b < 127 := by decide
-    have r2 : ∀ b ∈ txt " bytes", 32 ≤ b ∧ b < 127 := by decide
+    have r2 : ∀ b ∈ txt " bytes: ", 32 ≤ b ∧ b < 127 := by decide
     refine ⟨fun b hb => ?_, ?_⟩
-    · simp only [List.mem_append] at hb; rcases hb with ((hb | hb) | hb) | hb
-      · exact ds _ b (hA ▸ hb)
-      · exact r1 b hb
-      · exact ds _ b (hB ▸ hb)
+    · simp only [List.mem_append] at hb; rcases hb with ((hb | hb) | hb) | (hb | hb)
+      · exact ds _ b (hC ▸ hb)
+      · exact hp.1 b (by simp only [List.mem_append]; exact .inl hb)
+      · exact ds _ b (hD ▸ hb)
       · exact r2 b hb
-    · rw [List.getLast?_append, show (txt " bytes").getLast? = some 115 by decide]; simp
-  unfold more; simp only []
-  rw [pad_eq _ _ _ _ (by omega) hc, lit_eq _ _ _ _ _ _ _ (by rw [e3]; omega), num_eq 20 _ _ _ (by rw [hb]; omega) (by decide), lit_eq _ _ _ _ _ _ _ (by rw [e1]; omega), lit_eq _ _ _ _ _ _ _ (by rw [d1]; omega), num_eq 20 _ _ _ (by rw [hn]; omega) (by decide), hn, hb, hA, hB, e1, d1, e3, e4]
-  rw [show letters 8 _ = [32, 109, 111, 114, 101, 32, 108, 105] by decide +kernel, show letters 8 _ = [110, 101, 115, 44, 32] by decide +kernel, show letters 8 _ = [32, 98, 121, 116, 101, 115] by decide +kernel]
-  rw [plain_look _ _ _ _ (by simp; omega), plain_look _ _ _ _ (by simp; omega), plain_look _ _ _ _ (by simp; omega)]
-  simp only [rowBytes, Line.cells, hA, hB]
-  rw [rows_strip _ (by omega), draw_plain _ pl, plain_look _ _ _ _ (by rw [t, t']; simp; omega), t, t']
+      · exact hp.1 b (by simp only [List.mem_append]; exact .inr hb)
+    · rw [List.getLast?_append, List.getLast?_append]
+      cases q : Z.getLast? with
+      | none => rw [List.getLast?_eq_none_iff.1 q] at z2; simp at z2
+      | some y => rw [q] at hp; simpa using hp.2
+  unfold tally; simp only []
+  rw [pad_eq _ _ _ _ (by omega) hc, lit_eq _ _ _ _ _ _ _ (by rw [e5]; omega), lit_eq _ _ _ _ _ _ _ (by rw [e3]; omega), num_eq 20 _ _ _ (by rw [hb]; omega) (by decide), lit_eq _ _ _ _ _ _ _ (by rw [e1]; omega), lit_eq _ _ _ _ _ _ _ (by rw [d1]; omega), num_eq 20 _ _ _ (by rw [hn]; omega) (by decide), hn, hb, hC, hD, e1, d1, e3, e4, e5, a1, b1, z1]
+  rw [show letters 8 _ = txt " bytes: " by decide +kernel]
+  rw [plain_look _ _ _ _ (by omega), plain_look _ _ _ _ (by omega), plain_look _ _ _ _ (by rw [t']; simp; omega), plain_look _ _ _ _ (by omega)]
+  simp only [rowBytes]
+  rw [rows_strip _ (by omega), draw_plain _ pl, plain_look _ _ _ _ (by rw [t']; simp; omega), t']
   simp [put, Bar.look, plains, Nat.add_assoc]
   congr 1; omega
+theorem more_eq {x i e l} (c : UInt64) (o : List UInt8) (h : Seg x i e l) (h0 : 45 ≤ c.toNat) (hc : c.toNat ≤ 253) (hl : l.length < 1000000) :
+    more x c i e o = o ++ rowBytes c.toNat .more (Line.more (outputLines [] l).length l.length).cells := by
+  rw [more, tally_eq c _ _ _ _ o h h0 hc hl (A := [32, 109, 111, 114, 101, 32, 108, 105]) (B := [110, 101, 115, 44, 32]) (Z := [67, 116, 114, 108, 45, 70]) ⟨by decide +kernel, rfl⟩ ⟨by decide +kernel, rfl, by decide⟩ ⟨by decide +kernel, rfl⟩ (by decide)]
+  rw [Line.cells, show txt " more lines, " = [32, 109, 111, 114, 101, 32, 108, 105] ++ [110, 101, 115, 44, 32] by decide, show txt " bytes: Ctrl-F" = txt " bytes: " ++ [67, 116, 114, 108, 45, 70] by decide]
+theorem early_eq {x i e l} (c : UInt64) (o : List UInt8) (h : Seg x i e l) (h0 : 45 ≤ c.toNat) (hc : c.toNat ≤ 253) (hl : l.length < 1000000) :
+    early x c i e o = o ++ rowBytes c.toNat .more (Line.before (outputLines [] l).length l.length).cells := by
+  rw [early, tally_eq c _ _ _ _ o h h0 hc hl (A := [32, 108, 105, 110, 101, 115, 32, 98]) (B := [101, 102, 111, 114, 101, 44, 32]) (Z := [67, 116, 114, 108, 45, 66]) ⟨by decide +kernel, rfl⟩ ⟨by decide +kernel, rfl, by decide⟩ ⟨by decide +kernel, rfl⟩ (by decide)]
+  rw [Line.cells, show txt " lines before, " = [32, 108, 105, 110, 101, 115, 32, 98] ++ [101, 102, 111, 114, 101, 44, 32] by decide, show txt " bytes: Ctrl-B" = txt " bytes: " ++ [67, 116, 114, 108, 45, 66] by decide]
 /-- **An output is shown as the specification says**: `n` rows of room, and the count of the rest. -/
 theorem out_eq (s : Screen) (c : UInt64) (hs : s.cols = c.toNat) (h0 : 45 ≤ c.toNat) (hc : c.toNat ≤ 253) (l : Text) : ∀ (k : Nat) (x : List UInt8) (i e n : UInt64) (o : List UInt8), Seg x i e l → l.length ≤ k → l.length < 1000000 → n.toNat < 1000 →
     out k x c i e n o = o ++ rowsBytes c.toNat (fit s n.toNat (outputLines [] l)) := by

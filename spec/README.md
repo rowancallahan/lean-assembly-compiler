@@ -4,7 +4,7 @@ The theorems say that the programs do what these definitions say. Whether that i
 
 | what | where | lines |
 |---|---|---|
-| keys, command line, answers, picture | `Session.lean` | 199 |
+| keys, command line, answers, picture | `Session.lean` | 236 |
 | what is at a path, volumes | `Volumes.lean` | 60 |
 | a directory as text | `Listing.lean` | 51 |
 | `find`: all below a directory | `Find.lean` | 37 |

@@ -49,7 +49,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 
 ## What to type
 `ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. `find sub | grep TXT`: all that is below a directory. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. A disk that cannot be used is in this list too, with the reason. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
-There is no scrolling: an output that is too long ends with how much is missing. Any part can be reached: `tail -n +200 big.txt | head -n 20`, and in a very long line `tail -c +5000 big.txt | head -c 1000`.
+An output that is too long ends with a yellow line: how much is missing. **Ctrl-F** shows the next page of the last output, **Ctrl-B** the one before; each says how much is before and behind it. A page comes below what is there; nothing is written over. A line that is higher than a page is counted, not shown; it can be read with `tail -c +5000 big.txt | head -c 1000`. The PgUp and PgDn keys do nothing yet: the firmware reports them in another way, which the base does not pass on.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.
 

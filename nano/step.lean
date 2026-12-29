@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: GPL-2.0-only
--- step: one step of the command line. It is called again and again; the C around it keeps the state and does what it asks for, without knowing what it means.
+-- step: one step of the command line. It is called again and again; `drive` keeps the state and does what it asks for.
 -- Input: length of the event (4 bytes, high one first), the event, the state. Output: what is wanted (a byte), length of what belongs to it (4 bytes), that, the new state.
 -- Wanted: 0 a key; with it the picture, `rows` rows of cells   1 a file: the most bytes it may have (4 bytes), its path   2 a tool: its number, its input   4 nothing, go on
 -- Event: for 0 the key; for 1 a 0: no such file, a 1: too long, or a 2 and its bytes; for 2 a 1: output too long, or a 2 and its output; for 4 nothing
 -- State: columns, rows, rows of the line typed last, phase; the line or its tape, 0; what will be said about statuses, 0; a text, its length first; rows of cells
+--   While a key is wanted: the third byte is how many rows a page has, the text is where the page begins that was shown last (4 bytes), and the last output; or nothing
 -- A row is columns + 2 cells of two bytes, a letter and its look: 0 nothing, 1 plain, 2 dim, 3 .. 6 the bars: typed, output, message, more
 -- The tape: 3 and a tool, 1 and a word, 2 and the file behind `<`, for each command in the order they stand in the line
 -- lib: Text Args Print Files
@@ -60,12 +61,15 @@ def num : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
 def count : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, a => a
   | n + 1, x, i, e, a => if i < e then count n x (nextLine (lineEnd (len' x) x i e) e) e (a + 1) else a
-def more (x : List UInt8) (c i e : UInt64) (o : List UInt8) : List UInt8 :=
+-- a yellow line: how many lines are in i .. e - 1, a and b, which are t letters, how many bytes, `bytes: `, and z
+def tally (x : List UInt8) (c i e a b t z : UInt64) (o : List UInt8) : List UInt8 :=
   let l := count (len' x) x i e 0;
   let p := digitCount 20 l;
-  let q := p + 13 + digitCount 20 (e - i);
-  let r := lit 8 x c 6 (p + 8) 0x202c73656e (lit 8 x c 6 p 0x696c2065726f6d20 (num 20 x l (put (put o 0) 6)));
-  pad x c (q + 6) (lit 8 x c 6 q 0x736574796220 (num 20 x (e - i) r))
+  let q := p + t + digitCount 20 (e - i);
+  let r := lit 8 x c 6 (p + 8) b (lit 8 x c 6 p a (num 20 x l (put (put o 0) 6)));
+  pad x c (q + 14) (lit 8 x c 6 (q + 8) z (lit 8 x c 6 q 0x203a736574796220 (num 20 x (e - i) r)))
+def more (x : List UInt8) (c i e : UInt64) (o : List UInt8) : List UInt8 := tally x c i e 0x696c2065726f6d20 0x202c73656e 13 0x462d6c727443 o
+def early (x : List UInt8) (c i e : UInt64) (o : List UInt8) : List UInt8 := tally x c i e 0x622073656e696c20 0x202c65726f6665 15 0x422d6c727443 o
 def out : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, c, i, e, n, o => o
   | k + 1, x, c, i, e, n, o =>
@@ -75,6 +79,19 @@ def out : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Lis
       let h := hgt c (wide (len' x) x i j 0 + (if j < e then 0 else 1));
       if h ≤ n then out k x c (nextLine j e) e (n - h) (row x c 4 i j z o) else more x c i e o
     else o
+-- where the page from i on ends; f: 1 if a line of it was there. A line that is higher than a page is left out
+def stop : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, c, i, e, n, f => i
+  | k + 1, x, c, i, e, n, f =>
+    if i < e then
+      let j := lineEnd (len' x) x i e;
+      let h := hgt c (wide (len' x) x i j 0 + (if j < e then 0 else 1));
+      if h ≤ n then stop k x c (nextLine j e) e (n - h) 1 else if f == 0 then nextLine j e else i
+    else i
+-- where the page before the one at t begins; the first one is at i
+def prior : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, c, i, t, e, n => i
+  | k + 1, x, c, i, t, e, n => let j := stop (len' x) x c i e n 0; if j < t then prior k x c j t e n else i
 /- ---- the line that was typed -> its tape. The state s: 1 inside quotes, 2 inside a word, 4 a `<` is allowed, 8 * (what the next word is: 1 a word, 2 a file, 3 a tool), 32 a mistake -/
 def next (s b : UInt64) : UInt64 :=
   if s == 32 then 32 else
@@ -130,6 +147,21 @@ def cells (x : List UInt8) (g : UInt64) (o : List UInt8) : List UInt8 := copy (l
 -- an empty line, no statuses, no text; the rows; more rows come behind it, and then the picture is shown
 def fresh (x : List UInt8) (s g : UInt64) (o : List UInt8) : List UInt8 := cells x g (p4 x 0 (put (put (top x s 0 5 (ask x 4 0 o)) 0) 0))
 def keep (x : List UInt8) (a d : UInt64) (o : List UInt8) : List UInt8 := put (copy (len' x) x a d o) 0
+-- the text and the rows as they are
+def still (x : List UInt8) (b : UInt64) (o : List UInt8) : List UInt8 := copy (len' x) x b (len x) o
+-- the text is now: where the page in it begins, 0, and the output i .. e - 1; n: rows of a page
+def close (x : List UInt8) (s g i e n : UInt64) : List UInt8 := cells x g (copy (len' x) x i e (p4 x 0 (p4 x (4 + (e - i)) (put (put (top x s n 5 (ask x 4 0 [])) 0) 0))))
+-- Ctrl-F and Ctrl-B: another page of the output, i .. g - 1
+def turn (x : List UInt8) (s a b g k : UInt64) : List UInt8 :=
+  let i := b + 8;
+  let c := rd x s;
+  let n := rd x (s + 2);
+  let p := i + size x (b + 4);
+  let q := if size x b < 5 then p else if k == 6 then stop (len' x) x c p g n 0 else prior (len' x) x c i p g n;
+  let o := top x s n 5 (ask x 4 0 []);
+  if q == p || g ≤ q then still x a o else
+  let r := cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b o))));
+  out (len' x) x c q g n (if q == i then r else early x c i q r)
 def key (x : List UInt8) (s a d b g : UInt64) : List UInt8 :=
   let k := rd x 4;
   let e := argEnd (len' x) x a;
@@ -140,11 +172,11 @@ def key (x : List UInt8) (s a d b g : UInt64) : List UInt8 :=
     if t &&& 1 == 0 && t >>> 3 == 1 then
       row x c 3 a e 0 (cells x g (p4 x 0 (put (put (tape (len' x) x a 28 (top x s (hgt c (wide (len' x) x a e 0)) 1 (ask x 4 0 []))) 0) 0)))
     else sayU x c 0 (lead x c a a (row x c 3 a e 0 (fresh x s g [])))
-  else
-    let q := top x s 0 5 (ask x 4 0 []);
-    if k == 8 then cells x g (p4 x 0 (put (put (copy (len' x) x a (if a < e then e - 1 else e) q) 0) 0)) else
-    if 32 ≤ k && k < 127 && e - a < 200 then cells x g (p4 x 0 (put (put (put (copy (len' x) x a e q) k) 0) 0))
-    else cells x g (p4 x 0 (put (put (copy (len' x) x a e q) 0) 0))
+  else if k == 6 || k == 2 then turn x s a b g k else
+    let q := top x s (rd x (s + 2)) 5 (ask x 4 0 []);
+    if k == 8 then still x (e + 1) (put (copy (len' x) x a (if a < e then e - 1 else e) q) 0) else
+    if 32 ≤ k && k < 127 && e - a < 200 then still x (e + 1) (put (put (copy (len' x) x a e q) k) 0)
+    else still x a q
 -- the picture: the last rows of all, the line being typed is the last one
 def show1 (x : List UInt8) (s a g : UInt64) : List UInt8 :=
   let e := argEnd (len' x) x a;
@@ -153,7 +185,7 @@ def show1 (x : List UInt8) (s a g : UInt64) : List UInt8 :=
   let z := rd x (s + 1) * r;
   let h := hgt c (wide (len' x) x a e 0 + 1);
   let i := len x - z;
-  cells x i (p4 x 0 (put (keep x a e (top x s 0 0 (row x c 3 a e 95 (cells x (i + h * r) (ask x 0 z []))))) 0))
+  cells x i (copy (len' x) x (e + 1) g (keep x a e (top x s (rd x (s + 2)) 0 (row x c 3 a e 95 (cells x (i + h * r) (ask x 0 z []))))))
 -- ask for a file: the word or file at q of the tape, at most n bytes; the new state has the bytes i .. j - 1 as its text and phase f
 def file (x : List UInt8) (s a b g q n i j f : UInt64) : List UInt8 :=
   cells x g (copy (len' x) x i j (p4 x (j - i) (copy (len' x) x a b (top x s (rd x (s + 2)) f (copy (len' x) x (q + 1) (after x q) (p4 x n (ask x 1 (4 + (after x q - (q + 1))) [])))))))
@@ -163,7 +195,8 @@ def done (x : List UInt8) (s d i e g : UInt64) : List UInt8 :=
   let t := argEnd (len' x) x d;
   let p := wide (len' x) x d t 7;
   let u := rd x (s + 2) + 2 + (if d < t then hgt c p else 0);
-  let q := out (len' x) x c i e (if u < rd x (s + 1) then rd x (s + 1) - u else 0) (fresh x s g []);
+  let n : UInt64 := if u < rd x (s + 1) then rd x (s + 1) - u else 0;
+  let q := out (len' x) x c i e n (close x s g i e n);
   if d < t then pad x c p (drw (len' x) x c 5 d t t 7 (lit 8 x c 5 0 0x3a737574617473 (put (put q 0) 5))) else q
 -- `ls` and `find`: the words and files at p, a / behind each word that has none, and for `find`, t = 9, one more; and the command as one of `cat`, without words: of / or //
 def twice (x : List UInt8) (t : UInt64) (o : List UInt8) : List UInt8 := if t == 9 then put o 47 else o
