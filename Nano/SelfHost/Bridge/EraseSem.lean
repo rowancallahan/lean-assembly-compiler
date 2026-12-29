@@ -25,7 +25,7 @@ theorem setSlots_get {env env' : List W} {s : Nat} {x : List W} (h : setSlots en
     · rw [List.append_assoc, List.getElem?_append_right (by omega), ht, List.getElem?_append_left (by omega)]; congr 1; omega
   · cases h
 
-theorem setSlots_ok {env : List W} {s : Nat} {x : List W} (h : s + x.length ≤ env.length) : ∃ e, setSlots env s x = .ok e :=
+theorem setSlots_fits {env : List W} {s : Nat} {x : List W} (h : s + x.length ≤ env.length) : ∃ e, setSlots env s x = .ok e :=
   ⟨_, by unfold setSlots; rw [ite_eq_left h]⟩
 
 /-- writing the same values keeps the agreement, on the slots written too -/
@@ -220,9 +220,9 @@ inductive Er (G : Nd → Nat → Prop) (b n : Nat) : List Nm → Nd → Nd → P
   | const {σ v} : Er G b n σ (.const v) (.const v)
   | loc {σ s w} : s + w ≤ b → Er G b n σ (.loc s w) (.loc s w)
   | use {σ r w o} : (r, w, o) ∈ σ → Er G b n σ (.loc r w) o
-  | name {σ r w v bd v0 o} : b ≤ r → r + w ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ r) → Er G b n σ v v0 → G v0 w → Dem v0 o →
+  | name {σ r w v bd v0 o} : b ≤ r → r + w ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ r ∨ r + w ≤ x.1) → Er G b n σ v v0 → G v0 w → Dem v0 o →
       Er G b n ((r, w, v0) :: σ) bd o → Er G b n σ (.letE r w v bd) o
-  | free {σ z q bd o} : b ≤ z → z + 1 ≤ n → q + 1 ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ z) → Er G b n σ bd o →
+  | free {σ z q bd o} : b ≤ z → z + 1 ≤ n → q + 1 ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ z ∨ z + 1 ≤ x.1) → Er G b n σ bd o →
       Er G b n σ (.letE z 1 (.prim 10 [.loc q 1]) bd) o
   | one {σ v o w} : Er G b n σ v o → G o w → Er G b n σ (.pair [v]) o
   | bin {σ op x y x' y'} : Er G b n σ x x' → Er G b n σ y y' → Er G b n σ (.bin op x y) (.bin op x' y')
@@ -310,7 +310,7 @@ theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS 
         · rw [hV, hx]
           simp only [val, bind, Except.bind, hw, ite_true]
           have hl : r + x.length ≤ env'.length := by rw [H.l2]; omega
-          obtain ⟨e2, hs'⟩ := setSlots_ok hl
+          obtain ⟨e2, hs'⟩ := setSlots_fits hl
           have g := setSlots_get hs'
           rw [hs']
           refine er_same hf hbd ⟨H.l1, by rw [g.1]; exact H.l2, H.le, fun q hq => ?_, fun y hy => ?_⟩
@@ -329,7 +329,7 @@ theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS 
         match h : (env'.drop q).take 1, this with
         | [y], _ => exact ⟨y, rfl⟩
       have h1 : z + [W.w 0].length ≤ env'.length := by simp; omega
-      obtain ⟨e2, hs'⟩ := setSlots_ok h1
+      obtain ⟨e2, hs'⟩ := setSlots_fits h1
       have g := setSlots_get hs'
       have hd : evF cx' (.letE z 1 (.prim 10 [.loc q 1]) bd) env' = evF cx' bd e2 := by
         simp only [evF, evFL, show q + 1 ≤ env'.length by omega, ite_true, val, bind, Except.bind, pure, Except.pure, hy, List.append_nil, primF, List.length_singleton, hs']
@@ -373,8 +373,8 @@ theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS 
       split
       · rename_i hw
         have l1 := H.l1; have l2 := H.l2; have le := H.le
-        obtain ⟨f1, e1⟩ := setSlots_ok (env := env') (s := s) (x := x) (by omega)
-        obtain ⟨f2, e2⟩ := setSlots_ok (env := env) (s := s) (x := x) (by omega)
+        obtain ⟨f1, e1⟩ := setSlots_fits (env := env') (s := s) (x := x) (by omega)
+        obtain ⟨f2, e2⟩ := setSlots_fits (env := env) (s := s) (x := x) (by omega)
         have g1 := setSlots_get e1; have g2 := setSlots_get e2
         rw [e1, e2]
         refine er_same hf h2 ⟨by rw [g2.1]; exact l1, by rw [g1.1]; exact l2, le, fun q hq => ?_, fun y hy => ?_⟩
@@ -413,8 +413,8 @@ def GivesC (cx : Ctx) (o : Nd) (b : Nat) : Prop := ∀ env st, ev cx o env = .ok
 theorem env2_set {cx cx2 : Ctx} {b n : Nat} {env env' : List W} (H : Env2 cx b n [] env env') {k : Nat} {x : List W} (h : k + x.length ≤ b) :
     ∃ f f', setSlots env k x = .ok f ∧ setSlots env' k x = .ok f' ∧ Env2 cx2 b n [] f f' := by
   have l1 := H.l1; have l2 := H.l2; have le := H.le
-  obtain ⟨f', e1⟩ := setSlots_ok (env := env') (s := k) (x := x) (by omega)
-  obtain ⟨f, e2⟩ := setSlots_ok (env := env) (s := k) (x := x) (by omega)
+  obtain ⟨f', e1⟩ := setSlots_fits (env := env') (s := k) (x := x) (by omega)
+  obtain ⟨f, e2⟩ := setSlots_fits (env := env) (s := k) (x := x) (by omega)
   have g1 := setSlots_get e1; have g2 := setSlots_get e2
   refine ⟨f, f', e2, e1, by rw [g2.1]; exact l1, by rw [g1.1]; exact l2, le, fun q hq => ?_, fun y hy => by cases hy⟩
   by_cases hc : k ≤ q ∧ q < k + x.length
@@ -497,7 +497,7 @@ theorem MsS.ctx {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' m
       exact h.2 i _ _ (List.getElem?_eq_getElem _) (List.getElem?_eq_getElem _)
     · exact .inl ⟨List.getElem?_eq_none (by simp only; rw [h.1]; omega), List.getElem?_eq_none (by simp only; omega)⟩
 
-theorem defMean_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
+theorem defMeanF_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
     (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ o w, G o w → Gives ⟨inp, κ, ms⟩ o w) (hC : ∀ o, C o → GivesC ⟨inp, κ, ms⟩ o d.nslots) (ps : List W) :
     Same (defMeanF inp κ ms' d' ps) (defMean inp κ ms d ps) := by
   have hle := hd.le; have hpar := hd.par
@@ -541,8 +541,8 @@ def InCx (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List 
 theorem defMeanR_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
     (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ cx, InCx inp κ ms d cx → ∀ o w, G o w → Gives cx o w)
     (hC : ∀ cx, InCx inp κ ms d cx → ∀ o, C o → GivesC cx o d.nslots) : ∀ (j : Nat) (ps : List W), Same (defMeanRF inp κ ms' d' j ps) (defMeanR inp κ ms d j ps)
-  | 0, ps => defMean_same hd (h.snoc fun _ => same_refl _) (hG _ (.inl rfl)) (hC _ (.inl rfl)) ps
-  | j + 1, ps => defMean_same hd (h.snoc (defMeanR_same hd h hG hC j)) (hG _ (.inr ⟨j, rfl⟩)) (hC _ (.inr ⟨j, rfl⟩)) ps
+  | 0, ps => defMeanF_same hd (h.snoc fun _ => same_refl _) (hG _ (.inl rfl)) (hC _ (.inl rfl)) ps
+  | j + 1, ps => defMeanF_same hd (h.snoc (defMeanR_same hd h hG hC j)) (hG _ (.inr ⟨j, rfl⟩)) (hC _ (.inr ⟨j, rfl⟩)) ps
 
 theorem depthD_same {G : Nd → Nat → Prop} {C : Nd → Prop} {d' d : DefA} (hd : ErD G C d' d) (ps : List W) : depthD d' ps = depthD d ps := by
   have hb := hd.body
