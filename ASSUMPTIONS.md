@@ -19,6 +19,19 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 3. The C: `start/loop.h` calls the programs and hands their answers on; `start/boot.c` gives them memory, reads the sectors that they ask for, copies pixels. It draws only the rows of cells that changed, so what theorem 1 says of the pixels needs the older rows to be still there. The font in the `.efi` file is the one of the theorem: compared by `test/font.sh`. Tested in QEMU.
 4. The specification says what we want. It is short so that a person can read it.
 
+## The new start: `efi.c`, `base.h`, `nano/drive.lean`
+It stands beside `boot.c` and will take its place. What `loop.h`, `find.h` and `boot.c` decide in C (items 1, 3, 9 and 11) is decided there by `drive`, a nano program; the C that is left does what `drive` orders, record by record.
+**Proved** (`whole`, `proofs/Whole.lean`): whenever this machine waits for a key, every byte of the whole screen is the one of `picture`, for the lines of the session with the keys so far, and black around it; whatever the disks hold, on every screen that `drive` accepts, for any number of keys. Keys that the firmware reports as 0 or above 255 change nothing. This rests on:
+   - `Ours` (`proofs/Ways.lean`): each program gives what its Lean text says, or gives up. That is theorem 6, item 2. One thing more is assumed of the tools: they give up only if their output would be too long, or `sort` got more than 100000 lines. If a disk program gives up, the path counts as `lost`; if `step`, `pixels` or `swap` does, the machine stops.
+   - `obey` (`proofs/Base.lean`) is what `base.h` does with a record. C; tested only, by all tests. The next step: assembly, proved from its bytes.
+   - `Booted` (`proofs/Start.lean`): at the start the memory is zero, but for the numbers of the firmware and the font; there are at most 4000 devices; a read gives as many bytes as were wanted, or fails; if it does not fail, it gives the same bytes each time.
+   - Fewer than 2^55 records in all. At 10 million in a second that is a hundred years.
+
+What `whole` does **not** say:
+   - That the machine gets so far. It may stop: when the screen is too small or too big, when `step`, `pixels` or `swap` gives up. That it does not is tested.
+   - What is at a path where nothing is found although something is there. `lost` and `slow` are no longer free: they are functions in Lean (`lookAt`, `finding`), which say from the disks and the programs which sectors are read, what this costs, and when it is too much. But they are long, and nobody has to read them for the promise that matters: what is shown is what is there; what cannot be shown is said to be so.
+   - With more than 255 volumes only the first 255 are counted.
+
 ## The firmware (UEFI)
 5. A key that it reports was pressed by a person. A device can pretend to be a keyboard.
 6. It gives the bytes of the disk as they are, and does not write. We call only `ReadBlocks`; what the firmware does by itself we do not control. Tested: the hash of the disk is the same afterwards.
