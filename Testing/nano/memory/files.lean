@@ -7,6 +7,7 @@ def main (a : List String) : IO UInt32 := do
   for f in a do
     let b ← IO.FS.readBinFile f; let n := (f.splitOn "/").getLast!
     let ts := C.t10 (C.s10 b.toList)
+    if (C.u10 (C.y16 ts)).isEmpty then IO.println s!"{n}\tparser refuses"; continue   -- refused before the ownership check: an attack must not be
     match refParse ts, (tokens ts).bind fun t => pDefs (8 * t.length + 8) (t.length + 1) [] t with
     | some p, some (ds, _) =>
       let T := ds.map fun d => d.params.flatMap psB

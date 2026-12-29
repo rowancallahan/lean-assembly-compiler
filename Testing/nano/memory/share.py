@@ -23,6 +23,9 @@ for l in L[1:]:
     k, *r = l.split('\t'); T[k] = (dict(zip(C, r[0].split())), r[1], r[2][len('in place: '):]) if len(r) > 1 else None
 assert T.keys() == P.keys()
 # ---- 1
+Z = [k for k in P if k[0] == 'z']; assert len(Z) == 10 and not any(T[k] for k in Z)   # a number for a list or the other way round: refused before the ownership check
+def lean_no(k): f = f'{F[k]}.lean'; open(f, 'w').write(open('Nano/Main/Prelude.lean').read() + '\nnamespace T\n' + P[k] + '\nend T\n'); return ': error' in sh(['lean', f], text=True).stdout
+with ThreadPoolExecutor(4) as e: assert all(e.map(lean_no, Z))
 A = [k for k in P if k[0] in 'abcde']; assert len(A) == 69 and all(T[k] for k in A), [k for k in A if not T[k]]
 yes = [k for k in P if T[k] and T[k][0]['123'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
 def run(k):

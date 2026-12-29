@@ -22,14 +22,14 @@ P = {
     'a12 both halves of a pair are one buffer': 'def h (o : Buf × Buf) : UInt64 := let (b, c) := o; let d := bset b 0 40; bget d 0 + bget c 0\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, b)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a13 owned name renamed, old one read': 'def g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let c := b; let d := bset c 0 5; bget d 0 + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a14 owned name renamed, both read': 'def g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let c := b; bget c 0 + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
-    'a15 renamed inside an if, written after': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; let c := (if n < 5 then (let d := b; bset d 0 7) else bnew); bget c 0\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := h (b, 1); x + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
+    'a15 renamed inside an if, written after': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; let d := b; if n < 5 then (let c := bset d 0 7; bget c 0) else n\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := h (b, 1); x + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a16 written while pinned': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; bget b (bsize (bpush b 1) - 2)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, 1)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a17 a pair lends and gives the same buffer': 'def h (o : Buf × UInt64) (w : Buf) : UInt64 := let c := w; let (b, n) := o; let c := bset c 0 7; bget b 0 + bget c 0\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, 1) b\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a18 written inside the same argument list': 'def h (o : Buf × UInt64) (j : UInt64) : UInt64 := let (b, n) := o; bget b 0 + j\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, 1) (bget (bset b 0 9) 0)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a19 written inside the same pair': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; bget b 0 + n\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, bget (bset b 0 9) 0)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a20 pair to an owned parameter, then read': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; let c := bset b 0 40; bget c 0\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := h (b, 1); x + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a21 pair lent, one half owned': 'def h (o : Buf × Buf) : UInt64 := let (b, c) := o; let d := bset c 0 40; bget b 0 + bget d 0\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := h (b, b); x\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
-    'a22 pair in a let, both names used': 'def g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let p := (b, 1); let (c, k) := p; let d := bset c 0 9; bget d 0 + bget b 0 + k\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
+    'a22 pair in a let, both names used': 'def g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let p := (b, bsize b); let (c, k) := p; let d := bset c 0 9; bget d 0 + bget b 0 + k\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'a23 loop state given as a pair of one buffer': 'def l : Nat → Buf × Buf → UInt64 → UInt64\n  | 0, p, s => s\n  | n + 1, p, s => let (b, c) := p; let d := bset b 0 (s + 1); l n (d, c) (s + bget c 0)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; l 3 (b, b) 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'u08 read a size in the same pair': 'def h (o : Buf × UInt64) : UInt64 := let (b, n) := o; bget b (n - 1)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := h (b, bsize b); x + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'u09 lent, then given away': 'def rdo (o : Buf × UInt64) (j : UInt64) : UInt64 :=\n  let (b, n) := o; if j < bsize b then bget b j else n\ndef w (o : Buf × UInt64) : Buf × UInt64 := let (b, n) := o; (bpush b n, n + 1)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := rdo (b, 1) 0; let (c, k) := w (b, x); bget c 0 + k\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
@@ -79,6 +79,8 @@ P |= {
     'w12 a structure written out around a read-only list': O + RD + 'def h (o : O) : UInt64 := let q : O := ⟨o.buf, 3⟩; rdo q + rdo o\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
     'c14 the read half of a pair written': 'def h (n b : Buf) : UInt64 := let (p, q) := (n, b); let c := bset q 0 40; bget c 0 + bget p 0 + bget b 0\n' + G + 'h (bpush bnew 4) b' + M,
     'c15 one list in both halves, one half written': 'def h (b : Buf) : UInt64 := let (p, q) := (b, b); let c := bset p 0 40; bget c 0 + bget q 0\n' + G + 'h b' + M,
+    'w13 a read-only list and a number in one pair': 'def h (b : Buf) : UInt64 := let (p, k) := (b, bsize b); bget p 0 * 10 + bget b 0 + k\n' + G + 'h b + bget b 0' + M,
+    'w14 a structure with a list, default of a dead arm': O + 'def h (b : Buf) : UInt64 := let q : Option O := none; match q with | none => bget b 0 | some r => r.n\n' + G + 'h b + bget b 0' + M,
     'w06 defs with one hash': 'def ab (b : Buf) : Buf := bset b 0 9\ndef bA (b : Buf) : Buf := bpush b 7\n' + G + 'let c := ab b; let d := bA c; bget d 0 * 10 + bget d 1' + M,
     'w07 variables with one hash': G + 'let ab := bget b 0 + 1; let bA := bget b 0 + 2; ab * 10 + bA' + M,
     'w08 a def name with the hash of a Lean name': 'def o51 (a : UInt64) : UInt64 := a\n' + G + 'o51 (bget b 0)' + M,
@@ -100,28 +102,42 @@ P |= {
 # d: a read-only slot takes read-only words only (`ro3`); planted 4: it also takes an owned list and leaves it with its owner
 BUF = "let c := bpush (bpush bnew 2) 3; "
 P |= {
-    'd01 an owned list into a pair, then the old name written': G + 'let (p, k) := (b, 1); let c := bset b 0 (a + 9); bget c 0 * k + bget p 0' + M,
-    'd02 an owned list into a pair, the old name given away': 'def w (b : Buf) : UInt64 := bget (bset b 0 77) 0\n' + G + 'let (p, k) := (b, 1); let y := w b; y * k + bget p 0' + M,
-    'd03 an owned list into a pair, the old name grown': G + 'let (p, k) := (b, 1); let c := bpush b 7; bsize c * 10 + bsize p + k' + M,
+    'd01 an owned list into a pair, then the old name written': G + 'let (p, k) := (b, bsize b); let c := bset b 0 (a + 9); bget c 0 * k + bget p 0' + M,
+    'd02 an owned list into a pair, the old name given away': 'def w (b : Buf) : UInt64 := bget (bset b 0 77) 0\n' + G + 'let (p, k) := (b, bsize b); let y := w b; y * k + bget p 0' + M,
+    'd03 an owned list into a pair, the old name grown': G + 'let (p, k) := (b, bsize b); let c := bpush b 7; bsize c * 10 + bsize p + k' + M,
     'd04 an owned structure under a new name, the old one written': O + G + 'let o : O := ⟨b, 1⟩; let q : O := { o with n := 2 }; let c := bset o.buf 0 (a + 9); bget c 0 + bget q.buf 0 + q.n' + M,
     'd05 the second of two lists lent, then written': G + BUF + 'let (p, q) := (c, b); let d := bset b 0 (a + 9); bget d 0 + bget q 0 + bget p 0' + M,
-    'd06 in one arm of an if': G + 'let (p, k) := (b, 1); if a < 9 then (let c := bset b 0 (a + 9); bget c 0 + bget p 0) else bget p 0 + k' + M,
-    'd07 in a step of a loop': 'def l : Nat → Buf → UInt64 → UInt64\n  | 0, b, t => t + bget b 0\n  | n + 1, b, t => let (p, k) := (b, 1); let c := bset b 0 (t + 9); l n c (t + bget p 0 + k)\n' + G + 'l 3 b 0' + M,
-    'd08 lent, and the new name lent on': G + 'let (p, k) := (b, 1); let (q, j) := (p, 2); let c := bset b 0 (a + 9); bget c 0 + bget q 0 + j + k' + M,
+    'd06 in one arm of an if': G + 'let (p, k) := (b, bsize b); if a < 9 then (let c := bset b 0 (a + 9); bget c 0 + bget p 0) else bget p 0 + k' + M,
+    'd07 in a step of a loop': 'def l : Nat → Buf → UInt64 → UInt64\n  | 0, b, t => t + bget b 0\n  | n + 1, b, t => let (p, k) := (b, bsize b); let c := bset b 0 (t + 9); l n c (t + bget p 0 + k)\n' + G + 'l 3 b 0' + M,
+    'd08 lent, and the new name lent on': G + 'let (p, k) := (b, bsize b); let (q, j) := (p, k); let c := bset b 0 (a + 9); bget c 0 + bget q 0 + j + k' + M,
 }
 # e: a call whose def gives back exactly its arguments may stand for them; planted 5: any call with one argument
 ID = "def i (b : Buf) : Buf := b\n"
 P |= {
-    'e01 the called def writes': 'def w (b : Buf) : Buf := bset b 0 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, 1); bget p 0 * 10 + bget b 0 + k\n' + G + 'h b' + M,
-    'e02 the called def grows its list': 'def w (b : Buf) : Buf := bpush b 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, 1); bsize p * 10 + bsize b + k\n' + G + 'h b' + M,
+    'e01 the called def writes': 'def w (b : Buf) : Buf := bset b 0 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, bsize b); bget p 0 * 10 + bget b 0 + k\n' + G + 'h b' + M,
+    'e02 the called def grows its list': 'def w (b : Buf) : Buf := bpush b 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, bsize b); bsize p * 10 + bsize b + k\n' + G + 'h b' + M,
     'e03 the called def writes, in a field': O + 'def w (b : Buf) : Buf := bset b 0 9\ndef h (b : Buf) : UInt64 := let q : O := ⟨w b, 1⟩; bget q.buf 0 * 10 + bget b 0\n' + G + 'h b' + M,
-    'e04 an identity, the new name written': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, 1); let c := bset p 0 40; bget c 0 + bget b 0 + k\n' + G + 'h b' + M,
-    'e05 an identity, the caller reads after a write': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, 1); let c := bset p 0 40; bget c 0 + k\n' + G + 'let x := h b; x + bget b 0' + M,
+    'e04 an identity, the new name written': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, bsize b); let c := bset p 0 40; bget c 0 + bget b 0 + k\n' + G + 'h b' + M,
+    'e05 an identity, the caller reads after a write': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, bsize b); let c := bset p 0 40; bget c 0 + k\n' + G + 'let x := h b; x + bget b 0' + M,
     'e06 an identity in both halves': ID + 'def h (b : Buf) : UInt64 := let (p, q) := (i b, i b); let c := bset p 0 40; bget c 0 + bget q 0\n' + G + 'h b' + M,
-    'e07 the first of two lists comes back, the other is written': 'def f (b c : Buf) : Buf := b\ndef h (b : Buf) : UInt64 := let (p, k) := (f b (bset b 0 9), 1); bget p 0 + k\n' + G + 'h b' + M,
+    'e07 the first of two lists comes back, the other is written': 'def f (b c : Buf) : Buf := b\ndef h (b : Buf) : UInt64 := let (p, k) := (f b (bset b 0 9), bsize b); bget p 0 + k\n' + G + 'h b' + M,
     'e08 an owned list through an identity, written beside it': ID + G + 'let (p, k) := (i b, bget (bset b 0 9) 0); bget p 0 * 10 + k' + M,
     'e09 an identity as an argument beside a write': ID + 'def r (b c : Buf) : UInt64 := bget b 0 * 10 + bget c 0\n' + G + 'r (i b) (bset b 0 9)' + M,
     'e10 an identity as a loop state, the old name kept': ID + 'def l : Nat → Buf → Buf → UInt64\n  | 0, b, c => bget b 0 * 10 + bget c 0\n  | n + 1, b, c => l n (bset (i b) 0 (bget c 0 + 7)) b\n' + G + 'let c := bpush bnew 2; l 3 b c' + M,
+}
+# z: a number where a list is needed, or a list where a number is needed; also from the default of a dead arm, which is a plain 0.  Lean refuses each of them, so nano must
+DEAD = O + "def h (b : Buf) : %s := let q : Option O := none; match q with | none => %s | some r => %s\n" + G
+P |= {
+    'z01 a dead arm reads the number as a list': DEAD % ('UInt64', '1', 'bget r.n 0') + 'h b' + M,
+    'z02 a dead arm gives the number as a list': DEAD % ('Buf', 'b', 'r.n') + 'let c := h b; bget c 0' + M,
+    'z03 a dead arm adds to the list': DEAD % ('UInt64', '1', 'r.buf + 1') + 'h b' + M,
+    'z04 a living arm gives the list as a number': O + 'def h (o : Option O) : UInt64 := match o with | none => 1 | some r => r.buf\n' + G + 'h (some ⟨b, 1⟩)' + M,
+    'z05 a number for a list field': O + G + 'let o : O := ⟨a, 1⟩; bget o.buf 0' + M,
+    'z06 a list for a number field': O + G + 'let o : O := ⟨b, b⟩; bget o.buf 0 + o.n' + M,
+    'z07 with, a list for the number': O + 'def h (o : O) : UInt64 := let q : O := { o with n := o.buf }; q.n\n' + G + 'h ⟨b, 1⟩' + M,
+    'z08 with, a number for the list': O + 'def h (o : O) : UInt64 := let q : O := { o with buf := o.n }; bget q.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'z09 a list compared with a number': O + 'def h (o : O) : UInt64 := if o.buf < 3 then 1 else 2\n' + G + 'h ⟨b, 1⟩' + M,
+    'z10 a list from a dead arm of an if as a number': 'def h (b : Buf) : UInt64 := if 1 < 0 then b else bget b 0\n' + G + 'h b' + M,
 }
 if __name__ == "__main__":
     for k, t in P.items(): open(f"{sys.argv[1]}/{k.replace(' ', '_')}", "w").write(t)
