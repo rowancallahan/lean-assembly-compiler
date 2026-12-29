@@ -18,6 +18,7 @@ def noCont : Na → Bool
   | .pair cs => noContL cs
   | .call _ as => noContL as
   | .prim _ as => noContL as
+  | .blt _ as => noContL as
   | .loop z s => noCont z && noCont s
   | .cont _ => false
 def noContL : List Na → Bool
@@ -44,6 +45,7 @@ def ncs (cx : ExprSpec.Cx) : Na → Bool
   | .pair cs => ncsL cx cs
   | .call i as => ncalls cx i && ncsL cx as
   | .prim _ as => ncsL cx as
+  | .blt _ as => ncsL cx as
   | .loop z s => ncs cx z && ncs cx s
   | .cont _ => false
 def ncsL (cx : ExprSpec.Cx) : List Na → Bool
@@ -407,6 +409,9 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     · exact na j (GD_mono hg (by simp [ncs, ncsL])) y hy
   nil := ⟨fun _ _ _ _ => OK_app (OK_c _ _ _) (OK_c _ _ _), fun _ _ _ _ => OK_c _ _ _⟩
   prim := by
+    intro bs exp p as xs _ _ na j hg
+    exact OK_apps (OK_c _ _ _) (na j (by simpa [ncs, ncsL] using hg))
+  blt := by
     intro bs exp p as xs _ _ na j hg
     exact OK_apps (OK_c _ _ _) (na j (by simpa [ncs, ncsL] using hg))
   cont := by

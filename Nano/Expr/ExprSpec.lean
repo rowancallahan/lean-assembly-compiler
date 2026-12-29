@@ -95,7 +95,7 @@ def iteC (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
 /-- code 4, `a > b`: Lean's `b < a` -/
 def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X := if cmp = 4 then iteC r n 2 b a t e else iteC r n cmp a b t e
 
-/-- prim ids 1..9 (ParSpec.primSig): name, parameter kinds incl. the input, result -/
+/-- prim ids 1..9 (ParSpec.primSig; `.blt` 1..3: the same names for a built list): name, parameter kinds incl. the input, result -/
 def primInfo : Nat → String × List Ps × Sh
   | 1 => ("len'", [.inp], .nt) | 2 => ("rd", [.inp, .sh .uw], .uw) | 3 => ("len", [.inp], .uw)
   | 4 => ("put", [.sh .ls, .sh .uw], .ls) | 6 => ("bsize", [.sh .bf], .uw) | 7 => ("bget", [.sh .bf, .sh .uw], .uw)
@@ -117,13 +117,14 @@ def sideNils : List Tok → List Bool
 inductive Na
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Na) | ite (cmp : Nat) (a b t e : Na)
   | letE (pr : Bool) (slot w : Nat) (v b : Na) | pair (cs : List Na) | call (id : Nat) (args : List Na)
-  | prim (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
+  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
 
 mutual
 def Na.erase : Na → Nd
   | .const v => .const v | .loc s w => .loc s w | .bin op a b => .bin op a.erase b.erase
   | .ite c a b t e => .ite c a.erase b.erase t.erase e.erase | .letE _ s w v b => .letE s w v.erase b.erase
   | .pair cs => .pair (Na.eraseL cs) | .call i as => .call i (Na.eraseL as) | .prim p as => .prim p (Na.eraseL as)
+  | .blt p as => bltNd p (Na.eraseL as)
   | .nil _ => .prim 5 [] | .loop z s => .loop z.erase s.erase | .cont e => .cont e.erase
 def Na.eraseL : List Na → List Nd
   | [] => [] | a :: as => a.erase :: Na.eraseL as
@@ -136,6 +137,9 @@ mutual
 /-- annotate in pre-order, consuming the side flags -/
 def annot : Nd → Sd → Option (Na × Sd)
   | .const v, st => some (.const v, st)
+  | .bin 4 (.prim 7 as) (.pair [.const 255]), st => do let (as', st) ← annotL as st; pure (.blt 2 as', st)
+  | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
+  | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
   | .loc s w, st => some (.loc s w, st)
   | .bin op a b, st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.bin op a' b', st)
   | .ite c a b t e, st => do
@@ -198,6 +202,7 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
   | .prim p _ => p == 1
+  | .blt p _ => p == 1
   | _ => false
 
 /-- the shapes to ask a tuple's fields for: `expSplit`; if none is known, Nat for a Nat: `(if c then 3 else k, a)` -/
@@ -286,6 +291,10 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     if p = 5 ∨ p = 0 ∨ 9 < p then none else
     let (n, ps, r) := primInfo p
     some (apps (.c n []) (← args cx bs ps as), some r)
+  | .blt p as => do
+    if p = 0 ∨ 3 < p then none else
+    let (n, ps, r) := primInfo p
+    some (apps (.c n []) (← args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as), some r)
   | .loop _ _ => none
   | .cont e => do
     if exp ≠ some cx.res ∨ cx.loop = false then none else

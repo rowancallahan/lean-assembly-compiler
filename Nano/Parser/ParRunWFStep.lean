@@ -176,11 +176,22 @@ theorem gh_armsStart {st k st' g1} (h : stepF .armsStart st = some (k, st')) (he
   split <;>
     simp [effL, effF, Ctx.npar, Ctx.lkd, Ctx.lres, St.ctx, rows_upd_eq, ParSpec.fr_length, Frame.final, ht] <;> exact hl
 
+theorem gh_mkCall {c n} {st k st' g1} (h : stepF (.mkCall c n) st = some (k, st')) (he : effF st.ctx (.mkCall c n) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCall c n) ∨ g1.le g2) := by
+  cases c with
+  | df j => ghost_auto
+  | pr p =>
+    obtain ⟨rfl, hn, v, ar, rfl, -⟩ := mkCall_pr h
+    simp only [effF] at he; split at he
+    · cases he; exact ⟨_, rfl, .inr (by simp [St.g, G.le])⟩
+    · cases he
+
 theorem gh_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (hi : KInv st)
     (he : effF st.ctx f st.g = some g1) : ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final f ∨ g1.le g2) := by
   cases f with
   | prim tl => exact gh_prim h he
   | mkCallN c d => exact gh_mkCallN h he
+  | mkCall c n => exact gh_mkCall h he
   | selfArgs nt => exact gh_selfArgs h hi he
   | argCheck c n => exact gh_argCheck h he
   | assign a sz => exact gh_assign h he

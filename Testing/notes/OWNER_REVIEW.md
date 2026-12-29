@@ -9,6 +9,9 @@ different meaning. That happened once (first row). Compare against base 52b8f82f
 
 | File | Size | What it decides | What to look for |
 |---|---|---|---|
+| **reading a list that the program built** (`READ_BUILT.md`): `Nano/Parser/ParSpec.lean` | 12 added, 2 changed | `bltSig`, `bltNd`, `pApp`: OLD: `rd`, `len`, `len'` take the input only. NEW: if the arguments do not fit so, a `List UInt8` in its place: `rd o i` = `bget o i &&& 255`, `len o`, `len' o` = `bsize o`, marked by a pair with one field. One `#guard` turned round: `def g (z : List UInt8) (a : List UInt8) := rd a 0` is accepted now | the mask: `put` keeps whole words, so every way out of a list needs it (table in `READ_BUILT.md`) |
+| the same: `Nano/Parser/NumSpec.lean` | 1 changed | `ty`, `.pair cs`: OLD: `tys x cs`. NEW: with one field `tys .u cs`: the 255 and the index are `UInt64` | no source text gives a pair with one field |
+| the same: `Nano/Expr/ExprSpec.lean` | 10 added | `Na.blt p args`: `annot` reads the three marked trees back, `emit` writes `rd`, `len`, `len'` with the list as argument | does the term say what the source said? |
 | `Nano/Lexer/DsSpec.lean` | 610 lines, was 184 | rewrites nicer syntax into simple syntax, in fixed stages | Does a rewrite join two things Lean types separately? The two-value `match` did (`match 5 - 7, b with`, fixed). Read `armCode2`, `cmpDs`, the or-pattern code, `dsS`, `dsW`, `holes`. |
 | `Nano/Lexer/PipeSpec.lean` | 133, new | `<|`, `$`, `|>` | precedence; what is rejected on purpose (listed in its header) |
 | `Nano/Lexer/NlSpec.lean`, `LaySpec.lean` | 53 new, 302 (was 228) | where a `let` without `;` ends | rule NL: line and column cases |

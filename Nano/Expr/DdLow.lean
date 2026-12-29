@@ -355,6 +355,15 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
       cases h
       refine dd_app ?_ (args_dd as _ _ _ h1)
       unfold primInfo; split <;> decide
+  | .blt p as, bs, exp, x, sh, h => by
+    simp only [emit] at h
+    split at h
+    · cases h
+    · simp only [bind, Option.bind_eq_some_iff] at h
+      obtain ⟨xs, h1, h⟩ := h
+      cases h
+      refine dd_app ?_ (args_dd as _ _ _ h1)
+      unfold primInfo; split <;> decide
   | .loop _ _, _, _, _, _, h => by simp [emit] at h
   | .cont e, bs, exp, x, sh, h => by
     rw [emit.eq_def] at h

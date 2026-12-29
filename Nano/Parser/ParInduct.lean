@@ -127,6 +127,11 @@ structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC 
       (r1 : List Tok) (nx1 : Nat)
       (hp : primSig t = some (pid, ps, rs)) (hg : pArgs f cx ps r nx = some (as, r1, nx1)),
     MG f cx ps r nx as r1 nx1 → MA (f + 1) cx tl (.k t :: r) nx (.prim pid (dropInp ps (as.map (·.1)))) (.s rs) r1 nx1
+  blt : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx pid : Nat) (ps : List Ps) (rs : Sh) (as : List (Nd × Ty))
+      (r1 : List Tok) (nx1 : Nat)
+      (hp : primSig t = some (pid, ps, rs)) (h0 : pArgs f cx ps r nx = none) (ht : 38 < t ∧ t < 42)
+      (hg : pArgs f cx (bltSig t) r nx = some (as, r1, nx1)),
+    MG f cx (bltSig t) r nx as r1 nx1 → MA (f + 1) cx tl (.k t :: r) nx (bltNd pid (as.map (·.1))) (.s rs) r1 nx1
   atom : ∀ (cx : Cx) (tl : Bool) (ts : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r : List Tok) (nx' : Nat)
       (ht : pAtom f cx tl ts nx = some (e, ty, r, nx'))
       (hft : ∀ (tl' : Bool), pApp (f + 1) cx tl' ts nx = pAtom f cx tl' ts nx),
@@ -319,9 +324,17 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
   · fuel_eq
     split at h
     · rename_i hp
-      obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
-      simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      exact c.prim _ _ _ _ _ _ _ _ _ _ _ hp hg (hG _ _ _ _ _ _ _ hg)
+      split at h
+      · rename_i hg
+        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+        exact c.prim _ _ _ _ _ _ _ _ _ _ _ hp hg (hG _ _ _ _ _ _ _ hg)
+      · rename_i h0
+        split at h
+        · rename_i ht
+          obtain ⟨⟨as, r1, nx1⟩, hg, he⟩ := Option.map_eq_some_iff.1 h
+          simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+          exact c.blt _ _ _ _ _ _ _ _ _ _ _ hp h0 ht hg (hG _ _ _ _ _ _ _ hg)
+        · cases h
     · rename_i hp
       exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hp]) (hT _ _ _ _ _ _ _ _ h)
   · fuel_eq
@@ -510,18 +523,20 @@ structure NdCl (P : Nd → Prop) : Prop where
   bin : ∀ (op : Nat) (a b : Nd), P a → P b → P (.bin op a b)
   ite : ∀ (c : Nat) (a b t e : Nd), P a → P b → P t → P e → P (.ite c a b t e)
   letE : ∀ (slot w : Nat) (x b : Nd), P x → P b → P (.letE slot w x b)
-  pair : ∀ (cs : List Nd), (∀ c ∈ cs, P c) → P (.pair cs)
+  pair : ∀ (cs : List Nd), cs.length ≠ 1 → (∀ c ∈ cs, P c) → P (.pair cs)
   call : ∀ (id : Nat) (as : List Nd), (∀ a ∈ as, P a) → P (.call id as)
   prim : ∀ (t pid : Nat) (ps : List Ps) (rs : Sh) (xs : List Nd), primSig t = some (pid, ps, rs) →
     xs.length = ps.length → (∀ x ∈ xs, P x) → P (.prim pid (dropInp ps xs))
+  blt : ∀ (t pid : Nat) (ps : List Ps) (rs : Sh) (xs : List Nd), primSig t = some (pid, ps, rs) → 38 < t ∧ t < 42 →
+    xs.length = (bltSig t).length → (∀ x ∈ xs, P x) → P (bltNd pid xs)
   nil : P (.prim 5 [])
   cont : ∀ (e : Nd), P e → P (.cont e)
 
 theorem NdCl.mkPairFlat {P : Nd → Prop} (c : NdCl P) (cs : List Nd) (h : ∀ x ∈ cs, P x) : P (mkPairFlat cs) := by
   match cs with
   | [x] => exact h x (by simp)
-  | [] => exact c.pair _ h
-  | _ :: _ :: _ => exact c.pair _ h
+  | [] => exact c.pair _ (by simp) h
+  | _ :: _ :: _ => exact c.pair _ (by simp) h
 
 /-! ### the counter's place: `mv` (inside → source) and `fr` (source → inside) -/
 section
@@ -637,6 +652,24 @@ theorem NdCl.args {P : Nd → Prop} {as : List (Nd × Ty)} (h : ∀ x ∈ as, P 
     ∀ x ∈ dropInp ps (as.map (·.1)), P x := fun x hx => by
   obtain ⟨y, hy, rfl⟩ := List.mem_map.1 (dropInp_mem _ _ _ hx); exact h y hy
 
+/-- `rd`, `len`, `len'` of a built list -/
+theorem bltSig_split {t pid : Nat} {ps : List Ps} {rs : Sh} (hp : primSig t = some (pid, ps, rs)) (ht : 38 < t ∧ t < 42) :
+    (t = 39 ∧ pid = 1 ∧ rs = .nt) ∨ (t = 40 ∧ pid = 2 ∧ rs = .uw) ∨ (t = 41 ∧ pid = 3 ∧ rs = .uw) := by
+  have : t = 39 ∨ t = 40 ∨ t = 41 := by omega
+  rcases this with rfl | rfl | rfl <;> simp [primSig] at hp <;> simp [hp]
+/-- the clause `blt` from the constructors of its node -/
+theorem blt_of {P : Nd → Prop} (h1 : ∀ e, P e → P (.pair [e])) (hb : ∀ a b, P a → P b → P (.bin 4 a b)) (hc : P (.const 255))
+    (hp : ∀ (t pid : Nat) (ps : List Ps) (rs : Sh) (xs : List Nd), primSig t = some (pid, ps, rs) → xs.length = ps.length → (∀ x ∈ xs, P x) →
+      P (.prim pid (dropInp ps xs))) {t pid : Nat} {ps : List Ps} {rs : Sh} {xs : List Nd} (h0 : primSig t = some (pid, ps, rs))
+    (ht : 38 < t ∧ t < 42) (hl : xs.length = (bltSig t).length) (h : ∀ x ∈ xs, P x) : P (bltNd pid xs) := by
+  rcases bltSig_split h0 ht with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩
+  · match xs, hl with
+    | [a], _ => exact h1 _ (h1 _ (hp 44 6 _ _ [a] rfl rfl h))
+  · match xs, hl with
+    | [a, b], _ => exact hb _ _ (hp 45 7 _ _ [a, b] rfl rfl h) (h1 _ hc)
+  · match xs, hl with
+    | [a], _ => exact h1 _ (hp 44 6 _ _ [a] rfl rfl h)
+
 /-- **every node of a successful parse is `P`** (`pLoop`: given that its left operand is; `pArgs`: one `P` node per
 parameter) -/
 theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
@@ -664,6 +697,10 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
     exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy)
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht _ ng
+    exact c.blt _ _ _ _ _ hp ht (by simp [ng.1]) (fun x hx => by
       obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy)
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ _ ng0 ng
@@ -700,11 +737,11 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intros; exact c.call _ _ (fun _ h => by simp at h)
   case T.tup =>
     intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ _ _ _ n1 n3
-    exact c.pair _ (fun x hx => by
+    exact c.pair _ (by simp) (fun x hx => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
   case U.more =>
     intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ _ _ n1 n2
-    exact c.pair _ (fun x hx => by
+    exact c.pair _ (by simp) (fun x hx => by
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> assumption)
 
 theorem pExpr_nd {P : Nd → Prop} (c : NdCl P) {f : Nat} {cx : Cx} {tl : Bool} {ts : List Tok} {nx : Nat} {e : Nd} {ty : Ty}
@@ -856,5 +893,8 @@ theorem armPre_eq : ∀ {j : Nat} {r : List Tok} {l : List (List Nat)} {r' : Lis
       · cases h
 theorem armPre_le {j : Nat} {r : List Tok} {l : List (List Nat)} {r' : List Tok} (h : armPre j r = some (l, r')) : r'.length ≤ r.length := by
   have := (armPre_eq h).2; rw [this]; simp
+
+theorem pArgs_len {f cx ps ts nx as r nx'} (h : pArgs f cx ps ts nx = some (as, r, nx')) : as.length = ps.length :=
+  ((nd_all (P := fun _ => True) (by constructor <;> intros <;> trivial) f).2.2.2.2.2.1 _ _ _ _ _ _ _ h).1
 
 end ParSpec

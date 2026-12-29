@@ -17,5 +17,9 @@ theorem lex463 : lexAll (x463.length + 1) x463 = some w463 := by decide +kernel
 theorem tok463 : tokens w463 = some S463 := by decide +kernel
 theorem nl463 : x463.getLast? = some 10 := by decide +kernel
 theorem chk463 : chkDef (pDef F D463 T463) di463 d463 T464 = true := by decide +kernel
+theorem lex464 : lexAll (x464.length + 1) x464 = some w464 := by decide +kernel
+theorem tok464 : tokens w464 = some S464 := by decide +kernel
+theorem nl464 : x464.getLast? = some 10 := by decide +kernel
+theorem chk464 : chkDef (pDef F D464 T464) di464 d464 T465 = true := by decide +kernel
 
 end SrcGen

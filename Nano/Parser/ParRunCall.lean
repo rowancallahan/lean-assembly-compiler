@@ -79,13 +79,16 @@ theorem argCheck_run {c : Callee} : ∀ (k : Nat) {n : Nat} {ks : List Frame} {s
 theorem mkCall_inv {c : Callee} {n : Nat} {st st' : St} {fr : List Frame} (h : stepF (.mkCall c n) st = some (fr, st')) :
     fr = [] ∧
     ((∃ j d, c = .df j ∧ (rows st)[j]? = some d ∧ mkNode st 8 j n d.res false n = some st') ∨
-     (∃ p, c = .pr p ∧ mkNode st 9 p 0 (some (primRes p)) false n = some st')) := by
+     (∃ p, c = .pr p ∧ ¬ isBlt p (st.vals.take n).reverse ∧ mkNode st 9 p 0 (some (primRes p)) false n = some st') ∨
+     (∃ p, c = .pr p ∧ isBlt p (st.vals.take n).reverse ∧ bltNode st p n = some st')) := by
   simp only [stepF] at h
   split at h
   · split at h
     · simp at h; obtain ⟨h2, rfl⟩ := h; exact ⟨rfl, Or.inl ⟨_, _, rfl, ‹_›, h2⟩⟩
     · simp at h
-  · simp at h; obtain ⟨h2, rfl⟩ := h; exact ⟨rfl, Or.inr ⟨_, rfl, h2⟩⟩
+  · split at h
+    · rename_i hb; simp at h; obtain ⟨h2, rfl⟩ := h; exact ⟨rfl, Or.inr (Or.inr ⟨_, rfl, hb, h2⟩)⟩
+    · rename_i hb; simp at h; obtain ⟨h2, rfl⟩ := h; exact ⟨rfl, Or.inr (Or.inl ⟨_, rfl, hb, h2⟩)⟩
 
 /-! ## atoms (43 / 55) -/
 /-- the non-parenthesised argument atoms, clause by clause as `ParSpec.pAtom` -/
@@ -211,7 +214,12 @@ theorem args_run {c : Callee} : ∀ (k : Nat) {n : Nat} {ks : List Frame} {st fi
 def callNode (st : St) (c : Callee) (k : Nat) (kids : List RN) : Option RN :=
   match c with
   | .df j => (rows st)[j]?.map fun d => RN.mk 8 j k d.res false kids
-  | .pr p => some (RN.mk 9 p 0 (some (primRes p)) false kids)
+  | .pr p => some (if isBlt p kids then bltRN p kids else RN.mk 9 p 0 (some (primRes p)) false kids)
+/-- the arena nodes it adds -/
+def callAr (st : St) (c : Callee) (k : Nat) (kids : List RN) : List RN :=
+  match c with
+  | .df _ => (callNode st c k kids).toList
+  | .pr p => if isBlt p kids then bltAr p kids else (callNode st c k kids).toList
 
 /-- after `k` arguments `as` (top first) were pushed above depth `d`: the counter's argument becomes the first, every argument is checked against its parameter
 and the node with these children replaces them -/
@@ -221,7 +229,7 @@ theorem call_tail {c : Callee} {d n : Nat} {ks : List Frame} {st fin : St} {as b
     (∀ i, i < as.length → argOK { st with vals := kids.reverse ++ base } c i) ∧
     (2 ≤ place st c → (as.reverse[place st c - 1]?.map RN.isCnt).getD false = true) ∧
     ∃ nd n', callNode st c as.length kids = some nd ∧ n = n' + as.length + 3 ∧
-      StarN n' (ks, { st with vals := nd :: base, arena := st.arena ++ [nd] }) ([], fin) := by
+      StarN n' (ks, { st with vals := nd :: base, arena := st.arena ++ callAr st c as.length kids }) ([], fin) := by
   intro kids
   match n, h with
   | 0, h => exact absurd h.zero_nil.1 (by simp)
@@ -245,13 +253,16 @@ theorem call_tail {c : Callee} {d n : Nat} {ks : List Frame} {st fin : St} {as b
   obtain ⟨rfl, hc⟩ := mkCall_inv hs3
   have ht : ((kids.reverse ++ base).take as.length).reverse = kids := by rw [← hkl]; simp
   have hdr : (kids.reverse ++ base).drop as.length = base := by rw [← hkl]; simp
-  rcases hc with ⟨j, dd, rfl, hj, hm⟩ | ⟨p, rfl, hm⟩
+  rcases hc with ⟨j, dd, rfl, hj, hm⟩ | ⟨p, rfl, hb, hm⟩ | ⟨p, rfl, hb, hm⟩
   · obtain ⟨_, rfl⟩ := mkNode_inv hm
     simp only [ht, hdr] at h3
     have hj' : (rows st)[j]? = some dd := hj
-    exact ⟨_, n2, by simp [callNode, hj'], by omega, h3⟩
+    exact ⟨RN.mk 8 j as.length dd.res false kids, n2, by simp [callNode, hj'], by omega, by simpa [callAr, callNode, hj'] using h3⟩
   · obtain ⟨_, rfl⟩ := mkNode_inv hm
-    simp only [ht, hdr] at h3
-    exact ⟨_, n2, by simp [callNode], by omega, h3⟩
+    simp only [ht, hdr] at h3 hb
+    exact ⟨RN.mk 9 p 0 (some (primRes p)) false kids, n2, by simp [callNode, hb], by omega, by simpa [callAr, callNode, hb] using h3⟩
+  · obtain ⟨_, rfl⟩ := bltNode_inv hm
+    simp only [ht, hdr] at h3 hb
+    exact ⟨bltRN p kids, n2, by simp [callNode, hb], by omega, by simpa [callAr, hb] using h3⟩
 
 end ParRun

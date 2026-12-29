@@ -84,6 +84,10 @@ theorem pAll (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng hs
+    refine blt_of (P := fun e => ncN e = true) (fun _ h => by simpa [ncN, ncNL] using h) (fun _ _ ha hb => by simp [ncN, ha, hb]) rfl
+      (fun _ _ _ _ _ _ _ h => ncN_dropInp _ _ h) hp ht (by simp [pArgs_len hg]) (by simpa using ng hs)
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ _ hs; rw [hself] at hs; cases hs
   case A.self =>
@@ -184,6 +188,10 @@ theorem no0_all (f : Nat) :
     exact nl (hs.mono (mB hb)) (by simp [no0, ha, nb hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng hs
+    refine blt_of (P := fun e => no0 e = true) (fun _ h => by simpa [no0, no0L] using h) (fun _ _ ha hb => by simp [no0, ha, hb]) rfl
+      (fun _ _ _ _ _ _ _ h => (no0L_all _).2 fun a ha => h a (dropInp_mem _ _ a ha)) hp ht (by simp [pArgs_len hg]) (by simpa using ng hs)
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ _ _ _ hs; exact absurd (hself.symm.trans hs.1) nofun
   case A.self =>
@@ -242,6 +250,7 @@ theorem noCont_erase : ∀ b : Na, noCont b = ncN b.erase
   | .pair cs => by simp [noCont, Na.erase, ncN, noContL_erase cs]
   | .call _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
   | .prim _ as => by simp [noCont, Na.erase, ncN, noContL_erase as]
+  | .blt _ as => by simp only [noCont, Na.erase, bltNd, noContL_erase as]; (repeat' split) <;> simp [ncN, ncNL]
   | .loop z s => by simp [noCont, Na.erase, ncN, noCont_erase z, noCont_erase s]
   | .cont _ => rfl
 theorem noContL_erase : ∀ bs : List Na, noContL bs = ncNL (Na.eraseL bs)
@@ -291,6 +300,12 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
   | .prim _ as, h, h', h0 => by
     simp only [noCont, Na.erase, NanoMain.callsLt, no0] at h h' h0
     simpa [ncs] using ncsL_of hnm as h h' h0
+  | .blt p as, h, h', h0 => by
+    simp only [noCont, Na.erase] at h h' h0
+    have e1 : NanoMain.callsLt k (bltNd p (Na.eraseL as)) = NanoMain.callsLtL k (Na.eraseL as) := by
+      unfold bltNd; (repeat' split) <;> simp [NanoMain.callsLt, NanoMain.callsLtL]
+    have e2 : no0 (bltNd p (Na.eraseL as)) = no0L (Na.eraseL as) := by unfold bltNd; (repeat' split) <;> simp [no0, no0L]
+    simpa [ncs] using ncsL_of hnm as h (e1 ▸ h') (e2 ▸ h0)
   | .loop z s, h, h', h0 => by
     simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
     simp [ncs, ncs_of hnm z h.1 h'.1 h0.1, ncs_of hnm s h.2 h'.2 h0.2]

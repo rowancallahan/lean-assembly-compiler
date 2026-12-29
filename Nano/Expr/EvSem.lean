@@ -27,13 +27,13 @@ theorem ev_sem {x : List UInt8} {p : List DefA} {ds : List DefI} {st : Sd} {o : 
     {κ : Nat} {inp v : List UInt8} (hp : pOf x = some p)
     (he : emitAll ds 0 p st = some o) (hnd : (o.map (·.1)).Nodup)
     (hnames : NamesOK (progOf o)) (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109])
-    (hmp : dm.params = [.inp]) (hmr : dm.res = .ls) (hin : inp.length < 2 ^ 64)
+    (hmp : dm.params = [.inp]) (hmr : dm.res = .ls) (hin : inp.length < 2 ^ 64) (hκ : κ < 2 ^ 64)
     (hev : Ev (progOf o) [.l inp] mainX (.l v)) : Sem κ p inp = .ok v ∨ Sem κ p inp = .error .cap := by
   rcases hs : Sem κ p inp with e | out
   · cases e
     · exact Or.inr rfl
     · exact absurd hs (sem_not_stuck hp κ inp)
-  · have h := Ev_det hnames hev (eval_emit he hnd hin hm hmn hmp hmr hs) rfl
+  · have h := Ev_det hnames hev (eval_emit he hnd hin hm hmn hmp hmr hs hκ) rfl
     cases h; exact Or.inl rfl
 
 end ExprSpec

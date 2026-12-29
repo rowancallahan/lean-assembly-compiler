@@ -34,6 +34,7 @@ theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
        first
        | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2; simp_all; done)
        | (obtain ⟨v, ar, rfl⟩ := locOf_eqO h2; simp_all; done)
+       | (obtain ⟨-, rfl⟩ := bltNode_inv h2; simp_all; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2'
           first | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h1) | cases h1
@@ -74,6 +75,7 @@ theorem stepF_ta {f : Frame} {st st' : St} {k rest : List Frame} (h : stepF f st
        first
        | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2; simp_all [TA]; done)
        | (obtain ⟨v, ar, rfl⟩ := locOf_eqO h2; simp_all [TA]; done)
+       | (obtain ⟨-, rfl⟩ := bltNode_inv h2; simp_all [TA]; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2'
           first | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h1) | cases h1

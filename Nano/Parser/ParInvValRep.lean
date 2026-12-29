@@ -1,49 +1,12 @@
 /- Nano/Parser/ParInvValRep: the arena validation of task 60 (`v209`) against box B's `nodeOK`, on box C's representation
 (parser lead).  Chains (`KidsR`) give `Links` with the kids' root ids; the input-local word `inpC` is `RN.isInp`; `v205` counts the
 input-local kids. -/
-import Nano.Parser.ParInvVal
+import Nano.Parser.ParInvNode
 import Nano.Parser.ParInvApi
 import Nano.Parser.ParRunArena
 import Nano.Parser.ParRunShape
 namespace ParInv
 open C BufL ParSpec ParRun
-
-theorem fld_eq (h : Buf) (u k : UInt64) : fld h u k = bget h ((d5 + 8*u) + k) := rfl
-
-/-- the input-local word of a represented node -/
-theorem inpC_rn {h : Buf} {u : UInt64} {n : RN} {ids : List UInt64} (r : RNRep h u n ids) :
-    inpC h u = if n.tag = 2 ∧ n.b.toUInt64 = 0 then 1 else 0 := by
-  cases r with
-  | @mk u t a b sh p ks ids a0 a1 a2 a3 a4 a6 ht hab k =>
-    unfold inpC
-    rw [← fld_eq, ← fld_eq, a0, a2]
-    simp only [RN.tag, RN.b, beq_iff_eq]
-    have et : (t.toUInt64 = 2) ↔ t = 2 := by
-      constructor
-      · intro e; have := congrArg UInt64.toNat e; simp [Nat.toUInt64, Nat.mod_eq_of_lt ht] at this; exact this
-      · intro e; subst e; rfl
-    by_cases h1 : t = 2 <;> by_cases h2 : b.toUInt64 = 0 <;> simp [h1, h2, et, show k0 = 0 from rfl, show k1 = 1 from rfl]
-
-/-- B's input test, as the machine reads it (holds once `RN.isInp` compares the width mod 2^64) -/
-def IsInpW : Prop := ∀ n : RN, n.isInp = (n.tag == 2 && n.b.toUInt64 == 0)
-
-theorem toU_beq0 (b : Nat) : (b.toUInt64 == 0) = (b % 2 ^ 64 == 0) := by
-  have hz : b.toUInt64 = 0 ↔ b % 2 ^ 64 = 0 := by
-    constructor
-    · intro h; have := congrArg UInt64.toNat h; simpa using this
-    · intro h; apply UInt64.toNat_inj.mp; simpa using h
-  cases h1 : (b.toUInt64 == 0) <;> cases h2 : (b % 2 ^ 64 == 0) <;> simp_all
-
-/-- B's `RN.isInp` compares the width word mod 2^64, so `IsInpW` holds -/
-theorem isInpW : IsInpW := by
-  intro n
-  cases n with
-  | mk t a b sh p ks => simp only [RN.isInp, RN.tag, RN.b, toU_beq0]
-
-theorem inpC_isInp (hW : IsInpW) {h : Buf} {u : UInt64} {n : RN} {ids : List UInt64} (r : RNRep h u n ids) :
-    inpC h u = if n.isInp then 1 else 0 := by
-  rw [inpC_rn r, hW n]
-  by_cases h1 : n.tag = 2 <;> by_cases h2 : n.b.toUInt64 = 0 <;> simp [h1, h2]
 
 /-- a represented chain: the kids' root ids, linked by the next fields -/
 theorem kidsR_links {h : Buf} : ∀ {f : UInt64} {ns : List RN} {ids : List UInt64}, KidsR h f ns ids →

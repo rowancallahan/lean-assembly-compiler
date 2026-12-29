@@ -174,7 +174,9 @@ theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame
         U64.toNat_add _ _ (by rw [U64.toNat_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega), U64.toNat_add _ _ (by simp [d3v]; omega)]
       simp [d3v]; omega
     rw [ecell] at ev0
-    generalize bget g (d3 + bget g 8 - (st.vals.length - 1 - (d + j) + 1).toUInt64) = q at ev0 f0 f1
+    obtain ⟨ids6, rn6, il⟩ := operand_rn R1.arena (k := st.vals.length - 1 - (d + j)) (by omega) eK
+    rw [show st.vals[st.vals.length - 1 - (d + j)]'(by omega) = RN.mk t A B sh p ks from Option.some.inj ((List.getElem?_eq_getElem _).symm.trans hv)] at rn6
+    generalize bget g (d3 + bget g 8 - (st.vals.length - 1 - (d + j) + 1).toUInt64) = q at ev0 f0 f1 rn6
     have hS : (st.vals.take (st.vals.length - d)).reverse[j]? = some (RN.mk t A B sh p ks) := by
       rw [List.getElem?_reverse (by rw [List.length_take]; omega), List.getElem?_take, List.length_take, ite_eq_left (by omega), ← hv]
       congr 1; omega
@@ -184,9 +186,10 @@ theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame
       have t1 : (t.toUInt64 = 1) ↔ t = 1 := by rw [← UInt64.toNat_inj]; simp; omega
       have t2 : (t.toUInt64 = 2) ↔ t = 2 := by rw [← UInt64.toNat_inj]; simp; omega
       have t9 : (t.toUInt64 = 9) ↔ t = 9 := by rw [← UInt64.toNat_inj]; simp; omega
+      have t6 : (t.toUInt64 = 6) ↔ t = 6 := by rw [← UInt64.toNat_inj]; simp; omega
       unfold v215
       rw [g0, g1]
-      simp only [beq_iff_eq, t1, t2, t9, RN.isCnt, RN.tag, RN.a, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
+      simp only [beq_iff_eq, t1, t2, t9, t6, RN.isCnt, RN.kids, RN.tag, RN.a, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
       by_cases a1 : t = 1
       · simp [a1]
       by_cases a2 : t = 2
@@ -195,7 +198,11 @@ theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame
       · have A1 : (A.toUInt64 = 1) ↔ A = 1 := by have := hA (by omega) (by omega); rw [← UInt64.toNat_inj]; simp; omega
         simp only [a1, a9, ite_true, ite_false, true_and, A1, show ¬ (9 : Nat) = 1 by omega, show ¬ (9 : Nat) = 2 by omega, false_or]
         by_cases q1 : A = 1 <;> simp [q1]
-      · simp [a1, a2, a9]
+      by_cases a6 : t = 6
+      · subst a6
+        have := v302_isBl rn6 il
+        simpa using this
+      · simp [a1, a2, a9, a6]
     by_cases hc1 : (RN.mk t A B sh p ks).isCnt = true
     · rw [ite_eq_left (by simpa using hx.mpr hc1), ek1, hb] at ev0
       obtain ⟨w1, w2, w3⟩ := v206_ops j 16777216 g d (by omega) (by omega) (by omega)

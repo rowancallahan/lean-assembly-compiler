@@ -246,11 +246,11 @@ theorem pApp_self_nt {g : Nat} {cx : Cx} {x : List Nat} {r : List Tok} {nx : Nat
         obtain ⟨sl, p⟩ := q
         cases p <;> simp only [hf] <;> first | rfl | (cases pArgs g cx (sps.drop cx.sj) r1 nx0 <;> rfl)
 
-theorem toNd_spair {k : Nat} {kids : List RN} : (RN.mk 6 k 0 none false kids).toNd = mkPairFlat (RN.toNdL kids) := by
+theorem toNd_spair {k : Nat} {kids : List RN} (hk : kids.length ≠ 1) : (RN.mk 6 k 0 none false kids).toNd = mkPairFlat (RN.toNdL kids) := by
   rw [RN.toNd_mk]; simp only
   rw [ite_eq_right (by omega)]
   simp only [show ¬((6 : Nat) = 2) by omega, show ¬((6 : Nat) = 3) by omega,
-    show ¬((6 : Nat) = 4) by omega, show ¬((6 : Nat) = 5) by omega, ite_true, ite_false]
+    show ¬((6 : Nat) = 4) by omega, show ¬((6 : Nat) = 5) by omega, ite_true, ite_false, hk]
   cases RN.toNdL kids with
   | nil => rfl
   | cons a l => cases l <;> rfl
@@ -393,8 +393,9 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     obtain ⟨rfl, hc5⟩ := mkCall_inv hs5
     obtain ⟨j', dd, hjj, hrow5, hm5⟩ : ∃ j' dd, (Callee.df st.defs.length) = .df j' ∧ (rows st3)[j']? = some dd ∧
         mkNode st3 8 j' (st.cur.params.length - 1 + 1) dd.res false (st.cur.params.length - 1 + 1) = some st5 := by
-      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩
+      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩
       · exact ⟨j', dd, hjj, h1, h2⟩
+      · cases hp
       · cases hp
     cases hjj
     have hrows3 : (rows st3)[st.defs.length]? = some st.cur := by rw [rows_eq hd hcu]; exact rows_last st
@@ -533,7 +534,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
         rw [toNd_cont hci]
         by_cases h1 : st.cur.params.length - 1 = 1
         · have e := hc1 (by omega); subst e; simp [RN.toNdL, hci, mkPairFlat]
-        · rw [hc2 (by omega), toNd_spair]
+        · rw [hc2 (by omega), toNd_spair (by omega)]
       refine ⟨.bot, rfl, (by show _ = true; rw [htn]; rfl), fun _ => by rw [htn]; trivial, fun f hf' _ => ?_⟩
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       have e1 : tlS 1 ({ st3 with vals := RN.mk 11 0 0 st.cur.res true [c] :: st.vals, arena := ar } : St).toks = true := by

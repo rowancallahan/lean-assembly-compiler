@@ -16,6 +16,7 @@ def clt (j : Nat) : Na → Bool
   | .pair cs => cltL j cs
   | .call i as => decide (i < j) && cltL j as
   | .prim _ as => cltL j as
+  | .blt _ as => cltL j as
   | .nil _ => true
   | .loop z s => clt j z && clt j s
   | .cont e => clt j e
@@ -46,6 +47,7 @@ theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = 
     simp only [nsc, Bool.and_eq_true]
     exact ⟨rfl, nscL_of_clt hj hnm hs as h.2⟩
   | .prim _ as, h => by simpa [nsc, clt] using nscL_of_clt hj hnm hs as (by simpa [clt] using h)
+  | .blt _ as, h => by simpa [nsc, clt] using nscL_of_clt hj hnm hs as (by simpa [clt] using h)
   | .nil _, _ => by simp [nsc]
   | .loop z s, h => by
     simp only [clt, Bool.and_eq_true] at h
@@ -72,6 +74,7 @@ theorem nsc_all (cx : ExprSpec.Cx) : ∀ e : Na, nsc cx e = true
   | .pair cs => by simpa [nsc] using nscL_all cx cs
   | .call i as => by simp [nsc, ncall, nscL_all cx as]
   | .prim _ as => by simpa [nsc] using nscL_all cx as
+  | .blt _ as => by simpa [nsc] using nscL_all cx as
   | .loop z s => by simp [nsc, nsc_all cx z, nsc_all cx s]
   | .cont e => by simpa [nsc] using nsc_all cx e
 theorem nscL_all (cx : ExprSpec.Cx) : ∀ es : List Na, nscL cx es = true

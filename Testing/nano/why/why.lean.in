@@ -473,7 +473,7 @@ def w66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 17 then «two names collide here»(o)
   else if v == 18 then «this type is not supported, or a field or constructor does not fit it»(o)
   else if v == 21 then «nano cannot see the type of a number here: give it a name with a type first, as in `let k : UInt64 := 8`»(o)
-  else if v == 22 then «a list or a `Buf` is used again after it was given away, or a list that the program built is read»(o)
+  else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
   else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)
   else «this does not fit together: another type, or more or fewer arguments, or a word is missing»(o)
@@ -499,7 +499,7 @@ def w67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
     else « is not known here»(o)
   else if r < b then
     let q := w12 t p (r + 1);
-    « is not the input: `rd` and `len` can only read the input, not a list that the program built»(w63 x q (w64 x q))
+    « is no `List UInt8`: `rd` and `len` read a list, `bget` and `bsize` a `Buf`»(w63 x q (w64 x q))
   else if g < b then
     let q := w12 t p g;
     « does not fit here: this must be a list that the program builds; the first `List UInt8` of a definition is the input, which can only be read»(w63 x q (w64 x q))

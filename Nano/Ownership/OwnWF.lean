@@ -56,9 +56,11 @@ theorem ndAr_cl : NdCl NdAr where
   bin _ _ _ na nb := ⟨na, nb⟩
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
-  pair _ h := (ndArL_iff _).2 h
+  pair _ _ h := (ndArL_iff _).2 h
   call _ _ h := (ndArL_iff _).2 h
   prim _ _ ps _ xs hp hl h := ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
+  blt _ _ _ _ _ hp ht hl h := blt_of (fun _ he => (ndArL_iff _).2 (by simpa using he)) (fun _ _ na nb => ⟨na, nb⟩) trivial
+    (fun _ _ ps _ xs hp hl h => ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩) hp ht hl h
   nil := ⟨fun _ _ => rfl, trivial⟩
   cont _ h := h
 

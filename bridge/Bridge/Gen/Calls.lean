@@ -5,6 +5,13 @@ import Nano.Expr.EmitInduct
 namespace Bridge.Gen.Calls
 open ExprSpec ParSpec Bridge.Gen.NoFuel Bridge.Gen.NoContZ
 
+theorem erase_ne_loop {b : Na} (h : ∀ z s, b ≠ .loop z s) : ∀ z s, b.erase ≠ .loop z s := by
+  intro z s h'
+  cases b with
+  | loop => exact h _ _ rfl
+  | blt p as => unfold Na.erase bltNd at h'; (repeat' split at h') <;> cases h'
+  | _ => simp [Na.erase] at h'
+
 /-! ## parser side: the ids of the `.call` nodes of an `Nd` -/
 mutual
 def callIds : Nd → List Nat
@@ -501,6 +508,12 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     refine Cn_apps ?_ (fun y hy => Cn_mono (na y hy) (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
     apply Cn_c
     unfold primInfo; split <;> simp [FL]
+  blt := by
+    intro bs exp p as xs _ _ na
+    have e1 : callIds (Na.blt p as).erase = callIdsL (Na.eraseL as) := by
+      simp only [Na.erase, bltNd]; (repeat' split) <;> simp [callIds, callIdsL]
+    refine Cn_apps (Cn_c _ _ ?_) (fun y hy => by rw [e1]; simpa [noCont] using na y hy)
+    unfold primInfo; split <;> simp [FL]
   cont := by
     intro bs exp e fi p x xs _ _ _ _ _ _ hm ne
     have hxe : Cn cx.defs cx.self.1 (callIds (Na.cont e).erase) (noCont (.cont e)) x :=
@@ -779,14 +792,10 @@ theorem emitAll_calls {ds : List DefI} {as : List DefA} {st : Sd} {o : List (Str
   · have hb' : ∀ z s, b ≠ .loop z s := fun z s h => hb ⟨z, s, h⟩
     have hn : noCont b = true := by
       rw [noCont_erase]
-      have hne : ∀ z s, b.erase ≠ .loop z s := by
-        intro z s h'
-        cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+      have hne : ∀ z s, b.erase ≠ .loop z s := erase_ne_loop hb'
       revert e5
       cases hbe : b.erase <;> first | (intro e5; exact e5) | (intro _; exact absurd hbe (hne _ _))
-    have hne : ∀ z s, b.erase ≠ .loop z s := by
-      intro z s h'
-      cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+    have hne : ∀ z s, b.erase ≠ .loop z s := erase_ne_loop hb'
     have hl := callsOk_plain e4 hne
     have hc := emitDef_calls_plain e3 hb' hn
     rcases hc m hm with hF | ⟨i, hi, d, hd, hmd⟩ | ⟨-, h⟩
@@ -856,14 +865,10 @@ theorem emitAll_FL {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String
   · have hb' : ∀ z s, b ≠ .loop z s := fun z s h => hb ⟨z, s, h⟩
     have hn : noCont b = true := by
       rw [noCont_erase]
-      have hne : ∀ z s, b.erase ≠ .loop z s := by
-        intro z s h'
-        cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+      have hne : ∀ z s, b.erase ≠ .loop z s := erase_ne_loop hb'
       revert e5
       cases hbe : b.erase <;> first | (intro e5; exact e5) | (intro _; exact absurd hbe (hne _ _))
-    have hne : ∀ z s, b.erase ≠ .loop z s := by
-      intro z s h'
-      cases b <;> simp [Na.erase] at h' <;> exact hb' _ _ rfl
+    have hne : ∀ z s, b.erase ≠ .loop z s := erase_ne_loop hb'
     have hl := callsOk_plain e4 hne
     exact case _ _ (emitDef_calls_plain e3 hb' hn) (fun i hi => Nat.le_of_lt (hl i hi))
 

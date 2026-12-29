@@ -130,6 +130,13 @@ def primSig : Nat → Option (Nat × List Ps × Sh)
   | 45 => some (7, [.sh .bf, .sh .uw], .uw) | 46 => some (8, [.sh .bf, .sh .uw, .sh .uw], .bf) | 47 => some (9, [.sh .bf, .sh .uw], .bf)
   | _ => none
 
+/-- `rd` 40, `len` 41, `len'` 39 of a list that the program built (`List UInt8`, not the input): its parameter kinds.  `rd o i` is `bget o i &&& 255` (a word of a
+built list may be above 255: `put` keeps the whole word), `len o` and `len' o` are `bsize o`.  A pair with one field, which no source text gives, says that it is
+not a `bget` or `bsize` of the source: `ExprSpec` writes `rd`, `len` or `len'` again -/
+def bltSig (t : Nat) : List Ps := if t = 40 then [.sh .ls, .sh .uw] else [.sh .ls]
+def bltNd (pid : Nat) (as : List Nd) : Nd :=
+  if pid = 2 then .bin 4 (.prim 7 as) (.pair [.const 255]) else if pid = 3 then .pair [.prim 6 as] else .pair [.pair [.prim 6 as]]
+
 def tyMatch : Ps → Ty → Bool
   | .inp, .inp => true
   | .sh s, .s t => s == t
@@ -148,6 +155,7 @@ another argument the node's first child would not be the first argument in the t
 def cntOk (j : Nat) (as : List (Nd × Ty)) : Bool :=
   j == 0 || match as with
     | (.const _, _) :: _ => true
+    | (.pair [.pair [.prim 6 [.loc _ _]]], _) :: _ => true
     | (.prim 1 _, _) :: _ => true
     | (.loc _ _, _) :: _ => true
     | _ => false
@@ -230,7 +238,11 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
   | f + 1, cx, tl, .k t :: r, nx =>
     match primSig t with
     | some (pid, ps, rs) =>
-      (pArgs f cx ps r nx).map fun (as, r1, nx1) => (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1)
+      match pArgs f cx ps r nx with
+      | some (as, r1, nx1) => some (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1)
+      | none =>
+        if 38 < t ∧ t < 42 then (pArgs f cx (bltSig t) r nx).map fun (as, r1, nx1) => (bltNd pid (as.map (·.1)), .s rs, r1, nx1)
+        else none
     | none => pAtom f cx tl (.k t :: r) nx
   | f + 1, cx, tl, .id n :: r, nx =>
     match findEnv cx.env n with
@@ -602,7 +614,7 @@ def m (x : List UInt8) : List UInt8 := put [] (g 5 7)"
 #guard parseStr "def m (x : List UInt8) : List UInt8 := put x 1" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := x" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := let y := x; []" = none
-#guard parseStr "def g (z : List UInt8) (a : List UInt8) : UInt64 := rd a 0\ndef m (x : List UInt8) : List UInt8 := []" = none
+#guard parseStr "def g (z : List UInt8) (a : List UInt8) : UInt64 := rd a 0\ndef m (x : List UInt8) : List UInt8 := []" ≠ none
 #guard parseStr "def g (z : List def) : UInt64 := 1\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def f : Nat → List UInt8 → UInt64 × UInt64\n  | 0, z => (1, 2)\n  | n + 1, z => f n z\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def f : Nat → UInt64 → UInt64 → UInt64\n  | 0, a, a => a\n  | n + 1, a, b => a\ndef m (x : List UInt8) : List UInt8 := []" = none

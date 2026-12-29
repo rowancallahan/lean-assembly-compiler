@@ -67,6 +67,14 @@ theorem stepF_nni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
   | mkCallN c d =>
     obtain ⟨rfl, est, pv⟩ := mkCallN_step h
     rw [est]; exact hi
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact hi
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; rw [mkNode_cur' h2]; exact hi
+      · cases h
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     have := c.nni; omega
@@ -217,8 +225,13 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
       split at hg
       · rename_i hc
         simp only [stepF] at h
-        obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
-        exact p9_mkNode h2 (fun _ ha => hc.2.2 (by simpa [Callee.need1] using ha)) hi
+        split at h
+        · rename_i hb
+          obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+          refine bltNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => ?_) hi
+          omega
+        · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+          exact p9_mkNode h2 (fun _ ha => hc.2.2 (by simpa [Callee.need1] using ha)) hi
       · cases hg
     | df j =>
       simp only [stepF] at h

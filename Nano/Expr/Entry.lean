@@ -28,7 +28,7 @@ def NoCap (t inp : List UInt8) : Prop := ∀ p, pOf t = some p → Sem κC p inp
 theorem slice_run {e : List (String × X × X)} {t inp v : List UInt8} (hs : InSlice e t) (hin : inp.length < 2 ^ 64)
     (hc : NoCap t inp) (hev : Ev (progOf e) [.l inp] mainX (.l v)) : srcRun ⟨t⟩ inp = some v := by
   obtain ⟨p, ds, st, dm, hp, he, hnd, hn, hm, hmn, hmp, hmr⟩ := hs
-  rcases ev_sem (κ := κC) hp he hnd hn hm hmn hmp hmr hin hev with h | h
+  rcases ev_sem (κ := κC) hp he hnd hn hm hmn hmp hmr hin (by decide) hev with h | h
   · simp [srcRun, hp, h, Except.toOption]
   · exact absurd h (hc p hp)
 

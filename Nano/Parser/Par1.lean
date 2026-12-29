@@ -694,8 +694,13 @@ def v206 : Nat → Buf → UInt64 → UInt64 → Buf
     v206 n h p (j - 1)
 
 /-- 1 iff the node at `q` is a number, a variable or `len' x` (`ParSpec.cntOk`) -/
+-- 1: the node at row q is `len' o` of a variable: two pairs with one field around `bsize o`
+def v302 (h : Buf) (q : UInt64) : UInt64 :=
+  let a := d5 + 8 * bget h (q + 5);
+  let b := d5 + 8 * bget h (a + 5);
+  if bget h (q + 6) == 1 then (if bget h a == 6 then (if bget h (a + 6) == 1 then (if bget h b == 9 then (if bget h (b + 1) == 6 then (if bget h (b + 6) == 1 then (if bget h (d5 + 8 * bget h (b + 5)) == 2 then 1 else 0) else 0) else 0) else 0) else 0) else 0) else 0
 def v215 (h : Buf) (q : UInt64) : UInt64 :=
-  if bget h q == 1 then 1 else if bget h q == 2 then 1 else if bget h q == 9 then (if bget h (q + 1) == 1 then 1 else 0) else 0
+  if bget h q == 1 then 1 else if bget h q == 2 then 1 else if bget h q == 9 then (if bget h (q + 1) == 1 then 1 else 0) else if bget h q == 6 then v302 h q else 0
 
 /-- the arguments are read: a loop's counter becomes the first (its place in the source, plus 1, is the def's kind) -/
 def v121 (h : Buf) (a b : UInt64) : Buf :=
@@ -723,10 +728,29 @@ def v122 (h : Buf) (a b : UInt64) : Buf :=
     else
       bset h 0 0
 
+-- 1: `rd`, `len`, `len'` (prim p) of a list that the program built: the first of the b arguments is not the input
+def v300 (h : Buf) (p b : UInt64) : UInt64 :=
+  if p - 1 < 3 then
+    let q := d5 + 8 * (bget h (d3 + (bget h 8) - b));
+    if bget h q == 2 then (if bget h (q + 2) == 0 then 0 else 1) else 1
+  else 0
+-- its node: `rd o i` = `bget o i &&& (255)`, `len o` = `(bsize o)`, `len' o` = `((bsize o))`; a pair with one field, which no source text gives, says that it is no `bget` or `bsize`
+def v301 (h : Buf) (p b : UInt64) : Buf :=
+  if p == 2 then
+    let h := v5 h 9 7 0 1 0 b;
+    let h := v5 h 1 255 0 0 0 0;
+    let h := v5 h 6 1 0 1 0 1;
+    v5 h 3 4 0 1 0 2
+  else
+    let h := v5 h 9 6 0 1 0 b;
+    let h := v5 h 6 1 0 1 0 1;
+    if p == 1 then v5 h 6 1 0 4 0 1 else h
+
 def v123 (h : Buf) (a b : UInt64) : Buf :=
   if a < d2 then
     let z40 := ((bget h (d7 + 8 * (a) + 3)));
     v5 h (8) (a) (b) z40 (0) (b)
+  else if v300 h (a - d2) b == 1 then v301 h (a - d2) b
   else
     v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
 
@@ -1209,7 +1233,7 @@ def v142 (h : Buf) (a b : UInt64) : Buf :=
   let c8 := if t == 8 then v205 16777216 h z n 0 else k0;
   let c6 := if t == 6 then v205 16777216 h z n 0 else k0;
   let n6 := n - c6;
-  let e2 := if t == 6 then if n6 == 1 then k1 else k0 else k0;
+  let e2 := if t == 6 then if n6 == 1 then (if n == 1 then k0 else k1) else k0 else k0;
   if e2 == 1 then v1 h 82 z n
   else
     let h := bpush h (t);

@@ -1,7 +1,9 @@
 === accepted
 def m (x : List UInt8) : List UInt8 := put [] 1
-=== line 1: `o` is not the input: `rd` and `len` can only read the input, not a list that the program built
+=== accepted
 def m (x : List UInt8) : List UInt8 := let o := put [] 1; put o (rd o 0)
+=== line 1: `o` is no `List UInt8`: `rd` and `len` read a list, `bget` and `bsize` a `Buf`
+def m (x : List UInt8) : List UInt8 := let o := bpush bnew 1; put [] (rd o 0)
 === line 1: nano cannot see the type of the number `8`: give it a name with a type first, as in `let k : UInt64 := 8`
 def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0
 === line 4: `o` was given away in line 3 and cannot be used again

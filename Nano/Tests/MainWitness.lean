@@ -1,5 +1,5 @@
 /- Nano/Tests/MainWitness: NON-VACUITY of `NanoMain.compiler_correctG`, per stage, kernel-checked (`decide +kernel`).
-For three small sources: the lexer run `C.s10 x = ts`, ParSpec's acceptance `refParse ts = some p` with `serialize p = a`,
+For four small sources: the lexer run `C.s10 x = ts`, ParSpec's acceptance `refParse ts = some p` with `serialize p = a`,
 the ownership stage's acceptance `C.o41 a = a` with `LinearK p` (explicit slot kinds `Ks`), and Gen's acceptance
 `C.g41 x a ≠ []`.  So `OwnStage`'s premises hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
 single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fixed layout puts the tokens at word 201,792,
@@ -60,6 +60,13 @@ def x3 : List UInt8 := ex3.toUTF8.toList
 def a3 : List UInt64 := [2, 20, 0, 2, 2, 1, 1, 10, 2, 1, 1, 4, 2, 2, 1, 1, 9, 3, 11, 3, 1, 2, 1, 1, 1, 1, 2, 1, 1, 21, 20, 1, 0, 0, 0, 1, 9, 4, 9, 5, 8, 0, 2, 9, 1, 1, 0, 21]
 theorem w3 : Acc x3 (C.s10 x3) a3 := stages x3 (C.s10 x3) a3 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- reading a list that the program built (`ParSpec.bltNd`): 300 comes back as 44 -/
+def x4 : List UInt8 := "def f (x : List UInt8) (o : List UInt8) : UInt64 := rd o 0 >>> 1 + len o\ndef m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300))".toUTF8.toList
+def a4 : List UInt64 := ((refParse (C.s10 x4)).map serialize).getD []
+theorem w4 : Acc x4 (C.s10 x4) a4 := stages x4 (C.s10 x4) a4 [[1], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  (by decide +kernel) (by decide +kernel) (by decide +kernel)
+theorem sem4 : (refParse (C.s10 x4)).map (fun p => (Sem κC p [5]).toOption) = some (some [23]) := by decide +kernel
 
 /-- the meaning is not trivial either: ex1 on input [5] is `put [] (5 + 2 * 3)`, ex3 on 4 bytes is `put [] 4` -/
 theorem sem2 : (refParse (C.s10 x2)).map (fun p => (Sem κC p [5]).toOption) = some (some [11]) := by decide +kernel

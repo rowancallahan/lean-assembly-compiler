@@ -128,6 +128,10 @@ theorem sm_all (f : Nat) :
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng
+    exact blt_of (fun _ he => SM_pair (fun x hx => by rw [List.mem_singleton.1 hx]; exact he)) (fun _ _ => SM_bin) (SM_const _ _ _) (fun _ _ _ _ _ _ _ h => SM_prim (SML_dropInp h)) hp ht
+      (by simp [pArgs_len hg]) (SML_map ng)
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ ng0 ng
     exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0))))))

@@ -8,10 +8,18 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
+theorem ok_482 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 482) :
+    Spec482 inp (defMean inp κC ms PC.d482) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v212 a0 a1 a2) PC.b482 ([.b a0, .w a1, .w a2] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b482
+  den_unfold
+  den
+
 theorem ok_483 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 483) :
     Spec483 inp (defMean inp κC ms PC.d483) := by
-  intro a0 a1
-  refine defMean_den (C.v218 a0 a1) PC.b483 ([.b a0, .w a1] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1 a2
+  refine defMean_den (C.v138 a0 a1 a2) PC.b483 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b483
   den_unfold
   den
@@ -19,7 +27,7 @@ theorem ok_483 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_484 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 484) :
     Spec484 inp (defMean inp κC ms PC.d484) := by
   intro a0 a1 a2
-  refine defMean_den (C.v141 a0 a1 a2) PC.b484 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v139 a0 a1 a2) PC.b484 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b484
   den_unfold
   den
@@ -27,7 +35,7 @@ theorem ok_484 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_485 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 485) :
     Spec485 inp (defMean inp κC ms PC.d485) := by
   intro a0 a1 a2
-  refine defMean_den (C.v142 a0 a1 a2) PC.b485 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v140 a0 a1 a2) PC.b485 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b485
   den_unfold
   den

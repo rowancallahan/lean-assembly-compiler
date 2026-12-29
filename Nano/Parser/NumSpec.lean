@@ -84,7 +84,7 @@ def ty (x : T) : Nd → Option T
   | .letE _ _ v b => do
     let p ← ty .num v
     if x = .num ∨ p = .ar then none else ty x b
-  | .pair cs => if tys x cs then some .u else none
+  | .pair cs => if tys (if cs.length = 1 then .u else x) cs then some .u else none  -- one field: `rd`, `len`, `len'` of a built list (`ParSpec.bltNd`)
   | .call _ as => if tys .u as then some .u else none
   | .prim _ as => if tys .u as then some .u else none
   | .loop z s => (ty .u z).bind fun _ => (ty .u s).map fun _ => .u

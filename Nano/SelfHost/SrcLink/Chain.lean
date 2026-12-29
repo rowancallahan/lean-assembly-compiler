@@ -92,13 +92,25 @@ import Nano.SelfHost.SrcLink.Data89
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 686824
-def T661 : List Tok := []
-def X660 : List UInt8 := x660
-def W660 : List UInt64 := w660
-def Ls661 : List DefA := []
+def F : Nat := 689888
+def T664 : List Tok := []
+def X663 : List UInt8 := x663
+def W663 : List UInt64 := w663
+def Ls664 : List DefA := []
+def T663 : List Tok := S663 ++ T664
+def Ls663 : List DefA := d663 :: Ls664
+def T662 : List Tok := S662 ++ T663
+def Ls662 : List DefA := d662 :: Ls663
+def X662 : List UInt8 := x662 ++ X663
+def W662 : List UInt64 := w662 ++ W663
+def T661 : List Tok := S661 ++ T662
+def Ls661 : List DefA := d661 :: Ls662
+def X661 : List UInt8 := x661 ++ X662
+def W661 : List UInt64 := w661 ++ W662
 def T660 : List Tok := S660 ++ T661
 def Ls660 : List DefA := d660 :: Ls661
+def X660 : List UInt8 := x660 ++ X661
+def W660 : List UInt64 := w660 ++ W661
 def T659 : List Tok := S659 ++ T660
 def Ls659 : List DefA := d659 :: Ls660
 def X659 : List UInt8 := x659 ++ X660
@@ -3401,5 +3413,8 @@ def D658 : List DefI := D657 ++ [di657]
 def D659 : List DefI := D658 ++ [di658]
 def D660 : List DefI := D659 ++ [di659]
 def D661 : List DefI := D660 ++ [di660]
+def D662 : List DefI := D661 ++ [di661]
+def D663 : List DefI := D662 ++ [di662]
+def D664 : List DefI := D663 ++ [di663]
 
 end SrcGen

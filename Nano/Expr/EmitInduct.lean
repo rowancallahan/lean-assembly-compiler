@@ -106,6 +106,12 @@ abbrev PrimCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) 
   ¬ ((p = 5) ∨ (p = 0) ∨ (9 < p)) → args cx bs (primInfo p).2.1 as = some xs → MA bs (primInfo p).2.1 as xs →
   ME bs exp (.prim p as) (apps (.c (primInfo p).1 []) xs) (some (primInfo p).2.2)
 
+/-- `rd`, `len`, `len'` of a built list: the parameter that is the input for `.prim` is a list value here -/
+abbrev bltPs (p : Nat) : List Ps := (primInfo p).2.1.map fun q => if q == .inp then .sh .ls else q
+abbrev BltCl (ME : MotN) (MA : MotA) : Prop := ∀ (bs : Bs) (exp : Option Sh) (p : Nat) (as : List Na) (xs : List X),
+  ¬ ((p = 0) ∨ (3 < p)) → args cx bs (bltPs p) as = some xs → MA bs (bltPs p) as xs →
+  ME bs exp (.blt p as) (apps (.c (primInfo p).1 []) xs) (some (primInfo p).2.2)
+
 /-- CONTINUE of a loop with one non-input state `p`: the self call on the fuel binder `fi` -/
 abbrev ContCl (ME : MotN) : Prop := ∀ (bs : Bs) (exp : Option Sh) (e : Na) (fi : Nat) (p : Ps) (x : X) (xs : List X),
   exp = some cx.res → cx.loop = true → findB (fun b => b.2 == .fuel) bs = some fi →
@@ -317,6 +323,22 @@ theorem emit_prim {ME : MotN} {MA : MotA} (c : PrimCl cx ME MA) {p : Nat} {as : 
   obtain ⟨rfl, rfl⟩ := h
   exact key _ hp h2 (ih _ _ _ h2)
 
+theorem emit_blt {ME : MotN} {MA : MotA} (c : BltCl cx ME MA) {p : Nat} {as : List Na} (ih : AH cx MA as) :
+    EH cx ME (.blt p as) := by
+  intro bs exp x os h
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  rename_i hp
+  have key := c bs exp p as
+  unfold bltPs at key
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at h key
+  simp only at h key
+  rcases h2 : args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact key _ hp h2 (ih _ _ _ h2)
+
 theorem emit_cont {ME : MotN} {MA : MotA} (c : ContCl cx ME) (cp : ContPairCl cx ME MA) {e : Na} (ihe : EH cx ME e)
     (hcs : ∀ (cs : List Na), e = .pair cs → AH cx MA cs) : EH cx ME (.cont e) := by
   intro bs exp x os h
@@ -399,10 +421,10 @@ variable {ME : MotN} {MA : MotA}
   (hpair : ∀ (a b : Na), EH cx ME a → EH cx ME b → EH cx ME (.pair [a, b]))
   (hcall : ∀ (i : Nat) (as : List Na), AH cx MA as → (∀ (a0 : Na) (rest : List Na), as = a0 :: rest → AH cx MA rest) →
     EH cx ME (.call i as))
-  (hprim : ∀ (p : Nat) (as : List Na), AH cx MA as → EH cx ME (.prim p as)) (hnil : ∀ (lst : Bool), EH cx ME (.nil lst))
+  (hprim : ∀ (p : Nat) (as : List Na), AH cx MA as → EH cx ME (.prim p as)) (hblt : ∀ (p : Nat) (as : List Na), AH cx MA as → EH cx ME (.blt p as)) (hnil : ∀ (lst : Bool), EH cx ME (.nil lst))
   (hcont : ∀ (e : Na), EH cx ME e → (∀ (cs : List Na), e = .pair cs → AH cx MA cs) → EH cx ME (.cont e))
   (hanil : AH cx MA []) (hacons : ∀ (a : Na) (as : List Na), EH cx ME a → AH cx MA as → AH cx MA (a :: as))
-include hconst hloc hbin hite hlet hpair hcall hprim hnil hcont hanil hacons
+include hconst hloc hbin hite hlet hpair hcall hprim hblt hnil hcont hanil hacons
 
 set_option linter.unusedSectionVars false in  -- each of the two uses the other's hypotheses through the recursion
 mutual
@@ -420,6 +442,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
   | .call i [] => hcall i [] (args_rec []) (fun _ _ h => by cases h)
   | .call i (a :: as) => hcall i (a :: as) (args_rec (a :: as)) (fun _ _ h => by cases h; exact args_rec as)
   | .prim p as => hprim p as (args_rec as)
+  | .blt p as => hblt p as (args_rec as)
   | .nil lst => hnil lst
   | .loop z s => emit_loop z s
   | .cont (.pair cs) => hcont _ (emit_rec (.pair cs)) (fun cs' h => by cases h; exact args_rec cs)
@@ -430,6 +453,7 @@ theorem emit_rec : ∀ (e : Na), EH cx ME e
   | .cont (.letE pr s w e1 b) => hcont _ (emit_rec _) (fun _ h => by cases h)
   | .cont (.call i as) => hcont _ (emit_rec _) (fun _ h => by cases h)
   | .cont (.prim p as) => hcont _ (emit_rec _) (fun _ h => by cases h)
+  | .cont (.blt p as) => hcont _ (emit_rec _) (fun _ h => by cases h)
   | .cont (.nil l) => hcont _ (emit_rec _) (fun _ h => by cases h)
   | .cont (.loop z s) => hcont _ (emit_rec _) (fun _ h => by cases h)
   | .cont (.cont e) => hcont _ (emit_rec _) (fun _ h => by cases h)
@@ -454,6 +478,7 @@ structure EmitCl (ME : MotN) (MA : MotA) : Prop where
   self : SelfCl cx ME MA
   nil : NilCl ME
   prim : PrimCl cx ME MA
+  blt : BltCl cx ME MA
   cont : ContCl cx ME
   contp : ContPairCl cx ME MA
   anil : ArgsNilCl MA
@@ -464,11 +489,11 @@ and `args` -/
 theorem emit_induct {ME : MotN} {MA : MotA} (c : EmitCl cx ME MA) : (∀ (e : Na), EH cx ME e) ∧ (∀ (as : List Na), AH cx MA as) :=
   have hE := emit_rec (emit_const c.const) (emit_loc c.loc) (fun _ _ _ => emit_bin c.bin) (fun _ _ _ _ _ => emit_ite c.ite)
     (fun _ _ _ _ _ => emit_let c.let_ c.letp) (fun _ _ => emit_pair c.pair) (fun _ _ => emit_call c.call c.self)
-    (fun _ _ => emit_prim c.prim) (emit_nil c.nil) (fun _ => emit_cont c.cont c.contp) (args_nil c.anil)
+    (fun _ _ => emit_prim c.prim) (fun _ _ => emit_blt c.blt) (emit_nil c.nil) (fun _ => emit_cont c.cont c.contp) (args_nil c.anil)
     (fun _ _ => args_cons c.acons)
   have hA := args_rec (emit_const c.const) (emit_loc c.loc) (fun _ _ _ => emit_bin c.bin) (fun _ _ _ _ _ => emit_ite c.ite)
     (fun _ _ _ _ _ => emit_let c.let_ c.letp) (fun _ _ => emit_pair c.pair) (fun _ _ => emit_call c.call c.self)
-    (fun _ _ => emit_prim c.prim) (emit_nil c.nil) (fun _ => emit_cont c.cont c.contp) (args_nil c.anil)
+    (fun _ _ => emit_prim c.prim) (fun _ _ => emit_blt c.blt) (emit_nil c.nil) (fun _ => emit_cont c.cont c.contp) (args_nil c.anil)
     (fun _ _ => args_cons c.acons)
   ⟨hE, hA⟩
 

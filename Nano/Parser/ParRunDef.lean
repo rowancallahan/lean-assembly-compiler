@@ -28,6 +28,7 @@ theorem stepF_noOut {f : Frame} {st st' : St} {k : List Frame} (hD : isD f = fal
        first
        | (rw [mkNode_out h2]; done)
        | (rw [locOf_out h2]; done)
+       | (obtain ⟨-, rfl⟩ := bltNode_inv h2; rfl)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           rw [mkNode_out h2', mkNode_out h1]; done))
 
@@ -133,6 +134,7 @@ theorem stepF_toks {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = 
        first
        | (obtain ⟨e1, e2⟩ := mkNode_toks h2; rw [e1, e2]; simp_all [List.suffix_cons_iff]; done)
        | (obtain ⟨e1, e2⟩ := locOf_toks h2; rw [e1, e2]; simp_all; done)
+       | (obtain ⟨-, rfl⟩ := bltNode_inv h2; exact ⟨rfl, List.suffix_refl _⟩)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨e1, e2⟩ := mkNode_toks h1
           obtain ⟨e3, e4⟩ := mkNode_toks h2'

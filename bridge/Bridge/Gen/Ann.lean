@@ -353,6 +353,20 @@ theorem prim_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) 
   obtain ⟨rfl, rfl⟩ := h
   exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
 
+theorem blt_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) : EA sig cx (.blt p as) := by
+  intro bs exp x os h
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  rename_i hp
+  obtain ⟨hn, hs⟩ := primInfo_ok (p := p) (by omega) (by omega) (by omega)
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at hn hs h
+  simp only at h
+  rcases h2 : args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
+
 theorem cont_ann (H : CxOK sig cx) {e : Na} (ihe : EA sig cx e) (hcs : ∀ cs, e = .pair cs → AA sig cx cs) :
     EA sig cx (.cont e) := by
   intro bs exp x os h
@@ -479,6 +493,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .pair (_ :: _ :: _ :: _) => pair_other_ann (by simp)
   | .call _ as => call_ann H (args_ann as) (fun _ rest h => by subst h; exact args_ann rest)
   | .prim _ as => prim_ann H (args_ann as)
+  | .blt _ as => blt_ann H (args_ann as)
   | .nil l => nil_ann l
   | .loop z s => loop_ann z s
   | .cont (.pair cs) => cont_ann H (emit_ann (.pair cs)) (fun cs' h => by cases h; exact args_ann cs)
@@ -489,6 +504,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .cont (.letE pr s w v b) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+  | .cont (.blt p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_ann H (emit_ann _) (fun _ h => by cases h)

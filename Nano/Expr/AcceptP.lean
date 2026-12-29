@@ -97,6 +97,8 @@ theorem suf (f : Nat) :
   case L.bin => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ hs; exact c1 hs
   case A.cont => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
   case A.self => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
   case A.call => intros; rename_i h1; exact c1 h1

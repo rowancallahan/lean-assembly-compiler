@@ -271,6 +271,12 @@ theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op 
 theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
   op_cases h <;> rfl
 
+theorem dropInp_blt {t : Nat} {xs : List Nd} (hl : xs.length = (bltSig t).length) : dropInp (bltSig t) xs = xs := by
+  by_cases h : t = 40
+  · subst h; match xs, hl with | [a, b], _ => rfl
+  · have e : bltSig t = [.sh .ls] := by simp [bltSig, h]
+    rw [e] at hl ⊢; match xs, hl with | [a], _ => rfl
+
 theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
   refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U <;> intro f <;> constructor
   -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
@@ -332,6 +338,17 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht _ ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    have h := dropInp_ty _ _ hl1 (t1 Γ hΓ hl)
+    rw [dropInp_blt (by simpa using hl1)] at h
+    have h1 : ∀ {S e}, TyN (DT cx) Γ none e [.w] → TyN (DT cx) Γ S (.pair [e]) [.w] := fun x => .pair (.cons x .nil (by simp))
+    rcases bltSig_split hp ht with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+    · exact h1 (h1 (.prim h rfl (by simp)))
+    · exact .bin (by decide) (.prim h rfl (by simp)) (h1 .const)
+    · exact h1 (.prim h rfl (by simp))
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ hne ⟨m0, hl0, t0⟩ ⟨m1, hl1, t1⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩

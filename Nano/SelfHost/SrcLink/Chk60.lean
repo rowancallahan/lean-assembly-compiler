@@ -5,6 +5,10 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex453 : lexAll (x453.length + 1) x453 = some w453 := by decide +kernel
+theorem tok453 : tokens w453 = some S453 := by decide +kernel
+theorem nl453 : x453.getLast? = some 10 := by decide +kernel
+theorem chk453 : chkDef (pDef F D453 T453) di453 d453 T454 = true := by decide +kernel
 theorem lex454 : lexAll (x454.length + 1) x454 = some w454 := by decide +kernel
 theorem tok454 : tokens w454 = some S454 := by decide +kernel
 theorem nl454 : x454.getLast? = some 10 := by decide +kernel

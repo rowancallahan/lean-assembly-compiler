@@ -47,6 +47,10 @@ theorem si_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (he : 
   cases f with
   | mkCallN c d => exact si_mkCallN h hi
   | defClose => exact si_defClose h he hi
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact hi
+    | df j => si_auto
   | _ => si_auto
 
 enum_family si from si_all

@@ -132,6 +132,9 @@ A structure whose only field is a `List UInt8` is refused: nano would take it fo
 A value that leaves out a `Buf` or `List UInt8` of its type is refused: `none : Option O` when `O` has a buffer, or a constructor without one beside a constructor that has one.
 nano has no list to put in the empty place. Write a structure with the list and a number that says whether it counts.
 
+## Lists: the input and lists that the program builds
+`rd`, `len` and `len'` read both. nano keeps them apart, Lean does not: the first `List UInt8` of a definition is the input, a list that the program builds comes behind it. (`Testing/notes/READ_BUILT.md`)
+
 ## Names nano refuses
 * **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
   A variable may have these names.

@@ -38,7 +38,7 @@ Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs f
 | parser | `x` is not known here; it is defined later, in line M; it has other arguments; another type is needed here | |
 | number rule | nano cannot see the type of this number: write `let v : UInt64 := ...`, or the number on the right side of the comparison | gpl-os (`8 ≤ a >>> 2`), OWNER_REVIEW |
 | ownership | the list `o` was given away in line M and is used again here | gpl-os (`let q := put o 2; if .. then o else q`) |
-| | only the input can be read with `rd` and `len`; this list was built by the program | gpl-os, cli |
+| | `rd` and `len` read a list, `bget` and `bsize` a `Buf` | gpl-os, cli |
 | code | too long: more than 262,143 instructions, or a def with too many variables | |
 | last def | the last definition must be `def m (x : List UInt8) : List UInt8` | |
 

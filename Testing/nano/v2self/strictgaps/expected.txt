@@ -601,7 +601,7 @@ n25 rej acc
 n26 acc acc
 n27 rej rej
 n28 rej acc
-n29 rej acc
+n29 acc acc
 n30 rej rej
 n31 rej acc
 nn01 acc acc

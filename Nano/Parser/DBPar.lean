@@ -27,10 +27,12 @@ theorem par_cl : NdCl PAr where
   bin _ _ _ na nb := ⟨na, nb⟩
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
-  pair _ h := (parL_iff _).2 h
+  pair _ _ h := (parL_iff _).2 h
   call _ _ h := (parL_iff _).2 h
   prim _ _ ps _ xs hp hl h :=
     ⟨by rw [dropInp_len ps xs hl, primSig_nI hp], (parL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
+  blt _ _ _ _ _ hp ht hl h := blt_of (fun _ he => (parL_iff _).2 (by simpa using he)) (fun _ _ na nb => ⟨na, nb⟩) trivial
+    (fun _ _ ps _ xs hp hl h => ⟨by rw [dropInp_len ps xs hl, primSig_nI hp], (parL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩) hp ht hl h
   nil := ⟨rfl, trivial⟩
   cont _ h := h
 
