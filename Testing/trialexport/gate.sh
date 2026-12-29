@@ -1,12 +1,14 @@
 #!/bin/bash
 # TRIAL: gate.sh fast|full: the proof tool's own gate. Stops with a non-zero exit at the first step that fails.
 # fast: a sample of every set, under 3 minutes on 4 cores once the modules are built. full: every set (about 45 minutes). Env: J = jobs (4); ONLY = the name of one step (gate_faults.py).
+# The complete output of every step (counts per kind of damage ..) goes to GATE_LOG (.lake/gate_fast.log or .lake/gate_full.log); the lines here are cut off.
 set -euo pipefail
 M=${1:?usage: gate.sh fast|full}; H=$(cd "$(dirname "$0")" && pwd); cd "$H"; J=${J:-4}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; T0=$SECONDS; RAN=0
 export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
 case $M in fast) G=9 E=5 K=13 PR=50 FZ=24 NF=16 OR=20 NW=40 NS=100 EN=120 SU=400;; full) G=1 E=1 K=1 PR=1 FZ=1500 NF=250 OR=400 NW=1000 NS=2500 EN=4 SU=8;; *) echo "gate.sh fast|full" >&2; exit 2;; esac
 # a step function must say `|| return 1`: `set -e` has no effect in it, because step runs it in an `if`
-step() { local t=$SECONDS n=$1; shift; [ -z "${ONLY:-}" ] || [ "$ONLY" = "$n" ] || return 0; RAN=$((RAN + 1)); if "$@" > "$W/log" 2>&1; then echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }
+GATE_LOG=${GATE_LOG:-$H/.lake/gate_$M.log}; mkdir -p "$(dirname "$GATE_LOG")"; : > "$GATE_LOG"
+step() { local t=$SECONDS n=$1; shift; [ -z "${ONLY:-}" ] || [ "$ONLY" = "$n" ] || return 0; RAN=$((RAN + 1)); if "$@" > "$W/log" 2>&1; then { echo "== $n"; cat "$W/log"; } >> "$GATE_LOG"; echo "ok   $n ($((SECONDS - t)) s): $(tail -1 "$W/log" | cut -c1-150)"; else { echo "== FAIL $n"; cat "$W/log"; } >> "$GATE_LOG"; echo "FAIL $n"; tail -30 "$W/log"; exit 1; fi; }
 refuse() { # every program here must get a clear error and no theorem
   one() { o=$(NORUN=1 ./prove.sh gen "$1" "$W/r/$(basename "$1" .lean)" 2>&1) && { echo "PROVED, must be refused: $1"; return 1; }
     grep -q "error: nano_prove: " <<< "$o" && ! grep -q "kernel refuses" <<< "$o" || { echo "no clear error: $1"; echo "$o"; return 1; }; }
