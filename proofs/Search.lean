@@ -19,7 +19,7 @@ def ended (dir : Bool) (c : UInt64) (l : List UInt8) : Found × UInt64 :=
   if dir then (if 1048577 < l.length then (.no, c) else match O.program 12 (l.drop 1) with | none => (.no, c) | some t => (.yes t, c)) else
   let s := num (l.drop 1)
   let z := (l.getD 1 0).toUInt64 * 512
-  if l.length < 6 then (.no, c) else if 900000 < s.toNat then (.big, c) else if z = 0 ∨ UInt64.ofNat l.length ≠ 6 + (s + z - 1) / z * 4 then (.no, c) else
+  if l.length < 6 ∨ z = 0 ∨ UInt64.ofNat l.length ≠ 6 + (s + z - 1) / z * 4 then (.no, c) else if 900000 < s.toNat then (.big, c) else
   if bringsAll O (M.dev v) z.toNat (numbers (l.drop 6)) then (.yes ((brought O (M.dev v) z.toNat (numbers (l.drop 6))).take s.toNat), c) else (.no, c + 100000000)
 /-- the question about the first names of a path -/
 def asking (l : List (List UInt8)) : List UInt8 := l.length.toUInt8 :: l.flatten
@@ -59,7 +59,7 @@ theorem Ended.via {O L M st cmd lim v n out t s c r n' s' c'} (h : Ended O L M s
 def answers (c : Cells) (x : List UInt8) : List UInt8 :=
   if c 18 < c 19 then (if 1048576 < c 1 + 10 then Drive.fail x (c 10) [] else Drive.nxt x 14 0x200000 8 (Drive.run x 13 (c 1 + 10) (Drive.cp x (0x200000 + 1) 11 (c 1 - 1) (Drive.cp x (0x1311000 + 1 + 11 * c 18) 0 11 [])))) else
   if c 17 = 1 then (if 1048577 < c 1 then Drive.fail x (c 10) [] else Drive.nxt x 15 0 0 (Drive.run x 12 (c 1 - 1) (Drive.cp x (0x200000 + 1) 0 (c 1 - 1) []))) else
-  if c 1 < 6 then Drive.fail x (c 10) [] else if 900000 < Drive.b4 x 386 then Drive.big x [] else if (rd x 385 * 512 == 0 || c 1 != 6 + (Drive.b4 x 386 + rd x 385 * 512 - 1) / (rd x 385 * 512) * 4) = true then Drive.fail x (c 10) [] else Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 (Drive.b4 x 386) [])
+  if (decide (c 1 < 6) || rd x 385 * 512 == 0 || c 1 != 6 + (Drive.b4 x 386 + rd x 385 * 512 - 1) / (rd x 385 * 512) * 4) = true then Drive.fail x (c 10) [] else if 900000 < Drive.b4 x 386 then Drive.big x [] else Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 (Drive.b4 x 386) [])
 theorem got_two {O n s c out l} (hr : Goes O n out s c (slice s.mem OUT 8)) (h4 : c 4 = 12) (h0 : c 0 = 0) (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (h2 : l.getD 0 0 = 2) :
     obeys O n s (answers c (seen c (slice s.mem OUT 8))) = some out := by
   obtain ⟨H, hr⟩ := hr
@@ -271,22 +271,22 @@ theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok)
   | false =>
     rw [if_neg (show ¬(if false = true then (1 : UInt64) else 0) = 1 by decide)] at hr; unfold ended; rw [if_neg (by decide)]; dsimp only
     by_cases b : l.length < 6
-    · rw [if_pos (by rw [lt64, h1]; exact b)] at hr; rw [if_pos b]; exact stop (Nat.le_refl _) hr
-    rw [if_neg (by rw [lt64, h1]; exact b)] at hr; rw [if_neg b]
+    · rw [if_pos (by rw [show decide (c 1 < 6) = true from decide_eq_true (by rw [lt64, h1]; exact b)]; rfl)] at hr; rw [if_pos (.inl b)]; exact stop (Nat.le_refl _) hr
+    rw [show decide (c 1 < 6) = false from decide_eq_false (by rw [lt64, h1]; exact b), Bool.false_or] at hr
     have d : ∀ k, (l.drop 1).getD k 0 = l.getD (1 + k) 0 := fun k => by simp [List.getD_eq_getElem?_getD, Nat.add_comm]
     have e1 : Drive.b4 (seen c (slice s.mem OUT 8)) 386 = num (l.drop 1) := by
       unfold Drive.b4 num; rw [rd_view c _ 386 2 (by decide), rd_view c _ (386 + 1) 3 (by decide), rd_view c _ (386 + 2) 4 (by decide), rd_view c _ (386 + 3) 5 (by decide), byte 2 (by decide) (by omega), byte 3 (by decide) (by omega), byte 4 (by decide) (by omega), byte 5 (by decide) (by omega), d, d, d, d]
     have e2 : rd (seen c (slice s.mem OUT 8)) 385 = (l.getD 1 0).toUInt64 := by rw [rd_view c _ 385 1 (by decide), byte 1 (by decide) (by omega)]
     rw [e1, e2] at hr
-    by_cases g : 900000 < (num (l.drop 1)).toNat
-    · rw [if_pos (by rw [lt64]; exact g)] at hr; rw [if_pos g]
-      exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, h10, hr⟩
-    rw [if_neg (by rw [lt64]; exact g)] at hr; rw [if_neg g]
     have c1 : c 1 = UInt64.ofNat l.length := UInt64.toNat_inj.1 (by rw [h1]; simp; omega)
     generalize hz : (l.getD 1 0).toUInt64 * 512 = z at *
     by_cases q : z = 0 ∨ UInt64.ofNat l.length ≠ 6 + (num (l.drop 1) + z - 1) / z * 4
-    · rw [if_pos (by rw [c1]; simpa using q)] at hr; rw [if_pos q]; exact stop (Nat.le_refl _) hr
-    · rw [if_neg (by rw [c1]; simpa using q)] at hr; rw [if_neg q]
+    · rw [if_pos (by rw [c1]; simpa using q)] at hr; rw [if_pos (.inr q)]; exact stop (Nat.le_refl _) hr
+    · rw [if_neg (by rw [c1]; simpa using q)] at hr; rw [if_neg (by rw [not_or]; exact ⟨b, q⟩)]
+      by_cases g : 900000 < (num (l.drop 1)).toNat
+      · rw [if_pos (by rw [lt64]; exact g)] at hr; rw [if_pos g]
+        exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, h10, hr⟩
+      rw [if_neg (by rw [lt64]; exact g)] at hr; rw [if_neg g]
       rw [not_or] at q
       exact filed_ok K R T hv ht H Rd S h10 h2 h14 h13 h1 ho (by omega) hl2 _ z hz.symm q.1 (by omega) (Decidable.not_not.1 q.2) hr
 /-! ## Name after name -/
