@@ -129,25 +129,27 @@ theorem grid_get (s : Screen) (hn : 0 < s.cols) (ls : List Line) (k q : Nat) (hk
   refine ⟨_, List.getElem?_eq_getElem hq', ?_, ?_⟩
   · rw [grid_visible s hn, a, flat_get _ _ _ L k (2 * q) hk' (by omega)]; exact flat_get two 2 _ (fun _ _ => rfl) q 0 hq' (by omega)
   · rw [grid_visible s hn, a, Nat.add_assoc, flat_get _ _ _ L k (2 * q + 1) hk' (by omega)]; exact flat_get two 2 _ (fun _ _ => rfl) q 1 hq' (by omega)
+/-- one point of the cells is the one of the picture -/
+theorem point_shows {f : List UInt8} {s : Screen} (hf : FontIs f s) (h0 : 0 < s.cols) (h1 : 0 < s.w) (h2 : 0 < s.h) (ls : List Line) (X Y : Nat) (hY : Y < s.rows * s.h) (hX : X < (s.cols + 2) * s.w) :
+    Pixels.cellsPixel f (gridOf s ls) (s.cols + 2) s.w s.h X Y = picture s ls X Y := by
+  have k1 : Y / s.h < s.rows := (Nat.div_lt_iff_lt_mul h2).2 hY
+  have k2 : X / s.w < s.cols + 2 := (Nat.div_lt_iff_lt_mul h1).2 hX
+  obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (Y / s.h) (X / s.w) k1 k2
+  unfold Pixels.cellsPixel; rw [d2, d3, entry_dot hf _ (visible_ok s h0 ls _ (List.getElem_mem _)) (X / s.w) _ _ k2 (Nat.mod_lt _ h1) (Nat.mod_lt _ h2) d d1, Nat.div_add_mod, ← picture_entry s ls X _ _ (Nat.mod_lt _ h2) k1, Nat.div_add_mod']
+theorem grid_len (s : Screen) (ls : List Line) : (gridOf s ls).length = s.rows * (2 * (s.cols + 2)) := by unfold gridOf; rw [last_len _ _ (by simp [blank])]; congr 1
+/-- the letters in the cells are ones that the font has -/
+theorem grid_letters (s : Screen) (h0 : 0 < s.cols) (ls : List Line) (i : Nat) (hi : 2 * i + 1 < (gridOf s ls).length) (h : (gridOf s ls).getD (2 * i + 1) 0 = 1 ∨ (gridOf s ls).getD (2 * i + 1) 0 = 2) : 32 ≤ (gridOf s ls).getD (2 * i) 0 ∧ (gridOf s ls).getD (2 * i) 0 < 127 := by
+  have hi : i < s.rows * (s.cols + 2) := by rw [grid_len, Nat.mul_left_comm] at hi; omega
+  have k1 : i / (s.cols + 2) < s.rows := (Nat.div_lt_iff_lt_mul (by omega)).2 hi
+  obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (i / (s.cols + 2)) (i % (s.cols + 2)) k1 (Nat.mod_lt _ (by omega))
+  rw [Nat.div_add_mod'] at d2 d3; rw [d3] at h; rw [d2]
+  exact duos_drawable _ _ (visible_ok s h0 ls _ (List.getElem_mem _)) _ (Nat.mod_lt _ (by omega)) d d1 h
 /-- **The pixel program draws the picture of the specification**, for every list of lines: `n` lines of pixels from line `y` on. -/
 theorem pixels_show {f : List UInt8} {s : Screen} (hf : FontIs f s) (c w h : UInt8) (hc : c.toNat = s.cols + 2) (hw : s.w = w.toNat) (hh : s.h = h.toNat) (h0 : 0 < s.cols) (h1 : 0 < s.w) (h2 : 0 < s.h) (hr : s.rows < 256) (ls : List Line) (y n : Nat) (hy : y + n ≤ s.rows * s.h) :
     Pixels.m (Pixels.ask c w h y n f (gridOf s ls)) = (List.range' y n).flatMap fun y => (List.range' 0 ((s.cols + 2) * s.w)).flatMap fun x => Pixels.bgr (picture s ls x y) := by
-  have len : (gridOf s ls).length = s.rows * (2 * c.toNat) := by unfold gridOf; rw [last_len _ _ (by simp [blank]), hc]; congr 1
-  rw [Pixels.draws c w h y n s.rows f _ (by omega) (by omega) (by omega) (by rw [← hw, ← hh]; exact hf.len) len hr (by rw [← hh]; exact hy)]
-  · rw [hc, ← hw, ← hh]
-    refine Pixels.flat_congr fun Y hY => Pixels.flat_congr fun X hX => ?_
-    have hY : Y < s.rows * s.h := by have := (List.mem_range'_1.1 hY).2; omega
-    have hX : X < (s.cols + 2) * s.w := by have := (List.mem_range'_1.1 hX).2; omega
-    have k1 : Y / s.h < s.rows := (Nat.div_lt_iff_lt_mul h2).2 hY
-    have k2 : X / s.w < s.cols + 2 := (Nat.div_lt_iff_lt_mul h1).2 hX
-    obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (Y / s.h) (X / s.w) k1 k2
-    congr 1; unfold Pixels.cellsPixel; rw [d2, d3, entry_dot hf _ (visible_ok s h0 ls _ (List.getElem_mem _)) (X / s.w) _ _ k2 (Nat.mod_lt _ h1) (Nat.mod_lt _ h2) d d1, Nat.div_add_mod, ← picture_entry s ls X _ _ (Nat.mod_lt _ h2) k1, Nat.div_add_mod']
-  · intro i hi
-    have hi : i < s.rows * (s.cols + 2) := by rw [len, hc, Nat.mul_left_comm] at hi; omega
-    have k1 : i / (s.cols + 2) < s.rows := (Nat.div_lt_iff_lt_mul (by omega)).2 hi
-    obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (i / (s.cols + 2)) (i % (s.cols + 2)) k1 (Nat.mod_lt _ (by omega))
-    rw [Nat.div_add_mod'] at d2 d3; rw [d2, d3]
-    exact duos_drawable _ _ (visible_ok s h0 ls _ (List.getElem_mem _)) _ (Nat.mod_lt _ (by omega)) d d1
+  rw [Pixels.draws c w h y n s.rows f _ (by omega) (by omega) (by omega) (by rw [← hw, ← hh]; exact hf.len) (by rw [grid_len, hc]) hr (by rw [← hh]; exact hy) (grid_letters s h0 ls), hc, ← hw, ← hh]
+  exact Pixels.flat_congr fun Y hY => Pixels.flat_congr fun X hX => by
+    rw [point_shows hf h0 h1 h2 ls X Y (by have := (List.mem_range'_1.1 hY).2; omega) (by have := (List.mem_range'_1.1 hX).2; omega)]
 /-- **Theorem 1.** For every disk `D` and all keys `ks`: with at least 1202 rounds for each key, the loop waits for the next key, and the pixel program, given the cells that the loop shows, gives the pixels of `picture` for the lines of the session. -/
 theorem screen_shows (D : Disk) {f : List UInt8} {s : Screen} (hf : FontIs f s) (c r w h : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (hw : s.w = w.toNat) (hh : s.h = h.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (h4 : 0 < s.w) (h5 : 0 < s.h) (ks : List Event) :
     ∀ i ≥ 1202, kind (play D i c r ks) = 0 ∧ ∀ y n, y + n ≤ s.rows * s.h →
