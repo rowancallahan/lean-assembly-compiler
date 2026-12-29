@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+# What has to be believed
+One list. "Tested" says by what; it does not make an assumption a theorem.
+
+## Between the proofs and the machine
+1. **Theorem 1 is not proved yet:** that `nano/step.lean` and `nano/pixels.lean`, called as `start/loop.h` calls them, show what `spec/Session.lean` says. Tested: `test/fuzz.py` (cells, under Linux), `test/qemu.py` (pixels, in QEMU).
+2. nano's compiled code does what the Lean source says. This is nano's theorem for x86-64, with its conditions: enough memory, input up to 1 MiB, no list over its capacity. It is not joined here with our theorems. If a program stops, for example `sort` with too many lines, the machine halts with `STOP`.
+3. The C: `start/loop.h` calls the programs and hands their answers on; `start/boot.c` gives them memory, turns a path into 8.3 names, reads the sectors that `fat` names, copies pixels. Tested in QEMU.
+4. The specification says what we want. It is short so that a person can read it.
+
+## The firmware (UEFI)
+5. A key that it reports was pressed by a person. A device can pretend to be a keyboard.
+6. It gives the bytes of the disk as they are, and does not write. We call only `ReadBlocks`; what the firmware does by itself we do not control. Tested: the hash of the disk is the same afterwards.
+7. The memory it names as the screen is the screen, nobody else draws there, and the monitor shows it.
+8. It is not hostile, and reading a hostile disk's partition table and file system did not break it. (It looks at them itself before we start.)
+
+## The disk
+9. "The file with this path" is the one that `fat` finds on the **first** FAT32 volume, in the firmware's order, that has it. With two disks this may be another disk than the one you think of; the screen does not say which.
+10. The disk answers the same each time. Each command reads it anew.
+11. The connection of `fat`'s theorem with the `Disk` of the specification is the loop in `boot.c`, which is C.
+
+## The processor
+12. It does what Kraken's model says, and has AVX. Side channels are not looked at.
+
+## The reader
+13. A person tells the bars apart (they differ in shape, not only in colour), and plain letters from dim ones, and knows that rows that have left the top of the screen are not counted anywhere.

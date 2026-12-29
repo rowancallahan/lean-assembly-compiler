@@ -3,7 +3,8 @@
 """fuzz.py OUTDIR LEANDIR N [SEED]: random sessions: the compiled programs under Linux (host.c, the same loop as in the firmware) against the specification itself, run by Lean: what is on the screen after every key. LEANDIR: where check.sh was. UNPROVEN test glue."""
 import os, random, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
-O, L, N, SEED = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1; H = os.path.dirname(os.path.abspath(__file__))
+O, L, N, SEED = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1      # qemu.py reads them too
+H = os.path.dirname(os.path.abspath(__file__))
 W = [b"foo", b"bar", b"a", b"B", b"zz", b"\x1b[31m", b"\x1b[2J", b"\r", b"\b\b\b", b"\t", b" ", b"  ", b"\xc3\xa9", b"\xe2\x80\xae", b"\0", b"\xff", b"\x7f", b"# cat a", b"> ", b"\\x1b", b"------->", b"_", b"%", b"12"]
 def text(R):
     k = R.random()
@@ -30,6 +31,10 @@ def case(i):
         k += b"\r"
     if R.random() < .3: k += R.choice([b"x" * 230, b" " * 5, b"ab" * 80 + b"\b" * 170]) + b"\r"
     return cols, rows, fs, k
+def limits():      # at the limit of 900000 bytes, and one more: a file, the files of `cat` together (4 more for each), an output
+    size = lambda n: (b"a line of some letters\n" * 40000)[:n]; ok = 900000
+    for x, y, c in (ok, 0, "wc < a"), (ok + 1, 0, "wc < a"), (ok, 0, "cat a | wc"), (ok + 1, 0, "cat a"), (500000, 399996, "cat a b.txt | wc"), (500000, 399997, "cat a b.txt | wc"), (ok - 4, 0, "cat a b.txt c | wc -c"), (ok - 8, 0, "cat a b.txt c"), (ok - 8, 1, "cat a b.txt c"), (ok, 0, "cat a b.txt"), (ok, 1, "cat a nix"), \
+        (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
@@ -47,10 +52,11 @@ def build():
     def one(m): subprocess.run(["lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", "-c", f"{O}/{m}.c", f"{m}.lean"], cwd=src[m], env=E, check=True); subprocess.run([lean + "/leanc", "-O1", "-c", "-o", f"{O}/{m}.o", f"{O}/{m}.c"], check=True)
     with ThreadPoolExecutor(3) as p: list(p.map(one, src))
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
-build()
-C = [case(i) for i in range(N)]; J = os.cpu_count()
-with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
-for j in range(J): b[j::J] = parts[j]
-for c, x, y in zip(C, a, b):
-    if x != y: i = next(i for i, (p, q) in enumerate(zip(x, y)) if p != q); sys.exit(f"BAD  after key {i} of {c[3][:i]!r} on {c[0]} x {c[1]}, files {c[2]}")
-print(f"ok   {N} sessions, {sum(map(len, a))} pictures: the compiled programs show what the specification says")
+if __name__ == "__main__":
+    build()
+    C = [case(i) for i in range(N)] + list(limits()); N = len(C); J = os.cpu_count()
+    with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
+    for j in range(J): b[j::J] = parts[j]
+    for c, x, y in zip(C, a, b):
+        if x != y: i = next(i for i, (p, q) in enumerate(zip(x, y)) if p != q); sys.exit(f"BAD  after key {i} of {c[3][:i]!r} on {c[0]} x {c[1]}, files {c[2]}")
+    print(f"ok   {N} sessions, {sum(map(len, a))} pictures: the compiled programs show what the specification says")

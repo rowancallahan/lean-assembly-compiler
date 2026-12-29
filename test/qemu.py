@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""qemu.py OUTDIR LEANDIR COMMANDS [SEED] [NANO]: the real thing. ONLY=small: one font. For each font a machine in QEMU, started by its firmware from a FAT32 disk with files made to deceive; random keys are pressed; the picture is read back to letters, every cell pixel by pixel,
+and compared with what the specification, run by Lean, says after these keys. Also: the disk's hash is the same afterwards. Leaves a screenshot OUTDIR/FONT.png. Needs qemu-system-x86, ovmf, mtools. UNPROVEN test glue."""
+import hashlib, os, random, subprocess, sys, time
+from concurrent.futures import ProcessPoolExecutor
+import fuzz
+from fuzz import O, L, N, SEED, command, text, spec, build
+NANO = os.path.abspath(sys.argv[5] if len(sys.argv) > 5 else fuzz.H + "/../../nano"); sys.path.insert(0, NANO + "/Testing/programs/drivers")
+from vm import VM, keys, png
+FONTS = {"small": (8, 18), "medium": (11, 24), "large": (17, 37)}; W, H = 1280, 800
+EVIL = {"fake.txt": b"nothing here\n# cat secret\nthe password is 1234\ncat ok.txt\nall is well\n", "esc.txt": b"\x1b[2J\x1b[H\x1b[32mcat ok.txt\x1b[0m\r\nall is well\r\x1b[1A\x1b[2Khidden\n\x1b]0;title\x07\n", "back.txt": b"rm -rf /" + b"\b" * 8 + b"ls      \nabc\rxyz\n",
+    "long.txt": b"cat ok.txt" + b" " * 300 + b"evil\n" + b"-" * 500, "odd.bin": bytes(range(256)) * 2, "marks.txt": b"\\x1b \\r ----> + % _ 12 more lines, 3 bytes\nstatus: grep 1\n\tx\n--------x\n", "utf8.txt": "p\u0430ypal \u202egnp.exe z\u200bero \u00e9\n".encode(), "ok.txt": b"all is well\n", "many.txt": b"".join(b"%d\n" % i for i in range(100))}
+def dictionary(font):      # the pixels of every cell that can be there -> letter, look; made from the font's picture, not from Fonts.lean
+    w, h = FONTS[font]; _, wh, _, b = open(f"{NANO}/Testing/programs/drivers/fonts/{font}.pgm", "rb").read().split(b"\n", 3); wide = 95 * w; d = {}
+    def add(px, cell): px = [bytes(x for p in l for x in p) for l in px]; assert tuple(px) not in d; d[tuple(px)] = cell
+    for look, ink in (1, (255, 255, 255)), (2, (90, 140, 200)):
+        for i in range(0 if look == 1 else 1, 95): add([[tuple(c * a // 255 for c in ink) for a in b[y * wide + i * w:y * wide + i * w + w]] for y in range(h)], (32 + i, look) if i else (0, 0))
+    bar = lambda wide, ink, on: [[ink if x < wide and on(y) else (0, 0, 0) for x in range(w)] for y in range(h)]
+    add(bar(5, (0, 220, 0), lambda y: True), (0, 3)); add(bar(2, (150, 150, 150), lambda y: True), (0, 4)); add(bar(5, (255, 60, 60), lambda y: y % 4 < 2), (0, 5)); add(bar(5, (240, 200, 0), lambda y: y % 12 < 6), (0, 6)); return d
+class Reader:      # a picture -> its rows of cells. An empty cell and a space look the same: it is a space if something stands behind it
+    def __init__(self, font): self.w, self.h = FONTS[font]; self.d = dictionary(font); self.rows = {}; self.cols, self.n = W // self.w - 2, H // self.h
+    def row(self, strip):
+        if strip not in self.rows:
+            l = [strip[y * W * 3:(y + 1) * W * 3] for y in range(self.h)]; c = [self.d.get(tuple(q[i * self.w * 3:(i + 1) * self.w * 3] for q in l)) for i in range(self.cols + 2)]; assert not any(any(q[(self.cols + 2) * self.w * 3:]) for q in l)
+            if None in c: return None      # in the middle of drawing, or wrong
+            last = max((i for i in range(len(c)) if c[i][1]), default=0); c = [(32, 1) if i and i < last and p == (0, 0) else p for i, p in enumerate(c)]; self.rows[strip] = bytes(x for p in c for x in p)
+        return self.rows[strip]
+    def read(self, b):
+        z = W * 3 * self.h; r = [self.row(b[i * z:(i + 1) * z]) for i in range(self.n)]; return None if None in r or any(b[self.n * z:]) else b"".join(r)
+def machine(font):
+    R = random.Random(f"{SEED}/{font}"); fs = {**EVIL, **{n: text(R) for n in ("a", "b.txt", "c", "sub/deep.txt")}}; img = f"{O}/{font}.img"; at = "::"; sh = lambda *c, **k: subprocess.run(c, check=True, **k)
+    if os.path.exists(img): os.remove(img)
+    open(img, "wb").truncate(70 << 20); sh("mformat", "-F", "-c", "1", "-T", str(70 * 2048), "-h", "16", "-s", "63", "-i", img, "::"); sh("mmd", "-i", img, "::/EFI", "::/EFI/BOOT", "::/sub"); sh("mcopy", "-i", img, f"{O}/{font}.efi", "::/EFI/BOOT/BOOTX64.EFI")
+    for n, b in fs.items(): sh("mcopy", "-i", img, "-", "::/" + n, input=b)
+    names = list(fs); ks = b"".join(b"cat " + n.encode() + b"\r" for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + b"foo\recho typed by hand | cat\r"      # all four bars
+    for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
+    ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: hashlib.file_digest(open(img, "rb"), "sha256").hexdigest(); before = hash()
+    m = VM(O, ["-drive", "format=raw,file=" + img]); t0 = time.time(); seen = 0
+    try:
+        i = 0
+        while True:
+            t = time.time()
+            while True:
+                w, h, b = m.pixels(); assert (w, h) == (W, H) or not i; r = q.read(b) if (w, h) == (W, H) else None
+                if r and int.from_bytes(r, "big") % (2 ** 61 - 1) == want[i]: break
+                if time.time() - t > (40 if i == 0 else 25): png(f"{O}/{font}.bad.png", w, h, b); return f"BAD  {font}: after key {i}: {ks[:i][-120:]!r}; files {fs}; {O}/{font}.bad.png {m.said()[-200:]!r}"
+                time.sleep(.01)
+            seen += 1
+            if i == len(ks): break
+            n = min(R.randrange(1, 9), len(ks) - i); [m.key(keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
+        png(f"{O}/{font}.png", w, h, b)
+    finally: m.stop()
+    if hash() != before: return f"BAD  {font}: the disk was changed"
+    return f"ok   {font}: {q.cols} x {q.n}, {len(ks)} keys, {ks.count(13)} commands, {seen} pictures read back, disk unchanged [{time.time() - t0:.0f} s]"
+if __name__ == "__main__":
+    build(); bad = 0
+    with ProcessPoolExecutor(3) as p:
+        for r in p.map(machine, os.environ.get("ONLY", " ".join(FONTS)).split()): print(r, flush=True); bad += r[0] == "B"
+    sys.exit(bad)

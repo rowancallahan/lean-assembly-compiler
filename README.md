@@ -15,6 +15,24 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 
 **The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems. **What for: looking at files that may be hostile, `SAFETY.md`.**
 
+## How to run it
+nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano 5850fd92655c4cbfea714d8201de38fe837cbdd3`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
+
+    ./check.sh LEAN ../nano              # the theorems (proofs/), about half a minute the first time
+    start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
+    gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
+    test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean
+    test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
+    test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
+
+| | |
+|---|---|
+| `spec/Session.lean` | what must be on the screen: read this first |
+| `proofs/` | theorems 2 to 5 of `TRUSTED_SCREEN.md`, about the specification; **theorem 1, about the programs, is open** |
+| `nano/` | the programs: `step` (the command line), `pixels` (the picture) |
+| `start/` | the C that the firmware starts |
+| `ASSUMPTIONS.md` | what has to be believed |
+
 ## First scope
 Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Raw sectors, keyboard and screen through the UEFI firmware first; files are found by our own proved FAT32 reader. Nothing here writes to a disk.
 
