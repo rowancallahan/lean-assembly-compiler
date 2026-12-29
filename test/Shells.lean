@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Shell
+/-! For shell.py: runs spec/Shell.lean on cases. UNPROVEN test glue. A case: the text; the files, each a name and its bytes; an empty line. A name that ends in / is a directory. In hex. The tools are p0, p1, p2, p7: each gives its words and its input, with their lengths, and its number as status. -/
+open Shell
+def unhex (s : String) : Text := let d (c : Char) : Nat := if c.toNat < 58 then c.toNat - 48 else c.toNat - 87
+  let rec go : List Char → Text | a :: b :: l => (d a * 16 + d b).toUInt8 :: go l | _ => []
+  go s.toList
+def measured (t : Text) : Text := digits t.length ++ [58] ++ t ++ [44]
+/-- where a path leads, from the names of all files and directories; we are in p/w, which is not in the root -/
+def walk (fs : List (Text × Text)) (p : Text) : Option Text := (p.splitOn 47).foldl (init := some (if p.head? = some 47 then [] else txt "p/w/")) fun at' c => match at' with
+  | none => none
+  | some d => if c = [] ∨ c = [46] then some d
+    else if c = [46, 46] then some ((d.dropLast.reverse.dropWhile (· ≠ 47)).reverse)
+    else let q := (if d = [] then [47] else d) ++ c; if (fs.lookup (q ++ [47])).isSome then some (q ++ [47]) else none
+def cut (p : Text) : Text × Text := let f := (p.reverse.takeWhile (· ≠ 47)).reverse; (p.take (p.length - f.length), f)
+def world (fs : List (Text × Text)) : World where
+  tool ws i := let n := (ws.head?.bind fun w => w.getLast?).getD 48; (n - 48, [n, 91] ++ ws.tail.flatMap measured ++ [93] ++ measured (i.getD []) ++ [10])
+  file p := (walk fs (cut p).1).bind fun d => if (cut p).2 = [] then none else fs.lookup ((if d = [] then [47] else d) ++ (cut p).2)
+  names d := match walk fs d with
+    | none => []
+    | some d => let d := if d = [] then [47] else d
+      fs.filterMap fun (n, _) => let n := if n.getLast? = some 47 then n.dropLast else n
+        if d.isPrefixOf n ∧ n.length > d.length ∧ ¬ (n.drop d.length).contains 47 then some (n.drop d.length) else none
+def out (t : Text) : String := String.join (t.map fun b => let h (n : Nat) := (Nat.toDigits 16 n).asString; if b < 16 then "0" ++ h b.toNat else h b.toNat)
+partial def loop (h : IO.FS.Stream) : IO Unit := do
+  let l ← h.getLine
+  if l.isEmpty then return
+  let mut fs : List (Text × Text) := []
+  repeat
+    let a ← h.getLine
+    if a.trimAscii.isEmpty then break
+    let b ← h.getLine
+    fs := fs ++ [(unhex a.trimAscii.toString, unhex b.trimAscii.toString)]
+  match read [txt "p0", txt "p1", txt "p2", txt "p7"] [] (unhex l.trimAscii.toString) with
+  | .more => IO.println "more"
+  | .no w => IO.println s!"no {out w}"
+  | .ok c => let s := run (world fs) c ⟨[], 0, []⟩; IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
+  loop h
+def main : IO Unit := do loop (← IO.getStdin)
