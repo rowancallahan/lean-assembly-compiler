@@ -14,7 +14,7 @@ theorem wide_bytes (path : Text) (h : 2 ≤ path.length) : wide path ↔ path.ge
     · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show path.length - 1 < path.length by omega), show path.length - 2 + 1 = path.length - 1 by omega]
   unfold wide; rw [e, show txt "//" = [47, 47] by decide]; simp [h, and_comm]
 /-- **`step` wants a file** -/
-theorem file_ok {O L M cmd n s c v o out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hcmd : cmd.toNat + 1 < 2 ^ 55) (A : Answered (Rest L M s.drawn cmd) s c v o) (hr : Goes O n out s c v) (hk : kind o = 1) :
+theorem file_ok {O L M cmd n s c v o out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hcmd : cmd.toNat + 1 < 2 ^ 55) (A : Answered (Rest L M s.drawn cmd) s c v o) (hr : Goes O n out s c v) (hk : kind o = 1) :
     Then O (Rest L M s.drawn (cmd + 1)) n out s.drawn (Step.around (theDisk O M) o) := by
   obtain ⟨k, hn, s1, c1, N, S, Tk, h7, d1, X1, hx⟩ := taken R (rest_calm K hv) A hr
   rcases hx with ⟨z, _⟩ | ⟨-, h3, hr⟩ | ⟨z, _⟩ | ⟨z, _⟩

@@ -27,22 +27,22 @@ def name (t : Text) : Option (List UInt8) :=
   if a ≠ [] ∧ a.length ≤ 8 ∧ ext.length ≤ 3 ∧ 46 ∉ ext ∧ t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92) then some (pad 8 a ++ pad 3 ext) else none
 /-- The names between the `/`. -/
 def names (t : Text) : Option (List (List UInt8)) := (t.splitOn 47).mapM name
-/-- `1:` in front of a path: the number of the volume. Without it, 0. -/
-def number : Text → Nat × Text
-  | d :: 58 :: t => if 49 ≤ d ∧ d ≤ 57 then (d.toNat - 48, t) else (0, d :: 58 :: t)
-  | t => (0, t)
+/-- `12:` in front of a path: the number of the volume, up to three digits, the first not 0. Without it, 0. -/
+def number (t : Text) : Nat × Text :=
+  let (a, b) := cut 58 t
+  if a ≠ [] ∧ a.length ≤ 3 ∧ a.head? ≠ some 48 ∧ a.all (fun d => 48 ≤ d ∧ d ≤ 57) ∧ b.isSome then (a.foldl (fun n d => 10 * n + (d.toNat - 48)) 0, b.getD []) else (0, t)
 /-- What a path means: the volume, counted from 0; a directory? (it ends in `/`); its names. A path without a number means something only if there is exactly one volume. -/
 def meaning (volumes : Nat) (path : Text) : Option (Nat × Bool × List (List UInt8)) :=
   let (k, p) := number path
   let k := if k = 0 ∧ volumes = 1 then 1 else k
-  if k = 0 ∨ volumes < k ∨ p = [] then none else
+  if k = 0 ∨ min 254 volumes < k ∨ p = [] then none else
     let q := if p.head? = some 47 then p.tail else p      -- the first `/` may be there or not
     if p.getLast? = some 47 then (if q.dropLast = [] then some [] else names q.dropLast).map fun l => (k - 1, true, l)
     else (names q).map fun l => (k - 1, false, l)
 def state (D : Volume) : Text := match refused D with | none => digits (Fat.total D.sector / 2048) ++ txt " MiB" | some why => txt "not opened: " ++ why
-/-- A line for each volume: `1:/ 60 MiB`. Only nine have a number. -/
+/-- A line for each volume: `1:/ 60 MiB`. Only 254 have a number; if there are more, the last line says so. -/
 def list (vs : List Volume) : Text :=
-  ((vs.take 9).zipIdx 1).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ state D ++ [10]) ++ if 9 < vs.length then digits (vs.length - 9) ++ txt " more volumes, without a number" ++ [10] else []
+  ((vs.take 254).zipIdx 1).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ state D ++ [10]) ++ if 254 < vs.length then txt "more volumes, without a number\n" else []
 /-- Each name of a path stands exactly once in its directory. Otherwise the path means nothing: which of two entries it is, nobody could see. -/
 def once (D : Nat → List UInt8) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
   ((Dir.inside D (l.take i)).map fun es => (es.filter fun e => Dir.listed e ∧ e.take 11 = l.getD i []).length) = some 1

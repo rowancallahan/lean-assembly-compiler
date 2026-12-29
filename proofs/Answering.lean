@@ -36,14 +36,14 @@ theorem Stale.stay {cmd w w'} (h : Stale cmd w) (e : ∀ j < 4096, ∀ k ≤ 8, 
   obtain ⟨a, b, ⟨m1, m2⟩, h1⟩ := h j hj
   exact ⟨a, b, ⟨(e j hj 0 (by decide)).trans m1, (e j hj 8 (by decide)).trans m2⟩, h1⟩
 /-- what `Fixed` needs: these places and cells are as they were -/
-theorem Fixed.same {L M d w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (F : Fixed L M d w c) (h : ∀ i, HED ≤ i ∧ i < SEC ∨ FONT ≤ i ∧ i < NEW → w' i = w i) (hc : ∀ i ∈ [5, 6, 31, 33, 34, 36, 37], c' i = c i) : Fixed L M d w' c' := by
+theorem Fixed.same {L M d w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (F : Fixed L M d w c) (h : ∀ i, HED ≤ i ∧ i < SEC ∨ FONT ≤ i ∧ i < NEW → w' i = w i) (hc : ∀ i ∈ [5, 6, 31, 33, 34, 36, 37], c' i = c i) : Fixed L M d w' c' := by
   have g := K.grid; have P := F.pic
   have so : slice w' OLD (L.r.toNat * L.row) = slice w OLD (L.r.toNat * L.row) := slice_congr fun i i1 i2 => h i (.inr (by simp only [FONT, OLD, NEW] at *; omega))
   refine ⟨⟨P.looks.stay K.small (hc 5 (by decide)) (hc 6 (by decide)) (hc 33 (by decide)) (hc 34 (by decide)) (hc 36 (by decide)) fun i i1 i2 => h i (.inr (by simp only [FONT, OLD, NEW] at *; omega)), ?_, P.around⟩, by rw [hc 31 (by decide)]; exact F.long, ?_, fun k hk => ?_⟩
   · rw [so, hc 37 (by decide)]; exact P.below
   · rw [slice_congr (w := w) fun i i1 i2 => h i (.inl (by simp only [HED, SEC] at *; omega))]; exact F.head
   · rw [slice_congr (w := w) fun i i1 i2 => h i (.inl (by simp only [HED, MAP, SEC] at *; omega))]; exact F.map k hk
-theorem rest_calm {L M d cmd} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) : Calm (Rest L M d cmd) := by
+theorem rest_calm {L M d cmd} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) : Calm (Rest L M d cmd) := by
   intro w w' c c' ⟨_, F, h9, S⟩ hc hw
   have at1 : ∀ i, HED ≤ i ∧ i < SEC ∨ FONT ≤ i ∧ i < NEW → w' i = w i := fun i hi => by
     have := hw i 1 (by simp only [HED, SEC, FONT, NEW] at *; omega) (.inr (by simp only [HED, SEC, FONT, NEW, CELLS] at *; omega)) (.inl (by simp only [HED, SEC, FONT, NEW, ST] at *; omega))
@@ -60,7 +60,7 @@ theorem wish (o : List UInt8) (N : Nat) (hN : N = (payload o).length) (h3 : 3 < 
   · unfold big4; rw [dd, dd, dd, dd, p 0 (by omega), p 1 (by omega), p 2 (by omega), p 3 (by omega), hv _ (by omega) (by omega), hv _ (by omega) (by omega), hv _ (by omega) (by omega), hv _ (by omega) (by omega)]
   · rw [dd, show 4 + (i - 4) = i by omega, p i i2, hv _ (by omega) (by omega)]
 /-- the records of `open'`: a new command begins, and the path is put to its place -/
-theorem opened {O L M d cmd c o s1 c1 N out n} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 1000) (hcmd : cmd.toNat < 2 ^ 55) (T : Taken (Rest L M d cmd) c o s1 c1 N) (hN : 3 < N) (path : Text) (hp : path = (payload o).drop 4) (pl : path.length < 255) (l B : UInt64) (hl : l.toNat = path.length) (r : List UInt8)
+theorem opened {O L M d cmd c o s1 c1 N out n} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 4000) (hcmd : cmd.toNat < 2 ^ 55) (T : Taken (Rest L M d cmd) c o s1 c1 N) (hN : 3 < N) (path : Text) (hp : path = (payload o).drop 4) (pl : path.length < 255) (l B : UInt64) (hl : l.toNat = path.length) (r : List UInt8)
     (hr : obeys O n s1 (bytes [.ce 11 LIM, .ce 10 0, .ce 9 (cmd + 1), .ce 32 B, .cp (0x200000 + 9) 0x1310000 l] ++ r) = some out) :
     ∃ m < n, ∃ s2 c2, s2.drawn = s1.drawn ∧ Holds s2.mem c2 ∧ During L M d (state o) (cmd + 1) LIM fresh s2.mem c2 ∧ c2 10 = 0 ∧ c2 32 = B ∧ slice s2.mem PTH path.length = path ∧ obeys O m s2 r = some out := by
   have hn := T.long
@@ -94,7 +94,7 @@ theorem opened {O L M d cmd c o s1 c1 N out n} (K : L.Ok) (R : Ours O) (hv : (he
   · simp [set]
   · rw [← hw]; exact slice_write ..
 /-- `find` begins: the directory of the path is the only one to be looked into -/
-theorem begin_ok {O L M st cmd n s c x C out} {p : Text} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 1000) (H : Holds s.mem c) (D : During L M s.drawn st cmd LIM C s.mem c) (S : Sees x c) (hp : p.length < 255) (h12 : c 12 = UInt64.ofNat p.length) (hpt : slice s.mem PTH p.length = p) (ca : UInt64) (h10 : c 10 = ca)
+theorem begin_ok {O L M st cmd n s c x C out} {p : Text} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 4000) (H : Holds s.mem c) (D : During L M s.drawn st cmd LIM C s.mem c) (S : Sees x c) (hp : p.length < 255) (h12 : c 12 = UInt64.ofNat p.length) (hpt : slice s.mem PTH p.length = p) (ca : UInt64) (h10 : c 10 = ca)
     (g10 : Drive.g x 10 = ca) (hr : obeys O n s (Drive.begin' x []) = some out) :
     ∃ m < n, ∃ s2 c2, s2.drawn = s.drawn ∧ Goes O m out s2 c2 (slice s2.mem TOD 256) ∧ During L M s.drawn st cmd (ca + 500000000) C s2.mem c2 ∧ Walking 999 500000 [p] [] ca s2.mem c2 (slice s2.mem TOD 256) ∧ c2 32 = c 32 := by
   have ne : enc [p] = p ++ [10] := by simp [enc]
@@ -149,7 +149,7 @@ theorem look_path {vs : List Volume} {p t : Text} (hp : p.length < 255) (hl : p.
   · exact .inl a
   · exact .inr fun z => hL ⟨z, by simpa using a⟩
 section
-variable {O : Outside} {L : Look} {M : Machine} {st : List UInt8} {cmd : UInt64} {out : State × List UInt8} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55)
+variable {O : Outside} {L : Look} {M : Machine} {st : List UInt8} {cmd : UInt64} {out : State × List UInt8} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55)
 include K R hv in
 theorem say_ok {n s c x lim C} (H : Holds s.mem c) (D : During L M s.drawn st cmd lim C s.mem c) (S : Drive.g x 7 = c 7) (b : UInt64) (hr : obeys O n s (Drive.tell x b []) = some out) : Then O (Rest L M s.drawn cmd) n out s.drawn (call [b.toUInt8] st) :=
   tell_ok R (rest_calm K hv) b H D.rest S hr

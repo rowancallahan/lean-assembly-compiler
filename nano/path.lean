@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- path: what a path means: `1:/dir/a.txt`, a volume and a question for fat or dir. The number may be left out only if there is exactly one volume.
--- Input: how many volumes, up to 255; for each of the first 9, which have numbers, 15 bytes: 1 if its first sector could be read; how long its sectors are and how many it has, by the firmware (4 bytes each, low one first); the bytes 11, 12 and 32 to 35 of its first sector: the same two, as the disk itself says; then the path
+-- Input: how many volumes, up to 255; for each of the first 254, which have numbers, 15 bytes: 1 if its first sector could be read; how long its sectors are and how many it has, by the firmware (4 bytes each, low one first); the bytes 11, 12 and 32 to 35 of its first sector: the same two, as the disk itself says; then the path
 -- Output: 0: it means nothing, or a volume that is not opened. 1, the volume from 0 on, 1 for a directory, how many names, each as 11 bytes ("A       TXT"). 2 and a text: the list of the volumes, for `/` if there is not exactly one that can be opened
 -- lib: Print
 -- stdin: yes
@@ -35,7 +35,7 @@ def write : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UIn
     if j < e then write n x (j + 1) e (caps 3 x (d + 1) j (caps 8 x i d o)) else caps 3 x (d + 1) j (caps 8 x i d o)
 -- where the 15 bytes of volume k are; behind the last one is the path
 def at' (k : UInt64) : UInt64 := 1 + 15 * k
-def top (x : List UInt8) : UInt64 := if 9 < rd x 0 then 9 else rd x 0
+def top (x : List UInt8) : UInt64 := if 254 < rd x 0 then 254 else rd x 0
 -- why the volume with the 15 bytes at p is not opened: 1 cannot be read, 2 other sectors, 3 it claims more than it has; 0: it is
 def why (x : List UInt8) (p : UInt64) : UInt64 :=
   if rd x p == 0 then 1 else
@@ -51,19 +51,28 @@ def state (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   let q := lit 8 x 0x203a6465 (lit 8 x 0x6e65706f20746f6e o);
   if r == 1 then lit 8 x 0x64616572206562 (lit 8 x 0x20746f6e6e616320 (lit 8 x 0x726f746365732074 (lit 8 x 0x7372696620737469 q))) else
   if r == 2 then lit 8 x 0x676e (lit 8 x 0x6f6c207365747962 (lit 8 x 0x2032313520746f6e (lit 8 x 0x206572612073726f (lit 8 x 0x7463657320737469 q)))) else lit 8 x 0x7361 (lit 8 x 0x68207469206e6168 (lit 8 x 0x742073726f746365 (lit 8 x 0x732065726f6d2073 (lit 8 x 0x6d69616c63207469 q))))
--- the volumes from number k on: `1:/ 60 MiB`; how many have no number
+-- the volumes from number k on: `1:/ 60 MiB`; are there more, without a number?
 def list : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | 0, x, k, o => o
   | n + 1, x, k, o =>
-    if k < top x then list n x (k + 1) (put (state x (at' k) (put (put (put (put o (49 + k)) 58) 47) 32)) 10) else
-    if 9 < rd x 0 then put (lit 8 x 0x7265626d756e20 (lit 8 x 0x612074756f687469 (lit 8 x 0x77202c73656d756c (lit 8 x 0x6f762065726f6d20 (dec 20 x (rd x 0 - 9) o))))) 10 else o
+    if k < top x then list n x (k + 1) (put (state x (at' k) (put (put (put (dec 20 x (k + 1) o) 58) 47) 32)) 10) else
+    if 254 < rd x 0 then lit 8 x 0x0a7265626d75 (lit 8 x 0x6e20612074756f68 (lit 8 x 0x746977202c73656d (lit 8 x 0x756c6f762065726f (put o 109)))) else o
+-- `12:` at i, a number of up to 3 digits, the first not 0; without it 0. a: what stood before i
+def number : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, i, a => 0
+  | n + 1, x, i, a =>
+    let b := rd x i;
+    if b == 58 then a else
+    if b < 48 || 57 < b || (a == 0 && b == 48) then 0 else number n x (i + 1) (10 * a + (b - 48))
+-- how many bytes this is
+def wide (k : UInt64) : UInt64 := if k == 0 then 0 else if k < 10 then 2 else if k < 100 then 3 else 4
 def m (x : List UInt8) : List UInt8 :=
   let s := at' (top x);
   let e := len x;
-  if s + 1 == e && rd x s == 47 && (rd x 0 != 1 || why x 1 != 0) then list 10 x 0 (put [] 2) else
-  let k : UInt64 := if rd x (s + 1) == 58 && 49 ≤ rd x s && rd x s ≤ 57 then rd x s - 48 else 0;
-  let p := if k == 0 then s else s + 2;
-  let w : UInt64 := if k == 0 then (if rd x 0 == 1 then 1 else 0) else if k ≤ rd x 0 then k else 0;
+  if s + 1 == e && rd x s == 47 && (rd x 0 != 1 || why x 1 != 0) then list 256 x 0 (put [] 2) else
+  let k := number 4 x s 0;
+  let p := s + wide k;
+  let w : UInt64 := if k == 0 then (if rd x 0 == 1 then 1 else 0) else if k ≤ top x then k else 0;
   if w == 0 then put [] 0 else
   if why x (at' (w - 1)) != 0 then put [] 0 else
   if p < e then

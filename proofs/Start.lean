@@ -149,7 +149,7 @@ structure Scanned (O : Outside) (S : Display) (devs : List Device) (w0 : Mem) (k
   rows : c 6 = S.look.r.toUInt64
   long : (c 7).toNat = (Step.start S.look.c S.look.r).length
   cmd : c 9 = 0
-  heads : (c 31).toNat = 1 + 15 * min 9 (upTo O devs k).length
+  heads : (c 31).toNat = 1 + 15 * min 254 (upTo O devs k).length
   w1 : c 33 = S.w.toUInt64
   h1 : c 34 = S.h.toUInt64
   red : c 36 = if S.look.red then 1 else 0
@@ -158,9 +158,9 @@ structure Scanned (O : Outside) (S : Display) (devs : List Device) (w0 : Mem) (k
   many : (c 42).toNat = devs.length
   same : ∀ i, INFO + 26 ≤ i → i < HED ∨ SEC + 65536 ≤ i → i < ST ∨ ST + 8 ≤ i → w i = w0 i
   state : slice w ST (Step.start S.look.c S.look.r).length = Step.start S.look.c S.look.r
-  head : slice w HED (1 + 15 * min 9 (upTo O devs k).length) = (min 255 (upTo O devs k).length).toUInt8 :: ((upTo O devs k).take 9).flatMap fun e => Path.info e.1
-  map : ∀ j < min 9 (upTo O devs k).length, slice w (MAP + 16 * j) 16 = word ((upTo O devs k).getD j (unread, 0, 0)).2.1 ++ word ((upTo O devs k).getD j (unread, 0, 0)).2.2
-  free : ∀ i, MAP + 16 * min 9 (upTo O devs k).length ≤ i → i < MAP + 144 → w i = 0
+  head : slice w HED (1 + 15 * min 254 (upTo O devs k).length) = (min 255 (upTo O devs k).length).toUInt8 :: ((upTo O devs k).take 254).flatMap fun e => Path.info e.1
+  map : ∀ j < min 254 (upTo O devs k).length, slice w (MAP + 16 * j) 16 = word ((upTo O devs k).getD j (unread, 0, 0)).2.1 ++ word ((upTo O devs k).getD j (unread, 0, 0)).2.2
+  free : ∀ i, MAP + 16 * min 254 (upTo O devs k).length ≤ i → i < MAP + 4064 → w i = 0
 theorem least_nat (x : List UInt8) (a b : UInt64) : (Drive.least x a b).toNat = min a.toNat b.toNat := by unfold Drive.least; split <;> (rename_i h; rw [lt64] at h; omega)
 /-- **the screen**: either it does not suit, and the machine stops, or it is black now, and the devices are next -/
 theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) (hr : Goes O n out s c (slice w0 INFO 24 ++ [S.w, S.h])) (c0 : ∀ i, i ≠ 4 → c i = 0) (c4 : c 4 = 1)

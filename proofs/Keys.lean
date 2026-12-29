@@ -6,10 +6,10 @@ open Volumes (Volume)
 open Step (kind payload state big4 call reply program around arounds)
 /-- `Rest` without the screen -/
 def Left' (M : Machine) (cmd : UInt64) (w : Mem) (c : Cells) : Prop :=
-  ((c 31).toNat = 1 + 15 * min 9 M.vols.length ∧ slice w HED (heads M.vols).length = heads M.vols ∧ ∀ k < min 9 M.vols.length, slice w (MAP + 16 * k) 16 = word (M.dev k) ++ word (M.ends k)) ∧ c 9 = cmd ∧ Stale cmd w
+  ((c 31).toNat = 1 + 15 * min 254 M.vols.length ∧ slice w HED (heads M.vols).length = heads M.vols ∧ ∀ k < min 254 M.vols.length, slice w (MAP + 16 * k) 16 = word (M.dev k) ++ word (M.ends k)) ∧ c 9 = cmd ∧ Stale cmd w
 theorem rest_eq (L : Look) (M : Machine) (d) (cmd : UInt64) : Rest L M d cmd = fun w c => Kept' L d w c ∧ Left' M cmd w c := by
   funext w c; exact propext ⟨fun ⟨p, F, a, b⟩ => ⟨p, ⟨F.long, F.head, F.map⟩, a, b⟩, fun ⟨p, ⟨a, b, e⟩, h, i⟩ => ⟨p, ⟨p, a, b, e⟩, h, i⟩⟩
-theorem left_aside {M : Machine} {cmd : UInt64} (hv : (heads M.vols).length ≤ 1000) : ∀ w c w' c', Aside w c w' c' → Left' M cmd w c → Left' M cmd w' c' := by
+theorem left_aside {M : Machine} {cmd : UInt64} (hv : (heads M.vols).length ≤ 4000) : ∀ w c w' c', Aside w c w' c' → Left' M cmd w c → Left' M cmd w' c' := by
   intro w c w' c' ⟨h, hc⟩ ⟨⟨a, b, e⟩, h9, S⟩
   refine ⟨⟨by rw [hc 31 (by decide)]; exact a, ?_, fun k hk => ?_⟩, by rw [hc 9 (by decide)]; exact h9, S.stay fun j _ k _ => slice_congr fun i i1 _ => h i (by simp only [CACHE] at i1; omega) (.inr (by simp only [CACHE, CELLS] at *; omega)) (.inr (by simp only [CACHE, ST] at *; omega))⟩
   · rw [slice_congr (w := w) fun i i1 i2 => h i (by simp only [HED] at i1; omega) (.inr (by simp only [HED, CELLS] at *; omega)) (.inl (by simp only [HED, OLD] at *; omega))]; exact b
@@ -19,7 +19,7 @@ structure Waiting (L : Look) (M : Machine) (cmd : UInt64) (o : List UInt8) (out 
   ready : ∃ c x, out.2 = Drive.nxt x 8 0 0 [] ∧ Holds out.1.mem c ∧ Holding (Rest L M out.1.drawn cmd) (state o) out.1.mem c
   right : ∀ Y X, Y < L.high → X < L.wide → lit out.1.drawn Y X = some (L.full (payload o) Y X)
 /-- from an answer of `step` to the next key -/
-theorem until_key {O L M out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (i : Nat) : ∀ {n s c v o cmd}, Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → cmd.toNat + n < 2 ^ 55 →
+theorem until_key {O L M out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (i : Nat) : ∀ {n s c v o cmd}, Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → cmd.toNat + n < 2 ^ 55 →
     kind (arounds (theDisk O M) i o) = 0 → Grid L (payload (arounds (theDisk O M) i o)) → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (arounds (theDisk O M) i o) out := by
   have now : ∀ {n s c v o cmd}, Answered (Rest L M s.drawn cmd) s c v o → Goes O n out s c v → kind o = 0 → Grid L (payload o) → Waiting L M cmd o out := by
     intro n s c v o cmd A hr hk G
@@ -52,7 +52,7 @@ def runs (O : Outside) (n : Nat) (b : State × List UInt8) : List (UInt64 × Nat
 def total (n : Nat) (ks : List (UInt64 × Nat)) : Nat := n + (ks.map (·.2)).sum
 /-- the keys that count: the others change nothing -/
 def events (ks : List UInt64) : List Event := (ks.filter fun k => k ≠ 0 ∧ k.toNat ≤ 255).map UInt64.toUInt8
-theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (W : Waiting L M cmd o out) (k : UInt64) (i : Nat) (hb : cmd.toNat + n < 2 ^ 55) (hr : obeys O n (pressedKey out.1 k) out.2 = some out2) :
+theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (W : Waiting L M cmd o out) (k : UInt64) (i : Nat) (hb : cmd.toNat + n < 2 ^ 55) (hr : obeys O n (pressedKey out.1 k) out.2 = some out2) :
     if k ≠ 0 ∧ k.toNat ≤ 255 then (kind (arounds (theDisk O M) i (call [k.toUInt8] (state o))) = 0 → Grid L (payload (arounds (theDisk O M) i (call [k.toUInt8] (state o)))) →
       ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (arounds (theDisk O M) i (call [k.toUInt8] (state o))) out2) else Waiting L M cmd o out2 := by
   obtain ⟨⟨c, x, e, H, J⟩, V⟩ := W
@@ -87,7 +87,7 @@ theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M)
     exact ⟨⟨_, _, rfl, H2, J2⟩, by rw [g3]; exact V⟩
 open Step (play pressed gridOf) in
 /-- **all keys**: if the machine comes so far, the picture is the one of the session -/
-theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1202 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
+theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1202 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
     (∀ out, obeys O n b.1 b.2 = some out → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (play (theDisk O M) N L.c L.r done) out) → cmd.toNat + total n ks < 2 ^ 55 → runs O n b ks = some out2 →
     ∃ cmd', Waiting L M cmd' (play (theDisk O M) N L.c L.r (done ++ events (ks.map (·.1)))) out2 := by
   have LS := fun es => Step.loop_shows (theDisk O M) s L.c L.r hc hr h1 K.cols h3 es N hN

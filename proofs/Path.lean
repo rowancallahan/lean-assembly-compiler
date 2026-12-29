@@ -220,7 +220,7 @@ def four (n : Nat) : List UInt8 := [n.toUInt8, (n / 256).toUInt8, (n / 65536).to
 /-- what is passed on about a volume -/
 def info (D : Volume) : List UInt8 := (if D.reads then 1 else 0) :: (four D.bytes ++ four D.has ++ ((D.sector 0).drop 11).take 2 ++ ((D.sector 0).drop 32).take 4)
 /-- the question to `path` -/
-def question (vs : List Volume) (path : Text) : List UInt8 := vs.length.toUInt8 :: ((vs.take 9).flatMap info ++ path)
+def question (vs : List Volume) (path : Text) : List UInt8 := vs.length.toUInt8 :: ((vs.take 254).flatMap info ++ path)
 /-- a sector has 512 bytes, and the firmware's numbers have 32 bits -/
 def Sound (D : Volume) : Prop := (∀ s, (D.sector s).length = 512) ∧ D.bytes < 2 ^ 32 ∧ D.has < 2 ^ 32
 theorem lit_eq (n : Nat) : ∀ (x : List UInt8) (s : UInt64) (o : List UInt8), lit n x s o = o ++ Step.letters n s := by
@@ -238,27 +238,27 @@ theorem l4_nat (x : List UInt8) (p : UInt64) : (l4 x p).toNat = (rd x p).toNat +
 section
 variable (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255)
 theorem info_len (D : Volume) (h : Sound D) : (info D).length = 15 := by simp [info, four, h.1 0]
-theorem sizes_len : ∀ vs : List Volume, (∀ D ∈ vs, Sound D) → ((vs.take 9).flatMap info).length = 15 * min 9 vs.length := fun vs h => by
+theorem sizes_len : ∀ vs : List Volume, (∀ D ∈ vs, Sound D) → ((vs.take 254).flatMap info).length = 15 * min 254 vs.length := fun vs h => by
   rw [Step.flat_len _ 15 _ fun D hd => info_len D (h D (List.mem_of_mem_take hd)), List.length_take]
 include hv in
 theorem rd0 : (rd (question vs path) 0).toNat = vs.length := by
   show (vs.length.toUInt8.toUInt64).toNat = _; simp [Nat.toUInt8]; omega
 include hv in
-theorem top_eq : (top (question vs path)).toNat = min 9 vs.length := by
+theorem top_eq : (top (question vs path)).toNat = min 254 vs.length := by
   have := rd0 vs hv path; unfold top; split <;> rename_i h <;> rw [lt64, this] at h <;> simp at h ⊢ <;> omega
 theorem at_eq (k : UInt64) (h : k.toNat ≤ 255) : (at' k).toNat = 1 + 15 * k.toNat := by unfold at'; rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
 include hv hD hp in
-theorem path_at : (question vs path).length < 2 ^ 32 ∧ (at' (top (question vs path))).toNat = 1 + 15 * min 9 vs.length ∧ Seg (question vs path) (at' (top (question vs path))) (len (question vs path)) path := by
+theorem path_at : (question vs path).length < 2 ^ 32 ∧ (at' (top (question vs path))).toNat = 1 + 15 * min 254 vs.length ∧ Seg (question vs path) (at' (top (question vs path))) (len (question vs path)) path := by
   have z := sizes_len vs hD
-  have l : (question vs path).length = 1 + 15 * min 9 vs.length + path.length := by simp only [question, List.length_cons, List.length_append, z]; omega
-  have s1 : (at' (top (question vs path))).toNat = 1 + 15 * min 9 vs.length := by rw [at_eq _ (by rw [top_eq vs hv path]; omega), top_eq vs hv path]
+  have l : (question vs path).length = 1 + 15 * min 254 vs.length + path.length := by simp only [question, List.length_cons, List.length_append, z]; omega
+  have s1 : (at' (top (question vs path))).toNat = 1 + 15 * min 254 vs.length := by rw [at_eq _ (by rw [top_eq vs hv path]; omega), top_eq vs hv path]
   have e1 : (len (question vs path)).toNat = (question vs path).length := by simp only [len, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
   refine ⟨by omega, s1, by omega, ?_, by rw [s1, e1, l], by rw [e1]; exact Nat.le_refl _⟩
   rw [s1, e1, List.drop_length, List.append_nil, question, Nat.add_comm, List.drop_succ_cons, List.drop_left' z]
 include hv hD in
-theorem byte_at (k : Nat) (hk : k < min 9 vs.length) (p : UInt64) (hq : p.toNat = 1 + 15 * k) (j : Nat) (hj : j < 15) (q : UInt64) (e : q.toNat = p.toNat + j) :
+theorem byte_at (k : Nat) (hk : k < min 254 vs.length) (p : UInt64) (hq : p.toNat = 1 + 15 * k) (j : Nat) (hj : j < 15) (q : UInt64) (e : q.toNat = p.toNat + j) :
     (rd (question vs path) q).toNat = ((info (vs[k]'(by omega))).getD j 0).toNat := by
-  have g := Step.flat_get info 15 (vs.take 9) (fun D hd => info_len D (hD D (List.mem_of_mem_take hd))) k j (by rw [List.length_take]; exact hk) hj
+  have g := Step.flat_get info 15 (vs.take 254) (fun D hd => info_len D (hD D (List.mem_of_mem_take hd))) k j (by rw [List.length_take]; exact hk) hj
   have z := sizes_len vs hD
   rw [show rd (question vs path) q = ((question vs path).getD q.toNat 0).toUInt64 from rfl, e, hq, show 1 + 15 * k + j = 15 * k + j + 1 by omega, question, List.getD_cons_succ, List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD, g]
   simp [List.getElem_take]
@@ -319,67 +319,157 @@ theorem why_eq (D : Volume) (h : Sound D) (x : List UInt8) (p : UInt64) (hp : p.
       · simp only [if_neg a3]; refine ⟨rfl, fun o => ?_⟩
         rw [if_pos (by decide), lit_eq, dec20, t1, w0, List.append_assoc]
 include hv hD in
-theorem volume_at (k : UInt64) (hk : k.toNat < min 9 vs.length) :
+theorem volume_at (k : UInt64) (hk : k.toNat < min 254 vs.length) :
     (why (question vs path) (at' k) == 0) = (Volumes.refused (vs[k.toNat]'(by omega))).isNone ∧ ∀ o, state (question vs path) (at' k) o = o ++ Volumes.state (vs[k.toNat]'(by omega)) :=
   why_eq _ (hD _ (List.getElem_mem _)) _ _ (by rw [at_eq k (by omega)]; omega) fun j hj q e => byte_at vs hv hD path k.toNat hk _ (at_eq k (by omega)) j hj q e
 include hv hD in
-theorem list_eq (n : Nat) : ∀ (k : UInt64) (o : List UInt8), min 9 vs.length - k.toNat < n → k.toNat ≤ min 9 vs.length →
-    list n (question vs path) k o = o ++ (((vs.take 9).drop k.toNat).zipIdx (k.toNat + 1)).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ Volumes.state D ++ [10]) ++
-      if 9 < vs.length then digits (vs.length - 9) ++ txt " more volumes, without a number" ++ [10] else [] := by
-  have lt : (vs.take 9).length = min 9 vs.length := List.length_take
+theorem list_eq (n : Nat) : ∀ (k : UInt64) (o : List UInt8), min 254 vs.length - k.toNat < n → k.toNat ≤ min 254 vs.length →
+    list n (question vs path) k o = o ++ (((vs.take 254).drop k.toNat).zipIdx (k.toNat + 1)).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ Volumes.state D ++ [10]) ++
+      if 254 < vs.length then txt "more volumes, without a number\n" else [] := by
+  have lt : (vs.take 254).length = min 254 vs.length := List.length_take
   induction n with
   | zero => intro k o h1 h2; omega
   | succ n ih =>
     intro k o h1 h2
     rw [list]
-    by_cases q : k.toNat < min 9 vs.length
+    by_cases q : k.toNat < min 254 vs.length
     · have k1 := add k 1 (by simp; omega)
-      have d1 : digits (k.toNat + 1) = [(49 + k).toUInt8] := by
-        rw [digits, if_pos (by omega)]; congr 1; apply UInt8.toNat_inj.1; simp [Nat.toUInt8]; omega
       rw [if_pos (by rw [lt64, top_eq vs hv path]; exact q), ih _ _ (by rw [k1]; simp; omega) (by rw [k1]; simp; omega), List.drop_eq_getElem_cons (i := k.toNat) (by rw [lt]; exact q), List.zipIdx_cons, List.flatMap_cons, k1, (volume_at vs hv hD path k q).2]
-      dsimp only; rw [d1, show txt ":/ " = [58, 47, 32] by decide]; simp [put, List.getElem_take]
+      dsimp only; rw [dec20, k1, show txt ":/ " = [58, 47, 32] by decide]; simp [put, List.getElem_take]
     · rw [if_neg (by rw [lt64, top_eq vs hv path]; exact q), List.drop_eq_nil_of_le (by omega)]
-      have w : txt " more volumes, without a number" = Step.letters 8 0x6f762065726f6d20 ++ Step.letters 8 0x77202c73656d756c ++ Step.letters 8 0x612074756f687469 ++ Step.letters 8 0x7265626d756e20 := by decide +kernel
-      by_cases m : 9 < vs.length
-      · have r0 := rd0 vs hv path
-        have : (rd (question vs path) 0 - 9).toNat = vs.length - 9 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [r0]; simp; omega)), r0]; rfl
-        rw [if_pos (by rw [lt64, r0]; exact m), if_pos m, w]; simp only [lit_eq, dec20, this]; simp [put]
-      · rw [if_neg (by rw [lt64, rd0 vs hv path]; exact m), if_neg m]; simp
+      have w : txt "more volumes, without a number\n" = [109] ++ Step.letters 8 0x756c6f762065726f ++ Step.letters 8 0x746977202c73656d ++ Step.letters 8 0x6e20612074756f68 ++ Step.letters 8 0x0a7265626d75 := by decide +kernel
+      have r0 := rd0 vs hv path
+      by_cases m : 254 < vs.length
+      · rw [if_pos (by rw [lt64, r0]; exact m), if_pos m, w]; simp only [lit_eq]; simp [put]
+      · rw [if_neg (by rw [lt64, r0]; exact m), if_neg m]; simp
 /-- what the program answers for a meaning -/
 def answer : Option (Nat × Bool × List (List UInt8)) → List UInt8
   | none => [0]
   | some (k, dir, l) => 1 :: k.toUInt8 :: (if dir then 1 else 0) :: l.length.toUInt8 :: l.flatten
 theorem rd_none {x : List UInt8} {p : UInt64} (h : x.length ≤ p.toNat) : rd x p = 0 := by
   show (x.getD p.toNat 0).toUInt64 = 0; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]; rfl
+/-- digits before a `:`, one after the other; `a`: what stood before them -/
+theorem num_eq (n : Nat) : ∀ (t : Text) (x : List UInt8) (i a : UInt64), Seg x i (len x) t → n ≤ 4 → a.toNat < 10 ^ (4 - n) →
+    (number n x i a).toNat = if (t.takeWhile (· != 58)).length < n ∧ 58 ∈ t ∧ (t.takeWhile (· != 58)).all (fun d => 48 ≤ d ∧ d ≤ 57) ∧ (a = 0 → (t.takeWhile (· != 58)).head? ≠ some 48)
+      then (t.takeWhile (· != 58)).foldl (fun n d => 10 * n + (d.toNat - 48)) a.toNat else 0 := by
+  induction n with
+  | zero => intro t x i a h _ _; rw [number, if_neg (by omega)]; rfl
+  | succ n ih =>
+    intro t x i a h h1 h2
+    have dig : ∀ d : UInt8, (d.toUInt64 == 58) = (d == 58) ∧ (d.toUInt64 < 48 || 57 < d.toUInt64) = !decide (48 ≤ d ∧ d ≤ 57) ∧ (d.toUInt64 == 48) = (d == 48) ∧ (48 ≤ d ∧ d ≤ 57 → (d.toUInt64 - 48).toNat = d.toNat - 48 ∧ d.toNat - 48 ≤ 9) := allBytes (by decide +kernel)
+    cases t with
+    | nil =>
+      have e1 : (len x).toNat = x.length := by have := h.1; simp only [len, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
+      have b := h.le; rw [number, rd_none (by simp at b; omega)]; simp
+    | cons d t =>
+      obtain ⟨_, g2, g3, _⟩ := h.cons; obtain ⟨d1, d2, d3, d4⟩ := dig d
+      rw [number, g2]; simp only [d1, d2, d3]
+      by_cases q : d = 58
+      · subst q; simp
+      have q' : (d == 58) = false := by simpa using q
+      have tw : (d :: t).takeWhile (· != 58) = d :: t.takeWhile (· != 58) := List.takeWhile_cons_of_pos (by simpa using q)
+      rw [tw, q', if_neg (by simp)]
+      by_cases r : 48 ≤ d ∧ d ≤ 57
+      · obtain ⟨d4, d5⟩ := d4 r
+        by_cases z : a = 0 ∧ d = 48
+        · rw [if_pos (by simp [z.1, z.2]), if_neg (by rintro ⟨_, _, _, y⟩; exact y z.1 (by simp [z.2]))]; rfl
+        · have n1 : 10 * a.toNat + 10 ≤ 10 ^ (4 - n) := by rw [show 4 - n = (4 - (n + 1)) + 1 by omega, Nat.pow_succ]; omega
+          have n2 : 10 ^ (4 - n) ≤ 10000 := Nat.pow_le_pow_right (by decide) (show 4 - n ≤ 4 by omega)
+          have e : (10 * a + (d.toUInt64 - 48)).toNat = 10 * a.toNat + (d.toNat - 48) := by rw [UInt64.toNat_add, UInt64.toNat_mul, d4, show UInt64.toNat 10 = 10 from rfl]; omega
+          have nz : 10 * a + (d.toUInt64 - 48) ≠ 0 := by
+            intro y; have y := congrArg UInt64.toNat y; rw [e] at y; simp only [UInt64.toNat_zero] at y
+            exact z ⟨UInt64.toNat_inj.1 (by simp; omega), UInt8.toNat_inj.1 (by have := UInt8.le_iff_toNat_le.1 r.1; simp at this ⊢; omega)⟩
+          rw [if_neg (by simp [r]; intro z1 z2; exact z ⟨z1, z2⟩), ih t x (i + 1) _ g3 (by omega) (by rw [e]; omega), e]
+          simp only [List.length_cons, List.mem_cons, List.all_cons, List.head?_cons, List.foldl_cons, nz, false_implies, and_true]
+          by_cases y : (t.takeWhile (· != 58)).length < n ∧ 58 ∈ t ∧ (t.takeWhile (· != 58)).all (fun d => 48 ≤ d ∧ d ≤ 57)
+          · rw [if_pos y, if_pos ⟨by omega, .inr y.2.1, by simp only [r, and_self, decide_true, Bool.true_and]; exact y.2.2, fun z1 z2 => z ⟨z1, by simpa using z2⟩⟩]
+          · rw [if_neg y, if_neg]; rintro ⟨y1, y2, y3, _⟩; rw [Bool.and_eq_true] at y3
+            exact y ⟨by omega, y2.resolve_left fun w => q w.symm, y3.2⟩
+      · rw [if_pos (by simp [r]), if_neg (by rintro ⟨_, _, y, _⟩; simp at y; exact r y.1)]; rfl
+theorem seg_drop {x e} : ∀ (j : Nat) {i : UInt64} {t : Text}, Seg x i e t → j ≤ t.length → Seg x (i + UInt64.ofNat j) e (t.drop j)
+  | 0, i, t, h, _ => by simpa using h
+  | j + 1, i, [], h, l => by simp at l
+  | j + 1, i, d :: t, h, l => by
+    have := seg_drop j h.cons.2.2.1 (by simpa using l)
+    rw [List.drop_succ_cons, show i + UInt64.ofNat (j + 1) = i + 1 + UInt64.ofNat j by rw [UInt64.add_assoc]; congr 1; rw [UInt64.ofNat_add, UInt64.add_comm]; rfl]; exact this
+theorem cut_drop (t : Text) (h : 58 ∈ t) : (t.takeWhile (· != 58)).length < t.length ∧ (t.dropWhile (· != 58)).drop 1 = t.drop ((t.takeWhile (· != 58)).length + 1) := by
+  induction t with
+  | nil => simp at h
+  | cons d t ih =>
+    by_cases q : d = 58
+    · subst q; simp
+    · have q' : (d != 58) = true := by simpa using q
+      obtain ⟨a, b⟩ := ih (by simpa [Ne.symm q] using h)
+      rw [List.takeWhile_cons_of_pos (by exact q'), List.dropWhile_cons_of_pos (by exact q')]; exact ⟨by simpa using a, by rw [b]; simp⟩
 /-- the number in front -/
 theorem number_eq {x s t} (h : Seg x s (len x) t) :
-    let k : UInt64 := if rd x (s + 1) == 58 && 49 ≤ rd x s && rd x s ≤ 57 then rd x s - 48 else 0
-    k.toNat = (Volumes.number t).1 ∧ (Volumes.number t).1 ≤ 9 ∧ Seg x (if k == 0 then s else s + 2) (len x) (Volumes.number t).2 := by
-  have dig : ∀ d : UInt8, (49 ≤ d.toUInt64 && d.toUInt64 ≤ 57) = decide (49 ≤ d ∧ d ≤ 57) ∧ (49 ≤ d ∧ d ≤ 57 → (d.toUInt64 - 48).toNat = d.toNat - 48 ∧ d.toNat - 48 ≤ 9 ∧ (d.toUInt64 - 48 == 0) = false) := allBytes (by decide +kernel)
-  have e1 : (len x).toNat = x.length := by have := h.1; simp only [len, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
-  have b := h.le
-  have s1 : (s + 1).toNat = s.toNat + 1 := add s 1 (by simp; omega)
-  have no : ∀ t, (∀ d r, t ≠ d :: 58 :: r) → Volumes.number t = (0, t) := by intro t ht; unfold Volumes.number; split; exact absurd rfl (ht _ _); rfl
-  dsimp only
-  match t with
-  | [] => rw [no [] (by simp), rd_none (by rw [s1]; simp at b; omega)]; exact ⟨rfl, by simp, h⟩
-  | [d] => rw [no [d] (by simp), rd_none (by rw [s1]; simp at b; omega)]; exact ⟨rfl, by simp, h⟩
-  | d :: c :: t =>
-    obtain ⟨_, h2, h3, _⟩ := h.cons
-    obtain ⟨_, g2, g3, _⟩ := h3.cons
-    rw [show s + 1 + 1 = s + 2 by rw [UInt64.add_assoc]; rfl] at g3
-    rw [g2, h2, Bool.and_assoc, (dig d).1, show (58 : UInt64) = (58 : UInt8).toUInt64 from rfl, same8]
-    by_cases q : c = 58
-    · subst q
-      by_cases y : 49 ≤ d ∧ d ≤ 57
-      · obtain ⟨y1, y2, y3⟩ := (dig d).2 y
-        simp only [y, and_self, decide_true, Bool.and_self, if_true, Volumes.number, y3, Bool.false_eq_true, if_false]; exact ⟨y1, y2, g3⟩
-      · simp only [y, decide_false, Bool.and_false, Bool.false_eq_true, if_false, Volumes.number]; exact ⟨rfl, by simp, h⟩
-    · rw [no _ (by simp [q])]; simp only [q, decide_false, Bool.false_and, Bool.false_eq_true, if_false]; exact ⟨rfl, by simp, h⟩
+    (number 4 x s 0).toNat = (Volumes.number t).1 ∧ (Volumes.number t).1 ≤ 999 ∧ Seg x (s + wide (number 4 x s 0)) (len x) (Volumes.number t).2 := by
+  have N := num_eq 4 t x s 0 h (by omega) (by decide)
+  have zero : (number 4 x s 0).toNat = 0 → Seg x (s + wide (number 4 x s 0)) (len x) t := fun z => by
+    rw [show number 4 x s 0 = 0 from UInt64.toNat_inj.1 z, show wide 0 = 0 from rfl, UInt64.add_zero]; exact h
+  unfold Volumes.number Volumes.cut; dsimp only
+  have CD := cut_drop t
+  generalize hu : t.takeWhile (· != 58) = u at *
+  by_cases c : 58 ∈ t
+  · obtain ⟨c1, c2⟩ := CD c
+    rw [if_pos c]; dsimp only [Option.isSome_some, Option.getD_some]; rw [c2]
+    by_cases q : u ≠ [] ∧ u.length ≤ 3 ∧ u.head? ≠ some 48 ∧ u.all (fun d => 48 ≤ d ∧ d ≤ 57)
+    · obtain ⟨q1, q2, q3, q4⟩ := q
+      rw [if_pos ⟨by omega, c, q4, fun _ => q3⟩] at N
+      rw [if_pos ⟨q1, q2, q3, q4, rfl⟩]; dsimp only
+      have sd := seg_drop (u.length + 1) h (by omega)
+      have bd : ∀ d : UInt8, 48 ≤ d ∧ d ≤ 57 → 48 ≤ d.toNat ∧ d.toNat ≤ 57 := fun d y => ⟨by simpa using UInt8.le_iff_toNat_le.1 y.1, by simpa using UInt8.le_iff_toNat_le.1 y.2⟩
+      have key : u.foldl (fun n d => 10 * n + (d.toNat - 48)) 0 ≤ 999 ∧ wide (number 4 x s 0) = UInt64.ofNat (u.length + 1) := by
+        have w : ∀ (k : UInt64) (j : Nat), (1 ≤ k.toNat ∧ k.toNat < 10 ∧ j = 2) ∨ (10 ≤ k.toNat ∧ k.toNat < 100 ∧ j = 3) ∨ (100 ≤ k.toNat ∧ j = 4) → wide k = UInt64.ofNat j := by
+          intro k j y; unfold wide
+          have k0 : ¬ (k == 0) = true := by rw [beq_iff_eq]; rintro rfl; simp at y
+          rw [if_neg k0]
+          rcases y with ⟨_, y, rfl⟩ | ⟨y1, y, rfl⟩ | ⟨y, rfl⟩
+          · rw [if_pos (by rw [lt64]; exact y)]; rfl
+          · rw [if_neg (by rw [lt64]; simp; omega), if_pos (by rw [lt64]; exact y)]; rfl
+          · rw [if_neg (by rw [lt64]; simp; omega), if_neg (by rw [lt64]; simp; omega)]; rfl
+        have h0 : ∀ d r, u = d :: r → d.toNat ≠ 48 := fun d r y z => q3 (by rw [y, List.head?_cons, show d = 48 from UInt8.toNat_inj.1 z])
+        have F := N
+        match u, q1, q2, q4, h0, F with
+        | [a], _, _, q4, h0, F =>
+          simp only [List.all_cons, List.all_nil, Bool.and_true, decide_eq_true_eq] at q4
+          have := bd a q4; have := h0 a _ rfl; simp only [List.foldl_cons, List.foldl_nil, UInt64.toNat_zero] at F ⊢
+          exact ⟨by omega, w _ _ (.inl ⟨by omega, by omega, rfl⟩)⟩
+        | [a, b], _, _, q4, h0, F =>
+          simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at q4
+          have := bd a q4.1; have := bd b q4.2; have := h0 a _ rfl; simp only [List.foldl_cons, List.foldl_nil, UInt64.toNat_zero] at F ⊢
+          exact ⟨by omega, w _ _ (.inr (.inl ⟨by omega, by omega, rfl⟩))⟩
+        | [a, b, c], _, _, q4, h0, F =>
+          simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at q4
+          have := bd a q4.1; have := bd b q4.2.1; have := bd c q4.2.2; have := h0 a _ rfl; simp only [List.foldl_cons, List.foldl_nil, UInt64.toNat_zero] at F ⊢
+          exact ⟨by omega, w _ _ (.inr (.inr ⟨by omega, rfl⟩))⟩
+        | _ :: _ :: _ :: _ :: _, _, q2, _, _, _ => simp at q2
+      rw [key.2]; exact ⟨N, key.1, sd⟩
+    · rw [if_neg (by rintro ⟨y1, y2, y3, y4, _⟩; exact q ⟨y1, y2, y3, y4⟩)]
+      have : (number 4 x s 0).toNat = 0 := by
+        rw [N]; split
+        · rename_i y; have : u = [] := Classical.byContradiction fun z => q ⟨z, by omega, y.2.2.2 rfl, y.2.2.1⟩
+          rw [this]; rfl
+        · rfl
+      exact ⟨this, by simp, zero this⟩
+  · rw [if_neg (by rintro ⟨_, _, _, _, y⟩; rw [if_neg c] at y; cases y)]
+    have : (number 4 x s 0).toNat = 0 := by rw [N, if_neg (fun y => c y.2.1)]
+    exact ⟨this, by simp, zero this⟩
+/-- what `number` takes away is digits and a `:` -/
+theorem number_cut (t : Text) : ∃ a, t = a ++ (Volumes.number t).2 ∧ ∀ c ∈ a, 48 ≤ c ∧ c ≤ 58 := by
+  unfold Volumes.number Volumes.cut; dsimp only
+  by_cases c : 58 ∈ t
+  · rw [if_pos c]; split
+    · rename_i h; refine ⟨t.takeWhile (· != 58) ++ [58], ?_, fun x hx => ?_⟩
+      · have e := List.takeWhile_append_dropWhile (p := (· != 58)) (l := t); rw [drop_cut, if_pos c] at e
+        dsimp only [Option.getD_some]; rw [List.append_assoc]; exact e.symm
+      · rcases List.mem_append.1 hx with hx | hx
+        · have := List.all_eq_true.1 h.2.2.2.1 x hx; simp only [decide_eq_true_eq] at this; exact ⟨this.1, UInt8.le_trans this.2 (by decide)⟩
+        · rw [List.mem_singleton.1 hx]; decide
+    · exact ⟨[], rfl, by simp⟩
+  · rw [if_neg c, if_neg (by rintro ⟨_, _, _, _, y⟩; cases y)]; exact ⟨[], rfl, by simp⟩
 theorem number_len (path : Text) : (Volumes.number path).2.length ≤ path.length := by
-  unfold Volumes.number; split
-  · split <;> simp <;> omega
-  · exact Nat.le_refl _
+  obtain ⟨a, h, _⟩ := number_cut path; have := congrArg List.length h; rw [List.length_append] at this; omega
 theorem alone_len (vs : List Volume) (h : Volumes.alone vs = true) : vs.length = 1 := by unfold Volumes.alone at h; split at h; rfl; cases h
 /-- the meaning of a path, if its volume is opened -/
 def which (vs : List Volume) (path : Text) : Option (Nat × Bool × List (List UInt8)) :=
@@ -400,10 +490,11 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
   obtain ⟨hx, s1, S⟩ := path_at vs hv hD path hp
   have r0 := rd0 vs hv path
   obtain ⟨n1, n2, n3⟩ := number_eq S
-  have li := list_eq vs hv hD path 10 0 (put [] 2) (by simp; omega) (by simp)
+  have li := list_eq vs hv hD path 256 0 (put [] 2) (by simp; omega) (by simp)
   have va := volume_at vs hv hD path
   rw [which_eq vs path]
   unfold m; dsimp only at n1 n3 ⊢
+  have tp := top_eq vs hv path
   generalize question vs path = x at *
   have r1 : (rd x 0 == 1) = decide (vs.length = 1) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, r0]; rfl
   have al : (rd x 0 != 1 || why x 1 != 0) = decide (Volumes.alone vs = false) := by
@@ -413,7 +504,7 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
       rw [show why x 1 = why x (at' 0) from rfl, (va 0 (by simp)).1]; cases q : Volumes.refused D <;> simp [Volumes.alone, q]
     · have : Volumes.alone vs = false := by cases q : Volumes.alone vs; rfl; exact absurd (alone_len vs q) h
       simp [h, this]
-  generalize at' (top x) = s at *
+  generalize top x = tx at *; generalize at' tx = s at *
   have b := S.le
   have c0 : (s + 1 == len x && rd x s == 47 && (rd x 0 != 1 || why x 1 != 0)) = decide (path = txt "/" ∧ Volumes.alone vs = false) := by
     have : (s + 1 == len x && rd x s == 47) = decide (path = txt "/") := by
@@ -436,23 +527,22 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
   -- the volume
   unfold which Volumes.meaning
   have pl : (Volumes.number path).2.length ≤ path.length := by exact number_len path
-  generalize (if (rd x (s + 1) == 58 && decide (49 ≤ rd x s) && decide (rd x s ≤ 57)) = true then rd x s - 48 else 0 : UInt64) = k at *
+  generalize number 4 x s 0 = k at *
   generalize Volumes.number path = N at *; obtain ⟨K, p⟩ := N; dsimp only at n1 n2 n3 pl ⊢
-  generalize (if (k == 0) = true then s else s + 2) = a at *
+  generalize s + wide k = a at *
   have k0 : (k == 0) = decide (K = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, n1]; rfl
-  have w1 : (if (k == 0) = true then (if (rd x 0 == 1) = true then 1 else 0) else if k ≤ rd x 0 then k else 0 : UInt64).toNat = if (if K = 0 ∧ vs.length = 1 then 1 else K) = 0 ∨ vs.length < (if K = 0 ∧ vs.length = 1 then 1 else K) then 0 else (if K = 0 ∧ vs.length = 1 then 1 else K) := by
+  have w1 : (if (k == 0) = true then (if (rd x 0 == 1) = true then 1 else 0) else if k ≤ tx then k else 0 : UInt64).toNat = if (if K = 0 ∧ vs.length = 1 then 1 else K) = 0 ∨ min 254 vs.length < (if K = 0 ∧ vs.length = 1 then 1 else K) then 0 else (if K = 0 ∧ vs.length = 1 then 1 else K) := by
     rw [k0, r1]
     by_cases h1 : K = 0
     · by_cases h2 : vs.length = 1 <;> simp [h1, h2]
-    · simp only [h1, decide_false, Bool.false_eq_true, if_false, false_and, false_or, UInt64.le_iff_toNat_le, n1, r0]
-      by_cases h2 : K ≤ vs.length
+    · simp only [h1, decide_false, Bool.false_eq_true, if_false, false_and, false_or, UInt64.le_iff_toNat_le, n1, tp]
+      by_cases h2 : K ≤ min 254 vs.length
       · rw [if_pos h2, if_neg (by omega)]; exact n1
       · rw [if_neg h2, if_pos (by omega)]; rfl
-  generalize (if (k == 0) = true then (if (rd x 0 == 1) = true then 1 else 0) else if k ≤ rd x 0 then k else 0 : UInt64) = w at *
-  have w9 : (if K = 0 ∧ vs.length = 1 then 1 else K) ≤ 9 := by split <;> omega
+  generalize (if (k == 0) = true then (if (rd x 0 == 1) = true then 1 else 0) else if k ≤ tx then k else 0 : UInt64) = w at *
   generalize (if K = 0 ∧ vs.length = 1 then 1 else K) = W at *
-  by_cases h1 : W = 0 ∨ vs.length < W
-  · rw [if_pos h1] at w1; rw [if_pos (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; rfl), if_pos (c := W = 0 ∨ vs.length < W ∨ p = []) (by rcases h1 with h | h; exact .inl h; exact .inr (.inl h))]; split <;> rfl
+  by_cases h1 : W = 0 ∨ min 254 vs.length < W
+  · rw [if_pos h1] at w1; rw [if_pos (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; rfl), if_pos (c := W = 0 ∨ min 254 vs.length < W ∨ p = []) (by rcases h1 with h | h; exact .inl h; exact .inr (.inl h))]; split <;> rfl
   rw [if_neg h1] at w1
   rw [if_neg (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; simp; omega)]
   have w2 : (w - 1).toNat = W - 1 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [w1]; simp; omega)), w1]; rfl
@@ -467,7 +557,7 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [w1]; simp; omega)), w1]; rfl
   by_cases h2 : p = []
   · rw [if_neg (seg_out n3 h2), if_pos (.inr (.inr h2))]; rfl
-  rw [if_pos (n3.pos h2), if_neg (c := W = 0 ∨ vs.length < W ∨ p = []) (by rintro (h | h | h); exact h1 (.inl h); exact h1 (.inr h); exact h2 h)]
+  rw [if_pos (n3.pos h2), if_neg (c := W = 0 ∨ min 254 vs.length < W ∨ p = []) (by rintro (h | h | h); exact h1 (.inl h); exact h1 (.inr h); exact h2 h)]
   -- the first and the last `/`
   have last : (rd x (len x - 1) == 47) = decide (p.getLast? = some 47) := by
     have := (n3.of_eq (List.dropLast_concat_getLast h2).symm).snoc.2.1
@@ -511,14 +601,8 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
   · rw [if_neg (by simpa using h3), if_neg h3]
     exact ask _ _ 0 false Q (by omega) (by omega) rfl
 end
-theorem number_nine (path : Text) : (Volumes.number path).1 ≤ 9 := by
-  unfold Volumes.number; split
-  · split
-    · rename_i d _ h; have := UInt8.le_iff_toNat_le.1 h.2; simp only [UInt8.reduceToNat] at this; dsimp only; omega
-    · exact Nat.zero_le _
-  · exact Nat.zero_le _
 /-- a path that means something: one of the volumes, of those with a number, and fewer than 256 names of 11 bytes -/
-theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (hm : Volumes.meaning n path = some (k, dir, l)) : k < n ∧ k < 9 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
+theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (hm : Volumes.meaning n path = some (k, dir, l)) : k < n ∧ k < 254 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
   have pl : (Volumes.number path).2.length ≤ path.length := by exact number_len path
   -- the names of a short path: each 11 bytes, fewer than 256
   have ok : ∀ t l, Volumes.names t = some l → t.length < 255 → 0 < l.length ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
@@ -526,12 +610,10 @@ theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (h
     have sg := Seg.all t (by omega)
     have := names_count (t.length + 1) t t 0 (len t) 0 sg (by omega) (by omega) (by simp; omega)
     rw [h] at this; exact ⟨this.2.1, by omega, this.2.2.2⟩
-  have nn := number_nine path
-  have key : k < n ∧ k < 9 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
+  have key : k < n ∧ k < 254 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
     unfold Volumes.meaning at hm; dsimp only at hm
     have ql : (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2).length ≤ (Volumes.number path).2.length := by split <;> simp
     generalize (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2) = Q at *
-    have w9 : (if (Volumes.number path).1 = 0 ∧ n = 1 then 1 else (Volumes.number path).1) ≤ 9 := by split <;> omega
     generalize (if (Volumes.number path).1 = 0 ∧ n = 1 then 1 else (Volumes.number path).1) = W at *
     split at hm
     · simp at hm

@@ -28,18 +28,22 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
     for k in range(24):      # one name longer each time, until a line just fits: 500000 bytes and the last line
         disk(d + "/i", 8, 400, 100, files=120, one=b"A" * (k % 8 + 1) + (b"BCD"[:k // 8] if k > 7 else b"")); w = same(d + "/i"); assert w.endswith(STOP + b"\n"); full += len(w) == 500000 + len(STOP) + 1
     assert full; print(f"ok   the limits: 24 disks, on {full} a line just fits")
-    def run(cmd, *disks, most=15):
-        t = time.time(); r = subprocess.run([O + "/host", O + "/w", "+".join(disks), "100", "60"], input=cmd + b"\r", capture_output=True, timeout=60); t = time.time() - t; assert r.returncode == 0 and t < most, (cmd, t, r.stderr); return [x[1] for x in reads(r.stdout[-2 * 60 * 102:], 100)[1:-1]]
+    def run(cmd, *disks, most=15, rows=60):
+        t = time.time(); r = subprocess.run([O + "/host", O + "/w", "+".join(disks), "100", str(rows)], input=cmd + b"\r", capture_output=True, timeout=60); t = time.time() - t; assert r.returncode == 0 and t < most, (cmd, t, r.stderr); return [x[1] for x in reads(r.stdout[-2 * rows * 102:], 100)[1:-1]]
     lost = b": not there, there twice, damaged or slow; several disks: 1:/PATH"; disk(d + "/i", 1, 1, 100, 2100, one=b"OK")      # a directory of 2100 sectors: more than a program can be given
     for p in (b"L/0/", b"L/0/X", b"L/0/X/Y"): assert run(b"cat " + p, d + "/i") == [p + lost]
     assert run(b"cat L/OK", d + "/i") == []; print("ok   a directory of 2100 sectors: not opened, and its neighbour is")
     open(d + "/big", "wb").truncate(400 << 20); open(d + "/f", "wb").truncate(300 << 20); sh = lambda *c: subprocess.run(c, check=True); sh("mformat", "-F", "-c", "8", "-T", str(400 * 2048), "-h", "16", "-s", "63", "-i", d + "/big", "::"); sh("mcopy", "-i", d + "/big", d + "/f", "::/BIG.BIN")
     assert run(b"ls", d + "/big") == [b"314572800 BIG.BIN"] and run(b"cat BIG.BIN", d + "/big") == [b"BIG.BIN" + lost]; print("ok   a file of 300 MB: refused in time")
     b = bytearray(open(d + "/big", "rb").read(512)); vol = lambda name, k: (b.__setitem__(slice(32, 36), (2048 * k).to_bytes(4, "little")), open(d + "/" + name, "wb").write(b), os.truncate(d + "/" + name, k << 20), d + "/" + name)[3]
-    for n in (1, 2, 8, 9, 10, 11, 20, 254, 300):      # so many volumes; the last but one claims a sector too much, if there are two
-        v = [vol(f"v{k}", k + 1) for k in range(n)]; says = [b"%d:/ %d MiB" % (k + 1, k + 1) for k in range(min(n, 9))]
-        if n > 1: os.truncate(v[-2], (n - 1 << 20) - 512); says[n - 2:n - 1] = [b"%d:/ not opened: it claims more sectors than it has" % (n - 1)] if n < 11 else []
-        got = run(b"ls", *v); assert got == ([] if n == 1 else says[:9] + ([b"%d more volumes, without a number" % (min(n, 255) - 9)] if n > 9 else [])), (n, got)
+    for n in (1, 2, 8, 9, 10, 11, 20, 253, 254, 255, 256, 300):      # so many volumes; the last but one claims a sector too much, if there are two
+        v = [vol(f"v{k}", k + 1) for k in range(n)]; says = [b"%d:/ %d MiB" % (k + 1, k + 1) for k in range(min(n, 254))]
+        if n > 1: os.truncate(v[-2], (n - 1 << 20) - 512); says[n - 2:n - 1] = [b"%d:/ not opened: it claims more sectors than it has" % (n - 1)] if n < 256 else []
+        if n > 254: says.append(b"more volumes, without a number")
+        got = [run(b"ls | " + c, *v, rows=210) for c in (b"head -n 200", b"tail -n 200")]; assert got == ([[], []] if n == 1 else [says[:200], says[-200:]]), (n, got)
+    for n in 9, 10, 11, 99, 100, 101, 254, 255:      # a number of one, two, three digits: the file on the last volume; the only one, so that it is not found on another
+        v = [vol(f"v{k}", 1) for k in range(n - 1)] + [d + "/i"]; p = b"%d:/L/OK" % n
+        for q in (p, b"0" + p, b"%d:/L/OK" % (n - 1), b"%d:/L/OK" % (n + 1), b"1" + b"0" * 3 + p[-6:], b":/L/OK", b"%d:L/OK" % n): assert run(b"cat " + q, *v) == ([] if q in (p, p.replace(b":/", b":")) and n < 255 else [q + lost]), (n, q)
     a = vol("a", 1); os.truncate(a, (1 << 20) - 512); assert run(b"ls", a) == [b"1:/ not opened: it claims more sectors than it has"] and run(b"cat x", a) == [b"x" + lost]
     for how, disks in (("another size, says the disk", [a]), ("another size, says the firmware", [vol("a", 1) + ",4096,1,0"])):
         if "disk" in how: b[12] = 4; vol("a", 1); b[12] = 2
@@ -48,4 +52,4 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
     for n in (1, 2): disk(f"{d}/{n}", 1, 1, 100, files=30 * n, one=b"FILE%d" % n)      # nothing of one disk may be taken for the other's: the same places, other contents
     x = [everything(open(f"{d}/{n}", "rb").read(8 << 20), f"{n}:/L/", lambda p, n=n: listing(open(f"{d}/{n}", "rb").read(8 << 20), p[3:])).splitlines() for n in (1, 2)]; r = subprocess.run([O + "/host", O + "/w", f"{d}/1+{d}/2", "100", "200"], input=b"find 1:/L\rfind 2:/L\rfind 1:/L\r", capture_output=True, timeout=60); assert r.returncode == 0, r.stderr
     assert x[0] != x[1] and [l[1] for l in reads(r.stdout[-2 * 200 * 102:], 100) if l[0] == 4] == x[0] + x[1] + x[0]
-    print("ok   the list: 1 to 300 volumes (it counts to 255), and one that is not opened")
+    print("ok   the list: 1 to 300 volumes (254 have a number), and one that is not opened; a file on volume 9 to 254")

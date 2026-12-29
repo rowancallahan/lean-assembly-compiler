@@ -82,7 +82,7 @@ theorem Place.nums {t} (h : Place t) : 22020096 ≤ t ∧ t + 1048576 ≤ 293601
 theorem Past.quiet {t w c w' c'} (ht : Place t) (h : Past t w c w' c') : Quiet w c w' c' := by
   have a := ht.nums
   exact ⟨fun i hi => h.1 i (by simp only [HED, FONT] at hi; omega) (by simp only [HED, FONT, CELLS] at *; omega) (by simp only [HED, FONT, SEC] at *; omega) (by simp only [SEC, EV, QUE] at *; omega) (by simp only [SEC, EV, CACHE] at *; omega) (.inl (by simp only [SEC, EV] at *; omega)), fun i hi => h.2 i (by revert i; decide)⟩
-theorem Reads.past {L M d st cmd lim v C w c w' c' t} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (h : Reads L M d st cmd lim v C w c) (W : Past t w c w' c') (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : Reads L M d st cmd lim v C w' c' := by
+theorem Reads.past {L M d st cmd lim v C w c w' c' t} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (h : Reads L M d st cmd lim v C w c) (W : Past t w c w' c') (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : Reads L M d st cmd lim v C w' c' := by
   have q := W.quiet ht; have hr := h.room
   refine ⟨h.fixed.stay K hv q, by rw [W.2 7 (by decide)]; exact h.long, h.room, ?_, by rw [W.2 9 (by decide)]; exact h.nine, by rw [W.2 11 (by decide)]; exact h.most, by rw [W.2 16 (by decide)]; exact h.vol, by rw [W.2 25 (by decide)]; exact h.dev, by rw [W.2 24 (by decide)]; exact h.ends, h.rel.stay e⟩
   rw [slice_congr (w := w) fun i i1 i2 => q.1 i (.inr (by simp only [ST, FONT, EV] at *; omega))]; exact h.state
@@ -90,7 +90,7 @@ theorem seesStill (c c' : Cells) (v : List UInt8) (h : ∀ i ∈ still, c' i = c
   rw [g_seen _ _ _ (by have : ∀ j ∈ eyes, j < 48 := (by decide); exact this _ hi), h _ (by have : ∀ j ∈ eyes, j ∈ still := (by decide); exact this _ hi)]
 theorem g3' {w w' : Mem} (h : Keep w w') (n : Nat) (hn : n ≤ 2097152) : slice w' OUT n = slice w OUT n := h _ _ (by decide) (.inl (by simp only [OUT, CELLS]; omega))
 /-- **a directory**: `list` makes a text of the entries -/
-theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
+theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
     (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : ¬1048577 < l.length) (hr : obeys O n s (Drive.nxt x 15 0 0 (Drive.run x 12 (c 1 - 1) (Drive.cp x (0x200000 + 1) 0 (c 1 - 1) []))) = some out) :
     Ended O L M st cmd lim v n out t s c ((match O.program 12 (l.drop 1) with | none => (.no, ca) | some t => (.yes t, ca) : Found × UInt64).1, (match O.program 12 (l.drop 1) with | none => (.no, ca) | some t => (.yes t, ca) : Found × UInt64).2, C) := by
   have tn := ht.nums
@@ -163,7 +163,7 @@ theorem numbers_len : ∀ (n : Nat) (l : List UInt8), l.length = 4 * n → (numb
         have := h2 j (by omega) y (by rw [numbers] at hy; simpa using hy)
         rw [this, show 4 * (j + 1) = 4 * j + 4 by omega]; rfl
 /-- **a file**: its clusters are read, one after the other -/
-theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
+theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
     (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : 6 ≤ l.length) (hl2 : l.length ≤ 2097152) (sz z : UInt64) (hz : z = (l.getD 1 0).toUInt64 * 512) (hz0 : z ≠ 0) (hs : sz.toNat ≤ 900000) (hn : UInt64.ofNat l.length = 6 + (sz + z - 1) / z * 4)
     (hr : obeys O n s (Drive.nxt x 16 0x200000 (c 1) (Drive.ce x 46 sz [])) = some out) :
     Ended O L M st cmd lim v n out t s c ((if bringsAll O (M.dev v) z.toNat (numbers (l.drop 6)) then (.yes ((brought O (M.dev v) z.toNat (numbers (l.drop 6))).take sz.toNat), ca) else (.no, ca + 100000000) : Found × UInt64).1, (if bringsAll O (M.dev v) z.toNat (numbers (l.drop 6)) then (.yes ((brought O (M.dev v) z.toNat (numbers (l.drop 6))).take sz.toNat), ca) else (.no, ca + 100000000) : Found × UInt64).2, C) := by
@@ -253,7 +253,7 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
     rw [if_pos (by simp only [bne_iff_ne]; intro z; rw [z] at fin; simp at fin)] at g4
     exact ⟨m4, by omega, s4, _, _, d4, H4, Rd4, W, Sx (slice w3 (UInt64.toNat 0) (UInt64.toNat 0)), g4⟩
 /-- **the answer for the whole path**, a directory or a file -/
-theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
+theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h10 : c 10 = ca) (h2 : c 2 = 0) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
     (h1 : (c 1).toNat = l.length) (ho : slice s.mem OUT l.length = l) (hl : l.length ≠ 0) (hl2 : l.length ≤ 2097152) (h18 : ¬c 18 < c 19) (h17 : c 17 = if dir then 1 else 0) (hr : obeys O n s (answers c (seen c (slice s.mem OUT 8))) = some out) :
     Ended O L M st cmd lim v n out t s c ((ended O M v dir ca l).1, (ended O M v dir ca l).2, C) := by
   have S := seesStill c c (slice s.mem OUT 8) (fun _ _ => rfl)
@@ -320,7 +320,7 @@ theorem flat_nth (l : List (List UInt8)) (h : ∀ a ∈ l, a.length = 11) : ∀ 
     | succ i =>
       rw [List.flatten_cons, show 11 * (i + 1) = 11 + 11 * i by omega, ← List.drop_drop, List.drop_left' (h a (by simp)), ih (fun b hb => h b (by simp [hb])) i (by simpa using hi)]; rfl
 /-- the question about name `i`, or about the whole path, is written and asked -/
-theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
+theorem name_ask {O L M st cmd lim v n out s c x ca l C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : Sees x c) (h2 : c 2 = 0) (h10 : Drive.g x 10 = ca) (N : Named l s.mem c) (i : Nat) (hi : i ≤ l.length) (hr : obeys O n s (Drive.name x (UInt64.ofNat i) []) = some out) :
     Rounded O L M st cmd lim v n out s (set c 18 (UInt64.ofNat i)) (rounds O M lim v (if i < l.length ∨ c 17 = 1 then 10 else 8) FUEL (asking (l.take i)) 0 0 ca C) := by
   have few := N.few
@@ -480,7 +480,7 @@ theorem Named.stay {l w c w' c'} (N : Named l w c) (h : ∀ i, 4194304 ≤ i →
   refine ⟨by rw [h19]; exact N.many, f, N.long, ?_⟩
   rw [slice_congr (w := w) fun i i1 i2 => h i (by simp only [NAM] at i1; omega) (by simp only [NAM, CELLS] at *; omega) (by simp only [NAM, SEC] at *; omega) (by simp only [NAM, QUE] at *; omega) (by simp only [NAM, CACHE] at *; omega)]; exact N.names
 /-- **all names, and then what is at the path** -/
-theorem names_ok {O L M st cmd lim v out t l} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
+theorem names_ok {O L M st cmd lim v out t l} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (j : Nat) : ∀ {n s c x ca C} (i : Nat), i + j = l.length → Holds s.mem c → Reads L M s.drawn st cmd lim v C s.mem c → Sees x c → c 2 = 0 → Drive.g x 10 = ca → Named l s.mem c → (c 14).toNat = t → (c 13).toNat ≤ 1048576 → (c 17 = if dir then 1 else 0) →
       obeys O n s (Drive.name x (UInt64.ofNat i) []) = some out → Ended O L M st cmd lim v n out t s c (searching O M lim v dir l j i ca C) := by
   induction j with

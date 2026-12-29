@@ -30,7 +30,7 @@ theorem Past.off {t w c w' c'} (h : Past t w c w' c') : Off t w c w' c' := ⟨fu
 theorem Off.quiet {t w c w' c'} (ht : Place t) (h : Off t w c w' c') : Quiet w c w' c' := by
   have a := ht.nums
   exact ⟨fun i hi => h.1 i (by simp only [HED, FONT] at hi; omega) (by simp only [HED, FONT, CELLS] at *; omega) (.inr (by simp only [HED, FONT] at *; omega)) (by simp only [HED, FONT, SEC] at *; omega) (by simp only [SEC, EV, QUE] at *; omega) (by simp only [SEC, EV, CACHE] at *; omega) (.inl (by simp only [SEC, EV] at *; omega)), fun i hi => h.2 i (by revert i; decide)⟩
-theorem During.off {L M d st cmd lim C w c w' c' t} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (h : During L M d st cmd lim C w c) (W : Off t w c w' c') (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : During L M d st cmd lim C w' c' := by
+theorem During.off {L M d st cmd lim C w c w' c' t} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (h : During L M d st cmd lim C w c) (W : Off t w c w' c') (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : During L M d st cmd lim C w' c' := by
   have q := W.quiet ht; have hr := h.room
   refine ⟨h.fixed.stay K hv q, by rw [W.2 7 (by decide)]; exact h.long, h.room, ?_, by rw [W.2 9 (by decide)]; exact h.nine, by rw [W.2 11 (by decide)]; exact h.most, h.rel.stay e⟩
   rw [slice_congr (w := w) fun i i1 i2 => q.1 i (.inr (by simp only [ST, FONT, EV] at *; omega))]; exact h.state
@@ -47,7 +47,7 @@ def Listed (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : U
 theorem m_meant (c : Cells) (v : List UInt8) (h : c 4 = 10) : Drive.m (seen c v) = Drive.meant (seen c v) [] := by phase h
 theorem m_mapped (c : Cells) (v : List UInt8) (h : c 4 = 11) : Drive.m (seen c v) = Drive.name (seen c v) 0 (Drive.ce (seen c v) 25 (Drive.g (seen c v) 48) (Drive.ce (seen c v) 24 (Drive.g (seen c v) 49) [])) := by phase h
 /-- the volume and the names are known: its device is looked up, and the names are looked for -/
-theorem mapped_ok {O L M st cmd lim v n out t l C} {s : State} {cA : Cells} {ca mx w pl N df : UInt64} {x : List UInt8} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
+theorem mapped_ok {O L M st cmd lim v n out t l C} {s : State} {cA : Cells} {ca mx w pl N df : UInt64} {x : List UInt8} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem cA) (Dr : During L M s.drawn st cmd lim C s.mem cA) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (h10 : cA 10 = ca) (h2 : cA 2 = 0) (h12 : cA 12 = pl) (h13 : cA 13 = mx) (h14 : cA 14 = UInt64.ofNat t) (h15 : cA 15 = w) (hmx : mx.toNat ≤ 1048576)
     (hN : N.toNat = l.length) (hdf : df = if dir then 1 else 0) (hn : slice s.mem (OUT + 3) (asking l).length = asking l)
     (hr : obeys O n s (Drive.nxt x 11 (0x1314000 + 16 * UInt64.ofNat v) 16 (Drive.cp x (0x200000 + 3) 0x1311000 (1 + 11 * N) (Drive.ce x 16 (UInt64.ofNat v) (Drive.ce x 17 df (Drive.ce x 19 N []))))) = some out) :
@@ -124,7 +124,7 @@ theorem mapped_ok {O L M st cmd lim v n out t l C} {s : State} {cA : Cells} {ca 
 theorem tail_slice {w : Mem} {a b : List UInt8} {x : UInt8} {n : Nat} (h : slice w n a.length = a) (e : a = x :: b) : slice w (n + 1) b.length = b := by
   rw [e, List.length_cons, Nat.add_comm, slice_append] at h
   exact (List.append_inj (s₁ := slice w n 1) (s₂ := [x]) h (by rw [slice_len]; rfl)).2
-theorem look_ok {O L M st cmd lim n s c x ca C out t} {path : Text} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Dr : During L M s.drawn st cmd lim C s.mem c) (h10 : c 10 = ca)
+theorem look_ok {O L M st cmd lim n s c x ca C out t} {path : Text} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (ht : Place t) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Dr : During L M s.drawn st cmd lim C s.mem c) (h10 : c 10 = ca)
     (g31 : Drive.g x 31 = c 31) (hp : path.length < 255) (hpt : slice s.mem PTH path.length = path) (w mx tt : UInt64) (htt : tt = UInt64.ofNat t) (hmx : mx.toNat ≤ 1048576) (hr : obeys O n s (Drive.look x (UInt64.ofNat path.length) w mx tt []) = some out) :
     (Lists O M path ∧ Listed O L M st cmd lim n out t s c C) ∨ (¬Lists O M path ∧ Looked O L M st cmd lim n out t mx w (UInt64.ofNat path.length) s c (lookAt O M lim path ca C)) := by
   have hl := heads_len M.vols T.sound

@@ -408,13 +408,7 @@ theorem tell_good (es : List (List UInt8)) : ∀ n k lost, Lines (Dir.tell n k l
     repeat' split
     all_goals first | exact ih _ _ _ | exact (entry_good _ _).append (ih _ _ _)
 theorem last_number (p : Text) (h : p.getLast? = some 47) (h0 : (Volumes.number p).2 ≠ []) : (Volumes.number p).2.getLast? = some 47 := by
-  have k : ∃ a, p = a ++ (Volumes.number p).2 := by
-    unfold Volumes.number; split
-    · rename_i d t; split
-      · exact ⟨[d, 58], rfl⟩
-      · exact ⟨[], rfl⟩
-    · exact ⟨[], rfl⟩
-  obtain ⟨a, e⟩ := k; rw [e, List.getLast?_append] at h; cases q : (Volumes.number p).2.getLast? with
+  obtain ⟨a, e, _⟩ := Path.number_cut p; rw [e, List.getLast?_append] at h; cases q : (Volumes.number p).2.getLast? with
   | none => exact absurd (List.getLast?_eq_none_iff.1 q) h0
   | some c => rw [q] at h; simpa using h
 theorem look_good (vs : List Volumes.Volume) (p : Text) (hp : Path vs p) (u : Text) (h : Volumes.look vs p = some u) : Lines u := by

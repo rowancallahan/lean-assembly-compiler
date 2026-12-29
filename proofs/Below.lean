@@ -115,15 +115,9 @@ theorem names_seen (n : Nat) : ∀ (t : Text) (l : List (List UInt8)), t.length 
     · rw [List.mapM_cons] at h; obtain ⟨a, h1, _⟩ := Option.bind_eq_some_iff.1 h; exact name_seen h1
 theorem meaning_seen (n : Nat) (path : Text) (r) (h : Volumes.meaning n path = some r) : Tree.Visible path := by
   have num : Tree.Visible (Volumes.number path).2 → Tree.Visible path := by
-    unfold Volumes.number; split
-    · rename_i d t; split
-      · rename_i q; intro s c hc; rcases List.mem_cons.1 hc with rfl | hc
-        · simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
-        · rcases List.mem_cons.1 hc with rfl | hc
-          · decide
-          · exact s c hc
-      · exact id
-    · exact id
+    obtain ⟨a, e, ha⟩ := Path.number_cut path; intro s c hc; rw [e] at hc; rcases List.mem_append.1 hc with hc | hc
+    · have := ha c hc; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
+    · exact s c hc
   refine num ?_
   unfold Volumes.meaning at h; dsimp only at h
   generalize (Volumes.number path).2 = p at *; generalize (if (Volumes.number path).1 = 0 ∧ n = 1 then 1 else (Volumes.number path).1) = k at h

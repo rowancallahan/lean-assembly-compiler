@@ -5,7 +5,7 @@ namespace Base
 open Volumes (Volume)
 open Tree (enc question Path one_ok)
 /-- the places and cells that hold what `During` speaks of have not changed -/
-theorem During.quiet {L M d st cmd lim C w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (h : During L M d st cmd lim C w c) (q : Quiet w c w' c') (q11 : c' 11 = c 11) (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : During L M d st cmd lim C w' c' := by
+theorem During.quiet {L M d st cmd lim C w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (h : During L M d st cmd lim C w c) (q : Quiet w c w' c') (q11 : c' 11 = c 11) (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → w' i = w i) : During L M d st cmd lim C w' c' := by
   have hr := h.room
   refine ⟨h.fixed.stay K hv q, by rw [q.2 7 (by decide)]; exact h.long, h.room, ?_, by rw [q.2 9 (by decide)]; exact h.nine, by rw [q11]; exact h.most, h.rel.stay e⟩
   rw [slice_congr (w := w) fun i i1 i2 => q.1 i (.inr (by simp only [ST, FONT, EV] at *; omega))]; exact h.state
@@ -26,7 +26,7 @@ def Off' (t : Nat) (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop :=
 theorem Off'.trans {t a b c d e f} (h : Off' t a b c d) (h' : Off t c d e f) : Off' t a b e f := ⟨fun i h1 h2 h3 h4 h5 h6 h7 => (h'.1 i h1 h2 (h3.imp (fun h => Nat.lt_trans h (by decide)) id) h4 h5 h6 h7).trans (h.1 i h1 h2 h3 h4 h5 h6 h7), fun i hi => (h'.2 i hi).trans (h.2 i hi)⟩
 theorem TXT_place : Place TXT := ⟨by decide, by decide⟩
 /-- the next directory is looked at; then comes `tree` -/
-theorem dirs_look {O L M st cmd lim n s c v C out k room p todo done ca} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (hr : Goes O n out s c v) (Dr : During L M s.drawn st cmd lim C s.mem c)
+theorem dirs_look {O L M st cmd lim n s c v C out k room p todo done ca} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (hr : Goes O n out s c v) (Dr : During L M s.drawn st cmd lim C s.mem c)
     (W : Walking k room (p :: todo) done ca s.mem c v) (hp : Path M.vols p) :
     ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ During L M s.drawn st cmd lim (lookAt O M lim p ca C).2.2 s2.mem c2 ∧ Off' TXT s.mem c s2.mem c2 ∧ Sees x c2 ∧ c2 10 = (lookAt O M lim p ca C).2.1 ∧
       slice s2.mem TXT ((seenText (lookAt O M lim p ca C).1).getD []).length = (seenText (lookAt O M lim p ca C).1).getD [] ∧
@@ -196,7 +196,7 @@ theorem enc_no {vs : List Volume} {l : List Text} (h : ∀ q ∈ l, Path vs q) :
   · exact (h q q1).1.no.2 q2
   · simp at q2
 /-- **all directories of `find`** -/
-theorem walk_ok {O L M st cmd lim out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (k : Nat) : ∀ {n s c v C room ls done ca}, Goes O n out s c v → During L M s.drawn st cmd lim C s.mem c →
+theorem walk_ok {O L M st cmd lim out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (k : Nat) : ∀ {n s c v C room ls done ca}, Goes O n out s c v → During L M s.drawn st cmd lim C s.mem c →
     Walking k room ls done ca s.mem c v → k < 1000 → ls ≠ [] → (∀ q ∈ ls, Path M.vols q) → (enc ls).length + room ≤ 501000 → done.length + room ≤ 500000 → Walked O L M st cmd lim n out s.drawn (c 32).toNat ((finding O M lim (k + 1) room ls ca C).map (done ++ ·)) := by
   induction k using Nat.strongRecOn with
   | _ k ih =>

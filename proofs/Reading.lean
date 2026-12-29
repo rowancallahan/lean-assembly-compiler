@@ -4,7 +4,7 @@ import Tree
 /-! # `drive` reads the disk. What it does as a function: which sectors it reads and keeps, how much work that is, and where it gives up -/
 namespace Base
 open Volumes (Volume)
-/-- what the start found: the volumes; of the nine with a number the device, and the first sector behind the tables -/
+/-- what the start found: the volumes; of those with a number the device, and the first sector behind the tables -/
 structure Machine where
   vols : List Volume
   dev : Nat → UInt64
@@ -41,23 +41,23 @@ def MAP : Nat := 0x1314000
 def QUE : Nat := 0x1600000
 def CACHE : Nat := 0x1C00000
 /-- the heads of the volumes, as `path` gets them -/
-def heads (vs : List Volume) : List UInt8 := vs.length.toUInt8 :: (vs.take 9).flatMap Path.info
+def heads (vs : List Volume) : List UInt8 := vs.length.toUInt8 :: (vs.take 254).flatMap Path.info
 /-- what the start left, and no command changes: the picture so far, the heads and the devices -/
 structure Fixed (L : Look) (M : Machine) (d : List (Nat × Nat × List UInt8)) (w : Mem) (c : Cells) : Prop where
   pic : Kept' L d w c
-  long : (c 31).toNat = 1 + 15 * min 9 M.vols.length
+  long : (c 31).toNat = 1 + 15 * min 254 M.vols.length
   head : slice w HED (heads M.vols).length = heads M.vols
-  map : ∀ k < min 9 M.vols.length, slice w (MAP + 16 * k) 16 = word (M.dev k) ++ word (M.ends k)
+  map : ∀ k < min 254 M.vols.length, slice w (MAP + 16 * k) 16 = word (M.dev k) ++ word (M.ends k)
 /-- the places and cells that no command changes -/
 def Quiet (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop := (∀ i, HED ≤ i ∧ i < SEC ∨ FONT ≤ i ∧ i < EV → w' i = w i) ∧ ∀ i ∈ [5, 6, 7, 9, 31, 33, 34, 36, 37], c' i = c i
 theorem Quiet.trans {a b c d e f} (h : Quiet a b c d) (h' : Quiet c d e f) : Quiet a b e f := ⟨fun i hi => (h'.1 i hi).trans (h.1 i hi), fun i hi => (h'.2 i hi).trans (h.2 i hi)⟩
-theorem heads_len (vs : List Volume) (h : ∀ D ∈ vs, Path.Sound D) : (heads vs).length = 1 + 15 * min 9 vs.length := by unfold heads; rw [List.length_cons, Path.sizes_len vs h]; omega
+theorem heads_len (vs : List Volume) (h : ∀ D ∈ vs, Path.Sound D) : (heads vs).length = 1 + 15 * min 254 vs.length := by unfold heads; rw [List.length_cons, Path.sizes_len vs h]; omega
 theorem Kept'.stay {L d w c w' c'} (K : L.Ok) (P : Kept' L d w c) (Q : Quiet w c w' c') : Kept' L d w' c' := by
   have g := K.grid
   have so : slice w' OLD (L.r.toNat * L.row) = slice w OLD (L.r.toNat * L.row) := slice_congr fun i i1 i2 => Q.1 i (.inr (by simp only [FONT, OLD, EV] at *; omega))
   refine ⟨P.looks.stay K.small (Q.2 5 (by decide)) (Q.2 6 (by decide)) (Q.2 33 (by decide)) (Q.2 34 (by decide)) (Q.2 36 (by decide)) fun i i1 i2 => Q.1 i (.inr (by simp only [FONT, OLD, EV] at *; omega)), ?_, P.around⟩
   rw [so, Q.2 37 (by decide)]; exact P.below
-theorem Fixed.stay {L M d w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (F : Fixed L M d w c) (Q : Quiet w c w' c') : Fixed L M d w' c' := by
+theorem Fixed.stay {L M d w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (F : Fixed L M d w c) (Q : Quiet w c w' c') : Fixed L M d w' c' := by
   refine ⟨F.pic.stay K Q, by rw [Q.2 31 (by decide)]; exact F.long, ?_, fun k hk => ?_⟩
   · rw [slice_congr (w := w) fun i i1 i2 => Q.1 i (.inl (by simp only [HED, SEC] at *; omega))]; exact F.head
   · rw [slice_congr (w := w) fun i i1 i2 => Q.1 i (.inl (by simp only [HED, MAP, SEC] at *; omega))]; exact F.map k hk
@@ -66,7 +66,7 @@ def Mark (w : Mem) (j : Nat) (a b : UInt64) : Prop := slice w (CACHE + 1024 * j)
 /-- the memory holds the kept sectors `C` of command `cmd`, and all other marks are older -/
 def Rel (M : Machine) (cmd : UInt64) (C : Cache) (w : Mem) : Prop := ∀ j < 4096, ∃ a b, Mark w j a b ∧ a.toNat < cmd.toNat * 256 + 256 ∧
   match C j with
-  | some (v, s) => v.toNat < 9 ∧ a.toNat = cmd.toNat * 256 + v.toNat ∧ b = s ∧ slice w (CACHE + 1024 * j + 16) 512 = sector M v.toNat s
+  | some (v, s) => v.toNat < 254 ∧ a.toNat = cmd.toNat * 256 + v.toNat ∧ b = s ∧ slice w (CACHE + 1024 * j + 16) 512 = sector M v.toNat s
   | none => a.toNat < cmd.toNat * 256
 theorem word_inj {a b : UInt64} (h : word a = word b) : a = b := UInt64.toNat_inj.1 (by rw [← word_nat, h, word_nat])
 /-- for the next command all of them are old -/
@@ -84,7 +84,7 @@ structure Steady (O : Outside) (M : Machine) : Prop where
   few : M.vols.length ≤ 255
   sound : ∀ D ∈ M.vols, Path.Sound D
   long : ∀ d s n l, O.fetch d s n = some l → l.length = n
-  same : ∀ v < min 9 M.vols.length, ∀ D, M.vols[v]? = some D → Volumes.refused D = none → ∀ s n l, O.fetch (low (M.dev v)) s (n * 512) = some l → l = (List.range' s n).flatMap D.sector
+  same : ∀ v < min 254 M.vols.length, ∀ D, M.vols[v]? = some D → Volumes.refused D = none → ∀ s n l, O.fetch (low (M.dev v)) s (n * 512) = some l → l = (List.range' s n).flatMap D.sector
 /-- while the disk is read for command `cmd`, on volume `v`; `st`: the state of `step`; `C`: the kept sectors -/
 structure Reads (L : Look) (M : Machine) (d : List (Nat × Nat × List UInt8)) (st : List UInt8) (cmd lim : UInt64) (v : Nat) (C : Cache) (w : Mem) (c : Cells) : Prop where
   fixed : Fixed L M d w c
@@ -105,7 +105,7 @@ theorem Within.trans {a b c d e f} (h : Within a b c d) (h' : Within c d e f) : 
 theorem Within.refl (w c) : Within w c w c := ⟨fun _ _ _ _ _ _ => rfl, fun _ _ => rfl⟩
 theorem Within.quiet {w c w' c'} (h : Within w c w' c') : Quiet w c w' c' :=
   ⟨fun i hi => h.1 i (by simp only [HED, FONT] at hi; omega) (by simp only [HED, FONT, CELLS] at *; omega) (by simp only [HED, FONT, SEC] at *; omega) (by simp only [SEC, EV, QUE] at *; omega) (by simp only [SEC, EV, CACHE] at *; omega), fun i hi => h.2 i (by revert i; decide)⟩
-theorem Reads.stay {L M d st cmd lim v C C' w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (h : Reads L M d st cmd lim v C w c) (W : Within w c w' c') (r : Rel M cmd C' w') : Reads L M d st cmd lim v C' w' c' := by
+theorem Reads.stay {L M d st cmd lim v C C' w c w' c'} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (h : Reads L M d st cmd lim v C w c) (W : Within w c w' c') (r : Rel M cmd C' w') : Reads L M d st cmd lim v C' w' c' := by
   have q := W.quiet; have hr := h.room
   refine ⟨h.fixed.stay K hv q, by rw [W.2 7 (by decide)]; exact h.long, h.room, ?_, by rw [W.2 9 (by decide)]; exact h.nine, by rw [W.2 11 (by decide)]; exact h.most, by rw [W.2 16 (by decide)]; exact h.vol, by rw [W.2 25 (by decide)]; exact h.dev, by rw [W.2 24 (by decide)]; exact h.ends, r⟩
   rw [slice_congr (w := w) fun i i1 i2 => q.1 i (.inr (by simp only [ST, FONT, EV] at *; omega))]; exact h.state
@@ -263,7 +263,7 @@ theorem num_lt (l : List UInt8) : (num l).toNat < 4294967296 := by
 /-- `drive` asks again, with a longer question -/
 def Again (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (v n : Nat) (out : State × List UInt8) (s : State) (c : Cells) (p k t ca : UInt64) (q : List UInt8) (C : Cache) : Prop :=
   ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Reads L M s.drawn st cmd lim v C s2.mem c2 ∧ Within s.mem c s2.mem c2 ∧ Sees x c2 ∧ c2 2 = 0 ∧ slice s2.mem QUE q.length = q ∧ obeys O m s2 (Drive.ask x p (UInt64.ofNat q.length) k t ca []) = some out
-theorem again {O L M st cmd lim v n out s c p k t ca q C x} (K : L.Ok) (hv : (heads M.vols).length ≤ 1000) (R : Ours O) (sn : UInt64) (hs : sn.toNat < 4294967296) (H : Holds s.mem c) (S : Sees x c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h2 : c 2 = 0)
+theorem again {O L M st cmd lim v n out s c p k t ca q C x} (K : L.Ok) (hv : (heads M.vols).length ≤ 4000) (R : Ours O) (sn : UInt64) (hs : sn.toNat < 4294967296) (H : Holds s.mem c) (S : Sees x c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h2 : c 2 = 0)
     (h24 : Drive.g x 24 = c 24) (h20 : Drive.g x 20 = UInt64.ofNat q.length) (h23 : Drive.g x 23 = p) (h21 : Drive.g x 21 = k) (h22 : Drive.g x 22 = t) (hq : slice s.mem QUE q.length = q) (hl : q.length ≤ 1048576) (hd : (sector M v sn).length = 512)
     (hc : slice s.mem (CACHE + 1024 * (sn.toNat % 4096) + 16) 512 = sector M v sn) (hr : obeys O n s (Drive.more x sn ca []) = some out) :
     Again O L M st cmd lim v n out s c p k (if sn < M.ends v then t + 1 else t) ca (q ++ Fat.be4 sn.toNat ++ sector M v sn) C := by
@@ -273,7 +273,7 @@ theorem again {O L M st cmd lim v n out s c p k t ca q C x} (K : L.Ok) (hv : (he
   exact ⟨m, hm, ⟨w', s.drawn⟩, c, x, rfl, e1, Rd.stay K hv W (Rd.rel.stay fun i i1 _ => e3 i (by simp only [CACHE] at i1; omega) (.inr (by simp only [CACHE, QUE] at *; omega))), W, S, h2, e2, e4⟩
 theorem Rel.put {M cmd C w w' j x} (h : Rel M cmd C w) (hj : j < 4096) (e : ∀ i, CACHE ≤ i → i < CACHE + 4194304 → i < CACHE + 1024 * j ∨ CACHE + 1024 * j + 1024 ≤ i → w' i = w i)
     (n : ∃ a b, Mark w' j a b ∧ a.toNat < cmd.toNat * 256 + 256 ∧ match x with
-      | some (v, s) => v.toNat < 9 ∧ a.toNat = cmd.toNat * 256 + v.toNat ∧ b = s ∧ slice w' (CACHE + 1024 * j + 16) 512 = sector M v.toNat s
+      | some (v, s) => v.toNat < 254 ∧ a.toNat = cmd.toNat * 256 + v.toNat ∧ b = s ∧ slice w' (CACHE + 1024 * j + 16) 512 = sector M v.toNat s
       | none => a.toNat < cmd.toNat * 256) : Rel M cmd (C.put j x) w' := fun k hk => by
   unfold Cache.put
   by_cases q : k = j
@@ -285,7 +285,7 @@ theorem Rel.put {M cmd C w w' j x} (h : Rel M cmd C w) (hj : j < 4096) (e : ∀ 
     rw [s 16 512 (by decide)]; exact h2
 theorem low_sec : low 0x1320000 = SEC := rfl
 theorem low_512 : low 512 = 512 := rfl
-theorem sect_ok {O L M st cmd lim v n out s c p k t ca q C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
+theorem sect_ok {O L M st cmd lim v n out s c p k t ca q C} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (sn : UInt64) (hs : sn.toNat < 4294967296) (hr : Goes O n out s c (slice s.mem (CACHE + 1024 * (sn.toNat % 4096)) 16)) (h4 : c 4 = 13) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (h2 : c 2 = 0)
     (h47 : c 47 = sn) (h10 : c 10 = ca) (h20 : c 20 = UInt64.ofNat q.length) (h23 : c 23 = p) (h21 : c 21 = k) (h22 : c 22 = t) (hq : slice s.mem QUE q.length = q) (hl : q.length ≤ 1048576) :
     if C (sn.toNat % 4096) = some (UInt64.ofNat v, sn) then Again O L M st cmd lim v n out s c p k (if sn < M.ends v then t + 1 else t) ca (q ++ Fat.be4 sn.toNat ++ sector M v sn) C
@@ -402,7 +402,7 @@ theorem sect_ok {O L M st cmd lim v n out s c p k t ca q C} (K : L.Ok) (R : Ours
     rw [r4] at u1 u3
     exact ⟨m2, by omega, s2, c2, x2, u1, u2, u3, W.trans u4, u5⟩
 theorem proper_iff (l : List UInt8) : proper l = true ↔ l.length ≠ 0 ∧ (l.getD 0 0 = 2 ∨ l.getD 0 0 = 1 ∧ l.length = 5) := by unfold proper; exact decide_eq_true_iff
-theorem rounds_ok {O L M st cmd lim v out p} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
+theorem rounds_ok {O L M st cmd lim v out p} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (hvv : v < min 254 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (hp : low p ≠ 15) (f : Nat) : ∀ {n s c x q k t ca C}, Holds s.mem c → Reads L M s.drawn st cmd lim v C s.mem c → Sees x c → c 2 = 0 → slice s.mem QUE q.length = q → q.length < 2097152 → 1048576 < q.length + 516 * f →
       obeys O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) = some out → Rounded O L M st cmd lim v n out s c (rounds O M lim v p f q k t ca C) := by
   induction f with

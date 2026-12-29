@@ -18,10 +18,10 @@ theorem upTo_succ (O : Outside) (devs : List Device) (k : Nat) (h : k < devs.len
   rw [List.take_succ, e, List.filterMap_append]; cases hv : volumeOf O k devs[k] <;> simp [hv]
 /-- a new entry is written down: `a`, `b` the two pieces of what `path` gets to know, and where the volume is, if it can be read -/
 theorem entry_ok {O S devs w0 k w c} (h : Scanned O S devs w0 k w c) (hk : k < devs.length) (e : Volume × UInt64 × UInt64) (hv : volumeOf O k devs[k] = some e) (w' : Mem) (c' : Cells) (hc : ∀ i, i ∉ [0, 1, 2, 4, 25, 43, 44, 31, 39] → c' i = c i)
-    (h39 : (c' 39).toNat = min 255 ((upTo O devs k).length + 1)) (h31 : (c' 31).toNat = 1 + 15 * min 9 ((upTo O devs k).length + 1))
+    (h39 : (c' 39).toNat = min 255 ((upTo O devs k).length + 1)) (h31 : (c' 31).toNat = 1 + 15 * min 254 ((upTo O devs k).length + 1))
     (hw : ∀ i, INFO + 26 ≤ i → i < HED ∨ SEC + 65536 ≤ i → w' i = w i) (h0 : slice w' HED 1 = [(min 255 ((upTo O devs k).length + 1)).toUInt8])
-    (old : ∀ i, HED + 1 ≤ i ∧ i < HED + (1 + 15 * min 9 (upTo O devs k).length) ∨ MAP ≤ i ∧ i < MAP + 16 * min 9 (upTo O devs k).length ∨ MAP + 16 * min 9 ((upTo O devs k).length + 1) ≤ i ∧ i < MAP + 144 → w' i = w i)
-    (new : (upTo O devs k).length < 9 → slice w' (HED + (1 + 15 * (upTo O devs k).length)) 15 = Path.info e.1 ∧ slice w' (MAP + 16 * (upTo O devs k).length) 16 = word e.2.1 ++ word e.2.2) : Scanned O S devs w0 (k + 1) w' c' := by
+    (old : ∀ i, HED + 1 ≤ i ∧ i < HED + (1 + 15 * min 254 (upTo O devs k).length) ∨ MAP ≤ i ∧ i < MAP + 16 * min 254 (upTo O devs k).length ∨ MAP + 16 * min 254 ((upTo O devs k).length + 1) ≤ i ∧ i < MAP + 4064 → w' i = w i)
+    (new : (upTo O devs k).length < 254 → slice w' (HED + (1 + 15 * (upTo O devs k).length)) 15 = Path.info e.1 ∧ slice w' (MAP + 16 * (upTo O devs k).length) 16 = word e.2.1 ++ word e.2.2) : Scanned O S devs w0 (k + 1) w' c' := by
   have eq : upTo O devs (k + 1) = upTo O devs k ++ [e] := by rw [upTo_succ _ _ _ hk, hv]; rfl
   have ll : (upTo O devs (k + 1)).length = (upTo O devs k).length + 1 := by rw [eq]; simp
   have H := h.head; have F := h.free; have MP := h.map
@@ -33,11 +33,11 @@ theorem entry_ok {O S devs w0 k w c} (h : Scanned O S devs w0 k w c) (hk : k < d
   all_goals generalize upTo O devs k = E at *
   · rw [slice_append] at H
     have H2 := (List.append_inj (s₁ := slice w HED 1) (s₂ := [(min 255 E.length).toUInt8]) H (by rw [slice_len]; rfl)).2
-    have o1 : slice w' (HED + 1) (15 * min 9 E.length) = (E.take 9).flatMap fun e => Path.info e.1 := by rw [slice_congr (w := w) fun i i1 i2 => old i (.inl (by omega))]; exact H2
+    have o1 : slice w' (HED + 1) (15 * min 254 E.length) = (E.take 254).flatMap fun e => Path.info e.1 := by rw [slice_congr (w := w) fun i i1 i2 => old i (.inl (by omega))]; exact H2
     rw [slice_append, h0]
-    by_cases q : E.length < 9
-    · rw [show 15 * min 9 (E.length + 1) = 15 * min 9 E.length + 15 by omega, slice_append, o1, show HED + 1 + 15 * min 9 E.length = HED + (1 + 15 * E.length) by omega, (new q).1, List.take_of_length_le (l := E) (by omega), List.take_of_length_le (by simp; omega), List.flatMap_append]; simp
-    · rw [show min 9 (E.length + 1) = min 9 E.length by omega, o1, List.take_append_of_le_length (by omega)]; rfl
+    by_cases q : E.length < 254
+    · rw [show 15 * min 254 (E.length + 1) = 15 * min 254 E.length + 15 by omega, slice_append, o1, show HED + 1 + 15 * min 254 E.length = HED + (1 + 15 * E.length) by omega, (new q).1, List.take_of_length_le (l := E) (by omega), List.take_of_length_le (by simp; omega), List.flatMap_append]; simp
+    · rw [show min 254 (E.length + 1) = min 254 E.length by omega, o1, List.take_append_of_le_length (by omega)]; rfl
   · intro j hj
     by_cases q : j < E.length
     · rw [slice_congr (w := w) fun i i1 i2 => old i (.inr (.inl (by omega))), List.getD_eq_getElem?_getD, List.getElem?_append_left q, ← List.getD_eq_getElem?_getD]; exact MP j (by omega)
@@ -174,7 +174,7 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
   have F3 : ∀ L, allFine O (write (write s.mem (CELLS + 312) (word l)) HED [(min 255 (E.length + 1)).toUInt8], set c 39 l) L → allFine O (s.mem, c) (.ce 39 l :: .cp (0x1200000 + 312) 0x1312000 1 :: L) := fun L hL =>
     ⟨by show UInt64.toNat 39 < 48; decide, fun _ => ⟨.inl (by rw [lH]; decide), fun _ => by
       have := A2; rw [effect, effect, effect] at this; rw [this]; exact hL⟩⟩
-  have big : (8 < c 39) = (8 < (c 39).toNat) := by rw [lt64]; rfl
+  have big : (253 < c 39) = (253 < (c 39).toNat) := by rw [lt64]; rfl
   split at hr
   · rename_i b
     rw [big, h39] at b
@@ -195,13 +195,13 @@ theorem volume_ok {O S devs w0 k n s c v out} (R : Ours O) (hk : k < devs.length
       (fun i i1 i2 => W i i1 (by simp only [HED, SEC] at *; omega)) hd (fun i hi => W i (by simp only [INFO, HED, MAP] at *; omega) (by simp only [HED, MAP] at *; omega)) (fun z => by omega), g⟩
   rename_i b
   rw [big, h39] at b
-  have m9 : min 9 E.length = E.length := by omega
+  have m9 : min 254 E.length = E.length := by omega
   rw [m9] at h31
   have hn : (0x1312000 + c 31).toNat = HED + (1 + 15 * E.length) := by rw [UInt64.toNat_add, h31, show UInt64.toNat 0x1312000 = 19996672 by decide]; simp only [HED]; omega
   have hn8 : (0x1312000 + c 31 + 8).toNat = HED + (1 + 15 * E.length) + 8 := by rw [UInt64.toNat_add, hn, show UInt64.toNat 8 = 8 from rfl]; simp only [HED]; omega
   have lh : low (0x1312000 + c 31) = HED + (1 + 15 * E.length) := by rw [low_of _ (by rw [hn]; simp only [HED]; omega), hn]
   have lh8 : low (0x1312000 + c 31 + 8) = HED + (1 + 15 * E.length) + 8 := by rw [low_of _ (by rw [hn8]; simp only [HED]; omega), hn8]
-  have h15 : (c 31 + 15).toNat = 1 + 15 * min 9 (E.length + 1) := by rw [UInt64.toNat_add, h31, show UInt64.toNat 15 = 15 from rfl]; omega
+  have h15 : (c 31 + 15).toNat = 1 + 15 * min 254 (E.length + 1) := by rw [UInt64.toNat_add, h31, show UInt64.toNat 15 = 15 from rfl]; omega
   rw [dev_app] at hr
   split at h2
   · rename_i z

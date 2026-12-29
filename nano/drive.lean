@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
--- drive: what the machine does next. It is started again and again by a small base (start/base.h), which decides nothing: it does what the records say, one after the other. All that is large stays in the base's memory; here come only numbers and a few bytes.
+-- drive: what the machine does next. It is started again and again by a small base (start/base.lean), which decides nothing: it does what the records say, one after the other. All that is large stays in the base's memory; here come only numbers and a few bytes.
 -- Input: 48 cells of 8 bytes, low one first; then the bytes that were asked for (from 384 on). Cells: 0 the last program gave up, 1 the length of its output, 2 how many sectors could not be read, 3 the key; the others are ours, see below
 -- Output: records of 16 bytes, three numbers a b c of 4 bytes and a fourth: 1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read c bytes from sector b of device a to sEC   5 wait for a key
 --   6 + 256 * z: copy c lines of z bytes from a to the screen, from line b on   7 halt. The last record is always 3 with program 15, this one, or 7
@@ -184,7 +184,7 @@ def device (x : List UInt8) (o : List UInt8) : List UInt8 :=
 def like (x : List UInt8) : UInt64 :=
   let k := rd x 396;
   if rd x 894 == 0x55 && rd x 895 == 0xAA && rd x 395 == 0 && (k == 2 || k == 4 || k == 8 || k == 16) && rd x 400 != 0 && rd x 401 == 0 && rd x 402 == 0 && rd x 406 == 0 && rd x 407 == 0 then 1 else 0
--- what `path` gets to know of a volume, 15 bytes; which device it is, and where its tables end. Only the first 9 have a number
+-- what `path` gets to know of a volume, 15 bytes; which device it is, and where its tables end. Only the first 254 have a number
 def volume (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 25;
   let v := g x 39;
@@ -192,7 +192,7 @@ def volume (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let h := g x 31;
   if g x 2 == 0 && like x == 0 then dev x (i + 1) (g x 42) (g x 7) o else
   let q := cp x (cEL x + 312) (hED x) 1 (ce x 39 (least x (v + 1) 255) o);
-  if 8 < v then dev x (i + 1) (g x 42) (g x 7) q else
+  if 253 < v then dev x (i + 1) (g x 42) (g x 7) q else
   dev x (i + 1) (g x 42) (g x 7) (ce x 31 (h + 15) (
     if g x 2 == 0 then
       pk x (mAP x + 16 * v + 8) (rd x 398 + rd x 399 * 256 + rd x 400 * l4 x 420) (pk x (mAP x + 16 * v) i

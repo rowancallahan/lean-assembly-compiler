@@ -175,19 +175,19 @@ theorem steady {O S devs w0} (B : Booted O S devs w0) : Steady O (machine O devs
       have few := B.few
       rw [dv]; dsimp only; rw [show low (UInt64.ofNat i) = i by rw [low_of _ (by simp; omega)]; simp; omega]
       exact B.same i hi b5
-theorem heads_small {O devs S w0} (B : Booted O S devs w0) : (heads (machine O devs).vols).length ≤ 1000 := by rw [heads_len _ (steady B).sound]; omega
+theorem heads_small {O devs S w0} (B : Booted O S devs w0) : (heads (machine O devs).vols).length ≤ 4000 := by rw [heads_len _ (steady B).sound]; omega
 theorem scanned_rest {O S devs w0 w c d} (B : Booted O S devs w0) (Sc : Scanned O S devs w0 devs.length w c) (dark : ∀ Y X, Y < S.look.high → X < S.look.wide → lit d Y X = some 0) : Rest S.look (machine O devs) d 0 w c := by
   have vl : (machine O devs).vols.length = min 255 (upTo O devs devs.length).length := by unfold machine; dsimp only; rw [List.length_map, upTo_all, List.length_take]
-  have m9 : min 9 (machine O devs).vols.length = min 9 (upTo O devs devs.length).length := by omega
+  have m9 : min 254 (machine O devs).vols.length = min 254 (upTo O devs devs.length).length := by omega
   have ft := B.font'
   have fo : slice w (FONT + 2) S.font.length = S.font := by
     have := congrArg (List.drop 2) B.font; rw [slice_drop _ _ _ _ (by omega), show 2 + S.font.length - 2 = S.font.length by omega] at this
     rw [slice_congr (w := w0) fun i i1 i2 => Sc.same i (by simp only [FONT, INFO] at *; omega) (.inr (by simp only [FONT, SEC] at *; omega)) (.inl (by simp only [FONT, ST] at *; omega))]; exact this
   have kept : Kept' S.look d w c := ⟨⟨Sc.cols, Sc.rows, Sc.w1, Sc.h1, Sc.red, fo⟩, fun h => absurd Sc.dark h, fun Y X y x _ => dark Y X y x⟩
   refine ⟨kept, ⟨kept, by rw [m9]; exact Sc.heads, ?_, fun k hk => ?_⟩, Sc.cmd, fun j hj => ⟨0, 0, ⟨?_, ?_⟩, by decide⟩⟩
-  · have hh : heads (machine O devs).vols = (min 255 (upTo O devs devs.length).length).toUInt8 :: ((upTo O devs devs.length).take 9).flatMap fun e => Path.info e.1 := by
-      unfold heads; rw [vl]; congr 1; unfold machine; dsimp only; rw [upTo_all, ← List.map_take, List.take_take, show min 9 255 = 9 from rfl, List.flatMap_map]
-    have hl : (heads (machine O devs).vols).length = 1 + 15 * min 9 (upTo O devs devs.length).length := by rw [heads_len _ (steady B).sound, m9]
+  · have hh : heads (machine O devs).vols = (min 255 (upTo O devs devs.length).length).toUInt8 :: ((upTo O devs devs.length).take 254).flatMap fun e => Path.info e.1 := by
+      unfold heads; rw [vl]; congr 1; unfold machine; dsimp only; rw [upTo_all, ← List.map_take, List.take_take, show min 254 255 = 254 from rfl, List.flatMap_map]
+    have hl : (heads (machine O devs).vols).length = 1 + 15 * min 254 (upTo O devs devs.length).length := by rw [heads_len _ (steady B).sound, m9]
     rw [hl, hh]; exact Sc.head
   · rw [m9] at hk; rw [Sc.map k hk]
     have g : (found O devs).getD k (unread, 0, 0) = (upTo O devs devs.length).getD k (unread, 0, 0) := by rw [upTo_all, List.getD_eq_getElem?_getD, List.getElem?_take, if_pos (by omega), ← List.getD_eq_getElem?_getD]

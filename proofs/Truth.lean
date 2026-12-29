@@ -162,7 +162,7 @@ theorem number_nat (a b c d : UInt8) : low (a.toUInt64 * 16777216 + b.toUInt64 *
     unfold Fat.nr; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt8.toNat_toUInt64, UInt64.reduceToNat]; omega
   rw [low_of _ (by rw [e]; unfold Fat.nr; omega), e]
 /-- the sectors that were read one after the other are those of the file -/
-theorem brought_true (T : Steady O M) (hv : v < min 9 M.vols.length) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none) (per k : Nat) : ∀ t : List UInt8, t.length = 4 * k → bringsAll O (M.dev v) (per * 512) (numbers t) = true → brought O (M.dev v) (per * 512) (numbers t) = Fat.join D.sector per t := by
+theorem brought_true (T : Steady O M) (hv : v < min 254 M.vols.length) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none) (per k : Nat) : ∀ t : List UInt8, t.length = 4 * k → bringsAll O (M.dev v) (per * 512) (numbers t) = true → brought O (M.dev v) (per * 512) (numbers t) = Fat.join D.sector per t := by
   induction k with
   | zero => intro t h _; rw [List.eq_nil_of_length_eq_zero (l := t) (by omega)]; rfl
   | succ k ih =>
@@ -197,7 +197,7 @@ def Says (vs : List Volume) (path : Text) : Found → Prop
   | .no => True
   | .big => ∃ t, Volumes.look vs path = some t ∧ 900000 < t.length
   | .yes t => Volumes.look vs path = some t
-theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 9 M.vols.length) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none) (dir : Bool) (l : List (List UInt8)) (k2 : dir = false → l ≠ []) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (c : UInt64) (C : Cache) :
+theorem searching_true (R : Ours O) (T : Steady O M) (hv : v < min 254 M.vols.length) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none) (dir : Bool) (l : List (List UInt8)) (k2 : dir = false → l ≠ []) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (c : UInt64) (C : Cache) :
     match (searching O M lim v dir l l.length 0 c C).1 with
     | .no => True
     | .big => Volumes.once D.sector l = true ∧ ∃ t, (if dir then Dir.listing D.sector l else Fat.file D.sector l) = some t ∧ 900000 < t.length
