@@ -1,6 +1,6 @@
 # Nano/Codegen: the code generator and its soundness on success (stage 4)
 
-Gen (`Nano/Codegen/Gen.lean`, functions `g1`..`g60`, constants `g_N`) turns the serialized AST of a program into RISC-V words. This
+Gen (`Nano/Codegen/Gen.lean`, functions `g1`..`g58`, constants `g_N`) turns the serialized AST of a program into RISC-V words. This
 stage proves, about Gen's own code: **if Gen's output is non-empty, the words it emitted are described by a
 relation over the AST** (`CG`/`CT`/`CGs` per node, `DefsC` per program) and the width pre-pass accepted every def
 (`W`, `WDefs`). It says nothing about what the words do when run; that is `Nano/Run`.

@@ -9,7 +9,6 @@ emits for it, and the side conditions (widths, scoping) the templates need.
   their lengths (independent of h, X, Hd).
 * `wd` (width), `rd` (slots read before written), `wr` (slots written by lets).  `OkV` / `OkT`: NdRun.lean. -/
 import Nano.Run.EVXP
-import Nano.Run.Rel
 import Nano.Run.Grp
 import Nano.Parser.ParSpec
 namespace Templates
@@ -146,7 +145,7 @@ theorem sigLen_some {c : Nat} {a b : Nd} {la lb : Nat} {s s' : Nat} (h : sigS c 
 theorem sigLen_none {c : Nat} {a b : Nd} {la lb : Nat} (h : sigS c a b = none) : sigLen c a b la lb = la + lb := by
   simp [sigLen, h]
 
-/-- a PRIM's semantics on its operands' `SA` (Gen's g32; `sv` wraps it in `relS`, SCALAR_FREE) -/
+/-- a PRIM's semantics on its operands' `SA` (Gen's g32) -/
 def primS (K : SC) (pn : Nat) (SA : SemW) : SemW :=
   if pn = 1 ∨ pn = 3 then leafS (fun _ => K.c29)
   else if pn = 5 then one (bnewS K.κ)
@@ -178,7 +177,7 @@ def sv (K : SC) : Nd → SemW
   | .letE s w v b => letS s w (sv K v) (sv K b)
   | .pair cs => svL K cs
   | .call id as => callS (K.npwOf id) (svL K as) (K.fs id)
-  | .prim pn as => relS (relP pn as) (primS K pn (svL K as))
+  | .prim pn as => primS K pn (svL K as)
   | .loop z s => loopS K.p (st K z) (st K s)
   | .cont _ => fun _ _ _ => none
 def st (K : SC) : Nd → SemT
@@ -225,7 +224,7 @@ def lnV (K : SC) : Nd → Nat
   | .letE _ w v b => lnV K v + popL w + lnV K b
   | .pair cs => grpL (ldW cap cs) + lnR K cs (ldN cap cs)
   | .call _ as => grpL (ldW cap as) + lnR K as (ldN cap as) + 1
-  | .prim pn as => grpL (ldW cap as) + lnR K as (ldN cap as) + primLen K pn + relN (relP pn as)
+  | .prim pn as => grpL (ldW cap as) + lnR K as (ldN cap as) + primLen K pn
   | .loop z s => 3 + lnT K z + 2 + lnT K s
   | .cont _ => 0
 def lnT (K : SC) : Nd → Nat
@@ -257,9 +256,7 @@ def tm (K : SC) : Nd → Nat → List J
   | .pair cs, h => grpT K.p (ldW cap cs) h ++ tmR K cs (ldN cap cs) (h + grpL (ldW cap cs))
   | .call id as, h => grpT K.p (ldW cap as) h ++ tmR K as (ldN cap as) (h + grpL (ldW cap as)) ++
       [.jal 1 ((K.T id : Int) - ((h + lnL K as : Nat) : Int))]
-  | .prim pn as, h => relT (relP pn as) h
-      (grpT K.p (ldW cap as) (h + relO (relP pn as)) ++ tmR K as (ldN cap as) (h + relO (relP pn as) + grpL (ldW cap as)) ++
-        primT K pn (h + relO (relP pn as) + lnL K as))
+  | .prim pn as, h => grpT K.p (ldW cap as) h ++ tmR K as (ldN cap as) (h + grpL (ldW cap as)) ++ primT K pn (h + lnL K as)
   | .loop z s, h => loopHead K.p ((h + 3 + lnT K z : Nat) - ((h + 2 : Nat) : Int)) ++
       tmT K z (h + 3) (h + (3 + lnT K z + 2 + lnT K s)) h ++ loopDec K.p ++
       tmT K s (h + 3 + lnT K z + 2) (h + (3 + lnT K z + 2 + lnT K s)) h
@@ -402,7 +399,7 @@ theorem tm_len (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).length = lnV K e
   | .letE s w v b, h => by simp [tm, lnV, popN_len, tm_len K v, tm_len K b]; try omega
   | .pair cs, h => by simp [tm, lnV, grpT_len, tmR_len K cs]
   | .call id as, h => by simp [tm, lnV, grpT_len, tmR_len K as]; try omega
-  | .prim pn as, h => by simp [tm, lnV, relT_len, grpT_len, tmR_len K as, primT_len]; try omega
+  | .prim pn as, h => by simp [tm, lnV, grpT_len, tmR_len K as, primT_len]; try omega
   | .loop z s, h => by simp [tm, lnV, loopHead, loopDec, tmT_len K z, tmT_len K s]; try omega
   | .cont _, h => by simp [tm, lnV]; try omega
 theorem tmT_len (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).length = lnT K e

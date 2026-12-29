@@ -33,7 +33,7 @@ def svS (K : SC) (fsX : Nat → SemDX) : Nd → SemWX
   | .letE s w v b => letF s w (svS K fsX v) (svS K fsX b)
   | .pair cs => svLS K fsX cs
   | .call id as => callF (K.npwOf id) (svLS K fsX as) (fsX id)
-  | .prim pn as => relF (relP pn as) (primSF K pn (svLS K fsX as))
+  | .prim pn as => primSF K pn (svLS K fsX as)
   | .loop z s => loopF K.p (stS K fsX z) (stS K fsX s)
   | .cont _ => fun _ _ _ => .error .stuck
 termination_by structural e => e
@@ -48,7 +48,7 @@ def stS (K : SC) (fsX : Nat → SemDX) : Nd → SemTX
   | .bin op a b => exitF (fin2F (pairF 1 (svS K fsX a) (rightF b (svS K fsX b))) (fun a b sp H => ofO .stuck (aluF2 op a b sp H)))
   | .pair cs => exitF (svLS K fsX cs)
   | .call id as => exitF (callF (K.npwOf id) (svLS K fsX as) (fsX id))
-  | .prim pn as => exitF (relF (relP pn as) (primSF K pn (svLS K fsX as)))
+  | .prim pn as => exitF (primSF K pn (svLS K fsX as))
   | .loop z s => exitF (loopF K.p (stS K fsX z) (stS K fsX s))
 termination_by structural e => e
 def svLS (K : SC) (fsX : Nat → SemDX) : List Nd → SemWX

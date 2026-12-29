@@ -163,7 +163,6 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
   | _, _, _, _, .call tl hd => by simp only [svF]; exact callF_sim (svL_sh tl) (hC _ _ _ hd)
   | _, _, _, _, .prim tl hpk hnil => by
     simp only [svF]
-    refine relF_sim ?_
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)

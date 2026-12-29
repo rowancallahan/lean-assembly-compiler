@@ -45,9 +45,6 @@ theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   repeat' split
   all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
 
-theorem relT_ok (b : Bool) (h : Nat) (t : List J) (ht : t.all dstOk = true) : (relT b h t).all dstOk = true := by
-  cases b <;> simp_all [relT, pushA, push, restT, dstOk, nk, keepR]
-
 theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; cases (CmpTab.row c).br <;> rfl
 
 theorem rightT_ok (p : Nat) (b : Nd) (z : Nat) (l : List J) (hl : l.all dstOk = true) : (rightT p b z l).all dstOk = true := by
@@ -86,7 +83,7 @@ theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .pair cs, h => by simp [tm, grpT_ok, tmR_ok K cs]
   | .call id as, h => by simp [nk, keepR, tm, dstOk, grpT_ok, tmR_ok K as]
   | .prim pn as, h => by
-    simp only [tm]; exact relT_ok _ _ _ (by simp [grpT_ok, tmR_ok K as, primT_ok])
+    simp only [tm]; simp [grpT_ok, tmR_ok K as, primT_ok]
   | .loop z s, h => by simp [nk, keepR, tm, loopHead, loopDec, dstOk, tmT_ok K z, tmT_ok K s]
   | .cont _, h => by simp [tm]
 theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstOk = true

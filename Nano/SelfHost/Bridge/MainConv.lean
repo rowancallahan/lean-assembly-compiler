@@ -101,20 +101,6 @@ theorem callS_mo {pa : Nat} {SA : SemW} {g : List UInt64 → Nat → Hp → Opti
   obtain ⟨r1, h1, h2⟩ := h
   exact ⟨r1, ha env _ _ _ _ h1 hs hs', hg _ _ _ _ _ h2 (by omega) (by omega)⟩
 
-/-- SCALAR_FREE: the releasing wrapper only gains by more room too -/
-theorem freeS_mo {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (freeS S env) := by
-  intro sp sp' H r hr hs hs'
-  simp only [freeS] at hr ⊢
-  split at hr
-  · rename_i hc; rw [ite_eq_left (by omega)]
-    simp only [Option.map_eq_some_iff] at hr ⊢
-    obtain ⟨a, ha, e⟩ := hr; exact ⟨a, h env _ _ _ _ ha (by omega) (by omega), e⟩
-  · cases hr
-theorem relS_mo {b : Bool} {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (relS b S env) := by
-  cases b
-  · exact h env
-  · exact freeS_mo h env
-
 theorem exitS_mo {S : SemW} (h : ∀ env, Mo (S env)) (env : Env) : Mo (exitS S env) := by
   intro sp sp' H r hr hs hs'
   simp only [exitS, Option.map_eq_some_iff] at hr ⊢
@@ -186,7 +172,6 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
   | .call i as, env => by simp only [sv]; exact callS_mo (svL_mo K hfs as) (hfs i) env
   | .prim pn as, env => by
     simp only [sv]
-    refine relS_mo (fun env => ?_) env
     unfold primS
     split
     · exact leafS_mo _ env
@@ -663,14 +648,7 @@ theorem bnew_ex (κ : Nat) (hκ : κ < 2 ^ 40) (env : Env) (H : Hp) : Ex (one (b
   ⟨8 * (κ + 2) + 8, fun sp a b => Option.ne_none_iff_exists'.1 (by
     simp [one, bnewS, show H.top + 8 * (κ + 2) + 8 ≤ sp by omega, b, hκ])⟩
 
-/-- SCALAR_FREE: the releasing wrapper succeeds with 8 bytes more room than the node it wraps -/
-theorem ex_free {S : SemW} {env : Env} {H : Hp} (h : Ex (S env) H) : Ex (freeS S env) H := by
-  obtain ⟨N, hN⟩ := h
-  refine ⟨N + 8, fun sp a b => ?_⟩
-  obtain ⟨r, hr⟩ := hN (sp - 8) (by omega) (by omega)
-  exact ⟨(r.1, relH H.top r.2), by simp [freeS, show H.top + 8 ≤ sp by omega, hr]⟩
-
-/-- a PRIM's existence on `primS` (the code without the SCALAR_FREE wrapper) -/
+/-- a PRIM's existence on `primS` -/
 theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K)
     (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
@@ -827,10 +805,7 @@ theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX c
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.prim p as) := by
   intro hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
   have h0 := ex_prim0 cx K oc D hW hX hFM hκ p as hN hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
-  simp only [sv]
-  cases relP p as
-  · exact h0
-  · exact ex_free h0
+  simp only [sv]; exact h0
 
 /-- a def's existence contract: on related arguments, if `Sem`'s meaning succeeds, E's def succeeds with enough room -/
 def DefEx (hb κ : Nat) (Pk : List Kd) (P : List Nat) (f : List W → Except Stop (List W))

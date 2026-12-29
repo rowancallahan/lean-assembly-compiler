@@ -216,13 +216,8 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
     have lw := ldW_ok K as PushW.cap sc
-    have g := GL.app (GL.app (grpT_good hnl hp _ (h + relO (relP pn as)) lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
-      (tmR_good K hnl hp as (ldN PushW.cap as) (h + relO (relP pn as) + grpL (ldW PushW.cap as)) sc op')) (primT_good K pn (h + relO (relP pn as) + lnL K as))
-    unfold relT; split
-    · refine GL.app (GL.app (by simpa [pushA] using push_good 30 ((1 : Int) - ((h : Int) + 2)) (by omega)) g) ?_
-      intro i hi; simp [restT] at hi
-      rcases hi with h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
-    · exact g
+    exact GL.app (GL.app (grpT_good hnl hp _ h lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
+      (tmR_good K hnl hp as (ldN PushW.cap as) (h + grpL (ldW PushW.cap as)) sc op')) (primT_good K pn (h + lnL K as))
   | .loop z s, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     have r0 := slotOff_rng (p := K.p) (k := 0) (by omega) hnl hp

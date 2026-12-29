@@ -328,20 +328,7 @@ def NodeFailS (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.
     OwnSpec.chk oc e F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top →
     R2 oc.K F → S ew sp H = .error f → FailOK f (ev cx e env)
 
-/-- SCALAR_FREE: the releasing wrapper fails with `room` (its push of t5) or as the node it wraps -/
-theorem nodeFailS_free {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} {e : ParSpec.Nd} {S : SemWX}
-    (hN : NodeFailS cx K oc D e S) : NodeFailS cx K oc D e (freeF S) := by
-  intro hC hK2 Γ ks F F' es env ew σ sp H f hT hc hE hA h8 hhb hr h
-  simp only [freeF] at h
-  split at h
-  · cases h' : S ew (sp - 8) H with
-    | ok r => rw [h'] at h; simp [Except.map] at h
-    | error g =>
-      rw [h'] at h; simp only [Except.map, Except.error.injEq] at h; subst h
-      exact hN hC hK2 Γ ks F F' es env ew σ (sp - 8) H g hT hc hE hA h8 hhb hr h'
-  · cases h; exact .inl rfl
-
-/-- a PRIM's failure kinds on `primSF` (the code without the SCALAR_FREE wrapper) -/
+/-- a PRIM's failure kinds on `primSF` -/
 theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (hX : CtxR cx K) (p : Nat) (as : List ParSpec.Nd)
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n ∧ NodeFail cx K fsX oc D n) :
@@ -536,10 +523,7 @@ theorem fail_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n ∧ NodeFail cx K fsX oc D n) : NodeFail cx K fsX oc D (.prim p as) := by
   have h0 := fail_prim0 cx K fsX hf oc D hW hX p as hN
   show NodeFailS cx K oc D (.prim p as) (svF K fsX (.prim p as))
-  simp only [svF]
-  cases relP p as
-  · exact h0
-  · exact nodeFailS_free h0
+  simp only [svF]; exact h0
 
 /-- a def's failure contract: on related arguments, E's kinded def fails only by room, or by cap when `Sem`'s does -/
 def DefFail (hb κ : Nat) (Pk : List Kd) (P : List Nat) (f : List W → Except Stop (List W)) (g : SemDX) : Prop :=

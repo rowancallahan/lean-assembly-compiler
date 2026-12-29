@@ -4,7 +4,6 @@ semantics `svF` / `stF` (cap: stub word 6, room: stub word 1), reaches that kind
 packaged as `EVO` / `EVOt` / `DefO` (fields `ok`, `fail`); the fragment rules stay separate (EVS* for success, CapRun /
 RoomRun for failure) and are combined here, in ONE induction on the node.  Global facts: `RunCxS` (EVSRun) and `OCx`. -/
 import Nano.Run.RoomRun
-import Nano.Run.EVSRelF
 import Nano.Run.EVSRun
 import Nano.Run.GrpRun
 namespace Templates
@@ -155,8 +154,7 @@ theorem grpO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) {cs : Lis
     exact (pairCap g (grpCap (fk := fk) X.hI (fun _ q => q.1) hb hC.left Y0.hb2k (by omega) X.c18 (by omega)) (r2.fail fk hk)
       (fun _ _ q => q)).mono (fun k q => q.elim (b3 k) (b4 k))
 
-/-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes; `runVO` wraps it for a
-releasing PRIM (SCALAR_FREE: `freeX` / `freeCap`) -/
+/-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes -/
 theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Nat) (as : List Nd) (h : Nat)
     (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
     (rP : EVO KL C h (lnL K as) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL as) (wrL K.p as) (wdL K as) (svL K as)
@@ -431,25 +429,9 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, wa, h0⟩ := hok
     have pl := primT_len K pn 0
-    cases hb : relP pn as
-    · simp only [hb, relT_false, relS_false, relF_false, relO_false, relN_false, Nat.add_zero] at hC hl ⊢
-      have rA := runLO X Y0 as h oa hop hC.left (by unfold primLen at hl pl; split at hl <;> omega)
-      have hU := hC.right; rw [tmL_len] at hU
-      exact primO X Y0 pn as h oa wa h0 rA hU hl
-    · simp only [hb, relT, relS_true, relF_true, relO, relN, ite_true] at hC hl ⊢
-      have cP := hC.left.left
-      have cI := hC.left.right
-      have cR := hC.right
-      simp only [pushA, push, List.length_cons, List.length_nil, List.length_append, tmL_len, primT_len] at cI cR
-      have rA := runLO X Y0 as (h + 4) oa hop (At.cast cI.left (by omega)) (by unfold primLen at hl pl; split at hl <;> omega)
-      have hU := cI.right; rw [tmL_len] at hU
-      have k := primO X Y0 pn as (h + 4) oa wa h0 rA (At.cast hU (by omega)) (by omega)
-      have e : 4 + (lnL K as + primLen K pn) + 4 = lnL K as + primLen K pn + 8 := by omega
-      rw [← e]
-      refine ⟨freeX X.hI cP k.ok (At.cast cR (by omega)), fun fk hk => ?_⟩
-      have Y := Y0.cx fk hk
-      have h6 := Y.h6
-      exact freeCap X.hI (fun _ q => q.1) cP (k.fail fk hk) Y.t1 (by omega) X.c18 (by omega)
+    have rA := runLO X Y0 as h oa hop hC.left (by unfold primLen at hl pl; split at hl <;> omega)
+    have hU := hC.right; rw [tmL_len] at hU
+    exact primO X Y0 pn as h oa wa h0 rA hU hl
   | .loop z s, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oz, os, hp, hpn, hWp, hsc⟩ := hok
