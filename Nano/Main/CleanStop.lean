@@ -103,7 +103,7 @@ theorem out_le {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (hL 
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
   obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL x hx [] (wb + 16) ((wb + wl) / 8 * 8)
-    (startH (wb + 16)) (by show (wb + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _)
+    (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
   · rw [hSem] at hS; cases hS
     have hl : l.length ≤ κC := hB.2.2.2.2.1
     rw [List.length_map]; exact hl

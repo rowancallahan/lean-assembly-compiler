@@ -4,6 +4,7 @@ semantics `svF` / `stF` (cap: stub word 6, room: stub word 1), reaches that kind
 packaged as `EVO` / `EVOt` / `DefO` (fields `ok`, `fail`); the fragment rules stay separate (EVS* for success, CapRun /
 RoomRun for failure) and are combined here, in ONE induction on the node.  Global facts: `RunCxS` (EVSRun) and `OCx`. -/
 import Nano.Run.RoomRun
+import Nano.Run.AllocEV
 import Nano.Run.EVSRun
 import Nano.Run.GrpRun
 namespace Templates
@@ -180,9 +181,10 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       · have := h0 (Or.inr (Or.inr p5)); subst this
         simp only [p5, ite_true] at hU ⊢
         simp only [lnL_nil, rdL, wrL]
-        refine ((bnewX (R := fun _ => False) (W := fun _ => False) X.hI (by simpa [lnL_nil] using hU)).mono
-          (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
-        simp [bnewT_len]
+        have hj : C[h]? = some (.jal 1 (((16 : Nat) : Int) - (h : Int))) := by simpa [lnL_nil] using hU 0 (by simp)
+        refine ((takeX (R := fun _ => False) (W := fun _ => False) (nl := K.nl) (E0 := E0) (KL := KL) X.hI hj X.al.take X.al.lt X.c18
+          fun s hs => X.cb s hs.1 _ _ hj).mono (fun _ q => q.elim) (fun _ q => q.elim)).len ?_
+        simp
       simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
       simp only [n135, ite_false] at wa
@@ -231,14 +233,17 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         cases fk with
         | cap =>
           refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
-          simp only [oneF, bnewF]; intro h; have := map_cap h; cases e : bnewS K.κ env sp H <;> simp [e, ofO] at this
+          simp only [oneF, takeF]; intro h; have := map_cap h
+          cases e : hread K.hb H (H.top - 8) with
+          | none => rw [e] at this; cases this
+          | some d =>
+            simp only [e, ofO, Except.bind] at this; split at this
+            · cases e' : takeS K.hb K.κ sp H <;> simp [e'] at this
+            · cases e2 : hread K.hb H (H.top - d.toNat) <;> cases e' : takeS K.hb K.κ sp H <;> simp [e2, e'] at this
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
-          exact bnewRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU) Y.kap (by omega) X.c18
-            (by
-              have e := bnewT_len 1 0 K.κ; have e' := bnewT_len 1 h K.κ
-              unfold primLen at hl; rw [ite_eq_right (by omega), ite_eq_left p5] at hl; simp only [lnL_nil] at hl ⊢; omega)
+          exact takeRoom X.hI (fun _ q => q.1) (by simpa [lnL_nil] using hU 0 (by simp)) X.al.take X.al.lt Y.kap X.c18
       simp only [p5, ite_false] at hU ⊢
       have n135 : ¬ (pn = 1 ∨ pn = 3 ∨ pn = 5) := by omega
       simp only [n135, ite_false] at wa

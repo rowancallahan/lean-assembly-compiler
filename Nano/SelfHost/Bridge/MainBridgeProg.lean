@@ -1463,7 +1463,7 @@ block holds `l`, and `Sem` returns the low bytes of `l` -/
 theorem main_bridge (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
-    (sp : Nat) (H : Hp) (vs : List UInt64) (H' : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top)
+    (sp : Nat) (H : Hp) (vs : List UInt64) (H' : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none))
     (hs : semAt P ds (ds.length - 1) [] sp H = some (vs, H')) :
     ∃ a l, vs = [a] ∧ BufAt P.hb P.κ H' a l ∧ Sem P.κ ds inp = .ok (l.map UInt64.toUInt8) := by
   have hTy' := hTy
@@ -1480,10 +1480,9 @@ theorem main_bridge (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig
   obtain ⟨t1, -, t3, -⟩ := hts (ds.length - 1) _ _ (List.getElem?_eq_getElem hk) hsk
   have hnpw : (dA ds (ds.length - 1)).npw = 0 := by rw [dA_get ds _ hk]; simpa using t1
   rw [hnpw, List.take_zero] at hDR
-  have hA0 : AHeap P.hb P.κ H (fun _ => none) := ⟨fun a l h => (by cases h), fun a b _ h _ => (by simp at h)⟩
   have hAr : ArgsR (fun _ => none) [] [] [] :=
     ⟨rfl, rfl, fun j x u h => by simp at h, fun j x h => by simp at h, fun j j' l l' u u' _ h => by simp at h⟩
-  obtain ⟨σ', res, hfres, hA', -, -, l1, l2, c1, -⟩ := hDR _ [] [] sp H vs H' hA0 h8 hhb rfl hAr hs
+  obtain ⟨σ', res, hfres, hA', -, -, l1, l2, c1, -⟩ := hDR _ [] [] sp H vs H' hA0 hA0.top.1 hA0.top.2 rfl hAr hs
   have hR1 : R.length = 1 := by rw [hRl, dA_get ds _ hk]; simpa using t3.symm
   -- the result kinds
   have hC := means_ok inp P.κ ds [] [] sigs ⟨rfl, by simp⟩ hsl (by simpa using hts)

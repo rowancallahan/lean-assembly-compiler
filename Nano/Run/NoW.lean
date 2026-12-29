@@ -37,13 +37,10 @@ theorem copy_ok (p q : Nat) : ∀ k, (copy p q k).all dstOk = true
 theorem copyS_ok (p q : Nat) : (copyS p q).all dstOk = true := by
   cases q <;> simp [copyS, copy_ok, dstOk]
 
-theorem bnewT_ok (tgt q κ : Nat) : (bnewT tgt q κ).all dstOk = true := by
-  simp [nk, keepR, bnewT, pushA, push, dstOk, liT_ok]
-
 theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   unfold primT
   repeat' split
-  all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk, bnewT_ok]
+  all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk]
 
 theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; cases (CmpTab.row c).br <;> rfl
 

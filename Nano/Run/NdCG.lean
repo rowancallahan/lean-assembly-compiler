@@ -411,7 +411,7 @@ theorem g32_prim (S : SC) (pn : Nat) (h1 : 1 ≤ pn) (h9 : pn ≤ 9) (o : Buf) (
   · exact g32_rd o _
   · exact g32_len3 o _ (by omega)
   · exact g32_put o _ (by omega)
-  · exact g32_bnew o S.κ (by omega)
+  · exact g32_bnew o _ hl
   · exact g32_bsize o _
   · exact g32_bget o _
   · exact g32_bset o _

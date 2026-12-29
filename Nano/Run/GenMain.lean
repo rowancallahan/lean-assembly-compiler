@@ -101,7 +101,7 @@ theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Parse
   refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩
   obtain ⟨sigs, hTy⟩ := NanoMain.refParse_ty hP
   obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl E0 _ _ _
-    (by show ((s0.x 12).toNat + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _) hSd
+    (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩
   obtain ⟨b1, b2, b3, -, hll, -, hm0, -, hcell⟩ := hB
   simp only [List.length_map] at hQ hout hwO ⊢

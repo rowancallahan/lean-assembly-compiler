@@ -144,45 +144,73 @@ theorem bset_sh (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) : Sim3 δ hb .b .w .w 
       · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
     · exact .inr ⟨a, a', H, H', rfl, rfl, ha, hH, hB, Nat.le_refl _⟩
 
-theorem bnew_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} :
-    Sim δ hb RE (WR δ .b) (bnewF κ) (bnewF κ) := by
-  intro env env' sp sp' H H' he hH hB hS
-  refine ofO_out _ ?_
-  simp only [bnewS]
+theorem hread_top {H H' : Hp} (hH : HR δ hb H H') (hB : Bnd hb H) (d : Nat) : hread (hb + δ) H' (H'.top - d) = hread hb H (H.top - d) := by
+  obtain ⟨b1, b2, b3⟩ := hB
+  by_cases h : d ≤ H.top
+  · rw [show H'.top - d = H.top - d + δ by rw [hH.1]; omega, hread_sh hH]
+  · unfold hread; rw [ite_eq_right (by rw [hH.1]; omega), ite_eq_right (by omega)]
+
+theorem takeS_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {sp sp' : Nat} {H H' : Hp} (hH : HR δ hb H H') (hB : Bnd hb H) (hS : SpR δ H sp sp') :
+    OptR (WR δ .b) δ hb H (takeS hb κ sp H) (takeS (hb + δ) κ sp' H') := by
   have hB0 := hB; unfold Bnd at hB0
-  have hr := room_iff (c := 8 * (κ + 2) + 8) hH.1 hS
-  by_cases h : H.top + 8 * (κ + 2) + 8 ≤ sp ∧ sp < 2 ^ 62 ∧ κ < 2 ^ 40
-  · have hlive : sp' = sp + δ ∧ sp ≤ 2 ^ 32 := by
-      rcases hS with h' | ⟨h1, -⟩
-      · exact h'
-      · omega
-    rw [ite_eq_left h, ite_eq_left ⟨by have := hr.1 (by omega); omega, by omega, h.2.2⟩]
-    have w1 : WR δ .b (UInt64.ofNat H.top) (UInt64.ofNat H'.top) := by
-      simp only [WR, hH.1]
-      have e1 : (UInt64.ofNat (H.top + δ)).toNat = H.top + δ := by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show H.top + δ < 2 ^ 64 by omega)]
-      have e2 : (UInt64.ofNat H.top).toNat = H.top := by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show H.top < 2 ^ 64 by omega)]
-      rw [e1, e2]
-    refine .inr ⟨_, _, _, _, rfl, rfl, w1, ⟨by show H'.top + 8 * (κ + 2) = H.top + 8 * (κ + 2) + δ; rw [hH.1]; omega,
-      fun x hx => ?_⟩, ⟨hB0.1, by show hb ≤ H.top + 8 * (κ + 2); omega, by show H.top + 8 * (κ + 2) ≤ 2 ^ 32; omega⟩,
-      by show H.top ≤ H.top + 8 * (κ + 2); omega⟩
-    show (if x + δ = H'.top then some 0 else if x + δ = H'.top + 8 then some (UInt64.ofNat κ)
-      else if x + δ < H'.top then H'.m (x + δ) else none) =
-      (if x = H.top then some 0 else if x = H.top + 8 then some (UInt64.ofNat κ) else if x < H.top then H.m x else none)
-    simp only [hH.1]
-    by_cases e1 : x = H.top
-    · rw [ite_eq_left (by omega), ite_eq_left e1]
-    · rw [ite_eq_right (by omega), ite_eq_right e1]
-      by_cases e2 : x = H.top + 8
-      · rw [ite_eq_left (by omega), ite_eq_left e2]
-      · rw [ite_eq_right (by omega), ite_eq_right e2]
-        by_cases e3 : x < H.top
-        · rw [ite_eq_left (by omega), ite_eq_left e3, hH.2 x hx]
-        · rw [ite_eq_right (by omega), ite_eq_right e3]
-  · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨by have := hr.2 (by omega); omega, by
-      rcases hS with h'' | ⟨h1, h2⟩
-      · omega
-      · omega, h'.2.2⟩)]
-    exact .inl ⟨rfl, rfl⟩
+  have w : ∀ x, x ≤ H.top → WR δ .b (UInt64.ofNat x) (UInt64.ofNat (x + δ)) := fun x hx => by
+    simp only [WR, UInt64.toNat_ofNat']; omega
+  simp only [takeS]
+  rw [hread_top hH hB]
+  cases h1 : hread hb H (H.top - 8) with
+  | none => exact .inl ⟨rfl, rfl⟩
+  | some d =>
+    have hl1 := hread_lt h1
+    simp only [Option.bind_some]
+    by_cases hd : d = 0
+    · rw [ite_eq_left hd, ite_eq_left hd]
+      have hr := room_iff (c := 8 * (κ + 2) + 8) hH.1 hS
+      by_cases h : H.top + 8 * (κ + 2) + 8 ≤ sp ∧ sp < 2 ^ 62 ∧ κ < 2 ^ 40
+      · have hlive : sp' = sp + δ ∧ sp ≤ 2 ^ 32 := by
+          rcases hS with h' | ⟨h1, -⟩
+          · exact h'
+          · omega
+        rw [ite_eq_left h, ite_eq_left ⟨by have := hr.1 (by omega); omega, by omega, h.2.2⟩]
+        refine .inr ⟨_, _, _, _, rfl, rfl, by rw [show H'.top - 8 = H.top - 8 + δ by rw [hH.1]; omega]; exact w _ (by omega),
+          ⟨by show H'.top + 8 * (κ + 2) = H.top + 8 * (κ + 2) + δ; rw [hH.1]; omega, fun x hx => ?_⟩,
+          ⟨hB0.1, by show hb ≤ H.top + 8 * (κ + 2); omega, by show H.top + 8 * (κ + 2) ≤ 2 ^ 32; omega⟩, by show H.top ≤ H.top + 8 * (κ + 2); omega⟩
+        simp only [hH.1, show (x + δ = H.top + δ - 8) = (x = H.top - 8) from propext (by omega), show (x + δ = H.top + δ) = (x = H.top) from propext (by omega),
+          show (x + δ = H.top + δ + 8 * (κ + 1)) = (x = H.top + 8 * (κ + 1)) from propext (by omega), show (x + δ < H.top + δ) = (x < H.top) from propext (by omega),
+          hH.2 x hx]
+      · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨by have := hr.2 (by omega); omega, by
+          rcases hS with h'' | ⟨h1, h2⟩
+          · omega
+          · omega, h'.2.2⟩)]
+        exact .inl ⟨rfl, rfl⟩
+    · rw [ite_eq_right hd, ite_eq_right hd]
+      have hr := room_iff (c := 8) hH.1 hS
+      by_cases h : H.top + 8 ≤ sp
+      · rw [ite_eq_left h, ite_eq_left (hr.1 h), hread_top hH hB]
+        cases h2 : hread hb H (H.top - d.toNat) with
+        | none => exact .inl ⟨rfl, rfl⟩
+        | some n =>
+          have hl2 := hread_lt h2
+          have e2 : H'.top - d.toNat = H.top - d.toNat + δ := by rw [hH.1]; omega
+          refine .inr ⟨_, _, _, _, rfl, rfl, by rw [e2]; exact w _ (by omega), ⟨hH.1, fun x hx => ?_⟩, hB, Nat.le_refl _⟩
+          simp only [e2, show (x + δ = H.top - d.toNat + δ) = (x = H.top - d.toNat) from propext (by omega),
+            show (x + δ = H'.top - 8) = (x = H.top - 8) from propext (by rw [hH.1]; omega), hH.2 x hx]
+      · rw [ite_eq_right h, ite_eq_right (fun h' => h (hr.2 h'))]; exact .inl ⟨rfl, rfl⟩
+
+theorem take_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} : Sim δ hb RE (WR δ .b) (fun _ => takeF hb κ) (fun _ => takeF (hb + δ) κ) := by
+  intro env env' sp sp' H H' he hH hB hS
+  have T := ofO_out .room (takeS_sh κ hδ hH hB hS)
+  simp only [takeF]
+  rw [hread_top hH hB]
+  cases hread hb H (H.top - 8) with
+  | none => exact rfl
+  | some d =>
+    simp only [ofO, Except.bind]
+    split
+    · exact T
+    · rw [hread_top hH hB]
+      cases hread hb H (H.top - d.toNat) with
+      | none => exact rfl
+      | some n => exact T
 
 end
 

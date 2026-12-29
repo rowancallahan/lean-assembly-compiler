@@ -405,11 +405,8 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
           simp [ev, evl', prim, push, hge', bind, Except.bind]
-    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF, bnewF] at h
-      have := map_err h
-      cases hb : bnewS K.κ ew sp H with
-      | some _ => rw [hb] at this; cases this
-      | none => rw [hb] at this; cases this; exact .inl rfl
+    · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF] at h
+      exact .inl (hA.take_fail (map_err h))
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
@@ -1280,7 +1277,7 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (sp : Nat) (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) (fl : Fail)
+    (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (fl : Fail)
     (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (Sem P.κ ds inp) := by
   obtain ⟨hsl, hts, hlast⟩ := id hTy
   have hne : sigs ≠ [] := by intro e; simp [e] at hlast
@@ -1295,13 +1292,12 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
   obtain ⟨t1, -, -, -⟩ := hts (ds.length - 1) _ _ (List.getElem?_eq_getElem hk) hsk
   have hnpw : (dA ds (ds.length - 1)).npw = 0 := by rw [dA_get ds _ hk]; simpa using t1
   rw [hnpw, List.take_zero] at hDF
-  have hA0 : AHeap P.hb P.κ H (fun _ => none) := ⟨fun a l h => (by cases h), fun a b _ h _ => (by simp at h)⟩
   have hAr : ArgsR (fun _ => none) [] [] [] :=
     ⟨rfl, rfl, fun j x u h => by simp at h, fun j x h => by simp at h, fun j j' l l' u u' _ h => by simp at h⟩
   have hml := means_len inp P.κ ds []
   simp only [List.length_nil, Nat.zero_add] at hml
   have hf' : (means inp P.κ [] ds)[ds.length - 1]? = some f := by simpa using hf
-  rcases hDF _ [] [] sp H fl hA0 h8 hhb rfl hAr h with h' | ⟨h1, h2⟩
+  rcases hDF _ [] [] sp H fl hA0 hA0.top.1 hA0.top.2 rfl hAr h with h' | ⟨h1, h2⟩
   · exact .inl h'
   · refine .inr ⟨h1, ?_⟩
     unfold Sem
@@ -1314,7 +1310,7 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (sp : Nat) (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) :
+    (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) :
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
       Sem P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P ds (ds.length - 1) [] sp H = .error .room ∨
@@ -1324,10 +1320,10 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     left
     have hs : semAt P ds (ds.length - 1) [] sp H = some r := by
       rw [← oD_semAt]; simp only [oD, hr]; rfl
-    obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H r.1 r.2 h8 hhb hs
+    obtain ⟨a, l, e, hb, hS⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H r.1 r.2 hA0 hs
     exact ⟨a, l, r.2, by rw [← e], hb, hS⟩
   | error fl =>
-    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO sp H h8 hhb fl hr with rfl | ⟨rfl, hS⟩
+    rcases main_kind P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hSO sp H hA0 fl hr with rfl | ⟨rfl, hS⟩
     · exact .inr (.inl rfl)
     · exact .inr (.inr ⟨rfl, hS⟩)
 
@@ -1364,7 +1360,7 @@ theorem gen_R {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPro
 
 /-- **every work size** -/
 theorem gen_all {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (hL : LinearK p) (x : List UInt8)
-    (hx : x.length ≤ 2 ^ 20) (T : Buf) (hb sp : Nat) (H : Hp) (h8 : H.top % 8 = 0) (hhb : hb ≤ H.top) :
+    (hx : x.length ≤ 2 ^ 20) (T : Buf) (hb sp : Nat) (H : Hp) (hA0 : AHeap hb κC H (fun _ => none)) :
     let P := pcOf κC hb (UInt64.ofNat x.length) (inpW x) T
     (∃ a l H', semAtF P p (p.length - 1) [] sp H = .ok ([a], H') ∧ BufAt hb κC H' a l ∧
       Sem κC p x = .ok (l.map UInt64.toUInt8)) ∨
@@ -1372,6 +1368,6 @@ theorem gen_all {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesP
     (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ Sem κC p x = .error .cap) := by
   obtain ⟨sigs, hTy⟩ := refParse_ty hp
   obtain ⟨Ks, hO, hK2⟩ := hL
-  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) (ParSpec.refParse_selfOK hp) sp H h8 hhb
+  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) (ParSpec.refParse_selfOK hp) sp H hA0
 
 end NanoMain

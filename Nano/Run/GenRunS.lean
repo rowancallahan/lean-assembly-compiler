@@ -89,7 +89,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
     hs.length (g34 bnew g_999).length (by rw [hPhb]; exact IGs_ok s0 _ E0 hE8 hin) hE62
     (fun s hs n off h => by rw [hs.2.2.2.2.2.1, St.w_eq hs.2.2.2.2.2.2]; exact hcb n off h)
     (fun s hs => by rw [hPc, hPi]; exact ⟨hs.1, hs.2.1, hs.2.2.1, hin63⟩)
-    (fun s hs i hi => by rw [hs.1, hs.2.1] at *; exact hinw i hi) hc18 (by omega)
+    (fun s hs i hi => by rw [hs.1, hs.2.1] at *; exact hinw i hi) hc18 (by omega) (by rw [← hPd]; exact stub_routines A0)
     (by rw [← hPd]; show 2097152 < 2 ^ 40; decide) (by rw [hPhb]; omega) (by rw [hDd]; exact AD)
     (fun j hj => hTp j hj)
     (fun k hk => by

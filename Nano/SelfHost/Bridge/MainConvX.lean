@@ -59,12 +59,22 @@ theorem oneF_mo {S : Sem1X} (h : ∀ env, MoX (S env)) (env : Env) : MoX (oneF S
   simp only [oneF] at hr ⊢
   exact mapX _ (h env _ _ _ h1 h2) hr
 
-theorem bnewF_mo (κ : Nat) (env : Env) : MoX (bnewF κ env) := by
+theorem takeF_mo (hb κ : Nat) : MoX (takeF hb κ) := by
   intro sp sp' H h1 h2 h
-  simp only [bnewF] at h ⊢
-  unfold bnewS at h ⊢; split at h
-  · rename_i hc; rw [ite_eq_left (by omega), ite_eq_left hc]
-  · exact absurd rfl h
+  have last : ofO Fail.room (takeS hb κ sp H) ≠ .error .room → ofO Fail.room (takeS hb κ sp' H) = ofO Fail.room (takeS hb κ sp H) := fun h => by
+    cases e : takeS hb κ sp H with
+    | none => rw [e] at h; exact absurd rfl h
+    | some r => rw [takeS_mo hb κ _ _ _ _ e h1 h2]
+  simp only [takeF] at h ⊢
+  cases e : hread hb H (H.top - 8) with
+  | none => rfl
+  | some d =>
+    rw [e] at h; simp only [ofO, Except.bind] at h ⊢; split
+    · rename_i hd; rw [ite_eq_left hd] at h; exact last h
+    · rename_i hd; rw [ite_eq_right hd] at h
+      cases e2 : hread hb H (H.top - d.toNat) with
+      | none => rfl
+      | some n => rw [e2] at h; exact last h
 
 theorem ifF_mo {c : Nat} {SP ST SE : SemWX} (hp : ∀ env, MoX (SP env)) (ht : ∀ env, MoX (ST env))
     (he : ∀ env, MoX (SE env)) (env : Env) : MoX (ifF c SP ST SE env) := by
@@ -194,7 +204,7 @@ theorem svF_mo (K : SC) (fsX : Nat → SemDX) (hfs : ∀ i args, MoX (fsX i args
     split
     · exact leafF_mo _ env
     · split
-      · exact oneF_mo (bnewF_mo K.κ) env
+      · exact oneF_mo (fun _ => takeF_mo K.hb K.κ) env
       · split
         · refine fin1F_mo (svLF_mo K fsX hfs as) (fun x sp sp' H => ?_) env
           unfold primF1; split
@@ -1694,7 +1704,7 @@ theorem main_cap (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
-    (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) (hS : Sem P.κ ds inp = .error .cap) :
+    (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (hS : Sem P.κ ds inp = .error .cap) :
     ExC (semAtF P ds (ds.length - 1) []) H := by
   obtain ⟨hsl, hts, hlast⟩ := id hTy
   have hne : sigs ≠ [] := by intro e; simp [e] at hlast
@@ -1709,7 +1719,6 @@ theorem main_cap (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
   obtain ⟨t1, -, -, -⟩ := hts (ds.length - 1) _ _ (List.getElem?_eq_getElem hk) hsk
   have hnpw : (dA ds (ds.length - 1)).npw = 0 := by rw [dA_get ds _ hk]; simpa using t1
   rw [hnpw, List.take_zero] at hDC
-  have hA0 : AHeap P.hb P.κ H (fun _ => none) := ⟨fun a l h => (by cases h), fun a b _ h _ => (by simp at h)⟩
   have hAr : ArgsR (fun _ => none) [] [] [] :=
     ⟨rfl, rfl, fun j x u h => by simp at h, fun j x h => by simp at h, fun j j' l l' u u' _ h => by simp at h⟩
   have hml := means_len inp P.κ ds []
@@ -1722,7 +1731,7 @@ theorem main_cap (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
     · cases hS
     · cases hS
     · rename_i e he; cases hS; exact he
-  exact hDC _ [] [] H hA0 h8 hhb rfl hAr hfc
+  exact hDC _ [] [] H hA0 hA0.top.1 hA0.top.2 rfl hAr hfc
 
 mutual
 theorem svF_T (K : SC) (fsX : Nat → SemDX) (T' : Nat → Nat) : ∀ e : ParSpec.Nd, svF { K with T := T' } fsX e = svF K fsX e
@@ -1809,10 +1818,10 @@ theorem main_capR (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Na
   let Q : Nat → Nat → Prop := fun b N => ∀ len, b % 8 = 0 → b + len ≤ 2 ^ 32 → N ≤ len →
     semAtF (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) (startH (b + 16)) = .error .cap
   have hmono : ∀ b N N', N ≤ N' → Q b N → Q b N' := fun b N N' hle hQ len h1 h2 h3 => hQ len h1 h2 (by omega)
-  obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b _ => by
+  obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b hb0 => by
     by_cases h8 : b % 8 = 0
     · obtain ⟨N, hN⟩ := main_cap (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ hSO (startH (b + 16))
-        (by show (b + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _) hS
+        (AHeap.start (hb := b + 16) (by omega) (by omega) hκ (by omega)) hS
       refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
       · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
       · omega

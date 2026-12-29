@@ -1,27 +1,9 @@
 /- Nano/Run/AllocEV: the allocator's routines as the contracts that the proof about Gen's code composes.  `takeX` / `takeRoom`: a `jal ra` to `bnew` pushes a
-block as `takeF` says, or leaves through the out-of-memory stub when there is no room.  Not used by Gen yet. -/
+block as `takeF` says, or leaves through the out-of-memory stub when there is no room. -/
 import Nano.Run.AllocRun
 import Nano.Run.RoomRun
 namespace Templates
 open CallProbe SimW SafeRun
-
-/-- `takeS` with its two kinds of failure: no room, or (never on a well-formed heap) a broken list; that one first, for the routine writes to the free
-block before it looks for room on the stack -/
-def takeF (hb κ sp : Nat) (H : Hp) : Except Fail (UInt64 × Hp) :=
-  (ofO .stuck (hread hb H (H.top - 8))).bind fun d =>
-    if d = 0 then ofO .room (takeS hb κ sp H) else (ofO .stuck (hread hb H (H.top - d.toNat))).bind fun _ => ofO .room (takeS hb κ sp H)
-
-theorem takeF_ok (hb κ sp : Nat) (H : Hp) : toO (takeF hb κ sp H) = takeS hb κ sp H := by
-  cases h : hread hb H (H.top - 8) with
-  | none => simp [takeF, takeS, h, ofO, toO, Except.bind]
-  | some d =>
-    simp only [takeF, h, ofO, Except.bind]
-    split
-    · cases takeS hb κ sp H <;> rfl
-    · rename_i h1
-      cases h2 : hread hb H (H.top - d.toNat) with
-      | none => simp [takeS, h, h1, h2, toO]
-      | some n => cases takeS hb κ sp H <;> rfl
 
 theorem link_x (s : St) (pc : Nat) {r : Nat} (hr : r ≠ 1) : (link s pc).x r = s.x r := by unfold link CallProbe.wr; simp [upd_ne _ _ hr]
 theorem link_m (s : St) (pc : Nat) : (link s pc).m = s.m := by unfold link CallProbe.wr; simp

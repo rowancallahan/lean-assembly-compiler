@@ -40,11 +40,18 @@ theorem one_mo {S : Env → Nat → Hp → Option (UInt64 × Hp)} (h : ∀ env, 
   simp only [one, Option.map_eq_some_iff] at hr ⊢
   obtain ⟨a, ha, e⟩ := hr; exact ⟨a, h env _ _ _ _ ha hs hs', e⟩
 
-theorem bnewS_mo (κ : Nat) (env : Env) : Mo (bnewS κ env) := by
+theorem takeS_mo (hb κ : Nat) : Mo (takeS hb κ) := by
   intro sp sp' H r h hs hs'
-  unfold bnewS at h ⊢; split at h
-  · rename_i hc; rw [ite_eq_left (by omega)]; exact h
-  · cases h
+  unfold takeS at h ⊢
+  obtain ⟨d, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+  rw [h1, Option.bind_some]
+  split at h2
+  · rename_i hd; rw [ite_eq_left hd]; split at h2
+    · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
+    · cases h2
+  · rename_i hd; rw [ite_eq_right hd]; split at h2
+    · rename_i hc; rw [ite_eq_left (by omega)]; exact h2
+    · cases h2
 
 theorem ifS_mo {c : Nat} {SP ST SE : SemW} (hp : ∀ env, Mo (SP env)) (ht : ∀ env, Mo (ST env))
     (he : ∀ env, Mo (SE env)) (env : Env) : Mo (ifS c SP ST SE env) := by
@@ -176,7 +183,7 @@ theorem sv_mo (K : SC) (hfs : ∀ i args, Mo (K.fs i args)) : ∀ (e : ParSpec.N
     split
     · exact leafS_mo _ env
     · split
-      · exact one_mo (bnewS_mo K.κ) env
+      · exact one_mo (fun _ => takeS_mo K.hb K.κ) env
       · split
         · refine fin1S_mo (svL_mo K hfs as) ?_ env
           unfold primF1; split
@@ -644,13 +651,12 @@ theorem letv_ex {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} (hW : RsX c
 theorem ex_some {α : Type} {S : Nat → Hp → Option α} {H : Hp} (h : ∀ sp, S sp H ≠ none) : Ex S H :=
   ⟨0, fun sp _ _ => Option.ne_none_iff_exists'.1 (h sp)⟩
 
-theorem bnew_ex (κ : Nat) (hκ : κ < 2 ^ 40) (env : Env) (H : Hp) : Ex (one (bnewS κ) env) H :=
-  ⟨8 * (κ + 2) + 8, fun sp a b => Option.ne_none_iff_exists'.1 (by
-    simp [one, bnewS, show H.top + 8 * (κ + 2) + 8 ≤ sp by omega, b, hκ])⟩
+theorem take_ex {hb κ : Nat} {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) (env : Env) : Ex (one (fun _ => takeS hb κ) env) H :=
+  ⟨8 * (κ + 2) + 8, fun sp a b => by obtain ⟨r, h⟩ := hA.room (sp := sp) (by omega) b; exact ⟨([r.1], r.2), by simp only [one, h, Option.map_some]⟩⟩
 
 /-- a PRIM's existence on `primS` -/
 theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K)
-    (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
+    (hFM : ∀ i args, Mo (K.fs i args)) (_ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
     (hN : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
     CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ H rv, TyN D Γ none (.prim p as) ks →
     OwnSpec.chk oc (.prim p as) F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 →
@@ -712,7 +718,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
       exact ex_some fun sp' => by
         simp (config := { decide := true }) only [hu, primF2, ite_false]
         rw [show (bpushF K.hb a xw (sp' - 16) r1.2) = bpushF K.hb a xw 0 r1.2 from rfl, hp]; simp
-    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact bnew_ex _ hκ _ H
+    · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact take_ex hA _
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]
       refine ex_of_eq (fun sp => by simp only [Nat.sub_zero]; rfl) (ex_seq (T := fun r1 sp' H' => match r1.1 with
         | [a] => (primF1 K 6 a (sp' - 8) H').map fun x => ([x.1], x.2) | _ => none) 0 Prod.snd LE (svL_mo K hFM as ew) fun sp r1 _ h1 => ?_)
@@ -1467,7 +1473,7 @@ given enough room, and its result is what `Sem` returns -/
 theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
-    (H : Hp) (h8 : H.top % 8 = 0) (hhb : P.hb ≤ H.top) (y : List UInt8) (hS : Sem P.κ ds inp = .ok y) :
+    (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (y : List UInt8) (hS : Sem P.κ ds inp = .ok y) :
     ∃ N, ∀ sp, H.top + N ≤ sp → sp < 2 ^ 62 → ∃ a l H', semAt P ds (ds.length - 1) [] sp H = some ([a], H') ∧
       BufAt P.hb P.κ H' a l ∧ y = l.map UInt64.toUInt8 := by
   obtain ⟨hsl, hts, hlast⟩ := id hTy
@@ -1483,7 +1489,6 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
   obtain ⟨t1, -, -, -⟩ := hts (ds.length - 1) _ _ (List.getElem?_eq_getElem hk) hsk
   have hnpw : (dA ds (ds.length - 1)).npw = 0 := by rw [dA_get ds _ hk]; simpa using t1
   rw [hnpw, List.take_zero] at hDE
-  have hA0 : AHeap P.hb P.κ H (fun _ => none) := ⟨fun a l h => (by cases h), fun a b _ h _ => (by simp at h)⟩
   have hAr : ArgsR (fun _ => none) [] [] [] :=
     ⟨rfl, rfl, fun j x u h => by simp at h, fun j x h => by simp at h, fun j j' l l' u u' _ h => by simp at h⟩
   have hml := means_len inp P.κ ds []
@@ -1497,10 +1502,10 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
     · exact ⟨_, by assumption⟩
     · exact ⟨_, by assumption⟩
     · cases hS0
-  obtain ⟨N, hN⟩ := hDE _ [] [] H res hA0 h8 hhb rfl hAr hres
+  obtain ⟨N, hN⟩ := hDE _ [] [] H res hA0 hA0.top.1 hA0.top.2 rfl hAr hres
   refine ⟨N, fun sp h1 h2 => ?_⟩
   obtain ⟨⟨vs, H'⟩, hs⟩ := hN sp h1 h2
-  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H vs H' h8 hhb hs
+  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H vs H' hA0 hs
   rw [hS] at hS'
   exact ⟨a, l, H', hs, hb, by cases hS'; rfl⟩
 
@@ -1612,10 +1617,10 @@ theorem main_room (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Na
     ∃ a l H', semAt (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) (startH (b + 16)) = some ([a], H') ∧
       BufAt (P0 b).hb (P0 b).κ H' a l ∧ y = l.map UInt64.toUInt8
   have hmono : ∀ b N N', N ≤ N' → Q b N → Q b N' := fun b N N' hle hQ len h1 h2 h3 => hQ len h1 h2 (by omega)
-  obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b _ => by
+  obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b hb0 => by
     by_cases h8 : b % 8 = 0
     · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ (startH (b + 16))
-        (by show (b + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _) y hS
+        (AHeap.start (hb := b + 16) (by omega) (by omega) hκ (by omega)) y hS
       refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
       · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
       · omega

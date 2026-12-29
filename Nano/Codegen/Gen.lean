@@ -155,12 +155,7 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
   else if p == 2 then
     g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
-  else if p == 5 then
-    let h := bsize o;
-    let o1 := g23 (g83 o (g10 5 30 0)) 6 ((u + 2) <<< 3);
-    let h1 := bsize o1;
-    let o2 := g83 (g83 (g83 o1 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
-    g21 (g83 (g83 (g83 (g23 o2 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0))
+  else if p == 5 then g83 o (g13 1 (bsize o) 16)
   else if p == 6 then g83 (g83 o (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then
     let o1 := g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g11 14 31 8)) (g10 31 31 8)) (g11 7 14 0)) (g10 5 0 0);

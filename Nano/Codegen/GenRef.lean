@@ -140,14 +140,7 @@ theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   by_cases h1 : p = 1; · subst h1; simp [em, g32, g21, g83, bpush, bsize]
   by_cases h3 : p = 3; · subst h3; simp [em, g32, g21, g83, bpush, bsize]
   by_cases h2 : p = 2; · subst h2; simp [em, g32, g83, bpush]
-  by_cases h5 : p = 5
-  · subst h5
-    have q1 : PI (fun o => g83 (g83 (g83 o (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (bsize o + 2) 1)) := by
-      intro o; simp [em, g83, bpush, bsize]
-    have q2 : PI (fun o => g83 (g83 (g83 o (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0)) := by intro o; simp [em, g83, bpush]
-    have := pi_comp (pi_comp (pi_comp (pi_comp (pi_comp (pi_bpush (g10 5 30 0)) (pi_g23 6 ((u + 2) <<< 3))) q1)
-      (pi_g23 7 u)) q2) pi_g21
-    exact this o
+  by_cases h5 : p = 5; · subst h5; simp [em, g32, g83, bpush, bsize]
   by_cases h6 : p = 6; · subst h6; simp [em, g32, g83, bpush]
   by_cases h7 : p = 7; · subst h7; simp [em, g32, g30, g83, bpush]
   by_cases h8 : p = 8; · subst h8; simp [em, g32, g83, bpush]
@@ -608,15 +601,7 @@ theorem g32_len (o : Buf) (p u : UInt64) : (g32 o p u).length ≤ o.length + 64 
     by_cases h1 : p = 1; · subst h1; simp [g32, g21, g83, bpush]
     by_cases h3 : p = 3; · subst h3; simp [g32, g21, g83, bpush]
     by_cases h2 : p = 2; · subst h2; simp [g32, g83, bpush]
-    by_cases h5 : p = 5
-    · subst h5
-      have a1 := g23_len (g83 (List.replicate o.length 0) (g10 5 30 0)) 6 ((u + 2) <<< 3)
-      have a2 := g23_len (g83 (g83 (g83 (g23 (g83 (List.replicate o.length 0) (g10 5 30 0)) 6 ((u + 2) <<< 3))
-        (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (bsize (g23 (g83 (List.replicate o.length 0) (g10 5 30 0)) 6 ((u + 2) <<< 3)) + 2) 1)) 7 u
-      simp only [g32, ite_eq_right (show ¬ ((5 : UInt64) == 1) = true by decide), ite_eq_right (show ¬ ((5 : UInt64) == 3) = true by decide),
-        ite_eq_right (show ¬ ((5 : UInt64) == 2) = true by decide), ite_eq_left (show ((5 : UInt64) == 5) = true by decide), List.length_drop,
-        g21_len]
-      simp [g83, bpush] at a1 a2 ⊢; omega
+    by_cases h5 : p = 5; · subst h5; simp [g32, g83, bpush]
     by_cases h6 : p = 6; · subst h6; simp [g32, g83, bpush]
     by_cases h7 : p = 7; · subst h7; simp [g32, g83, bpush]
     by_cases h8 : p = 8; · subst h8; simp [g32, g83, bpush]

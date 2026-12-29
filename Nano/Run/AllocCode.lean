@@ -14,4 +14,15 @@ def takeT (tgt q κ : Nat) : List J :=
     (liT 6 W ++ ([.alu 1 6 6 30, .bgeu 31 6 2, .jal 0 ((tgt : Int) - ((q + 9 + l + 2 : Nat) : Int))] ++
     (liT 7 (UInt64.ofNat κ) ++ ([.sd 0 5 0, .sd 7 5 8, .addi 30 6 0, .sd 0 30 (-8)] ++ (pushA tgt (q + 16 + l + l') 5 ++ [.jalr 0 1]))))))
 
+/-- the program `C` has the two routines at their words -/
+structure Routines (C : List J) (κ : Nat) : Prop where
+  give : At C 11 giveT
+  take : At C 16 (takeT 1 16 κ)
+
+theorem Routines.lt {C κ} (h : Routines C κ) : 16 < C.length := by
+  have := h.take 0 (by simp [takeT])
+  rcases Nat.lt_or_ge 16 C.length with q | q
+  · exact q
+  · rw [List.getElem?_eq_none q] at this; simp [takeT] at this
+
 end CallProbe

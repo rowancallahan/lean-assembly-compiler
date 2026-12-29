@@ -1641,7 +1641,7 @@ theorem len2 {α : Type} {l : List α} (h : l.length = 2) : ∃ a b, l = [a, b] 
 
 theorem bufAt_of {hb κ : Nat} {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) {a : UInt64} {l : List UInt64}
     (h : σ a.toNat = some l) : BufAt hb κ H a l := by
-  have := (hA.1 _ _ h).2; rwa [UInt64.ofNat_toNat] at this
+  exact hA.buf h
 
 /-- `NodeOK` for a given semantics `S` of the node (`NodeOK` is `NodeOKS … (sv K e)`) -/
 def NodeOKS (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) (S : SemW) : Prop :=
@@ -1752,7 +1752,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 4 = 1 := by decide
       refine ⟨upd σ1 a.toNat (l ++ [xw]), [.b (l ++ [xw])], hev,
-        aheap_update hA1 hσ (by rwa [UInt64.ofNat_toNat]) ht2 (by rwa [UInt64.ofNat_toNat]), ?_,
+        hA1.write hσ hB2 ht2 hfr2, ?_,
         (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
         by simp [rk1]⟩
       · rw [rk1]
@@ -1772,15 +1772,14 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       simp only [OwnSpec.finC, Option.some.injEq] at hfc; subst hfc
       simp (config := { decide := true }) only [primS, ite_true, ite_false, one, Option.map_eq_some_iff, Prod.mk.injEq] at hs
       obtain ⟨⟨a, H2⟩, hb, rfl, rfl⟩ := hs
-      obtain ⟨hB, htop, hat, hfr⟩ := bnew_at hhb h8 hb
-      obtain ⟨hA', hfresh⟩ := aheap_new hA hB htop hat hfr
+      obtain ⟨hfresh, hA'⟩ := hA.take hb
       have hn : ∀ s ls, Kn Γ s → oc.K.getD s 0 ≠ 0 → OwnSpec.dead F s = false → env[s]? = some (.b ls) → ew s ≠ a := by
         intro s ls ks k0 d hs q
         obtain ⟨y, hy, vr, -⟩ := hE.val s ks (.inr d)
         rw [hs] at hy; cases hy
         simp only [VR] at vr; rw [q, hfresh] at vr; cases vr
       refine ⟨upd σ a.toNat [], [.b []], by simp [ev, evL, prim, bind, Except.bind, pure, Except.pure], hA', ?_,
-        hE.upd [] hn, fun a' ha _ => ?_, Mono.refl _, by show H2.top % 8 = 0; omega, by show K.hb ≤ H2.top; omega, ?_,
+        hE.upd [] hn, fun a' ha _ => ?_, Mono.refl _, hA'.top.1, hA'.top.2, ?_,
         by simp [OwnSpec.rk]⟩
       · refine ⟨fun _ => by simp [VR, upd], fun h => by simp [OwnSpec.rk] at h, fun _ l hl => ⟨?_, trivial⟩,
           fun h => by simp [OwnSpec.rk] at h, trivial⟩
@@ -1873,7 +1872,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 8 = 1 := by decide
       refine ⟨upd σ1 a.toNat (l.set iw.toNat xw), [.b (l.set iw.toNat xw)], hev,
-        aheap_update hA1 hσ (by rwa [UInt64.ofNat_toNat]) ht2 (by rwa [UInt64.ofNat_toNat]), ?_,
+        hA1.write hσ hB2 ht2 hfr2, ?_,
         (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
         by simp [rk1]⟩
       · rw [rk1]
@@ -1929,7 +1928,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
       have mf := finC_mono _ _ _ _ hfc
       have rk1 : OwnSpec.rk 9 = 1 := by decide
       refine ⟨upd σ1 a.toNat (l ++ [xw]), [.b (l ++ [xw])], hev,
-        aheap_update hA1 hσ (by rwa [UInt64.ofNat_toNat]) ht2 (by rwa [UInt64.ofNat_toNat]), ?_,
+        hA1.write hσ hB2 ht2 hfr2, ?_,
         (hE1.mono mf).upd _ hn, fun a' ha hn' => ?_, hM1.trans mf, by rw [ht2]; exact h81, by rw [ht2]; exact hb1, ?_,
         by simp [rk1]⟩
       · rw [rk1]

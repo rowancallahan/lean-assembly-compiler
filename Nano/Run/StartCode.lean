@@ -77,6 +77,11 @@ def stubT : List J :=
 /-- the stubs (word 0 = the jump to the start code at word S) -/
 def stubJ (S : Nat) : List J := .jal 0 (S : Int) :: stubT
 
+theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C 2097152 := by
+  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
+    .ld 8 12 8, .jalr 0 1] ++ giveT) ++ takeT 1 16 2097152) := h
+  exact ⟨by simpa using h'.left.right, by simpa [giveT] using h'.right⟩
+
 /-- the word of the first def -/
 def stubN : Nat := 45
 

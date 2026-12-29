@@ -1,8 +1,8 @@
 /- Nano/SelfHost/Bridge/AllocOk: the one interface of the allocator.  `FreeL hb κ H σ l`: the blocks in use are those of `σ`, the blocks `l` are free, and
 all lie apart.  `take_ok`: a block taken was in nobody's use, is empty, and nothing in use has changed.  `give_ok`: a block given back is free, and nothing
-else has changed.  `take_room`: only a lack of room can stop `takeS`.  `write_ok`: a write into a block in use.  `start_ok`: the empty heap. -/
-import Nano.Run.Alloc
-import Nano.SelfHost.Bridge.MainBridge
+else has changed.  `take_room`: only a lack of room can stop `takeS`.  `write_ok`: a write into a block in use.  `start_ok`: the empty heap.  `AHeap`: the same without naming the free blocks; this is what the bridge uses. -/
+import Nano.SelfHost.Bridge.SemX
+import Nano.SelfHost.Bridge.HeapRel
 namespace NanoMain
 open Templates
 
@@ -20,7 +20,7 @@ def rel (σ : AH) (a : Nat) : AH := fun x => if x = a then none else σ x
 
 /-- the heap with its free blocks -/
 structure FreeL (hb κ : Nat) (H : Hp) (σ : AH) (l : List Nat) : Prop where
-  heap : AHeap hb κ H σ
+  heap : Blocks hb κ H σ
   low : 0 < hb ∧ hb + 8 ≤ H.top
   hi : H.top < 2 ^ 62
   cap : κ < 2 ^ 40
@@ -55,8 +55,8 @@ theorem FreeL.head (h : FreeL hb κ H σ l) : hread hb H (H.top - 8) = H.m (H.to
   have := h.low; simp [hread, show hb ≤ H.top - 8 by omega, show H.top - 8 < H.top by omega]
 
 /-- blocks in use after a change that spares them: the same blocks -/
-theorem aheap_frame (hA : AHeap hb κ H σ) (ht : H.top ≤ H'.top)
-    (hm : ∀ a x, (σ a).isSome → a ≤ x → x < a + 16 + 8 * κ → H'.m x = H.m x) : AHeap hb κ H' σ := by
+theorem aheap_frame (hA : Blocks hb κ H σ) (ht : H.top ≤ H'.top)
+    (hm : ∀ a x, (σ a).isSome → a ≤ x → x < a + 16 + 8 * κ → H'.m x = H.m x) : Blocks hb κ H' σ := by
   refine ⟨fun a la ha => ?_, hA.2⟩
   obtain ⟨h1, h2⟩ := hA.1 a la ha
   refine ⟨h1, bufAt_frame h2 ht fun x hx => ?_⟩
@@ -82,7 +82,7 @@ theorem give_ok (h : FreeL hb κ H σ l) {b : UInt64} (hσ : (σ b.toNat).isSome
     intro a ha; unfold rel at ha; split at ha
     · cases ha
     · exact ⟨by assumption, ha⟩
-  have hsub : AHeap hb κ H (rel σ b.toNat) := by
+  have hsub : Blocks hb κ H (rel σ b.toNat) := by
     refine ⟨fun a la ha => h.heap.1 a la ?_, fun a c hac h1 h2 => h.heap.2 a c hac (hne a h1).2 (hne c h2).2⟩
     unfold rel at ha; split at ha
     · cases ha
@@ -128,8 +128,8 @@ theorem take_room (h : FreeL hb κ H σ l) {sp : Nat} (h1 : H.top + 8 * (κ + 2)
       show H.top - (H.top - a) = a by omega, hr, Option.map_some]; rfl⟩
 
 /-- one more block in use, apart from the others -/
-theorem aheap_add (hA : AHeap hb κ H σ) {a : UInt64} (hB : BufAt hb κ H a []) (hap : ∀ b, (σ b).isSome → ApartB κ b a.toNat) :
-    AHeap hb κ H (upd σ a.toNat []) := by
+theorem aheap_add (hA : Blocks hb κ H σ) {a : UInt64} (hB : BufAt hb κ H a []) (hap : ∀ b, (σ b).isSome → ApartB κ b a.toNat) :
+    Blocks hb κ H (upd σ a.toNat []) := by
   have e : ∀ b, (upd σ a.toNat [] b).isSome → b ≠ a.toNat → (σ b).isSome := fun b h1 h2 => by simpa only [upd, h2, ite_false] using h1
   refine ⟨fun b lb hb' => ?_, fun b c hbc h1 h2 => ?_⟩
   · by_cases hc : b = a.toNat
@@ -249,6 +249,55 @@ theorem start_ok (h1 : 0 < hb ∧ hb + 8 ≤ H.top) (h2 : H.top < 2 ^ 62) (h3 : 
     FreeL hb κ H (fun _ => none) [] :=
   ⟨⟨fun _ _ h => (by cases h), fun _ _ _ h => (by cases h)⟩, h1, h2, h3, h4, fun _ h => (by cases h), h5, fun _ _ h => (by cases h), List.Pairwise.nil⟩
 end
+
+/-! ## the interface without the list -/
+/-- **the heap relation of the bridge**: the blocks in use are those of `σ`, and the heap's list holds free blocks only -/
+def AHeap (hb κ : Nat) (H : Hp) (σ : AH) : Prop := ∃ l, FreeL hb κ H σ l
+
+namespace AHeap
+variable {hb κ : Nat} {H H' : Hp} {σ : AH}
+
+theorem buf (h : AHeap hb κ H σ) {a : UInt64} {x : List UInt64} (ha : σ a.toNat = some x) : BufAt hb κ H a x := by
+  obtain ⟨_, h⟩ := h; have := (h.heap.1 _ _ ha).2; rwa [UInt64.ofNat_toNat] at this
+
+theorem top (h : AHeap hb κ H σ) : H.top % 8 = 0 ∧ hb ≤ H.top := by obtain ⟨_, h⟩ := h; have := h.low; exact ⟨h.al, by omega⟩
+
+theorem write (h : AHeap hb κ H σ) {a : UInt64} {x x' : List UInt64} (ha : σ a.toNat = some x) (hB : BufAt hb κ H' a x') (ht : H'.top = H.top)
+    (hm : ∀ y, ¬ InBuf κ a y → H'.m y = H.m y) : AHeap hb κ H' (upd σ a.toNat x') := by
+  obtain ⟨l, h⟩ := h; exact ⟨l, write_ok h ha (by rwa [UInt64.ofNat_toNat]) ht (by rwa [UInt64.ofNat_toNat])⟩
+
+theorem take (h : AHeap hb κ H σ) {sp : Nat} {a : UInt64} (ht : takeS hb κ sp H = some (a, H')) :
+    σ a.toNat = none ∧ AHeap hb κ H' (upd σ a.toNat []) := by
+  obtain ⟨_, h⟩ := h; obtain ⟨h1, -, -, h2⟩ := take_ok h ht; exact ⟨h1, _, h2⟩
+
+theorem give (h : AHeap hb κ H σ) {b : UInt64} (hσ : (σ b.toNat).isSome) : ∃ H', giveS hb b H = some H' ∧ AHeap hb κ H' (rel σ b.toNat) := by
+  obtain ⟨_, h⟩ := h; obtain ⟨H', h1, -, h2⟩ := give_ok h hσ; exact ⟨H', h1, _, h2⟩
+
+theorem room (h : AHeap hb κ H σ) {sp : Nat} (h1 : H.top + 8 * (κ + 2) + 8 ≤ sp) (h2 : sp < 2 ^ 62) : ∃ r, takeS hb κ sp H = some r := by
+  obtain ⟨_, h⟩ := h; exact take_room h h1 h2
+
+/-- the list is never found broken: `bnew` stops for lack of room only -/
+theorem take_fail (h : AHeap hb κ H σ) {sp : Nat} {f : Fail} (e : takeF hb κ sp H = .error f) : f = .room := by
+  obtain ⟨l, h⟩ := h
+  have hc := h.chain; have hlow := h.low; have hhi := h.hi
+  have last : ∀ {o : Option (UInt64 × Hp)}, ofO Fail.room o = .error f → f = .room := fun {o} e => by cases o <;> cases e; rfl
+  cases l with
+  | nil => simp only [Chain] at hc; simp only [takeF, h.head, hc, ofO, Except.bind, ite_true] at e; exact last e
+  | cons a l =>
+    obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hc
+    have e' : (UInt64.ofNat (H.top - a)).toNat = H.top - a := toNat_ofNat_lt (by omega)
+    have hn : UInt64.ofNat (H.top - a) ≠ 0 := fun h0 => by rw [h0] at e'; simp at e'; omega
+    obtain ⟨n, hn'⟩ : ∃ n, H.m a = some n := by
+      cases l with
+      | nil => exact ⟨0, c6⟩
+      | cons => exact ⟨_, c6.1⟩
+    have hr : hread hb H a = some n := hread_of c2 (by omega) hn'
+    simp only [takeF, h.head, c1, ofO, Except.bind, hn, ite_false, e', show H.top - (H.top - a) = a by omega, hr] at e
+    exact last e
+
+theorem start (h1 : 0 < hb) (h2 : hb + 8 < 2 ^ 62) (h3 : κ < 2 ^ 40) (h4 : hb % 8 = 0) : AHeap hb κ (startH hb) (fun _ => none) :=
+  ⟨[], start_ok ⟨h1, Nat.le_refl _⟩ h2 h3 (by show (hb + 8) % 8 = 0; omega) (by simp [startH])⟩
+end AHeap
 
 /-! ## the assumptions can be met: take, write, give back, take again; blocks for two words, the heap from byte 16 on -/
 def exH : Hp := ⟨24, fun a => if a = 16 then some 0 else none⟩

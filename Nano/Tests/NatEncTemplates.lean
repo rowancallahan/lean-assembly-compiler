@@ -29,7 +29,8 @@ def tOk (l : List J) : Bool :=
 #guard tOk (binO 8)
 #guard tOk (lenT 1 20)
 #guard tOk rdT
-#guard tOk (bnewT 1 20 2097152)
+#guard tOk (takeT 1 16 2097152)
+#guard tOk giveT
 #guard tOk bsizeT
 #guard tOk bgetT
 #guard tOk bsetT

@@ -91,7 +91,7 @@ theorem gen_HDM {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hL
     (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases p (Msp p) x wb wl := by
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
   obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hL x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
-    (by show (wb + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _)
+    (.start (by omega) (by omega) (by decide) (by omega))
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
     rw [SimW.semAt_pcT _ _ _ _ T [], ← oD_semAt]

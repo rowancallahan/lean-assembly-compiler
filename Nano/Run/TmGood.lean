@@ -77,19 +77,12 @@ theorem copyS_good (p q : Nat) (hp : p < 251) (hq : q < 251) : GL (copyS p q) :=
   refine GL.app (copy_good p (q + 1) hp hq q (by omega)) ?_
   intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
-theorem bnewT_good (tgt q κ : Nat) : GL (bnewT tgt q κ) := by
-  unfold bnewT
-  refine GL.app (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (GL.app (liT_good 6 _ (by omega))
-    (GL.app (by intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW])
-    (GL.app (liT_good 7 _ (by omega)) (GL.app (by intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;>
-      simp [GoodX, GoodW]) (push_good 5 _ (by omega))))))
-
 theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
   unfold primT
   repeat' split
   all_goals first
     | exact GL.app (a := [_]) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (push_good _ _ (by omega))
-    | exact bnewT_good _ _ _
+    | (intro i hi; simp only [List.mem_singleton] at hi; subst hi; simp [GoodX, GoodW]; done)
     | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
     | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT] at hi
