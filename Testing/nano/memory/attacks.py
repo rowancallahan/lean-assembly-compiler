@@ -1,4 +1,4 @@
-"""borrow_programs.py DIR : the programs of Testing/notes/OWN_BORROW.md, one file each: u.. ordinary uses, a.. a buffer written under one name and read under another.  All are valid Lean."""
+"""attacks.py DIR: the programs of Testing/notes/OWN_BORROW.md, one file each: u.., v.. ordinary uses, a.., b.. a buffer written under one name and read under another (b.. through structures, sums, Option, Nat).  All are valid Lean."""
 import sys
 P = {
     'u01 read twice': 'def rdo (o : Buf × UInt64) (j : UInt64) : UInt64 :=\n  let (b, n) := o; if j < bsize b then bget b j else n\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := rdo (b, 1) 0; let y := rdo (b, 1) 3; x * 2 + y\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
@@ -35,6 +35,34 @@ P = {
     'u09 lent, then given away': 'def rdo (o : Buf × UInt64) (j : UInt64) : UInt64 :=\n  let (b, n) := o; if j < bsize b then bget b j else n\ndef w (o : Buf × UInt64) : Buf × UInt64 := let (b, n) := o; (bpush b n, n + 1)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := rdo (b, 1) 0; let (c, k) := w (b, x); bget c 0 + k\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'u10 two readers of one buffer': 'def h (o p : Buf × UInt64) : UInt64 := let (b, n) := o; let (c, k) := p; bget b 0 + bget c 0 + n + k\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; h (b, 1) (b, 2)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
     'u11 loop reads a pair': 'def l : Nat → Buf × UInt64 → UInt64 → UInt64\n  | 0, p, s => s\n  | n + 1, p, s => let (b, k) := p; l n (b, k + 1) (s + bget b 0)\ndef g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; let x := l 3 (b, 1) 0; x + bget b 0\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n',
+}
+# the same attacks through structures, sums, Option and Nat
+O = "structure O where\n  buf : Buf\n  n : UInt64\n"
+W2 = "structure Two where\n  p : Buf\n  q : Buf\n"
+SU = "inductive S where\n  | look (n : UInt64)\n  | wri (k : UInt64)\n"   # a sum cannot hold a buffer in nano; here it says who writes
+G = "def g (a : UInt64) : UInt64 :=\n  let b := bpush bnew a; "
+M = "\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))\n"
+RD = "def rdo (o : O) : UInt64 := bget o.buf 0 + o.n\n"
+RS = "def f (s : S) (p : Buf × UInt64) : UInt64 := let (b, k) := p; match s with | .look n => bget b 0 + n | .wri n => k + n\n"
+P |= {
+    'v01 structure lent twice as an argument': O + RD + G + 'rdo ⟨b, 1⟩ + rdo ⟨b, 2⟩ + bget b 0' + M,
+    'v02 a list lent beside a sum': SU + RS + G + 'f (.look 1) (b, 3) + f (.wri 2) (b, 4) + bget b 0' + M,
+    'v03 renamed structure read': O + RD + 'def h (o : O) : UInt64 := let p := o; rdo p + rdo o\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'v04 some of a structure lent': O + 'def f (o : Option O) : UInt64 := match o with | some p => bget p.buf 0 + p.n | none => 3\n' + G + 'f (some ⟨b, 1⟩) + f (some ⟨b, 2⟩) + bget b 0' + M,
+    'v05 a Nat beside a lent list': 'def f (p : Buf × UInt64) (n : Nat) : UInt64 := let (b, k) := p; if n < 3 then bget b 0 else k\n' + G + 'f (b, 1) 2 + f (b, 9) 5 + bget b 0' + M,
+    'b01 structure renamed, written, old one read': O + 'def h (o : O) : UInt64 := let p := o; let q : O := { p with buf := bset p.buf 0 40 }; bget q.buf 0 + bget o.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'b02 structure renamed and returned, then written': O + 'def h (o : O) : O := let p := o; p\n' + G + 'let r := h ⟨b, 1⟩; let c := bset r.buf 0 9; bget c 0 + bget b 0' + M,
+    'b03 one buffer in both fields, one written': W2 + 'def h (t : Two) : UInt64 := let c := bset t.p 0 40; bget c 0 + bget t.q 0\n' + G + 'h ⟨b, b⟩' + M,
+    'b04 written beside the structure that lends it': O + 'def h (o : O) (j : UInt64) : UInt64 := bget o.buf 0 + j\n' + G + 'h ⟨b, 1⟩ (bget (bset b 0 9) 0)' + M,
+    'b05 written inside the structure that lends it': O + RD + G + 'rdo ⟨b, bget (bset b 0 9) 0⟩' + M,
+    'b06 a sum chooses the writer': SU + 'def h (s : S) (p : Buf × UInt64) : UInt64 := let (b, k) := p; let c := b; match s with | .look n => bget c 0 + n | .wri n => let d := bset c 0 n; bget d 0 + bget b 0\n' + G + 'h (.wri 9) (b, 1)' + M,
+    'b07 a sum chooses the writer, list read after': SU + 'def h (s : S) (p : Buf × UInt64) : UInt64 := let (b, k) := p; match s with | .look n => bget b 0 + n | .wri n => let d := bset b 0 n; bget d 0\n' + G + 'let x := h (.wri 9) (b, 1); x + bget b 0' + M,
+    'b08 written in the field of a sum': SU + RS + G + 'f (.look (bget (bset b 0 9) 0)) (b, 1)' + M,
+    'b13 written in the field of a sum, after the pair': SU + 'def h (p : Buf × UInt64) (s : S) : UInt64 := let (b, k) := p; match s with | .look n => bget b 0 + n | .wri n => k + n\n' + G + 'h (b, 1) (.look (bget (bset b 0 9) 0))' + M,
+    'b09 Option of a structure, written by the reader': O + 'def h (o : Option O) : UInt64 := match o with | some p => let c := bset p.buf 0 9; bget c 0 | none => 3\n' + G + 'let x := h (some ⟨b, 1⟩); x + bget b 0' + M,
+    'b10 loop keeps an old structure and writes the new one': O + 'def l : Nat → O → O → UInt64\n  | 0, o, p => bget o.buf 0 * 10 + bget p.buf 0\n  | n + 1, o, p => l n { o with buf := bset o.buf 0 (bget o.buf 0 + 7) } o\n' + G + 'let c := bpush bnew 2; l 3 ⟨b, 1⟩ ⟨c, 1⟩' + M,
+    'b11 a loop over a sum, the list written in a step': SU + 'def l : Nat → S → Buf → UInt64 → UInt64\n  | 0, s, b, t => t\n  | n + 1, s, b, t => match s with | .look k => l n (.wri 5) b (t + bget b 0) | .wri k => let c := b; let d := bset c 0 (t + k); l n (.look 1) b (t + bget d 0)\n' + G + 'l 3 (.look 1) b 0' + M,
+    'b12 a Nat chooses the writer': 'def h (p : Buf × UInt64) (n : Nat) : Buf := let (b, k) := p; let c := b; if n < 3 then c else bset c 0 k\n' + G + 'let c := h (b, 9) 5; bget c 0 + bget b 0' + M,
 }
 if __name__ == "__main__":
     for k, t in P.items(): open(f"{sys.argv[1]}/{k.replace(' ', '_')}", "w").write(t)

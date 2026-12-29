@@ -1,5 +1,8 @@
-def sws2 : List (String × Sw) := [("today", {}), ("1+2", {ren := true, arg := true}), ("+val", {ren := true, arg := true, val := true}), ("+ifs", {ren := true, arg := true, ifs := true}),
-  ("+idc", {ren := true, arg := true, idc := true}), ("+frz", {ren := true, arg := true, frz := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("OFF", {ren := true, arg := true, val := true, ifs := true, idc := true, off := true})]
+def sws2 : List (String × Sw) := [("today", {}), ("1+2", {ren := true, arg := true, spec := true}), ("+val", {ren := true, arg := true, val := true}), ("+ifs", {ren := true, arg := true, ifs := true}),
+  ("+idc", {ren := true, arg := true, idc := true}), ("+frz", {ren := true, arg := true, frz := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("BAD1", {ren := true, arg := true, bad := 1}), ("BAD2", {ren := true, arg := true, bad := 2}), ("BAD3", {ren := true, arg := true, bad := 3}),
+  ("OFF", {ren := true, arg := true, val := true, ifs := true, idc := true, off := true})]
+/-- the rule sets with a planted mistake -/
+def planted (nm : String) : Bool := nm == "OFF" || nm.startsWith "BAD"
 /-- fuzz SEED N: random programs; a rule set that accepts one on which writing in place differs from Lean's meaning is wrong -/
 def main (a : List String) : IO UInt32 := do
   let n := a[1]!.toNat!
@@ -22,9 +25,12 @@ def main (a : List String) : IO UInt32 := do
         ac := ac.modify j (· + 1)
         if differs then
           bad := bad.modify j (· + 1)
-          if nm != "OFF" && shown[j]! < 2 then
+          if !planted nm && shown[j]! < 2 then
             shown := shown.modify j (· + 1); IO.println s!"WRONG {nm} program {i}: {rr}"
             for d in p do IO.println s!"   f{d.id} npw={d.npw} slots={d.nslots}: {reprStr d.body}"
   IO.println s!"seed {a[0]!}: {tot} programs, in place differs from Lean's meaning on {dif}"
   for ((nm, _), j) in sws2.zipIdx do IO.println s!"  {nm}: accepts {ac[j]!}, wrong {bad[j]!}"
+  -- a random program shows BAD1 or BAD2 once in about 10,000, BAD3 once in about 200,000: share.py finds these with attacks.py
+  let wrong := sws2.zipIdx.filter fun ((nm, _), j) => if nm == "OFF" then bad[j]! == 0 else !planted nm && bad[j]! != 0
+  if wrong ≠ [] then throw <| IO.userError s!"wrong rules accepted, or a planted mistake not found: {wrong.map (·.1.1)}"
   return 0

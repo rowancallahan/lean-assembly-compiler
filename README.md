@@ -119,12 +119,12 @@ and when it reaches `1 < v`, the value of `v` is still open ("typeclass instance
 
 ## Structures with buffers: read before you write
 A field may be a `UInt64`, a `Buf`, a `List UInt8`, an enum or another structure. A write to a buffer in a field happens in place, so nano refuses a program that still reads the old
-buffer after the write, also inside one `{ … }`, and one that gives a structure away twice:
+buffer after the write, also inside one `{ … }`. Reading one structure as often as you like is fine (`rdo o 0 + rdo o 1`). Giving a structure a second name with `let` while the first is still in use is refused:
 
 | refused | write |
 |---|---|
 | `{ o with buf := bpush o.buf 1, n := bsize o.buf }` | `let k := bsize o.buf; { o with buf := bpush o.buf 1, n := k }` |
-| `rdo o 0 + rdo o 1` (`rdo` takes the structure over) | `rdb o.buf 0 + rdb o.buf 1` (pass the field) |
+| `let q : O := { o with n := 3 }; rdo q 9 + rdo o 9` | `rdo { o with n := 3 } 9 + rdo o 9` |
 
 A structure whose only field is a `List UInt8` is refused: nano would take it for the program's input or output.
 

@@ -1,5 +1,6 @@
 /- rules.lean: which choice of slot kinds passes the ownership rules, with each proposed change switched on or off. Prototype of the RULES only.
-Copy of Nano/Ownership/OwnSpec.lean; every difference is behind a switch of `Sw`; with all switches off `chk` must agree with `OwnSpec.chk` (asserted on every file). -/
+Copy of Nano/Ownership/OwnSpec.lean; every difference is behind a switch of `Sw`.  Changes 1 and 2 (`ren`, `arg`) are in OwnSpec: with these two on and the
+others off `defOk` must agree with `OwnSpec.defOk` (asserted by files and fuzz).  `bad` = 1, 2, 3: planted mistakes, which fuzz must find. -/
 import Nano.Main.SemDefs
 import Nano.Main.SemCore
 open ParSpec
@@ -11,6 +12,8 @@ structure Sw where
   ifs : Bool := false   -- 4: an if / a let block may give a read-only name (inside the def)
   idc : Bool := false   -- 5: a call of an identity def (the front end's type mark) is its argument
   frz : Bool := false   -- 6: an owned name lent to a read-only let: frozen until the let's body ends
+  bad : Nat := 0         -- 1: the new name of a read-only name is owned; 2: a read-only name may be a def's result; 3: a lent name is not looked at again after the other arguments
+  spec : Bool := false  -- compare with the real rules on every choice of kinds tried
   off : Bool := false   -- control: writes and moves of read-only names are not refused
 namespace R
 open OwnSpec (dest dsP rk stD locE dead consume1 own orF notDeadR)
@@ -36,7 +39,7 @@ def strip (w : Sw) (ds : Option (List Nat)) (o : Nat) : List Nat → List Nat
   | e :: r => (if e < 4 then e else if e % 4 = 2 then (if w.val && dest ds o == 3 then 2 else 1) else min (e % 4) 1) :: strip w ds (o + 1) r
 def fin (w : Sw) (ds : Option (List Nat)) (F : List Bool) (es : List Nat) : Option (List Bool × List Nat) :=
   if (match ds with | none => true | some l => es.length == l.length) then
-    (OwnSpec.finC ds F 0 es).bind fun F2 => if OwnSpec.finB ds F2 0 es then some (F2, strip w ds 0 es) else none
+    (OwnSpec.finC ds F 0 es).bind fun F2 => if w.bad == 3 || OwnSpec.finB ds F2 0 es then some (F2, strip w ds 0 es) else none
   else none
 /-- `ro`: read-only names may be the value -/
 def tr (w : Sw) (ro : Bool) : List Bool → List Nat → Option (List Bool × List Nat)
@@ -46,7 +49,7 @@ def tr (w : Sw) (ro : Bool) : List Bool → List Nat → Option (List Bool × Li
     else if e % 4 = 0 then (tr w ro F r).map fun x => (x.1, 0 :: x.2)
     else if e % 4 = 1 then (consume1 F (e / 4 - 1)).bind fun F1 => (tr w ro F1 r).map fun x => (x.1, 1 :: x.2)
     else if ro then (tr w ro F r).map fun x => (x.1, 2 :: x.2)
-    else if w.off then (tr w ro F r).map fun x => (x.1, 1 :: x.2) else none
+    else if w.off || w.bad == 2 then (tr w ro F r).map fun x => (x.1, 1 :: x.2) else none
 /-- an owned and a read-only branch do not fit -/
 def join (a b : List Nat) : Option (List Nat) :=
   if (a.zip b).any (fun (x, y) => (x == 2) != (y == 2)) then none else OwnSpec.join a b
@@ -83,6 +86,7 @@ partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
         let es := v0.2.map fun e => if own e && ln.contains (e / 4 - 1) then 4 * (e / 4) + 2 else e
         (tr c.sw c.sw.ren v0.1 es).map fun y => (y.1, y.2, ln)
     r0.bind fun (F1, es, ln) =>
+    let es := if c.sw.bad == 1 then es.map (min · 1) else es
     if c.npw ≤ s ∧ s + w ≤ c.K.length ∧ es = ks ∧ notDeadR F1 s w = true then
       if ln = [] then (chk c b F1).bind fun b0 => tr c.sw c.sw.ifs b0.1 b0.2
       else
@@ -151,7 +155,8 @@ partial def search (sw : Sw) (T : List (List Bool)) (ids : List Bool) (ps rs : L
     let E0 := (P ++ List.replicate (d.nslots - d.npw) false).toArray
     let (E, r) := bufs rb E0 d.body
     (allK E.toList).findSome? fun K =>
-      match R.defOk sw ids ps rs K d with
+      let q := R.defOk sw ids ps rs K d
+      match if sw.spec && q != OwnSpec.defOk ps rs K d then panic! s!"the copy differs from OwnSpec.defOk: {K}" else q with
       | some k => search sw T (ids ++ [R.isId d]) (ps ++ [K.take d.npw]) (rs ++ [k]) (rb ++ [r]) (K :: Ks) ds
       | none => none
 /-- buffer words of every def's parameters, from the parsed token stream's own shapes -/

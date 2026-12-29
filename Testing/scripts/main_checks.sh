@@ -368,6 +368,7 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$O/"
   ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
   python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
+  python3 Testing/nano/memory/share.py "$O" "$SEED"   # one list read under several names (Testing/notes/OWN_SHARE.md)
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
