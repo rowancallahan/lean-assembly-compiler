@@ -179,8 +179,21 @@ def w19 : Nat → Buf → UInt64 → UInt64 → UInt64
 def w28 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, z, i, y, k => 0
   | m + 1, x, z, i, y, k => if k == 0 then 1 else if bget x (i + k - 1) == bget z (y + k - 1) then w28 m x z i y (k - 1) else 0
+/-- 1 iff slot q is named among the n nodes from word y on, outside of every `if`: then its value is computed in any case (EraseSem.Dem) -/
+def w11 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, z, y, n, q => 0
+  | m + 1, z, y, n, q =>
+    if n == 0 then 0 else
+    let c := bget z y;
+    if c == 4 then w11 m z (w3 16777216 z y 1) (n - 1) q else
+    if (if c == 2 then (if bget z (y + 1) == q then 1 else 0) else k0) == 1 then 1 else w11 m z (y + w2 z y) (n - 1 + w1 z y) q
+/-- the new slots [q, q + w) are named for the first time (their places in `e` are 0): the first gets a, the others 1 = never again -/
+def w27 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
+  | 0, e, q, w, a => (e, 0)
+  | m + 1, e, q, w, a => if w == 0 then (e, 1) else if bget e (2 * q) == 0 then w27 m (w0 e (2 * q) a) (q + 1) (w - 1) 1 else (e, 0)
 /-- **the eraser**: 1 iff z's n nodes from word y on are x's from word i on, when every name from slot b on is read as its value, a `free` as nothing and a pair
-of one as its field; `e`: 2 q the place of slot q's value, 2 j + 1 the nodes and places to come back to, k of them -/
+of one as its field; `e`: 2 q the place d of slot q's value (0 not named yet, 1 used), 2 j + 1 the nodes and places to come back to, k of them.  Each name is used once,
+in whole and outside of the `if`s behind it -/
 def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, x, z, b, i, y, n, k, e => 0
   | m + 1, x, z, b, i, y, n, k, e =>
@@ -189,9 +202,18 @@ def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
     let q := bget z (y + 1);
     let l := w2 z y;
     if (if c == 5 then (if q < b then 0 else 1) else k0) == 1 then
-      (if bget z (y + 4) == 10 then (if bget z (y + 3) == 9 then w24 m x z b i (y + 8) n k e else 0)
-       else w24 m x z b i (w3 16777216 z (y + 3) 1) n k (w0 e (2 * q) (y + 3)))
-    else if (if c == 2 then (if q < b then 0 else 1) else k0) == 1 then w24 m x z b i (bget e (2 * q)) 1 (k + 2) (w0 (w0 e (2 * k + 1) (n - 1)) (2 * k + 3) (y + 3))
+      let w := bget z (y + 2);
+      let (e1, r) := w27 16777216 e q w (y + 3);
+      if r == 0 then 0 else
+      if bget z (y + 4) == 10 then
+        (if ((((w ^^^ 1) ||| (bget z (y + 3) ^^^ 9)) ||| (bget z (y + 5) ^^^ 2)) ||| (bget z (y + 7) ^^^ 1)) == 0 then w24 m x z b i (y + 8) n k e1 else 0)
+      else
+        let v := w3 16777216 z (y + 3) 1;
+        if w11 16777216 z v 1 q == 1 then w24 m x z b i v n k e1 else 0
+    else if (if c == 2 then (if q < b then 0 else 1) else k0) == 1 then
+      let d := bget e (2 * q);
+      if (if d < 2 then 0 else if bget z (d - 1) == bget z (y + 2) then 1 else k0) == 1 then
+        w24 m x z b i d 1 (k + 2) (w0 (w0 (bset e (2 * q) 1) (2 * k + 1) (n - 1)) (2 * k + 3) (y + 3)) else 0
     else if (if c == 6 then q else 0) == 1 then w24 m x z b i (y + 2) n k e
     else if w28 8 x z i y l == 1 then w24 m x z b (i + l) (y + l) (n - 1 + w1 z y) k e else 0
 /-- the walk without looking -/
