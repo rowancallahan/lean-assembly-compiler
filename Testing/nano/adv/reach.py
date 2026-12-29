@@ -14,7 +14,7 @@ def reach(l):
     rv = subprocess.run([X.H + "/shim", X.H + "/cur.x86"], input=t.encode(), capture_output=True).stdout
     if len(rv) < 1000: return old[:4] + ["no compiler"]
     open(f, "wb").write(subprocess.run([X.H + "/shim", X.H + "/jxself.x86"], input=rv, capture_output=True, check=True).stdout)
-    for p in ("new.pack", "right.pack", "wrong.pack", "gate_right.pack", "gate0.pack", "gate1.pack"):
+    for p in ("new.pack", "new_right.pack", "right.pack", "wrong.pack", "gate_right.pack", "gate0.pack", "gate1.pack"):
         i = first(f, p)
         if i is not None: return old[:4] + [f"{p[:-5]} {i}"]
     return old[:4] + ["never"]
