@@ -16,3 +16,11 @@ Generated from Lean's own token table and nano's own words, so that nobody has t
 First findings (2026-12-29): `value_of%b`, a wrong VALUE (Lean has 34 tokens NAME%), `:=~~~a`, `a<-b`, `= a => e` read as `fun a => e`, names in front of the first def.
 All 181 word tokens of Lean are refused by nano or are its own words. `fuzz/kw_probe.py` (gate step fuzz_lean) reads that table itself and tries every word as a let, a parameter and a def:
 the 80 unnoticed trials of cm_82133b09.tsv in s85, s86, s87 are not a gap of the gate; its texts were not in the pool.
+Parts since then: ops, deep, arms, types, auto, big (sizes, see `limits.py`), and for the compiler with `Bytes`: newbytes, built. The head of `lexgen.py` says what each does.
+## All checks, one by one (results: `Testing/notes/ATTACKS.md`)
+Order: `prep.sh`, `pool.py`, `gatepool.py`, `cc -O2 many.c -o many`, then
+* `cmall.py OUT.tsv`: all 6,438 trials (hours); it goes on where OUT.tsv ends. `cmall_before.tsv`: before the new programs.
+* `newpool.py`, then `NEW=cmall_before.tsv cmall.py OUT.tsv`: only the unnoticed ones, with the new programs. It needs the machine for itself: with other Lean processes beside it memory runs out.
+* `reach.py`: does any program meet the case at all? `cover.py`: do the complete sets? `why.py`: `why.tsv`, a class of reasons per check that nothing meets.
+* `lost.py OLD.x86 NEW.x86`: a new compiler against an old one that has been judged in full.
+`limits.py`: the largest program per construct (`Testing/notes/COMPILER_LIMITS.md`).

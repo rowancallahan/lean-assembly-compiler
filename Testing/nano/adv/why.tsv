@@ -1,0 +1,537 @@
+41	s3	if s82 x (p + 8) e == 100 then	true	refuses more
+141	s5	if k == 90 then	false	form
+221	s21	if rd x i < 123 then	true	form
+235	s22	if rd x q == 32 then	true	earlier
+403	s86	if b == 84 then	true	refuses more
+404	s86	if b == 101 then	true	refuses more
+405	s86	if b == 101 then	true	refuses more
+406	s86	if b == 99 then	true	refuses more
+407	s86	if b == 111 then	true	refuses more
+408	s86	if b == 116 then	true	refuses more
+409	s86	if b == 100 then	true	refuses more
+410	s86	if b == 109 then	true	refuses more
+411	s86	if b == 116 then	true	refuses more
+413	s86	if b == 29541 then	true	refuses more
+414	s86	if b == 25978 then	true	refuses more
+415	s86	if b == 29296 then	true	refuses more
+416	s86	if b == 28271 then	true	refuses more
+417	s86	if b == 29804 then	true	refuses more
+418	s86	if b == 26465 then	true	refuses more
+420	s86	if b == 6516594 then	true	refuses more
+421	s86	if b == 6649449 then	true	refuses more
+422	s86	if b == 7500915 then	true	refuses more
+423	s86	if b == 6579577 then	true	refuses more
+424	s86	if b == 7562604 then	true	refuses more
+425	s86	if b == 6647137 then	true	refuses more
+426	s86	if b == 6514034 then	true	refuses more
+428	s86	if b == 1668244575 then	true	refuses more
+429	s86	if b == 1735289210 then	true	refuses more
+430	s86	if b == 1818453348 then	true	refuses more
+431	s86	if b == 1667585652 then	true	refuses more
+433	s86	if b == 521341462382 then	true	refuses more
+434	s86	if b == 478678246774 then	true	refuses more
+435	s86	if b == 465524057183 then	true	refuses more
+436	s86	if b == 474365654132 then	true	refuses more
+437	s86	if b == 491496043077 then	true	refuses more
+438	s86	if b == 435610083700 then	true	refuses more
+439	s86	if b == 495874305385 then	true	refuses more
+444	s87	if b == 125780054139248 then	true	refuses more
+445	s87	if b == 108170569932653 then	true	refuses more
+446	s87	if b == 133463414828905 then	true	refuses more
+448	s87	if b == 27988559997528435 then	true	refuses more
+449	s87	if b == 28259048196697966 then	true	refuses more
+450	s87	if b == 32441526037406068 then	true	refuses more
+451	s87	if b == 30806595380143214 then	true	refuses more
+454	s87	if b == 34166634381076835 then	true	refuses more
+455	s87	if b == 32210684679119973 then	true	refuses more
+456	s87	if b == 32199693859647583 then	true	refuses more
+457	s87	if b == 28548129593054836 then	true	refuses more
+459	s87	if b == 7310575174727001458 then	true	refuses more
+460	s87	if b == 7165071359367279460 then	true	refuses more
+461	s87	if b == 7810197660562059122 then	true	refuses more
+462	s87	if b == 8245937404433756271 then	true	refuses more
+463	s87	if b == 8389759083187038566 then	true	refuses more
+464	s87	if b == 7957695011081254008 then	true	refuses more
+466	s87	if b == 8391166496539112559 then	true	refuses more
+466	s87	if c == 115 then	true	refuses more
+467	s87	if c == 101 then	true	refuses more
+468	s87	if c == 120 then	true	refuses more
+469	s87	if b == 4712856934170124631 then	true	refuses more
+469	s87	if c == 116 then	true	refuses more
+470	s87	if b == 7883959476384527199 then	true	refuses more
+470	s87	if c == 112 then	true	refuses more
+471	s87	if b == 4715954297144435813 then	true	refuses more
+471	s87	if c == 116 then	true	refuses more
+473	s87	if b == 7596553777019711081 then	true	refuses more
+473	s87	if c == 25978 then	true	refuses more
+474	s87	if b == 7160574292502935923 then	true	refuses more
+474	s87	if c == 29793 then	true	refuses more
+475	s87	if b == 7597414758864019301 then	true	refuses more
+475	s87	if c == 29806 then	true	refuses more
+476	s87	if b == 7810754013529464692 then	true	refuses more
+476	s87	if c == 28009 then	true	refuses more
+477	s87	if b == 7598527357325505375 then	true	refuses more
+477	s87	if c == 28781 then	true	refuses more
+479	s87	if b == 8245933057960277103 then	true	refuses more
+479	s87	if c == 6579572 then	true	refuses more
+480	s87	if b == 8101247248953139811 then	true	refuses more
+480	s87	if c == 6516594 then	true	refuses more
+481	s87	if b == 6873453404901962847 then	true	refuses more
+481	s87	if c == 6775156 then	true	refuses more
+482	s87	if b == 8102931675030118251 then	true	refuses more
+482	s87	if c == 6644577 then	true	refuses more
+487	s88	if b == 6873459993600682355 then	true	refuses more
+487	s88	if c == 1818453348 then	true	refuses more
+488	s88	if b == 8104343417861273193 then	true	refuses more
+488	s88	if c == 1953393007 then	true	refuses more
+489	s88	if b == 8026936759884738153 then	true	refuses more
+489	s88	if c == 1936549234 then	true	refuses more
+490	s88	if b == 7810772769567958372 then	true	refuses more
+490	s88	if c == 1735289196 then	true	refuses more
+492	s88	if b == 7165071359367279460 then	true	refuses more
+492	s88	if c == 465524057183 then	true	refuses more
+493	s88	if b == 7307218348732737909 then	true	refuses more
+493	s88	if c == 495756604015 then	true	refuses more
+494	s88	if b == 7234316346693023845 then	true	refuses more
+494	s88	if c == 435678704735 then	true	refuses more
+496	s88	if b == 8388308826879522158 then	true	refuses more
+496	s88	if c == 124680205985110 then	true	refuses more
+498	s88	if b == 7451053246891258465 then	true	refuses more
+498	s88	if c == 32491047111390053 then	true	refuses more
+500	s88	if c == 7810197660562059122 then	true	refuses more
+501	s88	if c == 8245937404433756271 then	true	refuses more
+502	s88	if b == 7739836591776819571 then	true	refuses more
+502	s88	if c == 7163384652495085413 then	true	refuses more
+504	s88	if b == 7304682943605269855 then	true	refuses more
+504	s88	if c == 7598805597989662840 then	true	refuses more
+504	s88	if f == 28271 then	true	refuses more
+506	s88	if b == 6874027303063808354 then	true	refuses more
+506	s88	if c == 8026936759884738153 then	true	refuses more
+506	s88	if f == 1936549234 then	true	refuses more
+508	s88	if b == 6874027303063808354 then	true	refuses more
+508	s88	if c == 7307218348732737909 then	true	refuses more
+508	s88	if f == 495756604015 then	true	refuses more
+757	l9	if i < len x then	false	end
+940	j4	if bget x i == 1 then	true	refuses more
+941	j4	if bget x (i + 4) == 1 then	true	refuses more
+941	j4	if bget x (i + 7) == 116 then	true	refuses more
+942	j4	if bget x (i + 8) == 1 then	true	refuses more
+942	j4	if 64 < bget x (i + 9) then	true	refuses more
+957	j10	if bsize x < 16777216 then	true	size
+963	t1	if j < bsize t then	true	end
+963	t1	if bget t j == 1 then	true	form
+971	t2	if bget t i == 14 then	true	form
+971	t2	if bget t (i + 1) == 1 then	true	form
+971	t2	if bget t (i + 3) == 1 then	true	form
+971	t2	if bget t (i + 5) == 1 then	true	form
+971	t2	if bget t (i + 7) == 1 then	true	form
+971	t2	if bget t (i + 9) == 1 then	true	form
+971	t2	if bget t (i + 11) == 0 then	true	form
+974	t3	if bget t i == 14 then	true	form
+974	t3	if bget t (i + 1) == 1 then	true	form
+974	t3	if bget t (i + 3) == 1 then	true	form
+974	t3	if bget t (i + 5) == 1 then	true	form
+974	t3	if bget t (i + 7) == 1 then	true	form
+974	t3	if bget t (i + 9) == 0 then	true	form
+977	t4	if bget t i == 14 then	true	form
+977	t4	if bget t (i + 1) == 1 then	true	form
+977	t4	if bget t (i + 3) == 0 then	true	form
+987	t8	if x == 0 then	false	error value
+989	t8	if y == 0 then	false	error value
+999	t60	if j < bsize t then	true	end
+1001	t60	if e == 0 then	false	error value
+1019	t64	if j < bsize t then	true	end
+1020	t64	if e == 0 then	false	error value
+1024	t64	if g == 0 then	false	error value
+1025	t64	if bget t g == 19 then	true	earlier
+1029	t64	if t4 t (e + 1) g == 1 then	true	earlier
+1032	t64	if t4 t j e == 1 then	true	earlier
+1035	t64	if t4 t (e + 1) g == 1 then	true	earlier
+1080	t7	if e == 0 then	false	error value
+1113	t9	if e == 0 then	false	error value
+1116	t9	if bget t e == 18 then	true	earlier
+1120	t9	if bget s d == 5 then	true	earlier
+1134	t9	if d == 0 then	false	error value
+1153	t9	if d == 0 then	false	error value
+1157	t9	if d == 0 then	true	earlier
+1160	t14	if bget u (k + 3) == bget t (j + 3) then	true	refuses more
+1160	t14	if bget u (k + 4) == bget t (j + 4) then	true	refuses more
+1160	t14	if bget u (k + 5) == bget t (j + 5) then	true	refuses more
+1160	t14	if bget u (k + 6) == bget t (j + 6) then	true	refuses more
+1160	t14	if bget u (k + 7) == bget t (j + 7) then	true	refuses more
+1160	t14	if bget u (k + 8) == bget t (j + 8) then	true	refuses more
+1188	t67	if t0 t j == 0 then	false	error value
+1192	t62	if j < bsize t then	true	end
+1193	t62	if e == 0 then	false	error value
+1194	t62	if bget t e == 15 then	true	earlier
+1197	t62	if g == 0 then	false	error value
+1223	t12	if e == 0 then	false	error value
+1267	t11	if t0 t i == 0 then	false	error value
+1272	t22	if bget t (j + 4) == 7 then	false	earlier
+1277	t21	if t0 t i == 0 then	false	error value
+1279	t21	if t0 t (t0 t i) == 0 then	false	error value
+1287	t20	if bsize t < 16777216 then	true	size
+1291	t20	if bsize o < 16777216 then	true	size
+1296	t19	if t0 t i == 0 then	false	error value
+1312	t16	if t0 t (i + 1) == 0 then	false	error value
+1319	t16	if t0 t (i + 1) == 0 then	false	error value
+1332	t16	if t0 t i == 0 then	false	error value
+1406	t34	if e == 0 then	false	error value
+1453	t40	if t0 t i == 0 then	false	error value
+1457	t30	if t40 16777216 t 0 == 2 then	true	error value
+1459	t30	if bsize o < 16777216 then	true	size
+1472	t25	if k < 64 then	true	earlier
+1480	t23	if i < bsize t then	true	end
+1483	t23	if e == 0 then	false	error value
+1501	t27	if t0 t i == 0 then	false	error value
+1523	t72	if k == 33 then	true	earlier
+1524	t72	if bget s d == 15 then	true	earlier
+1525	t72	if k == 7 then	true	earlier
+1527	t72	if bget s (d - 1) == 11 then	true	earlier
+1549	t71	if e == 0 then	false	error value
+1552	t71	if d == 0 then	false	error value
+1571	t71	if c < 4 then	false	earlier
+1595	t71	if q == 0 then	false	error value
+1597	t71	if c == 16 then	true	earlier
+1603	t71	if d == 0 then	true	earlier
+1603	t71	if bget s 0 == 0 then	true	earlier
+1609	t41	if bsize o < 16777216 then	true	size
+1617	t93	if a == 55 then	false	earlier
+1624	t94	if bget s d == 2 then	true	earlier
+1631	t98	if 127 < bget t (i + 1) then	false	form
+1657	t101	if g == 0 then	false	error value
+1660	t101	if h == 0 then	false	error value
+1661	t101	if bget t h == 55 then	false	earlier
+1684	t95	if e == 0 then	false	error value
+1690	t95	if g == 0 then	false	error value
+1691	t95	if bget t i == 3 then	true	earlier
+1721	t96	if t0 t i == 0 then	false	error value
+1728	t96	if h == 0 then	false	error value
+1734	t97	if r == 2 then	true	form
+1736	t97	if bsize o < 16777216 then	true	size
+1748	t114	if p < bsize t then	true	end
+1753	t157	if p < bsize t then	true	end
+1769	t116	if t0 t i == 0 then	false	error value
+1776	t117	if t0 t i == 0 then	false	error value
+1786	t131	if e == 0 then	false	error value
+1821	t122	if t0 t j == 0 then	false	error value
+1832	t125	if v == 1953658213 then	false	earlier
+1832	t125	if v == 439721161573 then	false	earlier
+1841	t123	if e == 0 then	false	error value
+1858	t126	if j == 0 then	false	error value
+1868	t126	if v == 19 then	true	form
+1875	t126	if m == 4 then	false	form
+1896	t127	if bsize o < 16777216 then	true	size
+1904	t140	if j == 0 then	false	error value
+1914	t141	if j == 0 then	false	error value
+1922	t142	if p < bsize t then	true	end
+1931	t154	if j == 0 then	false	error value
+1933	t154	if bget t (q + 1) == 7 then	true	earlier
+1937	t155	if t0 t q == 0 then	false	error value
+1946	t143	if j == 0 then	false	error value
+1956	t144	if i < bsize t then	true	end
+1959	t144	if j == 0 then	false	error value
+1977	t144	if k == 8 then	true	earlier
+1979	t144	if v == 0 then	false	error value
+1988	t156	if j == 0 then	false	error value
+2000	t149	if bsize o == 0 then	false	error value
+2002	t149	if bsize o == 0 then	false	error value
+2006	t148	if e == 0 then	false	error value
+2009	t148	if u == 0 then	false	error value
+2012	t148	if v == 0 then	false	error value
+2020	t146	if e == 0 then	false	error value
+2037	t151	if bsize o < 16777216 then	true	size
+2040	t151	if j == 0 then	false	error value
+2076	t341	if e == 0 then	false	error value
+2081	t341	if t337 k == b then	true	earlier
+2099	t343	if e == 0 then	false	error value
+2119	t353	if bsize p < 16777216 then	true	size
+2126	t350	if e == 0 then	false	error value
+2152	t160	if e == 0 then	false	error value
+2176	t362	if e == 0 then	false	error value
+2176	t362	if t360 t i e == 1 then	false	earlier
+2204	t326	if e == 0 then	false	error value
+2214	t333	if t0 t i == 0 then	false	error value
+2222	t367	if e == 0 then	false	error value
+2233	t346	if k < 121 then	true	earlier
+2245	t347	if bsize r0 < 16777216 then	true	size
+2257	t161	if e == 0 then	false	error value
+2271	t161	if k < 114 then	true	earlier
+2280	t161	if q == 0 then	true	earlier
+2299	t275	if j == 0 then	false	error value
+2310	t163	if e == 0 then	false	error value
+2313	t163	if t0 t e == 0 then	false	error value
+2313	t163	if b == 0 then	false	error value
+2313	t163	if b < 10 then	true	earlier
+2324	t162	if bsize a < 16777216 then	true	size
+2330	t162	if bsize p < 16777216 then	true	size
+2353	t164	if j == 0 then	false	error value
+2362	t165	if j == 0 then	false	error value
+2363	t165	if t0 t j == 0 then	false	error value
+2372	t166	if i < bsize t then	true	end
+2372	t166	if j == 0 then	false	error value
+2376	t167	if t0 t i == 0 then	false	error value
+2388	t368	if j < bsize t then	true	end
+2396	t270	if k == 0 then	false	error value
+2416	t169	if j == 0 then	false	error value
+2419	t169	if bget t (j + 1) == 14 then	true	earlier
+2419	t169	if k == 0 then	false	error value
+2440	t272	if j == 0 then	false	error value
+2446	t273	if bsize o < 16777216 then	true	size
+2456	t351	if e == 0 then	false	error value
+2461	t50	if bsize t < 16777216 then	true	size
+2463	t50	if t19 16777216 t 0 == 2 then	true	error value
+2469	t51	if t0 t i == 0 then	false	error value
+2481	t53	if e == 0 then	false	error value
+2493	t54	if bsize o < 16777216 then	true	size
+2499	t158	if t0 t i == 0 then	false	error value
+2506	t55	if t0 t i == 0 then	false	error value
+2517	t56	if t0 t i == 0 then	false	error value
+2526	t57	if e == 0 then	false	error value
+2531	t57	if b == 0 then	false	error value
+2533	t57	if c == 0 then	false	error value
+2550	t80	if e == 0 then	false	error value
+2563	t133	if t0 t i == 0 then	false	error value
+2565	t133	if t0 t (t0 t i) == 0 then	false	error value
+2578	t135	if e == 0 then	false	error value
+2580	t135	if s < 4611686018427387904 then	true	size
+2583	t135	if g == 0 then	false	error value
+2592	t135	if s == 1 then	false	earlier
+2608	t137	if bsize o < 16777216 then	true	size
+2620	t138	if e == 0 then	false	error value
+2646	t267	if d < 49 then	false	earlier
+2672	t265	if r == 0 then	false	error value
+2787	t377	if bget u (h + 2) == 2 then	true	form
+2787	t377	if t311 u h == 2 then	true	form
+2805	t312	if bget t i == 1 then	true	form
+2824	t313	if bget t i == 14 then	true	form
+2865	t320	if h == 0 then	false	error value
+2865	t320	if bget u (h + 2) == 0 then	true	form
+2916	t217	if f == bget u (w + 5) then	false	earlier
+2918	t217	if q == 103 then	false	refuses more
+2918	t217	if q == 101 then	false	refuses more
+2918	t217	if 104 < q then	false	refuses more
+2954	t221	if q == 43 then	false	earlier
+2964	t322	if bget t x == 1 then	true	form
+3044	t230	if 16777216 < r then	false	size
+3056	t234	if t0 t i == 0 then	false	error value
+3120	t241	if j == 0 then	false	error value
+3129	t245	if v == 7497059 then	false	refuses more
+3195	t378	if t201 16777216 t (j + 1) == 0 then	false	error value
+3209	t380	if c == 27 then	false	earlier
+3209	t380	if c == 37 then	false	earlier
+3209	t380	if c == 47 then	false	earlier
+3234	t386	if j == 0 then	false	error value
+3289	t253	if j == 0 then	false	error value
+3289	t253	if 16777216 < a then	false	size
+3305	t253	if (if w == 106 then k1 else if w == 116 then 1 else if w == 118 then 1 else 0) == 1 then	true	earlier
+3328	t254	if t0 t i == 0 then	false	error value
+3337	t256	if j == 0 then	false	error value
+3338	t256	if bget t i == 14 then	true	form
+3363	t255	if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then	true	size
+3393	y0	if q < bget h 7 then	true	code
+3398	y1	if bget h (d11 + p) == 5 then	false	code
+3398	y1	if bget h (d11 + p) == 14 then	true	code
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	true	code
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	false	code
+3404	y2	if bget h (d11 + a) == 0 then	true	code
+3404	y2	if bget h (d11 + a) == 0 then	false	code
+3429	v85	if a < z then	true	code
+3430	v85	if b < z then	true	code
+3443	v86	if a < bget h 7 then	true	code
+3502	v209	if m == 1 then	true	code
+3505	v209	if bget h (d7 + 8*a + 6) == c then	true	code
+3506	v209	if bget h 12 == 0 then	false	code
+3508	v209	if c == 0 then	false	code
+3508	v209	if bget h 12 == 0 then	true	code
+3508	v209	if bget h 12 == 0 then	false	code
+3509	v209	if bget h 12 == 0 then	false	code
+3510	v209	if bget h 12 == 0 then	false	code
+3537	v5	if (bget h 9) < d13 then	true	code
+3540	v5	if j < d4 then	true	code
+3611	v10	if j < d15 then	true	code
+3617	v10	if 1048575 < w then	false	code
+3622	v10	if 1048575 < bget h (b + 2) then	false	code
+3731	v104b	if u == 0 then	true	code
+4096	v125	if b == 0 then	false	code
+4100	v125	if v205 16777216 h x b 0 == b then	false	code
+4148	v127	if (bget h 12) < d2 then	true	code
+4281	v211	if j < d8 then	true	code
+4308	v133	if 1048575 < z40 then	false	code
+4344	v200	if j < d8 then	true	code
+4491	v141	if (bget h 8) == 1 then	true	code
+4614	v96	if c == 90 then	true	code
+4621	v97	if g == 0 then	false	code
+4649	v99	if b == 0 then	false	code
+4657	v99	if bget h (d6+u) == 3 then	true	code
+4684	o3	if q < 1073741824 then	true	code
+4692	o6	if u < 16777216 then	true	code
+4696	o7	if q < n then	true	code
+4699	o10	if o == 0 then	true	code
+4700	o10	if o == 1 then	true	code
+4701	o10	if o == 0 then	true	code
+4702	o10	if o == 1 then	true	code
+4703	o10	if o < 3 then	true	code
+4704	o10	if p == 9 then	true	code
+4704	o10	if o == 1 then	true	code
+4714	o9	if o < 2 then	true	code
+4719	o9	if o < p then	true	code
+4720	o9	if o < bget s 2 then	true	code
+4725	o12	if d < 4 then	true	code
+4725	o12	if e == 1 then	true	code
+4729	o12	if d < 4 then	true	code
+4731	o12	if k == 2 then	true	code
+4731	o12	if d == 3 then	true	code
+4746	o13	if d < 4 then	true	code
+4766	o13	if d < 4 then	true	code
+4768	o13	if q == 0 then	false	code
+4798	o15	if e < 2 then	true	code
+4798	o15	if m == 0 then	true	code
+4798	o15	if m == 0 then	false	code
+4803	o15	if m == 0 then	false	code
+4805	o15	if x < bget s 2 then	true	code
+4821	o45	if o7 s f x == 0 then	true	code
+4823	o45	if x < bget s 2 then	true	code
+4824	o45	if x < bget s 2 then	true	code
+4886	o22	if c == 4 then	true	code
+4887	o22	if x < 2 then	true	code
+4887	o22	if x < 2 then	false	code
+4903	o28	if bget s 8 == 0 then	true	code
+4903	o28	if bget s 8 == 0 then	false	code
+4916	o44	if bget v (a + j) == bget v (m + j) then	true	code
+4924	o26	if o7 s f (x + j) == 0 then	true	code
+4974	o31	if 1048575 < e then	false	code
+4974	o31	if 1048575 < w then	false	code
+4979	o31	if 1048575 < e then	false	code
+4979	o31	if 1048575 < w then	false	code
+4984	o31	if e == bget s 13 then	true	code
+4985	o31	if 0 < n then	true	code
+4985	o31	if bget s 16 == 10 then	true	code
+4985	o31	if bget s 18 == 1 then	true	code
+4989	o31	if 0 < e then	true	code
+4989	o31	if e < 10 then	true	code
+4992	o31	if n == 0 then	true	code
+4993	o31	if c == 11 then	true	code
+5030	o32	if y < p then	false	code
+5031	o32	if k == 1 then	true	code
+5034	o32	if bget s1 8 == 0 then	true	code
+5034	o32	if bget s1 8 == 0 then	false	code
+5055	o32	if o44 16777216 v1 u m 0 (m - u) == 1 then	true	code
+5073	o33	if j < 1073741824 then	true	code
+5142	o36	if bget s1 1 == 1 then	false	code
+5185	o38	if 1048575 < p then	false	code
+5185	o38	if 1048575 < n then	false	code
+5185	o38	if 1048575 < r then	false	code
+5185	o38	if n < p then	false	code
+5186	o38	if k == 1 then	false	code
+5187	o38	if d < 4096 then	true	code
+5200	o38	if bget x j == 21 then	true	code
+5201	o38	if bget s3 7 == r then	true	code
+5211	o39	if k == 1 then	false	code
+5213	o39	if bget x i == 20 then	true	code
+5234	o41	if bsize x < 1099511627776 then	true	code
+5291	g19	if g14 h b == 1 then	true	code
+5295	g20	if g14 p h == 1 then	true	code
+5331	g26	if w == 0 then	false	code
+5423	g43	if w == 0 then	false	code
+5423	g43	if s < 251 then	true	code
+5423	g43	if w < 251 then	true	code
+5428	g71	if bget x (i + 2) == 1 then	true	code
+5473	g57	if bget x (i + 6) == 1 then	true	code
+5473	g57	if bget x (i + 9) == 3 then	true	code
+5474	g57	if bget x (i + 11) == 2 then	true	code
+5474	g57	if bget x (i + 13) == 1 then	true	code
+5474	g57	if bget x (i + 14) == 1 then	true	code
+5483	g58	if e == 1 then	false	code
+5484	g58	if f == 1 then	false	code
+5494	g36	if c0 == 7 then	false	code
+5494	g36	if c0 < 12 then	true	code
+5499	g36	if a == 0 then	false	code
+5503	g36	if g57 x i == 1 then	false	code
+5508	g36	if e == 1 then	false	code
+5515	g36	if e == 1 then	false	code
+5524	g36	if e == 1 then	false	code
+5529	g36	if q < 251 then	true	code
+5533	g36	if q < 251 then	true	code
+5541	g36	if c == 9 then	true	code
+5542	g36	if n == 1 then	true	code
+5575	g37	if z < bsize t then	true	code
+5583	g37	if 65535 < q then	false	code
+5603	g37	if bget x i == 21 then	true	code
+5618	g38	if bget x i == 20 then	true	code
+5622	g38	if d == bsize t then	true	code
+5623	g38	if v == 1 then	true	code
+5645	g55	if bget r 5 == 1 then	false	code
+5645	g55	if 16777215 < bsize o then	false	code
+5649	g56	if bget r 5 == 1 then	false	code
+5651	g56	if 16777215 < bsize o then	false	code
+5653	g56	if w == 0 then	false	code
+5654	g56	if bget r 1 == 0 then	true	code
+5654	g56	if bget r 2 == 1 then	true	code
+5655	g56	if m == 0 then	false	code
+5696	g49	if c == 1 then	true	code
+5697	g49	if c == 1 then	true	code
+5697	g49	if c == a then	true	code
+5698	g49	if c == e then	true	code
+5699	g49	if c == 1 then	true	code
+5700	g49	if c == q then	true	code
+5701	g49	if t == 100 then	true	code
+5703	g49	if z == 1 then	false	code
+5713	g50	if a == q then	true	code
+5713	g50	if bget x i == 21 then	true	code
+5715	g50	if a == u then	true	code
+5716	g50	if z == 1 then	false	code
+5730	g51	if c == 20 then	true	code
+5740	g51	if e < h then	true	code
+5742	g51	if bget s 4 == 1 then	true	code
+5743	g51	if c == 11 then	true	code
+5751	g52	if bget s 1 == 1 then	false	code
+5760	g53	if bget s1 1 == 1 then	false	code
+5763	g42	if 2147483647 < bsize x then	false	code
+5766	g42	if w == 0 then	false	code
+5769	g42	if 16777215 < bsize o then	false	code
+5769	g42	if 262143 < bsize o then	false	code
+5792	u12	if t == 11 then	true	code
+5795	u15	if i == 0 then	false	code
+5798	u34	if bget x q == 3 then	true	code
+5813	u77	if t == 11 then	true	code
+5817	u97	if bget x (i + 1) == 5 then	false	code
+5823	u95	if q == 0 then	false	code
+5824	u95	if bget x i == 5 then	false	code
+5824	u95	if q == 0 then	true	code
+5824	u95	if q == 0 then	false	code
+5826	u95	if u97 x i == 1 then	false	code
+5827	u95	if q == 0 then	false	code
+5830	u116	if bget x i == 9 then	true	code
+5830	u116	if bget x i == 9 then	false	code
+5831	u116	if 5 < bget x (i + 1) then	true	code
+5831	u116	if 5 < bget x (i + 1) then	false	code
+5832	u116	if bget x (i + 1) < 10 then	true	code
+5832	u116	if bget x (i + 1) < 10 then	false	code
+5833	u116	if bget x (i + 2) == 2 then	true	code
+5833	u116	if bget x (i + 2) == 2 then	false	code
+5833	u116	if bget x (i + 3) == s then	true	code
+5833	u116	if bget x (i + 3) == s then	false	code
+5841	u115	if k == 0 then	true	code
+5841	u115	if k == 0 then	false	code
+5842	u115	if u116 x i s == 1 then	true	code
+5842	u115	if u116 x i s == 1 then	false	code
+5846	u117	if u95 16777216 x (i + 3) 1 == 0 then	true	code
+5847	u117	if u97 x (i + 3) == 1 then	true	code
+5847	u117	if u97 x (i + 3) == 1 then	false	code
+5849	u117	if q == 0 then	true	code
+5849	u117	if q == 0 then	false	code
+5857	u96	if u117 x i == 1 then	true	code
+5862	u121	if u34 x i == 1 then	false	code
+5864	u121	if q == 0 then	false	code
+5867	u121	if q == 0 then	false	code
+5869	u121	if r == 0 then	false	code
+5883	u123	if q == 0 then	false	code
+5889	u128	if i < bsize x then	true	code
+5891	u128	if e == 0 then	false	code
+5914	u126	if e == 0 then	false	code
+5949	k8	if g == 11 then	true	self-check
+5971	k10	if bsize t < 1099511627776 then	true	self-check
+5998	k12	if bget x e == 21 then	true	self-check
+5998	k12	if u96 16777216 x (i + 6) 1 == 1 then	true	self-check
+6003	u11	if bsize x < 8388608 then	true	code

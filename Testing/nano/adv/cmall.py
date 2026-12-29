@@ -2,7 +2,7 @@
 """cmall.py OUT.tsv [EVERY [FROM]] : every comparison `if A op B then` of the compiler's own source, forced to true and to false, one at a time (cm.py takes them at random): who notices?  After prep.sh, pool.py, gatepool.py, `cc -O2 many.c -o many`.
 Per trial one line: line, def, test, forced value, answer: `no compiler` (it does not compile itself), `ordinary` (a right program comes out different), `attack` (a program of pool.json that Lean refuses, or that has other values in Lean),
 `gate:NAME` (only a text of another gate step; gate:right, a right program of one), `more` (only programs that are right in Lean), `UNNOTICED`; then the text's number.  Goes on where OUT.tsv ends.
-NEW=OLD.tsv : only the trials that OLD.tsv has as UNNOTICED, more or gate:NAME, now with the texts of newpool.py (and, for gate:NAME, again with the others) (answer gate:lexgen:PART; gate:lexgen:right = a right program of new_right.pack comes out different); at the end OUT.tsv.all = OLD.tsv with the new answers put in."""
+NEW=OLD.tsv : only the trials that OLD.tsv has as UNNOTICED, more or gate:NAME, now with the texts of newpool.py (and, for gate:NAME, again with the others) (SKIP=why.tsv: a check of that list has the forced value anyhow in every program, so it is UNNOTICED without a run) (answer gate:lexgen:PART; gate:lexgen:right = a right program of new_right.pack comes out different); at the end OUT.tsv.all = OLD.tsv with the new answers put in."""
 import collections, json, os, random, re, struct, subprocess, sys
 from multiprocessing import Pool
 from judge import H, W, batch, comp, nano
@@ -18,8 +18,10 @@ def texts(f):
     return T
 def val(x, t):   # what the broken compiler's code computes
     from judge import value; r = subprocess.run([H + "/shim", x], input=t.encode(), capture_output=True); return value(r.stdout) if r.stdout else None
+SKIP = {tuple(l.split("\t")[:4]) for l in open(os.environ["SKIP"])} if os.environ.get("SKIP") else set()
 def trial(a):
     k, w, old = a; m = C[k]; x, op, y = m.groups(); new = f"if {x} {'==' if w == 'true' else '<'} {x} then"; d = re.findall(r"(?m)^def ([A-Za-z0-9_']+)", SRC[:m.start()])[-1]; o = [SRC.count("\n", 0, m.start()) + 1, d, m[0], w]; f = f"{W}/k{os.getpid()}"
+    if tuple(map(str, o)) in SKIP: return o + ["UNNOTICED", "never"]
     try: rv = subprocess.run([H + "/shim", H + "/cur.x86"], input=(SRC[:m.start()] + new + SRC[m.end():]).encode(), capture_output=True, timeout=10).stdout
     except subprocess.TimeoutExpired: rv = b""
     if len(rv) < 1000: return o + ["no compiler", ""]

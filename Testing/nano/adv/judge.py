@@ -12,6 +12,9 @@ def value(c):
     return o
 def nano(t): c = comp(t); return value(c) if c else None
 def lean(f, s, sec): open(f, "w").write(s); return subprocess.run(["lean", "-DmaxErrors=1000000", f], capture_output=True, text=True, env=ENV, timeout=sec).stdout
+def main(t):
+    """the program's `m`: with one namespace around the whole text it is that namespace's (DsSpec: all definitions are in the same namespace)"""
+    x = re.fullmatch(r"\s*namespace ([\w']+)[ \t\r]*\n(?:.*\n)?[^\n]*\bdef m\b.*\nend \1\s*", t, re.S); return f"{x[1]}.m" if x and not re.search(rf"^end {x[1]}\b.*^def m\b", t, re.S | re.M) else "m"
 def closed(t):
     """no block comment is open at the end (it would hide the programs behind it, without an error for them)"""
     d = i = 0
@@ -39,16 +42,16 @@ def batch(a):
     return R
 def batch1(k, T):
     f = f"{W}/b{k}.lean"; P = "import Pre\nset_option linter.all false\n"; b = P; at = []; ln = P.count("\n"); sec = 10 + 0.15 * len(T)
-    for i, t in enumerate(T): s = f"namespace N{i}\n{t}\nexample : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := m\nend N{i}\n"; b += s; at += [i] * s.count("\n")
+    for i, t in enumerate(T): s = f"namespace N{i}\n{t}\nexample : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := {main(t)}\nend N{i}\n"; b += s; at += [i] * s.count("\n")
     bad = {at[min(int(x) - 1 - ln, len(at) - 1)] for x in re.findall(r"\.lean:(\d+):\d+: error", lean(f, b, sec))}; g = [i for i in range(len(T)) if i not in bad]
-    out = lean(f, P + "".join(f"namespace N{i}\n{T[i]}\nend N{i}\n" for i in g) + "".join(f'#eval IO.println s!"V {i} {{[{", ".join(INS)}].map N{i}.m}}"\n' for i in g), sec); V = {int(i): json.loads(v) for i, v in re.findall(r"^V (\d+) (.*)$", out, re.M)}
+    out = lean(f, P + "".join(f"namespace N{i}\n{T[i]}\nend N{i}\n" for i in g) + "".join(f'#eval IO.println s!"V {i} {{[{", ".join(INS)}].map N{i}.{main(T[i])}}}"\n' for i in g), sec); V = {int(i): json.loads(v) for i, v in re.findall(r"^V (\d+) (.*)$", out, re.M)}
     return [V.get(i, "?") if i not in bad else None for i in range(len(T))]
 LIMIT = re.compile(r"maximum recursion depth|failed to synthesize|maximum number of heartbeats"); RAISED = "-M3000 --tstack=400000 -DmaxRecDepth=100000 -DsynthInstance.maxSize=100000 -DsynthInstance.maxHeartbeats=0 -DmaxHeartbeats=0".split()
 def alone(t):
     """what Lean says (None: refused, `slow`: no answer, or the values), its messages, and whether it accepts only with raised limits: Lean's own on nesting (512) and on the search for `Decidable` (size 128; that one only says "failed to synthesize", so the second run decides)"""
     f = f"{W}/s{os.getpid()}.lean"; excused = False
     try:
-        o = lean(f, f"import Pre\n{t}\n#eval [{', '.join(INS)}].map m\n", 60)
+        o = lean(f, f"import Pre\n{t}\n#eval [{', '.join(INS)}].map {main(t)}\n", 60)
         if ": error" in o and LIMIT.search(next(l for l in o.split("\n") if ": error" in l)):
             q = subprocess.run(["lean", *RAISED, f], capture_output=True, text=True, env=ENV, timeout=60).stdout
             if ": error" not in q: o = q; excused = True

@@ -19,7 +19,8 @@ arms     match: every pattern of a list in each arm, with `|` between two, for o
 types    every type at every place of a type, with every kind of value
 auto     names that Lean makes itself for a type (`rec`, `casesOn`), as field, constructor, def; numbers after a dot
 big      the constructs of limits.py around the size where the compiler refuses or stops
-newbytes (not in gate and full until the compiler has it) `Bytes` as a type in every place, as a name, mixed with `List UInt8`
+newbytes (this and built are not in gate and full until this branch has the compiler with `Bytes`) `Bytes` as a type in every place, as a name, mixed with `List UInt8`
+built    `rd`, `len`, `len'` on lists that the program built and on the input, with both words for the type
 cut      the program ends after each token; or the definition does, and the driver follows
 splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
 clash    one name for two or three things (def, loop, structure, enum, sum, constructor, field, section, namespace, parameter, let, pair, arm, Nat) and every way to use it
@@ -125,6 +126,7 @@ def trivia():
             for w in ("section", "namespace"):
                 for g in (" ", "  ", "\n", " /- c -/ ", "\t", "\r\n"): P.setdefault(f"{w}{g}{a}\ndef f (a : UInt64) : UInt64 := a + 1\nend{g}{z}\n{Y[0]}{M}", f"{w} {a} end {z}"); P.setdefault(f"{Y[0]}{w}{g}{a}\nend{g}{z}\n{M}", f"{w} {a} end {z}")
                 P.setdefault(f"{w} {a}\ndef f (a : UInt64) : UInt64 := a + 1\nend {z}\n{G}{a}.f a\n{M}", f"{w} {a} end {z}, {a}.f"); P.setdefault(f"{w} {a}\n{Y[1]}end {z}\n{M}", f"{w} {a}, g used behind"); P.setdefault(f"{w} {a}\n{Y[1]}{M}end {z}\n", f"{w} {a} around")
+                for g in ("\r", "\t", " ", "  ", "\r\n", "\n\r", " \r", "\r\r\n", "\x0b", "\x0c", "\u00a0", ";", "; ", " -- c", " /- c -/", "--", "/-- c -/", "~", "{", "|", "}", "`", "[", "\x7f", "é", "'", ".", ".x", " x", " 3", "\\", "«»"): P.setdefault(f"{w} {a}{g}\n{Y[1]}{M}end {a}\n", f"{w} {a} {g!r} behind the name"); P.setdefault(f"{w} {a}{g}{Y[1]}{M}end {a}\n", f"{w} {a} {g!r} and no line end"); P.setdefault(f"{w} {a}\n{Y[1]}{M}end {a}{g}\n", f"end {a} {g!r}"); P.setdefault(f"{w} {a}\n{Y[1]}{M}end {a}{g}", f"end {a} {g!r} at the end")
     return {p: n for p, n in P.items() if len(p) < 4000}
 def spaces():
     P = {}
@@ -220,6 +222,34 @@ def newbytes():
             P[t] = "mixed"
         for x in toks(b): a, z = x.span(); P.setdefault(b[:a] + "Bytes" + b[z:], ("for", x[0])); P.setdefault(b[:a] + "Bytes " + b[a:], ("in front of", x[0])); P.setdefault(b[:z] + ".Bytes" + b[z:], ("behind", x[0]))
     return {p: w for p, w in P.items() if "Bytes" in p or "abbrev" in p}
+def built():
+    """`rd`, `len`, `len'` on lists that the program built (words above 255) and on the input: both words for the type, both kinds of parameter, one list or two, exchanged in a loop, out of fields, results, pairs"""
+    P = {}; T = ("Bytes", "List UInt8"); H1 = "def l : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => l n (a + 1)\nstructure S where\n  l : {t}\n  n : UInt64\ndef mk (a b : UInt64) : {u} := put (put (put [] (a + 256)) (b * 257)) 65535\ndef lp : Nat → Bytes → UInt64 → {t}\n  | 0, o, _ => o\n  | n + 1, o, a => lp n (put o (a * 300 + 511)) (a + 1)\ndef pr (a b : UInt64) : {u} × UInt64 := (mk b a, a)\n"
+    E = "rd {o} 0|rd {o} 0 >>> 1|rd {o} 1 >>> 4|len {o}|rd {o} (len {o} - 1)|rd {o} (rd {o} 0)|rd {o} 256 + 1|rd {o} 0xffffffffffffffff + 1|rd {o} 4294967296 + 1|if rd {o} 0 == 44 then 1 else 2|if rd {o} 0 < rd {o} 1 then 1 else 2|if len {o} < 2 then rd {o} 0 / 2 else 9|l (len' {o}) 0|l (len' {o} + 1) (rd {o} 0)|rd {o} 0 * 257 / 16|(rd {o} 2 ^^^ 511) >>> 1|bget (bpush bnew (rd {o} 2)) 0 >>> 2|rd (put {o} (rd {o} 0 >>> 1)) (len {o})|len (put {o} 7)|let q := {o}; rd q 2 >>> 1|let q := put {o} 511; rd q 0 + rd {o} 0 >>> 1|match rd {o} 0 with | 44 => 1 | 255 => 2 | 0 => 3 | _ => 4|let (c, d) := (rd {o} 0, len {o}); c >>> 1 + d|bget {o} 0|bsize {o}|rd {o} (l 0 1)".split("|")
+    A = "i|[]|put [] 300|mk a b|lp 3 [] a|lp 2 (mk a b) b|s.l|q|z|if a < b then q else s.l|if a < b then i else q|put i 300|(q)|if a < 3 then i else i".split("|")
+    D = "let s : S := {{ l := mk b a, n := 5 }}; let q := put (put [] 1023) (a ||| 512); let (z, w) := pr a b; "; R = "let r := {c}; put (put (put [] r) (r >>> 8)) 3"
+    def add(d, c, w, t="List UInt8", u="Bytes", mt="List UInt8", mu="List UInt8"): P[H1.format(t=t, u=u) + d + f"def m (i : {mt}) : {mu} :=\n  let a := rd i 0; let b := rd i 1; " + D.replace("{{", "{").replace("}}", "}") + c + "\n"] = w
+    for e in E:
+        for a in A:
+            add("", R.format(c=e.format(o=f"({a})")), (e, a), *T); add("", R.format(c=e.format(o=a)), (e, a, "bare"), T[1], T[0], T[0], T[0])
+            for k, t in enumerate(T):
+                g = e.format(o="o"); n = (e, a, t)
+                add(f"def f (o : {t}) : UInt64 := {g}\n", R.format(c=f"f ({a})"), n, *T); add(f"def f (k : UInt64) (o : {t}) : UInt64 := {g}\n", R.format(c=f"f 3 ({a})"), n, *T[::-1], T[k], T[1 - k])
+                add(f"def f : {t} → UInt64 := fun o => {g}\n", R.format(c=f"f ({a})"), n); add(f"def f : Nat → {t} → UInt64 → UInt64\n  | 0, o, k => k + ({g})\n  | n + 1, o, k => f n o (k + rd o 0)\n", R.format(c=f"f 3 ({a}) 1"), n)
+                add(f"structure V where\n  k : UInt64\n  o : {t}\ndef f (p : V) : UInt64 := let o := p.o; {g}\n", "let p : V := { k := a, o := " + a + " }; " + R.format(c="f p"), n); add(f"def f (o : {t}) : UInt64 := {g}\n", R.format(c=f"f ({a}) + f i"), n + ("and the input",)); add(f"def f (o : {t}) : UInt64 := {g}\n", R.format(c=f"f ({a}) + f q"), n + ("and built",))
+    B = "rd x 0 + rd o 0 * 3 >>> 1|len x * 16 + len o|rd x (rd o 0) + 1|rd o (rd x 0) + 1|if rd x 0 == rd o 0 then 1 else 2|let x := o; rd x 0 >>> 1|let o := x; rd o 0 >>> 1|let y := if len x < len o then x else o; rd y 0 >>> 1 + len y|rd (put x (rd o 0)) 0|rd (put o (rd x 0)) 0 >>> 1|l (len' x + len' o) 0".split("|")
+    for b in B:
+        for (t, u), a, c in itertools.product(itertools.product(T, T), A, A):
+            n = (b, t, u, a, c); add(f"def f (x : {t}) (o : {u}) : UInt64 := {b}\n", R.format(c=f"f ({a}) ({c})"), n)
+            if a in ("i", "mk a b", "s.l") and c in ("i", "q", "z", "lp 3 [] a"):
+                add(f"def f (o : {u}) (x : {t}) : UInt64 := {b}\n", R.format(c=f"f ({c}) ({a})"), n + ("back",), u, t); add(f"def f (k : UInt64) (x : {t}) (j : Buf) (o : {u}) : UInt64 := {b}\n", R.format(c=f"f a ({a}) bnew ({c})"), n); add(f"def f (x o : {t}) : UInt64 := {b}\n", R.format(c=f"f ({a}) ({c})"), n)
+                for j, w in (("x o", "straight"), ("o x", "exchanged"), ("x x", "one"), ("(put x 300) o", "put"), ("o (put o 300)", "both")): add(f"def f : Nat → {t} → {u} → UInt64 → UInt64\n  | 0, x, o, k => k + ({b})\n  | n + 1, x, o, k => f n {j} (k + rd x 0)\n", R.format(c=f"f 3 ({a}) ({c}) 1"), n + (w,))
+                for r in ("x", "o", "put o (rd x 0 >>> 1)", "put x (rd o 0 >>> 1)", "if rd x 0 < rd o 0 then x else o", "if len x < 3 then put o 511 else o"):
+                    for y in T: add(f"def f (x : {t}) (o : {u}) : {y} := {r}\n", f"let r := f ({a}) ({c}); let k := rd r 0; put (put r (k >>> 1)) (len r)", (r, t, u, y, a, c)); add(f"def f (x : {t}) (o : {u}) : {y} := {r}\n", f"f ({a}) ({c})", (r, t, u, y, a, c, "result"), t, u, y, u)
+    for h in ("def m (x : {t}) : {u} := {v}", "def m : {t} → {u} := fun x => {v}", "def m (Bytes : {t}) : {u} := {w}", "def m (x : {t}) (y : {u}) : {u} := {v}", "private def m (x : {t}) : {u} := {v}", "def m (x : {t}) : {u} :=\n  let x : {u} := x; {v}", "def g (x : {t}) : {u} := {v}\ndef m (x : {u}) : {t} := g x", "def g (x : {t}) : {u} := {v}\ndef m (x : {u}) : {t} := g (put [] 511)", "def g (m : {t}) : {u} := m\ndef m (x : {u}) : {t} := g x", "def m' (x : {t}) : {u} := {v}\ndef m (x : {t}) : {u} := m' (put [] 300)", "def m1 (x : {t}) : {u} := {v}\ndef m (x : {t}) : {u} := m1 x", "namespace A\ndef m (x : {t}) : {u} := {v}\nend A\ndef m (x : {t}) : {u} := A.m (put [] 300)", "namespace A\ndef m (x : {t}) : {u} := {v}\nend A\ndef m (x : {t}) : {u} := A.m x", "def K.m (x : {t}) : {u} := {v}\ndef m (x : {t}) : {u} := K.m (put [] 300)", "section\ndef m (x : {t}) : {u} := {v}\nend"):
+        for v in ("x", "put [] (rd x 0 >>> 1)", "put [] (len x)", "put x 300", "[]", "let o := put [] 300; put o (rd o 0 >>> 1 + rd x 0)", "if len x < 3 then [] else put [] (rd x (len x - 1))"):
+            for t, u in itertools.product(T, T): P[h.format(t=t, u=u, v=v, w=re.sub(r"\bx\b", "Bytes", v)) + "\n"] = ("m", h, v)
+    return P
 def auto():
     """names that Lean makes itself for a type (`rec`, `casesOn`, `noConfusion`), as field, constructor, def beside the type; numbers after a dot"""
     P = {}; N = "rec recOn casesOn brecOn below ndrec binductionOn noConfusion noConfusionType noConfusionEnum ctorIdx toCtorIdx ctorElim ctorElimType ctorE ctorI ctorIx mk mk1 mk' inj injEq sizeOf_spec ofNat ofNat_ctorIdx toNat ext ext_iff eta red elim x default repr decEq instDecidableEq instDecidableEqK instReprK match_1 _size _sizeOf_1 _sizeOf _unsafe_rec eq_1 eq_def induct proof_1 _proof_1 casesOnq cases caseso rec1 recO noConf noCo noCon noConfusio fst snd val".split()
@@ -306,7 +336,7 @@ def part(f, every=1, first=0):
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
 SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes"], __doc__; seed = int(os.environ.get("SEED", 1))
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built"], __doc__; seed = int(os.environ.get("SEED", 1))
     if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 17)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
