@@ -160,7 +160,7 @@ def one(i):
             at = R.choice([0, R.randrange(16, 40), R.randrange(1100, 1300)]); fail = f",512,{at},{at + R.choice([0, 0, 5, 200])}"
         cols, rows, cmd = 100, 100, "cat " + path if not ls else R.choice(["ls " + path, "ls " + path[:-1], "cat " + path]) if path != "/" else R.choice(["ls", "ls /", "cat /"])
         if find: cmd = R.choice(["find " + path, "find " + path[:-1], "cat " + path + "/"]) if path != "/" else R.choice(["find", "find /", "cat //"]); path += "/"; ls = False
-        r = subprocess.run([O + "/host", O + "/w", d + "/img" + fail, str(cols), str(rows)], input=cmd.encode() + b"\r", capture_output=True)
+        r = subprocess.run([O + "/host", O + "/w", d + "/img" + fail, str(cols), str(rows)], input=cmd.encode() + b"\r", capture_output=True, timeout=60)
     if r.returncode: return i, r.stderr      # no disk may stop the machine
     if fail[:6] == ",512,0": why = "its first sector cannot be read"
     want = None if why else everything(b, path[:-1]) if find else listing(b, path)

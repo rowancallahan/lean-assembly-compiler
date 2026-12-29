@@ -15,7 +15,7 @@ def disk(img, per, dirs, first, loop=0, files=0, one=b""):      # /L: `dirs` dir
         if files: put(data + (first - 2) * size, b"x".ljust(11) + b"\x10" + bytes(20) + b"".join((b"%d" % k).ljust(11) + b" " + bytes(16) + (k ** 4).to_bytes(4, "little") for k in range(files))); put(table + 4 * first, b"\xff\xff\xff\x0f")
         for c in range(first, first + loop): put(data + (c - 2) * size, b"\xe5" * size); put(table + 4 * c, (first if c + 1 == first + loop else c + 1).to_bytes(4, "little"))
 def find(img, rest):
-    t = time.time(); r = subprocess.run([O + "/host", O + "/w", img, "150", "60"], input=b"find L" + rest + b"\r", capture_output=True); t = time.time() - t; assert r.returncode == 0, r.stderr
+    t = time.time(); r = subprocess.run([O + "/host", O + "/w", img, "150", "60"], input=b"find L" + rest + b"\r", capture_output=True, timeout=60); t = time.time() - t; assert r.returncode == 0, r.stderr
     return t, [x[1] for x in reads(r.stdout[-2 * 60 * 152:], 150)[1:-1]]
 def same(img, strict=False):      # the whole answer: its beginning, how much is not shown, its end
     b = open(img, "rb").read(16 << 20); want = everything(b, "L/", lambda p: listing(b, p)); t, l = find(img, b""); ls = want.splitlines(); n = len(l) - 1; rest = want[len(b"".join(x + b"\n" for x in ls[:n])):]
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
         disk(d + "/i", 8, 400, 100, files=120, one=b"A" * (k % 8 + 1) + (b"BCD"[:k // 8] if k > 7 else b"")); w = same(d + "/i"); assert w.endswith(STOP + b"\n"); full += len(w) == 500000 + len(STOP) + 1
     assert full; print(f"ok   the limits: 24 disks, on {full} a line just fits")
     def run(cmd, *disks, most=15):
-        t = time.time(); r = subprocess.run([O + "/host", O + "/w", "+".join(disks), "100", "60"], input=cmd + b"\r", capture_output=True); t = time.time() - t; assert r.returncode == 0 and t < most, (cmd, t, r.stderr); return [x[1] for x in reads(r.stdout[-2 * 60 * 102:], 100)[1:-1]]
+        t = time.time(); r = subprocess.run([O + "/host", O + "/w", "+".join(disks), "100", "60"], input=cmd + b"\r", capture_output=True, timeout=60); t = time.time() - t; assert r.returncode == 0 and t < most, (cmd, t, r.stderr); return [x[1] for x in reads(r.stdout[-2 * 60 * 102:], 100)[1:-1]]
     lost = b": not there, there twice, damaged or slow; several disks: 1:/PATH"; disk(d + "/i", 1, 1, 100, 2100, one=b"OK")      # a directory of 2100 sectors: more than a program can be given
     for p in (b"L/0/", b"L/0/X", b"L/0/X/Y"): assert run(b"cat " + p, d + "/i") == [p + lost]
     assert run(b"cat L/OK", d + "/i") == []; print("ok   a directory of 2100 sectors: not opened, and its neighbour is")
@@ -46,6 +46,6 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
         assert run(b"ls", *disks) == [b"1:/ not opened: its sectors are not 512 bytes long"], how
     assert run(b"cat 1:/L/OK", d + "/i", d + "/big") == [] and run(b"cat L/OK", d + "/i", d + "/big") == [b"L/OK" + lost]      # with two disks a path needs its number
     for n in (1, 2): disk(f"{d}/{n}", 1, 1, 100, files=30 * n, one=b"FILE%d" % n)      # nothing of one disk may be taken for the other's: the same places, other contents
-    x = [everything(open(f"{d}/{n}", "rb").read(8 << 20), f"{n}:/L/", lambda p, n=n: listing(open(f"{d}/{n}", "rb").read(8 << 20), p[3:])).splitlines() for n in (1, 2)]; r = subprocess.run([O + "/host", O + "/w", f"{d}/1+{d}/2", "100", "200"], input=b"find 1:/L\rfind 2:/L\rfind 1:/L\r", capture_output=True); assert r.returncode == 0, r.stderr
+    x = [everything(open(f"{d}/{n}", "rb").read(8 << 20), f"{n}:/L/", lambda p, n=n: listing(open(f"{d}/{n}", "rb").read(8 << 20), p[3:])).splitlines() for n in (1, 2)]; r = subprocess.run([O + "/host", O + "/w", f"{d}/1+{d}/2", "100", "200"], input=b"find 1:/L\rfind 2:/L\rfind 1:/L\r", capture_output=True, timeout=60); assert r.returncode == 0, r.stderr
     assert x[0] != x[1] and [l[1] for l in reads(r.stdout[-2 * 200 * 102:], 100) if l[0] == 4] == x[0] + x[1] + x[0]
     print("ok   the list: 1 to 300 volumes (it counts to 255), and one that is not opened")

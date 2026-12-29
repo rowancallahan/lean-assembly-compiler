@@ -64,7 +64,7 @@ def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
         for n, b in fs.items(): os.makedirs(os.path.dirname(f"{d}/{n}"), exist_ok=True); open(f"{d}/{n[:-1]}.find" if n[-2:] == "//" else f"{d}/{n}" + ".ls" * n.endswith("/"), "wb").write(b)
-        r = subprocess.run([O + "/host", O + "/w", d, str(cols), str(rows)], input=k, capture_output=True)
+        r = subprocess.run([O + "/host", O + "/w", d, str(cols), str(rows)], input=k, capture_output=True, timeout=60)
     z = 2 * rows * (cols + 2); assert r.returncode == 0, (r.stderr, c); assert len(r.stdout) == z * (len(k) + 1), c
     p = [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]; truth(c, p); return [int.from_bytes(b, "big") % (2 ** 61 - 1) for b in p]
 def truth(c, p):      # what the reader is told is so: every picture shows what was typed, in this order, and nothing else as typed; and under `cat FILE` stands the file
