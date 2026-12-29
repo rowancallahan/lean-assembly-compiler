@@ -45,4 +45,7 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
         if "disk" in how: b[12] = 4; vol("a", 1); b[12] = 2
         assert run(b"ls", *disks) == [b"1:/ not opened: its sectors are not 512 bytes long"], how
     assert run(b"cat 1:/L/OK", d + "/i", d + "/big") == [] and run(b"cat L/OK", d + "/i", d + "/big") == [b"L/OK" + lost]      # with two disks a path needs its number
+    for n in (1, 2): disk(f"{d}/{n}", 1, 1, 100, files=30 * n, one=b"FILE%d" % n)      # nothing of one disk may be taken for the other's: the same places, other contents
+    x = [everything(open(f"{d}/{n}", "rb").read(8 << 20), f"{n}:/L/", lambda p, n=n: listing(open(f"{d}/{n}", "rb").read(8 << 20), p[3:])).splitlines() for n in (1, 2)]; r = subprocess.run([O + "/host", O + "/w", f"{d}/1+{d}/2", "100", "200"], input=b"find 1:/L\rfind 2:/L\rfind 1:/L\r", capture_output=True); assert r.returncode == 0, r.stderr
+    assert x[0] != x[1] and [l[1] for l in reads(r.stdout[-2 * 200 * 102:], 100) if l[0] == 4] == x[0] + x[1] + x[0]
     print("ok   the list: 1 to 300 volumes (it counts to 255), and one that is not opened")

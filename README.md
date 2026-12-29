@@ -21,6 +21,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
+    MAIN=efi.c start/build.sh OUT2 ../nano; gcc -O2 test/base.c -o OUT2/host      # the new version, beside the old one: `drive` decides, the C only obeys. All tests take OUT2 as well
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
@@ -37,9 +38,9 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture) |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture); `drive`: what the machine does next, instead of `loop.h`, `find.h` and the decisions in `boot.c`, tested but not yet proved; `swap` for screens that want red first |
 | `code/` | theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
-| `start/` | the C that the firmware starts |
+| `start/` | the C that the firmware starts: `boot.c` with `loop.h` and `find.h`; or, new, `efi.c` with `base.h`, which decides nothing and is to become assembly |
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type
