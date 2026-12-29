@@ -1,37 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""start.py OUTDIR NANO: does boot.c, or efi.c, start the programs as nano's theorem wants it (`StartCorrect`, `LoaderMaps`; x86Mapping: rdi input, rsi its length, rdx work, rsp its end, r8 output, r15 return)?
+"""start.py OUTDIR NANO: does boot.c, efi.c, or entry.S with base.lean, start the programs as nano's theorem wants it (`StartCorrect`, `LoaderMaps`; x86Mapping: rdi input, rsi its length, rdx work, rsp its end, r8 output, r15 return)?
 The machine of QEMU is stopped at every start and every return of a program, by QEMU's own debugger, and its registers, memory and page tables are compared with each condition. Needs what qemu.py needs, and its small.img. UNPROVEN test glue."""
 import glob, os, re, socket, sys, threading, time
 O = os.path.abspath(sys.argv[1]); NANO = os.path.abspath(sys.argv[2]); sys.path.insert(0, NANO + "/Testing/programs/drivers")
 from vm import VM, keys
+from gdb import Debugger
 RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33554807      # x86K; what `run` in boot.c allows; the bound in code/run.sh
-PLACES = [RAM + (k << 18) for k in range(17)]      # where programs may begin: boot.c copies each to the first one, in efi.c each has its own
+IMAGE = O + "/gen/small/image"      # of base.lean
+PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(17)] if os.path.exists(IMAGE) else [RAM + (k << 18) for k in range(17)]      # where programs may begin: base.lean's table says it; boot.c copies each to the first one, in efi.c each has its own
 KEPT = (3, 7)      # rbx, rsp, as the debugger counts them
-class Debugger:
-    def __init__(self, path):
-        self.s = socket.socket(socket.AF_UNIX); t = time.time()
-        while True:
-            try: self.s.connect(path); break
-            except (FileNotFoundError, ConnectionRefusedError): assert time.time() - t < 20; time.sleep(.05)
-        self.b = b""
-    def send(self, p): self.s.sendall(b"$" + p + b"#%02x" % (sum(p) % 256))
-    def answer(self, wait=120):
-        self.s.settimeout(wait)
-        while not (m := re.search(rb"\$([^#]*)#..", self.b, re.S)): d = self.s.recv(1 << 16); assert d; self.b += d
-        self.b = self.b[m.end():]; self.s.sendall(b"+"); return m[1]
-    def ask(self, p): self.send(p); return self.answer()
-    def ok(self, p): a = self.ask(p); assert a == b"OK", (p, a)
-    def go(self): self.send(b"c"); a = self.answer(); assert a[:3] in (b"T05", b"S05"), a
-    def regs(self): a = bytes.fromhex(self.ask(b"g").decode()); return [int.from_bytes(a[8 * i:8 * i + 8], "little") for i in range(17)]      # rax rbx rcx rdx rsi rdi rbp rsp r8 .. r15 rip
-    def read(self, at, n):
-        out = b""
-        while len(out) < n: a = self.ask(b"m%x,%x" % (at + len(out), min(1024, n - len(out)))); assert a[:1] != b"E", (hex(at + len(out)), a); out += bytes.fromhex(a.decode())
-        return out
-    def monitor(self, c):
-        self.send(b"qRcmd," + c.encode().hex().encode()); out = b""
-        while (a := self.answer()) != b"OK": assert a[:1] == b"O", a; out += bytes.fromhex(a[1:].decode())
-        return out.decode()
 code = {os.path.basename(f)[:-4]: open(f, "rb").read() for f in glob.glob(O + "/w/*.x86") if not f.endswith("/jx86.x86")}
 efi = open(O + "/small.efi", "rb").read(); need = {n for n, c in code.items() if n != "drive" or c in efi} - {"swap"}      # swap: only for a screen that wants red first
 def press():      # each program once. One key at a time: the next when nothing has started for a while
