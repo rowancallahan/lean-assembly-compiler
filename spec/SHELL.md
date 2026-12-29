@@ -4,12 +4,12 @@
 
 **The rule:** what is accepted does the same as in bash, as far as the shell goes: words, quotes, order, status, which tools run with which words and which input. Everything else is refused with a reason, before anything runs. What the *tools* do is not bash's; see (c).
 
-**A file never runs.** Scripts are typed. There is no `eval`, no `source`, no `$(..)`; the name of a tool has to stand in the typed text, never in a variable or a pattern. So no byte of a file, and no name in a directory, can become a command. A name that a `*` found is always one word and is not read again.
+**A file never runs.** Scripts are typed. There is no `eval`, no `source`, no `$(..)`; the name of a tool has to stand in the typed text, never in a variable or a pattern. So no byte of a file, and no name in a directory, can become a command. A name that a `*` found is always one word and is not read again. **But it can become an option**, as in bash: see (d).
 
     for f in *.TXT; do if grep -q rent "$f"; then echo "$f"; wc < "$f"; fi; done
     x=NOTES; cat "$x/A.TXT" | head -n 3 && echo ok || echo "status $?"
 
-**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 89 texts that must be refused, 19 that want a line more, 15 that must go. `test/faults_shell.sh` plants 21 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing.
+**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 18 that must go. `test/faults_shell.sh` plants 21 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing.
 bash is run with `LC_ALL=C` and without its interactive parts (history, comments).
 
 ## (a) What is in, what is not
@@ -21,7 +21,7 @@ bash is run with `LC_ALL=C` and without its interactive parts (history, comments
 | `$x` without quotes, `$(..)`, `` `..` ``, `$((..))`, `$1`, `${x:-a}`, `$'..'` | refused: without quotes the value would be cut into words and looked at for `*` |
 | `\` | refused outside of `'..'` |
 | `*`, `?` | the same, in words and in `for`; refused if a `/` or a variable stands behind it in the word, and after `<` |
-| `[ab]`, `{a,b}`, `~`, `#`, `!`, `(`, `)` | refused outside of `'..'` (in `".."` all but `!` are letters) |
+| `[ab]`, `{a,b}`, `~`, `#`, `!`, `(`, `)` | refused outside of `'..'`, at any place in a word, so also `x=~` and `x=a:~`, where bash puts the home directory (in `".."` all but `!` are letters) |
 | `a \| b`, `a; b`, new line, `a && b`, `a \|\| b` | the same; `&&` and `\|\|` bind alike, from the left |
 | `a < FILE` | the same, once for each tool |
 | `>`, `>>`, `<<`, `<<<`, `2>`, `\|&`, `&` | refused: nothing is written, nothing runs beside |
@@ -59,6 +59,9 @@ bash is run with `LC_ALL=C` and without its interactive parts (history, comments
 
 ## (d) For the owner to decide
 - **A limit for the number of tools that run.** Every script ends, but `for x in *; do for y in *; do for z in *; ..` in a directory of 1000 names starts a thousand million tools. Proposal: after 100 the script stops and says so.
+- **A file whose name is an option.** `grep rent *` with a file called `-F` in the directory: `grep` takes the name for its option. So whoever names the files changes what a tool does; the same with `"$f"` in a `for` over `*`. bash does the same, so the rule "as in bash" does not help. On our disks it is narrow today: names are shown in capitals, and the only option of our tools in capitals is `-F` of `grep`; any other such name makes the tool fail. An option in capitals more, and it is wider.
+  Proposal: when a `*` finds a name that begins with `-` and nothing stands in front of it, the script stops, with a message that says to write `/*` (with several disks `1:/*`). Not `./*`, as one would in bash: our paths do not know `.`. That covers `"$f"` too, because a name gets into a variable only through a `*`; and `x=-n; head "$x" 3`, where the option is typed, still works.
+  With it, what runs is still the same as in bash up to the stop, and nothing runs after it: as with the limit of 100. The other way, that tools take options only from words typed as they are, would do something else than bash without a word, and each tool would have to know where its words come from.
 - Refusing a tool or a variable that is not known before anything runs: safer than bash, and different from it.
 - Point (c) 5, `grep rent *.TXT`.
 - Whether the line for each pipeline is always shown, or only where it says something new.
