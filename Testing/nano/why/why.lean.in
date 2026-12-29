@@ -278,6 +278,10 @@ def w35 : Nat → Buf → Buf → UInt64 → UInt64 → Buf → Buf
 -- 1: the declaration at a is `def m`
 def w36 (t : Buf) (a : UInt64) : UInt64 :=
   if bget t a == 1 then (if t0 t (a + 1) - a == 5 then (if bget t (a + 1) == 14 then (if bget t (a + 3) == 109 then 1 else 0) else 0) else 0) else 0
+-- 1: one of the declarations before k is `def m`
+def w54 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
+  | 0, t, s, i, k => 0
+  | n + 1, t, s, i, k => if i < k then (if w36 t (bget s i) == 1 then 1 else w54 n t s (i + 1) k) else 0
 -- `def m (x : List UInt8) : List UInt8 := []`
 def w37 (o : Buf) : Buf :=
   w21 (w21 (w21 (w21 (bpush o 1) 14 1 109 0) 6 14 1 120) 0 8 37 38) 7 8 37 38
@@ -311,13 +315,13 @@ def w42 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64
       let c := (lo + hi) / 2;
       if w39 t s (c - 1) 16777216 == 0 then w42 n t s c hi else w42 n t s lo c
     else hi
--- the same for the places of k
-def w43 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, t, s, k, lo, hi => hi
-  | n + 1, t, s, k, lo, hi =>
+-- the same for the places of k.  v: the stage that refuses k; a later stage may refuse a cut only because it is cut, so that does not count
+def w43 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, s, k, v, lo, hi => hi
+  | n + 1, t, s, k, v, lo, hi =>
     if lo + 1 < hi then
       let c := (lo + hi) / 2;
-      if w39 t s k c == 0 then w43 n t s k c hi else w43 n t s k lo c
+      if w39 t s k c - 1 < v then w43 n t s k v lo c else w43 n t s k v c hi
     else hi
 -- the program up to k with j places, the word at i written another way: 1 `[]`, 2 `bnew`, 3 `(bsize bnew)`, a number that is a `UInt64`; 4: `rd o` or `len o` at i as `bget bnew` or `bsize bnew`
 def w75 (t s : Buf) (k j i q : UInt64) : UInt64 :=
@@ -326,13 +330,14 @@ def w75 (t s : Buf) (k j i q : UInt64) : UInt64 :=
   let o1 := if q == 1 then bpush (bpush o 30) 31 else if q == 2 then bpush o 43 else if q == 3 then w21 o 6 44 43 7 else bpush (bpush o (if bget t i == 40 then 45 else 44)) 43;
   w39 (t6 16777216 t e (bsize t) o1) s k j
 def w44 (t s : Buf) (k j i q : UInt64) : UInt64 := bget (bpush bnew (w75 t s k j i q)) 0
--- the first word in t[i, b) that is accepted if written another way (u = 1: names, 3: numbers, 6: numbers behind `:=`, 4: `rd o`, `len o`), or b.  l: the word in front
+-- the first word in t[i, b) that is accepted if written another way (u = 1: names, 3: numbers, 6: numbers behind `:=`, 4: `rd o`, `len o`, 7: names, only as `[]`), or b.  l: the word in front
 def w46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, s, k, j, i, b, u, l => b
   | n + 1, t, s, k, j, i, b, u, l =>
     if i < b then
       let c := bget t i;
       let y := if u == 3 then (if c == 5 then w44 t s k j i 3 else 1)
+        else if u == 7 then (if c == 14 then w44 t s k j i 1 else 1)
         else if u == 6 then (if c == 5 then (if l == 9 then w44 t s k j i 3 else 1) else 1)
         else if u == 4 then (if (if c == 40 then 1 else if c == 41 then 1 else 0) == 1 then (if bget t (i + 1) == 14 then w44 t s k j i 4 else 1) else 1)
         else if c == 14 then (if w44 t s k j i 1 == 0 then 0 else w44 t s k j i 2) else 1;
@@ -340,6 +345,14 @@ def w46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
     else b
 -- 1: the words at i and at a are the same
 def w48 (t : Buf) (i a : UInt64) : UInt64 := if t0 t i - i == t0 t a - a then t17 16777216 t a (t0 t a) i else 0
+-- the last name in t[i, b) with which the whole declaration k is accepted if `[]` or `bnew` stands there; or r
+def w53 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, s, k, i, b, r => r
+  | n + 1, t, s, k, i, b, r =>
+    if i < b then
+      let y := if bget t i == 14 then (if w44 t s k 16777216 i 1 == 0 then 0 else w44 t s k 16777216 i 2) else 1;
+      w53 n t s k (t0 t i) b (if y == 0 then i else r)
+    else r
 -- the last word before b, from i on, that is the one at a; or 0
 def w47 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, i, b, a, r => r
@@ -372,6 +385,24 @@ def w51 : Nat → Buf → UInt64 → UInt64
 def w52 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, t, i, b, c => 0
   | n + 1, t, i, b, c => if i < b then (if bget t i == c then 1 else w52 n t (t0 t i) b c) else 0
+
+-- a case `| .. =>` in t[i, b) with a hole between commas, two names side by side, or a word that is no pattern: the word there, or b.  l: the word in front (0: not in a pattern), l2: the one before
+def w79 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, b, l, l2 => b
+  | n + 1, t, i, b, l, l2 =>
+    if i < b then
+      let k := w15 t i;
+      let e := t0 t i;
+      if e == 0 then b
+      else if k == 18 then w79 n t e b 18 0
+      else if l == 0 then w79 n t e b 0 0
+      else if k == 19 then (if l == 15 then i else w79 n t e b 0 0)
+      else if k == 15 then (if l == 15 then i else if l == 18 then i else w79 n t e b k l)
+      else if (if k == 14 then 1 else if k == 5 then 1 else 0) == 1 then
+        (if l == 5 then i else if l == 14 then (if l2 == 55 then w79 n t e b l l2 else if l2 == 108 then w79 n t e b l l2 else i) else w79 n t e b k l)
+      else if (if k < 6 then 1 else if 31 < k then (if k < 48 then 1 else 0) else 0) == 1 then i
+      else w79 n t e b k l
+    else b
 
 /-! ### the text -/
 def w60 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
@@ -412,12 +443,23 @@ def w65 (x : List UInt8) (i : UInt64) : List UInt8 :=
   else if s0 c == 1 then «: this word cannot stand here»(w63 x i o)
   else «: nano does not know this sign»(w63 x i o)
 
+-- the layout stopped at the byte e.  At a `def` at the start of a line it is the definition before it that has no end
+def w68 : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i => if i == 0 then 0 else if rd x (i - 1) < 33 then w68 n x (i - 1) else i - 1
+def w69 (x : List UInt8) (e : UInt64) : List UInt8 :=
+  let k := s3 x e (s1 (len' x) x e);
+  let j := w68 (len' x) x e;
+  if (if 0 < w17 k then (if 0 < j then rd x (e - 1) else 0) else 0) == 10 then «this definition ends too early»(w64 x j)
+  else «this does not stand below the line it belongs to, or starts too far left»(w64 x e)
+
 -- the stage v refuses the piece t[i, b) of the declaration from d on; h: 1 it is the head; o: the text so far
 def w66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List UInt8 :=
   if v == 2 then «`∧`, `∨`, `¬` and `&&`, `||`, `!` are mixed in one condition»(o)
   else if v == 4 then «a name with a dot, a field or a constructor that nano cannot read here»(o)
   else if v == 5 then «a field that nano cannot read here»(o)
   else if v == 6 then «an operator or a method that nano does not have here»(o)
+  else if (if v == 7 then w52 16777216 t i b 72 else 1) == 0 then «the cases of this definition do not fit its type: each case needs one pattern for each argument»(o)
   else if v == 7 then «`fun` stands where nano has none: only a whole definition can be a function»(o)
   else if v == 8 then «this form of definition by cases is not supported»(o)
   else if v == 9 then «this use of `|>`, `<|` or `$` is not supported»(o)
@@ -435,23 +477,33 @@ def w66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)
   else «this does not fit together: another type, or more or fewer arguments, or a word is missing»(o)
+-- the list that ownership refuses in k; the search by cuts ended at t[i, b)
+def w78 (t s : Buf) (k j i b : UInt64) : UInt64 :=
+  let c := w33 16777216 t (bget s k + 1);
+  let a := w53 16777216 t s k i c c;
+  if a < c then a else w46 16777216 t s k j i b 1 0
 -- the stage v refuses t[i, b), the last of j places of k; p: the byte of each word
 def w67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
   let d := bget s k;
   let u := if v == 20 then w50 16777216 t d i b 0 else b;
   let r := if (if v == 20 then (if u < b then 0 else 1) else 0) == 1 then w46 16777216 t s k j i b 4 0 else b;
-  let a := if v == 21 then w46 16777216 t s k j i b 3 0 else if v == 22 then w46 16777216 t s k j i b 1 0
-    else if (if v == 20 then (if u < b then 0 else if r < b then 0 else 1) else 0) == 1 then w46 16777216 t s k j d b 6 0 else b;
+  let g := if (if v == 20 then (if u < b then 0 else if r < b then 0 else 1) else 0) == 1 then w46 16777216 t s k j i b 7 0 else b;
+  let a := if v == 21 then w46 16777216 t s k j i b 3 0 else if v == 22 then w78 t s k j i b
+    else if (if v == 20 then (if u < b then 0 else if r < b then 0 else if g < b then 0 else 1) else 0) == 1 then w46 16777216 t s k j d b 6 0 else b;
   if (if h == 1 then b else u) < b then
     let y := w49 16777216 t 0 u;
     let q := w12 t p u;
     let o := w63 x q (w64 x q);
-    if d < y then «: it must be defined before it is used»(w61 20 x (w14 x (w12 t p y)) (« is defined only in line »(o)))
+    if w77 t u == 0x6e6f6e65 then « cannot be written here: nano has no value for a `Buf` or a list that it leaves out»(o)
+    else if d < y then «: it must be defined before it is used»(w61 20 x (w14 x (w12 t p y)) (« is defined only in line »(o)))
     else « is not known here»(o)
   else if r < b then
     let q := w12 t p (r + 1);
     « is not the input: `rd` and `len` can only read the input, not a list that the program built»(w63 x q (w64 x q))
-  else if a < b then
+  else if g < b then
+    let q := w12 t p g;
+    « does not fit here: this must be a list that the program builds; the first `List UInt8` of a definition is the input, which can only be read»(w63 x q (w64 x q))
+  else if (if v == 22 then (if a == b then 0 else 1) else if a < b then 1 else 0) == 1 then
     let q := w12 t p a;
     if v == 22 then
       let y := w47 16777216 t d a a 0;
@@ -465,8 +517,8 @@ def m (x : List UInt8) : List UInt8 :=
   let p := w10 x;
   let e := if l10 x == 1 then 1073741824 else w8 (len' x) x 0 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0);
   let g := if bget p (bsize p - 1) == 0 then bget p (bsize p - 2) else 1073741824;
-  if g < 1073741824 then (if e < g then «this does not stand below the line it belongs to, or starts too far left»(w64 x e) else w65 x g)
-  else if e < 1073741824 then «this does not stand below the line it belongs to, or starts too far left»(w64 x e)
+  if g < 1073741824 then (if e < g then w69 x e else w65 x g)
+  else if e < 1073741824 then w69 x e
   else
     let t := s10 x;
     if bsize t == 0 then «line 1: the program is empty»([]) else
@@ -481,16 +533,24 @@ def m (x : List UInt8) : List UInt8 :=
         let s := w34 16777216 t 0 bnew;
         let c := bsize s;
         let l := bget s (c - 1);
-        if w39 t s (c - 1) 16777216 == 0 then «the last definition must be `def m (x : List UInt8) : List UInt8`»(w64 x (w12 t p l))
+        if (if w54 16777216 t s 0 (c - 1) == 1 then 0 else w39 t s (c - 1) 16777216) == 0 then «the last definition must be `def m (x : List UInt8) : List UInt8`, and there is only one `m`»(w64 x (w12 t p l))
         else
           let k := w42 64 t s 0 c - 1;
           let a := bget s k;
           let b := w33 16777216 t (a + 1);
           let r := w39 t s k 0;
+          let f1 := w39 t s k 16777216;
           let f := w77 t (a + 1);
           if (if bget t a == 1 then (if f == 0x6e6f6e65 then 1 else if f == 0x736f6d65 then 1 else 0) else 0) == 1 then «: this name belongs to `Option`, choose another one»(w63 x (w12 t p (a + 1)) (w64 x (w12 t p (a + 1)))) else
           if r == 99 then w67 x t p s (w39 t s k 16777216) k 16777216 a b 0
-          else if 0 < r then w67 x t p s r k 0 a (w41 t s k 0) 1
+          else if r - 1 < f1 then
+            let c := w41 t s k 0;
+            let z := w18 16777216 t c b 0 0 0;
+            if (if v == 20 then (if z < b then (if bget t z == 18 then 0 else 1) else 0) else 0) == 1 then «: this word cannot stand here»(w63 x (w12 t p z) (w64 x (w12 t p z)))
+            else
+              let z := w79 16777216 t a b 0 0;
+              if z < b then « does not fit into the patterns of this case: one pattern for each argument, with commas between»(w63 x (w12 t p z) (w64 x (w12 t p z)))
+              else w67 x t p s r k 0 a c 1
           else
-            let j := w43 64 t s k 0 (w40 t s k);
+            let j := w43 64 t s k f1 0 (w40 t s k);
             w67 x t p s (w39 t s k j) k j (w41 t s k (j - 1)) (w41 t s k j) 0

@@ -1,6 +1,9 @@
 # `why`: a line and a reason when nano refuses
 
-Design, 2026-12-29. Nothing here is proved or built yet unless it says so.
+Built 2026-12-29 (`Testing/nano/why`: `build.py`, `why.lean.in`, `test.py`, `cases.txt`). Nothing about it is proved.
+
+    python3 Testing/nano/why/test.py OUT [DIR ..]     # builds OUT/why.bin (RISC-V) and OUT/why.x86, and tests them
+    OUT/sx OUT/why.x86 < PROGRAM.lean
 
 `why` is a second nano program: the text of the compiler (`self_S_input.txt` without its last line) plus one file `why.lean` with another `m`. Input: a program. Output: text, `accepted` or `line N: reason`. `B2.bin` and every theorem stay as they are.
 
@@ -14,12 +17,10 @@ The compiler is a chain: layout `l10`, lexer `s10`, desugaring (12 stages), name
 | layout, lexer | **exact.** Both walk over the bytes in one loop. `build.py` makes a copy of the loop from the compiler's own text by a few replacements (each must fit exactly once, or the build stops): the copy gives the byte where it stops |
 | everything later | **cuts.** `why` works on the lexer's words, not on bytes. The same copied loop gives the byte of every word, so a word has a line |
 
-**Cuts.** 1. *Which declaration:* the first k declarations with a trivial `m` behind them; the smallest k that is refused. 2. *Where in it:* a body is a tree of `let`, `if`, `match` whose leaves are results. Cut number j keeps the text up to leaf j and
-puts a trivial value of the result type (`0`, `bnew`, `[]`, a tuple of them) for every later leaf. The first j that is refused shows the piece between two leaves: mostly one line. All stages run on the cut program, so the same way serves every stage,
-also ownership, where the compiler itself keeps no position. 3. *Which word:* in that piece, by the kind of the refusal (below). The parser is a machine with a state; after it stops, the state holds the word where it stood.
-If the result type is a structure or an enum, step 2 needs a value of it; first version: stop after step 1 and name the declaration's line.
-
-Bodies before the declaration at fault are replaced by their trivial value too, so a run is short: about (declarations + leaves) runs on a few hundred words each.
+**Cuts.** 1. *Which declaration:* the smallest k so that the first k declarations with a trivial `m` behind them are refused (bisection; earlier bodies stay whole, because ownership reads them). 2. *Where in it:* a body is a tree of `let`, `if`, `match` whose leaves are results.
+Cut number j keeps the first j places and puts a trivial value of the result type (`0`, `bnew`, `[]`, a tuple, a structure of them) for every later result. A cut counts as refused only if the stage is not later than the one that refuses the whole: a cut can be refused by ownership only because it is cut.
+3. *Which word:* the word is written another way, and if the declaration is then accepted, it was this word: a list as `[]`, a number as `bsize bnew`, `rd o` as `bget bnew`. A name that nothing before it binds is found by looking.
+Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs fits into the memory of about one (up to 900 MB).
 
 ## The kinds, first version
 | refused by | the text says | met by |
@@ -43,8 +44,14 @@ Bodies before the declaration at fault are replaced by their trivial value too, 
 
 A refusal that fits no line gets the stage's general text. A reason is a guess from the stage and the word; promise 1 and 2 are not. Tests count how often only the general text comes.
 
-## Size
-The compiler's text again (about 690 KB of code) and an estimated 15 to 25 KB for `why.lean`. It is a file of its own, so the compiler does not grow.
+## Size and time
+`why.bin` about 804 KB: the compiler's 696 KB and 108 KB of its own; `why.lean.in` 556 lines. A small program: 0.1 s native, 0.7 s in `nanorun`. The compiler and `why` themselves (306 KB of text) with one unknown name: 3.3 s native.
 
 ## Tests
-`why.py`: all pools of accept_cmp: promise 1 against `B2.bin`; promise 2 on programs with one planted error at a known line (undefined name, second use of a list, number without a type, word before `%`, wrong column, unknown sign): the line must be the planted one or in the same declaration, and it counts how often it is exact.
+`test.py` (gate step `why`, x86-64 only): `accepted` exactly when `B2.bin` gives code, on all pools; `cases.txt`, programs with their exact text; one mistake planted in an accepted program (unknown name, word left out, doubled or exchanged, sign, column, `%`, number too big, list used twice): the line must be in the declaration with the mistake. Two wrong `why`s must be found.
+
+## What it does not do
+* Several mistakes: it names the first one only.
+* "does not fit together" is the text for a wrong type or a wrong number of arguments; it names the line, not the word.
+* With a mistake in the head of a definition by cases the line may be the one with `def`.
+* The number rule refuses `(8 : UInt64) ≤ a >>> 2` too, although Lean takes it; so the advice is `let k : UInt64 := 8`.

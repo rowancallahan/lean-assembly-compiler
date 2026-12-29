@@ -2,7 +2,8 @@
 """test.py OUT [DIR ..]: builds `why` for x86-64 in OUT and tests it (x86-64 only).  UNPROVEN test glue.
 1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
-PLANT=line|late: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
+3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
+PLANT=line|owner: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -27,7 +28,7 @@ def build():
     t = (O / "why.lean").read_text(); pl = os.environ.get("PLANT")
     if pl:
         a, b = {"line": ("w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 1", "w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 9"),
-                "late": ("if bsize o == 0 then 22 else", "if bsize o == 1 then 22 else")}[pl]
+                "owner": ("if bsize o == 0 then 22 else", "if bsize o == 0 then 0 else")}[pl]
         assert t.count(a) == 1, pl; t = t.replace(a, b)
     s, c = native("B2.x86", t.encode()); assert c, "nano refuses why.lean"
     (O / "why.bin").write_bytes(c); (O / "why.x86").write_bytes(native("jx.x86", c)[1])
@@ -53,10 +54,11 @@ def plant(a):
           "sign": lambda: (spots(r"[-+*]"), lambda m: r.choice(['"', "?", "\\", "~"])),
           "drop": lambda: (spots(r"[()]|" + word + r"|\d+"), lambda m: ""),
           "double": lambda: (spots(word + r"|\d+"), lambda m: m[0] + " " + m[0]),
-          "swap": lambda: (spots(word), lambda m: r.choice(re.findall(word, d) or ["x"])),
+          "swap": lambda: (spots(word), lambda m: r.choice([w for w in re.findall(word, d) if w not in ("def", "structure", "inductive")] or ["x"])),
           "number": lambda: (spots(r": UInt64 :="), lambda m: ":="),
           "big": lambda: (spots(r"\b\d+\b"), lambda m: "18446744073709551616"),
           "column": lambda: (spots(r"\n +"), lambda m: r.choice([m[0] + " ", m[0][:-1]])),
+          "again": lambda: (spots(r"(?<=then )(?=[^\n]*\bo\b)"), lambda m: "let zq := put o 1; "),
           "percent": lambda: (spots(word), lambda m: m[0] + "%3")}
     n = r.choice(list(ks)); ms, new = ks[n]()
     if not ms: return None
@@ -67,7 +69,10 @@ def plant(a):
     return n, u, ln(p + (n == "column")), ln(a), ln(b - 1), s, c, q, o
 
 if __name__ == "__main__":
-    build(); P = [str(H / "../../programs")] + D
+    build(); C = [c.split("\n", 1) for c in (H / "cases.txt").read_text().split("=== ")[1:]]; assert len(C) > 20
+    wrong = [(w, g) for w, p in C if (g := verdict(p.encode())[3]) != w]
+    for w, g in wrong: print(f"  CASE {w}\n   now {g}")
+    P = [str(H / "../../programs")] + D
     L = collect([str(H / "../../scripts/accept_pool")] + P); bad = []; J = int(os.environ.get("J", 4)); kinds = collections.Counter(); good = []
     with Pool(J) as p:
         for f, (s, c, r, w) in zip(L, p.imap(one, L, chunksize=8)):
@@ -89,8 +94,9 @@ if __name__ == "__main__":
             else:
                 g = lineno(w); T[n]["refused"] += 1; T[n]["line"] += g == l; ok = g is not None and a <= g <= b; T[n]["declaration"] += ok
                 if not ok: out.append((i, n, x[2:]))
+                elif g != l and os.environ.get("SHOW") == n: print(f"  planted in line {l}: {u.splitlines()[l - 1].strip()[:110]}\n     {w}\n     its line: {u.splitlines()[g - 1].strip()[:110]}")
             if out and out[-1][0] == i: (O / f"out{i}.lean").write_text(u)
     print("planted    refused  right line  right declaration")
     for n, c in sorted(T.items()): print(f"  {n:8} {c['refused']:6} {c['line']:8} {c['declaration']:8}")
     for x in out[:25]: print("  OUT", x)
-    print(f"test.py: {len(bad)} wrong verdicts, {len(out)} planted mistakes not in their declaration"); sys.exit(1 if bad or out else 0)
+    print(f"test.py: {len(wrong)} of {len(C)} cases changed, {len(bad)} wrong verdicts, {len(out)} planted mistakes not in their declaration"); sys.exit(1 if wrong or bad or out else 0)
