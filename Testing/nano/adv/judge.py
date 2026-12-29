@@ -12,12 +12,31 @@ def value(c):
     return o
 def nano(t): c = comp(t); return value(c) if c else None
 def lean(f, s, sec): open(f, "w").write(s); return subprocess.run(["lean", "-DmaxErrors=1000000", f], capture_output=True, text=True, env=ENV, timeout=sec).stdout
+def closed(t):
+    """no block comment is open at the end (it would hide the programs behind it, without an error for them)"""
+    d = i = 0
+    while i < len(t):
+        if t[i:i + 2] == "/-": d += 1; i += 2
+        elif t[i:i + 2] == "-/" and d: d -= 1; i += 2
+        elif t[i:i + 2] == "--" and not d: i = t.find("\n", i) if "\n" in t[i:] else len(t)
+        else: i += 1
+    return d == 0
 def batch(a):
-    k, T = a
-    try: return batch1(k, T)
+    """per program: None (Lean refuses it), its values, or `slow`"""
+    k, T = a; O = [i for i, t in enumerate(T) if not closed(t)]
+    if O and len(T) > 1:
+        C = [i for i in range(len(T)) if i not in O]; R = [None] * len(T)
+        for i, r in zip(C, batch((f"{k}c", [T[i] for i in C])) if C else []): R[i] = r
+        for i in O: R[i] = batch((f"{k}o{i}", [T[i]]))[0]
+        return R
+    try: R = batch1(k, T)
     except subprocess.TimeoutExpired:
         if len(T) == 1: return ["slow"]
         h = len(T) // 2; return batch((k, T[:h])) + batch((f"{k}_{h}", T[h:]))
+    q = [i for i, r in enumerate(R) if r == "?"]   # no error and no value: a neighbour's doing, or its own
+    if q and len(T) == 1: return [None]
+    for i in q: R[i] = batch((f"{k}q{i}", [T[i]]))[0]
+    return R
 def batch1(k, T):
     f = f"{W}/b{k}.lean"; P = "import Pre\nset_option linter.all false\n"; b = P; at = []; ln = P.count("\n"); sec = 10 + 0.15 * len(T)
     for i, t in enumerate(T): s = f"namespace N{i}\n{t}\nexample : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := m\nend N{i}\n"; b += s; at += [i] * s.count("\n")
