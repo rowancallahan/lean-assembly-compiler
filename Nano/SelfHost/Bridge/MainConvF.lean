@@ -1340,10 +1340,10 @@ theorem gen_R {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPro
     (hx : x.length ≤ 2 ^ 20) :
     ∃ R, ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, Sem κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
-        [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = some ([a], H') ∧
+        [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
         BufAt (base + 16) κC H' a l ∧ y = l.map UInt64.toUInt8) ∧
       (Sem κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
-        [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = .error .cap) := by
+        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap) := by
   obtain ⟨sigs, hTy⟩ := refParse_ty hp
   obtain ⟨Ks, hO, hK2⟩ := hL
   have hil : x.length < 2 ^ 64 := by omega

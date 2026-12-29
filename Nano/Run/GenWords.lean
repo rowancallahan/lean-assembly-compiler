@@ -107,7 +107,7 @@ theorem e70_len (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) : (C.e70 x u).le
   obtain ⟨a1, a2, a3, a4⟩ := g56_res _ _ _ hB'.rl hB'.r5 hB'.r4 (bsize_ok _ hB'.ol) hok
   have e1 : o1 = startW (bset s'.o 0 (g13 0 0 (bsize s'.o))) (bget s'.t (bsize s'.t - 1)) := by
     rw [← a4]; have := congrArg Prod.snd hE; simpa using this
-  have hl : o1.length = s'.o.length + 32 := by
+  have hl : o1.length = s'.o.length + 33 := by
     rw [e1]; simp [startW, stT, stH, g83, bpush, BufL.length_bset]
   have := hB'.ol
   rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2

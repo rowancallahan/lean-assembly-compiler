@@ -7,7 +7,7 @@ open CallProbe C GenRef ParSpec
 
 /-- the start code's first words (its size check), the same for every main address -/
 def startPre : List J :=
-  [.addi 30 12 16, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1]
+  [.addi 30 12 24, .srli 31 2 3, .slli 31 31 3, .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1]
 
 theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S startPre := by
   intro i hi
@@ -22,7 +22,7 @@ theorem gen_mainN (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Pars
     (hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) :
     ∃ (C : List J) (pr S : Nat) (T : Buf),
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
-      At C S startPre ∧ S + 32 ≤ C.length ∧ (∀ j ∈ C, SimW.JOK j) ∧
+      At C S startPre ∧ S + 33 ≤ C.length ∧ (∀ j ∈ C, SimW.JOK j) ∧
       MainRuns C pr T p s0 x := by
   obtain ⟨C, pr, S, T, hg, hc18, hst, hss, h32, hgl, hrun⟩ := gen_main c hP Ks hO hK2 hXl h hdb s0 x hx11 hxl hxm
   have hmap : (C.map SimW.norm).map encG = C.map encG := by

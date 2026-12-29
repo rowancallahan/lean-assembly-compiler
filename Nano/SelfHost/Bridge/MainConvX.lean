@@ -1804,17 +1804,17 @@ theorem main_capR (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Na
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true) (hS : Sem κ ds inp = .error .cap) :
     ∃ R, ∀ (P : Templates.PC) (base len : Nat), P.κ = κ → P.hb = base + 16 → P.c29 = UInt64.ofNat inp.length →
       P.inp = inpW inp → base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
-      semAtF P ds (ds.length - 1) [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = .error .cap := by
+      semAtF P ds (ds.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap := by
   let P0 : Nat → Templates.PC := fun b => ⟨κ, b + 16, UInt64.ofNat inp.length, inpW inp, fun _ => 0⟩
   let Q : Nat → Nat → Prop := fun b N => ∀ len, b % 8 = 0 → b + len ≤ 2 ^ 32 → N ≤ len →
-    semAtF (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) ⟨b + 16, fun _ => none⟩ = .error .cap
+    semAtF (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) (startH (b + 16)) = .error .cap
   have hmono : ∀ b N N', N ≤ N' → Q b N → Q b N' := fun b N N' hle hQ len h1 h2 h3 => hQ len h1 h2 (by omega)
   obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b _ => by
     by_cases h8 : b % 8 = 0
-    · obtain ⟨N, hN⟩ := main_cap (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ hSO ⟨b + 16, fun _ => none⟩
-        (by show (b + 16) % 8 = 0; omega) (Nat.le_refl _) hS
-      refine ⟨N + 24, fun len _ h2 h3 => hN _ ?_ ?_⟩
-      · show b + 16 + N ≤ (b + len) / 8 * 8; omega
+    · obtain ⟨N, hN⟩ := main_cap (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ hSO (startH (b + 16))
+        (by show (b + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _) hS
+      refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
+      · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
       · omega
     · exact ⟨0, fun len h1 => absurd h1 h8⟩)
   refine ⟨R, fun P base len e1 e2 e3 e4 h8 h2 h3 => ?_⟩

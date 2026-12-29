@@ -263,15 +263,15 @@ def stT (o3 : Buf) : Buf :=
   let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
   g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 def stH (o : Buf) : Buf :=
-  let o1 := g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o1 := g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
   let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)
+  g83 (g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)) (g12 0 12 16)
 
 set_option cleanup.letToHave false in
 theorem g35_fun : g35 = fun r o w =>
-  let o1 := g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o1 := g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
   let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)) (g12 0 12 16);
   let (r1, o3) := g19 r o9 1 w;
   let o4 := g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
   let h4 := bsize o4;
@@ -371,7 +371,7 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
     bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x u bnew 1 (g34 bnew) hs T x.length o ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g42 c x u = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 := by
+      o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 := by
   unfold g42 at h ⊢
   by_cases hbig : 2147483647 < bsize x
   · rw [ite_eq_left hbig] at h; exact absurd rfl h
@@ -440,7 +440,7 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   refine ⟨hs, s'.t, s'.o, hD, hsn, by rw [← b1, a2], by rw [← b2, a3], by rw [← a4, ← hE], hB'.ol, ?_⟩
   have e1 : o1 = startW (bset s'.o 0 (g13 0 0 (bsize s'.o))) (bget s'.t (bsize s'.t - 1)) := by
     rw [← a4]; have := congrArg Prod.snd hE; simpa using this
-  have hl : o1.length = s'.o.length + 32 := by
+  have hl : o1.length = s'.o.length + 33 := by
     rw [e1]; simp [startW, stT, stH, g83, bpush, BufL.length_bset]
   have := hB'.ol
   rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2
@@ -451,7 +451,7 @@ theorem gen41_ok (c : List UInt8) (x : Buf) (hX : x.length < 2 ^ 31) (h : g41 c 
     bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x g_999 bnew 1 (g34 bnew) hs T x.length o ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g41 c x = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 :=
+      o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 :=
   gen_ok c x g_999 hX h
 
 end GenRef

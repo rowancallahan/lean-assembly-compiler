@@ -42,10 +42,10 @@ theorem host_ok (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA}
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (y : List UInt8) (hSem : NanoMain.Sem NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
-    (h16 : call.workAddress.toNat + 16 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
+    (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     (hS : ∀ Tb, ∃ vs H', semAt (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) Tb) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
-      ⟨call.workAddress.toNat + 16, fun _ => none⟩ = some (vs, H')) :
+      (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧

@@ -187,6 +187,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   have wa := sc.workAligned
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
+  have h24 := Msp_ge p x
   rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
@@ -197,7 +198,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   · rw [hSem] at hS'; cases hS'
   · omega
 
-/-- the out-of-memory return when the work block holds fewer than `Msp` bytes (or fewer than 16) -/
+/-- the out-of-memory return when the work block holds fewer than `Msp` bytes -/
 theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
     {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x : List UInt8}
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x)
@@ -218,10 +219,10 @@ theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T g
   have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
-  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 16
+  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
   · exact host_tiny L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld hsm
-  · have hl16 : 16 ≤ Msp p x := Msp_ge p _
+  · have hl24 : 24 ≤ Msp p x := Msp_ge p _
     have hxl := sc.inputSmall
     obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by

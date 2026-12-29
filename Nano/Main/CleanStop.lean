@@ -85,6 +85,7 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
   have wa := sc.workAligned
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
+  have h24 := Msp_ge p x
   rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', -⟩ | ⟨-, hS⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
@@ -102,7 +103,7 @@ theorem out_le {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (hL 
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
   obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL x hx [] (wb + 16) ((wb + wl) / 8 * 8)
-    ⟨wb + 16, fun _ => none⟩ (by show (wb + 16) % 8 = 0; omega) (Nat.le_refl _)
+    (startH (wb + 16)) (by show (wb + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _)
   · rw [hSem] at hS; cases hS
     have hl : l.length ≤ κC := hB.2.2.2.2.1
     rw [List.length_map]; exact hl

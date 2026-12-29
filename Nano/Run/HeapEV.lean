@@ -11,6 +11,9 @@ structure Hp where
   top : Nat
   m : Nat → Option UInt64
 
+/-- **the heap at the start**: no block; its first word, just below the top, is 0: the head of the (empty) list of free blocks -/
+def startH (hb : Nat) : Hp := ⟨hb + 8, fun a => if a = hb then some 0 else none⟩
+
 /-- memory agrees with the heap image on its known cells; t5 is the heap top -/
 def HI (hb : Nat) (H : Hp) (s : St) : Prop :=
   (s.x 30).toNat = H.top ∧ ∀ a v, hb ≤ a → a < H.top → H.m a = some v → s.m a = v

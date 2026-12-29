@@ -57,7 +57,7 @@ theorem not_good {p : List DefA} {x : List UInt8} {u : Nat} (h : u < thr p x) : 
 theorem no_room {p : List DefA} {x : List UInt8} {T : Buf} {hb u : Nat} (h8 : hb % 8 = 0) (h31 : 2 ^ 31 ≤ hb)
     (h32 : hb + u ≤ 2 ^ 32) (hle : thr p x ≤ u) : RS p x T hb u ≠ .error .room := by
   have g := good_thr p x T hb h8 h31 (by omega)
-  have e := semAtF_mo _ p (p.length - 1) [] (hb + thr p x) (hb + u) ⟨hb, fun _ => none⟩ (by omega)
+  have e := semAtF_mo _ p (p.length - 1) [] (hb + thr p x) (hb + u) (startH hb) (by omega)
     (by omega) g
   unfold RS at g ⊢; rw [e]; exact g
 
@@ -79,15 +79,19 @@ theorem lt_room (HS : ShiftInv) {ts : List UInt64} {p : List DefA} (hp : ParsesP
     unfold RS at hr' ⊢; rw [SimW.semAtF_pcT κC hb' _ _ T T' p]; exact hr'
   exact (HS ts p hp hts hL x hx T hb' hb u h8' h8 h31' h31 h32' h32).1 this
 
-theorem Msp_ge (p : List DefA) (x : List UInt8) : 16 ≤ Msp p x := by unfold Msp; omega
+theorem Msp_ge (p : List DefA) (x : List UInt8) : 24 ≤ Msp p x := by
+  have : 8 ≤ thr p x := Nat.le_of_not_lt fun h =>
+    no_room (p := p) (x := x) (T := []) (hb := 2 ^ 31) (u := thr p x) (by omega) (by omega) (by omega) (Nat.le_refl _)
+      (by unfold RS; exact semAtF_low _ _ _ _ (by show 2 ^ 31 + thr p x < 2 ^ 31 + 8; omega))
+  unfold Msp; omega
 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
 theorem gen_HDM {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hL : LinearK p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases p (Msp p) x wb wl := by
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hL x hx [] (wb + 16) ((wb + wl) / 8 * 8) ⟨wb + 16, fun _ => none⟩
-    (by show (wb + 16) % 8 = 0; omega) (Nat.le_refl _)
+  obtain hc | hc | ⟨hc, hS⟩ := gen_all hp hL x hx [] (wb + 16) ((wb + wl) / 8 * 8) (startH (wb + 16))
+    (by show (wb + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _)
   · obtain ⟨a, l, H', e', -, hS⟩ := hc
     refine Or.inl ⟨_, hS, fun T => ⟨[a], H', ?_⟩⟩
     rw [SimW.semAt_pcT _ _ _ _ T [], ← oD_semAt]
@@ -104,9 +108,9 @@ meaning's result (ok or cap, as `gen_R` provides), then `Msp p x ≤ R + 30` -/
 theorem Msp_le {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (x : List UInt8) (R : Nat)
     (hR : ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       (∀ y, Sem κC p x = .ok y → ∃ vs H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p
-        (p.length - 1) [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = some (vs, H')) ∧
+        (p.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some (vs, H')) ∧
       (Sem κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
-        [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = .error .cap)) :
+        [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap)) :
     Msp p x ≤ R + 30 := by
   have hg : GoodU p x ((R + 7) / 8 * 8) := by
     intro T hb h8 h31 h32 hr

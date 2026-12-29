@@ -11,7 +11,7 @@ open Templates ParSpec
 
 /-- C's main run at heap base `hb` with `u` usable bytes -/
 def RS (p : List DefA) (x : List UInt8) (T : Buf) (hb u : Nat) : Except Fail (List UInt64 × Hp) :=
-  semAtF (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1) [] (hb + u) ⟨hb, fun _ => none⟩
+  semAtF (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1) [] (hb + u) (startH hb)
 
 /-- **shift invariance of running out of room** (for parsed linear programs, inputs ≤ 2^20 bytes) -/
 def ShiftInv : Prop :=

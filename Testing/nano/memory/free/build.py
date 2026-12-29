@@ -17,7 +17,7 @@ def generator():
         sub("else if p == 6 then 1\n  else if p == 8 then 3","else if p == 6 then 1 else if p == 10 then 1\n  else if p == 8 then 3")
         i=s.index("  else if p == 5 then\n    let h := bsize o;"); j=s.index("  else if p == 6 then g83 (g83 o (g11 5 5 0))")
         s=s[:i]+"  else if p == 5 then g83 o (g13 1 (bsize o) 16)\n"+s[j:]
-        i=s.index("def g34 (o : Buf) : Buf :="); j=s.index("/-- the start code: work under 16 bytes")
+        i=s.index("def g34 (o : Buf) : Buf :="); j=s.index("/-- the start code: work under 24 bytes")
         old=s[i:j]; new=old.replace("def g34 (o : Buf) : Buf :=","def g34a (o : Buf) : Buf :=")
         s=s[:i]+new+'''
 /-- free (word 11, block in t0) and bnew (word 16), called with `jal ra` -/
@@ -44,8 +44,6 @@ def g34 (o : Buf) (u : UInt64) : Buf :=
     let u := g24 (bget r1 1) (bget x (i + 1));
     (g15 (g15 r1 0 (i + 8)) 6 (n + 1), (g83 o2 (g12 0 8 u), g18 k n 1 y 0)) else
   if y == 1 then""")
-        sub("g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3)","g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3)")
-        sub("(g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);","(g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);\n  let o9 := g83 o9 (g12 0 12 16);")
     return s
 run('cc', '-O2', V + '/run/nanorun.c', '-o', W + '/nanorun'); run('python3', V + '/boot/build_B1.py')
 s = open('Nano/Codegen/Gen.lean').read(); G = strip(generator()); G = G[G.index('def g_0 '):G.index('end C\n')].replace('attribute [reducible] g83\n', '')

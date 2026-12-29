@@ -155,15 +155,15 @@ def a18 (r o : Buf) (p : UInt64) : Buf × Buf :=
   let w := (if (v >>> 26) == 5 then v ||| ((h - p) &&& a_34) else a16 v p h);
   if g14 p h == 1 then (r, bset o p w) else (g16 r, bset o p w)
 
-/-- the start code (as `g35`): work under 16 bytes ⇒ x0 = −1 at once; save x30/x8, input to x12/x13, call main
+/-- the start code (as `g35`): work under 24 bytes ⇒ x0 = −1 at once; save x30/x8, input to x12/x13, no free block, call main
 (at word `w`), copy the output buffer's low bytes to [x3] -/
 def a19 (r o : Buf) (w : UInt64) : Buf × Buf :=
-  let o1 := bpush (bpush (bpush (bpush o (a1 10 2 16)) (a4 3531603968 16 3 0)) (a3 a_10 11 4 16)) (a3 a_9 11 11 16);
+  let o1 := bpush (bpush (bpush (bpush o (a1 10 2 24)) (a4 3531603968 16 3 0)) (a3 a_10 11 4 16)) (a3 a_9 11 11 16);
   let h1 := bsize o1;
   let o2 := bpush (bpush (bpush (bpush (bpush o1 (a33 11 10)) (a16 1409286146 (h1 + 1) (h1 + 5))) (a4 2457862144 0 0 0))
     (a4 3531603968 1 0 0)) 3592356800;
-  let o9 := bpush (bpush (bpush (bpush o2 (a35 4177526784 30 2 0)) (a35 4177526784 8 2 1))
-    (a1 12 0 0)) (a1 13 1 0);
+  let o9 := bpush (bpush (bpush (bpush (bpush o2 (a35 4177526784 30 2 0)) (a35 4177526784 8 2 1))
+    (a1 12 0 0)) (a1 13 1 0)) (a35 4177526784 31 2 2);
   let (r1, o3) := a17 r o9 1 w;
   let o4 := bpush (bpush o3 (a35 4181721088 5 11 0)) (a35 4181721088 7 5 0);
   let h4 := bsize o4;

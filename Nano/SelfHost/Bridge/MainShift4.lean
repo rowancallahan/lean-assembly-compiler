@@ -193,7 +193,9 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
 /-- C's main run at `hb` and at `hb + δ` reach the same failure, or both succeed -/
 theorem rs_out {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (x : List UInt8) (T : Buf)
     (hb δ u : Nat) (h8 : hb % 8 = 0) (hδ8 : δ % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (hu : hb + δ + u ≤ 2 ^ 32) :
-    OutR (LR δ [.b]) δ hb ⟨hb, fun _ => none⟩ (RS p x T hb u) (RS p x T (hb + δ) u) := by
+    OutR (LR δ [.b]) δ hb (startH hb) (RS p x T hb u) (RS p x T (hb + δ) u) := by
+  rcases Nat.lt_or_ge u 8 with h | h7
+  · unfold RS; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8; omega)]; rfl
   obtain ⟨sigs, hTy⟩ := refParse_ty hp
   have hlast := hTy.2.2
   have hsl := hTy.1
@@ -201,8 +203,11 @@ theorem rs_out {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPr
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
   have hP : (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T).hb = hb := rfl
   have := semAtF_sh (δ := δ) (pcOf κC hb (UInt64.ofNat x.length) (inpW x) T) p sigs hTy hδ8 (by omega)
-    (p.length - 1) _ hk [] [] (hb + u) (hb + δ + u) ⟨hb, fun _ => none⟩ ⟨hb + δ, fun _ => none⟩ trivial
-    ⟨rfl, fun _ _ => rfl⟩ ⟨by first | omega | (rw [hP]; omega) | (dsimp only; omega), Nat.le_refl _, by first | omega | (rw [hP]; omega) | (dsimp only; omega)⟩ (.inl ⟨by first | omega | (rw [hP]; omega) | (dsimp only; omega), by first | omega | (rw [hP]; omega) | (dsimp only; omega)⟩)
+    (p.length - 1) _ hk [] [] (hb + u) (hb + δ + u) (startH hb) (startH (hb + δ)) trivial
+    ⟨by show hb + δ + 8 = hb + 8 + δ; omega, fun a _ => by simp only [startH]; by_cases e : a = hb
+                                                           · rw [ite_eq_left e, ite_eq_left (by omega)]
+                                                           · rw [ite_eq_right e, ite_eq_right (by omega)]⟩
+    ⟨by rw [hP]; omega, Nat.le_add_right _ _, by show hb + 8 ≤ 2 ^ 32; omega⟩ (.inl ⟨by omega, by omega⟩)
   exact this
 
 /-- **E's shift invariance**: running out of room does not depend on where the 8-aligned work block lies -/

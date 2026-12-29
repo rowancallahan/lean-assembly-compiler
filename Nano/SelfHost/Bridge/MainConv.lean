@@ -1605,19 +1605,19 @@ theorem main_room (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Na
     (hil : inp.length < 2 ^ 64) (κ : Nat) (hκ : κ < 2 ^ 40) (y : List UInt8) (hS : Sem κ ds inp = .ok y) :
     ∃ R, ∀ (P : Templates.PC) (base len : Nat), P.κ = κ → P.hb = base + 16 → P.c29 = UInt64.ofNat inp.length →
       P.inp = inpW inp → base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
-      ∃ a l H', semAt P ds (ds.length - 1) [] ((base + len) / 8 * 8) ⟨base + 16, fun _ => none⟩ = some ([a], H') ∧
+      ∃ a l H', semAt P ds (ds.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
         BufAt P.hb P.κ H' a l ∧ y = l.map UInt64.toUInt8 := by
   let P0 : Nat → Templates.PC := fun b => ⟨κ, b + 16, UInt64.ofNat inp.length, inpW inp, fun _ => 0⟩
   let Q : Nat → Nat → Prop := fun b N => ∀ len, b % 8 = 0 → b + len ≤ 2 ^ 32 → N ≤ len →
-    ∃ a l H', semAt (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) ⟨b + 16, fun _ => none⟩ = some ([a], H') ∧
+    ∃ a l H', semAt (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) (startH (b + 16)) = some ([a], H') ∧
       BufAt (P0 b).hb (P0 b).κ H' a l ∧ y = l.map UInt64.toUInt8
   have hmono : ∀ b N N', N ≤ N' → Q b N → Q b N' := fun b N N' hle hQ len h1 h2 h3 => hQ len h1 h2 (by omega)
   obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b _ => by
     by_cases h8 : b % 8 = 0
-    · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ ⟨b + 16, fun _ => none⟩
-        (by show (b + 16) % 8 = 0; omega) (Nat.le_refl _) y hS
-      refine ⟨N + 24, fun len _ h2 h3 => hN _ ?_ ?_⟩
-      · show b + 16 + N ≤ (b + len) / 8 * 8; omega
+    · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ (startH (b + 16))
+        (by show (b + 16 + 8) % 8 = 0; omega) (Nat.le_add_right _ _) y hS
+      refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
+      · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
       · omega
     · exact ⟨0, fun len h1 => absurd h1 h8⟩)
   refine ⟨R, fun P base len e1 e2 e3 e4 h8 h2 h3 => ?_⟩

@@ -21,26 +21,26 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
         let D := defsJ P ds 0 hs.length
         let C := stubJ (11 + D.length) ++ D ++ startJ (11 + D.length) (P.T (hs.length - 1))
         g41 c (serialize ds) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ (11 + D.length)) ∧
-        At C (11 + D.length) (startJ (11 + D.length) (P.T (hs.length - 1))) ∧ 11 + D.length + 32 ≤ C.length ∧
+        At C (11 + D.length) (startJ (11 + D.length) (P.T (hs.length - 1))) ∧ 11 + D.length + 33 ≤ C.length ∧
         ((∀ k, k < hs.length → ScV (scAt P ds k) (dA ds k).body) → GL C) ∧
         ∀ KL : SimW.LayW, ((∀ k, k < hs.length → ScV (scAt P ds k) (dA ds k).body ∧ ∀ j, rd (dA ds k).body j → j < (dA ds k).npw) →
          ∀ E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 → 2048 ≤ (s0.x 12).toNat →
-         (s0.x 12).toNat + 16 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
+         (s0.x 12).toNat + 24 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
          (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63 →
          ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
          KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
          (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
-         (∀ vs H', semAt P ds (hs.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = some (vs, H') →
+         (∀ vs H', semAt P ds (hs.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
          ∀ (N : UInt64) (bs : Nat → UInt64), H'.m (vs.getD 0 0).toNat = some N →
          (s0.x 12).toNat + 16 ≤ (vs.getD 0 0).toNat → (vs.getD 0 0).toNat + 16 + 8 * N.toNat ≤ H'.top →
          (∀ i, i < N.toNat → H'.m ((vs.getD 0 0).toNat + 16 + 8 * i) = some (bs i)) →
          (s0.x 13).toNat + N.toNat < 2 ^ 64 →
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
-         ∃ s3, SimW.SStarX KL C (0, s0) (11 + D.length + 31, s3) ∧ C[11 + D.length + 31]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
+         ∃ s3, SimW.SStarX KL C (0, s0) (11 + D.length + 32, s3) ∧ C[11 + D.length + 32]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
            s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
-         (∀ fk, fk ≠ .stuck → semAtF P ds (hs.length - 1) [] E0 ⟨(s0.x 12).toNat + 16, fun _ => none⟩ = .error fk →
+         (∀ fk, fk ≠ .stuck → semAtF P ds (hs.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
          ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
            s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b))) := by
   obtain ⟨hs, T, o, hD, hne, hr⟩ := gen_C c ds hXl h hdb ((s0.x 12).toNat + 16) (s0.x 11) inp
@@ -71,7 +71,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
   have hok : C.all dstOk = true := by
     rw [← hCd]; simp only [List.all_append, stubJ_ok, startJ_ok, Bool.and_true, Bool.true_and]
     rw [← hDd]; exact defsJ_ok P ds 0 hs.length
-  have lC : 11 + D.length + 32 ≤ C.length := by rw [← hCd]; simp [stubJ, startJ]; omega
+  have lC : 11 + D.length + 33 ≤ C.length := by rw [← hCd]; simp [stubJ, startJ]; omega
   have hwl : P.T (hs.length - 1) < C.length := by
     have hA := At_defsJ hs.length 0 (g34 bnew).length (by rw [hDd]; exact AD)
       (fun j hj => by rw [Nat.zero_add]; exact hTp j hj) (hs.length - 1) (by omega)
@@ -83,8 +83,8 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
   have hIGe : ∀ s1, Entry s0 s1 (11 + D.length) → IGs s0 inp s1 := fun s1 en => ⟨en.x28, en.x29, fun i hi => by
         rw [en.m]
         have := Nat.mod_lt ((s0.x 10).toNat + i) (show 8 > 0 by omega)
-        exact (lbm_eq (by rw [upd_other _ _ (by omega), upd_other _ _ (by omega)])).trans (hinp i hi),
-      by rw [en.m, upd_other _ _ (by omega), upd_same], by rw [en.m, upd_same], en.b, en.ly⟩
+        exact (lbm_eq (by rw [upd_other _ _ (by omega), upd_other _ _ (by omega), upd_other _ _ (by omega)])).trans (hinp i hi),
+      by rw [en.m, upd_other _ _ (by omega), upd_other _ _ (by omega), upd_same], by rw [en.m, upd_other _ _ (by omega), upd_same], en.b, en.ly⟩
   have hO := gen_defs_runO P ds C (IGs s0 inp) E0 (s0.x 10) KL
     hs.length (g34 bnew).length (by rw [hPhb]; exact IGs_ok s0 _ E0 hE8 hin) hE62
     (fun s hs n off h => by rw [hs.2.2.2.2.2.1, St.w_eq hs.2.2.2.2.2.2]; exact hcb n off h)
@@ -105,10 +105,10 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
     have hMc := hO.fail fk hk
     rw [np] at hMc
     obtain ⟨s2, h2, I2, z2, k2, b2⟩ := start_capX (KL := KL) hok A0 AS hMc s0 z0 hPhb ha8 hE0
-      (by rw [hPhb]; exact hroom) hE62 (hcb (11 + D.length + 11) _ (by have := AS 11 (by simp [startJ]); simpa [startJ] using this)) hIGe (by rw [hPhb]; exact hSd) hlo hhi hbase hE8
+      (by rw [hPhb]; exact hroom) hE62 (hcb (11 + D.length + 12) _ (by have := AS 12 (by simp [startJ]); simpa [startJ] using this)) hIGe (by rw [hPhb]; exact hSd) hlo hhi hbase hE8
       (by omega) hc18 hwl
     exact ⟨s2, h2, I2.2.2.2.1, I2.2.2.2.2.1, z2, k2, b2⟩
-  obtain ⟨s3, h3, c31, r1, r2, r3, r4, r5, r6⟩ := start_runX (KL := KL) hok A0 AS hM s0 z0 hPhb ha8 hE0 (by rw [hPhb]; exact hroom) hE62 (hcb (11 + D.length + 11) _ (by have := AS 11 (by simp [startJ]); simpa [startJ] using this))
+  obtain ⟨s3, h3, c31, r1, r2, r3, r4, r5, r6⟩ := start_runX (KL := KL) hok A0 AS hM s0 z0 hPhb ha8 hE0 (by rw [hPhb]; exact hroom) hE62 (hcb (11 + D.length + 12) _ (by have := AS 12 (by simp [startJ]); simpa [startJ] using this))
     hIGe
     (fun s hs => ⟨hs.2.2.2.1, hs.2.2.2.2.1⟩) (by rw [hPhb]; exact hSd) hN (by rw [hPhb]; exact hPb) hPN hbs hQ hout hlo hhi hbase hE8 (by omega) hc18
     hwl hwO

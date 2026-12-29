@@ -300,6 +300,10 @@ theorem semAtF_eq (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) :
     semAtF P ds k xs = semAtDF P ds k (depthUD (dA ds k) xs) xs := by
   rw [semAtF]
 
+/-- a stack pointer below the heap's top: the def's own room check fails -/
+theorem semAtF_low (P : PC) (ds : List DefA) (k : Nat) (xs : List UInt64) {sp : Nat} {H : Hp} (h : sp < H.top) : semAtF P ds k xs sp H = .error .room := by
+  rw [semAtF_eq]; cases depthUD (dA ds k) xs <;> rw [semAtDF] <;> simp only [defSF] <;> rw [ite_eq_right (by omega)]
+
 theorem oD_dfltF : oD dfltF = dflt := rfl
 
 /-- **forgetting the kind gives E's semantics**, at every depth and at the call's own depth -/

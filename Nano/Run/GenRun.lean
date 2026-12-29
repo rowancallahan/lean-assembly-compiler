@@ -22,7 +22,7 @@ theorem gen_C (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2
           startJ (11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length)
             ((pcOf 2097152 hb c29 inp T).T (hs.length - 1))).map encG) 0 [] ∧
         (dA ds (hs.length - 1)).npw = 0 ∧ (dA ds (hs.length - 1)).nres = 1 ∧
-        11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length + 32 < 2 ^ 18 ∧
+        11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length + 33 < 2 ^ 18 ∧
         (∀ k, k < hs.length → OpV (dA ds k).body) ∧
         (∀ j, j < hs.length → (dA ds j).npw < 251 ∧ (dA ds j).nslots < 251 ∧ (dA ds j).nres < 251 ∧
           (dA ds j).npw ≤ (dA ds j).nslots) ∧

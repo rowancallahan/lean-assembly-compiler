@@ -185,11 +185,11 @@ def g34 (o : Buf) : Buf :=
     (g2 g_103 0 0 1 0);
   g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
-/-- the start code: work under 16 bytes ⇒ a0 = −1 at once; save ra/s0, registers, call main (def `d` at word `w`), copy the output buffer's low bytes -/
+/-- the start code: work under 24 bytes ⇒ a0 = −1 at once; save ra/s0, registers, no free block, call main (def `d` at word `w`), copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
-  let o1 := g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o1 := g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
   let o2 := g83 (g83 (g83 (g83 o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)) (g12 0 12 16);
   let (r1, o3) := g19 r o9 1 w;
   let o4 := g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
   let h4 := bsize o4;
