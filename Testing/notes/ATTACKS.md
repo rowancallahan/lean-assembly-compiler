@@ -43,8 +43,9 @@ Read off the source, not proved. "code" is the class where nobody has looked at 
 | `newbytes`: the word as a type in every place, as a name, part of names, mixed with `List UInt8` | 63,692 | 1,154 |
 | `built`: `rd`, `len`, `len'` on lists with words above 255, out of fields, results, pairs, loops; two lists in every order of the two words; the input given to both kinds of parameter; every shape of `m` | 20,748 | 4,338 |
 | the gate's sample of all others | about 100,000 | about 8,800 |
+| **the complete sets of all others**, against the compiler that had been judged on them in full (`lost.py`): 174,820 accepted by the old one; the new one makes the same code for all it still accepts, and accepts 153 more, all judged | 5,502,516 | 174,023 |
 
-`lost.py OLD NEW` lists what an older compiler accepts and a newer one refuses, and sends to Lean only what is new or compiles to other code. Right programs that 183015fb refuses and its forerunner took: a name directly in front of `%` (`a%1`, `y% 3`), as decided (`accept_lost.txt`); no others so far.
+`lost.py OLD NEW` lists what an older compiler accepts and a newer one refuses, and sends to Lean only what is new or compiles to other code. Right programs that 183015fb refuses and its forerunner took: a name directly in front of `%` (`a%1`, `y% 3`), as decided (`accept_lost.txt`): 230 programs in the complete sets, and no other.
 
 ## One namespace around everything
 `namespace Abcdef .. end Abcdef` around the whole text, `m` too, is accepted by nano on purpose (`DsSpec.frame`: all definitions in the same namespace). The program's `m` is then `Abcdef.m`; Lean knows no `m` at the top. The tests ask Lean for `Abcdef.m`; values agree.
