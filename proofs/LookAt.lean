@@ -22,6 +22,7 @@ structure During (L : Look) (M : Machine) (d : List (Nat × Nat × List UInt8)) 
 theorem Reads.during {L M d st cmd lim v C w c} (h : Reads L M d st cmd lim v C w c) : During L M d st cmd lim C w c := ⟨h.fixed, h.long, h.room, h.state, h.nine, h.most, h.rel⟩
 /-- the cells that a look at a path leaves alone -/
 def keep : List Nat := [5, 6, 7, 9, 11, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 41]
+def PTH : Nat := 0x1310000
 def Off (t : Nat) (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop :=
   (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < NAM ∨ HED ≤ i → i < SEC ∨ SEC + 65536 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → i < CACHE → i < t ∨ t + 1048576 ≤ i → w' i = w i) ∧ ∀ i ∈ keep, c' i = c i
 theorem Off.trans {t a b c d e f} (h : Off t a b c d) (h' : Off t c d e f) : Off t a b e f := ⟨fun i h1 h2 h3 h4 h5 h6 h7 => (h'.1 i h1 h2 h3 h4 h5 h6 h7).trans (h.1 i h1 h2 h3 h4 h5 h6 h7), fun i hi => (h'.2 i hi).trans (h.2 i hi)⟩
@@ -40,12 +41,11 @@ def Looked (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : U
     | .big => c2 10 = r.2.1 ∧ obeys O m s2 (Drive.big x []) = some out
     | .yes a => c2 10 = r.2.1 ∧ if mx.toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
 /-- the list of the volumes, for `/`: it is the answer to whatever was asked -/
-def Listed (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (n : Nat) (out : State × List UInt8) (s : State) (C : Cache) : Prop :=
-  ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ During L M s.drawn st cmd lim C s2.mem c2 ∧ Sees x c2 ∧ (Volumes.list M.vols).length ≤ 2097151 ∧ slice s2.mem (OUT + 1) (Volumes.list M.vols).length = Volumes.list M.vols ∧
+def Listed (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (n : Nat) (out : State × List UInt8) (t : Nat) (s : State) (c : Cells) (C : Cache) : Prop :=
+  ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ During L M s.drawn st cmd lim C s2.mem c2 ∧ Off t s.mem c s2.mem c2 ∧ Sees x c2 ∧ (Volumes.list M.vols).length ≤ 2097151 ∧ slice s2.mem (OUT + 1) (Volumes.list M.vols).length = Volumes.list M.vols ∧
     obeys O m s2 (if Drive.g x 32 < UInt64.ofNat (Volumes.list M.vols).length then Drive.tell x 1 [] else Drive.came x (UInt64.ofNat (Volumes.list M.vols).length) (Drive.cp x (0x200000 + 1) (0x1500000 + 1) (UInt64.ofNat (Volumes.list M.vols).length) [])) = some out
 theorem m_meant (c : Cells) (v : List UInt8) (h : c 4 = 10) : Drive.m (seen c v) = Drive.meant (seen c v) [] := by phase h
 theorem m_mapped (c : Cells) (v : List UInt8) (h : c 4 = 11) : Drive.m (seen c v) = Drive.name (seen c v) 0 (Drive.ce (seen c v) 25 (Drive.g (seen c v) 48) (Drive.ce (seen c v) 24 (Drive.g (seen c v) 49) [])) := by phase h
-def PTH : Nat := 0x1310000
 /-- the volume and the names are known: its device is looked up, and the names are looked for -/
 theorem mapped_ok {O L M st cmd lim v n out t l C} {s : State} {cA : Cells} {ca mx w pl N df : UInt64} {x : List UInt8} (dir : Bool) (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (hvv : v < min 9 M.vols.length) (D : Volume) (hD : M.vols[v]? = some D) (hrf : Volumes.refused D = none)
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem cA) (Dr : During L M s.drawn st cmd lim C s.mem cA) (k3 : l.length < 256) (k4 : ∀ a ∈ l, a.length = 11) (h10 : cA 10 = ca) (h2 : cA 2 = 0) (h12 : cA 12 = pl) (h13 : cA 13 = mx) (h14 : cA 14 = UInt64.ofNat t) (h15 : cA 15 = w) (hmx : mx.toNat ≤ 1048576)
@@ -126,7 +126,7 @@ theorem tail_slice {w : Mem} {a b : List UInt8} {x : UInt8} {n : Nat} (h : slice
   exact (List.append_inj (s₁ := slice w n 1) (s₂ := [x]) h (by rw [slice_len]; rfl)).2
 theorem look_ok {O L M st cmd lim n s c x ca C out t} {path : Text} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (H : Holds s.mem c) (Dr : During L M s.drawn st cmd lim C s.mem c) (h10 : c 10 = ca)
     (g31 : Drive.g x 31 = c 31) (hp : path.length < 255) (hpt : slice s.mem PTH path.length = path) (w mx tt : UInt64) (htt : tt = UInt64.ofNat t) (hmx : mx.toNat ≤ 1048576) (hr : obeys O n s (Drive.look x (UInt64.ofNat path.length) w mx tt []) = some out) :
-    (Lists O M path ∧ Listed O L M st cmd lim n out s C) ∨ (¬Lists O M path ∧ Looked O L M st cmd lim n out t mx w (UInt64.ofNat path.length) s c (lookAt O M lim path ca C)) := by
+    (Lists O M path ∧ Listed O L M st cmd lim n out t s c C) ∨ (¬Lists O M path ∧ Looked O L M st cmd lim n out t mx w (UInt64.ofNat path.length) s c (lookAt O M lim path ca C)) := by
   have hl := heads_len M.vols T.sound
   have np : (UInt64.ofNat path.length).toNat = path.length := by simp; omega
   have qe : Path.question M.vols path = heads M.vols ++ path := rfl
@@ -202,7 +202,7 @@ theorem look_ok {O L M st cmd lim n s c x ca C out t} {path : Text} (K : L.Ok) (
       have ll : a.length = (Volumes.list M.vols).length + 1 := by rw [ae]; rfl
       have n1 : UInt64.ofNat a.length - 1 = UInt64.ofNat (Volumes.list M.vols).length := by rw [ll]; simp
       rw [byte 0 (by decide) (by omega), a0, n1, oUT_eq, eVE_eq, if_neg (by decide), if_pos (by decide)] at g1
-      exact ⟨⟨ls, by simp⟩, m, hm, s1, _, _, r4, H1, D1, sees _ _ vw fun _ _ => rfl, by omega, tail_slice oa ae, g1⟩
+      exact ⟨⟨ls, by simp⟩, m, hm, s1, _, _, r4, H1, D1, W, sees _ _ vw fun _ _ => rfl, by omega, tail_slice oa ae, g1⟩
     · right; rw [if_neg ls] at ae
       refine ⟨fun h => ls h.1, ?_⟩
       rw [if_neg (by simp)]
