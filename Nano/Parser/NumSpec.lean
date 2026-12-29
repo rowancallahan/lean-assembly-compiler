@@ -140,8 +140,6 @@ def numOkD (d : DefA) : Bool := nilOk (2 ^ 24) d.body && (ty .u d.body).isSome
 
 /-- a plain number -/
 def isC : Nd → Bool | .const _ => true | _ => false
-/-- the body of `def @ (a : UInt64) : UInt64 := a` -/
-def isId : Nd → Bool | .loc 0 1 => true | _ => false
 /-- a plain number is directly an operand of an operator (no shift) or a branch: it waits for its type (`b + 1`) -/
 def numN : Nd → Bool
   | .bin op a b => !isShift op && (isC a || isC b)
@@ -153,8 +151,8 @@ def waits (f : Nat) : Nd → Bool
   | .letE _ _ v b => (nodes f v).any numN || waits f b
   | _ => false
 
-/-- def `i` is an identity function on one word, as `@` is -/
-def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => isId d.body
+/-- def `i` is an identity function on one word that nano wrote (`ParSpec.kindOf`) -/
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => d.kind == 2 && d.nres == 1
 /-- a node that is no `let y := @ (E); …` where `E` waits -/
 def openN (f : Nat) (p : List DefA) : Nd → Bool
   | .letE _ _ (.call i [e]) _ => !(isAt p i && waits f e)
@@ -163,7 +161,7 @@ def openN (f : Nat) (p : List DefA) : Nd → Bool
 /-- OPEN LETS.  `let y : UInt64 := match b + 1 with …; if y < 5 then …` (AscSpec: `let y := @ (match …)`): Lean postpones the
 match until the 1 has its type, meets the comparison while y's value is still open, and rejects the def (`typeclass
 instance problem is stuck`).  nano rejects the let itself, whatever follows.  Way out: `let s : UInt64 := b + 1` first.
-`@` is known by its body (`isAt`), not by its place: the types stage may write other defs in front of it -/
+`@` is known by its kind, which the parser gives it for its name: a user's own identity function is an ordinary call, whose argument type Lean knows at once -/
 def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).all (openN f p)
 
 /-- **the program's plain numbers mean what Lean's mean** -/

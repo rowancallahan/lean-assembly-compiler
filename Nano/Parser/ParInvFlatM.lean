@@ -132,12 +132,12 @@ theorem v141_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) :
       let f := d7 + 8 * bget h 12
       if bget h 8 = 1 ∧ v216 (bget h ((d5 + 8 * z) + 3)) (bget h (f + 3)) = bget h (f + 3) + 1 ∧ inpC h z ≠ 1 then
         v1 (v1 (bset h 31 (v9w h (bget h (f + 3)))) 83 0 0) 81 z 0 ++
-          [20, bget h 12, bget h (f + 1), bget h 11, if bget h (f + 4) = 0 then 0 else 1, v9w h (bget h (f + 3))]
+          [20, bget h 12, bget h (f + 1), bget h 11, if bget h (f + 4) = 0 then v218 h (bget h f) else 1, v9w h (bget h (f + 3))]
       else bset h 0 0 := by
   unfold v141
   simp only [v9, bpush_eq, v9w]
-  have hkd : (if (bget h (d7 + 8 * bget h 12 + 4) == 0) = true then k0 else k1) = if bget h (d7 + 8 * bget h 12 + 4) = 0 then 0 else 1 := by
-    simp only [beq_iff_eq, k0v, k1v]
+  have hkd : (if (bget h (d7 + 8 * bget h 12 + 4) == 0) = true then v218 h (bget h (d7 + 8 * bget h 12)) else k1) = if bget h (d7 + 8 * bget h 12 + 4) = 0 then v218 h (bget h (d7 + 8 * bget h 12)) else 1 := by
+    simp only [beq_iff_eq, k1v]
   rw [hkd]
   generalize hz : bget h (d3 + bget h 8 - 1) = z
   generalize hX : (if bget h (d7 + 8 * bget h 12 + 3) < 5 then (1 : UInt64)

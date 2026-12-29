@@ -26,7 +26,7 @@ Measured on `keep_round1_enumall` b3ffaba42 (731,184 B, 2026-12-28) on whole sel
 * **Speed:** `speed.py` cannot see this change: its inputs use no sugar, so the `t` stages pass them through and the counts are equal to the digit. On programs with sugar (M):
   the natural kernels +0.06 %, `examples_syntax` +0.21 %, 405 probe programs +0.01 %, worst single file +0.32 %. The +0.9 % above was measured before the scans `t350`, `t351`.
 
-## Next: the code generator (2026-12-28, prototypes on 65ea538e, 742,008 bytes; nothing is proven or built yet)
+## Next: the code generator (2026-12-28, prototypes on 65ea538e, 742,008 bytes; C and H are built, see the end)
 
 Each row is a changed `Gen.lean`, compiled by itself to the fixpoint; the unchanged compiler, compiled by it, still writes the old B2.bin. "Instructions" = the self-compile in RISC-V instructions (2,445 M before).
 
@@ -46,7 +46,21 @@ pops into locals 48,300, the store of a push 38,580, right operands 33,784 and t
 B+C: **700,580 (−41,428), −7.6 %**. A+B+C: **645,180 (−96,828), −7.8 %**; x86-64 1,350,432 → 1,267,195 (B+C) → 1,198,006 (A+B+C); ARM 701,380 → 659,924 → 662,756 (A gains nothing there: JArm joins the check and its jump already).
 * **Same behaviour:** B+C and A+B+C: 120 runs with the same status, output and least memory to the byte (`memcheck.py`), and 60 programs of `grpmem.py`. Every room check stays, so `svF`, `stF` and `memoryNeeded` need no change.
 * **A needs `blt`, not `bltu`:** the ARM translator has no atom for `bltu` alone and refused the whole program. Work addresses are below 2^63, so the answers are the same; the proof needs that bound.
-* **B, open point:** a value of width 0 behind another one would break the fact about t0 (a call of a def without a result). To settle first: no accepted program has one, or the fact is stated for the last word that exists.
-* **Kernels, x86-64, mean over 16 code positions (`kpad.py`):** B+C −1.4 % (geometric mean) with 6 to 14 % fewer instructions in every kernel, but hamming +16 %, wc +11 %, fnv1a +7 %, bsearch +5 %, varint_dec +3 %, editdist +3 %; the spread of one
-  kernel over the positions is ±14 to ±69 %. The cause is not known. A+B+C −18 %, worst hamming +3.2 %.
+* **B, width 0:** every shape is at least one word wide (`Sh.width_pos`), so `nres ≥ 1`, and a tuple has at least two parts; the proof needs it as a hypothesis (Gen refuses `nres = 0`).
+* **Kernels, x86-64** (`kpad.py`, idle machine, 2026-12-29): B+C −3.8 % (geometric mean), worst bsearch +3.9 %, hamming −7.3 %, wc +0.5 %, fnv1a −8.6 %.
+  **An earlier table here was wrong** (hamming +16 %, wc +11 %, fnv1a +7 %). Same binaries; two more series of these three kernels, variants interleaved, also show B+C faster (hamming −5.5 and −6.1 %, wc −4.0 and −4.4 %, fnv1a −11.4 and −8.9 %).
+  The hot loop of hamming (`upopl`) alone: B only takes instructions away (31 → 27) and is faster at all 8 alignments tried; nops put into it make it slower, so it is not bound by store-to-load forwarding.
+  What spoiled the first series is not known; it had one sample per position and ran while other test runs were stopped with SIGSTOP.
+  **How to measure:** an idle machine, variants interleaved, 16 code positions, more than one series; a slowdown counts only if it comes back.
 * **Not worth it:** `bget` through a def in the source (+2.5 to +11 %); repeated expressions in the parser (3 KB each); the name table (22 KB; other hashes would change which names are refused).
+
+## Built: C and H (2026-12-29, `keep_round1_optionbuild`)
+
+| | commit | bytes | self-compile, M instructions |
+|---|---|--:|--:|
+| before | | 742,008 | 2,444.7 |
+| C | 68d7df042 | 734,104 | 2,425.5 |
+| H | d26b903e9 | 726,840 | 2,429.0 |
+
+* `memcheck.py`: 120 runs with the same status, output and least memory to the byte; `speed.py`: worst +1.4 %.
+* **C:** `popSlot`, `popG`, `popN` in `Templates.lean`. **H:** `g83 := bpush`, `attribute [reducible]`; every hand-written copy of the code in the proofs has to say `g83` too, else elaboration runs out of memory.

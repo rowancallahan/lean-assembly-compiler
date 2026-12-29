@@ -35,16 +35,16 @@ theorem par_cl : NdCl PAr where
   cont _ h := h
 
 theorem pDef_par (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
-    (h : pDef fuel defs ts = some (di, da, r)) : PAr da.body ∧ da.kind ≤ 1 ∧ da.id = defs.length := by
+    (h : pDef fuel defs ts = some (di, da, r)) : PAr da.body ∧ da.kind ≤ 2 ∧ da.id = defs.length := by
   have hE := (nd_all par_cl fuel).1
   cases pDef_inv h with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
-    exact ⟨⟨hE _ _ _ _ _ _ _ _ hz, hE _ _ _ _ _ _ _ _ hs⟩, Nat.le_refl 1, rfl⟩
+    exact ⟨⟨hE _ _ _ _ _ _ _ _ hz, hE _ _ _ _ _ _ _ _ hs⟩, Nat.le_succ 1, rfl⟩
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
-    exact ⟨hE _ _ _ _ _ _ _ _ hb, Nat.zero_le 1, rfl⟩
+    exact ⟨hE _ _ _ _ _ _ _ _ hb, kindOf_le name, rfl⟩
 
 theorem pDefs_par (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
-    pDefs fuel f defs ts = some (ds, as) → ∀ (i : Nat) (d : DefA), as[i]? = some d → PAr d.body ∧ d.kind ≤ 1 ∧ d.id = defs.length + i
+    pDefs fuel f defs ts = some (ds, as) → ∀ (i : Nat) (d : DefA), as[i]? = some d → PAr d.body ∧ d.kind ≤ 2 ∧ d.id = defs.length + i
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | f + 1, defs, [], ds, as, h => by
     simp [pDefs] at h; obtain ⟨rfl, rfl⟩ := h; simp
@@ -61,7 +61,7 @@ theorem pDefs_par (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok
       simp at this; refine ⟨this.1, this.2.1, by omega⟩
 
 theorem parsed_par {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) :
-    ∀ (i : Nat) (d : DefA), p[i]? = some d → PAr d.body ∧ d.kind ≤ 1 ∧ d.id = i := by
+    ∀ (i : Nat) (d : DefA), p[i]? = some d → PAr d.body ∧ d.kind ≤ 2 ∧ d.id = i := by
   unfold ParsesProgram refParse at h
   obtain ⟨toks, -, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨⟨ds, as⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h

@@ -216,7 +216,7 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
   have hfr' : findDef dis x = none := by
     have := hD.2.1 x; rw [hfr] at this; cases h : findDef dis x <;> simp_all
   refine ⟨{ name := x, params := PS, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw := NPW },
-    { id := dis.length, npw := NPW, nslots := st'.nx, kind := 0, nres := (trRes resT).width, body := z.toNd },
+    { id := dis.length, npw := NPW, nslots := st'.nx, kind := kindOf x, nres := (trRes resT).width, body := z.toNd },
     fun f hf => ?_, ?_, ?_, ?_⟩
   · simp only [pDef, hfr', hnl f hf, Option.isSome_none, Bool.false_eq_true, ite_false]
     · have hpf := hpE f (by rw [ht4] at hl3; simp at hl3; omega)
@@ -237,7 +237,8 @@ theorem plainB_spec {n : Nat} {ks : List Frame} {st0 fin : St} {x : List Nat} {d
     have hc := hP.cur
     have hd := hP.defs
     dsimp only at hc hd
-    simp only [eo, defHdr, hc, hd, hD.1, DefA.ser, hwords, cw, List.append_assoc, Bool.false_eq_true, ite_false]
+    have hname : st0.cur.name = x := by rw [hS.cur]; rfl
+    simp only [eo, defHdr, hc, hd, hD.1, hname, DefA.ser, hwords, cw, List.append_assoc, Bool.false_eq_true, ite_false]
     rfl
   · have hc := hP.cur
     have hd := hP.defs

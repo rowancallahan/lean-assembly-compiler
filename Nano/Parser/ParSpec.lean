@@ -346,6 +346,12 @@ def pTy : Nat → List Tok → Option (TyR × List Tok)
 end
 
 /-! ## defs -/
+/-- the kind of a def that is no loop (a loop: 1): 2 if its name begins with `@` or `&`: the identity functions that nano writes for `let y : T := E`
+(AscSpec, TypSpec); no name of a user begins so.  Only the number rule asks (`NumSpec.openN`): Lean sees no call there -/
+def kindOf (name : List Nat) : Nat := if name.headD 0 = 64 ∨ name.headD 0 = 38 then 2 else 0
+theorem kindOf_le (n : List Nat) : kindOf n ≤ 2 := by unfold kindOf; split <;> decide
+theorem kindOf_ne (n : List Nat) : kindOf n ≠ 1 := by unfold kindOf; split <;> decide
+
 structure DefA where
   id : Nat
   npw : Nat
@@ -496,7 +502,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
                 if !tyOk res tb then none else
                 if 2 ^ 20 ≤ nx ∨ 2 ^ 20 ≤ res.width then none else
                 some ({ name, params := ps, res, resLst := (match resT with | .lst => true | _ => false), npw },
-                      { id := defs.length, npw, nslots := nx, kind := 0, nres := res.width, body := b }, r5)
+                      { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := res.width, body := b }, r5)
             | _ => none
         | _ => none
   | _ => none

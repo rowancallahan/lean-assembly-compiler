@@ -778,7 +778,7 @@ theorem EB.fuel {cx : ParSpec.Cx} {bs nx} (n : List Nat) (h : EB cx bs nx) (h1 :
 /-! ## defs -/
 /-- the annotated body `b` of a def with header `di`; `defs`: the earlier defs -/
 inductive DSh (defs : List DefI) (di : DefI) (da : DefA) : Na → Prop
-  | plain {b ty} (hk : da.kind = 0) (hF : Ps.fuel ∉ di.params)
+  | plain {b ty} (hk : da.kind ≠ 1) (hF : Ps.fuel ∉ di.params)
       (hb : STy ⟨defs, none, .uw⟩ (srcV di.cj (binders 0 di.params [])) false da.npw b ty da.nslots) (ht : tyOk di.res ty = true) : DSh defs di da b
   | loop {ps z tz n1 s ts x} (hk : da.kind = 1) (hp : di.params = .fuel :: ps) (hF : Ps.fuel ∉ ps)
       (hz : STy ⟨defs, none, .uw⟩ (srcV di.cj (binders 0 di.params [])) false da.npw z tz n1) (htz : tyOk di.res tz = true)
@@ -816,7 +816,7 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
     subst hnpw
     obtain ⟨a, a1, a2⟩ := pExpr_shape hb (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
-    refine ⟨⟨a, ?_, .plain rfl hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr⟩
+    refine ⟨⟨a, ?_, .plain (ParSpec.kindOf_ne _) hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr⟩
     rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
       (pTy_sd _).2 _ _ _ hty, sd_k _ (by decide) (by decide) (by decide)]
     exact a1

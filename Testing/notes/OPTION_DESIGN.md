@@ -253,12 +253,34 @@ def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).al
 an identity function on pairs, and one written `a + 0` or `let b := a; b`.
 * **Who writes it:** the proof tool did, at its level 3 (`typed` in `ProofGen.lean`): 83 of the 250 programs of `intfuzz.py 2000 250` were refused, found by the gate's step "fuzz Int", not by this branch. With `nano_lit` put back into the 250 new texts exactly 83 are refused, so there is no second cause. The tool now writes `let b := a; b` in its helper around a `let` (lemma `ev_typedL`).
 * **Why `accept_cmp.py` missed it:** no program in the folders it was given has this form; they are the front end's own tests, not texts of the proof tool. The folder `Testing/scripts/accept_pool` has such programs now and is always read.
-* **How the rule could avoid it, not built:** the parser marks nano's own `@` in the def header's `kind`, and `openN` asks for the mark, not for the body `a`.
+* **Repaired on 2026-12-29:** the next section.
 
 **The class, not only the case** (`Testing/scripts/front.py`): six unrelated declarations and two pairs of them are put in front of each program; nano's verdict must stay the same. It is part of `run.sh`, and `attack.py` has 32 programs for this fault.
 
 **Other places that go by position.** The rules and the stages were searched for "def 0", the first declaration and fixed word numbers. No other rule goes by the number of a def, except that `m` is the last def, which is what Lean's program means too.
 Three places look at the first words of the text, each for a declaration that nano itself writes there: `DotSpec.OPT` in `AscSpec.dsA` and `TypSpec.tyDs`, and the type `%` or `%o` in `ValSpec`. No user's text can start with these words, and no later stage writes in front of them before they are read.
+
+## A RULE WAS CHANGED: `NumSpec.isAt` and `ParSpec.kindOf` (2026-12-29; for the owner's review)
+
+Nano's own identity functions (`@…` and `&`, written for `let y : T := E`) were known by their body `a`, and a user's own identity function has the same body. So `let y := id1 (let s := b + 1; s)` was refused, although Lean sees an ordinary
+call there, whose type it knows at once. Now the parser marks them by their name, which no user can write, in the def's `kind` (the fifth word of the header; 0 a def, 1 a loop, 2 such a function).
+
+Old text:
+```lean
+def isId : Nd → Bool | .loc 0 1 => true | _ => false                                          -- NumSpec
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => isId d.body                 -- NumSpec
+  … { id := defs.length, npw, nslots := nx, kind := 0, nres := res.width, body := b }         -- ParSpec.pDef, a def that is no loop
+```
+New text:
+```lean
+def isAt (p : List DefA) (i : Nat) : Bool := (p[i]?).any fun d => d.kind == 2 && d.nres == 1  -- NumSpec
+def kindOf (name : List Nat) : Nat := if name.headD 0 = 64 ∨ name.headD 0 = 38 then 2 else 0  -- ParSpec
+  … { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := res.width, body := b }
+```
+* `nres = 1`: the functions for a type of several words (`@: …`) were never meant by the rule; Lean's answers in the grids say that nano is right to accept those programs.
+* **What else changes:** nothing where only nano's own defs are identity functions on one word (`openP_body` in `Nano/Tests/OpenLets.lean`). `kind = 2` is read by this rule alone; the code generator does not read `kind`.
+* **Tests against Lean:** `attack.py` has 126 programs for it: the user's function first, last, twice, before and behind a type with a `Buf` field, on `UInt64` and on `Nat`; around a `let`, a `match` and an `if`; with and without a type; and the same without the function,
+  where an open `match` must be refused. `front.py` puts such functions in front of every program. Two planted mistakes: `body` (the old rule) and `mark` (`&` has no mark).
 
 ## Programs that only the older compiler accepts
 

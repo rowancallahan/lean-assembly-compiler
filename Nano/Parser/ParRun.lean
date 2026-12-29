@@ -617,7 +617,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | [z] =>
       if joinS z.sh st.cur.res = some st.cur.res ∧ !z.isInp ∧ st.nx < 2 ^ 20 ∧ cw st.cur.res < 2 ^ 20 then
         some ([.flat z, .defClose], { st with out := st.out ++
-          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then 0 else 1), (cw st.cur.res).toUInt64] })
+          [20, st.defs.length.toUInt64, st.cur.npw.toUInt64, st.nx.toUInt64, (if st.cur.kd = 0 then (kindOf st.cur.name).toUInt64 else 1), (cw st.cur.res).toUInt64] })
       else none
     | _ => none
   | .flat n, st =>

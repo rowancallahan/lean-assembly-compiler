@@ -750,7 +750,7 @@ theorem u126_ok {x : Buf} {P : List DefA} (hA : ∀ j < 2 ^ 32, u128 16777216 x 
     rw [ite_eq_right hq, e1] at h
     rw [List.all_cons, hb, u126_ok hA hxl n q _ hx2 (fun d hd => hdb d (by simp [hd])) h]; rfl
 
-/-- `u128`: 0 only if the def is no identity function -/
+/-- `u128`: 0 only if the def is not such an identity function -/
 theorem u128_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List DefA) (i j : Nat),
     x.drop i = q.flatMap DefA.ser → (∀ df ∈ q, Templates.DB df) → j < 2 ^ 32 → u128 n x (u i) (u j) = 0 → isAt q j = false
   | 0, _, _, _, _, _, _, h => absurd h (show (1 : UInt64) ≠ 0 by decide)
@@ -758,26 +758,20 @@ theorem u128_ok {x : Buf} (hxl : x.length < 2 ^ 23) : ∀ (n : Nat) (q : List De
   | n + 1, df :: q, i, j, hx, hdb, hj, h => by
     have n10 : (1 : UInt64) ≠ 0 := by decide
     obtain ⟨hx1, hx2⟩ := drop_defs hx
-    obtain ⟨hcl, hlt, -, -, hx6, -, e6, e1⟩ := def_rd hx1 hxl
+    obtain ⟨hcl, hlt, -, ek, hx6, -, e6, e1⟩ := def_rd hx1 hxl
     obtain ⟨-, -, -, -, -, hnb⟩ := hdb df (by simp)
     have hl := ser_def_len df
     rw [u128, ite_eq_left hlt] at h
     cases j with
     | zero =>
       rw [ite_eq_left (by rfl)] at h
-      cases hid : isId df.body with
+      have er : bget x (u i + 5) = u df.nres := by rw [show (5 : UInt64) = u 5 from rfl, u_add, rd hx1 (k := 5) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser, toU]
+      rw [ek, er] at h
+      cases hid : df.kind == 2 && df.nres == 1 with
       | false => simp [isAt, hid]
       | true =>
-        have hb : df.body = .loc 0 1 := by revert hid; unfold isId; split <;> simp_all
-        rw [hb] at hx6
-        have r (k : Nat) (hk : k < 3) : bget x (u i + 6 + u k) = (hdr (.loc 0 1)).getD k 0 := by
-          rw [e6, u_add]; exact rdh hx6 (by omega) (by simpa [hdr] using hk)
-        have a7 := r 0 (by decide); have a8 := r 1 (by decide); have a9 := r 2 (by decide)
-        rw [show u i + 6 + u 0 = u i + 6 by rw [show u 0 = 0 from rfl, UInt64.add_zero]] at a7
-        rw [show u i + 6 + u 1 = u i + 7 by rw [UInt64.add_assoc]; rfl] at a8
-        rw [show u i + 6 + u 2 = u i + 8 by rw [UInt64.add_assoc]; rfl] at a9
-        rw [a7, a8, a9, ite_eq_left (by rfl), ite_eq_left (by rfl), ite_eq_left (by rfl)] at h
-        exact absurd h n10
+        simp only [Bool.and_eq_true, beq_iff_eq] at hid
+        rw [hid.1, hid.2, ite_eq_left (by decide), ite_eq_left (by decide)] at h; exact absurd h n10
     | succ j =>
       rw [ite_eq_right (by rw [show (0 : UInt64) = u 0 from rfl, u_ne (by omega) (by omega) (by omega)]; decide), e6] at h
       dsimp only at h
