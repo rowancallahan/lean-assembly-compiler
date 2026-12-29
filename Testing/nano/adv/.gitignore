@@ -1,0 +1,7 @@
+w/
+*.x86
+*.bin
+*.olean
+nanorun
+shim
+__pycache__/
