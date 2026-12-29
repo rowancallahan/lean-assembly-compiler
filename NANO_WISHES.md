@@ -22,3 +22,13 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 | status 1 for an empty output | `m x = []` ends with 1 in the status register, not 0 | our C took only 0 for success and stopped at an empty directory; a test found it. One line about it next to the calling convention would have been enough |
 | a program that goes on from another one | `nano/dir.lean` uses 11 functions of `fat.lean` | the build puts `fat.lean` without its `m` in front. The proof uses `fat`'s lemmas as they are: this part went well |
 | the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |
+
+## The proof tool (`Testing/trialexport`, cda6fcdf)
+In `check` mode it took all 13 programs as they are; no refusal. What got in the way:
+
+| wanted | smallest example | what happened |
+|---|---|---|
+| the kernel's check of a long text | `nano/step.lean`, 20 KB; 8 KB (`dir`) pass in 90 s | out of memory above 12 GB. Most likely in the stage `desugars`, which is one theorem for the whole text, while the lexer goes in pieces: memory grows only after the time the lexer needs |
+| `gen` mode for programs that `check` takes | a loop with `b n x (i + 1) (if i == 3 && i < 9 then put o 1 else o)`; without the `&&` it passes. Found in `bar` of `nano/pixels.lean` and `caps` of `nano/path.lean` | "nano's front end rejects the generated text: num" |
+| a theorem about functions that are already in a module | `nano_prove` after `import ProgramStep` | "no Lean def for nano's `dash`": it looks only at functions of the same file. `code/Same.lean` proves that its copy is ours |
+| an error message when memory runs out | the same | `prove.sh` prints only "FAIL prove: exit" and the warnings; the panic stands in the middle of a line of the log |

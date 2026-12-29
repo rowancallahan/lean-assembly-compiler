@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Credits
-One line for each ported file. Nothing from Linux or seL4 has been ported into this branch yet. nano, its tools, `fat` and the fonts are not copied: the scripts read them from a worktree of nano's fixed commit 5850fd92655c4cbfea714d8201de38fe837cbdd3.
+One line for each ported file. Nothing from Linux or seL4 has been ported into this branch yet. nano, its tools, `fat` and the fonts are not copied: the scripts read them from a worktree of nano's fixed commit 5850fd92655c4cbfea714d8201de38fe837cbdd3; `code/run.sh` runs nano's proof tool from a worktree at cda6fcdf858504916394ed47fea22effc7cde2bc.
 
 | file here | from (project, path, commit) | copyright | licence | changes |
 |---|---|---|---|---|

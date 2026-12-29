@@ -1,0 +1,9 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+-- the structure `Opt` of nano's lib/Opts.lean is two types, one for each copy
+def conv (o : _root_.Opt) : NanoUser.Opt := ⟨o.ops, o.val⟩
+theorem NanoUser.getOpt.same : NanoUser.getOpt = fun n x i e f w q s r => conv (_root_.getOpt n x i e f w q s r) := by
+  funext n; induction n with
+  | zero => rfl
+  | succ n ih => funext x i e f w q s r; simp only [NanoUser.getOpt, _root_.getOpt, ih, NanoUser.inSet.same, NanoUser.argEnd.same, apply_ite conv]; rfl
+theorem NanoUser.optOf.same : NanoUser.optOf = fun x f w q => conv (_root_.optOf x f w q) := by
+  funext x f w q; simp only [NanoUser.optOf, _root_.optOf, NanoUser.getOpt.same, NanoUser.argsEnd.same]

@@ -26,13 +26,15 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
+    code/run.sh OUT LEAN ../nano-green   # theorem 6, as far as it is; needs a second worktree of nano, at cda6fcdf858504916394ed47fea22effc7cde2bc
 
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Volumes.lean` | what `ls` shows, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (a directory as text), `pixels` (the picture) |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `list` (they as text), `pixels` (the picture) |
+| `code/` | theorem 6 as far as it is: any correct compiler gives code that computes our Lean functions |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
 
