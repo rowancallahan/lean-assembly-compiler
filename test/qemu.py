@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""qemu.py OUTDIR LEANDIR COMMANDS [SEED] [NANO]: the real thing. ONLY=small: one font. For each font a machine in QEMU, started by its firmware from a FAT32 disk with files made to deceive; random keys are pressed; the picture is read back to letters, every cell pixel by pixel,
+"""qemu.py OUTDIR LEANDIR COMMANDS [SEED] [NANO]: the real thing. ONLY=small: one font. For each font a machine in QEMU, started by its firmware from a FAT32 disk with files made to deceive, two of them with a second disk; random keys are pressed; the picture is read back to letters, every cell pixel by pixel,
 and compared with what the specification, run by Lean, says after these keys. Also: the disk's hash is the same afterwards. Leaves a screenshot OUTDIR/FONT.png. Needs qemu-system-x86, ovmf, mtools. UNPROVEN test glue."""
 import hashlib, os, random, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -29,15 +29,21 @@ class Reader:      # a picture -> its rows of cells. An empty cell and a space l
         return self.rows[strip]
     def read(self, b):
         z = W * 3 * self.h; r = [self.row(b[i * z:(i + 1) * z]) for i in range(self.n)]; return None if None in r or any(b[self.n * z:]) else b"".join(r)
-def machine(font):
-    R = random.Random(f"{SEED}/{font}"); fs = {**EVIL, **{n: text(R) for n in ("a", "b.txt", "c", "sub/deep.txt")}}; img = f"{O}/{font}.img"; at = "::"; sh = lambda *c, **k: subprocess.run(c, check=True, **k)
+def disk(img, mib, fs, efi):
+    sh = lambda *c, **k: subprocess.run(c, check=True, **k)
     if os.path.exists(img): os.remove(img)
-    open(img, "wb").truncate(70 << 20); sh("mformat", "-F", "-c", "1", "-T", str(70 * 2048), "-h", "16", "-s", "63", "-i", img, "::"); sh("mmd", "-i", img, "::/EFI", "::/EFI/BOOT", "::/sub"); sh("mcopy", "-i", img, f"{O}/{font}.efi", "::/EFI/BOOT/BOOTX64.EFI")
+    open(img, "wb").truncate(mib << 20); sh("mformat", "-F", "-c", "1", "-T", str(mib * 2048), "-h", "16", "-s", "63", "-i", img, "::"); sh("mmd", "-i", img, "::/EFI", "::/EFI/BOOT", "::/sub")
+    if efi: sh("mcopy", "-i", img, efi, "::/EFI/BOOT/BOOTX64.EFI")
     for n, b in fs.items(): sh("mcopy", "-i", img, "-", "::/" + n, input=b)
-    names = list(fs); ks = b"".join(b"cat " + n.encode() + b"\r" for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + b"ls\rls efi sub/\rfoo\recho typed by hand | cat\r"      # all four bars
+    b = open(img, "rb").read(); return {**fs, **{n: listing(b, n) for n in ("", "efi/", "EFI/BOOT/", "sub/")}}
+def machine(font):      # small: one disk. The others: two, and then a path needs its number
+    R = random.Random(f"{SEED}/{font}"); some = lambda: {n: text(R) for n in ("a", "b.txt", "c", "sub/deep.txt")}; imgs = [f"{O}/{font}.img"]; one = disk(imgs[0], 70, {**EVIL, **some()}, f"{O}/{font}.efi")
+    if font == "small": fs = {n or "/": b for n, b in one.items()} | {"1:/" + n: b for n, b in one.items()}; at = ""
+    else: imgs.append(f"{O}/{font}2.img"); fs = {"1:/" + n: b for n, b in one.items()} | {"2:/" + n: b for n, b in disk(imgs[1], 40, {"ok.txt": b"the other disk\n", **some()}, None).items()} | {"/": b"1:/ 70 MiB\n2:/ 40 MiB\n"}; at = "1:/"
+    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + f"ls\rls {at}efi {at}sub/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\recho typed by hand | cat\r".encode()      # all four bars
     for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
-    b = open(img, "rb").read(); fs |= {n: listing(b, n) for n in ("/", "efi/", "EFI/BOOT/", "sub/")}; ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: hashlib.file_digest(open(img, "rb"), "sha256").hexdigest(); before = hash()
-    m = VM(O, ["-drive", "format=raw,file=" + img]); t0 = time.time(); seen = 0
+    ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: [hashlib.file_digest(open(f, "rb"), "sha256").hexdigest() for f in imgs]; before = hash()
+    m = VM(O, [a for f in imgs for a in ("-drive", "format=raw,file=" + f)]); t0 = time.time(); seen = 0
     try:
         i = 0
         while True:
@@ -52,8 +58,8 @@ def machine(font):
             n = min(R.randrange(1, 9), len(ks) - i); [m.key(keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
         png(f"{O}/{font}.png", w, h, b)
     finally: m.stop()
-    if hash() != before: return f"BAD  {font}: the disk was changed"
-    return f"ok   {font}: {q.cols} x {q.n}, {len(ks)} keys, {ks.count(13)} commands, {seen} pictures read back, disk unchanged [{time.time() - t0:.0f} s]"
+    if hash() != before: return f"BAD  {font}: a disk was changed"
+    return f"ok   {font}: {q.cols} x {q.n}, {len(ks)} keys, {ks.count(13)} commands, {seen} pictures read back, {len(imgs)} disk(s) unchanged [{time.time() - t0:.0f} s]"
 if __name__ == "__main__":
     build(); bad = 0
     with ProcessPoolExecutor(3) as p:

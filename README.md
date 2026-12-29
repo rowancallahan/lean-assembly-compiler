@@ -30,11 +30,15 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
-| `spec/Listing.lean` | what `ls` shows: a directory of a FAT32 disk as text |
-| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort wc`; `Dir.lean` is about `ls` and the disk; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `dir` (a directory as text), `pixels` (the picture) |
+| `spec/Listing.lean`, `spec/Volumes.lean` | what `ls` shows, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
+| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (a directory as text), `pixels` (the picture) |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
+
+## What to type
+`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`.
+There is no scrolling: an output that is too long ends with how much is missing. Any part can be reached: `tail -n +200 big.txt | head -n 20`, and in a very long line `tail -c +5000 big.txt | head -c 1000`.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.
 

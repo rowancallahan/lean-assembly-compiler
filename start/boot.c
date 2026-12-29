@@ -21,7 +21,7 @@ static u8 *mem, *tramp; static u64 newcr3;
 #define IN (mem + 16 * MB)
 #define OUT (mem + 32 * MB)
 #include "loop.h"
-#include "programs.h"      /* made by build.sh: programs[11], a start and an end each, and font */
+#include "programs.h"      /* made by build.sh: programs[12], a start and an end each, and font */
 
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
@@ -48,14 +48,14 @@ static u64 run(int k, u64 n) {      /* program k on the n bytes at IN -> the len
 /* the disks: every FAT32 volume that the firmware offers as a "block device", UEFI 2.10, 13.9 */
 typedef struct { u32 id; u8 removable, present, part, readonly, cache; u32 size, align; u64 last; } Media;
 typedef struct Block { u64 rev; Media *m; u64 reset; u64 (E *read)(struct Block *, u32, u64, u64, void *); } Block;
-static struct { Block *b; u32 n; } vols[16]; static int nvols;
+static struct { Block *b; u32 n; } vols[10]; static int nvols;
 static u8 buf[128 * 512] __attribute__((aligned(4096)));
 static u8 *sectors(int i, u32 at, u32 n) { MUST(n >= 1 && n <= 128 && at < vols[i].n && n <= vols[i].n - at); MUST(vols[i].b->read(vols[i].b, vols[i].b->m->id, at, n * 512, buf) == 0); return buf; }
 static void disks(void) {
   static Guid g = {0x964e5b21, 0x6459, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}}; u64 n; void **h; MUST(FN(312, u32, Guid *, void *, u64 *, void ***)(2, &g, 0, &n, &h) == 0);      /* LocateHandleBuffer */
   for (u64 i = 0; i < n; i++) {
     Block *b; MUST(FN(152, void *, Guid *, void **)(h[i], &g, (void **)&b) == 0); if (!b->m->present || b->m->size != 512) continue;      /* disks with other sectors are left out */
-    MUST(nvols < 16 && b->m->align <= 4096); vols[nvols].b = b; vols[nvols].n = b->m->last < 0xffffffff ? b->m->last + 1 : 0xffffffff; u8 *s = sectors(nvols, 0, 1);
+    MUST(nvols < 10 && b->m->align <= 4096); vols[nvols].b = b; vols[nvols].n = b->m->last < 0xffffffff ? b->m->last + 1 : 0xffffffff; u8 *s = sectors(nvols, 0, 1);
     if (s[510] == 0x55 && s[511] == 0xAA && s[11] == 0 && s[12] == 2 && s[16] && !s[17] && !s[18] && !s[22] && !s[23]) nvols++;      /* no FAT32 (perhaps a partition table): left out */
   }
 }

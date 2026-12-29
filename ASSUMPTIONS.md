@@ -15,9 +15,9 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 8. It is not hostile, and reading a hostile disk's partition table and file system did not break it. (It looks at them itself before we start.)
 
 ## The disk
-9. "The file with this path" is the one that `fat` finds on the **first** FAT32 volume, in the firmware's order, that has it. With two disks this may be another disk than the one you think of; the screen does not say which.
+9. The volumes are numbered in the order in which the firmware names them, which may change when a disk is plugged in elsewhere. A path without a number means something only if there is exactly one FAT32 volume. A volume counts if its first sector looks like FAT32; the test for this is C (`disks` in `boot.c`). More than 9 stop the machine.
 10. The disk answers the same each time. Each command reads it anew.
-11. The connection of the theorems of `fat` and `dir` with the `Disk` of the specification is `start/find.h`, which is C: it turns a path into names of 8 + 3 letters, and starts the program again with each sector it wants. Proved: started again like this, `dir` gives `listing` (`spec/Listing.lean`) on every disk, also a damaged one (`dir_shows`); nothing that `fat` finds is missing in it (`found_listed`); each entry has one line, of visible characters (`line_visible`). Tested: `test/listing.py`.
+11. `start/find.h`, C, starts `path`, and then `fat` or `dir` again with each sector they want. Proved for this loop as Lean defines it (`disk_shows`, `proofs/Path.lean`): what comes out is `disk` of `spec/Volumes.lean`, for up to 9 volumes with any bytes on them, also damaged ones, and paths of up to 254 bytes. With this `disk`, theorem 1 goes from the sectors to the pixels. Also proved: nothing that `fat` finds is missing in what `ls` shows (`found_listed`); each entry has one line, of visible characters (`line_visible`). Tested: `test/listing.py`, `test/qemu.py` with one and two disks.
    What `ls` leaves out: the long names of Windows (only the short ones, `NOTES~1.TXT`, are shown, and only they can be opened), deleted entries, the disk's label. `.` and `..` appear as `\x2e` and `\x2e\x2e`. A disk that names a sector behind its end, or a path or directory that needs more than about 2000 sectors, stops the machine with `STOP`.
 
 ## The processor
@@ -25,3 +25,4 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 
 ## The reader
 13. A person tells the bars apart (they differ in shape, not only in colour), and plain letters from dim ones, and knows that rows that have left the top of the screen are not counted anywhere.
+14. They know that a line holds 200 characters: every further key does nothing, and nothing says so.
