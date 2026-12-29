@@ -5,7 +5,7 @@ SEEDS = json.load(open("corpus.json"))
 for f in ("attacks", "attacks_strictgaps"):
     for b in open(f"../v2self/numrule/{f}.txt").read().split("\n====\n"):
         SEEDS.append(f"def h (a : UInt64) : UInt64 := a * 3\ndef g (a b : UInt64) : UInt64 :=\n{b}\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n")
-SHARE = json.load(open("share.json")); SEEDS += SHARE * 8
+LTOK = json.load(open("toks.json")); SHARE = json.load(open("share.json")); SEEDS += SHARE * 8
 TOK = re.compile(r"--[^\n]*|[A-Za-z_@][A-Za-z_0-9'!?]*|[0-9]+|>>>|<<<|&&&|\|\|\||\^\^\^|:=|=>|==|!=|<=|>=|&&|\|\||\|>|<\||←|[ ]+|\n|.", re.S)
 KW = set("def let match with if then else structure inductive where fun deriving some none true false put rd len bget bset bpush bnew bsize UInt64 UInt8 Nat Bool List Buf Option m".split())
 TYPES = ["UInt64", "Nat", "UInt8", "Bool", "Buf", "Option UInt64", "List UInt8", "UInt64 × UInt64", "Option Nat", "Option Buf", "Int"]
@@ -14,7 +14,7 @@ RISKY = ["none", "some", "m", "rd", "a", "b", "x", "o", "n", "red", "mk", "S", "
 OPS = [["+", "-", "*", "/", "%", "&&&", "|||", "^^^", "<<<", ">>>"], ["<", ">", "<=", ">=", "==", "!=", "=", "≤", "≥", "≠"], ["&&", "||", "∧", "∨"], ["=>", ":="], ["(", "[", "⟨", "{"], [")", "]", "⟩", "}"], ["|>", "<|"], [".", " "], [",", ";", " "], ["_", "n", "0"]]
 def decls(s): return [d for d in re.split(r"(?m)^(?=def |structure |inductive |private |@\[)", s) if d.strip()]
 def mutate(s):
-    t = TOK.findall(s); ids = [i for i, x in enumerate(t) if re.match(r"[A-Za-z_]", x) and x not in KW]; names = sorted({t[i] for i in ids}); k = R.choice([*range(18), 17, 17, 17, 6, 6, 6, 8, 8, 9, 13, 10])
+    t = TOK.findall(s); ids = [i for i, x in enumerate(t) if re.match(r"[A-Za-z_]", x) and x not in KW]; names = sorted({t[i] for i in ids}); k = R.choice([*range(20), 18, 18, 19, 17, 17, 17, 6, 6, 6, 8, 8, 9, 13, 10])
     ty = [i for i, x in enumerate(t) if x in ("UInt64", "Nat", "UInt8", "Bool", "Buf", "Option")]; nums = [i for i, x in enumerate(t) if x.isdigit()]
     vis = [i for i, x in enumerate(t) if x.strip()]
     if k == 0 and ty: t[R.choice(ty)] = R.choice(TYPES)
@@ -50,6 +50,10 @@ def mutate(s):
     elif k == 15:
         a = list(re.finditer(r"(?m)^(structure|inductive)[^\n]*\n(  [^\n]*\n)+", s))
         if a: a = R.choice(a); return s[:a.end()].rstrip("\n") + R.choice([" deriving DecidableEq\n", " deriving BEq\n", " deriving Repr, DecidableEq\n", "\n  z : Nat\n", "\n  | zz (k : Nat)\n", "\n  | zz (k : Buf)\n", "\n"]) + s[a.end():]
+    elif k == 18:                                                                                        # a space taken out, two tokens joined
+        a = [i for i in range(1, len(t) - 1) if t[i].strip(" ") == "" and t[i]]
+        if a: t[R.choice(a)] = ""
+    elif k == 19 and vis: i = R.choice(vis); x = R.choice(LTOK); t[i] = R.choice([x, x + " ", x + t[i], t[i] + x, t[i] + " " + x])      # any token of Lean's table
     elif k == 17:                                                                                        # a list renamed, written or read once more
         a = list(re.finditer(r"let [a-z0-9]+ := ", s)); b = [x for x in re.findall(r"(?:bget|bset|bpush|bsize) ([a-z0-9]+)", s) if x != "bnew"]
         if a and b:
@@ -79,7 +83,7 @@ while time.time() - T < secs:
     who = "+".join(w for w, x in zip(BINS, c) if x)
     if e or r.returncode not in (0, 1):
         if "deep recursion" in r.stderr or "deterministic) timeout" in r.stdout or "maximum recursion" in r.stdout or "excessive memory" in r.stdout: n["slow"] += 1; continue
-        n["refused_by_lean"] += 1; print(f"##### LEAN REFUSES, accepted by {who}: {e[:2] or r.stderr[:200]}\n{s}", file=log, flush=True); continue
+        n["refused_by_lean"] += 1; KNOWN = re.search(r"[A-Za-z_0-9?!\']%|:=~|<-|(:=|\(|<\||\|>|,) *(=|≤|≥|≠|¬|∧|∨|structure|where|Option|inductive)( +[a-z0-9_]+)+ *=>", s) or not re.match(r"\s*(--[^\n]*\n\s*)*(def|structure|inductive|namespace|private|@|/-|open|end|set_option|section|variable|theorem|abbrev)", s); n["known"] = n.get("known", 0) + bool(KNOWN); KNOWN or print(f"##### LEAN REFUSES, accepted by {who}: {e[:2] or r.stderr[:200]}\n{s}", file=log, flush=True); continue
     v = re.findall(r"^\[\[.*\]\]$", r.stdout.replace("\n ", " "), re.M)
     if not v: n["slow"] += 1; continue
     want = json.loads(v[-1])
