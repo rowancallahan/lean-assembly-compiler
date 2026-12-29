@@ -5,3 +5,6 @@ w/
 nanorun
 shim
 __pycache__/
+cm/
+pool.json
+good.json
