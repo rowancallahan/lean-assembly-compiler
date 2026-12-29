@@ -30,6 +30,8 @@ if __name__ == "__main__":
             if f == "F": T = json.load(open(os.environ["F"]))
             elif f in G.RAND: T = list(getattr(G, f)(e, s))
             else: T = list(getattr(G, f)())[s::e]
+            X.pack(f"{X.W}/t", T); r = X.many(X.H + "/cur.x86", f"{X.W}/t", len(T)); stop = r.count(1); T = [t for t, x in zip(T, r) if x != 1]; assert stop * 20 <= len(r), (a, stop, "texts stop the unbroken compiler")   # they would look like a trap
+            if stop: print(a, stop, "texts stop the compiler itself (status -1): left out", flush=True)
             i = 0; n0 = len(N)
             while i < len(T):
                 build(f"{X.W}/all", union(N)); K = 20000
