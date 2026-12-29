@@ -4,7 +4,7 @@
 # Our proofs are checked a second time here, with nano's own compiled copy of its prelude in place of its text: only so do they and nano's library go together.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport O=$(mkdir -p "$1/base" && cd "$1/base" && pwd); K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cda6fcdf858504916394ed47fea22effc7cde2bc ] && git -C "$G" diff --quiet HEAD
+[ "$(git -C "$G" rev-parse HEAD)" = 22e1377342b7f28a8f014dea3f5462d2529f002a ] && git -C "$G" diff --quiet HEAD
 [ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD
 export MORE=$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }

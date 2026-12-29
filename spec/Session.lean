@@ -2,9 +2,10 @@
 import Tools
 import Hex
 import Sha256
+import Du
 /-! # The specification: what must be on the screen after any keys, for any disk
 Read top to bottom: keys -> a command -> its output -> lines -> cells -> pixels. Definitions only, no theorem.
-Not in this file: what the tools do. `hex` is in Hex.lean, `sha256sum` in Sha256.lean; the others are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
+Not in this file: what the tools do. `hex`, `sha256sum`, `cmp`, `du` are in Hex.lean, Sha256.lean, Cmp.lean, Du.lean; the others are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
 
 abbrev Text := List UInt8
 /-- the character of a pressed key: 13 is Enter, 8 is Backspace, 6 and 2 are Ctrl-F and Ctrl-B -/
@@ -69,11 +70,28 @@ def parse (l : Text) : Option (List Command) :=
 /-! ## Running it -/
 /-- What a tool is given: its words, files, and a text; and what it answers: a status and its output. -/
 abbrev Tool := List Text → List Text → Text → UInt8 × Text
-def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
-  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec),
-  (txt "hex", Hex.spec), (txt "sha256sum", Fips.spec)]
+/-- What can be typed, how, and what it is for. Without a tool: `ls` and `find`, see `Lists`. `h` is what `help` shows: this list. -/
+def table (h : Text) : List (Text × Text × Option Tool) := [
+  (txt "cat", txt " FILE ..: the files, one after the other", some Tool.cat.spec),
+  (txt "cmp", txt " FILE FILE: the first place where two files differ", some Cmp.spec),
+  (txt "du", txt " DIR ..: how many bytes are in the files below", some Du.spec),
+  (txt "echo", txt " WORD ..: the words", some fun args _ _ => (0, Tool.echo.join args ++ [10])),
+  (txt "find", txt " DIR ..: all that is below", none),
+  (txt "grep", txt " WORD FILE: the lines with WORD; -v without it, -i also aBc, -n numbers", some Tool.grep.spec),
+  (txt "head", txt " FILE: the first 10 lines; -n 5 lines, -c 5 bytes", some Tool.head.spec),
+  (txt "help", txt ": this list", some fun args _ _ => if args = [] then (0, h) else (1, [])),
+  (txt "hex", txt " FILE: every byte as a number", some Hex.spec),
+  (txt "ls", txt " DIR ..: the files and directories there", none),
+  (txt "sha256sum", txt " FILE: the hash SHA-256", some Fips.spec),
+  (txt "sort", txt " FILE: the lines in order; -r backwards, -u each only once", some Tool.sort.spec),
+  (txt "strings", txt " FILE: the pieces of 4 or more letters; -n 9 or more", some Tool.strings.spec),
+  (txt "tail", txt " FILE: the last 10 lines; -n 5 lines, -n +5 from line 5 on, -c 5 bytes", some Tool.tail.spec),
+  (txt "wc", txt " FILE: how many lines, words, bytes; -l -w -c only one of them", some Tool.wc.spec)]
+def helpText : Text := (table []).flatMap (fun (n, s, _) => n ++ s ++ [10]) ++
+  txt "TOOL .. | TOOL ..: the second one reads what the first one gives\nTOOL .. < FILE: the same as TOOL .. FILE\n'A B': one word\nCtrl-F, Ctrl-B: the next page of a long output, the one before\n"
+def tools : List (Text × Tool) := (table helpText).filterMap fun (n, _, t) => t.map (n, ·)
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
-def sayTools : Text := txt ": no such tool; there are cat echo find grep head hex ls sha256sum sort tail wc"
+def sayTools : Text := txt ": no such tool; help lists them"
 def sayFile : Text := txt ": not there, there twice, damaged or slow; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes, or for sort 100000 lines"
@@ -83,17 +101,18 @@ abbrev fits (tool : Text) (inp : Option Text) (out : Text) : Prop := out.length 
 def read (D : Disk) (room : Nat) (path : Text) : Except Text Text := match D path with
   | none => .error (path ++ sayFile)
   | some f => if f.length ≤ room then .ok f else .error (path ++ sayBig)
-/-- the files of `cat`; each takes 4 bytes more than its length -/
+/-- the files of `cat` or `cmp`; each takes 4 bytes more than its length -/
 def files (D : Disk) (room : Nat) : List Text → Except Text (List Text)
   | [] => .ok []
   | a :: l => do let f ← read D room a; .ok (f :: (← files D (room - (f.length + 4)) l))
-/-- One command; `before`: the output in front of the `|`. The words of `cat` are files, without one it takes the input; `echo` takes only its words. -/
+abbrev OfFiles (tool : Text) : Prop := tool = txt "cat" ∨ tool = txt "cmp"
+/-- One command; `before`: the output in front of the `|`. The words of `cat` and `cmp` are files, without one it takes the input; `echo` takes only its words. -/
 def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 × Text) := do
   let some tool := tools.lookup c.tool | .error (c.tool ++ sayTools)
   let inp ← match c.file with | some f => (read D limit f).map some | none => .ok before
   let need : Except Text Text := match inp with | some i => .ok i | none => .error (c.tool ++ sayInput)
   let (s, out) ←
-    if c.tool = txt "cat" then (if c.args = [] then need.map ([·]) else files D limit c.args).map (tool [] · [])
+    if OfFiles c.tool then (if c.args = [] then need.map ([·]) else files D limit c.args).map (tool [] · [])
     else if c.tool = txt "echo" then .ok (tool c.args [] [])
     else need.map (tool c.args [])
   if fits c.tool inp out then .ok (s, out) else .error (c.tool ++ sayBig)
@@ -104,7 +123,7 @@ def listed (c : Command) : Command :=
 /-- What a command means. `first`: there is no `|` before it. Then a tool that needs an input, and has no `<`, takes its last word as the file: `grep rent notes.txt`. -/
 def meant (first : Bool) (c : Command) : Command :=
   if Lists c.tool then listed c
-  else if first ∧ c.file = none ∧ c.tool ≠ txt "cat" ∧ c.tool ≠ txt "echo" ∧ c.args ≠ [] then { c with args := c.args.dropLast, file := c.args.getLast? }
+  else if first ∧ c.file = none ∧ ¬ OfFiles c.tool ∧ c.tool ≠ txt "echo" ∧ c.args ≠ [] then { c with args := c.args.dropLast, file := c.args.getLast? }
   else c
 /-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/
 def run (D : Disk) (before : Option Text) : List Command → Except Text (Text × Text)
@@ -114,6 +133,12 @@ def run (D : Disk) (before : Option Text) : List Command → Except Text (Text �
     let (s, out) ← run1 D before c
     let (last, said) ← run D (some out) l
     .ok (last, (if s = 0 then [] else [32] ++ c.tool ++ [32] ++ digits s.toNat) ++ said)
+
+/-- Two tools that take an input stand for two commands if they come first and have none: `du DIR ..` for `find DIR .. | du`, `help` for `echo | help`. -/
+def begin : List Command → List Command
+  | [] => []
+  | c :: l => if c.file = none ∧ c.tool = txt "du" then { c with tool := txt "find" } :: { c with args := [] } :: l
+    else if c.file = none ∧ c.tool = txt "help" then ⟨txt "echo", [], none⟩ :: c :: l else c :: l
 
 /-! ## A line as cells: every byte has a look of its own. `dim` is a colour that only the screen program uses. -/
 structure Cell where
@@ -170,7 +195,7 @@ def room (s : Screen) (l said : Text) : Nat := s.rows - (((.typed l :: status sa
 def answer (s : Screen) (D : Disk) (l : Text) : List Line :=
   match parse l with
   | none => [.message sayUsage]
-  | some cs => match run D none cs with
+  | some cs => match run D none (begin cs) with
     | .error e => [.message e]
     | .ok (out, said) => fit s (room s l said) (outputLines [] out) ++ status said
 
@@ -192,7 +217,7 @@ structure Paper where
 /-- The pages of an answer; without an output there are none. -/
 def paper (s : Screen) (D : Disk) (l : Text) : Paper := match parse l with
   | none => ⟨[], 0, 0⟩
-  | some cs => match run D none cs with
+  | some cs => match run D none (begin cs) with
     | .error _ => ⟨[], 0, 0⟩
     | .ok (out, said) => ⟨out, room s l said, 0⟩
 def Paper.pages (s : Screen) (p : Paper) : List (List Line) := _root_.pages s p.rows (outputLines [] p.output)

@@ -3,6 +3,7 @@
 # build.sh OUTDIR NANO: nano compiles nano/*.lean here, and from its own commit the tools and `fat`, into x86-64 code OUTDIR/w/NAME.x86. UNPROVEN GLUE around the compiler.
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) N=$(cd "$2" && pwd) O=$(mkdir -p "$1/w" && cd "$1/w" && pwd); export V=$N/Testing/nano/v2self C=$N/Testing/programs/cli
+c=$(git -C "$N" rev-parse HEAD); git -C "$N" diff --quiet HEAD; [ "$(cat "$O/nano" 2> /dev/null)" = "$c" ] || { rm -f "$O"/*.{rv,x86,bin} "$O/nanorun"; echo "$c" > "$O/nano"; }      # another compiler: everything anew
 [ -x "$O/nanorun" ] || cc -O2 "$V/run/nanorun.c" -o "$O/nanorun"
 [ -s "$O/jx86.bin" ] || { python3 "$V/native_x86/build_jx86.py" > /dev/null; "$O/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$O/jx86.bin" 1024 2> "$O/jx86.log"; }
 one() { set -euo pipefail; f=$1; t=$(basename "$f" .lean); s=$O/$t.lean
@@ -12,4 +13,4 @@ one() { set -euo pipefail; f=$1; t=$(basename "$f" .lean); s=$O/$t.lean
   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }
   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
 export -f one
-printf '%s\n' "$H"/*.lean "$C"/tools/{cat,echo,grep,head,sort,tail,wc}.lean "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'
+printf '%s\n' "$H"/*.lean "$C"/tools/{cat,echo,grep,head,sort,strings,tail,wc}.lean "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'

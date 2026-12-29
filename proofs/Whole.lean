@@ -243,7 +243,7 @@ theorem whole {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (ks : Li
     | nil => exact ⟨out, hr⟩
     | cons k ks => obtain ⟨a, ha, _⟩ := Option.bind_eq_some_iff.1 hr; exact ⟨a, ha⟩
   obtain ⟨K, k1, k2, -⟩ := st out1 h1
-  obtain ⟨N, hN⟩ : ∃ N, 1202 ≤ N := ⟨1202, Nat.le_refl _⟩
+  obtain ⟨N, hN⟩ : ∃ N, 1210 ≤ N := ⟨1210, Nat.le_refl _⟩
   have LS := fun es => Step.loop_shows (theDisk O (machine O devs)) S.screen S.look.c S.look.r rfl rfl k1 K.cols k2 es N hN
   have n1 : n ≤ total n ks := Nat.le_add_right ..
   obtain ⟨cmd, W⟩ := keys_ok (M := machine O devs) K R T hv S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun out h => by

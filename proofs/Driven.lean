@@ -68,12 +68,12 @@ theorem m_lines (c : Cells) (v : List UInt8) (h : c 4 = 5) : Drive.m (seen c v) 
 def answer (t : UInt8) (blk : List UInt8) : List UInt8 := if (program t blk).length - (if t = 2 then 0 else 1) ≤ 900000 ∧ ¬(t = 5 ∧ 100000 < (blk.drop 1).count 10) then 2 :: program t blk else [1]
 theorem act2 {O W a b} : effect O W [a, b] = b.on O (a.on O W) := rfl
 /-- **a tool**: its input lies at the place of the event -/
-theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht : 1 ≤ t) (ht' : t ≤ 9) (m : UInt64) (blk : List UInt8) (h : Holds s.mem c) (H : Holding P st s.mem c) (h41 : c 41 = t.toUInt64)
+theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht : 1 ≤ t) (ht' : t ≤ 13) (m : UInt64) (blk : List UInt8) (h : Holds s.mem c) (H : Holding P st s.mem c) (h41 : c 41 = t.toUInt64)
     (hm : m.toNat = blk.length) (hb : slice s.mem EV blk.length = blk) (hl : blk.length ≤ 1048576) (h5 : ¬(t = 5 ∧ 100000 < (blk.drop 1).count 10))
     (hr : obeys O n s (Drive.tool x t.toUInt64 m []) = some out) : Then O P n out s.drawn (call (answer t blk) st) := by
   unfold Drive.tool at hr
   rw [nxt_app, eVE_eq, cp_0, run_b] at hr
-  have t7 : 1 ≤ t.toNat ∧ t.toNat ≤ 9 := ⟨UInt8.le_iff_toNat_le.1 ht, UInt8.le_iff_toNat_le.1 ht'⟩
+  have t7 : 1 ≤ t.toNat ∧ t.toNat ≤ 13 := ⟨UInt8.le_iff_toNat_le.1 ht, UInt8.le_iff_toNat_le.1 ht'⟩
   have t15 : Step.place t ≠ 15 := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
   have t0 : low (if t.toUInt64 < 8 then t.toUInt64 else t.toUInt64 + 9) = Step.place t := by
     have e : (t.toUInt64 < 8) ↔ t < 8 := by rw [lt64, UInt8.lt_iff_toNat_lt]; simp
@@ -346,7 +346,7 @@ theorem goes_on {O n s c v o out P} (R : Ours O) (hP : Calm P) (D : Disk) (A : A
     simp only [Bool.or_eq_true, not_or, decide_eq_true_eq, beq_iff_eq, lt64, N1] at nh
     have nh2 : blk.length ≤ 1048576 := Nat.le_of_not_lt nh.2
     have t1 : t ≠ 0 := fun y => nh.1.1 (by rw [y]; rfl)
-    have t7 : t ≤ 9 := by have := nh.1.2; rw [UInt8.toNat_toUInt64] at this; exact UInt8.le_iff_toNat_le.2 (Nat.le_of_not_lt this)
+    have t7 : t ≤ 13 := by have := nh.1.2; rw [UInt8.toNat_toUInt64] at this; exact UInt8.le_iff_toNat_le.2 (Nat.le_of_not_lt this)
     have t1 : 1 ≤ t := UInt8.le_iff_toNat_le.2 (Nat.pos_of_ne_zero fun y => t1 (UInt8.toNat_inj.1 y))
     have E1 : EV + 1048576 = 0x1600000 := rfl
     have K2 : ∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < EV ∨ EV + 1048576 ≤ i → write (write (write s1.mem EV blk) (CELLS + 328) (word t.toUInt64)) (CELLS + 64) (word (N - 1)) i = s1.mem i := fun i _ i2 i3 => by

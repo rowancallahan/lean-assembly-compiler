@@ -133,32 +133,43 @@ theorem look_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.
     · rw [k5, k1, argsOf_skip _ _ (by simpa using k2)]; simp [argsOf]
     · have := argsOf_skip c.items [] (by simpa using k2); rw [List.append_nil] at this; rw [this]; simpa [argsOf] using k5
 /-- its last word is to be the file -/
-def Due (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ c.tool ≠ txt "cat" ∧ c.tool ≠ txt "echo" ∧ c.cmd.args ≠ []
+def Due (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ ¬ OfFiles c.tool ∧ c.tool ≠ txt "echo" ∧ c.cmd.args ≠ []
 instance (f : Bool) (c : ICmd) : Decidable (Due f c) := inferInstanceAs (Decidable (_ ∧ _))
-theorem due_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) :
-    (k == 0 && number c.tool != 1 && number c.tool != 2 && rd x (seek (len' x) x 2 (after x a)) != 2 && rd x (seek (len' x) x 1 (after x a)) == 1) = decide (Due o.isNone c) := by
-  obtain ⟨h1, h2⟩ := look_eq h c is hl ok
-  have h3 := number_two c.tool
+/-- it comes first, wants an input and has none: it stands for two commands -/
+def Begins (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ (c.tool = txt "du" ∨ c.tool = txt "help")
+instance (f : Bool) (c : ICmd) : Decidable (Begins f c) := inferInstanceAs (Decidable (_ ∧ _))
+theorem begins_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) :
+    (k == 0 && decide (11 < number c.tool) && rd x (seek (len' x) x 2 (after x a)) != 2) = decide (Begins o.isNone c) := by
+  have h1 := (look_eq h c is hl ok).1
   have h4 : k = 0 ↔ o.isNone = true := by rw [hi.flag]; cases o <;> simp
   rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, decide_eq_true_eq]
-  rw [h4, ne_eq (rd x _), h1, h2]
+  rw [h4, ne_eq (rd x _), h1, number_late]
   constructor
-  · rintro ⟨⟨⟨⟨q1, q2⟩, q3⟩, q4⟩, q5⟩; have := h3.1 ⟨q2, q3⟩; exact ⟨q1, Classical.not_not.1 q4, this.1, this.2, q5⟩
-  · rintro ⟨q1, q4, q2, q3, q5⟩; have := h3.2 ⟨q2, q3⟩; exact ⟨⟨⟨⟨q1, this.1⟩, this.2⟩, fun z => z q4⟩, q5⟩
+  · rintro ⟨⟨q1, q2⟩, q4⟩; exact ⟨q1, Classical.not_not.1 q4, q2⟩
+  · rintro ⟨q1, q4, q2⟩; exact ⟨⟨q1, q2⟩, fun z => z q4⟩
+theorem due_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) :
+    (k == 0 && filed (number c.tool) == 0 && number c.tool != 2 && rd x (seek (len' x) x 2 (after x a)) != 2 && rd x (seek (len' x) x 1 (after x a)) == 1) = decide (Due o.isNone c) := by
+  obtain ⟨h1, h2⟩ := look_eq h c is hl ok
+  have h4 : k = 0 ↔ o.isNone = true := by rw [hi.flag]; cases o <;> simp
+  rw [(filed_one c.tool).2, Bool.eq_iff_iff]; simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not]
+  rw [h4, ne_eq (rd x _), h1, h2, ne_eq (number _), number_echo]
+  constructor
+  · rintro ⟨⟨⟨⟨q1, q2⟩, q3⟩, q4⟩, q5⟩; exact ⟨q1, Classical.not_not.1 q4, q2, q3, q5⟩
+  · rintro ⟨q1, q4, q2, q3, q5⟩; exact ⟨⟨⟨⟨q1, q2⟩, q3⟩, fun z => z q4⟩, q5⟩
 /-- **What is asked for first**, in the order in which the specification looks at things. -/
-theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (o : Option Text) {i e k : UInt64} (hi : Inp x o i e k) (hx : rd x 0 = 0) (hx0 : 1 ≤ x.length) (ho : (o.getD []).length < 2 ^ 24) (hls : ¬ Lists c.tool) (hdue : ¬ Due o.isNone c) :
+theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (o : Option Text) {i e k : UInt64} (hi : Inp x o i e k) (hx : rd x 0 = 0) (hx0 : 1 ≤ x.length) (ho : (o.getD []).length < 2 ^ 24) (hls : ¬ Lists c.tool) (hbeg : ¬ Begins o.isNone c) (hdue : ¬ Due o.isNone c) :
     cmd x s a d b i e g k =
       if number c.tool = 0 then output 4 [] (t.finish (rowsBytes t.cols.toNat [.message (c.tool ++ sayTools)]))
       else match o, c.cmd.file with
       | none, some p => output 1 (size4 900000 ++ p) { t with phase := 3, text := [] }
       | _, _ =>
-        match number c.tool == 1, c.cmd.args with
+        match decide (OfFiles c.tool), c.cmd.args with
         | true, w :: _ => output 1 (size4 900000 ++ w) { t with phase := 4, text := [0] }
         | _, _ =>
           if number c.tool = 2 then output 2 (2 :: words c.cmd.args) { t with phase := 6, text := [] }
           else match o with
           | none => output 4 [] (t.finish (rowsBytes t.cols.toNat [.message (c.tool ++ sayInput)]))
-          | some inp => output 2 ((number c.tool).toUInt8 :: if number c.tool = 1 then block [] [inp] [] else block c.cmd.args [] inp) { t with phase := 6, text := [] } := by
+          | some inp => output 2 ((number c.tool).toUInt8 :: if OfFiles c.tool then block [] [inp] [] else block c.cmd.args [] inp) { t with phase := 6, text := [] } := by
   have F := first_eq h c is hl ok.tool
   obtain ⟨p1, p2, p3⟩ := ok.part
   have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small hls
@@ -183,7 +194,8 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
   unfold cmd; simp only [hno]
   rw [if_neg (by rw [F.three]; decide)]
   have n7 := not_eight c.tool
-  rw [if_neg (by simpa using n7), due_eq h c is hl ok hi, if_neg (by simpa using hdue)]
+  rw [if_neg (by simpa using n7), begins_eq h c is hl ok hi, if_neg (by simpa using hbeg), due_eq h c is hl ok hi, if_neg (by simpa using hdue)]
+  simp only [(filed_one c.tool).1]
   by_cases n0 : number c.tool = 0
   · rw [if_pos (by simpa using n0), if_pos n0, error_eq sayT_eq plain_says.2.1 f h _ F.tool, fresh_eq h, finish_more]; rfl
   rw [if_neg (by simpa using n0), if_neg n0]
@@ -230,11 +242,11 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
       rcases s1 with ⟨u, y, r, k1, k2, _, _, _⟩ | ⟨_, _, _, k5⟩
       · rw [k1, argsOf_skip _ _ (by simpa using k2)] at hw; simp [argsOf] at hw
       · exact k5
-    by_cases c2 : number c.tool = 1 ∧ c.cmd.args ≠ []
+    by_cases c2 : OfFiles c.tool ∧ c.cmd.args ≠ []
     · obtain ⟨w, ws, hw⟩ := List.exists_cons_of_ne_nil c2.2
       obtain ⟨q1, q2, q3⟩ := arg1 w ws hw
-      rw [if_pos (by simp [c2.1, q1]), file_ask h q2 zero (by decide) q3, hw, c2.1]; rfl
-    · have c2' : ¬ (number c.tool == 1 && rd x (seek (len' x) x 1 (after x a)) == 1) = true := by
+      rw [if_pos (by simp [c2.1, q1]), file_ask h q2 zero (by decide) q3, hw, decide_eq_true c2.1]; rfl
+    · have c2' : ¬ (decide (OfFiles c.tool) && rd x (seek (len' x) x 1 (after x a)) == 1) = true := by
         intro z; simp at z; exact c2 ⟨z.1, fun y => arg0 y z.2⟩
       rw [if_neg c2']
       have skip : ∀ (n' : Bool) (l' : List Text), ¬ (n' = true ∧ l' ≠ []) → ∀ (y : Text → List UInt8) (z : List UInt8), (match n', l' with | true, w :: _ => y w | _, _ => z) = z := by
@@ -251,11 +263,11 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
           have hs := hi.seg.size; simp only [Option.getD_some] at hs ho
           have ci := copy_all hi.seg; simp only [Option.getD_some] at ci
           rw [if_neg (by rw [hi.flag]; simp)]
-          by_cases c4 : number c.tool = 1
+          by_cases c4 : OfFiles c.tool
           · have e1 : (6 + (e - i)).toNat = 6 + inp.length := by rw [add_nat _ _ (by rw [hs]; simp; omega), hs]; rfl
             rw [if_pos (by simpa using c4), write_none h, ci, ask_eq _ _ _ _ (by rw [e1]; omega), p4_eq _ _ _ (by rw [hs]; omega), hs, e1]
             have e2 : ((number c.tool).toUInt8 :: block [] [inp] []).length = 6 + inp.length := by simp [block, words, size4]; omega
-            dsimp only; rw [if_pos c4, output, e2]; simp [put, c4, block, words]
+            dsimp only; rw [if_pos c4, output, e2]; simp [put, block, words]
           · have e0 : (2 + size1 (len' x) x (after x a) 0).toNat = 2 + (words c.cmd.args).length := by rw [add_nat _ _ (by rw [w2]; simp; omega), w2, ha]; rfl
             have e1 : (2 + size1 (len' x) x (after x a) 0 + (e - i)).toNat = 2 + (words c.cmd.args).length + inp.length := by rw [add_nat _ _ (by rw [e0, hs, ha]; omega), e0, hs]
             rw [if_neg (by simpa using c4), write_none h, w3, ci, ask_eq _ _ _ _ (by rw [e1, ha]; omega), e1, ha]
@@ -314,7 +326,7 @@ theorem meant_cmd (f : Bool) (c : ICmd) (h : fileCount c.items ≤ 1) : (c.meant
     have tt : (c.meant f).cmd.tool = txt "cat" := by rw [h2.2, e]
     generalize (c.meant f).cmd = A at *; obtain ⟨A1, A2, A3⟩ := A; simp only at ff aa tt; subst ff aa tt; rw [← h1.2]; rfl
   · unfold _root_.meant; rw [if_neg (by rw [h1.2]; exact q)]
-    have hd : (f = true ∧ c.cmd.file = none ∧ c.cmd.tool ≠ txt "cat" ∧ c.cmd.tool ≠ txt "echo" ∧ c.cmd.args ≠ []) = Due f c := by rw [h1.2]; rfl
+    have hd : (f = true ∧ c.cmd.file = none ∧ ¬ OfFiles c.cmd.tool ∧ c.cmd.tool ≠ txt "echo" ∧ c.cmd.args ≠ []) = Due f c := by rw [h1.2]; rfl
     by_cases y : Due f c
     · rw [if_pos (hd ▸ y)]
       obtain ⟨u, w, k, ku⟩ := due_last h y
@@ -328,12 +340,20 @@ theorem meant_cmd (f : Bool) (c : ICmd) (h : fileCount c.items ≤ 1) : (c.meant
     · rw [if_neg (hd ▸ y)]; unfold ICmd.meant; rw [if_neg q, if_neg y]
 theorem meant_not (f : Bool) (c : ICmd) (h : fileCount c.items ≤ 1) : ¬ Lists (c.meant f).tool ∧ ¬ Due f (c.meant f) := by
   by_cases q : Lists c.tool
-  · unfold ICmd.meant; rw [if_pos q]; exact ⟨by dsimp only; decide, fun z => z.2.2.1 rfl⟩
+  · unfold ICmd.meant; rw [if_pos q]; exact ⟨by dsimp only; decide, fun z => z.2.2.1 (.inl rfl)⟩
   · by_cases y : Due f c
     · obtain ⟨u, w, k, ku⟩ := due_last h y
       rw [meant_due q y k]; refine ⟨q, fun z => ?_⟩
       have := all_words _ (by simp only [fileCount, List.filter_append]; rw [List.filter_eq_nil_iff.2 (fun i hi => by simp [ku i hi])]; simp) z.2.1 (true, w) (by simp); simp at this
     · unfold ICmd.meant; rw [if_neg q, if_neg y]; exact ⟨q, y⟩
+theorem meant_begins (f : Bool) (c : ICmd) (h : fileCount c.items ≤ 1) (n : ¬ Begins f c) : ¬ Begins f (c.meant f) := by
+  by_cases q : Lists c.tool
+  · unfold ICmd.meant; rw [if_pos q]; exact fun z => by have := z.2.2; revert this; dsimp only; decide
+  · by_cases y : Due f c
+    · obtain ⟨u, w, k, ku⟩ := due_last h y
+      rw [meant_due q y k]; intro z
+      have := all_words _ (by simp only [fileCount, List.filter_append]; rw [List.filter_eq_nil_iff.2 (fun i hi => by simp [ku i hi])]; simp) z.2.1 (true, w) (by simp); simp at this
+    · unfold ICmd.meant; rw [if_neg q, if_neg y]; exact n
 theorem slashed_len (t w : Text) : (slashed t w).length ≤ w.length + 2 := by unfold slashed; split <;> split <;> simp
 theorem enc_slash (t : Text) (its : List (Bool × Text)) : (encItems (its.map (slash1 t))).length ≤ 3 * (encItems its).length := by
   induction its with
@@ -403,7 +423,7 @@ theorem item_whole {x p z k t its cs} (h : Seg x p z (k :: t ++ back its cs)) (h
   obtain ⟨h1, _, _, _⟩ := item_step h hz ht
   obtain ⟨q, g1, g2⟩ := Seg.append (a := k :: t) h
   have := g1.cons.2.2.1; rw [Seg.end_unique h1 this]; exact g1
-theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 11) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
+theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 15) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
   induction its with
   | nil =>
     intro n x p z cs o h hz _ _
@@ -494,7 +514,7 @@ theorem final_eq (u : List (Bool × Text)) (w : Text) : ∀ (n : Nat) (x : List 
       obtain ⟨k1, k2⟩ := ih n x _ z cs h2 hz (fun i hi' => hi i (by simp at hi' ⊢; rcases hi' with q | q <;> simp [q])) (fun i hi' => hu i (by simp [hi'])) (by simpa using hn)
       exact ⟨((item_whole h hz hy).join k1).of_eq (by simp [encItems, tag]), k2⟩
 /-- **The last word** becomes the file, and then it goes on -/
-theorem named2_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (hls : ¬ Lists c.tool) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) (q : Due o.isNone c) :
+theorem named2_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (hls : ¬ Lists c.tool) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) (hbeg : ¬ Begins o.isNone c) (q : Due o.isNone c) :
     cmd x s a d b i e g k = output 4 [] { t with line := tapeOf (c.meant o.isNone :: is) } := by
   have F := first_eq h c is hl ok.tool
   have hz := h.line0
@@ -520,9 +540,42 @@ theorem named2_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : 
     exact (item_whole hs hz ok.tool).join g1
   have behind := (g2.cons.2.2.1.of_eq rfl).join (d1 ▸ h.tail)
   unfold cmd; simp only [hno]
-  rw [if_neg (by rw [F.three]; decide), if_neg (by simpa using not_eight c.tool), due_eq h c is hl ok hi, if_pos (by simpa using q), s1, hfin]
+  rw [if_neg (by rw [F.three]; decide), if_neg (by simpa using not_eight c.tool), begins_eq h c is hl ok hi, if_neg (by simpa using hbeg), due_eq h c is hl ok hi, if_pos (by simpa using q), s1, hfin]
   unfold named2; rw [ask_eq _ _ _ _ (by decide), top_eq h, copy_all front]
   show copy (len' x) x (v + 1) (len x) _ = _
   rw [copy_all behind, h.used, h.phase, meant_due hls q kk]
   simp [put, output, St.bytes, tapeOf, ICmd.enc, encItems]
+/-- the commands with which a line begins: `begin` of the specification, on the tape -/
+def beginI : List ICmd → List ICmd
+  | [] => []
+  | c :: l => if c.cmd.file = none ∧ c.tool = txt "du" then ⟨txt "find", c.items⟩ :: ⟨c.tool, []⟩ :: l
+    else if c.cmd.file = none ∧ c.tool = txt "help" then ⟨txt "echo", []⟩ :: c :: l else c :: l
+/-- **`du` and `help`** without an input get their first command, and then it goes on -/
+theorem begin_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) (q : Begins o.isNone c) :
+    cmd x s a d b i e g k = output 4 [] { t with line := tapeOf (beginI (c :: is)) } := by
+  have F := first_eq h c is hl ok.tool
+  have hz := h.line0
+  have fuel := fuel_items F.items
+  have hls : ¬ Lists c.tool := by rcases q.2.2 with q | q <;> rw [q] <;> decide
+  have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small hls
+  obtain ⟨d1, _⟩ := dd_sub h
+  unfold cmd; simp only [hno]
+  rw [if_neg (by rw [F.three]; decide), if_neg (by simpa using not_eight c.tool), begins_eq h c is hl ok hi, if_pos (by simpa using q)]
+  unfold begin; dsimp only
+  rw [ask_eq _ _ _ _ (by decide), top_eq h]
+  show copy (len' x) x (d - 1) (len x) _ = _
+  rw [copy_all h.tail, h.used, h.phase]
+  rcases q.2.2 with y | y
+  · have s3 := seek_end c.items (len' x) x _ _ is F.items hz ok.items fuel
+    have s4 : Seg x (after x a) (seek (len' x) x 3 (after x a)) (encItems c.items) := by
+      obtain ⟨k, k1, k2⟩ := (F.items.of_eq (show back c.items is = encItems c.items ++ tapeOf is from rfl)).append
+      have : k = seek (len' x) x 3 (after x a) := UInt64.toNat_inj.1 (by have := k2.le; have := s3.le; omega)
+      rw [← this]; exact k1
+    rw [← d1] at s3
+    rw [y, if_pos (by decide), copy_all s4, copy_all s3, beginI, if_pos ⟨q.2.1, y⟩, y]
+    simp [put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "find" = [102, 105, 110, 100] by decide, show txt "du" = [100, 117] by decide]
+  · have whole := h.line.of_eq hl
+    rw [← d1] at whole
+    rw [y, if_neg (by decide), copy_all whole, beginI, if_neg (fun z => absurd (y.symm.trans z.2) (by decide)), if_pos ⟨q.2.1, y⟩]
+    simp [put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "echo" = [101, 99, 104, 111] by decide]
 end Step

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 # run.sh OUT LEANDIR GREEN: for each program NAME in OUT/w (made by nano/build.sh) the theorem OUT/code/NAME.lean, `code_computes`: any correct compiler gives code for this text that computes our Lean function.
-# LEANDIR: made by check.sh. GREEN: a worktree of nano at cda6fcdf858504916394ed47fea22effc7cde2bc, whose Testing/trialexport (nano's proof tool) is built here if it is not (13 minutes). ONLY="step cat": these programs only.
+# LEANDIR: made by check.sh. GREEN: a worktree of nano at 22e1377342b7f28a8f014dea3f5462d2529f002a, whose Testing/trialexport (nano's proof tool) is built here if it is not (13 minutes). ONLY="step cat": these programs only.
 # For step.lean and drive.lean the tool's check that nano reads the text as this program would need more than 15 GB; Reads.lean does it in smaller steps (6 GB and 8 minutes each).
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing/trialexport
-[ "$(git -C "$G" rev-parse HEAD)" = cda6fcdf858504916394ed47fea22effc7cde2bc ] && git -C "$G" diff --quiet HEAD
+[ "$(git -C "$G" rev-parse HEAD)" = 22e1377342b7f28a8f014dea3f5462d2529f002a ] && git -C "$G" diff --quiet HEAD
 P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") D=$O/code; mkdir -p "$D"; [ -f "$G/.lake/build/lib/lean/ProofGen.olean" ] || (cd "$G" && lake build ProofGen NoStop Nano.Main.TopOn > "$D/build.log" 2>&1)
 export LEAN_PATH=$D:$G/.lake/build/lib/lean:$P/lib/lean
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"; { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } > "$D/Tools.lean"      # the same definitions, but nano's own copy of its prelude
 own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2>&1 || { tail -20 $1.log; echo "BAD  $1"; exit 1; }; }
-cp "$H"/{Same,Space,Grow,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum}.lean "$D/"; cd "$D"; for f in Same Space Grow Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum; do own $f; done; cd "$H"
+cp "$H"/{Same,Space,Grow,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum,Cmp,Du,Help}.lean "$D/"; cd "$D"; for f in Same Space Grow Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp; do own $f; done; cd "$H"
 one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
-  case $p in list) N=Entries I=ProgramList;; step|pixels|path|dir|fat|once|tree|drive|swap) N=${p^} I=Program${p^};; hex|sha256sum) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
+  case $p in list) N=Entries I=ProgramList;; step|pixels|path|dir|fat|once|tree|drive|swap) N=${p^} I=Program${p^};; hex|sha256sum|cmp|du|help) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
   if [ $p = step ] || [ $p = drive ]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
   if [ $T = Text ]; then printf 'import P_%s\nimport Reads\ntext_is_read NanoUser.nano "%s"\n' $p "$O/w/$p.lean" > "$D/$p.d/Text_$p.lean"; (cd "$D/$p.d"; LEAN_PATH=$LEAN_PATH:. lean --tstack=400000 -DmaxRecDepth=100000 -DmaxHeartbeats=0 -DElab.async=false -o Text_$p.olean Text_$p.lean) || { echo "BAD  $p: its text"; exit 1; }; fi
@@ -46,4 +46,4 @@ X
   grep -qx "'code_computes' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$H/${p}_room.txt" ] || echo ', no list gets over the limit') [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum strings cmp du help swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

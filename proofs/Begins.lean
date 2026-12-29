@@ -29,8 +29,8 @@ structure Loaded (F : Firm) (P : Progs) (font : List UInt8) (Z : Nat → Prop) (
   system : ld8 m (V + 40) = F.system
   copy : ld8 m (V + 48) = F.copy
   zero : ∀ i < Base.size, Z i → m (Code.W + i) = 0
-  table : ∀ k < 19, ld8 m (TABLE + 8 * k) = P.at' k
-  size : ld8 m (TABLE + 152) = UInt64.ofNat font.length
+  table : ∀ k < 23, ld8 m (TABLE + 8 * k) = P.at' k
+  size : ld8 m (TABLE + 184) = UInt64.ofNat font.length
   small : font.length ≤ 65536
   font : slice m FONTS font.length = font
   disks : slice m BLOCKS 16 = BLOCK_IO

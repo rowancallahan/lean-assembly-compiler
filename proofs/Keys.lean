@@ -87,7 +87,7 @@ theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M)
     exact ⟨⟨_, _, rfl, H2, J2⟩, by rw [g3]; exact V⟩
 open Step (play pressed gridOf) in
 /-- **all keys**: if the machine comes so far, the picture is the one of the session -/
-theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1202 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
+theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 4000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1210 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
     (∀ out, obeys O n b.1 b.2 = some out → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (play (theDisk O M) N L.c L.r done) out) → cmd.toNat + total n ks < 2 ^ 55 → runs O n b ks = some out2 →
     ∃ cmd', Waiting L M cmd' (play (theDisk O M) N L.c L.r (done ++ events (ks.map (·.1)))) out2 := by
   have LS := fun es => Step.loop_shows (theDisk O M) s L.c L.r hc hr h1 K.cols h3 es N hN

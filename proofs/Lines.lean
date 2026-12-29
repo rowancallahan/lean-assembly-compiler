@@ -129,7 +129,7 @@ theorem sizes (b : List Line) (h : ∀ a ∈ b, a.size = a.bytes.length) : (b.ma
   | nil => rfl
   | cons a b ih => simp [h a (by simp), ih fun a ha => h a (by simp [ha])]
 /-- **Theorem 3.** A line that can be read, and whose commands run on the disk `D`, is answered with the output `out` of the last tool: its first lines `a` byte for byte, then, if there are others, their number and the number of their bytes; then the statuses that are not 0. -/
-theorem answer_output (s : Screen) (D : Disk) (l : Text) (cs : List Command) (out said : Text) (h1 : parse l = some cs) (h2 : run D none cs = .ok (out, said)) :
+theorem answer_output (s : Screen) (D : Disk) (l : Text) (cs : List Command) (out said : Text) (h1 : parse l = some cs) (h2 : run D none (begin cs) = .ok (out, said)) :
     ∃ a b : List Line, (a ++ b).flatMap Line.bytes = out ∧ (∀ c ∈ a ++ b, ∃ t e, c = .output t e) ∧
       answer s D l = a ++ (if b = [] then [] else [.more b.length (b.flatMap Line.bytes).length]) ++ if said = [] then [] else [.message (txt "status:" ++ said)] := by
   have ho : ∀ (t : Text) (l : Text), ∀ c ∈ outputLines l t, ∃ t e, c = .output t e := by
@@ -147,7 +147,7 @@ theorem answer_output (s : Screen) (D : Disk) (l : Text) (cs : List Command) (ou
   rw [status, h4, sizes b fun c hc => outputLines_size out [] c (by rw [h3]; simp [hc])]
 /-- the other two answers: one message -/
 theorem answer_unread (s : Screen) (D : Disk) (l : Text) (h : parse l = none) : answer s D l = [.message sayUsage] := by simp [answer, h]
-theorem answer_error (s : Screen) (D : Disk) (l : Text) (cs : List Command) (e : Text) (h1 : parse l = some cs) (h2 : run D none cs = .error e) : answer s D l = [.message e] := by simp [answer, h1, h2]
+theorem answer_error (s : Screen) (D : Disk) (l : Text) (cs : List Command) (e : Text) (h1 : parse l = some cs) (h2 : run D none (begin cs) = .error e) : answer s D l = [.message e] := by simp [answer, h1, h2]
 
 /-- **Theorem 3, for the pages.** Page `k` of an output shows the lines `a` byte for byte. In front of it stands how many lines and bytes of the output are before them, unless it is the first page; behind them, if there are others, how many are left. -/
 theorem page_output (s : Screen) (p : Paper) (k : Nat) (h : k < (p.pages s).length) :

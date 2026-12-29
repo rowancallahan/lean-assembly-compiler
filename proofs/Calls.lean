@@ -9,7 +9,7 @@ theorem At.other {F P s r p c c'} (h : At F P s r p c) (e : ∀ i, Steady i ∨ 
   obtain ⟨H, M, p1, p2, lo, hi, R⟩ := h
   exact ⟨H.move fun i hi => e i (.inl hi), fun i hi => by rw [e _ (.inr (.inl (by omega)))]; exact M i hi, by rw [← p1]; exact ld_congr fun i i1 i2 => e i (.inr (.inr (.inl ⟨i1, i2⟩))),
     by rw [← p2]; exact ld_congr fun i i1 i2 => e i (.inr (.inr (.inr (.inl ⟨i1, by omega⟩)))), lo, hi, by rw [slice_congr fun i i1 i2 => e i (.inr (.inr (.inr (.inr ⟨i1, i2⟩))))]; exact R⟩
-def runCode : List Ins := [.cmpi 8 19, .jcc atLeast stop, .cmpi 1 1048577, .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0]
+def runCode : List Ins := [.cmpi 8 23, .jcc atLeast stop, .cmpi 1 1048577, .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0]
 def startCode : List Ins := [.ld 9 9 0, .num 7 Code.W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (Code.W + 0x200000), .cmpi 0 15, .jcc unequal 203]
 theorem at_run : behind Code.run = runCode ++ (startCode ++ ([.num 8 REC, .lab 203] ++ behind 203)) := by decide +kernel
 theorem at_203 : behind 203 = [.adr 15 Code.back, .jr 9] ++ (behind 203).drop 2 := by decide +kernel
@@ -88,7 +88,7 @@ theorem run_ok {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c, Voice F c.mem �
   obtain ⟨T, -, a, b, -, -, -, o⟩ := G; have V' := T.home.voice
   generalize nat4 (r.take 16) 0 = A at *; generalize nat4 (r.take 16) 4 = B at *
   rw [at_run]; apply does; unfold runCode
-  have e8 : A < 19 → ((2147491840 : UInt64) + c.reg 8 <<< 3).toNat = 2147491840 + 8 * A := fun h => by
+  have e8 : A < 23 → ((2147491840 : UInt64) + c.reg 8 <<< 3).toNat = 2147491840 + 8 * A := fun h => by
     rw [UInt64.toNat_add, UInt64.toNat_shiftLeft, a]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow]; omega
   replace o : c.reg 11 = 2200961024 := by rw [o]; decide
   walk [o]

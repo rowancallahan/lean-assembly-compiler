@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Credits
-One line for each ported file. Nothing from Linux or seL4 has been ported into this branch yet. nano, its tools, `fat` and the fonts are not copied: the scripts read them from a worktree of nano's fixed commit 5850fd92655c4cbfea714d8201de38fe837cbdd3; `code/run.sh` runs nano's proof tool from a worktree at cda6fcdf858504916394ed47fea22effc7cde2bc.
+One line for each ported file. Nothing from Linux or seL4 has been ported into this branch yet. nano, its tools, `fat` and the fonts are not copied: the scripts read them from a worktree of nano's fixed commit 22e1377342b7f28a8f014dea3f5462d2529f002a; `code/run.sh` runs nano's proof tool from the same commit. The commits in the table say from which one a file was taken.
 
 | file here | from (project, path, commit) | copyright | licence | changes |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 
 Do not use commit a8627340: a test script had written planted mistakes into its `nano/dir.lean` and `nano/step.lean`. 83b9afb0 repairs it.
 
-Used, not copied: Kraken, a model of x86-64, https://github.com/AeneasVerif/kraken at commit 120924f904a2c541a446c2cd898a24b44c0181a7, MIT License, Copyright (c) 2026 AeneasVerif. `code/x86.sh` reads it from a clone beside this repository, for theorem 6 and `trusted_screen`. So does nano's library about it (`Testing/x86/X86K` and `Testing/x86/Spec`, Apache-2.0, at cda6fcdf): imported when the proofs are checked, not copied.
+Used, not copied: Kraken, a model of x86-64, https://github.com/AeneasVerif/kraken at commit 120924f904a2c541a446c2cd898a24b44c0181a7, MIT License, Copyright (c) 2026 AeneasVerif. `code/x86.sh` reads it from a clone beside this repository, for theorem 6 and `trusted_screen`. So does nano's library about it (`Testing/x86/X86K` and `Testing/x86/Spec`, Apache-2.0, at 22e13773): imported when the proofs are checked, not copied.
 
 Idea only: asm_extern, https://github.com/kim-em/asm_extern, Apache-2.0, Lean FRO, joins machine code to Lean and proves it with a tactic that executes blocks symbolically (`asm_exec`). `walk` in `proofs/Pieces.lean` does the same in a small way for our own instructions. We know of it by description; none of its code was read here or copied.
 

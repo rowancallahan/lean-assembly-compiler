@@ -178,21 +178,25 @@ structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Pr
   swap : ∀ x l, semOf (src 16) (comp 16) x = some l → l = Swap.m x
   hex : ∀ x l, semOf (src 17) (comp 17) x = some l → l = Tool.hex.m x
   sha256sum : ∀ x l, semOf (src 18) (comp 18) x = some l → l = Tool.sha256sum.m x
-  tools : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 9 → x.length ≤ 1048576 → semOf (src (Step.place k)) (comp (Step.place k)) x = none → ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
+  strings : ∀ x l, semOf (src 19) (comp 19) x = some l → l = Tool.strings.m x
+  cmp : ∀ x l, semOf (src 20) (comp 20) x = some l → l = Tool.cmp.m x
+  du : ∀ x l, semOf (src 21) (comp 21) x = some l → l = Tool.du.m x
+  help : ∀ x l, semOf (src 22) (comp 22) x = some l → l = Tool.help.m x
+  tools : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 13 → x.length ≤ 1048576 → semOf (src (Step.place k)) (comp (Step.place k)) x = none → ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
-  have e : ∀ k < 19, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
+  have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
   refine ⟨fun x l h => M.drive x l (by rw [← e 15 (by decide)]; exact h), fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
     fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h), fun k x k1 k7 hx => ?_⟩
-  · by_cases hk : k < 19
+  · by_cases hk : k < 23
     · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)
     · rw [show (outside F P).program k x = none from hP.none k (by omega) x] at h; cases h
   · have n1 := UInt8.le_iff_toNat_le.1 k1; have n7 := UInt8.le_iff_toNat_le.1 k7; simp only [UInt8.reduceToNat] at n1 n7
-    have h9 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 := by simp only [← UInt8.toNat_inj, UInt8.reduceToNat]; omega
-    have hp : Step.place k < 19 := by rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    have h9 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by simp only [← UInt8.toNat_inj, UInt8.reduceToNat]; omega
+    have hp : Step.place k < 23 := by rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
     rw [e _ hp]; cases h : semOf (src (Step.place k)) (comp (Step.place k)) x with
     | none => exact M.tools k x k1 k7 hx h
     | some l =>
-      rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact M.cat x l h
       · exact M.echo x l h
       · exact M.grep x l h
@@ -202,6 +206,10 @@ theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours 
       · exact M.tail x l h
       · exact M.hex x l h
       · exact M.sha256sum x l h
+      · exact M.strings x l h
+      · exact M.cmp x l h
+      · exact M.du x l h
+      · exact M.help x l h
 /-- **how the machine is when the base begins**: assumed of start/entry.S, but for what lies in the image (code/Image.lean). `F` is the firmware, `font` with its two sizes in front -/
 structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (font : List UInt8) (s : X86KState) : Prop where
   room : Room s

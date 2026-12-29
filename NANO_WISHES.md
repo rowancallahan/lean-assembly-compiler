@@ -44,8 +44,18 @@ The compiler refuses a program with no output and no word about the place or the
 
 What went well: `lines`, `numbers`, `letters` of `hex` and the whole of SHA-256 were proved in one sitting, 98 and 277 lines, with nano's lemmas about `Seg`.
 
-## The proof tool (`Testing/trialexport`, cda6fcdf)
-In `check` mode it took all 19 programs as they are; no refusal. `sha256sum` (5.5 KB of text, 64 constants) took 100 to 160 s. What got in the way:
+## `cmp`, `du` and `help`
+All three were accepted, once the texts in them were numbers.
+
+| wanted | smallest example | what we did |
+|---|---|---|
+| **text constants**, the largest loss by far | `help` is one text of 905 bytes. Wanted: `def m (x : List UInt8) : List UInt8 := txt "help: this list"` | `nano/words.py` writes 15 functions with 114 numbers, `lit 8 x 0x6620656874203a45 (lit 8 x ..`, last letters first; 5 KB of text that nobody can read, 17 KB of code for 905 bytes. That it is the right text is a theorem (`words_text`), checked by evaluation |
+| two results of one walk over a line | `du`: where the digits end, and the number | `digits` finds the end, `number` walks again |
+| compare a place with a constant text | `du`: does the line end with `/\x2e/ not looked into`? | three numbers, three `here`, and lemmas that the pieces are the text (`piece`, `back_eq`) |
+| four counters in a loop, of which one goes up | `go n x j e b (f + 1) d r` in one branch, `go n x j e b f (d + 1) r` in the other: four calls | one call with four `if` inside its arguments |
+
+## The proof tool (`Testing/trialexport`, cda6fcdf, later 22e13773)
+In `check` mode it took all 23 programs as they are; no refusal. `sha256sum` (5.5 KB of text, 64 constants) took 100 to 160 s. What got in the way:
 
 | wanted | smallest example | what happened |
 |---|---|---|
@@ -66,7 +76,7 @@ The base of the newest start is machine code that calls nano's programs, proved 
 | that a run neither gains nor loses memory | after a call: is the work memory still there? The theorems speak of the bytes outside of it only | the same file, `Of.runs` |
 | `mov r64, imm64` in the library of instructions | `48 B8 ..`: the decoder knows it, the library has no lemma, because the compiler does not write it | `i_num` in `code/Bytes.lean` |
 | nano's library and a program's own theorems in one file | `import Nano.Main.Prelude` beside a copy of the prelude: "environment already contains `len'`" | all proofs are checked a second time over nano's compiled prelude (`code/base.sh`), four minutes. Names in a namespace would save this |
-| theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 19 statements into one structure, is left to the reader |
+| theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 23 statements into one structure, is left to the reader |
 | what a compiled program means, as a function | `Sem κC p x`, with `pOf`, `memoryNeeded` | `semOf` in `code/Sem86.lean`, and `gives_of`: with the tool's `computes` and `reads` it is our function |
 
 An assembler in Lean (`start/base.lean`, 60 lines) with proofs over its instructions instead of its bytes (`proofs/Machine.lean`, `code/Bytes.lean`) could serve nano as well: for its own start code and for calls between programs. That would be new text for the Apache repository, not a copy from here.

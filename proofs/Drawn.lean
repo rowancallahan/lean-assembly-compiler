@@ -150,9 +150,9 @@ theorem pixels_show {f : List UInt8} {s : Screen} (hf : FontIs f s) (c w h : UIn
   rw [Pixels.draws c w h y n s.rows f _ (by omega) (by omega) (by omega) (by rw [← hw, ← hh]; exact hf.len) (by rw [grid_len, hc]) hr (by rw [← hh]; exact hy) (grid_letters s h0 ls), hc, ← hw, ← hh]
   exact Pixels.flat_congr fun Y hY => Pixels.flat_congr fun X hX => by
     rw [point_shows hf h0 h1 h2 ls X Y (by have := (List.mem_range'_1.1 hY).2; omega) (by have := (List.mem_range'_1.1 hX).2; omega)]
-/-- **Theorem 1.** For every disk `D` and all keys `ks`: with at least 1202 rounds for each key, the loop waits for the next key, and the pixel program, given the cells that the loop shows, gives the pixels of `picture` for the lines of the session. -/
+/-- **Theorem 1.** For every disk `D` and all keys `ks`: with at least 1210 rounds for each key, the loop waits for the next key, and the pixel program, given the cells that the loop shows, gives the pixels of `picture` for the lines of the session. -/
 theorem screen_shows (D : Disk) {f : List UInt8} {s : Screen} (hf : FontIs f s) (c r w h : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (hw : s.w = w.toNat) (hh : s.h = h.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (h4 : 0 < s.w) (h5 : 0 < s.h) (ks : List Event) :
-    ∀ i ≥ 1202, kind (play D i c r ks) = 0 ∧ ∀ y n, y + n ≤ s.rows * s.h →
+    ∀ i ≥ 1210, kind (play D i c r ks) = 0 ∧ ∀ y n, y + n ≤ s.rows * s.h →
       Pixels.m (Pixels.ask (c + 2) w h y n f (payload (play D i c r ks))) = (List.range' y n).flatMap fun y => (List.range' 0 ((s.cols + 2) * s.w)).flatMap fun x => Pixels.bgr (picture s (shown s D ks) x y) := by
   have H := loop_shows D s c r hc hr h1 h2 h3 ks
   refine fun i hi => ⟨(H i hi).1, fun y n hy => ?_⟩

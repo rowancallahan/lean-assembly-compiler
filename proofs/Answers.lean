@@ -25,14 +25,15 @@ theorem came_input (h : Here x ev t s a d b g) (h3 : t.phase = 3) (f : Text) (he
 /-- the state while a `cat` collects its files: the command without the words that have come -/
 def drop1 (u r : List (Bool × Text)) (c : ICmd) : ICmd := { c with items := u ++ r }
 /-- a file for `cat` came -/
-theorem came_cat (h : Here x ev t s a d b g) (h4 : t.phase = 4) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (u r : List (Bool × Text)) (w : Text) (hc : c.items = u ++ (false, w) :: r) (hu : ∀ i ∈ u, i.1 = true)
+theorem came_cat (h : Here x ev t s a d b g) (h4 : t.phase = 4) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (u r : List (Bool × Text)) (w : Text) (hc : c.items = u ++ (false, w) :: r) (hu : ∀ i ∈ u, i.1 = true) (hls : ¬ Lists c.tool)
     (f : Text) (he : ev = 2 :: f) (hb : t.text.length + 4 + f.length < 2 ^ 24) :
     came x s a d b g = match argsOf r with
       | w2 :: _ => output 1 (size4 (900001 - (t.text ++ (size4 f.length ++ f)).length) ++ w2) { t with phase := 4, line := tapeOf (drop1 u r c :: is), text := t.text ++ (size4 f.length ++ f) }
-      | [] => output 2 (1 :: (t.text ++ (size4 f.length ++ f))) { t with phase := 6, text := [] } := by
+      | [] => output 2 ((number c.tool).toUInt8 :: (t.text ++ (size4 f.length ++ f))) { t with phase := 6, text := [] } := by
   obtain ⟨r4, hf⟩ := event_rd h _ _ he
   have r3 : rd x (s + 3) = 4 := by rw [h.phase, h4]; rfl
   have F := first_eq h c is hl ok.tool
+  have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small hls
   have hz := h.line0
   have fuel := fuel_items F.items
   -- the word that has come
@@ -66,7 +67,7 @@ theorem came_cat (h : Here x ev t s a d b g) (h4 : t.phase = 4) (c : ICmd) (is :
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [e1]; simp; omega)), e1, hts]; simp [size4]; omega
   have hf5 : (s - 5).toNat = f.length := hf.size
   have hbig : (t.text ++ (size4 f.length ++ f)).length = t.text.length + 4 + f.length := by simp [size4]; omega
-  unfold came; simp only [r4, r3]
+  unfold came; simp only [r4, r3, hno]
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), show (if (4 : UInt64) == 3 then 2 else 1 : UInt64) = 1 from rfl]
   rcases s2 with ⟨u', w2, r', k1, k2, _, k4, k5⟩ | ⟨k2, _, _, k5⟩
   · have hr : argsOf r = w2 :: argsOf r' := by rw [k1, argsOf_skip _ _ (by simpa using k2)]; rfl
@@ -93,19 +94,11 @@ theorem came_cat (h : Here x ev t s a d b g) (h4 : t.phase = 4) (c : ICmd) (is :
     have e : (1 + (size x b + s - 1)).toNat = 1 + (t.text ++ (size4 f.length ++ f)).length := by rw [add_nat _ _ (by rw [hsz]; simp only [UInt64.reduceToNat]; omega), hsz]; rfl
     rw [if_neg (by simpa using k5), hr]; dsimp only
     rw [write_none h, ask_eq _ _ _ _ (by rw [e]; omega), e, copy_all h.text, p4_eq _ _ _ (by rw [hf5]; omega), hf5, copy_all hf]
-    have e2 : (1 :: (t.text ++ (size4 f.length ++ f))).length = 1 + (t.text ++ (size4 f.length ++ f)).length := by rw [List.length_cons]; omega
+    have e2 : ((number c.tool).toUInt8 :: (t.text ++ (size4 f.length ++ f))).length = 1 + (t.text ++ (size4 f.length ++ f)).length := by rw [List.length_cons]; omega
     rw [output, e2]; simp [put]
 
 /-- the word about a status -/
 def word1 (tool : Text) (st : UInt8) : Text := if st = 0 then [] else [32] ++ tool ++ [32] ++ digits st.toNat
-theorem number_echo (n : Text) : number n = 2 ↔ n = txt "echo" := by
-  unfold number; constructor
-  · intro h; by_cases c1 : n = txt "cat"
-    · rw [if_pos c1] at h; simp at h
-    · rw [if_neg c1] at h; by_cases c2 : n = txt "echo"
-      · exact c2
-      · rw [if_neg c2] at h; (repeat' split at h) <;> exact absurd h (by decide)
-  · intro h; subst h; decide
 /-- the tool's output is too long -/
 theorem ran_big (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (he : ev = [1]) :
     ran x s a d b g = output 4 [] (t.finish (rowsBytes t.cols.toNat [.message (c.tool ++ sayBig)])) := by

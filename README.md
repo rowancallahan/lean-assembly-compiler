@@ -16,7 +16,7 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 **The first goal is in `TRUSTED_SCREEN.md`:** the screen shows what was typed and what the tools gave, and nothing else, with theorems. **What for: looking at files that may be hostile, `SAFETY.md`.**
 
 ## How to run it
-nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano 5850fd92655c4cbfea714d8201de38fe837cbdd3`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
+nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano 22e1377342b7f28a8f014dea3f5462d2529f002a`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
 
     ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
@@ -32,24 +32,25 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
-    code/run.sh OUT LEAN ../nano-green   # theorem 6, as far as it is; needs a second worktree of nano, at cda6fcdf858504916394ed47fea22effc7cde2bc
-    code/x86.sh OUT ../nano-green        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
-    code/base.sh OUT LEAN ../nano-green  # after check.sh and x86.sh: the machine code of the base, `trusted_screen`
+    code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
+    code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
+    code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base, `trusted_screen`
     test/faults_base.sh OUT LEAN ../nano       # planted mistakes in base.lean and entry.S must be noticed
 
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
-| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo find grep head hex ls sha256sum sort tail wc`; `HexView.lean` and `Hashing.lean`: `hex` and `sha256sum` do what `spec/Hex.lean` and `spec/Sha256.lean` say, for every input; `Path.lean` and `Dir.lean` are about the disks; the compiler is in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture), `hex` and `sha256sum`; the other tools are nano's; `drive`: what the machine does next; `swap` for screens that want red first |
+| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat cmp du echo find grep head help hex ls sha256sum sort strings tail wc`; `HexView.lean` and `Hashing.lean`: `hex` and `sha256sum` do what `spec/Hex.lean` and `spec/Sha256.lean` say, for every input, `CmpView.lean`, `DuView.lean` and `HelpView.lean` the same for `cmp`, `du` and `help`; `Path.lean` and `Dir.lean` are about the disks; the compiler is in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture), `hex`, `sha256sum`, `cmp`, `du`, `help`; the other tools are nano's; `drive`: what the machine does next; `swap` for screens that want red first |
 | `code/` | `Image.lean`: the theorem `trusted_screen` about the bytes of the base on Kraken's x86-64, and what it assumes, in one structure. `Meets.lean`: that these assumptions can be met. `Part.lean`: a run on part of the memory is a run on all of it (may also go into nano's Apache-2.0 repository). Theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
 | `start/` | what the firmware starts, without C: `base.lean`, the base as machine code, and `entry.S`, which gives it its memory and calls the firmware for it. Proved except for `entry.S` and the firmware. The two earlier versions, partly in C (`boot.c`, `efi.c`), were taken out; the last commit that has them is 0b7ae027a75a6bda722d776f03874d08d112b44e |
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type
+`help` lists the tools, one line each.
 `ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. `find sub | grep TXT`: all that is below a directory. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. A disk that cannot be used is in this list too, with the reason. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
-An output that is too long ends with a yellow line: how much is missing. **Ctrl-F** shows the next page of the last output, **Ctrl-B** the one before; each says how much is before and behind it. A page comes below what is there; nothing is written over. `hex a.bin` shows 16 bytes in a line: the place of the first, their numbers, and the bytes as letters, with a dot for one that is not visible (so a dot there may be a dot or not; the numbers say it). A file of more than 192000 bytes gets too long for it: `tail -c +200001 big.bin | head -c 5000 | hex`, and then the places count from there. `sha256sum a.bin` shows the hash, without the name.
+An output that is too long ends with a yellow line: how much is missing. **Ctrl-F** shows the next page of the last output, **Ctrl-B** the one before; each says how much is before and behind it. A page comes below what is there; nothing is written over. `hex a.bin` shows 16 bytes in a line: the place of the first, their numbers, and the bytes as letters, with a dot for one that is not visible (so a dot there may be a dot or not; the numbers say it). A file of more than 192000 bytes gets too long for it: `tail -c +200001 big.bin | head -c 5000 | hex`, and then the places count from there. `sha256sum a.bin` shows the hash, without the name. `strings a.bin`: the pieces of a file that can be read. `cmp a.txt b.txt` says in which byte and line the two differ first, or that they are the same; both together may have 899996 bytes. `du DIR` adds up the sizes in what `find DIR` shows, and says how many of its lines it could not count: then something was not looked into, and the sum is too small.
 A line that is higher than a page is counted, not shown; it can be read with `tail -c +5000 big.txt | head -c 1000`. The PgUp and PgDn keys do nothing yet: the firmware reports them in another way, which the base does not pass on.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.

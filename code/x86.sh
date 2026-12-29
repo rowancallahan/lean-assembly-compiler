@@ -4,7 +4,7 @@
 # Kraken (MIT) must lie at GREEN/../deps/kraken, at the commit below; nano's proof for it is built here if it is not (30 minutes of processor time). It is read only, nothing of it is copied. ONLY and JOBS as for run.sh.
 set -euo pipefail
 export D=$(cd "$1/code" && pwd) G=$(cd "$2" && pwd)/Testing/trialexport H=$(cd "$(dirname "$0")" && pwd); K=$G/../../../deps/kraken; J=$G/join/x86
-[ "$(git -C "$G" rev-parse HEAD)" = cda6fcdf858504916394ed47fea22effc7cde2bc ] && git -C "$G" diff --quiet HEAD
+[ "$(git -C "$G" rev-parse HEAD)" = 22e1377342b7f28a8f014dea3f5462d2529f002a ] && git -C "$G" diff --quiet HEAD
 [ "$(git -C "$K" rev-parse HEAD)" = 120924f904a2c541a446c2cd898a24b44c0181a7 ] && git -C "$K" diff --quiet HEAD
 P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain"); (cd "$J" && lake build > "$D/x86.log" 2>&1) || { tail -5 "$D/x86.log"; exit 1; }
 export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$P/lib/lean
@@ -38,4 +38,4 @@ X
   [ "$(cat "$D/x86_$p.out")" = "$(printf "'%s' depends on axioms: [propext, Classical.choice, Quot.sound]\n" on_x86 gives field)" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: on_x86, gives, field [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum strings cmp du help swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

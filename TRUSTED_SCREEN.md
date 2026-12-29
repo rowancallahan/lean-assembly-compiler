@@ -63,7 +63,7 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 6. Then the C, piece by piece. Done: there is none left but in the tests.
 
 ## Theorem 6, how far it is
-`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cda6fcdf) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 19 programs, `on_x86`:
+`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit 22e13773) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 23 programs, `on_x86`:
 
 > If nano's compiler for x86-64 gives `code` for this text, and `code` is started as described with enough memory, it ends with exactly what our Lean function gives for the input.
 

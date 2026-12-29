@@ -7,7 +7,7 @@ open Base
 def blank : Device := ⟨true, 512, 511, fun _ => List.replicate 512 0⟩
 def small : Display := ⟨47, 16, 47, 1, 3008, 1, 1, List.replicate 95 1⟩
 /-- the functions of our programs, by their numbers -/
-def our (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Step.m x else if k = 8 then Fat.m x else if k = 9 then Pixels.m x else if k = 10 then Dir.m x else if k = 11 then Path.m x else if k = 12 then Entries.m x else if k = 13 then Once.m x else if k = 14 then Tree.m x else if k = 15 then Drive.m x else if k = 16 then Swap.m x else if k = 17 then Tool.hex.m x else if k = 18 then Tool.sha256sum.m x else Step.program k.toUInt8 x
+def our (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Step.m x else if k = 8 then Fat.m x else if k = 9 then Pixels.m x else if k = 10 then Dir.m x else if k = 11 then Path.m x else if k = 12 then Entries.m x else if k = 13 then Once.m x else if k = 14 then Tree.m x else if k = 15 then Drive.m x else if k = 16 then Swap.m x else if k = 17 then Tool.hex.m x else if k = 18 then Tool.sha256sum.m x else if k = 19 then Tool.strings.m x else if k = 20 then Tool.cmp.m x else if k = 21 then Tool.du.m x else if k = 22 then Tool.help.m x else Step.program k.toUInt8 x
 /-- an output that is too long for nano is none -/
 def says (k : Nat) (x : List UInt8) : Option (List UInt8) := if (our k x).length ≤ 2097152 then some (our k x) else none
 def world : Outside := ⟨says, fun d _ n => if d = 0 then some (List.replicate n 0) else none⟩
@@ -26,9 +26,9 @@ theorem world_ours : Ours world := by
   have e : our (Step.place k) x = Step.program k x := by
     unfold Step.place; by_cases c : k < 8
     · have := UInt8.lt_iff_toNat_lt.1 c; simp only [UInt8.reduceToNat] at this
-      rw [if_pos c]; unfold our; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]; simp
-    · have : k = 8 ∨ k = 9 := by simp only [← UInt8.toNat_inj, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c ⊢; omega
-      rcases this with rfl | rfl <;> simp [our, Step.program]
+      rw [if_pos c]; unfold our; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]; simp
+    · have : k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by simp only [← UInt8.toNat_inj, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c ⊢; omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [our, Step.program]
   show match says (Step.place k) x with | some l => _ | none => _
   cases h : says (Step.place k) x with
   | some l => exact (says_ok h).1.trans e
