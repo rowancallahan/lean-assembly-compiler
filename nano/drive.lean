@@ -94,7 +94,7 @@ def got (x : List UInt8) (o : List UInt8) : List UInt8 :=
     (if 1048576 < n + 10 then fail x (g x 10) o else nxt x 14 (oUT x) 8 (run x 13 (n + 10) (cp x (oUT x + 1) 11 (n - 1) (cp x (nAM x + 1 + 11 * g x 18) 0 11 o)))) else
   if g x 17 == 1 then
     (if 1048577 < n then fail x (g x 10) o else nxt x 15 0 0 (run x 12 (n - 1) (cp x (oUT x + 1) 0 (n - 1) o))) else
-  if 900000 < s then big x o else if z == 0 || n != 6 + (s + z - 1) / z * 4 then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 s o)
+  if n < 6 then fail x (g x 10) o else if 900000 < s then big x o else if z == 0 || n != 6 + (s + z - 1) / z * 4 then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 s o)
 -- the sector s goes behind the question
 def more (x : List UInt8) (s c : UInt64) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
