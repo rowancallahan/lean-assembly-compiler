@@ -401,6 +401,10 @@ s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, abo
   Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
   grep -q '^structnative: OK$' "$W/structnative.out"
 }
+s_lexgen() {  # programs one token away from a right one, from Lean's token table and nano's own words, vs Lean (Testing/nano/adv/lexgen.py): a sample, about 1.5 min; the whole: `lexgen.py full`, hours
+  sh Testing/nano/adv/prep.sh > "$W/lexgen_prep.log" 2>&1 || { tail -5 "$W/lexgen_prep.log"; exit 1; }
+  ADVW="$W/lexgen" SEED="$SEED" python3 Testing/nano/adv/lexgen.py gate
+}
 s_deadarm() {  # a field of every type used as every type in arms that never run, vs Lean and B2.bin: about 1000 programs, under a minute (Testing/nano/deadarm; EVERY=1 there: all 405,328)
   gcc -O2 -o "$W/nanorun_da" Testing/nano/v2self/run/nanorun.c
   python3 Testing/nano/deadarm/deadarm.py "$W/nanorun_da" $V/B2.bin "$W/deadarm" 0
@@ -497,6 +501,7 @@ step enumnative s_enumnative
 step optionnative s_optionnative
 step crossnative s_crossnative
 step deadarm s_deadarm
+step lexgen s_lexgen
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

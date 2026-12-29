@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""lexgen.py [gate | full | PART [EVERY [FROM]]] : programs that differ from a right one in ONE token, generated from Lean's token table and nano's own words; Lean judges what nano accepts.  After `sh prep.sh`.  UNPROVEN test glue.
+nano's lexer is written by hand: a token of Lean that it does not know is read as two of its own, and a stage may drop a word that no test ever put there.  First findings (2026-12-29, compiler of 693,656 bytes):
+`value_of%b` (Lean has 34 tokens NAME% ; a wrong VALUE), `:=~~~a`, `a<-b`, `= a => e` for `fun a => e`, names in front of the first def.
+words    every word token of Lean is in nano's table of refused words (kwres_gen.py) or a word of nano.  Lists, no programs
+known    the first findings, and the same in other places
+wordsym  tokens that are a word and a symbol (`clear%`, `sepBy(`, `s!`): the word as a name, the symbol right after it
+symbols  every symbol token of Lean, Unicode included, put in front of, behind, or for each token of the programs `small`
+own      each of nano's own words and symbols for, or in front of, each token; each token left out; neighbours exchanged
+spaces   one or two spaces taken out of the programs `wide`, every kind of neighbours
+numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
+chars    a character put in, left out, exchanged at a random place of the programs `wide` (EVERY: how many, FROM: seed)
+lexbase.json: `small`, 32 programs; `wide`, 148 accepted programs that hold 888 of the 1,182 kinds of neighbouring tokens of 5,584 accepted test programs."""
+import itertools, json, os, random, re, subprocess, sys
+from judge import H, TOK, judge, comp
+sys.path.insert(0, H + "/../../scripts"); from kwres_gen import WORDS
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*$"); BASE = json.load(open(H + "/lexbase.json")); G = "def g (a b : UInt64) : UInt64 := "; M = "def m (i : List UInt8) : List UInt8 := put [] (g (rd i 0) (rd i 1))\n"
+LEAN = [x for x in subprocess.run(["lean", H + "/tokens.lean"], capture_output=True, text=True, check=True).stdout.split("\n") if x]; assert len(LEAN) > 480 and "fun" in LEAN and ":=~" in LEAN
+NANO = "def let have if then else fun match with structure where inductive deriving namespace section end open private _".split()   # words of nano's own that are tokens of Lean
+OWN = "def let have UInt64 if then else Nat Buf List UInt8 Bool Option len' rd len put bnew bsize bget bset bpush fun λ ↦ match with structure where inductive true false deriving DecidableEq BEq Repr Inhabited none some namespace section end open private a b g 0 3 _ x P C red ( ) : + - * ; , | < [ ] / % > ! . = { } ⟨ ⟩ → := => == × <| |> >= <= != && || &&& ||| <<< >>> ^^^ ~~~ ≤ ≥ ≠ ∧ ∨ ¬ =~ $".split() + [" .", " .red", "@[inline]", ".x"]
+def toks(b): return list(TOK.finditer(b))
+def body(b): return [x for x in toks(b) if x.start() < (b.rfind("def m") if b.rfind("def m") > 0 else len(b))]   # not the driver
+def words():
+    # the tokens that only `import Lean` brings are no tokens in a file without imports: such a word is a name there
+    I = set(open(H + "/tokens_init.txt").read().split("\n")) - {""}; miss = [w for w in I if IDENT.match(w) and w not in WORDS and w not in NANO]; print(f"words: {sum(bool(IDENT.match(w)) for w in I)} word tokens, not refused by nano: {miss}"); return len(miss)
+def wordsym():
+    P = {}
+    for t in LEAN:
+        r = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_']*)([^A-Za-z0-9_'].*)", t)
+        if not r: continue
+        w, s = r.groups(); o = {"%": ["{w}%3", "b + {w}%b", "{w}%(b)", "{w} % b"], "!": ["if {w}!=b then 1 else 2"], "λ": ["{w}"], "?": ["{w}"], "(": []}.get(s[0], ["{w}" + s + "a"])
+        for e in o: P[G + f"let {w} := a; let b := a + 7; " + e.replace("{w}", w) + "\n" + M] = t
+        for e in ("{w}" + s[0] + "a)", "{w} (a)", "{w}(a)%3", "{w}%a"): P[f"def {w} (x : UInt64) : UInt64 := x + 1\n" + G + e.replace("{w}", w) + "\n" + M] = t
+        P[G + f"match a with | 3 => 1 | {w} => {w}%b\n" + M] = t; P[f"structure Q where\n  {w} : UInt64\n  y : UInt64\n" + G + f"let p : Q := ⟨a, b⟩; p.{w}%b\n" + M] = t
+    return P
+def symbols():
+    P = {}
+    for b in BASE["small"]:
+        m = body(b)
+        for T in LEAN:
+            if IDENT.match(T): continue
+            for i, x in enumerate(m):
+                a, z = x.span()
+                for s in ("", " "): P.setdefault(b[:a] + T + s + b[a:], T); P.setdefault(b[:z] + s + T + b[z:], T)
+                P.setdefault(b[:a] + T + b[z:], T); P.setdefault(b[:a].rstrip(" ") + T + b[z:].lstrip(" "), T)
+                if i + 1 < len(m): P.setdefault(b[:a] + T + b[m[i + 1].end():], T)
+    return P
+def own():
+    P = {}
+    for b in BASE["small"] + BASE["wide"]:
+        m = body(b)
+        for i, x in enumerate(m):
+            a, z = x.span(); P.setdefault(b[:a] + b[z:], (x[0], "left out"))
+            for w in OWN: P.setdefault(b[:a] + w + b[z:], (x[0], w)); P.setdefault(b[:a] + w + " " + b[a:], ("in front of", x[0], w))
+            if i + 1 < len(m): y = m[i + 1]; P.setdefault(b[:a] + y[0] + " " + x[0] + b[y.end():], (x[0], y[0], "exchanged"))
+    return P
+def spaces():
+    P = {}
+    for b in BASE["small"] + BASE["wide"]:
+        m = toks(b)
+        for x, y, z in zip(m, m[1:], m[2:] + [None]):
+            if set(b[x.end():y.start()]) == {" "}:
+                P.setdefault(b[:x.end()] + b[y.start():], x[0] + y[0])
+                if z and set(b[y.end():z.start()]) == {" "}: P.setdefault(b[:x.end()] + y[0] + b[z.start():], x[0] + y[0] + z[0])
+    return P
+def numbers():
+    A = "0123789xXbBoOeE._afF-'"; L = [s for k in (1, 2, 3) for s in map("".join, itertools.product(A, repeat=k))] + [s for s in map("".join, itertools.product("019xXbBoOeE._aF", repeat=4)) if s[0] in "019"]
+    return {c % s + M: s for s in L for c in (G + "a + %s\n", G + "match a with | %s => 1 | _ => 2\n", G + "if a == %sthen a else 1\n", G + "let e := a; %s + a\n", G + "let c := %s\n  c\n")}
+def chars(n, seed):
+    C = [chr(i) for i in range(32, 127)] + ["\n", "\t", "\r", "\n  ", "→", "×", "λ", "≤", "≥", "≠", "∧", "∨", "¬", "⟨", "⟩", "↦", "«", "»", "·", "∣", "∘", "←", "⁻¹", "₁", "α", "é", "\u00a0", "--", "/-", "-/", "<-", "=>", ":=", "..", ".1", "()", "{}", "[]", "_"]
+    P = {}; R = random.Random(seed); S = [b for b in BASE["small"] + BASE["wide"] if len(b) < 700]
+    while len(P) < n:
+        b = R.choice(S); i = R.randrange(len(b)); k = R.random(); c = R.choice(C)
+        if k < .4: P.setdefault(b[:i] + c + b[i:], "in: " + c)
+        elif k < .75: P.setdefault(b[:i] + c + b[i + 1:], b[i] + " to " + c)
+        elif k < .9: j = i + R.choice([1, 1, 1, 2, 3]); P.setdefault(b[:i] + b[j:], "out: " + b[i:j])
+        else: P.setdefault(b[:i] + b[i:i + 2][::-1] + b[i + 2:], "exchanged")
+    return P
+def known():
+    """what was wrong once, and the same in other places"""
+    P = {}; F = "def f (a : UInt64) : UInt64 := if true then a else 1\n"; S = "structure Q where\n  x : UInt64\n  y : UInt64\n"
+    for w in "= ≤ ≥ ≠ ¬ ∧ ∨ structure where Option true false Bool some none { ⟨ == + ! ( let match if _ .".split():
+        for d in (f"def k : UInt64 → UInt64 := {w} a => a + 1\n", f"def k (b : UInt64) : UInt64 → UInt64 := {w} a => a + b\n" , f"def k : UInt64 → UInt64 := {w} | 3 => 1 | a => a\n"): P[d + G + ("k b a\n" if "(b" in d else "k a\n") + M] = "fun: " + w
+        P[f"def k : UInt64 → UInt64 → UInt64 := fun a => {w} b => a - b\n" + G + "k a b\n" + M] = "2nd fun: " + w
+    for w in ("x", "x y", "Bool", "red blue", "Bool x", "Option", "f"):
+        for b in (F + G + "f a\n", G + "a + b\n", G + "let o : Option UInt64 := some a; match o with | none => 1 | some c => c\n", "inductive K where\n  | u | v\nderiving DecidableEq\n" + G + "let c := K.u; if c == .u then a else b\n", S + G + "let p : Q := ⟨a, b⟩; p.x\n", "private def h : Bool := true\n" + G + "if h then a else b\n"):
+            for s in (" ", "\n"): P[w + s + b + M] = "in front: " + w; P[b + w + s + M] = "between: " + w; P[b + M + w + s] = "at the end: " + w
+    for o in ("~~~", "-"):
+        for x in (":=", "<", ">", "==", "=>", "<|", "|>", "&&&", "|||", "^^^", "<<<", ">>>", "+", "-", "*", "/", "%", "(", "|", "≤", "<=", ">=", "!=", ",", "then ", "!", "¬", "&&", "||", "~~~", ";"):
+            for s in ("", " "):
+                y = x + s + o
+                for e in (f"let c {y}a; c + b", f"let c : UInt64 {y}a; c + b", f"if a {y}b then 1 else 2", f"if a < b {y}b then 1 else 2", f"a {y}b", f"match a with | 3 {y}b | _ => 1", f"max (a) ({y}b)", f"let (c, d) {y}(a, b); c", f"if a < b {y}a else b", f"let c := a{y}a; c", f"f {y}a"): P[F + G + e + "\n" + M] = y
+                P[S + G + f"let p : Q := {{ x {y}a, y {y}b }}; p.x - p.y\n" + M] = y; P[f"def g (a b : UInt64) : UInt64 {y}a\n" + M] = y
+    return P
+def part(f, every=1, first=0):
+    if f == "words": return words()
+    P = chars(every, first) if f == "chars" else globals()[f](); L = [p for p in P if p not in SAME][0 if f == "chars" else first::1 if f == "chars" else every]; return judge(f, L, [P[p] for p in L])
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own spaces numbers chars".split()
+if __name__ == "__main__":
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
+    elif a == "full": bad = [f for f in PARTS[:-1] if part(f)] + (["chars"] if part("chars", 100000, seed) else [])
+    else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
+    print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)

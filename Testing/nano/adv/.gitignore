@@ -1,0 +1,13 @@
+*.bin
+*.olean
+*.x86
+__pycache__/
+cm/
+gate.json
+gate.pack
+good.json
+many
+nanorun
+pool.json
+shim
+w/

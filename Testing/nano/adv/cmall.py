@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""cmall.py OUT.tsv [EVERY [FROM]] : every comparison `if A op B then` of the compiler's own source, forced to true and to false, one at a time (cm.py takes them at random): who notices?  After prep.sh, pool.py, gatepool.py, `cc -O2 many.c -o many`.
+Per trial one line: line, def, test, forced value, answer: `no compiler` (it does not compile itself), `ordinary` (a right program comes out different), `attack` (a program of pool.json that Lean refuses, or that has other values in Lean),
+`gate:NAME` (only a text of another gate step), `more` (only programs that are right in Lean), `UNNOTICED`; then the text's number.  Goes on where OUT.tsv ends."""
+import collections, json, os, random, re, struct, subprocess, sys
+from multiprocessing import Pool
+from judge import H, W, batch, comp, nano
+SRC = open(H + "/../v2self/self_S_input.txt").read(); A = r"(?:\([^()]*\)|[a-z0-9]+(?: (?:\([^()]*\)|[a-z0-9]+))*)"
+C = list(re.finditer(rf"if ({A.replace(')*)', ')*?)')}) (==|<|≤|!=) ({A}) then", SRC)); JX = open(H + "/jxself.x86", "rb").read
+POOL = json.load(open("pool.json")); Q = json.load(open("pool_lean.json")) if os.path.exists("pool_lean.json") else None; GATE = json.load(open("gate.json"))
+def many(x, pack):
+    r = subprocess.run([H + "/many", x, pack], capture_output=True, check=True).stdout; return struct.unpack(f"<{len(r) // 8}Q", r)
+def pack(f, T): open(f, "wb").write(b"".join(struct.pack("<I", len(t.encode())) + t.encode() for t in T))
+def texts(f):
+    b = open(f, "rb").read(); i = 0; T = []
+    while i < len(b): n = struct.unpack_from("<I", b, i)[0]; T.append(b[i + 4:i + 4 + n].decode()); i += 4 + n
+    return T
+def val(x, t):   # what the broken compiler's code computes
+    from judge import value; r = subprocess.run([H + "/shim", x], input=t.encode(), capture_output=True); return value(r.stdout) if r.stdout else None
+def trial(a):
+    k, w = a; m = C[k]; x, op, y = m.groups(); new = f"if {x} {'==' if w == 'true' else '<'} {x} then"; d = re.findall(r"(?m)^def ([A-Za-z0-9_']+)", SRC[:m.start()])[-1]; o = [SRC.count("\n", 0, m.start()) + 1, d, m[0], w]; f = f"{W}/k{os.getpid()}"
+    try: rv = subprocess.run([H + "/shim", H + "/cur.x86"], input=(SRC[:m.start()] + new + SRC[m.end():]).encode(), capture_output=True, timeout=10).stdout
+    except subprocess.TimeoutExpired: rv = b""
+    if len(rv) < 1000: return o + ["no compiler", ""]
+    open(f, "wb").write(subprocess.run([H + "/shim", H + "/jxself.x86"], input=rv, capture_output=True).stdout); R = many(f, "right.pack")
+    if any(r != g for r, g in zip(R, RIGHT)): return o + ["ordinary", next(i for i, (r, g) in enumerate(zip(R, RIGHT)) if r != g)]
+    more = 0
+    for p, L, nm in (("wrong.pack", QL, None), *[(f"gate{j}.pack", [g[1] for g in GATE[j::4]], [g[0] for g in GATE[j::4]]) for j in range(4)]):
+        T = None
+        for i, r in enumerate(many(f, p)):
+            if r < 2: continue   # a crash or a loop of a broken compiler is no answer
+            if L[i] is None: return o + ["attack" if nm is None else "gate:" + nm[i], i]
+            if L[i] != "slow":
+                T = T or texts(p); more += 1
+                if more < 40 and val(f, T[i]) != L[i]: return o + ["attack" if nm is None else "gate:" + nm[i], i]
+    return o + ["more" if more else "UNNOTICED", more or ""]
+if __name__ == "__main__":
+    good = json.load(open("good.json")); right = [t for t, g in zip(POOL, good) if g]; wrong = [t for t, g in zip(POOL, good) if not g]; pack("right.pack", right); pack("wrong.pack", wrong)
+    if not os.path.exists("wrong_lean.json"):
+        with Pool(4) as p: json.dump([x for l in p.imap(batch, [(k, wrong[k:k + 100]) for k in range(0, len(wrong), 100)]) for x in l], open("wrong_lean.json", "w"))
+    QL = json.load(open("wrong_lean.json")); assert len(QL) == len(wrong); G = texts("gate.pack"); assert len(G) == len(GATE); [pack(f"gate{j}.pack", G[j::4]) for j in range(4)]
+    RIGHT = many(H + "/cur.x86", "right.pack"); assert min(RIGHT) > 1; assert not any(many(H + "/cur.x86", "wrong.pack"))
+    J = [(k, w) for k in range(len(C)) for w in ("true", "false")]; e, f = [int(x) for x in sys.argv[2:4]] + [1, 0][len(sys.argv) - 2:]; J = J[f::e]; out = sys.argv[1]; done = sum(1 for _ in open(out)) if os.path.exists(out) else 0; print(len(J), "trials,", done, "done", flush=True)
+    with Pool(int(os.environ.get("J", 4))) as p, open(out, "a") as g:
+        for r in p.imap(trial, J[done:]): g.write("\t".join(map(str, r)) + "\n"); g.flush()
+    n = collections.Counter(l.rstrip("\n").split("\t")[4] for l in open(out)); print(dict(n))
