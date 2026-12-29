@@ -1,0 +1,181 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Tools
+/-! # The specification: what must be on the screen after any keys, for any disk
+Read top to bottom: keys -> a command -> its output -> lines -> cells -> pixels. Definitions only, no theorem.
+Not in this file: what the six tools do. Those are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
+
+abbrev Text := List UInt8
+/-- the character of a pressed key: 13 is Enter, 8 is Backspace -/
+abbrev Event := UInt8
+/-- the bytes of the file with this path, or none: not there, or damaged -/
+abbrev Disk := Text → Option Text
+def txt (s : String) : Text := s.toList.map Char.toUInt8
+
+/-- What is on the screen, line by line. -/
+inductive Line where
+  | typing (t : Text)                -- the line that is being typed
+  | typed (t : Text)                 -- a line that was ended with Enter
+  | output (t : Text) (ended : Bool) -- a line that came from a tool; ended: with a newline
+  | message (t : Text)               -- the screen program itself says something
+  | more (lines bytes : Nat)         -- so much of the output is not shown
+
+/-- The screen: `cols` cells for text in a row, `rows` rows, cells of `w` x `h` pixels; the font: how much of a pixel its letter covers, 0 to 255. -/
+structure Screen where
+  (cols rows w h : Nat)
+  font : UInt8 → Nat → Nat → Nat
+
+/-! ## Typing -/
+/-- One key: Backspace takes the last character away, a visible character or a space is added, up to 200; every other key does nothing. -/
+def edit (l : Text) (k : Event) : Text :=
+  if k = 8 then l.dropLast else if 32 ≤ k ∧ k < 127 ∧ l.length < 200 then l ++ [k] else l
+
+/-! ## Reading a command: `TOOL WORDS < FILE | TOOL WORDS | ..`; between two `'` everything stands for itself -/
+inductive Token where
+  | word (t : Text)
+  | less      -- <
+  | pipe      -- |
+deriving DecidableEq
+/-- `q`: inside quotes; `w`: the word so far, none between words. No result: a quote is open at the end. -/
+def tokens (q : Bool) (w : Option Text) : Text → Option (List Token)
+  | [] => if q then none else some (w.toList.map .word)
+  | b :: t =>
+    if b = '\''.toUInt8 then tokens (!q) (some (w.getD [])) t
+    else if q then tokens q (some (w.getD [] ++ [b])) t
+    else if b = ' '.toUInt8 then (tokens q none t).map (w.toList.map .word ++ ·)
+    else if b = '<'.toUInt8 then (tokens q none t).map (w.toList.map .word ++ .less :: ·)
+    else if b = '|'.toUInt8 then (tokens q none t).map (w.toList.map .word ++ .pipe :: ·)
+    else tokens q (some (w.getD [] ++ [b])) t
+structure Command where
+  tool : Text
+  args : List Text
+  file : Option Text  -- behind `<`
+/-- one command: a tool, its words, at most one `< FILE` anywhere behind the tool -/
+def command : List Token → Option Command
+  | .word t :: l => go l ⟨t, [], none⟩
+  | _ => none
+where go : List Token → Command → Option Command
+  | [], c => some c
+  | .word a :: l, c => go l { c with args := c.args ++ [a] }
+  | .less :: .word f :: l, c => if c.file.isNone then go l { c with file := some f } else none
+  | _, _ => none
+/-- The commands of a line; none: it cannot be read. An empty line has no commands. -/
+def parse (l : Text) : Option (List Command) :=
+  (tokens false none l).bind fun t => if t = [] then some [] else (t.splitOnP (· == .pipe)).mapM command
+
+/-! ## Running it -/
+/-- What a tool is given: its words, files, and a text; and what it answers: a status and its output. -/
+abbrev Tool := List Text → List Text → Text → UInt8 × Text
+def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
+  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "wc", Tool.wc.spec)]
+def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..], with ' ' around a word with spaces"
+def sayTools : Text := txt ": no such tool; there are cat echo grep head sort wc"
+def sayFile : Text := txt ": no such file, or damaged"
+def sayInput : Text := txt ": needs < FILE, or a | before it"
+def sayBig : Text := txt ": more than 1 MiB"
+def read (D : Disk) (path : Text) : Except Text Text := match D path with | some f => .ok f | none => .error (path ++ sayFile)
+/-- One command; `before`: the output in front of the `|`. For `cat` the words are files, `-` or no word is the input; `echo` reads nothing. -/
+def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 × Text) := do
+  let some tool := tools.lookup c.tool | .error (c.tool ++ sayTools)
+  if before.isSome ∧ c.file.isSome then .error sayUsage
+  let inp ← match c.file with | some f => (read D f).map some | none => .ok before
+  let need : Except Text Text := match inp with | some i => .ok i | none => .error (c.tool ++ sayInput)
+  let (args, files, inp) ←
+    if c.tool = txt "cat" then do .ok ([], ← (if c.args = [] then [txt "-"] else c.args).mapM fun a => if a = txt "-" then need else read D a, [])
+    else if c.tool = txt "echo" then .ok (c.args, [], [])
+    else do .ok (c.args, [], ← need)
+  if (block args files inp).length > 2 ^ 20 then .error (c.tool ++ sayBig)
+  .ok (tool args files inp)
+/-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/
+def run (D : Disk) (before : Option Text) : List Command → Except Text (Text × Text)
+  | [] => .ok (before.getD [], [])
+  | c :: l => do
+    let (s, out) ← run1 D before c
+    let (last, said) ← run D (some out) l
+    .ok (last, (if s = 0 then [] else [32] ++ c.tool ++ [32] ++ digits s.toNat) ++ said)
+
+/-! ## A line as cells: every byte has a look of its own. `dim` is a colour that only the screen program uses. -/
+structure Cell where
+  letter : UInt8
+  dim : Bool
+deriving DecidableEq
+def hex (n : Nat) : UInt8 := (txt "0123456789abcdef").getD n 0
+/-- A byte that is not a visible character, at cell `p` of its line: a dim `--->` up to the next multiple of 8, `.` for a space at the end of a line, `\r`, `\x1b`. -/
+def marks (p : Nat) (b : UInt8) : Text :=
+  if b = 9 then List.replicate (7 - p % 8) '-'.toUInt8 ++ txt ">" else if b = 32 then txt "." else if b = 13 then txt "\\r"
+  else txt "\\x" ++ [hex (b.toNat / 16), hex (b.toNat % 16)]
+/-- The bytes `t` from cell `p` on. -/
+def draw (p : Nat) : Text → List Cell
+  | [] => []
+  | b :: t =>
+    let c := if 32 < b ∧ b < 127 ∨ b = 32 ∧ t.any (· ≠ 32) then [⟨b, false⟩] else (marks p b).map (⟨·, true⟩)
+    c ++ draw (p + c.length) t
+def Line.cells : Line → List Cell
+  | .typing t => draw 0 t ++ [⟨'_'.toUInt8, true⟩]        -- the cursor
+  | .typed t | .message t | .output t true => draw 0 t
+  | .output t false => draw 0 t ++ [⟨'%'.toUInt8, true⟩]  -- no newline at the end
+  | .more l b => draw 0 (digits l ++ txt " more lines, " ++ digits b ++ txt " bytes")
+/-- The bar at the left edge. -/
+inductive Bar where | typed | output | message | more
+deriving DecidableEq
+def Line.bar : Line → Bar
+  | .typing _ | .typed _ => .typed | .output _ _ => .output | .message _ => .message | .more _ _ => .more
+/-- A row of the screen; `broken`: its line goes on in the next row. -/
+structure Row where
+  bar : Bar
+  cells : List Cell
+  broken : Bool
+def fold (n : Nat) (bar : Bar) (c : List Cell) : List Row :=
+  if _h : 0 < n ∧ n < c.length then ⟨bar, c.take n, true⟩ :: fold n bar (c.drop n) else [⟨bar, c, false⟩]
+termination_by c.length
+decreasing_by simp; omega
+def Line.rows (s : Screen) (l : Line) : List Row := fold s.cols l.bar l.cells
+
+/-! ## The session -/
+def outputLines (l : Text) : Text → List Line      -- `l`: the line so far
+  | [] => if l = [] then [] else [.output l false]
+  | b :: t => if b = 10 then .output l true :: outputLines [] t else outputLines (l ++ [b]) t
+def Line.size : Line → Nat | .output t ended => t.length + ended.toNat | _ => 0
+/-- The first lines that have room in `n` rows, and how much is left out. -/
+def fit (s : Screen) (n : Nat) : List Line → List Line
+  | [] => []
+  | l :: t => if (l.rows s).length ≤ n then l :: fit s (n - (l.rows s).length) t else [.more (t.length + 1) ((l :: t).map Line.size).sum]
+/-- What a typed line is answered with. Everything fits on the screen below the typed line, with a row for `more` and one for the next command. -/
+def answer (s : Screen) (D : Disk) (l : Text) : List Line :=
+  match parse l with
+  | none => [.message sayUsage]
+  | some cs => match run D none cs with
+    | .error e => [.message e]
+    | .ok (out, said) =>
+      let last := if said = [] then [] else [Line.message (txt "status:" ++ said)]
+      let used := ((.typed l :: last).flatMap (Line.rows s)).length + 2
+      fit s (s.rows - used) (outputLines [] out) ++ last
+/-- The lines that stay, and the line being typed. -/
+def press (s : Screen) (D : Disk) (a : List Line × Text) (k : Event) : List Line × Text :=
+  if k = 13 then (a.1 ++ .typed a.2 :: answer s D a.2, []) else (a.1, edit a.2 k)
+def session (s : Screen) (D : Disk) (ks : List Event) : List Line × Text := ks.foldl (press s D) ([], [])
+/-- All lines on the screen. -/
+def shown (s : Screen) (D : Disk) (ks : List Event) : List Line := (session s D ks).1 ++ [.typing (session s D ks).2]
+
+/-! ## The picture: a column with the bar, `cols` columns of text, a column with a dim `+` where a line is broken -/
+abbrev Colour := Nat × Nat × Nat
+def back : Colour := (0, 0, 0)
+def plain : Colour := (255, 255, 255)
+def dim : Colour := (90, 140, 200)
+/-- `a` of 255 parts of `c`, the rest is `back` -/
+def mix (c : Colour) (a : Nat) : Colour := let f (x y : Nat) := (x * (255 - a) + y * a) / 255; (f back.1 c.1, f back.2.1 c.2.1, f back.2.2 c.2.2)
+/-- Pixel (x, y) of the bar's cell. The bars differ in shape too: broad; thin; broad with fine gaps; broad with large gaps. -/
+def Bar.pixel (x y : Nat) : Bar → Colour
+  | .typed => if x < 5 then (0, 220, 0) else back
+  | .output => if x < 2 then (150, 150, 150) else back
+  | .message => if x < 5 ∧ y % 4 < 2 then (255, 60, 60) else back
+  | .more => if x < 5 ∧ y % 12 < 6 then (240, 200, 0) else back
+/-- Pixel (x, y) of the screen: the last rows of all lines, from the top. -/
+def picture (s : Screen) (ls : List Line) (x y : Nat) : Colour :=
+  let all := ls.flatMap (Line.rows s)
+  match all[all.length - s.rows + y / s.h]? with
+  | none => back
+  | some r =>
+    let letter (c : Cell) := mix (if c.dim then dim else plain) (s.font c.letter (x % s.w) (y % s.h))
+    if x / s.w = 0 then r.bar.pixel x (y % s.h)
+    else if x / s.w = s.cols + 1 ∧ r.broken then letter ⟨'+'.toUInt8, true⟩
+    else match r.cells[x / s.w - 1]? with | some c => letter c | none => back
