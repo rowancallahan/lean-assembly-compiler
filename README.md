@@ -33,6 +33,10 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
 
+Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.
+
+![files made to deceive](screen.png)
+
 ## First scope
 Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Raw sectors, keyboard and screen through the UEFI firmware first; files are found by our own proved FAT32 reader. Nothing here writes to a disk.
 
