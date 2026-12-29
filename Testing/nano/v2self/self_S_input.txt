@@ -4981,8 +4981,10 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
      if g < 6 then (if g == 5 then (if o1 r 2 == 0 then
         (let p := o1 r 6; let q := o1 r 7; if bget r 6 < p + q then (o5 r, (f, v)) else (o3 r 6 e 6 p q, (f, v)))
        else (o3 r 6 e 0 0 0, (f, v))) else (o3 r 6 e 0 0 0, (f, v))) else if g == 10 then (o3 r 6 e 0 0 0, (f, v)) else (o2 r 1 (d + e - 1), (f, v)))
-  else if c == 8 then
-    (if e < bget s 13 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v))
+  else if c == 8 then   -- t[4096 + e] = 1: def e gives back its arguments; in an argument list its call stands for its argument
+    (if e < bget s 13 then
+      (if (if ((w ^^^ 1) ||| (bget t (4096 + e) ^^^ 1)) == 0 then (if o1 s 0 < 6 then 0 else if o1 s 0 == 10 then 0 else 1) else k0) == 1 then (bset s 0 (i + 3), (f, v))
+       else (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v)))
      else if e == bget s 13 then
       (if 0 < n then (if bget s 16 == 10 then (if bget s 18 == 1 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 5 e 0, (f, v))
         else (o5 s, (f, v))) else (o5 s, (f, v))) else (o5 s, (f, v)))
@@ -5191,7 +5193,8 @@ def o38 (x s f v a b c t h : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf 
   let (s2, z) := o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t;
   let (f0, v2) := z;
   let f2 := o50 16777216 f0 p n;
-  let t1 := o37 16777216 (bpush (bpush (bset t d u) p) r) f2 0 p 1;
+  let g := (if (((bget x (i + 6) ^^^ 2) ||| bget x (i + 7)) ||| (bget x (i + 8) ^^^ p)) == 0 then 1 else k0);
+  let t1 := o37 16777216 (bpush (bpush (bset (bset t d u) (4096 + d) g) p) r) f2 0 p 1;
   let b1 := o42 2097152 b f2 0 n;
   let a1 := bset (bset (bset (bset a 1 0) 2 p) 6 n) 12 (i + 6);
   let (s3, z3) := o35 x a1 b1 c t1 0;
@@ -5223,7 +5226,7 @@ def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf �
     else 1
 
 def o48 (x h : Buf) : Buf :=
-  bpush bnew (o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 4096 bnew 4096) h)
+  bpush bnew (o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 8192 bnew 8192) h)
 
 def o47 : Nat → Buf → Buf → UInt64
   | 0, x, h => 0
