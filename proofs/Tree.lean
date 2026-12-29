@@ -301,6 +301,55 @@ theorem one_is (n room : Nat) (p : Text) (todo : List Text) (t : Option Text) : 
     if (rows p t).flatten.length ≤ room ∧ (todo ++ news p t = [] ∨ 0 < n) then (todo ++ news p t, (rows p t).flatten) else ([], Find.fit room (rows p t) ++ sayStop) := by cases t <;> rfl
 /-- a path that may come -/
 def Path (vs : List Volumes.Volume) (p : Text) : Prop := Visible p ∧ p.length < 255 ∧ p.getLast? = some 47 ∧ (Volumes.alone vs = true ∨ p ≠ txt "/")
+theorem fit_len (ls : List Text) : ∀ room, (Find.fit room ls).length ≤ room := by
+  induction ls with
+  | nil => intro room; simp [Find.fit]
+  | cons l t ih => intro room; rw [Find.fit]; split
+                   · have := ih (room - l.length); rw [List.length_append]; omega
+                   · simp
+/-- one directory for `find`: the program gives what the specification says, and what is to come is fine -/
+theorem one_ok (vs : List Volumes.Volume) (n room : Nat) (p : Text) (todo : List Text) (t : Option Text) (hn : n < 1000) (ht : ∀ q ∈ p :: todo, Path vs q) (hs : (enc (p :: todo)).length + room ≤ 501000) (st : ∀ u, t = some u → Lines u ∧ u.length ≤ 500000) :
+    (∀ q ∈ (Find.one n room p todo t).1, Path vs q) ∧ (enc (Find.one n room p todo t).1).length + (room - (Find.one n room p todo t).2.length) ≤ (enc (p :: todo)).length + room ∧
+    (question n room p todo t).length ≤ 2 ^ 20 ∧ m (question n room p todo t) = enc (Find.one n room p todo t).1 ++ [0] ++ (Find.one n room p todo t).2 ∧ (n = 0 → (Find.one n room p todo t).1 = []) ∧
+    (Find.one n room p todo t).2.length ≤ room + 58 ∧ ((Find.one n room p todo t).1 ≠ [] → (Find.one n room p todo t).2.length ≤ room) := by
+  have hp := ht p (by simp); have nn := hp.1.no; have hp0 := hp.2.2.1
+  have ne : enc (p :: todo) = p ++ 10 :: enc todo := by simp [enc]
+  have em : ∀ q ∈ (Find.one n room p todo t).1, Path vs q := by
+    intro q hq; rw [one_is] at hq; split at hq
+    · rcases List.mem_append.1 hq with hq | hq
+      · exact ht q (by simp [hq])
+      · cases t with
+        | none => simp [news] at hq
+        | some u =>
+          obtain ⟨xs, rfl, g⟩ := (st u rfl).1; unfold news at hq; dsimp only at hq; rw [lines_enc xs g] at hq; obtain ⟨l, l1, l2⟩ := List.mem_filterMap.1 hq
+          obtain ⟨k1, k2, _, k4, k5⟩ := below_is l2 (g l l1) hp.1 (by rintro rfl; simp at hp0)
+          exact ⟨k1, by omega, k5, .inr (by rintro rfl; revert k4; decide)⟩
+    · simp at hq
+  have sz : (enc (Find.one n room p todo t).1).length + (room - (Find.one n room p todo t).2.length) ≤ (enc (p :: todo)).length + room := by
+    have ea : ∀ a b : List Text, enc (a ++ b) = enc a ++ enc b := fun a b => by simp [enc]
+    rw [one_is]; split
+    · rename_i q; dsimp only; rw [ea, List.length_append, ne, List.length_append, List.length_cons]
+      have : (enc (news p t)).length ≤ (rows p t).flatten.length := by
+        cases t with
+        | none => simp [enc, news]
+        | some u =>
+          obtain ⟨xs, rfl, g⟩ := (st u rfl).1; unfold news rows; dsimp only; rw [lines_enc xs g]
+          exact news_len p hp.1 (by rintro rfl; simp at hp0) xs g
+      omega
+    · simp only [enc, List.flatMap_nil, List.length_nil]; omega
+  have qs : (question n room p todo t).length ≤ 2 ^ 20 := by
+    have : (t.getD []).length ≤ 500000 := by cases t with | none => simp | some u => exact (st u rfl).2
+    simp only [question, List.length_cons, List.length_append]; omega
+  refine ⟨em, sz, qs, m_eq n room p todo t (by omega) (by omega) hp.2.1 nn.1 (fun q hq => (ht q hq).1.no.2) (fun u hu => (st u hu).1) qs, fun h0 => ?_, ?_, fun h => ?_⟩
+  · subst h0; rw [one_is]; split
+    · rename_i q; exact q.2.resolve_right (by omega)
+    · rfl
+  · rw [one_is]; split
+    · rename_i q; exact Nat.le_trans q.1 (by omega)
+    · rw [List.length_append, show sayStop.length = 58 by decide]; have := fit_len (rows p t) room; omega
+  · rw [one_is] at h ⊢; split at h
+    · rename_i q; rw [if_pos q]; exact q.1
+    · exact absurd rfl h
 theorem loop_eq (vs : List Volumes.Volume) (ls : Text → Option Text) (slow : Nat → Bool) (hls : ∀ p, Path vs p → ∀ u, ls p = some u → Lines u) (n : Nat) : ∀ (room : Nat) (todo : List Text), n ≤ 1000 → (∀ p ∈ todo, Path vs p) → (enc todo).length + room ≤ 501000 →
     loop ls slow n room (enc todo) = Find.walk ls slow n room todo := by
   induction n with
@@ -329,32 +378,7 @@ theorem loop_eq (vs : List Volumes.Volume) (ls : Text → Option Text) (slow : N
         split at a
         · cases a
         · exact ⟨hls p hp u a, by simpa using b⟩
-      have em : ∀ q ∈ (Find.one n room p todo t).1, Path vs q := by
-        intro q hq; rw [one_is] at hq; split at hq
-        · rcases List.mem_append.1 hq with hq | hq
-          · exact ht q (by simp [hq])
-          · cases t with
-            | none => simp [news] at hq
-            | some u =>
-              obtain ⟨xs, rfl, g⟩ := (st u rfl).1; unfold news at hq; dsimp only at hq; rw [lines_enc xs g] at hq; obtain ⟨l, l1, l2⟩ := List.mem_filterMap.1 hq
-              obtain ⟨k1, k2, _, k4, k5⟩ := below_is l2 (g l l1) hp.1 (by rintro rfl; simp at hp0)
-              exact ⟨k1, by omega, k5, .inr (by rintro rfl; revert k4; decide)⟩
-        · simp at hq
-      have sz : (enc (Find.one n room p todo t).1).length + (room - (Find.one n room p todo t).2.length) ≤ (enc (p :: todo)).length + room := by
-        have ea : ∀ a b : List Text, enc (a ++ b) = enc a ++ enc b := fun a b => by simp [enc]
-        rw [one_is]; split
-        · rename_i q; dsimp only; rw [ea, List.length_append, ne, List.length_append, List.length_cons]
-          have : (enc (news p t)).length ≤ (rows p t).flatten.length := by
-            cases t with
-            | none => simp [enc, news]
-            | some u =>
-              obtain ⟨xs, rfl, g⟩ := (st u rfl).1; unfold news rows; dsimp only; rw [lines_enc xs g]
-              exact news_len p hp.1 (by rintro rfl; simp at hp0) xs g
-          omega
-        · simp only [enc, List.flatMap_nil, List.length_nil]; omega
-      have e := m_eq n room p todo t (by omega) (by omega) hp.2.1 nn.1 (fun q hq => (ht q hq).1.no.2) (fun u hu => (st u hu).1) (by
-        have : (t.getD []).length ≤ 500000 := by cases t with | none => simp | some u => exact (st u rfl).2
-        simp only [question, List.length_cons, List.length_append]; omega)
+      obtain ⟨em, sz, _, e, _⟩ := one_ok vs n room p todo t (by omega) ht hs st
       have n0 : ∀ b ∈ enc (Find.one n room p todo t).1, (b != 0) = true := fun b hb => by
         simp only [bne_iff_ne]; rintro rfl; obtain ⟨q, q1, q2⟩ := List.mem_flatMap.1 hb; rcases List.mem_append.1 q2 with q2 | q2
         · exact (em q q1).1.no.2 q2

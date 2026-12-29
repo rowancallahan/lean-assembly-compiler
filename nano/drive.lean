@@ -115,7 +115,7 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Li
 def upto : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, c, i, e => i
   | n + 1, x, c, i, e => if i < e then (if rd x i == c then i else upto n x c (i + 1) e) else i
--- `tree` gave the list of directories, a 0, and a text; the 0 is looked for in pieces of 60000 bytes
+-- `tree` gave the list of directories, a 0, and a text; the 0 is looked for in pieces of 60000 bytes. All texts together are at most 500058 bytes; they are compared with the room there is at the end
 def part (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := upto (len' x) x 0 384 60384;
   let n := g x 30 + (i - 384);
@@ -123,9 +123,8 @@ def part (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if i == 60384 then nxt x 19 (oUT x + n) 60000 (ce x 30 n o) else
   let k := g x 1 - n - 1;
   let a := g x 28 + k;
-  if g x 32 < a then tell x 1 o else
   let q := ce x 28 a (cp x (oUT x + n + 1) (eVE x + 1 + g x 28) k (cp x (oUT x) (tOD x) n o));
-  if n == 0 then came x a q else dirs x n (ce x 26 (g x 26 - 1) (ce x 27 (g x 27 - least x k (g x 27)) q))
+  if n == 0 then (if g x 32 < a then tell x 1 q else came x a q) else dirs x n (ce x 26 (g x 26 - 1) (ce x 27 (g x 27 - least x k (g x 27)) q))
 /- ---- the picture. A row that is as it was is not drawn again. The old rows are at 384, the new ones 65536 behind them -/
 def same : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, e => 1
@@ -203,7 +202,7 @@ def volume (x : List UInt8) (o : List UInt8) : List UInt8 :=
 -- `step` wants a file: how much it may have, 4 bytes, and its path, of n bytes; one that ends in `//` is for `find`
 def open' (x : List UInt8) (n : UInt64) (o : List UInt8) : List UInt8 :=
   let q := cp x (oUT x + 9) (pTH x) n (ce x 32 (b4 x 389) (ce x 9 (g x 9 + 1) (ce x 10 0 (ce x 11 1000000000 o))));
-  if 255 < n || 900000 < b4 x 389 then halt x q else
+  if 254 < n || 900000 < b4 x 389 then halt x q else
   if 1 < n && rd x (392 + n) == 47 && rd x (391 + n) == 47 then look x (n - 1) 1 1048576 (tXT x) q else look x n 0 (b4 x 389) (eVE x + 1) q
 -- `step` wants a tool: its number, and its input, of n bytes
 def start (x : List UInt8) (n : UInt64) (o : List UInt8) : List UInt8 :=
