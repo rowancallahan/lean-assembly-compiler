@@ -81,12 +81,24 @@ def tall():      # lines about as high as a page, or higher, and pages of one by
     for n in range(24):
         R = random.Random(f"tall {SEED}/{n}"); line = lambda: b"x" * (45 * R.choice([12, 13, 14, 16]) - R.choice([0, 1])); f = b"\n".join(R.choice([line, line, lambda: b"", lambda: b"a"])() for _ in range(9)) + R.choice([b"", b"\n"])
         yield 45, 16, {"a": f, "b.txt": b"1\n" * n}, R.choice([b"cat a", b"cat a", b"cat b.txt a", b"grep -v 1 a | grep x"]) + b"\r" + b"\6" * 14 + b"\2" * R.randrange(14) + b"\6\2\2"
+def beside():      # lines that say where they stand, so that the picture alone shows which are neighbours: pages forward and back, messages in between
+    for m in range(1, 60): yield 45, 16, {"a": b"".join(b"a %d of %d\n" % (i, m) for i in range(m))}, b"cat a\r\6\6\2\2\6\6\6\6\6\2cat nix\r\2cat a\r"
+    for n in range(60):
+        R = random.Random(f"beside {SEED}/{n}"); fs = {f: b"".join(b"%s %d of %d" % (f.encode(), i, m) + b"x" * (0 if R.random() < .8 else R.choice([40, 100, 45 * 20])) + b"\n" for i in range(m)) for f in ("a", "b.txt", "c") for m in [R.choice([1, 3, 14, 20, 24, 28, 32, 90])]}; k = b""
+        for _ in range(R.randrange(2, 9)):
+            f = R.choice(sorted(fs)); k += R.choice([f"cat {f}", f"cat {f}", f"head -n {R.randrange(1, 60)} {f}", f"tail -n {R.randrange(1, 60)} {f}", f"cat {f} | tail -n +{R.randrange(1, 30)}", f"grep x {f} | cat | grep -c q", "cat nix", "foo", "", "echo", "'", f"cat {f} nix", f"cat {f} | grep of | head -n x"]).encode() + b"\r" + b"".join(R.choice([b"\6", b"\6", b"\2", b"\2\2", b"q\b"]) for _ in range(R.randrange(7)))
+        yield R.randrange(45, 70), R.randrange(16, 26), fs, k
+def neighbours(c, p):      # what `reads` sees: two lines of a tool with nothing in between are neighbours in one file
+    for b in p:
+        ls = reads(b, c[0])
+        for (x, s, _), (y, t, _) in zip(ls, ls[1:]):
+            if x == y == 4 and b" of " in s and b" of " in t: u, v = s.split(), t.split(); assert u[0] == v[0] and int(u[1]) + 1 == int(v[1]), ("no neighbours", s[:30], t[:30], c[3])
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
         for n, b in fs.items(): os.makedirs(os.path.dirname(f"{d}/{n}"), exist_ok=True); open(f"{d}/{n[:-1]}.find" if n[-2:] == "//" else f"{d}/{n}" + ".ls" * n.endswith("/"), "wb").write(b)
         p = pictures(d, cols, rows, k)
-    truth(c, p); return numbers(p)
+    truth(c, p); c[2].get("a", b"")[:5] == b"a 0 o" and neighbours(c, p); return numbers(p)
 def truth(c, p):      # what the reader is told is so: every picture shows what was typed, in this order, and nothing else as typed; and under `cat FILE` stands the file
     cols, rows, fs, k = c; typed = []; now = b""; page = None      # page: how much of the file is before the one shown last, and what it shows
     lines = lambda t: t.count(b"\n") + (t[-1:] not in (b"", b"\n"))
@@ -111,7 +123,7 @@ def truth(c, p):      # what the reader is told is so: every picture shows what 
                 if ls[q + 1:-1] == [(5, typed[-1][4:] + b": more than 900000 bytes, or for sort 100000 lines", "")]: assert len(f) > 900000; continue
             elif page is None: continue
             else:      # another page, if there is one: it says itself how much is before it
-                q = [j for j, l in enumerate(ls) if l[0] == 6 and l[1].endswith(b" bytes: Ctrl-B")]
+                q = [j for j, l in enumerate(ls) if j > max([-1] + [i for i, l in enumerate(ls[:-1]) if l[0] == 3]) and l[0] == 6 and l[1].endswith(b" bytes: Ctrl-B")]
                 if not q: assert not page[0]; continue      # there was no other page
                 q = q[-1]; at = int(ls[q][1].split()[3]); assert ls[q][1] == b"%d lines before, %d bytes: Ctrl-B" % (lines(f[:at]), at), ("false page", ls[q], c)
             for bar, t, e in ls[q + 1:-1]:
@@ -135,7 +147,7 @@ def build():
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
 if __name__ == "__main__":
     build()
-    C = [case(i) for i in range(N)] + list(limits()) + list(tall()) + list(bytes_()); N = len(C); J = os.cpu_count()
+    C = [case(i) for i in range(N)] + list(limits()) + list(tall()) + list(beside()) + list(bytes_()); N = len(C); J = os.cpu_count()
     with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
     for j in range(J): b[j::J] = parts[j]
     for c, x, y in zip(C, a, b):

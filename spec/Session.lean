@@ -88,7 +88,7 @@ def table (h : Text) : List (Text × Text × Option Tool) := [
   (txt "tail", txt " FILE: the last 10 lines; -n 5 lines, -n +5 from line 5 on, -c 5 bytes", some Tool.tail.spec),
   (txt "wc", txt " FILE: how many lines, words, bytes; -l -w -c only one of them", some Tool.wc.spec)]
 def helpText : Text := (table []).flatMap (fun (n, s, _) => n ++ s ++ [10]) ++
-  txt "TOOL .. | TOOL ..: the second one reads what the first one gives\nTOOL .. < FILE: the same as TOOL .. FILE\n'A B': one word\nCtrl-F, Ctrl-B: the next page of a long output, the one before\n"
+  txt "TOOL .. | TOOL ..: what the first one gives is the input of the second one\nTOOL .. < FILE: the file is the input\n'A B': one word\nCtrl-F, Ctrl-B: the next page of a long output, the one before\n"
 def tools : List (Text × Tool) := (table helpText).filterMap fun (n, _, t) => t.map (n, ·)
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
 def sayTools : Text := txt ": no such tool; help lists them"

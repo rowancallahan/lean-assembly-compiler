@@ -183,6 +183,94 @@ theorem page_after (s : Screen) (n : Nat) (ls : List Line) (h : ls ≠ []) :
   · rw [List.take_take, Nat.min_eq_left (Nat.le_max_right _ _)]; exact f2
   · rw [List.length_take]; omega
 
+/-! ## Lines that stand next to each other -/
+def Line.isOutput : Line → Bool | .output _ _ => true | _ => false
+/-- `out` is the output of a command line on the disk `D` -/
+def Output (D : Disk) (out : Text) : Prop := ∃ l cs said, parse l = some cs ∧ run D none (begin cs) = .ok (out, said)
+/-- wherever two lines of output stand next to each other in `ls`, they do so in one output too -/
+def Beside (D : Disk) (ls : List Line) : Prop := ∀ u a b v, ls = u ++ a :: b :: v → a.isOutput = true → b.isOutput = true → ∃ out, Output D out ∧ ∃ g r, outputLines [] out = g ++ a :: b :: r
+/-- a block that does not begin with output may stand under any other -/
+theorem Beside.append {D : Disk} {x y : List Line} (hx : Beside D x) (hy : Beside D y) (h : ∀ a ∈ y.head?, a.isOutput = false) : Beside D (x ++ y) := by
+  intro u a b v e ha hb
+  rcases List.append_eq_append_iff.1 e with ⟨w, e1, e2⟩ | ⟨w, e1, e2⟩
+  · exact hy w a b v e2 ha hb
+  · cases w with
+    | nil => exact hy [] a b v (by simpa using e2.symm) ha hb
+    | cons c w =>
+      simp only [List.cons_append, List.cons.injEq] at e2; obtain ⟨rfl, e2⟩ := e2
+      cases w with
+      | nil => simp only [List.nil_append] at e2; rw [h b (by rw [← e2]; rfl)] at hb; cases hb
+      | cons d w => simp only [List.cons_append, List.cons.injEq] at e2; obtain ⟨rfl, _⟩ := e2; exact hx u a b w e1 ha hb
+theorem Beside.one {D : Disk} (l : Line) : Beside D [l] := fun u a b v e _ _ => by have := congrArg List.length e; simp at this; omega
+/-- a piece of an output, as far as it has room -/
+theorem fit_beside {D : Disk} {out : Text} (h : Output D out) (s : Screen) (n : Nat) (g ls : List Line) (e : outputLines [] out = g ++ ls) : Beside D (fit s n ls) := by
+  obtain ⟨a, b, e1, e2⟩ := fit_counts s ls n
+  rw [e2]
+  refine Beside.append (fun u x y v q _ _ => ⟨out, h, g ++ u, v ++ b, by rw [e, e1, q]; simp⟩) ?_ ?_ <;> split
+  · intro u a b v e; simp at e
+  · exact .one _
+  · simp
+  · intro a ha; simp at ha; subst ha; rfl
+theorem drop_pages (s : Screen) (n : Nat) (j : Nat) : ∀ ls, ∃ m, (pages s n ls).getD j [] = ls.drop m := by
+  induction j with
+  | zero => intro ls; rw [pages]; split
+            · rename_i q; exact ⟨0, by simp [q]⟩
+            · exact ⟨0, rfl⟩
+  | succ j ih => intro ls; rw [pages]; split
+                 · rename_i q; exact ⟨0, by simp [q]⟩
+                 · obtain ⟨m, e⟩ := ih (ls.drop (max 1 (fitting s n ls))); rw [List.getD_cons_succ, e, List.drop_drop]; exact ⟨_, rfl⟩
+/-- **Theorem 3b, neighbours.** For every disk and all keys: if two lines of output stand next to each other on the screen, there is one command line in whose output they stand next to each other, in this order. Between lines that are no such neighbours there is always one with another bar: a typed one, a message, or how much is left out. -/
+theorem neighbours (s : Screen) (D : Disk) (ks : List Event) : Beside D (session s D ks).1 := by
+  have key : ∀ (ks : List Event) (a : List Line × Text × Paper), Beside D a.1 → (a.2.2.output = [] ∨ Output D a.2.2.output) → Beside D (ks.foldl (press s D) a).1 := by
+    intro ks; induction ks with
+    | nil => intro a h _; exact h
+    | cons k ks ih =>
+      intro a h hp; refine ih _ ?_ ?_
+      · by_cases h1 : k = 13
+        · subst h1
+          show Beside D (a.1 ++ .typed a.2.1 :: answer s D a.2.1)
+          have ans : Beside D (answer s D a.2.1) := by
+            unfold answer; split
+            · exact .one _
+            · rename_i cs hc; split
+              · exact .one _
+              · rename_i out said hr
+                refine Beside.append (fit_beside ⟨_, cs, said, hc, hr⟩ s _ [] _ rfl) ?_ ?_ <;> unfold status <;> split
+                · intro u a b v e; simp at e
+                · exact .one _
+                · simp
+                · intro a ha; simp at ha; subst ha; rfl
+          refine Beside.append h (fun u x y v e hx hy => ?_) (by intro x hx; simp at hx; subst hx; rfl)
+          cases u with
+          | nil => simp only [List.nil_append, List.cons.injEq] at e; rw [← e.1] at hx; cases hx
+          | cons c u => simp only [List.cons_append, List.cons.injEq] at e; exact ans u x y v e.2 hx hy
+        by_cases q : k = 6 ∨ k = 2
+        · rcases press_page s D a k q with e | ⟨j, e⟩ <;> rw [e]
+          · exact h
+          · refine Beside.append h (fun u x y v e hx hy => ?_) (by intro x hx; unfold Paper.sheet at hx; simp at hx; subst hx; rfl)
+            unfold Paper.sheet at e; dsimp only at e
+            cases u with
+            | nil => simp only [List.nil_append, List.cons.injEq] at e; rw [← e.1] at hx; cases hx
+            | cons c u =>
+              simp only [List.cons_append, List.cons.injEq] at e
+              obtain ⟨m, em⟩ := drop_pages s a.2.2.rows j (outputLines [] a.2.2.output)
+              rcases hp with z | z
+              · have : (a.2.2.pages s).getD j [] = [] := by unfold Paper.pages; rw [em, z]; simp [outputLines]
+                rw [this] at e; simp [fit] at e
+              · exact fit_beside z s _ ((outputLines [] a.2.2.output).take m) _ (by unfold Paper.pages; rw [em, List.take_append_drop]) u x y v e.2 hx hy
+        · rw [press_other s D a k h1 q]; exact h
+      · by_cases h1 : k = 13
+        · subst h1
+          show (paper s D a.2.1).output = [] ∨ Output D (paper s D a.2.1).output
+          unfold paper; split
+          · exact .inl rfl
+          · rename_i cs hc; split
+            · exact .inl rfl
+            · rename_i out said hr; exact .inr ⟨_, cs, said, hc, hr⟩
+        by_cases q : k = 6 ∨ k = 2
+        · rcases press_page s D a k q with e | ⟨j, e⟩ <;> rw [e] <;> exact hp
+        · rw [press_other s D a k h1 q]; exact hp
+  exact key ks _ (fun u a b v e => by simp at e) (.inl rfl)
 /-! ## 5. Nothing is written over -/
 /-- **Theorem 5.** More keys only add lines below those that are there. (The line being typed is not among them.) -/
 theorem session_grows (s : Screen) (D : Disk) (ks more : List Event) : (session s D ks).1 <+: (session s D (ks ++ more)).1 := by

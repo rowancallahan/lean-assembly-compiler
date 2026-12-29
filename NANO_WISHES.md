@@ -49,7 +49,7 @@ All three were accepted, once the texts in them were numbers.
 
 | wanted | smallest example | what we did |
 |---|---|---|
-| **text constants**, the largest loss by far | `help` is one text of 905 bytes. Wanted: `def m (x : List UInt8) : List UInt8 := txt "help: this list"` | `nano/words.py` writes 15 functions with 114 numbers, `lit 8 x 0x6620656874203a45 (lit 8 x ..`, last letters first; 5 KB of text that nobody can read, 17 KB of code for 905 bytes. That it is the right text is a theorem (`words_text`), checked by evaluation |
+| **text constants**, the largest loss by far | `help` is one text of 912 bytes. Wanted: `def m (x : List UInt8) : List UInt8 := txt "help: this list"` | `nano/words.py` writes 15 functions with 114 numbers, `lit 8 x 0x6620656874203a45 (lit 8 x ..`, last letters first; 5 KB of text that nobody can read, 17 KB of code for 912 bytes. That it is the right text is a theorem (`words_text`), checked by evaluation |
 | two results of one walk over a line | `du`: where the digits end, and the number | `digits` finds the end, `number` walks again |
 | compare a place with a constant text | `du`: does the line end with `/\x2e/ not looked into`? | three numbers, three `here`, and lemmas that the pieces are the text (`piece`, `back_eq`) |
 | four counters in a loop, of which one goes up | `go n x j e b (f + 1) d r` in one branch, `go n x j e b f (d + 1) r` in the other: four calls | one call with four `if` inside its arguments |

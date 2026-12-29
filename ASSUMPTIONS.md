@@ -27,7 +27,7 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
    - Fewer than 2^55 records in all. At 10 million in a second that is a hundred years.
 
 What `whole` does **not** say:
-   - That the machine gets so far. It may stop: when the screen is too small or too big, when `step`, `pixels` or `swap` gives up. That it does not is tested.
+   - That the machine gets so far. It may stop: when the screen is too big or too small (fewer than 16 rows: measured), when `step`, `pixels` or `swap` gives up. That it does not is tested.
    - What is at a path where nothing is found although something is there. `lost` and `slow` are no longer free: they are functions in Lean (`lookAt`, `finding`), which say from the disks and the programs which sectors are read, what this costs, and when it is too much. But they are long, and nobody has to read them for the promise that matters: what is shown is what is there; what cannot be shown is said to be so.
    - With more than 255 volumes only the first 255 are counted; the list then ends with `more volumes, without a number`.
 
