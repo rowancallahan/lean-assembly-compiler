@@ -21,9 +21,5 @@ theorem lex638 : lexAll (x638.length + 1) x638 = some w638 := by decide +kernel
 theorem tok638 : tokens w638 = some S638 := by decide +kernel
 theorem nl638 : x638.getLast? = some 10 := by decide +kernel
 theorem chk638 : chkDef (pDef F D638 T638) di638 d638 T639 = true := by decide +kernel
-theorem lex639 : lexAll (x639.length + 1) x639 = some w639 := by decide +kernel
-theorem tok639 : tokens w639 = some S639 := by decide +kernel
-theorem nl639 : x639.getLast? = some 10 := by decide +kernel
-theorem chk639 : chkDef (pDef F D639 T639) di639 d639 T640 = true := by decide +kernel
 
 end SrcGen

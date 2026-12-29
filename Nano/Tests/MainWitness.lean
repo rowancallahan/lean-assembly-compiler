@@ -1,7 +1,7 @@
 /- Nano/Tests/MainWitness: NON-VACUITY of `NanoMain.compiler_correctG`, per stage, kernel-checked (`decide +kernel`).
 For three small sources: the lexer run `C.s10 x = ts`, ParSpec's acceptance `refParse ts = some p` with `serialize p = a`,
 the ownership stage's acceptance `C.o41 a = a` with `LinearK p` (explicit slot kinds `Ks`), and Gen's acceptance
-`C.g41 x a ≠ []`.  So `OwnStage`'s premises hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
+`C.g41 x a ≠ []`.  So the premises of `stage_ok` hold and Gen emits non-empty code, and `mC x ≠ []` follows from the
 single parser run `C.y16 ts = a` (checked natively, NOT in the kernel: Par1's fixed layout puts the tokens at word 201,792,
 and one kernel `bget` at that index alone costs 28 s / 5.5 GB; see Testing/notes/archive/NANO_V2_MAIN.md). -/
 import Nano.Lexer.DsSound

@@ -28,7 +28,7 @@ no headline statement and no axiom list changed.
 3. Regenerate the self-host files: `Testing/scripts/generated.py --list` prints the commands; `boot/fixpoint.sh` gives `B2.bin` (copy to
    `B3.bin`, update `B2.sha256`), `native_arm/test_native.sh` gives `GA_arm.bin` (update `SHA256SUMS`). Then `generated.py --write`.
 
-4,096 is the ceiling for this recipe: the ownership checker (`o38` in `Own.lean`) takes at most 4,096 defs.
+4,096 is the ceiling for this recipe: the ownership checker (`w29` in `Drop.lean`) takes at most 4,096 defs.
 
 ## Cost
 

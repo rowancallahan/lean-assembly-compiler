@@ -63,7 +63,7 @@ theorem ok_560 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_561 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 561) :
     Spec561 inp (defMean inp κC ms PC.d561) := by
   intro a0 a1 a2 a3 a4 a5 a6 a7 a8
-  refine defMean_den (C.w15 a0 a1 a2 a3 a4 a5 a6 a7 a8) PC.b561 ([.b a0, .b a1, .b a2, .b a3, .b a4, .w a5, .w a6, .w a7, .w a8] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.w15 a0 a1 a2 a3 a4 a5 a6 a7 a8) PC.b561 ([.b a0, .b a1, .b a2, .b a3, .b a4, .w a5, .w a6, .w a7, .w a8] ++ List.replicate 9 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b561
   den_unfold
   den

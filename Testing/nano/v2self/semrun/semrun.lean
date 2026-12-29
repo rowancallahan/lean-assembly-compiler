@@ -2,7 +2,7 @@
    usage: SRC=prog.nano INP=input.bin OUT=out.bin lake env lean Testing/nano/v2self/semrun/semrun.lean
    (an #eval, not `--run`: the Sail model imported by Main already defines `main`.)
    pipeline = the objects of `compiler_correct`: lexAll (sound for Lex2Spec.Lexes, SrcLink.lexAll_sound) → refParse
-   (ParsesProgram) → C.o41 on `serialize p` (≠ [] certifies LinearK, OwnStage) → `Sem κC p INP`.
+   (ParsesProgram) → C.o41 on `serialize p` (≠ [] certifies LinearK, `stage_ok`) → `Sem κC p INP`.
    OUT: the output bytes on success (a file: #eval would capture stdout as text).  A rejection / Stop is a Lean error (nonzero exit) naming the stage. -/
 import Nano.Lexer.DsSpec
 import Nano.Main.Sem

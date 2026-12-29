@@ -81,10 +81,6 @@ def g20 (r o : Buf) (p : UInt64) : Buf × Buf :=
 def g21 (o : Buf) : Buf :=
   let h := bsize o;
   g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 5 31 0)
-/-- push register `d` -/
-def g22 (o : Buf) (d : UInt64) : Buf :=
-  let h := bsize o;
-  g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
 /-- li's pieces after the first: `slli d d 11; addi d d piece` for the 11-bit pieces of v below bit b, top first -/
 def g73 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, o, d, v, b => o

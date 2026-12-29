@@ -17,5 +17,9 @@ theorem lex579 : lexAll (x579.length + 1) x579 = some w579 := by decide +kernel
 theorem tok579 : tokens w579 = some S579 := by decide +kernel
 theorem nl579 : x579.getLast? = some 10 := by decide +kernel
 theorem chk579 : chkDef (pDef F D579 T579) di579 d579 T580 = true := by decide +kernel
+theorem lex580 : lexAll (x580.length + 1) x580 = some w580 := by decide +kernel
+theorem tok580 : tokens w580 = some S580 := by decide +kernel
+theorem nl580 : x580.getLast? = some 10 := by decide +kernel
+theorem chk580 : chkDef (pDef F D580 T580) di580 d580 T581 = true := by decide +kernel
 
 end SrcGen

@@ -1,5 +1,5 @@
 /- Nano/Main/Sem: the machine-independent half of the end-to-end statement:
-the lexer facts (`lexes_len`). The driver `mC`, the stage hypotheses `ParStage`/`LinearK`/`BndP`/`OwnStage`/`BndStage`
+the lexer facts (`lexes_len`). The driver `mC`, the stage hypotheses `ParStage`/`LinearK`
 and the driver facts are in Nano/Main/SemDefs.lean (imported here); the meaning `Sem` of a resolved program and `κC` are
 in Nano/Main/SemCore.lean.  No machine model here; the front-end
 theorem `compiler_correctG` is in Nano/Main/Compile.lean, the machine side in Nano/Main/TopOn.lean.-/

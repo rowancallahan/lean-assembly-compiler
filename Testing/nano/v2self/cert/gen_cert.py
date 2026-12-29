@@ -24,7 +24,7 @@ LNS = "RA." if ARM else "C."               # namespace of the Lean defs
 CALL = "_root_.Cert.call_" if ARM else "call_"
 DEFIMPORTS = [f"import {MOD}.Src"] if ARM else ["import Nano.Codegen.Gen", "import Nano.Ownership.Own"]
 N64 = "18446744073709551616"
-ALONE = {"o38", "o39"}   # slow defs (minutes each: Lean's own equation lemma / leading match on a loop call): one file each
+ALONE = set()   # slow defs (minutes each) would get a file each
 CHUNK = 5000   # characters of node text per Defs file (keeps every file well under the 5 min budget)
 
 NUMPART = 64   # defs per numeral-check module: new defs of C add a module, not memory (one run over all defs needs 14 GB)

@@ -8,12 +8,16 @@ r = lean(H + '/free_rule.lean', W); print(r.stdout.strip()); assert r.returncode
 q = lean(H + '/left.lean', *sorted(glob.glob(W + '/*.wrong') + glob.glob(W + '/*.right'))); assert q.returncode == 0, q.stderr[-500:]
 L = dict(l.split('\t') for l in q.stdout.strip().split('\n')); assert len(L) == 44, len(L)
 for f, l in L.items(): assert ('freed block' in l or 'prim' in l) == f.endswith('.wrong'), (f, l)
-M = {'a word is freed': ('(if p == 10 then (if bget s1 8 == 0 then bget v a &&& 3 else 1) else 1) == 0', '(if p == 10 then 1 else 1) == 0', {'a_word'}),
-     'free only borrows': ('else if p == 10 then (if o == 0 then 1 else 4)', 'else if p == 10 then (if o == 0 then 2 else 4)', None),
-     'a word reaches an owned place': ('(if o1 s 3 == 0 then 1 else 0) else o12', '1 else o12', {'a_word_parameter', 'a_word_parameter_of_two', 'a_word_as_the_next_state'}),
-     'no scopes': ('if (if w32 z y == 0 then w34 e1 (bget z (y + 6)) p else 1) == 0 then 0 else', '', {'set_in_one_branch_only', 'never_set', 'set_after'})}
-for k, (o, n, want) in M.items():
-    assert own.count(o) == 1, (k, own.count(o))
-    open(W + '/planted.lean', 'w').write('import Nano.Parser.ParSpec\n' + re.sub(r'(?m)^import .*$', '', own.replace(o, n) + T)); r = lean(W + '/planted.lean', W)
+FREE = ('(if p == 10 then (if bget s1 8 == 0 then bget v a &&& 3 else 1) else 1) == 0', '(if p == 10 then 1 else 1) == 0'); WORD = ('(if o1 s 3 == 0 then 1 else 0) else o12', '1 else o12')
+OWNED = {'a_word_parameter', 'a_word_parameter_of_two', 'a_word_as_the_next_state'}
+SCOPE = ('if (if w32 z y == 0 then w34 e1 (bget z (y + 6)) p else 1) == 0 then 0 else', ''); OUT = {'set_in_one_branch_only', 'never_set'}
+M = {'a word is freed (three checks refuse it)': ([FREE, WORD, SCOPE], {'a_word', *OWNED, *OUT}), 'a word reaches an owned place': ([WORD], OWNED),
+     'free only borrows': ([('else if p == 10 then (if o == 0 then 1 else 4)', 'else if p == 10 then (if o == 0 then 2 else 4)')], None),
+     'no scopes': ([SCOPE], {'set_in_one_branch_only'})}
+for k, (R, want) in M.items():
+    t = own
+    for o, n in R: assert own.count(o) == 1, (k, own.count(o)); t = t.replace(o, n)
+    open(W + '/planted.lean', 'w').write('import Nano.Parser.ParSpec\nimport Nano.Main.Chain\n' + re.sub(r'(?m)^import .*$', '', t + T)); r = lean(W + '/planted.lean', W)
+    assert 'free_rule: 22 wrong' in r.stdout, (k, 'the changed file does not run', r.stdout[-800:], r.stderr[-300:])
     got = set(re.findall(r'FINDING (\w+) wrong', r.stdout)); assert got and (want is None or got == want), (k, got, r.stderr[-500:]); print(f'planted "{k}": {len(got)} wrong programs pass')
 print('free_rule: OK')

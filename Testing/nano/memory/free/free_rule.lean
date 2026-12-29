@@ -53,7 +53,7 @@ def main (a : List String) : IO UInt32 := do
     for (k, p, want) in [("wrong", w, false), ("right", r, true)] do
       let x := serialize p
       let y := C.o41 x
-      if !y.isEmpty && y != x then throw (IO.userError s!"{n}: the check changed the program")
+      if want && !y.isEmpty && y != x then bad := bad + 1; IO.println s!"FINDING {n} {k}: the check changed the program"
       let ok := !y.isEmpty && p.all fun d => C.w33 100000 (serialize [d]) 7 1 8 d.npw.toUInt64 d.id.toUInt64 [] == 1
       if ok != want then bad := bad + 1; IO.println s!"FINDING {n} {k}: accepted = {ok}"
       IO.FS.writeBinFile s!"{a.head!}/{n}.{k}" (bytes x)

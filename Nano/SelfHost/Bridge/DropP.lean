@@ -428,16 +428,17 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
   have F1 := fun (hN : VNum d) (hd : ps.length < 4096) f2 => w39_ok (g := g0 = 0) (z := z) (f2 := f2) hT hd hx40 hx wb hN hA
   have F2 := fun (hg : ¬ g0 = 0) (hN : VNum d) (hd : ps.length < 4096) y f2 f3 m => w38_ok (y := y) (f2 := f2) (f3 := f3) (m := m) hg hT hd hx40 hz hx wa hN
   have F3 := fun f2 y e => obs_o35 x _ (o42 2097152 b f2 0 (u d.nslots)) c (tab0 t f2 ps.length d) y e hA.g6 (hA.g12.trans hi6.symm)
+  have h47 : ∀ f2, w47 x t f2 (u i) (u ps.length) (bsize t) = tab0 t f2 ps.length d := fun f2 => by
+    unfold w47 tab0; generalize o37 16777216 = F37; dsimp only; rw [x2, x5, xg]
   unfold w29 at hr
-  unfold tab0 at F1 F2 F3
-  revert hr F1 F2 F3
-  generalize w41 = F36; generalize o22 16777216 = F22; generalize o50 16777216 = F50; generalize o37 16777216 = F37
+  revert hr F1 F2 F3 h47
+  generalize w41 = F36; generalize o22 16777216 = F22; generalize o50 16777216 = F50; generalize w47 = F37
   generalize o42 2097152 = F42; generalize w19 2097152 = F19; generalize w4 16777216 = F4; generalize w17 16777216 = F17; generalize o40 64 = F40; generalize o40 8 = F8
   generalize o15 16777216 = F15; generalize w39 = F39; generalize w14 = F14; generalize w18 2097152 = F18; generalize w38 = F38; generalize o35 = F35
   revert F36 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35; apply id
-  intro F36 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35 hr F1 F2 F3
+  intro F36 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35 hr F1 F2 F3 h47
   dsimp only at hr
-  rw [h0, x2, x3, x5, h13, xg] at hr
+  rw [h0, x2, x3, x5, h13] at hr
   by_cases hk : (if 1048575 < u d.npw then 1 else if 1048575 < u d.nslots then 1 else if 1048575 < u d.nres then 1 else if u d.nslots < u d.npw then 1 else if 4095 < u ps.length then 1 else k0) = 1
   · rw [ite_eq_left (beq_iff_eq.2 hk)] at hr; subst hr; exact fun h => absurd (err_o5 (by omega)) h
   rw [ite_eq_right (fun h => hk (beq_iff_eq.1 h))] at hr
@@ -457,7 +458,8 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
   generalize F50 f0 (u d.npw) (u d.nslots) = f2 at hr
   replace F1 := F1 f2; replace F3 := F3 f2
   have F2 := fun hg y f3 m => F2 hg y f2 f3 m
-  generalize F37 _ f2 0 (u d.npw) 1 = T1 at hr F1 F2 F3
+  rw [h47 f2] at hr
+  generalize tab0 t f2 ps.length d = T1 at hr F1 F2 F3
   generalize F42 b f2 0 (u d.nslots) = B1 at hr F1 F3
   generalize bset (bset (bset (bset a 1 0) 2 (u d.npw)) 6 (u d.nslots)) 12 (u i + 6) = A at hr F1 F3
   by_cases hg : (g0 &&& (F19 f2 0 (u d.nslots) ||| F4 x (u i + 6) 1) == 1) = true
@@ -478,6 +480,9 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
   subst hr; refine F2 (fun h => ?_) _ _ _
   rw [h, UInt64.zero_and] at hg; exact absurd hg (by decide)
 
+theorem and_ne1 {q : UInt64} : ¬ q &&& 2 = (1 : UInt64) := fun h => by
+  have := congrArg (fun r : UInt64 => r.toNat.testBit 0) h
+  simp at this
 theorem or_ne1 {q : UInt64} : ¬ (4096 : UInt64) ||| q = 1 := fun h => by
   have := congrArg (fun r : UInt64 => r.toNat.testBit 12) h
   simp [Nat.testBit_or, show Nat.testBit 4096 12 = true from rfl, show Nat.testBit 1 12 = false from rfl] at this
@@ -557,7 +562,7 @@ theorem w31_run (x : Buf) : ∀ (n : Nat) (h : Buf) (g : UInt64) {z : Buf}, w31 
     · exact ⟨h, hq.trans e⟩
     · generalize (if (r == 0) = true then 0 else F43 _ _ _ _ _ _ _ _ _ _) = q at e
       split at e
-      · exact absurd (show (0 : UInt64) = 1 from congrArg Prod.snd e) (by decide)
+      · exact absurd (show q &&& 2 = (1 : UInt64) from congrArg Prod.snd e) and_ne1
       · exact ih _ _ e
 
 theorem w31_ok {p : List DefA} (hw : ∀ d ∈ p, WFD d ∧ WA d.body) (hl : (serialize p).length < 2 ^ 40) {h z : Buf} {g : UInt64} (e : w31 1000 (serialize p) h g = (z, 1)) :
@@ -592,6 +597,9 @@ theorem o41_ok {p : List DefA} (hw : ∀ d ∈ p, WFD d ∧ WA d.body) (hl : (se
   obtain ⟨y, q⟩ := q0
   obtain ⟨z, r⟩ := q1
   dsimp only at h ⊢
+  by_cases c0 : (r == 0) = true
+  · rw [ite_eq_left c0] at h; exact absurd rfl h
+  rw [ite_eq_right c0] at h ⊢
   by_cases c1 : ((if (r == 1) = true then (if bsize z < 1073741824 then 1 else 0) else k0) == 1) = true
   · rw [ite_eq_left c1]
     obtain ⟨c2, c3⟩ := ite_yes (beq_iff_eq.1 c1) k0_ne

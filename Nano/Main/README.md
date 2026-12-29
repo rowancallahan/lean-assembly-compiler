@@ -17,20 +17,21 @@ mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) el
 `l10` layout check, `s10` lexer, `t10` desugar, `y16` parser, `u10` numerals, `o41` ownership check, `g41` code
 generator (RV64 bytes). Empty output means the text is rejected.
 
-## Contents (all 22 `.lean` files; `ls Nano/Main/*.lean`)
+## Contents (all 25 `.lean` files; `ls Nano/Main/*.lean`)
 | file | what |
 |---|---|
 | `Prelude.lean` | the primitives of the nano subset (`rd`, `len`, `put`, `Buf`, `bget`, ...), root namespace |
 | `Chain.lean` | constants `k0 k1 k255` and the byte writer `q0` shared by the stages (namespace `C`) |
 | `SemCore.lean` | the meaning `Sem` of a resolved program and `κC`. Imports `ParSpec`, `Nano/Base/OpTab`, `CmpTab`: `Sem` reads the operator and comparison tables |
-| `SemDefs.lean` | driver `mC`, stage props `ParStage` / `LinearK` / `BndP` / `OwnStage` / `BndStage`, driver facts |
+| `SemDefs.lean` | driver `mC`, stage props `ParStage` / `LinearK`, driver facts |
 | `Sem.lean` | lexer facts (`lexes_len`); imports `SemDefs.lean` |
 | `SemSelf.lean` | `Sem` agrees with the older meaning `SemOld` on programs with no self-call |
 | `SemStable.lean` | the depth-indexed self meaning `defMeanR` does not depend on the depth once it is large enough |
 | `NoCapCore.lean` | `NoCap'`, a form of the run premise `ExprSpec.NoCap` stated with the front-end spec relations. Used only by `Nano/Expr/NoCapIff.lean` (`noCap_iff`); no headline statement uses `NoCap'` |
 | `Compile.lean` | source texts `SrcC`, `srcRun`, work bound `spaceC`, `compileC`, `compiler_correctG` (front end) |
-| `DBStageE.lean` | `dbStage`: Gen's field bounds for parsed programs, from the width cap |
-| `ParCapBnd.lean` | parser width cap gives `bndStage`, `capStage` |
+| `Frees.lean` | the frees end to end: the code has the value of the program without them (RISC-V) |
+| `DBStageE.lean` | Gen's field bounds for parsed programs, from the width cap |
+| `ParCapBnd.lean` | parser width cap gives the bounds of a parsed program (`parsed_bnd`) |
 | `HaltFrame.lean` | an address absent at the start stays absent at the finish (machine-independent; imports `Spec.Top` only) |
 | `TopOn.lean` | top theorems over a target: `C_correct_g`, `C_runs_g` (`GTarget`, `GenOKG`); `C_correct_on`, `C_runs_on` (`JTarget`, `GenOK`); `compileGen`, `EncOK`, `compileOn` |
 | `CleanStop.lean` | what a run does when it stops at the capacity (status −2) or lacks work memory (status −1): `StopsWith`, `EndsWith`, `CompileOutcome`; proved over a target: `C_outcome_g`. Reader level: `Main/CleanStop.lean` |

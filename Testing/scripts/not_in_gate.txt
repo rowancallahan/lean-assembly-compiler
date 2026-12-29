@@ -68,7 +68,6 @@ Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks 
 Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
 Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
 Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
-Testing/nano/v2self/own/own_dbg.lean | tool | debugging aid
 Testing/nano/v2self/own/own_run.lean | tool | debugging aid
 Testing/nano/v2self/run/fuzz/run_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/rvtrace.py | tool | debugging aid

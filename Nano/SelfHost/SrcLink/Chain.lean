@@ -100,13 +100,17 @@ import Nano.SelfHost.SrcLink.Data97
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 747160
-def T705 : List Tok := []
-def X704 : List UInt8 := x704
-def W704 : List UInt64 := w704
-def Ls705 : List DefA := []
+def F : Nat := 748256
+def T706 : List Tok := []
+def X705 : List UInt8 := x705
+def W705 : List UInt64 := w705
+def Ls706 : List DefA := []
+def T705 : List Tok := S705 ++ T706
+def Ls705 : List DefA := d705 :: Ls706
 def T704 : List Tok := S704 ++ T705
 def Ls704 : List DefA := d704 :: Ls705
+def X704 : List UInt8 := x704 ++ X705
+def W704 : List UInt64 := w704 ++ W705
 def T703 : List Tok := S703 ++ T704
 def Ls703 : List DefA := d703 :: Ls704
 def X703 : List UInt8 := x703 ++ X704
@@ -3629,5 +3633,6 @@ def D702 : List DefI := D701 ++ [di701]
 def D703 : List DefI := D702 ++ [di702]
 def D704 : List DefI := D703 ++ [di703]
 def D705 : List DefI := D704 ++ [di704]
+def D706 : List DefI := D705 ++ [di705]
 
 end SrcGen

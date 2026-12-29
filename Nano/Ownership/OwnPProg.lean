@@ -1,4 +1,4 @@
-/- Nano/Ownership/OwnPProg: the def level: buffer loops, the def table, `o42`, the program loop `o39` and the stage `o41` (`LinearK`).
+/- Nano/Ownership/OwnPProg: the def level: buffer loops, the def table, `o42` and one verified def (`ver_ok`).  The program and the stage `o41`: Nano/SelfHost/Bridge/DropP, DropTop.
 (parts [OwnP27] … [OwnP30]; each part has its own header comment, marked [OwnPn].) -/
 import Nano.Ownership.OwnPBase
 import Nano.Ownership.OwnSpec

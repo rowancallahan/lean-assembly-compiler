@@ -2,7 +2,7 @@
 specification of the ownership stage `C.o…` (Nano/Ownership/Own.lean) between the parser (Par1) and the code generator
 (Gen).  Why: Gen's BPUSH / BSET / PUT update a buffer IN PLACE, so a program whose meaning (`NanoMain.Sem`, pure)
 reads a buffer after it was passed to a mutating use is miscompiled (Testing/notes/archive/NANO_V2_MAIN.md "FINDING").
-`progOk` rules such programs out.  Proved and used: `NanoMain.LinearK` (Nano/Main/Sem.lean; `OwnP.own_stage`).
+`progOk` rules such programs out.  Proved and used: `NanoMain.LinearK` (Nano/Main/Sem.lean; `NanoMain.stage_ok`).
 
 The resolved AST has no types, so `progOk` takes KINDS (an existential witness, one list per def):
 slot kinds `K` (0 word, 1 owned buffer, 2 read-only buffer = a borrowed parameter); a def's parameter kinds are the first
