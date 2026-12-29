@@ -36,7 +36,7 @@ theorem reg_is {x : UInt64} {n : Nat} (h : x.toNat = n) (k : UInt64) : x = k ↔
 /-- **one turn of the loop**, after its first instruction -/
 theorem turn {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R : Ours (outside F P)) (B : Booted (outside F P) S devs w0) (e1 : S.high = F.high) (e2 : S.step = F.step) {N : Nat} (hN : N + 1 < 2 ^ 55) {w : World} (L : Live F P w0 N w)
     (V : Right F S (theDisk (outside F P) (machine (outside F P) devs)) w.seen) :
-    Leads F P (Right F S (theDisk (outside F P) (machine (outside F P) devs))) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S (theDisk (outside F P) (machine (outside F P) devs)) w'.seen) ⟨turnCode, w.cpu.set 11 (UInt64.ofNat V), w.screen, w.seen⟩ := by
+    Leads F P (Right F S (theDisk (outside F P) (machine (outside F P) devs))) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S (theDisk (outside F P) (machine (outside F P) devs)) w'.seen) ⟨turnCode, w.cpu.set 11 (UInt64.ofNat Code.V), w.screen, w.seen⟩ := by
   generalize hd : theDisk (outside F P) (machine (outside F P) devs) = disk at *
   obtain ⟨code, c, sc, t⟩ := w; obtain ⟨hc, s, r, p, T, D, K⟩ := L; simp only at hc T D K V; subst hc
   have hs : ∀ c, Voice F c.mem → Leads F P (Right F S disk) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S disk w'.seen) ⟨behind stop, c, sc, t⟩ := fun c h => dead A h fun c s => ⟨.inr rfl, V⟩
