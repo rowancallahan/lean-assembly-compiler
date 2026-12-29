@@ -19,8 +19,8 @@ theorem hp2 : ParsesProgram (C.s10 Witness.x2) p2 := by unfold ParsesProgram p2;
 theorem pOf2 : pOf Witness.x2 = some p2 := pOf_eq Witness.w2.1 hp2 (by decide +kernel)
 
 theorem o2 : C.o41 (serialize p2) = serialize p2 := by
-  obtain ⟨p, hp, -, -, ho, -⟩ := Witness.w2.2.1
-  rw [Option.some.inj (hp2.symm.trans hp)]; exact ho
+  obtain ⟨p, hp, hs, -, ho, -⟩ := Witness.w2.2.1
+  rw [Option.some.inj (hp2.symm.trans hp)]; exact ho.trans hs.symm
 /-- ex1 makes one list and gives it back, so nothing is freed: Gen gets the program itself -/
 theorem gOf2 : gOf Witness.x2 = some p2 := by
   have hts : (C.s10 Witness.x2).length < 2 ^ 24 := by decide +kernel
