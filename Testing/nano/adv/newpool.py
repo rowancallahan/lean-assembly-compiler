@@ -2,7 +2,7 @@
 import json, os, random, struct, sys
 sys.argv = ["x"]; import lexgen as X
 from judge import W, J, Pool, batch, comp
-N = {"known": 9999, "wordsym": 9999, "near": 9000, "trivia": 9000, "own": 6000, "symbols": 3000, "numbers": 3000, "spaces": 2000, "root": 5000, "clash": 6000, "cut": 6000, "splice": 6000, "ops": 4000, "deep": 1500, "arms": 6000, "notword": 0}; R = random.Random(1); P = {}; A = {}
+N = {"known": 9999, "wordsym": 9999, "near": 9000, "trivia": 9000, "own": 6000, "symbols": 3000, "numbers": 3000, "spaces": 2000, "root": 5000, "clash": 6000, "cut": 6000, "splice": 6000, "ops": 4000, "deep": 1500, "arms": 6000, "types": 4000, "auto": 2500, "notword": 0}; R = random.Random(1); P = {}; A = {}
 os.makedirs(W, exist_ok=True)
 with Pool(J) as p:
     for f, n in N.items():

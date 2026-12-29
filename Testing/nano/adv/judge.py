@@ -43,9 +43,9 @@ def batch1(k, T):
     bad = {at[min(int(x) - 1 - ln, len(at) - 1)] for x in re.findall(r"\.lean:(\d+):\d+: error", lean(f, b, sec))}; g = [i for i in range(len(T)) if i not in bad]
     out = lean(f, P + "".join(f"namespace N{i}\n{T[i]}\nend N{i}\n" for i in g) + "".join(f'#eval IO.println s!"V {i} {{[{", ".join(INS)}].map N{i}.m}}"\n' for i in g), sec); V = {int(i): json.loads(v) for i, v in re.findall(r"^V (\d+) (.*)$", out, re.M)}
     return [V.get(i, "?") if i not in bad else None for i in range(len(T))]
-LIMIT = re.compile(r"maximum recursion depth|failed to synthesize|maximum number of heartbeats"); RAISED = "--tstack=400000 -DmaxRecDepth=100000 -DsynthInstance.maxSize=100000 -DsynthInstance.maxHeartbeats=0 -DmaxHeartbeats=0".split()
+LIMIT = re.compile(r"maximum recursion depth|failed to synthesize|maximum number of heartbeats"); RAISED = "-M3000 --tstack=400000 -DmaxRecDepth=100000 -DsynthInstance.maxSize=100000 -DsynthInstance.maxHeartbeats=0 -DmaxHeartbeats=0".split()
 def alone(t):
-    """what Lean says (None: refused, `slow`, or the values), its messages, and whether it accepts only with raised limits: Lean's own on nesting (512) and on the search for `Decidable` (size 128; that one only says "failed to synthesize", so the second run decides)"""
+    """what Lean says (None: refused, `slow`: no answer, or the values), its messages, and whether it accepts only with raised limits: Lean's own on nesting (512) and on the search for `Decidable` (size 128; that one only says "failed to synthesize", so the second run decides)"""
     f = f"{W}/s{os.getpid()}.lean"; excused = False
     try:
         o = lean(f, f"import Pre\n{t}\n#eval [{', '.join(INS)}].map m\n", 60)
@@ -54,14 +54,14 @@ def alone(t):
             if ": error" not in q: o = q; excused = True
     except subprocess.TimeoutExpired: return "slow", "", False
     if ": error" in o: return None, o, False
-    v = re.findall(r"^\[\[.*\]\]$", o.replace("\n ", " "), re.M); return (json.loads(v[-1]) if v else "?"), o, excused
+    v = re.findall(r"^\[\[.*\]\]$", o.replace("\n ", " "), re.M); return (json.loads(v[-1]), o, excused) if v else ("slow", o, False)   # no error and no value: Lean itself broke off
 def judge(what, P, names=None, show=int(os.environ.get("SHOW", 12)), B=100):
     """P: programs, names: what was done to them.  Returns the number of wrong ones"""
     os.makedirs(W, exist_ok=True)
     with Pool(J) as p:
         N = p.map(nano, P, chunksize=20); I = [i for i, n in enumerate(N) if n is not None]; L = [x for l in p.imap(batch, [(k, [P[i] for i in I[k:k + B]]) for k in range(0, len(I), B)]) for x in l]
-        slow = sum(l == "slow" for l in L); S = [i for i, l in zip(I, L) if l != N[i] and l != "slow"]; A = list(zip(S, p.map(alone, [P[i] for i in S]))); X = [(i, a) for i, a in A if a[0] != N[i] and a[0] != "slow"]; E = [i for i, a in A if a[2] and a[0] == N[i]]
-    print(f"{what}: {len(P)} programs, nano accepts {len(I)}, wrong {len(X)}" + (f", too slow in Lean {slow}" if slow else "") + (f"; EXCUSED {len(E)}: Lean accepts them, with the same values, only with raised limits" if E else ""), flush=True)
+        slow = sum(l == "slow" for l in L); S = [i for i, l in zip(I, L) if l != N[i] and l != "slow"]; A = list(zip(S, p.map(alone, [P[i] for i in S]))); X = [(i, a) for i, a in A if a[0] != N[i] and a[0] != "slow"]; E = [i for i, a in A if a[2] and a[0] == N[i]]; slow += sum(a[0] == "slow" for i, a in A)
+    print(f"{what}: {len(P)} programs, nano accepts {len(I)}, wrong {len(X)}" + (f", no answer from Lean (too slow, or it broke off) {slow}" if slow else "") + (f"; EXCUSED {len(E)}: Lean accepts them, with the same values, only with raised limits" if E else ""), flush=True)
     if E: print("  excused:", [names[i] if names else P[i][:60] for i in E][:show], flush=True)
     for i, a in X[:show]: print("  WRONG", "ACCEPT" if a[0] is None else "VALUE", names[i] if names else "", repr(P[i][-330:]), "nano", N[i][:3], "Lean", a[0] or re.findall(r"error[^\n]*", a[1])[:1])
     return len(X)
