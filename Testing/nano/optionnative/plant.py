@@ -18,7 +18,8 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "field0": ("TypSpec", "let l := if s.ctrs = [] then s.flds else s.flds.tail\n", "let l := s.flds\n"),
  "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none"),
  "deadnat": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 then ctrW 0 else"),   # the default of a `Nat` field, of a `Buf` field, is a `UInt64`: only `fields` of attack.py finds it
- "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else")}
+ "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else"),
+ "zeros": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 ∨ w = 36 ∨ w = 37 then ctrW 0 else")}   # the rule before 2026-12-29: a `UInt64` 0 for every field; ../deadarm/deadarm.py must find it
 CODE = {"dead": ("Typ", "if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7", "if w == 35 then t315 0 o"),
  "row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
  "zero": ("Typ", "(if w == 3 then t315 0 o else", "(if w == 3 then t26 o 15 else")}
@@ -34,6 +35,8 @@ def build(n, exe, src, f, a, b):
     r = subprocess.run(["lake", "build", exe], cwd=D + "/pkg", capture_output=True, text=True); assert r.returncode == 0, (n, r.stdout[-1500:]); return D, f"{D}/pkg/.lake/build/bin/{exe}"
 def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
+    if n == "zeros":   # only Lean's verdict on arms that never run can show it
+        q = subprocess.run([sys.executable, H + "/../deadarm/deadarm.py", ck, "-", D + "/z", "0"], capture_output=True, text=True); assert q.returncode == 0 or "WRONG ACCEPT (" in q.stdout, q.stderr[-1500:]; return "found by deadarm.py" if q.returncode else None
     for a in (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
         q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
         if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"

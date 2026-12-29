@@ -19,12 +19,17 @@ REC.update({"sum": (SH + M, f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} 
   "sum of types": (P + "inductive C where | r | g\ninductive E where | a (p q : P) (c : C) | b\n" + M, f"P | x:{U} y:{U} | {p} | undefined\nC | r g | {U} | undefined\nE | a(p:P, q:P, c:C) b() | ({U} × ({p} × ({p} × {U}))) | undefined\n"),
   "option": ("def h (o : Option UInt64) : UInt64 := match o with | none => 0 | some x => x\n" + M, H), "option in types": (P + SH + "structure Q where\n  o : Option P\n  s : Option S\n" + M,
     H + f"P | x:{U} y:{U} | {p} | undefined\n" + o("P", p) + f"S | circle(r:{U}) rect(w:{U}, h:{U}) dot() | {T4} | undefined\n" + o("S", T4) + f"Q | o:Option P s:Option S | (({U} × {p}) × ({U} × {T4})) | undefined\n" + o("Q", f"(({U} × {p}) × ({U} × {T4}))"))})
+ZN = "structure ZN where\n  i : Nat\n  u : UInt64\n"; ZJ = "structure ZJ where\n  only : Nat\n"   # fields of type Nat (NAT_STEP3.md, 3c)
+REC.update({"nat": (ZN + ZJ + "structure ZT where\n  s : ZN\n  k j : Nat\n  l : ZJ\n".replace("k j : Nat", "k : Nat\n  j : Nat") + M,
+  f"ZN | i:Nat u:{U} | (Nat × {U}) | undefined\nZJ | only:Nat | Nat | undefined\nZT | s:ZN k:Nat j:Nat l:ZJ | ((Nat × {U}) × (Nat × (Nat × Nat))) | undefined\n"),
+  "nat in use": (ZN + "def f (s : ZN) (k : Nat) : ZN := if s.i < k then { s with i := k } else s\ndef m (x : List UInt8) : List UInt8 := let s : ZN := f ⟨2, rd x 0⟩ 5; put [] s.u\n", f"ZN | i:Nat u:{U} | (Nat × {U}) | undefined\n")})
 NO = ["def m (p : P) : List UInt8 := put [] p.x", "def m (i : List UInt8) : P := ⟨rd i 0, 1⟩", "def m (i : List UInt8) (p : P) : List UInt8 := put [] p.x", "def m (p : P) (i : List UInt8) : List UInt8 := put [] p.x",
   "def m (p : P) : P := p", "def m (i : List UInt8) : R := ⟨⟨1, 2⟩, rd i 0, ⟨3, 4⟩⟩", "def m (w : W) : List UInt8 := put [] w.only", "def m (i : List UInt8) : W := ⟨rd i 0⟩", "def m : Nat → P → List UInt8\n  | 0, p => put [] p.x\n  | n + 1, p => m n p",
   "def m (i : List UInt8) : P × List UInt8 := (⟨1, 2⟩, [])", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; p", "def m (i : List UInt8) : List UInt8 := let p : P := ⟨1, 2⟩; put [] p", "def m (i : List P) : List UInt8 := []", "def m (i : List UInt8) : List P := []"]
 E = "inductive C where | r | g\n"
 NO += [E + s for s in ["def m (c : C) : List UInt8 := match c with | .r => [] | .g => put [] 1", "def m (i : List UInt8) : C := .r", "def m (i : List UInt8) (c : C) : List UInt8 := []", "def m (i : List UInt8) : List UInt8 := C.r", "def m (i : List C) : List UInt8 := []",
   "def m (i : List UInt8) : List C := [.r]"]] + ["def m (p : Bool) : List UInt8 := if p then [] else put [] 1", "def m (i : List UInt8) : Bool := true", "def m (i : List UInt8) : Bool := rd i 0 == 1", "def m (i : List Bool) : List UInt8 := []", "def m (i : List UInt8) : List UInt8 := true"]
+NO += [ZN + ZJ + s for s in ["def m (s : ZN) : List UInt8 := put [] s.u", "def m (i : List UInt8) : ZN := ⟨2, rd i 0⟩", "def m (i : List UInt8) (s : ZN) : List UInt8 := put [] s.u", "def m (i : List UInt8) : ZJ := ⟨2⟩", "def m (s : ZJ) : List UInt8 := []", "def m (n : Nat) : List UInt8 := []", "def m (i : List UInt8) : Nat := 3"]]
 D = chk.S + "/typerec"; shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
 for n, (s, _) in REC.items(): open(f"{D}/{n.replace(' ', '_')}.src", "w").write(s)
 B = "structure O where\n  buf : Buf\n  n : UInt64\nstructure X where\n  o : List UInt8\n  k : UInt64\nstructure Y where\n  only : Buf\n"; L = "structure L where\n  o : List UInt8\n"
