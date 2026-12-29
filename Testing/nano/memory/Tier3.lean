@@ -141,13 +141,11 @@ theorem swap_value (hb κ : Nat) : DefR hb κ [.b] [1] [1]
   | [.w x], [a], _, _ => simp [kOf, W.k] at hk
   | [.b l], [a], _, _ =>
     have ha : σ a.toNat = some l := hv 0 _ _ rfl rfl
-    have hB := (hA.1 _ _ ha).2
-    rw [show UInt64.ofNat a.toNat = a by simp] at hB
+    have hB := hA.buf ha
     obtain ⟨H1, e, hB1, ht, hm⟩ := swap_at hB sp
     rw [e] at hs; simp only [Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
-    have ea : UInt64.ofNat a.toNat = a := by simp
-    refine ⟨upd σ a.toNat (swap01 l), [.b (swap01 l)], rfl, aheap_update hA ha (by rw [ea]; exact hB1) ht (by rw [ea]; exact hm),
-      by omega, by omega, rfl, rfl, ?_, ?_, ?_, grow_upd _ _ _⟩
+    refine ⟨upd σ a.toNat (swap01 l), [.b (swap01 l)], rfl, hA.write ha hB1 ht hm,
+      by omega, by omega, rfl, rfl, ?_, ?_, ?_⟩
     · intro j e x u hj hx hu
       match j with
       | 0 =>
