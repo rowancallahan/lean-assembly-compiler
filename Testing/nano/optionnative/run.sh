@@ -15,13 +15,14 @@ run leanfacts python3 "$H/facts.py" "$O/leanfacts"
 run facts python3 "$H/user.py" "$CH" "$O/facts" facts
 run natural python3 "$H/user.py" "$CH" "$O/natural" natural
 run attack python3 "$H/attack.py" "$CH" "$O/attack"
+run wordtok python3 "$H/../v2self/fuzz/wordtok.py" "$CH" "$O/wordtok"   # words that end in a sign: `value_of%`
 run derive python3 "$H/derive.py" "$CH" "$O/derive"   # `deriving` and other words that nano reads and drops
 run sums python3 "$H/user.py" "$CH" "$O/sums" sums "$(( (E + 1) / 2 ))"
 run grid python3 "$H/user.py" "$CH" "$O/grid" grid "$E"
 run design python3 "$H/grid.py" "$CH" "$O/design" "$((7 * E))"
 run dsums python3 "$H/sums.py" "$CH" "$O/dsums" "$((7 * E))"
 run dnatural python3 "$H/natural.py" "$CH" "$O/dnatural"
-for d in facts natural attack sums grid; do echo "== binary: $d"; python3 "$H/../enumnative/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
+for d in facts natural attack wordtok sums grid; do echo "== binary: $d"; python3 "$H/../enumnative/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
 run front python3 Testing/scripts/front.py "$O/nanorun" Testing/nano/v2self/B2.bin "$O/attack" "$O/natural"   # the same verdict with unrelated declarations in front
 run plant python3 "$H/plant.py" "$O"
 echo "optionnative: OK"

@@ -257,7 +257,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
           | none =>
             if dropKw.contains w then (if declNext 0 rest then some ([], rest) else none)
-            else if rest.head? == some 33 then none   -- `a!` is one name in Lean (`!` may end a name): rejected
+            else if rest.head? == some 33 || rest.head? == some 37 then none   -- `a!` is one name in Lean (`!` may end a name), and `value_of%` one of about 30 words that end in `%`: a word right before `!` or `%` is rejected
             else some ((match kwTable.lookup w with
                    | some k => [k]
                    | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]), rest)

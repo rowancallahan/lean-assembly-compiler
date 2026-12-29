@@ -19,6 +19,7 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none"),
  "deadnat": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 then ctrW 0 else"),   # the default of a `Nat` field, of a `Buf` field, is a `UInt64`: only `fields` of attack.py finds it
  "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else"),
+ "percent": ("Lex2Spec", " || rest.head? == some 37 then none", " then none"),   # `value_of%b` is `value_of`, `%`, `b`: ../v2self/fuzz/wordtok.py must find it
  "zeros": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 ∨ w = 36 ∨ w = 37 then ctrW 0 else")}   # the rule before 2026-12-29: a `UInt64` 0 for every field; ../deadarm/deadarm.py must find it
 CODE = {"dead": ("Typ", "if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7", "if w == 35 then t315 0 o"),
  "row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
@@ -37,7 +38,7 @@ def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
     if n == "zeros":   # only Lean's verdict on arms that never run can show it
         q = subprocess.run([sys.executable, H + "/../deadarm/deadarm.py", ck, "-", D + "/z", "0"], capture_output=True, text=True); assert q.returncode == 0 or "WRONG ACCEPT (" in q.stdout, q.stderr[-1500:]; return "found by deadarm.py" if q.returncode else None
-    for a in (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
+    for a in (["../v2self/fuzz/wordtok.py", ck, D + "/w"],) if n == "percent" else (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
         q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
         if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"
 def code(n):

@@ -545,6 +545,9 @@ def s84 (x : List UInt8) (p e : UInt64) : UInt64 :=
 -- (the output of the layout scan `l28`, Nano/Lexer/Lay.lean); `j`: the next of them.  1 = `p` is that offset
 def s44 (w : Buf) (j p : UInt64) : UInt64 := if j + 1 < bsize w then (if bget w j == p then 1 else 0) else 0
 
+-- the byte at p is `!` or `%`: after a word it makes another word of Lean's (`a!`, `value_of%`)
+def s89 (x : List UInt8) (p : UInt64) : UInt64 := if rd x p == 33 then 1 else if rd x p == 37 then 1 else 0
+
 def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
   | 0, x, p, o, w, j => bnew
   | n + 1, x, p, o, w, j =>
@@ -559,7 +562,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 91 then (if j + 1 == bsize w then o else bnew)
     else if k == 90 then s9 n x (p + 1) o w j
     else if k == 5 then if s28 (len' x) x p (s5 x p k) 0 == 1 then s9 n x (s5 x p k) (s8 (s6 (len' x) x p (s5 x p k) 0) (q0 o 5)) w j else bnew
-    else if k == 14 then if rd x (s5 x p k) == 33 then bnew else if s84 x p (s5 x p k) == 0 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j else bnew
+    else if k == 14 then if s89 x (s5 x p k) == 1 then bnew else if s84 x p (s5 x p k) == 0 then s9 n x (s5 x p k) (s7 (len' x) x p (s5 x p k) (q0 o 14)) w j else bnew
     else if k == 94 then s9 n x (s12 (len' x) x (p + 2) 10) o w j
     else if k == 99 then s9 n x (p + 2) (q0 o 17) w j
     else if s23 k == 1 then
@@ -582,7 +585,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
     else if k == 96 then if s14 (len' x) x (p + 2) 0 0 == 0 then bnew
       else if s17 x (s14 (len' x) x (p + 2) 0 0) 1 == 1 then s9 n x (s14 (len' x) x (p + 2) 0 0) o w j
       else bnew
-    else if rd x (s5 x p k) == 33 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
+    else if s89 x (s5 x p k) == 1 then if s0 (rd x p) == 1 then bnew else s9 n x (s5 x p k) (q0 o k) w j
     else s9 n x (s5 x p k) (q0 o k) w j
 
 -- the raw lexer: no `;` is put in (`s10`, Nano/Lexer/Lay.lean, is the lexer the driver calls: it handles a `let` without `;`)

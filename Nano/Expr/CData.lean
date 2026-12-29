@@ -50,6 +50,7 @@ def ds : List DefI := [
   ⟨[115, 56, 51], [(.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw), (.sh .uw)], .uw, false, 5, 0⟩,
   ⟨[115, 56, 52], [.inp, (.sh .uw), (.sh .uw)], .uw, false, 2, 0⟩,
   ⟨[115, 52, 52], [(.sh .bf), (.sh .uw), (.sh .uw)], .uw, false, 3, 0⟩,
+  ⟨[115, 56, 57], [.inp, (.sh .uw)], .uw, false, 1, 0⟩,
   ⟨[115, 57], [.fuel, .inp, (.sh .uw), (.sh .bf), (.sh .bf), (.sh .uw)], .bf, false, 5, 0⟩,
   ⟨[115, 52, 51], [.inp], .bf, false, 0, 0⟩,
   ⟨[108, 50], [(.sh .uw)], .uw, false, 1, 0⟩,
