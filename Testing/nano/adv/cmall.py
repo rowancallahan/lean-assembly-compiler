@@ -8,8 +8,8 @@ from judge import H, W, batch, comp, nano
 SRC = open(H + "/../v2self/self_S_input.txt").read(); A = r"(?:\([^()]*\)|[a-z0-9]+(?: (?:\([^()]*\)|[a-z0-9]+))*)"
 C = list(re.finditer(rf"if ({A.replace(')*)', ')*?)')}) (==|<|≤|!=) ({A}) then", SRC)); JX = open(H + "/jxself.x86", "rb").read
 POOL = json.load(open("pool.json")); Q = json.load(open("pool_lean.json")) if os.path.exists("pool_lean.json") else None; GATE = json.load(open("gate.json"))
-def many(x, pack):
-    r = subprocess.run([H + "/many", x, pack], capture_output=True, check=True).stdout; return struct.unpack(f"<{len(r) // 8}Q", r)
+def many(x, pack, n=30):
+    r = subprocess.run([H + "/many", x, pack, str(n)], capture_output=True, check=True).stdout; return struct.unpack(f"<{len(r) // 8}Q", r)
 def pack(f, T): open(f, "wb").write(b"".join(struct.pack("<I", len(t.encode())) + t.encode() for t in T))
 def texts(f):
     b = open(f, "rb").read(); i = 0; T = []
@@ -22,10 +22,12 @@ def trial(a):
     try: rv = subprocess.run([H + "/shim", H + "/cur.x86"], input=(SRC[:m.start()] + new + SRC[m.end():]).encode(), capture_output=True, timeout=10).stdout
     except subprocess.TimeoutExpired: rv = b""
     if len(rv) < 1000: return o + ["no compiler", ""]
-    open(f, "wb").write(subprocess.run([H + "/shim", H + "/jxself.x86"], input=rv, capture_output=True).stdout); R = many(f, "right.pack")
+    open(f, "wb").write(subprocess.run([H + "/shim", H + "/jxself.x86"], input=rv, capture_output=True).stdout); R = many(f, "right.pack", 0)
     if any(r != g for r, g in zip(R, RIGHT)): return o + ["ordinary", next(i for i, (r, g) in enumerate(zip(R, RIGHT)) if r != g)]
+    R = many(f, "gate_right.pack", 0)
+    if any(r != g for r, g in zip(R, RIGHT2)): return o + ["gate:right", next(i for i, (r, g) in enumerate(zip(R, RIGHT2)) if r != g)]
     more = 0
-    for p, L, nm in (("wrong.pack", QL, None), *[(f"gate{j}.pack", [g[1] for g in GATE[j::4]], [g[0] for g in GATE[j::4]]) for j in range(4)]):
+    for p, L, nm in (("wrong.pack", QL, None), *[(f"gate{j}.pack", [GATE[i][1] for i in PART[j]], [GATE[i][0] for i in PART[j]]) for j in range(2)]):
         T = None
         for i, r in enumerate(many(f, p)):
             if r < 2: continue   # a crash or a loop of a broken compiler is no answer
@@ -33,14 +35,12 @@ def trial(a):
             if L[i] != "slow":
                 T = T or texts(p); more += 1
                 if more < 40 and val(f, T[i]) != L[i]: return o + ["attack" if nm is None else "gate:" + nm[i], i]
-    R = many(f, "gate_right.pack")
-    if any(r != g for r, g in zip(R, RIGHT2)): return o + ["gate:right", next(i for i, (r, g) in enumerate(zip(R, RIGHT2)) if r != g)]
     return o + ["more" if more else "UNNOTICED", more or ""]
 if __name__ == "__main__":
     good = json.load(open("good.json")); right = [t for t, g in zip(POOL, good) if g]; wrong = [t for t, g in zip(POOL, good) if not g]; pack("right.pack", right); pack("wrong.pack", wrong)
     if not os.path.exists("wrong_lean.json"):
         with Pool(4) as p: json.dump([x for l in p.imap(batch, [(k, wrong[k:k + 100]) for k in range(0, len(wrong), 100)]) for x in l], open("wrong_lean.json", "w"))
-    QL = json.load(open("wrong_lean.json")); assert len(QL) == len(wrong); G = texts("gate.pack"); assert len(G) == len(GATE); [pack(f"gate{j}.pack", G[j::4]) for j in range(4)]
+    QL = json.load(open("wrong_lean.json")); assert len(QL) == len(wrong); G = texts("gate.pack"); assert len(G) == len(GATE); PART = [[i for i, g in enumerate(GATE) if g[0] in ("dump", "kw_probe")], [i for i, g in enumerate(GATE) if g[0] not in ("dump", "kw_probe")][:6000]]; [pack(f"gate{j}.pack", [G[i] for i in p]) for j, p in enumerate(PART)]
     RIGHT2 = many(H + "/cur.x86", "gate_right.pack"); assert min(RIGHT2) > 1; RIGHT = many(H + "/cur.x86", "right.pack"); assert min(RIGHT) > 1; assert not any(many(H + "/cur.x86", "wrong.pack"))
     J = [(k, w) for k in range(len(C)) for w in ("true", "false")]; e, f = [int(x) for x in sys.argv[2:4]] + [1, 0][len(sys.argv) - 2:]; J = J[f::e]; out = sys.argv[1]; done = sum(1 for _ in open(out)) if os.path.exists(out) else 0; print(len(J), "trials,", done, "done", flush=True)
     with Pool(int(os.environ.get("J", 4))) as p, open(out, "a") as g:

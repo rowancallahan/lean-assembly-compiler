@@ -8,6 +8,7 @@ wordsym  tokens that are a word and a symbol (`clear%`, `sepBy(`, `s!`): the wor
 symbols  every symbol token of Lean, Unicode included, put in front of, behind, or for each token of the programs `small`
 own      each of nano's own words and symbols for, or in front of, each token; each token left out; neighbours exchanged
 near     each word and symbol of nano with one letter or byte changed (`structurf`, `Δ` for `λ`)
+trivia   white space, comments, doc comments, attributes, private, section and namespace: one in every gap of 4 programs, two in a row between declarations; names of sections and namespaces
 spaces   one or two spaces taken out of the programs `wide`, every kind of neighbours
 numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
 chars    a character put in, left out, exchanged at a random place of the programs `wide` (EVERY: how many, FROM: seed)
@@ -78,6 +79,30 @@ def near():
                 for v in (t[:i] + c + t[i + 1:], t[:i] + t[i + 1:], t[:i] + c + t[i:]):
                     for b in B: P[b.replace(t, v, 1)] = f"{t}, {v}"
     return P
+TRIV = [" ", "\n", "\t", "\r", "\r\n", "\r\n\r\n", " \r", "\f", "\v", "\0", "\u00a0", "\u200b", "\ufeff", "-- c\n", "--\n", "-- c", "--", "-- c\r\n", "-- c\r", "-- \t c\n", "-- /- \n", "-- -/\n", "/- c -/", "/-c-/", "/--/", "/-/", "/- -/", "/---/", "/- /- n -/ -/", "/- /- n -/", "/- n -/ -/", "/-/-n-/-/", "/- /- /- -/ -/ -/", "/- - / -/", "/- -/-/",
+ "/- -- -/", "/- -- -/\n", "/-\n-/", "/-\t-/", "/-\r-/", "/-\r\n-/", "/- λ × -/", "/- \" -/", "/-", "/- a", "-/", "- /", "/", "-", "/-- d -/", "/--d-/", "/-- d\n e -/", "/-- d", "/-- /- n -/ -/", "/-- /- n -/", "/-- -- -/", "/-- d -/ /-- e -/", "/-- d -/ /-! e -/", "/-! d -/ /-- e -/", "/-! d -/", "/-!-/", "/-!d-/", "/-! /- n -/ -/", "/-! d",
+ "@[inline]", "@[ inline ]", "@[inline,noinline]", "@[inline, inline]", "@[inline,]", "@[]", "@[ ]", "@[,inline]", "@[inline noinline]", "@[noinline]", "@[specialize]", "@[always_inline]", "@[inlin]", "@[inlinE]", "@[specializE]", "@[specialixe]", "@[noinlinX]", "@[macro_inline]", "@[reducible]", "@[simp]", "@[inline", "@[inline\n]", "@[inline\t]", "@[\ninline]", "@[inline -- c\n]", "@[inline /- c -/]", "@[/- c -/ inline]", "@ [inline]", "@[inline] @[inline]", "@[inline] /-- d -/", "/-- d -/ @[inline]", "/-- d -/ @[inline] private", "@[inline] private", "private @[inline]", "private", "private private", "private /-- d -/", "/-- d -/ private", "/-- d -/ -- c\n", "/-- d -/ /- c -/", "@[inline] -- c\n", "@[inline] /- c -/",
+ "section", "section\nend", "end", "end\nsection", "section S\nend S", "section S\nend", "section\nend S", "section S\nend T", "section\nsection\nend\nend", "section A\nsection B\nend B\nend A", "section A\nsection B\nend A\nend B", "namespace N\nend N", "namespace N\nend", "namespace\nend", "namespace N\nend M", "namespace N\nnamespace M\nend M\nend N", "namespace N\nsection\nend\nend N", "namespace N\nsection\nend N\nend", "/-- d -/ section\nend", "/-- d -/ namespace N\nend N", "/-! d -/ section\nend", "@[inline] section\nend", "private section\nend"]
+NAMES = "S s S1 S_ _S S' s1 Int Int8 Int32 Int8x Intx8 In8 int8 Inu8 Jnt8 Imt8 Float Float32 Float64 Float3x Floaf32 Floot32 Flaat32 Fmoat32 Gloat32 float32 FLOAT32 Nat Nat8 Bool Bool1 UInt8 UInt64 UInt16 UInt3 List Fin Fin8 Char String Type Prop Sort Main main rec inst instS instAdd A.B S.1 S.s 3 3S 0 end def section namespace private open in where structure x n i0 Buf rd len len' λ α é N₁ «N» S! S? N%".split()
+def trivia():
+    P = {}; O = {" ": " ", "\n": "\n"}
+    X = [G + "a + b\n" + M, "def f (a : UInt64) : UInt64 := a + 1\n" + G + "let c := f a; c - b\n" + M, "def l : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => l n (a + 1)\n" + G + "match l 3 a with\n  | 3 => b\n  | _ => a\n" + M, "structure Q where\n  x : UInt64\n  y : UInt64\ninductive C where\n  | red | blue\nderiving DecidableEq\n" + G + "let p : Q := ⟨a, b⟩\n  let c := C.red\n  if c == .red then p.x else p.y\n" + M]
+    for b in X:
+        m = toks(b); E = {0, len(b)} | {x.start() for x in m} | {x.end() for x in m}
+        for t in TRIV:
+            for i in E:
+                for l in ("", " ", "\n"):
+                    for r in ("", " ", "\n"): P.setdefault(b[:i] + l + t + r + b[i:], repr(t))
+    Y = [G + "a + b\n", "def f (a : UInt64) : UInt64 := a + 1\n" + G + "f a\n"]
+    for t in TRIV:
+        for u in TRIV:
+            for s in (" ", "\n"): P.setdefault(f"{t}{s}{u}\n{Y[0]}{M}", repr((t, u))); P.setdefault(f"{Y[0]}{t}{s}{u}\n{M}", repr((t, u, "between"))); P.setdefault(f"{Y[0]}{M}{t}{s}{u}", repr((t, u, "at the end")))
+    for a in NAMES:
+        for z in NAMES if a in ("S", "Int8", "N") else (a, "", a + "x", a[:-1], a.swapcase()):
+            for w in ("section", "namespace"):
+                for g in (" ", "  ", "\n", " /- c -/ ", "\t", "\r\n"): P.setdefault(f"{w}{g}{a}\ndef f (a : UInt64) : UInt64 := a + 1\nend{g}{z}\n{Y[0]}{M}", f"{w} {a} end {z}"); P.setdefault(f"{Y[0]}{w}{g}{a}\nend{g}{z}\n{M}", f"{w} {a} end {z}")
+                P.setdefault(f"{w} {a}\ndef f (a : UInt64) : UInt64 := a + 1\nend {z}\n{G}{a}.f a\n{M}", f"{w} {a} end {z}, {a}.f"); P.setdefault(f"{w} {a}\n{Y[1]}end {z}\n{M}", f"{w} {a}, g used behind"); P.setdefault(f"{w} {a}\n{Y[1]}{M}end {z}\n", f"{w} {a} around")
+    return {p: n for p, n in P.items() if len(p) < 4000}
 def spaces():
     P = {}
     for b in BASE["small"] + BASE["wide"]:
@@ -119,10 +144,10 @@ def known():
 def part(f, every=1, first=0):
     if f == "words": return words()
     P = chars(every, first) if f == "chars" else globals()[f](); L = [p for p in P if p not in SAME][0 if f == "chars" else first::1 if f == "chars" else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own near spaces numbers chars".split()
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own near trivia spaces numbers chars".split()
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("near", 5), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
     elif a == "full": bad = [f for f in PARTS[:-1] if part(f)] + (["chars"] if part("chars", 100000, seed) else [])
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)
