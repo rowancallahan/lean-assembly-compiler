@@ -401,6 +401,10 @@ s_structnative() {  # structures in nano's own front end vs Lean and B2.bin, abo
   Testing/nano/structnative/run.sh "$W/structnative" "$SEED" | tee "$W/structnative.out"
   grep -q '^structnative: OK$' "$W/structnative.out"
 }
+s_deadarm() {  # a field of every type used as every type in arms that never run, vs Lean and B2.bin: about 1000 programs, under a minute (Testing/nano/deadarm; EVERY=1 there: all 405,328)
+  gcc -O2 -o "$W/nanorun_da" Testing/nano/v2self/run/nanorun.c
+  python3 Testing/nano/deadarm/deadarm.py "$W/nanorun_da" $V/B2.bin "$W/deadarm" 0
+}
 s_crossnative() {  # Nat, structures, enums, Bool and Buf fields together vs Lean, the rules and B2.bin, about 12 min (Testing/nano/crossnative)
   Testing/nano/crossnative/run.sh "$W/crossnative" "$SEED" | tee "$W/crossnative.out"
   grep -q '^crossnative: OK$' "$W/crossnative.out"
@@ -492,6 +496,7 @@ step structnative s_structnative
 step enumnative s_enumnative
 step optionnative s_optionnative
 step crossnative s_crossnative
+step deadarm s_deadarm
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift
