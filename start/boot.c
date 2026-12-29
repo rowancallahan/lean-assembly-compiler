@@ -23,10 +23,12 @@ static u8 *mem, *tramp; static u64 newcr3;
 #include "loop.h"
 #include "programs.h"      /* made by build.sh: programs[14], a start and an end each, and font */
 
-extern u8 t0[], t1[];
+extern u8 t0[], t1[], back[];
+/* nano's theorem wants the address to return to between 2 and 3 GiB, outside the program and its data, and a multiple of 4: there lies a jump to `back` */
+#define RETURN (mem + 112 * MB)
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
   " mov %cr3, %rax\n mov %rax, 2f(%rip)\n mov %rcx, %rsi\n mov %rdx, %cr3\n mov $0x81000000, %edi\n mov $0x88000000, %edx\n mov %r8, %rsp\n mov $0x82000000, %r8d\n"
-  " lea 1f(%rip), %r15\n mov $0x80000000, %eax\n jmp *%rax\n1: mov 2f(%rip), %rax\n mov %rax, %cr3\n mov %rbx, %rsp\n mov %rsi, 3f(%rip)\n mov %rdi, %rax\n"
+  " mov $0x87000000, %r15d\n mov $0x80000000, %eax\n jmp *%rax\nback: mov 2f(%rip), %rax\n mov %rax, %cr3\n mov %rbx, %rsp\n mov %rsi, 3f(%rip)\n mov %rdi, %rax\n"
   " popfq\n pop %r15\n pop %r14\n pop %r13\n pop %r12\n pop %rsi\n pop %rdi\n pop %rbp\n pop %rbx\n ret\n.balign 8\n2: .quad 0\n3: .quad 0\nt1:\n");
 static u64 take(u64 pages, u64 below) { u64 a = below; MUST(FN(40, u32, u32, u64, u64 *)(1, 2, pages, &a) == 0); return a; }   /* AllocatePages: anywhere below, LoaderData */
 static void setup(void) {
@@ -38,6 +40,7 @@ static void setup(void) {
   memcpy(t, l4, 4096); memcpy(t + 512, l3, 4096); memset(t + 1024, 0, 4096); t[0] = (u64)(t + 512) | 3; t[512 + 2] = (u64)(t + 1024) | 3;
   for (int i = 0; i < PIECE / 2; i++) t[1024 + i] = (u64)mem + i * 2ULL * MB | 0x83;      /* 2 MiB pages; everything else in that gigabyte faults */
   newcr3 = (u64)t; tramp = (u8 *)(t + 1536); MUST(t1 - t0 < 4096); memcpy(tramp, t0, t1 - t0);
+  u64 to = (u64)tramp + (back - t0); MUST(to < 0x80000000ULL); RETURN[0] = 0xB8; *(u32 *)(RETURN + 1) = to; RETURN[5] = 0xFF; RETURN[6] = 0xE0;      /* mov $to, %eax; jmp *%rax */
 }
 static u64 run(int k, u64 n) {      /* program k on the n bytes at IN -> the length of what it leaves at OUT */
   MUST(n <= MB); memcpy(mem, programs[k].code, programs[k].end - programs[k].code);
