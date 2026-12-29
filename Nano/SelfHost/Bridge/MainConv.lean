@@ -229,6 +229,11 @@ theorem defS_mo {p nl : Nat} {Sb : SemW} (hb : ∀ env, Mo (Sb env)) (args : Lis
 
 theorem dflt_mo (a : List UInt64) : Mo (dflt a) := fun _ _ _ _ h => by simp [dflt] at h
 
+theorem MoX.mo {α : Type} {S : Nat → Hp → Except Fail α} (h : MoX S) : Mo (fun sp H => toO (S sp H)) := by
+  intro sp sp' H r e h1 h2
+  dsimp only at e ⊢
+  rw [h sp sp' H h1 h2 (fun q => by rw [q] at e; cases e)]; exact e
+
 theorem semAt_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (args : List UInt64), Mo (semAt P ds k args)
   | k, args => by
     -- G5: every self-call depth
@@ -253,7 +258,9 @@ theorem semAt_mo (P : Templates.PC) (ds : List ParSpec.DefA) : ∀ (k : Nat) (ar
         · split
           · exact ih b
           · exact dflt_mo b
-    rw [semAt_eq]; exact hD _ args
+    cases ho : P.ov k with
+    | some g => rw [semAt_ov P ds ho]; exact MoX.mo (g.mo _ _)
+    | none => rw [semAt_eq P ds ho]; exact hD _ args
 termination_by k => k
 
 /-- G5: def k's semantics at every self-call depth is monotone in the stack bound -/
@@ -1299,10 +1306,14 @@ theorem def_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
 
 /- [MainConv7] the converse bridge — the program: every def meets both contracts, and when `SemF`
 succeeds, main's E semantics succeeds given enough room (`main_ex`). -/
+/-- with enough room the routines succeed where the defs do -/
+abbrev OvEx (ov : Nat → Option HandRun) (κ : Nat) := OvP (fun hb g sg Pk _ f => DefEx hb κ sg.1 Pk f (oD (g.run hb))) ov κ
+
 /-- **every def meets its contract** (by induction over the program, O's walk accumulating parameter / result kinds) -/
 theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40) :
+    (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
+    (hv : OvR P.ov P.κ inp ds) (hve : OvEx P.ov P.κ inp ds) :
     ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧
       OwnSpec.progI ((ds.take n).map OwnSpec.isId) ps rs (Ks.drop n) (ds.drop n) = true ∧
       ∀ i, i < n → ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
@@ -1370,7 +1381,7 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           obtain ⟨R0, h0, h01, -⟩ := hall i hi'
           rw [hi] at h0; cases h0; exact h01 x hx
         · exact hR1 x hx⟩
-      have hW := fun f g => (⟨hW0, ids_run P inp hts (by omega) f g⟩ : RsX (cxf f) (Kg g) oc (sigs.take (n + 1)))
+      have hW := fun f g => (⟨hW0, ids_run P inp (fun k g h => (hv k g h).1) hts (by omega) f g⟩ : RsX (cxf f) (Kg g) oc (sigs.take (n + 1)))
       have hK2' : ∀ s, oc.K.getD s 0 ≤ 2 := fun s => by
         show K.getD s 0 ≤ 2
         rw [List.getD_eq_getElem?_getD]
@@ -1469,8 +1480,15 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           refine ⟨_, hmg, ?_⟩
           rw [show sigs.getD i ([], []) = sigs[i] by simp [List.getD_eq_getElem?_getD,
             List.getElem?_eq_getElem hsn], hKn, hda]
-          refine fun hgi => ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws H res a1 a2 a3 a4 a5 hf => ?_⟩
-          · rw [semAt_eq, hda] at hs
+          intro hgi
+          cases ho : P.ov i with
+          | some g =>
+            rw [semAt_ov P ds ho]
+            exact ⟨(hv i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩),
+              (hve i g ho).2 P.hb _ G _ _ R _ (by rw [hda]; exact ⟨TyGDef.tru ⟨t1, t2, t3, t4⟩ hgi, ⟨_, ps, rs, K, hpl, hd, hK2 K hKmem, rfl⟩, _, rfl⟩)⟩
+          | none =>
+          refine ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws H res a1 a2 a3 a4 a5 hf => ?_⟩
+          · rw [semAt_eq P ds ho, hda] at hs
             have hdep := depth_match (σ := σ) (P := K.take ds[i].npw) ⟨t1, t2, t3, t4⟩ a4 a5
             simp only [defMeanXF, hdep]
             exact (hJ hgi _).1 σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs
@@ -1478,7 +1496,7 @@ theorem prog_both (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
             simp only [defMeanXF, hdep] at hf
             have E := (hJ hgi _).2 σ args ws H res a1 a2 a3 a4 a5 hf
             obtain ⟨N, hN⟩ := E
-            exact ⟨N, fun sp h1 h2 => by rw [semAt_eq, hda]; exact hN sp h1 h2⟩
+            exact ⟨N, fun sp h1 h2 => by rw [semAt_eq P ds ho, hda]; exact hN sp h1 h2⟩
     · simp at hpo
 
 /-- **main, existence**: if `SemF` succeeds, then from any well-formed heap above `hb`, main's E semantics succeeds
@@ -1486,7 +1504,7 @@ given enough room, and its result is what `SemF` returns -/
 theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64) (hκ : P.κ < 2 ^ 40)
-    (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (y : List UInt8) (hS : SemF P.κ ds inp = .ok y) :
+    (hv : OvR P.ov P.κ inp ds) (hve : OvEx P.ov P.κ inp ds) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (y : List UInt8) (hS : SemF P.κ ds inp = .ok y) :
     ∃ N, ∀ sp, H.top + N ≤ sp → sp < 2 ^ 62 → ∃ a l H', semAt P ds (ds.length - 1) [] sp H = some ([a], H') ∧
       BufAt P.hb P.κ H' a l ∧ y = l.map UInt64.toUInt8 := by
   obtain ⟨hsl, hts, hlast, hgm⟩ := id hTy
@@ -1495,7 +1513,7 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
   have hk : ds.length - 1 < ds.length := by omega
   have hsk : sigs[ds.length - 1]? = some ([], [.b]) := by
     rw [List.getLast?_eq_getElem?] at hlast; rw [← hsl]; exact hlast
-  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_both P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ ds.length (Nat.le_refl _)
+  obtain ⟨ps, rs, -, -, -, hall⟩ := prog_both P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hκ hv hve ds.length (Nat.le_refl _)
   obtain ⟨R, -, -, -, -, f, hf, hgg⟩ := hall (ds.length - 1) hk; obtain ⟨-, hDE⟩ := hgg hgm
   have hsg : sigs.getD (ds.length - 1) ([], []) = ([], [.b]) := by simp [List.getD_eq_getElem?_getD, hsk]
   rw [hsg] at hDE
@@ -1518,7 +1536,7 @@ theorem main_ex (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (K
   obtain ⟨N, hN⟩ := hDE _ [] [] H res hA0 hA0.top.1 hA0.top.2 rfl hAr hres
   refine ⟨N, fun sp h1 h2 => ?_⟩
   obtain ⟨⟨vs, H'⟩, hs⟩ := hN sp h1 h2
-  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil sp H vs H' hA0 hs
+  obtain ⟨a, l, rfl, hb, hS'⟩ := main_bridge P ds sigs Ks inp hTy hO hK2 hc29 hinp hil hv sp H vs H' hA0 hs
   rw [hS] at hS'
   exact ⟨a, l, H', hs, hb, by cases hS'; rfl⟩
 
@@ -1568,17 +1586,17 @@ end
 
 /-- `semAt` does not depend on the def table T -/
 theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
-    ∀ k, semAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k = semAt P ds k := by
+    ∀ k, semAt { P with T := T' } ds k = semAt P ds k := by
   intro k
   induction k using Nat.strongRecOn with
   | _ k ih =>
     -- G5: at every self-call depth
-    have hD : ∀ j, semAtD ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k j = semAtD P ds k j := by
+    have hD : ∀ j, semAtD { P with T := T' } ds k j = semAtD P ds k j := by
       intro j
       induction j with
       | zero =>
         rw [semAtD_zero, semAtD_zero]
-        have e : scAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k = { scAt P ds k with T := T' } := by
+        have e : scAt { P with T := T' } ds k = { scAt P ds k with T := T' } := by
           simp only [scAt, scW]
           congr 1
           funext n
@@ -1588,9 +1606,9 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
         rw [e, sv_T]
       | succ j ihj =>
         rw [semAtD_succ, semAtD_succ]
-        have e : scW ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k
-              (fun n => if _h : n < k then semAt ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds n else dflt)
-              (semAtD ⟨P.κ, P.hb, P.c29, P.inp, T'⟩ ds k j) =
+        have e : scW { P with T := T' } ds k
+              (fun n => if _h : n < k then semAt { P with T := T' } ds n else dflt)
+              (semAtD { P with T := T' } ds k j) =
             { scW P ds k (fun n => if _h : n < k then semAt P ds n else dflt) (semAtD P ds k j) with T := T' } := by
           simp only [scW]
           congr 1
@@ -1599,8 +1617,11 @@ theorem semAt_T (P : Templates.PC) (T' : Nat → Nat) (ds : List ParSpec.DefA) :
           · simp only [h, ite_true]; exact ih n h
           · simp only [h, ite_false, ihj]
         rw [e, sv_T]
+    cases ho : P.ov k with
+    | some g => rw [semAt_ov P ds ho, semAt_ov { P with T := T' } ds ho]
+    | none =>
     funext xs
-    rw [semAt_eq, semAt_eq, hD]
+    rw [semAt_eq P ds ho, semAt_eq { P with T := T' } ds ho, hD]
 
 /-- finitely many monotone bounds have a common bound -/
 theorem unif_fin (Q : Nat → Nat → Prop) (hmono : ∀ b N N', N ≤ N' → Q b N → Q b N') :
@@ -1620,27 +1641,28 @@ the def table) makes main's E semantics succeed with `SemF`'s result, from the e
 top at the block's end rounded down to 8 -/
 theorem main_room (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
     (hTy : TyGProg ds sigs G) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hil : inp.length < 2 ^ 64) (κ : Nat) (hκ : κ < 2 ^ 40) (y : List UInt8) (hS : SemF κ ds inp = .ok y) :
+    (hil : inp.length < 2 ^ 64) (κ : Nat) (hκ : κ < 2 ^ 40) (y : List UInt8) (hS : SemF κ ds inp = .ok y)
+    (ov : Nat → Option HandRun) (hv : OvR ov κ inp ds) (hve : OvEx ov κ inp ds) :
     ∃ R, ∀ (P : Templates.PC) (base len : Nat), P.κ = κ → P.hb = base + 16 → P.c29 = UInt64.ofNat inp.length →
-      P.inp = inpW inp → base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
+      P.inp = inpW inp → P.ov = ov → base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
       ∃ a l H', semAt P ds (ds.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
         BufAt P.hb P.κ H' a l ∧ y = l.map UInt64.toUInt8 := by
-  let P0 : Nat → Templates.PC := fun b => ⟨κ, b + 16, UInt64.ofNat inp.length, inpW inp, fun _ => 0⟩
+  let P0 : Nat → Templates.PC := fun b => ⟨κ, b + 16, UInt64.ofNat inp.length, inpW inp, fun _ => 0, ov⟩
   let Q : Nat → Nat → Prop := fun b N => ∀ len, b % 8 = 0 → b + len ≤ 2 ^ 32 → N ≤ len →
     ∃ a l H', semAt (P0 b) ds (ds.length - 1) [] ((b + len) / 8 * 8) (startH (b + 16)) = some ([a], H') ∧
       BufAt (P0 b).hb (P0 b).κ H' a l ∧ y = l.map UInt64.toUInt8
   have hmono : ∀ b N N', N ≤ N' → Q b N → Q b N' := fun b N N' hle hQ len h1 h2 h3 => hQ len h1 h2 (by omega)
   obtain ⟨R, hR⟩ := unif_fin Q hmono (2 ^ 32 + 1) (fun b hb0 => by
     by_cases h8 : b % 8 = 0
-    · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ (startH (b + 16))
+    · obtain ⟨N, hN⟩ := main_ex (P0 b) ds sigs Ks inp hTy hO hK2 rfl rfl hil hκ hv hve (startH (b + 16))
         (AHeap.start (hb := b + 16) (by omega) (by omega) hκ (by omega)) y hS
       refine ⟨N + 32, fun len _ h2 h3 => hN _ ?_ ?_⟩
       · show b + 16 + 8 + N ≤ (b + len) / 8 * 8; omega
       · omega
     · exact ⟨0, fun len h1 => absurd h1 h8⟩)
-  refine ⟨R, fun P base len e1 e2 e3 e4 h8 h2 h3 => ?_⟩
-  have hP : P = ⟨(P0 base).κ, (P0 base).hb, (P0 base).c29, (P0 base).inp, P.T⟩ := by
-    cases P; simp only [P0] at *; subst e1 e2 e3 e4; rfl
+  refine ⟨R, fun P base len e1 e2 e3 e4 e5 h8 h2 h3 => ?_⟩
+  have hP : P = { P0 base with T := P.T } := by
+    cases P; simp only [P0] at *; subst e1 e2 e3 e4 e5; rfl
   rw [hP, semAt_T (P0 base) P.T ds]
   obtain ⟨a, l, H', h1, h2', h3'⟩ := hR base (by omega) len h8 h2 h3
   exact ⟨a, l, H', h1, by simpa [P0] using h2', h3'⟩

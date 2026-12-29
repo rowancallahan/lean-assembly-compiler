@@ -112,19 +112,19 @@ def tab (P : Templates.PC) (ds : List DefA) : Nat → Nat → SemDX
         defSF (dA ds k).npw (dA ds k).nslots (svS (scAt P ds k) (fun m => if m < k then tab P ds k m else dfltF) (dA ds k).body) xs
       else semAtF P ds k xs
 
-theorem tab_eq (P : Templates.PC) (ds : List DefA) : ∀ k n, n < k → tab P ds k n = semAtF P ds n
+theorem tab_eq (P : Templates.PC) (ds : List DefA) (hn : ∀ k, P.ov k = none) : ∀ k n, n < k → tab P ds k n = semAtF P ds n
   | 0, _, h => absurd h (Nat.not_lt_zero _)
   | k + 1, n, h => by
     simp only [tab]
     split
-    · exact tab_eq P ds k n ‹_›
+    · exact tab_eq P ds hn k n ‹_›
     · have e : n = k := by omega
       subst e
       funext xs
       by_cases h0 : depthUD (dA ds n) xs = 0
-      · rw [ite_eq_left h0, semAtF_eq, h0, semAtDF, svS_eq]; congr 3; funext m
+      · rw [ite_eq_left h0, semAtF_eq P ds (hn n), h0, semAtDF, svS_eq]; congr 3; funext m
         by_cases hm : m < n
-        · rw [ite_eq_left hm, dite_eq_left hm, tab_eq P ds n m hm]
+        · rw [ite_eq_left hm, dite_eq_left hm, tab_eq P ds hn n m hm]
         · rw [ite_eq_right hm, dite_eq_right hm]
       · rw [ite_eq_right h0]
 
@@ -133,30 +133,30 @@ def notRoom : Except Fail (List UInt64 × Hp) → Bool
   | _ => true
 
 /-- kernel run: with 16,777,312 usable bytes at position 2^31, main on `[5]` does not run out of room -/
-theorem run2 : notRoom (RS p2 [5] [] (2 ^ 31) 16777312) = true := by
-  unfold RS; rw [← tab_eq _ _ (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
+theorem run2 : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 16777312) = true := by
+  unfold RSV; rw [← tab_eq _ _ (fun _ => rfl) (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
 
-theorem good2 : GoodU p2 [5] 16777312 := by
+theorem good2 : GoodU (fun _ => none) p2 [5] 16777312 := by
   intro T hb h8 h31 h32 hr
-  have hr' : RS p2 [5] [] hb 16777312 = .error .room := by
-    unfold RS at hr ⊢; rw [SimW.semAtF_pcT κC hb _ _ [] T p2]; exact hr
-  have := (shiftInv p2 (genp hp2) lin2 [5] (by decide) [] hb (2 ^ 31) 16777312 h8 (by decide) h31
+  have hr' : RSV (fun _ => none) p2 [5] [] hb 16777312 = .error .room := by
+    unfold RSV at hr ⊢; rw [SimW.semAtF_pcT κC hb _ _ [] T _ p2]; exact hr
+  have := (shiftInv (genp hp2) OvSh.none [5] (by decide) [] hb (2 ^ 31) 16777312 h8 (by decide) h31
     (Nat.le_refl _) h32 (by decide)).1 hr'
   have r := run2; rw [this] at r; cases r
 
 /-- kernel run: with 16,777,311 usable bytes main on `[5]` DOES run out of room -/
-theorem run2' : notRoom (RS p2 [5] [] (2 ^ 31) 16777311) = false := by
-  unfold RS; rw [← tab_eq _ _ (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
+theorem run2' : notRoom (RSV (fun _ => none) p2 [5] [] (2 ^ 31) 16777311) = false := by
+  unfold RSV; rw [← tab_eq _ _ (fun _ => rfl) (p2.length - 1 + 1) _ (Nat.lt_succ_self _)]; decide +kernel
 
 /-- **audit A2, exact**: `memoryNeeded` for ex1 on input `[5]` is exactly 16,777,328 bytes (16 MiB for one BNEW buffer of
 capacity κC = 2,097,152 words, plus headers, frames and the 16-byte reserve) -/
 theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777328 := by
-  have hr : RS p2 [5] [] (2 ^ 31) 16777311 = .error .room := by
-    have := run2'; revert this; cases RS p2 [5] [] (2 ^ 31) 16777311 with
+  have hr : RSV (fun _ => none) p2 [5] [] (2 ^ 31) 16777311 = .error .room := by
+    have := run2'; revert this; cases RSV (fun _ => none) p2 [5] [] (2 ^ 31) 16777311 with
     | error f => cases f <;> simp [notRoom]
     | ok _ => simp [notRoom]
   have hlt := room_lt (by decide) (Nat.le_refl _) (by decide) hr
-  have h := lfind_le (GoodU p2 [5]) (2 ^ 32) 0 16777312 (Nat.zero_le _) (by decide) good2
-  unfold spaceC; rw [gOf2]; simp only; unfold Msp; unfold thr at *; omega
+  have h := lfind_le (GoodU (fun _ => none) p2 [5]) (2 ^ 32) 0 16777312 (Nat.zero_le _) (by decide) good2
+  unfold spaceC; rw [gOf2]; simp only [Msp]; unfold MspV; unfold thr at *; omega
 
 end NanoMain.AuditSpace

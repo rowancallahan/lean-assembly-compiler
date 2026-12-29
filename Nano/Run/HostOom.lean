@@ -56,18 +56,13 @@ def stopImm : Fail → Int
 /-- **a stop, on any target**: if main's kinded semantics fails with `room` or `cap` in the work block, the run returns
 to the caller with that stop's status and output length 0, memory changed only in the work block, the kept registers,
 configured -/
-theorem host_stop (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
-    (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
-    (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
+theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     {fk : Fail} (hk : fk ≠ .stuck)
     (hS : ∀ Tb, semAtF (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) Tb) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
+      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
       (startH (call.workAddress.toNat + 16)) = .error fk) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (stopImm fk) ∧
@@ -88,9 +83,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.G
     show lbm (wordM T.M s) _ = _
     rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hg, hc18, hst, -, -, hwd, hrun⟩ :=
-    gen_mainN c hP Ks hO hK2 hXl h hdb s0 x hx11 (by omega) hxm
-  have hv := hB Cj hc18 hg hwd
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, -, -, -, hrun⟩ := hC s0 x hx11 (by omega) hxm
   let wb := call.workAddress.toNat
   let E0 := (wb + call.workLength) / 8 * 8
   have x12 : (s0.x 12).toNat = wb := by rw [j12]
@@ -148,12 +141,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.G
 
 /-- **tiny work block, on any target**: fewer than 24 usable bytes: the start code's own check returns to the caller
 with status = −1 and output length 0, memory changed only in the work block, the kept registers, configured -/
-theorem host_tiny (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
-    (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
-    (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
+theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24) :
@@ -176,9 +164,7 @@ theorem host_tiny (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.G
     show lbm (wordM T.M s) _ = _
     rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hg, hc18, hst, hss, h32, hwd, -⟩ :=
-    gen_mainN c hP Ks hO hK2 hXl h hdb s0 x hx11 (by omega) hxm
-  have hv := hB Cj hc18 hg hwd
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, hst, hss, h32, -, -⟩ := hC s0 x hx11 (by omega) hxm
   let wb := call.workAddress.toNat
   have wa : wb % 8 = 0 := sc.workAligned
   let E0 := (wb + call.workLength) / 8 * 8

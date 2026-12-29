@@ -158,6 +158,63 @@ theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Opti
   exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
+theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
+    (hP : GenP p) (hL : LinearK p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
+    (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
+      (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
+      (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
+        (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
+  have r32 := L.ram.2
+  have wa := sc.workAligned
+  have hl16 := Nat.le_max_left 16 (MspV ov p x)
+  have hlM := Nat.le_max_right 16 (MspV ov p x)
+  have h24 := Msp_ge (ov := ov) p x
+  rcases gen_HDM hP hL hv x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+    (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
+  · rw [hSem] at hS'; cases hS'
+    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L I hC sc hld y hSem hy (by omega) hS
+    exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
+  · rw [hSem] at hS'; cases hS'
+  · omega
+
+/-- the out-of-memory return when the work block holds fewer than `Msp` bytes -/
+theorem code_room (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
+    (hP : GenP p) (hL : LinearK p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
+    (hld : T.loader s call I.code x) (hlt : call.workLength < max 16 (MspV ov p x)) :
+    ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
+      (T.M.observe s').register T.M.mapping.status = oomFlag ∧
+      (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
+      (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
+      KeptRegisters T.M s s' ∧ T.M.configured s' := by
+  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
+  have r32 := L.ram.2
+  have wa := sc.workAligned
+  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
+  · exact host_tiny L I hC sc hld hsm
+  · have hl24 : 24 ≤ MspV ov p x := Msp_ge p _
+    have hxl := sc.inputSmall
+    obtain ⟨s', r, pc, st, rest⟩ := host_stop L I hC sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
+        have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
+            call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
+        have := lt_room (shiftInv hP hv.sh) hxl (T := Tb) (hb := call.workAddress.toNat + 16)
+          (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold MspV at hlt; omega)
+        unfold RSV at this; rw [e]; exact this)
+    exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩
+
+/-- the code of an accepted text -/
+theorem GenFacts.code {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p)
+    (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) : ∃ I : Img, I.code = gen src ∧ HasCode (fun _ => none) p fun Cj => T.valid Cj I := by
+  obtain ⟨⟨c, hB, h⟩, ⟨Ks, hO, hK2⟩, hP, hDB, hlen'⟩ := hG
+  obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
+  exact ⟨I, hI, HasCode.mono (Q := fun Cj => C.g41 c (serialize p) = C.g40 16777216 c (Cj.map CallProbe.encG) 0 [])
+    (fun s0 x a b d => gen_mainN c hP Ks hO hK2 hlen' h hDB s0 x a b d) fun Cj hc hw hg => hV c Cj hc hw (hB.trans hg)⟩
+
+/-- the normal return when the work block holds at least `Msp` bytes -/
 theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
     {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x y : List UInt8}
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
@@ -169,25 +226,9 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
         (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨⟨c, hB, h⟩, hL, hP, hDB, hlen'⟩ := hG
-  obtain ⟨Ks, hO, hK2⟩ := hL
-  obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
+  obtain ⟨I, hI, hC⟩ := hG.code hE hne hlen
   rw [← hI] at sc hld
-  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
-  have r32 := L.ram.2
-  have wa := sc.workAligned
-  have hl16 := Nat.le_max_left 16 (Msp p x)
-  have hlM := Nat.le_max_right 16 (Msp p x)
-  have h24 := Msp_ge p x
-  rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
-    (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
-  · rw [hSem] at hS'; cases hS'
-    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c hP Ks hO hK2 hlen' h
-      hDB I
-      (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld y hSem hy (by omega) hS
-    exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
-  · rw [hSem] at hS'; cases hS'
-  · omega
+  exact code_ok L hwin hC hG.gen hG.lin OvOK.none sc hld hSem hy hmem
 
 /-- the out-of-memory return when the work block holds fewer than `Msp` bytes -/
 theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
@@ -199,30 +240,9 @@ theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T g
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨⟨c, hB, h⟩, hL, hP, hDB, hlen'⟩ := hG
-  obtain ⟨Ks, hO, hK2⟩ := hL
-  obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
-  have hBe : ∀ Cj : List CallProbe.J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map CallProbe.encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I :=
-    fun Cj hc' hg hw => hV c Cj hc' hw (hB.trans hg)
+  obtain ⟨I, hI, hC⟩ := hG.code hE hne hlen
   rw [← hI] at sc hld
-  have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
-  have r32 := L.ram.2
-  have wa := sc.workAligned
-  by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
-  · exact host_tiny L c hP Ks hO hK2 hlen' h
-      hDB I hBe sc hld hsm
-  · have hl24 : 24 ≤ Msp p x := Msp_ge p _
-    have hxl := sc.inputSmall
-    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 hlen' h
-      hDB I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
-        have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
-            call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
-        have := lt_room shiftInv hP ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
-          (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold Msp at hlt; omega)
-        unfold RS at this; rw [e]; exact this)
-    exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩
+  exact code_room L hwin hC hG.gen hG.lin OvOK.none sc hld hlt
 
 /-- **C is correct on any general target** (owner's `CompileCorrect`) -/
 theorem C_correct_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart) :

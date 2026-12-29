@@ -67,22 +67,19 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨⟨c, hB, h⟩, hL, hP, hDB, hlen'⟩ := hG
-  obtain ⟨Ks, hO, hK2⟩ := hL
-  obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
+  obtain ⟨I, hI, hC⟩ := hG.code hE hne hlen
   rw [← hI] at sc hld
   have c1 := (blocks_of L sc).workLo; have c2 := (blocks_of L sc).workHi
   have r32 := L.ram.2
   have wa := sc.workAligned
-  have hl16 := Nat.le_max_left 16 (Msp p x)
-  have hlM := Nat.le_max_right 16 (Msp p x)
-  have h24 := Msp_ge p x
-  rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+  change max 16 (MspV (fun _ => none) p x) ≤ _ at hmem
+  have hl16 := Nat.le_max_left 16 (MspV (fun _ => none) p x)
+  have hlM := Nat.le_max_right 16 (MspV (fun _ => none) p x)
+  have h24 := Msp_ge (ov := fun _ => none) p x
+  rcases gen_HDM hG.gen hG.lin OvOK.none x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', -⟩ | ⟨-, hS⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
-  · obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 hlen' h
-      hDB I
-      (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld (by omega) (fk := .cap) (by decide) hS
+  · obtain ⟨s', r, pc, st, rest⟩ := host_stop L I hC sc hld (by omega) (fk := .cap) (by decide) hS
     exact ⟨s', r, pc, st.trans (by decide), rest⟩
   · omega
 
@@ -93,15 +90,15 @@ theorem out_le {p : List DefA} (hP : GenP p) (hL : LinearK p) {x y : List UInt8}
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL x hx [] (wb + 16) ((wb + wl) / 8 * 8)
+  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL OvOK.none x hx [] (wb + 16) ((wb + wl) / 8 * 8)
     (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
   · rw [hSem] at hS; cases hS
     have hl : l.length ≤ κC := hB.2.2.2.2.1
     rw [List.length_map]; exact hl
-  · have hr' : RS p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RS; rw [← e]; exact hr
+  · have hr' : RSV (fun _ => none) p x [] (wb + 16) (wl / 8 * 8 - 16) = .error .room := by unfold RSV; rw [← e]; exact hr
     have := room_lt (by omega) (by omega) (by omega) hr'
     have hle : Msp p x ≤ wl := Nat.le_trans hlM hmem
-    unfold Msp at hle; exfalso; omega
+    unfold Msp MspV at hle; exfalso; omega
   · rw [hSem] at hS; cases hS
 
 /-- **every run of a compiled program, on any general target** -/

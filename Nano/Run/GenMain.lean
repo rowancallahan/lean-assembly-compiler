@@ -56,8 +56,8 @@ theorem par_sc {p : List DefA} (hP : NanoMain.GenP p) (P : PC) (k : Nat) (hk : k
 
 /-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
 from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
-J steps to its return `pr` with `y` at a3; if `semAtF main` fails with `fk`, `C` runs to the stub of `fk` -/
-def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
+J steps to its return `pr` with `y` at a3; if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
+def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
   ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
     2048 ≤ (s0.x 12).toNat →
     (s0.x 12).toNat + 24 ≤ E0 → E0 < 2 ^ 62 → LinkOK C s0 →
@@ -65,7 +65,7 @@ def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : Li
     ((s0.x 10).toNat + (s0.x 11).toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 10).toNat) →
     KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
     (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
-    (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
+    (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
     ∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧
       ((s0.x 13).toNat + y.length < 2 ^ 64 →
        ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
@@ -73,7 +73,7 @@ def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : Li
        ∃ s3, SimW.SStarX KL C (0, s0) (pr, s3) ∧ C[pr]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
          s3.x 8 = s0.x 8 ∧ s3.x 10 = (if y = [] then 1 else 0) ∧ s3.x 11 = UInt64.ofNat y.length ∧
          (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64))) ∧
-    (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
+    (∀ fk, fk ≠ .stuck → semAtF (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
      ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
        s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
 
@@ -88,7 +88,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     ∃ (C : List J) (pr S : Nat) (T : Buf),
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
       (∃ w, At C S (startJ S w)) ∧ S + 33 ≤ C.length ∧ GL C ∧
-      MainRuns C pr T p s0 x := by
+      MainRuns (fun _ => none) C pr T p s0 x := by
   have hx11' : (s0.x 11).toNat = x.length := by rw [hx11]; exact NanoMain.toNat_ofNat_lt hxl
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)
     (fun i hi => by rw [hx11'] at hi; exact hxm i hi)
@@ -100,7 +100,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
   have hR := hrun KL (fun k hk => par_sc hP _ k (by omega)) E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩
   obtain ⟨sigs, _, hTy⟩ := hP.ty
-  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl E0 _ _ _
+  obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl NanoMain.OvP.none E0 _ _ _
     (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩
   obtain ⟨b1, b2, b3, -, hll, -, hm0, -, hcell⟩ := hB

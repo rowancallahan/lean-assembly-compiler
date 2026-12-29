@@ -33,18 +33,13 @@ theorem lbm_wordM {M : Machine} (s : M.State) (a : Nat) : lbm (wordM M s) a = (g
   rw [lbm_cbyte, cbyte_wordM s _ _ (Nat.mod_lt _ (by decide)), show a - a % 8 + a % 8 = a by omega]
 
 /-- **the normal return, on any target** -/
-theorem host_ok (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
-    (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
-    (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
-    (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
-      C.g41 c (serialize p) = C.g40 16777216 c (Cj.map encG) 0 [] →
-      (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
+theorem host_ok (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
     (y : List UInt8) (hSem : NanoMain.SemF NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     (hS : ∀ Tb, ∃ vs H', semAt (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
-      (NanoMain.inpW x) Tb) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
+      (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
@@ -68,8 +63,7 @@ theorem host_ok (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.Gen
     show lbm (wordM T.M s) _ = _
     rw [lbm_wordM, j10]; unfold gbM; rw [hr i hi, List.getElem?_eq_getElem hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  obtain ⟨Cj, pr, S0, Tb, hg, hc18, -, -, -, hwd, hrun⟩ := gen_mainN c hP Ks hO hK2 hXl h hdb s0 x hx11 hxl hxm
-  have hv := hB Cj hc18 hg hwd
+  obtain ⟨Cj, pr, S0, Tb, hv, hc18, -, -, -, -, hrun⟩ := hC s0 x hx11 hxl hxm
   let wb := call.workAddress.toNat
   let E0 := (wb + call.workLength) / 8 * 8
   have x12 : (s0.x 12).toNat = wb := by rw [j12]
