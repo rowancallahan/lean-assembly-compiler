@@ -430,7 +430,7 @@ theorem args_cap (H : Hyp P cx cxe res k Kont N) : ∀ (ps : List Ps) (as : List
 theorem pair_node {a b} (ha : Node P cx cxe k Kont N a) (hb : Node P cx cxe k Kont N b) : Node P cx cxe k Kont N (.pair [a, b]) := by
   intro bs exp x sh env venv he hr hfu hc
   unfold emit at he
-  generalize expSplit exp = pe at he
+  generalize expP cxe.defs bs exp a b = pe at he
   obtain ⟨ea, eb⟩ := pe
   simp only at he
   rcases hea : emit cxe bs ea a with _ | ⟨xa, sa⟩ <;> simp only [hea, bind, Option.bind] at he
@@ -520,7 +520,7 @@ theorem call_node {i as} (H : Hyp P cx cxe res k Kont N) (hall : ∀ a ∈ as, N
       · cases he
       rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at he <;> simp only [bind, Option.bind] at he
       · cases he
-      obtain ⟨hvk, hk, s0, hb, hs0⟩ := hfu fi hfi
+      obtain ⟨hvk, hk, s0, hb, hs0⟩ := hfu.1 fi hfi
       rw [hb] at he; simp only at he
       split at he
       · cases he
@@ -598,7 +598,7 @@ theorem cont_node {e} (H : Hyp P cx cxe res k Kont N) (he0 : Node P cx cxe k Kon
   rw [hself] at he hbody; simp only at he hbody
   rcases hfi : findB (fun b => b.2 == .fuel) bs with _ | fi <;> rw [hfi] at he <;> simp only [bind, Option.bind] at he
   · cases he
-  have hfv := (hfu fi hfi).1
+  have hfv := (hfu.1 fi hfi).1
   have fin {vs xs st} (hK : Kont st = .error .cap) (hvs : Cap.EvL P venv xs vs) (hA : ArgsR cx.inp sps vs st) :
       Any P venv (apps (.c n []) (mv cxe.j (.bv fi :: xs))) := by
     have h := H.kont st vs hK (by rw [hself]; exact hA)
@@ -854,7 +854,7 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
         subst hB
         exact fun r => .natZ (Cap.Ev.bv (hidx svs 0 hsv)).pev ((node (low k) z _ _ _ _ env _ hz (hr.src di.cj) hk hlt.1).1 (cap_val hrun) r)
       | succ m ih =>
-        intro hm env svs hr hsv _ hrun
+        intro hm env svs hr hsv hfx hrun
         have ihm := ih (by omega)
         obtain ⟨env1, h1, hcase⟩ := cap_succ hrun
         have hs1 : (env1.drop 0).take 1 = [.w (UInt64.ofNat m)] := by simpa using setSlots_at h1
@@ -865,7 +865,8 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
           · simp at h; rw [h] at hsh; cases hsh
           · simpa using h
         have hr1 : EnvR inp env1 ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (.n m :: srcV di.cj (svs.reverse ++ [.n (m + 1)])) := .fuel ((hr.frame_above h1 hbig).src di.cj)
-        have hfu : FuelAt ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (.n m :: srcV di.cj (svs.reverse ++ [.n (m + 1)])) env1 m := Cap.FuelAt.head (by omega) hs1
+        have hfu : FuelAt ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (.n m :: srcV di.cj (svs.reverse ++ [.n (m + 1)])) env1 m :=
+          Cap.FuelAt.head (by omega) hs1 (hfx.src di.cj) fun s hs => setSlots_frame_above h1 (by simp only [List.length_singleton]; omega)
         -- the next round's environment
         have next : ∀ {st vs env2}, setSlots env1 1 st = .ok env2 → ArgsR inp (di.params.drop 1) vs st → (vs.length = sps.length) ∧
             (EnvR inp env2 (binders 0 di.params []) (vs.reverse ++ [.n m])) ∧ Cap.FuelAll (binders 0 di.params []) (vs.reverse ++ [.n m]) env2 := by
