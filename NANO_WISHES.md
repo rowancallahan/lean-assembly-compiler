@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Where nano got in the way
-Noted while writing `nano/step.lean` (250 lines) and `nano/pixels.lean`, with nano at 5850fd92. Both were accepted at the first try, which took knowing the list in nano's `Testing/programs/cli/README.md`. "Workaround" is what stands in our file.
+Noted while writing `nano/step.lean` (218 lines) and `nano/pixels.lean`, with nano at 5850fd92. Both were accepted at the first try, which took knowing the list in nano's `Testing/programs/cli/README.md`. "Workaround" is what stands in our file.
 
 | wanted | smallest example | what we did |
 |---|---|---|
@@ -10,3 +10,12 @@ Noted while writing `nano/step.lean` (250 lines) and `nano/pixels.lean`, with na
 | a function that returns a list and has no use for the input | `cel`, `pad`, `p4` | `x` is handed along unused |
 | records and enumerations as state | the state of the command line: phase, line, text, rows | offsets into one flat list, six `UInt64` arguments in every function (`s a d b g`) |
 | input above 1 MiB | a file of 1 MiB with our state in front of it | our limit for a file is 900000 bytes |
+
+## What it cost in the proofs
+`nano/step.lean` has 218 lines, `nano/pixels.lean` 44. Theorem 1 took about 3300 lines of proof (`Cells`, `Output`, `Tape`, `Scan`, `Walk`, `State`, `Phases`, `Answers`, `Loop`, `Runs`, `Shown`, `Pixels`, `Drawn`); theorems 2 to 5, about the specification alone, 640.
+
+| wanted | smallest example | what we did |
+|---|---|---|
+| no overflow side conditions for positions | `(a + b).toNat = a.toNat + b.toNat` | a bound by hand at each sum and product; one line of a letter in `pixels.lean` needs six of them (`cell_eq`) |
+| a counter that is not a second argument | `def go : Nat -> ... \| 0, .. \| n + 1, .. if y < e then` | every loop is proved with the counter and the position, and the case "the counter ran out" shown to be impossible |
+| the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |

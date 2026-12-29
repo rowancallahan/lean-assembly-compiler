@@ -23,12 +23,13 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
+    test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
 
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
-| `proofs/` | theorems 2 to 5 of `TRUSTED_SCREEN.md`, about the specification; **theorem 1, about the programs, is open** |
+| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean; the C loop and the compiler are in `ASSUMPTIONS.md` |
 | `nano/` | the programs: `step` (the command line), `pixels` (the picture) |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |

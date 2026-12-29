@@ -3,9 +3,9 @@
 One list. "Tested" says by what; it does not make an assumption a theorem.
 
 ## Between the proofs and the machine
-1. **Theorem 1 is not proved yet:** that `nano/step.lean` and `nano/pixels.lean`, called as `start/loop.h` calls them, show what `spec/Session.lean` says. Tested: `test/fuzz.py` (cells, under Linux), `test/qemu.py` (pixels, in QEMU).
+1. The loop in `start/loop.h` does what `call`, `reply` and `arounds` in `proofs/Loop.lean` say. Theorem 1 (`screen_shows`, `proofs/Drawn.lean`) is about these definitions and the Lean source of the programs, for 45 to 253 columns, at least 6 rows, a disk that is a function from path to bytes, and "enough rounds": the loop reaches the next key after finitely many calls, no bound is stated. `loop.h` stops outside these sizes. Tested: `test/fuzz.py` (cells, under Linux), `test/qemu.py` (pixels, in QEMU).
 2. nano's compiled code does what the Lean source says. This is nano's theorem for x86-64, with its conditions: enough memory, input up to 1 MiB, no list over its capacity. It is not joined here with our theorems. If a program stops, for example `sort` with too many lines, the machine halts with `STOP`.
-3. The C: `start/loop.h` calls the programs and hands their answers on; `start/boot.c` gives them memory, turns a path into 8.3 names, reads the sectors that `fat` names, copies pixels. Tested in QEMU.
+3. The C: `start/loop.h` calls the programs and hands their answers on; `start/boot.c` gives them memory, turns a path into 8.3 names, reads the sectors that `fat` names, copies pixels. It draws only the rows of cells that changed, so what theorem 1 says of the pixels needs the older rows to be still there. The font in the `.efi` file is the one of the theorem: compared by `test/font.sh`. Tested in QEMU.
 4. The specification says what we want. It is short so that a person can read it.
 
 ## The firmware (UEFI)
