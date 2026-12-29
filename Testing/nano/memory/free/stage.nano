@@ -9,10 +9,14 @@ def w2 (x : Buf) (i : UInt64) : UInt64 :=
 /-! `e`: 1 next new slot, 2 the words of x up to here are in z, 3 = 1 if something changed, 4 = named temporaries to free; from 16 five tables side by side: by depth the place in z and in x where
 the node began, the kinds of the new slots, the call that reads a new slot, by depth the place of a call's own words in z -/
 def w0 (e : Buf) (j a : UInt64) : Buf := bset (o40 16777216 e (j + 1)) j a
-/-- the word behind the n nodes at word i -/
+/-- the word behind the n nodes at word i; 0 if a tag is none or a number of children is too large -/
 def w3 : Nat → Buf → UInt64 → UInt64 → UInt64
-  | 0, x, i, n => i
-  | m + 1, x, i, n => if n == 0 then i else w3 m x (i + w2 x i) (n - 1 + w1 x i)
+  | 0, x, i, n => 0
+  | m + 1, x, i, n =>
+    if n == 0 then i else
+    let c := bget x i;
+    let k := w1 x i;
+    if (if c == 7 then 11 else if k < 4294967296 then c - 1 else 11) < 11 then w3 m x (i + w2 x i) (n - 1 + k) else 0
 /-- 1 iff among the n nodes from word i on a call or a prim could read a list that has no name -/
 def w4 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, x, i, n => 0
@@ -179,6 +183,8 @@ def w19 : Nat → Buf → UInt64 → UInt64 → UInt64
 def w28 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, z, i, y, k => 0
   | m + 1, x, z, i, y, k => if k == 0 then 1 else if bget x (i + k - 1) == bget z (y + k - 1) then w28 m x z i y (k - 1) else 0
+/-- 0 iff the let node at word y names a `free` -/
+def w32 (z : Buf) (y : UInt64) : UInt64 := (bget z (y + 3) ^^^ 9) ||| (bget z (y + 4) ^^^ 10)
 /-- the first place among the n nodes from word y on where slot q is read, outside of every `if`, of every `let` of an old slot (< b) and of every `free`; 0: none.
 There the value of q is computed in any case, and the old slots are as they were where q got its name (EraseSem.Dem) -/
 def w11 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
@@ -188,7 +194,7 @@ def w11 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
     let c := bget z y;
     let p := bget z (y + 1);
     if (if c == 4 then 1 else if c == 5 then (if p < b then 1 else 0) else k0) == 1 then w11 m z (w3 16777216 z y 1) (n - 1) q b
-    else if (if c == 5 then bget z (y + 4) else 0) == 10 then w11 m z (y + 8) n q b
+    else if (if c == 5 then w32 z y else 1) == 0 then w11 m z (w3 16777216 z (y + 3) 1) n q b
     else if (if c == 2 then (if p == q then 1 else 0) else k0) == 1 then y else w11 m z (y + w2 z y) (n - 1 + w1 z y) q b
 /-- the new slots [q, q + w) are named for the first time (their places 4 q in `e` are 0): the first gets a, the others 1; not for w = 0 -/
 def w27 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
@@ -208,8 +214,8 @@ def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
       let w := bget z (y + 2);
       let (e1, r) := w27 16777216 e q w (y + 3);
       if r == 0 then 0 else
-      if bget z (y + 4) == 10 then
-        (if ((((w ^^^ 1) ||| (bget z (y + 3) ^^^ 9)) ||| (bget z (y + 5) ^^^ 2)) ||| (bget z (y + 7) ^^^ 1)) == 0 then w24 m x z b i (y + 8) n k e1 else 0)
+      if w32 z y == 0 then
+        (if (((w ^^^ 1) ||| (bget z (y + 5) ^^^ 2)) ||| (bget z (y + 7) ^^^ 1)) == 0 then w24 m x z b i (y + 8) n k e1 else 0)
       else
         let v := w3 16777216 z (y + 3) 1;
         let u := w11 16777216 z v 1 q b;
@@ -259,7 +265,7 @@ def w29 (x z s f v a b c t h : Buf) (g0 : UInt64) : Buf × (Buf × (Buf × (Buf 
     else if bget a1 1 == 1 then (a1, (b1, c1)) else o15 16777216 a1 b1 c1 0 (bget a1 7) 0);
   let (b4, c4) := z5;
   let q := bget a4 0;
-  let c9 := (if o == 1 then (if w24 16777216 x z4 n (i + 6) (j + 6) 1 0 bnew == 1 then bget z4 q else 0) else bget x q);
+  let c9 := (if o == 1 then (if w3 16777216 z4 (j + 6) 1 == 0 then 0 else if w24 16777216 x z4 n (i + 6) (j + 6) 1 0 bnew == 1 then bget z4 q else 0) else bget x q);
   let y := (if bget a4 1 == 1 then 0 else if c9 == 21 then (if bget a4 7 == r then 1 else 0) else k0);
   let t2 := (if y == 1 then o37 16777216 (o37 16777216 t1 b4 0 p 0) c4 0 r 0 else t1);
   (z4, (bset s2 0 (l + 1), (f2, (v2, (if y == 1 then bset a4 13 (d + 1) else o5 a4, (b4, (c4, t2)))))))

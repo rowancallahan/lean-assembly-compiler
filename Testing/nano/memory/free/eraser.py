@@ -19,6 +19,7 @@ GOOD = {
  'a name in a name': (call(call(A)), let(12, 1, let(11, 1, A, call(loc(11))), call(loc(12)))),
  'two words': (call(pair(A, B)), let(11, 2, pair(A, B), call(loc(11, 2)))),
  'a name in each arm': (ite(A, B, call(A), call(B)), ite(A, B, let(11, 1, A, call(loc(11))), let(12, 1, B, call(loc(12))))),
+ 'a name for the number ten': (call(const(10)), let(11, 1, const(10), call(loc(11)))),
  'a name in front of CONTINUE': ([11, *call(A)], let(11, 1, A, [11, *call(loc(11))])),
  'a pair of one in a value': (call(A), let(11, 1, pair(A), call(loc(11))))}
 BAD = {   # the condition that alone refuses it: trees
@@ -41,7 +42,7 @@ CUT = {   # the condition taken out; a name that is only freed is also never use
  'used': ('if (if c == 4 then 1 else if c == 5 then (if p < b', 'if (if c == 4 then 0 else if c == 5 then (if p < b'),
  'one place': ('if bget e (4 * q + 2) == y then', 'if bget e (4 * q + 2) != 0 then'),
  'old let': ('else if c == 5 then (if p < b then 1 else 0)', 'else if c == 5 then (if p < b then 0 else 0)'),
- 'only freed': ('(if c == 5 then bget z (y + 4) else 0) == 10 then w11', '(if c == 5 then bget z (y + 4) else 0) == 99 then w11'),
+ 'only freed': ('(if c == 5 then w32 z y else 1) == 0 then w11', '(if c == 5 then 1 else 1) == 0 then w11'),
  'continue': ('(if c == 11 then k else 0) != 0', '(if c == 11 then 0 else 0) != 0'),
  'pair of one': ('(if k == 0 then 0 else w24 m x z b i (y + 2) n k e)', 'w24 m x z b i (y + 2) n k e'),
  'width': ('if bget z (d - 1) == bget z (y + 2) then 1 else 0', 'if bget z (d - 1) == bget z (y + 2) then 1 else 1'),
