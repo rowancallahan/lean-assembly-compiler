@@ -37,8 +37,8 @@ WAY = {"none": ("", "let q : Option $P := none; match q with | none => $N | some
        "loop 0": ("def fl : Nat → $B → UInt64 → $R\n  | 0, r, a => $N\n  | n + 1, r, a => $U\n", "let r : $B := $V; fl 0 r a"), "uncalled": ("def fr (r : $B) (a : UInt64) : $R := $U\n", "$N")}
 CAR = ["field", "field 2", "direct"]   # the record is a structure with F as its first or second field, or the value itself
 ALIAS = {"": "{U}", "value": "let s := {e}; {U}", "record": "let r2 := r; {U}", "typed value": "let s : {F} := {e}; {U}"}
-# nano has no def that takes or returns an `Option B` or `E` with such a field, no `none` in a block beside them, no `if` of `none` and `some` of them: refused, right or wrong
-NONE = {(w, f) for w in ("def none", "let def none", "param none", "none in a block", "if none some", "sum param") for f in ("Nat", "Buf")}
+# refused by design, right or wrong: a constructor that leaves out a field with a `Buf` in it has no value for it (TypSpec.zeroW)
+NONE = {(w, "Buf") for w in ("none", "none, some first", "none, alias", "if none none", "def none", "let def none", "none in a field", "none in a block", "if none some", "sum .no", "param none", "sum const", "sum param", "sum other")}
 def program(c):
     (f, path, ft), u, t, w, car, al = c; F = TY[f]; T = TY[t]; Bt = "B" if car != "direct" else F[0]; use = USE[u]; dec = []
     for x in (F[1], T[1]):
