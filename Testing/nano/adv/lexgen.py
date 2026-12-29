@@ -14,6 +14,7 @@ spaces   one or two spaces taken out of the programs `wide`, every kind of neigh
 numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
 cut      the program ends after each token; or the definition does, and the driver follows
 splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
+clash    one name for two or three things (def, loop, structure, enum, sum, constructor, field, section, namespace, parameter, let, pair, arm, Nat) and every way to use it
 chars    a character put in, left out, exchanged at a random place of the programs `wide` (EVERY: how many, FROM: seed)
 lexbase.json: `small`, 32 programs; `wide`, 148 accepted programs that hold 888 of the 1,182 kinds of neighbouring tokens of 5,584 accepted test programs."""
 import itertools, json, os, random, re, subprocess, sys
@@ -132,6 +133,22 @@ def chars(n, seed):
         elif k < .9: j = i + R.choice([1, 1, 1, 2, 3]); P.setdefault(b[:i] + b[j:], "out: " + b[i:j])
         else: P.setdefault(b[:i] + b[i:i + 2][::-1] + b[i + 2:], "exchanged")
     return P
+def clash():
+    D = ["", "def X (x : UInt64) : UInt64 := x + 5", "def X (x y : UInt64) : UInt64 := x * 2 + y", "def X : UInt64 := 7", "private def X (x : UInt64) : UInt64 := x + 6", "def X : Nat → UInt64 → UInt64\n  | 0, x => x\n  | n + 1, x => X n (x + 3)", "def X : UInt64 → UInt64 := fun X => X + 4", "structure X where\n  x : UInt64\n  y : UInt64", "structure X where\n  X : UInt64\n  y : UInt64", "structure Q where\n  X : UInt64\n  y : UInt64", "structure Q where\n  x : UInt64\n  X : UInt64",
+     "inductive X where\n  | red | blue\nderiving DecidableEq", "inductive X where\n  | X | blue\nderiving DecidableEq", "inductive K where\n  | X | blue\nderiving DecidableEq", "inductive K where\n  | red | X\nderiving DecidableEq", "inductive K where\n  | X (x : UInt64) | blue", "inductive K where\n  | red (X : UInt64) | blue", "inductive X where\n  | X (X : UInt64) | blue",
+     "section X\nend X", "namespace X\nend X", "namespace X\ndef X (x : UInt64) : UInt64 := x + 8\nend X", "namespace X\ndef f (x : UInt64) : UInt64 := x + 9\nend X", "namespace N\ndef X (x : UInt64) : UInt64 := x + 10\nend N", "namespace X\nstructure Q where\n  x : UInt64\n  y : UInt64\nend X", "namespace X\ninductive K where\n  | red | blue\nderiving DecidableEq\nend X", "def X.x (x : UInt64) : UInt64 := x + 11", "def Q.X (x : UInt64) : UInt64 := x + 12", "def K.X (x : UInt64) : UInt64 := x + 13"]
+    U = ["X a", "X a b", "X", "X 3 a", "X.X a", "X.f a", "N.X a", "X.x a", "Q.X a", "K.X a", "X + a", "_root_.X a", "let X := a + 1; X + b", "let X := X a; X + b", "let X := a; X b", "let X := X a; X b", "let p : X := ⟨a, b⟩; p.x", "let p : X := ⟨a, b⟩; p.X", "let p : Q := ⟨a, b⟩; p.X", "let X : Q := ⟨a, b⟩; X.X", "let X : X := ⟨a, b⟩; X.x", "let X : X := ⟨a, b⟩; X.y - a", "let X : Q := ⟨a, b⟩; X.y", "let p : X.Q := ⟨a, b⟩; p.x", "let p : Q := ⟨a, b⟩; Q.X p",
+     "let p : X := { X := a, y := b }; p.X", "let p : Q := { X := a, y := b }; let q := { p with X := X a }; q.X", "let c := X.red; if c == .red then a else b", "let c := X.X; if c == .X then a else b", "let c := K.X; if c == .X then a else b", "let c : K := .X; if c == K.X then a else b", "let X := K.X; if X == .X then a else b", "let X := K.X; if X == K.X then a else b", "let c := K.X a; match c with | .X X => X | .blue => b", "let c := K.X a; match c with | .X r => X r | .blue => b", "let c := K.red a; match c with | .red X => X | .blue => b", "let c := X.X a; match c with | .X X => X | .blue => b", "let c := K.X; match c with | .X => a | .blue => b", "let c := K.X; match c with | X => a | .blue => b", "let c := K.X; match c with | X => a", "let c := X.X; match c with | X.X => a | .blue => b",
+     "match a with | 3 => 1 | X => X + 1", "match a with | X => X + 1", "match a with | X => X b", "let (X, y) := (a, b); X - y", "let (X, y) := (X a, b); X - y", "let (y, X) := (a, X b); X - y", "let (X, X) := (a, b); X", "let o := some a; match o with | some X => X | none => b", "let o := some a; match o with | some y => X y | none => b", "let X := some a; match X with | some X => X | none => b", "let X : Nat := 3; if X == 3 then a else b", "let X : Nat := 3; let X := a; X + b", "let X := a; let X := X + 1; let X := X * 2; X", "if X a < X b then a else b", "let y := a; let X := y; let y := b; X - y", "have X := a + 1; X"]
+    P = {}
+    for d in D:
+        for e in D if "N" not in d else [""]:
+            for u in U:
+                for f in ("X", "f", "red") if not e else ("X",):   # X itself, or a name of the other declarations
+                    P.setdefault("\n".join(re.sub(r"\bX\b", f, x) for x in (d, e) if x) + "\n" + G + re.sub(r"\bX\b", f, u) + "\n" + M, (d, e, u))
+        for u in U:
+            for h in ("def g (X b : UInt64) : UInt64 := let a := X * 2; ", "def g (a X : UInt64) : UInt64 := let b := X + 3; "): P.setdefault(d + "\n" + h + u + "\n" + M, (d, h, u))
+    return P
 def cut():
     P = {}
     for b in BASE["small"] + BASE["wide"]:
@@ -169,10 +186,10 @@ def known():
 def part(f, every=1, first=0):
     if f == "words": return words()
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root symbols own near trivia spaces numbers cut chars splice".split(); RAND = ("chars", "splice")
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root symbols own near trivia spaces numbers clash cut chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)
