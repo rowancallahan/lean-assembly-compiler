@@ -24,8 +24,8 @@ result. If one says no, the program is compiled without frees.
 
 | | today | with frees |
 |---|--:|--:|
-| compiler | 696,140 bytes | 715,120 bytes |
+| compiler | 696,140 bytes | 717,604 bytes |
 | self-compile | 2,277 M instructions | +5.8 % |
 | its memory (measured on an earlier base) | 260 MB | 228 MB |
 
-The allocator's proof: `Nano/Run/Alloc.lean`, `Nano/SelfHost/Bridge/AllocOk.lean`.
+The allocator's proof: `Nano/Run/Alloc.lean`, `Nano/SelfHost/Bridge/AllocOk.lean`; its machine code: `Nano/Run/AllocRun.lean`, `Nano/Run/AllocEV.lean`.

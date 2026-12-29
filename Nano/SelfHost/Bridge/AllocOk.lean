@@ -203,7 +203,7 @@ theorem take_ok (h : FreeL hb κ H σ l) {sp : Nat} {a : UInt64} (ht : takeS hb 
         | some x => have := hap b (by simp [e]); simp only [ApartB] at this; omega
       refine ⟨hno, Nat.le_refl _, hr, ?_, hlow, hhi, h.cap, hal, fun x hx => ?_, ?_, fun x y hx hy => ?_, (List.pairwise_cons.1 h.pw).2⟩
       · have := aheap_add (H := _) (aheap_frame (H' := ⟨H.top, fun a =>
-          if a = H.top - 8 then some n else if a = b then some 0 else H.m a⟩) h.heap (Nat.le_refl _) fun x y hx h1 h2 => by
+          if a = b then some 0 else if a = H.top - 8 then some n else H.m a⟩) h.heap (Nat.le_refl _) fun x y hx h1 h2 => by
             have m1 := h.used x hx; have m2 := hap x hx
             simp only [ApartB] at m2
             simp only [show y ≠ H.top - 8 by omega, show y ≠ b by omega, ite_false])
@@ -215,7 +215,7 @@ theorem take_ok (h : FreeL hb κ H σ l) {sp : Nat} {a : UInt64} (ht : takeS hb 
       · rcases upE x hx with rfl | hx
         · exact c4
         · exact h.used x hx
-      · simp only [List.tail_cons, ite_true]
+      · simp only [List.tail_cons, show H.top - 8 ≠ b by omega, ite_false, ite_true]
         refine chain_frame (hmb ▸ c6) fun x hx => ?_
         have m1 := chain_mem c6 x hx
         have m2 := (List.pairwise_cons.1 h.pw).1 x hx

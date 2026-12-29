@@ -15,10 +15,6 @@ def generator():
     global s
     if True:
         sub("else if p == 6 then 1\n  else if p == 8 then 3","else if p == 6 then 1 else if p == 10 then 1\n  else if p == 8 then 3")
-        i=s.index("/-- 1 iff the PRIM at word i releases"); j=s.index("/-- the code before the defs: jump to start")
-        s=s[:i]+s[j:]
-        sub("    let e := g59 x i;\n    let o1 := (if e == 1 then g22 o 30 else o);\n    g78 x (g15 r 0 (i + 2)) o1 (g18 k n 8 p e)","    g78 x (g15 r 0 (i + 2)) o (g18 k n 8 p 0)")
-        sub("(g60 (g32 o z u) y, (k, f))","(g32 o z u, (k, f))")
         i=s.index("  else if p == 5 then\n    let h := bsize o;"); j=s.index("  else if p == 6 then g83 (g83 o (g11 5 5 0))")
         s=s[:i]+"  else if p == 5 then g83 o (g13 1 (bsize o) 16)\n"+s[j:]
         i=s.index("def g34 (o : Buf) : Buf :="); j=s.index("/-- the start code: work under 16 bytes")
@@ -28,12 +24,12 @@ def generator():
 def g34 (o : Buf) (u : UInt64) : Buf :=
   let o0 := g34a o;
   let o1 := g83 (g83 (g83 (g83 (g83 o0 (g11 6 30 g_908)) (g12 6 5 0)) (g1 32 0 6 30 5)) (g12 6 30 g_908)) (g2 g_103 0 0 1 0);
-  let o2 := g83 (g83 o1 (g11 6 30 g_908)) (g4 0 6 0 24);
+  let o2 := g83 (g83 o1 (g11 6 30 g_908)) (g4 0 6 0 28);
   let o3 := g83 (g83 (g83 (g83 o2 (g1 32 0 5 30 6)) (g11 6 5 0)) (g12 6 30 g_908)) (g12 0 5 0);
   let l1 := bsize (g23 bnew 6 ((u + 2) <<< 3));
   let l2 := bsize (g23 bnew 7 u);
   let h := bsize o3;
-  let o4 := g23 (g83 (g83 o3 (g13 0 h (h + l1 + l2 + 9))) (g10 5 30 g_908)) 6 ((u + 2) <<< 3);
+  let o4 := g23 (g83 (g83 (g83 o3 (g13 0 h (h + l1 + l2 + 10))) (g13 0 0 0)) (g10 5 30 g_908)) 6 ((u + 2) <<< 3);
   let h1 := bsize o4;
   let o5 := g83 (g83 (g83 o4 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
   g83 (g21 (g83 (g83 (g83 (g83 (g23 o5 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0)) (g12 0 30 g_908))) (g2 g_103 0 0 1 0)
@@ -45,7 +41,8 @@ def g34 (o : Buf) (u : UInt64) : Buf :=
   if fr == 0 then
     let o1 := g83 o (g11 5 8 (g24 (bget r 1) (bget x (i + 6))));
     let (r1, o2) := g19 r o1 1 11;
-    (g15 (g15 r1 0 (i + 8)) 6 (n + 1), (o2, g18 k n 1 y 0)) else
+    let u := g24 (bget r1 1) (bget x (i + 1));
+    (g15 (g15 r1 0 (i + 8)) 6 (n + 1), (g83 o2 (g12 0 8 u), g18 k n 1 y 0)) else
   if y == 1 then""")
         sub("g83 (g83 (g83 o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3)","g83 (g83 (g83 o (g10 30 12 24)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3)")
         sub("(g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);","(g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);\n  let o9 := g83 o9 (g12 0 12 16);")
