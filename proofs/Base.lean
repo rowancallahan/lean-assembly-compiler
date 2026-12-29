@@ -22,6 +22,7 @@ def SEC : Nat := 0x1320000
 def eight (n : Nat) : List UInt8 := (List.range 8).map fun i => (n / 256 ^ i).toUInt8
 def cell (w : Mem) (i n : Nat) : Mem := write w (CELLS + 8 * i) (eight n)
 def nat4 (l : List UInt8) (i : Nat) : Nat := (l.getD i 0).toNat + 256 * (l.getD (i + 1) 0).toNat + 65536 * (l.getD (i + 2) 0).toNat + 16777216 * (l.getD (i + 3) 0).toNat
+def nat8 (l : List UInt8) : Nat := nat4 l 0 + 4294967296 * nat4 l 4
 /-- one record -/
 def obey (O : Outside) (s : State) (r : List UInt8) : Next :=
   let a := nat4 r 0; let b := nat4 r 4; let c := nat4 r 8; let k := nat4 r 12
@@ -36,7 +37,7 @@ def obey (O : Outside) (s : State) (r : List UInt8) : Next :=
     else .stop
   else if k = 4 then
     if c ≤ 65536 then match O.fetch a b c with
-      | none => .go { s with mem := cell s.mem 2 (nat4 (slice s.mem (CELLS + 16) 4) 0 + 1) }
+      | none => .go { s with mem := cell s.mem 2 ((nat8 (slice s.mem (CELLS + 16) 8) + 1) % 2 ^ 64) }
       | some l => .go { s with mem := write s.mem SEC l }
     else .stop
   else if k = 5 then .key s
@@ -157,6 +158,10 @@ theorem run_halt {O n s r out} (h : obeys O n s (rcd 7 0 0 0 ++ r) = some out) :
   cases n with
   | zero => simp [obeys] at h
   | succ k => rw [obeys, (take_rcd ..).1, (take_rcd ..).2] at h; simp [obey, rcd_nat] at h
+theorem word_nat (a : UInt64) : nat8 (word a) = a.toNat := by
+  have h0 := four_nat a [] (four (a >>> 32)) 0 rfl; have h4 := four_nat (a >>> 32) (four a) [] 4 rfl
+  simp only [List.nil_append, List.append_nil] at h0 h4
+  unfold nat8 word; rw [h0, h4, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; have := a.toNat_lt; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; omega
 /-! ## The cells -/
 abbrev Cells := Nat → UInt64
 def Cells.bytes (c : Cells) : List UInt8 := (List.range 48).flatMap fun i => word (c i)
