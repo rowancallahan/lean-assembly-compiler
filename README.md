@@ -18,7 +18,7 @@ It is kept apart so that code may be ported from Linux and seL4, which are GPL-2
 ## How to run it
 nano is needed as a worktree at its fixed commit: `git worktree add --detach ../nano 5850fd92655c4cbfea714d8201de38fe837cbdd3`; then Lean 4.35.0-rc3, and for the machine `qemu-system-x86 ovmf mtools gcc-mingw-w64-x86-64`.
 
-    ./check.sh LEAN ../nano              # the theorems (proofs/), about half a minute the first time
+    ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean
