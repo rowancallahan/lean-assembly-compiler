@@ -159,20 +159,16 @@ structure Held (s : Screen) (p : Paper) (t : St) : Prop where
   few : p.output.length ≤ 900000
   text : t.text = [] ∧ p.output = [] ∨ (∃ a b, t.text = size4 a.length ++ p.output ∧ (p.output ≠ [] → Top s p.rows p.output p.page a b)) ∧ t.used.toNat = p.rows
 /-- the lines of a page, from where it begins -/
-theorem sheet_eq {s : Screen} {p : Paper} {j : Nat} {a b : Text} (T : Top s p.rows p.output j a b) (h0 : j = 0 ↔ a = []) :
-    p.sheet s j = (if a = [] then [] else [.before (outputLines [] a).length a.length]) ++ fit s p.rows (outputLines [] b) := by
+theorem sheet_eq {s : Screen} {p : Paper} {j : Nat} {a b : Text} (T : Top s p.rows p.output j a b) :
+    p.sheet s j = [.before (outputLines [] a).length a.length] ++ fit s p.rows (outputLines [] b) := by
   have e : outputLines [] p.output = outputLines [] a ++ outputLines [] b := by rw [← lines_join T.whole, ← T.cut]
   unfold Paper.sheet Paper.pages; dsimp only
-  rw [List.getD_eq_getElem?_getD, T.page, Option.getD_some, e, List.length_append, Nat.add_sub_cancel, List.take_left, (sizes_eq a).1]
-  by_cases q : a = []
-  · rw [if_pos (h0.2 q), if_pos q]
-  · rw [if_neg fun z => q (h0.1 z), if_neg q]
+  rw [List.getD_eq_getElem?_getD, T.page, Option.getD_some, e, List.length_append, Nat.add_sub_cancel, List.take_left, (sizes_eq a).1]; rfl
 variable {x ev : List UInt8} {t : St} {s a d b g : UInt64}
 /-- a page is written: it begins at `q` -/
 theorem page_eq (f : Fit t) (h : Here x ev t s a d b g) (hs : t.said = []) (sc : Screen) (hc : sc.cols = t.cols.toNat) {p : Paper} (few : p.output.length ≤ 900000) (hn : (rd x (s + 2)).toNat = p.rows) {i q : UInt64} (O : Seg x i g p.output) {j : Nat} {A B : Text}
-    (T : Top sc p.rows p.output j A B) (h0 : j = 0 ↔ A = []) (hq : q.toNat = i.toNat + A.length) :
-    out (len' x) x (rd x s) q g (rd x (s + 2)) (if q == i then cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 []))))))
-      else early x (rd x s) i q (cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 []))))))))
+    (T : Top sc p.rows p.output j A B) (hq : q.toNat = i.toNat + A.length) :
+    out (len' x) x (rd x s) q g (rd x (s + 2)) (early x (rd x s) i q (cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 []))))))))
     = output 4 [] { t with phase := 5, text := size4 A.length ++ p.output, grid := t.grid ++ rowsBytes t.cols.toNat (p.sheet sc j) } := by
   obtain ⟨f1, f2, f3⟩ := f.c0' h
   have ln := congrArg List.length T.cut; rw [List.length_append] at ln
@@ -191,13 +187,8 @@ theorem page_eq (f : Fit t) (h : Here x ev t s a d b g) (hs : t.said = []) (sc :
   have more : ∀ r1 r2 : List UInt8, output 4 [] { t with phase := 5, text := size4 A.length ++ p.output, grid := t.grid ++ r1 } ++ r2 = output 4 [] { t with phase := 5, text := size4 A.length ++ p.output, grid := t.grid ++ (r1 ++ r2) } := fun r1 r2 => by simp [output, St.bytes]
   have none' := more []
   simp only [List.append_nil, List.nil_append] at none'
-  rw [w, out_eq sc (rd x s) (by rw [hc, f3]) (by omega) f2 B (len' x) x q g _ _ sB sB.fuel (by omega) (by rw [hn]; have := t.used.toNat_lt; rw [h.used] at hn; simp at hn; omega), hn, sheet_eq T h0, rowsBytes_append, f3]
-  have qi : (q == i) = decide (A = []) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← sA.empty_iff]; exact eq_comm
-  rw [qi]
-  by_cases z : A = []
-  · simp only [z, decide_true, if_true, rowsBytes, List.flatMap_nil, List.nil_append] at none' ⊢; rw [none']
-  · simp only [z, decide_false, Bool.false_eq_true, if_false]
-    rw [early_eq _ _ sA (by omega) f2 (by omega), none', more]; simp [rowsBytes, Line.bar, f3]
+  rw [w, out_eq sc (rd x s) (by rw [hc, f3]) (by omega) f2 B (len' x) x q g _ _ sB sB.fuel (by omega) (by rw [hn]; have := t.used.toNat_lt; rw [h.used] at hn; simp at hn; omega), hn, sheet_eq T, rowsBytes_append, f3]
+  rw [early_eq _ _ sA (by omega) f2 (by omega), none', more]; simp [rowsBytes, Line.bar, f3]
 /-- **Ctrl-F and Ctrl-B**: the page that the specification says, below all that is there; or nothing -/
 theorem turn_eq (f : Fit t) (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [k]) (hk : k = 6 ∨ k = 2) (hs : t.said = []) (sc : Screen) (hc : sc.cols = t.cols.toNat) {p : Paper} (H : Held sc p t) :
     if (if k = 6 then p.page + 1 else p.page - 1) ≠ p.page ∧ (if k = 6 then p.page + 1 else p.page - 1) < (p.pages sc).length then
@@ -240,19 +231,12 @@ theorem turn_eq (f : Fit t) (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [
   generalize hcur : i + size x (b + 4) = cur at *
   have cols : sc.cols = (rd x s).toNat := by rw [hc, f3]
   have T0 := T; rw [← hn] at T0
-  have zero : ∀ {j A B}, Top sc p.rows p.output j A B → (j = 0 ↔ A = []) := fun {j A B} T' => by
-    constructor
-    · rintro rfl; exact (T'.same (top_zero sc p.rows p.output o0)).1
-    · intro z; cases j with
-      | zero => rfl
-      | succ j => rw [← hn] at T'; have := (top_zero sc _ p.output o0).before (rd x s) cols (by omega) (by omega) j (by rw [show 0 + j + 1 = j + 1 by omega]; exact T'); rw [z] at this; simp at this
   have done' : ∀ {q : UInt64} {j : Nat} {A' B' : Text}, Top sc p.rows p.output j A' B' → j ≠ p.page → q.toNat = i.toNat + A'.length →
-      (q == cur || decide (g ≤ q)) = false ∧ ∃ t' : St, out (len' x) x (rd x s) q g (rd x (s + 2)) (if q == i then cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 []))))))
-      else early x (rd x s) i q (cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 [])))))))) = output 4 [] t' ∧
+      (q == cur || decide (g ≤ q)) = false ∧ ∃ t' : St, out (len' x) x (rd x s) q g (rd x (s + 2)) (early x (rd x s) i q (cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b (top x s (rd x (s + 2)) 5 (ask x 4 0 [])))))))) = output 4 [] t' ∧
         t' = { t with phase := 5, text := t'.text, grid := t.grid ++ rowsBytes t.cols.toNat (p.sheet sc j) } ∧ Held sc { p with page := j } t' := fun {q j A' B'} T' hj hq => by
     have l2 := congrArg List.length T'.cut; rw [List.length_append] at l2
     have b2 := List.length_pos_iff.2 T'.some
-    refine ⟨?_, _, page_eq f h hs sc hc few hn O T' (zero T') hq, rfl, few, .inr ⟨⟨A', B', rfl, fun _ => T'⟩, T3⟩⟩
+    refine ⟨?_, _, page_eq f h hs sc hc few hn O T' hq, rfl, few, .inr ⟨⟨A', B', rfl, fun _ => T'⟩, T3⟩⟩
     rw [Bool.or_eq_false_iff]; refine ⟨?_, by rw [decide_eq_false_iff_not, UInt64.le_iff_toNat_le]; omega⟩
     rw [beq_eq_false_iff_ne]; intro z; rw [z] at hq
     have T'' := T'; rw [← hn] at T''
@@ -274,7 +258,7 @@ theorem turn_eq (f : Fit t) (h : Here x ev t s a d b g) {k : UInt8} (he : ev = [
     cases hp : p.page with
     | zero =>
       rw [if_neg (by simp)]
-      rw [hp] at T; have A0 := (zero T).1 rfl
+      rw [hp] at T; have A0 := (T.same (top_zero sc p.rows p.output o0)).1
       have ci : cur = i := UInt64.toNat_inj.1 (by rw [A0] at cu; simp at cu; omega)
       obtain ⟨a2, b2, _, n2, n3, _, _⟩ := Z.next (rd x s) cols (by omega) O (by omega)
       have n2 := congrArg List.length n2; rw [List.length_append] at n2

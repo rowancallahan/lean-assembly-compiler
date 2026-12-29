@@ -60,8 +60,8 @@ theorem sheet_untyped (s : Screen) (p : Paper) (k : Nat) : ∀ a ∈ p.sheet s k
     | succ j ih => intro ls a h; rw [pages] at h; split at h
                    · simp at h
                    · rw [List.getD_cons_succ] at h; exact List.mem_of_mem_drop (ih _ a h)
-  intro a ha; unfold Paper.sheet at ha; rcases List.mem_append.1 ha with ha | ha
-  · split at ha <;> simp at ha; subst ha; rfl
+  intro a ha; unfold Paper.sheet at ha; rcases List.mem_cons.1 ha with ha | ha
+  · subst ha; rfl
   · exact fit_untyped s _ (fun l hl => outputLines_untyped _ _ l (sub _ _ _ l hl)) _ a ha
 /-- **Theorem 2.** Cut the keys behind each Enter: `bs` are the blocks, `l` is what came after the last one. The lines that look typed are what `edit` makes of the blocks, in their order, and nothing else; and the line being typed is what it makes of `l`. Whatever is in the files, and whatever pages are shown. -/
 theorem typed_from_keys (s : Screen) (D : Disk) (ks : List Event) : ∃ (bs : List (List Event)) (l : List Event), ks = bs.flatMap (· ++ [13]) ++ l ∧ (∀ b ∈ bs, 13 ∉ b) ∧ 13 ∉ l ∧
@@ -149,10 +149,10 @@ theorem answer_output (s : Screen) (D : Disk) (l : Text) (cs : List Command) (ou
 theorem answer_unread (s : Screen) (D : Disk) (l : Text) (h : parse l = none) : answer s D l = [.message sayUsage] := by simp [answer, h]
 theorem answer_error (s : Screen) (D : Disk) (l : Text) (cs : List Command) (e : Text) (h1 : parse l = some cs) (h2 : run D none (begin cs) = .error e) : answer s D l = [.message e] := by simp [answer, h1, h2]
 
-/-- **Theorem 3, for the pages.** Page `k` of an output shows the lines `a` byte for byte. In front of it stands how many lines and bytes of the output are before them, unless it is the first page; behind them, if there are others, how many are left. -/
+/-- **Theorem 3, for the pages.** Page `k` of an output shows the lines `a` byte for byte. In front of them stands how many lines and bytes of the output are before them; behind them, if there are others, how many are left. -/
 theorem page_output (s : Screen) (p : Paper) (k : Nat) (h : k < (p.pages s).length) :
     ∃ gone a b : List Line, (gone ++ a ++ b).flatMap Line.bytes = p.output ∧
-      p.sheet s k = (if k = 0 then [] else [.before gone.length (gone.flatMap Line.bytes).length]) ++ a ++ (if b = [] then [] else [.more b.length (b.flatMap Line.bytes).length]) := by
+      p.sheet s k = [.before gone.length (gone.flatMap Line.bytes).length] ++ a ++ (if b = [] then [] else [.more b.length (b.flatMap Line.bytes).length]) := by
   have sub : ∀ (n j : Nat) (ls r : List Line), (pages s n ls)[j]? = some r → ∃ g, ls = g ++ r := by
     intro n j; induction j with
     | zero => intro ls r h; rw [pages] at h; split at h <;> simp at h; exact ⟨[], h⟩
@@ -167,7 +167,7 @@ theorem page_output (s : Screen) (p : Paper) (k : Nat) (h : k < (p.pages s).leng
   have sz : ∀ c ∈ gone ++ r, c.size = c.bytes.length := fun c hc => outputLines_size p.output [] c (by rw [e]; exact hc)
   refine ⟨gone, a, b, by rw [List.append_assoc, ← h3, ← e, outputLines_bytes]; rfl, ?_⟩
   unfold Paper.sheet; dsimp only
-  rw [List.getD_eq_getElem?_getD, hr, Option.getD_some, h4, e, List.length_append, Nat.add_sub_cancel, List.take_left, sizes gone fun c hc => sz c (by simp [hc]), sizes b fun c hc => sz c (by rw [h3]; simp [hc]), List.append_assoc]
+  rw [List.getD_eq_getElem?_getD, hr, Option.getD_some, h4, e, List.length_append, Nat.add_sub_cancel, List.take_left, sizes gone fun c hc => sz c (by simp [hc]), sizes b fun c hc => sz c (by rw [h3]; simp [hc]), List.append_assoc]; rfl
 /-- **Ctrl-F leaves nothing out**: if page `k` shows the lines `a`, the next one begins behind them; if it shows none, because the first line is higher than a page, it begins behind that one line. After the last page nothing is left. -/
 theorem page_after (s : Screen) (n : Nat) (ls : List Line) (h : ls ≠ []) :
     ∃ a b, ls = a ++ b ∧ (∃ c, fit s n ls = a.take (fitting s n ls) ++ c) ∧ (a.length = fitting s n ls ∨ a.length = 1 ∧ fitting s n ls = 0) ∧ pages s n ls = ls :: pages s n b := by

@@ -263,18 +263,17 @@ theorem sheet_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (p : P
   obtain ⟨m, e⟩ := sub p.rows j (outputLines [] p.output)
   have cut := congrArg (fun l => (l.map Line.size).sum) (List.take_append_drop m (outputLines [] p.output))
   simp only [List.map_append, List.sum_append] at cut
-  unfold Paper.sheet Paper.pages; dsimp only; rw [e, weight_append]
+  unfold Paper.sheet Paper.pages; dsimp only; rw [e]
   have a1 := fit_weight s (by omega) hc.2 900000 ((outputLines [] p.output).drop m) p.rows (by rw [List.length_drop]; omega) (by omega) (by decide)
   have a2 : ∀ l b : Nat, l ≤ 900000 → b ≤ 900000 → weight [.before l b] ≤ 400 := fun l b h1 h2 => by
     have d1 := digits_len 6 l (by omega); have d2 := digits_len 6 b (by omega)
     have := draw_short (digits l ++ txt " lines before, " ++ digits b ++ txt " bytes: Ctrl-B") 0
     simp only [weight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Line.cells]; simp only [List.length_append, show (txt " lines before, ").length = 15 by decide, show (txt " bytes: Ctrl-B").length = 14 by decide] at this; omega
-  split
-  · simp only [weight, List.map_nil, List.sum_nil]; simp only [weight] at a1; omega
-  · have g := congrArg (fun l => (l.map Line.size).sum) (List.take_append_drop ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length) (outputLines [] p.output))
-    simp only [List.map_append, List.sum_append] at g
-    have := a2 _ _ (Nat.le_trans (List.length_take_le ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length) (outputLines [] p.output)) (by simp; omega)) (show (((outputLines [] p.output).take ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length)).map Line.size).sum ≤ 900000 by omega)
-    omega
+  rw [show ∀ (a : Line) l, a :: l = [a] ++ l from fun _ _ => rfl, weight_append]
+  have g := congrArg (fun l => (l.map Line.size).sum) (List.take_append_drop ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length) (outputLines [] p.output))
+  simp only [List.map_append, List.sum_append] at g
+  have := a2 _ _ (Nat.le_trans (List.length_take_le ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length) (outputLines [] p.output)) (by simp; omega)) (show (((outputLines [] p.output).take ((outputLines [] p.output).length - ((outputLines [] p.output).drop m).length)).map Line.size).sum ≤ 900000 by omega)
+  omega
 theorem meant_small (c : Command) (W : Nat) (h3 : 3 ≤ W) (h : c.tool.length ≤ W ∧ (∀ w ∈ c.args, w.length ≤ W) ∧ ∀ p, c.file = some p → p.length ≤ W) (f : Bool) :
     (meant f c).tool.length ≤ W + 2 ∧ (∀ w ∈ (meant f c).args, w.length ≤ W + 2) ∧ ∀ p, (meant f c).file = some p → p.length ≤ W + 2 := by
   unfold meant; split

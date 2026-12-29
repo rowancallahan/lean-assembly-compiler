@@ -165,7 +165,7 @@ def turn (x : List UInt8) (s a b g k : UInt64) : List UInt8 :=
   let o := top x s n 5 (ask x 4 0 []);
   if q == p || g ≤ q then still x a o else
   let r := cells x g (copy (len' x) x i g (p4 x (q - i) (p4 x (4 + (g - i)) (copy (len' x) x a b o))));
-  out (len' x) x c q g n (if q == i then r else early x c i q r)
+  out (len' x) x c q g n (early x c i q r)
 def key (x : List UInt8) (s a d b g : UInt64) : List UInt8 :=
   let k := rd x 4;
   let e := argEnd (len' x) x a;

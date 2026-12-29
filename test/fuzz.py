@@ -112,13 +112,12 @@ def truth(c, p):      # what the reader is told is so: every picture shows what 
             elif page is None: continue
             else:      # another page, if there is one: it says itself how much is before it
                 q = [j for j, l in enumerate(ls) if l[0] == 6 and l[1].endswith(b" bytes: Ctrl-B")]
-                if not q or k[i - 1] == 2 and page[0] == 0: page = page if not page[0] or k[i - 1] == 6 else None; continue      # the first page, once more: nothing is before it
+                if not q: assert not page[0]; continue      # there was no other page
                 q = q[-1]; at = int(ls[q][1].split()[3]); assert ls[q][1] == b"%d lines before, %d bytes: Ctrl-B" % (lines(f[:at]), at), ("false page", ls[q], c)
             for bar, t, e in ls[q + 1:-1]:
-                if left: got = None; break      # an older page above the newest: the first one came again
+                assert not left, ("nothing between two pages", c)
                 if bar == 6: left = t
                 else: assert bar == 4, ls; got += t + (b"" if e == "%" else b"\n")
-            if got is None: page = None; continue
             rest = f[at + len(got):]; want = b"%d more lines, %d bytes: Ctrl-F" % (lines(rest), len(rest)) if rest else b""; assert f[at:].startswith(got) and left == want, ("false file", at, got, left, want, c)
             if k[i - 1] == 6: assert at in (page[0], page[0] + len(page[1]) or f.index(b"\n") + 1, page[0] + f[page[0]:].find(b"\n") + 1) and (at > page[0] or not f[page[0] + len(page[1]):].partition(b"\n")[2] or page[1]), ("a page left out", page, at, c)      # nothing is left out but a line that is higher than a page
             page = at, got

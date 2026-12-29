@@ -221,11 +221,11 @@ def paper (s : Screen) (D : Disk) (l : Text) : Paper := match parse l with
     | .error _ => ⟨[], 0, 0⟩
     | .ok (out, said) => ⟨out, room s l said, 0⟩
 def Paper.pages (s : Screen) (p : Paper) : List (List Line) := _root_.pages s p.rows (outputLines [] p.output)
-/-- Page `k`: how much is before it, its lines, how much is behind it. -/
+/-- Page `k` when it is shown with a key: how much is before it, also if that is nothing (its lines would seem to go on from those above); its lines; how much is behind it. -/
 def Paper.sheet (s : Screen) (p : Paper) (k : Nat) : List Line :=
   let rest := (p.pages s).getD k []
   let gone := (outputLines [] p.output).take ((outputLines [] p.output).length - rest.length)
-  (if k = 0 then [] else [.before gone.length (gone.map Line.size).sum]) ++ fit s p.rows rest
+  .before gone.length (gone.map Line.size).sum :: fit s p.rows rest
 
 /-- The lines that stay, the line being typed, the last output. -/
 def press (s : Screen) (D : Disk) (a : List Line × Text × Paper) (k : Event) : List Line × Text × Paper :=
