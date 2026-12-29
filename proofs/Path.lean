@@ -511,6 +511,41 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = f
   · rw [if_neg (by simpa using h3), if_neg h3]
     exact ask _ _ 0 false Q (by omega) (by omega) rfl
 end
+theorem number_nine (path : Text) : (Volumes.number path).1 ≤ 9 := by
+  unfold Volumes.number; split
+  · split
+    · rename_i d _ h; have := UInt8.le_iff_toNat_le.1 h.2; simp only [UInt8.reduceToNat] at this; dsimp only; omega
+    · exact Nat.zero_le _
+  · exact Nat.zero_le _
+/-- a path that means something: one of the volumes, of those with a number, and fewer than 256 names of 11 bytes -/
+theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (hm : Volumes.meaning n path = some (k, dir, l)) : k < n ∧ k < 9 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
+  have pl : (Volumes.number path).2.length ≤ path.length := by exact number_len path
+  -- the names of a short path: each 11 bytes, fewer than 256
+  have ok : ∀ t l, Volumes.names t = some l → t.length < 255 → 0 < l.length ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
+    intro t l h ht
+    have sg := Seg.all t (by omega)
+    have := names_count (t.length + 1) t t 0 (len t) 0 sg (by omega) (by omega) (by simp; omega)
+    rw [h] at this; exact ⟨this.2.1, by omega, this.2.2.2⟩
+  have nn := number_nine path
+  have key : k < n ∧ k < 9 ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
+    unfold Volumes.meaning at hm; dsimp only at hm
+    have ql : (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2).length ≤ (Volumes.number path).2.length := by split <;> simp
+    generalize (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2) = Q at *
+    have w9 : (if (Volumes.number path).1 = 0 ∧ n = 1 then 1 else (Volumes.number path).1) ≤ 9 := by split <;> omega
+    generalize (if (Volumes.number path).1 = 0 ∧ n = 1 then 1 else (Volumes.number path).1) = W at *
+    split at hm
+    · simp at hm
+    · rename_i w; simp only [not_or] at w
+      split at hm
+      · obtain ⟨l', h1, h2⟩ := Option.map_eq_some_iff.1 hm; cases h2
+        refine ⟨by omega, by omega, by simp, ?_⟩
+        split at h1
+        · cases h1; simp
+        · exact (ok _ _ h1 (by simp; omega)).2
+      · obtain ⟨l', h1, h2⟩ := Option.map_eq_some_iff.1 hm; cases h2
+        have o := ok _ _ h1 (by omega)
+        exact ⟨by omega, by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
+  exact key
 /-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.look vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.look vs path = none) ∨
@@ -526,31 +561,7 @@ theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ v
   | none => exact .inr (.inl ⟨rfl, rfl⟩)
   | some r =>
     obtain ⟨k, dir, l⟩ := r
-    have pl : (Volumes.number path).2.length ≤ path.length := by exact number_len path
-    -- the names of a short path: each 11 bytes, fewer than 256
-    have ok : ∀ t l, Volumes.names t = some l → t.length < 255 → 0 < l.length ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
-      intro t l h ht
-      have sg := Seg.all t (by omega)
-      have := names_count (t.length + 1) t t 0 (len t) 0 sg (by omega) (by omega) (by simp; omega)
-      rw [h] at this; exact ⟨this.2.1, by omega, this.2.2.2⟩
-    have key : k < vs.length ∧ (dir = false → l ≠ []) ∧ l.length < 256 ∧ ∀ b ∈ l, b.length = 11 := by
-      unfold Volumes.meaning at hm; dsimp only at hm
-      have ql : (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2).length ≤ (Volumes.number path).2.length := by split <;> simp
-      generalize (if (Volumes.number path).2.head? = some 47 then (Volumes.number path).2.tail else (Volumes.number path).2) = Q at *
-      generalize (if (Volumes.number path).1 = 0 ∧ vs.length = 1 then 1 else (Volumes.number path).1) = W at *
-      split at hm
-      · simp at hm
-      · rename_i w; simp only [not_or] at w
-        split at hm
-        · obtain ⟨l', h1, h2⟩ := Option.map_eq_some_iff.1 hm; cases h2
-          refine ⟨by omega, by simp, ?_⟩
-          split at h1
-          · cases h1; simp
-          · exact (ok _ _ h1 (by simp; omega)).2
-        · obtain ⟨l', h1, h2⟩ := Option.map_eq_some_iff.1 hm; cases h2
-          have o := ok _ _ h1 (by omega)
-          exact ⟨by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
-    obtain ⟨k1, k2, k3, k4⟩ := key
+    obtain ⟨k1, _, k2, k3, k4⟩ := meaning_ok vs.length path hp hm
     have e := List.getElem?_eq_getElem k1
     cases rf : Volumes.refused vs[k] with
     | some y => refine .inr (.inl ⟨?_, ?_⟩) <;> simp [e, rf, answer, Option.filter_some]

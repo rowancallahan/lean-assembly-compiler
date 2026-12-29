@@ -98,9 +98,9 @@ structure Reads (L : Look) (M : Machine) (d : List (Nat × Nat × List UInt8)) (
   ends : c 24 = M.ends v
   rel : Rel M cmd C w
 /-- the cells that stay as they are while sectors are read; `drive` may look at them at any time -/
-def calm : List Nat := [5, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 41]
-/-- what the rounds change: the input, the output, the question, a sector, the kept sectors, and cells that are not in `calm` -/
-def Within (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop := (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < SEC ∨ SEC + 65536 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → i < CACHE → w' i = w i) ∧ ∀ i ∈ calm, c' i = c i
+def calm : List Nat := [5, 6, 7, 9, 11, 12, 13, 14, 15, 16, 17, 19, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 41]
+/-- what the rounds change: the input, the output, the question, a sector, the kept sectors, and cells that are neither in `calm` nor 18 -/
+def Within (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop := (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → i < SEC ∨ SEC + 65536 ≤ i → i < QUE ∨ QUE + 2097152 ≤ i → i < CACHE → w' i = w i) ∧ ∀ i ∈ 18 :: calm, c' i = c i
 theorem Within.trans {a b c d e f} (h : Within a b c d) (h' : Within c d e f) : Within a b e f := ⟨fun i h1 h2 h3 h4 h5 => (h'.1 i h1 h2 h3 h4 h5).trans (h.1 i h1 h2 h3 h4 h5), fun i hi => (h'.2 i hi).trans (h.2 i hi)⟩
 theorem Within.refl (w c) : Within w c w c := ⟨fun _ _ _ _ _ _ => rfl, fun _ _ => rfl⟩
 theorem Within.quiet {w c w' c'} (h : Within w c w' c') : Quiet w c w' c' :=
