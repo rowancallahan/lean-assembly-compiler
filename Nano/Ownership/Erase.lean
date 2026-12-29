@@ -1,18 +1,14 @@
 /- Nano/Ownership/Erase: the eraser of the ownership stage with frees: the check that a program with names and frees is, without them, the original
-(Nano/SelfHost/Bridge/EraseWalk proves it, EraseSem says what that gives).  The same text as in Testing/nano/memory/free/stage.nano (build.py there compares),
-but for `o11F`: `o11` with the prim `free`.  Not part of the compiler yet. -/
+(Nano/SelfHost/Bridge/EraseWalk proves it, EraseSem says what that gives).  The same text as in Testing/nano/memory/free/stage.nano (build.py there compares).  Not part of the compiler yet. -/
 import Nano.Ownership.Own
 set_option linter.unusedVariables false
 namespace C
-
-/-- `o11` (operands of a prim), and 1 for `free` -/
-def o11F (p : UInt64) : UInt64 := if p == 10 then 1 else o11 p
 
 /-- children / own words of the node at word i -/
 def w1 (x : Buf) (i : UInt64) : UInt64 :=
   let c := bget x i;
   if c < 3 then 0 else if c == 4 then 4 else if c == 6 then bget x (i + 1) else if c == 8 then bget x (i + 2)
-  else if c == 9 then o11F (bget x (i + 1)) else if c == 11 then 1 else 2
+  else if c == 9 then o11 (bget x (i + 1)) else if c == 11 then 1 else 2
 
 def w2 (x : Buf) (i : UInt64) : UInt64 :=
   let c := bget x i;

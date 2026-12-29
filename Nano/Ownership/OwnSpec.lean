@@ -47,9 +47,10 @@ structure Cx where
 def dest (ds : Option (List Nat)) (o : Nat) : Nat :=
   match ds with | none => 1 | some l => l.getD o 4
 
-/-- prim argument destinations (Gen's numbering: ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
+/-- prim argument destinations (Gen's numbering: ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9,
+FREE 10: written only by a later stage, never by the parser) -/
 def dsP : Nat → List Nat
-  | 2 => [0] | 4 => [1, 0] | 6 => [2] | 7 => [2, 0] | 8 => [1, 0, 0] | 9 => [1, 0] | _ => []
+  | 2 => [0] | 4 => [1, 0] | 6 => [2] | 7 => [2, 0] | 8 => [1, 0, 0] | 9 => [1, 0] | 10 => [1] | _ => []
 
 /-- prim result kind -/
 def rk (p : Nat) : Nat := if p = 4 ∨ p = 5 ∨ p = 8 ∨ p = 9 then 1 else 0

@@ -198,6 +198,15 @@ theorem ex_chk : (chk exCx exNm [false, false, false]).isSome = true := by decid
 theorem ex_rg : Rg [] [] 0 3 exNm := by
   obtain ⟨r, h⟩ := Option.isSome_iff_exists.1 ex_chk
   exact (chk_rg ex_cxD 0 exNm h).1
-/-- STILL OPEN: today's ownership rules do not know `free` (prim 10), so they refuse the program that frees; the example with it comes with that rule -/
-example : chk exCx exNew.body [false, false, false] = none := by decide
+/-- the program that frees (EraseSem.exNew) passes, and gets its ranges and widths -/
+theorem ex_chk_free : (chk exCx exNew.body [false, false, false]).isSome = true := by decide
+theorem ex_rg_free : Rg [] [] 0 3 exNew.body := by
+  obtain ⟨r, h⟩ := Option.isSome_iff_exists.1 ex_chk_free
+  exact (chk_rg ex_cxD 0 exNew.body h).1
+/-- used after its `free` -/
+example : chk exCx (.letE 0 1 (.prim 5 []) (.letE 2 1 (.prim 10 [.loc 0 1]) (.loc 0 1))) [false, false, false] = none := by decide
+/-- freed twice -/
+example : chk { exCx with K := [1, 0, 0] } (.letE 0 1 (.prim 5 []) (.letE 1 1 (.prim 10 [.loc 0 1]) (.letE 2 1 (.prim 10 [.loc 0 1]) (.prim 5 [])))) [false, false, false] = none := by decide
+/-- a list that is only lent (a read-only parameter, slot 0) -/
+example : chk { exCx with K := [2, 0, 0], npw := 1 } (.letE 1 1 (.prim 10 [.loc 0 1]) (.prim 5 [])) [false, false, false] = none := by decide
 end NanoMain

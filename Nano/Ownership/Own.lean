@@ -54,12 +54,13 @@ def o10 (p o : UInt64) : UInt64 :=
   else if p == 7 then (if o == 0 then 2 else if o == 1 then 0 else 4)
   else if p == 8 then (if o == 0 then 1 else if o < 3 then 0 else 4)
   else if p == 9 then (if o == 0 then 1 else if o == 1 then 0 else 4)
+  else if p == 10 then (if o == 0 then 1 else 4)
   else 4
 
 /-- number of prim arguments -/
 def o11 (p : UInt64) : UInt64 :=
   if p == 2 then 1 else if p == 4 then 2 else if p == 6 then 1 else if p == 7 then 2
-  else if p == 8 then 3 else if p == 9 then 2 else 0
+  else if p == 8 then 3 else if p == 9 then 2 else if p == 10 then 1 else 0
 
 /-- destination of argument word o of the top frame (`OwnSpec.dest`): source 0 transfer, 1 two words, 2 prim, 3 call, 4 CONTINUE,
 5 self-call (G5: this def's parameter slot kinds `K.take npw`) -/
@@ -372,7 +373,7 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
         else (o5 s, (f, v))) else (o5 s, (f, v))) else (o5 s, (f, v)))
      else (o5 s, (f, v)))
   else if c == 9 then
-    (if 0 < e then (if e < 10 then (o3 (bset (bset s 0 (i + 2)) 11 2) 9 (o11 e) 2 e 0, (f, v)) else (o5 s, (f, v)))
+    (if 0 < e then (if e < 11 then (o3 (bset (bset s 0 (i + 2)) 11 2) 9 (o11 e) 2 e 0, (f, v)) else (o5 s, (f, v)))
      else (o5 s, (f, v)))
   else if c == 10 then
     (if n == 0 then (o3 (bset (bset s 0 (i + 1)) 11 2) 10 2 0 0 0, (f, v)) else (o5 s, (f, v)))

@@ -21,7 +21,7 @@ def Hd : Nd → Prop
   | .letE s w _ _ => s < 2 ^ 64 ∧ w < 2 ^ 64
   | .pair cs => cs.length < 2 ^ 32
   | .call i as => i < 2 ^ 64 ∧ as.length < 2 ^ 32
-  | .prim p as => p < 2 ^ 64 ∧ as.length = (o11F (u p)).toNat
+  | .prim p as => p < 2 ^ 64 ∧ as.length = (o11 (u p)).toNat
   | _ => True
 /-- the same for every node of the tree -/
 inductive WA : Nd → Prop
@@ -29,12 +29,12 @@ inductive WA : Nd → Prop
 theorem WA.hd {e : Nd} (h : WA e) : Hd e := by cases h; assumption
 theorem WA.kid {e : Nd} (h : WA e) : ∀ c ∈ kids e, WA c := by cases h; assumption
 
-theorem o11F_lt (p : UInt64) : (o11F p).toNat < 4 := by
-  unfold o11F o11; repeat' split
+theorem o11_lt (p : UInt64) : (o11 p).toNat < 4 := by
+  unfold o11; repeat' split
   all_goals decide
 theorem kids_lt {e : Nd} (h : Hd e) : (kids e).length < 2 ^ 32 := by
   cases e <;> simp [kids, Hd] at * <;> try omega
-  have := o11F_lt (u ‹Nat›); omega
+  have := o11_lt (u ‹Nat›); omega
 
 theorem sa_get {z : Buf} {y : Nat} {l : List UInt64} (h : SerAt z y l) {j : Nat} (hj : j < l.length) (hb : y + j < 2 ^ 64) : bget z (u (y + j)) = l.getD j 0 := by
   rw [bget_u z hb]; exact h j hj
@@ -125,7 +125,7 @@ theorem mk_node {z : Buf} {y : Nat} (hy : y + 3 < 2 ^ 64) {ks : List Nd} (hk : u
         simp only [← UInt64.toNat_inj]; exact this
       · exact absurd ht (by decide)
   have w : ∀ c, bget z (u y) = c → w1 z (u y) = (if c < 3 then 0 else if c == 4 then 4 else if c == 6 then bget z (u (y + 1)) else if c == 8 then bget z (u (y + 2))
-      else if c == 9 then o11F (bget z (u (y + 1))) else if c == 11 then 1 else 2) := fun c hc => by simp only [w1, hc, g1, g2]
+      else if c == 9 then o11 (bget z (u (y + 1))) else if c == 11 then 1 else 2) := fun c hc => by simp only [w1, hc, g1, g2]
   rcases c0 with h | h | h | h | h | h | h | h | h | h <;> have w := w _ h
   · have := kl 0 (by omega) w; obtain rfl := List.length_eq_zero_iff.1 this
     exact ⟨.const (bget z (u (y + 1))), rfl, trivial, s2 _ _ h rfl⟩
@@ -143,7 +143,7 @@ theorem mk_node {z : Buf} {y : Nat} (hy : y + 3 < 2 ^ 64) {ks : List Nd} (hk : u
   · exact ⟨.pair ks, rfl, hkl, s2 _ _ h (by rw [hk, w]; rfl)⟩
   · exact ⟨.call (bget z (u (y + 1))).toNat ks, rfl, ⟨tt _, hkl⟩, s3 _ _ _ h (u_to _).symm (by rw [hk, w]; rfl)⟩
   · refine ⟨.prim (bget z (u (y + 1))).toNat ks, rfl, ⟨tt _, ?_⟩, s2 _ _ h (u_to _).symm⟩
-    rw [u_to]; have w' : w1 z (u y) = o11F (bget z (u (y + 1))) := w
+    rw [u_to]; have w' : w1 z (u y) = o11 (bget z (u (y + 1))) := w
     rw [← w', ← hk, u_toNat (by omega)]
   · have := kl 2 (by omega) w
     match ks, this with
