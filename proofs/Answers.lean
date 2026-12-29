@@ -114,7 +114,7 @@ theorem ran_big (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List IC
   unfold ran; simp only [r4]
   rw [if_pos (by decide), error_eq sayB_eq plain_says.2.2.2.2 f h _ F.tool, fresh_eq h, finish_more]; rfl
 /-- the tool's output `out` came, behind its status `st`; `echo` gives no status -/
-theorem ran_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (st : UInt8) (out : Text) (he : ev = 2 :: if number c.tool = 2 then out else st :: out) (h0 : number c.tool = 2 → st = 0) (hls : c.tool ≠ txt "ls") :
+theorem ran_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (st : UInt8) (out : Text) (he : ev = 2 :: if number c.tool = 2 then out else st :: out) (h0 : number c.tool = 2 → st = 0) (hls : ¬ Lists c.tool) :
     ran x s a d b g = output 4 [] { t with phase := 2, line := tapeOf is, said := t.said ++ word1 c.tool st, text := out } := by
   obtain ⟨r4, hf⟩ := event_rd h _ _ he
   have F := first_eq h c is hl ok.tool

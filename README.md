@@ -23,6 +23,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
+    test/slow.py OUT                     # `find` on disks made to cost time
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/start.py OUT ../nano            # after qemu.py: does boot.c start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
@@ -33,15 +34,15 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
-| `spec/Listing.lean`, `spec/Volumes.lean` | what `ls` shows, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
+| `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `pixels` (the picture) |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture) |
 | `code/` | theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type
-`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
+`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. `find sub | grep TXT`: all that is below a directory. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
 There is no scrolling: an output that is too long ends with how much is missing. Any part can be reached: `tail -n +200 big.txt | head -n 20`, and in a very long line `tail -c +5000 big.txt | head -c 1000`.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.

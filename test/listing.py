@@ -27,6 +27,7 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
     file = None; path, _, last = (path.rpartition("/") if path[-1:] not in ("", "/") else (path, "", "")); c = n(44, 4); shown = lambda e: e[0] != 0xE5 and not e[11] & 8
     def only(c, name):      # the entry with this name, if the directory is whole and there is exactly one
         es = list(entries(c)); a = [e for e in es[:-1] if shown(e) and e[:11] == name]; return a[0] if es[-1] is True and len(a) == 1 else None
+    if any(s[0] == "." for s in (path + "/" + last).split("/") if s): return None      # nothing in front of the dot: this cannot be typed
     for name in [name83(s) for s in path.split("/") if s]:
         e = only(c, name)
         if e is None or not e[11] & 16: return None
@@ -60,6 +61,25 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
         out += (b"dir " + t + b"/" if e[11] & 16 else b"%d " % int.from_bytes(e[28:32], "little") + t) + (b" long name" if long else b"") + b"\n"
     lost += len(front)
     return out + (b"%d pieces of long names belong to nothing\n" % lost if lost else b"")
+def everything(img, p, look=None):      # `find`: all that is below the directory p, which ends in /. None: there is no such directory
+    look = look or (lambda p: listing(img, p)); todo, left, room, out = [p], 1000, 500000, b""
+    if look(p) is None: return None
+    while todo:
+        p = todo.pop(0); q = p.encode(); t = look(p); left -= 1; rows, new = [], []
+        if t is None or len(t) > 500000: rows = [q + b" not looked into: cannot be opened, or takes too long\n"]
+        else:
+            for l in t.splitlines():
+                what, name = l.split(b" ", 1); go = what == b"dir" and b"\\" not in name and len(q) + name.index(b"/") < 190
+                if name[:6] == b"pieces": rows.append(q + b" " + l + b"\n"); continue
+                if go: new.append((q + name[:name.index(b"/") + 1]).decode())
+                rows.append(what + b" " + q + name + (b" not looked into" if what == b"dir" and not go else b"") + b"\n")
+        todo += new
+        if sum(map(len, rows)) <= room and (not todo or left): out += b"".join(rows); room -= sum(map(len, rows)); continue
+        for r in rows:
+            if len(r) > room: break
+            out += r; room -= len(r)
+        return out + b"stopped here: more than 500000 bytes, or 1000 directories\n"
+    return out
 BIG = b"too big"
 def attack(R, b):      # somebody who knows FAT32: loops, directories in themselves, sizes that lie, files that share clusters, names that deceive
     n = lambda a, k: int.from_bytes(b[a:a + k], "little"); table = n(14, 2) * 512; data = table + b[16] * n(36, 4) * 512; per = b[13] * 512
@@ -69,7 +89,7 @@ def attack(R, b):      # somebody who knows FAT32: loops, directories in themsel
     for _ in range(R.choice([1, 1, 2, 4])):
         a, o = R.choice(es), R.choice(es); chain = [c for c in [first(a)] if c]
         while chain and len(chain) < 50 and 2 <= n(table + 4 * chain[-1], 4) < 0x0FFFFFF7: chain.append(n(table + 4 * chain[-1], 4))
-        k = R.randrange(8)
+        chain = [c for c in chain if data + (c - 1) * per <= len(b)]; k = R.randrange(8)
         if k == 0 and chain:      # a loop; and in a directory no end in any of its clusters
             put(table + 4 * R.choice(chain), 4, R.choice(chain))
             if b[a + 11] == 0x10:
@@ -122,15 +142,17 @@ def damage(R, b):      # b: the disk, a bytearray. Places that matter: the first
 STOPS = {"a sector behind the end of the disk's file": b"fseek", "more than 1 MiB read": b"n + 516"}      # the machine stops, and shows nothing
 def one(i):
     R = random.Random(f"{SEED}/{i}"); ls = R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
+    find = ls and R.random() < .4
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
         b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin]); k(R, b, path) if k is twin else k(R, b)
         if "\\" in path:      # a file with this name
             for a in [m.start() for m in re.finditer(rb"F\d+ +(TXT|A  |C  ) ", b)][::3]: b[a:a + 11] = b"\\X41    TXT"
         open(d + "/img", "wb").write(b); b = bytes(b)
         cols, rows, cmd = 100, 100, "cat " + path if not ls else R.choice(["ls " + path, "ls " + path[:-1], "cat " + path]) if path != "/" else R.choice(["ls", "ls /", "cat /"])
+        if find: cmd = R.choice(["find " + path, "find " + path[:-1], "cat " + path + "/"]) if path != "/" else R.choice(["find", "find /", "cat //"]); path += "/"; ls = False
         r = subprocess.run([O + "/host", O + "/w", d + "/img", str(cols), str(rows)], input=cmd.encode() + b"\r", capture_output=True)
     if r.returncode: return next((why for why, m in STOPS.items() if m in r.stderr), (i, r.stderr))
-    try: want = listing(b, path)
+    try: want = everything(b, path[:-1]) if find else listing(b, path)
     except IndexError: return i, "the program gave an answer without a sector that the second reading needs, behind the end of the disk's file"
     z = 2 * rows * (cols + 2); s = r.stdout[-z:]; got = []
     if not ls and want is not None:      # the file, or that it is too big; and how much is not shown
@@ -141,7 +163,7 @@ def one(i):
     for k in range(rows):
         q = s[k * z // rows:(k + 1) * z // rows]
         if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))
-    exp = [(path if cmd != "cat /" else "/").encode() + b": not there, there twice, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
+    exp = [path.encode() + b": not there, there twice, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
     return bool(want) if got == exp else (i, cmd, got, exp)
 if __name__ == "__main__":
     O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; BASE = []

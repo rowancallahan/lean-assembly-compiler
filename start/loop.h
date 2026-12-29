@@ -2,7 +2,7 @@
    The loop around nano/step.lean: calls it, does what it asks for, calls it again. It knows nothing about commands, lines or rows. UNPROVEN GLUE; the same text is used in the firmware (boot.c) and under Linux (../test/host.c).
    Whoever includes it gives: MUST(c), stops the machine; memcpy; IN, OUT, where a program finds its input and leaves its output; run(program, length), the length of the output;
    file(path, length, most, to), the length, or -1: no such file, -2: more than `most`; key(); show(rows of cells). */
-enum { STEP, CAT, ECHO, GREP, HEAD, SORT, WC, TAIL, FAT, PIXELS, DIR, PATH, LIST, ONCE };      /* 1 to 7 are the numbers that step.lean uses */
+enum { STEP, CAT, ECHO, GREP, HEAD, SORT, WC, TAIL, FAT, PIXELS, DIR, PATH, LIST, ONCE, TREE };      /* 1 to 7 are the numbers that step.lean uses */
 static u64 run(int k, u64 n); static long long file(const u8 *path, u32 n, u32 most, u8 *to); static u8 key(void); static void show(const u8 *rows);
 static u8 state[1 << 20], event[1 << 20];
 static u32 big4(const u8 *p) { return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }

@@ -20,11 +20,12 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 | no overflow side conditions for positions | `(a + b).toNat = a.toNat + b.toNat` | a bound by hand at each sum and product; one line of a letter in `pixels.lean` needs six of them (`cell_eq`) |
 | a counter that is not a second argument | `def go : Nat -> ... \| 0, .. \| n + 1, .. if y < e then` | every loop is proved with the counter and the position, and the case "the counter ran out" shown to be impossible |
 | status 1 for an empty output | `m x = []` ends with 1 in the status register, not 0 | our C took only 0 for success and stopped at an empty directory; a test found it. One line about it next to the calling convention would have been enough |
+| the length of a list that the program made | `let t := lines ..; if len t ≤ room then ..` | `len` takes only the input. `nano/tree.lean` has to know how long its lines will be before it writes them: `size` computes what `line` then writes, and a theorem (`size_eq`) says that they agree |
 | a program that goes on from another one | `nano/dir.lean` uses 11 functions of `fat.lean` | the build puts `fat.lean` without its `m` in front. The proof uses `fat`'s lemmas as they are: this part went well |
 | the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |
 
 ## The proof tool (`Testing/trialexport`, cda6fcdf)
-In `check` mode it took all 13 programs as they are; no refusal. What got in the way:
+In `check` mode it took all 15 programs as they are; no refusal. What got in the way:
 
 | wanted | smallest example | what happened |
 |---|---|---|

@@ -69,7 +69,7 @@ abbrev Tool := List Text → List Text → Text → UInt8 × Text
 def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
   (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
-def sayTools : Text := txt ": no such tool; there are cat echo grep head ls sort tail wc"
+def sayTools : Text := txt ": no such tool; there are cat echo find grep head ls sort tail wc"
 def sayFile : Text := txt ": not there, there twice, or damaged; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes"
@@ -91,12 +91,13 @@ def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 ×
     else if c.tool = txt "echo" then .ok (tool c.args [] [])
     else need.map (tool c.args [])
   if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)
-/-- `ls DIR ..` stands for `cat DIR/ ..`, and `ls` for `cat /`: what the disk has at a path that ends in `/` is the directory as text. -/
+/-- Two names that are no tools: `ls DIR ..` stands for `cat DIR/ ..`, `find DIR ..` for `cat DIR// ..`; without a word, for `cat /` and `cat //`. What the disk has at a path that ends in `/` is the directory as text; in `//`, all that is below it. -/
+abbrev Lists (tool : Text) : Prop := tool = txt "ls" ∨ tool = txt "find"
 def listed (c : Command) : Command :=
-  { c with tool := txt "cat", args := (if c.args = [] then [[]] else c.args).map fun a => if a.getLast? = some 47 then a else a ++ [47] }
+  { c with tool := txt "cat", args := (if c.args = [] then [[]] else c.args).map fun a => (if a.getLast? = some 47 then a else a ++ [47]) ++ (if c.tool = txt "find" then [47] else []) }
 /-- What a command means. `first`: there is no `|` before it. Then a tool that needs an input, and has no `<`, takes its last word as the file: `grep rent notes.txt`. -/
 def meant (first : Bool) (c : Command) : Command :=
-  if c.tool = txt "ls" then listed c
+  if Lists c.tool then listed c
   else if first ∧ c.file = none ∧ c.tool ≠ txt "cat" ∧ c.tool ≠ txt "echo" ∧ c.args ≠ [] then { c with args := c.args.dropLast, file := c.args.getLast? }
   else c
 /-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/

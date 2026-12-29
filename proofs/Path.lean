@@ -401,12 +401,12 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then
 end
 /-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs, ∀ s, (D s).length = 512) (path : Text) (hp : path.length < 255) :
-    (∃ t, m (question vs path) = 2 :: t ∧ Volumes.disk vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.disk vs path = none) ∨
+    (∃ t, m (question vs path) = 2 :: t ∧ Volumes.look vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.look vs path = none) ∨
     ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D l [] ∧
       if Once.loop D (Fat.total D + 2) l then
-        (if directory then (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.disk vs path) else Fat.host D l (Fat.total D + 2) [] = some (Volumes.disk vs path))
-      else Volumes.disk vs path = none := by
-  rw [m_eq vs hv (fun D h => hD D h 0) path hp]; unfold Volumes.disk
+        (if directory then (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.look vs path) else Fat.host D l (Fat.total D + 2) [] = some (Volumes.look vs path))
+      else Volumes.look vs path = none := by
+  rw [m_eq vs hv (fun D h => hD D h 0) path hp]; unfold Volumes.look
   by_cases q : path = txt "/" ∧ vs.length ≠ 1
   · rw [if_pos q, if_pos q]; exact .inl ⟨_, rfl, rfl⟩
   rw [if_neg q, if_neg q]

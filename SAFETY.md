@@ -29,9 +29,10 @@ What can still mislead, all of it known and none of it hidden by the screen:
 3. **`cat a b`** puts the files directly behind each other. If `a` does not end with a newline, the first line of `b` goes on in the last line of `a`; nothing shows where one ends. One file at a time is safe.
 4. **Letters that look alike**, `0` and `O`, `1` and `l`. Letters of other alphabets do not: they are shown as `\xd0\xb0`.
 5. **Only FAT32 is seen.** Other partitions, a disk's free space, what is behind the end of a file in its last cluster, and deleted files are not shown, and nothing says that they are there.
-6. **Dates, attributes (hidden, system) and the text of long names** are not shown.
-7. **A disk can cost time.** A directory in a loop of 1900 clusters took 20 seconds under Linux until it was called damaged. The screen shows nothing meanwhile.
-8. **Messages stop at the first error:** in `cat a nix` only `nix` is reported, `a` is not shown.
+6. **`find` may stop early**, and always says so: a directory that it did not look into has a line, and `stopped here` stands at the end if there are more than 500000 bytes or 1000 directories. `.` and `..` are never looked into.
+7. **Dates, attributes (hidden, system) and the text of long names** are not shown.
+8. **A disk can cost time.** `ls` on a directory in a loop of 1900 clusters took 20 seconds under Linux until it was called damaged. The screen shows nothing meanwhile. `find` leaves the rest out after about 4 seconds of work (`test/slow.py`), behind its first directory.
+9. **Messages stop at the first error:** in `cat a nix` only `nix` is reported, `a` is not shown.
 
 **Tested with hostile input.** `test/fuzz.py`: two of three sessions are hostile (false sessions, false rows made with lines of exactly the screen's width, escape sequences, carriage returns and backspaces, bidirectional and invisible characters, broken UTF-8, all 256 bytes, lines of 60000 bytes, text hidden far to the right or behind what is shown, keys of all values, lines that are too long, 50 commands in a line). Besides the comparison with the specification, `test/reader.py`, written without it, gets only the cells of a picture and says what was typed and what the file contains; it must be right each time. `test/listing.py`: every disk is damaged, two of three by somebody who knows FAT32 (loops in the table, directories that contain themselves, sizes that lie, files that share clusters, names made to be taken for others).
 

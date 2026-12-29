@@ -28,4 +28,4 @@ X
   [ "$(cat "$D/x86_$p.out")" = "'on_x86' depends on axioms: [propext, Classical.choice, Quot.sound]" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: on_x86 [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep dir step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep dir tree step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

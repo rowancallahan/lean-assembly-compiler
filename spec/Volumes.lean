@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Listing
+import Find
 /-! # The disk of the specification: what is at a path, `1:/dir/a.txt`, on a machine with these FAT32 volumes, in the order of the firmware. A volume is a function from the number of a sector to its 512 bytes. -/
 namespace Volumes
 abbrev Volume := Nat → List UInt8
@@ -31,8 +32,13 @@ def list (vs : List Volume) : Text := (vs.zipIdx 1).flatMap fun (D, k) => digits
 /-- Each name of a path stands exactly once in its directory. Otherwise the path means nothing: which of two entries it is, nobody could see. -/
 def once (D : Volume) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
   ((Dir.inside D (l.take i)).map fun es => (es.filter fun e => Dir.listed e ∧ e.take 11 = l.getD i []).length) = some 1
-/-- **What is at a path.** With several volumes, or none, `/` is the list of them. -/
-def disk (vs : List Volume) : Disk := fun path =>
+/-- What is at a path that `ls` or `cat` reads. With several volumes, or none, `/` is the list of them. -/
+def look (vs : List Volume) : Disk := fun path =>
   if path = txt "/" ∧ vs.length ≠ 1 then some (list vs) else
     (meaning vs.length path).bind fun (k, directory, l) => vs[k]?.bind fun D => if once D l then (if directory then Dir.listing D l else Fat.file D l) else none
+/-- **What is at a path.** At one that ends in `//` is all that is below this directory, for `find`; at `//` itself, with several volumes, or none, the list of them. `slow`: Find.lean. -/
+def disk (vs : List Volume) (slow : Text → Nat → Bool) : Disk := fun path =>
+  if 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//" then
+    if path = txt "//" ∧ vs.length ≠ 1 then some (list vs) else (look vs path.dropLast).map fun _ => Find.all (look vs) (slow path) path.dropLast
+  else look vs path
 end Volumes

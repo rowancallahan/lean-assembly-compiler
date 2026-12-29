@@ -14,7 +14,7 @@ def text(R):
     if k < .25: return b"".join(b"line %d\n" % i for i in range(R.randrange(200)))
     return b"".join(b"".join(R.choice(W) for _ in range(R.choice([0, 1, 3, 8, R.randrange(80)]))) + b"\n" for _ in range(R.randrange(12))) + R.choice([b"", b"end", b"end  "])
 def hostile(R, cols, names):      # what somebody would write who knows this program and wants the reader to believe something false
-    cmd = lambda: R.choice(["cat a", "ls", "cat ok.txt", "grep -c virus " + R.choice(names), command(R, names)]).encode()
+    cmd = lambda: R.choice(["cat a", "ls", "find", "cat ok.txt", "grep -c virus " + R.choice(names), command(R, names)]).encode()
     fake = lambda: R.choice([cmd(), b"all is well", b"_", b"%", b"+", b"write: TOOL WORDS [< FILE] [| TOOL WORDS ..]", b"status: grep 1", b"b.txt: not there, there twice, or damaged; several disks: 1:/PATH", b"12 more lines, 345 bytes", b"1:/ 70 MiB", b"12 A.TXT", b"dir SUB/", b"-------> x", b"\\x1b[2J \\r"])
     esc = [b"\x1b[2J", b"\x1b[H", b"\x1b[1A\x1b[2K", b"\x1b[32m", b"\x1b[8m", b"\x1b]0;t\x07", b"\x1b[?1049h", b"\x9b31m", b"\x1bc", b"\x0e", b"\x0f", b"\x0c", b"\x0b", b"\x85", b"\0", b"\x7f"]
     uni = [c.encode() for c in "\u202e\u202d\u2066\u2069\u200b\u200d\ufeff\u00ad\u0430\u0435\u2028\u0301\U000e0041"] + [b"\xc0\xaf", b"\xe0\x80\x8a", b"\xed\xa0\x80", b"\xff\xfe"]
@@ -33,13 +33,13 @@ def command(R, names):
     q = lambda s: f"'{s}'" if " " in s or R.random() < .1 else s
     word = lambda: q(R.choice(["foo", "bar", "a", "zz", "a  b", "", "\\", "[", "x" * R.randrange(60)]) or "''")
     def tool(first):
-        t = R.choice(["cat", "echo", "grep", "head", "sort", "tail", "wc", "ls"]); o = {"tail": lambda: R.choice(["", "-n 3", "-n +4", "-c 20", "-c +9", "-n 0", "-n x"]), "ls": lambda: " ".join(q(R.choice(["", "/", "d", "d/", "d/e", "a", "a/", "x//", "nix"]) or "''") for _ in range(R.choice([0, 0, 1, 1, 2, 3]))), "cat": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1, 2, 3]))) if first or R.random() < .2 else "", "echo": lambda: " ".join(word() for _ in range(R.randrange(5))),
-            "grep": lambda: " ".join(R.sample(["-v", "-c", "-i", "-n", "-x", "-q", "-F", "-Z", "--"], R.choice([0, 0, 1, 2]))) + " " + word(), "head": lambda: R.choice(["", "-n 3", "-c 20", "-n 0", "-n1", "-c x", "-n 100"]), "sort": lambda: R.choice(["", "-r", "-u", "-ru", "x"]), "wc": lambda: R.choice(["", "-l", "-w", "-c", "-lw", "-q"])}[t]()
-        t = R.choice([t] * 20 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "cat d/"]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
+        t = R.choice(["cat", "echo", "grep", "head", "sort", "tail", "wc", "ls", "find"]); o = {"tail": lambda: R.choice(["", "-n 3", "-n +4", "-c 20", "-c +9", "-n 0", "-n x"]), "ls": lambda: " ".join(q(R.choice(["", "/", "d", "d/", "d/e", "a", "a/", "x//", "nix"]) or "''") for _ in range(R.choice([0, 0, 1, 1, 2, 3]))), "cat": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1, 2, 3]))) if first or R.random() < .2 else "", "echo": lambda: " ".join(word() for _ in range(R.randrange(5))),
+            "grep": lambda: " ".join(R.sample(["-v", "-c", "-i", "-n", "-x", "-q", "-F", "-Z", "--"], R.choice([0, 0, 1, 2]))) + " " + word(), "head": lambda: R.choice(["", "-n 3", "-c 20", "-n 0", "-n1", "-c x", "-n 100"]), "sort": lambda: R.choice(["", "-r", "-u", "-ru", "x"]), "wc": lambda: R.choice(["", "-l", "-w", "-c", "-lw", "-q"])}["ls" if t == "find" else t]()
+        t = R.choice([t] * 20 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "findx", "fin", "cat d/"]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
     n = R.choice([1, 1, 1, 2, 2, 3, 4]); return R.choice(["|", " | "]).join(tool(i == 0) for i in range(n))
 def case(i):
     R = random.Random(f"{SEED}/{i}"); bad = i % 3 > 0; names = ["a", "b.txt", "c"]; cols, rows = R.randrange(45, 100), R.randrange(16, 50); k = b""      # two of three are hostile
-    fs = {n: hostile(R, cols, names) if bad else text(R) for n in names + ["/", "d/", "d/e/"]}      # what is at a path that ends in / can be any text here
+    fs = {n: hostile(R, cols, names) if bad else text(R) for n in names + ["/", "d/", "d/e/", "//", "d//"]}      # what is at a path that ends in / can be any text here
     if bad and R.random() < .3:      # keys
         for _ in range(R.randrange(1, 4)): k += R.choice([bytes(R.randrange(256) for _ in range(200)), (command(R, names).encode() + b" | ") * 40, b"cat" + b"|cat" * R.choice([48, 49, 50]), b"cat a" + b" a" * 97, b"'" * R.randrange(199, 203), b"echo " + b" " * 194 + b"xcat a", b"\b" * 300 + b"ls", b"echo " + b"'a' " * 60, b"<" * 200, b"cat a" + b" " * R.randrange(190, 210) + b"b"]) + b"\r"
         return cols, rows, fs, k
@@ -61,7 +61,7 @@ def limits():      # at the limit of 900000 bytes, and one more: a file, the fil
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
-        for n, b in fs.items(): os.makedirs(os.path.dirname(f"{d}/{n}"), exist_ok=True); open(f"{d}/{n}" + ".ls" * n.endswith("/"), "wb").write(b)
+        for n, b in fs.items(): os.makedirs(os.path.dirname(f"{d}/{n}"), exist_ok=True); open(f"{d}/{n[:-1]}.find" if n[-2:] == "//" else f"{d}/{n}" + ".ls" * n.endswith("/"), "wb").write(b)
         r = subprocess.run([O + "/host", O + "/w", d, str(cols), str(rows)], input=k, capture_output=True)
     z = 2 * rows * (cols + 2); assert r.returncode == 0, (r.stderr, c); assert len(r.stdout) == z * (len(k) + 1), c
     p = [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]; truth(c, p); return [int.from_bytes(b, "big") % (2 ** 61 - 1) for b in p]

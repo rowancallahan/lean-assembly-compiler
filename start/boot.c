@@ -21,7 +21,7 @@ static u8 *mem, *tramp; static u64 newcr3;
 #define IN (mem + 16 * MB)
 #define OUT (mem + 32 * MB)
 #include "loop.h"
-#include "programs.h"      /* made by build.sh: programs[14], a start and an end each, and font */
+#include "programs.h"      /* made by build.sh: programs[15], a start and an end each, and font */
 
 extern u8 t0[], t1[], back[];
 /* nano's theorem wants the address to return to between 2 and 3 GiB, outside the program and its data, and a multiple of 4: there lies a jump to `back` */

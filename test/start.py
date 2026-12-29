@@ -33,7 +33,7 @@ class Debugger:
         return out.decode()
 code = {os.path.basename(f)[:-4]: open(f, "rb").read() for f in glob.glob(O + "/w/*.x86") if not f.endswith("/jx86.x86")}
 def press():      # each program once. One key at a time: the next when nothing has started for a while
-    for x in "ls | sort | head | tail | grep a | wc\ncat ok.txt\necho a\n":
+    for x in "ls | sort | head | tail | grep a | wc\ncat ok.txt\nfind\necho a\n":
         while time.time() - last[0] < .3: time.sleep(.02)
         last[0] = time.time(); m.key(keys(x))
 gdb = O + "/gdb.sock"; os.path.exists(gdb) and os.remove(gdb)

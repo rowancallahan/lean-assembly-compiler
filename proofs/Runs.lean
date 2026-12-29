@@ -252,7 +252,7 @@ theorem file_mem (its : List (Bool × Text)) (p : Text) : ∀ c : Command, (its.
       | true => simp [add] at q; exact .inr (by simp [q])
     · exact .inr (by simp [q])
 /-- **One command** through the loop: `run1` of the specification -/
-theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp : (t.phase = 1 ∧ before = none) ∨ (t.phase = 2 ∧ before = some t.text ∧ c.cmd.file = none)) (hl : t.text.length ≤ 900000) (hls : c.tool ≠ txt "ls") (hd : ¬ Due before.isNone c) :
+theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp : (t.phase = 1 ∧ before = none) ∨ (t.phase = 2 ∧ before = some t.text ∧ c.cmd.file = none)) (hl : t.text.length ≤ 900000) (hls : ¬ Lists c.tool) (hd : ¬ Due before.isNone c) :
     Reach D (c.items.length + 3) (m (input [] t)) (outcome t c is (run1 D before c.cmd)) := by
   have ok := N.ok c (by simp)
   have ht : c.cmd.tool = c.tool := (cmd_args c).2
@@ -360,7 +360,7 @@ theorem run_cons (D : Disk) (before : Option Text) (c : Command) (l : List Comma
   | error e => rfl
   | ok R => obtain ⟨st, out⟩ := R; dsimp only; show (run D (some out) l >>= fun R => _) = _; cases run D (some out) l <;> rfl
 /-- **A whole line** through the loop: `run` of the specification, and the lines of `answer` -/
-theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 19) → 2 * t.line.length < 2 ^ 12 → Plain t.said → t.said.length + 10 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
+theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 18) → 3 * t.line.length < 2 ^ 12 → Plain t.said → t.said.length + 10 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
     t.text.length ≤ 900000 → ((t.phase = 1 ∧ before = none ∧ cs ≠ []) ∨ (t.phase = 2 ∧ before = some t.text ∧ ∀ c ∈ cs, c.cmd.file = none)) → (∀ c ∈ cs.tail, c.cmd.file = none) →
     Reach D (cs.map fun c => c.items.length + 6).sum (m (input [] t)) (output 4 [] (t.finish (rowsBytes t.cols.toNat (answered sc t.used.toNat t.said (run D before (cs.map ICmd.cmd)))))) := by
   induction cs with
@@ -387,7 +387,7 @@ theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before
     obtain ⟨t, S, hl, ht0, first⟩ : ∃ t, Small t ∧ t.line = tapeOf (c.meant before.isNone :: is) ∧ t = { t0 with line := tapeOf (c.meant before.isNone :: is) } ∧ Reach D 1 (m (input [] t0)) (m (input [] t)) := by
       have S : Small { t0 with line := tapeOf (c.meant before.isNone :: is) } := ⟨⟨S0.fit.c0, S0.fit.c1⟩, by rw [hl0] at h2; simp only [tapeOf, List.flatMap_cons, List.length_append] at h2 m2 ⊢; omega, S0.said, S0.text, S0.grid⟩
       refine ⟨_, S, rfl, rfl, ?_⟩
-      by_cases q : c.tool = txt "ls"
+      by_cases q : Lists c.tool
       · have N0 : Now t0 c is := ⟨S0, hl0, fun e he => (hok0 e he).1, hz⟩
         have go : m (input [] t0) = output 4 [] { t0 with line := tapeOf (c.meant before.isNone :: is) } := by
           rcases hp with ⟨q1, _⟩ | ⟨q1, _⟩
@@ -436,7 +436,7 @@ theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before
       have o1 : out.length ≤ 900000 := o1
       simp only [List.length_cons] at hsl
       have tl : (tapeOf is).length < 2 ^ 12 := by have := S.line; rw [hl] at this; simp only [tapeOf, List.flatMap_cons, List.length_append] at this ⊢; omega
-      have tl2 : 2 * (tapeOf is).length < 2 ^ 12 := by rw [hl0] at h2; simp only [tapeOf, List.flatMap_cons, List.length_append] at h2 ⊢; omega
+      have tl2 : 3 * (tapeOf is).length < 2 ^ 12 := by rw [hl0] at h2; simp only [tapeOf, List.flatMap_cons, List.length_append] at h2 ⊢; omega
       have := ih (t.after (c.meant before.isNone) is st out) (some out) ⟨⟨S.fit.c0, S.fit.c1⟩, tl, by simp only [St.after, List.length_append]; omega, by simp only [St.after]; omega, S.grid⟩ rfl (fun e he => hok0 e (by simp [he])) tl2 w1 (by simp only [St.after, List.length_append]; omega) hc hr o1 (.inr ⟨rfl, rfl, hf⟩) (fun e he => hf e (List.mem_of_mem_tail he))
       have e1 : (t.after (c.meant before.isNone) is st out).finish = t.finish := rfl
       rw [e1] at this
