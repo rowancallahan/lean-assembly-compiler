@@ -65,10 +65,10 @@ macro "walk" "[" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   simp [off, num_V, num_W, num_SIZE, num_REC, num_BUF, num_HANDLES, num_DEV, num_TABLE, num_BLOCKS, num_GRAPHICS, num_WORD, num_FONTS, num_WORK, num_TOP, num_LIMIT, canRead, canWrite, below, atLeast, equal, unequal, holds2, holds3, holds4, holds5,
     does_if, does_goes, does_far, does_through, does_bad, ld_same, ld_other', $ts,*]))
 /-- a call of the firmware that is not a wait for a key -/
-theorem call {l c s t r} (n : Nat) (hr : c.reg r = F.gate) (h15 : c.reg 15 = place n) (hp : isPlace n) (no : c.reg 0 ≠ F.fn 96) (k : ∀ c' s', Reply F c s t.length c' s' → Leads F P Good Q ⟨behind n, c', s', t⟩) : Leads F P Good Q ⟨.jr r :: l, c, s, t⟩ :=
-  .gate hr h15 hp (fun e => absurd e no) fun c' s' h => by rw [if_neg no] at h ⊢; exact k c' s' h
-theorem call_wait {l c s t r} (n : Nat) (hr : c.reg r = F.gate) (h15 : c.reg 15 = place n) (hp : isPlace n) (e : c.reg 0 = F.fn 96) (g : Good (s :: t)) (k : ∀ c' s', Reply F c s (t.length + 1) c' s' → Leads F P Good Q ⟨behind n, c', s', s :: t⟩) : Leads F P Good Q ⟨.jr r :: l, c, s, t⟩ :=
-  .gate hr h15 hp (fun _ => g) fun c' s' h => by rw [if_pos e] at h ⊢; exact k c' s' h
+theorem call {l c s t r} (n : Nat) (hr : c.reg r = F.gate) (h15 : c.reg 15 = place n) (hp : isPlace n) (no : c.reg 0 ≠ F.fn 96) (q : Asks F c) (k : ∀ c' s', Reply F c s t.length c' s' → Leads F P Good Q ⟨behind n, c', s', t⟩) : Leads F P Good Q ⟨.jr r :: l, c, s, t⟩ :=
+  .gate hr h15 hp (fun e => absurd e no) q fun c' s' h => by rw [if_neg no] at h ⊢; exact k c' s' h
+theorem call_wait {l c s t r} (n : Nat) (hr : c.reg r = F.gate) (h15 : c.reg 15 = place n) (hp : isPlace n) (e : c.reg 0 = F.fn 96) (g : Good (s :: t)) (q : Asks F c) (k : ∀ c' s', Reply F c s (t.length + 1) c' s' → Leads F P Good Q ⟨behind n, c', s', s :: t⟩) : Leads F P Good Q ⟨.jr r :: l, c, s, t⟩ :=
+  .gate hr h15 hp (fun _ => g) q fun c' s' h => by rw [if_pos e] at h ⊢; exact k c' s' h
 /-- the four numbers that `stop` needs -/
 structure Voice (F : Firm) (m : Mem) : Prop where
   add : ld8 m (V + 16) = F.add
@@ -83,7 +83,7 @@ theorem dead (A : F.Apart) {c s t} (h : Voice F c.mem) (hq : ∀ c s, Q ⟨behin
   obtain ⟨h1, h2, h3, h4⟩ := h; nums at h1 h2 h3 h4
   rw [at_stop]; apply does; unfold stopCode; walk [h1, h2, h3, h4]
   have no : F.w8 (F.output + 8) ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 214 rfl rfl (by decide +kernel) no fun c' s' _ => ?_
+  refine call 214 rfl rfl (by decide +kernel) no (.say rfl rfl (by show (2147492128 : UInt64) + F.add = _; unfold Firm.real; nums; rfl)) fun c' s' _ => ?_
   rw [at_214]; apply does; walk []
   exact .here (hq _ _)
 end Asm

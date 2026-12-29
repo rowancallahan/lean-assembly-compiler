@@ -63,12 +63,12 @@ theorem lines_ok (A' : F.Apart) {s r p a z y n t} (hz : z ≤ 4 * F.step) (hy : 
     generalize hw1 : F.screen + UInt64.ofNat ((y + j) * (4 * F.step)) = w1 at *; generalize hw2 : F.real (a + j * z) = w2 at *; generalize hw4 : UInt64.ofNat (n - j) = w4 at *
     rw [at_200]; apply does; unfold code200; walk [o, h1, h2, h3, h4, h32, hc, n0]
     have no : F.copy ≠ F.fn 96 := fun e => A'.1 (by rw [← e]; simp)
-    refine call 201 rfl rfl (by decide +kernel) no fun c' s' R0 => ?_
     have jz : j * z + z ≤ n * z := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
     have jw : (y + j) * (4 * F.step) + (4 * F.step) ≤ F.high * (4 * F.step) := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
     have few1 : 4 * F.step ≤ 65536 := by omega
     have sm : F.high * (4 * F.step) ≤ 65536 * 65536 := Nat.mul_le_mul few.2.2 few1
     simp only [Base.size] at ha; have ha' := ha; nums at ha'
+    refine call 201 rfl rfl (by decide +kernel) no (.draw ((y + j) * (4 * F.step)) (a + j * z) z rfl hw1.symm hw2.symm rfl (by unfold canWrite; nums; omega) (by omega)) fun c' s' R0 => ?_
     obtain ⟨m, e2⟩ := R0.draw ((y + j) * (4 * F.step)) (a + j * z) z rfl hw1.symm hw2.symm rfl (by unfold canWrite; nums; omega) (by omega)
     simp only at m e2
     have T' : At F P s r p c' := ⟨by rw [m]; exact T.home, by rw [m]; exact T.mem, by rw [m]; exact T.ptr, by rw [m]; exact T.stop, T.lo, T.hi, by rw [m]; exact T.recs⟩

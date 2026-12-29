@@ -19,7 +19,7 @@ theorem ask_screen (A : F.Apart) {font c s t} (h11 : c.reg 11 = UInt64.ofNat V) 
   have g := K.know.load.gate; have a := K.know.load.add; have d := ld_look K.know.boot 320 (by decide); nums at g a; replace d : ld8 c.mem 2200965440 = F.fn 320 := d
   rw [at_110]; apply does; unfold s110; walk [h11, a, g, d]
   have no : F.fn 320 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 113 rfl rfl (by decide +kernel) no fun c1 s1 R => ?_
+  refine call 113 rfl rfl (by decide +kernel) no (.shows (V + 168) rfl (by show (2147492112 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.shows rfl (by show (2200961192 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c1 s1 R => ?_
   obtain ⟨m1, e, R1⟩ := R.shows (V + 168) rfl (by show (2147492112 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.shows rfl (by show (2200961192 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
   subst e; unfold But at m1; nums at m1 R1
   have K1 : Rows F P font F.devs c1.mem := K.but (fun x h => m1 x (by nums at h; omega)) (by omega)

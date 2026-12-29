@@ -18,7 +18,7 @@ theorem peek_ok (A : F.Apart) {l a n c s t rest} {p : UInt64} (h11 : c.reg 11 = 
   nums at h16 h48 h32
   apply does; unfold peekC; walk [h11, h16, h48, h32]
   have no : F.copy ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call l rfl rfl hl no fun c' s' R => ?_
+  refine call l rfl rfl hl no (.look a n rfl rfl rfl (by show F.Fixed (c.reg 2) n; rw [h2]; exact hp) hw) fun c' s' R => ?_
   obtain ⟨m, e⟩ := R.look a n rfl rfl rfl (by show F.Fixed (c.reg 2) n; rw [h2]; exact hp) hw
   subst e; exact k c' (by rw [m]; show write c.mem a (F.rd (c.reg 2) n) = _; rw [h2])
 /-- what entry.S and the image have put into the memory. `font`: with its two sizes in front; `Z`: where W is still zero -/
@@ -75,7 +75,7 @@ theorem first_calls (A : F.Apart) {font c s t} (L : Loaded F P font Z c.mem) (k 
   have g1 := L1.gate; have d1 := ld_look t1 256 (by decide); nums at g1 d1
   rw [at_100]; apply does; unfold s100; walk [g1, d1]
   have no : F.fn 256 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 101 rfl rfl (by decide +kernel) no fun c2 s2 R => ?_
+  refine call 101 rfl rfl (by decide +kernel) no (.dog rfl rfl rfl rfl rfl) fun c2 s2 R => ?_
   obtain ⟨m2, e⟩ := R.dog rfl rfl rfl rfl rfl; subst e; simp only at m2
   rw [← m2] at L1 t1
   have v2 := L1.system; nums at v2

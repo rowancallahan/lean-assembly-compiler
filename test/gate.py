@@ -24,7 +24,7 @@ try:
     for k in range(9000):
         r = to(gate); f, a, back = r[0], (r[2], r[3], r[8], r[9], r[10]), r[15]      # rcx, rdx, r8, r9, r10
         w = real(V - WINDOW + mem, 0x3000); names[u(w, 56)] = "ReadKeyStroke"; name = names.get(f) or "ReadBlocks"; assert state() == (ours, 0); n = seen[name] = seen.get(name, 0) + 1
-        if name == "ReadBlocks": assert f in [u(real(mem + V - WINDOW + 0x20000 + 32 * i, 32), 16) for i in range(u(w, 136))]
+        if name == "ReadBlocks": assert f in [u(real(mem + V - WINDOW + 0x20000 + 32 * i, 32), 16) for i in range(u(w, 136))], "not one of the nine functions"
         draw = name == "CopyMem" and u(w, 112) and u(w, 112) <= a[0]; look = not draw or n % 97 < 3
         if draw: size = u(w, 120) * u(w, 128); fb = u(w, 112); assert a[0] + a[2] <= fb + size, "behind the screen"
         if look: before = real(mem, USED); screen = real(fb, size) if draw else None

@@ -123,6 +123,18 @@ structure Reply (F : Firm) (c : Cpu) (s : Screen) (k : Nat) (c' : Cpu) (s' : Scr
   /-- ReadKeyStroke -/
   key : ∀ a, c.reg 0 = F.w8 (F.input + 8) → c.reg 1 = F.input → c.reg 2 = F.real a → canWrite a 4 → But c.mem c'.mem a 4 ∧ s' = s ∧
     match F.key (k - 1) with | none => c'.reg 0 ≠ 0 | some x => c'.reg 0 = 0 ∧ (slice c'.mem a 4) = four x
+/-- **what the base may ask the firmware for**: the conditions of `Reply`, one case for each function, and the word STOP. Of the functions for a disk only ReadBlocks is there -/
+inductive Asks (F : Firm) (c : Cpu) : Prop
+  | look (a n) : c.reg 0 = F.copy → c.reg 1 = F.real a → c.reg 8 = UInt64.ofNat n → F.Fixed (c.reg 2) n → canWrite a n → Asks F c
+  | draw (x a n) : c.reg 0 = F.copy → c.reg 1 = F.screen + UInt64.ofNat x → c.reg 2 = F.real a → c.reg 8 = UInt64.ofNat n → canWrite a n → x + n ≤ F.high * (4 * F.step) → Asks F c
+  | dog : c.reg 0 = F.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → Asks F c
+  | devs (a b) : c.reg 0 = F.fn 312 → c.reg 1 = 2 → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = 0 → c.reg 9 = F.real a → c.reg 10 = F.real b → canWrite a 8 → b = a + 8 → canWrite b 8 → Asks F c
+  | open' (i a) : c.reg 0 = F.fn 152 → i < F.devs → c.reg 1 = F.w8 (F.list + UInt64.ofNat (8 * i)) → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = F.real a → canWrite a 8 → Asks F c
+  | shows (a) : c.reg 0 = F.fn 320 → c.reg 1 = F.real GRAPHICS → slice c.mem GRAPHICS 16 = GRAPHICS_OUTPUT → c.reg 2 = 0 → c.reg 8 = F.real a → canWrite a 8 → Asks F c
+  | read (i n a) : i < F.devs → c.reg 0 = F.reads i → c.reg 1 = F.block i → (c.reg 2).toNat = F.w4 (F.media i) → c.reg 9 = UInt64.ofNat n → n ≤ 65536 → c.reg 10 = F.real a → canWrite a n → Asks F c
+  | wait (a b) : c.reg 0 = F.fn 96 → c.reg 1 = 1 → c.reg 2 = F.real a → canRead a 8 → ld8 c.mem a = F.w8 (F.input + 16) → c.reg 8 = F.real b → canWrite b 8 → Asks F c
+  | key (a) : c.reg 0 = F.w8 (F.input + 8) → c.reg 1 = F.input → c.reg 2 = F.real a → canWrite a 4 → Asks F c
+  | say : c.reg 0 = F.w8 (F.output + 8) → c.reg 1 = F.output → c.reg 2 = F.real WORD → Asks F c
 /-- the functions of the firmware are different ones, as far as it matters: none of the others is WaitForEvent -/
 def Firm.Apart (F : Firm) : Prop := F.fn 96 ∉ [F.copy, F.fn 256, F.fn 312, F.fn 152, F.fn 320, F.w8 (F.input + 8), F.w8 (F.output + 8)] ∧ ∀ i < F.devs, F.fn 96 ≠ F.reads i
 
@@ -152,7 +164,7 @@ inductive Leads (F : Firm) (P : Progs) (Good : List Screen → Prop) (Q : World 
   | goes {l rest c c' s t n} : exec l c = .goes n c' → isPlace n → Leads F P Good Q ⟨behind n, c', s, t⟩ → Leads F P Good Q ⟨l ++ rest, c, s, t⟩
   | far {l l' rest c c' s t r} : exec l c = .far r l' c' → Leads F P Good Q ⟨.jr r :: (l' ++ rest), c', s, t⟩ → Leads F P Good Q ⟨l ++ rest, c, s, t⟩
   | back {l c s t r n} : c.reg r = place n → isPlace n → Leads F P Good Q ⟨behind n, c, s, t⟩ → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩
-  | gate {l c s t r n} : c.reg r = F.gate → c.reg 15 = place n → isPlace n → (c.reg 0 = F.fn 96 → Good (s :: t)) →
+  | gate {l c s t r n} : c.reg r = F.gate → c.reg 15 = place n → isPlace n → (c.reg 0 = F.fn 96 → Good (s :: t)) → Asks F c →
       (∀ c' s', Reply F c s (if c.reg 0 = F.fn 96 then s :: t else t).length c' s' → Leads F P Good Q ⟨behind n, c', s', if c.reg 0 = F.fn 96 then s :: t else t⟩) → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩
   | run {l c s t r n o k} : k < 23 → c.reg r = P.at' k → n ≤ 1048576 → c.reg 7 = UInt64.ofNat Code.W → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat WORK → c.reg 4 = UInt64.ofNat TOP → c.reg 8 = UInt64.ofNat o →
       o = Code.W + 0x200000 ∨ o = REC → c.reg 15 = place Code.back → (∀ c', Ran P k n o c c' → Leads F P Good Q ⟨behind Code.back, c', s, t⟩) → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩

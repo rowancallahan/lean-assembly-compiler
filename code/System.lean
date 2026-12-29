@@ -25,13 +25,13 @@ inductive Next (F : Firm) : Real → Real → Prop
 inductive Steps (F : Firm) : Nat → Real → Real → Prop
   | none {r} : Steps F 0 r r
   | more {n r r1 r2} : Next F r r1 → Steps F n r1 r2 → Steps F (n + 1) r r2
-/-- it does nothing that it must not: Kraken has a next step (it has none for an access to memory that is not there, or a fault), or the firmware is called -/
-def Alive (F : Firm) (r : Real) : Prop := (∃ s', x86K.step r.cpu = some s') ∨ UInt64.ofBitVec r.cpu.core.pc.toBitVec = F.gate
+/-- it does nothing that it must not: Kraken has a next step (it has none for an access to memory that is not there, or a fault), or it is at the gate and asks the firmware for one of the things in `Asks` -/
+def Alive (F : Firm) (r : Real) : Prop := (∃ s', x86K.step r.cpu = some s') ∨ UInt64.ofBitVec r.cpu.core.pc.toBitVec = F.gate ∧ Asks F (cpuOf r.cpu)
 /-- `Leads` for the real machine -/
 inductive Goes (F : Firm) (Good : List Asm.Screen → Prop) (Q : Real → Prop) : Real → Prop
   | here {r} : Q r → Goes F Good Q r
   | instr {s s' a t} : x86K.step s = some s' → Goes F Good Q ⟨s', a, t⟩ → Goes F Good Q ⟨s, a, t⟩
-  | gate {s a t} : UInt64.ofBitVec s.core.pc.toBitVec = F.gate → (waits F s → Good (a :: t)) → (∀ s' a', Gate F s a t s' a' → Goes F Good Q ⟨s', a', if waits F s then a :: t else t⟩) → Goes F Good Q ⟨s, a, t⟩
+  | gate {s a t} : UInt64.ofBitVec s.core.pc.toBitVec = F.gate → (waits F s → Good (a :: t)) → Asks F (cpuOf s) → (∀ s' a', Gate F s a t s' a' → Goes F Good Q ⟨s', a', if waits F s then a :: t else t⟩) → Goes F Good Q ⟨s, a, t⟩
 variable {F : Firm} {P : Progs} {src : Nat → List UInt8} {comp : Nat → Alloc.CompiledA} {Good : List Asm.Screen → Prop} {C : UInt64 → Option UInt8}
 theorem runs_code {s s' : x86K.State} (e : Runs x86K s s') : s'.code = s.code := by
   obtain ⟨_, _, _, h, _⟩ := (Part.Of.runs (rest := fun _ => none) (S := s) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ h => h, fun _ => by simp⟩ e); exact h
@@ -46,6 +46,19 @@ theorem reply_same {c d : Cpu} {a k c' a'} (r : ∀ i < 16, c.reg i = d.reg i) (
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
   rw [r0, r1, r2, r8, m] at h1; simp only [r0, r1, r2, r8, r9, r10, m] at h2 h3 h4 h5 h6 h7 h8 h9
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+theorem asks_same {c d : Cpu} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d.mem) (h : Asks F c) : Asks F d := by
+  have r0 := r 0 (by decide); have r1 := r 1 (by decide); have r2 := r 2 (by decide); have r8 := r 8 (by decide); have r9 := r 9 (by decide); have r10 := r 10 (by decide)
+  cases h with
+  | look a n h1 h2 h3 h4 h5 => rw [r0] at h1; rw [r1] at h2; rw [r8] at h3; rw [r2] at h4; exact .look a n h1 h2 h3 h4 h5
+  | draw x a n h1 h2 h3 h4 h5 h6 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [r8] at h4; exact .draw x a n h1 h2 h3 h4 h5 h6
+  | dog h1 h2 h3 h4 h5 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [r8] at h4; rw [r9] at h5; exact .dog h1 h2 h3 h4 h5
+  | devs a b h1 h2 h3 h4 h5 h6 h7 h8 h9 h0 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [m] at h4; rw [r8] at h5; rw [r9] at h6; rw [r10] at h7; exact .devs a b h1 h2 h3 h4 h5 h6 h7 h8 h9 h0
+  | open' i a h1 h2 h3 h4 h5 h6 h7 => rw [r0] at h1; rw [r1] at h3; rw [r2] at h4; rw [m] at h5; rw [r8] at h6; exact .open' i a h1 h2 h3 h4 h5 h6 h7
+  | shows a h1 h2 h3 h4 h5 h6 => rw [r0] at h1; rw [r1] at h2; rw [m] at h3; rw [r2] at h4; rw [r8] at h5; exact .shows a h1 h2 h3 h4 h5 h6
+  | read i n a h1 h2 h3 h4 h5 h6 h7 h8 => rw [r0] at h2; rw [r1] at h3; rw [r2] at h4; rw [r9] at h5; rw [r10] at h7; exact .read i n a h1 h2 h3 h4 h5 h6 h7 h8
+  | wait a b h1 h2 h3 h4 h5 h6 h7 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [m] at h5; rw [r8] at h6; exact .wait a b h1 h2 h3 h4 h5 h6 h7
+  | key a h1 h2 h3 h4 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; exact .key a h1 h2 h3 h4
+  | say h1 h2 h3 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; exact .say h1 h2 h3
 /-- the state `r` of the machine is the world `w` of the abstract one -/
 structure Alike (C : UInt64 → Option UInt8) (r : Real) (w : World) : Prop where
   is : Is r.cpu w.code w.cpu
@@ -70,13 +83,13 @@ theorem carry (hP : Programs P src comp C) {Q w} (L : Leads F P Good Q w) : ∀ 
     have R : Room s' := moved h.room e2 e3
     have I := land R pl (e4.trans e)
     exact .instr e1 (ih s' ⟨R, I.code, fun k hk => by rw [e3]; exact h.regs k hk, by unfold memOf; rw [e3]; exact h.mem, by unfold Flags; rw [e3]; exact h.flags⟩ (e2.trans hc))
-  | @gate l c a t r n e e15 pl good _ ih =>
+  | @gate l c a t r n e e15 pl good q _ ih =>
     intro s h hc; obtain ⟨s', e1, e2, e3, e4⟩ := far_ok h
     have R : Room s' := moved h.room e2 e3
     have rs : ∀ k < 16, rg s'.core.data k = c.reg k := fun k hk => by rw [e3]; exact h.regs k hk
     have ms : memOf s' = c.mem := by unfold memOf; rw [e3]; exact h.mem
     have w0 : waits F s' ↔ c.reg 0 = F.fn 96 := by unfold waits; rw [rs 0 (by decide)]
-    refine .instr e1 (.gate (e4.trans e) (fun q => good (w0.1 q)) fun s2 a2 G => ?_)
+    refine .instr e1 (.gate (e4.trans e) (fun q => good (w0.1 q)) (asks_same (fun k hk => (rs k hk).symm) ms.symm q) fun s2 a2 G => ?_)
     have R2 : Room s2 := ⟨fun x hx i hi => by rw [G.code]; exact R.base x hx i hi, fun x hx => by rw [G.there]; exact R.own x hx⟩
     have rp := G.reply; simp only [w0] at rp ⊢
     exact ih (cpuOf s2) a2 (reply_same rs ms rp) s2 (land R2 pl (G.back.trans ((rs 15 (by decide)).trans e15))) (G.code.trans (e2.trans hc))
@@ -86,7 +99,6 @@ theorem carry (hP : Programs P src comp C) {Q w} (L : Leads F P Good Q w) : ∀ 
     obtain ⟨s2, g1, g2, g3, g4⟩ := called R (by rw [e2, hc]; exact hP) hk (c := c) (fun k hk => by rw [e3]; exact h.regs k hk) (by unfold memOf; rw [e3]; exact h.mem) (e4.trans e) ⟨hn, e7, e6, e2', e4', e8, ho, e15⟩
     exact .instr e1 (.runs g1 (ih (cpuOf s2) g4 s2 g3 (g2.trans (e2.trans hc))))
 /-! ## Every run -/
-theorem alive_or {r r' : Real} (h : Next F r r') : Alive F r := by cases h with | instr e => exact .inl ⟨_, e⟩ | gate e _ => exact .inr e
 /-- where no code is, Kraken stops -/
 theorem no_step {s : X86KState} (h : s.code (UInt64.ofBitVec s.core.pc.toBitVec) = none) : x86K.step s = none := by
   show x86KStep s = none
@@ -105,9 +117,9 @@ theorem Goes.steps {Q r} (nc : C F.gate = none) (g : Goes F Good Q r) : r.cpu.co
         cases e.symm.trans e'
         rcases ih ((runs_code (runs_one e)).trans hc) hg S with q | ⟨m, r1, h1, q⟩; exact .inl q; exact .inr ⟨m, r1, by omega, q⟩
       | gate e' _ => have := no_step (s := s) (by rw [e']; simp only at hc; rw [hc]; exact nc); rw [this] at e; cases e
-  | @gate s a t e good _ ih =>
+  | @gate s a t e good q _ ih =>
     intro hc hg n r' S; cases S with
-    | none => exact .inl ⟨hg, .inr e⟩
+    | none => exact .inl ⟨hg, .inr ⟨e, q⟩⟩
     | more N S =>
       cases N with
       | instr e' => have := no_step (s := s) (by rw [e]; simp only at hc; rw [hc]; exact nc); rw [this] at e'; cases e'

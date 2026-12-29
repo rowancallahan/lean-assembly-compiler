@@ -37,7 +37,7 @@ theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => Tr
   have no : F.fn 312 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
   have K1 : Knows F P font (fun _ => True) (write c.mem 2200961104 (word (F.w8 (F.output + 8)))) := K.but 0 0 (by decide) (fun x _ => ⟨trivial, by omega⟩) fun i h _ => write_off _ _ _ _ (by rw [word_len]; nums at h; omega)
   have y1 : ld8 (write c.mem 2200961104 (word (F.w8 (F.output + 8)))) 2200961104 = F.w8 (F.output + 8) := ld_same ..
-  refine call 105 rfl rfl (by decide +kernel) no fun c1 s1 R => ?_
+  refine call 105 rfl rfl (by decide +kernel) no (.devs (V + 136) (V + 144) rfl rfl (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K1.load.disks rfl (by show (2200961160 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by show (2200961168 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) rfl (by decide)) fun c1 s1 R => ?_
   obtain ⟨m1, e, R1⟩ := R.devs (V + 136) (V + 144) rfl rfl (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K1.load.disks rfl (by show (2200961160 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by show (2200961168 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) rfl (by decide)
   subst e; unfold But at m1; nums at m1 R1
   have K2 : Knows F P font (fun _ => True) c1.mem := K1.but 0 0 (by decide) (fun x _ => ⟨trivial, by omega⟩) fun i h _ => m1 i (by nums at h; omega)
@@ -54,7 +54,7 @@ theorem list_devices (A : F.Apart) {font c s t} (K : Knows F P font (fun _ => Tr
   refine ⟨fun _ => ⟨by decide +kernel, hs _ V2⟩, fun few => ?_⟩
   have n8 : UInt64.ofNat F.devs <<< 3 = UInt64.ofNat (8 * F.devs) := by apply UInt64.toNat_inj.1; rw [UInt64.toNat_shiftLeft, dn]; simp [Nat.shiftLeft_eq]; omega
   have no : F.copy ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 106 rfl rfl (by decide +kernel) no fun c3 s3 R => ?_
+  refine call 106 rfl rfl (by decide +kernel) no (.look HANDLES (8 * F.devs) rfl (by show (2201026560 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) n8 (.inl (by show (F.list, _) ∈ _; simp)) (by unfold canWrite; nums; omega)) fun c3 s3 R => ?_
   obtain ⟨m3, e⟩ := R.look HANDLES (8 * F.devs) rfl (by show (2201026560 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) n8 (.inl (by show (F.list, _) ∈ _; simp)) (by unfold canWrite; nums; omega)
   subst e; replace m3 : c3.mem = write c1.mem HANDLES (F.rd F.list (8 * F.devs)) := m3
   have l3 := rd_len F F.list (8 * F.devs)

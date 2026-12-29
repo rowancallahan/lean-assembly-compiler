@@ -73,7 +73,7 @@ end
 /-! ## The start -/
 /-- the bytes that are code: the base's own, and the programs' -/
 def InCode (ps : List (List UInt8)) (a : Nat) : Prop := (START ≤ a ∧ a < START + (assemble (start ++ base)).length) ∨ ∃ k, ∃ _ : k < ps.length, spot ps k ≤ a ∧ a < spot ps k + ps[k].length
-/-- **what is assumed of start/entry.S**, and nothing else: the image is in its place, its code as code and the rest as data (Kraken keeps the two apart); the memory that belongs to the base is there, and W is zero but for the numbers at V + 16 to V + 48; no code of ours is at the address of the gate; the first instruction is the first of the base -/
+/-- **what is assumed of start/entry.S**, and nothing else: the image is in its place, its code as code and the rest as data (Kraken keeps the two apart); the memory that belongs to the base is there, and W is zero but for the numbers at V + 16 to V + 48; no code of ours is at the address of the gate, and nothing outside the image counts as code: to go there is an error in the model; the first instruction is the first of the base -/
 structure Entered (F : Firm) (font : List UInt8) (ps : List (List UInt8)) (s : X86KState) : Prop where
   code : ∀ a < 2 ^ 64, InCode ps a → s.code (UInt64.ofNat a) = some ((image font ps).getD (a - START) 0)
   data : ∀ a, TABLE ≤ a → a < PROGRAMS → s.core.data.dmem[BitVec.ofNat 64 a]? = some ((image font ps).getD (a - START) 0)
@@ -85,6 +85,7 @@ structure Entered (F : Firm) (font : List UInt8) (ps : List (List UInt8)) (s : X
   system : ld8 (memOf s) (V + 40) = F.system
   copy : ld8 (memOf s) (V + 48) = F.copy
   away : s.code F.gate = none
+  only : ∀ a, s.code a ≠ none → InCode ps a.toNat
   first : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat START
 /-- the programs, as the base knows them -/
 noncomputable def progs (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (ps : List (List UInt8)) : Progs := ⟨fun k x => if k < 23 then semOf (src k) (comp k) x else none, fun k => UInt64.ofNat (spot ps k)⟩
@@ -165,4 +166,36 @@ structure Assumed (F : Firm) (sector : Nat → Nat → List UInt8) (w h : UInt8)
 theorem trusted_screen {F sector w h font ps src comp s a n r} (A : Assumed F sector w h font ps src comp s) (hn : n < 2 ^ 55) (S : Steps F n ⟨s, a, []⟩ r) :
     Good' F (progs src comp ps) (display F w h font) (devices F sector) r.seen ∧ Alive F r :=
   right_screen A.apart A.disks (begin_of A.fits A.made A.same A.entered) A.meant A.letters A.fits.small hn S
+theorem code_stays {F : Firm} {n : Nat} {a b : Real} (S : Steps F n a b) : b.cpu.code = a.cpu.code := by
+  induction S with
+  | none => rfl
+  | more x _ ih => rw [ih]; cases x with | instr e => exact runs_code (runs_one e) | gate _ G => exact G.code
+/-- the nine functions of the firmware, by where their addresses stand in its tables (UEFI 2.10, 4.4, 12.3, 12.4 and 13.9) -/
+def Nine (F : Firm) (f : UInt64) : Prop :=
+  f = F.copy ∨ f = F.fn 256 ∨ f = F.fn 312 ∨ f = F.fn 152 ∨ f = F.fn 320 ∨ f = F.fn 96 ∨ f = F.w8 (F.input + 8) ∨ f = F.w8 (F.output + 8) ∨ ∃ i < F.devs, f = F.reads i
+/-- WriteBlocks of device `i`: the entry behind ReadBlocks -/
+def writes (F : Firm) (i : Nat) : UInt64 := F.w8 (F.block i + 32)
+/-- **No disk is written.** After any number of steps, whatever the keys and the disks are, the machine is in one of two states:
+* the next instruction is one of the image, and Kraken has a step for it: so it touches no memory but its own, and it is no instruction for a port, as Kraken has none;
+* it calls the firmware through the gate, for one of the things in `Asks`: one of nine functions, and of those for a disk only ReadBlocks.
+And no such call goes to WriteBlocks of any device, if the firmware does not have it at the address of one of the nine -/
+theorem never_written {F sector w h font ps src comp s a n r} (A : Assumed F sector w h font ps src comp s) (hn : n < 2 ^ 55) (S : Steps F n ⟨s, a, []⟩ r) :
+    ((∃ s', x86K.step r.cpu = some s') ∧ InCode ps (UInt64.ofBitVec r.cpu.core.pc.toBitVec).toNat) ∨
+    (UInt64.ofBitVec r.cpu.core.pc.toBitVec = F.gate ∧ Asks F (cpuOf r.cpu) ∧ Nine F (rg r.cpu.core.data 0) ∧ ∀ i, ¬ Nine F (writes F i) → rg r.cpu.core.data 0 ≠ writes F i) := by
+  rcases (trusted_screen A hn S).2 with ⟨s', e⟩ | ⟨g, q⟩
+  · refine .inl ⟨⟨s', e⟩, A.entered.only _ fun z => ?_⟩
+    rw [← code_stays S] at z; rw [no_step z] at e; cases e
+  · have nine : Nine F (rg r.cpu.core.data 0) := by
+      cases q with
+      | look _ _ h => exact .inl h
+      | draw _ _ _ h => exact .inl h
+      | dog h => exact .inr (.inl h)
+      | devs _ _ h => exact .inr (.inr (.inl h))
+      | open' _ _ h => exact .inr (.inr (.inr (.inl h)))
+      | shows _ h => exact .inr (.inr (.inr (.inr (.inl h))))
+      | wait _ _ h => exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+      | key _ h => exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+      | say h => exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+      | read i _ _ l h => exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨i, l, h⟩)))))))
+    exact .inr ⟨g, q, nine, fun i z e => z (e ▸ nine)⟩
 end Bytes

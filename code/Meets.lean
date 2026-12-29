@@ -10,7 +10,7 @@ def cells : List (UInt64 × UInt64) := [
   (0x10000 + 96, 0x32000), (0x10000 + 152, 0x33000), (0x10000 + 256, 0x34000), (0x10000 + 312, 0x35000), (0x10000 + 320, 0x36000),
   (0x20000 + 48, 0x21000), (0x20000 + 64, 0x22000), (0x21000 + 8, 0x37000), (0x21000 + 16, 0x21100), (0x22000 + 8, 0x38000), (0x23000, 0x23100),
   (0x24000 + 24, 0x25000), (0x25000 + 8, 0x26000), (0x25000 + 24, 0xC0000000), (0x25000 + 32, 1228800), (0x26000, 2748779069440), (0x26000 + 8, 4294967776), (0x26000 + 32, 640),
-  (0x27000 + 8, 0x28000), (0x27000 + 24, 0x39000), (0x28000, 1099511627777), (0x28000 + 8, 2199023255552), (0x28000 + 24, 131071)]
+  (0x27000 + 8, 0x28000), (0x27000 + 24, 0x39000), (0x27000 + 32, 0x3A000), (0x28000, 1099511627777), (0x28000 + 8, 2199023255552), (0x28000 + 24, 131071)]
 /-- `disk`: the bytes of the disk; `keys`: what is typed; after them ReadKeyStroke fails -/
 def toy (disk : Nat → UInt8) (keys : List UInt64) : Firm where
   add := 0x10000000
@@ -173,7 +173,7 @@ theorem entered_met (s0 : X86KState) (h : Fits font ps) (g : F.gate.toNat < STAR
     rw [← e]; refine ld_congr fun i i1 i2 => ?_
     have o : Own i := .inl (.inr (by simp only [Code.V] at a1 a2; simp only [Code.W, LIMIT]; omega))
     unfold memOf; rw [if_pos (by simp only [Code.V] at a2; simp only [LIMIT]; omega), dm i (by simp only [Code.V] at a2; omega), if_pos o]; rfl
-  refine ⟨fun a ha hc => ?_, fun a a1 a2 => ?_, fun a ha => ?_, fun i hi => ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, ?_, rfl⟩
+  refine ⟨fun a ha hc => ?_, fun a a1 a2 => ?_, fun a ha => ?_, fun i hi => ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, ?_, ?_, rfl⟩
   · show (if InCode ps (UInt64.ofNat a).toNat then _ else _) = _; rw [un a ha, if_pos hc]
   · have o : Own a := .inl (.inl ⟨a1, by rw [g7] at a2; simp only [FONTS]; omega⟩)
     have : a < Code.W := Nat.lt_trans a2 (by decide)
@@ -187,6 +187,8 @@ theorem entered_met (s0 : X86KState) (h : Fits font ps) (g : F.gate.toNat < STAR
   · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
   · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_same]
   · unfold fresh0; rw [ld_same]
+  rotate_left 1
+  · intro a h; by_cases q : InCode ps a.toNat; exact q; exact absurd (show (if InCode ps a.toNat then _ else _) = _ from if_neg q) h
   · show (if InCode ps F.gate.toNat then _ else _) = _; rw [if_neg]
     rintro (q | ⟨k, hk, q, _⟩)
     · omega
@@ -214,9 +216,24 @@ theorem it_runs (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {w 
   | zero => exact fun _ => ⟨_, .none, (begin_of A.fits A.made A.same A.entered).room⟩
   | succ n ih =>
     intro hn; obtain ⟨⟨s, a', t⟩, S, R⟩ := ih (by omega)
-    rcases (trusted_screen A (by omega) S).2 with ⟨s', e⟩ | e
+    rcases (trusted_screen A (by omega) S).2 with ⟨s', e⟩ | ⟨e, _⟩
     · exact ⟨_, S.last (.instr e), next_room (F := toy disk keys) (.instr e) R⟩
     · obtain ⟨s', a2, G⟩ := gate_met R a' t; exact ⟨_, S.last (.gate e G), next_room (.gate e G) R⟩
+/-- **what `never_written` leaves open is so for this firmware**: its WriteBlocks is not one of the nine. (Its entry is 0x3A000) -/
+theorem toy_writes (disk : Nat → UInt8) (keys : List UInt64) (i : Nat) : ¬ Nine (toy disk keys) (writes (toy disk keys) i) := by
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, _⟩ := numbers
+  have w : writes T i = 0x3A000 := by show T.w8 (0x27000 + 32) = _; decide +kernel
+  show ¬ Nine T (writes T i); rw [w]
+  rintro (q | q | q | q | q | q | q | q | ⟨j, _, q⟩)
+  · exact absurd (q.trans (show T.copy = 0x31000 from rfl)) (by decide)
+  · exact absurd (q.trans n3) (by decide)
+  · exact absurd (q.trans n4) (by decide)
+  · exact absurd (q.trans n2) (by decide)
+  · exact absurd (q.trans n5) (by decide)
+  · exact absurd (q.trans n1) (by decide)
+  · exact absurd (q.trans n6) (by decide)
+  · exact absurd (q.trans n7) (by decide)
+  · exact absurd (q.trans (show T.reads j = T.reads 0 from rfl |>.trans n8)) (by decide)
 /-- the letters and the programs can fit: 23 programs of up to 700 000 bytes each, with any font of up to 65536 bytes -/
 theorem fits_met {font : List UInt8} {ps : List (List UInt8)} (c : ps.length = 23) (f : font.length ≤ 65536) (l : ∀ p ∈ ps, p.length ≤ 700000) : Fits font ps := by
   refine ⟨c, f, ?_⟩

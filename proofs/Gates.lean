@@ -38,7 +38,7 @@ theorem load_ok (A' : F.Apart) {s r p c sc t} (G : Got F P s r p c) (hs : ∀ c,
   apply does; unfold load2; walk [o, e5, z8, z16, h16, h32, d1, d3]
   refine ⟨fun _ => ⟨fun _ => ⟨fun _ => ?_, by omega⟩, by omega⟩, by omega⟩
   have no : F.reads A ≠ F.fn 96 := fun e => A'.2 A h2 e.symm
-  refine call 207 rfl rfl (by decide +kernel) no fun c' s' R0 => ?_
+  refine call 207 rfl rfl (by decide +kernel) no (.read A N BUF h2 rfl rfl d2 (ofNat_nat _ _ n) (by omega) (by show (2199912448 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by unfold canWrite; nums; omega)) fun c' s' R0 => ?_
   obtain ⟨m, e, R⟩ := R0.read A N BUF h2 rfl rfl d2 (ofNat_nat _ _ n) (by omega) (by show (2199912448 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by unfold canWrite; nums; omega)
   subst e
   change (match F.read A (c.reg 1).toNat N with | none => _ | some l => _) at R; rw [b] at R
@@ -83,7 +83,7 @@ theorem key_ok (A' : F.Apart) {s r p c sc t} (T : At F P s r p c) (o : c.reg 11 
   have lo := T.lo; have hi := T.hi
   nums at h16 h32 hw hv lo hi
   rw [at_key]; apply does; unfold keyCode; walk [o, h16, h32, hw]
-  refine call_wait 209 rfl rfl (by decide +kernel) rfl g fun c' s' R0 => ?_
+  refine call_wait 209 rfl rfl (by decide +kernel) rfl g (.wait (V + 64) (V + 96) rfl rfl (by show (2200961088 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) (by nums; exact hv) (by show (2200961120 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c' s' R0 => ?_
   obtain ⟨m, e⟩ := R0.wait (V + 64) (V + 96) rfl rfl (by show (2200961088 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide) (by nums; exact hv) (by show (2200961120 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
   subst e; unfold But at m; nums at m
   have T1 : At F P s r p c' := T.other fun i hi => m i (by
@@ -92,7 +92,7 @@ theorem key_ok (A' : F.Apart) {s r p c sc t} (T : At F P s r p c) (o : c.reg 11 
   nums at h16 h32 hk hb
   rw [at_209]; apply does; unfold code209; walk [h16, h32, hk, hb]
   have no : F.w8 (F.input + 8) ≠ F.fn 96 := fun e => A'.1 (by rw [← e]; simp)
-  refine call 210 rfl rfl (by decide +kernel) no fun c2 s2 R0 => ?_
+  refine call 210 rfl rfl (by decide +kernel) no (.key (V + 104) rfl rfl (by show (2200961128 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c2 s2 R0 => ?_
   obtain ⟨m, e, R⟩ := R0.key (V + 104) rfl rfl (by show (2200961128 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
   subst e; unfold But at m; nums at m R
   have T2 : At F P s r p c2 := T1.other fun i hi => m i (by
