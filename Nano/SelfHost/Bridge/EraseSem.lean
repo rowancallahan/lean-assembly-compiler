@@ -1,6 +1,6 @@
-/- Nano/SelfHost/Bridge/EraseSem: a program with inserted names and frees means what the program without them means.  `ev_agree`: the value of a node depends only on
-the slots that it reads.  `er_same`: with an inserted `free` that gives 0, and with every inserted name standing for a value that the old node computes in any case
-(`Dem`), the new node gives the same, and stops exactly when the old one stops. -/
+/- Nano/SelfHost/Bridge/EraseSem: **the eraser's theorem**: a program with inserted names and frees means what the program without them means.
+`SemF` is the meaning of a program that may use prim 10 = `free` (it gives 0); it differs from `Sem` (SemCore, unchanged) only there.  `Er new old`: new without its
+names and frees is old, where an inserted name stands for a value that the old node computes in any case (`Dem`).  `sem_same`: then both give the same, or both stop. -/
 import Nano.Run.NdSem
 import Nano.Main.SemCore
 namespace NanoMain
@@ -168,6 +168,45 @@ theorem dem_err {cx : Ctx} {v o : Nd} (h : Dem v o) : ∀ {env : List W}, Err (e
   | prim hc _ ih => intro env h; simp only [ev]; exact err_bind (evL_err (ih h) hc)
   | cont _ ih => intro env h; simp only [ev]; exact err_bind (err_val (ih h))
 
+/-! ## the meaning of a program with frees -/
+/-- the prims, and 10 = `free`, which gives 0 (that its operand is a live list of its own is the ownership check's business) -/
+def primF (cx : Ctx) (p : Nat) (as : List W) : Except Stop (List W) :=
+  if p = 10 then (match as with | [_] => .ok [.w 0] | _ => .error .stuck) else prim cx p as
+
+mutual
+/-- `ev` with `primF` for `prim` -/
+def evF (cx : Ctx) : Nd → List W → Out
+  | .const v, _ => .ok (.inl [.w v])
+  | .loc s w, env => if s + w ≤ env.length then .ok (.inl ((env.drop s).take w)) else .error .stuck
+  | .bin op a b, env => do
+    match ← val (evF cx a env), ← val (evF cx b env) with
+    | [.w x], [.w y] => return .inl [.w (← binop op x y)]
+    | _, _ => .error .stuck
+  | .ite c a b t e, env => do
+    match ← val (evF cx a env), ← val (evF cx b env) with
+    | [.w x], [.w y] =>
+      if CmpTab.CmpOk c then (if CmpTab.sem c x y then evF cx t env else evF cx e env) else .error .stuck
+    | _, _ => .error .stuck
+  | .letE s w v b, env => do
+    let x ← val (evF cx v env)
+    if x.length = w then evF cx b (← setSlots env s x) else .error .stuck
+  | .pair cs, env => return .inl (← evFL cx cs env)
+  | .call i as, env => do
+    let xs ← evFL cx as env
+    match cx.defs[i]? with
+    | some f => return .inl (← f xs)
+    | none => .error .stuck
+  | .prim p as, env => do return .inl (← primF cx p (← evFL cx as env))
+  | .loop z s, env =>
+    match env with
+    | .w n :: _ => return .inl (← loopRun (fun e => evF cx z e) (fun e => evF cx s e) n.toNat env)
+    | _ => .error .stuck
+  | .cont e, env => do return .inr (← val (evF cx e env))
+def evFL (cx : Ctx) : List Nd → List W → Except Stop (List W)
+  | [], _ => .ok []
+  | n :: r, env => do return (← val (evF cx n env)) ++ (← evFL cx r env)
+end
+
 /-! ## the relation: `new` without its names and frees is `old` -/
 /-- a named value: its slots from `r` on, their number, the old node that it stands for -/
 abbrev Nm := Nat × Nat × Nd
@@ -176,28 +215,28 @@ abbrev Nm := Nat × Nat × Nd
 def Gives (cx : Ctx) (o : Nd) (w : Nat) : Prop := ∀ env r, ev cx o env = .ok r → ∃ v, r = .inl v ∧ v.length = w
 
 mutual
-/-- slots below `b` are the old def's, those from `b` to `n` are new -/
-inductive Er (cx : Ctx) (b n : Nat) : List Nm → Nd → Nd → Prop
-  | const {σ v} : Er cx b n σ (.const v) (.const v)
-  | loc {σ s w} : s + w ≤ b → Er cx b n σ (.loc s w) (.loc s w)
-  | use {σ r w o} : (r, w, o) ∈ σ → Er cx b n σ (.loc r w) o
-  | name {σ r w v bd v0 o} : b ≤ r → r + w ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ r) → Er cx b n σ v v0 → Gives cx v0 w → Dem v0 o →
-      Er cx b n ((r, w, v0) :: σ) bd o → Er cx b n σ (.letE r w v bd) o
-  | free {σ z q bd o} : b ≤ z → z + 1 ≤ n → q + 1 ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ z) → Er cx b n σ bd o →
-      Er cx b n σ (.letE z 1 (.prim 10 [.loc q 1]) bd) o
-  | one {σ v o w} : Er cx b n σ v o → Gives cx o w → Er cx b n σ (.pair [v]) o
-  | bin {σ op x y x' y'} : Er cx b n σ x x' → Er cx b n σ y y' → Er cx b n σ (.bin op x y) (.bin op x' y')
-  | ite {σ c x y t e x' y' t' e'} : Er cx b n σ x x' → Er cx b n σ y y' → Er cx b n σ t t' → Er cx b n σ e e' →
-      Er cx b n σ (.ite c x y t e) (.ite c x' y' t' e')
-  | letE {σ s w v bd v' bd'} : s + w ≤ b → (∀ x ∈ σ, ∀ k, rd x.2.2 k → ¬ (s ≤ k ∧ k < s + w)) → Er cx b n σ v v' → Er cx b n σ bd bd' →
-      Er cx b n σ (.letE s w v bd) (.letE s w v' bd')
-  | pair {σ cs cs'} : ErL cx b n σ cs cs' → Er cx b n σ (.pair cs) (.pair cs')
-  | call {σ i as as'} : ErL cx b n σ as as' → Er cx b n σ (.call i as) (.call i as')
-  | prim {σ p as as'} : ErL cx b n σ as as' → Er cx b n σ (.prim p as) (.prim p as')
-  | cont {σ e e'} : Er cx b n σ e e' → Er cx b n σ (.cont e) (.cont e')
-inductive ErL (cx : Ctx) (b n : Nat) : List Nm → List Nd → List Nd → Prop
-  | nil {σ} : ErL cx b n σ [] []
-  | cons {σ x x' l l'} : Er cx b n σ x x' → ErL cx b n σ l l' → ErL cx b n σ (x :: l) (x' :: l')
+/-- slots below `b` are the old def's, those from `b` to `n` are new; `G o w`: `o` gives `w` words (`Gives`) -/
+inductive Er (G : Nd → Nat → Prop) (b n : Nat) : List Nm → Nd → Nd → Prop
+  | const {σ v} : Er G b n σ (.const v) (.const v)
+  | loc {σ s w} : s + w ≤ b → Er G b n σ (.loc s w) (.loc s w)
+  | use {σ r w o} : (r, w, o) ∈ σ → Er G b n σ (.loc r w) o
+  | name {σ r w v bd v0 o} : b ≤ r → r + w ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ r) → Er G b n σ v v0 → G v0 w → Dem v0 o →
+      Er G b n ((r, w, v0) :: σ) bd o → Er G b n σ (.letE r w v bd) o
+  | free {σ z q bd o} : b ≤ z → z + 1 ≤ n → q + 1 ≤ n → (∀ x ∈ σ, x.1 + x.2.1 ≤ z) → Er G b n σ bd o →
+      Er G b n σ (.letE z 1 (.prim 10 [.loc q 1]) bd) o
+  | one {σ v o w} : Er G b n σ v o → G o w → Er G b n σ (.pair [v]) o
+  | bin {σ op x y x' y'} : Er G b n σ x x' → Er G b n σ y y' → Er G b n σ (.bin op x y) (.bin op x' y')
+  | ite {σ c x y t e x' y' t' e'} : Er G b n σ x x' → Er G b n σ y y' → Er G b n σ t t' → Er G b n σ e e' →
+      Er G b n σ (.ite c x y t e) (.ite c x' y' t' e')
+  | letE {σ s w v bd v' bd'} : s + w ≤ b → (∀ x ∈ σ, ∀ k, rd x.2.2 k → ¬ (s ≤ k ∧ k < s + w)) → Er G b n σ v v' → Er G b n σ bd bd' →
+      Er G b n σ (.letE s w v bd) (.letE s w v' bd')
+  | pair {σ cs cs'} : ErL G b n σ cs cs' → Er G b n σ (.pair cs) (.pair cs')
+  | call {σ i as as'} : ErL G b n σ as as' → Er G b n σ (.call i as) (.call i as')
+  | prim {σ p as as'} : p ≠ 10 → ErL G b n σ as as' → Er G b n σ (.prim p as) (.prim p as')
+  | cont {σ e e'} : Er G b n σ e e' → Er G b n σ (.cont e) (.cont e')
+inductive ErL (G : Nd → Nat → Prop) (b n : Nat) : List Nm → List Nd → List Nd → Prop
+  | nil {σ} : ErL G b n σ [] []
+  | cons {σ x x' l l'} : Er G b n σ x x' → ErL G b n σ l l' → ErL G b n σ (x :: l) (x' :: l')
 end
 
 /-- the new environment has the old slots, and in the new ones the values of what they stand for -/
@@ -232,14 +271,20 @@ theorem slice_of {env' v : List W} {r w : Nat} (hv : v.length = w) (hl : r + w �
   · rename_i hj; exact h j hj
   · rw [List.getElem?_eq_none (by omega)]
 
+/-- the defs' meanings agree in the two contexts, and `G` holds only of nodes that give so many words -/
+structure CtxS (G : Nd → Nat → Prop) (cx' cx : Ctx) : Prop where
+  prim : ∀ p as, NanoMain.prim cx' p as = NanoMain.prim cx p as
+  defs : ∀ i : Nat, (cx'.defs[i]? = none ∧ cx.defs[i]? = none) ∨ ∃ (f' f : List W → Except Stop (List W)), cx'.defs[i]? = some f' ∧ cx.defs[i]? = some f ∧ ∀ xs, Same (f' xs) (f xs)
+  gives : ∀ o w, G o w → Gives cx o w
+
 mutual
 /-- **the eraser's theorem**: with `free` as a prim that gives 0, `new` gives what `old` gives, and stops when `old` stops -/
-theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0]) : ∀ {σ : List Nm} {e o : Nd}, Er cx b n σ e o →
-    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (ev cx e env') (ev cx o env)
-  | _, _, _, .const, _, _, _ => .inl (by simp only [ev])
+theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) : ∀ {σ : List Nm} {e o : Nd}, Er G b n σ e o →
+    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (evF cx' e env') (ev cx o env)
+  | _, _, _, .const, _, _, _ => .inl (by simp only [evF, ev])
   | _, _, _, .loc (s := s) (w := w) h, env, env', H => .inl (by
       have := H.l1; have := H.l2; have := H.le
-      simp only [ev, show s + w ≤ env'.length by omega, show s + w ≤ env.length by omega, ite_true]
+      simp only [evF, ev, show s + w ≤ env'.length by omega, show s + w ≤ env.length by omega, ite_true]
       congr 2; apply List.ext_getElem?; intro j
       simp only [List.getElem?_take, List.getElem?_drop]
       split
@@ -248,11 +293,11 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
   | _, _, _, .use h, env, env', H => .inl (by
       obtain ⟨h1, v, h2, h3, h4⟩ := H.new _ h
       have hl := H.l2; have h5 := h1.2; simp only at h2 h3 h4 h5
-      simp only [ev]
+      simp only [evF, ev]
       rw [ite_eq_left (by omega), slice_of h3 (by omega) h4]; exact h2.symm)
   | _, _, _, .name (r := r) (w := w) (v0 := v0) hb hn hs hv hg hd hbd, env, env', H => by
       have hV := er_same hf hv H
-      simp only [ev]
+      simp only [evF, ev]
       cases hx : ev cx v0 env with
       | error e =>
         refine .inr ⟨err_bind ?_, dem_err hd ⟨e, hx⟩⟩
@@ -260,7 +305,7 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
         · rw [hV, hx]; exact ⟨e, rfl⟩
         · exact err_val hV.1
       | ok y =>
-        obtain ⟨x, rfl, hw⟩ := hg env y hx
+        obtain ⟨x, rfl, hw⟩ := hf.gives _ _ hg env y hx
         rcases hV with hV | ⟨-, e, he⟩
         · rw [hV, hx]
           simp only [val, bind, Except.bind, hw, ite_true]
@@ -277,7 +322,7 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
               have := hs y hy
               rw [g.2.1 _ (by omega)]; exact a4 j hj
         · rw [hx] at he; cases he
-  | _, _, _, .free (z := z) (q := q) hb hz hq hs hbd, env, env', H => by
+  | _, _, _, .free (z := z) (q := q) (bd := bd) hb hz hq hs hbd, env, env', H => by
       have hl := H.l2
       obtain ⟨y, hy⟩ : ∃ y, (env'.drop q).take 1 = [y] := by
         have : ((env'.drop q).take 1).length = 1 := by simp; omega
@@ -286,7 +331,9 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
       have h1 : z + [W.w 0].length ≤ env'.length := by simp; omega
       obtain ⟨e2, hs'⟩ := setSlots_ok h1
       have g := setSlots_get hs'
-      simp only [ev, evL, show q + 1 ≤ env'.length by omega, ite_true, val, bind, Except.bind, pure, Except.pure, hy, List.append_nil, hf, List.length_singleton, hs']
+      have hd : evF cx' (.letE z 1 (.prim 10 [.loc q 1]) bd) env' = evF cx' bd e2 := by
+        simp only [evF, evFL, show q + 1 ≤ env'.length by omega, ite_true, val, bind, Except.bind, pure, Except.pure, hy, List.append_nil, primF, List.length_singleton, hs']
+      rw [hd]
       refine er_same hf hbd ⟨H.l1, by rw [g.1]; exact hl, H.le, fun q hq => ?_, fun y hy => ?_⟩
       · rw [g.2.1 q (by simp only [List.length_singleton]; omega)]; exact H.old q hq
       · obtain ⟨a1, v, a2, a3, a4⟩ := H.new y hy
@@ -295,28 +342,33 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
         rw [g.2.1 _ (by simp only [List.length_singleton]; omega)]; exact a4 j hj
   | _, _, o, .one h hg, env, env', H => by
       have hV := er_same hf h H
-      simp only [ev, evL]
+      simp only [evF, evFL]
       rcases hV with hV | ⟨h1, h2⟩
       · rw [hV]
         cases hx : ev cx o env with
         | error e => exact .inr ⟨⟨e, rfl⟩, ⟨e, rfl⟩⟩
-        | ok y => obtain ⟨x, rfl, -⟩ := hg env y hx; exact .inl (by simp [val, bind, Except.bind, pure, Except.pure])
+        | ok y => obtain ⟨x, rfl, -⟩ := hf.gives _ _ hg env y hx; exact .inl (by simp [val, bind, Except.bind, pure, Except.pure])
       · exact .inr ⟨err_bind (err_bind (err_val h1)), h2⟩
   | _, _, _, .bin h1 h2, env, env', H => by
-      simp only [ev]
+      simp only [evF, ev]
       exact same_bind (same_val (er_same hf h1 H)) fun a _ => same_bind (same_val (er_same hf h2 H)) fun c _ => same_refl _
-  | _, _, _, .ite h1 h2 h3 h4, env, env', H => by
-      simp only [ev]
-      refine same_bind (same_val (er_same hf h1 H)) fun a _ => same_bind (same_val (er_same hf h2 H)) fun c _ => ?_
+  | _, _, _, .ite (c := c) h1 h2 h3 h4, env, env', H => by
+      simp only [evF, ev]
+      refine same_bind (same_val (er_same hf h1 H)) fun a _ => same_bind (same_val (er_same hf h2 H)) fun a2 _ => ?_
       split
-      · split
-        · split
+      · dsimp only
+        by_cases hc : CmpTab.CmpOk c
+        · rw [ite_eq_left hc, ite_eq_left hc]
+          split
           · exact er_same hf h3 H
           · exact er_same hf h4 H
+        · rw [ite_eq_right hc, ite_eq_right hc]; exact same_refl _
+      · rename_i hne
+        split
+        · exact (hne _ _ rfl rfl).elim
         · exact same_refl _
-      · exact same_refl _
   | _, _, _, .letE (s := s) (w := w) hs hr h1 h2, env, env', H => by
-      simp only [ev]
+      simp only [evF, ev]
       refine same_bind (same_val (er_same hf h1 H)) fun x _ => ?_
       split
       · rename_i hw
@@ -335,15 +387,240 @@ theorem er_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0])
           · rw [ev_agree cx y.2.2 (e2 := env) ⟨g2.1, fun k hk => g2.2.1 k (hw ▸ hr y hy k hk)⟩]; exact a2
           · rw [g1.2.1 _ (by omega)]; exact a4 j hj
       · exact same_refl _
-  | _, _, _, .pair h, env, env', H => by simp only [ev]; exact same_bind (erL_same hf h H) fun _ _ => same_refl _
-  | _, _, _, .call h, env, env', H => by simp only [ev]; exact same_bind (erL_same hf h H) fun _ _ => same_refl _
-  | _, _, _, .prim h, env, env', H => by simp only [ev]; exact same_bind (erL_same hf h H) fun _ _ => same_refl _
-  | _, _, _, .cont h, env, env', H => by simp only [ev]; exact same_bind (same_val (er_same hf h H)) fun _ _ => same_refl _
-theorem erL_same {cx : Ctx} {b n : Nat} (hf : ∀ x, prim cx 10 [x] = .ok [.w 0]) : ∀ {σ : List Nm} {e o : List Nd}, ErL cx b n σ e o →
-    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (evL cx e env') (evL cx o env)
+  | _, _, _, .pair h, env, env', H => by simp only [evF, ev]; exact same_bind (erL_same hf h H) fun _ _ => same_refl _
+  | _, _, _, .call (i := i) h, env, env', H => by
+      simp only [evF, ev]
+      refine same_bind (erL_same hf h H) fun xs _ => ?_
+      rcases hf.defs i with ⟨e1, e2⟩ | ⟨f', f, e1, e2, e3⟩
+      · rw [e1, e2]; exact same_refl _
+      · rw [e1, e2]; exact same_bind (e3 xs) fun _ _ => same_refl _
+  | _, _, _, .prim hp h, env, env', H => by
+      simp only [evF, ev]
+      exact same_bind (erL_same hf h H) fun xs _ => by simp only [primF, hp, ite_false, hf.prim]; exact same_refl _
+  | _, _, _, .cont h, env, env', H => by simp only [evF, ev]; exact same_bind (same_val (er_same hf h H)) fun _ _ => same_refl _
+theorem erL_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) : ∀ {σ : List Nm} {e o : List Nd}, ErL G b n σ e o →
+    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (evFL cx' e env') (evL cx o env)
   | _, _, _, .nil, _, _, _ => same_refl _
   | _, _, _, .cons h1 h2, env, env', H => by
-      simp only [evL]
+      simp only [evFL, evL]
       exact same_bind (same_val (er_same hf h1 H)) fun _ _ => same_bind (erL_same hf h2 H) fun _ _ => same_refl _
 end
+
+/-! ## loops, definitions, programs -/
+/-- a CONTINUE of the old node fits into the old def's slots -/
+def GivesC (cx : Ctx) (o : Nd) (b : Nat) : Prop := ∀ env st, ev cx o env = .ok (.inr st) → 1 + st.length ≤ b
+
+theorem env2_set {cx cx2 : Ctx} {b n : Nat} {env env' : List W} (H : Env2 cx b n [] env env') {k : Nat} {x : List W} (h : k + x.length ≤ b) :
+    ∃ f f', setSlots env k x = .ok f ∧ setSlots env' k x = .ok f' ∧ Env2 cx2 b n [] f f' := by
+  have l1 := H.l1; have l2 := H.l2; have le := H.le
+  obtain ⟨f', e1⟩ := setSlots_ok (env := env') (s := k) (x := x) (by omega)
+  obtain ⟨f, e2⟩ := setSlots_ok (env := env) (s := k) (x := x) (by omega)
+  have g1 := setSlots_get e1; have g2 := setSlots_get e2
+  refine ⟨f, f', e2, e1, by rw [g2.1]; exact l1, by rw [g1.1]; exact l2, le, fun q hq => ?_, fun y hy => by cases hy⟩
+  by_cases hc : k ≤ q ∧ q < k + x.length
+  · have a := g1.2.2 (q - k) (by omega); have c := g2.2.2 (q - k) (by omega)
+    rw [show k + (q - k) = q by omega] at a c; rw [a, c]
+  · rw [g1.2.1 q hc, g2.2.1 q hc]; exact H.old q hq
+
+theorem loop_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) {z s z0 s0 : Nd} (hz : Er G b n [] z z0) (hs : Er G b n [] s s0)
+    (hc : GivesC cx s0 b) (hb : 1 ≤ b) : ∀ (k : Nat) {env env' : List W}, Env2 cx b n [] env env' →
+    Same (loopRun (fun e => evF cx' z e) (fun e => evF cx' s e) k env') (loopRun (fun e => ev cx z0 e) (fun e => ev cx s0 e) k env)
+  | 0, _, _, H => by simp only [loopRun]; exact same_val (er_same hf hz H)
+  | k + 1, env, env', H => by
+    obtain ⟨f, f', a1, a2, a3⟩ := env2_set (cx2 := cx) H (k := 0) (x := [.w (UInt64.ofNat k)]) (by simpa using hb)
+    simp only [loopRun, a1, a2]
+    show Same (evF cx' s f' >>= _) (ev cx s0 f >>= _)
+    refine same_bind (er_same hf hs a3) fun r hr => ?_
+    cases r with
+    | inl _ => exact same_refl _
+    | inr st =>
+      obtain ⟨g, g', b1, b2, b3⟩ := env2_set (cx2 := cx) a3 (k := 1) (x := st) (hc _ _ hr)
+      simp only [b1, b2]
+      exact loop_same hf hz hs hc hb k b3
+
+/-- the new body without its names and frees is the old one: a loop stays a loop -/
+inductive ErB (G : Nd → Nat → Prop) (C : Nd → Prop) (b n : Nat) : Nd → Nd → Prop
+  | loop {z s z0 s0} : 1 ≤ b → Er G b n [] z z0 → Er G b n [] s s0 → C s0 → ErB G C b n (.loop z s) (.loop z0 s0)
+  | body {e o} : (∀ z s, e ≠ .loop z s) → (∀ z s, o ≠ .loop z s) → Er G b n [] e o → ErB G C b n e o
+/-- the same for a def: more slots, nothing else -/
+structure ErD (G : Nd → Nat → Prop) (C : Nd → Prop) (d' d : DefA) : Prop where
+  npw : d'.npw = d.npw
+  nres : d'.nres = d.nres
+  le : d.nslots ≤ d'.nslots
+  par : d.npw ≤ d.nslots
+  body : ErB G C d.nslots d'.nslots d'.body d.body
+
+/-- `defMean`, `defMeanR`, `defMeanX`, `means`, `Sem` of SemCore, with `evF` for `ev` -/
+def defMeanF (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) : List W → Except Stop (List W) := fun ps =>
+  if ps.length = d.npw ∧ d.npw ≤ d.nslots then do
+    let v ← val (evF ⟨inp, κ, ms⟩ d.body (ps ++ List.replicate (d.nslots - d.npw) (.w 0)))
+    if v.length = d.nres then pure v else .error .stuck
+  else .error .stuck
+def defMeanRF (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) : Nat → List W → Except Stop (List W)
+  | 0 => defMeanF inp κ (ms ++ [fun (_ : List W) => (Except.error Stop.cap : Except Stop (List W))]) d
+  | j + 1 => defMeanF inp κ (ms ++ [defMeanRF inp κ ms d j]) d
+def defMeanXF (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) : List W → Except Stop (List W) :=
+  fun ps => defMeanRF inp κ ms d (depthD d ps) ps
+def meansF (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List (List W → Except Stop (List W))
+  | ms, [] => ms
+  | ms, d :: r => meansF inp κ (ms ++ [defMeanXF inp κ ms d]) r
+/-- **the meaning of a program that may use `free`** -/
+def SemF (κ : Nat) (p : List DefA) (inp : List UInt8) : Except Stop (List UInt8) :=
+  match (meansF inp κ [] p).getLast? with
+  | some f => match f [] with
+    | .ok [.b l] => .ok (l.map UInt64.toUInt8)
+    | .ok _ => .error .stuck
+    | .error e => .error e
+  | none => .error .stuck
+
+/-- two lists of meanings agree -/
+def MsS (ms' ms : List (List W → Except Stop (List W))) : Prop :=
+  ms'.length = ms.length ∧ ∀ (i : Nat) f' f, ms'[i]? = some f' → ms[i]? = some f → ∀ xs, Same (f' xs) (f xs)
+
+theorem MsS.snoc {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' ms) {g' g : List W → Except Stop (List W)} (hg : ∀ xs, Same (g' xs) (g xs)) :
+    MsS (ms' ++ [g']) (ms ++ [g]) := by
+  refine ⟨by simp [h.1], fun i f' f h1 h2 => ?_⟩
+  by_cases hi : i < ms.length
+  · rw [List.getElem?_append_left (by rw [h.1]; exact hi)] at h1; rw [List.getElem?_append_left hi] at h2; exact h.2 i f' f h1 h2
+  · have hi' : i = ms.length := by
+      have := (List.getElem?_eq_some_iff.1 h2).1; simp at this; omega
+    subst hi'
+    rw [← h.1, List.getElem?_concat_length] at h1; rw [List.getElem?_concat_length] at h2
+    cases h1; cases h2; exact hg
+
+theorem MsS.ctx {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' ms) {G : Nd → Nat → Prop} {inp : List UInt8} {κ : Nat}
+    (hG : ∀ o w, G o w → Gives ⟨inp, κ, ms⟩ o w) : CtxS G ⟨inp, κ, ms'⟩ ⟨inp, κ, ms⟩ := by
+  refine ⟨fun p as => ?_, fun i => ?_, hG⟩
+  · unfold prim; rfl
+  · by_cases hi : i < ms.length
+    · refine .inr ⟨ms'[i]'(by rw [h.1]; exact hi), ms[i], List.getElem?_eq_getElem _, List.getElem?_eq_getElem _, ?_⟩
+      exact h.2 i _ _ (List.getElem?_eq_getElem _) (List.getElem?_eq_getElem _)
+    · exact .inl ⟨List.getElem?_eq_none (by simp only; rw [h.1]; omega), List.getElem?_eq_none (by simp only; omega)⟩
+
+theorem defMean_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
+    (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ o w, G o w → Gives ⟨inp, κ, ms⟩ o w) (hC : ∀ o, C o → GivesC ⟨inp, κ, ms⟩ o d.nslots) (ps : List W) :
+    Same (defMeanF inp κ ms' d' ps) (defMean inp κ ms d ps) := by
+  have hle := hd.le; have hpar := hd.par
+  unfold defMeanF defMean
+  rw [hd.npw, hd.nres]
+  by_cases hp : ps.length = d.npw
+  · rw [ite_eq_left ⟨hp, by omega⟩, ite_eq_left ⟨hp, hpar⟩]
+    refine same_bind (same_val ?_) fun _ _ => same_refl _
+    have cxs := h.ctx hG
+    generalize henv : ps ++ List.replicate (d.nslots - d.npw) (.w 0) = env
+    generalize henv' : ps ++ List.replicate (d'.nslots - d.npw) (.w 0) = env'
+    have H : Env2 ⟨inp, κ, ms⟩ d.nslots d'.nslots [] env env' := by
+      subst henv; subst henv'
+      refine ⟨by simp; omega, by simp; omega, hle, fun q hq => ?_, fun y hy => by cases hy⟩
+      by_cases h1 : q < ps.length
+      · rw [List.getElem?_append_left h1, List.getElem?_append_left h1]
+      · rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), List.getElem?_replicate, List.getElem?_replicate,
+          ite_eq_left (by omega), ite_eq_left (by omega)]
+    have hb := hd.body
+    generalize d'.body = e' at hb; generalize d.body = e at hb
+    cases hb with
+    | body _ _ h1 => exact er_same cxs h1 H
+    | loop h0 hz hs hc =>
+      simp only [evF, ev]
+      have h00 := H.old 0 h0
+      have l1 := H.l1; have l2 := H.l2
+      match env', env, h00, l1, l2 with
+      | [], _, _, _, l2 => simp at l2; omega
+      | _ :: _, [], _, l1, _ => simp at l1; omega
+      | x :: l', y :: l, h00, _, _ =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at h00; subst h00
+        cases x with
+        | b _ => exact same_refl _
+        | w k => exact same_bind (loop_same cxs hz hs (hC _ hc) h0 k.toNat H) fun _ _ => same_refl _
+  · rw [ite_eq_right (fun h => hp h.1), ite_eq_right (fun h => hp h.1)]; exact same_refl _
+
+/-- the contexts that a def's body is run in: the defs before it, and itself at some depth -/
+def InCx (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W))) (d : DefA) (cx : Ctx) : Prop :=
+  cx = ⟨inp, κ, ms ++ [fun (_ : List W) => (Except.error Stop.cap : Except Stop (List W))]⟩ ∨ ∃ j, cx = ⟨inp, κ, ms ++ [defMeanR inp κ ms d j]⟩
+
+theorem defMeanR_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
+    (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ cx, InCx inp κ ms d cx → ∀ o w, G o w → Gives cx o w)
+    (hC : ∀ cx, InCx inp κ ms d cx → ∀ o, C o → GivesC cx o d.nslots) : ∀ (j : Nat) (ps : List W), Same (defMeanRF inp κ ms' d' j ps) (defMeanR inp κ ms d j ps)
+  | 0, ps => defMean_same hd (h.snoc fun _ => same_refl _) (hG _ (.inl rfl)) (hC _ (.inl rfl)) ps
+  | j + 1, ps => defMean_same hd (h.snoc (defMeanR_same hd h hG hC j)) (hG _ (.inr ⟨j, rfl⟩)) (hC _ (.inr ⟨j, rfl⟩)) ps
+
+theorem depthD_same {G : Nd → Nat → Prop} {C : Nd → Prop} {d' d : DefA} (hd : ErD G C d' d) (ps : List W) : depthD d' ps = depthD d ps := by
+  have hb := hd.body
+  unfold depthD
+  generalize d'.body = e' at hb; generalize d.body = e at hb
+  cases hb with
+  | loop => rfl
+  | body h1 h2 _ =>
+    clear hd
+    cases e' <;> first
+      | exact absurd rfl (h1 _ _)
+      | (cases e <;> first | rfl | exact absurd rfl (h2 _ _))
+
+/-- the same for a program; `ms` = the meanings of the old defs before it.  What the relation asks of the old nodes (`Gives`, `GivesC`) is asked in the contexts
+that they are run in -/
+inductive ErP (inp : List UInt8) (κ : Nat) : List (List W → Except Stop (List W)) → List DefA → List DefA → Prop
+  | nil {ms} : ErP inp κ ms [] []
+  | cons {ms d' d r' r} : ErD (fun o w => ∀ cx, InCx inp κ ms d cx → Gives cx o w) (fun o => ∀ cx, InCx inp κ ms d cx → GivesC cx o d.nslots) d' d →
+      ErP inp κ (ms ++ [defMeanX inp κ ms d]) r' r → ErP inp κ ms (d' :: r') (d :: r)
+
+theorem means_same {inp : List UInt8} {κ : Nat} {ms : List (List W → Except Stop (List W))} {p' p : List DefA} (h : ErP inp κ ms p' p) :
+    ∀ {ms' : List (List W → Except Stop (List W))}, MsS ms' ms → MsS (meansF inp κ ms' p') (means inp κ ms p) := by
+  induction h with
+  | nil => exact fun h => h
+  | cons hd _ ih =>
+    intro ms' hm
+    refine ih (hm.snoc fun ps => ?_)
+    unfold defMeanXF defMeanX
+    rw [depthD_same hd]
+    exact defMeanR_same hd hm (fun cx hcx o w ho => ho cx hcx) (fun cx hcx o ho => ho cx hcx) _ ps
+
+/-- **the eraser's theorem for programs** -/
+theorem sem_same {inp : List UInt8} {κ : Nat} {p' p : List DefA} (h : ErP inp κ [] p' p) : Same (SemF κ p' inp) (Sem κ p inp) := by
+  have hm := means_same h (ms' := []) ⟨rfl, fun i f' f h1 _ => by simp at h1⟩
+  unfold SemF Sem
+  rw [List.getLast?_eq_getElem?, List.getLast?_eq_getElem?, hm.1]
+  cases h1 : (meansF inp κ [] p')[(means inp κ [] p).length - 1]? with
+  | none =>
+    have : (means inp κ [] p)[(means inp κ [] p).length - 1]? = none := by
+      have := List.getElem?_eq_none_iff.1 h1; rw [hm.1] at this; exact List.getElem?_eq_none this
+    rw [this]; exact same_refl _
+  | some f' =>
+    have hi := (List.getElem?_eq_some_iff.1 h1).1; rw [hm.1] at hi
+    have h2 := List.getElem?_eq_getElem hi
+    rw [h2]
+    have e := hm.2 _ _ _ h1 h2 []
+    simp only
+    rcases e with e | ⟨⟨a, ea⟩, ⟨c, ec⟩⟩
+    · rw [e]; exact same_refl _
+    · rw [ea, ec]; exact .inr ⟨⟨_, rfl⟩, ⟨_, rfl⟩⟩
+
+/-- a value of the old program is the new program's value, and the other way round -/
+theorem sem_ok_iff {inp : List UInt8} {κ : Nat} {p' p : List DefA} (h : ErP inp κ [] p' p) (out : List UInt8) : SemF κ p' inp = .ok out ↔ Sem κ p inp = .ok out := by
+  rcases sem_same h with e | ⟨⟨a, ea⟩, ⟨c, ec⟩⟩
+  · rw [e]
+  · rw [ea, ec]; simp
+
+/-! ## the relation holds of a real pair, and what it forbids matters -/
+/-- `bpush bnew (bsize bnew)` -/
+def exOld : DefA := ⟨0, 0, 0, 0, 1, .prim 9 [.prim 5 [], .prim 6 [.prim 5 []]]⟩
+/-- `let t := bnew; let r := bpush bnew (bsize t); let z := free t; r` -/
+def exNew : DefA := ⟨0, 0, 3, 0, 1, .letE 0 1 (.prim 5 []) (.letE 1 1 (.prim 9 [.prim 5 [], .prim 6 [.loc 0 1]]) (.letE 2 1 (.prim 10 [.loc 0 1]) (.loc 1 1)))⟩
+
+theorem ex_erP (inp : List UInt8) (κ : Nat) : ErP inp κ [] [exNew] [exOld] := by
+  have g5 : ∀ cx, Gives cx (.prim 5 []) 1 := fun cx env r h => by
+    simp [ev, evL, prim, bind, Except.bind, pure, Except.pure] at h; exact ⟨_, h.symm, rfl⟩
+  have g9 : ∀ cx, Gives cx (.prim 9 [.prim 5 [], .prim 6 [.prim 5 []]]) 1 := fun cx env r h => by
+    simp only [ev, evL, prim, val, push, bind, Except.bind, pure, Except.pure, List.append_nil, List.cons_append, List.nil_append] at h
+    by_cases h0 : ([] : List UInt64).length < cx.κ
+    · rw [ite_eq_left h0] at h; cases h; exact ⟨_, rfl, rfl⟩
+    · rw [ite_eq_right h0] at h; cases h
+  refine .cons ⟨rfl, rfl, by decide, by decide, .body (fun _ _ h => by cases h) (fun _ _ h => by cases h) ?_⟩ .nil
+  refine .name (by decide) (by decide) (by simp) (.prim (by decide) .nil) (fun cx _ => g5 cx) (.prim (c := .prim 5 []) (by simp) .self) ?_
+  refine .name (by decide) (by decide) (by simp) (.prim (by decide) (.cons (.prim (by decide) .nil) (.cons (.prim (by decide) (.cons (.use (by simp)) .nil)) .nil)))
+    (fun cx _ => g9 cx) .self ?_
+  exact .free (by decide) (by decide) (by decide) (by simp) (.use (by simp [exOld]))
+
+example : SemF 5 [exNew] [] = .ok [0] ∧ Sem 5 [exOld] [] = .ok [0] := ⟨rfl, rfl⟩
+/-- a name for a full list's `bpush` that nothing uses: the new program stops where the old one does not (`Dem`) -/
+example : SemF 0 [⟨0, 0, 1, 0, 1, .letE 0 1 (.prim 9 [.prim 5 [], .const 7]) (.prim 5 [])⟩] [] = .error .cap ∧ Sem 0 [⟨0, 0, 0, 0, 1, .prim 5 []⟩] [] = .ok [] := ⟨rfl, rfl⟩
 end NanoMain
