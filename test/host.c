@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <unistd.h>
 typedef unsigned char u8; typedef unsigned u32; typedef unsigned long u64;
 #define MUST(c) do { if (!(c)) fprintf(stderr, "STOP %s:%d %s\n", __FILE__, __LINE__, #c), exit(3); } while (0)
 #define CODE ((u8 *)0x80000000UL)
@@ -17,8 +18,13 @@ static u64 run(int k, u64 n) {
   static int now = -1; if (k != now) memcpy(CODE, prog[k].p, prog[k].n), now = k; MUST(n <= 1 << 20);
   register long rdi __asm__("rdi") = (long)IN, rsi __asm__("rsi") = n, rdx __asm__("rdx") = 0x88000000, r8 __asm__("r8") = (long)OUT; long top = 0xC0000000, entry = (long)CODE;
   __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
-    "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n" : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
-  MUST((rdi == 0 || rdi == 1 && rsi == 0) && rsi >= 0 && rsi <= 15 << 20); return rsi;
+    "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n" : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "cc", "memory");
+  long st = rdi, out = rsi;
+  if (!(st == 0 || st == 1 && out == 0)) {      /* keep what is needed to look for the reason */
+    char f[99]; snprintf(f, sizeof f, "/tmp/stop.%d.in", getpid()); FILE *h = fopen(f, "wb"); MUST(h && fwrite(IN, 1, n, h) == n && fclose(h) == 0);
+    fprintf(stderr, "program %d, status %ld, output %ld, input %lu bytes in %s, code %s\n", k, st, out, n, f, memcmp(CODE, prog[k].p, prog[k].n) ? "CHANGED" : "as loaded");
+  }
+  MUST((st == 0 || st == 1 && out == 0) && out >= 0 && out <= 15 << 20); return out;
 }
 #define MB (1 << 20)
 static int nvols; static FILE *img[9];

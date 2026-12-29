@@ -31,8 +31,8 @@ theorem upto_eq (c : UInt8) (t : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i
         refine ⟨⟨h.1, ?_, by have := g1.2.2.1; rw [List.length_cons]; omega, g1.2.2.2⟩, g2⟩
         have a1 := h.2.1; have a2 := h3.2.1; have a3 := g1.2.1
         rw [a1, List.cons_append, ← a2, a3]; rfl
-theorem vis_eq (t : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt64), Seg x i e t → t.length ≤ n → vis n x i e = if t.all (fun b => 32 < b ∧ b < 127) then 1 else 0 := by
-  have v : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127)) = decide (32 < b ∧ b < 127) := allBytes (by decide +kernel)
+theorem vis_eq (t : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt64), Seg x i e t → t.length ≤ n → vis n x i e = if t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92) then 1 else 0 := by
+  have v : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127) && (b.toUInt64 != 92)) = decide (32 < b ∧ b < 127 ∧ b ≠ 92) := allBytes (by decide +kernel)
   induction t with
   | nil => intro n x i e h _; cases n <;> simp [vis, h.nil]
   | cons b t ih =>
@@ -41,7 +41,7 @@ theorem vis_eq (t : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt64),
     | zero => simp at hn
     | succ n =>
       rw [vis, if_pos h1, h2, v, List.all_cons, ih n x _ e h3 (by simpa using hn)]
-      by_cases q : (32 < b ∧ b < 127) <;> simp [q]
+      by_cases q : (32 < b ∧ b < 127 ∧ b ≠ 92) <;> simp [q]
 /-! ## Cutting -/
 theorem drop_cut (c : UInt8) (t : List UInt8) : t.dropWhile (· != c) = if c ∈ t then c :: (t.dropWhile (· != c)).drop 1 else [] := by
   induction t with
@@ -63,7 +63,7 @@ theorem split_at (c : UInt8) (t : List UInt8) : t.splitOn c = if c ∈ t then t.
     · subst q; simp
     · have : ¬ c = b := fun z => q z.symm
       rw [if_neg q, ih]; by_cases k : c ∈ t <;> simp [q, k, this]
-theorem name_eq (t : List UInt8) : name t = if t.takeWhile (· != 46) ≠ [] ∧ (t.takeWhile (· != 46)).length ≤ 8 ∧ ((t.dropWhile (· != 46)).drop 1).length ≤ 3 ∧ 46 ∉ (t.dropWhile (· != 46)).drop 1 ∧ t.all (fun b => 32 < b ∧ b < 127)
+theorem name_eq (t : List UInt8) : name t = if t.takeWhile (· != 46) ≠ [] ∧ (t.takeWhile (· != 46)).length ≤ 8 ∧ ((t.dropWhile (· != 46)).drop 1).length ≤ 3 ∧ 46 ∉ (t.dropWhile (· != 46)).drop 1 ∧ t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92)
     then some (pad 8 (t.takeWhile (· != 46)) ++ pad 3 ((t.dropWhile (· != 46)).drop 1)) else none := by
   unfold name cut; dsimp only
   have : (if (46 : UInt8) ∈ t then some ((t.dropWhile (· != 46)).drop 1) else none).getD [] = (t.dropWhile (· != 46)).drop 1 := by
@@ -120,7 +120,7 @@ theorem fine_eq {x i e t} (h : Seg x i e t) (hl : t.length < 2 ^ 20) : (fine x i
       rw [this]; simp
   rw [c5]
   by_cases a1 : t.takeWhile (· != 46) ≠ [] <;> by_cases a2 : (t.takeWhile (· != 46)).length ≤ 8 <;> by_cases a3 : ((t.dropWhile (· != 46)).drop 1).length ≤ 3 <;> by_cases a4 : 46 ∉ (t.dropWhile (· != 46)).drop 1 <;>
-    cases a5 : t.all (fun b => 32 < b ∧ b < 127) <;> simp only [c1, c2, c34, a1, a2, a3, a4, decide_true, decide_false, Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, if_true, if_false, true_and, false_and, and_false, and_true, Bool.false_eq_true, Option.isSome_some, Option.isSome_none] <;> first | rfl | simp [a1]
+    cases a5 : t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92) <;> simp only [c1, c2, c34, a1, a2, a3, a4, decide_true, decide_false, Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and, if_true, if_false, true_and, false_and, and_false, and_true, Bool.false_eq_true, Option.isSome_some, Option.isSome_none] <;> first | rfl | simp [a1]
 /-! ## The names -/
 theorem names_at (t : Text) : Volumes.names t = if 47 ∈ t then (name (t.takeWhile (· != 47))).bind fun a => (Volumes.names ((t.dropWhile (· != 47)).drop 1)).map (a :: ·) else (name t).map ([·]) := by
   unfold Volumes.names; rw [split_at]; split
@@ -445,4 +445,43 @@ theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs,
     cases dir with
     | true => exact .inl ⟨rfl, Entries.listing_shows _ hd l k4 k3⟩
     | false => exact .inr ⟨rfl, Fat.host_file _ hd l (k2 rfl) k4 k3⟩
+/-! ## What `ls` shows can be typed -/
+theorem plain (a : List UInt8) (h : 92 ∉ a.flatMap Dir.byteText) : a.flatMap Dir.byteText = a ∧ a.map capital = a ∧ 46 ∉ a := by
+  have one : ∀ b : UInt8, 92 ∈ Dir.byteText b ∨ (Dir.byteText b = [b] ∧ capital b = b ∧ b ≠ 46) := allBytes (by decide +kernel)
+  induction a with
+  | nil => simp
+  | cons b a ih =>
+    rw [List.flatMap_cons, List.mem_append, not_or] at h
+    obtain ⟨h1, h2, h3⟩ := (one b).resolve_left h.1; obtain ⟨i1, i2, i3⟩ := ih h.2
+    refine ⟨by rw [List.flatMap_cons, h1, i1]; rfl, by rw [List.map_cons, h2, i2], ?_⟩
+    rw [List.mem_cons, not_or]; exact ⟨Ne.symm h3, i3⟩
+theorem trim_pad (a : List UInt8) : Dir.trim a ++ List.replicate (a.length - (Dir.trim a).length) 32 = a := by
+  induction a with
+  | nil => rfl
+  | cons d a ih =>
+    rw [Entries.trim_cons]; split
+    · rename_i h; rw [h.1] at ih; rw [h.2]; simpa [List.replicate_succ] using ih
+    · simpa using ih
+/-- **A name in `ls` means its entry:** for all bytes, if the name as `ls` shows it can be typed, it stands for exactly the 11 bytes of this entry, and for no other. -/
+theorem shown_means (e m : List UInt8) (he : e.length = 32) (h : name (Dir.nameText e) = some m) : m = e.take 11 := by
+  have l1 : (e.take 8).length = 8 := by simp; omega
+  have l2 : ((e.drop 8).take 3).length = 3 := by simp; omega
+  have e11 : e.take 11 = e.take 8 ++ (e.drop 8).take 3 := by rw [show 11 = 8 + 3 from rfl, List.take_add]
+  have p1 := trim_pad (e.take 8); have p2 := trim_pad ((e.drop 8).take 3); rw [l1] at p1; rw [l2] at p2
+  rw [name_eq] at h; split at h
+  case isFalse => cases h
+  rename_i c; have no : 92 ∉ Dir.nameText e := fun q => by have := List.all_eq_true.1 c.2.2.2.2 _ q; simp at this
+  cases h; unfold Dir.nameText at no ⊢; dsimp only at no ⊢; rw [List.mem_append, not_or] at no
+  obtain ⟨a1, a2, a3⟩ := plain _ no.1; rw [a1]
+  have tw : ∀ l : List UInt8, (Dir.trim (e.take 8) ++ 46 :: l).takeWhile (· != 46) = Dir.trim (e.take 8) ∧ (Dir.trim (e.take 8) ++ 46 :: l).dropWhile (· != 46) = 46 :: l := by
+    have all : ∀ b ∈ Dir.trim (e.take 8), (b != 46) = true := fun b hb => by simp only [bne_iff_ne]; rintro rfl; exact a3 hb
+    intro l; rw [List.takeWhile_append_of_pos all, List.dropWhile_append_of_pos all]; simp
+  by_cases k : Dir.trim ((e.drop 8).take 3) = []
+  · have all : ∀ b ∈ Dir.trim (e.take 8), (b != 46) = true := fun b hb => by simp only [bne_iff_ne]; rintro rfl; exact a3 hb
+    have t1 : (Dir.trim (e.take 8)).takeWhile (· != 46) = Dir.trim (e.take 8) := by have := List.takeWhile_append_of_pos all (l₂ := []); simpa using this
+    have t2 : (Dir.trim (e.take 8)).dropWhile (· != 46) = [] := by have := List.dropWhile_append_of_pos all (l₂ := []); simpa using this
+    rw [if_pos k, List.append_nil, t1, t2, e11]; rw [k] at p2
+    unfold pad; rw [a2, p1]; congr 1
+  · rw [if_neg k] at no ⊢; obtain ⟨b1, b2, _⟩ := plain _ (fun q => no.2 (List.mem_cons_of_mem _ q))
+    rw [b1, (tw _).1, (tw _).2, e11]; unfold pad; rw [a2, p1, List.drop_succ_cons, List.drop_zero, b2, p2]
 end Path

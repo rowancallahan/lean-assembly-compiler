@@ -21,8 +21,8 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
-    test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean
-    test/listing.py OUT 1000             # `ls` on damaged disks, against a second reading of FAT32
+    test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
+    test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed

@@ -4,9 +4,9 @@
 -- stdin: yes
 def l4 (x : List UInt8) (p : UInt64) : UInt64 := rd x p + rd x (p + 1) * 256 + rd x (p + 2) * 65536 + rd x (p + 3) * 16777216
 def hexd (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
--- a byte of a name: visible, and not one of . / \ : itself; else \x and two digits
+-- a byte of a name: visible, and not one of . / \ a .. z: itself; else \x and two digits
 def chr (x : List UInt8) (b : UInt64) (o : List UInt8) : List UInt8 :=
-  if 32 < b && b < 127 && b != 46 && b != 47 && b != 92 then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
+  if 32 < b && b < 127 && b != 46 && b != 47 && b != 92 && (b < 97 || 122 < b) then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
 -- where the spaces at the end of i .. e - 1 begin
 def las : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, t => t

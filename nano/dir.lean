@@ -50,9 +50,24 @@ def cl : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
          else p4 x (put [] 1) (k >>> 2))
       else p4 x (put [] 1) (r >>> 2)
     else put [] 0
+-- the same walk without writing: 2 it comes to an end, s * 4 + 1 sector s is wanted, 0 damaged. A chain that ends has no cluster twice, so what `cl` writes is not longer than the input; a loop would fill the list, and stop the machine
+def dry : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, b, c => 0
+  | n + 1, x, b, c =>
+    if c < 2 then 0 else if c < lim x b then
+      let s := fst x b c;
+      let r := zs 128 x s (s + spc x b);
+      if r == 2 then 2 else
+      if r == 3 then
+        (let k := nx x b c;
+         if k &&& 3 == 0 then (if k >>> 2 < 0x0FFFFFF8 then dry n x b (k >>> 2) else 2) else k)
+      else r
+    else 0
 def m (x : List UInt8) : List UInt8 :=
   let b := sec x 0;
   if b == 0 then p4 x (put [] 1) 0 else if good x b == 0 then put [] 0 else
   let r := di 256 x b 1 (l4 x (b + 44));
-  if r &&& 3 == 2 then cl 4096 x b (r >>> 2) (put [] 2)
+  if r &&& 3 == 2 then
+    (let t := dry 4096 x b (r >>> 2);
+     if t == 2 then cl 4096 x b (r >>> 2) (put [] 2) else if t &&& 3 == 1 then p4 x (put [] 1) (t >>> 2) else put [] 0)
   else if r &&& 3 == 1 then p4 x (put [] 1) (r >>> 2) else put [] 0

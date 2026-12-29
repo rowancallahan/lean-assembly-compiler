@@ -8,7 +8,7 @@ namespace Entries
 open Fat Dir
 /-! ## A line -/
 theorem nib : ∀ b : UInt8, (hexd (b.toUInt64 >>> 4)).toUInt8 = hex (b.toNat / 16) ∧ (hexd (b.toUInt64 &&& 15)).toUInt8 = hex (b.toNat % 16) := allBytes (by decide +kernel)
-theorem self : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127) && (b.toUInt64 != 46) && (b.toUInt64 != 47) && (b.toUInt64 != 92)) = decide (32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92) := allBytes (by decide +kernel)
+theorem self : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127) && (b.toUInt64 != 46) && (b.toUInt64 != 47) && (b.toUInt64 != 92) && (decide (b.toUInt64 < 97) || decide (122 < b.toUInt64))) = decide (32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92 ∧ ¬(97 ≤ b ∧ b ≤ 122)) := allBytes (by decide +kernel)
 theorem chr_eq (x : List UInt8) (b : UInt8) (o : List UInt8) : chr x b.toUInt64 o = o ++ byteText b := by
   unfold chr byteText; rw [self]; simp only [decide_eq_true_eq]
   split

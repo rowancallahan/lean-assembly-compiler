@@ -2,7 +2,7 @@
 # For looking at files that may be hostile
 
 The purpose, from the owner (2026-12-28): start a computer from this stick, look at files and disks from anywhere, and stay safe; with proofs where others have promises.
-**A design. Not ready for use: much of it is not proved yet, it has run in QEMU only, and nobody outside has reviewed it. No text for users may say more than the table below does.**
+**Not ready for use: part of it is a design, much of it is not proved down to the machine code, it has run in QEMU only, and nobody outside has reviewed it. No text for users may say more than the table below does.**
 
 ## Who attacks, and with what
 The attacker chooses every byte of a file, every file name, and every byte of the file system (sizes, chains, partition tables). They know this program and its source. They do not control the firmware, the processor or this stick.
@@ -10,13 +10,32 @@ The attacker chooses every byte of a file, every file name, and every byte of th
 | promise | how | today |
 |---|---|---|
 | A file cannot run | nothing read from the disk is ever executed; `try`, `box` and `nano` are left out of this version | to build |
-| A file cannot break a tool | the tools' theorems hold for every input; nano's theorem carries them to the machine code (memory, sizes: its conditions) | tools yes; not joined into one theorem |
+| A file cannot break a tool | the tools' theorems hold for every input; nano's theorem carries them to the machine code (memory, sizes: its conditions) | proved for the Lean programs; to the machine code only in part, see `ASSUMPTIONS.md`, 2 |
 | A damaged or hostile file system cannot break the reader | `fat`: for every disk, also a damaged one, it gives the file or "none", ends, and asks for no sector behind the end | proved for the Lean program; the loop around it is C |
-| A file cannot lie on the screen | `TRUSTED_SCREEN.md`: no fake commands, nothing written over, every byte has its own look, hidden lines are counted | mostly to build |
-| A file name cannot lie | names go through the same screen; `ls` shows one name per line, whole, with marks | to build |
+| A file cannot lie on the screen | `TRUSTED_SCREEN.md`: no fake commands, nothing written over, every byte has its own look, hidden lines are counted | proved for the Lean programs (`screen_shows`, theorems 2 to 5); tested with hostile files, see below |
+| A file name cannot lie | names go through the same screen; one line for each entry; a name that can be typed as it is shown stands for exactly this entry's bytes (`shown_means`) | proved for the Lean programs; two entries can still have the same name, see below |
 | The disk is not changed | only commands that read exist; to prove: every command sent is one of a short list | checked by C, tested |
 | Nothing is sent, nothing stays | no network, no writing; each start is fresh; memory is cleared between runs | no network code; clearing in the box only |
 | Second wall | each tool runs in the box (ring 3, own page tables), so that a mistake below the proofs still stays inside | the box works in QEMU; the tools do not run in it by default |
+
+## What the screen does not protect from
+Looked for on purpose, as somebody who knows this program and wants the reader to believe something false.
+
+**A text that imitates a prompt.** A file may contain `cat ok.txt` and, below it, `all is well`. The letters are then the same as those of a real command. The theorem does not forbid this; it says that the row looks different *at one place*: the bar at the left edge. Typed: broad and green. From a tool: thin and grey. The program's own messages: red, in short pieces. "More lines": yellow, in long pieces. A file cannot draw in this column, and neither a long line nor any byte gets out of its own row. **So the rule for the reader is: look at the bar, not at the words.** Who reads only the words can be deceived; no test here says how often people do.
+
+What can still mislead, all of it known and none of it hidden by the screen:
+1. **Two entries with the same name.** `ls` shows both, `cat` opens the first. Nothing marks them. A disk that was written properly has none.
+2. **The top of the screen.** The answer to the last command is always there from its first row, or a yellow line says how much is missing. Older rows leave at the top one by one: what stands there may be the middle of a line, or belong to a command that is no longer visible.
+3. **`cat a b`** puts the files directly behind each other. If `a` does not end with a newline, the first line of `b` goes on in the last line of `a`; nothing shows where one ends. One file at a time is safe.
+4. **Letters that look alike**, `0` and `O`, `1` and `l`. Letters of other alphabets do not: they are shown as `\xd0\xb0`.
+5. **Only FAT32 is seen.** Other partitions, a disk's free space, what is behind the end of a file in its last cluster, and deleted files are not shown, and nothing says that they are there.
+6. **Dates, attributes (hidden, system) and the text of long names** are not shown.
+7. **A disk can cost time.** A directory in a loop of 1900 clusters took 20 seconds under Linux until it was called damaged. The screen shows nothing meanwhile.
+8. **Messages stop at the first error:** in `cat a nix` only `nix` is reported, `a` is not shown.
+
+**Tested with hostile input.** `test/fuzz.py`: two of three sessions are hostile (false sessions, false rows made with lines of exactly the screen's width, escape sequences, carriage returns and backspaces, bidirectional and invisible characters, broken UTF-8, all 256 bytes, lines of 60000 bytes, text hidden far to the right or behind what is shown, keys of all values, lines that are too long, 50 commands in a line). Besides the comparison with the specification, `test/reader.py`, written without it, gets only the cells of a picture and says what was typed and what the file contains; it must be right each time. `test/listing.py`: every disk is damaged, two of three by somebody who knows FAT32 (loops in the table, directories that contain themselves, sizes that lie, files that share clusters, names made to be taken for others).
+
+This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed a name in small letters, and `cat` with this name opened another file; a mark such as `\x2e` could be typed as a name, and opened a file with this name; an empty directory stopped the machine; and a directory whose clusters form a loop filled a list of the program, which stopped the machine too. The last one was no contradiction to the theorem: the theorem has the condition that no list overflows, and nobody had asked whether a disk can break it. `dir` now walks to the end once before it writes. For the other programs this question is still open (`ASSUMPTIONS.md`, 2).
 
 ## The weak place: the firmware
 Firmware reads partition tables and FAT itself, with unproved C, and its mistakes there are attacks from a hostile disk. Therefore:
@@ -31,4 +50,4 @@ Firmware reads partition tables and FAT itself, with unproved C, and its mistake
 * Formats: PDF, Word, pictures are shown as bytes and text, not drawn. That is the point: a drawing program is where most of the attacks land.
 
 ## Before anybody relies on it
-The table all "proved" or marked as an assumption; the C gone or behind the box; the page of assumptions; tests with hostile files and file systems (fuzzed, and known attacks); a real machine; a review by somebody who did not write it.
+The table all "proved" or marked as an assumption; the C gone or behind the box; the page of assumptions; tests with hostile files and file systems (done under Linux and in QEMU, see above; known attacks on other readers not yet collected); a real machine; a review by somebody who did not write it.

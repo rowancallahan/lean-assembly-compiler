@@ -4,8 +4,8 @@ import Session
 /-! # A directory of a FAT32 disk as text: what the disk has at a path that ends in `/`. A disk `D` is a function from the number of a sector to its 512 bytes; `vol`, `find`, `entries` .. are nano's FAT32 specification. -/
 namespace Dir
 open Fat
-/-- A byte of a name: itself if it is visible and none of `.`, `/`, `\`; else `\x` and two digits. -/
-def byteText (b : UInt8) : Text := if 32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92 then [b] else txt "\\x" ++ [hex (b.toNat / 16), hex (b.toNat % 16)]
+/-- A byte of a name: itself if it is visible, and none of `.`, `/`, `\`, `a` to `z`; else `\x` and two digits. Small letters do not belong in a short name, and a typed path is read in capitals: `a.txt` must not stand for an entry that `cat a.txt` does not open. -/
+def byteText (b : UInt8) : Text := if 32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92 ∧ ¬(97 ≤ b ∧ b ≤ 122) then [b] else txt "\\x" ++ [hex (b.toNat / 16), hex (b.toNat % 16)]
 /-- without the spaces at the end -/
 def trim (t : Text) : Text := (t.reverse.dropWhile (· == 32)).reverse
 /-- The name in an entry: 8 bytes, 3 bytes. A long name, as Windows shows it, is in other entries; it is not shown, only that there is one. -/

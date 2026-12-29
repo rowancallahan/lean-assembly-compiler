@@ -7,11 +7,11 @@ abbrev Volume := Nat → List UInt8
 def cut (c : UInt8) (t : Text) : Text × Option Text := (t.takeWhile (· != c), if c ∈ t then some ((t.dropWhile (· != c)).drop 1) else none)
 def capital (b : UInt8) : UInt8 := if 97 ≤ b ∧ b ≤ 122 then b - 32 else b
 def pad (n : Nat) (t : Text) : Text := t.map capital ++ List.replicate (n - t.length) 32
-/-- A name as it stands on the disk: 1 to 8 visible characters, perhaps a dot and up to 3; in capitals, filled up with spaces. -/
+/-- A name as it stands on the disk: 1 to 8 visible characters, perhaps a dot and up to 3, no `\`, which `ls` uses for marks; in capitals, filled up with spaces. -/
 def name (t : Text) : Option (List UInt8) :=
   let (a, b) := cut 46 t
   let ext := b.getD []
-  if a ≠ [] ∧ a.length ≤ 8 ∧ ext.length ≤ 3 ∧ 46 ∉ ext ∧ t.all (fun b => 32 < b ∧ b < 127) then some (pad 8 a ++ pad 3 ext) else none
+  if a ≠ [] ∧ a.length ≤ 8 ∧ ext.length ≤ 3 ∧ 46 ∉ ext ∧ t.all (fun b => 32 < b ∧ b < 127 ∧ b ≠ 92) then some (pad 8 a ++ pad 3 ext) else none
 /-- The names between the `/`. -/
 def names (t : Text) : Option (List (List UInt8)) := (t.splitOn 47).mapM name
 /-- `1:` in front of a path: the number of the volume. Without it, 0. -/

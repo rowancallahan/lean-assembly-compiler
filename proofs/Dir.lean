@@ -66,6 +66,51 @@ theorem while_all {A : Type} (p : A → Bool) (a : List A) : (a.takeWhile p).len
   induction a with
   | nil => simp
   | cons c a ih => cases h : p c <;> simp [h]; simpa using ih
+theorem four (a : UInt64) : (a * 4 + 1) &&& 3 = 1 ∧ (a * 4) &&& 3 = 0 := by
+  have m : ∀ c : UInt64, (c &&& 3).toNat = c.toNat % 4 := fun c => by rw [UInt64.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod c.toNat 2
+  constructor <;> (apply UInt64.toNat_inj.1; rw [m]; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega)
+theorem zs_low (n : Nat) : ∀ (x : List UInt8) (s e : UInt64), zs n x s e = 2 ∨ zs n x s e = 3 ∨ zs n x s e &&& 3 = 1 := by
+  induction n with
+  | zero => intro x s e; exact .inr (.inl rfl)
+  | succ n ih =>
+    intro x s e; rw [zs]; dsimp only
+    split
+    · split
+      · exact .inr (.inr (four s).1)
+      · split
+        · exact .inl rfl
+        · exact ih _ _ _
+    · exact .inr (.inl rfl)
+/-- walking first without writing changes nothing in what comes out -/
+theorem dry_cl (n : Nat) : ∀ (x : List UInt8) (b c : UInt64) (o : List UInt8), (if dry n x b c == 2 then cl n x b c o else if dry n x b c &&& 3 == 1 then p4 x (put [] 1) (dry n x b c >>> 2) else put [] 0) = cl n x b c o := by
+  have z0 : ∀ A B C : List UInt8, (if (0 : UInt64) == 2 then A else if (0 : UInt64) &&& 3 == 1 then B else C) = C := fun A B C => by rw [if_neg (by decide), if_neg (by decide)]
+  have d1 : ∀ r : UInt64, r &&& 3 = 1 → (r == 2) = false ∧ (r == 3) = false ∧ (r &&& 3 == 1) = true := fun r h => by
+    refine ⟨?_, ?_, by simp [h]⟩ <;> (simp only [beq_eq_false_iff_ne]; rintro rfl; revert h; decide)
+  induction n with
+  | zero => intro x b c o; rw [dry, cl]; exact z0 _ _ _
+  | succ n ih =>
+    intro x b c o; rw [dry, cl]; dsimp only
+    by_cases h1 : c < 2
+    · rw [if_pos h1, if_pos h1]; exact z0 _ _ _
+    rw [if_neg h1, if_neg h1]
+    by_cases h2 : c < lim x b
+    case neg => rw [if_neg h2, if_neg h2]; exact z0 _ _ _
+    rw [if_pos h2, if_pos h2]
+    rcases zs_low 128 x (fst x b c) (fst x b c + spc x b) with r | r | r
+    · rw [r]; rfl
+    · rw [r]; simp only [show ((3 : UInt64) == 2) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, if_true, if_false, Bool.false_eq_true]
+      by_cases k : (nx x b c &&& 3 == 0) = true
+      · rw [if_pos k, if_pos k]
+        by_cases q : nx x b c >>> 2 < 0x0FFFFFF8
+        · rw [if_pos q, if_pos q]; exact ih _ _ _ _
+        · rw [if_neg q, if_neg q]; rfl
+      · rw [if_neg k, if_neg k]
+        have k1 : nx x b c &&& 3 = 1 := by
+          unfold nx at k ⊢; dsimp only at k ⊢; split
+          · exact (four _).1
+          · rename_i z; rw [if_neg z, (four _).2] at k; simp at k
+        obtain ⟨a1, _, a3⟩ := d1 _ k1; rw [a1, a3]; rfl
+    · obtain ⟨a1, a2, a3⟩ := d1 _ r; rw [a1, a2]; simp only [if_false, Bool.false_eq_true]; rw [a1, a3]; rfl
 section
 variable (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List (List UInt8)) (hp : ∀ a ∈ path, a.length = 11) (hl : path.length < 256)
   (read : List Nat) (hr : ∀ s ∈ read, s < 2 ^ 32) (x : List UInt8) (hq : x = ask D path read) (hx : x.length < 2 ^ 42)
@@ -190,7 +235,7 @@ theorem step_eq (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path 
   generalize hq : ask D path read = x at *
   have hq := hq.symm
   obtain ⟨d1, -, d3⟩ := hd_eq D path hp hl read x hq
-  rw [m, inside]; dsimp only
+  rw [m, inside]; dsimp only; rw [dry_cl]
   rcases sec_eq D hD path hp hl read hr x hq hx 0 with ⟨h1, h2⟩ | ⟨h1, hb⟩
   · rw [if_pos (by rw [eq', h1]; rfl)]; exact .inl ⟨0, by rw [p4_eq x _ _ 0 rfl]; rfl, h2, .inl rfl⟩
   · rw [if_neg (by rw [eq']; simp; omega), good_eq D hD x hx _ hb]

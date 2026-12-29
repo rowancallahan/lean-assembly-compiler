@@ -9,10 +9,10 @@ def l4 (x : List UInt8) (p : UInt64) : UInt64 := rd x p + rd x (p + 1) * 256 + r
 def upto : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, c, i, e => i
   | n + 1, x, c, i, e => if i < e then (if rd x i == c then i else upto n x c (i + 1) e) else i
--- 1 if all bytes are visible
+-- 1 if all bytes are visible, and none is a \
 def vis : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, e => 1
-  | n + 1, x, i, e => if i < e then (if 32 < rd x i && rd x i < 127 then vis n x (i + 1) e else 0) else 1
+  | n + 1, x, i, e => if i < e then (if 32 < rd x i && rd x i < 127 && rd x i != 92 then vis n x (i + 1) e else 0) else 1
 -- 1 if i .. e - 1 is a name: up to 8 letters, perhaps a dot and up to 3
 def fine (x : List UInt8) (i e : UInt64) : UInt64 :=
   let d := upto (len' x) x 46 i e;
