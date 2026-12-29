@@ -97,7 +97,7 @@ theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht 
       rw [set_other _ _ _ _ hi.2.2.2.1]; cases O.program t.toNat blk <;> (rw [ran, set_other _ _ _ _ hi.2.1, set_other _ _ _ _ hi.1]))
     (fun i i1 i2 _ => by have := congrArg (fun l => l.getD 0 0) (K i 1 i1 (by omega)); simpa [slice] using this)
   have hx : Drive.g (seen (set (ran c (O.program t.toNat blk)) 4 6) (slice (after (write s.mem 0 blk) (O.program t.toNat blk)) (UInt64.toNat 0) (UInt64.toNat 0))) 7 = set (ran c (O.program t.toNat blk)) 4 6 7 := g_seen _ _ 7 (by decide)
-  have tool := R.tool t blk ht ht'
+  have tool := R.tool t blk ht ht' hl
   have t2 : (t.toUInt64 == 2) = decide (t = 2) := by rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq]; exact (u8c t 2).to_iff
   rw [t2] at g2
   cases q : O.program t.toNat blk with

@@ -140,18 +140,22 @@ def base : List Ins := List.flatten [
   [.lab stop], vars, real 2 WORD, [.ld 1 11 88, .ld 0 11 80], gate 214, [.lab 215, .jmp 215]]
 /-- the programs, in the order of drive.lean's numbers -/
 def names : List String := ["step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir", "path", "list", "once", "tree", "drive", "swap"]
-def pad (a : ByteArray) (n : Nat) : ByteArray := assert! a.size ≤ n; a ++ ⟨Array.replicate (n - a.size) 0⟩
-/-- all that lies in the window at the start, from its beginning on: the base, its table, two names and a word, the font, the programs -/
-def image (font : ByteArray) (ps : List ByteArray) : ByteArray := Id.run do
-  let mut a : ByteArray := pad ⟨(assemble (start ++ base)).toArray⟩ (TABLE - START); let mut at' := FONTS - START + 0x11000
-  for p in ps do a := a ++ ⟨(le8 (START + at')).toArray⟩; at' := (at' + p.size + 15) / 16 * 16
-  a := pad (a ++ ⟨(le8 font.size).toArray⟩) (BLOCKS - START)
-  a := a ++ ⟨#[0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b, 0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a]⟩      -- UEFI 2.10, 13.9 and 12.9
-  a := pad (a ++ ⟨#[83, 0, 84, 0, 79, 0, 80, 0, 0, 0]⟩) (FONTS - START); a := pad (a ++ font) (FONTS - START + 0x11000)
-  for p in ps do a := pad (a ++ p) ((a.size + p.size + 15) / 16 * 16)
-  assert! ps.length == 17 && a.size ≤ W - START; return a
+def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
+/-- the next multiple of 16 -/
+def up16 (n : Nat) : Nat := (n + 15) / 16 * 16
+def PROGRAMS : Nat := FONTS + 0x11000
+/-- where the programs lie, the first one at `a` -/
+def spots (a : Nat) : List (List UInt8) → List Nat | [] => [] | p :: ps => a :: spots (a + up16 p.length) ps
+/-- UEFI 2.10, 13.9 and 12.9: the names of the protocols for disks and for the screen; and "STOP" -/
+def phrases : List UInt8 := [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b, 0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a, 83, 0, 84, 0, 79, 0, 80, 0, 0, 0]
+/-- all that lies in the window at the start, from its beginning on: the base, its table, the words, the font, the programs -/
+def image (font : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
+  pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8 ++ le8 font.length) ++ (pad (FONTS - BLOCKS) phrases ++ (pad 0x11000 font ++ ps.flatMap fun p => pad (up16 p.length) p)))
 end Code
 /-- base.lean CODEDIR FONT > IMAGE -/
 def main (a : List String) : IO Unit := do
   let [dir, font] := a | throw (.userError "base.lean CODEDIR FONT")
-  (← IO.getStdout).write (Code.image (← IO.FS.readBinFile font) (← Code.names.mapM fun n => IO.FS.readBinFile s!"{dir}/{n}.x86"))
+  let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
+  let font ← bytes font; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image font ps
+  assert! ps.length == 17 && font.length ≤ 65536 && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+  (← IO.getStdout).write ⟨a.toArray⟩

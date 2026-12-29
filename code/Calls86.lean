@@ -1,19 +1,14 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Bytes
-import X86K.XRelease
-import Nano.Expr.EvSem
+import Sem86
 /-! # The base calls a program of nano: it is started as nano's theorem wants it, and what it leaves is what proofs/Machine.lean says -/
 namespace Bytes
 open Proven.Top Proven.Top.Alloc X86K Code Asm JT NanoMain ExprSpec
-/-- **what a compiled program gives for an input**, by the meaning that nano's theorem gives to its text: an output, or nothing if the memory or a buffer is too small for it -/
-noncomputable def semOf (src : List UInt8) (comp : CompiledA) (x : List UInt8) : Option (List UInt8) :=
-  if TOP - WORK < memoryNeeded comp x then none else match pOf src with
-    | none => none
-    | some p => match Sem κC p x with | .ok l => some l | .error _ => none
 /-- **the 17 programs in the memory**: `src k` is the text, `comp k` what nano's compiler makes of it, and its bytes lie at `P.at' k`, behind the base's own code and tables and before its memory -/
 structure Programs (P : Progs) (src : Nat → List UInt8) (comp : Nat → CompiledA) (code : UInt64 → Option UInt8) : Prop where
   made : ∀ k < 17, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
   sem : ∀ k < 17, P.sem k = semOf (src k) (comp k)
+  none : ∀ k, 17 ≤ k → ∀ x, P.sem k x = none
   low : ∀ k < 17, FONTS + 0x11000 ≤ (P.at' k).toNat ∧ (P.at' k).toNat % 4 = 0
   high : ∀ k < 17, (P.at' k).toNat + (comp k).code.length ≤ Code.W
   bytes : ∀ k < 17, ∀ i (h : i < (comp k).code.length), code (P.at' k + i.toUInt64) = some (comp k).code[i]
@@ -176,19 +171,20 @@ theorem called {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs 
     obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 [] (by simp) e1 e2 rfl (fun a _ w => e5 a w)
     refine ⟨s', a1, a2, a3, ?_⟩; unfold Ran; rw [hn]
     exact ⟨a4.trans (write_nil _ _), by rw [a5 7 (by decide)]; change (x86K.observe s1).register 7 = _ at e3; rw [e3]; exact hst⟩
+  have small : ¬ 2 ^ 20 < (Base.slice c.mem Code.W n).length := by have := C.small; simp [Base.slice]; omega
   by_cases room : TOP - WORK < memoryNeeded (comp k) (Base.slice c.mem Code.W n)
   · obtain ⟨s1, e⟩ := O.1 room
-    exact none' s1 _ e (.inl rfl) (by rw [hP.sem k hk, semOf, if_pos room])
+    exact none' s1 _ e (.inl rfl) (by rw [hP.sem k hk, semOf, if_pos (.inr room)])
   · obtain ⟨p, hp⟩ := parsed (hP.made k hk)
     obtain ⟨O1, O2⟩ := O.2 (Nat.le_of_not_lt room) p hp
     rcases hs : Sem κC p (Base.slice c.mem Code.W n) with e | l
     · cases e with
-      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl) (by rw [hP.sem k hk, semOf, if_neg room, hp]; simp only [hs])
+      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl) (by rw [hP.sem k hk, semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs])
       | stuck => exact absurd hs (sem_not_stuck hp κC _)
     · obtain ⟨len, O3⟩ := O2 l hs
       obtain ⟨s1, e1, e2, e3, e4, e5, e6, _⟩ := O3 len
       obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 l len e1 e2 e4 e6
-      refine ⟨s', a1, a2, a3, ?_⟩; unfold Ran; rw [show P.sem k _ = some l by rw [hP.sem k hk, semOf, if_neg room, hp]; simp only [hs]]
+      refine ⟨s', a1, a2, a3, ?_⟩; unfold Ran; rw [show P.sem k _ = some l by rw [hP.sem k hk, semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs]]
       exact ⟨len, a4, (a5 7 (by decide)).trans e3, (a5 6 (by decide)).trans (e5.trans (by simp))⟩
 end Bytes
 #print axioms Bytes.called

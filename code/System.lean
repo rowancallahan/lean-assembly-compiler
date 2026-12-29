@@ -157,6 +157,39 @@ theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R
       · exact q
       · exact ih k (by omega) (N + 1) r1 r' (by omega) ⟨w', q1, al⟩ g st'
     · rw [D] at h1; exact from_rest nc n _ r' _ h1 h2 V st
+/-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text (for `step` with one fact about its text that is only computed). `tools` is not proved, but tested: a tool gives up only if its output is too long, or `sort` has more than 100000 lines -/
+structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop where
+  step : ∀ x l, semOf (src 0) (comp 0) x = some l → l = Step.m x
+  cat : ∀ x l, semOf (src 1) (comp 1) x = some l → l = Tool.cat.m x
+  echo : ∀ x l, semOf (src 2) (comp 2) x = some l → l = Tool.echo.m x
+  grep : ∀ x l, semOf (src 3) (comp 3) x = some l → l = Tool.grep.m x
+  head : ∀ x l, semOf (src 4) (comp 4) x = some l → l = Tool.head.m x
+  sort : ∀ x l, semOf (src 5) (comp 5) x = some l → l = Tool.sort.m x
+  wc : ∀ x l, semOf (src 6) (comp 6) x = some l → l = Tool.wc.m x
+  tail : ∀ x l, semOf (src 7) (comp 7) x = some l → l = Tool.tail.m x
+  fat : ∀ x l, semOf (src 8) (comp 8) x = some l → l = Fat.m x
+  pixels : ∀ x l, semOf (src 9) (comp 9) x = some l → l = Pixels.m x
+  dir : ∀ x l, semOf (src 10) (comp 10) x = some l → l = Dir.m x
+  path : ∀ x l, semOf (src 11) (comp 11) x = some l → l = Path.m x
+  list : ∀ x l, semOf (src 12) (comp 12) x = some l → l = Entries.m x
+  once : ∀ x l, semOf (src 13) (comp 13) x = some l → l = Once.m x
+  tree : ∀ x l, semOf (src 14) (comp 14) x = some l → l = Tree.m x
+  drive : ∀ x l, semOf (src 15) (comp 15) x = some l → l = Drive.m x
+  swap : ∀ x l, semOf (src 16) (comp 16) x = some l → l = Swap.m x
+  tools : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 7 → x.length ≤ 1048576 → semOf (src k.toNat) (comp k.toNat) x = none → ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
+theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
+  have e : ∀ k < 17, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
+  refine ⟨fun x l h => M.drive x l (by rw [← e 15 (by decide)]; exact h), fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
+    fun x l h => M.path x l (by rw [← e 11 (by decide)]; exact h), fun x l h => M.list x l (by rw [← e 12 (by decide)]; exact h), fun x l h => M.once x l (by rw [← e 13 (by decide)]; exact h), fun x l h => M.tree x l (by rw [← e 14 (by decide)]; exact h), fun x l h => M.swap x l (by rw [← e 16 (by decide)]; exact h), fun k x k1 k7 hx => ?_⟩
+  · by_cases hk : k < 17
+    · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)
+    · rw [show (outside F P).program k x = none from hP.none k (by omega) x] at h; cases h
+  · have n1 := UInt8.le_iff_toNat_le.1 k1; have n7 := UInt8.le_iff_toNat_le.1 k7; simp only [UInt8.reduceToNat] at n1 n7
+    rw [e _ (by omega)]; cases h : semOf (src k.toNat) (comp k.toNat) x with
+    | none => exact M.tools k x k1 k7 hx h
+    | some l =>
+      have : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by simp only [← UInt8.toNat_inj, UInt8.reduceToNat]; omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact M.cat x l h | exact M.echo x l h | exact M.grep x l h | exact M.head x l h | exact M.sort x l h | exact M.wc x l h | exact M.tail x l h
 /-- **how the machine is when the base begins**: assumed of start/entry.S, but for what lies in the image (code/Image.lean). `F` is the firmware, `font` with its two sizes in front -/
 structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (font : List UInt8) (s : X86KState) : Prop where
   room : Room s
@@ -167,8 +200,9 @@ structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat �
 /-- **the screen can be trusted, for the bytes on Kraken's x86-64.** From the start, whatever the firmware answers within its contract, after any number `n` of steps below 2 ^ 55:
 * each picture that was on the screen when the machine waited for a key is the right one, for the disks and for the keys before it (`Good'`);
 * the machine has done nothing that it must not (`Alive`): no access to memory that is not its own, no fault, no bytes that are no instruction -/
-theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks F sector) (B : Begin F P src comp (w :: h :: font) s) (O : Ours (outside F P)) (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536)
+theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks F sector) (B : Begin F P src comp (w :: h :: font) s) (M : Meant src comp) (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536)
     (hn : n < 2 ^ 55) (S : Steps F n ⟨s, a, []⟩ r) : Good' F P (display F w h font) (devices F sector) r.seen ∧ Alive F r := by
+  have O : Ours (outside F P) := ours B.programs M
   have I : Is s prog (cpuOf s) := ⟨B.room, ⟨[], START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 B.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
   have L := begins (Good := Good' F P (display F w h font) (devices F sector)) (s := a) (c := cpuOf s) A hf hs D B.loaded
   rcases (carry B.programs L s I rfl).steps B.gate rfl trivial S with q | ⟨m, r1, hm, ⟨w', ⟨q1, _⟩, al⟩, S', _, g⟩
