@@ -88,9 +88,10 @@ theorem run_part {O n w c d out} (R : Ours O) (l : List Act) (h : Holds w c) (hf
   exact ⟨k2, by omega, s2, g1, g2, g3⟩
 theorem halts {O n s out} (x : List UInt8) (h : obeys O n s (Drive.halt x []) = some out) : False := by
   simp only [Drive.halt, rcd_eq, List.nil_append] at h; rw [← List.append_nil (rcd 7 0 0 0)] at h; exact run_halt h
-theorem m_wants (c : Cells) (v : List UInt8) (h : c 4 = 4) : Drive.m (seen c v) = Drive.wants (seen c v) [] := by
-  unfold Drive.m; simp only [g_seen c v 4 (by decide), show UInt64.toNat 4 = 4 from rfl, h]
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+/-- which part of `drive` runs: the one of the phase in cell 4 -/
+syntax "phase" ident : tactic
+macro_rules | `(tactic| phase $h) => `(tactic| (unfold Drive.m; simp only [g_seen _ _ 4 (by decide), show UInt64.toNat 4 = 4 from rfl, $h:ident]; repeat (first | rw [if_neg (by decide)] | rw [if_pos (by decide)])))
+theorem m_wants (c : Cells) (v : List UInt8) (h : c 4 = 4) : Drive.m (seen c v) = Drive.wants (seen c v) [] := by phase h
 theorem set_same (c : Cells) (i : Nat) (v : UInt64) : set c i v i = v := by simp [set]
 theorem set_other (c : Cells) (i j : Nat) (v : UInt64) (h : j ≠ i) : set c i v j = c j := by simp [set, h]
 theorem Calm.step {P} (hP : Calm P) {w w' c c'} (h : P w c) (h1 : ∀ i < 48, i ∉ scratch → c' i = c i)

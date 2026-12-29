@@ -62,9 +62,6 @@ theorem came_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (m : UInt64) (p 
     rw [show p.length + 1 = 1 + p.length from Nat.add_comm _ _, slice_append, show slice (write (write s.mem (CELLS + 360) (word 2)) EV [2]) EV 1 = [2] from slice_part _ EV 0 1 [2] (by decide), slice_other _ _ _ _ _ (.inr (by simp)), slice_other _ _ _ _ _ (.inr (by rw [word_len]; simp [EV, CELLS]))]
     rw [hp]; rfl
   rw [m1, e1, H.long, H'.state] at g2; rw [call]; rw [List.length_cons]; exact g2
-/-- which part of `drive` runs: the one of the phase in cell 4 -/
-syntax "phase" ident : tactic
-macro_rules | `(tactic| phase $h) => `(tactic| (unfold Drive.m; simp only [g_seen _ _ 4 (by decide), show UInt64.toNat 4 = 4 from rfl, $h:ident]; repeat (first | rw [if_neg (by decide)] | rw [if_pos (by decide)])))
 theorem m_ended (c : Cells) (v : List UInt8) (h : c 4 = 6) : Drive.m (seen c v) = Drive.ended (seen c v) [] := by phase h
 theorem m_lines (c : Cells) (v : List UInt8) (h : c 4 = 5) : Drive.m (seen c v) = Drive.lines (seen c v) [] := by phase h
 /-- what `step` gets back from tool `t` -/

@@ -82,18 +82,19 @@ def ask (x : List UInt8) (p n k t c : UInt64) (o : List UInt8) : List UInt8 :=
 def name (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   if i < g x 19 then ask x 10 (1 + 11 * i) 0 0 (g x 10) (cp x (nAM x + 1) (qUE x + 1) (11 * i) (pk x (qUE x) i (ce x 18 i o)))
   else ask x (if g x 17 == 1 then 10 else 8) (1 + 11 * g x 19) 0 0 (g x 10) (cp x (nAM x) (qUE x) (1 + 11 * g x 19) (ce x 18 i o))
--- an answer of fat, dir. A file is read before it is compared with the room there is (at f == 17), so that an unreadable one is always called that
+-- an answer of fat, dir; one of a wrong length counts as none. A file is read before it is compared with the room there is (at f == 17), so that an unreadable one is always called that
 def got (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := g x 1;
   let k := rd x 384;
-  if g x 2 != 0 then fail x (g x 10 + 100000000) (pk x (cAC x (g x 47)) 0 o) else
-  if g x 0 != 0 || k == 0 then fail x (g x 10) o else
-  if k == 1 then nxt x 13 (cAC x (b4 x 385)) 16 (ce x 47 (b4 x 385) o) else
+  let s := b4 x 386;
+  let z := rd x 385 * 512;
+  if g x 0 != 0 || n == 0 || k == 0 || 2 < k then fail x (g x 10) o else
+  if k == 1 then (if n == 5 then nxt x 13 (cAC x (b4 x 385)) 16 (ce x 47 (b4 x 385) o) else fail x (g x 10) o) else
   if g x 18 < g x 19 then
     (if 1048576 < n + 10 then fail x (g x 10) o else nxt x 14 (oUT x) 8 (run x 13 (n + 10) (cp x (oUT x + 1) 11 (n - 1) (cp x (nAM x + 1 + 11 * g x 18) 0 11 o)))) else
   if g x 17 == 1 then
     (if 1048577 < n then fail x (g x 10) o else nxt x 15 0 0 (run x 12 (n - 1) (cp x (oUT x + 1) 0 (n - 1) o))) else
-  if 900000 < b4 x 386 then big x o else if 100000 < n then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 (b4 x 386) o)
+  if 900000 < s then big x o else if z == 0 || n != 6 + (s + z - 1) / z * 4 then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 s o)
 -- the sector s goes behind the question
 def more (x : List UInt8) (s c : UInt64) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
@@ -103,7 +104,9 @@ def sect (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let s := g x 47;
   let k := g x 9 * 256 + g x 16;
   if g x 48 == k && g x 49 == s then more x s (g x 10) o else
-  more x s (g x 10 + 100000) (cp x (sEC x) (cAC x s + 16) 512 (rcd x 4 (g x 25) s 512 (pk x (cAC x s + 8) s (pk x (cAC x s) k o))))
+  nxt x 21 0 0 (cp x (sEC x) (cAC x s + 16) 512 (rcd x 4 (g x 25) s 512 (pk x (cAC x s + 8) s (pk x (cAC x s) k o))))
+-- was it read? If not, its place gets no mark, before anything else happens
+def sent (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 != 0 then fail x (g x 10 + 100000000) (pk x (cAC x (g x 47)) 0 o) else more x (g x 47) (g x 10 + 100000) o
 -- the clusters of a file: the numbers of their sectors are at p .. e - 1; a: bytes so far, z: of a cluster
 def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, e, a, z, o => o
@@ -239,7 +242,7 @@ def meant (x : List UInt8) (o : List UInt8) : List UInt8 :=
 def m (x : List UInt8) : List UInt8 :=
   let f := g x 4;
   let n := g x 1;
-  if f == 13 then sect x [] else if f == 12 then got x [] else
+  if f == 13 then sect x [] else if f == 12 then got x [] else if f == 21 then sent x [] else
   if f == 0 then nxt x 1 (iNF x) 26 (cp x (fNT x) (iNF x + 24) 2 []) else
   if f == 1 then screen x [] else if f == 2 then device x [] else if f == 3 then volume x [] else
   if f == 4 then wants x [] else if f == 5 then lines x [] else if f == 6 then ended x [] else if f == 7 then show' x [] else if f == 9 then around x [] else if f == 20 then paint x [] else
