@@ -47,7 +47,7 @@ Read off the source, not proved.
 
 So 184 are met by nothing that we have. To remove them for a smaller compiler: the first candidates are the 8 lines that never run; for each a proof is needed that it cannot run, because the code is proved equal to the rules as they stand, checks included. Decided on 2026-12-29: nothing is removed now, the compiler is under its size limit; whoever changes one of these defs next looks at its line. "Never" is what 5,994 programs and the attacks show, not a proof.
 
-**Limits, tried with texts of 8 KB to 1 MB** (every construct of `limits.py` in 8 sizes, 584 texts): 85 compile, 243 are refused, 256 stop for lack of work memory (or took more than 4 s). Of the 85, 80 have Lean's values, for 5 Lean gave no answer; none is different.
+**Limits, tried with texts of 8 KB to 1 MB** (every construct of `limits.py` in 8 sizes, 584 texts): 85 compile, 283 are refused, 142 stop for lack of work memory (status -1), 25 because a list of the compiler is full (status -2), 49 take more than 60 s: brackets, calls and `|>` nested or chained over more than about 64 to 128 KB, where the time grows with the square of the length. Of the 85, 80 have Lean's values, for 5 Lean gave no answer; none is different.
 They meet 3 of the 38 limits, all in the parser: nodes of the tree (16,384), nodes open at once (4,096), one of 2,048 that a text with thousands of loops fills; 35 stay unmet. They are kept as a test: `bigtext.py`, today's outcomes in `bigtext.txt`. Once the compiler frees memory the stops must become fewer, and every text that then compiles goes to Lean.
 
 ## What the new programs try
