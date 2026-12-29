@@ -467,7 +467,7 @@ theorem operands_exc {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs
   · refine pairF_excR (svF_ex K fsX hf (hEa hC hK2 Γ _ F _ _ env ew σ H va ta hca hE hA h8 hhb hr (val_ok_of ea)))
         (svF_mo' K fsX hf hFM a ew) fun sp r1 _ h1 => ?_
     have h1' : sv K a ew sp H = some r1 := by rw [← svF_eq K fsX hf, h1]; rfl
-    obtain ⟨σ1, v1, -, hA1, -, hE1, -, -, h81, hb1, -, -, -⟩ :=
+    obtain ⟨σ1, v1, -, hA1, -, hE1, -, -, h81, hb1, -, -⟩ :=
       hNa hC hK2 Γ _ F _ _ env ew σ sp H r1.1 r1.2 ta hca hE hA h8 hhb hr h1'
     exact rightF_exc (hCb hC hK2 Γ _ _ _ _ env ew σ1 r1.2 tb hcb hE1 hA1 h81 hb1 (hr.keep (chk_keep hK2 hW ta rfl _ _ _ hca).1)
       (val_cap eb))
@@ -555,7 +555,7 @@ theorem exc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
           Prod.snd (pairF_ex K fsX hf hp) (pairF_mo' K fsX hf hFM a b ew) (fun sp r1 _ hr1 => by
             have hr1' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r1.1, r1.2) := by
               rw [← pairF_eq K fsX hf, hr1]; rfl
-            obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
+            obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr hr1'
             have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
               ev_ite_w hc12 eva evb
@@ -598,7 +598,7 @@ theorem exc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = 
           (svF_ex K fsX hf (hEv _ hC hK2 Γ tv F _ _ env ew σ H x0 hv hcv hE hA h8 hhb hr evx)) (svF_mo' K fsX hf hFM v ew)
           (fun sp r1 _ hs1 => by
             have hs1' : sv K v ew sp H = some r1 := by rw [← svF_eq K fsX hf, hs1]; rfl
-            obtain ⟨σ1, x, evv, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1, -⟩ :=
+            obtain ⟨σ1, x, evv, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
               hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv hcv hE hA h8 hhb hr hs1'
             rw [evx] at evv
             have hx0 : x0 = x := by simpa using evv
@@ -656,7 +656,7 @@ theorem lst_exc2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           have hx := (lst_ex2 cx K oc D hC hK2 hW hFM).2 n (fun m hm => ⟨(hN m hm).1, (hN m hm).2.1⟩) tn hcn hE hA h8 hb hr en
           refine pairF_excR (svF_ex K fsX hf hx) (svF_mo' K fsX hf hFM n ew) fun sp r1 _ h1 => ?_
           have h1' : sv K n ew sp H = some (r1.1, r1.2) := by rw [← svF_eq K fsX hf, h1]; rfl
-          obtain ⟨σ1, v1, -, -, -, hA1, -, hE1, -, -, h81, hb1, -, -, -⟩ := (lst_ok2 cx K oc D hC hK2 hW).2 n (fun m hm => (hN m hm).1)
+          obtain ⟨σ1, v1, -, -, -, hA1, -, hE1, -, -, h81, hb1, -, -⟩ := (lst_ok2 cx K oc D hC hK2 hW).2 n (fun m hm => (hN m hm).1)
             tn hcn hE hA h8 hb hr h1'
           exact ih tr hl hE1 hA1 h81 hb1 (hr.keep (item_keep hK2 hW tn hcn).1) er
         | ok vr => rw [en, er] at hev; cases hev
@@ -803,7 +803,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           | [a, b] => (primF2F K 4 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => .error .stuck) 0 Prod.snd
           (svLF_ex K fsX hf LE) (svLF_mo' K fsX hf hFM as ew) fun sp r1 _ h1 => ?_)
         have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
-        obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
+        obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
         rw [el] at evl'; cases evl'
         simp only [List.nil_append] at hesA; subst hesA
@@ -847,7 +847,7 @@ theorem exc_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
           | [a, b] => (primF2F K 9 a b (sp' - 16) H').map fun x => ([x.1], x.2) | _ => .error .stuck) 0 Prod.snd
           (svLF_ex K fsX hf LE) (svLF_mo' K fsX hf hFM as ew) fun sp r1 _ h1 => ?_)
         have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
-        obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
+        obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
         rw [el] at evl'; cases evl'
         simp only [List.nil_append] at hesA; subst hesA
@@ -920,7 +920,7 @@ theorem exc_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       refine exc_of_eq (fun sp => rfl) (exc_seq (T := fun (r1 : List UInt64 × Hp) sp' H' => fsX i r1.1 sp' H')
         (8 * K.npwOf i) Prod.snd (svLF_ex K fsX hf LE) (svLF_mo' K fsX hf hFM as ew) fun sp r1 _ h1 => ?_)
       have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
-      obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
+      obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
         lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
       rw [el] at evl'; cases evl'
       simp only [List.nil_append] at hesA; subst hesA
@@ -1040,7 +1040,7 @@ theorem texc_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           Prod.snd (pairF_ex K fsX hf hp) (pairF_mo' K fsX hf hFM a b ew) (fun sp r1 _ hr1 => by
             have hr1' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r1.1, r1.2) := by
               rw [← pairF_eq K fsX hf, hr1]; rfl
-            obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
+            obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
               hE hA h8 hhb hr hr1'
             have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
               ev_ite_w hc12 eva evb
@@ -1083,7 +1083,7 @@ theorem texc_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           (svF_ex K fsX hf (hEv _ hC hK2 Γ tv F _ _ env ew σ H x0 hv hcv hE hA h8 hhb hr evx)) (svF_mo' K fsX hf hFM v ew)
           (fun sp r1 _ hs1 => by
             have hs1' : sv K v ew sp H = some r1 := by rw [← svF_eq K fsX hf, hs1]; rfl
-            obtain ⟨σ1, x, evv, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1, -⟩ :=
+            obtain ⟨σ1, x, evv, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
               hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv hcv hE hA h8 hhb hr hs1'
             rw [evx] at evv
             have hx0 : x0 = x := by simpa using evv
@@ -1201,7 +1201,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     · conv => rhs; rw [loopGoF.eq_def]
       dsimp only; rw [ite_eq_right hnz]; simp only [Nat.sub_zero]; rfl
     have hss : st K s (decE ew) sp H = some r1 := by rw [← stF_eq K fsX hf, hssF]; rfl
-    obtain ⟨σ2, out, evs, hA2, hE2, hCh2, hM2, h82, hb2, hG2, hout⟩ :=
+    obtain ⟨σ2, out, evs, hA2, hE2, hCh2, hM2, h82, hb2, hout⟩ :=
       tail_all cx K oc D hRs hW hX hCR s hC hK2 _ sk ks _ _ _ _ _ σ sp H r1.1 r1.2 ts hs0 hE1 hI.A hI.t8 hI.tb hr0 hss
     rw [evo] at evs; cases evs
     have hFr := frame_step hI.Fr hCh2 ks0 hO1
@@ -1227,7 +1227,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
           (List.replicate (1 + sk.length + m) false) K.hb K.κ σ2 r1.2
           ((.w (UInt64.ofNat N) :: tl).take 1 ++ st' ++ (.w (UInt64.ofNat N) :: tl).drop (1 + st'.length))
           (setW (decE ew) 1 sk.length ws) := by
-        refine ⟨hEn, hA2, h82, hb2, hI.G.trans hG2, hFr, fun j l kj k1 ej => ?_⟩
+        refine ⟨hEn, hA2, h82, hb2, hFr, fun j l kj k1 ej => ?_⟩
         have hj1 : j < 1 + sk.length := by
           obtain ⟨kd, h⟩ := kj
           rw [loopΓ_get] at h
@@ -1256,10 +1256,7 @@ theorem loop_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
               (List.getElem?_eq_getElem _) hs
             rw [← wj']
             exact hO1 j' l' kj' (cons_owned ks0 cj') ej'
-          · left
-            cases h0 : σ0 (ws[i]'(by omega)).toNat with
-            | none => rfl
-            | some _ => exact absurd (hI.G _ (by rw [h0]; rfl)) hs
+          · exact hI.Fr.gone hs
       rw [hss2] at hrun
       exact ih σ2 r1.2 _ _ hIn (by rw [hw0]; exact toNat_ofNat_lt (by have := (ew 0).toNat_lt; omega))
           (by simp [hw0]) hrun
@@ -1376,7 +1373,7 @@ theorem def_exc (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n =
           (W.w n0 :: rest)[j]? = some (W.b l) ∧ ws[j]? = some u) oc.K
           (some Kd.w :: sk.map some ++ List.replicate n' none) (List.replicate (1 + sk.length + n') false) K.hb K.κ
           σ H (W.w n0 :: rest ++ List.replicate (d.nslots - d.npw) (.w 0)) (argEnv d.npw ws) :=
-        ⟨hE0, hA, h8, hhb, Grow.refl σ, fun a _ _ => rfl, hOs⟩
+        ⟨hE0, hA, h8, hhb, fun a _ _ => rfl, hOs⟩
       simp only [ev, List.cons_append, bind, Except.bind] at evb'
       cases hlr : loopRun (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ z e) (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ s e) n0.toNat
           (W.w n0 :: (rest ++ List.replicate (d.nslots - d.npw) (W.w 0))) with
