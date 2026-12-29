@@ -88,17 +88,17 @@ theorem occ_wa {b y N T y' N' T'} (h : Occ b y N T y' N' T') : WA N → WA N' :=
   induction h with
   | here => exact fun h => h
   | kid hk _ ih => exact fun h => ih (h.kid _ (by rw [hk]; simp))
-theorem rgL_mem {D : List Sig} {b n : Nat} : ∀ {l : List Nd}, RgL D b n l ↔ ∀ c ∈ l, Rg D b n c
+theorem rgL_mem {D : List Sig} {I : List Bool} {b n : Nat} : ∀ {l : List Nd}, RgL D I b n l ↔ ∀ c ∈ l, Rg D I b n c
   | [] => by simp [RgL]
   | x :: l => by simp [RgL, rgL_mem (l := l)]
-theorem rg_kid {D : List Sig} {b n : Nat} {N : Nd} (h : Rg D b n N) : ∀ c ∈ kids N, Rg D b n c := by
-  cases N <;> simp only [Rg] at h <;> simp only [kids] <;> first
+theorem rg_kid {D : List Sig} {I : List Bool} {b n : Nat} {N : Nd} (h : RgB D I b n N) : ∀ c ∈ kids N, Rg D I b n c := by
+  cases N <;> simp only [RgB, Rg] at h <;> simp only [kids] <;> first
     | exact rgL_mem.1 h
     | simp [h]
-theorem occ_rg {D : List Sig} {n b y N T y' N' T'} (h : Occ b y N T y' N' T') : Rg D b n N → Rg D b n N' := by
+theorem occ_rg {D : List Sig} {I : List Bool} {n b y N T y' N' T'} (h : Occ b y N T y' N' T') : RgB D I b n N → RgB D I b n N' := by
   induction h with
   | here => exact fun h => h
-  | kid hk _ ih => exact fun h => ih (rg_kid h _ (by rw [hk]; simp))
+  | kid hk _ ih => exact fun h => ih (rgB_of (rg_kid h _ (by rw [hk]; simp)))
 
 /-- the place that `fst` finds is a use of the slot below the node, and below every name that the node is below -/
 theorem fst_occ {q b : Nat} : ∀ (n : Nat) (N : Nd), N.ser.length ≤ n → ∀ y, fst q b N y ≠ 0 → ∀ T, ∃ w X, Occ b y N T (fst q b N y) (.loc q w) (X ++ T)
@@ -220,10 +220,10 @@ theorem rho_suf {b : Nat} {E : Ent} {TE : List Ent} : ∀ {X : List Ent}, GT (X 
 theorem GT.suf {X T : List Ent} (h : GT (X ++ T)) : GT T := ⟨fun B hB => h.1 B (by simp [hB]), (List.pairwise_append.1 h.2).2.1⟩
 
 /-- the tree z, y0, N0 that is walked -/
-structure Wk (z : Buf) (b n y0 : Nat) (N0 : Nd) (D : List Sig) : Prop where
+structure Wk (z : Buf) (b n y0 : Nat) (N0 : Nd) (D : List Sig) (I : List Bool) : Prop where
   at_ : SerAt z y0 N0.ser
   wa : WA N0
-  rg : Rg D b n N0
+  rg : RgB D I b n N0
   n21 : n ≤ 2 ^ 21
   len : N0.ser.length < 67108864
   pos : 0 < y0
@@ -242,7 +242,7 @@ structure Bf (b y0 : Nat) (N0 : Nd) (m i n k : Nat) (e : Buf) (T : List Ent) : P
   k : k + 2 * m < 2 ^ 40
   qb : ∀ E ∈ T, b ≤ E.q
 
-variable {z x : Buf} {b n0 y0 : Nat} {N0 : Nd} {D : List Sig}
+variable {z x : Buf} {b n0 y0 : Nat} {N0 : Nd} {D : List Sig} {I : List Bool}
 /-- the walk of nodes with the words `O` in x, `L` words in z, gives this -/
 def Res (x z : Buf) (b y0 : Nat) (N0 : Nd) (T : List Ent) (m i y n k : Nat) (e : Buf) (O : List UInt64) (L : Nat) (ok : Prop) (f : Nat → Nat) : Prop :=
   ∃ m' e', m' ≤ m ∧ i + O.length + 4 * m' ≤ i + 4 * m ∧ w24 m' x z (u b) (u (i + O.length)) (u (y + L)) (u n) (u k) e' = 1 ∧
@@ -314,7 +314,7 @@ theorem dj_of {e : Buf} {T : List Ent} {s w : Nat} (hM : MT e T) (hG : GT T) (hw
 theorem u_ne {n : Nat} (h : 0 < n) (h2 : n < 2 ^ 64) : u n ≠ 0 := by rw [lit 0]; exact fun e => by have := (u_inj h2 (by omega)).1 e; omega
 
 /-- the entry of a name lies in the tree -/
-theorem nm_range (W : Wk z b n0 y0 N0 D) {E TE} (h : NmAt b y0 N0 E TE) : 3 ≤ E.d ∧ E.d < 2 ^ 40 ∧ 0 < E.u ∧ E.u < 2 ^ 40 := by
+theorem nm_range (W : Wk z b n0 y0 N0 D I) {E TE} (h : NmAt b y0 N0 E TE) : 3 ≤ E.d ∧ E.d < 2 ^ 40 ∧ 0 < E.u ∧ E.u < 2 ^ 40 := by
   obtain ⟨y, bd, h1, h2, h3, h4, h5⟩ := h
   have r := occ_range h1; have yb := W.yb
   have l1 : (Nd.letE E.q E.w E.V bd).ser.length = 3 + E.V.ser.length + bd.ser.length := by simp [Nd.ser]; omega
@@ -326,7 +326,7 @@ theorem nm_range (W : Wk z b n0 y0 N0 D) {E TE} (h : NmAt b y0 N0 E TE) : 3 ≤ 
   rw [← e2] at r2; omega
 
 /-- the marks of new slots keep the table right -/
-theorem ti_mark (W : Wk z b n0 y0 N0 D) {e e1 : Buf} {s w : Nat} {a : UInt64} (hT : TI b y0 N0 e) (h0 : ∀ t, t < w → e.getD (4 * (s + t)) 0 = 0)
+theorem ti_mark (W : Wk z b n0 y0 N0 D I) {e e1 : Buf} {s w : Nat} {a : UInt64} (hT : TI b y0 N0 e) (h0 : ∀ t, t < w → e.getD (4 * (s + t)) 0 = 0)
     (h1 : ∀ k, e1.getD k 0 = if k = 4 * s ∧ 0 < w then a else if ∃ t, t < w ∧ k = 4 * (s + t) then 1 else e.getD k 0) :
     TI b y0 N0 e1 ∧ (∀ j, e1.getD (4 * j + 2) 0 = e.getD (4 * j + 2) 0) ∧ (∀ t, t < w → e.getD (4 * (s + t) + 2) 0 = 0) := by
   have e2 : ∀ j, e1.getD (4 * j + 2) 0 = e.getD (4 * j + 2) 0 := fun j => by
@@ -387,7 +387,7 @@ theorem sa_glue {i : Nat} {l1 l2 : List UInt64} (h1 : SerAt x i l1) (h2 : SerAt 
     rw [show i + l1.length + (j - l1.length) = i + j by omega] at this
     rw [this]; simp [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_of_not_lt hj1)]
 
-theorem node_walk (W : Wk z b n0 y0 N0 D) : ∀ (M m : Nat), m < M → P x z b y0 N0 m
+theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b y0 N0 m
   | 0, _, h => by omega
   | M + 1, 0, _ => fun N T i y n k e _ _ h => by simp [w24] at h
   | M + 1, m + 1, hM => fun N T i y n k e hO hB h => by
@@ -561,7 +561,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D) : ∀ (M m : Nat), m < M → P x z b y
         exact gen hs h
       · simp only [u_lt he.1 b64, hs, ite_false, ite_true] at h
         have hbs : b ≤ s := by omega
-        have r1 := rg; simp only [Rg] at r1
+        have r1 := rg; simp only [RgB, Rg] at r1
         have sn := (r1.1 hbs).1
         have wv := wa.kid v (by simp [kids]); have wbd := wa.kid bd (by simp [kids])
         have l1 : (Nd.letE s w v bd).ser.length = 3 + v.ser.length + bd.ser.length := by simp [Nd.ser]; omega
@@ -667,15 +667,15 @@ theorem node_walk (W : Wk z b n0 y0 N0 D) : ∀ (M m : Nat), m < M → P x z b y
 
 /-- **the eraser**: where `w3` finds a tree and `w24` says 1, z holds a node N; and if the ownership check gives the ranges and arities of N's new slots, then x holds N
 without its names and frees, and N has passed every condition of `Ok` -/
-theorem erase_ok {x z : Buf} {b n i y : Nat} {D : List Sig} (hbn : b ≤ n) (hn : n ≤ 2 ^ 21) (hy : 0 < y) (hy2 : y < 2 ^ 39) (hi : i < 2 ^ 41)
+theorem erase_ok {x z : Buf} {b n i y : Nat} {D : List Sig} {I : List Bool} (hbn : b ≤ n) (hn : n ≤ 2 ^ 21) (hy : 0 < y) (hy2 : y < 2 ^ 39) (hi : i < 2 ^ 41)
     (h3 : w3 16777216 z (u y) 1 ≠ 0) (h : w24 16777216 x z (u b) (u i) (u y) 1 0 bnew = 1) :
-    ∃ N, WA N ∧ SerAt z y N.ser ∧ (Rg D b n N → SerAt x i (era b N fun _ => .const 0).ser ∧ Ok b N [] true y) := by
+    ∃ N, WA N ∧ SerAt z y N.ser ∧ (RgB D I b n N → SerAt x i (era b N fun _ => .const 0).ser ∧ Ok b N [] true y) := by
   obtain ⟨l, l1, l2, l3, l4⟩ := w3_parse 16777216 1 y h3 (by omega) (by omega)
   match l, l1 with
   | [N], _ =>
     simp only [serL, List.append_nil] at l3 l4
     refine ⟨N, l2 N (by simp), l3, fun hr => ?_⟩
-    have W : Wk z b n y N D := ⟨l3, l2 N (by simp), hr, hn, by omega, hy, by omega, hbn⟩
+    have W : Wk z b n y N D I := ⟨l3, l2 N (by simp), hr, hn, by omega, hy, by omega, hbn⟩
     obtain ⟨_, _, -, -, -, -, -, a6, a7, -⟩ := node_walk (x := x) W _ 16777216 (Nat.lt_succ_self _) N [] i y 0 0 bnew .here
       ⟨fun j hj => absurd (by simp [bnew]) hj, fun _ h => (by cases h), ⟨fun _ h => (by cases h), .nil⟩, by omega, by simp [bnew], by omega, by omega, by omega, fun _ h => (by cases h)⟩ h
     exact ⟨a6, a7⟩
@@ -686,7 +686,7 @@ def exZ : Buf := List.replicate 6 0 ++ exNew.body.ser
 theorem ex_w3 : w3 16777216 exZ (u 6) 1 ≠ 0 := by decide
 theorem ex_w24 : w24 16777216 exX exZ (u 0) (u 6) (u 6) 1 0 bnew = 1 := by decide
 /-- the words of `exNew` (two names, one free) pass both functions -/
-theorem ex_erase : ∃ N, WA N ∧ SerAt exZ 6 N.ser ∧ (Rg [] 0 3 N → SerAt exX 6 (era 0 N fun _ => .const 0).ser ∧ Ok 0 N [] true 6) :=
+theorem ex_erase : ∃ N, WA N ∧ SerAt exZ 6 N.ser ∧ (RgB [] [] 0 3 N → SerAt exX 6 (era 0 N fun _ => .const 0).ser ∧ Ok 0 N [] true 6) :=
   erase_ok (by decide) (by decide) (by decide) (by decide) (by decide) ex_w3 ex_w24
 /-- with another width of the `free`'s name (word 25) they do not -/
 example : w24 16777216 exX (exZ.set 25 2) (u 0) (u 6) (u 6) 1 0 bnew = 0 := by decide

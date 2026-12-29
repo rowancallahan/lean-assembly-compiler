@@ -77,40 +77,47 @@ def OkL (b : Nat) : List Nd → Sc → Bool → Nat → Prop
 end
 
 mutual
-/-- how many words a node gives -/
-def ar (D : List Sig) : Nd → Nat
+/-- how many words a node gives; `I` = which defs are identities: a call of one gives its argument, as in OwnSpec -/
+def ar (D : List Sig) (I : List Bool) : Nd → Nat
   | .const _ => 1
   | .loc _ w => w
   | .bin .. => 1
-  | .ite _ _ _ t _ => ar D t
-  | .letE _ _ _ bd => ar D bd
-  | .pair cs => arL D cs
-  | .call i _ => match D[i]? with | some sg => sg.2.length | none => 0
+  | .ite _ _ _ t e => max (ar D I t) (ar D I e)
+  | .letE _ _ _ bd => ar D I bd
+  | .pair cs => arL D I cs
+  | .call i as => if as.length == 1 && I.getD i false then arL D I as else match D[i]? with | some sg => sg.2.length | none => 0
   | .prim .. => 1
-  | .loop z _ => ar D z
+  | .loop z _ => ar D I z
   | .cont _ => 0
-def arL (D : List Sig) : List Nd → Nat
+def arL (D : List Sig) (I : List Bool) : List Nd → Nat
   | [] => 0
-  | x :: l => ar D x + arL D l
+  | x :: l => ar D I x + arL D I l
 end
 
 mutual
-/-- the new slots lie below `n`, and a named value gives as many words as its name says -/
-def Rg (D : List Sig) (b n : Nat) : Nd → Prop
+/-- no loop inside, the new slots lie below `n`, and a named value gives as many words as its name says -/
+def Rg (D : List Sig) (I : List Bool) (b n : Nat) : Nd → Prop
   | .const _ => True
   | .loc _ _ => True
-  | .bin _ x z => Rg D b n x ∧ Rg D b n z
-  | .ite _ x z t e => Rg D b n x ∧ Rg D b n z ∧ Rg D b n t ∧ Rg D b n e
-  | .letE s w v bd => (b ≤ s → s + w ≤ n ∧ if isF v then ∀ q, v = .prim 10 [.loc q 1] → q + 1 ≤ n else ar D v = w) ∧ Rg D b n v ∧ Rg D b n bd
-  | .pair cs => RgL D b n cs
-  | .call _ as => RgL D b n as
-  | .prim _ as => RgL D b n as
-  | .loop z s => Rg D b n z ∧ Rg D b n s
-  | .cont e => Rg D b n e
-def RgL (D : List Sig) (b n : Nat) : List Nd → Prop
+  | .bin _ x z => Rg D I b n x ∧ Rg D I b n z
+  | .ite _ x z t e => Rg D I b n x ∧ Rg D I b n z ∧ Rg D I b n t ∧ Rg D I b n e
+  | .letE s w v bd => (b ≤ s → s + w ≤ n ∧ if isF v then ∀ q, v = .prim 10 [.loc q 1] → q + 1 ≤ n else ar D I v = w) ∧ Rg D I b n v ∧ Rg D I b n bd
+  | .pair cs => RgL D I b n cs
+  | .call _ as => RgL D I b n as
+  | .prim _ as => RgL D I b n as
+  | .loop _ _ => False
+  | .cont e => Rg D I b n e
+def RgL (D : List Sig) (I : List Bool) (b n : Nat) : List Nd → Prop
   | [] => True
-  | x :: l => Rg D b n x ∧ RgL D b n l
+  | x :: l => Rg D I b n x ∧ RgL D I b n l
 end
+
+/-- the same for a def's body, which may be a loop -/
+def RgB (D : List Sig) (I : List Bool) (b n : Nat) : Nd → Prop
+  | .loop z s => Rg D I b n z ∧ Rg D I b n s
+  | e => Rg D I b n e
+theorem rgB_of {D : List Sig} {I : List Bool} {b n : Nat} {e : Nd} (h : Rg D I b n e) : RgB D I b n e := by
+  cases e <;> first | exact h | exact h.elim
 
 /-- no CONTINUE at an end of the node -/
 def NC : Nd → Prop
@@ -130,21 +137,26 @@ theorem nc_ty {D : List Sig} : ∀ {Γ S o ks}, TyN D Γ S o ks → NC o → TyN
   | _, _, _, _, .prim h1 h2 h3, _ => .prim h1 h2 h3
   | _, _, _, _, .cont _, hn => hn.elim
 
+/-- the defs that count as identities give as many words as they take -/
+def IdOK (D : List Sig) (I : List Bool) : Prop := ∀ (i : Nat) ps rs, I.getD i false = true → D[i]? = some (ps, rs) → ps.length = rs.length
 mutual
-theorem ar_ty {D : List Sig} : ∀ {Γ o ks}, TyN D Γ none o ks → ar D o = ks.length
+theorem ar_ty {D : List Sig} {I : List Bool} (hI : IdOK D I) : ∀ {Γ o ks}, TyN D Γ none o ks → ar D I o = ks.length
   | _, _, _, .const => rfl
   | _, _, _, .loc h => by
     have := congrArg List.length h.2; have h1 := h.1
     simp at this; simp only [ar]; omega
   | _, _, _, .bin .. => rfl
-  | _, _, _, .ite _ _ _ t _ => by simp only [ar]; exact ar_ty t
-  | _, _, _, .letE _ _ _ _ h => by simp only [ar]; exact ar_ty h
-  | _, _, _, .pair h => by simp only [ar]; exact arL_ty h
-  | _, _, _, .call _ h => by simp only [ar, h]
+  | _, _, _, .ite _ _ _ t e => by simp only [ar, ar_ty hI t, ar_ty hI e, Nat.max_self]
+  | _, _, _, .letE _ _ _ _ h => by simp only [ar]; exact ar_ty hI h
+  | _, _, _, .pair h => by simp only [ar]; exact arL_ty hI h
+  | _, _, _, .call hl h => by
+    simp only [ar]; split
+    · rename_i hc; simp only [Bool.and_eq_true] at hc; rw [arL_ty hI hl]; exact hI _ _ _ hc.2 h
+    · simp only [h]
   | _, _, _, .prim _ h _ => by simp only [ar]; rcases kinds_cases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (cases h; rfl)
-theorem arL_ty {D : List Sig} : ∀ {Γ l ks}, TyL D Γ l ks → arL D l = ks.length
+theorem arL_ty {D : List Sig} {I : List Bool} (hI : IdOK D I) : ∀ {Γ l ks}, TyL D Γ l ks → arL D I l = ks.length
   | _, _, _, .nil => rfl
-  | _, _, _, .cons h1 h2 _ => by simp only [arL, List.length_append, ar_ty h1, arL_ty h2]
+  | _, _, _, .cons h1 h2 _ => by simp only [arL, List.length_append, ar_ty hI h1, arL_ty hI h2]
 end
 
 theorem eraL_length {b : Nat} {ρ : Nat → Nd} : ∀ l : List Nd, (eraL b l ρ).length = l.length
@@ -158,10 +170,10 @@ theorem era_pair {b : Nat} {ρ : Nat → Nd} {cs : List Nd} (h : cs.length ≠ 1
 theorem era_one {b : Nat} {ρ : Nat → Nd} {x : Nd} : era b (.pair [x]) ρ = era b x ρ := by simp only [era, eraL]
 
 /-- the names in scope stand for values without CONTINUE, of the arity that the name says -/
-def Sco (D : List Sig) (b : Nat) (γ : Sc) (ρ : Nat → Nd) : Prop := ∀ x ∈ γ, b ≤ x.1 ∧ 0 < x.2.1 ∧ NC (ρ x.1) ∧ ar D (ρ x.1) = x.2.1
+def Sco (D : List Sig) (I : List Bool) (b : Nat) (γ : Sc) (ρ : Nat → Nd) : Prop := ∀ x ∈ γ, b ≤ x.1 ∧ 0 < x.2.1 ∧ NC (ρ x.1) ∧ ar D I (ρ x.1) = x.2.1
 
-theorem Sco.up {D : List Sig} {b : Nat} {γ : Sc} {ρ : Nat → Nd} (h : Sco D b γ ρ) {s w u : Nat} {o : Nd} (hb : b ≤ s) (hw : 0 < w) (hd : Dj γ s w) (h1 : NC o)
-    (h2 : ar D o = w) : Sco D b ((s, w, u) :: γ) (fun k => if k = s then o else ρ k) := by
+theorem Sco.up {D : List Sig} {I : List Bool} {b : Nat} {γ : Sc} {ρ : Nat → Nd} (h : Sco D I b γ ρ) {s w u : Nat} {o : Nd} (hb : b ≤ s) (hw : 0 < w) (hd : Dj γ s w) (h1 : NC o)
+    (h2 : ar D I o = w) : Sco D I b ((s, w, u) :: γ) (fun k => if k = s then o else ρ k) := by
   intro x hx
   rcases List.mem_cons.1 hx with rfl | hx
   · simp only [ite_true]; exact ⟨hb, hw, h1, h2⟩
@@ -171,7 +183,7 @@ theorem Sco.up {D : List Sig} {b : Nat} {γ : Sc} {ρ : Nat → Nd} (h : Sco D b
 
 mutual
 /-- a named value stands for a node without CONTINUE at an end -/
-theorem nc_era {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, Ok b e γ false y → Rg D b n e → Sco D b γ ρ → NC (era b e ρ) ∧ ar D (era b e ρ) = ar D e
+theorem nc_era {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, Ok b e γ false y → Rg D I b n e → Sco D I b γ ρ → NC (era b e ρ) ∧ ar D I (era b e ρ) = ar D I e
   | .const _, _, _, _, _, _, _ => ⟨trivial, rfl⟩
   | .loc s w, γ, y, ρ, h, _, hs => by
     simp only [era]; split
@@ -181,7 +193,7 @@ theorem nc_era {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {y : Nat} {ρ
   | .ite _ _ _ t e, _, _, _, h, r, hs => by
     simp only [Ok] at h; simp only [Rg] at r
     have a := nc_era t h.2.2.1 r.2.2.1 hs; have c := nc_era e h.2.2.2 r.2.2.2 hs
-    exact ⟨⟨a.1, c.1⟩, a.2⟩
+    exact ⟨⟨a.1, c.1⟩, by simp only [era, ar, a.2, c.2]⟩
   | .letE s w v bd, _, _, _, h, r, hs => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era]
     split
@@ -203,12 +215,14 @@ theorem nc_era {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {y : Nat} {ρ
         rw [era_one]; have := a.2 x (by simp)
         simp only [eraL, arL, Nat.add_zero] at a; simp only [ar, arL, Nat.add_zero]; exact ⟨this, a.1⟩
     · rw [era_pair hl]; exact ⟨trivial, a.1⟩
-  | .call .., _, _, _, _, _, _ => ⟨trivial, rfl⟩
+  | .call i as, _, _, _, h, r, hs => by
+    simp only [Ok] at h; simp only [Rg] at r
+    exact ⟨trivial, by simp only [era, ar, eraL_length, (ncL_era as h r hs).1]⟩
   | .prim .., _, _, _, _, _, _ => ⟨trivial, rfl⟩
-  | .loop z _, _, _, _, h, r, hs => by simp only [Ok] at h; simp only [Rg] at r; exact ⟨trivial, (nc_era z h.1 r.1 hs).2⟩
+  | .loop .., _, _, _, _, r, _ => r.elim
   | .cont _, _, _, _, h, _, _ => by simp only [Ok] at h; exact absurd h.1 (by decide)
-theorem ncL_era {D : List Sig} {b n : Nat} : ∀ (l : List Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, OkL b l γ false y → RgL D b n l → Sco D b γ ρ →
-    arL D (eraL b l ρ) = arL D l ∧ ∀ x ∈ l, NC (era b x ρ)
+theorem ncL_era {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (l : List Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, OkL b l γ false y → RgL D I b n l → Sco D I b γ ρ →
+    arL D I (eraL b l ρ) = arL D I l ∧ ∀ x ∈ l, NC (era b x ρ)
   | [], _, _, _, _, _, _ => ⟨rfl, fun _ h => by cases h⟩
   | x :: l, _, _, _, h, r, hs => by
     simp only [OkL] at h; simp only [RgL] at r
@@ -341,8 +355,8 @@ theorem nms_up {γ : Sc} {ρ : Nat → Nd} {s w u : Nat} {o : Nd} (hw : 0 < w) (
 
 mutual
 /-- **what the walk checks gives the relation**, for a node whose erased form is typed -/
-theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd} {Γ S ks}, Ok b e γ c y → Rg D b n e → TyN D Γ S (era b e ρ) ks →
-    Γ.length = b → Sco D b γ ρ → Kn Γ γ ρ → Er (GTy D) b n (nms γ ρ) e (era b e ρ)
+theorem ok_er {D : List Sig} {I : List Bool} {b n : Nat} (hI : IdOK D I) : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd} {Γ S ks}, Ok b e γ c y → Rg D I b n e → TyN D Γ S (era b e ρ) ks →
+    Γ.length = b → Sco D I b γ ρ → Kn Γ γ ρ → Er (GTy D) b n (nms γ ρ) e (era b e ρ)
   | .const _, _, _, _, _, _, _, _, _, _, _, _, _, _ => .const
   | .loc s w, γ, _, _, ρ, _, _, _, h, _, ht, hl, _, _ => by
     simp only [era] at ht ⊢
@@ -354,12 +368,12 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
   | .bin _ x z, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
-    | bin _ t1 t2 => exact .bin (ok_er x h.1 r.1 t1 hl hs hk) (ok_er z h.2 r.2 t2 hl hs hk)
+    | bin _ t1 t2 => exact .bin (ok_er hI x h.1 r.1 t1 hl hs hk) (ok_er hI z h.2 r.2 t2 hl hs hk)
   | .ite _ x z t e, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
     | ite _ t1 t2 t3 t4 =>
-      exact .ite (ok_er x h.1 r.1 t1 hl hs hk) (ok_er z h.2.1 r.2.1 t2 hl hs hk) (ok_er t h.2.2.1 r.2.2.1 t3 hl hs hk) (ok_er e h.2.2.2 r.2.2.2 t4 hl hs hk)
+      exact .ite (ok_er hI x h.1 r.1 t1 hl hs hk) (ok_er hI z h.2.1 r.2.1 t2 hl hs hk) (ok_er hI t h.2.2.1 r.2.2.1 t3 hl hs hk) (ok_er hI e h.2.2.2 r.2.2.2 t4 hl hs hk)
   | .letE s w v bd, γ, c, y, ρ, Γ, S, ks, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     by_cases hb : s < b
@@ -369,7 +383,7 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
         have fr : ∀ x ∈ γ, ∀ k, Templates.rd (ρ x.1) k → ¬ (s ≤ k ∧ k < s + w) := fun x hx k h1 h2 => by
           obtain ⟨kd, e⟩ := hk x hx k h1
           rw [t4 k h2.1 h2.2] at e; cases e
-        refine .letE (hl ▸ t3) (fun x hx => ?_) (ok_er v h.1 r.2.1 t1 hl hs hk) (ok_er bd h.2 r.2.2 t5 (by rw [setK_length (by omega)]; exact hl) hs fun x hx k h1 => ?_)
+        refine .letE (hl ▸ t3) (fun x hx => ?_) (ok_er hI v h.1 r.2.1 t1 hl hs hk) (ok_er hI bd h.2 r.2.2 t5 (by rw [setK_length (by omega)]; exact hl) hs fun x hx k h1 => ?_)
         · obtain ⟨x', hx', rfl⟩ := List.mem_map.1 hx; exact fr x' hx'
         · rw [setK_get_out (by omega) k (by have := fr x hx k h1; omega)]; exact hk x hx k h1
     · rw [ite_eq_right hb] at h ht ⊢
@@ -381,7 +395,7 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
       · rw [ite_eq_left hF] at h ht ⊢
         obtain ⟨rfl, ⟨q, rfl⟩, h⟩ := h
         rw [ite_eq_left hF] at r1
-        exact .free (by omega) r1.1 (r1.2 q rfl) hd' (ok_er bd h r.2.2 ht hl hs hk)
+        exact .free (by omega) r1.1 (r1.2 q rfl) hd' (ok_er hI bd h r.2.2 ht hl hs hk)
       · rw [ite_eq_right hF] at h ht ⊢
         rw [ite_eq_right hF] at r1
         obtain ⟨h1, h2, h3, h4⟩ := h
@@ -391,13 +405,13 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
         have nc := nc_era v h3 r.2.1 hs
         have a3 := nc_ty a2 nc.1
         have hw := nc.2.trans r1.2
-        have b1 := ok_er bd h4 r.2.2 ht hl (hs.up (by omega) h1 hd nc.1 hw) fun x hx k hr => by
+        have b1 := ok_er hI bd h4 r.2.2 ht hl (hs.up (by omega) h1 hd nc.1 hw) fun x hx k hr => by
           rcases List.mem_cons.1 hx with rfl | hx
           · simp only [ite_true] at hr; exact rd_known a2 k hr
           · have := hd x hx; have hp := (hs x hx).2.1
             rw [ite_eq_right (by omega)] at hr; exact hk x hx k hr
         rw [nms_up h1 hd fun x hx => (hs x hx).2.1] at b1
-        exact .name (by omega) r1.1 hd' (ok_er v h3 r.2.1 a3 hl hs hk) ⟨Γ, ks', a3, by rw [← ar_ty a3]; exact hw⟩ a1 b1
+        exact .name (by omega) r1.1 hd' (ok_er hI v h3 r.2.1 a3 hl hs hk) ⟨Γ, ks', a3, by rw [← ar_ty hI a3]; exact hw⟩ a1 b1
   | .pair cs, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r
     by_cases h1 : cs.length = 1
@@ -406,36 +420,72 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
         have hc := h.1 rfl; subst hc
         rw [era_one] at ht ⊢; simp only [OkL] at h; simp only [RgL] at r
         have nc := nc_era x h.2.1 r.1 hs
-        exact .one (ok_er x h.2.1 r.1 ht hl hs hk) ⟨_, _, nc_ty ht nc.1, rfl⟩
+        exact .one (ok_er hI x h.2.1 r.1 ht hl hs hk) ⟨_, _, nc_ty ht nc.1, rfl⟩
     · rw [era_pair h1] at ht ⊢
       cases ht with
-      | pair t => exact .pair (okL_er cs h.2 r t hl hs hk)
+      | pair t => exact .pair (okL_er hI cs h.2 r t hl hs hk)
   | .call _ as, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
-    | call t _ => exact .call (okL_er as h r t hl hs hk)
+    | call t _ => exact .call (okL_er hI as h r t hl hs hk)
   | .prim _ as, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
-    | prim t hp _ => exact .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (okL_er as h r t hl hs hk)
+    | prim t hp _ => exact .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (okL_er hI as h r t hl hs hk)
   | .loop .., _, _, _, _, _, _, _, _, _, ht, _, _, _ => by simp only [era] at ht; cases ht
   | .cont e, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
-    | cont t => exact .cont (ok_er e h.2 r t hl hs hk)
-theorem okL_er {D : List Sig} {b n : Nat} : ∀ (l : List Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd} {Γ ks}, OkL b l γ c y → RgL D b n l → TyL D Γ (eraL b l ρ) ks →
-    Γ.length = b → Sco D b γ ρ → Kn Γ γ ρ → ErL (GTy D) b n (nms γ ρ) l (eraL b l ρ)
+    | cont t => exact .cont (ok_er hI e h.2 r t hl hs hk)
+theorem okL_er {D : List Sig} {I : List Bool} {b n : Nat} (hI : IdOK D I) : ∀ (l : List Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd} {Γ ks}, OkL b l γ c y → RgL D I b n l → TyL D Γ (eraL b l ρ) ks →
+    Γ.length = b → Sco D I b γ ρ → Kn Γ γ ρ → ErL (GTy D) b n (nms γ ρ) l (eraL b l ρ)
   | [], _, _, _, _, _, _, _, _, _, _, _, _ => .nil
   | x :: l, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [OkL] at h; simp only [RgL] at r; simp only [eraL] at ht ⊢
     cases ht with
-    | cons t1 t2 _ => exact .cons (ok_er x h.1 r.1 t1 hl hs hk) (okL_er l h.2 r.2 t2 hl hs hk)
+    | cons t1 t2 _ => exact .cons (ok_er hI x h.1 r.1 t1 hl hs hk) (okL_er hI l h.2 r.2 t2 hl hs hk)
+end
+
+mutual
+/-- without a loop inside, the erased node is no loop -/
+theorem era_nl {D : List Sig} {I : List Bool} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd}, Ok b e γ c y → Rg D I b n e →
+    (∀ x ∈ γ, ∀ z s, ρ x.1 ≠ .loop z s) → ∀ z s, era b e ρ ≠ .loop z s
+  | .const _, _, _, _, _, _, _, _, _, _, h => by simp [era] at h
+  | .loc s w, _, _, _, _, h, _, hs, z, s', hq => by
+    simp only [era] at hq; split at hq
+    · cases hq
+    · exact hs _ (h (by omega)) z s' hq
+  | .bin .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
+  | .ite .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
+  | .letE s w v bd, _, _, _, _, h, r, hs, z, s', hq => by
+    simp only [Ok] at h; simp only [Rg] at r; simp only [era] at hq
+    by_cases hb : s < b
+    · rw [ite_eq_left hb] at hq; cases hq
+    · rw [ite_eq_right hb] at hq h
+      by_cases hF : isF v = true
+      · rw [ite_eq_left hF] at hq h; exact era_nl bd h.2.2.2 r.2.2 hs z s' hq
+      · rw [ite_eq_right hF] at hq h
+        refine era_nl bd h.2.2.2.2 r.2.2 (fun x hx => ?_) z s' hq
+        rcases List.mem_cons.1 hx with rfl | hx
+        · simp only [ite_true]; exact era_nl v h.2.2.2.1 r.2.1 hs
+        · split
+          · exact era_nl v h.2.2.2.1 r.2.1 hs
+          · exact hs x hx
+  | .pair cs, _, _, _, _, h, r, hs, z, s', hq => by
+    by_cases h1 : cs.length = 1
+    · match cs, h1 with
+      | [x], _ => rw [era_one] at hq; simp only [Ok, OkL] at h; simp only [Rg, RgL] at r; exact era_nl x h.2.1 r.1 hs z s' hq
+    · rw [era_pair h1] at hq; cases hq
+  | .call .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
+  | .prim .., _, _, _, _, _, _, _, _, _, h => by simp [era] at h
+  | .loop .., _, _, _, _, _, r, _, _, _, _ => r.elim
+  | .cont _, _, _, _, _, _, _, _, _, _, h => by simp [era] at h
 end
 
 /-! ## the assumptions can be met, and what the check refuses -/
 /-- all assumptions of `ok_er` hold of `exNew` (it names two values and frees a list): the old def is what `era` leaves, and it is typed -/
-theorem ex_ok : era 0 exNew.body (fun _ => .const 0) = exOld.body ∧ Ok 0 exNew.body [] true 6 ∧ Rg [] 0 3 exNew.body ∧ TyN [] [] none exOld.body [.b] ∧
-    Sco [] 0 [] (fun _ => .const 0) ∧ Kn [] [] (fun _ => .const 0) := by
+theorem ex_ok : era 0 exNew.body (fun _ => .const 0) = exOld.body ∧ Ok 0 exNew.body [] true 6 ∧ Rg [] [] 0 3 exNew.body ∧ TyN [] [] none exOld.body [.b] ∧
+    Sco [] [] 0 [] (fun _ => .const 0) ∧ Kn [] [] (fun _ => .const 0) := by
   have t5 : ∀ {ks}, TyL [] [] [] ks → ks = [] → TyN [] [] none (.prim 5 []) [.b] := fun h e => .prim (e ▸ h) rfl fun _ => rfl
   refine ⟨rfl, ?_, ?_, ?_, fun x hx => (by cases hx), fun x hx => (by cases hx)⟩
   · simp [exNew, Ok, OkL, Dj, isF, fst, fstL, Nd.ser, serL]
@@ -444,7 +494,7 @@ theorem ex_ok : era 0 exNew.body (fun _ => .const 0) = exOld.body ∧ Ok 0 exNew
     exact .prim (ps := [.b]) (.cons (k := [.b]) (ks := []) (t5 .nil rfl) .nil (by simp)) rfl (by simp)
 theorem ex_er : Er (GTy []) 0 3 [] exNew.body exOld.body := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := ex_ok
-  exact h1 ▸ ok_er (ρ := fun _ => .const 0) exNew.body h2 h3 (h1 ▸ h4) rfl h5 h6
+  exact h1 ▸ ok_er (I := []) (fun i _ _ h => by simp at h) (ρ := fun _ => .const 0) exNew.body h2 h3 (h1 ▸ h4) rfl h5 h6
 
 /-- a name that is only freed: `let t := bnew; let z := free t; bnew` -/
 example : ¬ Ok 0 (.letE 0 1 (.prim 5 []) (.letE 1 1 (.prim 10 [.loc 0 1]) (.prim 5 []))) [] true 6 := by simp [Ok, isF, fst, fstL]
