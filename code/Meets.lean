@@ -1,0 +1,230 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Image
+/-! # The assumptions can be met
+A theorem whose assumptions contradict each other says nothing. Here is a small firmware, as Lean definitions: one disk with any bytes on it, a screen of 640 times 480 points, any list of keys. It meets the contract. -/
+namespace Bytes
+open Proven.Top X86K NanoMain Code Asm Base
+set_option autoImplicit false
+/-- the memory of this firmware, 8 bytes at each of these addresses, zeros elsewhere: its tables as UEFI wants them. 0x31000 and so on are its functions -/
+def cells : List (UInt64 × UInt64) := [
+  (0x10000 + 96, 0x32000), (0x10000 + 152, 0x33000), (0x10000 + 256, 0x34000), (0x10000 + 312, 0x35000), (0x10000 + 320, 0x36000),
+  (0x20000 + 48, 0x21000), (0x20000 + 64, 0x22000), (0x21000 + 8, 0x37000), (0x21000 + 16, 0x21100), (0x22000 + 8, 0x38000), (0x23000, 0x23100),
+  (0x24000 + 24, 0x25000), (0x25000 + 8, 0x26000), (0x25000 + 24, 0xC0000000), (0x25000 + 32, 1228800), (0x26000, 2748779069440), (0x26000 + 8, 4294967776), (0x26000 + 32, 640),
+  (0x27000 + 8, 0x28000), (0x27000 + 24, 0x39000), (0x28000, 1099511627777), (0x28000 + 8, 2199023255552), (0x28000 + 24, 131071)]
+/-- `disk`: the bytes of the disk; `keys`: what is typed; after them ReadKeyStroke fails -/
+def toy (disk : Nat → UInt8) (keys : List UInt64) : Firm where
+  add := 0x10000000
+  gate := 0x30000
+  boot := 0x10000
+  system := 0x20000
+  copy := 0x31000
+  list := 0x23000
+  gop := 0x24000
+  byte := fun p => (((cells.lookup (p &&& 0xFFFFFFFFFFFFFFF8)).getD 0) >>> ((p &&& 7) <<< 3)).toUInt8
+  read := fun d s n => if d = 0 then some ((List.range n).map fun i => disk (s * 512 + i)) else none
+  key := fun k => keys[k]?
+  devs := 1
+  block := fun _ => 0x27000
+def sectors (disk : Nat → UInt8) (_ s : Nat) : List UInt8 := (List.range 512).map fun i => disk (s * 512 + i)
+section
+variable {disk : Nat → UInt8} {keys : List UInt64}
+theorem toy_read (d s n : Nat) : (toy disk keys).read d s n = if d = 0 then some ((List.range n).map fun i => disk (s * 512 + i)) else none := rfl
+theorem toy_disks : Disks (toy disk keys) (sectors disk) := by
+  refine ⟨fun i h => .inr ?_, fun i s => by simp [sectors], fun d s n l h => ?_, fun i h l h1 h2 => ?_, fun i h h1 s n l h2 => ?_⟩
+  · show (toy (fun _ => 0) []).byte ((toy (fun _ => 0) []).media 0 + 5) = 1; decide +kernel
+  · rw [toy_read] at h; split at h <;> cases h; simp
+  · have : i = 0 := by simpa [toy] using h
+    subst this; simp only [toy_read, if_true, Option.some.injEq] at h2; subst h2
+    rw [← List.map_take, List.take_range]; unfold sectors; rw [Nat.min_eq_left h1]
+  · have : i = 0 := by simpa [toy] using h
+    subst this; simp only [toy_read, if_true, Option.some.injEq] at h2; subst h2
+    clear h h1; induction n generalizing s with
+    | zero => rfl
+    | succ n ih =>
+      rw [List.range'_succ, List.flatMap_cons, ← ih (s + 1), Nat.succ_mul, Nat.add_comm (n * 512), List.range_add, List.map_append, List.map_map]
+      refine congrArg _ (List.map_congr_left fun i _ => ?_); simp only [Function.comp]; congr 1; omega
+/-- its numbers, which do not depend on the disk and the keys -/
+def T : Firm := toy (fun _ => 0) []
+theorem numbers : T.fn 96 = 0x32000 ∧ T.fn 152 = 0x33000 ∧ T.fn 256 = 0x34000 ∧ T.fn 312 = 0x35000 ∧ T.fn 320 = 0x36000 ∧ T.w8 (T.input + 8) = 0x37000 ∧ T.w8 (T.output + 8) = 0x38000 ∧ T.reads 0 = 0x39000 ∧ T.screen = 0xC0000000 ∧ T.high = 480 ∧ T.step = 640 := by decide +kernel
+theorem toy_apart : (toy disk keys).Apart := by
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, _⟩ := numbers
+  refine ⟨show T.fn 96 ∉ [T.copy, T.fn 256, T.fn 312, T.fn 152, T.fn 320, T.w8 (T.input + 8), T.w8 (T.output + 8)] from ?_, fun i _ => show T.fn 96 ≠ T.reads 0 from ?_⟩
+  · rw [n1, n2, n3, n4, n5, n6, n7]; decide
+  · rw [n1, n8]; decide
+theorem real_nat {a : Nat} (h : a ≤ LIMIT) : ((toy disk keys).real a).toNat = a + 0x10000000 := by
+  show (UInt64.ofNat a + 0x10000000).toNat = _; simp only [LIMIT] at h; rw [UInt64.toNat_add, un a (by omega)]; simp; omega
+theorem real_one {a b : Nat} (ha : a ≤ LIMIT) (hb : b ≤ LIMIT) (e : (toy disk keys).real a = (toy disk keys).real b) : a = b := by
+  have := congrArg UInt64.toNat e; rw [real_nat ha, real_nat hb] at this; omega
+theorem nat_one {a b : Nat} (ha : a ≤ LIMIT) (hb : b ≤ LIMIT) (e : UInt64.ofNat a = UInt64.ofNat b) : a = b := by
+  have := congrArg UInt64.toNat e; simp only [LIMIT] at *; rwa [un a (by omega), un b (by omega)] at this
+theorem fits' {a n : Nat} (h : canWrite a n) : a ≤ LIMIT ∧ n ≤ LIMIT := by have := h.1; have := h.2; simp only [Code.W, LIMIT] at *; omega
+/-- a line of the screen is not in our memory -/
+theorem not_ours {a x n : Nat} (ha : a ≤ LIMIT) (hx : x + n ≤ 480 * (4 * 640)) : (toy disk keys).real a ≠ 0xC0000000 + UInt64.ofNat x := fun e => by
+  have := congrArg UInt64.toNat e; rw [real_nat ha, UInt64.toNat_add, un x (by omega)] at this; simp only [LIMIT, UInt64.reduceToNat] at *; omega
+/-- **whatever it is called with, this firmware has an answer that the contract allows**: `v` in rax, the bytes `l` at `x`, the screen `a'` -/
+theorem answers (c : Cpu) (a : Asm.Screen) (k : Nat) : ∃ v x l a', canWrite x l.length ∧ ∀ c', c'.reg 0 = v → c'.mem = Base.write c.mem x l → Reply (toy disk keys) c a k c' a' := by
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11⟩ := numbers
+  have no : ∀ {x y : UInt64} {p : Prop}, c.reg 0 = x → x ≠ y → c.reg 0 = y → p := fun h n g => absurd (h.symm.trans g) n
+  replace n1 : (toy disk keys).fn 96 = 0x32000 := n1; replace n2 : (toy disk keys).fn 152 = 0x33000 := n2; replace n3 : (toy disk keys).fn 256 = 0x34000 := n3; replace n4 : (toy disk keys).fn 312 = 0x35000 := n4; replace n5 : (toy disk keys).fn 320 = 0x36000 := n5
+  replace n6 : (toy disk keys).w8 ((toy disk keys).input + 8) = 0x37000 := n6; replace n8 : ∀ i, (toy disk keys).reads i = 0x39000 := fun _ => n8; replace n9 : (toy disk keys).screen = 0xC0000000 := n9
+  have sz : (toy disk keys).high * (4 * (toy disk keys).step) = 480 * (4 * 640) := by rw [show (toy disk keys).high = 480 from n10, show (toy disk keys).step = 640 from n11]
+  have n0 : (toy disk keys).copy = 0x31000 := rfl
+  have quiet : canWrite Code.W ([] : List UInt8).length := by decide
+  by_cases e : c.reg 0 = 0x31000
+  · by_cases L : ∃ x n, c.reg 1 = (toy disk keys).real x ∧ c.reg 8 = UInt64.ofNat n ∧ canWrite x n
+    · obtain ⟨x, n, e1, e8, w⟩ := L
+      refine ⟨0, x, (toy disk keys).rd (c.reg 2) n, a, by rw [rd_len]; exact w, fun c' r m => ⟨(fun y n' _ g1 g8 _ w' => by have := real_one (fits' w').1 (fits' w).1 (g1.symm.trans e1); subst this; have := nat_one (fits' w').2 (fits' w).2 (g8.symm.trans e8); subst this; exact ⟨m, rfl⟩), (fun y b n' _ g1 _ _ _ q => absurd (e1.symm.trans (g1.trans (by rw [n9]))) (not_ours (x := y) (n := n') (fits' w).1 (by rw [← sz]; exact q))), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+    · by_cases D : ∃ x b n, c.reg 1 = 0xC0000000 + UInt64.ofNat x ∧ c.reg 2 = (toy disk keys).real b ∧ c.reg 8 = UInt64.ofNat n ∧ canWrite b n ∧ x + n ≤ 480 * (4 * 640)
+      · obtain ⟨x, b, n, e1, e2, e8, w, q⟩ := D
+        refine ⟨0, Code.W, [], Base.write a x (Base.slice c.mem b n), quiet, fun c' r m => ⟨(fun y n' _ g1 g8 _ w' => absurd ⟨y, n', g1, g8, w'⟩ L), (fun y b' n' _ g1 g2 g8 w' q' => by rw [sz] at q'; rw [n9] at g1; have := real_one (fits' w').1 (fits' w).1 (g2.symm.trans e2); subst this; have := nat_one (fits' w').2 (fits' w).2 (g8.symm.trans e8); subst this; have : y = x := (by have := congrArg UInt64.toNat (g1.symm.trans e1); rw [UInt64.toNat_add, UInt64.toNat_add, un y (by omega), un x (by omega)] at this; simp only [UInt64.reduceToNat] at this; omega); subst this; exact ⟨m.trans (write_nil _ _), rfl⟩), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+      · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun y n' _ g1 g8 _ w' => absurd ⟨y, n', g1, g8, w'⟩ L), (fun y b' n' _ g1 g2 g8 w' q' => absurd ⟨y, b', n', by rw [← n9]; exact g1, g2, g8, w', by rw [← sz]; exact q'⟩ D), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x34000
+  · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ _ _ => ⟨m.trans (write_nil _ _), rfl⟩), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x35000
+  · by_cases L : ∃ x, c.reg 9 = (toy disk keys).real x ∧ canWrite x 8 ∧ canWrite (x + 8) 8
+    · obtain ⟨x, e1, w1, w2⟩ := L
+      refine ⟨0, x, word 1 ++ word 0x23000, a, ⟨w1.1, w2.2⟩, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun y b _ _ _ _ _ g _ w _ _ => by have := real_one (fits' w).1 (fits' w1).1 (g.symm.trans e1); subst this; subst_vars; rw [← write_append, word_len] at m; exact ⟨by rw [m, ← word_len 1, write_append]; exact write_but _ _ _ _ (by decide), rfl, fun _ => ⟨by rw [m, ld_other' _ _ _ _ (by omega), ld_same]; rfl, (by decide : (1 : Nat) < 2 ^ 64), by rw [m, ld_same]; rfl⟩⟩), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+    · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun y b _ _ _ _ _ g _ w q w' => absurd ⟨y, g, w, q ▸ w'⟩ L), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x33000
+  · by_cases L : ∃ x, c.reg 8 = (toy disk keys).real x ∧ canWrite x 8
+    · obtain ⟨x, e1, w1⟩ := L
+      refine ⟨0, x, word 0x27000, a, w1, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun i y _ _ _ _ _ g w => by have := real_one (fits' w).1 (fits' w1).1 (g.symm.trans e1); subst this; exact ⟨by rw [m]; exact write_but _ _ _ _ (by decide), rfl, fun _ => by rw [m, ld_same]; rfl⟩), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+    · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun i y _ _ _ _ _ g w => absurd ⟨y, g, w⟩ L), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x36000
+  · by_cases L : ∃ x, c.reg 8 = (toy disk keys).real x ∧ canWrite x 8
+    · obtain ⟨x, e1, w1⟩ := L
+      refine ⟨0, x, word 0x24000, a, w1, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun y _ _ _ _ g w => by have := real_one (fits' w).1 (fits' w1).1 (g.symm.trans e1); subst this; exact ⟨by rw [m]; exact write_but _ _ _ _ (by decide), rfl, fun _ => by rw [m, ld_same]; rfl⟩), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+    · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun y _ _ _ _ g w => absurd ⟨y, g, w⟩ L), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x39000
+  · by_cases L : ∃ x n, c.reg 9 = UInt64.ofNat n ∧ c.reg 10 = (toy disk keys).real x ∧ canWrite x n
+    · obtain ⟨x, n, e9, e1, w1⟩ := L
+      refine ⟨0, x, (List.range n).map fun i => disk ((c.reg 8).toNat * 512 + i), a, by simpa using w1, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i n' y hi _ _ _ g9 _ g w => by obtain rfl : i = 0 := Nat.lt_one_iff.1 hi; have := real_one (fits' w).1 (fits' w1).1 (g.symm.trans e1); subst this; have := nat_one (fits' w).2 (fits' w1).2 (g9.symm.trans e9); subst this; refine ⟨by rw [m]; exact write_but _ _ _ _ (by simp), rfl, ?_⟩; rw [toy_read, if_pos rfl]; refine ⟨r, by simp, ?_⟩; rw [m]; have := slice_write c.mem y ((List.range n').map fun i => disk ((c.reg 8).toNat * 512 + i)); simpa using this), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+    · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i n' y _ _ _ _ g9 _ g w => absurd ⟨y, n', g9, g, w⟩ L), (fun _ _ h => no e (by decide) (h.trans n1)), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x32000
+  · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ _ _ _ _ _ _ _ => ⟨fun _ _ => by rw [m, write_nil], rfl⟩), (fun _ h => no e (by decide) (h.trans n6))⟩⟩
+  by_cases e : c.reg 0 = 0x37000
+  · by_cases L : ∃ x, c.reg 2 = (toy disk keys).real x ∧ canWrite x 4
+    · obtain ⟨x, e1, w1⟩ := L
+      cases q : keys[k - 1]? with
+      | none => refine ⟨1, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun y _ _ _ _ => ⟨fun _ _ => by rw [m, write_nil], rfl, by rw [show (toy disk keys).key (k - 1) = none from q]; show c'.reg 0 ≠ 0; rw [r]; decide⟩)⟩⟩
+      | some z => refine ⟨0, x, four z, a, w1, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun y _ _ g w => by have := real_one (fits' w).1 (fits' w1).1 (g.symm.trans e1); subst this; refine ⟨by rw [m]; exact write_but _ _ _ _ (by simp [four]), rfl, ?_⟩; rw [show (toy disk keys).key (k - 1) = some z from q]; exact ⟨r, by rw [m]; exact slice_write c.mem y (four z)⟩)⟩⟩
+    · refine ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => no e (by decide) (h.trans n0)), (fun _ _ _ h => no e (by decide) (h.trans n0)), (fun h => no e (by decide) (h.trans n3)), (fun _ _ h => no e (by decide) (h.trans n4)), (fun _ _ h => no e (by decide) (h.trans n2)), (fun _ h => no e (by decide) (h.trans n5)), (fun i _ _ hi h => no e (by decide) (h.trans (n8 i))), (fun _ _ h => no e (by decide) (h.trans n1)), (fun y _ _ g w => absurd ⟨y, g, w⟩ L)⟩⟩
+  exact ⟨0, Code.W, [], a, quiet, fun c' r m => ⟨(fun _ _ h => absurd (h.trans n0) ‹¬ c.reg 0 = 0x31000›), (fun _ _ _ h => absurd (h.trans n0) ‹¬ c.reg 0 = 0x31000›), (fun h => absurd (h.trans n3) ‹¬ c.reg 0 = 0x34000›), (fun _ _ h => absurd (h.trans n4) ‹¬ c.reg 0 = 0x35000›), (fun _ _ h => absurd (h.trans n2) ‹¬ c.reg 0 = 0x33000›), (fun _ h => absurd (h.trans n5) ‹¬ c.reg 0 = 0x36000›), (fun i _ _ hi h => absurd (h.trans (n8 i)) ‹¬ c.reg 0 = 0x39000›), (fun _ _ h => absurd (h.trans n1) ‹¬ c.reg 0 = 0x32000›), (fun _ h => absurd (h.trans n6) ‹¬ c.reg 0 = 0x37000›)⟩⟩
+/-- **the gate can be met**: from every state of Kraken with the base's code and memory, this firmware can come back as `Gate` says -/
+theorem gate_met {s : X86KState} (R : Room s) (a : Asm.Screen) (t : List Asm.Screen) : ∃ s' a', Gate (toy disk keys) s a t s' a' := by
+  obtain ⟨vl, x, l, a', w, h⟩ := answers (disk := disk) (keys := keys) (cpuOf s) a (if waits (toy disk keys) s then a :: t else t).length
+  have lx := (fits' w).1; have ll := (fits' w).2; simp only [LIMIT] at lx ll
+  let s' : X86KState := { s with core := { s.core with pc := ⟨⟨(rg s.core.data 15).toBitVec⟩⟩, data := { s.core.data with regs := s.core.data.regs.set64 .rax vl.toBitVec, dmem := s.core.data.dmem ∪ l.At (BitVec.ofNat 64 x) } } }
+  have dm : ∀ y < 2 ^ 64, s'.core.data.dmem[BitVec.ofNat 64 y]? = if x ≤ y ∧ y < x + l.length then some (l.getD (y - x) 0) else s.core.data.dmem[BitVec.ofNat 64 y]? := fun y hy => by
+    show (s.core.data.dmem ∪ l.At (BitVec.ofNat 64 x))[BitVec.ofNat 64 y]? = _
+    rw [Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by omega)]
+    have e : (BitVec.ofNat 64 y - BitVec.ofNat 64 x).toNat = if x ≤ y then y - x else 2 ^ 64 + y - x := by simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]; split <;> omega
+    rw [e]; by_cases q : x ≤ y
+    · rw [if_pos q]; by_cases q2 : y < x + l.length
+      · rw [if_pos ⟨q, q2⟩, List.getElem?_eq_getElem (by omega)]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show y - x < l.length by omega)]
+      · rw [if_neg (by omega), List.getElem?_eq_none (by omega)]; rfl
+    · rw [if_neg q, if_neg (by omega), List.getElem?_eq_none (by omega)]; rfl
+  refine ⟨s', a', rfl, rfl, fun y => ?_, h _ ?_ ?_⟩
+  · have := dm y.toNat y.isLt; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this; rw [this]; split
+    · rename_i q; have := (R.own y.toNat y.isLt).2 (.inl (.inr ⟨by have := w.1; omega, by have := w.2; omega⟩)); rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this; rw [this]; rfl
+    · rfl
+  · show UInt64.ofBitVec ((s.core.data.regs.set64 .rax vl.toBitVec).get64 .rax) = vl; rw [get64_set64]; rfl
+  · show memOf s' = Base.write (memOf s) x l; funext y; unfold memOf Base.write
+    by_cases hy : y < LIMIT
+    · simp only [hy, if_true]; rw [dm y (by simp only [LIMIT] at hy; omega)]; split <;> rfl
+    · simp only [hy, if_false]; rw [if_neg (by have := w.2; omega)]
+end
+/-! ## The start -/
+section
+variable (F : Firm) (font : List UInt8) (ps : List (List UInt8))
+/-- the memory as `Entered` wants it -/
+def fresh0 : Mem := write (write (write (write (write (fun a => if a < Code.W then (image font ps).getD (a - START) 0 else 0) (V + 16) (word F.add)) (V + 24) (word F.boot)) (V + 32) (word F.gate)) (V + 40) (word F.system)) (V + 48) (word F.copy)
+def part (m : Mem) (a n : Nat) : DataMem := ((List.range n).map fun i => m (a + i)).At (BitVec.ofNat 64 a)
+theorem part_get (m : Mem) (a n y : Nat) (h : a + n < 2 ^ 64) (hy : y < 2 ^ 64) : (part m a n)[BitVec.ofNat 64 y]? = if a ≤ y ∧ y < a + n then some (m y) else none := by
+  unfold part; rw [get?_At _ _ _ (by simp; omega)]
+  have e : (BitVec.ofNat 64 y - BitVec.ofNat 64 a).toNat = if a ≤ y then y - a else 2 ^ 64 + y - a := by simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]; split <;> omega
+  rw [e, List.getElem?_map]; by_cases q : a ≤ y
+  · rw [if_pos q]; by_cases q2 : y < a + n
+    · rw [if_pos ⟨q, q2⟩, List.getElem?_range (by omega)]; simp only [Option.map_some]; rw [show a + (y - a) = y by omega]
+    · rw [if_neg (by omega), List.getElem?_eq_none (by simp; omega)]; rfl
+  · rw [if_neg q, if_neg (by omega), List.getElem?_eq_none (by simp; omega)]; rfl
+open Classical in
+/-- the start, with whatever `s0` has in its registers -/
+noncomputable def startOf (s0 : X86KState) : X86KState := { s0 with
+  code := fun x => if InCode ps x.toNat then some ((image font ps).getD (x.toNat - START) 0) else none
+  core := { s0.core with pc := ⟨⟨(UInt64.ofNat START).toBitVec⟩⟩, data := { s0.core.data with dmem := (part (fresh0 F font ps) TABLE (PROGRAMS - TABLE) ∪ part (fresh0 F font ps) Code.W (LIMIT - Code.W)) ∪ part (fresh0 F font ps) WORK (TOP - WORK) } } }
+open Classical in
+theorem entered_met (s0 : X86KState) (h : Fits font ps) (g : F.gate.toNat < START) : Entered F font ps (startOf F font ps s0) := by
+  have dm : ∀ y < 2 ^ 64, (startOf F font ps s0).core.data.dmem[BitVec.ofNat 64 y]? = if Own y then some (fresh0 F font ps y) else none := fun y hy => by
+    show (part _ _ _ ∪ part _ _ _ ∪ part _ _ _)[BitVec.ofNat 64 y]? = _
+    rw [Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_union, part_get _ _ _ _ (by decide) hy, part_get _ _ _ _ (by decide) hy, part_get _ _ _ _ (by decide) hy]
+    have ow : Own y ↔ (WORK ≤ y ∧ y < WORK + (TOP - WORK)) ∨ (Code.W ≤ y ∧ y < Code.W + (LIMIT - Code.W)) ∨ (TABLE ≤ y ∧ y < TABLE + (PROGRAMS - TABLE)) := by
+      rw [g7]; simp only [Own, canRead, TABLE, FONTS, Code.W, LIMIT, WORK, TOP]; omega
+    by_cases q3 : WORK ≤ y ∧ y < WORK + (TOP - WORK)
+    · rw [if_pos q3, if_pos (ow.2 (.inl q3))]; rfl
+    · rw [if_neg q3]; by_cases q2 : Code.W ≤ y ∧ y < Code.W + (LIMIT - Code.W)
+      · rw [if_pos q2, if_pos (ow.2 (.inr (.inl q2)))]; rfl
+      · rw [if_neg q2]; by_cases q1 : TABLE ≤ y ∧ y < TABLE + (PROGRAMS - TABLE)
+        · rw [if_pos q1, if_pos (ow.2 (.inr (.inr q1)))]; rfl
+        · rw [if_neg q1, if_neg fun o => (ow.1 o).elim q3 fun o => o.elim q2 q1]; rfl
+  have low : ∀ y, y < V + 16 → fresh0 F font ps y = if y < Code.W then (image font ps).getD (y - START) 0 else 0 := fun y hy => by
+    unfold fresh0; rw [write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by omega)]
+  have five : ∀ a x, V ≤ a → a + 8 ≤ V + 64 → ld8 (fresh0 F font ps) a = x → ld8 (memOf (startOf F font ps s0)) a = x := fun a x a1 a2 e => by
+    rw [← e]; refine ld_congr fun i i1 i2 => ?_
+    have o : Own i := .inl (.inr (by simp only [Code.V] at a1 a2; simp only [Code.W, LIMIT]; omega))
+    unfold memOf; rw [if_pos (by simp only [Code.V] at a2; simp only [LIMIT]; omega), dm i (by simp only [Code.V] at a2; omega), if_pos o]; rfl
+  refine ⟨fun a ha hc => ?_, fun a a1 a2 => ?_, fun a ha => ?_, fun i hi => ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, five _ _ (by decide) (by decide) ?_, ?_, rfl⟩
+  · show (if InCode ps (UInt64.ofNat a).toNat then _ else _) = _; rw [un a ha, if_pos hc]
+  · have o : Own a := .inl (.inl ⟨a1, by rw [g7] at a2; simp only [FONTS]; omega⟩)
+    have : a < Code.W := Nat.lt_trans a2 (by decide)
+    rw [dm a (Nat.lt_trans this (by decide)), if_pos o, low a (Nat.lt_trans this (by decide)), if_pos this]
+  · rw [dm a ha]; split <;> simp [*]
+  · have hi' : i < 33554432 := hi
+    have o : Own (Code.W + i) := .inl (.inr (by simp only [Code.W, LIMIT]; omega))
+    rw [dm _ (by simp only [Code.W]; omega), if_pos o, low _ (by simp only [Code.W, Code.V]; omega), if_neg (by omega)]
+  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
+  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
+  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_same]
+  · unfold fresh0; rw [ld_other' _ _ _ _ (by omega), ld_same]
+  · unfold fresh0; rw [ld_same]
+  · show (if InCode ps F.gate.toNat then _ else _) = _; rw [if_neg]
+    rintro (q | ⟨k, hk, q, _⟩)
+    · omega
+    · have := (in_program h hk).1; have := g7; have := g8; omega
+end
+/-! ## Runs -/
+theorem Steps.last {F : Firm} {n : Nat} {a b c : Real} (h : Steps F n a b) (e : Next F b c) : Steps F (n + 1) a c := by
+  induction h with
+  | none => exact .more e .none
+  | more x _ ih => exact .more x (ih e)
+theorem next_room {F : Firm} {a b : Real} (e : Next F a b) (R : Room a.cpu) : Room b.cpu := by
+  cases e with
+  | @instr s s' _ _ e =>
+    obtain ⟨_, _, _, c, _, d⟩ := (Part.Of.step (rest := fun _ => none) (S := s) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ h => h, fun _ => by simp⟩ e)
+    exact ⟨fun x hx i hi => by rw [c]; exact R.base x hx i hi, fun y hy => by rw [d]; exact R.own y hy⟩
+  | gate _ G => exact ⟨fun x hx i hi => by rw [G.code]; exact R.base x hx i hi, fun y hy => by rw [G.there]; exact R.own y hy⟩
+/-- **the list `Assumed` can be met**, for every disk and all keys, by the firmware `toy`, whatever the registers hold. What stays open are `made`, `same` and `meant`: that nano's compiler, as a function in Lean, gives this code for these texts, and what the texts mean -/
+theorem assumed_met (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {w h font ps src comp} (letters : font.length = 95 * w.toNat * h.toNat) (fits : Fits (w :: h :: font) ps) (made : ∀ k < 17, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (same : ∀ k (q : k < ps.length), ps[k] = (comp k).code) (meant : Meant src comp) :
+    Assumed (toy disk keys) (sectors disk) w h font ps src comp (startOf (toy disk keys) (w :: h :: font) ps s0) :=
+  ⟨toy_apart, toy_disks, letters, fits, made, same, meant, entered_met _ _ _ s0 fits (show (0x30000 : UInt64).toNat < START by decide)⟩
+/-- **and it runs**: with this firmware there is a run of every length, so `trusted_screen` speaks of something. (Where it is after so many steps is not said) -/
+theorem it_runs (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {w h font ps src comp} (A : Assumed (toy disk keys) (sectors disk) w h font ps src comp (startOf (toy disk keys) (w :: h :: font) ps s0)) (a : Asm.Screen) :
+    ∀ n ≤ 2 ^ 55, ∃ r, Steps (toy disk keys) n ⟨startOf (toy disk keys) (w :: h :: font) ps s0, a, []⟩ r ∧ Room r.cpu := by
+  intro n; induction n with
+  | zero => exact fun _ => ⟨_, .none, (begin_of A.fits A.made A.same A.entered).room⟩
+  | succ n ih =>
+    intro hn; obtain ⟨⟨s, a', t⟩, S, R⟩ := ih (by omega)
+    rcases (trusted_screen A (by omega) S).2 with ⟨s', e⟩ | e
+    · exact ⟨_, S.last (.instr e), next_room (F := toy disk keys) (.instr e) R⟩
+    · obtain ⟨s', a2, G⟩ := gate_met R a' t; exact ⟨_, S.last (.gate e G), next_room (.gate e G) R⟩
+/-- the letters and the programs can fit: 17 programs of up to 900 000 bytes each, with any font of up to 65536 bytes -/
+theorem fits_met {font : List UInt8} {ps : List (List UInt8)} (c : ps.length = 17) (f : font.length ≤ 65536) (l : ∀ p ∈ ps, p.length ≤ 900000) : Fits font ps := by
+  refine ⟨c, f, ?_⟩
+  have flat : ∀ q : List (List UInt8), (∀ p ∈ q, p.length ≤ 900000) → (q.flatMap fun p => pad (up16 p.length) p).length ≤ 900016 * q.length := by
+    intro q; induction q with
+    | nil => intro _; exact Nat.zero_le _
+    | cons p q ih => intro h; have u := up_le p.length; have := h p (by simp); have := ih fun x hx => h x (by simp [hx]); rw [List.flatMap_cons, List.length_append, pad_len _ _ u.1, List.length_cons]; have : up16 p.length ≤ 900015 := (by unfold up16; omega); omega
+  have := flat ps l; rw [c] at this
+  have t : (tables font ps).length = 144 := by simp only [tables, List.length_append, flat8, spots_len, c, le8_len]
+  unfold image; rw [List.length_append, List.length_append, List.length_append, List.length_append, pad_len _ _ base_len, show (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap Code.le8 ++ Code.le8 font.length)).length = _ from pad_len (BLOCKS - TABLE) (tables font ps) (by rw [t]; decide), pad_len (FONTS - BLOCKS) phrases (by decide), pad_len 0x11000 font (by omega)]; gap
+end Bytes
