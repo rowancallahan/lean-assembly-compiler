@@ -144,7 +144,8 @@ def ops():
         for c in ("{}", "if {} then 1 else 2", "if ({}) then 1 else 2", "let d := {}; d", "let d := {}; if d then 1 else 2", "if (if a < 3 then {} else a == b) then 1 else 2", "max ({}) b"): P[G + "let c := a * 7 + 3; " + c.format(e) + "\n" + M] = w
     return P
 def deep():
-    """1 to 130 brackets, ifs, matches, lets inside each other: nano keeps the depth in one number or on a stack of its own"""
+    """1 to 130 brackets, ifs, matches, lets inside each other: nano keeps the depth in one number or on a stack of its own.
+    Known: the compiler stops (status -1, no code) from 33 nested matches on, 32 compile; it counts matches and types over the whole program: limits.py, Testing/notes/COMPILER_LIMITS.md"""
     P = {}; S = "structure Q where\n  x : UInt64\n  y : UInt64\n"; Z = "def f (a : UInt64) : UInt64 := a + 1\n"
     F = [("(", ")", "a", "{}"), ("(a + ", ")", "b", "{}"), ("(b - ", ")", "a", "{}"), ("(", " - b)", "a", "{}"), ("f (", ")", "a", "{}"), ("max a (", ")", "b", "{}"), ("~~~(", ")", "a", "{}"), ("if a < b then ", " else b", "1", "{}"), ("if a < b then b else ", "", "1", "{}"), ("(if a < b then b else ", ")", "1", "{}"), ("if (if a < b then a else ", ") == b then 1 else 2", "3", "{}"),
          ("let c := ", "; c + a", "b", "{}"), ("let c := a; ", "", "c", "{}"), ("(let c := a; ", ")", "c", "{}"), ("match a with | 3 => 1 | _ => ", "", "b", "{}"), ("(match a with | 3 => 1 | _ => ", ")", "b", "{}"), ("match a with | 3 => (", ") | _ => 2", "b", "{}"), ("match (", ") with | 3 => 1 | _ => 2", "b", "{}"),
