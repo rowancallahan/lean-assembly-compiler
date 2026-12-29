@@ -194,7 +194,19 @@ structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Pr
   cmp : ∀ x l, semOf (src 20) (comp 20) x = some l → l = Tool.cmp.m x
   du : ∀ x l, semOf (src 21) (comp 21) x = some l → l = Tool.du.m x
   help : ∀ x l, semOf (src 22) (comp 22) x = some l → l = Tool.help.m x
-  tools : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 13 → x.length ≤ 1048576 → semOf (src (Step.place k)) (comp (Step.place k)) x = none → ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
+  cat' : Answers (src 1) (comp 1) Tool.cat.m
+  echo' : Answers (src 2) (comp 2) Tool.echo.m
+  grep' : Answers (src 3) (comp 3) Tool.grep.m
+  head' : Answers (src 4) (comp 4) Tool.head.m
+  wc' : Answers (src 6) (comp 6) Tool.wc.m
+  tail' : Answers (src 7) (comp 7) Tool.tail.m
+  hex' : Answers (src 17) (comp 17) Tool.hex.m
+  sha256sum' : Answers (src 18) (comp 18) Tool.sha256sum.m
+  strings' : Answers (src 19) (comp 19) Tool.strings.m
+  cmp' : Answers (src 20) (comp 20) Tool.cmp.m
+  du' : Answers (src 21) (comp 21) Tool.du.m
+  help' : Answers (src 22) (comp 22) Tool.help.m
+  sort' : AnswersFew (src 5) (comp 5) Tool.sort.m
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
   have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
   refine ⟨fun x l h => M.drive x l (by rw [← e 15 (by decide)]; exact h), fun k x l h => ?_, fun x l h => M.step x l (by rw [← e 0 (by decide)]; exact h), fun x l h => M.fat x l (by rw [← e 8 (by decide)]; exact h), fun x l h => M.pixels x l (by rw [← e 9 (by decide)]; exact h), fun x l h => M.dir x l (by rw [← e 10 (by decide)]; exact h),
@@ -206,7 +218,21 @@ theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours 
     have h9 : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 := by simp only [← UInt8.toNat_inj, UInt8.reduceToNat]; omega
     have hp : Step.place k < 23 := by rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
     rw [e _ hp]; cases h : semOf (src (Step.place k)) (comp (Step.place k)) x with
-    | none => exact M.tools k x k1 k7 hx h
+    | none =>
+      rintro ⟨h1, h2⟩; rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · have h1 : (Tool.cat.m x).length - 1 ≤ 900000 := h1; exact M.cat' (hP.made 1 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.echo.m x).length - 0 ≤ 900000 := h1; exact M.echo' (hP.made 2 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.grep.m x).length - 1 ≤ 900000 := h1; exact M.grep' (hP.made 3 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.head.m x).length - 1 ≤ 900000 := h1; exact M.head' (hP.made 4 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.sort.m x).length - 1 ≤ 900000 := h1; exact M.sort' (hP.made 5 (by decide)) x hx (by omega) (by simpa using h2) h
+      · have h1 : (Tool.wc.m x).length - 1 ≤ 900000 := h1; exact M.wc' (hP.made 6 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.tail.m x).length - 1 ≤ 900000 := h1; exact M.tail' (hP.made 7 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.hex.m x).length - 1 ≤ 900000 := h1; exact M.hex' (hP.made 17 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.sha256sum.m x).length - 1 ≤ 900000 := h1; exact M.sha256sum' (hP.made 18 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.strings.m x).length - 1 ≤ 900000 := h1; exact M.strings' (hP.made 19 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.cmp.m x).length - 1 ≤ 900000 := h1; exact M.cmp' (hP.made 20 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.du.m x).length - 1 ≤ 900000 := h1; exact M.du' (hP.made 21 (by decide)) x hx (by omega) h
+      · have h1 : (Tool.help.m x).length - 1 ≤ 900000 := h1; exact M.help' (hP.made 22 (by decide)) x hx (by omega) h
     | some l =>
       rcases h9 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact M.cat x l h

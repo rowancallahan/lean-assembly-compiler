@@ -70,5 +70,5 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 
 Missing:
 1. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
-2. Capacity: that no list gets longer than 2^21 bytes, for 14 of the 23 programs, named in `ASSUMPTIONS.md`. There it is a hypothesis. For `cat`, `echo`, `cmp`, `du`, `help`, `fat`, `path`, `dir` and `once` it is proved, for every input.
+2. Capacity: that no list gets longer than 2^21 bytes is proved for all 23 programs, for ten of them under the condition that the output does not (and `sort` has at most 100000 lines). That `step`, `drive`, `pixels`, `swap`, `list` and `tree` never have an output so long is not proved; `ASSUMPTIONS.md` says what happens then.
 3. That the code is started as described. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.

@@ -1,0 +1,149 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `sort` gets over nano's limit, for any input of up to 2^20 bytes with at most 100000 lines, if its output does not
+Keep.lean gives it for each function but `m`: the buffer with the starts of the lines is made longer and longer, and then thrown away. So it is counted here: for k ≤ 2^j lines `sorted` adds at most k * (j + 1) numbers, together not more than 1900038. -/
+/-! the functions that make no list, with the number of their arguments; and those that make one longer: which argument, counted from 0 -/
+open Keep in def nones : Keep.Bare := [("@", 1), ("lineEnd", 4), ("nextLine", 2), ("argEnd", 3), ("skipArgs", 4), ("argsEnd", 1), ("inSet", 3), ("@Opt@ops", 1), ("@Opt@val", 1), ("getOpt", 9), ("optOf", 4), ("order", 6), ("same", 6), ("lineLe", 5)]
+open Keep in def longs : Keep.Longer := [("copy", 5, some 4), ("merge", 9, some 8), ("sorted", 7, some 6), ("starts", 5, some 4), ("print", 8, some 7)]
+section
+open ExprSpec NanoMain Keep
+noncomputable abbrev Pr : Prog := progOf NanoUser.nano.table
+theorem tab : ok Pr nones longs = true := by decide +kernel
+theorem lt (a b : UInt64) : a < b ↔ a.toNat < b.toNat := UInt64.lt_iff_toNat_lt
+/-! ### How long the buffer gets -/
+theorem merge_len (x : List UInt8) (r e pe qe : UInt64) (n : Nat) : ∀ (p q : UInt64) (b : Buf), (NanoUser.merge n x r e p pe q qe b).length ≤ b.length + (pe.toNat - p.toNat) + (qe.toNat - q.toNat) := by
+  induction n with
+  | zero => intro p q b; exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)
+  | succ n ih =>
+    have s : ∀ a c : UInt64, a < c → (a + 1).toNat = a.toNat + 1 ∧ a.toNat < c.toNat := fun a c h => by
+      rw [lt] at h; have := c.toNat_lt; rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+    intro p q b; rw [NanoUser.merge]; split
+    · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; obtain ⟨h1, h2⟩ := s p pe h.1; have := ih (p + 1) q (bpush b (bget b p)); simp only [bpush, List.length_append, List.length_singleton] at *; omega
+    · split
+      · rename_i h; obtain ⟨h1, h2⟩ := s q qe h; have := ih p (q + 1) (bpush b (bget b q)); simp only [bpush, List.length_append, List.length_singleton] at *; omega
+      · omega
+theorem sorted_len (x : List UInt8) (r e : UInt64) (n : Nat) : ∀ (i k : UInt64) (b : Buf) (j : Nat), k.toNat ≤ 2 ^ j → (NanoUser.sorted n x r e i k b).length ≤ b.length + k.toNat * (j + 1) := by
+  induction n with
+  | zero => intro i k b j _; exact Nat.le_add_right _ _
+  | succ n ih =>
+    intro i k b j hk; rw [NanoUser.sorted]; split
+    · split
+      · exact Nat.le_add_right _ _
+      · rename_i h; have : k.toNat ≠ 0 := fun q => h (by have : k = 0 := UInt64.toNat_inj.1 q; subst this; rfl)
+        have := Nat.mul_le_mul (show 1 ≤ k.toNat by omega) (show 1 ≤ j + 1 by omega); simp only [bpush, List.length_append, List.length_singleton]; omega
+    · rename_i h; rw [lt] at h; simp only [UInt64.reduceToNat] at h
+      cases j with
+      | zero => simp at hk; omega
+      | succ j =>
+        have hh : (k / 2).toNat = k.toNat / 2 := by rw [UInt64.toNat_div]; rfl
+        have hs : (k - k / 2).toNat = k.toNat - k.toNat / 2 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega)), hh]
+        have d : ∀ a c : UInt64, a.toNat - (a - c).toNat ≤ c.toNat := fun a c => by have := a.toNat_lt; have := c.toNat_lt; rw [UInt64.toNat_sub]; omega
+        have d' : ∀ a c : UInt64, (a - c + c).toNat - (a - c).toNat ≤ c.toNat := fun a c => by rw [UInt64.sub_add_cancel]; exact d a c
+        rw [Nat.pow_succ] at hk
+        have h1 := ih i (k / 2) b j (by omega); dsimp only
+        generalize NanoUser.sorted n x r e i (k / 2) b = b1 at *
+        have h2 := ih (i + k / 2) (k - k / 2) b1 j (by omega)
+        generalize NanoUser.sorted n x r e (i + k / 2) (k - k / 2) b1 = b2 at *
+        have h3 := merge_len x r e (bsize b1 - k / 2 + k / 2) (bsize b2) (len' x) (bsize b1 - k / 2) (bsize b2 - (k - k / 2)) b2
+        have h4 := d' (bsize b1) (k / 2); have h5 := d (bsize b2) (k - k / 2)
+        have h6 : k.toNat / 2 * (j + 1) + (k.toNat - k.toNat / 2) * (j + 1) = k.toNat * (j + 1) := by rw [← Nat.add_mul]; congr 1; omega
+        rw [hh] at h1 h4; rw [hs] at h2 h5; rw [Nat.mul_succ k.toNat (j + 1)]; omega
+theorem lines_len (l : List UInt8) : (lines l).length ≤ l.count 10 + 1 := by
+  have go : ∀ (l a : List UInt8), (linesOf a l).length ≤ l.count 10 + 1 := by
+    intro l; induction l with
+    | nil => intro a; rw [linesOf]; split <;> simp
+    | cons b l ih =>
+      intro a; rw [linesOf]; split
+      · rename_i h; subst h; have := ih []; simp only [List.length_cons, List.count_cons_self]; omega
+      · have := ih (a ++ [b]); have := List.count_le_count_cons (a := 10) (b := b) (l := l); omega
+  exact go l []
+theorem starts_len (x : List UInt8) (n : Nat) : ∀ (i : UInt64) (b : Buf) (l : List UInt8), Seg x i (len x) l → (starts n x i (len x) b).length ≤ b.length + (lines l).length := by
+  induction n with
+  | zero => intro i b l _; exact Nat.le_add_right _ _
+  | succ n ih =>
+    intro i b l h; rw [starts]; by_cases hl : l = []
+    · subst hl; rw [if_neg h.nil]; exact Nat.le_add_right _ _
+    · rw [if_pos (h.pos hl)]; obtain ⟨a, t, h1, _, _, _, h5, _⟩ := line_step h hl
+      have := ih _ (bpush b i) t h5; rw [h1]; simp only [bpush, List.length_append, List.length_cons, List.length_nil] at *; omega
+theorem starts_few (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (n : Nat) (i : UInt64) : (starts n x i (len x) bnew).length ≤ (x.drop 1).count 10 + 2 := by
+  have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+  by_cases h : i.toNat ≤ x.length
+  · have s : Seg x i (len x) (x.drop i.toNat) := ⟨by omega, by rw [ln]; simp, by rw [ln]; simp; omega, by omega⟩
+    have h1 := starts_len x n i bnew _ s; have h2 := lines_len (x.drop i.toNat)
+    have h3 : (x.drop i.toNat).count 10 ≤ (x.drop 1).count 10 + 1 := by
+      have a := (List.drop_sublist i.toNat x).count_le 10
+      cases x with
+      | nil => simp
+      | cons b l =>
+        have c : (b :: l).count 10 ≤ l.count 10 + 1 := by rw [List.count_cons]; split <;> omega
+        simp only [List.drop_succ_cons, List.drop_zero]; omega
+    simp only [bnew, List.length_nil] at h1; exact Nat.le_trans h1 (by omega)
+  · cases n with
+    | zero => exact Nat.zero_le _
+    | succ n => rw [starts, if_neg (by rw [lt, ln]; omega)]; exact Nat.zero_le _
+/-! ### `m`, piece by piece: its value is known (`computes`), and with it the value of each piece -/
+theorem names : NamesOK Pr := namesB_ok (by decide +kernel)
+theorem let_of {env nd t a b w} (h : Ev Pr env (.lt nd t a b) w) : ∃ u, Ev Pr env a u ∧ Ev Pr (u :: env) b w := by
+  generalize e : X.lt nd t a b = x at h
+  cases h
+  case lt h1 h2 => cases e; exact ⟨_, h1, h2⟩
+  all_goals first | (cases e; done) | (have := congrArg spine e; simp [ExprSpec.spine_apps, spine] at this; done)
+theorem if_of {env ls T c d t f w} (h : Ev Pr env (apps (.c "ite" ls) [T, c, d, t, f]) w) : (EvB Pr env c true ∧ Ev Pr env t w) ∨ (EvB Pr env c false ∧ Ev Pr env f w) := by
+  generalize e : apps (.c "ite" ls) [T, c, d, t, f] = x at h
+  cases h
+  case iteT h1 h2 => have := (capps_eq e).2.2; cases this; exact .inl ⟨h1, h2⟩
+  case iteF h1 h2 => have := (capps_eq e).2.2; cases this; exact .inr ⟨h1, h2⟩
+  all_goals first
+    | (have := congrArg spine e; simp [ExprSpec.spine_apps, spine] at this; done)
+    | (have hn := (capps_eq e).1; subst hn; exact absurd (prim_name (by assumption)) (by simp [primNames]))
+    | (have hn := (capps_eq e).1; subst hn; exact absurd (binV_name (by assumption)) (by simp [binNames]))
+    | (have hn := (capps_eq e).1; subst hn; exact (not_def names (by assumption) (by simp [fragNames, binNames, primNames])).elim)
+theorem call_of {env n as body w} (h : Ev Pr env (apps (.c n []) as) w) (hb : Pr.lookup n = some body) : ∃ vs b, EvL Pr env as vs ∧ strip vs.length body = some b ∧ Ev Pr vs.reverse b w := by
+  generalize e : apps (.c n []) as = x at h
+  cases h
+  case call h1 h2 h3 h4 => obtain ⟨rfl, _, rfl⟩ := capps_eq e; rw [hb] at h1; cases h1; exact ⟨_, _, h3, h2, h4⟩
+  case prim h1 h2 => obtain ⟨rfl, _, rfl⟩ := capps_eq e; exact (not_def names hb (primNames_frag (prim_name h2))).elim
+  case bin h1 _ _ => obtain ⟨rfl, _, rfl⟩ := capps_eq e; exact (not_def names hb (binNames_frag (binV_name h1))).elim
+  all_goals first
+    | (have := congrArg spine e; simp [ExprSpec.spine_apps, spine] at this; done)
+    | (have hn := (capps_eq e).1; subst hn; exact (not_def names hb (by simp [fragNames, binNames, primNames])).elim)
+    | (have := congrArg spine e; simp [ExprSpec.spine_apps, spine] at this; obtain ⟨⟨rfl, _⟩, _⟩ := this; exact (not_def names hb (by simp [fragNames, binNames, primNames])).elim)
+/-- `@` is a function of nano: it stands for the type in `let k : UInt64 := ..` -/
+theorem at_of {env a w} (h : Ev Pr env (apps (.c "@" []) [a]) w) : Ev Pr env a w := by
+  obtain ⟨vs, b, h1, h2, h3⟩ := call_of h rfl
+  cases h1 with | cons h1 h4 => cases h4 with | nil => cases h2; have := Grow.ev_bv h3; cases this; exact h1
+theorem sort_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (out : (Tool.sort.m x).length ≤ 2 ^ 21) (few : (x.drop 1).count 10 ≤ 100000) : ExprSpec.NoCap NanoUser.nano.src x := by
+  rw [← NanoUser.m.same] at out; have hx' : x.length < 2 ^ 64 := by omega
+  have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+  have non : ∀ {env t w}, Ev Pr env t w → bare Pr nones 200 t = true → (∀ u ∈ env, Grow.small u) → Cap.Ev Pr env t w ∧ Grow.small w := fun h c s => none_made tab h 200 c s
+  have kee : ∀ {env t w}, Ev Pr env t w → longer Pr nones longs 9 none t = true → (∀ u ∈ env, Grow.small u) → Grow.size w ≤ 2 ^ 21 → Cap.Ev Pr env t w ∧ Grow.small w := fun h c s q => keeps tab h 9 none c s q
+  have s0 : ∀ u ∈ [V.l x], Grow.small u := fun u hu => by rw [List.mem_singleton.1 hu]; exact hx'
+  obtain ⟨vs, b, h1, h2, h3⟩ := call_of (n := "m") (as := [.bv 0]) (NanoUser.nano.computes x) rfl
+  have : vs = [V.l x] := EvL_det names h1 (.cons (.bv rfl) .nil) rfl
+  subst this; cases h2
+  refine noCap_of NanoUser.nano.reads hx' (r := .l (NanoUser.m x)) (.call (.cons (.bv rfl) .nil) rfl rfl ?_)
+  obtain ⟨u0, e0, h⟩ := let_of h3; obtain ⟨c0, t0⟩ := non e0 (by decide +kernel) s0
+  have v0 := Ev_det names (at_of e0) (NanoUser.nano.ev_argsEnd _ [_] x (.cons (.bv rfl) .nil)) rfl; subst v0
+  have s1 := small_cons tab t0 s0; refine .lt c0 ?_
+  rcases if_of h with ⟨hc, h⟩ | ⟨hc, h⟩
+  · exact .iteT (none_madeB tab hc 200 (by decide +kernel) s1) (kee h (by decide +kernel) s1 out).1
+  refine .iteF (none_madeB tab hc 200 (by decide +kernel) s1) ?_
+  obtain ⟨u1, e1, h⟩ := let_of h; obtain ⟨c1, t1⟩ := non e1 (by decide +kernel) s1; have s2 := small_cons tab t1 s1; refine .lt c1 ?_
+  obtain ⟨r, v1⟩ : ∃ r, u1 = .w r := by rcases if_of (at_of e1) with ⟨_, h⟩ | ⟨_, h⟩ <;> exact ⟨_, Ev_det names h .litU rfl⟩
+  subst v1
+  obtain ⟨u2, e2, h⟩ := let_of h; obtain ⟨c2, t2⟩ := non e2 (by decide +kernel) s2; have s3 := small_cons tab t2 s2; refine .lt c2 ?_
+  obtain ⟨u3, e3, h⟩ := let_of h
+  have v3 := Ev_det names e3 (NanoUser.nano.ev_starts _ [_, _, _, _, _] (len' x) x (NanoUser.argsEnd x) (len x) bnew (.cons (.prim (.cons (.bv rfl) .nil) rfl) (.cons (.bv rfl) (.cons (.bv rfl) (.cons (.prim (.cons (.bv rfl) .nil) rfl) (.cons (.prim .nil rfl) .nil)))))) rfl
+  subst v3
+  have few' : (NanoUser.starts (len' x) x (NanoUser.argsEnd x) (len x) bnew).length ≤ 100002 := by rw [NanoUser.starts.same]; exact Nat.le_trans (starts_few x hx _ _) (by omega)
+  generalize NanoUser.starts (len' x) x (NanoUser.argsEnd x) (len x) bnew = a at *
+  obtain ⟨c3, t3⟩ := kee e3 (by decide +kernel) s3 (by simp only [Grow.size]; omega); have s4 := small_cons tab t3 s3; refine .lt c3 ?_
+  obtain ⟨u4, e4, h⟩ := let_of h; obtain ⟨c4, t4⟩ := non e4 (by decide +kernel) s4; have s5 := small_cons tab t4 s4; refine .lt c4 ?_
+  have v4 := Ev_det names (at_of e4) (.prim (.cons (.bv rfl) .nil) (show ExprSpec.prim "bsize" [.b a] = some (.w (bsize a)) from rfl)) rfl; subst v4
+  obtain ⟨u5, e5, h⟩ := let_of h
+  have v5 := Ev_det names e5 (NanoUser.nano.ev_sorted _ [_, _, _, _, _, _, _] 64 x r (len x) 0 (bsize a) a (.cons .litN (.cons (.bv rfl) (.cons (.bv rfl) (.cons (.prim (.cons (.bv rfl) .nil) rfl) (.cons .litU (.cons (.bv rfl) (.cons (.bv rfl) .nil)))))))) rfl
+  subst v5
+  have ka : (bsize a).toNat = a.length := by simp only [bsize, UInt64.toNat_ofNat']; omega
+  have big := sorted_len x r (len x) 64 0 (bsize a) a 17 (by rw [ka]; omega); rw [ka] at big
+  obtain ⟨c5, t5⟩ := kee e5 (by decide +kernel) s5 (by simp only [Grow.size]; omega)
+  exact .lt c5 (kee h (by decide +kernel) (small_cons tab t5 s5) out).1
+end

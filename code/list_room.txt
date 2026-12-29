@@ -1,0 +1,6 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## If the output of `list` is not over nano's limit, no list of it is (Keep.lean) -/
+/-! the functions that make no list, with the number of their arguments; and those that make one longer: which argument, counted from 0 -/
+open Keep in def nones : Keep.Bare := [("digitCount", 2), ("l4", 2), ("hexd", 1), ("las", 5), ("sum", 4)]
+open Keep in def longs : Keep.Longer := [("dec", 4, some 3), ("fill", 5, some 4), ("decPad", 4, some 3), ("chr", 3, some 2), ("nam", 5, some 4), ("full", 3, some 2), ("lit", 4, some 3), ("ent", 4, some 3), ("go", 7, some 6), ("m", 1, none)]
+open Keep in theorem list_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (out : (Entries.m x).length ≤ 2 ^ 21) : ExprSpec.NoCap NanoUser.nano.src x := by rw [← NanoUser.m.same] at out; keep nones longs x hx out

@@ -1,0 +1,6 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## If the output of `grep` is not over nano's limit, no list of it is (Keep.lean) -/
+/-! the functions that make no list, with the number of their arguments; and those that make one longer: which argument, counted from 0 -/
+open Keep in def nones : Keep.Bare := [("@", 1), ("lineEnd", 4), ("nextLine", 2), ("argEnd", 3), ("skipArgs", 4), ("argsEnd", 1), ("inSet", 3), ("@Opt@ops", 1), ("@Opt@val", 1), ("getOpt", 9), ("optOf", 4), ("digitCount", 2), ("low", 2), ("wordAt", 7), ("wordIn", 7), ("wanted", 8), ("tally", 10), ("flag", 2)]
+open Keep in def longs : Keep.Longer := [("copy", 5, some 4), ("dec", 4, some 3), ("fill", 5, some 4), ("decPad", 4, some 3), ("show1", 12, some 11), ("m", 1, none)]
+open Keep in theorem grep_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (out : (Tool.grep.m x).length ≤ 2 ^ 21) : ExprSpec.NoCap NanoUser.nano.src x := by rw [← NanoUser.m.same] at out; keep nones longs x hx out

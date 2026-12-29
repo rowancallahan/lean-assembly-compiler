@@ -47,4 +47,10 @@ theorem gives_all {src o comp x} {f : List UInt8 → List UInt8} (hev : ∀ inpu
   rcases ev_sem (κ := κC) hp hemit hnd hn hm hmn hmp hmr hin (hev x) with q | q
   · unfold semOf; rw [if_neg (by omega), hp]; dsimp only; rw [q]
   · exact absurd q (cap p hp)
+/-- a program with the function `f` gives up only if its output is over nano's limit -/
+def Answers (src : List UInt8) (comp : CompiledA) (f : List UInt8 → List UInt8) : Prop :=
+  compileNanoX86 (SrcC.mk src) = some comp → ∀ x, x.length ≤ 2 ^ 20 → (f x).length ≤ 2 ^ 21 → semOf src comp x ≠ none
+/-- the same for `sort`: or if it got more than 100000 lines -/
+def AnswersFew (src : List UInt8) (comp : CompiledA) (f : List UInt8 → List UInt8) : Prop :=
+  compileNanoX86 (SrcC.mk src) = some comp → ∀ x, x.length ≤ 2 ^ 20 → (f x).length ≤ 2 ^ 21 → (x.drop 1).count 10 ≤ 100000 → semOf src comp x ≠ none
 end Bytes

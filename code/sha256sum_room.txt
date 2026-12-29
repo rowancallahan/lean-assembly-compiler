@@ -1,0 +1,4 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `sha256sum` gets over nano's limit, for any input of up to 2^20 bytes: a `Buf` of 72 numbers, and 65 bytes -/
+open Grow in def sizes : Grow.Table := [("low", w 1), ("rot", w 2), ("key", w 1), ("byte", w 4), ("word", w 4), ("fill", (0, [0, 0, 0, 0, 0, 0, 1]), (0, [0, 0, 0, 0, 0, 0, 0])), ("rounds", (0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), (0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])), ("blocks", (0, [0, 0, 0, 0, 0, 1]), (0, [0, 0, 0, 0, 0, 0])), ("zeros", (1, [1, 0, 1]), (2, [1, 0, 1])), ("digit", w 1), ("hexa", l 2 [1, 0, 0, 1]), ("m", l 82 [0])]
+open Grow in theorem sha256sum_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : ExprSpec.NoCap NanoUser.nano.src x := by room sizes x hx

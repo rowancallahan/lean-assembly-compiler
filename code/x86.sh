@@ -11,9 +11,11 @@ export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/bui
 (cd "$H" && lean -o "$D/Sem86.olean" Sem86.lean)
 one() { set -euo pipefail; p=$1; N=$(cat "$D/$p.d/name"); s=$(date +%s)
   A="(started : StartCorrect x86K start call code.code input) (mapped : LoaderMaps X86Executable X86Writable start call code.code)"
-  if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
+  if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"
+    if grep -q "^open Keep" "$H/${p}_room.txt"; then C="$C (out : ($N.m input).length ≤ 2 ^ 21)" cap="$cap out"; w=" out"; else w=; fi; [ $p != sort ] || { C="$C (few : (input.drop 1).count 10 ≤ 100000)" cap="$cap few" w="$w few"; }; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
   # its field of `Meant`, word for word from System.lean, and its number, which must be its place in base.lean's list
   F=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p : //p"); [ -n "$F" ]; k=$(sed 's/.*(src \([0-9]*\)).*/\1/' <<< "$F"); [ "$(sed -n 's/^def names .*:= \[\(.*\)\]$/\1/p' "$H/../start/base.lean" | tr -d '" ' | cut -d, -f$((k + 1)))" = $p ] || { echo "BAD  $p: its place"; exit 1; }
+  F2=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p' : //p"); T="on_x86 gives field${F2:+ answers}"      # and the second one, if it is a tool
   cat > "$D/x86_$p.lean" <<X
 import End_$p
 import Sem86
@@ -30,12 +32,17 @@ open Bytes in
 /-- the field of \`Meant\` itself, if this is the text -/
 theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F := by
   rw [this]; exact fun x l h => gives _ x l h
-#print axioms on_x86
-#print axioms gives
-#print axioms field
+$([ -z "$F2" ] || cat <<Y
+open Bytes in
+/-- **$p gives up only if its output is over nano's limit**: the other field of \`Meant\` -/
+theorem answers (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F2 := by
+  rw [this]; intro made x hx out$([ $p != sort ] || echo ' few'); rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x hx$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
+Y
+)
+$(for t in $T; do echo "#print axioms $t"; done)
 X
   cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean x86_$p.lean > "$D/x86_$p.out" 2>&1 || true
-  [ "$(cat "$D/x86_$p.out")" = "$(printf "'%s' depends on axioms: [propext, Classical.choice, Quot.sound]\n" on_x86 gives field)" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
-  echo "ok   $p: on_x86, gives, field [$(($(date +%s) - s)) s]"; }
+  [ "$(cat "$D/x86_$p.out")" = "$(printf "'%s' depends on axioms: [propext, Classical.choice, Quot.sound]\n" $T)" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
+  echo "ok   $p: ${T// /, } [$(($(date +%s) - s)) s]"; }
 export -f one
 echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum strings cmp du help swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

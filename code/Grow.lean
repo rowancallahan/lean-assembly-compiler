@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import NoStop
 /-! # How long a list can get: a checker for whole programs, and its proof
-A table says for each function: `R`, how long its result is at most, and `M`, how long a list gets while it runs, both as a number plus so many times the size of each argument. The size of a list is its length, of a `Nat` its value, of anything else 0. `ok` checks the table against nano's term of the program. `grow`: then no list gets over the limit where `M` is not over it. -/
+A table says for each function: `R`, how long its result is at most, and `M`, how long a list gets while it runs, both as a number plus so many times the size of each argument. The size of a list or a `Buf` is its length, of a `Nat` its value, of a pair both together, of anything else 0. `ok` checks the table against nano's term of the program. `grow`: then no list gets over the limit where `M` is not over it. -/
 namespace Grow
 open ExprSpec NanoMain
 /-! ## A number plus so many times each size -/
@@ -101,11 +101,17 @@ def chk (P : Prog) (T : Table) : Nat → List F → X → Option (F × F)
         | "Nat.casesOn", [_, .bv i, z, .lam _ s] => do
           let g ← G[i]?; let j := g.2.length - 1
           if g = var j then do let (r, m) ← chk P T n G z; let (q, l) ← chk P T n (var j :: G.map (down j)) s; some (top r (up j q), top m (up j l)) else none
+        | "Prod.mk", [_, _, a, b] => do let (r, m) ← chk P T n G a; let (s, l) ← chk P T n G b; some (add r s, top m l)
+        | "Prod.casesOn", [_, _, _, a, .lam _ (.lam _ b)] => do let (s, m) ← chk P T n G a; let (r, l) ← chk P T n (s :: s :: G) b; some (r, top m l)
         | "len", as => do let (_, m) ← args (chk P T n G) as; some (zero, m)
         | "rd", as => do let (_, m) ← args (chk P T n G) as; some (zero, m)
         | "len'", as => do let (gs, m) ← args (chk P T n G) as; some (gs.headD zero, m)
         | "put", as => do let (gs, m) ← args (chk P T n G) as; let r := gs.headD zero; some ((r.1 + 1, r.2), top (r.1 + 1, r.2) m)
-        | "bnew", _ => none | "bsize", _ => none | "bget", _ => none | "bset", _ => none | "bpush", _ => none      -- no program here has a Buf
+        | "bnew", as => do let (_, m) ← args (chk P T n G) as; some (zero, m)
+        | "bsize", as => do let (_, m) ← args (chk P T n G) as; some (zero, m)
+        | "bget", as => do let (_, m) ← args (chk P T n G) as; some (zero, m)
+        | "bset", as => do let (gs, m) ← args (chk P T n G) as; some (gs.headD zero, m)
+        | "bpush", as => do let (gs, m) ← args (chk P T n G) as; let r := gs.headD zero; some ((r.1 + 1, r.2), top (r.1 + 1, r.2) m)
         | f, [_, _, _, _, a, b] => if bins.contains f then do let m ← two (chk P T n G) a b; some (zero, m) else none
         | _, _ => none
     | _ => none
@@ -121,10 +127,13 @@ def ok (P : Prog) (T : Table) : Bool := ((own ++ bins).all fun n => (P.lookup n)
 /-! ## The checker is right -/
 def size : V → Nat
   | .l x => x.length
+  | .b x => x.length
   | .n k => k
+  | .p a b => size a + size b
   | _ => 0
 def small : V → Prop
   | .l x => x.length < 2 ^ 64
+  | .p a b => small a ∧ small b
   | _ => True
 /-- the forms are bounds for these values -/
 def Fit (p : Nat → Nat) (G : List F) (env : List V) : Prop := ∀ (i : Nat) (u : V), env[i]? = some u → small u ∧ ∃ g, G[i]? = some g ∧ size u ≤ val g p
@@ -232,9 +241,18 @@ theorem grow : ∀ {env x w}, Ev P env x w → ∀ (n : Nat) (G : List F) (p : N
     have t1 := val_top l (top m1 m2) p; have t2 := val_top m1 m2 p; have t3 := val_top r1 r2 p
     obtain ⟨a1, a2, a3⟩ := grow t n G p r2 m2 hf c2 (by omega); exact ⟨.iteF (growB c n G p l hf c0 (by omega)) a1, by omega, a3⟩
   | _, _, _, .mk a b, 0, _, _, _, _, _, hc, _ => by cases hc
-  | _, _, _, .mk a b, n + 1, G, p, r, m, hf, hc, _ => by simp only [chk, spine_apps, mine hT (n := "Prod.mk") rfl] at hc; cases hc
+  | _, _, _, .mk a b, n + 1, G, p, r, m, hf, hc, hm => by
+    simp only [chk, spine_apps, mine hT (n := "Prod.mk") rfl] at hc
+    obtain ⟨⟨r1, m1⟩, c1, hc⟩ := Option.bind_eq_some_iff.1 hc; obtain ⟨⟨r2, m2⟩, c2, hc⟩ := Option.bind_eq_some_iff.1 hc; cases hc; try dsimp only at hm ⊢
+    have t := val_top m1 m2 p; have s := val_add r1 r2 p
+    obtain ⟨a1, a2, a3⟩ := grow a n G p r1 m1 hf c1 (by omega); obtain ⟨b1, b2, b3⟩ := grow b n G p r2 m2 hf c2 (by omega)
+    exact ⟨.mk a1 b1, by simp only [size]; omega, a3, b3⟩
   | _, _, _, .cases a b, 0, _, _, _, _, _, hc, _ => by cases hc
-  | _, _, _, .cases a b, n + 1, G, p, r, m, hf, hc, _ => by simp only [chk, spine_apps, mine hT (n := "Prod.casesOn") rfl] at hc; cases hc
+  | _, _, _, .cases a b, n + 1, G, p, r, m, hf, hc, hm => by
+    simp only [chk, spine_apps, mine hT (n := "Prod.casesOn") rfl] at hc
+    obtain ⟨⟨r1, m1⟩, c1, hc⟩ := Option.bind_eq_some_iff.1 hc; obtain ⟨⟨r2, m2⟩, c2, hc⟩ := Option.bind_eq_some_iff.1 hc; cases hc; try dsimp only at hm ⊢
+    have t := val_top m1 m2 p; obtain ⟨a1, a2, s1, s2⟩ := grow a n G p r1 m1 hf c1 (by omega); simp only [size] at a2
+    obtain ⟨b1, b2, b3⟩ := grow b n _ p r2 m2 ((hf.cons (g := r1) s1 (by omega)).cons (g := r1) s2 (by omega)) c2 (by omega); exact ⟨.cases a1 b1, b2, b3⟩
   | _, _, _, .natZ a b, 0, _, _, _, _, _, hc, _ => by cases hc
   | _, _, _, .natZ a b, n + 1, G, p, r, m, hf, hc, hm => by
     have gb := grow b n; obtain ⟨i, j, r1, m1, r2, m2, rfl, h0, c1, c2, rfl, rfl⟩ := chk_nat (mine hT rfl) hc
@@ -256,9 +274,7 @@ theorem grow : ∀ {env x w}, Ev P env x w → ∀ (n : Nat) (G : List F) (p : N
   | _, _, _, .prim a h, n + 1, G, p, r, m, hf, hc, hm => by
     have ga := growL a n G p; have o := mine hT (prim_ok h)
     unfold ExprSpec.prim at h; split at h <;> cases h <;> simp only [chk, spine_apps, o] at hc
-    all_goals first
-      | (obtain ⟨⟨gs, l⟩, c1, hc⟩ := Option.bind_eq_some_iff.1 hc; cases hc; try dsimp only at hm ⊢)
-      | (cases hc; done)
+    all_goals obtain ⟨⟨gs, l⟩, c1, hc⟩ := Option.bind_eq_some_iff.1 hc; cases hc; try dsimp only at hm ⊢
     · obtain ⟨a1, _, _⟩ := ga gs l hf c1 (by omega); exact ⟨.prim a1 rfl (.no (by decide) (by decide) (by decide) (by decide)), Nat.zero_le _, trivial⟩
     · obtain ⟨a1, a2, _⟩ := ga gs l hf c1 (by omega); exact ⟨.prim a1 rfl (.len (a2 0 _ rfl).1), Nat.zero_le _, trivial⟩
     · obtain ⟨a1, a2, _⟩ := ga gs l hf c1 (by omega); obtain ⟨s, g, e, q⟩ := a2 0 _ rfl
@@ -269,6 +285,17 @@ theorem grow : ∀ {env x w}, Ev P env x w → ∀ (n : Nat) (G : List F) (p : N
       have hd : gs.headD zero = g := by cases gs with | nil => cases e | cons => cases e; rfl
       rw [hd] at t hm ⊢; simp only [size] at q; have v1 : val (g.1 + 1, g.2) p = val g p + 1 := by simp only [val]; omega
       exact ⟨.prim a1 rfl (.put (show _ < 2 ^ 21 by omega)), by rw [v1]; simp only [size, List.length_append, List.length_singleton]; omega, by simp only [small, List.length_append, List.length_singleton]; omega⟩
+    · obtain ⟨a1, _, _⟩ := ga gs l hf c1 (by omega); exact ⟨.prim a1 rfl (.no (by decide) (by decide) (by decide) (by decide)), Nat.zero_le _, trivial⟩
+    · obtain ⟨a1, _, _⟩ := ga gs l hf c1 (by omega); exact ⟨.prim a1 rfl (.no (by decide) (by decide) (by decide) (by decide)), Nat.zero_le _, trivial⟩
+    · obtain ⟨a1, _, _⟩ := ga gs l hf c1 (by omega); exact ⟨.prim a1 rfl (.no (by decide) (by decide) (by decide) (by decide)), Nat.zero_le _, trivial⟩
+    · obtain ⟨a1, a2, _⟩ := ga gs l hf c1 (by omega); obtain ⟨s, g, e, q⟩ := a2 0 _ rfl
+      have hd : gs.headD zero = g := by cases gs with | nil => cases e | cons => cases e; rfl
+      exact ⟨.prim a1 rfl (.no (by decide) (by decide) (by decide) (by decide)), by rw [hd]; simpa [size] using q, trivial⟩
+    · have t := val_top ((gs.headD zero).1 + 1, (gs.headD zero).2) l p
+      obtain ⟨a1, a2, _⟩ := ga gs l hf c1 (by omega); obtain ⟨s, g, e, q⟩ := a2 0 _ rfl
+      have hd : gs.headD zero = g := by cases gs with | nil => cases e | cons => cases e; rfl
+      rw [hd] at t hm ⊢; simp only [size] at q; have v1 : val (g.1 + 1, g.2) p = val g p + 1 := by simp only [val]; omega
+      exact ⟨.prim a1 rfl (.push (show _ < 2 ^ 21 by omega)), by rw [v1]; simp only [size, List.length_append, List.length_singleton]; omega, trivial⟩
   | _, _, _, .call a h1 h2 b, 0, _, _, _, _, _, hc, _ => by cases hc
   | _, _, _, .call (vs := vs) a h1 h2 b, n + 1, G, p, r, m, hf, hc, hm => by
     have ga := growL a n G p; have gb := grow b deep
