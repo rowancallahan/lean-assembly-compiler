@@ -23,7 +23,7 @@ for l in L[1:]:
     k, *r = l.split('\t'); T[k] = (dict(zip(C, r[0].split())), r[1], r[2][len('in place: '):]) if len(r) > 1 else None
 assert T.keys() == P.keys()
 # ---- 1
-A = [k for k in P if k[0] in 'abc']; assert len(A) == 49 and all(T[k] for k in A), [k for k in A if not T[k]]
+A = [k for k in P if k[0] in 'abc']; assert len(A) == 51 and all(T[k] for k in A), [k for k in A if not T[k]]
 yes = [k for k in P if T[k] and T[k][0]['123'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
 def run(k):
     o = {}
