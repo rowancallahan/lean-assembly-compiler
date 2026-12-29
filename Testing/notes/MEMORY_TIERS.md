@@ -141,6 +141,7 @@ Until somebody does, the theorem says nothing about that program on inputs where
 
 * **Who guarantees that nobody else uses the list? nano, at the call**, by tier 1 or by the counter of tier 2. The routine's proof may rely on it: `DefR` says that a list given to the routine is not the same block as another argument.
 * **Two lent lists may be the same block.** Then the proof has to deal with it. This is the "overlapping memory never causes a problem" that you asked for, and it is part of the statement.
+  `swap01` below does not show this case. It needs a second worked example, for instance `append a b`, a new list from two lent ones, proved also for `append a a`.
 * What the statement does not forbid is *reading* some other block of nano's memory. The result cannot depend on it, so no value is wrong.
 
 **Worked example (`Tier3.lean`):** `swap01` exchanges the first two numbers of a list. Plain definition: `| x :: y :: r => y :: x :: r | b => b`. By hand: one test, two loads, two stores. The field `value` is proved (`swap_value`, 60 lines).
@@ -177,3 +178,8 @@ nano reads text and has no proof checker. So:
 3. **Direct reads: may the headline get the premise `InBounds`?** I recommend: not yet. First let nano remove the tests that it can see are unnecessary. That needs no premise.
 4. **By-hand routines: refuse by default, and one switch that compiles them with a warning?** I recommend yes.
 5. **In which language are routines written: nano's own small instruction set, or real assembly for each machine?** I recommend nano's instruction set: one proof serves RISC-V, ARM and x86-64. Special instructions, such as vectors, would then have to wait.
+
+   **Real machine code for one machine can come later without changing this.** The field `value` stays as it is: it speaks about the Lean definition and the blocks, not about a machine. Only `code` gets a second form.
+   It says the same about x86-64 code, against the Kraken model, or about ARM code, against the DeepMind model: started where nano calls the routine, it does what `run` says and returns with nano's registers and stack intact.
+   The translator for that machine then puts these bytes where it would otherwise translate nano's own code for the routine, and its proof uses the new `code` at that one place. **Every other machine runs the plain Lean definition**, which nano compiles as always, so the program gives the same value everywhere.
+   The price: one proof per routine and machine, and a model that knows the instruction (a vector instruction that Kraken does not have must first be added there, which is not ours to change). x86-64 would come first, then ARM.

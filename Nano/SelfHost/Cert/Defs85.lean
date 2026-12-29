@@ -27,7 +27,7 @@ theorem ok_500 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_501 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 501) :
     Spec501 inp (defMean inp κC ms PC.d501) := by
   intro a0 a1 a2 a3
-  refine defMean_den (C.o9 a0 a1 a2 a3) PC.b501 ([.b a0, .b a1, .b a2, .w a3] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.o9 a0 a1 a2 a3) PC.b501 ([.b a0, .b a1, .b a2, .w a3] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b501
   den_unfold
   den

@@ -5070,6 +5070,7 @@ def o9 (s f t : Buf) (o : UInt64) : UInt64 :=
      let p := bget t a;
      if o < p then bget t (a + 2 + p + o) else 4)
   else if c == 5 then (if o < bget s 2 then bget f o else 4)
+  else if c == 6 then (if o < o1 s 7 then (let k := bget f (o1 s 6 + o); if k == 2 then 3 else k) else 4)
   else if o + 1 < bget s 2 then (let k := bget f (o + 1); if k == 2 then 3 else k) else 4
 
 /-- `OwnSpec.ok1`: entry e may reach destination d (1 = yes) -/
@@ -5114,6 +5115,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
     let u := (if x < p then
       (if k == 2 then (if d == 1 then 1 else 2)
        else if k == 1 then 1
+       else if c == 6 then k
        else if d == 0 then 0
        else if c == 0 then 0
        else if g == 0 then k else g)
@@ -5156,7 +5158,7 @@ def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf �
       let m := bget s 8;
       let y := bget s 6 + x;
       if e < 4 then
-        (if e < 2 then o15 n s f v (q + 1) b r else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f v (q + 1) b r)
+        (if e < 2 then o15 n s f v (q + 1) b r else if e == r then o15 n s f v (q + 1) b r else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f v (q + 1) b r)
       else if k == 0 then o15 n s f (bset v q 0) (q + 1) b r
       else if k == 1 then
         (if o7 s f x == 0 then o15 n s (bset f y 1) (bset v q 1) (q + 1) b r
@@ -5224,10 +5226,7 @@ def o19 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, v, q, b => v
   | n + 1, v, q, b =>
     if q < b then
-      let e := bget v q;
-      if e < 4 then o19 n v (q + 1) b
-      else if (e &&& 3) == 0 then o19 n (bset v q 0) (q + 1) b
-      else o19 n (bset v q 1) (q + 1) b
+      o19 n (bset v q (bget v q &&& 3)) (q + 1) b
     else v
 
 /-- push the n words t[a + j ..] (a callee's result kinds) as entries -/
@@ -5327,7 +5326,7 @@ def o29 (s f v t : Buf) : Buf × Buf :=
   let a := o1 s 4;
   let b := bget s 7;
   let p := o1 s 6;
-  let w := (if c == 1 then 2 else if c == 2 then o11 p else if c == 3 then bget t (bget t p) else if c == 5 then bget s 2 else bget s 2 - 1);
+  let w := (if c == 1 then 2 else if c == 2 then o11 p else if c == 3 then bget t (bget t p) else if c == 5 then bget s 2 else if c == 6 then o1 s 7 else bget s 2 - 1);
   if bget s 8 == 0 then
     (if c == 0 then
       (let (s1, f1) := o17 16777216 s f v t a b;
@@ -5358,7 +5357,9 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
     (let g := o1 s 0;
      let d := o1 s 1;
      let r := bset (bset s 0 (i + 2)) 11 2;
-     if g < 6 then (o3 r 6 e 0 0 0, (f, v)) else if g == 10 then (o3 r 6 e 0 0 0, (f, v)) else (o2 r 1 (d + e - 1), (f, v)))
+     if g < 6 then (if g == 5 then (if o1 r 2 == 0 then
+        (let p := o1 r 6; let q := o1 r 7; if bget r 6 < p + q then (o5 r, (f, v)) else (o3 r 6 e 6 p q, (f, v)))
+       else (o3 r 6 e 0 0 0, (f, v))) else (o3 r 6 e 0 0 0, (f, v))) else if g == 10 then (o3 r 6 e 0 0 0, (f, v)) else (o2 r 1 (d + e - 1), (f, v)))
   else if c == 8 then
     (if e < bget s 13 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v))
      else if e == bget s 13 then
