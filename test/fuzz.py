@@ -57,7 +57,7 @@ def case(i):
 def limits():      # at the limit of 900000 bytes, and one more: a file, the files of `cat` together (4 more for each), an output
     size = lambda n: (b"a line of some letters\n" * 40000)[:n]; ok = 900000
     for x, y, c in (ok, 0, "wc < a"), (ok + 1, 0, "wc < a"), (ok, 0, "cat a | wc"), (ok + 1, 0, "cat a"), (500000, 399996, "cat a b.txt | wc"), (500000, 399997, "cat a b.txt | wc"), (ok - 4, 0, "cat a b.txt c | wc -c"), (ok - 8, 0, "cat a b.txt c"), (ok - 8, 1, "cat a b.txt c"), (ok, 0, "cat a b.txt"), (ok, 1, "cat a nix"), \
-        (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
+        (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"), (ok, 0, "sort < a | wc"), (ok - 1, 0, "sort < a | wc"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
     for lines, b in (100000, b"\n"), (100001, b"\n"), (100000, b"b\na\n"), (100001, b"b\na\n"), (450000, b"a\n"):      # `sort` takes 100000 lines, also with ten words, whose number is a 10 like the newline; and answers that get far too long
         for c in "sort a", "sort -r a", "sort " + "-r " * 10 + "< a", "cat a | sort -u | wc", "sort -n a | head", "grep -n a a": yield 60, 20, {"a": (b * lines)[:2 * lines if len(b) > 1 else lines]}, c.encode() + b"\r"
 def ours(c):

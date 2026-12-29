@@ -82,7 +82,7 @@ def ask (x : List UInt8) (p n k t c : UInt64) (o : List UInt8) : List UInt8 :=
 def name (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   if i < g x 19 then ask x 10 (1 + 11 * i) 0 0 (g x 10) (cp x (nAM x + 1) (qUE x + 1) (11 * i) (pk x (qUE x) i (ce x 18 i o)))
   else ask x (if g x 17 == 1 then 10 else 8) (1 + 11 * g x 19) 0 0 (g x 10) (cp x (nAM x) (qUE x) (1 + 11 * g x 19) (ce x 18 i o))
--- an answer of fat, dir
+-- an answer of fat, dir. A file is read before it is compared with the room there is (at f == 17), so that an unreadable one is always called that
 def got (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := g x 1;
   let k := rd x 384;
@@ -93,7 +93,7 @@ def got (x : List UInt8) (o : List UInt8) : List UInt8 :=
     (if 1048576 < n + 10 then fail x (g x 10) o else nxt x 14 (oUT x) 8 (run x 13 (n + 10) (cp x (oUT x + 1) 11 (n - 1) (cp x (nAM x + 1 + 11 * g x 18) 0 11 o)))) else
   if g x 17 == 1 then
     (if 1048577 < n then fail x (g x 10) o else nxt x 15 0 0 (run x 12 (n - 1) (cp x (oUT x + 1) 0 (n - 1) o))) else
-  if g x 13 < b4 x 386 then big x o else if 100000 < n then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 (b4 x 386) o)
+  if 900000 < b4 x 386 then big x o else if 100000 < n then fail x (g x 10) o else nxt x 16 (oUT x) n (ce x 46 (b4 x 386) o)
 -- the sector s goes behind the question
 def more (x : List UInt8) (s c : UInt64) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
@@ -244,6 +244,6 @@ def m (x : List UInt8) : List UInt8 :=
   if f == 14 then (if g x 0 == 0 && rd x 384 == 1 then name x (g x 18 + 1) [] else fail x (g x 10) []) else
   if f == 15 then (if g x 0 != 0 then fail x (g x 10) [] else if g x 13 < n then big x [] else found x n (cp x (oUT x) (g x 14) n [])) else
   if f == 16 then nxt x 17 0 0 (file (len' x) x 390 (len x) 0 (rd x 385 * 512) (ce x 2 0 [])) else
-  if f == 17 then (if g x 2 != 0 then fail x (g x 10 + 100000000) [] else found x (g x 46) []) else
+  if f == 17 then (if g x 2 != 0 then fail x (g x 10 + 100000000) [] else if g x 13 < g x 46 then big x [] else found x (g x 46) []) else
   if f == 18 then (let k := upto (len' x) x 10 384 640 - 384; look x k 2 500000 (tXT x) (cp x (tOD x) (pTH x) k [])) else
   if f == 19 then part x [] else halt x []
