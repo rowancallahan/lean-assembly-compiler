@@ -68,7 +68,6 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 > If nano's compiler for x86-64 gives `code` for this text, and `code` is started as described with enough memory, it ends with exactly what our Lean function gives for the input.
 
 Missing:
-1. For `step` and `drive`: the kernel's check that nano reads the text as this program (more than 12 GB; one stage of the tool, `desugars`, runs the whole text at once). It is a hypothesis there, `text`; so is the size of the memory.
-2. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
-3. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list`, `tree` and the tools without `cat`. There it is a hypothesis. For `cat`, `fat`, `path`, `dir` and `once` it is proved, for every input.
-4. That the code is started as described. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.
+1. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
+2. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list`, `tree` and the tools without `cat`. There it is a hypothesis. For `cat`, `fat`, `path`, `dir` and `once` it is proved, for every input.
+3. That the code is started as described. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.

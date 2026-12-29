@@ -157,7 +157,7 @@ theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R
       · exact q
       · exact ih k (by omega) (N + 1) r1 r' (by omega) ⟨w', q1, al⟩ g st'
     · rw [D] at h1; exact from_rest nc n _ r' _ h1 h2 V st
-/-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text (for `step` with one fact about its text that is only computed). `tools` is not proved, but tested: a tool gives up only if its output is too long, or `sort` has more than 100000 lines -/
+/-- **the texts `src k` mean our functions**: what a program gives, if it gives anything, is what our Lean function says. For each program this is the theorem `gives` that code/x86.sh makes from nano's proof of its text. `tools` is not proved, but tested: a tool gives up only if its output is too long, or `sort` has more than 100000 lines -/
 structure Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop where
   step : ∀ x l, semOf (src 0) (comp 0) x = some l → l = Step.m x
   cat : ∀ x l, semOf (src 1) (comp 1) x = some l → l = Tool.cat.m x

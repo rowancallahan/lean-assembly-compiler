@@ -49,7 +49,7 @@ In `check` mode it took all 19 programs as they are; no refusal. `sha256sum` (5.
 
 | wanted | smallest example | what happened |
 |---|---|---|
-| the kernel's check of a long text | `nano/step.lean`, 20 KB; 8 KB (`dir`) pass in 90 s | out of memory above 12 GB. Most likely in the stage `desugars`, which is one theorem for the whole text, while the lexer goes in pieces: memory grows only after the time the lexer needs |
+| the kernel's check of a long text | `nano/step.lean`, 24 KB; 8 KB (`dir`) pass in 90 s | out of memory above 15 GB. The cause is the stage `desugars`, one theorem for 17 passes. Each pass on its own, with its result written out, takes the kernel at most 26 s and 5.5 GB for `drive.lean`; so `code/Reads.lean` (36 lines) replaces this one step by 17 theorems and one that puts them together (`ds_of`), and the kernel now checks both long texts, in 6 and 8 minutes, below 6 GB. nano's `TextCheck.lean` could do the same for every program |
 | `gen` mode for programs that `check` takes | a loop with `b n x (i + 1) (if i == 3 && i < 9 then put o 1 else o)`; without the `&&` it passes. Found in `bar` of `nano/pixels.lean` and `caps` of `nano/path.lean` | "nano's front end rejects the generated text: num" |
 | a theorem about functions that are already in a module | `nano_prove` after `import ProgramStep` | "no Lean def for nano's `dash`": it looks only at functions of the same file. `code/Same.lean` proves that its copy is ours |
 | a number for the work memory | `spaceC`, the exact threshold, is defined by the run of a model; there is no way to get a number for all inputs | `code/Space.lean`: a checker on the parsed program and the theorem that it is right (`work_memory`), 340 lines. It takes our 12 programs with `reads` as they are. It knows nothing about ours, and would fit into nano |
@@ -68,6 +68,5 @@ The base of the newest start is machine code that calls nano's programs, proved 
 | nano's library and a program's own theorems in one file | `import Nano.Main.Prelude` beside a copy of the prelude: "environment already contains `len'`" | all proofs are checked a second time over nano's compiled prelude (`code/base.sh`), four minutes. Names in a namespace would save this |
 | theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 19 statements into one structure, is left to the reader |
 | what a compiled program means, as a function | `Sem κC p x`, with `pOf`, `memoryNeeded` | `semOf` in `code/Sem86.lean`, and `gives_of`: with the tool's `computes` and `reads` it is our function |
-| the kernel's check of `drive.lean`, 20 KB | as for `step` | out of memory at 15 GB; `text` is a hypothesis |
 
 An assembler in Lean (`start/base.lean`, 60 lines) with proofs over its instructions instead of its bytes (`proofs/Machine.lean`, `code/Bytes.lean`) could serve nano as well: for its own start code and for calls between programs. That would be new text for the Apache repository, not a copy from here.

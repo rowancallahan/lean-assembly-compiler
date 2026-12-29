@@ -11,9 +11,7 @@ export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/bui
 (cd "$H" && lean -o "$D/Sem86.olean" Sem86.lean)
 one() { set -euo pipefail; p=$1; N=$(cat "$D/$p.d/name"); s=$(date +%s)
   A="(started : StartCorrect x86K start call code.code input) (mapped : LoaderMaps X86Executable X86Writable start call code.code)"
-  if [ $p = step ] || [ $p = drive ]; then T="(text : ExprSpec.emitXs NanoUser.nano.src = .ok NanoUser.nano.table)" C="(capacity : NoCap NanoUser.nano.src input)" M="spaceC NanoUser.nano.src input" U="code_computes text" cap=capacity mem=memory R=text W=text
-  else T= W= R=NanoUser.nano.reads M=33555255 U=code_computes mem="Nat.le_trans (NanoUser.nano.work_memory input) (Nat.le_trans (by decide) memory)"
-    if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi; fi
+  if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
   # its field of `Meant`, word for word from System.lean, and its number, which must be its place in base.lean's list
   F=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p : //p"); [ -n "$F" ]; k=$(sed 's/.*(src \([0-9]*\)).*/\1/' <<< "$F"); [ "$(sed -n 's/^def names .*:= \[\(.*\)\]$/\1/p' "$H/../start/base.lean" | tr -d '" ' | cut -d, -f$((k + 1)))" = $p ] || { echo "BAD  $p: its place"; exit 1; }
   cat > "$D/x86_$p.lean" <<X
@@ -21,17 +19,17 @@ import End_$p
 import Sem86
 open ExprSpec NanoMain Proven.Top Proven.Top.Alloc
 /-- **the code for $p computes \`$N.m\` on x86-64** -/
-theorem on_x86 $T (code : CompiledA) (input : List UInt8) (start : x86K.State) (call : Call) (compiled : X86K.compileNanoX86 (SrcC.mk NanoUser.nano.src) = some code)
+theorem on_x86 (code : CompiledA) (input : List UInt8) (start : x86K.State) (call : Call) (compiled : X86K.compileNanoX86 (SrcC.mk NanoUser.nano.src) = some code)
     $A
-    $C (memory : $M ≤ call.workLength) (fits : ($N.m input).length ≤ call.outputLength) : ∃ finish, Finishes x86K start call ($N.m input) finish :=
-  $U x86K X86Executable X86Writable X86K.compileNanoX86 X86K.C_correct_release_x86K code input start call ⟨compiled, $cap, started, mapped, by rw [Space.gen_space compiled]; exact $mem, fits⟩
+    $C (memory : 33555255 ≤ call.workLength) (fits : ($N.m input).length ≤ call.outputLength) : ∃ finish, Finishes x86K start call ($N.m input) finish :=
+  code_computes x86K X86Executable X86Writable X86K.compileNanoX86 X86K.C_correct_release_x86K code input start call ⟨compiled, $cap, started, mapped, by rw [Space.gen_space compiled]; exact Nat.le_trans (NanoUser.nano.work_memory input) (Nat.le_trans (by decide) memory), fits⟩
 /-- **what the code for $p gives is what \`$N.m\` says**: its part of \`Bytes.Meant\` in code/System.lean -/
-theorem gives $T (comp : CompiledA) (x l : List UInt8) (h : Bytes.semOf NanoUser.nano.src comp x = some l) : l = $N.m x := by
-  rw [← NanoUser.m.same]; exact Bytes.gives_of NanoUser.nano.computes $R h
+theorem gives (comp : CompiledA) (x l : List UInt8) (h : Bytes.semOf NanoUser.nano.src comp x = some l) : l = $N.m x := by
+  rw [← NanoUser.m.same]; exact Bytes.gives_of NanoUser.nano.computes NanoUser.nano.reads h
 open Bytes in
 /-- the field of \`Meant\` itself, if this is the text -/
-theorem field $T (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F := by
-  rw [this]; exact fun x l h => gives $W _ x l h
+theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F := by
+  rw [this]; exact fun x l h => gives _ x l h
 #print axioms on_x86
 #print axioms gives
 #print axioms field
