@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `cat` gets over nano's limit of 2^21 bytes, for any input of up to 2^20, whatever sizes it claims
+`Cap.Ev`: nano's term has this value, and each `put` was made to a list below the limit. -/
+section
+open ExprSpec NanoMain Proven.Top Proven.Top.Alloc
+noncomputable abbrev CatP : Prog := progOf NanoUser.nano.table
+theorem yes {env : List V} {c : X} {q q' : Bool} (h : Cap.EvB CatP env c q) (hq : q = q') : Cap.EvB CatP env c q' := hq ▸ h
+theorem rd_ev {env : List V} {a b : X} {x : List UInt8} {i : UInt64} (h : Cap.Ev CatP env a (.l x)) (h' : Cap.Ev CatP env b (.w i)) : Cap.Ev CatP env (apps (.c "rd" []) [a, b]) (.w (rd x i)) :=
+  .prim (.cons h (.cons h' .nil)) rfl (.no (by decide) (by decide) (by decide) (by decide))
+theorem next {i e : UInt64} (h : i < e) : (i + 1).toNat = i.toNat + 1 := by
+  have := UInt64.lt_iff_toNat_lt.1 h; have := e.toNat_lt; rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+theorem copy_len (n : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (NanoUser.copy n x i e o).length ≤ o.length + min n (e.toNat - i.toNat) := by
+  induction n with
+  | zero => intro x i e o; exact Nat.le_add_right _ _
+  | succ n ih =>
+    intro x i e o; rw [NanoUser.copy]; split
+    · rename_i h; have := ih x (i + 1) e (put o (rd x i)); rw [next h] at this; have := UInt64.lt_iff_toNat_lt.1 h
+      simp only [put, List.length_append, List.length_singleton] at *; omega
+    · omega
+theorem copy_ev (n : Nat) : ∀ (env : List V) (as : List X) (x : List UInt8) (i e : UInt64) (o : List UInt8), o.length + min n (e.toNat - i.toNat) ≤ 2 ^ 21 →
+    Cap.EvL CatP env as [.n n, .l x, .w i, .w e, .l o] → Cap.Ev CatP env (apps (.c "copy" []) as) (.l (NanoUser.copy n x i e o)) := by
+  induction n with
+  | zero => intro env as x i e o _ hs; exact .call hs rfl rfl (.natZ (.bv rfl) (.bv rfl))
+  | succ n ih =>
+    intro env as x i e o hl hs; rw [NanoUser.copy]
+    refine .call hs rfl rfl (.natS (.bv rfl) ?_)
+    by_cases h : i < e
+    · rw [if_pos h]; have q := UInt64.lt_iff_toNat_lt.1 h
+      refine .iteT (yes (.lt (.bv rfl) (.bv rfl)) (decide_eq_true h)) (ih _ _ x (i + 1) e _ ?_ (.cons (.bv rfl) (.cons (.bv rfl) (.cons (.bin rfl (.bv rfl) .litU) (.cons (.bv rfl) (.cons
+        (.prim (.cons (.bv rfl) (.cons (rd_ev (.bv rfl) (.bv rfl)) .nil)) rfl (.put (show _ < 2 ^ 21 by omega))) .nil))))))
+      rw [next h]; simp only [put, List.length_append, List.length_singleton]; omega
+    · rw [if_neg h]; exact .iteF (yes (.lt (.bv rfl) (.bv rfl)) (decide_eq_false h)) (.bv rfl)
+theorem size_ev {env : List V} {as : List X} {x : List UInt8} {i : UInt64} (hs : Cap.EvL CatP env as [.l x, .w i]) : Cap.Ev CatP env (apps (.c "size" []) as) (.w (NanoUser.size x i)) :=
+  .call hs rfl rfl (.bin rfl (.bin rfl (.bin rfl (.bin rfl (.bin rfl (.bin rfl (rd_ev (.bv rfl) (.bv rfl)) .litU) (rd_ev (.bv rfl) (.bin rfl (.bv rfl) .litU))) .litU) (rd_ev (.bv rfl) (.bin rfl (.bv rfl) .litU))) .litU) (rd_ev (.bv rfl) (.bin rfl (.bv rfl) .litU)))
+theorem size_lt (x : List UInt8) (i : UInt64) : (NanoUser.size x i).toNat < 2 ^ 32 := by
+  have b : ∀ j, (rd x j).toNat < 256 := fun j => by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
+  have b0 := b i; have b1 := b (i + 1); have b2 := b (i + 2); have b3 := b (i + 3)
+  unfold NanoUser.size; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at *; omega
+theorem go_ev (n : Nat) : ∀ (env : List V) (as : List X) (x : List UInt8) (i : UInt64) (o : List UInt8), x.length ≤ 2 ^ 20 → (i.toNat < x.length → o.length + (x.length - i.toNat) + x.length ≤ 2 ^ 21) →
+    Cap.EvL CatP env as [.n n, .l x, .w i, .l o] → Cap.Ev CatP env (apps (.c "go" []) as) (.l (NanoUser.go n x i o)) := by
+  induction n with
+  | zero => intro env as x i o _ _ hs; exact .call hs rfl rfl (.natZ (.bv rfl) (.bv rfl))
+  | succ n ih =>
+    intro env as x i o hx hl hs; rw [NanoUser.go]
+    have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+    have lt : i < len x ↔ i.toNat < x.length := by rw [UInt64.lt_iff_toNat_lt, ln]
+    have lev : ∀ {env' : List V} {a : X}, Cap.Ev CatP env' a (.l x) → Cap.Ev CatP env' (apps (.c "len" []) [a]) (.w (len x)) := fun h => .prim (.cons h .nil) rfl (.len (by omega))
+    refine .call hs rfl rfl (.natS (.bv rfl) ?_)
+    by_cases h : i < len x
+    · rw [if_pos h]; have q := lt.1 h; have hl := hl q; have s := size_lt x i
+      have a4 : (i + 4).toNat = i.toNat + 4 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+      have as' : (i + 4 + NanoUser.size x i).toNat = i.toNat + 4 + (NanoUser.size x i).toNat := by rw [UInt64.toNat_add, a4]; omega
+      have cl := copy_len (len' x) x (i + 4) (i + 4 + NanoUser.size x i) o; rw [a4, as'] at cl; simp only [len'] at cl
+      refine .iteT (yes (.lt (.bv rfl) (lev (.bv rfl))) (decide_eq_true h)) (ih _ _ x _ _ hx ?_ (.cons (.bv rfl) (.cons (.bv rfl) (.cons (.bin rfl (.bin rfl (.bv rfl) .litU) (size_ev (.cons (.bv rfl) (.cons (.bv rfl) .nil)))) (.cons
+        (copy_ev (len' x) _ _ x (i + 4) (i + 4 + NanoUser.size x i) o ?_ (.cons (.prim (.cons (.bv rfl) .nil) rfl (.len (by omega))) (.cons (.bv rfl) (.cons (.bin rfl (.bv rfl) .litU) (.cons (.bin rfl (.bin rfl (.bv rfl) .litU) (size_ev (.cons (.bv rfl) (.cons (.bv rfl) .nil)))) (.cons (.bv rfl) .nil)))))) .nil)))))
+      · intro r; rw [as'] at r ⊢; simp only [len']; omega
+      · rw [a4, as']; simp only [len']; omega
+    · rw [if_neg h]; exact .iteF (yes (.lt (.bv rfl) (lev (.bv rfl))) (decide_eq_false h)) (.bv rfl)
+/-- **no list of `cat` gets too long** -/
+theorem cat_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : NoCap NanoUser.nano.src x :=
+  noCap_of NanoUser.nano.reads (by omega) (r := .l (NanoUser.m x)) (.call (.cons (.bv rfl) .nil) rfl rfl
+    (go_ev (len' x) _ _ x 1 (put [] 0) hx (by simp only [put, List.nil_append, List.length_singleton, UInt64.reduceToNat]; omega)
+      (.cons (.prim (.cons (.bv rfl) .nil) rfl (.len (by omega))) (.cons (.bv rfl) (.cons .litU (.cons (.prim (.cons .nil (.cons .litU .nil)) rfl (.put (by decide))) .nil))))))
+/-- **`cat`, without a condition on lists, and with a number for the memory.** `space`: the compiler reports nano's work bound, as nano's own do. The input has at most 2^20 bytes because `StartCorrect` says so. -/
+theorem cat_runs (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (correct : CompileCorrectLoaded machine executable writable compile)
+    (space : ∀ c x, compile (SrcC.mk NanoUser.nano.src) = some c → memoryNeeded c x = spaceC NanoUser.nano.src x)
+    (code : CompiledA) (input : List UInt8) (start : machine.State) (call : Call) (compiled : compile (SrcC.mk NanoUser.nano.src) = some code) (started : StartCorrect machine start call code.code input)
+    (mapped : LoaderMaps executable writable start call code.code) (memory : 16777431 ≤ call.workLength) (fits : (Tool.cat.m input).length ≤ call.outputLength) : ∃ finish, Finishes machine start call (Tool.cat.m input) finish :=
+  code_computes machine executable writable compile correct code input start call ⟨compiled, cat_fits input started.inputSmall, started, mapped, by rw [space _ _ compiled]; exact Nat.le_trans (NanoUser.nano.work_memory input) memory, fits⟩
+end
+#print axioms cat_runs

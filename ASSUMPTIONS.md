@@ -8,7 +8,12 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
    - That nano's compiler for x86-64 is correct in this sense. This is nano's own theorem (`C_correct_release_x86K`, Kraken's model); it is not built or checked in this branch.
    - `compile text = some code`: that the bytes in the `.efi` file are what this compiler, as a Lean function, gives for the text. They are made by running nano's compiled compiler. Tested only so far: the commits 5850fd92 and cda6fcdf of nano give the same bytes for all 13 programs.
    - For `step` alone: that nano reads its text as the program of the theorem (hypothesis `text`). nano's reader has computed this, but not in the kernel, which would need more than 12 GB.
-   - The conditions of nano's theorem, for every input that comes: enough work memory, no list over its capacity, the code and the input loaded where it says. No bound is proved for any of our programs. If one stops, for example `sort` with too many lines, the machine halts with `STOP`.
+   - The conditions of nano's theorem, for every input that comes:
+     - *Enough work memory.* Proved for the 12 programs without `step` (`code/Space.lean`): each needs at most 33554807 bytes, whatever the input is, if the compiler is one of nano's `compileGen` (`gen_space`). `boot.c` gives 384 MiB. That the compiler for x86-64 is one of these was read in nano's file, not checked here. For `step` there is no bound yet.
+     - *No list over its capacity* of 2^21 bytes. Proved for `cat` alone (`cat_fits`), for every input of up to 1 MiB, also with sizes in it that lie. For the others it is open; a hostile disk could break it in `dir` until 2026-12-29.
+     - The code and the input are loaded where the theorem says: C and assembly.
+
+     If a program stops, for example `sort` with too many lines, the machine halts with `STOP`.
 3. The C: `start/loop.h` calls the programs and hands their answers on; `start/boot.c` gives them memory, reads the sectors that they ask for, copies pixels. It draws only the rows of cells that changed, so what theorem 1 says of the pixels needs the older rows to be still there. The font in the `.efi` file is the one of the theorem: compared by `test/font.sh`. Tested in QEMU.
 4. The specification says what we want. It is short so that a person can read it.
 
