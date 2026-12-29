@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""planted.py WORKDIR: twelve mistakes in the stage, one at a time (after build.py WORKDIR): each must be noticed by programs/, by the check in the compiler, by a
+"""planted.py WORKDIR [NAME..]: twelve mistakes in the stage, one at a time (after build.py WORKDIR): each must be noticed by programs/, by the check in the compiler, by a
 block left over or by a lack of memory; none may give a wrong value.  Run from the repo root."""
 import glob, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-W = os.path.abspath(sys.argv[1]); H = os.path.dirname(os.path.abspath(__file__)); s = open(W + '/new.lean').read(); FS = sorted(glob.glob(H + '/programs/*.lean')); assert len(FS) == 27
+W = os.path.abspath(sys.argv[1]); H = os.path.dirname(os.path.abspath(__file__)); s = open(W + '/new.lean').read(); FS = sorted(glob.glob(H + '/programs/*.lean')); assert len(FS) == 28
 M = {'free before although named':("w49 e g h q (w8 16777216 x q i j)","w49 e g h q 0"),
  'result freed':("w9 16777216 v (4 * q + 5) a (bget s 7) ^^^ 1","1"),
  'parameters forgotten':("(if k == 0 then 0 else if p == 1 then 1 else","(if k == 0 then 0 else if p == 1 then 0 else"),
@@ -23,5 +23,6 @@ def one(kv):
     r = subprocess.run(['python3', H + '/compare.py', W, P, *FS], capture_output=True, text=True); assert r.stdout, r.stderr[-500:]
     assert 'WRONG VALUE' not in r.stdout, (k, r.stdout); m = int(re.search(r'leave blocks: (\d+)', r.stdout)[1]) + r.stdout.count('OUT OF MEMORY '); assert m > 0, (k, 'not noticed')
     print(f'{k}: noticed by {m}', flush=True)
-with ThreadPoolExecutor(2) as e: list(e.map(one, M.items()))
+only = sys.argv[2:] or list(M); assert set(only) <= set(M)
+with ThreadPoolExecutor(2) as e: list(e.map(one, [(k, M[k]) for k in only]))
 print('planted: OK')
