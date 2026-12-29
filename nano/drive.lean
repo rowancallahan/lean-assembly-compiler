@@ -167,7 +167,7 @@ def screen (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let w := l4 x 392 * 4;
   let f := rd x 408;
   let j := rd x 409;
-  if f == 0 || j == 0 || 1 < l4 x 396 || 65536 < w || l4 x 400 < w * h || w < l4 x 384 * 4 || l4 x 384 / f < 47 || h / j < 16 then halt x o else
+  if f == 0 || j == 0 || 1 < l4 x 396 || 65536 < w || 65536 < h || l4 x 400 < w * h || w < l4 x 384 * 4 || l4 x 384 / f < 47 || h / j < 16 then halt x o else
   let c := least x (l4 x 384 / f - 2) 253;
   let r := least x (h / j) 255;
   let s := 10 + r * (c + 2) * 2;
