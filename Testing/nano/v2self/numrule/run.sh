@@ -92,7 +92,7 @@ natplant late '| .lit => some .nt | t => tyShape t' '| .lit => some .uw | t => t
 natplant pred '    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)' '    | some (slot, .fuel) => some (.loc slot 1, .s .uw, r, nx)'
 T=$'              match findEnv cx.env fn with\n              | some (_, .fuel) =>\n                (pArgs f cx (sps.drop cx.sj) r1 nx0).'
 natplant cnt "${T}bind" "${T/(_, .fuel)/(_, .fuel) | some (_, .sh .nt)}bind"
-natplant ann 'then some (n, IDK, r1.drop 3) else none' 'then some (n, IDN, r1.drop 3) else none' Nano/Lexer/AscSpec.lean
+natplant ann '38, 0, 6, 14, 1, 97, 0, 8, 35, 7, 8, 35, 9' '38, 0, 6, 14, 1, 97, 0, 8, 3, 7, 8, 3, 9' Nano/Lexer/AscSpec.lean   # `let x : Nat := E` takes a UInt64
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'
