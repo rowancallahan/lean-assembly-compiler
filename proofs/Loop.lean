@@ -2,7 +2,7 @@
 import Answers
 /-! # The loop around nano/step.lean, and one command through it -/
 namespace Step
-/-! ## What start/loop.h does, as Lean definitions. That the C does this is an assumption. -/
+/-! ## The loop, as Lean definitions. That `drive` does this is proved in Runs.lean and Driven.lean. -/
 def big4 (l : List UInt8) : Nat := (l.getD 0 0).toNat * 16777216 + (l.getD 1 0).toNat * 65536 + (l.getD 2 0).toNat * 256 + (l.getD 3 0).toNat
 /-- the three parts of an output block: what is wanted, what belongs to it, the state -/
 def kind (o : List UInt8) : UInt8 := o.getD 0 0

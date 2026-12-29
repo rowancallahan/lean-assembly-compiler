@@ -217,9 +217,9 @@ theorem write_eq (n : Nat) : ∀ (t : Text) (l : List (List UInt8)) (x : List UI
       rw [if_neg (fun z => k (h2.1 z)), put_name (h4 k) hl q1]; simp
 /-! ## The list of the volumes -/
 def four (n : Nat) : List UInt8 := [n.toUInt8, (n / 256).toUInt8, (n / 65536).toUInt8, (n / 16777216).toUInt8]
-/-- what start/find.h passes on about a volume -/
+/-- what is passed on about a volume -/
 def info (D : Volume) : List UInt8 := (if D.reads then 1 else 0) :: (four D.bytes ++ four D.has ++ ((D.sector 0).drop 11).take 2 ++ ((D.sector 0).drop 32).take 4)
-/-- the question that start/find.h asks -/
+/-- the question to `path` -/
 def question (vs : List Volume) (path : Text) : List UInt8 := vs.length.toUInt8 :: ((vs.take 9).flatMap info ++ path)
 /-- a sector has 512 bytes, and the firmware's numbers have 32 bits -/
 def Sound (D : Volume) : Prop := (∀ s, (D.sector s).length = 512) ∧ D.bytes < 2 ^ 32 ∧ D.has < 2 ^ 32
@@ -546,7 +546,7 @@ theorem meaning_ok (n : Nat) (path : Text) (hp : path.length < 255) {k dir l} (h
         have o := ok _ _ h1 (by omega)
         exact ⟨by omega, by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
   exact key
-/-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
+/-- **What the loop finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.look vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.look vs path = none) ∨
     ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ Volumes.refused D = none ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D.sector l [] ∧

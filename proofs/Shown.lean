@@ -2,7 +2,7 @@
 import Runs
 /-! # Theorem 1, up to the cells: after any keys the loop shows the rows of `shown` -/
 namespace Step
-/-- the state that start/loop.h begins with -/
+/-- the state in the beginning -/
 def start (c r : UInt8) : List UInt8 := [c, r, 0, 5, 0, 0, 0, 0, 0, 0] ++ List.replicate (r.toNat * (2 * c.toNat + 4)) 0
 /-- the output block when the first key is wanted; `n`: rounds enough -/
 def begun (D : Disk) (n : Nat) (c r : UInt8) : List UInt8 := arounds D n (call [] (start c r))

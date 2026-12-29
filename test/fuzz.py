@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""fuzz.py OUTDIR LEANDIR N [SEED]: random sessions: the compiled programs under Linux (host.c, the same loop as in the firmware) against the specification itself, run by Lean: what is on the screen after every key. LEANDIR: where check.sh was. UNPROVEN test glue."""
+"""fuzz.py OUTDIR LEANDIR N [SEED]: random sessions: the compiled programs under Linux (firm.c, with the base of the firmware) against the specification itself, run by Lean: what is on the screen after every key. LEANDIR: where check.sh was. UNPROVEN test glue."""
 import os, random, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from reader import reads
@@ -60,13 +60,16 @@ def limits():      # at the limit of 900000 bytes, and one more: a file, the fil
         (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"), (ok, 0, "sort < a | wc"), (ok - 1, 0, "sort < a | wc"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
     for lines, b in (100000, b"\n"), (100001, b"\n"), (100000, b"b\na\n"), (100001, b"b\na\n"), (450000, b"a\n"):      # `sort` takes 100000 lines, also with ten words, whose number is a 10 like the newline; and answers that get far too long
         for c in "sort a", "sort -r a", "sort " + "-r " * 10 + "< a", "cat a | sort -u | wc", "sort -n a | head", "grep -n a a": yield 60, 20, {"a": (b * lines)[:2 * lines if len(b) > 1 else lines]}, c.encode() + b"\r"
+def pictures(files, cols, rows, k):      # what the compiled programs show, before the first key and after each
+    r = subprocess.run([O + "/host", O + "/w", files, str(cols), str(rows)], input=k, capture_output=True, timeout=60); z = 2 * rows * (cols + 2)
+    assert r.returncode == 0 and len(r.stdout) == z * (len(k) + 1), (r.stderr, files, cols, rows, k); return [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]
+numbers = lambda p: [int.from_bytes(b, "big") % (2 ** 61 - 1) for b in p]      # as Spec.lean gives them
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
         for n, b in fs.items(): os.makedirs(os.path.dirname(f"{d}/{n}"), exist_ok=True); open(f"{d}/{n[:-1]}.find" if n[-2:] == "//" else f"{d}/{n}" + ".ls" * n.endswith("/"), "wb").write(b)
-        r = subprocess.run([O + "/host", O + "/w", d, str(cols), str(rows)], input=k, capture_output=True, timeout=60)
-    z = 2 * rows * (cols + 2); assert r.returncode == 0, (r.stderr, c); assert len(r.stdout) == z * (len(k) + 1), c
-    p = [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]; truth(c, p); return [int.from_bytes(b, "big") % (2 ** 61 - 1) for b in p]
+        p = pictures(d, cols, rows, k)
+    truth(c, p); return numbers(p)
 def truth(c, p):      # what the reader is told is so: every picture shows what was typed, in this order, and nothing else as typed; and under `cat FILE` stands the file
     cols, rows, fs, k = c; typed = []; now = b""; seen = []
     for i, b in enumerate(p):

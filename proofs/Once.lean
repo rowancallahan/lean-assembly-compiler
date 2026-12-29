@@ -59,7 +59,7 @@ theorem m_eq (name : List UInt8) (hn : name.length = 11) (es : List (List UInt8)
   have : (count (len' (name ++ es.flatten)) (name ++ es.flatten) 11 0 == 1) = decide ((es.filter (has name)).length = 1) := by
     rw [eq', c]; simp
   unfold m; rw [this]; by_cases q : (es.filter (has name)).length = 1 <;> simp [q, put]
-/-- The loop of start/find.h over the names of a path, as defined here: `dir` for the names before it, then `once`. `rounds`: how often `dir` may be started. -/
+/-- The loop over the names of a path, as defined here: `dir` for the names before it, then `once`. `rounds`: how often `dir` may be started. -/
 def loop (D : Nat → List UInt8) (rounds : Nat) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
   match Dir.around D (l.take i) rounds [] with | some (some es) => m (l.getD i [] ++ es) = [1] | _ => false
 /-- **the loop is `once` of the specification**, on every disk -/

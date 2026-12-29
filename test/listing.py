@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""listing.py OUTDIR N [SEED]: `ls` and `cat` on disks made with mtools and then damaged, through the compiled programs and start/find.h under Linux, against a second reading of FAT32 in Python (from Microsoft's "FAT32 File System Specification", 1.03; the walk is nano's fat_model.py, written anew here for directories). UNPROVEN test glue."""
+"""listing.py OUTDIR N [SEED]: `ls` and `cat` on disks made with mtools and then damaged, through the compiled programs under Linux, against a second reading of FAT32 in Python (from Microsoft's "FAT32 File System Specification", 1.03; the walk is nano's fat_model.py, written anew here for directories). UNPROVEN test glue."""
 import os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from reader import reads

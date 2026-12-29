@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# faults.sh OUTDIR LEANDIR NANO, ONLY="dir list": those programs: plants mistakes in copies of the programs of nano/; fuzz.py, listing.py, qemu.py must notice each. OUTDIR is what build.sh and fuzz.py made; the ones in drive and swap only if its `host` is base.c. UNPROVEN test glue.
+# faults.sh OUTDIR LEANDIR NANO, ONLY="dir list": those programs: plants mistakes in copies of the programs of nano/; fuzz.py, listing.py, qemu.py must notice each. OUTDIR is what build.sh, host.sh and fuzz.py made. UNPROVEN test glue.
 set -euo pipefail
 H=$(cd "$(dirname "$0")/.." && pwd); O=$(cd "$1" && pwd); L=$(cd "$2" && pwd); N=$(cd "$3" && pwd); export H O L N
 one() { set -euo pipefail; f=$1 a=$2 b=$3; [[ " ${ONLY:-$f} " = *" $f "* ]] || exit 0; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; mkdir -p "$D/o/w"; cp -rL "$H/nano" "$H/start" "$H/test" "$D/"; cp -r "$O/w" "$O/spec" "$O/host" "$D/o/"; rm "$D/o/w/$f".*
   [ "$(grep -cF -- "$a" "$D/nano/$f.lean")" -ge 1 ] || { echo "BAD  $f: '$a' is not there"; exit 1; }
   python3 -c 'import sys; p, a, b = sys.argv[1:]; s = open(p).read(); open(p, "w").write(s.replace(a, b, 1))' "$D/nano/$f.lean" "$a" "$b"
-  if [ $f = step ]; then "$D/nano/build.sh" "$D/o" "$N" > "$D/log" && ! "$D/test/fuzz.py" "$D/o" "$L" 120 7 > "$D/log" 2>&1; elif [ $f = drive ] || [ $f = swap ]; then "$D/nano/build.sh" "$D/o" "$N" > "$D/log" && ! { "$D/test/fuzz.py" "$D/o" "$L" 120 7 && "$D/test/listing.py" "$D/o" 1000 7 && "$D/test/slow.py" "$D/o"; } > "$D/log" 2>&1; elif [ $f = tree ]; then "$D/nano/build.sh" "$D/o" "$N" > "$D/log" && ! { "$D/test/listing.py" "$D/o" 4000 7 && "$D/test/slow.py" "$D/o"; } > "$D/log" 2>&1; elif [ $f = dir ] || [ $f = list ] || [ $f = once ] || [ "$b" = 'rd x i != 94' ]; then "$D/nano/build.sh" "$D/o" "$N" > "$D/log" && ! "$D/test/listing.py" "$D/o" 8000 7 > "$D/log" 2>&1; elif [ $f = path ]; then "$D/nano/build.sh" "$D/o" "$N" > "$D/log" && ! { "$D/test/listing.py" "$D/o" 2000 7 && "$D/test/slow.py" "$D/o"; } > "$D/log" 2>&1; else "$D/start/build.sh" "$D/o" "$N" > "$D/log" && ! ONLY=small "$D/test/qemu.py" "$D/o" "$L" 1 1 "$N" > "$D/log" 2>&1; fi && grep -q "BAD\|STOP\|AssertionError" "$D/log" && echo "ok   noticed in $f: '$a' -> '$b'" || { echo "BAD  not noticed in $f: '$a' -> '$b'"; tail -3 "$D/log"; exit 1; }; }
+  notices() { case $f in      # fails if a test notices
+    step) "$D/test/fuzz.py" "$D/o" "$L" 120 7;;
+    drive | swap) "$D/test/fuzz.py" "$D/o" "$L" 120 7 && "$D/test/disks.py" "$D/o" "$L" 300 7 && "$D/test/listing.py" "$D/o" 1000 7 && "$D/test/slow.py" "$D/o";;
+    tree) "$D/test/listing.py" "$D/o" 4000 7 && "$D/test/slow.py" "$D/o";;
+    path) "$D/test/listing.py" "$D/o" 8000 7 && "$D/test/slow.py" "$D/o";;
+    pixels) ONLY=small "$D/test/qemu.py" "$D/o" "$L" 1 1 "$N";;
+    dir | list | once) "$D/test/listing.py" "$D/o" 8000 7;;
+    *) echo "BAD  $f: no test for it"; exit 1;; esac; }
+  "$D/start/build.sh" "$D/o" "$N" small > "$D/log" && "$D/test/host.sh" "$D/o" && ! notices > "$D/log" 2>&1 && grep -q "BAD\|STOP\|AssertionError" "$D/log" && echo "ok   noticed in $f: '$a' -> '$b'" || { echo "BAD  not noticed in $f: '$a' -> '$b'"; tail -3 "$D/log"; exit 1; }; }
 export -f one
 printf '%s\0' step 'p % 8 == 7' 'p % 8 == 6'  step 'if h ≤ n then' 'if h < n then'  step 'e - a < 200' 'e - a < 201'  step '900001 - y' '900000 - y' \
   step 'if b == 60 then (if s >>> 3 == 1 then (if s &&& 4 == 4' 'if b == 60 then (if s >>> 3 == 1 then (if 4 == 4'  step 'if z == 0 then' 'if z < 2 then'  step 'x p - 1) == 47' 'x p - 1) == 46'  step 't != 1 && t != 2 && rd x r' 't != 1 && rd x r'  step 'if k == 95 then e' 'if k == 94 then e'  dir 'dry n x b (k >>> 2) else 2' 'dry n x b (k >>> 2) else 0'  dir 'zer 16 x p == 1 then 2' 'zer 15 x p == 1 then 2'  dir '&&& 16 == 0 then 0 else di' '&&& 48 == 0 then 0 else di'  tree 'rd x i == 100 && dir' 'rd x i == 101 && dir'  tree 'e - 6 + (k - r) < 190' 'e - 6 + (k - r) < 191'  tree '0 < left || e + 1 == f && any' '1 < left || e + 1 == f && any'  tree 'x 92 r k == k' 'x 93 r k == k'  tree 'i j ≤ r then' 'i j < r then'  step 'if t == 9 then put o 47' 'if t == 8 then put o 47'  once 'x 11 0 == 1' 'x 11 0 != 0'  once '&&& 8 == 0' '&&& 9 == 0'  once 'alike 11 x' 'alike 8 x'  list '(b < 97 ||' '(b < 98 ||'  path 'rd x i != 92' 'rd x i != 94'  list 'rd x p == 0xE5' 'rd x p == 0xE4'  list '&&& 8 == 0' '&&& 9 == 0'  list 'b != 46' 'b != 45'  list '(s &&& 1) * 128' '(s &&& 1) * 64' \

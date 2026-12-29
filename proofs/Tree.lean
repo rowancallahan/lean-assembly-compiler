@@ -253,7 +253,7 @@ theorem m_eq (left room : Nat) (p : Text) (todo : List Text) (t : Option Text) (
     by_cases v : (ls.map (Find.line p)).flatten.length ≤ room ∧ ((todo = [] ∧ ls.filterMap (below p) = []) ∨ 0 < left)
     · rw [if_pos (by simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]; exact ⟨v.1, v.2.symm⟩), if_pos v, fit_all _ _ v.1]; simp [enc]
     · rw [if_neg (by simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]; exact fun z => v ⟨z.1, z.2.symm⟩), if_neg v]; simp [enc]
-/-! ## The loop of start/find.h -/
+/-! ## The loop around `tree` -/
 /-- `todo`: paths, each with a newline. The program is started for the first one; what it writes begins with the ones to come, up to the 0. -/
 def loop (ls : Text → Option Text) (slow : Nat → Bool) : Nat → Nat → List UInt8 → List UInt8
   | _, _, [] => []
@@ -429,7 +429,7 @@ theorem look_good (vs : List Volumes.Volume) (p : Text) (hp : Path vs p) (u : Te
   subst dt; split at h
   · rw [if_pos rfl] at h; unfold Dir.listing at h; obtain ⟨es, _, rfl⟩ := Option.map_eq_some_iff.1 h; exact tell_good es 0 0 0
   · cases h
-/-- **`find`**: the loop of start/find.h, as defined here, with what `ls` gives, is the specification -/
+/-- **`find`**: the loop, as defined here, with what `ls` gives, is the specification -/
 theorem find_shows (vs : List Volumes.Volume) (lost : Text → Bool) (slow : Text → Nat → Bool) (path : Text) (hp : path.length < 255) (hv : Visible path) (h2 : 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//") :
     Volumes.disk vs lost slow path = if lost path then none else if path = txt "//" ∧ Volumes.alone vs = false then some (Volumes.list vs) else (Volumes.look vs path.dropLast).map fun _ => loop (Volumes.look vs) (slow path) 1000 500000 (path.dropLast ++ [10]) := by
   unfold Volumes.disk; rw [if_pos h2]; split

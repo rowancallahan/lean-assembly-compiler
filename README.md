@@ -20,33 +20,31 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 
     ./check.sh LEAN ../nano              # the theorems (proofs/), about a minute the first time
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
-    gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
-    MAIN=efi.c start/build.sh OUT2 ../nano; gcc -O2 test/base.c -o OUT2/host      # the new version, beside the old one: `drive` decides, the C only obeys. All tests take OUT2 as well
-    MAIN=entry.S start/build.sh OUT3 ../nano; gcc -O2 -mno-red-zone -mgeneral-regs-only test/firm.c -o OUT3/host      # the newest: no C. The base is machine code from start/base.lean
-    printf '\1\1' > OUT3/dot; python3 -c 'print(end="".join(map(chr, range(32, 127))))' >> OUT3/dot; lean --run start/base.lean OUT3/w OUT3/dot > OUT3/w/image      # what OUT3/host runs; then all tests take OUT3 as well
-    test/gate.py OUT3 ../nano            # after qemu.py: the memory at the start, and each call of the firmware against its contract
-    test/dirty.py OUT3 ../nano           # the same: is the memory zero at the start, also if it was not?
+    test/host.sh OUT                     # OUT/host: the base and the programs under Linux, with a firmware made of C for the tests
+    test/gate.py OUT ../nano             # after qemu.py: the memory at the start, and each call of the firmware against its contract
+    test/dirty.py OUT ../nano            # the same: is the memory zero at the start, also if it was not?
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
+    test/disks.py OUT LEAN 1000          # sessions on up to three bad disks: that second reading says what is there, the specification what is shown
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
-    test/start.py OUT ../nano            # after qemu.py: does boot.c start the programs as the theorem wants it?
+    test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano-green   # theorem 6, as far as it is; needs a second worktree of nano, at cda6fcdf858504916394ed47fea22effc7cde2bc
     code/x86.sh OUT ../nano-green        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano-green  # after check.sh and x86.sh: the machine code of the base, `trusted_screen`
-    test/faults_base.sh OUT3 LEAN ../nano      # planted mistakes in base.lean and entry.S must be noticed
+    test/faults_base.sh OUT LEAN ../nano       # planted mistakes in base.lean and entry.S must be noticed
 
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
-| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture); `drive`: what the machine does next, instead of `loop.h`, `find.h` and the decisions in `boot.c`; `swap` for screens that want red first |
-| `code/` | `Image.lean`: the theorem `trusted_screen` about the bytes of the newest start on Kraken's x86-64, and what it assumes, in one structure. `Meets.lean`: that these assumptions can be met. `Part.lean`: a run on part of the memory is a run on all of it (may also go into nano's Apache-2.0 repository). Theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
-| `start/` | the C that the firmware starts: `boot.c` with `loop.h` and `find.h`; or, new, `efi.c` with `base.h`, which decides nothing; or, newest, without C: `base.lean`, the base as machine code, and `entry.S`, which gives it its memory and calls the firmware for it. The last is proved except for `entry.S` and the firmware; the first two stay until the owner takes them out |
+| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the compiler is in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture); `drive`: what the machine does next; `swap` for screens that want red first |
+| `code/` | `Image.lean`: the theorem `trusted_screen` about the bytes of the base on Kraken's x86-64, and what it assumes, in one structure. `Meets.lean`: that these assumptions can be met. `Part.lean`: a run on part of the memory is a run on all of it (may also go into nano's Apache-2.0 repository). Theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
+| `start/` | what the firmware starts, without C: `base.lean`, the base as machine code, and `entry.S`, which gives it its memory and calls the firmware for it. Proved except for `entry.S` and the firmware. The two earlier versions, partly in C (`boot.c`, `efi.c`), were taken out; the last commit that has them is 0b7ae027a75a6bda722d776f03874d08d112b44e |
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type

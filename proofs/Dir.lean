@@ -271,7 +271,7 @@ theorem step_eq (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path 
             cases hA : all D V 4096 c with
             | none => rw [hA] at t; exact t
             | some es => rw [hA] at t; dsimp only; rw [t]; rfl
-/-- What start/find.h does: start the program, read the sector it wants, start it again, at most `n` times. `none`: not finished. -/
+/-- A loop around `dir`: start the program, read the sector it wants, start it again, at most `n` times. `none`: not finished. -/
 def around (D : Nat → List UInt8) (path : List (List UInt8)) : Nat → List Nat → Option (Option (List UInt8))
   | 0, _ => none
   | n + 1, sofar => match m (ask D path sofar) with

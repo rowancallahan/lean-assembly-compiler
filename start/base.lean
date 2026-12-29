@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-/-! # The base as machine code: what base.h says, record by record, and the start before it
+/-! # The base as machine code: what `obey` in proofs/Base.lean says, record by record, and the start before it
 Only instructions that nano's decoder for Kraken knows (Testing/x86/Spec/X86/Kraken.lean), each in one form of fixed length. It runs in the window that nano's theorem wants, 2 to 3 GiB, from 0x80000000 on, with interrupts off.
 Outside of it lies one routine, the gate (entry.S): it calls a function of the firmware, `rax`, with the arguments rcx, rdx, r8, r9, r10, and comes back to r15 with the result in rax; all other registers are lost.
 `lean --run start/base.lean CODEDIR FONT > IMAGE` writes the bytes: these, and all else that lies in the window at the start. The .efi file holds them as they are. -/

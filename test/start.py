@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""start.py OUTDIR NANO: does boot.c, efi.c, or entry.S with base.lean, start the programs as nano's theorem wants it (`StartCorrect`, `LoaderMaps`; x86Mapping: rdi input, rsi its length, rdx work, rsp its end, r8 output, r15 return)?
+"""start.py OUTDIR NANO: does the base, base.lean behind entry.S, start the programs as nano's theorem wants it (`StartCorrect`, `LoaderMaps`; x86Mapping: rdi input, rsi its length, rdx work, rsp its end, r8 output, r15 return)?
 The machine of QEMU is stopped at every start and every return of a program, by QEMU's own debugger, and its registers, memory and page tables are compared with each condition. Needs what qemu.py needs, and its small.img. UNPROVEN test glue."""
 import glob, os, re, socket, sys, threading, time
 O = os.path.abspath(sys.argv[1]); NANO = os.path.abspath(sys.argv[2]); sys.path.insert(0, NANO + "/Testing/programs/drivers")
 from vm import VM, keys
 from gdb import Debugger
 import subprocess; assert subprocess.run(["mcopy", "-i", O + "/small.img", "::/EFI/BOOT/BOOTX64.EFI", "-"], check=True, capture_output=True).stdout == open(O + "/small.efi", "rb").read(), "small.img holds another .efi: run qemu.py"
-RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33554807      # x86K; what `run` in boot.c allows; the bound in code/run.sh
+RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33554807      # x86K; the room in base.lean; the bound in code/run.sh
 IMAGE = O + "/gen/small/image"      # of base.lean
-PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(17)] if os.path.exists(IMAGE) else [RAM + (k << 18) for k in range(17)]      # where programs may begin: base.lean's table says it; boot.c copies each to the first one, in efi.c each has its own
+PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(17)]      # where programs begin: base.lean's table says it
 KEPT = (3, 7)      # rbx, rsp, as the debugger counts them
 code = {os.path.basename(f)[:-4]: open(f, "rb").read() for f in glob.glob(O + "/w/*.x86") if not f.endswith("/jx86.x86")}
-efi = open(O + "/small.efi", "rb").read(); need = {n for n, c in code.items() if n != "drive" or c in efi} - {"swap"}      # swap: only for a screen that wants red first
+need = set(code) - {"swap"}      # swap: only for a screen that wants red first
 def press():      # each program once. One key at a time: the next when nothing has started for a while
     for x in "ls | sort | head | tail | grep a | wc\ncat ok.txt\nfind\necho a\n":
         while time.time() - last[0] < .3: time.sleep(.02)

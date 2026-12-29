@@ -52,7 +52,7 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 * The keys: that a scan code means that a person pressed that key (a USB device can pretend), and, with the firmware's drivers, that the firmware passes keys and disk bytes on as they are and shows the pixels that it is given.
 * The graphics hardware and the monitor show the memory they are given; the processor does what Kraken says.
 * "The disk" is what the disk answers. That a file is genuine is another question; a list of SHA-256 sums could answer it later.
-* Until it is replaced, the C starter that carries bytes between the programs.
+* `entry.S`, the 120 lines of assembly between the firmware and the proved machine code.
 
 ## Order
 1. `session`, `edit`, `parse`, `run` as Lean definitions; theorems 2 and 3 about them.
@@ -60,7 +60,7 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 3. The nano program for one step (state, key or file bytes -> new state, what to draw or which file to read) and theorem 1. It has the form of `fat`: called again with each answer, so it needs no memory between calls inside nano.
 4. `ls` and `find`: a directory as text, on the same FAT32 specification.
 5. A test in QEMU: random keys and random disks, also with files made to look like commands; the picture is read back to text and compared with `session`.
-6. Then the C, piece by piece.
+6. Then the C, piece by piece. Done: there is none left but in the tests.
 
 ## Theorem 6, how far it is
 `code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cda6fcdf) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 17 programs, `on_x86`:
@@ -71,4 +71,4 @@ Missing:
 1. For `step` and `drive`: the kernel's check that nano reads the text as this program (more than 12 GB; one stage of the tool, `desugars`, runs the whole text at once). It is a hypothesis there, `text`; so is the size of the memory.
 2. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
 3. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list`, `tree` and the tools without `cat`. There it is a hypothesis. For `cat`, `fat`, `path`, `dir` and `once` it is proved, for every input.
-4. That the code is started as described. For `start/boot.c`: C and assembly, tested. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.
+4. That the code is started as described. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.

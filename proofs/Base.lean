@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramDrive
-/-! # The base: what start/base.h does with the records of nano/drive.lean, as Lean definitions. That the C does this is an assumption, until assembly takes its place that is proved to do it. -/
+/-! # The base: what it does with the records of nano/drive.lean, as Lean definitions. That the machine code of start/base.lean does this is proved in Turns.lean and code/. -/
 namespace Base
 /-- the memory of the base: 32 MiB, a byte at each place -/
 abbrev Mem := Nat → UInt8

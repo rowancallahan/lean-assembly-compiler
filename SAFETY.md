@@ -11,11 +11,11 @@ The attacker chooses every byte of a file, every file name, and every byte of th
 |---|---|---|
 | A file cannot run | nothing read from the disk is ever executed; `try`, `box` and `nano` are left out of this version | to build |
 | A file cannot break a tool | the tools' theorems hold for every input; nano's theorem carries them to the machine code (memory, sizes: its conditions) | proved for the Lean programs, and for nano's code on a model of x86-64 with the hypotheses in `ASSUMPTIONS.md`, 2 |
-| A damaged or hostile file system cannot break the reader | `fat`: for every disk, also a damaged one, it gives the file or "none", ends, and asks for no sector behind the end | proved for the Lean program; the loop around it is C |
+| A damaged or hostile file system cannot break the reader | `fat`: for every disk, also a damaged one, it gives the file or "none", ends, and asks for no sector behind the end | proved for the Lean programs, with `drive` that reads the sectors for them |
 | A disk or file cannot stop the machine, or keep another disk from being read | what is wrong with a disk makes only its own files impossible to open; the list of the volumes says why | which disks are not opened: proved for the Lean program. That nothing halts: tested, see below. **Not kept in one case:** a disk with nine or more volumes can take all the numbers |
 | A file cannot lie on the screen | `TRUSTED_SCREEN.md`: no fake commands, nothing written over, every byte has its own look, hidden lines are counted | proved for the Lean programs (`screen_shows`, theorems 2 to 5); tested with hostile files, see below |
 | A file name cannot lie | names go through the same screen; one line for each entry; a name that can be typed as it is shown opens exactly the entry that was shown, or nothing (`shown_opens`) | proved for the Lean programs |
-| The disk is not changed | only commands that read exist; to prove: every command sent is one of a short list | checked by C, tested |
+| The disk is not changed | only commands that read exist; to prove: every command sent is one of a short list | the base has no call that writes; `test/gate.py` stops at each call of the firmware: tested |
 | Nothing is sent, nothing stays | no network, no writing; each start is fresh; memory is cleared between runs | no network code; clearing in the box only |
 | Second wall | each tool runs in the box (ring 3, own page tables), so that a mistake below the proofs still stays inside | the box works in QEMU; the tools do not run in it by default |
 
@@ -41,7 +41,7 @@ What can still mislead, all of it known and none of it hidden by the screen:
 This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed a name in small letters, and `cat` with this name opened another file; a mark such as `\x2e` could be typed as a name, and opened a file with this name; an empty directory stopped the machine; and a directory whose clusters form a loop filled a list of the program, which stopped the machine too. The last one was no contradiction to the theorem: the theorem has the condition that no list overflows, and nobody had asked whether a disk can break it. `dir` now walks to the end once before it writes, and for `fat`, `path`, `dir`, `once` and `cat` it is proved that no disk can do this. For the other programs this question is still open (`ASSUMPTIONS.md`, 2).
 
 **What could halt the machine, until 2026-12-29.** Looked for after the owner's rule that a hostile disk may make itself unreadable, never the machine: a disk that claims more sectors than it has; a sector that cannot be read; a directory of more than 2000 sectors; more than nine volumes; a file with more than 111430 lines, given to `sort`, which needs no attacker at all; `grep -n` with a very long answer. The third was known to our own test, which counted it as allowed. Now each has its message, `test/listing.py` allows no halt, and `test/evil.py` tries bad disks in QEMU. Also found: `cat` of a file of 300 MB ran for more than two minutes.
-What is left: the C halts if one of its own checks (`MUST`) fails. We know of no disk that can do this now; that there is none is not proved.
+What is left: the base halts with `STOP` if a program gives up that must not, or if a record is out of bounds. We know of no disk that can do this now; that there is none is not proved.
 
 ## The weak place: the firmware
 Firmware reads partition tables and FAT itself, with unproved C, and its mistakes there are attacks from a hostile disk. Therefore:
@@ -56,4 +56,4 @@ Firmware reads partition tables and FAT itself, with unproved C, and its mistake
 * Formats: PDF, Word, pictures are shown as bytes and text, not drawn. That is the point: a drawing program is where most of the attacks land.
 
 ## Before anybody relies on it
-The table all "proved" or marked as an assumption; the C gone or behind the box; the page of assumptions; tests with hostile files and file systems (done under Linux and in QEMU, see above; known attacks on other readers not yet collected); a real machine; a review by somebody who did not write it.
+The table all "proved" or marked as an assumption; the C gone (done); the page of assumptions; tests with hostile files and file systems (done under Linux and in QEMU, see above; known attacks on other readers not yet collected); a real machine; a review by somebody who did not write it.

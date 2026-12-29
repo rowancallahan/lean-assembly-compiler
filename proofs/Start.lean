@@ -64,7 +64,7 @@ def none' : Cells := fun _ => 0
 theorem zero_slice {w : Mem} {a n : Nat} (h : ∀ i, a ≤ i → i < a + n → w i = 0) : slice w a n = List.replicate n 0 := by
   apply List.ext_getElem (by simp [slice]); intro i h1 h2; simp only [slice, List.length_map, List.length_range] at h1
   simp only [slice, List.getElem_map, List.getElem_range, List.getElem_replicate]; exact h _ (by omega) (by omega)
-/-- the first record of all, in start/base.h: `drive`, on 384 bytes -/
+/-- the first record of all: `drive`, on 384 bytes -/
 def begin1 : List UInt8 := rcd 3 15 384 0
 /-- `drive` sees nothing at first, and wants to know of the screen -/
 theorem first_ok {O S devs w n out} (R : Ours O) (B : Booted O S devs w) (hr : obeys O n ⟨w, []⟩ begin1 = some out) :

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only
-   ../start/base.lean, the base as machine code, as a Linux program: firm DIR FILES COLS ROWS < KEYS, DIR/image from base.lean, like base.c, which does the same with ../start/base.h. Here stands a firmware made of C, with the functions that the base calls; what it calls "real" addresses is the same memory at another place.
-   FILES: a directory, where a file is looked up instead of asking `path`; or disks, IMG+IMG,BYTES,FIRST,LAST+..: see host.c. The letters of the font in the image must be one pixel: c is one of brightness c. Writes the rows of cells that are shown each time a key is wanted. UNPROVEN test glue. */
+   ../start/base.lean, the base as machine code, as a Linux program: firm DIR FILES COLS ROWS < KEYS, DIR/image from base.lean, which test/host.sh makes. Here stands a firmware made of C, with the functions that the base calls; what it calls "real" addresses is the same memory at another place.
+   FILES: a directory, where a file is looked up instead of asking `path`; or disks, IMG+IMG,BYTES,FIRST,LAST+..: BYTES in a sector; the ones from FIRST to LAST cannot be read. The letters of the font in the image must be one pixel: c is one of brightness c. Writes the rows of cells that are shown each time a key is wanted. UNPROVEN test glue. */
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
