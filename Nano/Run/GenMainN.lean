@@ -17,7 +17,7 @@ theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S start
 
 theorem stubT_norm : stubT.map SimW.norm = stubT := by rw [stubT, takeT_lit]; rfl
 
-theorem gen_mainN (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
+theorem gen_mainN (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
     (s0 : St) (x : List UInt8) (hx11 : s0.x 11 = UInt64.ofNat x.length) (hxl : x.length < 2 ^ 64)

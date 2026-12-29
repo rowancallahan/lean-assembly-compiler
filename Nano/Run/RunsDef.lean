@@ -67,8 +67,8 @@ theorem room_lt {p : List DefA} {x : List UInt8} {T : Buf} {hb u : Nat} (h8 : hb
   Nat.lt_of_not_le fun hle => no_room h8 h31 h32 hle hr
 
 /-- fewer than `thr` usable bytes ⇒ out of room, at every admissible position (given `ShiftInv`) -/
-theorem lt_room (HS : ShiftInv) {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p)
-    (hts : ts.length < 2 ^ 24) (hL : LinearK p) {x : List UInt8} (hx : x.length ≤ 2 ^ 20) {T : Buf} {hb u : Nat}
+theorem lt_room (HS : ShiftInv) {p : List DefA} (hp : GenP p)
+    (hL : LinearK p) {x : List UInt8} (hx : x.length ≤ 2 ^ 20) {T : Buf} {hb u : Nat}
     (h8 : hb % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (h32 : hb + u ≤ 2 ^ 32) (hlt : u < thr p x) :
     RS p x T hb u = .error .room := by
   have hn := not_good hlt
@@ -77,7 +77,7 @@ theorem lt_room (HS : ShiftInv) {ts : List UInt64} {p : List DefA} (hp : ParsesP
   have hr' : RS p x T' hb' u = .error .room := Classical.not_not.1 hr
   have : RS p x T hb' u = .error .room := by
     unfold RS at hr' ⊢; rw [SimW.semAtF_pcT κC hb' _ _ T T' p]; exact hr'
-  exact (HS ts p hp hts hL x hx T hb' hb u h8' h8 h31' h31 h32' h32).1 this
+  exact (HS p hp hL x hx T hb' hb u h8' h8 h31' h31 h32' h32).1 this
 
 theorem Msp_ge (p : List DefA) (x : List UInt8) : 24 ≤ Msp p x := by
   have : 8 ≤ thr p x := Nat.le_of_not_lt fun h =>
@@ -86,7 +86,7 @@ theorem Msp_ge (p : List DefA) (x : List UInt8) : 24 ≤ Msp p x := by
   unfold Msp; omega
 
 /-- the semantic case split of `gen_implements` with the exact bound `Msp` -/
-theorem gen_HDM {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hL : LinearK p) (x : List UInt8)
+theorem gen_HDM {p : List DefA} (hp : GenP p) (hL : LinearK p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (wb wl : Nat) (hw8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb) (h32 : wb + wl ≤ 2 ^ 32)
     (h16 : wb + 16 ≤ (wb + wl) / 8 * 8) : SimW.SemCases p (Msp p) x wb wl := by
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
@@ -105,11 +105,11 @@ theorem gen_HDM {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hL
 
 /-- **the exact bound is at most D's work bound + 30**: if every admissible block of at least `R` bytes gives the
 meaning's result (ok or cap, as `gen_R` provides), then `Msp p x ≤ R + 30` -/
-theorem Msp_le {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (x : List UInt8) (R : Nat)
+theorem Msp_le {p : List DefA} (hp : GenP p) (x : List UInt8) (R : Nat)
     (hR : ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
-      (∀ y, Sem κC p x = .ok y → ∃ vs H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p
+      (∀ y, SemF κC p x = .ok y → ∃ vs H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p
         (p.length - 1) [] ((base + len) / 8 * 8) (startH (base + 16)) = some (vs, H')) ∧
-      (Sem κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
+      (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap)) :
     Msp p x ≤ R + 30 := by
   have hg : GoodU p x ((R + 7) / 8 * 8) := by
@@ -119,12 +119,12 @@ theorem Msp_le {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (x :
     obtain ⟨hok, hcap⟩ := hR T (hb - 16) ((R + 7) / 8 * 8 + 16) (by omega) (by omega) (by omega)
     rw [e, hb16] at hok hcap
     unfold RS at hr
-    rcases SimW.sem3 (Sem κC p x) with ⟨y, hS⟩ | hS | hS
+    rcases SimW.sem3 (SemF κC p x) with ⟨y, hS⟩ | hS | hS
     · obtain ⟨vs, H', h⟩ := hok y hS
       rw [← oD_semAt] at h
       simp only [oD, hr, toO] at h; cases h
     · rw [hcap hS] at hr; cases hr
-    · exact parsed_not_stuck hp _ x hS
+    · exact hp.not_stuck _ x hS
   have := lfind_le (GoodU p x) (2 ^ 32) 0 ((R + 7) / 8 * 8) (Nat.zero_le _)
   by_cases hbig : (R + 7) / 8 * 8 ≤ 2 ^ 32
   · have := this (by omega) hg

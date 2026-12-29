@@ -179,6 +179,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
         (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
   obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
+  rw [← parsed_sem hP] at hSem
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   rw [← hI] at sc hld
@@ -188,10 +189,10 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have h24 := Msp_ge p x
-  rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+  rcases gen_HDM (genp hP) ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
-    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I
       (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld y hSem hy (by omega) hS
     exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
@@ -220,15 +221,15 @@ theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T g
   have r32 := L.ram.2
   have wa := sc.workAligned
   by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
-  · exact host_tiny L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+  · exact host_tiny L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld hsm
   · have hl24 : 24 ≤ Msp p x := Msp_ge p _
     have hxl := sc.inputSmall
-    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
         have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
             call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
-        have := lt_room shiftInv hP hts ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
+        have := lt_room shiftInv (genp hP) ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
           (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold Msp at hlt; omega)
         unfold RS at this; rw [e]; exact this)
     exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩

@@ -1,6 +1,7 @@
 /- Nano/SelfHost/Bridge/MainShift3: shift invariance, layer 3 — environments related through the kinds `Γ`, and the
 node theorem: for a well-kinded node, E's kinded semantics at `hb` and at `hb + δ` simulate each other. -/
 import Nano.SelfHost.Bridge.MainShift2
+import Nano.SelfHost.Bridge.TyFree
 
 namespace NanoMain
 open Templates
@@ -72,7 +73,7 @@ theorem wdL_hb (K : SC) (h : Nat) : ∀ cs : List ParSpec.Nd, wdL { K with hb :=
 end
 
 /-- a value-mode expression's kinded tail semantics is its value semantics, exiting -/
-theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → S = none →
+theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks}, TyG D Γ S e ks → S = none →
     ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H
   | _, _, _, _, .const, _, _, _, _ => by simp only [stF]
   | _, _, _, _, .loc _, _, _, _, _ => by simp only [stF]
@@ -108,12 +109,12 @@ theorem stF_none' (K : SC) (fsX : Nat → SemDX) {D : List Sig} : ∀ {Γ S e ks
         · rfl
   | _, _, _, _, .letE (s := s) (w := w) (v := v) (b := b) _ _ _ _ tb, hS, env, sp, H => by
     simp only [stF, svF, letTF, letF, exitF]
-    cases h : svF K fsX v env sp H with
+    cases h : letVF K.hb (frV w v) (svF K fsX v) env sp H with
     | error x => rfl
     | ok r => simp only [Except.bind]; rw [stF_none' K fsX tb hS _ sp]; rfl
 
 /-- a leaf's values are related across the shift -/
-theorem leaf_sh {δ : Nat} {D : List Sig} {Γ S b k V} (h : TyN D Γ S b [k]) (hV : leafR b = some V) (env env' : Env)
+theorem leaf_sh {δ : Nat} {D : List Sig} {Γ S b k V} (h : TyG D Γ S b [k]) (hV : leafR b = some V) (env env' : Env)
     (he : ER δ Γ env env') : WR δ k (V env) (V env') := by
   unfold leafR at hV; split at hV
   · obtain rfl := Option.some.inj hV; cases h; exact rfl
@@ -132,7 +133,7 @@ include hδ8 hδ hC
 
 mutual
 /-- **the node theorem**: a well-kinded node simulates itself across the shift -/
-theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
+theorem sv_sh : ∀ {Γ S e ks}, TyG D Γ S e ks →
     Sim δ K.hb (ER δ Γ) (LR δ ks) (svF K fsX e) (svF { K with hb := K.hb + δ } fsX' e)
   | _, _, _, _, .const => by simp only [svF]; exact leafF_sim (fun _ _ _ => rfl)
   | Γ, _, _, ks, .loc (s := s) (w := w) hk => by
@@ -156,7 +157,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     | none => exact ifF_sim (pairF_sim (sv_sh ta) (rightF_sim (fun _ => leaf_sh tb) (sv_sh tb))) (sv_sh tt) (sv_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [svF]
-    exact letF_sim (sv_sh hv) (sv_sh tb) (fun env env' r r' he hr => by
+    exact letF_sim (svH_sh hv hlen) (sv_sh tb) (fun env env' r r' he hr => by
       have h2 : s + vs.length ≤ Γ.length := by rw [hlen]; exact hsl
       have := er_set he hr h2; rw [hlen] at this; exact this)
   | _, _, _, _, .pair tl => by simp only [svF]; exact svL_sh tl
@@ -181,7 +182,11 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
     · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
-theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →
+theorem svH_sh : ∀ {Γ v vs}, TyGH D Γ v vs → ∀ {w}, vs.length = w →
+    Sim δ K.hb (ER δ Γ) (LR δ vs) (letVF K.hb (frV w v) (svF K fsX v)) (letVF (K.hb + δ) (frV w v) (svF { K with hb := K.hb + δ } fsX' v))
+  | _, _, _, .val h, w, _ => by rw [h.frV w]; exact sv_sh h
+  | _, _, _, .free (j := j) h, w, hw => by subst hw; exact free_sh hδ8 fun env env' he => he j _ h
+theorem svL_sh : ∀ {Γ cs ks}, TyGL D Γ cs ks →
     Sim δ K.hb (ER δ Γ) (LR δ ks) (svLF K fsX cs) (svLF { K with hb := K.hb + δ } fsX' cs)
   | _, _, _, .nil => by simp only [svLF]; exact nilF_sim
   | _, _, _, .cons (n := n) tn tr _ => by
@@ -190,7 +195,7 @@ theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →
 end
 
 /-- **tail mode** (a loop's step arm) -/
-theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
+theorem st_sh : ∀ {Γ sk e ks}, TyG D Γ (some sk) e ks →
     Sim δ K.hb (ER δ Γ) (TR δ ks sk) (stF K fsX e) (stF { K with hb := K.hb + δ } fsX' e)
   | _, _, _, _, .ite (c := c) (a := a) (b := b) _ ta tb tt te => by
     simp only [stF]
@@ -206,7 +211,7 @@ theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
     | none => exact ifTF_sim (pairF_sim (sv_sh K hδ8 hδ hC ta) (rightF_sim (fun _ => leaf_sh tb) (sv_sh K hδ8 hδ hC tb))) (st_sh tt) (st_sh te)
   | Γ, _, _, _, .letE (s := s) (vs := vs) hv hlen hsl _ tb => by
     simp only [stF]
-    exact letTF_sim (sv_sh K hδ8 hδ hC hv) (st_sh tb) (fun env env' r r' he hr => by
+    exact letTF_sim (svH_sh K hδ8 hδ hC hv hlen) (st_sh tb) (fun env env' r r' he hr => by
       have h2 : s + vs.length ≤ Γ.length := by rw [hlen]; exact hsl
       have := er_set he hr h2; rw [hlen] at this; exact this)
   | _, _, _, _, .cont te => by simp only [stF]; exact contF_sim (sv_sh K hδ8 hδ hC te)
@@ -218,7 +223,7 @@ theorem st_sh : ∀ {Γ sk e ks}, TyN D Γ (some sk) e ks →
   | _, _, _, _, h@(.prim _ _ _) => by simp only [stF]; exact exitF_sim (sv_sh K hδ8 hδ hC h)
 
 /-- a value-mode node in a loop's zero arm -/
-theorem stz_sh {Γ : List (Option Kd)} {e : ParSpec.Nd} {ks sk : List Kd} (h : TyN D Γ none e ks) :
+theorem stz_sh {Γ : List (Option Kd)} {e : ParSpec.Nd} {ks sk : List Kd} (h : TyG D Γ none e ks) :
     Sim δ K.hb (ER δ Γ) (TR δ ks sk) (stF K fsX e) (stF { K with hb := K.hb + δ } fsX' e) := by
   intro env env' sp sp' H H' he hH hB hS
   rw [stF_none' K fsX h rfl, stF_none' _ fsX' h rfl]

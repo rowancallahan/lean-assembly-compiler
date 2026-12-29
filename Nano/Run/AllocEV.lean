@@ -191,8 +191,6 @@ theorem takeRoom (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hj : C[pc]?
 
 /-! ## `let s := free j`: three words, `ld t0, slot j; jal ra, free; sd x0, slot s` -/
 
-/-- the block in slot `j` is given back; the value is 0.  `none`: no block there -/
-def freeS (hb j : Nat) : SemW := fun env _ H => (bufInfo hb H (env j)).bind fun _ => (giveS hb (env j) H).map fun H' => ([0], H')
 
 /-- the state behind the three words: slot `k0` holds 0, the rest of the frame and t6 are as before -/
 theorem freeMid {j k0 : Nat} (hI : InvOKH hb p Inv) (h0 : C[pc]? = some (.ld 5 8 (slotOff p j))) (hj : C[pc + 1]? = some (.jal 1 ((L : Int) - ((pc + 1 : Nat) : Int))))

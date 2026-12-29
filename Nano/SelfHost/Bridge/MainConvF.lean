@@ -2,16 +2,16 @@
 (one file for the former MainConvF2 … MainConvF7 and MainConvG; each part keeps its header, marked [name].) -/
 import Nano.SelfHost.Bridge.MainConvX
 import Nano.SelfHost.Bridge.MainSelfGuard
-import Nano.Parser.SelfOKP
+import Nano.SelfHost.Bridge.GenP
 import Nano.Run.NdTop
 
 /- [MainConvF2] the failure kinds, forward — at ANY stack room, if E's kinded semantics fails, the
-failure is `room`, or it is `cap` and `Sem` stops with `cap` there too.  Never `stuck`.  The successful prefix of a run
+failure is `room`, or it is `cap` and `SemF` stops with `cap` there too.  Never `stuck`.  The successful prefix of a run
 is the forward bridge (`NodeOK`); the failing step is checked per node. -/
 namespace NanoMain
 open Templates
 
-/-- an E failure is a room failure, or a capacity stop matching `Sem`'s -/
+/-- an E failure is a room failure, or a capacity stop matching `SemF`'s -/
 def FailOK {α : Type} (f : Fail) (r : Except Stop α) : Prop := f = .room ∨ (f = .cap ∧ r = .error .cap)
 
 theorem bind_err {α β : Type} {x : Except Fail α} {g : α → Except Fail β} {f : Fail} (h : x.bind g = .error f) :
@@ -27,9 +27,9 @@ theorem map_err {α β : Type} {x : Except Fail α} {g : α → β} {f : Fail} (
 
 /-- the value-mode failure claim -/
 def CkFail (ck : List Bool → Option (List Bool × List Nat)) (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) : Prop :=
-  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ sp H f, TyN D Γ none e ks →
+  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ sp H f, TyG D Γ none e ks →
     ck F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top →
-    R2 oc.K F → svF K fsX e ew sp H = .error f → FailOK f (ev cx e env)
+    R2 oc.K F → svF K fsX e ew sp H = .error f → FailOK f (evF cx e env)
 def NodeFail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) : Prop := CkFail (OwnSpec.chk oc e) cx K fsX oc D e
 
 theorem fail_const (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (c : UInt64) :
@@ -86,12 +86,12 @@ theorem operands_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.f
     (hNa : NodeOK cx K oc D a) (hFa : NodeFail cx K fsX oc D a) (hFb : NodeFail cx K fsX oc D b)
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsF cx K fsX oc D)
     {Γ : List (Option Kd)} {F : List Bool} {env : List W} {ew : Env} {σ : AH} {sp : Nat} {H : Hp} {f : Fail}
-    (ta : TyN D Γ none a [.w]) (tb : TyN D Γ none b [.w]) {a0 b0 : List Bool × List Nat}
+    (ta : TyG D Γ none a [.w]) (tb : TyG D Γ none b [.w]) {a0 b0 : List Bool × List Nat}
     (hca : OwnSpec.chk oc a F = some a0) (hcb : OwnSpec.chk oc b a0.1 = some b0)
     (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
     (h : pairF 1 (svF K fsX a) (rightF b (svF K fsX b)) ew sp H = .error f) :
-    f = .room ∨ (f = .cap ∧ (val (ev cx a env) = .error .cap ∨
-      ∃ va, val (ev cx a env) = .ok va ∧ val (ev cx b env) = .error .cap)) := by
+    f = .room ∨ (f = .cap ∧ (val (evF cx a env) = .error .cap ∨
+      ∃ va, val (evF cx a env) = .ok va ∧ val (evF cx b env) = .error .cap)) := by
   rcases pairF_fail h with h1 | ⟨r1, h1, h2⟩
   · rcases hFa hC hK2 Γ _ F _ _ env ew σ sp H f ta hca hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
     · exact .inl h
@@ -116,8 +116,8 @@ theorem fail_bin (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     rcases bind_err h with h1 | ⟨r, h1, h2⟩
     · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr h1 with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have h1' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, h1]; rfl
       obtain ⟨σ2, x1, x2, -, -, hu, -⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy hE hA h8 hhb hr h1'
       rw [hu] at h2
@@ -149,12 +149,12 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       rw [fy] at h1 h3 hry
       have eva := sigop_val (cx := cx) hK2 hE ta wa
       have evb := sigop_val (cx := cx) hK2 hE tb wb
-      have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+      have hev : evF cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
           (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
-          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then evF cx t env else evF cx e env) := by
         generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
         generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
-        simp [ev, eva, evb, val, bind, Except.bind]
+        simp [evF, eva, evb, val, bind, Except.bind]
       have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
         unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
       rw [hev]
@@ -169,13 +169,13 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
     rcases bind_err h with hp | ⟨r, hp, hq⟩
     · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
-      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
-        ev_ite_w hc12 eva evb
+      have hev' : evF cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then evF cx t env else evF cx e env) :=
+        evF_ite_w hc12 eva evb
       rw [hev']
       rw [hu] at hq
       simp only at hq
@@ -186,6 +186,16 @@ theorem fail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       · rw [ite_eq_right (fun h => hcmp ((cmpF_iff c x1 x2).2 h))]
         simp only [hcmp] at hq
         exact hFe hC hK2 Γ ks _ _ _ env ew σ2 sp r.2 f te h3 hE2 hA2 h82 hb2 hry hq
+
+theorem hd_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} {oc : OwnSpec.Cx} {D : List Sig} {v : ParSpec.Nd} (h : ∀ ds, CkFail (OwnSpec.chkV oc ds v) cx K fsX oc D v) {w : Nat} {ds : List Nat}
+    (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) {Γ ks F F' es env ew σ sp H f} (hT : TyGH D Γ v ks) (hw : ks.length = w) (hc : OwnSpec.chkV oc ds v F = some (F', es))
+    (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hhb : K.hb ≤ H.top) (hr : R2 oc.K F)
+    (hs : letVF K.hb (frV w v) (svF K fsX v) ew sp H = .error f) : FailOK f (evF cx v env) := by
+  cases hT with
+  | val hT => rw [hT.frV w] at hs; exact h ds hC hK2 Γ ks F F' es env ew σ sp H f hT hc hE hA h8 hhb hr hs
+  | free hj =>
+    subst hw; obtain ⟨H', e⟩ := (free_ok (cx := cx) (sp := sp) hK2 hj hc hE hA).1
+    simp [letVF, frV, e, ofO] at hs
 
 theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (s w : Nat) (v b : ParSpec.Nd) (hNv : ∀ ds, CkOK (OwnSpec.chkV oc ds v) cx K oc D v) (hFv : ∀ ds, CkFail (OwnSpec.chkV oc ds v) cx K fsX oc D v)
@@ -203,14 +213,14 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
       obtain ⟨b0, hcb, htr2⟩ := Option.bind_eq_some_iff.1 hc
       simp only [svF, letF] at h
       rcases bind_err h with h1 | ⟨r1, hs1, h2⟩
-      · rcases hFv _ hC hK2 Γ tv F _ _ env ew σ sp H f hv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, val, bind, Except.bind]⟩
-      · have hs1' : sv K v ew sp H = some r1 := by rw [← svF_eq K fsX hf, hs1]; rfl
+        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+      · have hs1' : letV K.hb (frV w v) (sv K v) ew sp H = some r1 := by rw [← letVF_eq K fsX hf, hs1]; rfl
         obtain ⟨σ1, x, evx, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
-          hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv hcv hE hA h8 hhb hr hs1'
+          hd_ok hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv htv hcv hE hA h8 hhb hr hs1'
         obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r1.1 _ _ _ hR1 hE1 hsh1 ((chkV_keep hK2 hW hv _ _ _ hcv).imp_left hr.keep) htr
-        obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
+        obtain ⟨-, kv, -⟩ := evFH_ok hC hv env hE.ty
         have hk := kv x evx
         have hxl : x.length = w := by rw [← kOf_length, hk, htv]
         have hel := hE.len
@@ -220,8 +230,8 @@ theorem fail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n =
         rw [hss] at e1; cases e1
         rw [hk] at he1
         have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 ro hrv hxl hsK htv hsl he1
-        have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
+        have hle : evF cx (ParSpec.Nd.letE s w v b) env = evF cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
+          simp only [evF, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
         exact hFb hC hK2 _ ks _ _ _ _ _ σ1 sp r1.2 f hb hcb hEb' hA1 h81 hb1 hrv h2
     · cases hc
@@ -233,9 +243,9 @@ def ClaimFail (K : SC) (oc : OwnSpec.Cx) (T : List (Option Kd) → List Kd → P
     EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top → R2 oc.K F →
     S ew sp H = .error f → FailOK f (E env)
 def LstFail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (cs : List ParSpec.Nd) : Prop :=
-  ClaimFail K oc (fun Γ ks => TyL D Γ cs ks) cs (evL cx cs) (svLF K fsX cs)
+  ClaimFail K oc (fun Γ ks => TyGL D Γ cs ks) cs (evFL cx cs) (svLF K fsX cs)
 def ItemFail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (n : ParSpec.Nd) : Prop :=
-  ClaimFail K oc (fun Γ ks => TyN D Γ none n ks) [n] (fun env => val (ev cx n env)) (svF K fsX n)
+  ClaimFail K oc (fun Γ ks => TyG D Γ none n ks) [n] (fun env => val (evF cx n env)) (svF K fsX n)
 
 theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsF cx K fsX oc D) :
@@ -252,13 +262,13 @@ theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rcases pairF_fail h with h1 | ⟨r1, h1, h2⟩
       · rcases hn tn hcn hE hA h8 hb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evL, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evFL, he, bind, Except.bind]⟩
       · have h1' : sv K n ew sp H = some (r1.1, r1.2) := by rw [← svF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v1, -, -, evn, hA1, -, hE1, -, -, h81, hb1, -, -⟩ := (lst_ok2 cx K oc D hC hK2 hW).2 n (fun m hm => (hN m hm).1)
           tn hcn hE hA h8 hb hr h1'
         rcases ih tr hl hE1 hA1 h81 hb1 (hr.keep (item_keep hK2 hW tn hcn).1) h2 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [evL, evn, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evFL, evn, he, bind, Except.bind]⟩
   · intro cs ih Γ ks ds F F1 es0 esA env ew σ sp H f hT hl hE hA h8 hb hr h
     cases hT with
     | pair tl =>
@@ -267,7 +277,7 @@ theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rw [svF] at h
       rcases ih tl hx hE hA h8 hb hr h with h | ⟨rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [ev, he, val, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
   · intro i as hi hN ih Γ ks ds F F1 es0 esA env ew σ sp H f hT hl hE hA h8 hb hr h
     cases hT with
     | call tl hd =>
@@ -277,7 +287,7 @@ theorem lst_fail2 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rcases bind_err h with h | ⟨r1, -, h⟩
       · rcases ih tl hx hE hA h8 hb hr h with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, val, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
       · exact .inl (hW.room _ (by simp only [OwnSpec.idc, Bool.and_eq_true] at hi; exact hi.2) _ _ _ _ h)
   · intro n hp hi hN Γ ks ds F F1 es0 esA env ew σ sp H f tn hl hE hA h8 hb hr h
     rw [OwnSpec.lstA_cons _ hp hi] at hl
@@ -302,7 +312,7 @@ theorem fail_pair (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     simp only [svF] at h
     rcases lst_fail cx K fsX hf oc D hC hK2 hW cs hN tl hl hE hA h8 hhb hr h with h | ⟨rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+    · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
 
 /-- the value of a `let` (`letv_ok`) -/
 theorem letv_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n = oD (fsX n)) {oc : OwnSpec.Cx} {D : List Sig}
@@ -317,16 +327,16 @@ theorem letv_fail {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n 
       simp only [svF] at h
       rcases lst_fail cx K fsX hf oc D hC hK2 hW cs (h2 cs rfl) tl hc hE hA h8 hhb hr h with h | ⟨rfl, he⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
   | _ => exact h1
 
 /- [MainConvF3] the failure kinds forward — prims (only a full buffer's push gives `cap`, never `stuck`)
 and calls. -/
 /-- `NodeFail` for a given kinded semantics `S` of the node -/
 def NodeFailS (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) (S : SemWX) : Prop :=
-  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ sp H f, TyN D Γ none e ks →
+  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ sp H f, TyG D Γ none e ks →
     OwnSpec.chk oc e F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top →
-    R2 oc.K F → S ew sp H = .error f → FailOK f (ev cx e env)
+    R2 oc.K F → S ew sp H = .error f → FailOK f (evF cx e env)
 
 /-- a PRIM's failure kinds on `primSF` -/
 theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
@@ -339,7 +349,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
     rename_i ps
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨⟨x1, x2⟩, hl, ⟨yF, yE⟩, hfn, -⟩ := hc
-    obtain ⟨-, hk⟩ := evL_ok hC tl env hE.ty
+    obtain ⟨-, hk⟩ := evFL_ok hC tl env hE.ty
     obtain ⟨-, hfc, hfb⟩ := fin_some (OwnSpec.finP_fin hfn)
     have hNO : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n := fun n h => (hN n h).1
     have hNF := hN
@@ -353,7 +363,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -372,7 +382,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -404,14 +414,14 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           cases h2
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
-          simp [ev, evl', prim, push, hge', bind, Except.bind]
+          simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, oneF] at h
       exact .inl (hA.take_fail (map_err h))
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, fin1F] at h
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -432,7 +442,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -456,7 +466,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -481,7 +491,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hNF tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
           lst_ok cx K oc D hC hK2 hW as hNO tl hl hE hA h8 hhb hr h1'
@@ -513,7 +523,7 @@ theorem fail_prim0 (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n
           cases h2
           refine .inr ⟨rfl, ?_⟩
           have hge' : ¬ l.length < cx.κ := by rw [← hX.κ]; omega
-          simp [ev, evl', prim, push, hge', bind, Except.bind]
+          simp [evF, evl', primF, prim, push, hge', bind, Except.bind]
 
 theorem fail_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (hX : CtxR cx K) (p : Nat) (as : List ParSpec.Nd)
@@ -522,7 +532,7 @@ theorem fail_prim (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
   show NodeFailS cx K oc D (.prim p as) (svF K fsX (.prim p as))
   simp only [svF]; exact h0
 
-/-- a def's failure contract: on related arguments, E's kinded def fails only by room, or by cap when `Sem`'s does -/
+/-- a def's failure contract: on related arguments, E's kinded def fails only by room, or by cap when `SemF`'s does -/
 def DefFail (hb κ : Nat) (Pk : List Kd) (P : List Nat) (f : List W → Except Stop (List W)) (g : SemDX) : Prop :=
   ∀ σ args ws sp H fl, AHeap hb κ H σ → H.top % 8 = 0 → hb ≤ H.top → kOf args = Pk → ArgsR σ P args ws →
     g ws sp H = .error fl → FailOK fl (f args)
@@ -546,7 +556,7 @@ theorem fail_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rcases bind_err h with h1 | ⟨r1, h1, h2⟩
       · rcases lst_fail cx K fsX hf oc D hC hK2 hW as hN tl hl hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
       · have hNO : ∀ n ∈ flat oc.ids as, NodeOK cx K oc D n := fun n h => (hN n h).1
         have h1' : svL K as ew sp H = some (r1.1, r1.2) := by rw [← svLF_eq K fsX hf, h1]; rfl
         obtain ⟨σ1, v', esN, hesA, evl', hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hok⟩ :=
@@ -557,15 +567,15 @@ theorem fail_call (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         simp only at hlP hfc hfb
         obtain ⟨hArgs, -, -⟩ := fin_args hR1 hE1 hr1 hS1 hM1 hfc hfb hlP (fun i e he => by simpa using hok i e he)
         obtain ⟨f, hfd, hDF⟩ := hCF i P R hP hRr
-        rcases hDF _ hd σ1 v' r1.1 _ r1.2 fl hA1 h81 hb1 ((evL_ok hC tl env hE.ty).2 v' evl') hArgs h2 with h | ⟨rfl, he⟩
+        rcases hDF _ hd σ1 v' r1.1 _ r1.2 fl hA1 h81 hb1 ((evFL_ok hC tl env hE.ty).2 v' evl') hArgs h2 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, evl', hfd, he, bind, Except.bind]⟩
+        · exact .inr ⟨rfl, by simp [evF, evl', hfd, he, bind, Except.bind]⟩
     · split at hc
       · rename_i hsR; rw [hW.x.w.1] at hsR; cases hsR
       · cases hc
 
 mutual
-/-- **value mode, every node**: E's kinded semantics fails only by room, or by cap when `ev` does -/
+/-- **value mode, every node**: E's kinded semantics fails only by room, or by cap when `evF` does -/
 theorem fail_all (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hRs : RsOK oc D) (hW : RsF cx K fsX oc D) (hX : CtxR cx K) (hCR : CallR cx K oc D) (hCF : CallFail cx K fsX oc D) :
     ∀ e : ParSpec.Nd, NodeFail cx K fsX oc D e
@@ -592,12 +602,12 @@ end
 
 /- [MainConvF4] the failure kinds forward — tail mode (loop arms). -/
 def TailFail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (oc : OwnSpec.Cx) (D : List Sig) (e : ParSpec.Nd) : Prop :=
-  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ sk ks F F' es env ew σ sp H f, TyN D Γ (some sk) e ks →
+  CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ sk ks F F' es env ew σ sp H f, TyG D Γ (some sk) e ks →
     OwnSpec.chk oc e F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top →
-    R2 oc.K F → stF K fsX e ew sp H = .error f → FailOK f (ev cx e env)
+    R2 oc.K F → stF K fsX e ew sp H = .error f → FailOK f (evF cx e env)
 
 theorem tfail_exit {cx : Ctx} {K : SC} {fsX : Nat → SemDX} {oc : OwnSpec.Cx} {D : List Sig} {e : ParSpec.Nd}
-    (hN : NodeFail cx K fsX oc D e) (hT' : ∀ Γ sk ks, TyN D Γ (some sk) e ks → TyN D Γ none e ks)
+    (hN : NodeFail cx K fsX oc D e) (hT' : ∀ Γ sk ks, TyG D Γ (some sk) e ks → TyG D Γ none e ks)
     (hst : ∀ env sp H, stF K fsX e env sp H = exitF (svF K fsX e) env sp H) : TailFail cx K fsX oc D e := by
   intro hC hK2 Γ sk ks F F' es env ew σ sp H f hT hc hE hA h8 hhb hr h
   rw [hst] at h
@@ -615,7 +625,7 @@ theorem tfail_cont {cx : Ctx} {K : SC} {fsX : Nat → SemDX} (hf : ∀ n, K.fs n
     obtain ⟨⟨x1, x2⟩, hl, -⟩ := Option.bind_eq_some_iff.1 hc
     rcases (lst_fail2 cx K fsX hf oc D hC hK2 hW).2 e (fun n _ => hAll n) te hl hE hA h8 hhb hr h' with h | ⟨rfl, he⟩
     · exact .inl h
-    · exact .inr ⟨rfl, by simp [ev, he, bind, Except.bind]⟩
+    · exact .inr ⟨rfl, by simp [evF, he, bind, Except.bind]⟩
 
 theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n = oD (fsX n)) (oc : OwnSpec.Cx) (D : List Sig)
     (hW : RsF cx K fsX oc D) (c : Nat) (a b t e : ParSpec.Nd) (hNa : NodeOK cx K oc D a) (hNb : NodeOK cx K oc D b)
@@ -643,12 +653,12 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       rw [fy] at h1 h3 hry
       have eva := sigop_val (cx := cx) hK2 hE ta wa
       have evb := sigop_val (cx := cx) hK2 hE tb wb
-      have hev : ev cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
+      have hev : evF cx (ParSpec.Nd.ite 2 (.bin 1 (.loc s 1) (.const 9223372036854775808))
           (.bin 1 (.loc s' 1) (.const 9223372036854775808)) t e) env =
-          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then ev cx t env else ev cx e env) := by
+          (if ew s + 9223372036854775808 < ew s' + 9223372036854775808 then evF cx t env else evF cx e env) := by
         generalize ParSpec.Nd.bin 1 (.loc s 1) (.const 9223372036854775808) = A at eva ⊢
         generalize ParSpec.Nd.bin 1 (.loc s' 1) (.const 9223372036854775808) = B at evb ⊢
-        simp [ev, eva, evb, val, bind, Except.bind]
+        simp [evF, eva, evb, val, bind, Except.bind]
       have hcm : cmpF 3 (ew s) (ew s') ↔ ew s + 9223372036854775808 < ew s' + 9223372036854775808 := by
         unfold cmpF; simp [UInt64.lt_iff_toNat_lt]
       rw [hev]
@@ -663,13 +673,13 @@ theorem tfail_ite (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     rcases bind_err h with hp | ⟨r, hp, hq⟩
     · rcases operands_fail hf hNa hFa hFb hC hK2 hW ta tb hca hcb hE hA h8 hhb hr hp with h | ⟨rfl, ea | ⟨va, ea, eb⟩⟩
       · exact .inl h
-      · exact .inr ⟨rfl, by simp [ev, ea, bind, Except.bind]⟩
-      · exact .inr ⟨rfl, by simp [ev, ea, eb, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, bind, Except.bind]⟩
+      · exact .inr ⟨rfl, by simp [evF, ea, eb, bind, Except.bind]⟩
     · have hp' : pairS 1 (sv K a) (rightS b (sv K b)) ew sp H = some (r.1, r.2) := by rw [← pairF_eq K fsX hf, hp]; rfl
       obtain ⟨σ2, x1, x2, eva, evb, hu, hA2, hE2, -, -, h82, hb2⟩ := operands2 hNa hNb hC hK2 hW ta tb hca hcb hy
         hE hA h8 hhb hr hp'
-      have hev' : ev cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then ev cx t env else ev cx e env) :=
-        ev_ite_w hc12 eva evb
+      have hev' : evF cx (ParSpec.Nd.ite c a b t e) env = (if CmpTab.sem c x1 x2 then evF cx t env else evF cx e env) :=
+        evF_ite_w hc12 eva evb
       rw [hev']
       rw [hu] at hq
       simp only at hq
@@ -697,14 +707,14 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
       obtain ⟨b0, hcb, htr2⟩ := Option.bind_eq_some_iff.1 hc
       simp only [stF, letTF] at h
       rcases bind_err h with h1 | ⟨r1, hs1, h2⟩
-      · rcases hFv _ hC hK2 Γ tv F _ _ env ew σ sp H f hv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
+      · rcases hd_fail hFv hC hK2 hv htv hcv hE hA h8 hhb hr h1 with h | ⟨rfl, he⟩
         · exact .inl h
-        · exact .inr ⟨rfl, by simp [ev, he, val, bind, Except.bind]⟩
-      · have hs1' : sv K v ew sp H = some r1 := by rw [← svF_eq K fsX hf, hs1]; rfl
+        · exact .inr ⟨rfl, by simp [evF, he, val, bind, Except.bind]⟩
+      · have hs1' : letV K.hb (frV w v) (sv K v) ew sp H = some r1 := by rw [← letVF_eq K fsX hf, hs1]; rfl
         obtain ⟨σ1, x, evx, hA1, hR1, hE1, -, hM1, h81, hb1, -, hsh1⟩ :=
-          hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv hcv hE hA h8 hhb hr hs1'
+          hd_ok hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r1.1 r1.2 hv htv hcv hE hA h8 hhb hr hs1'
         obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r1.1 _ _ _ hR1 hE1 hsh1 ((chkV_keep hK2 hW hv _ _ _ hcv).imp_left hr.keep) htr
-        obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
+        obtain ⟨-, kv, -⟩ := evFH_ok hC hv env hE.ty
         have hk := kv x evx
         have hxl : x.length = w := by rw [← kOf_length, hk, htv]
         have hel := hE.len
@@ -714,8 +724,8 @@ theorem tfail_let (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
         rw [hss] at e1; cases e1
         rw [hk] at he1
         have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 ro hrv hxl hsK htv hsl he1
-        have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
-          simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
+        have hle : evF cx (ParSpec.Nd.letE s w v b) env = evF cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
+          simp only [evF, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
         rw [hle]
         exact hFb hC hK2 _ sk ks _ _ _ _ _ σ1 sp r1.2 f hb hcb hEb' hA1 h81 hb1 hrv h2
     · cases hc
@@ -749,14 +759,14 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
     {sk : List Kd} {m : Nat} {ks : List Kd} {z s : ParSpec.Nd} {z0 s0 : List Bool × List Nat}
     (hlen : oc.K.length = 1 + sk.length + m) (hp : K.p = 1 + sk.length) (hnpw : oc.npw = 1 + sk.length)
-    (tz : TyN D (some Kd.w :: sk.map some ++ List.replicate m none) none z ks)
-    (ts : TyN D (some Kd.w :: sk.map some ++ List.replicate m none) (some sk) s ks)
+    (tz : TyG D (some Kd.w :: sk.map some ++ List.replicate m none) none z ks)
+    (ts : TyG D (some Kd.w :: sk.map some ++ List.replicate m none) (some sk) s ks)
     (hz0 : OwnSpec.chk oc z (List.replicate (1 + sk.length + m) false) = some z0)
     (hs0 : OwnSpec.chk oc s (List.replicate (1 + sk.length + m) false) = some s0) (σ0 : AH) (OA : UInt64 → Prop) :
     ∀ N σ H env ew sp f, LI σ0 OA oc.K (some Kd.w :: sk.map some ++ List.replicate m none)
       (List.replicate (1 + sk.length + m) false) K.hb K.κ σ H env ew → (ew 0).toNat = N → env[0]? = some (.w (ew 0)) →
       loopGoF K.p (stF K fsX z) (stF K fsX s) sp N ew H = .error f →
-      FailOK f (loopRun (ev cx z) (ev cx s) N env) := by
+      FailOK f (loopRun (evF cx z) (evF cx s) N env) := by
   have hr0 := r2_init (Kk := oc.K) hlen
   obtain ⟨ks0, ts0⟩ := chk_keep_tail hK2 hW ts _ _ _ hs0
   intro N
@@ -807,7 +817,7 @@ theorem loop_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf : ∀ n, K.fs n 
     · simp only [hr1] at h2; cases h2
     · simp only [hr1] at h2
       simp only
-      have kst := (ev_ok hC ts _ hE1.ty).2.2 st' evs
+      have kst := (evF_ok hC ts _ hE1.ty).2.2 st' evs
       obtain ⟨sk', hsk, kst⟩ := kst
       cases hsk
       have hst_len : st'.length = sk.length := by rw [← kst, kOf_length]
@@ -864,10 +874,10 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
     (hRs : RsOK oc D) (hW : RsF cx K fsX oc D) (hX : CtxR cx K)
     (hCR : CallR cx K oc D) (hCF : CallFail cx K fsX oc D)
     (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (d : ParSpec.DefA) (sg : Sig) (R : List Nat)
-    (hTy : TyDef D d sg) {ids0 : List Bool} (ps0 rs0 : List (List Nat)) (hpl : ps0.length = rs0.length)
+    (hTy : TyGDef D d sg) {ids0 : List Bool} (ps0 rs0 : List (List Nat)) (hpl : ps0.length = rs0.length)
     (hdo : OwnSpec.defOk ids0 ps0 rs0 oc.K d = some R)
     (hoc : oc = ({ ps := ps0, rs := rs0, K := oc.K, npw := d.npw, ids := ids0 } : OwnSpec.Cx).view R) (hp : K.p = d.npw) :
-    DefFail K.hb K.κ sg.1 (oc.K.take d.npw) (defMean cx.inp cx.κ cx.defs d) (defSF d.npw d.nslots (svF K fsX d.body)) := by
+    DefFail K.hb K.κ sg.1 (oc.K.take d.npw) (defMeanF cx.inp cx.κ cx.defs d) (defSF d.npw d.nslots (svF K fsX d.body)) := by
   intro σ args ws sp H fl hA h8 hhb hk hArgs hx
   obtain ⟨t1, t2, t3, t4⟩ := hTy
   have hnpw : oc.npw = d.npw := by rw [hoc]; rfl
@@ -894,14 +904,14 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
     have hroom : H.top + 16 + 8 * (d.nslots - d.npw) ≤ sp :=
       Classical.byContradiction fun c => by rw [ite_eq_right c] at hx; cases hx; exact hfr rfl
     rw [ite_eq_left hroom] at hx
-    have hdm : defMean cx.inp cx.κ cx.defs d = fun ps =>
+    have hdm : defMeanF cx.inp cx.κ cx.defs d = fun ps =>
         if ps.length = d.npw ∧ d.npw ≤ d.nslots then do
-          let v ← val (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (ps ++ List.replicate (d.nslots - d.npw) (.w 0)))
+          let v ← val (evF ⟨cx.inp, cx.κ, cx.defs⟩ d.body (ps ++ List.replicate (d.nslots - d.npw) (.w 0)))
           if v.length = d.nres then pure v else .error .stuck
         else .error .stuck := rfl
     rw [hdm]
     simp only [hal, t2, and_self, ite_true, bind, Except.bind]
-    suffices hO : FailOK fl (ev ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) by
+    suffices hO : FailOK fl (evF ⟨cx.inp, cx.κ, cx.defs⟩ d.body (args ++ List.replicate (d.nslots - d.npw) (.w 0))) by
       rcases hO with h' | ⟨h1, h2⟩
       · exact .inl h'
       · exact .inr ⟨h1, by rw [h2]; rfl⟩
@@ -972,17 +982,17 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
       simp only [svF, loopF] at hx
       have hF := loop_fail cx K fsX hf' oc D hRs hW hX hCR hCF hC hK2 (by omega) (by omega) (by omega) tz ts hz0
         hs0 σ _ n0.toNat σ H _ _ _ fl hLI (by rw [hw0]) (by simp [hw0]) (by rw [hw0] at hx; exact hx)
-      simp only [ev, List.cons_append, bind, Except.bind]
+      simp only [evF, List.cons_append, bind, Except.bind]
       rcases hF with h' | ⟨h1, h2⟩
       · exact .inl h'
       · refine .inr ⟨h1, ?_⟩
-        have e : loopRun (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ z e) (fun e => ev ⟨cx.inp, cx.κ, cx.defs⟩ s e) n0.toNat
+        have e : loopRun (fun e => evF ⟨cx.inp, cx.κ, cx.defs⟩ z e) (fun e => evF ⟨cx.inp, cx.κ, cx.defs⟩ s e) n0.toNat
             (W.w n0 :: (rest ++ List.replicate (d.nslots - d.npw) (W.w 0))) = .error .cap := h2
         rw [e]
   · cases hdo
 
 /- [MainConvF7] the failure kinds forward — the program, and E's all-room statement: at ANY work size,
-main's kinded E semantics returns `Sem`'s result, or `room`, or `cap` exactly when `Sem` stops with `cap`. -/
+main's kinded E semantics returns `SemF`'s result, or `room`, or `cap` exactly when `SemF` stops with `cap`. -/
 /-- the call of an identity def fails only by room -/
 theorem ids_room (P : Templates.PC) {ds : List ParSpec.DefA} {n : Nat} (X : SemDX) (i : Nat)
     (h : ((ds.take n).map OwnSpec.isId).getD i false = true) (ws : List UInt64) (sp : Nat) (H : Hp) (f : Fail)
@@ -1000,18 +1010,18 @@ theorem ids_room (P : Templates.PC) {ds : List ParSpec.DefA} {n : Nat} (X : SemD
 set_option maxHeartbeats 1000000 in
 /-- **every def meets its contract** (by induction over the program, O's walk accumulating parameter / result kinds) -/
 theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
-    (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
+    (hTy : TyGProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true) :
     ∀ n, n ≤ ds.length → ∃ ps rs, ps.length = n ∧ rs.length = n ∧
       OwnSpec.progI ((ds.take n).map OwnSpec.isId) ps rs (Ks.drop n) (ds.drop n) = true ∧
       ∀ i, i < n → ∃ R, rs[i]? = some R ∧ (∀ x ∈ R, x ≤ 1) ∧ R.length = (dA ds i).nres ∧
         ps[i]? = some ((Ks.getD i []).take (dA ds i).npw) ∧
-        ∃ f, (means inp P.κ [] ds)[i]? = some f ∧
+        ∃ f, (meansF inp P.κ [] ds)[i]? = some f ∧
           DefR P.hb P.κ (sigs.getD i ([], [])).1 ((Ks.getD i []).take (dA ds i).npw) R f (semAt P ds i) ∧
           DefFail P.hb P.κ (sigs.getD i ([], [])).1 ((Ks.getD i []).take (dA ds i).npw) f (semAtF P ds i) := by
   obtain ⟨hsl, hts, -⟩ := hTy
-  have hC := means_ok inp P.κ ds [] [] sigs ⟨rfl, by simp⟩ hsl (by simpa using hts)
+  have hC := meansF_ok inp P.κ ds [] [] sigs ⟨rfl, by simp⟩ hsl (by simpa using hts)
   simp only [List.nil_append] at hC
   intro n
   induction n with
@@ -1039,15 +1049,15 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
       have hda := dA_get ds n (by omega)
       have hsn : n < sigs.length := by omega
       obtain ⟨t1, t2, t3, t4⟩ := hts n ds[n] sigs[n] (List.getElem?_eq_getElem _) (List.getElem?_eq_getElem _)
-      -- G5: the def's context with self entry `f` (Sem) / `X` (E)
+      -- G5: the def's context with self entry `f` (SemF) / `X` (E)
       have hpl : ps.length = rs.length := by rw [hl1, hl2]
-      have hmn : ((means inp P.κ [] ds).take n).length = n := by
+      have hmn : ((meansF inp P.κ [] ds).take n).length = n := by
         rw [List.length_take, means_len]; simp; omega
       have hDt : sigs.take (n + 1) = sigs.take n ++ [sigs[n]] := List.take_succ_eq_append_getElem hsn
-      have hT1 : TyDef (sigs.take n ++ [sigs[n]]) ds[n] sigs[n] := hDt ▸ ⟨t1, t2, t3, t4⟩
+      have hT1 : TyGDef (sigs.take n ++ [sigs[n]]) ds[n] sigs[n] := hDt ▸ ⟨t1, t2, t3, t4⟩
       let oc : OwnSpec.Cx := ({ ps, rs, K, npw := ds[n].npw, ids := (ds.take n).map OwnSpec.isId } : OwnSpec.Cx).view R
       let low := fun i => if _h : i < n then semAt P ds i else dflt
-      let cxf := fun (f : List W → Except Stop (List W)) => (⟨inp, P.κ, (means inp P.κ [] ds).take n ++ [f]⟩ : Ctx)
+      let cxf := fun (f : List W → Except Stop (List W)) => (⟨inp, P.κ, (meansF inp P.κ [] ds).take n ++ [f]⟩ : Ctx)
       have hRs : RsOK oc (sigs.take (n + 1)) := ⟨rfl, fun i sg h hs => ids_sig hts h hs, fun i R' sg' hr hs => by
         simp only [oc, OwnSpec.Cx.view] at hr
         rcases Nat.lt_or_ge i n with hi | hi
@@ -1080,7 +1090,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
       -- the callee entries of `oc`: below n from `hall`, n itself = the self entry
       have callee : ∀ (f : List W → Except Stop (List W)) (i : Nat) P' R', oc.ps[i]? = some P' →
           oc.rs[i]? = some R' → ∃ f', (cxf f).defs[i]? = some f' ∧ ((i < n ∧ R' = R' ∧
-            P' = (Ks.getD i []).take (dA ds i).npw ∧ (means inp P.κ [] ds)[i]? = some f' ∧
+            P' = (Ks.getD i []).take (dA ds i).npw ∧ (meansF inp P.κ [] ds)[i]? = some f' ∧
             ∃ R0, rs[i]? = some R0 ∧ R' = R0) ∨ (i = n ∧ P' = K.take ds[n].npw ∧ R' = R ∧ f' = f)) := by
         intro f i P' R' hp hr
         simp only [oc, OwnSpec.Cx.view] at hp hr
@@ -1118,28 +1128,28 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
       have stepR : ∀ (f : List W → Except Stop (List W)) (g : SemD), Resp f sigs[n] →
           DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R f g →
           DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R
-            (defMean inp P.κ ((means inp P.κ [] ds).take n ++ [f]) ds[n])
+            (defMeanF inp P.κ ((meansF inp P.κ [] ds).take n ++ [f]) ds[n])
             (defS (dA ds n).npw (dA ds n).nslots (sv (scW P ds n low g) (dA ds n).body)) := by
         intro f g hf hfg
         have hDR := def_ok (cxf f) (scW P ds n low g) oc (sigs.take (n + 1)) hRs (hW f g) (hX f g) (hCR f g hfg)
           (hDt ▸ ctx_snoc (ctxOK_take hC n) hf) hK2' ds[n] sigs[n] R ps rs hpl ⟨t1, t2, t3, t4⟩ hd rfl (hp' g)
         rw [← hda] at hDR ⊢; exact hDR
       have hJR : ∀ j, DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R
-          (defMeanR inp P.κ ((means inp P.κ [] ds).take n) ds[n] j) (semAtD P ds n j) := by
+          (defMeanRF inp P.κ ((meansF inp P.κ [] ds).take n) ds[n] j) (semAtD P ds n j) := by
         intro j
         induction j with
         | zero =>
-          rw [defMeanR, semAtD_zero]
+          rw [defMeanRF, semAtD_zero]
           exact stepR _ dflt (resp_cap _) (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [dflt] at h)
         | succ j ih =>
-          rw [defMeanR, semAtD_succ]
-          exact stepR _ _ (defMeanR_ok (ctxOK_take hC n) hT1 j) ih
+          rw [defMeanRF, semAtD_succ]
+          exact stepR _ _ (defMeanRF_ok (ctxOK_take hC n) hT1 j) ih
       -- DefFail, for a self entry pair meeting it
       have stepF : ∀ (f : List W → Except Stop (List W)) (X : SemDX), Resp f sigs[n] →
           DefR P.hb P.κ sigs[n].1 (K.take ds[n].npw) R f (oD X) →
           DefFail P.hb P.κ sigs[n].1 (K.take ds[n].npw) f X →
           DefFail P.hb P.κ sigs[n].1 (K.take ds[n].npw)
-            (defMean inp P.κ ((means inp P.κ [] ds).take n ++ [f]) ds[n]) (bodyX P ds n X) := by
+            (defMeanF inp P.κ ((meansF inp P.κ [] ds).take n ++ [f]) ds[n]) (bodyX P ds n X) := by
         intro f X hf hfr hff
         have hfX : ∀ m, (scW P ds n low (oD X)).fs m = oD (fsS P ds n X m) := by
           intro m; simp only [scW, low, fsS]
@@ -1166,12 +1176,12 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           svF_fs (scAt P ds n) _ _ _
         rw [e] at hDC; unfold bodyX; rw [hda]; exact hDC
       have hSOn : SelfOK n ds[n] = true := hSO n ds[n] (List.getElem?_eq_getElem _)
-      have hms : ((means inp P.κ [] ds).take n).length = n := hmn
+      have hms : ((meansF inp P.κ [] ds).take n).length = n := hmn
       -- the bounded failure contract, by induction on the depth (guarded self entries)
       have hB : ∀ j σ args ws sp H fl, AHeap P.hb P.κ H σ → H.top % 8 = 0 → P.hb ≤ H.top →
           kOf args = sigs[n].1 → ArgsR σ (K.take ds[n].npw) args ws → depthUD (dA ds n) ws ≤ j →
           semAtDF P ds n j ws sp H = .error fl →
-          FailOK fl (defMeanR inp P.κ ((means inp P.κ [] ds).take n) ds[n] j args) := by
+          FailOK fl (defMeanRF inp P.κ ((meansF inp P.κ [] ds).take n) ds[n] j args) := by
         intro j
         induction j with
         | zero =>
@@ -1191,7 +1201,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
             all_goals
               have hcl : callsLt n ds[n].body = true := by
                 unfold SelfOK at hSOn; rw [hb] at hSOn ⊢; exact hSOn
-              rw [defMeanR_noself_any inp P.κ _ ds[n] (by rw [hms]; exact hcl) 0 (fun _ => .error .cap)]
+              rw [defMeanRF_noself_any hT1 inp P.κ _ (by rw [hms]; exact hcl) 0 (fun _ => .error .cap)]
               rw [bodyX_noself P ds n (by rw [hda]; exact hcl) dfltF capF] at hx
               exact stepF _ capF (resp_cap _) (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [oD, capF, toO] at h)
                 (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨rfl, rfl⟩)
@@ -1208,12 +1218,12 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
             have hdu : depthUD (dA ds n) ws = depthU ws := by simp only [depthUD, hda, hb]
             have hdo : depthD ds[n] args = depthOf args := by simp only [depthD, hb]
             rw [bodyX_guard P ds n (by rw [hda, hb]) hSO'.1 hSO'.2 j ws (by omega)] at hx
-            rw [defMeanR_guard inp P.κ _ ds[n] hb (by rw [hms]; exact hSO'.1) (by rw [hms]; exact hSO'.2) j args
+            rw [defMeanRF_guard hT1 inp P.κ _ hb (by rw [hms]; exact hSO'.1) (by rw [hms]; exact hSO'.2) j args
               (by have h' := hdm; rw [hdo, ← hda] at h'; omega)]
             refine stepF _ _ ?_ ?_ ?_ σ args ws sp H fl a1 a2 a3 a4 a5 hx
             · intro xs hk
               simp only [gS]; split
-              · exact defMeanR_ok (ctxOK_take hC n) hT1 j xs hk
+              · exact defMeanRF_ok (ctxOK_take hC n) hT1 j xs hk
               · exact resp_cap _ xs hk
             · intro σ' a' w' sp' H0 rs' H1 b1 b2 b3 b4 b5 hs
               have hdm' : depthD ds[n] a' = depthUD (dA ds n) w' := by
@@ -1237,7 +1247,7 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
             all_goals
               have hcl : callsLt n ds[n].body = true := by
                 unfold SelfOK at hSOn; rw [hb] at hSOn ⊢; exact hSOn
-              rw [defMeanR_noself_any inp P.κ _ ds[n] (by rw [hms]; exact hcl) (j + 1) (fun _ => .error .cap)]
+              rw [defMeanRF_noself_any hT1 inp P.κ _ (by rw [hms]; exact hcl) (j + 1) (fun _ => .error .cap)]
               rw [bodyX_noself P ds n (by rw [hda]; exact hcl) _ capF] at hx
               exact stepF _ capF (resp_cap _) (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by simp [oD, capF, toO] at h)
                 (fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [capF] at h; subst h; exact .inr ⟨rfl, rfl⟩)
@@ -1263,22 +1273,22 @@ theorem prog_fail (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
           refine ⟨fun σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs => ?_, fun σ args ws sp H fl a1 a2 a3 a4 a5 hx => ?_⟩
           · rw [semAt_eq, hda] at hs
             have hdep := depth_match (σ := σ) (P := K.take ds[i].npw) ⟨t1, t2, t3, t4⟩ a4 a5
-            simp only [defMeanX, hdep]
+            simp only [defMeanXF, hdep]
             exact hJR _ σ args ws sp H rs' H' a1 a2 a3 a4 a5 hs
           · rw [semAtF_eq, hda] at hx
             have hdep := depth_match (σ := σ) (P := K.take ds[i].npw) ⟨t1, t2, t3, t4⟩ a4 a5
-            simp only [defMeanX, hdep]
+            simp only [defMeanXF, hdep]
             exact hB _ σ args ws sp H fl a1 a2 a3 a4 a5 (by rw [hda]; exact Nat.le_refl _) hx
     · simp at hpo
 
 /-- **main, failure kinds**: at any stack pointer, if main's kinded E semantics fails, the failure is `room`, or `cap`
-with `Sem` stopping with `cap` -/
+with `SemF` stopping with `cap` -/
 theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
-    (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
+    (hTy : TyGProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) (fl : Fail)
-    (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (Sem P.κ ds inp) := by
+    (h : semAtF P ds (ds.length - 1) [] sp H = .error fl) : FailOK fl (SemF P.κ ds inp) := by
   obtain ⟨hsl, hts, hlast⟩ := id hTy
   have hne : sigs ≠ [] := by intro e; simp [e] at hlast
   have hpos : 0 < ds.length := by have := List.length_pos_iff.2 hne; omega
@@ -1296,25 +1306,25 @@ theorem main_kind (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) 
     ⟨rfl, rfl, fun j x u h => by simp at h, fun j x h => by simp at h, fun j j' l l' u u' _ h => by simp at h⟩
   have hml := means_len inp P.κ ds []
   simp only [List.length_nil, Nat.zero_add] at hml
-  have hf' : (means inp P.κ [] ds)[ds.length - 1]? = some f := by simpa using hf
+  have hf' : (meansF inp P.κ [] ds)[ds.length - 1]? = some f := by simpa using hf
   rcases hDF _ [] [] sp H fl hA0 hA0.top.1 hA0.top.2 rfl hAr h with h' | ⟨h1, h2⟩
   · exact .inl h'
   · refine .inr ⟨h1, ?_⟩
-    unfold Sem
+    unfold SemF
     rw [List.getLast?_eq_getElem?, hml, hf']
     simp only [h2]
 
-/-- **E's all-room statement**: for every work block, main's kinded E semantics from the empty heap returns `Sem`'s
-result, or fails by `room`, or reports `cap` exactly when `Sem` does -/
+/-- **E's all-room statement**: for every work block, main's kinded E semantics from the empty heap returns `SemF`'s
+result, or fails by `room`, or reports `cap` exactly when `SemF` does -/
 theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (Ks : List (List Nat)) (inp : List UInt8)
-    (hTy : TyProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
+    (hTy : TyGProg ds sigs) (hO : OwnSpec.progOk [] [] Ks ds = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hc29 : P.c29 = UInt64.ofNat inp.length) (hinp : P.inp = inpW inp) (hil : inp.length < 2 ^ 64)
     (hSO : ∀ (i : Nat) (d : ParSpec.DefA), ds[i]? = some d → SelfOK i d = true)
     (sp : Nat) (H : Hp) (hA0 : AHeap P.hb P.κ H (fun _ => none)) :
     (∃ a l H', semAtF P ds (ds.length - 1) [] sp H = .ok ([a], H') ∧ BufAt P.hb P.κ H' a l ∧
-      Sem P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
+      SemF P.κ ds inp = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P ds (ds.length - 1) [] sp H = .error .room ∨
-    (semAtF P ds (ds.length - 1) [] sp H = .error .cap ∧ Sem P.κ ds inp = .error .cap) := by
+    (semAtF P ds (ds.length - 1) [] sp H = .error .cap ∧ SemF P.κ ds inp = .error .cap) := by
   cases hr : semAtF P ds (ds.length - 1) [] sp H with
   | ok r =>
     left
@@ -1329,22 +1339,22 @@ theorem main_all (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (
 
 /- [MainConvG] the converse in E's GenStage vocabulary — for a parsed `LinearK` program and an input of
 at most 2^20 bytes: one work bound `R` (uniform in the work base and in Gen's def table T) above which E's semantics
-returns `Sem`'s outcome; and at every work size, the kinded outcome is ok (agreeing with `Sem`), room, or cap exactly
-when `Sem` caps. -/
+returns `SemF`'s outcome; and at every work size, the kinded outcome is ok (agreeing with `SemF`), room, or cap exactly
+when `SemF` caps. -/
 /-- **the work bound** -/
-theorem gen_R {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (hL : LinearK p) (x : List UInt8)
+theorem gen_R {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) :
     ∃ R, ∀ (T : Buf) (base len : Nat), base % 8 = 0 → base + len ≤ 2 ^ 32 → R ≤ len →
-      (∀ y, Sem κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
+      (∀ y, SemF κC p x = .ok y → ∃ a l H', semAt (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = some ([a], H') ∧
         BufAt (base + 16) κC H' a l ∧ y = l.map UInt64.toUInt8) ∧
-      (Sem κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
+      (SemF κC p x = .error .cap → semAtF (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) p (p.length - 1)
         [] ((base + len) / 8 * 8) (startH (base + 16)) = .error .cap) := by
-  obtain ⟨sigs, hTy⟩ := refParse_ty hp
+  obtain ⟨sigs, hTy⟩ := hp.ty
   obtain ⟨Ks, hO, hK2⟩ := hL
   have hil : x.length < 2 ^ 64 := by omega
   have hκ : κC < 2 ^ 40 := by decide
-  cases hS : Sem κC p x with
+  cases hS : SemF κC p x with
   | ok y =>
     obtain ⟨R, hR⟩ := main_room p sigs Ks x hTy hO hK2 hil κC hκ y hS
     refine ⟨R, fun T base len h8 h2 h3 => ⟨fun y' hy => ?_, fun h => (by cases h)⟩⟩
@@ -1352,22 +1362,22 @@ theorem gen_R {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPro
     exact hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) base len rfl rfl rfl rfl h8 h2 h3
   | error e =>
     cases e with
-    | stuck => exact absurd hS (parsed_not_stuck hp κC x)
+    | stuck => exact absurd hS (hp.not_stuck κC x)
     | cap =>
-      obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ (ParSpec.refParse_selfOK hp) hS
+      obtain ⟨R, hR⟩ := main_capR p sigs Ks x hTy hO hK2 hil κC hκ hp.self hS
       exact ⟨R, fun T base len h8 h2 h3 => ⟨fun y hy => (by cases hy),
         fun _ => hR (pcOf κC (base + 16) (UInt64.ofNat x.length) (inpW x) T) base len rfl rfl rfl rfl h8 h2 h3⟩⟩
 
 /-- **every work size** -/
-theorem gen_all {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (hL : LinearK p) (x : List UInt8)
+theorem gen_all {p : List ParSpec.DefA} (hp : GenP p) (hL : LinearK p) (x : List UInt8)
     (hx : x.length ≤ 2 ^ 20) (T : Buf) (hb sp : Nat) (H : Hp) (hA0 : AHeap hb κC H (fun _ => none)) :
     let P := pcOf κC hb (UInt64.ofNat x.length) (inpW x) T
     (∃ a l H', semAtF P p (p.length - 1) [] sp H = .ok ([a], H') ∧ BufAt hb κC H' a l ∧
-      Sem κC p x = .ok (l.map UInt64.toUInt8)) ∨
+      SemF κC p x = .ok (l.map UInt64.toUInt8)) ∨
     semAtF P p (p.length - 1) [] sp H = .error .room ∨
-    (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ Sem κC p x = .error .cap) := by
-  obtain ⟨sigs, hTy⟩ := refParse_ty hp
+    (semAtF P p (p.length - 1) [] sp H = .error .cap ∧ SemF κC p x = .error .cap) := by
+  obtain ⟨sigs, hTy⟩ := hp.ty
   obtain ⟨Ks, hO, hK2⟩ := hL
-  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) (ParSpec.refParse_selfOK hp) sp H hA0
+  exact main_all _ p sigs Ks x hTy hO hK2 rfl rfl (by omega) hp.self sp H hA0
 
 end NanoMain

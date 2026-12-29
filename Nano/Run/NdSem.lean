@@ -167,6 +167,25 @@ theorem rightS_some {b : Nd} {S : SemW} {V : Env → UInt64} (h : leafR b = some
     rightS b S = fun env _ H => some ([V env], H) := by simp [rightS, h]
 theorem rightS_none {b : Nd} {S : SemW} (h : leafR b = none) : rightS b S = S := by simp [rightS, h]
 
+/-- **the statement `let s := free j`** (one word, prim 10 on slot `j`): Gen's pattern g59; its slot `j` -/
+def frV : Nat → Nd → Option Nat
+  | 1, .prim 10 [.loc j 1] => some j
+  | _, _ => none
+theorem frV_some {w j : Nat} {v : Nd} (h : frV w v = some j) : w = 1 ∧ v = .prim 10 [.loc j 1] := by
+  unfold frV at h; split at h
+  · obtain rfl := Option.some.inj h; exact ⟨rfl, rfl⟩
+  · cases h
+
+/-- the block whose number is in slot `j` goes to the list of free blocks; the statement's value is 0 -/
+def freeS (hb j : Nat) : SemW := fun env _ H => (bufInfo hb H (env j)).bind fun _ => (giveS hb (env j) H).map fun H' => ([0], H')
+/-- what a LET's right side means, takes and emits: that of `free` in the first case, else the given one -/
+def letV (hb : Nat) : Option Nat → SemW → SemW | some j, _ => freeS hb j | none, S => S
+def letL : Option Nat → Nat → Nat | some _, _ => 3 | none, n => n
+def letC (p s h : Nat) : Option Nat → List J → List J
+  | some j, _ => [.ld 5 8 (slotOff p j), .jal 1 ((11 : Int) - ((h + 1 : Nat) : Int)), .sd 0 8 (slotOff p s)]
+  | none, l => l
+theorem letC_len (p s h : Nat) (o : Option Nat) (l : List J) : (letC p s h o l).length = letL o l.length := by cases o <;> rfl
+
 mutual
 def sv (K : SC) : Nd → SemW
   | .const v => leafS (fun _ => v)
@@ -175,7 +194,7 @@ def sv (K : SC) : Nd → SemW
   | .ite c a b t e => match sigS c a b with
     | some (s, s') => ifS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) (sv K t) (sv K e)
     | none => ifS c (pairS 1 (sv K a) (rightS b (sv K b))) (sv K t) (sv K e)
-  | .letE s w v b => letS s w (sv K v) (sv K b)
+  | .letE s w v b => letS s w (letV K.hb (frV w v) (sv K v)) (sv K b)
   | .pair cs => svL K cs
   | .call id as => callS (K.npwOf id) (svL K as) (K.fs id)
   | .prim pn as => primS K pn (svL K as)
@@ -185,7 +204,7 @@ def st (K : SC) : Nd → SemT
   | .ite c a b t e => match sigS c a b with
     | some (s, s') => ifTS 3 (pairS 1 (localS s 1) (rightS (.loc s' 1) (localS s' 1))) (st K t) (st K e)
     | none => ifTS c (pairS 1 (sv K a) (rightS b (sv K b))) (st K t) (st K e)
-  | .letE s w v b => letTS s w (sv K v) (st K b)
+  | .letE s w v b => letTS s w (letV K.hb (frV w v) (sv K v)) (st K b)
   | .cont e => contS (sv K e)
   | e => exitS (sv K e)
 def svL (K : SC) : List Nd → SemW
@@ -222,7 +241,7 @@ def lnV (K : SC) : Nd → Nat
   | .loc _ w => 5 * w
   | .bin op a b => lnV K a + rightL b 8 (lnV K b) + binOL op
   | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnV K t + lnV K e
-  | .letE _ w v b => lnV K v + popL w + lnV K b
+  | .letE _ w v b => letL (frV w v) (lnV K v + popL w) + lnV K b
   | .pair cs => grpL (ldW cap cs) + lnR K cs (ldN cap cs)
   | .call _ as => grpL (ldW cap as) + lnR K as (ldN cap as) + 1
   | .prim pn as => grpL (ldW cap as) + lnR K as (ldN cap as) + primLen K pn
@@ -230,7 +249,7 @@ def lnV (K : SC) : Nd → Nat
   | .cont _ => 0
 def lnT (K : SC) : Nd → Nat
   | .ite c a b t e => sigLen c a b (lnV K a) (rightL b 16 (lnV K b)) + 3 + lnT K t + lnT K e
-  | .letE _ w v b => lnV K v + popL w + lnT K b
+  | .letE _ w v b => letL (frV w v) (lnV K v + popL w) + lnT K b
   | .cont e => lnV K e + popL (K.p - 1) + 1
   | e => lnV K e + 1
 /-- the operands behind the first m, one after the other -/
@@ -253,7 +272,7 @@ def tm (K : SC) : Nd → Nat → List J
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnV K t) ++
       tm K t (h + lnV K a + rightL b 16 (lnV K b) + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
       tm K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t)
-  | .letE s w v b, h => tm K v h ++ popN K.p s w ++ tm K b (h + lnV K v + popL w)
+  | .letE s w v b, h => letC K.p s h (frV w v) (tm K v h ++ popN K.p s w) ++ tm K b (h + letL (frV w v) (lnV K v + popL w))
   | .pair cs, h => grpT K.p (ldW cap cs) h ++ tmR K cs (ldN cap cs) (h + grpL (ldW cap cs))
   | .call id as, h => grpT K.p (ldW cap as) h ++ tmR K as (ldN cap as) (h + grpL (ldW cap as)) ++
       [.jal 1 ((K.T id : Int) - ((h + lnL K as : Nat) : Int))]
@@ -269,7 +288,7 @@ def tmT (K : SC) : Nd → Nat → Nat → Nat → List J
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnT K t) ++
       tmT K t (h + lnV K a + rightL b 16 (lnV K b) + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
       tmT K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t) X Hd
-  | .letE s w v b, h, X, Hd => tm K v h ++ popN K.p s w ++ tmT K b (h + lnV K v + popL w) X Hd
+  | .letE s w v b, h, X, Hd => letC K.p s h (frV w v) (tm K v h ++ popN K.p s w) ++ tmT K b (h + letL (frV w v) (lnV K v + popL w)) X Hd
   | .cont e, h, _, Hd => tm K e h ++ popN K.p 1 (K.p - 1) ++
       [.jal 0 ((Hd : Int) - ((h + lnV K e + popL (K.p - 1) : Nat) : Int))]
   | e, h, X, _ => tm K e h ++ [.jal 0 ((X : Int) - ((h + lnV K e : Nat) : Int))]
@@ -397,7 +416,7 @@ theorem tm_len (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).length = lnV K e
     split
     next s s' hs => simp [sigLen_some hs, brHd, rightT_len, localT_len, tm_len K t, tm_len K e]; try omega
     next hs => simp [sigLen_none hs, brHd, rightT_len, tm_len K a, tm_len K b, tm_len K t, tm_len K e]; try omega
-  | .letE s w v b, h => by simp [tm, lnV, popN_len, tm_len K v, tm_len K b]; try omega
+  | .letE s w v b, h => by simp [tm, lnV, letC_len, popN_len, tm_len K v, tm_len K b]
   | .pair cs, h => by simp [tm, lnV, grpT_len, tmR_len K cs]
   | .call id as, h => by simp [tm, lnV, grpT_len, tmR_len K as]; try omega
   | .prim pn as, h => by simp [tm, lnV, grpT_len, tmR_len K as, primT_len]; try omega
@@ -409,7 +428,7 @@ theorem tmT_len (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).length 
     split
     next s s' hs => simp [sigLen_some hs, brHd, rightT_len, localT_len, tmT_len K t, tmT_len K e]; try omega
     next hs => simp [sigLen_none hs, brHd, rightT_len, tm_len K a, tm_len K b, tmT_len K t, tmT_len K e]; try omega
-  | .letE s w v b, h, X, Hd => by simp [tmT, lnT, popN_len, tm_len K v, tmT_len K b]; try omega
+  | .letE s w v b, h, X, Hd => by simp [tmT, lnT, letC_len, popN_len, tm_len K v, tmT_len K b]
   | .cont e, h, X, Hd => by simp [tmT, lnT, popN_len, tm_len K e]; try omega
   | .const v, h, X, Hd => by simp only [tmT, lnT]; simp [tm_len K (.const v)]
   | .loc s w, h, X, Hd => by simp only [tmT, lnT]; simp [tm_len K (.loc s w)]

@@ -170,7 +170,7 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
       (g10 7 7 1)) (g12 7 5 0)
 /-- the number of operands of prim `p` -/
 def g33 (p : UInt64) : UInt64 :=
-  if p == 1 then 0 else if p == 5 then 0 else if p == 3 then 0 else if p == 2 then 1 else if p == 6 then 1
+  if p == 1 then 0 else if p == 5 then 0 else if p == 3 then 0 else if p == 2 then 1 else if p == 6 then 1 else if p == 10 then 1
   else if p == 8 then 3 else 2
 
 
@@ -288,6 +288,23 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
     (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
+/-- 1 when the LET at word i is `let s := free j` on one-word locals: `LET 5 s 1 (PRIM 9 10 (LOCAL 2 j 1))`; no other `free` has code -/
+def g59 (x : Buf) (i : UInt64) : UInt64 :=
+  if bget x (i + 2) == 1 then if bget x (i + 3) == 9 then if bget x (i + 4) == 10 then if bget x (i + 5) == 2 then
+  if bget x (i + 7) == 1 then g_1 else g_0 else g_0 else g_0 else g_0 else g_0
+/-- its visit: the block of slot j goes back (the routine at word 11), slot s becomes 0; then the rest of the let in mode y -/
+def g60 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
+  let i := bget r 0;
+  let n := bget r 6;
+  let e := g43 r (bget x (i + 1)) 1;
+  let f := g43 r (bget x (i + 6)) 1;
+  if e == 1 then (g16 r, (o, k)) else
+  if f == 1 then (g16 r, (o, k)) else
+  let h := bsize o + 1;
+  let u := g24 (bget r 1) (bget x (i + 1));
+  let o1 := g83 (g83 o (g11 5 8 (g24 (bget r 1) (bget x (i + 6))))) (g13 1 h 11);
+  (g15 (g15 r 0 (i + 8)) 6 (n + 1), (g83 o1 (g12 0 8 u), g18 k n 1 y 0))
+
 /-- visit the node at the cursor in mode `m` (0 value, 1 loop/def tail); a LOOP only as the def body (item 1 of the def); BIN op 1–10, IF compare 1–4, PRIM 1–9 -/
 def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
@@ -299,6 +316,7 @@ def g36 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
+  if (if c == 5 then g59 x i else g_0) == 1 then g60 x r o k y else
   if y == 1 then
     if z == 0 then (g15 r 6 (n + 2), (o, g18 (g18 k n 9 0 0) (n + 1) 1 0 0)) else
     if c == 10 then (g15 (g15 r 0 (i + 1)) 6 (n + 2), (o, g18 (g18 k n 10 0 0) (n + 1) 1 0 0)) else

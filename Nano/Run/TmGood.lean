@@ -159,6 +159,18 @@ theorem grpT_good {p nl : Nat} (hnl : nl < 251) (hp : p ≤ nl) (ws : List PushW
 
 theorem jal0_good (o : Int) : GL [.jal 0 o] := by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]
 
+/-- the head of a LET: `free`'s three words or the given ones -/
+theorem letC_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) {s w : Nat} {v : Nd} (hs : s + w ≤ K.nl) (sc : ScV K v) (h : Nat) {l : List J} (hl : frV w v = none → GL l) :
+    GL (letC K.p s h (frV w v) l) := by
+  cases hf : frV w v with
+  | none => exact hl hf
+  | some j =>
+    obtain ⟨rfl, rfl⟩ := frV_some hf
+    simp only [ScV, ScL] at sc
+    have r1 := slotOff_rng (p := K.p) (k := j) (by omega) hnl hp
+    have r2 := slotOff_rng (p := K.p) (k := s) (by omega) hnl hp
+    intro i hi; simp [letC] at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+
 mutual
 theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     ∀ (e : Nd) (h : Nat), ScV K e → OpV e → GL (tm K e h)
@@ -195,7 +207,7 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
   | .letE s w v b, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
-    exact GL.app (GL.app (tm_good K hnl hp v _ sc.1 op'.1) (popN_good K.p K.nl s hnl hp w sc.2.2.1))
+    exact GL.app (letC_good K hnl hp sc.2.2.1 sc.1 h fun q => GL.app (tm_good K hnl hp v _ sc.1 (op'.1 q)) (popN_good K.p K.nl s hnl hp w sc.2.2.1))
       (tm_good K hnl hp b _ sc.2.1 op'.2)
   | .pair cs, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
@@ -210,7 +222,7 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     simp only [tm]
     have lw := ldW_ok K as PushW.cap sc
     exact GL.app (GL.app (grpT_good hnl hp _ h lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
-      (tmR_good K hnl hp as (ldN PushW.cap as) (h + grpL (ldW PushW.cap as)) sc op')) (primT_good K pn (h + lnL K as))
+      (tmR_good K hnl hp as (ldN PushW.cap as) (h + grpL (ldW PushW.cap as)) sc op'.2)) (primT_good K pn (h + lnL K as))
   | .loop z s, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     have r0 := slotOff_rng (p := K.p) (k := 0) (by omega) hnl hp
@@ -238,7 +250,7 @@ theorem tmT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
   | .letE s w v b, h, X, Hd, sc, op' => by
     simp only [ScT] at sc; simp only [OpV] at op'
     simp only [tmT]
-    exact GL.app (GL.app (tm_good K hnl hp v _ sc.1 op'.1) (popN_good K.p K.nl s hnl hp w sc.2.2.1))
+    exact GL.app (letC_good K hnl hp sc.2.2.1 sc.1 h fun q => GL.app (tm_good K hnl hp v _ sc.1 (op'.1 q)) (popN_good K.p K.nl s hnl hp w sc.2.2.1))
       (tmT_good K hnl hp b _ _ _ sc.2.1 op'.2)
   | .cont e, h, X, Hd, sc, op' => by
     simp only [ScT] at sc; simp only [OpV] at op'

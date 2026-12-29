@@ -73,7 +73,7 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
     (by simp at hh; omega)
   have e0 := eE (by omega); subst e0
   have lA : ca.length = lnL S as := by rw [m.len, tmL_len]
-  refine ⟨by simp only [e1, Nd.ser, List.length_cons]; omega, ?_, fun _ => rfl, oL⟩
+  refine ⟨by simp only [e1, Nd.ser, List.length_cons]; omega, ?_, fun _ => rfl, by omega, oL⟩
   simp only [tm, tmL_def]
   have mi := Mt.app (m.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length))
     (Mt.plain (primT S pn (h + lnL S as)) (h + (tmL S as h).length) (h + (ca ++ (primT S pn (h + ca.length)).map encG).length))

@@ -12,9 +12,9 @@ open Templates CallProbe C GenRef ParSpec
 /-- the semantic case split the machine theorem needs, for input `x`, work block `[wb, wb + wl)` (8-aligned base, at
 least 16 usable bytes) and every code-position table `T` -/
 def SemCases (p : List DefA) (R : List UInt8 → Nat) (x : List UInt8) (wb wl : Nat) : Prop :=
-  (∃ y, NanoMain.Sem NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
+  (∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧ ∀ T, ∃ vs H', semAt (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) T) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = some (vs, H')) ∨
-  (NanoMain.Sem NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
+  (NanoMain.SemF NanoMain.κC p x = .error .cap ∧ ∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) T) p (p.length - 1) [] ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .cap) ∨
   ((∀ T, semAtF (pcOf 2097152 (wb + 16) (UInt64.ofNat x.length) (NanoMain.inpW x) T) p (p.length - 1) []
       ((wb + wl) / 8 * 8) (startH (wb + 16)) = .error .room) ∧ wl < R x)

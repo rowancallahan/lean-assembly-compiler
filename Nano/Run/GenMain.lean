@@ -1,5 +1,5 @@
-/- Opus box E: Gen + E's semantics + D's `main_bridge` composed (`gen_main`): on Gen success, a parsed, linear program's
-code runs main on safe J steps (`SStarX`) and returns `Sem κC p x`'s bytes, given that `semAt main` succeeds. -/
+/- Opus box E: Gen + E's semantics + D's `main_bridge` composed (`gen_main`): on Gen success, a typed, linear program's
+code runs main on safe J steps (`SStarX`) and returns `SemF κC p x`'s bytes, given that `semAt main` succeeds. -/
 import Nano.Run.GenRunS
 import Nano.SelfHost.Bridge.MainBridgeProg
 import Nano.SelfHost.Bridge.MainOk
@@ -43,11 +43,11 @@ theorem hs_len (c : List UInt8) (p : List DefA) (hXl : (serialize p).length < 2 
   subst e
   exact wlen hW 0 p rfl (SerAt_serialize p) (by simp [serialize]; omega) hdb
 
-/-- the parser's scoping facts in E's per-def context -/
-theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P : PC) (k : Nat) (hk : k < p.length) :
+/-- the scoping facts in E's per-def context -/
+theorem par_sc {p : List DefA} (hP : NanoMain.GenP p) (P : PC) (k : Nat) (hk : k < p.length) :
     ScV (scAt P p k) (dA p k).body ∧ ∀ j, rd (dA p k).body j → j < (dA p k).npw := by
   have hd : p[k]? = some (dA p k) := by rw [NanoMain.dA_get p k hk]; exact List.getElem?_eq_getElem hk
-  obtain ⟨a, b, -⟩ := NanoMain.parsed_sc hP k (dA p k) hd (scAt P p k) rfl rfl rfl rfl (fun j hj dj hdj => by
+  obtain ⟨a, b, -⟩ := NanoMain.genp_sc hP k (dA p k) hd (scAt P p k) rfl rfl rfl rfl (fun j hj dj hdj => by
     have hjl : j < p.length := by omega
     have : dA p j = dj := by
       rw [NanoMain.dA_get p j hjl]; rw [List.getElem?_eq_getElem hjl] at hdj; exact Option.some.inj hdj
@@ -55,7 +55,7 @@ theorem par_sc {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (P :
   exact ⟨a, b⟩
 
 /-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
-from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `Sem κC p x = .ok y` and `C` runs on safe
+from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
 J steps to its return `pr` with `y` at a3; if `semAtF main` fails with `fk`, `C` runs to the stub of `fk` -/
 def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
   ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
@@ -66,7 +66,7 @@ def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : Li
     KL.lo ≤ (s0.x 12).toNat → E0 ≤ KL.hi → s0.b = KL.base →
     (∀ i, i < (s0.x 11).toNat → SimW.bok KL ((s0.x 10).toNat + i)) →
     (∀ vs H', semAt (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = some (vs, H') →
-    ∃ y, NanoMain.Sem NanoMain.κC p x = .ok y ∧
+    ∃ y, NanoMain.SemF NanoMain.κC p x = .ok y ∧
       ((s0.x 13).toNat + y.length < 2 ^ 64 →
        ((s0.x 13).toNat + y.length ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
        (∀ i, i < y.length → SimW.sok KL ((s0.x 13).toNat + i)) →
@@ -77,10 +77,10 @@ def MainRuns (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : Li
      ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
        s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)
 
-/-- **Gen's code runs main as `Sem`**: on g41 success for a parsed program `p` with an ownership witness (kinds ≤ 2), and
-input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `Sem κC p x = .ok y` and C's code
+/-- **Gen's code runs main as `SemF`**: on g41 success for a program `p` with `GenP` with an ownership witness (kinds ≤ 2), and
+input bytes `x` at a0 (a1 = |x|): if `semAt main` succeeds in the work area, then `SemF κC p x = .ok y` and C's code
 (safe J steps, which every target simulates) returns to ra with a1 = |y| and `y` at a3. -/
-theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
+theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
     (s0 : St) (x : List UInt8) (hx11 : s0.x 11 = UInt64.ofNat x.length) (hxl : x.length < 2 ^ 64)
@@ -99,7 +99,7 @@ theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Parse
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   have hR := hrun KL (fun k hk => par_sc hP _ k (by omega)) E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩
-  obtain ⟨sigs, hTy⟩ := NanoMain.refParse_ty hP
+  obtain ⟨sigs, hTy⟩ := hP.ty
   obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl E0 _ _ _
     (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩

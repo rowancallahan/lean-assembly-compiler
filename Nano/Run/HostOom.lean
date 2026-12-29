@@ -56,7 +56,7 @@ def stopImm : Fail → Int
 /-- **a stop, on any target**: if main's kinded semantics fails with `room` or `cap` in the work block, the run returns
 to the caller with that stop's status and output length 0, memory changed only in the work block, the kept registers,
 configured -/
-theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
+theorem host_stop (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
     (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
@@ -148,7 +148,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
 
 /-- **tiny work block, on any target**: fewer than 24 usable bytes: the start code's own check returns to the caller
 with status = −1 and output length 0, memory changed only in the work block, the kept registers, configured -/
-theorem host_tiny (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
+theorem host_tiny (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
     (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →

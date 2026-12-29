@@ -2,7 +2,7 @@
 E's `ShiftInv`: whether C's main run runs out of room does not depend on where the 8-aligned work block lies. -/
 import Nano.SelfHost.Bridge.MainShift3
 import Nano.Run.RunsShift
-import Nano.Parser.MainTyP
+import Nano.SelfHost.Bridge.GenP
 
 namespace NanoMain
 open Templates
@@ -49,7 +49,7 @@ end
 
 /-! ## a def -/
 theorem def_sh {δ : Nat} (K : SC) {D : List Sig} {fsX fsX' : Nat → SemDX} (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32)
-    (hC : CallSh δ K.hb D fsX fsX') (d : ParSpec.DefA) (sg : Sig) (hTy : TyDef D d sg) (hp : K.p = d.npw) :
+    (hC : CallSh δ K.hb D fsX fsX') (d : ParSpec.DefA) (sg : Sig) (hTy : TyGDef D d sg) (hp : K.p = d.npw) :
     SimD δ K.hb sg.1 sg.2 (defSF d.npw d.nslots (svF K fsX d.body))
       (defSF d.npw d.nslots (svF { K with hb := K.hb + δ } fsX' d.body)) := by
   obtain ⟨t1, -, -, t4⟩ := hTy
@@ -97,7 +97,7 @@ theorem def_sh {δ : Nat} (K : SC) {D : List Sig} {fsX fsX' : Nat → SemDX} (h�
 
 /-! ## the program -/
 /-- a loop def's first parameter is the fuel word -/
-theorem loop_fuel_first {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {z s : ParSpec.Nd} (hTy : TyDef D d sg)
+theorem loop_fuel_first {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {z s : ParSpec.Nd} (hTy : TyGDef D d sg)
     (hb : d.body = .loop z s) : ∃ ks, sg.1 = .w :: ks := by
   obtain ⟨-, -, -, t4⟩ := hTy
   rw [hb] at t4
@@ -114,7 +114,7 @@ theorem loop_fuel_first {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {z s : ParS
 
 /-- G5: related arguments ask the same self-call depth (a loop's fuel word is unshifted) -/
 theorem depthUD_LR {δ : Nat} {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {args args' : List UInt64}
-    (hTy : TyDef D d sg) (h : LR δ sg.1 args args') : depthUD d args' = depthUD d args := by
+    (hTy : TyGDef D d sg) (h : LR δ sg.1 args args') : depthUD d args' = depthUD d args := by
   unfold depthUD
   cases hb : d.body with
   | loop z s =>
@@ -132,7 +132,7 @@ theorem depthUD_LR {δ : Nat} {D : List Sig} {d : ParSpec.DefA} {sg : Sig} {args
 theorem dfltF_sh {δ hb : Nat} {ps rs : List Kd} : SimD δ hb ps rs dfltF dfltF := by
   intro args args' sp sp' H H' _ _ _ _; simp [dfltF, OutR]
 
-theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (hTy : TyProg ds sigs)
+theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs : List Sig) (hTy : TyGProg ds sigs)
     (hδ8 : δ % 8 = 0) (hδ : δ ≤ 2 ^ 32) :
     ∀ k sg, sigs[k]? = some sg → SimD δ P.hb sg.1 sg.2 (semAtF P ds k) (semAtF { P with hb := P.hb + δ } ds k) := by
   intro k
@@ -191,12 +191,12 @@ theorem semAtF_sh {δ : Nat} (P : Templates.PC) (ds : List ParSpec.DefA) (sigs :
     exact hD _ args args' sp sp' H H' hL hH hB hS
 
 /-- C's main run at `hb` and at `hb + δ` reach the same failure, or both succeed -/
-theorem rs_out {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesProgram ts p) (x : List UInt8) (T : Buf)
+theorem rs_out {p : List ParSpec.DefA} (hp : GenP p) (x : List UInt8) (T : Buf)
     (hb δ u : Nat) (h8 : hb % 8 = 0) (hδ8 : δ % 8 = 0) (h31 : 2 ^ 31 ≤ hb) (hu : hb + δ + u ≤ 2 ^ 32) :
     OutR (LR δ [.b]) δ hb (startH hb) (RS p x T hb u) (RS p x T (hb + δ) u) := by
   rcases Nat.lt_or_ge u 8 with h | h7
   · unfold RS; rw [semAtF_low _ _ _ _ (by show hb + u < hb + 8; omega), semAtF_low _ _ _ _ (by show hb + δ + u < hb + δ + 8; omega)]; rfl
-  obtain ⟨sigs, hTy⟩ := refParse_ty hp
+  obtain ⟨sigs, hTy⟩ := hp.ty
   have hlast := hTy.2.2
   have hsl := hTy.1
   have hk : sigs[p.length - 1]? = some ([], [.b]) := by
@@ -212,7 +212,7 @@ theorem rs_out {ts : List UInt64} {p : List ParSpec.DefA} (hp : ParSpec.ParsesPr
 
 /-- **E's shift invariance**: running out of room does not depend on where the 8-aligned work block lies -/
 theorem shiftInv : ShiftInv := by
-  intro ts p hp hts hL x hx T hb hb' u h8 h8' h31 h31' hu hu'
+  intro p hp hL x hx T hb hb' u h8 h8' h31 h31' hu hu'
   have key : ∀ a δ, a % 8 = 0 → δ % 8 = 0 → 2 ^ 31 ≤ a → a + δ + u ≤ 2 ^ 32 →
       (RS p x T a u = .error .room ↔ RS p x T (a + δ) u = .error .room) := by
     intro a δ ha hδ h1 h2

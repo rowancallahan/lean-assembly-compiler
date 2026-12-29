@@ -64,6 +64,11 @@ theorem grpT_ok (p : Nat) (ws : List PushW.PW) (h : Nat) : (grpT p ws h).all dst
   · rfl
   · simp [hj ws, dstOk, nk, keepR]
 
+theorem letC_ok (p s h : Nat) (o : Option Nat) (l : List J) (hl : l.all dstOk = true) : (letC p s h o l).all dstOk = true := by
+  cases o with
+  | none => exact hl
+  | some j => rfl
+
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
   | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
@@ -76,7 +81,8 @@ theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tm_ok K t, tm_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
-  | .letE s w v b, h => by simp [tm, popN_ok, tm_ok K v, tm_ok K b]
+  | .letE s w v b, h => by
+    simp only [tm, List.all_append, tm_ok K b, Bool.and_true]; exact letC_ok _ _ _ _ _ (by simp [popN_ok, tm_ok K v])
   | .pair cs, h => by simp [tm, grpT_ok, tmR_ok K cs]
   | .call id as, h => by simp [nk, keepR, tm, dstOk, grpT_ok, tmR_ok K as]
   | .prim pn as, h => by
@@ -91,7 +97,8 @@ theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstO
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tmT_ok K t, tmT_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
-  | .letE s w v b, h, X, Hd => by simp [tmT, popN_ok, tm_ok K v, tmT_ok K b]
+  | .letE s w v b, h, X, Hd => by
+    simp only [tmT, List.all_append, tmT_ok K b, Bool.and_true]; exact letC_ok _ _ _ _ _ (by simp [popN_ok, tm_ok K v])
   | .cont e, h, X, Hd => by simp [nk, keepR, tmT, popN_ok, dstOk, tm_ok K e]
   | .const v, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.const v)]
   | .loc s w, h, X, Hd => by simp only [tmT]; simp [nk, keepR, dstOk, tm_ok K (.loc s w)]

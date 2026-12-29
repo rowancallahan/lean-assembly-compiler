@@ -407,7 +407,7 @@ theorem ok_er {D : List Sig} {I : List Bool} {b n : Nat} (hI : IdOK D I) : ∀ (
         have hw := nc.2.trans r1.2
         have b1 := ok_er hI bd h4 r.2.2 ht hl (hs.up (by omega) h1 hd nc.1 hw) fun x hx k hr => by
           rcases List.mem_cons.1 hx with rfl | hx
-          · simp only [ite_true] at hr; exact rd_known a2 k hr
+          · simp only [ite_true] at hr; exact rd_known a2.g.1 k hr
           · have := hd x hx; have hp := (hs x hx).2.1
             rw [ite_eq_right (by omega)] at hr; exact hk x hx k hr
         rw [nms_up h1 hd fun x hx => (hs x hx).2.1] at b1

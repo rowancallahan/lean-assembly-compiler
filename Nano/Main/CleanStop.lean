@@ -77,6 +77,7 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
   obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
+  rw [← parsed_sem hP] at hSem
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   rw [← hI] at sc hld
@@ -86,10 +87,10 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have h24 := Msp_ge p x
-  rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+  rcases gen_HDM (genp hP) ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', -⟩ | ⟨-, hS⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
-  · obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 (ParSerLen.ser_lt hP hts) h
+  · obtain ⟨s', r, pc, st, rest⟩ := host_stop L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
       (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I
       (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld (by omega) (fk := .cap) (by decide) hS
     exact ⟨s', r, pc, st.trans (by decide), rest⟩
@@ -99,10 +100,11 @@ theorem run_cap (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T ge
 theorem out_le {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p) (hL : LinearK p) {x y : List UInt8}
     (hx : x.length ≤ 2 ^ 20) (hSem : Sem κC p x = .ok y) {wb wl : Nat} (h8 : wb % 8 = 0) (h31 : 2 ^ 31 ≤ wb)
     (h32 : wb + wl ≤ 2 ^ 32) (hmem : max 16 (Msp p x) ≤ wl) : y.length ≤ 2 ^ 21 := by
+  rw [← parsed_sem hP] at hSem
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have e : (wb + wl) / 8 * 8 = wb + 16 + (wl / 8 * 8 - 16) := by omega
-  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all hP hL x hx [] (wb + 16) ((wb + wl) / 8 * 8)
+  obtain ⟨a, l, H', -, hB, hS⟩ | hr | ⟨-, hS⟩ := gen_all (genp hP) hL x hx [] (wb + 16) ((wb + wl) / 8 * 8)
     (startH (wb + 16)) (.start (by omega) (by omega) (by decide) (by omega))
   · rw [hSem] at hS; cases hS
     have hl : l.length ≤ κC := hB.2.2.2.2.1

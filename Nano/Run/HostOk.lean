@@ -33,7 +33,7 @@ theorem lbm_wordM {M : Machine} (s : M.State) (a : Nat) : lbm (wordM M s) a = (g
   rw [lbm_cbyte, cbyte_wordM s _ _ (Nat.mod_lt _ (by decide)), show a - a % 8 + a % 8 = a by omega]
 
 /-- **the normal return, on any target** -/
-theorem host_ok (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
+theorem host_ok (L : T.Laws) (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : C.g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
     (I : Img) (hB : ∀ Cj : List J, Cj.length < 2 ^ 18 →
@@ -41,7 +41,7 @@ theorem host_ok (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List DefA}
       (∀ j ∈ Cj, SimW.JOK j) → T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
-    (y : List UInt8) (hSem : NanoMain.Sem NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
+    (y : List UInt8) (hSem : NanoMain.SemF NanoMain.κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (h16 : call.workAddress.toNat + 24 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8)
     (hS : ∀ Tb, ∃ vs H', semAt (pcOf 2097152 (call.workAddress.toNat + 16) (UInt64.ofNat x.length)
       (NanoMain.inpW x) Tb) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8)

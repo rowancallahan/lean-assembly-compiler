@@ -8,7 +8,7 @@ Not imported by the final theorems. `Nano/Main/REVIEW.lean` imports `AuditSpace`
 | `OwnNV.lean` | `pOk` accepted by `o41` and linear; `pAlias` (read after consume) rejected: non-vacuity of `o41_sound` |
 | `MainWitness.lean` | three small sources pass lexer, parser spec, `o41`, `g41` in the kernel (`stages`, `x1..`): `OwnStage`'s premises hold and Gen emits non-empty code |
 | `MainCert.lean` | per-program meaning certificates: `srcRun ⟨x⟩ inp = some (f inp)` via `progEq`, `sem`, `cert` |
-| `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777320` (kernel run + `shiftInv`) |
+| `AuditSpace.lean` | audit A2: `spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777328` (kernel run + `shiftInv`) |
 | `AuditWitness.lean` | `C_correctLO` instantiated for `ex1` (`ex1_computes`, `ex1_compiles`, `ex1_applies`) |
 | `OpenLets.lean` | the rule for open lets (`NumSpec.openP`) refuses everything that its version before 2026-12-28 refused (`openP_old`) |
 | `SelfInCapFree.lean` | step A: push-free defs never report `cap` (`ev_nocap`, `Quiet`) |

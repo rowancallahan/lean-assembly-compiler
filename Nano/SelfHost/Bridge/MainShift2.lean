@@ -212,6 +212,33 @@ theorem take_sh (κ : Nat) (hδ : δ ≤ 2 ^ 32) {RE : Env → Env → Prop} : S
       | none => exact rfl
       | some n => exact T
 
+/-- **`free` across the shift**: links are distances from the top, so both runs write the same words -/
+theorem free_sh (hδ8 : δ % 8 = 0) {RE : Env → Env → Prop} {j : Nat} (hR : ∀ env env', RE env env' → WR δ .b (env j) (env' j)) :
+    Sim δ hb RE (LR δ [.w]) (fun env sp H => ofO .stuck (freeS hb j env sp H)) (fun env sp H => ofO .stuck (freeS (hb + δ) j env sp H)) := by
+  intro env env' sp sp' H H' he hH hB hS
+  have ha : (env' j).toNat = (env j).toNat + δ := hR env env' he
+  refine ofO_out _ ?_
+  simp only [freeS]
+  rw [bufInfo_sh hδ8 hH ha]
+  cases hbi : bufInfo hb H (env j) with
+  | none => exact .inl ⟨rfl, rfl⟩
+  | some lc =>
+    obtain ⟨b1, b2, b3⟩ := bufInfo_top (l := lc.1) (c := lc.2) hbi
+    have ht := hH.1
+    simp only [Option.bind_some, giveS]
+    rw [hread_top hH hB]
+    cases hread hb H (H.top - 8) with
+    | none => exact .inl ⟨rfl, rfl⟩
+    | some d =>
+      refine .inr ⟨[0], [0], _, _, rfl, rfl, ⟨rfl, trivial⟩, ⟨hH.1, fun x hx => ?_⟩, hB, Nat.le_refl _⟩
+      simp only [ha, ht]
+      by_cases e1 : x = H.top - 8
+      · rw [ite_eq_left (by omega), ite_eq_left e1, show H.top + δ - ((env j).toNat + δ) = H.top - (env j).toNat by omega]
+      · rw [ite_eq_right (by omega), ite_eq_right e1]
+        by_cases e2 : x = (env j).toNat
+        · rw [ite_eq_left (by omega), ite_eq_left e2]
+        · rw [ite_eq_right (by omega), ite_eq_right e2, hH.2 x hx]
+
 end
 
 end NanoMain

@@ -157,7 +157,7 @@ theorem grpO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) {cs : Lis
 
 /-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes -/
 theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Nat) (as : List Nd) (h : Nat)
-    (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
+    (n10 : pn ≠ 10) (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
     (rP : EVO KL C h (lnL K as) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL as) (wrL K.p as) (wdL K as) (svL K as)
       (svLF K fsX as))
     (hU : At C (h + lnL K as) (primT K pn (h + lnL K as))) (hl : h + (lnL K as + primLen K pn) < C.length) :
@@ -166,7 +166,7 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
     have _oa := oa
     have hP := rP.ok
     unfold primT at hU
-    unfold arity at wa
+    unfold arity at wa; simp only [n10, or_false] at wa
     unfold primS primSF
     refine ⟨?_, fun fk hk => ?_⟩
     · unfold primLen
@@ -323,6 +323,34 @@ theorem operO (Y0 : OCx K C IG E0 fsX KL) (X : RunCxS K C IG E0 c28 KL) {a b : N
         (fun env env' q => q s (by simp [rd])) hC.right
     · simp at hl
 
+/-- **the head of a LET, all outcomes**: `free`'s call of the shared routine, or the value and its way into the slots -/
+theorem letO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (s w : Nat) (v : Nd) (h : Nat) (ov : OkV K v) (wv : wd K v = w)
+    (hk0 : s + w ≤ K.nl) (hC : At C h (letC K.p s h (frV w v) (tm K v h ++ popN K.p s w)))
+    (rv : frV w v = none → At C h (tm K v h) → EVO KL C h (lnV K v) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rd v) (wr K.p v) (wd K v) (sv K v) (svF K fsX v)) :
+    LetHd KL C h (letL (frV w v) (lnV K v + popL w)) K.p K.nl (IGp IG E0 K.p) K.hb E0 (rd v) (wr K.p v) s w (letV K.hb (frV w v) (sv K v)) ∧
+    ∀ fk, fk ≠ .stuck → CapW fk (stubW fk) KL C h K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rd v) (letVF K.hb (frV w v) (svF K fsX v)) := by
+  cases hf : frV w v with
+  | none =>
+    rw [hf] at hC
+    have r := rv hf hC.left
+    have cs := hC.right; rw [tm_len] at cs
+    exact ⟨letHd_val X.hI (r.ok.wid wv) cs hk0 X.nl251, r.fail⟩
+  | some j =>
+    obtain ⟨rfl, rfl⟩ := frV_some hf
+    rw [hf] at hC
+    simp only [OkV, OkL] at ov
+    have jn : j < K.nl := by omega
+    have st : ∀ env env' sp H, (∀ k, rd (.prim 10 [.loc j 1]) k → env k = env' k) → freeS K.hb j env sp H = freeS K.hb j env' sp H := fun env env' sp H q => by
+      simp only [freeS]; rw [q j (by simp [rd, rdL])]
+    have c1 : C[h + 1]? = some (.jal 1 ((11 : Nat) - ((h + 1 : Nat) : Int))) := hC 1 (by simp [letC])
+    refine ⟨⟨fun s1 env H u H1 I0 z0 F0 O0 R0 L0 A0 hS => ?_, st⟩, fun fk hk => noCap (fun env sp H q => ?_) fun env env' sp H q => ?_⟩
+    · obtain ⟨s2, r, I2, z2, x31, x8, -, F2, R2, A2, m⟩ := freeMid (nl := K.nl) (k0 := s) X.hI (hC 0 (by simp [letC])) c1 (hC 2 (by simp [letC])) X.al.give
+        (by have := X.al.lt; omega) X.c18 (fun s hs => X.cb s hs.1 _ _ c1) jn (by omega) X.nl251 I0 z0 F0 O0 R0 L0 A0 hS
+      refine ⟨s2, env, r, I2, z2, by rw [x31], x8, F2, ?_, R2, L0.post' x8 r.star.b (by rw [x31]), A2, fun _ _ => rfl, fun a ha hW => m a ha (hW s (by omega) (.inr ⟨by omega, by omega⟩))⟩
+      rw [FrameOK, x31, x8]; exact O0
+    · simp only [letVF] at q; cases e : freeS K.hb j env sp H <;> rw [e] at q <;> simp [ofO] at q; exact hk q.symm
+    · simp only [letVF]; rw [st env env' sp H q]
+
 mutual
 theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     ∀ (e : Nd) (h : Nat), OkV K e → OpV e → At C h (tm K e h) → h + lnV K e < C.length →
@@ -407,15 +435,12 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
   | .letE s w v b, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨ov, ob, wv, hk0, sc⟩ := hok
-    obtain ⟨cv, cs, cb⟩ := At.mid hC
-    simp only [tm_len, popN_len] at cs cb
-    have rv := runVO X Y0 v h ov hop.1 cv (by omega)
+    have cb := hC.right; rw [letC_len, List.length_append, tm_len, popN_len] at cb
+    obtain ⟨hd, hc⟩ := letO X Y0 s w v h ov wv hk0 hC.left fun q cv => runVO X Y0 v h ov (hop.1 q) cv (by rw [q] at hl; simp only [letL] at hl; omega)
     have rb := runVO X Y0 b _ ob hop.2 cb (by omega)
-    have hv := rv.ok.wid wv
-    refine ⟨letX X.hI hv cs rb.ok hk0 sc X.nl251, fun fk hk => ?_⟩
-    have Y := Y0.cx fk hk
-    rw [← ovS Y v] at hv
-    exact letCap X.hI hv (rv.fail fk hk) cs (rb.fail fk hk) hk0 sc X.nl251
+    refine ⟨letX hd rb.ok sc, fun fk hk => ?_⟩
+    rw [← ovS (Y0.cx fk hk) v, ← oW_letV] at hd
+    exact letCap hd (hc fk hk) (rb.fail fk hk) sc
   | .pair cs, h, hok, hop, hC, hl => by
     simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢; exact runLO X Y0 cs h hok hop hC hl
   | .call id as, h, hok, hop, hC, hl => by
@@ -434,9 +459,9 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     simp only [tm, tmL_def, lnV, lnL_def, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oa, wa, h0⟩ := hok
     have pl := primT_len K pn 0
-    have rA := runLO X Y0 as h oa hop hC.left (by unfold primLen at hl pl; split at hl <;> omega)
+    have rA := runLO X Y0 as h oa hop.2 hC.left (by unfold primLen at hl pl; split at hl <;> omega)
     have hU := hC.right; rw [tmL_len] at hU
-    exact primO X Y0 pn as h oa wa h0 rA hU hl
+    exact primO X Y0 pn as h hop.1 oa wa h0 rA hU hl
   | .loop z s, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svF, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oz, os, hp, hpn, hWp, hsc⟩ := hok
@@ -517,16 +542,13 @@ theorem runTO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     simp only [tmT, rd, wr, st, stF, OkT, OpV] at hok hop hC ⊢
     simp only [lnT] at hl
     obtain ⟨ov, ob, wv, hk0, sc⟩ := hok
-    obtain ⟨cv, cs, cb⟩ := At.mid hC
-    simp only [tm_len, popN_len] at cs cb
+    have cb := hC.right; rw [letC_len, List.length_append, tm_len, popN_len] at cb
     have l1 := lnT_pos K b
-    have rv := runVO X Y0 v h ov hop.1 cv (by omega)
+    obtain ⟨hd, hc⟩ := letO X Y0 s w' v h ov wv hk0 hC.left fun q cv => runVO X Y0 v h ov (hop.1 q) cv (by rw [q] at hl; simp only [letL] at hl; omega)
     have rb := runTO X Y0 b _ Xt Hd w ob hop.2 cb (by omega) hX hH
-    have hv := rv.ok.wid wv
-    refine ⟨letT X.hI hv cs rb.ok hk0 sc X.nl251, fun fk hk => ?_⟩
-    have Y := Y0.cx fk hk
-    rw [← ovS Y v] at hv
-    exact letTCap X.hI hv (rv.fail fk hk) cs (rb.fail fk hk) hk0 sc X.nl251
+    refine ⟨letT hd rb.ok sc, fun fk hk => ?_⟩
+    rw [← ovS (Y0.cx fk hk) v, ← oW_letV] at hd
+    exact letTCap hd (hc fk hk) (rb.fail fk hk) sc
   | .cont e, h, Xt, Hd, w, hok, hop, hC, hl, hX, hH => by
     simp only [tmT, rd, wr, st, stF, OkT, OpV] at hok hop hC ⊢
     simp only [lnT] at hl
