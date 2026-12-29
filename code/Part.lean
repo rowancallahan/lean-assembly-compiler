@@ -17,9 +17,12 @@ structure Of (rest : BitVec 64 → Option UInt8) (part whole : X86KState) : Prop
   code : ∀ a b, part.code a = some b → whole.code a = some b
   data : ∀ a : BitVec 64, whole.core.data.dmem[a]? = (part.core.data.dmem[a]?).or (rest a)
 
-abbrev Rest := BitVec 64 → Option UInt8
+/-- what the whole has besides, and at which addresses the part has memory -/
+structure Rest where
+  rest : BitVec 64 → Option UInt8
+  has : BitVec 64 → Bool
 /-- the same for the data memory alone -/
-def More (f : Rest) (m M : DataMem) : Prop := ∀ a : BitVec 64, M[a]? = (m[a]?).or (f a)
+def More (f : Rest) (m M : DataMem) : Prop := (∀ a : BitVec 64, M[a]? = (m[a]?).or (f.rest a)) ∧ ∀ a : BitVec 64, (m[a]?).isSome = f.has a
 def Data (f : Rest) (s S : MachineData) : Prop := ∃ M, S = { s with dmem := M } ∧ More f s.dmem M
 
 theorem bytes_more {f : Rest} {m M : DataMem} (h : More f m M) (a : BitVec 64) (l : List Nat) {x : List UInt8} (e : l.mapM (fun i => m.get? (a + BitVec.ofNat 64 i)) = some x) :
@@ -30,16 +33,36 @@ theorem bytes_more {f : Rest} {m M : DataMem} (h : More f m M) (a : BitVec 64) (
     simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at e ⊢
     obtain ⟨b, hb, y, hy, rfl⟩ := e
     refine ⟨b, ?_, y, ih hy, rfl⟩
-    rw [Std.ExtHashMap.get?_eq_getElem?] at hb ⊢; rw [h, hb]; rfl
+    rw [Std.ExtHashMap.get?_eq_getElem?] at hb ⊢; rw [h.1, hb]; rfl
 theorem load_more {f : Rest} {m M : DataMem} (h : More f m M) {a : BitVec 64} {n : Nat} {i : Int} (e : Mem.loadInt m a n = some i) : Mem.loadInt M a n = some i := by
   unfold Mem.loadInt Mem.loadBytes at e ⊢
   simp only [Option.map_eq_map, Option.map_eq_some_iff, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff] at e ⊢
   obtain ⟨x, hx, r⟩ := e
   exact ⟨x, bytes_more h a _ (by simpa [Function.comp_def] using hx), r⟩
-theorem store_more {f : Rest} {m M : DataMem} (h : More f m M) (a : BitVec 64) (n : Nat) (i : Int) : More f (Mem.storeInt m a n i) (Mem.storeInt M a n i) := by
-  intro p; unfold Mem.storeInt Mem.storeBytes
-  show (M ∪ (Int.toBytes n i).At a)[p]? = ((m ∪ (Int.toBytes n i).At a)[p]?).or _
-  rw [Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_union, h p, Option.or_assoc]
+theorem bytes_there {m : DataMem} (a : BitVec 64) (l : List Nat) {x : List UInt8} (e : l.mapM (fun i => m.get? (a + BitVec.ofNat 64 i)) = some x) : ∀ i ∈ l, (m[a + BitVec.ofNat 64 i]?).isSome := by
+  induction l generalizing x with
+  | nil => intro i h; cases h
+  | cons i l ih =>
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at e
+    obtain ⟨b, hb, y, hy, -⟩ := e; rw [Std.ExtHashMap.get?_eq_getElem?] at hb
+    intro j hj; rcases List.mem_cons.1 hj with rfl | hj; rw [hb]; rfl; exact ih hy j hj
+/-- Kraken writes only where there was something to load -/
+theorem store_more {f : Rest} {m M : DataMem} (h : More f m M) (a : BitVec 64) (n : Nat) (i j : Int) (e : Mem.loadInt m a n = some j) : More f (Mem.storeInt m a n i) (Mem.storeInt M a n i) := by
+  unfold Mem.storeInt Mem.storeBytes
+  refine ⟨fun p => ?_, fun p => ?_⟩
+  · show (M ∪ (Int.toBytes n i).At a)[p]? = ((m ∪ (Int.toBytes n i).At a)[p]?).or _
+    rw [Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_union, h.1 p, Option.or_assoc]
+  · show ((m ∪ (Int.toBytes n i).At a)[p]?).isSome = _
+    rw [Std.ExtHashMap.getElem?_union, ← h.2 p]
+    cases q : ((Int.toBytes n i).At a)[p]? with
+    | none => rfl
+    | some y =>
+      have g : p ∈ (Int.toBytes n i).At a := Std.ExtHashMap.mem_iff_isSome_getElem?.2 (by rw [q]; rfl)
+      obtain ⟨k, hk, rfl⟩ := (mem_At_iff _ _ _).1 g; rw [Int.toBytes_length] at hk
+      unfold Mem.loadInt Mem.loadBytes at e
+      simp only [Option.map_eq_map, Option.map_eq_some_iff, List.mapM_map, Option.bind_eq_bind, Option.bind_eq_some_iff] at e
+      obtain ⟨x, hx, r⟩ := e
+      exact (bytes_there a _ (by simpa [Function.comp_def] using hx) k (List.mem_range.2 hk)).symm
 
 /-- whatever comes out of `e`, the same comes out of `E`, with more memory -/
 def Sim (f : Rest) (e E : Effects) : Prop := ∀ o t r, x86Resolve o e t = some r → ∃ R, x86Resolve o E t = some (R, r.2) ∧ R.pc = r.1.pc ∧ Data f r.1.data R.data
@@ -60,7 +83,7 @@ theorem sim_store {s S : MachineData} (h : Data f s S) (a : BitVec 64) {w : Widt
   unfold MachineData.store; apply sim_access (g := require_write_access) (fun _ _ _ h o t r hr => h o t r hr)
   dsimp only; cases e : Mem.loadInt s.dmem a w.bytes with
   | none => intro o t r hr; simp [x86Resolve] at hr
-  | some i => rw [load_more m e]; exact hk _ _ ⟨_, rfl, store_more m a _ _⟩
+  | some i => rw [load_more m e]; exact hk _ _ ⟨_, rfl, store_more m a _ _ _ e⟩
 theorem sim_undefined {α : Type} [NondetSupportingType α] {k K : α → Effects} (h : ∀ x, Sim f (k x) (K x)) : Sim f (undefined k) (undefined K) := fun o t r hr => h _ o (t + 1) r hr
 theorem sim_done {s S : MachineData} (h : Data f s S) (p : Int64) : Sim f (.done ⟨s, p⟩) (.done ⟨S, p⟩) := by
   intro o t r hr; cases hr; exact ⟨_, rfl, rfl, h⟩
@@ -255,10 +278,10 @@ theorem sim_instr [Labels] {i : Instr} (hi : Known i) {s S : MachineData} (h : D
     case vmovIn n d o => simp only [AvxOperation.interp]; letI : AddressSize := .mk a; exact sim_rm p h o fun v => hk _ _ (h.avx _ _)
     case vmovOut n d o => simp only [AvxOperation.interp]; rw [h.zmms]; letI : AddressSize := .mk a; exact sim_set p h d _ hk
 /-- **one step** -/
-theorem Of.step {rest} {s S s' : X86KState} (h : Of rest s S) (e : x86K.step s = some s') : ∃ S', x86K.step S = some S' ∧ Of rest s' S' ∧ s'.code = s.code ∧ S'.code = S.code := by
+theorem Of.step {rest} {s S s' : X86KState} (h : Of rest s S) (e : x86K.step s = some s') : ∃ S', x86K.step S = some S' ∧ Of rest s' S' ∧ s'.code = s.code ∧ S'.code = S.code ∧ ∀ a : BitVec 64, (s'.core.data.dmem[a]?).isSome = (s.core.data.dmem[a]?).isSome := by
   obtain ⟨c, code, o, t⟩ := s; obtain ⟨C, Code, O, T⟩ := S
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h; dsimp only at *; subst h6; subst h7
-  have hd : Data rest c.data C.data := ⟨C.data.dmem, by rw [← h2, ← h3, ← h4, ← h5], h9⟩
+  have hd : Data ⟨rest, fun a => (c.data.dmem[a]?).isSome⟩ c.data C.data := ⟨C.data.dmem, by rw [← h2, ← h3, ← h4, ← h5], h9, fun _ => rfl⟩
   change x86KStep _ = _ at e; show ∃ S', x86KStep _ = _ ∧ _
   unfold x86KStep at e ⊢; dsimp only at e ⊢; rw [h1]
   split at e
@@ -270,18 +293,18 @@ theorem Of.step {rest} {s S s' : X86KState} (h : Of rest s S) (e : x86K.step s =
     rw [hr, hd2]; dsimp only
     simp only [Option.map_eq_some_iff] at e
     obtain ⟨R, eR, rfl⟩ := e
-    obtain ⟨R2, e2, p2, d2⟩ := @sim_instr rest ⟨fun _ => some d.target⟩ _ hk _ _ hd ⟨c.pc, c.pc + Int64.ofNat d.length⟩ _ _ (fun s S h => sim_done h _) _ _ (fun a s S h => sim_done h a) _ _ _ eR
+    obtain ⟨R2, e2, p2, d2⟩ := @sim_instr _ ⟨fun _ => some d.target⟩ _ hk _ _ hd ⟨c.pc, c.pc + Int64.ofNat d.length⟩ _ _ (fun s S h => sim_done h _) _ _ (fun a s S h => sim_done h a) _ _ _ eR
     rw [e2]
-    refine ⟨_, rfl, ⟨p2, d2.regs, d2.zmms, d2.status, ?_, rfl, rfl, h8, ?_⟩, rfl, rfl⟩
+    refine ⟨_, rfl, ⟨p2, d2.regs, d2.zmms, d2.status, ?_, rfl, rfl, h8, ?_⟩, rfl, rfl, d2.choose_spec.2.2⟩
     · obtain ⟨M, q, _⟩ := d2; dsimp only; rw [q]
-    · obtain ⟨M, q, m⟩ := d2; dsimp only; rw [q]; exact m
-/-- **a run on a part of the memory is a run on all of it**: the code stays, and what is not in the part stays -/
-theorem Of.runs {rest} {s s' : x86K.State} {S : X86KState} (h : Of rest s S) (e : Runs x86K s s') : ∃ S', Runs x86K S S' ∧ Of rest s' S' ∧ s'.code = s.code ∧ S'.code = S.code := by
+    · obtain ⟨M, q, m⟩ := d2; dsimp only; rw [q]; exact m.1
+/-- **a run on a part of the memory is a run on all of it**: the code stays, what is not in the part stays, and no address gains or loses memory -/
+theorem Of.runs {rest} {s s' : x86K.State} {S : X86KState} (h : Of rest s S) (e : Runs x86K s s') : ∃ S', Runs x86K S S' ∧ Of rest s' S' ∧ s'.code = s.code ∧ S'.code = S.code ∧ ∀ a : BitVec 64, (s'.core.data.dmem[a]?).isSome = (s.core.data.dmem[a]?).isSome := by
   induction e generalizing S with
-  | stop => exact ⟨S, .stop, h, rfl, rfl⟩
+  | stop => exact ⟨S, .stop, h, rfl, rfl, fun _ => rfl⟩
   | step e _ ih =>
-    obtain ⟨S1, e1, h1, c1, c2⟩ := h.step e
-    obtain ⟨S2, e2, h2, c3, c4⟩ := ih h1
-    exact ⟨S2, .step e1 e2, h2, c3.trans c1, c4.trans c2⟩
+    obtain ⟨S1, e1, h1, c1, c2, d1⟩ := h.step e
+    obtain ⟨S2, e2, h2, c3, c4, d2⟩ := ih h1
+    exact ⟨S2, .step e1 e2, h2, c3.trans c1, c4.trans c2, fun a => (d2 a).trans (d1 a)⟩
 end Part
 #print axioms Part.Of.runs

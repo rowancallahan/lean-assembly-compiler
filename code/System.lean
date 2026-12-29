@@ -1,0 +1,180 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Calls86
+import Ready
+/-! # The whole: Kraken's x86-64 with the bytes of the base and of the programs, and the firmware behind the gate -/
+namespace Bytes
+set_option autoImplicit false
+open Proven.Top X86K Code Asm Base
+/-- the processor with its memory; the screen; the screen as it was at each wait for a key, the newest first -/
+structure Real where
+  cpu : X86KState
+  screen : Asm.Screen
+  seen : List Asm.Screen
+def waits (F : Firm) (s : X86KState) : Prop := rg s.core.data 0 = F.fn 96
+instance (F s) : Decidable (waits F s) := inferInstanceAs (Decidable (_ = _))
+/-- **the gate is assumed, not proved**: a jump to it comes back to the address in register 15; the code and the memory that is there stay there; and what it does to the memory, the registers and the screen is `Reply` -/
+structure Gate (F : Firm) (s : X86KState) (a : Asm.Screen) (t : List Asm.Screen) (s' : X86KState) (a' : Asm.Screen) : Prop where
+  back : UInt64.ofBitVec s'.core.pc.toBitVec = rg s.core.data 15
+  code : s'.code = s.code
+  there : ∀ x : BitVec 64, (s'.core.data.dmem[x]?).isSome = (s.core.data.dmem[x]?).isSome
+  reply : Reply F (cpuOf s) a (if waits F s then a :: t else t).length (cpuOf s') a'
+/-- one step: an instruction, or a call of the firmware -/
+inductive Next (F : Firm) : Real → Real → Prop
+  | instr {s s' a t} : x86K.step s = some s' → Next F ⟨s, a, t⟩ ⟨s', a, t⟩
+  | gate {s a t s' a'} : UInt64.ofBitVec s.core.pc.toBitVec = F.gate → Gate F s a t s' a' → Next F ⟨s, a, t⟩ ⟨s', a', if waits F s then a :: t else t⟩
+inductive Steps (F : Firm) : Nat → Real → Real → Prop
+  | none {r} : Steps F 0 r r
+  | more {n r r1 r2} : Next F r r1 → Steps F n r1 r2 → Steps F (n + 1) r r2
+/-- it does nothing that it must not: Kraken has a next step (it has none for an access to memory that is not there, or a fault), or the firmware is called -/
+def Alive (F : Firm) (r : Real) : Prop := (∃ s', x86K.step r.cpu = some s') ∨ UInt64.ofBitVec r.cpu.core.pc.toBitVec = F.gate
+/-- `Leads` for the real machine -/
+inductive Goes (F : Firm) (Good : List Asm.Screen → Prop) (Q : Real → Prop) : Real → Prop
+  | here {r} : Q r → Goes F Good Q r
+  | instr {s s' a t} : x86K.step s = some s' → Goes F Good Q ⟨s', a, t⟩ → Goes F Good Q ⟨s, a, t⟩
+  | gate {s a t} : UInt64.ofBitVec s.core.pc.toBitVec = F.gate → (waits F s → Good (a :: t)) → (∀ s' a', Gate F s a t s' a' → Goes F Good Q ⟨s', a', if waits F s then a :: t else t⟩) → Goes F Good Q ⟨s, a, t⟩
+variable {F : Firm} {P : Progs} {src : Nat → List UInt8} {comp : Nat → Alloc.CompiledA} {Good : List Asm.Screen → Prop} {C : UInt64 → Option UInt8}
+theorem runs_code {s s' : x86K.State} (e : Runs x86K s s') : s'.code = s.code := by
+  obtain ⟨_, _, _, h, _⟩ := (Part.Of.runs (rest := fun _ => none) (S := s) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ h => h, fun _ => by simp⟩ e); exact h
+theorem moved {s s' : X86KState} (R : Room s) (e : s'.code = s.code) (e2 : s'.core.data = s.core.data) : Room s' := ⟨fun x hx i hi => by rw [e]; exact R.base x hx i hi, by rw [e2]; exact R.own⟩
+theorem Goes.runs {Q s s' a t} (e : Runs x86K s s') (g : Goes F Good Q ⟨s', a, t⟩) : Goes F Good Q ⟨s, a, t⟩ := by
+  induction e with
+  | stop => exact g
+  | step e _ ih => exact .instr e (ih g)
+/-- what the firmware answers depends on the registers and the memory only -/
+theorem reply_same {c d : Cpu} {a k c' a'} (r : ∀ i < 16, c.reg i = d.reg i) (m : c.mem = d.mem) (h : Reply F c a k c' a') : Reply F d a k c' a' := by
+  have r0 := r 0 (by decide); have r1 := r 1 (by decide); have r2 := r 2 (by decide); have r8 := r 8 (by decide); have r9 := r 9 (by decide); have r10 := r 10 (by decide)
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
+  rw [r0, r1, r2, r8, m] at h1; simp only [r0, r1, r2, r8, r9, r10, m] at h2 h3 h4 h5 h6 h7 h8 h9
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+/-- the state `r` of the machine is the world `w` of the abstract one -/
+structure Alike (C : UInt64 → Option UInt8) (r : Real) (w : World) : Prop where
+  is : Is r.cpu w.code w.cpu
+  code : r.cpu.code = C
+  screen : r.screen = w.screen
+  seen : r.seen = w.seen
+/-- **what is proved of the abstract machine is so of Kraken's** -/
+theorem carry (hP : Programs P src comp C) {Q w} (L : Leads F P Good Q w) : ∀ s, Is s w.code w.cpu → s.code = C → Goes F Good (fun r => ∃ w', Q w' ∧ Alike C r w') ⟨s, w.screen, w.seen⟩ := by
+  induction L with
+  | here q => exact fun s h e => .here ⟨_, q, h, e, rfl, rfl⟩
+  | through e _ ih =>
+    intro s h hc; have := exec_ok _ _ h; rw [e] at this; obtain ⟨s', e1, e2⟩ := this
+    exact .runs e1 (ih s' e2 ((runs_code e1).trans hc))
+  | goes e pl _ ih =>
+    intro s h hc; have := exec_ok _ _ h; rw [e] at this; obtain ⟨s', e1, e2⟩ := this pl
+    exact .runs e1 (ih s' e2 ((runs_code e1).trans hc))
+  | far e _ ih =>
+    intro s h hc; have := exec_ok _ _ h; rw [e] at this; obtain ⟨s', e1, e2⟩ := this
+    exact .runs e1 (ih s' e2 ((runs_code e1).trans hc))
+  | back e pl _ ih =>
+    intro s h hc; obtain ⟨s', e1, e2, e3, e4⟩ := far_ok h
+    have R : Room s' := moved h.room e2 e3
+    have I := land R pl (e4.trans e)
+    exact .instr e1 (ih s' ⟨R, I.code, fun k hk => by rw [e3]; exact h.regs k hk, by unfold memOf; rw [e3]; exact h.mem, by unfold Flags; rw [e3]; exact h.flags⟩ (e2.trans hc))
+  | @gate l c a t r n e e15 pl good _ ih =>
+    intro s h hc; obtain ⟨s', e1, e2, e3, e4⟩ := far_ok h
+    have R : Room s' := moved h.room e2 e3
+    have rs : ∀ k < 16, rg s'.core.data k = c.reg k := fun k hk => by rw [e3]; exact h.regs k hk
+    have ms : memOf s' = c.mem := by unfold memOf; rw [e3]; exact h.mem
+    have w0 : waits F s' ↔ c.reg 0 = F.fn 96 := by unfold waits; rw [rs 0 (by decide)]
+    refine .instr e1 (.gate (e4.trans e) (fun q => good (w0.1 q)) fun s2 a2 G => ?_)
+    have R2 : Room s2 := ⟨fun x hx i hi => by rw [G.code]; exact R.base x hx i hi, fun x hx => by rw [G.there]; exact R.own x hx⟩
+    have rp := G.reply; simp only [w0] at rp ⊢
+    exact ih (cpuOf s2) a2 (reply_same rs ms rp) s2 (land R2 pl (G.back.trans ((rs 15 (by decide)).trans e15))) (G.code.trans (e2.trans hc))
+  | @run l c a t r n o k hk e hn e7 e6 e2' e4' e8 ho e15 _ ih =>
+    intro s h hc; obtain ⟨s', e1, e2, e3, e4⟩ := far_ok h
+    have R : Room s' := moved h.room e2 e3
+    obtain ⟨s2, g1, g2, g3, g4⟩ := called R (by rw [e2, hc]; exact hP) hk (c := c) (fun k hk => by rw [e3]; exact h.regs k hk) (by unfold memOf; rw [e3]; exact h.mem) (e4.trans e) ⟨hn, e7, e6, e2', e4', e8, ho, e15⟩
+    exact .instr e1 (.runs g1 (ih (cpuOf s2) g4 s2 g3 (g2.trans (e2.trans hc))))
+/-! ## Every run -/
+theorem alive_or {r r' : Real} (h : Next F r r') : Alive F r := by cases h with | instr e => exact .inl ⟨_, e⟩ | gate e _ => exact .inr e
+/-- where no code is, Kraken stops -/
+theorem no_step {s : X86KState} (h : s.code (UInt64.ofBitVec s.core.pc.toBitVec) = none) : x86K.step s = none := by
+  show x86KStep s = none
+  have : x86Fetch s.code (UInt64.ofBitVec s.core.pc.toBitVec) = [] := by unfold x86Fetch; rw [show List.range 16 = 0 :: List.range' 1 15 from rfl, List.map_cons, show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero, h]; rfl
+  unfold x86KStep; dsimp only; rw [this]; rfl
+/-- any run of `n` steps stays good all the way, or passes through a state in `Q` with at most `n` steps left -/
+theorem Goes.steps {Q r} (nc : C F.gate = none) (g : Goes F Good Q r) : r.cpu.code = C → Good r.seen → ∀ {n r'}, Steps F n r r' → (Good r'.seen ∧ Alive F r') ∨ ∃ m r1, m ≤ n ∧ Q r1 ∧ Steps F m r1 r' ∧ r1.cpu.code = C ∧ Good r1.seen := by
+  induction g with
+  | here q => exact fun hc hg n r' S => .inr ⟨n, _, Nat.le_refl _, q, S, hc, hg⟩
+  | @instr s s' a t e _ ih =>
+    intro hc hg n r' S; cases S with
+    | none => exact .inl ⟨hg, .inl ⟨_, e⟩⟩
+    | more N S =>
+      cases N with
+      | instr e' =>
+        cases e.symm.trans e'
+        rcases ih ((runs_code (runs_one e)).trans hc) hg S with q | ⟨m, r1, h1, q⟩; exact .inl q; exact .inr ⟨m, r1, by omega, q⟩
+      | gate e' _ => have := no_step (s := s) (by rw [e']; simp only at hc; rw [hc]; exact nc); rw [this] at e; cases e
+  | @gate s a t e good _ ih =>
+    intro hc hg n r' S; cases S with
+    | none => exact .inl ⟨hg, .inr e⟩
+    | more N S =>
+      cases N with
+      | instr e' => have := no_step (s := s) (by rw [e]; simp only at hc; rw [hc]; exact nc); rw [this] at e'; cases e'
+      | gate _ G =>
+        have g2 : Good (if waits F s then a :: t else t) := by split; exact good ‹_›; exact hg
+        rcases ih _ _ G (G.code.trans hc) g2 S with q | ⟨m, r1, h1, q⟩; exact .inl q; exact .inr ⟨m, r1, by omega, q⟩
+/-- the first instruction of the loop, alone -/
+theorem first_num {s : X86KState} {l c d n} (h : Is s (.num d n :: l) c) : ∃ s', x86K.step s = some s' ∧ Is s' l (c.set d (UInt64.ofNat n)) := by
+  obtain ⟨p, hp, hf, ok, pre, q⟩ := h.fetch; simp only [fine, decide_eq_true_eq] at ok
+  obtain ⟨s', e, sm, r⟩ := i_num s d n ok.1 ok.2 hf; exact ⟨s', e, h.sets hp sm q r⟩
+/-- after a STOP: a jump to itself -/
+theorem rests {s : X86KState} {c} (h : Is s (Asm.behind 215) c) : ∃ s', x86K.step s = some s' ∧ Is s' (Asm.behind 215) c := by
+  rw [show Asm.behind 215 = .jmp 215 :: (Asm.behind 215).tail by decide +kernel] at h
+  rcases one h (fun r e => by cases e) with ⟨c', e, _⟩ | e | ⟨n, e, k⟩
+  · cases e []
+  · cases e []
+  · cases e []; exact k (by decide +kernel)
+theorem from_rest (nc : C F.gate = none) : ∀ (n : Nat) (r r' : Real) (c : Cpu), Is r.cpu (Asm.behind 215) c → r.cpu.code = C → Good r.seen → Steps F n r r' → Good r'.seen ∧ Alive F r' := by
+  intro n; induction n with
+  | zero => intro r r' c h1 h2 V st; cases st; obtain ⟨s1, f1, _⟩ := rests h1; exact ⟨V, .inl ⟨_, f1⟩⟩
+  | succ n ih =>
+    intro r r' c h1 h2 V st; obtain ⟨s1, f1, f2⟩ := rests h1
+    cases st with | more N st => cases N with
+      | @instr _ _ x y e' => cases f1.symm.trans e'; exact ih ⟨s1, x, y⟩ _ c f2 ((runs_code (runs_one f1)).trans h2) V st
+      | @gate s _ _ _ _ e' _ => have := no_step (s := s) (by rw [e']; simp only at h2; rw [h2]; exact nc); rw [this] at f1; cases f1
+/-- each picture that was on the screen when the machine waited for a key is the right one: what `shown` says of the disk and the keys before it (`Asm.Right`) -/
+abbrev Good' (F : Firm) (P : Progs) (S : Display) (devs : List Device) : List Asm.Screen → Prop := Asm.Right F S (theDisk (outside F P) (machine (outside F P) devs))
+theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R : Ours (outside F P)) (B : Booted (outside F P) S devs w0) (e1 : S.high = F.high) (e2 : S.step = F.step) (hP : Programs P src comp C) (nc : C F.gate = none) : ∀ (n N : Nat) (r r' : Real), N + n < 2 ^ 55 →
+    (∃ w, (Live F P w0 N w ∨ w.code = Asm.behind 215) ∧ Alike C r w) → Good' F P S devs r.seen → Steps F n r r' → Good' F P S devs r'.seen ∧ Alive F r' := by
+  intro n; induction n using Nat.strongRecOn with
+  | ind n ih =>
+    intro N r r' hN ⟨w, hw, h1, h2, h3, h4⟩ V st
+    obtain ⟨s, a, t⟩ := r; simp only at h1 h2 h3 h4; subst h3; subst h4
+    -- the first step, which is an instruction
+    have go : ∀ s1, x86K.step s = some s1 → (∀ m, m + 1 = n → Steps F m ⟨s1, w.screen, w.seen⟩ r' → Good' F P S devs r'.seen ∧ Alive F r') → Good' F P S devs r'.seen ∧ Alive F r' := by
+      intro s1 e k; cases st with
+      | none => exact ⟨V, .inl ⟨_, e⟩⟩
+      | more N st => cases N with
+        | instr e' => cases e.symm.trans e'; exact k _ rfl st
+        | gate e' _ => have := no_step (s := s) (by rw [e', h2]; exact nc); rw [this] at e; cases e
+    rcases hw with L | D
+    · rw [L.code, loop_first] at h1; obtain ⟨s1, f1, f2⟩ := first_num h1
+      have hc : s1.code = C := (runs_code (runs_one f1)).trans h2
+      refine go s1 f1 fun m hm st => ?_
+      have T := turn A R B e1 e2 (by omega) L V
+      rcases (carry hP T s1 f2 hc).steps nc hc V st with q | ⟨k, r1, hk, ⟨w', ⟨q1, q2⟩, al⟩, st', _, g⟩
+      · exact q
+      · exact ih k (by omega) (N + 1) r1 r' (by omega) ⟨w', q1, al⟩ g st'
+    · rw [D] at h1; exact from_rest nc n _ r' _ h1 h2 V st
+/-- **how the machine is when the base begins**: assumed of start/entry.S, but for what lies in the image (code/Image.lean). `F` is the firmware, `font` with its two sizes in front -/
+structure Begin (F : Firm) (P : Progs) (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (font : List UInt8) (s : X86KState) : Prop where
+  room : Room s
+  programs : Programs P src comp s.code
+  gate : s.code F.gate = none
+  first : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat START
+  loaded : Loaded F P font (fun _ => True) (memOf s)
+/-- **the screen can be trusted, for the bytes on Kraken's x86-64.** From the start, whatever the firmware answers within its contract, after any number `n` of steps below 2 ^ 55:
+* each picture that was on the screen when the machine waited for a key is the right one, for the disks and for the keys before it (`Good'`);
+* the machine has done nothing that it must not (`Alive`): no access to memory that is not its own, no fault, no bytes that are no instruction -/
+theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks F sector) (B : Begin F P src comp (w :: h :: font) s) (O : Ours (outside F P)) (hf : font.length = 95 * w.toNat * h.toNat) (hs : (w :: h :: font).length ≤ 65536)
+    (hn : n < 2 ^ 55) (S : Steps F n ⟨s, a, []⟩ r) : Good' F P (display F w h font) (devices F sector) r.seen ∧ Alive F r := by
+  have I : Is s prog (cpuOf s) := ⟨B.room, ⟨[], START, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 B.first)⟩, fun _ _ => rfl, rfl, fun a b h => by cases h⟩
+  have L := begins (Good := Good' F P (display F w h font) (devices F sector)) (s := a) (c := cpuOf s) A hf hs D B.loaded
+  rcases (carry B.programs L s I rfl).steps B.gate rfl trivial S with q | ⟨m, r1, hm, ⟨w', ⟨q1, _⟩, al⟩, S', _, g⟩
+  · exact q
+  · rcases q1 with ⟨w0, b, l⟩ | d
+    · exact from_loop A O b rfl rfl B.programs B.gate m 0 r1 r (by omega) ⟨w', .inl l, al⟩ g S'
+    · have i := al.is; rw [d] at i; exact from_rest B.gate m r1 r _ i al.code g S'
+end Bytes
+#print axioms Bytes.right_screen
