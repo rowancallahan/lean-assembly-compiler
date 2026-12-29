@@ -4,7 +4,7 @@ Made by `Testing/nano/adv/limits.py` (every size 1, 2, 3 .. up to a text of 4 KB
 **No wrong answer in any row.** "Accepts with raised limits": plain `lean` refuses the text because of its own limits (last section).
 
 ## 1. The compiler stops itself: status -1, no code
-The limit counts over the WHOLE program, not per function: 35 small functions with one `match` each are too many, also a program with 31 structures, or 16 enums, or 5 structures and 21 matches.
+The limit counts over the WHOLE program, not per function: 35 small functions with one `match` each are too many, also a program with 31 structures, or 16 enums, or 6 structures and 20 nested matches.
 `if`, loops and calls have no such limit. The stop comes after about 0.02 s with less than 13 MB of memory touched, although status -1 means "out of work memory". So the memory is not full; probably a requested size doubles with each
 match or declared type (a guess, the place in the source was not looked for).
 
