@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""test.py OUT [DIR ..]: builds `why` for x86-64 in OUT and tests it (x86-64 only).  UNPROVEN test glue.
+1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
+2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
+PLANT=line|late: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
+import collections, os, random, re, subprocess, sys
+from multiprocessing import Pool
+from pathlib import Path
+H = Path(__file__).resolve().parent; V = H / "../v2self"; sys.path.insert(0, str(H / "../../scripts"))
+from accept_cmp import collect
+O = Path(sys.argv[1]).resolve(); O.mkdir(parents=True, exist_ok=True); D = sys.argv[2:]
+KINDS = collections.Counter()
+
+def native(code, data):
+    p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600)
+    m = re.search(rb"status (-?\d+), (\d+) output", p.stderr); assert m, (code, p.stderr[-200:])
+    return int(m[1]), p.stdout
+
+def build():
+    sh = lambda *a: subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sh("cc", "-O2", V / "run/nanorun.c", "-o", O / "nanorun"); sh("cc", "-O2", V / "run/shim/shim_x86.c", "-o", O / "sx")
+    sh("python3", V / "native_x86/build_jx86.py"); sh("python3", H / "build.py", O)
+    sh(O / "nanorun", V / "B2.bin", V / "native_x86/jx86_input.txt", O / "jx.bin", "1024")
+    for a in ("jx.bin", "../B2"):
+        src = V / "B2.bin" if a == "../B2" else O / a
+        sh(O / "nanorun", O / "jx.bin", src, O / ("B2.x86" if a == "../B2" else "jx.x86"), "1024")
+    t = (O / "why.lean").read_text(); pl = os.environ.get("PLANT")
+    if pl:
+        a, b = {"line": ("w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 1", "w14 (x : List UInt8) (j : UInt64) : UInt64 := w13 1073741824 x 0 j 9"),
+                "late": ("if bsize o == 0 then 22 else", "if bsize o == 1 then 22 else")}[pl]
+        assert t.count(a) == 1, pl; t = t.replace(a, b)
+    s, c = native("B2.x86", t.encode()); assert c, "nano refuses why.lean"
+    (O / "why.bin").write_bytes(c); (O / "why.x86").write_bytes(native("jx.x86", c)[1])
+    print(f"why.bin: {len(c)} bytes, the compiler: {(V / 'B2.bin').stat().st_size}")
+
+def verdict(b):
+    s, c = native("B2.x86", b); r, w = native("why.x86", b)
+    return s, bool(c), r, w.decode(errors="replace")
+def one(f): return verdict(Path(f).read_bytes())
+def lineno(w):
+    m = re.fullmatch(r"line (\d+): [^\n]+", w); return int(m[1]) if m else None
+
+START = re.compile(r"^(def|structure|inductive)\b", re.M)
+def plant(a):
+    "one mistake in the text t: (kind, text, line of the mistake, first and last line of its declaration)"
+    f, seed = a; r = random.Random(seed); t = Path(f).read_text()
+    ds = [m.start() for m in START.finditer(t)] + [len(t)]; k = r.randrange(len(ds) - 1)
+    a, b = ds[k], ds[k + 1]; d = t[a:b]; h = re.search(r":=|\n *\|", d); h = h.end() if h else 0
+    noc = re.sub(r"--[^\n]*|/-.*?-/", lambda m: re.sub(r"[^\n]", "\x01", m[0]), d, flags=re.S)
+    def spots(p): return [m for m in re.finditer(p, noc) if m.start() >= h]
+    word = r"(?<![\w.«'])[a-z][\w']*(?![\w'])"; kw = "if then else let have match with fun rd len put bnew bsize bget bset bpush true false some none"
+    ks = {"name": lambda: (spots(word), lambda m: "zqx" if m[0] not in kw.split() else None),
+          "sign": lambda: (spots(r"[-+*]"), lambda m: r.choice(['"', "?", "\\", "~"])),
+          "drop": lambda: (spots(r"[()]|" + word + r"|\d+"), lambda m: ""),
+          "double": lambda: (spots(word + r"|\d+"), lambda m: m[0] + " " + m[0]),
+          "swap": lambda: (spots(word), lambda m: r.choice(re.findall(word, d) or ["x"])),
+          "number": lambda: (spots(r": UInt64 :="), lambda m: ":="),
+          "big": lambda: (spots(r"\b\d+\b"), lambda m: "18446744073709551616"),
+          "column": lambda: (spots(r"\n +"), lambda m: r.choice([m[0] + " ", m[0][:-1]])),
+          "percent": lambda: (spots(word), lambda m: m[0] + "%3")}
+    n = r.choice(list(ks)); ms, new = ks[n]()
+    if not ms: return None
+    m = r.choice(ms); w = new(m)
+    if w is None or w == m[0]: return None
+    p = a + m.start(); u = t[:p] + w + t[a + m.end():]; s, c, q, o = verdict(u.encode())
+    ln = lambda i: t.count("\n", 0, i) + 1
+    return n, u, ln(p + (n == "column")), ln(a), ln(b - 1), s, c, q, o
+
+if __name__ == "__main__":
+    build(); P = [str(H / "../../programs")] + D
+    L = collect([str(H / "../../scripts/accept_pool")] + P); bad = []; J = int(os.environ.get("J", 4)); kinds = collections.Counter(); good = []
+    with Pool(J) as p:
+        for f, (s, c, r, w) in zip(L, p.imap(one, L, chunksize=8)):
+            n = lineno(w); lines = open(f, "rb").read().count(b"\n") + 1
+            if (w == "accepted") != c or (not c and not (n and 1 <= n <= lines)): bad.append((f, s, c, r, w))
+            kinds[re.sub(r"line \d+|`[^`]*`", "..", w)] += 1
+            if c: good.append(f)
+        print(f"{len(L)} programs, {len(good)} accepted; `why` says otherwise or gives no line: {len(bad)}")
+        for x in bad[:20]: print("  BAD", x)
+        for k, v in kinds.most_common(40): print(f"  {v:6} {k}")
+        good = [f for f in good if len(START.findall(open(f, encoding='utf-8', errors='replace').read())) > 1]
+        r = random.Random(int(os.environ.get("SEED", 1))); T = collections.defaultdict(collections.Counter); out = []
+        for i, x in enumerate(p.imap(plant, [(r.choice(good), r.random()) for _ in range(int(os.environ.get("N", 2000)))], chunksize=8)):
+            if not x: continue
+            n, u, l, a, b, s, c, q, w = x; T[n]["all"] += 1
+            if c or w == "accepted":
+                T[n]["still accepted"] += 1
+                if c != (w == "accepted"): out.append((i, "verdict", x[2:]))
+            else:
+                g = lineno(w); T[n]["refused"] += 1; T[n]["line"] += g == l; ok = g is not None and a <= g <= b; T[n]["declaration"] += ok
+                if not ok: out.append((i, n, x[2:]))
+            if out and out[-1][0] == i: (O / f"out{i}.lean").write_text(u)
+    print("planted    refused  right line  right declaration")
+    for n, c in sorted(T.items()): print(f"  {n:8} {c['refused']:6} {c['line']:8} {c['declaration']:8}")
+    for x in out[:25]: print("  OUT", x)
+    print(f"test.py: {len(bad)} wrong verdicts, {len(out)} planted mistakes not in their declaration"); sys.exit(1 if bad or out else 0)
