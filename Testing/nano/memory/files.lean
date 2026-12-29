@@ -1,7 +1,7 @@
 /-- files FILE..: each rule set on programs given as text -/
 def sws : List (String × Sw) := [("today", {}), ("1", {ren := true}), ("2", {arg := true}), ("12", {ren := true, arg := true, spec := true}),
   ("12+val", {ren := true, arg := true, val := true}), ("12+if", {ren := true, arg := true, ifs := true}), ("12+id", {ren := true, arg := true, idc := true}),
-  ("12+frz", {ren := true, arg := true, frz := true}), ("12+val+id", {ren := true, arg := true, val := true, idc := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("bad1", {ren := true, arg := true, bad := 1}), ("bad2", {ren := true, arg := true, bad := 2}), ("bad3", {ren := true, arg := true, bad := 3}), ("off", {ren := true, arg := true, val := true, ifs := true, idc := true, off := true})]
+  ("12+frz", {ren := true, arg := true, frz := true}), ("12+val+id", {ren := true, arg := true, val := true, idc := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("bad1", {ren := true, arg := true, val := true, bad := 1}), ("bad2", {ren := true, arg := true, val := true, bad := 2}), ("bad3", {ren := true, arg := true, val := true, bad := 3}), ("off", {ren := true, arg := true, val := true, ifs := true, idc := true, off := true})]
 def main (a : List String) : IO UInt32 := do
   IO.println s!"{" ".intercalate (sws.map (·.1))}"
   for f in a do

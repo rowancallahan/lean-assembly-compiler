@@ -64,5 +64,31 @@ P |= {
     'b11 a loop over a sum, the list written in a step': SU + 'def l : Nat → S → Buf → UInt64 → UInt64\n  | 0, s, b, t => t\n  | n + 1, s, b, t => match s with | .look k => l n (.wri 5) b (t + bget b 0) | .wri k => let c := b; let d := bset c 0 (t + k); l n (.look 1) b (t + bget d 0)\n' + G + 'l 3 (.look 1) b 0' + M,
     'b12 a Nat chooses the writer': 'def h (p : Buf × UInt64) (n : Nat) : Buf := let (b, k) := p; let c := b; if n < 3 then c else bset c 0 k\n' + G + 'let c := h (b, 9) 5; bget c 0 + bget b 0' + M,
 }
+# a new structure around a read-only list, in a `let` (change 3), then a write through each name; two names with one hash
+N2 = O + "structure T where\n  o : O\n  k : UInt64\n"
+Q = "let q : O := { o with n := 3 }; "
+P |= {
+    'w01 with around a read-only list, both read': O + RD + 'def h (o : O) : UInt64 := ' + Q + 'rdo q + rdo o\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'w02 two layers of with': O + RD + 'def h (o : O) : UInt64 := ' + Q + 'let r : O := { q with n := q.n + 1 }; rdo q + rdo o + rdo r\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'w03 nested structure around a read-only list': N2 + RD + 'def h (o : O) : UInt64 := let t : T := { o := o, k := 2 }; rdo t.o + rdo o + t.k\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'w04 a loop state from with': O + RD + 'def l : Nat → O → UInt64 → UInt64\n  | 0, o, t => t\n  | n + 1, o, t => let q : O := { o with n := o.n + 1 }; l n q (t + rdo q + rdo o)\n' + G + 'l 3 ⟨b, 1⟩ 0 + bget b 0' + M,
+    'w05 one list read-only, one written, in one let': W2 + 'def h (p : Buf × UInt64) : UInt64 := let (b, k) := p; let t : Two := ⟨bpush bnew 4, b⟩; let c := bset t.p 0 k; bget c 0 * 10 + bget t.q 0 + bget b 0\n' + G + 'h (b, 1) + bget b 0' + M,
+    'w06 defs with one hash': 'def ab (b : Buf) : Buf := bset b 0 9\ndef bA (b : Buf) : Buf := bpush b 7\n' + G + 'let c := ab b; let d := bA c; bget d 0 * 10 + bget d 1' + M,
+    'w07 variables with one hash': G + 'let ab := bget b 0 + 1; let bA := bget b 0 + 2; ab * 10 + bA' + M,
+    'w08 a def name with the hash of a Lean name': 'def o51 (a : UInt64) : UInt64 := a\n' + G + 'o51 (bget b 0)' + M,
+    'c01 with, new one written, old one read': O + RD + 'def h (o : O) : UInt64 := ' + Q + 'let c := bset q.buf 0 40; bget c 0 + bget o.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'c02 with, old one written, new one read': O + RD + 'def h (o : O) : UInt64 := ' + Q + 'let c := bset o.buf 0 40; bget c 0 + bget q.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'c03 with, written, the caller reads': O + 'def h (o : O) : UInt64 := ' + Q + 'let c := bset q.buf 0 40; bget c 0\n' + G + 'let x := h ⟨b, 1⟩; x + bget b 0' + M,
+    'c04 with given back, the caller writes': O + 'def h (o : O) : O := ' + Q + 'q\n' + G + 'let r := h ⟨b, 1⟩; let c := bset r.buf 0 9; bget c 0 + bget b 0' + M,
+    'c05 with on an owned list, both used': O + G + 'let o : O := ⟨b, 1⟩; ' + Q + 'let c := bset q.buf 0 9; bget c 0 + bget o.buf 0' + M,
+    'c06 nested, written inside, outer read': N2 + 'def h (t : T) : UInt64 := let u : T := { t with k := 5 }; let c := bset u.o.buf 0 40; bget c 0 + bget t.o.buf 0\n' + G + 'h ⟨⟨b, 1⟩, 2⟩' + M,
+    'c07 nested, the inner structure rebuilt and written': N2 + 'def h (o : O) : UInt64 := let t : T := ⟨{ o with n := 4 }, 2⟩; let c := bpush t.o.buf 6; bsize c * 10 + bsize o.buf\n' + G + 'h ⟨b, 1⟩' + M,
+    'c08 through Option': O + 'def h (o : Option O) : UInt64 := match o with | some p => let q : O := { p with n := 3 }; let c := bset q.buf 0 9; bget c 0 + bget p.buf 0 | none => 3\n' + G + 'h (some ⟨b, 1⟩)' + M,
+    'c09 a sum says who writes': O + SU + 'def h (s : S) (o : O) : UInt64 := ' + Q + 'match s with | .look n => bget q.buf 0 + n | .wri n => let c := bset q.buf 0 n; bget c 0\n' + G + 'let x := h (.wri 9) ⟨b, 1⟩; x + bget b 0' + M,
+    'c10 through a loop state': O + 'def l : Nat → O → UInt64 → UInt64\n  | 0, o, t => t\n  | n + 1, o, t => ' + Q + 'let c := bset q.buf 0 (t + 1); l n o (t + bget c 0 + bget o.buf 0)\n' + G + 'l 3 ⟨b, 1⟩ 0' + M,
+    'c11 a loop state keeps the old one': O + 'def l : Nat → O → O → UInt64\n  | 0, o, p => bget o.buf 0 * 10 + bget p.buf 0\n  | n + 1, o, p => ' + Q + 'l n { q with buf := bset q.buf 0 (bget o.buf 0 + 7) } o\n' + G + 'let c := bpush bnew 2; l 3 ⟨b, 1⟩ ⟨c, 1⟩' + M,
+    'c12 one buffer twice in a new structure': W2 + 'def h (p : Buf × UInt64) : UInt64 := let (b, k) := p; let t : Two := ⟨b, b⟩; let c := bset t.p 0 40; bget c 0 + bget t.q 0\n' + G + 'h (b, 1)' + M,
+    'c13 written beside itself in the let': W2 + 'def h (p : Buf × UInt64) : UInt64 := let (b, k) := p; let t : Two := ⟨b, bset b 0 9⟩; bget t.p 0 + bget t.q 0\n' + G + 'h (b, 1)' + M,
+}
 if __name__ == "__main__":
     for k, t in P.items(): open(f"{sys.argv[1]}/{k.replace(' ', '_')}", "w").write(t)
