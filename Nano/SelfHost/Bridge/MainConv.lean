@@ -684,7 +684,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
     obtain ⟨⟨x1, x2⟩, hl, ⟨yF, yE⟩, hf, -⟩ := hc
     obtain ⟨-, hk⟩ := evL_ok hC tl env hE.ty
-    obtain ⟨-, hfc, hfb⟩ := fin_some hf
+    obtain ⟨-, hfc, hfb⟩ := fin_some (OwnSpec.finP_fin hf)
     simp only [ev, bind, Except.bind] at hev
     cases el : evL cx as env with
     | error e => rw [el] at hev; cases hev

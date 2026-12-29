@@ -366,9 +366,10 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   [ -s "$W/gate/na/GA_arm.bin" ] || { echo "needs the selfhost step's native ARM build"; exit 1; }
   O="$W/own"; mkdir -p "$O"; cp $V/B2.bin $N/GA_arm.bin "$W/gate/na/shim_rv" "$W/gate/na/shim_arm" "$O/"
   [ ! -s "$W/x86/N_x86.bin" ] || cp "$W/x86/N_x86.bin" "$W/x86/shim_x86" "$O/"
-  ( cd Main && lake build Nano.Main.SemDefs > /dev/null )   # pass_spec.lean imports it
+  ( cd Main && lake build Nano.Main.SemDefs Nano.Ownership.Own > /dev/null )   # pass_spec.lean, free_rule.lean import them
   python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
   python3 Testing/nano/memory/share.py "$O" "$SEED"   # one list read under several names (Testing/notes/OWN_SHARE.md)
+  python3 Testing/nano/memory/free/free_rule.py "$O/free"   # wrong and right `free`s placed by hand (the parser writes none)
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }

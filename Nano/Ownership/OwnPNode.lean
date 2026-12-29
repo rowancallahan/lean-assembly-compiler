@@ -182,16 +182,16 @@ theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ flat W.ids
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
   have hx1 : W.x.drop (A.i + 2) = serL as ++ rest :=
     drop_hdr (hdr := [9, p.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_mono (sim_list hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
+  apply reach_mono (sim_listQ (fun acc => ¬ (p = 10 ∧ strip acc = [0])) hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
     ⟨by simp, fun _ => hc.2, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => [rk p])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
-      have := fin_prim h1 h2 h3 h4 h5 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
-  intro σ ⟨F', acc, F2, hl, hfin, hσ⟩
+      have := fin_prim h1 h2 h3 h4 h5 h6 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
+  intro σ ⟨F', acc, F2, hl, hfin, hq, hσ⟩
   refine ⟨F2, [rk p], ?_, ?_⟩
   · have hds : dsOf W ⟨9, as.length, 0, 2, 0, 0, p, 0⟩ = some (dsP p) := by simp [dsOf]
     rw [hds] at hl hfin
     have hl' : lstA { ps := W.ps, rs := W.rs, K := W.K, npw := W.npw, selfR := W.sR, ids := W.ids } as (some (dsP p)) A.F [] = some (F', acc) := hl
-    simp only [chk, WCx.oc]; rw [hl']; simp only [Option.bind_some]; rw [hfin]; rfl
+    simp only [chk, WCx.oc]; rw [hl']; simp only [Option.bind_some, finP]; rw [ite_eq_right hq, hfin]; rfl
   · have e : A.i + (Nd.prim p as).ser.length = A.i + 2 + (serL as).length := by simp [Nd.ser]; omega
     rw [e]; exact hσ
 

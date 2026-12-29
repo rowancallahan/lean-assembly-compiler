@@ -113,6 +113,18 @@ def fin (ds : Option (List Nat)) (F : List Bool) (es : List Nat) : Option (List 
     (finC ds F 0 es).bind fun F2 => if finB ds F2 0 es then some (F2, strip es) else none
   else none
 
+/-- the end of a prim's arguments.  `free` (10) takes a LIST: nothing but this rule says so, for the parser, which gives every other prim its types, never writes a
+`free`; and a word that is freed is an address for the machine.  The other needs of a `free` are those of every transfer: the slot is owned by this def and live, it is
+dead behind it on every path, and it has no other name (a `let` of an owned slot consumes it, a read-only one is no transfer) -/
+def finP (p : Nat) (F : List Bool) (es : List Nat) : Option (List Bool × List Nat) :=
+  if p = 10 ∧ strip es = [0] then none else fin (some (dsP p)) F es
+
+theorem finP_fin {p : Nat} {F : List Bool} {es : List Nat} {r : List Bool × List Nat} (h : finP p F es = some r) :
+    fin (some (dsP p)) F es = some r := by
+  unfold finP at h; split at h
+  · cases h
+  · exact h
+
 /-- a TRANSFER of a whole value: owned LOCAL words are consumed; a read-only LOCAL word is kept as the entry 2 if `r` = 2 -/
 def trK (r : Nat) : List Bool → List Nat → Option (List Bool × List Nat)
   | F, [] => some (F, [])
@@ -172,7 +184,7 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
         let P := c.K.take c.npw
         (lstA c as (some P) F []).bind fun x => (fin (some P) x.1 x.2).map fun y => (y.1, R)
       | _, _ => none
-  | .prim p as, F => (lstA c as (some (dsP p)) F []).bind fun x => (fin (some (dsP p)) x.1 x.2).map fun y => (y.1, [rk p])
+  | .prim p as, F => (lstA c as (some (dsP p)) F []).bind fun x => (finP p x.1 x.2).map fun y => (y.1, [rk p])
   | .loop _ _, _ => none
   | .cont e, F =>
     match e with

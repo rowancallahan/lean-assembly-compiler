@@ -9,6 +9,9 @@ of the compiler's source.
     python3 $F/planted.py $W                        # seven mistakes, each must be noticed
     python3 $F/eraser.py $W                         # the eraser on right and wrong trees, and without each of its conditions
 
+**The rule for `free`** (`OwnSpec.finP`, in the compiler): a list that the def owns, live, dead behind it. `free_rule.py` (gate step `own`): 16 kinds of a wrong
+`free` are refused, 16 right twins accepted.
+
 **Known:** `arm_in_value.lean` leaves a block: a list used up in one arm of an `if` that is itself a value. So `compare.py` ends with exit 1 on `programs/`.
 
 **Two rules.** At the end of a path (definition, `if` arm, `let` body, a loop's next state) every live list is freed. A new list that a call only reads gets a
@@ -21,7 +24,7 @@ result. If one says no, the program is compiled without frees.
 
 | | today | with frees |
 |---|--:|--:|
-| compiler | 695,820 bytes | 714,800 bytes |
+| compiler | 696,140 bytes | 715,120 bytes |
 | self-compile | 2,277 M instructions | +5.8 % |
 | its memory (measured on an earlier base) | 260 MB | 228 MB |
 

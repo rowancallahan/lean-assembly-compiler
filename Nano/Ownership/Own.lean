@@ -493,6 +493,7 @@ def o33 (x s f v t : Buf) : Buf × (Buf × Buf) :=
      let a := o1 s1 4;
      let p := o1 s1 6;
      let r := (if p == 4 then 1 else if p == 5 then 1 else if p == 8 then 1 else if p == 9 then 1 else k0);
+     if (if p == 10 then (if bget s1 8 == 0 then bget v a &&& 3 else 1) else 1) == 0 then (o5 s1, (f1, v)) else
      let (s2, v1) := o6 (bset s1 7 a) v r;
      (bset (bset s2 4 (q - 1)) 11 1, (f1, v1)))
   else if g == 11 then

@@ -234,7 +234,7 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, y, hy, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     obtain ⟨k1, t1⟩ := (lstA_keepT hK2 hW hl _ _ _ _ _ hx).imp_right (· (fun _ h => by cases h))
-    refine ⟨k1.trans (fin_keep t1 hy).1, tags_plain ?_⟩
+    refine ⟨k1.trans (fin_keep t1 (OwnSpec.finP_fin hy)).1, tags_plain ?_⟩
     simp only [List.mem_singleton]; intro x hx; subst hx; unfold OwnSpec.rk; split <;> omega
   | _, _, _, _, .cont (e := e) te, F, F', es, h => by
     rw [OwnSpec.chk_cont] at h

@@ -1731,7 +1731,7 @@ theorem node_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : Rs
     obtain ⟨⟨x1, x2⟩, hl, ⟨yF, yE⟩, hf, he⟩ := hc
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     obtain ⟨-, hk⟩ := evL_ok hC tl env hE.ty
-    obtain ⟨-, hfc, hfb⟩ := fin_some hf
+    obtain ⟨-, hfc, hfb⟩ := fin_some (OwnSpec.finP_fin hf)
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · -- 1
