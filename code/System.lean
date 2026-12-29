@@ -211,4 +211,3 @@ theorem right_screen {src comp sector w h font s a n r} (A : F.Apart) (D : Disks
     · exact from_loop A O b rfl rfl B.programs B.gate m 0 r1 r (by omega) ⟨w', .inl l, al⟩ g S'
     · have i := al.is; rw [d] at i; exact from_rest B.gate m r1 r _ i al.code g S'
 end Bytes
-#print axioms Bytes.right_screen

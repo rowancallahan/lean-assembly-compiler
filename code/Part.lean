@@ -307,4 +307,3 @@ theorem Of.runs {rest} {s s' : x86K.State} {S : X86KState} (h : Of rest s S) (e 
     obtain ⟨S2, e2, h2, c3, c4, d2⟩ := ih h1
     exact ⟨S2, .step e1 e2, h2, c3.trans c1, c4.trans c2, fun a => (d2 a).trans (d1 a)⟩
 end Part
-#print axioms Part.Of.runs

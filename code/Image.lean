@@ -166,4 +166,3 @@ theorem trusted_screen {F sector w h font ps src comp s a n r} (A : Assumed F se
     Good' F (progs src comp ps) (display F w h font) (devices F sector) r.seen ∧ Alive F r :=
   right_screen A.apart A.disks (begin_of A.fits A.made A.same A.entered) A.meant A.letters A.fits.small hn S
 end Bytes
-#print axioms Bytes.trusted_screen

@@ -187,4 +187,3 @@ theorem called {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs 
       refine ⟨s', a1, a2, a3, ?_⟩; unfold Ran; rw [show P.sem k _ = some l by rw [hP.sem k hk, semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs]]
       exact ⟨len, a4, (a5 7 (by decide)).trans e3, (a5 6 (by decide)).trans (e5.trans (by simp))⟩
 end Bytes
-#print axioms Bytes.called
