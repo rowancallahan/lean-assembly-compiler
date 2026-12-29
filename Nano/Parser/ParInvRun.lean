@@ -212,7 +212,7 @@ theorem step_any {h ts : Buf} {toks : List Tok} {f : Frame} {fs : List Frame} {s
   · exact step_sim r hR hf hc hs
 
 /-- **Layer 3 meets `RepAPI`** -/
-theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
+theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokM ts toks) (hts : ts.length < 2 ^ 24) :
     RepAPI ts toks (RepR ts toks) where
   init := ⟨rep_init ts toks hT hts, .refl _, rfl⟩
   running := fun r => by have := r.1.status; rw [r.2.2] at this; simpa using this
@@ -245,7 +245,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
 
 
 /-- **the parser theorem** -/
-theorem parserSound_main {ts : Buf} {toks : List Tok} (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
+theorem parserSound_main {ts : Buf} {toks : List Tok} (hT : TokM ts toks) (hts : ts.length < 2 ^ 24) :
     ParserSound ts :=
   parserSound_of (api_of_rep ts toks hT hts) (by omega) (accepts_sound (tokens_of hT))
 

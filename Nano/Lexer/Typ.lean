@@ -15,7 +15,7 @@ The row of a type has 13 words; the last three are `from to kind`: its CONSTRUCT
 and 0 a structure, 1 a type whose constructors have fields, 2 an `Option`, 3 an enum, 4 an enum with `==` (Testing/notes/ENUM_DESIGN.md, OPTION_DESIGN.md).
 The first field of 1 and 2 is the constructor's number; `from` of the field rows is after it.  The row of `Option T` is the next one after that of `T`;
 u[0] is 1 if the program has `Option`: then its first row is `Option UInt64`. -/
-import Nano.Lexer.Dsg
+import Nano.Lexer.Byt
 set_option linter.unusedVariables false
 namespace C
 
@@ -199,7 +199,7 @@ def t231 : Nat → Buf → UInt64 → UInt64 → UInt64
     if q == 7 then (if d == 0 then i else t231 n t (i + 1) (d - 1))
     else if q == 6 then t231 n t (i + 1) (d + 1)
     else if q == 3 then t231 n t (i + 1) d else if q == 16 then t231 n t (i + 1) d
-    else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else i
+    else if q == 4 then t231 n t (i + 1) d else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else i
 -- the row of `Option` of the type c (0: `UInt64`), from h on, or 0
 def t377 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, u, h, c => 0
@@ -586,7 +586,7 @@ def t245 (t : Buf) (i : UInt64) : UInt64 :=
 def t278 (t u : Buf) (h i : UInt64) : UInt64 × UInt64 :=
   let k := bget t i;
   if (if k == 14 then 1 else if k == 121 then 1 else 0) == 1 then t232 t u h i else if k == 35 then (i + 1, k0 + 47) else if k == 36 then (i + 1, k0 + 27)
-  else if k == 37 then (if bget t (i + 1) == 38 then i + 2 else 0, k0 + 37) else (if k == 3 then i + 1 else 0, k0 + 10)
+  else if k == 37 then (if bget t (i + 1) == 38 then i + 2 else 0, k0 + 37) else if k == 4 then (i + 1, k0 + 37) else (if k == 3 then i + 1 else 0, k0 + 10)
 
 -- the fields `x : T` from i on as field rows, the first of them at a: the position after them (0: reject)
 def t246 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64 × Buf
@@ -843,12 +843,12 @@ def t255 (t : Buf) : Buf :=
 -- 1: k starts a declaration (`def`, `structure`, `inductive`) or is a scope line
 def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
 
-/-- the first word (`t392`), the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
-more call: `t255 (… a)` -/
+/-- the first word (`t392`), the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types, then `Bytes` (`i0`, Byt.lean).  A stage before the types is one
+more call: `i0 (t255 (… a))` -/
 def t10 (t : Buf) : Buf :=
   if t392 (bget t 0) == 1 then
     let a := t137 (t92 (t138 16777216 t 0 0 0));
-    if j10 a == 1 then t255 a else bnew
+    if j10 a == 1 then i0 (t255 a) else bnew
   else bnew
 
 end C

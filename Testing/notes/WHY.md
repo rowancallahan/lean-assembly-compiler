@@ -3,7 +3,7 @@
 Built 2026-12-29 (`Testing/nano/why`: `build.py`, `why.lean.in`, `test.py`, `cases.txt`). Nothing about it is proved.
 
     python3 Testing/nano/why/test.py OUT [DIR ..]     # builds OUT/why.bin (RISC-V) and OUT/why.x86, and tests them
-    OUT/sx OUT/why.x86 < PROGRAM.lean
+    Testing/nano/why/why.sh OUT PROGRAM.lean
 
 `why` is a second nano program: the text of the compiler (`self_S_input.txt` without its last line) plus one file `why.lean` with another `m`. Input: a program. Output: text, `accepted` or `line N: reason`. `B2.bin` and every theorem stay as they are.
 
@@ -39,18 +39,20 @@ Memory: `bget (bpush bnew a) 0` frees all that `a` used, so any number of runs f
 | number rule | nano cannot see the type of this number: write `let v : UInt64 := ...`, or the number on the right side of the comparison | gpl-os (`8 ≤ a >>> 2`), OWNER_REVIEW |
 | ownership | the list `o` was given away in line M and is used again here | gpl-os (`let q := put o 2; if .. then o else q`) |
 | | `rd` and `len` read a list, `bget` and `bsize` a `Buf` | gpl-os, cli |
+| `List UInt8` or `Bytes` | `f` gets a list that the program built: write `Bytes` for its first `List UInt8` / `f` gets the input: write `List UInt8` for `Bytes` / it gets both: write it twice (`READ_BUILT.md`). Found by trying: the parser takes the program when that def is read the other way, or is there twice | gpl-os, cli |
 | code | too long: more than 262,143 instructions, or a def with too many variables | |
 | last def | the last definition must be `def m (x : List UInt8) : List UInt8` | |
 
 A refusal that fits no line gets the stage's general text. A reason is a guess from the stage and the word; promise 1 and 2 are not. Tests count how often only the general text comes.
 
 ## Size and time
-`why.bin` about 804 KB: the compiler's 696 KB and 108 KB of its own; `why.lean.in` 556 lines. A small program: 0.1 s native, 0.7 s in `nanorun`. The compiler and `why` themselves (306 KB of text) with one unknown name: 3.3 s native.
+`why.bin` about 823 KB: the compiler's 703 KB and 120 KB of its own; `why.lean.in` 556 lines. A small program: 0.1 s native, 0.7 s in `nanorun`. The compiler and `why` themselves (306 KB of text) with one unknown name: 3.3 s native.
 
 ## Tests
 `test.py` (gate step `why`, x86-64 only): `accepted` exactly when `B2.bin` gives code, on all pools; `cases.txt`, programs with their exact text; one mistake planted in an accepted program (unknown name, word left out, doubled or exchanged, sign, column, `%`, number too big, list used twice): the line must be in the declaration with the mistake. Two wrong `why`s must be found.
 
 ## What it does not do
+* When the compiler runs out of work memory (status -1), `why` does too, and has no line: `why.sh` says so. Every `match` and every declared type takes `Buf`s of 16 MB that are never given back, in the whole program together; with the 896 MB of the native runners about 34 matches on numbers, 28 structures or 14 enums.
 * Several mistakes: it names the first one only.
 * "does not fit together" is the text for a wrong type or a wrong number of arguments; it names the line, not the word.
 * With a mistake in the head of a definition by cases the line may be the one with `def`.

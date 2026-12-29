@@ -133,7 +133,8 @@ A value that leaves out a `Buf` or `List UInt8` of its type is refused: `none : 
 nano has no list to put in the empty place. Write a structure with the list and a number that says whether it counts.
 
 ## Lists: the input and lists that the program builds
-`rd`, `len` and `len'` read both. nano keeps them apart, Lean does not: the first `List UInt8` of a definition is the input, a list that the program builds comes behind it. (`Testing/notes/READ_BUILT.md`)
+`rd`, `len` and `len'` read both. nano keeps them apart, Lean does not: the first `List UInt8` of a definition is the program's input. **For a list that the program builds write `Bytes`:** `def last (o : Bytes) : UInt64 := rd o (len o - 1)`.
+`Bytes` is `List UInt8` under another name; behind the input either word will do. A definition that gets the input in one place and a built list in another is refused: write it twice. (`Testing/notes/READ_BUILT.md`)
 
 ## Names nano refuses
 * **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.

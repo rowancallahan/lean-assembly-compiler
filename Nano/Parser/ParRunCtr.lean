@@ -19,6 +19,7 @@ structure CtrStep (f : Frame) (st : St) (k : List Frame) (st' : St) : Prop where
     k = [.expr 0 1, .mkLoop, .defEnd] ∨ (k = [.expr 0 0, .zeroDone] ∧ (st.cur.params ≠ [] ∨ ∃ i, f = .armCnt false i ∧ st.cur.params.length ≤ i))
   arm : st'.arm = true → st.arm = true ∨ f = .zeroDone
   name : st'.cur.name = st.cur.name
+  ni : st'.cur.ni = st.cur.ni ∧ (st.cur.ni = true → st'.cur.nni + st.cur.params.length = st.cur.nni + st'.cur.params.length)
 
 theorem nextA_ctr {stp : Bool} {b : Nat} {t : Tok} {st st' : St} {k : List Frame} (h : nextA stp b t st = some (k, st')) :
     st' = st ∧ ((∃ s i, k = [.armBind s i]) ∨ k = [.expr 0 1, .mkLoop, .defEnd] ∨ (k = [.expr 0 0, .zeroDone] ∧ stp = false ∧ st.cur.params.length ≤ b)) := by
@@ -50,14 +51,15 @@ theorem stateF_ctr {f : Frame} {st st' : St} {k : List Frame} (h : stateF st = s
   split at h
   · rename_i r hr
     rename_i w _ _
-    generalize (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+    generalize (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
     by_cases hq : 2 ^ 20 ≤ q
     · rw [ite_eq_left hq] at h; cases h
     · rw [ite_eq_right hq] at h
       cases h
-      refine ⟨rfl, by rw [hr]; exact List.suffix_cons _ _, ?_, .inr (.inl rfl), .inl, rfl⟩
-      simp only [List.length_append, List.length_singleton]; split <;> omega
-  · cases h; exact ⟨rfl, List.suffix_refl _, Nat.le_refl _, .inr (.inr (.inl rfl)), .inl, rfl⟩
+      refine ⟨rfl, by rw [hr]; exact List.suffix_cons _ _, ?_, .inr (.inl rfl), .inl, rfl, rfl, fun hu => ?_⟩
+      · simp only [List.length_append, List.length_singleton]; split <;> omega
+      · simp only [hu, Bool.true_or, Bool.not_true, Bool.and_false, List.length_append, List.length_singleton]; simp; omega
+  · cases h; exact ⟨rfl, List.suffix_refl _, Nat.le_refl _, .inr (.inr (.inl rfl)), .inl, rfl, rfl, fun _ => rfl⟩
 
 theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true) (h : stepF f st = some (k, st')) : CtrStep f st k st' := by
   have sfx : ∀ {l : List Tok} (a : List Tok) {r : List Tok}, l = a ++ r → r <:+ l := fun a _ e => ⟨a, e.symm⟩
@@ -67,9 +69,9 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
     simp only [stepF] at h
     split at h
     · rename_i r hr
-      cases h; exact ⟨rfl, sfx [_] hr, Nat.le_refl _, .inl rfl, .inl, rfl⟩
+      cases h; exact ⟨rfl, sfx [_] hr, Nat.le_refl _, .inl rfl, .inl, rfl, rfl, fun _ => rfl⟩
     · have c := stateF_ctr (f := .afterColon) h
-      refine ⟨c.eq, c.toks, c.nni, ?_, c.arm, c.name⟩
+      refine ⟨c.eq, c.toks, c.nni, ?_, c.arm, c.name, c.ni⟩
       rcases c.push with e | e | e | e | e | e | ⟨e, -⟩
       · exact .inl e
       · exact .inr (.inl e)
@@ -86,7 +88,7 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
     split at h
     case isFalse => cases h
     · obtain ⟨⟨r, hr, rfl⟩, p⟩ := startA_ctr h
-      refine ⟨rfl, sfx [_] hr, by simp only [ParSpec.fr_length]; exact Nat.le_refl _, ?_, .inl, rfl⟩
+      refine ⟨rfl, sfx [_] hr, by simp only [ParSpec.fr_length]; exact Nat.le_refl _, ?_, .inl, rfl, rfl, fun _ => by simp only [ParSpec.fr_length]⟩
       rcases p with p | p
       · exact .inr (.inr (.inr (.inl p)))
       · exact .inr (.inr (.inr (.inr (.inl p))))
@@ -95,7 +97,7 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
     split at h
     · split at h
       · obtain ⟨⟨r, hr, rfl⟩, p⟩ := startA_ctr h
-        refine ⟨rfl, sfx [_] hr, Nat.le_refl _, ?_, fun _ => .inr rfl, rfl⟩
+        refine ⟨rfl, sfx [_] hr, Nat.le_refl _, ?_, fun _ => .inr rfl, rfl, rfl, fun _ => rfl⟩
         rcases p with p | p
         · exact .inr (.inr (.inr (.inl p)))
         · exact .inr (.inr (.inr (.inr (.inl p))))
@@ -111,10 +113,10 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
     · cases h
     · split at h
       · split at h
-        · cases h; exact ⟨rfl, sfx [_, _] hr, Nat.le_refl _, .inr (.inr (.inr (.inl ⟨_, _, rfl⟩))), .inl, rfl⟩
+        · cases h; exact ⟨rfl, sfx [_, _] hr, Nat.le_refl _, .inr (.inr (.inr (.inl ⟨_, _, rfl⟩))), .inl, rfl, rfl, fun _ => rfl⟩
         · cases h
       · obtain ⟨rfl, p⟩ := nextA_ctr h
-        refine ⟨rfl, sfx [_, _] hr, Nat.le_refl _, ?_, .inl, rfl⟩
+        refine ⟨rfl, sfx [_, _] hr, Nat.le_refl _, ?_, .inl, rfl, rfl, fun _ => rfl⟩
         rcases p with p | p | ⟨p, -⟩
         · exact .inr (.inr (.inr (.inr (.inl p))))
         · exact .inr (.inr (.inr (.inr (.inr (.inl p)))))
@@ -124,7 +126,7 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
     · split at h
       · rename_i t r hr
         obtain ⟨rfl, p⟩ := nextA_ctr h
-        refine ⟨rfl, sfx [_, _] hr, Nat.le_refl _, ?_, .inl, rfl⟩
+        refine ⟨rfl, sfx [_, _] hr, Nat.le_refl _, ?_, .inl, rfl, rfl, fun _ => rfl⟩
         rcases p with p | p | ⟨p, -, q⟩
         · exact .inr (.inr (.inr (.inr (.inl p))))
         · exact .inr (.inr (.inr (.inr (.inr (.inl p)))))
@@ -135,7 +137,7 @@ theorem ctr_step {f : Frame} {st st' : St} {k : List Frame} (hf : f.isCtr = true
         split at h
         · cases h
         · obtain ⟨rfl, p⟩ := nextA_ctr h
-          refine ⟨rfl, sfx [_, _, _, _] hr, Nat.le_refl _, ?_, .inl, rfl⟩
+          refine ⟨rfl, sfx [_, _, _, _] hr, Nat.le_refl _, ?_, .inl, rfl, rfl, fun _ => rfl⟩
           rcases p with p | p | ⟨-, p, -⟩
           · exact .inr (.inr (.inr (.inr (.inl p))))
           · exact .inr (.inr (.inr (.inr (.inr (.inl p)))))

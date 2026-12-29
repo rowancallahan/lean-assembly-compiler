@@ -300,7 +300,7 @@ theorem tok_cases {h ts : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p tok
   | kw t _ b c d f x =>
     right; right; right
     refine ⟨t, _, rfl, b, fun e => ?_, c, d, x⟩
-    subst e; simp [okTag] at f
+    subst e; simp [okTagM, okTag] at f
   | num bs _ b => right; left; exact ⟨_, _, rfl, b⟩
   | id nm a _ => right; right; left; exact ⟨_, _, rfl, a.1⟩
 

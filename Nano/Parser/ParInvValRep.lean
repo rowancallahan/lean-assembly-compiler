@@ -192,10 +192,10 @@ theorem v210_inpMatch (hW : IsInpW) {h : Buf} {f s1 : UInt64} {us : List UInt64}
     (hl : us.length = ks.length) (hlk : Links h f us) (hr : ∀ i (hi : i < ks.length), ∃ ids', RNRep h (us.getD i 0) (ks[i]'hi) ids')
     (hk : ks.length < 16777216) (hp : ps.length = ks.length)
     (hcode : ∀ i (hi : i < ps.length), ShapeCode h (bget h (d6 + s1 + i.toUInt64)) (ps[i]'hi))
-    (hv : v210 16777216 h f s1 0 ks.length.toUInt64 0 = 1) : inpMatch ps false ks = true := by
+    {g : Bool} (hv : v210 16777216 h f s1 0 ks.length.toUInt64 (if g then 1 else 0) = 1) : inpMatch ps g ks = true := by
   let ws := (List.range ps.length).map (fun j => bget h (d6 + s1 + j.toUInt64))
   have hwl : ws.length = ps.length := by simp [ws]
-  rw [v210_eq h s1 ks.length.toUInt64 us ws 16777216 f 0 0 (by omega) (by simp [Nat.toUInt64]; omega) (by omega) hlk
+  rw [v210_eq h s1 ks.length.toUInt64 us ws 16777216 f 0 _ (by omega) (by simp [Nat.toUInt64]; omega) (by omega) hlk
     (fun j hj => by simp [ws])] at hv
   have hmap : us.map (inpC h) = ks.map fun k => if k.isInp then 1 else 0 := by
     apply List.ext_getElem (by simp [hl])
@@ -206,16 +206,16 @@ theorem v210_inpMatch (hW : IsInpW) {h : Buf} {f s1 : UInt64} {us : List UInt64}
     congr 1
     simp [List.getD, List.getElem?_eq_getElem (show i < us.length by simpa using h1)]
   rw [hmap] at hv
-  exact imC_inpMatch ps ws ks false hwl hp (fun i hi => by simpa [ws, List.getD, hi] using hcode i hi) (by simpa using hv)
+  exact imC_inpMatch ps ws ks g hwl hp (fun i hi => by simpa [ws, List.getD, hi] using hcode i hi) hv
 
 /-- the "current (last) row" half of `r2C` (state tuples, single-state CONTINUEs): the machine's check gives B's
 parameter count + input rule against the last def row -/
 theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {ks : List RN} {ids : List UInt64}
     (hD : DefsRep h st bb) (k : KidsR h f ks ids) (hk : ks.length < 16777216)
     (hc : (if bget h 12 == 0 then k0 else if bget h (d7 + 8 * (bget h 12 - 1) + 6) == ks.length.toUInt64 + 1 then
-      v210 16777216 h f (bget h (d7 + 8 * (bget h 12 - 1) + 5) + 1) 0 ks.length.toUInt64 0 else k0) = 1) :
+      v210 16777216 h f (bget h (d7 + 8 * (bget h 12 - 1) + 5) + 1) 0 ks.length.toUInt64 (v303 h (bget h 12 - 1)) else k0) = 1) :
     (match st.defs.getLast? with
-      | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail false ks | none => false) = true := by
+      | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail d.ni ks | none => false) = true := by
   obtain ⟨us, hl, hlk, _, hr⟩ := kidsR_links k
   have hr' : ∀ i (hi : i < ks.length), ∃ ids', RNRep h (us.getD i 0) (ks[i]'hi) ids' :=
     fun i hi => by obtain ⟨ids', r', _⟩ := hr i hi; exact ⟨ids', r'⟩
@@ -233,10 +233,10 @@ theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {k
       rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
       simp [Nat.toUInt64, e12]; omega
     rw [hj] at hc
-    have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
+    have h303 := v303_rep (hrows (st.defs.length - 1) (by omega)).1; have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
     rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
     simp only [Bool.and_eq_true, decide_eq_true_eq]
-    generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h6' hs5 hcodes
+    generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h303 h6' hs5 hcodes
     have hplen : d.params.length = ks.length + 1 := by
       by_cases e : bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 6) = ks.length.toUInt64 + 1
       · rw [e] at h6'
@@ -246,7 +246,7 @@ theorem lastRow_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {f : UInt64} {k
       · simp [e, k0'] at hc
     have e6 : bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 6) = ks.length.toUInt64 + 1 := by
       apply UInt64.toNat_inj.mp; rw [h6', hplen, UInt64.toNat_add]; simp [Nat.toUInt64]; omega
-    simp only [e6, beq_self_eq_true, ite_true] at hc
+    simp only [e6, h303, beq_self_eq_true, ite_true] at hc
     refine ⟨hplen, v210_inpMatch hW hl hlk hr' hk (by simp [hplen]) (fun i hi => ?_) hc⟩
     have := hcodes (i + 1) (by simp at hi; omega)
     have e' : d6 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =
@@ -261,13 +261,13 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
     {ids : List UInt64} (r : RNRep h u (.mk t a b sh p ks) ids) (hk : ks.length < 16777216) (hD : DefsRep h st bb)
     (hcall : t = 8 → a < st.defs.length) (hc : r2C h u = 1) :
     (if t = 8 then (match st.defs[a]? with
-        | some d => decide (d.params.length = ks.length) && inpMatch d.params false ks | none => false)
+        | some d => decide (d.params.length = ks.length) && inpMatch d.params d.ni ks | none => false)
      else if t = 6 then (if sh.isNone then (match st.defs.getLast? with
-        | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail false ks | none => false) else true)
+        | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail d.ni ks | none => false) else true)
      else if t = 11 then
       (if (match ks with | k :: _ => k.tag = 6 && k.sh.isNone | [] => false) then true
        else (match st.defs.getLast? with
-        | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail false ks | none => false))
+        | some d => decide (d.params.length = ks.length + 1) && inpMatch d.params.tail d.ni ks | none => false))
      else true) = true := by
   have hD0 := hD
   cases r with
@@ -285,17 +285,17 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
     simp only [show ((8 : Nat).toUInt64 == 8) = true from rfl, ite_true] at hc
     simp only [ite_true]
     have haD := hcall rfl
-    have h6 := ((hrows a haD).1).nparams; have hs5 := ((hrows a haD).1).pfit; have hcodes := ((hrows a haD).1).params
+    have h303 := v303_rep (hrows a haD).1; have h6 := ((hrows a haD).1).nparams; have hs5 := ((hrows a haD).1).pfit; have hcodes := ((hrows a haD).1).params
     rw [List.getElem?_eq_getElem haD]
     simp only [Bool.and_eq_true, decide_eq_true_eq]
-    generalize hd : st.defs[a]'haD = d at h6 hs5 hcodes
+    generalize hd : st.defs[a]'haD = d at h303 h6 hs5 hcodes
     have hplen : d.params.length = ks.length := by
       by_cases e : bget h (d7 + 8 * a.toUInt64 + 6) = ks.length.toUInt64
       · rw [e] at h6; simp [Nat.toUInt64] at h6; omega
       · simp [e, k0'] at hc
     have e6 : bget h (d7 + 8 * a.toUInt64 + 6) = ks.length.toUInt64 := by
       apply UInt64.toNat_inj.mp; rw [h6, hplen]; simp [Nat.toUInt64]; omega
-    simp only [e6, beq_self_eq_true, ite_true] at hc
+    simp only [e6, h303, beq_self_eq_true, ite_true] at hc
     exact ⟨hplen, v210_inpMatch hW hl hlk hr' hk hplen hcodes hc⟩
   have h8w : (t.toUInt64 == 8) = false := by
     simp only [beq_eq_false_iff_ne, ne_eq]; intro e; exact h8 ((toU_eq ht (by decide)).mp e)
@@ -320,10 +320,10 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
           rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
           simp [Nat.toUInt64, e12]; omega
         rw [hj] at hc
-        have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
+        have h303 := v303_rep (hrows (st.defs.length - 1) (by omega)).1; have h6' := ((hrows (st.defs.length - 1) (by omega)).1).nparams; have hs5 := ((hrows (st.defs.length - 1) (by omega)).1).pfit; have hcodes := ((hrows (st.defs.length - 1) (by omega)).1).params
         rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem (by omega)]
         simp only [Bool.and_eq_true, decide_eq_true_eq]
-        generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h6' hs5 hcodes
+        generalize hd : st.defs[st.defs.length - 1]'(by omega) = d at h303 h6' hs5 hcodes
         have hplen : d.params.length = ks.length + 1 := by
           by_cases e : bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 6) = ks.length.toUInt64 + 1
           · rw [e] at h6'
@@ -333,7 +333,7 @@ theorem r2C_ok (hW : IsInpW) {h : Buf} {st : St} {bb : Bool} {u : UInt64} {t a b
           · simp [e, k0'] at hc
         have e6 : bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 6) = ks.length.toUInt64 + 1 := by
           apply UInt64.toNat_inj.mp; rw [h6', hplen, UInt64.toNat_add]; simp [Nat.toUInt64]; omega
-        simp only [e6, beq_self_eq_true, ite_true] at hc
+        simp only [e6, h303, beq_self_eq_true, ite_true] at hc
         refine ⟨hplen, v210_inpMatch hW hl hlk hr' hk (by simp [hplen]) (fun i hi => ?_) hc⟩
         have := hcodes (i + 1) (by simp at hi; omega)
         have e' : d6 + bget h (d7 + 8 * (st.defs.length - 1).toUInt64 + 5) + (i + 1).toUInt64 =

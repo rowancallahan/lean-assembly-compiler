@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """fuzz.py NANORUN COMPILER.bin OUT N SEED: random programs that read lists they built (`rd`, `len`, `len'`), nano's machine code against Lean's value.  UNPROVEN test glue.
-Traps on purpose: `put` of words above 255 read back, indexes behind the end and near 2^64, the input and built lists in one expression, new names over `x` and over defs, the input or a built list
-as a def's first list, lists in structures, pairs, `Option` and loop states, a list read in the `put` that takes it.  ONLY=k: program k alone, printed.
+Traps on purpose: `put` of words above 255 read back, indexes behind the end and near 2^64, the input and built lists in one expression, new names over `x` and over defs, `List UInt8` for `Bytes` and the other way round, lists in structures, pairs, `Option` and loop states, a list read in the `put` that takes it.  ONLY=k: program k alone, printed.
 N = 0: the attacks of cases.txt, each with its verdict: `same` nano and Lean accept it, with one value; `valid` Lean accepts it, nano refuses it; `invalid` both refuse it."""
 import os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -48,11 +47,11 @@ class G:
             else: n = r.choice([o, o, s.new("o")]); t.append(f"let {n} := put {o} ({s.e(ls + [o], ws)});"); o = n
         return t, o, ws
     def reader(s):
-        r = s.r; f = s.new("f"); o = r.choice(["o", "x", "q", "l"]); q = r.random(); ty = "List UInt8"
-        if q < .35: s.defs.append(f"def {f} ({o} : {ty}) : UInt64 := {s.e([o], [])}"); s.readers.append((f, r.choice("lllx")))
-        elif q < .5: s.defs.append(f"def {f} (n : UInt64) ({o} : {ty}) : UInt64 := {s.e([o], ['n'])}"); s.readers.append((f, "wl"))
+        r = s.r; f = s.new("f"); o = r.choice(["o", "x", "q", "l"]); q = r.random(); ty = "Bytes"; L = "List UInt8"; k = r.choice("lllx"); T = lambda c: r.choice([ty, L]) if r.random() < .08 else L if c == "x" else ty
+        if q < .35: s.defs.append(f"def {f} ({o} : {T(k)}) : UInt64 := {s.e([o], [])}"); s.readers.append((f, k))
+        elif q < .5: s.defs.append(f"def {f} (n : UInt64) ({o} : {T("l")}) : UInt64 := {s.e([o], ['n'])}"); s.readers.append((f, "wl"))
         elif q < .6: s.defs.append(f"def {f} (a b : {ty}) (n : UInt64) : UInt64 := {s.e(['a', 'b'], ['n'])}"); s.readers.append((f, "llw"))
-        elif q < .75: s.defs.append(f"def {f} (x : {ty}) (q : {ty}) : UInt64 := {s.e(['x', 'q'], [])}"); s.readers.append((f, r.choice(["xl", "ll"])))
+        elif q < .75: k = r.choice(["xl", "ll"]); s.defs.append(f"def {f} (x : {T(k[0])}) (q : {T(k[1])}) : UInt64 := {s.e(['x', 'q'], [])}"); s.readers.append((f, k))
         else:
             c = r.choice([0, 1, 2]); names = [("o", ty), ("i", "UInt64"), ("a", "UInt64")]; names.insert(c, ("N", "Nat")); g = f + "g"
             pat = lambda n: ", ".join(n if y == "N" else y for y, _ in names)
@@ -61,14 +60,14 @@ class G:
             args = " ".join("(len' o)" if y == "N" else "o" if y == "o" else "0" for y, _ in names)
             s.defs.append(f"def {f} (o : {ty}) : UInt64 := {g} {args}"); s.readers.append((f, "l"))
     def builder(s):
-        r = s.r; f = s.new("b"); o = r.choice(["o", "q"]); q = r.random(); ty = "List UInt8"
+        r = s.r; f = s.new("b"); o = r.choice(["o", "q"]); q = r.random(); ty = "Bytes"; L = "List UInt8"; res = r.choice([ty, L])
         if q < .4:
-            t, p, ws = s.steps(o, [], ["n"], r.randrange(1, 4)); s.defs.append(f"def {f} ({o} : {ty}) (n : UInt64) : {ty} :=\n  " + "\n  ".join(t + [p])); s.builders.append((f, "lw"))
+            t, p, ws = s.steps(o, [], ["n"], r.randrange(1, 4)); s.defs.append(f"def {f} ({o} : {ty}) (n : UInt64) : {res} :=\n  " + "\n  ".join(t + [p])); s.builders.append((f, "lw"))
         elif q < .6:
-            t, p, ws = s.steps(o, ["x"], [], r.randrange(1, 3)); s.defs.append(f"def {f} (x : {ty}) ({o} : {ty}) : {ty} :=\n  " + "\n  ".join(t + [p])); s.builders.append((f, "xl"))
+            t, p, ws = s.steps(o, ["x"], [], r.randrange(1, 3)); s.defs.append(f"def {f} (x : {L}) ({o} : {r.choice([ty, L])}) : {res} :=\n  " + "\n  ".join(t + [p])); s.builders.append((f, "xl"))
         else:
             st = f"put o ({s.e(['o'], ['i'])})"
-            s.defs.append(f"def {f}g : Nat → UInt64 → {ty} → {ty}\n  | 0, i, o => o\n  | n + 1, i, o => {f}g n (i + 1) ({st})"); s.defs.append(f"def {f} (o : {ty}) (i : UInt64) : {ty} := {f}g {r.randrange(1, 5)} i o"); s.builders.append((f, "lw"))
+            s.defs.append(f"def {f}g : Nat → UInt64 → {ty} → {res}\n  | 0, i, o => o\n  | n + 1, i, o => {f}g n (i + 1) ({st})"); s.defs.append(f"def {f} (o : {ty}) (i : UInt64) : {res} := {f}g {r.randrange(1, 5)} i o"); s.builders.append((f, "lw"))
     def prog(s):
         r = s.r
         for _ in range(r.randrange(1, 5)): (s.reader if r.random() < .55 else s.builder)()
@@ -77,13 +76,13 @@ class G:
         if r.random() < .1: pre.append(f"let x := put [] {s.num()};"); 
         t, o, ws = s.steps(o, inp, [], r.randrange(2, 6)); q = r.random()
         if q < .15:
-            s.defs.append("structure S where\n  l : List UInt8\n  n : UInt64\ndef sf (s : S) : S := let k := rd s.l 0; { s with l := put s.l (" + s.e(["s.l"], ["s.n"]) + "), n := s.n + k }")
+            s.defs.append("structure S where\n  l : " + r.choice(["Bytes", "List UInt8"]) + "\n  n : UInt64\ndef sf (s : S) : S := let k := rd s.l 0; { s with l := put s.l (" + s.e(["s.l"], ["s.n"]) + "), n := s.n + k }")
             t += [f"let s := sf (sf {{ l := {o}, n := {s.e([o], ws, 1)} }});", "put s.l s.n"]
         elif q < .25:
-            s.defs.append("def pf (o : List UInt8) (n : UInt64) : List UInt8 × UInt64 := let w := " + s.e(["o"], ["n"]) + "; (put o n, w)")
+            s.defs.append("def pf (o : Bytes) (n : UInt64) : List UInt8 × UInt64 := let w := " + s.e(["o"], ["n"]) + "; (put o n, w)")
             t += [f"let (p, w) := pf {o} ({s.e([o], ws, 1)});", f"put p (w + {s.e(['p'], ['w'], 1)})"]
         elif q < .32:
-            s.defs.append("def of (o : List UInt8) (c : Option UInt64) : List UInt8 := match c with\n  | none => o\n  | some k => put o (" + s.e(["o"], ["k"]) + ")")
+            s.defs.append("def of (o : Bytes) (c : Option UInt64) : List UInt8 := match c with\n  | none => o\n  | some k => put o (" + s.e(["o"], ["k"]) + ")")
             t += [f"of {o} (if ({s.e([o], ws, 1)}) < 9 then none else some ({s.e([o], ws, 1)}))"]
         else: t.append(o)
         body = "\n  ".join(pre + t); bad = r.random()

@@ -30,7 +30,9 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
   deriving DecidableEq, Repr
 
 def okTag (t : Nat) : Bool :=
-  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
+  (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
+/-- the parser also takes 21: a `def` whose first list is written `Bytes` (`BytSpec`); no word of a source text gives it -/
+def okTagM (t : Nat) : Bool := okTag t || t == 21
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -47,7 +49,7 @@ def detokA : Nat → List Nat → List Tok → Option (List Tok)
     if t = 5 then
       (if 8 ≤ r.length then detokA f (r.drop 8) (Tok.num (bytesVal (r.take 8)) :: acc) else none)
     else if t = 14 then (idn r).bind fun (n, r') => detokA f r' (Tok.id n :: acc)
-    else if okTag t then detokA f r (Tok.k t :: acc) else none
+    else if okTagM t then detokA f r (Tok.k t :: acc) else none
 
 def detok (f : Nat) (l : List Nat) : Option (List Tok) := detokA f l []
 
@@ -447,12 +449,19 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
 
 def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw || res == .nt | _ => false
 
+/-- the two tokens that start a def pass the check of the first token -/
+theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl
+theorem defTok_eq (u : Bool) : ((if u then 21 else 1 : Nat) == 21) = u := by cases u <;> rfl
+theorem defTok_ne (u : Bool) : ¬ ((if u then 21 else 1 : Nat) ≠ 1 ∧ (if u then 21 else 1 : Nat) ≠ 21) := by cases u <;> decide
+
 /-- one def; returns the def info, its output and the rest.  WIDTH CAP (soundness fix, 2026-11-19): a def with
 `nslots ≥ 2^20` or a result width `≥ 2^20` is rejected (doubling lets `let a(i+1) := (a i, a i)` otherwise reach
 widths ≥ 2^64, which `serialize` would write mod 2^64).  Par1 enforces it at every slot allocation / pair shape. -/
 def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × List Tok)
-  | .k 1 :: .id name :: ts =>
-    if (findDef defs name).isSome then none else
+  | .k d :: .id name :: ts =>
+    -- 21: a `def` whose first `List UInt8` is not the input but a list that the program built (`BytSpec`)
+    let u := d == 21
+    if (d != 1 && !u) || (findDef defs name).isSome then none else
     match isLoop fuel ts, ts with
     | true, .k 8 :: r =>
       -- fuel loop
@@ -462,7 +471,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           let j := match r1 with | .k 18 :: r => cntAt r | _ => 0
           if !(revSt.reverse[j]?).any isNt then none else
           let sts := revSt.reverse.eraseIdx j
-          let ps : List Ps := stateKinds false sts
+          let ps : List Ps := stateKinds u sts
           let res := trRes resT
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
@@ -507,7 +516,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           (pTy fuel r2).bind fun (resT, r3) =>
             match r3 with
             | .k 9 :: r4 =>
-              let (env, ps, npw) := bindSlots 0 false groups
+              let (env, ps, npw) := bindSlots 0 u groups
               let cx0 : Cx := { defs := defs, env := env.reverse, self := none }
               (pExpr fuel cx0 false r4 npw).bind fun (b, tb, r5, nx) =>
                 let res := trRes resT

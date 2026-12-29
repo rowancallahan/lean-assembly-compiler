@@ -47,8 +47,10 @@ structure DefR where
   kd : Nat
   /-- the parameter codes; a loop's counter is always the first -/
   params : List Sh
+  /-- the def's first List is a list that the program built, not the input (`v303`: its `def` is the token 21) -/
+  ni : Bool
 
-def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [] }
+def DefR.fresh (x : List Nat) (u : Bool) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [], ni := u }
 
 /-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
@@ -142,7 +144,7 @@ structure St where
   all : List Tok
 
 def init (toks : List Tok) : St :=
-  { toks, nx := 0, binds := [], defs := [], cur := DefR.fresh [], vals := [], arena := [], ty := none, stash := none, arm := false,
+  { toks, nx := 0, binds := [], defs := [], cur := DefR.fresh [] false, vals := [], arena := [], ty := none, stash := none, arm := false,
     sslot := 0, out := [2], acc := false, all := toks }
 
 /-! ## helpers (machine subroutines) -/
@@ -304,15 +306,15 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
     else if n.tag = 9 then (if n.a < 4 then m = 1 && p0 else false)
     else false
   let r2 := if n.tag = 8 then
-      (match ds[n.a]? with | some d => d.params.length = n.kids.length && inpMatch d.params false n.kids | none => false)
+      (match ds[n.a]? with | some d => d.params.length = n.kids.length && inpMatch d.params d.ni n.kids | none => false)
     else if n.tag = 6 then
       (if n.sh.isNone then (match ds.getLast? with
-        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail false n.kids | none => false) else true)
+        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail d.ni n.kids | none => false) else true)
     else if n.tag = 11 then
       -- fix M: a single-state CONTINUE (child not a state tuple) is matched against the state parameter like a tuple
       (if (match n.kids with | k :: _ => k.tag = 6 && k.sh.isNone | [] => false) then true
        else (match ds.getLast? with
-        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail false n.kids | none => false))
+        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail d.ni n.kids | none => false))
     else true
   r && r2
 
@@ -348,7 +350,7 @@ def startA (stp : Bool) (st : St) : Option (List Frame × St) :=
 def stateF (st : St) : Option (List Frame × St) :=
   match st.ty with
   | some w =>
-    let n1 := w == .ls && !(hasLs (st.cur.params.map some))
+    let n1 := w == .ls && !(st.cur.ni || hasLs (st.cur.params.map some))
     match st.toks with
     | .k 17 :: r =>
       if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
@@ -591,11 +593,12 @@ def stepF : Frame → St → Option (List Frame × St)
     if !(st.arena.all (nodeOK st.defs)) then none else
     match st.toks with
     | [] => some ([], { st with acc := true })
-    | .k 1 :: .id x :: r =>
+    | .k d :: .id x :: r =>
+      if d ≠ 1 ∧ d ≠ 21 then none else
       match findD st.defs x with
       | some _ => none
       | none =>
-        let st := { st with toks := r, cur := DefR.fresh x, binds := [], vals := [], arena := [], nx := 0, arm := false }
+        let st := { st with toks := r, cur := DefR.fresh x (d == 21), binds := [], vals := [], arena := [], nx := 0, arm := false }
         match r with
         | .k 8 :: r2 => some ([.tyAtom, .afterColon], { st with toks := r2 })
         | _ => some ([.binders], st)
@@ -615,8 +618,8 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.ty, st.binds[a]? with
     | some w, some bd =>
       -- fix J: a multi-name `List UInt8` group before the input is rejected
-      if w = .ls ∧ sz ≠ 1 ∧ !((st.binds.take a).any Bd.inp) then none else
-      let n1 := w == .ls && sz == 1 && !((st.binds.take a).any Bd.inp)
+      if w = .ls ∧ sz ≠ 1 ∧ !(st.cur.ni || (st.binds.take a).any Bd.inp) then none else
+      let n1 := w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take a).any Bd.inp)
       if 2 ^ 20 ≤ (if n1 then st.nx else st.nx + w.width) then none else
       some ([.assign (a + 1) sz],
         { st with binds := st.binds.set a ⟨bd.name, st.nx, some w, n1⟩,
@@ -644,7 +647,7 @@ def stepF : Frame → St → Option (List Frame × St)
   | .armBind stp b, st =>
     match st.cur.params[b]?, st.toks with
     | some w, .id x :: t :: r =>
-      let n1 := w == .ls && !(hasLs ((st.cur.params.take b).map some))
+      let n1 := w == .ls && !(st.cur.ni || hasLs ((st.cur.params.take b).map some))
       match findB st.binds x with
       | some _ => none
       | none =>

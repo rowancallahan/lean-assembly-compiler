@@ -89,16 +89,49 @@ import Nano.SelfHost.SrcLink.Data86
 import Nano.SelfHost.SrcLink.Data87
 import Nano.SelfHost.SrcLink.Data88
 import Nano.SelfHost.SrcLink.Data89
+import Nano.SelfHost.SrcLink.Data90
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 689888
-def T664 : List Tok := []
-def X663 : List UInt8 := x663
-def W663 : List UInt64 := w663
-def Ls664 : List DefA := []
+def F : Nat := 694096
+def T672 : List Tok := []
+def X671 : List UInt8 := x671
+def W671 : List UInt64 := w671
+def Ls672 : List DefA := []
+def T671 : List Tok := S671 ++ T672
+def Ls671 : List DefA := d671 :: Ls672
+def T670 : List Tok := S670 ++ T671
+def Ls670 : List DefA := d670 :: Ls671
+def X670 : List UInt8 := x670 ++ X671
+def W670 : List UInt64 := w670 ++ W671
+def T669 : List Tok := S669 ++ T670
+def Ls669 : List DefA := d669 :: Ls670
+def X669 : List UInt8 := x669 ++ X670
+def W669 : List UInt64 := w669 ++ W670
+def T668 : List Tok := S668 ++ T669
+def Ls668 : List DefA := d668 :: Ls669
+def X668 : List UInt8 := x668 ++ X669
+def W668 : List UInt64 := w668 ++ W669
+def T667 : List Tok := S667 ++ T668
+def Ls667 : List DefA := d667 :: Ls668
+def X667 : List UInt8 := x667 ++ X668
+def W667 : List UInt64 := w667 ++ W668
+def T666 : List Tok := S666 ++ T667
+def Ls666 : List DefA := d666 :: Ls667
+def X666 : List UInt8 := x666 ++ X667
+def W666 : List UInt64 := w666 ++ W667
+def T665 : List Tok := S665 ++ T666
+def Ls665 : List DefA := d665 :: Ls666
+def X665 : List UInt8 := x665 ++ X666
+def W665 : List UInt64 := w665 ++ W666
+def T664 : List Tok := S664 ++ T665
+def Ls664 : List DefA := d664 :: Ls665
+def X664 : List UInt8 := x664 ++ X665
+def W664 : List UInt64 := w664 ++ W665
 def T663 : List Tok := S663 ++ T664
 def Ls663 : List DefA := d663 :: Ls664
+def X663 : List UInt8 := x663 ++ X664
+def W663 : List UInt64 := w663 ++ W664
 def T662 : List Tok := S662 ++ T663
 def Ls662 : List DefA := d662 :: Ls663
 def X662 : List UInt8 := x662 ++ X663
@@ -3416,5 +3449,13 @@ def D661 : List DefI := D660 ++ [di660]
 def D662 : List DefI := D661 ++ [di661]
 def D663 : List DefI := D662 ++ [di662]
 def D664 : List DefI := D663 ++ [di663]
+def D665 : List DefI := D664 ++ [di664]
+def D666 : List DefI := D665 ++ [di665]
+def D667 : List DefI := D666 ++ [di666]
+def D668 : List DefI := D667 ++ [di667]
+def D669 : List DefI := D668 ++ [di668]
+def D670 : List DefI := D669 ++ [di669]
+def D671 : List DefI := D670 ++ [di670]
+def D672 : List DefI := D671 ++ [di671]
 
 end SrcGen

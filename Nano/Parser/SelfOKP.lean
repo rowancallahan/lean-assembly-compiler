@@ -185,7 +185,7 @@ theorem SM_selfOK_loop {defs : List DefI} {cx0 cx1 : Cx} {n0 n1 : Nat} {z s : Nd
 /-- **B5**: a def the parser accepts, as the `defs.length`-th def, satisfies `SelfOK` -/
 theorem pDef_selfOK (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : SelfOK defs.length da = true := by
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have m1 := mE hz
     subst hnpw

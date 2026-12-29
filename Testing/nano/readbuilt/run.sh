@@ -21,4 +21,7 @@ plant index 'def v301 (h : Buf) (p b : UInt64) : Buf :=
   if p == 9 then'                                                                                    # `rd o i` read as `len' o`
 plant nat 'if p == 1 then v5 h 6 1 0 4 0 1 else h' 'v5 h 6 1 0 4 0 1'                              # `len'` as a `UInt64`
 plant input 'if bget h q == 2 then (if bget h (q + 2) == 0 then 0 else 1) else 1' '1'              # the input as a list that was built
+plant mark 'if bget h (d11 + (bget h (d7 + 8*a) - 1)) == 21 then 1 else 0' '0'                     # a call does not see that the def has no input
+plant order 'if c == 4 then 1 else if c == 37 then 0' 'if c == 4 then 1 else if c == 37 then i2 n t (i + 1)'   # `Bytes` behind the input takes the input away
+plant main 'if i3 t e == 1 then 1 else 21' '21'                                                    # `Bytes` in `m` is a built list
 echo "readbuilt: OK"

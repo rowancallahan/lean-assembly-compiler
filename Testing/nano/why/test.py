@@ -3,6 +3,7 @@
 1. On every program of accept_pool, of Testing/programs and of the DIRs: `accepted` exactly when B2.bin gives code; else `line N: ..` with a line of the program.
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
 3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
+4. why.sh: the texts for a program that is accepted, one that is refused, and one that needs more work memory (matches, structures).
 PLANT=line|owner: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -34,15 +35,8 @@ def build():
     (O / "why.bin").write_bytes(c); (O / "why.x86").write_bytes(native("jx.x86", c)[1])
     print(f"why.bin: {len(c)} bytes, the compiler: {(V / 'B2.bin').stat().st_size}")
 
-def run(code, b):
-    "native; with more memory in nanorun if the 896 MB of the native runner are not enough"
-    s, o = native(code + ".x86", b)
-    if s != -1: return s, o
-    f = O / f"big{os.getpid()}"; f.write_bytes(b); c = V / "B2.bin" if code == "B2" else O / (code + ".bin")
-    p = subprocess.run([O / "nanorun", c, f, f"{f}.out", "1900"], capture_output=True, text=True); m = re.search(r"a0 = (-?\d+)", p.stderr); assert m and int(m[1]) != -1, (code, p.stderr[-200:])
-    return int(m[1]), Path(f"{f}.out").read_bytes()
 def verdict(b):
-    s, c = run("B2", b); r, w = run("why", b)
+    s, c = native("B2.x86", b); r, w = native("why.x86", b)
     return s, bool(c), r, w.decode(errors="replace")
 def one(f): return verdict(Path(f).read_bytes())
 def lineno(w):
@@ -53,9 +47,7 @@ def plant(a):
     "one mistake in the text t: (kind, text, line of the mistake, first and last line of its declaration)"
     f, seed = a; r = random.Random(seed); t = Path(f).read_text()
     ds = [m.start() for m in START.finditer(t)] + [len(t)]; k = r.randrange(len(ds) - 1)
-    a, b = ds[k], ds[k + 1]; d = t[a:b]
-    if not d.startswith("def"): return None  # another name in a type is no mistake there, only where it is used
-    h = re.search(r":=|\|", d); h = h.end() if h else 0
+    a, b = ds[k], ds[k + 1]; d = t[a:b]; h = re.search(r":=|\n *\|", d); h = h.end() if h else 0
     noc = re.sub(r"--[^\n]*|/-.*?-/", lambda m: re.sub(r"[^\n]", "\x01", m[0]), d, flags=re.S)
     def spots(p): return [m for m in re.finditer(p, noc) if m.start() >= h]
     word = r"(?<![\w.«'])[a-z][\w']*(?![\w'])"; kw = "if then else let have match with fun rd len put bnew bsize bget bset bpush true false some none"
@@ -81,6 +73,12 @@ if __name__ == "__main__":
     build(); C = [c.split("\n", 1) for c in (H / "cases.txt").read_text().split("=== ")[1:]]; assert len(C) > 20
     wrong = [(w, g) for w, p in C if (g := verdict(p.encode())[3]) != w]
     for w, g in wrong: print(f"  CASE {w}\n   now {g}")
+    m = "def m (x : List UInt8) : List UInt8 := put [] (len x)\n"; MEM = "nano ran out of work memory, "
+    for k, w, p in [("accepted", "accepted", m), ("refused", "line 1: `y` is not known here", m.replace("len x", "y")),
+                    ("matches", MEM, "".join(f"def f{i} (a : UInt64) : UInt64 := match a with | 3 => 1 | _ => 7\n" for i in range(60)) + m),
+                    ("structures", MEM, "".join(f"structure S{i} where\n  a : UInt64\n  b : UInt64\n" for i in range(60)) + m)]:
+        (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True).stdout
+        if not g.startswith(w): wrong.append((w, g)); print(f"  why.sh, {k}: {g!r}")
     P = [str(H / "../../programs")] + D
     L = collect([str(H / "../../scripts/accept_pool")] + P); bad = []; J = int(os.environ.get("J", 4)); kinds = collections.Counter(); good = []
     with Pool(J) as p:

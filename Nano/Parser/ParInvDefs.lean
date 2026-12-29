@@ -69,7 +69,7 @@ theorem defTab_of {h : Buf} {st : St} {bb : Bool} (hD : DefsRep h st bb) (h7 : (
     | succ n ih =>
       intro hn
       obtain ⟨tab, hl, ht⟩ := ih (by omega)
-      obtain ⟨nm, hok, hmap⟩ := (hrows n (by omega)).1.name
+      obtain ⟨nm, hok, hmap⟩ := (hrows n (by omega)).1.name.1
       refine ⟨tab ++ [(bget h (d7 + 8 * n.toUInt64), nm)], by simp [hl], fun i hi hi' => ?_⟩
       by_cases hin : i < tab.length
       · rw [List.getElem_append_left hin]; exact ht i hin hi'
@@ -90,7 +90,7 @@ theorem defTabRows_of {h : Buf} {st : St} (hD : DefsRep h st true) (h7 : (bget h
   obtain ⟨tab, hl, hT, hn⟩ := defTab_of hD h7
   have rc := hD.curRow
   simp only [ite_true] at rc
-  obtain ⟨nm, hok, hmap⟩ := rc.1.1.name
+  obtain ⟨nm, hok, hmap⟩ := rc.1.1.name.1
   refine ⟨tab ++ [(bget h (d7 + 8 * st.defs.length.toUInt64), nm)], by simp [rows, hl], fun i hi => ?_, fun i hi hi' => ?_⟩
   · by_cases hin : i < tab.length
     · rw [List.getElem_append_left hin]; exact hT i hin
@@ -237,7 +237,7 @@ theorem rowRep_frame' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
   have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
   refine {
-    name := by rw [c0]; exact nameAt_frameN et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    name := by rw [c0]; exact defAt_frameN et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
     nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.frame es,
     loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
     pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }
@@ -339,14 +339,14 @@ theorem openW_vals (G : Buf) (p z : UInt64) (hj : (bget G 12).toNat < ly%cap) (h
 
 /-- **open a def**: from the between-defs representation (current row zero) to the representation inside the new def, for any
 final heap that agrees with `openW` outside the cursor, the task count and the task records -/
-theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : List Nat} {toks' : List Tok}
-    (R : RepZ G ts st) (hx : NameAt G p x) (hj : (bget G 12).toNat < ly%cap)
+theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : List Nat} {u : Bool} {toks' : List Tok}
+    (R : RepZ G ts st) (hx : DefAt G p x u) (hj : (bget G 12).toNat < ly%cap)
 
     (z : UInt64) (hzz : d9 + d10 + bktN x = z)
     (ag : ∀ i : UInt64, i.toNat ≠ 5 → i.toNat ≠ 3 → (i.toNat < 64 ∨ 12352 ≤ i.toNat) → bget H i = bget (openW G p z) i)
     (ed : H.drop ly%tok = G.drop ly%tok) (hK : TokAt H (bget H 3) toks')
     (hT : TasksRep H [] fs') (hD : inDefF fs' = true) :
-    Rep H ts { st with toks := toks', cur := DefR.fresh x, binds := [], vals := [], arena := [], nx := 0, arm := false } fs' := by
+    Rep H ts { st with toks := toks', cur := DefR.fresh x u, binds := [], vals := [], arena := [], nx := 0, arm := false } fs' := by
   obtain ⟨hn, _, har⟩ := repZ_bounds R
   have hlen : ly%tok ≤ G.length := by rw [R.out.1]; omega
   have hDG := R.defs.hash
@@ -425,7 +425,7 @@ theorem rep_open {G H ts : Buf} {st : St} {fs' : List Frame} {p : UInt64} {x : L
       refine ⟨⟨{
         name := ?_, npw := ?_, nni := ?_, res := ?_, loop := ?_, nparams := ?_, pfit := ?_,
         params := fun i hi => absurd hi (by simp [DefR.fresh]) }, ?_⟩, dlt'⟩
-      · rw [c0]; exact nameAt_frameN et (by omega) hx
+      · rw [c0]; exact defAt_frameN et (by omega) hx
       · rw [rz 1 (by decide) (by decide) (by decide) (by decide)]; rfl
       · rw [c2]; rfl
       · rw [rz 3 (by decide) (by decide) (by decide) (by decide)]; rfl
@@ -640,13 +640,15 @@ theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (h
         (fun i a _ => bget_bset_other _ _ _ _ (by simp; omega)) ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by simp; omega)⟩ hn
         (fun i a _ => bget_bset_other _ _ _ _ (by simp; omega))
   have ca : ¬ ((bget g 3 == bget g 7) = true) := by simpa using hacc
-  have hk1 : bget g (d11 + bget g 3 + 0) = 1 := by
-    by_cases hc : bget g (d11 + bget g 3 + 0) = 1
-    · exact hc
-    · exfalso; apply hs; unfold v127; rw [ite_eq_right c0, ite_eq_right ca, ite_eq_right (by simpa using hc)]; exact s0 g
-  have c1 : (bget g (d11 + bget g 3 + 0) == 1) = true := by rw [hk1]; rfl
-  have hk1' : bget g (d11 + bget g 3) = 1 := by simpa using hk1
-  obtain ⟨rest, et1, hK1⟩ := tok_kw (t := 1) r3 rT rts hk1' (by decide) (by decide) (by decide)
+  obtain ⟨u, hk1'⟩ : ∃ u : Bool, bget g (d11 + bget g 3) = if u then 21 else 1 := by
+    by_cases h21 : bget g (d11 + bget g 3) = 21
+    · exact ⟨true, h21⟩
+    by_cases hc : bget g (d11 + bget g 3) = 1
+    · exact ⟨false, hc⟩
+    · exfalso; apply hs; unfold v127; rw [ite_eq_right c0, ite_eq_right ca, ite_eq_right (by simp [h21, hc])]; exact s0 g
+  have c1 : ((if bget g (d11 + bget g 3) == 21 then 1 else bget g (d11 + bget g 3)) == 1) = true := by rw [hk1']; cases u <;> rfl
+  obtain ⟨rest, et1, hK1⟩ := tok_kw (t := if u then 21 else 1) r3 rT rts hk1' (by cases u <;> decide) (by cases u <;> decide) (by cases u <;> decide)
+  replace et1 : st.toks = .k (if u then 21 else 1) :: rest := by rw [et1]; cases u <;> rfl
   have R2 := repZ_cursor R1 (bget g 3 + 1) hK1
   unfold v127 at hs ⊢
   rw [ite_eq_right c0, ite_eq_right ca, ite_eq_left c1] at hs ⊢
@@ -735,7 +737,15 @@ theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (h
   have hW5 : (bget (openW G p Z) 5).toNat = 0 := by rw [rowne 5 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact rKG
   have hlW : 12352 ≤ (openW G p Z).length := by rw [openW_len]; omega
   have hn' : (bget G 7).toNat < 2 ^ 32 := (repZ_bounds R4).1
-  have hx : NameAt G p (nm.map UInt64.toNat) := by
+  have hx : DefAt G p (nm.map UInt64.toNat) u := by
+    have hp0 : p = bget g 3 + 1 := hp.symm
+    have hp1' : p.toNat = (bget g 3).toNat + 1 := by rw [hp0, UInt64.toNat_add]; have := TokAt.le r3; simp; omega
+    refine ⟨?_, by omega, ?_⟩
+    rotate_left
+    · rw [show p - 1 = bget g 3 by rw [hp0]; simp, ← hk1', ← hG]
+      have hle := TokAt.le r3
+      have hb : (d11 + bget g 3).toNat = ly%tok + (bget g 3).toNat := by rw [UInt64.toNat_add, d11v]; simp; omega
+      rw [bget_bset_other _ _ _ _ (by rw [hb]; simp; omega), hS.2 _ (by omega) (by omega), tok1 _ (by omega)]
     have et1G : TokAgree g1 G := ⟨by rw [← hG, bget_bset_other _ _ _ _ (by decide)]; exact g27, fun i hi => by
       rw [← hG, bget_bset_other _ _ _ _ (by simp; omega)]; exact hS.2 i (by omega) (by omega)⟩
     exact ⟨nm, nameOK_frame et1G (by omega) hnm, rfl⟩
@@ -782,7 +792,7 @@ theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (h
         drop_bset0 _ _ _ (by decide)])
     have RF := rep_open R4 hx hjG Z hZ agH ed hK T2 (by decide)
     refine ⟨fun _ => ⟨_, _, ?_, RF⟩, fun e => absurd e (by rw [RF.status]; simp [hacc0])⟩
-    simp [stepF, hall, et1, et2, et3, hfd]
+    simp [stepF, hall, et1, et2, et3, hfd, defTok_ne, defTok_eq]
   · have c8 : ¬ ((bget (openW G p Z) (d11 + q + 0) == 8) = true) := by rw [tokq]; simpa using h8
     rw [ite_eq_right c8]
     have hT0' : TasksRep (openW G p Z) [] [] := ⟨hW5, by simp, fun k hk => absurd hk (by simp)⟩
@@ -804,7 +814,7 @@ theorem h_defs {h ts : Buf} {st : St} (r : Rep h ts st [.defs]) (hW : IsInpW) (h
     have RF := rep_open R4 hx hjG Z hZ agH ed hK T1 (by decide)
     refine ⟨fun _ => ⟨_, _, ?_, RF⟩, fun e => absurd e (by rw [RF.status]; simp [hacc0])⟩
     have hr' : ∀ r2, r' ≠ Tok.k 8 :: r2 := fun r2 e => h8 (UInt64.toNat_inj.mp (by rw [tok_cell_k rKG' e]; rfl))
-    simp only [stepF, hall, et1, et2, hfd, Bool.not_true, Bool.false_eq_true, ite_false, UInt64.toNat_ofNat]
+    simp only [stepF, hall, et1, et2, hfd, defTok_ne, defTok_eq, Bool.not_true, Bool.false_eq_true, ite_false, UInt64.toNat_ofNat]
     all_goals (try split) <;> (try (rename_i r2 he; exact absurd he (hr' r2))) <;> (try rfl)
 
 end ParInv

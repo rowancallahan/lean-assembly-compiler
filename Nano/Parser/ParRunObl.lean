@@ -93,7 +93,7 @@ theorem reach_assignTy {toks : List Tok} {i sz : Nat} {fs : List Frame} {st : St
   simpa [TA] using this
 
 /-! ## names -/
-theorem idsOK_of_tokL {ts : List UInt64} {toks : List Tok} (h : ParSpec.TokL ts toks) : IdsOK toks := by
+theorem idsOK_of_tokL {ts : List UInt64} {toks : List Tok} (h : ParSpec.TokM ts toks) : IdsOK toks := by
   induction h with
   | nil => intro x hx; simp at hx
   | kw _ _ _ _ _ ih => intro x hx; simp at hx; exact ih x hx
@@ -104,7 +104,7 @@ theorem idsOK_of_tokL {ts : List UInt64} {toks : List Tok} (h : ParSpec.TokL ts 
     · simpa using hn.1
     · exact ih x hx
 
-theorem reach_names {ts : List UInt64} {toks : List Tok} (hT : ParSpec.TokL ts toks) {fs : List Frame} {st : St}
+theorem reach_names {ts : List UInt64} {toks : List Tok} (hT : ParSpec.TokM ts toks) {fs : List Frame} {st : St}
     (h : Star ([.defs], init toks) (fs, st)) : ∀ d ∈ st.defs, d.name ≠ [] :=
   (h.ninv (ninv_init (idsOK_of_tokL hT))).2.1
 

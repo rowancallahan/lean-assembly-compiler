@@ -113,7 +113,7 @@ theorem pAll (f : Nat) :
 theorem pDef_loop (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → ncN z = true := by
   intro z s hb
-  cases pDef_inv h
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd
   case loop => rename_i hz _ _ _ _ _ _ _ _ _; cases hb; exact (pAll fuel).1 _ _ _ _ _ rfl hz
   case plain =>
     have h1 := (pAll fuel).1 _ _ _ _ _ rfl ‹pExpr _ _ _ _ _ = some _›
@@ -216,7 +216,7 @@ theorem no0_all (f : Nat) :
 theorem pDef_no0 (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : ∀ z s, da.body = .loop z s → no0 z = true := by
   intro z s hb
-  cases pDef_inv h
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd
   case loop hnpw _ _ _ heZ hz _ _ _ _ _ _ _ _ _ =>
     cases hb
     refine (no0_all fuel).1 _ _ _ _ _ _ _ _ hz ⟨rfl, by omega, fun n s p hn => ?_⟩

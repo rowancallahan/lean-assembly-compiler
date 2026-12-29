@@ -67,7 +67,7 @@ theorem armsOk_of_ncN {b : Nd} (h : ncN b = true) : armsOk b := by
 
 theorem pDef_calls (fuel : Nat) (defs : List DefI) (ts : List Tok) {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef fuel defs ts = some (di, da, r)) : da.id = defs.length ∧ armsOk da.body := by
-  cases pDef_inv h
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd
   case loop => rename_i hz _ _ _ _ _ _ _ _ _; exact ⟨rfl, (pAll fuel).1 _ _ _ _ _ rfl hz⟩
   case plain => exact ⟨rfl, armsOk_of_ncN ((pAll fuel).1 _ _ _ _ _ rfl ‹pExpr _ _ _ _ _ = some _›)⟩
 

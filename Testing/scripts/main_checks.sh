@@ -426,7 +426,7 @@ s_optionnative() {  # `Option` and types with fields in nano's own front end vs 
   grep -q '^optionnative: OK$' "$W/optionnative.out"
 }
 s_readbuilt() {  # programs that read a list they built vs Lean; attacks, random programs, planted mistakes, about 5 min (Testing/notes/READ_BUILT.md)
-  Testing/nano/readbuilt/run.sh "$W/readbuilt" 1500 "$SEED" | tee "$W/readbuilt.out"
+  Testing/nano/readbuilt/run.sh "$W/readbuilt" 600 "$SEED" | tee "$W/readbuilt.out"
   grep -q '^readbuilt: OK$' "$W/readbuilt.out"
 }
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively

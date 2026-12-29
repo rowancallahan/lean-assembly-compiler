@@ -9,7 +9,7 @@ open ParSpec
 
 /-- stateTy (74): one more state parameter of code `w` -/
 def stAdd (c : DefR) (w : Sh) : DefR :=
-  let n1 := w == .ls && !hasLs (c.params.map some)
+  let n1 := w == .ls && !(c.ni || hasLs (c.params.map some))
   { c with npw := if n1 then c.npw else c.npw + w.width, params := c.params ++ [w], nni := if n1 then c.nni else c.nni + 1 }
 
 theorem pArrows_succ (f : Nat) (ts : List Tok) : pArrows (f + 1) ts = (pTy f ts).bind fun (t, r) =>
@@ -77,7 +77,7 @@ theorem states_spec : ∀ n {ks : List Frame} {st fin : St} {t : TyR}, StarN n (
   split at hs
   · -- one more type
     rename_i r1 htk
-    by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + (trRes t).width)
+    by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + (trRes t).width)
     · rw [ite_eq_left hcap] at hs; cases hs
     rw [ite_eq_right hcap] at hs
     obtain ⟨rfl, hst⟩ := Prod.mk.inj (Option.some.inj hs)
@@ -128,33 +128,33 @@ theorem hasLs_snoc (ps : List Sh) (w : Sh) : hasLs ((ps ++ [w]).map some) = (has
 
 /-- the row after the state types: parameters / width are `stateKinds`' -/
 theorem fold_stAdd : ∀ (ts : List TyR), (∀ t ∈ ts, t ≠ .sh .ls) → ∀ c : DefR,
-    ((ts.map trRes).foldl stAdd c).params = c.params ++ (stateKinds (hasLs (c.params.map some)) ts).map psCode ∧
-    ((ts.map trRes).foldl stAdd c).npw = c.npw + ((stateKinds (hasLs (c.params.map some)) ts).map Ps.width).sum ∧
+    ((ts.map trRes).foldl stAdd c).params = c.params ++ (stateKinds (c.ni || hasLs (c.params.map some)) ts).map psCode ∧
+    ((ts.map trRes).foldl stAdd c).npw = c.npw + ((stateKinds (c.ni || hasLs (c.params.map some)) ts).map Ps.width).sum ∧
     ((ts.map trRes).foldl stAdd c).name = c.name ∧ ((ts.map trRes).foldl stAdd c).res = c.res ∧
-    ((ts.map trRes).foldl stAdd c).kd = c.kd
+    ((ts.map trRes).foldl stAdd c).kd = c.kd ∧ ((ts.map trRes).foldl stAdd c).ni = c.ni
   | [], _, c => by simp [stateKinds]
   | t :: ts, hl, c => by
     have ht : t ≠ .sh .ls := hl t (by simp)
-    obtain ⟨h1, h2, h3, h4, h5⟩ := fold_stAdd ts (fun u hu => hl u (by simp [hu])) (stAdd c (trRes t))
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := fold_stAdd ts (fun u hu => hl u (by simp [hu])) (stAdd c (trRes t))
     simp only [List.map_cons, List.foldl_cons]
-    have hu : hasLs ((stAdd c (trRes t)).params.map some) = (pickPs (hasLs (c.params.map some)) true t).2 := by
-      simp only [stAdd, hasLs_snoc]
+    have hu : ((stAdd c (trRes t)).ni || hasLs ((stAdd c (trRes t)).params.map some)) = (pickPs (c.ni || hasLs (c.params.map some)) true t).2 := by
+      simp only [stAdd, hasLs_snoc, ← Bool.or_assoc]
       cases t with
       | sh s => cases s <;> simp_all [pickPs, trRes]
-      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes]
+      | lst => cases hh : (c.ni || hasLs (c.params.map some)) <;> simp [pickPs, trRes]
     rw [hu] at h1 h2
-    refine ⟨?_, ?_, by rw [h3]; rfl, by rw [h4]; rfl, by rw [h5]; rfl⟩
+    refine ⟨?_, ?_, by rw [h3]; rfl, by rw [h4]; rfl, by rw [h5]; rfl, by rw [h6]; rfl⟩
     · rw [h1]; simp only [stAdd, stateKinds, List.map_cons, List.append_assoc, List.singleton_append]
       congr 2
       cases t with
       | sh s => rfl
-      | lst => cases hasLs (c.params.map some) <;> rfl
+      | lst => cases (c.ni || hasLs (c.params.map some)) <;> rfl
     · rw [h2]; simp only [stAdd, stateKinds, List.map_cons, List.sum_cons]
       cases t with
       | sh s =>
         have : s ≠ .ls := fun e => ht (by rw [e])
         simp [pickPs, trRes, this, Ps.width]; omega
-      | lst => cases hh : hasLs (c.params.map some) <;> simp [pickPs, trRes, Ps.width, Sh.width] <;> omega
+      | lst => cases hh : (c.ni || hasLs (c.params.map some)) <;> simp [pickPs, trRes, Ps.width, Sh.width] <;> omega
 
 theorem stateKinds_length : ∀ (u : Bool) (ts : List TyR), (stateKinds u ts).length = ts.length
   | _, [] => rfl
@@ -200,7 +200,7 @@ theorem stateKinds_inp : ∀ (ts : List TyR), (∀ t ∈ ts, t ≠ .sh .ls) → 
 
 /-- the binding armBind (76) makes for parameter `b` -/
 def armBd (st : St) (b : Nat) (x : List Nat) (w : Sh) : Bd :=
-  ⟨x, st.sslot, some w, w == .ls && !(hasLs ((st.cur.params.take b).map some))⟩
+  ⟨x, st.sslot, some w, w == .ls && !(st.cur.ni || hasLs ((st.cur.params.take b).map some))⟩
 
 theorem nextA_inv {stp : Bool} {b : Nat} {t : Tok} {st st' : St} {k : List Frame} (h : nextA stp b t st = some (k, st')) :
     st' = st ∧ ((b < st.cur.params.length ∧ t = .k 15 ∧ k = [.armBind stp b]) ∨ (¬ b < st.cur.params.length ∧ t = .k 19 ∧ k = armK stp)) := by
@@ -235,12 +235,15 @@ theorem armBind_inv {stp : Bool} {b : Nat} {st : St} {k : List Frame} {st' : St}
     · exact ⟨w, x, t, r, hw, ht, hb, .inr (.inl ⟨‹_›, h1, h2, h3⟩), rfl⟩
     · exact ⟨w, x, t, r, hw, ht, hb, .inr (.inr ⟨‹_›, h1, h2, h3⟩), rfl⟩
 
-theorem n1_iff (Q : List Sh) (c : Nat) (h : c < Q.length) :
-    (Q[c] == .ls && !hasLs (((Sh.nt :: Q).take (c + 1)).map some)) = true ↔ FirstLs Q c := by
+theorem n1_iff (u : Bool) (Q : List Sh) (c : Nat) (h : c < Q.length) :
+    (Q[c] == .ls && !(u || hasLs (((Sh.nt :: Q).take (c + 1)).map some))) = true ↔ (u = false ∧ FirstLs Q c) := by
   have e : hasLs (((Sh.nt :: Q).take (c + 1)).map some) = hasLs ((Q.take c).map some) := by
     simp [hasLs, List.take_succ_cons]
   rw [e]
-  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true, hasLs_false_iff]
+  cases u with
+  | true => simp
+  | false =>
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true, Bool.false_or, hasLs_false_iff, true_and]
   unfold FirstLs
   constructor
   · rintro ⟨h1, h2⟩
@@ -259,16 +262,16 @@ theorem mkEnv_cons (start : Nat) (p : Ps) (ps : List Ps) (x : List Nat) (ns : Li
 theorem armPat_bind (x : List Nat) (r : List Tok) :
     armPat 0 (.k 15 :: .id x :: r) = (armPat 0 r).map fun (l, r') => (x :: l, r') := by rw [armPat]
 
-theorem armBd_eq (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i)) {st : St} {c : Nat} {w : Sh} {x : List Nat}
-    (hP : st.cur.params = .nt :: ps.map psCode) (hc : c < ps.length) (hw : st.cur.params[c + 1]? = some w) :
+theorem armBd_eq {u : Bool} (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i))) {st : St} {c : Nat} {w : Sh} {x : List Nat}
+    (hP : st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u) (hc : c < ps.length) (hw : st.cur.params[c + 1]? = some w) :
     armBd st (c + 1) x w = toBd (x, st.sslot, ps[c]) ∧ (if (armBd st (c + 1) x w).inp then st.sslot else st.sslot + w.width) = st.sslot + ps[c].width := by
-  have hwc : w = psCode ps[c] := by rw [hP] at hw; simp [hc] at hw; exact hw.symm
+  have hwc : w = psCode ps[c] := by rw [hP.1] at hw; simp [hc] at hw; exact hw.symm
   have hbd : armBd st (c + 1) x w = toBd (x, st.sslot, ps[c]) := by
     simp only [armBd, toBd, hwc]
     congr 1
-    rw [hP]
-    have := n1_iff (ps.map psCode) c (by simpa using hc)
+    rw [hP.1, hP.2]
+    have := n1_iff u (ps.map psCode) c (by simpa using hc)
     simp only [List.getElem_map] at this
     rw [Bool.eq_iff_iff, this, ← hinp c hc]; simp
   refine ⟨hbd, ?_⟩
@@ -277,9 +280,9 @@ theorem armBd_eq (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
   split <;> simp_all
 
 /-- **arm binders** (76): `x₁ , … , x_k =>` bind the parameters `c+1 …` exactly as `armPat` + `mkEnv` -/
-theorem armBind_spec (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i)) :
-    ∀ n {stp : Bool} {c : Nat} {ks : List Frame} {st fin : St}, st.cur.params = .nt :: ps.map psCode → c < ps.length → st.cur.kd ≤ c + 1 →
+theorem armBind_spec {u : Bool} (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i))) :
+    ∀ n {stp : Bool} {c : Nat} {ks : List Frame} {st fin : St}, st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u → c < ps.length → st.cur.kd ≤ c + 1 →
       StarN n (.armBind stp (c + 1) :: ks, st) ([], fin) →
       ∃ names env r n' sl, n' < n ∧ armPat 0 (.k 15 :: st.toks) = some (names, r) ∧
         mkEnv st.sslot (ps.drop c) names = some env ∧ (∀ x ∈ names, findB st.binds x = none) ∧ names.Nodup ∧
@@ -299,7 +302,7 @@ theorem armBind_spec (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
   rcases hk with ⟨hk, _⟩ | ⟨_, hlt, rfl, rfl⟩ | ⟨_, hlt, rfl, rfl⟩
   · omega
   · -- more binders
-    have hc1 : c + 1 < ps.length := by rw [hP] at hlt; simpa using hlt
+    have hc1 : c + 1 < ps.length := by rw [hP.1] at hlt; simpa using hlt
     obtain ⟨names, env, r', n', sl, hn', hpat, henv, hfr, hnd, hlt', h2, hT2⟩ :=
       ih m (by omega) (by exact hP) hc1 (by show st.cur.kd ≤ _; omega) h1
     simp only at hpat henv hfr hlt' h2 hT2
@@ -324,7 +327,7 @@ theorem armBind_spec (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
     · have := (Star.one (fs := ks) hs).trans hT2
       rw [hbd] at this; simpa using this
   · -- the last binder
-    have hc1 : c + 1 = ps.length := by rw [hP] at hlt; simp at hlt; omega
+    have hc1 : c + 1 = ps.length := by rw [hP.1] at hlt; simp at hlt; omega
     have hdrop : ps.drop c = [ps[c]] := by
       rw [List.drop_eq_getElem_cons hc, List.drop_eq_nil_of_le (by omega)]
     refine ⟨[x], [(x, st.sslot, ps[c])], r, m, st.sslot + ps[c].width, by omega, ?_, ?_, ?_, by simp, ?_, ?_, ?_⟩
@@ -417,9 +420,9 @@ theorem findB_env_none {env : List (List Nat × Nat × Ps)} {x : List Nat} : fin
   · intro h; exact findB_toBd_none fun e he hx => h (hx ▸ List.mem_map_of_mem he)
 
 /-- the binders before the counter -/
-theorem armPre_run (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i)) :
-    ∀ m {n : Nat} {stp : Bool} {c : Nat} {ks : List Frame} {st fin : St}, st.cur.params = .nt :: ps.map psCode → st.cur.kd = c + m + 2 → c + m < ps.length →
+theorem armPre_run {u : Bool} (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i))) :
+    ∀ m {n : Nat} {stp : Bool} {c : Nat} {ks : List Frame} {st fin : St}, st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u → st.cur.kd = c + m + 2 → c + m < ps.length →
       StarN n (.armBind stp (c + 1) :: ks, st) ([], fin) →
       ∃ names env r n', n' < n ∧ armPre (m + 1) st.toks = some (names, r) ∧ mkEnv st.sslot ((ps.drop c).take (m + 1)) names = some env ∧
         (∀ x ∈ names, findB st.binds x = none) ∧ names.Nodup ∧ r.length < st.toks.length ∧
@@ -457,7 +460,7 @@ theorem armPre_run (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
     obtain ⟨k, st1, hs, h1⟩ := h.head
     obtain ⟨w, x, t, r, hw, ht, hb, hk, rfl⟩ := armBind_inv hs
     obtain ⟨hbd, hsl⟩ := armBd_eq ps hfuel hinp hP (by omega) hw (x := x)
-    have hpl : st.cur.params.length = ps.length + 1 := by rw [hP]; simp
+    have hpl : st.cur.params.length = ps.length + 1 := by rw [hP.1]; simp
     rcases hk with ⟨hk, _⟩ | ⟨_, _, rfl, rfl⟩ | ⟨_, hk, _⟩
     case inl => omega
     case inr.inr => omega
@@ -484,9 +487,9 @@ theorem armPre_run (ps : List Ps) (hfuel : ∀ p ∈ ps, p ≠ .fuel)
       rw [hd1]; simpa [Nat.add_assoc] using this
 
 /-- the first task of an arm, up to the counter's pattern -/
-theorem armStart_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i))
-    {n j : Nat} {stp : Bool} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
+theorem armStart_run {u : Bool} {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i)))
+    {n j : Nat} {stp : Bool} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
     (hb : st.binds = []) (h : StarN n ((if st.cur.kd = 1 then .armCnt stp 1 else .armBind stp 1) :: ks, st) ([], fin)) :
     ∃ names env r n', n' ≤ n ∧ armPre j st.toks = some (names, r) ∧ mkEnv st.sslot (ps.take j) names = some env ∧ names.Nodup ∧ r.length ≤ st.toks.length ∧
       StarN n' (.armCnt stp (j + 1) :: ks, { st with toks := r, binds := env.map toBd, sslot := st.sslot + ((ps.take j).map Ps.width).sum }) ([], fin) ∧
@@ -506,15 +509,15 @@ theorem armStart_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
     exact ⟨names, env, r, n', by omega, h1, h2, h4, by omega, h6, h7⟩
 
 /-- the binders after the counter -/
-theorem armPost_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i))
-    {n j : Nat} {stp : Bool} {t : Tok} {k ks : List Frame} {st st' fin : St} (hP : st.cur.params = .nt :: ps.map psCode) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
+theorem armPost_run {u : Bool} {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i)))
+    {n j : Nat} {stp : Bool} {t : Tok} {k ks : List Frame} {st st' fin : St} (hP : st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
     (hs : nextA stp (j + 1) t st = some (k, st')) (h : StarN n (k ++ ks, st') ([], fin)) :
     ∃ names env r n' sl, n' ≤ n ∧ armPat 0 (t :: st.toks) = some (names, r) ∧ mkEnv st.sslot (ps.drop j) names = some env ∧
       (∀ x ∈ names, findB st.binds x = none) ∧ names.Nodup ∧ r.length ≤ st.toks.length ∧
       StarN n' (armK stp ++ ks, { st with toks := r, binds := st.binds ++ env.map toBd, sslot := sl }) ([], fin) ∧
       Star (k ++ ks, st') (armK stp ++ ks, { st with toks := r, binds := st.binds ++ env.map toBd, sslot := sl }) := by
-  have hpl : st.cur.params.length = ps.length + 1 := by rw [hP]; simp
+  have hpl : st.cur.params.length = ps.length + 1 := by rw [hP.1]; simp
   obtain ⟨hst, hc⟩ := nextA_inv hs
   have hst := hst.symm
   subst hst
@@ -535,9 +538,9 @@ theorem nodup_app {ps : List Ps} {s0 : Nat} {a b : List (List Nat)} {ea : List (
   exact this hx
 
 /-- **the zero arm's pattern** -/
-theorem armZ_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i))
-    {n j : Nat} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
+theorem armZ_run {u : Bool} {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i)))
+    {n j : Nat} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
     (hb : st.binds = []) {f : Frame} (hf : f = if st.cur.kd = 1 then .armCnt false 1 else .armBind false 1) (h : StarN n (f :: ks, st) ([], fin)) :
     ∃ z0 r2 z1 r3 env n' sl, n' < n ∧ armPre j st.toks = some (z0, .num 0 :: r2) ∧ armPat 0 r2 = some (z1, r3) ∧ mkEnv st.sslot ps (z0 ++ z1) = some env ∧
       (z0 ++ z1).Nodup ∧ r3.length < st.toks.length ∧
@@ -562,9 +565,9 @@ theorem armZ_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
   · have := a6.trans ((Star.one (fs := ks) hs0).trans b7); simpa using this
 
 /-- **the step arm's pattern** -/
-theorem armS_run {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
-    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs (ps.map psCode) i))
-    {n j : Nat} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
+theorem armS_run {u : Bool} {ps : List Ps} (hfuel : ∀ p ∈ ps, p ≠ .fuel)
+    (hinp : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs (ps.map psCode) i)))
+    {n j : Nat} {ks : List Frame} {st fin : St} (hP : st.cur.params = .nt :: ps.map psCode ∧ st.cur.ni = u) (hkd : st.cur.kd = j + 1) (hj : j ≤ ps.length)
     (hb : st.binds = []) {f : Frame} (hf : f = if st.cur.kd = 1 then .armCnt true 1 else .armBind true 1) (h : StarN n (f :: ks, st) ([], fin)) :
     ∃ s0 nb r5 s1 r6 envA envB n' sl, n' < n ∧ armPre j st.toks = some (s0, .id nb :: .k 10 :: .num 1 :: r5) ∧ armPat 0 r5 = some (s1, r6) ∧
       mkEnv st.sslot ps (s0 ++ s1) = some (envA ++ envB) ∧ (nb :: (s0 ++ s1)).Nodup ∧ r6.length < st.toks.length ∧
@@ -626,7 +629,7 @@ theorem cxRel_arm {st0 st : St} {defs : List DefI} {E : List (List Nat × Nat ×
     (hself : ∀ sn sps, self = some (sn, sps) → findDef defs sn = none)
     (harm : st.arm = true → ∃ sps, self = some (st.cur.name, sps) ∧ sps ≠ [] ∧
       sps.map psCode = st.cur.params.tail ∧
-      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧
+      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ (st.cur.ni = false ∧ FirstLs st.cur.params.tail i))) ∧
       st.cur.res = some sres ∧ st.cur.kd = sj + 1 ∧ sj ≤ sps.length) :
     CxRel st { defs := defs, env := E, self := self, sres := sres, sj := sj } :=
   ⟨hinp, henv, fun x => by rw [hd]; exact hD.defs x, fun x j di hx => by rw [hd]; exact hD.row x j di hx, hself, harm,
@@ -777,7 +780,11 @@ theorem defs_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.def
   · cases hs
   · split at hs
     · rename_i he; rw [he]; rfl
-    · rename_i x r he; rw [he]; rfl
+    · rename_i d x r he; rw [he]
+      split at hs
+      · cases hs
+      · have : d = 1 ∨ d = 21 := by omega
+        rcases this with rfl | rfl <;> rfl
     · cases hs
 
 /-- the end of a def body: the run continues at `.defs`, so no operator follows -/
@@ -786,9 +793,9 @@ theorem defEnd_opNext {n : Nat} {ks : List Frame} {st fin : St} (h : StarN n (.d
   simpa using defs_opNext h2
 
 /-- **fuel-loop def** (61/73/74/75/76/1/77/76/1/79): from `def name :` (before the types) to `defEnd` -/
-theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat}
+theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {name : List Nat} {u : Bool}
     (h : StarN n (.tyAtom :: .afterColon :: ks, st) ([], fin)) (ht : ∃ st1 r, Star ([.tyAtom], st) ([], st1) ∧ st1.toks = .k 17 :: r)
-    (hcur : st.cur = DefR.fresh name) (hb : st.binds = []) (hv : st.vals = []) (harm : st.arm = false)
+    (hcur : st.cur = DefR.fresh name u) (hb : st.binds = []) (hv : st.vals = []) (harm : st.arm = false)
     (hD : CxRel st { defs := defs, env := [], self := none }) (hnn : ∀ d ∈ st.defs, ShNN d.res ∧ ∀ p ∈ d.params, p.nnt = true)
     (hfresh : findDef defs name = none) :
     ∃ lp st' n', n' < n ∧ StarN n' (.defEnd :: ks, st') ([], fin) ∧
@@ -796,9 +803,9 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
       st'.out = st.out ∧ st'.all = st.all ∧ st'.cur.name = name ∧ st'.cur.kd ≠ 0 ∧ st'.toks.length < st.toks.length ∧
       (VT (rows st') lp → st'.nx < 2 ^ 20 → cw st'.cur.res < 2 ^ 20 →
         ∃ di : DefI, di.name = name ∧ di.params.map psCode = st'.cur.params ∧ st'.cur.res = some di.res ∧
-          di.npw = st'.cur.npw ∧ (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs st'.cur.params i)) ∧
+          di.npw = st'.cur.npw ∧ (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ (st'.cur.ni = false ∧ FirstLs st'.cur.params i))) ∧
           (st'.cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel) ∧ (di.res.nnt = true ∧ ∀ p ∈ st'.cur.params, p.nnt = true) ∧
-          ∀ f, 4 * st.toks.length + 8 ≤ f → pDef f defs (.k 1 :: .id name :: .k 8 :: st.toks) =
+          ∀ f, 4 * st.toks.length + 8 ≤ f → pDef f defs (.k (if u then 21 else 1) :: .id name :: .k 8 :: st.toks) =
             some (di, { id := defs.length, npw := st'.cur.npw, nslots := st'.nx, kind := 1, nres := di.res.width,
                         body := lp.toNd }, st'.toks)) := by
   -- the first type and `→`
@@ -819,6 +826,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   obtain ⟨k1, st1, hs1, h2⟩ := h1.head
   generalize hB : ({ st.cur with npw := 0 } : DefR) = Bc
   have hBp : Bc.params = [] := by rw [← hB, hcur]; rfl
+  have hBu : Bc.ni = u := by rw [← hB, hcur]; rfl
   have hBn : Bc.npw = 0 := by rw [← hB]
   have hBm : Bc.name = name := by rw [← hB, hcur]; rfl
   have hs1' : stepF .stateTy { st with toks := .k 17 :: r, ty := some (trRes t0), cur := Bc } = some (k1, st1) := by rw [← hB]; exact hs1
@@ -837,8 +845,8 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     rw [pArrows_tail, hp0 g (by omega)]
     exact htl g (by simp at hlt0 ⊢; omega)
   have hls0 : ∀ t ∈ ts0, t ≠ .sh .ls := fun t ht => pArrows_noLs _ _ _ _ (hpA _ (Nat.le_refl _)) t (List.mem_append_left _ ht)
-  obtain ⟨hfp, hfn, hfname, _, _⟩ := fold_stAdd ts0 hls0 Bc
-  rw [show hasLs (Bc.params.map some) = false by rw [hBp]; rfl] at hfp hfn
+  obtain ⟨hfp, hfn, hfname, _, _, hfu⟩ := fold_stAdd ts0 hls0 Bc
+  rw [show (Bc.ni || hasLs (Bc.params.map some)) = u by rw [hBp, hBu]; simp [hasLs]] at hfp hfn; rw [hBu] at hfu
   rw [hBp, List.nil_append, sk_codes] at hfp; rw [hBn, Nat.zero_add] at hfn; rw [hBm] at hfname
   -- armsStart: the counter's place, by the first clause
   match n2, h3 with
@@ -871,26 +879,27 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have := congrArg List.length e
     simp only [List.length_append, List.length_nil, List.length_map, List.length_cons] at this hlen1; omega
   generalize ta ++ tb = ts at hei hfrp hfn hts hls hjl hne
-  have hP : fr j ((List.map trRes (ta ++ .sh .nt :: tb)).foldl stAdd Bc).params = .nt :: (stateKinds false ts).map psCode := by rw [hfp, hfrp, sk_codes]
+  have hP : fr j ((List.map trRes (ta ++ .sh .nt :: tb)).foldl stAdd Bc).params = .nt :: (stateKinds u ts).map psCode := by rw [hfp, hfrp, sk_codes]
   -- the zero arm's binders
-  have hcodes : (stateKinds false ts).map psCode = ts.map trRes := sk_codes false ts
-  have hfuel := sk_nofuel false ts
-  have hinp : ∀ (i : Nat) (h : i < (stateKinds false ts).length),
-      ((stateKinds false ts)[i] = .inp ↔ FirstLs ((stateKinds false ts).map psCode) i) := by
-    intro i h; rw [hcodes, stateKinds_inp ts hls false i h]; simp
-  have hpsl : 0 < (stateKinds false ts).length := by
+  have hcodes : (stateKinds u ts).map psCode = ts.map trRes := sk_codes u ts
+  have hfuel := sk_nofuel u ts
+  have hinp : ∀ (i : Nat) (h : i < (stateKinds u ts).length),
+      ((stateKinds u ts)[i] = .inp ↔ (u = false ∧ FirstLs ((stateKinds u ts).map psCode) i)) := by
+    intro i h; rw [hcodes, stateKinds_inp ts hls u i h]
+  have hpsl : 0 < (stateKinds u ts).length := by
     rw [stateKinds_length]; exact List.length_pos_iff.mpr hne
-  have hjp : j ≤ (stateKinds false ts).length := by rw [stateKinds_length]; exact hjl
+  have hjp : j ≤ (stateKinds u ts).length := by rw [stateKinds_length]; exact hjl
   generalize hC : ({ (List.map trRes (ta ++ .sh .nt :: tb)).foldl stAdd Bc with kd := j + 1, params := fr j ((List.map trRes (ta ++ .sh .nt :: tb)).foldl stAdd Bc).params } : DefR) = C
-  replace hP : C.params = .nt :: (stateKinds false ts).map psCode := by rw [← hC]; exact hP
+  replace hP : C.params = .nt :: (stateKinds u ts).map psCode := by rw [← hC]; exact hP
+  replace hfu : C.ni = u := by rw [← hC]; exact hfu
   have hK0 : C.kd = j + 1 := by rw [← hC]
-  replace hfn : C.npw = 1 + ((stateKinds false ts).map Ps.width).sum := by rw [← hC]; exact hfn
+  replace hfn : C.npw = 1 + ((stateKinds u ts).map Ps.width).sum := by rw [← hC]; exact hfn
   replace hfname : C.name = name := by rw [← hC]; exact hfname
   obtain ⟨SA, hSA⟩ : ∃ SA : St, SA = { st with toks := r2, nx := C.npw, binds := [], cur := { C with res := some (trRes res) }, ty := some (trRes res), sslot := 1 } := ⟨_, rfl⟩
   replace h4 : StarN m2 ((if j + 1 = 1 then Frame.armCnt false 1 else .armBind false 1) :: ks, SA) ([], fin) := by rw [hSA, ← hC]; exact h4
   replace Tp3 : Star (.tyAtom :: .afterColon :: ks, st) ((if j + 1 = 1 then Frame.armCnt false 1 else .armBind false 1) :: ks, SA) := by rw [hSA, ← hC]; exact Tp3
   obtain ⟨z0, rz, z1, r3, envZ, n4, sl, hn4, hpatZ0, hpatZ, henvZ, hndZ, hlt3, h5, hTZ⟩ :=
-    armZ_run hfuel hinp (by rw [hSA]; exact hP) (by rw [hSA]; exact hK0) hjp (by rw [hSA]) (by rw [hSA]; simp only [hK0]) h4
+    armZ_run hfuel hinp (by rw [hSA]; exact ⟨hP, hfu⟩) (by rw [hSA]; exact hK0) hjp (by rw [hSA]) (by rw [hSA]; simp only [hK0]) h4
   subst hSA
   simp only [armK, List.cons_append, List.nil_append] at hpatZ0 hpatZ henvZ hlt3 h5 hTZ
   have Tp4 := Tp3.trans hTZ
@@ -900,7 +909,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
       Star (.tyAtom :: .afterColon :: ks, st) (.expr 0 0 :: .zeroDone :: ks, S3) :=
     ⟨{ st with toks := r3, nx := C.npw, binds := envZ.map toBd, cur := { C with res := some (trRes res) }, ty := some (trRes res), sslot := sl }, rfl, rfl, rfl, harm, rfl, rfl, hv, rfl, rfl, h5, Tp4⟩
   -- the zero arm's context
-  have hpsP : ∀ p ∈ stateKinds false ts, p ≠ .fuel ∧ (psCode p).nnt = true := by
+  have hpsP : ∀ p ∈ stateKinds u ts, p ≠ .fuel ∧ (psCode p).nnt = true := by
     intro p hp
     have hm : psCode p ∈ ts.map trRes := by rw [← hcodes]; exact List.mem_map.mpr ⟨p, hp, rfl⟩
     obtain ⟨t, ht', e⟩ := List.mem_map.mp hm
@@ -941,7 +950,7 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   have hcur4 : S4.cur = { C with res := some (trRes res) } := by rw [hpo4.cur, hc3]
   -- the step arm's binders
   obtain ⟨s0, nb, rs, s1, r6, envA, envB, n7, sl2, hn7, hpatS0, hpatS, henvS, hndS, hlt6, h8, hTS⟩ :=
-    (fun a b => armS_run hfuel hinp a b hjp (by rfl) (by rfl) h7) (by simp only; rw [hcur4]; exact hP) (by simp only; rw [hcur4]; exact hK0)
+    (fun a b => armS_run hfuel hinp a b hjp (by rfl) (by rfl) h7) (by simp only; rw [hcur4]; exact ⟨hP, hfu⟩) (by simp only; rw [hcur4]; exact hK0)
   simp only [armK, List.cons_append, List.nil_append] at hpatS0 hpatS henvS hlt6 h8 hTS Tp6
   have Tp7 := Tp6.trans hTS
   obtain ⟨S6, hb6, hd6, hc6, ha6, ht6, hn6, hv6, ho6, hal6, h8, Tp7⟩ : ∃ S6 : St, S6.binds = envA.map toBd ++ nbBd nb :: envB.map toBd ∧ S6.defs = st.defs ∧
@@ -959,15 +968,15 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   have hname : C.name = name := hfname
   have hfr6 : ∀ x, findB (envA.map toBd ++ nbBd nb :: envB.map toBd) x = findB (nbBd nb :: (envA ++ envB).map toBd) x := fun x => by
     rw [findB_front (findB_toBd_none fun e he => hSn e (by rw [← hAB]; exact List.mem_append_left _ he)), ← List.map_append]
-  have hc1 : CxRel S6 { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, stateKinds false ts), sres := trRes res, sj := j } := by
+  have hc1 : CxRel S6 { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, stateKinds u ts), sres := trRes res, sj := j } := by
     refine cxRel_arm hD hd6 (fun x bd hx => ?_) (fun x => ?_) (fun sn sps h => ?_) (fun _ => ?_)
     · rw [hb6, hfr6, hAB] at hx; exact toBd_typed (pre := [nbBd nb]) (by simp [nbBd]) (by simpa using hx)
     · rw [hb6, ← hAB]; exact env_stepA nb envA envB (by rw [hAB]; exact hSe) (by rw [hAB]; exact hSn) x
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact hfresh
-    · refine ⟨stateKinds false ts, by rw [hc6]; simp [hname], fun e => by rw [e] at hpsl; simp at hpsl, ?_, ?_,
+    · refine ⟨stateKinds u ts, by rw [hc6]; simp [hname], fun e => by rw [e] at hpsl; simp at hpsl, ?_, ?_,
         ?_, by rw [hc6]; exact hK0, hjp⟩
       · rw [hc6]; simp [hP]
-      · intro i hi; rw [hc6]; simp only [hP, List.tail_cons]; exact hinp i hi
+      · intro i hi; rw [hc6]; simp only [hP, hfu, List.tail_cons]; exact hinp i hi
       · rw [hc6]
   have hrows6 : rows S6 = rows S3 := by simp [rows, hd6, hc6, hd3, hc3]
   have hnn6 : CxNN S6 := by
@@ -1016,12 +1025,12 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
   obtain ⟨tsx, htsx, _, _, hps⟩ := hsp7 (by rw [hrows6]; exact hvt'.kid (by simp))
   have hzs : joinS z.sh (some (trRes res)) = some (some (trRes res)) := by rw [hcur4] at hz; exact hz
   have hss : joinS s'.sh (some (trRes res)) = some (some (trRes res)) := by rw [hcur7] at hs7sh; exact hs7sh
-  refine ⟨{ name, params := .fuel :: stateKinds false ts, res := trRes res, resLst := false, npw := 1 + ((stateKinds false ts).map Ps.width).foldl (· + ·) 0, cj := j }, rfl, ?_, ?_, ?_, ?_, ⟨by simp [hcur7, hK0], rfl⟩, ?_, fun f hf => ?_⟩
+  refine ⟨{ name, params := .fuel :: stateKinds u ts, res := trRes res, resLst := false, npw := 1 + ((stateKinds u ts).map Ps.width).foldl (· + ·) 0, cj := j }, rfl, ?_, ?_, ?_, ?_, ⟨by simp [hcur7, hK0], rfl⟩, ?_, fun f hf => ?_⟩
   · simp [hcur7, hP, psCode]
   · simp [hcur7]
   · simp [hcur7, hfn, foldl_add_eq_sum]
   · intro i hi
-    simp only [hcur7, hP]
+    simp only [hcur7, hP, hfu]
     cases i with
     | zero => simp [FirstLs]
     | succ i =>
@@ -1040,10 +1049,10 @@ theorem loop_spec {n : Nat} {ks : List Frame} {st fin : St} {defs : List DefI} {
     have hS := hps f (by rw [ht6]; omega) (fun ⟨_, h, _⟩ => by rw [hno7] at h; cases h)
     rw [ht6, hn6] at hS
     have hlp : isLoop f (.k 8 :: st.toks) = true := by simp only [isLoop, hA, hr1]
-    simp only [pDef, hfresh, Option.isSome_none, Bool.false_eq_true, ite_false, hlp, hA, Option.bind_some, List.reverse_append,
+    simp only [pDef, defTok_ok, defTok_eq, Bool.false_or, hfresh, Option.isSome_none, Bool.false_eq_true, ite_false, hlp, hA, Option.bind_some, List.reverse_append,
       List.reverse_cons, List.reverse_nil, List.nil_append, List.singleton_append, List.length_reverse]
     simp only [← List.reverse_cons, ← List.reverse_append, List.append_assoc, List.singleton_append, List.reverse_reverse, List.length_reverse, hr1, hjc, hjn, Bool.not_true, Bool.false_eq_true, ite_false, hei]
-    have hnpw : C.npw = 1 + List.foldl (fun x1 x2 => x1 + x2) 0 (List.map Ps.width (stateKinds false ts)) := by
+    have hnpw : C.npw = 1 + List.foldl (fun x1 x2 => x1 + x2) 0 (List.map Ps.width (stateKinds u ts)) := by
       rw [hfn, foldl_add_eq_sum]
     rw [hnpw] at hZ
     simp only [tlS_not_one (by omega : (0 : Nat) ≠ 1)] at hZ

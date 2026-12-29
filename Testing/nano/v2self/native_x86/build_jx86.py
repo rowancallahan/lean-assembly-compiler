@@ -6,7 +6,7 @@ native_arm/build_jarm.py:
 import re, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
 d = os.path.dirname(os.path.abspath(__file__))
-P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/Lay", "NameTab": "Nano/Lexer/NameTab", "NameC": "Nano/Lexer/NameC", "Dsg": "Nano/Lexer/Dsg", "Typ": "Nano/Lexer/Typ",
+P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/Lay", "NameTab": "Nano/Lexer/NameTab", "NameC": "Nano/Lexer/NameC", "Dsg": "Nano/Lexer/Dsg", "Byt": "Nano/Lexer/Byt", "Typ": "Nano/Lexer/Typ",
      "Par1": "Nano/Parser/Par1", "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own",
      "Gen": "Nano/Codegen/Gen", "JArm": "Nano/Codegen/JArm", "JArmTop": "Nano/Codegen/JArmTop",
      "JX86": "Testing/x86/X86K/JX86", "JX86Top": "Testing/x86/X86K/JX86Top"}
@@ -27,5 +27,5 @@ def write(name, stages, driver):
     c = "\n".join(l for l in re.sub(r"/-.*?-/", "", a, flags=re.S).split("\n") if not l.startswith("--"))
     return re.sub(r"\n\n+", "\n\n", c)
 put("jx86_input.txt", write(None, ["JArm", "JX86"], "def m (x : List UInt8) : List UInt8 := e125 x"))
-put("self_X_input.txt", write("self_X", ["Base", "Lex2", "Lay", "NameTab", "NameC", "Dsg", "Typ", "Par1", "Own", "Gen", "Num", "JArm", "JArmTop", "JX86", "JX86Top"],
+put("self_X_input.txt", write("self_X", ["Base", "Lex2", "Lay", "NameTab", "NameC", "Dsg", "Byt", "Typ", "Par1", "Own", "Gen", "Num", "JArm", "JArmTop", "JX86", "JX86Top"],
      "def m (x : List UInt8) : List UInt8 := if l10 x == 1 then e126 x (o41 (u10 (y16 (t10 (s10 x))))) else []"))

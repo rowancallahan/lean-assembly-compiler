@@ -314,7 +314,7 @@ theorem v138_eq (g a b) : v138 g a b =
     if bget g (d11 + bget g 3) = 14 then
       ab1 (v7 16777216 (v86 16777216 g (bget g 3 + 1)) (bget (v86 16777216 g (bget g 3 + 1)) 4) (bget g 3)) (bget g 3) (bget g 32)
         (bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b))
-        (if (if bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then v203 16777216 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then 1 else 0)
+        (if (if bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then v305 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then 1 else 0)
         a b (d7 + 8 * bget g 12)
     else bset g 0 0 := by
   unfold v138 ab1 ab2
@@ -493,14 +493,14 @@ theorem h_armBind {h ts : Buf} {st : St} {stp : Bool} {b0 : Nat} {fs : List Fram
     have eb : b = b0.toUInt64 := by rw [← ea.2]; simp
     have hw := rc b0 hb
     rw [← eb] at hw
-    have hv := v203_eq g (bget g (d7 + 8 * bget g 12 + 5)) st.cur.params r5 rc b0 16777216 (by omega) (by omega)
+    have hv := v305_eq rD (bget g (d7 + 8 * bget g 12 + 5)) st.cur.params r5 rc b0 (by omega)
     rw [← eb] at hv
     have hn1 : (if (if bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = 3 then
-        v203 16777216 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then (1 : UInt64) else 0) =
-        b01 (st.cur.params[b0] == .ls && !(hasLs ((st.cur.params.take b0).map some))) := by
+        v305 g (bget g (d7 + 8 * bget g 12 + 5)) b else 1) = 0 then (1 : UInt64) else 0) =
+        b01 (st.cur.params[b0] == .ls && !(st.cur.ni || hasLs ((st.cur.params.take b0).map some))) := by
       rw [hv]
       by_cases cl : st.cur.params[b0] = .ls
-      · rw [ite_eq_left (hw.ls_iff.mpr cl)]; cases hasLs ((st.cur.params.take b0).map some) <;> simp [cl, b01]
+      · rw [ite_eq_left (hw.ls_iff.mpr cl)]; cases (st.cur.ni || hasLs ((st.cur.params.take b0).map some)) <;> simp [cl, b01]
       · rw [ite_eq_right (fun x => cl (hw.ls_iff.mp x))]; simp [cl, b01]
     rw [hn1] at hs ⊢
     generalize bget g (d6 + bget g (d7 + 8 * bget g 12 + 5) + b) = wc at hs hw ⊢

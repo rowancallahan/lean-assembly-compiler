@@ -595,6 +595,7 @@ theorem fldTy_rec (R : Rel rs ss) (G : ∀ r ∈ rs, Reads r.words r.stands) {ts
   · cases h; exact ⟨rfl, .kw 35 (by decide) .nil, reads_n.f, fun _ => reads_n⟩
   · cases h; exact ⟨rfl, .kw 36 (by decide) .nil, reads_b.f, fun _ => reads_b⟩
   · cases h; exact ⟨rfl, .kw 37 (by decide) (.kw 38 (by decide) .nil), reads_l, fun h => absurd rfl h⟩
+  · cases h; exact ⟨rfl, .kw 4 (by decide) .nil, reads_l, fun h => absurd rfl h⟩
   · obtain ⟨-, q, -, h4, q1, -, q3⟩ := named_rec R h
     refine ⟨named_words h, named_eat h, ?_⟩
     have := G q (List.mem_of_getElem? q1)
@@ -1072,7 +1073,7 @@ theorem noTy_eat : ∀ (f : Nat) (ts : W), noTy f ts = true → Eat ts []
     · rename_i a r e
       simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
       exact .tok e (by constructor <;> (rintro rfl; exact h.1.1 (by decide))) (noTy_eat f r h.2)
-theorem ds_eq (ws : W) : DsSpec.ds ws = (beforeTypes ws).bind tyDs := by simp only [DsSpec.ds, beforeTypes, Option.bind_assoc]
+theorem ds_eq (ws : W) : DsSpec.ds ws = ((beforeTypes ws).bind tyDs).bind BytSpec.byts := by simp only [DsSpec.ds, beforeTypes, Option.bind_assoc]
 
 /-- **every program nano's front end accepts has its type records, and they describe it**.  PROVED FROM THE WORDS THE TYPES STAGE READS
 (`beforeTypes`): that the lexer and the earlier stages leave the declarations of the text alone is tested (typerec.py, leanrec.py), not proved -/
@@ -1081,10 +1082,13 @@ theorem typeRecs_ok {src : List UInt8} {o : List (String × ExprSpec.X × ExprSp
   unfold ExprSpec.emitXs at h
   rcases h1 : ExprSpec.lexN src with _ | ws <;> rw [h1] at h <;> simp only at h
   · cases h
-  rcases h2 : DsSpec.ds ws with _ | lo <;> rw [h2] at h <;> simp only at h
+  rcases h2 : DsSpec.ds ws with _ | lo' <;> rw [h2] at h <;> simp only at h
   · cases h
   clear h
-  have h3 := h2; rw [ds_eq] at h3
+  rw [ds_eq] at h2
+  obtain ⟨lo, h3, h6⟩ := Option.bind_eq_some_iff.1 h2
+  replace h2 : DsSpec.ds ws = BytSpec.byts lo := by rw [ds_eq, h3, Option.bind_some]
+  clear h6
   obtain ⟨ts, h4, h5⟩ := Option.bind_eq_some_iff.1 h3
   unfold tyDs at h5
   split at h5

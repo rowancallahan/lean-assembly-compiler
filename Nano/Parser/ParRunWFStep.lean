@@ -131,7 +131,7 @@ theorem stateF_some {st : St} {k : List Frame} {st' : St} (h : stateF st = some 
   dsimp only at h
   split at h
   · rename_i r hr
-    generalize (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+    generalize (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
     by_cases hq : 2 ^ 20 ≤ q
     · rw [ite_eq_left hq] at h; cases h
     · rw [ite_eq_right hq] at h

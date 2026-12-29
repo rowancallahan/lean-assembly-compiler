@@ -750,14 +750,14 @@ theorem pExpr_nd {P : Nd → Prop} (c : NdCl P) {f : Nat} {cx : Cx} {tl : Bool} 
 
 /-! ## `pDef` taken apart, once: a loop or a plain def (users: every fact about a parsed def) -/
 
-/-- `pDef fuel defs ts = some (di, da, rest)`, with every step of the parse -/
-inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → List Tok → Prop
+/-- `pDef fuel defs ts = some (di, da, rest)`, with every step of the parse; `u`: the def has no input -/
+inductive PDef (fuel : Nat) (defs : List DefI) (u : Bool) : List Tok → DefI → DefA → List Tok → Prop
   | loop (name : List Nat) (r : List Tok) (tys : List TyR) (r1 : List Tok) (resT : TyR) (revSt : List TyR) (j : Nat) (ps : List Ps) (res : Sh) (npw : Nat)
       (z0 : List (List Nat)) (r2 : List Tok) (z1 : List (List Nat)) (r3 : List Tok) (envZ : List (List Nat × Nat × Ps)) (z : Nd) (tz : Ty) (r4 : List Tok)
       (nx1 : Nat) (s0 : List (List Nat)) (nb : List Nat) (r5 : List Tok) (s1 : List (List Nat)) (r6 : List Tok) (envS : List (List Nat × Nat × Ps))
       (s : Nd) (ts' : Ty) (r7 : List Tok) (nx2 : Nat) (sh : Sh)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel (.k 8 :: r) = true) (hty : pArrows fuel r = some (tys, .k 18 :: r1)) (hrev : tys.reverse = resT :: revSt)
-      (hj : j = cntAt r1) (hjl : (revSt.reverse[j]?).any isNt = true) (hps : ps = stateKinds false (revSt.reverse.eraseIdx j)) (hres : res = trRes resT)
+      (hj : j = cntAt r1) (hjl : (revSt.reverse[j]?).any isNt = true) (hps : ps = stateKinds u (revSt.reverse.eraseIdx j)) (hres : res = trRes resT)
       (hnpw : npw = 1 + (ps.map Ps.width).foldl (· + ·) 0)
       (hz0 : armPre j r1 = some (z0, .num 0 :: r2)) (hz1 : armPat 0 r2 = some (z1, r3)) (hzn : (z0 ++ z1).eraseDups.length = (z0 ++ z1).length)
       (heZ : mkEnv 1 ps (z0 ++ z1) = some envZ) (hz : pExpr fuel { defs := defs, env := envZ.reverse, self := none } false r3 npw = some (z, tz, .k 18 :: r4, nx1))
@@ -765,15 +765,15 @@ inductive PDef (fuel : Nat) (defs : List DefI) : List Tok → DefI → DefA → 
       (hsn : (nb :: (s0 ++ s1)).eraseDups.length = (s0 ++ s1).length + 1) (heS : mkEnv 1 ps (s0 ++ s1) = some envS)
       (hs : pExpr fuel { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps), sres := res, sj := j } true r6 nx1 = some (s, ts', r7, nx2))
       (hts : ts'.join (.s res) = some (.s sh)) (hb1 : nx2 < 2 ^ 20) (hb2 : res.width < 2 ^ 20) :
-      PDef fuel defs (.k 1 :: .id name :: .k 8 :: r) { name, params := .fuel :: ps, res, resLst := false, npw, cj := j }
+      PDef fuel defs u (.k (if u then 21 else 1) :: .id name :: .k 8 :: r) { name, params := .fuel :: ps, res, resLst := false, npw, cj := j }
         { id := defs.length, npw, nslots := nx2, kind := 1, nres := res.width, body := .loop z s } r7
   | plain (name : List Nat) (ts : List Tok) (groups : List (List (List Nat) × TyR)) (r2 : List Tok) (resT : TyR) (r4 : List Tok)
       (env : List (List Nat × Nat × Ps)) (ps : List Ps) (npw : Nat) (b : Nd) (tb : Ty) (r5 : List Tok) (nx : Nat)
       (hfr : (findDef defs name).isSome = false) (hlp : isLoop fuel ts = false) (hbi : pBinders fuel true ts = some (groups, .k 8 :: r2)) (hty : pTy fuel r2 = some (resT, .k 9 :: r4))
-      (hsl : bindSlots 0 false groups = (env, ps, npw))
+      (hsl : bindSlots 0 u groups = (env, ps, npw))
       (hb : pExpr fuel { defs := defs, env := env.reverse, self := none } false r4 npw = some (b, tb, r5, nx)) (htb : tyOk (trRes resT) tb = true)
       (hb1 : nx < 2 ^ 20) (hb2 : (trRes resT).width < 2 ^ 20) :
-      PDef fuel defs (.k 1 :: .id name :: ts) { name, params := ps, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw }
+      PDef fuel defs u (.k (if u then 21 else 1) :: .id name :: ts) { name, params := ps, res := trRes resT, resLst := (match resT with | .lst => true | _ => false), npw }
         { id := defs.length, npw, nslots := nx, kind := kindOf name, nres := (trRes resT).width, body := b } r5
 
 theorem isLoop_k8 {fuel : Nat} {ts : List Tok} (h : isLoop fuel ts = true) : ∃ r tys r1, ts = .k 8 :: r ∧ pArrows fuel r = some (tys, .k 18 :: r1) := by
@@ -786,15 +786,19 @@ theorem isLoop_k8 {fuel : Nat} {ts : List Tok} (h : isLoop fuel ts = true) : ∃
   · cases h
 
 theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da : DefA} {rest : List Tok} (h : pDef fuel defs ts = some (di, da, rest)) :
-    PDef fuel defs ts di da rest := by
+    ∃ u, PDef fuel defs u ts di da rest := by
   unfold pDef at h
   split at h
   case h_2 => cases h
-  rename_i name ts
+  rename_i d name ts
+  simp only at h
   split at h
   · cases h
   rename_i hfr
-  have hfr : (findDef defs name).isSome = false := by simpa using hfr
+  obtain ⟨hd, hfr⟩ : d = (if d == 21 then 21 else 1) ∧ (findDef defs name).isSome = false := by
+    simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hfr; refine ⟨?_, hfr.2⟩
+    by_cases e : d = 21 <;> simp_all
+  rw [hd]; generalize (d == 21) = u at h ⊢; refine ⟨u, ?_⟩
   cases hlp : isLoop fuel ts with
   | true =>
     obtain ⟨r, tys, r1, rfl, hty⟩ := isLoop_k8 hlp

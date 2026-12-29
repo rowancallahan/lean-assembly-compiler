@@ -5,7 +5,7 @@ comments) are dropped, as in boot/fixpoint.sh."""
 import os, re, sys
 OUT = os.path.abspath(sys.argv[1])
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
-parts = ["Nano/Main/Chain", "Nano/Lexer/Lex2", "Nano/Lexer/Lay", "Nano/Lexer/NameTab", "Nano/Lexer/NameC", "Nano/Lexer/Dsg", "Nano/Lexer/Typ", "Nano/Parser/Par1", "Nano/Parser/NumC", "Nano/Expr/EmitStr", "Nano/Expr/Emit"]
+parts = ["Nano/Main/Chain", "Nano/Lexer/Lex2", "Nano/Lexer/Lay", "Nano/Lexer/NameTab", "Nano/Lexer/NameC", "Nano/Lexer/Dsg", "Nano/Lexer/Byt", "Nano/Lexer/Typ", "Nano/Parser/Par1", "Nano/Parser/NumC", "Nano/Expr/EmitStr", "Nano/Expr/Emit"]
 out = []
 # NumC (u10, the numeral check) calls Gen's prim-arity table g33 only
 g = open("Nano/Codegen/Gen.lean").read()

@@ -314,7 +314,7 @@ theorem pApp_call {f : Nat} {cx : Cx} {tl : Bool} {x : List Nat} {r : List Tok} 
     simp [this]
 
 theorem nodeOK_call {ds : List DefR} {j b : Nat} {sh : Option Sh} {pe : Bool} {kids : List RN} {d : DefR}
-    (h : nodeOK ds (RN.mk 8 j b sh pe kids) = true) (hd : ds[j]? = some d) : inpMatch d.params false kids = true := by
+    (h : nodeOK ds (RN.mk 8 j b sh pe kids) = true) (hd : ds[j]? = some d) : inpMatch d.params d.ni kids = true := by
   simp only [nodeOK, RN.tag, RN.a, RN.kids, hd] at h
   simp at h
   exact h.2

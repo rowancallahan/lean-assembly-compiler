@@ -227,7 +227,7 @@ theorem armPat_le (n : Nat) : ∀ ts l r, armPat n ts = some (l, r) → r.length
 /-! ## defs and programs -/
 theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) :
     da.ser.length + 8 * r.length ≤ 8 * ts.length := by
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have e1 := pArrows_le _ _ _ _ hty; have e2 := armPre_le hz0; have e3 := armPat_le _ _ _ _ hz1; have e4 := pExpr_len hz
     have e5 := armPre_le hs0; have e6 := armPat_le _ _ _ _ hs1; have e7 := pExpr_len hs

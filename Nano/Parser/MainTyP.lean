@@ -607,9 +607,9 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
     (h : pDef fuel defs ts = some (di, da, r)) :
     TyDef (defs.map sigOf ++ [sigOf di]) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
   obtain ⟨hE, -⟩ := p_all fuel
-  cases pDef_inv h with
+  obtain ⟨hpd_u, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
-    have hF := stateKinds_nf false (revSt.reverse.eraseIdx j)
+    have hF := stateKinds_nf hpd_u (revSt.reverse.eraseIdx j)
     rw [← hps] at hF
     have hx := join_s hts; subst hx
     rw [width_sum] at hnpw
@@ -642,8 +642,8 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
         · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
         · exact (eS.mono (by omega)).2.2 e he hf
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
-    obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hsl
-    have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 _ env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 hpd_u; rw [hsl] at this; exact this
     obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hb
     refine ⟨⟨by simp [sigOf, hnpw], m, by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, fun hr => ?_⟩
     · have he := lay_envT hlay [] (nx - npw) rfl hF

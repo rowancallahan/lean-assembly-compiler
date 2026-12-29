@@ -4,6 +4,29 @@ def m (x : List UInt8) : List UInt8 := put [] 1
 def m (x : List UInt8) : List UInt8 := let o := put [] 1; put o (rd o 0)
 === line 1: `o` is no `List UInt8`: `rd` and `len` read a list, `bget` and `bsize` a `Buf`
 def m (x : List UInt8) : List UInt8 := let o := bpush bnew 1; put [] (rd o 0)
+=== line 2: `g` gets the input, but `Bytes` is a list that the program built: write `List UInt8`
+def f (p : Bytes) : UInt64 := rd p 0
+def g (o : Bytes) : UInt64 := rd o 0
+def m (data : List UInt8) : List UInt8 := put (put [] (f (put [] 3))) (g data)
+=== line 1: `f` gets a list that the program built, but its first `List UInt8` is the input: write `Bytes` for it, as in `(o : Bytes)`
+def f (x : List UInt8) : UInt64 := rd x 0
+
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 3))
+=== line 3: `g` gets a list that the program built, but its first `List UInt8` is the input: write `Bytes` for it, as in `(o : Bytes)`
+def h (a : UInt64) : UInt64 := a
+
+def g : Nat → List UInt8 → UInt64 → UInt64
+  | 0, _, a => a
+  | n + 1, o, a => g n o (a + rd o (h a))
+def m (x : List UInt8) : List UInt8 := put [] (g 3 (put [] 3) 0)
+=== line 2: `f` gets the input and also a list that the program built: write it twice, once with `List UInt8` and once with `Bytes`
+def h (a : UInt64) : UInt64 := a
+def f (o : List UInt8) (i : UInt64) : UInt64 := rd o (h i)
+def g (x : List UInt8) : UInt64 := f x 1
+def m (x : List UInt8) : List UInt8 := put [] (g x + f (put [] 3) 0)
+=== line 2: `x` does not fit here: this must be a list that the program builds. The input can only be read, and stands in front of the other lists
+def f (o : Bytes) (x : List UInt8) : UInt64 := rd x 0 + rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 3) x)
 === line 1: nano cannot see the type of the number `8`: give it a name with a type first, as in `let k : UInt64 := 8`
 def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0
 === line 4: `o` was given away in line 3 and cannot be used again
@@ -89,7 +112,7 @@ def m (x : List UInt8) : List UInt8 :=
   let p := put o 2;
   let q := put p 3;
   put o 4
-=== line 1: `o` does not fit here: this must be a list that the program builds; the first `List UInt8` of a definition is the input, which can only be read
+=== line 1: `f` gets a list that the program built, but its first `List UInt8` is the input: write `Bytes` for it, as in `(o : Bytes)`
 def f (o : List UInt8) : List UInt8 := put o 1
 def g (o : List UInt8) : List UInt8 :=
   let a := f o;
@@ -143,3 +166,9 @@ def m (x : List UInt8) : List UInt8 :=
   t
 === line 1: this does not fit together: another type, or more or fewer arguments, or a word is missing
 def m (x : List UInt8) : List UInt8 := put [] 1 ++ put [] 2
+=== line 4: `o` was given away in line 3 and cannot be used again
+def f (o : Bytes) : Bytes := put o 1
+def g (o : Bytes) : Bytes :=
+  let a := f o;
+  f o
+def m (x : List UInt8) : List UInt8 := g []

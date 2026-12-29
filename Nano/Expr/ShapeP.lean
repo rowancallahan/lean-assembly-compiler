@@ -150,6 +150,7 @@ theorem sd_k {t : Nat} (r : List Tok) (h2 : t ≠ 2) (h30 : t ≠ 30) (h43 : t �
   refine Prod.ext ?_ ?_
   · show sideLets _ = _; rw [sideLets.eq_def]; split <;> simp_all
   · show sideNils _ = _; rw [sideNils.eq_def]; split <;> simp_all
+theorem sd_def (u : Bool) (r : List Tok) : sd (.k (if u then 21 else 1) :: r) = sd r := by cases u <;> exact sd_k _ (by decide) (by decide) (by decide)
 @[simp] theorem sd_id (n : List Nat) (r : List Tok) : sd (.id n :: r) = sd r := by simp [sd, sideLets, sideNils]
 @[simp] theorem sd_num (v : Nat) (r : List Tok) : sd (.num v :: r) = sd r := by simp [sd, sideLets, sideNils]
 
@@ -821,9 +822,9 @@ inductive DSh (defs : List DefI) (di : DefI) (da : DefA) : Na → Prop
 theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) :
     (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none := by
-  cases pDef_inv h with
+  obtain ⟨hpd_u, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
-    have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf false _
+    have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf hpd_u _
     simp only [NanoMain.width_sum] at hnpw
     subst hnpw
     have hb0 : ∀ b ∈ [((0 : Nat), Ps.fuel)], b.1 + b.2.width ≤ 1 := by simp [Ps.width]
@@ -836,8 +837,8 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     obtain ⟨az, a1, a2⟩ := eZ
     obtain ⟨as, a3, a4⟩ := eS
     refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr⟩
-    have e1 : sd (.k 1 :: .id name :: .k 8 :: r) = sd r3 := by
-      rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
+    have e1 : sd (.k (if hpd_u then 21 else 1) :: .id name :: .k 8 :: r) = sd r3 := by
+      rw [sd_def, sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
         sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hz0, sd_num, armPat_sd _ _ _ _ _ (Nat.le_refl _) hz1]
     have e2 : sd (.k 18 :: r4) = sd r6 := by
       rw [sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hs0, sd_id, sd_k _ (by decide) (by decide) (by decide), sd_num,
@@ -845,12 +846,12 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     rw [e1]; rw [e2] at a1
     simp only [annot, bind, a1, a3, Option.bind_some, pure]
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
-    obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 false env ps npw hsl
-    have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 _ env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 hpd_u; rw [hsl] at this; exact this
     subst hnpw
     obtain ⟨a, a1, a2⟩ := pExpr_shape hb (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
     refine ⟨⟨a, ?_, .plain (ParSpec.kindOf_ne _) hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr⟩
-    rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
+    rw [sd_def, sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
       (pTy_sd _).2 _ _ _ hty, sd_k _ (by decide) (by decide) (by decide)]
     exact a1
 

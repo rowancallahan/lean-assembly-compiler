@@ -100,7 +100,7 @@ theorem nodeOK_cont {ds : List DefR} {sh : Option Sh} {c : RN} (h : nodeOK ds (R
   · simp [nodeOK, RN.tag, RN.kids, hc] at h
 
 theorem nodeOK_spair {ds : List DefR} {k : Nat} {kids : List RN} (h : nodeOK ds (RN.mk 6 k 0 none false kids) = true) :
-    ∃ d, ds.getLast? = some d ∧ d.params.length = kids.length + 1 ∧ inpMatch d.params.tail false kids = true := by
+    ∃ d, ds.getLast? = some d ∧ d.params.length = kids.length + 1 ∧ inpMatch d.params.tail d.ni kids = true := by
   simp only [nodeOK, RN.tag, RN.kids, RN.sh, RN.a] at h
   revert h
   cases ds.getLast? with
@@ -110,7 +110,7 @@ theorem nodeOK_spair {ds : List DefR} {k : Nat} {kids : List RN} (h : nodeOK ds 
 /-- fix M: a CONTINUE over one non-tuple state is checked against the last row like a tuple -/
 theorem nodeOK_cont1 {ds : List DefR} {sh : Option Sh} {c : RN} (h : nodeOK ds (RN.mk 11 0 0 sh true [c]) = true)
     (hc : c.tag = 6 → c.sh.isSome = true) :
-    ∃ d, ds.getLast? = some d ∧ d.params.length = [c].length + 1 ∧ inpMatch d.params.tail false [c] = true := by
+    ∃ d, ds.getLast? = some d ∧ d.params.length = [c].length + 1 ∧ inpMatch d.params.tail d.ni [c] = true := by
   obtain ⟨t, a, b, s, p, ks⟩ := c
   have hc : ¬ (t = 6 ∧ s = none) := fun ⟨h1, h2⟩ => by subst h1 h2; simp [RN.tag, RN.sh] at hc
   cases hd : ds.getLast? with
@@ -274,7 +274,7 @@ theorem self_core {cx : Cx} {st st2 st3 : St} {x : List Nat} {r1 : List Tok} {vs
         ∀ ps, ArgsMatch ps vts → ∀ f, 4 * st2.toks.length + 2 ≤ f →
           pSelfA f cx ps st2.toks st2.nx = some (vts.map (fun p => (p.1.toNd, p.2)), st3.toks, st3.nx)) :
     ∃ sps, cx.self = some (x, sps) ∧ sps.length = vs.length ∧ sps ≠ [] ∧
-      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧ st.cur.res = some cx.sres ∧
+      (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ (st.cur.ni = false ∧ FirstLs st.cur.params.tail i))) ∧ st.cur.res = some cx.sres ∧
       findEnv cx.env x = none ∧
       ((∀ v ∈ vs, VT (rows st) v) → ∃ vts : List (RN × Ty), vts.map (·.1) = vs ∧
         (∀ p ∈ vts, TyRel p.1 p.2 ∧ p.2 ≠ .bot ∧ p.1.pend = false) ∧ (InpPair sps vs →
@@ -334,15 +334,18 @@ theorem toNdL_ne_nil {vs : List RN} (h : (vs.filter RN.isInp).length ≠ vs.leng
       intro e; apply h; simp [hv, e]
     · rw [ite_eq_right hv]; simp
 
-theorem inpMatch_loc {ps : List Sh} {vs : List RN} (h : inpMatch ps false (selfLoc :: vs) = true) :
-    inpMatch ps.tail false vs = true := by
+theorem inpMatch_loc {ps : List Sh} {vs : List RN} {u : Bool} (h : inpMatch ps u (selfLoc :: vs) = true) :
+    inpMatch ps.tail u vs = true := by
   cases ps with
   | nil => simp [inpMatch] at h
   | cons w ws =>
     simp only [inpMatch, selfLoc_isInp, Bool.and_eq_true] at h
     obtain ⟨h1, h2⟩ := h
-    have hw : (w == .ls) = false := by simpa using h1
-    simpa [hw] using h2
+    cases u with
+    | true => simpa using h2
+    | false =>
+      have hw : (w == .ls) = false := by simpa using h1
+      simpa [hw] using h2
 
 /-- **self-call** (`PrimCase.self`: tasks 3 → 46 → 44/47 → 54 / 48): the tail CONTINUE (`md = 1`, no operator after), the G5 CALL
 by lookahead (`md = 1`, operator / comma after) and the non-tail CALL (`md ≠ 1`) -/
@@ -528,7 +531,7 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
           simp [hci] at this
         · by_cases e0 : sps[0]'(by omega) = .inp
           · refine dropInp_ne_nil (by simp; omega) (i := 1) (by omega) fun e1 => ?_
-            exact firstLs_01 ((hinv 0 (by omega)).mp e0) ((hinv 1 (by omega)).mp e1)
+            exact firstLs_01 ((hinv 0 (by omega)).mp e0).2 ((hinv 1 (by omega)).mp e1).2
           · exact dropInp_ne_nil (by simp; omega) (i := 0) (by omega) e0
       have htn : (RN.mk 11 0 0 st.cur.res true [c]).toNd = .cont (mkPairFlat (RN.toNdL vs)) := by
         rw [toNd_cont hci]

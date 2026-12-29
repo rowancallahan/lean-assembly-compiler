@@ -8,6 +8,8 @@ def len (xs : List UInt8) : UInt64 := xs.length.toUInt64
 def put (o : List UInt8) (b : UInt64) : List UInt8 := o ++ [b.toUInt8]
 def len' (xs : List UInt8) : Nat := xs.length
 abbrev Buf := List UInt64
+/-- a list that the program builds (`Testing/notes/READ_BUILT.md`): Lean sees no difference to `List UInt8`; nano takes a definition's first `List UInt8` for the program's input, and `Bytes` never -/
+abbrev Bytes := List UInt8
 def bnew : Buf := []
 def bsize (b : Buf) : UInt64 := b.length.toUInt64
 def bget (b : Buf) (i : UInt64) : UInt64 := b.getD i.toNat 0

@@ -872,7 +872,7 @@ type of a typed group; `t117`: a clause of names; `t131`: no `match` or `let`
 in a value of the equations; `t118` emits `( a : T )`, `t119` `: R :=`, `t121` the header of equations
 on one or two parameters (`t129`: an identifier from its packed bytes). -/
 
-def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272328) >>> k) &&& 1 else 0
+def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272344) >>> k) &&& 1 else 0
 
 def t113 : Nat → Buf → UInt64 → UInt64
   | 0, t, p => p

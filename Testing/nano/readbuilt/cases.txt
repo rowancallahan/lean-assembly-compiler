@@ -294,3 +294,321 @@ def f (x : List UInt8) (o : List UInt8) (c : Option UInt64) : UInt64 := match c 
   | none => rd o 0
   | some x => rd o x >>> 1
 def m (x : List UInt8) : List UInt8 := put (put [] (f x (put [] 300) none)) (f x (put [] 300) (some (len x - len x)))
+== rd-into-option-bytes same
+def f (o : Bytes) (i : UInt64) : Option UInt64 := if i < len o then some (rd o i) else none
+def m (x : List UInt8) : List UInt8 := let o := put [] 511; match f o 0 with
+  | none => []
+  | some k => put [] (k >>> 1)
+== rd-into-pair-bytes same
+def f (o : Bytes) : UInt64 × UInt64 := (rd o 0, len o)
+def m (x : List UInt8) : List UInt8 := let (a, b) := f (put [] 1023); put (put [] (a >>> 1)) b
+== rd-loop-result-bytes same
+def g : Nat → UInt64 → Bytes → UInt64 → UInt64
+  | 0, _, _, a => a
+  | n + 1, i, o, a => if i < len o then g n (i + 1) o (a + rd o i) else a
+def m (x : List UInt8) : List UInt8 := let o := put (put (put [] 256) 511) 3; put [] (g (len' o) 0 o 0 >>> 1)
+== buf-for-list-bytes invalid
+def f (o : Bytes) : UInt64 := rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (bpush bnew 300))
+== name-o-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== name-x-built-bytes same
+def f (x : Bytes) : UInt64 := rd x 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== name-x-shadow-bytes same
+def f (x : Bytes) : UInt64 := rd x 0 >>> 1
+def m (x : List UInt8) : List UInt8 := let x := put [] 300; put [] (f x)
+== name-other-input-bytes valid
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+== name-mixed-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def g (x : List UInt8) : UInt64 := rd x 0
+def m (x : List UInt8) : List UInt8 := put (put [] (f (put [] 300))) (g x)
+== name-mixed-wrong-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def g (y : List UInt8) : UInt64 := rd y 0
+def m (x : List UInt8) : List UInt8 := put (put [] (f (put [] 300))) (g x)
+== both-kinds-bytes valid
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (put [] 300))) (f x)
+== m-calls-it-data-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def g (data : List UInt8) : UInt64 := rd data 0
+def m (data : List UInt8) : List UInt8 := put (put [] (f (put [] 300))) (g data)
+== m-calls-it-data-x-built-bytes same
+def f (x : Bytes) : UInt64 := rd x 0 >>> 1
+def m (data : List UInt8) : List UInt8 := put [] (f (put [] 300) + len data)
+== m-underscore-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (_ : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== m-underscore-both-bytes same
+def f (_ : Bytes) (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (_ : List UInt8) : List UInt8 := put [] (f (put [] 1) (put [] 300))
+== prefix-name-bytes same
+def f (xx : Bytes) : UInt64 := rd xx 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) + len x)
+== prefix-name-back-bytes same
+def f (x : Bytes) : UInt64 := rd x 0 >>> 1
+def m (xx : List UInt8) : List UInt8 := put [] (f (put [] 300) + len xx)
+== param-named-like-def-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def g (f : List UInt8) : UInt64 := rd f 0
+def m (f : List UInt8) : List UInt8 := put [] (g f)
+== m-param-named-like-def-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (f : List UInt8) : List UInt8 := put [] (rd f 0 + 1)
+== m-param-hides-def-bytes invalid
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (f : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== local-named-like-param-bytes same
+def f (o : Bytes) : UInt64 := let x := put [] 511; rd o 0 >>> 1 + rd x 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== scalar-named-like-param-bytes same
+def f (x : UInt64) (o : Bytes) : UInt64 := rd o x >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f 0 (put [] 300) + len x)
+== two-lists-bytes valid
+def f (x : Bytes) (o : Bytes) : UInt64 := rd x 0 + rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300))
+== two-lists-other-order-bytes valid
+def f (o : Bytes) (x : Bytes) : UInt64 := rd x 0 + rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) x)
+== two-lists-built-bytes same
+def f (a : Bytes) (b : Bytes) : UInt64 := rd a 0 >>> 1 + rd b 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) (put [] 257) + len x)
+== two-lists-one-group-bytes same
+def f (a b : Bytes) : UInt64 := rd a 0 >>> 1 + rd b 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) (put [] 257) + len x)
+== two-lists-group-x-second-bytes valid
+def f (a x : Bytes) : UInt64 := rd a 0 >>> 1 + rd x 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) x)
+== same-name-twice-bytes valid
+def f (x : Bytes) (x : Bytes) : UInt64 := rd x 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300))
+== swap-loop-bytes same
+def g : Nat → Bytes → Bytes → UInt64
+  | 0, a, b => rd a 0 >>> 1 + rd b 0
+  | n + 1, a, b => g n b a
+def m (x : List UInt8) : List UInt8 := put [] (g 3 (put [] 300) (put [] 257) + len x)
+== swap-loop-input-bytes valid
+def g : Nat → Bytes → Bytes → UInt64
+  | 0, a, b => rd a 0 >>> 1 + rd b 0
+  | n + 1, a, b => g n b a
+def m (x : List UInt8) : List UInt8 := put [] (g 3 x (put [] 257))
+== clause-names-differ-bytes valid
+def g : Nat → Bytes → UInt64 → UInt64
+  | 0, x, a => rd x 0 >>> 1 + a
+  | n + 1, o, a => g n o (a + rd o 0)
+def m (x : List UInt8) : List UInt8 := put [] (g 3 x 0)
+== clause-names-swap-bytes same
+def g : Nat → Bytes → Bytes → UInt64
+  | 0, x, o => rd x 0 >>> 1 + rd o 0
+  | n + 1, o, x => g n o x
+def m (x : List UInt8) : List UInt8 := put [] (g 3 (put [] 300) (put [] 257) + len x)
+== clause-hole-bytes same
+def g : Nat → Bytes → UInt64 → UInt64
+  | 0, _, a => a
+  | n + 1, o, a => g n o (a + rd o 0)
+def m (x : List UInt8) : List UInt8 := put [] (g 3 (put [] 300) 0 + len x)
+== clause-hole-x-bytes same
+def g : Nat → List UInt8 → UInt64 → UInt64
+  | 0, _, a => a
+  | n + 1, x, a => g n x (a + rd x 0)
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (g 3 x 0 + f (put [] 300))
+== match-pattern-x-bytes same
+def f (o : Bytes) (c : Option UInt64) : UInt64 := match c with
+  | none => rd o 0
+  | some x => rd o x >>> 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (put [] 300) none)) (f (put [] 300) (some (len x - len x)))
+== match-pattern-hides-input-bytes same
+def f (o : Bytes) (i : UInt64) : Option UInt64 := if i < len o then some (rd o i) else none
+def m (x : List UInt8) : List UInt8 := let o := put [] 300; match f o (len x) with
+  | none => put [] (rd x 0)
+  | some x => put [] (x >>> 1)
+== pair-pattern-x-bytes same
+def f (o : Bytes) (n : UInt64) : Bytes × UInt64 := let k := rd o 0; (put o n, k)
+def m (x : List UInt8) : List UInt8 := let n := len x; let (x, k) := f (put [] 300) n; put x (rd x 0 >>> 1 + k)
+== chain-of-defs-bytes same
+def f (o : Bytes) : UInt64 := rd o 0 >>> 1
+def g (p : Bytes) : UInt64 := f p + 1
+def h (q : Bytes) (n : UInt64) : UInt64 := g q + n
+def m (x : List UInt8) : List UInt8 := put [] (h (put [] 300) (len x))
+== chain-input-below-built-bytes same
+def f (x : Bytes) : UInt64 := rd x 0 >>> 1
+def g (o : Bytes) : UInt64 := f o + 1
+def m (x : List UInt8) : List UInt8 := put [] (g (put [] 300))
+== input-passed-by-built-reader-bytes valid
+def f (x : Bytes) (o : Bytes) (i : UInt64) : Bytes := put o (rd x i + rd o 0 >>> 1)
+def m (x : List UInt8) : List UInt8 := f x (f x (put [] 300) 0) 1
+== def-not-used-bytes same
+def f (o : Bytes) : Bytes := put o (rd o 0 >>> 1)
+def g (o : Bytes) : UInt64 := rd o 1
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0)
+== returns-list-bytes same
+def f (o : Bytes) : Bytes := put o (rd o 0 >>> 1)
+def m (x : List UInt8) : List UInt8 := f (f (put [] 300))
+== m-with-built-list-bytes invalid
+def m (x : List UInt8) (o : List UInt8) : List UInt8 := put o (rd o 0)
+def n (x : Bytes) : UInt64 := bget x 0
+== read-after-loop-gives-bytes valid
+def g : Nat → Bytes → Bytes
+  | 0, o => o
+  | n + 1, o => g n (put o (rd o 0))
+def m (x : List UInt8) : List UInt8 := let o := put [] 300; let p := g 3 o; put p (len o)
+== clause-holes-two-bytes same
+def g : Nat → UInt64 → List UInt8 → UInt64 → UInt64
+  | 0, _, _, a => a
+  | n + 1, i, x, a => if i < len x then g n (i + 1) x (a + rd x i) else a
+def f : Nat → UInt64 → Bytes → UInt64 → UInt64
+  | 0, _, _, a => a
+  | n + 1, i, o, a => if i < len o then f n (i + 1) o (a + rd o i) else a
+def m (x : List UInt8) : List UInt8 := let o := put (put [] 300) 511; put [] ((f (len' o) 0 o 0 + g (len' x) 0 x 0) >>> 1)
+== match-form-bytes same
+def g (n : Nat) (x : List UInt8) (a : UInt64) : UInt64 := match n with
+  | 0 => a
+  | n + 1 => g n x (a + rd x 0)
+def f (n : Nat) (o : Bytes) (a : UInt64) : UInt64 := match n with
+  | 0 => a
+  | n + 1 => f n o (a + rd o 0)
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (put [] 300) 0 + g 3 x 0)
+== param-before-colon-bytes valid
+def g (x : List UInt8) : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => g x n (a + rd x 0)
+def f (o : Bytes) : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, a => f o n (a + rd o 0)
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) 3 0 + g x 3 0)
+== all-clauses-hole-bytes same
+def g : Nat → Bytes → UInt64 → UInt64
+  | 0, _, a => a
+  | n + 1, _, a => g n (put [] a) (a + 1)
+def m (x : List UInt8) : List UInt8 := put [] (g 3 (put [] 300) 0 + len x)
+== bytes-in-m same
+def m (x : Bytes) : Bytes := put [] (rd x 0 + len x)
+== bytes-in-m-passes-input same
+def f (x : List UInt8) : UInt64 := rd x 0
+def m (x : Bytes) : List UInt8 := put [] (f x)
+== bytes-gets-input valid
+def f (o : Bytes) : UInt64 := rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+== bytes-gets-input-in-loop valid
+def g : Nat → Bytes → UInt64 → UInt64
+  | 0, _, a => a
+  | n + 1, o, a => g n o (a + rd o 0)
+def m (x : List UInt8) : List UInt8 := put [] (g 3 x 0)
+== list-gets-built valid
+def f (o : List UInt8) : UInt64 := rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== bytes-in-front-of-input valid
+def f (o : Bytes) (x : List UInt8) : UInt64 := rd x 0 + rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) x)
+== bytes-behind-input same
+def f (x : List UInt8) (o : Bytes) (p : Bytes) : UInt64 := rd x 0 + rd o 0 >>> 1 + rd p 0
+def m (x : List UInt8) : List UInt8 := put [] (f x (put [] 300) (put [] 511))
+== bytes-and-list-mixed same
+def f (o : Bytes) (p : List UInt8) : List UInt8 := put p (rd o 0 >>> 1)
+def m (x : List UInt8) : Bytes := f (put [] 300) (put [] 257)
+== bytes-result same
+def f (o : Bytes) (n : UInt64) : Bytes := put o (rd o 0 >>> n)
+def m (x : List UInt8) : List UInt8 := f (f [] 1) (len x)
+== bytes-group same
+def f (a b c : Bytes) : UInt64 := rd a 0 >>> 1 + rd b 0 + rd c 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300) (put [] 257) (put (put [] 1) 258) + len x)
+== bytes-in-pair same
+def f (b : Bytes × UInt64) : UInt64 × Bytes := let (a, k) := b; (rd a 0 >>> 1 + k, a)
+def m (x : List UInt8) : List UInt8 := let (k, o) := f (put [] 300, 4); put o k
+== bytes-in-field same
+structure S where
+  l : Bytes
+  n : UInt64
+def h (s : S) : List UInt8 := put s.l (rd s.l 0 >>> 1 + s.n)
+def m (x : List UInt8) : List UInt8 := h { l := put [] 300, n := len x }
+== bytes-in-field-result same
+structure S where
+  l : Bytes
+  n : UInt64
+def h (s : S) : Bytes := put s.l (rd s.l 0 >>> 1 + s.n)
+def m (x : List UInt8) : List UInt8 := h { l := put [] 300, n := len x }
+== bytes-in-option valid
+def f (c : Option Bytes) : UInt64 := match c with
+  | none => 0
+  | some o => rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (some (put [] 300)))
+== bytes-in-sum valid
+inductive E where
+  | a (o : Bytes)
+  | b (k : UInt64) (o : Bytes)
+def f (e : E) : UInt64 := match e with
+  | .a o => rd o 0 >>> 1
+  | .b k o => rd o 0 + k
+def m (x : List UInt8) : List UInt8 := put [] (f (.a (put [] 300)) + f (.b 3 (put [] 257)))
+== bytes-in-let valid
+def m (x : List UInt8) : List UInt8 := let o : Bytes := put [] 300; put o (rd o 0 >>> 1)
+== bytes-ascription valid
+def m (x : List UInt8) : List UInt8 := let o := put ([] : Bytes) 300; put o (rd o 0 >>> 1)
+== bytes-in-brackets same
+def f (o : (Bytes)) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== bytes-with-fun same
+def f : Bytes → UInt64 := fun o => rd o 0 >>> 1
+def m : List UInt8 → List UInt8 := fun x => put [] (f (put [] 300))
+== bytes-fun-in-head same
+def f (n : UInt64) : Bytes → UInt64 := fun o => rd o 0 >>> n
+def m (x : List UInt8) : List UInt8 := put [] (f 1 (put [] 300))
+== bytes-gives-bytes same
+def f : Nat → Bytes → Bytes
+  | 0, o => o
+  | n + 1, o => f n (put o (rd o 0 >>> 1))
+def m (x : List UInt8) : List UInt8 := f 3 (put [] 300)
+== bytes-of-list-type valid
+def f (o : List Bytes) : UInt64 := 1
+def m (x : List UInt8) : List UInt8 := put [] (f [])
+== bytes-is-no-buf invalid
+def f (o : Bytes) : UInt64 := bget o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (put [] 300))
+== bytes-gets-buf invalid
+def f (o : Bytes) : UInt64 := rd o 0
+def m (x : List UInt8) : List UInt8 := put [] (f (bpush bnew 300))
+== bytes-as-value invalid
+def m (x : List UInt8) : List UInt8 := put [] (rd Bytes 0)
+== bytes-own-def valid
+def Bytes (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := put [] (Bytes 3)
+== bytes-own-structure valid
+structure Bytes where
+  a : UInt64
+def m (x : List UInt8) : List UInt8 := let b : Bytes := { a := 3 }; put [] b.a
+== bytes-own-inductive valid
+inductive Bytes where | r | g
+def f (b : Bytes) : UInt64 := match b with | .r => 1 | .g => 2
+def m (x : List UInt8) : List UInt8 := put [] (f .g)
+== bytes-own-variable valid
+def m (x : List UInt8) : List UInt8 := let Bytes := put [] 3; put Bytes (rd Bytes 0)
+== bytes-own-parameter valid
+def f (Bytes : UInt64) : UInt64 := Bytes + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+== bytes-parameter-hides-type invalid
+def f (Bytes : UInt64) (o : Bytes) : UInt64 := Bytes + 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3 [])
+== bytes-own-field valid
+structure S where
+  Bytes : UInt64
+  l : UInt64
+def m (x : List UInt8) : List UInt8 := let s : S := { Bytes := 3, l := 4 }; put [] s.Bytes
+== bytes-longer-name same
+def Bytes2 (aBytes : UInt64) : UInt64 := aBytes + 1
+def m (x : List UInt8) : List UInt8 := let bytes := Bytes2 3; put [] bytes
+== bytes-dotted invalid
+def m (x : List UInt8) : List UInt8 := let o := put [] 3; put [] (Bytes.length o).toUInt64
+== bytes-def-named-m-inside same
+def m1 (o : Bytes) : UInt64 := rd o 0 >>> 1
+def m (x : List UInt8) : List UInt8 := put [] (m1 (put [] 300))
+== bytes-m-with-second-list same
+def f (o : Bytes) (q : List UInt8) : List UInt8 := let k := rd o 0; put q k
+def m (x : Bytes) : Bytes := f (put [] 300) (put [] (rd x 0))
+== bytes-in-comment same
+def f (/- Bytes -/ x : List UInt8) : UInt64 := rd x 0 -- Bytes
+def m (x : List UInt8) : List UInt8 := put [] (f x)

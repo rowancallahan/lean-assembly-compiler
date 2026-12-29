@@ -25,5 +25,9 @@ theorem lex452 : lexAll (x452.length + 1) x452 = some w452 := by decide +kernel
 theorem tok452 : tokens w452 = some S452 := by decide +kernel
 theorem nl452 : x452.getLast? = some 10 := by decide +kernel
 theorem chk452 : chkDef (pDef F D452 T452) di452 d452 T453 = true := by decide +kernel
+theorem lex453 : lexAll (x453.length + 1) x453 = some w453 := by decide +kernel
+theorem tok453 : tokens w453 = some S453 := by decide +kernel
+theorem nl453 : x453.getLast? = some 10 := by decide +kernel
+theorem chk453 : chkDef (pDef F D453 T453) di453 d453 T454 = true := by decide +kernel
 
 end SrcGen

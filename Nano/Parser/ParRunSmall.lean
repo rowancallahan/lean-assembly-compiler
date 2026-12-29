@@ -53,7 +53,7 @@ theorem pair_small {v : RN} {n : Nat} {l r : Sh} (hv : v.sh = some (.p l r)) (hc
     l.width < 2 ^ 20 ∧ r.width < 2 ^ 20 := by
   rw [hv] at hc; simp only [cw, Sh.width] at hc; omega
 
-theorem fresh_small (x : List Nat) : (DefR.fresh x).npw = 0 ∧ cw (DefR.fresh x).res = 1 ∧ (DefR.fresh x).params = [] := ⟨rfl, rfl, rfl⟩
+theorem fresh_small (x : List Nat) (u : Bool) : (DefR.fresh x u).npw = 0 ∧ cw (DefR.fresh x u).res = 1 ∧ (DefR.fresh x u).params = [] := ⟨rfl, rfl, rfl⟩
 
 /-! ## the header's and the patterns' tasks, and task 45 -/
 theorem small_of {fs k : List Frame} {st st' : St} (h : Small (fs, st)) (nx : st'.nx < 2 ^ 20) (npw : st'.cur.npw < 2 ^ 20) (ty : st'.ty = st.ty)
@@ -73,7 +73,7 @@ theorem small_stateF {fs k : List Frame} {st st' : St} (hi : Small (fs, st)) (h 
   have hw20 : w.width < 2 ^ 20 := ty_small h3 hw
   dsimp only at h
   split at h
-  · generalize hq0 : (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+  · generalize hq0 : (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
     by_cases hq : 2 ^ 20 ≤ q
     · rw [ite_eq_left hq] at h; cases h
     · rw [ite_eq_right hq] at h

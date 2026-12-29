@@ -41,7 +41,7 @@ def opTable : List (List UInt8 × UInt64) :=
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([61], 83), ([123], 100), ([125], 101),
    ([226, 159, 168], 102), ([226, 159, 169], 103), ([32, 46], 108)]
 
-/-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
+/-- keywords and prims: (ASCII bytes of def let UInt64 if then else Nat Buf Bytes List UInt8 len' rd len put bnew bsize bget bset bpush, tag);
 last, `have`: the same token as `let` (Lean's term `have x := v; b` has the value of `let x := v; b`), and `fun`, 72;
 `structure` 105, `where` 106, `inductive` 107 (`TypSpec.tyDs`), `true` 111, `false` 112, `Bool` 113, `deriving` 116 and the classes `DecidableEq` 117, `BEq` 118, `Repr` 119, `Inhabited` 120 (`DotSpec.go`). -/
 def kwTable : List (List UInt8 × UInt64) :=
@@ -53,6 +53,7 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([101, 108, 115, 101], 34),
    ([78, 97, 116], 35),
    ([66, 117, 102], 36),
+   ([66, 121, 116, 101, 115], 4),
    ([76, 105, 115, 116], 37),
    ([85, 73, 110, 116, 56], 38),
    ([108, 101, 110, 39], 39),

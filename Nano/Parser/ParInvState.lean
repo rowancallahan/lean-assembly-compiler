@@ -19,6 +19,10 @@ def calleeW : Callee → UInt64
 /-- the identifier token at `pos` spells `x` -/
 def NameAt (h : Buf) (pos : UInt64) (x : List Nat) : Prop := ∃ nm, NameOK h pos nm ∧ nm.map UInt64.toNat = x
 
+/-- a def's name at `pos`; the word before it is its `def`, 21 if the def has no input (`Mark.i0`) -/
+def DefAt (h : Buf) (pos : UInt64) (x : List Nat) (u : Bool) : Prop :=
+  NameAt h pos x ∧ (1 ≤ pos.toNat) ∧ bget h (d11 + (pos - 1)) = if u then 21 else 1
+
 /-- the `a` / `b` words of a task record for each frame (the code is `Frame.code`) -/
 def FrameArgs (h : Buf) (arena : List RN) : Frame → UInt64 → UInt64 → Prop
   | .expr m md, a, b => a.toNat = m ∧ b.toNat = md
@@ -84,7 +88,7 @@ def BindsRep (h : Buf) (bs : List Bd) : Prop :=
 /-- def row j (8 words at d7 + 8j) ↔ `d`; parameter codes at d6 + start + i -/
 structure RowRep (h : Buf) (j : Nat) (d : DefR) : Prop where
   /-- cell 0: the name position -/
-  name : NameAt h (bget h (d7 + 8 * j.toUInt64)) d.name
+  name : DefAt h (bget h (d7 + 8 * j.toUInt64)) d.name d.ni
   npw : bget h (d7 + 8 * j.toUInt64 + 1) = d.npw.toUInt64
   nni : (bget h (d7 + 8 * j.toUInt64 + 2)).toNat = d.nni
   /-- cell 3: the result shape code (0 = untyped) -/
@@ -134,6 +138,14 @@ structure DefTab (h : Buf) (defs : List DefR) (cur : DefR) (inDef : Bool) : Prop
 
 /-- the def table of a state: `DefTab` on the two `St` fields it reads (an update of any other field keeps it by `rfl`) -/
 abbrev DefsRep (h : Buf) (st : St) (inDef : Bool) : Prop := DefTab h st.defs st.cur inDef
+
+theorem v303_rep {h : Buf} {j : Nat} {d : DefR} (r : RowRep h j d) : v303 h j.toUInt64 = if d.ni then 1 else 0 := by
+  unfold v303; rw [r.name.2.2]; cases d.ni <;> rfl
+
+/-- the current row's flag, as `v304` and `v305` read it -/
+theorem v303_cur {h : Buf} {defs : List DefR} {cur : DefR} (r : DefTab h defs cur true) : v303 h (bget h 12) = if cur.ni then 1 else 0 := by
+  have := r.curRow; simp only [ite_true] at this
+  rw [show bget h 12 = defs.length.toUInt64 by rw [← r.nDefs]; simp]; exact v303_rep this.1.1
 
 theorem rows_names {s s' : St} (a : s.defs = s'.defs) (b : s.cur.name = s'.cur.name) :
     (rows s).map DefR.name = (rows s').map DefR.name := by simp [rows, a, b]
