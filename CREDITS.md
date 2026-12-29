@@ -5,8 +5,12 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 | file here | from (project, path, commit) | copyright | licence | changes |
 |---|---|---|---|---|
 | `nano/pixels.lean` | nano, `Testing/programs/drivers/nano/screen.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | made new after it: cells instead of a text, bars, two colours that are fixed |
-| `nano/dir.lean`, `spec/Listing.lean`, `proofs/Dir.lean` | nano, `Testing/programs/drivers/nano/fat.lean` and `proofs/fat.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | new, after the pattern of `fat`; they stand on its functions and theorems, which are read from nano |
+| `nano/dir.lean`, `nano/list.lean`, `spec/Listing.lean`, `proofs/Dir.lean`, `proofs/Entries.lean` | nano, `Testing/programs/drivers/nano/fat.lean` and `proofs/fat.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | new, after the pattern of `fat`; they stand on its functions and theorems, which are read from nano |
 | `test/listing.py` | nano, `Testing/programs/drivers/fat_model.py`, 5850fd92 | the owner of both repositories | Apache-2.0 there | written anew for directories |
-| `start/boot.c`, `start/find.h` | nano, `Testing/programs/uefi/boot.c` and `drivers/drivers.c`, 5850fd92 | the owner of both repositories | Apache-2.0 there | kept: the memory window (`t0`, `take`, `setup`, `run`), 8.3 names, the loop around `fat`; new: raw sectors and picture through the firmware |
+| `start/boot.c`, `start/find.h` | nano, `Testing/programs/uefi/boot.c` and `drivers/drivers.c`, 5850fd92 | the owner of both repositories | Apache-2.0 there | kept: the memory window (`t0`, `take`, `setup`, `run`), the loop around `fat`; new: raw sectors and picture through the firmware |
+
+`nano/path.lean` is new; what it does was C in `start/boot.c`, after nano's.
+
+Do not use commit a8627340: a test script had written planted mistakes into its `nano/dir.lean` and `nano/step.lean`. 83b9afb0 repairs it.
 
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.

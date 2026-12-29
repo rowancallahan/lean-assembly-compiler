@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Where nano got in the way
-Noted while writing `nano/step.lean` (228 lines), `nano/dir.lean` and `nano/pixels.lean`, with nano at 5850fd92. `step` and `pixels` were accepted at the first try, which took knowing the list in nano's `Testing/programs/cli/README.md`; `dir` was refused once (the shift, below). "Workaround" is what stands in our file.
+Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.lean`, `nano/path.lean` and `nano/pixels.lean`, with nano at 5850fd92. `step` and `pixels` were accepted at the first try, which took knowing the list in nano's `Testing/programs/cli/README.md`; `dir` was refused once (the shift, below). "Workaround" is what stands in our file.
 
 | wanted | smallest example | what we did |
 |---|---|---|
@@ -19,5 +19,6 @@ Noted while writing `nano/step.lean` (228 lines), `nano/dir.lean` and `nano/pixe
 |---|---|---|
 | no overflow side conditions for positions | `(a + b).toNat = a.toNat + b.toNat` | a bound by hand at each sum and product; one line of a letter in `pixels.lean` needs six of them (`cell_eq`) |
 | a counter that is not a second argument | `def go : Nat -> ... \| 0, .. \| n + 1, .. if y < e then` | every loop is proved with the counter and the position, and the case "the counter ran out" shown to be impossible |
+| status 1 for an empty output | `m x = []` ends with 1 in the status register, not 0 | our C took only 0 for success and stopped at an empty directory; a test found it. One line about it next to the calling convention would have been enough |
 | a program that goes on from another one | `nano/dir.lean` uses 11 functions of `fat.lean` | the build puts `fat.lean` without its `m` in front. The proof uses `fat`'s lemmas as they are: this part went well |
 | the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |

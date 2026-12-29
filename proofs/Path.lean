@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramPath
 import Volumes
-import Dir
+import Entries
 import Drawn
 /-! # nano/path.lean says what a path means, as spec/Volumes.lean does; and what is then found is `disk` -/
 namespace Path
@@ -399,11 +399,11 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then
   · rw [if_neg (by simpa using h3), if_neg h3]
     exact ask _ _ 0 false Q (by omega) (by omega) rfl
 end
-/-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`, and these, started again with each sector they want, give what `disk` has there. -/
+/-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs, ∀ s, (D s).length = 512) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.disk vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.disk vs path = none) ∨
     ∃ (k : Nat) (D : Volume) (l : List (List UInt8)), vs[k]? = some D ∧
-      ((m (question vs path) = 1 :: k.toUInt8 :: 1 :: Fat.ask D l [] ∧ Dir.around D l (Fat.total D + 2) [] = some (Volumes.disk vs path)) ∨
+      ((m (question vs path) = 1 :: k.toUInt8 :: 1 :: Fat.ask D l [] ∧ (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.disk vs path)) ∨
        (m (question vs path) = 1 :: k.toUInt8 :: 0 :: Fat.ask D l [] ∧ Fat.host D l (Fat.total D + 2) [] = some (Volumes.disk vs path))) := by
   rw [m_eq vs hv (fun D h => hD D h 0) path hp]; unfold Volumes.disk
   by_cases q : path = txt "/" ∧ vs.length ≠ 1
@@ -443,6 +443,6 @@ theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs,
     have a : Fat.ask vs[k] l [] = l.length.toUInt8 :: l.flatten := by simp [Fat.ask, Nat.toUInt8]
     simp only [Option.bind_some, List.getElem?_eq_getElem k1, a]
     cases dir with
-    | true => exact .inl ⟨rfl, Dir.dir_shows _ hd l k4 k3⟩
+    | true => exact .inl ⟨rfl, Entries.listing_shows _ hd l k4 k3⟩
     | false => exact .inr ⟨rfl, Fat.host_file _ hd l (k2 rfl) k4 k3⟩
 end Path

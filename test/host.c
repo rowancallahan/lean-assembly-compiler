@@ -12,13 +12,13 @@ typedef unsigned char u8; typedef unsigned u32; typedef unsigned long u64;
 #define IN ((u8 *)0x81000000UL)
 #define OUT ((u8 *)0x82000000UL)
 #include "../start/loop.h"
-static struct { u8 *p; long n; } prog[12]; static const char *files; static u32 size;
+static struct { u8 *p; long n; } prog[13]; static const char *files; static u32 size;
 static u64 run(int k, u64 n) {
   static int now = -1; if (k != now) memcpy(CODE, prog[k].p, prog[k].n), now = k; MUST(n <= 1 << 20);
   register long rdi __asm__("rdi") = (long)IN, rsi __asm__("rsi") = n, rdx __asm__("rdx") = 0x88000000, r8 __asm__("r8") = (long)OUT; long top = 0xC0000000, entry = (long)CODE;
   __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
     "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n" : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
-  MUST(rdi == 0 && rsi >= 0 && rsi <= 15 << 20); return rsi;
+  MUST((rdi == 0 || rdi == 1 && rsi == 0) && rsi >= 0 && rsi <= 15 << 20); return rsi;
 }
 #define MB (1 << 20)
 static int nvols; static FILE *img[9];
@@ -32,9 +32,9 @@ static long long file(const u8 *path, u32 n, u32 most, u8 *to) {
 static void show(const u8 *p) { MUST(fwrite(p, 1, size, stdout) == size); }
 static u8 key(void) { int c = getchar(); if (c == EOF) { MUST(fclose(stdout) == 0); exit(0); } return c; }
 int main(int argc, char **argv) {
-  static const char *names[] = {"step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir", "path"}; MUST(argc == 5); files = argv[2];
+  static const char *names[] = {"step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir", "path", "list"}; MUST(argc == 5); files = argv[2];
   struct stat st; if (stat(files, &st) || S_ISREG(st.st_mode)) for (char *f = strtok(argv[2], "+"); f; f = strtok(0, "+")) { MUST(nvols < 9); img[nvols] = fopen(f, "rb"); MUST(img[nvols]); nvols++; }
-  for (int i = 0; i < 12; i++) { char f[600]; snprintf(f, sizeof f, "%s/%s.x86", argv[1], names[i]); FILE *h = fopen(f, "rb"); MUST(h); prog[i].p = malloc(1 << 22); prog[i].n = fread(prog[i].p, 1, 1 << 22, h); fclose(h); }
+  for (int i = 0; i < 13; i++) { char f[600]; snprintf(f, sizeof f, "%s/%s.x86", argv[1], names[i]); FILE *h = fopen(f, "rb"); MUST(h); prog[i].p = malloc(1 << 22); prog[i].n = fread(prog[i].p, 1, 1 << 22, h); fclose(h); }
   MUST(mmap(CODE, 0x40000000, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0) == CODE);
   u32 c = atoi(argv[3]), r = atoi(argv[4]); size = 2 * r * (c + 2); loop(c, r);
 }

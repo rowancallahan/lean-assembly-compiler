@@ -6,7 +6,7 @@ The theorems say that the programs do what these definitions say. Whether that i
 |---|---|---|
 | keys, command line, answers, picture | `Session.lean` | 196 |
 | what is at a path, volumes | `Volumes.lean` | 35 |
-| a directory as text | `Listing.lean` | 39 |
+| a directory as text | `Listing.lean` | 51 |
 | FAT32: `vol`, `find`, `file` | nano, `Testing/programs/drivers/proofs/fat.lean`, line 1 to 57 | 57 |
 | `cat`, `echo` | nano, `Testing/programs/cli/proofs/cat.lean`, and `join` in `echo.lean` | 3, 5 |
 | `grep` | `grep.lean` there | 22 |

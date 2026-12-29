@@ -21,7 +21,7 @@ static u8 *mem, *tramp; static u64 newcr3;
 #define IN (mem + 16 * MB)
 #define OUT (mem + 32 * MB)
 #include "loop.h"
-#include "programs.h"      /* made by build.sh: programs[12], a start and an end each, and font */
+#include "programs.h"      /* made by build.sh: programs[13], a start and an end each, and font */
 
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
@@ -42,7 +42,8 @@ static void setup(void) {
 static u64 run(int k, u64 n) {      /* program k on the n bytes at IN -> the length of what it leaves at OUT */
   MUST(n <= MB); memcpy(mem, programs[k].code, programs[k].end - programs[k].code);
   u64 st = ((u64 (E *)(u64, u64, u64))tramp)(n, newcr3, 0x80000000ULL + (u64)PIECE * MB), len = *(u64 *)(tramp + (t1 - t0) - 8);
-  MUST(st == 0 && len <= 15 * MB); return len;
+  MUST((st == 0 || st == 1 && len == 0) && len <= 15 * MB);      /* 1: nothing was written */
+  return len;
 }
 
 /* the disks: every FAT32 volume that the firmware offers as a "block device", UEFI 2.10, 13.9 */

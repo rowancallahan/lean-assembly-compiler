@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
--- dir: a directory of a FAT32 disk as text, a line for each entry: `1234 NAME.TXT` or `dir NAME/`. It goes on from nano's fat.lean, which stands in front of it (without its `m`), and works like it: it says which sector it wants, and is started again with that sector.
--- Input: as for fat, a path of directories, perhaps none. Output: 1 and the number of a sector: read this one too. 0: no such directory, or the disk is damaged. 2 and the text
--- lib: Print
+-- dir: the entries of a directory of a FAT32 disk, 32 bytes each, up to its end; list.lean makes a text of them. It goes on from nano's fat.lean, which stands in front of it (without its `m`), and works like it: it says which sector it wants, and is started again with that sector.
+-- Input: as for fat, a path of directories, perhaps none. Output: 1 and the number of a sector: read this one too. 0: no such directory, or the disk is damaged. 2 and the entries
 -- stdin: yes
 -- the directory at the end of the path: its cluster * 4 + 2, or as in fat
 def di : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
@@ -22,33 +21,14 @@ def zs : Nat → List UInt8 → UInt64 → UInt64 → UInt64
       let p := sec x s;
       if p == 0 then s * 4 + 1 else if zer 16 x p == 1 then 2 else zs n x (s + 1) e
     else 3
-def hexd (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
--- a byte of a name: visible, and not one of . / \ : itself; else \x and two digits
-def chr (x : List UInt8) (b : UInt64) (o : List UInt8) : List UInt8 :=
-  if 32 < b && b < 127 && b != 46 && b != 47 && b != 92 then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
--- where the spaces at the end of i .. e - 1 begin
-def las : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e, t => t
-  | n + 1, x, i, e, t => if i < e then las n x (i + 1) e (if rd x i == 32 then t else i + 1) else t
-def nam : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, i, e, o => o
-  | n + 1, x, i, e, o => if i < e then nam n x (i + 1) e (chr x (rd x i) o) else o
--- the name at p: up to 8 bytes, a dot, up to 3
-def full (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
-  let e := las 3 x (p + 8) (p + 11) (p + 8);
-  let q := nam 8 x p (las 8 x p (p + 8) p) o;
-  if p + 8 < e then nam 3 x (p + 8) e (put q 46) else q
--- the line of the entry at p; nothing for a deleted one, a label and a piece of a long name
-def ent (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
-  if rd x p == 0xE5 then o else
-  if rd x (p + 11) &&& 8 == 0 then
-    (if rd x (p + 11) &&& 16 == 0 then put (full x p (put (dec 20 x (l4 x (p + 28)) o) 32)) 10
-     else put (put (full x p (put (put (put (put o 100) 105) 114) 32)) 47) 10)
-  else o
+-- the 32 bytes of an entry
+def ent : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, o => o
+  | n + 1, x, p, o => ent n x (p + 1) (put o (rd x p))
 def ens : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, o => o
-  | n + 1, x, p, o => if rd x p == 0 then o else ens n x (p + 32) (ent x p o)
--- the lines of the sectors from s to e, up to the end of the directory
+  | n + 1, x, p, o => if rd x p == 0 then o else ens n x (p + 32) (ent 32 x p o)
+-- the entries of the sectors from s to e, up to the end of the directory
 def wr : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, s, e, o => o
   | n + 1, x, s, e, o =>

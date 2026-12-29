@@ -37,7 +37,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type
-`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`.
+`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
 There is no scrolling: an output that is too long ends with how much is missing. Any part can be reached: `tail -n +200 big.txt | head -n 20`, and in a very long line `tail -c +5000 big.txt | head -c 1000`.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.

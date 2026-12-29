@@ -2,30 +2,9 @@
 import ProgramDir
 import Listing
 import Picture
-/-! # nano/dir.lean gives a directory as `listing` says, on every disk, also a damaged one -/
+/-! # nano/dir.lean gives the entries of a directory, on every disk, also a damaged one -/
 namespace Dir
 open Fat
-/-! ## A line -/
-theorem nib : ∀ b : UInt8, (hexd (b.toUInt64 >>> 4)).toUInt8 = hex (b.toNat / 16) ∧ (hexd (b.toUInt64 &&& 15)).toUInt8 = hex (b.toNat % 16) := allBytes (by decide +kernel)
-theorem self : ∀ b : UInt8, (decide (32 < b.toUInt64) && decide (b.toUInt64 < 127) && (b.toUInt64 != 46) && (b.toUInt64 != 47) && (b.toUInt64 != 92)) = decide (32 < b ∧ b < 127 ∧ b ≠ 46 ∧ b ≠ 47 ∧ b ≠ 92) := allBytes (by decide +kernel)
-theorem chr_eq (x : List UInt8) (b : UInt8) (o : List UInt8) : chr x b.toUInt64 o = o ++ byteText b := by
-  unfold chr byteText; rw [self]; simp only [decide_eq_true_eq]
-  split
-  · simp [put]
-  · simp only [put, (nib b).1, (nib b).2]; simp [show txt "\\x" = [92, 120] by decide]
-theorem trim_nil : trim [] = [] := rfl
-theorem trim_cons (d : UInt8) (a : List UInt8) : trim (d :: a) = if trim a = [] ∧ d = 32 then [] else d :: trim a := by
-  unfold trim; rw [List.reverse_cons, List.dropWhile_append]
-  by_cases h : a.reverse.dropWhile (· == 32) = []
-  · by_cases q : d = 32 <;> simp [h, q]
-  · simp [h]
-theorem trim_pre (a : List UInt8) : trim a = a.take (trim a).length ∧ (trim a).length ≤ a.length := by
-  induction a with
-  | nil => simp [trim_nil]
-  | cons d a ih =>
-    rw [trim_cons]; split
-    · simp
-    · simp only [List.length_cons, List.take_succ_cons]; exact ⟨by rw [← ih.1], by omega⟩
 section
 variable (x : List UInt8) (hx : x.length < 2 ^ 42)
 include hx
@@ -36,70 +15,15 @@ theorem head {p : UInt64} {d : UInt8} {a : List UInt8} (h : At x p.toNat (d :: a
   have t := h.sub 1 a.length (by simp; omega)
   rw [List.drop_succ_cons, List.drop_zero, List.take_length] at t
   exact ⟨r, e, by rw [e]; exact t⟩
-theorem nam_eq (a : List UInt8) : ∀ (n : Nat) (i e : UInt64) (o : List UInt8), At x i.toNat a → e.toNat = i.toNat + a.length → a.length ≤ n → nam n x i e o = o ++ a.flatMap byteText := by
-  induction a with
-  | nil => intro n i e o _ h _; have : ¬ i < e := by rw [lt', h]; simp
-           cases n <;> simp [nam, this]
-  | cons d a ih =>
-    intro n i e o h he hn
-    obtain ⟨h1, h2, h3⟩ := head x hx h
-    simp only [List.length_cons] at he hn
-    cases n with
-    | zero => omega
-    | succ n => rw [nam, if_pos (by rw [lt']; omega), h1, chr_eq, ih n _ e _ h3 (by omega) (by omega)]; simp
-theorem las_eq (a : List UInt8) : ∀ (n : Nat) (i e t : UInt64), At x i.toNat a → e.toNat = i.toNat + a.length → a.length ≤ n → (las n x i e t).toNat = if trim a = [] then t.toNat else i.toNat + (trim a).length := by
-  induction a with
-  | nil => intro n i e t _ h _; have : ¬ i < e := by rw [lt', h]; simp
-           cases n <;> simp [las, this, trim_nil]
-  | cons d a ih =>
-    intro n i e t h he hn
-    obtain ⟨h1, h2, h3⟩ := head x hx h
-    simp only [List.length_cons] at he hn
-    cases n with
-    | zero => omega
-    | succ n =>
-      rw [las, if_pos (by rw [lt']; omega), h1, ih n _ e _ h3 (by omega) (by omega), trim_cons]
-      have q : (d.toUInt64 == 32) = decide (d = 32) := by rw [Bool.eq_iff_iff, show (32 : UInt64) = (32 : UInt8).toUInt64 from rfl]; simp only [beq_iff_eq, decide_eq_true_eq, u8c]
-      rw [q]
-      by_cases k : trim a = [] <;> by_cases k2 : d = 32 <;> simp [k, k2, h2] <;> omega
-theorem full_eq (p : UInt64) (e o : List UInt8) (he : e.length = 32) (h : At x p.toNat e) : full x p o = o ++ nameText e := by
-  have b := h.1; rw [he] at b
-  have p8 : (p + 8).toNat = p.toNat + 8 := by rw [ad _ _ (by simp; omega)]; rfl
-  have p11 : (p + 11).toNat = p.toNat + 11 := by rw [ad _ _ (by simp; omega)]; rfl
-  have a1 : At x p.toNat (e.take 8) := by have := h.sub 0 8 (by omega); simpa using this
-  have a2 : At x (p + 8).toNat ((e.drop 8).take 3) := by have := h.sub 8 3 (by omega); rwa [← p8] at this
-  have l1 : (e.take 8).length = 8 := by simp; omega
-  have l2 : ((e.drop 8).take 3).length = 3 := by simp; omega
-  have part : ∀ (q : UInt64) (a : List UInt8), At x q.toNat a → At x q.toNat (trim a) := fun q a k => by
-    have := k.sub 0 (trim a).length (by have := (trim_pre a).2; omega)
-    rw [List.drop_zero, ← (trim_pre a).1] at this; simpa using this
-  have e1 := las_eq x hx _ 8 p (p + 8) p a1 (by rw [l1, p8]) (by omega)
-  have e2 := las_eq x hx _ 3 (p + 8) (p + 11) (p + 8) a2 (by rw [l2, p8, p11]) (by omega)
-  have t1 := (trim_pre (e.take 8)).2; have t2 := (trim_pre ((e.drop 8).take 3)).2
-  unfold full nameText; dsimp only
-  rw [nam_eq x hx _ 8 p _ o (part p _ a1) (by rw [e1]; split <;> simp_all) (by omega)]
-  by_cases k : trim ((e.drop 8).take 3) = []
-  · rw [if_neg (by rw [lt', e2, if_pos k]; omega), if_pos k, List.append_nil]
-  · have : 0 < (trim ((e.drop 8).take 3)).length := List.length_pos_iff.2 k
-    rw [if_pos (by rw [lt', e2, if_neg k]; omega), if_neg k, nam_eq x hx _ 3 _ _ _ (part _ _ a2) (by rw [e2, if_neg k]) (by omega)]; simp [put]
-theorem ent_eq (p : UInt64) (e o : List UInt8) (he : e.length = 32) (h : At x p.toNat e) : ent x p o = o ++ if listed e then lineOf e else [] := by
-  have r0 := h.byte hx 0 (by rw [he]; decide); rw [UInt64.add_zero] at r0
-  have r11 := h.byte hx 11 (by rw [he]; decide)
-  have r28 := h.l4 hx 28 (by rw [he]; decide)
-  simp only [UInt64.reduceToNat] at r0 r11 r28
-  have q : ((e.getD 0 0).toUInt64 == 0xE5) = decide (e.getD 0 0 = 0xE5) := by rw [Bool.eq_iff_iff, show (0xE5 : UInt64) = (0xE5 : UInt8).toUInt64 from rfl]; simp only [beq_iff_eq, decide_eq_true_eq, u8c]
-  unfold ent listed; rw [r0, r11, bit8, bit16, q]
-  by_cases c5 : e.getD 0 0 = 0xE5
-  · simp only [c5]; simp
-  by_cases c8 : e.getD 11 0 &&& 8 = 0
-  · by_cases c16 : e.getD 11 0 &&& 16 = 0
-    · have nd : ¬ isDir e := fun k => k c16
-      rw [if_neg (by simpa using c5), if_pos (by simpa using c8), if_pos (by simpa using c16), if_pos (by simpa using ⟨c5, c8⟩), full_eq x hx p e _ he h, dec20, r28, lineOf, if_neg nd]
-      simp [put, show txt " " = [32] by decide]
-    · have nd : isDir e := c16
-      rw [if_neg (by simpa using c5), if_pos (by simpa using c8), if_neg (by simpa using c16), if_pos (by simpa using ⟨c5, c8⟩), full_eq x hx p e _ he h, lineOf, if_pos nd]
-      simp [put, show txt "dir " = [100, 105, 114, 32] by decide, show txt "/" = [47] by decide]
-  · rw [if_neg (by simpa using c5), if_neg (by simpa using c8), if_neg (by simpa using fun _ => c8)]; simp
+theorem ent_eq (n : Nat) : ∀ (p : UInt64) (e o : List UInt8), e.length = n → At x p.toNat e → ent n x p o = o ++ e := by
+  induction n with
+  | zero => intro p e o h _; have : e = [] := List.eq_nil_of_length_eq_zero h
+            subst this; simp [ent]
+  | succ n ih =>
+    intro p e o h ha
+    cases e with
+    | nil => simp at h
+    | cons b e => obtain ⟨h1, _, h3⟩ := head x hx ha; rw [ent, h1, ih _ e _ (by simpa using h) h3]; simp [put]
 end
 /-! ## The entries of a sector, and of sectors -/
 def live (e : List UInt8) : Bool := e.getD 0 0 != 0
@@ -107,14 +31,13 @@ def cut (l : List UInt8) (n : Nat) : List (List UInt8) := (List.range n).map fun
 theorem cut_succ (l : List UInt8) (n : Nat) : cut l (n + 1) = l.take 32 :: cut (l.drop 32) n := by
   unfold cut; rw [List.range_succ_eq_map, List.map_cons, List.map_map, Nat.mul_zero, List.drop_zero]; congr 1
   exact List.map_congr_left fun i _ => by simp only [Function.comp, List.drop_drop]; congr 2; omega
-theorem text_append (a b : List (List UInt8)) : text (a ++ b) = text a ++ text b := by simp [text]
 section
 variable (x : List UInt8) (hx : x.length < 2 ^ 42)
 include hx
 theorem ens_eq (n : Nat) : ∀ (p : UInt64) (l o : List UInt8), l.length = 32 * n → At x p.toNat l →
-    ens n x p o = o ++ text ((cut l n).takeWhile live) ∧ (zer n x p == 1) = !(cut l n).all live := by
+    ens n x p o = o ++ ((cut l n).takeWhile live).flatten ∧ (zer n x p == 1) = !(cut l n).all live := by
   induction n with
-  | zero => intro p l o _ _; simp [ens, zer, cut, text]
+  | zero => intro p l o _ _; simp [ens, zer, cut]
   | succ n ih =>
     intro p l o h1 h2
     have b := h2.1
@@ -128,13 +51,12 @@ theorem ens_eq (n : Nat) : ∀ (p : UInt64) (l o : List UInt8), l.length = 32 * 
     simp only [UInt64.reduceToNat] at r0
     have q : (rd x p == 0) = !live (l.take 32) := by
       rw [r0, live, Bool.eq_iff_iff, show (0 : UInt64) = (0 : UInt8).toUInt64 from rfl]; simp only [beq_iff_eq, u8c, Bool.not_eq_true', bne_eq_false_iff_eq]
-    rw [cut_succ, ens, zer, q, ent_eq x hx p _ o e32 a0]
+    rw [cut_succ, ens, zer, q, ent_eq x hx 32 p _ o e32 a0]
     cases k : live (l.take 32) with
-    | false => simp [k, text]
+    | false => simp [k]
     | true =>
       simp only [Bool.not_true, Bool.false_eq_true, if_false, List.takeWhile_cons, k, if_true, List.all_cons, Bool.true_and, (next _).1, (next []).2, and_true]
-      rw [show l.take 32 :: (cut (l.drop 32) n).takeWhile live = [l.take 32] ++ (cut (l.drop 32) n).takeWhile live from rfl, text_append, ← List.append_assoc]; congr 2
-      cases q2 : listed (l.take 32) <;> simp [text, q2]
+      simp
 end
 theorem while_append {A : Type} (p : A → Bool) (a b : List A) : (a ++ b).takeWhile p = if a.all p then a ++ b.takeWhile p else a.takeWhile p := by
   induction a with
@@ -150,9 +72,9 @@ variable (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List 
 include hD hp hl hr hq hx in
 theorem zs_eq (total : Nat) (ht : total < 2 ^ 32) (e : UInt64) (he : e.toNat ≤ total) (n : Nat) : ∀ s : UInt64, e.toNat ≤ s.toNat + n →
     let es := (List.range' s.toNat (e.toNat - s.toNat)).flatMap fun s => entries (D s)
-    Wants read total (zs n x s e) ∨ ((zs n x s e).toNat = (if es.all live then 3 else 2) ∧ ∀ o, wr n x s e o = o ++ text (es.takeWhile live)) := by
+    Wants read total (zs n x s e) ∨ ((zs n x s e).toNat = (if es.all live then 3 else 2) ∧ ∀ o, wr n x s e o = o ++ (es.takeWhile live).flatten) := by
   induction n with
-  | zero => intro s h; rw [show e.toNat - s.toNat = 0 by omega]; exact .inr ⟨rfl, fun o => by simp [wr, text]⟩
+  | zero => intro s h; rw [show e.toNat - s.toNat = 0 by omega]; exact .inr ⟨rfl, fun o => by simp [wr]⟩
   | succ n ih =>
     intro s h
     dsimp only; rw [zs]; simp only [wr]
@@ -178,9 +100,9 @@ theorem zs_eq (total : Nat) (ht : total < 2 ^ 32) (e : UInt64) (he : e.toNat ≤
           simp only [Bool.not_true, Bool.false_eq_true, if_false, if_true, Bool.true_and, tw]
           rcases next with w | ⟨w1, w2⟩
           · exact .inl w
-          · exact .inr ⟨w1, fun o => by rw [w2, text_append, List.append_assoc]⟩
+          · exact .inr ⟨w1, fun o => by rw [w2, List.flatten_append, List.append_assoc]⟩
     · rw [if_neg (fun k => c ((lt' _ _).1 k)), show e.toNat - s.toNat = 0 by omega]; simp only [if_neg (fun k => c ((lt' _ _).1 k))]
-      exact .inr ⟨rfl, fun o => by simp [text]⟩
+      exact .inr ⟨rfl, fun o => by simp⟩
 variable (b : UInt64) (hb : At x b.toNat (D 0)) (V : Vol) (hV : vol (D 0) = some V)
 include hD hp hl hr hq hx hb hV in
 theorem di_eq (n : Nat) : ∀ (names : List (List UInt8)) (q c : UInt64), names.length < n → (∀ a ∈ names, a.length = 11) → At x q.toNat names.flatten → q.toNat + 11 * names.length = (hd x).toNat → c.toNat < 2 ^ 33 →
@@ -218,7 +140,7 @@ theorem di_eq (n : Nat) : ∀ (names : List (List UInt8)) (q c : UInt64), names.
           · simp only [hdir, not_false_eq_true, decide_true, if_true, if_false]; exact .inr rfl
 include hD hp hl hr hq hx hb hV in
 theorem cl_eq (n : Nat) : ∀ (c : UInt64) (o : List UInt8), (∃ s, cl n x b c o = 1 :: be4 s ∧ s ∉ read ∧ s < total D) ∨
-    match all D V n c.toNat with | none => cl n x b c o = [0] | some es => cl n x b c o = o ++ text es := by
+    match all D V n c.toNat with | none => cl n x b c o = [0] | some es => cl n x b c o = o ++ es.flatten := by
   obtain ⟨h1, -, -, htop, -, h0, h0', h5, h6, -, h7⟩ := disk D hD x hx b hb V hV
   induction n with
   | zero => intro c o; exact .inr rfl
@@ -252,23 +174,23 @@ theorem cl_eq (n : Nat) : ∀ (c : UInt64) (o : List UInt8), (∃ s, cl n x b c 
             by_cases z : 0x0FFFFFF8 ≤ after D V c.toNat
             · rw [if_neg (by rw [lt', s2]; simp; omega), if_pos (.inr z)]; exact .inr rfl
             · rw [if_pos (by rw [lt', s2]; simp; omega), if_neg (by simpa using z)]
-              have := ih (nx x b c >>> 2) (o ++ text ((clusterEntries D V c.toNat).takeWhile live)); rw [s2] at this
+              have := ih (nx x b c >>> 2) (o ++ ((clusterEntries D V c.toNat).takeWhile live).flatten); rw [s2] at this
               rcases this with t | t
               · exact .inl t
               · refine .inr ?_
                 cases hA : all D V n (after D V c.toNat) with
                 | none => rw [hA] at t; exact t
-                | some es => rw [hA] at t; dsimp only [Option.map_some]; rw [text_append, ← List.append_assoc]; exact t
+                | some es => rw [hA] at t; dsimp only [Option.map_some]; rw [List.flatten_append, ← List.append_assoc]; exact t
     · rw [if_neg k, if_neg k]; exact .inr rfl
 end
-/-- One start of the program with sectors of the disk `D`: it wants a sector that it does not have and that lies on the disk, or it says what `listing` says. -/
+/-- One start of the program with sectors of the disk `D`: it wants a sector that it does not have and that lies on the disk, or it gives the entries. -/
 theorem step_eq (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List (List UInt8)) (hp : ∀ a ∈ path, a.length = 11) (hl : path.length < 256)
     (read : List Nat) (hr : ∀ s ∈ read, s < 2 ^ 32) (hx : (ask D path read).length < 2 ^ 42) :
-    (∃ s, m (ask D path read) = 1 :: be4 s ∧ s ∉ read ∧ (s = 0 ∨ s < total D)) ∨ match listing D path with | none => m (ask D path read) = [0] | some t => m (ask D path read) = 2 :: t := by
+    (∃ s, m (ask D path read) = 1 :: be4 s ∧ s ∉ read ∧ (s = 0 ∨ s < total D)) ∨ match inside D path with | none => m (ask D path read) = [0] | some es => m (ask D path read) = 2 :: es.flatten := by
   generalize hq : ask D path read = x at *
   have hq := hq.symm
   obtain ⟨d1, -, d3⟩ := hd_eq D path hp hl read x hq
-  rw [m, listing]; dsimp only
+  rw [m, inside]; dsimp only
   rcases sec_eq D hD path hp hl read hr x hq hx 0 with ⟨h1, h2⟩ | ⟨h1, hb⟩
   · rw [if_pos (by rw [eq', h1]; rfl)]; exact .inl ⟨0, by rw [p4_eq x _ _ 0 rfl]; rfl, h2, .inl rfl⟩
   · rw [if_neg (by rw [eq']; simp; omega), good_eq D hD x hx _ hb]
@@ -303,19 +225,19 @@ theorem step_eq (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path 
           · refine .inr ?_
             cases hA : all D V 4096 c with
             | none => rw [hA] at t; exact t
-            | some es => rw [hA] at t; dsimp only [Option.map_some]; rw [t]; rfl
+            | some es => rw [hA] at t; dsimp only; rw [t]; rfl
 /-- What start/find.h does: start the program, read the sector it wants, start it again, at most `n` times. `none`: not finished. -/
-def around (D : Nat → List UInt8) (path : List (List UInt8)) : Nat → List Nat → Option (Option Text)
+def around (D : Nat → List UInt8) (path : List (List UInt8)) : Nat → List Nat → Option (Option (List UInt8))
   | 0, _ => none
   | n + 1, sofar => match m (ask D path sofar) with
     | [1, a, b, c, d] => around D path n (sofar ++ [nr a b c d])
     | 2 :: t => some (some t)
     | _ => some none
-/-- **`dir`, started again with each sector it wants, gives the directory as `listing` says, or says that there is none:** for every disk, also a damaged one, and every path, after at most as many starts as the disk has sectors, and two. -/
+/-- **`dir`, started again with each sector it wants, gives the entries of the directory, `inside`, or says that there is none:** for every disk, also a damaged one, and every path, after at most as many starts as the disk has sectors, and two. -/
 theorem dir_shows (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (path : List (List UInt8)) (hp : ∀ a ∈ path, a.length = 11) (hl : path.length < 256) :
-    around D path (total D + 2) [] = some (listing D path) := by
+    around D path (total D + 2) [] = some ((inside D path).map List.flatten) := by
   have ht : total D < 2 ^ 32 := le_lt _ 4 _
-  have go : ∀ (n : Nat) (read : List Nat), read.Nodup → (∀ s ∈ read, s < total D + 1) → total D + 2 ≤ n + read.length → around D path n read = some (listing D path) := by
+  have go : ∀ (n : Nat) (read : List Nat), read.Nodup → (∀ s ∈ read, s < total D + 1) → total D + 2 ≤ n + read.length → around D path n read = some ((inside D path).map List.flatten) := by
     intro n
     induction n with
     | zero => intro read h1 h2 h3; have := below _ read h1 h2; omega
@@ -337,35 +259,11 @@ theorem dir_shows (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (pat
         intro t h; rw [List.mem_append, List.mem_singleton] at h; rcases h with h | rfl
         · exact h2 t h
         · omega
-      · cases hL : listing D path with
+      · cases hL : inside D path with
         | none => rw [hL] at w; dsimp only at w; rw [w]; rfl
         | some t => rw [hL] at w; dsimp only at w; rw [w]; rfl
   exact go _ [] List.nodup_nil (by simp) (by simp)
-/-! ## What the text tells -/
-theorem byteText_eq : ∀ b : UInt8, byteText b ≠ [] ∧ ∀ c ∈ byteText b, 32 < c ∧ c < 127 ∧ c ≠ 46 ∧ c ≠ 47 := allBytes (by decide +kernel)
-theorem name_visible (e : List UInt8) : ∀ c ∈ nameText e, 32 < c ∧ c < 127 := by
-  intro c hc; unfold nameText at hc; dsimp only at hc
-  have part : ∀ l : Text, c ∈ l.flatMap byteText → 32 < c ∧ c < 127 := fun l h => by obtain ⟨b, _, h⟩ := List.mem_flatMap.1 h; have := (byteText_eq b).2 c h; exact ⟨this.1, this.2.1⟩
-  rcases List.mem_append.1 hc with h | h
-  · exact part _ h
-  · split at h
-    · simp at h
-    · rcases List.mem_cons.1 h with rfl | h
-      · decide
-      · exact part _ h
-/-- **A line for each entry:** whatever bytes a name has, its line has one newline, the last byte, and otherwise only visible characters and one space. -/
-theorem line_visible (e : List UInt8) : ∃ t, lineOf e = t ++ [10] ∧ ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
-  refine ⟨_, rfl, fun c hc => ?_⟩
-  have nm : c ∈ nameText e → 32 ≤ c ∧ c < 127 := fun h => ⟨UInt8.le_of_lt (name_visible e c h).1, (name_visible e c h).2⟩
-  split at hc
-  · simp only [List.mem_append] at hc; rcases hc with (h | h) | h
-    · exact (by decide : ∀ c ∈ txt "dir ", 32 ≤ c ∧ c < 127) c h
-    · exact nm h
-    · exact (by decide : ∀ c ∈ txt "/", 32 ≤ c ∧ c < 127) c h
-  · simp only [List.mem_append] at hc; rcases hc with (h | h) | h
-    · have := digits_small _ c h; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
-    · exact (by decide : ∀ c ∈ txt " ", 32 ≤ c ∧ c < 127) c h
-    · exact nm h
+/-! ## Nothing is missing -/
 theorem pick_live (name : List UInt8) (l : List (List UInt8)) : pick name l = pick name (l.takeWhile live) ∨ (pick name l = .stop ∧ pick name (l.takeWhile live) = .on) := by
   induction l with
   | nil => exact .inl rfl
