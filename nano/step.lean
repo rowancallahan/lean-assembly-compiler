@@ -168,7 +168,7 @@ def done (x : List UInt8) (s d i e g : UInt64) : List UInt8 :=
 def dirs : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, o => o
   | n + 1, x, p, o =>
-    if rd x p == 1 then (if rd x (after x p - 1) == 46 then dirs n x (after x p) (copy (len' x) x p (after x p) o) else dirs n x (after x p) (put (copy (len' x) x p (after x p) o) 47)) else
+    if rd x p == 1 then (if rd x (after x p - 1) == 47 then dirs n x (after x p) (copy (len' x) x p (after x p) o) else dirs n x (after x p) (put (copy (len' x) x p (after x p) o) 47)) else
     if rd x p == 2 then dirs n x (after x p) (copy (len' x) x p (after x p) o) else o
 def ls (x : List UInt8) (s n d q : UInt64) : List UInt8 :=
   let o := put (put (put (put (top x s (rd x (s + 2)) (rd x (s + 3)) (ask x 4 0 [])) 3) 99) 97) 116;

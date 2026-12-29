@@ -25,7 +25,7 @@ def zs : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 def hexd (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
 -- a byte of a name: visible, and not one of . / \ : itself; else \x and two digits
 def chr (x : List UInt8) (b : UInt64) (o : List UInt8) : List UInt8 :=
-  if 32 < b && b < 127 && b != 45 && b != 47 && b != 92 then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
+  if 32 < b && b < 127 && b != 46 && b != 47 && b != 92 then put o b else put (put (put (put o 92) 120) (hexd (b >>> 4))) (hexd (b &&& 15))
 -- where the spaces at the end of i .. e - 1 begin
 def las : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, t => t
@@ -40,8 +40,8 @@ def full (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   if p + 8 < e then nam 3 x (p + 8) e (put q 46) else q
 -- the line of the entry at p; nothing for a deleted one, a label and a piece of a long name
 def ent (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
-  if rd x p == 0xE4 then o else
-  if rd x (p + 11) &&& 9 == 0 then
+  if rd x p == 0xE5 then o else
+  if rd x (p + 11) &&& 8 == 0 then
     (if rd x (p + 11) &&& 16 == 0 then put (full x p (put (dec 20 x (l4 x (p + 28)) o) 32)) 10
      else put (put (full x p (put (put (put (put o 100) 105) 114) 32)) 47) 10)
   else o
@@ -66,7 +66,7 @@ def cl : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
       if r == 2 then wr 128 x s (s + spc x b) o else
       if r == 3 then
         (let k := nx x b c;
-         if k &&& 3 == 0 then (if k >>> 2 < 0x0FFFFFFF then cl n x b (k >>> 2) (wr 128 x s (s + spc x b) o) else wr 128 x s (s + spc x b) o)
+         if k &&& 3 == 0 then (if k >>> 2 < 0x0FFFFFF8 then cl n x b (k >>> 2) (wr 128 x s (s + spc x b) o) else wr 128 x s (s + spc x b) o)
          else p4 x (put [] 1) (k >>> 2))
       else p4 x (put [] 1) (r >>> 2)
     else put [] 0
