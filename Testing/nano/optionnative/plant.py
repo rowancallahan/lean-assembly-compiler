@@ -14,6 +14,7 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "arity": ("TypSpec", " ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i", ""),
  "hide": ("TypSpec", "if okVar ss a && (pieces x.tail).length == 1 then", "if (pieces x.tail).length == 1 then"),
  "field0": ("TypSpec", "let l := if s.ctrs = [] then s.flds else s.flds.tail\n", "let l := s.flds\n"),
+ # OPTION, WITH THE REPAIR OF `zeroW`: add here  "zeros": ("TypSpec", <a line of the repaired `zeroW`>, <the old one: UInt64 zeros for every field that is left out>),  ../deadarm/deadarm.py must find it (`rules` below)
  "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none")}
 CODE = {"row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
  "zero": ("Typ", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 0 o)")}
@@ -29,6 +30,8 @@ def build(n, exe, src, f, a, b):
     r = subprocess.run(["lake", "build", exe], cwd=D + "/pkg", capture_output=True, text=True); assert r.returncode == 0, (n, r.stdout[-1500:]); return D, f"{D}/pkg/.lake/build/bin/{exe}"
 def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
+    if n == "zeros":   # only Lean's verdict on arms that never run can show it
+        q = subprocess.run([sys.executable, H + "/../deadarm/deadarm.py", ck, "-", D + "/z", "0"], capture_output=True, text=True); assert q.returncode == 0 or "WRONG ACCEPT (" in q.stdout, q.stderr[-1500:]; return "found by deadarm.py" if q.returncode else None
     for a in (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
         q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
         if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"

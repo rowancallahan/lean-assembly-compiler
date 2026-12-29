@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """deadarm.py NANORUN B2 DIR [EVERY [FROM]] : a value of the type F used as a value of the type T in an arm that never runs (or does: `some`, `sum live`), against REAL Lean.  UNPROVEN test glue.
-B2: a B2.bin or a commit.  EVERY = 0, the gate's set (under a minute): every way x every field type, wanted as UInt64 and as its own type, as the def's result, and every 997th of all.  In a dead arm no wrong OUTPUT can show that a type was not checked, so only Lean's verdict can.  The programs are written from Lean's typing rules, not from nano's:
+B2: a B2.bin or a commit.  EVERY = 0, the gate's set (about a minute): every way x every field type, wanted as UInt64 and as its own type, as the def's result; every field type x every use, the ways to an absent payload in turn; every 3001st of all.
+B2 = `-`: NANORUN is numrule/check.lean's program, nano's rules (for planted mistakes: optionnative/plant.py, `zeros`).  In a dead arm no wrong OUTPUT can show that a type was not checked, so only Lean's verdict can.  The programs are written from Lean's typing rules, not from nano's:
 field type F (and for the structure Q the type of its own field) x use (with the type T that it wants) x way to the arm x alias.  nano accepts => Lean accepts, with the same bytes on 4 inputs.  Exit 1 otherwise.
 EVERY: every n-th combination from FROM on; WAYS="none;some": only these ways (CARS, ALIASES, USES the same).  First finding, 2026-12-29 (the coordinator's fuzzer): `structure B where b : Nat; n : UInt64`, `let q : Option B := none; match q with | none => 1 | some r => r.b` in a UInt64 def."""
 import collections, os, re, subprocess, sys
@@ -52,12 +53,20 @@ def program(c):
 ALL = [(p, u, t, w, car, al) for p in PATH for u in USE for t in USE[u][0] for w in WAY for car in CAR for al in ALIAS if not (p[1] == "!n" and car == "direct")]
 for j, k in ((3, "WAYS"), (4, "CARS"), (5, "ALIASES"), (1, "USES")):   # only these, separated by `;`
     if k in os.environ: ALL = [c for c in ALL if c[j] in os.environ[k].split(";")]
+ABSENT = ["none", "none, some first", "none, alias", "if none none", "none in a field", "sum .no", "sum const", "sum other"]   # the payload is not there: its words are zeros that nano writes
+def PAIRS():
+    """each field type (and path) x each use, wanted as UInt64 where the use has it"""
+    P = [(p, u) for p in PATH for u in USE]; L = [(p, u, "U64" if "U64" in USE[u][0] else USE[u][0][0], ABSENT[i % len(ABSENT)], "field", "") for i, (p, u) in enumerate(P)]; assert set(L) <= set(ALL) and len(set(L)) == len(PATH) * len(USE); return L
 def lean(f, s): open(f, "w").write(s); r = subprocess.run(["lean", "-DmaxErrors=1000000", "-Dlinter.all=false", f], capture_output=True, text=True); assert r.returncode in (0, 1), r.stderr; return r.stdout
 def ns(i, t): return f"namespace N{i}\n{t}\nexample : _root_.List _root_.UInt8 → _root_.List _root_.UInt8 := m\nend N{i}\n"
 def comp(n, f, o): r = subprocess.run([NR, n, f, o, "1900"], capture_output=True, text=True); return r
 def job(z):
     k0, T = z; f = f"{W}/{k0}"; ok = []
-    for i, t in enumerate(T):   # nano: the binary, and what its code computes
+    if B2 == "-":
+        for i, t in enumerate(T): open(f"{W}/p{k0 + i}", "w").write(t)
+        open(f + ".list", "w").write("".join(f"{W}/p{k0 + i}\n" for i in range(len(T)))); open(f + ".ins", "w").write("".join(f"{a} {b}\n" for a, b in IN))
+        ok = [l.split(" ", 1)[1].strip() for l in subprocess.run([NR, f + ".list", f + ".ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(ok) == len(T); ok = [v[5:] if v.startswith("ok = ") else None for v in ok]
+    for i, t in enumerate(T if B2 != "-" else []):   # nano: the binary, and what its code computes
         p = f"{W}/p{k0 + i}"; open(p, "w").write(t); r = comp(B2, p, p + ".bin"); assert r.returncode == 0, (p, r.stderr); c = open(p + ".bin", "rb").read()
         if not c: ok.append(None); continue
         v = []
@@ -75,9 +84,9 @@ def job(z):
     assert set(L) == set(good), (f, set(good) ^ set(L)); return [(L.get(i), ok[i]) for i in range(len(T))]
 if __name__ == "__main__":
     from accept_cmp import comp as commit
-    NR, W = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[3]); B2 = commit(sys.argv[2], "b2"); E = int(sys.argv[4]) if sys.argv[4:] else 1; F0 = int(sys.argv[5]) if sys.argv[5:] else 0; os.makedirs(W, exist_ok=True)
+    NR, W = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[3]); B2 = "-" if sys.argv[2] == "-" else commit(sys.argv[2], "b2"); E = int(sys.argv[4]) if sys.argv[4:] else 1; F0 = int(sys.argv[5]) if sys.argv[5:] else 0; os.makedirs(W, exist_ok=True)
     BASE = [c for c in ALL if c[1] == "result" and c[2] in ("U64", c[0][2]) and c[4] == "field" and c[5] == ""]; assert E or len(BASE) == len(WAY) * (2 * len(PATH) - 6)
-    I = ALL[F0::E] if E else list(dict.fromkeys(BASE + ALL[::997])); T = [program(c) for c in I]
+    I = ALL[F0::E] if E else list(dict.fromkeys(BASE + PAIRS() + ALL[::3001])); T = [program(c) for c in I]
     with Pool(int(os.environ.get("J", 4))) as p: R = [x for l in p.map(job, [(k, T[k:k + B]) for k in range(0, len(T), B)], chunksize=1) for x in l]
     n = collections.Counter(); show = collections.Counter(); shapes = collections.Counter()
     for c, t, (l, v) in zip(I, T, R):
