@@ -34,8 +34,15 @@ def build():
     (O / "why.bin").write_bytes(c); (O / "why.x86").write_bytes(native("jx.x86", c)[1])
     print(f"why.bin: {len(c)} bytes, the compiler: {(V / 'B2.bin').stat().st_size}")
 
+def run(code, b):
+    "native; with more memory in nanorun if the 896 MB of the native runner are not enough"
+    s, o = native(code + ".x86", b)
+    if s != -1: return s, o
+    f = O / f"big{os.getpid()}"; f.write_bytes(b); c = V / "B2.bin" if code == "B2" else O / (code + ".bin")
+    p = subprocess.run([O / "nanorun", c, f, f"{f}.out", "1900"], capture_output=True, text=True); m = re.search(r"a0 = (-?\d+)", p.stderr); assert m and int(m[1]) != -1, (code, p.stderr[-200:])
+    return int(m[1]), Path(f"{f}.out").read_bytes()
 def verdict(b):
-    s, c = native("B2.x86", b); r, w = native("why.x86", b)
+    s, c = run("B2", b); r, w = run("why", b)
     return s, bool(c), r, w.decode(errors="replace")
 def one(f): return verdict(Path(f).read_bytes())
 def lineno(w):
@@ -46,7 +53,9 @@ def plant(a):
     "one mistake in the text t: (kind, text, line of the mistake, first and last line of its declaration)"
     f, seed = a; r = random.Random(seed); t = Path(f).read_text()
     ds = [m.start() for m in START.finditer(t)] + [len(t)]; k = r.randrange(len(ds) - 1)
-    a, b = ds[k], ds[k + 1]; d = t[a:b]; h = re.search(r":=|\n *\|", d); h = h.end() if h else 0
+    a, b = ds[k], ds[k + 1]; d = t[a:b]
+    if not d.startswith("def"): return None  # another name in a type is no mistake there, only where it is used
+    h = re.search(r":=|\|", d); h = h.end() if h else 0
     noc = re.sub(r"--[^\n]*|/-.*?-/", lambda m: re.sub(r"[^\n]", "\x01", m[0]), d, flags=re.S)
     def spots(p): return [m for m in re.finditer(p, noc) if m.start() >= h]
     word = r"(?<![\w.«'])[a-z][\w']*(?![\w'])"; kw = "if then else let have match with fun rd len put bnew bsize bget bset bpush true false some none"
