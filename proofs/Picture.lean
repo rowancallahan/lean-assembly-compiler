@@ -83,9 +83,41 @@ theorem draw_fits (t : Text) : ∀ p, Fits (draw p t) := by
       | cons c t => rw [last_append _ _ (draw_ne _ c t)]; exact (ih _).2
 theorem fits_tail (c : List Cell) (a : UInt8) (h : Fits c) (ha : Good ⟨a, true⟩) : Fits (c ++ [⟨a, true⟩]) :=
   ⟨fun b hb => by rcases List.mem_append.1 hb with hb | hb; exact h.1 b hb; simp at hb; subst hb; exact .inr ha, by simp [space]⟩
+/-- the cells in front of the cursor -/
+def front (t : Text) : List Cell := (draw 0 (t ++ txt "_")).dropLast
+theorem draw_under (t : Text) : ∀ p, (draw p (t ++ [95])).getLast? = some ⟨95, false⟩ := by
+  induction t with
+  | nil => intro p; simp [draw]
+  | cons b t ih => intro p; rw [List.cons_append, draw_cons, last_append _ _ (fun q => by have := ih (p + (group p b ((t ++ [95]).any (· ≠ 32))).length); rw [q] at this; simp at this)]; exact ih _
+theorem front_eq (t : Text) : draw 0 (t ++ [95]) = front t ++ [⟨95, false⟩] := by
+  have h := draw_under t 0
+  obtain ⟨u, q⟩ := List.getLast?_eq_some_iff.1 h
+  rw [front, show txt "_" = [95] by decide, q, List.dropLast_concat]
+theorem draw_last (t : Text) : ∀ p, (draw p t).getLast? ≠ some ⟨95, true⟩ := by
+  have hx : ∀ k : Fin 16, hex k.1 ≠ 95 := by decide
+  have one : ∀ p b m, (group p b m).getLast? ≠ some ⟨95, true⟩ := by
+    intro p b m; unfold group; split
+    · simp
+    · unfold marks; split
+      · simp [show txt ">" = [62] by decide]
+      · split
+        · decide
+        · split
+          · decide
+          · have := hx ⟨b.toNat % 16, Nat.mod_lt _ (by decide)⟩; simpa using this
+  induction t with
+  | nil => intro p; simp [draw]
+  | cons b t ih =>
+    intro p; rw [draw_cons]; cases t with
+    | nil => simpa [draw] using one p b _
+    | cons c t => rw [last_append _ _ (draw_ne _ c t)]; exact ih _
 theorem cells_fit (l : Line) : Fits l.cells := by
   match l with
-  | .typing t => exact fits_tail _ _ (draw_fits t 0) (by unfold Good; decide)
+  | .typing t =>
+    refine ⟨fun a ha => ?_, by simp [Line.cells, space]⟩
+    rcases List.mem_append.1 ha with ha | ha
+    · exact (draw_fits _ 0).1 a (List.dropLast_subset _ ha)
+    · simp at ha; subst ha; exact .inr (by unfold Good; decide)
   | .typed t => exact draw_fits t 0
   | .message t => exact draw_fits t 0
   | .output t true => exact draw_fits t 0
@@ -225,12 +257,13 @@ theorem line_inj (l l' : Line) (h1 : l.bar = l'.bar) (h2 : l.cells = l'.cells) :
   have key : ∀ (t t' : Text) (r r' : List Cell), Tail r → Tail r' → draw 0 t ++ r = draw 0 t' ++ r' → t = t' ∧ r = r' := fun t => draw_inj t 0
   have n : Tail [] := .inl rfl
   have key0 : ∀ t t' : Text, draw 0 t = draw 0 t' → t = t' := fun t t' q => (key t t' [] [] n n (by simpa using q)).1
-  have c : Tail [⟨95, true⟩] := .inr (.inl rfl)
   have m : Tail [⟨37, true⟩] := .inr (.inr rfl)
   cases l <;> cases l' <;> simp only [Line.bar, reduceCtorEq] at h1
-  · simp only [Line.cells, e1] at h2; rw [(key _ _ _ _ c c h2).1]
-  · simp only [Line.cells, e1] at h2; have := (key _ _ _ [] c n (by simpa using h2)).2; simp at this
-  · simp only [Line.cells, e1] at h2; have := (key _ _ [] _ n c (by simpa using h2)).2; simp at this
+  · simp only [Line.cells, e1] at h2; have q := List.append_cancel_right h2
+    rename_i t t'; have q : front t = front t' := q
+    have := key0 (t ++ [95]) (t' ++ [95]) (by rw [front_eq t, front_eq t', q]); rw [List.append_cancel_right this]
+  · simp only [Line.cells, e1] at h2; exact absurd (by rw [← h2]; simp) (draw_last _ 0)
+  · simp only [Line.cells, e1] at h2; exact absurd (by rw [h2]; simp) (draw_last _ 0)
   · simp only [Line.cells] at h2; rw [key0 _ _ h2]
   · rename_i t e t' e'; cases e <;> cases e' <;> simp only [Line.cells, e2] at h2
     · rw [(key _ _ _ _ m m h2).1]

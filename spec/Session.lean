@@ -67,10 +67,10 @@ def parse (l : Text) : Option (List Command) :=
 /-- What a tool is given: its words, files, and a text; and what it answers: a status and its output. -/
 abbrev Tool := List Text → List Text → Text → UInt8 × Text
 def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
-  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "wc", Tool.wc.spec)]
+  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
-def sayTools : Text := txt ": no such tool; there are cat echo grep head ls sort wc"
-def sayFile : Text := txt ": no such file, or damaged"
+def sayTools : Text := txt ": no such tool; there are cat echo grep head ls sort tail wc"
+def sayFile : Text := txt ": not there, or damaged; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes"
 def limit : Nat := 900000
@@ -92,13 +92,18 @@ def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 ×
     else need.map (tool c.args [])
   if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)
 /-- `ls DIR ..` stands for `cat DIR/ ..`, and `ls` for `cat /`: what the disk has at a path that ends in `/` is the directory as text. -/
-def meant (c : Command) : Command := if c.tool ≠ txt "ls" then c else
+def listed (c : Command) : Command :=
   { c with tool := txt "cat", args := (if c.args = [] then [[]] else c.args).map fun a => if a.getLast? = some 47 then a else a ++ [47] }
+/-- What a command means. `first`: there is no `|` before it. Then a tool that needs an input, and has no `<`, takes its last word as the file: `grep rent notes.txt`. -/
+def meant (first : Bool) (c : Command) : Command :=
+  if c.tool = txt "ls" then listed c
+  else if first ∧ c.file = none ∧ c.tool ≠ txt "cat" ∧ c.tool ≠ txt "echo" ∧ c.args ≠ [] then { c with args := c.args.dropLast, file := c.args.getLast? }
+  else c
 /-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/
 def run (D : Disk) (before : Option Text) : List Command → Except Text (Text × Text)
   | [] => .ok (before.getD [], [])
   | c0 :: l => do
-    let c := meant c0
+    let c := meant before.isNone c0
     let (s, out) ← run1 D before c
     let (last, said) ← run D (some out) l
     .ok (last, (if s = 0 then [] else [32] ++ c.tool ++ [32] ++ digits s.toNat) ++ said)
@@ -120,7 +125,7 @@ def draw (p : Nat) : Text → List Cell
     let c := if 32 < b ∧ b < 127 ∨ b = 32 ∧ t.any (· ≠ 32) then [⟨b, false⟩] else (marks p b).map (⟨·, true⟩)
     c ++ draw (p + c.length) t
 def Line.cells : Line → List Cell
-  | .typing t => draw 0 t ++ [⟨'_'.toUInt8, true⟩]        -- the cursor
+  | .typing t => (draw 0 (t ++ txt "_")).dropLast ++ [⟨'_'.toUInt8, true⟩]  -- the cursor; a space in front of it is none at the end
   | .typed t | .message t | .output t true => draw 0 t
   | .output t false => draw 0 t ++ [⟨'%'.toUInt8, true⟩]  -- no newline at the end
   | .more l b => draw 0 (digits l ++ txt " more lines, " ++ digits b ++ txt " bytes")

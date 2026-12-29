@@ -63,7 +63,7 @@ def one(i):
     for k in range(rows):
         q = s[k * z // rows:(k + 1) * z // rows]
         if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))
-    exp = [(path if cmd != "cat /" else "/").encode() + b": no such file, or damaged"] if want is None else want.split(b"\n")[:-1]
+    exp = [(path if cmd != "cat /" else "/").encode() + b": not there, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
     return bool(want) if got == exp else (i, cmd, got, exp)
 if __name__ == "__main__":
     O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; BASE = []

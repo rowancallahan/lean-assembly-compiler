@@ -12,7 +12,7 @@ typedef unsigned char u8; typedef unsigned u32; typedef unsigned long u64;
 #define IN ((u8 *)0x81000000UL)
 #define OUT ((u8 *)0x82000000UL)
 #include "../start/loop.h"
-static struct { u8 *p; long n; } prog[10]; static const char *files; static u32 size;
+static struct { u8 *p; long n; } prog[11]; static const char *files; static u32 size;
 static u64 run(int k, u64 n) {
   static int now = -1; if (k != now) memcpy(CODE, prog[k].p, prog[k].n), now = k; MUST(n <= 1 << 20);
   register long rdi __asm__("rdi") = (long)IN, rsi __asm__("rsi") = n, rdx __asm__("rdx") = 0x88000000, r8 __asm__("r8") = (long)OUT; long top = 0xC0000000, entry = (long)CODE;
@@ -32,9 +32,9 @@ static long long file(const u8 *path, u32 n, u32 most, u8 *to) {
 static void show(const u8 *p) { MUST(fwrite(p, 1, size, stdout) == size); }
 static u8 key(void) { int c = getchar(); if (c == EOF) { MUST(fclose(stdout) == 0); exit(0); } return c; }
 int main(int argc, char **argv) {
-  static const char *names[] = {"step", "cat", "echo", "grep", "head", "sort", "wc", "fat", "pixels", "dir"}; MUST(argc == 5); files = argv[2];
+  static const char *names[] = {"step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir"}; MUST(argc == 5); files = argv[2];
   struct stat st; MUST(stat(files, &st) == 0); if (S_ISREG(st.st_mode)) { img = fopen(files, "rb"); MUST(img); nvols = 1; }
-  for (int i = 0; i < 10; i++) { char f[600]; snprintf(f, sizeof f, "%s/%s.x86", argv[1], names[i]); FILE *h = fopen(f, "rb"); MUST(h); prog[i].p = malloc(1 << 22); prog[i].n = fread(prog[i].p, 1, 1 << 22, h); fclose(h); }
+  for (int i = 0; i < 11; i++) { char f[600]; snprintf(f, sizeof f, "%s/%s.x86", argv[1], names[i]); FILE *h = fopen(f, "rb"); MUST(h); prog[i].p = malloc(1 << 22); prog[i].n = fread(prog[i].p, 1, 1 << 22, h); fclose(h); }
   MUST(mmap(CODE, 0x40000000, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0) == CODE);
   u32 c = atoi(argv[3]), r = atoi(argv[4]); size = 2 * r * (c + 2); loop(c, r);
 }

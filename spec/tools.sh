@@ -4,7 +4,7 @@
 set -euo pipefail
 P=$1/Nano/Main/Prelude.lean C=$1/Testing/programs/cli
 [ "$(git -C "$1" rev-parse HEAD)" = 5850fd92655c4cbfea714d8201de38fe837cbdd3 ] && git -C "$1" diff --quiet HEAD || { echo "nano is not at its fixed commit" >&2; exit 1; }
-TOOLS="cat echo grep head sort wc"
+TOOLS="cat echo grep head sort tail wc"
 uses() { local u; for u in $(sed -n 's/^-- uses: //p' "$1"); do uses "$C/proofs/$u.lean"; echo "$u"; done; }
 cat "$P" "$C/proofs/Common.lean"
 for t in $TOOLS; do sed -n 's/^-- lib: //p' "$C/tools/$t.lean"; done | tr ' ' '\n' | awk 'NF && !s[$0]++' | while read -r l; do cat "$C/lib/$l.lean"; done

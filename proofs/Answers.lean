@@ -104,10 +104,7 @@ theorem number_echo (n : Text) : number n = 2 ↔ n = txt "echo" := by
     · rw [if_pos c1] at h; simp at h
     · rw [if_neg c1] at h; by_cases c2 : n = txt "echo"
       · exact c2
-      · rw [if_neg c2] at h; split at h <;> try simp at h
-        split at h <;> try simp at h
-        split at h <;> try simp at h
-        split at h <;> simp at h
+      · rw [if_neg c2] at h; (repeat' split at h) <;> exact absurd h (by decide)
   · intro h; subst h; decide
 /-- the tool's output is too long -/
 theorem ran_big (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (he : ev = [1]) :

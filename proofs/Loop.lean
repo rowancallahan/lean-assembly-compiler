@@ -10,7 +10,7 @@ def payload (o : List UInt8) : List UInt8 := (o.drop 5).take (big4 (o.drop 1))
 def state (o : List UInt8) : List UInt8 := (o.drop 5).drop (big4 (o.drop 1))
 /-- the six tools by their numbers: the programs themselves, as Lean functions -/
 def program (k : UInt8) : List UInt8 → List UInt8 :=
-  if k = 1 then Tool.cat.m else if k = 2 then Tool.echo.m else if k = 3 then Tool.grep.m else if k = 4 then Tool.head.m else if k = 5 then Tool.sort.m else Tool.wc.m
+  if k = 1 then Tool.cat.m else if k = 2 then Tool.echo.m else if k = 3 then Tool.grep.m else if k = 4 then Tool.head.m else if k = 5 then Tool.sort.m else if k = 6 then Tool.wc.m else Tool.tail.m
 /-- the event that answers an output block: a file of the disk, a tool's output, or nothing -/
 def reply (D : Disk) (o : List UInt8) : List UInt8 :=
   let p := payload o
@@ -112,8 +112,8 @@ theorem tape_letters {cs : List ICmd} (h : ∀ c ∈ cs, Letters c.tool ∧ Its 
 
 /-! ## The tools -/
 /-- what the specification calls a tool, by its number -/
-def toolOf (k : UInt64) : Tool := if k = 1 then Tool.cat.spec else if k = 2 then (fun args _ _ => (0, Tool.echo.join args ++ [10])) else if k = 3 then Tool.grep.spec else if k = 4 then Tool.head.spec else if k = 5 then Tool.sort.spec else Tool.wc.spec
-def names : List Text := [txt "cat", txt "echo", txt "grep", txt "head", txt "sort", txt "wc"]
+def toolOf (k : UInt64) : Tool := if k = 1 then Tool.cat.spec else if k = 2 then (fun args _ _ => (0, Tool.echo.join args ++ [10])) else if k = 3 then Tool.grep.spec else if k = 4 then Tool.head.spec else if k = 5 then Tool.sort.spec else if k = 6 then Tool.wc.spec else Tool.tail.spec
+def names : List Text := [txt "cat", txt "echo", txt "grep", txt "head", txt "sort", txt "wc", txt "tail"]
 theorem lookup_eq (n : Text) : (number n = 0 → tools.lookup n = none) ∧ (number n ≠ 0 → n ∈ names ∧ tools.lookup n = some (toolOf (number n))) := by
   have d : ∀ a b : Text, (a == b) = decide (a = b) := fun a b => by rw [Bool.eq_iff_iff]; simp
   unfold tools; simp only [List.lookup, d]
@@ -129,8 +129,10 @@ theorem lookup_eq (n : Text) : (number n = 0 → tools.lookup n = none) ∧ (num
   · subst c5; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "sort") = 5 by decide]; rfl⟩⟩
   by_cases c6 : n = txt "wc"
   · subst c6; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "wc") = 6 by decide]; rfl⟩⟩
-  have : number n = 0 := by simp [number, c1, c2, c3, c4, c5, c6]
-  exact ⟨fun _ => by simp [c1, c2, c3, c4, c5, c6], fun h => absurd this h⟩
+  by_cases c7 : n = txt "tail"
+  · subst c7; exact ⟨fun h => absurd h (by decide), fun _ => ⟨by decide, by rw [show number (txt "tail") = 7 by decide]; rfl⟩⟩
+  have : number n = 0 := by simp [number, c1, c2, c3, c4, c5, c6, c7]
+  exact ⟨fun _ => by simp [c1, c2, c3, c4, c5, c6, c7], fun h => absurd this h⟩
 theorem number_cat (n : Text) : number n = 1 ↔ n = txt "cat" := by
   constructor
   · intro h
@@ -138,7 +140,7 @@ theorem number_cat (n : Text) : number n = 1 ↔ n = txt "cat" := by
     · exact c
     · have := (lookup_eq n).2 (by rw [h]; decide)
       have hm := this.1; simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hm
-      rcases hm with q | q | q | q | q | q
+      rcases hm with q | q | q | q | q | q | q
       · exact q
       all_goals (subst q; exact absurd h (by decide))
   · intro h; subst h; decide
@@ -146,7 +148,7 @@ theorem number_cat (n : Text) : number n = 1 ↔ n = txt "cat" := by
 theorem program_eq (n : Text) (hn : n ∈ names) (args files : List Text) (inp : Text) (h1 : n = txt "cat" → args = [] ∧ inp = []) (h2 : n ≠ txt "cat" → files = []) (h : Fine args files inp) (h3 : n ≠ txt "echo") :
     program (number n).toUInt8 (block args files inp) = (toolOf (number n) args files inp).1 :: (toolOf (number n) args files inp).2 := by
   simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hn
-  rcases hn with q | q | q | q | q | q
+  rcases hn with q | q | q | q | q | q | q
   · obtain ⟨r1, r2⟩ := h1 q; subst r1; subst r2; subst q; rw [show number (txt "cat") = 1 by decide]; exact Tool.cat.cat_correct files h
   · exact absurd q h3
   all_goals (have r := h2 (by rw [q]; decide); subst r; subst q)
@@ -154,6 +156,7 @@ theorem program_eq (n : Text) (hn : n ∈ names) (args files : List Text) (inp :
   · rw [show number (txt "head") = 4 by decide]; exact Tool.head.head_correct args [] inp rfl h
   · rw [show number (txt "sort") = 5 by decide]; exact Tool.sort.sort_correct args [] inp rfl h
   · rw [show number (txt "wc") = 6 by decide]; exact Tool.wc.wc_correct args [] inp rfl h
+  · rw [show number (txt "tail") = 7 by decide]; exact Tool.tail.tail_correct args [] inp rfl h
 theorem echo_eq (args : List Text) (h : ∀ w ∈ args, 0 ∉ w) (hl : (words args).length < 2 ^ 32) : program 2 (words args) = Tool.echo.join args ++ [10] :=
   Tool.echo.echo_join args h (by unfold words at hl; omega)
 
@@ -199,7 +202,7 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
   have h0 : number c.tool = 2 → (toolOf (number c.tool) args files inp).1 = 0 := fun q => by rw [q]; rfl
   have hk : ((number c.tool).toUInt8 = 2) = (number c.tool = 2) := by
     simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
-    rcases hmem with q | q | q | q | q | q <;> rw [q] <;> decide +kernel
+    rcases hmem with q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
   generalize hT : toolOf (number c.tool) args files inp = R at *
   obtain ⟨st, out⟩ := R
   have hbl : blk.length < 2 ^ 31 := by rw [hb]; split <;> omega

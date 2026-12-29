@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# build.sh OUTDIR NANO: nano compiles nano/*.lean here, and from its own commit the six tools and `fat`, into x86-64 code OUTDIR/w/NAME.x86. UNPROVEN GLUE around the compiler.
+# build.sh OUTDIR NANO: nano compiles nano/*.lean here, and from its own commit the tools and `fat`, into x86-64 code OUTDIR/w/NAME.x86. UNPROVEN GLUE around the compiler.
 set -euo pipefail
 export H=$(cd "$(dirname "$0")" && pwd) N=$(cd "$2" && pwd) O=$(mkdir -p "$1/w" && cd "$1/w" && pwd); export V=$N/Testing/nano/v2self C=$N/Testing/programs/cli
 [ -x "$O/nanorun" ] || cc -O2 "$V/run/nanorun.c" -o "$O/nanorun"
@@ -12,4 +12,4 @@ one() { set -euo pipefail; f=$1; t=$(basename "$f" .lean); s=$O/$t.lean
   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }
   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
 export -f one
-printf '%s\n' "$H"/*.lean "$C"/tools/{cat,echo,grep,head,sort,wc}.lean "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'
+printf '%s\n' "$H"/*.lean "$C"/tools/{cat,echo,grep,head,sort,tail,wc}.lean "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'

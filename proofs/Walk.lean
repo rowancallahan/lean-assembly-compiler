@@ -204,17 +204,24 @@ theorem named_eq (t : Text) : ∀ (n : Nat) (x : List UInt8) (p q s : UInt64), S
         · rw [if_pos hb, ih t x _ q _ h3 (fun d hd => hl d (by simp [hd])) h0 (fun d hd => hs d (by simp [hd])) (by simpa using hn)]; simp [hb]
         · rw [if_neg hb]; simp [hb]
 /-- the number of a tool; 0: there is none with this name -/
-def number (t : Text) : UInt64 := if t = txt "cat" then 1 else if t = txt "echo" then 2 else if t = txt "grep" then 3 else if t = txt "head" then 4 else if t = txt "sort" then 5 else if t = txt "wc" then 6 else 0
-theorem tool_all {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) : tool x p = if t = txt "ls" then 7 else number t := by
+def number (t : Text) : UInt64 := if t = txt "cat" then 1 else if t = txt "echo" then 2 else if t = txt "grep" then 3 else if t = txt "head" then 4 else if t = txt "sort" then 5 else if t = txt "wc" then 6 else if t = txt "tail" then 7 else 0
+theorem tool_all {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) : tool x p = if t = txt "ls" then 8 else number t := by
   have key : ∀ (s : UInt64) (w : Text), letters 8 s = w → (∀ b ∈ w, 32 ≤ b) → w.length < 8 → (named 8 x p s = 1 ↔ t = w) := fun s w e1 e2 e3 => by
     have := named_eq t 8 x p q s h hl h0 (by rw [e1]; exact e2) (by rw [e1]; exact e3); rw [e1] at this; exact this
   unfold tool number; simp only [beq_iff_eq]
-  simp only [key 0x746163 (txt "cat") (by decide +kernel) (by decide) (by decide), key 0x6f686365 (txt "echo") (by decide +kernel) (by decide) (by decide), key 0x70657267 (txt "grep") (by decide +kernel) (by decide) (by decide), key 0x64616568 (txt "head") (by decide +kernel) (by decide) (by decide), key 0x74726f73 (txt "sort") (by decide +kernel) (by decide) (by decide), key 0x6377 (txt "wc") (by decide +kernel) (by decide) (by decide), key 0x736c (txt "ls") (by decide +kernel) (by decide) (by decide)]
+  simp only [key 0x746163 (txt "cat") (by decide +kernel) (by decide) (by decide), key 0x6f686365 (txt "echo") (by decide +kernel) (by decide) (by decide), key 0x70657267 (txt "grep") (by decide +kernel) (by decide) (by decide), key 0x64616568 (txt "head") (by decide +kernel) (by decide) (by decide), key 0x74726f73 (txt "sort") (by decide +kernel) (by decide) (by decide), key 0x6377 (txt "wc") (by decide +kernel) (by decide) (by decide), key 0x6c696174 (txt "tail") (by decide +kernel) (by decide) (by decide), key 0x736c (txt "ls") (by decide +kernel) (by decide) (by decide)]
   by_cases c : t = txt "ls"
   · subst c; decide
   · simp only [if_neg c]
 theorem tool_eq {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : t ≠ txt "ls") : tool x p = number t := by rw [tool_all h hl h0, if_neg hn]
-theorem tool_ls {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : t = txt "ls") : tool x p = 7 := by rw [tool_all h hl h0, if_pos hn]
-theorem not_seven (t : Text) : number t ≠ 7 := by unfold number; (repeat' split) <;> decide
+theorem tool_ls {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : t = txt "ls") : tool x p = 8 := by rw [tool_all h hl h0, if_pos hn]
+theorem number_two (t : Text) : (number t ≠ 1 ∧ number t ≠ 2) ↔ (t ≠ txt "cat" ∧ t ≠ txt "echo") := by
+  by_cases c1 : t = txt "cat"
+  · subst c1; decide
+  by_cases c2 : t = txt "echo"
+  · subst c2; decide
+  simp only [c1, c2, ne_eq, not_false_eq_true, and_self, iff_true]
+  unfold number; rw [if_neg c1, if_neg c2]; (repeat' split) <;> decide
+theorem not_eight (t : Text) : number t ≠ 8 := by unfold number; (repeat' split) <;> decide
 theorem not_ls {t : Text} (h : number t ≠ 0) : t ≠ txt "ls" := fun q => h (by rw [q]; decide)
 end Step

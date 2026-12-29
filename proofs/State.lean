@@ -96,6 +96,10 @@ theorem typed_len (l : Text) (h : Typed l) : ∀ p, (draw p l).length = l.length
       · have : 32 < c := by rw [UInt8.lt_iff_toNat_lt]; have g : 32 ≤ c.toNat := UInt8.le_iff_toNat_le.1 hc.1; have q : ¬ c.toNat = 32 := fun z => q (UInt8.toNat_inj.1 z); show 32 < c.toNat; omega
         simp [this, hc.2]
     rw [this, List.length_cons]; omega
+theorem typing_cells (l : Text) (h : Typed l) : (Line.typing l).cells.length = l.length + 1 := by
+  have q := congrArg List.length (front_eq l)
+  rw [typed_len _ (fun c hc => by rcases List.mem_append.1 hc with hc | hc; exact h c hc; simp at hc; subst hc; decide)] at q
+  show (front l ++ [_]).length = _; simp at q ⊢; exact q.symm
 /-- the state's numbers are in range -/
 structure Fit (t : St) : Prop where
   c0 : 45 ≤ t.cols.toNat
@@ -104,7 +108,7 @@ theorem Fit.c0' (f : Fit t) (h : Here x ev t s a d b g) : 45 ≤ (rd x s).toNat 
   have := f.c0; have := f.c1; rw [h.cols, UInt8.toNat_toUInt64]; omega
 theorem typed_row (f : Fit t) (h : Here x ev t s a d b g) (o : List UInt8) : row x (rd x s) 3 a (argEnd (len' x) x a) 0 o = o ++ rowsBytes t.cols.toNat [.typed t.line] := by
   obtain ⟨f1, f2, f3⟩ := f.c0' h
-  rw [row_eq _ 3 0 .typed o h.line (by omega) f2 rfl (by have := h.line.le; omega), f3]; simp [rowsBytes, Line.bar, Line.cells]
+  rw [row_eq _ 3 0 .typed o h.line (by omega) f2 rfl (by have := h.line.le; omega) (by decide), f3]; simp [rowsBytes, Line.bar, Line.cells]
 /-- an error, or a message: some bytes of the input and a text, below rows `r` -/
 theorem error_eq {f' K} (hf : Says f' K) (hK : Plain K ∧ K.any (· ≠ 32) = true) {i e w} (f : Fit t) (h : Here x ev t s a d b g) (o : List UInt8) (hw : Seg x i e w) :
     f' x (rd x s) (wide (len' x) x i e 0) (lead x (rd x s) i e o) = o ++ rowsBytes t.cols.toNat [.message (w ++ K)] := by
@@ -218,7 +222,7 @@ theorem show_eq (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (hn 
   have w := (wide_eq t.line (len' x) x a _ 0 h.line h.line.fuel (by simp; omega)).1
   rw [hz, Nat.zero_add, typed_len _ hl] at w
   have w1 : (wide (len' x) x a (argEnd (len' x) x a) 0 + 1).toNat = t.line.length + 1 := by rw [add_nat _ _ (by rw [w]; simp; omega), w]; rfl
-  have cl : (Line.typing t.line).cells.length = t.line.length + 1 := by simp [Line.cells, typed_len _ hl]
+  have cl := typing_cells _ hl
   have q := hgt_eq (rd x s) _ (by omega) .typed (Line.typing t.line).cells (by rw [w1, cl]) (by rw [cl]; omega)
   have hrow : (rowsBytes t.cols.toNat [.typing t.line]).length = (2 * t.cols.toNat + 4) * (fold (rd x s).toNat .typed (Line.typing t.line).cells).length := by
     rw [f3]; simp only [rowsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact rows_len _ (by omega) _ _
@@ -245,7 +249,7 @@ theorem show_eq (f : Fit t) (h : Here x ev t s a d b g) (hl : Typed t.line) (hn 
   rw [Nat.mul_comm] at hrow
   have g2 := g1.skip (hgt (rd x s) (wide (len' x) x a (argEnd (len' x) x a) 0 + 1) * (2 * (rd x s + 2))) (by rw [h1, List.length_drop]; omega)
   rw [h1, List.drop_drop] at g2
-  have row := fun o => row_eq (rd x s) 3 95 .typed o h.line (by omega) f2 rfl (by omega)
+  have row := fun o => row_typing (rd x s) 3 .typed o h.line (by omega) f2 rfl (by omega)
   have vl : t.view.length = t.rows.toNat * (2 * t.cols.toNat + 4) := by unfold St.view; simp only [List.length_append, List.length_drop]; omega
   unfold show1; simp only []
   simp only [cells]; rw [ask_eq _ _ _ _ (by omega), copy_all g2, row, top_eq h, keep, copy_all h.line, p4_eq _ _ _ (by decide), copy_all g1, z1, f3]

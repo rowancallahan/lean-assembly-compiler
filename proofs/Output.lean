@@ -79,16 +79,19 @@ theorem sayT_eq : Says sayT sayTools := by
     say_step x c 5 p 24 _ o (([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) [101, 32, 99, 97, 116, 32, 101, 99] hp rfl (by decide) (by decide +kernel),
     say_step x c 5 p 32 _ o ((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) [104, 111, 32, 103, 114, 101, 112, 32] hp rfl (by decide) (by decide +kernel),
     say_step x c 5 p 40 _ o (((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) [104, 101, 97, 100, 32, 108, 115, 32] hp rfl (by decide) (by decide +kernel),
-    say_step x c 5 p 48 _ o ((((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) ++ [104, 101, 97, 100, 32, 108, 115, 32]) [115, 111, 114, 116, 32, 119, 99] hp rfl (by decide) (by decide +kernel),
-    pad_eq _ _ _ _ h0 hc, add_nat _ _ (by simp; omega), show sayTools = (((((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) ++ [104, 101, 97, 100, 32, 108, 115, 32]) ++ [115, 111, 114, 116, 32, 119, 99]) by decide]; rfl
+    say_step x c 5 p 48 _ o ((((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) ++ [104, 101, 97, 100, 32, 108, 115, 32]) [115, 111, 114, 116, 32, 116, 97, 105] hp rfl (by decide) (by decide +kernel),
+    say_step x c 5 p 56 _ o (((((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) ++ [104, 101, 97, 100, 32, 108, 115, 32]) ++ [115, 111, 114, 116, 32, 116, 97, 105]) [108, 32, 119, 99] hp rfl (by decide) (by decide +kernel),
+    pad_eq _ _ _ _ h0 hc, add_nat _ _ (by simp; omega), show sayTools = ((((((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 116, 111, 111, 108, 59, 32]) ++ [116, 104, 101, 114, 101, 32, 97, 114]) ++ [101, 32, 99, 97, 116, 32, 101, 99]) ++ [104, 111, 32, 103, 114, 101, 112, 32]) ++ [104, 101, 97, 100, 32, 108, 115, 32]) ++ [115, 111, 114, 116, 32, 116, 97, 105]) ++ [108, 32, 119, 99]) by decide]; rfl
 theorem sayF_eq : Says sayF sayFile := by
   intro x c p o h0 hc hp
   unfold sayF
-  rw [say_first x c 5 p _ o [58, 32, 110, 111, 32, 115, 117, 99] hp (by decide +kernel),
-    say_step x c 5 p 8 _ o [58, 32, 110, 111, 32, 115, 117, 99] [104, 32, 102, 105, 108, 101, 44, 32] hp rfl (by decide) (by decide +kernel),
-    say_step x c 5 p 16 _ o ([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 102, 105, 108, 101, 44, 32]) [111, 114, 32, 100, 97, 109, 97, 103] hp rfl (by decide) (by decide +kernel),
-    say_step x c 5 p 24 _ o (([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 102, 105, 108, 101, 44, 32]) ++ [111, 114, 32, 100, 97, 109, 97, 103]) [101, 100] hp rfl (by decide) (by decide +kernel),
-    pad_eq _ _ _ _ h0 hc, add_nat _ _ (by simp; omega), show sayFile = ((([58, 32, 110, 111, 32, 115, 117, 99] ++ [104, 32, 102, 105, 108, 101, 44, 32]) ++ [111, 114, 32, 100, 97, 109, 97, 103]) ++ [101, 100]) by decide]; rfl
+  rw [say_first x c 5 p _ o [58, 32, 110, 111, 116, 32, 116, 104] hp (by decide +kernel),
+    say_step x c 5 p 8 _ o [58, 32, 110, 111, 116, 32, 116, 104] [101, 114, 101, 44, 32, 111, 114, 32] hp rfl (by decide) (by decide +kernel),
+    say_step x c 5 p 16 _ o ([58, 32, 110, 111, 116, 32, 116, 104] ++ [101, 114, 101, 44, 32, 111, 114, 32]) [100, 97, 109, 97, 103, 101, 100, 59] hp rfl (by decide) (by decide +kernel),
+    say_step x c 5 p 24 _ o (([58, 32, 110, 111, 116, 32, 116, 104] ++ [101, 114, 101, 44, 32, 111, 114, 32]) ++ [100, 97, 109, 97, 103, 101, 100, 59]) [32, 115, 101, 118, 101, 114, 97, 108] hp rfl (by decide) (by decide +kernel),
+    say_step x c 5 p 32 _ o ((([58, 32, 110, 111, 116, 32, 116, 104] ++ [101, 114, 101, 44, 32, 111, 114, 32]) ++ [100, 97, 109, 97, 103, 101, 100, 59]) ++ [32, 115, 101, 118, 101, 114, 97, 108]) [32, 100, 105, 115, 107, 115, 58, 32] hp rfl (by decide) (by decide +kernel),
+    say_step x c 5 p 40 _ o (((([58, 32, 110, 111, 116, 32, 116, 104] ++ [101, 114, 101, 44, 32, 111, 114, 32]) ++ [100, 97, 109, 97, 103, 101, 100, 59]) ++ [32, 115, 101, 118, 101, 114, 97, 108]) ++ [32, 100, 105, 115, 107, 115, 58, 32]) [49, 58, 47, 80, 65, 84, 72] hp rfl (by decide) (by decide +kernel),
+    pad_eq _ _ _ _ h0 hc, add_nat _ _ (by simp; omega), show sayFile = ((((([58, 32, 110, 111, 116, 32, 116, 104] ++ [101, 114, 101, 44, 32, 111, 114, 32]) ++ [100, 97, 109, 97, 103, 101, 100, 59]) ++ [32, 115, 101, 118, 101, 114, 97, 108]) ++ [32, 100, 105, 115, 107, 115, 58, 32]) ++ [49, 58, 47, 80, 65, 84, 72]) by decide]; rfl
 theorem sayI_eq : Says sayI sayInput := by
   intro x c p o h0 hc hp
   unfold sayI
@@ -248,7 +251,7 @@ theorem out_eq (s : Screen) (c : UInt64) (hs : s.cols = c.toNat) (h0 : 45 ≤ c.
       simp only [UInt64.le_iff_toNat_le]
       generalize hgt c (wide (len' x) x i (lineEnd (len' x) x i e) 0 + (if q = true then 0 else 1)) = H at *
       by_cases hf : H.toNat ≤ n.toNat
-      · rw [if_pos hf, if_pos hf, ih b h2 k x _ e _ _ h4 (by omega) (by omega) (by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hf)]; omega), row_eq c 4 _ .output o h3 (by omega) hc rfl (by omega), ← hcells, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hf)]
+      · rw [if_pos hf, if_pos hf, ih b h2 k x _ e _ _ h4 (by omega) (by omega) (by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hf)]; omega), row_eq c 4 _ .output o h3 (by omega) hc rfl (by omega) (by split <;> decide), ← hcells, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hf)]
         simp only [rowsBytes, List.flatMap_cons, List.append_assoc]; rfl
       · rw [if_neg hf, if_neg hf, more_eq c o h h0 hc hm]
         have := (sizes_eq l).1; rw [h1] at this

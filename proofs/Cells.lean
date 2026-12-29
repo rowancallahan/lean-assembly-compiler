@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramStep
 import Session
+import Picture
 /-! # nano/step.lean draws a line as the specification does: bytes -> cells -> rows of cells -/
 namespace Step
 /-- a cell of the grid: letter and look -/
@@ -298,13 +299,25 @@ theorem drw_inner (t : Text) : ∀ (n : Nat) (x : List UInt8) (c w i e p : UInt6
 /-- the bytes of a line's rows -/
 def rowBytes (n : Nat) (bar : Bar) (cs : List Cell) : List UInt8 := (fold n bar cs).flatMap (Row.bytes n)
 /-- **A line is drawn as the specification says**, with one dim letter behind it or none. -/
-theorem row_eq {x i e t} (c w k : UInt64) (bar : Bar) (o : List UInt8) (h : Seg x i e t) (h0 : 0 < c.toNat) (hc : c.toNat ≤ 253) (hw : w.toUInt8 = bar.look) (ht : t.length < 2 ^ 32) :
+theorem row_eq {x i e t} (c w k : UInt64) (bar : Bar) (o : List UInt8) (h : Seg x i e t) (h0 : 0 < c.toNat) (hc : c.toNat ≤ 253) (hw : w.toUInt8 = bar.look) (ht : t.length < 2 ^ 32) (hk : k ≠ 95) :
     row x c w i e k o = o ++ rowBytes c.toNat bar (draw 0 t ++ if k = 0 then [] else [⟨k.toUInt8, true⟩]) := by
   have hz : (0 : UInt64).toNat = 0 := rfl
   have hw1 := wide_eq t (len' x) x i e 0 h h.fuel (by simp; omega)
   have hd := drw_eq t (len' x) x c w i e (solid (len' x) x i e i) 0 (put (put o 0) w) h h.fuel (by simp; omega) (solid_eq t _ x i e i h h.fuel (Nat.le_refl _))
   rw [hz] at hw1 hd; simp only [Nat.zero_add] at hw1
-  unfold row rowBytes; rw [rows_strip _ h0, ← hw]; simp only [beq_iff_eq]; split
+  unfold row rowBytes; rw [rows_strip _ h0, ← hw]; simp only [beq_iff_eq, if_neg hk]; split
   · rename_i q; subst q; rw [pad_eq _ _ _ _ h0 hc, hd, hw1.1]; simp [put]
   · rw [pad_eq _ _ _ _ h0 hc, cel_eq, hd, add_nat _ _ (by rw [hw1.1]; simp; omega), hw1.1, List.map_append, strip_append]; simp [put, Cell.duo]
+theorem front_inner (t : Text) : front t = inner 0 t := by
+  have h := front_eq t; rw [draw_inner t [95] (by decide)] at h
+  exact List.append_cancel_right (h.symm.trans (by simp [draw]))
+/-- The line being typed, with the cursor behind it. -/
+theorem row_typing {x i e t} (c w : UInt64) (bar : Bar) (o : List UInt8) (h : Seg x i e t) (h0 : 0 < c.toNat) (hc : c.toNat ≤ 253) (hw : w.toUInt8 = bar.look) (ht : t.length < 2 ^ 32) :
+    row x c w i e 95 o = o ++ rowBytes c.toNat bar (front t ++ [⟨95, true⟩]) := by
+  have hz : (0 : UInt64).toNat = 0 := rfl
+  have hw1 := wide_eq t (len' x) x i e 0 h h.fuel (by simp; omega)
+  have hd := drw_inner t (len' x) x c w i e 0 (put (put o 0) w) h h.fuel (by simp; omega)
+  rw [hz] at hw1 hd; simp only [Nat.zero_add] at hw1
+  unfold row rowBytes; rw [rows_strip _ h0, ← hw, front_inner]; simp only [beq_iff_eq, if_true]; rw [if_neg (by decide)]
+  rw [pad_eq _ _ _ _ h0 hc, cel_eq, hd, add_nat _ _ (by rw [hw1.1]; simp; omega), hw1.1, List.map_append, strip_append, ← hw1.2.2]; simp [put, Cell.duo]
 end Step
