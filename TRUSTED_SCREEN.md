@@ -3,7 +3,7 @@
 
 The first goal of this branch, asked for by the owner on 2026-12-28: a small machine to look for and read files on a disk (`ls`, `cat`, `grep`, `find`), where the picture on the screen can be trusted:
 a line that looks like a command was typed, key by key, and the lines under it are exactly what that tool gives for these words and this disk.
-**The design. Theorems 1 to 5 are proved in `proofs/`, in the form given there; what they rest on is in `ASSUMPTIONS.md`. Theorem 6 is not joined with them. The sections below are the plan as it was written before.**
+**The design. Theorems 1 to 5 are proved in `proofs/`, in the form given there; what they rest on is in `ASSUMPTIONS.md`. Theorem 6 is not joined with them. `ls` is done, `find` is not. The sections below are the plan as it was written before.**
 
 ## The model
     Event   = a key pressed

@@ -43,6 +43,10 @@ def damage(R, b):      # b: the disk, a bytearray. Places that matter: the first
         elif k < .45: a = table + R.randrange(4 * 12)
         elif k < .55: b[table + 4 * R.randrange(2, 12)] = R.randrange(0xf5, 0x100); continue      # the numbers around the end of a chain
         elif k < .7: b[data + 32 * R.randrange(20 * 16) + 11] ^= 1 << R.randrange(8); continue      # attributes
+        elif k < .8:      # a directory without an end in its cluster
+            for a in range(data + 512 * (c := R.randrange(4)), data + 512 * c + 512, 32): b[a] = b[a] or 0xE5
+            if R.random() < .5: b[table + 4 * (c + 2)] = R.randrange(0xf5, 0x100)      # and a number around the end of a chain
+            continue
         else: a = data + R.randrange(20 * 512); a = a // 32 * 32 + R.choice([0, 1, 7, 8, 9, 11, 11, 20, 26, 27, 28, 31]) if R.random() < .8 else a
         b[a] = R.choice([0, 1, 2, 3, 5, 8, 0x10, 0x20, 0x2e, 0x2f, 0x0a, 0x0d, 0x1b, 0x5c, 0xe5, 0xff, 0xf8, R.randrange(256)])
 STOPS = {"a sector behind the end of the disk's file": b"fseek", "more than 1 MiB read": b"n + 516", "the program ran out of room": b"rdi == 0"}      # the machine stops, and shows nothing

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramDir
 import Listing
+import Picture
 /-! # nano/dir.lean gives a directory as `listing` says, on every disk, also a damaged one -/
 namespace Dir
 open Fat
@@ -340,4 +341,94 @@ theorem dir_shows (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (pat
         | none => rw [hL] at w; dsimp only at w; rw [w]; rfl
         | some t => rw [hL] at w; dsimp only at w; rw [w]; rfl
   exact go _ [] List.nodup_nil (by simp) (by simp)
+/-! ## What the text tells -/
+theorem byteText_eq : ∀ b : UInt8, byteText b ≠ [] ∧ ∀ c ∈ byteText b, 32 < c ∧ c < 127 ∧ c ≠ 46 ∧ c ≠ 47 := allBytes (by decide +kernel)
+theorem name_visible (e : List UInt8) : ∀ c ∈ nameText e, 32 < c ∧ c < 127 := by
+  intro c hc; unfold nameText at hc; dsimp only at hc
+  have part : ∀ l : Text, c ∈ l.flatMap byteText → 32 < c ∧ c < 127 := fun l h => by obtain ⟨b, _, h⟩ := List.mem_flatMap.1 h; have := (byteText_eq b).2 c h; exact ⟨this.1, this.2.1⟩
+  rcases List.mem_append.1 hc with h | h
+  · exact part _ h
+  · split at h
+    · simp at h
+    · rcases List.mem_cons.1 h with rfl | h
+      · decide
+      · exact part _ h
+/-- **A line for each entry:** whatever bytes a name has, its line has one newline, the last byte, and otherwise only visible characters and one space. -/
+theorem line_visible (e : List UInt8) : ∃ t, lineOf e = t ++ [10] ∧ ∀ c ∈ t, 32 ≤ c ∧ c < 127 := by
+  refine ⟨_, rfl, fun c hc => ?_⟩
+  have nm : c ∈ nameText e → 32 ≤ c ∧ c < 127 := fun h => ⟨UInt8.le_of_lt (name_visible e c h).1, (name_visible e c h).2⟩
+  split at hc
+  · simp only [List.mem_append] at hc; rcases hc with (h | h) | h
+    · exact (by decide : ∀ c ∈ txt "dir ", 32 ≤ c ∧ c < 127) c h
+    · exact nm h
+    · exact (by decide : ∀ c ∈ txt "/", 32 ≤ c ∧ c < 127) c h
+  · simp only [List.mem_append] at hc; rcases hc with (h | h) | h
+    · have := digits_small _ c h; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
+    · exact (by decide : ∀ c ∈ txt " ", 32 ≤ c ∧ c < 127) c h
+    · exact nm h
+theorem pick_live (name : List UInt8) (l : List (List UInt8)) : pick name l = pick name (l.takeWhile live) ∨ (pick name l = .stop ∧ pick name (l.takeWhile live) = .on) := by
+  induction l with
+  | nil => exact .inl rfl
+  | cons e t ih =>
+    by_cases h : e.getD 0 0 = 0
+    · refine .inr ⟨by rw [pick, if_pos h], ?_⟩; rw [List.takeWhile_cons, if_neg (by simpa [live] using h)]; rfl
+    · rw [List.takeWhile_cons, if_pos (by simpa [live] using h), pick, pick, if_neg h, if_neg h]
+      split
+      · exact .inl rfl
+      · exact ih
+theorem pick_mem (name : List UInt8) (l : List (List UInt8)) (e : List UInt8) (h : pick name l = .here e) : e ∈ l ∧ listed e = true ∧ e.take 11 = name := by
+  induction l with
+  | nil => simp [pick] at h
+  | cons a t ih =>
+    rw [pick] at h; split at h
+    · simp at h
+    · split at h
+      · rename_i q; cases h; exact ⟨by simp, by simpa [listed] using ⟨q.1, q.2.1⟩, q.2.2⟩
+      · obtain ⟨h1, h2⟩ := ih h; exact ⟨by simp [h1], h2⟩
+/-- **Nothing that can be opened is missing:** if a name is found in a directory, by the specification of `fat`, then its entry is among those that `ls` lists. (`ht` holds for every disk: `vol_some`.) -/
+theorem found_listed (D : Nat → List UInt8) (V : Vol) (ht : V.top ≤ 0x0FFFFFF7) (name e : List UInt8) (n : Nat) : ∀ (c : Nat) (es : List (List UInt8)), find D V name n c = some e → all D V n c = some es → e ∈ es.filter listed ∧ e.take 11 = name := by
+  induction n with
+  | zero => intro c es h; simp [find] at h
+  | succ n ih =>
+    intro c es h1 h2
+    rw [find] at h1; rw [all] at h2; dsimp only at h2
+    split at h1
+    · rename_i k; rw [if_pos k] at h2
+      simp only [show (fun e : List UInt8 => e.getD 0 0 != 0) = live from rfl] at h2
+      rw [show (List.range' (first V c) V.per).flatMap (fun s => entries (D s)) = clusterEntries D V c from rfl] at h1
+      rcases pick_live name (clusterEntries D V c) with p | ⟨p, _⟩
+      · rw [p] at h1
+        cases hF : pick name ((clusterEntries D V c).takeWhile live) with
+        | here a =>
+          rw [hF] at h1; cases h1; obtain ⟨m1, m2, m3⟩ := pick_mem _ _ _ hF
+          split at h2
+          · cases h2; exact ⟨List.mem_filter.2 ⟨m1, m2⟩, m3⟩
+          · obtain ⟨r, _, rfl⟩ := Option.map_eq_some_iff.1 h2; exact ⟨List.mem_filter.2 ⟨by simp [m1], m2⟩, m3⟩
+        | stop => rw [hF] at h1; simp at h1
+        | on =>
+          rw [hF] at h1; split at h2
+          · rename_i q; exfalso; rcases q with q | q
+            · -- the end of the directory is in this cluster: `pick` stops there
+              have : pick name (clusterEntries D V c) = .stop := by
+                have go : ∀ l : List (List UInt8), (l.takeWhile live).length < l.length → pick name (l.takeWhile live) = .on → pick name l = .stop := by
+                  intro l; induction l with
+                  | nil => simp
+                  | cons a t ih =>
+                    intro g1 g2; by_cases h : a.getD 0 0 = 0
+                    · rw [pick, if_pos h]
+                    · rw [List.takeWhile_cons, if_pos (by simpa [live] using h)] at g1 g2
+                      rw [pick, if_neg h] at g2 ⊢; split at g2
+                      · simp at g2
+                      · rename_i z; rw [if_neg z]; exact ih (by simpa using g1) g2
+                exact go _ q hF
+              rw [p, hF] at this; simp at this
+            · cases n with
+              | zero => simp [find] at h1
+              | succ n => simp only [find] at h1; split at h1
+                          · rename_i o; have := o.2; omega
+                          · simp at h1
+          · obtain ⟨r, g, rfl⟩ := Option.map_eq_some_iff.1 h2
+            obtain ⟨m1, m2⟩ := ih _ r h1 g; exact ⟨by rw [List.filter_append]; exact List.mem_append_right _ m1, m2⟩
+      · rw [p] at h1; simp at h1
+    · simp at h1
 end Dir

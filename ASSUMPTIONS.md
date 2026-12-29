@@ -17,7 +17,8 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 ## The disk
 9. "The file with this path" is the one that `fat` finds on the **first** FAT32 volume, in the firmware's order, that has it. With two disks this may be another disk than the one you think of; the screen does not say which.
 10. The disk answers the same each time. Each command reads it anew.
-11. The connection of `fat`'s theorem with the `Disk` of the specification is the loop in `boot.c`, which is C.
+11. The connection of the theorems of `fat` and `dir` with the `Disk` of the specification is `start/find.h`, which is C: it turns a path into names of 8 + 3 letters, and starts the program again with each sector it wants. Proved: started again like this, `dir` gives `listing` (`spec/Listing.lean`) on every disk, also a damaged one (`dir_shows`); nothing that `fat` finds is missing in it (`found_listed`); each entry has one line, of visible characters (`line_visible`). Tested: `test/listing.py`.
+   What `ls` leaves out: the long names of Windows (only the short ones, `NOTES~1.TXT`, are shown, and only they can be opened), deleted entries, the disk's label. `.` and `..` appear as `\x2e` and `\x2e\x2e`. A disk that names a sector behind its end, or a path or directory that needs more than about 2000 sectors, stops the machine with `STOP`.
 
 ## The processor
 12. It does what Kraken's model says, and has AVX. Side channels are not looked at.

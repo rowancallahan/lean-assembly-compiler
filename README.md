@@ -22,6 +22,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     start/build.sh OUT ../nano           # OUT/small.efi, medium.efi, large.efi: one of them is EFI/BOOT/BOOTX64.EFI on a FAT32 stick
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean
+    test/listing.py OUT 1000             # `ls` on damaged disks, against a second reading of FAT32
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
@@ -29,8 +30,9 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | | |
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
-| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `pixels` (the picture) |
+| `spec/Listing.lean` | what `ls` shows: a directory of a FAT32 disk as text |
+| `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort wc`; `Dir.lean` is about `ls` and the disk; the C loop and the compiler are in `ASSUMPTIONS.md` |
+| `nano/` | the programs: `step` (the command line), `dir` (a directory as text), `pixels` (the picture) |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
 
