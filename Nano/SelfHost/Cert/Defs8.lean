@@ -40,4 +40,12 @@ theorem ok_45 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
   den_unfold
   den
 
+theorem ok_46 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 46) :
+    Spec46 inp (defMean inp κC ms PC.d46) := by
+  intro a1
+  refine defMean_den (C.s89 inp a1) PC.b46 ([.w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b46
+  den_unfold
+  den
+
 end Cert

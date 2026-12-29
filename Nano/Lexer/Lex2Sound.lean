@@ -495,11 +495,11 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 44 then 15
     else if c == 91 then 30
     else if c == 93 then 31
-    else if c == 58 then if d == 61 then 9 else 8
+    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else 20
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else if d == 45 then 84 else 20
     else if c == 36 then if d == 32 then 52 else 0
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
@@ -612,7 +612,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   · subst h93; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
   by_cases h58 : c = 58
   · subst h58
-    cases d61 : (d == 61) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61] <;> simp_all (config := {decide := true})
+    cases d61 : (d == 61) <;> cases f126 : (f == 126) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61, f126] <;> simp_all (config := {decide := true})
   by_cases h61 : c = 61
   · subst h61
     cases d61 : (d == 61) <;> cases d62 : (d == 62) <;> cases d126 : (d == 126) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d61, d62, d126] <;> simp_all (config := {decide := true})
@@ -624,7 +624,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
     cases d124 : (d == 124) <;> cases f124 : (f == 124) <;> cases d62 : (d == 62) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d124, f124, d62] <;> simp_all (config := {decide := true})
   by_cases h60 : c = 60
   · subst h60
-    cases d60 : (d == 60) <;> cases f60 : (f == 60) <;> cases d124 : (d == 124) <;> cases d61 : (d == 61) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d60, f60, d124, d61] <;> simp_all (config := {decide := true})
+    cases d60 : (d == 60) <;> cases f60 : (f == 60) <;> cases d124 : (d == 124) <;> cases d61 : (d == 61) <;> cases d45 : (d == 45) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d60, f60, d124, d61, d45] <;> simp_all (config := {decide := true})
   by_cases h36 : c = 36
   · subst h36
     cases d32 : (d == 32) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d32] <;> simp_all (config := {decide := true})
@@ -815,7 +815,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     · decide
     · decide
     · revert e; decide
-  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 108 := by
+  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 ∧ k ≠ 108 := by
     clear this
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide
@@ -913,9 +913,9 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
       else none) ∨
     kind (c :: r) = 0 ∨
     (∃ e ∈ kwTable, kind (c :: r) = e.2 ∧ isW c = true ∧ step (c :: r) =
-      if ((c :: r).dropWhile isW).head? == some 33 then none else some ([e.2], (c :: r).dropWhile isW)) ∨
+      if ((c :: r).dropWhile isW).head? == some 33 || ((c :: r).dropWhile isW).head? == some 37 then none else some ([e.2], (c :: r).dropWhile isW)) ∨
     (kind (c :: r) = 14 ∧ (KwRes.reserved ((c :: r).takeWhile isW) = false →
-      step (c :: r) = if ((c :: r).dropWhile isW).head? == some 33 then none else
+      step (c :: r) = if ((c :: r).dropWhile isW).head? == some 33 || ((c :: r).dropWhile isW).head? == some 37 then none else
       some (14 :: (((c :: r).takeWhile isW).flatMap fun b => [1, b.toUInt64]) ++ [0], (c :: r).dropWhile isW))) ∨
     (kind (c :: r) = 92 ∧ step (c :: r) = (scopeLine 0 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
     (kind (c :: r) = 98 ∧ step (c :: r) = (scopeLine 1 ((c :: r).dropWhile isW)).map fun (n, e) => (scopeTok true n, e)) ∨
@@ -2270,16 +2270,18 @@ theorem num_ok (x : List UInt8) (p ee : UInt64) (hx : x.length < 2 ^ 32) (c : UI
   exact ⟨num_step c r hD (kind0_notD c r hD hk) hnl, by rw [hv, hnv]⟩
 
 
-/-- the byte at `q` is `!` exactly when the text from `q` starts with `!` -/
-theorem rd33 (x : List UInt8) (q : UInt64) : rd x q = 33 ↔ (x.drop q.toNat).head? = some 33 := by
-  have e : ∀ b : UInt8, b.toUInt64 = 33 ↔ b = 33 := fun b => by
-    constructor
-    · intro h; apply UInt8.toNat_inj.1; have := congrArg UInt64.toNat h; simpa using this
-    · intro h; subst h; rfl
+/-- the byte at `q` is `!` or `%` exactly when the text from `q` starts with one of them -/
+theorem s89_eq (x : List UInt8) (q : UInt64) : s89 x q = if (x.drop q.toNat).head? == some 33 || (x.drop q.toNat).head? == some 37 then 1 else 0 := by
+  have e : ∀ b c : UInt8, b.toUInt64 = c.toUInt64 ↔ b = c := fun b c =>
+    ⟨fun h => UInt8.toNat_inj.1 (by have := congrArg UInt64.toNat h; simpa using this), fun h => h ▸ rfl⟩
+  have e1 := fun b => e b 33
+  have e2 := fun b => e b 37
+  simp only [show (33 : UInt8).toUInt64 = 33 from rfl, show (37 : UInt8).toUInt64 = 37 from rfl] at e1 e2
+  unfold s89
   rw [rd_eq, List.head?_drop, List.getD_eq_getElem?_getD]
   cases x[q.toNat]? with
   | none => simp
-  | some b => simpa using e b
+  | some b => by_cases h1 : b = 33 <;> by_cases h2 : b = 37 <;> simp [e1, e2, h1, h2]
 
 /-- an operator starts with a byte that cannot start a word -/
 theorem op_first : ∀ e ∈ opTable, e.1 ≠ [] ∧ isW (e.1.headD 0) = false := by decide
@@ -2596,11 +2598,11 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
           obtain ⟨hwc, hst⟩ := hst
           rw [s0_first x p c r hdp, hwc] at h
           generalize hed : s1 (len' x) x p = ee at *
-          by_cases r33 : rd x ee = 33
+          rw [s89_eq, wb3] at h
+          by_cases r33 : (((c :: r).dropWhile isW).head? == some 33 || ((c :: r).dropWhile isW).head? == some 37) = true
           · simp only [r33, ite_true] at h; exact absurd (by simpa [bnew] using h.symm) ht
-          simp only [r33, ite_false] at h
-          rw [rd33, wb3] at r33
-          rw [ite_eq_right (by simpa using r33)] at hst
+          simp only [r33, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide] at h
+          rw [ite_eq_right r33] at hst
           obtain ⟨t', hL, ht'⟩ := s9_sound n x ee _ t sq j sl sv hw hx wb2 h ht
           rw [wb3] at hL
           refine ⟨[e.2] ++ t', LexesS.cons NS hst hL, ?_⟩
@@ -2609,10 +2611,10 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
           obtain ⟨wb1, wb2, wb3, wb4⟩ := word_end x p hx c r hdp
           rw [s5_word x p 14 (Or.inr (Or.inl rfl))] at h
           generalize hed : s1 (len' x) x p = ee at *
-          by_cases r33 : rd x ee = 33
+          rw [s89_eq, wb3] at h
+          by_cases r33 : (((c :: r).dropWhile isW).head? == some 33 || ((c :: r).dropWhile isW).head? == some 37) = true
           · simp only [r33, ite_true] at h; exact absurd (by simpa [bnew] using h.symm) ht
-          simp only [r33, ite_false] at h
-          rw [rd33, wb3] at r33
+          simp only [r33, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide] at h
           have hm : p.toNat ≤ ee.toNat := by omega
           -- C rejects a reserved word (s84 ≠ 0); otherwise the spec's step is the identifier
           have h84 : s84 x p ee = 0 := by
@@ -2622,7 +2624,7 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
           have hst := hst (by
             have := KwRes.s84_res x p ee hx wb2 hm h84
             rwa [wb4] at this)
-          rw [ite_eq_right (by simpa using r33)] at hst
+          rw [ite_eq_right r33] at hst
           have hv := s7_eq (len' x) x p ee (q0 o 14) hx wb2 hm (by unfold len'; omega)
           rw [wb4] at hv
           rw [hv] at h

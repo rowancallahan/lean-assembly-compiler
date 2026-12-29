@@ -406,6 +406,13 @@ s_deadarm() {  # a field of every type used as every type in arms that never run
   gcc -O2 -o "$W/nanorun_da" Testing/nano/v2self/run/nanorun.c
   python3 Testing/nano/deadarm/deadarm.py "$W/nanorun_da" $V/B2.bin "$W/deadarm" 0
 }
+s_why() {  # `why`, the program that says the line and the reason of a refusal, vs B2.bin; mistakes planted in accepted programs; two wrong `why`s; x86-64 only, about a minute (Testing/notes/WHY.md)
+  [ "$(uname -m)" = x86_64 ] || { echo "why: not on x86-64, not run"; return 0; }
+  python3 Testing/nano/why/test.py "$W/why"
+  for p in line owner; do
+    if PLANT=$p N=100 python3 Testing/nano/why/test.py "$W/why_$p" > "$W/why_$p.out"; then echo "why: the planted mistake $p is not found"; return 1; fi
+    grep '^test.py: ' "$W/why_$p.out"; done
+}
 s_crossnative() {  # Nat, structures, enums, Bool and Buf fields together vs Lean, the rules and B2.bin, about 12 min (Testing/nano/crossnative)
   Testing/nano/crossnative/run.sh "$W/crossnative" "$SEED" | tee "$W/crossnative.out"
   grep -q '^crossnative: OK$' "$W/crossnative.out"
@@ -506,6 +513,7 @@ step enumnative s_enumnative
 step optionnative s_optionnative
 step crossnative s_crossnative
 step deadarm s_deadarm
+step why s_why
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

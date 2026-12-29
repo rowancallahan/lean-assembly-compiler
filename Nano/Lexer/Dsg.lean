@@ -896,7 +896,7 @@ def t157 : Nat → Buf → UInt64 → UInt64 → UInt64
 
 def t115 (t : Buf) (i : UInt64) : UInt64 :=
   let j := t113 16777216 t i;
-  if bget t j == 9 then (if 71 < bget t (j + 1) then 1 else 0)
+  if bget t j == 9 then (if bget t (j + 1) - 72 < 2 then 1 else 0)
   else if bget t j == 18 then (if t157 16777216 t i 1 == 1 then 0 else 1) else 0
 
 def t116 : Nat → Buf → UInt64 → UInt64
@@ -1014,7 +1014,7 @@ def t126 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → B
       else if k == 6 then t126 n t j 3 p 0 o
       else if m == 2 then
         if (if k == 71 then 19 else k) == 19 then
-          if 71 < bget t j then t126 n t (j + 1) 1 p 0 o
+          if bget t j - 72 < 2 then t126 n t (j + 1) 1 p 0 o
           else if t114 16777216 t p == 0 then t126 n t j 0 0 0 (t119 t p o) else bnew
         else bnew
       else if k == 18 then
@@ -1841,9 +1841,9 @@ def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
       else if k == 1 then t138 n t e 0 0
       else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
       else if k < 64 then t138 n t e d (if (if d == 0 then t345 k else 0) == 1 then 0 else m)
-      else if 84 < k then t138 n t e d m
+      else if 85 < k then t138 n t e d m
       else if t139 k + m == 3 then bnew
-      else if k == 84 then bnew
+      else if 83 < k then bnew
       else t138 n t e d (if t139 k == 0 then m else t139 k)
     else t
 

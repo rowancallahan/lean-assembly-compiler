@@ -31,11 +31,13 @@ def hasNat : Bool → List UInt64 → Bool
   | _, [] => false
   | s, k :: r => isTy k && ((s && k == 35 && r.head? == some 17) || hasNat (k == 17) r)
 
-/-- (Tokens: 71 `↦`, 72 `fun`, 73 `λ`; no token is above 73.)
+/-- `fun` or `λ` -/
+def isFun (k : UInt64) : Bool := k == 72 || k == 73
+/-- (Tokens: 71 `↦`, 72 `fun`, 73 `λ`; others are above.)
 `r`, the words after a `:`, is the type of a def written with `fun` (`:= fun`) or with equations (`|`; not a fuel loop) -/
 def hdK (r : List UInt64) : Bool :=
   match aft r with
-  | 9 :: k :: _ => decide (71 < k)
+  | 9 :: k :: _ => isFun k
   | 18 :: _ => !hasNat true r
   | _ => false
 
@@ -115,7 +117,7 @@ def fn : Nat → Nat → List UInt64 → List UInt64 → List UInt64 → Option 
     else if a = [6] then fn f 3 r tys []
     else if m = 2 then
       if a = [19] ∨ a = [71] then
-        if 71 < r.headD 0 then fn f 1 r.tail tys []
+        if isFun (r.headD 0) then fn f 1 r.tail tys []
         else if tySeg tys = none then (fn f 0 r [] []).map (res tys ++ ·) else none
       else none
     else if a = [18] ∧ flat f r 0 = true then

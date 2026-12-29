@@ -147,11 +147,19 @@ theorem t157_eq : ∀ (n : Nat) (t : Buf) (p s : UInt64), t.length < 16777216 �
     rw [e2]
     cases s == 1 <;> cases bget t p == 35 <;> cases bget t (p + 1) == 17 <;> simp (config := {decide := true})
 
+/-- C's test for the words 72 and 73 -/
+theorem funK (k : UInt64) : (k - 72 < 2) = (isFun k = true) := by
+  have : (k - 72 < 2) ↔ (k = 72 ∨ k = 73) := by
+    constructor
+    · intro h; have := UInt64.lt_iff_toNat_lt.1 h; rw [UInt64.toNat_sub] at this
+      have l := k.toNat_lt; simp only [← UInt64.toNat_inj, UInt64.reduceToNat] at *; omega
+    · rintro (rfl | rfl) <;> decide
+  simp [isFun, this]
 theorem t115_eq (t : Buf) (i : UInt64) (ht : t.length < 16777216) (hi : i.toNat ≤ t.length) :
     t115 t i = if hdK (t.drop i.toNat) then 1 else 0 := by
   obtain ⟨a1, a2, a3, -⟩ := t113_sound 16777216 t i ht hi (by omega)
   unfold t115 hdK
-  simp only []
+  simp only [funK]
   rw [a3]
   generalize t113 16777216 t i = j at *
   by_cases hl : j.toNat < t.length
@@ -918,7 +926,8 @@ theorem t126_sound : ∀ (n f : Nat) (t : Buf) (i m p e : UInt64) (o : Buf), t.l
         · rw [head_bget t j hjl]; rfl
         · rw [bget_end (by omega), List.drop_eq_nil_of_le (by omega)]; rfl
       rw [hhd]
-      by_cases v : 71 < bget t j
+      simp only [funK] at h ⊢
+      by_cases v : isFun (bget t j) = true
       · rw [ite_eq_left v] at h ⊢
         rw [ite_eq_left v]
         have hjl : j.toNat < t.length := bget_pos rfl (by intro c; rw [c] at v; exact absurd v (by decide))

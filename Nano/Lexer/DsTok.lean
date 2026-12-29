@@ -782,7 +782,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
 
 /-- one step on a one-word token of the lexer -/
 theorem props_one {k : UInt64} {d m d' m' : Nat} {w : List UInt64} (h : PropSpec.one [k] d m = some (w, d', m')) :
-    w = [k] ∧ k ≠ 84 := by
+    w = [k] ∧ (k ≠ 84 ∧ k ≠ 85) := by
   simp only [PropSpec.one] at h
   by_cases h6 : k = 6
   · subst h6; cases h; exact ⟨by decide, by decide⟩
@@ -795,11 +795,11 @@ theorem props_one {k : UInt64} {d m d' m' : Nat} {w : List UInt64} (h : PropSpec
   simp only [h6, h7, h1, h32, ite_false] at h
   split at h
   · cases h
-  · rename_i hn; split at h <;> cases h <;> exact ⟨rfl, fun e => hn (.inl e)⟩
+  · rename_i hn; split at h <;> cases h <;> exact ⟨rfl, fun e => hn (.inl e), fun e => hn (.inr (.inl e))⟩
 
 theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, PropSpec.go f ts d m = some o → NanoMain.TokLM o := by
   -- a one-word token `k` 
-  have key : ∀ (k : UInt64) (r : List UInt64), k ≠ 5 → k ≠ 14 → (∀ o, NanoMain.TokLM o → k ≠ 84 → NanoMain.TokLM (k :: o)) →
+  have key : ∀ (k : UInt64) (r : List UInt64), k ≠ 5 → k ≠ 14 → (∀ o, NanoMain.TokLM o → (k ≠ 84 ∧ k ≠ 85) → NanoMain.TokLM (k :: o)) →
       (∀ f d m o, PropSpec.go f r d m = some o → NanoMain.TokLM o) → ∀ f d m o, PropSpec.go f (k :: r) d m = some o → NanoMain.TokLM o := by
     intro k r h5 h14 hk ih f d m o h
     cases f with
@@ -905,7 +905,7 @@ theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, Pr
     simp only [UInt64.reduceToNat] at l'
     refine key k r (by rintro rfl; simp at l') (by rintro rfl; simp at l') (fun o ho h84 => ?_) ih
     have h84' : k.toNat < 84 := by
-      have a := UInt64.le_iff_toNat_le.1 (by assumption : k ≤ 84); have b : k.toNat ≠ 84 := fun e => h84 (UInt64.toNat_inj.1 e); simp at a; omega
+      have a := UInt64.le_iff_toNat_le.1 (by assumption : k ≤ 85); have b : k.toNat ≠ 84 := fun e => h84.1 (UInt64.toNat_inj.1 e); have c : k.toNat ≠ 85 := fun e => h84.2 (UInt64.toNat_inj.1 e); simp at a; omega
     exact .cm k (UInt64.le_iff_toNat_le.2 (by simp; omega)) (.inr ⟨l, UInt64.le_iff_toNat_le.2 (by simp; omega)⟩) ho
 
 /-- the output has none of the propositional tokens -/
@@ -1974,7 +1974,7 @@ theorem fn_tok : ∀ (f m : Nat) (ts tys e out : List UInt64), TokLF ts → TokL
             cases l with
             | nil => cases hd
             | cons k l =>
-              have hk : 71 < k := by simpa using hd
+              have hk : isFun k = true := by simpa using hd
               have n5 : k ≠ 5 := by rintro rfl; exact absurd hk (by decide)
               have n14 : k ≠ 14 := by rintro rfl; exact absurd hk (by decide)
               exact tailF h4 n5 n14
@@ -2026,7 +2026,7 @@ theorem fn_tok : ∀ (f m : Nat) (ts tys e out : List UInt64), TokLF ts → TokL
             cases r with
             | nil => exact .nil
             | cons k l =>
-              have hk : 71 < k := by simpa using h71
+              have hk : isFun k = true := by simpa using h71
               have n5 : k ≠ 5 := by rintro rfl; exact absurd hk (by decide)
               have n14 : k ≠ 14 := by rintro rfl; exact absurd hk (by decide)
               exact tailF hr n5 n14

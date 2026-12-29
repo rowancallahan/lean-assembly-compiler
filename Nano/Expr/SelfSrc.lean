@@ -18,7 +18,7 @@ open NanoMain ParSpec Proven.Top Proven.Top.Alloc
 theorem pOf_C : pOf SrcGen.X0 = some Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
   have ht := tokL_of_tokens (lexes_tokWF hl) SrcGen.tk0
-  exact pOf_eq ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noAsc SrcFacts.names SrcFacts.noTy⟩ hp SrcFacts.num
+  exact pOf_eq ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noAsc SrcFacts.names SrcFacts.noTy rfl⟩ hp SrcFacts.num
 
 /-- the inputs on which C's meaning does not hit the capacity (as SelfLink's `SelfIn`) -/
 def SelfInE : Type := {inp : List UInt8 // inp.length < 2 ^ 64 ∧ Sem κC Cert.PC.all inp ≠ .error .cap}

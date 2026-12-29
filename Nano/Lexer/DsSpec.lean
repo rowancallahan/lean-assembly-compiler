@@ -655,11 +655,16 @@ def dsF (ts : List UInt64) : Option (List UInt64) := ((dsM ts).bind dsS).bind ds
 /-- **the desugaring**: stages 1-7 (`dsF`), then the `_` binders (`holes`) -/
 def dsN (ts : List UInt64) : Option (List UInt64) := (dsF ts).bind fun o => holes (o.length + 1) o 0
 
-/-- **the desugaring**: the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
+/-- a text starts with a declaration: `def`, `structure`, `inductive` or a scope line (48 to 51).  The stages may write `inductive Bool ..` in front of it, and names before the first declaration would become constructors of that type -/
+def first (ts : List UInt64) : Bool := match ts with
+  | k :: _ => k == 1 || k == 105 || k == 107 || (decide (48 ≤ k) && decide (k ≤ 51))
+  | [] => false
+
+/-- **the desugaring**: a text that starts with a declaration (`first`), the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
 structures are removed (`TypSpec.tyDs`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
 one in each theorem of DsTop.lean -/
 def ds (ts : List UInt64) : Option (List UInt64) :=
-  (PropSpec.props ts).bind fun a =>
+  (if first ts then PropSpec.props ts else none).bind fun a =>
   (dsN a).bind fun a =>
   (AscSpec.dsA a).bind fun a =>
   (NameSpec.keep a).bind

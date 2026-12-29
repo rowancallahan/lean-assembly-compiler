@@ -840,10 +840,15 @@ def t255 (t : Buf) : Buf :=
     let r := t6 16777216 o 0 (bsize o) (t277 (t391 t o 64) (t391 t o 38) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew);
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
-/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
+-- 1: k starts a declaration (`def`, `structure`, `inductive`) or is a scope line
+def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
+
+/-- the first word (`t392`), the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
 more call: `t255 (… a)` -/
 def t10 (t : Buf) : Buf :=
-  let a := t137 (t92 (t138 16777216 t 0 0 0));
-  if j10 a == 1 then t255 a else bnew
+  if t392 (bget t 0) == 1 then
+    let a := t137 (t92 (t138 16777216 t 0 0 0));
+    if j10 a == 1 then t255 a else bnew
+  else bnew
 
 end C

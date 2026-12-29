@@ -21,8 +21,9 @@ theorem one_id {A : List UInt64} {k : UInt64} (hh : A.head? = some k) (d m : Nat
     unfold fam; rw [UInt64.lt_iff_toNat_lt] at h
     rw [ite_eq_right (by rintro (rfl | rfl) <;> simp at h), ite_eq_right (by rintro (rfl | rfl) <;> simp at h)]
   have h84 : k ≠ 84 := by rintro rfl; exact absurd h (by decide)
+  have h85 : k ≠ 85 := by rintro rfl; exact absurd h (by decide)
   have single : one [k] d m = some ([k], d, if d = 0 ∧ (t345 k == 1) = true then 0 else m) := by
-    simp only [one, h6, h7, h1, h32, h84, hf, ite_false, false_or, ite_true, t345_eq, decide_eq_true_eq]
+    simp only [one, h6, h7, h1, h32, h84, h85, hf, ite_false, false_or, ite_true, t345_eq, decide_eq_true_eq]
     rw [ite_eq_right (by omega)]
     split <;> rename_i z
     · rw [z.1]
@@ -120,7 +121,7 @@ theorem t138_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
         · exact .inr (.inl b)
         · exact .inr (.inr (hsg a b))
     rw [ite_eq_right k64] at h ⊢
-    by_cases kb : 84 < k
+    by_cases kb : 85 < k
     · rw [ite_eq_left kb] at h ⊢
       refine keep _ _ (by omega) hm ?_ h
       have n5 : k ≠ 5 := by rintro rfl; exact k64 (by decide)
@@ -130,9 +131,10 @@ theorem t138_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
         have : ∀ q : UInt64, q.toNat < 84 → k ≠ q := fun q hq e => by subst e; omega
         simp [fam, this 64 (by decide), this 65 (by decide), this 80 (by decide), this 81 (by decide)]
       have k84 : k ≠ 84 := by rintro rfl; exact absurd kb (by decide)
+      have k85 : k ≠ 85 := by rintro rfl; exact absurd kb (by decide)
       have brkF : (k = 9 ∨ k = 13 ∨ k = 18 ∨ k = 19 ∨ k = 33 ∨ k = 34) = False := eq_false (by rintro (rfl | rfl | rfl | rfl | rfl | rfl) <;> exact absurd kb (by decide))
       rw [hsg n5 n14]
-      simp only [one, k6, k7, k1, k32, k84, f0, ite_false, ite_true, false_or, show ¬ (0 + m.toNat = 3) by omega, brkF, and_false]
+      simp only [one, k6, k7, k1, k32, k84, k85, f0, ite_false, ite_true, false_or, show ¬ (0 + m.toNat = 3) by omega, brkF, and_false]
     rw [ite_eq_right kb] at h ⊢
     have n5 : k ≠ 5 := by rintro rfl; exact k64 (by decide)
     have n14 : k ≠ 14 := by rintro rfl; exact k64 (by decide)
@@ -148,12 +150,14 @@ theorem t138_sound : ∀ (n : Nat) (t : Buf) (i d m : UInt64) (f : Nat), t.lengt
       · rw [ite_eq_right (bN a), ite_eq_right (by rw [← hv]; exact fun e => a (UInt64.toNat_inj.1 e)), hv]
     have hm3 : (if (t139 k == 0) = true then m else t139 k).toNat ≤ 2 := by rw [hm2]; split <;> omega
     have brkF : (k = 9 ∨ k = 13 ∨ k = 18 ∨ k = 19 ∨ k = 33 ∨ k = 34) = False := eq_false (by rintro (rfl | rfl | rfl | rfl | rfl | rfl) <;> exact k64 (by decide))
-    by_cases k84 : k = 84
-    · rw [ite_eq_left (bT k84)] at h; exact absurd rfl h
-    rw [ite_eq_right (bN k84)] at h ⊢
+    by_cases k83 : 83 < k
+    · rw [ite_eq_left k83] at h; exact absurd rfl h
+    rw [ite_eq_right k83] at h ⊢
+    have k84 : k ≠ 84 := by rintro rfl; exact k83 (by decide)
+    have k85 : k ≠ 85 := by rintro rfl; exact k83 (by decide)
     refine keep _ _ (by omega) hm3 ?_ h
     rw [hsg n5 n14, hm2]
-    simp only [one, k6, k7, k1, k32, k84, k3', brkF, and_false, ite_false, false_or]
+    simp only [one, k6, k7, k1, k32, k84, k85, k3', brkF, and_false, ite_false, false_or]
 
 /-- **the pass meets its specification** -/
 theorem t138_props (t : Buf) (ht : t.length < 16777216) (h : t138 16777216 t 0 0 0 ≠ []) :

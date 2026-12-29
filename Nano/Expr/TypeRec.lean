@@ -176,7 +176,7 @@ def recs : Nat → List Rec → List S → W → Option (List Rec)
 
 /-- the words the types stage reads: every stage of `DsSpec.ds` before it -/
 def beforeTypes (ws : W) : Option W :=
-  (PropSpec.props ws).bind fun a => (dsN a).bind fun a => (AscSpec.dsA a).bind NameSpec.keep
+  (if first ws then PropSpec.props ws else none).bind fun a => (dsN a).bind fun a => (AscSpec.dsA a).bind NameSpec.keep
 
 /-- **the type records of a program text** -/
 def typeRecs (src : List UInt8) : Option (List Rec) :=

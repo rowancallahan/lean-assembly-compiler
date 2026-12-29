@@ -1,0 +1,143 @@
+=== accepted
+def m (x : List UInt8) : List UInt8 := put [] 1
+=== line 1: `o` is not the input: `rd` and `len` can only read the input, not a list that the program built
+def m (x : List UInt8) : List UInt8 := let o := put [] 1; put o (rd o 0)
+=== line 1: nano cannot see the type of the number `8`: give it a name with a type first, as in `let k : UInt64 := 8`
+def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0
+=== line 4: `o` was given away in line 3 and cannot be used again
+def m (x : List UInt8) : List UInt8 := 
+  let o := put [] 1;
+  let q := put o 2;
+  if rd x 0 == 0 then o
+  else q
+=== line 1: `none`: this name belongs to `Option`, choose another one
+def none (x : List UInt8) (o : List UInt8) : List UInt8 := put o 0
+def m (x : List UInt8) : List UInt8 := none x []
+=== line 5: `b` is not known here
+def f (a : UInt64) : UInt64 := a + 1
+
+def m (x : List UInt8) : List UInt8 := 
+  let a := f 3;
+  put [] (f b)
+=== line 2: the last definition must be `def m (x : List UInt8) : List UInt8`, and there is only one `m`
+def m (x : List UInt8) : List UInt8 := put [] (g 1)
+def g (a : UInt64) : UInt64 := a
+=== line 2: this does not fit together: another type, or more or fewer arguments, or a word is missing
+def g (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := put [] (g 1 2)
+=== accepted
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0%3)
+=== line 2: text in quotes is not supported
+def m (x : List UInt8) : List UInt8 := 
+  let s := "abc";
+  put [] 1
+=== line 1: `import` is one of Lean's own words: it cannot be a name, and nano does not have it as a command
+import Foo
+def m (x : List UInt8) : List UInt8 := []
+=== line 1: the last definition must be `def m (x : List UInt8) : List UInt8`, and there is only one `m`
+def f (a : UInt64) : UInt64 := a
+=== line 1: the program is empty
+=== line 2: this number is 2^64 or more, or its digits run into a word
+def m (x : List UInt8) : List UInt8 := 
+  put [] 18446744073709551616
+=== line 2: nano cannot see the type of the number `1`: give it a name with a type first, as in `let k : UInt64 := 8`
+def m (x : List UInt8) : List UInt8 := 
+  let a := 1;
+   let b := 2;
+  put [] a
+=== line 2: `match` on a list is not supported: use `rd` and an index
+def m (x : List UInt8) : List UInt8 := 
+  match x with
+  | [] => []
+  | a :: b => b
+=== line 4: this type is not supported, or a field or constructor does not fit it
+structure P where
+  a : UInt64
+  b : UInt64
+def f (p : P) : UInt64 := p.c
+def m (x : List UInt8) : List UInt8 := put [] (f { a := 1, b := 2 })
+=== line 1: this comment has no end, or stands where Lean takes none
+/- open
+def m (x : List UInt8) : List UInt8 := []
+=== line 2: `∧`, `∨`, `¬` and `&&`, `||`, `!` are mixed in one condition
+def m (x : List UInt8) : List UInt8 := 
+  if (rd x 0 == 1 && rd x 1 == 2) ∧ rd x 0 < 3 then []
+  else []
+=== line 6: `o` was given away in line 4 and cannot be used again
+def loop : Nat → List UInt8 → List UInt8 → List UInt8
+  | 0, x, o => o
+  | n + 1, x, o =>
+    let p := put o 1;
+    if rd x 0 == 1 then loop n x p
+    else loop n x o
+def m (x : List UInt8) : List UInt8 := loop 3 x []
+=== line 3: `=` does not fit into the patterns of this case: one pattern for each argument, with commas between
+def f : Nat → UInt64 → UInt64
+  | 0, a => a
+  | n + 1, => f n 1
+def m (x : List UInt8) : List UInt8 := put [] (f 3 1)
+=== line 3: `else`: this word cannot stand here
+def f (a : UInt64) : UInt64 :=
+  if a == 0 then 1
+  else else 2
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+=== line 5: `o` was given away in line 3 and cannot be used again
+def m (x : List UInt8) : List UInt8 := 
+  let o := put [] 1;
+  let p := put o 2;
+  let q := put p 3;
+  put o 4
+=== line 1: `o` does not fit here: this must be a list that the program builds; the first `List UInt8` of a definition is the input, which can only be read
+def f (o : List UInt8) : List UInt8 := put o 1
+def g (o : List UInt8) : List UInt8 :=
+  let a := f o;
+  f o
+def m (x : List UInt8) : List UInt8 := g []
+=== line 2: a tab: Lean takes only spaces
+def m (x : List UInt8) : List UInt8 := 
+	put [] 1
+=== line 4: `o` was given away in line 3 and cannot be used again
+def f (x : List UInt8) (o : List UInt8) : List UInt8 := put o 1
+def g (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  let a := f x o;
+  f x o
+def m (x : List UInt8) : List UInt8 := g x []
+=== line 3: this does not stand below the line it belongs to, or starts too far left
+def id0 (a : UInt64) : UInt64 := a + 0
+def id1 (a : UInt64) : UInt64 := def
+def g (b : UInt64) : UInt64 := let y : UInt64 := id1 (let s := b + 1; s); y
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+=== line 2: the last definition must be `def m (x : List UInt8) : List UInt8`, and there is only one `m`
+def m (x : List UInt8) : List UInt8 := []
+def k (a : UInt64) : UInt64 := a
+=== line 2: this does not fit together: another type, or more or fewer arguments, or a word is missing
+def f (a : UInt64) : UInt64 :=
+  let b := a;
+
+def m (x : List UInt8) : List UInt8 := put [] (f 1)
+=== accepted
+def m (x : List UInt8) : List UInt8 := 
+  let o := if rd x 0 == 1 then put [] 1 else put [] 2;
+  o
+=== line 5: `none` cannot be written here: nano has no value for a `Buf` or a list that it leaves out
+structure P where
+  a : UInt64
+  l : Buf
+def f (p : Option P) : UInt64 := 1
+def m (x : List UInt8) : List UInt8 := put [] (f none)
+=== line 4: this does not fit together: another type, or more or fewer arguments, or a word is missing
+def f (a : UInt64) : Bool := a == 1
+def m (x : List UInt8) : List UInt8 := 
+  if f (rd x 0) then put [] 1
+  else put [] x
+=== line 3: this does not fit together: another type, or more or fewer arguments, or a word is missing
+def f (x : List UInt8) (a b : UInt64) : UInt64 := a + b
+def m (x : List UInt8) : List UInt8 := 
+  let c := f x 1;
+  put [] c
+=== line 2: `fun` stands where nano has none: only a whole definition can be a function
+def m (x : List UInt8) : List UInt8 := 
+  let t := x.map (fun b => b + 1);
+  t
+=== line 1: this does not fit together: another type, or more or fewer arguments, or a word is missing
+def m (x : List UInt8) : List UInt8 := put [] 1 ++ put [] 2
