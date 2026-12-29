@@ -26,8 +26,8 @@ n('n13 swap of read-only states','def l : Nat → Buf → Buf → UInt64 → UIn
 n('n14 self call that is not last','def l : Nat → Buf → UInt64 → UInt64\n  | 0, b, i => 0\n  | n + 1, b, i => bget b i + l n b (i + 1)\n'+G+B+'l 2 b 0 + bget b 0'+M)
 # --- pairs
 n('n20 reader of a pair, twice','def f (p : Buf × UInt64) : UInt64 := let (b, k) := p; bget b k\n'+G+B+'f (b, 0) + f (b, 1)'+M)
-n('n21 pair kept in a let, reader twice','def f (p : Buf × UInt64) : UInt64 := let (b, k) := p; bget b k\n'+G+B+'let p := (b, 1);\n  f p + f p'+M)
-n('n22 a read-only name put in a new pair','def f (p : Buf × UInt64) : UInt64 := let (b, k) := p; bget b k\ndef h (b : Buf) : UInt64 := let p := (b, 1); f p + f p\n'+G+B+'h b + h b'+M)
+n('n21 pair kept in a let, reader twice','def f (p : Buf × UInt64) : UInt64 := let (b, k) := p; bget b k\n'+G+B+'let k : UInt64 := 1;\n  let p := (b, k);\n  f p + f p'+M)
+n('n22 a read-only name put in a new pair','def f (p : Buf × UInt64) : UInt64 := let (b, k) := p; bget b k\ndef h (b : Buf) : UInt64 := let k : UInt64 := 1; let p := (b, k); f p + f p\n'+G+B+'h b + h b'+M)
 n('n23 loop carries a pair','def l : Nat → Buf × UInt64 → UInt64 → UInt64\n  | 0, p, s => s\n  | n + 1, p, s => let (b, k) := p; l n p (s + bget b k)\n'+G+B+'l 3 (b, 1) 0 + bget b 0'+M)
 n('n24 loop changes the word of the pair','def l : Nat → Buf × UInt64 → UInt64 → UInt64\n  | 0, p, s => s\n  | n + 1, p, s => let (b, k) := p; l n (b, k + 1) (s + bget b k)\n'+G+B+'l 3 (b, 0) 0 + bget b 0'+M)
 # --- structures
