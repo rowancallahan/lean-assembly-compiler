@@ -1,6 +1,6 @@
 /- rules.lean: which choice of slot kinds passes the ownership rules, with each proposed change switched on or off. Prototype of the RULES only.
-Copy of Nano/Ownership/OwnSpec.lean; every difference is behind a switch of `Sw`.  Changes 1 and 2 (`ren`, `arg`) are in OwnSpec: with these two on and the
-others off `defOk` must agree with `OwnSpec.defOk` (asserted by files and fuzz).  `bad` = 1, 2, 3: planted mistakes, which fuzz must find. -/
+Copy of Nano/Ownership/OwnSpec.lean; every difference is behind a switch of `Sw`.  Changes 1, 2, 3 and 5 (`ren`, `arg`, `val`, `idc`) are in OwnSpec: with these on and the
+others off `defOk` must agree with `OwnSpec.defOk` (asserted by files and fuzz).  `bad` = 1 to 5: planted mistakes, which share.py must find. -/
 import Nano.Main.SemDefs
 import Nano.Main.SemCore
 open ParSpec
@@ -10,7 +10,7 @@ structure Sw where
   arg : Bool := false   -- 2: a pair as an argument is checked word by word
   val : Bool := false   -- 3: a pair as the value of a let, the same
   ifs : Bool := false   -- 4: an if / a let block may give a read-only name (inside the def)
-  idc : Bool := false   -- 5: a call of an identity def (the front end's type mark) is its argument
+  idc : Bool := false   -- 5: in a list of arguments or fields the call of an identity def (the front end's type mark) stands for its argument
   frz : Bool := false   -- 6: an owned name lent to a read-only let: frozen until the let's body ends
   bad : Nat := 0         -- 1: the new name of a read-only name is owned; 2: a read-only name may be a def's result; 3: a lent name is not looked at again after the other arguments;
                          -- 4: a read-only let slot takes an owned list too, which stays with its owner; 5 (with idc): any call with one argument counts as an identity
@@ -60,7 +60,7 @@ def two (w : Sw) (a0 b0 : List Bool × List Nat) : Option (List Bool × List Nat
 def lent (K ks : List Nat) (es : List Nat) : List Nat := (es.zip ks).filterMap fun (e, k) => if own e && k == 2 then some (e / 4 - 1) else none
 mutual
 partial def flat (c : Cx) : Nd → List Nd
-  | .call i as => if c.sw.idc && (c.ids.getD i false || c.sw.bad == 5 && as.length == 1) then as.flatMap (flat c) else [.call i as]
+  | .call i as => if c.sw.idc && as.length == 1 && (c.ids.getD i false || c.sw.bad == 5) then as.flatMap (flat c) else [.call i as]
   | .pair cs => cs.flatMap (flat c)
   | n => [n]
 partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
@@ -74,7 +74,6 @@ partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
     (join t1.2 e1.2).map fun k => (orF t1.1 e1.1, k)
   | .letE s w v b, F =>
     let ks := (c.K.drop s).take w
-    let v := match c.sw.idc, flat c v with | true, [x] => x | true, xs => (match v with | .call _ _ => .pair xs | _ => v) | _, _ => v
     let r0 : Option (List Bool × List Nat × List Nat) :=
       match v with
       | .pair cs =>
@@ -110,7 +109,7 @@ partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
   | .loop _ _, _ => none
   | .cont e, F =>
     let D := some (stD c.K c.npw)
-    match e with
+    match (if c.sw.idc then (match flat c e with | [x] => x | xs => .pair xs) else e) with
     | .pair cs => (lstA c cs D F []).bind fun x => (fin c.sw D x.1 x.2).map fun y => (y.1, [])
     | e' => (chk c e' F).bind fun x => if okAll c.sw D x.1 0 x.2 then (fin c.sw D x.1 x.2).map fun y => (y.1, []) else none
 partial def lstA (c : Cx) : List Nd → Option (List Nat) → List Bool → List Nat → Option (List Bool × List Nat)
@@ -120,7 +119,7 @@ partial def lstA (c : Cx) : List Nd → Option (List Nat) → List Bool → List
     | true, .pair cs => (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2
     | _, n => (chk c n F).bind fun x => if okAll c.sw ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
 end
-def isId (d : DefA) : Bool := match d.body with | .loc 0 w => w == d.npw && w == d.nres | _ => false
+def isId (d : DefA) : Bool := match d.body with | .loc 0 w => w == d.npw | _ => false
 def defOk (sw : Sw) (ids : List Bool) (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat) :=
   if K.length = d.nslots ∧ d.npw ≤ d.nslots then
     let c : Cx := { sw, ids, ps, rs, K, npw := d.npw }
@@ -158,7 +157,7 @@ partial def search (sw : Sw) (T : List (List Bool)) (ids : List Bool) (ps rs : L
     let (E, r) := bufs rb E0 d.body
     (allK E.toList).findSome? fun K =>
       let q := R.defOk sw ids ps rs K d
-      match if sw.spec && q != OwnSpec.defOk ps rs K d then panic! s!"the copy differs from OwnSpec.defOk: {K}" else q with
+      match if sw.spec && q != OwnSpec.defOk ids ps rs K d then panic! s!"the copy differs from OwnSpec.defOk: {K}" else q with
       | some k => search sw T (ids ++ [R.isId d]) (ps ++ [K.take d.npw]) (rs ++ [k]) (rb ++ [r]) (K :: Ks) ds
       | none => none
 /-- buffer words of every def's parameters, from the parsed token stream's own shapes -/

@@ -47,7 +47,10 @@ partial def parts (ds : Array D) (e : E) (t : List Bool) (n : Nat) : M (List Nd)
     if r ≠ [] ∧ (← rnd 100) < 45 then
       let k := 2 + (← rnd (r.length))
       return .pair (← parts ds e (t.take k) n) :: (← parts ds e (t.drop k) n)
-    return (← one ds e b n) :: (← parts ds e r n)
+    -- one word, now and then inside a call of an identity def
+    let x ← one ds e b n; let is := (ds.toList.zipIdx).filter fun (d, _) => d.idd && d.ps == [b]
+    let x ← if is ≠ [] ∧ (← rnd 100) < 50 then do let (_, i) ← pick is; pure (Nd.call i [x]) else pure x
+    return x :: (← parts ds e r n)
 /-- any value of the kinds `t` -/
 partial def gen (ds : Array D) (e : E) (t : List Bool) (n : Nat) : M Nd := do
   let c ← rnd 10
@@ -95,7 +98,7 @@ partial def vars (s : Nat) (t : List Bool) : M E := do
 def dfn (ds : Array D) : M (D × DefA) := do
   let id := ds.size
   if (← rnd 6) = 0 then
-    let t ← pick [[true], [true, false]]
+    let t ← pick [[true], [true], [true, false], [false]]
     return ({ ps := t, rs := t, loop := false, idd := true }, { id, npw := t.length, nslots := t.length, kind := 0, nres := t.length, body := .loc 0 t.length })
   let ps ← pick [[true], [true, false], [true, true], [true, false, true], [true, true, false], [false, true]]
   let rs ← pick [[false], [false], [false], [true], [true, false], [true, true]]

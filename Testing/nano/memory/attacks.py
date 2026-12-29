@@ -125,6 +125,27 @@ P |= {
     'e09 an identity as an argument beside a write': ID + 'def r (b c : Buf) : UInt64 := bget b 0 * 10 + bget c 0\n' + G + 'r (i b) (bset b 0 9)' + M,
     'e10 an identity as a loop state, the old name kept': ID + 'def l : Nat → Buf → Buf → UInt64\n  | 0, b, c => bget b 0 * 10 + bget c 0\n  | n + 1, b, c => l n (bset (i b) 0 (bget c 0 + 7)) b\n' + G + 'let c := bpush bnew 2; l 3 b c' + M,
 }
+# the same through a structure written out: the earlier stages write each field as the call of an identity def
+P |= {
+    'w13 a structure written with field names': O + RD + 'def h (o : O) : UInt64 := let q : O := { buf := o.buf, n := 3 }; rdo q + rdo o\n' + G + 'h ⟨b, 1⟩' + M,
+    'w14 a structure built by its constructor': O + RD + 'def h (o : O) : UInt64 := let q := O.mk o.buf 3; rdo q * 10 + rdo o\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'w15 a structure in a structure, written out': O + 'structure T where\n  o : O\n  k : UInt64\n' + RD + 'def h (o : O) : UInt64 := let t : T := ⟨⟨o.buf, 4⟩, 2⟩; rdo t.o * 10 + rdo o + t.k\n' + G + 'h ⟨b, 1⟩ + bget b 0' + M,
+    'w16 one read-only list in both fields': W2 + 'def h (b : Buf) : UInt64 := let t : Two := ⟨b, b⟩; bget t.p 0 * 10 + bget t.q 0 + bget b 0\n' + G + 'h b' + M,
+    'w17 a new list and a read-only one, the new one grown': W2 + 'def h (b : Buf) : UInt64 := let t : Two := { p := bpush bnew 4, q := b }; let c := bpush t.p 6; bsize c * 100 + bget c 0 * 10 + bget t.q 0\n' + G + 'h b + bget b 0' + M,
+    'w18 a new structure as the state of a loop': O + RD + 'def l : Nat → O → UInt64 → UInt64\n  | 0, o, t => t + rdo o\n  | n + 1, o, t => let q : O := ⟨o.buf, o.n + 1⟩; l n q (t + rdo o)\n' + G + 'l 3 ⟨b, 1⟩ 0 + bget b 0' + M,
+    'w19 an owned list written on its way into a structure': O + 'def h (b : Buf) : O := let q : O := ⟨bset b 0 8, 3⟩; { q with n := bget q.buf 0 }\n' + G + 'let r := h b; r.n * 10 + bget r.buf 0' + M,
+    'w20 a structure written out from an Option': O + RD + 'def h (o : Option O) : UInt64 := match o with | some p => let q : O := ⟨p.buf, 3⟩; rdo q * 10 + rdo p | none => 3\n' + G + 'h (some ⟨b, 1⟩)' + M,
+    'w21 a list and a read of it in one structure': O + G + 'let q : O := ⟨b, bget b 0⟩; q.n * 10 + bget q.buf 0' + M,
+    'w22 an owned structure rebuilt, the new one written': O + G + 'let q : O := ⟨b, 1⟩; let r : O := ⟨q.buf, 2⟩; let c := bset r.buf 0 9; bget c 0 * 10 + r.n' + M,
+    'e11 a structure written out, the new one written': O + 'def h (o : O) : UInt64 := let q : O := ⟨o.buf, 3⟩; let c := bset q.buf 0 40; bget c 0 + bget o.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'e12 a structure written out, the old one written': O + 'def h (o : O) : UInt64 := let q : O := ⟨o.buf, 3⟩; let c := bset o.buf 0 40; bget c 0 + bget q.buf 0\n' + G + 'h ⟨b, 1⟩' + M,
+    'e13 written beside itself in a structure': O + G + 'let q : O := ⟨b, bget (bset b 0 9) 0⟩; q.n * 10 + bget q.buf 0' + M,
+    'e14 an owned structure rebuilt, written, the old one read': O + G + 'let q : O := ⟨b, 1⟩; let r : O := ⟨q.buf, 2⟩; let c := bset r.buf 0 9; bget c 0 * 10 + bget q.buf 0' + M,
+    'e15 a list and its written self in one structure': W2 + G + 'let t : Two := ⟨b, bset b 0 9⟩; bget t.p 0 * 10 + bget t.q 0' + M,
+    'e16 one owned list in both fields': W2 + G + 'let t : Two := ⟨b, b⟩; let c := bset t.p 0 9; bget t.q 0 * 10 + bget c 0' + M,
+    'e17 a structure around a read-only list given back': O + 'def h (o : O) : O := let q : O := ⟨o.buf, 3⟩; q\n' + G + 'let r := h ⟨b, 1⟩; let c := bset r.buf 0 9; bget c 0 * 10 + bget b 0' + M,
+    'e18 an identity in an identity, the list written after': ID + O + G + 'let q : O := ⟨i (i b), 3⟩; let c := bset b 0 9; bget c 0 * 10 + bget q.buf 0' + M,
+}
 # z: a number where a list is needed, or a list where a number is needed; also from the default of a dead arm, which is a plain 0.  Lean refuses each of them, so nano must
 DEAD = O + "def h (b : Buf) : %s := let q : Option O := none; match q with | none => %s | some r => %s\n" + G
 P |= {

@@ -2,8 +2,8 @@
 """share.py DIR [SEED N]: reading one list under several names (Testing/notes/OWN_SHARE.md); run from the repo root after `cd Main && lake build Nano.Main.SemDefs`.
 DIR has B2.bin, shim_rv, and optionally GA_arm.bin + shim_arm, N_x86.bin + shim_x86 (as for own/pass.py).
  1. attacks.py and needs.py: the compiler accepts exactly the programs that the rules allow (rules.lean, search over all kinds; its copy of the rules is
-    compared with OwnSpec); no a.., b.. or c.. program (one buffer written under one name, read under another) is accepted; an accepted one gives real Lean's output on every target.
- 2. planted mistakes: with each of three mistakes in the rules, some attack is accepted whose value changes when writes happen in place.
+    compared with OwnSpec); no a.. to e.. program (one buffer written under one name, read under another) is accepted; an accepted one gives real Lean's output on every target.
+ 2. planted mistakes: with each of five mistakes in the rules, some attack is accepted whose value changes when writes happen in place.
  3. 4 N random programs: none that the rules allow changes its value when writes happen in place; without the write check (OFF) some do.
 UNPROVEN test glue; every failure stops with an assertion."""
 import os, re, subprocess, sys
@@ -26,8 +26,8 @@ assert T.keys() == P.keys()
 Z = [k for k in P if k[0] == 'z']; assert len(Z) == 10 and not any(T[k] for k in Z)   # a number for a list or the other way round: refused before the ownership check
 def lean_no(k): f = f'{F[k]}.lean'; open(f, 'w').write(open('Nano/Main/Prelude.lean').read() + '\nnamespace T\n' + P[k] + '\nend T\n'); return ': error' in sh(['lean', f], text=True).stdout
 with ThreadPoolExecutor(4) as e: assert all(e.map(lean_no, Z))
-A = [k for k in P if k[0] in 'abcde']; assert len(A) == 69 and all(T[k] for k in A), [k for k in A if not T[k]]
-yes = [k for k in P if T[k] and T[k][0]['123'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
+A = [k for k in P if k[0] in 'abcde']; assert len(A) == 77 and all(T[k] for k in A), [k for k in A if not T[k]]
+yes = [k for k in P if T[k] and T[k][0]['now'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
 def run(k):
     o = {}
     for t, (run, b) in TG.items():
@@ -49,6 +49,6 @@ for b, y in ('bad1', 'abc'), ('bad2', 'abc'), ('bad3', 'abc'), ('bad4', 'd'), ('
 # ---- 3
 with ThreadPoolExecutor(4) as e: Z = list(e.map(lambda j: must([W + '/fuzz', str(SEED + j), str(N)], env=ENV), range(4)))
 n = lambda s: [sum(int(x) for x in re.findall(rf'^  {s}: accepts (\d+), wrong \d+$', "\n".join(Z), re.M)), sum(int(x) for x in re.findall(rf'^  {s}: accepts \d+, wrong (\d+)$', "\n".join(Z), re.M))]
-a, z = n(r'1\+2\+3'), n('OFF'); assert a[0] > N // 50 and a[1] == 0 and z[1] > 0, (a, z)
+a, z = n('now'), n('OFF'); assert a[0] > N // 50 and a[1] == 0 and z[1] > 0, (a, z)
 print(f'random, seed {SEED}: {4 * N} programs, {a[0]} accepted, {a[1]} wrong; without the write check {z[1]} of {z[0]} wrong')
 print('share: OK')

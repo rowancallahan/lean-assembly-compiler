@@ -1,5 +1,5 @@
-def sws2 : List (String × Sw) := [("today", {}), ("1+2", {ren := true, arg := true}), ("1+2+3", {ren := true, arg := true, val := true, spec := true}), ("+ifs", {ren := true, arg := true, ifs := true}),
-  ("+idc", {ren := true, arg := true, idc := true}), ("+frz", {ren := true, arg := true, frz := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("BAD1", {ren := true, arg := true, val := true, bad := 1}), ("BAD2", {ren := true, arg := true, val := true, bad := 2}), ("BAD3", {ren := true, arg := true, val := true, bad := 3}),
+def sws2 : List (String × Sw) := [("today", {}), ("1+2", {ren := true, arg := true}), ("now", {ren := true, arg := true, val := true, idc := true, spec := true}), ("+ifs", {ren := true, arg := true, ifs := true}),
+  ("1+2+3", {ren := true, arg := true, val := true}), ("+frz", {ren := true, arg := true, frz := true}), ("all", {ren := true, arg := true, val := true, ifs := true, idc := true, frz := true}), ("BAD1", {ren := true, arg := true, val := true, idc := true, bad := 1}), ("BAD2", {ren := true, arg := true, val := true, idc := true, bad := 2}), ("BAD3", {ren := true, arg := true, val := true, idc := true, bad := 3}),
   ("OFF", {ren := true, arg := true, val := true, ifs := true, idc := true, off := true})]
 /-- the rule sets with a planted mistake -/
 def planted (nm : String) : Bool := nm == "OFF" || nm.startsWith "BAD"

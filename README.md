@@ -125,7 +125,6 @@ buffer after the write, also inside one `{ … }`. Reading one structure as ofte
 |---|---|
 | `{ o with buf := bpush o.buf 1, n := bsize o.buf }` | `let k := bsize o.buf; { o with buf := bpush o.buf 1, n := k }` |
 | `let q : O := { o with n := 3 }; let c := bset q.buf 0 1; bget c 0 + rdo o 9`: writes under one name, reads under the other | `let k := rdo o 9; let c := bset o.buf 0 1; bget c 0 + k` |
-| `let q : O := ⟨o.buf, 3⟩; rdo q 9 + rdo o 9` | `let q : O := { o with n := 3 }; rdo q 9 + rdo o 9` |
 | in the definition that made `o`: `let q : O := { o with n := 3 }; rdo q 9 + rdo o 9` | `rdo { o with n := 3 } 9 + rdo o 9`, or do it in a definition with the parameter `o : O` |
 
 A structure whose only field is a `List UInt8` is refused: nano would take it for the program's input or output.
