@@ -28,8 +28,11 @@ def meaning (volumes : Nat) (path : Text) : Option (Nat × Bool × List (List UI
     else (names q).map fun l => (k - 1, false, l)
 /-- A line for each volume: `1:/ 60 MiB`. -/
 def list (vs : List Volume) : Text := (vs.zipIdx 1).flatMap fun (D, k) => digits k ++ txt ":/ " ++ digits (Fat.total D / 2048) ++ txt " MiB" ++ [10]
+/-- Each name of a path stands exactly once in its directory. Otherwise the path means nothing: which of two entries it is, nobody could see. -/
+def once (D : Volume) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
+  ((Dir.inside D (l.take i)).map fun es => (es.filter fun e => Dir.listed e ∧ e.take 11 = l.getD i []).length) = some 1
 /-- **What is at a path.** With several volumes, or none, `/` is the list of them. -/
 def disk (vs : List Volume) : Disk := fun path =>
   if path = txt "/" ∧ vs.length ≠ 1 then some (list vs) else
-    (meaning vs.length path).bind fun (k, directory, l) => vs[k]?.bind fun D => if directory then Dir.listing D l else Fat.file D l
+    (meaning vs.length path).bind fun (k, directory, l) => vs[k]?.bind fun D => if once D l then (if directory then Dir.listing D l else Fat.file D l) else none
 end Volumes

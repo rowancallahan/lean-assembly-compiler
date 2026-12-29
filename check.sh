@@ -10,7 +10,8 @@ for p in step pixels path; do n=Program${p^}; { echo "import Tools"; echo "names
 F=$N/Testing/programs/drivers; { echo "import Tools"; echo "namespace Fat"; cat "$F/nano/fat.lean" "$F/proofs/lib/Num.lean" "$F/proofs/fat.lean"; echo "end Fat"; } | put ProgramFat.lean      # nano's, with its theorem
 { echo "import ProgramFat"; echo "namespace Dir"; echo "open Fat"; cat nano/dir.lean; echo "end Dir"; } | put ProgramDir.lean
 { echo "import Tools"; echo "namespace Entries"; cat nano/list.lean; echo "end Entries"; } | put ProgramList.lean
-names="Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+{ echo "import Tools"; echo "namespace Once"; cat nano/once.lean; echo "end Once"; } | put ProgramOnce.lean
+names="Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4

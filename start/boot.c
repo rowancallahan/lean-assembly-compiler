@@ -21,7 +21,7 @@ static u8 *mem, *tramp; static u64 newcr3;
 #define IN (mem + 16 * MB)
 #define OUT (mem + 32 * MB)
 #include "loop.h"
-#include "programs.h"      /* made by build.sh: programs[13], a start and an end each, and font */
+#include "programs.h"      /* made by build.sh: programs[14], a start and an end each, and font */
 
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"

@@ -33,7 +33,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Volumes.lean` | what `ls` shows, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
-| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `list` (they as text), `pixels` (the picture) |
+| `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `pixels` (the picture) |
 | `code/` | theorem 6 as far as it is: any correct compiler gives code that computes our Lean functions, and how much memory this code needs |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |

@@ -38,13 +38,13 @@ def disk(img, mib, fs, efi):
     for n in ("a long name.txt", "lost long name.txt", "LOW.TXT", "TWICE.TXT"): sh("mcopy", "-i", img, "-", "::/" + n, input=b"hi\n")
     b = bytearray(open(img, "rb").read())
     for e in (b"LOSTLO~1TXT", b".          \x10", b"..         \x10"): i = b.rindex(e); assert i % 32 == 0; b[i] = 0xE5      # an entry whose long name stays, and the two entries of void/, made last: now it is empty
-    for old, new in (b"LOW     TXT", b"ok      txt"), (b"TWICE   TXT", b"OK      TXT"): i = b.index(old); b[i:i + 11] = new      # names made to be taken for OK.TXT
-    b = bytes(b); open(img, "wb").write(b); return {**fs, **{n: listing(b, n) for n in ("", "efi/", "EFI/BOOT/", "sub/", "void/")}}
+    for old, new in (b"LOW     TXT", b"ok      txt"), (b"TWICE   TXT", b"ODD     BIN"): i = b.index(old); b[i:i + 11] = new      # names made to be taken for others: ok.txt, and odd.bin twice
+    b = bytes(b); open(img, "wb").write(b); return {**{n: x for n in fs if (x := listing(b, n)) is not None}, **{n: listing(b, n) for n in ("", "efi/", "EFI/BOOT/", "sub/", "void/")}}
 def machine(font):      # small: one disk. The others: two, and then a path needs its number
     R = random.Random(f"{SEED}/{font}"); some = lambda: {n: R.choice([lambda: hostile(R, W // FONTS[font][0] - 2, ["a", "b.txt"])] * 2 + [lambda: text(R)])() for n in ("a", "b.txt", "c", "sub/deep.txt")}; imgs = [f"{O}/{font}.img"]; one = disk(imgs[0], 70, {**EVIL, **some()}, f"{O}/{font}.efi")
     if font == "small": fs = {n or "/": b for n, b in one.items()} | {"1:/" + n: b for n, b in one.items()}; at = ""
     else: imgs.append(f"{O}/{font}2.img"); fs = {"1:/" + n: b for n, b in one.items()} | {"2:/" + n: b for n, b in disk(imgs[1], 40, {"ok.txt": b"the other disk\n", **some()}, None).items()} | {"/": b"1:/ 70 MiB\n2:/ 40 MiB\n"}; at = "1:/"
-    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\recho typed by hand | cat\r".encode()      # all four bars
+    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt", "odd.bin"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\recho typed by hand | cat\r".encode()      # all four bars
     for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
     ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: [hashlib.file_digest(open(f, "rb"), "sha256").hexdigest() for f in imgs]; before = hash()
     m = VM(O, [a for f in imgs for a in ("-drive", "format=raw,file=" + f)]); t0 = time.time(); seen = 0

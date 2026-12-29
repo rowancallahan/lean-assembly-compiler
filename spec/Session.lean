@@ -70,7 +70,7 @@ def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun
   (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
 def sayTools : Text := txt ": no such tool; there are cat echo grep head ls sort tail wc"
-def sayFile : Text := txt ": not there, or damaged; several disks: 1:/PATH"
+def sayFile : Text := txt ": not there, there twice, or damaged; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes"
 def limit : Nat := 900000

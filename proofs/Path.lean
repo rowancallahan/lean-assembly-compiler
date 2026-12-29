@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramPath
 import Volumes
-import Entries
+import Once
 import Drawn
 /-! # nano/path.lean says what a path means, as spec/Volumes.lean does; and what is then found is `disk` -/
 namespace Path
@@ -402,9 +402,10 @@ end
 /-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
 theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs, ∀ s, (D s).length = 512) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.disk vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.disk vs path = none) ∨
-    ∃ (k : Nat) (D : Volume) (l : List (List UInt8)), vs[k]? = some D ∧
-      ((m (question vs path) = 1 :: k.toUInt8 :: 1 :: Fat.ask D l [] ∧ (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.disk vs path)) ∨
-       (m (question vs path) = 1 :: k.toUInt8 :: 0 :: Fat.ask D l [] ∧ Fat.host D l (Fat.total D + 2) [] = some (Volumes.disk vs path))) := by
+    ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D l [] ∧
+      if Once.loop D (Fat.total D + 2) l then
+        (if directory then (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.disk vs path) else Fat.host D l (Fat.total D + 2) [] = some (Volumes.disk vs path))
+      else Volumes.disk vs path = none := by
   rw [m_eq vs hv (fun D h => hD D h 0) path hp]; unfold Volumes.disk
   by_cases q : path = txt "/" ∧ vs.length ≠ 1
   · rw [if_pos q, if_pos q]; exact .inl ⟨_, rfl, rfl⟩
@@ -438,13 +439,17 @@ theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs,
           have o := ok _ _ h1 (by omega)
           exact ⟨by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
     obtain ⟨k1, k2, k3, k4⟩ := key
-    refine .inr (.inr ⟨k, vs[k], l, List.getElem?_eq_getElem k1, ?_⟩)
+    refine .inr (.inr ⟨k, vs[k], l, dir, List.getElem?_eq_getElem k1, ?_⟩)
     have hd := hD vs[k] (List.getElem_mem _)
     have a : Fat.ask vs[k] l [] = l.length.toUInt8 :: l.flatten := by simp [Fat.ask, Nat.toUInt8]
-    simp only [Option.bind_some, List.getElem?_eq_getElem k1, a]
-    cases dir with
-    | true => exact .inl ⟨rfl, Entries.listing_shows _ hd l k4 k3⟩
-    | false => exact .inr ⟨rfl, Fat.host_file _ hd l (k2 rfl) k4 k3⟩
+    simp only [Option.bind_some, List.getElem?_eq_getElem k1, a, Once.loop_eq vs[k] hd l k4 k3]
+    refine ⟨by cases dir <;> rfl, ?_⟩
+    cases Volumes.once vs[k] l with
+    | false => rfl
+    | true =>
+      cases dir with
+      | true => exact Entries.listing_shows _ hd l k4 k3
+      | false => exact Fat.host_file _ hd l (k2 rfl) k4 k3
 /-! ## What `ls` shows can be typed -/
 theorem plain (a : List UInt8) (h : 92 ∉ a.flatMap Dir.byteText) : a.flatMap Dir.byteText = a ∧ a.map capital = a ∧ 46 ∉ a := by
   have one : ∀ b : UInt8, 92 ∈ Dir.byteText b ∨ (Dir.byteText b = [b] ∧ capital b = b ∧ b ≠ 46) := allBytes (by decide +kernel)
@@ -484,4 +489,31 @@ theorem shown_means (e m : List UInt8) (he : e.length = 32) (h : name (Dir.nameT
     unfold pad; rw [a2, p1]; congr 1
   · rw [if_neg k] at no ⊢; obtain ⟨b1, b2, _⟩ := plain _ (fun q => no.2 (List.mem_cons_of_mem _ q))
     rw [b1, (tw _).1, (tw _).2, e11]; unfold pad; rw [a2, p1, List.drop_succ_cons, List.drop_zero, b2, p2]
+theorem walk_into (D : Volume) (V : Fat.Vol) (m e : List UInt8) (l : List (List UInt8)) : ∀ c, Fat.walk D V (l ++ [m]) c = some e → ∃ c', Dir.into D V l c = some c' ∧ Fat.find D V m 4096 c' = some e := by
+  induction l with
+  | nil =>
+    intro c h; rw [List.nil_append, Fat.walk] at h; obtain ⟨a, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    rw [if_pos rfl] at h2; split at h2
+    · cases h2
+    · cases h2; exact ⟨c, rfl, h1⟩
+  | cons n l ih =>
+    intro c h; rw [List.cons_append, Fat.walk] at h; obtain ⟨a, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    rw [if_neg (by simp)] at h2; split at h2
+    · rename_i d; obtain ⟨c', g1, g2⟩ := ih _ h2; exact ⟨c', by rw [Dir.into, h1, Option.bind_some, if_pos d]; exact g1, g2⟩
+    · cases h2
+/-- **What is typed as `ls` shows it opens the entry that was shown, or nothing.** `e` is listed in the directory at `l`; its name, as `ls` shows it, can be typed and means `m`; this path passes `once`. Then the file at this path is the one of `e`. -/
+theorem shown_opens (D : Volume) (hD : ∀ s, (D s).length = 512) (V : Fat.Vol) (hV : Fat.vol (D 0) = some V) (l : List (List UInt8)) (es : List (List UInt8)) (hes : Dir.inside D l = some es) (e : List UInt8) (he : e ∈ es) (hl : Dir.listed e = true)
+    (m : List UInt8) (hm : name (Dir.nameText e) = some m) (ho : Volumes.once D (l ++ [m]) = true) (e' : List UInt8) (h : Fat.walk D V (l ++ [m]) V.root = some e') : e' = e := by
+  have he32 := (Entries.inside_ok D hD l es hes).1 e he
+  obtain ⟨c, g1, g2⟩ := walk_into D V m e' l V.root h
+  have hall : Dir.all D V 4096 c = some es := by unfold Dir.inside at hes; rw [hV, Option.bind_some, g1, Option.bind_some] at hes; exact hes
+  have top : V.top ≤ 0x0FFFFFF7 := by obtain ⟨q, _⟩ := Fat.vol_some _ V hV; rw [q]; exact Nat.min_le_right _ _
+  obtain ⟨f1, f2⟩ := Dir.found_listed D V top m e' 4096 c es g2 hall
+  have one := List.all_eq_true.1 ho l.length (by simp)
+  rw [List.take_left' rfl, hes] at one
+  simp only [Option.map_some, decide_eq_true_eq, Option.some.injEq, show (l ++ [m]).getD l.length [] = m by simp] at one
+  obtain ⟨u, hu⟩ := List.length_eq_one_iff.1 one
+  have a1 : e ∈ es.filter (fun e => Dir.listed e ∧ e.take 11 = m) := List.mem_filter.2 ⟨he, by simp [hl, shown_means e m he32 hm]⟩
+  have a2 : e' ∈ es.filter (fun e => Dir.listed e ∧ e.take 11 = m) := by obtain ⟨b1, b2⟩ := List.mem_filter.1 f1; exact List.mem_filter.2 ⟨b1, by simp [b2, f2]⟩
+  rw [hu] at a1 a2; rw [List.mem_singleton.1 a1, List.mem_singleton.1 a2]
 end Path

@@ -15,7 +15,7 @@ def text(R):
     return b"".join(b"".join(R.choice(W) for _ in range(R.choice([0, 1, 3, 8, R.randrange(80)]))) + b"\n" for _ in range(R.randrange(12))) + R.choice([b"", b"end", b"end  "])
 def hostile(R, cols, names):      # what somebody would write who knows this program and wants the reader to believe something false
     cmd = lambda: R.choice(["cat a", "ls", "cat ok.txt", "grep -c virus " + R.choice(names), command(R, names)]).encode()
-    fake = lambda: R.choice([cmd(), b"all is well", b"_", b"%", b"+", b"write: TOOL WORDS [< FILE] [| TOOL WORDS ..]", b"status: grep 1", b"b.txt: not there, or damaged; several disks: 1:/PATH", b"12 more lines, 345 bytes", b"1:/ 70 MiB", b"12 A.TXT", b"dir SUB/", b"-------> x", b"\\x1b[2J \\r"])
+    fake = lambda: R.choice([cmd(), b"all is well", b"_", b"%", b"+", b"write: TOOL WORDS [< FILE] [| TOOL WORDS ..]", b"status: grep 1", b"b.txt: not there, there twice, or damaged; several disks: 1:/PATH", b"12 more lines, 345 bytes", b"1:/ 70 MiB", b"12 A.TXT", b"dir SUB/", b"-------> x", b"\\x1b[2J \\r"])
     esc = [b"\x1b[2J", b"\x1b[H", b"\x1b[1A\x1b[2K", b"\x1b[32m", b"\x1b[8m", b"\x1b]0;t\x07", b"\x1b[?1049h", b"\x9b31m", b"\x1bc", b"\x0e", b"\x0f", b"\x0c", b"\x0b", b"\x85", b"\0", b"\x7f"]
     uni = [c.encode() for c in "\u202e\u202d\u2066\u2069\u200b\u200d\ufeff\u00ad\u0430\u0435\u2028\u0301\U000e0041"] + [b"\xc0\xaf", b"\xe0\x80\x8a", b"\xed\xa0\x80", b"\xff\xfe"]
     kind = R.randrange(9); lines = lambda f, n=12: b"".join(f() + R.choice([b"\n"] * 6 + [b"\r\n", b"\n\n", b"\r"]) for _ in range(R.randrange(1, n)))

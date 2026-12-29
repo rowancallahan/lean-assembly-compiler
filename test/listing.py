@@ -25,12 +25,14 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
             if c >= 0x0FFFFFF8: yield True; return
         yield False
     file = None; path, _, last = (path.rpartition("/") if path[-1:] not in ("", "/") else (path, "", "")); c = n(44, 4); shown = lambda e: e[0] != 0xE5 and not e[11] & 8
+    def only(c, name):      # the entry with this name, if the directory is whole and there is exactly one
+        es = list(entries(c)); a = [e for e in es[:-1] if shown(e) and e[:11] == name]; return a[0] if es[-1] is True and len(a) == 1 else None
     for name in [name83(s) for s in path.split("/") if s]:
-        e = next((e for e in entries(c) if isinstance(e, bytes) and shown(e) and e[:11] == name), None)
+        e = only(c, name)
         if e is None or not e[11] & 16: return None
         c = int.from_bytes(e[20:22], "little") << 16 | int.from_bytes(e[26:28], "little")
     if last:      # a file: as many clusters as its size needs, and then the chain must end
-        e = next((e for e in entries(c) if isinstance(e, bytes) and shown(e) and e[:11] == name83(last)), None)
+        e = only(c, name83(last))
         if e is None or e[11] & 16: return None
         size = int.from_bytes(e[28:32], "little"); c = int.from_bytes(e[20:22], "little") << 16 | int.from_bytes(e[26:28], "little"); out = b""
         chain = []; k = -(-size // (per * 512))
@@ -83,6 +85,17 @@ def attack(R, b):      # somebody who knows FAT32: loops, directories in themsel
         elif k == 4: to(a, first(o))
         elif k == 5 and chain: put(table + 4 * R.choice(chain), 4, first(o))
         else: b[a:a + 11] = R.choice([b[o:o + 11], bytes(b[a:a + 11]).lower(), b"F0      TXT", b"f0      txt", b"a       TXT", b"\\X41    TXT", b"\\X41    TXT", b"F0 .TXT    ", b"        TXT", b"F0/F0   TXT", b"\xe2\x80\xaeF0  TXT", b"\x05F0     TXT", b"12 A TXT \n\r", b"..         ", b"1:/F0   TXT"])
+def twin(R, b, path):      # a second entry beside one that the path names: the same name, or nearly; or one that does not count, because it is deleted or a label
+    want = [x for x in (name83(s) for s in path.split("/") if s) if x]
+    at = [a for a in range(16 * 512, len(b) - 32, 32) if bytes(b[a:a + 11]) in want and b[a + 11] in (0x10, 0x20)]
+    if not at: return attack(R, b)
+    a = R.choice(at); w = bytes(b[a:a + 11]); o = R.choice([o for o in range(a // 512 * 512, a // 512 * 512 + 512, 32) if o != a and b[o] != 0x2E])
+    if b[o] == 0: o = min(o for o in range(a // 512 * 512, a // 512 * 512 + 512, 32) if b[o] == 0)
+    b[o:o + 32] = b[a:a + 32]; k = R.randrange(6)
+    if k == 2: b[o + 8:o + 11] = b"ZZ "
+    elif k == 3: b[o + 11] = R.choice([8, 15, 0x28])
+    elif k == 4: b[o] = 0xE5
+    elif k == 5: b[a + 11] |= 1; b[o + 11] |= R.choice([1, 2, 4, 8])
 def disk(R, img):      # some files and directories, one of them longer than a cluster
     sh = lambda *c, **k: subprocess.run(c, check=True, **k); open(img, "wb").truncate(34 << 20); sh("mformat", "-F", "-c", "1", "-T", str(34 * 2048), "-h", "16", "-s", "63", "-i", img, "::")
     sh("mmd", "-i", img, "::/sub", "::/sub/deep", "::/many"); os.makedirs(img + ".d"); fs = []
@@ -110,7 +123,7 @@ STOPS = {"a sector behind the end of the disk's file": b"fseek", "more than 1 Mi
 def one(i):
     R = random.Random(f"{SEED}/{i}"); ls = R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
-        b = bytearray(BASE[i % len(BASE)]); R.choice([attack, attack, damage])(R, b)
+        b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin]); k(R, b, path) if k is twin else k(R, b)
         if "\\" in path:      # a file with this name
             for a in [m.start() for m in re.finditer(rb"F\d+ +(TXT|A  |C  ) ", b)][::3]: b[a:a + 11] = b"\\X41    TXT"
         open(d + "/img", "wb").write(b); b = bytes(b)
@@ -128,7 +141,7 @@ def one(i):
     for k in range(rows):
         q = s[k * z // rows:(k + 1) * z // rows]
         if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))
-    exp = [(path if cmd != "cat /" else "/").encode() + b": not there, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
+    exp = [(path if cmd != "cat /" else "/").encode() + b": not there, there twice, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
     return bool(want) if got == exp else (i, cmd, got, exp)
 if __name__ == "__main__":
     O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; BASE = []
