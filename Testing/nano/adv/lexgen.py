@@ -16,6 +16,10 @@ numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoO
 ops      every two binary operators in a row, three of a smaller set, with ¬ ! ~~~ and brackets, as a value, a condition, an operand
 deep     1 to 130 brackets, ifs, matches, lets inside each other, also with one end missing or too many
 arms     match: every pattern of a list in each arm, with `|` between two, for one value, a pair, two values and a loop
+types    every type at every place of a type, with every kind of value
+auto     names that Lean makes itself for a type (`rec`, `casesOn`), as field, constructor, def; numbers after a dot
+big      the constructs of limits.py around the size where the compiler refuses or stops
+bytes    (not in gate and full until the compiler has it) `Bytes` as a type in every place, as a name, mixed with `List UInt8`
 cut      the program ends after each token; or the definition does, and the driver follows
 splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
 clash    one name for two or three things (def, loop, structure, enum, sum, constructor, field, section, namespace, parameter, let, pair, arm, Nat) and every way to use it
@@ -177,6 +181,59 @@ def arms():
         for q in W:
             for k in (f"  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | 0, a => a\n  | {p}, {q} => f n (a * 3 + 1)", f"  | 0, 3 => 7\n  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | {p}, {q} => 1"): P["def f : Nat → UInt64 → UInt64\n" + k + "\n" + G + "f 5 a + b\n" + M] = ("loop", p, q)
     return P
+TD = "structure Q where\n  x : UInt64\n  y : UInt64\ninductive K where\n  | red | blue\nderiving DecidableEq\ninductive U where\n  | no | one (x : UInt64)\n"
+def typed(TY, V):
+    """every type of TY at every place of a type, with every value of V there"""
+    P = {}; U = {"UInt64": "z + b", "Bool": "if z then 1 else 2", "Option UInt64": "match z with | none => 1 | some c => c", "Nat": "l z a", "Buf": "bsize z", "List UInt8": "len z + rd z 0", "Bytes": "len z + rd z 1", "Q": "z.x", "K": "match z with | .red => 1 | .blue => 2", "U": "match z with | .no => 1 | .one c => c"}
+    U = {**U, "UInt64 × UInt64": "let (c, d) := z; c - d", "Option Bool": "match z with | none => 1 | some c => if c then 2 else 3"}; L = "def l : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => l n (a + 1)\n"
+    for t in TY:
+        u = [U.get(t.strip("()"), "b"), "b", "z + b"] + (["len z", "bsize z", "match z with | [] => 1 | c :: d => 2"] if t in ("Bytes", "List UInt8", "Buf") else [])
+        for v in V:
+            for e in dict.fromkeys(u):
+                for p in ("def f (a b : UInt64) : {t} := {v}\n@let z := f a b; {e}", "def f (a b : UInt64) : {t} := {v}\n@let z : {t} := f a b; {e}", "def f (z : {t}) (a b : UInt64) : UInt64 := {e}\n@f ({v}) a b", "def f (a b : UInt64) (z : {t}) : UInt64 := {e}\n@f a b ({v})", "@let z : {t} := {v}; {e}", "@let z : {t} := {v}\n  {e}", "@let z := ({v} : {t}); {e}", "@have z : {t} := {v}; {e}", "@let z : {t} := if a < b then {v} else {v}; {e}", "@let z : {t} := match a with | 3 => {v} | _ => {v}; {e}",
+                 "structure R where\n  z : {t}\n  w : UInt64\n@let r : R := ⟨{v}, a⟩; let z := r.z; {e}", "structure R where\n  w : UInt64\n  z : {t}\ndef f (r : R) (a b : UInt64) : UInt64 := let z := r.z; {e}\n@f {{ w := a, z := {v} }} a b", "structure R where\n  (w : UInt64)\n  (z : {t})\n@let r : R := ⟨a, {v}⟩; let z := r.z; {e}", "inductive R where\n  | p | q (z : {t})\ndef f (a b : UInt64) : R := if a < 3 then .p else .q ({v})\n@match f a b with | .p => 7 | .q z => {e}",
+                 "def f (a b : UInt64) : Option ({t}) := if a < 3 then none else some ({v})\n@match f a b with | none => 7 | some z => {e}", "def f (a b : UInt64) : {t} × UInt64 := ({v}, a)\n@let (z, w) := f a b; {e}", "def f (a b : UInt64) : UInt64 × {t} := (a, {v})\n@let (w, z) := f a b; {e}", "def h : Nat → {t} → UInt64 → UInt64 → UInt64\n  | 0, z, a, b => {e}\n  | n + 1, z, a, b => h n z (a + 1) b\n@h 3 ({v}) a b", "def f : {t} → UInt64 := fun z => let a := 5; let b := 6; {e}\n@f ({v})", "def f (z w : {t}) (a b : UInt64) : UInt64 := {e}\n@f ({v}) ({v}) a b"):
+                    if "{e}" in p or e == u[0]: d, g = p.format(t=t, v=v, e=e).split("@"); P[TD + (L if "l z a" in e else "") + d + G + "\n  " + g + "\n" + M] = (t, v, e)
+    return P
+def types():
+    return typed("UInt64|Bool|Nat|Buf|K|Q|U|Option UInt64|Option Bool|Option K|Option Q|Option (Option UInt64)|Option Nat|Option Buf|Option (List UInt8)|Option|UInt64 × UInt64|UInt64 × Bool|Nat × UInt64|UInt64 × UInt64 × UInt64|(UInt64)|(UInt64 × UInt64)|List UInt8|List UInt64|List Bool|List|UInt8|Int|String|Char|Unit|Type|Prop|UInt64 → UInt64|Q × K|R|_|3|a|UInt64 UInt64|Option UInt64 UInt64|{t}".split("|")[:-1], "a|3|3 - 5|true|a < b|a == b|[]|i|bnew|bpush bnew a|some a|some 3|none|K.red|.red|(a, b)|⟨a, b⟩|{ x := a, y := b }|.no|.one a|put [] a|a.toNat|0|-1".split("|"))
+def bytes():
+    """`Bytes`, a new word and a new type: as a type in every place, beside `List UInt8`, as a name of every kind, in names that begin or end with it"""
+    assert "Bytes" in open(H + "/Pre.lean").read(), "the prelude Pre.lean has no Bytes yet"
+    B = "Bytes|List UInt8|Buf|Option Bytes|Option (List UInt8)|Bytes × UInt64|Bytes × List UInt8|(Bytes)|List Bytes|Bytes UInt8|Bytes.x|_root_.Bytes|bytes|Bytes'|Bytes_|BytesX".split("|"); V = "[]|put [] a|put (put [] a) b|i|bnew|bpush bnew a|a|3|none|some []|some (put [] a)|([], a)|([], [])|(put [] a : Bytes)|(put [] a : List UInt8)|Bytes|[a]|[3]|put (put [] a : Bytes) b|if a < b then [] else put [] a".split("|")
+    P = typed(B, V); E = G + "a + b\n" + M; I = "structure Q where\n  x : UInt64\n  y : UInt64\n"
+    for w in "Bytes Bytes' Bytes1 Bytess Byte bytes BYTES ByteS _Bytes Bytes_ B Bytes.x x.Bytes MyBytes Bytesq".split():   # as a name; where it is the type, too
+        for t in ("UInt64", "Bytes", "List UInt8"):
+            for d in ("def {w} (x : {t}) : UInt64 := 3", "def {w} : {t} := {z}", "def f ({w} : {t}) : UInt64 := 3", "def f ({w} : {t}) (c : {w}) : UInt64 := 3", "def f (x : {t}) : UInt64 := let {w} := x; let c : {t} := {w}; 3", "def f (x : {t}) : UInt64 := let {w} := x; let {w} : {t} := x; 3", "structure {w} where\n  x : {t}", "structure R where\n  {w} : {t}", "structure R where\n  {w} : {t}\n  y : Bytes", "inductive {w} where\n  | red | blue\nderiving DecidableEq\ndef f (x : {w}) : UInt64 := match x with | .red => 1 | .blue => 2", "inductive {w} where\n  | no | one (x : {t})",
+                "inductive R where\n  | {w} | blue\nderiving DecidableEq", "inductive R where\n  | {w} (x : {t}) | blue", "abbrev {w} := {t}", "abbrev {w} := {t}\ndef f (x : {w}) : {t} := x", "def {w} : Nat → {t} → {t}\n  | 0, a => a\n  | n + 1, a => {w} n a", "section {w}\ndef f (x : {t}) : UInt64 := 3\nend {w}", "namespace {w}\ndef f (x : {t}) : UInt64 := 3\nend {w}", "structure {w} where\n  x : UInt64\ndef f (x : {t}) : {t} := x", "def f (x : Option {t}) : UInt64 := match x with | none => 1 | some {w} => 3", "def f (x : {t} × {t}) : UInt64 := let ({w}, d) := x; 3", "def f : {t} → UInt64 := fun {w} => 3"):
+                P[d.format(w=w, t=t, z="3" if t == "UInt64" else "[]") + "\n" + E] = (w, t)
+    for b in BASE["small"] + BASE["wide"]:   # for `List UInt8`, every subset of the first places; and as one more word anywhere
+        k = [x.start() for x in re.finditer("List UInt8", b)][:4]
+        for q in itertools.product((0, 1), repeat=len(k)):
+            t = b
+            for s, u in reversed(list(zip(k, q))): t = t[:s] + ("Bytes" if u else "List UInt8") + t[s + 10:]
+            P[t] = "mixed"
+        for x in toks(b): a, z = x.span(); P.setdefault(b[:a] + "Bytes" + b[z:], ("for", x[0])); P.setdefault(b[:a] + "Bytes " + b[a:], ("in front of", x[0])); P.setdefault(b[:z] + ".Bytes" + b[z:], ("behind", x[0]))
+    return {p: w for p, w in P.items() if "Bytes" in p or "abbrev" in p}
+def auto():
+    """names that Lean makes itself for a type (`rec`, `casesOn`, `noConfusion`), as field, constructor, def beside the type; numbers after a dot"""
+    P = {}; N = "rec recOn casesOn brecOn below ndrec binductionOn noConfusion noConfusionType noConfusionEnum ctorIdx toCtorIdx ctorElim ctorElimType ctorE ctorI ctorIx mk mk1 mk' inj injEq sizeOf_spec ofNat ofNat_ctorIdx toNat ext ext_iff eta red elim x default repr decEq instDecidableEq instDecidableEqK instReprK match_1 _size _sizeOf_1 _sizeOf _unsafe_rec eq_1 eq_def induct proof_1 _proof_1 casesOnq cases caseso rec1 recO noConf noCo noCon noConfusio fst snd val".split()
+    for n in N:
+        for d, u in (("inductive K where\n  | {n} | blue\nderiving DecidableEq", "let k : K := if a < 3 then .{n} else .blue; if k == .{n} then 1 else 2"), ("inductive K where\n  | blue | {n}\nderiving DecidableEq", "let k : K := if a < 3 then .{n} else .blue; match k with | .{n} => 1 | .blue => 2"), ("inductive K where\n  | {n} (x : UInt64) | blue", "let k : K := if a < 3 then .{n} a else .blue; match k with | .{n} c => c | .blue => 2"), ("structure K where\n  {n} : UInt64\n  y : UInt64", "let k : K := ⟨a, b⟩; k.{n} - k.y"), ("structure K where\n  {n} : UInt64\n  y : UInt64", "let k : K := {{ {n} := a, y := b }}; k.{n} - k.y"),
+            ("structure K where\n  y : UInt64\ndef K.{n} (p : K) : UInt64 := p.y", "a"), ("structure K where\n  y : UInt64\ndef K.{n} (p : K) : UInt64 := p.y", "let k : K := ⟨a⟩; k.{n}"), ("inductive K where\n  | red | blue\nderiving DecidableEq\ndef K.{n} (k : K) : UInt64 := 3", "a"), ("def K.{n} (k : UInt64) : UInt64 := 3\ninductive K where\n  | red | blue\nderiving DecidableEq", "a"), ("structure K where\n  y : UInt64", "let k : K := ⟨a⟩; k.{n}"), ("structure K where\n  y : UInt64", "let k : K := K.{n} a; k.y"), ("def {n} (k : UInt64) : UInt64 := k + 1", "{n} a"), ("structure {n} where\n  y : UInt64", "let k : {n} := ⟨a⟩; k.y")): P[d.format(n=n) + "\n" + G + u.format(n=n) + "\n" + M] = n
+    S = "structure Q where\n  x : UInt64\n  y : UInt64\nstructure R where\n  q : Q\n  z : UInt64\n"
+    for n in "0 1 2 3 4 8 9 10 11 12 01 00 1_ 0x1 1x x1 17 256 257 258 65537 4294967297 18446744073709551617 1.1 1.2 2.1 1.3 1.0 1.x 1.10 q.1 q.2 q.0 q.3 1. .1".split():
+        for w in ("(p : Q)", "(p : R)", "(p : UInt64 × UInt64)", "(p : UInt64 × UInt64 × UInt64)", "(p : (UInt64 × UInt64) × UInt64)", "(p : UInt64)", "(p : Option UInt64)", "(p : List UInt8)"):
+            for e in ("p.{n}", "p.{n} + 1", "(p).{n}", "p .{n}", "p. {n}", "if p.{n} == 3 then 1 else 2"): P[S + f"def f {w} : UInt64 := " + e.format(n=n) + "\n" + G + "a\n" + M] = (n, w)
+    return P
+def big():
+    """the constructs of limits.py around the size where the compiler refuses or stops"""
+    import limits; P = {}
+    for k, f in limits.C.items():
+        for n in [*range(1, 70), 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 246, 247, 248, 249, 250, 251, 252, 254, 255, 256, 257, 300, 512]:
+            t = f(n)
+            if len(t) < 40000: P[t] = (k, n)
+    return P
 def chars(n, seed):
     C = [chr(i) for i in range(32, 127)] + ["\n", "\t", "\r", "\n  ", "→", "×", "λ", "≤", "≥", "≠", "∧", "∨", "¬", "⟨", "⟩", "↦", "«", "»", "·", "∣", "∘", "←", "⁻¹", "₁", "α", "é", "\u00a0", "--", "/-", "-/", "<-", "=>", ":=", "..", ".1", "()", "{}", "[]", "_"]
     P = {}; R = random.Random(seed); S = [b for b in BASE["small"] + BASE["wide"] if len(b) < 700]
@@ -242,10 +299,10 @@ def part(f, every=1, first=0):
     if f == "notword":   # here a refusal is the mistake
         P = notword(); P = {p: P[p] for p in list(P)[first::every]}; no = [P[p] for p in P if not comp(p)]; print("notword: names that nano refuses:", no); return judge(f, list(P), list(P.values())) or len(no) > 0
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms chars splice".split(); RAND = ("chars", "splice")
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["bytes"], __doc__; seed = int(os.environ.get("SEED", 1))
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 17)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)
