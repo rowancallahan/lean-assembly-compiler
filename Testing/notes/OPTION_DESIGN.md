@@ -248,8 +248,12 @@ def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).al
 ```
 
 `@` is now known by its body, wherever it stands. **The new rule refuses everything the old one refused**: `openP_old`, proven in `Nano/Tests/OpenLets.lean`.
-**Known loss:** a user's own identity function around a number that waits, `def id1 (a : UInt64) : UInt64 := a` with `let y := id1 (let s := b + 1; s)`; before, this was refused only if `id1` was the first def.
-Measured on 20 forms (`id1` first or second; `let`, `match`, `if`, a sum, a literal inside; with and without a type): one form is refused only now, exactly this one with `id1` not first. With `let y : UInt64 := …` it is accepted.
+**Known loss, wider than first written here:** a user's own identity function on `UInt64` (`def id1 (a : UInt64) : UInt64 := a`) as the direct value of a `let` without a type, around a `let` block whose number waits:
+`let y := id1 (let s := b + 1; s)`, also with `let s : UInt64 := b + 1`. Lean and green accept both; before, this was refused only if `id1` was the first def. Accepted: `let y : UInt64 := id1 (..)`, `id1` around an `if`, `id1` as an operand,
+an identity function on pairs, and one written `a + 0` or `let b := a; b`.
+* **Who writes it:** the proof tool did, at its level 3 (`typed` in `ProofGen.lean`): 83 of the 250 programs of `intfuzz.py 2000 250` were refused, found by the gate's step "fuzz Int", not by this branch. With `nano_lit` put back into the 250 new texts exactly 83 are refused, so there is no second cause. The tool now writes `let b := a; b` in its helper around a `let` (lemma `ev_typedL`).
+* **Why `accept_cmp.py` missed it:** no program in the folders it was given has this form; they are the front end's own tests, not texts of the proof tool. The folder `Testing/scripts/accept_pool` has such programs now and is always read.
+* **How the rule could avoid it, not built:** the parser marks nano's own `@` in the def header's `kind`, and `openN` asks for the mark, not for the body `a`.
 
 **The class, not only the case** (`Testing/scripts/front.py`): six unrelated declarations and two pairs of them are put in front of each program; nano's verdict must stay the same. It is part of `run.sh`, and `attack.py` has 32 programs for this fault.
 
