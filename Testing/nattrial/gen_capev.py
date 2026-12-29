@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """NAT-TRIAL: makes CapEv.lean from Nano/Expr/Correct.lean. The relation `Ev` gets one side condition on prims (`PrimCap`: a `bpush` / `put`
-starts below the capacity, the list given to `len` / `len'` is shorter than 2^64); the proof of `eval_emit` is reused. Every edit must hit."""
-import re, pathlib
+starts below the capacity, the list given to `len` / `len'` is shorter than 2^64); the proof of `eval_emit` is reused. Every edit must hit.
+gen_capev.py [OUT]: writes OUT instead (step `generated` compares it with CapEv.lean)."""
+import re, sys, pathlib
 H = pathlib.Path(__file__).resolve().parent
 s = (H / '../../Nano/Expr/Correct.lean').read_text()
 def cut(a, b):
@@ -55,4 +56,4 @@ inductive PrimCap : String → List V → Prop
 abbrev CxOk (cx : Ctx) : Prop := (cx.inp.length < 2 ^ 64) ∧ (cx.κ ≤ κC)
 
 '''
-(H / 'CapEv.lean').write_text(head + rel + t + 'end Cap\nend ExprSpec\n')
+(pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else H / 'CapEv.lean').write_text(head + rel + t + 'end Cap\nend ExprSpec\n')
