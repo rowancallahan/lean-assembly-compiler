@@ -1,9 +1,21 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Listing
 import Find
-/-! # The disk of the specification: what is at a path, `1:/dir/a.txt`, on a machine with these FAT32 volumes, in the order of the firmware. A volume is a function from the number of a sector to its 512 bytes. -/
+/-! # The disk of the specification: what is at a path, `1:/dir/a.txt`, on a machine with these FAT32 volumes, in the order of the firmware. -/
 namespace Volumes
-abbrev Volume := Nat → List UInt8
+/-- `sector n`: the 512 bytes of sector `n`. The rest is what the firmware says of it: could the first sector be read, how long are its sectors, how many has it? -/
+structure Volume where
+  sector : Nat → List UInt8
+  reads : Bool
+  bytes : Nat
+  has : Nat
+/-- Why a volume is not opened. A disk can say what it likes; it must not get further than this. -/
+def refused (D : Volume) : Option Text :=
+  if D.reads = false then some (txt "its first sector cannot be read")
+  else if D.bytes ≠ 512 ∨ Fat.le (D.sector 0) 11 2 ≠ 512 then some (txt "its sectors are not 512 bytes long")
+  else if D.has < Fat.total D.sector then some (txt "it claims more sectors than it has") else none
+/-- exactly one volume, and it is opened: then its paths need no number -/
+def alone (vs : List Volume) : Bool := match vs with | [D] => (refused D).isNone | _ => false
 /-- up to the first `c`, and what is behind it, if there is one -/
 def cut (c : UInt8) (t : Text) : Text × Option Text := (t.takeWhile (· != c), if c ∈ t then some ((t.dropWhile (· != c)).drop 1) else none)
 def capital (b : UInt8) : UInt8 := if 97 ≤ b ∧ b ≤ 122 then b - 32 else b
@@ -27,18 +39,22 @@ def meaning (volumes : Nat) (path : Text) : Option (Nat × Bool × List (List UI
     let q := if p.head? = some 47 then p.tail else p      -- the first `/` may be there or not
     if p.getLast? = some 47 then (if q.dropLast = [] then some [] else names q.dropLast).map fun l => (k - 1, true, l)
     else (names q).map fun l => (k - 1, false, l)
-/-- A line for each volume: `1:/ 60 MiB`. -/
-def list (vs : List Volume) : Text := (vs.zipIdx 1).flatMap fun (D, k) => digits k ++ txt ":/ " ++ digits (Fat.total D / 2048) ++ txt " MiB" ++ [10]
+def state (D : Volume) : Text := match refused D with | none => digits (Fat.total D.sector / 2048) ++ txt " MiB" | some why => txt "not opened: " ++ why
+/-- A line for each volume: `1:/ 60 MiB`. Only nine have a number. -/
+def list (vs : List Volume) : Text :=
+  ((vs.take 9).zipIdx 1).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ state D ++ [10]) ++ if 9 < vs.length then digits (vs.length - 9) ++ txt " more volumes, without a number" ++ [10] else []
 /-- Each name of a path stands exactly once in its directory. Otherwise the path means nothing: which of two entries it is, nobody could see. -/
-def once (D : Volume) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
+def once (D : Nat → List UInt8) (l : List (List UInt8)) : Bool := (List.range l.length).all fun i =>
   ((Dir.inside D (l.take i)).map fun es => (es.filter fun e => Dir.listed e ∧ e.take 11 = l.getD i []).length) = some 1
-/-- What is at a path that `ls` or `cat` reads. With several volumes, or none, `/` is the list of them. -/
+/-- What is at a path that `ls` or `cat` reads. `/` is the list of the volumes, unless there is only one, and it is opened. -/
 def look (vs : List Volume) : Disk := fun path =>
-  if path = txt "/" ∧ vs.length ≠ 1 then some (list vs) else
-    (meaning vs.length path).bind fun (k, directory, l) => vs[k]?.bind fun D => if once D l then (if directory then Dir.listing D l else Fat.file D l) else none
-/-- **What is at a path.** At one that ends in `//` is all that is below this directory, for `find`; at `//` itself, with several volumes, or none, the list of them. `slow`: Find.lean. -/
-def disk (vs : List Volume) (slow : Text → Nat → Bool) : Disk := fun path =>
+  if path = txt "/" ∧ alone vs = false then some (list vs) else
+    (meaning vs.length path).bind fun (k, directory, l) => vs[k]?.bind fun D =>
+      if refused D = none ∧ once D.sector l then (if directory then Dir.listing D.sector l else Fat.file D.sector l) else none
+/-- **What is at a path.** At one that ends in `//` is all that is below this directory, for `find`; at `//` itself the list of the volumes, where `/` is that. `lost`: at these paths nothing is found, because a sector could not be read, or it took too long. `slow`: Find.lean. -/
+def disk (vs : List Volume) (lost : Text → Bool) (slow : Text → Nat → Bool) : Disk := fun path =>
+  if lost path then none else
   if 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//" then
-    if path = txt "//" ∧ vs.length ≠ 1 then some (list vs) else (look vs path.dropLast).map fun _ => Find.all (look vs) (slow path) path.dropLast
+    if path = txt "//" ∧ alone vs = false then some (list vs) else (look vs path.dropLast).map fun _ => Find.all (look vs) (slow path) path.dropLast
   else look vs path
 end Volumes

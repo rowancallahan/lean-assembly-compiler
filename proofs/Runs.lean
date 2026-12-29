@@ -7,7 +7,20 @@ def rest1 (D : Disk) (inp : Option Text) (c : Command) : Except Text (UInt8 × T
   match (if number c.tool = 1 then (if c.args = [] then (match inp with | some i => .ok [i] | none => .error (c.tool ++ sayInput)) else files D limit c.args).map (fun fs => toolOf 1 [] fs [])
     else if number c.tool = 2 then .ok (toolOf 2 c.args [] []) else match inp with | some i => .ok (toolOf (number c.tool) c.args [] i) | none => .error (c.tool ++ sayInput) : Except Text (UInt8 × Text)) with
   | .error e => .error e
-  | .ok R => if R.2.length ≤ limit then .ok R else .error (c.tool ++ sayBig)
+  | .ok R => if fits c.tool inp R.2 then .ok R else .error (c.tool ++ sayBig)
+theorem number_sort (n : Text) : number n = 5 ↔ n = txt "sort" := by
+  constructor
+  · intro h; have hm := ((lookup_eq n).2 (by rw [h]; decide)).1; simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with q | q | q | q | q | q | q <;> rw [q] at h ⊢ <;> revert h <;> decide +kernel
+  · intro h; rw [h]; decide +kernel
+/-- only `sort` looks at its input -/
+theorem fits_eq (n : Text) (inp : Option Text) (out i : Text) (k : UInt64) (hk : number n = k) (h : k ≠ 5 ∨ i = inp.getD []) : fits n inp out = (out.length ≤ limit ∧ ¬(k = 5 ∧ 100000 < i.count 10)) := by
+  unfold fits; rw [← number_sort, hk]; rcases h with h | h
+  · simp [h]
+  · rw [h]
+theorem no_ten {c : ICmd} (ok : Ok c) : ∀ w ∈ c.cmd.args, 10 ∉ w := by
+  intro w hw h; rw [(cmd_args c).1] at hw; simp only [argsOf, List.mem_map, List.mem_filter] at hw; obtain ⟨i, ⟨h1, _⟩, rfl⟩ := hw
+  exact absurd (ok.items i h1 10 h) (by decide)
 theorem run1_eq (D : Disk) (before : Option Text) (c : Command) : run1 D before c =
     if number c.tool = 0 then .error (c.tool ++ sayTools) else match c.file with
     | none => rest1 D before c
@@ -17,7 +30,7 @@ theorem run1_eq (D : Disk) (before : Option Text) (c : Command) : run1 D before 
       let need : Except Text Text := match inp with | some i => .ok i | none => .error (c.tool ++ sayInput)
       let (s, out) ← if c.tool = txt "cat" then (if c.args = [] then need.map ([·]) else files D limit c.args).map (toolOf (number c.tool) [] · [])
         else if c.tool = txt "echo" then .ok (toolOf (number c.tool) c.args [] []) else need.map (toolOf (number c.tool) c.args [])
-      if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)) = rest1 D inp c := by
+      if fits c.tool inp out then .ok (s, out) else .error (c.tool ++ sayBig)) = rest1 D inp c := by
     intro inp h0
     unfold rest1; simp only [number_cat, number_echo]
     by_cases c1 : c.tool = txt "cat"
@@ -93,7 +106,7 @@ theorem cat_loop (D : Disk) (k : Nat) : ∀ (t : St) (c : ICmd) (is : List ICmd)
     Reach D (k + 2) (output 1 (size4 (900001 - (0 :: encFiles gs).length) ++ w) { t with phase := 4, text := 0 :: encFiles gs })
       (outcome t c is (match files D (900001 - (0 :: encFiles gs).length) (w :: argsOf r) with
         | .error e => .error e
-        | .ok fs => if (toolOf 1 [] (gs ++ fs) []).2.length ≤ limit then .ok (toolOf 1 [] (gs ++ fs) []) else .error (c.tool ++ sayBig))) := by
+        | .ok fs => if (toolOf 1 [] (gs ++ fs) []).2.length ≤ limit ∧ ¬((1 : UInt64) = 5 ∧ 100000 < ([] : Text).count 10) then .ok (toolOf 1 [] (gs ++ fs) []) else .error (c.tool ++ sayBig))) := by
   induction k with
   | zero =>
     intro t c is u r w gs hk N hn hc hu hg hgk
@@ -128,7 +141,7 @@ theorem cat_loop (D : Disk) (k : Nat) : ∀ (t : St) (c : ICmd) (is : List ICmd)
         rw [hr]; simp only [files]
         have hb : block [] (gs ++ [f]) [] = 0 :: encFiles (gs ++ [f]) := by simp [block, words, encFiles]
         have := reach_tool D N (by rw [hn]; decide) [] (gs ++ [f]) [] (0 :: encFiles (gs ++ [f])) (by rw [hn, if_neg (by decide), hb]) (fun _ => ⟨rfl, rfl⟩) (fun z => absurd hn z)
-          ⟨by simp, by simp, by rw [hb]; simp only [List.length_append, List.length_cons, List.length_nil] at bound hgk ⊢; omega⟩ (by rw [hb]; simp only [List.length_append, List.length_cons, List.length_nil] at bound hgk ⊢; omega) (fun z => by rw [hn] at z; exact absurd z (by decide))
+          ⟨by simp, by simp, by rw [hb]; simp only [List.length_append, List.length_cons, List.length_nil] at bound hgk ⊢; omega⟩ (by rw [hb]; simp only [List.length_append, List.length_cons, List.length_nil] at bound hgk ⊢; omega) (fun z => by rw [hn] at z; exact absurd z (by decide)) (by simp)
         rw [hn] at this; exact this
       · simp only [_root_.read, hD, Option.map_some, if_neg hf, fileEvent]; exact bad true _
   | succ k ih =>
@@ -216,7 +229,7 @@ theorem ready (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (i
         simp only [c1, BEq.rfl, reduceCtorEq, if_false]
         cases hF : files D limit (w :: ws) with
         | error e => rw [hF] at this; exact this
-        | ok fs => rw [hF] at this; exact this
+        | ok fs => rw [hF] at this; simp only [Except.map, fits_eq c.tool inp _ [] 1 c1 (.inl (by decide))]; exact this
       | nil =>
         simp only [c1, BEq.rfl, if_true]
         rw [if_neg (by decide)]
@@ -225,22 +238,23 @@ theorem ready (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (i
         | some i =>
           simp only [Option.getD_some] at hlen
           have := reach_tool D N hn [] [i] [] (block [] [i] []) (by rw [c1, if_neg (by decide)]) (fun _ => ⟨rfl, rfl⟩) (fun z => absurd c1 z)
-            ⟨by simp, by simp, by simp [block, words, size4]; omega⟩ (by simp [block, words, size4]; omega) (fun z => by rw [c1] at z; exact absurd z (by decide))
-          rw [c1] at this; exact this.more (by omega)
+            ⟨by simp, by simp, by simp [block, words, size4]; omega⟩ (by simp [block, words, size4]; omega) (fun z => by rw [c1] at z; exact absurd z (by decide)) (by simp)
+          rw [c1] at this; simp only [Except.map, fits_eq c.tool _ _ [] 1 c1 (.inl (by decide))]; exact this.more (by omega)
     · rw [if_neg c1]
       have c1' : (number c.tool == 1) = false := by simpa using c1
       simp only [c1']
       by_cases c2 : number c.tool = 2
       · rw [if_pos c2, if_pos c2]
-        have := reach_tool D N hn c.cmd.args [] [] (words c.cmd.args) (by rw [if_pos c2]) (fun z => absurd z c1) (fun _ => rfl) ⟨a2, a1, by simp [block]; omega⟩ (by simp [block]; omega) (fun _ => ⟨rfl, rfl⟩)
-        rw [c2] at this; exact this.more (by omega)
+        have := reach_tool D N hn c.cmd.args [] [] (words c.cmd.args) (by rw [if_pos c2]) (fun z => absurd z c1) (fun _ => rfl) ⟨a2, a1, by simp [block]; omega⟩ (by simp [block]; omega) (fun _ => ⟨rfl, rfl⟩) (no_ten ok)
+        rw [c2] at this; simp only [fits_eq c.tool inp _ [] 2 c2 (.inl (by decide))]; exact this.more (by omega)
       · rw [if_neg c2, if_neg c2]
         cases inp with
         | none => exact Reach.refl _ _
         | some i =>
           simp only [Option.getD_some] at hlen; dsimp only; rw [if_neg c1]
           refine Reach.more ?_ (Nat.le_add_left 1 _)
-          exact reach_tool D N hn c.cmd.args [] i (block c.cmd.args [] i) (by rw [if_neg c2]) (fun z => absurd z c1) (fun _ => rfl) ⟨a2, a1, by simp [block]; omega⟩ (by simp [block]; omega) (fun z => absurd z c2)
+          simp only [fits_eq c.tool (some i) _ i _ rfl (.inr rfl)]
+          exact reach_tool D N hn c.cmd.args [] i (block c.cmd.args [] i) (by rw [if_neg c2]) (fun z => absurd z c1) (fun _ => rfl) ⟨a2, a1, by simp [block]; omega⟩ (by simp [block]; omega) (fun z => absurd z c2) (no_ten ok)
 theorem file_mem (its : List (Bool × Text)) (p : Text) : ∀ c : Command, (its.foldl add c).file = some p → c.file = some p ∨ (true, p) ∈ its := by
   induction its with
   | nil => intro c h; exact .inl h
@@ -317,7 +331,7 @@ theorem run1_ok (D : Disk) (before : Option Text) (c : Command) (st : UInt8) (ou
     intro inp h; unfold rest1 at h; split at h
     · simp at h
     · split at h
-      · rename_i R _ hR; simp at h; subst h; exact hR
+      · rename_i R _ hR; simp at h; subst h; exact hR.1
       · simp at h
   split at h
   · simp at h

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""slow.py OUTDIR: `find` on disks made to cost time: directories that contain themselves, and 400 directories that are all one loop of 1900 clusters. It must end within 10 seconds, and say what it left out. And its limits, 500000 bytes and 1000 directories: the answer must be the one of the second reading, listing.py, also where a line just fits. Under Linux, with host. UNPROVEN test glue."""
+"""slow.py OUTDIR: `find` on disks made to cost time: directories that contain themselves, and 400 directories that are all one loop of 1900 clusters. It must end within 10 seconds, and say what it left out. And its limits, 500000 bytes and 1000 directories: the answer must be the one of the second reading, listing.py, also where a line just fits. And a directory and a file that are too big, and very many volumes: none may stop the machine. Under Linux, with host. UNPROVEN test glue."""
 import os, subprocess, sys, tempfile, time
 from listing import everything, listing, reads
 O = os.path.abspath(sys.argv[1])
@@ -28,3 +28,21 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
     for k in range(24):      # one name longer each time, until a line just fits: 500000 bytes and the last line
         disk(d + "/i", 8, 400, 100, files=120, one=b"A" * (k % 8 + 1) + (b"BCD"[:k // 8] if k > 7 else b"")); w = same(d + "/i"); assert w.endswith(STOP + b"\n"); full += len(w) == 500000 + len(STOP) + 1
     assert full; print(f"ok   the limits: 24 disks, on {full} a line just fits")
+    def run(cmd, *disks, most=15):
+        t = time.time(); r = subprocess.run([O + "/host", O + "/w", "+".join(disks), "100", "60"], input=cmd + b"\r", capture_output=True); t = time.time() - t; assert r.returncode == 0 and t < most, (cmd, t, r.stderr); return [x[1] for x in reads(r.stdout[-2 * 60 * 102:], 100)[1:-1]]
+    lost = b": not there, there twice, damaged or slow; several disks: 1:/PATH"; disk(d + "/i", 1, 1, 100, 2100, one=b"OK")      # a directory of 2100 sectors: more than a program can be given
+    for p in (b"L/0/", b"L/0/X", b"L/0/X/Y"): assert run(b"cat " + p, d + "/i") == [p + lost]
+    assert run(b"cat L/OK", d + "/i") == []; print("ok   a directory of 2100 sectors: not opened, and its neighbour is")
+    open(d + "/big", "wb").truncate(400 << 20); open(d + "/f", "wb").truncate(300 << 20); sh = lambda *c: subprocess.run(c, check=True); sh("mformat", "-F", "-c", "8", "-T", str(400 * 2048), "-h", "16", "-s", "63", "-i", d + "/big", "::"); sh("mcopy", "-i", d + "/big", d + "/f", "::/BIG.BIN")
+    assert run(b"ls", d + "/big") == [b"314572800 BIG.BIN"] and run(b"cat BIG.BIN", d + "/big") == [b"BIG.BIN" + lost]; print("ok   a file of 300 MB: refused in time")
+    b = bytearray(open(d + "/big", "rb").read(512)); vol = lambda name, k: (b.__setitem__(slice(32, 36), (2048 * k).to_bytes(4, "little")), open(d + "/" + name, "wb").write(b), os.truncate(d + "/" + name, k << 20), d + "/" + name)[3]
+    for n in (1, 2, 8, 9, 10, 11, 20, 254, 300):      # so many volumes; the last but one claims a sector too much, if there are two
+        v = [vol(f"v{k}", k + 1) for k in range(n)]; says = [b"%d:/ %d MiB" % (k + 1, k + 1) for k in range(min(n, 9))]
+        if n > 1: os.truncate(v[-2], (n - 1 << 20) - 512); says[n - 2:n - 1] = [b"%d:/ not opened: it claims more sectors than it has" % (n - 1)] if n < 11 else []
+        got = run(b"ls", *v); assert got == ([] if n == 1 else says[:9] + ([b"%d more volumes, without a number" % (min(n, 255) - 9)] if n > 9 else [])), (n, got)
+    a = vol("a", 1); os.truncate(a, (1 << 20) - 512); assert run(b"ls", a) == [b"1:/ not opened: it claims more sectors than it has"] and run(b"cat x", a) == [b"x" + lost]
+    for how, disks in (("another size, says the disk", [a]), ("another size, says the firmware", [vol("a", 1) + ",4096,1,0"])):
+        if "disk" in how: b[12] = 4; vol("a", 1); b[12] = 2
+        assert run(b"ls", *disks) == [b"1:/ not opened: its sectors are not 512 bytes long"], how
+    assert run(b"cat 1:/L/OK", d + "/i", d + "/big") == [] and run(b"cat L/OK", d + "/i", d + "/big") == [b"L/OK" + lost]      # with two disks a path needs its number
+    print("ok   the list: 1 to 300 volumes (it counts to 255), and one that is not opened")

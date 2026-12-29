@@ -23,8 +23,9 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     gcc -O2 test/host.c -o OUT/host      # the same loop under Linux
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
-    test/slow.py OUT                     # `find` on disks made to cost time
+    test/slow.py OUT                     # disks made to cost time, or to stop the machine
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
+    test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
     test/start.py OUT ../nano            # after qemu.py: does boot.c start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
@@ -42,7 +43,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `ASSUMPTIONS.md` | what has to be believed |
 
 ## What to type
-`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. `find sub | grep TXT`: all that is below a directory. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
+`ls`, `ls EFI`, `cat a.txt`, `grep rent notes.txt`, `head -n 20 big.txt`, `sort < a.txt | wc -l`. `find sub | grep TXT`: all that is below a directory. With several disks `ls` lists them, and every path needs its number: `cat 1:/a.txt`. A disk that cannot be used is in this list too, with the reason. ` long name` behind a name in `ls`: Windows shows another name for it, which is not shown here.
 There is no scrolling: an output that is too long ends with how much is missing. Any part can be reached: `tail -n +200 big.txt | head -n 20`, and in a very long line `tail -c +5000 big.txt | head -c 1000`.
 
 Files made to deceive, in QEMU: green is typed, grey comes from a tool, red is a message; blue letters are marks.

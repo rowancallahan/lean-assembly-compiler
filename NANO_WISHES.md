@@ -10,6 +10,7 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 | a function that returns a list and has no use for the input | `cel`, `pad`, `p4` | `x` is handed along unused |
 | records and enumerations as state | the state of the command line: phase, line, text, rows | offsets into one flat list, six `UInt64` arguments in every function (`s a d b g`) |
 | a number on the left of a shift, in a comparison | `def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0`; also with `<`, `==` and with brackets around the shift. `rd x 0 >>> 2 > 8` and `8 ≤ rd x 0 + 2` are accepted | written the other way round. The message is only "refused": finding it took a script that cuts the program after each definition, and ten small variants |
+| a program that can say it has not enough room | `sort` of 111431 lines ends with status -2, whatever the lines are, and the output is lost; found only when the machine halted | the C counts the lines before it starts `sort`. The limit is nowhere in nano's text about its tools; a number for each tool there, or a proof of the largest input, would have saved this |
 | input above 1 MiB | a file of 1 MiB with our state in front of it | our limit for a file is 900000 bytes |
 
 ## What it cost in the proofs

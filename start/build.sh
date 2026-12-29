@@ -11,5 +11,5 @@ open(sys.argv[2], "wb").write(bytes([c, h]) + b"".join(b[y * w + i * c:y * w + i
 P
   { t=; for n in step cat echo grep head sort wc tail fat pixels dir path list once tree; do echo "__asm__(\".section .rdata,\\\"dr\\\"\\nb_$n: .incbin \\\"$O/w/$n.x86\\\"\\ne_$n: .byte 0\\n.text\\n\"); extern const u8 b_$n[], e_$n[];"; t+="{b_$n, e_$n}, "; done
     echo "static const struct { const u8 *code, *end; } programs[] = {$t};"; echo "__asm__(\".section .rdata,\\\"dr\\\"\\nfont: .incbin \\\"$O/$s.font\\\"\\n.text\\n\"); extern const u8 font[];"; } > "$O/gen/$s/programs.h"
-  x86_64-w64-mingw32-gcc -O2 -Wall -Wno-parentheses -ffreestanding -fno-stack-protector -mno-red-zone -mgeneral-regs-only -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,-e,efi_main -I "$O/gen/$s" "$H/boot.c" -o "$O/$s.efi"
+  x86_64-w64-mingw32-gcc -O2 -Wall -Werror -Wno-parentheses -ffreestanding -fno-stack-protector -mno-red-zone -mgeneral-regs-only -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,-e,efi_main -I "$O/gen/$s" "$H/boot.c" -o "$O/$s.efi"
   echo "$O/$s.efi: $(stat -c %s "$O/$s.efi") bytes"; done

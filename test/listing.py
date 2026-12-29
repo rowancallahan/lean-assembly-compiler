@@ -9,6 +9,15 @@ def checksum(name):      # ChkSum of the specification
     s = 0
     for b in name: s = ((s & 1) << 7 | s >> 1) + b & 255
     return s
+class Disk(bytes):      # its beginning; behind it are zeros up to `size`, and then nothing: reading there is a mistake of the program or of this reading
+    size = 34 << 20
+    def __getitem__(s, k):
+        a, e = (k.start or 0, k.stop) if isinstance(k, slice) else (k, k + 1); assert 0 <= a and e <= s.size, "behind the end of the disk"
+        x = bytes.__getitem__(s, slice(a, e)).ljust(e - a, b"\0"); return x if isinstance(k, slice) else x[0]
+def refused(img):      # why it is not opened
+    n = lambda a, k: int.from_bytes(img[a:a + k], "little")
+    if n(510, 2) != 0xAA55 or n(11, 2) not in (512, 1024, 2048, 4096) or not img[16] or n(17, 2) or n(22, 2): return "no FAT32"
+    return "its sectors are not 512 bytes long" if n(11, 2) != 512 else "it claims more sectors than it has" if n(32, 4) * 512 > img.size else None
 def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, or None: not there or damaged
     n = lambda a, k: int.from_bytes(img[a:a + k], "little"); per, first, tab, total = img[13], n(14, 2), n(36, 4), n(32, 4); data = first + img[16] * tab
     if "\\" in path: return None      # no such name can be typed
@@ -40,12 +49,11 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
         if k > 65536: return None
         while len(chain) < k:
             if not 2 <= c < top: return None
-            chain.append(c); c = n(first * 512 + 4 * c, 4) % 2 ** 28 if first * 512 + 4 * c < len(img) else img[len(img)]
+            chain.append(c); c = n(first * 512 + 4 * c, 4) % 2 ** 28
         if size and c < 0x0FFFFFF8: return None
         if size > 900000: return BIG
         for c in chain:
             at = (data + (c - 2) * per) * 512; out += img[at:at + per * 512]
-            if len(img) < at + per * 512: raise IndexError
         return out[:size]
     es = list(entries(c)); out = b""
     if es.pop() is False: return None
@@ -139,7 +147,6 @@ def damage(R, b):      # b: the disk, a bytearray. Places that matter: the first
             continue
         else: a = data + R.randrange(20 * 512); a = a // 32 * 32 + R.choice([0, 1, 7, 8, 9, 11, 11, 20, 26, 27, 28, 31]) if R.random() < .8 else a
         b[a] = R.choice([0, 1, 2, 3, 5, 8, 0x10, 0x20, 0x2e, 0x2f, 0x0a, 0x0d, 0x1b, 0x5c, 0xe5, 0xff, 0xf8, R.randrange(256)])
-STOPS = {"a sector behind the end of the disk's file": b"fseek", "more than 1 MiB read": b"n + 516"}      # the machine stops, and shows nothing
 def one(i):
     R = random.Random(f"{SEED}/{i}"); ls = R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
     find = ls and R.random() < .4
@@ -147,24 +154,29 @@ def one(i):
         b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin]); k(R, b, path) if k is twin else k(R, b)
         if "\\" in path:      # a file with this name
             for a in [m.start() for m in re.finditer(rb"F\d+ +(TXT|A  |C  ) ", b)][::3]: b[a:a + 11] = b"\\X41    TXT"
-        open(d + "/img", "wb").write(b); b = bytes(b)
+        with open(d + "/img", "wb") as f: f.write(b); f.truncate(Disk.size)
+        b = Disk(b); why = refused(b); fail, say = "", None
+        if R.random() < .15:      # a disk with sectors that cannot be read. Then the answer may be right, or that it is not there, but nothing else
+            at = R.choice([0, R.randrange(16, 40), R.randrange(1100, 1300)]); fail = f",512,{at},{at + R.choice([0, 0, 5, 200])}"
         cols, rows, cmd = 100, 100, "cat " + path if not ls else R.choice(["ls " + path, "ls " + path[:-1], "cat " + path]) if path != "/" else R.choice(["ls", "ls /", "cat /"])
         if find: cmd = R.choice(["find " + path, "find " + path[:-1], "cat " + path + "/"]) if path != "/" else R.choice(["find", "find /", "cat //"]); path += "/"; ls = False
-        r = subprocess.run([O + "/host", O + "/w", d + "/img", str(cols), str(rows)], input=cmd.encode() + b"\r", capture_output=True)
-    if r.returncode: return next((why for why, m in STOPS.items() if m in r.stderr), (i, r.stderr))
-    try: want = everything(b, path[:-1]) if find else listing(b, path)
-    except IndexError: return i, "the program gave an answer without a sector that the second reading needs, behind the end of the disk's file"
+        r = subprocess.run([O + "/host", O + "/w", d + "/img" + fail, str(cols), str(rows)], input=cmd.encode() + b"\r", capture_output=True)
+    if r.returncode: return i, r.stderr      # no disk may stop the machine
+    if fail[:6] == ",512,0": why = "its first sector cannot be read"
+    want = None if why else everything(b, path[:-1]) if find else listing(b, path)
+    if why and path == ("//" if find else "/"): want = b"" if why == "no FAT32" else b"1:/ not opened: " + why.encode() + b"\n"; ls = True
     z = 2 * rows * (cols + 2); s = r.stdout[-z:]; got = []
     if not ls and want is not None:      # the file, or that it is too big; and how much is not shown
-        _, *l, _ = reads(s, cols)
-        if want is BIG: return l == [(5, path.encode() + b": more than 900000 bytes", "")] or (i, cmd, l, len(want))
+        _, *l, _ = reads(s, cols); lost = lambda l: l == [(5, path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH", "")] or find and any(x[1].endswith(b" not looked into: cannot be opened, or takes too long") for x in l)
+        if want is BIG: return l == [(5, path.encode() + b": more than 900000 bytes, or for sort 100000 lines", "")] or fail and lost(l) or (i, cmd, l, len(want))
         got = b"".join(t + b"\n" * (e != "%") for bar, t, e in l if bar == 4); rest = want[len(got):]
-        return "a file" if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []) else (i, cmd, l, want)
+        return "a file" if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []) else "unreadable" if fail and lost(l) else (i, cmd, l, want)
     for k in range(rows):
         q = s[k * z // rows:(k + 1) * z // rows]
         if q[1] in (4, 5): got.append(bytes(q[j] for j in range(2, 2 * cols + 2, 2) if q[j + 1]))
-    exp = [path.encode() + b": not there, there twice, or damaged; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
-    return bool(want) if got == exp else (i, cmd, got, exp)
+    exp = [path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH"] if want is None else want.split(b"\n")[:-1]
+    if fail and got == [path.encode() + b": not there, there twice, damaged or slow; several disks: 1:/PATH"]: return "unreadable"
+    return why or bool(want) if got == exp else (i, cmd, got, exp)
 if __name__ == "__main__":
     O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; BASE = []
     with tempfile.TemporaryDirectory() as d:
@@ -173,4 +185,4 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(os.cpu_count()) as p: r = list(p.map(one, range(N)))
     bad = [x for x in r if isinstance(x, tuple)]
     if bad: sys.exit(f"BAD  {len(bad)} of {N}, the first: {bad[0]}")
-    print(f"ok   {N} disks: {r.count(True)} listings, {r.count("a file")} files, {r.count(False)} refused or empty, as the second reading says; stopped: { {w: r.count(w) for w in STOPS} }")
+    print(f"ok   {N} disks: {r.count(True)} listings, {r.count("a file")} files, {r.count(False)} not there or empty, as the second reading says; {r.count("unreadable")} with an unreadable sector; not opened: { {w: r.count(w) for w in r if isinstance(w, str) and w[:2] in ("it", "no")} }")

@@ -17,7 +17,7 @@ def reply (D : Disk) (o : List UInt8) : List UInt8 :=
   if kind o = 1 then fileEvent ((D (p.drop 4)).map fun f => if f.length ≤ big4 p then some f else none)
   else if kind o = 2 then
     let out := program (p.getD 0 0) (p.drop 1)
-    if out.length - (if p.getD 0 0 = 2 then 0 else 1) ≤ 900000 then 2 :: out else [1]
+    if out.length - (if p.getD 0 0 = 2 then 0 else 1) ≤ 900000 ∧ ¬(p.getD 0 0 = 5 ∧ 100000 < (p.drop 2).count 10) then 2 :: out else [1]
   else []
 def call (ev st : List UInt8) : List UInt8 := m (size4 ev.length ++ ev ++ st)
 /-- once around, until a key is wanted -/
@@ -50,7 +50,7 @@ theorem reply_go (D : Disk) (t : St) : reply D (output 4 [] t) = [] := by obtain
 theorem reply_file (D : Disk) (r : Nat) (w : Text) (t : St) (hr : r < 2 ^ 32) (hw : w.length < 2 ^ 20) : reply D (output 1 (size4 r ++ w) t) = fileEvent ((D w).map fun f => if f.length ≤ r then some f else none) := by
   obtain ⟨h1, h2, _⟩ := output_parts 1 (size4 r ++ w) t (by simp [size4]; omega)
   simp only [reply, h1, h2]; rw [if_pos trivial, size4_big _ hr]; rfl
-theorem reply_tool (D : Disk) (k : UInt8) (b : List UInt8) (t : St) (hb : b.length < 2 ^ 31) : reply D (output 2 (k :: b) t) = if (program k b).length - (if k = 2 then 0 else 1) ≤ 900000 then 2 :: program k b else [1] := by
+theorem reply_tool (D : Disk) (k : UInt8) (b : List UInt8) (t : St) (hb : b.length < 2 ^ 31) : reply D (output 2 (k :: b) t) = if (program k b).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (b.drop 1).count 10) then 2 :: program k b else [1] := by
   obtain ⟨h1, h2, _⟩ := output_parts 2 (k :: b) t (by simp; omega)
   simp only [reply, h1, h2]; rfl
 
@@ -189,9 +189,9 @@ def outcome (t : St) (c : ICmd) (is : List ICmd) : Except Text (UInt8 × Text) �
   | .ok (st, out) => output 4 [] (t.after c is st out)
 /-- a tool is asked for -/
 theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (args files : List Text) (inp : Text) (blk : List UInt8)
-    (hb : blk = if number c.tool = 2 then words args else block args files inp) (h1 : number c.tool = 1 → args = [] ∧ inp = []) (h2 : number c.tool ≠ 1 → files = []) (h : Fine args files inp) (hl : (block args files inp).length < 2 ^ 31) (he : number c.tool = 2 → files = [] ∧ inp = []) :
+    (hb : blk = if number c.tool = 2 then words args else block args files inp) (h1 : number c.tool = 1 → args = [] ∧ inp = []) (h2 : number c.tool ≠ 1 → files = []) (h : Fine args files inp) (hl : (block args files inp).length < 2 ^ 31) (he : number c.tool = 2 → files = [] ∧ inp = []) (ht : ∀ w ∈ args, 10 ∉ w) :
     Reach D 1 (output 2 ((number c.tool).toUInt8 :: blk) { t with phase := 6, text := [] })
-      (outcome t c is (if (toolOf (number c.tool) args files inp).2.length ≤ limit then .ok (toolOf (number c.tool) args files inp) else .error (c.tool ++ sayBig))) := by
+      (outcome t c is (if (toolOf (number c.tool) args files inp).2.length ≤ limit ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10) then .ok (toolOf (number c.tool) args files inp) else .error (c.tool ++ sayBig))) := by
   have ok := N.ok c (by simp)
   have hmem := ((lookup_eq c.tool).2 hn).1
   have hwl : (words args).length ≤ (block args files inp).length := by simp [block]; omega
@@ -204,20 +204,32 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
   have hk : ((number c.tool).toUInt8 = 2) = (number c.tool = 2) := by
     simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
+  have hk5 : ((number c.tool).toUInt8 = 5) = (number c.tool = 5) := by
+    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
+  have hc : (number c.tool = 5 ∧ 100000 < (blk.drop 1).count 10) = (number c.tool = 5 ∧ 100000 < inp.count 10) := by
+    by_cases q : number c.tool = 5
+    · have w0 : ∀ l : List Text, (∀ w ∈ l, 10 ∉ w) → (words l).count 10 = 0 := by
+        intro l; induction l with
+        | nil => intro _; rfl
+        | cons a l ih => intro h; have := ih fun w hw => h w (by simp [hw]); have := List.count_eq_zero.2 (h a (by simp)); simp_all [words]
+      rw [hb, if_neg (by rw [q]; decide), h2 (by rw [q]; decide)]; simp [block, w0 args ht]
+    · simp [q]
   generalize hT : toolOf (number c.tool) args files inp = R at *
   obtain ⟨st, out⟩ := R
   have hbl : blk.length < 2 ^ 31 := by rw [hb]; split <;> omega
   have N6 := N.with 6 [] (by simp)
   refine Reach.next (by decide) (by simp; omega) ?_
-  rw [reply_tool _ _ _ _ hbl, hp]; simp only [hk]
+  rw [reply_tool _ _ _ _ hbl, hp]; simp only [hk, hk5, hc]
   have hlen : (if number c.tool = 2 then out else st :: out).length - (if number c.tool = 2 then 0 else 1) = out.length := by split <;> simp
   rw [hlen]
-  by_cases q : out.length ≤ limit
-  · have q' : out.length ≤ 900000 := q
+  by_cases q : out.length ≤ limit ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10)
+  · have q' : out.length ≤ 900000 ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10) := q
+    have o' := q'.1
     rw [if_pos q', if_pos q]
     obtain ⟨s, a, d, b, g, H, e⟩ := here6 N6.small N6.zero N6.said rfl (2 :: if number c.tool = 2 then out else st :: out) (by simp only [List.length_cons]; split <;> simp <;> omega)
     rw [e, ran_eq H c is N6.tape ok st out rfl h0 (not_ls hn)]; exact Reach.refl _ _
-  · have q' : ¬ out.length ≤ 900000 := q
+  · have q' : ¬(out.length ≤ 900000 ∧ ¬(number c.tool = 5 ∧ 100000 < inp.count 10)) := q
     rw [if_neg q', if_neg q]
     obtain ⟨s, a, d, b, g, H, e⟩ := here6 N6.small N6.zero N6.said rfl [1] (by simp)
     rw [e, ran_big N6.small.fit H c is N6.tape ok rfl]; exact Reach.refl _ _

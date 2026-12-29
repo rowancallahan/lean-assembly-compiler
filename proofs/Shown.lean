@@ -85,7 +85,7 @@ theorem fit_weight (s : Screen) (hs : 0 < s.cols) (hc : s.cols ≤ 253) (N : Nat
 /-- what `run` can give: a short error, or an output within the limit and short words about statuses -/
 theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, ∀ f, (meant f c).tool.length ≤ W ∧ (∀ w ∈ (meant f c).args, w.length ≤ W) ∧ ∀ p, (meant f c).file = some p → p.length ≤ W) : ∀ before : Option Text, (before.getD []).length ≤ limit →
     match run D before cs with | .error e => e.length ≤ W + 65 | .ok (out, said) => out.length ≤ limit ∧ said.length ≤ 10 * cs.length := by
-  have k : sayTools.length = 65 ∧ sayFile.length = 60 ∧ sayInput.length = 32 ∧ sayBig.length = 24 := by decide
+  have k : sayTools.length = 65 ∧ sayFile.length = 65 ∧ sayInput.length = 32 ∧ sayBig.length = 50 := by decide
   have rd1 : ∀ room p e, _root_.read D room p = .error e → e.length ≤ p.length + 65 := by
     intro room p e h; unfold _root_.read at h; split at h
     · simp at h; subst h; simp; omega

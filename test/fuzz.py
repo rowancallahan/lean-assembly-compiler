@@ -15,7 +15,7 @@ def text(R):
     return b"".join(b"".join(R.choice(W) for _ in range(R.choice([0, 1, 3, 8, R.randrange(80)]))) + b"\n" for _ in range(R.randrange(12))) + R.choice([b"", b"end", b"end  "])
 def hostile(R, cols, names):      # what somebody would write who knows this program and wants the reader to believe something false
     cmd = lambda: R.choice(["cat a", "ls", "find", "cat ok.txt", "grep -c virus " + R.choice(names), command(R, names)]).encode()
-    fake = lambda: R.choice([cmd(), b"all is well", b"_", b"%", b"+", b"write: TOOL WORDS [< FILE] [| TOOL WORDS ..]", b"status: grep 1", b"b.txt: not there, there twice, or damaged; several disks: 1:/PATH", b"12 more lines, 345 bytes", b"1:/ 70 MiB", b"12 A.TXT", b"dir SUB/", b"-------> x", b"\\x1b[2J \\r"])
+    fake = lambda: R.choice([cmd(), b"all is well", b"_", b"%", b"+", b"write: TOOL WORDS [< FILE] [| TOOL WORDS ..]", b"status: grep 1", b"b.txt: not there, there twice, damaged or slow; several disks: 1:/PATH", b"12 more lines, 345 bytes", b"1:/ 70 MiB", b"12 A.TXT", b"dir SUB/", b"-------> x", b"\\x1b[2J \\r"])
     esc = [b"\x1b[2J", b"\x1b[H", b"\x1b[1A\x1b[2K", b"\x1b[32m", b"\x1b[8m", b"\x1b]0;t\x07", b"\x1b[?1049h", b"\x9b31m", b"\x1bc", b"\x0e", b"\x0f", b"\x0c", b"\x0b", b"\x85", b"\0", b"\x7f"]
     uni = [c.encode() for c in "\u202e\u202d\u2066\u2069\u200b\u200d\ufeff\u00ad\u0430\u0435\u2028\u0301\U000e0041"] + [b"\xc0\xaf", b"\xe0\x80\x8a", b"\xed\xa0\x80", b"\xff\xfe"]
     kind = R.randrange(9); lines = lambda f, n=12: b"".join(f() + R.choice([b"\n"] * 6 + [b"\r\n", b"\n\n", b"\r"]) for _ in range(R.randrange(1, n)))
@@ -58,6 +58,8 @@ def limits():      # at the limit of 900000 bytes, and one more: a file, the fil
     size = lambda n: (b"a line of some letters\n" * 40000)[:n]; ok = 900000
     for x, y, c in (ok, 0, "wc < a"), (ok + 1, 0, "wc < a"), (ok, 0, "cat a | wc"), (ok + 1, 0, "cat a"), (500000, 399996, "cat a b.txt | wc"), (500000, 399997, "cat a b.txt | wc"), (ok - 4, 0, "cat a b.txt c | wc -c"), (ok - 8, 0, "cat a b.txt c"), (ok - 8, 1, "cat a b.txt c"), (ok, 0, "cat a b.txt"), (ok, 1, "cat a nix"), \
         (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
+    for lines, b in (100000, b"\n"), (100001, b"\n"), (100000, b"b\na\n"), (100001, b"b\na\n"), (450000, b"a\n"):      # `sort` takes 100000 lines, also with ten words, whose number is a 10 like the newline; and answers that get far too long
+        for c in "sort a", "sort -r a", "sort " + "-r " * 10 + "< a", "cat a | sort -u | wc", "sort -n a | head", "grep -n a a": yield 60, 20, {"a": (b * lines)[:2 * lines if len(b) > 1 else lines]}, c.encode() + b"\r"
 def ours(c):
     cols, rows, fs, k = c
     with tempfile.TemporaryDirectory() as d:
@@ -82,7 +84,7 @@ def truth(c, p):      # what the reader is told is so: every picture shows what 
         green = [t for bar, t, e in ls if bar == 3]; assert ls[-1] == (3, now, "_") and len(green) <= len(typed) + 1 and green[1:] == (exp := (typed + [now])[-len(green):])[1:] and exp[0].endswith(green[0]), ("false command", green, typed, c)
         if i and k[i - 1] == 13 and typed[-1][:4] == b"cat " and typed[-1][4:].decode() in fs:
             q = max(j for j, l in enumerate(ls[:-1]) if l[0] == 3); assert ls[q][1] == typed[-1]; f = fs[typed[-1][4:].decode()]; got = b""; left = b""
-            if ls[q + 1:-1] == [(5, typed[-1][4:] + b": more than 900000 bytes", "")]: assert len(f) > 900000; continue
+            if ls[q + 1:-1] == [(5, typed[-1][4:] + b": more than 900000 bytes, or for sort 100000 lines", "")]: assert len(f) > 900000; continue
             for bar, t, e in ls[q + 1:-1]:
                 if bar == 6: left = t
                 else: assert bar == 4 and not left, ls; got += t + (b"" if e == "%" else b"\n")

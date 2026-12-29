@@ -42,9 +42,10 @@ static void setup(void) {
   newcr3 = (u64)t; tramp = (u8 *)(t + 1536); MUST(t1 - t0 < 4096); memcpy(tramp, t0, t1 - t0);
   u64 to = (u64)tramp + (back - t0); MUST(to < 0x80000000ULL); RETURN[0] = 0xB8; *(u32 *)(RETURN + 1) = to; RETURN[5] = 0xFF; RETURN[6] = 0xE0;      /* mov $to, %eax; jmp *%rax */
 }
-static u64 run(int k, u64 n) {      /* program k on the n bytes at IN -> the length of what it leaves at OUT */
+static long long run(int k, u64 n) {      /* program k on the n bytes at IN -> the length of what it leaves at OUT; -1: it gave up */
   MUST(n <= MB); memcpy(mem, programs[k].code, programs[k].end - programs[k].code);
   u64 st = ((u64 (E *)(u64, u64, u64))tramp)(n, newcr3, 0x80000000ULL + (u64)PIECE * MB), len = *(u64 *)(tramp + (t1 - t0) - 8);
+  if (st == -1ull || st == -2ull) return -1;
   MUST((st == 0 || st == 1 && len == 0) && len <= 15 * MB);      /* 1: nothing was written */
   return len;
 }
@@ -52,18 +53,18 @@ static u64 run(int k, u64 n) {      /* program k on the n bytes at IN -> the len
 /* the disks: every FAT32 volume that the firmware offers as a "block device", UEFI 2.10, 13.9 */
 typedef struct { u32 id; u8 removable, present, part, readonly, cache; u32 size, align; u64 last; } Media;
 typedef struct Block { u64 rev; Media *m; u64 reset; u64 (E *read)(struct Block *, u32, u64, u64, void *); } Block;
-static struct { Block *b; u32 n; } vols[10]; static int nvols;
+#include "find.h"
+static struct { Block *b; u32 id, n; } vols[9];      /* id: of the disk that was there at the start. If another is put in, the firmware refuses to read */
 static u8 buf[128 * 512] __attribute__((aligned(4096)));
-static u8 *sectors(int i, u32 at, u32 n) { MUST(n >= 1 && n <= 128 && at < vols[i].n && n <= vols[i].n - at); MUST(vols[i].b->read(vols[i].b, vols[i].b->m->id, at, n * 512, buf) == 0); return buf; }
+static u8 *sectors(int i, u32 at, u32 n) { MUST(n >= 1 && n <= 128); return at < vols[i].n && n <= vols[i].n - at && vols[i].b->read(vols[i].b, vols[i].id, at, n * 512, buf) == 0 ? buf : 0; }
 static void disks(void) {
   static Guid g = {0x964e5b21, 0x6459, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}}; u64 n; void **h; MUST(FN(312, u32, Guid *, void *, u64 *, void ***)(2, &g, 0, &n, &h) == 0);      /* LocateHandleBuffer */
   for (u64 i = 0; i < n; i++) {
-    Block *b; MUST(FN(152, void *, Guid *, void **)(h[i], &g, (void **)&b) == 0); if (!b->m->present || b->m->size != 512) continue;      /* disks with other sectors are left out */
-    MUST(nvols < 10 && b->m->align <= 4096); vols[nvols].b = b; vols[nvols].n = b->m->last < 0xffffffff ? b->m->last + 1 : 0xffffffff; u8 *s = sectors(nvols, 0, 1);
-    if (s[510] == 0x55 && s[511] == 0xAA && s[11] == 0 && s[12] == 2 && s[16] && !s[17] && !s[18] && !s[22] && !s[23]) nvols++;      /* no FAT32 (perhaps a partition table): left out */
+    Block *b; MUST(FN(152, void *, Guid *, void **)(h[i], &g, (void **)&b) == 0); Media *m = b->m; if (!m->present) continue;
+    u32 has = m->last < 0xffffffff ? m->last + 1 : 0xffffffff; int reads = m->size >= 512 && m->size <= sizeof buf && m->align <= 4096 && b->read(b, m->id, 0, m->size, buf) == 0;
+    if (volume(reads, m->size, has, buf)) vols[nvols - 1].b = b, vols[nvols - 1].id = m->id, vols[nvols - 1].n = has;
   }
 }
-#include "find.h"
 static long long file(const u8 *path, u32 k, u32 most, u8 *to) { return find(path, k, most, to); }
 
 /* the picture */
@@ -84,7 +85,7 @@ static void show(const u8 *p) {      /* p: rows of cells. Rows that are as they 
     e = a + 1; if (SAME(a)) continue;
     while (e < scr.rows && e - a < band && !SAME(e)) e++;
     u32 y = a * font[1], n = (e - a) * font[1]; IN[0] = scr.cols + 2; IN[1] = font[0]; IN[2] = font[1]; IN[3] = y >> 8; IN[4] = y; IN[5] = n >> 8; IN[6] = n; memcpy(IN + 7, font + 2, letters); memcpy(IN + 7 + letters, new, size);
-    MUST(run(PIXELS, 7 + letters + size) == 4ull * wide * n); u32 *q = (u32 *)OUT;
+    MUST(go(PIXELS, 7 + letters + size) == 4ull * wide * n); u32 *q = (u32 *)OUT;
     for (u32 i = 0; i < n; i++) for (u32 x = 0; x < wide; x++, q++) scr.fb[(y + i) * scr.stride + x] = scr.rgb ? *q >> 16 & 255 | *q & 0xff00 | (*q & 255) << 16 : *q;
   }
   memcpy(old, new, size); drawn = 1;

@@ -7,7 +7,7 @@ Not in this file: what the six tools do. Those are `Tool.cat.spec`, .. in nano's
 abbrev Text := List UInt8
 /-- the character of a pressed key: 13 is Enter, 8 is Backspace -/
 abbrev Event := UInt8
-/-- the bytes of the file with this path, or none: not there, or damaged -/
+/-- the bytes of the file with this path, or none: not there, damaged, or too slow to read -/
 abbrev Disk := Text → Option Text
 def txt (s : String) : Text := s.toList.map Char.toUInt8
 
@@ -70,10 +70,12 @@ def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun
   (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
 def sayTools : Text := txt ": no such tool; there are cat echo find grep head ls sort tail wc"
-def sayFile : Text := txt ": not there, there twice, or damaged; several disks: 1:/PATH"
+def sayFile : Text := txt ": not there, there twice, damaged or slow; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
-def sayBig : Text := txt ": more than 900000 bytes"
+def sayBig : Text := txt ": more than 900000 bytes, or for sort 100000 lines"
 def limit : Nat := 900000
+/-- An output is not too long; and `sort` got no more than 100000 lines: it cannot hold many more. -/
+abbrev fits (tool : Text) (inp : Option Text) (out : Text) : Prop := out.length ≤ limit ∧ ¬(tool = txt "sort" ∧ 100000 < (inp.getD []).count 10)
 def read (D : Disk) (room : Nat) (path : Text) : Except Text Text := match D path with
   | none => .error (path ++ sayFile)
   | some f => if f.length ≤ room then .ok f else .error (path ++ sayBig)
@@ -90,7 +92,7 @@ def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 ×
     if c.tool = txt "cat" then (if c.args = [] then need.map ([·]) else files D limit c.args).map (tool [] · [])
     else if c.tool = txt "echo" then .ok (tool c.args [] [])
     else need.map (tool c.args [])
-  if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)
+  if fits c.tool inp out then .ok (s, out) else .error (c.tool ++ sayBig)
 /-- Two names that are no tools: `ls DIR ..` stands for `cat DIR/ ..`, `find DIR ..` for `cat DIR// ..`; without a word, for `cat /` and `cat //`. What the disk has at a path that ends in `/` is the directory as text; in `//`, all that is below it. -/
 abbrev Lists (tool : Text) : Prop := tool = txt "ls" ∨ tool = txt "find"
 def listed (c : Command) : Command :=

@@ -300,7 +300,7 @@ def rows (p : Text) : Option Text → List Text | none => [p ++ sayNot] | some t
 theorem one_is (n room : Nat) (p : Text) (todo : List Text) (t : Option Text) : Find.one n room p todo t =
     if (rows p t).flatten.length ≤ room ∧ (todo ++ news p t = [] ∨ 0 < n) then (todo ++ news p t, (rows p t).flatten) else ([], Find.fit room (rows p t) ++ sayStop) := by cases t <;> rfl
 /-- a path that may come -/
-def Path (vs : List Volumes.Volume) (p : Text) : Prop := Visible p ∧ p.length < 255 ∧ p.getLast? = some 47 ∧ (vs.length = 1 ∨ p ≠ txt "/")
+def Path (vs : List Volumes.Volume) (p : Text) : Prop := Visible p ∧ p.length < 255 ∧ p.getLast? = some 47 ∧ (Volumes.alone vs = true ∨ p ≠ txt "/")
 theorem loop_eq (vs : List Volumes.Volume) (ls : Text → Option Text) (slow : Nat → Bool) (hls : ∀ p, Path vs p → ∀ u, ls p = some u → Lines u) (n : Nat) : ∀ (room : Nat) (todo : List Text), n ≤ 1000 → (∀ p ∈ todo, Path vs p) → (enc todo).length + room ≤ 501000 →
     loop ls slow n room (enc todo) = Find.walk ls slow n room todo := by
   induction n with
@@ -394,7 +394,7 @@ theorem last_number (p : Text) (h : p.getLast? = some 47) (h0 : (Volumes.number 
   | none => exact absurd (List.getLast?_eq_none_iff.1 q) h0
   | some c => rw [q] at h; simpa using h
 theorem look_good (vs : List Volumes.Volume) (p : Text) (hp : Path vs p) (u : Text) (h : Volumes.look vs p = some u) : Lines u := by
-  unfold Volumes.look at h; rw [if_neg (fun z => hp.2.2.2.elim z.2 fun w => w z.1)] at h
+  unfold Volumes.look at h; rw [if_neg (fun z => hp.2.2.2.elim (fun a => by rw [z.2] at a; cases a) fun w => w z.1)] at h
   obtain ⟨⟨k, d, l⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h; obtain ⟨D, _, h⟩ := Option.bind_eq_some_iff.1 h
   have dt : d = true := by
     unfold Volumes.meaning at h1; dsimp only at h1
@@ -406,10 +406,11 @@ theorem look_good (vs : List Volumes.Volume) (p : Text) (hp : Path vs p) (u : Te
   · rw [if_pos rfl] at h; unfold Dir.listing at h; obtain ⟨es, _, rfl⟩ := Option.map_eq_some_iff.1 h; exact tell_good es 0 0 0
   · cases h
 /-- **`find`**: the loop of start/find.h, as defined here, with what `ls` gives, is the specification -/
-theorem find_shows (vs : List Volumes.Volume) (slow : Text → Nat → Bool) (path : Text) (hp : path.length < 255) (hv : Visible path) (h2 : 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//") :
-    Volumes.disk vs slow path = if path = txt "//" ∧ vs.length ≠ 1 then some (Volumes.list vs) else (Volumes.look vs path.dropLast).map fun _ => loop (Volumes.look vs) (slow path) 1000 500000 (path.dropLast ++ [10]) := by
-  unfold Volumes.disk; rw [if_pos h2]
-  by_cases q : path = txt "//" ∧ vs.length ≠ 1
+theorem find_shows (vs : List Volumes.Volume) (lost : Text → Bool) (slow : Text → Nat → Bool) (path : Text) (hp : path.length < 255) (hv : Visible path) (h2 : 2 ≤ path.length ∧ path.drop (path.length - 2) = txt "//") :
+    Volumes.disk vs lost slow path = if lost path then none else if path = txt "//" ∧ Volumes.alone vs = false then some (Volumes.list vs) else (Volumes.look vs path.dropLast).map fun _ => loop (Volumes.look vs) (slow path) 1000 500000 (path.dropLast ++ [10]) := by
+  unfold Volumes.disk; rw [if_pos h2]; split
+  · rfl
+  by_cases q : path = txt "//" ∧ Volumes.alone vs = false
   · rw [if_pos q, if_pos q]
   rw [if_neg q, if_neg q]
   obtain ⟨a, rfl⟩ : ∃ a, path = a ++ [47, 47] := ⟨path.take (path.length - 2), by have := List.take_append_drop (path.length - 2) path; rw [h2.2] at this; exact this.symm⟩
@@ -418,9 +419,9 @@ theorem find_shows (vs : List Volumes.Volume) (slow : Text → Nat → Bool) (pa
   have := loop_eq vs (Volumes.look vs) (slow (a ++ [47, 47])) (look_good vs) 1000 500000 [a ++ [47]] (by omega) (fun p h => by
     rw [List.mem_singleton.1 h]; refine ⟨fun c hc => hv c ?_, by simp at hp ⊢; omega, by simp, ?_⟩
     · simp at hc ⊢; rcases hc with h | h <;> simp [h]
-    · by_cases v : vs.length = 1
+    · by_cases v : Volumes.alone vs = true
       · exact .inl v
-      · refine .inr fun z => q ⟨?_, v⟩
+      · refine .inr fun z => q ⟨?_, by simpa using v⟩
         have : a = [] := by have := congrArg List.length z; simp [show (txt "/").length = 1 by decide] at this; exact this
         subst this; decide) (by simp [enc] at hp ⊢; omega)
   rw [← this]; simp [enc]

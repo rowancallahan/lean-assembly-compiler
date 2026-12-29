@@ -4,8 +4,8 @@ The theorems say that the programs do what these definitions say. Whether that i
 
 | what | where | lines |
 |---|---|---|
-| keys, command line, answers, picture | `Session.lean` | 197 |
-| what is at a path, volumes | `Volumes.lean` | 44 |
+| keys, command line, answers, picture | `Session.lean` | 199 |
+| what is at a path, volumes | `Volumes.lean` | 60 |
 | a directory as text | `Listing.lean` | 51 |
 | `find`: all below a directory | `Find.lean` | 37 |
 | FAT32: `vol`, `find`, `file` | nano, `Testing/programs/drivers/proofs/fat.lean`, line 1 to 57 | 57 |

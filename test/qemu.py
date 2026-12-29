@@ -42,14 +42,9 @@ def disk(img, mib, fs, efi):
     b = bytes(b); open(img, "wb").write(b); return {**{n: x for n in fs if (x := listing(b, n)) is not None}, **{n: listing(b, n) for n in ("", "efi/", "EFI/BOOT/", "sub/", "void/")}}
 def below(img, at):      # what `find` says at some paths of this disk; `at`: how they begin
     b = open(img, "rb").read(); return {p + "/": t for d in ("", "sub/", "void/", "efi/") if (t := everything(b, (p := at + d or "/"), lambda q: listing(b, q[len(at):]))) is not None}
-def machine(font):      # small: one disk. The others: two, and then a path needs its number
-    R = random.Random(f"{SEED}/{font}"); some = lambda: {n: R.choice([lambda: hostile(R, W // FONTS[font][0] - 2, ["a", "b.txt"])] * 2 + [lambda: text(R)])() for n in ("a", "b.txt", "c", "sub/deep.txt")}; imgs = [f"{O}/{font}.img"]; one = disk(imgs[0], 70, {**EVIL, **some()}, f"{O}/{font}.efi")
-    if font == "small": fs = {n or "/": b for n, b in one.items()} | {"1:/" + n: b for n, b in one.items()}; at = ""; fs |= below(imgs[0], "") | below(imgs[0], "1:/")
-    else: imgs.append(f"{O}/{font}2.img"); fs = {"1:/" + n: b for n, b in one.items()} | {"2:/" + n: b for n, b in disk(imgs[1], 40, {"ok.txt": b"the other disk\n", **some()}, None).items()} | {k: b"1:/ 70 MiB\n2:/ 40 MiB\n" for k in ("/", "//")} | below(imgs[0], "1:/"); fs |= below(imgs[1], "2:/"); at = "1:/"
-    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt", "odd.bin"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\rfind {at}sub {at}void/ | sort\rfind {at} | tail -n 30\recho typed by hand | cat\r".encode()      # all four bars
-    for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
-    ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: [hashlib.file_digest(open(f, "rb"), "sha256").hexdigest() for f in imgs]; before = hash()
-    m = VM(O, [a for f in imgs for a in ("-drive", "format=raw,file=" + f)]); t0 = time.time(); seen = 0
+def play(name, font, imgs, drives, fs, ks, R):      # starts the machine, presses the keys, and compares each picture with the specification for these files
+    q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: [hashlib.file_digest(open(f, "rb"), "sha256").hexdigest() for f in imgs]; before = hash()
+    m = VM(O, drives); t0 = time.time(); seen = 0
     try:
         i = 0
         while True:
@@ -57,15 +52,22 @@ def machine(font):      # small: one disk. The others: two, and then a path need
             while True:
                 w, h, b = m.pixels(); assert (w, h) == (W, H) or not i; r = q.read(b) if (w, h) == (W, H) else None
                 if r and int.from_bytes(r, "big") % (2 ** 61 - 1) == want[i]: break
-                if time.time() - t > (40 if i == 0 else 25): png(f"{O}/{font}.bad.png", w, h, b); return f"BAD  {font}: after key {i}: {ks[:i][-120:]!r}; files {fs}; {O}/{font}.bad.png {m.said()[-200:]!r}"
+                if time.time() - t > (40 if i == 0 else 25): png(f"{O}/{name}.bad.png", w, h, b); return f"BAD  {name}: after key {i}: {ks[:i][-120:]!r}; files {fs}; {O}/{name}.bad.png {m.said()[-200:]!r}"
                 time.sleep(.01)
             seen += 1
             if i == len(ks): break
             n = min(R.randrange(1, 9), len(ks) - i); [m.key(keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
-        png(f"{O}/{font}.png", w, h, b)
+        png(f"{O}/{name}.png", w, h, b)
     finally: m.stop()
-    if hash() != before: return f"BAD  {font}: a disk was changed"
-    return f"ok   {font}: {q.cols} x {q.n}, {len(ks)} keys, {ks.count(13)} commands, {seen} pictures read back, {len(imgs)} disk(s) unchanged [{time.time() - t0:.0f} s]"
+    if hash() != before: return f"BAD  {name}: a disk was changed"
+    return f"ok   {name}: {q.cols} x {q.n}, {len(ks)} keys, {ks.count(13)} commands, {seen} pictures read back, {len(imgs)} disk(s) unchanged [{time.time() - t0:.0f} s]"
+def machine(font):      # small: one disk. The others: two, and then a path needs its number
+    R = random.Random(f"{SEED}/{font}"); some = lambda: {n: R.choice([lambda: hostile(R, W // FONTS[font][0] - 2, ["a", "b.txt"])] * 2 + [lambda: text(R)])() for n in ("a", "b.txt", "c", "sub/deep.txt")}; imgs = [f"{O}/{font}.img"]; one = disk(imgs[0], 70, {**EVIL, **some()}, f"{O}/{font}.efi")
+    if font == "small": fs = {n or "/": b for n, b in one.items()} | {"1:/" + n: b for n, b in one.items()}; at = ""; fs |= below(imgs[0], "") | below(imgs[0], "1:/")
+    else: imgs.append(f"{O}/{font}2.img"); fs = {"1:/" + n: b for n, b in one.items()} | {"2:/" + n: b for n, b in disk(imgs[1], 40, {"ok.txt": b"the other disk\n", **some()}, None).items()} | {k: b"1:/ 70 MiB\n2:/ 40 MiB\n" for k in ("/", "//")} | below(imgs[0], "1:/"); fs |= below(imgs[1], "2:/"); at = "1:/"
+    names = [n for n in fs if n[-1] != "/"]; ks = b"".join(f"cat {at}{n}\r".encode() for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt", "odd.bin"]) + f"ls\rls {at}efi {at}sub/ {at}void/\rls {at}void/\rcat ok.txt\rcat {at}ok.txt\rgrep well {at}ok.txt\rfoo\rfind {at}sub {at}void/ | sort\rfind {at} | tail -n 30\recho typed by hand | cat\r".encode()      # all four bars
+    for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
+    return play(font, font, imgs, [a for f in imgs for a in ("-drive", "format=raw,file=" + f)], fs, ks[:-1], R)
 if __name__ == "__main__":
     build(); bad = 0
     with ProcessPoolExecutor(3) as p:

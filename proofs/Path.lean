@@ -216,54 +216,135 @@ theorem write_eq (n : Nat) : ∀ (t : Text) (l : List (List UInt8)) (x : List UI
       obtain ⟨a, q1, rfl⟩ := Option.map_eq_some_iff.1 hq
       rw [if_neg (fun z => k (h2.1 z)), put_name (h4 k) hl q1]; simp
 /-! ## The list of the volumes -/
+def four (n : Nat) : List UInt8 := [n.toUInt8, (n / 256).toUInt8, (n / 65536).toUInt8, (n / 16777216).toUInt8]
+/-- what start/find.h passes on about a volume -/
+def info (D : Volume) : List UInt8 := (if D.reads then 1 else 0) :: (four D.bytes ++ four D.has ++ ((D.sector 0).drop 11).take 2 ++ ((D.sector 0).drop 32).take 4)
 /-- the question that start/find.h asks -/
-def question (vs : List Volume) (path : Text) : List UInt8 := vs.length.toUInt8 :: (vs.flatMap (fun D => ((D 0).drop 32).take 4) ++ path)
+def question (vs : List Volume) (path : Text) : List UInt8 := vs.length.toUInt8 :: ((vs.take 9).flatMap info ++ path)
+/-- a sector has 512 bytes, and the firmware's numbers have 32 bits -/
+def Sound (D : Volume) : Prop := (∀ s, (D.sector s).length = 512) ∧ D.bytes < 2 ^ 32 ∧ D.has < 2 ^ 32
+theorem lit_eq (n : Nat) : ∀ (x : List UInt8) (s : UInt64) (o : List UInt8), lit n x s o = o ++ Step.letters n s := by
+  induction n with
+  | zero => intro x s o; simp [lit, Step.letters]
+  | succ n ih => intro x s o; rw [lit, Step.letters]; simp only [beq_iff_eq]; split
+                 · simp
+                 · rw [ih]; simp [put]
+theorem four_eq (n : Nat) (h : n < 2 ^ 32) : ((four n).getD 0 0).toNat + 256 * ((four n).getD 1 0).toNat + 65536 * ((four n).getD 2 0).toNat + 16777216 * ((four n).getD 3 0).toNat = n := by
+  simp only [four, List.getD_cons_zero, List.getD_cons_succ, Nat.toUInt8, UInt8.toNat_ofNat']; omega
+theorem l4_nat (x : List UInt8) (p : UInt64) : (l4 x p).toNat = (rd x p).toNat + 256 * (rd x (p + 1)).toNat + 65536 * (rd x (p + 2)).toNat + 16777216 * (rd x (p + 3)).toNat := by
+  have r := fun q => Fat.rd_lt x q
+  have r0 := r p; have r1 := r (p + 1); have r2 := r (p + 2); have r3 := r (p + 3)
+  unfold l4; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]; omega
 section
-variable (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs, (D 0).length = 512) (path : Text) (hp : path.length < 255)
-theorem sizes_len : ∀ vs : List Volume, (∀ D ∈ vs, (D 0).length = 512) → (vs.flatMap (fun D => ((D 0).drop 32).take 4)).length = 4 * vs.length := fun vs h =>
-  Step.flat_len _ 4 vs fun D hd => by simp [h D hd]
+variable (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255)
+theorem info_len (D : Volume) (h : Sound D) : (info D).length = 15 := by simp [info, four, h.1 0]
+theorem sizes_len : ∀ vs : List Volume, (∀ D ∈ vs, Sound D) → ((vs.take 9).flatMap info).length = 15 * min 9 vs.length := fun vs h => by
+  rw [Step.flat_len _ 15 _ fun D hd => info_len D (h D (List.mem_of_mem_take hd)), List.length_take]
 include hv in
 theorem rd0 : (rd (question vs path) 0).toNat = vs.length := by
   show (vs.length.toUInt8.toUInt64).toNat = _; simp [Nat.toUInt8]; omega
+include hv in
+theorem top_eq : (top (question vs path)).toNat = min 9 vs.length := by
+  have := rd0 vs hv path; unfold top; split <;> rename_i h <;> rw [lt64, this] at h <;> simp at h ⊢ <;> omega
+theorem at_eq (k : UInt64) (h : k.toNat ≤ 255) : (at' k).toNat = 1 + 15 * k.toNat := by unfold at'; rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
 include hv hD hp in
-theorem path_at : (question vs path).length < 2 ^ 32 ∧ (1 + 4 * rd (question vs path) 0).toNat = 1 + 4 * vs.length ∧ Seg (question vs path) (1 + 4 * rd (question vs path) 0) (len (question vs path)) path := by
+theorem path_at : (question vs path).length < 2 ^ 32 ∧ (at' (top (question vs path))).toNat = 1 + 15 * min 9 vs.length ∧ Seg (question vs path) (at' (top (question vs path))) (len (question vs path)) path := by
   have z := sizes_len vs hD
-  have l : (question vs path).length = 1 + 4 * vs.length + path.length := by simp only [question, List.length_cons, List.length_append, z]; omega
-  have s1 : (1 + 4 * rd (question vs path) 0).toNat = 1 + 4 * vs.length := by rw [UInt64.toNat_add, UInt64.toNat_mul, rd0 vs hv path]; simp; omega
+  have l : (question vs path).length = 1 + 15 * min 9 vs.length + path.length := by simp only [question, List.length_cons, List.length_append, z]; omega
+  have s1 : (at' (top (question vs path))).toNat = 1 + 15 * min 9 vs.length := by rw [at_eq _ (by rw [top_eq vs hv path]; omega), top_eq vs hv path]
   have e1 : (len (question vs path)).toNat = (question vs path).length := by simp only [len, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
   refine ⟨by omega, s1, by omega, ?_, by rw [s1, e1, l], by rw [e1]; exact Nat.le_refl _⟩
   rw [s1, e1, List.drop_length, List.append_nil, question, Nat.add_comm, List.drop_succ_cons, List.drop_left' z]
-include hv hD hp in
-theorem size_eq (k : Nat) (hk : k < vs.length) (p : UInt64) (hq : p.toNat = 1 + 4 * k) : (l4 (question vs path) p).toNat = Fat.total vs[k] := by
+include hv hD in
+theorem byte_at (k : Nat) (hk : k < min 9 vs.length) (p : UInt64) (hq : p.toNat = 1 + 15 * k) (j : Nat) (hj : j < 15) (q : UInt64) (e : q.toNat = p.toNat + j) :
+    (rd (question vs path) q).toNat = ((info (vs[k]'(by omega))).getD j 0).toNat := by
+  have g := Step.flat_get info 15 (vs.take 9) (fun D hd => info_len D (hD D (List.mem_of_mem_take hd))) k j (by rw [List.length_take]; exact hk) hj
   have z := sizes_len vs hD
-  have b : ∀ j < 4, ∀ q : UInt64, q.toNat = 1 + 4 * k + j → (rd (question vs path) q).toNat = ((vs[k] 0).getD (32 + j) 0).toNat := by
-    intro j hj q hq
-    have g := Step.flat_get (fun D : Volume => ((D 0).drop 32).take 4) 4 vs (fun D hd => by simp [hD D hd]) k j hk hj
-    rw [show rd (question vs path) q = ((question vs path).getD q.toNat 0).toUInt64 from rfl, hq, show 1 + 4 * k + j = 4 * k + j + 1 by omega, question, List.getD_cons_succ, List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD, g]
-    simp [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hj, List.getElem?_drop]
-  have a1 := add p 1 (by simp; omega); have a2 := add p 2 (by simp; omega); have a3 := add p 3 (by simp; omega)
-  have b0 := b 0 (by omega) p hq; have b1 := b 1 (by omega) (p + 1) (by rw [a1, hq]; rfl); have b2 := b 2 (by omega) (p + 2) (by rw [a2, hq]; rfl); have b3 := b 3 (by omega) (p + 3) (by rw [a3, hq]; rfl)
-  have r := fun q => Fat.rd_lt (question vs path) q
-  have r0 := r p; have r1 := r (p + 1); have r2 := r (p + 2); have r3 := r (p + 3)
-  unfold l4 Fat.total; simp only [Fat.le, UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat]
-  rw [b0, b1, b2, b3] at *; simp only [Nat.reduceAdd, Nat.add_zero] at *; omega
-include hv hD hp in
-theorem list_eq (n : Nat) : ∀ (k : UInt64) (o : List UInt8), vs.length - k.toNat ≤ n → k.toNat ≤ vs.length →
-    list n (question vs path) k o = o ++ ((vs.drop k.toNat).zipIdx (k.toNat + 1)).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ digits (Fat.total D / 2048) ++ txt " MiB" ++ [10]) := by
+  rw [show rd (question vs path) q = ((question vs path).getD q.toNat 0).toUInt64 from rfl, e, hq, show 1 + 15 * k + j = 15 * k + j + 1 by omega, question, List.getD_cons_succ, List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD, g]
+  simp [List.getElem_take]
+/-- what `why` and `state` read of a volume -/
+theorem facts (D : Volume) (h : Sound D) (x : List UInt8) (p : UInt64) (hp : p.toNat < 2 ^ 20) (hb : ∀ j < 15, ∀ q : UInt64, q.toNat = p.toNat + j → (rd x q).toNat = ((info D).getD j 0).toNat) :
+    (rd x p == 0) = !D.reads ∧ (l4 x (p + 1)).toNat = D.bytes ∧ (l4 x (p + 5)).toNat = D.has ∧ (rd x (p + 9)).toNat + 256 * (rd x (p + 10)).toNat = Fat.le (D.sector 0) 11 2 ∧ (l4 x (p + 11)).toNat = Fat.total D.sector := by
+  have a : ∀ n : UInt64, n.toNat < 100 → (p + n).toNat = p.toNat + n.toNat := fun n hn => add p n (by omega)
+  have a2 : ∀ m n : UInt64, m.toNat < 100 → n.toNat < 100 → (p + m + n).toNat = p.toNat + (m.toNat + n.toNat) := fun m n hm hn => by rw [add _ n (by rw [a m hm]; omega), a m hm]; omega
+  have s := h.1 0
+  have g : ∀ i n j, j < n → (((D.sector 0).drop i).take n).getD j 0 = (D.sector 0).getD (i + j) 0 := by
+    intro i n j hj; simp only [List.getD_eq_getElem?_getD]; rw [List.getElem?_take_of_lt hj, List.getElem?_drop]
+  have i1 : ∀ j < 4, (info D).getD (1 + j) 0 = (four D.bytes).getD j 0 := by intro j hj; match j, hj with | 0, _ | 1, _ | 2, _ | 3, _ => simp [info, four]
+  have i2 : ∀ j < 4, (info D).getD (5 + j) 0 = (four D.has).getD j 0 := by intro j hj; match j, hj with | 0, _ | 1, _ | 2, _ | 3, _ => simp [info, four]
+  have t2 : (((D.sector 0).drop 11).take 2).length = 2 := by simp [s]
+  have i3 : ∀ j < 2, (info D).getD (9 + j) 0 = (D.sector 0).getD (11 + j) 0 := by
+    intro j hj; rw [← g 11 2 j hj, show 9 + j = (8 + j) + 1 by omega, info, List.getD_cons_succ, List.append_assoc, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [four]), List.getElem?_append_left (by simp [four, s]; omega), ← List.getD_eq_getElem?_getD]
+    simp [four]
+  have i4 : ∀ j < 4, (info D).getD (11 + j) 0 = (D.sector 0).getD (32 + j) 0 := by
+    intro j hj; rw [← g 32 4 j hj, show 11 + j = (10 + j) + 1 by omega, info, List.getD_cons_succ, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [four, s]), ← List.getD_eq_getElem?_getD]
+    simp [four, s]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · have := hb 0 (by omega) p rfl
+    rw [Bool.eq_iff_iff, beq_iff_eq, ← UInt64.toNat_inj, this]; cases q : D.reads <;> simp [info, q]
+  · rw [l4_nat, hb 1 (by omega) _ (a 1 (by decide)), hb 2 (by omega) _ (a2 1 1 (by decide) (by decide)), hb 3 (by omega) _ (a2 1 2 (by decide) (by decide)), hb 4 (by omega) _ (a2 1 3 (by decide) (by decide)), i1 0 (by omega), i1 1 (by omega), i1 2 (by omega), i1 3 (by omega)]; exact four_eq _ h.2.1
+  · rw [l4_nat, hb 5 (by omega) _ (a 5 (by decide)), hb 6 (by omega) _ (a2 5 1 (by decide) (by decide)), hb 7 (by omega) _ (a2 5 2 (by decide) (by decide)), hb 8 (by omega) _ (a2 5 3 (by decide) (by decide)), i2 0 (by omega), i2 1 (by omega), i2 2 (by omega), i2 3 (by omega)]; exact four_eq _ h.2.2
+  · rw [hb 9 (by omega) _ (a 9 (by decide)), hb 10 (by omega) _ (a 10 (by decide)), i3 0 (by omega), i3 1 (by omega)]; simp only [Fat.le, Nat.reduceAdd, Nat.add_zero, Nat.mul_zero]
+  · rw [l4_nat, hb 11 (by omega) _ (a 11 (by decide)), hb 12 (by omega) _ (a2 11 1 (by decide) (by decide)), hb 13 (by omega) _ (a2 11 2 (by decide) (by decide)), hb 14 (by omega) _ (a2 11 3 (by decide) (by decide)), i4 0 (by omega), i4 1 (by omega), i4 2 (by omega), i4 3 (by omega)]; simp only [Fat.total, Fat.le, Nat.reduceAdd, Nat.add_zero, Nat.mul_zero]; omega
+/-- **Which volumes are not opened**, and what is said of them -/
+theorem why_eq (D : Volume) (h : Sound D) (x : List UInt8) (p : UInt64) (hp : p.toNat < 2 ^ 20) (hb : ∀ j < 15, ∀ q : UInt64, q.toNat = p.toNat + j → (rd x q).toNat = ((info D).getD j 0).toNat) :
+    (why x p == 0) = (Volumes.refused D).isNone ∧ ∀ o, state x p o = o ++ Volumes.state D := by
+  obtain ⟨f1, f2, f3, f4, f5⟩ := facts D h x p hp hb
+  have c : (l4 x (p + 1) == 512 && rd x (p + 9) == 0 && rd x (p + 10) == 2) = decide (D.bytes = 512 ∧ Fat.le (D.sector 0) 11 2 = 512) := by
+    have r9 := Fat.rd_lt x (p + 9); have r10 := Fat.rd_lt x (p + 10)
+    rw [Bool.eq_iff_iff, Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, beq_iff_eq, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, ← UInt64.toNat_inj, ← UInt64.toNat_inj, f2, ← f4]; simp; omega
+  have d : (l4 x (p + 5) < l4 x (p + 11)) ↔ D.has < Fat.total D.sector := by rw [lt64, f3, f5]
+  have t1 : (l4 x (p + 11) / 2048).toNat = Fat.total D.sector / 2048 := by rw [UInt64.toNat_div, f5]; rfl
+  have w0 : txt " MiB" = Step.letters 8 0x42694d20 := by decide +kernel
+  have w1 : txt "not opened: " = Step.letters 8 0x6e65706f20746f6e ++ Step.letters 8 0x203a6465 := by decide +kernel
+  have w2 : txt "its first sector cannot be read" = Step.letters 8 0x7372696620737469 ++ Step.letters 8 0x726f746365732074 ++ Step.letters 8 0x20746f6e6e616320 ++ Step.letters 8 0x64616572206562 := by decide +kernel
+  have w3 : txt "its sectors are not 512 bytes long" = Step.letters 8 0x7463657320737469 ++ Step.letters 8 0x206572612073726f ++ Step.letters 8 0x2032313520746f6e ++ Step.letters 8 0x6f6c207365747962 ++ Step.letters 8 0x676e := by decide +kernel
+  have w4 : txt "it claims more sectors than it has" = Step.letters 8 0x6d69616c63207469 ++ Step.letters 8 0x732065726f6d2073 ++ Step.letters 8 0x742073726f746365 ++ Step.letters 8 0x68207469206e6168 ++ Step.letters 8 0x7361 := by decide +kernel
+  unfold state Volumes.state Volumes.refused; dsimp only
+  have y : why x p = if D.reads = false then 1 else if D.bytes ≠ 512 ∨ Fat.le (D.sector 0) 11 2 ≠ 512 then 2 else if D.has < Fat.total D.sector then 3 else 0 := by
+    unfold why; rw [f1, c]; simp only [d]
+    cases D.reads <;> by_cases a : D.bytes = 512 <;> by_cases b : Fat.le (D.sector 0) 11 2 = 512 <;> simp [a, b]
+  rw [y]
+  by_cases a1 : D.reads = false
+  · simp only [if_pos a1]; refine ⟨rfl, fun o => ?_⟩
+    rw [if_neg (by decide), if_pos (by decide)]; simp only [lit_eq, w1, w2, List.append_assoc]
+  · simp only [if_neg a1]
+    by_cases a2 : D.bytes ≠ 512 ∨ Fat.le (D.sector 0) 11 2 ≠ 512
+    · simp only [if_pos a2]; refine ⟨rfl, fun o => ?_⟩
+      rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]; simp only [lit_eq, w1, w3, List.append_assoc]
+    · simp only [if_neg a2]
+      by_cases a3 : D.has < Fat.total D.sector
+      · simp only [if_pos a3]; refine ⟨rfl, fun o => ?_⟩
+        rw [if_neg (by decide), if_neg (by decide), if_neg (by decide)]; simp only [lit_eq, w1, w4, List.append_assoc]
+      · simp only [if_neg a3]; refine ⟨rfl, fun o => ?_⟩
+        rw [if_pos (by decide), lit_eq, dec20, t1, w0, List.append_assoc]
+include hv hD in
+theorem volume_at (k : UInt64) (hk : k.toNat < min 9 vs.length) :
+    (why (question vs path) (at' k) == 0) = (Volumes.refused (vs[k.toNat]'(by omega))).isNone ∧ ∀ o, state (question vs path) (at' k) o = o ++ Volumes.state (vs[k.toNat]'(by omega)) :=
+  why_eq _ (hD _ (List.getElem_mem _)) _ _ (by rw [at_eq k (by omega)]; omega) fun j hj q e => byte_at vs hv hD path k.toNat hk _ (at_eq k (by omega)) j hj q e
+include hv hD in
+theorem list_eq (n : Nat) : ∀ (k : UInt64) (o : List UInt8), min 9 vs.length - k.toNat < n → k.toNat ≤ min 9 vs.length →
+    list n (question vs path) k o = o ++ (((vs.take 9).drop k.toNat).zipIdx (k.toNat + 1)).flatMap (fun (D, k) => digits k ++ txt ":/ " ++ Volumes.state D ++ [10]) ++
+      if 9 < vs.length then digits (vs.length - 9) ++ txt " more volumes, without a number" ++ [10] else [] := by
+  have lt : (vs.take 9).length = min 9 vs.length := List.length_take
   induction n with
-  | zero => intro k o h1 h2; rw [List.drop_eq_nil_of_le (by omega)]; simp [list]
+  | zero => intro k o h1 h2; omega
   | succ n ih =>
     intro k o h1 h2
     rw [list]
-    by_cases q : k.toNat < vs.length
+    by_cases q : k.toNat < min 9 vs.length
     · have k1 := add k 1 (by simp; omega)
-      have p1 : (1 + 4 * k).toNat = 1 + 4 * k.toNat := by rw [UInt64.toNat_add, UInt64.toNat_mul]; simp; omega
-      have t1 : (l4 (question vs path) (1 + 4 * k) / 2048).toNat = Fat.total vs[k.toNat] / 2048 := by rw [UInt64.toNat_div, size_eq vs hv hD path hp k.toNat q _ p1]; rfl
       have d1 : digits (k.toNat + 1) = [(49 + k).toUInt8] := by
         rw [digits, if_pos (by omega)]; congr 1; apply UInt8.toNat_inj.1; simp [Nat.toUInt8]; omega
-      rw [if_pos (by rw [lt64, rd0 vs hv path]; exact q), ih _ _ (by rw [k1]; simp; omega) (by rw [k1]; simp; omega), List.drop_eq_getElem_cons q, List.zipIdx_cons, List.flatMap_cons, k1, dec20, t1]
-      dsimp only; rw [d1, show txt ":/ " = [58, 47, 32] by decide, show txt " MiB" = [32, 77, 105, 66] by decide]; simp [put]
-    · rw [if_neg (by rw [lt64, rd0 vs hv path]; exact q), List.drop_eq_nil_of_le (by omega)]; simp
+      rw [if_pos (by rw [lt64, top_eq vs hv path]; exact q), ih _ _ (by rw [k1]; simp; omega) (by rw [k1]; simp; omega), List.drop_eq_getElem_cons (i := k.toNat) (by rw [lt]; exact q), List.zipIdx_cons, List.flatMap_cons, k1, (volume_at vs hv hD path k q).2]
+      dsimp only; rw [d1, show txt ":/ " = [58, 47, 32] by decide]; simp [put, List.getElem_take]
+    · rw [if_neg (by rw [lt64, top_eq vs hv path]; exact q), List.drop_eq_nil_of_le (by omega)]
+      have w : txt " more volumes, without a number" = Step.letters 8 0x6f762065726f6d20 ++ Step.letters 8 0x77202c73656d756c ++ Step.letters 8 0x612074756f687469 ++ Step.letters 8 0x7265626d756e20 := by decide +kernel
+      by_cases m : 9 < vs.length
+      · have r0 := rd0 vs hv path
+        have : (rd (question vs path) 0 - 9).toNat = vs.length - 9 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [r0]; simp; omega)), r0]; rfl
+        rw [if_pos (by rw [lt64, r0]; exact m), if_pos m, w]; simp only [lit_eq, dec20, this]; simp [put]
+      · rw [if_neg (by rw [lt64, rd0 vs hv path]; exact m), if_neg m]; simp
 /-- what the program answers for a meaning -/
 def answer : Option (Nat × Bool × List (List UInt8)) → List UInt8
   | none => [0]
@@ -299,19 +380,42 @@ theorem number_len (path : Text) : (Volumes.number path).2.length ≤ path.lengt
   unfold Volumes.number; split
   · split <;> simp <;> omega
   · exact Nat.le_refl _
+theorem alone_len (vs : List Volume) (h : Volumes.alone vs = true) : vs.length = 1 := by unfold Volumes.alone at h; split at h; rfl; cases h
+/-- the meaning of a path, if its volume is opened -/
+def which (vs : List Volume) (path : Text) : Option (Nat × Bool × List (List UInt8)) :=
+  if (vs[(if (Volumes.number path).1 = 0 ∧ vs.length = 1 then 1 else (Volumes.number path).1) - 1]?.bind Volumes.refused).isNone then Volumes.meaning vs.length path else none
+theorem which_eq (vs : List Volume) (path : Text) : ((Volumes.meaning vs.length path).filter fun (k, _) => (vs[k]?.bind Volumes.refused).isNone) = which vs path := by
+  have h : ∀ r, Volumes.meaning vs.length path = some r → r.1 = (if (Volumes.number path).1 = 0 ∧ vs.length = 1 then 1 else (Volumes.number path).1) - 1 := by
+    intro r h; unfold Volumes.meaning at h; dsimp only at h; generalize (if (Volumes.number path).1 = 0 ∧ vs.length = 1 then 1 else (Volumes.number path).1) = W at h ⊢; split at h
+    · cases h
+    · split at h <;> (obtain ⟨_, _, z⟩ := Option.map_eq_some_iff.1 h; rw [← z])
+  unfold which
+  cases q : Volumes.meaning vs.length path with
+  | none => simp
+  | some r => rw [← h r q, Option.filter_some]
 include hv hD hp in
 /-- **What a path means**, by the program and by the specification -/
-theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then 2 :: Volumes.list vs else answer (Volumes.meaning vs.length path) := by
+theorem m_eq : m (question vs path) = if path = txt "/" ∧ Volumes.alone vs = false then 2 :: Volumes.list vs else
+    answer ((Volumes.meaning vs.length path).filter fun (k, _) => (vs[k]?.bind Volumes.refused).isNone) := by
   obtain ⟨hx, s1, S⟩ := path_at vs hv hD path hp
   have r0 := rd0 vs hv path
   obtain ⟨n1, n2, n3⟩ := number_eq S
-  have li := list_eq vs hv hD path hp 255 0 (put [] 2) (by simp; omega) (by simp)
+  have li := list_eq vs hv hD path 10 0 (put [] 2) (by simp; omega) (by simp)
+  have va := volume_at vs hv hD path
+  rw [which_eq vs path]
   unfold m; dsimp only at n1 n3 ⊢
   generalize question vs path = x at *
   have r1 : (rd x 0 == 1) = decide (vs.length = 1) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, r0]; rfl
-  generalize 1 + 4 * rd x 0 = s at *
+  have al : (rd x 0 != 1 || why x 1 != 0) = decide (Volumes.alone vs = false) := by
+    rw [bne, r1, bne]
+    by_cases h : vs.length = 1
+    · obtain ⟨D, rfl⟩ := List.length_eq_one_iff.1 h
+      rw [show why x 1 = why x (at' 0) from rfl, (va 0 (by simp)).1]; cases q : Volumes.refused D <;> simp [Volumes.alone, q]
+    · have : Volumes.alone vs = false := by cases q : Volumes.alone vs; rfl; exact absurd (alone_len vs q) h
+      simp [h, this]
+  generalize at' (top x) = s at *
   have b := S.le
-  have c0 : (s + 1 == len x && rd x s == 47 && rd x 0 != 1) = decide (path = txt "/" ∧ vs.length ≠ 1) := by
+  have c0 : (s + 1 == len x && rd x s == 47 && (rd x 0 != 1 || why x 1 != 0)) = decide (path = txt "/" ∧ Volumes.alone vs = false) := by
     have : (s + 1 == len x && rd x s == 47) = decide (path = txt "/") := by
       rw [Bool.eq_iff_iff, Bool.and_eq_true, beq_iff_eq, beq_iff_eq, decide_eq_true_eq, show txt "/" = [47] by decide]
       have t1 := add s 1 (by simp; omega)
@@ -324,13 +428,13 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then
         constructor
         · rintro ⟨z, y⟩; rw [y, (g3.empty_iff).1 z]
         · intro z; simp at z; exact ⟨(g3.empty_iff).2 z.2, z.1⟩
-    rw [this, bne, r1]; by_cases h1 : path = txt "/" <;> by_cases h2 : vs.length = 1 <;> simp [h1, h2]
+    rw [this, al, Bool.decide_and]
   rw [c0]
-  by_cases q0 : path = txt "/" ∧ vs.length ≠ 1
+  by_cases q0 : path = txt "/" ∧ Volumes.alone vs = false
   · rw [if_pos (by simpa using q0), if_pos q0, li]; simp [Volumes.list, put]
   rw [if_neg (by simpa using q0), if_neg q0]; clear li c0
   -- the volume
-  unfold Volumes.meaning
+  unfold which Volumes.meaning
   have pl : (Volumes.number path).2.length ≤ path.length := by exact number_len path
   generalize (if (rd x (s + 1) == 58 && decide (49 ≤ rd x s) && decide (rd x s ≤ 57)) = true then rd x s - 48 else 0 : UInt64) = k at *
   generalize Volumes.number path = N at *; obtain ⟨K, p⟩ := N; dsimp only at n1 n2 n3 pl ⊢
@@ -345,11 +449,19 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then
       · rw [if_pos h2, if_neg (by omega)]; exact n1
       · rw [if_neg h2, if_pos (by omega)]; rfl
   generalize (if (k == 0) = true then (if (rd x 0 == 1) = true then 1 else 0) else if k ≤ rd x 0 then k else 0 : UInt64) = w at *
+  have w9 : (if K = 0 ∧ vs.length = 1 then 1 else K) ≤ 9 := by split <;> omega
   generalize (if K = 0 ∧ vs.length = 1 then 1 else K) = W at *
   by_cases h1 : W = 0 ∨ vs.length < W
-  · rw [if_pos h1] at w1; rw [if_pos (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; rfl), if_pos (by rcases h1 with h | h; exact .inl h; exact .inr (.inl h))]; rfl
+  · rw [if_pos h1] at w1; rw [if_pos (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; rfl), if_pos (c := W = 0 ∨ vs.length < W ∨ p = []) (by rcases h1 with h | h; exact .inl h; exact .inr (.inl h))]; split <;> rfl
   rw [if_neg h1] at w1
   rw [if_neg (by rw [beq_iff_eq, ← UInt64.toNat_inj, w1]; simp; omega)]
+  have w2 : (w - 1).toNat = W - 1 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [w1]; simp; omega)), w1]; rfl
+  have go := (va (w - 1) (by rw [w2]; omega)).1
+  have wr : vs[W - 1]?.bind Volumes.refused = Volumes.refused (vs[(w - 1).toNat]'(by rw [w2]; omega)) := by simp only [w2]; rw [List.getElem?_eq_getElem (by omega)]; rfl
+  rw [wr, ← go]
+  by_cases h0 : (why x (at' (w - 1)) == 0) = false
+  · rw [if_pos (by rw [bne, h0]; rfl), if_neg (by rw [h0]; simp)]; rfl
+  rw [Bool.not_eq_false] at h0; rw [if_neg (by rw [bne, h0]; simp), if_pos h0]
   have wv : (w - 1).toUInt8 = (W - 1).toUInt8 := by
     apply UInt8.toNat_inj.1; simp only [UInt64.toNat_toUInt8, Nat.toUInt8, UInt8.toNat_ofNat']
     rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [w1]; simp; omega)), w1]; rfl
@@ -400,14 +512,14 @@ theorem m_eq : m (question vs path) = if path = txt "/" ∧ vs.length ≠ 1 then
     exact ask _ _ 0 false Q (by omega) (by omega) rfl
 end
 /-- **What start/find.h finds is `disk`.** The program answers a path with a text, which is what `disk` has there; or with nothing, and then `disk` has nothing there; or with a volume `D` and the first question for `fat` or `dir`; these, started again with each sector they want, and then `list` for a directory, give what `disk` has there. -/
-theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs, ∀ s, (D s).length = 512) (path : Text) (hp : path.length < 255) :
+theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 255) (hD : ∀ D ∈ vs, Sound D) (path : Text) (hp : path.length < 255) :
     (∃ t, m (question vs path) = 2 :: t ∧ Volumes.look vs path = some t) ∨ (m (question vs path) = [0] ∧ Volumes.look vs path = none) ∨
-    ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D l [] ∧
-      if Once.loop D (Fat.total D + 2) l then
-        (if directory then (Dir.around D l (Fat.total D + 2) []).map (·.map Entries.m) = some (Volumes.look vs path) else Fat.host D l (Fat.total D + 2) [] = some (Volumes.look vs path))
+    ∃ (k : Nat) (D : Volume) (l : List (List UInt8)) (directory : Bool), vs[k]? = some D ∧ Volumes.refused D = none ∧ m (question vs path) = 1 :: k.toUInt8 :: (if directory then 1 else 0) :: Fat.ask D.sector l [] ∧
+      if Once.loop D.sector (Fat.total D.sector + 2) l then
+        (if directory then (Dir.around D.sector l (Fat.total D.sector + 2) []).map (·.map Entries.m) = some (Volumes.look vs path) else Fat.host D.sector l (Fat.total D.sector + 2) [] = some (Volumes.look vs path))
       else Volumes.look vs path = none := by
-  rw [m_eq vs hv (fun D h => hD D h 0) path hp]; unfold Volumes.look
-  by_cases q : path = txt "/" ∧ vs.length ≠ 1
+  rw [m_eq vs hv hD path hp]; unfold Volumes.look
+  by_cases q : path = txt "/" ∧ Volumes.alone vs = false
   · rw [if_pos q, if_pos q]; exact .inl ⟨_, rfl, rfl⟩
   rw [if_neg q, if_neg q]
   cases hm : Volumes.meaning vs.length path with
@@ -439,12 +551,16 @@ theorem disk_shows (vs : List Volume) (hv : vs.length ≤ 9) (hD : ∀ D ∈ vs,
           have o := ok _ _ h1 (by omega)
           exact ⟨by omega, fun _ => List.length_pos_iff.1 o.1, o.2⟩
     obtain ⟨k1, k2, k3, k4⟩ := key
-    refine .inr (.inr ⟨k, vs[k], l, dir, List.getElem?_eq_getElem k1, ?_⟩)
-    have hd := hD vs[k] (List.getElem_mem _)
-    have a : Fat.ask vs[k] l [] = l.length.toUInt8 :: l.flatten := by simp [Fat.ask, Nat.toUInt8]
-    simp only [Option.bind_some, List.getElem?_eq_getElem k1, a, Once.loop_eq vs[k] hd l k4 k3]
+    have e := List.getElem?_eq_getElem k1
+    cases rf : Volumes.refused vs[k] with
+    | some y => refine .inr (.inl ⟨?_, ?_⟩) <;> simp [e, rf, answer, Option.filter_some]
+    | none =>
+    refine .inr (.inr ⟨k, vs[k], l, dir, e, rf, ?_⟩)
+    have hd := (hD vs[k] (List.getElem_mem _)).1
+    have a : Fat.ask vs[k].sector l [] = l.length.toUInt8 :: l.flatten := by simp [Fat.ask, Nat.toUInt8]
+    simp only [Option.filter_some, Option.bind_some, e, rf, a, true_and, Option.isNone_none, if_true, Once.loop_eq vs[k].sector hd l k4 k3]
     refine ⟨by cases dir <;> rfl, ?_⟩
-    cases Volumes.once vs[k] l with
+    cases Volumes.once vs[k].sector l with
     | false => rfl
     | true =>
       cases dir with
@@ -489,7 +605,7 @@ theorem shown_means (e m : List UInt8) (he : e.length = 32) (h : name (Dir.nameT
     unfold pad; rw [a2, p1]; congr 1
   · rw [if_neg k] at no ⊢; obtain ⟨b1, b2, _⟩ := plain _ (fun q => no.2 (List.mem_cons_of_mem _ q))
     rw [b1, (tw _).1, (tw _).2, e11]; unfold pad; rw [a2, p1, List.drop_succ_cons, List.drop_zero, b2, p2]
-theorem walk_into (D : Volume) (V : Fat.Vol) (m e : List UInt8) (l : List (List UInt8)) : ∀ c, Fat.walk D V (l ++ [m]) c = some e → ∃ c', Dir.into D V l c = some c' ∧ Fat.find D V m 4096 c' = some e := by
+theorem walk_into (D : Nat → List UInt8) (V : Fat.Vol) (m e : List UInt8) (l : List (List UInt8)) : ∀ c, Fat.walk D V (l ++ [m]) c = some e → ∃ c', Dir.into D V l c = some c' ∧ Fat.find D V m 4096 c' = some e := by
   induction l with
   | nil =>
     intro c h; rw [List.nil_append, Fat.walk] at h; obtain ⟨a, h1, h2⟩ := Option.bind_eq_some_iff.1 h
@@ -502,7 +618,7 @@ theorem walk_into (D : Volume) (V : Fat.Vol) (m e : List UInt8) (l : List (List 
     · rename_i d; obtain ⟨c', g1, g2⟩ := ih _ h2; exact ⟨c', by rw [Dir.into, h1, Option.bind_some, if_pos d]; exact g1, g2⟩
     · cases h2
 /-- **What is typed as `ls` shows it opens the entry that was shown, or nothing.** `e` is listed in the directory at `l`; its name, as `ls` shows it, can be typed and means `m`; this path passes `once`. Then the file at this path is the one of `e`. -/
-theorem shown_opens (D : Volume) (hD : ∀ s, (D s).length = 512) (V : Fat.Vol) (hV : Fat.vol (D 0) = some V) (l : List (List UInt8)) (es : List (List UInt8)) (hes : Dir.inside D l = some es) (e : List UInt8) (he : e ∈ es) (hl : Dir.listed e = true)
+theorem shown_opens (D : Nat → List UInt8) (hD : ∀ s, (D s).length = 512) (V : Fat.Vol) (hV : Fat.vol (D 0) = some V) (l : List (List UInt8)) (es : List (List UInt8)) (hes : Dir.inside D l = some es) (e : List UInt8) (he : e ∈ es) (hl : Dir.listed e = true)
     (m : List UInt8) (hm : name (Dir.nameText e) = some m) (ho : Volumes.once D (l ++ [m]) = true) (e' : List UInt8) (h : Fat.walk D V (l ++ [m]) V.root = some e') : e' = e := by
   have he32 := (Entries.inside_ok D hD l es hes).1 e he
   obtain ⟨c, g1, g2⟩ := walk_into D V m e' l V.root h
