@@ -27,6 +27,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano-green   # theorem 6, as far as it is; needs a second worktree of nano, at cda6fcdf858504916394ed47fea22effc7cde2bc
+    code/x86.sh OUT ../nano-green        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
 
 | | |
 |---|---|
@@ -34,7 +35,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 | `spec/Listing.lean`, `spec/Volumes.lean` | what `ls` shows, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat echo grep head ls sort tail wc`; `Path.lean` and `Dir.lean` are about the disks; the C loop and the compiler are in `ASSUMPTIONS.md` |
 | `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `pixels` (the picture) |
-| `code/` | theorem 6 as far as it is: any correct compiler gives code that computes our Lean functions, and how much memory this code needs |
+| `code/` | theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |
 | `start/` | the C that the firmware starts |
 | `ASSUMPTIONS.md` | what has to be believed |
 

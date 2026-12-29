@@ -63,12 +63,12 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 6. Then the C, piece by piece.
 
 ## Theorem 6, how far it is
-`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cda6fcdf) to the text of each program. Proved, `code_computes`, for 12 of the 13 programs without further hypotheses, for `step` with one:
+`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cda6fcdf) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 14 programs, `on_x86`:
 
-> For every machine and every compiler that is correct in the sense of `CompileCorrectLoaded`: if it gives code for this text, and the code is started as described, with enough memory and no list over its capacity, it ends with exactly `Step.m input`.
+> If nano's compiler for x86-64 gives `code` for this text, and `code` is started as described with enough memory, it ends with exactly what our Lean function gives for the input.
 
 Missing:
-1. For `step`: the kernel's check that nano reads the text as this program (more than 12 GB; one stage of the tool, `desugars`, runs the whole text at once).
-2. The step from "every correct compiler" to x86-64: `Trial.on_x86` in nano, which needs Kraken's model beside the repository.
-3. That these bytes are the compiler's output, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler.
-4. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list` and the tools without `cat`. For `cat`, `fat`, `path`, `dir` and `once` it is proved, and the memory for all but `step`; `runs`, made by `code/run.sh` for these five, is the theorem without these two conditions.
+1. For `step`: the kernel's check that nano reads the text as this program (more than 12 GB; one stage of the tool, `desugars`, runs the whole text at once). It is a hypothesis there, `text`; so is the size of the memory.
+2. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
+3. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list` and the tools without `cat`. There it is a hypothesis. For `cat`, `fat`, `path`, `dir` and `once` it is proved, for every input.
+4. That `start/boot.c` starts the code as described: C and assembly.

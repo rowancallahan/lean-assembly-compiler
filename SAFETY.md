@@ -10,7 +10,7 @@ The attacker chooses every byte of a file, every file name, and every byte of th
 | promise | how | today |
 |---|---|---|
 | A file cannot run | nothing read from the disk is ever executed; `try`, `box` and `nano` are left out of this version | to build |
-| A file cannot break a tool | the tools' theorems hold for every input; nano's theorem carries them to the machine code (memory, sizes: its conditions) | proved for the Lean programs; to the machine code only in part, see `ASSUMPTIONS.md`, 2 |
+| A file cannot break a tool | the tools' theorems hold for every input; nano's theorem carries them to the machine code (memory, sizes: its conditions) | proved for the Lean programs, and for nano's code on a model of x86-64 with the hypotheses in `ASSUMPTIONS.md`, 2 |
 | A damaged or hostile file system cannot break the reader | `fat`: for every disk, also a damaged one, it gives the file or "none", ends, and asks for no sector behind the end | proved for the Lean program; the loop around it is C |
 | A file cannot lie on the screen | `TRUSTED_SCREEN.md`: no fake commands, nothing written over, every byte has its own look, hidden lines are counted | proved for the Lean programs (`screen_shows`, theorems 2 to 5); tested with hostile files, see below |
 | A file name cannot lie | names go through the same screen; one line for each entry; a name that can be typed as it is shown opens exactly the entry that was shown, or nothing (`shown_opens`) | proved for the Lean programs |

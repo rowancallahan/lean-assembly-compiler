@@ -13,4 +13,6 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 
 Do not use commit a8627340: a test script had written planted mistakes into its `nano/dir.lean` and `nano/step.lean`. 83b9afb0 repairs it.
 
+Used, not copied: Kraken, a model of x86-64, https://github.com/AeneasVerif/kraken at commit 120924f904a2c541a446c2cd898a24b44c0181a7, MIT License, Copyright (c) 2026 AeneasVerif. `code/x86.sh` reads it from a clone beside this repository, for theorem 6.
+
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.
