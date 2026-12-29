@@ -16,15 +16,15 @@
 3508	v209	if bget h 12 == 0 then	false	never			0		parser	line never runs
 3509	v209	if bget h 12 == 0 then	false	never			0		parser	zero
 3510	v209	if bget h 12 == 0 then	false	never			0		parser	zero
-3537	v5	if (bget h 9) < d13 then	true	never			0		parser	limit
-3540	v5	if j < d4 then	true	never			0		parser	limit
+3537	v5	if (bget h 9) < d13 then	true	never			0		parser	limit, met by bigtext.py
+3540	v5	if j < d4 then	true	never			0		parser	limit, met by bigtext.py
 3611	v10	if j < d15 then	true	never			0		parser	limit
 3617	v10	if 1048575 < w then	false	never			0		parser	limit
 3622	v10	if 1048575 < bget h (b + 2) then	false	never			0		parser	limit
 3731	v104b	if u == 0 then	true	never			0		parser	always so
 4096	v125	if b == 0 then	false	never			0		parser	zero
 4100	v125	if v205 16777216 h x b 0 == b then	false	never			0		parser	always so
-4148	v127	if (bget h 12) < d2 then	true	never			0		parser	limit
+4148	v127	if (bget h 12) < d2 then	true	never			0		parser	limit, met by bigtext.py
 4281	v211	if j < d8 then	true	never			0		parser	limit
 4308	v133	if 1048575 < z40 then	false	never			0		parser	limit
 4344	v200	if j < d8 then	true	never			0		parser	limit
