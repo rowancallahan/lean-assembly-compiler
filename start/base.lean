@@ -12,6 +12,7 @@ inductive Ins where
   | ld (d b : Reg) (o : Nat) | st (b : Reg) (o : Nat) (s : Reg) | ldb (d b : Reg) (o : Nat) | stb (b : Reg) (o : Nat) (s : Reg) | lea (d b : Reg) (o : Nat)
   | jcc (c : Nat) (l : Nat) | jmp (l : Nat) | jr (r : Reg) | adr (d : Reg) (l : Nat)      -- `adr`: the place of a label
   | lab (l : Nat) | even      -- `even`: zeros up to a multiple of 4; nothing runs into them
+  deriving DecidableEq
 /-- conditions after `cmp a b`, without signs -/
 def below := 2
 def atLeast := 3

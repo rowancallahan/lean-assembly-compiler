@@ -215,9 +215,9 @@ theorem byte_ok {O S devs w0} (B : Booted O S devs w0) (K : S.look.Ok) (h1 : 45 
     · rw [if_neg (show ¬S.look.red = true by show ¬decide _ = true; simpa using o), if_neg o]; rfl
   · rw [if_neg q, if_neg (show ¬(Y < S.screen.rows * S.screen.h ∧ X < (S.screen.cols + 2) * S.screen.w * 4) from q)]
 /-- **The whole machine.** `Ours`: the programs in the memory do what their Lean text says, or give up. `Booted`: the firmware and the disks do what is assumed of them. Then: whenever the machine waits for a key, after the keys `ks`, every byte of the screen is the one of the specification: the picture of the session with the keys `events ks`, on the disk `theDisk`, which is the one of Volumes.lean for the volumes `machine O devs`.
-    It is not said that the machine gets so far: it may stop (`runs` is `none` then). `n`: records for each key; all together fewer than 2^55. -/
-theorem whole {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (ks : List UInt64) (hn : (ks.length + 1) * n < 2 ^ 55) (hr : runs O n (⟨w0, []⟩, begin1) ks = some out) :
-    ∀ Y X, Y < S.high → X < 4 * S.step → lit out.1.drawn Y X = some (S.byte (shown S.screen (theDisk O (machine O devs)) (events ks)) Y X) := by
+    It is not said that the machine gets so far: it may stop (`runs` is `none` then). With each key goes how many records it may take; all together fewer than 2^55. -/
+theorem whole {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (ks : List (UInt64 × Nat)) (hn : total n ks < 2 ^ 55) (hr : runs O n (⟨w0, []⟩, begin1) ks = some out) :
+    ∀ Y X, Y < S.high → X < 4 * S.step → lit out.1.drawn Y X = some (S.byte (shown S.screen (theDisk O (machine O devs)) (events (ks.map (·.1)))) Y X) := by
   have T := steady B
   have hv := heads_small B
   -- the start, and then the first picture
@@ -245,7 +245,7 @@ theorem whole {O S devs w0 n out} (R : Ours O) (B : Booted O S devs w0) (ks : Li
   obtain ⟨K, k1, k2, -⟩ := st out1 h1
   obtain ⟨N, hN⟩ : ∃ N, 1202 ≤ N := ⟨1202, Nat.le_refl _⟩
   have LS := fun es => Step.loop_shows (theDisk O (machine O devs)) S.screen S.look.c S.look.r rfl rfl k1 K.cols k2 es N hN
-  have n1 : n ≤ (ks.length + 1) * n := Nat.le_mul_of_pos_left _ (by omega)
+  have n1 : n ≤ total n ks := Nat.le_add_right ..
   obtain ⟨cmd, W⟩ := keys_ok (M := machine O devs) K R T hv S.screen rfl rfl k1 k2 hN ks (b := (⟨w0, []⟩, begin1)) (done := []) (cmd := 0) (fun out h => by
     obtain ⟨-, -, -, m, hm, s, c, v, A, g⟩ := st out h
     obtain ⟨cmd', le, W⟩ := until_key K R T hv N A g (by show 0 + m < _; omega) (LS []).1 (by

@@ -13,7 +13,8 @@ F=$N/Testing/programs/drivers; { echo "import Tools"; echo "namespace Fat"; cat 
 { echo "import Tools"; echo "namespace Once"; cat nano/once.lean; echo "end Once"; } | put ProgramOnce.lean
 for p in drive swap; do { echo "import Tools"; echo "namespace ${p^}"; cat nano/$p.lean; echo "end ${p^}"; } | put Program${p^}.lean; done
 { echo "import Tools"; echo "namespace Tree"; cat nano/tree.lean; echo "end Tree"; } | put ProgramTree.lean
-names="Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+sed '/^def main/,$d; /^\/-- base.lean CODEDIR/d' start/base.lean | put BaseCode.lean      # the machine code of the base, without what writes it to a file
+names="BaseCode Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir ProgramPath ProgramList ProgramOnce ProgramTree ProgramDrive ProgramSwap"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4

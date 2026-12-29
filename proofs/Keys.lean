@@ -44,10 +44,12 @@ theorem until_key {O L M out} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (he
 /-! ## The keys -/
 /-- what the base does when the key `k` comes: it goes to cell 3, and the records go on -/
 def pressedKey (s : State) (k : UInt64) : State := { s with mem := write s.mem (CELLS + 24) (word k) }
-/-- A session: the first records, then a key again and again, each time with at most `n` records until the next one is wanted. None: the machine stops, or does not get that far. -/
-def runs (O : Outside) (n : Nat) (b : State × List UInt8) : List UInt64 → Option (State × List UInt8)
+/-- A session: at most `n` records until the first key is wanted; then each key, with at most so many records until the next one is wanted. None: the machine stops, or does not get that far. -/
+def runs (O : Outside) (n : Nat) (b : State × List UInt8) : List (UInt64 × Nat) → Option (State × List UInt8)
   | [] => obeys O n b.1 b.2
-  | k :: ks => (obeys O n b.1 b.2).bind fun a => runs O n (pressedKey a.1 k, a.2) ks
+  | (k, m) :: ks => (obeys O n b.1 b.2).bind fun a => runs O m (pressedKey a.1 k, a.2) ks
+/-- all records of a session -/
+def total (n : Nat) (ks : List (UInt64 × Nat)) : Nat := n + (ks.map (·.2)).sum
 /-- the keys that count: the others change nothing -/
 def events (ks : List UInt64) : List Event := (ks.filter fun k => k ≠ 0 ∧ k.toNat ≤ 255).map UInt64.toUInt8
 theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (W : Waiting L M cmd o out) (k : UInt64) (i : Nat) (hb : cmd.toNat + n < 2 ^ 55) (hr : obeys O n (pressedKey out.1 k) out.2 = some out2) :
@@ -85,31 +87,32 @@ theorem key_ok {O L M cmd o out out2 n} (K : L.Ok) (R : Ours O) (T : Steady O M)
     exact ⟨⟨_, _, rfl, H2, J2⟩, by rw [g3]; exact V⟩
 open Step (play pressed gridOf) in
 /-- **all keys**: if the machine comes so far, the picture is the one of the session -/
-theorem keys_ok {O L M n out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1202 ≤ N) (ks : List UInt64) : ∀ {b : State × List UInt8} {done : List Event} {cmd : UInt64},
-    (∀ out, obeys O n b.1 b.2 = some out → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (play (theDisk O M) N L.c L.r done) out) → cmd.toNat + (ks.length + 1) * n < 2 ^ 55 → runs O n b ks = some out2 →
-    ∃ cmd', Waiting L M cmd' (play (theDisk O M) N L.c L.r (done ++ events ks)) out2 := by
+theorem keys_ok {O L M out2} (K : L.Ok) (R : Ours O) (T : Steady O M) (hv : (heads M.vols).length ≤ 1000) (s : Screen) (hc : s.cols = L.c.toNat) (hr : s.rows = L.r.toNat) (h1 : 45 ≤ L.c.toNat) (h3 : 6 ≤ L.r.toNat) {N : Nat} (hN : 1202 ≤ N) (ks : List (UInt64 × Nat)) : ∀ {n} {b : State × List UInt8} {done : List Event} {cmd : UInt64},
+    (∀ out, obeys O n b.1 b.2 = some out → ∃ cmd' : UInt64, cmd'.toNat ≤ cmd.toNat + n ∧ Waiting L M cmd' (play (theDisk O M) N L.c L.r done) out) → cmd.toNat + total n ks < 2 ^ 55 → runs O n b ks = some out2 →
+    ∃ cmd', Waiting L M cmd' (play (theDisk O M) N L.c L.r (done ++ events (ks.map (·.1)))) out2 := by
   have LS := fun es => Step.loop_shows (theDisk O M) s L.c L.r hc hr h1 K.cols h3 es N hN
   have GR : ∀ es, Grid L (payload (play (theDisk O M) N L.c L.r es)) := fun es => by
     rw [(LS es).2]
     exact ⟨by rw [Step.grid_len, hr, hc]; rfl, Step.grid_letters s (by omega) _⟩
   induction ks with
-  | nil => intro b done cmd hb _ h; obtain ⟨c, _, W⟩ := hb _ h; exact ⟨c, by simpa [events] using W⟩
-  | cons k ks ih =>
-    intro b done cmd hb hn h
+  | nil => intro n b done cmd hb _ h; obtain ⟨c, _, W⟩ := hb _ h; exact ⟨c, by simpa [events] using W⟩
+  | cons k1 ks ih =>
+    obtain ⟨k, m⟩ := k1
+    intro n b done cmd hb hn h
     rw [runs] at h; obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨c1, l1, W⟩ := hb a ha
-    rw [List.length_cons, Nat.succ_mul] at hn
-    have e : ∀ done, (k ≠ 0 ∧ k.toNat ≤ 255 → done ++ events (k :: ks) = (done ++ [k.toUInt8]) ++ events ks) ∧ (¬(k ≠ 0 ∧ k.toNat ≤ 255) → done ++ events (k :: ks) = done ++ events ks) := fun done => by
+    simp only [total, List.map_cons, List.sum_cons] at hn ih
+    have e : ∀ done, (k ≠ 0 ∧ k.toNat ≤ 255 → done ++ events (((k, m) :: ks).map (·.1)) = (done ++ [k.toUInt8]) ++ events (ks.map (·.1))) ∧ (¬(k ≠ 0 ∧ k.toNat ≤ 255) → done ++ events (((k, m) :: ks).map (·.1)) = done ++ events (ks.map (·.1))) := fun done => by
       constructor <;> (intro q; simp [events, q])
     by_cases ok : k ≠ 0 ∧ k.toNat ≤ 255
     · rw [(e done).1 ok]
       refine ih (cmd := c1) (b := (pressedKey a.1 k, a.2)) (fun out ho => ?_) (by omega) h
-      have := key_ok K R T hv W k N (by have : n ≤ (ks.length + 1) * n := Nat.le_mul_of_pos_left _ (by omega); omega) ho
+      have := key_ok K R T hv W k N (by omega) ho
       rw [if_pos ok] at this
       have pe : play (theDisk O M) N L.c L.r (done ++ [k.toUInt8]) = arounds (theDisk O M) N (call [k.toUInt8] (state (play (theDisk O M) N L.c L.r done))) := by unfold Step.play; rw [List.foldl_append]; rfl
       rw [← pe] at this; exact this (LS _).1 (GR _)
     · rw [(e done).2 ok]
       refine ih (cmd := c1) (b := (pressedKey a.1 k, a.2)) (fun out ho => ⟨c1, by omega, ?_⟩) (by omega) h
-      have := key_ok K R T hv W k N (by have : n ≤ (ks.length + 1) * n := Nat.le_mul_of_pos_left _ (by omega); omega) ho
+      have := key_ok K R T hv W k N (by omega) ho
       rw [if_neg ok] at this; exact this
 end Base
