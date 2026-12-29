@@ -24,6 +24,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
+    test/start.py OUT ../nano            # after qemu.py: does boot.c start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano-green   # theorem 6, as far as it is; needs a second worktree of nano, at cda6fcdf858504916394ed47fea22effc7cde2bc
