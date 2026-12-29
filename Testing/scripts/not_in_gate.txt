@@ -73,7 +73,6 @@ Testing/nattrial/check_proposal.sh | tool | checks RightOrStopsRV.lean.proposal 
 Testing/nattrial/cmp_hand.py | tool | the hand-made Nat program on 166 inputs; natfuzz.py covers more (passes on a2e0c40e)
 Testing/nattrial/cost.py | tool | benchmark: instructions and bytes per Nat / Int operation, no verdict
 Testing/nattrial/emit.lean | tool | prints what emitXs says on a text, no verdict
-Testing/nattrial/gen_capev.py | tool | made CapEv.lean from Nano/Expr/Correct.lean; the build of CapEv.lean is the check
 Testing/nattrial/oldcases.py | tool | the cases of trialexport/pgcases.py in another driver; pgcases.py is in the gate
 Testing/nattrial/one.sh | tool | by hand: what the tool says about one program
 Testing/nattrial/sab_hand.sh | tool | the hand-made Nat program with one check removed; sab.sh in the gate does this for each operation (passes on a2e0c40e)
