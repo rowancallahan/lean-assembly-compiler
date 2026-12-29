@@ -13,6 +13,9 @@ near     each word and symbol of nano with one letter or byte changed (`structur
 trivia   white space, comments, doc comments, attributes, private, section and namespace: one in every gap of 4 programs, two in a row between declarations; names of sections and namespaces
 spaces   one or two spaces taken out of the programs `wide`, every kind of neighbours
 numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
+ops      every two binary operators in a row, three of a smaller set, with ¬ ! ~~~ and brackets, as a value, a condition, an operand
+deep     1 to 130 brackets, ifs, matches, lets inside each other, also with one end missing or too many
+arms     match: every pattern of a list in each arm, with `|` between two, for one value, a pair, two values and a loop
 cut      the program ends after each token; or the definition does, and the driver follows
 splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
 clash    one name for two or three things (def, loop, structure, enum, sum, constructor, field, section, namespace, parameter, let, pair, arm, Nat) and every way to use it
@@ -131,6 +134,48 @@ def spaces():
 def numbers():
     A = "0123789xXbBoOeE._afF-'"; L = [s for k in (1, 2, 3) for s in map("".join, itertools.product(A, repeat=k))] + [s for s in map("".join, itertools.product("019xXbBoOeE._aF", repeat=4)) if s[0] in "019"]
     return {c % s + M: s for s in L for c in (G + "a + %s\n", G + "match a with | %s => 1 | _ => 2\n", G + "if a == %sthen a else 1\n", G + "let e := a; %s + a\n", G + "let c := %s\n  c\n")}
+def ops():
+    """every two binary operators in a row, three of a smaller set, with ¬ ! ~~~ and with brackets, as a value, a condition, an operand"""
+    O = "+ - * / % &&& ||| ^^^ <<< >>> < > ≤ ≥ <= >= == != = ≠ && || ∧ ∨ ^ <| |> :: ++".split(); S = "+ - % &&& ||| <<< < ≤ == != = && || ∧ ∨".split(); P = {}
+    E = [(f"a {o} b {p} c", (o, p)) for o in O for p in O] + [(f"a {o} b {p} c {q} a", (o, p, q)) for o in S for p in S for q in S]
+    E += [(t.format(o, p), (t, o, p)) for o in S for p in S for t in ("(a {} b) {} c", "a {} (b {} c)", "¬ a {} b {} c", "!a {} b {} c", "a {} ¬ b {} c", "a {} !b {} c", "¬ (a {} b) {} c", "!(a {} b) {} c", "~~~a {} b {} c", "a {} ~~~b {} c", "(a {} b {} c)", "((a {} b)) {} c", "(a) {} (b) {} (c)")]
+    E += [(t.format(o, p, q), (t, o, p, q)) for o in ("<", "==", "=", "≠", "≤") for p in ("∧", "∨", "&&", "||", "==", "=", "!=") for q in ("<", "==", "=", "≠", "!=") for t in ("a {} b {} b {} c", "(a {} b) {} b {} c", "a {} b {} (b {} c)", "¬ a {} b {} b {} c", "a {} b {} ¬ b {} c", "!a {} b {} b {} c", "a {} b {} !b {} c", "(¬ a {} b) {} (¬ b {} c)", "a {} b {} !(b {} c)", "decide (a {} b) {} b {} c", "a {} b {} true {} c", "a {} b {} b {} c ∧ a < c", "a {} b {} b {} c ∨ a < c", "a {} b {} b {} c && a < c", "a {} b {} b {} c || a < c", "a < c ∧ a {} b {} b {} c", "a < c || a {} b {} b {} c")]
+    for e, w in E:
+        for c in ("{}", "if {} then 1 else 2", "if ({}) then 1 else 2", "let d := {}; d", "let d := {}; if d then 1 else 2", "if (if a < 3 then {} else a == b) then 1 else 2", "max ({}) b"): P[G + "let c := a * 7 + 3; " + c.format(e) + "\n" + M] = w
+    return P
+def deep():
+    """1 to 130 brackets, ifs, matches, lets inside each other: nano keeps the depth in one number or on a stack of its own"""
+    P = {}; S = "structure Q where\n  x : UInt64\n  y : UInt64\n"; Z = "def f (a : UInt64) : UInt64 := a + 1\n"
+    F = [("(", ")", "a", "{}"), ("(a + ", ")", "b", "{}"), ("(b - ", ")", "a", "{}"), ("(", " - b)", "a", "{}"), ("f (", ")", "a", "{}"), ("max a (", ")", "b", "{}"), ("~~~(", ")", "a", "{}"), ("if a < b then ", " else b", "1", "{}"), ("if a < b then b else ", "", "1", "{}"), ("(if a < b then b else ", ")", "1", "{}"), ("if (if a < b then a else ", ") == b then 1 else 2", "3", "{}"),
+         ("let c := ", "; c + a", "b", "{}"), ("let c := a; ", "", "c", "{}"), ("(let c := a; ", ")", "c", "{}"), ("match a with | 3 => 1 | _ => ", "", "b", "{}"), ("(match a with | 3 => 1 | _ => ", ")", "b", "{}"), ("match a with | 3 => (", ") | _ => 2", "b", "{}"), ("match (", ") with | 3 => 1 | _ => 2", "b", "{}"),
+         ("(", ")", "a < b", "if {} then 1 else 2"), ("¬ (", ")", "a < b", "if {} then 1 else 2"), ("!(", ")", "a == b", "if {} then 1 else 2"), ("(a < b ∧ ", ")", "a < 3", "if {} then 1 else 2"), ("(a == b || ", ")", "a == 3", "if {} then 1 else 2"), ("(", " ∨ a = b)", "a < 3", "if {} then 1 else 2"), ("(", " && a == b)", "a == 3", "if {} then 1 else 2"),
+         ("a == b || ", "", "a == 3", "if {} then 1 else 2"), ("a < b ∧ ", "", "a < 3", "if {} then 1 else 2"), ("¬ ", "", "a < b", "if {} then 1 else 2"), ("!", "", "(a == b)", "if {} then 1 else 2"), ("if a < b then a < 3 else ", "", "a == 5", "if ({}) then 1 else 2"), ("(⟨", ", b⟩ : Q).x", "a", "{}"), ("({ x := ", ", y := b } : Q).x", "a", "{}"), ("(", ", b).1", "a", "{}"), ("a + ", "", "b", "{}"), ("a - ", "", "b", "{}"), ("a |> ", "", "f", "{}")]
+    for l, r, m, c in F:
+        for n in [*range(1, 40), 60, 62, 63, 64, 65, 66, 100, 126, 127, 128, 129, 130]:
+            e = c.format(l * n + m + r * n); P[(S if "Q)" in e else "") + (Z if "f" in re.findall(r"[a-z]+", l + m) else "") + G + e + "\n" + M] = (l, n)
+            if n > 1: e = c.format(l * n + m + r * (n - 1)); P[(S if "Q)" in e else "") + (Z if "f" in re.findall(r"[a-z]+", l + m) else "") + G + e + "\n" + M] = (l, n, "one end missing"); e = c.format(l * (n - 1) + m + r * n); P[(S if "Q)" in e else "") + (Z if "f" in re.findall(r"[a-z]+", l + m) else "") + G + e + "\n" + M] = (l, n, "one end too many")
+    return P
+def arms():
+    """match: every pattern of a list in each arm, also with `|` between two, for one value, a pair, two values; of UInt64, Nat, Bool, enum, Option, sum, structure"""
+    P = {}; T = "inductive K where\n  | red | blue | green\nderiving DecidableEq\ninductive U where\n  | no | one (x : UInt64) | two (x y : UInt64)\nstructure Q where\n  x : UInt64\n  y : UInt64\n"
+    A = "0 1 3 _ c 0x3 03 3_0 1_ -1 (3) (_) (c) 3|1 .red K.red .blue K.blue red .green true false .true Bool.true none .none some .some (some(c)) some(3) .no .one .two .no(c) one ⟨c,d⟩ (c,d) (3,d) {x:=c} n+1 n+2 1+n (n+1) c.x U.no '3' \"3\" 256 18446744073709551615 18446744073709551616 1+2 a 3+a then =>".split() + ["some c", ".some c", "some _", "some 3", ".one c", "U.one c", ".one _", ".one 3", ".two c d", ".two c", ".two c c", ".two _ _", "U.two c 3", "some c d", ".one (c)", ".one c d", "", "some (some c)", "Q.mk c d", ".mk c d", "c@3", "c : UInt64", "3 "]
+    V = {"a": "3 _ c", "(a % 4).toNat": "0 _ c n+1", "a.toNat": "0 _ n+1", "(a == b)": "true false _", "(if a < b then K.red else K.blue)": ".red .blue _", "(if a < b then some a else none)": "none|some c|_", "(if a < b then U.one a else U.no)": ".no|.one c|_", "(⟨a, b⟩ : Q)": "⟨c,d⟩|_", "(a, b)": "(3,3)|(c,d)|_"}
+    for v, g in V.items():
+        g = g.split("|") if "|" in g else g.split()
+        for l in ("let t := " + v + "; match t with", "match " + v + " with"):
+            for p in A:
+                n = "c" if re.search(r"\bc\b", p) else "1"
+                for q in g:
+                    for k in (f"| {p} => {n} | {q} => 2", f"| {q} => 1 | {p} => {n} + 1", f"| {q} | {p} => 1 | _ => 2", f"| {p} | {q} => 1 | _ => 2", f"| {q} => 1 | {p} | _ => 2", f"| {q} => 1 | {p} => 2 | _ => 3", f"| {q} => 1 | _ | {p} => 2", f"| {p} => 1"): P[T + G + l + " " + k + "\n" + M] = (v, p, q)
+    W = "0 3 _ c d 3|1 true .red none (c) 0x3 n+1 -1 some then => |".split() + ["", ".one c", "some c", "c, d", "(3"]
+    for h in ("match a, b with", "match a, b, a with", "match (a, b) with", "match a with", "match (a) , (b) with", "match a b with", "match a, with", "match , a with"):
+        for p in W:
+            for q in W:
+                for k in (f"| {p}, {q} => 1 | _, _ => 2", f"| 3, 3 => 5 | {p}, {q} => 1", f"| 3, c => 5 | {p}, {q} => 1 | _, _ => 2", f"| c, 3 => 5 | {p}, {q} => 1", f"| 3, 1 | {p}, {q} => 1 | _, _ => 2", f"| {p}, {q} => 1", f"| {p}, {q} => 1 | _ => 2", f"| 3, 1 => 1 | 4, 1 => 2 | {p}, {q} => 3 | _, _ => 4"): P[G + h + " " + k + "\n" + M] = (h, p, q)
+    for p in W:   # an equation of a loop
+        for q in W:
+            for k in (f"  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | 0, a => a\n  | {p}, {q} => f n (a * 3 + 1)", f"  | 0, 3 => 7\n  | {p}, {q} => a\n  | n + 1, a => f n (a * 3 + 1)", f"  | {p}, {q} => 1"): P["def f : Nat → UInt64 → UInt64\n" + k + "\n" + G + "f 5 a + b\n" + M] = ("loop", p, q)
+    return P
 def chars(n, seed):
     C = [chr(i) for i in range(32, 127)] + ["\n", "\t", "\r", "\n  ", "→", "×", "λ", "≤", "≥", "≠", "∧", "∨", "¬", "⟨", "⟩", "↦", "«", "»", "·", "∣", "∘", "←", "⁻¹", "₁", "α", "é", "\u00a0", "--", "/-", "-/", "<-", "=>", ":=", "..", ".1", "()", "{}", "[]", "_"]
     P = {}; R = random.Random(seed); S = [b for b in BASE["small"] + BASE["wide"] if len(b) < 700]
@@ -196,10 +241,10 @@ def part(f, every=1, first=0):
     if f == "notword":   # here a refusal is the mistake
         P = notword(); P = {p: P[p] for p in list(P)[first::every]}; no = [P[p] for p in P if not comp(p)]; print("notword: names that nano refuses:", no); return judge(f, list(P), list(P.values())) or len(no) > 0
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut chars splice".split(); RAND = ("chars", "splice")
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)

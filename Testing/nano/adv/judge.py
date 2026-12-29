@@ -46,6 +46,9 @@ def batch1(k, T):
 def alone(t):
     try: o = lean(f"{W}/s{os.getpid()}.lean", f"import Pre\n{t}\n#eval [{', '.join(INS)}].map m\n", 60)
     except subprocess.TimeoutExpired: return "slow", ""
+    if "error: maximum recursion depth" in o:   # Lean's own limit on nesting (512), no rule: ask again with a higher one
+        try: o = subprocess.run(["lean", "--tstack=400000", "-DmaxRecDepth=100000", f"{W}/s{os.getpid()}.lean"], capture_output=True, text=True, env=ENV, timeout=60).stdout
+        except subprocess.TimeoutExpired: return "slow", ""
     if ": error" in o: return None, o
     v = re.findall(r"^\[\[.*\]\]$", o.replace("\n ", " "), re.M); return (json.loads(v[-1]) if v else "?"), o
 def judge(what, P, names=None, show=int(os.environ.get("SHOW", 12)), B=100):
