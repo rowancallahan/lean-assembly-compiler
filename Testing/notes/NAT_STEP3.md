@@ -1,6 +1,6 @@
 # `Nat` as a type (step 3 of NAT_PLAN.md): the rule and what must be trusted
 
-**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). 3c and 3d are built and proved as well, on 3b merged with `Option` (the test gate on that version is still to run); see "3c and 3d" at the end.
+**State 2026-12-28: parts 3a and 3b are built and proved** (3a: branch `keep_round1_nat2`, merged in 93cbab04; 3b: branch `keep_round1_nat3`, on 93cbab04). 3c and 3d are built and proved as well, on 3b merged with `Option` (test gate 2026-12-29: see "The gate" at the end); see "3c and 3d" at the end.
 Rule 3 and the order 3a to 3d are approved by the coordinating session (2026-12-28), with the conditions in rule 3, a to e. The owner released steps 3 and 4 on 2026-12-28.
 
 ## What a user can write
@@ -154,3 +154,11 @@ Tests: `rows3a.py` has 480 rows now (`ann`, `tup`, `str`, `word` and others), ea
 ## With every part
 
 A line in OWNER_REVIEW.md: which trusted definitions changed, how many lines, what a reviewer should look for. After 3a: the measured build time and code size.
+
+## The gate on 3c and 3d (2026-12-29, compiler of 742,008 bytes)
+
+* **One wrong accept, not found by these tests but by the coordinator's fuzzer:** in an arm that never runs (`let q : Option B := none; match q with | some r => r.b ..`) a field of type `Nat`, `Buf` or `List UInt8` passes as a `UInt64`. The zeros that nano writes for a payload that is not there are all typed as `UInt64` (`TypSpec.zeroW`). It is older than `Nat` fields (`Buf` fields have it, too), and sums of the user have it like `Option`. No wrong value is known. Test: gate step `deadarm`; it fails until the repair on `keep_round1_optionbuild` is in.
+* Compared with the compiler before (5eb40a7c): 204,617 programs, 98,789 accepted before, 104,253 now, none lost.
+* Unrelated declarations in front (`front.py`) change no verdict: all 2,979 programs of `crossnative` and every 12th of `numrule` (11,995 of 143,929), 8 declarations each. A sample, not all.
+* The test scripts had mistakes, too: planted mistakes that tested nothing or something else (`anytype` and `onerow` in `optionnative`: the type code of `Option UInt64` moved from 4 to 5 with 766b5c8a; `late` and `ann` in `numrule`), a sample without an accepted program (`design`), a probe marked `-` that is right since 3b (`fun_probe`), too few programs in `terms`.
+* A planted mistake must make nano accept something wrong. The first `ann` only refused right programs; the random programs cannot report that.
