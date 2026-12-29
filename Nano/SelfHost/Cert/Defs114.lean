@@ -10,9 +10,17 @@ open NanoMain ParSpec
 
 theorem ok_666 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 666) :
     Spec666 inp (defMean inp κC ms PC.d666) := by
-  intro a0 a1 a2 a3 a4
-  refine defMean_den (C.g36 a0 a1 a2 a3 a4) PC.b666 ([.b a0, .b a1, .b a2, .b a3, .w a4] ++ List.replicate 17 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1
+  refine defMean_den (C.g59 a0 a1) PC.b666 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b666
+  den_unfold
+  den
+
+theorem ok_667 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 667) :
+    Spec667 inp (defMean inp κC ms PC.d667) := by
+  intro a0 a1 a2 a3 a4
+  refine defMean_den (C.g60 a0 a1 a2 a3 a4) PC.b667 ([.b a0, .b a1, .b a2, .b a3, .w a4] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b667
   den_unfold
   den
 

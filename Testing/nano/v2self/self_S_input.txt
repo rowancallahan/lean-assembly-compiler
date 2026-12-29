@@ -5495,6 +5495,38 @@ def w26 (x s f v t z e : Buf) (h k j g c : UInt64) : Buf × (Buf × (Buf × UInt
     else w16 x s f v z e i j k a
   else (f, (z, (e, 0)))
 
+def w50 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf × (Buf × Buf)
+  | 0, s, f, v, a, u, q, b, k, e, g, h => (e, (g, h))
+  | m + 1, s, f, v, a, u, q, b, k, e, g, h =>
+    if q < b then
+      let d := (if w9 16777216 v (4 * q + 5) a (bget s 7) == 1 then 1 else bget f (bget s 6 + q));
+      if (if bget f q == 1 then d ^^^ bget f (u + q) else k0) == 1 then
+        (let (e1, z) := w49 e g h q (d ^^^ 1);
+         let (g1, h1) := z;
+         w50 m s f v a u (q + 1) b k e1 g1 h1)
+      else w50 m s f v a u (q + 1) b k e g h
+    else if k == 0 then (e, (g, h))
+    else
+      let y := (if k == 1 then 0 else bget s (8 * k + 6));
+      w50 m s f v a u y (if k == 1 then bget s 2 else if (bget s (8 * k) ^^^ 5) ||| (bget s (8 * k + 2) ^^^ 1) == 0 then y + bget s (8 * k + 7) else y) (k - 1) e g h
+
+def w51 (x s f v z e : Buf) (j k a : UInt64) : Buf × (Buf × UInt64) :=
+  let n := bget s 6;
+  let (e1, y1) := w50 16777216 s f v a (2 * n + n * bget s (15 + 8 * k)) 0 0 (k + 1) e bnew bnew;
+  let (g, h) := y1;
+  if bsize g + bsize h == 0 then (z, (e1, 0)) else
+  let (z1, e2) := w14 x z e1 j;
+  let o := bget e2 (16 + 5 * k);
+  let (z2, e3) := (if bsize h == 0 then (z1, e2) else w15 z1 e2 v bnew h o a (bget s 7 - a) 0);
+  if bsize g == 0 then (z2, (e3, 1)) else
+  let u := bget s (12 + 8 * k);
+  let w := bget s (14 + 8 * k) - u;
+  let r := bget e3 1;
+  let p := w3 16777216 z2 (bget e3 (11 + 5 * k) + 2) 2;
+  let q := w5 16777216 (w5 16777216 (bpush (bpush (bpush bnew 5) r) w) z2 p (o - p)) g 0 (bsize g);
+  let q1 := w5 16777216 (bpush (bpush (bpush q 2) r) w) z2 o (bsize z2 - o);
+  (w7 16777216 (o40 16777216 z2 (p + bsize q1)) q1 p 0, (bset (w13 256 e3 v u r w) 1 (r + w), 1))
+
 def w40 (x s f v t z e : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × UInt64)))) :=
   let k := bget s 4;
   let h := bget s 11;
@@ -5503,12 +5535,15 @@ def w40 (x s f v t z e : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × UInt64)))
   let c := (if k == 0 then 1 else bget s (10 + 8 * k));
   let (f1, y1) := w26 x s f v t z e h k j g c;
   let (z1, y3) := y1;
-  let (e1, q1) := y3;
+  let (e0, q0) := y3;
+  let (z0, y5) := (if (h ^^^ 1) ||| ((g ^^^ 4) ||| (c ^^^ 3)) == 0 then w51 x s f1 v z1 e0 j k (bget s (13 + 8 * k)) else (z1, (e0, k0)));
+  let (e1, q5) := y5;
+  let q1 := q0 ||| q5;
   let (s2, y2) := o30 x s f1 v t;
   let (f2, v2) := y2;
-  if (if h == 2 then (if g - 8 < 2 then (if c == bget s2 (9 + 8 * k) then bget e1 4 else 0) else 0) else k0) == 0 then (s2, (f2, (v2, (z1, (e1, q1))))) else
+  if (if h == 2 then (if g - 8 < 2 then (if c == bget s2 (9 + 8 * k) then bget e1 4 else 0) else 0) else k0) == 0 then (s2, (f2, (v2, (z0, (e1, q1))))) else
   let a := bget s2 (12 + 8 * k);
-  let (z3, y4) := w25 x z1 e1 v2 (bget s2 6) j k a (bget s2 7 - a);
+  let (z3, y4) := w25 x z0 e1 v2 (bget s2 6) j k a (bget s2 7 - a);
   let (e3, q3) := y4;
   (s2, (f2, (v2, (z3, (e3, q1 ||| q3)))))
 
