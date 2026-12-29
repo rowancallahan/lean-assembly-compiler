@@ -2,6 +2,7 @@
 of the routine but that it runs safely from its first word to a `jalr x0, ra` with ra kept.  Routines by hand use the same step. -/
 import Nano.Run.SafeRun
 import Nano.Run.Alloc
+import Nano.Run.AllocCode
 namespace CallProbe
 open Templates SimW SafeRun
 
@@ -34,8 +35,7 @@ theorem call_run {K : LayW} {C : List J} {pc L k : Nat} {s s' : St} (hj : C[pc]?
   exact ⟨by rw [show k + 2 = 1 + (k + 1) by omega, run_add a, run_add h1, c],
     by rw [show k + 2 = 1 + (k + 1) by omega]; exact sa.add a (h0.add h1 sc)⟩
 
-/-! ## free: the block in t0 becomes the first of the list -/
-def giveT : List J := [.ld 6 30 (-8), .sd 6 5 0, .alu 2 6 30 5, .sd 6 30 (-8), .jalr 0 1]
+/-! ## free (`giveT`): the block in t0 becomes the first of the list -/
 
 theorem give_run {K : LayW} {C : List J} {L : Nat} (s : St) (hC : At C L giveT) (h8 : 8 ≤ (s.x 30).toNat) (w1 : wok K ((s.x 30).toNat - 8))
     (w2 : wok K (s.x 5).toNat) : ∃ s', Routine K C L 4 s s' ∧ s'.m = upd (upd s.m (s.x 5).toNat (s.m ((s.x 30).toNat - 8))) ((s.x 30).toNat - 8) (s.x 30 - s.x 5) ∧
@@ -81,16 +81,7 @@ theorem give_HI {K : LayW} {C : List J} {L hb : Nat} {s : St} {H H' : Hp} (hC : 
       · rename_i e'; rw [upd_other _ _ e']; exact h2 a v ha1 ha2 hv
   · rw [hm, h1, upd_other _ _ (by omega), upd_other _ _ (by omega)]
 
-/-! ## bnew: the first free block, else new memory; its address is pushed -/
-/-- (word 7 is never reached: a `beq` of this machine jumps 2 or 7 words) -/
-def takeT (tgt q κ : Nat) : List J :=
-  let W : UInt64 := UInt64.ofNat ((κ + 2) * 8)
-  let l := (liT 6 W).length
-  let l' := (liT 7 (UInt64.ofNat κ)).length
-  [.ld 6 30 (-8), .beq 6 0 7, .alu 2 5 30 6, .ld 6 5 0, .sd 6 30 (-8), .sd 0 5 0, .jal 0 ((10 + l + l' : Nat) : Int), .jal 0 0] ++ ([.addi 5 30 (-8)] ++
-    (liT 6 W ++ ([.alu 1 6 6 30, .bgeu 31 6 2, .jal 0 ((tgt : Int) - ((q + 9 + l + 2 : Nat) : Int))] ++
-    (liT 7 (UInt64.ofNat κ) ++ ([.sd 0 5 0, .sd 7 5 8, .addi 30 6 0, .sd 0 30 (-8)] ++ (pushA tgt (q + 16 + l + l') 5 ++ [.jalr 0 1]))))))
-
+/-! ## bnew (`takeT`): the first free block, else new memory; its address is pushed -/
 /-- what `bnew` leaves: block `a` pushed, heap image `H'` -/
 structure Took (hb : Nat) (a : UInt64) (H' : Hp) (s s' : St) : Prop where
   hi : HI hb H' s'

@@ -15,6 +15,8 @@ theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S start
   rw [this]; simp [startPre] at hi
   rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6) with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
+theorem stubT_norm : stubT.map SimW.norm = stubT := by rw [stubT, takeT_lit]; rfl
+
 theorem gen_mainN (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : ParsesProgram ts p)
     (Ks : List (List Nat)) (hO : OwnSpec.progOk [] [] Ks p = true) (hK2 : ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2)
     (hXl : (serialize p).length < 2 ^ 31) (h : g41 c (serialize p) ≠ []) (hdb : ∀ d ∈ p, DB d)
@@ -30,10 +32,11 @@ theorem gen_mainN (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Pars
   have hlen : (C.map SimW.norm).length = C.length := List.length_map _
   refine ⟨C.map SimW.norm, pr, S, T, by rw [hmap]; exact hg, by rw [hlen]; exact hc18, ?_, ?_, by rw [hlen]; exact h32, ?_, ?_⟩
   · refine SimW.at_norm hst (fun j hj => ?_)
-    simp only [stubJ, List.mem_cons, List.mem_nil_iff, or_false] at hj
-    rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases List.mem_cons.1 hj with rfl | hj
     · exact SimW.norm_id (fun rd o e => by cases e; omega)
-    all_goals rfl
+    · obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hj
+      have e := congrArg (·[n]?) stubT_norm
+      simpa [hn] using e
   · obtain ⟨w, hw⟩ := hss
     refine SimW.at_norm (at_pre hw) (fun j hj => ?_)
     simp only [startPre, List.mem_cons, List.mem_nil_iff, or_false] at hj

@@ -179,11 +179,26 @@ def g33 (p : UInt64) : UInt64 :=
   else if p == 8 then 3 else 2
 
 
-/-- the code before the defs: jump to start, the out-of-memory and capacity stubs -/
-def g34 (o : Buf) : Buf :=
+/-- the first words: jump to start, the out-of-memory and capacity stubs -/
+def g34a (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_901)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
     (g2 g_103 0 0 1 0);
   g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+
+/-- the code before the defs: `g34a`, then the two routines called with `jal ra` (u = the capacity): give a block back (word 11, block in t0),
+and get one (word 16): the first free block, else new memory; its address is pushed -/
+def g34 (o : Buf) (u : UInt64) : Buf :=
+  let o0 := g34a o;
+  let o1 := g83 (g83 (g83 (g83 (g83 o0 (g11 6 30 g_908)) (g12 6 5 0)) (g1 32 0 6 30 5)) (g12 6 30 g_908)) (g2 g_103 0 0 1 0);
+  let o2 := g83 (g83 o1 (g11 6 30 g_908)) (g4 0 6 0 28);
+  let o3 := g83 (g83 (g83 (g83 o2 (g1 32 0 5 30 6)) (g11 6 5 0)) (g12 6 30 g_908)) (g12 0 5 0);
+  let l1 := bsize (g23 bnew 6 ((u + 2) <<< 3));
+  let l2 := bsize (g23 bnew 7 u);
+  let h := bsize o3;
+  let o4 := g23 (g83 (g83 (g83 o3 (g13 0 h (h + l1 + l2 + 10))) (g13 0 0 0)) (g10 5 30 g_908)) 6 ((u + 2) <<< 3);
+  let h1 := bsize o4;
+  let o5 := g83 (g83 (g83 o4 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
+  g83 (g21 (g83 (g83 (g83 (g83 (g23 o5 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0)) (g12 0 30 g_908))) (g2 g_103 0 0 1 0)
 
 /-- the start code: work under 24 bytes ⇒ a0 = −1 at once; save ra/s0, registers, no free block, call main (def `d` at word `w`), copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
@@ -570,7 +585,7 @@ def g42 (c : List UInt8) (x : Buf) (u : UInt64) : List UInt8 :=
     let (x2, w) := g53 x;
     if w == 0 then [] else
     let r := g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
-    let (r1, o) := g39 16777216 x2 r (g34 bnew) bnew bnew bnew;
+    let (r1, o) := g39 16777216 x2 r (g34 bnew u) bnew bnew bnew;
     if bget r1 4 == 1 then [] else if 16777215 < bsize o then [] else if 262143 < bsize o then [] else
     g40 16777216 c o 0 []
   else []

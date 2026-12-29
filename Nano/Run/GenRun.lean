@@ -15,19 +15,19 @@ theorem defsJ_ge (P : PC) (ds : List DefA) : ∀ k n, n ≤ (defsJ P ds k n).len
 theorem gen_C (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2 ^ 31)
     (h : g41 c (serialize ds) ≠ []) (hdb : ∀ d ∈ ds, DB d)
     (hb : Nat) (c29 : UInt64) (inp : Nat → UInt64) :
-    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew) hs T (serialize ds).length o ∧ hs ≠ [] ∧
+    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew g_999) hs T (serialize ds).length o ∧ hs ≠ [] ∧
       (
-        g41 c (serialize ds) = g40 16777216 c ((stubJ (11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length) ++
+        g41 c (serialize ds) = g40 16777216 c ((stubJ (stubN + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length) ++
           defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length ++
-          startJ (11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length)
+          startJ (stubN + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length)
             ((pcOf 2097152 hb c29 inp T).T (hs.length - 1))).map encG) 0 [] ∧
         (dA ds (hs.length - 1)).npw = 0 ∧ (dA ds (hs.length - 1)).nres = 1 ∧
-        11 + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length + 33 < 2 ^ 18 ∧
+        stubN + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).length + 33 < 2 ^ 18 ∧
         (∀ k, k < hs.length → OpV (dA ds k).body) ∧
         (∀ j, j < hs.length → (dA ds j).npw < 251 ∧ (dA ds j).nslots < 251 ∧ (dA ds j).nres < 251 ∧
           (dA ds j).npw ≤ (dA ds j).nslots) ∧
         (∀ j, j < hs.length → (pcOf 2097152 hb c29 inp T).T j =
-          (g34 bnew).length + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 j).length) ∧
+          (g34 bnew g_999).length + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 j).length) ∧
         (∀ k, k < hs.length → ScV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body →
           OkV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body ∧
           wd (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres)) := by
@@ -59,8 +59,8 @@ theorem gen_C (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2
       rw [UInt64.le_iff_toNat_le]; simp; omega)]
     simp; omega
   have hDl := congrArg List.length ho; simp only [List.length_append, List.length_map, g34_len] at hDl
-  have sl : ∀ S, (stubJ S).length = 11 := fun _ => rfl
-  rw [hg, hT1, ho, stubs_exact _ (by simp; omega), startW_exact _ _ (by simp [sl]; omega)]
+  have sl := stubJ_len
+  rw [hg, hT1, ho, stubs_exact _ (by simp [stubN] at *; omega), startW_exact _ _ (by simp [sl]; omega)]
   simp [pcOf, sl]
 
 /-- the start code's global invariant: input registers and bytes, the ra / s0 save slots, the code base -/

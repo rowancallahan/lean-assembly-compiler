@@ -55,8 +55,12 @@ theorem startJ_good (S w : Nat) : ∀ i ∈ startJ S w, GoodX i := by
   rcases hi with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h |
     h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
 
+theorem stubT_good : ∀ i ∈ stubT, GoodX i := by
+  simp [stubT, giveT, takeT_lit, GoodX, GoodW]
+
 theorem stubJ_good (S : Nat) : ∀ i ∈ stubJ S, GoodX i := by
-  intro i hi; simp only [stubJ, List.mem_cons, List.not_mem_nil, or_false] at hi
-  rcases hi with h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
+  intro i hi; rcases List.mem_cons.1 hi with h | h
+  · subst h; simp [GoodX, GoodW]
+  · exact stubT_good i h
 
 end Templates

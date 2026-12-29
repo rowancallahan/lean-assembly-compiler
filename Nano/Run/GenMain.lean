@@ -36,7 +36,7 @@ theorem wlen {X : Buf} {ds : List DefA} :
     simp [this]
 
 theorem hs_len (c : List UInt8) (p : List DefA) (hXl : (serialize p).length < 2 ^ 31) (h : g41 c (serialize p) ≠ [])
-    (hdb : ∀ d ∈ p, DB d) {hs T o} (hD : DefsC (serialize p) g_999 bnew 1 (g34 bnew) hs T (serialize p).length o) :
+    (hdb : ∀ d ∈ p, DB d) {hs T o} (hD : DefsC (serialize p) g_999 bnew 1 (g34 bnew g_999) hs T (serialize p).length o) :
     hs.length = p.length := by
   obtain ⟨-, hs', -, -, D, -, hW, -⟩ := gen41_full c (serialize p) hXl h
   obtain ⟨e, -⟩ := chains hD hW rfl (Nat.le_refl _)
@@ -93,7 +93,7 @@ theorem gen_main (c : List UInt8) {ts : List UInt64} {p : List DefA} (hP : Parse
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)
     (fun i hi => by rw [hx11'] at hi; exact hxm i hi)
   have hsl := hs_len c p hXl h hdb hD
-  refine ⟨_, 11 + (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 32, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
+  refine ⟨_, stubN + (defsJ (pcOf 2097152 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T) p 0 hs.length).length + 32, _, T, hg, hc18, hst, ⟨_, hss⟩, h32,
     hwd (fun k hk => (par_sc hP _ k (by omega)).1), ?_⟩
   unfold MainRuns
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw

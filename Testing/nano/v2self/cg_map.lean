@@ -19,6 +19,6 @@ def main (args : List String) : IO Unit := do
   let b ← IO.FS.readBinFile (args.headD "Testing/nano/v2self/self_S_ast.bin")
   let x : List UInt64 := (List.range (b.size / 8)).map (rdw b)
   let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) C.g_999
-  let (r1, t) := loop 16777216 x r (C.g34 bnew) bnew bnew bnew
+  let (r1, t) := loop 16777216 x r (C.g34 bnew C.g_999) bnew bnew bnew
   IO.println s!"err {bget r1 4}"
   for (a, i) in t.zipIdx do IO.println s!"{i} {a}"

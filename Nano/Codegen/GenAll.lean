@@ -181,7 +181,7 @@ theorem chains {X u} : ∀ {T i o hs T' i' o'}, DefsC X u T i o hs T' i' o' → 
 /-- **Gen soundness on success, with widths**: a nonempty g41 output is the LE bytes of the stubs, the defs' code (DefsC)
 and the start code; the same defs (headers hs, (npw, nres) table D) satisfy the width relation (WDefs) -/
 theorem gen41_full (c : List UInt8) (x : Buf) (hX : x.length < 2 ^ 31) (h : g41 c x ≠ []) :
-    bget x 0 = 2 ∧ ∃ hs T o D, DefsC x g_999 bnew 1 (g34 bnew) hs T x.length o ∧ WDefs x [] 1 hs D x.length ∧ hs ≠ [] ∧
+    bget x 0 = 2 ∧ ∃ hs T o D, DefsC x g_999 bnew 1 (g34 bnew g_999) hs T x.length o ∧ WDefs x [] 1 hs D x.length ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g41 c x = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
       o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 := by

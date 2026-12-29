@@ -165,17 +165,17 @@ Widths come from Gen's width pass; the remaining hypotheses are the parser's. -/
 theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2 ^ 31)
     (h : g41 c (serialize ds) ≠ []) (hdb : ∀ d ∈ ds, DB d)
     (hb : Nat) (c29 : UInt64) (inp : Nat → UInt64) :
-    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew) hs T (serialize ds).length o ∧ hs ≠ [] ∧
+    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew g_999) hs T (serialize ds).length o ∧ hs ≠ [] ∧
       g41 c (serialize ds) = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
       tg (serialize ds) (hs.getLastD 0 + 2) = 0 ∧ tg (serialize ds) (hs.getLastD 0 + 5) = 1 ∧ o.length < 2 ^ 24 ∧ o.length + 33 < 2 ^ 18 ∧
       (o.length < 2 ^ 24 →
-        o = g34 bnew ++ (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).map encG ∧
+        o = g34 bnew g_999 ++ (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).map encG ∧
         (∀ j, j < hs.length → tg (serialize ds) (hs.getD j 0 + 2) = (dA ds j).npw.toUInt64 ∧
           tg (serialize ds) (hs.getD j 0 + 5) = (dA ds j).nres.toUInt64 ∧ OpV (dA ds j).body) ∧
         (∀ j, j < hs.length → (dA ds j).npw < 251 ∧ (dA ds j).nslots < 251 ∧ (dA ds j).nres < 251 ∧
           (dA ds j).npw ≤ (dA ds j).nslots) ∧
         (∀ j, j < hs.length → (pcOf 2097152 hb c29 inp T).T j =
-          (g34 bnew).length + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 j).length) ∧
+          (g34 bnew g_999).length + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 j).length) ∧
         (∀ k, k < hs.length → ScV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body →
           OkV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body ∧
           wd (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres)) := by

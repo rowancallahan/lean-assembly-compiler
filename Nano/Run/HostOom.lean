@@ -117,7 +117,7 @@ theorem host_stop (L : T.Laws) (c : List UInt8) {ts : List UInt64} {p : List Def
     fk hk (by rw [x12, hx11]; exact hS Tb)
   obtain ⟨hl, hR0⟩ := enter L sc hld KL rfl rfl rfl (by simp [KL, E0]; omega) rfl rfl rfl (Nat.zero_le _) hv
   have cs : ∀ i, i < 11 → Cj[i]? = (stubJ S0)[i]? := fun i hi => by
-    have := hst i (by simp [stubJ]; omega); rwa [Nat.zero_add] at this
+    have := hst i (by rw [stubJ_len]; unfold stubN; omega); rwa [Nat.zero_add] at this
   obtain ⟨t0, t1, t2, t3, t4⟩ : Cj[stubW fk]? = some (.addi 10 0 (stopImm fk)) ∧
       Cj[stubW fk + 1]? = some (.addi 11 0 0) ∧ Cj[stubW fk + 2]? = some (.ld 1 12 0) ∧
       Cj[stubW fk + 3]? = some (.ld 8 12 8) ∧ Cj[stubW fk + 4]? = some (.jalr 0 1) := by
