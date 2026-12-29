@@ -18,11 +18,11 @@ Noticed: a right program comes out different, or a wrong one is accepted. This b
 The number after the new programs: at the end of this file, once the run is through.
 
 ## Why nothing meets them
-Read off the source, not proved. "code" is the class where nobody has looked at each one.
+Read off the source, not proved. 
 
 | class | trials | why |
 |---|---|---|
-| code | 202 | the code generator, behind the rules: a mistake there is no wrong rule, and the proof is about it. **Right** programs would have to meet these, not attacks. Not looked at one by one |
+| code | 202 | the stages behind the front end: parser (35), ownership (66), code (101). **Right** programs would have to meet these: next section |
 | refuses more | 125 | the forced value only makes nano refuse more: 109 are nano's table of reserved words (gate step `kw_probe` tries every word); field names such as `instX`, equal patterns, `Int` and `Float` as namespaces |
 | error value | 102 | `== 0` forced to false: 0 stands for "the tokens are malformed", and the lexer writes none such |
 | earlier | 42 | the generators have programs that break this rule, and a stage before it refuses them: chains `a < b = c`, `Option (Option ..)`, `X.add b`, `;` between definitions, `p.0`, a structure without fields |
@@ -32,6 +32,22 @@ Read off the source, not proved. "code" is the class where nobody has looked at 
 | self-check | 4 | the check of the compiler's own output |
 
 "earlier" is the class to watch: whoever relaxes an earlier stage takes a guard away, and the later check has then no test.
+
+## The 202 behind the front end, with ordinary programs
+`codecheck.py`, table `code.tsv`: 5,994 right programs (the full set of `expr/terms.py`, 46 command line tools, drivers, the compilers' own source, long and deep generated ones).
+
+| | parser | ownership | code | all |
+|---|---|---|---|---|
+| other code for some program: the ordinary tests notice it | 0 | 0 | 10 | 10 |
+| the case occurs, the code stays the same | 0 | 0 | 8 | 8 |
+| the line never runs at all (8 lines, both values): `y2` (2), `v209`, `o15`, `o22`, `o28`, `o32`, `u95` | 6 | 8 | 2 | 16 |
+| a limit (table full, block too long) that no program meets | 13 | 12 | 13 | 38 |
+| an error value (0) that never comes | 7 | 2 | 17 | 26 |
+| the check always passes: an earlier stage has seen to it | 9 | 44 | 51 | 104 |
+
+So 184 are met by nothing that we have. To remove them for a smaller compiler: the first candidates are the 8 lines that never run; for each a proof is needed that it cannot run, because the code is proved equal to the rules as they stand, checks included. "Never" is what 5,994 programs and the attacks show, not a proof.
+
+**Limits, tried with texts of 8 KB to 1 MB** (every construct of `limits.py` in 8 sizes, 584 texts): 85 compile, 243 are refused, 256 stop for lack of work memory (or took more than 4 s). Of the 85, 80 have Lean's values, for 5 Lean gave no answer; none is different.
 
 ## What the new programs try
 `lexgen.py`, the parts are described at its head. Found with them: five wrong accepts, one of them with a wrong value (`value_of%b`, `:=~~~a`, `a<-b`, `= a => e`, names in front of the first `def`), all repaired in 183015fb.
