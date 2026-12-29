@@ -33,9 +33,10 @@ structure Live (F : Firm) (P : Progs) (w0 : Mem) (N : Nat) (w : World) : Prop wh
   ex : ∃ s r p, At F P s r p w.cpu ∧ Shows F s.drawn w.screen ∧ Linked (outside F P) w0 F N w.seen.length s r
 theorem obeys_go {O s s' r m} (h : obey O s (r.take 16) = .go s') : obeys O (m + 1) s r = obeys O m s' (r.drop 16) := by rw [obeys, h]
 theorem reg_is {x : UInt64} {n : Nat} (h : x.toNat = n) (k : UInt64) : x = k ↔ n = k.toNat := by rw [← h]; exact UInt64.toNat_inj.symm
+/-- **one turn of the loop**, after its first instruction -/
 theorem turn {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R : Ours (outside F P)) (B : Booted (outside F P) S devs w0) (e1 : S.high = F.high) (e2 : S.step = F.step) {N : Nat} (hN : N + 1 < 2 ^ 55) {w : World} (L : Live F P w0 N w)
     (V : Right F S (theDisk (outside F P) (machine (outside F P) devs)) w.seen) :
-    Leads F P (Right F S (theDisk (outside F P) (machine (outside F P) devs))) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S (theDisk (outside F P) (machine (outside F P) devs)) w'.seen) w := by
+    Leads F P (Right F S (theDisk (outside F P) (machine (outside F P) devs))) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S (theDisk (outside F P) (machine (outside F P) devs)) w'.seen) ⟨turnCode, w.cpu.set 11 (UInt64.ofNat V), w.screen, w.seen⟩ := by
   generalize hd : theDisk (outside F P) (machine (outside F P) devs) = disk at *
   obtain ⟨code, c, sc, t⟩ := w; obtain ⟨hc, s, r, p, T, D, K⟩ := L; simp only at hc T D K V; subst hc
   have hs : ∀ c, Voice F c.mem → Leads F P (Right F S disk) (fun w' => (Live F P w0 (N + 1) w' ∨ w'.code = behind 215) ∧ Right F S disk w'.seen) ⟨behind stop, c, sc, t⟩ := fun c h => dead A h fun c s => ⟨.inr rfl, V⟩

@@ -41,6 +41,9 @@ def readCode : List Ins := List.flatten [vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 1
 def pickCode : List Ins := [.cmpi 9 1, .jcc equal copy, .cmpi 9 2, .jcc equal poke, .cmpi 9 3, .jcc equal Code.run, .cmpi 9 4, .jcc equal load, .cmpi 9 5, .jcc equal key]
 def drawCode : List Ins := ((behind loop).drop readCode.length).drop pickCode.length
 theorem at_loop : behind loop = readCode ++ (pickCode ++ drawCode) := by decide +kernel
+/-- the loop behind its first instruction: so that a turn is known to take time -/
+def turnCode : List Ins := readCode.tail ++ (pickCode ++ drawCode)
+theorem loop_first : behind loop = .num 11 V :: turnCode := by decide +kernel
 theorem to_nat {a : UInt64} {n : Nat} (h : a = UInt64.ofNat n) (hn : n < 2 ^ 63) : a.toNat = n := by subst h; simp; omega
 theorem add_nat {a : UInt64} {n : Nat} (h : a.toNat = n) (k : UInt64) (hn : n + k.toNat < 2 ^ 64) : (a + k).toNat = n + k.toNat := by rw [UInt64.toNat_add, h]; exact Nat.mod_eq_of_lt hn
 theorem ofNat_nat (a : UInt64) (n : Nat) (h : a.toNat = n) : a = UInt64.ofNat n := by subst h; simp
@@ -63,12 +66,13 @@ structure Got (F : Firm) (P : Progs) (s : State) (r : List UInt8) (p : Nat) (c :
 variable {F : Firm} {P : Progs} {Good : List Screen → Prop} {Q : World → Prop}
 theorem decode {s r p c sc t} (h : At F P s r p c) (hs : ∀ c, Voice F c.mem → Leads F P Good Q ⟨behind stop, c, sc, t⟩)
     (hk : ∀ c, 16 ≤ r.length → Got F P s r p c → (c.reg 9 = 1 → Leads F P Good Q ⟨behind copy, c, sc, t⟩) ∧ (c.reg 9 = 2 → Leads F P Good Q ⟨behind poke, c, sc, t⟩) ∧ (c.reg 9 = 3 → Leads F P Good Q ⟨behind Code.run, c, sc, t⟩) ∧
-      (c.reg 9 = 4 → Leads F P Good Q ⟨behind load, c, sc, t⟩) ∧ (c.reg 9 = 5 → Leads F P Good Q ⟨behind key, c, sc, t⟩) ∧ (c.reg 9 ≠ 1 → c.reg 9 ≠ 2 → c.reg 9 ≠ 3 → c.reg 9 ≠ 4 → c.reg 9 ≠ 5 → Leads F P Good Q ⟨drawCode, c, sc, t⟩)) : Leads F P Good Q ⟨behind loop, c, sc, t⟩ := by
+      (c.reg 9 = 4 → Leads F P Good Q ⟨behind load, c, sc, t⟩) ∧ (c.reg 9 = 5 → Leads F P Good Q ⟨behind key, c, sc, t⟩) ∧ (c.reg 9 ≠ 1 → c.reg 9 ≠ 2 → c.reg 9 ≠ 3 → c.reg 9 ≠ 4 → c.reg 9 ≠ 5 → Leads F P Good Q ⟨drawCode, c, sc, t⟩)) : Leads F P Good Q ⟨turnCode, c.set 11 (UInt64.ofNat V), sc, t⟩ := by
   obtain ⟨H, M, p1, p2, lo, hi, R⟩ := h
-  rw [at_loop]; apply does; unfold readCode; nums at p1 p2 lo hi
+  unfold turnCode; apply does; unfold readCode; nums at p1 p2 lo hi
   have q1 := to_nat p1 (by omega); have q2 := to_nat p2 (by omega)
   generalize hx : ld8 c.mem 2200961024 = x at *; generalize hy : ld8 c.mem 2200961240 = y at *
   have a8 := add_nat q1 8 (by simp; omega); have a16 := add_nat q1 16 (by simp; omega); simp only [UInt64.reduceToNat] at a8 a16
+  simp only [List.flatten_cons, vars, List.cons_append, List.nil_append, List.tail_cons]
   walk [hx, hy, q1, a8]
   refine ⟨fun _ => ⟨by decide +kernel, hs _ H.voice⟩, fun le => ⟨fun _ => ⟨fun _ => ?_, by omega⟩, by omega⟩⟩
   have ln : 16 ≤ r.length := by have := UInt64.le_iff_toNat_le.1 le; omega
