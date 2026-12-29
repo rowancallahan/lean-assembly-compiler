@@ -17,7 +17,6 @@ def below := 2
 def atLeast := 3
 def equal := 4
 def unequal := 5
-def above := 7
 def le4 (n : Nat) : List UInt8 := [n.toUInt8, (n / 256).toUInt8, (n / 65536).toUInt8, (n / 16777216).toUInt8]
 def le8 (n : Nat) : List UInt8 := le4 n ++ le4 (n / 4294967296)
 def rex (w r b : Nat) : UInt8 := (0x40 + 8 * w + 4 * (r / 8) + b / 8).toUInt8
@@ -61,7 +60,7 @@ def DEV : Nat := V + 0x20000       -- for each device 32 bytes: `this`, the numb
 def WORK : Nat := 0x88000000
 def TOP : Nat := 0xA0000000
 /-- V + ..: 0 the next record, 8 the program that runs; from the entry: 16 what to add to a place here for its real address, 24 the boot services, 32 the gate, 40 the system table, 48 the firmware's CopyMem;
-    56 its function for keys, 64 its event for them, 72 `this` for it, 80 its function for text, 88 `this` for it, 96, 104 what they give, 112 the screen, 120 bytes from line to line, 128 lines, 136 how many devices, 144 .. 176 for the start, 184 .. 208 for drawing -/
+    56 its function for keys, 64 its event for them, 72 `this` for it, 80 its function for text, 88 `this` for it, 96, 104 what they give, 112 the screen, 120 bytes from line to line, 128 lines, 136 how many devices, 144 .. 176 for the start, 184 .. 208 for drawing, 216 the end of the records -/
 def vars : List Ins := [.num 11 V]
 /-! labels -/
 def loop := 0
@@ -92,7 +91,7 @@ def start : List Ins := List.flatten [
   [.ld 2 11 88], peek 104 (V + 0x2100) 16, [.ld 0 11 0x2108, .st 11 80 0],
   -- the devices: LocateHandleBuffer, then for each HandleProtocol
   real 2 BLOCKS, real 9 (V + 136), real 10 (V + 144), [.num 1 2, .num 8 0, .ld 0 11 (0x1000 + 312)], gate 105, good,
-  [.ld 8 11 136, .cmpi 8 4000, .jcc above stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
+  [.ld 8 11 136, .cmpi 8 4001, .jcc atLeast stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
   [.shl 1 3, .num 3 HANDLES, .add 3 1, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 108, good,
   [.ld 2 11 160], peek 109 (V + 0x2200) 32, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 32,
   [.ld 1 11 152, .shl 1 5, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0],
@@ -101,34 +100,34 @@ def start : List Ins := List.flatten [
   -- the screen
   real 1 GRAPHICS, real 8 (V + 168), [.num 2 0, .ld 0 11 (0x1000 + 320)], gate 113, good,
   [.ld 2 11 168], peek 114 (V + 0x2200) 32, [.ld 2 11 0x2218], peek 115 (V + 0x2300) 40, [.ld 2 11 0x2308], peek 116 (V + 0x2400) 40,
-  [.num 3 (W + 0x1300000), .ld 0 11 0x2404, .st 3 0 0, .shr 0 32, .cmpi 0 65536, .jcc above stop, .st 11 128 0, .ld 1 11 0x2420], low 1, [.ld 0 11 0x2408, .shr 0 32, .shl 0 32, .or 0 1, .st 3 8 0, .cmpi 1 16384, .jcc above stop, .shl 1 2, .st 11 120 1],
+  [.num 3 (W + 0x1300000), .ld 0 11 0x2404, .st 3 0 0, .shr 0 32, .cmpi 0 65537, .jcc atLeast stop, .st 11 128 0, .ld 1 11 0x2420], low 1, [.ld 0 11 0x2408, .shr 0 32, .shl 0 32, .or 0 1, .st 3 8 0, .cmpi 1 16385, .jcc atLeast stop, .shl 1 2, .st 11 120 1],
   [.ld 0 11 0x2318, .st 11 112 0, .ld 0 11 0x2320, .num 1 0xFFFFFFFF, .cmp 0 1, .jcc below 117, .mov 0 1, .lab 117, .ld 1 11 136, .shl 1 32, .or 0 1, .st 3 16 0],
   -- the font, and the first record: `drive`, on 384 bytes
   [.num 12 FONTS, .num 13 (W + 0x1340000), .num 3 TABLE, .ld 14 3 136, .adr 10 118, .jmp move, .lab 118], vars,
-  [.num 3 REC, .st 11 0 3, .num 0 (15 + 384 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .jmp loop]]
+  [.num 3 REC, .st 11 0 3, .num 0 (15 + 384 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
 /-- a and the length c, both below 2^32, lie in W? -/
-def inside (a c : Reg) : List Ins := [.mov 0 a, .add 0 c, .cmpi 0 SIZE, .jcc above stop]
+def inside (a c : Reg) : List Ins := [.mov 0 a, .add 0 c, .cmpi 0 (SIZE + 1), .jcc atLeast stop]
 def base : List Ins := List.flatten [
   -- the next record: rax a, rcx b, rdx c, r9 k
-  [.lab loop], vars, [.ld 3 11 0, .num 0 (BUF - 16), .cmp 3 0, .jcc above stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],      -- r8 a, rcx b, rdx c, r9 k, rbx behind it
+  [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],      -- r8 a, rcx b, rdx c, r9 k, rbx behind it
   [.cmpi 9 1, .jcc equal copy, .cmpi 9 2, .jcc equal poke, .cmpi 9 3, .jcc equal run, .cmpi 9 4, .jcc equal load, .cmpi 9 5, .jcc equal key],
   -- draw: c lines of k / 256 bytes from a on, to line b and the ones below, each with the firmware's CopyMem
-  [.mov 0 9, .shl 0 56, .shr 0 56, .cmpi 0 6, .jcc unequal stop, .shr 9 8, .mov 10 9, .mul 10 2, .cmpi 10 SIZE, .jcc above stop], inside 8 10,
-  [.ld 0 11 120, .cmp 9 0, .jcc above stop, .mov 0 1, .add 0 2, .ld 10 11 128, .cmp 0 10, .jcc above stop, .ld 0 11 120, .mul 1 0, .ld 0 11 112, .add 1 0, .st 11 192 1, .num 0 W, .add 8 0, .ld 0 11 16, .add 8 0, .st 11 184 8, .st 11 200 9, .st 11 208 2],
+  [.mov 0 9, .shl 0 56, .shr 0 56, .cmpi 0 6, .jcc unequal stop, .shr 9 8, .mov 10 9, .mul 10 2, .cmpi 10 (SIZE + 1), .jcc atLeast stop], inside 8 10,
+  [.ld 0 11 120, .cmp 0 9, .jcc below stop, .mov 0 1, .add 0 2, .ld 10 11 128, .cmp 10 0, .jcc below stop, .ld 0 11 120, .mul 1 0, .ld 0 11 112, .add 1 0, .st 11 192 1, .num 0 W, .add 8 0, .ld 0 11 16, .add 8 0, .st 11 184 8, .st 11 200 9, .st 11 208 2],
   [.lab 200, .ld 0 11 208, .cmpi 0 0, .jcc equal loop, .ld 1 11 192, .ld 2 11 184, .ld 8 11 200, .ld 0 11 48], gate 201,
   [.ld 0 11 192, .ld 1 11 120, .add 0 1, .st 11 192 0, .ld 0 11 184, .ld 1 11 200, .add 0 1, .st 11 184 0, .ld 0 11 208, .num 1 1, .sub 0 1, .st 11 208 0, .jmp 200],
   -- copy c bytes from a to b; the two pieces must not overlap
-  [.lab copy], inside 8 2, inside 1 2, [.mov 0 8, .add 0 2, .cmp 0 1, .jcc below 202, .jcc equal 202, .mov 0 1, .add 0 2, .cmp 0 8, .jcc above stop, .lab 202],
+  [.lab copy], inside 8 2, inside 1 2, [.mov 0 8, .add 0 2, .cmp 0 1, .jcc below 202, .jcc equal 202, .mov 0 1, .add 0 2, .cmp 8 0, .jcc below stop, .lab 202],
   [.num 0 W, .mov 12 8, .add 12 0, .mov 13 1, .add 13 0, .mov 14 2, .adr 10 loop, .jmp move],
   -- write the 8 bytes b c to a
-  [.lab poke, .cmpi 8 (SIZE - 8), .jcc above stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
+  [.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
   -- run program a on b bytes
-  [.lab run, .cmpi 8 17, .jcc atLeast stop, .cmpi 1 0x100000, .jcc above stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 15, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .jr 9, .even, .lab back],
+  [.lab run, .cmpi 8 17, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 15, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .jr 9, .even, .lab back],
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 15, .jcc equal 204, .cmpi 7 0, .jcc equal 205, .cmpi 7 (4294967296 - 1), .jcc equal 206, .cmpi 7 (4294967296 - 2), .jcc equal 206, .cmpi 7 1, .jcc unequal stop, .cmpi 6 0, .jcc unequal stop],
   [.lab 205, .num 0 0, .st 3 0 0, .st 3 8 6, .jmp loop,  .lab 206, .num 0 1, .st 3 0 0, .num 0 0, .st 3 8 0, .jmp loop],
-  [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .jmp loop],      -- `drive`: its output are the next records
+  [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `drive`: its output are the next records
   -- c bytes from sector b of device a
-  [.lab load, .cmpi 2 65536, .jcc above stop, .ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .st 11 176 2, .mov 9 2, .mov 0 8, .shl 0 5, .num 3 DEV, .add 3 0, .mov 8 1, .ld 1 3 0, .ld 2 3 8], real 10 BUF, [.ld 0 3 16], gate 207,
+  [.lab load, .cmpi 2 65537, .jcc atLeast stop, .ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .st 11 176 2, .mov 9 2, .mov 0 8, .shl 0 5, .num 3 DEV, .add 3 0, .mov 8 1, .ld 1 3 0, .ld 2 3 8], real 10 BUF, [.ld 0 3 16], gate 207,
   [.cmpi 0 0, .jcc equal 208, .num 3 (W + 0x1200010), .ld 0 3 0, .lea 0 0 1, .st 3 0 0, .jmp loop, .lab 208, .num 12 BUF, .num 13 (W + 0x1320000), .ld 14 11 176, .adr 10 loop, .jmp move],
   -- wait for a key; 0 if there is none in the end
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 209, real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 210,
