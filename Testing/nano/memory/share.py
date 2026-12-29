@@ -23,7 +23,7 @@ for l in L[1:]:
     k, *r = l.split('\t'); T[k] = (dict(zip(C, r[0].split())), r[1], r[2][len('in place: '):]) if len(r) > 1 else None
 assert T.keys() == P.keys()
 # ---- 1
-A = [k for k in P if k[0] in 'abc']; assert len(A) == 51 and all(T[k] for k in A), [k for k in A if not T[k]]
+A = [k for k in P if k[0] in 'abcde']; assert len(A) == 69 and all(T[k] for k in A), [k for k in A if not T[k]]
 yes = [k for k in P if T[k] and T[k][0]['123'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
 def run(k):
     o = {}
@@ -41,8 +41,8 @@ for i, k in enumerate(yes):
     for t in TG: assert R[k][t] == V[len(IN) * i:len(IN) * (i + 1)], (k, t, R[k][t], V[len(IN) * i:len(IN) * (i + 1)])
 print(f'fixed: {len(A)} attacks refused, {len(yes)} of {len(P) - len(A)} others accepted = Lean, on', *TG)
 # ---- 2
-for b in ('bad1', 'bad2', 'bad3', 'off'):
-    c = [k for k in A if T[k][0][b] == 'yes' and T[k][2] != 'same']; assert c, b + ' not found'; print(f'planted mistake {b}: found by {len(c)} attacks')
+for b, y in ('bad1', 'abc'), ('bad2', 'abc'), ('bad3', 'abc'), ('bad4', 'd'), ('bad5', 'e'), ('off', 'abcde'):   # y: the family aimed at this line
+    c = [k for k in A if k[0] in y and T[k][0][b] == 'yes' and T[k][2] != 'same']; assert c, b + ' not found'; print(f'planted mistake {b}: found by {len(c)} attacks')
 # ---- 3
 with ThreadPoolExecutor(4) as e: Z = list(e.map(lambda j: must([W + '/fuzz', str(SEED + j), str(N)], env=ENV), range(4)))
 n = lambda s: [sum(int(x) for x in re.findall(rf'^  {s}: accepts (\d+), wrong \d+$', "\n".join(Z), re.M)), sum(int(x) for x in re.findall(rf'^  {s}: accepts \d+, wrong (\d+)$', "\n".join(Z), re.M))]

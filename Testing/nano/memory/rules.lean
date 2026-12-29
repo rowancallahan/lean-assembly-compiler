@@ -12,7 +12,8 @@ structure Sw where
   ifs : Bool := false   -- 4: an if / a let block may give a read-only name (inside the def)
   idc : Bool := false   -- 5: a call of an identity def (the front end's type mark) is its argument
   frz : Bool := false   -- 6: an owned name lent to a read-only let: frozen until the let's body ends
-  bad : Nat := 0         -- 1: the new name of a read-only name is owned; 2: a read-only name may be a def's result; 3: a lent name is not looked at again after the other arguments
+  bad : Nat := 0         -- 1: the new name of a read-only name is owned; 2: a read-only name may be a def's result; 3: a lent name is not looked at again after the other arguments;
+                         -- 4: a read-only let slot takes an owned list too, which stays with its owner; 5 (with idc): any call with one argument counts as an identity
   spec : Bool := false  -- compare with the real rules on every choice of kinds tried
   off : Bool := false   -- control: writes and moves of read-only names are not refused
 namespace R
@@ -59,7 +60,7 @@ def two (w : Sw) (a0 b0 : List Bool × List Nat) : Option (List Bool × List Nat
 def lent (K ks : List Nat) (es : List Nat) : List Nat := (es.zip ks).filterMap fun (e, k) => if own e && k == 2 then some (e / 4 - 1) else none
 mutual
 partial def flat (c : Cx) : Nd → List Nd
-  | .call i as => if c.sw.idc && c.ids.getD i false then as.flatMap (flat c) else [.call i as]
+  | .call i as => if c.sw.idc && (c.ids.getD i false || c.sw.bad == 5 && as.length == 1) then as.flatMap (flat c) else [.call i as]
   | .pair cs => cs.flatMap (flat c)
   | n => [n]
 partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
@@ -79,7 +80,8 @@ partial def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
       | .pair cs =>
         if c.sw.val then
           let ds := ks.map fun k => if k = 2 then 3 else k
-          (lstA c cs (some ds) F []).bind fun x => (fin c.sw (some ds) x.1 x.2).map fun y => (y.1, y.2, [])
+          let ds := if c.sw.bad == 4 then ds.map fun k => if k = 3 then 2 else k else ds
+          (lstA c cs (some ds) F []).bind fun x => (fin c.sw (some ds) x.1 x.2).map fun y => (y.1, if c.sw.bad == 4 then (y.2.zip ks).map fun (e, k) => if e == 1 && k == 2 then 2 else e else y.2, [])
         else (chk c v F).bind fun v0 => (tr c.sw c.sw.ren v0.1 v0.2).map fun y => (y.1, y.2, [])
       | _ => (chk c v F).bind fun v0 =>
         let ln := if c.sw.frz then (lent c.K ks v0.2).filter (fun q => !dead v0.1 q) else []

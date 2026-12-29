@@ -96,5 +96,32 @@ P |= {
     'c12 one buffer twice in a new structure': W2 + 'def h (p : Buf × UInt64) : UInt64 := let (b, k) := p; let t : Two := ⟨b, b⟩; let c := bset t.p 0 40; bget c 0 + bget t.q 0\n' + G + 'h (b, 1)' + M,
     'c13 written beside itself in the let': W2 + 'def h (p : Buf × UInt64) : UInt64 := let (b, k) := p; let t : Two := ⟨b, bset b 0 9⟩; bget t.p 0 + bget t.q 0\n' + G + 'h (b, 1)' + M,
 }
+# aimed at one line of the rules each, with a planted mistake in that line (rules.lean, `bad`)
+# d: a read-only slot takes read-only words only (`ro3`); planted 4: it also takes an owned list and leaves it with its owner
+BUF = "let c := bpush (bpush bnew 2) 3; "
+P |= {
+    'd01 an owned list into a pair, then the old name written': G + 'let (p, k) := (b, 1); let c := bset b 0 (a + 9); bget c 0 * k + bget p 0' + M,
+    'd02 an owned list into a pair, the old name given away': 'def w (b : Buf) : UInt64 := bget (bset b 0 77) 0\n' + G + 'let (p, k) := (b, 1); let y := w b; y * k + bget p 0' + M,
+    'd03 an owned list into a pair, the old name grown': G + 'let (p, k) := (b, 1); let c := bpush b 7; bsize c * 10 + bsize p + k' + M,
+    'd04 an owned structure under a new name, the old one written': O + G + 'let o : O := ⟨b, 1⟩; let q : O := { o with n := 2 }; let c := bset o.buf 0 (a + 9); bget c 0 + bget q.buf 0 + q.n' + M,
+    'd05 the second of two lists lent, then written': G + BUF + 'let (p, q) := (c, b); let d := bset b 0 (a + 9); bget d 0 + bget q 0 + bget p 0' + M,
+    'd06 in one arm of an if': G + 'let (p, k) := (b, 1); if a < 9 then (let c := bset b 0 (a + 9); bget c 0 + bget p 0) else bget p 0 + k' + M,
+    'd07 in a step of a loop': 'def l : Nat → Buf → UInt64 → UInt64\n  | 0, b, t => t + bget b 0\n  | n + 1, b, t => let (p, k) := (b, 1); let c := bset b 0 (t + 9); l n c (t + bget p 0 + k)\n' + G + 'l 3 b 0' + M,
+    'd08 lent, and the new name lent on': G + 'let (p, k) := (b, 1); let (q, j) := (p, 2); let c := bset b 0 (a + 9); bget c 0 + bget q 0 + j + k' + M,
+}
+# e: a call whose def gives back exactly its arguments may stand for them; planted 5: any call with one argument
+ID = "def i (b : Buf) : Buf := b\n"
+P |= {
+    'e01 the called def writes': 'def w (b : Buf) : Buf := bset b 0 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, 1); bget p 0 * 10 + bget b 0 + k\n' + G + 'h b' + M,
+    'e02 the called def grows its list': 'def w (b : Buf) : Buf := bpush b 9\ndef h (b : Buf) : UInt64 := let (p, k) := (w b, 1); bsize p * 10 + bsize b + k\n' + G + 'h b' + M,
+    'e03 the called def writes, in a field': O + 'def w (b : Buf) : Buf := bset b 0 9\ndef h (b : Buf) : UInt64 := let q : O := ⟨w b, 1⟩; bget q.buf 0 * 10 + bget b 0\n' + G + 'h b' + M,
+    'e04 an identity, the new name written': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, 1); let c := bset p 0 40; bget c 0 + bget b 0 + k\n' + G + 'h b' + M,
+    'e05 an identity, the caller reads after a write': ID + 'def h (b : Buf) : UInt64 := let (p, k) := (i b, 1); let c := bset p 0 40; bget c 0 + k\n' + G + 'let x := h b; x + bget b 0' + M,
+    'e06 an identity in both halves': ID + 'def h (b : Buf) : UInt64 := let (p, q) := (i b, i b); let c := bset p 0 40; bget c 0 + bget q 0\n' + G + 'h b' + M,
+    'e07 the first of two lists comes back, the other is written': 'def f (b c : Buf) : Buf := b\ndef h (b : Buf) : UInt64 := let (p, k) := (f b (bset b 0 9), 1); bget p 0 + k\n' + G + 'h b' + M,
+    'e08 an owned list through an identity, written beside it': ID + G + 'let (p, k) := (i b, bget (bset b 0 9) 0); bget p 0 * 10 + k' + M,
+    'e09 an identity as an argument beside a write': ID + 'def r (b c : Buf) : UInt64 := bget b 0 * 10 + bget c 0\n' + G + 'r (i b) (bset b 0 9)' + M,
+    'e10 an identity as a loop state, the old name kept': ID + 'def l : Nat → Buf → Buf → UInt64\n  | 0, b, c => bget b 0 * 10 + bget c 0\n  | n + 1, b, c => l n (bset (i b) 0 (bget c 0 + 7)) b\n' + G + 'let c := bpush bnew 2; l 3 b c' + M,
+}
 if __name__ == "__main__":
     for k, t in P.items(): open(f"{sys.argv[1]}/{k.replace(' ', '_')}", "w").write(t)
