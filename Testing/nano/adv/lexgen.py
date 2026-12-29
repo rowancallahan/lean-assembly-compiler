@@ -7,6 +7,7 @@ known    the first findings, and the same in other places
 wordsym  tokens that are a word and a symbol (`clear%`, `sepBy(`, `s!`): the word as a name, the symbol right after it
 symbols  every symbol token of Lean, Unicode included, put in front of, behind, or for each token of the programs `small`
 root     every name that a file without imports has already (Lean's own list, roots.lean), declared again: def, loop, structure, inductive, enum, private def, in a namespace, as a second def
+notword  names that differ from a refused word of Lean in one letter (one in each group of 8), or are longer or shorter by one: nano must accept each that Lean accepts
 own      each of nano's own words and symbols for, or in front of, each token; each token left out; neighbours exchanged
 near     each word and symbol of nano with one letter or byte changed (`structurf`, `Δ` for `λ`)
 trivia   white space, comments, doc comments, attributes, private, section and namespace: one in every gap of 4 programs, two in a row between declarations; names of sections and namespaces
@@ -55,6 +56,13 @@ def root():
     L = subprocess.run(["lean", H + "/roots.lean"], capture_output=True, text=True, check=True).stdout.split("\n"); W = [x.split(" ", 1)[1] for x in L if x]; W = [w for w in dict.fromkeys(W) if IDENT.match(w)]; assert len(W) > 1500 and "Add" in W; E = "\n" + G + "a + b\n" + M
     F = ("def {w} (x : UInt64) : UInt64 := x + 1", "structure {w} where\n  x : UInt64\n  y : UInt64", "inductive {w} where\n  | red | blue\nderiving DecidableEq", "def {w} : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => {w} n (a + 1)", "inductive {w} where\n  | red (x : UInt64) | blue", "private def {w} (x : UInt64) : UInt64 := x + 1", "namespace N\ndef {w} (x : UInt64) : UInt64 := x + 1\nend N", "def h (x : UInt64) : UInt64 := x\ndef {w} : UInt64 := 3")
     return {f.replace("{w}", w) + E: w for f in F for w in W}   # every one: each leaf of nano's name table has its own words
+def notword():
+    P = {}
+    for w in sorted(set(WORDS) | {x for x in LEAN if IDENT.match(x)}):
+        for i in sorted({min(k + 3, len(w) - 1) for k in range(0, len(w), 8)} | {len(w) - 1}):
+            for c in "qZ7": P[w[:i] + c + w[i + 1:]] = w
+        P[w + "q"] = P[w[:-1]] = P[w[:-1] + "_"] = P[w + "'"] = w
+    return {G + f"let {v} := a + 1; {v} * 3 + b\n" + M: f"{w}, {v}" for v, w in P.items() if IDENT.match(v) and v not in WORDS and v not in NANO and v not in LEAN and v != "_" and v not in ("a", "b")}
 def own():
     P = {}
     for b in BASE["small"] + BASE["wide"]:
@@ -185,11 +193,13 @@ def known():
     return P
 def part(f, every=1, first=0):
     if f == "words": return words()
+    if f == "notword":   # here a refusal is the mistake
+        P = notword(); P = {p: P[p] for p in list(P)[first::every]}; no = [P[p] for p in P if not comp(p)]; print("notword: names that nano refuses:", no); return judge(f, list(P), list(P.values())) or len(no) > 0
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root symbols own near trivia spaces numbers clash cut chars splice".split(); RAND = ("chars", "splice")
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("clash", 41), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)

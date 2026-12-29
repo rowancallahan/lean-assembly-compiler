@@ -1,4 +1,4 @@
-/* many CODE.x86 PACK N > RESULT : a compiler (x86-64 code, as shim_x86.c) on many texts, a new process after a crash.  PACK: per text a 32-bit length and its bytes.  RESULT: per text 8 bytes: 0 refused, 1 crash, time limit (0.3 s) or a status
+/* many CODE.x86 PACK N > RESULT : a compiler (x86-64 code, as shim_x86.c) on many texts, a new process after a crash.  PACK: per text a 32-bit length and its bytes.  RESULT: per text 8 bytes: 0 refused, 1 crash, time limit (0.3 s of its own time) or a status
    that the contract does not know, else a hash of the code.  After N crashes it stops: the rest is 1.  Used by cmall.py; UNPROVEN GLUE; Linux x86-64.  cc -O2 many.c -o many */
 #define _GNU_SOURCE
 #include <assert.h>
@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
         pid_t w = fork(); assert(w >= 0);
         if (!w) for (;;) {
             if (at_[1] == K) _exit(0);
-            uint32_t k; memcpy(&k, p + at_[0], 4); memcpy(in, p + at_[0] + 4, k); long j = at_[1]; r[j] = 1; at_[0] += 4 + k; at_[1]++; struct itimerval t = {{0, 0}, {0, 300000}}; setitimer(ITIMER_REAL, &t, 0);
+            uint32_t k; memcpy(&k, p + at_[0], 4); memcpy(in, p + at_[0] + 4, k); long j = at_[1]; r[j] = 1; at_[0] += 4 + k; at_[1]++; struct itimerval t = {{0, 0}, {0, 300000}}; setitimer(ITIMER_VIRTUAL, &t, 0);
             register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = k, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out; long top = (long)work + WORK, entry = (long)code;
             __asm__ volatile("sub $128, %%rsp\n push %%rbx\n push %%rbp\n push %%r12\n push %%r13\n push %%r14\n push %%r15\n mov %%rsp, %%rbx\n mov %%rax, %%rsp\n lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
                 "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n" : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+a"(top), "+c"(entry) : : "r9", "r10", "r11", "cc", "memory");
