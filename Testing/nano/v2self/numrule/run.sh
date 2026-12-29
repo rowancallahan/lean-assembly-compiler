@@ -26,8 +26,9 @@ pkg() { # pkg NAME SRC : a lake package that builds check.lean on the modules in
 plant() { # plant NAME OLD NEW [FILE] : a copy of the modules with one changed line of the rule (or of FILE)
   mkdir -p "$O/src_$1"; cp -r Nano Spec "$O/src_$1/"
   python3 - "$O/src_$1/${4:-Nano/Parser/NumSpec.lean}" "$2" "$3" <<'PY'
-import sys
-p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; open(p, 'w').write(s.replace(a, b))
+import re, sys
+p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; s = s.replace(a, b)
+s = re.sub(r'(?m)^#guard .*\n(?:[ \t]+.*\n)*', '', s); assert '#guard' not in s; open(p, 'w').write(s)   # the file's own examples find some mistakes, too, and the copy is not built: here the tests must find them
 PY
   rm -rf "$O/$1"; mkdir -p "$O/$1"; cp -r "$O/rule/.lake" "$O/$1/" ; pkg "$1" "$O/src_$1"
 }
