@@ -40,6 +40,8 @@ structure Cx where
   /-- G5: in a loop's step arm, the result kinds of a self-call (`call ps.length …`) = the zero arm's; parameter kinds
   = this def's first `npw` slot kinds -/
   selfR : Option (List Nat) := none
+  /-- which of the earlier defs are identities: the body is exactly the parameters -/
+  ids : List Bool := []
 
 /-- destination kinds: 0 word, 1 owned transfer, 2 borrow, 3 read-only only; anything else (4) = no such argument -/
 def dest (ds : Option (List Nat)) (o : Nat) : Nat :=
@@ -62,6 +64,13 @@ def locE (K : List Nat) (s w : Nat) : List Nat :=
 
 /-- the destinations of a pair's fields in slots of kinds `K`: a read-only slot takes read-only words only -/
 def ro3 (K : List Nat) : List Nat := K.map fun k => if k = 2 then 3 else k
+
+/-- a call of an identity def with one argument (such as the helper `@b` that an earlier stage writes around a field) -/
+def idc (ids : List Bool) : Nd → Bool
+  | .call i as => as.length == 1 && ids.getD i false
+  | _ => false
+
+def isId (d : DefA) : Bool := match d.body with | .loc 0 w => w == d.npw | _ => false
 
 def dead (F : List Bool) (s : Nat) : Bool := F.getD s true
 
@@ -167,15 +176,23 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
   | .cont e, F =>
     match e with
     | .pair cs => (lstA c cs (some (stD c.K c.npw)) F []).bind fun x => (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, [])
+    | .call i as =>
+      if as.length == 1 && c.ids.getD i false then
+        (lstA c as (some (stD c.K c.npw)) F []).bind fun x => (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, [])
+      else (chk c (.call i as) F).bind fun x =>
+        if okAll (some (stD c.K c.npw)) x.1 0 x.2 then (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) else none
     | e' => (chk c e' F).bind fun x =>
       if okAll (some (stD c.K c.npw)) x.1 0 x.2 then (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) else none
 /-- an argument list: children left to right, each checked against its destinations when complete; the fields of a pair
-written as an argument are arguments themselves -/
+written as an argument are arguments themselves, and the call of an identity def stands for its argument -/
 def lstA (c : Cx) : List Nd → Option (List Nat) → List Bool → List Nat → Option (List Bool × List Nat)
   | [], _, F, es => some (F, es)
   | n :: r, ds, F, es =>
     match n with
     | .pair cs => (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2
+    | .call i as =>
+      if as.length == 1 && c.ids.getD i false then (lstA c as ds F es).bind fun x => lstA c r ds x.1 x.2
+      else (chk c (.call i as) F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
     | n => (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
 end
 
@@ -195,65 +212,116 @@ theorem chk_let (c : Cx) (s w : Nat) (v b : Nd) (F : List Bool) : chk c (.letE s
 
 theorem lstA_pair (c : Cx) (cs r : List Nd) (ds : Option (List Nat)) (F : List Bool) (es : List Nat) :
     lstA c (.pair cs :: r) ds F es = (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2 := by rw [lstA]
-theorem lstA_cons (c : Cx) {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (r : List Nd) (ds : Option (List Nat)) (F : List Bool)
+theorem lstA_id (c : Cx) {i : Nat} {as : List Nd} (hi : idc c.ids (.call i as) = true) (r : List Nd) (ds : Option (List Nat))
+    (F : List Bool) (es : List Nat) :
+    lstA c (.call i as :: r) ds F es = (lstA c as ds F es).bind fun x => lstA c r ds x.1 x.2 := by
+  rw [lstA]; simp only [idc] at hi; rw [ite_eq_left hi]
+theorem lstA_cons (c : Cx) {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (hi : idc c.ids n = false) (r : List Nd) (ds : Option (List Nat)) (F : List Bool)
     (es : List Nat) : lstA c (n :: r) ds F es =
       (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none := by
-  rw [lstA]; exact fun cs h => hn cs h
+  cases n with
+  | pair cs => exact absurd rfl (hn cs)
+  | call i as => rw [lstA]; simp only [idc] at hi; rw [ite_eq_right (by rw [hi]; decide)]
+  | _ => rw [lstA] <;> simp
+/-- a list is its first item, then the rest -/
+theorem lstA_split (c : Cx) (n : Nd) (r : List Nd) (ds : Option (List Nat)) (F : List Bool) (es : List Nat) :
+    lstA c (n :: r) ds F es = (lstA c [n] ds F es).bind fun x => lstA c r ds x.1 x.2 := by
+  by_cases hp : ∃ cs, n = .pair cs
+  · obtain ⟨cs, rfl⟩ := hp
+    rw [lstA_pair, lstA_pair]; cases lstA c cs ds F es <;> simp [lstA]
+  · have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+    cases hi : idc c.ids n with
+    | true =>
+      cases n with
+      | call i as => rw [lstA_id c hi, lstA_id c hi]; cases lstA c as ds F es <;> simp [lstA]
+      | _ => simp [idc] at hi
+    | false =>
+      rw [lstA_cons c hp hi, lstA_cons c hp hi]
+      cases chk c n F with
+      | none => rfl
+      | some x => simp only [Option.bind_some]; split <;> simp [lstA]
+/-- a next state of a loop is a list of one item -/
+theorem chk_cont (c : Cx) (e : Nd) (F : List Bool) : chk c (.cont e) F =
+    (lstA c [e] (some (stD c.K c.npw)) F []).bind fun x => (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) := by
+  by_cases hp : ∃ cs, e = .pair cs
+  · obtain ⟨cs, rfl⟩ := hp
+    rw [chk, lstA_pair]; cases lstA c cs (some (stD c.K c.npw)) F [] <;> simp [lstA]
+  · have hp : ∀ cs, e ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+    cases hi : idc c.ids e with
+    | true =>
+      cases e with
+      | call i as =>
+        rw [lstA_id c hi, chk]; simp only [idc] at hi; rw [ite_eq_left hi]
+        cases lstA c as (some (stD c.K c.npw)) F [] <;> simp [lstA]
+      | _ => simp [idc] at hi
+    | false =>
+      have : chk c (.cont e) F = (chk c e F).bind fun x => if okAll (some (stD c.K c.npw)) x.1 0 x.2 then
+          (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) else none := by
+        cases e with
+        | pair cs => exact absurd rfl (hp cs)
+        | call i as => conv => lhs; rw [chk]; simp only [show (as.length == 1 && c.ids.getD i false) = false from hi, Bool.false_eq_true, ite_false]
+        | _ => rfl
+      rw [this, lstA_cons c hp hi]
+      cases chk c e F with
+      | none => rfl
+      | some x => simp only [Option.bind_some, List.length_nil, List.nil_append]; split <;> simp [lstA]
 
 /-! ## an argument list with its pairs written out (used by the proofs) -/
 
-/-- the arguments of a list: a pair stands for its fields -/
-def flat : List Nd → List Nd
+/-- the arguments of a list: a pair stands for its fields, the call of an identity def for its argument -/
+def flat (ids : List Bool) : List Nd → List Nd
   | [] => []
-  | .pair cs :: r => flat cs ++ flat r
-  | n :: r => n :: flat r
+  | .pair cs :: r => flat ids cs ++ flat ids r
+  | .call i as :: r => if as.length == 1 && ids.getD i false then flat ids as ++ flat ids r else .call i as :: flat ids r
+  | n :: r => n :: flat ids r
 
-/-- `lstA` without the pair case -/
+/-- `lstA` without the cases of a pair and of an identity: the two operands of BIN and of an IF condition -/
 def lstF (oc : Cx) : List Nd → Option (List Nat) → List Bool → List Nat → Option (List Bool × List Nat)
   | [], _, F, es => some (F, es)
   | n :: r, ds, F, es =>
     (chk oc n F).bind fun x => if okAll ds x.1 es.length x.2 then lstF oc r ds x.1 (es ++ x.2) else none
 
-theorem flat_cons {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (r : List Nd) : flat (n :: r) = n :: flat r := by
-  rw [flat]; exact fun cs h => hn cs h
+theorem flat_id {ids : List Bool} {i : Nat} {as : List Nd} (hi : idc ids (.call i as) = true) (r : List Nd) :
+    flat ids (.call i as :: r) = flat ids as ++ flat ids r := by rw [flat]; simp only [idc] at hi; rw [ite_eq_left hi]
 
-theorem mem_flat {P : Nd → Prop} {c : Nd} {cs : List Nd}
-    (h1 : ∀ d, c = .pair d → ∀ n ∈ flat d, P n) (h2 : P c) (h3 : ∀ n ∈ flat cs, P n) : ∀ n ∈ flat (c :: cs), P n := by
+theorem flat_cons {ids : List Bool} {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (hi : idc ids n = false) (r : List Nd) :
+    flat ids (n :: r) = n :: flat ids r := by
+  cases n with
+  | pair cs => exact absurd rfl (hn cs)
+  | call i as => rw [flat]; simp only [idc] at hi; rw [ite_eq_right (by rw [hi]; decide)]
+  | _ => rw [flat] <;> simp
+
+theorem flat_split (ids : List Bool) (n : Nd) (r : List Nd) : flat ids (n :: r) = flat ids [n] ++ flat ids r := by
+  by_cases hp : ∃ cs, n = .pair cs
+  · obtain ⟨cs, rfl⟩ := hp; simp [flat]
+  · have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+    cases hi : idc ids n with
+    | true => cases n with
+      | call i as => rw [flat_id hi, flat_id hi]; simp [flat]
+      | _ => simp [idc] at hi
+    | false => rw [flat_cons hp hi, flat_cons hp hi]; simp [flat]
+
+theorem mem_flat {ids : List Bool} {P : Nd → Prop} {c : Nd} {cs : List Nd}
+    (h1 : ∀ d, c = .pair d → ∀ n ∈ flat ids d, P n) (h1' : ∀ i d, c = .call i d → ∀ n ∈ flat ids d, P n) (h2 : P c)
+    (h3 : ∀ n ∈ flat ids cs, P n) : ∀ n ∈ flat ids (c :: cs), P n := by
   intro n hn
   by_cases hp : ∃ d, c = Nd.pair d
   · obtain ⟨d, rfl⟩ := hp
     rw [flat] at hn
     exact (List.mem_append.1 hn).elim (h1 d rfl n) (h3 n)
-  · rw [flat_cons fun d h => hp ⟨d, h⟩] at hn
-    rcases List.mem_cons.1 hn with rfl | hn; exact h2; exact h3 n hn
-
-theorem lstF_append (oc : Cx) (ds : Option (List Nat)) : ∀ (a b : List Nd) (F : List Bool) (es : List Nat),
-    lstF oc (a ++ b) ds F es = (lstF oc a ds F es).bind fun x => lstF oc b ds x.1 x.2
-  | [], b, F, es => rfl
-  | n :: a, b, F, es => by
-    simp only [List.cons_append, lstF, Option.bind_assoc]
-    congr 1; funext x; split
-    · exact lstF_append oc ds a b _ _
-    · rfl
-
-theorem lstA_flat (oc : Cx) (ds : Option (List Nat)) : ∀ (cs : List Nd) (F : List Bool) (es : List Nat),
-    lstA oc cs ds F es = lstF oc (flat cs) ds F es
-  | [], F, es => by rw [lstA, flat, lstF]
-  | n :: r, F, es => by
-    cases n with
-    | pair cs =>
-      rw [lstA_pair, flat, lstF_append, lstA_flat oc ds cs]
-      congr 1; funext x; exact lstA_flat oc ds r _ _
-    | _ =>
-      rw [lstA_cons _ (by simp), flat_cons (by simp), lstF]
-      congr 1; funext x; split
-      · exact lstA_flat oc ds r _ _
-      · rfl
+  · cases hi : idc ids c with
+    | true =>
+      cases c with
+      | call i d => rw [flat_id hi] at hn; exact (List.mem_append.1 hn).elim (h1' i d rfl n) (h3 n)
+      | _ => simp [idc] at hi
+    | false =>
+      rw [flat_cons (fun d h => hp ⟨d, h⟩) hi] at hn
+      rcases List.mem_cons.1 hn with rfl | hn; exact h2; exact h3 n hn
 
 /-- one def with slot kinds `K`: its result kinds -/
-def defOk (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat) :=
+def defOk (ids : List Bool) (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat) :=
   if K.length = d.nslots ∧ d.npw ≤ d.nslots then
-    let c : Cx := { ps, rs, K, npw := d.npw }
+    let c : Cx := { ps, rs, K, npw := d.npw, ids }
     let F0 := List.replicate d.nslots false
     let r := match d.body with
       | .loop z s =>
@@ -266,13 +334,16 @@ def defOk (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat
   else none
 
 /-- the program, defs in order, with per-def slot kinds `Ks` -/
-def progOk : List (List Nat) → List (List Nat) → List (List Nat) → List DefA → Bool
-  | _, _, [], [] => true
-  | ps, rs, K :: Ks, d :: ds =>
-    match defOk ps rs K d with
-    | some R => progOk (ps ++ [K.take d.npw]) (rs ++ [R]) Ks ds
+def progI : List Bool → List (List Nat) → List (List Nat) → List (List Nat) → List DefA → Bool
+  | _, _, _, [], [] => true
+  | ids, ps, rs, K :: Ks, d :: ds =>
+    match defOk ids ps rs K d with
+    | some R => progI (ids ++ [isId d]) (ps ++ [K.take d.npw]) (rs ++ [R]) Ks ds
     | none => false
-  | _, _, _, _ => false
+  | _, _, _, _, _ => false
+
+/-- the same, with no identity among the defs before -/
+def progOk (ps rs Ks : List (List Nat)) (ds : List DefA) : Bool := progI (ps.map fun _ => false) ps rs Ks ds
 
 /-- some slot kinds make every def pass the walk.  No user: theorems use `NanoMain.LinearK` (this plus kinds ≤ 2) -/
 def Linear (p : List DefA) : Prop := ∃ Ks, progOk [] [] Ks p = true

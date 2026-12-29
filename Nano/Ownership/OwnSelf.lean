@@ -6,7 +6,7 @@ namespace OwnSpec
 
 /-- the self-free view of a context whose self-calls return `R` -/
 def Cx.view (c : Cx) (R : List Nat) : Cx :=
-  { ps := c.ps ++ [c.K.take c.npw], rs := c.rs ++ [R], K := c.K, npw := c.npw }
+  { ps := c.ps ++ [c.K.take c.npw], rs := c.rs ++ [R], K := c.K, npw := c.npw, ids := c.ids }
 
 section
 variable (c : Cx) (R : List Nat) (hl : c.ps.length = c.rs.length) (hs : c.selfR = none ∨ c.selfR = some R)
@@ -71,34 +71,37 @@ theorem chk_view : ∀ (e : ParSpec.Nd) (F : List Bool) x, chk c e F = some x �
     exact ⟨y, lstA_view as _ F [] y hy, hf⟩
   | .loop _ _, _, _, h => by simp [chk] at h
   | .cont e, F, x, h => by
-    cases e with
-    | pair cs =>
-      rw [chk] at h ⊢
-      obtain ⟨y, hy, hf⟩ := Option.bind_eq_some_iff.1 h
-      exact Option.bind_eq_some_iff.2 ⟨y, lstA_view cs _ F [] y hy, by simp only [Cx.view]; exact hf⟩
-    | _ =>
-      rw [chk] at h
-      · rw [chk]
-        · obtain ⟨y, hy, hf⟩ := Option.bind_eq_some_iff.1 h
-          exact Option.bind_eq_some_iff.2 ⟨y, chk_view _ F y hy, by simp only [Cx.view]; exact hf⟩
-        · intro cs hc; cases hc
-      · intro cs hc; cases hc
+    rw [chk_cont] at h ⊢
+    obtain ⟨y, hy, hf⟩ := Option.bind_eq_some_iff.1 h
+    refine Option.bind_eq_some_iff.2 ⟨y, item_view e _ F [] y hy, by simp only [Cx.view]; exact hf⟩
 theorem lstA_view : ∀ (cs : List ParSpec.Nd) ds (F : List Bool) es x,
     lstA c cs ds F es = some x → lstA (c.view R) cs ds F es = some x
   | [], ds, F, es, x, h => by simpa [lstA] using h
   | n :: r, ds, F, es, x, h => by
-    cases n with
-    | pair cs =>
+    rw [lstA_split] at h ⊢
+    obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+    exact Option.bind_eq_some_iff.2 ⟨y, item_view n ds F es y hy, lstA_view r ds _ _ x h⟩
+theorem item_view : ∀ (n : ParSpec.Nd) ds (F : List Bool) es x,
+    lstA c [n] ds F es = some x → lstA (c.view R) [n] ds F es = some x
+  | n, ds, F, es, x, h => by
+    by_cases hp : ∃ cs, n = .pair cs
+    · obtain ⟨cs, rfl⟩ := hp
       rw [lstA_pair] at h ⊢
       obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
-      exact Option.bind_eq_some_iff.2 ⟨y, lstA_view cs ds F es y hy, lstA_view r ds _ _ x h⟩
-    | _ =>
-      rw [lstA_cons _ (by simp)] at h ⊢
-      obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
-      refine Option.bind_eq_some_iff.2 ⟨y, chk_view _ F y hy, ?_⟩
-      split at h
-      · rw [ite_eq_left (by assumption)]; exact lstA_view r ds _ _ x h
-      · cases h
+      exact Option.bind_eq_some_iff.2 ⟨y, lstA_view cs ds F es y hy, by simpa [lstA] using h⟩
+    · have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+      cases hi : idc c.ids n with
+      | true =>
+        cases n with
+        | call i as =>
+          rw [lstA_id c hi] at h; rw [lstA_id (c.view R) hi]
+          obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+          exact Option.bind_eq_some_iff.2 ⟨y, lstA_view as ds F es y hy, by simpa [lstA] using h⟩
+        | _ => simp [idc] at hi
+      | false =>
+        rw [lstA_cons c hp hi] at h; rw [lstA_cons (c.view R) hp hi]
+        obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+        exact Option.bind_eq_some_iff.2 ⟨y, chk_view n F y hy, by simpa [lstA] using h⟩
 end
 end
 

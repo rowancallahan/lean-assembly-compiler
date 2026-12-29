@@ -126,8 +126,11 @@ structure WCx where
   npw : Nat
   /-- G5: in a loop's step arm, the zero arm's result kinds (= `OwnSpec.Cx.selfR`); else none -/
   sR : Option (List Nat)
+  /-- which of the earlier defs are identities (`OwnSpec.isId`) -/
+  ids : List Bool
+  hids : ids.length ≤ ps.length
 
-def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw, W.sR⟩
+def WCx.oc (W : WCx) : OwnSpec.Cx := ⟨W.ps, W.rs, W.K, W.npw, W.sR, W.ids⟩
 abbrev WCx.ns (W : WCx) : Nat := W.K.length
 
 /-- abstract walk state -/
@@ -171,7 +174,7 @@ def RT (W : WCx) : Prop :=
     W.t.getD a 0 = u (W.ps.getD c []).length ∧ W.t.getD (a + 1) 0 = u (W.rs.getD c []).length ∧
     (∀ j < (W.ps.getD c []).length, W.t.getD (a + 2 + (W.ps.getD c []).length + j) 0 = u ((W.ps.getD c []).getD j 0)) ∧
     (∀ j < (W.rs.getD c []).length, W.t.getD (a + 2 + 2 * (W.ps.getD c []).length + j) 0 = u ((W.rs.getD c []).getD j 0)) ∧
-    (∀ k ∈ W.ps.getD c [], k ≤ 2) ∧ (∀ k ∈ W.rs.getD c [], k ≤ 1)
+    (∀ k ∈ W.ps.getD c [], k ≤ 2) ∧ (∀ k ∈ W.rs.getD c [], k ≤ 1) ∧ W.t.getD (4096 + c) 0 = u (b2n (W.ids.getD c false))
 
 /-- bounds -/
 def Bnd (W : WCx) (A : AS) : Prop :=

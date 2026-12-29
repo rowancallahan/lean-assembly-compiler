@@ -208,13 +208,13 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
     · obtain ⟨cs, rfl⟩ := hp
       cases tv with
       | pair hl =>
-        exact let_keep (v := .pair cs) hK2 (fun ds F _ _ hv => lstA_keep hK2 hW hl (some ds) F [] _ _ hv (fun _ h => by simp at h)) (chk_keepS hK2 hW tb) h
+        exact let_keep (v := .pair cs) hK2 (fun ds F _ _ hv => (lstA_keepT hK2 hW hl (some ds) F [] _ _ hv).imp_right (· (fun _ h => by cases h))) (chk_keepS hK2 hW tb) h
     · exact let_keep hK2 (fun _ _ _ _ hv => chk_keepS hK2 hW tv _ _ _
         (by rwa [OwnSpec.chkV_np fun cs h => hp ⟨cs, h⟩] at hv)) (chk_keepS hK2 hW tb) h
   | _, _, _, _, .pair hl, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, hf⟩ := h
-    obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx (fun _ h => by simp at h)
+    obtain ⟨k1, t1⟩ := (lstA_keepT hK2 hW hl _ _ _ _ _ hx).imp_right (· (fun _ h => by cases h))
     obtain ⟨k2, l2⟩ := fin_keep t1 hf
     exact ⟨k1.trans k2, tags_plain l2⟩
   | _, _, _, _, .call hl _, F, F', es, h => by
@@ -224,7 +224,7 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       obtain ⟨⟨x1, x2⟩, hx, h⟩ := Option.bind_eq_some_iff.1 h
       obtain ⟨y, hy, he⟩ := Option.map_eq_some_iff.1 h
       simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-      obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx (fun _ h => by simp at h)
+      obtain ⟨k1, t1⟩ := (lstA_keepT hK2 hW hl _ _ _ _ _ hx).imp_right (· (fun _ h => by cases h))
       exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain fun x hx => by
         have := hW.2 R (List.mem_of_getElem? hRr) x hx; omega⟩
     · split at h
@@ -233,53 +233,76 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
   | _, _, _, _, .prim hl _ _, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, y, hy, he⟩ := h; simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-    obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx (fun _ h => by simp at h)
+    obtain ⟨k1, t1⟩ := (lstA_keepT hK2 hW hl _ _ _ _ _ hx).imp_right (· (fun _ h => by cases h))
     refine ⟨k1.trans (fin_keep t1 hy).1, tags_plain ?_⟩
     simp only [List.mem_singleton]; intro x hx; subst hx; unfold OwnSpec.rk; split <;> omega
   | _, _, _, _, .cont (e := e) te, F, F', es, h => by
-    cases e with
-    | pair cs =>
-      cases te with
-      | pair hl =>
-        rw [OwnSpec.chk] at h
-        obtain ⟨⟨x1, x2⟩, hx, h⟩ := Option.bind_eq_some_iff.1 h
-        obtain ⟨y, hy, he⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-        obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx (fun _ h => by simp at h)
-        exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain (by simp)⟩
-    | _ =>
-      rw [OwnSpec.chk] at h
-      · obtain ⟨⟨x1, x2⟩, hx, h⟩ := Option.bind_eq_some_iff.1 h
+    rw [OwnSpec.chk_cont] at h
+    obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨y, hy, he⟩ := Option.map_eq_some_iff.1 h
+    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+    obtain ⟨k1, t1⟩ : Keep oc.K F x.1 ∧ TagsOK oc.K x.2 := by
+      by_cases hp : ∃ cs, e = ParSpec.Nd.pair cs
+      · obtain ⟨cs, rfl⟩ := hp
+        rw [OwnSpec.lstA_pair] at hx
+        obtain ⟨x1, hz, h⟩ := Option.bind_eq_some_iff.1 hx
+        simp only [OwnSpec.lstA, Option.some.injEq] at h; subst h
+        cases te with
+        | pair hl => exact (lstA_keepT hK2 hW hl _ _ _ _ _ hz).imp_right (· (fun _ h => by cases h))
+      cases hi : OwnSpec.idc oc.ids e with
+      | true =>
+        cases te with
+        | call hl hd =>
+          rw [OwnSpec.lstA_id _ hi] at hx
+          obtain ⟨x1, hz, h⟩ := Option.bind_eq_some_iff.1 hx
+          simp only [OwnSpec.lstA, Option.some.injEq] at h; subst h
+          exact (lstA_keepT hK2 hW hl _ _ _ _ _ hz).imp_right (· (fun _ h => by cases h))
+        | _ => simp [OwnSpec.idc] at hi
+      | false =>
+        rw [OwnSpec.lstA_cons _ (fun cs h => hp ⟨cs, h⟩) hi] at hx
+        obtain ⟨x1, hz, h⟩ := Option.bind_eq_some_iff.1 hx
         split at h
-        · obtain ⟨y, hy, he⟩ := Option.map_eq_some_iff.1 h
-          simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-          obtain ⟨k1, t1⟩ := chk_keepS hK2 hW te _ _ _ hx
-          exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain (by simp)⟩
+        · simp only [OwnSpec.lstA, Option.some.injEq] at h; subst h; simpa using chk_keepS hK2 hW te _ _ _ hz
         · cases h
-      · intro cs hc; cases hc
-theorem lstA_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) :
-    ∀ {Γ cs ks}, TyL D Γ cs ks → ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') → TagsOK oc.K es0 →
-      Keep oc.K F F' ∧ TagsOK oc.K es'
-  | _, _, _, .nil, ds, F, es0, F', es', h, h0 => by
-    simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨Keep.refl _ _, h0⟩
-  | _, _, _, .cons (n := n) hn hr, ds, F, es0, F', es', h, h0 => by
+    exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain (by simp)⟩
+theorem lstA_keepT {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) :
+    ∀ {Γ cs ks}, TyL D Γ cs ks → ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') →
+      Keep oc.K F F' ∧ (TagsOK oc.K es0 → TagsOK oc.K es')
+  | _, _, _, .nil, ds, F, es0, F', es', h => by
+    simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨Keep.refl _ _, id⟩
+  | _, _, _, .cons (n := n) hn hr, ds, F, es0, F', es', h => by
     by_cases hp : ∃ cs, n = ParSpec.Nd.pair cs
     · obtain ⟨cs, rfl⟩ := hp
       rw [OwnSpec.lstA_pair] at h
       obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
       cases hn with
       | pair hl =>
-        obtain ⟨k1, t1⟩ := lstA_keep hK2 hW hl _ _ _ _ _ hx h0
-        obtain ⟨k2, t2⟩ := lstA_keep hK2 hW hr _ _ _ _ _ h t1
-        exact ⟨k1.trans k2, t2⟩
-    · rw [OwnSpec.lstA_cons _ fun cs h => hp ⟨cs, h⟩] at h
+        obtain ⟨k1, t1⟩ := lstA_keepT hK2 hW hl _ _ _ _ _ hx
+        obtain ⟨k2, t2⟩ := lstA_keepT hK2 hW hr _ _ _ _ _ h
+        exact ⟨k1.trans k2, t2 ∘ t1⟩
+    cases hi : OwnSpec.idc oc.ids n with
+    | true =>
+      cases hn with
+      | call hl hd =>
+        rw [OwnSpec.lstA_id _ hi] at h
+        obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨k1, t1⟩ := lstA_keepT hK2 hW hl _ _ _ _ _ hx
+        obtain ⟨k2, t2⟩ := lstA_keepT hK2 hW hr _ _ _ _ _ h
+        exact ⟨k1.trans k2, t2 ∘ t1⟩
+      | _ => simp [OwnSpec.idc] at hi
+    | false =>
+      rw [OwnSpec.lstA_cons _ (fun cs h => hp ⟨cs, h⟩) hi] at h
       obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.1 h
       split at h
       · obtain ⟨k1, t1⟩ := chk_keepS hK2 hW hn _ _ _ hx
-        obtain ⟨k2, t2⟩ := lstA_keep hK2 hW hr _ _ _ _ _ h (tags_append h0 t1)
-        exact ⟨k1.trans k2, t2⟩
+        obtain ⟨k2, t2⟩ := lstA_keepT hK2 hW hr _ _ _ _ _ h
+        exact ⟨k1.trans k2, fun h0 => t2 (tags_append h0 t1)⟩
       · cases h
 end
+
+theorem lstA_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ cs ks} (h : TyL D Γ cs ks)
+    (ds F es0 F' es') (hl : OwnSpec.lstA oc cs ds F es0 = some (F', es')) (h0 : TagsOK oc.K es0) :
+    Keep oc.K F F' ∧ TagsOK oc.K es' := (lstA_keepT hK2 hW h _ _ _ _ _ hl).imp_right (· h0)
 
 theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ S e ks}
     (h : TyN D Γ S e ks) (_ : S = none) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chk oc e F = some (F', es)) :
@@ -299,78 +322,37 @@ theorem body_r2 {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤
   obtain ⟨k, t⟩ := chk_keepS hK2 hW h _ _ _ hc
   exact hr.keep (k.trans (tr_keep _ _ _ _ t ht).1)
 
-/-! ## an argument list with its pairs written out -/
+/-! ## induction over an argument list: a pair stands for its fields, the call of an identity def for its argument -/
 
-export OwnSpec (flat flat_cons mem_flat lstF lstF_append lstA_flat)
+export OwnSpec (flat mem_flat lstF)
 
-theorem TyL.append {D : List Sig} {Γ : List (Option Kd)} : ∀ {a b : List ParSpec.Nd} {k ks : List Kd}, TyL D Γ a k →
-    TyL D Γ b ks → TyL D Γ (a ++ b) (k ++ ks)
-  | _, _, _, _, .nil, h => h
-  | _, _, _, _, .cons h t, hb => by rw [List.append_assoc]; exact .cons h (t.append hb)
+theorem flat_ind {ids : List Bool} {P : List ParSpec.Nd → Prop} {Q : ParSpec.Nd → Prop} (h0 : P [])
+    (h1 : ∀ n r, (∀ m ∈ flat ids [n], Q m) → P [n] → P r → P (n :: r)) (h2 : ∀ cs, P cs → P [.pair cs])
+    (h3 : ∀ i as, OwnSpec.idc ids (.call i as) = true → (∀ m ∈ flat ids as, Q m) → P as → P [.call i as])
+    (h4 : ∀ n, (∀ cs, n ≠ .pair cs) → OwnSpec.idc ids n = false → Q n → P [n]) :
+    ∀ cs : List ParSpec.Nd, (∀ n ∈ flat ids cs, Q n) → P cs
+  | [], _ => h0
+  | n :: r, h => by
+    rw [OwnSpec.flat_split] at h
+    have ih := flat_ind h0 h1 h2 h3 h4 r fun m hm => h m (List.mem_append_right _ hm)
+    have h := fun m hm => h m (List.mem_append_left _ hm)
+    refine h1 n r h ?_ ih
+    by_cases hp : ∃ cs, n = .pair cs
+    · obtain ⟨cs, rfl⟩ := hp
+      exact h2 cs (flat_ind h0 h1 h2 h3 h4 cs fun m hm => h m (by simpa [OwnSpec.flat] using hm))
+    have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+    cases hi : OwnSpec.idc ids n with
+    | true =>
+      cases n with
+      | call i as =>
+        have h : ∀ m ∈ flat ids as, Q m := fun m hm => h m (by rw [OwnSpec.flat_id hi]; simpa [OwnSpec.flat] using hm)
+        exact h3 i as hi h (flat_ind h0 h1 h2 h3 h4 as h)
+      | _ => simp [OwnSpec.idc] at hi
+    | false => exact h4 n hp hi (h n (by rw [OwnSpec.flat_cons hp hi]; simp))
 
-theorem TyL.flat {D : List Sig} {Γ : List (Option Kd)} : ∀ {cs : List ParSpec.Nd} {ks : List Kd}, TyL D Γ cs ks →
-    TyL D Γ (flat cs) ks
-  | [], _, h => by rw [OwnSpec.flat]; exact h
-  | n :: r, _, .cons hn hr => by
-    cases n with
-    | pair cs =>
-      rw [OwnSpec.flat]
-      cases hn with
-      | pair hl => exact (TyL.flat hl).append (TyL.flat hr)
-    | _ => rw [flat_cons (by simp)]; exact .cons hn (TyL.flat hr)
-
-theorem evL_append (cx : Ctx) (env : List W) : ∀ a b : List ParSpec.Nd,
-    evL cx (a ++ b) env = (evL cx a env).bind fun x => (evL cx b env).map fun y => x ++ y
-  | [], b => by simp only [List.nil_append, evL, Except.bind]; cases evL cx b env <;> rfl
-  | n :: a, b => by
-    simp only [List.cons_append, evL, evL_append cx env a b, bind, Except.bind, pure, Except.pure]
-    cases val (ev cx n env) <;> simp only []
-    cases evL cx a env <;> simp only []
-    cases evL cx b env <;> simp [Except.map]
-
-theorem evL_flat (cx : Ctx) (env : List W) : ∀ cs : List ParSpec.Nd, evL cx cs env = evL cx (flat cs) env
-  | [] => by rw [flat]
-  | n :: r => by
-    cases n with
-    | pair cs =>
-      rw [flat, evL_append, evL, ev, evL_flat cx env cs, evL_flat cx env r]
-      cases evL cx (flat cs) env <;> cases evL cx (flat r) env <;>
-        simp [val, bind, Except.bind, pure, Except.pure, Except.map]
-    | _ => rw [flat_cons (by simp), evL, evL, evL_flat cx env r]
-
-theorem svL_append (K : SC) (ew : Env) : ∀ (a b : List ParSpec.Nd) (sp : Nat) (H : Hp),
-    svL K (a ++ b) ew sp H = pairS (wdL K a) (svL K a) (svL K b) ew sp H
-  | [], b, sp, H => by simp only [List.nil_append, svL, pairS, nilS, wdL, Option.bind_some]; cases svL K b ew sp H <;> rfl
-  | n :: a, b, sp, H => by
-    simp only [List.cons_append, svL, pairS, wdL]
-    cases sv K n ew sp H with
-    | none => rfl
-    | some r1 =>
-      simp only [Option.bind_some, svL_append K ew a b, pairS]
-      cases svL K a ew (sp - 8 * wd K n) r1.2 with
-      | none => rfl
-      | some r2 =>
-        simp only [Option.bind_some, show sp - 8 * wd K n - 8 * wdL K a = sp - 8 * (wd K n + wdL K a) by omega]
-        cases svL K b ew (sp - 8 * (wd K n + wdL K a)) r2.2 <;> simp
-
-theorem wdL_append (K : SC) : ∀ a b : List ParSpec.Nd, wdL K (a ++ b) = wdL K a + wdL K b
-  | [], b => by simp [wdL]
-  | n :: a, b => by simp only [List.cons_append, wdL, wdL_append K a b]; omega
-theorem wdL_flat (K : SC) : ∀ cs : List ParSpec.Nd, wdL K cs = wdL K (flat cs)
-  | [] => by rw [flat]
-  | n :: r => by
-    cases n with
-    | pair cs => rw [flat, wdL_append, ← wdL_flat K cs, ← wdL_flat K r, wdL, wd]
-    | _ => rw [flat_cons (by simp), wdL, wdL, wdL_flat K r]
-
-theorem svL_flat (K : SC) : ∀ cs : List ParSpec.Nd, svL K cs = svL K (flat cs)
-  | [] => by rw [flat]
-  | n :: r => by
-    cases n with
-    | pair cs =>
-      funext ew sp H
-      have w : wdL K (flat cs) = wdL K cs := (wdL_flat K cs).symm
-      rw [flat, svL_append, w, ← svL_flat K cs, ← svL_flat K r]; simp only [svL, sv, wd]
-    | _ => rw [flat_cons (by simp), svL, svL, svL_flat K r]
+theorem evL_one (cx : Ctx) (n : ParSpec.Nd) (env : List W) : evL cx [n] env = val (ev cx n env) := by
+  simp only [evL, bind, Except.bind, pure, Except.pure]; cases val (ev cx n env) <;> simp
+theorem svL_one (K : SC) (n : ParSpec.Nd) : svL K [n] = sv K n := by
+  funext ew sp H; simp only [svL, pairS, nilS]; cases sv K n ew sp H <;> simp
 
 end NanoMain

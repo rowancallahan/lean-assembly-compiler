@@ -45,39 +45,40 @@ theorem cl_le (x : UInt64) : (cl x).toNat ≤ 2 := by
   · rename_i h; have := UInt64.lt_iff_toNat_lt.mp h; simp at this; omega
   · exact Nat.le_refl _
 
-/- [OwnP28] the def table across defs: `t[c]` = offset `a ≥ 4096` of `[npw, nres, U, P, R]`. -/
-/-- the entries of the defs before (RT's last field, offsets past the 4096-word index) -/
-def EntA (ps rs : List (List Nat)) (t : Buf) : Prop :=
-  ∀ c < ps.length, ∃ a, 4096 ≤ a ∧ t.getD c 0 = u a ∧ a + 2 + 2 * (ps.getD c []).length + (rs.getD c []).length ≤ t.length ∧
+/- [OwnP28] the def table across defs: `t[c]` = offset `a ≥ 8192` of `[npw, nres, U, P, R]`. -/
+/-- the entries of the defs before (RT's last field, offsets past the 4096-word index and the 4096 identity flags) -/
+def EntA (ids : List Bool) (ps rs : List (List Nat)) (t : Buf) : Prop :=
+  ∀ c < ps.length, ∃ a, 8192 ≤ a ∧ t.getD c 0 = u a ∧ a + 2 + 2 * (ps.getD c []).length + (rs.getD c []).length ≤ t.length ∧
     (ps.getD c []).length < 2 ^ 20 ∧ (rs.getD c []).length < 2 ^ 20 ∧
     t.getD a 0 = u (ps.getD c []).length ∧ t.getD (a + 1) 0 = u (rs.getD c []).length ∧
     (∀ j < (ps.getD c []).length, t.getD (a + 2 + (ps.getD c []).length + j) 0 = u ((ps.getD c []).getD j 0)) ∧
     (∀ j < (rs.getD c []).length, t.getD (a + 2 + 2 * (ps.getD c []).length + j) 0 = u ((rs.getD c []).getD j 0)) ∧
-    (∀ k ∈ ps.getD c [], k ≤ 2) ∧ (∀ k ∈ rs.getD c [], k ≤ 1)
+    (∀ k ∈ ps.getD c [], k ≤ 2) ∧ (∀ k ∈ rs.getD c [], k ≤ 1) ∧ t.getD (4096 + c) 0 = u (b2n (ids.getD c false))
 
-def TInv (ps rs : List (List Nat)) (t : Buf) : Prop :=
-  ps.length = rs.length ∧ 4096 ≤ t.length ∧ t.length ≤ 4096 + ps.length * 2 ^ 23 ∧ EntA ps rs t
+def TInv (ids : List Bool) (ps rs : List (List Nat)) (t : Buf) : Prop :=
+  ps.length = rs.length ∧ 8192 ≤ t.length ∧ t.length ≤ 8192 + ps.length * 2 ^ 23 ∧ EntA ids ps rs t ∧ ids.length = ps.length
 
-/-- a buffer that keeps `t[0, n)` except index `d` -/
-def Keeps (t t' : Buf) (d : Nat) : Prop := t.length ≤ t'.length ∧ ∀ k < t.length, k ≠ d → t'.getD k 0 = t.getD k 0
+/-- a buffer that keeps `t[0, n)` except the two cells of def `d` -/
+def Keeps (t t' : Buf) (d : Nat) : Prop := t.length ≤ t'.length ∧ ∀ k < t.length, k ≠ d → k ≠ 4096 + d → t'.getD k 0 = t.getD k 0
 
-theorem entA_keep {ps rs : List (List Nat)} {t t' : Buf} (h : EntA ps rs t) (hk : Keeps t t' ps.length)
-    (hd : ps.length < 4096) : EntA ps rs t' := by
+theorem entA_keep {ids : List Bool} {ps rs : List (List Nat)} {t t' : Buf} (h : EntA ids ps rs t) (hk : Keeps t t' ps.length)
+    (hd : ps.length < 4096) : EntA ids ps rs t' := by
   intro c hc
-  obtain ⟨a, ha, h0, hl, hp, hr, h1, h2, h3, h4, h5, h6⟩ := h c hc
+  obtain ⟨a, ha, h0, hl, hp, hr, h1, h2, h3, h4, h5, h6, h7⟩ := h c hc
   obtain ⟨hk1, hk2⟩ := hk
-  refine ⟨a, ha, by rw [hk2 c (by omega) (by omega)]; exact h0, by omega, hp, hr, by rw [hk2 a (by omega) (by omega)]; exact h1,
-    by rw [hk2 (a + 1) (by omega) (by omega)]; exact h2, fun j hj => ?_, fun j hj => ?_, h5, h6⟩
-  · rw [hk2 _ (by omega) (by omega)]; exact h3 j hj
-  · rw [hk2 _ (by omega) (by omega)]; exact h4 j hj
+  refine ⟨a, ha, by rw [hk2 c (by omega) (by omega) (by omega)]; exact h0, by omega, hp, hr, by rw [hk2 a (by omega) (by omega) (by omega)]; exact h1,
+    by rw [hk2 (a + 1) (by omega) (by omega) (by omega)]; exact h2, fun j hj => ?_, fun j hj => ?_, h5, h6,
+    by rw [hk2 (4096 + c) (by omega) (by omega) (by omega)]; exact h7⟩
+  · rw [hk2 _ (by omega) (by omega) (by omega)]; exact h3 j hj
+  · rw [hk2 _ (by omega) (by omega) (by omega)]; exact h4 j hj
 
-theorem keeps_app (t m : Buf) (d : Nat) : Keeps t (t ++ m) d := ⟨by simp, fun k hk _ => BufL.getD_app_left _ _ _ hk⟩
+theorem keeps_app (t m : Buf) (d : Nat) : Keeps t (t ++ m) d := ⟨by simp, fun k hk _ _ => BufL.getD_app_left _ _ _ hk⟩
 
-theorem keeps_set (t : Buf) (d : Nat) (w : UInt64) : Keeps t (t.set d w) d :=
-  ⟨by simp, fun k _ hkd => by rw [BufL.getD_set, ite_eq_right (by omega)]⟩
+theorem keeps_set (t : Buf) (d : Nat) (w g : UInt64) : Keeps t ((t.set d w).set (4096 + d) g) d :=
+  ⟨by simp, fun k _ hkd hkg => by rw [BufL.getD_set, ite_eq_right (by omega), BufL.getD_set, ite_eq_right (by omega)]⟩
 
 theorem keeps_trans {t t1 t2 : Buf} {d : Nat} (h1 : Keeps t t1 d) (h2 : Keeps t1 t2 d) : Keeps t t2 d :=
-  ⟨by have := h1.1; have := h2.1; omega, fun k hk hkd => by rw [h2.2 k (by have := h1.1; omega) hkd, h1.2 k hk hkd]⟩
+  ⟨by have := h1.1; have := h2.1; omega, fun k hk hkd hkg => by rw [h2.2 k (by have := h1.1; omega) hkd hkg, h1.2 k hk hkd hkg]⟩
 
 theorem g37_0 (e : UInt64) : g37 (u 0) e = e := rfl
 
@@ -86,32 +87,33 @@ theorem getD_map_range' (y : Buf) {p j : Nat} (hj : j < p) :
   simp [List.getD_eq_getElem?_getD, hj]
 
 /-- the table during the verify walk of def `d = |ps|`: its offset and header set, its unused flags appended -/
-theorem tab1 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.length < 4096) {p r : Nat}
-    (hp : p < 2 ^ 20) (f2 : Buf) :
-    let t1 := o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u p)) (u r)) f2 (u 0) (u p) (u 1)
-    t1 = t.set ps.length (u t.length) ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)) ∧
-    EntA ps rs t1 ∧ t1.length = t.length + 2 + p := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  have e : o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u p)) (u r)) f2 (u 0) (u p) (u 1) =
-      t.set ps.length (u t.length) ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)) := by
-    rw [o37_eq _ _ _ 0 p _ (by omega) (by omega) (by omega), bset_u t (by omega)]; simp [bpush]
+theorem tab1 {ids : List Bool} {ps rs : List (List Nat)} {t : Buf} (h : TInv ids ps rs t) (hd : ps.length < 4096) {p r : Nat}
+    (hp : p < 2 ^ 20) (f2 : Buf) (g : UInt64) :
+    let t1 := o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) g) (u p)) (u r)) f2 (u 0) (u p) (u 1)
+    t1 = (t.set ps.length (u t.length)).set (4096 + ps.length) g ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)) ∧
+    EntA ids ps rs t1 ∧ t1.length = t.length + 2 + p := by
+  obtain ⟨h1, h2, h3, h4, -⟩ := h
+  have e : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) g) (u p)) (u r)) f2 (u 0) (u p) (u 1) =
+      (t.set ps.length (u t.length)).set (4096 + ps.length) g ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)) := by
+    rw [o37_eq _ _ _ 0 p _ (by omega) (by omega) (by omega), bset_u t (by omega), show (4096 : UInt64) = u 4096 from rfl, u_add, bset_u _ (by omega)]; simp [bpush]
   refine ⟨e, ?_, by rw [e]; simp; omega⟩
   rw [e]
-  have hk : Keeps t (t.set ps.length (u t.length) ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)))
+  have hk : Keeps t ((t.set ps.length (u t.length)).set (4096 + ps.length) g ++ [u p, u r] ++ ((List.range' 0 p).map fun q => g37 (u 1) (f2.getD q 0)))
       ps.length := by
-    rw [List.append_assoc]; exact keeps_trans (keeps_set t _ _) (keeps_app _ _ _)
+    rw [List.append_assoc]; exact keeps_trans (keeps_set t _ _ _) (keeps_app _ _ _)
   exact entA_keep h4 hk hd
 
 /-- after the verify walk: the entry `[p, r, U, P, R]` of def `|ps|` -/
-theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.length < 4096) {P R : List Nat}
-    (hp : P.length < 2 ^ 20) (hr : R.length < 2 ^ 20) (hP2 : ∀ k ∈ P, k ≤ 2) (hR1 : ∀ k ∈ R, k ≤ 1) (f2 f3 v3 : Buf)
+theorem tab2 {ids : List Bool} {ps rs : List (List Nat)} {t : Buf} (h : TInv ids ps rs t) (hd : ps.length < 4096) {P R : List Nat}
+    (hp : P.length < 2 ^ 20) (hr : R.length < 2 ^ 20) (hP2 : ∀ k ∈ P, k ≤ 2) (hR1 : ∀ k ∈ R, k ≤ 1) (f2 f3 v3 : Buf) (b : Bool)
     (hf3 : ∀ q < P.length, f3.getD q 0 = u (P.getD q 0)) (hv3 : ∀ j < R.length, v3.getD j 0 = u (R.getD j 0)) :
-    TInv (ps ++ [P]) (rs ++ [R]) (o37 16777216 (o37 16777216
-      (o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u P.length)) (u R.length)) f2 (u 0) (u P.length) (u 1))
+    TInv (ids ++ [b]) (ps ++ [P]) (rs ++ [R]) (o37 16777216 (o37 16777216
+      (o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) (u (b2n b))) (u P.length)) (u R.length)) f2 (u 0) (u P.length) (u 1))
       f3 (u 0) (u P.length) (u 0)) v3 (u 0) (u R.length) (u 0)) := by
-  obtain ⟨e1, h4, hl1⟩ := tab1 (r := R.length) h hd hp f2
+  obtain ⟨e1, h4, hl1⟩ := tab1 (r := R.length) h hd hp f2 (u (b2n b))
   have h1 := h.1
-  generalize o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u P.length)) (u R.length)) f2 (u 0)
+  have hil := h.2.2.2.2
+  generalize o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) (u (b2n b))) (u P.length)) (u R.length)) f2 (u 0)
     (u P.length) (u 1) = t1 at e1 hl1 h4
   rw [o37_eq _ _ _ 0 _ _ (by omega) (by omega) (by omega), o37_eq _ _ _ 0 _ _ (by omega) (by omega) (by omega)]
   simp only [Nat.sub_zero, g37_0]
@@ -121,28 +123,34 @@ theorem tab2 {ps rs : List (List Nat)} {t : Buf} (h : TInv ps rs t) (hd : ps.len
   have lR : R'.length = R.length := by rw [← hR']; simp
   have hT := h.2.1
   have hk : Keeps t1 (t1 ++ P' ++ R') ps.length := by rw [List.append_assoc]; exact keeps_app _ _ _
-  refine ⟨by simp [h1], by simp; omega, by simp; rw [hl1]; have := h.2.2.1; rw [Nat.add_mul]; omega, fun c hc => ?_⟩
+  refine ⟨by simp [h1], by simp; omega, by simp; rw [hl1]; have := h.2.2.1; rw [Nat.add_mul]; omega, fun c hc => ?_, by simp [hil]⟩
   simp only [List.length_append, List.length_singleton] at hc
   by_cases hcd : c < ps.length
   · obtain ⟨a, ha, rest⟩ := entA_keep h4 hk hd c hcd
     have ep : (ps ++ [P]).getD c [] = ps.getD c [] := by simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hcd]
     have er : (rs ++ [R]).getD c [] = rs.getD c [] := by
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show c < rs.length by omega)]
-    rw [ep, er]; exact ⟨a, ha, rest⟩
+    have ei : (ids ++ [b]).getD c false = ids.getD c false := by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show c < ids.length by omega)]
+    rw [ep, er, ei]; exact ⟨a, ha, rest⟩
   · have hc' : c = ps.length := by omega
     subst hc'
     have ep : (ps ++ [P]).getD ps.length [] = P := by simp
     have er : (rs ++ [R]).getD ps.length [] = R := by rw [h1]; simp
-    rw [ep, er]
+    have ei : (ids ++ [b]).getD ps.length false = b := by rw [← hil]; simp
+    rw [ep, er, ei]
     have g0 : t1.getD ps.length 0 = u t.length := by
-      rw [e1, List.append_assoc, BufL.getD_app_left _ _ _ (by simp; omega), BufL.getD_set, ite_eq_left ⟨rfl, by omega⟩]
+      rw [e1, List.append_assoc, BufL.getD_app_left _ _ _ (by simp; omega), BufL.getD_set, ite_eq_right (by omega), BufL.getD_set, ite_eq_left ⟨rfl, by omega⟩]
+    have gI : t1.getD (4096 + ps.length) 0 = u (b2n b) := by
+      rw [e1, List.append_assoc, BufL.getD_app_left _ _ _ (by simp; omega), BufL.getD_set, ite_eq_left ⟨rfl, by simp; omega⟩]
     have gL : t1.getD t.length 0 = u P.length := by
       rw [e1, List.append_assoc]
       simp
     have gL1 : t1.getD (t.length + 1) 0 = u R.length := by
       rw [e1, List.append_assoc]
       simp
-    refine ⟨t.length, h.2.1, ?_, by simp; omega, hp, hr, ?_, ?_, fun j hj => ?_, fun j hj => ?_, hP2, hR1⟩
+    refine ⟨t.length, h.2.1, ?_, by simp; omega, hp, hr, ?_, ?_, fun j hj => ?_, fun j hj => ?_, hP2, hR1,
+      by rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact gI⟩
     · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact g0
     · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact gL
     · rw [List.append_assoc, BufL.getD_app_left _ _ _ (by omega)]; exact gL1
@@ -192,20 +200,24 @@ namespace OwnP
 open C OwnSpec ParSpec
 
 /-- the verify side between defs: cursor `i`, defs done `|ps|`, table -/
-def VInv (x : Buf) (ps rs : List (List Nat)) (a b c t : Buf) (i : Nat) : Prop :=
+def VInv (x : Buf) (ids : List Bool) (ps rs : List (List Nat)) (a b c t : Buf) (i : Nat) : Prop :=
   16 ≤ a.length ∧ a.length < 2 ^ 62 ∧ bget a 0 = u i ∧ bget a 1 = 0 ∧ bget a 13 = u ps.length ∧ ps.length ≤ 4096 ∧
-  b.length < 2 ^ 62 ∧ c.length < 2 ^ 62 ∧ x.length < 2 ^ 40 ∧ TInv ps rs t
+  b.length < 2 ^ 62 ∧ c.length < 2 ^ 62 ∧ x.length < 2 ^ 40 ∧ TInv ids ps rs t
 
 def WFD (d : DefA) : Prop := d.npw < 2 ^ 64 ∧ d.nslots < 2 ^ 64 ∧ d.nres < 2 ^ 64 ∧ WFB d.body
 
-theorem defOk_eq (ps rs : List (List Nat)) (K : List Nat) (d : DefA) (h1 : K.length = d.nslots) (h2 : d.npw ≤ d.nslots) :
-    defOk ps rs K d = (rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate d.nslots false) d.body).bind
+theorem defOk_eq (ids : List Bool) (ps rs : List (List Nat)) (K : List Nat) (d : DefA) (h1 : K.length = d.nslots) (h2 : d.npw ≤ d.nslots) :
+    defOk ids ps rs K d = (rootR ⟨ps, rs, K, d.npw, none, ids⟩ (List.replicate d.nslots false) d.body).bind
       fun k => if k.length = d.nres then some k else none := by
   unfold defOk; rw [ite_eq_left ⟨h1, h2⟩]; simp only; congr 1
 
-theorem rt_of' {x t : Buf} {ps rs : List (List Nat)} {K : List Nat} {npw : Nat} (h1 : ps.length = rs.length)
-    (hd : ps.length < 4096) (hl : t.length < 2 ^ 40) (hE : EntA ps rs t) : RT ⟨x, t, ps, rs, K, npw, none⟩ :=
+theorem rt_of' {x t : Buf} {ids : List Bool} {ps rs : List (List Nat)} {K : List Nat} {npw : Nat} (hi : ids.length ≤ ps.length) (h1 : ps.length = rs.length)
+    (hd : ps.length < 4096) (hl : t.length < 2 ^ 40) (hE : EntA ids ps rs t) : RT ⟨x, t, ps, rs, K, npw, none, ids, hi⟩ :=
   ⟨h1, hd, hl, fun c hc => by obtain ⟨a, -, rest⟩ := hE c hc; exact ⟨a, rest⟩⟩
+
+theorem xor_beq (a b : UInt64) : ((a ^^^ b) == 0) = (a == b) := by
+  rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, ← UInt64.toBitVec_inj]
+  exact BitVec.xor_eq_zero_iff
 
 theorem u_toNat_self (y : UInt64) : u y.toNat = y := UInt64.ofNat_toNat
 
@@ -219,11 +231,45 @@ local macro "fuel_hide" : tactic => `(tactic| (generalize hFo35 : o35 = Fo35; ge
 set_option hygiene false in
 local macro "fuel_show" : tactic => `(tactic| (subst hFo35 hFo36 hFo37 hFo42 hFo22))
 
-theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI : VInv x ps rs a b c t i) {d : DefA}
+/-- the flag of def `d` in the table: its body is exactly its parameters -/
+theorem id_flag {x : Buf} {i : Nat} {d : DefA} {rest : List UInt64} (hx : x.drop i = d.ser ++ rest) (wp : d.npw < 2 ^ 64)
+    (wb : WFB d.body) (hx40 : x.length < 2 ^ 40) :
+    (if (((bget x (u i + 6) ^^^ 2) ||| bget x (u i + 7)) ||| (bget x (u i + 8) ^^^ u d.npw)) == 0 then 1 else k0) = u (b2n (isId d)) := by
+  have hxl := drop_len hx (by simp [DefA.ser])
+  have hxb : x.drop (i + 6) = d.body.ser ++ ([21] ++ rest) := by
+    have := drop_hdr (x := x) (i := i) (hdr := [20, d.id.toUInt64, d.npw.toUInt64, d.nslots.toUInt64, d.kind.toUInt64,
+      d.nres.toUInt64]) (l := d.body.ser) (rest := [21] ++ rest) (by rw [hx]; simp [DefA.ser]) rfl
+    simpa using this
+  have hp := ser_pos d.body
+  simp only [DefA.ser, List.length_append, List.length_cons] at hxl
+  have e6 : bget x (u i + 6) = d.body.ser.getD 0 0 := by
+    rw [show (6 : UInt64) = u 6 from rfl, u_add, show i + 6 = i + 6 + 0 from rfl, xw hxb hp (by omega)]
+  cases hb : d.body with
+  | loc s w =>
+    rw [hb] at hxb e6 wb hxl
+    have e7 : bget x (u i + 7) = u s := by
+      rw [show (7 : UInt64) = u 7 from rfl, u_add, show i + 7 = i + 6 + 1 from rfl, xw hxb (by simp [Nd.ser]) (by omega)]; simp [Nd.ser]; rfl
+    have e8 : bget x (u i + 8) = u w := by
+      rw [show (8 : UInt64) = u 8 from rfl, u_add, show i + 8 = i + 6 + 2 from rfl, xw hxb (by simp [Nd.ser]) (by omega)]; simp [Nd.ser]; rfl
+    simp only [WFB, WFN] at wb
+    rw [e6, e7, e8]
+    have x2 : ((Nd.loc s w).ser.getD 0 0 ^^^ 2 : UInt64) = 0 := by simp [Nd.ser]
+    rw [x2, or0, or0, show ((0 : UInt64) == 0) = true from rfl, Bool.true_and, xor_beq, u_beq wb.2 wp,
+      show (0 : UInt64) = u 0 from rfl, u_beq wb.1 (by omega)]
+    unfold isId; rw [hb]
+    cases s with
+    | zero => by_cases hw : w = d.npw <;> simp [hw, b2n] <;> rfl
+    | succ s => simp [b2n]; rfl
+  | _ =>
+    rw [hb] at e6
+    have h1 : ((bget x (u i + 6) ^^^ 2) == 0) = false := by rw [e6]; simp only [Nd.ser, List.getD_cons_zero]; decide
+    rw [or0, or0, h1]; unfold isId; rw [hb]; rfl
+
+theorem o38_ok {x s f v a b c t h : Buf} {ids : List Bool} {ps rs : List (List Nat)} {i : Nat} (hI : VInv x ids ps rs a b c t i) {d : DefA}
     {rest : List UInt64} (hx : x.drop i = d.ser ++ rest) (hw : WFD d)
     (hok : bget (o38 x s f v a b c t h).2.2.2.1 1 ≠ 1) :
-    ∃ K R, defOk ps rs K d = some R ∧ (∀ k ∈ K, k ≤ 2) ∧
-      VInv x (ps ++ [K.take d.npw]) (rs ++ [R]) (o38 x s f v a b c t h).2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.1
+    ∃ K R, defOk ids ps rs K d = some R ∧ (∀ k ∈ K, k ≤ 2) ∧
+      VInv x (ids ++ [isId d]) (ps ++ [K.take d.npw]) (rs ++ [R]) (o38 x s f v a b c t h).2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.1
         (o38 x s f v a b c t h).2.2.2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.2.2 (i + d.ser.length) := by
   obtain ⟨hl, hl2, h0, h1, h13, hps, hb, hc, hx40, hT⟩ := hI
   obtain ⟨wp, wn, wr, wb⟩ := hw
@@ -234,12 +280,14 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
     rw [show (3 : UInt64) = u 3 from rfl, u_add, xw hx (k := 3) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
   have x5 : bget x (u i + 5) = u d.nres := by
     rw [show (5 : UInt64) = u 5 from rfl, u_add, xw hx (k := 5) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
+  have xg : (if (((bget x (u i + 6) ^^^ 2) ||| bget x (u i + 7)) ||| (bget x (u i + 8) ^^^ u d.npw)) == 0 then 1 else k0) = u (b2n (isId d)) :=
+    id_flag hx wp wb hx40
   have e5 : ∀ {y : Buf}, 16 ≤ y.length → bget (o5 y) 1 = 1 := fun h => err_o5 (by omega)
   generalize hO : o38 x s f v a b c t h = O at hok ⊢
   unfold o38 at hO
   rw [h0] at hO
   revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
-  rw [x2, x3, x5, h13] at hO
+  rw [x2, x3, x5, h13, xg] at hO
   have c1 : ((1048575 : UInt64) < u d.npw) = (1048575 < d.npw) := u_lt' (a := 1048575) (by omega) wp
   have c2 : ((1048575 : UInt64) < u d.nslots) = (1048575 < d.nslots) := u_lt' (a := 1048575) (by omega) wn
   have c3 : ((1048575 : UInt64) < u d.nres) = (1048575 < d.nres) := u_lt' (a := 1048575) (by omega) wr
@@ -270,7 +318,7 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
   obtain ⟨s2, f0, v2⟩ := Z
   revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
   generalize o50 16777216 f0 (u d.npw) (u d.nslots) = f2 at hO
-  generalize hT1 : o37 16777216 (bpush (bpush (bset t (u ps.length) (bsize t)) (u d.npw)) (u d.nres)) f2 0 (u d.npw) 1
+  generalize hT1 : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (bsize t)) (4096 + u ps.length) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) f2 0 (u d.npw) 1
     = T1 at hO
   generalize hB1 : o42 2097152 b f2 0 (u d.nslots) = B1 at hO
   generalize hA1 : bset (bset (bset (bset a 1 0) 2 (u d.npw)) 6 (u d.nslots)) 12 (u i + 6) = A1 at hO
@@ -283,8 +331,8 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
   have hK2 : ∀ k ∈ K, k ≤ 2 := by
     intro k hk; rw [← hK] at hk; simp at hk; obtain ⟨q, -, rfl⟩ := hk; exact cl_le _
   -- the table during verify
-  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) f2
-  have hT1u : o37 16777216 (bpush (bpush (bset t (u ps.length) (u t.length)) (u d.npw)) (u d.nres)) f2 (u 0) (u d.npw) (u 1)
+  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) f2 (u (b2n (isId d)))
+  have hT1u : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) f2 (u 0) (u d.npw) (u 1)
       = T1 := hT1
   rw [hT1u] at e1 hE1 hl1
   have hTl := hT.2.2.1
@@ -299,7 +347,7 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
   have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [BufL.bget_bset, la]; omega
   have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [BufL.bget_bset, la]; rfl
   have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [BufL.bget_bset, h13]
-  let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none⟩
+  let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none, ids, by have := hT.2.2.2.2; omega⟩
   have hPre : Pre W A1 B1 c (i + 6) := by
     refine ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hc, ?_, by simp [W, hKl]; omega, by simp [W, hKl]; omega,
       hK2, hx40, by omega⟩
@@ -312,7 +360,7 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
     · rw [h42.1]; omega
     · intro q hq; change q < K.length at hq; change B1.getD q 0 = u (K.getD q 0); rw [hKl] at hq
       rw [h42.2, ite_eq_left ⟨by omega, by omega⟩, ite_eq_left hq, hKv q hq, u_toNat_self]
-    · exact rt_of' hT.1 hd (by omega) hE1
+    · exact rt_of' _ hT.1 hd (by omega) hE1
   have hxb : x.drop (i + 6) = d.body.ser ++ ([21] ++ rest) := by
     have := drop_hdr (x := x) (i := i) (hdr := [20, d.id.toUInt64, d.npw.toUInt64, d.nslots.toUInt64, d.kind.toUInt64,
       d.nres.toUInt64]) (l := d.body.ser) (rest := [21] ++ rest) (by rw [hx]; simp [DefA.ser]) rfl
@@ -338,15 +386,15 @@ theorem o38_ok {x s f v a b c t h : Buf} {ps rs : List (List Nat)} {i : Nat} (hI
     · omega
   rw [ite_eq_left (by simp [hr])] at hO
   subst hO
-  have hroot' : rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate d.nslots false) d.body = some ks := by
+  have hroot' : rootR ⟨ps, rs, K, d.npw, none, ids⟩ (List.replicate d.nslots false) d.body = some ks := by
     have := hroot
-    change rootR ⟨ps, rs, K, d.npw, none⟩ (List.replicate K.length false) d.body = some ks at this
+    change rootR ⟨ps, rs, K, d.npw, none, ids⟩ (List.replicate K.length false) d.body = some ks at this
     rw [hKl] at this; exact this
   refine ⟨K, ks, ?_, hK2, ?_⟩
-  · rw [defOk_eq ps rs K d hKl (by omega), hroot']; simp [hr]
+  · rw [defOk_eq ids ps rs K d hKl (by omega), hroot']; simp [hr]
   have hPl : (K.take d.npw).length = d.npw := by simp; omega
   have h2 := tab2 hT hd (P := K.take d.npw) (R := ks) (by omega) (by omega)
-    (fun k hk => hK2 k (List.mem_of_mem_take hk)) pk1 f2 f3 v3
+    (fun k hk => hK2 k (List.mem_of_mem_take hk)) pk1 f2 f3 v3 (isId d)
     (fun q hq => by
       rw [hPl] at hq
       have := pK q (by show q < K.length; omega)
@@ -371,12 +419,12 @@ end OwnP
 namespace OwnP
 open C OwnSpec ParSpec
 
-theorem o39_ok (w : Buf) : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ps rs : List (List Nat)) (i : Nat),
-    VInv x ps rs a b c t i → x.drop i = ds.flatMap DefA.ser → (∀ d ∈ ds, WFD d) → o39 n x s f v a b c t w = 1 →
-    ∃ Ks, progOk ps rs Ks ds = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
-  | _, 0, x, s, f, v, a, b, c, t, ps, rs, i, _, _, _, h => by simp [o39] at h
-  | [], n + 1, x, s, f, v, a, b, c, t, ps, rs, i, hI, hx, _, _ => ⟨[], by simp [progOk], by simp⟩
-  | d :: ds, n + 1, x, s, f, v, a, b, c, t, ps, rs, i, hI, hx, hw, h => by
+theorem o39_ok (w : Buf) : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ids : List Bool) (ps rs : List (List Nat)) (i : Nat),
+    VInv x ids ps rs a b c t i → x.drop i = ds.flatMap DefA.ser → (∀ d ∈ ds, WFD d) → o39 n x s f v a b c t w = 1 →
+    ∃ Ks, progI ids ps rs Ks ds = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
+  | _, 0, x, s, f, v, a, b, c, t, ids, ps, rs, i, _, _, _, h => by simp [o39] at h
+  | [], n + 1, x, s, f, v, a, b, c, t, ids, ps, rs, i, hI, hx, _, _ => ⟨[], by simp [progI], by simp⟩
+  | d :: ds, n + 1, x, s, f, v, a, b, c, t, ids, ps, rs, i, hI, hx, hw, h => by
     have hI' := hI
     obtain ⟨hl, -, h0, h1, -, -, -, -, hx40, -⟩ := hI'
     have hx' : x.drop i = d.ser ++ ds.flatMap DefA.ser := by rw [hx]; simp
@@ -397,20 +445,20 @@ theorem o39_ok (w : Buf) : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf
         · rename_i hk; exact fun e => hk (beq_iff_eq.2 e)
     obtain ⟨K, R, hd, hK, hI2⟩ := o38_ok (rest := ds.flatMap DefA.ser) hI hx' (hw d (by simp)) (by rw [hO]; exact hok)
     rw [hO] at hI2
-    obtain ⟨Ks, hp, hk⟩ := o39_ok w ds n x O.1 O.2.1 O.2.2.1 O.2.2.2.1 O.2.2.2.2.1 O.2.2.2.2.2.1 O.2.2.2.2.2.2 _ _ _ hI2
+    obtain ⟨Ks, hp, hk⟩ := o39_ok w ds n x O.1 O.2.1 O.2.2.1 O.2.2.2.1 O.2.2.2.2.1 O.2.2.2.2.2.1 O.2.2.2.2.2.2 _ _ _ _ hI2
       (by rw [← List.drop_drop, hx', List.drop_left]) (fun d' hd' => hw d' (by simp [hd'])) h
     refine ⟨K :: Ks, ?_, ?_⟩
-    · simp only [progOk, hd]; exact hp
+    · simp only [progI, hd]; exact hp
     · intro K' hK'; simp at hK'; rcases hK' with rfl | hK'
       · exact hK
       · exact hk K' hK'
 
 theorem o40_16 : o40 64 bnew 16 = List.replicate 16 0 := by decide
 
-theorem t0_len : (o40 4096 bnew 4096).length = 4096 := by
-  obtain ⟨h1, h2, -⟩ := o40_ge 4096 bnew 4096 (by omega) (by simp [bnew]) (by simp [bnew])
+theorem t0_len : (o40 8192 bnew 8192).length = 8192 := by
+  obtain ⟨h1, h2, -⟩ := o40_ge 8192 bnew 8192 (by omega) (by simp [bnew]) (by simp [bnew])
   simp only [bnew, List.length_nil] at h1 h2
-  show (o40 4096 [] (u 4096)).length = 4096; omega
+  show (o40 8192 [] (u 8192)).length = 8192; omega
 
 /-- the runs `o47`: accepted (1) means that one run accepted; when the fuel is used up, the answer is 0 (refused) -/
 theorem o47_run (x : Buf) : ∀ (n : Nat) (h : Buf), o47 n x h = 1 → ∃ w, bget (o48 x w) 0 = 1
@@ -446,9 +494,9 @@ theorem o41_sound (p : List DefA) (hw : ∀ d ∈ p, WFD d) (hlen : (serialize p
   simp only [c40, hsz, ↓reduceIte] at hr
   obtain ⟨w, hr⟩ := o47_run _ _ _ hr
   rw [o48, show ∀ k : UInt64, bget (bpush bnew k) 0 = k from fun _ => rfl] at hr
-  refine o39_ok w p _ _ _ _ _ _ _ _ _ [] [] 1 ?_ (by simp [serialize]) hw hr
+  refine o39_ok w p _ _ _ _ _ _ _ _ _ [] [] [] 1 ?_ (by simp [serialize]) hw hr
   refine ⟨?_, ?_, ?_, ?_, ?_, by simp, by simp [bnew], by simp [bnew], hsz, ⟨rfl, by rw [t0_len]; omega, by rw [t0_len]; simp,
-    fun c hc => by simp at hc⟩⟩
+    fun c hc => by simp at hc, rfl⟩⟩
   all_goals rw [o40_16]; decide
 
 end OwnP

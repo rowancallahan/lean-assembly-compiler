@@ -374,11 +374,11 @@ theorem sim_root {W : WCx} (hsR : W.sR = none) {b : Nd} (hb : WFN b) (hnl : ∀ 
     | ite _ a b t e =>
       exact sim_ite (sim_all W a hb.1) (sim_all W b hb.2.1) (sim_all W t hb.2.2.1) (sim_all W e hb.2.2.2) hSt hp hSI hx
     | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (fun cs he => by subst he; exact sim_allL W cs hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hSI hx
-    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp (by rw [hΦ]; intro _ _ Φ0 r h; simp at h) hSI hx
-    | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hSI hb.1 hx
+    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp (by rw [hΦ]; intro Φ0 r h; simp at h) hSI hx
+    | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hSI hb.1 (by rw [hΦ]; intro Φ0 r h; simp at h) hx
     | prim _ as => exact sim_prim (sim_allL W as hb.2.2) hSt hp hSI hb.1 hb.2.1 hx
     | loop z st => exact absurd rfl (hnl z st)
-    | cont e => exact sim_cont (sim_all W e hb) (fun cs he => by subst he; exact sim_allL W cs hb) hSt hp hSI hx
+    | cont e => exact sim_cont (sim_one W e hb) hSt hp hSI hx
   apply reach_mono hd
   intro σ ⟨F', en, hc, hσ⟩
   refine ⟨F', en, fun F'' ks htr => ?_, hσ⟩
