@@ -1,0 +1,378 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Runs
+/-! # Theorem 1, up to the cells: after any keys the loop shows the rows of `shown` -/
+namespace Step
+/-- the state that start/loop.h begins with -/
+def start (c r : UInt8) : List UInt8 := [c, r, 0, 5, 0, 0, 0, 0, 0, 0] ++ List.replicate (r.toNat * (2 * c.toNat + 4)) 0
+/-- the output block when the first key is wanted; `n`: rounds enough -/
+def begun (D : Disk) (n : Nat) (c r : UInt8) : List UInt8 := arounds D n (call [] (start c r))
+/-- a key, and around until the next one is wanted -/
+def pressed (D : Disk) (n : Nat) (o : List UInt8) (k : UInt8) : List UInt8 := arounds D n (call [k] (state o))
+def play (D : Disk) (n : Nat) (c r : UInt8) (ks : List Event) : List UInt8 := ks.foldl (pressed D n) (begun D n c r)
+/-- the last `z` bytes -/
+def last (z : Nat) (l : List UInt8) : List UInt8 := l.drop (l.length - z)
+def blank (s : Screen) : List UInt8 := List.replicate (s.rows * (2 * s.cols + 4)) 0
+/-- the rows of cells that must be on the screen: the last ones of all lines; at first the screen is empty -/
+def gridOf (s : Screen) (ls : List Line) : List UInt8 := last (s.rows * (2 * s.cols + 4)) (blank s ++ rowsBytes s.cols ls)
+
+theorem last_len (z : Nat) (l : List UInt8) (h : z ≤ l.length) : (last z l).length = z := by simp [last]; omega
+theorem last_last (z : Nat) (a b : List UInt8) (h : z ≤ a.length) : last z (last z a ++ b) = last z (a ++ b) := by
+  unfold last; simp only [List.length_append, List.length_drop, List.drop_append, List.drop_drop]
+  congr 1
+  · congr 1; omega
+  · congr 1; omega
+theorem blank_len (s : Screen) (ls : List Line) : s.rows * (2 * s.cols + 4) ≤ (blank s ++ rowsBytes s.cols ls).length := by simp [blank]
+theorem gridOf_len (s : Screen) (ls : List Line) : (gridOf s ls).length = s.rows * (2 * s.cols + 4) := last_len _ _ (blank_len s ls)
+
+/-! ## Sizes -/
+theorem fold_short (n : Nat) (bar : Bar) (cs : List Cell) : (fold n bar cs).length ≤ cs.length + 1 := by
+  fun_induction fold n bar cs with
+  | case1 c h ih => simp at ih ⊢; omega
+  | case2 c h => simp
+theorem draw_short (t : Text) : ∀ p, (draw p t).length ≤ 8 * t.length := by
+  induction t with
+  | nil => intro p; simp [draw]
+  | cons b t ih =>
+    intro p; rw [draw_cons, List.length_append]; have := ih (p + (group p b (t.any (· ≠ 32))).length)
+    have hg : (group p b (t.any (· ≠ 32))).length ≤ 8 := by
+      unfold group; split
+      · simp
+      · simp only [dims, List.length_map, marks]; split
+        · rw [show txt ">" = [62] by decide]; simp
+        · split
+          · decide
+          · split
+            · decide
+            · rw [show txt "\\x" = [92, 120] by decide]; simp
+    simp only [List.length_cons]; omega
+theorem rowsBytes_len (n : Nat) (hn : 0 < n) (hn' : n ≤ 253) (ls : List Line) : (rowsBytes n ls).length ≤ 510 * (ls.map fun l => l.cells.length + 1).sum := by
+  induction ls with
+  | nil => simp [rowsBytes]
+  | cons l ls ih =>
+    have h1 := rows_len n hn l.bar l.cells; have h2 := fold_short n l.bar l.cells
+    have h3 : (2 * n + 4) * (fold n l.bar l.cells).length ≤ 510 * (l.cells.length + 1) := Nat.mul_le_mul (by omega) h2
+    simp only [rowsBytes, List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons] at ih ⊢; omega
+/-- the cells of an answer are few -/
+def weight (ls : List Line) : Nat := (ls.map fun l => l.cells.length + 1).sum
+theorem weight_append (a b : List Line) : weight (a ++ b) = weight a + weight b := by simp [weight]
+theorem fit_weight (s : Screen) (hs : 0 < s.cols) (hc : s.cols ≤ 253) (N : Nat) (ls : List Line) : ∀ n, ls.length ≤ N → (ls.map Line.size).sum ≤ N → N < 1000000 → weight (fit s n ls) ≤ 254 * n + 40 := by
+  induction ls with
+  | nil => intro n _ _ _; simp [fit, weight]
+  | cons l ls ih =>
+    intro n h1 h2 h3; rw [fit]; split
+    · rename_i h
+      simp only [List.length_cons, List.map_cons, List.sum_cons] at h1 h2
+      have := ih (n - (l.rows s).length) (by omega) (by omega) h3
+      have k : l.cells.length + 1 ≤ 254 * (l.rows s).length := by
+        rw [Line.rows, fold_rows _ hs]; split
+        · omega
+        · have a1 := Nat.div_add_mod (l.cells.length - 1) s.cols; have a2 := Nat.mod_lt (l.cells.length - 1) hs
+          have a3 : s.cols * ((l.cells.length - 1) / s.cols) ≤ 253 * ((l.cells.length - 1) / s.cols) := Nat.mul_le_mul_right _ hc
+          omega
+      simp only [weight, List.map_cons, List.sum_cons] at this ⊢; omega
+    · have d1 := digits_len 6 (ls.length + 1) (by simp at h1; omega); have d2 := digits_len 6 ((l :: ls).map Line.size).sum (by omega)
+      have d3 : ∀ n, Typed (digits n) := fun n b hb => by have := digits_plain n b hb; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
+      have r1 : Typed (txt " more lines, ") := by unfold Typed; decide
+      have r2 : Typed (txt " bytes") := by unfold Typed; decide
+      have : Typed (digits (ls.length + 1) ++ txt " more lines, " ++ digits ((l :: ls).map Line.size).sum ++ txt " bytes") := by
+        intro b hb; simp only [List.mem_append] at hb; rcases hb with ((hb | hb) | hb) | hb
+        · exact d3 _ b hb
+        · exact r1 b hb
+        · exact d3 _ b hb
+        · exact r2 b hb
+      show (draw 0 (digits (ls.length + 1) ++ txt " more lines, " ++ digits ((l :: ls).map Line.size).sum ++ txt " bytes")).length + 1 + 0 ≤ _
+      rw [typed_len _ this]; simp only [List.length_append, show (txt " more lines, ").length = 13 by decide, show (txt " bytes").length = 6 by decide]; omega
+/-- what `run` can give: a short error, or an output within the limit and short words about statuses -/
+theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, c.tool.length ≤ W ∧ (∀ w ∈ c.args, w.length ≤ W) ∧ ∀ p, c.file = some p → p.length ≤ W) : ∀ before : Option Text, (before.getD []).length ≤ limit →
+    match run D before cs with | .error e => e.length ≤ W + 60 | .ok (out, said) => out.length ≤ limit ∧ said.length ≤ 10 * cs.length := by
+  have k : sayTools.length = 52 ∧ sayFile.length = 26 ∧ sayInput.length = 32 ∧ sayBig.length = 24 := by decide
+  have rd1 : ∀ room p e, _root_.read D room p = .error e → e.length ≤ p.length + 60 := by
+    intro room p e h; unfold _root_.read at h; split at h
+    · simp at h; subst h; simp; omega
+    · split at h <;> simp at h; subst h; simp; omega
+  have fl : ∀ (l : List Text) room e, files D room l = .error e → (∀ w ∈ l, w.length ≤ W) → e.length ≤ W + 60 := by
+    intro l; induction l with
+    | nil => intro room e h; simp [files] at h
+    | cons w l ih =>
+      intro room e h hl; rw [files_cons] at h; split at h
+      · rename_i e' h'; simp at h; subst h; have := rd1 _ _ _ h'; have := hl w (by simp); omega
+      · split at h
+        · rename_i e' h'; simp at h; subst h; exact ih _ _ h' fun w hw => hl w (by simp [hw])
+        · simp at h
+  induction cs with
+  | nil => intro before h; rw [run]; exact ⟨h, by simp⟩
+  | cons c cs ih =>
+    intro before h; obtain ⟨w1, w2, w3⟩ := hW c (by simp)
+    have err : ∀ e, run1 D before c = .error e → e.length ≤ W + 60 := by
+      intro e h; rw [run1_eq] at h
+      have r1 : ∀ inp, rest1 D inp c = .error e → e.length ≤ W + 60 := by
+        intro inp h; unfold rest1 at h; split at h
+        · rename_i e' h'; simp at h; subst h
+          split at h'
+          · split at h'
+            · cases inp <;> simp [Except.map] at h'; subst h'; simp; omega
+            · cases hf : files D limit c.args with
+              | error e2 => rw [hf] at h'; simp [Except.map] at h'; subst h'; exact fl _ _ _ hf w2
+              | ok fs => rw [hf] at h'; simp [Except.map] at h'
+          · split at h'
+            · simp at h'
+            · cases inp <;> simp at h'; subst h'; simp; omega
+        · split at h <;> simp at h; subst h; simp; omega
+      split at h
+      · simp at h; subst h; simp; omega
+      · split at h
+        · exact r1 _ h
+        · rename_i p hp; split at h
+          · rename_i e' h'; simp at h; subst h; have := rd1 _ _ _ h'; have := w3 p hp; omega
+          · exact r1 _ h
+    rw [run_cons]
+    cases hR : run1 D before c with
+    | error e => exact err e hR
+    | ok R =>
+      obtain ⟨st, out⟩ := R; obtain ⟨o1, o2⟩ := run1_ok D before c st out hR
+      have w := (word1_ok c.tool o2 st [] ⟨by simp, by simp⟩).2
+      have := ih (fun c hc => hW c (by simp [hc])) (some out) o1
+      dsimp only
+      cases hL : run D (some out) cs with
+      | error e => rw [hL] at this; exact this
+      | ok R => obtain ⟨l, sd⟩ := R; rw [hL] at this; exact ⟨this.1, by simp only [List.length_append, List.length_cons]; have := this.2; omega⟩
+/-- the tape of a line is short, and has few items -/
+theorem tape_small (l : Text) : ∀ (n : Nat) (x : List UInt8) (i e s : UInt64) (o : List UInt8), Seg x i e l → rd x e = 0 → Letters l →
+    (tape n x i s o).length ≤ o.length + 2 * l.length ∧ (tape n x i s o).countP (· < 4) ≤ o.countP (· < 4) + l.length := by
+  induction l with
+  | nil => intro n x i e s o h h0 _; have : tape n x i s o = o := by cases n <;> simp [tape, h.nil_eq, h0]
+           rw [this]; simp
+  | cons b l ih =>
+    intro n x i e s o h h0 hl; obtain ⟨_, h2, h3, _⟩ := h.cons
+    cases n with
+    | zero => simp [tape]
+    | succ n =>
+      have hb := hl b (by simp)
+      have hb0 : ¬ (b.toUInt64 == 0) = true := by simp [zero8]; intro z; subst z; exact absurd hb (by decide)
+      have hb4 : ¬ b < 4 := by rw [UInt8.lt_iff_toNat_lt]; have := UInt8.le_iff_toNat_le.1 hb; simp at this ⊢; omega
+      have go := fun s o => ih n x (i + 1) e s o h3 h0 fun c hc => hl c (by simp [hc])
+      have one : ∀ k : UInt64, ([k.toUInt8].countP (· < 4)) ≤ 1 := fun k => List.countP_le_length
+      rw [tape]; simp only [h2]; rw [if_neg hb0]
+      simp only [List.length_cons]
+      split <;> split
+      · have := go (next s b.toUInt64) (put (put o (s >>> 3)) b.toUInt64); have := one (s >>> 3)
+        simp [put, List.countP_append, List.countP_cons, hb4] at *; omega
+      · have := go (next s b.toUInt64) (put o (s >>> 3)); have := one (s >>> 3)
+        simp [put, List.countP_append] at *; omega
+      · have := go (next s b.toUInt64) (put o b.toUInt64)
+        simp [put, List.countP_append, List.countP_cons, hb4] at *; omega
+      · have := go (next s b.toUInt64) o; omega
+theorem tape_count (cs : List ICmd) : cs.length + (cs.map fun c => c.items.length).sum ≤ (tapeOf cs).countP (· < 4) := by
+  have items : ∀ its : List (Bool × Text), its.length ≤ (encItems its).countP (· < 4) := by
+    intro its; induction its with
+    | nil => simp
+    | cons i its ih => obtain ⟨f, w⟩ := i; simp only [encItems, List.flatMap_cons, List.countP_append, List.countP_cons, List.length_cons] at ih ⊢; cases f <;> simp <;> omega
+  induction cs with
+  | nil => simp
+  | cons c cs ih => simp only [tapeOf, List.flatMap_cons, List.countP_append, ICmd.enc, List.cons_append, List.countP_cons, List.length_cons, List.map_cons, List.sum_cons] at ih ⊢; have := items c.items; simp; omega
+theorem cmds_ok {cs : List ICmd} (h : Cmds cs) (h1 : (tapeOf cs).length ≤ 400) (h2 : (tapeOf cs).countP (· < 4) ≤ 200) : ∀ c ∈ cs, Ok c ∧ c.tool.length ≤ 400 ∧ ∀ i ∈ c.items, i.2.length ≤ 400 := by
+  intro c hc
+  have hn := tape_count cs
+  have h3 : c.items.length ≤ (cs.map fun c => c.items.length).sum := by obtain ⟨u, r, q⟩ := List.append_of_mem hc; rw [q]; simp; omega
+  have h4 : c.enc.length ≤ (tapeOf cs).length := by obtain ⟨u, r, q⟩ := List.append_of_mem hc; rw [q]; simp [tapeOf]; omega
+  have h5 : c.enc.length = 1 + c.tool.length + (encItems c.items).length := by simp [ICmd.enc]; omega
+  refine ⟨⟨fun b hb => h.letters c hc c.tool (by simp) b hb, fun i hi b hb => h.letters c hc i.2 (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := (·.2)) hi)) b hb, ?_, by omega, by omega⟩, by omega, fun i hi => ?_⟩
+  · cases cs with
+    | nil => simp at hc
+    | cons c' cs => rcases List.mem_cons.1 hc with q | q
+                    · rw [q]; exact h.first c' (by simp)
+                    · have := h.others c (by simpa using q); omega
+  · have : i.2.length ≤ (encItems c.items).length := by obtain ⟨u, r, q⟩ := List.append_of_mem hi; rw [q]; simp [encItems]; omega
+    omega
+
+/-! ## Keys -/
+theorem edit_ok (l : Text) (k : UInt8) (h : Typed l ∧ l.length ≤ 200) : Typed (edit l k) ∧ (edit l k).length ≤ 200 := by
+  unfold edit; split
+  · exact ⟨fun c hc => h.1 c ((List.dropLast_sublist l).subset hc), by simp; omega⟩
+  · split
+    · rename_i q; exact ⟨fun c hc => by rcases List.mem_append.1 hc with hc | hc; exact h.1 c hc; simp at hc; subst hc; exact ⟨q.1, q.2.1⟩, by simp; omega⟩
+    · exact h
+theorem session_snoc (s : Screen) (D : Disk) (ks : List Event) (k : Event) : session s D (ks ++ [k]) = press s D (session s D ks) k := by simp [session]
+/-- what the loop holds when a key is wanted, after the keys `ks` -/
+structure Waits (s : Screen) (a : List Line × Text) (t : St) : Prop where
+  cols : s.cols = t.cols.toNat
+  rows : s.rows = t.rows.toNat
+  fit : Fit t
+  six : 6 ≤ t.rows.toNat
+  phase : t.phase = 0
+  line : t.line = a.2
+  said : t.said = []
+  text : t.text = []
+  grid : t.grid = gridOf s a.1
+  typed : Typed a.2 ∧ a.2.length ≤ 200
+theorem grid_bound (t : St) (f : Fit t) : t.rows.toNat * (2 * t.cols.toNat + 4) ≤ 255 * 510 := Nat.mul_le_mul (by have := t.rows.toNat_lt; omega) (by have := f.c1; omega)
+theorem typing_len (s : Screen) (l : Text) (hc : 45 ≤ s.cols) (hr : 6 ≤ s.rows) (hl : Typed l ∧ l.length ≤ 200) : (rowsBytes s.cols [.typing l]).length ≤ s.rows * (2 * s.cols + 4) := by
+  have cl : (Line.typing l).cells.length = l.length + 1 := by simp [Line.cells, typed_len _ hl.1]
+  have e : (rowsBytes s.cols [.typing l]).length = (2 * s.cols + 4) * (fold s.cols .typed (Line.typing l).cells).length := by
+    simp only [rowsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact rows_len _ (by omega) _ _
+  have : (fold s.cols .typed (Line.typing l).cells).length ≤ 5 := by
+    rw [fold_rows _ (by omega), cl, if_neg (by omega)]
+    have : (l.length + 1 - 1) / s.cols ≤ 200 / 45 := Nat.le_trans (Nat.div_le_div_right (by omega)) (Nat.div_le_div_left hc (by decide))
+    omega
+  rw [e, Nat.mul_comm]; exact Nat.mul_le_mul_right _ (by omega)
+/-- the picture is shown, and a key is wanted -/
+theorem show_step (s : Screen) (D : Disk) (t : St) (ls new : List Line) (hc : s.cols = t.cols.toNat) (hr : s.rows = t.rows.toNat) (f : Fit t) (h6 : 6 ≤ t.rows.toNat) (hp : t.phase = 5) (hl : Typed t.line ∧ t.line.length ≤ 200) (hs : t.said = []) (ht : t.text = [])
+    (hg : t.grid = gridOf s ls ++ rowsBytes s.cols new) (hw : weight new ≤ 100000) :
+    ∃ t', m (input [] t) = output 0 (gridOf s (ls ++ new ++ [.typing t.line])) t' ∧ Waits s (ls ++ new, t.line) t' := by
+  have gb := grid_bound t f
+  have c0 := f.c0; have c1 := f.c1
+  have nb := rowsBytes_len s.cols (by omega) (by omega) new
+  have gl : t.grid.length = s.rows * (2 * s.cols + 4) + (rowsBytes s.cols new).length := by rw [hg, List.length_append, gridOf_len]
+  have nb' : (rowsBytes s.cols new).length ≤ 51000000 := Nat.le_trans nb (by unfold weight at hw; omega)
+  have gl2 : t.grid.length < 2 ^ 28 := by rw [gl, hr, hc]; rw [hc] at nb'; omega
+  have S : Small t := ⟨f, by omega, by rw [hs]; decide, by rw [ht]; decide, gl2⟩
+  obtain ⟨p, a, d, b, g, H, e⟩ := here5 S (fun q => absurd (hl.1 0 q).1 (by decide)) (by rw [hs]; simp) hp [] (by simp)
+  have q := show_eq f H hl.1 hl.2 h6 (by rw [gl, hr, hc]; omega)
+  have tl := typing_len s t.line (by omega) (by omega) hl
+  have join : ∀ more : List Line, last (s.rows * (2 * s.cols + 4)) (t.grid ++ rowsBytes s.cols more) = gridOf s (ls ++ new ++ more) := by
+    intro more
+    rw [hg, gridOf, List.append_assoc, last_last _ _ _ (blank_len s ls), gridOf]; simp only [rowsBytes_append, List.append_assoc]
+  refine ⟨{ t with used := 0, phase := 0, said := [], text := [], grid := t.grid.drop (t.grid.length - t.rows.toNat * (2 * t.cols.toNat + 4)) }, ?_, ?_⟩
+  · have vw : t.view = last (s.rows * (2 * s.cols + 4)) (t.grid ++ rowsBytes s.cols [.typing t.line]) := by
+      rw [last, List.length_append, List.drop_append_of_le_length (by omega), St.view, ← hc, ← hr]
+      rw [show t.grid.length - s.rows * (2 * s.cols + 4) + (rowsBytes s.cols [.typing t.line]).length = t.grid.length + (rowsBytes s.cols [.typing t.line]).length - s.rows * (2 * s.cols + 4) by omega]
+    rw [e, q, vw, join]
+  · refine ⟨hc, hr, ⟨c0, c1⟩, h6, rfl, rfl, rfl, rfl, ?_, hl⟩
+    have := join []; simp only [rowsBytes, List.flatMap_nil, List.append_nil] at this
+    rw [← this, last, hr, hc]
+theorem answered_eq (s : Screen) (D : Disk) (l : Text) (cs : List Command) (h : parse l = some cs) : answered s ((Line.typed l).rows s).length [] (run D none cs) = answer s D l := by
+  unfold answer; rw [h]; dsimp only
+  cases run D none cs with
+  | error e => rfl
+  | ok R => obtain ⟨out, said⟩ := R; simp only [answered, status, List.nil_append]; congr 2; simp only [List.flatMap_cons, List.length_append]
+theorem answer_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (hr : s.rows ≤ 255) (D : Disk) (l : Text) (cs : List Command) (h : parse l = some cs) (hW : ∀ c ∈ cs, c.tool.length ≤ 400 ∧ (∀ w ∈ c.args, w.length ≤ 400) ∧ ∀ p, c.file = some p → p.length ≤ 400) (hn : cs.length ≤ 200) :
+    weight (answer s D l) ≤ 90000 := by
+  have := run_sizes D 400 cs hW none (by simp)
+  rw [← answered_eq s D l cs h]
+  have msg : ∀ e : Text, e.length ≤ 2010 → weight [.message e] ≤ 16082 := fun e he => by
+    have := draw_short e 0; simp only [weight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Line.cells]; omega
+  cases hR : run D none cs with
+  | error e => rw [hR] at this; exact Nat.le_trans (msg e (by omega)) (by decide)
+  | ok R =>
+    obtain ⟨out, said⟩ := R; rw [hR] at this; obtain ⟨o1, o2⟩ := this
+    have o1 : out.length ≤ 900000 := o1
+    simp only [answered, weight_append, List.nil_append]
+    have a1 := fit_weight s (by omega) hc.2 900000 (outputLines [] out) (s.rows - (((Line.typed l).rows s).length + ((status said).flatMap (Line.rows s)).length + 2)) (by have := (sizes_eq out).2; omega) (by rw [(sizes_eq out).1]; exact o1) (by decide)
+    have a2 : weight (status said) ≤ 16082 := by
+      unfold status; split
+      · simp [weight]
+      · exact msg _ (by rw [List.length_append, show (txt "status:").length = 7 by decide]; omega)
+    omega
+/-- **One key** -/
+theorem key_step (s : Screen) (D : Disk) (a : List Line × Text) (t : St) (W : Waits s a t) (k : UInt8) :
+    ∃ t', Reach D (m (input [k] t)) (output 0 (gridOf s ((press s D a k).1 ++ [.typing (press s D a k).2])) t') ∧ Waits s (press s D a k) t' := by
+  obtain ⟨ls, cur⟩ := a
+  obtain ⟨hc, hr, f, h6, hp, hl, hs, ht, hg, hty⟩ := W
+  dsimp only at hl hg hty
+  have c0 := f.c0; have c1 := f.c1; have gb := grid_bound t f; have rb := t.rows.toNat_lt
+  have gl : t.grid.length = s.rows * (2 * s.cols + 4) := by rw [hg, gridOf_len]
+  have gl' : t.grid.length ≤ 255 * 510 := by rw [gl, hr, hc]; exact gb
+  have S : Small t := ⟨f, by rw [hl]; omega, by rw [hs]; decide, by rw [ht]; decide, by omega⟩
+  have hty' : Typed t.line ∧ t.line.length ≤ 200 := by rw [hl]; exact hty
+  have nz : 0 ∉ t.line := fun q => absurd (hty'.1 0 q).1 (by decide)
+  obtain ⟨p, a, d, b, g, H, e⟩ := here0 S nz (by rw [hs]; simp) hp [k] (by simp)
+  -- from a state that shows the picture next
+  have fin : ∀ (t1 : St) (new : List Line) (cur' : Text), t1.cols = t.cols → t1.rows = t.rows → t1.phase = 5 → t1.line = cur' → t1.said = [] → t1.text = [] → t1.grid = t.grid ++ rowsBytes t.cols.toNat new → Typed cur' ∧ cur'.length ≤ 200 → weight new ≤ 100000 →
+      ∃ t', Reach D (output 4 [] t1) (output 0 (gridOf s (ls ++ new ++ [.typing cur'])) t') ∧ Waits s (ls ++ new, cur') t' := by
+    intro t1 new cur' g1 g2 g3 g4 g5 g6 g7 g8 g9
+    obtain ⟨t', j1, j2⟩ := show_step s D t1 ls new (by rw [g1, hc]) (by rw [g2, hr]) ⟨by rw [g1]; exact c0, by rw [g1]; exact c1⟩ (by rw [g2]; exact h6) g3 (by rw [g4]; exact g8) g5 g6 (by rw [g7, hg, hc]) g9
+    rw [g4] at j1 j2
+    exact ⟨t', Reach.next (by decide) (by simp) (by rw [reply_go, j1]; exact Reach.refl _ _), j2⟩
+  rw [e]
+  by_cases hk : k = 13
+  · subst hk
+    obtain ⟨k1, k2, k3⟩ := key_enter f H rfl hty'.1 hty'.2 s hc
+    rw [show press s D (ls, cur) 13 = (ls ++ .typed cur :: answer s D cur, []) from rfl]
+    have tw : weight [Line.typed cur] ≤ 201 := by simp only [weight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Line.cells, typed_len _ hty.1]; omega
+    have nil : Typed [] ∧ ([] : Text).length ≤ 200 := ⟨by unfold Typed; simp, by simp⟩
+    cases hpar : parse cur with
+    | none =>
+      have ans : answer s D cur = [.message sayUsage] := by simp [answer, hpar]
+      rw [k2 (by rw [hl]; exact hpar), ans, hl]
+      exact fin _ [.typed cur, .message sayUsage] [] rfl rfl rfl rfl rfl rfl rfl nil (by
+        have : weight [Line.message sayUsage] ≤ 400 := by decide +kernel
+        have := weight_append [Line.typed cur] [Line.message sayUsage]; simp only [List.singleton_append] at this; omega)
+    | some cs =>
+      by_cases h0 : cs = []
+      · subst h0
+        have ans : answer s D cur = [] := by simp [answer, hpar, run, outputLines, fit]
+        rw [k1 (by rw [hl]; exact hpar), ans, hl]
+        exact fin _ [.typed cur] [] rfl rfl rfl rfl rfl rfl rfl nil (by omega)
+      · obtain ⟨is, i1, i2, i3, i4, i5⟩ := k3 cs (by rw [hl]; exact hpar) h0
+        obtain ⟨b1, b2⟩ := tape_small t.line (len' (input [13] t)) (input [13] t) a _ 28 [] H.line H.line0 fun c hc => (hty'.1 c hc).1
+        rw [← i4] at b1 b2
+        have T1 : (tapeOf is).length ≤ 400 := by simp at b1; omega
+        have T2 : (tapeOf is).countP (· < 4) ≤ 200 := by simp at b2; omega
+        have oks := cmds_ok i1 T1 T2
+        have n1 := tape_count is
+        have tr := (typed_hgt f H hty'.1 hty'.2 s hc).2
+        have u1 : ((Line.typed t.line).rows s).length.toUInt8.toNat = ((Line.typed t.line).rows s).length := by simp [Nat.toUInt8]; omega
+        have rl := rowsBytes_len t.cols.toNat (by omega) c1 [.typed t.line]
+        have nof : ∀ c ∈ is.tail, c.cmd.file = none := fun c hc => (cmd_file c (by have := i1.others c hc; omega)).2 (count_zero _ (i1.others c hc))
+        have all := run_all D s is { t with used := ((Line.typed t.line).rows s).length.toUInt8, phase := 1, line := tapeOf is, said := [], text := [], grid := t.grid ++ rowsBytes t.cols.toNat [.typed t.line] } none
+          ⟨⟨c0, c1⟩, by show (tapeOf is).length < _; omega, by simp, by simp, by rw [hl] at rl ⊢; simp only [List.length_append]; unfold weight at tw; omega⟩ rfl (fun c hc => (oks c hc).1) ⟨by simp, by simp⟩ (by simp; omega) hc hr (by simp) (.inl ⟨rfl, rfl, i2⟩) nof
+        dsimp only at all
+        rw [u1, hl, ← i3, answered_eq s D cur cs hpar] at all
+        rw [i5, hl]
+        have w := answer_weight s (by rw [hc]; exact ⟨c0, c1⟩) (by rw [hr]; omega) D cur cs hpar (by
+          rw [i3]; intro c hc; obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hc; obtain ⟨_, o2, o3⟩ := oks i hi
+          refine ⟨by rw [(cmd_args i).2]; exact o2, fun w hw => ?_, fun p hp => ?_⟩
+          · rw [(cmd_args i).1] at hw; obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hw; exact o3 j (List.mem_filter.1 hj).1
+          · rcases file_mem _ _ _ hp with q | q
+            · simp at q
+            · exact o3 _ q) (by rw [i3, List.length_map]; omega)
+        obtain ⟨t', j1, j2⟩ := fin ({ t with grid := t.grid ++ rowsBytes t.cols.toNat [.typed cur] }.finish (rowsBytes t.cols.toNat (answer s D cur))) (.typed cur :: answer s D cur) [] rfl rfl rfl rfl rfl rfl
+          (by simp [St.finish, rowsBytes]) nil (by have := weight_append [Line.typed cur] (answer s D cur); simp only [List.singleton_append] at this; omega)
+        exact ⟨t', Reach.next (by decide) (by simp) (by rw [reply_go]; exact Reach.trans all j1), j2⟩
+  · have hpr : press s D (ls, cur) k = (ls, edit cur k) := by simp [press, hk]
+    rw [key_edit H rfl hk hty'.2, hpr, hl]
+    obtain ⟨t', j1, j2⟩ := fin { t with used := 0, phase := 5, line := edit cur k, said := [], text := [] } [] (edit cur k) rfl rfl rfl rfl rfl rfl (by simp [rowsBytes]) (edit_ok cur k hty) (by simp [weight])
+    rw [List.append_nil] at j1 j2; exact ⟨t', j1, j2⟩
+
+/-! ## All keys -/
+theorem kind_output (k : UInt8) (p : List UInt8) (t : St) : kind (output k p t) = k := rfl
+theorem from_back {A : Type} {P : List A → Prop} (nil : P []) (more : ∀ l a, P l → P (l ++ [a])) (l : List A) : P l := by
+  have : ∀ l : List A, P l.reverse := by intro l; induction l with | nil => exact nil | cons a l ih => rw [List.reverse_cons]; exact more _ _ ih
+  have h := this l.reverse; rwa [List.reverse_reverse] at h
+theorem arounds_zero (D : Disk) (n : Nat) (o : List UInt8) (h : kind o = 0) : arounds D n o = o := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [arounds, around, if_pos h, ih]
+theorem Reach.all {D o o'} (h : Reach D o o') (h0 : kind o' = 0) : ∃ N, ∀ n ≥ N, arounds D n o = o' := by
+  obtain ⟨N, h⟩ := h; exact ⟨N, fun n hn => by rw [show n = N + (n - N) by omega, arounds_add, h, arounds_zero D _ _ h0]⟩
+/-- **Theorem 1, up to the cells.** For every disk `D`, every screen of 45 to 253 columns and at least 6 rows, and all keys `ks`: if each time enough rounds are made, the loop wants a key and shows the last rows of `shown s D ks`. -/
+theorem loop_shows (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (ks : List Event) :
+    ∃ N, ∀ n ≥ N, kind (play D n c r ks) = 0 ∧ payload (play D n c r ks) = gridOf s (shown s D ks) := by
+  have main : ∃ N t, (∀ n ≥ N, play D n c r ks = output 0 (gridOf s (shown s D ks)) t) ∧ Waits s (session s D ks) t := by
+    induction ks using from_back with
+    | nil =>
+      have e : call [] (start c r) = m (input [] ⟨c, r, 0, 5, [], [], [], gridOf s []⟩) := by
+        have : gridOf s [] = List.replicate (r.toNat * (2 * c.toNat + 4)) 0 := by simp [gridOf, blank, rowsBytes, last, hc, hr]
+        have b : start c r = St.bytes ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ := by rw [this]; simp [start, St.bytes, size4]
+        rw [call, input, b]
+      obtain ⟨t', j1, j2⟩ := show_step s D ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ [] [] hc hr ⟨h1, h2⟩ h3 rfl ⟨by unfold Typed; simp, by simp⟩ rfl rfl (by simp [rowsBytes]) (by simp [weight])
+      refine ⟨0, t', fun n _ => ?_, j2⟩
+      show arounds D n (call [] (start c r)) = _
+      rw [e, j1, arounds_zero D _ _ (kind_output _ _ _)]; simp only [shown, session, List.foldl_nil, List.nil_append]
+    | more ks k ih =>
+      obtain ⟨N, t, h, W⟩ := ih
+      obtain ⟨t', j1, j2⟩ := key_step s D _ t W k
+      obtain ⟨N', h'⟩ := Reach.all j1 (kind_output _ _ _)
+      refine ⟨max N N', t', fun n hn => ?_, by rw [session_snoc]; exact j2⟩
+      have a1 := h n (by omega)
+      have small : (gridOf s (shown s D ks)).length < 2 ^ 32 := by rw [gridOf_len, W.rows, W.cols]; have := grid_bound t W.fit; omega
+      unfold play at a1 ⊢; rw [List.foldl_append, a1]
+      show arounds D n (call [k] (state _)) = _
+      rw [(output_parts 0 _ t small).2.2]
+      show arounds D n (m (input [k] t)) = _
+      rw [h' n (by omega)]; simp only [shown, session_snoc]
+  obtain ⟨N, t, h, W⟩ := main
+  refine ⟨N, fun n hn => ?_⟩
+  have small : (gridOf s (shown s D ks)).length < 2 ^ 32 := by rw [gridOf_len, W.rows, W.cols]; have := grid_bound t W.fit; omega
+  rw [h n hn]; obtain ⟨p1, p2, _⟩ := output_parts 0 (gridOf s (shown s D ks)) t small; exact ⟨p1, p2⟩
+end Step
