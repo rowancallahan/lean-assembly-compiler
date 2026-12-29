@@ -97,6 +97,9 @@ end Firm
 /-- `m'` is `m`, but perhaps for `n` bytes from `a` on -/
 def But (m m' : Mem) (a n : Nat) : Prop := ∀ i, i < a ∨ a + n ≤ i → m' i = m i
 abbrev Screen := Nat → UInt8
+/-- the names of the two protocols, UEFI 2.10, 13.9 and 12.9: EFI_BLOCK_IO_PROTOCOL_GUID and EFI_GRAPHICS_OUTPUT_PROTOCOL_GUID -/
+def BLOCK_IO : List UInt8 := [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b]
+def GRAPHICS_OUTPUT : List UInt8 := [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a]
 /-- **the contract of the gate and the firmware.** The gate was called with registers and memory `c`, the screen `s`, after `k` waits for a key; it comes back with `c'` and `s'`. Nothing is said of the other registers -/
 structure Reply (F : Firm) (c : Cpu) (s : Screen) (k : Nat) (c' : Cpu) (s' : Screen) : Prop where
   /-- CopyMem, from its own memory into ours -/
@@ -106,12 +109,12 @@ structure Reply (F : Firm) (c : Cpu) (s : Screen) (k : Nat) (c' : Cpu) (s' : Scr
   /-- SetWatchdogTimer -/
   dog : c.reg 0 = F.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → c'.mem = c.mem ∧ s' = s
   /-- LocateHandleBuffer: all devices that are disks, or parts of one -/
-  devs : ∀ a b, c.reg 0 = F.fn 312 → c.reg 1 = 2 → c.reg 2 = F.real BLOCKS → c.reg 8 = 0 → c.reg 9 = F.real a → c.reg 10 = F.real b → canWrite a 8 → b = a + 8 → canWrite b 8 →
+  devs : ∀ a b, c.reg 0 = F.fn 312 → c.reg 1 = 2 → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = 0 → c.reg 9 = F.real a → c.reg 10 = F.real b → canWrite a 8 → b = a + 8 → canWrite b 8 →
     But c.mem c'.mem a 16 ∧ s' = s ∧ (c'.reg 0 = 0 → ld8 c'.mem a = UInt64.ofNat F.devs ∧ F.devs < 2 ^ 64 ∧ ld8 c'.mem b = F.list)
   /-- HandleProtocol: what device `i` can do -/
-  open' : ∀ i a, c.reg 0 = F.fn 152 → i < F.devs → c.reg 1 = F.w8 (F.list + UInt64.ofNat (8 * i)) → c.reg 2 = F.real BLOCKS → c.reg 8 = F.real a → canWrite a 8 → But c.mem c'.mem a 8 ∧ s' = s ∧ (c'.reg 0 = 0 → ld8 c'.mem a = F.block i)
+  open' : ∀ i a, c.reg 0 = F.fn 152 → i < F.devs → c.reg 1 = F.w8 (F.list + UInt64.ofNat (8 * i)) → c.reg 2 = F.real BLOCKS → slice c.mem BLOCKS 16 = BLOCK_IO → c.reg 8 = F.real a → canWrite a 8 → But c.mem c'.mem a 8 ∧ s' = s ∧ (c'.reg 0 = 0 → ld8 c'.mem a = F.block i)
   /-- LocateProtocol: the screen -/
-  shows : ∀ a, c.reg 0 = F.fn 320 → c.reg 1 = F.real GRAPHICS → c.reg 2 = 0 → c.reg 8 = F.real a → canWrite a 8 → But c.mem c'.mem a 8 ∧ s' = s ∧ (c'.reg 0 = 0 → ld8 c'.mem a = F.gop)
+  shows : ∀ a, c.reg 0 = F.fn 320 → c.reg 1 = F.real GRAPHICS → slice c.mem GRAPHICS 16 = GRAPHICS_OUTPUT → c.reg 2 = 0 → c.reg 8 = F.real a → canWrite a 8 → But c.mem c'.mem a 8 ∧ s' = s ∧ (c'.reg 0 = 0 → ld8 c'.mem a = F.gop)
   /-- ReadBlocks: it gives the bytes, or fails; then what lies in the place for them is not known -/
   read : ∀ i n a, i < F.devs → c.reg 0 = F.reads i → c.reg 1 = F.block i → (c.reg 2).toNat = F.w4 (F.media i) → c.reg 9 = UInt64.ofNat n → n ≤ 65536 → c.reg 10 = F.real a → canWrite a n → But c.mem c'.mem a n ∧ s' = s ∧
     match F.read i (c.reg 8).toNat n with | none => c'.reg 0 ≠ 0 | some l => c'.reg 0 = 0 ∧ l.length = n ∧ slice c'.mem a n = l
