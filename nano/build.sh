@@ -6,7 +6,7 @@ export H=$(cd "$(dirname "$0")" && pwd) N=$(cd "$2" && pwd) O=$(mkdir -p "$1/w" 
 [ -x "$O/nanorun" ] || cc -O2 "$V/run/nanorun.c" -o "$O/nanorun"
 [ -s "$O/jx86.bin" ] || { python3 "$V/native_x86/build_jx86.py" > /dev/null; "$O/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$O/jx86.bin" 1024 2> "$O/jx86.log"; }
 one() { set -euo pipefail; f=$1; t=$(basename "$f" .lean); s=$O/$t.lean
-  { for l in $(sed -n 's/^-- lib: //p' "$f"); do cat "$C/lib/$l.lean"; done; cat "$f"; } > "$s.new"
+  { for l in $(sed -n 's/^-- lib: //p' "$f"); do cat "$C/lib/$l.lean"; done; [ $t != dir ] || sed "/^def m /,\$d" "$N/Testing/programs/drivers/nano/fat.lean"; cat "$f"; } > "$s.new"
   [ -s "$O/$t.x86" ] && cmp -s "$s.new" "$s" && { rm "$s.new"; exit 0; }
   mv "$s.new" "$s"; rm -f "$O/$t.rv" "$O/$t.x86"
   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }

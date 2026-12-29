@@ -49,7 +49,7 @@ def lit : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Lis
 -- a message: the bytes i .. e - 1, then one of these
 def lead (x : List UInt8) (c i e : UInt64) (o : List UInt8) : List UInt8 := drw (len' x) x c 5 i e e 0 (put (put o 0) 5)
 def sayU (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 44) (lit 8 x c 5 (p + 40) 0x5d2e2e20 (lit 8 x c 5 (p + 32) 0x5344524f57204c4f (lit 8 x c 5 (p + 24) 0x4f54207c5b205d45 (lit 8 x c 5 (p + 16) 0x4c4946203c5b2053 (lit 8 x c 5 (p + 8) 0x44524f57204c4f4f (lit 8 x c 5 p 0x54203a6574697277 o))))))
-def sayT (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 52) (lit 8 x c 5 (p + 48) 0x63772074 (lit 8 x c 5 (p + 40) 0x726f732064616568 (lit 8 x c 5 (p + 32) 0x2070657267206f68 (lit 8 x c 5 (p + 24) 0x6365207461632065 (lit 8 x c 5 (p + 16) 0x7261206572656874 (lit 8 x c 5 (p + 8) 0x203b6c6f6f742068 (lit 8 x c 5 p 0x637573206f6e203a o)))))))
+def sayT (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 55) (lit 8 x c 5 (p + 48) 0x63772074726f73 (lit 8 x c 5 (p + 40) 0x20736c2064616568 (lit 8 x c 5 (p + 32) 0x2070657267206f68 (lit 8 x c 5 (p + 24) 0x6365207461632065 (lit 8 x c 5 (p + 16) 0x7261206572656874 (lit 8 x c 5 (p + 8) 0x203b6c6f6f742068 (lit 8 x c 5 p 0x637573206f6e203a o)))))))
 def sayF (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 26) (lit 8 x c 5 (p + 24) 0x6465 (lit 8 x c 5 (p + 16) 0x67616d616420726f (lit 8 x c 5 (p + 8) 0x202c656c69662068 (lit 8 x c 5 p 0x637573206f6e203a o))))
 def sayI (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 32) (lit 8 x c 5 (p + 24) 0x74692065726f6665 (lit 8 x c 5 (p + 16) 0x62207c206120726f (lit 8 x c 5 (p + 8) 0x202c454c4946203c (lit 8 x c 5 p 0x20736465656e203a o))))
 def sayB (x : List UInt8) (c p : UInt64) (o : List UInt8) : List UInt8 := pad x c (p + 24) (lit 8 x c 5 (p + 16) 0x7365747962203030 (lit 8 x c 5 (p + 8) 0x30303039206e6168 (lit 8 x c 5 p 0x742065726f6d203a o)))
@@ -121,7 +121,7 @@ def named : Nat → List UInt8 → UInt64 → UInt64 → UInt64
 -- the number of the tool, 0 if there is none with this name
 def tool (x : List UInt8) (p : UInt64) : UInt64 :=
   if named 8 x p 0x746163 == 1 then 1 else if named 8 x p 0x6f686365 == 1 then 2 else if named 8 x p 0x70657267 == 1 then 3 else
-  if named 8 x p 0x64616568 == 1 then 4 else if named 8 x p 0x74726f73 == 1 then 5 else if named 8 x p 0x6377 == 1 then 6 else 0
+  if named 8 x p 0x64616568 == 1 then 4 else if named 8 x p 0x74726f73 == 1 then 5 else if named 8 x p 0x6377 == 1 then 6 else if named 8 x p 0x736c == 1 then 7 else 0
 /- ---- the state: s where it begins, a the line or tape, d the statuses, b the text's length, g the rows of cells -/
 def ask (x : List UInt8) (k n : UInt64) (o : List UInt8) : List UInt8 := p4 x n (put o k)
 def top (x : List UInt8) (s u f : UInt64) (o : List UInt8) : List UInt8 := put (put (put (put o (rd x s)) (rd x (s + 1))) u) f
@@ -164,6 +164,15 @@ def done (x : List UInt8) (s d i e g : UInt64) : List UInt8 :=
   let u := rd x (s + 2) + 2 + (if d < t then hgt c p else 0);
   let q := out (len' x) x c i e (if u < rd x (s + 1) then rd x (s + 1) - u else 0) (fresh x s g []);
   if d < t then pad x c p (drw (len' x) x c 5 d t t 7 (lit 8 x c 5 0 0x3a737574617473 (put (put q 0) 5))) else q
+-- `ls`: the words and files at p, a / behind each word that has none; and its command as one of `cat`, without words: of /
+def dirs : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, o => o
+  | n + 1, x, p, o =>
+    if rd x p == 1 then (if rd x (after x p - 1) == 47 then dirs n x (after x p) (copy (len' x) x p (after x p) o) else dirs n x (after x p) (put (copy (len' x) x p (after x p) o) 47)) else
+    if rd x p == 2 then dirs n x (after x p) (copy (len' x) x p (after x p) o) else o
+def ls (x : List UInt8) (s n d q : UInt64) : List UInt8 :=
+  let o := put (put (put (put (top x s (rd x (s + 2)) (rd x (s + 3)) (ask x 4 0 [])) 3) 99) 97) 116;
+  cells x (d - 1) (copy (len' x) x (seek (len' x) x 3 n) (d - 1) (dirs (len' x) x n (if rd x q == 1 then o else put (put o 1) 47)))
 -- the command at a; h is 1 if there is an input for it: the text i .. e - 1
 def cmd (x : List UInt8) (s a d b i e g h : UInt64) : List UInt8 :=
   if rd x a == 0 then done x s d i e g else
@@ -173,6 +182,7 @@ def cmd (x : List UInt8) (s a d b i e g h : UInt64) : List UInt8 :=
   let q := seek (len' x) x 1 n;
   let r := seek (len' x) x 2 n;
   if t == 0 then sayT x c (wide (len' x) x (a + 1) n 0) (lead x c (a + 1) n (fresh x s g [])) else
+  if t == 7 then ls x s n d q else
   if h == 0 && rd x r == 2 then file x s a b g r 900000 i i 3 else
   if t == 1 && rd x q == 1 then file x s a b g q 900000 0 1 4 else
   if t == 2 then cells x g (p4 x 0 (copy (len' x) x a b (top x s (rd x (s + 2)) 6 (word (len' x) x n (put (ask x 2 (1 + size1 (len' x) x n 0) []) 2))))) else

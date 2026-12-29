@@ -83,9 +83,9 @@ theorem fit_weight (s : Screen) (hs : 0 < s.cols) (hc : s.cols ≤ 253) (N : Nat
       show (draw 0 (digits (ls.length + 1) ++ txt " more lines, " ++ digits ((l :: ls).map Line.size).sum ++ txt " bytes")).length + 1 + 0 ≤ _
       rw [typed_len _ this]; simp only [List.length_append, show (txt " more lines, ").length = 13 by decide, show (txt " bytes").length = 6 by decide]; omega
 /-- what `run` can give: a short error, or an output within the limit and short words about statuses -/
-theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, c.tool.length ≤ W ∧ (∀ w ∈ c.args, w.length ≤ W) ∧ ∀ p, c.file = some p → p.length ≤ W) : ∀ before : Option Text, (before.getD []).length ≤ limit →
+theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, (meant c).tool.length ≤ W ∧ (∀ w ∈ (meant c).args, w.length ≤ W) ∧ ∀ p, (meant c).file = some p → p.length ≤ W) : ∀ before : Option Text, (before.getD []).length ≤ limit →
     match run D before cs with | .error e => e.length ≤ W + 60 | .ok (out, said) => out.length ≤ limit ∧ said.length ≤ 10 * cs.length := by
-  have k : sayTools.length = 52 ∧ sayFile.length = 26 ∧ sayInput.length = 32 ∧ sayBig.length = 24 := by decide
+  have k : sayTools.length = 55 ∧ sayFile.length = 26 ∧ sayInput.length = 32 ∧ sayBig.length = 24 := by decide
   have rd1 : ∀ room p e, _root_.read D room p = .error e → e.length ≤ p.length + 60 := by
     intro room p e h; unfold _root_.read at h; split at h
     · simp at h; subst h; simp; omega
@@ -101,8 +101,8 @@ theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, c
         · simp at h
   induction cs with
   | nil => intro before h; rw [run]; exact ⟨h, by simp⟩
-  | cons c cs ih =>
-    intro before h; obtain ⟨w1, w2, w3⟩ := hW c (by simp)
+  | cons c0 cs ih =>
+    intro before h; rw [run_cons]; have hc := hW c0 (by simp); generalize meant c0 = c at hc ⊢; obtain ⟨w1, w2, w3⟩ := hc
     have err : ∀ e, run1 D before c = .error e → e.length ≤ W + 60 := by
       intro e h; rw [run1_eq] at h
       have r1 : ∀ inp, rest1 D inp c = .error e → e.length ≤ W + 60 := by
@@ -125,7 +125,6 @@ theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, c
         · rename_i p hp; split at h
           · rename_i e' h'; simp at h; subst h; have := rd1 _ _ _ h'; have := w3 p hp; omega
           · exact r1 _ h
-    rw [run_cons]
     cases hR : run1 D before c with
     | error e => exact err e hR
     | ok R =>
@@ -170,13 +169,13 @@ theorem tape_count (cs : List ICmd) : cs.length + (cs.map fun c => c.items.lengt
   induction cs with
   | nil => simp
   | cons c cs ih => simp only [tapeOf, List.flatMap_cons, List.countP_append, ICmd.enc, List.cons_append, List.countP_cons, List.length_cons, List.map_cons, List.sum_cons] at ih ⊢; have := items c.items; simp; omega
-theorem cmds_ok {cs : List ICmd} (h : Cmds cs) (h1 : (tapeOf cs).length ≤ 400) (h2 : (tapeOf cs).countP (· < 4) ≤ 200) : ∀ c ∈ cs, Ok c ∧ c.tool.length ≤ 400 ∧ ∀ i ∈ c.items, i.2.length ≤ 400 := by
+theorem cmds_ok {cs : List ICmd} (h : Cmds cs) (h1 : (tapeOf cs).length ≤ 400) (h2 : (tapeOf cs).countP (· < 4) ≤ 200) : ∀ c ∈ cs, (Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 19) ∧ c.tool.length ≤ 400 ∧ ∀ i ∈ c.items, i.2.length ≤ 400 := by
   intro c hc
   have hn := tape_count cs
   have h3 : c.items.length ≤ (cs.map fun c => c.items.length).sum := by obtain ⟨u, r, q⟩ := List.append_of_mem hc; rw [q]; simp; omega
   have h4 : c.enc.length ≤ (tapeOf cs).length := by obtain ⟨u, r, q⟩ := List.append_of_mem hc; rw [q]; simp [tapeOf]; omega
   have h5 : c.enc.length = 1 + c.tool.length + (encItems c.items).length := by simp [ICmd.enc]; omega
-  refine ⟨⟨fun b hb => h.letters c hc c.tool (by simp) b hb, fun i hi b hb => h.letters c hc i.2 (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := (·.2)) hi)) b hb, ?_, by omega, by omega⟩, by omega, fun i hi => ?_⟩
+  refine ⟨⟨⟨fun b hb => h.letters c hc c.tool (by simp) b hb, fun i hi b hb => h.letters c hc i.2 (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := (·.2)) hi)) b hb, ?_, by omega, by omega⟩, by omega, by omega⟩, by omega, fun i hi => ?_⟩
   · cases cs with
     | nil => simp at hc
     | cons c' cs => rcases List.mem_cons.1 hc with q | q
@@ -245,9 +244,17 @@ theorem answered_eq (s : Screen) (D : Disk) (l : Text) (cs : List Command) (h : 
   cases run D none cs with
   | error e => rfl
   | ok R => obtain ⟨out, said⟩ := R; simp only [answered, status, List.nil_append]; congr 2; simp only [List.flatMap_cons, List.length_append]
+theorem meant_small (c : Command) (W : Nat) (h3 : 3 ≤ W) (h : c.tool.length ≤ W ∧ (∀ w ∈ c.args, w.length ≤ W) ∧ ∀ p, c.file = some p → p.length ≤ W) :
+    (meant c).tool.length ≤ W + 1 ∧ (∀ w ∈ (meant c).args, w.length ≤ W + 1) ∧ ∀ p, (meant c).file = some p → p.length ≤ W + 1 := by
+  unfold meant; split
+  · exact ⟨by omega, fun w hw => by have := h.2.1 w hw; omega, fun p hp => by have := h.2.2 p hp; omega⟩
+  · refine ⟨by show (txt "cat").length ≤ _; rw [show (txt "cat").length = 3 by decide]; omega, fun w hw => ?_, fun p hp => by have := h.2.2 p hp; omega⟩
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hw
+    have : a.length ≤ W := by split at ha; (simp at ha; subst ha; simp); exact h.2.1 a ha
+    exact Nat.le_trans (slashed_len a) (by omega)
 theorem answer_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (hr : s.rows ≤ 255) (D : Disk) (l : Text) (cs : List Command) (h : parse l = some cs) (hW : ∀ c ∈ cs, c.tool.length ≤ 400 ∧ (∀ w ∈ c.args, w.length ≤ 400) ∧ ∀ p, c.file = some p → p.length ≤ 400) (hn : cs.length ≤ 200) :
     weight (answer s D l) ≤ 90000 := by
-  have := run_sizes D 400 cs hW none (by simp)
+  have := run_sizes D 401 cs (fun c hc => meant_small c 400 (by decide) (hW c hc)) none (by simp)
   rw [← answered_eq s D l cs h]
   have msg : ∀ e : Text, e.length ≤ 2010 → weight [.message e] ≤ 16082 := fun e he => by
     have := draw_short e 0; simp only [weight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Line.cells]; omega
@@ -315,7 +322,7 @@ theorem key_step (s : Screen) (D : Disk) (a : List Line × Text) (t : St) (W : W
         have rl := rowsBytes_len t.cols.toNat (by omega) c1 [.typed t.line]
         have nof : ∀ c ∈ is.tail, c.cmd.file = none := fun c hc => (cmd_file c (by have := i1.others c hc; omega)).2 (count_zero _ (i1.others c hc))
         have all := run_all D s is { t with used := ((Line.typed t.line).rows s).length.toUInt8, phase := 1, line := tapeOf is, said := [], text := [], grid := t.grid ++ rowsBytes t.cols.toNat [.typed t.line] } none
-          ⟨⟨c0, c1⟩, by show (tapeOf is).length < _; omega, by simp, by simp, by rw [hl] at rl ⊢; simp only [List.length_append]; unfold weight at tw; omega⟩ rfl (fun c hc => (oks c hc).1) ⟨by simp, by simp⟩ (by simp; omega) hc hr (by simp) (.inl ⟨rfl, rfl, i2⟩) nof
+          ⟨⟨c0, c1⟩, by show (tapeOf is).length < _; omega, by simp, by simp, by rw [hl] at rl ⊢; simp only [List.length_append]; unfold weight at tw; omega⟩ rfl (fun c hc => (oks c hc).1) (by show 2 * (tapeOf is).length < _; omega) ⟨by simp, by simp⟩ (by simp; omega) hc hr (by simp) (.inl ⟨rfl, rfl, i2⟩) nof
         dsimp only at all
         rw [u1, hl, ← i3, answered_eq s D cur cs hpar] at all
         rw [i5, hl]

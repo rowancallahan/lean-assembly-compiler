@@ -115,7 +115,7 @@ theorem Ok.part {c : ICmd} (o : Ok c) : c.tool.length < 2 ^ 20 ∧ (encItems c.i
     obtain ⟨u, r, q⟩ := List.append_of_mem hi; rw [q]; simp [encItems]; omega
   omega
 /-- **What is asked for first**, in the order in which the specification looks at things. -/
-theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (o : Option Text) {i e k : UInt64} (hi : Inp x o i e k) (hx : rd x 0 = 0) (hx0 : 1 ≤ x.length) (ho : (o.getD []).length < 2 ^ 24) :
+theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (o : Option Text) {i e k : UInt64} (hi : Inp x o i e k) (hx : rd x 0 = 0) (hx0 : 1 ≤ x.length) (ho : (o.getD []).length < 2 ^ 24) (hls : c.tool ≠ txt "ls") :
     cmd x s a d b i e g k =
       if number c.tool = 0 then output 4 [] (t.finish (rowsBytes t.cols.toNat [.message (c.tool ++ sayTools)]))
       else match o, c.cmd.file with
@@ -130,7 +130,7 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
           | some inp => output 2 ((number c.tool).toUInt8 :: if number c.tool = 1 then block [] [inp] [] else block c.cmd.args [] inp) { t with phase := 6, text := [] } := by
   have F := first_eq h c is hl ok.tool
   obtain ⟨p1, p2, p3⟩ := ok.part
-  have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small
+  have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small hls
   have hz := h.line0
   have fuel := fuel_items F.items
   have ha := (cmd_args c).1
@@ -153,7 +153,8 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
   rw [if_neg (by rw [F.three]; decide)]
   by_cases n0 : number c.tool = 0
   · rw [if_pos (by simpa using n0), if_pos n0, error_eq sayT_eq plain_says.2.1 f h _ F.tool, fresh_eq h, finish_more]; rfl
-  rw [if_neg (by simpa using n0), if_neg n0]
+  have n7 := not_seven c.tool
+  rw [if_neg (by simpa using n0), if_neg n0, if_neg (by simpa using n7)]
   -- a file behind `<`
   have file2 : ∀ p, c.cmd.file = some p → rd x (seek (len' x) x 2 (after x a)) = 2 ∧ Seg x (seek (len' x) x 2 (after x a) + 1) (after x (seek (len' x) x 2 (after x a))) p ∧ p.length < 2 ^ 20 := by
     intro p hp
@@ -229,4 +230,145 @@ theorem cmd_eq (f : Fit t) (h : Here x ev t s a d b g) (c : ICmd) (is : List ICm
             have e2 : (args (len' x) x (after x a) 0).toUInt8 = (argsOf c.items).length.toUInt8 := by apply UInt8.toNat_inj.1; simp [w1, Nat.toUInt8]
             have e3 : ((number c.tool).toUInt8 :: block (argsOf c.items) [] inp).length = 2 + (words (argsOf c.items)).length + inp.length := by simp [block]; omega
             dsimp only; rw [if_neg c4, output, e3]; simp [put, block, e2]
+/-! ## `ls` -/
+def slashed (a : Text) : Text := if a.getLast? = some 47 then a else a ++ [47]
+def slash1 (i : Bool × Text) : Bool × Text := if i.1 then i else (false, slashed i.2)
+/-- the command that is carried out: `ls` as one of `cat` -/
+def ICmd.meant (c : ICmd) : ICmd := if c.tool ≠ txt "ls" then c else ⟨txt "cat", (if argsOf c.items = [] then [(false, [47])] else []) ++ c.items.map slash1⟩
+theorem args_slash (its : List (Bool × Text)) : argsOf (its.map slash1) = (argsOf its).map slashed := by
+  induction its with
+  | nil => rfl
+  | cons i its ih => obtain ⟨f, w⟩ := i; cases f <;> simp [argsOf, slash1] at ih ⊢ <;> exact ih
+theorem file_slash (its : List (Bool × Text)) : ∀ c c' : Command, c.file = c'.file → ((its.map slash1).foldl add c).file = (its.foldl add c').file := by
+  induction its with
+  | nil => intro c c' h; exact h
+  | cons i its ih => intro c c' h; obtain ⟨f, w⟩ := i; rw [List.map_cons, List.foldl_cons, List.foldl_cons]; exact ih _ _ (by cases f <;> simp [slash1, add, h])
+theorem meant_cmd (c : ICmd) : c.meant.cmd = _root_.meant c.cmd := by
+  have h1 := cmd_args c; have h2 := cmd_args c.meant
+  by_cases q : c.tool = txt "ls"
+  · have e : c.meant = ⟨txt "cat", (if argsOf c.items = [] then [(false, [47])] else []) ++ c.items.map slash1⟩ := by unfold ICmd.meant; rw [if_neg (by simpa using q)]
+    have ff : c.meant.cmd.file = c.cmd.file := by
+      rw [e]; unfold ICmd.cmd; dsimp only; rw [List.foldl_append]; refine file_slash _ _ _ ?_; split <;> rfl
+    have aa : c.meant.cmd.args = (if c.cmd.args = [] then [[]] else c.cmd.args).map slashed := by
+      rw [h2.1, h1.1, e]; dsimp only
+      by_cases z : argsOf c.items = []
+      · rw [if_pos z, if_pos z]; have := args_slash c.items; rw [z] at this
+        rw [show [(false, [47])] ++ c.items.map slash1 = (false, [47]) :: c.items.map slash1 from rfl]; simp only [argsOf, List.filter_cons, Bool.not_false, if_true, List.map_cons] at this ⊢; rw [this]; rfl
+      · rw [if_neg z, if_neg z, List.nil_append, args_slash]
+    unfold _root_.meant; rw [if_neg (by rw [h1.2]; simpa using q)]
+    have tt : c.meant.cmd.tool = txt "cat" := by rw [h2.2, e]
+    generalize c.meant.cmd = A at *; obtain ⟨A1, A2, A3⟩ := A; simp only at ff aa tt; subst ff aa tt; rfl
+  · unfold ICmd.meant _root_.meant; rw [if_pos q, if_pos (by rw [h1.2]; exact q)]
+theorem meant_not (c : ICmd) : c.meant.tool ≠ txt "ls" := by
+  unfold ICmd.meant; split
+  · assumption
+  · dsimp only; decide
+theorem slashed_len (w : Text) : (slashed w).length ≤ w.length + 1 := by unfold slashed; split <;> simp
+theorem enc_slash (its : List (Bool × Text)) : (encItems (its.map slash1)).length ≤ 2 * (encItems its).length := by
+  induction its with
+  | nil => simp [encItems]
+  | cons i its ih =>
+    obtain ⟨f, w⟩ := i; have := slashed_len w
+    cases f <;> simp [encItems, slash1] at ih ⊢ <;> omega
+theorem meant_ok (c : ICmd) (ok : Ok c) (h1 : c.items.length < 255) (h2 : c.enc.length < 2 ^ 19) : Ok c.meant ∧ c.meant.enc.length ≤ 2 * c.enc.length := by
+  unfold ICmd.meant; split
+  · exact ⟨ok, by omega⟩
+  · rename_i q; have q : c.tool = txt "ls" := by simpa using q
+    have k : (txt "ls").length = 2 ∧ (txt "cat").length = 3 ∧ Letters (txt "cat") := by unfold Letters; decide
+    have el := enc_slash c.items
+    have fc : fileCount (c.items.map slash1) = fileCount c.items := by
+      unfold fileCount; rw [List.filter_map, List.length_map]; congr 1; refine List.filter_congr fun i _ => ?_; obtain ⟨f, w⟩ := i; cases f <;> rfl
+    have li : Its (c.items.map slash1) := by
+      intro i hi; obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hi; have := ok.items j hj; obtain ⟨f, w⟩ := j
+      cases f
+      · intro b hb; simp only [slash1, Bool.false_eq_true, if_false, slashed] at hb; split at hb
+        · exact this b hb
+        · rcases List.mem_append.1 hb with hb | hb
+          · exact this b hb
+          · simp at hb; subst hb; decide
+      · exact this
+    have len : (ICmd.enc ⟨txt "cat", (if argsOf c.items = [] then [(false, [47])] else []) ++ c.items.map slash1⟩).length ≤ 2 * c.enc.length := by
+      have en : ∀ a b : List (Bool × Text), encItems (a ++ b) = encItems a ++ encItems b := by simp [encItems]
+      have e1 : (encItems [(false, [47])]).length = 2 := rfl
+      have e0 : (encItems []).length = 0 := rfl
+      simp only [ICmd.enc, q, List.cons_append, List.length_cons, List.length_append, k.1, k.2.1, en]; split
+      · rw [e1]; omega
+      · rw [e0]; omega
+    refine ⟨⟨k.2.2, ?_, ?_, ?_, by omega⟩, len⟩
+    · intro i hi; rcases List.mem_append.1 hi with hi | hi
+      · split at hi
+        · simp at hi; subst hi; unfold Letters; decide
+        · simp at hi
+      · exact li i hi
+    · have := ok.one; rw [← fc] at this; unfold fileCount at this ⊢; dsimp only; split <;> simpa using this
+    · dsimp only; split <;> simp <;> omega
+theorem seg_last {x p e k t} (h : Seg x p e (k :: t)) : rd x (e - 1) = (t.getLast?.getD k).toUInt64 := by
+  have ne : k :: t ≠ [] := by simp
+  have := h.of_eq (List.dropLast_concat_getLast ne).symm
+  rw [this.snoc.2.1]; congr 1
+  cases t with
+  | nil => rfl
+  | cons b t => rw [List.getLast_cons (by simp), List.getLast?_eq_some_getLast (by simp)]; rfl
+theorem item_whole {x p z k t its cs} (h : Seg x p z (k :: t ++ back its cs)) (hz : rd x z = 0) (ht : Letters t) : Seg x p (after x p) (k :: t) := by
+  obtain ⟨h1, _, _, _⟩ := item_step h hz ht
+  obtain ⟨q, g1, g2⟩ := Seg.append (a := k :: t) h
+  have := g1.cons.2.2.1; rw [Seg.end_unique h1 this]; exact g1
+theorem dirs_eq (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x p o = o ++ encItems (its.map slash1) := by
+  induction its with
+  | nil =>
+    intro n x p z cs o h hz _ _
+    have hr := rd_head h hz; rw [back_head] at hr
+    cases n with
+    | zero => simp [dirs, encItems]
+    | succ n => rw [dirs, hr]; cases cs <;> simp [encItems]
+  | cons i its ih =>
+    intro n x p z cs o h hz hi hn; obtain ⟨g, t⟩ := i
+    rw [back_cons] at h
+    have ht := hi (g, t) (by simp)
+    obtain ⟨h1, h2, h3, h4⟩ := item_step h hz ht
+    have w := item_whole h hz ht
+    cases n with
+    | zero => simp at hn
+    | succ n =>
+      have next := fun o => ih n x _ z cs o h2 hz (fun i hi' => hi i (by simp [hi'])) (by simpa using hn)
+      rw [dirs, h3, seg_last w]; simp only [copy_all w, next]
+      cases g with
+      | true => simp [tag, slash1, encItems]
+      | false =>
+        have e : (((t.getLast?.getD (tag false)).toUInt64 == 47) = true) = (t.getLast? = some 47) := by
+          rw [show (47 : UInt64) = (47 : UInt8).toUInt64 from rfl]; simp only [beq_iff_eq, u8c]
+          cases t.getLast? with
+          | none => simp [tag]
+          | some y => simp
+        rw [if_pos (by decide)]
+        by_cases c : t.getLast? = some 47
+        · rw [if_pos (by rw [e]; exact c)]; simp [slash1, slashed, c, encItems, tag]
+        · rw [if_neg (by rw [e]; exact c)]; simp [slash1, slashed, c, encItems, tag, put]
+/-- **`ls`** is made a `cat`, and then it goes on -/
+theorem ls_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) (hls : c.tool = txt "ls") {i e k : UInt64} :
+    cmd x s a d b i e g k = output 4 [] { t with line := tapeOf (c.meant :: is) } := by
+  have F := first_eq h c is hl ok.tool
+  have hz := h.line0
+  have fuel := fuel_items F.items
+  have s1 := seek_eq false c.items (len' x) x _ _ is F.items hz ok.items fuel
+  rw [show (tag false).toUInt64 = 1 from rfl] at s1
+  have s3 := seek_end c.items (len' x) x _ _ is F.items hz ok.items fuel
+  obtain ⟨d1, b1⟩ := dd_sub h
+  have rest : Seg x (d - 1) (len x) (0 :: (t.said ++ 0 :: (size4 t.text.length ++ t.text ++ t.grid))) := by
+    exact h.tail
+  have flag : (rd x (seek (len' x) x 1 (after x a)) == 1) = decide (argsOf c.items ≠ []) := by
+    rcases s1 with ⟨u, y, r, k1, k2, _, _, k5⟩ | ⟨k2, _, _, k5⟩
+    · rw [k5, k1, argsOf_skip _ _ (by simpa using k2)]; simp [argsOf]
+    · have := argsOf_skip c.items [] (by simpa using k2); rw [List.append_nil] at this; rw [this]; simpa [argsOf] using k5
+  have m : c.meant = ⟨txt "cat", (if argsOf c.items = [] then [(false, [47])] else []) ++ c.items.map slash1⟩ := by unfold ICmd.meant; rw [if_neg (by simpa using hls)]
+  unfold cmd; simp only [tool_ls F.tool ok.tool F.small hls]
+  rw [if_neg (by rw [F.three]; decide), if_neg (by decide), if_pos (by decide)]
+  unfold ls; dsimp only
+  rw [← d1] at s3
+  rw [flag, ask_eq _ _ _ _ (by decide), top_eq h, dirs_eq c.items _ x _ _ is _ F.items hz ok.items fuel, copy_all s3]
+  show copy (len' x) x (d - 1) (len x) _ = _
+  rw [copy_all rest, h.used, h.phase, m]
+  by_cases z : argsOf c.items = []
+  · simp [z, put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "cat" = [99, 97, 116] by decide]
+  · simp [z, put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "cat" = [99, 97, 116] by decide]
 end Step

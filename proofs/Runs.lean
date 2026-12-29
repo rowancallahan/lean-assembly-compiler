@@ -194,7 +194,7 @@ theorem ready (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (i
     · obtain ⟨s, a, d, b, g, H, e⟩ := here2 N.small N.zero N.said q1 [] (by simp)
       exact ⟨s, a, d, b, g, b + 4, g, 1, H, ⟨by rw [q2]; exact H.text, by rw [q2]; rfl⟩, e⟩
   obtain ⟨z1, z2⟩ := first_byte [] t (by simp)
-  rw [em, cmd_eq N.small.fit H c is N.tape ok inp hi z1 z2 (by omega), if_neg hn]
+  rw [em, cmd_eq N.small.fit H c is N.tape ok inp hi z1 z2 (by omega) (not_ls hn), if_neg hn]
   split
   · rename_i q1 q2; exfalso; rcases hp with ⟨_, _, q⟩ | ⟨_, q⟩
     · rw [q] at q2; simp at q2
@@ -248,7 +248,7 @@ theorem file_mem (its : List (Bool × Text)) (p : Text) : ∀ c : Command, (its.
       | true => simp [add] at q; exact .inr (by simp [q])
     · exact .inr (by simp [q])
 /-- **One command** through the loop: `run1` of the specification -/
-theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp : (t.phase = 1 ∧ before = none) ∨ (t.phase = 2 ∧ before = some t.text ∧ c.cmd.file = none)) (hl : t.text.length ≤ 900000) :
+theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp : (t.phase = 1 ∧ before = none) ∨ (t.phase = 2 ∧ before = some t.text ∧ c.cmd.file = none)) (hl : t.text.length ≤ 900000) (hls : c.tool ≠ txt "ls") :
     Reach D (m (input [] t)) (outcome t c is (run1 D before c.cmd)) := by
   have ok := N.ok c (by simp)
   have ht : c.cmd.tool = c.tool := (cmd_args c).2
@@ -258,9 +258,9 @@ theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp 
     obtain ⟨z1, z2⟩ := first_byte [] t (by simp)
     rcases hp with ⟨q1, q2⟩ | ⟨q1, q2, _⟩
     · obtain ⟨s, a, d, b, g, H, e⟩ := here1 N.small N.zero N.said q1 [] (by simp)
-      rw [e, cmd_eq (i := 0) (e := 0) (k := 0) N.small.fit H c is N.tape ok none ⟨Seg.none H.small (by simp), rfl⟩ z1 z2 (by simp), if_pos h0]; exact Reach.refl _ _
+      rw [e, cmd_eq (i := 0) (e := 0) (k := 0) N.small.fit H c is N.tape ok none ⟨Seg.none H.small (by simp), rfl⟩ z1 z2 (by simp) hls, if_pos h0]; exact Reach.refl _ _
     · obtain ⟨s, a, d, b, g, H, e⟩ := here2 N.small N.zero N.said q1 [] (by simp)
-      rw [e, cmd_eq (k := 1) N.small.fit H c is N.tape ok (some t.text) ⟨H.text, rfl⟩ z1 z2 (by simp; omega), if_pos h0]; exact Reach.refl _ _
+      rw [e, cmd_eq (k := 1) N.small.fit H c is N.tape ok (some t.text) ⟨H.text, rfl⟩ z1 z2 (by simp; omega) hls, if_pos h0]; exact Reach.refl _ _
   · rw [if_neg h0]
     cases hf : c.cmd.file with
     | none =>
@@ -278,7 +278,7 @@ theorem one_cmd (D : Disk) {t c is} (N : Now t c is) (before : Option Text) (hp 
         obtain ⟨z1, z2⟩ := first_byte [] t (by simp)
         have N3 := N.with 3 [] (by simp)
         obtain ⟨s, a, d, b, g, H, e⟩ := here1 N.small N.zero N.said q1 [] (by simp)
-        rw [e, cmd_eq (i := 0) (e := 0) (k := 0) N.small.fit H c is N.tape ok none ⟨Seg.none H.small (by simp), rfl⟩ z1 z2 (by simp), if_neg h0, hf]; dsimp only
+        rw [e, cmd_eq (i := 0) (e := 0) (k := 0) N.small.fit H c is N.tape ok none ⟨Seg.none H.small (by simp), rfl⟩ z1 z2 (by simp) hls, if_neg h0, hf]; dsimp only
         refine Reach.next (by decide) (by simp [size4]; omega) ?_
         rw [reply_file D 900000 p _ (by decide) hw]
         have bad : ∀ b : Bool, Reach D (m (input [if b then 1 else 0] { t with phase := 3, text := [] })) (outcome t c is (.error (p ++ if b then sayBig else sayFile))) := by
@@ -349,19 +349,19 @@ theorem word1_ok (n : Text) (hn : n ∈ names) (st : UInt8) (s : Text) (hs : Pla
 def answered (sc : Screen) (used : Nat) (sd : Text) : Except Text (Text × Text) → List Line
   | .error e => [.message e]
   | .ok (out, said) => fit sc (sc.rows - (used + ((status (sd ++ said)).flatMap (Line.rows sc)).length + 2)) (outputLines [] out) ++ status (sd ++ said)
-theorem run_cons (D : Disk) (before : Option Text) (c : Command) (l : List Command) : run D before (c :: l) = match run1 D before c with
+theorem run_cons (D : Disk) (before : Option Text) (c : Command) (l : List Command) : run D before (c :: l) = match run1 D before (meant c) with
     | .error e => .error e
-    | .ok (st, out) => match run D (some out) l with | .error e => .error e | .ok (last, said) => .ok (last, word1 c.tool st ++ said) := by
-  rw [run]; cases run1 D before c with
+    | .ok (st, out) => match run D (some out) l with | .error e => .error e | .ok (last, said) => .ok (last, word1 (meant c).tool st ++ said) := by
+  rw [run]; dsimp only; cases run1 D before (meant c) with
   | error e => rfl
   | ok R => obtain ⟨st, out⟩ := R; dsimp only; show (run D (some out) l >>= fun R => _) = _; cases run D (some out) l <;> rfl
 /-- **A whole line** through the loop: `run` of the specification, and the lines of `answer` -/
-theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c) → Plain t.said → t.said.length + 10 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
+theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 19) → 2 * t.line.length < 2 ^ 12 → Plain t.said → t.said.length + 10 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
     t.text.length ≤ 900000 → ((t.phase = 1 ∧ before = none ∧ cs ≠ []) ∨ (t.phase = 2 ∧ before = some t.text ∧ ∀ c ∈ cs, c.cmd.file = none)) → (∀ c ∈ cs.tail, c.cmd.file = none) →
     Reach D (m (input [] t)) (output 4 [] (t.finish (rowsBytes t.cols.toNat (answered sc t.used.toNat t.said (run D before (cs.map ICmd.cmd)))))) := by
   induction cs with
   | nil =>
-    intro t before S hl _ hs hsl hc hr ht hp _
+    intro t before S hl _ _ hs hsl hc hr ht hp _
     rcases hp with ⟨_, _, q⟩ | ⟨q1, q2, _⟩
     · exact absurd rfl q
     · have hz : 0 ∉ t.said := fun q => absurd (hs.1 0 q).1 (by decide)
@@ -370,26 +370,58 @@ theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before
       rw [e, cmd, if_pos (by rw [h0]; rfl), done_eq S.fit H sc hc hr H.text (by omega) hs (by omega)]
       simp only [List.map_nil, run, q2, answered, Option.getD_some, List.append_nil]; exact Reach.refl _ _
   | cons c is ih =>
-    intro t before S hl hok hs hsl hc hr ht hp hf
+    intro t0 before S0 hl0 hok0 h2 hs hsl hc hr ht hp hf
+    have hz : 0 ∉ t0.said := fun q => absurd (hs.1 0 q).1 (by decide)
+    obtain ⟨o1, o2, o3⟩ := hok0 c (by simp)
+    obtain ⟨m1, m2⟩ := meant_ok c o1 o2 o3
+    have hok : ∀ e ∈ c.meant :: is, Ok e := fun e he => by rcases List.mem_cons.1 he with rfl | he; exact m1; exact (hok0 e (by simp [he])).1
+    have hfile : c.meant.cmd.file = c.cmd.file := by rw [meant_cmd]; unfold _root_.meant; split <;> rfl
+    -- `ls` is made a `cat` first
+    obtain ⟨t, S, hl, ht0, first⟩ : ∃ t, Small t ∧ t.line = tapeOf (c.meant :: is) ∧ t = { t0 with line := tapeOf (c.meant :: is) } ∧ Reach D (m (input [] t0)) (m (input [] t)) := by
+      have S : Small { t0 with line := tapeOf (c.meant :: is) } := ⟨⟨S0.fit.c0, S0.fit.c1⟩, by rw [hl0] at h2; simp only [tapeOf, List.flatMap_cons, List.length_append] at h2 m2 ⊢; omega, S0.said, S0.text, S0.grid⟩
+      refine ⟨_, S, rfl, rfl, ?_⟩
+      by_cases q : c.tool = txt "ls"
+      · have N0 : Now t0 c is := ⟨S0, hl0, fun e he => (hok0 e he).1, hz⟩
+        have go : m (input [] t0) = output 4 [] { t0 with line := tapeOf (c.meant :: is) } := by
+          rcases hp with ⟨q1, _⟩ | ⟨q1, _⟩
+          · obtain ⟨s, a, d, b, g, H, e⟩ := here1 N0.small N0.zero N0.said q1 [] (by simp)
+            rw [e, ls_eq H c is N0.tape o1 q]
+          · obtain ⟨s, a, d, b, g, H, e⟩ := here2 N0.small N0.zero N0.said q1 [] (by simp)
+            rw [e, ls_eq H c is N0.tape o1 q]
+        rw [go]; refine Reach.next (by decide) (by simp) ?_; rw [reply_go]; exact Reach.refl _ _
+      · have e : c.meant = c := by unfold ICmd.meant; rw [if_pos q]
+        have : t0 = { t0 with line := tapeOf (c.meant :: is) } := by rw [e, ← hl0]
+        rw [← this]; exact Reach.refl _ _
+    refine Reach.trans first ?_
+    have hs : Plain t.said := by rw [ht0]; exact hs
+    have hsl : t.said.length + 10 * (c :: is).length < 4000 := by rw [ht0]; exact hsl
+    have hc : sc.cols = t.cols.toNat := by rw [ht0]; exact hc
+    have hr : sc.rows = t.rows.toNat := by rw [ht0]; exact hr
+    have ht : t.text.length ≤ 900000 := by rw [ht0]; exact ht
+    have hp : (t.phase = 1 ∧ before = none) ∨ (t.phase = 2 ∧ before = some t.text ∧ ∀ e ∈ c :: is, e.cmd.file = none) := by
+      rw [ht0]; rcases hp with ⟨q1, q2, _⟩ | q; exact .inl ⟨q1, q2⟩; exact .inr q
+    have same : t0.finish = t.finish ∧ t0.used = t.used ∧ t0.said = t.said ∧ t0.cols = t.cols := by rw [ht0]; exact ⟨rfl, rfl, rfl, rfl⟩
+    rw [same.1, same.2.1, same.2.2.1, same.2.2.2]
     have hz : 0 ∉ t.said := fun q => absurd (hs.1 0 q).1 (by decide)
-    have N : Now t c is := ⟨S, hl, hok, hz⟩
-    have one := one_cmd D N before (by rcases hp with ⟨q1, q2, _⟩ | ⟨q1, q2, q3⟩; exact .inl ⟨q1, q2⟩; exact .inr ⟨q1, q2, q3 c (by simp)⟩) ht
-    rw [List.map_cons, run_cons]
-    cases hR : run1 D before c.cmd with
+    have N : Now t c.meant is := ⟨S, hl, hok, hz⟩
+    have one := one_cmd D N before (by rcases hp with ⟨q1, q2⟩ | ⟨q1, q2, q3⟩; exact .inl ⟨q1, q2⟩; exact .inr ⟨q1, q2, by rw [hfile]; exact q3 c (by simp)⟩) ht (meant_not c)
+    rw [List.map_cons, run_cons, ← meant_cmd]
+    cases hR : run1 D before c.meant.cmd with
     | error e => rw [hR] at one; exact one
     | ok R =>
       obtain ⟨st, out⟩ := R; rw [hR] at one
-      obtain ⟨o1, o2⟩ := run1_ok D before c.cmd st out hR
-      rw [(cmd_args c).2] at o2 ⊢
-      obtain ⟨w1, w2⟩ := word1_ok c.tool o2 st t.said hs
+      obtain ⟨o1, o2⟩ := run1_ok D before c.meant.cmd st out hR
+      rw [(cmd_args c.meant).2] at o2 ⊢
+      obtain ⟨w1, w2⟩ := word1_ok c.meant.tool o2 st t.said hs
       refine Reach.trans one ?_
       refine Reach.next (by decide) (by simp) ?_
       rw [reply_go]
       have o1 : out.length ≤ 900000 := o1
       simp only [List.length_cons] at hsl
       have tl : (tapeOf is).length < 2 ^ 12 := by have := S.line; rw [hl] at this; simp only [tapeOf, List.flatMap_cons, List.length_append] at this ⊢; omega
-      have := ih (t.after c is st out) (some out) ⟨⟨S.fit.c0, S.fit.c1⟩, tl, by simp only [St.after, List.length_append]; omega, by simp only [St.after]; omega, S.grid⟩ rfl (fun e he => hok e (by simp [he])) w1 (by simp only [St.after, List.length_append]; omega) hc hr o1 (.inr ⟨rfl, rfl, hf⟩) (fun e he => hf e (List.mem_of_mem_tail he))
-      have e1 : (t.after c is st out).finish = t.finish := rfl
+      have tl2 : 2 * (tapeOf is).length < 2 ^ 12 := by rw [hl0] at h2; simp only [tapeOf, List.flatMap_cons, List.length_append] at h2 ⊢; omega
+      have := ih (t.after c.meant is st out) (some out) ⟨⟨S.fit.c0, S.fit.c1⟩, tl, by simp only [St.after, List.length_append]; omega, by simp only [St.after]; omega, S.grid⟩ rfl (fun e he => hok0 e (by simp [he])) tl2 w1 (by simp only [St.after, List.length_append]; omega) hc hr o1 (.inr ⟨rfl, rfl, hf⟩) (fun e he => hf e (List.mem_of_mem_tail he))
+      have e1 : (t.after c.meant is st out).finish = t.finish := rfl
       rw [e1] at this
       cases hL : run D (some out) (is.map ICmd.cmd) with
       | error e => rw [hL] at this; dsimp only; rw [hL]; exact this

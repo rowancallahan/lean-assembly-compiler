@@ -21,7 +21,7 @@ static u8 *mem, *tramp; static u64 newcr3;
 #define IN (mem + 16 * MB)
 #define OUT (mem + 32 * MB)
 #include "loop.h"
-#include "programs.h"      /* made by build.sh: programs[9], a start and an end each, and font */
+#include "programs.h"      /* made by build.sh: programs[10], a start and an end each, and font */
 
 extern u8 t0[], t1[];
 __asm__(".text\nt0:\n push %rbx\n push %rbp\n push %rdi\n push %rsi\n push %r12\n push %r13\n push %r14\n push %r15\n pushfq\n cli\n mov %rsp, %rbx\n"
@@ -59,27 +59,8 @@ static void disks(void) {
     if (s[510] == 0x55 && s[511] == 0xAA && s[11] == 0 && s[12] == 2 && s[16] && !s[17] && !s[18] && !s[22] && !s[23]) nvols++;      /* no FAT32 (perhaps a partition table): left out */
   }
 }
-static int name83(const u8 *w, u32 k, u8 *q) {      /* "dir/a.txt" -> 2, "DIR        ", "A       TXT"; 0 if it is not such a name */
-  int n = 0, i = 0, dot = 0; memset(q + 1, ' ', 11 * 16);
-  for (const u8 *e = w + k;; w++) {
-    if (w == e || *w == '/') { if (!i || ++n == 16) return 0; if (w == e) break; i = dot = 0; continue; }
-    if (*w == '.') { if (dot || !i) return 0; dot = 1; i = 8; continue; }
-    if (*w <= 32 || *w > 126 || i == (dot ? 11 : 8)) return 0;
-    q[1 + 11 * n + i++] = *w >= 'a' && *w <= 'z' ? *w - 32 : *w;
-  }
-  return q[0] = n;
-}
-static long long file(const u8 *path, u32 k, u32 most, u8 *to) {      /* the first volume that has it. nano's fat says which sector it wants, until it has found the file */
-  static u8 q[MB], ans[6 + 4 * 65536]; int names = name83(path, k, q); if (!names) return -1;
-  for (int i = 0; i < nvols; i++) for (u64 n = 1 + 11 * names;;) {
-    memcpy(IN, q, n); u64 len = run(FAT, n); if (OUT[0] == 0) break;
-    if (OUT[0] == 1) { u32 s = big4(OUT + 1); MUST(len == 5 && n + 516 <= MB); memcpy(q + n, OUT + 1, 4); memcpy(q + n + 4, sectors(i, s, 1), 512); n += 516; continue; }
-    MUST(OUT[0] == 2 && len <= sizeof ans); memcpy(ans, OUT, len); u32 size = big4(ans + 2), at = 0; if (size > most) return -2;
-    for (u32 c = 6; c < len; c += 4) { u32 m = size - at < ans[1] * 512u ? size - at : ans[1] * 512; memcpy(to + at, sectors(i, big4(ans + c), ans[1]), m); at += m; }
-    MUST(at == size); return size;
-  }
-  return -1;
-}
+#include "find.h"
+static long long file(const u8 *path, u32 k, u32 most, u8 *to) { return find(path, k, most, to); }
 
 /* the picture */
 static struct { u32 *fb; u32 stride, w, h, cols, rows; int rgb; } scr;

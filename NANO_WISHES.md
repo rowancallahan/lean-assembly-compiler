@@ -9,6 +9,7 @@ Noted while writing `nano/step.lean` (218 lines) and `nano/pixels.lean`, with na
 | text constants | `": no such file, or damaged"` | numbers with 8 letters each, `lit 8 x c 5 (p + 8) 0x656c69..`; made by a script, unreadable |
 | a function that returns a list and has no use for the input | `cel`, `pad`, `p4` | `x` is handed along unused |
 | records and enumerations as state | the state of the command line: phase, line, text, rows | offsets into one flat list, six `UInt64` arguments in every function (`s a d b g`) |
+| a number on the left of a shift, in a comparison | `def m (x : List UInt8) : List UInt8 := if 8 ≤ rd x 0 >>> 2 then put [] 1 else put [] 0`; also with `<`, `==` and with brackets around the shift. `rd x 0 >>> 2 > 8` and `8 ≤ rd x 0 + 2` are accepted | written the other way round. The message is only "refused": finding it took a script that cuts the program after each definition, and ten small variants |
 | input above 1 MiB | a file of 1 MiB with our state in front of it | our limit for a file is 900000 bytes |
 
 ## What it cost in the proofs

@@ -69,7 +69,7 @@ abbrev Tool := List Text → List Text → Text → UInt8 × Text
 def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
   (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "wc", Tool.wc.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
-def sayTools : Text := txt ": no such tool; there are cat echo grep head sort wc"
+def sayTools : Text := txt ": no such tool; there are cat echo grep head ls sort wc"
 def sayFile : Text := txt ": no such file, or damaged"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes"
@@ -91,10 +91,14 @@ def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 ×
     else if c.tool = txt "echo" then .ok (tool c.args [] [])
     else need.map (tool c.args [])
   if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)
+/-- `ls DIR ..` stands for `cat DIR/ ..`, and `ls` for `cat /`: what the disk has at a path that ends in `/` is the directory as text. -/
+def meant (c : Command) : Command := if c.tool ≠ txt "ls" then c else
+  { c with tool := txt "cat", args := (if c.args = [] then [[]] else c.args).map fun a => if a.getLast? = some 47 then a else a ++ [47] }
 /-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/
 def run (D : Disk) (before : Option Text) : List Command → Except Text (Text × Text)
   | [] => .ok (before.getD [], [])
-  | c :: l => do
+  | c0 :: l => do
+    let c := meant c0
     let (s, out) ← run1 D before c
     let (last, said) ← run D (some out) l
     .ok (last, (if s = 0 then [] else [32] ++ c.tool ++ [32] ++ digits s.toNat) ++ said)

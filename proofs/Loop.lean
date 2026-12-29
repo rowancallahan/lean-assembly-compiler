@@ -212,7 +212,7 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
   · have q' : out.length ≤ 900000 := q
     rw [if_pos q', if_pos q]
     obtain ⟨s, a, d, b, g, H, e⟩ := here6 N6.small N6.zero N6.said rfl (2 :: if number c.tool = 2 then out else st :: out) (by simp only [List.length_cons]; split <;> simp <;> omega)
-    rw [e, ran_eq H c is N6.tape ok st out rfl h0]; exact Reach.refl _ _
+    rw [e, ran_eq H c is N6.tape ok st out rfl h0 (not_ls hn)]; exact Reach.refl _ _
   · have q' : ¬ out.length ≤ 900000 := q
     rw [if_neg q', if_neg q]
     obtain ⟨s, a, d, b, g, H, e⟩ := here6 N6.small N6.zero N6.said rfl [1] (by simp)

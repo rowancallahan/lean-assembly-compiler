@@ -7,7 +7,9 @@ cd "$(dirname "$0")"; N=$(cd "${2:-../nano}" && pwd); O=$(mkdir -p "$1" && cd "$
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
 ./spec/tools.sh "$N" | put Tools.lean; ./spec/fonts.py "$N" | put Fonts.lean
 for p in step pixels; do n=Program${p^}; { echo "import Tools"; echo "namespace ${p^}"; cat nano/$p.lean; echo "end ${p^}"; } | put $n.lean; done      # the text that nano compiles; the pieces of lib/ in front of it are in Tools
-names="Tools Fonts ProgramStep ProgramPixels"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
+F=$N/Testing/programs/drivers; { echo "import Tools"; echo "namespace Fat"; cat "$F/nano/fat.lean" "$F/proofs/lib/Num.lean" "$F/proofs/fat.lean"; echo "end Fat"; } | put ProgramFat.lean      # nano's, with its theorem
+{ echo "import ProgramFat"; echo "namespace Dir"; echo "open Fat"; cat nano/dir.lean; echo "end Dir"; } | put ProgramDir.lean
+names="Tools Fonts ProgramStep ProgramPixels ProgramFat ProgramDir"; for f in spec/*.lean proofs/*.lean; do n=$(basename "$f" .lean); put "$n.lean" < "$f"; names+=" $n"; done
 { echo "all: $(printf '%s.olean ' $names)"; for n in $names; do echo "$n.olean: $n.lean one.sh $(sed -n 's/^import //p' "$O/$n.lean" | sed 's/$/.olean/' | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$n"; done; } | put Makefile
 put one.sh < one.sh
 make -s -C "$O" -j4

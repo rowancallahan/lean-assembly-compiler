@@ -30,6 +30,8 @@ structure Here (x : List UInt8) (ev : List UInt8) (t : St) (s a d b g : UInt64) 
   tsize : (size x b).toNat = t.text.length
   text : Seg x (b + 4) g t.text
   grid : Seg x g (len x) t.grid
+  /-- all that is behind the line -/
+  tail : Seg x (d - 1) (len x) (0 :: (t.said ++ 0 :: (size4 t.text.length ++ t.text ++ t.grid)))
 theorem here {x ev t} (hx : x = input ev t) (h : x.length < 2 ^ 32) (hl : 0 ∉ t.line) (hs : 0 ∉ t.said) :
     Here x ev t (4 + size x 0) (4 + size x 0 + 4) (argEnd (len' x) x (4 + size x 0 + 4) + 1) (argEnd (len' x) x (argEnd (len' x) x (4 + size x 0 + 4) + 1) + 1)
       (argEnd (len' x) x (argEnd (len' x) x (4 + size x 0 + 4) + 1) + 1 + 4 + size x (argEnd (len' x) x (argEnd (len' x) x (4 + size x 0 + 4) + 1) + 1)) := by
@@ -61,7 +63,7 @@ theorem here {x ev t} (hx : x = input ev t) (h : x.length < 2 ^ 32) (hl : 0 ∉ 
     refine ⟨h, ?_, by simp [k4], by have := k3.le; omega⟩
     rw [hp.2.1, k3.2.1]; rfl
   exact ⟨h, e1, by have := low; simp at this; omega, c1, r1, u1, f1, by rw [q1]; exact l1, by rw [q1]; exact z1, by rw [q1], by rw [q2]; exact m1, by rw [q2]; exact z2, by rw [q2],
-    (Seg.join l1 (Seg.join (one l2) (Seg.join m1 (one m2)))).of_eq (by simp), ts, t1, t2⟩
+    (Seg.join l1 (Seg.join (one l2) (Seg.join m1 (one m2)))).of_eq (by simp), ts, t1, t2, by rw [show e + 1 - 1 = e by simp]; exact l2⟩
 
 /-! ## Writing -/
 theorem p4_eq (x : List UInt8) (n : UInt64) (o : List UInt8) (h : n.toNat < 2 ^ 32) : p4 x n o = o ++ size4 n.toNat := by
