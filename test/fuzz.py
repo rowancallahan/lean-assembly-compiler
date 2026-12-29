@@ -65,7 +65,7 @@ def bytes_():      # `hex` and `sha256sum` for every length around a line and a 
     R = random.Random(f"bytes {SEED}")
     for n in [*range(20), *range(50, 70), *range(115, 132), 191, 192, 193, 255, 256, 257, 4095, 4096, 65535, 65536, 65537]: yield 80, 40, {"a": R.randbytes(n)}, b"sha256sum a\rhex a | tail -n 9\r"
     yield 80, 40, {"a": bytes(range(256))}, b"hex a\rhex a | sha256sum\rcat a | hex | grep '^000[01f]0'\r"
-    for n in 192000, 192001, 900000, 900001: yield 80, 20, {"a": b"\xff" * n}, b"hex a | wc\rsha256sum a\r"
+    for n in 192000, 192001, 900000, 900001: yield 80, 20, {"a": b"\xff" * n}, b"hex a | wc\rhex a | tail -n 2\rsha256sum a\r"
 def pictures(files, cols, rows, k):      # what the compiled programs show, before the first key and after each
     r = subprocess.run([O + "/host", O + "/w", files, str(cols), str(rows)], input=k, capture_output=True, timeout=60); z = 2 * rows * (cols + 2)
     assert r.returncode == 0 and len(r.stdout) == z * (len(k) + 1), (r.stderr, files, cols, rows, k); return [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]
