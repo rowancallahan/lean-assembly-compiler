@@ -26,7 +26,7 @@ static u8 *sectors(int i, u32 at, u32 n) { static u8 b[128 * 512]; MUST(i == 0 &
 #include "../start/find.h"
 static long long file(const u8 *path, u32 n, u32 most, u8 *to) {
   if (img) return find(path, n, most, to);
-  char name[600]; snprintf(name, sizeof name, "%s/%.*s%s", files, (int)n, path, n && path[n - 1] == '/' ? ".ls" : ""); FILE *f = n && (path[0] != '/' || n == 1) && !memmem(path, n, "..", 2) ? fopen(name, "rb") : 0; if (!f) return -1;
+  char name[600]; snprintf(name, sizeof name, "%s/%.*s%s", files, (int)n, path, n && path[n - 1] == '/' ? ".ls" : ""); FILE *f = n && (path[0] != '/' || n == 1) && !memmem(path, n, "..", 2) && !memmem(path, n, "//", 2) ? fopen(name, "rb") : 0; if (!f) return -1;
   long k = fread(to, 1, most + 1, f); if (ferror(f)) k = -1; fclose(f); return k > (long)most ? -2 : k;
 }
 static void show(const u8 *p) { MUST(fwrite(p, 1, size, stdout) == size); }

@@ -5,6 +5,7 @@ and compared with what the specification, run by Lean, says after these keys. Al
 import hashlib, os, random, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import fuzz
+from listing import listing
 from fuzz import O, L, N, SEED, command, text, spec, build
 NANO = os.path.abspath(sys.argv[5] if len(sys.argv) > 5 else fuzz.H + "/../../nano"); sys.path.insert(0, NANO + "/Testing/programs/drivers")
 from vm import VM, keys, png
@@ -33,9 +34,9 @@ def machine(font):
     if os.path.exists(img): os.remove(img)
     open(img, "wb").truncate(70 << 20); sh("mformat", "-F", "-c", "1", "-T", str(70 * 2048), "-h", "16", "-s", "63", "-i", img, "::"); sh("mmd", "-i", img, "::/EFI", "::/EFI/BOOT", "::/sub"); sh("mcopy", "-i", img, f"{O}/{font}.efi", "::/EFI/BOOT/BOOTX64.EFI")
     for n, b in fs.items(): sh("mcopy", "-i", img, "-", "::/" + n, input=b)
-    names = list(fs); ks = b"".join(b"cat " + n.encode() + b"\r" for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + b"foo\recho typed by hand | cat\r"      # all four bars
+    names = list(fs); ks = b"".join(b"cat " + n.encode() + b"\r" for n in ["fake.txt", "esc.txt", "back.txt", "long.txt", "many.txt"]) + b"ls\rls efi sub/\rfoo\recho typed by hand | cat\r"      # all four bars
     for _ in range(N): c = command(R, names).encode(); ks += b"".join((bytes([R.choice(b"xyz|<'"), 8]) if R.random() < .03 else b"\t" if R.random() < .01 else b"") + bytes([b]) for b in c) + b"\r"
-    ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: hashlib.file_digest(open(img, "rb"), "sha256").hexdigest(); before = hash()
+    b = open(img, "rb").read(); fs |= {n: listing(b, n) for n in ("/", "efi/", "EFI/BOOT/", "sub/")}; ks = ks[:-1]; q = Reader(font); want = spec([(q.cols, q.n, fs, ks)])[0]; hash = lambda: hashlib.file_digest(open(img, "rb"), "sha256").hexdigest(); before = hash()
     m = VM(O, ["-drive", "format=raw,file=" + img]); t0 = time.time(); seen = 0
     try:
         i = 0
