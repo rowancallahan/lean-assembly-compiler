@@ -3,7 +3,7 @@
 
 The first goal of this branch, asked for by the owner on 2026-12-28: a small machine to look for and read files on a disk (`ls`, `cat`, `grep`, `find`), where the picture on the screen can be trusted:
 a line that looks like a command was typed, key by key, and the lines under it are exactly what that tool gives for these words and this disk.
-**The design. Theorems 1 to 5 are proved in `proofs/`, in the form given there; what they rest on is in `ASSUMPTIONS.md`. Theorem 6 is not joined with them. `ls` is done, `find` is not. The sections below are the plan as it was written before.**
+**The design. Theorems 1 to 5 are proved in `proofs/`, in the form given there; what they rest on is in `ASSUMPTIONS.md`. Theorem 6 is not joined with them: that needs a proof that nano's own semantics of each program is the Lean function, see the end. `ls` is done, `find` is not. The sections below are the plan as it was written before.**
 
 ## The model
     Event   = a key pressed
@@ -61,3 +61,9 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 4. `ls` and `find`: a directory as text, on the same FAT32 specification.
 5. A test in QEMU: random keys and random disks, also with files made to look like commands; the picture is read back to text and compared with `session`.
 6. Then the C, piece by piece.
+
+## Theorem 6, what is missing (looked at nano's files at 5850fd92, nothing built)
+`X86K.C_correct_release_x86K` (`CompileCorrectLoaded`) says that compiled code computes what the source computes in nano's semantics. To use it for one of our programs:
+1. `Computes`: nano's semantics of the source gives the Lean function. For the compiler itself there is a generated certificate, `Cert.sem_C`; no ready generator for other programs was found.
+2. The compiler, as a Lean function, gives exactly our bytes. The kernel would have to run it.
+3. For every input: no list over its capacity, enough work memory.

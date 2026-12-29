@@ -32,17 +32,18 @@ theorem output_parts (k : UInt8) (p : List UInt8) (t : St) (h : p.length < 2 ^ 3
   refine ⟨rfl, ?_, ?_⟩
   · rw [payload, e, size4_big _ h, e5, List.take_left]
   · rw [state, e, size4_big _ h, e5, List.drop_left]
-/-- after some rounds -/
-def Reach (D : Disk) (o o' : List UInt8) : Prop := ∃ n, arounds D n o = o'
+/-- after at most `b` rounds -/
+def Reach (D : Disk) (b : Nat) (o o' : List UInt8) : Prop := ∃ n ≤ b, arounds D n o = o'
 theorem arounds_add (D : Disk) (n k : Nat) : ∀ o, arounds D (n + k) o = arounds D k (arounds D n o) := by
   induction n with
   | zero => intro o; simp [arounds]
   | succ n ih => intro o; rw [show n + 1 + k = (n + k) + 1 by omega, arounds, ih]; rfl
-theorem Reach.refl (D : Disk) (o : List UInt8) : Reach D o o := ⟨0, rfl⟩
-theorem Reach.trans {D o o' o''} (h : Reach D o o') (h' : Reach D o' o'') : Reach D o o'' := by
-  obtain ⟨n, h⟩ := h; obtain ⟨k, h'⟩ := h'; exact ⟨n + k, by rw [arounds_add, h, h']⟩
-theorem Reach.next {D : Disk} {k p t o'} (hk : k ≠ 0) (hp : p.length < 2 ^ 32) (h : Reach D (m (input (reply D (output k p t)) t)) o') : Reach D (output k p t) o' := by
-  refine Reach.trans ⟨1, ?_⟩ h
+theorem Reach.refl (D : Disk) {b : Nat} (o : List UInt8) : Reach D b o o := ⟨0, Nat.zero_le _, rfl⟩
+theorem Reach.more {D b b' o o'} (h : Reach D b o o') (hb : b ≤ b') : Reach D b' o o' := by obtain ⟨n, h1, h2⟩ := h; exact ⟨n, by omega, h2⟩
+theorem Reach.trans {D b b' o o' o''} (h : Reach D b o o') (h' : Reach D b' o' o'') : Reach D (b' + b) o o'' := by
+  obtain ⟨n, hn, h⟩ := h; obtain ⟨k, hk, h'⟩ := h'; exact ⟨n + k, by omega, by rw [arounds_add, h, h']⟩
+theorem Reach.next {D : Disk} {b k p t o'} (hk : k ≠ 0) (hp : p.length < 2 ^ 32) (h : Reach D b (m (input (reply D (output k p t)) t)) o') : Reach D (b + 1) (output k p t) o' := by
+  refine Reach.trans (b := 1) ⟨1, Nat.le_refl _, ?_⟩ h
   obtain ⟨h1, _, h3⟩ := output_parts k p t hp
   rw [arounds, arounds, around, h1, if_neg hk, h3]; rfl
 theorem reply_go (D : Disk) (t : St) : reply D (output 4 [] t) = [] := by obtain ⟨h1, _, _⟩ := output_parts 4 [] t (by decide); rw [reply, h1]; rfl
@@ -189,7 +190,7 @@ def outcome (t : St) (c : ICmd) (is : List ICmd) : Except Text (UInt8 × Text) �
 /-- a tool is asked for -/
 theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 0) (args files : List Text) (inp : Text) (blk : List UInt8)
     (hb : blk = if number c.tool = 2 then words args else block args files inp) (h1 : number c.tool = 1 → args = [] ∧ inp = []) (h2 : number c.tool ≠ 1 → files = []) (h : Fine args files inp) (hl : (block args files inp).length < 2 ^ 31) (he : number c.tool = 2 → files = [] ∧ inp = []) :
-    Reach D (output 2 ((number c.tool).toUInt8 :: blk) { t with phase := 6, text := [] })
+    Reach D 1 (output 2 ((number c.tool).toUInt8 :: blk) { t with phase := 6, text := [] })
       (outcome t c is (if (toolOf (number c.tool) args files inp).2.length ≤ limit then .ok (toolOf (number c.tool) args files inp) else .error (c.tool ++ sayBig))) := by
   have ok := N.ok c (by simp)
   have hmem := ((lookup_eq c.tool).2 hn).1

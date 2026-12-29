@@ -274,7 +274,7 @@ theorem answer_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (hr :
     omega
 /-- **One key** -/
 theorem key_step (s : Screen) (D : Disk) (a : List Line × Text) (t : St) (W : Waits s a t) (k : UInt8) :
-    ∃ t', Reach D (m (input [k] t)) (output 0 (gridOf s ((press s D a k).1 ++ [.typing (press s D a k).2])) t') ∧ Waits s (press s D a k) t' := by
+    ∃ t', Reach D 1202 (m (input [k] t)) (output 0 (gridOf s ((press s D a k).1 ++ [.typing (press s D a k).2])) t') ∧ Waits s (press s D a k) t' := by
   obtain ⟨ls, cur⟩ := a
   obtain ⟨hc, hr, f, h6, hp, hl, hs, ht, hg, hty⟩ := W
   dsimp only at hl hg hty
@@ -286,9 +286,9 @@ theorem key_step (s : Screen) (D : Disk) (a : List Line × Text) (t : St) (W : W
   have nz : 0 ∉ t.line := fun q => absurd (hty'.1 0 q).1 (by decide)
   obtain ⟨p, a, d, b, g, H, e⟩ := here0 S nz (by rw [hs]; simp) hp [k] (by simp)
   -- from a state that shows the picture next
-  have fin : ∀ (t1 : St) (new : List Line) (cur' : Text), t1.cols = t.cols → t1.rows = t.rows → t1.phase = 5 → t1.line = cur' → t1.said = [] → t1.text = [] → t1.grid = t.grid ++ rowsBytes t.cols.toNat new → Typed cur' ∧ cur'.length ≤ 200 → weight new ≤ 100000 →
-      ∃ t', Reach D (output 4 [] t1) (output 0 (gridOf s (ls ++ new ++ [.typing cur'])) t') ∧ Waits s (ls ++ new, cur') t' := by
-    intro t1 new cur' g1 g2 g3 g4 g5 g6 g7 g8 g9
+  have fin : ∀ {b : Nat} (t1 : St) (new : List Line) (cur' : Text), t1.cols = t.cols → t1.rows = t.rows → t1.phase = 5 → t1.line = cur' → t1.said = [] → t1.text = [] → t1.grid = t.grid ++ rowsBytes t.cols.toNat new → Typed cur' ∧ cur'.length ≤ 200 → weight new ≤ 100000 →
+      ∃ t', Reach D (b + 1) (output 4 [] t1) (output 0 (gridOf s (ls ++ new ++ [.typing cur'])) t') ∧ Waits s (ls ++ new, cur') t' := by
+    intro b t1 new cur' g1 g2 g3 g4 g5 g6 g7 g8 g9
     obtain ⟨t', j1, j2⟩ := show_step s D t1 ls new (by rw [g1, hc]) (by rw [g2, hr]) ⟨by rw [g1]; exact c0, by rw [g1]; exact c1⟩ (by rw [g2]; exact h6) g3 (by rw [g4]; exact g8) g5 g6 (by rw [g7, hg, hc]) g9
     rw [g4] at j1 j2
     exact ⟨t', Reach.next (by decide) (by simp) (by rw [reply_go, j1]; exact Reach.refl _ _), j2⟩
@@ -335,13 +335,19 @@ theorem key_step (s : Screen) (D : Disk) (a : List Line × Text) (t : St) (W : W
           · rcases file_mem _ _ _ hp with q | q
             · simp at q
             · exact o3 _ q) (by rw [i3, List.length_map]; omega)
-        obtain ⟨t', j1, j2⟩ := fin ({ t with grid := t.grid ++ rowsBytes t.cols.toNat [.typed cur] }.finish (rowsBytes t.cols.toNat (answer s D cur))) (.typed cur :: answer s D cur) [] rfl rfl rfl rfl rfl rfl
+        obtain ⟨t', j1, j2⟩ := fin (b := 0) ({ t with grid := t.grid ++ rowsBytes t.cols.toNat [.typed cur] }.finish (rowsBytes t.cols.toNat (answer s D cur))) (.typed cur :: answer s D cur) [] rfl rfl rfl rfl rfl rfl
           (by simp [St.finish, rowsBytes]) nil (by have := weight_append [Line.typed cur] (answer s D cur); simp only [List.singleton_append] at this; omega)
-        exact ⟨t', Reach.next (by decide) (by simp) (by rw [reply_go]; exact Reach.trans all j1), j2⟩
+        have few : (is.map fun c => c.items.length + 6).sum ≤ 1200 := by
+          have : ∀ l : List ICmd, (l.map fun c => c.items.length + 6).sum ≤ 6 * (l.length + (l.map fun c => c.items.length).sum) := by
+            intro l; induction l with
+            | nil => simp
+            | cons c l ih => simp only [List.map_cons, List.sum_cons, List.length_cons]; omega
+          have := this is; omega
+        exact ⟨t', (Reach.next (by decide) (by simp) (by rw [reply_go]; exact Reach.trans all j1)).more (by omega), j2⟩
   · have hpr : press s D (ls, cur) k = (ls, edit cur k) := by simp [press, hk]
     rw [key_edit H rfl hk hty'.2, hpr, hl]
-    obtain ⟨t', j1, j2⟩ := fin { t with used := 0, phase := 5, line := edit cur k, said := [], text := [] } [] (edit cur k) rfl rfl rfl rfl rfl rfl (by simp [rowsBytes]) (edit_ok cur k hty) (by simp [weight])
-    rw [List.append_nil] at j1 j2; exact ⟨t', j1, j2⟩
+    obtain ⟨t', j1, j2⟩ := fin (b := 0) { t with used := 0, phase := 5, line := edit cur k, said := [], text := [] } [] (edit cur k) rfl rfl rfl rfl rfl rfl (by simp [rowsBytes]) (edit_ok cur k hty) (by simp [weight])
+    rw [List.append_nil] at j1 j2; exact ⟨t', j1.more (by decide), j2⟩
 
 /-! ## All keys -/
 theorem kind_output (k : UInt8) (p : List UInt8) (t : St) : kind (output k p t) = k := rfl
@@ -352,12 +358,12 @@ theorem arounds_zero (D : Disk) (n : Nat) (o : List UInt8) (h : kind o = 0) : ar
   induction n with
   | zero => rfl
   | succ n ih => rw [arounds, around, if_pos h, ih]
-theorem Reach.all {D o o'} (h : Reach D o o') (h0 : kind o' = 0) : ∃ N, ∀ n ≥ N, arounds D n o = o' := by
-  obtain ⟨N, h⟩ := h; exact ⟨N, fun n hn => by rw [show n = N + (n - N) by omega, arounds_add, h, arounds_zero D _ _ h0]⟩
-/-- **Theorem 1, up to the cells.** For every disk `D`, every screen of 45 to 253 columns and at least 6 rows, and all keys `ks`: if each time enough rounds are made, the loop wants a key and shows the last rows of `shown s D ks`. -/
+theorem Reach.all {D b o o'} (h : Reach D b o o') (h0 : kind o' = 0) : ∀ n ≥ b, arounds D n o = o' := by
+  obtain ⟨N, hN, h⟩ := h; exact fun n hn => by rw [show n = N + (n - N) by omega, arounds_add, h, arounds_zero D _ _ h0]
+/-- **Theorem 1, up to the cells.** For every disk `D`, every screen of 45 to 253 columns and at least 6 rows, and all keys `ks`: if at least 1202 rounds are made for each key, the loop wants a key and shows the last rows of `shown s D ks`. -/
 theorem loop_shows (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (ks : List Event) :
-    ∃ N, ∀ n ≥ N, kind (play D n c r ks) = 0 ∧ payload (play D n c r ks) = gridOf s (shown s D ks) := by
-  have main : ∃ N t, (∀ n ≥ N, play D n c r ks = output 0 (gridOf s (shown s D ks)) t) ∧ Waits s (session s D ks) t := by
+    ∀ n ≥ 1202, kind (play D n c r ks) = 0 ∧ payload (play D n c r ks) = gridOf s (shown s D ks) := by
+  have main : ∃ t, (∀ n ≥ 1202, play D n c r ks = output 0 (gridOf s (shown s D ks)) t) ∧ Waits s (session s D ks) t := by
     induction ks using from_back with
     | nil =>
       have e : call [] (start c r) = m (input [] ⟨c, r, 0, 5, [], [], [], gridOf s []⟩) := by
@@ -365,23 +371,23 @@ theorem loop_shows (D : Disk) (s : Screen) (c r : UInt8) (hc : s.cols = c.toNat)
         have b : start c r = St.bytes ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ := by rw [this]; simp [start, St.bytes, size4]
         rw [call, input, b]
       obtain ⟨t', j1, j2⟩ := show_step s D ⟨c, r, 0, 5, [], [], [], gridOf s []⟩ [] [] hc hr ⟨h1, h2⟩ h3 rfl ⟨by unfold Typed; simp, by simp⟩ rfl rfl (by simp [rowsBytes]) (by simp [weight])
-      refine ⟨0, t', fun n _ => ?_, j2⟩
+      refine ⟨t', fun n _ => ?_, j2⟩
       show arounds D n (call [] (start c r)) = _
       rw [e, j1, arounds_zero D _ _ (kind_output _ _ _)]; simp only [shown, session, List.foldl_nil, List.nil_append]
     | more ks k ih =>
-      obtain ⟨N, t, h, W⟩ := ih
+      obtain ⟨t, h, W⟩ := ih
       obtain ⟨t', j1, j2⟩ := key_step s D _ t W k
-      obtain ⟨N', h'⟩ := Reach.all j1 (kind_output _ _ _)
-      refine ⟨max N N', t', fun n hn => ?_, by rw [session_snoc]; exact j2⟩
-      have a1 := h n (by omega)
+      have h' := Reach.all j1 (kind_output _ _ _)
+      refine ⟨t', fun n hn => ?_, by rw [session_snoc]; exact j2⟩
+      have a1 := h n hn
       have small : (gridOf s (shown s D ks)).length < 2 ^ 32 := by rw [gridOf_len, W.rows, W.cols]; have := grid_bound t W.fit; omega
       unfold play at a1 ⊢; rw [List.foldl_append, a1]
       show arounds D n (call [k] (state _)) = _
       rw [(output_parts 0 _ t small).2.2]
       show arounds D n (m (input [k] t)) = _
-      rw [h' n (by omega)]; simp only [shown, session_snoc]
-  obtain ⟨N, t, h, W⟩ := main
-  refine ⟨N, fun n hn => ?_⟩
+      rw [h' n hn]; simp only [shown, session_snoc]
+  obtain ⟨t, h, W⟩ := main
+  intro n hn
   have small : (gridOf s (shown s D ks)).length < 2 ^ 32 := by rw [gridOf_len, W.rows, W.cols]; have := grid_bound t W.fit; omega
   rw [h n hn]; obtain ⟨p1, p2, _⟩ := output_parts 0 (gridOf s (shown s D ks)) t small; exact ⟨p1, p2⟩
 end Step

@@ -380,6 +380,10 @@ theorem meant_ok (f : Bool) (c : ICmd) (ok : Ok c) (h1 : c.items.length < 255) (
       · simp only [fileCount, List.filter_append]; rw [List.filter_eq_nil_iff.2 (fun i hi => by simp [ku i hi])]; simp
       · have := ok.few; rw [k] at this; simpa using this
     · unfold ICmd.meant; rw [if_neg q, if_neg y]; exact ⟨ok, by omega⟩
+theorem meant_len (f : Bool) (c : ICmd) : (c.meant f).items.length ≤ c.items.length + 1 := by
+  unfold ICmd.meant; split
+  · dsimp only; split <;> simp
+  · split <;> simp <;> omega
 theorem seg_last {x p e k t} (h : Seg x p e (k :: t)) : rd x (e - 1) = (t.getLast?.getD k).toUInt64 := by
   have ne : k :: t ≠ [] := by simp
   have := h.of_eq (List.dropLast_concat_getLast ne).symm

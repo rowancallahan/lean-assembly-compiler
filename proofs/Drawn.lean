@@ -148,12 +148,12 @@ theorem pixels_show {f : List UInt8} {s : Screen} (hf : FontIs f s) (c w h : UIn
     obtain ⟨d, d1, d2, d3⟩ := grid_get s h0 ls (i / (s.cols + 2)) (i % (s.cols + 2)) k1 (Nat.mod_lt _ (by omega))
     rw [Nat.div_add_mod'] at d2 d3; rw [d2, d3]
     exact duos_drawable _ _ (visible_ok s h0 ls _ (List.getElem_mem _)) _ (Nat.mod_lt _ (by omega)) d d1
-/-- **Theorem 1.** For every disk `D` and all keys `ks`: with enough rounds, the loop waits for the next key, and the pixel program, given the cells that the loop shows, gives the pixels of `picture` for the lines of the session. -/
+/-- **Theorem 1.** For every disk `D` and all keys `ks`: with at least 1202 rounds for each key, the loop waits for the next key, and the pixel program, given the cells that the loop shows, gives the pixels of `picture` for the lines of the session. -/
 theorem screen_shows (D : Disk) {f : List UInt8} {s : Screen} (hf : FontIs f s) (c r w h : UInt8) (hc : s.cols = c.toNat) (hr : s.rows = r.toNat) (hw : s.w = w.toNat) (hh : s.h = h.toNat) (h1 : 45 ≤ c.toNat) (h2 : c.toNat ≤ 253) (h3 : 6 ≤ r.toNat) (h4 : 0 < s.w) (h5 : 0 < s.h) (ks : List Event) :
-    ∃ N, ∀ i ≥ N, kind (play D i c r ks) = 0 ∧ ∀ y n, y + n ≤ s.rows * s.h →
+    ∀ i ≥ 1202, kind (play D i c r ks) = 0 ∧ ∀ y n, y + n ≤ s.rows * s.h →
       Pixels.m (Pixels.ask (c + 2) w h y n f (payload (play D i c r ks))) = (List.range' y n).flatMap fun y => (List.range' 0 ((s.cols + 2) * s.w)).flatMap fun x => Pixels.bgr (picture s (shown s D ks) x y) := by
-  obtain ⟨N, H⟩ := loop_shows D s c r hc hr h1 h2 h3 ks
-  refine ⟨N, fun i hi => ⟨(H i hi).1, fun y n hy => ?_⟩⟩
+  have H := loop_shows D s c r hc hr h1 h2 h3 ks
+  refine fun i hi => ⟨(H i hi).1, fun y n hy => ?_⟩
   have := r.toNat_lt
   rw [(H i hi).2]; exact pixels_show hf (c + 2) w h (by rw [UInt8.toNat_add, hc]; exact Nat.mod_eq_of_lt (by simp; omega)) hw hh (by omega) h4 h5 (by omega) _ y n hy
 /-! ## The three fonts -/
