@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""reach.py IN.tsv OUT.tsv : for the trials of cmall.py's IN.tsv that nobody noticed (UNNOTICED, more, gate:NAME but not gate:right): does the comparison ever come out the other way in any program of our tests?
+"""reach.py IN.tsv OUT.tsv : for the trials of cmall.py's IN.tsv that nobody noticed (UNNOTICED, more): does the comparison ever come out the other way in any program of our tests?
 The comparison is replaced by one that runs into an endless loop where it is not the forced value, so the first program that reaches it is the one that takes too long.  Per trial: line, def, test, forced value, then `NAME number` of the first
 text for new.pack (`-`: none), and, if none there, for the other packs; `never` = no program of ours tells the broken check from the right one, whatever the later checks do: a gap, or not reachable.  Reached but unnoticed = a second check covers it (for those programs).
 After cmall.py (its packs) and newpool.py."""
@@ -19,7 +19,7 @@ def reach(l):
         if i is not None: return old[:4] + [f"{p[:-5]} {i}"]
     return old[:4] + ["never"]
 if __name__ == "__main__":
-    R = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]; assert len(R) == 2 * len(X.C); J = [(i // 2, r) for i, r in enumerate(R) if r[4] in ("UNNOTICED", "more") or r[4][:5] == "gate:" and r[4] != "gate:right"]
+    R = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]; assert len(R) == 2 * len(X.C); J = [(i // 2, r) for i, r in enumerate(R) if r[4] in ("UNNOTICED", "more")]
     for k, r in J: assert X.C[k][0] == r[2], r
     out = sys.argv[2]; done = sum(1 for _ in open(out)) if os.path.exists(out) else 0; print(len(J), "trials,", done, "done", flush=True)
     with Pool(int(os.environ.get("J", 4))) as p, open(out, "a") as g:
