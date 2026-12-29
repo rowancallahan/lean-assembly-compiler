@@ -249,4 +249,39 @@ theorem start_ok (h1 : 0 < hb ∧ hb + 8 ≤ H.top) (h2 : H.top < 2 ^ 62) (h3 : 
     FreeL hb κ H (fun _ => none) [] :=
   ⟨⟨fun _ _ h => (by cases h), fun _ _ _ h => (by cases h)⟩, h1, h2, h3, h4, fun _ h => (by cases h), h5, fun _ _ h => (by cases h), List.Pairwise.nil⟩
 end
+
+/-! ## the assumptions can be met: take, write, give back, take again; blocks for two words, the heap from byte 16 on -/
+def exH : Hp := ⟨24, fun a => if a = 16 then some 0 else none⟩
+/-- block 16 holds [7] -/
+def exW (H : Hp) : Hp := ⟨H.top, fun a => if a = 16 then some 1 else if a = 32 then some 7 else H.m a⟩
+
+theorem ex_start : FreeL 16 2 exH (fun _ => none) [] := start_ok (by decide) (by decide) (by decide) (by decide) rfl
+
+/-- every theorem of the interface used once, on concrete heaps: the block that was given back is the one taken next, it is empty, and the top stays -/
+theorem ex_run : ∃ H1 H3 H4, takeS 16 2 4096 exH = some (16, H1) ∧ giveS 16 16 (exW H1) = some H3 ∧ takeS 16 2 4096 H3 = some (16, H4) ∧ H4.top = H1.top ∧
+    FreeL 16 2 (exW H1) (upd (upd (fun _ => none) 16 []) 16 [7]) [] ∧ FreeL 16 2 H3 (rel (upd (upd (fun _ => none) 16 []) 16 [7]) 16) [16] ∧
+    FreeL 16 2 H4 (upd (rel (upd (upd (fun _ => none) 16 []) 16 [7]) 16) 16 []) [] := by
+  obtain ⟨⟨a, H1⟩, t1⟩ := take_room ex_start (sp := 4096) (by decide) (by decide)
+  have ha : a = 16 ∧ H1.top = 56 ∧ H1.m 16 = some 0 ∧ H1.m 24 = some 2 := by cases t1; exact ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨rfl, tp, m0, m1⟩ := ha
+  obtain ⟨-, -, -, f1⟩ := take_ok ex_start t1
+  have f2 : FreeL 16 2 (exW H1) (upd (upd (fun _ => none) 16 []) 16 [7]) [] := by
+    refine write_ok f1 (a := 16) (x := []) (by simp [upd]) ⟨by decide, by decide, by simp [exW, tp], by decide, by decide, by decide, rfl, ?_, ?_⟩ rfl ?_
+    · simpa [exW] using m1
+    · intro i hi; simp at hi; subst hi; rfl
+    · intro y hy; simp only [InBuf] at hy
+      have : ((UInt64.ofNat 16).toNat) = 16 := rfl
+      simp only [exW, show y ≠ 16 by omega, show y ≠ 32 by omega, ite_false]
+  obtain ⟨H3, g, gt, f3⟩ := give_ok f2 (b := 16) (by simp [upd])
+  have gt' : H3.top = 56 := gt.trans tp
+  obtain ⟨⟨c, H4⟩, t2⟩ := take_room f3 (sp := 4096) (by rw [gt']; decide) (by decide)
+  have hc : c = 16 ∧ H4.top = 56 := by
+    obtain ⟨h, -, -, -, -, h6⟩ := f3.chain
+    have h7 : H3.m 16 = some 0 := h6
+    rw [gt'] at h
+    obtain ⟨H4', e, e2⟩ := takeS_reuse (hb := 16) (κ := 2) (sp := 4096) (H := H3) (d := 40) (n := 0) (by simpa [hread, gt'] using h) (by decide)
+      (by rw [gt']; decide) (by rw [gt']; simp [hread, gt', h7])
+    rw [gt'] at e e2; rw [t2] at e; cases e; exact ⟨rfl, e2⟩
+  obtain ⟨rfl, tp4⟩ := hc
+  exact ⟨H1, H3, H4, t1, g, t2, by rw [tp4, tp], f2, f3, (take_ok f3 t2).2.2.2⟩
 end NanoMain

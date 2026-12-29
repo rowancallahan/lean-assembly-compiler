@@ -234,4 +234,62 @@ theorem take_HI {C : List J} {L tgt hb κ : Nat} {s : St} {H H' : Hp} {a : UInt6
       refine ⟨7 + 3, s', ⟨_, by rw [run_add r1, r2], r3, r4.regs 1 (by decide) (by decide) (by decide) (by decide) (by decide)⟩, ?_⟩
       rw [ebb]; exact r4
     · cases ht
+
+/-! ## the assumptions can be met: a program that makes a list, frees it and makes a list -/
+/-- `jal bnew; jal free; jal bnew;` a stop; then the two routines, for blocks of two words -/
+def exC : List J := [.jal 1 9, .jal 1 3, .jal 1 7, .jal 0 0] ++ (giveT ++ takeT 3 9 2)
+/-- the heap from byte 16 on, the stack from 4096 down, no free block -/
+def exS : St := ⟨fun r => if r = 30 then 24 else if r = 31 then 4096 else 0, fun _ => 0, 0, LinkLay.lin 0⟩
+def exH0 : Hp := ⟨24, fun a => if a = 16 then some 0 else none⟩
+
+theorem exC_give : At exC 4 giveT := by
+  intro i hi; simp only [exC]; rw [List.getElem?_append_right (by simp), List.getElem?_append_left (by simpa using hi)]; congr 1; simp
+theorem exC_take : At exC 9 (takeT 3 9 2) := by
+  intro i _; simp only [exC, ← List.append_assoc]; rw [List.getElem?_append_right (by simp [giveT])]; congr 1 <;> simp [giveT]
+theorem ex_link {s : St} (hb : s.b = 0) (hl : s.ly = LinkLay.lin 0) : LinkOK exC s := by
+  intro n off h
+  have := (List.getElem?_eq_some_iff.1 h).1
+  have l : exC.length < 100 := by decide
+  rw [hb, St.lo_lin hl]; omega
+theorem hi_link {hb : Nat} {H : Hp} {s : St} (h : HI hb H s) (pc : Nat) : HI hb H (link s pc) := by
+  unfold link wr; simpa [HI, upd_ne] using h
+
+/-- **every theorem here used once, on one program**: it runs to its stop, and the second list lies where the first one was -/
+theorem ex_call : ∃ k s', run exC k (0, exS) = some (3, s') ∧ s'.m 4088 = 16 ∧ s'.m 4080 = 16 ∧ (s'.x 31).toNat = 4080 := by
+  have hI0 : HI 16 exH0 exS := ⟨rfl, fun a v h1 h2 h3 => by
+    have : v = 0 := by simp only [exH0] at h3; split at h3 <;> simp_all
+    subst this; rfl⟩
+  -- the first list
+  obtain ⟨H1, t1, tp1, m1⟩ : ∃ H1, takeS 16 2 4096 exH0 = some (16, H1) ∧ H1.top = 56 ∧ H1.m 48 = some 0 := ⟨_, rfl, rfl, rfl⟩
+  obtain ⟨k1, s1, r1, T1⟩ := take_HI (tgt := 3) (hb := 16) (κ := 2) (s := link exS 0) exC_take rfl (hi_link hI0 0) (by decide) (by decide) t1 (by rw [tp1]; decide)
+  have c1 := call_run (C := exC) (pc := 0) (L := 9) rfl (ex_link rfl rfl) r1
+  have b1 : s1.b = 0 := (run_star c1).b
+  have w1 : s1.ly = LinkLay.lin 0 := (run_star c1).w
+  have x1 : s1.x 0 = 0 := T1.regs 0 (by decide) (by decide) (by decide) (by decide) (by decide)
+  have p1 : (s1.x 31).toNat = 4088 := T1.sp
+  have q1 : s1.m 4088 = 16 := T1.top
+  -- it is freed
+  have l5 : (link s1 1).x 5 = 16 := by unfold link wr; simpa [upd_ne] using T1.t0
+  obtain ⟨H2, g, tp2, m2, n2⟩ : ∃ H2, giveS 16 16 H1 = some H2 ∧ H2.top = 56 ∧ H2.m 48 = some 40 ∧ H2.m 16 = some 0 := by
+    refine ⟨_, by simp only [giveS, hread, tp1, show 16 ≤ 56 - 8 ∧ 56 - 8 < 56 by decide, show 56 - 8 = 48 by decide, m1, Option.map_some]; rfl, rfl, rfl, rfl⟩
+  obtain ⟨s2, r2, I2, y2, z2⟩ := give_HI (hb := 16) (s := link s1 1) exC_give (hi_link T1.hi 1) (by rw [tp1]; decide) (by rw [l5, tp1]; decide) (by rw [l5]; exact g)
+  have c2 := call_run (C := exC) (pc := 1) (L := 4) rfl (ex_link b1 w1) r2
+  have b2 : s2.b = 0 := (run_star c2).b.trans b1
+  have w2 : s2.ly = LinkLay.lin 0 := (run_star c2).w.trans w1
+  have x2 : s2.x 0 = 0 := (y2 0 (by decide)).trans (by unfold link wr; simpa [upd_ne] using x1)
+  have p2 : (s2.x 31).toNat = 4088 := by rw [y2 31 (by decide)]; unfold link wr; simpa [upd_ne] using p1
+  have q2 : s2.m 4088 = 16 := (z2 4088 (by rw [tp1]; decide)).trans (by unfold link wr; simpa using q1)
+  -- the second list
+  have lp : ((link s2 2).x 31).toNat = 4088 := by unfold link wr; simpa [upd_ne] using p2
+  obtain ⟨H3, t3, tp3⟩ : ∃ H3, takeS 16 2 4088 H2 = some (16, H3) ∧ H3.top = 56 := by
+    have h := takeS_reuse (hb := 16) (κ := 2) (sp := 4088) (H := H2) (d := 40) (n := 0) (by simp [hread, tp2, m2]) (by decide) (by rw [tp2]; decide)
+      (by rw [tp2]; simp [hread, tp2, n2])
+    rw [tp2] at h; exact h
+  obtain ⟨k3, s3, r3, T3⟩ := take_HI (tgt := 3) (hb := 16) (κ := 2) (s := link s2 2) exC_take (by unfold link wr; simpa [upd_ne] using x2) (hi_link I2 2)
+    (by rw [tp2]; decide) (by rw [lp]; decide) (by rw [lp]; exact t3) (by rw [tp3]; decide)
+  have c3 := call_run (C := exC) (pc := 2) (L := 9) rfl (ex_link b2 w2) r3
+  refine ⟨(k1 + 2) + ((4 + 2) + (k3 + 2)), s3, by rw [run_add c1, run_add c2, c3], ?_, ?_, ?_⟩
+  · refine (T3.mem 4088 (by rw [tp3]; decide) (by rw [lp]; decide)).trans (by unfold link wr; simpa using q2)
+  · have := T3.top; rwa [lp] at this
+  · have := T3.sp; rwa [lp] at this
 end CallProbe

@@ -24,4 +24,10 @@ def giveS (hb : Nat) (b : UInt64) (H : Hp) : Option Hp :=
   (hread hb H (H.top - 8)).map fun d => ⟨H.top, fun a =>
     if a = H.top - 8 then some (UInt64.ofNat (H.top - b.toNat)) else if a = b.toNat then some d else H.m a⟩
 
+/-- a free block is taken before new memory; the top stays -/
+theorem takeS_reuse {hb κ sp : Nat} {H : Hp} {d n : UInt64} (h : hread hb H (H.top - 8) = some d) (hd : ¬ d = 0) (hr : H.top + 8 ≤ sp)
+    (hn : hread hb H (H.top - d.toNat) = some n) : ∃ H', takeS hb κ sp H = some (UInt64.ofNat (H.top - d.toNat), H') ∧ H'.top = H.top := by
+  refine ⟨⟨H.top, fun a => if a = H.top - 8 then some n else if a = H.top - d.toNat then some 0 else H.m a⟩, ?_, rfl⟩
+  simp only [takeS, h, Option.bind_some]; rw [ite_eq_right hd, ite_eq_left hr, hn, Option.map_some]
+
 end Templates
