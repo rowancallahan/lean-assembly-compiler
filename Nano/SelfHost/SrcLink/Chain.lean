@@ -97,16 +97,61 @@ import Nano.SelfHost.SrcLink.Data94
 import Nano.SelfHost.SrcLink.Data95
 import Nano.SelfHost.SrcLink.Data96
 import Nano.SelfHost.SrcLink.Data97
+import Nano.SelfHost.SrcLink.Data98
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 748256
-def T706 : List Tok := []
-def X705 : List UInt8 := x705
-def W705 : List UInt64 := w705
-def Ls706 : List DefA := []
+def F : Nat := 755528
+def T717 : List Tok := []
+def X716 : List UInt8 := x716
+def W716 : List UInt64 := w716
+def Ls717 : List DefA := []
+def T716 : List Tok := S716 ++ T717
+def Ls716 : List DefA := d716 :: Ls717
+def T715 : List Tok := S715 ++ T716
+def Ls715 : List DefA := d715 :: Ls716
+def X715 : List UInt8 := x715 ++ X716
+def W715 : List UInt64 := w715 ++ W716
+def T714 : List Tok := S714 ++ T715
+def Ls714 : List DefA := d714 :: Ls715
+def X714 : List UInt8 := x714 ++ X715
+def W714 : List UInt64 := w714 ++ W715
+def T713 : List Tok := S713 ++ T714
+def Ls713 : List DefA := d713 :: Ls714
+def X713 : List UInt8 := x713 ++ X714
+def W713 : List UInt64 := w713 ++ W714
+def T712 : List Tok := S712 ++ T713
+def Ls712 : List DefA := d712 :: Ls713
+def X712 : List UInt8 := x712 ++ X713
+def W712 : List UInt64 := w712 ++ W713
+def T711 : List Tok := S711 ++ T712
+def Ls711 : List DefA := d711 :: Ls712
+def X711 : List UInt8 := x711 ++ X712
+def W711 : List UInt64 := w711 ++ W712
+def T710 : List Tok := S710 ++ T711
+def Ls710 : List DefA := d710 :: Ls711
+def X710 : List UInt8 := x710 ++ X711
+def W710 : List UInt64 := w710 ++ W711
+def T709 : List Tok := S709 ++ T710
+def Ls709 : List DefA := d709 :: Ls710
+def X709 : List UInt8 := x709 ++ X710
+def W709 : List UInt64 := w709 ++ W710
+def T708 : List Tok := S708 ++ T709
+def Ls708 : List DefA := d708 :: Ls709
+def X708 : List UInt8 := x708 ++ X709
+def W708 : List UInt64 := w708 ++ W709
+def T707 : List Tok := S707 ++ T708
+def Ls707 : List DefA := d707 :: Ls708
+def X707 : List UInt8 := x707 ++ X708
+def W707 : List UInt64 := w707 ++ W708
+def T706 : List Tok := S706 ++ T707
+def Ls706 : List DefA := d706 :: Ls707
+def X706 : List UInt8 := x706 ++ X707
+def W706 : List UInt64 := w706 ++ W707
 def T705 : List Tok := S705 ++ T706
 def Ls705 : List DefA := d705 :: Ls706
+def X705 : List UInt8 := x705 ++ X706
+def W705 : List UInt64 := w705 ++ W706
 def T704 : List Tok := S704 ++ T705
 def Ls704 : List DefA := d704 :: Ls705
 def X704 : List UInt8 := x704 ++ X705
@@ -3634,5 +3679,16 @@ def D703 : List DefI := D702 ++ [di702]
 def D704 : List DefI := D703 ++ [di703]
 def D705 : List DefI := D704 ++ [di704]
 def D706 : List DefI := D705 ++ [di705]
+def D707 : List DefI := D706 ++ [di706]
+def D708 : List DefI := D707 ++ [di707]
+def D709 : List DefI := D708 ++ [di708]
+def D710 : List DefI := D709 ++ [di709]
+def D711 : List DefI := D710 ++ [di710]
+def D712 : List DefI := D711 ++ [di711]
+def D713 : List DefI := D712 ++ [di712]
+def D714 : List DefI := D713 ++ [di713]
+def D715 : List DefI := D714 ++ [di714]
+def D716 : List DefI := D715 ++ [di715]
+def D717 : List DefI := D716 ++ [di716]
 
 end SrcGen
