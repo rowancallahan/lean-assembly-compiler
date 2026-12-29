@@ -7,7 +7,7 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 2. The code does what the Lean source says. Proved for each program (`code/x86.sh`, `on_x86`): if nano's compiler for x86-64, as a Lean function, gives `code` for our text, and `code` is started as described on Kraken's model of the processor, then it ends with what our Lean function says, the one the other theorems are about. nano's proof that this compiler is correct (`C_correct_release_x86K`) is built here for it, from nano's files and Kraken's; there are no axioms but Lean's three. `code/run.sh` proves the same for any machine and any correct compiler (`code_computes`). What stays to be believed:
    - The model: Kraken's meaning of the instructions, and nano's file that makes a machine of it (`Testing/x86/Spec/X86/Kraken.lean`), with a decoder from bytes to instructions. nano's authors compared the decoder with `objdump` and a real processor; the file calls itself a proposal: nano's owner has not yet reviewed and approved it.
    - `compile text = some code`: that the bytes in the `.efi` file are what this compiler, as a Lean function, gives for the text. They are made by running nano's compiled compiler. Tested only so far: the commits 5850fd92 and cda6fcdf of nano give the same bytes for all 15 programs.
-   - For `step` alone: that nano reads its text as the program of the theorem (hypothesis `text`). nano's reader has computed this, but not in the kernel, which would need more than 12 GB.
+   - For `step` and `drive`: that nano reads the text as the program of the theorem (hypothesis `text`). nano's reader has computed this, but not in the kernel, which would need more than 12 GB.
    - The conditions of nano's theorem, for every input that comes:
      - *Enough work memory.* Proved for the 14 programs without `step` (`code/Space.lean`): each needs at most 33554807 bytes, whatever the input is, if the compiler is one of nano's `compileGen` (`gen_space`). `boot.c` gives 384 MiB. The compiler for x86-64 is one of these. For `step` there is no bound yet.
      - *No list over its capacity* of 2^21 bytes. Proved for `cat`, `fat`, `dir` and `once` for every input of up to 1 MiB, and for `path` up to 128 KiB (`code/*_room.txt`): so no disk, whatever is on it, can break it there. For `cat`, sizes in the input may lie. For the other programs it is open: `step`, `pixels`, `list`, `tree` and the tools without `cat`.
@@ -23,8 +23,7 @@ One list. "Tested" says by what; it does not make an assumption a theorem.
 It stands beside `boot.c` and will take its place. What `loop.h`, `find.h` and `boot.c` decide in C (items 1, 3, 9 and 11) is decided there by `drive`, a nano program; the C that is left does what `drive` orders, record by record.
 **Proved** (`whole`, `proofs/Whole.lean`): whenever this machine waits for a key, every byte of the whole screen is the one of `picture`, for the lines of the session with the keys so far, and black around it; whatever the disks hold, on every screen that `drive` accepts, for any number of keys. Keys that the firmware reports as 0 or above 255 change nothing. This rests on:
    - `Ours` (`proofs/Ways.lean`): each program gives what its Lean text says, or gives up. That is theorem 6, item 2. One thing more is assumed of the tools: they give up only if their output would be too long, or `sort` got more than 100000 lines. If a disk program gives up, the path counts as `lost`; if `step`, `pixels` or `swap` does, the machine stops.
-   - `obey` (`proofs/Base.lean`) is what `base.h` does with a record. C; tested only, by all tests. The next step: assembly, proved from its bytes.
-     It is written (`start/base.lean`, with `start/entry.S`) and passes the same tests, but **nothing is proved of it yet**. What will be left to assume of assembly are two pieces of `entry.S`, outside of what Kraken's model knows: the entry (memory, page tables, AVX, the image into the window) and the gate, which calls one function of the firmware and comes back. `test/gate.py` compares both, and each function of the firmware that is called, with their contract in QEMU: what the function gets, that the window, the screen's memory and the bytes of the disk are as they should be afterwards, and that nothing else has changed.
+   - `obey` (`proofs/Base.lean`) is what the base does with a record. For `base.h`, in C, that is tested only. For the base in machine code it is proved, see the next section.
    - `Booted` (`proofs/Start.lean`): at the start the memory is zero, but for the numbers of the firmware and the font; there are at most 4000 devices; a read gives as many bytes as were wanted, or fails; if it does not fail, it gives the same bytes each time.
    - Fewer than 2^55 records in all. At 10 million in a second that is a hundred years.
 
@@ -32,6 +31,30 @@ What `whole` does **not** say:
    - That the machine gets so far. It may stop: when the screen is too small or too big, when `step`, `pixels` or `swap` gives up. That it does not is tested.
    - What is at a path where nothing is found although something is there. `lost` and `slow` are no longer free: they are functions in Lean (`lookAt`, `finding`), which say from the disks and the programs which sectors are read, what this costs, and when it is too much. But they are long, and nobody has to read them for the promise that matters: what is shown is what is there; what cannot be shown is said to be so.
    - With more than 255 volumes only the first 255 are counted.
+
+## The newest start, without C: `base.lean`, `entry.S`
+**Proved except for the gates and the firmware** (`trusted_screen`, `code/Image.lean`; checked by `code/base.sh`). The processor is Kraken's model of x86-64; the bytes are the ones that `image` in `start/base.lean` gives, the same function that writes the file. From the first instruction of the base on, after any number of steps below 2^55, whatever the firmware answers within its contract:
+   - whenever the machine has waited for a key, every byte of the screen was the one that the specification says, for the disks and for the keys before it (`Right`, `proofs/Turns.lean`; the picture is `shown`, as in `whole`);
+   - the machine has touched no memory but its own, and has not faulted (`Alive`). The base starts each program as nano's theorem wants it, and takes nothing else for granted of what comes back.
+
+All that this theorem assumes stands in **one structure, `Assumed` in `code/Image.lean`**, and in the contract `Gate`, `code/System.lean`:
+
+| assumed | what it says | what speaks for it |
+|---|---|---|
+| `Gate`, with `Reply` (`proofs/Machine.lean`) | **the gate of `entry.S` and the nine functions of the firmware** that are called: CopyMem, SetWatchdogTimer, LocateHandleBuffer, HandleProtocol, LocateProtocol, ReadBlocks, WaitForEvent, ReadKeyStroke, OutputString. For each: called so, it does this to our memory and to the screen, and comes back to the address in r15. Our memory and our code change nowhere else. Of OutputString, which says STOP, only that it comes back | `test/gate.py` stops QEMU at each call and compares; OutputString is not looked at there |
+| `Firm.Fixed` in it | the tables of the firmware that are read (its functions, the devices, the screen) stay as they are | nothing; a disk taken out may change one |
+| `apart` | WaitForEvent does not lie at the address of another function | plain |
+| `disks` | what a read gives has the length that was wanted, and is the same each time, or the read fails; a device has a disk in it or not | tested for good images; see 6 and 10 |
+| `entered` | **the entry of `entry.S`**: the image lies at 0x80000000, zeros and five numbers behind it, nothing of ours at the address of the gate; the jump goes to its first byte | `test/gate.py` compares the memory at the first instruction |
+| `letters`, `fits` | the font has 95 letters of its size; everything fits into the image | `base.lean` stops if it does not fit; `test/font.sh` |
+| `made`, `same` | the code of the 17 programs is what nano's compiler, as a function in Lean, gives for their texts | tested, see item 2 |
+| `meant`, but for `tools` | what a program gives, if it gives anything, is what our Lean function says | **proved for each of the 17** (`gives`, `code/x86.sh`), for `step` and `drive` with the fact `text` of item 2, which is computed, not checked by the kernel. nano's proof tool uses one name for all programs, so that these theorems cannot stand in one file with `trusted_screen`: that they are the same statements is seen by reading |
+| `tools` in it | a tool gives up only if its output is too long, or `sort` has more than 100000 lines | tested |
+
+Kraken knows no interrupts, no page tables and no second processor. The base runs with interrupts off; the gate turns them on for the time of a call. The model keeps code and data apart; in the machine our code lies in memory that could be written, and `Alive` says that it is not. Interrupts that cannot be turned off, and what the firmware does in them, are part of the assumption about the gate.
+That `entry.S` holds exactly the image is compared when it is built: `start/build.sh` finds these bytes once in the `.efi`.
+
+What the theorem does **not** say: that the machine gets on. It may stop with STOP, as before, or a call of the firmware may never come back.
 
 ## The firmware (UEFI)
 5. A key that it reports was pressed by a person. A device can pretend to be a keyboard.

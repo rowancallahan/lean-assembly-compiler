@@ -157,5 +157,5 @@ def main (a : List String) : IO Unit := do
   let [dir, font] := a | throw (.userError "base.lean CODEDIR FONT")
   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
   let font ← bytes font; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image font ps
-  assert! ps.length == 17 && font.length ≤ 65536 && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+  assert! ps.length == 17 && font.length ≤ 65536 && font.length == 2 + 95 * (font.getD 0 0).toNat * (font.getD 1 0).toNat && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
   (← IO.getStdout).write ⟨a.toArray⟩

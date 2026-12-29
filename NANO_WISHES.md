@@ -41,3 +41,18 @@ In `check` mode it took all 15 programs as they are; no refusal. What got in the
 | the capacity of lists | `NoCap src x` | `code/Grow.lean`, 341 lines, checks a table that says how long each function's list gets, as a sum of its arguments, and proves `NoCap` from it: one row for each function, seconds for `fat` and `path`. It fits only where the length grows by a fixed amount for each round. `cat` (the sizes stand in the input) and `dir` (a chain that ends has no cluster twice) needed 60 and 230 lines by hand. The tool could make such a table itself. It writes a derivation of `Ev` for each program; one of `Cap.Ev`, with the lengths as open goals, would save most of the rest |
 | a function `@` | `let k : UInt64 := if ..` | gives the program a further function `@`, the identity. Harmless, but a table of all functions does not know it, and the message is only "false" |
 | an error message when memory runs out | the same | `prove.sh` prints only "FAIL prove: exit" and the warnings; the panic stands in the middle of a line of the log |
+
+## nano's proof for x86-64, used from outside (`Testing/x86/X86K`, cda6fcdf)
+The base of the newest start is machine code that calls nano's programs, proved on the same model. `CompileOutcome` was the right statement for it: it says what *every* run does, also one that has not enough room, so that "the program gives up" is a theorem and not an assumption. What got in the way:
+
+| wanted | smallest example | what we did |
+|---|---|---|
+| the theorem for a machine with more in its memory than one program | the caller's own code: `returnAbsent` wants nothing at the address to return to | `code/Part.lean`: a run on a part is a run on the whole. New, needs only nano's `Spec` and Kraken, written so that it can go into nano |
+| that a run neither gains nor loses memory | after a call: is the work memory still there? The theorems speak of the bytes outside of it only | the same file, `Of.runs` |
+| `mov r64, imm64` in the library of instructions | `48 B8 ..`: the decoder knows it, the library has no lemma, because the compiler does not write it | `i_num` in `code/Bytes.lean` |
+| nano's library and a program's own theorems in one file | `import Nano.Main.Prelude` beside a copy of the prelude: "environment already contains `len'`" | all proofs are checked a second time over nano's compiled prelude (`code/base.sh`), four minutes. Names in a namespace would save this |
+| theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 17 statements into one structure, is left to the reader |
+| what a compiled program means, as a function | `Sem κC p x`, with `pOf`, `memoryNeeded` | `semOf` in `code/Sem86.lean`, and `gives_of`: with the tool's `computes` and `reads` it is our function |
+| the kernel's check of `drive.lean`, 20 KB | as for `step` | out of memory at 15 GB; `text` is a hypothesis |
+
+An assembler in Lean (`start/base.lean`, 60 lines) with proofs over its instructions instead of its bytes (`proofs/Machine.lean`, `code/Bytes.lean`) could serve nano as well: for its own start code and for calls between programs. That would be new text for the Apache repository, not a copy from here.
