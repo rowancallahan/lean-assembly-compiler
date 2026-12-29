@@ -50,8 +50,8 @@ theorem Sees.still {x c} (h : Sees x c) : SeesStill x c := h
 def Ended (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (v n : Nat) (out : State × List UInt8) (t : Nat) (s : State) (c : Cells) (r : Found × UInt64 × Cache) : Prop :=
   ∃ m ≤ n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Reads L M s.drawn st cmd lim v r.2.2 s2.mem c2 ∧ Past t s.mem c s2.mem c2 ∧ SeesStill x c2 ∧ match r.1 with
     | .no => obeys O m s2 (Drive.fail x r.2.1 []) = some out
-    | .big => c2 10 = r.2.1 ∧ obeys O m s2 (Drive.big x []) = some out
-    | .yes a => c2 10 = r.2.1 ∧ if (c 13).toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
+    | .big => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ obeys O m s2 (Drive.big x []) = some out
+    | .yes a => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ if (c 13).toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
 theorem Ended.via {O L M st cmd lim v n out t s c r n' s' c'} (h : Ended O L M st cmd lim v n' out t s' c' r) (hn : n' ≤ n) (hd : s'.drawn = s.drawn) (W : Past t s.mem c s'.mem c') : Ended O L M st cmd lim v n out t s c r := by
   obtain ⟨m, hm, s2, c2, x, h1, h2, h3, h4, h5, h6⟩ := h; rw [hd] at h1 h3; refine ⟨m, by omega, s2, c2, x, h1, h2, h3, W.trans h4, h5, ?_⟩
   rw [W.2 13 (by decide)] at h6; exact h6
@@ -134,7 +134,7 @@ theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours
     rw [if_neg (by decide)] at g1
     by_cases big : (c 13).toNat < a.length
     · rw [if_pos (by rw [lt64, an]; exact big)] at g1
-      refine ⟨m, Nat.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, (rc 10 (by decide) (by decide) (by decide)).trans h10, ?_⟩
+      refine ⟨m, Nat.le_of_lt hm, s1, _, _, r4, H1, Rd1, W, Sx, ⟨(rc 10 (by decide) (by decide) (by decide)).trans h10, (g_seen _ _ 10 (by decide)).trans ((rc 10 (by decide) (by decide) (by decide)).trans h10)⟩, ?_⟩
       rw [if_pos big]; exact g1
     rw [if_neg (by rw [lt64, an]; exact big), found_app, cp_0] at g1
     have lO' : low 0x200000 = OUT := rfl
@@ -146,7 +146,7 @@ theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours
     have h5 : Holds (write s1.mem t a) (set (ran c (some a)) 4 15) := by have := h5; rw [ef2] at this; exact this
     rw [ef2] at g2; dsimp only at g2
     have W2 : Past t s1.mem (set (ran c (some a)) 4 15) (write s1.mem t a) (set (ran c (some a)) 4 15) := ⟨fun i _ _ _ _ _ i6 => write_off _ _ _ _ (by omega), fun _ _ => rfl⟩
-    refine ⟨m2, by omega, ⟨write s1.mem t a, s1.drawn⟩, _, _, r4, h5, Rd1.past K hv ht W2 fun i i1 _ => write_off _ _ _ _ (by simp only [CACHE] at i1; omega), W.trans W2, Sx, (rc 10 (by decide) (by decide) (by decide)).trans h10, ?_⟩
+    refine ⟨m2, by omega, ⟨write s1.mem t a, s1.drawn⟩, _, _, r4, h5, Rd1.past K hv ht W2 fun i i1 _ => write_off _ _ _ _ (by simp only [CACHE] at i1; omega), W.trans W2, Sx, ⟨(rc 10 (by decide) (by decide) (by decide)).trans h10, (g_seen _ _ 10 (by decide)).trans ((rc 10 (by decide) (by decide) (by decide)).trans h10)⟩, ?_⟩
     rw [if_neg big]; exact ⟨slice_write .., g2⟩
 theorem numbers_len : ∀ (n : Nat) (l : List UInt8), l.length = 4 * n → (numbers l).length = n ∧ ∀ j < n, ∀ y, (numbers l)[j]? = some y → y = (l.getD (4 * j) 0).toUInt64 * 16777216 + (l.getD (4 * j + 1) 0).toUInt64 * 65536 + (l.getD (4 * j + 2) 0).toUInt64 * 256 + (l.getD (4 * j + 3) 0).toUInt64 := by
   intro n; induction n with
@@ -242,7 +242,7 @@ theorem filed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours 
     have f2 := fin.2; rw [mn, List.nil_append, h14] at f2
     generalize (brought O (M.dev v) z.toNat cs).take sz.toNat = a at f2 ⊢
     have al : a.length = sz.toNat := by rw [← f2, slice_len]
-    refine ⟨m4, by omega, s4, _, _, d4, H4, Rd4, W, Sx (slice w3 (UInt64.toNat 0) (UInt64.toNat 0)), (c3e 10 (by decide) (by decide) (by decide)).trans h10, ?_⟩
+    refine ⟨m4, by omega, s4, _, _, d4, H4, Rd4, W, Sx (slice w3 (UInt64.toNat 0) (UInt64.toNat 0)), ⟨(c3e 10 (by decide) (by decide) (by decide)).trans h10, (g_seen _ _ 10 (by decide)).trans ((c3e 10 (by decide) (by decide) (by decide)).trans h10)⟩, ?_⟩
     rw [al]
     by_cases big : (c 13).toNat < sz.toNat
     · rw [if_pos big]; rw [if_pos (by rw [lt64]; exact big)] at g4; exact g4
@@ -285,7 +285,7 @@ theorem ended_ok {O L M st cmd lim v n out s c ca t l C} (dir : Bool) (K : L.Ok)
     · rw [if_neg (by rw [c1]; simpa using q)] at hr; rw [if_neg (by rw [not_or]; exact ⟨b, q⟩)]
       by_cases g : 900000 < (num (l.drop 1)).toNat
       · rw [if_pos (by rw [lt64]; exact g)] at hr; rw [if_pos g]
-        exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, h10, hr⟩
+        exact ⟨n, Nat.le_refl _, s, c, _, rfl, H, Rd, (Within.refl _ _).past t, S, ⟨h10, (g_seen _ _ 10 (by decide)).trans h10⟩, hr⟩
       rw [if_neg (by rw [lt64]; exact g)] at hr; rw [if_neg g]
       rw [not_or] at q
       exact filed_ok K R T hv ht H Rd S h10 h2 h14 h13 h1 ho (by omega) hl2 _ z hz.symm q.1 (by omega) (Decidable.not_not.1 q.2) hr

@@ -89,13 +89,13 @@ theorem dirs_look {O L M st cmd lim n s c v C out k room p todo done ca} (K : L.
     exact ⟨m3, by omega, ⟨write s2.mem (CELLS + 80) (word r2), s2.drawn⟩, set c2 10 r2, x, d2, H3, D2.off K hv TXT_place O4 fun i i1 _ => write_off _ _ _ _ (by rw [word_len]; simp only [CACHE, CELLS] at *; omega), O3.trans O4,
       fun j hj => by rw [set_other _ _ _ _ fun z => by rw [z] at hj; exact absurd hj (by decide)]; exact S2 j hj, set_same .., rfl, g3⟩
   | big => 
-    have an : c2 10 = r2 ∧ obeys O m2 s2 (Drive.big x []) = some out := an
-    obtain ⟨h10, an⟩ := an
+    have an : (c2 10 = r2 ∧ Drive.g x 10 = r2) ∧ obeys O m2 s2 (Drive.big x []) = some out := an
+    obtain ⟨⟨h10, -⟩, an⟩ := an
     unfold Drive.big at an; rw [if_neg (by rw [g15]; decide), if_neg (by rw [g15]; decide)] at an
     exact ⟨m2, by omega, s2, c2, x, d2, H2, D2, O3, S2, h10, rfl, an⟩
   | yes a =>
-    have an : c2 10 = r2 ∧ if 500000 < a.length then obeys O m2 s2 (Drive.big x []) = some out else slice s2.mem TXT a.length = a ∧ obeys O m2 s2 (Drive.found x (UInt64.ofNat a.length) []) = some out := an
-    obtain ⟨h10, an⟩ := an
+    have an : (c2 10 = r2 ∧ Drive.g x 10 = r2) ∧ if 500000 < a.length then obeys O m2 s2 (Drive.big x []) = some out else slice s2.mem TXT a.length = a ∧ obeys O m2 s2 (Drive.found x (UInt64.ofNat a.length) []) = some out := an
+    obtain ⟨⟨h10, -⟩, an⟩ := an
     by_cases b : 500000 < a.length
     · rw [if_pos b] at an
       unfold Drive.big at an; rw [if_neg (by rw [g15]; decide), if_neg (by rw [g15]; decide)] at an

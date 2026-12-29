@@ -38,8 +38,8 @@ theorem During.off {L M d st cmd lim C w c w' c' t} (K : L.Ok) (hv : (heads M.vo
 def Looked (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (n : Nat) (out : State × List UInt8) (t : Nat) (mx w pl : UInt64) (s : State) (c : Cells) (r : Found × UInt64 × Cache) : Prop :=
   ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ During L M s.drawn st cmd lim r.2.2 s2.mem c2 ∧ Off t s.mem c s2.mem c2 ∧ Sees x c2 ∧ c2 12 = pl ∧ c2 13 = mx ∧ c2 14 = UInt64.ofNat t ∧ c2 15 = w ∧ match r.1 with
     | .no => obeys O m s2 (Drive.fail x r.2.1 []) = some out
-    | .big => c2 10 = r.2.1 ∧ obeys O m s2 (Drive.big x []) = some out
-    | .yes a => c2 10 = r.2.1 ∧ if mx.toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
+    | .big => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ obeys O m s2 (Drive.big x []) = some out
+    | .yes a => (c2 10 = r.2.1 ∧ Drive.g x 10 = r.2.1) ∧ if mx.toNat < a.length then obeys O m s2 (Drive.big x []) = some out else slice s2.mem t a.length = a ∧ obeys O m s2 (Drive.found x (UInt64.ofNat a.length) []) = some out
 /-- the list of the volumes, for `/`: it is the answer to whatever was asked -/
 def Listed (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (n : Nat) (out : State × List UInt8) (t : Nat) (s : State) (c : Cells) (C : Cache) : Prop :=
   ∃ m < n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ During L M s.drawn st cmd lim C s2.mem c2 ∧ Off t s.mem c s2.mem c2 ∧ Sees x c2 ∧ (Volumes.list M.vols).length ≤ 2097151 ∧ slice s2.mem (OUT + 1) (Volumes.list M.vols).length = Volumes.list M.vols ∧
