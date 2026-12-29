@@ -61,11 +61,4 @@ theorem cat_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : NoCap NanoUser.na
   noCap_of NanoUser.nano.reads (by omega) (r := .l (NanoUser.m x)) (.call (.cons (.bv rfl) .nil) rfl rfl
     (go_ev (len' x) _ _ x 1 (put [] 0) hx (by simp only [put, List.nil_append, List.length_singleton, UInt64.reduceToNat]; omega)
       (.cons (.prim (.cons (.bv rfl) .nil) rfl (.len (by omega))) (.cons (.bv rfl) (.cons .litU (.cons (.prim (.cons .nil (.cons .litU .nil)) rfl (.put (by decide))) .nil))))))
-/-- **`cat`, without a condition on lists, and with a number for the memory.** `space`: the compiler reports nano's work bound, as nano's own do. The input has at most 2^20 bytes because `StartCorrect` says so. -/
-theorem cat_runs (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (correct : CompileCorrectLoaded machine executable writable compile)
-    (space : ∀ c x, compile (SrcC.mk NanoUser.nano.src) = some c → memoryNeeded c x = spaceC NanoUser.nano.src x)
-    (code : CompiledA) (input : List UInt8) (start : machine.State) (call : Call) (compiled : compile (SrcC.mk NanoUser.nano.src) = some code) (started : StartCorrect machine start call code.code input)
-    (mapped : LoaderMaps executable writable start call code.code) (memory : 16777431 ≤ call.workLength) (fits : (Tool.cat.m input).length ≤ call.outputLength) : ∃ finish, Finishes machine start call (Tool.cat.m input) finish :=
-  code_computes machine executable writable compile correct code input start call ⟨compiled, cat_fits input started.inputSmall, started, mapped, by rw [space _ _ compiled]; exact Nat.le_trans (NanoUser.nano.work_memory input) memory, fits⟩
 end
-#print axioms cat_runs

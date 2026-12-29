@@ -1,0 +1,4 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `once` gets over nano's limit, for any input of up to 2^20 bytes -/
+open Grow in def sizes : Grow.Table := [("alike", w 4), ("count", (0, [0, 0, 0, 1]), (w 4).2), ("m", l 1 [0])]
+open Grow in theorem once_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : ExprSpec.NoCap NanoUser.nano.src x := by room sizes x hx

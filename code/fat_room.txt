@@ -1,0 +1,7 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `fat` gets over nano's limit of 2^21 bytes, for any input of up to 2^20: so not for any disk -/
+/-! sizes: a number, then for each argument how many times its size (Grow.lean) -/
+open Grow in def sizes : Grow.Table := [
+  ("b4", w 2), ("l2", w 2), ("l4", w 2), ("at'", w 4), ("hd", w 1), ("sec", w 2), ("spc", w 2), ("rsv", w 2), ("dat", w 2), ("lim", w 2), ("good", w 2), ("fst", w 3), ("eq", w 4), ("en", w 4), ("se", w 5), ("nx", w 3), ("dr", w 5), ("clu", w 2), ("pa", w 5),
+  ("p4", l 4 [0, 1, 0]), ("fin", l 1 [0, 0, 1]), ("fi", l 5 [4, 0, 0, 0, 0, 1]), ("m", l 262155 [0])]
+open Grow in theorem fat_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : ExprSpec.NoCap NanoUser.nano.src x := by room sizes x hx

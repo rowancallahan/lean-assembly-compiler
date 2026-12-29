@@ -1,0 +1,5 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `path` gets over nano's limit, for any input of up to 2^17 bytes: so for any disks and any path that the screen can hold -/
+/-! `@` is a function of nano: it stands for the type in `let k : UInt64 := ..` -/
+open Grow in def sizes : Grow.Table := [("@", (0, [1]), (w 1).2), ("l4", w 2), ("upto", (0, [0, 0, 0, 1, 0]), (w 5).2), ("vis", w 4), ("fine", w 3), ("names", w 5), ("caps", l 1 [1, 0, 0, 0, 1]), ("write", l 13 [13, 0, 0, 0, 1]), ("dec", l 1 [1, 0, 0, 1]), ("list", l 0 [30, 0, 0, 1]), ("m", l 7651 [13])]
+open Grow in theorem path_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 17) : ExprSpec.NoCap NanoUser.nano.src x := by room sizes x hx

@@ -71,4 +71,4 @@ Missing:
 1. For `step`: the kernel's check that nano reads the text as this program (more than 12 GB; one stage of the tool, `desugars`, runs the whole text at once).
 2. The step from "every correct compiler" to x86-64: `Trial.on_x86` in nano, which needs Kraken's model beside the repository.
 3. That these bytes are the compiler's output, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler.
-4. Capacity: that no list gets longer than 2^21 bytes, for all programs but `cat`. For `cat` it is proved, and the memory for all but `step`; `cat_runs` is the theorem without these two conditions.
+4. Capacity: that no list gets longer than 2^21 bytes, for `step`, `pixels`, `list` and the tools without `cat`. For `cat`, `fat`, `path`, `dir` and `once` it is proved, and the memory for all but `step`; `runs`, made by `code/run.sh` for these five, is the theorem without these two conditions.

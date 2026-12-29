@@ -1,0 +1,251 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `dir` gets over nano's limit of 2^21 bytes, for any input of up to 2^20: so not for any disk
+A directory whose chain of clusters ends has no cluster twice; so each sector that `cl` writes down has a place of its own in the input. The checker (Grow.lean) does the rest. -/
+open Grow in def sizes : Grow.Table := [
+  ("b4", w 2), ("l2", w 2), ("l4", w 2), ("at'", w 4), ("hd", w 1), ("sec", w 2), ("spc", w 2), ("rsv", w 2), ("dat", w 2), ("lim", w 2), ("good", w 2), ("fst", w 3), ("eq", w 4), ("en", w 4), ("se", w 5), ("nx", w 3), ("dr", w 5), ("clu", w 2),
+  ("p4", l 4 [0, 1, 0]), ("di", w 5), ("zer", w 3), ("zs", w 4), ("ent", l 0 [1, 0, 0, 1]), ("ens", l 0 [32, 0, 0, 1]), ("wr", l 0 [512, 0, 0, 0, 1]), ("dry", w 4)]
+section
+open ExprSpec NanoMain Grow
+noncomputable abbrev Pr : Prog := progOf NanoUser.nano.table
+theorem tab : ok Pr sizes = true := by decide +kernel
+/-! ### Sectors and their places in the input -/
+theorem lt (a b : UInt64) : a < b ↔ a.toNat < b.toNat := UInt64.lt_iff_toNat_lt
+theorem rd_lt (x : List UInt8) (p : UInt64) : (rd x p).toNat < 256 := by unfold rd; rw [UInt8.toNat_toUInt64]; exact UInt8.toNat_lt _
+theorem at_place (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (s : UInt64) (n : Nat) : ∀ p : UInt64, p.toNat ≤ 2 ^ 21 → NanoUser.at' n x s p ≠ 0 →
+    ∃ k, (NanoUser.at' n x s p).toNat = p.toNat + 516 * k + 4 ∧ p.toNat + 516 * k < x.length ∧ NanoUser.b4 x (p + UInt64.ofNat (516 * k)) = s := by
+  have ln : (len x).toNat = x.length := by simp only [len, UInt64.toNat_ofNat']; omega
+  induction n with
+  | zero => intro p _ h; exact absurd rfl h
+  | succ n ih =>
+    intro p hp h; rw [NanoUser.at'] at h ⊢; split at h
+    · rename_i q; rw [if_pos q]; rw [lt, ln] at q; split at h
+      · rename_i e; rw [if_pos e]; exact ⟨0, by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega, by omega, by simpa using e⟩
+      · rename_i e; rw [if_neg e]; have a : (p + 516).toNat = p.toNat + 516 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+        obtain ⟨k, h1, h2, h3⟩ := ih (p + 516) (by omega) h; rw [a] at h1 h2
+        refine ⟨k + 1, by omega, by omega, ?_⟩; rw [← h3]; congr 1; apply UInt64.toNat_inj.1
+        simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat]; omega
+    · exact absurd rfl h
+theorem below (n : Nat) : ∀ l : List Nat, l.Nodup → (∀ a ∈ l, a < n) → l.length ≤ n := by
+  induction n with
+  | zero => intro l _ h; cases l with | nil => simp | cons a l => exact absurd (h a (by simp)) (by omega)
+  | succ n ih =>
+    intro l d h; have := ih (l.erase n) (d.erase n) fun a ha => by have := h a (List.mem_of_mem_erase ha); have := (d.mem_erase_iff.1 ha).1; omega
+    rw [List.length_erase] at this; split at this <;> omega
+/-- sectors that are all in the input, none twice, are not more than fit in it -/
+theorem places (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (l : List UInt64) (d : l.Nodup) (h : ∀ s ∈ l, NanoUser.sec x s ≠ 0) : l.length ≤ x.length / 516 + 1 := by
+  have hd : (NanoUser.hd x).toNat ≤ 2 ^ 21 := by
+    have h := rd_lt x 0; have e : (rd x 0 * 11).toNat = (rd x 0).toNat * 11 := by rw [UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+    unfold NanoUser.hd; rw [UInt64.toNat_add, e]; exact Nat.le_trans (Nat.mod_le _ _) (by simp only [UInt64.reduceToNat]; omega)
+  let f : UInt64 → Nat := fun s => ((NanoUser.sec x s).toNat - (NanoUser.hd x).toNat) / 516
+  have g : ∀ s ∈ l, f s < x.length / 516 + 1 ∧ NanoUser.b4 x (NanoUser.hd x + UInt64.ofNat (516 * f s)) = s := by
+    intro s m; obtain ⟨k, h1, h2, h3⟩ := at_place x hx s _ _ hd (h s m)
+    have e : f s = k := by show ((NanoUser.at' (len' x) x s (NanoUser.hd x)).toNat - _) / 516 = k; omega
+    rw [e]; exact ⟨by omega, h3⟩
+  have r := below (x.length / 516 + 1) (l.map f) ?_ ?_
+  · simpa using r
+  · refine List.pairwise_map.2 (d.imp_of_mem fun {a b} ha hb n e => n ?_); rw [← (g a ha).2, ← (g b hb).2, e]
+  · intro a ha; obtain ⟨s, m, rfl⟩ := List.mem_map.1 ha; exact (g s m).1
+/-! ### Clusters -/
+variable (x : List UInt8) (b : UInt64)
+theorem l2_lt (p : UInt64) : (NanoUser.l2 x p).toNat < 65536 := by
+  have := rd_lt x p; have := rd_lt x (p + 1); unfold NanoUser.l2; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at *; omega
+theorem l4_lt (p : UInt64) : (NanoUser.l4 x p).toNat < 2 ^ 32 := by
+  have := l2_lt x p; have := l2_lt x (p + 2); unfold NanoUser.l4; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at *; omega
+theorem dat_lt : (NanoUser.dat x b).toNat < 2 ^ 41 := by
+  have h1 := l2_lt x (b + 14); have h2 := rd_lt x (b + 16); have h3 := l4_lt x (b + 36)
+  have h4 : (rd x (b + 16)).toNat * (NanoUser.l4 x (b + 36)).toNat < 256 * 2 ^ 32 := Nat.mul_lt_mul_of_lt_of_lt h2 h3
+  unfold NanoUser.dat NanoUser.rsv; rw [UInt64.toNat_add, UInt64.toNat_mul]; omega
+/-- c is a cluster: `fst` is the plain number -/
+theorem fst_nat (c : UInt64) (h : ¬ c < 2) (h' : c < NanoUser.lim x b) : (NanoUser.fst x b c).toNat = (NanoUser.dat x b).toNat + (c.toNat - 2) * (NanoUser.spc x b).toNat ∧ (NanoUser.fst x b c).toNat < 2 ^ 42 := by
+  have h1 := dat_lt x b; have h2 : (NanoUser.spc x b).toNat < 256 := rd_lt x (b + 13)
+  have h3 : c.toNat < 2 ^ 28 := by
+    have : (NanoUser.lim x b).toNat < 2 ^ 28 := by
+      have k : ∀ t : UInt64, (if t < 0x0FFFFFF7 then t else 0x0FFFFFF7).toNat < 2 ^ 28 := fun t => by
+        split
+        · rename_i q; rw [lt] at q; exact Nat.lt_trans q (by decide)
+        · decide
+      exact k _
+    rw [lt] at h'; omega
+  rw [lt] at h; have h4 : (c.toNat - 2) * (NanoUser.spc x b).toNat < 2 ^ 28 * 256 := Nat.mul_lt_mul_of_lt_of_lt (by omega) h2
+  have h5 : (c - 2).toNat = c.toNat - 2 := UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp only [UInt64.reduceToNat] at *; omega)
+  unfold NanoUser.fst; rw [UInt64.toNat_add, UInt64.toNat_mul, h5]; omega
+/-- all sectors of c are in the input -/
+def Full (c : UInt64) : Prop := ¬ c < 2 ∧ c < NanoUser.lim x b ∧ NanoUser.zs 128 x (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b) = 3
+/-- the chain from c on ends; l: its clusters without the one in which the directory ends -/
+inductive Ends : UInt64 → List UInt64 → Prop
+  | here {c} : NanoUser.zs 128 x (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b) = 2 → Ends c []
+  | last {c} : Full x b c → ¬ NanoUser.nx x b c >>> 2 < 0x0FFFFFF8 → Ends c [c]
+  | go {c l} : Full x b c → NanoUser.nx x b c >>> 2 < 0x0FFFFFF8 → Ends (NanoUser.nx x b c >>> 2) l → Ends c (c :: l)
+theorem Ends.one {c l} (h : Ends x b c l) : ∀ l', Ends x b c l' → l = l' := by
+  induction h with
+  | here h => intro l' h'; cases h' with | here => rfl | last f => rw [f.2.2] at h; cases h | go f => rw [f.2.2] at h; cases h
+  | last f n => intro l' h'; cases h' with | here h => rw [f.2.2] at h; cases h | last => rfl | go _ n' => exact absurd n' n
+  | go f n _ ih => intro l' h'; cases h' with | here h => rw [f.2.2] at h; cases h | last _ n' => exact absurd n n' | go _ _ h => rw [ih _ h]
+theorem Ends.tail {c l} (h : Ends x b c l) : ∀ d ∈ l, ∃ l', Ends x b d l' ∧ l'.length ≤ l.length := by
+  induction h with
+  | here => intro d hd; cases hd
+  | last f n => intro d hd; rw [List.mem_singleton.1 hd]; exact ⟨_, .last f n, Nat.le_refl _⟩
+  | go f n h ih =>
+    intro d hd; rcases List.mem_cons.1 hd with rfl | hd
+    · exact ⟨_, .go f n h, Nat.le_refl _⟩
+    · obtain ⟨l', h1, h2⟩ := ih d hd; exact ⟨l', h1, by simp only [List.length_cons]; omega⟩
+/-- **no cluster twice** -/
+theorem Ends.nodup {c l} (h : Ends x b c l) : l.Nodup ∧ ∀ d ∈ l, Full x b d := by
+  induction h with
+  | here => simp
+  | last f => simpa using f
+  | go f n h ih =>
+    refine ⟨List.nodup_cons.2 ⟨fun hc => ?_, ih.1⟩, fun d hd => by rcases List.mem_cons.1 hd with rfl | hd; exact f; exact ih.2 d hd⟩
+    obtain ⟨l', h1, h2⟩ := h.tail x b _ hc; have := (Ends.go f n h).one x b _ h1; rw [← this, List.length_cons] at h2; omega
+/-- how many sectors `wr` goes through at most -/
+def per : Nat := min 128 (NanoUser.spc x b).toNat
+theorem zs_all (n : Nat) : ∀ s e : UInt64, e.toNat < 2 ^ 43 → NanoUser.zs n x s e = 3 → ∀ i, i < min n (e.toNat - s.toNat) → NanoUser.sec x (s + UInt64.ofNat i) ≠ 0 := by
+  induction n with
+  | zero => intro s e _ _ i hi; omega
+  | succ n ih =>
+    intro s e he h i hi; rw [NanoUser.zs] at h; rw [if_pos (by rw [lt]; omega)] at h; dsimp only at h
+    have s1 : (s + 1).toNat = s.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+    split at h
+    · exfalso; have := congrArg UInt64.toNat h; simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at this; omega
+    · rename_i q; split at h
+      · cases h
+      · cases i with
+        | zero => simpa using q
+        | succ i =>
+          have := ih (s + 1) e he h i (by omega)
+          rwa [show s + 1 + UInt64.ofNat i = s + UInt64.ofNat (i + 1) by apply UInt64.toNat_inj.1; simp only [UInt64.toNat_add, UInt64.toNat_ofNat', UInt64.reduceToNat]; omega] at this
+/-- **the clusters of a chain that ends fit in the input** -/
+theorem Ends.fit (hx : x.length ≤ 2 ^ 20) {c l} (h : Ends x b c l) : l.length * per x b ≤ x.length / 516 + 1 := by
+  obtain ⟨h1, h2⟩ := h.nodup x b
+  have sp : (NanoUser.spc x b).toNat < 256 := rd_lt x (b + 13)
+  have := places x hx (l.flatMap fun c => (List.range (per x b)).map fun i => NanoUser.fst x b c + UInt64.ofNat i) ?_ ?_
+  · simpa [List.length_flatMap, Function.comp_def, List.map_const', List.sum_replicate_nat] using this
+  · refine List.pairwise_flatMap.2 ⟨fun c hc => List.pairwise_map.2 (List.nodup_range.imp_of_mem fun {i j} hi hj n e => n ?_), h1.imp_of_mem fun {c d} hc hd n s hs t ht e => n ?_⟩
+    · have f := (fst_nat x b c (h2 c hc).1 (h2 c hc).2.1).2; have := congrArg UInt64.toNat e; rw [List.mem_range] at hi hj; unfold per at hi hj
+      simp only [UInt64.toNat_add, UInt64.toNat_ofNat'] at this; omega
+    · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hs; obtain ⟨j, hj, rfl⟩ := List.mem_map.1 ht; rw [List.mem_range] at hi hj; unfold per at hi hj
+      obtain ⟨f1, f2⟩ := fst_nat x b c (h2 c hc).1 (h2 c hc).2.1; obtain ⟨g1, g2⟩ := fst_nat x b d (h2 d hd).1 (h2 d hd).2.1
+      have := congrArg UInt64.toNat e; simp only [UInt64.toNat_add, UInt64.toNat_ofNat'] at this
+      have c2 := (h2 c hc).1; have d2 := (h2 d hd).1; rw [lt] at c2 d2; simp only [UInt64.reduceToNat] at c2 d2
+      have e : (c.toNat - 2) * (NanoUser.spc x b).toNat + i = (d.toNat - 2) * (NanoUser.spc x b).toNat + j := by omega
+      have m : ∀ (a k : Nat), k < (NanoUser.spc x b).toNat → (a * (NanoUser.spc x b).toNat + k) / (NanoUser.spc x b).toNat = a := fun a k hk => by
+        rw [Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hk, Nat.add_zero]
+      have := congrArg (· / (NanoUser.spc x b).toNat) e; rw [m _ i (by omega), m _ j (by omega)] at this
+      exact UInt64.toNat_inj.1 (by omega)
+  · intro s hs; obtain ⟨c, hc, hs⟩ := List.mem_flatMap.1 hs; obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hs; rw [List.mem_range] at hi
+    have f := (fst_nat x b c (h2 c hc).1 (h2 c hc).2.1).2
+    have a : (NanoUser.fst x b c + NanoUser.spc x b).toNat = (NanoUser.fst x b c).toNat + (NanoUser.spc x b).toNat := by rw [UInt64.toNat_add]; omega
+    exact zs_all x 128 _ _ (by omega) (h2 c hc).2.2 i (by rw [a]; unfold per at hi; omega)
+/-! ### What `cl` writes -/
+theorem ent_len (n : Nat) : ∀ (p : UInt64) (o : List UInt8), (NanoUser.ent n x p o).length = o.length + n := by
+  induction n with
+  | zero => intro p o; rfl
+  | succ n ih => intro p o; rw [NanoUser.ent, ih]; simp only [put, List.length_append, List.length_singleton]; omega
+theorem ens_len (n : Nat) : ∀ (p : UInt64) (o : List UInt8), (NanoUser.ens n x p o).length ≤ o.length + 32 * n := by
+  induction n with
+  | zero => intro p o; exact Nat.le_refl _
+  | succ n ih => intro p o; rw [NanoUser.ens]; split; omega; have := ih (p + 32) (NanoUser.ent 32 x p o); rw [ent_len] at this; omega
+theorem wr_len (n : Nat) : ∀ (s e : UInt64) (o : List UInt8), e.toNat < 2 ^ 43 → (NanoUser.wr n x s e o).length ≤ o.length + 512 * min n (e.toNat - s.toNat) := by
+  induction n with
+  | zero => intro s e o _; exact Nat.le_add_right _ _
+  | succ n ih =>
+    intro s e o he; rw [NanoUser.wr]; split
+    · rename_i q; rw [lt] at q; have s1 : (s + 1).toNat = s.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+      have w := ens_len x 16 (NanoUser.sec x s) o; dsimp only; split
+      · omega
+      · have := ih (s + 1) e (NanoUser.ens 16 x (NanoUser.sec x s) o) he; rw [s1] at this; omega
+    · omega
+/-- `nx` never says 2: its answers are n * 4 and s * 4 + 1 -/
+theorem k2 (c : UInt64) : NanoUser.nx x b c ≠ 2 := by
+  intro h; have h := congrArg UInt64.toNat h; unfold NanoUser.nx at h; dsimp only at h; split at h <;> simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.reduceToNat] at h <;> omega
+-- the way through `cl` down to the question what `zs` said; then the variables are r s n o c b x
+set_option hygiene false in
+local macro "front" : tactic => `(tactic| (
+  have sm : ∀ u ∈ ([.n n, .l o, .w c, .w b, .l x, .n (n + 1)] : List V), small u := by simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Grow.small, true_and, and_true]; exact ⟨by omega, by omega⟩
+  rw [NanoUser.cl, if_neg h1, if_pos h2]; dsimp only
+  refine .call hs rfl rfl (.natS (.bv rfl) (.iteF (yes (.lt (.bv rfl) .litU) (decide_eq_false h1)) (.iteT (yes (.lt (.bv rfl) (part tab sm (NanoUser.nano.ev_lim _ [.bv 4, .bv 3] x b (args! .bv rfl, .bv rfl)) (hc := rfl))) (decide_eq_true h2))
+    (.lt (part tab sm (NanoUser.nano.ev_fst _ [.bv 4, .bv 3, .bv 2] x b c (args! .bv rfl, .bv rfl, .bv rfl)) (hc := rfl)) ?_))))
+  have sm := small_w sm (NanoUser.fst x b c)
+  refine .lt (part tab sm (NanoUser.nano.ev_zs _ [_, .bv 5, .bv 0, _] 128 x _ _ (args! .litN, .bv rfl, .bv rfl, .bin rfl (.bv (i := 0) rfl) (NanoUser.nano.ev_spc _ [.bv 5, .bv 4] x b (args! .bv rfl, .bv rfl)))) (hc := rfl)) ?_
+  have sm := small_w sm (NanoUser.zs 128 x (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b))))
+-- `wr` where the variables s, o, b, x have these places
+set_option hygiene false in
+local macro "write! " s:num o:num b:num x:num m:term:max : term => `(part tab sm (NanoUser.nano.ev_wr _ [_, .bv $x, .bv $s, _, .bv $o] 128 x _ _ o (args! .litN, .bv rfl, .bv rfl, .bin rfl (.bv (i := $s) rfl) (NanoUser.nano.ev_spc _ [.bv $x, .bv $b] x b (args! .bv rfl, .bv rfl)), .bv rfl)) (M := (65536, $m)) (hc := rfl) (hm := by simp [Grow.val, dot, Grow.size]; omega))
+set_option maxHeartbeats 4000000 in
+/-- `cl`, where `dry` has come to an end: its chain, and enough room for it is enough -/
+theorem cl_ev (hx : x.length ≤ 2 ^ 20) (n : Nat) : ∀ c, NanoUser.dry n x b c = 2 → ∃ l, Ends x b c l ∧ ∀ (env : List V) (as : List X) (o : List UInt8), o.length + 512 * (l.length * per x b) + 65536 ≤ 2 ^ 21 →
+    Cap.EvL Pr env as [.n n, .l x, .w b, .w c, .l o] → Cap.Ev Pr env (apps (.c "cl" []) as) (.l (NanoUser.cl n x b c o)) := by
+  induction n with
+  | zero => intro c h; rw [NanoUser.dry] at h; cases h
+  | succ n ih =>
+    intro c h; rw [NanoUser.dry] at h
+    by_cases h1 : c < 2
+    · rw [if_pos h1] at h; cases h
+    by_cases h2 : c < NanoUser.lim x b
+    case neg => rw [if_neg h1, if_neg h2] at h; cases h
+    rw [if_neg h1, if_pos h2] at h; dsimp only at h
+    obtain ⟨f1, f2⟩ := fst_nat x b c h1 h2; have sp : (NanoUser.spc x b).toNat < 256 := rd_lt x (b + 13)
+    have es : (NanoUser.fst x b c + NanoUser.spc x b).toNat = (NanoUser.fst x b c).toNat + (NanoUser.spc x b).toNat := by rw [UInt64.toNat_add]; omega
+    by_cases r2 : (NanoUser.zs 128 x (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b) == 2) = true
+    · refine ⟨[], .here (by simpa using r2), fun env as o ho hs => ?_⟩
+      front; rw [if_pos r2]; exact .iteT (yes (.eq (.bv rfl) .litU) r2) (write! 1 3 5 6 [0, 0, 0, 1])
+    rw [if_neg r2] at h
+    by_cases r3 : (NanoUser.zs 128 x (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b) == 3) = true
+    case neg => rw [if_neg r3] at h; exact absurd (by simpa using h) r2
+    rw [if_pos r3] at h; have full : Full x b c := ⟨h1, h2, by simpa using r3⟩
+    by_cases k0 : (NanoUser.nx x b c &&& 3 == 0) = true
+    case neg => rw [if_neg k0] at h; exfalso; exact k2 x b c h
+    rw [if_pos k0] at h
+    by_cases k1 : NanoUser.nx x b c >>> 2 < 0x0FFFFFF8
+    · rw [if_pos k1] at h; obtain ⟨l, e, go⟩ := ih _ h
+      refine ⟨c :: l, .go full k1 e, fun env as o ho hs => ?_⟩
+      rw [List.length_cons, Nat.add_mul, Nat.one_mul] at ho
+      have w := wr_len x 128 (NanoUser.fst x b c) (NanoUser.fst x b c + NanoUser.spc x b) o (by omega); rw [es, Nat.add_sub_cancel_left] at w; change _ ≤ _ + 512 * per x b at w
+      front; rw [if_neg r2, if_pos r3, if_pos k0, if_pos k1]
+      refine .iteF (yes (.eq (.bv rfl) .litU) (by simpa using r2)) (.iteT (yes (.eq (.bv rfl) .litU) r3) (.lt (part tab sm (NanoUser.nano.ev_nx _ [.bv 6, .bv 5, .bv 4] x b c (args! .bv rfl, .bv rfl, .bv rfl)) (hc := rfl)) ?_))
+      have sm := small_w sm (NanoUser.nx x b c)
+      exact .iteT (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) k0) (.iteT (yes (.lt (.bin rfl (.bv rfl) .litU) .litU) (decide_eq_true k1)) (go _ _ _ (by omega) (args! .bv rfl, .bv rfl, .bv rfl, .bin rfl (.bv rfl) .litU, write! 2 4 6 7 [0, 0, 0, 0, 1])))
+    · refine ⟨[c], .last full k1, fun env as o ho hs => ?_⟩
+      front; rw [if_neg r2, if_pos r3, if_pos k0, if_neg k1]
+      refine .iteF (yes (.eq (.bv rfl) .litU) (by simpa using r2)) (.iteT (yes (.eq (.bv rfl) .litU) r3) (.lt (part tab sm (NanoUser.nano.ev_nx _ [.bv 6, .bv 5, .bv 4] x b c (args! .bv rfl, .bv rfl, .bv rfl)) (hc := rfl)) ?_))
+      have sm := small_w sm (NanoUser.nx x b c)
+      exact .iteT (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) k0) (.iteF (yes (.lt (.bin rfl (.bv rfl) .litU) .litU) (decide_eq_false k1)) (write! 2 4 6 7 [0, 0, 0, 0, 1]))
+-- 1 and the number of a sector; x has place i, t: the number
+set_option hygiene false in
+local macro "ask! " i:num t:term:max : term => `(part tab sm (NanoUser.nano.ev_p4 _ [.bv $i, .app (.app (.c "put" []) (.app (.c "List.nil" [0]) (.c "UInt8" []))) (apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat 1, .app (.c "UInt64.instOfNat" []) (.nat 1)]), _] x (put [] 1) _
+  (args! .bv rfl, .prim (args! .nil, .litU) rfl, $t)) (M := (9, [])) (hc := rfl) (hm := by simp [Grow.val, dot]))
+/-- **no list of `dir` gets too long** -/
+theorem dir_fits (hx : x.length ≤ 2 ^ 20) : NoCap NanoUser.nano.src x := by
+  refine noCap_of NanoUser.nano.reads (by omega) (r := .l (NanoUser.m x)) (.call (args! .bv rfl) rfl rfl ?_)
+  have sm : ∀ u ∈ ([.l x] : List V), small u := by simp only [List.mem_singleton, forall_eq, Grow.small]; omega
+  have nil : ∀ {env : List V}, Cap.Ev Pr env (apps (.c "put" []) [.app (.c "List.nil" [0]) (.c "UInt8" []), apps (.c "OfNat.ofNat" [0]) [.c "UInt64" [], .nat 0, .app (.c "UInt64.instOfNat" []) (.nat 0)]]) (.l (put [] 0)) := .prim (args! .nil, .litU) rfl (.put (by decide))
+  unfold NanoUser.m; dsimp only
+  refine .lt (part tab sm (NanoUser.nano.ev_sec _ [.bv 0, _] x 0 (args! .bv rfl, .litU)) (hc := rfl)) ?_
+  generalize NanoUser.sec x 0 = b
+  have sm := small_w sm b
+  by_cases h : (b == 0) = true
+  · rw [if_pos h]; exact .iteT (yes (.eq (.bv rfl) .litU) h) (ask! 1 .litU)
+  rw [if_neg h]; refine .iteF (yes (.eq (.bv rfl) .litU) (by simpa using h)) ?_
+  by_cases h : (NanoUser.good x b == 0) = true
+  · rw [if_pos h]; exact .iteT (yes (.eq (part tab sm (NanoUser.nano.ev_good _ [.bv 1, .bv 0] x b (args! .bv rfl, .bv rfl)) (hc := rfl)) .litU) h) nil
+  rw [if_neg h]; refine .iteF (yes (.eq (part tab sm (NanoUser.nano.ev_good _ [.bv 1, .bv 0] x b (args! .bv rfl, .bv rfl)) (hc := rfl)) .litU) (by simpa using h)) ?_
+  refine .lt (part tab sm (NanoUser.nano.ev_di _ [_, .bv 1, .bv 0, _, _] 256 x b 1 _ (args! .litN, .bv rfl, .bv rfl, .litU, NanoUser.nano.ev_l4 _ [.bv 1, _] x (b + 44) (args! .bv rfl, .bin rfl (.bv (i := 0) rfl) .litU))) (hc := rfl)) ?_
+  generalize NanoUser.di 256 x b 1 (NanoUser.l4 x (b + 44)) = r
+  have sm := small_w sm r
+  by_cases h : (r &&& 3 == 2) = true
+  · rw [if_pos h]; refine .iteT (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) h) (.lt (part tab sm (NanoUser.nano.ev_dry _ [_, .bv 2, .bv 1, _] 4096 x b (r >>> 2) (args! .litN, .bv rfl, .bv rfl, .bin rfl (.bv (i := 0) rfl) .litU)) (hc := rfl)) ?_)
+    have sm := small_w sm (NanoUser.dry 4096 x b (r >>> 2))
+    by_cases t : (NanoUser.dry 4096 x b (r >>> 2) == 2) = true
+    · obtain ⟨l, e, go⟩ := cl_ev x b hx 4096 _ (by simpa using t); have f := e.fit x b hx
+      rw [if_pos t]; exact .iteT (yes (.eq (.bv rfl) .litU) t) (go _ _ _ (by simp only [put, List.nil_append, List.length_singleton]; omega)
+        (args! .litN, .bv rfl, .bv rfl, .bin rfl (.bv rfl) .litU, .prim (args! .nil, .litU) rfl (.put (by decide))))
+    rw [if_neg t]; refine .iteF (yes (.eq (.bv rfl) .litU) (by simpa using t)) ?_
+    generalize NanoUser.dry 4096 x b (r >>> 2) = d at *
+    by_cases h : (d &&& 3 == 1) = true
+    · rw [if_pos h]; exact .iteT (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) h) (ask! 3 (.bin rfl (.bv (i := 0) rfl) .litU))
+    · rw [if_neg h]; exact .iteF (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) (by simpa using h)) nil
+  rw [if_neg h]; refine .iteF (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) (by simpa using h)) ?_
+  by_cases h : (r &&& 3 == 1) = true
+  · rw [if_pos h]; exact .iteT (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) h) (ask! 2 (.bin rfl (.bv (i := 0) rfl) .litU))
+  · rw [if_neg h]; exact .iteF (yes (.eq (.bin rfl (.bv rfl) .litU) .litU) (by simpa using h)) nil
+end
