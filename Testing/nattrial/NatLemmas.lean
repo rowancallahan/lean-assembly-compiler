@@ -298,6 +298,9 @@ theorem ev_ifn {α : Type} (f : α → V) {c : Prop} [d : Decidable c] {a b : α
 /-- a call of an identity function of the text -/
 theorem ev_typed (n : String) (T x : X) (v : V) (B : X) (h : P.lookup n = some B) (hB : B = .lam T (.bv 0)) (p : PEv P env x v) :
     PEv P env (.app (.c n []) x) v := .call (as := [x]) (vs := [v]) (.cons p .nil) (hB ▸ h) rfl (.bv rfl)
+/-- the same for a helper written `let b := a; b` -/
+theorem ev_typedL (n : String) (T x : X) (v : V) (B : X) (h : P.lookup n = some B) (hB : B = .lam T (.lt true T (.bv 0) (.bv 0))) (p : PEv P env x v) :
+    PEv P env (.app (.c n []) x) v := .call (as := [x]) (vs := [v]) (.cons p .nil) (hB ▸ h) rfl (.lt (.bv rfl) (.bv rfl))
 
 /-- `match` on a literal, as Lean compiles it -/
 theorem ev_lit {A α : Type} (f : α → V) {s k : A} [d : Decidable (s = k)] {a b : α} {q : Bool} {l : List Nat} {T C D t e : X}
