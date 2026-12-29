@@ -1,6 +1,13 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Effect
 import Runs
+import ProgramFat
+import ProgramDir
+import ProgramPath
+import ProgramList
+import ProgramOnce
+import ProgramTree
+import ProgramSwap
 /-! # The ways through `drive`, from one answer of `step` to the next -/
 namespace Base
 open Step (kind payload state big4 call reply)
@@ -22,6 +29,14 @@ structure Ours (O : Outside) : Prop where
   drive : Right O
   short : Short O
   step : ∀ x l, O.program 0 x = some l → l = Step.m x
+  fat : ∀ x l, O.program 8 x = some l → l = Fat.m x
+  pixels : ∀ x l, O.program 9 x = some l → l = Pixels.m x
+  dir : ∀ x l, O.program 10 x = some l → l = Dir.m x
+  path : ∀ x l, O.program 11 x = some l → l = Path.m x
+  list : ∀ x l, O.program 12 x = some l → l = Entries.m x
+  once : ∀ x l, O.program 13 x = some l → l = Once.m x
+  tree : ∀ x l, O.program 14 x = some l → l = Tree.m x
+  swap : ∀ x l, O.program 16 x = some l → l = Swap.m x
   tool : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 7 → match O.program k.toNat x with
     | some l => l = Step.program k x
     | none => ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))

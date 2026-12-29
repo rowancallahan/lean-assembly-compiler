@@ -6,8 +6,8 @@
 -- Our cells: 4 what comes next, 5 columns, 6 rows, 7 length of step's state, 8 of what step gives to a tool, 9 number of the command, 10 work, 11 how much is allowed
 --   12 length of the path, 13 how long the answer may be, 14 where it goes, 15 what for: 0 step, 1 find, does it exist? 2 find, one directory
 --   16 volume, 17 a directory? 18 which name, 19 how many, 20 length of the question, 21 rounds, 22 sectors of the table in it, 23 fat or dir, 24 the first sector behind the tables, 25 device
---   26 directories left, 27 room, 28 bytes written, 29 length of the list of directories, 30 how far looked, 31 length of the volumes' heads, 32 how much step allows
---   33 width and 34 height of a letter, 35 bytes in a line of the screen, 36 red first? 37 was something drawn? 38 row, 39 volumes, 40 lines, 41 tool, 42 devices, 43 length of a sector, 44 how many, 45 a 2, 46 size of the file, 47 sector
+--   26 directories left, 27 room, 28 bytes written, 29 length of the list of directories, 30 how far looked; the first line to draw, 31 length of the volumes' heads, 32 how much step allows
+--   33 width and 34 height of a letter, 35 bytes in a line of the screen, 36 red first? 37 was something drawn? 38 row, 39 volumes, 40 lines, of `sort` or to draw, 41 tool, 42 devices, 43 length of a sector, 44 how many, 45 a 2, 46 size of the file, 47 sector
 -- stdin: yes
 /- ---- the memory of the base -/
 def oUT (x : List UInt8) : UInt64 := 0x200000
@@ -146,9 +146,14 @@ def show' (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let y := a * h;
   let n := (e - a) * h;
   let l := 95 * f * h;
-  let q := run x 9 (7 + l + z) (cp x (nEW x) (7 + l) z (cp x (fNT x + 2) 7 l
-    (pk x 0 (c + f * 256 + h * 65536 + y / 256 * 16777216 + y % 256 * 4294967296 + n / 256 * 1099511627776 + n % 256 * 281474976710656) o)));
-  if g x 36 == 0 then draw x e z (rcd x (6 + 256 * w) (oUT x) y n q) else draw x e z (rcd x (6 + 256 * w) (oUT x) y n (run x 16 (w * n) (cp x (oUT x) 0 (w * n) q)))
+  nxt x (if g x 36 == 0 then 20 else 9) 0 0 (ce x 40 n (ce x 30 y (ce x 38 e (run x 9 (7 + l + z) (cp x (nEW x) (7 + l) z (cp x (fNT x + 2) 7 l
+    (pk x 0 (c + f * 256 + h * 65536 + y / 256 * 16777216 + y % 256 * 4294967296 + n / 256 * 1099511627776 + n % 256 * 281474976710656) o)))))))
+-- red first: `swap` turns the lines around. Nothing is drawn before the program that made it has ended well
+def around (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 0 != 0 then halt x o else nxt x 20 0 0 (run x 16 (g x 1) (cp x (oUT x) 0 (g x 1) o))
+-- the lines are ready: to the screen, and on with the next row
+def paint (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  let c := g x 5 + 2;
+  if g x 0 != 0 then halt x o else nxt x 7 (oLD x) (65536 + g x 6 * c * 2) (rcd x (6 + 256 * (c * g x 33 * 4)) (oUT x) (g x 30) (g x 40) o)
 /- ---- the start: the screen, then every device: is it a FAT32 volume? -/
 def dev (x : List UInt8) (i n s : UInt64) (o : List UInt8) : List UInt8 := if i < n then nxt x 2 (iNF x + 32 + 16 * i) 16 (ce x 25 i o) else step x 0 s o
 -- lines y .. h - 1 of the screen are black, 64 at a time
@@ -237,7 +242,7 @@ def m (x : List UInt8) : List UInt8 :=
   if f == 13 then sect x [] else if f == 12 then got x [] else
   if f == 0 then nxt x 1 (iNF x) 26 (cp x (fNT x) (iNF x + 24) 2 []) else
   if f == 1 then screen x [] else if f == 2 then device x [] else if f == 3 then volume x [] else
-  if f == 4 then wants x [] else if f == 5 then lines x [] else if f == 6 then ended x [] else if f == 7 then show' x [] else
+  if f == 4 then wants x [] else if f == 5 then lines x [] else if f == 6 then ended x [] else if f == 7 then show' x [] else if f == 9 then around x [] else if f == 20 then paint x [] else
   if f == 8 then (if g x 3 == 0 || 255 < g x 3 then key x [] else tell x (g x 3) []) else
   if f == 10 then meant x [] else
   if f == 11 then name x 0 (ce x 25 (g x 48) (ce x 24 (g x 49) [])) else
