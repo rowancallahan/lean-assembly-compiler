@@ -33,7 +33,7 @@ Accepted today already: two readers in one call; readers in readers; loops (nest
 
 ## Refused for another reason
 
-* **A sum whose constructor has a list, beside one that has none** (`| full (b : Buf) | none`): nano would need a list to fill the unused place. Not a question of sharing. **A wish:** it will be common, `Option Buf` is the plainest case. Way out today: a structure with the list and a number that says whether it counts.
+* **A value that leaves out a list of its type**: `none` of an `Option` that holds a list, or `none` of `| full (b : Buf) | none`. nano would need a list to fill the unused place. Not a question of sharing. Lean accepts such programs: 54 of the 4,038 compared ones were lost this way (M). **A wish:** it will be common, `Option Buf` is the plainest case. Way out today: a structure with the list and a number that says whether it counts.
 * `let c : Buf := o.buf`: a `let` takes no type `Buf`. Leave the type out.
 * `rdo (if k < 4 then o else p) 0` for structures needs 4 and 3 together, inside the `if`. Way out: put the `if` outside, `if k < 4 then rdo o 0 else rdo p 0`.
 

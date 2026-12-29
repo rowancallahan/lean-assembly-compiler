@@ -9,7 +9,8 @@ UNPROVEN test glue; every failure stops with an assertion."""
 import os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 D = os.path.abspath(sys.argv[1]); SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 20261229; N = int(sys.argv[3]) if len(sys.argv) > 3 else 3000
-H = 'Testing/nano/memory'; sys.path.insert(0, H); import attacks, needs
+H = 'Testing/nano/memory'; sys.path.insert(0, H)
+import attacks, needs
 IN = [b'', b'\3\5', b'\1', b'\7\0\2']; W = D + '/share'; os.makedirs(W + '/p', exist_ok=True); ENV = dict(os.environ, LEAN_ABORT_ON_PANIC='1')
 def sh(c, i=None, **k): return subprocess.run(c, input=i, capture_output=True, **k)
 def must(c, **k): r = sh(c, text=True, **k); assert r.returncode == 0, (c, r.stdout[-1500:], r.stderr[-1500:]); return r.stdout

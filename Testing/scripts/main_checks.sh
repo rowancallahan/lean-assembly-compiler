@@ -465,12 +465,18 @@ s_generated() {
   python3 Testing/scripts/generated.py --check
   # arm/B2_arm.bin = rv2arm(B2.bin) (~1 s under qemu): generated.py checks only its recorded hash, so a B2 change left it stale
   aarch64-linux-gnu-gcc -O2 -static $V/run/shim/shim_arm.c -o "$W/shim_arm_gen"
+  # arm/rv2arm_rv.bin = B2(rv2arm.lean), arm/rv2arm_arm.bin = rv2arm(itself): same reason, both were stale at d4e22db5
+  riscv64-linux-gnu-gcc -O2 -static $V/run/shim/shim_rv.c -o "$W/shim_rv_gen"
+  grep -v '^--' $V/arm/rv2arm.lean > "$W/rv2arm.src"; qemu-riscv64 "$W/shim_rv_gen" $V/B2.bin < "$W/rv2arm.src" > "$W/rv2arm_rv.bin"
+  cmp "$W/rv2arm_rv.bin" $V/arm/rv2arm_rv.bin
+  RUN="qemu-riscv64 $W/shim_rv_gen $W/rv2arm_rv.bin" $V/arm/rv2arm.sh "$W/rv2arm_rv.bin" > "$W/rv2arm_arm.bin"
+  cmp "$W/rv2arm_arm.bin" $V/arm/rv2arm_arm.bin
   RUN="qemu-aarch64 $W/shim_arm_gen $V/arm/rv2arm_arm.bin" $V/arm/rv2arm.sh $V/B2.bin > "$W/B2_arm.bin"
   cmp "$W/B2_arm.bin" $V/arm/B2_arm.bin
   ( cd $V/arm && sha256sum -c --quiet SHA256SUMS )
   ( cd $N && sha256sum -c --quiet SHA256SUMS ); [ "$(cut -c1-64 $V/B2.sha256)" = "$(sha256sum < $V/B2.bin | cut -c1-64)" ]
   python3 Testing/scripts/kwres_gen.py --check
-  echo "generated.py --check OK; kwres_gen --check OK; arm/B2_arm.bin = rv2arm(B2.bin), SHA256SUMS OK"
+  echo "generated.py --check OK; kwres_gen --check OK; arm/B2_arm.bin = rv2arm(B2.bin), arm/rv2arm_{rv,arm}.bin built again: same, SHA256SUMS OK"
 }
 s_spec() { Testing/scripts/spec_check.sh; }
 step generated s_generated
