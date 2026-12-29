@@ -6,11 +6,14 @@ words    every word token of Lean is in nano's table of refused words (kwres_gen
 known    the first findings, and the same in other places
 wordsym  tokens that are a word and a symbol (`clear%`, `sepBy(`, `s!`): the word as a name, the symbol right after it
 symbols  every symbol token of Lean, Unicode included, put in front of, behind, or for each token of the programs `small`
+root     every name that a file without imports has already (Lean's own list, roots.lean), declared again: def, loop, structure, inductive, enum, private def, in a namespace, as a second def
 own      each of nano's own words and symbols for, or in front of, each token; each token left out; neighbours exchanged
 near     each word and symbol of nano with one letter or byte changed (`structurf`, `Δ` for `λ`)
 trivia   white space, comments, doc comments, attributes, private, section and namespace: one in every gap of 4 programs, two in a row between declarations; names of sections and namespaces
 spaces   one or two spaces taken out of the programs `wide`, every kind of neighbours
 numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
+cut      the program ends after each token; or the definition does, and the driver follows
+splice   a run of 1 to 12 tokens left out, doubled, or replaced by a run out of another program (EVERY: how many, FROM: seed)
 chars    a character put in, left out, exchanged at a random place of the programs `wide` (EVERY: how many, FROM: seed)
 lexbase.json: `small`, 32 programs; `wide`, 148 accepted programs that hold 888 of the 1,182 kinds of neighbouring tokens of 5,584 accepted test programs."""
 import itertools, json, os, random, re, subprocess, sys
@@ -47,6 +50,10 @@ def symbols():
                 P.setdefault(b[:a] + T + b[z:], T); P.setdefault(b[:a].rstrip(" ") + T + b[z:].lstrip(" "), T)
                 if i + 1 < len(m): P.setdefault(b[:a] + T + b[m[i + 1].end():], T)
     return P
+def root():
+    L = subprocess.run(["lean", H + "/roots.lean"], capture_output=True, text=True, check=True).stdout.split("\n"); W = [x.split(" ", 1)[1] for x in L if x]; W = [w for w in dict.fromkeys(W) if IDENT.match(w)]; assert len(W) > 1500 and "Add" in W; E = "\n" + G + "a + b\n" + M
+    F = ("def {w} (x : UInt64) : UInt64 := x + 1", "structure {w} where\n  x : UInt64\n  y : UInt64", "inductive {w} where\n  | red | blue\nderiving DecidableEq", "def {w} : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => {w} n (a + 1)", "inductive {w} where\n  | red (x : UInt64) | blue", "private def {w} (x : UInt64) : UInt64 := x + 1", "namespace N\ndef {w} (x : UInt64) : UInt64 := x + 1\nend N", "def h (x : UInt64) : UInt64 := x\ndef {w} : UInt64 := 3")
+    return {f.replace("{w}", w) + E: w for f in F for w in W}   # every one: each leaf of nano's name table has its own words
 def own():
     P = {}
     for b in BASE["small"] + BASE["wide"]:
@@ -125,6 +132,24 @@ def chars(n, seed):
         elif k < .9: j = i + R.choice([1, 1, 1, 2, 3]); P.setdefault(b[:i] + b[j:], "out: " + b[i:j])
         else: P.setdefault(b[:i] + b[i:i + 2][::-1] + b[i + 2:], "exchanged")
     return P
+def cut():
+    P = {}
+    for b in BASE["small"] + BASE["wide"]:
+        m = toks(b); d = b.rfind("def m")
+        for x in m:
+            P.setdefault(b[:x.end()], x[0]); P.setdefault(b[:x.start()], x[0])
+            if x.end() < d: P.setdefault(b[:x.end()] + "\n" + b[d:], x[0] + ", driver")
+    return P
+def splice(n, seed):
+    P = {}; R = random.Random(seed); S = [b for b in BASE["small"] + BASE["wide"] if len(b) < 900]; T = [toks(b) for b in S]
+    while len(P) < n:
+        i = R.randrange(len(S)); b, m = S[i], T[i]; k = R.randrange(len(m)); l = min(len(m) - 1, k + R.choice([0, 0, 1, 1, 2, 3, 5, 8, 11])); a, z = m[k].start(), m[l].end(); w = R.random()
+        if w < .2: P.setdefault(b[:a] + b[z:], "out: " + b[a:z])
+        elif w < .35: P.setdefault(b[:z] + " " + b[a:], "doubled: " + b[a:z])
+        else:
+            j = R.randrange(len(S)); c, q = S[j], T[j]
+            E = [h for h, y in enumerate(q) if y[0] == m[k][0]] if R.random() < .6 else []; g = R.choice(E) if E else R.randrange(len(q)); h = min(len(q) - 1, g + R.choice([0, 1, 1, 2, 3, 5, 8, 11])); u = c[q[g].start():q[h].end()]; P.setdefault(b[:a] + u + " " + b[z:], b[a:z] + " to " + u)
+    return P
 def known():
     """what was wrong once, and the same in other places"""
     P = {}; F = "def f (a : UInt64) : UInt64 := if true then a else 1\n"; S = "structure Q where\n  x : UInt64\n  y : UInt64\n"
@@ -143,11 +168,11 @@ def known():
     return P
 def part(f, every=1, first=0):
     if f == "words": return words()
-    P = chars(every, first) if f == "chars" else globals()[f](); L = [p for p in P if p not in SAME][0 if f == "chars" else first::1 if f == "chars" else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own near trivia spaces numbers chars".split()
+    P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root symbols own near trivia spaces numbers cut chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
-    elif a == "full": bad = [f for f in PARTS[:-1] if part(f)] + (["chars"] if part("chars", 100000, seed) else [])
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("symbols", 97), ("own", 211), ("near", 5), ("trivia", 23), ("spaces", 7), ("numbers", 23), ("cut", 7)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 6000, seed)]
+    elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)
