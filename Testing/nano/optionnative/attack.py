@@ -22,7 +22,7 @@ IDS = ids()
 def fields():
     """fields of the wrong type.  `B` has a field of each type; a `B` comes from the arm of a constructor that the value does not have (its fields are defaults: nano writes a number for them, Lean knows the declared type),
     or from its parts, right and wrong ones; then the field is used as every type"""
-    F = {"UInt64": "a", "Nat": "(vn 3)", "Buf": "(bnew 4)", "List UInt8": "(put [] a)", "Bool": "true", "C": ".red", "P": "⟨a, b⟩", "Option UInt64": "o"}; K = {t: f"h{i}" for i, t in enumerate(F)}
+    F = {"UInt64": "a", "Nat": "(vn 3)", "Buf": "(bpush bnew a)", "List UInt8": "(put [] a)", "Bool": "true", "C": ".red", "P": "⟨a, b⟩", "Option UInt64": "o"}; K = {t: f"h{i}" for i, t in enumerate(F)}
     H = C + P + "def vn (x : Nat) : Nat := x\n" + "".join(f"def {K[t]} (x : {t}) (y : UInt64) : UInt64 := y\n" for t in F)
     Q = "structure Q where\n  o : Option B\n  k : UInt64\n"; E = "inductive E where\n  | z\n  | w (p : B) (u : UInt64)\n"; G = "inductive G where\n  | z\n  | w (o : Option B)\n"; OB = "match q with | none => 1 | some r => "
     W = [("", "let q : Option B := none; " + OB), ("", "let q : Option B := if a < b then none else none; " + OB), (E, "let q : E := .z; match q with | .z => 1 | .w r u => "), (E, "match E.z with | .w r u => {} | .z => 1"),
