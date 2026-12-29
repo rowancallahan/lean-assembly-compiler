@@ -134,6 +134,10 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
        else (s1, f1))
     else (s1, f1)
 
+/-- `OwnSpec.ok1` and `OwnSpec.wOk`: a word (e &&& 3 = 0) reaches an owned place (d = 1) only as part of a whole value (source 0) -/
+def o53 (s f : Buf) (e d : UInt64) : UInt64 :=
+  if d == 1 then (if e &&& 3 == 0 then (if o1 s 3 == 0 then 1 else 0) else o12 s f e d) else o12 s f e d
+
 /-- an argument completed: check (mode 0) / infer (mode 1) its entries [q, b) against the top frame's destinations -/
 def o14 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × Buf
   | 0, s, f, v, t, q, b => (o5 s, f)
@@ -143,7 +147,7 @@ def o14 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × B
       let o := q - o1 s 4;
       let d := o9 s f t o;
       if bget s 8 == 0 then
-        (if o12 s f e d == 1 then o14 n s f v t (q + 1) b else (bset s 1 1, f))
+        (if o53 s f e d == 1 then o14 n s f v t (q + 1) b else (bset s 1 1, f))
       else
         let c := o1 s 3;
         let (s1, f1) := o13 (o49 s t e d o c) f t e d o c;
@@ -574,70 +578,5 @@ def o50 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, f, j, n => f
   | m + 1, f, j, n =>
     if j < n then o50 m (bset f j (o52 f j &&& 3)) (j + 1) n else f
-
-/-- one def (the cursor at its DEF word, in the verify registers a): kinds by inference (mode 1, a black box on its own
-s / f / v; only its kinds f2[0, n) are read, clamped to ≤ 2), then verify (mode 0) on a / b / c, table entry -/
-def o38 (x s f v a b c t h : Buf) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf))))) :=
-  let i := bget a 0;
-  let p := bget x (i + 2);
-  let n := bget x (i + 3);
-  let r := bget x (i + 5);
-  let d := bget a 13;
-  let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else k0);
-  if k == 1 then (s, (f, (v, (o5 a, (b, (c, t)))))) else
-  if d < 4096 then
-  let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
-  let u := bsize t;
-  let (s2, z) := o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t;
-  let (f0, v2) := z;
-  let f2 := o50 16777216 f0 p n;
-  let g := (if (((bget x (i + 6) ^^^ 2) ||| bget x (i + 7)) ||| (bget x (i + 8) ^^^ p)) == 0 then 1 else k0);
-  let t1 := o37 16777216 (bpush (bpush (bset (bset t d u) (4096 + d) g) p) r) f2 0 p 1;
-  let b1 := o42 2097152 b f2 0 n;
-  let a1 := bset (bset (bset (bset a 1 0) 2 p) 6 n) 12 (i + 6);
-  let (s3, z3) := o35 x a1 b1 c t1 0;
-  let (f3, v3) := z3;
-  let j := bget s3 0;
-  if bget s3 1 == 1 then (s2, (f2, (v2, (s3, (f3, (v3, t1))))))
-  else if bget x j == 21 then
-    (if bget s3 7 == r then
-      (s2, (f2, (v2, (bset (bset s3 0 (j + 1)) 13 (d + 1), (f3, (v3, o37 16777216 (o37 16777216 t1 f3 0 p 0) v3 0 r 0))))))
-     else (s2, (f2, (v2, (o5 s3, (f3, (v3, t1)))))))
-  else (s2, (f2, (v2, (o5 s3, (f3, (v3, t1))))))
-  else (s, (f, (v, (o5 a, (b, (c, t))))))
-
-/-- the defs in order; 1 = all accepted (control in the verify registers a); else register 14 of the inference (0: refused) -/
-def o39 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64
-  | 0, x, s, f, v, a, b, c, t, h => 0
-  | n + 1, x, s, f, v, a, b, c, t, h =>
-    let i := bget a 0;
-    if bget a 1 == 1 then (let k := bget s 14; if k == 1 then 0 else k)
-    else if i < bsize x then
-      (if bget x i == 20 then
-        (let (s1, z) := o38 x s f v a b c t h;
-         let (f1, z1) := z;
-         let (v1, z2) := z1;
-         let (a1, z3) := z2;
-         let (b1, z4) := z3;
-         let (c1, t1) := z4;
-         o39 n x s1 f1 v1 a1 b1 c1 t1 h)
-       else 0)
-    else 1
-
-/-- one run over all defs with the parameters h known to be buffers: a buffer, so that `bget (o48 x h) 0` releases the run's memory -/
-def o48 (x h : Buf) : Buf :=
-  bpush bnew (o39 16777216 x (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 8192 bnew 8192) h)
-
-/-- 1 = accepted: runs, each with one more parameter known to be a buffer (register 14 of the refused run) -/
-def o47 : Nat → Buf → Buf → UInt64
-  | 0, x, h => 0
-  | n + 1, x, h =>
-    let r := bget (o48 x h) 0;
-    if r < 2 then r else o47 n x (bpush h r)
-
-/-- **the ownership stage**: the AST back if every def passes `OwnSpec.chk` with the inferred kinds, else empty -/
-def o41 (x : Buf) : Buf :=
-  let r := (if bget x 0 == 2 then (if bsize x < 1099511627776 then o47 1000 x bnew else 0) else 0);
-  if r == 1 then x else bnew
 
 end C

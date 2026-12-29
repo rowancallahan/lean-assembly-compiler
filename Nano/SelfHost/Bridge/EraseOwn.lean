@@ -16,7 +16,7 @@ theorem fin_num {P F es r} (h : fin (some P) F es = some r) : es.length = P.leng
   Decidable.byContradiction fun hc => by
     have : (es.length == P.length) = false := by simpa using hc
     simp [fin, this] at h
-theorem fin_len {ds F es r} (h : fin ds F es = some r) : r.2.length = es.length := by
+theorem finE_len {ds F es r} (h : fin ds F es = some r) : r.2.length = es.length := by
   have go : ((finC ds F 0 es).bind fun F2 => if finB ds F2 0 es then some (F2, strip es) else none) = some r → r.2.length = es.length := fun h => by
     obtain ⟨F2, -, h⟩ := Option.bind_eq_some_iff.1 h
     by_cases hb : finB ds F2 0 es = true
@@ -42,7 +42,7 @@ theorem trK_len {k : Nat} : ∀ {es F r}, trK k F es = some r → r.2.length = e
         · split at h
           · exact go h
           · cases h
-theorem join_len {a b r : List Nat} (h : join a b = some r) : r.length = max a.length b.length := by
+theorem joinE_len {a b r : List Nat} (h : join a b = some r) : r.length = max a.length b.length := by
   unfold join at h; split at h
   · rename_i e; cases h; simp [e]
   · split at h
@@ -76,7 +76,7 @@ theorem chk_rg {c : OwnSpec.Cx} {D : List Sig} (hc : CxD c D) (b : Nat) : ∀ (N
     obtain ⟨e1, h6, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨k, h7, rfl⟩ := Option.map_eq_some_iff.1 h
     have a := chk_rg hc b t h3; have d := chk_rg hc b e h5
-    exact ⟨⟨(chk_rg hc b x h1).1, (chk_rg hc b y h2).1, a.1, d.1⟩, by simp only [ar, join_len h7, trK_len h4, trK_len h6, a.2, d.2]⟩
+    exact ⟨⟨(chk_rg hc b x h1).1, (chk_rg hc b y h2).1, a.1, d.1⟩, by simp only [ar, joinE_len h7, trK_len h4, trK_len h6, a.2, d.2]⟩
   | .letE s w v bd, F, r, h => by
     rw [chk_let] at h
     obtain ⟨v0, h1, h⟩ := Option.bind_eq_some_iff.1 h
@@ -109,7 +109,7 @@ theorem chk_rg {c : OwnSpec.Cx} {D : List Sig} (hc : CxD c D) (b : Nat) : ∀ (N
     simp only [chk] at h
     obtain ⟨x, h1, h2⟩ := Option.bind_eq_some_iff.1 h
     have := lstA_rg hc b cs h1
-    exact ⟨this.1, by rw [fin_len h2]; simpa [ar] using this.2⟩
+    exact ⟨this.1, by rw [finE_len h2]; simpa [ar] using this.2⟩
   | .call i as, F, r, h => by
     simp only [chk] at h
     split at h

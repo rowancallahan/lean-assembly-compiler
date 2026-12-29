@@ -1101,28 +1101,28 @@ theorem okAll_get {ds : Option (List Nat)} {F : List Bool} : ∀ {l : List Nat} 
   | x :: l, o, h, i, e, hi => by
     simp only [okAll, Bool.and_eq_true] at h
     cases i with
-    | zero => simp at hi; subst hi; exact h.1
+    | zero => simp at hi; subst hi; exact h.1.1
     | succ i => rw [show o + (i + 1) = o + 1 + i by omega]; exact okAll_get h.2 i e (by simpa using hi)
 
 mutual
-/-- every entry of a checked argument list was accepted at its destination -/
-theorem lstA_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool}
-    {acc' : List Nat}, lstA oc cs ds F acc = some (F', acc') → (∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) →
-    ∀ i e, acc'[i]? = some e → ∃ G, ok1 G e (dest ds i) = true
+/-- every entry of a checked argument list has what the check asks of an entry at its place -/
+theorem lstA_all {oc : OwnSpec.Cx} {ds : Option (List Nat)} {Q : Nat → Nat → Prop} (hQ : ∀ F l o, okAll ds F o l = true → ∀ i e, l[i]? = some e → Q (o + i) e) : ∀ {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool}
+    {acc' : List Nat}, lstA oc cs ds F acc = some (F', acc') → (∀ i e, acc[i]? = some e → Q i e) →
+    ∀ i e, acc'[i]? = some e → Q i e
   | [], _, _, _, _, h, h0 => by simp only [lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact h0
   | n :: cs, F, acc, F', acc', h, h0 => by
     rw [lstA_split] at h
     obtain ⟨x, h1, h2⟩ := Option.bind_eq_some_iff.1 h
-    exact lstA_ok1 (cs := cs) h2 (item_ok1 (n := n) h1 h0)
-theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : List Bool} {acc : List Nat} {x : List Bool × List Nat},
-    lstA oc [n] ds F acc = some x → (∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) →
-    ∀ i e, x.2[i]? = some e → ∃ G, ok1 G e (dest ds i) = true
+    exact lstA_all hQ (cs := cs) h2 (item_all hQ (n := n) h1 h0)
+theorem item_all {oc : OwnSpec.Cx} {ds : Option (List Nat)} {Q : Nat → Nat → Prop} (hQ : ∀ F l o, okAll ds F o l = true → ∀ i e, l[i]? = some e → Q (o + i) e) : ∀ {n : Nd} {F : List Bool} {acc : List Nat} {x : List Bool × List Nat},
+    lstA oc [n] ds F acc = some x → (∀ i e, acc[i]? = some e → Q i e) →
+    ∀ i e, x.2[i]? = some e → Q i e
   | n, F, acc, x, h, h0 => by
     by_cases hp : ∃ cs, n = .pair cs
     · obtain ⟨cs, rfl⟩ := hp
       rw [lstA_pair] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
       simp only [lstA, Option.some.injEq] at h2; subst h2
-      exact lstA_ok1 (cs := cs) h1 h0
+      exact lstA_all hQ (cs := cs) h1 h0
     have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
     cases hi : idc oc.ids n with
     | true =>
@@ -1130,7 +1130,7 @@ theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : 
       | call i as =>
         rw [lstA_id oc hi] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
         simp only [lstA, Option.some.injEq] at h2; subst h2
-        exact lstA_ok1 (cs := as) h1 h0
+        exact lstA_all hQ (cs := as) h1 h0
       | _ => simp [idc] at hi
     | false =>
       rw [lstA_cons oc hp hi] at h
@@ -1142,10 +1142,26 @@ theorem item_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} : ∀ {n : Nd} {F : 
         rcases Nat.lt_or_ge i acc.length with hl | hl
         · exact h0 i e (by rwa [List.getElem?_append_left hl] at hi)
         · rw [List.getElem?_append_right hl] at hi
-          have := okAll_get hk _ e hi
-          rw [show acc.length + (i - acc.length) = i by omega] at this; exact ⟨_, this⟩
+          have := hQ _ _ _ hk _ e hi
+          rwa [show acc.length + (i - acc.length) = i by omega] at this
       · cases h
 end
+
+theorem okAll_w {ds : Option (List Nat)} : ∀ {F : List Bool} {l : List Nat} {o : Nat}, okAll ds F o l = true → ∀ i e, l[i]? = some e → wOk ds e (o + i) = true
+  | _, [], _, _, i, e, h => by simp at h
+  | _, x :: l, o, h, i, e, hi => by
+    simp only [okAll, Bool.and_eq_true] at h
+    cases i with
+    | zero => simp at hi; subst hi; exact h.1.2
+    | succ i => rw [show o + (i + 1) = o + 1 + i by omega]; exact okAll_w h.2 i e (by simpa using hi)
+/-- every entry of a checked argument list was accepted at its destination -/
+theorem lstA_ok1 {oc : OwnSpec.Cx} {ds : Option (List Nat)} {cs : List Nd} {F : List Bool} {acc : List Nat} {F' : List Bool} {acc' : List Nat}
+    (h : lstA oc cs ds F acc = some (F', acc')) (h0 : ∀ i e, acc[i]? = some e → ∃ G, ok1 G e (dest ds i) = true) :
+    ∀ i e, acc'[i]? = some e → ∃ G, ok1 G e (dest ds i) = true :=
+  lstA_all (Q := fun i e => ∃ G, ok1 G e (dest ds i) = true) (fun F _ _ h i e hi => ⟨F, okAll_get h i e hi⟩) h h0
+theorem lstA_wOk {oc : OwnSpec.Cx} {ds : Option (List Nat)} {cs : List Nd} {F : List Bool} {F' : List Bool} {acc' : List Nat}
+    (h : lstA oc cs ds F [] = some (F', acc')) : ∀ i e, acc'[i]? = some e → wOk ds e i = true :=
+  lstA_all (Q := fun i e => wOk ds e i = true) (fun _ _ _ h => okAll_w h) h (fun _ _ h => by simp at h)
 
 /-- the destinations of a `let`'s slots: what is accepted there is a word, an owned word to give away or a read-only word -/
 theorem ro3_ok {K : List Nat} {G : List Bool} {e i : Nat} (h : ok1 G e (dest (some (ro3 K)) i) = true) :

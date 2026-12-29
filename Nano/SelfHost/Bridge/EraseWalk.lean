@@ -162,16 +162,16 @@ def Gn (b : Nat) (c : Bool) : Nd → Prop
   | _ => True
 theorem gn_kT {b y c i T} {N : Nd} (h : Gn b c N) : kT b y N T i = T := by
   cases N <;> simp only [kT, Gn] at * ; rw [ite_eq_right (by omega)]
-theorem gn_ok {b y c γ} {N : Nd} (h : Gn b c N) (hk : OkL b (kids N) γ c (y + (hdr N).length)) : Ok b N γ c y := by
+theorem gn_ok {b y c γ} {N : Nd} (h : Gn b c N) (hk : OkEL b (kids N) γ c (y + (hdr N).length)) : Ok b N γ c y := by
   cases N with
   | const => trivial
   | loc s w => simp only [Gn] at h; simp only [Ok]; intro h1; omega
-  | letE s w v bd => simp only [Gn] at h; simp only [Ok]; rw [ite_eq_left h]; simpa [kids, hdr, OkL, Nat.add_assoc] using hk
+  | letE s w v bd => simp only [Gn] at h; simp only [Ok]; rw [ite_eq_left h]; simpa [kids, hdr, OkEL, Nat.add_assoc] using hk
   | pair cs => exact ⟨fun e => absurd e h, by simpa [kids, hdr] using hk⟩
-  | cont e => exact ⟨h, by simpa [kids, hdr, OkL] using hk⟩
-  | bin => simpa [Ok, kids, hdr, OkL, Nat.add_assoc] using hk
-  | ite => simpa [Ok, kids, hdr, OkL, Nat.add_assoc] using hk
-  | loop => simpa [Ok, kids, hdr, OkL, Nat.add_assoc] using hk
+  | cont e => exact ⟨h, by simpa [kids, hdr, OkEL] using hk⟩
+  | bin => simpa [Ok, kids, hdr, OkEL, Nat.add_assoc] using hk
+  | ite => simpa [Ok, kids, hdr, OkEL, Nat.add_assoc] using hk
+  | loop => simpa [Ok, kids, hdr, OkEL, Nat.add_assoc] using hk
   | call => simpa [Ok, kids, hdr] using hk
   | prim => simpa [Ok, kids, hdr] using hk
 theorem gn_ser {b c ρ} {N : Nd} (h : Gn b c N) : (era b N ρ).ser = hdr N ++ serL (eraL b (kids N) ρ) := by
@@ -244,19 +244,19 @@ structure Bf (b y0 : Nat) (N0 : Nd) (m i n k : Nat) (e : Buf) (T : List Ent) : P
 
 variable {z x : Buf} {b n0 y0 : Nat} {N0 : Nd} {D : List Sig} {I : List Bool}
 /-- the walk of nodes with the words `O` in x, `L` words in z, gives this -/
-def Res (x z : Buf) (b y0 : Nat) (N0 : Nd) (T : List Ent) (m i y n k : Nat) (e : Buf) (O : List UInt64) (L : Nat) (ok : Prop) (f : Nat → Nat) : Prop :=
+def ResE (x z : Buf) (b y0 : Nat) (N0 : Nd) (T : List Ent) (m i y n k : Nat) (e : Buf) (O : List UInt64) (L : Nat) (ok : Prop) (f : Nat → Nat) : Prop :=
   ∃ m' e', m' ≤ m ∧ i + O.length + 4 * m' ≤ i + 4 * m ∧ w24 m' x z (u b) (u (i + O.length)) (u (y + L)) (u n) (u k) e' = 1 ∧
     Bf b y0 N0 m' (i + O.length) n k e' T ∧ Ext k e e' ∧ SerAt x i O ∧ ok ∧ Need b T f
 
 /-- one node -/
 def P (x z : Buf) (b y0 : Nat) (N0 : Nd) (m : Nat) : Prop := ∀ (N : Nd) (T : List Ent) (i y n k : Nat) (e : Buf), Occ b y0 N0 [] y N T → Bf b y0 N0 m i n k e T →
   w24 m x z (u b) (u i) (u y) (u (n + 1)) (u k) e = 1 →
-  Res x z b y0 N0 T m i y n k e (era b N (rho b T)).ser N.ser.length (Ok b N (sc T) (decide (k = 0)) y) (fun q => fst q b N y)
+  ResE x z b y0 N0 T m i y n k e (era b N (rho b T)).ser N.ser.length (Ok b N (sc T) (decide (k = 0)) y) (fun q => fst q b N y)
 
 theorem list_walk {M : Nat} (hP : ∀ m, m < M → P x z b y0 N0 m) : ∀ (l : List Nd) (T : List Ent) (m i y n k : Nat) (e : Buf), m < M →
     (∀ pre K post, l = pre ++ K :: post → Occ b y0 N0 [] (y + (serL pre).length) K T) → Bf b y0 N0 m i (n + l.length) k e T →
     w24 m x z (u b) (u i) (u y) (u (n + l.length)) (u k) e = 1 → l.length < 2 ^ 32 →
-    Res x z b y0 N0 T m i y n k e (serL (eraL b l (rho b T))) (serL l).length (OkL b l (sc T) (decide (k = 0)) y) (fun q => fstL q b l y)
+    ResE x z b y0 N0 T m i y n k e (serL (eraL b l (rho b T))) (serL l).length (OkEL b l (sc T) (decide (k = 0)) y) (fun q => fstL q b l y)
   | [], T, m, i, y, n, k, e, _, _, hB, h, _ => ⟨m, e, Nat.le_refl _, by simp [eraL, serL], by simpa [eraL, serL] using h, by simpa [eraL, serL] using hB, .refl,
       fun j hj => by simp [eraL, serL] at hj, trivial, fun _ _ _ h => absurd rfl h⟩
   | N :: l, T, m, i, y, n, k, e, hm, hO, hB, h, hl => by
@@ -311,7 +311,7 @@ theorem dj_of {e : Buf} {T : List Ent} {s w : Nat} (hM : MT e T) (hG : GT T) (hw
   · have := hM E hE (s - E.q) (by omega); rw [show E.q + (s - E.q) = s + 0 by omega] at this; exact this (h 0 hw)
   · have := hM E hE 0 hq; rw [show E.q + 0 = s + (E.q - s) by omega] at this; exact this (h _ (by omega))
 
-theorem u_ne {n : Nat} (h : 0 < n) (h2 : n < 2 ^ 64) : u n ≠ 0 := by rw [lit 0]; exact fun e => by have := (u_inj h2 (by omega)).1 e; omega
+theorem uE_ne {n : Nat} (h : 0 < n) (h2 : n < 2 ^ 64) : u n ≠ 0 := by rw [lit 0]; exact fun e => by have := (u_inj h2 (by omega)).1 e; omega
 
 /-- the entry of a name lies in the tree -/
 theorem nm_range (W : Wk z b n0 y0 N0 D I) {E TE} (h : NmAt b y0 N0 E TE) : 3 ≤ E.d ∧ E.d < 2 ^ 40 ∧ 0 < E.u ∧ E.u < 2 ^ 40 := by
@@ -333,7 +333,7 @@ theorem ti_mark (W : Wk z b n0 y0 N0 D I) {e e1 : Buf} {s w : Nat} {a : UInt64} 
     rw [h1, ite_eq_right (by omega), ite_eq_right (by rintro ⟨t, -, h⟩; omega)]
   have nz : ∀ j, e.getD (4 * j + 2) 0 ≠ 0 → e.getD (4 * j) 0 ≠ 0 := fun j hj => by
     obtain ⟨E, TE, a1, a2, a3, a4⟩ := hT j hj
-    rw [a4]; have := nm_range W a1; exact u_ne (by omega) (by omega)
+    rw [a4]; have := nm_range W a1; exact uE_ne (by omega) (by omega)
   refine ⟨fun j hj => ?_, e2, fun t ht => Decidable.byContradiction fun h => nz _ h (h0 t ht)⟩
   rw [e2] at hj
   obtain ⟨E, TE, a1, a2, a3, a4⟩ := hT j hj
@@ -406,14 +406,14 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
     have g0 : bget z (u y) = (hdr N).getD 0 0 := sa_get hh (hdr_pos N) (by omega)
     have g1 : 1 < (hdr N).length → bget z (u y + 1) = (hdr N).getD 1 0 := fun hl => by rw [lit 1, u_add]; exact sa_get hh hl (by omega)
     have g2 : 2 < (hdr N).length → bget z (u y + 2) = (hdr N).getD 2 0 := fun hl => by rw [lit 2, u_add]; exact sa_get hh hl (by omega)
-    have nn : ¬ u (n + 1) = 0 := u_ne (by omega) (by omega)
+    have nn : ¬ u (n + 1) = 0 := uE_ne (by omega) (by omega)
     have b64 : b < 2 ^ 64 := by omega
     simp only [w24, beq_iff_eq, bne_iff_ne] at h
     rw [ite_eq_right nn] at h
     -- the nodes that are compared by their header
     have gen : Gn b (decide (k = 0)) N → (if w28 8 x z (u i) (u y) (w2 z (u y)) = 1 then
         w24 m x z (u b) (u i + w2 z (u y)) (u y + w2 z (u y)) (u (n + 1) - 1 + w1 z (u y)) (u k) e else 0) = 1 →
-        Res x z b y0 N0 T (m + 1) i y n k e (era b N (rho b T)).ser N.ser.length (Ok b N (sc T) (decide (k = 0)) y) (fun q => fst q b N y) := fun hg h => by
+        ResE x z b y0 N0 T (m + 1) i y n k e (era b N (rho b T)).ser N.ser.length (Ok b N (sc T) (decide (k = 0)) y) (fun q => fst q b N y) := fun hg h => by
       split at h
       · rename_i h28
         rw [hx.2] at h28 h
@@ -441,7 +441,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
       rw [show bget z (u y) = 11 from g0] at h
       by_cases hk : k = 0
       · subst hk; exact gen (by simp [Gn]) h
-      · have : ¬ u k = 0 := u_ne (by omega) (by omega)
+      · have : ¬ u k = 0 := uE_ne (by omega) (by omega)
         simp [k0_ne, this] at h
     | pair cs =>
       rw [show bget z (u y) = 6 from g0, show bget z (u y + 1) = u cs.length from g1 (by simp [hdr])] at h
@@ -451,7 +451,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
         | [c], _ =>
           by_cases hk : k = 0
           · subst hk; simp [k0_ne, show u 1 = 1 from rfl, show u 0 = 0 from rfl] at h
-          · have hk' : ¬ u k = 0 := u_ne (by omega) (by omega)
+          · have hk' : ¬ u k = 0 := uE_ne (by omega) (by omega)
             simp only [show ¬ (6 : UInt64) = 5 by decide, show ¬ (6 : UInt64) = 2 by decide, ite_false, ite_true, k0_ne, List.length_singleton, show u 1 = 1 from rfl, hk'] at h
             obtain ⟨m1, e1, a1, a2, a3, a4, a5, a6, a7, a8⟩ := IH m (by omega) c T i (y + 2) n k e
               (occ_trans hO (.kid (pre := []) (post := []) rfl (by simpa [hdr, serL, kT] using Occ.here)))
@@ -483,7 +483,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
         obtain ⟨j2, j3, j4⟩ := j2
         rw [j1, j2, bget_u e j3, bget_u e (by omega)] at h
         by_cases c1 : e.getD (4 * j + 2) 0 = u y
-        · obtain ⟨E, TE, hE, q1, q2, q3⟩ := hB.ti j (by rw [c1]; exact u_ne (by omega) (by omega))
+        · obtain ⟨E, TE, hE, q1, q2, q3⟩ := hB.ti j (by rw [c1]; exact uE_ne (by omega) (by omega))
           have rE := nm_range W hE
           have uy : E.u = y := (u_inj (by omega) (by omega)).1 (q2.symm.trans c1)
           obtain ⟨y1, bd, o1, o2, o3, o4, o5⟩ := hE
@@ -504,7 +504,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
             rw [d1, lit 1, u_sub (by omega) (by omega), show y1 + 3 - 1 = y1 + 2 by omega]; exact sa_get hzE (by simp [Nd.ser]) (by omega)
           rw [ite_eq_left c1, q3, w1', show bget z (u y + 2) = u w from g2 (by simp [hdr])] at h
           by_cases c2 : u E.w = u w
-          · have ew : E.w = w := (u_inj waE.hd.2 he.2).1 c2
+          · have ew : E.w = w := (u_inj (Nat.lt_trans waE.hd.2 (by decide : 2 ^ 20 < 2 ^ 64)) he.2).1 c2
             simp only [c2, ite_true] at h
             -- the stack
             obtain ⟨s1, s2⟩ := w0_spec (e := e) (j := 2 * k + 1) (u n) (by omega) (by omega) (by omega)
@@ -535,7 +535,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
             obtain ⟨m2, rfl⟩ : ∃ m2, m1 = m2 + 1 := ⟨m1 - 1, by omega⟩
             have kl1 := a4.kl; have el1 := a4.el
             simp only [w24, beq_iff_eq] at a3
-            rw [ite_eq_left (show u 0 = 0 from rfl), ite_eq_right (u_ne (by omega) (by omega)), lit 2, lit 1, lit 3, u_mul, u_sub (by omega) (by omega), u_sub (by omega) (by omega),
+            rw [ite_eq_left (show u 0 = 0 from rfl), ite_eq_right (uE_ne (by omega) (by omega)), lit 2, lit 1, lit 3, u_mul, u_sub (by omega) (by omega), u_sub (by omega) (by omega),
               u_sub (by omega) (by omega), show 2 * (k + 2) - 1 = 2 * (k + 1) + 1 by omega, show 2 * (k + 2) - 3 = 2 * k + 1 by omega, bget_u _ (by omega), bget_u _ (by omega),
               a5.1 (k + 1) (by omega), a5.1 k (by omega), s4, ite_eq_left (by omega), s4, ite_eq_right (by omega), s2, ite_eq_left rfl, Nat.add_sub_cancel] at a3
             have er : era b (.loc E.q w) (rho b T) = era b E.V (rho b TE) := by
@@ -554,6 +554,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
           · simp [c2] at h
         · rw [ite_eq_right c1, ite_eq_right k0_ne] at h; exact absurd h (by decide)
     | letE s w v bd =>
+      have he : s < 2 ^ 64 ∧ w < 2 ^ 64 := ⟨Nat.lt_trans he.1 (by decide), Nat.lt_trans he.2 (by decide)⟩
       rw [show bget z (u y) = 5 from g0, show bget z (u y + 1) = u s from g1 (by simp [hdr]), show bget z (u y + 2) = u w from g2 (by simp [hdr])] at h
       by_cases hs : s < b
       · simp only [show ¬ (5 : UInt64) = 2 by decide, show ¬ (5 : UInt64) = 6 by decide, show ¬ (5 : UInt64) = 11 by decide, u_lt he.1 b64, hs, ite_false, ite_true, k0_ne, ne_eq,
@@ -575,14 +576,14 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
         by_cases hr0 : r0 = 0
         · rw [ite_eq_left hr0] at h; exact absurd h (by decide)
         rw [ite_eq_right hr0] at h
-        obtain ⟨v0, v1, v2, v3, v4⟩ := w27_spec _ hp hr0 (u_ne (by omega) (by omega)) (by omega) el
+        obtain ⟨v0, v1, v2, v3, v4⟩ := w27_spec _ hp hr0 (uE_ne (by omega) (by omega)) (by omega) el
         have hw : 0 < w := by
           rcases Nat.eq_zero_or_pos w with h0 | h0
           · have : u (y + 3) = u 1 := v0 h0
             have := (u_inj (by omega) (by omega)).1 this; omega
           · exact h0
         obtain ⟨t1, t2, t3⟩ := ti_mark W hB.ti v3 v4
-        have x1 : Ext k e e1 := ext_mark (u_ne (by omega) (by omega)) v4
+        have x1 : Ext k e e1 := ext_mark (uE_ne (by omega) (by omega)) v4
         have dj := dj_of hB.mt hB.gt hw v3
         have w5 := w32_eq hz wv.hd (by omega)
         by_cases hF : isF v = true
@@ -614,7 +615,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
           obtain ⟨w', X, o6⟩ := fst_occ (q := s) (b := b) _ bd (Nat.le_refl _) (y + 3 + v.ser.length) hu []
           have r6 := occ_range o6
           have := ser_pos' (.loc s w')
-          rw [ite_eq_right (u_ne (by omega) (by omega)), show (4 * u s + 2 : UInt64) = u (4 * s + 2) by rw [lit 4, lit 2, u_mul, u_add]] at h
+          rw [ite_eq_right (uE_ne (by omega) (by omega)), show (4 * u s + 2 : UInt64) = u (4 * s + 2) by rw [lit 4, lit 2, u_mul, u_add]] at h
           obtain ⟨s1, s2⟩ := w0_spec (e := e1) (j := 4 * s + 2) (u (fst s b bd (y + 3 + v.ser.length))) (by omega) (by omega) (by omega)
           generalize he2 : w0 e1 (u (4 * s + 2)) (u (fst s b bd (y + 3 + v.ser.length))) = e2 at h s1 s2
           have hE : NmAt b y0 N0 (mkE b s w v bd y) T := ⟨y, bd, hO, hbs, hF', rfl, hu⟩
@@ -635,7 +636,7 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
             rcases List.mem_cons.1 hF with rfl | hF
             · simp only [mkE] at ht ⊢
               rw [s2, ite_eq_right (by omega), v4]; split
-              · exact u_ne (by omega) (by omega)
+              · exact uE_ne (by omega) (by omega)
               · rw [ite_eq_left ⟨t, ht, rfl⟩]; decide
             · exact (hB.mt.ext x3) F hF t ht
           have gt2 : GT (mkE b s w v bd y :: T) := by
@@ -667,14 +668,14 @@ theorem node_walk (W : Wk z b n0 y0 N0 D I) : ∀ (M m : Nat), m < M → P x z b
 
 /-- **the eraser**: where `w3` finds a tree and `w24` says 1, z holds a node N; and if the ownership check gives the ranges and arities of N's new slots, then x holds N
 without its names and frees, and N has passed every condition of `Ok` -/
-theorem erase_ok {x z : Buf} {b n i y : Nat} {D : List Sig} {I : List Bool} (hbn : b ≤ n) (hn : n ≤ 2 ^ 21) (hy : 0 < y) (hy2 : y < 2 ^ 39) (hi : i < 2 ^ 41)
+theorem erase_ok {x z : Buf} {b n i y : Nat} (hbn : b ≤ n) (hn : n ≤ 2 ^ 21) (hy : 0 < y) (hy2 : y < 2 ^ 39) (hi : i < 2 ^ 41)
     (h3 : w3 16777216 z (u y) 1 ≠ 0) (h : w24 16777216 x z (u b) (u i) (u y) 1 0 bnew = 1) :
-    ∃ N, WA N ∧ SerAt z y N.ser ∧ (RgB D I b n N → SerAt x i (era b N fun _ => .const 0).ser ∧ Ok b N [] true y) := by
+    ∃ N, WA N ∧ SerAt z y N.ser ∧ N.ser.length ≤ 3 * 16777216 ∧ ∀ {D : List Sig} {I : List Bool}, (RgB D I b n N → SerAt x i (era b N fun _ => .const 0).ser ∧ Ok b N [] true y) := by
   obtain ⟨l, l1, l2, l3, l4⟩ := w3_parse 16777216 1 y h3 (by omega) (by omega)
   match l, l1 with
   | [N], _ =>
     simp only [serL, List.append_nil] at l3 l4
-    refine ⟨N, l2 N (by simp), l3, fun hr => ?_⟩
+    refine ⟨N, l2 N (by simp), l3, l4, fun {D I} hr => ?_⟩
     have W : Wk z b n y N D I := ⟨l3, l2 N (by simp), hr, hn, by omega, hy, by omega, hbn⟩
     obtain ⟨_, _, -, -, -, -, -, a6, a7, -⟩ := node_walk (x := x) W _ 16777216 (Nat.lt_succ_self _) N [] i y 0 0 bnew .here
       ⟨fun j hj => absurd (by simp [bnew]) hj, fun _ h => (by cases h), ⟨fun _ h => (by cases h), .nil⟩, by omega, by simp [bnew], by omega, by omega, by omega, fun _ h => (by cases h)⟩ h
@@ -686,8 +687,9 @@ def exZ : Buf := List.replicate 6 0 ++ exNew.body.ser
 theorem ex_w3 : w3 16777216 exZ (u 6) 1 ≠ 0 := by decide
 theorem ex_w24 : w24 16777216 exX exZ (u 0) (u 6) (u 6) 1 0 bnew = 1 := by decide
 /-- the words of `exNew` (two names, one free) pass both functions -/
-theorem ex_erase : ∃ N, WA N ∧ SerAt exZ 6 N.ser ∧ (RgB [] [] 0 3 N → SerAt exX 6 (era 0 N fun _ => .const 0).ser ∧ Ok 0 N [] true 6) :=
-  erase_ok (by decide) (by decide) (by decide) (by decide) (by decide) ex_w3 ex_w24
+theorem ex_erase : ∃ N, WA N ∧ SerAt exZ 6 N.ser ∧ (RgB [] [] 0 3 N → SerAt exX 6 (era 0 N fun _ => .const 0).ser ∧ Ok 0 N [] true 6) := by
+  obtain ⟨N, a, b, _, c⟩ := erase_ok (b := 0) (n := 3) (by decide) (by decide) (by decide) (by decide) (by decide) ex_w3 ex_w24
+  exact ⟨N, a, b, c⟩
 /-- with another width of the `free`'s name (word 25) they do not -/
 example : w24 16777216 exX (exZ.set 25 2) (u 0) (u 6) (u 6) 1 0 bnew = 0 := by decide
 end NanoMain

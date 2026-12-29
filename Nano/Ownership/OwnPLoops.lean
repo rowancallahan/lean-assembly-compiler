@@ -168,6 +168,32 @@ theorem o12_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (h
     · simp [k2]; by_cases d2 : d = 2 <;> by_cases d3 : d = 3 <;> simp [d2, d3] <;> omega
     · simp [k0, k1, k2]
 
+theorem o53_eq {W : WCx} {s f : Buf} {A : AS} (hS : RS W s A) (hF : RF W f A) (hB : Bnd W A) {Φ0 : List Fr} {r : Fr} (hΦ : A.Φ = Φ0 ++ [r]) {e o : Nat}
+    (he : e < 2 ^ 30) (hd : dest (dsOf W r) o < 2 ^ 30) :
+    o53 s f (u e) (u (dest (dsOf W r) o)) = u (if (ok1 A.F e (dest (dsOf W r) o) && wOk (dsOf W r) e o) = true then 1 else 0) := by
+  have h3 := o1_eq hS hΦ hB.2.2.2.2.2.1 (k := 3) (by omega)
+  have hr := hB.2.2.2.2.2.2.2.2.2.1 r (by rw [hΦ]; simp) 3 (by omega)
+  simp only [Fr.fld] at h3 hr
+  have hn : (dsOf W r).isNone = decide (r.d = 0) := by
+    unfold dsOf; by_cases h0 : r.d = 0
+    · simp [h0]
+    · simp only [h0, ite_false]; repeat' split
+      all_goals rfl
+  unfold o53 wOk; rw [o12_eq hS hF hB he hd]; simp only [lit]; rw [h3, hn]
+  simp (disch := omega) only [u_beq, u_and3]
+  by_cases d1 : dest (dsOf W r) o = 1
+  · by_cases k0 : e % 4 = 0
+    · by_cases r0 : r.d = 0
+      · have : ok1 A.F e 1 = true := by
+          unfold ok1; by_cases e4 : e < 4
+          · have : e = 0 := by omega
+            subst this; rfl
+          · simp [e4, k0]
+        simp [d1, k0, r0, this]
+      · simp [d1, k0, r0]
+    · simp [d1, k0]
+  · simp [d1]
+
 /- [OwnP3] the inner loops of the walk in mode 0, each = an `OwnSpec` function or an error. -/
 theorem es_get {v : Buf} {A : AS} (hV : RV v A) {q : Nat} (hq : q < A.es.length) (hq' : q < 2 ^ 64) :
     bget v (u q) = u (A.es.getD q 0) := by rw [bget_u v hq']; exact hV.2.2 q hq
@@ -238,9 +264,9 @@ theorem o14_ok {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) {Φ0 : List
       simp only [h4, h8, OwnP.u_sub hq1 (by omega), es_get hV hqb (by omega), o9_eq hS hF hT hB hΦ hr (o := q - r.vb) (by omega),
         beq_self_eq_true, ite_true]
       have hd : dest (dsOf W r) (q - r.vb) < 2 ^ 30 := by have := dest_le hT hB hr (q - r.vb); omega
-      rw [o12_eq hS hF hB (es_lt hB) hd, drop_cons hqb]
+      rw [o53_eq hS hF hB hΦ (es_lt hB) hd, drop_cons hqb]
       simp only [okAll]
-      by_cases hok : ok1 A.F (A.es.getD q 0) (dest (dsOf W r) (q - r.vb)) = true
+      by_cases hok : (ok1 A.F (A.es.getD q 0) (dest (dsOf W r) (q - r.vb)) && wOk (dsOf W r) (A.es.getD q 0) (q - r.vb)) = true
       · simp only [hok, ite_true, Bool.true_and, u_add]
         rcases ih (q + 1) (by omega) (by omega) with h | h
         · left; rw [h.1]; refine ⟨rfl, ?_⟩; rw [show q - r.vb + 1 = q + 1 - r.vb by omega]; exact h.2

@@ -248,20 +248,20 @@ structure Env2 (cx : Ctx) (b n : Nat) (σ : List Nm) (env env' : List W) : Prop 
   new : ∀ x ∈ σ, (b ≤ x.1 ∧ x.1 + x.2.1 ≤ n) ∧ ∃ v, ev cx x.2.2 env = .ok (.inl v) ∧ v.length = x.2.1 ∧ ∀ j, j < x.2.1 → env'[x.1 + j]? = v[j]?
 
 /-- the same result, or both stop -/
-def Same {α : Type} (x y : Except Stop α) : Prop := x = y ∨ (Err x ∧ Err y)
+def SameE {α : Type} (x y : Except Stop α) : Prop := x = y ∨ (Err x ∧ Err y)
 
-theorem same_bind {α β : Type} {x y : Except Stop α} {f g : α → Except Stop β} (h : Same x y) (hf : ∀ a, y = .ok a → Same (f a) (g a)) :
-    Same (x >>= f) (y >>= g) := by
+theorem same_bind {α β : Type} {x y : Except Stop α} {f g : α → Except Stop β} (h : SameE x y) (hf : ∀ a, y = .ok a → SameE (f a) (g a)) :
+    SameE (x >>= f) (y >>= g) := by
   rcases h with rfl | ⟨h1, h2⟩
   · cases x with
     | error e => exact .inl rfl
     | ok a => exact hf a rfl
   · exact .inr ⟨err_bind h1, err_bind h2⟩
-theorem same_val {x y : Out} (h : Same x y) : Same (val x) (val y) := by
+theorem same_val {x y : Out} (h : SameE x y) : SameE (val x) (val y) := by
   rcases h with rfl | ⟨h1, h2⟩
   · exact .inl rfl
   · exact .inr ⟨err_val h1, err_val h2⟩
-theorem same_refl {α : Type} (x : Except Stop α) : Same x x := .inl rfl
+theorem same_refl {α : Type} (x : Except Stop α) : SameE x x := .inl rfl
 
 theorem slice_of {env' v : List W} {r w : Nat} (hv : v.length = w) (hl : r + w ≤ env'.length) (h : ∀ j, j < w → env'[r + j]? = v[j]?) :
     (env'.drop r).take w = v := by
@@ -274,13 +274,13 @@ theorem slice_of {env' v : List W} {r w : Nat} (hv : v.length = w) (hl : r + w �
 /-- the defs' meanings agree in the two contexts, and `G` holds only of nodes that give so many words -/
 structure CtxS (G : Nd → Nat → Prop) (cx' cx : Ctx) : Prop where
   prim : ∀ p as, NanoMain.prim cx' p as = NanoMain.prim cx p as
-  defs : ∀ i : Nat, (cx'.defs[i]? = none ∧ cx.defs[i]? = none) ∨ ∃ (f' f : List W → Except Stop (List W)), cx'.defs[i]? = some f' ∧ cx.defs[i]? = some f ∧ ∀ xs, Same (f' xs) (f xs)
+  defs : ∀ i : Nat, (cx'.defs[i]? = none ∧ cx.defs[i]? = none) ∨ ∃ (f' f : List W → Except Stop (List W)), cx'.defs[i]? = some f' ∧ cx.defs[i]? = some f ∧ ∀ xs, SameE (f' xs) (f xs)
   gives : ∀ o w, G o w → Gives cx o w
 
 mutual
 /-- **the eraser's theorem**: with `free` as a prim that gives 0, `new` gives what `old` gives, and stops when `old` stops -/
 theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) : ∀ {σ : List Nm} {e o : Nd}, Er G b n σ e o →
-    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (evF cx' e env') (ev cx o env)
+    ∀ {env env' : List W}, Env2 cx b n σ env env' → SameE (evF cx' e env') (ev cx o env)
   | _, _, _, .const, _, _, _ => .inl (by simp only [evF, ev])
   | _, _, _, .loc (s := s) (w := w) h, env, env', H => .inl (by
       have := H.l1; have := H.l2; have := H.le
@@ -399,7 +399,7 @@ theorem er_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS 
       exact same_bind (erL_same hf h H) fun xs _ => by simp only [primF, hp, ite_false, hf.prim]; exact same_refl _
   | _, _, _, .cont h, env, env', H => by simp only [evF, ev]; exact same_bind (same_val (er_same hf h H)) fun _ _ => same_refl _
 theorem erL_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) : ∀ {σ : List Nm} {e o : List Nd}, ErL G b n σ e o →
-    ∀ {env env' : List W}, Env2 cx b n σ env env' → Same (evFL cx' e env') (evL cx o env)
+    ∀ {env env' : List W}, Env2 cx b n σ env env' → SameE (evFL cx' e env') (evL cx o env)
   | _, _, _, .nil, _, _, _ => same_refl _
   | _, _, _, .cons h1 h2, env, env', H => by
       simp only [evFL, evL]
@@ -424,12 +424,12 @@ theorem env2_set {cx cx2 : Ctx} {b n : Nat} {env env' : List W} (H : Env2 cx b n
 
 theorem loop_same {cx' cx : Ctx} {G : Nd → Nat → Prop} {b n : Nat} (hf : CtxS G cx' cx) {z s z0 s0 : Nd} (hz : Er G b n [] z z0) (hs : Er G b n [] s s0)
     (hc : GivesC cx s0 b) (hb : 1 ≤ b) : ∀ (k : Nat) {env env' : List W}, Env2 cx b n [] env env' →
-    Same (loopRun (fun e => evF cx' z e) (fun e => evF cx' s e) k env') (loopRun (fun e => ev cx z0 e) (fun e => ev cx s0 e) k env)
+    SameE (loopRun (fun e => evF cx' z e) (fun e => evF cx' s e) k env') (loopRun (fun e => ev cx z0 e) (fun e => ev cx s0 e) k env)
   | 0, _, _, H => by simp only [loopRun]; exact same_val (er_same hf hz H)
   | k + 1, env, env', H => by
     obtain ⟨f, f', a1, a2, a3⟩ := env2_set (cx2 := cx) H (k := 0) (x := [.w (UInt64.ofNat k)]) (by simpa using hb)
     simp only [loopRun, a1, a2]
-    show Same (evF cx' s f' >>= _) (ev cx s0 f >>= _)
+    show SameE (evF cx' s f' >>= _) (ev cx s0 f >>= _)
     refine same_bind (er_same hf hs a3) fun r hr => ?_
     cases r with
     | inl _ => exact same_refl _
@@ -475,9 +475,9 @@ def SemF (κ : Nat) (p : List DefA) (inp : List UInt8) : Except Stop (List UInt8
 
 /-- two lists of meanings agree -/
 def MsS (ms' ms : List (List W → Except Stop (List W))) : Prop :=
-  ms'.length = ms.length ∧ ∀ (i : Nat) f' f, ms'[i]? = some f' → ms[i]? = some f → ∀ xs, Same (f' xs) (f xs)
+  ms'.length = ms.length ∧ ∀ (i : Nat) f' f, ms'[i]? = some f' → ms[i]? = some f → ∀ xs, SameE (f' xs) (f xs)
 
-theorem MsS.snoc {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' ms) {g' g : List W → Except Stop (List W)} (hg : ∀ xs, Same (g' xs) (g xs)) :
+theorem MsS.snoc {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' ms) {g' g : List W → Except Stop (List W)} (hg : ∀ xs, SameE (g' xs) (g xs)) :
     MsS (ms' ++ [g']) (ms ++ [g]) := by
   refine ⟨by simp [h.1], fun i f' f h1 h2 => ?_⟩
   by_cases hi : i < ms.length
@@ -499,7 +499,7 @@ theorem MsS.ctx {ms' ms : List (List W → Except Stop (List W))} (h : MsS ms' m
 
 theorem defMeanF_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
     (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ o w, G o w → Gives ⟨inp, κ, ms⟩ o w) (hC : ∀ o, C o → GivesC ⟨inp, κ, ms⟩ o d.nslots) (ps : List W) :
-    Same (defMeanF inp κ ms' d' ps) (defMean inp κ ms d ps) := by
+    SameE (defMeanF inp κ ms' d' ps) (defMean inp κ ms d ps) := by
   have hle := hd.le; have hpar := hd.par
   unfold defMeanF defMean
   rw [hd.npw, hd.nres]
@@ -540,7 +540,7 @@ def InCx (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List 
 
 theorem defMeanR_same {G : Nd → Nat → Prop} {C : Nd → Prop} {inp : List UInt8} {κ : Nat} {ms' ms : List (List W → Except Stop (List W))} {d' d : DefA}
     (hd : ErD G C d' d) (h : MsS ms' ms) (hG : ∀ cx, InCx inp κ ms d cx → ∀ o w, G o w → Gives cx o w)
-    (hC : ∀ cx, InCx inp κ ms d cx → ∀ o, C o → GivesC cx o d.nslots) : ∀ (j : Nat) (ps : List W), Same (defMeanRF inp κ ms' d' j ps) (defMeanR inp κ ms d j ps)
+    (hC : ∀ cx, InCx inp κ ms d cx → ∀ o, C o → GivesC cx o d.nslots) : ∀ (j : Nat) (ps : List W), SameE (defMeanRF inp κ ms' d' j ps) (defMeanR inp κ ms d j ps)
   | 0, ps => defMeanF_same hd (h.snoc fun _ => same_refl _) (hG _ (.inl rfl)) (hC _ (.inl rfl)) ps
   | j + 1, ps => defMeanF_same hd (h.snoc (defMeanR_same hd h hG hC j)) (hG _ (.inr ⟨j, rfl⟩)) (hC _ (.inr ⟨j, rfl⟩)) ps
 
@@ -575,7 +575,7 @@ theorem means_same {inp : List UInt8} {κ : Nat} {ms : List (List W → Except S
     exact defMeanR_same hd hm (fun cx hcx o w ho => ho cx hcx) (fun cx hcx o ho => ho cx hcx) _ ps
 
 /-- **the eraser's theorem for programs** -/
-theorem sem_same {inp : List UInt8} {κ : Nat} {p' p : List DefA} (h : ErP inp κ [] p' p) : Same (SemF κ p' inp) (Sem κ p inp) := by
+theorem sem_same {inp : List UInt8} {κ : Nat} {p' p : List DefA} (h : ErP inp κ [] p' p) : SameE (SemF κ p' inp) (Sem κ p inp) := by
   have hm := means_same h (ms' := []) ⟨rfl, fun i f' f h1 _ => by simp at h1⟩
   unfold SemF Sem
   rw [List.getLast?_eq_getElem?, List.getLast?_eq_getElem?, hm.1]

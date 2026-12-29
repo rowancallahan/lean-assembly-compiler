@@ -160,11 +160,11 @@ theorem selfOkSL_un (k : Nat) : ∀ cs : List Nd, selfOkSL k cs = true → selfO
   | c :: cs, h => by simp only [selfOkSL, unFL, Bool.and_eq_true] at h ⊢; exact ⟨selfOkS_un k c h.1, selfOkSL_un k cs h.2⟩
 end
 
-theorem defMeanRF_noself_any {D d sg} (hT : TyGDef D d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
+theorem defMeanRF_noself_any {D d sg} (hT : TyGDef D G g d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
     (h : callsLt ms.length d.body = true) (j : Nat) (f : List W → Except Stop (List W)) :
     defMeanRF inp κ ms d j = defMeanF inp κ (ms ++ [f]) d := by
   rw [defMeanRF_un hT, defMeanF_un hT, defMeanR_noself_any inp κ ms (unD d) (callsLt_un _ _ h) j f]
-theorem defMeanRF_guard {D d sg} (hT : TyGDef D d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
+theorem defMeanRF_guard {D d sg} (hT : TyGDef D G g d sg) (inp : List UInt8) (κ : Nat) (ms : List (List W → Except Stop (List W)))
     {z s : Nd} (hb : d.body = .loop z s) (hz : callsLt ms.length z = true) (hs : selfOkS ms.length s = true)
     (j : Nat) (args : List W) (hd : depthOf args ≤ j + 1) :
     defMeanRF inp κ ms d (j + 1) args = defMeanF inp κ (ms ++ [gS d j (defMeanRF inp κ ms d j)]) d args := by

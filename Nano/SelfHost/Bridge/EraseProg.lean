@@ -151,7 +151,7 @@ theorem erD_of {D : List Sig} {I : List Bool} {d' d : DefA} {sg : Sig} (hI : IdO
   generalize hΓ : sg.1.map some ++ List.replicate (d.nslots - d.npw) none = Γ at t4
   have lΓ : Γ.length = d.nslots := by rw [← hΓ]; simp; omega
   have s0 : Sco D I d.nslots [] (fun _ => .const 0) := fun x hx => by cases hx
-  have k0 : Kn Γ [] (fun _ => .const 0) := fun x hx => by cases hx
+  have k0 : KnE Γ [] (fun _ => .const 0) := fun x hx => by cases hx
   generalize d'.body = N at h4 h5 h6 ⊢
   generalize d.body = B at h4 t4 ⊢
   subst h4
@@ -171,6 +171,34 @@ theorem erD_of {D : List Sig} {I : List Bool} {d' d : DefA} {sg : Sig} (hI : IdO
     cases t4 with
     | plain t => exact .body (fun z s e => hl ⟨z, s, e⟩) nl (er _ _ t)
     | loop => exact absurd rfl (nl _ _)
+
+mutual
+/-- a typed node is related to itself -/
+theorem er_refl {D : List Sig} {G : Nd → Nat → Prop} {b n : Nat} : ∀ {Γ S o ks}, TyN D Γ S o ks → Γ.length = b → Er G b n [] o o
+  | _, _, _, _, .const, _ => .const
+  | _, _, _, _, .loc h, l => .loc (l ▸ h.1)
+  | _, _, _, _, .bin _ a c, l => .bin (er_refl a l) (er_refl c l)
+  | _, _, _, _, .ite _ a c t e, l => .ite (er_refl a l) (er_refl c l) (er_refl t l) (er_refl e l)
+  | _, _, _, _, .letE v h1 h2 _ h, l => .letE (l ▸ h2) (fun _ h => by cases h) (er_refl v l) (er_refl h (by rw [setK_length (by omega)]; exact l))
+  | _, _, _, _, .pair h, l => .pair (erL_refl h l)
+  | _, _, _, _, .call h _, l => .call (erL_refl h l)
+  | _, _, _, _, .prim h hp _, l => .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (erL_refl h l)
+  | _, _, _, _, .cont h, l => .cont (er_refl h l)
+theorem erL_refl {D : List Sig} {G : Nd → Nat → Prop} {b n : Nat} : ∀ {Γ o ks}, TyL D Γ o ks → Γ.length = b → ErL G b n [] o o
+  | _, _, _, .nil, _ => .nil
+  | _, _, _, .cons h l _, e => .cons (er_refl h e) (erL_refl l e)
+end
+theorem erD_refl {D : List Sig} {d : DefA} {sg : Sig} (ht : TyDef D d sg) : ErD (GTy D) (CTy D d.nslots) d d := by
+  obtain ⟨t1, t2, t3, t4⟩ := ht
+  refine ⟨rfl, rfl, Nat.le_refl _, t2, ?_⟩
+  generalize hΓ : sg.1.map some ++ List.replicate (d.nslots - d.npw) none = Γ at t4
+  have lΓ : Γ.length = d.nslots := by rw [← hΓ]; simp; omega
+  generalize d.body = B at t4 ⊢
+  cases t4 with
+  | plain t => exact .body (fun z s e => by subst e; cases t) (fun z s e => by subst e; cases t) (er_refl t lΓ)
+  | loop hg tz ts =>
+    have l1 := congrArg List.length hg; simp at l1
+    exact .loop (by omega) (er_refl tz lΓ) (er_refl ts lΓ) ⟨_, _, _, ts, by omega⟩
 
 theorem erD_mono {G G' : Nd → Nat → Prop} {C C' : Nd → Prop} {d' d : DefA} (hG : ∀ o w, G o w → G' o w) (hC : ∀ o, C o → C' o) (h : ErD G C d' d) : ErD G' C' d' d := by
   refine ⟨h.npw, h.nres, h.le, h.par, ?_⟩
@@ -200,15 +228,15 @@ theorem widD_snoc {inp κ ms} {D : List Sig} {sg : Sig} {f : List W → Except S
     cases h1; cases h2; exact hf
 
 /-- the defs pairwise; `D` = the signatures before them -/
-inductive ChkP (I : List Bool) : List Sig → List DefA → List DefA → Prop
-  | nil {D} : ChkP I D [] []
-  | cons {D sg d' d r' r} : IdOK (D ++ [sg]) I → TyDef (D ++ [sg]) d sg → Chkd (D ++ [sg]) I d' d → ChkP I (D ++ [sg]) r' r → ChkP I D (d' :: r') (d :: r)
+inductive ChkP : List Sig → List DefA → List DefA → Prop
+  | nil {D} : ChkP D [] []
+  | cons {D sg d' d r' r} : TyDef (D ++ [sg]) d sg → (d' = d ∨ ∃ I, IdOK (D ++ [sg]) I ∧ Chkd (D ++ [sg]) I d' d) → ChkP (D ++ [sg]) r' r → ChkP D (d' :: r') (d :: r)
 
-theorem erP_of {I : List Bool} {inp : List UInt8} {κ : Nat} {D : List Sig} {p' p : List DefA} (h : ChkP I D p' p) : ∀ {ms}, WidD ⟨inp, κ, ms⟩ D → ms.length = D.length →
+theorem erP_of {inp : List UInt8} {κ : Nat} {D : List Sig} {p' p : List DefA} (h : ChkP D p' p) : ∀ {ms}, WidD ⟨inp, κ, ms⟩ D → ms.length = D.length →
     ErP inp κ ms p' p := by
   induction h with
   | nil => exact fun _ _ => .nil
-  | @cons D sg d' d r' r h1 h2 h3 _ ih =>
+  | @cons D sg d' d r' r h2 h3 _ ih =>
     intro ms hw hl
     have hR : ∀ j xs v, defMeanR inp κ ms d j xs = .ok v → v.length = sg.2.length := fun j xs v h => by
       cases j <;> (rw [defMeanR] at h; rw [h2.2.2.1]; exact defMean_len h)
@@ -216,13 +244,13 @@ theorem erP_of {I : List Bool} {inp : List UInt8} {κ : Nat} {D : List Sig} {p' 
       rcases hc with rfl | ⟨j, rfl⟩
       · exact widD_snoc hw hl fun _ _ h => by cases h
       · exact widD_snoc hw hl (hR j)
-    refine .cons (erD_mono (fun o w ho cx hc => gives_ty (hin cx hc) ho) (fun o ho cx hc env st hs => ?_) (erD_of h1 h2 h3)) (ih (widD_snoc hw hl fun xs v h => hR _ xs v h) (by simp [hl]))
+    refine .cons (erD_mono (fun o w ho cx hc => gives_ty (hin cx hc) ho) (fun o ho cx hc env st hs => ?_) (h3.elim (fun h => by rw [h]; exact erD_refl h2) fun ⟨_, h1, h3⟩ => erD_of h1 h2 h3)) (ih (widD_snoc hw hl fun xs v h => hR _ xs v h) (by simp [hl]))
     obtain ⟨Γ, sk, ks, t, hk⟩ := ho
     obtain ⟨sk', e, h⟩ := (ty_len (hin cx hc) t env _ hs).2 st rfl
     cases e; omega
 
 /-- **a program that passed the checks gives a value exactly when the original gives that value** -/
-theorem erased_same {I : List Bool} {p' p : List DefA} (h : ChkP I [] p' p) (κ : Nat) (inp out : List UInt8) : SemF κ p' inp = .ok out ↔ Sem κ p inp = .ok out :=
+theorem erased_same {p' p : List DefA} (h : ChkP [] p' p) (κ : Nat) (inp out : List UInt8) : SemF κ p' inp = .ok out ↔ Sem κ p inp = .ok out :=
   sem_ok_iff (erP_of h (ms := []) (fun i f sg h _ => by simp at h) rfl) out
 
 /-! ## from the words to `Chkd` -/
@@ -241,7 +269,7 @@ theorem hdr_kids {a b : Nd} (ha : Hd a) (hb : Hd b) (h : hdr a = hdr b) : (kids 
   · exact ⟨rfl, fun _ => by rw [ui ha.1 hb.1 h.2.1, ui ha.2 hb.2 h.2.2]⟩
   · refine ⟨rfl, fun e => ?_⟩; simp only [kids, List.cons.injEq, and_true] at e; rw [ui ha hb h.2, e.1, e.2]
   · refine ⟨rfl, fun e => ?_⟩; simp only [kids, List.cons.injEq, and_true] at e; rw [ui ha hb h.2, e.1, e.2.1, e.2.2.1, e.2.2.2]
-  · refine ⟨rfl, fun e => ?_⟩; simp only [kids, List.cons.injEq, and_true] at e; rw [ui ha.1 hb.1 h.2.1, ui ha.2 hb.2 h.2.2, e.1, e.2]
+  · refine ⟨rfl, fun e => ?_⟩; simp only [kids, List.cons.injEq, and_true] at e; rw [ui (Nat.lt_trans ha.1 (by decide)) (Nat.lt_trans hb.1 (by decide)) h.2.1, ui (Nat.lt_trans ha.2 (by decide)) (Nat.lt_trans hb.2 (by decide)) h.2.2, e.1, e.2]
   · exact ⟨ui (Nat.lt_trans ha (by decide)) (Nat.lt_trans hb (by decide)) h.2, fun e => by simp only [kids] at e; rw [e]⟩
   · exact ⟨ui (Nat.lt_trans ha.2 (by decide)) (Nat.lt_trans hb.2 (by decide)) h.2.2, fun e => by simp only [kids] at e; rw [e, ui ha.1 hb.1 h.2.1]⟩
   · have := ui ha.1 hb.1 h.2; subst this
@@ -325,10 +353,10 @@ theorem wa_era {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat
   | .cont e, _, _, _, _, h, ho, hs => by
     simp only [Ok] at ho
     exact .mk trivial (by simp only [era, kids, List.mem_cons, List.not_mem_nil, or_false, forall_eq]; exact wa_era e (h.kid _ (by simp [kids])) ho.2 hs)
-theorem waL_era {b : Nat} : ∀ (l : List Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd}, (∀ c ∈ l, WA c) → OkL b l γ c y → (∀ x ∈ γ, WA (ρ x.1)) → ∀ c ∈ eraL b l ρ, WA c
+theorem waL_era {b : Nat} : ∀ (l : List Nd) {γ : Sc} {c : Bool} {y : Nat} {ρ : Nat → Nd}, (∀ c ∈ l, WA c) → OkEL b l γ c y → (∀ x ∈ γ, WA (ρ x.1)) → ∀ c ∈ eraL b l ρ, WA c
   | [], _, _, _, _, _, _, _ => fun _ h => by cases h
   | x :: l, _, _, _, _, h, ho, hs => fun c hc => by
-    simp only [OkL] at ho; simp only [eraL] at hc
+    simp only [OkEL] at ho; simp only [eraL] at hc
     rcases List.mem_cons.1 hc with rfl | hc
     · exact wa_era x (h x (by simp)) ho.1 hs
     · exact waL_era l (fun c hc => h c (by simp [hc])) ho.2 hs c hc
@@ -336,11 +364,11 @@ end
 
 /-- **one def, from the compiler's words**: x holds the old body at word i; `w3` and `w24` accept z at word y.  Then z holds a body N, and if the ownership check accepts
 that (`RgB`, by `chk_rg`), the def with the body N passed the checks -/
-theorem chkd_of {x z : Buf} {i y n : Nat} {D : List Sig} {I : List Bool} {d : DefA} (hx : SerAt x i d.body.ser) (hw : WA d.body) (hbn : d.nslots ≤ n) (hn : n ≤ 2 ^ 21)
+theorem chkd_of {x z : Buf} {i y n : Nat} {d : DefA} (hx : SerAt x i d.body.ser) (hw : WA d.body) (hbn : d.nslots ≤ n) (hn : n ≤ 2 ^ 21)
     (hy : 0 < y) (hy2 : y < 2 ^ 39) (hi : i < 2 ^ 41) (h3 : C.w3 16777216 z (u y) 1 ≠ 0) (h : C.w24 16777216 x z (u d.nslots) (u i) (u y) 1 0 bnew = 1) :
-    ∃ N, WA N ∧ SerAt z y N.ser ∧ (RgB D I d.nslots n N → Chkd D I { d with nslots := n, body := N } d) := by
-  obtain ⟨N, a1, a2, a3⟩ := erase_ok (D := D) (I := I) hbn hn hy hy2 hi h3 h
-  refine ⟨N, a1, a2, fun hr => ?_⟩
+    ∃ N, WA N ∧ SerAt z y N.ser ∧ N.ser.length ≤ 3 * 16777216 ∧ ∀ {D : List Sig} {I : List Bool}, (RgB D I d.nslots n N → Chkd D I { d with nslots := n, body := N } d) := by
+  obtain ⟨N, a1, a2, a4, a3⟩ := erase_ok hbn hn hy hy2 hi h3 h
+  refine ⟨N, a1, a2, a4, fun {D I} hr => ?_⟩
   obtain ⟨b1, b2⟩ := a3 hr
   have w := wa_era N (ρ := fun _ => .const 0) a1 b2 fun _ h => by cases h
   have e := ser_inj _ [era d.nslots N fun _ => .const 0] [d.body] i (Nat.le_refl _) rfl (by simpa using w) (by simpa using hw) (by simpa [serL] using b1) (by simpa [serL] using hx)
@@ -348,9 +376,9 @@ theorem chkd_of {x z : Buf} {i y n : Nat} {D : List Sig} {I : List Bool} {d : De
 end
 
 /-! ## the assumptions can be met -/
-theorem ex_chkP : ChkP [] [] [exNew] [exOld] := by
+theorem ex_chkP : ChkP [] [exNew] [exOld] := by
   have t5 : ∀ {D ks}, TyL D [] [] ks → ks = [] → TyN D [] none (.prim 5 []) [.b] := fun h e => .prim (e ▸ h) rfl fun _ => rfl
-  refine .cons (sg := ([], [.b])) (fun i _ _ h => by simp at h) ⟨rfl, by decide, rfl, .plain ?_⟩ ⟨rfl, rfl, by decide, rfl, ⟨6, ex_ok.2.1⟩, ?_⟩ .nil
+  refine .cons (sg := ([], [.b])) ⟨rfl, by decide, rfl, .plain ?_⟩ (.inr ⟨[], fun i _ _ h => by simp at h, rfl, rfl, by decide, rfl, ⟨6, ex_ok.2.1⟩, ?_⟩) .nil
   · refine .prim (ps := [.b, .w]) (.cons (k := [.b]) (ks := [.w]) (t5 .nil rfl) (.cons (k := [.w]) (ks := []) ?_ .nil (by simp)) (by simp)) rfl (by simp)
     exact .prim (ps := [.b]) (.cons (k := [.b]) (ks := []) (t5 .nil rfl) .nil (by simp)) rfl (by simp)
   · simp [exNew, exOld, RgB, Rg, RgL, isF, ar]

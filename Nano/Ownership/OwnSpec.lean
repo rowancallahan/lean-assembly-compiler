@@ -83,9 +83,13 @@ def ok1 (F : List Bool) (e d : Nat) : Bool :=
   else if e % 4 = 2 then d == 2 || d == 3
   else false
 
+/-- a word never reaches a place that takes an owned list: the parameter of a call or prim, the next state of a loop, the slot of a `let`.  So the kind 1 of a parameter
+is a claim that the callers keep: it holds a list, and a `free` of it is one of a block (Drop.lean) -/
+def wOk (ds : Option (List Nat)) (e o : Nat) : Bool := ds.isNone || dest ds o != 1 || e % 4 != 0
+
 def okAll (ds : Option (List Nat)) (F : List Bool) (o : Nat) : List Nat → Bool
   | [] => true
-  | e :: r => ok1 F e (dest ds o) && okAll ds F (o + 1) r
+  | e :: r => ok1 F e (dest ds o) && wOk ds e o && okAll ds F (o + 1) r
 
 def consume1 (F : List Bool) (s : Nat) : Option (List Bool) :=
   if dead F s then none else some (F.set s true)

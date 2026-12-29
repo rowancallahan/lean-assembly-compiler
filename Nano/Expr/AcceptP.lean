@@ -422,7 +422,7 @@ theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hl 
 
 /-- **what the compiler accepts has a Lean term**: if nano makes code for a text of at most 1 MiB, the reference front end reads it, so the main theorem speaks of it -/
 theorem emitXs_of_accept (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : NanoMain.mC x ≠ []) : ∃ o, emitXs x = .ok o := by
-  obtain ⟨ts, p, hl, hp, hn, -, -⟩ := compiler_correctG bndStage (fun _ _ hp hts => (Templates.parsed_bnd hp hts).2) (fun _ _ => True) (fun _ _ _ _ _ _ _ => trivial) x hx h
+  obtain ⟨ts, p, -, hl, hp, hn, -⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx h
   exact emitXs_of_parse hl hp hn (LaySpec.l10_sound x (by omega) (mC_ne h).1)
 
 /-- the same from the compiler as a function -/

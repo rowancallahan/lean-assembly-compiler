@@ -1,6 +1,6 @@
-/- free_rule.lean OUTDIR: the ownership check `C.o41` on programs with a `free` placed by hand (the parser never writes one): each wrong one is refused, its right
+/- free_rule.lean OUTDIR: the checks of the ownership stage (the ownership check `C.o41`, the check of the scopes `C.w33` on each def) on programs with a `free` placed by hand (the parser never writes one): each wrong one is refused, its right
 twin accepted.  Their words go to OUTDIR, for left.lean (free_rule.py).  Run: cd Main && lake env lean --run ../Testing/nano/memory/free/free_rule.lean OUTDIR -/
-import Nano.Ownership.Own
+import Nano.Ownership.Drop
 import Nano.Parser.ParSpec
 open ParSpec
 abbrev new : Nd := .prim 5 []
@@ -38,7 +38,14 @@ def T : List (String × List DefA × List DefA) := [
    [fn 3 1 (.loop (le 4 (free (v 1)) (v 2)) (le 3 (get (v 1) (c 0)) (.cont (.pair [v 1, push (v 2) (v 3)])))) 1, main1 (.call 0 [c 3, one, new]) 1]),
  ("in_the_same_arguments", [main1 (le 0 one (le 1 (get (v 0) (free (v 0))) (push new (v 1))))], [main1 (le 0 one (le 1 (get (v 0) (c 0)) (le 2 (free (v 0)) (push new (v 1)))))]),
  ("in_the_result", [main1 (le 0 one (.prim 9 [v 0, free (v 0)]))], [main1 (le 0 one (.prim 9 [new, free (v 0)]))]),
- ("a_word", [main1 (le 0 (free (c 24)) new)], [main1 (le 0 (free new) new)])]
+ ("set_in_one_branch_only", [main1 (le 1 (iff0 (le 0 one (size (v 0))) (c 0)) (le 2 (free (v 0)) (push new (v 1))))], [main1 (le 1 (iff0 (le 0 one (le 3 (size (v 0)) (le 2 (free (v 0)) (v 3)))) (c 0)) (push new (v 1)))]),
+ ("never_set", [main1 (le 1 (free (v 0)) (push new (v 1)))], [main1 (le 0 new (le 1 (free (v 0)) (push new (v 1))))]),
+ ("set_after", [main1 (le 1 (free (v 0)) (le 0 one (push (v 0) (v 1))))], [main1 (le 0 one (le 1 (free (v 0)) (le 3 one (push (v 3) (v 1)))))]),
+ ("a_word_parameter", [fn 1 1 (le 1 (free (v 0)) (c 3)), main1 (push new (.call 0 [c 24])) 1], [fn 1 1 (le 1 (free (v 0)) (c 3)), main1 (push new (.call 0 [one])) 1]),
+ ("a_word_parameter_of_two", [fn 2 1 (le 2 (free (v 0)) (v 1)), main1 (le 0 one (push new (.call 0 [.pair [size (v 0), c 3]]))) 1], [fn 2 1 (le 2 (free (v 0)) (v 1)), main1 (le 0 one (le 3 (.call 0 [.pair [one, size (v 0)]]) (le 2 (free (v 0)) (push new (v 3))))) 1]),
+ ("a_word_as_the_next_state", [fn 2 1 (.loop (le 2 (free (v 1)) (c 1)) (.cont (c 24))) 1, main1 (push new (.call 0 [c 3, one])) 1],
+   [fn 2 1 (.loop (le 2 (free (v 1)) (c 1)) (.cont (v 1))) 1, main1 (push new (.call 0 [c 3, one])) 1]),
+ ("a_word", [main1 (le 0 (free (c 24)) new)], [main1 (le 1 new (le 0 (free (v 1)) new))])]
 def bytes (l : List UInt64) : ByteArray := ⟨(l.flatMap fun x => (List.range 8).map fun i => (x >>> (8 * i).toUInt64).toUInt8).toArray⟩
 def main (a : List String) : IO UInt32 := do
   let mut bad := 0
@@ -47,7 +54,8 @@ def main (a : List String) : IO UInt32 := do
       let x := serialize p
       let y := C.o41 x
       if !y.isEmpty && y != x then throw (IO.userError s!"{n}: the check changed the program")
-      if (!y.isEmpty) != want then bad := bad + 1; IO.println s!"FINDING {n} {k}: accepted = {!y.isEmpty}"
+      let ok := !y.isEmpty && p.all fun d => C.w33 100000 (serialize [d]) 7 1 8 d.npw.toUInt64 d.id.toUInt64 [] == 1
+      if ok != want then bad := bad + 1; IO.println s!"FINDING {n} {k}: accepted = {ok}"
       IO.FS.writeBinFile s!"{a.head!}/{n}.{k}" (bytes x)
   IO.println s!"free_rule: {T.length} wrong programs and {T.length} right ones, {bad} findings"
   return if bad = 0 then 0 else 1

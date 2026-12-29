@@ -99,7 +99,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   have hR := hrun KL (fun k hk => par_sc hP _ k (by omega)) E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw
   refine ⟨fun vs H' hSd => ?_, fun fk hk hSd => hR.2 fk hk (by rw [hsl]; exact hSd)⟩
-  obtain ⟨sigs, hTy⟩ := hP.ty
+  obtain ⟨sigs, _, hTy⟩ := hP.ty
   obtain ⟨a, l, rfl, hB, hS⟩ := NanoMain.main_bridge _ p sigs Ks x hTy hO hK2 hx11 rfl hxl E0 _ _ _
     (NanoMain.AHeap.start (hb := (s0.x 12).toNat + 16) (by omega) (by omega) (by show 2097152 < 2 ^ 40; decide) (by omega)) hSd
   refine ⟨_, hS, fun hQ hout hwO => ?_⟩

@@ -18,7 +18,7 @@ def Hd : Nd → Prop
   | .loc s w => s < 2 ^ 64 ∧ w < 2 ^ 64
   | .bin op _ _ => op < 2 ^ 64
   | .ite c _ _ _ _ => c < 2 ^ 64
-  | .letE s w _ _ => s < 2 ^ 64 ∧ w < 2 ^ 64
+  | .letE s w _ _ => s < 2 ^ 20 ∧ w < 2 ^ 20
   | .pair cs => cs.length < 2 ^ 32
   | .call i as => i < 2 ^ 64 ∧ as.length < 2 ^ 32
   | .prim p as => p < 2 ^ 64 ∧ as.length = (o11 (u p)).toNat
@@ -28,6 +28,13 @@ inductive WA : Nd → Prop
   | mk {e} : Hd e → (∀ c ∈ kids e, WA c) → WA e
 theorem WA.hd {e : Nd} (h : WA e) : Hd e := by cases h; assumption
 theorem WA.kid {e : Nd} (h : WA e) : ∀ c ∈ kids e, WA c := by cases h; assumption
+
+theorem or_lt {a b : UInt64} : (a ||| b) < 1048576 ↔ a.toNat < 2 ^ 20 ∧ b.toNat < 2 ^ 20 := by
+  rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_or]
+  constructor
+  · intro h; have h : a.toNat ||| b.toNat < 2 ^ 20 := h
+    exact ⟨Nat.lt_of_le_of_lt Nat.left_le_or h, Nat.lt_of_le_of_lt Nat.right_le_or h⟩
+  · exact fun h => Nat.or_lt_two_pow h.1 h.2
 
 theorem o11_lt (p : UInt64) : (o11 p).toNat < 4 := by
   unfold o11; repeat' split
@@ -45,12 +52,20 @@ theorem hdr_at {z : Buf} {y : Nat} {e : Nd} (h : SerAt z y (hdr e)) (he : Hd e) 
   have g0 : bget z (u y) = (hdr e).getD 0 0 := sa_get h (hdr_pos e) (by omega)
   have g1 : 1 < (hdr e).length → bget z (u y + 1) = (hdr e).getD 1 0 := fun hl => by rw [lit 1, u_add]; exact sa_get h hl (by omega)
   have g2 : 2 < (hdr e).length → bget z (u y + 2) = (hdr e).getD 2 0 := fun hl => by rw [lit 2, u_add]; exact sa_get h hl (by omega)
+  by_cases hl : ∃ s w v bd, e = .letE s w v bd
+  · obtain ⟨s, w, v, bd, rfl⟩ := hl
+    have h0 : bget z (u y) = 5 := g0
+    have h1 : bget z (u y + 1) = u s := g1 (by simp [hdr])
+    have h2 : bget z (u y + 2) = u w := g2 (by simp [hdr])
+    have hc : (u s ||| u w) < 1048576 := or_lt.2 (by rw [u_toNat (Nat.lt_trans he.1 (by decide)), u_toNat (Nat.lt_trans he.2 (by decide))]; exact he)
+    simp only [w1, w2, h0, h1, h2, hc]; exact ⟨rfl, rfl⟩
   cases e <;> simp only [hdr, List.length_cons, List.length_nil, List.getD_cons_zero, List.getD_cons_succ, Hd] at g0 g1 g2 he <;>
     simp only [w1, w2, g0, kids, hdr, List.length_cons, List.length_nil] <;>
     first
       | exact ⟨rfl, rfl⟩
       | (rw [g1 (by omega)]; exact ⟨rfl, rfl⟩)
       | (rw [g2 (by omega)]; exact ⟨rfl, rfl⟩)
+      | exact absurd ⟨_, _, _, _, rfl⟩ hl
       | (rw [g1 (by omega)]; refine ⟨?_, rfl⟩; rw [he.2, u_to]; rfl)
 theorem hdr_le (e : Nd) : (hdr e).length ≤ 3 := by cases e <;> simp [hdr]
 
@@ -125,7 +140,8 @@ theorem mk_node {z : Buf} {y : Nat} (hy : y + 3 < 2 ^ 64) {ks : List Nd} (hk : u
         simp only [← UInt64.toNat_inj]; exact this
       · exact absurd ht (by decide)
   have w : ∀ c, bget z (u y) = c → w1 z (u y) = (if c < 3 then 0 else if c == 4 then 4 else if c == 6 then bget z (u (y + 1)) else if c == 8 then bget z (u (y + 2))
-      else if c == 9 then o11 (bget z (u (y + 1))) else if c == 11 then 1 else 2) := fun c hc => by simp only [w1, hc, g1, g2]
+      else if c == 9 then o11 (bget z (u (y + 1))) else if c == 11 then 1
+      else if c == 5 then (if (bget z (u (y + 1)) ||| bget z (u (y + 2))) < 1048576 then 2 else 4294967296) else 2) := fun c hc => by simp only [w1, hc, g1, g2]
   rcases c0 with h | h | h | h | h | h | h | h | h | h <;> have w := w _ h
   · have := kl 0 (by omega) w; obtain rfl := List.length_eq_zero_iff.1 this
     exact ⟨.const (bget z (u (y + 1))), rfl, trivial, s2 _ _ h rfl⟩
@@ -137,9 +153,13 @@ theorem mk_node {z : Buf} {y : Nat} (hy : y + 3 < 2 ^ 64) {ks : List Nd} (hk : u
   · have := kl 4 (by omega) w
     match ks, this with
     | [a, c, t, e], _ => exact ⟨.ite (bget z (u (y + 1))).toNat a c t e, rfl, tt _, s2 _ _ h (u_to _).symm⟩
-  · have := kl 2 (by omega) w
+  · have w : w1 z (u y) = if (bget z (u (y + 1)) ||| bget z (u (y + 2))) < 1048576 then 2 else 4294967296 := w
+    have hb : (bget z (u (y + 1)) ||| bget z (u (y + 2))) < 1048576 := Decidable.byContradiction fun hb => by
+      rw [ite_eq_right hb, ← hk] at w; exact absurd ((u_inj (by omega) (by omega)).1 (w.trans (lit 4294967296))) (by omega)
+    rw [ite_eq_left hb] at w
+    have := kl 2 (by omega) w
     match ks, this with
-    | [a, c], _ => exact ⟨.letE (bget z (u (y + 1))).toNat (bget z (u (y + 2))).toNat a c, rfl, ⟨tt _, tt _⟩, s3 _ _ _ h (u_to _).symm (u_to _).symm⟩
+    | [a, c], _ => exact ⟨.letE (bget z (u (y + 1))).toNat (bget z (u (y + 2))).toNat a c, rfl, or_lt.1 hb, s3 _ _ _ h (u_to _).symm (u_to _).symm⟩
   · exact ⟨.pair ks, rfl, hkl, s2 _ _ h (by rw [hk, w]; rfl)⟩
   · exact ⟨.call (bget z (u (y + 1))).toNat ks, rfl, ⟨tt _, hkl⟩, s3 _ _ _ h (u_to _).symm (by rw [hk, w]; rfl)⟩
   · refine ⟨.prim (bget z (u (y + 1))).toNat ks, rfl, ⟨tt _, ?_⟩, s2 _ _ h (u_to _).symm⟩
@@ -329,8 +349,8 @@ theorem w11_run {z : Buf} {q b : Nat} (hq : q < 2 ^ 64) (hb0 : b < 2 ^ 64) : ∀
     | letE s w v bd =>
       rw [show bget z (u y) = 5 from g0, show bget z (u y + 1) = u s from g1 (by simp [hdr])]
       by_cases hsb : s < b
-      · rw [ite_eq_left (by simp [u_lt he.1 hb0, hsb])]; exact skip (by simp [fst, hsb])
-      · rw [ite_eq_right (by simp [u_lt he.1 hb0, hsb])]
+      · rw [ite_eq_left (by simp [u_lt (Nat.lt_trans he.1 (by decide)) hb0, hsb])]; exact skip (by simp [fst, hsb])
+      · rw [ite_eq_right (by simp [u_lt (Nat.lt_trans he.1 (by decide)) hb0, hsb])]
         have hv := hwe.kid v (by simp [kids]); have hbd := hwe.kid bd (by simp [kids])
         have w5 := w32_eq hs.1 hv.hd (by omega)
         have l1 : (Nd.letE s w v bd).ser.length = 3 + v.ser.length + bd.ser.length := by simp [Nd.ser]; omega

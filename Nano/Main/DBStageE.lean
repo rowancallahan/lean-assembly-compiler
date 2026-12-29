@@ -1,13 +1,9 @@
 /- Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; `parsed_bnd`, ParCapBnd.lean).
-`dbStage`: `DBStage` from that cap. -/
+-/
 import Nano.Parser.DBPar
 import Nano.Main.Compile
 namespace Templates
 open ParSpec NanoMain
-
-theorem len_flatMap_mem {d : DefA} : ∀ {p : List DefA}, d ∈ p → d.ser.length ≤ (p.flatMap DefA.ser).length
-  | _ :: _, .head _ => by simp
-  | _ :: _, .tail _ h => by have := len_flatMap_mem h; simp only [List.flatMap_cons, List.length_append]; omega
 
 theorem nb_tyB {D : List Sig} {Γ : List (Option Kd)} {b : Nd} {ks : List Kd} (np : Nat) (h : TyB D Γ b ks)
     (hΓ : Γ.length < 2 ^ 32) (hD : D.length < 2 ^ 32) (hs : b.ser.length < 2 ^ 32) (hp : PAr b)
@@ -46,14 +42,3 @@ theorem parsed_DB {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (
       simp [List.getElem?_replicate] at this
     · rw [h1, hl]; simp
 end Templates
-
-namespace NanoMain
-open Proven.Top Proven.Top.Alloc
-
-/-- the width cap of O's `parsed_bnd`, the part `DB` needs -/
-def CapStage : Prop := ∀ (ts : List UInt64) (p : List ParSpec.DefA), ParSpec.ParsesProgram ts p → ts.length < 2 ^ 24 →
-  ∀ d ∈ p, d.nslots < 2 ^ 32 ∧ d.nres < 2 ^ 32
-
-theorem dbStage (HC : CapStage) : DBStage := fun _ ts p hp hts _ _ => Templates.parsed_DB hp hts (HC ts p hp hts)
-
-end NanoMain

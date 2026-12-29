@@ -5,6 +5,7 @@ moves it to every admissible position, `semAtF_pcT` to every output buffer. -/
 import Nano.SelfHost.Bridge.MainShift4
 import Nano.Main.Compile
 import Nano.Tests.MainWitness
+import Nano.Main.ParCapBnd
 namespace NanoMain.AuditSpace
 open ParSpec Templates
 
@@ -16,6 +17,17 @@ def p2 : List DefA := (refParse (C.s10 Witness.x2)).get hs2
 theorem hp2 : ParsesProgram (C.s10 Witness.x2) p2 := by unfold ParsesProgram p2; simp
 
 theorem pOf2 : pOf Witness.x2 = some p2 := pOf_eq Witness.w2.1 hp2 (by decide +kernel)
+
+theorem o2 : C.o41 (serialize p2) = serialize p2 := by
+  obtain ⟨p, hp, -, -, ho, -⟩ := Witness.w2.2.1
+  rw [Option.some.inj (hp2.symm.trans hp)]; exact ho
+/-- ex1 makes one list and gives it back, so nothing is freed: Gen gets the program itself -/
+theorem gOf2 : gOf Witness.x2 = some p2 := by
+  have hts : (C.s10 Witness.x2).length < 2 ^ 24 := by decide +kernel
+  obtain ⟨hb, hDB⟩ := parsed_bnd hp2 hts
+  have hl := ParSerLen.ser_lt hp2 hts
+  unfold gOf; rw [pOf2]
+  exact gP_eq o2 (stage_eq hp2 hb hDB hl o2 fun d hd => ⟨hDB d hd, parsed_wa hp2 hb hl d hd⟩)
 
 theorem lin2 : LinearK p2 := by
   obtain ⟨p, hp, -, hL, -⟩ := Witness.w2.2.1
@@ -145,6 +157,6 @@ theorem spaceC_ex1_eq : spaceC Witness.x2 [5] = 16777328 := by
     | ok _ => simp [notRoom]
   have hlt := room_lt (by decide) (Nat.le_refl _) (by decide) hr
   have h := lfind_le (GoodU p2 [5]) (2 ^ 32) 0 16777312 (Nat.zero_le _) (by decide) good2
-  unfold spaceC; rw [pOf2]; simp only; unfold Msp; unfold thr at *; omega
+  unfold spaceC; rw [gOf2]; simp only; unfold Msp; unfold thr at *; omega
 
 end NanoMain.AuditSpace

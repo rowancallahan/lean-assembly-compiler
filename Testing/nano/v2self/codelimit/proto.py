@@ -12,7 +12,7 @@ words, 8 bytes each), W.txt (C that writes Gen's wide words, 8 bytes each), P.tx
 import re, sys, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
 P = {"Base": "Nano/Main/Chain", "Lex2": "Nano/Lexer/Lex2", "Lay": "Nano/Lexer/Lay", "Dsg": "Nano/Lexer/Dsg", "Par1": "Nano/Parser/Par1",
-     "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Gen": "Nano/Codegen/Gen", "JArm": "Nano/Codegen/JArm",
+     "Num": "Nano/Parser/NumC", "Own": "Nano/Ownership/Own", "Erase": "Nano/Ownership/Erase", "Drop": "Nano/Ownership/Drop", "Gen": "Nano/Codegen/Gen", "JArm": "Nano/Codegen/JArm",
      "JArmTop": "Nano/Codegen/JArmTop", "JX86": "Testing/x86/X86K/JX86", "JX86Top": "Testing/x86/X86K/JX86Top"}
 FAR = 240000       # a jump of at least this many J instructions is far on RISC-V (jal reaches 262143 words; checked again on the result)
 AFAR = 131072      # ARM: compare and jump are fused below this distance (b.cond reaches 262143 words; checked again on the result)
@@ -142,7 +142,7 @@ def write(name, stages, body, extra="", at=99):
     t = re.sub(r"\n\n+", "\n\n", "".join(map(stage, stages[:at])) + extra + "".join(map(stage, stages[at:])) + f"\ndef m (x : List UInt8) : List UInt8 := {body}\n").lstrip("\n")
     assert not re.search(r"(?<!&)&&(?!&)|(?<!\|)\|\|(?!\|)|≤|≠", t); open(f"{O}/{name}", "w").write(t); return len(t.encode())
 O = sys.argv[1]; os.makedirs(O, exist_ok=True); PAD = int(sys.argv[2])
-C = ["Base", "Lex2", "Lay", "Dsg", "Par1", "Own", "Gen", "Num"]; X = C + ["JArm", "JArmTop", "JX86", "JX86Top"]
+C = ["Base", "Lex2", "Lay", "Dsg", "Par1", "Own", "Erase", "Drop", "Gen", "Num"]; X = C + ["JArm", "JArmTop", "JX86", "JX86Top"]
 AST = "(o41 (u10 (y16 (t10 (s10 x)))))"
 W8 = """
 def zw : Nat → List UInt8 → Buf → UInt64 → List UInt8 → List UInt8

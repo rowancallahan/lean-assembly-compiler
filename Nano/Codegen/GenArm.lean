@@ -4,7 +4,7 @@ same width pre-pass `g53`, the same frame layout, stubs at words 1–5 / 6–10 
 is emitted as AArch64 words directly (no RISC-V words, no rv2arm blocks).  Register map = rv2arm's (`armMapping`):
 RV t0 t1 t2 s0 a4 a5 = x5 x6 x7 x8 x14 x15, t3/t4 (input base/length) = x12/x13, t5 (heap top) = x10,
 t6 (expression stack) = x11, ra = x30, a0..a3 = x0..x3, sp (work top) = x4.  Scratch: x16, x17.  No emitted word
-has a register field 31 (no xzr, no sp); x9, x18..x29 are never touched.  Notes and tests: `Testing/nano/v2self/native_arm/README.md`. -/
+has a register field 31 but the stores of 0 (xzr; no sp); x9, x18..x29 are never touched.  Notes and tests: `Testing/nano/v2self/native_arm/README.md`. -/
 import Nano.Codegen.Gen
 set_option linter.unusedVariables false
 namespace C
@@ -113,11 +113,7 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
     bpush (bpush (bpush (bpush (bpush (bpush o (a35 4181721088 6 11 0)) (a4 3531603968 5 0 0)) (a33 6 13))
       (a16 1409286146 (h + 3) (h + 5))) (a3 945842176 5 12 6)) (a35 4177526784 5 11 0)
   else if p == 5 then
-    let o1 := bpush (a6 (bpush o (a1 5 10 0)) 6 ((u + 2) <<< 3)) (a3 2332033024 6 6 10);
-    let h1 := bsize o1;
-    let o2 := bpush (bpush o1 (a33 11 6)) (a16 1409286147 (h1 + 1) 1);
-    let o3 := bpush (bpush (a6 o2 7 u) (a4 3531603968 17 0 0)) (a35 4177526784 17 5 0);
-    a10 (bpush (bpush o3 (a35 4177526784 7 5 1)) (a1 10 6 0)) 5
+    a10 (bpush o (a_21 ||| ((11 - bsize o) &&& a_34))) 5
   else if p == 6 then
     bpush (bpush (bpush o (a35 4181721088 5 11 0)) (a35 4181721088 5 5 0)) (a35 4177526784 5 11 0)
   else if p == 7 then
@@ -137,12 +133,19 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
     bpush (bpush (bpush (bpush (bpush o1 (a16 1409286146 h 6)) (a34 15 5 7)) (a35 4177526784 6 15 2))
       (a1 7 7 1)) (a35 4177526784 7 5 0)
 
-/-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs -/
-def a14 (o : Buf) : Buf :=
+/-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs; at word 11 the routine for `bnew` (as `g34`, called with bl; u = the
+capacity): x5 := the first free block (the cell below the heap top x10 has it), else new memory -/
+def a14 (o : Buf) (u : UInt64) : Buf :=
   let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 335544320) (a4 2457862144 0 0 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
-  bpush (bpush (bpush (bpush (bpush o1 (a4 2457862144 0 1 0)) (a4 3531603968 1 0 0))
-    (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800
+  let o2 := bpush (bpush (bpush (bpush (bpush o1 (a4 2457862144 0 1 0)) (a4 3531603968 1 0 0))
+    (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
+  let o3 := bpush (bpush (bpush (bpush (bpush (bpush o2 (a36 a_17 5 10 g_908)) (a16 (a3 a_24 5 0 0) 12 17)) (a35 4181721088 6 5 0))
+    (a36 a_18 6 10 g_908)) (a35 4177526784 31 5 0)) 3592356800;
+  let o4 := bpush (a6 (bpush o3 (a2 5 10 8)) 6 ((u + 2) <<< 3)) (a3 2332033024 6 6 10);
+  let h := bsize o4;
+  let o5 := a6 (bpush (bpush o4 (a33 11 6)) (a16 1409286147 (h + 1) 1)) 7 u;
+  bpush (bpush (bpush (bpush (bpush o5 (a35 4177526784 31 5 0)) (a35 4177526784 7 5 1)) (a1 10 6 0)) (a36 a_18 31 10 g_908)) 3592356800
 /-- emit b (d = 0) or bl (d = 1) from here to word `b` (error flag if beyond ±1 MiB, as Gen) -/
 def a17 (r o : Buf) (d b : UInt64) : Buf × Buf :=
   let h := bsize o;
@@ -204,7 +207,20 @@ def a23 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
     if j < q then a23 n p q (j + 1) (a9 (a9 o 0 5 11 ((q - 1 - j) <<< 3)) 1 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3)))
     else bpush (bpush (a5 o 11 8 ((p <<< 3) + g_16 - (q <<< 3))) (a1 8 15 0)) (a3 a_26 0 14 0)
 
-/-- visit the node at the cursor in mode `m` (as `g36`; only CONST, LOCAL and the LOOP head emit code) -/
+/-- `let s := free j` at the cursor (as `g60`): the block of slot j is the first free one now, slot s becomes 0; then the rest of the let in mode y -/
+def a37 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
+  let i := bget r 0;
+  let n := bget r 6;
+  let e := g43 r (bget x (i + 1)) 1;
+  let f := g43 r (bget x (i + 6)) 1;
+  if e == 1 then (g16 r, (o, k)) else
+  if f == 1 then (g16 r, (o, k)) else
+  let u := g24 (bget r 1) (bget x (i + 1));
+  let o1 := bpush (a9 o 0 5 8 (g24 (bget r 1) (bget x (i + 6)))) (a36 a_17 6 10 g_908);
+  let o2 := bpush (bpush o1 (a35 4177526784 6 5 0)) (a36 a_18 5 10 g_908);
+  (g15 (g15 r 0 (i + 8)) 6 (n + 1), (a9 o2 1 31 8 u, g18 k n 1 y 0))
+
+/-- visit the node at the cursor in mode `m` (as `g36`; only CONST, LOCAL, the LOOP head and `let s := free j` emit code) -/
 def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let i := bget r 0;
   let n := bget r 6;
@@ -215,6 +231,7 @@ def a24 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   let a := (if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
     else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1);
   if a == 0 then (g16 r, (o, k)) else
+  if (if c == 5 then g59 x i else g_0) == 1 then a37 x r o k y else
   if y == 1 then
     if z == 0 then (g15 r 6 (n + 2), (o, g18 (g18 k n 9 0 0) (n + 1) 1 0 0)) else
     if c == 10 then (g15 (g15 r 0 (i + 1)) 6 (n + 2), (o, g18 (g18 k n 10 0 0) (n + 1) 1 0 0)) else
@@ -387,7 +404,7 @@ def a30 (c : List UInt8) (x : Buf) (u : UInt64) : List UInt8 :=
     let (x2, w) := g53 x;
     if w == 0 then [] else
     let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
-    let (r1, o) := a29 16777216 x2 r (a14 bnew) bnew bnew bnew;
+    let (r1, o) := a29 16777216 x2 r (a14 bnew u) bnew bnew bnew;
     if bget r1 4 == 1 then [] else if 16777215 < bsize o then [] else if 262143 < bsize o then [] else
     g40 16777216 c o 0 []
   else []

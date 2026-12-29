@@ -64,47 +64,38 @@ theorem genOK_of_enc {T : JTarget} {enc : List UInt8 → List UInt8} (hE : EncOK
     rw [Function.comp_apply, hg]
     exact hE.2 c Cj hc hw (by rw [← hg]; exact h)⟩
 
-/-- the facts codegen provides for Gen's bytes `B` of program `p` -/
-def GenFacts (B : List UInt8) (p : List DefA) : Prop :=
-  ∃ c ts, B = C.g41 c (serialize p) ∧ ParsesProgram ts p ∧ ts.length < 2 ^ 24 ∧ LinearK p ∧ C.g41 c (serialize p) ≠ []
+/-- what is known of the bytes `B` that Gen makes of the program `p` that it gets -/
+structure GenFacts (B : List UInt8) (p : List DefA) : Prop where
+  out : ∃ c, B = C.g41 c (serialize p) ∧ C.g41 c (serialize p) ≠ []
+  lin : LinearK p
+  gen : GenP p
+  db : ∀ d ∈ p, DB d
+  len : (serialize p).length < 2 ^ 31
 
-/-- the source text's program, its codegen facts and its meaning on the argument -/
+/-- the program of a text and the one with frees that Gen gets for it -/
+theorem src_prog {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) :
+    ∃ p p', GenFacts (mC x) p' ∧ spaceC x = (fun inp => max 16 (Msp p' inp)) ∧ pOf x = some p ∧ StageOut p p' := by
+  obtain ⟨ts, p, p', -, -, -, hpo, hS, hg, -, hm⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx hne
+  exact ⟨p, p', ⟨⟨x, hm, by rw [← hm]; exact hne⟩, hS.lin, hS.gen, hS.db, hS.len⟩, by unfold spaceC; rw [hg], hpo, hS⟩
+
+/-- the facts about the program that Gen gets, and its meaning on the argument -/
 theorem src_facts {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) {α β : Type} {f : α → β}
     {encodeInput : α → List UInt8} {encodeOutput : β → List UInt8}
     (computes : Computes (⟨x⟩ : SrcC) f encodeInput encodeOutput) (argument : α) :
     ∃ p, GenFacts (mC x) p ∧ spaceC x = (fun inp => max 16 (Msp p inp)) ∧
-      Sem κC p (encodeInput argument) = .ok (encodeOutput (f argument)) := by
-  obtain ⟨ts, p, hL, hP, hN, -, hQ⟩ := compiler_correctG bndStage
-    (fun ts p hp hts => Templates.parsed_DB hp hts (capStage ts p hp hts)) GenFacts
-    (fun c ts p hp hts hl h => ⟨c, ts, rfl, hp, hts, hl, h⟩) x hx hne
-  have hpo := pOf_eq hL hP hN
-  refine ⟨p, hQ, by unfold spaceC; rw [hpo], ?_⟩
+      SemF κC p (encodeInput argument) = .ok (encodeOutput (f argument)) := by
+  obtain ⟨p, p', h1, h2, hpo, hS⟩ := src_prog hne hx
+  refine ⟨p', h1, h2, (hS.sem _ _ _).2 ?_⟩
   have := computes argument
   change srcRun ⟨x⟩ (encodeInput argument) = _ at this
   simp only [srcRun, hpo, Option.bind_some] at this
   exact toOption_some this
 
-/-- the AST word list of a source that C accepts (within the text bound) is shorter than 2^31: it is `serialize p` of
-the parsed program (the steps of `compiler_correctG`), bounded by `ParSerLen.ser_lt` -/
+/-- the AST word list that Gen gets for a source that C accepts (within the text bound) is shorter than 2^31 -/
 theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) :
     (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))).length < 2 ^ 31 := by
-  obtain ⟨-, hm⟩ := mC_ne hne
-  have hy0 : C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x)))) ≠ [] := fun e => hne (by rw [hm, e, g41_nil])
-  have hoe := o41_ne _ hy0
-  have hu0 : C.u10 (C.y16 (C.t10 (C.s10 x))) ≠ [] := by rw [← hoe]; exact hy0
-  have hue := u10_ne _ hu0
-  have hy : C.y16 (C.t10 (C.s10 x)) ≠ [] := by rw [← hue]; exact hu0
-  by_cases h0 : C.t10 (C.s10 x) = []
-  · obtain ⟨p, hp, -⟩ := parStage _ ⟨[], by rw [h0]; exact ParSpec.TokG.nil⟩ (by simp [h0]) hy
-    rw [h0] at hp; simp [ParsesProgram, refParse_nil] at hp
-  · have hs0 : C.s10 x ≠ [] := fun e => h0 (by rw [e]; exact t10_nil)
-    have hL := LexSpec.s10_sound x (by omega) _ rfl hs0
-    have hb := LexSpec.s10_len x hx
-    have hd := DsSpec.t10_sound _ hb (lexesN_tokWF hL) h0
-    obtain ⟨hW, hts⟩ := DsSpec.ds_tokWF (lexesN_tokWF hL) hd
-    obtain ⟨p, hp, he⟩ := parStage _ hW hts hy
-    rw [hoe, hue, he]
-    exact ParSerLen.ser_lt hp hts
+  obtain ⟨_, _, p', -, -, -, -, hS, -, ho, -⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx hne
+  rw [ho]; exact hS.len
 
 theorem ok_ne_oom (y : List UInt8) : (if y = [] then (1 : UInt64) else 0) ≠ oomFlag := by
   split <;> decide
@@ -169,7 +160,7 @@ theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Opti
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
     {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x y : List UInt8}
-    (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : Sem κC p x = .ok y) (hy : y.length ≤ call.outputLength)
+    (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
       (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
@@ -178,8 +169,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
         (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
-  rw [← parsed_sem hP] at hSem
+  obtain ⟨⟨c, hB, h⟩, hL, hP, hDB, hlen'⟩ := hG
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   rw [← hI] at sc hld
@@ -189,11 +179,11 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   have hl16 := Nat.le_max_left 16 (Msp p x)
   have hlM := Nat.le_max_right 16 (Msp p x)
   have h24 := Msp_ge p x
-  rcases gen_HDM (genp hP) ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
+  rcases gen_HDM hP ⟨Ks, hO, hK2⟩ x sc.inputSmall call.workAddress.toNat call.workLength wa (by omega) (by omega)
     (by omega) with ⟨y', hS', hS⟩ | ⟨hS', -⟩ | ⟨-, hlt⟩
   · rw [hSem] at hS'; cases hS'
-    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
-      (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I
+    obtain ⟨s', r, pc, st, ol, rd, fr, kp, cf⟩ := host_ok L c hP Ks hO hK2 hlen' h
+      hDB I
       (fun Cj hc hg hw => hV c Cj hc hw (hB.trans hg)) sc hld y hSem hy (by omega) hS
     exact ⟨s', r, pc, st, rd, ol, fr, kp, cf⟩
   · rw [hSem] at hS'; cases hS'
@@ -209,7 +199,7 @@ theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T g
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
-  obtain ⟨c, ts, hB, hP, hts, hL, h⟩ := hG
+  obtain ⟨⟨c, hB, h⟩, hL, hP, hDB, hlen'⟩ := hG
   obtain ⟨Ks, hO, hK2⟩ := hL
   obtain ⟨I, hI, hV⟩ := (hE src hne).2 (src_ast_len (hE src hne).1 hlen)
   have hBe : ∀ Cj : List CallProbe.J, Cj.length < 2 ^ 18 →
@@ -221,15 +211,15 @@ theorem run_room (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T g
   have r32 := L.ram.2
   have wa := sc.workAligned
   by_cases hsm : (call.workAddress.toNat + call.workLength) / 8 * 8 < call.workAddress.toNat + 24
-  · exact host_tiny L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
-      (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld hsm
+  · exact host_tiny L c hP Ks hO hK2 hlen' h
+      hDB I hBe sc hld hsm
   · have hl24 : 24 ≤ Msp p x := Msp_ge p _
     have hxl := sc.inputSmall
-    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c (genp hP) Ks hO hK2 (ParSerLen.ser_lt hP hts) h
-      (dbStage capStage c ts p hP hts ⟨Ks, hO, hK2⟩ h) I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
+    obtain ⟨s', r, pc, st, rest⟩ := host_stop L c hP Ks hO hK2 hlen' h
+      hDB I hBe sc hld (by omega) (fk := .room) (by decide) (fun Tb => by
         have e : (call.workAddress.toNat + call.workLength) / 8 * 8 =
             call.workAddress.toNat + 16 + (call.workLength / 8 * 8 - 16) := by omega
-        have := lt_room shiftInv (genp hP) ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
+        have := lt_room shiftInv hP ⟨Ks, hO, hK2⟩ hxl (T := Tb) (hb := call.workAddress.toNat + 16)
           (u := call.workLength / 8 * 8 - 16) (by omega) (by omega) (by omega) (by unfold Msp at hlt; omega)
         unfold RS at this; rw [e]; exact this)
     exact ⟨s', r, pc, st.trans oomFlag_eq, rest⟩

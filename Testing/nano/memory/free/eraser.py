@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""eraser.py WORKDIR: the eraser (w24 of stage.nano, after build.py WORKDIR) on trees written by hand: right ones pass, wrong ones are refused; and without any one
-of its conditions a wrong tree passes, so that each condition is needed and tested.  Run from the repo root."""
+"""eraser.py WORKDIR: the eraser `w24` and the check of the scopes `w33` (after build.py WORKDIR) on trees written by hand: right ones pass, wrong ones are refused; and
+without any one of their conditions a wrong tree passes, so that each condition is needed and tested.  Run from the repo root."""
 import os, subprocess, sys
 W = os.path.abspath(sys.argv[1]); s = open(W + '/new.lean').read(); s = s[:s.rindex('end C')] + 'end C\n'
 # trees as words; slots below 10 are the old ones
@@ -43,20 +43,36 @@ CUT = {   # the condition taken out; a name that is only freed is also never use
  'one place': ('if bget e (4 * q + 2) == y then', 'if bget e (4 * q + 2) != 0 then'),
  'old let': ('else if c == 5 then (if p < b then 1 else 0)', 'else if c == 5 then (if p < b then 0 else 0)'),
  'only freed': ('(if c == 5 then w32 z y else 1) == 0 then w11', '(if c == 5 then 1 else 1) == 0 then w11'),
- 'continue': ('(if c == 11 then k else 0) != 0', '(if c == 11 then 0 else 0) != 0'),
+ 'continue': ('(if c == 11 then k else 0) == 0', '(if c == 11 then 0 else 0) == 0'),
  'pair of one': ('(if k == 0 then 0 else w24 m x z b i (y + 2) n k e)', 'w24 m x z b i (y + 2) n k e'),
  'width': ('if bget z (d - 1) == bget z (y + 2) then 1 else 0', 'if bget z (d - 1) == bget z (y + 2) then 1 else 1'),
  'new slot': ('if bget e (4 * q) == 0 then w27', 'if bget e (4 * q) < 1000 then w27'),
  'free': ('||| (bget z (y + 7) ^^^ 1)) == 0 then', '||| (bget z (y + 7) ^^^ 1)) < 1000 then')}
-def ask(text, trees):
-    lit = lambda l: '#[' + ', '.join(map(str, l)) + ']'
-    open(W + '/eraser.lean', 'w').write(text + ''.join(f'\n#eval C.w24 100000 {lit(x)} {lit(z)} 10 0 0 1 0 bnew' for x, z in trees))
-    r = subprocess.run(['lean', '-Dlinter.unusedVariables=false', W + '/eraser.lean'], capture_output=True, text=True); a = r.stdout.split(); assert r.returncode == 0 and len(a) == len(trees) and set(a) <= {'0', '1'}, r.stdout[-800:]
+# the scopes, one tree each: slots 0 .. 2 are parameters, 3 .. 9 old, 10 .. new; the def is number 7
+me = lambda *l: [8, 7, len(l), *sum(l, [])]
+SGOOD = {'of a parameter': free(11, 2, A), 'in scope': let(5, 1, A, free(11, 5, B)), 'in both arms': ite(A, B, let(5, 1, A, free(11, 5, B)), let(5, 1, B, free(12, 5, A))),
+ 'under two names': let(5, 1, A, let(6, 1, B, free(11, 6, free(12, 5, A)))), 'an old slot again': let(5, 1, A, let(5, 1, B, free(11, 5, A))), 'a pair of one in a let': let(5, 1, pair(A), B),
+ 'a pair': call(pair(A, B)), 'the def itself': me(loc(0), A), 'a new name': let(11, 1, A, loc(11))}
+SBAD = {'set': [free(11, 5, B)], 'begun': [let(5, 1, free(11, 5, A), B)], 'over': [ite(A, B, let(5, 1, A, loc(5)), free(11, 5, B)), call(let(5, 1, A, B), free(11, 5, B))],
+ 'new slot': [let(11, 1, A, let(11, 1, B, loc(11))), call(let(11, 1, A, loc(11)), let(11, 1, B, loc(11)))], 'pair of one': [call(pair(A)), pair(A)], 'pair of one for no word': [let(5, 0, pair(A), B)],
+ 'fuel': [me(const(3)), me(loc(1), A), me(loc(0, 2))]}
+SCUT = {'set': ('if a == 0 then 0 else if a <', 'if a == 0 then 1 else if a <'), 'begun': ('if a < bget e (2 * k + 1) then', 'if a < g_0 then'),
+ 'over': ('(if bget e (2 * k - 1) < a then 1 else 0)', '1'), 'new slot': ('(if g == 1 then bget e (4 * s) else 0) == 0', '(if g == 9 then bget e (4 * s) else 0) == 0'),
+ 'pair of one': ('else if (if c == 6 then bget z (y + 1) else 0) == 1 then 0', 'else if (if c == 6 then bget z (y + 1) else 0) == 99 then 0'),
+ 'pair of one for no word': ('(if w == 0 then 0 else w33 m z (y + 5)', '(if w == 99 then 0 else w33 m z (y + 5)'),
+ 'fuel': ('((bget z (y + 3) ^^^ 2) ||| bget z (y + 4)) ||| (bget z (y + 5) ^^^ 1) else 0', '0 else 0')}
+lit = lambda l: '#[' + ', '.join(map(str, l)) + ']'
+def ask(text, calls):
+    open(W + '/eraser.lean', 'w').write(text + ''.join(f'\n#eval C.{c}' for c in calls))
+    r = subprocess.run(['lean', '-Dlinter.unusedVariables=false', W + '/eraser.lean'], capture_output=True, text=True); a = r.stdout.split(); assert r.returncode == 0 and len(a) == len(calls) and set(a) <= {'0', '1'}, r.stdout[-800:]
     return [int(c) for c in a]
-names = [*GOOD, *(f'{c or "other"} {i}' for c, l in BAD.items() for i in range(len(l)))]; trees = [*GOOD.values(), *sum(BAD.values(), [])]; want = [1] * len(GOOD) + [0] * (len(trees) - len(GOOD))
-got = ask(s, trees); assert got == want, [(n, g) for n, g, w in zip(names, got, want) if g != w]
-for c, (o, n, *also) in CUT.items():
-    assert s.count(o) == 1, (c, s.count(o)); got = ask(s.replace(o, n), trees); more = {k for k, g, w in zip(names, got, want) if g != w}
-    assert more == {f'{c} {i}' for i in range(len(BAD[c]))} | set(also), (c, more)
-    print(f'without "{c}": {len(more)} wrong trees pass, the others not')
-print('eraser: OK,', len(GOOD), 'right and', len(trees) - len(GOOD), 'wrong trees')
+def check(what, good, bad, cut, call):
+    names = [*good, *(f'{c or "other"} {i}' for c, l in bad.items() for i in range(len(l)))]; calls = [call(t) for t in [*good.values(), *sum(bad.values(), [])]]; want = [1] * len(good) + [0] * (len(calls) - len(good))
+    got = ask(s, calls); assert got == want, [(n, g) for n, g, w in zip(names, got, want) if g != w]
+    for c, (o, n, *also) in cut.items():
+        assert s.count(o) == 1, (c, s.count(o)); got = ask(s.replace(o, n), calls); more = {k for k, g, w in zip(names, got, want) if g != w}
+        assert more == {f'{c} {i}' for i in range(len(bad[c]))} | set(also), (c, more)
+        print(f'{what} without "{c}": {len(more)} wrong trees pass, the others not')
+    assert set(bad) - {''} == set(cut); print(f'{what}: OK, {len(good)} right and {len(calls) - len(good)} wrong trees')
+check('eraser', GOOD, BAD, CUT, lambda t: f'w24 100000 {lit(t[0])} {lit(t[1])} 10 0 0 1 0 bnew')
+check('scopes', SGOOD, SBAD, SCUT, lambda t: f'w33 100000 {lit(t)} 0 1 10 3 7 bnew')

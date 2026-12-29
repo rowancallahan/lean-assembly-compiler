@@ -189,7 +189,7 @@ theorem free_keep {oc : OwnSpec.Cx} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) {j : Nat}
 mutual
 /-- in value mode and in tail mode -/
 theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) :
-    ∀ {Γ S e ks}, TyG D Γ S e ks → ∀ F F' es, OwnSpec.chk oc e F = some (F', es) →
+    ∀ {Γ S e ks}, TyG D G True Γ S e ks → ∀ F F' es, OwnSpec.chk oc e F = some (F', es) →
       Keep oc.K F F' ∧ TagsOK oc.K es
   | _, _, _, _, .const, F, F', es, h => by
     simp only [OwnSpec.chk, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
@@ -229,14 +229,14 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       rw [OwnSpec.chkV_np fun cs h => hp ⟨cs, h⟩] at hv
       cases tv with
       | val tv => exact chk_keepS hK2 hW tv _ _ _ hv
-      | free _ => exact free_keep hK2 hv
+      | free _ _ => exact free_keep hK2 hv
   | _, _, _, _, .pair hl, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, hf⟩ := h
     obtain ⟨k1, t1⟩ := (lstA_keepT hK2 hW hl _ _ _ _ _ hx).imp_right (· (fun _ h => by cases h))
     obtain ⟨k2, l2⟩ := fin_keep t1 hf
     exact ⟨k1.trans k2, tags_plain l2⟩
-  | _, _, _, _, .call hl _, F, F', es, h => by
+  | _, _, _, _, .call hl _ _, F, F', es, h => by
     simp only [OwnSpec.chk] at h
     split at h
     · rename_i P R hP hRr
@@ -269,7 +269,7 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       · simpa using chk_keepS hK2 hW te _ _ _ hz
     exact ⟨k1.trans (fin_keep t1 hy).1, tags_plain (by simp)⟩
 theorem lstA_keepT {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) :
-    ∀ {Γ cs ks}, TyGL D Γ cs ks → ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') →
+    ∀ {Γ cs ks}, TyGL D G True Γ cs ks → ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') →
       Keep oc.K F F' ∧ (TagsOK oc.K es0 → TagsOK oc.K es')
   | _, _, _, .nil, ds, F, es0, F', es', h => by
     simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨Keep.refl _ _, id⟩
@@ -286,11 +286,11 @@ theorem lstA_keepT {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 
       exact ⟨k1.trans k2, fun h0 => t2 (tags_append h0 t1)⟩
 end
 
-theorem lstA_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ cs ks} (h : TyGL D Γ cs ks)
+theorem lstA_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ cs ks} (h : TyGL D G True Γ cs ks)
     (ds F es0 F' es') (hl : OwnSpec.lstA oc cs ds F es0 = some (F', es')) (h0 : TagsOK oc.K es0) :
     Keep oc.K F F' ∧ TagsOK oc.K es' := (lstA_keepT hK2 hW h _ _ _ _ _ hl).imp_right (· h0)
 
-theorem item_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ n ks} (hn : TyG D Γ none n ks)
+theorem item_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ n ks} (hn : TyG D G True Γ none n ks)
     {ds F es0 x} (h : OwnSpec.lstA oc [n] ds F es0 = some x) : Keep oc.K F x.1 ∧ (TagsOK oc.K es0 → TagsOK oc.K x.2) := by
   rcases OwnSpec.lstA_item h with ⟨cs, rfl | ⟨i, rfl⟩, hz⟩ | ⟨y, hz, rfl⟩
   · cases hn with | pair hl => exact lstA_keepT hK2 hW hl _ _ _ _ _ hz
@@ -298,11 +298,11 @@ theorem item_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
   · exact (chk_keepS hK2 hW hn _ _ _ hz).imp_right fun t h0 => tags_append h0 t
 
 theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ S e ks}
-    (h : TyG D Γ S e ks) (_ : S = none) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chk oc e F = some (F', es)) :
+    (h : TyG D G True Γ S e ks) (_ : S = none) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chk oc e F = some (F', es)) :
     Keep oc.K F F' ∧ TagsOK oc.K es := chk_keepS hK2 hW h F F' es hc
 
 theorem chkV_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ v ks ds}
-    (h : TyGH D Γ v ks) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chkV oc ds v F = some (F', es)) :
+    (h : TyGH D G True Γ v ks) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chkV oc ds v F = some (F', es)) :
     Keep oc.K F F' ∧ TagsOK oc.K es := by
   cases v with
   | pair cs => cases h with | val h => cases h with | pair hl => exact lstA_keep hK2 hW hl _ _ _ _ _ hc (fun _ h => by simp at h)
@@ -311,11 +311,11 @@ theorem chkV_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       | val h => exact chk_keepS hK2 hW h F F' es hc)
     | (cases h with
       | val h => exact chk_keepS hK2 hW h F F' es hc
-      | free _ => exact free_keep hK2 hc)
+      | free _ _ => exact free_keep hK2 hc)
 
 /-- a `let`'s body kills no read-only slot -/
 theorem body_r2 {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ S e ks}
-    (h : TyG D Γ S e ks) {F : List Bool} {b0 : List Bool × List Nat} {F' : List Bool} {es : List Nat} (hr : R2 oc.K F)
+    (h : TyG D G True Γ S e ks) {F : List Bool} {b0 : List Bool × List Nat} {F' : List Bool} {es : List Nat} (hr : R2 oc.K F)
     (hc : OwnSpec.chk oc e F = some b0) (ht : OwnSpec.tr b0.1 b0.2 = some (F', es)) : R2 oc.K F' := by
   obtain ⟨k, t⟩ := chk_keepS hK2 hW h _ _ _ hc
   exact hr.keep (k.trans (tr_keep _ _ _ _ t ht).1)

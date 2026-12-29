@@ -224,13 +224,6 @@ theorem u_toNat_self (y : UInt64) : u y.toNat = y := UInt64.ofNat_toNat
 -- was the `@[simp]` copy `OwnP.bset_len`: the ownership proofs below simplify with it
 attribute [simp] BufL.length_bset
 
-/- The kernel re-checks a `dsimp` step by unfolding both sides, which runs the fuel of these functions (deep recursion;
-checked on Lean 4.34.1, not re-checked on 4.35.0-rc3). `fuel_hide` replaces them by bound variables; `fuel_show` puts them back. -/
-set_option hygiene false in
-local macro "fuel_hide" : tactic => `(tactic| (generalize hFo35 : o35 = Fo35; generalize hFo36 : o36 = Fo36; generalize hFo37 : o37 = Fo37; generalize hFo42 : o42 = Fo42; generalize hFo22 : o22 = Fo22; revert Fo35 Fo36 Fo37 Fo42 Fo22; apply id; intro Fo35 hFo35 Fo36 hFo36 Fo37 hFo37 Fo42 hFo42 Fo22 hFo22))
-set_option hygiene false in
-local macro "fuel_show" : tactic => `(tactic| (subst hFo35 hFo36 hFo37 hFo42 hFo22))
-
 /-- the flag of def `d` in the table: its body is exactly its parameters -/
 theorem id_flag {x : Buf} {i : Nat} {d : DefA} {rest : List UInt64} (hx : x.drop i = d.ser ++ rest) (wp : d.npw < 2 ^ 64)
     (wb : WFB d.body) (hx40 : x.length < 2 ^ 40) :
@@ -265,64 +258,38 @@ theorem id_flag {x : Buf} {i : Nat} {d : DefA} {rest : List UInt64} (hx : x.drop
     have h1 : ((bget x (u i + 6) ^^^ 2) == 0) = false := by rw [e6]; simp only [Nd.ser, List.getD_cons_zero]; decide
     rw [or0, or0, h1]; unfold isId; rw [hb]; rfl
 
-theorem o38_ok {x s f v a b c t h : Buf} {ids : List Bool} {ps rs : List (List Nat)} {i : Nat} (hI : VInv x ids ps rs a b c t i) {d : DefA}
-    {rest : List UInt64} (hx : x.drop i = d.ser ++ rest) (hw : WFD d)
-    (hok : bget (o38 x s f v a b c t h).2.2.2.1 1 ≠ 1) :
-    ∃ K R, defOk ids ps rs K d = some R ∧ (∀ k ∈ K, k ≤ 2) ∧
-      VInv x (ids ++ [isId d]) (ps ++ [K.take d.npw]) (rs ++ [R]) (o38 x s f v a b c t h).2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.1
-        (o38 x s f v a b c t h).2.2.2.2.2.1 (o38 x s f v a b c t h).2.2.2.2.2.2 (i + d.ser.length) := by
-  obtain ⟨hl, hl2, h0, h1, h13, hps, hb, hc, hx40, hT⟩ := hI
-  obtain ⟨wp, wn, wr, wb⟩ := hw
-  have hxl := drop_len hx (by simp [DefA.ser]); simp only [DefA.ser, List.length_append, List.length_cons] at hxl
-  have x2 : bget x (u i + 2) = u d.npw := by
-    rw [show (2 : UInt64) = u 2 from rfl, u_add, xw hx (k := 2) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
-  have x3 : bget x (u i + 3) = u d.nslots := by
-    rw [show (3 : UInt64) = u 3 from rfl, u_add, xw hx (k := 3) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
-  have x5 : bget x (u i + 5) = u d.nres := by
-    rw [show (5 : UInt64) = u 5 from rfl, u_add, xw hx (k := 5) (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]; rfl
-  have xg : (if (((bget x (u i + 6) ^^^ 2) ||| bget x (u i + 7)) ||| (bget x (u i + 8) ^^^ u d.npw)) == 0 then 1 else k0) = u (b2n (isId d)) :=
-    id_flag hx wp wb hx40
-  have e5 : ∀ {y : Buf}, 16 ≤ y.length → bget (o5 y) 1 = 1 := fun h => err_o5 (by omega)
-  generalize hO : o38 x s f v a b c t h = O at hok ⊢
-  unfold o38 at hO
-  rw [h0] at hO
-  revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
-  rw [x2, x3, x5, h13, xg] at hO
-  have c1 : ((1048575 : UInt64) < u d.npw) = (1048575 < d.npw) := u_lt' (a := 1048575) (by omega) wp
-  have c2 : ((1048575 : UInt64) < u d.nslots) = (1048575 < d.nslots) := u_lt' (a := 1048575) (by omega) wn
-  have c3 : ((1048575 : UInt64) < u d.nres) = (1048575 < d.nres) := u_lt' (a := 1048575) (by omega) wr
-  have c4 : (u d.nslots < u d.npw) = (d.nslots < d.npw) := u_lt' wn wp
-  simp only [c1, c2, c3, c4] at hO
-  by_cases k1 : 1048575 < d.npw
-  · simp only [k1, ↓reduceIte, beq_self_eq_true] at hO; subst hO; exact absurd (e5 hl) hok
-  by_cases k2 : 1048575 < d.nslots
-  · simp only [k1, k2, ↓reduceIte, beq_self_eq_true] at hO; subst hO; exact absurd (e5 hl) hok
-  by_cases k3 : 1048575 < d.nres
-  · simp only [k1, k2, k3, ↓reduceIte, beq_self_eq_true] at hO; subst hO; exact absurd (e5 hl) hok
-  by_cases k4 : d.nslots < d.npw
-  · simp only [k1, k2, k3, k4, ↓reduceIte, beq_self_eq_true] at hO; subst hO; exact absurd (e5 hl) hok
-  simp only [k1, k2, k3, k4, ↓reduceIte] at hO
-  revert hO; split
-  · rename_i h; exact absurd h (by decide)
-  intro hO
-  have c5 : (u ps.length < (4096 : UInt64)) = (ps.length < 4096) := u_lt' (b := 4096) (by omega) (by omega)
-  simp only [c5] at hO
-  have hd : ps.length < 4096 := by
-    rcases Nat.lt_or_ge ps.length 4096 with hd | hd
-    · exact hd
-    · rw [ite_eq_right (show ¬ ps.length < 4096 by omega)] at hO; subst hO; exact absurd (e5 hl) hok
-  rw [ite_eq_left hd] at hO
-  generalize hZ : o36 1000 x (bset (bset (bset (bset (bset (bset s 1 0) 2 (u d.npw)) 3 (u d.nres)) 6 (u d.nslots)) 12
-    (u i + 6)) 13 (u ps.length)) (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * u d.nslots) 3) 0 0 0 (u d.npw) 4)
-    h 0 (bsize t + 2 + u d.npw) (u d.npw)) v t = Z at hO
-  obtain ⟨s2, f0, v2⟩ := Z
-  revert hO; fuel_hide; intro hO; dsimp only at hO; fuel_show
-  generalize o50 16777216 f0 (u d.npw) (u d.nslots) = f2 at hO
-  generalize hT1 : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (bsize t)) (4096 + u ps.length) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) f2 0 (u d.npw) 1
-    = T1 at hO
-  generalize hB1 : o42 2097152 b f2 0 (u d.nslots) = B1 at hO
-  generalize hA1 : bset (bset (bset (bset a 1 0) 2 (u d.npw)) 6 (u d.nslots)) 12 (u i + 6) = A1 at hO
-  have hn20 : d.nslots < 2 ^ 20 := by omega
+/-- what the walk that verifies a def finds at its start (`o35`'s arguments): the registers a, the table t with the def's own entry begun -/
+structure VArg (d : DefA) (n i0 : Nat) (a b c : Buf) : Prop where
+  l1 : 16 ≤ a.length
+  l2 : a.length < 2 ^ 62
+  g1 : bget a 1 = 0
+  g2 : bget a 2 = u d.npw
+  g6 : bget a 6 = u d.nslots
+  g12 : bget a 12 = u i0
+  g13 : bget a 13 = u n
+  lb : b.length < 2 ^ 62
+  lc : c.length < 2 ^ 62
+/-- the numbers of a def that is verified -/
+structure VNum (d : DefA) : Prop where
+  p : d.npw ≤ d.nslots
+  n : d.nslots < 2 ^ 20
+  r : d.nres < 2 ^ 20
+def tab0 (t fk : Buf) (n : Nat) (d : DefA) : Buf :=
+  o37 16777216 (bpush (bpush (bset (bset t (u n) (bsize t)) (4096 + u n) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) fk 0 (u d.npw) 1
+
+/-- **one verified def**: the words of its body stand in x at i0; if the walk ends without an error and with the right number of results, `defOk` accepts the def, and the
+table with the def's entry completed is right -/
+theorem ver_ok {x t fk f2 a b c : Buf} {ids : List Bool} {ps rs : List (List Nat)} {i0 : Nat} {d : DefA} {rest : List UInt64} (hT : TInv ids ps rs t)
+    (hd : ps.length < 4096) (hx40 : x.length < 2 ^ 40) (hxb : x.drop i0 = d.body.ser ++ rest) (wb : WFB d.body) (hN : VNum d) (hA : VArg d ps.length i0 a b c)
+    (hq : bget (o35 x a (o42 2097152 b f2 0 (u d.nslots)) c (tab0 t fk ps.length d) 0).1 1 ≠ 1) :
+    16 ≤ (o35 x a (o42 2097152 b f2 0 (u d.nslots)) c (tab0 t fk ps.length d) 0).1.length ∧
+    (bget (o35 x a (o42 2097152 b f2 0 (u d.nslots)) c (tab0 t fk ps.length d) 0).1 7 = u d.nres → ∃ Q, o35 x a (o42 2097152 b f2 0 (u d.nslots)) c (tab0 t fk ps.length d) 0 = Q ∧ ∃ K R, defOk ids ps rs K d = some R ∧ (∀ k ∈ K, k ≤ 2) ∧
+      16 ≤ Q.1.length ∧ Q.1.length < 2 ^ 62 ∧ bget Q.1 0 = u (i0 + d.body.ser.length) ∧ bget Q.1 1 = 0 ∧ bget Q.1 13 = u ps.length ∧ Q.2.1.length < 2 ^ 62 ∧
+      Q.2.2.length < 2 ^ 62 ∧ TInv (ids ++ [isId d]) (ps ++ [K.take d.npw]) (rs ++ [R])
+        (o37 16777216 (o37 16777216 (tab0 t fk ps.length d) Q.2.1 0 (u d.npw) 0) Q.2.2 0 (u d.nres) 0)) := by
+  obtain ⟨hpn, hn20, hr20⟩ := hN
+  obtain ⟨la1, la2, gA1, gA2, gA6, gA12, gA13, hb, hc⟩ := hA
+  have hxl := drop_len hxb (ser_pos _)
   -- the kinds
   generalize hK : (List.range d.nslots).map (fun q => (cl (f2.getD q 0)).toNat) = K
   have hKl : K.length = d.nslots := by rw [← hK]; simp
@@ -331,29 +298,24 @@ theorem o38_ok {x s f v a b c t h : Buf} {ids : List Bool} {ps rs : List (List N
   have hK2 : ∀ k ∈ K, k ≤ 2 := by
     intro k hk; rw [← hK] at hk; simp at hk; obtain ⟨q, -, rfl⟩ := hk; exact cl_le _
   -- the table during verify
-  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) f2 (u (b2n (isId d)))
-  have hT1u : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) f2 (u 0) (u d.npw) (u 1)
-      = T1 := hT1
+  obtain ⟨e1, hE1, hl1⟩ := tab1 hT hd (p := d.npw) (r := d.nres) (by omega) fk (u (b2n (isId d)))
+  have hT1u : o37 16777216 (bpush (bpush (bset (bset t (u ps.length) (u t.length)) (4096 + u ps.length) (u (b2n (isId d)))) (u d.npw)) (u d.nres)) fk (u 0) (u d.npw) (u 1)
+      = tab0 t fk ps.length d := rfl
   rw [hT1u] at e1 hE1 hl1
   have hTl := hT.2.2.1
+  generalize tab0 t fk ps.length d = T1 at hq hT1u e1 hE1 hl1 ⊢
   -- the verify flags buffer
   have h42 := o42_eq f2 2097152 b 0 d.nslots (by omega) hb (by omega) (by omega) hn20
+  generalize hB1 : o42 2097152 b f2 0 (u d.nslots) = B1 at hq ⊢
   have hB1u : o42 2097152 b f2 (u 0) (u d.nslots) = B1 := hB1
   rw [hB1u] at h42
-  have hA1l : A1.length = a.length := by rw [← hA1]; simp [bset]
-  have la : 12 < a.length := by omega
-  have gA1 : bget A1 1 = 0 := by rw [← hA1]; simp [BufL.bget_bset, la, h1]
-  have gA2 : bget A1 2 = u d.npw := by rw [← hA1]; simp [BufL.bget_bset, la]; omega
-  have gA6 : bget A1 6 = u d.nslots := by rw [← hA1]; simp [BufL.bget_bset, la]; omega
-  have gA12 : bget A1 12 = u (i + 6) := by rw [← hA1, ← u_add]; simp [BufL.bget_bset, la]; rfl
-  have gA13 : bget A1 13 = u ps.length := by rw [← hA1]; simp [BufL.bget_bset, h13]
   let W : WCx := ⟨x, T1, ps, rs, K, d.npw, none, ids, by have := hT.2.2.2.2; omega⟩
-  have hPre : Pre W A1 B1 c (i + 6) := by
+  have hPre : Pre W a B1 c i0 := by
     refine ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hc, ?_, by simp [W, hKl]; omega, by simp [W, hKl]; omega,
       hK2, hx40, by omega⟩
     · exact gA1
     · exact gA2
-    · show bget A1 6 = u K.length; rw [hKl]; exact gA6
+    · show bget a 6 = u K.length; rw [hKl]; exact gA6
     · exact gA12
     · exact gA13
     · show 2 * K.length ≤ B1.length; rw [hKl, h42.1]; omega
@@ -361,97 +323,33 @@ theorem o38_ok {x s f v a b c t h : Buf} {ids : List Bool} {ps rs : List (List N
     · intro q hq; change q < K.length at hq; change B1.getD q 0 = u (K.getD q 0); rw [hKl] at hq
       rw [h42.2, ite_eq_left ⟨by omega, by omega⟩, ite_eq_left hq, hKv q hq, u_toNat_self]
     · exact rt_of' _ hT.1 hd (by omega) hE1
-  have hxb : x.drop (i + 6) = d.body.ser ++ ([21] ++ rest) := by
-    have := drop_hdr (x := x) (i := i) (hdr := [20, d.id.toUInt64, d.npw.toUInt64, d.nslots.toUInt64, d.kind.toUInt64,
-      d.nres.toUInt64]) (l := d.body.ser) (rest := [21] ++ rest) (by rw [hx]; simp [DefA.ser]) rfl
-    simpa using this
-  have hq : bget (o35 x A1 B1 c T1 0).1 1 ≠ 1 := by
-    intro hq; rw [ite_eq_left (by rw [hq]; rfl)] at hO; subst hO; exact hok hq
-  rw [ite_eq_right (by rw [beq_iff_eq]; exact hq)] at hO
   obtain ⟨ks, hroot, hpost⟩ := o35_ok (W := W) rfl hPre wb hxb hq
-  revert hO hpost; generalize o35 x A1 B1 c T1 0 = Q; obtain ⟨s3, f3, v3⟩ := Q; intro hO hpost
+  refine ⟨hpost.1, fun hr => ⟨_, rfl, ?_⟩⟩
+  revert hr hpost; generalize o35 x a B1 c T1 0 = Q; obtain ⟨s3, f3, v3⟩ := Q; intro hpost hr
   obtain ⟨p1, p2, p3, p4, p7, p13, pf, pK, pf2, pv, pvv, pkl, pk1⟩ := hpost
-  dsimp only at hO p1 p2 p3 p4 p7 p13 pf pK pf2 pv pvv
-  have hj : bget x (u (i + 6 + d.body.ser.length)) = 21 := by
-    rw [show i + 6 + d.body.ser.length = i + (6 + d.body.ser.length) by omega, xw hx (by simp [DefA.ser]; omega) (by omega)]
-    simp only [DefA.ser, List.append_assoc]
-    rw [show 6 + d.body.ser.length = [(20 : UInt64), d.id.toUInt64, d.npw.toUInt64, d.nslots.toUInt64, d.kind.toUInt64,
-      d.nres.toUInt64].length + (d.body.ser.length + 0) from rfl, BufL.getD_app_right _ _ _, BufL.getD_app_right _ _ _]; rfl
-  rw [p3, hj, ite_eq_left (by decide), p7, u_beq (by omega) wr] at hO
-  have hr : ks.length = d.nres := by
-    rcases Nat.lt_or_ge 0 1 with _ | _
-    · by_cases hr : ks.length = d.nres
-      · exact hr
-      · rw [ite_eq_right (by simp [hr])] at hO; subst hO; exact absurd (e5 p1) hok
-    · omega
-  rw [ite_eq_left (by simp [hr])] at hO
-  subst hO
+  dsimp only at hr p1 p2 p3 p4 p7 p13 pf pK pf2 pv pvv ⊢
+  have hr : ks.length = d.nres := by rw [p7] at hr; exact (u_inj (by omega) (by omega)).1 hr
   have hroot' : rootR ⟨ps, rs, K, d.npw, none, ids⟩ (List.replicate d.nslots false) d.body = some ks := by
     have := hroot
     change rootR ⟨ps, rs, K, d.npw, none, ids⟩ (List.replicate K.length false) d.body = some ks at this
     rw [hKl] at this; exact this
-  refine ⟨K, ks, ?_, hK2, ?_⟩
+  refine ⟨K, ks, ?_, hK2, p1, p2, p3, p4, p13, pf, pv, ?_⟩
   · rw [defOk_eq ids ps rs K d hKl (by omega), hroot']; simp [hr]
   have hPl : (K.take d.npw).length = d.npw := by simp; omega
   have h2 := tab2 hT hd (P := K.take d.npw) (R := ks) (by omega) (by omega)
-    (fun k hk => hK2 k (List.mem_of_mem_take hk)) pk1 f2 f3 v3 (isId d)
+    (fun k hk => hK2 k (List.mem_of_mem_take hk)) pk1 fk f3 v3 (isId d)
     (fun q hq => by
       rw [hPl] at hq
       have := pK q (by show q < K.length; omega)
       rw [this]; simp [List.getD_eq_getElem?_getD, hq]; rfl)
     pvv
   rw [hPl, hr, hT1u] at h2
-  dsimp only
-  refine ⟨by simp; omega, by simp; omega, ?_, ?_, ?_, by simp; omega, pf, pv, hx40, h2⟩
-  · rw [BufL.bget_bset, ite_eq_right (by simp), BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
-    show u (i + 6 + d.body.ser.length) + u 1 = _
-    rw [u_add, show i + 6 + d.body.ser.length + 1 = i + d.ser.length by simp [DefA.ser]; omega]
-  · rw [BufL.bget_bset, ite_eq_right (by simp), BufL.bget_bset, ite_eq_right (by simp)]; exact p4
-  · rw [BufL.bget_bset, ite_eq_left ⟨rfl, by simp; omega⟩]
-    show u ps.length + u 1 = _
-    rw [u_add]; simp only [List.length_append, List.length_singleton]
-
-
+  exact h2
 
 end OwnP
 
-/- [OwnP30] the program loop `o39` and the stage `o41`: an accepted AST of WF defs is `LinearK`. -/
 namespace OwnP
-open C OwnSpec ParSpec
-
-theorem o39_ok (w : Buf) : ∀ (ds : List DefA) (n : Nat) (x s f v a b c t : Buf) (ids : List Bool) (ps rs : List (List Nat)) (i : Nat),
-    VInv x ids ps rs a b c t i → x.drop i = ds.flatMap DefA.ser → (∀ d ∈ ds, WFD d) → o39 n x s f v a b c t w = 1 →
-    ∃ Ks, progI ids ps rs Ks ds = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2
-  | _, 0, x, s, f, v, a, b, c, t, ids, ps, rs, i, _, _, _, h => by simp [o39] at h
-  | [], n + 1, x, s, f, v, a, b, c, t, ids, ps, rs, i, hI, hx, _, _ => ⟨[], by simp [progI], by simp⟩
-  | d :: ds, n + 1, x, s, f, v, a, b, c, t, ids, ps, rs, i, hI, hx, hw, h => by
-    have hI' := hI
-    obtain ⟨hl, -, h0, h1, -, -, -, -, hx40, -⟩ := hI'
-    have hx' : x.drop i = d.ser ++ ds.flatMap DefA.ser := by rw [hx]; simp
-    have hxl := drop_len hx' (by simp [DefA.ser])
-    have hi : i < x.length := by simp [DefA.ser] at hxl; omega
-    have x0 : bget x (u i) = 20 := by
-      rw [show i = i + 0 from rfl, xw hx' (by simp [DefA.ser]) (by omega)]; simp [DefA.ser]
-    rw [o39] at h
-    simp only [h0, h1, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false,
-      bsize_u, u_lt' (show i < 2 ^ 64 by omega) (show x.length < 2 ^ 64 by omega), hi, ite_true, x0,
-      show ((20 : UInt64) == 20) = true from rfl] at h
-    generalize hO : o38 x s f v a b c t w = O at h
-    have hok : bget O.2.2.2.1 1 ≠ 1 := by
-      intro he; revert h; rcases n with _ | n
-      · simp [o39]
-      · rw [o39]; simp only [he, beq_self_eq_true, ite_true]; split
-        · decide
-        · rename_i hk; exact fun e => hk (beq_iff_eq.2 e)
-    obtain ⟨K, R, hd, hK, hI2⟩ := o38_ok (rest := ds.flatMap DefA.ser) hI hx' (hw d (by simp)) (by rw [hO]; exact hok)
-    rw [hO] at hI2
-    obtain ⟨Ks, hp, hk⟩ := o39_ok w ds n x O.1 O.2.1 O.2.2.1 O.2.2.2.1 O.2.2.2.2.1 O.2.2.2.2.2.1 O.2.2.2.2.2.2 _ _ _ _ hI2
-      (by rw [← List.drop_drop, hx', List.drop_left]) (fun d' hd' => hw d' (by simp [hd'])) h
-    refine ⟨K :: Ks, ?_, ?_⟩
-    · simp only [progI, hd]; exact hp
-    · intro K' hK'; simp at hK'; rcases hK' with rfl | hK'
-      · exact hK
-      · exact hk K' hK'
+open C
 
 theorem o40_16 : o40 64 bnew 16 = List.replicate 16 0 := by decide
 
@@ -459,44 +357,5 @@ theorem t0_len : (o40 8192 bnew 8192).length = 8192 := by
   obtain ⟨h1, h2, -⟩ := o40_ge 8192 bnew 8192 (by omega) (by simp [bnew]) (by simp [bnew])
   simp only [bnew, List.length_nil] at h1 h2
   show (o40 8192 [] (u 8192)).length = 8192; omega
-
-/-- the runs `o47`: accepted (1) means that one run accepted; when the fuel is used up, the answer is 0 (refused) -/
-theorem o47_run (x : Buf) : ∀ (n : Nat) (h : Buf), o47 n x h = 1 → ∃ w, bget (o48 x w) 0 = 1
-  | 0, _, e => absurd e (by simp [o47])
-  | n + 1, h, e => by
-    rw [o47] at e
-    split at e
-    · exact ⟨h, e⟩
-    · exact o47_run x n _ e
-
-/-- **soundness of the ownership stage**: an AST of WF defs that `o41` accepts is linear, with slot kinds ≤ 2 -/
-theorem o41_sound (p : List DefA) (hw : ∀ d ∈ p, WFD d) (hlen : (serialize p).length < 2 ^ 64)
-    (h : o41 (serialize p) ≠ []) :
-    ∃ Ks, progOk [] [] Ks p = true ∧ ∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2 := by
-  unfold o41 at h
-  generalize hr : (if bget (serialize p) 0 == 2 then (if bsize (serialize p) < 1099511627776 then
-    o47 1000 (serialize p) bnew else 0) else 0) = r at h
-  have hr1 : r = 1 := by
-    rcases Nat.lt_or_ge 0 1 with _ | _
-    · by_cases e : r = 1
-      · exact e
-      · exact absurd (by simp only [beq_iff_eq, e, ite_false]; rfl) h
-    · omega
-  subst hr1
-  have hx0 : bget (serialize p) 0 = 2 := by simp [serialize, bget]
-  rw [hx0] at hr; simp only [beq_self_eq_true, ite_true] at hr
-  have c40 : (bsize (serialize p) < (1099511627776 : UInt64)) = ((serialize p).length < 2 ^ 40) := by
-    rw [bsize_u]; exact u_lt' (b := 1099511627776) hlen (by omega)
-  have hsz : (serialize p).length < 2 ^ 40 := by
-    rcases Nat.lt_or_ge (serialize p).length (2 ^ 40) with e | e
-    · exact e
-    · simp only [c40, show ¬ (serialize p).length < 2 ^ 40 by omega, ↓reduceIte] at hr; exact absurd hr (by decide)
-  simp only [c40, hsz, ↓reduceIte] at hr
-  obtain ⟨w, hr⟩ := o47_run _ _ _ hr
-  rw [o48, show ∀ k : UInt64, bget (bpush bnew k) 0 = k from fun _ => rfl] at hr
-  refine o39_ok w p _ _ _ _ _ _ _ _ _ [] [] [] 1 ?_ (by simp [serialize]) hw hr
-  refine ⟨?_, ?_, ?_, ?_, ?_, by simp, by simp [bnew], by simp [bnew], hsz, ⟨rfl, by rw [t0_len]; omega, by rw [t0_len]; simp,
-    fun c hc => by simp at hc, rfl⟩⟩
-  all_goals rw [o40_16]; decide
 
 end OwnP
