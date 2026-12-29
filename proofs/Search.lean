@@ -44,8 +44,8 @@ def Past (t : Nat) (w : Mem) (c : Cells) (w' : Mem) (c' : Cells) : Prop :=
 theorem Past.trans {t a b c d e f} (h : Past t a b c d) (h' : Past t c d e f) : Past t a b e f := ⟨fun i h1 h2 h3 h4 h5 h6 => (h'.1 i h1 h2 h3 h4 h5 h6).trans (h.1 i h1 h2 h3 h4 h5 h6), fun i hi => (h'.2 i hi).trans (h.2 i hi)⟩
 theorem still_calm : ∀ i ∈ still, i ∈ calm := by decide
 theorem Within.past {w c w' c'} (h : Within w c w' c') (t : Nat) : Past t w c w' c' := ⟨fun i h1 h2 h3 h4 h5 _ => h.1 i h1 h2 h3 h4 h5, fun i hi => h.2 i (List.mem_cons_of_mem _ (still_calm i hi))⟩
-def SeesStill (x : List UInt8) (c : Cells) : Prop := ∀ i : UInt64, i.toNat ∈ still → Drive.g x i = c i.toNat
-theorem Sees.still {x c} (h : Sees x c) : SeesStill x c := fun i hi => h i (still_calm _ hi)
+def SeesStill (x : List UInt8) (c : Cells) : Prop := ∀ i : UInt64, i.toNat ∈ eyes → Drive.g x i = c i.toNat
+theorem Sees.still {x c} (h : Sees x c) : SeesStill x c := h
 /-- the look at a path has ended -/
 def Ended (O : Outside) (L : Look) (M : Machine) (st : List UInt8) (cmd lim : UInt64) (v n : Nat) (out : State × List UInt8) (t : Nat) (s : State) (c : Cells) (r : Found × UInt64 × Cache) : Prop :=
   ∃ m ≤ n, ∃ s2 c2 x, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Reads L M s.drawn st cmd lim v r.2.2 s2.mem c2 ∧ Past t s.mem c s2.mem c2 ∧ SeesStill x c2 ∧ match r.1 with
@@ -87,7 +87,7 @@ theorem Reads.past {L M d st cmd lim v C w c w' c' t} (K : L.Ok) (hv : (heads M.
   refine ⟨h.fixed.stay K hv q, by rw [W.2 7 (by decide)]; exact h.long, h.room, ?_, by rw [W.2 9 (by decide)]; exact h.nine, by rw [W.2 11 (by decide)]; exact h.most, by rw [W.2 16 (by decide)]; exact h.vol, by rw [W.2 25 (by decide)]; exact h.dev, by rw [W.2 24 (by decide)]; exact h.ends, h.rel.stay e⟩
   rw [slice_congr (w := w) fun i i1 i2 => q.1 i (.inr (by simp only [ST, FONT, EV] at *; omega))]; exact h.state
 theorem seesStill (c c' : Cells) (v : List UInt8) (h : ∀ i ∈ still, c' i = c i) : SeesStill (seen c v) c' := fun i hi => by
-  rw [g_seen _ _ _ (by have : ∀ j ∈ still, j < 48 := (by decide); exact this _ hi), h _ hi]
+  rw [g_seen _ _ _ (by have : ∀ j ∈ eyes, j < 48 := (by decide); exact this _ hi), h _ (by have : ∀ j ∈ eyes, j ∈ still := (by decide); exact this _ hi)]
 theorem g3' {w w' : Mem} (h : Keep w w') (n : Nat) (hn : n ≤ 2097152) : slice w' OUT n = slice w OUT n := h _ _ (by decide) (.inl (by simp only [OUT, CELLS]; omega))
 /-- **a directory**: `list` makes a text of the entries -/
 theorem listed_ok {O L M st cmd lim v n out s c x ca t l C} (K : L.Ok) (R : Ours O) (hv : (heads M.vols).length ≤ 1000) (ht : Place t) (H : Holds s.mem c) (Rd : Reads L M s.drawn st cmd lim v C s.mem c) (S : SeesStill x c) (h10 : c 10 = ca) (h14 : (c 14).toNat = t) (h13 : (c 13).toNat ≤ 1048576)
