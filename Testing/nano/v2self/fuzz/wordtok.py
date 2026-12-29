@@ -34,8 +34,8 @@ def programs():
     for t in O:   # `sepBy(`, `s!`, `by?` ..: the same sign directly after the name of a def and of a variable
         w = re.match(r"[\w']+", t).group(); r = t[len(w):]
         for e in (f"{w}{r}b)", f"{w}{r}b", f"{w} {r}b)", f"{w}{r}"): L += [("?", f"{t} def {e}", f"def {w} (x : UInt64) : UInt64 := x * 3\n" + g(e)), ("?", f"{t} let {e}", g(f"let {w} := a; {e}")), ("?", f"{t} declared", f"def {w}{r}x : UInt64) : UInt64 := x\n" + g(f"{w} a"))]
-    # W: a token without spaces around it; `~~~`, `-`, `!` are what may follow and be swallowed
-    Y = sorted({t for t in p.stdout.split("\n") if t and not re.match(r"[A-Za-z_]", t)}); assert {"<-", ":=~", "%["} <= set(Y), Y
+    # a token without spaces around it (`/-` and `#exit` would hide the programs after them from Lean); `~~~`, `-`, `!` are what may follow and be swallowed
+    Y = sorted({t for t in p.stdout.split("\n") if t and not re.match(r"[A-Za-z_]|/-|#exit", t)}); assert {"<-", ":=~", "%["} <= set(Y), Y
     for t in Y:
         for e in (f"a{t}b", f"if a{t}b then 1 else 2", f"if a{t}3 then 1 else 2", f"let x {t}~a; x", f"let x : UInt64 {t}~a; x", f"let x :={t}a; x", f"(let (x, y) := (a{t}, b); x - y)", f"if {t}a < b then 1 else 2", f"let p : P := ⟨a, b⟩; p{t}x"):
             L.append(("?", f"symbol {e}", g(e, "structure P where\n  x : UInt64\n  y : UInt64\n")))
