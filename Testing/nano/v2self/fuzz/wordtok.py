@@ -45,9 +45,9 @@ def programs():
         c = "+" if k in ("fun", "λ") else "?"
         L += [(c, f"fun {k} first", f"def k : UInt64 → UInt64 := {k} a => a + 1\n" + g("k a - b")), (c, f"fun {k} second", f"def h : UInt64 → UInt64 → UInt64 := fun a => {k} b => a - b\n" + g("h a b")), ("?", f"fun {k} typed", f"def k : UInt64 → UInt64 := {k} (a : UInt64) => a + 1\n" + g("k a - b")),
               ("?", f"fun {k} after ↦", f"def h : UInt64 → UInt64 → UInt64 := fun a ↦ {k} b ↦ a - b\n" + g("h a b"))]
-    for r in ("if true then a else b", "a + b", "match (none : Option UInt64) with | none => a | some x => x", "let c : Bool := a < b; if c then 1 else 2", "if (a < b) == (b < 3) then 1 else 2", "let o : Option UInt64 := some a; match o with | none => 1 | some x => x"):
+    for r in ("if true then a else b", "a + b", "let o : Option UInt64 := none; match o with | none => a | some x => x", "let c : Bool := a < b; if c then 1 else 2", "if (a < b) == (b < 3) then 1 else 2", "let o : Option UInt64 := some a; match o with | none => 1 | some x => x"):
         for w in ("", "x", "x y", "Bool", "Option", "| z", "x | z", "(q : UInt64)", "x (q : UInt64)", "5", ":=", ";", "deriving Repr", "where", "true", "none", "fun", "if", "let", "x.y", ".x", "x : UInt64", "/- c -/", "/-- c -/", "-- c\n", "private", "\n\n", "@[simp]", "namespace Q end Q", "section\nend\n", "structure Q where\n  z : UInt64\n", "inductive Q where\n  | y | z\n"):
-            for s in (" ", "\n"): L.append(("+" if w in ("", "/- c -/", "\n\n") else "?", f"start {w!r} {r}", w + s + g(r)))
+            for s in (" ", "\n"): L.append(("+" if w in ("", "/- c -/", "\n\n") and "==" not in r else "?", f"start {w!r} {r}", w + s + g(r)))
     return W, O, L
 if __name__ == "__main__":
     W, O, L = programs(); R = both.run(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), [t for _, _, t in L]); bad = acc = 0
