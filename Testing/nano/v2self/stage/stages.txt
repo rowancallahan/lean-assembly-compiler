@@ -1100,10 +1100,10 @@ b2d72bdfe151 kw_probe/p52 lexer
 90d4e8c1c621 kw_probe/p520 fun
 677425526c76 kw_probe/p521 fun
 9fe4487a999c kw_probe/p522 types
-1791b1a10c71 kw_probe/p523 fun
+1791b1a10c71 kw_probe/p523 types
 a70353f8b99d kw_probe/p524 types
 8f2987769e63 kw_probe/p525 types
-bd9acfa5a463 kw_probe/p526 fun
+bd9acfa5a463 kw_probe/p526 types
 0e8c8a77d22f kw_probe/p527 types
 016c08ec203a kw_probe/p528 dots
 35c110c8b459 kw_probe/p529 dots
@@ -2861,7 +2861,7 @@ c67f798d4f2d prop_probe/p217 types
 0279447399b8 prop_probe/p218 types
 b03f0179be16 prop_probe/p219 types
 068523555bca prop_probe/p220 types
-1aa0de2fb04a prop_probe/p221 fun
+1aa0de2fb04a prop_probe/p221 types
 bc82758032d8 prop_probe/p222 types
 c1a3105b1b54 prop_probe/p223 types
 242e3d227b2b prop_probe/p224 parser
@@ -2884,7 +2884,7 @@ c124704fc18f prop_probe/p241 types
 3c5c657c8290 prop_probe/p243 types
 96b1f9817787 prop_probe/p244 types
 e19a21c0783f prop_probe/p245 types
-2290b20c3be9 prop_probe/p246 fun
+2290b20c3be9 prop_probe/p246 value
 2b5ab320c7c7 prop_probe/p247 cond
 01fb96064045 prop_probe/p248 value
 e6bd29d8993a prop_probe/p249 parser
@@ -2892,9 +2892,9 @@ e6bd29d8993a prop_probe/p249 parser
 3cc5b743c769 prop_probe/p251 cond
 7b691ca043f1 prop_probe/p252 fun
 704af79452ff prop_probe/p253 types
-676beb79a95a prop_probe/p254 fun
+676beb79a95a prop_probe/p254 cond
 487da6a3cb10 prop_probe/p255 types
-e80f89023abe prop_probe/p256 fun
+e80f89023abe prop_probe/p256 cond
 6d971d4a5425 prop_probe/p259 types
 3f686431c7ac prop_probe/p260 types
 e19e659368b8 prop_probe/p267 match
@@ -3691,7 +3691,7 @@ cfe2905b3664 widen_probe/p187 parser
 50f892741207 widen_probe/p188 fun
 9046531a05cc widen_probe/p189 fun
 a679d433161d widen_probe/p190 parser
-565f4cccf531 widen_probe/p191 types
+565f4cccf531 widen_probe/p191 mixed
 eba469b04f96 widen_probe/p192 operator
 599ae2a9bab2 widen_probe/p193 parser
 0c9bb7fbadd6 widen_probe/p198 parser
