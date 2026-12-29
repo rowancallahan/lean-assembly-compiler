@@ -1,13 +1,15 @@
 *.bin
 *.olean
+*.pack
 *.x86
 __pycache__/
 cm/
 gate.json
-gate.pack
+gate_right.pack
 good.json
 many
 nanorun
 pool.json
 shim
 w/
+wrong_lean.json

@@ -7,6 +7,7 @@ known    the first findings, and the same in other places
 wordsym  tokens that are a word and a symbol (`clear%`, `sepBy(`, `s!`): the word as a name, the symbol right after it
 symbols  every symbol token of Lean, Unicode included, put in front of, behind, or for each token of the programs `small`
 own      each of nano's own words and symbols for, or in front of, each token; each token left out; neighbours exchanged
+near     each word and symbol of nano with one letter or byte changed (`structurf`, `Δ` for `λ`)
 spaces   one or two spaces taken out of the programs `wide`, every kind of neighbours
 numbers  every string of up to 3 characters (4: a smaller set) of `0123789xXbBoOeE._afF-'` as a number
 chars    a character put in, left out, exchanged at a random place of the programs `wide` (EVERY: how many, FROM: seed)
@@ -54,6 +55,29 @@ def own():
             for w in OWN: P.setdefault(b[:a] + w + b[z:], (x[0], w)); P.setdefault(b[:a] + w + " " + b[a:], ("in front of", x[0], w))
             if i + 1 < len(m): y = m[i + 1]; P.setdefault(b[:a] + y[0] + " " + x[0] + b[y.end():], (x[0], y[0], "exchanged"))
     return P
+def near():
+    P = {}; S = sorted(BASE["small"] + BASE["wide"], key=len); A = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_'"
+    for w in sorted({x[0] for b in S for x in toks(b) if x[0] in OWN and len(x[0]) > 1 and x[0].isascii() and x[0][0].isalpha()}):
+        V = {w[:i] + c + w[i + 1:] for i in range(len(w)) for c in (A[(A.index(w[i]) + 1) % 26 if w[i].islower() else (A.index(w[i]) + 1) % 64], w[i].swapcase(), "x")} | {w[:-1], w + "s", w + "'", w + "1", "x" + w, w[1:], w + w[-1], w[:-1] + w[-1] * 2} | {w[:8] + "x" * (len(w) - 8), w[:8]}
+        B = [b for b in S if any(x[0] == w for x in toks(b))][:4]
+        for v in V - {w, ""}:
+            for b in B:
+                P[re.sub(rf"(?<![\w'.]){re.escape(w)}(?![\w'])", v, b)] = f"{w}, {v}"; x = next(x for x in toks(b) if x[0] == w); P[b[:x.start()] + v + b[x.end():]] = f"{w}, {v}, once"
+    for c in sorted({c for b in S for c in b if ord(c) > 127}):
+        e = c.encode(); V = set()
+        for i in range(len(e)):
+            for k in range(256):
+                try: V.add((e[:i] + bytes([k]) + e[i + 1:]).decode())
+                except UnicodeDecodeError: pass
+        for v in V - {c}:
+            for b in [b for b in S if c in b][:2]: P[b.replace(c, v)] = f"{c}, {v!r}"
+    for t in ("&&&", "|||", "<<<", ">>>", "^^^", "~~~", ":=", "=>", "==", "!=", "&&", "||", "<|", "|>", "<=", ">=", "@[inline]", "=~"):
+        B = [b for b in S if any(x[0] == t for x in toks(b)) or t in b][:4]
+        for i in range(len(t)):
+            for c in "!$%&'*+-./:<=>?@^|~aA0_ ()[]{},;\\#`\"":
+                for v in (t[:i] + c + t[i + 1:], t[:i] + t[i + 1:], t[:i] + c + t[i:]):
+                    for b in B: P[b.replace(t, v, 1)] = f"{t}, {v}"
+    return P
 def spaces():
     P = {}
     for b in BASE["small"] + BASE["wide"]:
@@ -95,10 +119,10 @@ def known():
 def part(f, every=1, first=0):
     if f == "words": return words()
     P = chars(every, first) if f == "chars" else globals()[f](); L = [p for p in P if p not in SAME][0 if f == "chars" else first::1 if f == "chars" else every]; return judge(f, L, [P[p] for p in L])
-SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own spaces numbers chars".split()
+SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym symbols own near spaces numbers chars".split()
 if __name__ == "__main__":
     a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS, __doc__; seed = int(os.environ.get("SEED", 1))
-    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
+    if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("symbols", 97), ("own", 211), ("near", 5), ("spaces", 7), ("numbers", 23)) if part(f, e, seed % e)] + (["chars"] if part("chars", 6000, seed) else [])
     elif a == "full": bad = [f for f in PARTS[:-1] if part(f)] + (["chars"] if part("chars", 100000, seed) else [])
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []
     print("lexgen: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(1 if bad else 0)
