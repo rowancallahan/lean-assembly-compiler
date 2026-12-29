@@ -11,7 +11,7 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 | `start/entry.S` | the same, by way of `start/efi.c` | the owner of both repositories | Apache-2.0 there | the tables, AVX and the change to them, now in assembly; the gate is new |
 | `start/boot.c`, `start/find.h` | nano, `Testing/programs/uefi/boot.c` and `drivers/drivers.c`, 5850fd92 | the owner of both repositories | Apache-2.0 there | kept: the memory window (`t0`, `take`, `setup`, `run`), the loop around `fat`; new: raw sectors and picture through the firmware |
 
-`nano/once.lean`, `nano/tree.lean`, `nano/drive.lean`, `nano/swap.lean`, `start/base.h`, `start/base.lean`, `spec/Find.lean`, `code/Grow.lean`, `code/{Part,Sem86,Bytes,Calls86,System,Image}.lean` and `code/*_room.txt` are new. `nano/path.lean` is new; what it does was C in `start/boot.c`, after nano's.
+`nano/once.lean`, `nano/tree.lean`, `nano/drive.lean`, `nano/swap.lean`, `start/base.h`, `start/base.lean`, `spec/Find.lean`, `code/Grow.lean`, `code/{Part,Sem86,Bytes,Calls86,System,Image,Meets}.lean` and `code/*_room.txt` are new. `nano/path.lean` is new; what it does was C in `start/boot.c`, after nano's.
 
 Do not use commit a8627340: a test script had written planted mistakes into its `nano/dir.lean` and `nano/step.lean`. 83b9afb0 repairs it.
 
