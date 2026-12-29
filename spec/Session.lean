@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Tools
+import Hex
+import Sha256
 /-! # The specification: what must be on the screen after any keys, for any disk
 Read top to bottom: keys -> a command -> its output -> lines -> cells -> pixels. Definitions only, no theorem.
-Not in this file: what the six tools do. Those are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
+Not in this file: what the tools do. `hex` is in Hex.lean, `sha256sum` in Sha256.lean; the others are `Tool.cat.spec`, .. in nano's `Testing/programs/cli/proofs/cat.lean`, .., 6 to 20 lines each, with the theorems that the programs do that. -/
 
 abbrev Text := List UInt8
 /-- the character of a pressed key: 13 is Enter, 8 is Backspace, 6 and 2 are Ctrl-F and Ctrl-B -/
@@ -68,9 +70,10 @@ def parse (l : Text) : Option (List Command) :=
 /-- What a tool is given: its words, files, and a text; and what it answers: a status and its output. -/
 abbrev Tool := List Text → List Text → Text → UInt8 × Text
 def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
-  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec)]
+  (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "tail", Tool.tail.spec), (txt "wc", Tool.wc.spec),
+  (txt "hex", Hex.spec), (txt "sha256sum", Fips.spec)]
 def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
-def sayTools : Text := txt ": no such tool; there are cat echo find grep head ls sort tail wc"
+def sayTools : Text := txt ": no such tool; there are cat echo find grep head hex ls sha256sum sort tail wc"
 def sayFile : Text := txt ": not there, there twice, damaged or slow; several disks: 1:/PATH"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
 def sayBig : Text := txt ": more than 900000 bytes, or for sort 100000 lines"

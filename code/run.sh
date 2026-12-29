@@ -10,9 +10,9 @@ P=$(lean --print-prefix); export PATH=$P/bin:$PATH ELAN_TOOLCHAIN=$(cat "$G/lean
 export LEAN_PATH=$D:$G/.lake/build/lib/lean:$P/lib/lean
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"; { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } > "$D/Tools.lean"      # the same definitions, but nano's own copy of its prelude
 own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2>&1 || { tail -20 $1.log; echo "BAD  $1"; exit 1; }; }
-cp "$H"/{Same,Space,Grow}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap}.lean "$D/"; cd "$D"; for f in Same Space Grow Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap; do own $f; done; cd "$H"
+cp "$H"/{Same,Space,Grow}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum}.lean "$D/"; cd "$D"; for f in Same Space Grow Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum; do own $f; done; cd "$H"
 one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
-  case $p in list) N=Entries I=ProgramList;; step|pixels|path|dir|fat|once|tree|drive|swap) N=${p^} I=Program${p^};; *) N=Tool.$p I=Tools;; esac
+  case $p in list) N=Entries I=ProgramList;; step|pixels|path|dir|fat|once|tree|drive|swap) N=${p^} I=Program${p^};; hex|sha256sum) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
   if [ $p = step ] || [ $p = drive ]; then export NANO_TEXT=skip; S=_if_read A="(text : ExprSpec.emitXs NanoUser.nano.src = .ok NanoUser.nano.table) " B=" text"; else S= A= B=; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
   echo $N > "$D/$p.d/name"; cat > "$D/$p.lean" <<X
@@ -34,7 +34,7 @@ open ExprSpec NanoMain Proven.Top Proven.Top.Alloc in
 theorem runs (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (correct : CompileCorrectLoaded machine executable writable compile)
     (space : ∀ c x, compile (SrcC.mk NanoUser.nano.src) = some c → memoryNeeded c x = spaceC NanoUser.nano.src x)
     (code : CompiledA) (input : List UInt8) (small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20')) (start : machine.State) (call : Call) (compiled : compile (SrcC.mk NanoUser.nano.src) = some code) (started : StartCorrect machine start call code.code input)
-    (mapped : LoaderMaps executable writable start call code.code) (memory : 33554807 ≤ call.workLength) (fits : ($N.m input).length ≤ call.outputLength) : ∃ finish, Finishes machine start call ($N.m input) finish :=
+    (mapped : LoaderMaps executable writable start call code.code) (memory : 33555255 ≤ call.workLength) (fits : ($N.m input).length ≤ call.outputLength) : ∃ finish, Finishes machine start call ($N.m input) finish :=
   code_computes machine executable writable compile correct code input start call ⟨compiled, ${p}_fits input small, started, mapped, by rw [space _ _ compiled]; exact Nat.le_trans (NanoUser.nano.work_memory input) (Nat.le_trans (by decide) memory), fits⟩
 #print axioms runs
 Y
@@ -45,4 +45,4 @@ X
   grep -qx "'code_computes' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: code computes $N.m$([ -z "$B" ] || echo ', if nano reads the text as this program')$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$H/${p}_room.txt" ] || echo ', no list gets over the limit') [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep dir tree swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

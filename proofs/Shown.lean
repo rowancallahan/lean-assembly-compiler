@@ -84,13 +84,13 @@ theorem fit_weight (s : Screen) (hs : 0 < s.cols) (hc : s.cols ≤ 253) (N : Nat
       rw [typed_len _ this]; simp only [List.length_append, show (txt " more lines, ").length = 13 by decide, show (txt " bytes: Ctrl-F").length = 14 by decide]; omega
 /-- what `run` can give: a short error, or an output within the limit and short words about statuses -/
 theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, ∀ f, (meant f c).tool.length ≤ W ∧ (∀ w ∈ (meant f c).args, w.length ≤ W) ∧ ∀ p, (meant f c).file = some p → p.length ≤ W) : ∀ before : Option Text, (before.getD []).length ≤ limit →
-    match run D before cs with | .error e => e.length ≤ W + 65 | .ok (out, said) => out.length ≤ limit ∧ said.length ≤ 10 * cs.length := by
-  have k : sayTools.length = 65 ∧ sayFile.length = 65 ∧ sayInput.length = 32 ∧ sayBig.length = 50 := by decide
+    match run D before cs with | .error e => e.length ≤ W + 79 | .ok (out, said) => out.length ≤ limit ∧ said.length ≤ 15 * cs.length := by
+  have k : sayTools.length = 79 ∧ sayFile.length = 65 ∧ sayInput.length = 32 ∧ sayBig.length = 50 := by decide
   have rd1 : ∀ room p e, _root_.read D room p = .error e → e.length ≤ p.length + 65 := by
     intro room p e h; unfold _root_.read at h; split at h
     · simp at h; subst h; simp; omega
     · split at h <;> simp at h; subst h; simp; omega
-  have fl : ∀ (l : List Text) room e, files D room l = .error e → (∀ w ∈ l, w.length ≤ W) → e.length ≤ W + 65 := by
+  have fl : ∀ (l : List Text) room e, files D room l = .error e → (∀ w ∈ l, w.length ≤ W) → e.length ≤ W + 79 := by
     intro l; induction l with
     | nil => intro room e h; simp [files] at h
     | cons w l ih =>
@@ -103,9 +103,9 @@ theorem run_sizes (D : Disk) (W : Nat) (cs : List Command) (hW : ∀ c ∈ cs, �
   | nil => intro before h; rw [run]; exact ⟨h, by simp⟩
   | cons c0 cs ih =>
     intro before h; rw [run_cons]; have hc := hW c0 (by simp) before.isNone; generalize meant before.isNone c0 = c at hc ⊢; obtain ⟨w1, w2, w3⟩ := hc
-    have err : ∀ e, run1 D before c = .error e → e.length ≤ W + 65 := by
+    have err : ∀ e, run1 D before c = .error e → e.length ≤ W + 79 := by
       intro e h; rw [run1_eq] at h
-      have r1 : ∀ inp, rest1 D inp c = .error e → e.length ≤ W + 65 := by
+      have r1 : ∀ inp, rest1 D inp c = .error e → e.length ≤ W + 79 := by
         intro inp h; unfold rest1 at h; split at h
         · rename_i e' h'; simp at h; subst h
           split at h'
@@ -289,7 +289,7 @@ theorem answer_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (hr :
     weight (answer s D l) ≤ 90000 := by
   have := run_sizes D 402 cs (fun c hc => meant_small c 400 (by decide) (hW c hc)) none (by simp)
   rw [← answered_eq s D l cs h]
-  have msg : ∀ e : Text, e.length ≤ 2010 → weight [.message e] ≤ 16082 := fun e he => by
+  have msg : ∀ e : Text, e.length ≤ 3010 → weight [.message e] ≤ 24082 := fun e he => by
     have := draw_short e 0; simp only [weight, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Line.cells]; omega
   cases hR : run D none cs with
   | error e => rw [hR] at this; exact Nat.le_trans (msg e (by omega)) (by decide)
@@ -298,7 +298,7 @@ theorem answer_weight (s : Screen) (hc : 45 ≤ s.cols ∧ s.cols ≤ 253) (hr :
     have o1 : out.length ≤ 900000 := o1
     simp only [answered, weight_append, List.nil_append]
     have a1 := fit_weight s (by omega) hc.2 900000 (outputLines [] out) (s.rows - (((Line.typed l).rows s).length + ((status said).flatMap (Line.rows s)).length + 2)) (by have := (sizes_eq out).2; omega) (by rw [(sizes_eq out).1]; exact o1) (by decide)
-    have a2 : weight (status said) ≤ 16082 := by
+    have a2 : weight (status said) ≤ 24082 := by
       unfold status; split
       · simp [weight]
       · exact msg _ (by rw [List.length_append, show (txt "status:").length = 7 by decide]; omega)

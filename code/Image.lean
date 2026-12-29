@@ -23,7 +23,7 @@ theorem spots_ok : ∀ (ps : List (List UInt8)) (a k : Nat) (h : k < ps.length),
       simp only [List.getElem_cons_succ] at hi ⊢; rw [List.flatMap_cons, get_right pl (by omega), ← e4 i hi]; congr 1; omega
 /-- **what is wanted of the font and the programs**: they fit -/
 structure Fits (font : List UInt8) (ps : List (List UInt8)) : Prop where
-  count : ps.length = 17
+  count : ps.length = 19
   small : font.length ≤ 65536
   all : (image font ps).length ≤ Code.W - START
 theorem g1 : TABLE - START = 8192 := rfl
@@ -41,13 +41,13 @@ theorem spots_len : ∀ (ps : List (List UInt8)) (a : Nat), (spots a ps).length 
 theorem le8_len (n : Nat) : (Code.le8 n).length = 8 := rfl
 theorem flat8 (l : List Nat) : (l.flatMap Code.le8).length = 8 * l.length := by induction l with | nil => rfl | cons a l ih => rw [List.flatMap_cons, List.length_append, ih, le8_len]; simp; omega
 def tables (font : List UInt8) (ps : List (List UInt8)) : List UInt8 := (spots PROGRAMS ps).flatMap Code.le8 ++ Code.le8 font.length
-theorem tables_len {font ps} (h : Fits font ps) : (tables font ps).length = 144 := by simp only [tables, List.length_append, flat8, spots_len, h.count, le8_len]
+theorem tables_len {font ps} (h : Fits font ps) : (tables font ps).length = 160 := by simp only [tables, List.length_append, flat8, spots_len, h.count, le8_len]
 section
 variable {font : List UInt8} {ps : List (List UInt8)} (h : Fits font ps)
 include h
 theorem in_base {i : Nat} (hi : i < (assemble (start ++ base)).length) : (image font ps).getD i 0 = (assemble (start ++ base)).getD i 0 := by
   unfold image; rw [get_left (by rw [pad_len _ _ base_len]; exact Nat.lt_of_lt_of_le hi base_len), get_pad hi]
-theorem in_tables {i : Nat} (hi : i < 144) : (image font ps).getD (TABLE - START + i) 0 = (tables font ps).getD i 0 := by
+theorem in_tables {i : Nat} (hi : i < 160) : (image font ps).getD (TABLE - START + i) 0 = (tables font ps).getD i 0 := by
   have := tables_len h
   unfold image; rw [get_right (pad_len _ _ base_len) (by omega), Nat.add_sub_cancel_left, get_left (by rw [pad_len _ _ (by change (tables font ps).length ≤ _; rw [this]; decide)]; exact Nat.lt_of_lt_of_le hi (by decide))]
   exact get_pad (by change i < (tables font ps).length; omega)
@@ -87,7 +87,7 @@ structure Entered (F : Firm) (font : List UInt8) (ps : List (List UInt8)) (s : X
   away : s.code F.gate = none
   first : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat START
 /-- the programs, as the base knows them -/
-noncomputable def progs (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (ps : List (List UInt8)) : Progs := ⟨fun k x => if k < 17 then semOf (src k) (comp k) x else none, fun k => UInt64.ofNat (spot ps k)⟩
+noncomputable def progs (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) (ps : List (List UInt8)) : Progs := ⟨fun k x => if k < 19 then semOf (src k) (comp k) x else none, fun k => UInt64.ofNat (spot ps k)⟩
 theorem place_bytes : ∀ (l : List Ins) (p : Nat) (B : List UInt8), B = (places p l).flatMap (fun x => x.2.bytes lab x.1) → ∀ x ∈ places p l, p ≤ x.1 ∧ x.1 - p + (x.2.bytes lab x.1).length ≤ B.length ∧ ∀ i (h : i < (x.2.bytes lab x.1).length), B.getD (x.1 - p + i) 0 = (x.2.bytes lab x.1)[i] := by
   intro l; induction l with
   | nil => intro p B _ x hx; cases hx
@@ -107,15 +107,15 @@ theorem flat_at (l : List Nat) : ∀ (k i : Nat), i < 8 → k < l.length → (l.
     | succ k => rw [List.flatMap_cons, get_right (le8_len a) (by omega), List.getD_cons_succ, ← ih k i hi (by simpa using h)]; exact congrArg (fun n => List.getD _ n 0) (by omega)
 theorem all_bytes : assemble (start ++ base) = (places START prog).flatMap (fun x => x.2.bytes lab x.1) := by
   rw [show start ++ base = prog by unfold prog; rfl]; exact congrArg (fun f => List.flatMap f (places START prog)) (funext fun ⟨p, i⟩ => rfl)
-theorem begin_of {F src comp font ps s} (h : Fits font ps) (made : ∀ k < 17, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (same : ∀ k (q : k < ps.length), ps[k] = (comp k).code) (E : Entered F font ps s) : Begin F (progs src comp ps) src comp font s := by
+theorem begin_of {F src comp font ps s} (h : Fits font ps) (made : ∀ k < 19, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (same : ∀ k (q : k < ps.length), ps[k] = (comp k).code) (E : Entered F font ps s) : Begin F (progs src comp ps) src comp font s := by
   have L := base_len; have n := h.count
-  have sp : ∀ k < 17, (UInt64.ofNat (spot ps k)).toNat = spot ps k := fun k q => un _ (by have := (in_program h (k := k) (by omega)).2.2.1; rw [g9] at this; exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) this) (by decide))
+  have sp : ∀ k < 19, (UInt64.ofNat (spot ps k)).toNat = spot ps k := fun k q => un _ (by have := (in_program h (k := k) (by omega)).2.2.1; rw [g9] at this; exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) this) (by decide))
   have md : ∀ a, TABLE ≤ a → a < PROGRAMS → memOf s a = (image font ps).getD (a - START) 0 := fun a a1 a2 => by
     unfold memOf; rw [if_pos (by simp only [LIMIT]; gap), E.data a a1 a2, Option.getD_some]
   have sl : ∀ (l : List UInt8) a, TABLE ≤ a → a + l.length ≤ PROGRAMS → (∀ i < l.length, (image font ps).getD (a - START + i) 0 = l.getD i 0) → Base.slice (memOf s) a l.length = l := fun l a a1 a2 g => by
     refine List.ext_getElem (by simp [Base.slice]) fun i i1 i2 => ?_
     simp only [Base.slice, List.getElem_map, List.getElem_range]; rw [md _ (by omega) (by omega), show a + i - START = a - START + i by gap, g i i2]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem i2]
-  have tb : ∀ k (q : k < 18), Base.slice (memOf s) (TABLE + 8 * k) 8 = Code.le8 ((spots PROGRAMS ps ++ [font.length]).getD k 0) := fun k q => by
+  have tb : ∀ k (q : k < 20), Base.slice (memOf s) (TABLE + 8 * k) 8 = Code.le8 ((spots PROGRAMS ps ++ [font.length]).getD k 0) := fun k q => by
     have e : tables font ps = (spots PROGRAMS ps ++ [font.length]).flatMap Code.le8 := by simp [tables]
     refine sl (Code.le8 _) _ (by omega) (by rw [le8_len]; gap) fun i i1 => ?_
     rw [le8_len] at i1; rw [show TABLE + 8 * k - START + i = TABLE - START + (8 * k + i) by gap, in_tables h (by omega), e]
@@ -137,7 +137,7 @@ theorem begin_of {F src comp font ps s} (h : Fits font ps) (made : ∀ k < 17, c
   · have w := in_program h (k := k) (by omega)
     refine lt _ (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) w.2.2.1) (by decide)) _ ((tb k (by omega)).trans ?_)
     rw [get_left (by rw [spots_len]; omega)]; rfl
-  · refine lt _ (Nat.lt_of_le_of_lt h.small (by decide)) _ ((tb 17 (by decide)).trans ?_)
+  · refine lt _ (Nat.lt_of_le_of_lt h.small (by decide)) _ ((tb 19 (by decide)).trans ?_)
     rw [get_right (by rw [spots_len, n]) (Nat.le_refl _)]; rfl
   · refine sl font FONTS (by decide) (by have := h.small; gap) fun i q => in_font h q
   · refine sl BLOCK_IO BLOCKS (by decide) (by decide) fun i q => ?_
@@ -155,7 +155,7 @@ structure Assumed (F : Firm) (sector : Nat → Nat → List UInt8) (w h : UInt8)
   letters : font.length = 95 * w.toNat * h.toNat
   fits : Fits (w :: h :: font) ps
   /-- the code is what nano's compiler, as a function in Lean, makes of the texts: nano's compiled compiler has made it, which is only tested -/
-  made : ∀ k < 17, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
+  made : ∀ k < 19, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
   same : ∀ k (q : k < ps.length), ps[k] = (comp k).code
   /-- what the texts mean -/
   meant : Meant src comp

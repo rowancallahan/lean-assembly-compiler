@@ -7,14 +7,14 @@ O = os.path.abspath(sys.argv[1]); NANO = os.path.abspath(sys.argv[2]); sys.path.
 from vm import VM, keys
 from gdb import Debugger
 import subprocess; assert subprocess.run(["mcopy", "-i", O + "/small.img", "::/EFI/BOOT/BOOTX64.EFI", "-"], check=True, capture_output=True).stdout == open(O + "/small.efi", "rb").read(), "small.img holds another .efi: run qemu.py"
-RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33554807      # x86K; the room in base.lean; the bound in code/run.sh
+RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33555255      # x86K; the room in base.lean; the bound in code/run.sh
 IMAGE = O + "/gen/small/image"      # of base.lean
-PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(17)]      # where programs begin: base.lean's table says it
+PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(19)]      # where programs begin: base.lean's table says it
 KEPT = (3, 7)      # rbx, rsp, as the debugger counts them
 code = {os.path.basename(f)[:-4]: open(f, "rb").read() for f in glob.glob(O + "/w/*.x86") if not f.endswith("/jx86.x86")}
 need = set(code) - {"swap"}      # swap: only for a screen that wants red first
 def press():      # each program once. One key at a time: the next when nothing has started for a while
-    for x in "ls | sort | head | tail | grep a | wc\ncat ok.txt\nfind\necho a\n":
+    for x in "ls | sort | head | tail | grep a | hex | sha256sum | wc\ncat ok.txt\nfind\necho a\n":
         while time.time() - last[0] < .3: time.sleep(.02)
         last[0] = time.time(); m.key(keys(x))
 gdb = O + "/gdb.sock"; os.path.exists(gdb) and os.remove(gdb)

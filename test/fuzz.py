@@ -33,9 +33,9 @@ def command(R, names):
     q = lambda s: f"'{s}'" if " " in s or R.random() < .1 else s
     word = lambda: q(R.choice(["foo", "bar", "a", "zz", "a  b", "", "\\", "[", "x" * R.randrange(60)]) or "''")
     def tool(first):
-        t = R.choice(["cat", "echo", "grep", "head", "sort", "tail", "wc", "ls", "find"]); o = {"tail": lambda: R.choice(["", "-n 3", "-n +4", "-c 20", "-c +9", "-n 0", "-n x"]), "ls": lambda: " ".join(q(R.choice(["", "/", "d", "d/", "d/e", "a", "a/", "x//", "nix"]) or "''") for _ in range(R.choice([0, 0, 1, 1, 2, 3]))), "cat": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1, 2, 3]))) if first or R.random() < .2 else "", "echo": lambda: " ".join(word() for _ in range(R.randrange(5))),
+        t = R.choice(["cat", "echo", "grep", "head", "sort", "tail", "wc", "ls", "find", "hex", "sha256sum"]); o = {"hex": lambda: R.choice([""] * 9 + ["x"]), "sha256sum": lambda: R.choice([""] * 9 + ["-c", "a b"]), "tail": lambda: R.choice(["", "-n 3", "-n +4", "-c 20", "-c +9", "-n 0", "-n x"]), "ls": lambda: " ".join(q(R.choice(["", "/", "d", "d/", "d/e", "a", "a/", "x//", "nix"]) or "''") for _ in range(R.choice([0, 0, 1, 1, 2, 3]))), "cat": lambda: " ".join(q(f()) for _ in range(R.choice([0, 1, 2, 3]))) if first or R.random() < .2 else "", "echo": lambda: " ".join(word() for _ in range(R.randrange(5))),
             "grep": lambda: " ".join(R.sample(["-v", "-c", "-i", "-n", "-x", "-q", "-F", "-Z", "--"], R.choice([0, 0, 1, 2]))) + " " + word(), "head": lambda: R.choice(["", "-n 3", "-c 20", "-n 0", "-n1", "-c x", "-n 100"]), "sort": lambda: R.choice(["", "-r", "-u", "-ru", "x"]), "wc": lambda: R.choice(["", "-l", "-w", "-c", "-lw", "-q"])}["ls" if t == "find" else t]()
-        t = R.choice([t] * 20 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "findx", "fin", "cat d/"]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
+        t = R.choice([t] * 20 + ["foo", "Cat", "catx", "ca", "echo2", "l", "lsx", "findx", "fin", "cat d/", "he", "hexx", "sha256su", "sha256sums", "sha256", "ha256sum", "tha256sum"]); return (f"{t} {o}" + (R.choice([" < ", " ", " "]) + q(f()) if first and t not in ("cat", "echo") or R.random() < .04 else "") + " " * R.choice([0, 0, 1])) if R.random() < .97 else R.choice(["", "<", "a <", "< a cat", "'"])
     n = R.choice([1, 1, 1, 2, 2, 3, 4]); return R.choice(["|", " | "]).join(tool(i == 0) for i in range(n))
 def case(i):
     R = random.Random(f"{SEED}/{i}"); bad = i % 3 > 0; names = ["a", "b.txt", "c"]; cols, rows = R.randrange(45, 100), R.randrange(16, 50); k = b""      # two of three are hostile
@@ -61,6 +61,11 @@ def limits():      # at the limit of 900000 bytes, and one more: a file, the fil
         (ok + 1, 0, "cat a nix"), (899999, 0, "sort -u < a | wc"), (800000, 0, "grep -n line < a | wc"), (800000, 0, "grep line < a | wc"), (ok, 0, "cat a | cat | cat"), (ok, 0, "sort < a | wc"), (ok - 1, 0, "sort < a | wc"): yield 60, 20, {"a": size(x), "b.txt": size(y), "c": b""}, c.encode() + b"\r"
     for lines, b in (100000, b"\n"), (100001, b"\n"), (100000, b"b\na\n"), (100001, b"b\na\n"), (450000, b"a\n"):      # `sort` takes 100000 lines, also with ten words, whose number is a 10 like the newline; and answers that get far too long
         for c in "sort a", "sort -r a", "sort " + "-r " * 10 + "< a", "cat a | sort -u | wc", "sort -n a | head", "grep -n a a": yield 60, 20, {"a": (b * lines)[:2 * lines if len(b) > 1 else lines]}, c.encode() + b"\r"
+def bytes_():      # `hex` and `sha256sum` for every length around a line and a block, each byte, and what is too long
+    R = random.Random(f"bytes {SEED}")
+    for n in [*range(20), *range(50, 70), *range(115, 132), 191, 192, 193, 255, 256, 257, 4095, 4096, 65535, 65536, 65537]: yield 80, 40, {"a": R.randbytes(n)}, b"sha256sum a\rhex a | tail -n 9\r"
+    yield 80, 40, {"a": bytes(range(256))}, b"hex a\rhex a | sha256sum\rcat a | hex | grep '^000[01f]0'\r"
+    for n in 192000, 192001, 900000, 900001: yield 80, 20, {"a": b"\xff" * n}, b"hex a | wc\rsha256sum a\r"
 def pictures(files, cols, rows, k):      # what the compiled programs show, before the first key and after each
     r = subprocess.run([O + "/host", O + "/w", files, str(cols), str(rows)], input=k, capture_output=True, timeout=60); z = 2 * rows * (cols + 2)
     assert r.returncode == 0 and len(r.stdout) == z * (len(k) + 1), (r.stderr, files, cols, rows, k); return [r.stdout[i:i + z] for i in range(0, len(r.stdout), z)]
@@ -115,7 +120,7 @@ def spec(cs):
     r = subprocess.run([O + "/spec"], input=q, capture_output=True, text=True); assert r.returncode == 0, r.stderr; return [list(map(int, l.split())) for l in r.stdout.split("\n")[:-1]]
 # the specification as a program: Lean's own compiler, much faster than its interpreter. Only made again if something in it is new
 def build():
-    lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Session": O, "Spec": H}; E = {**os.environ, "LEAN_PATH": L}
+    lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Hex": L, "Sha256": L, "Session": O, "Spec": H}; E = {**os.environ, "LEAN_PATH": L}
     s = open(L + "/Session.lean").read(); at = "def Line.size : "; assert s.count(at) == 1; s = s.replace(at, open(H + "/quick.lean").read() + at)
     if not os.path.exists(O + "/Session.lean") or open(O + "/Session.lean").read() != s: open(O + "/Session.lean", "w").write(s)
     if os.path.exists(O + "/spec") and all(os.path.getmtime(f"{d}/{m}.lean") < os.path.getmtime(O + "/spec") for m, d in src.items()): return
@@ -124,7 +129,7 @@ def build():
     subprocess.run([lean + "/leanc", "-o", O + "/spec", *(f"{O}/{m}.o" for m in src)], check=True)
 if __name__ == "__main__":
     build()
-    C = [case(i) for i in range(N)] + list(limits()) + list(tall()); N = len(C); J = os.cpu_count()
+    C = [case(i) for i in range(N)] + list(limits()) + list(tall()) + list(bytes_()); N = len(C); J = os.cpu_count()
     with ThreadPoolExecutor(2 * J) as p: b = [None] * N; parts = [p.submit(spec, C[j::J]) for j in range(J)]; a = list(p.map(ours, C)); parts = [q.result() for q in parts]
     for j in range(J): b[j::J] = parts[j]
     for c, x, y in zip(C, a, b):

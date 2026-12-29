@@ -46,7 +46,7 @@ def labels (l : List (Nat × Ins)) : List (Nat × Nat) := l.filterMap fun (p, i)
 def assemble (l : List Ins) : List UInt8 := let ps := places START l; let ls := labels ps; ps.flatMap fun (p, i) => i.bytes (fun n => (ls.lookup n).getD 0) p
 
 /-! ## Where things lie -/
-def TABLE : Nat := 0x80002000      -- made by the build: the places of the 17 programs, the length of the font, 8 bytes each
+def TABLE : Nat := 0x80002000      -- made by the build: the places of the 19 programs, the length of the font, 8 bytes each
 def BLOCKS : Nat := 0x80002100     -- two names of protocols of the firmware, 16 bytes each, and `STOP` for the screen
 def GRAPHICS : Nat := 0x80002110
 def WORD : Nat := 0x80002120
@@ -104,7 +104,7 @@ def start : List Ins := List.flatten [
   [.num 3 (W + 0x1300000), .ld 0 11 0x2404, .st 3 0 0, .shr 0 32, .cmpi 0 65537, .jcc atLeast stop, .st 11 128 0, .ld 1 11 0x2420], low 1, [.ld 0 11 0x2408, .shr 0 32, .shl 0 32, .or 0 1, .st 3 8 0, .cmpi 1 16385, .jcc atLeast stop, .shl 1 2, .st 11 120 1],
   [.ld 0 11 0x2318, .st 11 112 0, .ld 0 11 0x2320, .num 1 0xFFFFFFFF, .cmp 0 1, .jcc below 117, .mov 0 1, .lab 117, .ld 1 11 136, .shl 1 32, .or 0 1, .st 3 16 0],
   -- the font, and the first record: `drive`, on 384 bytes
-  [.num 12 FONTS, .num 13 (W + 0x1340000), .num 3 TABLE, .ld 14 3 136, .adr 10 118, .jmp move, .lab 118], vars,
+  [.num 12 FONTS, .num 13 (W + 0x1340000), .num 3 TABLE, .ld 14 3 152, .adr 10 118, .jmp move, .lab 118], vars,
   [.num 3 REC, .st 11 0 3, .num 0 (15 + 384 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
 /-- a and the length c, both below 2^32, lie in W? -/
 def inside (a c : Reg) : List Ins := [.mov 0 a, .add 0 c, .cmpi 0 (SIZE + 1), .jcc atLeast stop]
@@ -123,7 +123,7 @@ def base : List Ins := List.flatten [
   -- write the 8 bytes b c to a
   [.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
   -- run program a on b bytes
-  [.lab run, .cmpi 8 17, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 15, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .jr 9, .even, .lab back],
+  [.lab run, .cmpi 8 19, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 15, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .jr 9, .even, .lab back],
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 15, .jcc equal 204, .cmpi 7 0, .jcc equal 205, .cmpi 7 (4294967296 - 1), .jcc equal 206, .cmpi 7 (4294967296 - 2), .jcc equal 206, .cmpi 7 1, .jcc unequal stop, .cmpi 6 0, .jcc unequal stop],
   [.lab 205, .num 0 0, .st 3 0 0, .st 3 8 6, .jmp loop,  .lab 206, .num 0 1, .st 3 0 0, .num 0 0, .st 3 8 0, .jmp loop],
   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `drive`: its output are the next records
@@ -139,7 +139,7 @@ def base : List Ins := List.flatten [
   -- something is not as it must be: a word on the screen, and no more
   [.lab stop], vars, real 2 WORD, [.ld 1 11 88, .ld 0 11 80], gate 214, [.lab 215, .jmp 215]]
 /-- the programs, in the order of drive.lean's numbers -/
-def names : List String := ["step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir", "path", "list", "once", "tree", "drive", "swap"]
+def names : List String := ["step", "cat", "echo", "grep", "head", "sort", "wc", "tail", "fat", "pixels", "dir", "path", "list", "once", "tree", "drive", "swap", "hex", "sha256sum"]
 def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
 /-- the next multiple of 16 -/
 def up16 (n : Nat) : Nat := (n + 15) / 16 * 16
@@ -157,5 +157,5 @@ def main (a : List String) : IO Unit := do
   let [dir, font] := a | throw (.userError "base.lean CODEDIR FONT")
   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
   let font ← bytes font; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image font ps
-  assert! ps.length == 17 && font.length ≤ 65536 && font.length == 2 + 95 * (font.getD 0 0).toNat * (font.getD 1 0).toNat && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+  assert! ps.length == 19 && font.length ≤ 65536 && font.length == 2 + 95 * (font.getD 0 0).toNat * (font.getD 1 0).toNat && a.length ≤ Code.W - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
   (← IO.getStdout).write ⟨a.toArray⟩

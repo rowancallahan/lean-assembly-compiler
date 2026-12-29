@@ -11,7 +11,7 @@ def rest1 (D : Disk) (inp : Option Text) (c : Command) : Except Text (UInt8 × T
 theorem number_sort (n : Text) : number n = 5 ↔ n = txt "sort" := by
   constructor
   · intro h; have hm := ((lookup_eq n).2 (by rw [h]; decide)).1; simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with q | q | q | q | q | q | q <;> rw [q] at h ⊢ <;> revert h <;> decide +kernel
+    rcases hm with q | q | q | q | q | q | q | q | q <;> rw [q] at h ⊢ <;> revert h <;> decide +kernel
   · intro h; rw [h]; decide +kernel
 /-- only `sort` looks at its input -/
 theorem fits_eq (n : Text) (inp : Option Text) (out i : Text) (k : UInt64) (hk : number n = k) (h : k ≠ 5 ∨ i = inp.getD []) : fits n inp out = (out.length ≤ limit ∧ ¬(k = 5 ∧ 100000 < i.count 10)) := by
@@ -341,13 +341,13 @@ theorem run1_ok (D : Disk) (before : Option Text) (c : Command) (st : UInt8) (ou
     · split at h
       · simp at h
       · exact key _ h
-theorem word1_ok (n : Text) (hn : n ∈ names) (st : UInt8) (s : Text) (hs : Plain s) : Plain (s ++ word1 n st) ∧ (word1 n st).length ≤ 10 := by
+theorem word1_ok (n : Text) (hn : n ∈ names) (st : UInt8) (s : Text) (hs : Plain s) : Plain (s ++ word1 n st) ∧ (word1 n st).length ≤ 15 := by
   unfold word1; split
   · simpa using hs
   · have hd : ∀ b ∈ digits st.toNat, 32 ≤ b ∧ b < 127 := fun b hb => by
       have := digits_plain _ b hb; simp only [UInt8.le_iff_toNat_le, UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at *; omega
-    have hn' : (∀ b ∈ n, 32 ≤ b ∧ b < 127) ∧ n.length ≤ 4 := by
-      have : ∀ n ∈ names, (∀ b ∈ n, 32 ≤ b ∧ b < 127) ∧ n.length ≤ 4 := by decide
+    have hn' : (∀ b ∈ n, 32 ≤ b ∧ b < 127) ∧ n.length ≤ 9 := by
+      have : ∀ n ∈ names, (∀ b ∈ n, 32 ≤ b ∧ b < 127) ∧ n.length ≤ 9 := by decide
       exact this n hn
     have dl := digits_len 3 st.toNat (by have := st.toNat_lt; omega)
     have dn : digits st.toNat ≠ [] := by rw [digits]; split <;> simp
@@ -378,7 +378,7 @@ theorem run_cons (D : Disk) (before : Option Text) (c : Command) (l : List Comma
   | error e => rfl
   | ok R => obtain ⟨st, out⟩ := R; dsimp only; show (run D (some out) l >>= fun R => _) = _; cases run D (some out) l <;> rfl
 /-- **A whole line** through the loop: `run` of the specification, and the lines of `answer` -/
-theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 18) → 3 * t.line.length < 2 ^ 12 → Plain t.said → t.said.length + 10 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
+theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before : Option Text), Small t → t.line = tapeOf cs → (∀ c ∈ cs, Ok c ∧ c.items.length < 255 ∧ c.enc.length < 2 ^ 18) → 3 * t.line.length < 2 ^ 12 → Plain t.said → t.said.length + 15 * cs.length < 4000 → sc.cols = t.cols.toNat → sc.rows = t.rows.toNat →
     t.text.length ≤ 900000 → ((t.phase = 1 ∧ before = none ∧ cs ≠ []) ∨ (t.phase = 2 ∧ before = some t.text ∧ ∀ c ∈ cs, c.cmd.file = none)) → (∀ c ∈ cs.tail, c.cmd.file = none) →
     Reach D (cs.map fun c => c.items.length + 6).sum (m (input [] t)) (output 4 [] (t.ended sc t.used.toNat t.said (run D before (cs.map ICmd.cmd)))) := by
   induction cs with
@@ -429,7 +429,7 @@ theorem run_all (D : Disk) (sc : Screen) (cs : List ICmd) : ∀ (t : St) (before
     have ml := meant_len before.isNone c
     refine Reach.more (Reach.trans first (b' := (is.map fun c => c.items.length + 6).sum + 1 + ((c.meant before.isNone).items.length + 3)) ?_) (by rw [List.map_cons, List.sum_cons]; omega)
     have hs : Plain t.said := by rw [ht0]; exact hs
-    have hsl : t.said.length + 10 * (c :: is).length < 4000 := by rw [ht0]; exact hsl
+    have hsl : t.said.length + 15 * (c :: is).length < 4000 := by rw [ht0]; exact hsl
     have hc : sc.cols = t.cols.toNat := by rw [ht0]; exact hc
     have hr : sc.rows = t.rows.toNat := by rw [ht0]; exact hr
     have ht : t.text.length ≤ 900000 := by rw [ht0]; exact ht

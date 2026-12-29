@@ -9,6 +9,8 @@ The theorems say that the programs do what these definitions say. Whether that i
 | a directory as text | `Listing.lean` | 51 |
 | `find`: all below a directory | `Find.lean` | 37 |
 | FAT32: `vol`, `find`, `file` | nano, `Testing/programs/drivers/proofs/fat.lean`, line 1 to 57 | 57 |
+| `hex` | `Hex.lean` | 15 |
+| `sha256sum`, after FIPS 180-4 | `Sha256.lean` | 49 |
 | `cat`, `echo` | nano, `Testing/programs/cli/proofs/cat.lean`, and `join` in `echo.lean` | 3, 5 |
 | `grep` | `grep.lean` there | 22 |
 | `head`, `tail` | `head.lean`, `tail.lean` there | 10, 22 |

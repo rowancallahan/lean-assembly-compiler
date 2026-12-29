@@ -30,8 +30,22 @@ Noted while writing `nano/step.lean` (235 lines), `nano/dir.lean`, `nano/list.le
 | a program that goes on from another one | `nano/dir.lean` uses 11 functions of `fat.lean` | the build puts `fat.lean` without its `m` in front. The proof uses `fat`'s lemmas as they are: this part went well |
 | the same prelude for all programs, as a library | `rd`, `put`, `size4` stand in front of each program | `spec/tools.sh` cuts them out of nano's files, so that a proof can speak about two programs |
 
+## `hex` and `sha256sum`
+The compiler refuses a program with no output and no word about the place or the reason: `a0 = 1 (ok, empty output)`. Both refusals of `sha256sum` were found by cutting the program into halves.
+
+| wanted | smallest example | what we did |
+|---|---|---|
+| a product in front of a shift, as in Lean | `8 * a >>> k` in place of `(8 * a) >>> k`: Lean takes both, nano only the second | brackets |
+| a buffer that is read again inside a chain of writes | `bset (bset w 0 (bget w 0 + a)) 1 (bget w 1 + a)`; one `bset` with a `bget` inside passes | first eight `let a1 := low (bget w 64 + a)`, then eight `bset` |
+| words of 32 bits | `rot`, `+` modulo 2^32 | `low` after each sum, `rot` with two shifts; in the proof 15 lemmas that this is `UInt32` (`proofs/Hashing.lean`) |
+| a table of constants | the 64 constants of SHA-256 | `key`: a tree of 63 `if`, 5.3 KB of code |
+| 11 values that change in a loop | `rounds n x (t + 1) (low (p + q)) a b c ..` | passes as it is, and is fast: 900000 bytes in 0.15 s |
+| a name of more than 8 letters | `sha256sum` against one number of 64 bits | the first letter on its own, then eight |
+
+What went well: `lines`, `numbers`, `letters` of `hex` and the whole of SHA-256 were proved in one sitting, 98 and 277 lines, with nano's lemmas about `Seg`.
+
 ## The proof tool (`Testing/trialexport`, cda6fcdf)
-In `check` mode it took all 15 programs as they are; no refusal. What got in the way:
+In `check` mode it took all 19 programs as they are; no refusal. `sha256sum` (5.5 KB of text, 64 constants) took 100 to 160 s. What got in the way:
 
 | wanted | smallest example | what happened |
 |---|---|---|
@@ -52,7 +66,7 @@ The base of the newest start is machine code that calls nano's programs, proved 
 | that a run neither gains nor loses memory | after a call: is the work memory still there? The theorems speak of the bytes outside of it only | the same file, `Of.runs` |
 | `mov r64, imm64` in the library of instructions | `48 B8 ..`: the decoder knows it, the library has no lemma, because the compiler does not write it | `i_num` in `code/Bytes.lean` |
 | nano's library and a program's own theorems in one file | `import Nano.Main.Prelude` beside a copy of the prelude: "environment already contains `len'`" | all proofs are checked a second time over nano's compiled prelude (`code/base.sh`), four minutes. Names in a namespace would save this |
-| theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 17 statements into one structure, is left to the reader |
+| theorems about two programs in one file | the proof tool calls every program `NanoUser` | one file for each; the last step, 19 statements into one structure, is left to the reader |
 | what a compiled program means, as a function | `Sem κC p x`, with `pOf`, `memoryNeeded` | `semOf` in `code/Sem86.lean`, and `gives_of`: with the tool's `computes` and `reads` it is our function |
 | the kernel's check of `drive.lean`, 20 KB | as for `step` | out of memory at 15 GB; `text` is a hypothesis |
 

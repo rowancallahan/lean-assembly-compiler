@@ -37,7 +37,7 @@ structure Ours (O : Outside) : Prop where
   once : ∀ x l, O.program 13 x = some l → l = Once.m x
   tree : ∀ x l, O.program 14 x = some l → l = Tree.m x
   swap : ∀ x l, O.program 16 x = some l → l = Swap.m x
-  tool : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 7 → x.length ≤ 1048576 → match O.program k.toNat x with
+  tool : ∀ (k : UInt8) x, 1 ≤ k → k ≤ 9 → x.length ≤ 1048576 → match O.program (Step.place k) x with
     | some l => l = Step.program k x
     | none => ¬((Step.program k x).length - (if k = 2 then 0 else 1) ≤ 900000 ∧ ¬(k = 5 ∧ 100000 < (x.drop 1).count 10))
 /-- `step` has answered `o`, and `drive` sees its beginning. `P`: what else is so of the memory and the cells -/

@@ -403,7 +403,7 @@ theorem item_whole {x p z k t its cs} (h : Seg x p z (k :: t ++ back its cs)) (h
   obtain ⟨h1, _, _, _⟩ := item_step h hz ht
   obtain ⟨q, g1, g2⟩ := Seg.append (a := k :: t) h
   have := g1.cons.2.2.1; rw [Seg.end_unique h1 this]; exact g1
-theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 9) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
+theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 11) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
   induction its with
   | nil =>
     intro n x p z cs o h hz _ _

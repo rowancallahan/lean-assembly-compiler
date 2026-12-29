@@ -48,7 +48,7 @@ theorem ask_screen (A : F.Apart) {font c s t} (h11 : c.reg 11 = UInt64.ofNat V) 
 /-- the pieces of the last part: the size of the screen; its lines; its memory; how many devices -/
 def s116 : List Ins := List.flatten [vars, [.num 3 (Code.W + 0x1300000), .ld 0 11 0x2404, .st 3 0 0, .shr 0 32, .cmpi 0 65537, .jcc atLeast stop, .st 11 128 0, .ld 1 11 0x2420], Code.low 1]
 def s116b : List Ins := [.ld 0 11 0x2408, .shr 0 32, .shl 0 32, .or 0 1, .st 3 8 0, .cmpi 1 16385, .jcc atLeast stop, .shl 1 2, .st 11 120 1, .ld 0 11 0x2318, .st 11 112 0, .ld 0 11 0x2320, .num 1 0xFFFFFFFF, .cmp 0 1, .jcc below 117, .mov 0 1, .lab 117]
-def s117 : List Ins := [.ld 1 11 136, .shl 1 32, .or 0 1, .st 3 16 0, .num 12 FONTS, .num 13 (Code.W + 0x1340000), .num 3 TABLE, .ld 14 3 136, .adr 10 118, .jmp move]
+def s117 : List Ins := [.ld 1 11 136, .shl 1 32, .or 0 1, .st 3 16 0, .num 12 FONTS, .num 13 (Code.W + 0x1340000), .num 3 TABLE, .ld 14 3 152, .adr 10 118, .jmp move]
 def s118 : List Ins := List.flatten [vars, [.num 3 REC, .st 11 0 3, .num 0 (15 + 384 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
 theorem at_116 : behind 116 = s116 ++ (s116b ++ behind 117) := by decide +kernel
 theorem at_117 : behind 117 = s117 ++ (behind 117).drop s117.length := by decide +kernel
@@ -101,7 +101,7 @@ theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice
     rw [← hmb, write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega), oa i (by omega) (by omega)]
   have lb : ∀ b, (b + 8 ≤ 2184183808 ∨ 2184183824 ≤ b) → (b + 8 ≤ 2200961136 ∨ 2200961160 ≤ b) → ld8 mb b = ld8 c.mem b := fun b h h' => ld_congr fun i _ _ => ob i (by omega) (by omega)
   have b1 : ld8 mb 2200961160 = UInt64.ofNat F.devs := (lb _ (by decide) (by decide)).trans K.count
-  have b2 : ld8 mb 2147491976 = UInt64.ofNat font.length := (lb _ (by decide) (by decide)).trans K.know.load.size
+  have b2 : ld8 mb 2147491992 = UInt64.ofNat font.length := (lb _ (by decide) (by decide)).trans K.know.load.size
   have hv : ld8 mb 2200961136 = F.screen := by rw [← hmb]; exact ld_same ..
   have hw : ld8 mb 2200961144 = g3 <<< 2 := by rw [← hmb, ld_other' _ _ _ _ (by omega), ld_same]
   have hh : ld8 mb 2200961152 = g1 := by rw [← hmb, ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ← hma, ld_same]
@@ -114,7 +114,7 @@ theorem last_ok {font c s t} (K : Rows F P font F.devs c.mem) (hs : ∀ c, Voice
   have fn : (UInt64.ofNat font.length).toNat = font.length := by simp; omega
   have go : ∀ c' : Cpu, F.step ≤ 16384 → c'.mem = mb → (c'.reg 0).toNat = min (F.w8 (F.mode + 32)).toNat 4294967295 → c'.reg 3 = 2184183808 → c'.reg 11 = 2200961024 → Leads F P Good Q ⟨behind 117, c', s, t⟩ := by
     intro c' few3 m r0 r3 r11
-    have q1 : ∀ v, ld8 (write mb 2184183824 (word v)) 2147491976 = ld8 mb 2147491976 := fun v => ld_other' _ _ _ _ (by omega)
+    have q1 : ∀ v, ld8 (write mb 2184183824 (word v)) 2147491992 = ld8 mb 2147491992 := fun v => ld_other' _ _ _ _ (by omega)
     rw [at_117]; apply does; unfold s117; walk [m, r3, r11, b1, b2, q1]
     generalize hw3 : c'.reg 0 ||| UInt64.ofNat F.devs <<< 32 = w3
     have w3e : word w3 = Base.le4 (min (F.w8 (F.mode + 32)).toNat 4294967295) ++ Base.le4 F.devs := by rw [← hw3, word_two _ _ (by rw [r0]; omega) (by rw [dn]; omega), r0, dn]
