@@ -49,7 +49,7 @@ structure Command where
   tool : Text
   args : List Text
   file : Option Text  -- behind `<`
-/-- one command: a tool, its words, at most one `< FILE` anywhere behind the tool -/
+/-- one command: a tool, its words, at most one `< FILE` anywhere behind the tool; only the first command of a line may have one -/
 def command : List Token → Option Command
   | .word t :: l => go l ⟨t, [], none⟩
   | _ => none
@@ -60,31 +60,37 @@ where go : List Token → Command → Option Command
   | _, _ => none
 /-- The commands of a line; none: it cannot be read. An empty line has no commands. -/
 def parse (l : Text) : Option (List Command) :=
-  (tokens false none l).bind fun t => if t = [] then some [] else (t.splitOnP (· == .pipe)).mapM command
+  (tokens false none l).bind fun t => if t = [] then some [] else
+    ((t.splitOnP (· == .pipe)).mapM command).filter fun cs => cs.tail.all (·.file.isNone)
 
 /-! ## Running it -/
 /-- What a tool is given: its words, files, and a text; and what it answers: a status and its output. -/
 abbrev Tool := List Text → List Text → Text → UInt8 × Text
 def tools : List (Text × Tool) := [(txt "cat", Tool.cat.spec), (txt "echo", fun args _ _ => (0, Tool.echo.join args ++ [10])),
   (txt "grep", Tool.grep.spec), (txt "head", Tool.head.spec), (txt "sort", Tool.sort.spec), (txt "wc", Tool.wc.spec)]
-def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..], with ' ' around a word with spaces"
+def sayUsage : Text := txt "write: TOOL WORDS [< FILE] [| TOOL WORDS ..]"
 def sayTools : Text := txt ": no such tool; there are cat echo grep head sort wc"
 def sayFile : Text := txt ": no such file, or damaged"
 def sayInput : Text := txt ": needs < FILE, or a | before it"
-def sayBig : Text := txt ": more than 1 MiB"
-def read (D : Disk) (path : Text) : Except Text Text := match D path with | some f => .ok f | none => .error (path ++ sayFile)
-/-- One command; `before`: the output in front of the `|`. For `cat` the words are files, `-` or no word is the input; `echo` reads nothing. -/
+def sayBig : Text := txt ": more than 900000 bytes"
+def limit : Nat := 900000
+def read (D : Disk) (room : Nat) (path : Text) : Except Text Text := match D path with
+  | none => .error (path ++ sayFile)
+  | some f => if f.length ≤ room then .ok f else .error (path ++ sayBig)
+/-- the files of `cat`; each takes 4 bytes more than its length -/
+def files (D : Disk) (room : Nat) : List Text → Except Text (List Text)
+  | [] => .ok []
+  | a :: l => do let f ← read D room a; .ok (f :: (← files D (room - (f.length + 4)) l))
+/-- One command; `before`: the output in front of the `|`. The words of `cat` are files, without one it takes the input; `echo` takes only its words. -/
 def run1 (D : Disk) (before : Option Text) (c : Command) : Except Text (UInt8 × Text) := do
   let some tool := tools.lookup c.tool | .error (c.tool ++ sayTools)
-  if before.isSome ∧ c.file.isSome then .error sayUsage
-  let inp ← match c.file with | some f => (read D f).map some | none => .ok before
+  let inp ← match c.file with | some f => (read D limit f).map some | none => .ok before
   let need : Except Text Text := match inp with | some i => .ok i | none => .error (c.tool ++ sayInput)
-  let (args, files, inp) ←
-    if c.tool = txt "cat" then do .ok ([], ← (if c.args = [] then [txt "-"] else c.args).mapM fun a => if a = txt "-" then need else read D a, [])
-    else if c.tool = txt "echo" then .ok (c.args, [], [])
-    else do .ok (c.args, [], ← need)
-  if (block args files inp).length > 2 ^ 20 then .error (c.tool ++ sayBig)
-  .ok (tool args files inp)
+  let (s, out) ←
+    if c.tool = txt "cat" then (if c.args = [] then need.map ([·]) else files D limit c.args).map (tool [] · [])
+    else if c.tool = txt "echo" then .ok (tool c.args [] [])
+    else need.map (tool c.args [])
+  if out.length ≤ limit then .ok (s, out) else .error (c.tool ++ sayBig)
 /-- The commands one after the other: the last output, and ` TOOL STATUS` for each status that is not 0. -/
 def run (D : Disk) (before : Option Text) : List Command → Except Text (Text × Text)
   | [] => .ok (before.getD [], [])
@@ -169,13 +175,13 @@ def Bar.pixel (x y : Nat) : Bar → Colour
   | .output => if x < 2 then (150, 150, 150) else back
   | .message => if x < 5 ∧ y % 4 < 2 then (255, 60, 60) else back
   | .more => if x < 5 ∧ y % 12 < 6 then (240, 200, 0) else back
-/-- Pixel (x, y) of the screen: the last rows of all lines, from the top. -/
+/-- Pixel (x, y) of the screen: the last rows of all lines; the last one, at the bottom, is what is being typed. -/
 def picture (s : Screen) (ls : List Line) (x y : Nat) : Colour :=
   let all := ls.flatMap (Line.rows s)
-  match all[all.length - s.rows + y / s.h]? with
-  | none => back
-  | some r =>
+  match (List.replicate s.rows none ++ all.map some)[all.length + y / s.h]? with
+  | some (some r) =>
     let letter (c : Cell) := mix (if c.dim then dim else plain) (s.font c.letter (x % s.w) (y % s.h))
     if x / s.w = 0 then r.bar.pixel x (y % s.h)
     else if x / s.w = s.cols + 1 ∧ r.broken then letter ⟨'+'.toUInt8, true⟩
     else match r.cells[x / s.w - 1]? with | some c => letter c | none => back
+  | _ => back

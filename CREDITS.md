@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Credits
-One line for each ported file. Nothing has been ported into this branch yet.
+One line for each ported file. Nothing from Linux or seL4 has been ported into this branch yet. nano, its tools, `fat` and the fonts are not copied: the scripts read them from a worktree of nano's fixed commit 5850fd92655c4cbfea714d8201de38fe837cbdd3.
 
 | file here | from (project, path, commit) | copyright | licence | changes |
 |---|---|---|---|---|
+| `nano/pixels.lean` | nano, `Testing/programs/drivers/nano/screen.lean`, 5850fd92 | the owner of both repositories | Apache-2.0 there | made new after it: cells instead of a text, bars, two colours that are fixed |
+| `start/boot.c` | nano, `Testing/programs/uefi/boot.c` and `drivers/drivers.c`, 5850fd92 | the owner of both repositories | Apache-2.0 there | kept: the memory window (`t0`, `take`, `setup`, `run`), 8.3 names, the loop around `fat`; new: raw sectors and picture through the firmware |
 
 The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its own credits.
