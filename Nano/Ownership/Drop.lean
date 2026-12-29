@@ -41,6 +41,9 @@ def w9 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
 def w10 (z e : Buf) (q : UInt64) : Buf × Buf :=
   let r := bget e 1;
   (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush z 5) r) 1) 9) 10) 2) q) 1, w0 (bset (bset e 1 (r + 1)) 3 1) (18 + 5 * r) 0)
+/-- slot q is freed: in g, before the end of the path, or for c = 1 in h, behind it -/
+def w49 (e g h : Buf) (q c : UInt64) : Buf × (Buf × Buf) :=
+  if c == 0 then (let (g1, e1) := w10 g e q; (e1, (g1, h))) else (let (h1, e1) := w10 h e q; (e1, (g, h1)))
 /-- the end x[i, j) of a path is complete (its entries from a): the live slots [q, b) and those of the frames below, down to a place that is no end (k - 2 is
 the next frame, 1 the parameters, 0 none): those that it does not name are freed before it (g), the others behind it (h); c0 = 1: something is freed, so f changed -/
 def w12 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → UInt64 → Buf × (Buf × (Buf × (Buf × UInt64)))
@@ -49,18 +52,17 @@ def w12 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 �
     if q < b then
       let y := bget s 6 + q;
       if (if bget f q == 1 then (if bget f y == 0 then w9 16777216 v (4 * q + 5) a (bget s 7) ^^^ 1 else 0) else k0) == 1 then
-        if w8 16777216 x q i j == 0 then (let (g1, e1) := w10 g e q; w12 m x s (bset f y 1) v i j a (q + 1) b k e1 g1 h 1)
-        else (let (h1, e1) := w10 h e q; w12 m x s (bset f y 1) v i j a (q + 1) b k e1 g h1 1)
+        (let (e1, z) := w49 e g h q (w8 16777216 x q i j);
+         let (g1, h1) := z;
+         w12 m x s (bset f y 1) v i j a (q + 1) b k e1 g1 h1 1)
       else w12 m x s f v i j a (q + 1) b k e g h c0
-    else if k == 0 then (f, (e, (g, (h, c0))))
-    else if k == 1 then w12 m x s f v i j a 0 (bget s 2) 0 e g h c0
     else
       let c := bget s (8 * k);
       let d := bget s (8 * k + 2);
       let y := bget s (8 * k + 6);
-      if c == 10 then w12 m x s f v i j a 0 0 1 e g h c0
-      else if (if c == 5 then (if d == 1 then 1 else 0) else if c == 4 then (if 1 < d then 1 else 0) else k0) == 0 then (f, (e, (g, (h, c0))))
-      else w12 m x s f v i j a y (if c == 5 then y + bget s (8 * k + 7) else y) (k - 1) e g h c0
+      let p := (if k == 1 then 1 else if c == 10 then 1 else k0);
+      if (if k == 0 then 0 else if p == 1 then 1 else if c == 5 then (if d == 1 then 1 else 0) else if c == 4 then (if 1 < d then 1 else 0) else k0) == 0 then (f, (e, (g, (h, c0))))
+      else w12 m x s f v i j a (if p == 1 then 0 else y) (if p == 1 then bget s 2 else if c == 5 then y + bget s (8 * k + 7) else y) (if p == 1 then 0 else k - 1) e g h c0
 /-- kinds of the w new slots from r on: y[a ..] -/
 def w13 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf
   | 0, e, y, a, r, w => e
@@ -96,6 +98,23 @@ def w22 (z e v : Buf) (o p a w k : UInt64) : Buf × Buf :=
   let n := bsize q;
   let z1 := w7 16777216 (w6 16777216 (o40 16777216 z (b + 6)) p o n) q p 0;
   (bset (bset (bset z1 (b + 3) 2) (b + 4) r) (b + 5) w, bset (bset (w13 256 e v a r w) 1 (r + w)) (15 + 5 * k) (p + n))
+/-- 1 iff x[i, j) names slot q, but not only as the list of a `bsize` or `bget` -/
+def w44 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, q, i, j => 0
+  | m + 1, x, q, i, j =>
+    if i < j then
+      (if (if ((bget x i ^^^ 2) ||| (bget x (i + 1) ^^^ q)) == 0 then (if bget x (i - 2) == 9 then (if bget x (i - 1) - 6 < 2 then 0 else 1) else 1) else k0) == 1 then 1
+       else w44 m x q (i + 1) j)
+    else 0
+/-- 1 iff x[i, j) names a live list that x[j, b) could use up: an argument that reads it is computed before the ones behind it -/
+def w45 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, f, i, j, b, n => 0
+  | m + 1, x, f, i, j, b, n =>
+    if i < j then
+      let q := bget x (i + 1);
+      if (if bget x i == 2 then (if q < n then (if bget f q == 1 then (if bget f (n + q) == 0 then w44 16777216 x q j b else 0) else 0) else 0) else k0) == 1 then 1
+      else w45 m x f (i + 1) j b n
+    else 0
 /-- the frees of the new slots [r, b) that the call at i read, behind h -/
 def w23 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, h, e, r, b, i => (h, e)
@@ -105,16 +124,17 @@ def w23 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × Buf
     else (h, e)
 /-- the end x[i, j) of a path is complete, k = the depth -/
 def w16 (x s f v z e : Buf) (i j k a : UInt64) : Buf × (Buf × (Buf × UInt64)) :=
-  let (f1, y1) := w12 16777216 x s f v i j a 0 0 (k + 1) e bnew (bpush bnew 0) 0;
+  let (f1, y1) := w12 16777216 x s f v i j a 0 0 (k + 1) e bnew bnew 0;
   let (e1, y2) := y1;
   let (g, y3) := y2;
-  let (h0, c0) := y3;
-  let h := w5 16777216 bnew h0 1 (bsize h0 - 1);
+  let (h, c0) := y3;
   if c0 == 0 then (f1, (z, (e1, 0))) else
   let (z1, e2) := w14 x z e1 j;
   let o := bget e2 (16 + 5 * k);
-  if bget x i == 11 then (let (z2, e3) := w15 z1 e2 f1 g h o 1 (bget s 2 - 1) 1; (f1, (z2, (e3, 1))))
-  else (let (z2, e3) := w15 z1 e2 v g h o a (bget s 7 - a) 0; (f1, (z2, (e3, 1))))
+  let c := (if bget x i == 11 then 1 else k0);
+  let b := bget s 7;
+  let (z2, e3) := w15 z1 e2 v g h o (if c == 1 then b else a) (if c == 1 then bget s 2 - 1 else b - a) c;   -- the entries of a CONTINUE are still in v, from b on
+  (f1, (z2, (e3, 1)))
 /-- a call with named temporaries is complete (v: its result from a on, w words): they are freed behind it -/
 def w25 (x z e v : Buf) (n j k a w : UInt64) : Buf × (Buf × UInt64) :=
   let (h, e1) := w23 16777216 bnew e n (bget e 1) (bget e (12 + 5 * k));
@@ -136,12 +156,10 @@ def w26 (x s f v t z e : Buf) (h k j g c : UInt64) : Buf × (Buf × (Buf × UInt
     if (if g == 8 then 1 else if g == 9 then 1 else k0) == 1 then
       let u := bget e 4;
       let e1 := w21 256 s f v t a (bget s 7) (bget e 1) (bget e (12 + 5 * k)) e;
-      if bget e1 4 == u then (f, (z, (e1, 0))) else
-      let (z2, e2) := w14 x z e1 j;
-      let o := bget e2 (16 + 5 * k);
-      let p := bget e2 (15 + 5 * k);
-      let (z3, e3) := w22 z2 e2 v o p a (bget s 7 - a) k;
-      (f, (z3, (e3, 1)))
+      if (if bget e1 4 == u then (if d < 3 then 0 else w45 16777216 x f i j (w3 16777216 x j (bget s (9 + 8 * k) - c - 1)) (bget s 6)) else 1) == 0 then (f, (z, (e1, 0))) else
+      let (z1, e2) := w14 x z e1 j;
+      let (z2, e3) := w22 z1 e2 v (bget e2 (16 + 5 * k)) (bget e2 (15 + 5 * k)) a (bget s 7 - a) k;
+      (f, (z2, (e3, 1)))
     else if (if d == 4 then 0 else if d == 5 then 0 else if d == 10 then 0 else if g == 5 then c else if g == 4 then (if 1 < c then 1 else 0) else if g == 10 then 1 else k0) == 0 then (f, (z, (e, 0)))
     else w16 x s f v z e i j k a
   else (f, (z, (e, 0)))
@@ -203,7 +221,7 @@ def w38 (x z y f t : Buf) (i p n m r d : UInt64) : Buf × (Buf × (Buf × (Buf �
       let t2 := w37 t1 b2 c2 p r;
       (z1, (bset (bset a2 0 (w3 1099511627776 x (i + 6) 1 + 1)) 13 (d + 1), (b2, (c2, t2))))
     else (z1, (o5 a2, (b2, (c2, t1))))
-  else (z1, (bset (o40 64 bnew 16) 1 1, (bnew, (bnew, t))))
+  else (z1, (bset (bset (o40 64 bnew 16) 1 1) 13 d, (bnew, (bnew, t))))
 /-- the def of x at word i is verified (registers a4, kinds b4, entries c4): it goes behind z, its entry into the table -/
 def w39 (x z a4 b4 c4 t1 : Buf) (i p r d : UInt64) : Buf × (Buf × (Buf × (Buf × Buf))) :=
   let j := bget a4 0;
@@ -212,6 +230,12 @@ def w39 (x z a4 b4 c4 t1 : Buf) (i p r d : UInt64) : Buf × (Buf × (Buf × (Buf
     let t2 := w37 t1 b4 c4 p r;
     (w5 1099511627776 z x i (j + 1 - i), (bset (bset a4 0 (j + 1)) 13 (d + 1), (b4, (c4, t2))))
   else (z, (o5 a4, (b4, (c4, t1))))
+/-- the inference of the def at word i, u = its place in the table, h = the parameters known to be lists -/
+def w41 (x s f v t h : Buf) (i d u : UInt64) : Buf × (Buf × Buf) :=
+  let p := bget x (i + 2);
+  let n := bget x (i + 3);
+  let s1 := bset (bset (bset (bset (bset (bset (bset s 1 0) 14 0) 2 p) 3 (bget x (i + 5))) 6 n) 12 (i + 6)) 13 d;
+  o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t
 /-- one def (at the cursor of the registers a): kinds by inference on s / f / v, of which only the kinds f2[0, n) are read; the walk that verifies x's def and, for g0 = 1,
 looks where a free is missing.  If it changed nothing, x's def goes behind z; else the new one is checked (`w38`) -/
 def w29 (x z s f v a b c t h : Buf) (g0 : UInt64) : Buf × (Buf × (Buf × (Buf × (Buf × (Buf × (Buf × Buf)))))) :=
@@ -222,9 +246,8 @@ def w29 (x z s f v a b c t h : Buf) (g0 : UInt64) : Buf × (Buf × (Buf × (Buf 
   let d := bget a 13;
   let k := (if 1048575 < p then 1 else if 1048575 < n then 1 else if 1048575 < r then 1 else if n < p then 1 else if 4095 < d then 1 else k0);
   if k == 1 then (z, (s, (f, (v, (o5 a, (b, (c, t))))))) else
-  let s1 := bset (bset (bset (bset (bset (bset s 1 0) 2 p) 3 r) 6 n) 12 (i + 6)) 13 d;
   let u := bsize t;
-  let (s2, z2) := o36 1000 x s1 (o46 16777216 (o22 16777216 (o22 16777216 f 0 0 0 (2 * n) 3) 0 0 0 p 4) h 0 (u + 2 + p) p) v t;
+  let (s2, z2) := w41 x s f v t h i d u;
   let (f0, v2) := z2;
   let f2 := o50 16777216 f0 p n;
   let t1 := o37 16777216 (bpush (bpush (bset (bset t d u) (4096 + d) (w36 x (i + 6) p)) p) r) f2 0 p 1;
@@ -254,12 +277,12 @@ def w29 (x z s f v a b c t h : Buf) (g0 : UInt64) : Buf × (Buf × (Buf × (Buf 
     let (b4, c4) := z5;
     let (z6, y5) := w39 x z a4 b4 c4 t1 i p r d;
     (z6, (s2, (f2, (v2, y5))))
-/-- the defs in order: 1 = all accepted, with the program in front; else register 14 of the inference (0: refused) -/
+/-- the defs in order: 1 = all accepted, with the program in front; 4096 + d: def d is refused -/
 def w30 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf → UInt64 → Buf × UInt64
   | 0, x, z, s, f, v, a, b, c, t, h, g => (z, 0)
   | n + 1, x, z, s, f, v, a, b, c, t, h, g =>
     let i := bget a 0;
-    if bget a 1 == 1 then (let k := bget s 14; (z, if k == 1 then 0 else k))
+    if bget a 1 == 1 then (z, 4096 ||| bget a 13)
     else if i < bsize x then
       (if bget x i == 20 then
         (let (z1, q) := w29 x z s f v a b c t h g;
@@ -272,12 +295,40 @@ def w30 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → Buf → Buf �
          w30 n x z1 s1 f1 v1 a1 b1 c1 t1 h g)
        else (z, 0))
     else (z, 1)
+/-- a parameter from q on that nothing shows to be a word (y = the kinds): its place in the table, else 0 -/
+def w42 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, y, t, h, i, d, u, q, p => 0
+  | m + 1, x, y, t, h, i, d, u, q, p =>
+    if q < p then
+      (if (if bget y q == 1 then 1 else if bget y q == 2 then 1 else k0) == 1 then w42 m x y t h i d u (q + 1) p else
+       let a := u + 2 + p + q;
+       let (s1, z) := w41 x (o40 64 bnew 16) bnew bnew t (bpush (w5 16777216 bnew h 0 (bsize h)) a) i d u;
+       if bget s1 14 == 1 then w42 m x y t h i d u (q + 1) p else a)
+    else 0
+/-- why a program is refused: the first parameter that is taken for a word and gets a list (its place in the table), found def after def from word i on, by the inference
+alone.  A def can be refused only because its callers have not been seen: `let d := (if a < b then p else q); bpush d 1` does not tell that p and q are lists.  If there is
+none: g, a parameter that could be a list of the def that is refused, number c -/
+def w43 : Nat → Buf → Buf → Buf → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, s, f, v, t, h, i, d, c, g => 0
+  | m + 1, x, s, f, v, t, h, i, d, c, g =>
+    let p := bget x (i + 2);
+    let u := bsize t;
+    if (if i < bsize x then (if (p ||| bget x (i + 3)) ||| bget x (i + 5) < 1048576 then (if d < 4096 then 0 else 1) else 1) else 1) == 1 then g else
+    let (s2, z) := w41 x s f v t h i d u;
+    let (f0, v2) := z;
+    if 1 < bget s2 14 then bget s2 14 else
+    let f2 := o50 16777216 f0 p (bget x (i + 3));
+    let t1 := o37 16777216 (bpush (bpush (bset (bset t d u) (4096 + d) (w36 x (i + 6) p)) p) (bget x (i + 5))) f2 0 p 1;
+    let g1 := (if d == c then w42 256 x f2 t1 h i d u 0 p else g);
+    w43 m x s2 f2 v2 (w37 t1 f2 v2 p (bget x (i + 5))) h (w3 1099511627776 x (i + 6) 1 + 1) (d + 1) c g1
 /-- runs, each with one more parameter known to be a list -/
 def w31 : Nat → Buf → Buf → UInt64 → Buf × UInt64
   | 0, x, h, g => (o40 1 bnew 0, 0)
   | n + 1, x, h, g =>
     let (z, r) := w30 16777216 x (bpush bnew 2) (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 8192 bnew 8192) h g;
-    if r < 2 then (z, r) else w31 n x (bpush h r) g
+    if r == 1 then (z, r) else
+    let q := (if r == 0 then 0 else w43 16777216 x (o40 64 bnew 16) bnew bnew (o40 8192 bnew 8192) h 1 0 (r - 4096) 0);
+    if q == 0 then (z, 0) else w31 n x (bpush h q) g
 /-- **the ownership stage**: the program with its frees, checked; if that says no, the program without them, checked; else empty -/
 def o41 (x : Buf) : Buf :=
   if (if bget x 0 == 2 then (if bsize x < 1099511627776 then 1 else 0) else k0) == 1 then

@@ -89,11 +89,13 @@ def o12 (s f : Buf) (e d : UInt64) : UInt64 :=
     else if k == 2 then (if d == 2 then 1 else if d == 3 then 1 else 0)
     else 0
 
-/-- INFERENCE: register 14 := the table offset of a callee's parameter kind that is a word (0) and gets a buffer (entry e, offset o) -/
+/-- INFERENCE: register 14 := the table offset of a callee's parameter kind that is a word (0) and gets a buffer (entry e, offset o); 1: a buffer is at a word's place of
+an operation or a prim -/
 def o49 (s t : Buf) (e d o c : UInt64) : Buf :=
   let k := e &&& 3;
   if c == 3 then (if d == 0 then (if k == 0 then s else if k == 3 then s else
-    (let a := bget t (o1 s 6); bset s 14 (a + 2 + bget t a + o))) else s) else s
+    (let a := bget t (o1 s 6); bset s 14 (a + 2 + bget t a + o))) else s)
+  else if (if c == 1 then k else if c == 2 then k else 0) == 1 then (if d == 0 then (if bget s 14 == 0 then bset s 14 1 else s) else s) else s
 
 /-- INFERENCE (mode 1): entry e at destination d, offset o, source c.  Strong evidence `g` (a prim's buffer argument, an
 owned callee parameter / CONTINUE state) makes a parameter borrowed (2) or owned (1) and a let slot owned; a word

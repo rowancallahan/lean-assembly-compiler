@@ -369,7 +369,11 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   ( cd Main && lake build Nano.Main.SemDefs Nano.Ownership.Own > /dev/null )   # pass_spec.lean, free_rule.lean import them
   python3 $V/own/pass.py "$O" "$SEED" "${NW:-200}"
   python3 Testing/nano/memory/share.py "$O" "$SEED"   # one list read under several names (Testing/notes/OWN_SHARE.md)
-  python3 Testing/nano/memory/free/free_rule.py "$O/free"   # wrong and right `free`s placed by hand (the parser writes none)
+  local F=Testing/nano/memory/free; rm -rf "$O/losses"
+  python3 $F/free_rule.py "$O/free"   # wrong and right `free`s placed by hand (the parser writes none)
+  python3 $F/build.py "$O/free"; python3 $F/eraser.py "$O/free"; python3 $F/limits.py "$O/free"
+  python3 $F/losses.py "$O/free" "$O/losses"; python3 $F/compare.py "$O/free" $F/programs/*.lean "$O"/losses/*.lean   # values, no block left, the check never says no
+  python3 $F/planted.py "$O/free"     # eight mistakes in the stage: each noticed, none gives a wrong value
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }

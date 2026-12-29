@@ -3,7 +3,7 @@ that goes to the generator, and it says that p' has the value of p, the program 
 value of p.  No assumption about what the stage wrote.  An example, a program that really frees: `NanoMain.Audit.free_applies` (Nano/Tests/AuditWitness). -/
 import Nano.Main.RvTop
 namespace NanoMain
-open Proven Proven.Top Proven.Top.Alloc
+open Proven Proven.Top Proven.Top.Alloc ParSpec
 
 theorem code_with_frees_has_value_without {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 20) :
     ∃ p p', pOf x = some p ∧ StageOut p p' ∧ mC x = C.g41 x (serialize p') ∧

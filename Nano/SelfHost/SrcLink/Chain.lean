@@ -96,16 +96,41 @@ import Nano.SelfHost.SrcLink.Data93
 import Nano.SelfHost.SrcLink.Data94
 import Nano.SelfHost.SrcLink.Data95
 import Nano.SelfHost.SrcLink.Data96
+import Nano.SelfHost.SrcLink.Data97
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 739288
-def T699 : List Tok := []
-def X698 : List UInt8 := x698
-def W698 : List UInt64 := w698
-def Ls699 : List DefA := []
+def F : Nat := 747160
+def T705 : List Tok := []
+def X704 : List UInt8 := x704
+def W704 : List UInt64 := w704
+def Ls705 : List DefA := []
+def T704 : List Tok := S704 ++ T705
+def Ls704 : List DefA := d704 :: Ls705
+def T703 : List Tok := S703 ++ T704
+def Ls703 : List DefA := d703 :: Ls704
+def X703 : List UInt8 := x703 ++ X704
+def W703 : List UInt64 := w703 ++ W704
+def T702 : List Tok := S702 ++ T703
+def Ls702 : List DefA := d702 :: Ls703
+def X702 : List UInt8 := x702 ++ X703
+def W702 : List UInt64 := w702 ++ W703
+def T701 : List Tok := S701 ++ T702
+def Ls701 : List DefA := d701 :: Ls702
+def X701 : List UInt8 := x701 ++ X702
+def W701 : List UInt64 := w701 ++ W702
+def T700 : List Tok := S700 ++ T701
+def Ls700 : List DefA := d700 :: Ls701
+def X700 : List UInt8 := x700 ++ X701
+def W700 : List UInt64 := w700 ++ W701
+def T699 : List Tok := S699 ++ T700
+def Ls699 : List DefA := d699 :: Ls700
+def X699 : List UInt8 := x699 ++ X700
+def W699 : List UInt64 := w699 ++ W700
 def T698 : List Tok := S698 ++ T699
 def Ls698 : List DefA := d698 :: Ls699
+def X698 : List UInt8 := x698 ++ X699
+def W698 : List UInt64 := w698 ++ W699
 def T697 : List Tok := S697 ++ T698
 def Ls697 : List DefA := d697 :: Ls698
 def X697 : List UInt8 := x697 ++ X698
@@ -3598,5 +3623,11 @@ def D696 : List DefI := D695 ++ [di695]
 def D697 : List DefI := D696 ++ [di696]
 def D698 : List DefI := D697 ++ [di697]
 def D699 : List DefI := D698 ++ [di698]
+def D700 : List DefI := D699 ++ [di699]
+def D701 : List DefI := D700 ++ [di700]
+def D702 : List DefI := D701 ++ [di701]
+def D703 : List DefI := D702 ++ [di702]
+def D704 : List DefI := D703 ++ [di703]
+def D705 : List DefI := D704 ++ [di704]
 
 end SrcGen

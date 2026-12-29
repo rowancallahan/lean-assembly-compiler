@@ -75,4 +75,4 @@ def check(what, good, bad, cut, call):
         print(f'{what} without "{c}": {len(more)} wrong trees pass, the others not')
     assert set(bad) - {''} == set(cut); print(f'{what}: OK, {len(good)} right and {len(calls) - len(good)} wrong trees')
 check('eraser', GOOD, BAD, CUT, lambda t: f'w24 100000 {lit(t[0])} {lit(t[1])} 10 0 0 1 0 bnew')
-check('scopes', SGOOD, SBAD, SCUT, lambda t: f'w33 100000 {lit(t)} 0 1 10 3 7 bnew')
+check('scopes', SGOOD, SBAD, SCUT, lambda t: f'w33 100000 {lit([20, *t])} 1 1 10 3 7 bnew')   # word 0 is no place of a node

@@ -20,32 +20,28 @@ theorem w12_same : ∀ (m : Nat) (x s f v : Buf) (i j a q b k : UInt64) (e g h :
   | m + 1, x, s, f, v, i, j, a, q, b, k, e, g, h, c => by
     have ih := w12_same m x s
     rw [w12]
-    revert ih; generalize w12 m = F12; generalize w9 16777216 = F9; generalize w8 16777216 = F8; generalize w10 = F10; intro ih
+    revert ih; generalize w12 m = F12; generalize w9 16777216 = F9; generalize w8 16777216 = F8; generalize w49 = F49; intro ih
     dsimp only
-    refine ite_ind (ite_ind (ite_ind ?_ ?_) ?_) (ite_ind ?_ (ite_ind ?_ (ite_ind ?_ (ite_ind ?_ ?_))))
+    refine ite_ind (ite_ind ?_ ?_) (ite_ind ?_ ?_)
     · exact f5_one (ih _ _ _ _ _ _ _ _ _ _ _ _)
-    · exact f5_one (ih _ _ _ _ _ _ _ _ _ _ _ _)
-    · exact ih _ _ _ _ _ _ _ _ _ _ _ _
-    · exact fun h => ⟨h, rfl⟩
-    · exact ih _ _ _ _ _ _ _ _ _ _ _ _
     · exact ih _ _ _ _ _ _ _ _ _ _ _ _
     · exact fun h => ⟨h, rfl⟩
     · exact ih _ _ _ _ _ _ _ _ _ _ _ _
 theorem w16_same (x s f v z e : Buf) (i j k a : UInt64) : F4 f (w16 x s f v z e i j k a) := by
   unfold w16
-  have h12 := w12_same 16777216 x s f v i j a 0 0 (k + 1) e bnew (bpush bnew 0) 0
-  revert h12; generalize w12 16777216 = F12; generalize w5 16777216 = F5; generalize w14 = F14; generalize w15 = F15
+  have h12 := w12_same 16777216 x s f v i j a 0 0 (k + 1) e bnew bnew 0
+  revert h12; generalize w12 16777216 = F12; generalize w14 = F14; generalize w15 = F15
   intro h12; dsimp only
-  generalize F12 x s f v i j a 0 0 (k + 1) e bnew (bpush bnew 0) 0 = r at h12 ⊢
+  generalize F12 x s f v i j a 0 0 (k + 1) e bnew bnew 0 = r at h12 ⊢
   obtain ⟨r1, r2, r3, r4, r5⟩ := r
   by_cases hc : r5 = 0
   · subst hc; exact fun _ => (h12 rfl).2
   · dsimp only; rw [ite_eq_right (by simpa using hc)]
-    exact ite_ind (fun h => absurd (show (1 : UInt64) = 0 from h) (by decide)) (fun h => absurd (show (1 : UInt64) = 0 from h) (by decide))
+    exact fun h => absurd (show (1 : UInt64) = 0 from h) (by decide)
 theorem w26_same (x s f v t z e : Buf) (h k j g c : UInt64) : F4 f (w26 x s f v t z e h k j g c) := by
   unfold w26
   have h16 := w16_same x s f v z e
-  revert h16; generalize w16 = F16; generalize w21 256 = F21; generalize w14 = F14; generalize w22 = F22; generalize w0 = F0
+  revert h16; generalize w16 = F16; generalize w21 256 = F21; generalize w14 = F14; generalize w22 = F22; generalize w45 16777216 = F45; generalize w3 16777216 = F3; generalize w0 = F0
   intro h16; dsimp only
   exact ite_ind (fun _ => rfl) (ite_ind (ite_ind (ite_ind (fun _ => rfl) fun _ => rfl) (ite_ind (fun _ => rfl) (h16 _ _ _ _))) fun _ => rfl)
 def F7 (o : Buf × (Buf × Buf)) (r : Buf × (Buf × (Buf × (Buf × (Buf × UInt64))))) : Prop := r.2.2.2.2.2 = 0 → o = (r.1, (r.2.1, r.2.2.1))
@@ -435,11 +431,11 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
   unfold w29 at hr
   unfold tab0 at F1 F2 F3
   revert hr F1 F2 F3
-  generalize o36 1000 = F36; generalize o46 16777216 = F46; generalize o22 16777216 = F22; generalize o50 16777216 = F50; generalize o37 16777216 = F37
+  generalize w41 = F36; generalize o22 16777216 = F22; generalize o50 16777216 = F50; generalize o37 16777216 = F37
   generalize o42 2097152 = F42; generalize w19 2097152 = F19; generalize w4 16777216 = F4; generalize w17 16777216 = F17; generalize o40 64 = F40; generalize o40 8 = F8
   generalize o15 16777216 = F15; generalize w39 = F39; generalize w14 = F14; generalize w18 2097152 = F18; generalize w38 = F38; generalize o35 = F35
-  revert F36 F46 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35; apply id
-  intro F36 F46 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35 hr F1 F2 F3
+  revert F36 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35; apply id
+  intro F36 F22 F50 F37 F42 F19 F4 F17 F40 F8 F15 F39 F14 F18 F38 F35 hr F1 F2 F3
   dsimp only at hr
   rw [h0, x2, x3, x5, h13, xg] at hr
   by_cases hk : (if 1048575 < u d.npw then 1 else if 1048575 < u d.nslots then 1 else if 1048575 < u d.nres then 1 else if u d.nslots < u d.npw then 1 else if 4095 < u ps.length then 1 else k0) = 1
@@ -455,7 +451,7 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
     repeat' split at hk
     all_goals first | exact absurd rfl hk | exact ⟨⟨by omega, by omega, by omega⟩, by omega⟩
   replace F1 := F1 hN hd; replace F2 := fun hg => F2 hg hN hd
-  generalize F36 x _ _ v t = q at hr
+  generalize F36 x s f v t h (u i) (u ps.length) (bsize t) = q at hr
   obtain ⟨s2, f0, v2⟩ := q
   dsimp only at hr
   generalize F50 f0 (u d.npw) (u d.nslots) = f2 at hr
@@ -481,6 +477,10 @@ theorem w29_ok {x z s f v a b c t h : Buf} {g0 : UInt64} {ids : List Bool} {ps r
   rw [ite_eq_right (fun h => h1 (beq_iff_eq.1 h))] at hr
   subst hr; refine F2 (fun h => ?_) _ _ _
   rw [h, UInt64.zero_and] at hg; exact absurd hg (by decide)
+
+theorem or_ne1 {q : UInt64} : ¬ (4096 : UInt64) ||| q = 1 := fun h => by
+  have := congrArg (fun r : UInt64 => r.toNat.testBit 12) h
+  simp [Nat.testBit_or, show Nat.testBit 4096 12 = true from rfl, show Nat.testBit 1 12 = false from rfl] at this
 
 /-! ## the program -/
 inductive ErasL : Nat → List DefA → List DefA → Prop
@@ -527,9 +527,7 @@ theorem w30_ok : ∀ (ds : List DefA) (n : Nat) (x z s f v a b c t h : Buf) (g :
       intro he; revert hh; rcases n with _ | n
       · rw [w30]; exact fun h => absurd (show (0 : UInt64) = 1 from h) (by decide)
       · rw [w30]; dsimp only; rw [ite_eq_left (beq_iff_eq.2 he)]
-        dsimp only; split
-        · exact fun h => absurd (show (0 : UInt64) = 1 from h) (by decide)
-        · rename_i hk; exact fun e => hk (beq_iff_eq.2 e)
+        exact fun h => absurd (show (4096 : UInt64) ||| bget a1 13 = 1 from h) or_ne1
     obtain ⟨d', K, R, e1, e2, e3, e4, e5, e6⟩ := st hok
     dsimp only at e5 e6
     have ld : d'.ser.length ≤ 2 ^ 40 := by
@@ -551,13 +549,16 @@ theorem w31_run (x : Buf) : ∀ (n : Nat) (h : Buf) (g : UInt64) {z : Buf}, w31 
   | n + 1, h, g, z, e => by
     have ih := w31_run x n
     rw [w31] at e
-    revert e ih; generalize w30 16777216 = F30; generalize w31 n = F31; revert F30 F31; apply id; intro F30 F31 e ih
+    revert e ih; generalize w30 16777216 = F30; generalize w31 n = F31; generalize w43 16777216 = F43; revert F30 F31 F43; apply id; intro F30 F31 F43 e ih
     generalize hq : F30 x (bpush bnew 2) (o40 64 bnew 16) bnew bnew (bset (o40 64 bnew 16) 0 1) bnew bnew (o40 8192 bnew 8192) h g = q at e
     obtain ⟨z1, r⟩ := q
     dsimp only at e
     split at e
     · exact ⟨h, hq.trans e⟩
-    · exact ih _ _ e
+    · generalize (if (r == 0) = true then 0 else F43 _ _ _ _ _ _ _ _ _ _) = q at e
+      split at e
+      · exact absurd (show (0 : UInt64) = 1 from congrArg Prod.snd e) (by decide)
+      · exact ih _ _ e
 
 theorem w31_ok {p : List DefA} (hw : ∀ d ∈ p, WFD d ∧ WA d.body) (hl : (serialize p).length < 2 ^ 40) {h z : Buf} {g : UInt64} (e : w31 1000 (serialize p) h g = (z, 1)) :
     ∃ p' Ks, z = serialize p' ∧ progOk [] [] Ks p' = true ∧ (∀ K ∈ Ks, ∀ k ∈ K, k ≤ 2) ∧ ErasL 0 p' p ∧ (g = 0 → p' = p) ∧ z.length ≤ 4097 * 2 ^ 40 := by
