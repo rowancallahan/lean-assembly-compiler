@@ -227,6 +227,7 @@ theorem notail_all (f : Nat) :
     | (intros; rename_i n _; exact n)
     | (intros; simp [Nd.tailCont]; done)
     | (intros; simp_all [Nd.tailCont]; done)
+    | (intros; unfold bltNd; (repeat' split) <;> rfl)
     | skip
 
 theorem notail (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.1.tailCont = false) ∧

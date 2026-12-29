@@ -241,12 +241,13 @@ theorem h_flat {h ts : Buf} {st : St} {n : RN} {fs : List Frame} (r : Rep h ts s
       exact ⟨e9'.mpr rfl, by rw [UInt64.lt_iff_toNat_lt]; simpa [Nat.mod_eq_of_lt this] using h4⟩
   have hidsK : ∀ v ∈ ids', v.toNat < st.arena.length := fun v hv => hids v (List.mem_cons_of_mem _ hv)
   have hlen64 : (ks.length.toUInt64).toNat = ks.length := by simp; omega
-  by_cases c1 : t = 6 ∧ ks.length - ni = 1
-  · have c1' : t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1 := ⟨e6.mpr c1.1, e1.mpr c1.2⟩
+  have e1' : ks.length.toUInt64 = 1 ↔ ks.length = 1 := toU_eq_iff (by omega) (by decide)
+  by_cases c1 : t = 6 ∧ ks.length - ni = 1 ∧ ks.length ≠ 1
+  · have c1' : t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1 ∧ ks.length.toUInt64 ≠ 1 := ⟨e6.mpr c1.1, e1.mpr c1.2.1, fun e => c1.2.2 (e1'.mp e)⟩
     rw [ite_eq_left c1'] at hs ⊢
     refine ⟨[.flatL ks], st, by simp [stepF, RN.kids, RN.tag, hni', c1], ?_⟩
     exact rep_push (.flatL ks) _ _ R1 (by simp [inDefF, Frame.isDefs]) ⟨hlen64, ids', kR, hidsK⟩ hs
-  · have c1' : ¬ (t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1) := fun e => c1 ⟨e6.mp e.1, e1.mp e.2⟩
+  · have c1' : ¬ (t.toUInt64 = 6 ∧ (ks.length - ni).toUInt64 = 1 ∧ ks.length.toUInt64 ≠ 1) := fun e => c1 ⟨e6.mp e.1, e1.mp e.2.1, fun h => e.2.2 (e1'.mpr h)⟩
     rw [ite_eq_right c1'] at hs ⊢
     have hw : hdrW t.toUInt64 x.toUInt64 y.toUInt64 (ks.length - ni).toUInt64 ni.toUInt64 =
         [t.toUInt64] ++ (if t = 6 then [(ks.length - ni).toUInt64] else if t < 10 then [x.toUInt64] else []) ++

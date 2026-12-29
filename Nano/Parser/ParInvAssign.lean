@@ -24,6 +24,11 @@ theorem v201_eq {h : Buf} {bs : List Bd} (hB : BindsRep h bs) :
       have := v201_eq ⟨‹_›, bl, brows⟩ i n (by omega) (by omega)
       simpa using this
 
+theorem v304_eq {h : Buf} {bs : List Bd} {defs : List DefR} {cur : DefR} (hD : DefTab h defs cur true) (hB : BindsRep h bs) (i : Nat) (hi : i ≤ bs.length) :
+    v304 h i.toUInt64 = if cur.ni || (bs.take i).any Bd.inp then 1 else 0 := by
+  unfold v304; rw [v303_cur hD, v201_eq hB i 16777216 hi (by have := hB.2.1; omega)]
+  cases cur.ni <;> simp
+
 /-- the heap after v133's writes: binding row (slot, code, input flag), scratch 31, slot counter h[11], the parameter code cell
 at h[27], h[27] + 1, and the current def row's non-input count (+2) and parameter count (+6) -/
 def asgHeap (g : Buf) (a wv n1 z : UInt64) : Buf :=
@@ -34,10 +39,10 @@ def asgHeap (g : Buf) (a wv n1 z : UInt64) : Buf :=
 theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
     (hwb : (bget g 25).toNat < 5 + 8192)
-    (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) ≠ 1)
-    (hcap : ¬ (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)) :
+    (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) ≠ 1)
+    (hcap : ¬ (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
     v133 g a b = v1 (asgHeap g a (bget g 25)
-        (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)
+        (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)
         (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2))) 68 (a + 1) b := by
   have r1 := rowCell i0 hi0 1 (by decide); have r2 := rowCell i0 hi0 2 (by decide); have r3 := rowCell i0 hi0 3 (by decide)
   have cr2 := defCell D hD 2 (by decide); have cr6 := defCell D hD 6 (by decide)
@@ -107,8 +112,8 @@ theorem v133_eq (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (
 theorem v133_cap (g : Buf) (a b : UInt64) (i0 D J : Nat) (ha : a = i0.toUInt64) (hi0 : i0 < 1024) (h12 : bget g 12 = D.toUInt64)
     (hD : D < ly%cap) (h27 : bget g 27 = J.toUInt64) (hJ : J < ly%npar) (hl : ly%hsh ≤ g.length) (hne : a ≠ bget g 4)
     (hwb : (bget g 25).toNat < 5 + 8192)
-    (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) ≠ 1)
-    (hcap : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)) :
+    (hgd : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) ≠ 1)
+    (hcap : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)) :
     bget (v133 g a b) 0 = 0 := by
   have r1 := rowCell i0 hi0 1 (by decide); have r2 := rowCell i0 hi0 2 (by decide); have r3 := rowCell i0 hi0 3 (by decide)
   have cr2 := defCell D hD 2 (by decide); have cr6 := defCell D hD 6 (by decide)
@@ -226,7 +231,7 @@ theorem row_frame' {h h' : Buf} {j : Nat} {d : DefR} (r : RowRep h j d)
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
   have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
   refine {
-    name := by rw [c0]; exact nameAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    name := by rw [c0]; exact defAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
     nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.frame es,
     loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
     pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }
@@ -365,7 +370,7 @@ theorem rep_asg {g ts : Buf} {st : St} {fs : List Frame} (R : Rep g ts st fs) (h
       have c0 := c 0 (by decide) (by decide); simp only [UInt64.add_zero] at c0
       have c5 := c 5 (by decide) (by decide)
       refine ⟨⟨{
-        name := by rw [c0]; exact nameAt_frame et (by omega) k0, npw := by rw [c 1 (by decide) (by decide)]; exact k1, nni := ?_,
+        name := by rw [c0]; exact defAt_frame et (by omega) k0, npw := by rw [c 1 (by decide) (by decide)]; exact k1, nni := ?_,
         res := by rw [c 3 (by decide) (by decide)]; exact k3.frame es, loop := by rw [c 4 (by decide) (by decide)]; exact k4,
         nparams := ?_, pfit := ?_, params := ?_ }, ?_⟩, dl'⟩
       · rw [ec2]
@@ -411,7 +416,7 @@ theorem v133_full (g : Buf) (a b : UInt64) (i0 : Nat) (ha : a = i0.toUInt64) (hi
         bget_bset_other _ _ _ _ (by rw [r2, show (27 : UInt64).toNat = 27 from rfl]; omega), bget_bset_other _ _ _ _ (by rw [r1, show (27 : UInt64).toNat = 27 from rfl]; omega)]
   unfold v133 v211 v9
   simp only [beq_iff_eq, hne, ite_false, k0, k1]
-  by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
+  by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) = 1
   · simp only [cg, ite_true]; exact stat0 _ (by omega)
   simp only [cg, ite_false]
   apply ite0 _ _ _ (bget_bset_zero _)
@@ -453,23 +458,23 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
   have rD : DefsRep g st true := hD ▸ R1.defs
   have h12 : bget g 12 = st.defs.length.toUInt64 := by rw [← rD.nDefs]; simp
   have dead : ∀ X : Buf, X.length = g.length → bget X 0 ≠ 0 → X ≠ bset g 0 0 := fun X _ hx e => hx (by rw [e]; exact stat0 _ (by omega))
-  by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v201 16777216 g a = 0 then 1 else 0)) else 0) = 1
+  by_cases cg : (if bget g 25 = 3 then (if b = 1 then (0 : UInt64) else (if v304 g a = 0 then 1 else 0)) else 0) = 1
   · exfalso; apply hs; unfold v133; simp only [beq_iff_eq, ceq, ite_false, k0, k1, cg, ite_true]; exact stat0 _ (by omega)
   have dlt : st.defs.length < ly%cap := by have := rD.curRow; simp only [ite_true] at this; exact this.2
-  by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then 1 else 0)
+  by_cases hcp : (1048575 : UInt64) < bget g 11 + (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) - (if bget g 25 < 5 then 1 else bget g ((d6 + d8) + 3 * (bget g 25 - 5) + 2)) * (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then 1 else 0)
   · exact absurd (v133_cap g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp) hs
   rw [v133_eq g a b i0 st.defs.length (bget g 27).toNat ha i1024 h12 dlt (by simp) hJ' hl ceq sc.bound cg hcp] at hs ⊢
   -- decode the machine's flags
   have hw3 : bget g 25 = 3 ↔ w = .ls := ⟨fun e => ShapeCode.det (e ▸ sc) .ls, fun e => (e ▸ sc).ls_code⟩
   have hb1 : b = 1 ↔ sz = 1 := ⟨fun e => by rw [← eb, e]; rfl, fun e => UInt64.toNat_inj.mp (by rw [eb, e]; rfl)⟩
-  have hv := v201_eq rB i0 16777216 hia (by omega)
+  have hv := v304_eq rD rB i0 hia
   rw [← ha] at hv
-  have en1 : (if (if bget g 25 = 3 then (if b = 1 then v201 16777216 g a else 1) else 1) = 0 then (1 : UInt64) else 0) =
-      b01 (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) := by
+  have en1 : (if (if bget g 25 = 3 then (if b = 1 then v304 g a else 1) else 1) = 0 then (1 : UInt64) else 0) =
+      b01 (w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take i0).any Bd.inp)) := by
     rw [hv]
-    by_cases q1 : w = .ls <;> by_cases q2 : sz = 1 <;> cases q3 : (st.binds.take i0).any Bd.inp <;>
+    by_cases q1 : w = .ls <;> by_cases q2 : sz = 1 <;> cases q3 : (st.cur.ni || (st.binds.take i0).any Bd.inp) <;>
       simp [hw3, hb1, q1, q2, b01]
-  have hgj : ¬ (w = .ls ∧ sz ≠ 1 ∧ (!((st.binds.take i0).any Bd.inp)) = true) := by
+  have hgj : ¬ (w = .ls ∧ sz ≠ 1 ∧ (!(st.cur.ni || (st.binds.take i0).any Bd.inp)) = true) := by
     rintro ⟨q1, q2, q3⟩
     apply cg
     rw [hv]
@@ -479,10 +484,10 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
     v9_cw (o := some w) sc
   have r11 : bget g 11 = st.nx.toUInt64 := R1.nx
   have hw20 : w.width < 2 ^ 20 := by rw [hw] at hty20; exact hty20
-  have capN : ¬ 2 ^ 20 ≤ (if (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) = true then st.nx
+  have capN : ¬ 2 ^ 20 ≤ (if (w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take i0).any Bd.inp)) = true then st.nx
       else st.nx + w.width) := by
     rw [en1, ez, r11] at hcp
-    cases hn1 : (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp))
+    cases hn1 : (w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take i0).any Bd.inp))
     · simp only [hn1, b01, Bool.false_eq_true, ite_false] at hcp ⊢
       intro hle; apply hcp
       rw [UInt64.lt_iff_toNat_lt, show (1048575 : UInt64).toNat = 1048575 from rfl]
@@ -491,7 +496,7 @@ theorem h_assign {h ts : Buf} {st : St} {i0 sz : Nat} {fs : List Frame} (r : Rep
       omega
     · simp only [ite_true]; omega
   rw [en1, ez, ha] at hs ⊢
-  have R2 := rep_asg R1 hD i0 hilt w hw (w == .ls && sz == 1 && !((st.binds.take i0).any Bd.inp)) hnni hJ'
+  have R2 := rep_asg R1 hD i0 hilt w hw (w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take i0).any Bd.inp)) hnni hJ'
   have ea1 : (i0.toUInt64 + 1).toNat = i0 + 1 := by rw [U64.toNat_add _ _ (by simp; omega)]; simp; omega
   have R3 := rep_push (.assign (i0 + 1) sz) (i0.toUInt64 + 1) b R2 rfl ⟨ea1, eb⟩ hs
   refine ⟨[.assign (i0 + 1) sz], _, ?_, R3⟩

@@ -34,6 +34,14 @@ theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
   | mkCallN c d =>
     obtain ⟨rfl, est, pv⟩ := mkCallN_step h
     exact ⟨by simp [PushOK, isD], fun e => .inl (by rw [est] at e; exact e)⟩
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨rfl, -, v, ar, rfl, -⟩ := mkCall_pr h; exact ⟨by simp [PushOK, isD], .inl⟩
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact ⟨by simp [PushOK, isD], fun e => .inl (by rw [← mkNode_acc h2]; exact e)⟩
+      · cases h
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     refine ⟨?_, fun e => .inl (by rw [c.eq] at e; exact e)⟩

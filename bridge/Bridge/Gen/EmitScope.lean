@@ -245,6 +245,10 @@ theorem emit_cl : EmitCl cx SM SA where
     intro bs exp p as xs _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
     show scX _ _ = true
     simpa [scX_apps, scX] using na
+  blt := by
+    intro bs exp p as xs _ _ (na : ∀ x ∈ xs, scX bs.length x = true)
+    show scX _ _ = true
+    simpa [scX_apps, scX] using na
   cont := by
     intro bs exp e fi p x xs _ _ hfi _ _ _ hm ne
     have := single_sc ne hm

@@ -522,7 +522,7 @@ def plainTy : Nat → W → W × W
   | _, [] => ([], [])
   | d, k :: r =>
     if k = 7 ∧ d = 0 then ([], k :: r)
-    else if k = 3 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) then
+    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) then
       let (w, r') := plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) r
       (k :: w, r')
     else ([], k :: r)
@@ -590,12 +590,13 @@ def clause (ss : List S) (ds : List D) (step : Bool) (cs : List Nat) (res : Nat)
       (body ss ds ((n0 ++ ns).zip (cs.eraseIdx n0.length) ++ nb) res r3).map fun (o, r4) => ([18] ++ w0 ++ w ++ w' ++ o, r4)
   | _ => none
 
-/-- the type of a field: `UInt64`, `Nat`, `Buf`, `List UInt8` or an earlier structure or enum -/
+/-- the type of a field: `UInt64`, `Nat`, `Buf`, `List UInt8` (also written `Bytes`) or an earlier structure or enum -/
 def fldTy (ss : List S) : W → Option (Nat × W)
   | 3 :: r => some (1, r)
   | 35 :: r => some (4, r)
   | 36 :: r => some (2, r)
   | 37 :: 38 :: r => some (3, r)
+  | 4 :: r => some (3, r)
   | ts => named ss ts
 
 /-- the fields `x : T` of a declaration.  A field may not have the name of an earlier

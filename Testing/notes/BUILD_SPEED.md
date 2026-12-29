@@ -182,6 +182,10 @@ expected module.
   `Main.SelfC` 1.5 GB. Sampled every 5 s, so the real peaks can be higher. `CExpr` is above the ~8 GB limit
   and is in `ROOT_HEAVY` since this measurement; `SelfSrc` and `SelfC` no longer need to be there for their memory.
   `ROOT_JOBS=2` restores the old pool.
+  **2026-12-29, 672 defs, 2 threads, `ru_maxrss`:** `CExpr` and `SrcFacts` had both reached 13.7 GB, where a 15 GB container kills
+  them (it did, four times). `CExpr` is 6.6 GB now: its peak was the check that no two def names are equal, string against string;
+  the names are numbers now (`numS`). `SrcFacts`: its largest check, `noFun`, 12.4 GB (`FunSpec.plain`); the others 10 to 11.2 GB
+  each, a cost of reading C's 286,411 words once. It grows with C: next, split them over parts of `SrcGen.W0`.
 - ARM (not built here, step `arm` SKIP): touched files in the ARM closure are listed in §7.
 
 ## 7. ARM-closure files touched (not rebuilt here)

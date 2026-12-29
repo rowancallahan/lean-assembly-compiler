@@ -13,12 +13,7 @@ progs = cut('theorem prog_inv ', 'theorem eraseDups_len_le')
 def sub(t, a, b, n=1):
     assert t.count(a) == n, (a, t.count(a)); return t.replace(a, b)
 rel = sub(rel, 'prim n vs = some r →', 'prim n vs = some r → PrimCap n vs →')
-body = re.sub(r'theorem push_ok .*?\n(?=\n/--)', '''theorem push_ok {κ l v ys} (h : NanoMain.push κ l v = .ok ys) : l.length < κ ∧ ys = [.b (l ++ [v])] := by
-  unfold NanoMain.push at h; split at h
-  · rename_i hl; simp at h; exact ⟨hl, h.symm⟩
-  · cases h
-''', body, count=1, flags=re.S); assert 'l.length < κ ∧ ys' in body
-i = body.index('theorem prim_rel '); j = body.index('theorem prim_ok ')
+i = body.index('theorem prim_rel '); j = body.index('/-! `rd`, `len`, `len\'` of a list')
 pr = body[i:j]
 pr = sub(pr, 'R (primInfo p).2.2 r ys := by', 'R (primInfo p).2.2 r ys ∧ PrimCap (primInfo p).1 vs := by')
 pr = sub(pr, '.nt (by simp; omega)⟩', '.nt (by simp; omega), .len hin.1⟩')
@@ -26,13 +21,19 @@ L = pr.split('\n'); out = []; k = 0
 for l in L:
     if 'exact ⟨_, rfl, .uw _⟩' in l:
         k += 1; l = l.replace('.uw _⟩', '.uw _, ' + ('.len hin.1' if k == 2 else '.no (by decide) (by decide) (by decide) (by decide)') + '⟩')
-    l = l.replace('.bf _⟩', '.bf _, ' + ('.push (Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)' if 'push_ok' in l else '.no (by decide) (by decide) (by decide) (by decide)') + '⟩')
-    l = l.replace('.ls (by simp [← ho])⟩', '.ls (by simp [← ho]), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)⟩')
-    l = l.replace('rw [push_ok hs]', 'rw [(push_ok hs).2]')
+    l = l.replace('.bf _⟩', '.bf _, ' + ('.push (Nat.lt_of_lt_of_le (push_ok hs).2 hin.2)' if 'push_ok' in l else '.no (by decide) (by decide) (by decide) (by decide)') + '⟩')
+    l = l.replace('.ls (by simp [← ho]) (by simp; omega)⟩', '.ls (by simp [← ho]) (by simp; omega), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le hl hin.2)⟩')
     out.append(l)
 assert k == 4, k
 body = body[:i] + '\n'.join(out) + body[j:]
-body = sub(body, 'obtain ⟨v, hv, hR⟩ := prim_rel hin hp hA h2', 'obtain ⟨v, hv, hR, hcp⟩ := prim_rel hin hp hA h2')
+body = sub(body, 'obtain ⟨v, hv, hR⟩ := prim_rel hin hκ hp hA h2', 'obtain ⟨v, hv, hR, hcp⟩ := prim_rel hin hκ hp hA h2')
+# `rd`, `len`, `len'` of a list that the program built
+body = sub(body, 'R r v ys ∧ q = .inl ys := by\n      have ls1', '(R r v ys ∧ q = .inl ys) ∧ PrimCap n vs := by\n      have ls1')
+body = sub(body, 'exact ⟨_, _, rfl, .nt (by simp; omega), rfl⟩', 'exact ⟨_, _, rfl, ⟨.nt (by simp; omega), rfl⟩, .len (by simpa using hl)⟩')
+body = sub(body, 'refine ⟨_, _, rfl, .uw _, ?_⟩\n', 'refine ⟨_, _, rfl, ⟨.uw _, ?_⟩, .no (by decide) (by decide) (by decide) (by decide)⟩\n')
+body = sub(body, 'exact ⟨_, _, rfl, .uw _, by simp⟩', 'exact ⟨_, _, rfl, ⟨.uw _, by simp⟩, .len (by simpa using hl)⟩')
+body = sub(body, 'obtain ⟨v, ys, a, b, c⟩ := hv', 'obtain ⟨v, ys, a, ⟨b, c⟩, d⟩ := hv')
+body = sub(body, 'Ev.prim hvs a, b, c', 'Ev.prim hvs a d, b, c')
 body = sub(body, 'Ev.prim hvs hv, hR', 'Ev.prim hvs hv (by rw [hpi] at hcp; exact hcp), hR')
 body = sub(body, 'Ev.prim (as := []) .nil rfl', 'Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide) (by decide))')
 t = body + progs
@@ -46,7 +47,7 @@ namespace Cap
 open NanoMain ParSpec
 
 /-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^21, and the
-list that `len` / `len'` measures (the input) is shorter than 2^64 -/
+list that `len` / `len'` measures is shorter than 2^64 -/
 inductive PrimCap : String → List V → Prop
   | push {l v} : l.length < κC → PrimCap "bpush" [.b l, v]
   | len {n l} : l.length < 2 ^ 64 → PrimCap n [.l l]

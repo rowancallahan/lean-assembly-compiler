@@ -127,6 +127,9 @@ def v205 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
       let r := if bget h ((d5 + 8*a) + 0) == 2 then if bget h ((d5 + 8*a) + 2) == 0 then k1 else k0 else k0;
       v205 n h (bget h ((d5 + 8*a) + 7)) (c - 1) (m + r)
 
+-- 1: the def of row a has no input (`i0`, Byt.lean, wrote 21 for its `def`): its first `List UInt8` is a list that the program built
+def v303 (h : Buf) (a : UInt64) : UInt64 := if bget h (d11 + (bget h (d7 + 8*a) - 1)) == 21 then 1 else 0
+
 /-- the INPUT parameter of a callee is the first List (shape 3) parameter: argument i is the input LOCAL iff parameter i is the input -/
 def v210 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, h, a, s1, i, c, g => 0
@@ -159,12 +162,12 @@ def v209 : Nat → Buf → UInt64 → UInt64
                else if t == 9 then (if a < 4 then (if m == 1 then p0 else k0) else k0)
                else k0;
       let d := (bget h 12) - 1;
-      let r2 := if t == 8 then (if bget h (d7 + 8*a + 6) == c then v210 16777216 h f (bget h (d7 + 8*a + 5)) 0 c 0 else k0)
-                else if t == 6 then (if w == 0 then (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c 0 else k0) else k1)
+      let r2 := if t == 8 then (if bget h (d7 + 8*a + 6) == c then v210 16777216 h f (bget h (d7 + 8*a + 5)) 0 c (v303 h a) else k0)
+                else if t == 6 then (if w == 0 then (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c (v303 h d) else k0) else k1)
                 else if t == 11 then
-                  (if c == 0 then (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c 0 else k0)
-                   else if bget h ((d5 + 8*f) + 0) == 6 then (if bget h ((d5 + 8*f) + 3) == 0 then k1 else (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c 0 else k0))
-                   else (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c 0 else k0))
+                  (if c == 0 then (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c (v303 h d) else k0)
+                   else if bget h ((d5 + 8*f) + 0) == 6 then (if bget h ((d5 + 8*f) + 3) == 0 then k1 else (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c (v303 h d) else k0))
+                   else (if bget h 12 == 0 then k0 else if bget h (d7 + 8*d + 6) == c + 1 then v210 16777216 h f (bget h (d7 + 8*d + 5) + 1) 0 c (v303 h d) else k0))
                 else k1;
       if r == 1 then (if r2 == 1 then v209 n h (u + 1) else 0) else 0
     else 1
@@ -694,8 +697,13 @@ def v206 : Nat → Buf → UInt64 → UInt64 → Buf
     v206 n h p (j - 1)
 
 /-- 1 iff the node at `q` is a number, a variable or `len' x` (`ParSpec.cntOk`) -/
+-- 1: the node at row q is `len' o` of a variable: two pairs with one field around `bsize o`
+def v302 (h : Buf) (q : UInt64) : UInt64 :=
+  let a := d5 + 8 * bget h (q + 5);
+  let b := d5 + 8 * bget h (a + 5);
+  if bget h (q + 6) == 1 then (if bget h a == 6 then (if bget h (a + 6) == 1 then (if bget h b == 9 then (if bget h (b + 1) == 6 then (if bget h (b + 6) == 1 then (if bget h (d5 + 8 * bget h (b + 5)) == 2 then 1 else 0) else 0) else 0) else 0) else 0) else 0) else 0
 def v215 (h : Buf) (q : UInt64) : UInt64 :=
-  if bget h q == 1 then 1 else if bget h q == 2 then 1 else if bget h q == 9 then (if bget h (q + 1) == 1 then 1 else 0) else 0
+  if bget h q == 1 then 1 else if bget h q == 2 then 1 else if bget h q == 9 then (if bget h (q + 1) == 1 then 1 else 0) else if bget h q == 6 then v302 h q else 0
 
 /-- the arguments are read: a loop's counter becomes the first (its place in the source, plus 1, is the def's kind) -/
 def v121 (h : Buf) (a b : UInt64) : Buf :=
@@ -723,10 +731,29 @@ def v122 (h : Buf) (a b : UInt64) : Buf :=
     else
       bset h 0 0
 
+-- 1: `rd`, `len`, `len'` (prim p) of a list that the program built: the first of the b arguments is not the input
+def v300 (h : Buf) (p b : UInt64) : UInt64 :=
+  if p - 1 < 3 then
+    let q := d5 + 8 * (bget h (d3 + (bget h 8) - b));
+    if bget h q == 2 then (if bget h (q + 2) == 0 then 0 else 1) else 1
+  else 0
+-- its node: `rd o i` = `bget o i &&& (255)`, `len o` = `(bsize o)`, `len' o` = `((bsize o))`; a pair with one field, which no source text gives, says that it is no `bget` or `bsize`
+def v301 (h : Buf) (p b : UInt64) : Buf :=
+  if p == 2 then
+    let h := v5 h 9 7 0 1 0 b;
+    let h := v5 h 1 255 0 0 0 0;
+    let h := v5 h 6 1 0 1 0 1;
+    v5 h 3 4 0 1 0 2
+  else
+    let h := v5 h 9 6 0 1 0 b;
+    let h := v5 h 6 1 0 1 0 1;
+    if p == 1 then v5 h 6 1 0 4 0 1 else h
+
 def v123 (h : Buf) (a b : UInt64) : Buf :=
   if a < d2 then
     let z40 := ((bget h (d7 + 8 * (a) + 3)));
     v5 h (8) (a) (b) z40 (0) (b)
+  else if v300 h (a - d2) b == 1 then v301 h (a - d2) b
   else
     v5 h (9) (a - d2) (0) (v92 (a - d2)) (0) (b)
 
@@ -811,7 +838,7 @@ def v127 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h (0) (2);
     h
   else
-    if (bget h (d11 + (bget h 3) + 0)) == 1 then
+    if (if bget h (d11 + bget h 3) == 21 then 1 else bget h (d11 + bget h 3)) == 1 then
       let z40 := ((bget h 3) + 1);
       let h := bset h (3) z40;
       if (bget h (d11 + (bget h 3) + 0)) == 14 then
@@ -950,6 +977,9 @@ def v201 : Nat → Buf → UInt64 → UInt64
     else if bget h (d9 + 4*(i - 1) + 3) == 1 then 1
     else v201 n h (i - 1)
 
+-- `v201`, `v203`; a def without an input reads as if one came before
+def v304 (h : Buf) (a : UInt64) : UInt64 := if v303 h (bget h 12) == 1 then 1 else v201 16777216 h a
+
 -- v133: the new entry of the shape stack (w: its shape, n1: 1 if it is a tuple's first field), its count in the frame
 def v211 (h : Buf) (w n1 : UInt64) : Buf :=
   let j := (bget h 27);
@@ -969,9 +999,9 @@ def v133 (h : Buf) (a b : UInt64) : Buf :=
     h
   else
     let w := (bget h 25);
-    let g := if w == 3 then (if b == 1 then k0 else (if v201 16777216 h a == 0 then k1 else k0)) else k0;
+    let g := if w == 3 then (if b == 1 then k0 else (if v304 h a == 0 then k1 else k0)) else k0;
     if g == 1 then bset h 0 0 else
-    let i1 := if w == 3 then (if b == 1 then v201 16777216 h a else 1) else 1;
+    let i1 := if w == 3 then (if b == 1 then v304 h a else 1) else 1;
     let n1 := if i1 == 0 then k1 else k0;
     let z40 := ((bget h 11));
     let h := bset h (d9 + 4*a + 1) z40;
@@ -1011,6 +1041,8 @@ def v203 : Nat → Buf → UInt64 → UInt64 → UInt64
     else if bget h (d6 + s1 + c - 1) == 3 then 1
     else v203 n h s1 (c - 1)
 
+def v305 (h : Buf) (s c : UInt64) : UInt64 := if v303 h (bget h 12) == 1 then 1 else v203 16777216 h s c
+
 def v200 (h : Buf) (w n1 : UInt64) : Buf :=
   let f := d7 + 8 * bget h 12;
   let j := bget h 27;
@@ -1030,7 +1062,7 @@ def v136 (h : Buf) (a b : UInt64) : Buf :=
   if bget h (d11+p) == k42 then
     let s1 := bget h (f+5);
     let c1 := (bget h 27) - s1;
-    let i1 := if w == 3 then v203 16777216 h s1 c1 else 1;
+    let i1 := if w == 3 then v305 h s1 c1 else 1;
     let n1 := if i1 == 0 then k1 else k0;
     let q := bget h (f+1);
     let h := v9 h w;
@@ -1134,7 +1166,7 @@ def v138 (h : Buf) (a b : UInt64) : Buf :=
   let j := bget h (f+5);
   let w := bget h (d6+j+b);
   let s := bget h 32;
-  let i1 := if w == 3 then v203 16777216 h j b else 1;
+  let i1 := if w == 3 then v305 h j b else 1;
   let n1 := if i1 == 0 then k1 else k0;
   if bget h (d11+p) == 14 then
     let h := v86 16777216 h (p+1);
@@ -1209,7 +1241,7 @@ def v142 (h : Buf) (a b : UInt64) : Buf :=
   let c8 := if t == 8 then v205 16777216 h z n 0 else k0;
   let c6 := if t == 6 then v205 16777216 h z n 0 else k0;
   let n6 := n - c6;
-  let e2 := if t == 6 then if n6 == 1 then k1 else k0 else k0;
+  let e2 := if t == 6 then if n6 == 1 then (if n == 1 then k0 else k1) else k0 else k0;
   if e2 == 1 then v1 h 82 z n
   else
     let h := bpush h (t);

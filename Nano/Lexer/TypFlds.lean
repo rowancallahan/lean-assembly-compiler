@@ -70,6 +70,11 @@ theorem t278_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {i
       exact ⟨3, .inl (.inr (.inr (.inl ⟨rfl, rfl⟩))), by omega, by omega, by rw [z3, y3]; rfl⟩
     · simp only [k38, ite_false] at r0; exact absurd rfl r0
   simp only [k37, ite_false] at r0 ⊢
+  by_cases k4 : bget t i = 4
+  · obtain ⟨z1, z2, z3⟩ := word_at k4 (by decide) L
+    simp only [k4, ite_true]
+    exact ⟨3, .inl (.inr (.inr (.inl ⟨rfl, rfl⟩))), by omega, by omega, by rw [z3]; rfl⟩
+  simp only [k4, ite_false] at r0 ⊢
   by_cases k3 : bget t i = 3
   · obtain ⟨z1, z2, z3⟩ := word_at k3 (by decide) L
     simp only [k3, ite_true]

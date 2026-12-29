@@ -63,6 +63,9 @@ theorem mkPairFlat_bnds (cs : List Nd) : bnds (mkPairFlat cs) = bndsL cs := by
   | [] => simp [mkPairFlat, bnds]
   | _ :: _ :: _ => simp [mkPairFlat, bnds]
 
+theorem bltNd_bnds (p : Nat) (as : List Nd) : bnds (bltNd p as) = bndsL as := by
+  unfold bltNd; (repeat' split) <;> simp [bnds, bndsL]
+
 theorem bndsL_append : ∀ xs ys : List Nd, bndsL (xs ++ ys) = bndsL xs ++ bndsL ys
   | [], _ => rfl
   | x :: xs, ys => by simp [bndsL, bndsL_append xs ys]
@@ -80,6 +83,7 @@ theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
     subst hps
     match xs, hl with
     | [x], _ => rfl
+  case blt => intro t pid ps rs xs _ _ _ _ w e; unfold bltNd at e; (repeat' split at e) <;> cases e
   all_goals intros; simp_all
 
 /-- arguments read before and after the counter's name -/
@@ -134,6 +138,12 @@ theorem ch_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl n0 na
     exact nl n0 (na.app nb)
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng
+    have h := ng (bltSig t)
+    rw [NanoMain.dropInp_blt (by rw [List.length_map, args_len hg])] at h
+    show Ch _ (bnds _) _
+    rw [bltNd_bnds]; exact h
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ n0 n1
     show Ch nx (bnds (mkPairFlat _)) nx2
@@ -162,6 +172,7 @@ theorem ch_all (f : Nat) :
         simp only [cntOk, hc0, Bool.false_or] at hcc
         split at hcc
         · rename_i e; cases e; rfl
+        · rename_i e; cases e; rfl
         · rename_i e; cases e; rw [hx _ rfl]; rfl
         · rename_i e; cases e; rfl
         · cases hcc
@@ -182,7 +193,7 @@ def DefA.bnds (d : DefA) : List (Nat × Nat) := (0, d.npw) :: ParSpec.bnds d.bod
 
 theorem pDef_ch (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : Ch da.npw (ParSpec.bnds da.body) da.nslots := by
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact (pExpr_ch hz).app (pExpr_ch hs)
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 => exact pExpr_ch hb
 

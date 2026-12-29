@@ -97,8 +97,8 @@ theorem Ps.width_code {p : Ps} (h : p ≠ .fuel) : (if (p == .inp) = true then 0
 theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
     ∀ (ns : List (List Nat)) (n a : Nat) {ks : List Frame} {st fin : St} (P : List Bd),
     StarN n (.assign a sz :: ks, st) ([], fin) → st.ty = some (trRes t) → st.binds = P ++ ns.map phB → a = P.length →
-    (sz = 1 → ns ≠ [] → P.any Bd.inp = used) → (sz = 1 → ns.length ≤ 1) →
-    ∃ n', n' < n ∧ (ns ≠ [] → t = .lst → sz ≠ 1 → P.any Bd.inp = true) ∧
+    (sz = 1 → ns ≠ [] → (st.cur.ni || P.any Bd.inp) = used) → (sz = 1 → ns.length ≤ 1) →
+    ∃ n', n' < n ∧ (ns ≠ [] → t = .lst → sz ≠ 1 → (st.cur.ni || P.any Bd.inp) = true) ∧
       Star (.assign a sz :: ks, st) (ks, { st with
         binds := P ++ List.map toBd (bindSlots.go (pickPs used (sz == 1) t).1 st.nx ns).1
         nx := (bindSlots.go (pickPs used (sz == 1) t).1 st.nx ns).2.2
@@ -145,18 +145,18 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
       split at h1
       · cases h1
       rename_i hJ
-      by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && sz == 1 && !P.any Bd.inp) = true then st.nx else st.nx + (trRes t).width)
+      by_cases hcap : 2 ^ 20 ≤ (if (trRes t == Sh.ls && sz == 1 && !(st.cur.ni || P.any Bd.inp)) = true then st.nx else st.nx + (trRes t).width)
       · simp only [hcap, ↓reduceIte] at h1; cases h1
       simp only [hcap, ↓reduceIte] at h1
       cases h1
       obtain ⟨pk, pw, pf⟩ := pick_ok ht used (sz == 1)
-      have hn1 : (trRes t == .ls && sz == 1 && !P.any Bd.inp) = ((pickPs used (sz == 1) t).1 == .inp) := by
+      have hn1 : (trRes t == .ls && sz == 1 && !(st.cur.ni || P.any Bd.inp)) = ((pickPs used (sz == 1) t).1 == .inp) := by
         rw [pw]
         by_cases h1 : sz = 1
         · rw [hu h1 (by simp)]
         · have e : (sz == 1) = false := by simpa using h1
           rw [e]; simp
-      have hset : st.binds.set a ⟨(phB x).name, st.nx, some (trRes t), trRes t == .ls && sz == 1 && !P.any Bd.inp⟩ =
+      have hset : st.binds.set a ⟨(phB x).name, st.nx, some (trRes t), trRes t == .ls && sz == 1 && !(st.cur.ni || P.any Bd.inp)⟩ =
           (P ++ [toBd (x, st.nx, (pickPs used (sz == 1) t).1)]) ++ ns.map phB := by
         rw [hb, ha, hn1]; simp [toBd, phB, pk]
       rw [hset, List.singleton_append] at h2
@@ -168,7 +168,7 @@ theorem assign_spec {t : TyR} (ht : t ≠ .sh .ls) {used : Bool} {sz : Nat} :
       have both := And.intro (hs1.trans hst) h3
       refine ⟨n', by omega, fun _ hl hs1' => ?_, ?_⟩
       · subst hl
-        cases hc : P.any Bd.inp
+        cases hc : (st.cur.ni || P.any Bd.inp)
         · exact absurd ⟨rfl, hs1', by simp [hc]⟩ hJ
         · rfl
       rw [go_cons]
@@ -233,23 +233,23 @@ def FixJ : Bool → List (List (List Nat) × TyR) → Prop
 theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool), StarN n (.binders :: ks, st) ([], fin) →
     ∃ groups r n' ty' nni', n' < n ∧ r.length < st.toks.length ∧
       (∀ f, 3 * st.toks.length + 3 ≤ f → pBinders f b st.toks = some (groups, .k 8 :: r)) ∧
-      (∀ p ∈ (bindSlots st.nx (st.binds.any Bd.inp) groups).2.1, p ≠ .fuel ∧ (psCode p).nnt = true) ∧
-      FixJ (st.binds.any Bd.inp) groups ∧
+      (∀ p ∈ (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).2.1, p ≠ .fuel ∧ (psCode p).nnt = true) ∧
+      FixJ (st.cur.ni || st.binds.any Bd.inp) groups ∧
       Star (.binders :: ks, st) (.tyAtom :: .plainBody :: ks, { st with
         toks := r
-        binds := st.binds ++ List.map toBd (bindSlots st.nx (st.binds.any Bd.inp) groups).1
-        nx := (bindSlots st.nx (st.binds.any Bd.inp) groups).2.2
+        binds := st.binds ++ List.map toBd (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).1
+        nx := (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).2.2
         ty := ty'
         cur := { st.cur with
-          params := st.cur.params ++ List.map psCode (bindSlots st.nx (st.binds.any Bd.inp) groups).2.1
+          params := st.cur.params ++ List.map psCode (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).2.1
           nni := nni' } }) ∧
       StarN n' (.tyAtom :: .plainBody :: ks, { st with
         toks := r
-        binds := st.binds ++ List.map toBd (bindSlots st.nx (st.binds.any Bd.inp) groups).1
-        nx := (bindSlots st.nx (st.binds.any Bd.inp) groups).2.2
+        binds := st.binds ++ List.map toBd (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).1
+        nx := (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).2.2
         ty := ty'
         cur := { st.cur with
-          params := st.cur.params ++ List.map psCode (bindSlots st.nx (st.binds.any Bd.inp) groups).2.1
+          params := st.cur.params ++ List.map psCode (bindSlots st.nx (st.cur.ni || st.binds.any Bd.inp) groups).2.1
           nni := nni' } }) ([], fin) := by
   intro n
   induction n using Nat.strongRecOn with
@@ -280,14 +280,14 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
       obtain ⟨rfl, rfl⟩ := h5
       have hsz : st.binds.length + ns.length - st.binds.length = ns.length := by omega
       simp only [List.nil_append, hsz] at h6 hs5 hst4 hsg
-      obtain ⟨n4, hn4, hfj, hsa, h7⟩ := assign_spec htl (used := st.binds.any Bd.inp) ns n3 st.binds.length st.binds h6 rfl rfl rfl
+      obtain ⟨n4, hn4, hfj, hsa, h7⟩ := assign_spec htl (used := st.cur.ni || st.binds.any Bd.inp) ns n3 st.binds.length st.binds h6 rfl rfl rfl
         (fun _ _ => rfl) (fun e => by omega)
       obtain ⟨g, r, n5, ty', nni', hn5, hlr, hpB, hps, hfj', hst8, h8⟩ := ih n4 (by omega) false h7
       have both := And.intro (hs1.trans (hsg.trans (hst4.trans (hs5.trans (hsa.trans hst8))))) h8
       dsimp only at hlr hpB hps hfj' both
-      have hused : (st.binds ++ List.map toBd (bindSlots.go (pickPs (st.binds.any Bd.inp) (ns.length == 1) t).1 st.nx ns).1).any
-          Bd.inp = (pickPs (st.binds.any Bd.inp) (ns.length == 1) t).2 := by
-        rw [List.any_append, any_go _ _ _ hne, pick_used]
+      have hused : (st.cur.ni || (st.binds ++ List.map toBd (bindSlots.go (pickPs (st.cur.ni || st.binds.any Bd.inp) (ns.length == 1) t).1 st.nx ns).1).any
+          Bd.inp) = (pickPs (st.cur.ni || st.binds.any Bd.inp) (ns.length == 1) t).2 := by
+        rw [List.any_append, any_go _ _ _ hne, pick_used, Bool.or_assoc]
       rw [hused] at hps hfj' both
       refine ⟨(ns, t) :: g, r, n5, ty', nni', by omega, ?_, ?_, ?_, ⟨fun e1 e2 => hfj hne e1 (by omega), hfj'⟩, ?_⟩
       · have l1 := ids_len _ _ _ hids
@@ -313,7 +313,7 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
         rcases List.mem_append.mp hp with hp | hp
         · have := mem_go _ _ _ _ hp
           subst this
-          obtain ⟨pk, _, pf⟩ := pick_ok htl (st.binds.any Bd.inp) (ns.length == 1)
+          obtain ⟨pk, _, pf⟩ := pick_ok htl (st.cur.ni || st.binds.any Bd.inp) (ns.length == 1)
           exact ⟨pf, by rw [pk]; exact hnnt⟩
         · exact hps p hp
       · rw [bindSlots_cons]
@@ -336,7 +336,7 @@ theorem binders_spec : ∀ (n : Nat) {ks : List Frame} {st fin : St} (b : Bool),
 def DRel (ds : List DefR) (dis : List DefI) : Prop :=
   ds.length = dis.length ∧ (∀ x, (findDef dis x).map (fun e => e.1) = findD ds x) ∧
   ∀ x j di, findDef dis x = some (j, di) → ∃ d, ds[j]? = some d ∧ di.params.map psCode = d.params ∧ d.res = some di.res ∧
-    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧
+    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ (d.ni = false ∧ FirstLs d.params i))) ∧
     ((d.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (d.kd = di.cj + 1 ∧ di.params.head? = some .fuel))
 
 /-- the kind a typed Layer-2 binding of a spec entry carries -/
@@ -478,6 +478,25 @@ theorem bindSlots_inpInv : ∀ (g : List (List (List Nat) × TyR)) (u : Bool) (s
     | cons y l => simp [List.any_replicate]
 
 
+theorem bindSlots_noInp : ∀ (g : List (List (List Nat) × TyR)) (s : Nat), ∀ q ∈ (bindSlots s true g).2.1, q ≠ .inp
+  | [], s, q, hq => by simp [bindSlots_nil] at hq
+  | (ns, t) :: g, s, q, hq => by
+    have e : (pickPs true (ns.length == 1) t).2 = true ∧ (pickPs true (ns.length == 1) t).1 ≠ .inp := by cases t <;> simp [pickPs]
+    rw [bindSlots_cons, e.1, go_ps] at hq
+    rcases List.mem_append.mp hq with hq | hq
+    · rw [(List.mem_replicate.mp hq).2]; exact e.2
+    · exact bindSlots_noInp g _ q hq
+
+/-- **input rule** of a def's binder list; `u`: the def has no input -/
+theorem bindSlots_inp (g : List (List (List Nat) × TyR)) (u : Bool) (s : Nat) (hF : FixJ u g) (hT : ∀ x ∈ g, x.2 ≠ .sh .ls) :
+    ∀ (i : Nat) (h : i < (bindSlots s u g).2.1.length), ((bindSlots s u g).2.1[i] = .inp ↔ (u = false ∧ FirstLs ((bindSlots s u g).2.1.map psCode) i)) := by
+  intro i h
+  cases u with
+  | true => simpa using bindSlots_noInp g s _ (List.getElem_mem h)
+  | false =>
+    have := bindSlots_inpInv g false s [] ⟨fun i h => absurd h (by simp), fun _ q hq => by simp at hq⟩ rfl hF hT
+    simpa using this.1 i (by simpa using h)
+
 theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
     findDef (l ++ [d]) x = (findDef l x).or (if d.name = x then some (l.length, d) else none) := by
   unfold findDef
@@ -489,7 +508,7 @@ theorem findDef_snoc (l : List DefI) (d : DefI) (x : List Nat) :
 /-- the def table after `defClose`: a fresh row whose spec `DefI` matches -/
 theorem drel_snoc {ds : List DefR} {dis : List DefI} (hD : DRel ds dis) {cur : DefR} {di : DefI} (hfr : findD ds cur.name = none)
     (hn : di.name = cur.name) (hp : di.params.map psCode = cur.params) (hr : cur.res = some di.res)
-    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs cur.params i))
+    (hi : ∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ (cur.ni = false ∧ FirstLs cur.params i)))
     (hk : (cur.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (cur.kd = di.cj + 1 ∧ di.params.head? = some .fuel)) :
     DRel (ds ++ [cur]) (dis ++ [di]) := by
   obtain ⟨hl, hf, hrow⟩ := hD

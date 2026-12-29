@@ -62,6 +62,17 @@ theorem nameAt_frameN {h h' : Buf} (e : TokAgreeN h h') (hn : (bget h 7).toNat <
 theorem nameAt_frame {h h' : Buf} (e : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 40) {pos : UInt64} {x : List Nat}
     (r : NameAt h pos x) : NameAt h' pos x := nameAt_frameN e.n hn r
 
+theorem defAt_frameN {h h' : Buf} (e : TokAgreeN h h') (hn : (bget h 7).toNat < 2 ^ 32) {pos : UInt64} {x : List Nat} {u : Bool}
+    (r : DefAt h pos x u) : DefAt h' pos x u := by
+  obtain ⟨a, b, c⟩ := r
+  have hp : pos.toNat < (bget h 7).toNat := by obtain ⟨_, ⟨_, _, q⟩, _⟩ := a; omega
+  have hq : (pos - 1).toNat = pos.toNat - 1 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simpa using b))]; rfl
+  have hc : (d11 + (pos - 1)).toNat = ly%tok + (pos.toNat - 1) := by rw [UInt64.toNat_add, hq, show d11.toNat = ly%tok from rfl]; omega
+  exact ⟨nameAt_frameN e (by omega) a, b, by rw [e.2 _ (by omega) (by omega)]; exact c⟩
+
+theorem defAt_frame {h h' : Buf} (e : TokAgree h h') (hn : (bget h 7).toNat < 2 ^ 32) {pos : UInt64} {x : List Nat} {u : Bool}
+    (r : DefAt h pos x u) : DefAt h' pos x u := defAt_frameN e.n hn r
+
 theorem TokAt.le {h : Buf} {p : UInt64} {toks : List Tok} (r : TokAt h p toks) : p.toNat ≤ (bget h 7).toNat := by
   cases r with
   | nil e => rw [← e]; exact Nat.le_refl _
@@ -291,7 +302,7 @@ theorem row_frameN {h h' : Buf} {j : Nat} {d : DefR} (hj : j < ly%cap) (r : RowR
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
   have a5 := r.pfit
   refine {
-    name := by rw [c0]; exact nameAt_frameN et (by omega) r.name, npw := by rw [c 1 (by decide)]; exact r.npw,
+    name := by rw [c0]; exact defAt_frameN et (by omega) r.name, npw := by rw [c 1 (by decide)]; exact r.npw,
     nni := by rw [c 2 (by decide)]; exact r.nni, res := by rw [c 3 (by decide)]; exact r.res.frame es,
     loop := by rw [c 4 (by decide)]; exact r.loop, nparams := by rw [c 6 (by decide)]; exact r.nparams,
     pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }

@@ -209,6 +209,11 @@ theorem cm_ok (t : UInt64) (l : 61 ≤ t) : okTag t.toNat = false := by
   · rfl
   · unfold okTag at e; simp at e; rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
 
+theorem cmM_ok (t : UInt64) (l : 61 ≤ t) : okTagM t.toNat = false := by
+  have h := cm_ok t l
+  have h21 : t.toNat ≠ 21 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
+  simp [okTagM, h, h21]
+
 theorem lexesS_tokWF {n : Nat} {s : List Nat} {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesS n s x ts) :
     TokLX ts := by
   induction h with
@@ -223,7 +228,7 @@ theorem lexesN_tokWF {x : List UInt8} {ts : List UInt64} (h : LexSpec.LexesN x t
   · exact lexesS_tokWF h1
 
 theorem sc_head (o : Bool) (n : List UInt8) (r : List UInt64) :
-    ∃ k r', LexSpec.scopeTok o n ++ r = k :: r' ∧ k ≠ 5 ∧ k ≠ 14 ∧ okTag k.toNat = false := by
+    ∃ k r', LexSpec.scopeTok o n ++ r = k :: r' ∧ k ≠ 5 ∧ k ≠ 14 ∧ okTagM k.toNat = false := by
   unfold LexSpec.scopeTok
   split <;> cases o <;> exact ⟨_, _, rfl, by decide, by decide, by decide⟩
 
@@ -238,9 +243,10 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
     have a5 : t.toNat ≠ 5 := toNat_ne (by decide) h5
     have a14 : t.toNat ≠ 14 := toNat_ne (by decide) h14
     simp only [List.map_cons, detokA, a5, a14, ite_false] at h
+    have h21 : t.toNat ≠ 21 := fun e => by rw [e] at hok; exact absurd hok (by decide)
     cases hk : okTag t.toNat
-    · rw [hk] at h; simp at h
-    rw [hk, ite_eq_left rfl] at h
+    · rw [show okTagM t.toNat = false by simp [okTagM, hk, h21]] at h; simp at h
+    rw [show okTagM t.toNat = true by simp [okTagM, hk], ite_eq_left rfl] at h
     obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
     exact ⟨_, .kw t h5 h14 hk h'⟩
   | @num r bs h8 hb _ ih =>
@@ -281,7 +287,7 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     by_cases e : t = 60
     · subst e
-      have hok : okTag 60 = true := by decide
+      have hok : okTagM 60 = true := by decide
       simp only [List.map_cons, detokA, show (60 : UInt64).toNat = 60 from rfl, show ¬ (60 = 5) by decide, show ¬ (60 = 14) by decide, hok, ite_false, ite_true] at h
       obtain ⟨toks, h'⟩ := ih f _ _ (by simp at hf; omega) h
       exact ⟨_, .kw 60 (by decide) (by decide) (by decide) h'⟩
@@ -291,24 +297,24 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
       simp only [UInt64.reduceToNat] at l ⊢; omega
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cm_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l] at h
   | @fn r t l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cm_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l] at h
   | @pr r t _ l u _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
     have l : 61 ≤ t := UInt64.le_trans (by decide) l
     have a5 : t.toNat ≠ 5 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
     have a14 : t.toNat ≠ 14 := by rw [UInt64.le_iff_toNat_le] at l; simp at l; omega
-    simp [detokA, a5, a14, cm_ok t l] at h
+    simp [detokA, a5, a14, cmM_ok t l] at h
 
 theorem tokL_of_tokens {ts : List UInt64} {toks : List Tok} (ht : TokLX ts) (h : tokens ts = some toks) : TokL ts toks := by
   obtain ⟨toks', h'⟩ := tokLX_tokL ht (ts.length + 1) [] toks (by omega) (by simpa [tokens, detok] using h)
-  have := tokens_of h'; rw [h] at this; cases this; exact h'
+  have := tokens_of h'.toM; rw [h] at this; cases this; exact h'
 
 end NanoMain

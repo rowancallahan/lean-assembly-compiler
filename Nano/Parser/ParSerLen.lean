@@ -1,5 +1,5 @@
 /- Nano/Parser/ParSerLen: the serialization of a parsed program is linear in its tokens (box D, item hXl):
-`ser_len : ParsesProgram ts p → (serialize p).length ≤ 4 * ts.length + 1`.  Every expression node costs at most 3 words
+`ser_len : ParsesProgram ts p → (serialize p).length ≤ 8 * ts.length + 1`.  Every expression node costs at most 8 words
 per consumed token; a def header + terminator costs 8 words for at least 2 tokens.  Widths and slot numbers are NOT
 bounded by the parser (nested pair lets double widths); only the word count is. -/
 import Nano.Parser.ParInduct
@@ -37,21 +37,21 @@ theorem serL_fr (j : Nat) (l : List Nd) : (serL (fr j l)).length = (serL l).leng
   conv => rhs; rw [← mv_fr j l, serL_mv]
 
 /-- G5's non-tail self-call `CALL k (LOCAL 0 1 :: dropInp ps xs)`: 6 header words for the 2 tokens `f n` -/
-theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 3 * b + 3 ≤ 3 * c) :
-    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 3 * b ≤ 3 * (c + 1) := by
+theorem g5_bound (ps : List Ps) (xs : List Nd) (b c : Nat) (h : (serL xs).length + 8 * b + 8 ≤ 8 * c) :
+    ([] : List UInt64).length + 1 + 1 + 1 + (serL (dropInp ps xs)).length + 1 + 1 + 1 + 8 * b ≤ 8 * (c + 1) := by
   have := serL_dropInp ps xs; simp only [List.length_nil]; omega
 
-/-- at most 3 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
-`pCallDef`: 3 more, for the name token `pApp` consumed) -/
+/-- at most 8 words per consumed token, for every parse function (`pLoop`: on top of the left operand it was given;
+`pCallDef`: 8 more, for the name token `pApp` consumed) -/
 theorem len_all (f : Nat) :
-    (HE (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 3 * r.length ≤ L a + 3 * ts.length) f) ∧
-    (HA (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HC (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 + 3 * ts.length) f) ∧
-    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HT (fun _ _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) ∧
-    (HU (fun _ _ ts _ e _ r _ => L e + 3 * r.length ≤ 3 * ts.length) f) := by
+    (HE (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HB (fun _ _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HL (fun _ _ _ a _ ts _ e _ r _ => L e + 8 * r.length ≤ L a + 8 * ts.length) f) ∧
+    (HA (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HC (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 + 8 * ts.length) f) ∧
+    (HG (fun _ _ _ ts _ as r _ => (serL (as.map (·.1))).length + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HT (fun _ _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) ∧
+    (HU (fun _ _ ts _ e _ r _ => L e + 8 * r.length ≤ 8 * ts.length) f) := by
   refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
   -- by default: the clause returns a sub-result as it is (fall-throughs), or builds a node of constant size from
   -- the tokens it consumed
@@ -79,6 +79,11 @@ theorem len_all (f : Nat) :
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ ng
+    have : L (bltNd pid (as.map (·.1))) ≤ 8 + (serL (as.map (·.1))).length := by
+      unfold bltNd; (repeat' split) <;> simp [L, Nd.ser, serL] <;> omega
+    simp only [List.length_cons] at *; omega
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ _ ng0 ng
     have := L_mkPairFlat (dropInp sps ((as0 ++ as).map (·.1))); have := serL_dropInp sps ((as0 ++ as).map (·.1))
@@ -111,7 +116,7 @@ theorem len_all (f : Nat) :
     simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at *; omega
 
 theorem pExpr_len {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, ty, r, nx')) :
-    L e + 3 * r.length ≤ 3 * ts.length :=
+    L e + 8 * r.length ≤ 8 * ts.length :=
   (len_all f).1 _ _ _ _ _ _ _ _ h
 
 /-! ## headers consume tokens -/
@@ -221,8 +226,8 @@ theorem armPat_le (n : Nat) : ∀ ts l r, armPat n ts = some (l, r) → r.length
 
 /-! ## defs and programs -/
 theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) :
-    da.ser.length + 4 * r.length ≤ 4 * ts.length := by
-  cases pDef_inv h with
+    da.ser.length + 8 * r.length ≤ 8 * ts.length := by
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have e1 := pArrows_le _ _ _ _ hty; have e2 := armPre_le hz0; have e3 := armPat_le _ _ _ _ hz1; have e4 := pExpr_len hz
     have e5 := armPre_le hs0; have e6 := armPat_le _ _ _ _ hs1; have e7 := pExpr_len hs
@@ -234,7 +239,7 @@ theorem pDef_len {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r
     omega
 
 theorem pDefs_len (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
-    pDefs fuel f defs ts = some (ds, as) → (as.flatMap DefA.ser).length ≤ 4 * ts.length
+    pDefs fuel f defs ts = some (ds, as) → (as.flatMap DefA.ser).length ≤ 8 * ts.length
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | f + 1, defs, ts, ds, as, h => by
     unfold pDefs at h
@@ -282,7 +287,7 @@ theorem tokens_len {ts : List UInt64} {toks : List Tok} (h : tokens ts = some to
   have := detokA_len _ _ _ _ h; simpa using this
 
 /-- **the serialization is linear in the token stream** -/
-theorem ser_len {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) : (serialize p).length ≤ 4 * ts.length + 1 := by
+theorem ser_len {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) : (serialize p).length ≤ 8 * ts.length + 1 := by
   unfold ParsesProgram refParse at h
   obtain ⟨toks, ht, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨⟨ds, as⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h

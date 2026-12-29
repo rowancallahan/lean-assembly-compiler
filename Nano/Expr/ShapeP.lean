@@ -8,6 +8,7 @@ being defined and its result.  One constructor per grammar clause that builds a 
 Used by EmitSome (a parsed program that passes the number rule has a Lean term).  Also meant for later work on structs and Nat, which needs the same facts. -/
 import Nano.Expr.ExprSpec
 import Nano.Expr.SrcOrder
+import Nano.Expr.Annot
 import Nano.Parser.SelfOKP
 namespace ExprSpec
 open ParSpec
@@ -47,6 +48,8 @@ inductive STy (C : SC) : Bs → Bool → Nat → Na → Ty → Nat → Prop
       STy C bs tl nx (.call C.defs.length (.loc 0 1 :: as)) (.s C.res) n1
   | prim {bs tl nx t p ps rs as n1} (hp : primSig t = some (p, ps, rs)) (h5 : p ≠ 5) (ha : SArgs C bs nx ps as n1) :
       STy C bs tl nx (.prim p as) (.s rs) n1
+  | blt {bs tl nx t p ps rs as n1} (hp : primSig t = some (p, ps, rs)) (ht : 38 < t ∧ t < 42) (ha : SArgs C bs nx (bltSig t) as n1) :
+      STy C bs tl nx (.blt p as) (.s rs) n1
   | nil {bs tl nx} (lst : Bool) : STy C bs tl nx (.nil lst) (.s (if lst then .ls else .bf)) nx
   | cont {bs nx sn sps as n1} (hs : C.self = some (sn, sps)) (hf : hasFuel bs) (ha : SArgs C bs nx sps as n1) (hne : as ≠ []) :
       STy C bs true nx (.cont (mkFlatA as)) .bot n1
@@ -147,18 +150,32 @@ theorem sd_k {t : Nat} (r : List Tok) (h2 : t ≠ 2) (h30 : t ≠ 30) (h43 : t �
   refine Prod.ext ?_ ?_
   · show sideLets _ = _; rw [sideLets.eq_def]; split <;> simp_all
   · show sideNils _ = _; rw [sideNils.eq_def]; split <;> simp_all
+theorem sd_def (u : Bool) (r : List Tok) : sd (.k (if u then 21 else 1) :: r) = sd r := by cases u <;> exact sd_k _ (by decide) (by decide) (by decide)
 @[simp] theorem sd_id (n : List Nat) (r : List Tok) : sd (.id n :: r) = sd r := by simp [sd, sideLets, sideNils]
 @[simp] theorem sd_num (v : Nat) (r : List Tok) : sd (.num v :: r) = sd r := by simp [sd, sideLets, sideNils]
 
-theorem annot_prim {p : Nat} (h : p ≠ 5) (as : List Nd) (st : Sd) :
-    annot (.prim p as) st = (annotL as st).map fun x => (.prim p x.1, x.2) := by
-  rw [annot.eq_def]; split <;> simp_all; cases annotL _ _ <;> rfl
+theorem annot_blt {t p : Nat} {ps : List Ps} {rs : Sh} (hp : primSig t = some (p, ps, rs)) (ht : 38 < t ∧ t < 42) (as : List Nd) (st : Sd) :
+    annot (bltNd p as) st = (annotL as st).map fun x => (.blt p x.1, x.2) := by
+  rcases bltSig_split hp ht with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;>
+    simp [bltNd, annot, bind, pure] <;> cases annotL as st <;> rfl
+/-- no expression of the source is `(255)` as a pair with one field, so `a &&& b` is not taken for a `rd` -/
+theorem annot_bin {op : Nat} {a b : Nd} {st : Sd} (h : b ≠ .pair [.const 255]) :
+    annot (.bin op a b) st = (annot a st).bind fun x => (annot b x.2).map fun y => (.bin op x.1 y.1, y.2) := by
+  rw [annot.eq_def]; split <;> simp_all
+  exact congrArg (Option.bind _) (funext fun x => by cases annot _ x.2 <;> rfl)
+theorem no255 (f : Nat) : HB (fun _ _ _ _ _ _ e _ _ _ => e ≠ .pair [.const 255]) f :=
+  (nd_all (P := fun e => e ≠ .pair [.const 255]) (by
+    constructor
+    case pair => intro cs h1 _ e; cases e; exact h1 rfl
+    case blt => intro t p ps rs xs hp ht _ _; rcases bltSig_split hp ht with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> simp [bltNd]
+    all_goals (intros; simp)) f).2.1
 
 theorem annot_loc {e : Nd} {st st' : Sd} {s w : Nat} (h : annot e st = some (.loc s w, st')) : st' = st := by
   cases e with
   | loc => simp [annot] at h; exact h.2.symm
   | letE s w v b => obtain ⟨ls, ns⟩ := st; cases ls <;> simp [annot, bind, Option.bind_eq_some_iff] at h
   | prim p as => rw [annot.eq_def] at h; split at h <;> simp_all [bind, Option.bind_eq_some_iff]
+  | bin | pair => rw [annot.eq_def] at h; split at h <;> simp_all [bind, Option.bind_eq_some_iff]
   | _ => simp [annot, bind, Option.bind_eq_some_iff] at h
 
 theorem join_ne_inp {a b t : Ty} (h : a.join b = some t) : t ≠ .inp := by
@@ -256,9 +273,9 @@ theorem SArgs.split {C bs} : ∀ {p1 nx p2 a n2}, SArgs C bs nx (p1 ++ p2) a n2 
     | cons hp h0 hm h => obtain ⟨a1, a2, n1, rfl, h1, h2⟩ := h.split; exact ⟨_ :: a1, a2, n1, rfl, .cons hp h0 hm h1, h2⟩
 
 /-- a counter's argument after another argument (a number, a variable or `len' x`) takes no slot and has no side flag, so it can stand first -/
-theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c = .prim 1 x) ∨ ∃ s w, c = .loc s w) (h1 : annot c s = some (a, s')) (h2 : STy C bs false m a t m') :
+theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c = .prim 1 x) ∨ (∃ s w, c = .loc s w) ∨ ∃ s w, c = .pair [.pair [.prim 6 [.loc s w]]]) (h1 : annot c s = some (a, s')) (h2 : STy C bs false m a t m') :
     s' = s ∧ m' = m ∧ ∀ (z : Sd) n, annot c z = some (a, z) ∧ STy C bs false n a t n := by
-  rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩ | ⟨q, w, rfl⟩
+  rcases hc with ⟨v, rfl⟩ | ⟨x, rfl⟩ | ⟨q, w, rfl⟩ | ⟨q, w, rfl⟩
   · simp only [annot, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
     cases h2; exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .const _⟩⟩
   · rw [annot_prim (by decide)] at h1
@@ -281,6 +298,19 @@ theorem ctr_arg {C bs m a c t m' s s'} (hc : (∃ v, c = .const v) ∨ (∃ x, c
     cases h2 with
     | loc h => exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .loc h⟩⟩
     | inp h => exact ⟨rfl, rfl, fun z n => ⟨by simp [annot], .inp h⟩⟩
+  · have e : ∀ z : Sd, annot (.pair [.pair [.prim 6 [.loc q w]]]) z = some (.blt 1 [.loc q w], z) := fun z => by simp [annot, annotL]
+    rw [e] at h1; cases h1
+    cases h2 with
+    | blt hp ht ha =>
+      rename_i t1 _ _
+      have hs : bltSig t1 = [.sh .ls] := by rcases bltSig_split hp ht with ⟨h, -⟩ | ⟨-, h, -⟩ | ⟨-, h, -⟩ <;> first | (rw [h]; rfl) | cases h
+      rw [hs] at ha
+      cases ha with
+      | cons hn h hm h' =>
+        cases h'
+        cases h with
+        | loc hl => exact ⟨rfl, rfl, fun z n => ⟨e z, .blt hp ht (by rw [hs]; exact .cons hn (.loc hl) hm .nil)⟩⟩
+        | inp hi => simp [tyMatch] at hm
 
 theorem dropInp_cons {p : Ps} {ps : List Ps} {a : Nd} {as : List Nd} (hp : p ≠ .inp) : dropInp (p :: ps) (a :: as) = a :: dropInp ps as := by
   cases p <;> simp_all [dropInp]
@@ -305,12 +335,13 @@ theorem call_args {C bs nx nx1 st st'} {j : Nat} {ps : List Ps} {as : List (Nd �
   | nil => cases hlf
   | cons p qs =>
   have hlr : rest.length = qs.length := by simpa using hlf
-  have hcc : (∃ v, c.1 = .const v) ∨ (∃ x, c.1 = .prim 1 x) ∨ ∃ s w, c.1 = .loc s w := by
+  have hcc : (∃ v, c.1 = .const v) ∨ (∃ x, c.1 = .prim 1 x) ∨ (∃ s w, c.1 = .loc s w) ∨ ∃ s w, c.1 = .pair [.pair [.prim 6 [.loc s w]]] := by
     simp only [cntOk, beq_eq_false_iff_ne.2 hj, Bool.false_or] at hc
     split at hc
     · rename_i e; cases e; exact .inl ⟨_, rfl⟩
+    · rename_i e; cases e; exact .inr (.inr (.inr ⟨_, _, rfl⟩))
     · rename_i e; cases e; exact .inr (.inl ⟨_, rfl⟩)
-    · rename_i e; cases e; exact .inr (.inr ⟨_, _, rfl⟩)
+    · rename_i e; cases e; exact .inr (.inr (.inl ⟨_, _, rfl⟩))
     · cases hc
   have lt : ((rest.take j).map (·.1)).length = (qs.take j).length := by simp [hlr]
   have ld : ((rest.drop j).map (·.1)).length = (qs.drop j).length := by simp [hlr]
@@ -349,9 +380,6 @@ theorem call_args {C bs nx nx1 st st'} {j : Nat} {ps : List Ps} {as : List (Nd �
       · rw [List.map_cons, dropInp_cons hp, eq]
         simp only [annotL, bind, (k6 st nx).1, Option.bind_some, pure, annotL_append, k1, k4, Option.map_some]
       · have := g1.append g2; rwa [List.take_append_drop] at this
-
-theorem pArgs_len {f cx ps ts nx as r nx'} (h : pArgs f cx ps ts nx = some (as, r, nx')) : as.length = ps.length :=
-  ((nd_all (P := fun _ => True) (by constructor <;> intros <;> trivial) f).2.2.2.2.2.1 _ _ _ _ _ _ _ h).1
 
 /-- the arguments of a self-call, read before and after the counter's name -/
 theorem self_args {C bs f cx sps ts nx as0 fn r1 nx0 as r2 nx2} (j : Nat) (hg0 : pArgs f cx (sps.take j) ts nx = some (as0, .id fn :: r1, nx0))
@@ -421,7 +449,7 @@ theorem sh_all (f : Nat) :
       obtain ⟨t2, t30, t43⟩ := op_tag hop
       rw [sd_k _ t2 t30 t43] at h1
       obtain ⟨b1, h4, h5⟩ := nb bs hE
-      exact nl bs st n0 (.bin op a0 b1) false (hE.mono (mB hb)) (by simp only [annot, bind, h1, h4, Option.bind_some, pure])
+      exact nl bs st n0 (.bin op a0 b1) false (hE.mono (mB hb)) (by rw [annot_bin (no255 _ _ _ _ _ _ _ _ _ _ hb), h1]; simp only [Option.bind_some, h4]; rfl)
         (fun tl' _ => .bin (NanoMain.opInfo_rng hop) (h2 false (by simp)) hu (h5 false (by simp)) hub) (by simp)
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp hg ng bs hE
@@ -439,6 +467,12 @@ theorem sh_all (f : Nat) :
     · have ht : t ≠ 2 ∧ t ≠ 30 ∧ t ≠ 43 := by refine ⟨?_, ?_, ?_⟩ <;> rintro rfl <;> simp [primSig] at hp; exact h5 hp.1.symm
       refine ⟨.prim pid as', ?_, fun _ _ => .prim hp h5 h2⟩
       rw [sd_k _ ht.1 ht.2.1 ht.2.2, annot_prim h5, h1]; rfl
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng bs hE
+    obtain ⟨as', h1, h2⟩ := ng bs hE
+    rw [NanoMain.dropInp_blt (by simp [pArgs_len hg])] at h1
+    refine ⟨.blt pid as', ?_, fun _ _ => .blt hp ht h2⟩
+    rw [sd_k _ (by omega) (by omega) (by omega), annot_blt hp ht, h1]; rfl
   case A.atom => intro cx tl ts nx e ty r nx' _ _ h; exact h
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ hg0 hfn _ hne ng0 ng bs hE
@@ -788,9 +822,9 @@ inductive DSh (defs : List DefI) (di : DefI) (da : DefA) : Na → Prop
 theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) :
     (∃ b, annot da.body (sd ts) = some (b, sd r) ∧ DSh defs di da b) ∧ (di.params.flatMap Ps.kinds).length = da.npw ∧ findDef defs di.name = none := by
-  cases pDef_inv h with
+  obtain ⟨hpd_u, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
-    have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf false _
+    have hF : Ps.fuel ∉ ps := by rw [hps]; exact NanoMain.stateKinds_nf hpd_u _
     simp only [NanoMain.width_sum] at hnpw
     subst hnpw
     have hb0 : ∀ b ∈ [((0 : Nat), Ps.fuel)], b.1 + b.2.width ≤ 1 := by simp [Ps.width]
@@ -803,8 +837,8 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     obtain ⟨az, a1, a2⟩ := eZ
     obtain ⟨as, a3, a4⟩ := eS
     refine ⟨⟨.loop az as, ?_, .loop rfl rfl hF (a2 false (by simp)) htz (a4 true (by simp)) hts⟩, by simp [Ps.kinds]; omega, by simpa using hfr⟩
-    have e1 : sd (.k 1 :: .id name :: .k 8 :: r) = sd r3 := by
-      rw [sd_k _ (by decide) (by decide) (by decide), sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
+    have e1 : sd (.k (if hpd_u then 21 else 1) :: .id name :: .k 8 :: r) = sd r3 := by
+      rw [sd_def, sd_id, sd_k _ (by decide) (by decide) (by decide), pArrows_sd _ _ _ _ hty,
         sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hz0, sd_num, armPat_sd _ _ _ _ _ (Nat.le_refl _) hz1]
     have e2 : sd (.k 18 :: r4) = sd r6 := by
       rw [sd_k _ (by decide) (by decide) (by decide), armPre_sd _ _ _ _ hs0, sd_id, sd_k _ (by decide) (by decide) (by decide), sd_num,
@@ -812,12 +846,12 @@ theorem pDef_shape (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (
     rw [e1]; rw [e2] at a1
     simp only [annot, bind, a1, a3, Option.bind_some, pure]
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
-    obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 false env ps npw hsl
-    have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    obtain ⟨hlay, hnpw⟩ := NanoMain.bindSlots_lay groups 0 _ env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := NanoMain.bindSlots_nf groups 0 hpd_u; rw [hsl] at this; exact this
     subst hnpw
     obtain ⟨a, a1, a2⟩ := pExpr_shape hb (binders 0 ps []) (lay_EB hlay hF (by simp) rfl)
     refine ⟨⟨a, ?_, .plain (ParSpec.kindOf_ne _) hF (by have := a2 false (by simp); rwa [← srcV_zero (binders 0 ps [])] at this) htb⟩, by simp, by simpa using hfr⟩
-    rw [sd_k _ (by decide) (by decide) (by decide), sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
+    rw [sd_def, sd_id, pBinders_sd _ _ _ _ _ hbi, sd_k _ (by decide) (by decide) (by decide),
       (pTy_sd _).2 _ _ _ hty, sd_k _ (by decide) (by decide) (by decide)]
     exact a1
 

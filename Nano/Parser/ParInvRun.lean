@@ -127,7 +127,7 @@ theorem step_sim {h ts : Buf} {toks : List Tok}
       | pr p => exact reach_prim32 hR ⟨k, Or.inl rfl⟩
   | mkCall c n =>
     simp [effF, St.g] at hg
-    refine h_mkCall r hD (hN rfl) (by have := hg.1.1; omega) ?_ hs
+    refine h_mkCall r hD (hN rfl) (by have := hg.1.1; omega) ?_ hg.1.1 (fun p e h4 => by subst e; exact hg.1.2.2 (by simpa [Callee.need1] using h4)) hs
     cases c with
     | df j => have := hg.1.2; simp [calleeOK, Ctx.callTgtM, St.ctx] at this ⊢; first | omega | exact this.1
     | pr p => exact reach_prim32 hR ⟨n, Or.inr (Or.inl rfl)⟩
@@ -212,7 +212,7 @@ theorem step_any {h ts : Buf} {toks : List Tok} {f : Frame} {fs : List Frame} {s
   · exact step_sim r hR hf hc hs
 
 /-- **Layer 3 meets `RepAPI`** -/
-theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
+theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokM ts toks) (hts : ts.length < 2 ^ 24) :
     RepAPI ts toks (RepR ts toks) where
   init := ⟨rep_init ts toks hT hts, .refl _, rfl⟩
   running := fun r => by have := r.1.status; rw [r.2.2] at this; simpa using this
@@ -245,7 +245,7 @@ theorem api_of_rep (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.le
 
 
 /-- **the parser theorem** -/
-theorem parserSound_main {ts : Buf} {toks : List Tok} (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
+theorem parserSound_main {ts : Buf} {toks : List Tok} (hT : TokM ts toks) (hts : ts.length < 2 ^ 24) :
     ParserSound ts :=
   parserSound_of (api_of_rep ts toks hT hts) (by omega) (accepts_sound (tokens_of hT))
 

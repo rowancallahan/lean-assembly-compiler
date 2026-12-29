@@ -14,11 +14,12 @@ inductive Encoding
   | undefined
   deriving DecidableEq, Repr
 
-/-- a field's type as written: `UInt64`, `Nat`, `Buf`, `List UInt8`, the name of a type declared before, or `Option` of a type -/
+/-- a field's type as written: `UInt64`, `Nat`, `Buf`, `List UInt8`, `Bytes`, the name of a type declared before, or `Option` of a type -/
 inductive FieldTy
   | u64
   | buf
   | list
+  | bytes
   | nat
   | named (name : List UInt64)
   | option (of : FieldTy)
@@ -66,7 +67,7 @@ def wd (n : List UInt64) : W := 14 :: n.flatMap (fun c => [1, c]) ++ [0]
 def chars : W → List UInt64
   | 1 :: c :: r => c :: chars r
   | _ => []
-def FieldTy.words : FieldTy → W | .u64 => [3] | .buf => [36] | .list => [37, 38] | .nat => [35] | .named n => wd n | .option t => OPW :: t.words
+def FieldTy.words : FieldTy → W | .u64 => [3] | .buf => [36] | .list => [37, 38] | .bytes => [4] | .nat => [35] | .named n => wd n | .option t => OPW :: t.words
 def fieldW (f : List UInt64 × FieldTy) : W := wd f.1 ++ [8] ++ f.2.words
 def groupW (g : Group) : W := [6] ++ g.fields.flatMap (fun x => wd x.1 ++ wd x.2) ++ [8] ++ g.type.words ++ [7]
 def ctorW (c : List UInt64 × List Group) : W := wd c.1 ++ c.2.flatMap groupW
@@ -112,6 +113,7 @@ def fieldTy : W → FieldTy
   | 3 :: _ => .u64
   | 36 :: _ => .buf
   | 37 :: _ => .list
+  | 4 :: _ => .bytes
   | 35 :: _ => .nat
   | 121 :: 3 :: _ => .option .u64
   | 121 :: r => .option (.named (match name r with | some (n, _) => chars n.tail | none => []))
@@ -219,11 +221,11 @@ def Helpers (p : W) : Prop := ∃ a d b c : Bool, p = (if a then AscSpec.IDDEF e
 /-- **what the records `rs` say about the program `src`**, from the words the types stage reads on; that the lexer and the earlier stages leave
 the declarations of the text alone is tested, not proved -/
 structure Describes (rs : List Rec) (src : List UInt8) : Prop where
-  /-- `pre ++ ts`: the program before the types stage, `lo`: after it, which is what the theorem's program is parsed from.  `pre`: the declaration of
+  /-- `pre ++ ts`: the program before the types stage, `lo`: after it; the theorem's program is parsed from `lo` with `List UInt8` for the word `Bytes` (`BytSpec.byts`).  `pre`: the declaration of
   `Option UInt64` if the program uses `Option`.  One record per `structure` and `inductive` in `ts`, in the same order, and the `Option`s; `lo` is `ts` without the
   declarations and with the records' types for the names (`Lowered`).  A text without types of its own and field names is unchanged; `p`: the defs of `@`, `@b`, `@l`
   in front, `d`: that of the identity on `Option UInt64` -/
-  program : ∃ ws pre ts lo, ExprSpec.lexN src = some ws ∧ beforeTypes ws = some (pre ++ ts) ∧ DsSpec.ds ws = some lo ∧ (pre = [] ∨ pre = DotSpec.OPT) ∧
+  program : ∃ ws pre ts lo, ExprSpec.lexN src = some ws ∧ beforeTypes ws = some (pre ++ ts) ∧ DsSpec.ds ws = BytSpec.byts lo ∧ (pre = [] ∨ pre = DotSpec.OPT) ∧
     (declared (ts.length + 1) ts = (rs.filter (!·.isOption)).map fun r => wd r.name) ∧
     ((lo = pre ++ ts ∧ rs = []) ∨ ∃ o' p d, let r0 := if pre = [] then [] else [recO .u64 [3] .uw]
       Lowered r0 ts o' rs ∧ Idents r0 d ∧ Helpers p ∧ lo = p ++ d ++ o')

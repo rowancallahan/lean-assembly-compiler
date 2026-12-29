@@ -1,5 +1,5 @@
 /- Nano/Parser/ParInvInit: the loaded heap `v1 (entryHeap ts) 60 0 0` represents ParRun's initial configuration (parser lead).
-`tokAt_of_tokL`: a heap whose token region holds `ts` reads `TokL ts toks` as `TokAt h 0 toks`. -/
+`tokAt_of_tokL`: a heap whose token region holds `ts` reads `TokM ts toks` as `TokAt h 0 toks`. -/
 import Nano.Parser.ParInvTop
 import Nano.Lexer.ParTokWF
 import Nano.Parser.ParInvState
@@ -33,7 +33,7 @@ theorem nameSeq_of {r : List UInt64} : ∀ (nm : List UInt64) (q : Nat), ts.drop
     · rw [UInt64.add_assoc, show q.toUInt64 + 1 = (q + 1).toUInt64 from U64.toU_add q 1 (by omega)]; simpa using l1
     · rw [show q.toUInt64 + 2 = (q + 2).toUInt64 from U64.toU_add q 2 (by omega)]; exact nameSeq_of t (q + 2) hd2
 
-theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : List Tok} (ht : TokL r toks) :
+theorem tokAt_of (h7 : bget h 7 = ts.length.toUInt64) {r : List UInt64} {toks : List Tok} (ht : TokM r toks) :
     ∀ p, p ≤ ts.length → ts.drop p = r → TokAt h p.toUInt64 toks := by
   induction ht with
   | nil =>
@@ -154,7 +154,7 @@ theorem rowZero_init (ts : Buf) (j : Nat) (hj : j < ly%cap) : RowZero (v1 (entry
   exact init_lo ts _ (by omega) (by omega) (by omega) (by omega) (by omega)
 
 /-- **the initial configuration**: the loaded heap with task 60 represents `ParRun.init toks` with stack `[.defs]` -/
-theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokL ts toks) (hts : ts.length < 2 ^ 24) :
+theorem rep_init (ts : Buf) (toks : List Tok) (hT : TokM ts toks) (hts : ts.length < 2 ^ 24) :
     Rep (v1 (entryHeap ts) 60 0 0) ts (ParRun.init toks) [.defs] := by
   obtain ⟨hlen, E⟩ := entry_cells ts
   generalize hH : v1 (entryHeap ts) 60 0 0 = H at hlen E

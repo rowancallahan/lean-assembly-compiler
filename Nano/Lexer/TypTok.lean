@@ -859,7 +859,8 @@ theorem plain_g : ∀ (ts : W) (d : Nat), TokQ ts → Fg (plainTy d ts).1 ∧ To
     · split
       · rename_i hk
         have hk' : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true := by
-          rcases hk with rfl | rfl | rfl | rfl | ⟨a, b⟩
+          rcases hk with rfl | rfl | rfl | rfl | rfl | ⟨a, b⟩
+          · decide
           · decide
           · decide
           · decide
@@ -1035,6 +1036,7 @@ theorem fldTy_g {ts r : W} {c : Nat} (g1 : TokQ ts) (h1 : fldTy ss ts = some (c,
   · cases h1; exact g_tail g1 (by decide)
   · cases h1; exact g_tail g1 (by decide)
   · cases h1; exact g_tail (g_tail g1 (by decide)) (by decide)
+  · cases h1; exact g_tail g1 (by decide)
   · exact named_g g1 h1
 theorem two_g : ∀ (f : Nat) {ts r : W} {l : List W}, TokQ ts → two ss f ts = some (l, r) → TokQ r ∧ ∀ x ∈ l, IdG x
   | 0, _, _, _, _, h => by cases h

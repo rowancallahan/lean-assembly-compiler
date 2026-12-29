@@ -67,6 +67,14 @@ theorem stepF_nni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
   | mkCallN c d =>
     obtain ⟨rfl, est, pv⟩ := mkCallN_step h
     rw [est]; exact hi
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact hi
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; rw [mkNode_cur' h2]; exact hi
+      · cases h
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     have := c.nni; omega
@@ -93,6 +101,94 @@ theorem reach_nni {toks : List Tok} {fs : List Frame} {st : St} (h : Star ([.def
       | nil => simp [stepS] at hs
       | cons f rest => obtain ⟨k, st', h1, rfl⟩ := stepS_some.mp hs; exact stepF_nni h1 hi
   exact this h (by simp [NniOK, init, DefR.fresh])
+
+/-- a def without an input counts every parameter -/
+def NiOK (st : St) : Prop := ∀ d ∈ rows st, d.ni = true → d.nni = d.params.length
+
+theorem NiOK.keep {st st' : St} (hi : NiOK st) (h1 : st'.defs = st.defs) (h2 : st'.cur = st.cur) : NiOK st' := by
+  unfold NiOK rows at hi ⊢; rw [h1, h2]; exact hi
+
+theorem NiOK.cur {st st' : St} (hi : NiOK st) (h1 : st'.defs = st.defs) (h2 : st'.cur.ni = true → st'.cur.nni = st'.cur.params.length) : NiOK st' := by
+  intro d hd
+  simp only [rows, h1, List.mem_append, List.mem_singleton] at hd
+  rcases hd with hd | rfl
+  · exact hi d (by simp [rows, hd])
+  · exact h2
+
+theorem mkNode_defs' {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : Nat}
+    (h : mkNode st t a b s p n = some st') : st'.defs = st.defs ∧ st'.cur = st.cur := by
+  unfold mkNode at h; split at h <;> cases h; exact ⟨rfl, rfl⟩
+
+/-- every other task leaves the def table alone -/
+theorem stepF_same {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.isCtr = false)
+    (hd : ¬ (f = .defs ∨ f = .defClose ∨ (∃ a sz, f = .assign a sz) ∨ f = .plainBody)) : st'.defs = st.defs ∧ st'.cur = st.cur := by
+  cases f with
+  | mkCallN c d => obtain ⟨rfl, est, pv⟩ := mkCallN_step h; rw [est]; exact ⟨rfl, rfl⟩
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact ⟨rfl, rfl⟩
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact mkNode_defs' h2
+      · cases h
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i => cases hf
+  | defs | defClose | assign | plainBody => simp at hd
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
+    first
+    | (cases h; done)
+    | (cases h; exact ⟨rfl, rfl⟩)
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+       first
+         | exact mkNode_defs' h2
+         | (unfold locOf at h2; cases h2; exact ⟨rfl, rfl⟩)
+         | (have := mkNode_defs' h2; exact this)
+         | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2
+            exact ⟨(mkNode_defs' a2).1.trans (mkNode_defs' a1).1, (mkNode_defs' a2).2.trans (mkNode_defs' a1).2⟩))
+
+theorem stepF_ni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hi : NiOK st) : NiOK st' := by
+  have hc : st.cur.ni = true → st.cur.nni = st.cur.params.length := hi _ (by simp [rows])
+  by_cases hf : f.isCtr = true
+  · have c := ctr_step hf h
+    refine hi.cur (by rw [c.eq]) fun e => ?_
+    rw [c.ni.1] at e; have := c.ni.2 e; have := hc e; omega
+  by_cases hd : f = .defs ∨ f = .defClose ∨ (∃ a sz, f = .assign a sz) ∨ f = .plainBody
+  · rcases hd with rfl | rfl | ⟨a, sz, rfl⟩ | rfl
+    · simp only [stepF] at h
+      (repeat' split at h) <;> cases h
+      · exact hi.keep rfl rfl
+      · exact hi.cur rfl fun _ => rfl
+      · exact hi.cur rfl fun _ => rfl
+    · simp only [stepF] at h; cases h
+      intro d hd
+      simp only [rows, List.mem_append, List.mem_singleton, or_assoc, or_self] at hd
+      exact hi d (by simpa [rows] using hd)
+    · simp only [stepF] at h
+      (repeat' split at h) <;> cases h
+      · exact hi
+      · refine hi.cur rfl fun e => ?_
+        have := hc e; simp only at e; simp_all
+      · refine hi.cur rfl fun e => ?_
+        have := hc e; simp [this]
+    · simp only [stepF] at h
+      (repeat' split at h) <;> cases h
+      exact hi.cur rfl hc
+  · obtain ⟨h1, h2⟩ := stepF_same h (by simpa using hf) hd
+    exact hi.keep h1 h2
+
+theorem reach_ni {toks : List Tok} {fs : List Frame} {st : St} (h : Star ([.defs], init toks) (fs, st)) : NiOK st := by
+  have : ∀ {c d : List Frame × St}, Star c d → NiOK c.2 → NiOK d.2 := by
+    intro c d h
+    induction h with
+    | refl => exact id
+    | @step c c1 d hs _ ih =>
+      intro hi; apply ih
+      obtain ⟨fs, st⟩ := c
+      cases fs with
+      | nil => simp [stepS] at hs
+      | cons f rest => obtain ⟨k, st', h1, rfl⟩ := stepS_some.mp hs; exact stepF_ni h1 hi
+  exact this h (by simp [NiOK, init, rows, DefR.fresh])
 
 /-! ## flatten frames hold arena nodes -/
 def Frame.inA (A : List RN) : Frame → Prop
@@ -217,8 +313,13 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
       split at hg
       · rename_i hc
         simp only [stepF] at h
-        obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
-        exact p9_mkNode h2 (fun _ ha => hc.2.2 (by simpa [Callee.need1] using ha)) hi
+        split at h
+        · rename_i hb
+          obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+          refine bltNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => ?_) hi
+          omega
+        · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+          exact p9_mkNode h2 (fun _ ha => hc.2.2 (by simpa [Callee.need1] using ha)) hi
       · cases hg
     | df j =>
       simp only [stepF] at h

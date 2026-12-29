@@ -97,7 +97,7 @@ theorem v142_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) (t x y z n c
     (ht : bget h ((d5 + 8*a) + 0) = t) (hx : bget h ((d5 + 8*a) + 1) = x) (hy : bget h ((d5 + 8*a) + 2) = y)
     (hz : bget h ((d5 + 8*a) + 5) = z) (hn : bget h ((d5 + 8*a) + 6) = n) (hc : v205 16777216 h z n 0 = c) :
     v142 h a b =
-      if t = 6 ∧ n - c = 1 then v1 h 82 z n
+      if t = 6 ∧ n - c = 1 ∧ n ≠ 1 then v1 h 82 z n
       else
         v1 h 82 (if t = 9 ∧ x < 4 then bget h ((d5 + 8*z) + 7) else z) (if t = 9 ∧ x < 4 then n - 1 else n) ++
           hdrW t x y (n - c) c := by
@@ -107,7 +107,9 @@ theorem v142_eq (h : Buf) (a b : UInt64) (hl : 147520 ≤ h.length) (t x y z n c
   by_cases h6 : t = 6
   · subst h6
     by_cases e : n - c = 1
-    · simp [e]
+    · by_cases e1 : n = 1
+      · subst e1; simp [e, hdrW]
+      · simp [e, e1]
     · simp [e, hdrW]
   · simp only [h6, false_and, ite_false, beq_iff_eq]
     have hw : hdrW t x y n (if t = 8 then c else 0) = hdrW t x y (n - c) c := by

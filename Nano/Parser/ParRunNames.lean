@@ -27,6 +27,16 @@ theorem stepF_names {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
       | (cases h; exact ⟨id, Or.inl rfl, fun _ => Or.inr ⟨rfl, Or.inr ⟨rfl, rfl⟩⟩⟩)
       | (cases h; refine ⟨fun hI x hx => hI x ?_, Or.inl rfl, fun hI => Or.inr ⟨rfl, Or.inl (hI _ ?_)⟩⟩ <;> simp_all [DefR.fresh]; done)
   case mkCallN => obtain ⟨-, est, -⟩ := mkCallN_step h; rw [est]; exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
+  case mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+        unfold mkNode at h2; split at h2 <;> cases h2
+        exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
+      · cases h
   case afterColon => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩
   case stateTy => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩
   case armsStart => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩

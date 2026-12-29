@@ -41,7 +41,7 @@ theorem t231_ok (ht : t.length < 16777216) : ∀ (n : Nat) (i d : UInt64) (dn : 
         rw [D, show (t231 n t (i + 1) d').toNat - i.toNat = ((t231 n t (i + 1) d').toNat - (i + 1).toNat) + 1 by omega, List.take_succ_cons]
       simp only [t231]
       have P0 : plainTy dn (t.drop i.toNat) = if bget t i = 7 ∧ dn = 0 then ([], t.drop i.toNat)
-          else if bget t i = 3 ∨ bget t i = 6 ∨ bget t i = 7 ∨ bget t i = 16 ∨ (35 ≤ bget t i ∧ bget t i ≤ 38) then
+          else if bget t i = 3 ∨ bget t i = 4 ∨ bget t i = 6 ∨ bget t i = 7 ∨ bget t i = 16 ∨ (35 ≤ bget t i ∧ bget t i ≤ 38) then
             (bget t i :: (plainTy (if bget t i = 6 then dn + 1 else if bget t i = 7 then dn - 1 else dn) (t.drop (i + 1).toNat)).1,
               (plainTy (if bget t i = 6 then dn + 1 else if bget t i = 7 then dn - 1 else dn) (t.drop (i + 1).toNat)).2)
           else ([], t.drop i.toNat) := by rw [D]; rfl
@@ -65,10 +65,12 @@ theorem t231_ok (ht : t.length < 16777216) : ∀ (n : Nat) (i d : UInt64) (dn : 
       · subst h3; simp only [beq_iff_eq, h7, h6, ite_false, ite_true]; exact go d dn hd (by omega) (by rw [P0]; simp)
       by_cases h16 : q = 16
       · subst h16; simp only [beq_iff_eq, h7, h6, ite_false, ite_true, h3]; exact go d dn hd (by omega) (by rw [P0]; simp)
-      simp only [beq_iff_eq, h7, h6, h3, h16, ite_false]
+      by_cases h4 : q = 4
+      · subst h4; simp only [beq_iff_eq, h7, h6, ite_false, ite_true, h3, h16]; exact go d dn hd (by omega) (by rw [P0]; simp)
+      simp only [beq_iff_eq, h7, h6, h3, h16, h4, ite_false]
       by_cases h35 : q < 35
       · simp only [h35, ite_true]
-        exact stop _ rfl (by rw [P0]; simp [h7, h6, h3, h16, UInt64.not_le.2 h35])
+        exact stop _ rfl (by rw [P0]; simp [h7, h6, h3, h4, h16, UInt64.not_le.2 h35])
       · by_cases h39 : q < 39
         · simp only [h35, ite_false, h39, ite_true]
           have a : 35 ≤ q := UInt64.not_lt.1 h35
@@ -76,7 +78,7 @@ theorem t231_ok (ht : t.length < 16777216) : ∀ (n : Nat) (i d : UInt64) (dn : 
           exact go d dn hd (by omega) (by rw [P0]; simp [h7, h6, a, b])
         · simp only [h35, ite_false, h39]
           have b : ¬ q ≤ 38 := by rw [UInt64.le_iff_toNat_le]; rw [UInt64.lt_iff_toNat_lt] at h39; simp at *; omega
-          exact stop _ rfl (by rw [P0]; simp [h7, h6, h3, h16, b])
+          exact stop _ rfl (by rw [P0]; simp [h7, h6, h3, h4, h16, b])
     · have D : t.drop i.toNat = [] := List.drop_eq_nil_of_le hl
       have b0 : bget t i = 0 := by rw [BufL.bget_eq_getD, getD_none hl]
       have : t231 (n + 1) t i d = i := by simp [t231, b0, show (0 : UInt64) < 35 by decide]

@@ -430,6 +430,19 @@ theorem prim_case_c {p : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.prim p 
   have hn := CQ_consts cx n (by have := primInfo_mem p; rw [hpi] at this; exact this)
   simpa [allC_apps, allC, mv_mem, hn] using ih _ _ _ h2
 
+theorem blt_case_c {p : Nat} {as : List Na} (ih : APc cx as) : EPc cx (.blt p as) := by
+  intro bs exp x os h
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at h
+  simp only at h
+  rcases h2 : args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  have hn := CQ_consts cx n (by have := primInfo_mem p; rw [hpi] at this; exact this)
+  simpa [allC_apps, allC, mv_mem, hn] using ih _ _ _ h2
+
 theorem loop_case_c (z s : Na) : EPc cx (.loop z s) := by
   intro bs exp x os h
   simp [emit] at h
@@ -535,6 +548,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
   | .pair (_ :: _ :: _ :: _) => pair_other_c (by simp)
   | .call _ as => call_case_c (args_cq as) (fun _ rest h => by subst h; exact args_cq rest)
   | .prim _ as => prim_case_c (args_cq as)
+  | .blt _ as => blt_case_c (args_cq as)
   | .nil l => nil_case_c l
   | .loop z s => loop_case_c z s
   | .cont (.pair cs) => cont_case_c (emit_cq (.pair cs)) (fun cs' h => by cases h; exact args_cq cs)
@@ -545,6 +559,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
   | .cont (.letE pr s w v b) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+  | .cont (.blt p as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_case_c (emit_cq _) (fun _ h => by cases h)
@@ -765,6 +780,7 @@ def nsc (cx : ExprSpec.Cx) : Na → Bool
   | .pair cs => nscL cx cs
   | .call i as => ncall cx i && nscL cx as
   | .prim _ as => nscL cx as
+  | .blt _ as => nscL cx as
   | .nil _ => true
   | .loop z s => nsc cx z && nsc cx s
   | .cont e => nsc cx e
@@ -1264,6 +1280,21 @@ theorem prim_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.prim p 
   refine sk_apps (selfOk_c hc) ?_
   exact ih hn _ _ _ _ hbs h2
 
+theorem blt_case_s {p : Nat} {as : List Na} (ih : APs cx as) : EPs cx (.blt p as) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc] at hn
+  simp only [emit, bind, Option.bind] at h
+  split at h
+  · cases h
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at h
+  simp only at h
+  rcases h2 : args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as with _ | xs <;> rw [h2] at h <;> simp at h
+  obtain ⟨rfl, rfl⟩ := h
+  have hc := hN n (by have := primInfo_mem p; rw [hpi] at this; exact this)
+  refine sk_apps (selfOk_c hc) ?_
+  exact ih hn _ _ _ _ hbs h2
+
 omit hN in
 theorem loop_case_s (z s : Na) : EPs cx (.loop z s) := by
   intro _ bs d exp x os _ h
@@ -1371,6 +1402,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .pair (_ :: _ :: _ :: _) => pair_other_s (by simp)
   | .call _ as => call_case_s hD (args_sk as) (fun _ rest h => by subst h; exact args_sk rest)
   | .prim _ as => prim_case_s hN (args_sk as)
+  | .blt _ as => blt_case_s hN (args_sk as)
   | .nil l => nil_case_s hN l
   | .loop z s => loop_case_s z s
   | .cont (.pair cs) => cont_case_s (emit_sk (.pair cs)) (fun cs' h => by cases h; exact args_sk cs)
@@ -1381,6 +1413,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .cont (.letE pr s w v b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.blt p as) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_case_s (emit_sk _) (fun _ h => by cases h)

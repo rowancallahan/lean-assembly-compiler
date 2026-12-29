@@ -46,7 +46,7 @@ GROUPS = [
          outputs=[f"{V}/self_S.lean", f"{V}/self_S_input.txt"],
          cmd=f"python3 {V}/build_self_S.py && {V}/boot/fixpoint.sh WORKDIR   (fixpoint.sh writes self_S_input.txt)",
          inputs=["Nano/Main/Chain.lean", "Nano/Lexer/Lex2.lean", "Nano/Lexer/Lay.lean", "Nano/Lexer/NameTab.lean", "Nano/Lexer/NameC.lean",
-                 "Nano/Lexer/Dsg.lean", "Nano/Lexer/Typ.lean", "Nano/Parser/Par1.lean",
+                 "Nano/Lexer/Dsg.lean", "Nano/Lexer/Byt.lean", "Nano/Lexer/Typ.lean", "Nano/Parser/Par1.lean",
                  "Nano/Parser/NumC.lean", "Nano/Ownership/Own.lean", "Nano/Ownership/Erase.lean", "Nano/Ownership/Drop.lean", "Nano/Codegen/Gen.lean", f"{V}/build_self_S.py"]),
     dict(name="kwres",
          what="Lean's reserved words (KwRes.resWords, lexer spec) and C's keyword table s83/s85-s88 in Nano/Lexer/Lex2.lean",

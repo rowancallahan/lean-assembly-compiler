@@ -131,7 +131,7 @@ theorem stateF_some {st : St} {k : List Frame} {st' : St} (h : stateF st = some 
   dsimp only at h
   split at h
   · rename_i r hr
-    generalize (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+    generalize (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
     by_cases hq : 2 ^ 20 ≤ q
     · rw [ite_eq_left hq] at h; cases h
     · rw [ite_eq_right hq] at h
@@ -176,11 +176,22 @@ theorem gh_armsStart {st k st' g1} (h : stepF .armsStart st = some (k, st')) (he
   split <;>
     simp [effL, effF, Ctx.npar, Ctx.lkd, Ctx.lres, St.ctx, rows_upd_eq, ParSpec.fr_length, Frame.final, ht] <;> exact hl
 
+theorem gh_mkCall {c n} {st k st' g1} (h : stepF (.mkCall c n) st = some (k, st')) (he : effF st.ctx (.mkCall c n) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCall c n) ∨ g1.le g2) := by
+  cases c with
+  | df j => ghost_auto
+  | pr p =>
+    obtain ⟨rfl, hn, v, ar, rfl, -⟩ := mkCall_pr h
+    simp only [effF] at he; split at he
+    · cases he; exact ⟨_, rfl, .inr (by simp [St.g, G.le])⟩
+    · cases he
+
 theorem gh_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (hi : KInv st)
     (he : effF st.ctx f st.g = some g1) : ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final f ∨ g1.le g2) := by
   cases f with
   | prim tl => exact gh_prim h he
   | mkCallN c d => exact gh_mkCallN h he
+  | mkCall c n => exact gh_mkCall h he
   | selfArgs nt => exact gh_selfArgs h hi he
   | argCheck c n => exact gh_argCheck h he
   | assign a sz => exact gh_assign h he

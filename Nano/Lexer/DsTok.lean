@@ -1848,7 +1848,7 @@ theorem tailF {k : UInt64} {r : List UInt64} (ht : TokLF (k :: r)) (h5 : k ≠ 5
 
 theorem isTy_ok {k : UInt64} (h : isTy k = true) : k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true := by
   simp only [isTy, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) <;> subst h <;> decide
+  rcases h with (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> subst h <;> decide
 
 theorem aftF : ∀ {l : List UInt64}, TokLF l → TokLF (aft l)
   | [], h => h

@@ -77,7 +77,7 @@ structure NameGood (n : List Nat) : Prop where
   root : n ∉ NameSpec.rootNames
 
 /-- the word after a `def` token -/
-def DefsGood (toks : List Tok) : Prop := ∀ n post, (Tok.k 1 :: .id n :: post) <:+ toks → NameGood n
+def DefsGood (toks : List Tok) : Prop := ∀ (u : Bool) n post, (Tok.k (if u then 21 else 1) :: .id n :: post) <:+ toks → NameGood n
 
 /-! ## what the parser leaves is an end of what it got -/
 theorem suf (f : Nat) :
@@ -97,6 +97,8 @@ theorem suf (f : Nat) :
   case L.bin => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ hs; exact c1 hs
   case A.cont => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
   case A.self => intros; rename_i h0 h1; exact c1 ((c1 h1).trans h0)
   case A.call => intros; rename_i h1; exact c1 h1
@@ -218,21 +220,21 @@ theorem armPre_suf : ∀ (j : Nat) (ts : List Tok) l r, armPre j ts = some (l, r
     · cases h
 
 theorem pDef_suf {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da : DefA} {r : List Tok} (h : pDef fuel defs ts = some (di, da, r)) :
-    (∃ post, ts = .k 1 :: .id di.name :: post) ∧ r <:+ ts := by
+    (∃ (u : Bool) (post : List Tok), ts = .k (if u then 21 else 1) :: .id di.name :: post) ∧ r <:+ ts := by
   have hE := (suf fuel).1
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh _ _ hty _ _ _ _ _ _ hz0 hz1 _ _ hz _ hs0 hs1 _ _ hs =>
-    refine ⟨⟨_, rfl⟩, suf1 (suf1 (suf1 ?_))⟩
+    refine ⟨⟨_, _, rfl⟩, suf1 (suf1 (suf1 ?_))⟩
     have e1 := (suf2 (armPre_suf _ _ _ _ hz0)).trans (suf2 (pArrows_suf _ _ _ _ hty))   -- r2, the zero arm's own patterns
     have e2 := (suf2 (hE _ _ _ _ _ _ _ _ hz)).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hz1).trans e1)   -- r4, the step arm
     have e3 := (suf2 (suf2 (suf2 (armPre_suf _ _ _ _ hs0)))).trans e2
     exact (hE _ _ _ _ _ _ _ _ hs).trans ((armPat_suf _ _ _ _ _ (Nat.le_refl _) hs1).trans e3)
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx _ _ hbi hty _ hb =>
-    refine ⟨⟨_, rfl⟩, suf1 (suf1 ?_)⟩
+    refine ⟨⟨_, _, rfl⟩, suf1 (suf1 ?_)⟩
     exact (hE _ _ _ _ _ _ _ _ hb).trans ((suf2 ((pTy_suf _).2 _ _ _ hty)).trans (suf2 (pBinders_suf _ _ _ _ _ hbi)))
 
 theorem pDefs_names (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA), pDefs fuel f defs ts = some (ds, as) →
-    ∀ d ∈ ds, d ∈ defs ∨ ∃ post, (.k 1 :: .id d.name :: post) <:+ ts
+    ∀ d ∈ ds, d ∈ defs ∨ ∃ (u : Bool) (post : List Tok), (.k (if u then 21 else 1) :: .id d.name :: post) <:+ ts
   | 0, _, _, _, _, h => by simp [pDefs] at h
   | f + 1, defs, [], ds, as, h => by simp only [pDefs, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; intro d hd; exact .inl hd
   | f + 1, defs, t :: ts, ds, as, h => by
@@ -240,14 +242,14 @@ theorem pDefs_names (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List T
     obtain ⟨⟨di, da, r⟩, hd, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨⟨ds', as'⟩, hr, he⟩ := Option.map_eq_some_iff.1 h
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-    obtain ⟨⟨post, h1⟩, h2⟩ := pDef_suf hd
+    obtain ⟨⟨u, post, h1⟩, h2⟩ := pDef_suf hd
     intro d hm
-    rcases pDefs_names fuel f _ r ds' as' hr d hm with h3 | ⟨post', h3⟩
+    rcases pDefs_names fuel f _ r ds' as' hr d hm with h3 | h3
     · rcases List.mem_append.1 h3 with h3 | h3
       · exact .inl h3
       · simp only [List.mem_singleton] at h3; subst h3
-        exact .inr ⟨post, by rw [h1]; exact List.suffix_refl _⟩
-    · exact .inr ⟨post', h3.trans h2⟩
+        exact .inr ⟨u, post, by rw [h1]; exact List.suffix_refl _⟩
+    · obtain ⟨u', post', h3⟩ := h3; exact .inr ⟨u', post', h3.trans h2⟩
 
 /-! ## names as strings -/
 theorem char_val {a : Nat} (h : a < 256) : (Char.ofNat a).toNat = a := (by decide +kernel : ∀ a < 256, (Char.ofNat a).toNat = a) a h
@@ -351,7 +353,7 @@ theorem PSh.nodup {ds : List DefI} : ∀ {i as st bs}, PSh ds i as st bs → (((
 /-! ## the theorem -/
 /-- a program that the reference front end reads up to the number rule, with Lean's layout, passes the rest of `emitXs`, if the names are as asked: every name is
 made of bytes and is no prelude word (`TokL`), and a def's name also has no dot and is no root name of Lean (`DefsGood`) -/
-theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p : List DefA} (hl : DsSpec.LexesD x ts) (hT : TokL ts toks) (hgood : DefsGood toks)
+theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p : List DefA} (hl : DsSpec.LexesD x ts) (hT : TokM ts toks) (hgood : DefsGood toks)
     (hp : ParsesProgram ts p) (hn : NumSpec.numOkP p = true) (hy : LaySpec.layOk x = true) : ∃ o, emitXs x = .ok o := by
   obtain ⟨t0, h0, hd⟩ := hl
   have hL := lexN_complete h0
@@ -371,9 +373,9 @@ theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p 
   -- the names
   have hng : ∀ d ∈ ds, NameGood d.name := by
     intro d hd
-    rcases pDefs_names _ _ _ _ _ _ hpd d hd with h | ⟨post, h⟩
+    rcases pDefs_names _ _ _ _ _ _ hpd d hd with h | ⟨u, post, h⟩
     · simp at h
-    · exact hgood _ _ h
+    · exact hgood _ _ _ h
   have hinj : Inj ds := fun j k d e h1 h2 h3 => nameS_inj (hng d (List.mem_of_getElem? h1)).byte (hng e (List.mem_of_getElem? h2)).byte h3
   obtain ⟨o, he, hom⟩ := emitAll_some hpd hn hinj
   obtain ⟨bs, ⟨nw, hnw, hlen2⟩, hP⟩ := pDefs_shape _ _ _ _ _ _ hpd
@@ -418,7 +420,7 @@ theorem emitXs_of_parse {x : List UInt8} {ts : List UInt64} {p : List DefA} (hl 
     (hn : NumSpec.numOkP p = true) (hy : LaySpec.layOk x = true) : ∃ o, emitXs x = .ok o := by
   obtain ⟨t0, h0, hd⟩ := id hl
   obtain ⟨⟨toks, hT, hg⟩, -⟩ := DsSpec.ds_tokDefs (lexesN_tokWF h0) hd
-  exact emitXs_of_toks hl hT (fun n post h => let ⟨a, b, c, d⟩ := hg n post h; ⟨a, b, c, d⟩) hp hn hy
+  exact emitXs_of_toks hl hT (fun u n post h => let ⟨a, b, c, d⟩ := hg u n post h; ⟨a, b, c, d⟩) hp hn hy
 
 /-- **what the compiler accepts has a Lean term**: if nano makes code for a text of at most 1 MiB, the reference front end reads it, so the main theorem speaks of it -/
 theorem emitXs_of_accept (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h : NanoMain.mC x ≠ []) : ∃ o, emitXs x = .ok o := by

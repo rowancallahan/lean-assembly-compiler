@@ -25,33 +25,42 @@ abbrev NmOK (nm : List UInt64) : Prop := nm ≠ [] ∧ (∀ c ∈ nm, c.toNat < 
 /-- a name token of a source text: also no dot -/
 abbrev NmND (nm : List UInt64) : Prop := NmOK nm ∧ ∀ c ∈ nm, c ≠ 46
 
-/-- token words and the tokens they stand for; every name satisfies `P` -/
-inductive TokG (P : List UInt64 → Prop) : List UInt64 → List Tok → Prop
-  | nil : TokG P [] []
-  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → okTag t.toNat = true → TokG P r toks →
-      TokG P (t :: r) (.k t.toNat :: toks)
-  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokG P r toks →
-      TokG P (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
-  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : P nm → TokG P r toks →
-      TokG P (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
+/-- token words and the tokens they stand for; every word of a whole token satisfies `T`, every name `P` -/
+inductive TokG (T : Nat → Bool) (P : List UInt64 → Prop) : List UInt64 → List Tok → Prop
+  | nil : TokG T P [] []
+  | kw {r : List UInt64} {toks : List Tok} (t : UInt64) : t ≠ 5 → t ≠ 14 → T t.toNat = true → TokG T P r toks →
+      TokG T P (t :: r) (.k t.toNat :: toks)
+  | num {r : List UInt64} {toks : List Tok} (bs : List UInt64) : bs.length = 8 → (∀ b ∈ bs, b.toNat < 256) → TokG T P r toks →
+      TokG T P (5 :: bs ++ r) (.num (bytesVal (bs.map UInt64.toNat)) :: toks)
+  | id {r : List UInt64} {toks : List Tok} (nm : List UInt64) : P nm → TokG T P r toks →
+      TokG T P (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
 
 /-- what the parser proofs ask for -/
-abbrev TokL := TokG NmOK
+abbrev TokM := TokG okTagM NmOK
+/-- the same without the marked `def` -/
+abbrev TokL := TokG okTag NmOK
 /-- what the desugar stages give: no name has a dot -/
-abbrev TokD := TokG NmND
+abbrev TokD := TokG okTag NmND
 
-theorem TokG.mono {P Q : List UInt64 → Prop} (hPQ : ∀ nm, P nm → Q nm) {ts : List UInt64} {toks : List Tok} (h : TokG P ts toks) : TokG Q ts toks := by
+theorem TokG.mono {T : Nat → Bool} {P Q : List UInt64 → Prop} (hPQ : ∀ nm, P nm → Q nm) {ts : List UInt64} {toks : List Tok} (h : TokG T P ts toks) : TokG T Q ts toks := by
   induction h with
   | nil => exact .nil
   | kw t h5 h14 hok _ ih => exact .kw t h5 h14 hok ih
   | num bs h8 hb _ ih => exact .num bs h8 hb ih
   | id nm hn _ ih => exact .id nm (hPQ nm hn) ih
 
-/-- the token buffer decodes (as `TokL`) to some token list -/
-def TokWF (ts : List UInt64) : Prop := ∃ toks, TokL ts toks
+theorem TokG.toM {P : List UInt64 → Prop} {ts : List UInt64} {toks : List Tok} (h : TokG okTag P ts toks) : TokG okTagM P ts toks := by
+  induction h with
+  | nil => exact .nil
+  | kw t h5 h14 hok _ ih => exact .kw t h5 h14 (by simp [okTagM, hok]) ih
+  | num bs h8 hb _ ih => exact .num bs h8 hb ih
+  | id nm hn _ ih => exact .id nm hn ih
+
+/-- the token buffer decodes (as `TokM`) to some token list -/
+def TokWF (ts : List UInt64) : Prop := ∃ toks, TokM ts toks
 /-- the same with no dot in a name -/
 def TokWFD (ts : List UInt64) : Prop := ∃ toks, TokD ts toks
-theorem TokWFD.wf {ts : List UInt64} (h : TokWFD ts) : TokWF ts := let ⟨toks, ht⟩ := h; ⟨toks, ht.mono fun _ hn => hn.1⟩
+theorem TokWFD.wf {ts : List UInt64} (h : TokWFD ts) : TokWF ts := let ⟨toks, ht⟩ := h; ⟨toks, (ht.mono fun _ hn => hn.1).toM⟩
 
 
 theorem idn_flat (r : List Nat) : ∀ nm : List UInt64,
@@ -62,7 +71,7 @@ theorem idn_flat (r : List Nat) : ∀ nm : List UInt64,
 theorem toNat_ne {t : UInt64} {n : Nat} (hn : n < 2 ^ 64) (h : t ≠ n.toUInt64) : t.toNat ≠ n := by
   intro e; apply h; apply UInt64.toNat_inj.mp; simp; omega
 
-theorem detokA_of {r : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG P r toks) :
+theorem detokA_of {r : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG okTagM P r toks) :
     ∀ f acc, r.length ≤ f → detokA f (r.map UInt64.toNat) acc = some (acc.reverse ++ toks) := by
   induction ht with
   | nil => intro f acc _; cases f <;> simp [detokA]
@@ -91,7 +100,7 @@ theorem detokA_of {r : List UInt64} {toks : List Tok} {P : List UInt64 → Prop}
     rw [ih f _ (by omega)]; simp
 
 /-- the token buffer's `TokL` decoding is ParSpec's `tokens` -/
-theorem tokens_of {ts : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG P ts toks) : tokens ts = some toks := by
+theorem tokens_of {ts : List UInt64} {toks : List Tok} {P : List UInt64 → Prop} (ht : TokG okTagM P ts toks) : tokens ts = some toks := by
   have := detokA_of ht (ts.length + 1) [] (by omega)
   simpa [tokens, detok] using this
 

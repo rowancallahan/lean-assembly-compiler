@@ -3,6 +3,7 @@
 import Nano.Parser.ParInvCall
 import Nano.Parser.ParInvPrim
 import Nano.Parser.ParInvBuild
+import Nano.Parser.ParInvNode
 namespace ParInv
 open C BufL ParSpec ParRun
 
@@ -141,6 +142,23 @@ theorem operand_fld {g : Buf} {arena vals : List RN} (rA : ArenaRep g arena vals
     | mk f0 f1 _ fsh _ _ ht hAB _ =>
       exact ⟨t, A, B, sh, p, ks, rfl, f0, f1, fsh, ht, fun x y => (hAB x y).1, by omega, d3k _ (by omega)⟩
 
+/-- the record of operand `k` -/
+theorem operand_rn {g : Buf} {arena vals : List RN} (rA : ArenaRep g arena vals) {k : Nat} (hk : k < vals.length) {b : UInt64}
+    (eb : b.toNat = k + 1) : ∃ ids, RNRep g (bget g (d3 + bget g 8 - b)) (vals[k]'hk) ids ∧ ids.length ≤ 16384 := by
+  obtain ⟨I, rI⟩ := rA.exI
+  have hal := rI.arenaLe; have h8 := rI.nVals; have hvl := rI.valsLe
+  obtain ⟨hr, earr, _⟩ := rI.ops k hk
+  have ecell : d3 + bget g 8 - b = d3 + (vals.length - 1 - k).toUInt64 := by
+    apply UInt64.toNat_inj.mp
+    have e1 : (d3 + bget g 8).toNat = 12352 + vals.length := by rw [U64.toNat_add _ _ (by simp [d3v]; omega)]; simp [d3v]; omega
+    rw [d3k _ (by omega), UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), e1, eb]; omega
+  have eop : bget g (d3 + bget g 8 - b) = opAt g (vals.length - 1 - k) := by rw [ecell]; rfl
+  obtain ⟨rn, nd, lt⟩ := rI.recs _ hr
+  have ex : (opAt g (vals.length - 1 - k)).toNat.toUInt64 = opAt g (vals.length - 1 - k) := by simp
+  rw [earr, ex] at rn
+  rw [eop]
+  exact ⟨_, rn, ids_len nd fun x hx => by have := lt x hx; omega⟩
+
 theorem u_one {t : Nat} (ht : t < 2 ^ 64) {c : Nat} (hc : c < 2 ^ 64) (e : t.toUInt64 = c.toUInt64) : t = c := by
   have := congrArg UInt64.toNat e
   simpa [Nat.mod_eq_of_lt ht, Nat.mod_eq_of_lt hc] using this
@@ -183,9 +201,56 @@ theorem h_argCheck {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Fram
       exact absurd (stat0 _ (by rw [arG_len]; omega)) hs
 
 /-! ## task 48: `mkCall c n` (v123) -/
+theorem v300_eq (g : Buf) (p b : UInt64) :
+    v300 g p b = if p - 1 < 3 then (if inpC g (bget g (d3 + bget g 8 - b)) = 1 then 0 else 1) else 0 := by
+  unfold v300 inpC
+  simp only [beq_iff_eq, show k0 = 0 from rfl, show k1 = 1 from rfl]
+  by_cases h1 : p - 1 < 3
+  · simp only [h1, ite_true]
+    have f0 : bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 0) = bget g (d5 + 8 * bget g (d3 + bget g 8 - b)) := by simp
+    rw [f0]
+    by_cases h2 : bget g (d5 + 8 * bget g (d3 + bget g 8 - b)) = 2
+    · by_cases h3 : bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 2) = 0 <;> simp [h2, h3]
+    · simp [h2]
+  · simp [h1]
+
+/-- `v301` is `bltNode` -/
+theorem rep_v301 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {p n : Nat}
+    (hp : p < 2 ^ 64) (hn : n ≤ 4096) (hs : bget (v301 h p.toUInt64 n.toUInt64) 0 ≠ 0) :
+    ∃ st', bltNode st p n = some st' ∧ Rep (v301 h p.toUInt64 n.toUInt64) ts st' fs := by
+  have e2 : (p.toUInt64 = 2) ↔ p = 2 := toU_lit hp (c := 2) (by decide)
+  have e1 : (p.toUInt64 = 1) ↔ p = 1 := toU_lit hp (c := 1) (by decide)
+  unfold v301 at hs ⊢
+  unfold bltNode
+  simp only [beq_iff_eq, e1, e2] at hs ⊢
+  by_cases h2 : p = 2
+  · simp only [h2, ite_true] at hs ⊢
+    have s3 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
+    have s2 := fun z => s3 (v5_stat _ _ _ _ _ _ _ z)
+    have s1 := fun z => s2 (v5_stat _ _ _ _ _ _ _ z)
+    obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf n 9 7 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) hn s1
+    obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 0 1 255 0 none false 0 rfl (by decide) (by decide) (by decide) (by decide) s2
+    obtain ⟨a3, m3, r3⟩ := rep_v5 r2 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s3
+    obtain ⟨a4, m4, r4⟩ := rep_v5 r3 hnf 2 3 4 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
+    exact ⟨a4, by rw [m1]; simp only [Option.bind_some]; rw [m2]; simp only [Option.bind_some]; rw [m3]; exact m4, r4⟩
+  · simp only [h2, ite_false] at hs ⊢
+    by_cases h1 : p = 1
+    · simp only [h1, ite_true] at hs ⊢
+      have s2 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
+      have s1 := fun z => s2 (v5_stat _ _ _ _ _ _ _ z)
+      obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf n 9 6 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) hn s1
+      obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s2
+      obtain ⟨a3, m3, r3⟩ := rep_v5 r2 hnf 1 6 1 0 (some .nt) false 4 ShapeCode.nt (by decide) (by decide) (by decide) (by decide) hs
+      exact ⟨a3, by rw [m1]; simp only [Option.bind_some]; rw [m2]; exact m3, r3⟩
+    · simp only [h1, ite_false] at hs ⊢
+      have s1 := fun z => hs (v5_stat _ _ _ _ _ _ _ z)
+      obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf n 9 6 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) hn s1
+      obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
+      exact ⟨a2, by rw [m1]; simp only [Option.bind_some]; rw [m2]; rfl, r2⟩
+
 theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame} (r : Rep h ts st (.mkCall c n :: fs))
     (hD : inDefF fs = true) (hnf : fs.all (fun f => !f.isFlat)) (hn : n ≤ 4096) (hc : calleeOK st c)
-    (hs : bget (step h) 0 ≠ 0) :
+    (hvn : n ≤ st.vals.length) (hn1 : ∀ p, c = .pr p → p < 4 → 1 ≤ n) (hs : bget (step h) 0 ≠ 0) :
     ∃ fr st', stepF (.mkCall c n) st = some (fr, st') ∧ Rep (step h) ts st' (fr ++ fs) := by
   obtain ⟨E, ⟨ea, eb⟩, R1⟩ := rep_pop r rfl
   simp only [Frame.code] at E
@@ -214,14 +279,36 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
       simp; omega
-    have ev : step h = v5 g (9 : Nat).toUInt64 p.toUInt64 (0 : Nat).toUInt64 (v92 p.toUInt64) (b01 false) n.toUInt64 := by
+    have ev0 : step h = if v300 g p.toUInt64 n.toUInt64 == 1 then v301 g p.toUInt64 n.toUInt64 else
+        v5 g (9 : Nat).toUInt64 p.toUInt64 (0 : Nat).toUInt64 (v92 p.toUInt64) (b01 false) n.toUInt64 := by
       have e0 : (ly%cap + p).toUInt64 = ly%cap + UInt64.ofNat p := by simp
       have a512' : ¬ (ly%cap + UInt64.ofNat p < (ly%cap : UInt64)) := by rw [e0, d2v] at a512; exact a512
       have ep' : ly%cap + UInt64.ofNat p - ly%cap = UInt64.ofNat p := by rw [e0, d2v] at ep; exact ep
       rw [E]; simp [v96, v123, calleeW, d2v, a512', ep', b01]
+    have hb : (v300 g p.toUInt64 n.toUInt64 == 1) = true ↔
+        ((p = 1 ∨ p = 2 ∨ p = 3) ∧ ((st.vals.take n).reverse.head?.any fun v => !v.isInp) = true) := by
+      have h3 : (p.toUInt64 - 1 < 3) ↔ (p = 1 ∨ p = 2 ∨ p = 3) := by
+        rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub]; simp; omega
+      rw [v300_eq]
+      by_cases hp3 : p = 1 ∨ p = 2 ∨ p = 3
+      · have n1 := hn1 p rfl (by omega)
+        rw [ite_eq_left (h3.mpr hp3)]
+        obtain ⟨ids, rn, _⟩ := operand_rn R1.arena (k := n - 1) (b := n.toUInt64) (by omega) (by simp; omega)
+        have hh : (st.vals.take n).reverse.head? = some (st.vals[n - 1]'(by omega)) := by
+          rw [List.head?_reverse, List.getLast?_eq_getElem?, List.length_take, Nat.min_eq_left hvn, List.getElem?_take]
+          rw [ite_eq_left (by omega)]; exact List.getElem?_eq_getElem _
+        rw [hh, inpC_isInp isInpW rn]
+        cases hz : (st.vals[n - 1]'(by omega)).isInp <;> simp [hp3, hz]
+      · rw [ite_eq_right (fun e => hp3 (h3.mp e))]; simp [hp3]
+    by_cases hbl : (v300 g p.toUInt64 n.toUInt64 == 1) = true
+    · rw [ev0, ite_eq_left hbl] at hs ⊢
+      obtain ⟨st', hm, R2⟩ := rep_v301 R1 hnf (by omega) hn hs
+      exact ⟨[], st', by simp only [stepF, ite_eq_left (hb.mp hbl), hm]; rfl, R2⟩
+    have ev := ev0
+    rw [ite_eq_right hbl] at ev
     rw [ev] at hs ⊢
     obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf n 9 p 0 (some (primRes p)) false _ (v92_code g (by omega)) (by decide) (by omega)
       (by decide) hn hs
-    exact ⟨[], st', by simp [stepF, hm], R2⟩
+    exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), hm]; rfl, R2⟩
 
 end ParInv

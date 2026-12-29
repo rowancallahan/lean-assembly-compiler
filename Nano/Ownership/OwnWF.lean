@@ -56,9 +56,11 @@ theorem ndAr_cl : NdCl NdAr where
   bin _ _ _ na nb := ⟨na, nb⟩
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
-  pair _ h := (ndArL_iff _).2 h
+  pair _ _ h := (ndArL_iff _).2 h
   call _ _ h := (ndArL_iff _).2 h
   prim _ _ ps _ xs hp hl h := ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩
+  blt _ _ _ _ _ hp ht hl h := blt_of (fun _ he => (ndArL_iff _).2 (by simpa using he)) (fun _ _ na nb => ⟨na, nb⟩) trivial
+    (fun _ _ ps _ xs hp hl h => ⟨prim_arity hp xs hl, (ndArL_iff _).2 (fun x hx => h x (dropInp_mem ps xs x hx))⟩) hp ht hl h
   nil := ⟨fun _ _ => rfl, trivial⟩
   cont _ h := h
 
@@ -66,7 +68,7 @@ theorem pExpr_ar {f cx tl ts nx e ty r nx'} (h : pExpr f cx tl ts nx = some (e, 
   pExpr_nd ndAr_cl h
 
 theorem pDef_ar {fuel defs ts di da r} (h : pDef fuel defs ts = some (di, da, r)) : NdAr da.body := by
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact ⟨pExpr_ar hz, pExpr_ar hs⟩
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 => exact pExpr_ar hb
 

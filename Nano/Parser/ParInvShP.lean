@@ -103,7 +103,7 @@ theorem row_frameP {h h' : Buf} {j : Nat} {d : DefR} (hj : j < ly%cap) (r : RowR
   have c0 := c 0 (by decide); simp only [UInt64.add_zero] at c0
   have a0 := r.name; have a1 := r.npw; have a2 := r.nni; have a3 := r.res; have a4 := r.loop; have a6 := r.nparams; have a5 := r.pfit; have ap := r.params
   refine {
-    name := by rw [c0]; exact nameAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
+    name := by rw [c0]; exact defAt_frame et (by omega) a0, npw := by rw [c 1 (by decide)]; exact a1,
     nni := by rw [c 2 (by decide)]; exact a2, res := by rw [c 3 (by decide)]; exact a3.pres es,
     loop := by rw [c 4 (by decide)]; exact a4, nparams := by rw [c 6 (by decide)]; exact a6,
     pfit := by rw [c 5 (by decide)]; exact a5, params := fun i hi => ?_ }

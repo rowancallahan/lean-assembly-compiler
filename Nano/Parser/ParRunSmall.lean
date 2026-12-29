@@ -53,7 +53,7 @@ theorem pair_small {v : RN} {n : Nat} {l r : Sh} (hv : v.sh = some (.p l r)) (hc
     l.width < 2 ^ 20 ∧ r.width < 2 ^ 20 := by
   rw [hv] at hc; simp only [cw, Sh.width] at hc; omega
 
-theorem fresh_small (x : List Nat) : (DefR.fresh x).npw = 0 ∧ cw (DefR.fresh x).res = 1 ∧ (DefR.fresh x).params = [] := ⟨rfl, rfl, rfl⟩
+theorem fresh_small (x : List Nat) (u : Bool) : (DefR.fresh x u).npw = 0 ∧ cw (DefR.fresh x u).res = 1 ∧ (DefR.fresh x u).params = [] := ⟨rfl, rfl, rfl⟩
 
 /-! ## the header's and the patterns' tasks, and task 45 -/
 theorem small_of {fs k : List Frame} {st st' : St} (h : Small (fs, st)) (nx : st'.nx < 2 ^ 20) (npw : st'.cur.npw < 2 ^ 20) (ty : st'.ty = st.ty)
@@ -73,7 +73,7 @@ theorem small_stateF {fs k : List Frame} {st st' : St} (hi : Small (fs, st)) (h 
   have hw20 : w.width < 2 ^ 20 := ty_small h3 hw
   dsimp only at h
   split at h
-  · generalize hq0 : (if (w == Sh.ls && !hasLs (List.map some st.cur.params)) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+  · generalize hq0 : (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
     by_cases hq : 2 ^ 20 ≤ q
     · rw [ite_eq_left hq] at h; cases h
     · rw [ite_eq_right hq] at h
@@ -165,6 +165,15 @@ theorem small_mkCallN {c : Callee} {d : Nat} {fs k : List Frame} {st st' : St} (
   rw [est]
   exact ⟨h1, h2, h3, h4, h5, fun v hv => h6 v (pv.mem_iff.mp hv), h7, h8, fun l hl => h9 l (by simpa using hl)⟩
 
+theorem small_pr {p n : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkCall (.pr p) n :: fs, st)) (h : stepF (.mkCall (.pr p) n) st = some (k, st')) :
+    Small (k ++ fs, st') := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hi.tail
+  obtain ⟨rfl, -, v, ar, rfl, w, hv, hw⟩ := mkCall_pr h
+  refine ⟨h1, h2, h3, h4, h5, fun u hu => ?_, h7, h8, h9⟩
+  rcases List.mem_cons.mp hu with rfl | hu
+  · rw [hv, cw_some, hw]; decide
+  · exact h6 u (List.mem_of_mem_drop hu)
+
 /-- the frames in four groups: `small_step` is proved per group (`small_step_0` … `small_step_3`), so that Lean elaborates
 the groups in parallel -/
 def Frame.grp : Frame → Fin 4
@@ -247,7 +256,7 @@ theorem small_step_G {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame
   simp only [List.mem_cons] at h9
   have h9' : ∀ l, Frame.tyPair l ∈ fs → l.width < 2 ^ 20 := fun l hl => h9 l (Or.inr hl)
   have h6' : ∀ n, ∀ v ∈ st.vals.drop n, cw v.sh < 2 ^ 20 := fun n v hv => h6 v (List.mem_of_mem_drop hv)
-  cases f <;> first | (cases hf; done) | exact small_ctr rfl hi0 h | exact small_mkCallN hi0 h | small_frame
+  cases f <;> (try (rename_i c _; cases c)) <;> first | (cases hf; done) | exact small_pr hi0 h | exact small_ctr rfl hi0 h | exact small_mkCallN hi0 h | small_frame
 
 theorem small_step {f : Frame} {fs : List Frame} {st st' : St} {k : List Frame} (hi : Small (f :: fs, st))
     (h : stepF f st = some (k, st')) : Small (k ++ fs, st') := by

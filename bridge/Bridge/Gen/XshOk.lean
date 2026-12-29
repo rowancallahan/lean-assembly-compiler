@@ -452,6 +452,9 @@ theorem primInfo_ok {p : Nat} (h0 : p ≠ 0) (h5 : p ≠ 5) (h9 : p ≤ 9) :
   have : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 := by omega
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
+theorem bltPs_sh (p : Nat) : (bltPs p).map psSh = (primInfo p).2.1.map psSh := by
+  rw [bltPs, List.map_map]; exact List.map_congr_left fun q _ => by cases q <;> rfl
+
 theorem single_eq {sps : List Ps} {p : Ps} (h1 : (sps.filter (· != .inp)).length = 1)
     (hp : sps.find? (· != .inp) = some p) : ∀ q ∈ sps, q ≠ .inp → q = p := by
   intro q hq hne
@@ -546,6 +549,10 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
     have h9 : p ≤ 9 := by omega
     obtain ⟨hn, hs⟩ := primInfo_ok h0 h5 h9
     exact ⟨call_ok hn (.inr ⟨H.prims _ (by simp [hs]), hs⟩) na, by simp⟩
+  blt := by
+    intro bs exp p as xs hp _ na
+    obtain ⟨hn, hs⟩ := primInfo_ok (p := p) (by omega) (by omega) (by omega)
+    exact ⟨call_ok hn (.inr ⟨H.prims _ (by simp [hs]), hs⟩) (bltPs_sh p ▸ na), by simp⟩
   cont := by
     intro bs exp e fi p x xs hexp hloop hfi hlen hp _ hm ne
     obtain ⟨hn, hsig⟩ := H.self hloop

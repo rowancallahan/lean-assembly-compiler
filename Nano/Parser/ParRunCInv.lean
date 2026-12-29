@@ -76,6 +76,14 @@ theorem stepF_stash {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     obtain ⟨rfl, est, pv⟩ := mkCallN_step h
     have e : st'.stash = st.stash := by rw [est]
     simp [Frame.isLPS, StashB, e]
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨rfl, -, v, ar, rfl, -⟩ := mkCall_pr h; simp [Frame.isLPS]
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; have e := mkNode_stash h2; simp [Frame.isLPS, e]
+      · cases h
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     have e : st'.stash = st.stash := by rw [c.eq]

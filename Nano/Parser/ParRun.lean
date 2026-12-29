@@ -47,8 +47,10 @@ structure DefR where
   kd : Nat
   /-- the parameter codes; a loop's counter is always the first -/
   params : List Sh
+  /-- the def's first List is a list that the program built, not the input (`v303`: its `def` is the token 21) -/
+  ni : Bool
 
-def DefR.fresh (x : List Nat) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [] }
+def DefR.fresh (x : List Nat) (u : Bool) : DefR := { name := x, npw := 0, nni := 0, res := none, kd := 0, params := [], ni := u }
 
 /-- the `a` of call tasks: a def row `j` (< ly%cap) or a prim `p` (encoded `ly%cap + p`) -/
 inductive Callee | df (j : Nat) | pr (p : Nat)
@@ -142,7 +144,7 @@ structure St where
   all : List Tok
 
 def init (toks : List Tok) : St :=
-  { toks, nx := 0, binds := [], defs := [], cur := DefR.fresh [], vals := [], arena := [], ty := none, stash := none, arm := false,
+  { toks, nx := 0, binds := [], defs := [], cur := DefR.fresh [] false, vals := [], arena := [], ty := none, stash := none, arm := false,
     sslot := 0, out := [2], acc := false, all := toks }
 
 /-! ## helpers (machine subroutines) -/
@@ -204,6 +206,61 @@ def mkNode (st : St) (tag a b : Nat) (sh : Option Sh) (pend : Bool) (n : Nat) : 
     some { st with vals := nd :: st.vals.drop n, arena := st.arena ++ [nd] }
   else none
 
+/-- `v301`: `rd` (2), `len` (3), `len'` (1) of a list that the program built, from the top `n` operands -/
+def bltNode (st : St) (p n : Nat) : Option St :=
+  if p = 2 then
+    (mkNode st 9 7 0 (some .uw) false n).bind fun st =>
+    (mkNode st 1 255 0 none false 0).bind fun st =>
+    (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 3 4 0 (some .uw) false 2
+  else
+    (mkNode st 9 6 0 (some .uw) false n).bind fun st =>
+    (mkNode st 6 1 0 (some .uw) false 1).bind fun st => if p = 1 then mkNode st 6 1 0 (some .nt) false 1 else some st
+
+/-- what every node made here keeps, `bltNode` keeps -/
+theorem bltNode_ind {P : St → Prop} {st st' : St} {p n : Nat} (h : bltNode st p n = some st')
+    (hm : ∀ (s : St) (t a b : Nat) (sh : Option Sh) (k : Nat) (s' : St), (t = 1 ∧ k = 0) ∨ (t = 3 ∧ k = 2) ∨ t = 6 ∨ (t = 9 ∧ 4 ≤ a) →
+      mkNode s t a b sh false k = some s' → P s → P s') (hi : P st) : P st' := by
+  unfold bltNode at h
+  split at h
+  · obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨s2, a2, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨s3, a3, h⟩ := Option.bind_eq_some_iff.mp h
+    exact hm _ _ _ _ _ _ _ (by simp) h (hm _ _ _ _ _ _ _ (by simp) a3 (hm _ _ _ _ _ _ _ (by simp) a2 (hm _ _ _ _ _ _ _ (by simp) a1 hi)))
+  · obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨s2, a2, h⟩ := Option.bind_eq_some_iff.mp h
+    have q := hm _ _ _ _ _ _ _ (by simp) a2 (hm _ _ _ _ _ _ _ (by simp) a1 hi)
+    split at h
+    · exact hm _ _ _ _ _ _ _ (by simp) h q
+    · cases h; exact q
+
+/-- the nodes of `bltNode`, in the order they are made; the last one is the result -/
+def bltAr (p : Nat) (kids : List RN) : List RN :=
+  if p = 2 then
+    let a := RN.mk 9 7 0 (some .uw) false kids; let c := RN.mk 1 255 0 none false []; let q := RN.mk 6 1 0 (some .uw) false [c]
+    [a, c, q, RN.mk 3 4 0 (some .uw) false [a, q]]
+  else
+    let a := RN.mk 9 6 0 (some .uw) false kids; let q := RN.mk 6 1 0 (some .uw) false [a]
+    if p = 1 then [a, q, RN.mk 6 1 0 (some .nt) false [q]] else [a, q]
+def bltRN (p : Nat) (kids : List RN) : RN :=
+  if p = 2 then .mk 3 4 0 (some .uw) false [.mk 9 7 0 (some .uw) false kids, .mk 6 1 0 (some .uw) false [.mk 1 255 0 none false []]]
+  else if p = 1 then .mk 6 1 0 (some .nt) false [.mk 6 1 0 (some .uw) false [.mk 9 6 0 (some .uw) false kids]]
+  else .mk 6 1 0 (some .uw) false [.mk 9 6 0 (some .uw) false kids]
+/-- `rd`, `len`, `len'` with a first argument that is not the input -/
+def isBlt (p : Nat) (kids : List RN) : Prop := (p = 1 ∨ p = 2 ∨ p = 3) ∧ (kids.head?.any fun v => !v.isInp) = true
+instance (p kids) : Decidable (isBlt p kids) := by unfold isBlt; infer_instance
+theorem bltNode_inv {st st' : St} {p n : Nat} (h : bltNode st p n = some st') :
+    n ≤ st.vals.length ∧ st' = { st with vals := bltRN p (st.vals.take n).reverse :: st.vals.drop n, arena := st.arena ++ bltAr p (st.vals.take n).reverse } := by
+  unfold bltNode at h
+  by_cases hn : n ≤ st.vals.length
+  case neg => split at h <;> simp [mkNode, hn] at h
+  refine ⟨hn, ?_⟩
+  split at h
+  · rename_i e; simp [mkNode, hn] at h; rw [← h]; simp [bltRN, bltAr, e]
+  · rename_i e
+    split at h
+    · rename_i e1; simp [mkNode, hn] at h; rw [← h]; simp [bltRN, bltAr, e1]
+    · rename_i e1; simp [mkNode, hn] at h; rw [← h]; simp [bltRN, bltAr, e, e1]
+
 /-- `v216`: the common shape of two nodes; a plain number takes UInt64 or Nat from the other -/
 def joinS (a b : Option Sh) : Option (Option Sh) :=
   if a = b then some a
@@ -249,15 +306,15 @@ def nodeOK (ds : List DefR) (n : RN) : Bool :=
     else if n.tag = 9 then (if n.a < 4 then m = 1 && p0 else false)
     else false
   let r2 := if n.tag = 8 then
-      (match ds[n.a]? with | some d => d.params.length = n.kids.length && inpMatch d.params false n.kids | none => false)
+      (match ds[n.a]? with | some d => d.params.length = n.kids.length && inpMatch d.params d.ni n.kids | none => false)
     else if n.tag = 6 then
       (if n.sh.isNone then (match ds.getLast? with
-        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail false n.kids | none => false) else true)
+        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail d.ni n.kids | none => false) else true)
     else if n.tag = 11 then
       -- fix M: a single-state CONTINUE (child not a state tuple) is matched against the state parameter like a tuple
       (if (match n.kids with | k :: _ => k.tag = 6 && k.sh.isNone | [] => false) then true
        else (match ds.getLast? with
-        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail false n.kids | none => false))
+        | some d => d.params.length = n.kids.length + 1 && inpMatch d.params.tail d.ni n.kids | none => false))
     else true
   r && r2
 
@@ -266,8 +323,12 @@ def place (st : St) : Callee → Nat
   | .df j => ((rows st)[j]?.map DefR.kd).getD 0
   | .pr _ => 0
 
+/-- `v302`: `len' o` of a variable -/
+def RN.isBl : List RN → Bool
+  | [.mk 6 _ _ _ _ [.mk 9 6 _ _ _ [.mk 2 _ _ _ _ _]]] => true
+  | _ => false
 /-- `v215`: a number, a variable or `len' x` -/
-def RN.isCnt (v : RN) : Bool := v.tag = 1 || v.tag = 2 || (v.tag = 9 && v.a = 1)
+def RN.isCnt (v : RN) : Bool := v.tag = 1 || v.tag = 2 || (v.tag = 9 && v.a = 1) || (v.tag = 6 && isBl v.kids)
 
 /-- what follows a clause's last pattern -/
 def armK : Bool → List Frame
@@ -289,7 +350,7 @@ def startA (stp : Bool) (st : St) : Option (List Frame × St) :=
 def stateF (st : St) : Option (List Frame × St) :=
   match st.ty with
   | some w =>
-    let n1 := w == .ls && !(hasLs (st.cur.params.map some))
+    let n1 := w == .ls && !(st.cur.ni || hasLs (st.cur.params.map some))
     match st.toks with
     | .k 17 :: r =>
       if 2 ^ 20 ≤ (if n1 then st.cur.npw else st.cur.npw + w.width) then none else
@@ -473,7 +534,9 @@ def stepF : Frame → St → Option (List Frame × St)
     | .df j => match (rows st)[j]? with
       | some d => (mkNode st 8 j n d.res false n).map fun st => ([], st)
       | none => none
-    | .pr p => (mkNode st 9 p 0 (some (primRes p)) false n).map fun st => ([], st)
+    | .pr p =>
+      if (p = 1 ∨ p = 2 ∨ p = 3) ∧ ((st.vals.take n).reverse.head?.any fun v => !v.isInp) then (bltNode st p n).map fun st => ([], st)
+      else (mkNode st 9 p 0 (some (primRes p)) false n).map fun st => ([], st)
   | .selfArgs nt, st =>
     let f := st.defs.length
     let j := st.cur.params.length - 1
@@ -530,11 +593,12 @@ def stepF : Frame → St → Option (List Frame × St)
     if !(st.arena.all (nodeOK st.defs)) then none else
     match st.toks with
     | [] => some ([], { st with acc := true })
-    | .k 1 :: .id x :: r =>
+    | .k d :: .id x :: r =>
+      if d ≠ 1 ∧ d ≠ 21 then none else
       match findD st.defs x with
       | some _ => none
       | none =>
-        let st := { st with toks := r, cur := DefR.fresh x, binds := [], vals := [], arena := [], nx := 0, arm := false }
+        let st := { st with toks := r, cur := DefR.fresh x (d == 21), binds := [], vals := [], arena := [], nx := 0, arm := false }
         match r with
         | .k 8 :: r2 => some ([.tyAtom, .afterColon], { st with toks := r2 })
         | _ => some ([.binders], st)
@@ -554,8 +618,8 @@ def stepF : Frame → St → Option (List Frame × St)
     match st.ty, st.binds[a]? with
     | some w, some bd =>
       -- fix J: a multi-name `List UInt8` group before the input is rejected
-      if w = .ls ∧ sz ≠ 1 ∧ !((st.binds.take a).any Bd.inp) then none else
-      let n1 := w == .ls && sz == 1 && !((st.binds.take a).any Bd.inp)
+      if w = .ls ∧ sz ≠ 1 ∧ !(st.cur.ni || (st.binds.take a).any Bd.inp) then none else
+      let n1 := w == .ls && sz == 1 && !(st.cur.ni || (st.binds.take a).any Bd.inp)
       if 2 ^ 20 ≤ (if n1 then st.nx else st.nx + w.width) then none else
       some ([.assign (a + 1) sz],
         { st with binds := st.binds.set a ⟨bd.name, st.nx, some w, n1⟩,
@@ -583,7 +647,7 @@ def stepF : Frame → St → Option (List Frame × St)
   | .armBind stp b, st =>
     match st.cur.params[b]?, st.toks with
     | some w, .id x :: t :: r =>
-      let n1 := w == .ls && !(hasLs ((st.cur.params.take b).map some))
+      let n1 := w == .ls && !(st.cur.ni || hasLs ((st.cur.params.take b).map some))
       match findB st.binds x with
       | some _ => none
       | none =>
@@ -623,7 +687,7 @@ def stepF : Frame → St → Option (List Frame × St)
   | .flat n, st =>
     let ks := n.kids
     let ni := (ks.filter RN.isInp).length
-    if n.tag = 6 ∧ ks.length - ni = 1 then some ([.flatL ks], st) else
+    if n.tag = 6 ∧ ks.length - ni = 1 ∧ ks.length ≠ 1 then some ([.flatL ks], st) else
     let w1 : List UInt64 := [n.tag.toUInt64]
     let w2 : List UInt64 := if n.tag = 6 then [(ks.length - ni).toUInt64] else if n.tag < 10 then [n.a.toUInt64] else []
     let w3 : List UInt64 := if n.tag = 2 ∨ n.tag = 5 then [n.b.toUInt64] else if n.tag = 8 then [(n.b - ni).toUInt64] else []
@@ -633,6 +697,18 @@ def stepF : Frame → St → Option (List Frame × St)
     | [] => some ([], st)
     | n :: r => if n.isInp then some ([.flatL r], st) else some ([.flat n, .flatL r], st)
   | .defClose, st => some ([.defs], { st with out := st.out ++ [21], defs := st.defs ++ [st.cur] })
+
+/-- a prim's node: one value for its operands, a few nodes more, nothing else -/
+theorem mkCall_pr {p n : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkCall (.pr p) n) st = some (k, st')) :
+    k = [] ∧ n ≤ st.vals.length ∧ ∃ v ar, st' = { st with vals := v :: st.vals.drop n, arena := st.arena ++ ar } ∧ ∃ w, v.sh = some w ∧ w.width = 1 := by
+  simp only [stepF] at h
+  split at h
+  · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+    obtain ⟨hn, rfl⟩ := bltNode_inv h2; refine ⟨rfl, hn, _, _, rfl, ?_⟩; unfold bltRN; split; exact ⟨_, rfl, rfl⟩; split <;> exact ⟨_, rfl, rfl⟩
+  · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+    unfold mkNode at h2; split at h2
+    · rename_i hn; cases h2; exact ⟨rfl, hn, _, _, rfl, _, rfl, by unfold primRes; split <;> (try split) <;> (try split) <;> rfl⟩
+    · cases h2
 
 /-! ## runs -/
 def stepS : List Frame × St → Option (List Frame × St)

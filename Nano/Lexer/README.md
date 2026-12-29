@@ -71,7 +71,7 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 
 Where it sits: the gate and the first two stages of the driver (Nano/Main/SemDefs.lean)
 
-    mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y16 (C.t10 (C.s10 x))))) else []
+    mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y17 (C.t10 (C.s10 x))))) else []
 
 `l10` is the layout gate, `s10` the lexer, `t10` the desugar. `Nano/Main/TopOn.lean` uses `s10_sound`, `t10_sound`,
 `lexesN_tokWF` and `ds_tokWF`. `l10_eq` is a stand-alone agreement result: no theorem outside this folder uses it;

@@ -30,7 +30,9 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
   deriving DecidableEq, Repr
 
 def okTag (t : Nat) : Bool :=
-  (t = 1 || t = 2 || t = 3 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
+  (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
+/-- the parser also takes 21: a `def` whose first list is written `Bytes` (`BytSpec`); no word of a source text gives it -/
+def okTagM (t : Nat) : Bool := okTag t || t == 21
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -47,7 +49,7 @@ def detokA : Nat → List Nat → List Tok → Option (List Tok)
     if t = 5 then
       (if 8 ≤ r.length then detokA f (r.drop 8) (Tok.num (bytesVal (r.take 8)) :: acc) else none)
     else if t = 14 then (idn r).bind fun (n, r') => detokA f r' (Tok.id n :: acc)
-    else if okTag t then detokA f r (Tok.k t :: acc) else none
+    else if okTagM t then detokA f r (Tok.k t :: acc) else none
 
 def detok (f : Nat) (l : List Nat) : Option (List Tok) := detokA f l []
 
@@ -130,6 +132,13 @@ def primSig : Nat → Option (Nat × List Ps × Sh)
   | 45 => some (7, [.sh .bf, .sh .uw], .uw) | 46 => some (8, [.sh .bf, .sh .uw, .sh .uw], .bf) | 47 => some (9, [.sh .bf, .sh .uw], .bf)
   | _ => none
 
+/-- `rd` 40, `len` 41, `len'` 39 of a list that the program built (`List UInt8`, not the input): its parameter kinds.  `rd o i` is `bget o i &&& 255` (a word of a
+built list may be above 255: `put` keeps the whole word), `len o` and `len' o` are `bsize o`.  A pair with one field, which no source text gives, says that it is
+not a `bget` or `bsize` of the source: `ExprSpec` writes `rd`, `len` or `len'` again -/
+def bltSig (t : Nat) : List Ps := if t = 40 then [.sh .ls, .sh .uw] else [.sh .ls]
+def bltNd (pid : Nat) (as : List Nd) : Nd :=
+  if pid = 2 then .bin 4 (.prim 7 as) (.pair [.const 255]) else if pid = 3 then .pair [.prim 6 as] else .pair [.pair [.prim 6 as]]
+
 def tyMatch : Ps → Ty → Bool
   | .inp, .inp => true
   | .sh s, .s t => s == t
@@ -148,6 +157,7 @@ another argument the node's first child would not be the first argument in the t
 def cntOk (j : Nat) (as : List (Nd × Ty)) : Bool :=
   j == 0 || match as with
     | (.const _, _) :: _ => true
+    | (.pair [.pair [.prim 6 [.loc _ _]]], _) :: _ => true
     | (.prim 1 _, _) :: _ => true
     | (.loc _ _, _) :: _ => true
     | _ => false
@@ -230,7 +240,11 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
   | f + 1, cx, tl, .k t :: r, nx =>
     match primSig t with
     | some (pid, ps, rs) =>
-      (pArgs f cx ps r nx).map fun (as, r1, nx1) => (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1)
+      match pArgs f cx ps r nx with
+      | some (as, r1, nx1) => some (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1)
+      | none =>
+        if 38 < t ∧ t < 42 then (pArgs f cx (bltSig t) r nx).map fun (as, r1, nx1) => (bltNd pid (as.map (·.1)), .s rs, r1, nx1)
+        else none
     | none => pAtom f cx tl (.k t :: r) nx
   | f + 1, cx, tl, .id n :: r, nx =>
     match findEnv cx.env n with
@@ -435,12 +449,19 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
 
 def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s s => s == res | .lit => res == .uw || res == .nt | _ => false
 
+/-- the two tokens that start a def pass the check of the first token -/
+theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl
+theorem defTok_eq (u : Bool) : ((if u then 21 else 1 : Nat) == 21) = u := by cases u <;> rfl
+theorem defTok_ne (u : Bool) : ¬ ((if u then 21 else 1 : Nat) ≠ 1 ∧ (if u then 21 else 1 : Nat) ≠ 21) := by cases u <;> decide
+
 /-- one def; returns the def info, its output and the rest.  WIDTH CAP (soundness fix, 2026-11-19): a def with
 `nslots ≥ 2^20` or a result width `≥ 2^20` is rejected (doubling lets `let a(i+1) := (a i, a i)` otherwise reach
 widths ≥ 2^64, which `serialize` would write mod 2^64).  Par1 enforces it at every slot allocation / pair shape. -/
 def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × List Tok)
-  | .k 1 :: .id name :: ts =>
-    if (findDef defs name).isSome then none else
+  | .k d :: .id name :: ts =>
+    -- 21: a `def` whose first `List UInt8` is not the input but a list that the program built (`BytSpec`)
+    let u := d == 21
+    if (d != 1 && !u) || (findDef defs name).isSome then none else
     match isLoop fuel ts, ts with
     | true, .k 8 :: r =>
       -- fuel loop
@@ -450,7 +471,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           let j := match r1 with | .k 18 :: r => cntAt r | _ => 0
           if !(revSt.reverse[j]?).any isNt then none else
           let sts := revSt.reverse.eraseIdx j
-          let ps : List Ps := stateKinds false sts
+          let ps : List Ps := stateKinds u sts
           let res := trRes resT
           let npw := 1 + (ps.map Ps.width).foldl (· + ·) 0
           match r1 with
@@ -495,7 +516,7 @@ def pDef (fuel : Nat) (defs : List DefI) : List Tok → Option (DefI × DefA × 
           (pTy fuel r2).bind fun (resT, r3) =>
             match r3 with
             | .k 9 :: r4 =>
-              let (env, ps, npw) := bindSlots 0 false groups
+              let (env, ps, npw) := bindSlots 0 u groups
               let cx0 : Cx := { defs := defs, env := env.reverse, self := none }
               (pExpr fuel cx0 false r4 npw).bind fun (b, tb, r5, nx) =>
                 let res := trRes resT
@@ -602,7 +623,7 @@ def m (x : List UInt8) : List UInt8 := put [] (g 5 7)"
 #guard parseStr "def m (x : List UInt8) : List UInt8 := put x 1" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := x" = none
 #guard parseStr "def m (x : List UInt8) : List UInt8 := let y := x; []" = none
-#guard parseStr "def g (z : List UInt8) (a : List UInt8) : UInt64 := rd a 0\ndef m (x : List UInt8) : List UInt8 := []" = none
+#guard parseStr "def g (z : List UInt8) (a : List UInt8) : UInt64 := rd a 0\ndef m (x : List UInt8) : List UInt8 := []" ≠ none
 #guard parseStr "def g (z : List def) : UInt64 := 1\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def f : Nat → List UInt8 → UInt64 × UInt64\n  | 0, z => (1, 2)\n  | n + 1, z => f n z\ndef m (x : List UInt8) : List UInt8 := []" = none
 #guard parseStr "def f : Nat → UInt64 → UInt64 → UInt64\n  | 0, a, a => a\n  | n + 1, a, b => a\ndef m (x : List UInt8) : List UInt8 := []" = none

@@ -31,6 +31,13 @@ def Frame.keepsCtx : Frame → Bool
   | _ => false
 
 theorem cx_all {f st k st'} (h : stepF f st = some (k, st')) (hf : f.keepsCtx = true) : st'.ctx = st.ctx := by
-  cases f <;> simp [Frame.keepsCtx] at hf <;> step_norm <;> simp [St.ctx, rows, leaf]
+  cases f
+  case mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨-, -, v, ar, rfl, -⟩ := mkCall_pr h; rfl
+    | df j => step_norm; rfl
+  all_goals simp [Frame.keepsCtx] at hf
+  all_goals step_norm
+  all_goals simp [St.ctx, rows, leaf]
 
 end ParRun

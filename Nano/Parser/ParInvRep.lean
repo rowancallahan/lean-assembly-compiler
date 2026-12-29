@@ -15,7 +15,7 @@ open C BufL ParSpec
 /-- the token words from cursor `p` decode to `toks` (cf. `ParSpec.detokA`), ending at the token count h[7] -/
 inductive TokAt (h : Buf) : UInt64 → List Tok → Prop
   | nil {p : UInt64} : p = bget h 7 → TokAt h p []
-  | kw {p : UInt64} {r : List Tok} (t : UInt64) : p < bget h 7 → bget h (d11 + p) = t → t ≠ 5 → t ≠ 14 → okTag t.toNat = true →
+  | kw {p : UInt64} {r : List Tok} (t : UInt64) : p < bget h 7 → bget h (d11 + p) = t → t ≠ 5 → t ≠ 14 → okTagM t.toNat = true →
       TokAt h (p + 1) r → TokAt h p (.k t.toNat :: r)
   | num {p : UInt64} {r : List Tok} (bs : List UInt64) : p < bget h 7 → bget h (d11 + p) = 5 → bs.length = 8 →
       (∀ i, i < 8 → bget h (d11 + (p + 1 + i.toUInt64)) = bs.getD i 0) → (∀ b ∈ bs, b.toNat < 256) →

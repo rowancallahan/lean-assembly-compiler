@@ -42,7 +42,7 @@ def render (ts : List Tok) : List UInt8 := ts.flatMap fun t => match t with
   | .id n => 32 :: spell n
 def str (n : List UInt64) : String := if n = [37] then "Bool" else String.ofList (n.map fun c => Char.ofNat c.toNat)   -- `%`: DotSpec.BOOL
 def shape : ParSpec.Sh → String | .p a b => s!"({shape a} × {shape b})" | .uw => "UInt64" | .bf => "Buf" | .ls => "List UInt8" | .nt => "Nat"
-def showTy : TypeRec.FieldTy → String | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .nat => "Nat" | .named n => str n | .option t => "Option " ++ showTy t
+def showTy : TypeRec.FieldTy → String | .u64 => "UInt64" | .buf => "Buf" | .list => "List UInt8" | .bytes => "Bytes" | .nat => "Nat" | .named n => str n | .option t => "Option " ++ showTy t
 def showRec (r : TypeRec.Rec) : String :=
   let q := fun (q : TypeRec.Equality) => if q = .decidableEq then ["deriving DecidableEq"] else if q = .beq then ["deriving BEq"] else []
   let f := match r.decl with

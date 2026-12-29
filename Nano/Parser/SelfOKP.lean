@@ -128,6 +128,10 @@ theorem sm_all (f : Nat) :
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng
+    exact blt_of (fun _ he => SM_pair (fun x hx => by rw [List.mem_singleton.1 hx]; exact he)) (fun _ _ => SM_bin) (SM_const _ _ _) (fun _ _ _ _ _ _ _ h => SM_prim (SML_dropInp h)) hp ht
+      (by simp [pArgs_len hg]) (SML_map ng)
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ hg0 _ _ _ ng0 ng
     exact SM_cont (SM_mkPairFlat (SML_dropInp (SML_map (fun x hx => (List.mem_append.1 hx).elim (ng0 x) (fun h => (ng x h).anti (mG hg0))))))
@@ -181,7 +185,7 @@ theorem SM_selfOK_loop {defs : List DefI} {cx0 cx1 : Cx} {n0 n1 : Nat} {z s : Nd
 /-- **B5**: a def the parser accepts, as the `defs.length`-th def, satisfies `SelfOK` -/
 theorem pDef_selfOK (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : SelfOK defs.length da = true := by
-  cases pDef_inv h with
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
     have m1 := mE hz
     subst hnpw

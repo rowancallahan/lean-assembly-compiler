@@ -195,9 +195,9 @@ theorem inpMatch_get : ∀ (ws : List Sh) (g : Bool) (ks : List RN), inpMatch ws
         simpa using hf (j + 1) (by omega)
 
 /-- a validated CALL node satisfies the input rule of its callee, when the callee's row marks its input as the first List code -/
-theorem def_inpPair {ps : List Ps} {ws : List Sh} {kids : List RN} (hinv : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ FirstLs ws i))
-    (hl : kids.length = ps.length) (hok : inpMatch ws false kids = true) : InpPair ps kids :=
+theorem def_inpPair {u : Bool} {ps : List Ps} {ws : List Sh} {kids : List RN} (hinv : ∀ (i : Nat) (h : i < ps.length), (ps[i] = .inp ↔ (u = false ∧ FirstLs ws i)))
+    (hl : kids.length = ps.length) (hok : inpMatch ws u kids = true) : InpPair ps kids :=
   inpPair_of _ _ hl.symm fun i i1 i2 => by
-    rw [hinv i i1, inpMatch_get ws false kids hok i i2]; simp
+    rw [hinv i i1, inpMatch_get ws u kids hok i i2]
 
 end ParRun

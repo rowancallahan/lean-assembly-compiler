@@ -18,9 +18,13 @@ def oC : List (String × X × X) := (emitAll ExprC.ds 0 Cert.PC.all ExprC.st).ge
 
 theorem emitC : emitAll ExprC.ds 0 Cert.PC.all ExprC.st = some oC := by simp [oC]
 
+/-- a name as one number: the kernel compares two numbers in one step, two strings letter by letter (13.7 GB on C's 672 names) -/
+def numS (s : String) : Nat := s.toList.foldl (fun a c => a * 1114112 + c.toNat) 0
+theorem numS_nodup : ((ExprC.ds.map fun d => nameS d.name).map numS).Nodup := by decide +kernel
+
 theorem oC_nodup : (oC.map (·.1)).Nodup := by
   have : (oC.map (·.1)) = ExprC.ds.map (fun d => nameS d.name) := by decide +kernel
-  rw [this]; decide +kernel
+  rw [this]; exact List.Pairwise.of_map numS (fun _ _ h e => h (congrArg numS e)) (numS_nodup)
 
 theorem mainC' : (ExprC.ds[Cert.PC.all.length - 1]?.map fun d => (d.name, d.params, d.res)) = some ([109], [.inp], .ls) := by
   decide +kernel

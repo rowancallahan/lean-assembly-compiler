@@ -430,6 +430,10 @@ s_optionnative() {  # `Option` and types with fields in nano's own front end vs 
   Testing/nano/optionnative/run.sh "$W/optionnative" | tee "$W/optionnative.out"
   grep -q '^optionnative: OK$' "$W/optionnative.out"
 }
+s_readbuilt() {  # programs that read a list they built vs Lean; attacks, random programs, planted mistakes, about 5 min (Testing/notes/READ_BUILT.md)
+  Testing/nano/readbuilt/run.sh "$W/readbuilt" 600 "$SEED" | tee "$W/readbuilt.out"
+  grep -q '^readbuilt: OK$' "$W/readbuilt.out"
+}
 s_cleanstop() {  # runs that hit the buffer capacity or lack work memory (Testing/notes/CLEAN_STOP.md); x86 runs natively
   [ "$(uname -m)" = x86_64 ] || { echo "run_cleanstop.py: needs an x86-64 host"; exit 77; }
   python3 Testing/programs/cleanstop/run_cleanstop.py "$W/cleanstop"
@@ -519,6 +523,7 @@ step optionnative s_optionnative
 step crossnative s_crossnative
 step deadarm s_deadarm
 step why s_why
+step readbuilt s_readbuilt
 step stages s_stages
 step fuzz_qemu s_fuzz_qemu
 step varshift s_varshift

@@ -48,6 +48,7 @@ import Nano.Lexer.NameSpec
 import Nano.Lexer.TypSpec
 import Nano.Lexer.AscSpec
 import Nano.Lexer.PrjSpec
+import Nano.Lexer.BytSpec
 namespace DsSpec
 
 /-- the identifier `$` (not a Lean name): the scrutinee's slot -/
@@ -661,14 +662,15 @@ def first (ts : List UInt64) : Bool := match ts with
   | [] => false
 
 /-- **the desugaring**: a text that starts with a declaration (`first`), the propositional spellings (`PropSpec.props`: `=` `≠` `≤` `≥` `∧` `∨` `¬`), `dsN`, `let x : UInt64 :=` (`AscSpec.dsA`), no def of the result is named like a root name of Lean (`NameSpec.keep`), and the
-structures are removed (`TypSpec.tyDs`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
+structures are removed (`TypSpec.tyDs`), then the word `Bytes` (`BytSpec.byts`).  A stage before the types stage is one more line here, one in `C.t10` (Typ.lean) and
 one in each theorem of DsTop.lean -/
 def ds (ts : List UInt64) : Option (List UInt64) :=
   (if first ts then PropSpec.props ts else none).bind fun a =>
   (dsN a).bind fun a =>
   (AscSpec.dsA a).bind fun a =>
-  (NameSpec.keep a).bind
-  TypSpec.tyDs
+  (NameSpec.keep a).bind fun a =>
+  (TypSpec.tyDs a).bind
+  BytSpec.byts
 
 /-- **the token words a text means**: it lexes (`LexSpec.LexesN`: `LexSpec.Lexes`, with a `;` supplied for a `let`
 whose body starts on a new line) and the lexer's words desugar (`ds`) to `ts` -/

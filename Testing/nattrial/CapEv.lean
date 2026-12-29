@@ -6,7 +6,7 @@ namespace Cap
 open NanoMain ParSpec
 
 /-- what a run that does not stop at the capacity gives in addition: a `bpush` or `put` starts from a list below the capacity κC = 2^21, and the
-list that `len` / `len'` measures (the input) is shorter than 2^64 -/
+list that `len` / `len'` measures is shorter than 2^64 -/
 inductive PrimCap : String → List V → Prop
   | push {l v} : l.length < κC → PrimCap "bpush" [.b l, v]
   | len {n l} : l.length < 2 ^ 64 → PrimCap n [.l l]
@@ -76,6 +76,7 @@ theorem EvL.mv {P env} (j : Nat) {as : List X} {vs : List V} (h : EvL P env as v
 Sem's continuation from payload `st` is the self call at fuel `k`) -/
 structure Hyp (P : Prog) (cx : Ctx) (cxe : Cx) (res : Sh) (k : Nat) (Kont : List W → Except Stop (List W)) : Prop where
   inp : CxOk cx
+  cap : cx.κ < 2 ^ 64
   defs : ∀ (i : Nat) (f : List W → Except Stop (List W)) (d : DefI), cx.defs[i]? = some f → cxe.defs[i]? = some d → ∀ ws r vs, f ws = .ok r →
     ArgsR cx.inp d.params vs ws → ∃ v, EvCall P (nameS d.name) (mv d.cj vs) v ∧ R d.res v r
   kont : ∀ st r vs, Kont st = .ok r → ArgsR cx.inp cxe.self.2 vs st →
@@ -459,15 +460,16 @@ theorem nil_ok {P cx cxe res k Kont} (lst : Bool) : NodeOK P cx cxe res k Kont (
   · simp at he; obtain ⟨rfl, rfl⟩ := he
     exact ⟨.b [], .bf, rfl, Ev.prim (as := []) .nil rfl (.no (by decide) (by decide) (by decide) (by decide)), .bf []⟩
   · simp at he; obtain ⟨rfl, rfl⟩ := he
-    exact ⟨.l [], .ls, rfl, Ev.nil, .ls rfl⟩
+    exact ⟨.l [], .ls, rfl, Ev.nil, .ls rfl (by simp)⟩
 
-theorem push_ok {κ l v ys} (h : NanoMain.push κ l v = .ok ys) : l.length < κ ∧ ys = [.b (l ++ [v])] := by
+theorem push_ok {κ : Nat} {l : List UInt64} {v : UInt64} {ys : List W} (h : NanoMain.push κ l v = .ok ys) :
+    ys = [.b (l ++ [v])] ∧ l.length < κ := by
   unfold NanoMain.push at h; split at h
-  · rename_i hl; simp at h; exact ⟨hl, h.symm⟩
+  · rename_i hl; simp at h; exact ⟨h.symm, hl⟩
   · cases h
 
 /-- the prims: Sem's prim and the fragment's constant agree on related arguments -/
-theorem prim_rel {cx : Ctx} (hin : CxOk cx) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 ∨ 9 < p)) {vs ws ys}
+theorem prim_rel {cx : Ctx} (hin : CxOk cx) (hκ : cx.κ < 2 ^ 64) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 ∨ 9 < p)) {vs ws ys}
     (hA : ArgsR cx.inp (primInfo p).2.1 vs ws) (hs : NanoMain.prim cx p ws = .ok ys) :
     ∃ r, ExprSpec.prim (primInfo p).1 vs = some r ∧ R (primInfo p).2.2 r ys ∧ PrimCap (primInfo p).1 vs := by
   have : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 := by omega
@@ -485,9 +487,10 @@ theorem prim_rel {cx : Ctx} (hin : CxOk cx) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 
   · rcases hA with _ | _ | ⟨_, h1, h⟩
     rcases h with _ | _ | ⟨_, h2, h3⟩
     cases h3; cases h2
-    rcases h1 with _ | _ | ⟨ho⟩
+    rcases h1 with _ | _ | ⟨ho, _⟩
     simp only [List.append_nil, List.singleton_append, NanoMain.prim] at hs
-    rw [(push_ok hs).2]; exact ⟨_, rfl, .ls (by simp [← ho]), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)⟩
+    have hl := (push_ok hs).2
+    rw [(push_ok hs).1]; exact ⟨_, rfl, .ls (by simp [← ho]) (by simp; omega), .put (by rw [← ho, List.length_map]; exact Nat.lt_of_lt_of_le hl hin.2)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
     cases h; cases h1; simp [NanoMain.prim] at hs; subst hs; exact ⟨_, rfl, .uw _, .no (by decide) (by decide) (by decide) (by decide)⟩
   · rcases hA with _ | _ | ⟨_, h1, h⟩
@@ -501,9 +504,95 @@ theorem prim_rel {cx : Ctx} (hin : CxOk cx) {p : Nat} (hp : ¬ (p = 5 ∨ p = 0 
     rcases h with _ | _ | ⟨_, h2, h3⟩
     cases h3; cases h2; cases h1
     simp only [List.append_nil, List.singleton_append, NanoMain.prim] at hs
-    rw [(push_ok hs).2]; exact ⟨_, rfl, .bf _, .push (Nat.lt_of_lt_of_le (push_ok hs).1 hin.2)⟩
+    rw [(push_ok hs).1]; exact ⟨_, rfl, .bf _, .push (Nat.lt_of_lt_of_le (push_ok hs).2 hin.2)⟩
 
-theorem prim_ok {P cx cxe res k Kont p as} (hin : CxOk cx)
+/-! `rd`, `len`, `len'` of a list that the program built -/
+theorem ev_blt {cx p as env q} (hp : p = 1 ∨ p = 2 ∨ p = 3) (h : ev cx (bltNd p as) env = .ok q) :
+    ∃ xs, evL cx as env = .ok xs ∧ ((p ≠ 2 ∧ ∃ l, xs = [.b l] ∧ q = .inl [.w l.length.toUInt64]) ∨
+      (p = 2 ∧ ∃ (l : List UInt64) (i : UInt64), xs = [.b l, .w i] ∧ q = .inl [.w (l.getD i.toNat 0 &&& 255)])) := by
+  have one : ∀ {e r}, ev cx (.pair [e]) env = .ok r → ∃ x, ev cx e env = .ok (.inl x) ∧ r = .inl x := by
+    intro e r h
+    obtain ⟨xs, h1, rfl⟩ := ev_pair h
+    obtain ⟨x, ys, h2, h3, rfl⟩ := evL_cons h1
+    rw [evL_nil h3]; exact ⟨x, h2, by simp⟩
+  have six : ∀ {r}, ev cx (.prim 6 as) env = .ok r → ∃ l, evL cx as env = .ok [.b l] ∧ r = .inl [.w l.length.toUInt64] := by
+    intro r h
+    obtain ⟨xs, ys, h1, h2, rfl⟩ := ev_prim h
+    unfold NanoMain.prim at h2; split at h2 <;> simp_all
+  rcases hp with rfl | rfl | rfl
+  · obtain ⟨x, h1, rfl⟩ := one h
+    obtain ⟨y, h2, h3⟩ := one h1
+    obtain ⟨l, h4, h5⟩ := six h2
+    exact ⟨_, h4, .inl ⟨by decide, l, rfl, by rw [h3]; exact h5⟩⟩
+  · obtain ⟨x, y, z, h1, h2, h3, rfl⟩ := ev_bin h
+    obtain ⟨w, h4, h5⟩ := one h2
+    simp [ev] at h4; subst h4; simp at h5; subst h5
+    obtain ⟨xs, ys, h6, h7, h8⟩ := ev_prim h1
+    unfold NanoMain.prim at h7; split at h7 <;> simp_all
+    subst h7; simp at h8; subst h8
+    refine ⟨_, _, ⟨rfl, rfl⟩, ?_⟩
+    simp [binop] at h3
+    exact h3.symm
+  · obtain ⟨x, h1, rfl⟩ := one h
+    obtain ⟨l, h4, h5⟩ := six h1
+    exact ⟨_, h4, .inl ⟨by decide, l, rfl, h5⟩⟩
+
+theorem and255 (w : UInt64) : w.toUInt8.toUInt64 = w &&& 255 := by
+  apply UInt64.toNat_inj.mp; simp [Nat.and_two_pow_sub_one_eq_mod _ 8]
+
+theorem blt_ok {P cx cxe res k Kont p as} (hall : ∀ a ∈ as, NodeOK P cx cxe res k Kont a) : NodeOK P cx cxe res k Kont (.blt p as) := by
+  intro bs exp x sh env venv he hr hfu
+  unfold emit at he
+  split at he
+  · cases he
+  rename_i hp
+  have hp : p = 1 ∨ p = 2 ∨ p = 3 := by omega
+  rcases hpi : primInfo p with ⟨n, ps, r⟩
+  rw [hpi] at he; simp only at he
+  generalize hqs : (ps.map fun q => if q == Ps.inp then Ps.sh Sh.ls else q) = qs at he
+  rcases hxs : args cxe bs qs as with _ | xs <;> rw [hxs] at he <;> simp only [bind, Option.bind] at he
+  · cases he
+  simp at he; obtain ⟨rfl, rfl⟩ := he
+  have key : ∀ q, ev cx (Na.erase (.blt p as)) env = .ok q →
+      ∃ v ys, Ev P venv (apps (.c n []) xs) v ∧ R r v ys ∧ q = .inl ys := by
+    intro q hq
+    obtain ⟨ws, h1, h2⟩ := ev_blt hp (by simpa [Na.erase] using hq)
+    obtain ⟨vs, hvs, hA⟩ := args_ok qs as hall bs xs env venv hxs hr hfu ws h1
+    have hv : ∃ v ys, ExprSpec.prim n vs = some v ∧ (R r v ys ∧ q = .inl ys) ∧ PrimCap n vs := by
+      have ls1 : ∀ {vs ws ps}, ArgsR cx.inp (.sh .ls :: ps) vs ws → ∃ o l vs' ws', vs = .l o :: vs' ∧ ws = .b l :: ws' ∧ l.map UInt64.toUInt8 = o ∧
+          l.length < 2 ^ 64 ∧ ArgsR cx.inp ps vs' ws' := by
+        intro vs ws ps h
+        rcases h with _ | _ | ⟨_, a1, a2⟩
+        rcases a1 with _ | _ | ⟨ho, hl⟩
+        exact ⟨_, _, _, _, rfl, rfl, ho, hl, a2⟩
+      rcases hp with rfl | rfl | rfl <;> simp only [primInfo, Prod.mk.injEq] at hpi <;> obtain ⟨rfl, rfl, rfl⟩ := hpi <;> subst hqs
+      · obtain ⟨_, l, rfl, rfl⟩ | ⟨h, _⟩ := h2
+        · obtain ⟨o, l', vs', ws', rfl, e, rfl, hl, h3⟩ := ls1 hA
+          cases e; cases h3
+          exact ⟨_, _, rfl, ⟨.nt (by simp; omega), rfl⟩, .len (by simpa using hl)⟩
+        · cases h
+      · obtain ⟨h, _⟩ | ⟨_, l, i, rfl, rfl⟩ := h2
+        · exact absurd rfl h
+        · obtain ⟨o, l', vs', ws', rfl, e, rfl, hl, h3⟩ := ls1 hA
+          cases e
+          generalize hz : [W.w i] = z at h3
+          rcases h3 with _ | _ | ⟨_, a1, a2⟩
+          cases a1; cases a2; cases hz
+          refine ⟨_, _, rfl, ⟨.uw _, ?_⟩, .no (by decide) (by decide) (by decide) (by decide)⟩
+          rw [← and255]; simp [List.getD_eq_getElem?_getD]
+          cases l[i.toNat]? <;> simp
+      · obtain ⟨_, l, rfl, rfl⟩ | ⟨h, _⟩ := h2
+        · obtain ⟨o, l', vs', ws', rfl, e, rfl, hl, h3⟩ := ls1 hA
+          cases e; cases h3
+          exact ⟨_, _, rfl, ⟨.uw _, by simp⟩, .len (by simpa using hl)⟩
+        · cases h
+    obtain ⟨v, ys, a, ⟨b, c⟩, d⟩ := hv
+    exact ⟨v, ys, Ev.prim hvs a d, b, c⟩
+  refine ⟨fun ws hws => ?_, fun st r1 hws _ => ?_⟩
+  · obtain ⟨v, ys, hv, hR, he⟩ := key _ hws; cases he; exact ⟨v, r, rfl, hv, hR⟩
+  · obtain ⟨_, _, _, _, he⟩ := key _ hws; cases he
+
+theorem prim_ok {P cx cxe res k Kont p as} (hin : CxOk cx) (hκ : cx.κ < 2 ^ 64)
     (hall : ∀ a ∈ as, NodeOK P cx cxe res k Kont a) : NodeOK P cx cxe res k Kont (.prim p as) := by
   intro bs exp x sh env venv he hr hfu
   unfold emit at he
@@ -521,7 +610,7 @@ theorem prim_ok {P cx cxe res k Kont p as} (hin : CxOk cx)
     obtain ⟨ws, ys, h1, h2, rfl⟩ := ev_prim (by simpa [Na.erase] using hq)
     obtain ⟨vs, hvs, hA⟩ := args_ok ps as hall bs xs env venv hxs hr hfu ws h1
     rw [show ps = (primInfo p).2.1 by rw [hpi]] at hA
-    obtain ⟨v, hv, hR, hcp⟩ := prim_rel hin hp hA h2
+    obtain ⟨v, hv, hR, hcp⟩ := prim_rel hin hκ hp hA h2
     rw [hpi] at hv hR
     exact ⟨v, ys, Ev.prim hvs hv (by rw [hpi] at hcp; exact hcp), hR, rfl⟩
   refine ⟨fun ws hws => ?_, fun st r1 hws _ => ?_⟩
@@ -705,7 +794,8 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .pair [a, b] => pair_ok (node_ok H a) (node_ok H b)
   | .pair (_ :: _ :: _ :: _) => fun _ _ _ _ _ _ he => by unfold emit at he; cases he
   | .call _ as => call_ok H (nodeL_ok H as)
-  | .prim _ as => prim_ok H.inp (nodeL_ok H as)
+  | .prim _ as => prim_ok H.inp H.cap (nodeL_ok H as)
+  | .blt _ as => blt_ok (nodeL_ok H as)
   | .nil l => nil_ok l
   | .loop _ _ => loop_ok
   | .cont (.pair cs) => cont_ok H (node_ok H (.pair cs)) (fun cs' h => by cases h; exact nodeL_ok H cs)
@@ -716,6 +806,7 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .cont (.letE pr s w v b) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
+  | .cont (.blt p as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_ok H (node_ok H _) (fun _ h => by cases h)
@@ -730,11 +821,10 @@ theorem annot_erase : ∀ (e : Nd) st b st', annot e st = some (b, st') → b.er
   | .const v, st, b, st', h => by simp [annot] at h; obtain ⟨rfl, -⟩ := h; rfl
   | .loc s w, st, b, st', h => by simp [annot] at h; obtain ⟨rfl, -⟩ := h; rfl
   | .bin op a c, st, b, st', h => by
-    simp only [annot, bind, Option.bind] at h
-    rcases h1 : annot a st with _ | ⟨a', s1⟩ <;> rw [h1] at h <;> simp only at h
-    · cases h
-    rcases h2 : annot c s1 with _ | ⟨c', s2⟩ <;> rw [h2] at h <;> simp at h
-    obtain ⟨rfl, -⟩ := h; simp [Na.erase, annot_erase a _ _ _ h1, annot_erase c _ _ _ h2]
+    rcases annot_bin_some h with ⟨a', s1, c', h1, h2, rfl⟩ | ⟨rfl, rfl, as, as', rfl, h1, rfl⟩
+    · simp [Na.erase, annot_erase a _ _ _ h1, annot_erase c _ _ _ h2]
+    · have := annot_erase (.prim 7 as) _ _ _ h1
+      simp only [Na.erase, Nd.prim.injEq, true_and] at this; simp [Na.erase, bltNd, this]
   | .ite cm a c t e, st, b, st', h => by
     simp only [annot, bind, Option.bind] at h
     rcases h1 : annot a st with _ | ⟨a', s1⟩ <;> rw [h1] at h <;> simp only at h
@@ -754,9 +844,10 @@ theorem annot_erase : ∀ (e : Nd) st b st', annot e st = some (b, st') → b.er
     rcases h2 : annot c s1 with _ | ⟨c', s2⟩ <;> rw [h2] at h <;> simp at h
     obtain ⟨rfl, -⟩ := h; simp [Na.erase, annot_erase v _ _ _ h1, annot_erase c _ _ _ h2]
   | .pair cs, st, b, st', h => by
-    simp only [annot, bind, Option.bind] at h
-    rcases h1 : annotL cs st with _ | ⟨cs', s1⟩ <;> rw [h1] at h <;> simp at h
-    obtain ⟨rfl, -⟩ := h; simp [Na.erase, annotL_erase cs _ _ _ h1]
+    rcases annot_pair_some h with ⟨cs', h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ <;> have h2 := annotL_erase _ _ _ _ h1
+    · simp [Na.erase, h2]
+    · simpa [Na.erase, Na.eraseL, bltNd] using h2
+    · simpa [Na.erase, Na.eraseL, bltNd] using h2
   | .call i as, st, b, st', h => by
     simp only [annot, bind, Option.bind] at h
     rcases h1 : annotL as st with _ | ⟨as', s1⟩ <;> rw [h1] at h <;> simp at h
@@ -1003,7 +1094,7 @@ def DefsHyp (P : Prog) (cx : Ctx) (ds : List DefI) : Prop :=
 
 /-- a fuel loop: at fuel m, from any slot environment whose parameter slots hold the states -/
 theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {di : DefI} {sps : List Ps} {z s : Na} {zx sx : X} {zs ss : Option Sh}
-    (hin : CxOk cx) (hdefs : DefsHyp P cx ds) (hps : di.params = .fuel :: sps)
+    (hin : CxOk cx) (hκ : cx.κ < 2 ^ 64) (hdefs : DefsHyp P cx ds) (hps : di.params = .fuel :: sps)
     (hz : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ (srcV di.cj (binders 0 di.params [])) (some di.res) z = some (zx, zs))
     (hs : emit ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ ((0, .fuel) :: srcV di.cj (binders 0 di.params [])) (some di.res) s = some (sx, ss))
     (hzs : agree di.res zs = true) (hss : agree di.res ss = true)
@@ -1022,7 +1113,7 @@ theorem fuelLoop_ok {P : Prog} {cx : Ctx} {ds : List DefI} {di : DefI} {sps : Li
   have hdefs' : ∀ k Kont, (∀ st r vs, Kont st = .ok r → ArgsR cx.inp (di.params.drop 1) vs st →
       ∃ v, EvCall P (nameS di.name) (mv di.cj (.n k :: vs)) v ∧ R di.res v r) →
       Hyp P cx ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res k Kont :=
-    fun k Kont hk => ⟨hin, hdefs, hk⟩
+    fun k Kont hk => ⟨hin, hκ, hdefs, hk⟩
   intro m
   induction m with
   | zero =>
@@ -1088,7 +1179,7 @@ theorem defMean_ok {inp κ ms d ws r} (h : defMean inp κ ms d ws = .ok r) :
 
 /-- **a def's meaning**: Sem's meaning of a def = the meaning of its emitted Expr, called on related arguments -/
 theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → Except Stop (List W))} {ds : List DefI}
-    {di : DefI} {da : DefA} {b : Na} {t val : X} (hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC)) (hdefs : DefsHyp P ⟨inp, κ, ms⟩ ds)
+    {di : DefI} {da : DefA} {b : Na} {t val : X} (hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC)) (hκ : κ < 2 ^ 64) (hdefs : DefsHyp P ⟨inp, κ, ms⟩ ds)
     (hb : b.erase = da.body) (he : emitDef ds di b = some (t, val)) (hl : P.lookup (nameS di.name) = some val) :
     ∀ ws r vs, defMean inp κ ms da ws = .ok r → ArgsR inp di.params vs ws →
       ∃ v, EvCall P (nameS di.name) (mv di.cj vs) v ∧ R di.res v r := by
@@ -1134,7 +1225,7 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
       have hfx' : FuelAll (binders 0 di.params []) (svs.reverse ++ [.n u.toNat])
           (W.w u :: (ws' ++ List.replicate (da.nslots - da.npw) (.w 0))) := by
         rw [hu]; simpa using hfx0
-      obtain ⟨v, hv, hR⟩ := fuelLoop_ok hin hdefs hps hz hs hzs hss hl u.toNat _ svs r henv' hA'.len hfx' u.toNat_lt
+      obtain ⟨v, hv, hR⟩ := fuelLoop_ok hin hκ hdefs hps hz hs hzs hss hl u.toNat _ svs r henv' hA'.len hfx' u.toNat_lt
         (by subst hrest; simpa using hrun)
       have hstr := strip_lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
         .bv ((mv di.cj (binders 0 di.params []).reverse).length - 1 - di.cj), zx, .lam (.c "Nat" []) sx])
@@ -1155,13 +1246,13 @@ theorem def_ok {P : Prog} {inp : List UInt8} {κ : Nat} {ms : List (List W → E
     · rename_i hbs; simp at he'; obtain ⟨-, rfl⟩ := he'
       obtain ⟨k, hk⟩ := (hfx0.src di.cj).at
       have H : Hyp P ⟨inp, κ, ms⟩ ⟨ds, (nameS di.name, di.params.drop 1), di.res, di.cj, di.params.head? == some .fuel⟩ di.res k (fun _ => .error .stuck) :=
-        ⟨hin, hdefs, fun _ _ _ h => by cases h⟩
+        ⟨hin, hκ, hdefs, fun _ _ _ h => by cases h⟩
       obtain ⟨v, s', hs', hv, hR⟩ := (node_ok H b _ _ _ _ _ _ heb (henv.src di.cj) hk).1 _ hev
       rw [hbs] at hs'; cases hs'
       exact ⟨v, ⟨_, _, hl, hstrip bx, by simpa [srcV] using hv⟩, hR⟩
     · cases he'
 
-theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC)) :
+theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC)) (hκ : κ < 2 ^ 64) :
     ∀ (as : List DefA) (j : Nat) (ms : List (List W → Except Stop (List W))) (st : Sd)
       (o' : List (String × X × X)), emitAll ds j as st = some o' → (∀ n t v, (n, t, v) ∈ o' → P.lookup n = some v) → ms.length = j →
       DefsHyp P ⟨inp, κ, ms⟩ ds →
@@ -1200,13 +1291,13 @@ theorem prog_inv {P : Prog} {inp : List UInt8} {κ : Nat} {ds : List DefI} (hin 
       intro jj
       induction jj with
       | zero =>
-        exact def_ok (P := P) (κ := κ) hin (ext _ fun _ _ _ h => by cases h) (annot_erase _ _ _ _ ha) hed
+        exact def_ok (P := P) (κ := κ) hin hκ (ext _ fun _ _ _ h => by cases h) (annot_erase _ _ _ _ ha) hed
           (hlk _ t _ (by simp))
       | succ jj ih =>
-        exact def_ok (P := P) (κ := κ) hin (ext _ ih) (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
+        exact def_ok (P := P) (κ := κ) hin hκ (ext _ ih) (annot_erase _ _ _ _ ha) hed (hlk _ t _ (by simp))
     have hd' : DefsHyp P ⟨inp, κ, ms ++ [defMeanX inp κ ms da]⟩ ds :=
       ext _ fun ws r vs h hA => hR _ ws r vs h hA
-    obtain ⟨h1, h2⟩ := prog_inv hin as (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
+    obtain ⟨h1, h2⟩ := prog_inv hin hκ as (j + 1) _ st1 o2 hrest (fun n t v h => hlk n t v (by simp [h])) (by simp [hl]) hd'
     simp only [means]
     exact ⟨by rw [h1]; simp; omega, h2⟩
 
@@ -1217,9 +1308,9 @@ theorem eval_emit {ds : List DefI} {p : List DefA} {st : Sd} {o : List (String �
     {out : List UInt8} {dm : DefI}
     (he : emitAll ds 0 p st = some o) (hnd : (o.map (·.1)).Nodup) (hin : (inp.length < 2 ^ 64) ∧ (κ ≤ κC))
     (hm : ds[p.length - 1]? = some dm) (hmn : dm.name = [109]) (hmp : dm.params = [.inp]) (hmr : dm.res = .ls)
-    (hs : Sem κ p inp = .ok out) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) := by
+    (hs : Sem κ p inp = .ok out) (hκ : κ < 2 ^ 64 := by decide) : Ev (progOf o) [.l inp] (.app (.c "m" []) (.bv 0)) (.l out) := by
   have hP : ∀ n t v, (n, t, v) ∈ o → (progOf o).lookup n = some v := fun n t v h => lookup_of_mem hnd h
-  obtain ⟨hlen, hdefs⟩ := prog_inv (P := progOf o) (κ := κ) hin p 0 [] st o he hP rfl
+  obtain ⟨hlen, hdefs⟩ := prog_inv (P := progOf o) (κ := κ) hin hκ p 0 [] st o he hP rfl
     (fun i f d h => by simp at h)
   simp only [Sem] at hs
   rcases hlast : (means inp κ [] p).getLast? with _ | f <;> rw [hlast] at hs <;> simp only at hs
@@ -1233,7 +1324,7 @@ theorem eval_emit {ds : List DefI} {p : List DefA} {st : Sd} {o : List (String �
     (by rw [hmp]; exact .inp .nil)
   rw [show mv dm.cj [V.l inp] = [.l inp] by simp [mv]] at hst hev
   rw [hmr] at hR
-  rcases hR with _ | _ | ⟨ho⟩
+  rcases hR with _ | _ | ⟨ho, _⟩
   rw [hmn] at hl
   have : nameS [109] = "m" := by decide
   rw [this] at hl

@@ -56,7 +56,7 @@ SGOOD = {'of a parameter': free(11, 2, A), 'in scope': let(5, 1, A, free(11, 5, 
 SBAD = {'set': [free(11, 5, B)], 'begun': [let(5, 1, free(11, 5, A), B)], 'over': [ite(A, B, let(5, 1, A, loc(5)), free(11, 5, B)), call(let(5, 1, A, B), free(11, 5, B))],
  'new slot': [let(11, 1, A, let(11, 1, B, loc(11))), call(let(11, 1, A, loc(11)), let(11, 1, B, loc(11)))], 'pair of one': [call(pair(A)), pair(A)], 'pair of one for no word': [let(5, 0, pair(A), B)],
  'fuel': [me(const(3)), me(loc(1), A), me(loc(0, 2))]}
-SCUT = {'set': ('if a == 0 then 0 else if a <', 'if a == 0 then 1 else if a <'), 'begun': ('if a < bget e (2 * k + 1) then', 'if a < g_0 then'),
+SCUT = {'set': ('if a == 0 then 0 else if a <', 'if a == 0 then 1 else if a <'), 'begun': ('if a < bget e (2 * k + 1) then', 'if a < k0 then'),
  'over': ('(if bget e (2 * k - 1) < a then 1 else 0)', '1'), 'new slot': ('(if g == 1 then bget e (4 * s) else 0) == 0', '(if g == 9 then bget e (4 * s) else 0) == 0'),
  'pair of one': ('else if (if c == 6 then bget z (y + 1) else 0) == 1 then 0', 'else if (if c == 6 then bget z (y + 1) else 0) == 99 then 0'),
  'pair of one for no word': ('(if w == 0 then 0 else w33 m z (y + 5)', '(if w == 99 then 0 else w33 m z (y + 5)'),

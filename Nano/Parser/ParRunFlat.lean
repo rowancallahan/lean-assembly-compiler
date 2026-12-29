@@ -15,7 +15,7 @@ mutual
 def RN.words : RN → List UInt64
   | .mk t a b _ _ ks =>
     let ni := (ks.filter RN.isInp).length
-    if t = 6 ∧ ks.length - ni = 1 then RN.wordsL ks else
+    if t = 6 ∧ ks.length - ni = 1 ∧ ks.length ≠ 1 then RN.wordsL ks else
     hdr t a b ks.length ni ++
       (if t = 9 ∧ a < 4 then (match ks with | [] => [] | _ :: r => RN.wordsL r) else RN.wordsL ks)
 def RN.wordsL : List RN → List UInt64
@@ -27,7 +27,7 @@ theorem Star.one {f fs st k st'} (h : stepF f st = some (k, st')) : Star (f :: f
   .step (stepS_some.mpr ⟨k, st', h, rfl⟩) (.refl _)
 
 theorem RN.words_mk (t a b : Nat) (sh : Option Sh) (p : Bool) (ks : List RN) : RN.words (.mk t a b sh p ks) =
-    if t = 6 ∧ ks.length - (ks.filter RN.isInp).length = 1 then RN.wordsL ks else
+    if t = 6 ∧ ks.length - (ks.filter RN.isInp).length = 1 ∧ ks.length ≠ 1 then RN.wordsL ks else
     hdr t a b ks.length (ks.filter RN.isInp).length ++
       (if t = 9 ∧ a < 4 then (match ks with | [] => [] | _ :: r => RN.wordsL r) else RN.wordsL ks) := by
   rw [RN.words.eq_def]
@@ -44,7 +44,7 @@ theorem flat_run (n : RN) (ks : List Frame) (st : St) :
     Star (.flat n :: ks, st) (ks, { st with out := st.out ++ n.words }) := by
   match n with
   | .mk t a b sh p kd =>
-    by_cases h6 : t = 6 ∧ kd.length - (kd.filter RN.isInp).length = 1
+    by_cases h6 : t = 6 ∧ kd.length - (kd.filter RN.isInp).length = 1 ∧ kd.length ≠ 1
     · have hs : stepF (.flat (.mk t a b sh p kd)) st = some ([.flatL kd], st) := by
         simp only [stepF, RN.kids, RN.tag]; rw [ite_eq_left h6]
       refine (Star.one hs).trans ?_
@@ -81,7 +81,7 @@ end
 
 /-! ## decoding the arena tree as a ParSpec node -/
 mutual
-/-- `RN` → `Nd` exactly as the flattener reads it (input locals dropped, rd/len/len' lose their first child, a one-component state tuple is its component) -/
+/-- `RN` → `Nd` exactly as the flattener reads it (input locals dropped, rd/len/len' lose their first child, a one-component state tuple is its component; a pair that was made with one field stays: `bltNode`) -/
 def RN.toNd : RN → Nd
   | .mk t a b _ _ ks =>
     let cs := if t = 9 ∧ a < 4 then (match ks with | [] => [] | _ :: r => RN.toNdL r) else RN.toNdL ks
@@ -90,7 +90,7 @@ def RN.toNd : RN → Nd
     else if t = 3 then (match cs with | [x, y] => .bin a x y | _ => .pair [])
     else if t = 4 then (match cs with | [x, y, u, v] => .ite a x y u v | _ => .pair [])
     else if t = 5 then (match cs with | [x, y] => .letE a b x y | _ => .pair [])
-    else if t = 6 then (match cs with | [x] => x | _ => .pair cs)
+    else if t = 6 then (if ks.length = 1 then .pair cs else match cs with | [x] => x | _ => .pair cs)
     else if t = 8 then .call a cs
     else if t = 9 then .prim a cs
     else if t = 10 then (match cs with | [x, y] => .loop x y | _ => .pair [])
@@ -125,7 +125,7 @@ theorem RN.toNd_mk (t a b : Nat) (sh : Option Sh) (p : Bool) (ks : List RN) : RN
     else if t = 3 then (match cs with | [x, y] => .bin a x y | _ => .pair [])
     else if t = 4 then (match cs with | [x, y, u, v] => .ite a x y u v | _ => .pair [])
     else if t = 5 then (match cs with | [x, y] => .letE a b x y | _ => .pair [])
-    else if t = 6 then (match cs with | [x] => x | _ => .pair cs)
+    else if t = 6 then (if ks.length = 1 then .pair cs else match cs with | [x] => x | _ => .pair cs)
     else if t = 8 then .call a cs
     else if t = 9 then .prim a cs
     else if t = 10 then (match cs with | [x, y] => .loop x y | _ => .pair [])
@@ -179,9 +179,11 @@ theorem RN.words_eq (n : RN) (h : n.ok) : n.words = (n.toNd).ser := by
       · next hc =>
         rw [hL]
         obtain ⟨x, hx⟩ : ∃ x, RN.toNdL ks = [x] := List.length_eq_one_iff.mp (by omega)
-        rw [hx]; simp [serL]
+        rw [hx, ite_eq_right hc.2]; simp [serL]
       · next hc =>
         rw [hL]
+        split
+        · simp [hdr, Nd.ser, hlen]
         split
         · next x hx => rw [hx] at hlen; simp at hlen; omega
         · simp [hdr, Nd.ser, hlen]
@@ -198,7 +200,7 @@ theorem RN.words_eq (n : RN) (h : n.ok) : n.words = (n.toNd).ser := by
           rw [RN.okL_cons, Bool.and_eq_true] at hk
           simp [hdr, Nd.ser, RN.wordsL_eq r hk.2]
       · simp only [ha, ite_false]; rw [hL]; simp [hdr, Nd.ser]
-    have h69 : ¬ (t = 6 ∧ ks.length - (ks.filter RN.isInp).length = 1) := fun hc => h6 hc.1
+    have h69 : ¬ (t = 6 ∧ ks.length - (ks.filter RN.isInp).length = 1 ∧ ks.length ≠ 1) := fun hc => h6 hc.1
     have h9' : ¬ (t = 9 ∧ a < 4) := fun hc => h9 hc.1
     simp only [ite_false, h1, h2, h6, h9]
     rw [hL]

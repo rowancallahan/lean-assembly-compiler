@@ -35,6 +35,8 @@ theorem lenTy_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)
+  case A.blt =>
+    intros; intro _ e; dsimp only [bltNd] at e; (repeat' split at e) <;> cases e
 
 /-- with the tail flag off: a parse whose node is `len' …` has type Nat -/
 theorem lenTy (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → LenTy r) ∧

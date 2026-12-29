@@ -271,6 +271,12 @@ theorem opInfo_rng {t op p : Nat} (h : opInfo t = some (op, p)) : OpTab.OpOk op 
 theorem opInfo_tab {op : Nat} (h : OpTab.OpOk op) : opInfo (OpTab.row op).tag = some (op, (OpTab.row op).prec) := by
   op_cases h <;> rfl
 
+theorem dropInp_blt {t : Nat} {xs : List Nd} (hl : xs.length = (bltSig t).length) : dropInp (bltSig t) xs = xs := by
+  by_cases h : t = 40
+  · subst h; match xs, hl with | [a, b], _ => rfl
+  · have e : bltSig t = [.sh .ls] := by simp [bltSig, h]
+    rw [e] at hl ⊢; match xs, hl with | [a], _ => rfl
+
 theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f) ∧ (PG f) ∧ (PT f) ∧ (PU f) := by
   refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U <;> intro f <;> constructor
   -- by default: the clause returns a sub-result as it is (fall-throughs, parentheses), so its motive is the goal
@@ -332,6 +338,17 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
     exact .prim (dropInp_ty _ _ hl1 (t1 Γ hΓ hl)) (primSig_ok _ _ _ _ hp) (fun h0 => primSig_noarg hp h0 _)
+  case A.blt =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht _ ⟨m1, hl1, t1⟩
+    refine ⟨m1, fun Γ hΓ hl S ks hS hk => ?_⟩
+    cases hk
+    have h := dropInp_ty _ _ hl1 (t1 Γ hΓ hl)
+    rw [dropInp_blt (by simpa using hl1)] at h
+    have h1 : ∀ {S e}, TyN (DT cx) Γ none e [.w] → TyN (DT cx) Γ S (.pair [e]) [.w] := fun x => .pair (.cons x .nil (by simp))
+    rcases bltSig_split hp ht with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+    · exact h1 (h1 (.prim h rfl (by simp)))
+    · exact .bin (by decide) (.prim h rfl (by simp)) (h1 .const)
+    · exact h1 (.prim h rfl (by simp))
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ hself _ _ _ _ hne ⟨m0, hl0, t0⟩ ⟨m1, hl1, t1⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
@@ -590,9 +607,9 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
     (h : pDef fuel defs ts = some (di, da, r)) :
     TyDef (defs.map sigOf ++ [sigOf di]) da (sigOf di) ∧ da.id = defs.length ∧ (di.resLst = true → di.res = .ls) := by
   obtain ⟨hE, -⟩ := p_all fuel
-  cases pDef_inv h with
+  obtain ⟨hpd_u, hpd⟩ := pDef_inv h; cases hpd with
   | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 =>
-    have hF := stateKinds_nf false (revSt.reverse.eraseIdx j)
+    have hF := stateKinds_nf hpd_u (revSt.reverse.eraseIdx j)
     rw [← hps] at hF
     have hx := join_s hts; subst hx
     rw [width_sum] at hnpw
@@ -625,8 +642,8 @@ theorem pDef_ok (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da 
         · exact ⟨rfl, by rw [hlen]; omega, by simp⟩
         · exact (eS.mono (by omega)).2.2 e he hf
   | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 =>
-    obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 false env ps npw hsl
-    have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 false; rw [hsl] at this; exact this
+    obtain ⟨hlay, hnpw⟩ := bindSlots_lay groups 0 _ env ps npw hsl
+    have hF : Ps.fuel ∉ ps := by have := bindSlots_nf groups 0 hpd_u; rw [hsl] at this; exact this
     obtain ⟨m, t⟩ := hE _ _ _ _ _ _ _ _ hb
     refine ⟨⟨by simp [sigOf, hnpw], m, by simp [sigOf, Sh.kinds_length], ?_⟩, rfl, fun hr => ?_⟩
     · have he := lay_envT hlay [] (nx - npw) rfl hF

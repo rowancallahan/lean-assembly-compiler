@@ -26,14 +26,14 @@ structure CxRel (st : St) (cx : Cx) : Prop where
   defs : ∀ x, (findDef cx.defs x).map (fun e => e.1) = findD st.defs x
   /-- a finished row is its DefI; its input parameter is the row's first List code (fix J) -/
   row : ∀ x j di, findDef cx.defs x = some (j, di) → ∃ d, st.defs[j]? = some d ∧ di.params.map psCode = d.params ∧ d.res = some di.res ∧
-    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ FirstLs d.params i)) ∧
+    (∀ (i : Nat) (h : i < di.params.length), (di.params[i] = .inp ↔ (d.ni = false ∧ FirstLs d.params i))) ∧
     ((d.kd = 0 ∧ di.cj = 0 ∧ di.params.head? ≠ some .fuel) ∨ (d.kd = di.cj + 1 ∧ di.params.head? = some .fuel))
   /-- the def being parsed (self-call target) is not among the finished defs (ParSpec.pDef rejects duplicates) -/
   selfFresh : ∀ sn sps, cx.self = some (sn, sps) → findDef cx.defs sn = none
   /-- in a step arm (box B, self-calls): the self context is the current row minus its fuel parameter -/
   self : st.arm = true → ∃ sps, cx.self = some (st.cur.name, sps) ∧ sps ≠ [] ∧
     sps.map psCode = st.cur.params.tail ∧
-    (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ FirstLs st.cur.params.tail i)) ∧
+    (∀ (i : Nat) (h : i < sps.length), (sps[i] = .inp ↔ (st.cur.ni = false ∧ FirstLs st.cur.params.tail i))) ∧
     st.cur.res = some cx.sres ∧ st.cur.kd = cx.sj + 1 ∧ cx.sj ≤ sps.length
   /-- G5: a CALL of the def being parsed has id `|defs|` -/
   dlen : cx.defs.length = st.defs.length

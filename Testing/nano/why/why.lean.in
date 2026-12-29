@@ -239,7 +239,7 @@ def w30 (t : Buf) : UInt64 × Buf :=
   let q := t137 p;
   if bsize q == 0 then (16, bnew) else
   if j10 q == 0 then (17, bnew) else
-  let r := t255 q;
+  let r := i0 (t255 q);
   if bsize r == 0 then (18, bnew) else (0, r)
 def w31 (x : Buf) (u : UInt64) : UInt64 :=
   if 2147483647 < bsize x then 0 else
@@ -293,6 +293,65 @@ def w72 (t s : Buf) (k j : UInt64) : UInt64 :=
   let (q, o) := z;
   if ok == 0 then 99 else if w36 t a == 1 then w32 o else w32 (w38 o)
 def w39 (t s : Buf) (k j : UInt64) : UInt64 := bget (bpush bnew (w72 t s k j)) 0
+
+/-! ### which list is the input (Testing/notes/READ_BUILT.md) -/
+-- the words that the parser gets of the declarations up to k, the defs marked
+def w81 (t s : Buf) (k : UInt64) : Buf :=
+  let o := w35 16777216 t s 0 (k + 1) bnew;
+  let (v, z) := w30 (if w36 t (bget s k) == 1 then o else w38 o);
+  if v == 0 then z else bnew
+def w82 (z : Buf) : UInt64 := if bsize (y16 z) == 0 then 0 else 1
+-- 1: the parser takes z if the def at i is read the other way
+def w83 (z : Buf) (i : UInt64) : UInt64 := bget (bpush bnew (w82 (bset (t6 16777216 z 0 (bsize z) bnew) i (22 - bget z i)))) 0
+-- where the def at d ends
+def w89 : Nat → Buf → UInt64 → UInt64
+  | 0, z, i => i
+  | n + 1, z, i => if i < bsize z then (if bget z i == 1 then i else if bget z i == 21 then i else w89 n z (t0 z i)) else i
+-- 1: the word c is in t[i, b)
+def w52 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, i, b, c => 0
+  | n + 1, t, i, b, c => if i < b then (if bget t i == c then 1 else w52 n t (t0 t i) b c) else 0
+-- 1: a def that has a list stands at i
+def w84 (z : Buf) (i : UInt64) : UInt64 := if (if bget z i == 1 then 1 else if bget z i == 21 then 1 else 0) == 1 then w52 16777216 z i (w89 16777216 z (t0 z i)) 37 else 0
+def w85 : Nat → Buf → UInt64 → UInt64
+  | 0, z, i => 0
+  | n + 1, z, i => if i < bsize z then (if (if w84 z i == 1 then w83 z i else 0) == 1 then i else w85 n z (t0 z i)) else bsize z
+-- z[i, b) behind o, but the name at a is `~` where it stands in [l, h)
+def w86 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
+  | 0, z, i, b, a, l, h, o => o
+  | n + 1, z, i, b, a, l, h, o =>
+    if i < b then
+      let e := t0 z i;
+      let q := if (if i < l then 0 else if i < h then t17 16777216 z a (t0 z a) i else 0) == 1 then w21 o 14 1 126 0 else t6 16777216 z i e o;
+      w86 n z e b a l h q
+    else o
+-- 1: the parser takes z if the def d .. e - 1 is there twice, once for each reading, and the calls in [l, h) mean the second one
+def w96 (z : Buf) (d e l h : UInt64) : UInt64 :=
+  let o := t6 16777216 z 0 e bnew;
+  let q := bpush o (22 - bget z d);
+  w82 (w86 16777216 z e (bsize z) (d + 1) l h (w86 16777216 z (d + 1) e (d + 1) 0 e q))
+def w87 (z : Buf) (d e l h : UInt64) : UInt64 := bget (bpush bnew (w96 z d e l h)) 0
+-- the same for one call from i on, or for all from i on
+def w88 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, z, d, e, i => 0
+  | n + 1, z, d, e, i =>
+    if i < bsize z then
+      (if (if bget z i == 14 then t17 16777216 z (d + 1) (t0 z (d + 1)) i else 0) == 1 then
+        (if w87 z d e i (i + 1) == 1 then 1 else if w87 z d e i (bsize z) == 1 then 1 else w88 n z d e (t0 z i))
+       else w88 n z d e (t0 z i))
+    else 0
+def w90 : Nat → Buf → UInt64 → UInt64
+  | 0, z, i => 0
+  | n + 1, z, i => if i < bsize z then (if (if w84 z i == 1 then w88 16777216 z i (w89 16777216 z (t0 z i)) (w89 16777216 z (t0 z i)) else 0) == 1 then i else w90 n z (t0 z i)) else bsize z
+-- 0, or 1: a def with `Bytes` gets the input, 2: a def with `List UInt8` gets a list that was built, 3: a def gets both; and 8 * which def
+def w91 (z : Buf) : UInt64 :=
+  if bsize z == 0 then 0 else
+  let a := w85 16777216 z 0;
+  if a < bsize z then a * 8 + (if bget z a == 21 then 1 else 2) else
+  let b := w90 16777216 z 0;
+  if b < bsize z then b * 8 + 3 else 0
+def w97 (t s : Buf) (k : UInt64) : UInt64 := bget (bpush bnew (w91 (w81 t s k))) 0
+
 -- how many places k has
 def w73 (t s : Buf) (k : UInt64) : UInt64 :=
   let a := bget s k;
@@ -381,10 +440,6 @@ def w51 : Nat → Buf → UInt64 → UInt64
     if i < bsize t then
       (if bget t i == 14 then (if bget (bpush bnew (j10 (t6 16777216 t i (t0 t i) bnew))) 0 == 1 then w51 n t (t0 t i) else i) else w51 n t (t0 t i))
     else i
--- 1: the word c is in t[i, b)
-def w52 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
-  | 0, t, i, b, c => 0
-  | n + 1, t, i, b, c => if i < b then (if bget t i == c then 1 else w52 n t (t0 t i) b c) else 0
 
 -- a case `| .. =>` in t[i, b) with a hole between commas, two names side by side, or a word that is no pattern: the word there, or b.  l: the word in front (0: not in a pattern), l2: the one before
 def w79 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
@@ -422,6 +477,19 @@ def w63 (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   put (w62 (len' x) x i (if len x < e then len x else e) (put o 96)) 96
 -- `line N: `
 def w64 (x : List UInt8) (i : UInt64) : List UInt8 := «: »(w61 20 x (w14 x i) («line »([])))
+
+-- the name at i of the words z; `_` is `#` or `$$` there
+def w92 : Nat → List UInt8 → Buf → UInt64 → List UInt8 → List UInt8
+  | 0, x, z, i, o => o
+  | n + 1, x, z, i, o => if bget z i == 0 then o else w92 n x z (i + 2) (put o (if bget z (i + 1) < 37 then 95 else bget z (i + 1)))
+def w93 (x : List UInt8) (z : Buf) (i : UInt64) (o : List UInt8) : List UInt8 := put (w92 (len' x) x z (i + 1) (put o 96)) 96
+-- `List UInt8` or `Bytes`: case c, the def at d of z
+def w94 (x : List UInt8) (t p z : Buf) (c d : UInt64) : List UInt8 :=
+  let r := t6 16777216 z (d + 1) (t0 z (d + 1)) (t6 16777216 t 0 (bsize t) bnew);
+  let o := w93 x z (d + 1) (w64 x (w12 t p (w49 16777216 r 0 (bsize t))));
+  if c == 1 then « gets the input, but `Bytes` is a list that the program built: write `List UInt8`»(o)
+  else if c == 2 then « gets a list that the program built, but its first `List UInt8` is the input: write `Bytes` for it, as in `(o : Bytes)`»(o)
+  else « gets the input and also a list that the program built: write it twice, once with `List UInt8` and once with `Bytes`»(o)
 
 -- the lexer stopped at the byte i
 def w65 (x : List UInt8) (i : UInt64) : List UInt8 :=
@@ -473,7 +541,7 @@ def w66 (x : List UInt8) (t : Buf) (v d i b h : UInt64) (o : List UInt8) : List 
   else if v == 17 then «two names collide here»(o)
   else if v == 18 then «this type is not supported, or a field or constructor does not fit it»(o)
   else if v == 21 then «nano cannot see the type of a number here: give it a name with a type first, as in `let k : UInt64 := 8`»(o)
-  else if v == 22 then «a list or a `Buf` is used again after it was given away, or a list that the program built is read»(o)
+  else if v == 22 then «a list or a `Buf` is used again after it was given away»(o)
   else if v == 23 then «the code gets too long, or this definition has too many variables»(o)
   else if h == 1 then «the head of this definition does not fit nano: names, types or the order of the arguments»(o)
   else «this does not fit together: another type, or more or fewer arguments, or a word is missing»(o)
@@ -499,10 +567,10 @@ def w67 (x : List UInt8) (t p s : Buf) (v k j i b h : UInt64) : List UInt8 :=
     else « is not known here»(o)
   else if r < b then
     let q := w12 t p (r + 1);
-    « is not the input: `rd` and `len` can only read the input, not a list that the program built»(w63 x q (w64 x q))
+    « is no `List UInt8`: `rd` and `len` read a list, `bget` and `bsize` a `Buf`»(w63 x q (w64 x q))
   else if g < b then
     let q := w12 t p g;
-    « does not fit here: this must be a list that the program builds; the first `List UInt8` of a definition is the input, which can only be read»(w63 x q (w64 x q))
+    « does not fit here: this must be a list that the program builds. The input can only be read, and stands in front of the other lists»(w63 x q (w64 x q))
   else if (if v == 22 then (if a == b then 0 else 1) else if a < b then 1 else 0) == 1 then
     let q := w12 t p a;
     if v == 22 then
@@ -541,6 +609,9 @@ def m (x : List UInt8) : List UInt8 :=
           let r := w39 t s k 0;
           let f1 := w39 t s k 16777216;
           let f := w77 t (a + 1);
+          let g := if f1 == 20 then w97 t s (c - 1) else 0;
+          let h := if f1 == 20 then (if g == 0 then w97 t s k else 0) else 0;
+          if 0 < g then w94 x t p (w81 t s (c - 1)) (g &&& 7) (g >>> 3) else if 0 < h then w94 x t p (w81 t s k) (h &&& 7) (h >>> 3) else
           if (if bget t a == 1 then (if f == 0x6e6f6e65 then 1 else if f == 0x736f6d65 then 1 else 0) else 0) == 1 then «: this name belongs to `Option`, choose another one»(w63 x (w12 t p (a + 1)) (w64 x (w12 t p (a + 1)))) else
           if r == 99 then w67 x t p s (w39 t s k 16777216) k 16777216 a b 0
           else if r - 1 < f1 then
