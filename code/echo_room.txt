@@ -1,0 +1,4 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+/-! ## No list of `echo` gets over nano's limit, for any input of up to 2^20 bytes: the output is the words -/
+open Grow in def sizes : Grow.Table := [("spc", (0, [1]), (0, [0])), ("go", (1, [1, 0, 0, 1]), (2, [1, 0, 0, 1])), ("m", l 2 [1])]
+open Grow in theorem echo_fits (x : List UInt8) (hx : x.length ≤ 2 ^ 20) : ExprSpec.NoCap NanoUser.nano.src x := by room sizes x hx
