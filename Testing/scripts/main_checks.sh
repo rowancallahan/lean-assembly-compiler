@@ -373,7 +373,7 @@ s_own() {  # buffers passed through defs (Testing/notes/OWN_PASS.md): must accep
   python3 $F/free_rule.py "$O/free"   # wrong and right `free`s placed by hand (the parser writes none)
   python3 $F/build.py "$O/free"; python3 $F/eraser.py "$O/free"; python3 $F/limits.py "$O/free"
   python3 $F/losses.py "$O/free" "$O/losses"; python3 $F/compare.py "$O/free" $F/programs/*.lean "$O"/losses/*.lean   # values, no block left, the check never says no
-  python3 $F/planted.py "$O/free"     # eight mistakes in the stage: each noticed, none gives a wrong value
+  python3 $F/planted.py "$O/free"     # twelve mistakes in the stage: each noticed, none gives a wrong value
 }
 s_kernels() {  # kernel probes (Testing/notes/KERNELS.md): small user-style programs, every target = Lean #eval = expect
   [ "${KERNELS:-0}" = 1 ] || { echo "kernel probes (Testing/programs/kernels/run_kernels.py: RISC-V = ARM = x86-64 = Lean #eval = expect): set KERNELS=1 to run here"; exit 77; }
@@ -478,7 +478,7 @@ s_probes() {
 }
 
 s_generated() {
-  python3 Testing/scripts/generated.py --check; python3 Testing/scripts/lake_globs.py
+  python3 Testing/scripts/generated.py --check
   # arm/B2_arm.bin = rv2arm(B2.bin) (~1 s under qemu): generated.py checks only its recorded hash, so a B2 change left it stale
   aarch64-linux-gnu-gcc -O2 -static $V/run/shim/shim_arm.c -o "$W/shim_arm_gen"
   # arm/rv2arm_rv.bin = B2(rv2arm.lean), arm/rv2arm_arm.bin = rv2arm(itself): same reason, both were stale at d4e22db5

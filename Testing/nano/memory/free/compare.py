@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """compare.py WORKDIR [COMPILER] FILE..: programs compiled without frees and by the compiler (build.py WORKDIR; COMPILER = new): accepted alike, same status and output
-on five inputs, the compiler's check never says no (COMPILER = `strict`), and no block left at the end (left.lean) but by the programs KNOWN (a list used up in one arm of
-an `if` that is itself a value: arm_in_value.lean, and via_*if* of losses.py).  Every difference is printed and gives exit 1; run from the repo root."""
+on five inputs, the compiler's check never says no (COMPILER = `strict`), and no block left at the end (left.lean).
+Every difference is printed and gives exit 1; run from the repo root."""
 import os, re, resource, subprocess, sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-KNOWN = re.compile(r'/(arm_in_value|via_(ifs?|if_call|call_if|if_pair)_(push|set|call|in_if)(_loop)?)\.lean$')
 def cap(): resource.setrlimit(resource.RLIMIT_AS, (6 << 30, 6 << 30))   # a stage that runs away is stopped
 W = os.path.abspath(sys.argv[1]); a = sys.argv[2:]; NEW = 'new' if os.path.exists(a[0]) else a.pop(0); D = W + '/cmp_' + NEW; os.makedirs(D, exist_ok=True)
 X = [bytes(x) for x in ([1, 2], [200, 100], [4, 60, 3], [0, 0], list(range(9, 60)))]
@@ -36,8 +35,5 @@ for i in range(0, len(ok), 100):
     left += [l.split('\t')[1] for l in q.stdout.strip().split('\n')]
 assert len(left) == len(ok); bad = [(r[1], l) for r, l in zip(ok, left) if any(w != 'cap' and not w.startswith('0/') for w in l.split(' '))]
 print(dict(Counter(r[0] for r in R))); [print(*r) for r in R if r[0].isupper()]
-known = [b for b in bad if KNOWN.search(b[0])]; bad = [b for b in bad if b not in known]; asked = sum(bool(KNOWN.search(os.path.abspath(f))) for f in a)
 print('programs that leave blocks:', len(bad)); [print(' ', *b) for b in bad]
-if NEW == 'new': assert len(known) == asked, ('one of KNOWN leaves no block any more: take it out', asked, len(known))
-print('known ones that do:', len(known))
 sys.exit(1 if bad or any(r[0].isupper() for r in R) else 0)

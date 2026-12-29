@@ -48,7 +48,7 @@ def F7 (o : Buf × (Buf × Buf)) (r : Buf × (Buf × (Buf × (Buf × (Buf × UIn
 theorem w40_same (x s f v t z e : Buf) : F7 (o30 x s f v t) (w40 x s f v t z e) := by
   unfold w40
   have h26 := w26_same x s f v t z e
-  revert h26; generalize w26 = F26; generalize w25 = F25; generalize o30 = F30; revert F26 F25 F30; apply id; intro F26 F25 F30 h26; dsimp only
+  revert h26; generalize w26 = F26; generalize w25 = F25; generalize w51 = F51; generalize o30 = F30; revert F26 F25 F30; apply id; intro F26 F25 F30 h26; dsimp only
   generalize (if (bget s 4 == 0) = true then 10 else bget s (8 + 8 * bget s 4)) = g
   generalize (if (bget s 4 == 0) = true then 1 else bget s (10 + 8 * bget s 4)) = c
   have h26 := h26 (bget s 11) (bget s 4) (bget s 0) g c
@@ -56,8 +56,8 @@ theorem w40_same (x s f v t z e : Buf) : F7 (o30 x s f v t) (w40 x s f v t z e) 
   obtain ⟨r1, r2, r3, r4⟩ := r
   have h26 : r4 = 0 → r1 = f := h26
   refine ite_ind (P := F7 _) (fun h => ?_) (fun h => ?_)
-  · rw [h26 h]
   · rw [h26 (or_zero h).1]
+  · rw [h26 (or_zero (or_zero h).1).1]
 /-- **the walk that looks**: if it marks nothing, it is the walk `o34` -/
 def F6 (q : UInt64) (r : Buf × (Buf × (Buf × (Buf × (Buf × UInt64))))) (o : Buf × (Buf × Buf)) : Prop := r.2.2.2.2.2 = 0 → q = 0 ∧ o = (r.1, (r.2.1, r.2.2.1))
 theorem f6_stop {q : UInt64} {s f v z e : Buf} : F6 q (s, (f, (v, (z, (e, q))))) (s, (f, v)) := fun h => ⟨h, rfl⟩
