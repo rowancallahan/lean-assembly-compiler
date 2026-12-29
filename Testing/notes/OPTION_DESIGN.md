@@ -248,7 +248,12 @@ def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).al
 ```
 
 `@` is now known by its body, wherever it stands. **The new rule refuses everything the old one refused**: `openP_old`, proven in `Nano/Tests/OpenLets.lean`.
-**Known loss:** a user's own identity function around a number that waits, `def id1 (a : UInt64) : UInt64 := a` with `let y := id1 (let s := b + 1; s)`; before, this was refused only if `id1` was the first def.
+**Known loss, wider than first written here:** a user's own identity function on `UInt64` (`def id1 (a : UInt64) : UInt64 := a`) as the direct value of a `let` without a type, around a `let` block whose number waits:
+`let y := id1 (let s := b + 1; s)`, also with `let s : UInt64 := b + 1`. Lean and green accept both; before, this was refused only if `id1` was the first def. Accepted: `let y : UInt64 := id1 (..)`, `id1` around an `if`, `id1` as an operand,
+an identity function on pairs, and one written `a + 0` or `let b := a; b`.
+* **Who writes it:** the proof tool did, at its level 3 (`typed` in `ProofGen.lean`): 83 of the 250 programs of `intfuzz.py 2000 250` were refused, found by the gate's step "fuzz Int", not by this branch. With `nano_lit` put back into the 250 new texts exactly 83 are refused, so there is no second cause. The tool now writes `let b := a; b` in its helper around a `let` (lemma `ev_typedL`).
+* **Why `accept_cmp.py` missed it:** no program in the folders it was given has this form; they are the front end's own tests, not texts of the proof tool. The folder `Testing/scripts/accept_pool` has such programs now and is always read.
+* **How the rule could avoid it, not built:** the parser marks nano's own `@` in the def header's `kind`, and `openN` asks for the mark, not for the body `a`.
 
 **The class, not only the case** (`Testing/scripts/front.py`): six unrelated declarations and two pairs of them are put in front of each program; nano's verdict must stay the same. It is part of `run.sh`, and `attack.py` has 32 programs for this fault.
 
@@ -256,6 +261,13 @@ def openP (f : Nat) (p : List DefA) : Bool := p.all fun d => (nodes f d.body).al
 Three places look at the first words of the text, each for a declaration that nano itself writes there: `DotSpec.OPT` in `AscSpec.dsA` and `TypSpec.tyDs`, and the type `%` or `%o` in `ValSpec`. No user's text can start with these words, and no later stage writes in front of them before they are read.
 
 ## Programs that only the older compiler accepts
+
+**Larger comparison** (programs of `stages`, `structnative`, `enumnative`, for the second line also `crossnative`); each lost program is accepted by both compilers once `none` and `some` have other names, which `accept_cmp.py` now checks itself:
+
+| older compiler | programs | it accepts | this branch accepts | refused only here | other cause than `none`/`some` |
+|---|--:|--:|--:|--:|--:|
+| `7575fd14` | 48,210 | 17,792 | 18,432 | 223 | 0 |
+| `93cbab04` | 48,360 | 18,144 | 18,521 | 223 | 0 |
 
 `Testing/scripts/accept_cmp.py` compares two compilers over all programs of a folder. `7575fd14` against this branch, 6,354 programs of the stages test: five are refused only here, all because a local has the name `none` or `some` (decision 5):
 `let none := …`, `let some := …`, `def k (none : UInt64)`, `def k (some : UInt64)`, `fun none b c => none - b`.

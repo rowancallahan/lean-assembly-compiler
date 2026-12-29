@@ -1006,19 +1006,22 @@ partial def lit (c : Ctx) (pl : Bool) (k : Nat) (call : Bool := false) : M (T ×
   return litT r c.env k pl
 
 /-- a term of type `t` with value `v` where the text does not show its type (a `let`'s value, an operand): at level 3, nano's number rule (NUM_RULE.md, 5) wants blocks there
-in a call. The function is the identity; not for types with a list in them (nano takes a list parameter as the program's input) -/
+in a call. The function is the identity, `nano_lit a = a`. Around a `let` it is `nano_idN a = let b := a; b`: nano's own `@` has the body `a`, and nano refuses such a def around a number that waits
+as the value of a `let` (NumSpec, `openN`). Not for types with a list in them (nano takes a list parameter as the program's input) -/
 partial def typed (c : Ctx) (t : TyI) (v : Expr) (xp : T × Expr) : M (T × Expr) := do
   let r ← read
   let rec head : X → String | .app f _ => head f | .c n _ => n | .lt .. => "let" | _ => ""
-  if r.lvl < 3 || !["let", "ite", "Prod.casesOn", "Prod.mk"].contains (head xp.1.x) || hasList t.x.x then return xp
-  let n ← if t.x.x == U' then need ``Trial.lit64; pure "nano_lit" else match (← get).ids.lookup t.x.x with
+  let h := head xp.1.x
+  if r.lvl < 3 || !["let", "ite", "Prod.casesOn", "Prod.mk"].contains h || hasList t.x.x then return xp
+  let short := t.x.x == U' && h != "let"
+  let n ← if short then need ``Trial.lit64; pure "nano_lit" else match (← get).ids.lookup t.x.x with
     | some n => pure n
     | none =>
       let n := s!"nano_id{(← get).ids.length}"
-      modify fun s => { s with ids := (t.x.x, n) :: s.ids, outs := s.outs.push { name := n, ty := .pi t.x t.x, val := .lam t.x (.bv 0) "a", decls := [] } }
+      modify fun s => { s with ids := (t.x.x, n) :: s.ids, outs := s.outs.push { name := n, ty := .pi t.x t.x, val := .lam t.x (.lt true t.x (.bv 0) (.bv 0) "b") "a", decls := [] } }
       pure n
   let X := mkConst (r.ns ++ `nano ++ Name.mkSimple s!"X_{n}")
-  return (.apps (.c n) [xp.1], lem r c ``Trial.ev_typed #[mkStrLit n, t.x.e, xp.1.e, v, X, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT X),
+  return (.apps (.c n) [xp.1], lem r c (if short then ``Trial.ev_typed else ``Trial.ev_typedL) #[mkStrLit n, t.x.e, xp.1.e, v, X, rfl' (mkApp (mkConst ``Option [0]) xT) (mkApp2 (mkConst ``Option.some [0]) xT X),
     rfl' xT X, xp.2])
 
 /-- `typed` for a `let` with a list in its type: `let b := (let c := E; F); G` is translated as `let c := E; let b := F; G` (the same value by definition).
@@ -1836,7 +1839,7 @@ def cap (e : Expr) : Expr := e.replace fun
   | .const n us =>
     let sw (a b : Name) := if a.isPrefixOf n then some (Expr.const (n.replacePrefix a b) us) else none
     (sw ``ExprSpec.EvL ``ExprSpec.PEvL).or <| (sw ``ExprSpec.EvB ``ExprSpec.PEvB).or <| (sw ``ExprSpec.Ev ``ExprSpec.PEv).or <|
-      (sw ``Trial.conv ``NatTrial.conv).or <| (sw ``Trial.ev_ifn ``NatTrial.ev_ifn).or <| (sw ``Trial.ev_typed ``NatTrial.ev_typed).or <| (sw ``Trial.ev_if ``NatTrial.ev_if).or (sw ``Trial.ev_lit ``NatTrial.ev_lit)
+      (sw ``Trial.conv ``NatTrial.conv).or <| (sw ``Trial.ev_ifn ``NatTrial.ev_ifn).or <| (sw ``Trial.ev_typed ``NatTrial.ev_typed).or <| (sw ``Trial.ev_typedL ``NatTrial.ev_typedL).or <| (sw ``Trial.ev_if ``NatTrial.ev_if).or (sw ``Trial.ev_lit ``NatTrial.ev_lit)
   | _ => none
 
 /-- the defs of a text whose numerals nano's front end refuses (`NumSpec`) -/
