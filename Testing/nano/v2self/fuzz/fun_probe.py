@@ -81,7 +81,7 @@ for mk, d, c in [
     ("+", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => let v : UInt64 := k j (a + 1); v * 3", "k 3 a"),
     ("+", f"def k (n : Nat) (a : UInt64) : UInt64 := match n with {Z} {N}\ndef l (i : Nat) (a : UInt64) : UInt64 := match i with | 0 => k 2 a | j + 1 => l j (k 1 a)", "l 2 a"),
     ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => j + a", "k 3 a"),            # the predecessor as a number
-    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k j (a + j)", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => if j == 1 then 7 else k j a", "k 3 a"),
+    ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k j (a + j)", "k 3 a"), ("+", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => if j == 1 then 7 else k j a", "k 3 a"),
     ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k (j - 1) a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k (j) a", "k 3 a"),
     ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => let i := j; k i a", "k 3 a"), ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k j (UInt64.ofNat j)", "k 3 a"),
     ("-", "def k (n : Nat) (a : UInt64) : UInt64 := match n with | 0 => a | j + 1 => k n (a + 1)", "k 3 a"),       # the whole counter in an arm
