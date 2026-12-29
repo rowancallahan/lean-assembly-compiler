@@ -129,6 +129,9 @@ buffer after the write, also inside one `{ … }`. Reading one structure as ofte
 
 A structure whose only field is a `List UInt8` is refused: nano would take it for the program's input or output.
 
+A value that leaves out a `Buf` or `List UInt8` of its type is refused: `none : Option O` when `O` has a buffer, or a constructor without one beside a constructor that has one.
+nano has no list to put in the empty place. Write a structure with the list and a number that says whether it counts.
+
 ## Names nano refuses
 * **For a definition:** every name Lean already has (`id`, `max`, `List`, ..; 2,003 names), names like `instAdd`, and `main`: Lean accepts a `main` at the root only with an `IO` type.
   A variable may have these names.
