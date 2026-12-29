@@ -5731,13 +5731,13 @@ def g25 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
     if w == 0 then o else
     let v := g11 5 8 (g24 p s);
     g25 n p (s + 1) (w - 1) (g21 (g83 o v))
-/-- the words from offset d of the stack top on into slots s+w-1 … s; then t6 moves over all of them at once -/
+/-- t0 (the top word) and the words from offset d of the stack top on into slots s+w-1 … s; then t6 moves over all of them at once -/
 def g26 : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, s, w, d, o => o
   | n + 1, p, s, w, d, o =>
-    if w == 0 then (if d == 0 then o else g83 o (g10 31 31 d)) else
-    let v := g12 5 8 (g24 p (s + w - 1));
-    g26 n p s (w - 1) (d + 8) (g83 (g83 o (g11 5 31 d)) v)
+    if w == 0 then o else
+    let o1 := g83 o (g12 5 8 (g24 p (s + w - 1)));
+    if w == 1 then g83 o1 (g10 31 31 d) else g26 n p s (w - 1) (d + 8) (g83 o1 (g11 5 31 d))
 /-- push `c` items (tag 1 = visit, mode 0) -/
 def g27 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, k, n, c => k
@@ -5755,7 +5755,8 @@ def g28 : Nat → UInt64 → Buf × (Buf × Buf) → Buf × (Buf × Buf)
 def g29 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, q, j, o => o
   | n + 1, p, q, j, o =>
-    if j < q then g29 n p q (j + 1) (g83 (g83 o (g11 5 31 ((q - 1 - j) <<< 3))) (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+    if j + 1 < q then g29 n p q (j + 1) (g83 (g83 o (g11 6 31 ((q - 1 - j) <<< 3))) (g12 6 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3)))) else
+    if j < q then g29 n p q (j + 1) (g83 o (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
     else g83 (g83 (g83 o (g10 31 8 ((p <<< 3) + g_16 - (q <<< 3)))) (g10 8 15 0)) (g2 g_103 0 0 14 0)
 
 /-- pop two: t1 := top, t0 := below -/
@@ -5772,7 +5773,7 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
   g83 o2 (g12 5 31 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def g32 (o : Buf) (p u : UInt64) : Buf :=
-  if p == 1 then g22 o 29 else if p == 3 then g22 o 29
+  if p == 1 then g21 (g83 o (g10 5 29 0)) else if p == 3 then g21 (g83 o (g10 5 29 0))
   else if p == 2 then
     g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
@@ -5782,10 +5783,10 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
     let h1 := bsize o1;
     let o2 := g83 (g83 (g83 o1 (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 (h1 + 2) 1);
     g21 (g83 (g83 (g83 (g23 o2 7 u) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0))
-  else if p == 6 then g83 (g83 (g83 o (g11 5 31 0)) (g11 5 5 0)) (g12 5 31 0)
+  else if p == 6 then g83 (g83 o (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then
-    let o1 := g83 (g83 (g30 o 8) (g11 7 5 0)) (g10 14 0 0);
-    g83 (g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 5 5 6)) (g11 14 5 16)) (g12 14 31 0)
+    let o1 := g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g11 14 31 8)) (g10 31 31 8)) (g11 7 14 0)) (g10 5 0 0);
+    g83 (g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 14 14 6)) (g11 5 14 16)) (g12 5 31 0)
   else if p == 8 then
     let o1 := g83 (g83 (g83 (g83 (g83 o (g11 14 31 0)) (g11 6 31 8)) (g11 5 31 16)) (g10 31 31 16)) (g11 7 5 0);
     g83 (g83 (g83 (g83 o1 (g4 7 6 7 16)) (g2 g_19 1 6 6 3)) (g1 0 0 6 5 6)) (g12 14 6 16)
@@ -5807,7 +5808,7 @@ def g59 (x : Buf) (i : UInt64) : UInt64 :=
 /-- after a releasing PRIM (y = 1): the result moves over the heap top saved below it, which goes back to t5
 (`ld t0,0(t6); ld t1,8(t6); t6 += 8; t5 := t1; sd t0,0(t6)`) -/
 def g60 (o : Buf) (y : UInt64) : Buf :=
-  if y == 1 then g83 (g83 (g83 (g83 (g83 o (g11 5 31 0)) (g11 6 31 8)) (g10 31 31 8)) (g10 30 6 0)) (g12 5 31 0)
+  if y == 1 then g83 (g83 (g83 (g83 o (g11 6 31 8)) (g10 31 31 8)) (g10 30 6 0)) (g12 5 31 0)
   else o
 
 /-- the code before the defs: jump to start, the out-of-memory and capacity stubs -/
@@ -5847,8 +5848,7 @@ def g72 (x r o : Buf) (z : UInt64) : Buf :=
   let i := bget r 0;
   let u := bget x (i + 1);
   let o1 := (if bget x i == 1 then g23 o 6 u else g83 o (g11 6 8 (g24 (bget r 1) u)));
-  let o2 := g83 o1 (g11 5 31 0);
-  if z == 16 then g83 o2 (g10 31 31 8) else o2
+  if z == 16 then g83 o1 (g10 31 31 8) else o1
 
 /-- the words that the operand at word i pushes if it is a leaf (constant, LOCAL inside the frame), else 0 -/
 def g74 (x r : Buf) (i : UInt64) : UInt64 :=
@@ -5906,7 +5906,7 @@ def g58 (x r o k : Buf) (y : UInt64) : Buf × (Buf × Buf) :=
   if e == 1 then (g16 r, (o, k)) else
   if f == 1 then (g16 r, (o, k)) else
   let o1 := g25 256 (bget r 1) (bget x (i + 5)) 1 o;
-  let o2 := g83 (g83 (g83 o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g11 5 31 0)) (g10 31 31 8);
+  let o2 := g83 (g83 o1 (g11 6 8 (g24 (bget r 1) (bget x (i + 12))))) (g10 31 31 8);
   (g15 (g15 r 0 (i + 16)) 6 (n + 5),
     (o2, g18 (g18 (g18 (g18 (g18 k n 5 0 0) (n + 1) 1 y 0) (n + 2) 4 0 0) (n + 3) 1 y 0) (n + 4) 3 3 0))
 
@@ -5994,7 +5994,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
     let (r2, o2) := g20 r1 o z;
     (r2, (o2, (k, f))) else
   if c == 6 then
-    let v := g26 256 (bget r1 1) z y 0 o;
+    let v := g26 256 (bget r1 1) z y 8 o;
     (r1, (v, (k, f))) else
   if c == 7 then
     let (r2, o2) := (if z < bsize t then g19 r1 o 1 (bget t z) else (g16 r1, o));
@@ -6010,7 +6010,7 @@ def g37 (x r o k t f : Buf) : Buf × (Buf × (Buf × Buf)) :=
   if c == 10 then
     let p := bget r1 1;
     let h := bget r1 3;
-    let o1 := g26 256 p 1 (p - 1) 0 o;
+    let o1 := g26 256 p 1 (p - 1) 8 o;
     let (r2, o2) := g19 r1 o1 0 h;
     (r2, (o2, (k, f))) else
   if c == 11 then

@@ -223,7 +223,7 @@ theorem lstA_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
       Keep oc.K F F' ∧ TagsOK oc.K es'
   | _, _, _, .nil, ds, F, es0, F', es', h, h0 => by
     simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨Keep.refl _ _, h0⟩
-  | _, _, _, .cons hn hr, ds, F, es0, F', es', h, h0 => by
+  | _, _, _, .cons hn hr _, ds, F, es0, F', es', h, h0 => by
     simp only [OwnSpec.lstA, Option.bind_eq_some_iff] at h
     obtain ⟨x, hx, h⟩ := h
     split at h

@@ -51,7 +51,7 @@ inductive TyN (D : List Sig) : List (Option Kd) → Option (List Kd) → Nd → 
   | cont {Γ sk e ks} : TyN D Γ none e sk → TyN D Γ (some sk) (.cont e) ks
 inductive TyL (D : List Sig) : List (Option Kd) → List Nd → List Kd → Prop
   | nil {Γ} : TyL D Γ [] []
-  | cons {Γ n r k ks} : TyN D Γ none n k → TyL D Γ r ks → TyL D Γ (n :: r) (k ++ ks)
+  | cons {Γ n r k ks} : TyN D Γ none n k → TyL D Γ r ks → k ≠ [] → TyL D Γ (n :: r) (k ++ ks)
 end
 
 /-- a def body: an expression, or the fuel loop (slot 0 = fuel, then the states `sk`, then let slots) -/
@@ -290,7 +290,7 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
 theorem evL_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ cs ks}, TyL D Γ cs ks → ∀ env, EnvOK env Γ →
     evL cx cs env ≠ .error .stuck ∧ ∀ v, evL cx cs env = .ok v → kOf v = ks
   | _, _, _, .nil, env, he => by simp [evL, kOf]
-  | _, _, _, .cons hn hr, env, he => by
+  | _, _, _, .cons hn hr _, env, he => by
     obtain ⟨n1, k1⟩ := val_ok (ev_ok hc hn env he)
     obtain ⟨n2, k2⟩ := evL_ok hc hr env he
     simp only [evL]

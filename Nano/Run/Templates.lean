@@ -47,16 +47,19 @@ def popSlot (p k d : Nat) : List J := [.ld 5 31 (8 * (d : Int)), .sd 5 8 (slotOf
 def popG (p k0 : Nat) : Nat → Nat → List J
   | _, 0 => []
   | d, w + 1 => popSlot p (k0 + w) d ++ popG p k0 (d + 1) w
-/-- all w words, then t6 moves over them -/
-def popN (p k0 w : Nat) : List J := if w = 0 then [] else popG p k0 0 w ++ [.addi 31 31 (8 * (w : Int))]
+/-- all w words, the top one from t0, then t6 moves over them.  t0 holds it because every part of a value has at least one
+word (else `TopR` would be lost): proven from the parser's shapes, `Sh.kinds_ne` → `TyL.cons` → `OkL` (NdRun.lean) → `pairX` -/
+def popN (p k0 : Nat) : Nat → List J
+  | 0 => []
+  | w + 1 => .sd 5 8 (slotOff p (k0 + w)) :: (popG p k0 1 w ++ [.addi 31 31 (8 * ((w + 1 : Nat) : Int))])
 /-- its length -/
-def popL (w : Nat) : Nat := if w = 0 then 0 else 2 * w + 1
+def popL (w : Nat) : Nat := 2 * w
 
 theorem popG_len (p k0 : Nat) : ∀ w d, (popG p k0 d w).length = 2 * w
   | 0, _ => rfl
   | w + 1, d => by simp [popG, popSlot, popG_len p k0 w]; omega
 theorem popN_len (p k0 w : Nat) : (popN p k0 w).length = popL w := by
-  unfold popN popL; split <;> simp [popG_len]
+  cases w <;> simp [popN, popL, popG_len]; omega
 
 /-- one word: from offset 8d to slot k (t0 clobbered) -/
 theorem popSlot_run {C : List J} {pc p k d : Nat} (s : St) (hS : At C pc (popSlot p k d)) :
@@ -120,26 +123,41 @@ theorem popA_run {C : List J} {pc w : Nat} (s : St) (hC : At C pc [.addi 31 31 (
   have e : ea (s.x 31) (8 * (w : Int)) = (s.x 31).toNat + 8 * w := by simp only [ea]; omega
   simp [run, step, c0, wr, e]
 
-/-- **pop w words into slots k0 … k0+w−1** (word at t6 + 8i goes to slot k0 + w − 1 − i) -/
+/-- the top word from t0 to its slot -/
+theorem popT0_run {C : List J} {pc p k : Nat} (s : St) (c0 : C[pc]? = some (.sd 5 8 (slotOff p k))) :
+    run C 1 (pc, s) = some (pc + 1, ⟨s.x, upd s.m (slotAddr p (s.x 8).toNat k) (s.x 5), s.b, s.ly⟩) := by
+  simp [run, step, c0, ea, slotAddr]
+
+/-- **pop w words into slots k0 … k0+w−1** (word at t6 + 8i goes to slot k0 + w − 1 − i; t0 holds the top one) -/
 theorem popN_run {C : List J} {p k0 : Nat} (w pc : Nat) (s : St) (hC : At C pc (popN p k0 w)) (hlt : (s.x 31).toNat + 8 * w < 2 ^ 63)
+    (h5 : 0 < w → s.x 5 = s.m (s.x 31).toNat)
     (hinj : ∀ j j', j < w → j' < w → slotAddr p (s.x 8).toNat (k0 + j) = slotAddr p (s.x 8).toNat (k0 + j') → j = j')
     (hdis : ∀ j i, j < w → i < w → slotAddr p (s.x 8).toNat (k0 + j) ≠ (s.x 31).toNat + 8 * i) :
     ∃ s', run C (popL w) (pc, s) = some (pc + popL w, s') ∧ (s'.x 31).toNat = (s.x 31).toNat + 8 * w ∧
       s'.x 8 = s.x 8 ∧ (∀ r, r ≠ 5 → r ≠ 31 → s'.x r = s.x r) ∧ s'.b = s.b ∧
       (∀ j, j < w → s'.m (slotAddr p (s.x 8).toNat (k0 + j)) = s.m ((s.x 31).toNat + 8 * (w - 1 - j))) ∧
       ∀ a, (∀ j, j < w → a ≠ slotAddr p (s.x 8).toNat (k0 + j)) → s'.m a = s.m a := by
-  by_cases h0 : w = 0
-  · subst h0; exact ⟨s, by simp [run, popL], by simp, rfl, fun _ _ _ => rfl, rfl, fun j h => absurd h (by omega), fun _ _ => rfl⟩
-  rw [popN, ite_eq_right h0] at hC
-  obtain ⟨s1, r1, x1, b1, ms, mo⟩ := popG_run w 0 pc s hC.left (by omega) hinj (fun j i hj hi => hdis j i hj (by omega))
+  rcases w with _ | w
+  · exact ⟨s, by simp [run, popL], by simp, rfl, fun _ _ _ => rfl, rfl, fun j h => absurd h (by omega), fun _ _ => rfl⟩
+  have r0 := popT0_run s (At.head hC)
+  have hG := (At.cons_tail hC)
+  obtain ⟨s1, r1, x1, b1, ms, mo⟩ := popG_run w 1 (pc + 1)
+    ⟨s.x, upd s.m (slotAddr p (s.x 8).toNat (k0 + w)) (s.x 5), s.b, s.ly⟩ hG.left (by show (s.x 31).toNat + _ < _; omega)
+    (fun j j' hj hj' => hinj j j' (by omega) (by omega)) (fun j i hj hi => hdis j i (by omega) (by omega))
+  simp only at x1 b1 ms mo
   have t1 := x1 31 (by decide)
-  have r2 := popA_run s1 (by have := hC.right; rwa [popG_len] at this)
-  refine ⟨⟨upd s1.x 31 (UInt64.ofNat ((s1.x 31).toNat + 8 * w)), s1.m, s1.b, s1.ly⟩, by
-    rw [popL, ite_eq_right h0, run_add r1, r2, show pc + 2 * w + 1 = pc + (2 * w + 1) by omega], ?_, ?_, ?_, b1, ?_, mo⟩
+  have r2 := popA_run (w := w + 1) s1 (by have := hG.right; rwa [popG_len] at this)
+  refine ⟨⟨upd s1.x 31 (UInt64.ofNat ((s1.x 31).toNat + 8 * (w + 1))), s1.m, s1.b, s1.ly⟩, by
+    rw [popL, show 2 * (w + 1) = 1 + (2 * w + 1) by omega, run_add r0, run_add r1, r2]; congr 2; omega, ?_, ?_, ?_, b1, ?_, ?_⟩
   · simp only [upd_same, t1, UInt64.toNat_ofNat']; omega
   · simp only [upd_other _ _ (show (8 : Nat) ≠ 31 by decide)]; exact x1 8 (by decide)
   · intro r h5 h31; simp only [upd_other _ _ h31]; exact x1 r h5
-  · intro j hj; have := ms j hj; rwa [Nat.zero_add] at this
+  · intro j hj; simp only []
+    by_cases hjw : j = w
+    · subst hjw
+      rw [mo _ (fun j' hj' e => by have := hinj j j' (by omega) (by omega) e; omega), upd_same, h5 (by omega)]; simp
+    · rw [ms j (by omega), upd_other _ _ (hdis w _ (by omega) (by omega)).symm]; congr 2; omega
+  · intro a ha; simp only []; rw [mo a (fun j hj => ha j (by omega)), upd_other _ _ (ha w (by omega))]
 
 /-! ## multi-word values (PAIR, LET of width w, CONTINUE's state) -/
 

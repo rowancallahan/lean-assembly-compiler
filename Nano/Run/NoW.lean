@@ -34,6 +34,9 @@ theorem copy_ok (p q : Nat) : ∀ k, (copy p q k).all dstOk = true
   | 0 => rfl
   | k + 1 => by simp [nk, keepR, copy, copyJ, dstOk, copy_ok p q k]
 
+theorem copyS_ok (p q : Nat) : (copyS p q).all dstOk = true := by
+  cases q <;> simp [copyS, copy_ok, dstOk]
+
 theorem bnewT_ok (tgt q κ : Nat) : (bnewT tgt q κ).all dstOk = true := by
   simp [nk, keepR, bnewT, pushA, push, dstOk, liT_ok]
 
@@ -112,7 +115,7 @@ end
 theorem defsJ_ok (P : PC) (ds : List DefA) : ∀ k n, (defsJ P ds k n).all dstOk = true
   | _, 0 => rfl
   | k, n + 1 => by
-    simp [nk, keepR, defsJ, defT, proA, pushA, push, epi, dstOk, copy_ok, tm_ok, defsJ_ok P ds (k + 1) n]
+    simp [nk, keepR, defsJ, defT, proA, push, epi, dstOk, copyS_ok, tm_ok, defsJ_ok P ds (k + 1) n]
 
 theorem stubJ_ok (S : Nat) : (stubJ S).all dstOk = true := by simp [nk, keepR, stubJ, dstOk]
 theorem startJ_ok (S w : Nat) : (startJ S w).all dstOk = true := by simp [nk, keepR, startJ, dstOk]

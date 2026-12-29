@@ -82,11 +82,9 @@ theorem cgR (hS : SK S K) {b : Nd} (IB : CGV S K b) {d i h z : Nat} {c : List UI
     (X : Nat) : i' = i + b.ser.length ∧ Mt c (rightT S.p b z (tm S b h)) h [] X ∧ E = [] ∧ OpV b := by
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
-  have i0 : iu 0 = 0 := by decide
   have i8 : iu 8 = 8 := by decide
-  have ez : ∀ o : Buf, (if z.toUInt64 == 16 then g83 (g83 o (g11 5 31 0)) (g10 31 31 8) else g83 o (g11 5 31 0)) =
-      o ++ ([J.ld 5 31 0] ++ (if z = 16 then [J.addi 31 31 8] else [])).map encG := by
-    intro o; rcases hz with rfl | rfl <;> simp [g83, bpush, encG, i0, i8]
+  have ez : ∀ o : Buf, (if z.toUInt64 == 16 then g83 o (g10 31 31 8) else o) = o ++ (if z = 16 then [J.addi 31 31 8] else []).map encG := by
+    intro o; rcases hz with rfl | rfl <;> simp [g83, bpush, encG, i8]
   cases hc with
   | leaf hl =>
     have ht := ser_hd sa
@@ -150,12 +148,11 @@ theorem sB_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.t
     em (sB K.p sl.toUInt64) h = (rightT S.p (.loc sl 1) 16 l).map encG := by
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
-  have i0 : iu 0 = 0 := by decide
   have i8 : iu 8 = 8 := by decide
   have go := g24_off K.p.toNat sl p251 (u_lt_of sl hsl 251 so.2.1)
   rw [← ep] at go
   refine em_of (B := h + 1) (t := fun _ => rightT S.p (.loc sl 1) 16 l) (fun o _ => ?_) (by omega)
-  unfold sB; rw [go]; simp [rightT, leafJ, encG, g83, bpush, hS.p, i0, i8]
+  unfold sB; rw [go]; simp [rightT, leafJ, encG, g83, bpush, hS.p, i8]
 
 theorem cgV_bin (hS : SK S K) (op : Nat) (a : Nd) (b : Nd) (IA : CGV S K a) (IB : CGV S K b) :
     CGV S K (.bin op a b) := by
@@ -209,7 +206,7 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
   have eB := sB_code hS ns' so12 (h + 5) (localT 1 S.p s' (h + 5) 1)
-  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 3 := by simp [rightT, leafJ]
+  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 2 := by simp [rightT, leafJ]
   rw [eB, hlB] at hT hE hh ⊢
   obtain ⟨saT, saE⟩ := saTE.app
   obtain ⟨e3, mT, eT, oT⟩ := IT (d + 3) (i + 16) _ ct i3 Et nt saT hT (by omega) (by omega)
@@ -219,7 +216,7 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   subst q3 q4
   have lT : ct.length = lnV S t := by rw [mT.len, tm_len]
   have lE : ce.length = lnV S e := by rw [mE.len, tm_len]
-  rw [show h + 5 + 3 + 2 + ct.length + 1 = h + 5 + 3 + 3 + ct.length by omega] at mE
+  rw [show h + 5 + 2 + 2 + ct.length + 1 = h + 5 + 2 + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_, fun _ => by simp,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
@@ -227,17 +224,17 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h 0)
     ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) (h + 5) 0).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain ([cmpJ 3]) _ 0)
-  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 3 + 1) (h + 5 + 3 + 2 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
+  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
     (by omega) (by omega) _ 0)
   have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [localT_len, rightT_len]) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 3 + 2 + ct.length) (h + 5 + 3 + 2 + ct.length + 1 + ce.length)
+  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)
     ((lnV S e : Int) + 1) (by omega) (by omega) (by omega) _ 0)
   have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [localT_len, rightT_len, tm_len]; omega) rfl)
   simp only [List.append_nil] at m6
   have m7 := m6.retarget (h + (List.map encG (localT 1 S.p s h 1) ++ List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) ++
-      List.map encG ([cmpJ 3]) ++ [jw 0 (h + 5 + 3 + 1) (h + 5 + 3 + 2 + ct.length + 1)] ++ ct ++
-      [jw 0 (h + 5 + 3 + 2 + ct.length) (h + 5 + 3 + 2 + ct.length + 1 + ce.length)] ++ ce).length)
-  rw [show h + 8 + 2 = h + 5 + 3 + 2 by omega, show h + 8 + 3 + lnV S t = h + 5 + 3 + 3 + ct.length by omega]
+      List.map encG ([cmpJ 3]) ++ [jw 0 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1)] ++ ct ++
+      [jw 0 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)] ++ ce).length)
+  rw [show h + 7 + 2 = h + 5 + 2 + 2 by omega, show h + 7 + 3 + lnV S t = h + 5 + 2 + 3 + ct.length by omega]
   simp only [lT, lE] at m7 ⊢
   simpa [List.append_assoc] using m7
 
@@ -317,8 +314,8 @@ theorem cgV_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
-  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 0) (h + cv.length) = (popN K.p.toNat s w).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 0) (B := h + cv.length + 1)
+  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 8) (h + cv.length) = (popN K.p.toNat s w).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 8) (B := h + cv.length + 1)
       (t := fun _ => popN K.p.toNat s w) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 w s o (by omega) hsw) (by omega)
     rwa [← ep] at q

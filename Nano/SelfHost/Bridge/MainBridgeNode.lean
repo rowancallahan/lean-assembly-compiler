@@ -440,7 +440,7 @@ theorem lstA_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ cs 
     ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') → es'.length = es0.length + ks.length
   | _, _, _, .nil, ds, F, es0, F', es', h => by
     simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; simp
-  | _, _, _, .cons hn hr, ds, F, es0, F', es', h => by
+  | _, _, _, .cons hn hr _, ds, F, es0, F', es', h => by
     simp only [OwnSpec.lstA, Option.bind_eq_some_iff] at h
     obtain ⟨x, hx, h⟩ := h
     split at h

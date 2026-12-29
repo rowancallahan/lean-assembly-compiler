@@ -15,13 +15,13 @@ theorem valT {KL : LayW} {C : List J} {pc lc p nl hb E0 w X Hd : Nat} {Inv : St 
     simp only [exitS, Option.map_eq_some_iff] at hS
     obtain ⟨⟨u, H1⟩, hS, e⟩ := hS
     simp only [Prod.mk.injEq, Sum.inl.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨s', env', r, I, z, p31, l, v, e8, F, ag, hR, hA, mm⟩ := h.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hS
+    obtain ⟨s', env', r, I, z, p31, l, v, e8, F, ag, hR, hA, u, mm⟩ := h.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hS
     have sj : step C (pc + lc, s') = some (X, wr s' 0 (UInt64.ofNat (s'.b + s'.lo (pc + lc + 1)))) := by
       simp [step, hJ]; omega
     have w0 : wr s' 0 (UInt64.ofNat (s'.b + s'.lo (pc + lc + 1))) = s' := by simp [wr]
     rw [w0] at sj
     have sx : SafeX KL C (pc + lc, s') := by simp only [SafeX, hJ]; simp; omega
-    exact ⟨s', env', r.trans (.head sx sj (.refl _)), I, z, p31, l, v, e8, F, ag, hR, hA, mm⟩
+    exact ⟨s', env', r.trans (.head sx sj (.refl _)), I, z, p31, l, v, e8, F, ag, hR, hA, u, mm⟩
 
 theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St → Prop} {R W : Nat → Prop} {S : SemW}
     (hI : InvOKH hb p Inv)
@@ -38,12 +38,12 @@ theorem contT {KL : LayW} {C : List J} {pc le p nl hb E0 w X Hd : Nat} {Inv : St
     simp only [contS, Option.map_eq_some_iff] at hS'
     obtain ⟨⟨u, H1⟩, hSV, e⟩ := hS'
     simp only [Prod.mk.injEq, Sum.inr.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, m1⟩ := he.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
+    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := he.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
     obtain ⟨o1, o2, o3⟩ := O0
     have lt64 := (s.x 31).toNat_lt
     have sp1 := hrel_sp R1
     have T1 : (s1.x 31).toNat + 8 * (p - 1) = (s.x 31).toNat := by rw [p1]; have := R1.2.2.1; omega
-    obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := 1) (p - 1) (pc + le) s1 hS (by omega)
+    obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := 1) (p - 1) (pc + le) s1 hS (by omega) u1
       (fun j j' hj hj' e => by have := slotAddr_inj (nl := nl) (by rw [e81]; omega) (by omega) (by omega) e; omega)
       (fun j i hj hi => by
         rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := 1 + j) (nl := nl) (by omega) o2 (by omega); omega)
@@ -120,8 +120,8 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
     · rw [ite_eq_left hc] at hS st2
       have h2 : ST env1 (s2.x 31).toNat H1 = some (.inl vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
-      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hT.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
-      refine ⟨s4, env4, st2.trans r4, I4, z4, by rw [p4, x31], l4, ?_, by rw [e84, x8], F4, ?_, R4, A4, ?_⟩
+      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, u4, m4⟩ := hT.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
+      refine ⟨s4, env4, st2.trans r4, I4, z4, by rw [p4, x31], l4, ?_, by rw [e84, x8], F4, ?_, R4, A4, u4, ?_⟩
       · intro i hi; rw [x31] at v4; exact v4 i hi
       · intro k hk; simp only [not_or] at hk; rw [ag4 k hk.2.1, ag1 k hk.1]
       · intro a' ha hW
@@ -130,8 +130,8 @@ theorem ifT {KL : LayW} {C : List J} {pc lp lt p nl hb E0 w cmp X Hd : Nat} {Inv
     · rw [ite_eq_right hc] at hS st2
       have h2 : SE env1 (s2.x 31).toNat H1 = some (.inl vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
-      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hE.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
-      refine ⟨s4, env4, st2.trans r4, I4, z4, by rw [p4, x31], l4, ?_, by rw [e84, x8], F4, ?_, R4, A4, ?_⟩
+      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, u4, m4⟩ := hE.exit s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 h2
+      refine ⟨s4, env4, st2.trans r4, I4, z4, by rw [p4, x31], l4, ?_, by rw [e84, x8], F4, ?_, R4, A4, u4, ?_⟩
       · intro i hi; rw [x31] at v4; exact v4 i hi
       · intro k hk; simp only [not_or] at hk; rw [ag4 k hk.2.2, ag1 k hk.1]
       · intro a' ha hW
@@ -177,12 +177,12 @@ theorem letPre {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w : Nat} {Inv : St 
       HRel hb s2 H1 ∧ Lay KL hb E0 p s2 ∧ HAl H1 ∧ (∀ k, ¬ Wv k → env1 k = env k) ∧
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → (Wv k ∨ (k0 ≤ k ∧ k < k0 + w)) → a ≠ slotAddr p (s.x 8).toNat k) →
         s2.m a = s.m a := by
-  obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, m1⟩ := hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
+  obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
   obtain ⟨o1, o2, o3⟩ := O0
   have lt64 := (s.x 31).toNat_lt
   have sp1 := hrel_sp R1
   have T1 : (s1.x 31).toNat + 8 * w = (s.x 31).toNat := by rw [p1]; have := R1.2.2.1; omega
-  obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := k0) w (pc + lv) s1 hS (by omega)
+  obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := k0) w (pc + lv) s1 hS (by omega) u1
     (fun j j' hj hj' e => by have := slotAddr_inj (nl := nl) (by rw [e81]; omega) (by omega) (by omega) e; omega)
     (fun j i hj hi => by
       rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
@@ -256,8 +256,8 @@ theorem letT {KL : LayW} {C : List J} {pc lv p nl hb E0 k0 w wb X Hd : Nat} {Inv
       letPre hI hv hS hk0 hnl s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
     have h2 : SB (setW env1 k0 w u) (s2.x 31).toNat H1 = some (.inl vs, H') := by
       rw [x31, ← hSB]; exact hb'.stable _ _ _ _ (setW_agree ag1 hsc)
-    obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, m3⟩ := hb'.exit s2 _ H1 vs H' I2 z2 F2 O2 R2 L2 A2 h2
-    refine ⟨s3, env3, r2.trans r3, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, ?_⟩
+    obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, u3, m3⟩ := hb'.exit s2 _ H1 vs H' I2 z2 F2 O2 R2 L2 A2 h2
+    refine ⟨s3, env3, r2.trans r3, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, u3, ?_⟩
     · intro i hi; rw [x31] at v3; exact v3 i hi
     · intro k hk; simp only [not_or] at hk
       rw [ag3 k hk.2.2]; simp only [setW, hk.2.1, ite_false]; exact ag1 k hk.1

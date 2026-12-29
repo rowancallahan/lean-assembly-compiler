@@ -111,7 +111,7 @@ theorem OkT_fs : ∀ e w, OkT { K with fs := g } e w = OkT K e w
   | .loop z s, w => by simp only [OkT, OkV_fs (.loop z s), wd_fs]
 theorem OkL_fs : ∀ es, OkL { K with fs := g } es = OkL K es
   | [] => by first | rfl | simp only [OkL]
-  | c :: cs => by simp only [OkL, OkV_fs c, OkL_fs cs]
+  | c :: cs => by simp only [OkL, OkV_fs c, OkL_fs cs, wd_fs]
 end
 
 theorem defT_fs (e : Nd) (f q : Nat) : defT { K with fs := g } e f q = defT K e f q := by

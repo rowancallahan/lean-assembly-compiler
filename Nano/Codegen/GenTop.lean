@@ -31,7 +31,10 @@ theorem g29_len : ∀ (n : Nat) (p q j : UInt64) (o : Buf), (g29 n p q j o).leng
   | 0, p, q, j, o => by simp [g29]
   | n + 1, p, q, j, o => by
     unfold g29; split
-    · have := g29_len n p q (j + 1) (g83 (g83 o (g11 5 31 ((q - 1 - j) <<< 3))) (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+    · have := g29_len n p q (j + 1) (g83 (g83 o (g11 6 31 ((q - 1 - j) <<< 3))) (g12 6 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+      simp only [g83, bpush, List.length_append, List.length_singleton] at this ⊢; omega
+    split
+    · have := g29_len n p q (j + 1) (g83 o (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
       simp only [g83, bpush, List.length_append, List.length_singleton] at this ⊢; omega
     · simp [g83, bpush]
 

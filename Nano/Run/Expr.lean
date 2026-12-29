@@ -47,9 +47,6 @@ theorem liQ_len (d v) : ∀ k, (liQ d v k).length = 2 * k
 theorem liT_len (d v) : (liT d v).length = 1 + 2 * liN v.toNat := by simp [liT, liQ_len]; omega
 theorem liT_le (d : Nat) (v : UInt64) : (liT d v).length ≤ 11 := by rw [liT_len]; have := liN_le v.toNat; omega
 
-theorem At.cons_tail {C pc a l} (h : At C pc (a :: l)) : At C (pc + 1) l := by
-  have := h.right (l1 := [a]); simpa using this
-
 /-- one more piece: `slli d d 11; addi d d piece` -/
 theorem li_piece {C pc d v k} (s : St) (hd : d ≠ 0) (hv : v < 2 ^ 64) (hx : s.x d = UInt64.ofNat (v / 2 ^ (11 * (k + 1))))
     (hC : At C pc (liQ d v (k + 1))) :
@@ -131,19 +128,18 @@ theorem binO_ne {op : Nat} (h : op ≠ 9) : binO op = [.alu op 5 5 6, .sd 5 31 0
   simp [binO, binG, OpTab.guard_ne h]
 theorem binO_9 : binO 9 = [.alu 9 5 5 6, .alu 9 6 6 6, .alu 7 6 6 6, .alu 1 5 5 6, .sd 5 31 0] := rfl
 
-/-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length) -/
-def lenT (tgt q : Nat) : List J := pushA tgt q 29
+/-- ISIZE / LEN (g32 p = 1, 3): push t4 (the input length), through t0 as every push -/
+def lenT (tgt q : Nat) : List J := .addi 5 29 0 :: pushA tgt (q + 1) 5
 
 /-! ## BSIZE (g32 p = 6): top := header length word of the buffer on top -/
-def bsizeT : List J := [.ld 5 31 0, .ld 5 5 0, .sd 5 31 0]
+def bsizeT : List J := [.ld 5 5 0, .sd 5 31 0]
 
 theorem bsize_run {C pc} (s : St) (hC : At C pc bsizeT) :
-    run C 3 (pc, s) = some (pc + 3, ⟨upd s.x 5 (s.m (s.m (s.x 31).toNat).toNat), upd s.m (s.x 31).toNat (s.m (s.m (s.x 31).toNat).toNat), s.b, s.ly⟩) := by
-  have h0 := hC.at 0 (by simp [bsizeT]); have h1 := hC.at 1 (by simp [bsizeT]); have h2 := hC.at 2 (by simp [bsizeT])
-  simp [bsizeT] at h0 h1 h2
-  have e0 : ea (s.x 31) 0 = (s.x 31).toNat := by simp [ea]
+    run C 2 (pc, s) = some (pc + 2, ⟨upd s.x 5 (s.m (s.x 5).toNat), upd s.m (s.x 31).toNat (s.m (s.x 5).toNat), s.b, s.ly⟩) := by
+  have h1 := hC.at 0 (by simp [bsizeT]); have h2 := hC.at 1 (by simp [bsizeT])
+  simp [bsizeT] at h1 h2
   have e1 : ∀ b : UInt64, ea b 0 = b.toNat := by intro b; simp [ea]
-  simp [run, step, h0, h1, h2, wr, e0, e1, upd_same, upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_upd]
+  simp [run, step, h1, h2, wr, e1, upd_same, upd_other _ _ (show (31:Nat) ≠ 5 by decide)]
 
 /-! ## RD (g32 p = 2): top := the input byte at index top (0 if out of range); t3 = input base, t4 = input length -/
 def rdT : List J := [.ld 6 31 0, .addi 5 0 0, .bgeu 6 29 3, .alu 1 5 28 6, .lbu 5 5 0, .sd 5 31 0]
@@ -174,9 +170,9 @@ theorem rd_runK {C pc} (s : St) (hC : At C pc rdT) (hx0 : s.x 0 = 0) (hb : (s.x 
     simp [run, step, h0, h1, h2, h5, wr, hc, hi, hx0, ea, aluf, upd_same, upd_other _ _ (show (0:Nat) ≠ 6 by decide), upd_other _ _ (show (31:Nat) ≠ 5 by decide), upd_other _ _ (show (31:Nat) ≠ 6 by decide),
       upd_other _ _ (show (29:Nat) ≠ 6 by decide), upd_other _ _ (show (29:Nat) ≠ 5 by decide), upd_other _ _ (show (6:Nat) ≠ 5 by decide), show ((pc : Int) + 1 + 1 + 3).toNat = pc + 5 by omega]
 
-/-! ## BGET (g32 p = 7): top = index, below = buffer (layout [len][cap][words…]); result over the new top -/
+/-! ## BGET (g32 p = 7): top = index, below = buffer (layout [len][cap][words…]); result over the new top and in t0 -/
 def bgetT : List J :=
-  [.ld 6 31 0, .ld 5 31 8, .addi 31 31 8, .ld 7 5 0, .addi 14 0 0, .bgeu 6 7 4, .slli 6 6 3, .alu 1 5 5 6, .ld 14 5 16, .sd 14 31 0]
+  [.ld 6 31 0, .ld 14 31 8, .addi 31 31 8, .ld 7 14 0, .addi 5 0 0, .bgeu 6 7 4, .slli 6 6 3, .alu 1 14 14 6, .ld 5 14 16, .sd 5 31 0]
 
 /-- BGET with its exact step count (10 in range, 7 out of range) -/
 theorem bget_runK {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 = 0) (hlt : (s.x 31).toNat + 16 < 2 ^ 63)
@@ -187,7 +183,7 @@ theorem bget_runK {C pc} (s : St) (hC : At C pc bgetT) (hx0 : s.x 0 = 0) (hlt : 
       s'.m = upd s.m ((s.x 31).toNat + 8)
         (if (s.m (s.x 31).toNat).toNat < (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat
          then s.m ((s.m ((s.x 31).toNat + 8)).toNat + 16 + 8 * (s.m (s.x 31).toNat).toNat) else 0) ∧
-      s'.x 31 = UInt64.ofNat ((s.x 31).toNat + 8) ∧
+      s'.x 31 = UInt64.ofNat ((s.x 31).toNat + 8) ∧ s'.x 5 = s'.m ((s.x 31).toNat + 8) ∧
       ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r := by
   have h0 := hC.at 0 (by simp [bgetT]); have h1 := hC.at 1 (by simp [bgetT]); have h2 := hC.at 2 (by simp [bgetT])
   have h3 := hC.at 3 (by simp [bgetT]); have h4 := hC.at 4 (by simp [bgetT]); have h5 := hC.at 5 (by simp [bgetT])

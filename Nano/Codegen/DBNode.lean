@@ -67,7 +67,7 @@ theorem nb_ty (p : Nat) {D : List Sig} : ∀ {Γ S n ks}, TyN D Γ S n ks → Γ
 theorem nbl_ty (p : Nat) {D : List Sig} : ∀ {Γ cs ks}, TyL D Γ cs ks → Γ.length < 2 ^ 32 → D.length < 2 ^ 32 →
     (serL cs).length < 2 ^ 32 → PArL cs → NBL p cs
   | _, _, _, .nil, _, _, _, _ => by simp [NBL]
-  | _, _, _, .cons hn hr, hΓ, hD, hs, hp => by
+  | _, _, _, .cons hn hr _, hΓ, hD, hs, hp => by
     simp only [serL, List.length_append] at hs; simp only [PArL] at hp
     exact ⟨nb_ty p hn hΓ hD (by simp) (by omega) hp.1, nbl_ty p hr hΓ hD (by omega) hp.2⟩
 end

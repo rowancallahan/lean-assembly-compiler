@@ -49,9 +49,12 @@ theorem Lay.post' {KL : LayW} {hb E0 p : Nat} {s s' : St} (h : Lay KL hb E0 p s)
     (e31 : (s'.x 31).toNat = (s.x 31).toNat) : Lay KL hb E0 p s' :=
   h.post (w := 0) e8 eb (by rw [e31]; omega) (by omega)
 
+/-- if a word was pushed, t0 (x5) holds the top of the stack -/
+def TopR (w : Nat) (s : St) : Prop := 0 < w → s.x 5 = s.m (s.x 31).toNat
+
 /-- **the value contract** (w words): if the semantics `S env sp H` succeeds with `(vs, H')`, the code at [pc, pc+len)
 pushes the w words `vs` (component i at old t6 − 8(i+1)) by a SafeX run, keeps s0, the frame up to its own lets `W`,
-every cell at or above the old t6 except those slots, `Inv`, x0 = 0, and moves the heap relation from H to H'.  `S`
+every cell at or above the old t6 except those slots, `Inv`, x0 = 0, leaves the top word in t0 too, and moves the heap relation from H to H'.  `S`
 reads only the slots in `R`.  Premises `Lay`, `HAl H`; conclusion `HAl H'`. -/
 structure EVHwS (KL : LayW) (C : List J) (pc len p nl : Nat) (Inv : St → Prop) (hb E0 : Nat) (R W : Nat → Prop)
     (w : Nat) (S : SemW) : Prop where
@@ -60,7 +63,7 @@ structure EVHwS (KL : LayW) (C : List J) (pc len p nl : Nat) (Inv : St → Prop)
     ∃ s' env', SStarX KL C (pc, s) (pc + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧
       (s'.x 31).toNat = (s.x 31).toNat - 8 * w ∧
       vs.length = w ∧ (∀ i, i < w → s'.m ((s.x 31).toNat - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
-      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧ HRel hb s' H' ∧ HAl H' ∧
+      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧ HRel hb s' H' ∧ HAl H' ∧ TopR w s' ∧
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
   stable : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H
 
@@ -71,7 +74,7 @@ structure EVHS (KL : LayW) (C : List J) (pc len p nl : Nat) (Inv : St → Prop) 
     FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = some (v, H') →
     ∃ s' env', SStarX KL C (pc, s) (pc + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 ∧
       s'.m ((s.x 31).toNat - 8) = v ∧ s'.x 8 = s.x 8 ∧ Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧
-      HRel hb s' H' ∧ HAl H' ∧
+      HRel hb s' H' ∧ HAl H' ∧ TopR 1 s' ∧
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
   stable : ∀ env env' sp H, (∀ k, R k → env k = env' k) → S env sp H = S env' sp H
 
@@ -82,7 +85,7 @@ structure EVHtS (KL : LayW) (C : List J) (pc p nl : Nat) (Inv : St → Prop) (hb
     FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = some (.inl vs, H') →
     ∃ s' env', SStarX KL C (pc, s) (X, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 * w ∧
       vs.length = w ∧ (∀ i, i < w → s'.m ((s.x 31).toNat - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
-      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧ HRel hb s' H' ∧ HAl H' ∧
+      Frame p nl s' env' ∧ (∀ k, ¬ W k → env' k = env k) ∧ HRel hb s' H' ∧ HAl H' ∧ TopR w s' ∧
       ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → W k → a ≠ slotAddr p (s.x 8).toNat k) → s'.m a = s.m a
   cont : ∀ (s : St) (env : Env) (H : Hp) (st : List UInt64) (H' : Hp), Inv s → s.x 0 = 0 → Frame p nl s env →
     FrameOK p nl s → HRel hb s H → Lay KL hb E0 p s → HAl H → S env (s.x 31).toNat H = some (.inr st, H') →
@@ -104,7 +107,7 @@ structure DefXS (KL : LayW) (C : List J) (f p q : Nat) (IG : St → Prop) (hb E0
     Sd args (s.x 31).toNat H = some (vs, H') →
     ∃ s', SStarX KL C (f, s) (ret, s') ∧ IG s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat + 8 * p - 8 * q ∧
       vs.length = q ∧ (∀ i, i < q → s'.m ((s.x 31).toNat + 8 * p - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
-      HRel hb s' H' ∧ HAl H' ∧ ∀ a, (s.x 31).toNat + 8 * p ≤ a → s'.m a = s.m a
+      HRel hb s' H' ∧ HAl H' ∧ TopR q s' ∧ ∀ a, (s.x 31).toNat + 8 * p ≤ a → s'.m a = s.m a
 
 /-- the IF head's branch is a safe step, for every row of the comparison table -/
 theorem safe_cmp (KL : LayW) {C : List J} {q cmp : Nat} (s : St) (hc : C[q]? = some (cmpJ cmp)) : SafeX KL C (q, s) := by

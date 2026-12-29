@@ -62,7 +62,7 @@ theorem rd_known {D : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → ∀ k, Te
   | _, _, _, _, .cont he, k, h => by simp only [Templates.rd] at h; exact rd_known he k h
 theorem rdL_known {D : List Sig} : ∀ {Γ cs ks}, TyL D Γ cs ks → ∀ k, rdL cs k → ∃ kd, Γ[k]? = some (some kd)
   | _, _, _, .nil, k, h => by simp [rdL] at h
-  | _, _, _, .cons hn hr, k, h => by
+  | _, _, _, .cons hn hr _, k, h => by
     simp only [rdL] at h; rcases h with h | h; exact rd_known hn k h; exact rdL_known hr k h
 end
 
@@ -96,7 +96,7 @@ theorem wr_fresh {D : List Sig} (p : Nat) : ∀ {Γ S e ks}, TyN D Γ S e ks →
   | _, _, _, _, .cont he, k, h => by simp only [wr] at h; exact wr_fresh p he k h
 theorem wrL_fresh {D : List Sig} (p : Nat) : ∀ {Γ cs ks}, TyL D Γ cs ks → ∀ k, wrL p cs k → Γ[k]? = some none
   | _, _, _, .nil, k, h => by simp [wrL] at h
-  | _, _, _, .cons hn hr, k, h => by
+  | _, _, _, .cons hn hr _, k, h => by
     simp only [wrL] at h; rcases h with h | h; exact wr_fresh p hn k h; exact wrL_fresh p hr k h
 end
 
@@ -129,7 +129,7 @@ theorem wd_ok {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ 
   | _, _, _, _, .cont _, hS => by cases hS
 theorem wdL_ok {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ cs ks}, TyL D Γ cs ks → wdL K cs = ks.length
   | _, _, _, .nil => by simp [wdL]
-  | _, _, _, .cons hn hr => by
+  | _, _, _, .cons hn hr _ => by
     have := (wd_ok hK hn rfl).1; have := wdL_ok hK hr; simp only [wdL, List.length_append]; omega
 end
 
@@ -166,10 +166,11 @@ theorem okV {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S 
   | _, _, _, _, .cont _, hS, _ => by cases hS
 theorem okL {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ cs ks}, TyL D Γ cs ks → Γ.length = K.nl → OkL K cs
   | _, _, _, .nil, _ => by simp [OkL]
-  | _, _, _, .cons hn hr, hl => by
+  | _, _, _, .cons hn hr hk, hl => by
     simp only [OkL]
-    exact ⟨okV hK hn rfl hl, okL hK hr hl, fun k r w => by
-      obtain ⟨kd, e⟩ := rdL_known hr k r; rw [wr_fresh K.p hn k w] at e; cases e⟩
+    exact ⟨okV hK hn rfl hl, okL hK hr hl, fun k r w => (by
+      obtain ⟨kd, e⟩ := rdL_known hr k r; rw [wr_fresh K.p hn k w] at e; cases e),
+      by rw [(wd_ok hK hn rfl).1]; exact List.length_pos_iff.mpr hk⟩
 end
 
 theorem okT {K : SC} {D : List Sig} (hK : KD K D) : ∀ {Γ S e ks}, TyN D Γ S e ks → Γ.length = K.nl →

@@ -26,7 +26,7 @@ Measured on `keep_round1_enumall` b3ffaba42 (731,184 B, 2026-12-28) on whole sel
 * **Speed:** `speed.py` cannot see this change: its inputs use no sugar, so the `t` stages pass them through and the counts are equal to the digit. On programs with sugar (M):
   the natural kernels +0.06 %, `examples_syntax` +0.21 %, 405 probe programs +0.01 %, worst single file +0.32 %. The +0.9 % above was measured before the scans `t350`, `t351`.
 
-## Next: the code generator (2026-12-28, prototypes on 65ea538e, 742,008 bytes; C and H are built, see the end)
+## Next: the code generator (2026-12-28, prototypes on 65ea538e, 742,008 bytes; C, H and B are built, see the end)
 
 Each row is a changed `Gen.lean`, compiled by itself to the fixpoint; the unchanged compiler, compiled by it, still writes the old B2.bin. "Instructions" = the self-compile in RISC-V instructions (2,445 M before).
 
@@ -64,3 +64,12 @@ B+C: **700,580 (−41,428), −7.6 %**. A+B+C: **645,180 (−96,828), −7.8 %**
 
 * `memcheck.py`: 120 runs with the same status, output and least memory to the byte; `speed.py`: worst +1.4 %.
 * **C:** `popSlot`, `popG`, `popN` in `Templates.lean`. **H:** `g83 := bpush`, `attribute [reducible]`; every hand-written copy of the code in the proofs has to say `g83` too, else elaboration runs out of memory.
+
+## Built: B (2026-12-29)
+
+727,404 (with the rule for identity functions by kind) to **693,876 bytes, −33,528**.
+* **The fact:** `TopR w s` (`EVSDefs.lean`): after a value of w ≥ 1 words, t0 (x5) = the word at t6. It is a part of `EVHwS`, `EVHS`, `EVHtS` and `DefXS`, so callers get it after a call too.
+* **A new template** has to end with its result in t0; `Fin1S`, `Fin2S`, `Fin3S` ask for it. A template with an operand may use t0 instead of a load.
+* **Who gives it up:** `lenT` goes through t0, `bgetT` uses a4 for the buffer, the epilogue copies through t1 and stores the top word from t0 (`copyS`), `popN` stores t0 first.
+* **Width 0:** no check in Gen. A part of a tuple or of an argument list has at least one word: `TyL.cons` asks `k ≠ []`, the parser's shapes give it (`Sh.kinds_ne`), `OkL` carries it to `pairX`.
+* **Proofs:** about 130 lines more in all, not the 600 to 900 of the estimate.

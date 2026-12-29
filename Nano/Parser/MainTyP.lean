@@ -130,6 +130,9 @@ theorem EnvT.push {env Γ nx s} (x : List Nat) (sh : Sh) (h : EnvT env Γ nx) (h
   · obtain ⟨a, b, c⟩ := h.1 e he
     exact ⟨by omega, by rw [setK_length hΓ']; exact b, fun s' e' => known_setK_below (c s' e') (by rw [e'] at a; simp [Ps.width] at a; omega) hΓ'⟩
 
+theorem _root_.ParSpec.Sh.kinds_ne (s : Sh) : s.kinds ≠ [] := by
+  induction s <;> simp_all [Sh.kinds]
+
 /-- the non-input arguments, kinds of the parameters -/
 theorem dropInp_ty {D : List Sig} {Γ} : ∀ (ps : List Ps) (as : List (Nd × Ty)), as.length = ps.length →
     (∀ i (h1 : i < ps.length) (h2 : i < as.length), as[i].2.fits ps[i].kinds ∧ ∀ ks, as[i].2.fits ks → TyN D Γ none as[i].1 ks) →
@@ -144,8 +147,8 @@ theorem dropInp_ty {D : List Sig} {Γ} : ∀ (ps : List Ps) (as : List (Nd × Ty
     rw [hd, List.flatMap_cons]
     cases p with
     | inp => have : Ps.kinds .inp = [] := rfl; simpa [this] using ih
-    | fuel => exact .cons (h0.2 _ h0.1) ih
-    | sh s => exact .cons (h0.2 _ h0.1) ih
+    | fuel => exact .cons (h0.2 _ h0.1) ih (by simp [Ps.kinds])
+    | sh s => exact .cons (h0.2 _ h0.1) ih s.kinds_ne
   | [], _ :: _, hl, _ | _ :: _, [], hl, _ => by simp at hl
 
 /-- `dropInp_ty` for the arguments of a self-call, read before and after the counter -/
@@ -173,7 +176,7 @@ theorem dropInp_tyF {D : List Sig} {Γ} (j : Nat) (ps : List Ps) (as : List (Nd 
 theorem mkPairFlat_ty {D : List Sig} {Γ} {cs : List Nd} {ks : List Kd} (h : TyL D Γ cs ks) (hn : cs ≠ []) :
     TyN D Γ none (mkPairFlat cs) ks := by
   match cs, h with
-  | [c], .cons h1 .nil => simpa [mkPairFlat] using h1
+  | [c], .cons h1 .nil _ => simpa [mkPairFlat] using h1
   | c :: d :: r, h => exact .pair h
 
 theorem setK_append (Γ : List (Option Kd)) (s : Nat) (a b : List Kd) (h : s + a.length + b.length ≤ Γ.length) :
@@ -347,7 +350,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     subst hk'
     have h0 := hΓ.2.2 _ (findEnv_mem hfs) rfl
     refine .call (ps := Kd.w :: sps.flatMap Ps.kinds) ?_ ?_
-    · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty2 cx.sj sps _ _ hl0 hl1 (t0 Γ hΓ (by omega)) (t1 Γ (hΓ.mono m0) hl))
+    · exact .cons (k := [.w]) (.loc h0.2) (dropInp_ty2 cx.sj sps _ _ hl0 hl1 (t0 Γ hΓ (by omega)) (t1 Γ (hΓ.mono m0) hl)) (by decide)
     · simp [DT, hself]
   case A.call =>
     intro cx tl n r nx e ty r' nx' _ _ _ nc
@@ -398,7 +401,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     intro cx tl r nx e t r0 nx0 e1 t1 r1 nx1 s1 e2 st r3 nx3 _ _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩ ⟨m3, k3⟩
     refine ⟨by omega, fun Γ hΓ hl S ks hS hk => ?_⟩
     cases hk
-    have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil)
+    have := TyL.cons (k2 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k3 Γ (hΓ.mono m2) hl none) .nil (Sh.kinds_ne _)) (Sh.kinds_ne _)
     simp only [List.append_nil] at this
     exact .pair this
   case U.last =>
@@ -407,7 +410,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
   case U.more =>
     intro cx r nx e t r2 nx1 s e2 sr r3 nx3 _ hs _ ⟨m1, k1⟩ ⟨m2, k2⟩
     refine ⟨by omega, fun Γ hΓ hl S => ?_⟩
-    have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil)
+    have := TyL.cons (k1 Γ hΓ (by omega) none _ (.inl rfl) (tyShape_fits hs)) (TyL.cons (k2 Γ (hΓ.mono m1) hl none) .nil (Sh.kinds_ne _)) (Sh.kinds_ne _)
     simp only [List.append_nil] at this
     exact .pair this
 
@@ -556,7 +559,7 @@ theorem TyN.weak {D E : List Sig} : ∀ {Γ S e ks}, TyN D Γ S e ks → TyN (D 
   | _, _, _, _, .cont e => .cont e.weak
 theorem TyL.weak {D E : List Sig} : ∀ {Γ cs ks}, TyL D Γ cs ks → TyL (D ++ E) Γ cs ks
   | _, _, _, .nil => .nil
-  | _, _, _, .cons a r => .cons a.weak r.weak
+  | _, _, _, .cons a r h => .cons a.weak r.weak h
 end
 
 theorem tyOk_fits {res : Sh} {t : Ty} (h : tyOk res t = true) : t.fits res.kinds := by

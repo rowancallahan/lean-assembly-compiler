@@ -43,7 +43,7 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
       have hkp := hR k hk
       simp only [env1, argEnv, hkp, ite_true]
       rw [slotAddr_param hkp, m1 _ (by omega) (by omega), ← ha k hkp]; congr 1; omega
-    obtain ⟨s2, env2, r2, I2, z2, p2, l2, v2, e82, F2, ag2, R2, A2, m2⟩ := hB.run s1 env1 H vs H' I1 z1 F1 O1 R1 L1 A0 hS1
+    obtain ⟨s2, env2, r2, I2, z2, p2, l2, v2, e82, F2, ag2, R2, A2, u2, m2⟩ := hB.run s1 env1 H vs H' I1 z1 F1 O1 R1 L1 A0 hS1
     rw [h31] at p2 v2 m2
     have slot_ne : ∀ k, k < nl → slotAddr p ((s.x 31).toNat - 16) k ≠ (s.x 31).toNat - 8 ∧ slotAddr p ((s.x 31).toNat - 16) k ≠ (s.x 31).toNat - 16 ∧
         slotAddr p ((s.x 31).toNat - 16) k < (s.x 31).toNat + 8 * p := by
@@ -70,7 +70,7 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
         wk _ (by rw [x82]; omega) (by rw [x82]; omega) (by rw [x82]; omega)⟩)
       ⟨ret, by
         rw [x82, show (s.x 31).toNat - 16 + 8 = (s.x 31).toNat - 8 by omega, s2ra, ← hbase, w2]
-        simp; omega⟩
+        simp; omega⟩ u2
     have pc3 : s2.ly.un ((s2.m ((s2.x 8).toNat + 8)).toNat - s2.b) = ret := by
       rw [x82, show (s.x 31).toNat - 16 + 8 = (s.x 31).toNat - 8 by omega, s2ra, b2, show s2.ly = s.ly from r2.star.w.trans hr1.star.w]
       have : (UInt64.ofNat (s.b + s.lo ret)).toNat = s.b + s.lo ret := by simp; omega
@@ -79,7 +79,7 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
     rw [x82, show (s.x 31).toNat - 16 + 8 * p + 16 = (s.x 31).toNat + 8 * p by omega] at hm3 p3
     have mo : ∀ a, (a + 8 * q < (s.x 31).toNat + 8 * p ∨ (s.x 31).toNat + 8 * p ≤ a) → s3.m a = s2.m a := by
       intro a ha; rw [hm3]; exact Mc_out _ _ _ q (by omega) q (Nat.le_refl _) a ha
-    refine ⟨s3, ((hr1).trans r2).trans (hr3), ?_, ?_, by rw [p3], l2, ?_, ?_, ?_, A2, ?_⟩
+    refine ⟨s3, ((hr1).trans r2).trans (hr3), ?_, ?_, by rw [p3], l2, ?_, ?_, ?_, A2, fun hq0 => ?_, ?_⟩
     · apply hIG s2 s3 I2.1 (hx3 28 (by decide) (by decide) (by decide) (by decide) (by decide))
         (hx3 29 (by decide) (by decide) (by decide) (by decide) (by decide)) b3 hr3.star.w
       intro a ha; apply mo
@@ -92,6 +92,9 @@ theorem defXS {KL : LayW} {C : List J} {f lb p nl q hb E0 : Nat} {IG : St → Pr
     · rw [x83, x82, s2s0]
     · refine HRel_stack R2 (hx3 30 (by decide) (by decide) (by decide) (by decide) (by decide)) (by rw [p3]; omega) ?_
       intro a _ h2; exact mo a (by omega)
+    · rw [hx3 5 (by decide) (by decide) (by decide) (by decide) (by decide), u2 hq0, hm3, p3]
+      have := Mc_dest s2.m (s2.x 31).toNat ((s.x 31).toNat + 8 * p) q (by omega) q (Nat.le_refl _) (q - 1) (by omega)
+      rw [show q - 1 + 1 = q by omega, show q - 1 - (q - 1) = 0 by omega] at this; rw [this]; simp
     · intro a ha
       rw [mo a (Or.inr ha), m2 a (by omega) (fun k hk _ => by rw [h8]; have := (slot_ne k hk).2.2; omega)]
       exact m1 a (by omega) (by omega)
@@ -110,7 +113,7 @@ theorem callXS {KL : LayW} {C : List J} {pc la p nl pa q f hb E0 : Nat} {IG : St
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
     simp only [callS, Option.bind_eq_some_iff] at hS
     obtain ⟨⟨u, H1⟩, hSA, hSd⟩ := hS
-    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, m1⟩ := hA.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSA
+    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hA.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSA
     obtain ⟨o1, o2, o3⟩ := O0
     have sp1 : 16 ≤ (s1.x 31).toNat := hrel_sp R1
     have hpcl : pc + la < C.length := by
@@ -141,12 +144,12 @@ theorem callXS {KL : LayW} {C : List J} {pc la p nl pa q f hb E0 : Nat} {IG : St
     have hret : sj.b + sj.lo (pc + la + 1) < 2 ^ 64 := by rw [jb, b1, wj]; exact hcb s I0.1
     have hSd' : Sd u (sj.x 31).toNat H1 = some (vs, H') := by rw [j31]; exact hSd
     have ja : (sj.x 31).toNat % 8 = 0 := by rw [jx 31 (by decide)]; exact L1.a31
-    obtain ⟨s', st', I', z', p', l', v', e8', R', A', m'⟩ :=
+    obtain ⟨s', st', I', z', p', l', v', e8', R', A', u, m'⟩ :=
       hD.run sj u H1 vs H' (pc + la + 1) Ij (by rw [jx 0 (by decide), z1]) Rj lu hargs htop hE62 hx1 hret L0.lo L0.hi
         (by rw [jb, b1, L0.base]) ja A1 hSd'
     rw [j31, show (s.x 31).toNat - 8 * pa + 8 * pa = (s.x 31).toNat by omega] at p' v' m'
     have x8 : s'.x 8 = s.x 8 := by rw [e8', jx 8 (by decide), e81]
-    refine ⟨s', env1, r1.trans (.head saj stj st'), ⟨I', by rw [x8]; exact I0.2⟩, z', p', l', v', x8, ?_, ag1, R', A', ?_⟩
+    refine ⟨s', env1, r1.trans (.head saj stj st'), ⟨I', by rw [x8]; exact I0.2⟩, z', p', l', v', x8, ?_, ag1, R', A', u, ?_⟩
     · intro k hk
       show s'.m (slotAddr p (s'.x 8).toNat k) = env1 k
       have hk' := slotAddr_ge (T := (s.x 31).toNat) (by omega) o2 hk
