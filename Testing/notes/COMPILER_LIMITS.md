@@ -5,8 +5,14 @@ Made by `Testing/nano/adv/limits.py` (every size 1, 2, 3 .. up to a text of 4 KB
 
 ## 1. The compiler stops itself: status -1, no code
 The limit counts over the WHOLE program, not per function: 35 small functions with one `match` each are too many, also a program with 31 structures, or 16 enums, or 6 structures and 20 nested matches.
-`if`, loops and calls have no such limit. The stop comes after about 0.02 s with less than 13 MB of memory touched, although status -1 means "out of work memory". So the memory is not full; probably a requested size doubles with each
-match or declared type (a guess, the place in the source was not looked for).
+`if`, loops and calls have no such limit. Cause (found by the coordinator, measured here): work memory is used up. Each match or structure makes the compiler go over the program
+once more, and every pass takes a new block of 16 MB that is never freed, though only its first bytes are touched (an enum, an `Option` match and an enum match cost more than one block). So the limit moves with the memory the
+compiler gets; the tables here are for the native shim with 896 MB. Largest number that compiles, one per function or declaration (`nanorun cur.bin`):
+
+| work memory in MB | 512 | 640 | 768 | 896 | 1024 | 1400 | 1900 |
+|---|---|---|---|---|---|---|---|
+| functions with one match on a number | 10 | 18 | 26 | 34 | 42 | 66 | 97 |
+| structures | 6 | 14 | 22 | 30 | 38 | 62 | 93 |
 
 | construct | largest that compiles | one more | Lean on the largest | Lean on one more | bytes of the largest text | |
 |---|---|---|---|---|---|---|

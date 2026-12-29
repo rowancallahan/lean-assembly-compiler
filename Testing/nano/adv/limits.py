@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """limits.py [BYTES] : how much of each construct does the compiler take (text up to BYTES, 4096)?  Every size 1, 2, 3 .. is tried, not only up to the first refusal.  A table: construct, largest that compiles, what happens at one more:
-`refused` (no code, status 0 or 1), `STOP s` (the compiler itself stops with status s, no code), `text` (the text would be too long).  Lean judges the largest one, and the one that is refused or stops (does Lean take it?).  ONLY=REGEXP: some rows.  After `sh prep.sh`."""
+`refused` (no code, status 0 or 1), `STOP s` (the compiler itself stops with status s, no code), `text` (the text would be too long).  The stops are work memory (16 MB per match or type, never freed), so they depend on the memory the shim gives, 896 MB.  Lean judges the largest one, and the one that is refused or stops (does Lean take it?).  ONLY=REGEXP: some rows.  After `sh prep.sh`."""
 import os, re, subprocess, sys
 from multiprocessing import Pool
 from judge import H, W, J, alone, value
