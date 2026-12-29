@@ -196,7 +196,7 @@ def w27 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf × UInt64
   | m + 1, e, q, w, a => if w == 0 then (e, if a == 1 then 1 else 0) else if bget e (4 * q) == 0 then w27 m (w0 e (4 * q) a) (q + 1) (w - 1) 1 else (e, 0)
 /-- **the eraser**: 1 iff z's n nodes from word y on are x's from word i on, when every name from slot b on is read as its value, a `free` as nothing and a pair
 of one as its field; `e`: 4 q the place d of slot q's value (0 not named yet), 4 q + 2 the one place where it may be read (w11), 2 j + 1 the nodes and places to
-come back to, k of them; no CONTINUE in a value (k > 0) -/
+come back to, k of them; no CONTINUE in a value (k > 0), a pair of one only there -/
 def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, x, z, b, i, y, n, k, e => 0
   | m + 1, x, z, b, i, y, n, k, e =>
@@ -218,7 +218,7 @@ def w24 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UI
       let d := bget e (4 * q);
       if (if bget e (4 * q + 2) == y then (if bget z (d - 1) == bget z (y + 2) then 1 else 0) else k0) == 1 then
         w24 m x z b i d 1 (k + 2) (w0 (w0 e (2 * k + 1) (n - 1)) (2 * k + 3) (y + 3)) else 0
-    else if (if c == 6 then q else 0) == 1 then w24 m x z b i (y + 2) n k e
+    else if (if c == 6 then q else 0) == 1 then (if k == 0 then 0 else w24 m x z b i (y + 2) n k e)
     else if (if c == 11 then k else 0) != 0 then 0
     else if w28 8 x z i y l == 1 then w24 m x z b (i + l) (y + l) (n - 1 + w1 z y) k e else 0
 /-- the walk without looking -/

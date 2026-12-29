@@ -21,7 +21,7 @@ result. If one says no, the program is compiled without frees.
 
 | | today | with frees |
 |---|--:|--:|
-| compiler | 695,640 bytes | 714,200 bytes |
+| compiler | 695,640 bytes | 714,272 bytes |
 | self-compile | 2,277 M instructions | +5.8 % |
 | its memory (measured on an earlier base) | 260 MB | 228 MB |
 

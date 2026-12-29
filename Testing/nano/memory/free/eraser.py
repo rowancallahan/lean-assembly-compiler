@@ -20,7 +20,7 @@ GOOD = {
  'two words': (call(pair(A, B)), let(11, 2, pair(A, B), call(loc(11, 2)))),
  'a name in each arm': (ite(A, B, call(A), call(B)), ite(A, B, let(11, 1, A, call(loc(11))), let(12, 1, B, call(loc(12))))),
  'a name in front of CONTINUE': ([11, *call(A)], let(11, 1, A, [11, *call(loc(11))])),
- 'pair of one': ([11, *pair(A, B)], [11, *pair(let(11, 2, pair(A, B), loc(11, 2)))])}
+ 'a pair of one in a value': (call(A), let(11, 1, pair(A), call(loc(11))))}
 BAD = {   # the condition that alone refuses it: trees
  'never used': [(A, let(11, 1, B, A))],
  'used': [(ite(A, B, call(A), B), let(11, 1, A, ite(A, B, call(loc(11)), B))), (ite(A, B, A, A), let(11, 1, A, ite(A, B, loc(11), A))),
@@ -29,6 +29,8 @@ BAD = {   # the condition that alone refuses it: trees
  'old let': [(let(5, 1, B, loc(5)), let(11, 1, loc(5), let(5, 1, B, loc(11))))],
  'only freed': [(B, let(11, 1, A, free(12, 11, B)))],
  'continue': [([11, *A], let(11, 1, [11, *A], loc(11)))],
+ 'pair of one': [([11, *A], pair([11, *A])),
+                 ([11, *pair(A, B)], [11, *pair(let(11, 2, pair(A, B), loc(11, 2)))])],   # the second one would be harmless; the stage never writes it
  'width': [(call(pair(A, B)), let(11, 2, pair(A, B), call(loc(11))))],
  'new slot': [(call(B), let(11, 1, A, let(11, 1, B, call(loc(11))))), (call(pair(A, B), A), let(11, 2, pair(A, B), let(12, 1, A, call(loc(11, 2), loc(12)))))],
  'free': [(call(A), let(11, 2, [9, 10, *loc(3)], call(A))), (call(A), let(11, 1, [9, 10, *loc(3, 2)], call(A))), (call(A), let(11, 1, [9, 10, 1, 3, 1], call(A)))],
@@ -41,6 +43,7 @@ CUT = {   # the condition taken out; a name that is only freed is also never use
  'old let': ('else if c == 5 then (if p < b then 1 else 0)', 'else if c == 5 then (if p < b then 0 else 0)'),
  'only freed': ('(if c == 5 then bget z (y + 4) else 0) == 10 then w11', '(if c == 5 then bget z (y + 4) else 0) == 99 then w11'),
  'continue': ('(if c == 11 then k else 0) != 0', '(if c == 11 then 0 else 0) != 0'),
+ 'pair of one': ('(if k == 0 then 0 else w24 m x z b i (y + 2) n k e)', 'w24 m x z b i (y + 2) n k e'),
  'width': ('if bget z (d - 1) == bget z (y + 2) then 1 else 0', 'if bget z (d - 1) == bget z (y + 2) then 1 else 1'),
  'new slot': ('if bget e (4 * q) == 0 then w27', 'if bget e (4 * q) < 1000 then w27'),
  'free': ('||| (bget z (y + 7) ^^^ 1)) == 0 then', '||| (bget z (y + 7) ^^^ 1)) < 1000 then')}
