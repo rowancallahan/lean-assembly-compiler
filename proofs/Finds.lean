@@ -106,4 +106,96 @@ theorem part_ok {O out} (R : Ours O) (a b : List UInt8) (h0 : 0 ∉ a) (hl : a.l
         (by rw [so _ _ (Nat.le_refl _) (by simp only [OUT, CELLS]; omega)]; exact ho) (by rw [set_other _ _ _ _ (by decide), set_same]; exact i4) (by omega)
         sl
       exact ⟨m', by omega, s3, c3, v3, by rw [d3, r3]; rfl, H3, Near.trans ⟨fun q q1 q2 => W q (by omega) q2, fun q hq => ne q (fun z => hq (by rw [z]; decide)) (fun z => hq (by rw [z]; decide))⟩ N3, o3, g3⟩
+/-- the question for `tree`, as it is put together -/
+theorem packed (w : Mem) (h l z t : List UInt8) (hh : h.length = 8) (hz : z.length = 8) (z0 : z.getD 0 0 = 0) : slice (write (write (write (write w 0 h) 6 l) (6 + l.length) z) (7 + l.length) t) 0 (7 + l.length + t.length) = h.take 6 ++ (l ++ 0 :: t) := by
+  have e1 : slice (write (write (write (write w 0 h) 6 l) (6 + l.length) z) (7 + l.length) t) 0 6 = h.take 6 := by
+    rw [slice_other _ _ _ _ _ (.inl (by omega)), slice_other _ _ _ _ _ (.inl (by omega)), slice_other _ _ _ _ _ (.inl (by omega))]; have := slice_part w 0 0 6 h (by omega); simpa using this
+  have e2 : slice (write (write (write (write w 0 h) 6 l) (6 + l.length) z) (7 + l.length) t) 6 l.length = l := by
+    rw [slice_other _ _ _ _ _ (.inl (by omega)), slice_other _ _ _ _ _ (.inl (by omega)), slice_write]
+  have e3 : slice (write (write (write (write w 0 h) 6 l) (6 + l.length) z) (7 + l.length) t) (6 + l.length) 1 = [0] := by
+    rw [slice_other _ _ _ _ _ (.inl (by omega))]; have := slice_part (write (write w 0 h) 6 l) (6 + l.length) 0 1 z (by omega); rw [Nat.add_zero] at this; rw [this]
+    cases z with | nil => simp at hz | cons a z => have : a = 0 := z0; subst this; rfl
+  rw [show 7 + l.length + t.length = 6 + (l.length + (1 + t.length)) by omega, slice_append, slice_append, slice_append, Nat.zero_add, e1, e2, e3, show 6 + l.length + 1 = 7 + l.length by omega, slice_write]; rfl
+theorem tree_head (y : Bool) (c26 c27 : UInt64) (k room : Nat) (h26 : c26.toNat = k) (h27 : c27.toNat = room) (hk : k < 1000) (hroom : room ≤ 500000) :
+    (word ((if y then (1 : UInt64) else 0) + c26 / 256 * 256 + c26 % 256 * 65536 + c27 / 65536 * 16777216 + c27 / 256 % 256 * 4294967296 + c27 % 256 * 1099511627776)).take 6 = [if y then 1 else 0, (k / 256).toUInt8, k.toUInt8, (room / 65536).toUInt8, (room / 256).toUInt8, room.toUInt8] := by
+  have y0 : ∃ q : Nat, q ≤ 1 ∧ (if y then (1 : UInt64) else 0).toNat = q ∧ q.toUInt8 = if y then 1 else 0 := by cases y; exact ⟨0, by omega, rfl, rfl⟩; exact ⟨1, by omega, rfl, rfl⟩
+  obtain ⟨q, q1, q2, q3⟩ := y0
+  rw [head_word q (k / 256) (k % 256) (room / 65536) (room / 256 % 256) (room % 256) 0 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) _ (by
+    simp only [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_div, UInt64.toNat_mod, h26, h27, q2, UInt64.reduceToNat]; omega)]
+  have md : ∀ m : Nat, (m % 256).toUInt8 = m.toUInt8 := fun m => UInt8.toNat_inj.1 (by simp [Nat.toUInt8])
+  rw [md, md, md, q3]; rfl
+theorem tree_ok {O n s c x out} (R : Ours O) {k room : Nat} {p : Text} {todo : List Text} {t : Option Text} {a b : List UInt8} (H : Holds s.mem c) (hl : slice s.mem TOD (enc (p :: todo)).length = enc (p :: todo)) (ht : slice s.mem TXT (t.getD []).length = t.getD [])
+    (h26 : (c 26).toNat = k) (h27 : (c 27).toNat = room) (h29 : (c 29).toNat = (enc (p :: todo)).length) (g26 : Drive.g x 26 = c 26) (g27 : Drive.g x 27 = c 27) (g29 : Drive.g x 29 = c 29) (hk : k < 1000) (hroom : room ≤ 500000)
+    (hq : (question k room p todo t).length ≤ 2 ^ 20) (hm' : Tree.m (question k room p todo t) = a ++ [0] ++ b) (h0 : 0 ∉ a) (hr : obeys O n s (Drive.tree x (if t.isSome then 1 else 0) (UInt64.ofNat (t.getD []).length) []) = some out) :
+    ∃ m < n, ∃ s2 c2 v2, s2.drawn = s.drawn ∧ Holds s2.mem c2 ∧ Near s.mem c s2.mem c2 ∧
+      if O.program 14 (question k room p todo t) = none then obeys O m s2 (Drive.tell (seen c2 v2) 0 []) = some out else
+        slice s2.mem OUT (a.length + 1 + b.length) = a ++ 0 :: b ∧ obeys O m s2 (goOn (seen c2 v2) c2 a.length b.length) = some out := by
+  have ql : (question k room p todo t).length = 7 + (enc (p :: todo)).length + (t.getD []).length := by simp only [question, List.length_cons, List.length_append]; omega
+  have qe : ∀ hd : List UInt8, hd = [if t.isSome then 1 else 0, (k / 256).toUInt8, k.toUInt8, (room / 65536).toUInt8, (room / 256).toUInt8, room.toUInt8] → hd ++ (enc (p :: todo) ++ 0 :: t.getD []) = question k room p todo t := fun hd h => by rw [h]; rfl
+  unfold Drive.tree at hr; dsimp only at hr
+  rw [g26, g27, g29] at hr
+  generalize hT : t.getD [] = T at *
+  generalize hL : enc (p :: todo) = L at *
+  have nT : (UInt64.ofNat T.length).toNat = T.length := by simp; omega
+  have s1 : (7 + c 29).toNat = 7 + L.length := by rw [UInt64.toNat_add, h29]; show (7 + L.length) % _ = _; omega
+  have s0 : (6 + c 29).toNat = 6 + L.length := by rw [UInt64.toNat_add, h29]; show (6 + L.length) % _ = _; omega
+  have s2 : (7 + c 29 + UInt64.ofNat T.length).toNat = 7 + L.length + T.length := by rw [UInt64.toNat_add, s1, nT]; omega
+  rw [if_neg (by rw [lt64, s2, show UInt64.toNat 1048576 = 2 ^ 20 by decide]; omega), nxt_app, oUT_eq, tOD_eq, tXT_eq, pk_0, cp_b, pk_b, cp_b, run_b, ce_b] at hr
+  simp only [List.cons_append, nil_app'] at hr
+  generalize hW : (if t.isSome then (1 : UInt64) else 0) + c 26 / 256 * 256 + c 26 % 256 * 65536 + c 27 / 65536 * 16777216 + c 27 / 256 % 256 * 4294967296 + c 27 % 256 * 1099511627776 = W at hr
+  have wd := tree_head t.isSome (c 26) (c 27) k room h26 h27 hk hroom
+  rw [hW] at wd
+  have l0 : low 0 = 0 := rfl
+  have l6 : low 6 = 6 := rfl
+  have lD : low 0x1A00000 = TOD := rfl
+  have lX : low 0x1800000 = TXT := rfl
+  have l14 : low 14 = 14 := rfl
+  have a1 : low (c 29) = L.length := by rw [low_of _ (by omega), h29]
+  have a2 : low (6 + c 29) = 6 + L.length := by rw [low_of _ (by omega), s0]
+  have a3 : low (7 + c 29) = 7 + L.length := by rw [low_of _ (by omega), s1]
+  have a4 : low (UInt64.ofNat T.length) = T.length := by rw [low_of _ (by omega), nT]
+  have a5 : low (7 + c 29 + UInt64.ofNat T.length) = 7 + L.length + T.length := by rw [low_of _ (by omega), s2]
+  have wl := word_len
+  generalize hw4 : write (write (write (write s.mem 0 (word W)) 6 L) (6 + L.length) (word 0)) (7 + L.length) T = w4
+  have pk := packed s.mem (word W) L (word 0) T (wl W) (wl 0) rfl
+  rw [hw4, wd, qe _ rfl] at pk
+  have ef : effect O (s.mem, c) [.pk 0 W, .cp 0x1A00000 6 (c 29), .pk (6 + c 29) 0, .cp 0x1800000 (7 + c 29) (UInt64.ofNat T.length), .prog 14 (7 + c 29 + UInt64.ofNat T.length), .ce 30 0] =
+      (write (after w4 (O.program 14 (question k room p todo t))) (CELLS + 240) (word 0), set (ran c (O.program 14 (question k room p todo t))) 30 0) := by
+    simp only [effect, Act.on, l0, l6, lD, lX, l14, a1, a2, a3, a4, a5]
+    rw [slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), hl, slice_other _ _ _ _ _ (.inr (by rw [wl]; simp only [TXT]; omega)), slice_other _ _ _ _ _ (.inr (by simp only [TXT]; omega)), slice_other _ _ _ _ _ (.inr (by rw [wl]; decide)), ht, hw4, pk]; rfl
+  have fine : allFine O (s.mem, c) [.pk 0 W, .cp 0x1A00000 6 (c 29), .pk (6 + c 29) 0, .cp 0x1800000 (7 + c 29) (UInt64.ofNat T.length), .prog 14 (7 + c 29 + UInt64.ofNat T.length), .ce 30 0] :=
+    ⟨.inr (by rw [l0]; decide), fun _ => ⟨.inr (by rw [l6, a1]; simp only [CELLS]; omega), fun _ => ⟨.inr (by rw [a2]; simp only [CELLS]; omega), fun _ => ⟨.inr (by rw [a3, a4]; simp only [CELLS]; omega), fun _ => ⟨by show low 14 ≠ 15; rw [l14]; decide, fun _ => ⟨by show UInt64.toNat 30 < 48; decide, fun _ => trivial⟩⟩⟩⟩⟩⟩
+  have z6 : UInt64.toNat 60000 = 60000 := by simp only [UInt64.reduceToNat]
+  obtain ⟨m, hm, s3, r1, r2, r3⟩ := run_part (d := s.drawn) R _ H fine x 19 0x200000 60000 (by decide) (by omega) (.inr (by decide)) (.inr (.inl (by rw [z6]; decide))) hr
+  have r3 : s3.drawn = s.drawn := r3
+  rw [ef] at r1 r2; dsimp only at r1 r2
+  have H4 : Holds w4 c := by
+    rw [← hw4]; exact (((H.other _ _ (.inr (by rw [wl]; decide))).other _ _ (.inr (by simp only [CELLS]; omega))).other _ _ (.inr (by rw [wl]; simp only [CELLS]; omega))).other _ _ (.inr (by simp only [CELLS]; omega))
+  obtain ⟨-, b2, b3⟩ := after_holds H4 (O.program 14 (question k room p todo t)) (R.short 14 _)
+  have pr := R.tree (question k room p todo t)
+  have N1 : Near s.mem c s3.mem (set (set (ran c (O.program 14 (question k room p todo t))) 30 0) 4 19) := by
+    refine ⟨fun i i1 i2 => ?_, fun i hi => ?_⟩
+    · rw [r2.at i (by omega) i2, write_off _ _ _ _ (by rw [wl]; omega), b2.at i i1 i2, ← hw4, write_off _ _ _ _ (by omega), write_off _ _ _ _ (by rw [wl]; omega), write_off _ _ _ _ (by omega), write_off _ _ _ _ (by rw [wl]; omega)]
+    · rw [set_other _ _ _ _ fun z => hi (by rw [z]; decide), set_other _ _ _ _ fun z => hi (by rw [z]; decide)]
+      cases O.program 14 (question k room p todo t) <;> (rw [ran, set_other _ _ _ _ fun z => hi (by rw [z]; decide), set_other _ _ _ _ fun z => hi (by rw [z]; decide)])
+  cases res : O.program 14 (question k room p todo t) with
+  | none =>
+    rw [res] at r1 N1
+    obtain ⟨r0, r1⟩ := r1
+    rw [m_part _ _ (set_same ..)] at r1; unfold Drive.part at r1; dsimp only at r1
+    rw [if_pos (by rw [g_seen _ _ 0 (by decide), show UInt64.toNat 0 = 0 from rfl, set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), ran, set_other _ _ _ _ (by decide), set_same]; simp)] at r1
+    exact ⟨m, hm, s3, _, _, r3, r0, N1, by rw [if_pos rfl]; exact r1⟩
+  | some o =>
+    rw [res] at r1 r2 b2 b3 N1 pr
+    have oe : o = a ++ 0 :: b := by rw [pr o rfl, hm']; simp
+    have ol : o.length = a.length + 1 + b.length := by rw [oe]; simp; omega
+    have ob := R.short 14 _ _ res
+    have oo : slice s3.mem OUT o.length = o := by
+      rw [slice_congr (w := after w4 (some o)) fun i i1 i2 => by rw [r2.at i (by simp only [OUT] at i1; omega) (.inl (by simp only [OUT, CELLS] at *; omega)), write_off _ _ _ _ (by rw [wl]; simp only [OUT, CELLS] at *; omega)]]; exact b3 o rfl
+    rw [ol, oe] at oo
+    have v0 : slice (write (after w4 (some o)) (CELLS + 240) (word 0)) (UInt64.toNat 0x200000) (UInt64.toNat 60000) = slice s3.mem (OUT + 0) 60000 := by
+      rw [z6]; exact (slice_congr fun i i1 i2 => r2.at i i1 (.inl (Nat.lt_trans i2 (by decide)))).symm
+    obtain ⟨m', hm', s4, c4, v4, d4, H4, N4, o4, g4⟩ := part_ok (n := m) R a b h0 (by omega) a.length 0 (by omega) r1 (set_same ..) (by rw [set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), ran, set_other _ _ _ _ (by decide), set_same])
+      (by rw [set_other _ _ _ _ (by decide), set_other _ _ _ _ (by decide), ran, set_same]; simp; omega) oo (by rw [set_other _ _ _ _ (by decide), set_same]; rfl) (by omega) v0
+    exact ⟨m', by omega, s4, c4, v4, by rw [d4, r3], H4, N1.trans N4, by rw [if_neg (by simp)]; exact ⟨o4, g4⟩⟩
 end Base
