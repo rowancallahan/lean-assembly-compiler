@@ -18,6 +18,7 @@ its value was compared with Lean's (`Testing/nano/memory/needs.py`). Bytes: `B2.
 The rule of 3: each field goes to its own slot, and a read-only list only into a slot that is read-only too. So `let (p, q) := (n, b)` may give `n` away to be written and share `b` to be read, if they are two lists.
 **The identity rule (built with 3's gap):** a structure written out in a `let`, `let q : O := ⟨o.buf, 3⟩` (also `{ buf := o.buf, n := 3 }` and `O.mk o.buf 3`), reaches this check with a call of an identity helper around **each field** (`@b o.buf`), and the parameter of that helper is an owner.
 So in a list of arguments or fields, and as the next state of a loop, the call of a def with one argument that gives back exactly its parameters stands for its argument; the program's own such defs count too. B2.bin 728,584, +1,048 (M); the proof grew by 354 lines (M: 1,249 added, 895 removed).
+On the merge with step B of the code generator (1c2ca5bc, 693,656 bytes) B2.bin is 694,788 bytes: all sharing rules together cost 1,132 there.
 Not covered: `let c := i b` with an own def `i`, one call as the whole value of a `let`, still takes `b` as an owner would. Way out: `let c := b`.
 "Read-only" means a parameter that the def only reads. In the def that made the list, `let q : O := { o with n := 3 }; rdo q 9 + rdo o 9` is still refused: that is 5. Way out: `rdo { o with n := 3 } 9`, or do it in a def with the parameter `o : O`.
 
@@ -28,7 +29,7 @@ as its next state; `rdo { buf := b, n := 1 } 0` and `rdo ⟨b, 1⟩ 0`; a `let` 
 
 With 3 also: a whole structure under a second name, `let p := o; rdo p 0 + rdo o 0` (the front end writes the structure out as a new pair), `{ o with .. }` in a `let`, also twice, nested, or as the state of a loop.
 
-Accepted today already: two readers in one call; readers in readers; loops (nested, swapped, with a self-call that is not last) that carry a read-only list; `match` on numbers around a list; a list next to an `Option` or a `Nat`; an `Option` of a structure with a list.
+Accepted today already: two readers in one call; readers in readers; loops (nested, swapped, with a self-call that is not last) that carry a read-only list; `match` on numbers around a list; a list next to an `Option` or a `Nat`; an `Option` of a structure with a list. Since the dead-arm repair (1c2ca5bc) a `none` of such an `Option`, or a sum value that leaves such a field out, is refused: nano has no list to put in the empty place (`TypSpec.zeroW`). The type is still fine when every value is `some`.
 
 ## Refused for another reason
 
@@ -57,7 +58,7 @@ So the need does not come from these programs. Nobody has put a list into a stru
 * **Code.** The changed stage against the rules, for 1 and 2: 24,000 programs. The stage accepts nothing that the rules forbid and loses nothing that today's compiler accepts (M). It refuses one program that the rules allow:
   a self-call that is not last gets a new list, and the search then makes that parameter an owner (as today). For 4 it also refuses 2 of 9,000.
 * **Proof.** The machine code of an accepted program gives Lean's value, for all that is built here as for everything before (`nano_theorem`, unchanged statement).
-* **As text against Lean** (`share.py`, in the gate's step `own`): 77 attacks refused, through structures, `{ o with .. }`, sums, `Option`, `Nat` and loop states; 73 ordinary programs give Lean's value on RISC-V and ARM. The three planted mistakes are found by 22, 2 and 11 attacks. Two more are aimed at one line each: a read-only slot that takes an owned list (found by 8 attacks), and any call taken for an identity (found by 3).
+* **As text against Lean** (`share.py`, in the gate's step `own`): 77 attacks refused, through structures, `{ o with .. }`, sums, `Option`, `Nat` and loop states; 72 ordinary programs give Lean's value on RISC-V and ARM. The three planted mistakes are found by 22, 2 and 11 attacks. Two more are aimed at one line each: a read-only slot that takes an owned list (found by 8 attacks), and any call taken for an identity (found by 3).
   With 3: 240,000 random programs, 8,881 accepted, 0 wrong. With the identity rule, and identity calls put into the random programs: 240,000, 12,530 accepted (828 only by this rule), 0 wrong; without the write check 7,066 of 71,787 wrong.
 * 5 and 6 are more delicate than the others. In 5 the owner must keep still while the second name is in use. In 6 the caller must know which of its lists came back. 5 is in the random test, 6 is not.
 

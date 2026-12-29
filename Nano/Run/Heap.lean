@@ -145,7 +145,7 @@ theorem bpush_runK {C : List J} {pc tgt : Nat} (s : St) (hC : At C pc (bpushT tg
       s'.m = upd (upd s.m ((s.m ((s.x 31).toNat + 8)).toNat + 16 + 8 * (s.m (s.m ((s.x 31).toNat + 8)).toNat).toNat)
                   (s.m (s.x 31).toNat))
               (s.m ((s.x 31).toNat + 8)).toNat ((s.m (s.m ((s.x 31).toNat + 8)).toNat) + 1) ∧
-      (s'.x 31).toNat = (s.x 31).toNat + 8 ∧ s'.b = s.b ∧
+      (s'.x 31).toNat = (s.x 31).toNat + 8 ∧ s'.b = s.b ∧ s'.x 5 = s.m ((s.x 31).toNat + 8) ∧
       (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 31 → s'.x r = s.x r) := by
   have hs : ∀ i, i < 12 → C[pc + i]? = (bpushT tgt pc)[i]? := fun i hi => hC i (by simp [bpushT]; omega)
   have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega); have h3 := hs 3 (by omega)
@@ -192,7 +192,7 @@ theorem bset_runK {C : List J} {pc : Nat} (s : St) (hC : At C pc bsetT)
       s'.m = (if (s.m ((s.x 31).toNat + 8)).toNat < (s.m (s.m ((s.x 31).toNat + 16)).toNat).toNat
               then upd s.m ((s.m ((s.x 31).toNat + 16)).toNat + 16 + 8 * (s.m ((s.x 31).toNat + 8)).toNat) (s.m (s.x 31).toNat)
               else s.m) ∧
-      (s'.x 31).toNat = (s.x 31).toNat + 16 ∧ s'.b = s.b ∧
+      (s'.x 31).toNat = (s.x 31).toNat + 16 ∧ s'.b = s.b ∧ s'.x 5 = s.m ((s.x 31).toNat + 16) ∧
       (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s'.x r = s.x r) := by
   have hs : ∀ i, i < 9 → C[pc + i]? = bsetT[i]? := fun i hi => hC i (by simp [bsetT]; omega)
   have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega); have h3 := hs 3 (by omega)

@@ -13,7 +13,7 @@ INS=[[],[1],[3,4],[200,100,7],[0,0,0,0],[9,8,7,6,5]]
 BOOL="Bool | false true | UInt64 | undefined\n"   # the first row if the text says `Bool`, `true` or `false`, or has a comparison as a value
 def records(s,b=False):
     """the type records (Nano/Expr/TypeRec.lean) read off the program TEXT: the proof only starts at the words of the types stage.  b: with the row of `Bool`"""
-    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=[]; U="UInt64"; sh={U:U,"Bool":U,"Buf":"Buf","List UInt8":"List UInt8"}; opt=re.search(r"(?<![\w.])(Option|none|some)(?![\w'])",s)
+    s=re.sub(r"--.*","",re.sub(r"/-.*?-/","",s,flags=re.S)); o=[]; U="UInt64"; sh={U:U,"Bool":U,"Buf":"Buf","Nat":"Nat","List UInt8":"List UInt8"}; opt=re.search(r"(?<![\w.])(Option|none|some)(?![\w'])",s)
     TY=r"(?:Option\s+)?(?:List\s+UInt8|\w[\w']*)"; one=lambda t: " ".join(t.split())
     def pairs(l):
         t=l[-1]

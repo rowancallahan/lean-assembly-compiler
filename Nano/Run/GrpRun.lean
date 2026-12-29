@@ -138,10 +138,10 @@ theorem grpJ_srun {KL : LayW} {C : List J} {p nl : Nat} {env : Env} (hp : p ≤ 
     At C pc (grpJ p ws) → s.x 0 = 0 → (∀ w ∈ ws, pwOk nl w) → ws.length ≤ 250 → Frame p nl s env → (s.x 8).toNat < 2 ^ 62 →
     (s.x 31).toNat + 8 * ws.length + 8 * (nl - p) ≤ (s.x 8).toNat → (∀ k, k < nl → wok KL (CallProbe.slotAddr p k (s.x 8).toNat)) →
     (∀ j, j < ws.length → wok KL ((s.x 31).toNat + 8 * j)) →
-    ∃ s', SStarX KL C (pc, s) (pc + (grpJ p ws).length, s') ∧ (∀ i, i ≠ 5 → s'.x i = s.x i) ∧ s'.b = s.b ∧
+    ∃ s', SStarX KL C (pc, s) (pc + (grpJ p ws).length, s') ∧ (∀ i, i ≠ 5 → s'.x i = s.x i) ∧ ((ws = [] → s.x 5 = s.m (s.x 31).toNat) → s'.x 5 = s'.m (s.x 31).toNat) ∧ s'.b = s.b ∧
       (∀ i, i < ws.length → s'.m ((s.x 31).toNat + 8 * (ws.length - 1 - i)) = (ws.map (pwV env)).getD i 0) ∧
       (∀ a, (a < (s.x 31).toNat ∨ (s.x 31).toNat + 8 * ws.length ≤ a) → s'.m a = s.m a)
-  | [], pc, s, _, _, _, _, _, _, _, _, _ => ⟨s, .refl _, fun _ _ => rfl, rfl, fun i hi => absurd hi (by simp), fun _ _ => rfl⟩
+  | [], pc, s, _, _, _, _, _, _, _, _, _ => ⟨s, .refl _, fun _ _ => rfl, fun h => h rfl, rfl, fun i hi => absurd hi (by simp), fun _ _ => rfl⟩
   | w :: ws, pc, s, hC, hx0, ok, hl, F, h8, hh, hw, hs => by
     simp only [List.length_cons] at hl hh hs ⊢
     obtain ⟨c1, c2, c3⟩ := At.mid (l1 := pwJ p w) hC
@@ -162,17 +162,19 @@ theorem grpJ_srun {KL : LayW} {C : List J} {p nl : Nat} {env : Env} (hp : p ≤ 
     have F2 : Frame p nl s2 env := fun k hk => by
       show upd s1.m _ _ (slotAddr p (s1.x 8).toNat k) = env k
       rw [e8, m1, upd_other _ _ (by have := hge k hk; omega)]; exact F k hk
-    obtain ⟨s3, r3, x3, b3, v3, o3⟩ := grpJ_srun (KL := KL) (env := env) hp hnl ws _ s2 c3 (by show s1.x 0 = 0; rw [x1]; simpa [upd] using hx0)
+    obtain ⟨s3, r3, x3, t3, b3, v3, o3⟩ := grpJ_srun (KL := KL) (env := env) hp hnl ws _ s2 c3 (by show s1.x 0 = 0; rw [x1]; simpa [upd] using hx0)
       (fun x hx => ok x (by simp [hx])) (by omega) F2 (by show (s1.x 8).toNat < _; rw [e8]; exact h8)
       (by show (s1.x 31).toNat + _ + _ ≤ (s1.x 8).toNat; rw [e31, e8]; omega) (by show ∀ k, k < nl → wok KL (CallProbe.slotAddr p k (s1.x 8).toNat); rw [e8]; exact hw)
       (by show ∀ j, j < ws.length → wok KL ((s1.x 31).toNat + 8 * j); rw [e31]; exact fun j hj => hs j (by omega))
     have e31' : s2.x 31 = s.x 31 := e31
     rw [e31'] at v3 o3
-    refine ⟨s3, ?_, fun i hi => by rw [x3 i hi]; show s1.x i = _; rw [x1]; exact upd_other _ _ hi, by rw [b3]; exact b1, fun i hi => ?_, fun a ha => ?_⟩
+    refine ⟨s3, ?_, fun i hi => by rw [x3 i hi]; show s1.x i = _; rw [x1]; exact upd_other _ _ hi, fun _ => ?_, by rw [b3]; exact b1, fun i hi => ?_, fun a ha => ?_⟩
     · have := (r1.trans r2).trans r3
       rw [show pc + (grpJ p (w :: ws)).length = pc + (pwJ p w).length + [J.sd 5 31 (8 * (ws.length : Int))].length + (grpJ p ws).length by
         simp [grpJ]; omega]
       exact this
+    · rw [e31'] at t3
+      exact t3 fun hn => by subst hn; show s1.x 5 = upd s1.m _ _ _; rw [e5]; simp [upd_same]
     · rcases i with _ | i
       · rw [o3 _ (by omega)]
         show upd s1.m _ _ _ = _
@@ -234,7 +236,7 @@ theorem grpX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
       simp only [CallProbe.step, h1, e30, e31]
       rw [ite_eq_left (by omega)]; congr 2
     have a31 := L0.a31; have a8 := L0.top
-    obtain ⟨s', r, hx, hb', hv, ho⟩ := grpJ_srun (KL := KL) (env := env) (p := p) (nl := nl) o2 hnl ws (pc + 3) (grpS s ws.length) h3
+    obtain ⟨s', r, hx, ht, hb', hv, ho⟩ := grpJ_srun (KL := KL) (env := env) (p := p) (nl := nl) o2 hnl ws (pc + 3) (grpS s ws.length) h3
       (by rw [grpS_x _ _ (by decide)]; exact z0) ok hl (fun k hk => by show s.m (slotAddr p ((grpS s ws.length).x 8).toNat k) = _; rw [e8]; exact F0 k hk)
       (by rw [e8]; omega) (by rw [e31, e8]; omega) (by rw [e8]; exact fun k hk => slot_wok L0 hO (by omega) (by omega) hk)
       (fun j hj => by rw [e31]; exact L0.wok (by omega) (by omega) (by omega))
@@ -243,7 +245,7 @@ theorem grpX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
     have x' : ∀ i, i ≠ 5 → i ≠ 31 → s'.x i = s.x i := fun i h1 h2 => by rw [hx i h1, grpS_x _ _ h2]
     have m' : ∀ a, (a < (s.x 31).toNat - 8 * ws.length ∨ (s.x 31).toNat ≤ a) → s'.m a = s.m a := fun a ha => ho a (by omega)
     refine ⟨s', env, ?_, ?_, by rw [x' 0 (by decide) (by decide), z0], by rw [hx 31 (by decide), e31], by simp, ?_,
-      x' 8 (by decide) (by decide), ?_, fun _ _ => rfl, ?_, A0, ?_⟩
+      x' 8 (by decide) (by decide), ?_, fun _ _ => rfl, ?_, A0, fun _ => by rw [ht (fun q => absurd q hne), hx 31 (by decide)], ?_⟩
     · have e : grpL ws = 3 + (grpJ p ws).length := by
         rw [← grpT_len p ws pc]; simp [grpT, hne]; omega
       rw [e, ← Nat.add_assoc]; exact R

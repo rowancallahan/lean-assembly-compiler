@@ -51,10 +51,12 @@ theorem popG_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ w d, k0
     have := slotOff_rng (p := p) (k := k0 + w) (by omega) hnl hp
     intro i hi; simp [popSlot] at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW] <;> omega
 theorem popN_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) (w : Nat) (h : k0 + w ≤ nl) : GL (popN p k0 w) := by
-  unfold popN; split
+  rcases w with _ | w
   · exact GL.nil
-  · refine GL.app (popG_good p nl k0 hnl hp w 0 h (by omega)) ?_
-    intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
+  have r := slotOff_rng (p := p) (k := k0 + w) (by omega) hnl hp
+  refine GL.app (a := [_]) ?_ (GL.app (popG_good p nl k0 hnl hp w 1 (by omega) (by omega)) ?_)
+  · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
+  · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
 theorem localT_good (tgt p nl : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ k q w, k + w ≤ nl → GL (localT tgt p k q w)
   | _, _, 0, _ => GL.nil
@@ -69,6 +71,12 @@ theorem copy_good (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ k, k ≤ q →
     refine GL.app (copy_good p q hp hq k (by omega)) ?_
     intro i hi; simp [copyJ] at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW] <;> omega
 
+theorem copyS_good (p q : Nat) (hp : p < 251) (hq : q < 251) : GL (copyS p q) := by
+  rcases q with _ | q
+  · exact GL.nil
+  refine GL.app (copy_good p (q + 1) hp hq q (by omega)) ?_
+  intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
+
 theorem bnewT_good (tgt q κ : Nat) : GL (bnewT tgt q κ) := by
   unfold bnewT
   refine GL.app (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (GL.app (liT_good 6 _ (by omega))
@@ -80,7 +88,7 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
   unfold primT
   repeat' split
   all_goals first
-    | exact push_good _ _ (by omega)
+    | exact GL.app (a := [_]) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (push_good _ _ (by omega))
     | exact bnewT_good _ _ _
     | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
@@ -91,7 +99,7 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
     | (intro i hi; simp [rdT, bsizeT] at hi
        rcases hi with h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
     | (intro i hi; simp [bsizeT] at hi
-       rcases hi with h | h | h <;> subst h <;> simp [GoodX, GoodW])
+       rcases hi with h | h <;> subst h <;> simp [GoodX, GoodW])
 
 
 theorem brHd_good (c lt : Nat) : GL (brHd c lt) := by
@@ -100,10 +108,9 @@ theorem brHd_good (c lt : Nat) : GL (brHd c lt) := by
 
 theorem rightT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) (b : Nd) (z : Nat) (hz : z = 8 ∨ z = 16) (l : List J)
     (sc : ScV K b) (hl : GL l) : GL (rightT K.p b z l) := by
-  have ht : GL ([J.ld 5 31 0] ++ (if z = 16 then [J.addi 31 31 8] else [])) := by
+  have ht : GL (if z = 16 then [J.addi 31 31 8] else []) := by
     intro i hi; rcases hz with rfl | rfl <;> simp at hi
-    · subst hi; simp [GoodX, GoodW]
-    · rcases hi with rfl | rfl <;> simp [GoodX, GoodW]
+    subst hi; simp [GoodX, GoodW]
   unfold rightT
   cases h : leafJ K.p b with
   | none =>
@@ -111,7 +118,6 @@ theorem rightT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) (b : Nd) (z 
     intro i hi; simp [popT] at hi
     rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
   | some lf =>
-    simp only [List.append_assoc]
     refine GL.app ?_ ht
     unfold leafJ at h
     split at h
@@ -215,7 +221,7 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     unfold relT; split
     · refine GL.app (GL.app (by simpa [pushA] using push_good 30 ((1 : Int) - ((h : Int) + 2)) (by omega)) g) ?_
       intro i hi; simp [restT] at hi
-      rcases hi with h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
+      rcases hi with h | h | h | h <;> subst h <;> simp [GoodX, GoodW]
     · exact g
   | .loop z s, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
@@ -279,7 +285,7 @@ theorem defT_good (S : SC) (e : Nd) (f q : Nat) (hnl : S.nl < 251) (hp : S.p ≤
     (sc : ScV S e) (op' : OpV e) : GL (defT S e f q) := by
   unfold defT proA epi
   refine GL.app (GL.app ?_
-    (tm_good S hnl hp e _ sc op')) (GL.app ?_ (GL.app (copy_good S.p q (by omega) hq q (Nat.le_refl _)) ?_))
+    (tm_good S hnl hp e _ sc op')) (GL.app ?_ (GL.app (copyS_good S.p q (by omega) hq) ?_))
   · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
   · intro i hi; simp at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW]
   · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega

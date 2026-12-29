@@ -531,7 +531,7 @@ theorem lstA_len {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ cs 
     ∀ ds F es0 F' es', OwnSpec.lstA oc cs ds F es0 = some (F', es') → es'.length = es0.length + ks.length
   | _, _, _, .nil, ds, F, es0, F', es', h => by
     simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; simp
-  | _, _, _, .cons (n := n) hn hr, ds, F, es0, F', es', h => by
+  | _, _, _, .cons (n := n) hn hr _, ds, F, es0, F', es', h => by
     by_cases hp : ∃ cs, n = ParSpec.Nd.pair cs
     · obtain ⟨cs, rfl⟩ := hp
       rw [OwnSpec.lstA_pair] at h
@@ -1264,18 +1264,25 @@ theorem okAll_idx {ds : Option (List Nat)} {F : List Bool} : ∀ {o : Nat} {es :
     have := okAll_idx h.2 i e he; rwa [show o + 1 + i = o + (i + 1) by omega] at this
 
 /-- argument lists: the list analogue of `NodeOK`, with the destination checks each entry passed -/
-def LstOK (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (cs : List ParSpec.Nd) : Prop :=
-    ∀ {Γ ks ds F F1 es0 esA env ew σ sp H vs H'}, TyL D Γ cs ks → OwnSpec.lstA oc cs ds F es0 = some (F1, esA) →
+def ClaimOK (K : SC) (oc : OwnSpec.Cx) (T : List (Option Kd) → List Kd → Prop) (cs : List ParSpec.Nd)
+    (E : List W → Except Stop (List W)) (S : SemW) : Prop :=
+    ∀ {Γ ks ds F F1 es0 esA env ew σ sp H vs H'}, T Γ ks → OwnSpec.lstA oc cs ds F es0 = some (F1, esA) →
     EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top → R2 oc.K F →
-    svL K cs ew sp H = some (vs, H') →
-    ∃ σ' v esN, esA = es0 ++ esN ∧ evL cx cs env = .ok v ∧ AHeap K.hb K.κ H' σ' ∧ ResI σ' oc.K F1 Γ env ew esN v vs ∧
+    S ew sp H = some (vs, H') →
+    ∃ σ' v esN, esA = es0 ++ esN ∧ E env = .ok v ∧ AHeap K.hb K.κ H' σ' ∧ ResI σ' oc.K F1 Γ env ew esN v vs ∧
       EnvI σ' oc.K F1 Γ env ew ∧ Ch σ σ' Γ F F1 env ew ∧ Mono F F1 ∧ H'.top % 8 = 0 ∧ K.hb ≤ H'.top ∧
       Src σ Γ F F1 env ew esN v vs ∧ (∀ x ∈ esN, x ≤ 1 ∨ 4 ≤ x) ∧ Grow σ σ' ∧
       ∀ i e, esN[i]? = some e → ∃ G, OwnSpec.ok1 G e (OwnSpec.dest ds (es0.length + i)) = true
+def LstOK (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (cs : List ParSpec.Nd) : Prop :=
+  ClaimOK K oc (fun Γ ks => TyL D Γ cs ks) cs (evL cx cs) (svL K cs)
+/-- one item of a list -/
+def ItemOK (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (n : ParSpec.Nd) : Prop :=
+  ClaimOK K oc (fun Γ ks => TyN D Γ none n ks) [n] (fun env => val (ev cx n env)) (sv K n)
 
 /-- **argument lists** -/
-theorem lst_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
-    (hW : RsX cx K oc D) : ∀ (cs : List ParSpec.Nd), (∀ n ∈ flat oc.ids cs, NodeOK cx K oc D n) → LstOK cx K oc D cs := by
+theorem lst_ok2 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
+    (hW : RsX cx K oc D) : (∀ cs, (∀ n ∈ flat oc.ids cs, NodeOK cx K oc D n) → LstOK cx K oc D cs) ∧
+    ∀ n, (∀ m ∈ flat oc.ids [n], NodeOK cx K oc D m) → ItemOK cx K oc D n := by
   refine flat_ind ?_ ?_ ?_ ?_ ?_
   · intro Γ ks ds F F1 es0 esA env ew σ sp H vs H' _ hl hE hA h8 hb _ hs
     simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
@@ -1283,17 +1290,16 @@ theorem lst_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK 
     exact ⟨σ, [], [], by simp, rfl, hA, trivial, hE, Ch.refl _ _ _ _ _, Mono.refl _, h8, hb, trivial, by simp, Grow.refl _, by simp⟩
   · intro n r _ hn ih Γ ks ds F F1 es0 esA env ew σ sp H vs H' hT hl hE hA h8 hb hr hs
     cases hT with
-    | cons tn tr =>
+    | cons tn tr _ =>
       rw [OwnSpec.lstA_split] at hl
       obtain ⟨x, hcn, hl⟩ := Option.bind_eq_some_iff.1 hl
       simp only [svL, pairS, Option.bind_eq_some_iff] at hs
       obtain ⟨⟨u1, H1⟩, hs1, ⟨u2, H2⟩, hs2, he⟩ := hs
       simp only [Option.some.injEq, Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
       obtain ⟨σ1, v1, es1, hes1, evn, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1, hok⟩ :=
-        hn (.cons tn .nil) hcn hE hA h8 hb hr (by rw [svL_one]; exact hs1)
+        hn tn hcn hE hA h8 hb hr hs1
       obtain ⟨σ2, v2, esR, hesA, evr, hA2, hR2, hE2, hCh2, hM2, h82, hb2, hS2, hsh2, hG2, hok2⟩ :=
-        ih tr hl hE1 hA1 h81 hb1 (hr.keep (lstA_keepT hK2 hW (.cons tn .nil) _ _ _ _ _ hcn).1) hs2
-      rw [evL_one] at evn
+        ih tr hl hE1 hA1 h81 hb1 (hr.keep (item_keep hK2 hW tn hcn).1) hs2
       have ln1 := hR1.len
       refine ⟨σ2, v1 ++ v2, es1 ++ esR, by rw [hesA, hes1, List.append_assoc], ?_, hA2, ?_, hE2,
         Ch.trans hCh1 hCh2 hM1 hM2, hM1.trans hM2, h82, hb2, ?_, ?_, hG1.trans hG2, ?_⟩
@@ -1311,22 +1317,18 @@ theorem lst_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK 
           refine ⟨G, ?_⟩; rwa [hes1, List.length_append, Nat.add_assoc, Nat.add_sub_cancel' hi] at hG
   · intro cs ih Γ ks ds F F1 es0 esA env ew σ sp H vs H' hT hl hE hA h8 hb hr hs
     cases hT with
-    | cons tn tr =>
-    cases tn with
     | pair tl =>
-      rw [svL_one, sv] at hs
+      rw [sv] at hs
       rw [OwnSpec.lstA_pair] at hl
       obtain ⟨x, hx, hl⟩ := Option.bind_eq_some_iff.1 hl
       simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
       obtain ⟨σ1, v, esN, h1, evl, h2⟩ := ih tl hx hE hA h8 hb hr hs
-      exact ⟨σ1, v, esN, h1, by rw [evL_one]; simp [ev, evl, val, bind, Except.bind, pure, Except.pure], h2⟩
+      exact ⟨σ1, v, esN, h1, by simp [ev, evl, val, bind, Except.bind, pure, Except.pure], h2⟩
   · intro i as hi _ ih Γ ks ds F F1 es0 esA env ew σ sp H vs H' hT hl hE hA h8 hb hr hs
     cases hT with
-    | cons tn tr =>
-    cases tn with
     | call tl hd =>
       obtain ⟨⟨f, hf, hfa⟩, hrun⟩ := hW.id _ _ _ (by simp only [OwnSpec.idc, Bool.and_eq_true] at hi; exact hi.2) hd
-      rw [svL_one, sv] at hs
+      rw [sv] at hs
       simp only [callS, Option.bind_eq_some_iff] at hs
       obtain ⟨⟨ua, H1⟩, hs, hg⟩ := hs
       rw [OwnSpec.lstA_id _ hi] at hl
@@ -1336,21 +1338,21 @@ theorem lst_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK 
       have hk := (evL_ok hC tl env hE.ty).2 v evl
       have he := (hrun ua (by rw [← hR1.len.2, ← hk, kOf_length])).1 _ _ _ hg
       simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-      exact ⟨σ1, v, esN, h1, by rw [evL_one]; simp [ev, evl, hf, hfa v hk, val, bind, Except.bind, pure, Except.pure], hA1, hR1, h2⟩
-  · intro n hp hi hN Γ ks ds F F1 es0 esA env ew σ sp H vs H' hT hl hE hA h8 hb hr hs
-    cases hT with
-    | cons tn tr =>
-      rw [OwnSpec.lstA_cons _ hp hi] at hl
-      obtain ⟨x, hcn, hl⟩ := Option.bind_eq_some_iff.1 hl
-      split at hl
-      · rename_i hok
-        simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
-        rw [svL_one] at hs
-        obtain ⟨σ1, v1, evn, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1⟩ :=
-          hN hC hK2 Γ _ F _ _ env ew σ sp H vs H' tn hcn hE hA h8 hb hr hs
-        exact ⟨σ1, v1, x.2, rfl, by rw [evL_one, evn]; rfl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1,
-          fun i e he => ⟨_, okAll_idx hok i e he⟩⟩
-      · cases hl
+      exact ⟨σ1, v, esN, h1, by simp [ev, evl, hf, hfa v hk, val, bind, Except.bind, pure, Except.pure], hA1, hR1, h2⟩
+  · intro n hp hi hN Γ ks ds F F1 es0 esA env ew σ sp H vs H' tn hl hE hA h8 hb hr hs
+    rw [OwnSpec.lstA_cons _ hp hi] at hl
+    obtain ⟨x, hcn, hl⟩ := Option.bind_eq_some_iff.1 hl
+    split at hl
+    · rename_i hok
+      simp only [OwnSpec.lstA, Option.some.injEq, Prod.mk.injEq] at hl; obtain ⟨rfl, rfl⟩ := hl
+      obtain ⟨σ1, v1, evn, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1⟩ :=
+        hN hC hK2 Γ _ F _ _ env ew σ sp H vs H' tn hcn hE hA h8 hb hr hs
+      exact ⟨σ1, v1, x.2, rfl, by simp only [evn]; rfl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1,
+        fun i e he => ⟨_, okAll_idx hok i e he⟩⟩
+    · cases hl
+
+theorem lst_ok (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
+    (hW : RsX cx K oc D) : ∀ cs, (∀ n ∈ flat oc.ids cs, NodeOK cx K oc D n) → LstOK cx K oc D cs := (lst_ok2 cx K oc D hC hK2 hW).1
 
 /-! ## PAIR: `fin none` is the transfer `tr` -/
 

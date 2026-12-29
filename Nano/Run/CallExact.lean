@@ -42,24 +42,37 @@ theorem u_tail' (p q : Nat) :
   apply UInt64.toNat.inj; rw [iu_toNat]
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq, g_16]; omega
 
+/-- the copy from word j on: the last word is in t0 -/
+def copyZ (p q j : Nat) : List J := if j < q then copyR p q j (q - 1 - j) ++ [.sd 5 8 (8 * (p : Int) + 16 - 8 * ((q - 1 + 1 : Nat) : Int))] else []
+
 theorem g29_exact (p q : Nat) (hp : p < 251) (hq : q < 251) : ∀ (n j : Nat) (o : Buf), j ≤ q → q - j + 1 ≤ n →
-    g29 n p.toUInt64 q.toUInt64 j.toUInt64 o = o ++ (copyR p q j (q - j) ++ epiTail p q).map encG
+    g29 n p.toUInt64 q.toUInt64 j.toUInt64 o = o ++ (copyZ p q j ++ epiTail p q).map encG
   | 0, j, o, _, h => by omega
   | n + 1, j, o, hj, hn => by
-    by_cases hlt : j < q
-    · have hl : j.toUInt64 < q.toUInt64 := by rw [UInt64.lt_iff_toNat_lt]; simp [Nat.toUInt64]; omega
-      simp only [g29, hl, ite_true]
-      have e : j.toUInt64 + 1 = (j + 1).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
-      rw [e, g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
-      rw [show q - j = (q - (j + 1)) + 1 by omega]
-      simp [copyR, copyJ, encG, g83, bpush, u_ld q j hlt]
+    have e : j.toUInt64 + 1 = (j + 1).toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
+    have lt : ∀ a : Nat, a ≤ 251 → (a.toUInt64 < q.toUInt64 ↔ a < q) := fun a ha => by
+      rw [UInt64.lt_iff_toNat_lt]; simp [Nat.toUInt64]; omega
+    simp only [g29]; rw [e]
+    by_cases h2 : j + 1 < q
+    · rw [ite_eq_left ((lt _ (by omega)).2 h2), g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
+      rw [copyZ, copyZ, ite_eq_left h2, ite_eq_left (show j < q by omega), show q - 1 - j = (q - 1 - (j + 1)) + 1 by omega]
+      simp [copyR, copyJ, encG, g83, bpush, u_ld q j (by omega)]
       rw [u_sd' p j]
-    · have : j = q := by omega
-      subst this
-      simp [g29, copyR, epiTail, encG, g83, bpush, g10, g2]
-      rw [u_tail' p j]
-      have i0 : iu 0 = 0 := by decide
-      simp [i0]
+    · rw [ite_eq_right (fun h => h2 ((lt _ (by omega)).1 h))]
+      by_cases hlt : j < q
+      · rw [ite_eq_left ((lt _ (by omega)).2 hlt), g29_exact p q hp hq n (j + 1) _ (by omega) (by omega)]
+        obtain rfl : q = j + 1 := by omega
+        simp [copyZ, copyR, encG, g83, bpush]
+        rw [u_sd' p j]
+      · obtain rfl : j = q := by omega
+        rw [ite_eq_right (fun h => hlt ((lt _ (by omega)).1 h))]
+        simp [copyZ, epiTail, encG, g83, bpush, g10, g2]
+        rw [u_tail' p j]
+        have i0 : iu 0 = 0 := by decide
+        simp [i0]
+
+theorem copyZ_eq (p q : Nat) : copyZ p q 0 = copyS p q := by
+  cases q <;> simp [copyZ, copyS, copy_eq_copyR]
 
 /-- the whole epilogue as emitted by g37 (`g29 512 p q 0` after the two loads of ra/s0) -/
 theorem epi_exact (o : Buf) (p q : Nat) (hp : p < 251) (hq : q < 251) :
@@ -67,8 +80,8 @@ theorem epi_exact (o : Buf) (p q : Nat) (hp : p < 251) (hq : q < 251) :
   have h := g29_exact p q hp hq 512 0 (g83 (g83 o (g11 14 8 8)) (g11 15 8 0)) (by omega) (by omega)
   have e0 : (0 : Nat).toUInt64 = 0 := rfl
   rw [e0] at h
-  rw [h, show epi p q = [.ld 14 8 8, .ld 15 8 0] ++ (copyR p q 0 q ++ epiTail p q) by
-    simp [epi, epiTail, copy_eq_copyR]]
+  rw [h, show epi p q = [.ld 14 8 8, .ld 15 8 0] ++ (copyZ p q 0 ++ epiTail p q) by
+    simp [epi, epiTail, copyZ_eq]]
   have i8 : iu 8 = 8 := by decide
   have i0 : iu 0 = 0 := by decide
   simp [encG, g83, bpush, i8, i0]

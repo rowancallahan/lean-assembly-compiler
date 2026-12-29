@@ -172,12 +172,4 @@ theorem ok_590 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
   den_unfold
   den
 
-theorem ok_591 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 591) :
-    Spec591 inp (defMean inp κC ms PC.d591) := by
-  intro a0 a1
-  refine defMean_den (C.g31 a0 a1) PC.b591 ([.b a0, .w a1] ++ List.replicate 3 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b591
-  den_unfold
-  den
-
 end Cert

@@ -117,14 +117,10 @@ def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7
 /-- the type words, the value of variable `n` and the splitting of variable `n`, for a type code -/
 def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if c = 2 then [36] else if c = 3 then [37, 38] else if c = 4 then [35] else [3]
 def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.val | none => n
-/-- the words of a value with `( @ ( 0 ) )` for every name in it (`b`: inside a name) -/
-def zer : Bool → W → W
-  | _, [] => []
-  | true, [_] => []
-  | true, w :: c :: r => if w = 0 then zer false (c :: r) else zer true r
-  | false, w :: r => if w = H then ctrW 0 ++ zer true r else w :: zer false r
-/-- a value of type `c` whose numbers are all 0.  A structure with a `Buf` gets a 0 there too: the parser refuses it where the type is known, and nothing can read it elsewhere -/
-def zeroW (ss : List S) (c : Nat) : W := zer false (match row ss c with | some s => s.val | none => [H, 0])
+/-- a value of type `c` whose numbers are all 0, from the type's words: `( @ ( 0 ) )` for `UInt64`, `( & ( 0 ) )` for `Nat`, `,` for `×`.  EACH 0 HAS ITS DECLARED TYPE: without a type at the `let` the parser takes a field's
+type from this value.  `Buf` and `List UInt8` have no such value: nothing stands there, and the parser refuses the program -/
+def zeroW (ss : List S) (c : Nat) : W := (tyW ss c).flatMap fun w =>
+  if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
 def splitW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.split | none => []
 
 /-- a structure from its fields (name, type code) -/

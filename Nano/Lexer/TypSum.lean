@@ -1,5 +1,5 @@
 /- Nano/Lexer/TypSum: types whose constructors have fields in the types stage: where the fields of a constructor stand (`t372`), and the words of
-a value around them (`t373` to `t376`, Typ.lean, against `zer`, `conA`, `conZ`, TypSpec.lean). -/
+a value around them (`t373` to `t376`, Typ.lean, against `zeroW`, `conA`, `conZ`, TypSpec.lean). -/
 import Nano.Lexer.TypPart
 namespace TypSound
 open C DsSpec TypSpec
@@ -104,47 +104,24 @@ theorem t314_ok {k : Nat} (hk : k ≤ 62) (o : W) : t314 (UInt64.ofNat k) o = o 
 theorem t315_ok {k : Nat} (hk : k ≤ 62) (o : W) : t315 (UInt64.ofNat k) o = o ++ ctrW k := by
   have : ∀ o : W, t260 6 211114822736902 o = o ++ ([6] ++ UID ++ [6]) := fun o => by simp [t260, bpush]; decide
   simp [t315, this, t314_ok hk, ctrW, bpush, UID]
-theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt64) (z : Bool) (o : W), ws.length < n → At u a.toNat ws → b.toNat = a.toNat + ws.length →
-    t373 n u a b (if z then 1 else 0) o = o ++ zer z ws
-  | [], n + 1, a, b, z, o, _, _, hb => by
+theorem t373_ok (hu : u.length < 33554432) : ∀ (ws : W) (n : Nat) (a b : UInt64) (o : W), ws.length < n → At u a.toNat ws → b.toNat = a.toNat + ws.length →
+    t373 n u a b o = o ++ ws.flatMap fun w =>
+      if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
+  | [], n + 1, a, b, o, _, _, hb => by
     have : ¬ a < b := by rw [UInt64.lt_iff_toNat_lt]; simp at hb; omega
-    simp [t373, this, zer]
-  | _, 0, _, _, _, _, h, _, _ => by omega
-  | [w], n + 1, a, b, true, o, hn, A, hb => by
-    have L := A.lt; simp only [List.length_cons, List.length_nil] at L hn hb
-    have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
-    have a2 : (a + 2).toNat = a.toNat + 2 := by rw [toU (by simp; omega)]; rfl
-    have E : ∀ (m : Nat) (c s : UInt64), b.toNat ≤ c.toNat → t373 m u c b s o = o := fun m c s h => by
-      have : ¬ c < b := by rw [UInt64.lt_iff_toNat_lt]; omega
-      cases m <;> simp [t373, this]
-    simp only [t373, ite_true, E n (a + 1) _ (by omega), E n (a + 2) _ (by omega), zer, ite_self]; simp
-  | w :: c :: ws, n + 1, a, b, true, o, hn, A, hb => by
-    have L := A.lt; simp only [List.length_cons] at L hn hb
-    have ab : a < b := by rw [UInt64.lt_iff_toNat_lt]; omega
-    have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
-    have a2 : (a + 2).toNat = a.toNat + 2 := by rw [toU (by simp; omega)]; rfl
-    have w0 := A.rd0 (by simp); simp only [List.getD_cons_zero] at w0
-    have I1 := t373_ok hu (c :: ws) n (a + 1) b false o (by simp; omega) (by rw [a1]; exact At.right (a := [w]) A) (by simp; omega)
-    have I2 := t373_ok hu ws n (a + 2) b true o (by omega) (by rw [a2]; exact At.right (a := [w, c]) A) (by omega)
-    simp only [ite_true, Bool.false_eq_true, ite_false] at I1 I2
-    simp only [t373, ab, ite_true, w0, beq_iff_eq, I1, I2, zer]; split <;> simp
-  | w :: ws, n + 1, a, b, false, o, hn, A, hb => by
+    simp [t373, this]
+  | _, 0, _, _, _, h, _, _ => by omega
+  | w :: ws, n + 1, a, b, o, hn, A, hb => by
     have L := A.lt; simp only [List.length_cons] at L hn hb
     have ab : a < b := by rw [UInt64.lt_iff_toNat_lt]; omega
     have a1 : (a + 1).toNat = a.toNat + 1 := by rw [toU (by simp; omega)]; rfl
     have w0 := A.rd0 (by simp); simp only [List.getD_cons_zero] at w0
-    have IH := fun z o => t373_ok hu ws n (a + 1) b z o (by omega) (by rw [a1]; exact At.right (a := [w]) A) (by omega)
-    simp only [t373, ab, ite_true, w0, beq_iff_eq]
-    · by_cases w1 : w = 256
-      · have T := t315_ok (k := 0) (by omega) o
-        have := IH true (t315 0 o)
-        simp only [ite_true] at this
-        simp only [w1, ite_true, Bool.false_eq_true, ite_false, show ¬ ((0 : UInt64) = 1) by decide, zer, H, this]
-        rw [show t315 0 o = o ++ ctrW 0 from T, List.append_assoc]
-      · have := IH false (bpush o w)
-        simp only [Bool.false_eq_true, ite_false] at this
-        simp only [w1, ite_false, Bool.false_eq_true, show ¬ ((0 : UInt64) = 1) by decide, zer, H, this]; simp [bpush]
-theorem zeroW_eq (c : Nat) : zeroW ss c = zer false (valT ss c) := rfl
+    have z : t315 0 o = o ++ ctrW 0 := t315_ok (k := 0) (by omega) o
+    have k : t26 (t26 (t314 0 (t219 47 1 o)) 7) 7 = o ++ ([6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7]) := by
+      have e : t219 47 1 o = o ++ ([6] ++ AscSpec.IDK ++ [6]) := by simp [t219, t260, bpush]; decide
+      rw [e, show t314 0 _ = _ from t314_ok (k := 0) (by omega) _]; simp [bpush]
+    simp only [t373, ab, ite_true, w0, beq_iff_eq, z, k, t373_ok hu ws n (a + 1) b _ (by omega) (by rw [a1]; exact At.right (a := [w]) A) (by omega), List.flatMap_cons]
+    (repeat' split) <;> simp [bpush]
 theorem t374_ok (hu : u.length < 33554432) (Wd : World t ss P u) : ∀ (l : List Fld) (n : Nat) (a b : UInt64) (o : W), l.length < n → Rows (FldR t ss P) u a b l →
     t374 n u a b o = o ++ (l.map (·.ty)).flatMap fun c => [15] ++ zeroW ss c
   | [], n + 1, a, b, o, _, H => by cases H; simp [t374]
@@ -152,15 +129,13 @@ theorem t374_ok (hu : u.length < 33554432) (Wd : World t ss P u) : ∀ (l : List
   | f :: l, n + 1, a, b, o, hn, H => by
     have L := H.lt hu
     cases H with | cons h1 h2 h3 =>
-    obtain ⟨q, x', k', a', b', a0, a1, a2, a3, r1, -, -, -, r2, -, -, r3, r4, r5⟩ := h2.2.2.1.trow Wd
+    obtain ⟨q, x', k', a', b', a0, a1, a2, a3, r1, -, -, r2, -, -, r3, r4, r5, r6⟩ := h2.2.2.1.trow Wd
     have ab : a < b := by rw [UInt64.lt_iff_toNat_lt]; simp only [List.length_cons] at L; omega
-    have w1 := h1.rd hu 1 (by simp); have w7 := r1.rd hu 7 (by simp); have w8 := r1.rd hu 8 (by simp)
-    simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w1 w7 w8
-    simp only [t374, ab, ite_true, w1, w7, w8]
-    have := t373_ok hu (valT ss f.ty) 16777216 a1 a2 false (bpush o 15) (by omega) r2 r3
-    simp only [Bool.false_eq_true, ite_false] at this
-    rw [this, t374_ok hu Wd l n (a + 2) b _ (by simp at hn; omega) h3]
-    simp [bpush, zeroW_eq]
+    have w1 := h1.rd hu 1 (by simp); have w6 := r1.rd hu 6 (by simp); have w7 := r1.rd hu 7 (by simp)
+    simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w1 w6 w7
+    simp only [t374, ab, ite_true, w1, w6, w7]
+    rw [show t26 o 15 = bpush o 15 from rfl, t373_ok hu (tyW ss f.ty) 16777216 a0 a1 (bpush o 15) (by omega) r2 r3, t374_ok hu Wd l n (a + 2) b _ (by simp at hn; omega) h3]
+    simp [bpush, zeroW]
 
 /-! ### the words around the fields -/
 theorem kd_gt {c : Nat} (hM : isM ss c = true) : 2 < kd ss c ↔ isSum ss c = false := by

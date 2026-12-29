@@ -240,6 +240,27 @@ theorem lstA_split (c : Cx) (n : Nd) (r : List Nd) (ds : Option (List Nat)) (F :
       cases chk c n F with
       | none => rfl
       | some x => simp only [Option.bind_some]; split <;> simp [lstA]
+/-- one item: its list, for a pair or the call of an identity def; else the item itself -/
+theorem lstA_item {c : Cx} {n : Nd} {ds : Option (List Nat)} {F : List Bool} {es : List Nat} {x : List Bool × List Nat}
+    (h : lstA c [n] ds F es = some x) : (∃ cs, (n = .pair cs ∨ ∃ i, n = .call i cs) ∧ lstA c cs ds F es = some x) ∨
+      ∃ y, chk c n F = some y ∧ x = (y.1, es ++ y.2) := by
+  by_cases hp : ∃ cs, n = .pair cs
+  · obtain ⟨cs, rfl⟩ := hp
+    rw [lstA_pair] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    simp only [lstA, Option.some.injEq] at h2; subst h2; exact .inl ⟨cs, .inl rfl, h1⟩
+  have hp : ∀ cs, n ≠ .pair cs := fun cs h => hp ⟨cs, h⟩
+  cases hi : idc c.ids n with
+  | true =>
+    cases n with
+    | call i as =>
+      rw [lstA_id c hi] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+      simp only [lstA, Option.some.injEq] at h2; subst h2; exact .inl ⟨as, .inr ⟨i, rfl⟩, h1⟩
+    | _ => simp [idc] at hi
+  | false =>
+    rw [lstA_cons c hp hi] at h; obtain ⟨y, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    split at h2
+    · simp only [lstA, Option.some.injEq] at h2; exact .inr ⟨y, h1, h2.symm⟩
+    · cases h2
 /-- a next state of a loop is a list of one item -/
 theorem chk_cont (c : Cx) (e : Nd) (F : List Bool) : chk c (.cont e) F =
     (lstA c [e] (some (stD c.K c.npw)) F []).bind fun x => (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) := by

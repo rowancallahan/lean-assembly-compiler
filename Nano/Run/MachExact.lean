@@ -8,41 +8,42 @@ import Nano.Run.Heap
 namespace Templates
 open CallProbe C
 
-/-- the end of a pop: one move of t6 over the d words -/
-def popZ (d : Nat) : List J := if d = 0 then [] else [.addi 31 31 (8 * (d : Int))]
-
-theorem g26_go (p : Nat) (hp : p < 251) : ∀ (n w s d : Nat) (o : Buf), w < n → s + w < 251 → d + w < 251 →
-    g26 n p.toUInt64 s.toUInt64 w.toUInt64 (8 * d).toUInt64 o = o ++ (popG p s d w ++ popZ (d + w)).map encG
+/-- one word more: t0 is at offset 8d of the stack top -/
+theorem g26_go (p : Nat) (hp : p < 251) : ∀ (n w s d : Nat) (o : Buf), w + 1 ≤ n → s + w < 251 → d + w < 251 →
+    g26 n p.toUInt64 s.toUInt64 (w + 1).toUInt64 (8 * (d + 1)).toUInt64 o =
+      o ++ (J.sd 5 8 (slotOff p (s + w)) :: (popG p s (d + 1) w ++ [.addi 31 31 (8 * ((d + 1 + w : Nat) : Int))])).map encG
   | 0, w, s, d, o, hw, _, _ => by omega
   | n + 1, w, s, d, o, hw, hs, hd => by
-    have i8 : iu (8 * (d : Int)) = (8 * d).toUInt64 := by
-      have := iu_nat (8 * d) (by omega); simpa using this
+    have i8 : iu (8 * ((d + 1 : Nat) : Int)) = (8 * (d + 1)).toUInt64 := by
+      have := iu_nat (8 * (d + 1)) (by omega); simpa using this
+    have hne : ¬ ((w + 1).toUInt64 == 0) = true := by
+      simp [Nat.toUInt64, UInt64.ofNat_add]
+      intro h; have := congrArg UInt64.toNat h; simp at this; omega
+    have e2 : s.toUInt64 + (w + 1).toUInt64 - 1 = (s + w).toUInt64 := by
+      rw [toU_add, toU_add]; simp [← UInt64.add_assoc]
+    have g := g24_off p (s + w) hp (by omega)
+    have hoff : ∀ k, offOf p k = slotOff p k := fun k => by
+      unfold offOf slotOff; split <;> rfl
+    simp only [g26, hne, ite_false, Bool.false_eq_true]
+    rw [e2, g]
     rcases w with _ | w
-    · by_cases h0 : d = 0
-      · subst h0; simp [g26, popG, popZ]
-      · have hne : ¬ ((8 * d).toUInt64 == 0) = true := by
-          simp only [beq_iff_eq]; intro h; have := congrArg UInt64.toNat h; simp [Nat.toUInt64] at this; omega
-        rw [show (0 : Nat).toUInt64 = 0 from rfl, g26, ite_eq_left (by rfl), ite_eq_right hne]; simp only [popG, popZ, Nat.add_zero, h0, ite_false, encG, i8, g83, bpush, List.nil_append, List.map_cons, List.map_nil]; rfl
-    · have hne : ¬ ((w + 1).toUInt64 == 0) = true := by
-        simp [Nat.toUInt64, UInt64.ofNat_add]
-        intro h; have := congrArg UInt64.toNat h; simp at this; omega
-      have e1 : (w + 1).toUInt64 - 1 = w.toUInt64 := by simp
-      have e2 : s.toUInt64 + (w + 1).toUInt64 - 1 = (s + w).toUInt64 := by
-        rw [toU_add, toU_add]; simp [← UInt64.add_assoc]
-      have e3 : (8 * d).toUInt64 + 8 = (8 * (d + 1)).toUInt64 := by
-        rw [show 8 * (d + 1) = 8 * d + 8 by omega, toU_add]; rfl
-      have g := g24_off p (s + w) hp (by omega)
-      have hoff : offOf p (s + w) = slotOff p (s + w) := by
-        unfold offOf slotOff; split <;> rfl
-      simp only [g26, hne, ite_false, Bool.false_eq_true]
-      rw [e1, e2, e3, g, g26_go p hp n w s (d + 1) _ (by omega) (by omega) (by omega)]
-      simp [popG, popSlot, encG, g83, bpush, hoff, i8, show d + 1 + w = d + (w + 1) by omega]
+    · rw [ite_eq_left (by rfl)]
+      simp [popG, encG, g83, bpush, hoff, ← i8]
+    · have h1 : ¬ ((w + 1 + 1).toUInt64 == 1) = true := by
+        simp only [beq_iff_eq]; intro h; have := congrArg UInt64.toNat h; simp [Nat.toUInt64] at this; omega
+      have e1 : (w + 1 + 1).toUInt64 - 1 = (w + 1).toUInt64 := by simp
+      have e3 : (8 * (d + 1)).toUInt64 + 8 = (8 * (d + 1 + 1)).toUInt64 := by
+        rw [show 8 * (d + 1 + 1) = 8 * (d + 1) + 8 by omega, toU_add (8 * (d + 1)) 8]; rfl
+      rw [ite_eq_right h1, e1, e3, g26_go p hp n w s (d + 1) _ (by omega) (by omega) (by omega)]
+      simp [popG, popSlot, encG, g83, bpush, hoff, ← i8, show d + 1 + 1 + w = d + 1 + (w + 1) by omega]
 
 theorem g26_exact (p : Nat) (hp : p < 251) (n w s : Nat) (o : Buf) (hw : w < n) (hs : s + w < 251) :
-    g26 n p.toUInt64 s.toUInt64 w.toUInt64 0 o = o ++ (popN p s w).map encG := by
-  have := g26_go p hp n w s 0 o hw hs (by omega)
-  rw [show (0 : UInt64) = (8 * 0).toUInt64 from rfl, this]
-  unfold popN popZ; by_cases h : w = 0 <;> simp [h, popG]
+    g26 n p.toUInt64 s.toUInt64 w.toUInt64 8 o = o ++ (popN p s w).map encG := by
+  rcases w with _ | w
+  · cases n <;> simp [g26, popN]
+  · have := g26_go p hp n w s 0 o (by omega) (by omega) (by omega)
+    rw [show (8 : UInt64) = (8 * (0 + 1)).toUInt64 from rfl, this]
+    simp [popN, Nat.add_comm]
 
 section prims
 local macro "gsimp" : tactic => `(tactic| simp [encG, g83, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])

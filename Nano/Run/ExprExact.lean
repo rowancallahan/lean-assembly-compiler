@@ -66,11 +66,18 @@ theorem g22_exact (o : Buf) (d : Nat) (ho : o.length < 2 ^ 32) :
 section prims
 local macro "gsimp" : tactic => `(tactic| simp [encG, g83, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])
 
-theorem g32_len (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 1 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simp only [lenT]; have := g22_exact o 29 ho; simpa using this
+theorem g21_len29 (o : Buf) (ho : o.length + 1 < 2 ^ 32) : g21 (g83 o (g10 5 29 0)) = o ++ (lenT 1 o.length).map encG := by
+  have h := g22_exact (g83 o (g10 5 29 0)) 5 (by simpa [g83, bpush] using ho)
+  have e : g21 (g83 o (g10 5 29 0)) = g22 (g83 o (g10 5 29 0)) (5 : Nat).toUInt64 := rfl
+  rw [e, h]; simp only [lenT, List.map_cons]
+  have e2 : g10 5 29 0 = encG (.addi 5 29 0) := by decide
+  rw [e2]; simp [g83, bpush]
 
-theorem g32_len3 (o : Buf) (u : UInt64) (ho : o.length < 2 ^ 32) : g32 o 3 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simp only [lenT]; have := g22_exact o 29 ho; simpa using this
+theorem g32_len (o : Buf) (u : UInt64) (ho : o.length + 1 < 2 ^ 32) : g32 o 1 u = o ++ (lenT 1 o.length).map encG := by
+  unfold g32; simpa using g21_len29 o ho
+
+theorem g32_len3 (o : Buf) (u : UInt64) (ho : o.length + 1 < 2 ^ 32) : g32 o 3 u = o ++ (lenT 1 o.length).map encG := by
+  unfold g32; simpa using g21_len29 o ho
 
 theorem g32_rd (o : Buf) (u : UInt64) : g32 o 2 u = o ++ rdT.map encG := by
   unfold g32; simp [rdT]; gsimp

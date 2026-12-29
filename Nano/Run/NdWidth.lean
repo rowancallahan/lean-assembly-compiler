@@ -51,7 +51,7 @@ def ScT (K : SC) : Nd → Prop
   | e => ScV K e
 def ScL (K : SC) : List Nd → Prop
   | [] => True
-  | c :: cs => ScV K c ∧ ScL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k)
+  | c :: cs => ScV K c ∧ ScL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k) ∧ 0 < wd K c
 end
 
 mutual

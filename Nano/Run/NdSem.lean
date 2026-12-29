@@ -124,10 +124,10 @@ def leafJ (p : Nat) : Nd → Option (List J)
 /-- the right operand `b` (its pushing code `l`) and both operands brought to t0, t1 (Gen's item 13); `z` = 16: both
 popped (IF), `z` = 8: the left one's cell stays, for BIN's result -/
 def rightT (p : Nat) (b : Nd) (z : Nat) (l : List J) : List J := match leafJ p b with
-  | some lf => lf ++ [.ld 5 31 0] ++ (if z = 16 then [.addi 31 31 8] else [])
+  | some lf => lf ++ (if z = 16 then [.addi 31 31 8] else [])
   | none => l ++ popT z
 def rightL (b : Nd) (z n : Nat) : Nat := match leafJ 0 b with
-  | some lf => lf.length + 1 + (if z = 16 then 1 else 0)
+  | some lf => lf.length + (if z = 16 then 1 else 0)
   | none => n + 3
 theorem rightT_len (p : Nat) (b : Nd) (z : Nat) (l : List J) : (rightT p b z l).length = rightL b z l.length := by
   have key : ∀ q, (leafJ q b).map List.length = (leafJ 0 b).map List.length := by
@@ -137,12 +137,12 @@ theorem rightT_len (p : Nat) (b : Nd) (z : Nat) (l : List J) : (rightT p b z l).
   cases h1 : leafJ p b <;> cases h2 : leafJ 0 b <;> rw [h1, h2] at k <;> simp at k
   · simp [popT]
   · by_cases hz : z = 16 <;> simp [k, hz]
-@[simp] theorem rightL_loc (s n : Nat) : rightL (.loc s 1) 16 n = 3 := rfl
+@[simp] theorem rightL_loc (s n : Nat) : rightL (.loc s 1) 16 n = 2 := rfl
 
 /-- the operands' template length of an IF: the signed IF's two one-word loads, else the operands' own -/
-def sigLen (c : Nat) (a b : Nd) (la lb : Nat) : Nat := match sigS c a b with | some _ => 5 + 3 | none => la + lb
+def sigLen (c : Nat) (a b : Nd) (la lb : Nat) : Nat := match sigS c a b with | some _ => 5 + 2 | none => la + lb
 theorem sigLen_some {c : Nat} {a b : Nd} {la lb : Nat} {s s' : Nat} (h : sigS c a b = some (s, s')) :
-    sigLen c a b la lb = 8 := by simp [sigLen, h]
+    sigLen c a b la lb = 7 := by simp [sigLen, h]
 theorem sigLen_none {c : Nat} {a b : Nd} {la lb : Nat} (h : sigS c a b = none) : sigLen c a b la lb = la + lb := by
   simp [sigLen, h]
 
@@ -196,7 +196,7 @@ end
 /-! ## templates -/
 
 def primLen (K : SC) (pn : Nat) : Nat :=
-  if pn = 1 ∨ pn = 3 then 4 else if pn = 5 then (bnewT 1 0 K.κ).length else if pn = 2 then 6 else if pn = 6 then 3
+  if pn = 1 ∨ pn = 3 then 5 else if pn = 5 then (bnewT 1 0 K.κ).length else if pn = 2 then 6 else if pn = 6 then 2
   else if pn = 7 then 10 else if pn = 8 then 9 else 12
 
 def primT (K : SC) (pn q : Nat) : List J :=
@@ -249,7 +249,7 @@ def tm (K : SC) : Nd → Nat → List J
   | .bin op a b, h => tm K a h ++ rightT K.p b 8 (tm K b (h + lnV K a)) ++ binO op
   | .ite c a b t e, h => match sigS c a b with
     | some (s, s') => localT 1 K.p s h 1 ++ rightT K.p (.loc s' 1) 16 (localT 1 K.p s' (h + 5) 1) ++ brHd 3 (lnV K t) ++
-      tm K t (h + 8 + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++ tm K e (h + 8 + 3 + lnV K t)
+      tm K t (h + 7 + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++ tm K e (h + 7 + 3 + lnV K t)
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnV K t) ++
       tm K t (h + lnV K a + rightL b 16 (lnV K b) + 2) ++ [.jal 0 ((lnV K e : Int) + 1)] ++
       tm K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnV K t)
@@ -267,7 +267,7 @@ def tm (K : SC) : Nd → Nat → List J
 def tmT (K : SC) : Nd → Nat → Nat → Nat → List J
   | .ite c a b t e, h, X, Hd => match sigS c a b with
     | some (s, s') => localT 1 K.p s h 1 ++ rightT K.p (.loc s' 1) 16 (localT 1 K.p s' (h + 5) 1) ++ brHd 3 (lnT K t) ++
-      tmT K t (h + 8 + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++ tmT K e (h + 8 + 3 + lnT K t) X Hd
+      tmT K t (h + 7 + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++ tmT K e (h + 7 + 3 + lnT K t) X Hd
     | none => tm K a h ++ rightT K.p b 16 (tm K b (h + lnV K a)) ++ brHd c (lnT K t) ++
       tmT K t (h + lnV K a + rightL b 16 (lnV K b) + 2) X Hd ++ [.jal 0 ((lnT K e : Int) + 1)] ++
       tmT K e (h + lnV K a + rightL b 16 (lnV K b) + 3 + lnT K t) X Hd

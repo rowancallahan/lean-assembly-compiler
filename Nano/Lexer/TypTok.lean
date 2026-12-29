@@ -152,48 +152,6 @@ theorem sub_sub {n x : W} (hx : IdG x) : ∀ t : W, sub n (sub (dot x) t) = sub 
 theorem Tm.sub {t x : W} (ht : Tm t) (hx : IdG x) : Tm (TypSpec.sub (TypSpec.dot x) t) := fun n hn => by
   rw [sub_sub hx]; exact ht _ (dot_id hn hx)
 
-/-- a template of a value: words of the parser and names that start with the hole -/
-inductive Tp : W → Prop
-  | nil : Tp []
-  | kw (k : UInt64) {r : W} : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true → Tp r → Tp (k :: r)
-  | hole {m r : W} : (∀ b ∈ m, b.toNat < 256) → Tp r → Tp (H :: m.flatMap (fun c => [1, c]) ++ 0 :: r)
-theorem Tp.app {a b : W} (ha : Tp a) (hb : Tp b) : Tp (a ++ b) := by
-  induction ha with
-  | nil => exact hb
-  | kw k h _ ih => exact .kw k h ih
-  | hole h _ ih => have := Tp.hole h ih; simpa using this
-theorem Tp.sep (k : UInt64) (hk : ((k != 5) && (k != 14) && (k != 1) && okTag k.toNat) = true) : ∀ (l : List W), (∀ a ∈ l, Tp a) → Tp (TypSpec.sep k l)
-  | [], _ => .nil
-  | [a], h => h a (by simp)
-  | a :: b :: l, h => by
-    rw [TypSpec.sep]
-    · exact ((h a (by simp)).app (.kw k hk .nil)).app (Tp.sep k hk (b :: l) fun a ha => h a (by simp [ha]))
-    · simp
-theorem Tp.hole0 : Tp [H, 0] := .hole (m := []) (by simp) .nil
-theorem Tp.dot {x : W} (hx : IdG x) : Tp (TypSpec.dot x) := by
-  obtain ⟨m, -, hb, rfl⟩ := hx
-  have := Tp.hole (m := 46 :: m) (r := []) (by intro b h; rcases List.mem_cons.1 h with rfl | h; decide; exact hb.1 b h) .nil
-  simpa [TypSpec.dot] using this
-theorem Tp.sub {t x : W} (ht : Tp t) (hx : IdG x) : Tp (TypSpec.sub (TypSpec.dot x) t) := by
-  induction ht with
-  | nil => exact .nil
-  | @kw k r h _ ih =>
-    have hk : k ≠ H := by intro e; subst e; simp [okTag, H] at h
-    have : TypSpec.sub (TypSpec.dot x) (k :: r) = k :: TypSpec.sub (TypSpec.dot x) r := by simp [TypSpec.sub, hk]
-    rw [this]; exact .kw k h ih
-  | @hole m r h _ ih =>
-    obtain ⟨a, -, hb, rfl⟩ := hx
-    have e : TypSpec.sub (TypSpec.dot (14 :: a.flatMap (fun c => [1, c]) ++ [0])) (H :: m.flatMap (fun c => [1, c]) ++ 0 :: r) =
-        H :: (46 :: a ++ m).flatMap (fun c => [1, c]) ++ 0 :: TypSpec.sub (TypSpec.dot (14 :: a.flatMap (fun c => [1, c]) ++ [0])) r := by
-      rw [show H :: m.flatMap (fun c => [1, c]) ++ 0 :: r = [H] ++ (m.flatMap (fun c => [1, c]) ++ [0]) ++ r by simp, sub_app, sub_app, sub_same (flat_byte h)]
-      have : TypSpec.sub (TypSpec.dot (14 :: a.flatMap (fun c => [1, c]) ++ [0])) [H] = (TypSpec.dot (14 :: a.flatMap (fun c => [1, c]) ++ [0])).dropLast := by simp [TypSpec.sub]
-      rw [this, show TypSpec.dot (14 :: a.flatMap (fun c => [1, c]) ++ [0]) = ([H, 1, 46] ++ a.flatMap (fun c => [1, c])) ++ [0] by simp [TypSpec.dot], List.dropLast_concat]; simp
-    rw [e]; refine .hole (fun b hb' => ?_) ih
-    simp only [List.cons_append, List.mem_cons, List.mem_append] at hb'
-    rcases hb' with rfl | h' | h'
-    · decide
-    · exact hb.1 b h'
-    · exact h b h'
 /-- the table holds templates -/
 structure SOk (s : S) : Prop where
   type : Fg s.type
@@ -201,7 +159,6 @@ structure SOk (s : S) : Prop where
   split : Tm s.split
   flds : ∀ f ∈ s.flds, Tm f.val
   names : ∀ f ∈ s.flds, IdG f.name
-  zer : Tp s.val
   name : ∃ m : W, m ≠ [] ∧ NmB m ∧ (46 : UInt64) ∉ m ∧ s.name = 14 :: m.flatMap (fun c => [1, c]) ++ [0]
 def TOk (ss : List S) : Prop := ∀ s ∈ ss, SOk s
 
@@ -234,11 +191,6 @@ theorem splitW_tm (h : TOk ss) (c : Nat) {x : W} (hx : IdG x) : Tm (splitW ss c 
   · rename_i s e; exact (h.row e).split.sub hx
   · exact .nil
 
-theorem valW_tp (h : TOk ss) (c : Nat) {x : W} (hx : IdG x) : Tp (valW ss c (dot x)) := by
-  unfold valW; split
-  · rename_i s e; exact (h.row e).zer.sub hx
-  · exact .dot hx
-
 theorem splits_tm : ∀ (fl : List Fld) (j : Nat) (cur : W), Tm cur → (∀ f ∈ fl, IdG f.name) → Tm (splits j cur fl)
   | [], _, _, _, _ => by unfold splits; exact .nil
   | [a], _, cur, hc, h => by
@@ -258,10 +210,7 @@ theorem NdG.id {n : W} (h : NdG n) : IdG n := by obtain ⟨m, a, b, -, c⟩ := h
 theorem mkS_ok (h : TOk ss) {n : W} (hn : NdG n) {fs : List (W × Nat)} (hf : ∀ f ∈ fs, IdG f.1) : SOk (mkS ss n fs) := by
   have hv : ∀ f ∈ (fs.map fun (x, c) => ({ name := x, ty := c, val := valW ss c (dot x) } : Fld)), Tm f.val ∧ IdG f.name := by
     intro f hx; obtain ⟨⟨x, c⟩, h1, rfl⟩ := List.mem_map.1 hx; exact ⟨valW_tm h c (hf _ h1), hf _ h1⟩
-  refine ⟨?_, ?_, ?_, fun f hx => (hv f hx).1, fun f hx => (hv f hx).2, ((Tp.kw 6 (by decide) .nil).app (.sep 15 (by decide) _ fun a ha => ?_)).app (.kw 7 (by decide) .nil), hn⟩
-  rotate_right
-  · obtain ⟨f, hx, rfl⟩ := List.mem_map.1 ha
-    obtain ⟨⟨x, c⟩, h1, rfl⟩ := List.mem_map.1 hx; exact valW_tp h c (hf _ h1)
+  refine ⟨?_, ?_, ?_, fun f hx => (hv f hx).1, fun f hx => (hv f hx).2, hn⟩
   · exact ((Fg.kws [6] (by decide)).app (.sep 16 (by decide) _ fun a ha => by
       obtain ⟨f, -, rfl⟩ := List.mem_map.1 ha; exact tyW_fg h _)).app (.kws [7] (by decide))
   · exact ((Tm.kws [6] (by decide)).app (.sep 15 (by decide) _ fun a ha => by
@@ -274,16 +223,16 @@ theorem mkM_ok (h : TOk ss) {n : W} (hn : NdG n) {cs : List (W × List (W × Nat
     rcases List.mem_cons.1 hx with rfl | hx
     · exact hn.id
     · obtain ⟨c, h1, h2⟩ := List.mem_flatMap.1 hx; exact hf c h1 f h2
-  exact ⟨this.type, this.val, this.split, this.flds, this.names, this.zer, this.name⟩
+  exact ⟨this.type, this.val, this.split, this.flds, this.names, this.name⟩
 theorem mkE_ok {n : W} (hn : NdG n) (cs : List W) (q : Bool) : SOk (mkE n cs q) :=
-  ⟨.kws [3] (by decide), .hole, .nil, fun f hf => by simp [mkE] at hf, fun f hf => by simp [mkE] at hf, .hole0, hn⟩
+  ⟨.kws [3] (by decide), .hole, .nil, fun f hf => by simp [mkE] at hf, fun f hf => by simp [mkE] at hf, hn⟩
 theorem mkO_ok (h : TOk ss) (c : Nat) : SOk (mkO ss c) := by
   have := mkM_ok h (n := DotSpec.ON) (cs := [(DotSpec.NONEW, []), (DotSpec.SOMEW, [(DotSpec.fldN DotSpec.SOMEW 1, c)])]) ⟨[37, 111], by decide, by decide, by decide, rfl⟩ fun c hc f hf => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl
     · cases hf
     · simp only [List.mem_singleton] at hf; subst hf; exact ⟨[115, 111, 109, 101, 64, 49], by decide, by decide, rfl⟩
-  exact ⟨this.type, this.val, this.split, this.flds, this.names, this.zer, this.name⟩
+  exact ⟨this.type, this.val, this.split, this.flds, this.names, this.name⟩
 theorem addT_ok (h : TOk ss) {s : S} (hs : SOk s) : TOk (ss ++ [s]) ∧ TOk (addT ss s) := by
   have h1 : TOk (ss ++ [s]) := fun x hx => by rcases List.mem_append.1 hx with hx | hx; exact h x hx; rw [List.mem_singleton.1 hx]; exact hs
   refine ⟨h1, ?_⟩
@@ -383,25 +332,17 @@ theorem fg_le8 (i : Nat) : Fg (5 :: LexSpec.le8 i) := fun r t hr =>
 theorem ctrW_fg (i : Nat) : Fg (ctrW i) := by
   have : ctrW i = [6] ++ UID ++ [6] ++ (5 :: LexSpec.le8 i) ++ [7, 7] := by simp [ctrW, UID]
   rw [this]; exact ((((Fg.kws [6] (by decide)).app fg_uid).app (.kws [6] (by decide))).app (fg_le8 i)).app (.kws [7, 7] (by decide))
-theorem zer_skip (r : W) : ∀ m : W, zer true (m.flatMap (fun c => [1, c]) ++ 0 :: r) = zer false r
-  | [] => by cases r <;> simp [zer]
-  | c :: m => by have := zer_skip r m; simpa [zer] using this
-theorem Tp.zeros {t : W} (h : Tp t) : Fg (TypSpec.zer false t) := by
-  induction h with
-  | nil => exact .nil
-  | @kw k r h _ ih =>
-    have hk : k ≠ H := by intro e; subst e; simp [okTag, H] at h
-    simp only [zer, hk, ite_false]; exact .cons k h ih
-  | @hole m r _ _ ih =>
-    rw [List.cons_append]; simp only [zer, ite_true]; rw [zer_skip]; exact (ctrW_fg 0).app ih
-theorem zeroW_fg (T : TOk ss) (c : Nat) : Fg (zeroW ss c) := by
-  unfold zeroW; split
-  · rename_i s e; exact (T.row e).zer.zeros
-  · exact Tp.hole0.zeros
+theorem zeroW_fg (c : Nat) : Fg (zeroW ss c) := by
+  unfold zeroW; rw [List.flatMap_def]; refine .flat _ fun a ha => ?_
+  obtain ⟨w, -, rfl⟩ := List.mem_map.1 ha
+  (repeat' split)
+  · exact ctrW_fg 0
+  · exact ((((Fg.kws [6] (by decide)).app fg_nid).app (.kws [6] (by decide))).app fg_num0).app (.kws [7, 7] (by decide))
+  all_goals exact .kws _ (by decide)
 theorem zeros_fg (T : TOk ss) (l : List Nat) : Fg (l.flatMap fun t => [15] ++ zeroW ss t) := by
   rw [List.flatMap_def]; refine .flat _ fun a ha => ?_
   obtain ⟨c, -, rfl⟩ := List.mem_map.1 ha
-  exact (Fg.kws [15] (by decide)).app (zeroW_fg T c)
+  exact (Fg.kws [15] (by decide)).app (zeroW_fg c)
 theorem conA_fg (T : TOk ss) (c i : Nat) : Fg (conA ss c i) := by
   unfold conA; split
   · exact (((Fg.kws [6] (by decide)).app (ctrW_fg i)).app (zeros_fg T _)).app (by split <;> exact .kws _ (by decide))

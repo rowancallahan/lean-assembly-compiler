@@ -185,7 +185,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyN D Γ S e ks →
 theorem svL_sh : ∀ {Γ cs ks}, TyL D Γ cs ks →
     Sim δ K.hb (ER δ Γ) (LR δ ks) (svLF K fsX cs) (svLF { K with hb := K.hb + δ } fsX' cs)
   | _, _, _, .nil => by simp only [svLF]; exact nilF_sim
-  | _, _, _, .cons (n := n) tn tr => by
+  | _, _, _, .cons (n := n) tn tr _ => by
     simp only [svLF]; rw [wd_hb K (K.hb + δ) n]
     exact pairF_sim (sv_sh tn) (svL_sh tr)
 end

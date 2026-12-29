@@ -121,7 +121,7 @@ theorem wfn_of {D : List Sig} (hD : D.length < 2 ^ 64) : ∀ {Γ S e ks}, TyN D 
   | _, _, _, _, .cont he, hl, na => by simp only [WFN, NdAr] at na ⊢; exact wfn_of hD he hl na
 theorem wfl_of {D : List Sig} (hD : D.length < 2 ^ 64) : ∀ {Γ cs ks}, TyL D Γ cs ks → Γ.length < 2 ^ 20 → NdArL cs → WFL cs
   | _, _, _, .nil, _, _ => trivial
-  | _, _, _, .cons hn hr, hl, na => ⟨wfn_of hD hn hl na.1, wfl_of hD hr hl na.2⟩
+  | _, _, _, .cons hn hr _, hl, na => ⟨wfn_of hD hn hl na.1, wfl_of hD hr hl na.2⟩
 end
 
 theorem tyN_notLoop {D : List Sig} {Γ S e ks} (h : TyN D Γ S e ks) : ∀ z s, e ≠ .loop z s := by

@@ -206,12 +206,10 @@ theorem tail_cont {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} (hW : RsX
     obtain ⟨⟨x1, x2⟩, hl, h⟩ := Option.bind_eq_some_iff.1 hc
     obtain ⟨⟨yF, yE⟩, hf, he⟩ := Option.map_eq_some_iff.1 h
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
-    have tl := TyL.cons te .nil
     obtain ⟨σ1, v, esN, hesA, evl, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hGr, hok⟩ :=
-      lst_ok cx K oc D hC hK2 hW [e] (fun n _ => hAll n) tl hl hE hA h8 hhb hr (by rw [svL_one]; exact hs)
-    rw [evL_one] at evl
+      (lst_ok2 cx K oc D hC hK2 hW).2 e (fun n _ => hAll n) te hl hE hA h8 hhb hr hs
     simp only [List.nil_append] at hesA; subst hesA
-    have hr1 : R2 oc.K x1 := hr.keep (lstA_keep hK2 hW tl _ _ _ _ _ hl (fun _ h => by simp at h)).1
+    have hr1 : R2 oc.K x1 := hr.keep (item_keep hK2 hW te hl).1
     obtain ⟨hlP, hfc, hfb⟩ := fin_some hf
     simp only at hlP hfc hfb
     have mf := finC_mono _ _ _ _ hfc

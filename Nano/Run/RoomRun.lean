@@ -64,11 +64,14 @@ theorem constRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St →
 
 theorem lenRoom {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv G : St → Prop} {R : Nat → Prop} {c29 : UInt64}
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C pc (lenT 1 pc)) (h1 : 1 < C.length)
-    (hC18 : C.length < 2 ^ 18) (hl : pc + 3 < C.length) :
+    (hC18 : C.length < 2 ^ 18) (hl : pc + 4 < C.length) :
     CapW .room 1 KL C pc p nl Inv G hb E0 R (leafF (fun _ => c29)) :=
   leafRoom hI hG (fun _ _ _ => rfl) (fun s _ hx0 _ _ _ _ _ h16 hh => by
-    have r := push_oom_srun (K := KL) (s := s) (by simpa [lenT, pushA] using hC) h16 hh h1 hC18 hl
-    refine ⟨_, r, rfl, ?_, ?_, ?_, rfl, ?_⟩ <;> simp [upd, hx0])
+    have c0 := hC.at 0 (by simp [lenT]); simp [lenT] at c0
+    have hP : At C (pc + 1) (push 5 ((1 : Int) - ((pc + 1 : Nat) + 2))) := by simpa [lenT, pushA] using hC.cons_tail
+    have r := push_oom_srun (K := KL) (s := ⟨upd s.x 5 (s.x 29), s.m, s.b, s.ly⟩) hP h16 hh h1 hC18 (by omega)
+    refine ⟨_, .head (by simp only [SafeX, c0]; refine ⟨by decide, by decide, by decide, by decide, by omega, ?_⟩; have := (s.x 29).toNat_lt; omega)
+      (by simp [step, c0, ea]; rfl) r, rfl, ?_, ?_, ?_, rfl, ?_⟩ <;> simp [upd, hx0])
 
 
 theorem local1Room {KL : LayW} {C : List J} {pc p nl hb E0 k : Nat} {Inv G : St → Prop}

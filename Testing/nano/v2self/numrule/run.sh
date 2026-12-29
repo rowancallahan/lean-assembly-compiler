@@ -26,8 +26,9 @@ pkg() { # pkg NAME SRC : a lake package that builds check.lean on the modules in
 plant() { # plant NAME OLD NEW [FILE] : a copy of the modules with one changed line of the rule (or of FILE)
   mkdir -p "$O/src_$1"; cp -r Nano Spec "$O/src_$1/"
   python3 - "$O/src_$1/${4:-Nano/Parser/NumSpec.lean}" "$2" "$3" <<'PY'
-import sys
-p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; open(p, 'w').write(s.replace(a, b))
+import re, sys
+p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, f'the planted mistake no longer fits the rule: {a}'; s = s.replace(a, b)
+s = re.sub(r'(?m)^#guard .*\n(?:[ \t]+.*\n)*', '', s); assert '#guard' not in s; open(p, 'w').write(s)   # the file's own examples find some mistakes, too, and the copy is not built: here the tests must find them
 PY
   rm -rf "$O/$1"; mkdir -p "$O/$1"; cp -r "$O/rule/.lake" "$O/$1/" ; pkg "$1" "$O/src_$1"
 }
@@ -78,20 +79,20 @@ grep -q "wrong accepts [1-9]" "$O/p_open.out" || { echo "FAIL: grid.py stopped f
 plant occ 'if ts.length ≤ k then false else' 'if true then false else' Nano/Lexer/CtrSpec.lean
 if python3 "$H/../counter/ctr_fuzz.py" "$O/occ/$C" "$O/p_occ" "$SEED" 1000 > "$O/p_occ.out" 2>&1; then echo "FAIL: ctr_fuzz.py does not find the planted mistake \`occ\`"; F=1; fi
 grep -q "wrong accepts [1-9]" "$O/p_occ.out" || { echo "FAIL: ctr_fuzz.py stopped for another reason"; tail -5 "$O/p_occ.out"; F=1; }; echo "== planted mistake \`occ\`: $(head -1 "$O/p_occ.out")"
-natplant() { # natplant NAME OLD NEW [FILE] : a mistake in the parser's types; the rows and the random programs must both find it.  (Not as a wrong accept: the term
+natplant() { # natplant NAME OLD NEW [FILE [PROGRAMS]] : a mistake in the parser's types; the rows and the random programs must both find it.  (Not as a wrong accept: the term
   # writer checks the types again and refuses, stage `emit`)
   plant "$1" "$2" "$3" "${4:-Nano/Parser/ParSpec.lean}"
   if python3 "$H/../../nat3/rows3a.py" "$O/$1/$C" "$O/p_$1r" > "$O/p_$1r.out" 2>&1; then echo "FAIL: rows3a.py does not find the planted mistake \`$1\`"; F=1; fi
   grep -Eq "WRONG ACCEPT|verdict emit, expected parse" "$O/p_$1r.out" || { echo "FAIL: rows3a.py stopped for another reason"; tail -5 "$O/p_$1r.out"; F=1; }
-  if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" 3000 > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
+  if python3 "$H/../../nat3/fuzz3a.py" "$O/$1/$C" "$O/p_$1f" "$SEED" "${5:-3000}" > "$O/p_$1f.out" 2>&1; then echo "FAIL: fuzz3a.py does not find the planted mistake \`$1\`"; F=1; fi
   grep -Eq "wrong accepts [1-9]|disagree [1-9]" "$O/p_$1f.out" || { echo "FAIL: fuzz3a.py stopped for another reason"; tail -5 "$O/p_$1f.out"; F=1; }; echo "== planted mistake \`$1\`: $(tail -1 "$O/p_$1r.out"); $(head -1 "$O/p_$1f.out" | grep -o "wrong accepts.*")"
 }
 natplant mix '  | .sh s, .s t => s == t' '  | .sh s, .s t => s == t || (s == .uw && t == .nt)'
-natplant late '| .lit => some .nt | .s .nt => some .nt | t => tyShape t' '| .lit => some .uw | .s .nt => some .nt | t => tyShape t'
+natplant late '| .lit => some .nt | t => tyShape t' '| .lit => some .uw | t => tyShape t'
 natplant pred '    | some (slot, .fuel) => some (.loc slot 1, .s .nt, r, nx)' '    | some (slot, .fuel) => some (.loc slot 1, .s .uw, r, nx)'
 T=$'              match findEnv cx.env fn with\n              | some (_, .fuel) =>\n                (pArgs f cx (sps.drop cx.sj) r1 nx0).'
 natplant cnt "${T}bind" "${T/(_, .fuel)/(_, .fuel) | some (_, .sh .nt)}bind"
-natplant ann 'then some (n, IDK, r1.drop 3) else none' 'then some (n, IDN, r1.drop 3) else none' Nano/Lexer/AscSpec.lean
+natplant ann '38, 0, 6, 14, 1, 97, 0, 8, 35, 7, 8, 35, 9' '38, 0, 6, 14, 1, 97, 0, 8, 3, 7, 8, 3, 9' Nano/Lexer/AscSpec.lean 6000   # `let x : Nat := E` takes a UInt64; rare in the random programs: 16 of 13000 show it
 mkdir -p "$O/terms"; DUMP="$O/terms" DUMP_GEN=1 python3 Testing/nano/expr/terms.py fast "$O/terms_out"
 run "B2.bin accepts only what emitXs accepts" python3 "$H/accept.py" "$O/acc" "$O/rule/$C" "$O/terms" "$O"/d[1-6]; cat "$O/run.out"
 plant strict '| _, _ => if ev then none else some .um' '| _, _ => none'

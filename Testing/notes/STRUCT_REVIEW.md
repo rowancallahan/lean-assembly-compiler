@@ -58,7 +58,7 @@ On top of the table, against c80d5875: 258 lines added and 67 removed in the sev
 
 | file, definitions | what they decide | what goes wrong if they are wrong |
 |---|---|---|
-| `TypSpec`: `mkM`, `mkO`, `part`, `conA`, `conZ`, `zer`, `zeroW` | a value is the constructor's number and the fields of all constructors, 0 for those of the others | a field in the place of another one: **silent wrong value** |
+| `TypSpec`: `mkM`, `mkO`, `part`, `conA`, `conZ`, `zeroW` | a value is the constructor's number and the fields of all constructors, 0 for those of the others | a field in the place of another one: **silent wrong value** |
 | `TypSpec`: `tagW`, `orW`, `armW`, `arm`, `full` | which test an arm becomes; every constructor exactly once, with the right number of fields | the wrong arm runs: **silent wrong value** |
 | `TypSpec`: `ctr?`, `isO`, in `opnd` the case of a constructor | `none`, `some e`, `.rect a b` only where the type is known from outside | `let q := some (3 - 5)` counts in `Nat` in Lean: **silent wrong value** |
 | `TypSpec`: in `oper` the case `.letv` (`m = 2`) | a `match` on such a type looks at a name or a call | no program is known that needs it for a type of the user; for `Option` the row above already refuses the bad ones (`plant.py`, SCRUT) |

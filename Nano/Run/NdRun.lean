@@ -35,7 +35,7 @@ def OkT (K : SC) : Nd → Nat → Prop
   | e, w => OkV K e ∧ wd K e = w
 def OkL (K : SC) : List Nd → Prop
   | [] => True
-  | c :: cs => OkV K c ∧ OkL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k)
+  | c :: cs => OkV K c ∧ OkL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k) ∧ 0 < wd K c
 end
 
 

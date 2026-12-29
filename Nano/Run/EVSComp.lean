@@ -12,8 +12,8 @@ theorem ofEVH {KL : LayW} {C : List J} {pc len p nl hb E0 : Nat} {Inv : St → P
     simp only [one, Option.map_eq_some_iff] at hS
     obtain ⟨⟨v, H1⟩, hS, e⟩ := hS
     simp only [Prod.mk.injEq] at e; obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨s', env', r, I, z, p31, vm, e8, F, ag, hR, hA, mm⟩ := h.run s env H v H1 I0 z0 F0 O0 R0 L0 A0 hS
-    refine ⟨s', env', r, I, z, by rw [p31], rfl, fun i hi => ?_, e8, F, ag, hR, hA, mm⟩
+    obtain ⟨s', env', r, I, z, p31, vm, e8, F, ag, hR, hA, u, mm⟩ := h.run s env H v H1 I0 z0 F0 O0 R0 L0 A0 hS
+    refine ⟨s', env', r, I, z, by rw [p31], rfl, fun i hi => ?_, e8, F, ag, hR, hA, u, mm⟩
     have : i = 0 := by omega
     subst this; simpa using vm
 
@@ -22,8 +22,8 @@ theorem EVHwS.mono {KL : LayW} {C : List J} {pc len p nl hb E0 w : Nat} {Inv : S
     EVHwS KL C pc len p nl Inv hb E0 R' W' w S where
   stable := fun env env' sp H hk => h.stable env env' sp H (fun k q => hk k (hR k q))
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
-    obtain ⟨s', env', r, I, z, p31, l, v, e8, F, ag, hRl, hA, mm⟩ := h.run s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS
-    exact ⟨s', env', r, I, z, p31, l, v, e8, F, fun k hk => ag k (fun q => hk (hW k q)), hRl, hA,
+    obtain ⟨s', env', r, I, z, p31, l, v, e8, F, ag, hRl, hA, u, mm⟩ := h.run s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS
+    exact ⟨s', env', r, I, z, p31, l, v, e8, F, fun k hk => ag k (fun q => hk (hW k q)), hRl, hA, u,
       fun a ha hw => mm a ha (fun k hk q => hw k hk (hW k q))⟩
 
 theorem EVHwS.len {KL : LayW} {C : List J} {pc len len' p nl hb E0 w : Nat} {Inv : St → Prop} {R W : Nat → Prop}
@@ -40,12 +40,12 @@ theorem nilX {KL : LayW} {C : List J} {pc p nl hb E0 : Nat} {Inv : St → Prop} 
   run := fun s env H vs H' I0 z0 F0 _ R0 _ A0 hS => by
     simp only [nilS, Option.some.injEq, Prod.mk.injEq] at hS; obtain ⟨rfl, rfl⟩ := hS
     exact ⟨s, env, by simpa using SStarX.refl (K := KL) (C := C) (pc, s), I0, z0, by omega, rfl,
-      fun i hi => absurd hi (by omega), rfl, F0, fun _ _ => rfl, R0, A0, fun _ _ _ => rfl⟩
+      fun i hi => absurd hi (by omega), rfl, F0, fun _ _ => rfl, R0, A0, fun h => absurd h (by decide), fun _ _ _ => rfl⟩
 
 theorem pairX {KL : LayW} {C : List J} {pc la lb p nl hb E0 wa wb : Nat} {Inv : St → Prop}
     {RA WA RB WB : Nat → Prop} {SA SB : SemW}
     (hA : EVHwS KL C pc la p nl Inv hb E0 RA WA wa SA) (hB : EVHwS KL C (pc + la) lb p nl Inv hb E0 RB WB wb SB)
-    (sB : ∀ k, RB k → ¬ WA k) :
+    (sB : ∀ k, RB k → ¬ WA k) (hwb : 0 < wb ∨ (lb = 0 ∧ wb = 0 ∧ SB = nilS)) :
     EVHwS KL C pc (la + lb) p nl Inv hb E0 (fun k => RA k ∨ RB k) (fun k => WA k ∨ WB k) (wa + wb)
       (pairS wa SA SB) where
   stable := fun env env' sp H h => by
@@ -58,17 +58,23 @@ theorem pairX {KL : LayW} {C : List J} {pc la lb p nl hb E0 wa wb : Nat} {Inv : 
     obtain ⟨o1, o2, o3⟩ := O0
     simp only [pairS, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at hS
     obtain ⟨⟨a, H1⟩, hSA, ⟨b, H2⟩, hSB, rfl, rfl⟩ := hS
-    obtain ⟨s1, env1, r1, I1, z1, p1, la1, v1, e81, F1, ag1, R1, A1, m1⟩ :=
+    rcases hwb with hwb | ⟨rfl, rfl, rfl⟩
+    rotate_left
+    · simp only [nilS, Option.some.injEq, Prod.mk.injEq] at hSB; obtain ⟨rfl, rfl⟩ := hSB
+      obtain ⟨s1, env1, r1, I1, z1, p1, la1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hA.run s env H a H1 I0 z0 F0 ⟨o1, o2, o3⟩ R0 L0 A0 hSA
+      exact ⟨s1, env1, r1, I1, z1, p1, by simpa using la1, fun i hi => by simpa using v1 i hi, e81, F1, fun k hk => ag1 k (fun q => hk (.inl q)), R1, A1, u1,
+        fun x hx hw => m1 x hx (fun k hk q => hw k hk (.inl q))⟩
+    obtain ⟨s1, env1, r1, I1, z1, p1, la1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ :=
       hA.run s env H a H1 I0 z0 F0 ⟨o1, o2, o3⟩ R0 L0 A0 hSA
     have hs1 := hrel_sp R1
     have hSB1 : SB env1 (s1.x 31).toNat H1 = some (b, H2) := by
       rw [p1, hB.stable env1 env _ _ (fun k hk => ag1 k (sB k hk))]; exact hSB
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.2.2.1; omega)
-    obtain ⟨s2, env2, r2, I2, z2, p2, lb2, v2, e82, F2, ag2, R2, A2, m2⟩ :=
+    obtain ⟨s2, env2, r2, I2, z2, p2, lb2, v2, e82, F2, ag2, R2, A2, u2, m2⟩ :=
       hB.run s1 env1 H1 b H2 I1 z1 F1 ⟨by rw [p1, e81]; omega, o2, by rw [e81]; omega⟩ R1 L1 A1 hSB1
     rw [p1] at p2 v2 m2; rw [e81] at m2
     refine ⟨s2, env2, by rw [← Nat.add_assoc]; exact r1.trans r2, I2, z2, by rw [p2]; omega, by simp [la1, lb2],
-      ?_, by rw [e82, e81], F2, ?_, R2, A2, ?_⟩
+      ?_, by rw [e82, e81], F2, ?_, R2, A2, fun _ => u2 hwb, ?_⟩
     · intro i hi
       by_cases hi' : i < wa
       · rw [m2 _ (by omega) (fun k hk _ => by
@@ -92,7 +98,7 @@ theorem localX {KL : LayW} {C : List J} {p nl hb E0 : Nat} {Inv : St → Prop}
     have h1 := local1X (KL := KL) (nl := nl) (k := k) (W := fun _ => False) (E0 := E0) hI hp hnl (by omega) hC.left
     have h2 := localX (KL := KL) (nl := nl) (E0 := E0) hI hp hnl w (k + 1) (pc + 5) (by omega)
       (by have hr := hC.right; rwa [show (localT 1 p k pc 1).length = 5 from rfl] at hr)
-    exact ((pairX h1 h2 (fun _ _ h => h)).mono (R' := fun j => k ≤ j ∧ j < k + (w + 1)) (W' := fun _ => False)
+    exact ((pairX h1 h2 (fun _ _ h => h) (by rcases w with _ | w; exact .inr ⟨rfl, rfl, by simp [localS]⟩; exact .inl (by omega))).mono (R' := fun j => k ≤ j ∧ j < k + (w + 1)) (W' := fun _ => False)
       (fun j q => by rcases q with e | ⟨e1, e2⟩ <;> constructor <;> omega)
       (fun j q => by rcases q with e | e <;> exact e)).len (len' := 5 * (w + 1)) (by omega) |>.wid (by omega)
 
@@ -127,7 +133,7 @@ theorem evr_push {KL : LayW} {C : List J} {pc lp z d p nl hb E0 : Nat} {Inv : St
     (hC : At C (pc + lp) (popT z)) : EVR KL C pc (lp + 3) p nl Inv hb E0 R W d S where
   stable := hP.stable
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
-    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, m1⟩ := hP.run s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS
+    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hP.run s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS
     obtain ⟨o1, o2, o3⟩ := O0
     have lt64 := (s.x 31).toNat_lt
     have L1 : Lay KL hb E0 p s1 := L0.post e81 r1.star.b p1 (by have := R1.1; have := R1.2.1; have := R1.2.2.1; omega)
@@ -194,14 +200,14 @@ theorem load_loc {KL : LayW} {C : List J} {q p nl hb E0 k : Nat} (hk : k < nl) (
     (by simp only [step, c0]; rfl) (.refl _), ?_, by simp [wr]⟩
   simp only [wr, e]; rw [F0 k hk]; rfl
 
-/-- **a leaf right operand** (Gen's g72): the left operand's code, the leaf's load to t1, t0 from the stack top; no room
+/-- **a leaf right operand** (Gen's g72): the left operand's code, the leaf's load to t1 (t0 has the left one); no room
 check for the leaf -/
 theorem evr_leaf {KL : LayW} {C : List J} {pc la n z d p nl hb E0 : Nat} {Inv : St → Prop} {RA WA RB WB : Nat → Prop}
     {SA : SemW} {V : Env → UInt64} (hI : InvOKH hb p Inv) (hz : (z = 8 ∧ d = 1) ∨ (z = 16 ∧ d = 0))
     (hA : EVHwS KL C pc la p nl Inv hb E0 RA WA 1 SA) (hB : LoadX KL C (pc + la) n p nl hb E0 V)
     (hV : ∀ env env', (∀ k, RB k → env k = env' k) → V env = V env') (sB : ∀ k, RB k → ¬ WA k)
-    (hC : At C (pc + la + n) ([.ld 5 31 0] ++ (if z = 16 then [.addi 31 31 8] else []))) :
-    EVR KL C pc (la + (n + 1 + (if z = 16 then 1 else 0))) p nl Inv hb E0 (fun k => RA k ∨ RB k) (fun k => WA k ∨ WB k) d
+    (hC : At C (pc + la + n) (if z = 16 then [.addi 31 31 8] else [])) :
+    EVR KL C pc (la + (n + (if z = 16 then 1 else 0))) p nl Inv hb E0 (fun k => RA k ∨ RB k) (fun k => WA k ∨ WB k) d
       (pairS 1 SA (fun env _ H => some ([V env], H))) where
   stable := fun env env' sp H h => by
     simp only [pairS]
@@ -209,7 +215,7 @@ theorem evr_leaf {KL : LayW} {C : List J} {pc la n z d p nl hb E0 : Nat} {Inv : 
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS => by
     simp only [pairS, Option.bind_eq_some_iff, Option.some.injEq, Prod.mk.injEq] at hS
     obtain ⟨⟨u, H1⟩, hSA, ⟨w, H2⟩, ⟨rfl, rfl⟩, rfl, rfl⟩ := hS
-    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, m1⟩ := hA.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSA
+    obtain ⟨s1, env1, r1, I1, z1, p1, l1, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hA.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSA
     match u, l1, v1 with
     | [a], _, v1 =>
     have sp1 := hrel_sp R1
@@ -222,43 +228,33 @@ theorem evr_leaf {KL : LayW} {C : List J} {pc la n z d p nl hb E0 : Nat} {Inv : 
     obtain ⟨s2, r2, x2, m2⟩ := hB s1 env1 z1 F1 O1 L1 (by omega)
     have eV : V env1 = V env := hV _ _ (fun k hk => ag1 k (sB k hk))
     rw [eV] at x2
-    have c0 := hC.left.at 0 (by simp)
-    simp only [Nat.add_zero, List.getElem?_cons_zero] at c0
-    have e31 : s2.x 31 = s1.x 31 := by rw [x2]; exact upd_other _ _ (by decide)
-    have e0 : ea (s2.x 31) 0 = (s1.x 31).toNat := by rw [e31]; simp [ea]
-    have w1 : wok KL (s1.x 31).toNat := L1.wok (by omega) (by have := L1.top; have := O1.below; omega) L1.a31
-    let s3 : St := ⟨upd s2.x 5 a, s2.m, s2.b, s2.ly⟩
-    have r3 : SStarX KL C (pc + la + n, s2) (pc + la + n + 1, s3) :=
-      .head (by simp only [SafeX, c0]; rw [e0]; exact ⟨by decide, by decide, by decide, by decide, by omega, w1⟩)
-        (by simp only [step, c0, e0, m2, va]; rfl) (.refl _)
-    have st3 := r1.trans (r2.trans r3)
-    have x3 : ∀ r, r ≠ 5 → r ≠ 6 → s3.x r = s1.x r := fun r h5 h6 => by
-      show upd s2.x 5 a r = _; rw [upd_other _ _ h5, x2, upd_other _ _ h6]
-    have x35 : s3.x 5 = a := by simp [s3, upd]
-    have x36 : s3.x 6 = V env := by show upd s2.x 5 a 6 = _; rw [upd_other _ _ (by decide), x2, upd_same]
-    have b3 : s3.b = s1.b := r2.star.b
-    have y3 : s3.ly = s1.ly := r2.star.w
+    have st3 := r1.trans r2
+    have x3 : ∀ r, r ≠ 5 → r ≠ 6 → s2.x r = s1.x r := fun r _ h6 => by rw [x2, upd_other _ _ h6]
+    have x35 : s2.x 5 = a := by rw [x2, upd_other _ _ (by decide), u1 (by decide), va]
+    have x36 : s2.x 6 = V env := by rw [x2, upd_same]
+    have b3 : s2.b = s1.b := r2.star.b
+    have y3 : s2.ly = s1.ly := r2.star.w
     rcases hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · refine ⟨s3, env1, a, V env, rfl, by simpa [Nat.add_assoc] using st3, hI s1 s3 I1 (x3 8 (by decide) (by decide))
+    · refine ⟨s2, env1, a, V env, rfl, by simpa [Nat.add_assoc] using st3, hI s1 s2 I1 (x3 8 (by decide) (by decide))
         (x3 28 (by decide) (by decide)) (x3 29 (by decide) (by decide)) b3 y3 (fun _ _ => by show s2.m _ = _; rw [m2]),
         by rw [x3 0 (by decide) (by decide), z1], by rw [x3 31 (by decide) (by decide), p1], x35, x36,
         by rw [x3 8 (by decide) (by decide), e81], ?_, fun k hk => ag1 k (fun q => hk (.inl q)),
         HRel_stack R1 (x3 30 (by decide) (by decide)) (by rw [x3 31 (by decide) (by decide)]; exact top1)
           (fun _ _ _ => by show s2.m _ = _; rw [m2]), A1, ?_⟩
-      · intro k hk; show s2.m (slotAddr p (s3.x 8).toNat k) = env1 k
+      · intro k hk; show s2.m (slotAddr p (s2.x 8).toNat k) = env1 k
         rw [x3 8 (by decide) (by decide), m2]; exact F1 k hk
       · intro a' h1 h2; show s2.m a' = _; rw [m2]; exact m1 a' h1 (fun k hk q => h2 k hk (.inl q))
-    · have c1 := hC.right.at 0 (by simp)
+    · have c1 := hC.at 0 (by simp)
       simp only [ite_true, List.length_cons, List.length_nil, Nat.add_zero, Nat.zero_add, List.getElem?_cons_zero] at c1
-      have e8 : ea (s3.x 31) 8 = (s.x 31).toNat := by
+      have e8 : ea (s2.x 31) 8 = (s.x 31).toNat := by
         rw [x3 31 (by decide) (by decide)]; simp only [ea, p1]; omega
-      let s4 : St := ⟨upd s3.x 31 (UInt64.ofNat (s.x 31).toNat), s3.m, s3.b, s3.ly⟩
-      have r4 : SStarX KL C (pc + la + n + 1, s3) (pc + la + n + 1 + 1, s4) :=
+      let s4 : St := ⟨upd s2.x 31 (UInt64.ofNat (s.x 31).toNat), s2.m, s2.b, s2.ly⟩
+      have r4 : SStarX KL C (pc + la + n, s2) (pc + la + n + 1, s4) :=
         .head (by
           simp only [SafeX, c1]; rw [x3 31 (by decide) (by decide), p1]
           exact ⟨by decide, by decide, by decide, by decide, by omega, by omega⟩)
           (by simp only [step, c1, e8]; rfl) (.refl _)
-      have x4 : ∀ r, r ≠ 31 → s4.x r = s3.x r := fun r h => upd_other _ _ h
+      have x4 : ∀ r, r ≠ 31 → s4.x r = s2.x r := fun r h => upd_other _ _ h
       have x431 : (s4.x 31).toNat = (s.x 31).toNat := by simp [s4, upd]
       have x48 : s4.x 8 = s1.x 8 := by rw [x4 8 (by decide), x3 8 (by decide) (by decide)]
       refine ⟨s4, env1, a, V env, rfl, by simpa [Nat.add_assoc] using st3.trans r4, hI s1 s4 I1 x48
@@ -336,7 +332,7 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
     · rw [ite_eq_left hc] at hS st2
       have hST : ST env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hT.stable env1 env _ _ (fun k hk => ag1 k (sT k hk))]; exact hS
-      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, m4⟩ := hT.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hST
+      obtain ⟨s4, env4, r4, I4, z4, p4, l4, v4, e84, F4, ag4, R4, A4, u4, m4⟩ := hT.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hST
       have sj : step C (pc + lp + 2 + lt, s4) =
           some (pc + (lp + 3 + lt + le), wr s4 0 (UInt64.ofNat (s4.b + s4.lo (pc + lp + 2 + lt + 1)))) := by
         simp [step, hJ]; omega
@@ -344,7 +340,7 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
       rw [w4] at sj
       have sj4 : SafeX KL C (pc + lp + 2 + lt, s4) := by simp only [SafeX, hJ]; simp; omega
       refine ⟨s4, env4, st2.trans (r4.trans (.head sj4 sj (.refl _))), I4, z4, by rw [p4, x31], l4, ?_,
-        by rw [e84, x8], F4, ?_, R4, A4, ?_⟩
+        by rw [e84, x8], F4, ?_, R4, A4, u4, ?_⟩
       · intro i hi; rw [x31] at v4; exact v4 i hi
       · intro k hk; simp only [not_or] at hk; rw [ag4 k hk.2.1, ag1 k hk.1]
       · intro a' ha hW
@@ -353,8 +349,8 @@ theorem ifX {KL : LayW} {C : List J} {pc lp lt le p nl hb E0 w cmp : Nat} {Inv :
     · rw [ite_eq_right hc] at hS st2
       have hSE : SE env1 (s2.x 31).toNat H1 = some (vs, H') := by
         rw [x31, hE.stable env1 env _ _ (fun k hk => ag1 k (sE k hk))]; exact hS
-      obtain ⟨s5, env5, r5, I5, z5, p5, l5, v5, e85, F5, ag5, R5, A5, m5⟩ := hE.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hSE
-      refine ⟨s5, env5, ?_, I5, z5, by rw [p5, x31], l5, ?_, by rw [e85, x8], F5, ?_, R5, A5, ?_⟩
+      obtain ⟨s5, env5, r5, I5, z5, p5, l5, v5, e85, F5, ag5, R5, A5, u5, m5⟩ := hE.run s2 env1 H1 vs H' I2 z2 F2 O2 R2 L2 A1 hSE
+      refine ⟨s5, env5, ?_, I5, z5, by rw [p5, x31], l5, ?_, by rw [e85, x8], F5, ?_, R5, A5, u5, ?_⟩
       · have : pc + lp + 3 + lt + le = pc + (lp + 3 + lt + le) := by omega
         rw [← this]; exact st2.trans r5
       · intro i hi; rw [x31] at v5; exact v5 i hi
@@ -385,12 +381,12 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
   run := fun s env H vs H' I0 z0 F0 O0 R0 L0 A0 hS' => by
     simp only [letS, Option.bind_eq_some_iff] at hS'
     obtain ⟨⟨u, H1⟩, hSV, hSB⟩ := hS'
-    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, m1⟩ := hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
+    obtain ⟨s1, env1, r1, I1, z1, p1, lu, v1, e81, F1, ag1, R1, A1, u1, m1⟩ := hv.run s env H u H1 I0 z0 F0 O0 R0 L0 A0 hSV
     obtain ⟨o1, o2, o3⟩ := O0
     have lt64 := (s.x 31).toNat_lt
     have sp1 := hrel_sp R1
     have T1 : (s1.x 31).toNat + 8 * w = (s.x 31).toNat := by rw [p1]; have := R1.2.2.1; omega
-    obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := k0) w (pc + lv) s1 hS (by omega)
+    obtain ⟨s2, r2, p2, e82, ex2, eb2, ms2, mo2⟩ := popN_run (p := p) (k0 := k0) w (pc + lv) s1 hS (by omega) u1
       (fun j j' hj hj' e => by have := slotAddr_inj (nl := nl) (by rw [e81]; omega) (by omega) (by omega) e; omega)
       (fun j i hj hi => by
         rw [e81]; have := slotAddr_ge (T := (s.x 31).toNat) (k := k0 + j) (by omega) o2 (by omega); omega)
@@ -439,9 +435,9 @@ theorem letX {KL : LayW} {C : List J} {pc lv lb p nl hb E0 k0 w wb : Nat} {Inv :
       · simp [e]
       · simp only [e, ite_false]; exact ag1 k (hsc k hk e)
     have L2 : Lay KL hb E0 p s2 := L0.post' x8 (by rw [eb2, r1.star.b]) x31
-    obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, m3⟩ :=
+    obtain ⟨s3, env3, r3, I3, z3, p3, l3, v3, e83, F3, ag3, R3, A3, u3, m3⟩ :=
       hb'.run s2 env2 H1 vs H' I2 z2 F2 ⟨by rw [x31, x8]; omega, o2, by rw [x8]; omega⟩ R2 L2 A1 hSB2
-    refine ⟨s3, env3, ?_, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, ?_⟩
+    refine ⟨s3, env3, ?_, I3, z3, by rw [p3, x31], l3, ?_, by rw [e83, x8], F3, ?_, R3, A3, u3, ?_⟩
     · have : pc + lv + popL w + lb = pc + (lv + popL w + lb) := by omega
       rw [← this]; exact (r1.trans ss2).trans r3
     · intro i hi; rw [x31] at v3; exact v3 i hi

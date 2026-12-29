@@ -128,14 +128,13 @@ def t222 (u : Buf) (r s : UInt64) (o : Buf) : Buf := t223 (if bget u (r + 7) == 
 -- the value `( @ ( x ) )`
 def t315 (x : UInt64) (o : Buf) : Buf := t26 (t26 (t314 x (t260 6 211114822736902 o)) 7) 7
 
--- the template u[a, b) with `( @ ( 0 ) )` for every name (s = 1: inside one)
-def t373 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → Buf
-  | 0, u, a, b, s, o => o
-  | n + 1, u, a, b, s, o =>
+-- the value 0 of the type u[a, b)
+def t373 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
+  | 0, u, a, b, o => o
+  | n + 1, u, a, b, o =>
     if a < b then
       let w := bget u a;
-      if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)
-      else if w == 256 then t373 n u (a + 1) b 1 (t315 0 o) else t373 n u (a + 1) b 0 (t26 o w)
+      t373 n u (a + 1) b (if w == 3 then t315 0 o else if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7 else if w == 16 then t26 o 15 else if w == 6 then t26 o 6 else if w == 7 then t26 o 7 else o)
     else o
 -- a `,` and the value 0 for each of the fields [a, b)
 def t374 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
@@ -143,7 +142,7 @@ def t374 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | n + 1, u, a, b, o =>
     if a < b then
       let c := bget u (a + 1);
-      t374 n u (a + 2) b (t373 16777216 u (bget u (c + 7)) (bget u (c + 8)) 0 (t26 o 15))
+      t374 n u (a + 2) b (t373 16777216 u (bget u (c + 6)) (bget u (c + 7)) (t26 o 15))
     else o
 -- the words of a value of constructor x of the type c before and after its fields
 def t375 (u : Buf) (c x : UInt64) (o : Buf) : Buf :=

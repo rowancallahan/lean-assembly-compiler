@@ -23,14 +23,14 @@ def freeS (S : SemW) : SemW := fun env sp H =>
 /-- `freeS` when `b` -/
 def relS (b : Bool) (S : SemW) : SemW := if b then freeS S else S
 
-/-- Gen `g60`: `ld t0,0(t6); ld t1,8(t6); t6 += 8; t5 := t1; sd t0,0(t6)` -/
-def restT : List J := [.ld 5 31 0, .ld 6 31 8, .addi 31 31 8, .addi 30 6 0, .sd 5 31 0]
+/-- Gen `g60` (t0 is the top word): `ld t1,8(t6); t6 += 8; t5 := t1; sd t0,0(t6)` -/
+def restT : List J := [.ld 6 31 8, .addi 31 31 8, .addi 30 6 0, .sd 5 31 0]
 
 /-- the template of a releasing node at word h around the inner template `t` (at h + 4) -/
 def relT (b : Bool) (h : Nat) (t : List J) : List J := if b then pushA 1 h 30 ++ t ++ restT else t
 
 /-- the extra words of a releasing node -/
-def relN (b : Bool) : Nat := if b then 9 else 0
+def relN (b : Bool) : Nat := if b then 8 else 0
 
 /-- where the inner template starts -/
 def relO (b : Bool) : Nat := if b then 4 else 0

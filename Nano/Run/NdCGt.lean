@@ -27,7 +27,7 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
   have eB := sB_code hS ns' so12 (h + 5) (localT 1 S.p s' (h + 5) 1)
-  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 3 := by simp [rightT, leafJ]
+  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 2 := by simp [rightT, leafJ]
   rw [eB, hlB] at hT hE hh ⊢
   obtain ⟨saT, saE⟩ := saTE.app
   obtain ⟨e3, mT, oT⟩ := IT hd (d + 3) (i + 16) _ ct i3 Et X nt saT hT (by omega) (by omega) hhd
@@ -35,7 +35,7 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   obtain ⟨e4, mE, oE⟩ := IE hd (d + 1) _ _ ce i' Ee X ne saE hE (by omega) (by omega) hhd
   have lT : ct.length = lnT S t := by rw [mT.len, tmT_len]
   have lE : ce.length = lnT S e := by rw [mE.len, tmT_len]
-  rw [show h + 5 + 3 + 2 + ct.length + 1 = h + 5 + 3 + 3 + ct.length by omega] at mE
+  rw [show h + 5 + 2 + 2 + ct.length + 1 = h + 5 + 2 + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
@@ -43,13 +43,13 @@ theorem cgT_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGT S K t) (IE : 
   have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h X)
     ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) (h + 5) X).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain ([cmpJ 3]) _ X)
-  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 3 + 1) (h + 5 + 3 + 2 + ct.length + 1) ((lnT S t : Int) + 2) (by omega)
+  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1) ((lnT S t : Int) + 2) (by omega)
     (by omega) (by omega) _ X)
   have m4 := Mt.app m3 (mT.at (by simp [localT_len, rightT_len]) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 3 + 2 + ct.length) (h + 5 + 3 + 2 + ct.length + 1 + ce.length)
+  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)
     ((lnT S e : Int) + 1) (by omega) (by omega) (by omega) _ X)
   have m6 := Mt.app m5 (mE.at (by simp [localT_len, rightT_len, tmT_len]; omega) rfl)
-  rw [show h + 8 + 2 = h + 5 + 3 + 2 by omega, show h + 8 + 3 + lnT S t = h + 5 + 3 + 3 + ct.length by omega]
+  rw [show h + 7 + 2 = h + 5 + 2 + 2 by omega, show h + 7 + 3 + lnT S t = h + 5 + 2 + 3 + ct.length by omega]
   simp only [lT, lE] at m6 ⊢
   simpa [List.append_assoc] using m6
 
@@ -124,8 +124,8 @@ theorem cgT_letE (hS : SK S K) (s : Nat) (w : Nat) (v : Nd) (b : Nd) (IV : CGV S
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   have p251 : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
-  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 0) (h + cv.length) = (popN K.p.toNat s w).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 0) (B := h + cv.length + 1)
+  have eg : em (g26 256 K.p s.toUInt64 w.toUInt64 8) (h + cv.length) = (popN K.p.toNat s w).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 s.toUInt64 w.toUInt64 8) (B := h + cv.length + 1)
       (t := fun _ => popN K.p.toNat s w) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 w s o (by omega) hsw) (by omega)
     rwa [← ep] at q
@@ -158,8 +158,8 @@ theorem cgT_cont (hS : SK S K) (e : Nd) (IE : CGV S K e) :
     apply UInt64.toNat.inj
     rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]
     simp [Nat.toUInt64]; omega
-  have eg : em (g26 256 K.p 1 (K.p - 1) 0) (h + cv.length) = (popN K.p.toNat 1 (K.p.toNat - 1)).map encG := by
-    have q := em_of (F := g26 256 K.p.toNat.toUInt64 (1 : Nat).toUInt64 (K.p.toNat - 1).toUInt64 0)
+  have eg : em (g26 256 K.p 1 (K.p - 1) 8) (h + cv.length) = (popN K.p.toNat 1 (K.p.toNat - 1)).map encG := by
+    have q := em_of (F := g26 256 K.p.toNat.toUInt64 (1 : Nat).toUInt64 (K.p.toNat - 1).toUInt64 8)
       (B := h + cv.length + 1) (t := fun _ => popN K.p.toNat 1 (K.p.toNat - 1)) (h := h + cv.length)
       (fun o _ => g26_exact _ p251 256 (K.p.toNat - 1) 1 o (by omega) (by omega)) (by omega)
     rw [← ep, ← epm] at q; exact q

@@ -67,7 +67,7 @@ if os.path.exists(g):
     ns = {"__file__": g, "__name__": "ctr_fuzz"}; exec(re.split(r"(?m)^INS=", open(g).read())[0], ns)
     for i in range(300): add("ctr_fuzz", f"p{i}", ns["prog"](random.Random(f"{SEED}/{i}"))[0])
 sys.path.insert(0, f"{TOP}/Testing/nano/nat3"); import fuzz3a   # `Nat` as the type of parameters, results and variables
-for i in range(300): add("nat3", f"p{i}", fuzz3a.G(random.Random(f"{SEED}/{i}")).prog()[1])
+for i in range(400): add("nat3", f"p{i}", fuzz3a.G(random.Random(f"{SEED}/{i}")).prog()[1])
 for feat in F.ALLF:
     r = random.Random(f"{SEED}/{feat}"); ps = [F.program(r, feat)[0] for _ in range(100 if FULL else NP)]
     for i, t in enumerate(ps): add("fuzz-feat", f"{feat}{i}", t)

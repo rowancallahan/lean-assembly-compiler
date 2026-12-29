@@ -31,6 +31,13 @@ Parser, number rule, ownership, code generator and the proofs below the types st
 * `==` must look at the number first, and at the fields only if both numbers say that they are used;
 * everything else copies the whole value (argument, result, `if`, loop state, field).
 
+**Each of these 0s has the declared type of its field** (since 2026-12-29, `TypSpec.zeroW`). Nobody reads the word when the program runs, but the parser takes the field's type from it when no type is written:
+with `structure B where b : Buf, n : UInt64`, the program `let q : Option B := none; match q with | none => 1 | some r => r.b` was accepted as a `UInt64`; Lean says type mismatch.
+* Old rule: every number in a default field is `( @ ( 0 ) )`, a `UInt64`, whatever the field's type.
+* New rule: the value is built from the type's words: `( @ ( 0 ) )` for `UInt64`, `( & ( 0 ) )` for `Nat`. `Buf` and `List UInt8` have no such value: nothing is written, and the parser refuses the program.
+* Lost: a constructor that leaves out a field with a `Buf` or a list in it, where the parser knew no type. Where it knew one, it refused before too.
+* Gained: the same with a `Nat` in it, where the parser knows the type.
+
 Always 0, and not "anything", because then a value has exactly one encoding: `f (enc x) = enc (f x)` holds as an equation, and the proof tool can check it per program.
 Tested (M): all programs of the grids below were run a second time with other numbers in the unused words (99, or all different: 99, 98, 97, …). No result changed. With the planted mistake "`==` compares the fields first", the test finds it.
 
@@ -63,7 +70,7 @@ structures today: `let q : P := match b with | 1 => ⟨a, b⟩ | _ => p; …` (M
 | payload or field | first step | why |
 |---|---|---|
 | `UInt64`, `Bool`, an enum | yes | one word, 0 is a valid value |
-| a structure | yes | its fields in place; the unused ones are 0 |
+| a structure | yes | its fields in place; the unused ones are 0. With a `Buf` or `List UInt8` in it: `some` only, no `none` |
 | `Option`, another type with fields | later | the same rows, but the type words nest; no natural program needed it |
 | a tuple, `Option (UInt64 × UInt64)` | no | the stage has one code for all types without a name |
 | `Buf`, `List UInt8` | no | `none` would need a buffer. A new one costs memory each time and an owner; wait for buffer fields |
@@ -195,7 +202,7 @@ The compiler has it: `Typ.lean`, `Dsg.lean`, `Lay.lean`. `t10_sound` (the stage'
 | instructions, 33 programs | | +0.3 %, worst file +2.0 % | |
 
 **What the proof changed in the rules** (each refuses more or says the same in another way): the type of a name is the last row with it (only `%o`, the name of every `Option`, has more than one); a field's key `c@k` has no dot;
-`zer` reads a name in pairs; `blkAt` is a def of its own. **The declaration of `Option UInt64` is no longer read as a declaration**: `tyDs` takes it off the front of the text and starts with the row. That cost a feature for some hours: `AscSpec.dsA` put
+`blkAt` is a def of its own. **The declaration of `Option UInt64` is no longer read as a declaration**: `tyDs` takes it off the front of the text and starts with the row. That cost a feature for some hours: `AscSpec.dsA` put
 `def @` in front of it, so every program with `Option` and a `let x : UInt64 :=` was refused. Now `def @` comes after it, and `attack.py` has such programs.
 
 **Tests** (gate step `optionnative`, `Testing/nano/optionnative/run.sh`): everything above goes through the rules, the stage's code (`code.lean`) and the binary (`binary.py`). `EVERY=1` runs all 18,910 combinations.
