@@ -15,7 +15,9 @@ its value was compared with Lean's (`Testing/nano/memory/needs.py`). Bytes: `B2.
 
 **1, 2 and 3 are built and proved** (2026-12-29; 1 and 2 are OWN_BORROW.md); "today" below means the compiler before them. 1 and 2 together are smaller than today's code, because the search for kinds got simpler: a second name now simply stands for the first one.
 The rule of 3: each field goes to its own slot, and a read-only list only into a slot that is read-only too. So `let (p, q) := (n, b)` may give `n` away to be written and share `b` to be read, if they are two lists.
-**Still refused, a gap:** a structure written out in a `let`, `let q : O := ⟨o.buf, 3⟩` (also `{ buf := o.buf, n := 3 }` and `O.mk o.buf 3`). An earlier stage puts a call of the type's identity helper around it, and the parameter of that helper is an owner. The rule would allow it (column `12+val+id` of `memory/files`, 0 wrong in the random test), but the check must first see through that helper. Way out: `{ o with n := 3 }`, or write it as the argument.
+**Still refused, a gap:** a structure written out in a `let`, `let q : O := ⟨o.buf, 3⟩` (also `{ buf := o.buf, n := 3 }` and `O.mk o.buf 3`). An earlier stage puts a call of an identity helper around **each field** (`@b o.buf`), and the parameter of that helper is an owner.
+A prototype lets a call of a def that gives back exactly its arguments stand for them inside an argument list or a pair (M): B2.bin +1,048 bytes; 159 fixed programs, 71 accepted, all with Lean's value, 10 more than now; no attack accepted, the 10 aimed at this rule (e01 to e10) included; same machine code for the 1,053 programs accepted before.
+Random programs say nothing here, because none of them uses the new rule. Proof 450 lines (E, 400 to 600). Way out: `{ o with n := 3 }`, or write it as the argument.
 "Read-only" means a parameter that the def only reads. In the def that made the list, `let q : O := { o with n := 3 }; rdo q 9 + rdo o 9` is still refused: that is 5. Way out: `rdo { o with n := 3 } 9`, or do it in a def with the parameter `o : O`.
 
 ## What 1 and 2 already give
@@ -54,7 +56,7 @@ So the need does not come from these programs. Nobody has put a list into a stru
 * **Code.** The changed stage against the rules, for 1 and 2: 24,000 programs. The stage accepts nothing that the rules forbid and loses nothing that today's compiler accepts (M). It refuses one program that the rules allow:
   a self-call that is not last gets a new list, and the search then makes that parameter an owner (as today). For 4 it also refuses 2 of 9,000.
 * **Proof.** The machine code of an accepted program gives Lean's value, for 1 to 3 as for everything before (`nano_theorem`, unchanged statement).
-* **As text against Lean** (`share.py`, in the gate's step `own`): 51 attacks refused, through structures, `{ o with .. }`, sums, `Option`, `Nat` and loop states; 59 ordinary programs give Lean's value on RISC-V and ARM. The three planted mistakes are found by 22, 4 and 11 of the 51 attacks.
+* **As text against Lean** (`share.py`, in the gate's step `own`): 69 attacks refused, through structures, `{ o with .. }`, sums, `Option`, `Nat` and loop states; 59 ordinary programs give Lean's value on RISC-V and ARM. The three planted mistakes are found by 22, 4 and 11 attacks. Two more are aimed at one line each: a read-only slot that takes an owned list (found by d01 to d08 and c02), and any call taken for an identity (found by e01 to e03 and a08).
   With 3: 240,000 random programs, 8,881 accepted, 0 wrong.
 * 5 and 6 are more delicate than the others. In 5 the owner must keep still while the second name is in use. In 6 the caller must know which of its lists came back. 5 is in the random test, 6 is not.
 
