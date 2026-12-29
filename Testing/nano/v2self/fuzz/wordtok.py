@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""wordtok.py CHECK DIR : words that end in a sign.  In Lean `value_of%` is one word: `value_of%b` is the value of `b`, where nano read the remainder of `value_of` and `b` (a WRONG VALUE, 2026-12-29).
+"""wordtok.py CHECK DIR : where Lean cuts a text into tokens and nano might not.  Four lists.
+WORDS that end in a sign.  In Lean `value_of%` is one word: `value_of%b` is the value of `b`, where nano read the remainder of `value_of` and `b` (a WRONG VALUE, 2026-12-29).
 The words come from Lean's own table (the tokens of `Init` that start like a name and hold another sign), so new ones are found when Lean gets them.  Every word, and some that are none, at every place where a word can stand, with the sign directly after it and
-with a space between.  CHECK = numrule/check.lean: nano accepts => Lean accepts, with the same values.  A word directly before `%` or `!` must be refused (LexSpec.step), with a space it must be accepted where it is a plain variable.  Exit 1 otherwise.  UNPROVEN test glue."""
+with a space between.  CHECK = numrule/check.lean: nano accepts => Lean accepts, with the same values.  A word directly before `%` or `!` must be refused (LexSpec.step), with a space it must be accepted where it is a plain variable.  
+SYMBOLS: every token of Lean's that starts with a sign (`<-`, `:=~`), written without spaces in 9 places.  FUN: every word that nano knows in the place of `fun`.  START: words before the first declaration, in programs for which nano writes the
+declaration of `Bool` or `Option` in front.  Exit 1 on any finding.  UNPROVEN test glue."""
 import os, re, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H + "/../../enumnative"); import both
 TOK = """import Lean
@@ -26,11 +29,25 @@ def programs():
     N = ["a_b", "my_value_of", "value_of'", "x1", "if", "then", "end", "open", "fun", "Nat", "true", "none"]; L = []   # no such words of Lean's: names, and words of the language
     for w in W + N:
         for n, (t, plus) in PLACE.items():
-            for s in ("%", " %"):
-                L.append((("-" if s == "%" else "+" if plus and w in W + N[:4] else "?"), f"{w} {n} {s!r}", t.replace("W@", w + s).replace("W", w).replace("@", s)))
+            for s in ("%", " %") if plus or w in N else ("%",):
+                L.append((("-" if s == "%" else "+" if plus and "?" not in w and w in W + N[:4] else "?"), f"{w} {n} {s!r}", t.replace("W@", w + s).replace("W", w).replace("@", s)))
     for t in O:   # `sepBy(`, `s!`, `by?` ..: the same sign directly after the name of a def and of a variable
         w = re.match(r"[\w']+", t).group(); r = t[len(w):]
         for e in (f"{w}{r}b)", f"{w}{r}b", f"{w} {r}b)", f"{w}{r}"): L += [("?", f"{t} def {e}", f"def {w} (x : UInt64) : UInt64 := x * 3\n" + g(e)), ("?", f"{t} let {e}", g(f"let {w} := a; {e}")), ("?", f"{t} declared", f"def {w}{r}x : UInt64) : UInt64 := x\n" + g(f"{w} a"))]
+    # W: a token without spaces around it; `~~~`, `-`, `!` are what may follow and be swallowed
+    Y = sorted({t for t in p.stdout.split("\n") if t and not re.match(r"[A-Za-z_]", t)}); assert {"<-", ":=~", "%["} <= set(Y), Y
+    for t in Y:
+        for e in (f"a{t}b", f"if a{t}b then 1 else 2", f"if a{t}3 then 1 else 2", f"let x {t}~a; x", f"let x : UInt64 {t}~a; x", f"let x :={t}a; x", f"(let (x, y) := (a{t}, b); x - y)", f"if {t}a < b then 1 else 2", f"let p : P := ⟨a, b⟩; p{t}x"):
+            L.append(("?", f"symbol {e}", g(e, "structure P where\n  x : UInt64\n  y : UInt64\n")))
+        L += [("?", f"symbol def {t}~~~", f"def g (a b : UInt64) : UInt64 {t}~~a\n" + M)]
+    K = "def let UInt64 if then else Nat Buf List UInt8 rd len put bnew bsize bget bset bpush have where structure inductive true false Bool deriving DecidableEq BEq Repr Inhabited Option none some x 5 _ = ≠ ≤ ≥ ∧ ∨ ¬ ! ~~~ - ( ⟨ { · . → ↦ => := | $ <| λ fun".split()
+    for k in K:
+        c = "+" if k in ("fun", "λ") else "?"
+        L += [(c, f"fun {k} first", f"def k : UInt64 → UInt64 := {k} a => a + 1\n" + g("k a - b")), (c, f"fun {k} second", f"def h : UInt64 → UInt64 → UInt64 := fun a => {k} b => a - b\n" + g("h a b")), ("?", f"fun {k} typed", f"def k : UInt64 → UInt64 := {k} (a : UInt64) => a + 1\n" + g("k a - b")),
+              ("?", f"fun {k} after ↦", f"def h : UInt64 → UInt64 → UInt64 := fun a ↦ {k} b ↦ a - b\n" + g("h a b"))]
+    for r in ("if true then a else b", "a + b", "match (none : Option UInt64) with | none => a | some x => x", "let c : Bool := a < b; if c then 1 else 2", "if (a < b) == (b < 3) then 1 else 2", "let o : Option UInt64 := some a; match o with | none => 1 | some x => x"):
+        for w in ("", "x", "x y", "Bool", "Option", "| z", "x | z", "(q : UInt64)", "x (q : UInt64)", "5", ":=", ";", "deriving Repr", "where", "true", "none", "fun", "if", "let", "x.y", ".x", "x : UInt64", "/- c -/", "/-- c -/", "-- c\n", "private", "\n\n", "@[simp]", "namespace Q end Q", "section\nend\n", "structure Q where\n  z : UInt64\n", "inductive Q where\n  | y | z\n"):
+            for s in (" ", "\n"): L.append(("+" if w in ("", "/- c -/", "\n\n") else "?", f"start {w!r} {r}", w + s + g(r)))
     return W, O, L
 if __name__ == "__main__":
     W, O, L = programs(); R = both.run(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), [t for _, _, t in L]); bad = acc = 0

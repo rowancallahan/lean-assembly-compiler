@@ -31,9 +31,9 @@ def hexDig (b : UInt8) : Nat := if isD b then b.toNat - 48 else if 97 ≤ b then
 after the `$`; nano: a space); 53: `x |> f`.  Both are removed by the desugaring (`PipeSpec.pipe`);
 54: `~~~`, 55: the `.` of `UInt64.add` (no space around it: rule D of LaySpec), both removed by `OpSpec.ops`;
 71: `↦`, 73: `λ` (with `fun`, 72: `FunSpec.fnDs`); 100 to 103: `{` `}` `⟨` `⟩` (`DotSpec.dots`, `TypSpec.tyDs`);
-108: a space and a `.` (a constructor `.red`). -/
+108: a space and a `.` (a constructor `.red`); 84: `=~` and `<-`, 85: `:=~`, tokens of Lean's that nano refuses (`PropSpec.one`): `a<-b` is no `a < -b`. -/
 def opTable : List (List UInt8 × UInt64) :=
-  [([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
+  [([58, 61, 126], 85), ([60, 45], 84), ([38, 38, 38], 26), ([124, 124, 124], 27), ([60, 60, 60], 28), ([62, 62, 62], 29), ([94, 94, 94], 22), ([126, 126, 126], 54), ([226, 134, 146], 17),
    ([58, 61], 9), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
@@ -79,12 +79,12 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([73, 110, 104, 97, 98, 105, 116, 101, 100], 120)]
 
 /-- **one tag per spelling**: the tags of `opTable` and `kwTable` are pairwise distinct, except for spellings meant to
-share one token, listed here: `$ ` shares 52 with `<|`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
+share one token, listed here: `$ ` shares 52 with `<|`, `<-` shares 84 with `=~`, `have` shares 2 with `let`.  (`step` also gives `->` the tag 17
 of `→`.)  No table tag is a number 5, a name 14 or a scope marker 48-51.  A new tag that reuses one is a build error. -/
 theorem tags_distinct :
-    (((opTable ++ kwTable).filter (fun e => !([[36, 32], [104, 97, 118, 101]] : List (List UInt8)).contains e.1)).map
+    (((opTable ++ kwTable).filter (fun e => !([[36, 32], [104, 97, 118, 101], [60, 45]] : List (List UInt8)).contains e.1)).map
       Prod.snd).Nodup ∧
-    opTable.lookup [36, 32] = opTable.lookup [60, 124] ∧ kwTable.lookup [104, 97, 118, 101] = kwTable.lookup [108, 101, 116] ∧
+    opTable.lookup [36, 32] = opTable.lookup [60, 124] ∧ opTable.lookup [60, 45] = opTable.lookup [61, 126] ∧ kwTable.lookup [104, 97, 118, 101] = kwTable.lookup [108, 101, 116] ∧
     ∀ e ∈ opTable ++ kwTable, e.2 ∉ ([5, 14, 48, 49, 50, 51] : List UInt64) := by
   decide
 

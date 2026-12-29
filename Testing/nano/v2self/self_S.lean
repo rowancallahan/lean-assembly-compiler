@@ -70,11 +70,11 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 44 then 15
     else if c == 91 then 30
     else if c == 93 then 31
-    else if c == 58 then if d == 61 then 9 else 8
+    else if c == 58 then if d == 61 then (if f == 126 then 85 else 9) else 8
     else if c == 61 then if d == 61 then 23 else if d == 62 then 19 else if d == 126 then 84 else 83
     else if c == 38 then if d == 38 then if f == 38 then 26 else 64 else 0
     else if c == 124 then if d == 124 then if f == 124 then 27 else 65 else if d == 62 then 53 else 18
-    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else 20
+    else if c == 60 then if d == 60 then if f == 60 then 28 else 20 else if d == 124 then 52 else if d == 61 then 62 else if d == 45 then 84 else 20
     else if c == 36 then if d == 32 then 52 else 0
     else if c == 62 then if d == 62 then if f == 62 then 29 else 60 else if d == 61 then 61 else 60
     else if c == 33 then if d == 61 then 63 else 66
@@ -128,6 +128,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 81 then p + 3
   else if k == 82 then p + 2
   else if k == 84 then p + 2
+  else if k == 85 then p + 3
   else if k == 83 then p + 1
   else if k == 24 then p + 1
   else if k == 25 then p + 1
@@ -1892,7 +1893,7 @@ def t157 : Nat → Buf → UInt64 → UInt64 → UInt64
 
 def t115 (t : Buf) (i : UInt64) : UInt64 :=
   let j := t113 16777216 t i;
-  if bget t j == 9 then (if 71 < bget t (j + 1) then 1 else 0)
+  if bget t j == 9 then (if bget t (j + 1) - 72 < 2 then 1 else 0)
   else if bget t j == 18 then (if t157 16777216 t i 1 == 1 then 0 else 1) else 0
 
 def t116 : Nat → Buf → UInt64 → UInt64
@@ -2010,7 +2011,7 @@ def t126 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf → B
       else if k == 6 then t126 n t j 3 p 0 o
       else if m == 2 then
         if (if k == 71 then 19 else k) == 19 then
-          if 71 < bget t j then t126 n t (j + 1) 1 p 0 o
+          if bget t j - 72 < 2 then t126 n t (j + 1) 1 p 0 o
           else if t114 16777216 t p == 0 then t126 n t j 0 0 0 (t119 t p o) else bnew
         else bnew
       else if k == 18 then
@@ -2837,9 +2838,9 @@ def t138 : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf
       else if k == 1 then t138 n t e 0 0
       else if k == 32 then t138 n t e d (if d == 0 then 0 else m)
       else if k < 64 then t138 n t e d (if (if d == 0 then t345 k else 0) == 1 then 0 else m)
-      else if 84 < k then t138 n t e d m
+      else if 85 < k then t138 n t e d m
       else if t139 k + m == 3 then bnew
-      else if k == 84 then bnew
+      else if 83 < k then bnew
       else t138 n t e d (if t139 k == 0 then m else t139 k)
     else t
 
@@ -3665,11 +3666,16 @@ def t255 (t : Buf) : Buf :=
     let r := t6 16777216 o 0 (bsize o) (t277 (t391 t o 64) (t391 t o 38) (t256 16777216 o 0 6 98) (t256 16777216 o 0 6 108) bnew);
     if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then r else bnew
 
-/-- the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
+-- 1: k starts a declaration (`def`, `structure`, `inductive`) or is a scope line
+def t392 (k : UInt64) : UInt64 := if k - 48 < 4 then 1 else if k == 1 then 1 else if k == 105 then 1 else if k == 107 then 1 else 0
+
+/-- the first word (`t392`), the propositional spellings `t138`, the desugaring `t92`, the ascription stage `t137`, then the def-name check `j10` (NameC.lean), then the types.  A stage before the types is one
 more call: `t255 (… a)` -/
 def t10 (t : Buf) : Buf :=
-  let a := t137 (t92 (t138 16777216 t 0 0 0));
-  if j10 a == 1 then t255 a else bnew
+  if t392 (bget t 0) == 1 then
+    let a := t137 (t92 (t138 16777216 t 0 0 0));
+    if j10 a == 1 then t255 a else bnew
+  else bnew
 
 -- ===== Par1 =====
 def y5 : Nat → Buf → Buf

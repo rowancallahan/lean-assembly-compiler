@@ -56,7 +56,7 @@ theorem tokT_byte {ts : List UInt64} {toks : List Tok} (h : TokT ts toks) : ∀ 
 
 theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
     (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
-      (77 ≤ e.2 ∧ e.2 ≤ 84)) := by
+      (77 ≤ e.2 ∧ e.2 ≤ 85)) := by
   decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (dsTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73)) := by decide
 
@@ -93,7 +93,7 @@ inductive TokLB (p : Bool) : List UInt64 → Prop
   | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55) → TokLB p r → TokLB p (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → CmU t → TokLB p r → TokLB p (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLB p r → TokLB p (t :: r)
-  | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 84 → TokLB p r → TokLB p (t :: r)
+  | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 85 → TokLB p r → TokLB p (t :: r)
 /-- what the lexer gives -/
 abbrev TokLX := TokLB true
 /-- without the propositional tokens -/
