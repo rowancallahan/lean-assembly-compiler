@@ -43,8 +43,9 @@ So the need does not come from these programs. Nobody has put a list into a stru
 ## Could a wrong value come out?
 
 * **Rules.** Random programs (syntax trees with words, lists and pairs, names used again on purpose) run twice: as Lean means them, and with writes in place and freed blocks. A set of rules that accepts a program with two different results is wrong.
-  About 203,000 programs, 1 to 5 each alone and all together: **0 wrong** (M). The control, without the checks on read-only names, has 4,581. The 23 attack programs: 0 accepted by any of them.
-* **Code.** The changed stage against the rules, for 1 and 2: 24,000 programs, the same answer on every one, and nothing lost that today's compiler accepts (M). For 4, the search still misses 2 of 9,000; it refuses too much there.
+  About 203,000 programs; 1 and 2 together, then each of 3, 4 and 5 added alone, then all: **0 wrong** (M). The control, without the checks on read-only names, has 4,581. The 23 attack programs: 0 accepted by any of them.
+* **Code.** The changed stage against the rules, for 1 and 2: 24,000 programs. The stage accepts nothing that the rules forbid and loses nothing that today's compiler accepts (M). It refuses one program that the rules allow:
+  a self-call that is not last gets a new list, and the search then makes that parameter an owner (as today). For 4 it also refuses 2 of 9,000.
 * **Not done yet:** structures, sums and `Option` as text against Lean (`buffuzz.py` and new attack programs), planted mistakes in the rules, the proofs.
 * 5 and 6 are more delicate than the others. In 5 the owner must keep still while the second name is in use. In 6 the caller must know which of its lists came back. 5 is in the random test, 6 is not.
 
