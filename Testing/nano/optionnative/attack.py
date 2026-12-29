@@ -19,6 +19,21 @@ def ids():
                       for c, ty, x in (("+", "", "i1 " + E), ("+", " : " + t, "i1 " + E), (c, " : " + t, E)) for pre in [D + L]]
     return r
 IDS = ids()
+def fields():
+    """fields of the wrong type.  `B` has a field of each type; a `B` comes from the arm of a constructor that the value does not have (its fields are defaults: nano writes a number for them, Lean knows the declared type),
+    or from its parts, right and wrong ones; then the field is used as every type"""
+    F = {"UInt64": "a", "Nat": "(vn 3)", "Buf": "(bnew 4)", "List UInt8": "(put [] a)", "Bool": "true", "C": ".red", "P": "⟨a, b⟩", "Option UInt64": "o"}; K = {t: f"h{i}" for i, t in enumerate(F)}
+    H = C + P + "def vn (x : Nat) : Nat := x\n" + "".join(f"def {K[t]} (x : {t}) (y : UInt64) : UInt64 := y\n" for t in F)
+    Q = "structure Q where\n  o : Option B\n  k : UInt64\n"; E = "inductive E where\n  | z\n  | w (p : B) (u : UInt64)\n"; G = "inductive G where\n  | z\n  | w (o : Option B)\n"; OB = "match q with | none => 1 | some r => "
+    W = [("", "let q : Option B := none; " + OB), ("", "let q : Option B := if a < b then none else none; " + OB), (E, "let q : E := .z; match q with | .z => 1 | .w r u => "), (E, "match E.z with | .w r u => {} | .z => 1"),
+         (Q, "let s : Q := ⟨none, a⟩; match s with | ⟨q, k⟩ => " + OB), (G, "let g : G := .z; match g with | .z => 1 | .w q => " + OB), (G, "let g : G := .w none; match g with | .z => 1 | .w q => " + OB)]
+    U = ["r.b", "(let y : UInt64 := r.b; y)", "(let y := r.b; y)", "(if a < b then r.b else r.b)", "r.b + 1", "(if r.b < 3 then 1 else 2)", "r.n", "r.b.x"] + [f"{h} r.b a" for h in K.values()]
+    D = {t: H + f"structure B where\n  b : {t}\n  n : UInt64\n" for t in F}; B2 = lambda s, k: s if k % 3 == 0 else s.replace("  n : UInt64\n", "").replace("  b : ", "  n : UInt64\n  b : " if k % 3 == 1 else "  b : ")   # `b` first, last, alone
+    fill = lambda w, x: w.format(x) if "{}" in w else w + x
+    L = lambda t: ["?" + u(fill(w, x), B2(D[t], i + j) + d) for i, (d, w) in enumerate(W) for j, x in enumerate(U)]; own = ("Nat", "Buf", "List UInt8")   # the types with words of their own for the parser: all; the others: every fifth
+    return [p for t in F for p in (L(t) if t in own else L(t)[::5])] + \
+        [("+" if t == s != "List UInt8" else "?") + u(e, D[t]) for t in F for s, x in F.items() for e in (f"let r : B := ⟨{x}, a⟩; r.n", f"let r : B := ⟨{x}, a⟩; {K[s]} r.b a", f"let q : Option B := some ⟨{x}, a⟩; {OB}r.n", f"let q : Option B := some ⟨{x}, a⟩; {OB}{K[s]} r.b a")]
+FIELDS = fields()
 T = [
  # payloads
  "+" + u("let q : Option C := if a < b then some .red else none; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3", C), "+" + u("let q : Option C := some C.green; match q with | none => 1 | some c => match c with | .red => 2 | .green => 3", C),
@@ -72,6 +87,8 @@ T = [
    for c, z, ar in (("-", "b + 1", "| 1 => 5 | _ => b"), ("-", "f (b + 1)", "| 1 => 5 | _ => b"), ("+", "f b", "| 1 => 5 | _ => b"), ("+", "b", "| 1 => 5 | _ => b")) for k in ("", "let d := f a; ")],
  # the same with identity functions of the user (`i1` first, last, twice, behind a type with a `Buf`): Lean sees a call and knows the type of its value; nano knows its own by their kind, not by their body
  *IDS,
+ # fields of the wrong type
+ *FIELDS,
  # what a match looks at is a name or a call (rule 2); without the rule the first ones are wrong accepts
  *["?" + S(f"let v : UInt64 := match {z} with | .circle r => r | .rect w h => h | .dot => 3; {e}") for z in ("(if a < b then S.circle (b + 1) else S.dot)", "(if a < b then S.circle 3 else S.rect 1 (b + 1))", "(if a < 3 then S.dot else .circle (7 + a))", "(let z := b + 1; S.circle z)", "(match b + 1 with | 1 => S.circle 3 | _ => S.dot)", "S.circle (b + 1)", "(S.circle (b + 1))")
    for e in ("if 1 < v then 1 else 2", "match 64 + v with | 67 => 1 | _ => 2", "v >>> 1")],

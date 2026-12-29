@@ -16,9 +16,12 @@ RULES = {  # name: (file, old, new).  `anytype` and `onerow` write the type code
  "arity": ("TypSpec", " ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i", ""),
  "hide": ("TypSpec", "if okVar ss a && (pieces x.tail).length == 1 then", "if (pieces x.tail).length == 1 then"),
  "field0": ("TypSpec", "let l := if s.ctrs = [] then s.flds else s.flds.tail\n", "let l := s.flds\n"),
- "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none")}
-CODE = {"row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
- "zero": ("Typ", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 1 o)", "if s == 1 then (if w == 0 then t373 n u (a + 1) b 0 o else t373 n u (a + 2) b 0 o)")}
+ "onerow": ("TypSpec", "if isO ss (c + 1) then some (c + 1, r1) else none", "if isO ss (c + 1) then some (5, r1) else none"),
+ "deadnat": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 35 then ctrW 0 else"),   # the default of a `Nat` field, of a `Buf` field, is a `UInt64`: only `fields` of attack.py finds it
+ "deadbuf": ("TypSpec", "if w = 3 then ctrW 0 else", "if w = 3 ∨ w = 36 then ctrW 0 else")}
+CODE = {"dead": ("Typ", "if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7", "if w == 35 then t315 0 o"),
+ "row": ("Typ", "let e := if 2 < t311 u c then k1 else", "let e := if 3 < t311 u c then k1 else"),
+ "zero": ("Typ", "(if w == 3 then t315 0 o else", "(if w == 3 then t26 o 15 else")}
 # RULE 2 OF THE DESIGN (OPTION_DESIGN.md): a match looks at a name or a call.  Without it for a user's own type (it stays for enums) nano accepts more programs of attack.py, and every one has Lean's values:
 # NO TEST HERE SHOWS THAT THE RULE IS NEEDED FOR THEM.  It is kept because the design decides it for all types alike.  The programs, by their scrutinee:
 SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)")

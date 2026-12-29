@@ -4,29 +4,13 @@ namespace TypSound
 open C DsSpec TypSpec
 variable {t u : Buf} {ss : List S} {P : List UInt64} {ds : List D}
 
-/-- a value with zeros is at most 18 times as long as its template with a name of two words or more -/
-theorem zer_len {n : W} (h : 2 ≤ n.length) : ∀ (b : Bool) (T : W), (zer b T).length ≤ 18 * (sub n T).length
-  | b, [] => by cases b <;> simp [zer]
-  | true, [_] => by simp [zer]
-  | true, w :: c :: r => by
-    have i1 := zer_len h false (c :: r); have i2 := zer_len h true r
-    have e : ∀ w r, (sub n r).length ≤ (sub n (w :: r)).length := fun w r => by simp [sub]
-    have e1 := e w (c :: r); have e2 := e c r
-    rw [zer]; split <;> omega
-  | false, w :: r => by
-    have e : sub n (w :: r) = (if w = H then n.dropLast else [w]) ++ sub n r := by simp [sub]
-    rw [e, List.length_append]
-    by_cases k : w = H
-    · have ih := zer_len h true r
-      simp only [zer, k, ite_true, List.length_append, ctrW_len, List.length_dropLast]; omega
-    · have ih := zer_len h false r
-      simp only [zer, k, ite_false, List.length_cons, List.length_nil]; omega
-theorem dot_ge (n : W) : 2 ≤ (dot n).length := by unfold dot; simp
-theorem sub_one {n : W} (h : n ≠ []) : (sub n [H, 0]).length = n.length := by have := List.length_pos_iff.2 h; simp [sub, H]; omega
-theorem Rows.mem {α} {R : α → UInt64 → UInt64 → Prop} {a b : UInt64} {l : List α} (H : Rows R u a b l) : ∀ f ∈ l, ∃ x p, R f x p := by
-  induction H with
+theorem zeroW_len (c : Nat) : (zeroW ss c).length ≤ 17 * (tyW ss c).length := by
+  unfold zeroW; induction tyW ss c with
   | nil => simp
-  | cons _ h _ ih => intro f hf; rcases List.mem_cons.1 hf with rfl | hf; exact ⟨_, _, h⟩; exact ih f hf
+  | cons w T ih =>
+    rw [List.flatMap_cons, List.length_append, List.length_cons]
+    have : ∀ x : W, x.length ≤ 17 → x.length + (T.flatMap fun w => if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []).length ≤ 17 * (T.length + 1) := fun x h => by omega
+    refine this _ ?_; (repeat' split) <;> simp [ctrW_len, LexSpec.le8, AscSpec.IDK]
 theorem id_len {l m r : W} (h : identTok l = some (m, r)) : l.length = m.length + r.length := by
   have := splitTok_app (l := 14 :: l) (a := 14 :: m) (r := r) (by simp [splitTok, h])
   have := congrArg List.length this; simp at this; omega
@@ -62,10 +46,7 @@ theorem World.small (L : t.length < 16777216) (Wd : World t ss P u) : Small ss :
         constructor
         · have M : ∀ f ∈ flds ss c, (zeroW ss f.ty).length ≤ 18 * f.val.length := fun f hf => by
             obtain ⟨x, p, -, -, -, hv⟩ := R.mem f hf
-            rw [hv]; unfold zeroW valW
-            cases TypSpec.row ss f.ty with
-            | some s => exact zer_len (dot_ge _) _ _
-            | none => have := zer_len (dot_ge f.name) false [H, 0]; rw [sub_one (by have := dot_ge f.name; rintro e; rw [e] at this; simp at this)] at this; exact this
+            rw [hv]; have := zeroW_len (ss := ss) f.ty; have := tyW_val Wd f.ty f.name; omega
           clear R e h
           generalize flds ss c = l at M ⊢
           induction l with
