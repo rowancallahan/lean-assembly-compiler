@@ -14,7 +14,7 @@ floor fast letnl_probe 32 90
 floor fast layout_probe 43 102
 floor fast fun_probe 274 1179
 floor fast ctr_fuzz 38 88
-floor fast nat3 228 1609
+floor fast nat3 231 2130
 floor fast fuzz-feat 81 412
 floor full examples 9 22
 floor full kernels 28 205
@@ -34,7 +34,7 @@ floor full fun_probe 274 1179
 floor full op_probe 410 1705
 floor full prop_probe 125 503
 floor full ctr_fuzz 38 88
-floor full nat3 228 1609
+floor full nat3 231 2130
 floor full fuzz-feat 693 3461
 floor full fuzz-feat-mutants 262 1323
 floor full E 1 390
