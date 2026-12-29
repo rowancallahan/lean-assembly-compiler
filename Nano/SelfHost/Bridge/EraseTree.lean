@@ -37,12 +37,12 @@ def fst (q b : Nat) : Nd → Nat → Nat
   | .bin _ x z, y => if fst q b x (y + 2) = 0 then fst q b z (y + 2 + x.ser.length) else fst q b x (y + 2)
   | .ite .., _ => 0
   | .letE s _ v bd, y =>
-    if s < b then 0 else if isF v then fst q b bd (y + 8) else
+    if s < b then 0 else if isF v then fst q b bd (y + 3 + v.ser.length) else
     if fst q b v (y + 3) = 0 then fst q b bd (y + 3 + v.ser.length) else fst q b v (y + 3)
   | .pair cs, y => fstL q b cs (y + 2)
   | .call _ as, y => fstL q b as (y + 3)
   | .prim _ as, y => fstL q b as (y + 2)
-  | .loop _ _, _ => 0
+  | .loop z s, y => if fst q b z (y + 1) = 0 then fst q b s (y + 1 + z.ser.length) else fst q b z (y + 1)
   | .cont e, y => fst q b e (y + 1)
 def fstL (q b : Nat) : List Nd → Nat → Nat
   | [], _ => 0
@@ -63,13 +63,13 @@ def Ok (b : Nat) : Nd → Sc → Bool → Nat → Prop
       Ok b e γ c (y + 2 + x.ser.length + z.ser.length + t.ser.length)
   | .letE s w v bd, γ, c, y =>
     if s < b then Ok b v γ c (y + 3) ∧ Ok b bd γ c (y + 3 + v.ser.length)
-    else Dj γ s w ∧ if isF v then w = 1 ∧ (∃ q, v = .prim 10 [.loc q 1]) ∧ Ok b bd γ c (y + 8)
+    else Dj γ s w ∧ if isF v then w = 1 ∧ (∃ q, v = .prim 10 [.loc q 1]) ∧ Ok b bd γ c (y + 3 + v.ser.length)
     else 0 < w ∧ fst s b bd (y + 3 + v.ser.length) ≠ 0 ∧ Ok b v γ false (y + 3) ∧
       Ok b bd ((s, w, fst s b bd (y + 3 + v.ser.length)) :: γ) c (y + 3 + v.ser.length)
   | .pair cs, γ, c, y => (cs.length = 1 → c = false) ∧ OkL b cs γ c (y + 2)
   | .call _ as, γ, c, y => OkL b as γ c (y + 3)
   | .prim _ as, γ, c, y => OkL b as γ c (y + 2)
-  | .loop _ _, _, _, _ => False
+  | .loop z s, γ, c, y => Ok b z γ c (y + 1) ∧ Ok b s γ c (y + 1 + z.ser.length)
   | .cont e, γ, c, y => c = true ∧ Ok b e γ c (y + 1)
 def OkL (b : Nat) : List Nd → Sc → Bool → Nat → Prop
   | [], _, _, _ => True
@@ -205,7 +205,7 @@ theorem nc_era {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {y : Nat} {ρ
     · rw [era_pair hl]; exact ⟨trivial, a.1⟩
   | .call .., _, _, _, _, _, _ => ⟨trivial, rfl⟩
   | .prim .., _, _, _, _, _, _ => ⟨trivial, rfl⟩
-  | .loop .., _, _, _, h, _, _ => h.elim
+  | .loop z _, _, _, _, h, r, hs => by simp only [Ok] at h; simp only [Rg] at r; exact ⟨trivial, (nc_era z h.1 r.1 hs).2⟩
   | .cont _, _, _, _, h, _, _ => by simp only [Ok] at h; exact absurd h.1 (by decide)
 theorem ncL_era {D : List Sig} {b n : Nat} : ∀ (l : List Nd) {γ : Sc} {y : Nat} {ρ : Nat → Nd}, OkL b l γ false y → RgL D b n l → Sco D b γ ρ →
     arL D (eraL b l ρ) = arL D l ∧ ∀ x ∈ l, NC (era b x ρ)
@@ -307,7 +307,7 @@ theorem fst_dem {D : List Sig} {b : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
     simp only [Ok] at h; simp only [fst] at hf; simp only [era] at ht ⊢
     cases ht with
     | prim t _ _ => obtain ⟨o, h1, h2, h3⟩ := fstL_dem as h t hm hw hb hf; exact ⟨.prim h1 h2, h3⟩
-  | .loop .., _, _, _, _, _, _, _, _, _, _, _, h, _, _, _, _, _ => h.elim
+  | .loop .., _, _, _, _, _, _, _, _, _, _, _, _, ht, _, _, _, _ => by simp only [era] at ht; cases ht
   | .cont e, _, _, _, _, _, _, _, _, _, _, _, h, ht, hm, hw, hb, hf => by
     simp only [Ok] at h; simp only [fst] at hf; simp only [era] at ht ⊢
     cases ht with
@@ -418,7 +418,7 @@ theorem ok_er {D : List Sig} {b n : Nat} : ∀ (e : Nd) {γ : Sc} {c : Bool} {y 
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with
     | prim t hp _ => exact .prim (by rintro rfl; rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> exact absurd h.1 (by decide)) (okL_er as h r t hl hs hk)
-  | .loop .., _, _, _, _, _, _, _, h, _, _, _, _, _ => h.elim
+  | .loop .., _, _, _, _, _, _, _, _, _, ht, _, _, _ => by simp only [era] at ht; cases ht
   | .cont e, _, _, _, _, _, _, _, h, r, ht, hl, hs, hk => by
     simp only [Ok] at h; simp only [Rg] at r; simp only [era] at ht ⊢
     cases ht with

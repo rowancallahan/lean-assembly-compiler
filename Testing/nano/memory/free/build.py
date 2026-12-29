@@ -56,6 +56,8 @@ s = open(V + '/self_S_input.txt').read()
 sub("  else if p == 9 then (if o == 0 then 1 else if o == 1 then 0 else 4)\n","  else if p == 9 then (if o == 0 then 1 else if o == 1 then 0 else 4)\n  else if p == 10 then (if o == 0 then 1 else 4)\n")
 sub("else if p == 8 then 3 else if p == 9 then 2 else 0","else if p == 8 then 3 else if p == 9 then 2 else if p == 10 then 1 else 0")
 sub("(if 0 < e then (if e < 10 then (o3 (bset (bset s 0 (i + 2)) 11 2) 9","(if 0 < e then (if e < 11 then (o3 (bset (bset s 0 (i + 2)) 11 2) 9")
+g = open('Nano/Ownership/Erase.lean').read(); g = strip(g[g.index('def w1 '):g.index('end C')]).replace('o11F', 'o11'); st = strip(open(H + '/stage.nano').read())
+for f in re.split(r'\n(?=def )', g.strip()): assert f.strip() + '\n' in st, ('Nano/Ownership/Erase.lean and stage.nano differ', f[:60])
 a=s.index('def o38 '); b=s.index('def g_0 '); assert s[a:b].rstrip().endswith('else bnew'),s[b-200:b]
 s=s[:a]+strip(open(H+'/stage.nano').read())+'\n'+s[b:]
 c = s.index('def g_0 '); d = s.index('\n', s.index('g42 c x g_999', s.index('def g41 '))) + 1
