@@ -6,6 +6,7 @@ import os, re, sys, threading
 O = os.path.abspath(sys.argv[1]); sys.path.insert(0, os.path.abspath(sys.argv[2]) + "/Testing/programs/drivers")
 from vm import VM, keys
 from gdb import Debugger
+import subprocess; assert subprocess.run(["mcopy", "-i", O + "/small.img", "::/EFI/BOOT/BOOTX64.EFI", "-"], check=True, capture_output=True).stdout == open(O + "/small.efi", "rb").read(), "small.img holds another .efi: run qemu.py"
 WINDOW, V, USED = 0x80000000, 0x83300000, 64 << 20
 gdb = O + "/gate.sock"; os.path.exists(gdb) and os.remove(gdb); disk = open(O + "/small.img", "rb").read()
 m = VM(O, ["-drive", "format=raw,file=" + O + "/small.img", "-chardev", "socket,path=" + gdb + ",server=on,wait=off,id=g", "-gdb", "chardev:g"]); d = Debugger(gdb); seen = {}; full = 0

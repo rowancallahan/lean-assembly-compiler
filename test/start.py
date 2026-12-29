@@ -6,6 +6,7 @@ import glob, os, re, socket, sys, threading, time
 O = os.path.abspath(sys.argv[1]); NANO = os.path.abspath(sys.argv[2]); sys.path.insert(0, NANO + "/Testing/programs/drivers")
 from vm import VM, keys
 from gdb import Debugger
+import subprocess; assert subprocess.run(["mcopy", "-i", O + "/small.img", "::/EFI/BOOT/BOOTX64.EFI", "-"], check=True, capture_output=True).stdout == open(O + "/small.efi", "rb").read(), "small.img holds another .efi: run qemu.py"
 RAM, END, OUTPUT, WORK = 0x80000000, 0xC0000000, 15 << 20, 33554807      # x86K; what `run` in boot.c allows; the bound in code/run.sh
 IMAGE = O + "/gen/small/image"      # of base.lean
 PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(17)] if os.path.exists(IMAGE) else [RAM + (k << 18) for k in range(17)]      # where programs may begin: base.lean's table says it; boot.c copies each to the first one, in efi.c each has its own

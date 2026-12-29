@@ -25,6 +25,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     MAIN=entry.S start/build.sh OUT3 ../nano; gcc -O2 -mno-red-zone -mgeneral-regs-only test/firm.c -o OUT3/host      # the newest: no C. The base is machine code from start/base.lean
     printf '\1\1' > OUT3/dot; python3 -c 'print(end="".join(map(chr, range(32, 127))))' >> OUT3/dot; lean --run start/base.lean OUT3/w OUT3/dot > OUT3/w/image      # what OUT3/host runs; then all tests take OUT3 as well
     test/gate.py OUT3 ../nano            # after qemu.py: the memory at the start, and each call of the firmware against its contract
+    test/dirty.py OUT3 ../nano           # the same: is the memory zero at the start, also if it was not?
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
