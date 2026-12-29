@@ -14,9 +14,10 @@ The walk follows `NanoMain.ev`'s evaluation order and threads DEAD flags `F` (on
   CALL argument for an owned parameter, CONTINUE payload for an owned state, buffer argument of PUT / BSET / BPUSH)
   CONSUMES the slot: it must be live and becomes dead;
 * BORROWS: the buffer argument of BSIZE / BGET, a CALL argument for a read-only parameter (the slot stays live);
-* a READ-ONLY slot may only be borrowed, or passed on to a read-only CONTINUE state;
+* a READ-ONLY slot may only be borrowed, passed on to a read-only CONTINUE state, or given another name by a `let` (that
+  slot is read-only too; the block has no owner in this def, so nothing writes to it under either name);
 * inside an argument list (operands of BIN / IF conditions, pair fields, CALL / PRIM arguments, CONTINUE payload) the
-  direct LOCAL arguments are PINNED: live when reached, consumed (resp. re-checked live, for borrows) only after all the
+  direct LOCAL arguments (also the fields of a pair written as an argument) are PINNED: live when reached, consumed (resp. re-checked live, for borrows) only after all the
   other arguments ran: `f h (bget h 0)` is fine, `bset b 0 (bsize (bpush b 1))` is not.  `f b b` is rejected if a
   parameter of `f` is owned (consumptions are applied before the borrow re-checks), accepted if both are read-only;
 * `if` branches start from the same flags, the union of deaths continues; a `let` slot must not be dead when written;
@@ -98,14 +99,19 @@ def fin (ds : Option (List Nat)) (F : List Bool) (es : List Nat) : Option (List 
     (finC ds F 0 es).bind fun F2 => if finB ds F2 0 es then some (F2, strip es) else none
   else none
 
-/-- a TRANSFER of a whole value (`let` value, branch / body result): owned LOCAL words are consumed -/
-def tr : List Bool → List Nat → Option (List Bool × List Nat)
+/-- a TRANSFER of a whole value: owned LOCAL words are consumed; a read-only LOCAL word is kept as the entry 2 if `r` = 2 -/
+def trK (r : Nat) : List Bool → List Nat → Option (List Bool × List Nat)
   | F, [] => some (F, [])
-  | F, e :: r =>
-    if e < 4 then (if e ≤ 1 then (tr F r).map fun x => (x.1, e :: x.2) else none)
-    else if e % 4 = 0 then (tr F r).map fun x => (x.1, 0 :: x.2)
-    else if e % 4 = 1 then (consume1 F (e / 4 - 1)).bind fun F1 => (tr F1 r).map fun x => (x.1, 1 :: x.2)
+  | F, e :: es =>
+    if e < 4 then (if e ≤ 1 then (trK r F es).map fun x => (x.1, e :: x.2) else none)
+    else if e % 4 = 0 then (trK r F es).map fun x => (x.1, 0 :: x.2)
+    else if e % 4 = 1 then (consume1 F (e / 4 - 1)).bind fun F1 => (trK r F1 es).map fun x => (x.1, 1 :: x.2)
+    else if e % 4 = r then (trK r F es).map fun x => (x.1, 2 :: x.2)
     else none
+/-- the transfer of a branch / body result: no read-only words -/
+abbrev tr := trK 0
+/-- the transfer of a `let` value: the `let` may be another name for a read-only slot (its slot is then read-only too) -/
+abbrev trR := trK 2
 
 /-- branch join: a CONTINUE (no entries) takes the other side -/
 def join (a b : List Nat) : Option (List Nat) :=
@@ -136,7 +142,7 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
     (chk c e y.1).bind fun e0 => (tr e0.1 e0.2).bind fun e1 =>
     (join t1.2 e1.2).map fun k => (orF t1.1 e1.1, k)
   | .letE s w v b, F =>
-    (chk c v F).bind fun v0 => (tr v0.1 v0.2).bind fun v1 =>
+    (chk c v F).bind fun v0 => (trR v0.1 v0.2).bind fun v1 =>
     if c.npw ≤ s ∧ s + w ≤ c.K.length ∧ v1.2 = (c.K.drop s).take w ∧ notDeadR v1.1 s w = true then
       (chk c b v1.1).bind fun b0 => tr b0.1 b0.2
     else none
@@ -157,12 +163,72 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
     | .pair cs => (lstA c cs (some (stD c.K c.npw)) F []).bind fun x => (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, [])
     | e' => (chk c e' F).bind fun x =>
       if okAll (some (stD c.K c.npw)) x.1 0 x.2 then (fin (some (stD c.K c.npw)) x.1 x.2).map fun y => (y.1, []) else none
-/-- an argument list: children left to right, each checked against its destinations when complete -/
+/-- an argument list: children left to right, each checked against its destinations when complete; the fields of a pair
+written as an argument are arguments themselves -/
 def lstA (c : Cx) : List Nd → Option (List Nat) → List Bool → List Nat → Option (List Bool × List Nat)
   | [], _, F, es => some (F, es)
   | n :: r, ds, F, es =>
-    (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
+    match n with
+    | .pair cs => (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2
+    | n => (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
 end
+
+theorem lstA_pair (c : Cx) (cs r : List Nd) (ds : Option (List Nat)) (F : List Bool) (es : List Nat) :
+    lstA c (.pair cs :: r) ds F es = (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2 := by rw [lstA]
+theorem lstA_cons (c : Cx) {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (r : List Nd) (ds : Option (List Nat)) (F : List Bool)
+    (es : List Nat) : lstA c (n :: r) ds F es =
+      (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none := by
+  rw [lstA]; exact fun cs h => hn cs h
+
+/-! ## an argument list with its pairs written out (used by the proofs) -/
+
+/-- the arguments of a list: a pair stands for its fields -/
+def flat : List Nd → List Nd
+  | [] => []
+  | .pair cs :: r => flat cs ++ flat r
+  | n :: r => n :: flat r
+
+/-- `lstA` without the pair case -/
+def lstF (oc : Cx) : List Nd → Option (List Nat) → List Bool → List Nat → Option (List Bool × List Nat)
+  | [], _, F, es => some (F, es)
+  | n :: r, ds, F, es =>
+    (chk oc n F).bind fun x => if okAll ds x.1 es.length x.2 then lstF oc r ds x.1 (es ++ x.2) else none
+
+theorem flat_cons {n : Nd} (hn : ∀ cs, n ≠ .pair cs) (r : List Nd) : flat (n :: r) = n :: flat r := by
+  rw [flat]; exact fun cs h => hn cs h
+
+theorem mem_flat {P : Nd → Prop} {c : Nd} {cs : List Nd}
+    (h1 : ∀ d, c = .pair d → ∀ n ∈ flat d, P n) (h2 : P c) (h3 : ∀ n ∈ flat cs, P n) : ∀ n ∈ flat (c :: cs), P n := by
+  intro n hn
+  by_cases hp : ∃ d, c = Nd.pair d
+  · obtain ⟨d, rfl⟩ := hp
+    rw [flat] at hn
+    exact (List.mem_append.1 hn).elim (h1 d rfl n) (h3 n)
+  · rw [flat_cons fun d h => hp ⟨d, h⟩] at hn
+    rcases List.mem_cons.1 hn with rfl | hn; exact h2; exact h3 n hn
+
+theorem lstF_append (oc : Cx) (ds : Option (List Nat)) : ∀ (a b : List Nd) (F : List Bool) (es : List Nat),
+    lstF oc (a ++ b) ds F es = (lstF oc a ds F es).bind fun x => lstF oc b ds x.1 x.2
+  | [], b, F, es => rfl
+  | n :: a, b, F, es => by
+    simp only [List.cons_append, lstF, Option.bind_assoc]
+    congr 1; funext x; split
+    · exact lstF_append oc ds a b _ _
+    · rfl
+
+theorem lstA_flat (oc : Cx) (ds : Option (List Nat)) : ∀ (cs : List Nd) (F : List Bool) (es : List Nat),
+    lstA oc cs ds F es = lstF oc (flat cs) ds F es
+  | [], F, es => by rw [lstA, flat, lstF]
+  | n :: r, F, es => by
+    cases n with
+    | pair cs =>
+      rw [lstA_pair, flat, lstF_append, lstA_flat oc ds cs]
+      congr 1; funext x; exact lstA_flat oc ds r _ _
+    | _ =>
+      rw [lstA_cons _ (by simp), flat_cons (by simp), lstF]
+      congr 1; funext x; split
+      · exact lstA_flat oc ds r _ _
+      · rfl
 
 /-- one def with slot kinds `K`: its result kinds -/
 def defOk (ps rs : List (List Nat)) (K : List Nat) (d : DefA) : Option (List Nat) :=

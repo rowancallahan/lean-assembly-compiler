@@ -47,7 +47,7 @@ theorem o31_call {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A)
 theorem getElem?_getD' {α : Type} {l : List α} {i : Nat} (h : i < l.length) (d : α) : l[i]? = some (l.getD i d) := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
 
-theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK W c) {A : AS} {s f v : Buf}
+theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ flat as, SimOK W c) {A : AS} {s f v : Buf}
     {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) (hi0 : i0 < 2 ^ 64)
     (hx : W.x.drop A.i = (Nd.call i0 as).ser ++ rest) : Reach W (s, f, v) (Done W A (.call i0 as)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2; have hT := hSt.2.2.2.1
@@ -91,7 +91,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK
     rw [hkz] at hSI
     subst hi
     apply reach_mono (sim_list hsim hSt hp (by rw [hkz]; exact hSI) (δ := 3) (g := 8) (d := 5) (a := W.ps.length)
-      (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega)
+      (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega)
       (fun _ => kz)
       (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
         have := fin_call5 h1 h2 h3 h4 h5 h6 h8 h9 h10 hSI; exact this))
@@ -106,7 +106,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK
       rw [hl']; simp only [Option.bind_some]; rw [hfin]; rfl
     · rw [e]; exact hσ
   rw [ite_eq_left hc] at h31
-  apply reach_mono (sim_list hsim hSt hp hSI (δ := 3) (g := 8) (d := 3) (a := i0) (by omega) (by omega) (by omega)
+  apply reach_mono (sim_list hsim hSt hp hSI (δ := 3) (g := 8) (d := 3) (a := i0) (by omega) (by omega)
     ⟨by simp, by simp, fun _ => hc⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => W.rs.getD i0 [])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
       have := fin_call h1 h2 h3 h4 h5 h6 h8 h9 h10; rw [h7] at this; exact this))
@@ -142,7 +142,7 @@ theorem o31_prim {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A)
 /-- prim nodes have the arity of their prim id -/
 def primAr (p : Nat) (as : List Nd) : Prop := 1 ≤ p → p ≤ 9 → as.length = (dsP p).length
 
-theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK W c) {A : AS} {s f v : Buf}
+theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ flat as, SimOK W c) {A : AS} {s f v : Buf}
     {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es) (hp64 : p < 2 ^ 64) (har : primAr p as)
     (hx : W.x.drop A.i = (Nd.prim p as).ser ++ rest) : Reach W (s, f, v) (Done W A (.prim p as)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
@@ -155,7 +155,7 @@ theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ as, SimOK 
   have hxl := drop_len hx (by simp [Nd.ser]); simp only [Nd.ser, List.length_cons] at hxl
   have hx1 : W.x.drop (A.i + 2) = serL as ++ rest :=
     drop_hdr (hdr := [9, p.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_mono (sim_list hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega) (by omega)
+  apply reach_mono (sim_list hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
     ⟨by simp, fun _ => hc.2, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => [rk p])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
       have := fin_prim h1 h2 h3 h4 h5 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
@@ -195,8 +195,9 @@ theorem o31_cont {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A)
   all_goals (simp only [Nd.ser, List.getD_cons_zero, lit]; rw [ite_eq_right (by decide)])
 
 theorem lstA_one {c : OwnSpec.Cx} {e : Nd} {ds : Option (List Nat)} {F F' : List Bool} {acc : List Nat}
-    (h : lstA c [e] ds F [] = some (F', acc)) : chk c e F = some (F', acc) ∧ okAll ds F' 0 acc = true := by
-  simp only [lstA, Option.bind_eq_some_iff] at h
+    (he : ∀ cs, e ≠ .pair cs) (h : lstA c [e] ds F [] = some (F', acc)) :
+    chk c e F = some (F', acc) ∧ okAll ds F' 0 acc = true := by
+  simp only [lstA_cons c he, lstA, Option.bind_eq_some_iff] at h
   obtain ⟨x, hx, h2⟩ := h
   split at h2
   · simp at h2; obtain ⟨rfl, rfl⟩ := h2; exact ⟨hx, by simpa using ‹_›⟩
@@ -212,7 +213,7 @@ theorem o31_cont_np {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W
     o31 W.x s f v W.t = (o3 (bset (bset s (u 0) (u (A.i + 1))) (u 11) (u 2)) (u 11) (u 1) (u 4) (u 0) (u 0), (f, v)) := by
   rw [o31_cont hS hB hx]; cases e <;> first | rfl | exact absurd rfl (h _)
 
-theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pair cs → ∀ c ∈ cs, SimOK W c) {A : AS}
+theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pair cs → ∀ c ∈ flat cs, SimOK W c) {A : AS}
     {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.cont e).ser ++ rest) : Reach W (s, f, v) (Done W A (.cont e)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
@@ -230,7 +231,7 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
     have hx1 : W.x.drop (A.i + 3) = serL cs ++ rest :=
       drop_hdr (hdr := [11, 6, cs.length.toUInt64]) (by simpa [Nd.ser] using hx) rfl
     have hcs := len_le_serL cs
-    apply reach_mono (sim_list (hsimP cs rfl) hSt hp hSI (δ := 3) (g := 11) (d := 4) (a := 0) (by omega) (by omega) (by omega)
+    apply reach_mono (sim_list (hsimP cs rfl) hSt hp hSI (δ := 3) (g := 11) (d := 4) (a := 0) (by omega) (by omega)
       ⟨by simp, by simp, by simp⟩ h31 hx1 (by simp [Nd.ser] at hxl; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
     intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
     refine ⟨F2, [], ?_, ?_⟩
@@ -244,12 +245,12 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
     have hx1 : W.x.drop (A.i + 1) = serL [e] ++ rest :=
       drop_hdr (hdr := [11]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
     have hel : (serL [e]).length = e.ser.length := by simp [serL]
-    apply reach_mono (sim_list (cs := [e]) (fun c hc => by simp at hc; subst hc; exact hsimE) hSt hp hSI (δ := 1) (g := 11)
-      (d := 4) (a := 0) (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ (by simpa using h31') hx1
+    apply reach_mono (sim_list (cs := [e]) (fun c hc => by simp [flat_cons hnp, flat] at hc; subst hc; exact hsimE) hSt hp hSI (δ := 1) (g := 11)
+      (d := 4) (a := 0) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ (by simpa using h31') hx1
       (by rw [hel]; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
     intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
     rw [hds] at hl hfin2
-    obtain ⟨hchk, hok⟩ := lstA_one hl
+    obtain ⟨hchk, hok⟩ := lstA_one hnp hl
     refine ⟨F2, [], ?_, ?_⟩
     · rw [chk_cont_np _ _ hnp]
       have hchk' : chk W.oc e A.F = some (F', acc) := hchk
@@ -260,10 +261,10 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
       rw [e1]; exact hσ
 
 /- [OwnP15] BIN node = `OwnSpec.chk` (its operands as the argument list `[a, b]`). -/
-theorem lstA_two {c : OwnSpec.Cx} {a b : Nd} {ds : Option (List Nat)} {F F' : List Bool} {acc : List Nat}
-    (h : lstA c [a, b] ds F [] = some (F', acc)) : ∃ a0 b0, chk c a F = some a0 ∧ chk c b a0.1 = some b0 ∧
+theorem lstF_two {c : OwnSpec.Cx} {a b : Nd} {ds : Option (List Nat)} {F F' : List Bool} {acc : List Nat}
+    (h : lstF c [a, b] ds F [] = some (F', acc)) : ∃ a0 b0, chk c a F = some a0 ∧ chk c b a0.1 = some b0 ∧
       okAll ds a0.1 0 a0.2 = true ∧ okAll ds b0.1 a0.2.length b0.2 = true ∧ F' = b0.1 ∧ acc = a0.2 ++ b0.2 := by
-  simp only [lstA, Option.bind_eq_some_iff] at h
+  simp only [lstF, Option.bind_eq_some_iff] at h
   obtain ⟨a0, ha, h2⟩ := h
   split at h2
   · rename_i hoka
@@ -299,21 +300,27 @@ theorem sim_bin {W : WCx} {op : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b
   have hx1 : W.x.drop (A.i + 2) = serL [a, b] ++ rest :=
     drop_hdr (hdr := [3, op.toUInt64]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
   have hel : (serL [a, b]).length = a.ser.length + b.ser.length := by simp [serL]
-  have hfin : ∀ (A' : AS) (s f v : Buf) (r' : Fr) (acc : List Nat), St W s f v A' → A'.ph = 2 → A'.Φ = A.Φ ++ [r'] →
-      r'.ok W → r'.g = 3 → r'.d = 1 → r'.a = 0 → r'.c = r'.n → A'.es = A.es ++ acc → A.es.length = r'.vb →
-      Reach W (s, f, v) (fun σ => ∃ F2, fin (dsOf W r') A'.F acc = some (F2, strip acc) ∧
-        Fin W A' A.Φ A.es F2 ((fun _ => [0]) acc) σ) :=
-    fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => fin_bin h1 h2 h3 h4 h5 h8 h9 h10
-  apply reach_mono (sim_list (cs := [a, b]) (fun c hc => by simp at hc; rcases hc with rfl | rfl <;> assumption) hSt hp hSI
-    (δ := 2) (g := 3) (d := 1) (a := 0) (by omega) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1
-    (by rw [hel]; omega) (by omega) (by omega) (by omega) (fun _ => [0]) hfin)
-  intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
-  have hds : dsOf W ⟨3, [a, b].length, 0, 1, 0, 0, 0, 0⟩ = some [0, 0] := by simp [dsOf]
-  rw [hds] at hl hfin2
-  obtain ⟨a0, b0, h1, h2, h3, h4, rfl, rfl⟩ := lstA_two hl
+  have hx40 := hB.2.2.2.1
+  have hesl := hB.2.2.2.2.2.2.2.1
+  apply reach_trans (push_step hSt hp h31 (by omega) (by omega) (by simp) (by omega) (by omega) (by omega))
+  intro σ1 h1
+  apply reach_trans (lst_sim W [a, b] (fun x hx => by simp at hx; rcases hx with rfl | rfl <;> assumption) _ σ1.1 σ1.2.1
+    σ1.2.2 rest A.Φ ⟨3, 2, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp)
+    (by simp) (by simp) (by simp) rfl hx1)
+  intro σ2 ⟨F', acc, r', hl, haf, hn2, hc2, h2⟩
+  have hds := after_ds (W := W) haf
+  have hok := after_ok (W := W) haf ⟨by simp, by simp, by simp⟩
+  obtain ⟨a1, a4, a5, a6, a7⟩ := haf
+  apply reach_mono (fin_bin h2 rfl (Φ0 := A.Φ) (r := r') rfl hok (by rw [a1]) (by rw [hc2, hn2]; rfl) (pre := A.es) (acc := acc)
+    rfl (by rw [a5]))
+  intro σ ⟨F2, hfin2, hσ⟩
+  have hds2 : dsOf W ⟨3, 2, 0, 1, A.es.length, A.es.length, 0, 0⟩ = some [0, 0] := by simp [dsOf]
+  rw [hds2] at hl; rw [hds, hds2] at hfin2
+  unfold Fin at hσ
+  obtain ⟨a0, b0, c1, c2, h3, h4, rfl, rfl⟩ := lstF_two hl
   refine ⟨F2, [0], ?_, ?_⟩
-  · have h1' : chk W.oc a A.F = some a0 := h1
-    have h2' : chk W.oc b a0.1 = some b0 := h2
+  · have h1' : chk W.oc a A.F = some a0 := c1
+    have h2' : chk W.oc b a0.1 = some b0 := c2
     simp only [chk, h1', h2', Option.bind_some, two, h3, h4, Bool.and_self, ite_true, hfin2, Option.map_some]
   · have e1 : A.i + (Nd.bin op a b).ser.length = A.i + 2 + (serL [a, b]).length := by rw [hel]; simp [Nd.ser]; omega
     rw [e1]; exact hσ
@@ -418,32 +425,43 @@ theorem ph2_if_cond {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
         (by omega) (by omega) _
     · exact err_o5 (by have := hS.1; omega)
 
-theorem tr_len' : ∀ (F F1 : List Bool) (es ks : List Nat), tr F es = some (F1, ks) → ks.length = es.length ∧ ∀ k ∈ ks, k ≤ 1
-  | F, F1, [], ks, h => by simp [tr] at h; obtain ⟨-, rfl⟩ := h; simp
+theorem trK_len {r : Nat} (r02 : r = 0 ∨ r = 2) : ∀ (F F1 : List Bool) (es ks : List Nat), trK r F es = some (F1, ks) → ks.length = es.length ∧ ∀ k ∈ ks, k ≤ 1 ∨ k = r
+  | F, F1, [], ks, h => by simp [trK] at h; obtain ⟨-, rfl⟩ := h; simp
   | F, F1, e :: es, ks, h => by
-    simp only [tr] at h
+    simp only [trK] at h
     split at h
     · split at h
       · simp only [Option.map_eq_some_iff] at h; obtain ⟨⟨F2, ks2⟩, h1, h2⟩ := h; simp at h2; obtain ⟨rfl, rfl⟩ := h2
-        have := tr_len' F _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
+        have := trK_len r02 F _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
         simp at hk; rcases hk with rfl | hk
         · omega
         · exact this.2 k hk
       · cases h
     · split at h
       · simp only [Option.map_eq_some_iff] at h; obtain ⟨⟨F2, ks2⟩, h1, h2⟩ := h; simp at h2; obtain ⟨rfl, rfl⟩ := h2
-        have := tr_len' F _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
+        have := trK_len r02 F _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
         simp at hk; rcases hk with rfl | hk
         · omega
         · exact this.2 k hk
       · split at h
         · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
           obtain ⟨F3, -, ⟨F2, ks2⟩, h1, h2⟩ := h; simp at h2; obtain ⟨rfl, rfl⟩ := h2
-          have := tr_len' F3 _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
+          have := trK_len r02 F3 _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
           simp at hk; rcases hk with rfl | hk
           · omega
           · exact this.2 k hk
-        · cases h
+        · split at h
+          · simp only [Option.map_eq_some_iff] at h; obtain ⟨⟨F2, ks2⟩, h1, h2⟩ := h; simp at h2; obtain ⟨rfl, rfl⟩ := h2
+            have := trK_len r02 F _ es ks2 h1; refine ⟨by simp [this.1], fun k hk => ?_⟩
+            simp at hk; rcases hk with rfl | hk
+            · omega
+            · exact this.2 k hk
+          · cases h
+
+theorem tr_len' (F F1 : List Bool) (es ks : List Nat) (h : tr F es = some (F1, ks)) :
+    ks.length = es.length ∧ ∀ k ∈ ks, k ≤ 1 := by
+  obtain ⟨a, b⟩ := trK_len (.inl rfl) F F1 es ks h
+  exact ⟨a, fun k hk => by have := b k hk; omega⟩
 
 /-- IF after its then-branch: transfer its entries, swap the flags with the snapshot (else-branch from the same flags) -/
 theorem ph1_if_then {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 1) {Φ0 : List Fr} {r : Fr}
@@ -466,7 +484,7 @@ theorem ph1_if_then {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, r7, r6, hg, hc,
     show (u 4 == u 4) = true from rfl, ite_true, show (u 2 < u 2) = False from by rw [u_lt' (by omega) (by omega)]; simp,
     ite_false, show (u 2 == u 2) = true from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨Ft, kt, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨Ft, kt, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only
     have hdrop : A.es.drop r.vc = et := by rw [hes, ← hpre]; simp
     have htake : A.es.take r.vc = pre := by rw [hes, ← hpre]; simp
@@ -500,7 +518,7 @@ theorem ph1_if_then {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
       · simp at h; subst h; exact hsm2
     · show 2 < 3; omega
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 0) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     exact o2_err (o2_err (err_bset (by decide) herr) (by omega) (by omega) _) (by omega) (by omega) _
 
@@ -540,7 +558,7 @@ theorem ph1_if_else {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, r7, r6, hg, hc,
     show (u 4 == u 4) = true from rfl, ite_true, show (u 3 < u 2) = False from by rw [u_lt' (by omega) (by omega)]; simp,
     ite_false, show (u 3 == u 2) = false from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨Fe, ke, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨Fe, ke, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only [f4, f6, f7, hb]
     have hdrop : A.es.drop r.vc = ee := by rw [hes, ← hvc, ← List.length_append, List.drop_left]
     have htake : A.es.take r.vc = pre ++ kt := by rw [hes, ← hvc, ← List.length_append, List.take_left]
@@ -578,7 +596,7 @@ theorem ph1_if_else {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
         · simp at h; subst h; exact hsm2
     · right; exact o2_err (err_bset (by decide) herr) (by omega) (by omega) _
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 0) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     exact o2_err (err_bset (by decide) (o28_err (err_bset (by decide) herr))) (by omega) (by omega) _
 
@@ -615,8 +633,8 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
     drop_hdr (hdr := [4, c.toUInt64]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
   apply reach_trans (lst_sim W [a, b] (fun x hx => by simp at hx; rcases hx with rfl | rfl <;> assumption) _ σ1.1 σ1.2.1
     σ1.2.2 _ A.Φ ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp)
-    (by simp) (by simp) (by simp) (by simp) rfl hx1)
-  intro σ2 ⟨F', acc, r1, hl, ⟨a1, a2, a4, a5, a6, a7⟩, hc1, h2⟩
+    (by simp) (by simp) (by simp) rfl hx1)
+  intro σ2 ⟨F', acc, r1, hl, ⟨a1, a4, a5, a6, a7⟩, a2, hc1, h2⟩
   simp only at a1 a2 a4 a5 a6 a7 hc1
   -- condition end, snapshot
   apply reach_trans (ph2_if_cond h2 rfl (Φ0 := A.Φ) (r := r1) rfl ⟨by omega, by omega, by omega⟩ a1 a4 (by simpa using hc1)
@@ -627,7 +645,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hxt : W.x.drop (A.i + 2 + (serL [a, b]).length) = t.ser ++ (e.ser ++ rest) := by
     rw [← List.drop_drop, hx1, List.drop_left]; simp
   apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp)
-    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
+    (pairOK_snoc _ (.inl (by simp [Fr.set, a1]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
   intro σ4 ⟨Ft0, et, hct, h4⟩
   apply reach_trans (ph1_if_then h4 rfl (Φ0 := A.Φ) (r := (r1.set 5 r1.vb).set 7 A.sn.length) rfl (by simp [Fr.set, a1])
     (by simp [Fr.set, hc1]) (sn0 := A.sn) (S := F2) rfl (by simp [Fr.set]) (pre := A.es) (et := et) rfl
@@ -641,7 +659,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hxe : W.x.drop (A.i + 2 + (serL [a, b]).length + t.ser.length) = e.ser ++ rest := by
     rw [← List.drop_drop, hxt, List.drop_left]
   apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp)
-    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
+    (pairOK_snoc _ (.inl (by simp [Fr.set, a1]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
   intro σ7 ⟨Fe0, ee, hce, h7⟩
   apply reach_trans (ph1_if_else h7 rfl (Φ0 := A.Φ) (r := ((((r1.set 5 r1.vb).set 7 A.sn.length).set 6
     (A.es ++ et).length).set 2 3).set 5 (A.es ++ kt).length) rfl (by simp [Fr.set, a1]) (by simp [Fr.set])
@@ -653,7 +671,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   refine ⟨orF Ft Fe, k, ?_, ?_⟩
   · have hds : dsOf W ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ = some [0, 0] := by simp [dsOf]
     rw [hds] at hl
-    obtain ⟨a0, b0, h1', h2', h3', h4', rfl, rfl⟩ := lstA_two hl
+    obtain ⟨a0, b0, h1', h2', h3', h4', rfl, rfl⟩ := lstF_two hl
     have hct' : chk W.oc t F2 = some (Ft0, et) := hct
     have hce' : chk W.oc e F2 = some (Fe0, ee) := hce
     have htwo : two a0 b0 = some (F2, strip (a0.2 ++ b0.2)) := by
@@ -683,7 +701,7 @@ theorem ph1_let_body {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp :
   simp only [lit] at r7 ⊢
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, r7, hg, hc,
     show (u 5 == u 4) = false from rfl, show (u 5 == u 5) = true from rfl, ite_true, show (u 1 == u 0) = false from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨F', kb, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨F', kb, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only
     have hdrop : A.es.drop r.vc = eb := by rw [hes, ← hpre]; simp
     have htake : A.es.take r.vc = pre := by rw [hes, ← hpre]; simp
@@ -706,7 +724,7 @@ theorem ph1_let_body {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp :
       · exact hB.2.2.2.2.2.2.2.2.2.1 x (by rw [hΦ]; simp [h])
       · simp at h; subst h; exact hsm2
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 0) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     exact o2_err (err_bset (by decide) herr) (by omega) (by omega) _
 
@@ -717,15 +735,13 @@ theorem o26_err (v : Buf) (x w a : UInt64) : ∀ (n : Nat) (s f : Buf) (j : UInt
   intro n; induction n with
   | zero => intro s f j h; simp only [o26]; exact err_o5' h
   | succ n ih =>
-    intro s f j h; rw [o26]; dsimp only
+    intro s f j h; rw [o26]
     split
     · split
       · split
-        · split
-          · exact ih _ _ _ h
-          · exact err_set1' h
+        · exact ih _ _ _ h
         · exact err_set1' h
-      · exact ih _ _ _ h
+      · exact err_set1' h
     · exact h
 
 theorem take_drop_eq {K kv : List Nat} {s0 w0 : Nat} (hl : kv.length = w0) (hsw : s0 + w0 ≤ K.length)
@@ -743,7 +759,7 @@ theorem take_drop_eq {K kv : List Nat} {s0 w0 : Nat} (hl : kv.length = w0) (hsw 
 theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A.ph = 1) {Φ0 : List Fr} {r : Fr}
     (hΦ : A.Φ = Φ0 ++ [r]) (hg : r.g = 5) (hc : r.c = 0) {pre ev : List Nat} (hes : A.es = pre ++ ev)
     (hpre : pre.length = r.vc) (hs0 : r.a < 2 ^ 20) (hw0 : r.b < 2 ^ 20) :
-    Reach W (s, f, v) (fun σ => ∃ F2 kv, tr A.F ev = some (F2, kv) ∧ W.npw ≤ r.a ∧ r.a + r.b ≤ W.K.length ∧
+    Reach W (s, f, v) (fun σ => ∃ F2 kv, trR A.F ev = some (F2, kv) ∧ W.npw ≤ r.a ∧ r.a + r.b ≤ W.K.length ∧
       kv = (W.K.drop r.a).take r.b ∧ notDeadR F2 r.a r.b = true ∧
       St W σ.1 σ.2.1 σ.2.2 { A with F := F2, es := pre, Φ := Φ0 ++ [Fr.set r 2 1], ph := 2 }) := by
   obtain ⟨hS, hF, hV, hT, hB⟩ := hSt
@@ -763,16 +779,16 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, f6, f7, r7, r6, r2, r8, hg, hc,
     show (u 5 == u 4) = false from rfl, show (u 5 == u 5) = true from rfl, ite_true, show (u 0 == u 0) = true from rfl,
     show (u 0 == u 1) = false from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨F2, kv, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inr rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨F2, kv, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only
     have hdrop : A.es.drop r.vc = ev := by rw [hes, ← hpre]; simp
     have htake : A.es.take r.vc = pre := by rw [hes, ← hpre]; simp
     rw [hdrop] at htr; rw [htake] at hV1
-    obtain ⟨hkl, hkv⟩ := tr_len' _ _ _ _ htr
+    obtain ⟨hkl, hkv⟩ := trK_len (.inr rfl) _ _ _ _ htr
     have hnpw := hB.2.1
     simp only [u_lt' (show r.a < 2 ^ 64 by omega) (show W.npw < 2 ^ 64 by omega), u_add,
       u_lt' (show W.ns < 2 ^ 64 by omega) (show r.a + r.b < 2 ^ 64 by omega), OwnP.u_sub (show r.vc ≤ A.es.length by omega)
-      (show A.es.length < 2 ^ 64 by omega), u_beq (show A.es.length - r.vc < 2 ^ 64 by omega) (show r.b < 2 ^ 64 by omega), r8]
+      (show A.es.length < 2 ^ 64 by omega), u_beq (show A.es.length - r.vc < 2 ^ 64 by omega) (show r.b < 2 ^ 64 by omega)]
     have e0 : bget (bset s (u 1) (u 1)) 1 = 1 := err_set1 (by have := hS.1; omega)
     have errk : ∀ x y z : UInt64, bget (o2 (bset (bset (bset s (u 1) (u 1)) (u 7) x) (u 11) y) (u 2) z) 1 = 1 := by
       intro x y z
@@ -780,14 +796,14 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
         err_bset (by decide) (err_bset (by decide) e0)
       exact o2_err e1 (k := 2) (by omega) (by omega) z
     by_cases c1 : r.a < W.npw
-    · simp only [c1, ite_true, show (u 0 == u 0) = true from rfl]
+    · simp only [c1, ite_true]
       right; exact errk _ _ _
     by_cases c2 : W.ns < r.a + r.b
-    · simp only [c1, c2, ite_true, ite_false, show (u 0 == u 0) = true from rfl]
+    · simp only [c1, c2, ite_true, ite_false]
       right; exact errk _ _ _
     by_cases c3 : A.es.length - r.vc = r.b
     rotate_left
-    · simp only [c1, c2, c3, decide_false, ite_false, Bool.false_eq_true, show (u 0 == u 0) = true from rfl, ite_true]
+    · simp only [c1, c2, c3, decide_false, ite_false, Bool.false_eq_true]
       right; exact errk _ _ _
     simp only [c1, c2, c3, decide_true, ite_false, ite_true]
     have hkb : kv.length = r.b := by omega
@@ -822,7 +838,7 @@ theorem ph1_let_val {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : 
       intro herr; simp only at herr ⊢
       exact o2_err (err_bset (by decide) (err_bset (by decide) herr)) (by omega) (by omega) _
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 2) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     repeat' split
     all_goals (refine o2_err ?_ (k := 2) (by omega) (by omega) _
@@ -865,7 +881,7 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   have hxa : W.x.drop (A.i + 3) = a.ser ++ (b.ser ++ rest) :=
     drop_hdr (hdr := [5, sl.toUInt64, w.toUInt64]) (by simpa [Nd.ser] using hx) rfl
   apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp)
-    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxa)
+    (pairOK_snoc _ (.inl (by simp [Fr.set]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxa)
   intro σ3 ⟨F1, ev, hca, h3⟩
   apply reach_trans (ph1_let_val h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ev := ev) rfl
     (by simp [Fr.set]) (by simp [Fr.set]; omega) (by simp [Fr.set]; omega))
@@ -875,7 +891,7 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   intro σ5 h5
   have hxb : W.x.drop (A.i + 3 + a.ser.length) = b.ser ++ rest := by rw [← List.drop_drop, hxa, List.drop_left]
   apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp)
-    (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
+    (pairOK_snoc _ (.inl (by simp [Fr.set]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
   intro σ6 ⟨Fb, eb, hcb, h6⟩
   apply reach_trans (ph1_let_body h6 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (eb := eb) rfl
     (by simp [Fr.set]))
@@ -933,24 +949,21 @@ end
 
 mutual
 theorem sim_all (W : WCx) : (n : Nd) → WFN n → SimOK W n
-  | .const c, _ => fun _ _ _ _ _ hSt hp _ _ hx => sim_const hSt hp c hx
-  | .loc s w, h => fun _ _ _ _ _ hSt hp _ _ hx => sim_loc hSt hp h.1 h.2 hx
-  | .bin _ a b, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_bin (sim_all W a h.1) (sim_all W b h.2) hSt hp hSI hx
-  | .ite _ a b t e, h => fun _ _ _ _ _ hSt hp _ hSI hx =>
+  | .const c, _ => fun _ _ _ _ _ hSt hp _ _ _ hx => sim_const hSt hp c hx
+  | .loc s w, h => fun _ _ _ _ _ hSt hp _ _ _ hx => sim_loc hSt hp h.1 h.2 hx
+  | .bin _ a b, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_bin (sim_all W a h.1) (sim_all W b h.2) hSt hp hSI hx
+  | .ite _ a b t e, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx =>
     sim_ite (sim_all W a h.1) (sim_all W b h.2.1) (sim_all W t h.2.2.1) (sim_all W e h.2.2.2) hSt hp hSI hx
-  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_let (sim_all W a h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hSI hx
-  | .pair cs, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_pair (sim_allL W cs h) hSt hp hSI hx
-  | .call _ as, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_call (sim_allL W as h.2) hSt hp hSI h.1 hx
-  | .prim _ as, h => fun _ _ _ _ _ hSt hp _ hSI hx => sim_prim (sim_allL W as h.2.2) hSt hp hSI h.1 h.2.1 hx
-  | .loop _ _, _ => fun _ _ _ _ _ hSt hp hne _ hx => sim_loop_in hSt hp hne hx
-  | .cont e, h => fun _ _ _ _ _ hSt hp _ hSI hx =>
+  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_let (sim_all W a h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hSI hx
+  | .pair cs, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_pair (sim_allL W cs h) hSt hp hΦ hSI hx
+  | .call _ as, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_call (sim_allL W as h.2) hSt hp hSI h.1 hx
+  | .prim _ as, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_prim (sim_allL W as h.2.2) hSt hp hSI h.1 h.2.1 hx
+  | .loop _ _, _ => fun _ _ _ _ _ hSt hp hne _ _ hx => sim_loop_in hSt hp hne hx
+  | .cont e, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx =>
     sim_cont (sim_all W e h) (fun cs he => by subst he; exact sim_allL W cs h) hSt hp hSI hx
-theorem sim_allL (W : WCx) : (cs : List Nd) → WFL cs → ∀ c ∈ cs, SimOK W c
-  | [], _ => fun _ hc => absurd hc (List.not_mem_nil)
-  | n :: r, h => fun c hc => by
-    rcases List.mem_cons.mp hc with heq | hc
-    · exact heq ▸ sim_all W n h.1
-    · exact sim_allL W r h.2 c hc
+theorem sim_allL (W : WCx) : (cs : List Nd) → WFL cs → ∀ c ∈ flat cs, SimOK W c
+  | [], _ => fun _ hc => by simp [flat] at hc
+  | n :: r, h => mem_flat (fun d e c hc => by subst e; exact sim_allL W d h.1 c hc) (sim_all W n h.1) (sim_allL W r h.2)
 end
 
 end OwnP

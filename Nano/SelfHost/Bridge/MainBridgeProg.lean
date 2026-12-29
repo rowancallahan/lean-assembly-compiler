@@ -246,11 +246,11 @@ theorem tail_cont {cx : Ctx} {K : SC} {oc : OwnSpec.Cx} {D : List Sig} (hW : RsW
           hro⟩⟩
       · cases h
 
-theorem tr_mono : ∀ (F F1 : List Bool) (es es1 : List Nat), OwnSpec.tr F es = some (F1, es1) → Mono F F1
+theorem tr_mono {r : Nat} : ∀ (F F1 : List Bool) (es es1 : List Nat), OwnSpec.trK r F es = some (F1, es1) → Mono F F1
   | F, F1, [], es1, h => by
-    simp only [OwnSpec.tr, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact Mono.refl _
+    simp only [OwnSpec.trK, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact Mono.refl _
   | F, F1, e :: es, es1, h => by
-    simp only [OwnSpec.tr] at h
+    simp only [OwnSpec.trK] at h
     split at h
     · split at h
       · obtain ⟨⟨F2, es2⟩, h2, he⟩ := Option.map_eq_some_iff.1 h
@@ -264,7 +264,10 @@ theorem tr_mono : ∀ (F F1 : List Bool) (es es1 : List Nat), OwnSpec.tr F es = 
           obtain ⟨⟨F2, es2⟩, h2, he⟩ := Option.map_eq_some_iff.1 h
           simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -⟩ := he
           exact (consume_spec hc).2.2.1.trans (tr_mono _ _ _ _ h2)
-        · cases h
+        · split at h
+          · obtain ⟨⟨F2, es2⟩, h2, he⟩ := Option.map_eq_some_iff.1 h
+            simp only [Prod.mk.injEq] at he; obtain ⟨rfl, -⟩ := he; exact tr_mono _ _ _ _ h2
+          · cases h
 
 theorem StOK.mono {σ σ' : AH} {Kk : List Nat} {F F1 F2 : List Bool} {Γ : List (Option Kd)} {env : List W} {ew : Env}
     {P : List Nat} {st : List W} {ws : List UInt64} (m : Mono F1 F2) (h : StOK σ σ' Kk F F1 Γ env ew P st ws) :
@@ -501,7 +504,7 @@ theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       obtain ⟨⟨r, H1⟩, hsv, hsb⟩ := hs
       obtain ⟨σ1, x, evv, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hG1⟩ :=
         hAll v hC hK2 Γ tv F _ _ env ew σ sp H r H1 hv hcv hE hA h8 hhb hr hsv
-      obtain ⟨m2, hR2, r2, -, -⟩ := tr_spec hK2 _ x r _ _ _ hR1 hE1 htr
+      obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r _ _ _ hR1 hE1 ((chk_keep hK2 hW hv rfl _ _ _ hcv).imp_left hr.keep) htr
       obtain ⟨-, hS2⟩ := tr_src _ _ _ _ _ _ hR1 hM1 hS1 htr
       obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
       have hk := kv x evv
@@ -512,17 +515,14 @@ theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
       rw [hss] at e1; cases e1
       rw [hk] at he1
-      have hrv : R2 oc.K v1.1 := by
-        obtain ⟨kv, tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
-        exact hr.keep (kv.trans (tr_keep _ _ _ _ tv' htr).1)
-      have hEb := let_envI (r := r) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
+      have hEb := let_envI (r := r) (hE1.mono m2) hR2 hv12 r2 ro hrv hxl hsK htv hsl he1
       obtain ⟨σ2, out, evb, hA2, hE3, hCh3, hM3, h83, hb3, hG3, hout⟩ :=
         ihb hC hK2 _ sk ks _ _ _ _ _ σ1 sp H1 rr H' hb hcb hEb hA1 h81 hb1 hrv hsb
       have m4 := tr_mono _ _ _ _ htr2
       have P := let_outer (r := r) (ew := ew) hxl htv hsl hel hfr
       have mF1 : Mono F v1.1 := hM1.trans m2
       have mG : Mono v1.1 F' := hM3.trans m4
-      have S1 := let_src1 (σ := σ) hR2 hS2 hv12 r2 hxl hsK htv hsl hel mF1 mG
+      have S1 := let_src1 (σ := σ) hR2 hS2 hv12 r2 (body_r2 hK2 hW hb hrv hcb htr2) hxl hsK htv hsl hel mF1 mG
       have hCh1' := hCh1.weak m2
       have hev : ev cx (ParSpec.Nd.letE s w v b) env = .ok out := by
         simp only [ev, evv, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]; exact evb
@@ -555,14 +555,20 @@ theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
           · obtain ⟨j', l', kj, cj, ej, wj⟩ := hst.2.1 j l u a b c h
             exact ⟨j', l', kj, ⟨cj.1, m4 j' cj.2⟩, ej, wj⟩
           · obtain ⟨k, l', kk, k2, ek, wk⟩ := hst.2.2 j l u a b c
-            have ho : k < s ∨ s + w ≤ k := by
-              refine Classical.byContradiction fun h => ?_
-              have hi : k - s < w := by omega
-              have e' : v1.2[k - s]? = some (oc.K.getD k 0) := by
-                rw [hv12, List.getElem?_take_of_lt hi, List.getElem?_drop, show s + (k - s) = k by omega,
-                  List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < oc.K.length by omega)]
+            rcases rng s w k with ho | ⟨i, hi, rfl⟩
+            rotate_left
+            · -- a `let` slot that is another name for a read-only slot
+              have e' : v1.2[i]? = some 2 := by
+                rw [hv12, List.getElem?_take_of_lt hi, List.getElem?_drop, ← k2,
+                  List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show s + i < oc.K.length by omega)]
                 rfl
-              have := r2 _ (List.mem_of_getElem? e'); omega
+              have hrl := hR2.len
+              rw [ss_in (by omega) (by omega)] at ek
+              obtain ⟨k', kn', k2', ek', wk'⟩ := ro i _ _ e' ek
+                (by rw [List.getElem?_eq_getElem (show i < r.length by omega)])
+              refine ⟨k', l', kn', k2', ek', ?_⟩
+              rw [wk', ← wk, setW_in _ _ _ _ _ hi, List.getD_eq_getElem?_getD,
+                List.getElem?_eq_getElem (show i < r.length by omega)]; rfl
             obtain ⟨kd, hkd⟩ := kk
             refine ⟨k, l', ⟨kd, by rw [← setK_get_out (Γ := Γ) (s := s) (ks := tv) (by omega) k (by omega), hkd]⟩, k2,
               by rw [← ss_out (x := x) (s := s) (by omega) (by omega)]; exact ek, ?_⟩

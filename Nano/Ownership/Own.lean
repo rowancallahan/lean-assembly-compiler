@@ -120,7 +120,7 @@ def o13 (s f t : Buf) (e d o c : UInt64) : Buf × Buf :=
        else if d == 0 then 0
        else if c == 0 then 0
        else if g == 0 then k else g)
-      else if k == 3 then (if g == 0 then 3 else 1) else k);
+      else k);
     let s1 := (if u == k then s else bset s 9 1);
     let f1 := (if u == k then f else bset f x u);
     if cs == 1 then
@@ -147,10 +147,11 @@ def o14 : Nat → Buf → Buf → Buf → Buf → UInt64 → UInt64 → Buf × B
         o14 n s1 f1 v t (q + 1) b
     else (s, f)
 
-/-- `OwnSpec.tr` on the entries [q, b) in place: owned LOCAL words are consumed, entries become plain -/
-def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × (Buf × Buf)
-  | 0, s, f, v, q, b => (o5 s, (f, v))
-  | n + 1, s, f, v, q, b =>
+/-- `OwnSpec.tr` on the entries [q, b) in place: owned LOCAL words are consumed, entries become plain;
+`r` = 2 (`OwnSpec.trR`, the value of a `let`): a read-only LOCAL word gives the entry 2, else (`r` = 0) it is refused -/
+def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × (Buf × Buf)
+  | 0, s, f, v, q, b, r => (o5 s, (f, v))
+  | n + 1, s, f, v, q, b, r =>
     if q < b then
       let e := bget v q;
       let k := e &&& 3;
@@ -158,16 +159,16 @@ def o15 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → Buf × (Buf × B
       let m := bget s 8;
       let y := bget s 6 + x;
       if e < 4 then
-        (if e < 2 then o15 n s f v (q + 1) b else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f v (q + 1) b)
-      else if k == 0 then o15 n s f (bset v q 0) (q + 1) b
+        (if e < 2 then o15 n s f v (q + 1) b r else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f v (q + 1) b r)
+      else if k == 0 then o15 n s f (bset v q 0) (q + 1) b r
       else if k == 1 then
-        (if o7 s f x == 0 then o15 n s (bset f y 1) (bset v q 1) (q + 1) b
-         else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f (bset v q 1) (q + 1) b)
-      else if m == 0 then (bset s 1 1, (f, v))
+        (if o7 s f x == 0 then o15 n s (bset f y 1) (bset v q 1) (q + 1) b r
+         else if m == 0 then (bset s 1 1, (f, v)) else o15 n s f (bset v q 1) (q + 1) b r)
+      else if m == 0 then (if k == r then o15 n s f (bset v q 2) (q + 1) b r else (bset s 1 1, (f, v)))
       else if k == 2 then
-        (if x < bget s 2 then o15 n (bset s 9 1) (bset f x 1) (bset v q 1) (q + 1) b else o15 n s f (bset v q 1) (q + 1) b)
-      else if x < bget s 2 then o15 n (bset s 9 1) (bset f x 0) (bset v q 0) (q + 1) b
-      else o15 n s f (bset v q 0) (q + 1) b
+        (if x < bget s 2 then o15 n (bset s 9 1) (bset f x 1) (bset v q 1) (q + 1) b r else o15 n s f (bset v q 1) (q + 1) b r)
+      else if x < bget s 2 then o15 n (bset s 9 1) (bset f x 0) (bset v q 0) (q + 1) b r
+      else o15 n s f (bset v q 0) (q + 1) b r
     else (s, (f, v))
 
 /-- inference (mode 1) only: `o15`'s effects on the registers and kinds, the entries [q, b) left as they are (a loop's zero arm,
@@ -290,39 +291,36 @@ def o44 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | n + 1, v, a, m, j, w =>
     if j < w then (if bget v (a + j) == bget v (m + j) then o44 n v a m (j + 1) w else 0) else 1
 
-/-- the value of a `let` (entries from a): mode 0 checks kinds = K[x ..] and the slots live, mode 1 sets K -/
+/-- the value of a `let` (entries from a), mode 0: kinds = K[x ..] and the slots live -/
 def o26 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, s, f, v, x, j, w, a => (o5 s, f)
   | n + 1, s, f, v, x, j, w, a =>
     if j < w then
-      let e := bget v (a + j);
-      if bget s 8 == 0 then
-        (if e == bget f (x + j) then (if o7 s f (x + j) == 0 then o26 n s f v x (j + 1) w a else (bset s 1 1, f))
-         else (bset s 1 1, f))
-      else o26 n s (bset f (x + j) (if e == 1 then 1 else bget f (x + j))) v x (j + 1) w a
+      if bget v (a + j) == bget f (x + j) then (if o7 s f (x + j) == 0 then o26 n s f v x (j + 1) w a else (bset s 1 1, f))
+      else (bset s 1 1, f)
     else (s, f)
 
-/-- INFERENCE (mode 1), a `let` whose value is a LOCAL: a let slot known to hold a buffer makes its source one; else the slot is open (3): a use
-can still make it a buffer.  Any other value has its kind already: a word (0) stays one, whatever the uses -/
-def o16 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf × Buf
-  | 0, s, f, v, x, j, w, a => (s, f)
-  | n + 1, s, f, v, x, j, w, a =>
+/-- INFERENCE (mode 1), a `let`: a slot whose value is a LOCAL word of slot y is another name for it (f = 4 (y + 1)): every use counts for y; any other
+value has its kind already -/
+def o16 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → Buf
+  | 0, f, v, x, j, w, a => f
+  | n + 1, f, v, x, j, w, a =>
     if j < w then
       let e := bget v (a + j);
-      let y := (e >>> 2) - 1;
-      if e < 4 then o16 n s f v x (j + 1) w a
-      else if bget f (x + j) == 1 then
-        (if bget f y == 1 then o16 n s f v x (j + 1) w a else o16 n (bset s 9 1) (bset f y 1) v x (j + 1) w a)
-      else o16 n s (bset f (x + j) 3) v x (j + 1) w a
-    else (s, f)
+      o16 n (bset f (x + j) (if e < 4 then e else e - (e &&& 3))) v x (j + 1) w a
+    else f
+
+/-- the entry of slot q: its kind and its number; in the inference those of the slot it is another name for -/
+def o52 (f : Buf) (q : UInt64) : UInt64 :=
+  let k := bget f q;
+  if k < 4 then k + 4 * (q + 1) else k + bget f ((k >>> 2) - 1)
 
 /-- the entries of `LOCAL x w` -/
 def o27 : Nat → Buf → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf × Buf
   | 0, s, f, v, x, j, w => (o5 s, v)
   | n + 1, s, f, v, x, j, w =>
     if j < w then
-      let e := bget f (x + j) + 4 * (x + j + 1);
-      let (s1, v1) := o6 s v e;
+      let (s1, v1) := o6 s v (o52 f (x + j));
       o27 n s1 f v1 x (j + 1) w
     else (s, v)
 
@@ -359,7 +357,11 @@ def o31 (x s f v t : Buf) : Buf × (Buf × Buf) :=
   else if c == 5 then
     (if 1048575 < e then (o5 s, (f, v)) else if 1048575 < w then (o5 s, (f, v))
      else (o3 (bset (bset s 0 (i + 3)) 11 2) 5 2 0 e w, (f, v)))
-  else if c == 6 then (o3 (bset (bset s 0 (i + 2)) 11 2) 6 e 0 0 0, (f, v))
+  else if c == 6 then
+    (let g := o1 s 0;
+     let d := o1 s 1;
+     let r := bset (bset s 0 (i + 2)) 11 2;
+     if g < 6 then (o3 r 6 e 0 0 0, (f, v)) else if g == 10 then (o3 r 6 e 0 0 0, (f, v)) else (o2 r 1 (d + e - 1), (f, v)))
   else if c == 8 then
     (if e < bget s 13 then (o3 (bset (bset s 0 (i + 3)) 11 2) 8 w 3 e 0, (f, v))
      else if e == bget s 13 then
@@ -390,12 +392,12 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
   if g == 4 then
     (if c < 2 then (let (s1, f1) := o14 16777216 s f v t a b; (o2 (bset s1 11 2) 2 (c + 1), (f1, v)))
      else if c == 2 then
-      (let (s1, z) := o15 16777216 s f v a b;
+      (let (s1, z) := o15 16777216 s f v a b 0;
        let (f1, v1) := z;
        let j := o1 s1 7;
        (o2 (o2 (bset s1 11 2) 6 b) 2 3, (o22 16777216 f1 n (2 * n + n * j) 0 n 1, v1)))
      else
-      (let (s1, z) := o15 16777216 s f v a b;
+      (let (s1, z) := o15 16777216 s f v a b 0;
        let (f1, v1) := z;
        let j := o1 s1 7;
        let m := o1 s1 6;
@@ -407,30 +409,29 @@ def o32 (x s f v t : Buf) : Buf × (Buf × Buf) :=
     (if c == 0 then
       (let y := o1 s 6;
        let w := o1 s 7;
-       let (s0, f0) := (if bget s 8 == 1 then o16 16777216 s f v y 0 w a else (s, f));
-       let (s1, z) := o15 16777216 s0 f0 v a b;
+       if bget s 8 == 1 then (o2 (bset (bset s 7 a) 11 2) 2 1, (o16 16777216 f v y 0 w a, v)) else
+       let (s1, z) := o15 16777216 s f v a b 2;
        let (f1, v1) := z;
        let k := (if y < p then 0 else if n < y + w then 0 else if b - a == w then 1 else k0);
        if k == 1 then
          (let (s2, f2) := o26 16777216 s1 f1 v1 y 0 w a;
           (o2 (bset (bset s2 7 a) 11 2) 2 1, (f2, v1)))
-       else if bget s1 8 == 0 then (o2 (bset (bset (bset s1 1 1) 7 a) 11 2) 2 1, (f1, v1))
-       else (o2 (bset (bset s1 7 a) 11 2) 2 1, (f1, v1)))
+       else (o2 (bset (bset (bset s1 1 1) 7 a) 11 2) 2 1, (f1, v1)))
      else
-      (let (s1, z) := o15 16777216 s f v a b;
+      (let (s1, z) := o15 16777216 s f v a b 0;
        let (f1, v1) := z;
        (o2 (bset s1 11 2) 2 2, (f1, v1))))
   else if g == 10 then
     (if c == 0 then
       (if bget s 8 == 0 then
-        (let (s1, z) := o15 16777216 s f v a b;
+        (let (s1, z) := o15 16777216 s f v a b 0;
          let (f1, v1) := z;
          (o2 (o2 (bset s1 11 2) 6 b) 2 1, (f1, v1)))
        else
         (let (s1, f1) := o45 16777216 s f v a b;
          (o2 (o2 (bset s1 11 2) 6 b) 2 1, (f1, v))))
      else
-      (let (s1, z) := o15 16777216 s f v a b;
+      (let (s1, z) := o15 16777216 s f v a b 0;
        let (f1, v1) := z;
        let m := o1 s1 6;
        let u := o1 s1 4;
@@ -519,7 +520,7 @@ def o35 (x s f v t : Buf) (m : UInt64) : Buf × (Buf × Buf) :=
   let s1 := bset (bset (bset (bset (bset (bset (bset (bset s 0 i) 4 0) 5 0) 7 0) 8 m) 10 0) 11 0) 9 0;
   let (s2, z) := o34 16777216 x s1 (o22 16777216 f n n 0 n 3) v t;
   let (f2, v2) := z;
-  if bget s2 1 == 1 then (s2, (f2, v2)) else o15 16777216 s2 f2 v2 0 (bget s2 7)
+  if bget s2 1 == 1 then (s2, (f2, v2)) else o15 16777216 s2 f2 v2 0 (bget s2 7) 0
 
 /-- inference rounds (mode 1) until no kind changes -/
 def o36 : Nat → Buf → Buf → Buf → Buf → Buf → Buf × (Buf × Buf)
@@ -563,11 +564,11 @@ def o46 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → Buf
        if q < p then o46 n (bset f q 1) h (j + 1) u p else o46 n f h (j + 1) u p)
     else f
 
-/-- the let slots still open (3) after the inference are words -/
+/-- after the inference: a slot that is another name gets the kind of its source -/
 def o50 : Nat → Buf → UInt64 → UInt64 → Buf
   | 0, f, j, n => f
   | m + 1, f, j, n =>
-    if j < n then (if bget f j == 3 then o50 m (bset f j 0) (j + 1) n else o50 m f (j + 1) n) else f
+    if j < n then o50 m (bset f j (o52 f j &&& 3)) (j + 1) n else f
 
 /-- one def (the cursor at its DEF word, in the verify registers a): kinds by inference (mode 1, a black box on its own
 s / f / v; only its kinds f2[0, n) are read, clamped to ≤ 2), then verify (mode 0) on a / b / c, table entry -/

@@ -83,12 +83,18 @@ theorem lstA_view : ∀ (cs : List ParSpec.Nd) ds (F : List Bool) es x,
     lstA c cs ds F es = some x → lstA (c.view R) cs ds F es = some x
   | [], ds, F, es, x, h => by simpa [lstA] using h
   | n :: r, ds, F, es, x, h => by
-    simp only [lstA, Option.bind_eq_some_iff] at h ⊢
-    obtain ⟨y, hy, h⟩ := h
-    refine ⟨y, chk_view n F y hy, ?_⟩
-    split at h
-    · rw [ite_eq_left (by assumption)]; exact lstA_view r ds _ _ x h
-    · cases h
+    cases n with
+    | pair cs =>
+      rw [lstA_pair] at h ⊢
+      obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+      exact Option.bind_eq_some_iff.2 ⟨y, lstA_view cs ds F es y hy, lstA_view r ds _ _ x h⟩
+    | _ =>
+      rw [lstA_cons _ (by simp)] at h ⊢
+      obtain ⟨y, hy, h⟩ := Option.bind_eq_some_iff.1 h
+      refine Option.bind_eq_some_iff.2 ⟨y, chk_view _ F y hy, ?_⟩
+      split at h
+      · rw [ite_eq_left (by assumption)]; exact lstA_view r ds _ _ x h
+      · cases h
 end
 end
 

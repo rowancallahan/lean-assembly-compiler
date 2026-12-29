@@ -534,7 +534,7 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             rw [evx] at evv
             have hx0 : x0 = x := by simpa using evv
             subst x0
-            obtain ⟨m2, hR2, r2, -, -⟩ := tr_spec hK2 _ x r1.1 _ _ _ hR1 hE1 htr
+            obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r1.1 _ _ _ hR1 hE1 ((chk_keep hK2 hW hv rfl _ _ _ hcv).imp_left hr.keep) htr
             obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
             have hk := kv x evx
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
@@ -544,10 +544,7 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
-            have hrv : R2 oc.K v1.1 := by
-              obtain ⟨kv', tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
-              exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
-            have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
+            have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 ro hrv hxl hsK htv hsl he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
               simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0
@@ -557,17 +554,17 @@ theorem ex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc
     · cases hc
 
 /-- argument lists -/
-theorem lst_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
+theorem lst_ex1 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
     (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args)) :
     ∀ (cs : List ParSpec.Nd), (∀ n ∈ cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) →
-    ∀ {Γ ks ds F F1 es0 esA env ew σ H v}, TyL D Γ cs ks → OwnSpec.lstA oc cs ds F es0 = some (F1, esA) →
+    ∀ {Γ ks ds F F1 es0 esA env ew σ H v}, TyL D Γ cs ks → lstF oc cs ds F es0 = some (F1, esA) →
     EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 → K.hb ≤ H.top → R2 oc.K F →
     evL cx cs env = .ok v → Ex (svL K cs ew) H
   | [], _, _, _, _, _, _, _, _, _, _, _, H, _, _, _, _, _, _, _, _, _ => ⟨0, fun _ _ _ => ⟨([], H), by simp [svL, nilS]⟩⟩
   | n :: r, hN, Γ, ks, ds, F, F1, es0, esA, env, ew, σ, H, v, hT, hl, hE, hA, h8, hb, hr, hev => by
     cases hT with
     | cons tn tr =>
-      simp only [OwnSpec.lstA, Option.bind_eq_some_iff] at hl
+      simp only [lstF, Option.bind_eq_some_iff] at hl
       obtain ⟨x, hcn, hl⟩ := hl
       split at hl
       · simp only [evL, bind, Except.bind] at hev
@@ -582,12 +579,23 @@ theorem lst_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK 
               (sv_mo K hFM n ew) fun sp r1 _ h1 => ?_
             obtain ⟨σ1, v1, -, hA1, -, hE1, -, -, h81, hb1, -, -, -⟩ :=
               (hN n (by simp)).1 hC hK2 Γ _ F _ _ env ew σ sp H r1.1 r1.2 tn hcn hE hA h8 hb hr h1
-            exact lst_ex cx K oc D hC hK2 hW hFM r (fun m hm => hN m (by simp [hm])) tr hl hE1 hA1 h81 hb1
+            exact lst_ex1 cx K oc D hC hK2 hW hFM r (fun m hm => hN m (by simp [hm])) tr hl hE1 hA1 h81 hb1
               (hr.keep (chk_keep hK2 hW tn rfl _ _ _ hcn).1) er
       · cases hl
 
+/-- argument lists: a pair written as an argument stands for its fields -/
+theorem lst_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hC : CtxOK cx D) (hK2 : ∀ s, oc.K.getD s 0 ≤ 2)
+    (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args)) (cs : List ParSpec.Nd)
+    (hN : ∀ n ∈ flat cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n)
+    {Γ ks ds F F1 es0 esA env ew σ H v} (hT : TyL D Γ cs ks) (hl : OwnSpec.lstA oc cs ds F es0 = some (F1, esA))
+    (hE : EnvI σ oc.K F Γ env ew) (hA : AHeap K.hb K.κ H σ) (h8 : H.top % 8 = 0) (hb : K.hb ≤ H.top) (hr : R2 oc.K F)
+    (hev : evL cx cs env = .ok v) : Ex (svL K cs ew) H := by
+  rw [svL_flat]
+  exact lst_ex1 cx K oc D hC hK2 hW hFM (flat cs) hN hT.flat (by rw [← lstA_flat]; exact hl) hE hA h8 hb hr
+    (by rw [← evL_flat]; exact hev)
+
 theorem ex_pair (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
-    (cs : List ParSpec.Nd) (hN : ∀ n ∈ cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.pair cs) := by
+    (cs : List ParSpec.Nd) (hN : ∀ n ∈ flat cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.pair cs) := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
   cases hT with
   | pair tl =>
@@ -618,7 +626,7 @@ theorem ex_free {S : SemW} {env : Env} {H : Hp} (h : Ex (S env) H) : Ex (freeS S
 /-- a PRIM's existence on `primS` (the code without the SCALAR_FREE wrapper) -/
 theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K)
     (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
-    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
+    (hN : ∀ n ∈ flat as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
     CtxOK cx D → (∀ s, oc.K.getD s 0 ≤ 2) → ∀ Γ ks F F' es env ew σ H rv, TyN D Γ none (.prim p as) ks →
     OwnSpec.chk oc (.prim p as) F = some (F', es) → EnvI σ oc.K F Γ env ew → AHeap K.hb K.κ H σ → H.top % 8 = 0 →
     K.hb ≤ H.top → R2 oc.K F → ev cx (.prim p as) env = .ok (.inl rv) → Ex (primS K p (svL K as) ew) H := by
@@ -635,7 +643,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
     | error e => rw [el] at hev; cases hev
     | ok va =>
     rw [el] at hev
-    have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
+    have hNO : ∀ n ∈ flat as, NodeOK cx K oc D n := fun n h => (hN n h).1
     have LE := lst_ex cx K oc D hC hK2 hW hFM as hN tl hl hE hA h8 hhb hr el
     have kv := hk va el
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
@@ -769,7 +777,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
 
 theorem ex_prim (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hX : CtxR cx K)
     (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) (p : Nat) (as : List ParSpec.Nd)
-    (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.prim p as) := by
+    (hN : ∀ n ∈ flat as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) : NodeEx cx K oc D (.prim p as) := by
   intro hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
   have h0 := ex_prim0 cx K oc D hW hX hFM hκ p as hN hC hK2 Γ ks F F' es env ew σ H rv hT hc hE hA h8 hhb hr hev
   simp only [sv]
@@ -788,7 +796,7 @@ def CallEx (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) : Prop :=
     ∀ sg, D[i]? = some sg → DefEx K.hb K.κ sg.1 P f (K.fs i)
 
 theorem ex_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc) (hFM : ∀ i args, Mo (K.fs i args))
-    (hCE : CallEx cx K oc D) (i : Nat) (as : List ParSpec.Nd) (hN : ∀ n ∈ as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
+    (hCE : CallEx cx K oc D) (i : Nat) (as : List ParSpec.Nd) (hN : ∀ n ∈ flat as, NodeOK cx K oc D n ∧ NodeEx cx K oc D n) :
     NodeEx cx K oc D (.call i as) := by
   intro hC hK2 Γ ks F F' es env ew σ H v hT hc hE hA h8 hhb hr hev
   cases hT with
@@ -809,7 +817,7 @@ theorem ex_call (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
       cases ef : f va with
       | error e => rw [ef] at hev; cases hev
       | ok res =>
-      have hNO : ∀ n ∈ as, NodeOK cx K oc D n := fun n h => (hN n h).1
+      have hNO : ∀ n ∈ flat as, NodeOK cx K oc D n := fun n h => (hN n h).1
       have LE := lst_ex cx K oc D hC hK2 hW hFM as hN tl hl hE hA h8 hhb hr el
       simp only [sv]
       refine ex_of_eq (fun sp => rfl) (ex_seq (T := fun (r1 : List UInt64 × Hp) sp' H' => K.fs i r1.1 sp' H') (8 * K.npwOf i) Prod.snd LE
@@ -850,12 +858,11 @@ theorem ex_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK 
   | .cont e => fun _ _ Γ ks F F' es env ew σ H v hT => by cases hT
 theorem exs_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK oc D) (hW : RsW oc) (hX : CtxR cx K)
     (hCR : CallR cx K oc D) (hCE : CallEx cx K oc D) (hFM : ∀ i args, Mo (K.fs i args)) (hκ : K.κ < 2 ^ 40) :
-    ∀ cs : List ParSpec.Nd, ∀ n ∈ cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n
-  | [] => fun _ h => by simp at h
-  | c :: cs => fun n hn => by
-    rcases List.mem_cons.1 hn with h | h
-    · rw [h]; exact ⟨node_all cx K oc D hRs hW hX hCR c, ex_all cx K oc D hRs hW hX hCR hCE hFM hκ c⟩
-    · exact exs_all cx K oc D hRs hW hX hCR hCE hFM hκ cs n h
+    ∀ cs : List ParSpec.Nd, ∀ n ∈ flat cs, NodeOK cx K oc D n ∧ NodeEx cx K oc D n
+  | [] => fun _ h => by simp [flat] at h
+  | c :: cs => mem_flat (fun d e n hn => by subst e; exact exs_all cx K oc D hRs hW hX hCR hCE hFM hκ d n hn)
+      ⟨node_all cx K oc D hRs hW hX hCR c, ex_all cx K oc D hRs hW hX hCR hCE hFM hκ c⟩
+      (exs_all cx K oc D hRs hW hX hCR hCE hFM hκ cs)
 end
 
 /- [MainConv4] the converse bridge — existence in tail mode (loop arms). -/
@@ -979,7 +986,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
             rw [evx] at evv
             have hx0 : x0 = x := by simpa using evv
             subst x0
-            obtain ⟨m2, hR2, r2, -, -⟩ := tr_spec hK2 _ x r1.1 _ _ _ hR1 hE1 htr
+            obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r1.1 _ _ _ hR1 hE1 ((chk_keep hK2 hW hv rfl _ _ _ hcv).imp_left hr.keep) htr
             obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
             have hk := kv x evx
             have hxl : x.length = w := by rw [← kOf_length, hk, htv]
@@ -989,10 +996,7 @@ theorem tex_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW o
             obtain ⟨env1, e1, he1⟩ := setSlots_ok (vs := x) (s := s) hE.ty (by omega)
             rw [hss] at e1; cases e1
             rw [hk] at he1
-            have hrv : R2 oc.K v1.1 := by
-              obtain ⟨kv', tv'⟩ := chk_keep hK2 hW hv rfl _ _ _ hcv
-              exact hr.keep (kv'.trans (tr_keep _ _ _ _ tv' htr).1)
-            have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 hxl hsK htv hsl he1
+            have hEb' := let_envI (r := r1.1) (hE1.mono m2) hR2 hv12 r2 ro hrv hxl hsK htv hsl he1
             have hle : ev cx (ParSpec.Nd.letE s w v b) env = ev cx b (env.take s ++ x ++ env.drop (s + x.length)) := by
               simp only [ev, evx, val, bind, Except.bind]; rw [ite_eq_left hxl]; simp only [hss]
             rw [hle] at hev0

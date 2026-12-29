@@ -52,7 +52,7 @@ theorem ph1_loop_z {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, r7, r8, hg, hc,
     show (u 10 == u 4) = false from rfl, show (u 10 == u 5) = false from rfl, show (u 10 == u 10) = true from rfl,
     ite_true, show (u 0 == u 0) = true from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨Fz, kz, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨Fz, kz, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only
     have hdrop : A.es.drop r.vc = ez := by rw [hes, ← hpre]; simp
     have htake : A.es.take r.vc = pre := by rw [hes, ← hpre]; simp
@@ -78,7 +78,7 @@ theorem ph1_loop_z {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A
       · exact hB.2.2.2.2.2.2.2.2.2.1 x (by rw [hΦ]; simp [h])
       · simp at h; subst h; exact hsm2
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 0) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     exact o2_err (o2_err (err_bset (by decide) herr) (by omega) (by omega) _) (by omega) (by omega) _
 
@@ -147,7 +147,7 @@ theorem ph1_loop_s {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A
   simp only [nfr_ne hS hB hΦ, Bool.false_eq_true, ite_false, f0, f2, f5, r7, hg, hc,
     show (u 10 == u 4) = false from rfl, show (u 10 == u 5) = false from rfl, show (u 10 == u 10) = true from rfl,
     ite_true, show (u 1 == u 0) = false from rfl]
-  rcases o15_ok N A f v r.vc hS hF hV hB (by omega) with ⟨Fs, ks, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) N A f v r.vc hS hF hV hB (by omega) with ⟨Fs, ks, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [ho15]; simp only [f4, f6, r8, show (u 0 == u 0) = true from rfl, ite_true]
     have hdrop : A.es.drop r.vc = es := by rw [hes, ← hvc, ← List.length_append, List.drop_left]
     have htake : A.es.take r.vc = pre ++ kz := by rw [hes, ← hvc, ← List.length_append, List.take_left]
@@ -218,7 +218,7 @@ theorem ph1_loop_s {W : WCx} {s f v : Buf} {A : AS} (hSt : St W s f v A) (hp : A
       · rw [ite_eq_right (fun h => hkk (of_decide_eq_true h))]
         right; exact herr1 _ (err_set1 (by omega)) _ _
   · right
-    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
+    revert herr; generalize o15 N s f v (u r.vc) (u A.es.length) (u 0) = z; obtain ⟨s1, f1, v1⟩ := z; intro herr
     simp only at herr ⊢
     have hl := len2 herr
     repeat' split
@@ -241,8 +241,8 @@ theorem ag_set {s s' : Buf} (h : Ag s s') (i x : UInt64) : Ag (bset s i x) (bset
 theorem ag_o7 {s s' : Buf} (h : Ag s s') (f : Buf) (x : UInt64) : o7 s f x = o7 s' f x := by
   unfold o7; rw [ag_get h (k := 6) (by decide)]
 
-theorem o15_ag : ∀ (n : Nat) (s s' f v : Buf) (q b : UInt64), Ag s s' →
-    Ag (o15 n s f v q b).1 (o15 n s' f v q b).1 ∧ (o15 n s f v q b).2 = (o15 n s' f v q b).2 := by
+theorem o15_ag {r : UInt64} : ∀ (n : Nat) (s s' f v : Buf) (q b : UInt64), Ag s s' →
+    Ag (o15 n s f v q b r).1 (o15 n s' f v q b r).1 ∧ (o15 n s f v q b r).2 = (o15 n s' f v q b r).2 := by
   intro n; induction n with
   | zero => intro s s' f v q b h; simp only [o15]; exact ⟨ag_set (ag_set h _ _) _ _, trivial⟩
   | succ n ih =>
@@ -336,7 +336,7 @@ theorem tr_id (F : List Bool) : ∀ (k : List Nat), (∀ e ∈ k, e ≤ 1) → t
   | [], _ => rfl
   | e :: k, h => by
     have he := h e (by simp)
-    simp only [tr, show e < 4 by omega, he, ite_true, tr_id F k (fun x hx => h x (by simp [hx])), Option.map_some]
+    simp only [tr, trK, show e < 4 by omega, he, ite_true, tr_id F k (fun x hx => h x (by simp [hx])), Option.map_some]
 
 /-- the body walked at the root: phase 1, no frames, entries `e` whose transfer is `defOk`'s result -/
 def RootP (W : WCx) (A : AS) (b : Nd) (σ : SB) : Prop :=
@@ -373,7 +373,7 @@ theorem sim_root {W : WCx} (hsR : W.sR = none) {b : Nd} (hb : WFN b) (hnl : ∀ 
     | ite _ a b t e =>
       exact sim_ite (sim_all W a hb.1) (sim_all W b hb.2.1) (sim_all W t hb.2.2.1) (sim_all W e hb.2.2.2) hSt hp hSI hx
     | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hSI hx
-    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp hSI hx
+    | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp (by rw [hΦ]; intro _ _ Φ0 r h; simp at h) hSI hx
     | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hSI hb.1 hx
     | prim _ as => exact sim_prim (sim_allL W as hb.2.2) hSt hp hSI hb.1 hb.2.1 hx
     | loop z st => exact absurd rfl (hnl z st)
@@ -416,7 +416,7 @@ theorem sim_rloop {W : WCx} (hsR : W.sR = none) {z st : Nd} (hz : WFN z) (hs : W
   intro σ2 h2
   have hxz : W.x.drop (A.i + 1) = z.ser ++ (st.ser ++ rest) :=
     drop_hdr (hdr := [10]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_trans (sim_all W z hz _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) (by rw [hsR]; exact SI_none_nil hΦ _ (by simp [Fr.set])) hxz)
+  apply reach_trans (sim_all W z hz _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) (pairOK_snoc _ (.inr (by simp [Fr.set]))) (by rw [hsR]; exact SI_none_nil hΦ _ (by simp [Fr.set])) hxz)
   intro σ3 ⟨Fz0, ez, hcz, h3⟩
   apply reach_trans (ph1_loop_z h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ez := ez) rfl
     (by simp [Fr.set]))
@@ -426,7 +426,7 @@ theorem sim_rloop {W : WCx} (hsR : W.sR = none) {z st : Nd} (hz : WFN z) (hs : W
   intro σ5 h5
   have hxs : W.x.drop (A.i + 1 + z.ser.length) = st.ser ++ rest := by rw [← List.drop_drop, hxz, List.drop_left]
   apply reach_trans (Reach_sR (some kz) (sim_all { W with sR := some kz } st hs _ σ5.1 σ5.2.1 σ5.2.2 _ (St_sR (some kz) h5) rfl
-    (by simp) (by
+    (by simp) (pairOK_snoc _ (.inr (by simp [Fr.set]))) (by
       simp only [SI]
       rw [hΦ]; simp only [List.nil_append, List.head?_cons]
       refine ⟨_, rfl, ?_, ?_, ?_, ?_, ?_⟩
@@ -519,7 +519,7 @@ theorem o35_ok {W : WCx} (hsR : W.sR = none) {s f v : Buf} {i0 : Nat} (hP : Pre 
       (u 8) (u 0)) (u 10) (u 0)) (u 11) (u 0)) (u 9) (u 0) = s1 at hSt0
   generalize hf1 : o22 16777216 f (u W.ns) (u W.ns) (u 0) (u W.ns) (u 3) = f1 at hSt0
   have e : o35 W.x s f v W.t 0 = (match run W 16777216 (s1, f1, v) with
-      | (s2, (f2, v2)) => if bget s2 1 == 1 then (s2, (f2, v2)) else o15 16777216 s2 f2 v2 0 (bget s2 7)) := by
+      | (s2, (f2, v2)) => if bget s2 1 == 1 then (s2, (f2, v2)) else o15 16777216 s2 f2 v2 0 (bget s2 7) 0) := by
     rw [← hs1, ← hf1]; unfold o35 run; simp only [h6, h12]; rfl
   have hR : Reach W (s1, f1, v) (RootP W (A0 i0 W.ns) b) := by
     by_cases hl : ∃ z st, b = .loop z st
@@ -540,10 +540,10 @@ theorem o35_ok {W : WCx} (hsR : W.sR = none) {s f v : Buf} {i0 : Nat} (hP : Pre 
   have g7 : bget (bset sk 5 1) 7 = u en.length := by
     rw [ag_get (ag_b5 sk) (k := 7) (by decide)]; exact (by simpa [A0] using r.2.2.2.2.2.2.1 : bget sk (u 7) = u en.length)
   simp only [g1, g7, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, ite_false] at e
-  have hag := o15_ag 16777216 (bset sk 5 1) sk fk vk 0 (u en.length) (ag_b5 sk)
+  have hag := o15_ag (r := 0) 16777216 (bset sk 5 1) sk fk vk 0 (u en.length) (ag_b5 sk)
   have hesl : ({ A0 i0 W.ns with i := i0 + b.ser.length, F := F', es := (A0 i0 W.ns).es ++ en, ph := 1 } : AS).es.length
       = en.length := by simp [A0]
-  rcases o15_ok 16777216 _ fk vk 0 hS hF hV hB (by omega) with ⟨F'', ks, f', v', htr, ho15, hF1, hV1⟩ | herr
+  rcases o15_ok (.inl rfl) 16777216 _ fk vk 0 hS hF hV hB (by omega) with ⟨F'', ks, f', v', htr, ho15, hF1, hV1⟩ | herr
   · rw [hesl, show (0 : UInt64) = u 0 from rfl] at *
     rw [ho15] at hag
     simp only [A0, List.nil_append, List.drop_zero, List.take_zero] at htr hV1 hF1 hB himp
@@ -551,7 +551,7 @@ theorem o35_ok {W : WCx} (hsR : W.sR = none) {s f v : Buf} {i0 : Nat} (hP : Pre 
     refine ⟨ks, himp F'' ks htr, ?_⟩
     rw [e]
     obtain ⟨ha, hsnd⟩ := hag
-    revert ha hsnd; generalize o15 16777216 (bset sk 5 1) fk vk (u 0) (u en.length) = R; obtain ⟨s', f'', v''⟩ := R
+    revert ha hsnd; generalize o15 16777216 (bset sk 5 1) fk vk (u 0) (u en.length) (u 0) = R; obtain ⟨s', f'', v''⟩ := R
     intro ha hsnd; simp only [Prod.mk.injEq] at ha hsnd; obtain ⟨rfl, rfl⟩ := hsnd
     simp only [Post]
     have hl16 := hS.1
