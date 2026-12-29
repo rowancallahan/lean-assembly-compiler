@@ -15,13 +15,13 @@ of the compiler's source.
 name in front of the call and is freed behind it.
 
 **What will be proved:** not the stage, but its two checks. The eraser takes the frees and names out again and must find
-the original, and each new slot is named once, and each name used once, in whole and outside of the
-`if`s behind it (theorem: `Nano/SelfHost/Bridge/EraseSem.lean`); the ownership check runs on the
+the original, each new slot is named once, and a name
+is used at one place, in whole and not behind an `if`, a `let` of the program or only in a `free` (theorem: `Nano/SelfHost/Bridge/EraseSem.lean`); the ownership check runs on the
 result. If one says no, the program is compiled without frees.
 
 | | today | with frees |
 |---|--:|--:|
-| compiler | 695,640 bytes | 713,248 bytes |
+| compiler | 695,640 bytes | 714,200 bytes |
 | self-compile | 2,277 M instructions | +5.8 % |
 | its memory (measured on an earlier base) | 260 MB | 228 MB |
 
