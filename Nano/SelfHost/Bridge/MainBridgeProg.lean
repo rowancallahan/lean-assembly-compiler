@@ -98,7 +98,8 @@ theorem chk_len_tail {oc : OwnSpec.Cx} {D : List Sig} (hR : RsOK oc D) : ∀ {Γ
           · omega
         · cases hj
   | _, _, _, _, .letE _ _ _ _ tb, F, F', es, h => by
-    simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
+    rw [OwnSpec.chk_let] at h
+    simp only [Option.bind_eq_some_iff] at h
     obtain ⟨v0, -, v1, -, h⟩ := h
     split at h
     · obtain ⟨b0, hb0, hb1⟩ := Option.bind_eq_some_iff.mp h
@@ -488,13 +489,14 @@ theorem tail_ite (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
       · exact .inr ⟨st', ws, rfl, rfl, StOK.pre hCh2 hM2 ((hM3.trans me).trans mo) (StOK.mono (me.trans mo) hst)⟩
 
 theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW oc)
-    (hAll : ∀ n, NodeOK cx K oc D n) (s w : Nat) (v b : ParSpec.Nd) (ihb : TailOK cx K oc D b) :
+    (s w : Nat) (v b : ParSpec.Nd) (hNv : ∀ ds, CkOK (OwnSpec.chkV oc ds v) cx K oc D v) (ihb : TailOK cx K oc D b) :
     TailOK cx K oc D (ParSpec.Nd.letE s w v b) := by
   intro hC hK2 Γ sk ks F F' es env ew σ sp H rr H' hT hc hE hA h8 hhb hr hs
   cases hT with
   | letE hv htv hsl hfr hb =>
     rename_i tv
-    simp only [OwnSpec.chk, Option.bind_eq_some_iff] at hc
+    rw [OwnSpec.chk_let] at hc
+    simp only [Option.bind_eq_some_iff] at hc
     obtain ⟨v0, hcv, v1, htr, hc⟩ := hc
     split at hc
     · rename_i hcond
@@ -502,9 +504,9 @@ theorem tail_let (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsW 
       obtain ⟨b0, hcb, htr2⟩ := Option.bind_eq_some_iff.1 hc
       simp only [st, letTS, Option.bind_eq_some_iff] at hs
       obtain ⟨⟨r, H1⟩, hsv, hsb⟩ := hs
-      obtain ⟨σ1, x, evv, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, -, hG1⟩ :=
-        hAll v hC hK2 Γ tv F _ _ env ew σ sp H r H1 hv hcv hE hA h8 hhb hr hsv
-      obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r _ _ _ hR1 hE1 ((chk_keep hK2 hW hv rfl _ _ _ hcv).imp_left hr.keep) htr
+      obtain ⟨σ1, x, evv, hA1, hR1, hE1, hCh1, hM1, h81, hb1, hS1, hsh1, hG1⟩ :=
+        hNv _ hC hK2 Γ tv F _ _ env ew σ sp H r H1 hv hcv hE hA h8 hhb hr hsv
+      obtain ⟨m2, hR2, r2, ro, hrv⟩ := trR_spec hK2 _ x r _ _ _ hR1 hE1 hsh1 ((chkV_keep hK2 hW hv _ _ _ hcv).imp_left hr.keep) htr
       obtain ⟨-, hS2⟩ := tr_src _ _ _ _ _ _ hR1 hM1 hS1 htr
       obtain ⟨-, kv, -⟩ := ev_ok hC hv env hE.ty
       have hk := kv x evv
@@ -585,7 +587,7 @@ theorem tail_all (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsO
     (hCR : CallR cx K oc D) : ∀ e : ParSpec.Nd, TailOK cx K oc D e
   | .ite c a b t e => tail_ite cx K oc D hRs hW (node_all cx K oc D hRs hW hX hCR) c a b t e
       (tail_all cx K oc D hRs hW hX hCR t) (tail_all cx K oc D hRs hW hX hCR e)
-  | .letE s w v b => tail_let cx K oc D hW (node_all cx K oc D hRs hW hX hCR) s w v b
+  | .letE s w v b => tail_let cx K oc D hW s w v b (letv_ok hW (node_all cx K oc D hRs hW hX hCR v) fun cs _ => nodes_all cx K oc D hRs hW hX hCR cs)
       (tail_all cx K oc D hRs hW hX hCR b)
   | .cont e => tail_cont hW (node_all cx K oc D hRs hW hX hCR) e
   | .loop z s => tail_loop cx K oc D z s
@@ -624,17 +626,8 @@ theorem chk_keep_tail {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s
     obtain ⟨kt1, lt1⟩ := tr_keep _ _ _ _ tt' h2
     obtain ⟨ke1, le1⟩ := tr_keep _ _ _ _ te' h4
     exact ⟨keep_orF (ky.trans (kt.trans kt1)) (ky.trans (ke.trans ke1)), tags_plain (join_plain lt1 le1 hj)⟩
-  | _, _, _, _, .letE tv _ _ _ tb, F, F', es, h => by
-    simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
-    obtain ⟨v0, hv, v1, hv1, h⟩ := h
-    split at h
-    · obtain ⟨b0, hb0, hb1⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨kv, tv'⟩ := chk_keep hK2 hW tv rfl _ _ _ hv
-      obtain ⟨kv1, -⟩ := tr_keep _ _ _ _ tv' hv1
-      obtain ⟨kb, tb'⟩ := chk_keep_tail hK2 hW tb _ _ _ hb0
-      obtain ⟨kb1, lb1⟩ := tr_keep _ _ _ _ tb' hb1
-      exact ⟨((kv.trans kv1).trans kb).trans kb1, tags_plain lb1⟩
-    · cases h
+  | _, _, _, _, .letE tv _ _ _ tb, F, F', es, h =>
+    let_keep hK2 (fun _ _ _ _ => chkV_keep hK2 hW tv _ _ _) (chk_keep_tail hK2 hW tb) h
   | _, _, _, _, .cont te, F, F', es, h => by
     unfold OwnSpec.chk at h
     split at h

@@ -15,7 +15,8 @@ The walk follows `NanoMain.ev`'s evaluation order and threads DEAD flags `F` (on
   CONSUMES the slot: it must be live and becomes dead;
 * BORROWS: the buffer argument of BSIZE / BGET, a CALL argument for a read-only parameter (the slot stays live);
 * a READ-ONLY slot may only be borrowed, passed on to a read-only CONTINUE state, or given another name by a `let` (that
-  slot is read-only too; the block has no owner in this def, so nothing writes to it under either name);
+  slot is read-only too; the block has no owner in this def, so nothing writes to it under either name), also as a field
+  of a pair that is the value of a `let` (each field goes to its own slot);
 * inside an argument list (operands of BIN / IF conditions, pair fields, CALL / PRIM arguments, CONTINUE payload) the
   direct LOCAL arguments (also the fields of a pair written as an argument) are PINNED: live when reached, consumed (resp. re-checked live, for borrows) only after all the
   other arguments ran: `f h (bget h 0)` is fine, `bset b 0 (bsize (bpush b 1))` is not.  `f b b` is rejected if a
@@ -58,6 +59,9 @@ def stD (K : List Nat) (npw : Nat) : List Nat :=
 /-- the tagged entries of `LOCAL s w` -/
 def locE (K : List Nat) (s w : Nat) : List Nat :=
   (List.range w).map fun j => K.getD (s + j) 0 + 4 * (s + j + 1)
+
+/-- the destinations of a pair's fields in slots of kinds `K`: a read-only slot takes read-only words only -/
+def ro3 (K : List Nat) : List Nat := K.map fun k => if k = 2 then 3 else k
 
 def dead (F : List Bool) (s : Nat) : Bool := F.getD s true
 
@@ -103,7 +107,7 @@ def fin (ds : Option (List Nat)) (F : List Bool) (es : List Nat) : Option (List 
 def trK (r : Nat) : List Bool → List Nat → Option (List Bool × List Nat)
   | F, [] => some (F, [])
   | F, e :: es =>
-    if e < 4 then (if e ≤ 1 then (trK r F es).map fun x => (x.1, e :: x.2) else none)
+    if e < 4 then (if e ≤ 1 ∨ e = r then (trK r F es).map fun x => (x.1, e :: x.2) else none)
     else if e % 4 = 0 then (trK r F es).map fun x => (x.1, 0 :: x.2)
     else if e % 4 = 1 then (consume1 F (e / 4 - 1)).bind fun F1 => (trK r F1 es).map fun x => (x.1, 1 :: x.2)
     else if e % 4 = r then (trK r F es).map fun x => (x.1, 2 :: x.2)
@@ -142,7 +146,9 @@ def chk (c : Cx) : Nd → List Bool → Option (List Bool × List Nat)
     (chk c e y.1).bind fun e0 => (tr e0.1 e0.2).bind fun e1 =>
     (join t1.2 e1.2).map fun k => (orF t1.1 e1.1, k)
   | .letE s w v b, F =>
-    (chk c v F).bind fun v0 => (trR v0.1 v0.2).bind fun v1 =>
+    (match v with
+      | .pair cs => lstA c cs (some (ro3 ((c.K.drop s).take w))) F []
+      | v => chk c v F).bind fun v0 => (trR v0.1 v0.2).bind fun v1 =>
     if c.npw ≤ s ∧ s + w ≤ c.K.length ∧ v1.2 = (c.K.drop s).take w ∧ notDeadR v1.1 s w = true then
       (chk c b v1.1).bind fun b0 => tr b0.1 b0.2
     else none
@@ -172,6 +178,20 @@ def lstA (c : Cx) : List Nd → Option (List Nat) → List Bool → List Nat →
     | .pair cs => (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2
     | n => (chk c n F).bind fun x => if okAll ds x.1 es.length x.2 then lstA c r ds x.1 (es ++ x.2) else none
 end
+
+/-- the value of a `let` whose slots take words of the destinations `ds`: a pair is checked field by field -/
+def chkV (c : Cx) (ds : List Nat) : Nd → List Bool → Option (List Bool × List Nat)
+  | .pair cs, F => lstA c cs (some ds) F []
+  | v, F => chk c v F
+
+theorem chkV_np {c : Cx} {ds : List Nat} {v : Nd} (h : ∀ cs, v ≠ .pair cs) (F : List Bool) : chkV c ds v F = chk c v F := by
+  cases v <;> first | rfl | exact absurd rfl (h _)
+
+theorem chk_let (c : Cx) (s w : Nat) (v b : Nd) (F : List Bool) : chk c (.letE s w v b) F =
+    (chkV c (ro3 ((c.K.drop s).take w)) v F).bind fun v0 => (trR v0.1 v0.2).bind fun v1 =>
+    if c.npw ≤ s ∧ s + w ≤ c.K.length ∧ v1.2 = (c.K.drop s).take w ∧ notDeadR v1.1 s w = true then
+      (chk c b v1.1).bind fun b0 => tr b0.1 b0.2
+    else none := by cases v <;> rw [chk] <;> first | rfl | (intro cs h; cases h)
 
 theorem lstA_pair (c : Cx) (cs r : List Nd) (ds : Option (List Nat)) (F : List Bool) (es : List Nat) :
     lstA c (.pair cs :: r) ds F es = (lstA c cs ds F es).bind fun x => lstA c r ds x.1 x.2 := by rw [lstA]

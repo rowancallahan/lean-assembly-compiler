@@ -26,9 +26,13 @@ theorem chk_view : ∀ (e : ParSpec.Nd) (F : List Bool) x, chk c e F = some x �
     exact ⟨a0, chk_view a F a0 ha, b0, chk_view b _ b0 hb, y, hy, t0, chk_view t _ t0 ht, t1, ht1,
       e0, chk_view e _ e0 he, e1, he1, hj⟩
   | .letE s w v b, F, x, h => by
-    simp only [chk, Option.bind_eq_some_iff] at h ⊢
+    rw [chk_let] at h ⊢
+    simp only [Option.bind_eq_some_iff] at h ⊢
     obtain ⟨v0, hv, v1, hv1, h⟩ := h
-    refine ⟨v0, chk_view v F v0 hv, v1, hv1, ?_⟩
+    refine ⟨v0, ?_, v1, hv1, ?_⟩
+    · cases v with
+      | pair cs => exact lstA_view cs _ F [] v0 hv
+      | _ => exact chk_view _ F v0 hv
     split at h
     · rename_i hc
       simp only [Cx.view, hc, and_self, ite_true]

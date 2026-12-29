@@ -155,6 +155,22 @@ theorem locE_tags {Kk : List Nat} (hK2 : ∀ s, Kk.getD s 0 ≤ 2) (s w : Nat) :
   have := hK2 (s + j)
   rw [show (Kk.getD (s + j) 0 + 4 * (s + j + 1)) / 4 - 1 = s + j by omega]; omega
 
+/-- a `let`, given the claim for its value and its body -/
+theorem let_keep {oc : OwnSpec.Cx} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) {s w v b} {F F' : List Bool} {es : List Nat}
+    (hv : ∀ ds F F' es, OwnSpec.chkV oc ds v F = some (F', es) → Keep oc.K F F' ∧ TagsOK oc.K es)
+    (hb : ∀ F F' es, OwnSpec.chk oc b F = some (F', es) → Keep oc.K F F' ∧ TagsOK oc.K es)
+    (h : OwnSpec.chk oc (.letE s w v b) F = some (F', es)) : Keep oc.K F F' ∧ TagsOK oc.K es := by
+  rw [OwnSpec.chk_let] at h
+  simp only [Option.bind_eq_some_iff] at h
+  obtain ⟨v0, hv0, v1, hv1, h⟩ := h
+  split at h
+  · obtain ⟨b0, hb0, hb1⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨kv, tv⟩ := hv _ _ _ _ hv0
+    obtain ⟨kb, tb⟩ := hb _ _ _ hb0
+    obtain ⟨kb1, lb1⟩ := tr_keep _ _ _ _ tb hb1
+    exact ⟨((kv.trans (tr_keep _ _ _ _ tv hv1).1).trans kb).trans kb1, tags_plain lb1⟩
+  · cases h
+
 mutual
 /-- in value mode and in tail mode -/
 theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) :
@@ -187,17 +203,14 @@ theorem chk_keepS {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 �
     obtain ⟨kt1, lt1⟩ := tr_keep _ _ _ _ tt' h2
     obtain ⟨ke1, le1⟩ := tr_keep _ _ _ _ te' h4
     exact ⟨keep_orF (ky.trans (kt.trans kt1)) (ky.trans (ke.trans ke1)), tags_plain (join_plain lt1 le1 hj)⟩
-  | _, _, _, _, .letE tv _ _ _ tb, F, F', es, h => by
-    simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
-    obtain ⟨v0, hv, v1, hv1, h⟩ := h
-    split at h
-    · obtain ⟨b0, hb0, hb1⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨kv, tv'⟩ := chk_keepS hK2 hW tv _ _ _ hv
-      obtain ⟨kv1, -⟩ := tr_keep _ _ _ _ tv' hv1
-      obtain ⟨kb, tb'⟩ := chk_keepS hK2 hW tb _ _ _ hb0
-      obtain ⟨kb1, lb1⟩ := tr_keep _ _ _ _ tb' hb1
-      exact ⟨((kv.trans kv1).trans kb).trans kb1, tags_plain lb1⟩
-    · cases h
+  | _, _, _, _, .letE (v := v) tv _ _ _ tb, F, F', es, h => by
+    by_cases hp : ∃ cs, v = ParSpec.Nd.pair cs
+    · obtain ⟨cs, rfl⟩ := hp
+      cases tv with
+      | pair hl =>
+        exact let_keep (v := .pair cs) hK2 (fun ds F _ _ hv => lstA_keep hK2 hW hl (some ds) F [] _ _ hv (fun _ h => by simp at h)) (chk_keepS hK2 hW tb) h
+    · exact let_keep hK2 (fun _ _ _ _ hv => chk_keepS hK2 hW tv _ _ _
+        (by rwa [OwnSpec.chkV_np fun cs h => hp ⟨cs, h⟩] at hv)) (chk_keepS hK2 hW tb) h
   | _, _, _, _, .pair hl, F, F', es, h => by
     simp only [OwnSpec.chk, Option.bind_eq_some_iff] at h
     obtain ⟨⟨x1, x2⟩, hx, hf⟩ := h
@@ -271,6 +284,13 @@ end
 theorem chk_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ S e ks}
     (h : TyN D Γ S e ks) (_ : S = none) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chk oc e F = some (F', es)) :
     Keep oc.K F F' ∧ TagsOK oc.K es := chk_keepS hK2 hW h F F' es hc
+
+theorem chkV_keep {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ v ks ds}
+    (h : TyN D Γ none v ks) (F F' : List Bool) (es : List Nat) (hc : OwnSpec.chkV oc ds v F = some (F', es)) :
+    Keep oc.K F F' ∧ TagsOK oc.K es := by
+  cases v with
+  | pair cs => cases h with | pair hl => exact lstA_keep hK2 hW hl _ _ _ _ _ hc (fun _ h => by simp at h)
+  | _ => exact chk_keepS hK2 hW h F F' es hc
 
 /-- a `let`'s body kills no read-only slot -/
 theorem body_r2 {oc : OwnSpec.Cx} {D : List Sig} (hK2 : ∀ s, oc.K.getD s 0 ≤ 2) (hW : RsW oc) {Γ S e ks}

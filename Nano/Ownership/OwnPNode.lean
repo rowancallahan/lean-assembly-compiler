@@ -91,7 +91,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ flat as, 
     rw [hkz] at hSI
     subst hi
     apply reach_mono (sim_list hsim hSt hp (by rw [hkz]; exact hSI) (δ := 3) (g := 8) (d := 5) (a := W.ps.length)
-      (by omega) (by omega) ⟨by simp, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega)
+      (by omega) (by omega) ⟨by simp, by simp, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega)
       (fun _ => kz)
       (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
         have := fin_call5 h1 h2 h3 h4 h5 h6 h8 h9 h10 hSI; exact this))
@@ -107,7 +107,7 @@ theorem sim_call {W : WCx} {i0 : Nat} {as : List Nd} (hsim : ∀ c ∈ flat as, 
     · rw [e]; exact hσ
   rw [ite_eq_left hc] at h31
   apply reach_mono (sim_list hsim hSt hp hSI (δ := 3) (g := 8) (d := 3) (a := i0) (by omega) (by omega)
-    ⟨by simp, by simp, fun _ => hc⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => W.rs.getD i0 [])
+    ⟨by simp, by simp, fun _ => hc, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => W.rs.getD i0 [])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
       have := fin_call h1 h2 h3 h4 h5 h6 h8 h9 h10; rw [h7] at this; exact this))
   intro σ ⟨F', acc, F2, hl, hfin, hσ⟩
@@ -156,7 +156,7 @@ theorem sim_prim {W : WCx} {p : Nat} {as : List Nd} (hsim : ∀ c ∈ flat as, S
   have hx1 : W.x.drop (A.i + 2) = serL as ++ rest :=
     drop_hdr (hdr := [9, p.toUInt64]) (by simpa [Nd.ser] using hx) rfl
   apply reach_mono (sim_list hsim hSt hp hSI (δ := 2) (g := 9) (d := 2) (a := p) (by omega) (by omega)
-    ⟨by simp, fun _ => hc.2, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => [rk p])
+    ⟨by simp, fun _ => hc.2, by simp, by simp⟩ h31 hx1 (by omega) (by omega) (by omega) (by omega) (fun _ => [rk p])
     (fun A' s f v r' acc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => by
       have := fin_prim h1 h2 h3 h4 h5 (by rw [h7]; exact hc.2) h8 h9 h10; rw [h7] at this; exact this))
   intro σ ⟨F', acc, F2, hl, hfin, hσ⟩
@@ -232,7 +232,7 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
       drop_hdr (hdr := [11, 6, cs.length.toUInt64]) (by simpa [Nd.ser] using hx) rfl
     have hcs := len_le_serL cs
     apply reach_mono (sim_list (hsimP cs rfl) hSt hp hSI (δ := 3) (g := 11) (d := 4) (a := 0) (by omega) (by omega)
-      ⟨by simp, by simp, by simp⟩ h31 hx1 (by simp [Nd.ser] at hxl; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
+      ⟨by simp, by simp, by simp, by simp⟩ h31 hx1 (by simp [Nd.ser] at hxl; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
     intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
     refine ⟨F2, [], ?_, ?_⟩
     · rw [hds] at hl hfin2
@@ -246,7 +246,7 @@ theorem sim_cont {W : WCx} {e : Nd} (hsimE : SimOK W e) (hsimP : ∀ cs, e = .pa
       drop_hdr (hdr := [11]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
     have hel : (serL [e]).length = e.ser.length := by simp [serL]
     apply reach_mono (sim_list (cs := [e]) (fun c hc => by simp [flat_cons hnp, flat] at hc; subst hc; exact hsimE) hSt hp hSI (δ := 1) (g := 11)
-      (d := 4) (a := 0) (by omega) (by omega) ⟨by simp, by simp, by simp⟩ (by simpa using h31') hx1
+      (d := 4) (a := 0) (by omega) (by omega) ⟨by simp, by simp, by simp, by simp⟩ (by simpa using h31') hx1
       (by rw [hel]; omega) (by omega) (by omega) (by omega) (fun _ => []) hfin)
     intro σ ⟨F', acc, F2, hl, hfin2, hσ⟩
     rw [hds] at hl hfin2
@@ -305,11 +305,11 @@ theorem sim_bin {W : WCx} {op : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b
   apply reach_trans (push_step hSt hp h31 (by omega) (by omega) (by simp) (by omega) (by omega) (by omega))
   intro σ1 h1
   apply reach_trans (lst_sim W [a, b] (fun x hx => by simp at hx; rcases hx with rfl | rfl <;> assumption) _ σ1.1 σ1.2.1
-    σ1.2.2 rest A.Φ ⟨3, 2, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp)
+    σ1.2.2 rest A.Φ ⟨3, 2, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp, by simp⟩ (by simp)
     (by simp) (by simp) (by simp) rfl hx1)
   intro σ2 ⟨F', acc, r', hl, haf, hn2, hc2, h2⟩
   have hds := after_ds (W := W) haf
-  have hok := after_ok (W := W) haf ⟨by simp, by simp, by simp⟩
+  have hok := after_ok (W := W) haf ⟨by simp, by simp, by simp, by simp⟩
   obtain ⟨a1, a4, a5, a6, a7⟩ := haf
   apply reach_mono (fin_bin h2 rfl (Φ0 := A.Φ) (r := r') rfl hok (by rw [a1]) (by rw [hc2, hn2]; rfl) (pre := A.es) (acc := acc)
     rfl (by rw [a5]))
@@ -632,7 +632,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hx1 : W.x.drop (A.i + 2) = serL [a, b] ++ (t.ser ++ e.ser ++ rest) :=
     drop_hdr (hdr := [4, c.toUInt64]) (by simpa [Nd.ser, serL_cons, serL] using hx) rfl
   apply reach_trans (lst_sim W [a, b] (fun x hx => by simp at hx; rcases hx with rfl | rfl <;> assumption) _ σ1.1 σ1.2.1
-    σ1.2.2 _ A.Φ ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp⟩ (by simp)
+    σ1.2.2 _ A.Φ ⟨4, 4, 0, 1, A.es.length, A.es.length, 0, 0⟩ A.es [] h1 rfl rfl hSI ⟨by simp, by simp, by simp, by simp⟩ (by simp)
     (by simp) (by simp) (by simp) rfl hx1)
   intro σ2 ⟨F', acc, r1, hl, ⟨a1, a4, a5, a6, a7⟩, a2, hc1, h2⟩
   simp only at a1 a2 a4 a5 a6 a7 hc1
@@ -645,7 +645,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hxt : W.x.drop (A.i + 2 + (serL [a, b]).length) = t.ser ++ (e.ser ++ rest) := by
     rw [← List.drop_drop, hx1, List.drop_left]; simp
   apply reach_trans (ht _ σ3.1 σ3.2.1 σ3.2.2 (e.ser ++ rest) h3 rfl (by simp)
-    (pairOK_snoc _ (.inl (by simp [Fr.set, a1]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
+    (pairOK_snoc _ (.inl ⟨by simp [Fr.set, a1], fun h => by simp [Fr.set, a1] at h⟩)) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨[], by simp⟩) hxt)
   intro σ4 ⟨Ft0, et, hct, h4⟩
   apply reach_trans (ph1_if_then h4 rfl (Φ0 := A.Φ) (r := (r1.set 5 r1.vb).set 7 A.sn.length) rfl (by simp [Fr.set, a1])
     (by simp [Fr.set, hc1]) (sn0 := A.sn) (S := F2) rfl (by simp [Fr.set]) (pre := A.es) (et := et) rfl
@@ -659,7 +659,7 @@ theorem sim_ite {W : WCx} {c : Nat} {a b t e : Nd} (ha : SimOK W a) (hb : SimOK 
   have hxe : W.x.drop (A.i + 2 + (serL [a, b]).length + t.ser.length) = e.ser ++ rest := by
     rw [← List.drop_drop, hxt, List.drop_left]
   apply reach_trans (he _ σ6.1 σ6.2.1 σ6.2.2 rest h6 rfl (by simp)
-    (pairOK_snoc _ (.inl (by simp [Fr.set, a1]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
+    (pairOK_snoc _ (.inl ⟨by simp [Fr.set, a1], fun h => by simp [Fr.set, a1] at h⟩)) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set, a1]⟩ ⟨kt, by simp⟩) hxe)
   intro σ7 ⟨Fe0, ee, hce, h7⟩
   apply reach_trans (ph1_if_else h7 rfl (Φ0 := A.Φ) (r := ((((r1.set 5 r1.vb).set 7 A.sn.length).set 6
     (A.es ++ et).length).set 2 3).set 5 (A.es ++ kt).length) rfl (by simp [Fr.set, a1]) (by simp [Fr.set])
@@ -866,7 +866,8 @@ theorem o31_let {W : WCx} {s f v : Buf} {A : AS} (hS : RS W s A) (hB : Bnd W A) 
     u_lt' (show 1048575 < 2 ^ 64 by omega) (show w < 2 ^ 64 by omega),
     show ¬ 1048575 < sl by omega, show ¬ 1048575 < w by omega]
 
-theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W b) (hs : sl < 2 ^ 20) (hw : w < 2 ^ 20)
+theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a)
+    (ha' : ∀ cs, a = .pair cs → ∀ c ∈ flat cs, SimOK W c) (hb : SimOK W b) (hs : sl < 2 ^ 20) (hw : w < 2 ^ 20)
     {A : AS} {s f v : Buf} {rest : List UInt64} (hSt : St W s f v A) (hp : A.ph = 0) (hSI : SI W.sR A.Φ A.es)
     (hx : W.x.drop A.i = (Nd.letE sl w a b).ser ++ rest) : Reach W (s, f, v) (Done W A (.letE sl w a b)) := by
   have hS := hSt.1; have hB := hSt.2.2.2.2
@@ -880,9 +881,21 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   intro σ2 h2
   have hxa : W.x.drop (A.i + 3) = a.ser ++ (b.ser ++ rest) :=
     drop_hdr (hdr := [5, sl.toUInt64, w.toUInt64]) (by simpa [Nd.ser] using hx) rfl
-  apply reach_trans (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp)
-    (pairOK_snoc _ (.inl (by simp [Fr.set]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxa)
-  intro σ3 ⟨F1, ev, hca, h3⟩
+  have hval : Reach W σ2 (fun σ => ∃ F' acc F1 ev, chkV W.oc (ro3 ((W.K.drop sl).take w)) a A.F = some (F', acc) ∧
+      (∀ F2 kv, trR F1 ev = some (F2, kv) → trR F' acc = some (F2, kv)) ∧
+      St W σ.1 σ.2.1 σ.2.2 { A with i := A.i + 3 + a.ser.length, F := F1, es := A.es ++ ev, Φ := A.Φ ++ [Fr.set ⟨5, 2, 0, 0, A.es.length, A.es.length, sl, w⟩ 5 A.es.length], ph := 1 }) := by
+    have hSI2 := SI_snoc hSI (es' := A.es) (Φ' := A.Φ ++ [(⟨5, 2, 0, 0, A.es.length, A.es.length, sl, w⟩ : Fr).set 5 A.es.length])
+      ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩
+    by_cases hap : ∃ cs, a = .pair cs
+    · obtain ⟨cs, rfl⟩ := hap
+      exact sim_vpair (ha' cs rfl) h2 rfl rfl (by simp [Fr.set]) (by simp [Fr.set]) (by simpa [Fr.set] using hs)
+        (by simpa [Fr.set] using hw) hSI2 hxa
+    · have hnp : ∀ cs, a ≠ .pair cs := fun cs h => hap ⟨cs, h⟩
+      apply reach_mono (ha _ σ2.1 σ2.2.1 σ2.2.2 _ h2 rfl (by simp) (pairOK_np hnp _) hSI2 hxa)
+      intro σ3 ⟨F1, ev, hca, h3⟩
+      exact ⟨F1, ev, F1, ev, by rw [chkV_np hnp]; exact hca, fun _ _ h => h, h3⟩
+  apply reach_trans hval
+  intro σ3 ⟨F', acc, F1, ev, hca, htr0, h3⟩
   apply reach_trans (ph1_let_val h3 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (ev := ev) rfl
     (by simp [Fr.set]) (by simp [Fr.set]; omega) (by simp [Fr.set]; omega))
   intro σ4 ⟨F2, kv, htr, c1, c2, c3, c4, h4⟩
@@ -891,17 +904,17 @@ theorem sim_let {W : WCx} {sl w : Nat} {a b : Nd} (ha : SimOK W a) (hb : SimOK W
   intro σ5 h5
   have hxb : W.x.drop (A.i + 3 + a.ser.length) = b.ser ++ rest := by rw [← List.drop_drop, hxa, List.drop_left]
   apply reach_trans (hb _ σ5.1 σ5.2.1 σ5.2.2 _ h5 rfl (by simp)
-    (pairOK_snoc _ (.inl (by simp [Fr.set]))) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
+    (pairOK_snoc _ (.inl ⟨by simp [Fr.set], fun _ => by simp [Fr.set]⟩)) (SI_snoc hSI ⟨_, rfl, by simp [Fr.set]⟩ ⟨[], by simp⟩) hxb)
   intro σ6 ⟨Fb, eb, hcb, h6⟩
   apply reach_trans (ph1_let_body h6 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]) (pre := A.es) (eb := eb) rfl
     (by simp [Fr.set]))
-  intro σ7 ⟨F', kb, htrb, h7⟩
+  intro σ7 ⟨Fe, kb, htrb, h7⟩
   apply reach_mono (ph2_pop h7 rfl (Φ0 := A.Φ) rfl (by simp [Fr.set]) (by simp [Fr.set]))
   intro σ8 h8
-  refine ⟨F', kb, ?_, ?_⟩
-  · have hca' : chk W.oc a A.F = some (F1, ev) := hca
+  refine ⟨Fe, kb, ?_, ?_⟩
+  · have hca' : chkV W.oc (ro3 ((W.oc.K.drop sl).take w)) a A.F = some (F', acc) := hca
     have hcb' : chk W.oc b F2 = some (Fb, eb) := hcb
-    simp only [chk, hca', Option.bind_some, htr]
+    rw [chk_let, hca']; simp only [Option.bind_some, htr0 _ _ htr]
     rw [ite_eq_left ⟨c1, c2, c3, c4⟩]; simp only [hcb', Option.bind_some, htrb]
   · have e1 : A.i + (Nd.letE sl w a b).ser.length = A.i + 3 + a.ser.length + b.ser.length := by simp [Nd.ser]; omega
     rw [e1]; exact h8
@@ -954,7 +967,8 @@ theorem sim_all (W : WCx) : (n : Nd) → WFN n → SimOK W n
   | .bin _ a b, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_bin (sim_all W a h.1) (sim_all W b h.2) hSt hp hSI hx
   | .ite _ a b t e, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx =>
     sim_ite (sim_all W a h.1) (sim_all W b h.2.1) (sim_all W t h.2.2.1) (sim_all W e h.2.2.2) hSt hp hSI hx
-  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_let (sim_all W a h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hSI hx
+  | .letE _ _ a b, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_let (sim_all W a h.2.2.1)
+      (fun cs he => by subst he; exact sim_allL W cs h.2.2.1) (sim_all W b h.2.2.2) h.1 h.2.1 hSt hp hSI hx
   | .pair cs, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_pair (sim_allL W cs h) hSt hp hΦ hSI hx
   | .call _ as, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_call (sim_allL W as h.2) hSt hp hSI h.1 hx
   | .prim _ as, h => fun _ _ _ _ _ hSt hp _ hΦ hSI hx => sim_prim (sim_allL W as h.2.2) hSt hp hSI h.1 h.2.1 hx

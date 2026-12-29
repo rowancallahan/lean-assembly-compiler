@@ -336,7 +336,8 @@ theorem tr_id (F : List Bool) : ∀ (k : List Nat), (∀ e ∈ k, e ≤ 1) → t
   | [], _ => rfl
   | e :: k, h => by
     have he := h e (by simp)
-    simp only [tr, trK, show e < 4 by omega, he, ite_true, tr_id F k (fun x hx => h x (by simp [hx])), Option.map_some]
+    rw [tr, trK, ite_eq_left (show e < 4 by omega), ite_eq_left (.inl he)]
+    exact congrArg (Option.map _) (tr_id F k fun x hx => h x (by simp [hx]))
 
 /-- the body walked at the root: phase 1, no frames, entries `e` whose transfer is `defOk`'s result -/
 def RootP (W : WCx) (A : AS) (b : Nd) (σ : SB) : Prop :=
@@ -372,7 +373,7 @@ theorem sim_root {W : WCx} (hsR : W.sR = none) {b : Nd} (hb : WFN b) (hnl : ∀ 
     | bin _ a b => exact sim_bin (sim_all W a hb.1) (sim_all W b hb.2) hSt hp hSI hx
     | ite _ a b t e =>
       exact sim_ite (sim_all W a hb.1) (sim_all W b hb.2.1) (sim_all W t hb.2.2.1) (sim_all W e hb.2.2.2) hSt hp hSI hx
-    | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hSI hx
+    | letE _ _ a b => exact sim_let (sim_all W a hb.2.2.1) (fun cs he => by subst he; exact sim_allL W cs hb.2.2.1) (sim_all W b hb.2.2.2) hb.1 hb.2.1 hSt hp hSI hx
     | pair cs => exact sim_pair (sim_allL W cs hb) hSt hp (by rw [hΦ]; intro _ _ Φ0 r h; simp at h) hSI hx
     | call _ as => exact sim_call (sim_allL W as hb.2) hSt hp hSI hb.1 hx
     | prim _ as => exact sim_prim (sim_allL W as hb.2.2) hSt hp hSI hb.1 hb.2.1 hx

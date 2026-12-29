@@ -2,7 +2,7 @@
 """share.py DIR [SEED N]: reading one list under several names (Testing/notes/OWN_SHARE.md); run from the repo root after `cd Main && lake build Nano.Main.SemDefs`.
 DIR has B2.bin, shim_rv, and optionally GA_arm.bin + shim_arm, N_x86.bin + shim_x86 (as for own/pass.py).
  1. attacks.py and needs.py: the compiler accepts exactly the programs that the rules allow (rules.lean, search over all kinds; its copy of the rules is
-    compared with OwnSpec); no a.. or b.. program (one buffer written under one name, read under another) is accepted; an accepted one gives real Lean's output on every target.
+    compared with OwnSpec); no a.., b.. or c.. program (one buffer written under one name, read under another) is accepted; an accepted one gives real Lean's output on every target.
  2. planted mistakes: with each of three mistakes in the rules, some attack is accepted whose value changes when writes happen in place.
  3. 4 N random programs: none that the rules allow changes its value when writes happen in place; without the write check (OFF) some do.
 UNPROVEN test glue; every failure stops with an assertion."""
@@ -23,8 +23,8 @@ for l in L[1:]:
     k, *r = l.split('\t'); T[k] = (dict(zip(C, r[0].split())), r[1], r[2][len('in place: '):]) if len(r) > 1 else None
 assert T.keys() == P.keys()
 # ---- 1
-A = [k for k in P if k[0] in 'ab']; assert len(A) == 36 and all(T[k] for k in A), [k for k in A if not T[k]]
-yes = [k for k in P if T[k] and T[k][0]['12'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
+A = [k for k in P if k[0] in 'abc']; assert len(A) == 49 and all(T[k] for k in A), [k for k in A if not T[k]]
+yes = [k for k in P if T[k] and T[k][0]['123'] == 'yes']; assert not set(yes) & set(A), set(yes) & set(A)
 def run(k):
     o = {}
     for t, (run, b) in TG.items():
@@ -46,6 +46,6 @@ for b in ('bad1', 'bad2', 'bad3', 'off'):
 # ---- 3
 with ThreadPoolExecutor(4) as e: Z = list(e.map(lambda j: must([W + '/fuzz', str(SEED + j), str(N)], env=ENV), range(4)))
 n = lambda s: [sum(int(x) for x in re.findall(rf'^  {s}: accepts (\d+), wrong \d+$', "\n".join(Z), re.M)), sum(int(x) for x in re.findall(rf'^  {s}: accepts \d+, wrong (\d+)$', "\n".join(Z), re.M))]
-a, z = n(r'1\+2'), n('OFF'); assert a[0] > N // 50 and a[1] == 0 and z[1] > 0, (a, z)
+a, z = n(r'1\+2\+3'), n('OFF'); assert a[0] > N // 50 and a[1] == 0 and z[1] > 0, (a, z)
 print(f'random, seed {SEED}: {4 * N} programs, {a[0]} accepted, {a[1]} wrong; without the write check {z[1]} of {z[0]} wrong')
 print('share: OK')
