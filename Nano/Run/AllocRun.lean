@@ -30,7 +30,7 @@ theorem call_run {C : List J} {pc L k : Nat} {s s' : St} (hj : C[pc]? = some (.j
 /-! ## free: the block in t0 becomes the first of the list -/
 def giveT : List J := [.ld 6 30 (-8), .sd 6 5 0, .alu 2 6 30 5, .sd 6 30 (-8), .jalr 0 1]
 
-theorem give_run {C : List J} {L : Nat} (s : St) (hC : At C L giveT) (h8 : 8 ≤ (s.x 30).toNat) (hb : (s.x 5).toNat ≤ (s.x 30).toNat) :
+theorem give_run {C : List J} {L : Nat} (s : St) (hC : At C L giveT) (h8 : 8 ≤ (s.x 30).toNat) :
     ∃ s', Routine C L 4 s s' ∧ s'.m = upd (upd s.m (s.x 5).toNat (s.m ((s.x 30).toNat - 8))) ((s.x 30).toNat - 8) (s.x 30 - s.x 5) ∧
       ∀ r, r ≠ 6 → s'.x r = s.x r := by
   have hs : ∀ i, i < 5 → C[L + i]? = giveT[i]? := fun i hi => hC i (by simp [giveT]; omega)
@@ -46,7 +46,7 @@ theorem give_HI {C : List J} {L hb : Nat} {s : St} {H H' : Hp} (hC : At C L give
     (hb' : (s.x 5).toNat + 8 ≤ H.top - 8) (hg : giveS hb (s.x 5) H = some H') :
     ∃ s', Routine C L 4 s s' ∧ HI hb H' s' ∧ (∀ r, r ≠ 6 → s'.x r = s.x r) ∧ ∀ a, H.top ≤ a → s'.m a = s.m a := by
   obtain ⟨h1, h2⟩ := hI
-  obtain ⟨s', r, hm, hx⟩ := give_run s hC (by omega) (by omega)
+  obtain ⟨s', r, hm, hx⟩ := give_run s hC (by omega)
   simp only [giveS, Option.map_eq_some_iff] at hg
   obtain ⟨d, hd, rfl⟩ := hg
   have hd' : s.m (H.top - 8) = d := by
