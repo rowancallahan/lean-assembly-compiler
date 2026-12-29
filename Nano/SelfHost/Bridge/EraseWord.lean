@@ -278,15 +278,15 @@ theorem fst_kids {q b : Nat} {e : Nd} (y : Nat) (h1 : ∀ c a d t f, e ≠ .ite 
   | call => simp only [fst, kids, hdr, List.length_cons, List.length_nil]
   | prim => simp only [fst, kids, hdr, List.length_cons, List.length_nil]
 
-theorem w3_one {z : Buf} {y : Nat} {e : Nd} (h : SerAt z y e.ser) (hw : WA e) (hb : y + e.ser.length < 2 ^ 40) (hf : e.ser.length < 16777216) :
-    w3 16777216 z (u y) 1 = u (y + e.ser.length) := by
-  have := w3_run (z := z) 16777216 [e] y (by simpa [serL] using h) (by simpa using hw) (by simpa [serL] using hf) (by simpa [serL] using hb)
+theorem w3_one {z : Buf} {y : Nat} {e : Nd} (h : SerAt z y e.ser) (hw : WA e) (hb : y + e.ser.length < 2 ^ 40) (hf : e.ser.length < 67108864) :
+    w3 67108864 z (u y) 1 = u (y + e.ser.length) := by
+  have := w3_run (z := z) 67108864 [e] y (by simpa [serL] using h) (by simpa using hw) (by simpa [serL] using hf) (by simpa [serL] using hb)
   simp only [serL, List.append_nil, List.length_singleton] at this; exact this
 
 theorem k0_ne : ¬ k0 = 1 := by decide
 
 theorem w11_run {z : Buf} {q b : Nat} (hq : q < 2 ^ 64) (hb0 : b < 2 ^ 64) : ∀ (m : Nat) (l : List Nd) (y : Nat), SerAt z y (serL l) → (∀ c ∈ l, WA c) → 0 < y →
-    (serL l).length < m → (serL l).length < 16777216 → y + (serL l).length < 2 ^ 40 → w11 m z (u y) (u l.length) (u q) (u b) = u (fstL q b l y)
+    (serL l).length < m → (serL l).length < 67108864 → y + (serL l).length < 2 ^ 40 → w11 m z (u y) (u l.length) (u q) (u b) = u (fstL q b l y)
   | 0, _, _, _, _, _, hm, _, _ => by omega
   | m + 1, [], y, _, _, _, _, _, _ => by simp only [w11, List.length_nil]; rw [ite_eq_left (show (u 0 == 0) = true from rfl)]; rfl
   | m + 1, e :: l, y, h, hw, hy, hm, hf, hb => by
@@ -303,7 +303,7 @@ theorem w11_run {z : Buf} {q b : Nat} (hq : q < 2 ^ 64) (hb0 : b < 2 ^ 64) : ∀
     have g1 : 1 < (hdr e).length → bget z (u y + 1) = (hdr e).getD 1 0 := fun hl => by rw [lit 1, u_add]; exact sa_get h1 hl (by omega)
     have n0 : ¬ u (e :: l).length = 0 := by rw [lit 0, u_inj (by simp; omega) (by omega)]; simp
     have n1 : u (e :: l).length - 1 = u l.length := by rw [lit 1, u_sub (by simp) (by simp; omega)]; simp
-    have skip : fst q b e y = 0 → w11 m z (w3 16777216 z (u y) 1) (u (e :: l).length - 1) (u q) (u b) = u (fstL q b (e :: l) y) := fun h0 => by
+    have skip : fst q b e y = 0 → w11 m z (w3 67108864 z (u y) 1) (u (e :: l).length - 1) (u q) (u b) = u (fstL q b (e :: l) y) := fun h0 => by
       rw [n1, w3_one hs.1 hwe (by omega) (by omega), w11_run hq hb0 m l _ hs.2 (fun c hc => hw c (by simp [hc])) (by omega) (by omega) (by omega) (by omega)]
       simp only [fstL, h0, ite_true]
     have go : fst q b e y = fstL q b (kids e) (y + (hdr e).length) →
