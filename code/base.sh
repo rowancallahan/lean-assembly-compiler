@@ -14,3 +14,4 @@ R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Too
 for f in $names; do [ $f = Tools ] || put $f.lean < "$L/$f.lean"; done; for f in $mine; do put $f.lean < "$H/$f.lean"; done; put one.sh < "$H/../one.sh"
 { sed "1s/\$/ $(printf '%s.olean ' $mine)/" "$L/Makefile"; for f in $mine; do echo "$f.olean: $f.lean one.sh $(for i in $(sed -n 's/^import //p' "$H/$f.lean"); do case " $names $mine " in *" $i "*) echo "$i.olean";; esac; done | tr '\n' ' ')"; printf '\t@bash one.sh %s\n' "$f"; done; } | put Makefile
 make -s -C "$O" -j4
+LEAN_PATH=$O:$MORE lean --run "$H/../there.lean" $names $mine

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""demo.py OUT NANO FILES: files with rights, and a power cut. OUT: with sandbox.efi and, from FILES/files/process/build.sh, p/save, p/cat, p/ls; FILES: a checkout of the branch keep_round1_files. In QEMU:
+"""demo.py OUT NANO FILES: files with rights, and a power cut. OUT: with sandbox.efi and, from FILES/files/process/build.sh, p/save, p/cat, p/ls; FILES: this repository (`.`). In QEMU:
 a program writes a file in the workspace (partition 3, FAT32); then it writes it again on a slow disk, and QEMU is killed (kill -9) after 1, 2, 3, .. blocks have come to the disk. Each time a new machine starts from that disk: `cat` must show the whole old or the whole new text, and nothing outside of the workspace may have changed. One of them goes on, for the picture OUT/demo.png. Only disk images, never a disk. UNPROVEN test glue."""
 import os, shutil, signal, struct, sys, time, zlib
 O, N, F = map(os.path.abspath, sys.argv[1:4]); H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)

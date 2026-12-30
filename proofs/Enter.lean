@@ -59,7 +59,7 @@ theorem zer_st {a n : UInt64} (h : After o s (fun t => Q t.mem)) (e8 : n.toNat %
 theorem prog_st {k n : UInt64} (hk : k = 1 ∨ k = 2) (h : After o s (fun t => Q t.mem)) (g : ∀ (m m' : Mem) (out : List UInt8), Q m → (k = 2 → out = Words.m (slice m 0 (n.toNat % 4294967296))) → out.length ≤ 16777216 → (∀ (i : Nat), i < out.length → m' (0x200000 + i) = out.getD i 0) → n8 m' (CEL + 8) = out.length → (∀ (i : Nat), (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → m' i = m i) → R m') :
     After (run x k n o) s (fun t => R t.mem) := by
   unfold run; refine after_rcd h fun t u q ob => ?_
-  rcases ob with ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, e, _⟩ | ⟨_, _, _, _, ⟨out, h1, _, _, h2, h3, h4, _⟩, h5⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩
+  rcases ob with ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, e, _⟩ | ⟨_, _, _, _, ⟨out, h1, _, _, h2, _, h3, h4, _⟩, h5⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩
   all_goals first | (exfalso; revert e; decide) | skip
   · rcases hk with rfl | rfl <;> exact absurd e (by decide)
   · exact g _ _ out q (fun e => h2 (by rw [e]; rfl)) h1 h3 (n8_poke h4 (by omega)) h5
@@ -141,7 +141,7 @@ theorem enter_round (G : Good E Z L D d s) (f : n8 s.mem (CEL + 32) = 3) (k : n8
   exact ⟨v, (n8_congr fun j hj => k _ (by simp; omega) (by omega)).trans q.1, fun i hi => (k _ (by unfold OUT; simp; omega) (by have := q.2.2.1; unfold OUT; omega)).trans (q.2.1 i hi), q.2.2.1, (n8_congr fun j hj => k _ (by simp; omega) (by omega)).trans q.2.2.2⟩
 /-- **the round behind it**: `sys` asks for block 0 of our disk, and the next round sees the words, from 512 on, and this block, from 768 on -/
 theorem line_round {w : List UInt8} {e : Nat} (G : Good E Z L D d s) (f : n8 s.mem (CEL + 32) = 4) (h : Split w e s.mem) (w0 : 0 < w.length) (w2 : w.length ≤ 256) :
-    After (m s.next) s (fun t => (n8 t.mem (CEL + 32) = 6) ∧ (n8 t.mem (CEL + 80) = e) ∧ (t.next.length = 1280) ∧ (∀ (i : Nat), i < 256 → look t.next (512 + i) = w.getD i 0) ∧ (∀ (i : Nat), i < 512 → look t.next (768 + i) = (s.disk (d % 4294967296) 0).getD i 0)) := by
+    After (m s.next) s (fun t => (n8 t.mem (CEL + 32) = 6) ∧ (n8 t.mem (CEL + 80) = e) ∧ (t.next.length = 1280) ∧ (∀ (i : Nat), i < 256 → look t.next (512 + i) = w.getD i 0) ∧ (∀ (i : Nat), i < 512 → look t.next (768 + i) = (s.disk (d % 4294967296) 0).getD i 0) ∧ (∀ (i : Nat), i < 256 → t.mem (0x131FF00 + i) = w.getD i 0) ∧ (n8 t.mem (CEL + 104) = w.length - 1)) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi
   have c1 : (g s.next 1).toNat = w.length := (c 1 (by decide)).trans h.1
   have c9 : (g s.next 9).toNat = d := (c 9 (by decide)).trans G.inv.ours
@@ -162,23 +162,24 @@ theorem line_round {w : List UInt8} {e : Nat} (G : Good E Z L D d s) (f : n8 s.m
   have h2 := zer_st (x := x) (a := nEW x) (n := 272) (Q := fun m => (Split w e m) ∧ (∀ (i : Nat), i < 256 → m (20053760 + i) = 0)) (R := fun m => (Split w e m) ∧ (∀ (i : Nat), i < 256 → m (20053760 + i) = 0)) h1 (by decide) fun m m' ⟨q, z⟩ h _ => by
     simp only [nEW, UInt64.reduceToNat, Nat.reduceMod] at h; have l := q.2.2.1; exact ⟨⟨(n8_congr fun j hj => h _ (by omega)).trans q.1, fun i hi => (h _ (by omega)).trans (q.2.1 i hi), l, (n8_congr fun j hj => h _ (by omega)).trans q.2.2.2⟩, fun i hi => (h _ (by omega)).trans (z i hi)⟩
   let W : Mem → Prop := fun m => (∀ (i : Nat), i < 256 → m (20053760 + i) = w.getD i 0) ∧ (n8 m (CEL + 80) = e)
+  let W' : Mem → Prop := fun m => (W m) ∧ (n8 m (CEL + 104) = w.length - 1)
   have h3 := cp_st (x := x) (a := oUT x) (b := wRD x) (n := n) (Q := fun m => (Split w e m) ∧ (∀ (i : Nat), i < 256 → m (20053760 + i) = 0)) (R := W) h2 fun m m' ⟨q, z⟩ h g => by
     rw [nm] at h g; simp only [wRD, oUT, UInt64.reduceToNat, Nat.reduceMod] at h g
     refine ⟨fun i hi => ?_, (n8_congr fun j hj => h _ (by omega)).trans q.2.2.2⟩
     rcases Nat.lt_or_ge i w.length with lt | ge
     · rw [g i lt]; exact q.2.1 i lt
     · rw [h _ (by omega), z i hi, List.getD_eq_getElem?_getD, List.getElem?_eq_none ge]; rfl
-  have h4 := pk_st (x := x) (a := cEL x + 8 * 13) (v := n - 1) (Q := W) (R := W) h3 fun m m' q h _ => by
+  have h4 := pk_st (x := x) (a := cEL x + 8 * 13) (v := n - 1) (Q := W) (R := W') h3 fun m m' q h v => by
     have ea : (cEL x + 8 * 13).toNat % 4294967296 = 18874472 := by simp only [cEL]; decide
-    rw [ea] at h; exact ⟨fun i hi => (h _ (by omega)).trans (q.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.2⟩
+    rw [ea] at h v; exact ⟨⟨fun i hi => (h _ (by omega)).trans (q.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.2⟩, v.trans (by rw [UInt64.toNat_sub]; simp only [UInt64.reduceToNat]; omega)⟩
   have hd : After (ce x 13 (n - 1) (cp x (oUT x) (wRD x) n (zer x (nEW x) 272 (zer x (wRD x) 256 [])))) s (fun t => t.disk = s.disk) :=
     disk_st (disk_st (disk_st (disk_st (after_nil rfl) (by decide)) (by decide)) (by decide)) (by decide)
-  have h5 := load_st (x := x) (b := 0) (Q := W) (R := fun m => (W m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (fun t ht => ⟨h4 t ht, hd t ht⟩) fun m m' q h g => by
-    rw [c9, e4] at g; rw [e4] at h; exact ⟨⟨fun i hi => (h _ (by omega)).trans (q.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.2⟩, g⟩
-  refine after_mono (nxt_st (f := 6) (a := wRD x) (n := 768) (Q := fun m => (W m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (by decide) (.inr (by simp only [wRD]; decide)) h5) fun t h => ?_
-  obtain ⟨m, ⟨q, b⟩, v, k, nx, g⟩ := h; simp only [wRD, UInt64.reduceToNat, Nat.reduceAdd] at v k nx g
+  have h5 := load_st (x := x) (b := 0) (Q := W') (R := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (fun t ht => ⟨h4 t ht, hd t ht⟩) fun m m' q h g => by
+    rw [c9, e4] at g; rw [e4] at h; exact ⟨⟨⟨fun i hi => (h _ (by omega)).trans (q.1.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.1.2⟩, (n8_congr fun j hj => h _ (by omega)).trans q.2⟩, g⟩
+  refine after_mono (nxt_st (f := 6) (a := wRD x) (n := 768) (Q := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (by decide) (.inr (by simp only [wRD]; decide)) h5) fun t h => ?_
+  obtain ⟨m, ⟨⟨q, q13⟩, b⟩, v, k, nx, g⟩ := h; simp only [wRD, UInt64.reduceToNat, Nat.reduceAdd] at v k nx g
   have lk : ∀ (i : Nat), i < 1280 → look t.next i = t.mem i := fun i hi => by rw [nx]; exact slice_look _ _ _ hi
-  refine ⟨v, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q.2, by rw [nx]; simp [slice], fun i hi => ?_, fun i hi => ?_⟩
+  refine ⟨v, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q.2, by rw [nx]; simp [slice], fun i hi => ?_, fun i hi => ?_, fun i hi => (k _ (by omega) (by omega)).trans (q.1 i hi), (n8_congr fun j hj => k _ (by omega) (by omega)).trans q13⟩
   · rw [lk _ (by omega), g i (by omega)]; exact q.1 i hi
   · rw [lk _ (by omega), show 768 + i = 512 + (256 + i) by omega, g (256 + i) (by omega), show 20053760 + (256 + i) = 20054016 + i by omega]; exact b i hi
 end
@@ -198,7 +199,7 @@ theorem rights_same {l l' : Layout} (h : ∀ (k : Nat), 1 ≤ k → k ≤ 4 → 
   | nil => intro k; rfl
   | cons w ws ih => intro k; simp only [Sandbox.rights, blocks_same h e, ih]
 /-- the table in the input is the one of block 0 -/
-theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 → look x (768 + i) = b.getD i 0) (k : Nat) (h1 : 1 ≤ k) (h4 : k ≤ 4) : (lay x).part k = Sandbox.table b k := by
+theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 → look x (768 + i) = b.getD i 0) (k : Nat) (h1 : 1 ≤ k) (h4 : k ≤ 4) : (layIn x).part k = Sandbox.table b k := by
   have r : ∀ (q : UInt64) (i : Nat), q.toNat = 768 + i → i < 512 → (rd x q).toNat = (b.getD i 0).toNat := fun q i e hi => by rw [← h i hi, ← e]; unfold rd look; rw [UInt8.toNat_toUInt64]
   have l : ∀ (q : UInt64) (i : Nat), q.toNat = 768 + i → i + 3 < 512 → (l4 x q).toNat = (b.getD i 0).toNat + 256 * (b.getD (i + 1) 0).toNat + 65536 * (b.getD (i + 2) 0).toNat + 16777216 * (b.getD (i + 3) 0).toNat := fun q i e hi => by
     have a : ∀ (j : Nat), j < 4 → (q + UInt64.ofNat j).toNat = 768 + (i + j) := fun j hj => by rw [UInt64.toNat_add, UInt64.toNat_ofNat']; omega
@@ -210,7 +211,7 @@ theorem lay_table {x : List UInt8} {b : List UInt8} (h : ∀ (i : Nat), i < 512 
     rcases c with rfl | rfl | rfl | rfl <;> simp only [pt] <;> decide
   have kd : (rd x (pt x (UInt64.ofNat k) + 4) = 0) ↔ (b.getD (446 + 16 * (k - 1) + 4) 0 = 0) := by
     rw [← UInt64.toNat_inj, r _ (446 + 16 * (k - 1) + 4) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), ← UInt8.toNat_inj]; rfl
-  unfold lay Sandbox.table; dsimp only; rw [ite_congr (propext kd) (fun _ => rfl) (fun _ => rfl)]
+  unfold layIn Sandbox.table; dsimp only; rw [ite_congr (propext kd) (fun _ => rfl) (fun _ => rfl)]
   rw [l (pt x (UInt64.ofNat k) + 8) (446 + 16 * (k - 1) + 8) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega), l (pt x (UInt64.ofNat k) + 12) (446 + 16 * (k - 1) + 12) (by rw [UInt64.toNat_add, p]; simp only [UInt64.reduceToNat]; omega) (by omega)]
 theorem bad_phase {x o : List UInt8} {s : State} (k : UInt64) : After (bad x k o) s (fun t => phase t = 3) := by
   unfold bad prompt; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inl rfl) (yes _ s)) fun t ⟨_, _, v, _⟩ => v
@@ -227,23 +228,22 @@ theorem started {b s : State} (B : Start b) (r : Rounds b s) (f : ¬ starting (n
   | runs d L G => exact ⟨d, L, G⟩
 /-- our disk, as `sys` knows it: its partitions, from its block 0, and its last block -/
 def layoutOf (s : State) : Layout := ⟨Sandbox.table (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0), n8 s.mem (CEL + 80)⟩
-/-- **What is typed is what is given.** `s`: `sys` waits for a key (state 3), and the key is Enter (13); `lineOf s`: the letters up to now, 1 to 200, none of them 0. Three rounds later: if the line means (spec/Typing.lean) that a program runs with the rights `k`, then `sys` is in state 17, where `machine_typed` begins, and the typed rights are `k`. In all other cases the prompt is back. -/
-theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
-    (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) :
-    match Sandbox.line (layoutOf s) (lineOf s) with
-    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
-    | _ => phase v = 3 := by
+/-- **two rounds after Enter** the words of the line and block 0 of the disk are there to be read -/
+theorem line_there {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (r1 : Round s t) (r2 : Round t u) :
+    ∃ (d : Nat) (L : Rights) (q : List UInt8), (Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d) False L b.disk d s) ∧ (Good (EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d) False L b.disk d u) ∧
+      ((g u.next 4).toNat = 6) ∧ ((g u.next 10).toNat = n8 s.mem (CEL + 80)) ∧ (Here u.next 512 (joined (Sandbox.words (lineOf s) []) ++ 0 :: q)) ∧ (∀ w ∈ Sandbox.words (lineOf s) [], Plain w) ∧ (Sandbox.meaning (layIn u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s)) ∧
+      ((joined (Sandbox.words (lineOf s) [])).length ≤ 201) ∧ (∀ (i : Nat), i < 256 → look u.next (512 + i) = u.mem (0x131FF00 + i)) ∧ (n8 u.mem (CEL + 104) = (joined (Sandbox.words (lineOf s) [])).length) ∧ (∀ (i : Nat), i < 512 → look u.next (768 + i) = (s.disk (n8 s.mem (CEL + 72) % 4294967296) 0).getD i 0) ∧ (∀ (e q : Nat), u.disk e q = s.disk e q) := by
   have f' : n8 s.mem (CEL + 32) = 3 := f
   obtain ⟨d, L, G⟩ := started B r (by rw [f']; unfold starting; decide)
   have hE : ∀ (m : Mem), EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1
-  have Gt := run_stage hE G t r1; have Gu := run_stage hE Gt u r2
+  have Gt := run_stage hE G t r1; have Gu := run_stage hE Gt u r2; have pt : phase t = 4 := (enter_round G f' key n0 n2 t r1).1; have du : ∀ (e q : Nat), u.disk e q = t.disk e q := part_quiet Gt (by unfold phase at pt; omega) (round_part r2 (m_length _))
   have dt : ∀ (e q : Nat), t.disk e q = s.disk e q := part_quiet G (by omega) (round_part r1 (m_length _))
   have ll : (lineOf s).length = n8 s.mem (CEL + 96) := by simp [lineOf, slice]
   obtain ⟨p4, sp⟩ := enter_round G f' key n0 n2 t r1
   have wo := words_ok (lineOf s) (by omega); obtain ⟨pl, wl⟩ := words_plain (lineOf s) [] z (by simp) (by simp; omega)
   have w1 : (Words.m (lineOf s)).length = (joined (Sandbox.words (lineOf s) [])).length + 1 := by rw [wo]; simp
   simp only [List.length_nil, Nat.zero_add] at wl
-  obtain ⟨p6, c10, xl, h1, h2⟩ := line_round Gt p4 sp (by omega) (by omega) u r2
+  obtain ⟨p6, c10, xl, h1, h2, h3, h13⟩ := line_round Gt p4 sp (by omega) (by omega) u r2
   have here : Here u.next 512 (joined (Sandbox.words (lineOf s) []) ++ 0 :: (u.next.drop 512).drop (Words.m (lineOf s)).length) := by
     refine ⟨?_, by simp; omega, by omega⟩
     have a : joined (Sandbox.words (lineOf s) []) ++ 0 :: (u.next.drop 512).drop (Words.m (lineOf s)).length = Words.m (lineOf s) ++ (u.next.drop 512).drop (Words.m (lineOf s)).length := by rw [wo]; simp
@@ -254,10 +254,18 @@ theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase
       rw [List.getElem_take, List.getElem_drop]; rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem i2] at q; exact q
     exact ((List.take_append_drop _ _).symm).trans (by rw [tk])
   have g10 : (g u.next 10).toNat = n8 s.mem (CEL + 80) := (cell Gu 10 (by decide)).trans c10
-  have R := line_means (x := u.next) (s := u) (by rw [g10]; exact big) ((cell Gu 4 (by decide)).trans p6) here pl
-  have same : Sandbox.meaning (lay u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s) := by
-    unfold Sandbox.line Sandbox.meaning; rw [rights_same (l := lay u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10]
+  have same : Sandbox.meaning (layIn u.next) (Sandbox.words (lineOf s) []) = Sandbox.line (layoutOf s) (lineOf s) := by
+    unfold Sandbox.line Sandbox.meaning; rw [rights_same (l := layIn u.next) (l' := layoutOf s) (fun k k1 k4 => ?_) g10]
     unfold layoutOf; rw [G.inv.ours]; exact lay_table (fun i hi => by rw [h2 i hi, dt]) k k1 k4
+  exact ⟨d, L, _, G, Gu, (cell Gu 4 (by decide)).trans p6, g10, here, pl, same, by omega, fun i hi => by rw [h1 i hi, h3 i hi], by rw [h13, w1]; rfl, fun i hi => by rw [h2 i hi, dt, G.inv.ours], fun e q => (du e q).trans (dt e q)⟩
+/-- **What is typed is what is given.** `s`: `sys` waits for a key (state 3), and the key is Enter (13); `lineOf s`: the letters up to now, 1 to 200, none of them 0. Three rounds later: if the line means (spec/Typing.lean) that a program runs with the rights `k`, then `sys` is in state 17, where `machine_typed` begins, and the typed rights are `k`. In all other cases the prompt is back. -/
+theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (big : n8 s.mem (CEL + 80) + 1 < 18446744073709551616)
+    (r1 : Round s t) (r2 : Round t u) (r3 : Round u v) :
+    match Sandbox.line (layoutOf s) (lineOf s) with
+    | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
+    | _ => phase v = 3 := by
+  obtain ⟨d, L, q, _, _, f6, g10, here, pl, same, _⟩ := line_there B r f key n0 n2 z r1 r2
+  have R := line_means (x := u.next) (s := u) (by rw [g10]; exact big) f6 here pl
   rw [same] at R; cases e : Sandbox.line (layoutOf s) (lineOf s) with
   | badRight => rw [e] at R; obtain ⟨o, R⟩ := R; unfold Round at r3; rw [R] at r3; exact bad_phase 3 v r3
   | badName => rw [e] at R; obtain ⟨o, R⟩ := R; unfold Round at r3; rw [R] at r3; exact bad_phase 6 v r3

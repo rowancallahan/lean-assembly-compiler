@@ -70,7 +70,7 @@ In `check` mode it took all 23 programs as they are; no refusal. `sha256sum` (5.
 
 | wanted | smallest example | what happened |
 |---|---|---|
-| the kernel's check of a long text | `nano/step.lean`, 24 KB; 8 KB (`dir`) pass in 90 s | out of memory above 15 GB. The cause is the stage `desugars`, one theorem for 18 passes (17 before cdec48c6). Each pass on its own, with its result written out, takes the kernel at most 26 s and 5.5 GB for `drive.lean`; so `code/Reads.lean` (36 lines) replaces this one step by 18 theorems and one that puts them together (`ds_of`), and the kernel now checks both long texts, in 6 and 8 minutes, below 6 GB. nano's `TextCheck.lean` could do the same for every program |
+| the kernel's check of a long text | `nano/step.lean`, 24 KB; 8 KB (`dir`) pass in 90 s | out of memory above 15 GB. The cause is the stage `desugars`, one theorem for 18 passes (17 before cdec48c6). Each pass on its own, with its result written out, takes the kernel at most 26 s and 5.5 GB for `drive.lean`; so `code/TextReads.lean` (36 lines) replaces this one step by 18 theorems and one that puts them together (`ds_of`), and the kernel now checks both long texts, in 6 and 8 minutes, below 6 GB. nano's `TextCheck.lean` could do the same for every program |
 | `gen` mode for programs that `check` takes | a loop with `b n x (i + 1) (if i == 3 && i < 9 then put o 1 else o)`; without the `&&` it passes. Found in `bar` of `nano/pixels.lean` and `caps` of `nano/path.lean` | "nano's front end rejects the generated text: num" |
 | a theorem about functions that are already in a module | `nano_prove` after `import ProgramStep` | "no Lean def for nano's `dash`": it looks only at functions of the same file. `code/Same.lean` proves that its copy is ours |
 | a number for the work memory | `spaceC`, the exact threshold, is defined by the run of a model; there is no way to get a number for all inputs | `code/Space.lean`: a checker on the parsed program and the theorem that it is right (`work_memory`), 340 lines. It takes our 12 programs with `reads` as they are. It knows nothing about ours, and would fit into nano |
@@ -125,6 +125,6 @@ Memory is the proved bound for every input (`work_memory`); 16777216 of it is on
 | `tail` | 16611 | 16777575 | nano's own text |
 | `wc` | 19239 | 16778775 | nano's own text |
 
-Of the proofs two files needed a change: `code/Reads.lean`, because nano's reader has one stage more and wants a text to begin with a declaration; `code/Sem86.lean`, because `ev_sem` has a new condition (`κC < 2 ^ 64`).
+Of the proofs two files needed a change: `code/TextReads.lean`, because nano's reader has one stage more and wants a text to begin with a declaration; `code/Sem86.lean`, because `ev_sem` has a new condition (`κC < 2 ^ 64`).
 
 What stays: text constants (`help`, `cmp`, `du`, the messages of `step`), the counter as an argument, input up to 1 MiB, bounds at each sum.

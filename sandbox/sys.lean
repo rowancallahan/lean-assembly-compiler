@@ -4,7 +4,7 @@
 --   1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read block b + 2^32 * c of disk a to bLK   5 wait for a key   6 write block b + 2^32 * c of disk a, from bLK   7 halt
 --   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it   16 the base makes zero what it has left itself   15 as 4. 6, 14 and 15 put 0 into cell 3, or 2 if the disk reports an error or cannot be asked; at 4 the machine stops then. The last one is always 3 with program 0, this one, or 7
 -- Cells: 1 length of the last output, 2 the key, 3 what the disk said; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 the real address of all this memory, 9 our disk, 10 its last block
---   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is, 26 its first block that begins a physical sector, 27 how many blocks such a sector has
+--   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, and later how many blocks partition 1 has, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is, 26 its first block that begins a physical sector, 27 how many blocks such a sector has
 -- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (ring.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
 -- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
 -- stdin: yes
@@ -103,9 +103,9 @@ def name (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   let d := dot 256 x p e;
   let t := if d < e then d + 1 else e;
   if p == e || d == p || p + 8 < d || t + 3 < e || (d < e && t == e) || fine 256 x p d == 0 || fine 256 x t e == 0 then bad x 6 o else
-  nxt x 17 (nEW x) 544 (ce x 17 (l4 x (pt x 1 + 8)) (ce x 18 (e + 1 - 512) (ce x 19 (512 + g x 13 - (e + 1))
+  nxt x 17 (nEW x) 544 (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 (l4 x (pt x 1 + 8)) (ce x 18 (e + 1 - 512) (ce x 19 (512 + g x 13 - (e + 1))
     (pk x (aSK x) (1 + four x p d 0 * 256 + at' x p d 4 * 1099511627776 + at' x p d 5 * 281474976710656 + at' x p d 6 * 72057594037927936)
-      (pk x (aSK x + 8) (at' x p d 7 + at' x t e 0 * 256 + at' x t e 1 * 65536 + at' x t e 2 * 16777216) o)))))
+      (pk x (aSK x + 8) (at' x p d 7 + at' x t e 0 * 256 + at' x t e 1 * 65536 + at' x t e 2 * 16777216) o))))))
 -- r and w: how many rights so far; they are written to nEW
 def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, r, w, o => bad x 3 o
@@ -128,13 +128,17 @@ def reg (x : List UInt8) (i r s : UInt64) (o : List UInt8) : List UInt8 := pk x 
 def begin' (x : List UInt8) (i n : UInt64) (o : List UInt8) : List UInt8 :=
   go x i (ce x 14 i (reg x i 16 0x80000000 (reg x i 15 0x801FF000 (reg x i 8 0x82000000 (reg x i 7 0x81000000 (reg x i 6 n (reg x i 4 0x8AC00000 (reg x i 2 0x88000000 (reg x i 0 0x8AC00000
     (pk x (pRC x i + 24) 0x1F80 (zer x (pRC x i) 1024 (cp x (pRC x i + 1024) (mEM x i + 0x1FF100) 272 (cp x (eND x) (mEM x i + 0x1FF000) 64 o)))))))))))))
+-- the sector that `fat` wants must lie in partition 1; a program has at least one byte
 def fat (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := rd x 512;
   if k == 0 then bad x 4 o else
-  if k == 1 then (if 1000000 < g x 20 then bad x 4 o else nxt x 7 0 0 (load x (g x 17 + b4 x 513) (ce x 21 (b4 x 513) o))) else
+  if k == 1 then (if 1000000 < g x 20 || g x 22 ≤ b4 x 513 then bad x 4 o else nxt x 7 (bLK x + 32) 4 (load x (g x 17 + b4 x 513) (ce x 21 (b4 x 513) o))) else
+  if b4 x 514 == 0 then bad x 23 o else
   if 1048576 < b4 x 514 then bad x 5 o else nxt x 9 (oUT x) (g x 1) o
+-- the sector is there. If it is the first one, we see how many sectors the volume has: not more than its partition, or a program could begin with blocks of another one
 def more (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let n := g x 20;
+  if g x 21 == 0 && g x 22 < l4 x 512 then bad x 4 o else
   if 1000000 < n then halt x o else ask x (n + 516) (cp x (bLK x) (aSK x + n + 4) 512 (pk x (aSK x + n) (rev4 x (g x 21)) o))
 -- the blocks s .. of the file to a, as long as a < e; j: how many are left in this cluster, p: where the next one stands
 def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8

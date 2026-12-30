@@ -2,7 +2,7 @@
 import TextCheck
 /-! # nano reads a long text as this program, checked by the kernel
 nano's proof tool checks each stage of nano's reader by running it in the kernel. Its stage `desugars` is one theorem for 18 passes, and for a text of 20 KB that takes more than 15 GB. Here each pass is a theorem with its result written out, and `ds_of` puts them together; every other stage is the tool's own. -/
-namespace Reads
+namespace TextReads
 open Lean Meta Elab DsSpec
 theorem ds_of {w a b c d e f g h i j k l m n o p q t : List UInt64} (h0 : first w = true) (h1 : PropSpec.props w = some a) (h2 : frame (a.length + 1) a 0 [] = some b) (h3 : DotSpec.dots b = some c) (h4 : PrjSpec.prj c = some d) (h5 : OpSpec.ops d = some e)
     (h6 : FunSpec.fnDs e = some f) (h7 : ctrDs f = some g) (h8 : PipeSpec.pipe g = some h) (h9 : ValSpec.vals h = some i) (h10 : cmpDs i = some j) (h11 : ds0 j = some k) (h12 : dsS k = some l) (h13 : dsW l = some m)
@@ -34,4 +34,4 @@ elab "text_is_read" n:ident file:str : command => Command.liftTermElabM do
       add (nn ++ .mkSimple s!"pass_{s}") e (← mkEqRefl e.appArg!); hs := hs.push (mkConst (nn ++ .mkSimple s!"pass_{s}")); x := y; xE := yE; xs := xs.push yE
     add name t (mkAppN (mkConst ``ds_of) (xs ++ hs))
   add (nn ++ `reads) (← inferType r) r
-end Reads
+end TextReads

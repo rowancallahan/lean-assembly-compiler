@@ -285,9 +285,13 @@ theorem fat_l (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d (under
     · exact nxt_l (by unfold finding; decide) (by decide) (r4_a (co_ h) (by so_))
   split
   · exact bad_l h
+  split
+  · exact bad_l h
   · exact nxt_l (by unfold finding; decide) h1 h
 theorem more_l (h : After o s (I E L D d (under K 0))) : After (more x o) s (Loads K) := by
   unfold more; dsimp only; split
+  · exact bad_l h
+  split
   · exact halt_a h
   · rename_i q; have q' : (g x 20).toNat ≤ 1000000 := by rw [UInt64.lt_iff_toNat_lt] at q; simp only [UInt64.reduceToNat] at q; omega
     exact ask_l (by num_) (yo_ (po_ h))

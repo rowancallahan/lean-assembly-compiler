@@ -123,7 +123,7 @@ def Means (F : Sand.Firm) (fetch : Fetch) : Prop := ∀ (j : Nat), j < 4 → ∀
 /-- **record 9, from the head of the base's loop on**: the machine stops, or it is at the head of the loop again, no disk has changed, and between the memory of `sys` before and after lies a run of process `j` in ring 3, as `Crossed` says; so `Obey` holds, too -/
 theorem does_ring9 [Sand.Progs] [F : Sand.Firm] {fetch : Fetch} (means : Means F fetch) {j : Nat} (hj : j < 4) {r : List UInt8} {p : Nat} {d : Sand.Disks} {c : Asm.Cpu} (h : Sand.At r p c) (H : Sand.Home c.mem)
     (k : Base.nat4 r 12 = 9) (ha : Base.nat4 r 0 = Sys.PRC j) (hb : Base.nat4 r 4 = Sys.TAB j) (R : Sys.Right (Sand.view c.mem) j) :
-    Sand.Flows (fun d' l c' => (l = Sand.behind Sand.Code.stop) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.At (r.drop 16) (p + 16) c') ∧ (Sand.Home c'.mem) ∧ (d' = d) ∧
+    Sand.Flows (fun d' l c' => ((l = Sand.behind Sand.Code.stop) ∧ (d' = d)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.At (r.drop 16) (p + 16) c') ∧ (Sand.Home c'.mem) ∧ (d' = d) ∧
       (∃ (f : Nat → Choice) (n : Nat) (p q : Sys), ∀ (x : List UInt8), Crossed j fetch f n p q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d, x⟩) ∧
       (∀ (x : List UInt8), _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x⟩))) d (Sand.behind Sand.Code.loop) c := by
   have ow : Sand.Code.OWN = 33554432 := rfl
@@ -138,7 +138,7 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] {fetch : Fetch} (means : Means F
       exact o j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
     rw [hb, same, r3 i hi, Sys.tb_eq]; exact Sand.tables_clean _ hs hg i hi
   · rintro d' l c' (e | ⟨e, a, b, rfl, q⟩)
-    · exact .inl e.1
+    · exact .inl e
     · rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
       exact .inr ⟨e, a, b, rfl, ⟨f, n, p, q, fun x => w d' x⟩, fun x => crossed_obeys hj (w d' x)⟩
 end Box.X64

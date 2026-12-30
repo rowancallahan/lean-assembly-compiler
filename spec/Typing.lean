@@ -50,6 +50,12 @@ def name (w : Word) : Prop :=
     | [] => True
     | _ :: b => (b ≠ []) ∧ (b.length ≤ 3) ∧ (∀ c ∈ b, letter c))
 instance (w : Word) : Decidable (name w) := by unfold name; dsimp only; split <;> infer_instance
+/-- how FAT writes this name: 8 letters and 3 letters, with spaces behind them; small letters become large ones, and the dot is not there -/
+def upper (c : UInt8) : UInt8 := if (97 ≤ c) ∧ (c ≤ 122) then c - 32 else c
+def pad (n : Nat) (w : Word) : Word := (w.map upper ++ List.replicate n 32).take n
+def entry (w : Word) : Word := pad 8 (w.takeWhile (· ≠ 46)) ++ pad 3 ((w.dropWhile (· ≠ 46)).drop 1)
+/-- what the program gets as its input: each word, and a 0 behind it -/
+def input (ws : List Word) : List UInt8 := ws.flatMap fun w => w ++ [0]
 inductive Meaning where
   | badRight      -- the sentence about `r:` and `w:`
   | badName       -- the sentence about names

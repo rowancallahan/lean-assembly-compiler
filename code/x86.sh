@@ -36,8 +36,9 @@ theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src 
   rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x $([ $p = path ] && echo out || echo hx)$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
 $(for t in $T; do echo "#print axioms $t"; done)
 X
-  cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean x86_$p.lean > "$D/x86_$p.out" 2>&1 || true
+  cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean -o "$D/$p.d/x86_$p.olean" x86_$p.lean > "$D/x86_$p.out" 2>&1 || true
   [ "$(cat "$D/x86_$p.out")" = "$(printf "'%s' depends on axioms: [propext, Classical.choice, Quot.sound]\n" $T)" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
+  LEAN_PATH=$LEAN_PATH:$D/$p.d lean --run "$H/../there.lean" x86_$p > "$D/x86_$p.there" 2>&1 || { cat "$D/x86_$p.there"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: ${T// /, } [$(($(date +%s) - s)) s]"; }
 export -f one
 echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean")} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

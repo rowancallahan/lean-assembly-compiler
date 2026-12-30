@@ -34,10 +34,29 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
     test/wishes.py OUT ../nano           # the small examples of NANO_WISHES.md: which of them nano takes
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem
+    test/files_spec.py LEAN              # the definitions of spec/Files.lean on disks damaged by hand
+    test/files_host.sh LEAN              # after check.sh: LEAN/files_run, the library of files/ as a program of this machine
+    test/crash.py LEAN/files_run 1500    # every operation, stopped after every write, and with any of the writes since the last flush: old tree or new?
+    test/faults_files.py LEAN            # planted mistakes in files/Change.lean must be noticed
+    files/nano/build.sh OUT ../nano      # OUT/f/change.x86, the nano program, and OUT/f/host, which runs it on disk images
+    NANO="OUT/f/host OUT/f/change.x86" test/crash.py LEAN/files_run 1500      # the same, and nano gives the same orders as Lean
+    test/faults_nano.py LEAN OUT ../nano # planted mistakes in the nano program must be noticed
+    files/process/build.sh OUT; gcc -O2 test/process_host.c -o OUT/p/host      # after nano/build.sh: the commands for the sandbox, and a host that runs them under Linux
+    PROC="OUT/p/host OUT/p" test/crash.py LEAN/files_run 1500      # the same, and these processes ask for the same writes as Lean
+    test/faults_process.py LEAN OUT      # planted mistakes in files/process/run.S and rounds.lean must be noticed
+    test/program_files.py OUT      # broken program files, in QEMU: each is refused, and nothing is written; 1 minute
+    test/files_obey.py OUT LEAN ../nano      # `Obey`, record by record, while commands on files run; 25 minutes
+    test/files_box.py OUT LEAN 72      # after sandbox/build.sh, in QEMU, in the sandbox: a session, what the disk gets, errors of the disk, and kill -9 at random moments
+    test/files_groups.py LEAN/files_run DIR      # which writes share 4096 bytes with something in use
+    files/workspace.py IMAGE [FIRST]    # once, for a new workspace: clusters of 4096 bytes in line with the disk, and the count of free clusters "unknown"
+    test/files_cost.py LEAN/files_run    # what the look at the whole tree costs: 1 GiB, 10,000 files
     test/faults.sh OUT LEAN ../nano      # planted mistakes must be noticed
     code/run.sh OUT LEAN ../nano   # theorem 6, as far as it is; builds the proof tool of nano in that worktree
     code/x86.sh OUT ../nano        # the same on x86-64; needs Kraken in ../deps/kraken, at 120924f904a2c541a446c2cd898a24b44c0181a7
     code/base.sh OUT LEAN ../nano  # after check.sh and x86.sh: the machine code of the base: `trusted_screen`, `never_written`, `goes_on`
+    code/change.sh OUT LEAN ../nano     # after check.sh and files/nano/build.sh: the machine code of files/nano/change.lean: `code_ends`, `code_strikes`
+    code/carry.sh OUT LEAN ../nano      # after change.sh: the bytes of files/process/rounds.lean and of the nano program together: `typed86`, and with the sandbox and a power cut: `saved`, `joined`, and with the base: `machine_files`; from Enter on: `enter_machine`
+    test/run_decoder.sh LEAN ../nano    # nano's decoder knows each instruction of files/process/rounds.lean
     test/entry.py OUT LEAN ../nano       # the start on other machines: PGE, PCID, no AVX, little memory, an NMI
     test/memory.py OUT LEAN 3 1 ../nano  # the screen with 2G, 2700M, 6G, on two boards
     test/faults_base.sh OUT LEAN ../nano       # planted mistakes in base.lean and entry.S must be noticed
@@ -47,6 +66,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
 |---|---|
 | `spec/Session.lean` | what must be on the screen: read this first |
 | `spec/Listing.lean`, `spec/Find.lean`, `spec/Volumes.lean` | what `ls` and `find` show, and what is at a path like `1:/dir/a.txt`. `spec/README.md`: all that has to be read |
+| `FILES.md`, `spec/Files.lean` | changing files: the plan, and what is to be proved. `files/Change.lean`, `files/nano/change.lean`: `write append delete rename mkdir rmdir`, tested; `proofs/Others.lean`: `right`, the whole promise for the Lean function; wherever its orders stop, the old tree or the new one. `proofs/NanoRight.lean`: the nano program writes these orders and nothing else; `code/Change86.lean`: so does its machine code, or it gives up and writes nothing. `spec/Wanted.lean`: which operation a typed line means; `proofs/CarryStart.lean`: the machine code around it, `files/process/rounds.lean`, begins where the process begins, takes the typed words and asks the system for these orders and nothing else; `code/Carry86.lean`: so do the bytes of both together, on Kraken's x86-64; `code/Saved86.lean`: `saved`, the same with the rules of the sandbox and a power cut: old tree or new, and nothing outside of the partition changes. Of `run.S` nothing is proved |
 | `proofs/` | theorems 1 to 5 of `TRUSTED_SCREEN.md`. Theorem 1 (`screen_shows`, `Drawn.lean`) is about the Lean source of the programs and a definition of the loop in Lean, for `cat cmp du echo find grep head help hex ls sha256sum sort strings tail wc`; `HexView.lean` and `Hashing.lean`: `hex` and `sha256sum` do what `spec/Hex.lean` and `spec/Sha256.lean` say, for every input, `CmpView.lean`, `DuView.lean` and `HelpView.lean` the same for `cmp`, `du` and `help`; `Path.lean` and `Dir.lean` are about the disks; the compiler is in `ASSUMPTIONS.md`. `Base.lean` to `Whole.lean`: `drive`, and the whole machine with it (`whole`): whenever it waits for a key, every byte of the screen is right. `Speaks.lean`: a small world in which it does wait for a key |
 | `nano/` | the programs: `step` (the command line), `path` (what a path means), `dir` (the entries of a directory), `once` (does a name stand there exactly once), `list` (they as text), `tree` (`find`), `pixels` (the picture), `hex`, `sha256sum`, `cmp`, `du`, `help`; the other tools are nano's; `drive`: what the machine does next; `swap` for screens that want red first |
 | `code/` | `Image.lean`: the theorems about the bytes of the base on Kraken's x86-64: `trusted_screen`, `never_written` (no disk is written) and `goes_on` (it does not stop by itself), and what they assume, in one structure. `Meets.lean`: that these assumptions can be met. `Part.lean`: a run on part of the memory is a run on all of it (may also go into nano's Apache-2.0 repository). Theorem 6 as far as it is: the code that nano gives for x86-64 computes our Lean functions, how much memory it needs, and how long its lists get |

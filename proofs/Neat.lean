@@ -205,8 +205,8 @@ theorem nth_record {l : List Rec} {o c o' : List UInt8} (e : l.flatMap enc = o +
   | cons r l2 =>
     rw [hd, List.flatMap_cons] at h2; obtain ⟨e1, e2⟩ := List.append_inj h2 (by rw [enc_length, lc])
     exact ⟨_, r, l2, by rw [← hd, List.take_append_drop], h1, e1.symm, e2.symm⟩
-/-- **what the base may rely on**: `o`: the records that are done, `c`: the next one, `o'`: what is left -/
-theorem orders {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} {s t : State} (hB : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (S : Stage M B T R D s)
+/-- what the base may rely on, whatever `sys` was in: only for record 9 it must be known that the page tables are right. `o`: the records that are done, `c`: the next one, `o'`: what is left -/
+theorem orders_of {s t : State} (who : (g s.next 14).toNat ≤ 3) (w : goes (g s.next 4).toNat → ∀ (j : Nat), j < 4 → Right s.mem j)
     {o c o' : List UInt8} (e : m s.next = o ++ (c ++ o')) (q : o.length % 16 = 0) (lc : c.length = 16) (x : Exec o s t) :
     (field c 0 3 = 11 → field c 0 2 % 8 = 0) ∧ (field c 0 3 = 13 → (0x8000 ≤ field c 0 1) ∧ (field c 0 1 + field c 0 2 ≤ 0xA000)) ∧ (field c 0 3 = 3 → field c 0 0 = 0 → o' = []) ∧
     (field c 0 3 = 9 → ∃ (j : Nat), (j < 4) ∧ (field c 0 0 = PRC j) ∧ (field c 0 1 = TAB j) ∧ (Right t.mem j)) := by
@@ -227,21 +227,27 @@ theorem orders {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} {s t : S
   rw [ec, e1, e2, e3, e4]
   refine ⟨fun h => f11 (up 11 (by decide) h), fun h => f13 (up 13 (by decide) h), fun h => f3 (up 3 (by decide) h), fun h => ?_⟩
   have go := f9 (up 9 (by decide) h)
-  have all : ∀ {E : Mem → Prop} {Z : Prop} {L : Rights} {d : Nat}, Good E Z L D d s → (∀ (j : Nat), j < 4 → Right s.mem j) → ∃ (j : Nat), (j < 4) ∧ (a.toNat % 4294967296 = PRC j) ∧ (b.toNat % 4294967296 = TAB j) ∧ (Right t.mem j) := fun G w => by
-    obtain ⟨l, el, hl⟩ := goes_tame (by rw [cell G 14 (by decide)]; exact G.inv.who) go
-    obtain ⟨l1, r, l2, rfl, eo, ec', _⟩ := nth_record (el.symm.trans e) q lc
-    obtain ⟨hk', f⟩ := hl r (by simp); obtain ⟨k', a', b', n'⟩ := r; obtain ⟨g1, g2, g3, _⟩ := field_enc k' a' b' n'
-    rw [← ec', ec, e1] at g1; rw [← ec', ec, e2] at g2; rw [← ec', ec, e3] at g3; dsimp only at hk'
-    obtain ⟨j, hj, p1, p2⟩ := f.2.2.2.2.1 (UInt64.toNat_inj.1 (show k'.toNat = 9 by omega)); dsimp only at p1 p2
-    exact ⟨j, hj, g2.trans p1, g3.trans p2, records_right w l1.length l1 t rfl (fun r hr => hl r (List.mem_append_left _ hr)) (by rw [← eo]; exact x) j hj⟩
-  have no : ∀ {E : Mem → Prop} {Z : Prop} {L : Rights} {d : Nat}, Good E Z L D d s → ¬ goes (n8 s.mem (CEL + 32)) → False := fun G h => h (by have c := cell G 4 (by decide); rw [← show (g s.next 4).toNat = n8 s.mem (CEL + 32) from c]; exact go)
+  replace w := w go
+  obtain ⟨l, el, hl⟩ := goes_tame who go
+  obtain ⟨l1, r, l2, rfl, eo, ec', _⟩ := nth_record (el.symm.trans e) q lc
+  obtain ⟨hk', f⟩ := hl r (by simp); obtain ⟨k', a', b', n'⟩ := r; obtain ⟨g1, g2, g3, _⟩ := field_enc k' a' b' n'
+  rw [← ec', ec, e1] at g1; rw [← ec', ec, e2] at g2; rw [← ec', ec, e3] at g3; dsimp only at hk'
+  obtain ⟨j, hj, p1, p2⟩ := f.2.2.2.2.1 (UInt64.toNat_inj.1 (show k'.toNat = 9 by omega)); dsimp only at p1 p2
+  exact ⟨j, hj, g2.trans p1, g3.trans p2, records_right w l1.length l1 t rfl (fun r hr => hl r (List.mem_append_left _ hr)) (by rw [← eo]; exact x) j hj⟩
+/-- **what the base may rely on**: `o`: the records that are done, `c`: the next one, `o'`: what is left -/
+theorem orders {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} {s t : State} (hB : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (S : Stage M B T R D s)
+    {o c o' : List UInt8} (e : m s.next = o ++ (c ++ o')) (q : o.length % 16 = 0) (lc : c.length = 16) (x : Exec o s t) :
+    (field c 0 3 = 11 → field c 0 2 % 8 = 0) ∧ (field c 0 3 = 13 → (0x8000 ≤ field c 0 1) ∧ (field c 0 1 + field c 0 2 ≤ 0xA000)) ∧ (field c 0 3 = 3 → field c 0 0 = 0 → o' = []) ∧
+    (field c 0 3 = 9 → ∃ (j : Nat), (j < 4) ∧ (field c 0 0 = PRC j) ∧ (field c 0 1 = TAB j) ∧ (Right t.mem j)) := by
+  have no : ∀ {E : Mem → Prop} {Z : Prop} {L : Rights} {d : Nat}, Good E Z L D d s → ¬ goes (n8 s.mem (CEL + 32)) → ((g s.next 14).toNat ≤ 3) ∧ (goes (g s.next 4).toNat → ∀ (j : Nat), j < 4 → Right s.mem j) := fun G h => ⟨by rw [cell G 14 (by decide)]; exact G.inv.who, fun go => (h (by have c := cell G 4 (by decide); rw [← show (g s.next 4).toNat = n8 s.mem (CEL + 32) from c]; exact go)).elim⟩
+  suffices z : ((g s.next 14).toNat ≤ 3) ∧ (goes (g s.next 4).toNat → ∀ (j : Nat), j < 4 → Right s.mem j) from orders_of z.1 z.2 e q lc x
   cases S with
-  | begins G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | first d G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | tables d i _ G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | gates d G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | search d G f => exact (no G (by rcases f with f | f <;> rw [f] <;> unfold goes <;> decide)).elim
-  | mark d G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | limits d G f => exact (no G (by rw [f]; unfold goes; decide)).elim
-  | runs d L G => exact all G fun j hj => right_of hB hR hr _ G.inv.more.1 j hj
+  | begins G f => exact no G (by rw [f]; unfold goes; decide)
+  | first d G f => exact no G (by rw [f]; unfold goes; decide)
+  | tables d i _ G f => exact no G (by rw [f]; unfold goes; decide)
+  | gates d G f => exact no G (by rw [f]; unfold goes; decide)
+  | search d G f => exact no G (by rcases f with f | f <;> rw [f] <;> unfold goes <;> decide)
+  | mark d G f => exact no G (by rw [f]; unfold goes; decide)
+  | limits d G f => exact no G (by rw [f]; unfold goes; decide)
+  | runs d L G => exact ⟨by rw [cell G 14 (by decide)]; exact G.inv.who, fun _ j hj => right_of hB hR hr _ G.inv.more.1 j hj⟩
 end Sys
