@@ -24,6 +24,20 @@ Raising a table costs memory in the parser and a change of its proof; only the f
 **With growing lists (17853291)** status -2 is gone: of the 584 big texts 41 stopped with a full list before, now none. 134 compile, 392 are refused cleanly, 51 give no answer in 60 s, 7 stop with -1 because the 864 MB of work memory are used up (`fields` and `constructors with a field` in texts of 128 KB and more, which are far over their limits anyway).
 Structures inside one another: 229 (112 before), then a clean refusal. The other constructs of the table that depend on lists, structures and enums, keep their limits (2,813 and 2,065), now also with a refusal.
 
+**Building lists (5ebcbfc28)**, `buildlimits.py`, 18 forms. Over the limit always a clean refusal; up to it Lean's values (tried up to size 1,000).
+
+| form | largest | the limit (by the size, not traced) |
+|---|---|---|
+| **elements in one list, `[1, 2, ..]`**, `a :: b :: ..`, `[a] ++ [a] ++ ..`, `i ++ i ++ ..`, `if` in `else` with lists | 246 to 249 | the frame's 250 places: every element becomes a `let` |
+| `(.. ++ [1]) ++ [1]` | 124 | the same, two places a level |
+| `let y := y ++ [1]` one after another | 80 | the same, three places each |
+| `if` in `then` | 1,021 | open work |
+| brackets around a list | 2,042 | open work |
+| defs | 2,045 to 2,047 | 2,048 defs |
+
+So a table of 256 bytes does not fit into one def; two halves joined by a def each do.
+2,047 defs that walk a list take 5.4 s, twice as many 21 s: the time grows with the square of the number of defs.
+
 **Forms that nano does not have at any size**, so no limit: three things in one `match`; a `match` in what is matched, or on a structure; a `let` inside a `let`'s value inside a `let`'s value; `(a, b).1`; `(⟨a, b⟩ : Q).x`.
 
 **Slow, but it ends.** 51 of the 584 big texts give no answer in 60 s. Of 12 tried with more time, 11 end, each with a refusal; the 12th (1 MB of brackets) was stopped after about an hour, two and a half are expected.

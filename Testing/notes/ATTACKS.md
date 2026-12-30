@@ -147,6 +147,23 @@ In the complete sets 31,606 different pairs of codes were run on 6 inputs. 22 pr
 A program that needed 32 MB to 1 GB needs 1 to 2 MB; the smallest runs in 496 bytes.
 **A false alarm on the way:** `leak` compared memory with the number of rounds and called 9 programs wrong whose lists really get longer. It walks the heap now. A compiler without frees fails it in every program.
 
+## Lists that are built (5ebcbfc28)
+Wrong values: 0. Wrong accepts: 0. Lists lost: 0.
+
+| test | programs | accepted | wrong |
+|---|---|---|---|
+| `buildforms.py`: random programs of the grammar | 39,821 | 28,518 | 0 |
+| elements, uses, line breaks | 22,379 | 12,377 | 0 |
+| one word changed, stray words, `_` for names | 255,028 | 1,116 | 0 |
+| `small.py build 3`, complete; `build 4`, each 20th | 141,794 | 38,073 | 0 |
+| 300 and 900 rounds, the heap walked | 5,700 | 4,215 | 0 |
+| `growforms.py size`, `end`; `frees.py`; `stops.py` | 13,547 | 8,614 | 0 |
+| all new forms against 17853291 | 2,766,086 | 337,950 by both | 0 |
+| the complete sets against 17853291 | 5,672,438 | 176,779 by both | 0 |
+
+For every program that 17853291 accepts too, the machine code is the same, byte for byte. Nothing is lost; about 3,300 programs are new, all right in Lean. Frees: 107,004 accepted programs, none without them. Big texts: 134 compile, 395 refused, 0 with a full list, 7 out of work memory, 48 without an answer in 60 s.
+Of `small.py build 3` 1,634 programs are right in Lean and refused by ownership: the left end of `++` in a `let` or an argument is written on, and it is needed again (`let r := y ++ y; r`). `[] ++ y ++ y` works.
+
 ## Every feature with every other one (17853291, 5ebcbfc28)
 `pairs.py`: 51 features, 1,326 pairs, each pair in 7 arrangements, 9,282 programs. Lean takes 9,275, nano 6,518, wrong 0. **No pair of features that nano takes alone is always refused.**
 7 of the 51 are not taken alone: `let c := a < b` (a `Bool` name), a def by several equations on numbers, `<|` with `|>`, `max`, and three ways to build a list with `::` and `++` (the next step of the lists).

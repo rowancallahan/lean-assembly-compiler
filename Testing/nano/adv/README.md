@@ -37,6 +37,7 @@ All take `[PART [EVERY]]`; EVERY takes each n-th program. What nano accepts goes
 * `lexgen.py stray`, `every`, `names`, `pipes`: a word where none belongs, every token in front of every token, names one letter off a reserved one, `|`.
 * `pairs.py [OUT.tsv [FEATURE]]`: every feature with every other one, and the table of accepted programs per pair. **A new form of nano: one line in `FEATS`, then run it.** It shows pairs that are never accepted, which no other set does.
 * `fixed.py`, `fixed.json`: single programs that were hard to find, with Lean's answer; first in the gate step `lexgen`. `fixed.py add FILE.json` puts more in.
+* `buildlimits.py`: how long and deep the forms that build lists may be.
 ## Lists that grow
 `growforms.py`: `size` and `alive` (values around every block size, many lists at once), `end` (work memory to the byte: below the least only status -1 and no output), `huge` (beyond 2^21), `reuse`, `leak`.
 At the end of every run the heap is walked: each block is in exactly one free list, that of its size, and one block is left, the output. (A lost list costs only 48 bytes, so `frees.py` no longer notices it.) Control: `COMP=` a compiler without frees (`memory/free/build.py` makes `plain`) must fail everywhere.
