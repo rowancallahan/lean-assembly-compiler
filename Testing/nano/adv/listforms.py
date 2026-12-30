@@ -4,6 +4,7 @@ pool    a def over a list: name and number of its parameters, the place of the l
 names   one name for two things: the byte, the rest, the list, the def, other parameters, defs, structures, enums, fields, constructors, reserved words
 muts    every token of rich programs left out, doubled, exchanged with the next, and every word of nano and `::`, `[]`, `b`, `t`, `b.toUInt64` in its place and in front of it
 stray   one or two words in front of every token (lexgen.every on these programs)
+rounds  300 calls of such a def, each on a list built in that round
 long    many defs over lists, calls of each other, nesting, long bodies
 As lexgen.py: 0 wrong.  After prep.sh."""
 import itertools, random, re, sys
@@ -97,9 +98,24 @@ def long():
                 else: d += f"def f{j} (a : UInt64) (x : {T1}) : UInt64 := {(g[0] + (' a' if g[1] else '') + ' x') if g else 'len x'} + rd x {r.randrange(4)}\n"; F.append((f"f{j}", True))
             U = r.sample(F, min(6, len(F))); P[d + IN + "let r := " + " + ".join(f"{x} {'a ' if y else ''}{'q' if re.search(rf'def {x} .*Bytes', d) else 'i'}" for x, y in U) + "; put (put [] r) (r >>> 8)\n"] = (n, k)
     return P
+def rounds():
+    """a def over a list called 300 times on a list that the program builds in each round (or on the input): what is not given back runs out of 1 GB"""
+    P = {}; r = random.Random(6)
+    for res in ("UInt64", "Bytes", "Bool", "Option UInt64", "UInt64 × UInt64", "S", "C"):
+        Z, S = RES[res]
+        for way, lt, s in itertools.product(WAYS, ("Bytes", "List UInt8"), S[:34]):
+            for z in r.sample(Z, min(2, len(Z))):
+                z = re.sub(r"^(len|rd)\(put\[\]a\)", r"\1 (put [] a) ", z); d, c = defn(way, lt, res, z, s, r.random() < .3); arg = "q" if lt == "Bytes" else "x"
+                v = {"UInt64": "let w := {}; w", "Bytes": "let w := {}; len w + rd w 0", "Bool": "let w := {}; if w then 1 else 2", "Option UInt64": "match {} with | none => 7 | some c => c", "UInt64 × UInt64": "let (c, d) := {}; c + d", "S": "let w := {}; w.n + len w.l", "C": "match {} with | .red => 1 | .green => 2 | .blue => 3"}[res].replace("{}", "f " + c.replace("{}", arg))
+                e = f"def e1 (x : List UInt8) (a : UInt64) : UInt64 := let q := put (put (put [] a) 300) 5; {v}\ndef rr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => rr n x (a * 3 + e1 x a)\n"
+                P.setdefault(HEAD + d + e + "def m (i : List UInt8) : List UInt8 := let r := rr 300 i 1; put (put [] r) (r >>> 8)\n", (res, way, lt, z, s))
+    return P
 if __name__ == "__main__":
     bad = []
-    for f in sys.argv[1:2] or ("pool", "names", "muts", "stray", "long"):
+    for f in sys.argv[1:2] or ("pool", "names", "muts", "stray", "long", "rounds"):
         P = globals()[f](); L = list(P)[::int(sys.argv[2]) if sys.argv[2:] else 1]
-        if judge(f, L, [P[t] for t in L]): bad.append(f)
+        if f in ("long", "rounds"):   # with the run's status: no stop for lack of memory
+            import frees; b, stop = frees.test(L, [P[t] for t in L]); b = b or stop
+        else: b = judge(f, L, [P[t] for t in L])
+        if b: bad.append(f)
     print("listforms: " + ("wrong in " + ", ".join(bad) if bad else "OK")); sys.exit(len(bad) > 0)
