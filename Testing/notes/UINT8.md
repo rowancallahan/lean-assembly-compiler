@@ -35,12 +35,12 @@ so writing `( E ) &&& 255` for `(E).toUInt8` and `(E).toUInt64` makes it look at
 | | |
 |---|---|
 | the 60 ordinary programs (`building/people.py`) | 22, before 16 |
-| older programs (1,008 with lists, 364 pairs) | the same verdicts and values as before |
+| 3,141 older programs, one by one, old rules against new | 1,101 accepted before: the same values; 2 more are accepted, both as in Lean |
 | complete set `one`: one operator, 4 operands, 23 places | 3,848 programs, 1,346 accepted, **0 wrong** |
-| half of the set `two`: two operators, 5 places | 5,760 programs, 1,034 accepted, **0 wrong** |
-| half of the set `conv`: conversions, ascriptions, `if`, `let`, 9 places | 2,475 programs, 647 accepted, **0 wrong** |
+| complete set `two`: two operators of 6, 4 operands, 5 places | 11,520 programs, 2,109 accepted, **0 wrong** |
+| complete set `conv`: conversions, ascriptions, `if`, `let`, 9 places | 4,950 programs, 1,336 accepted, **0 wrong** |
 
-Not tested: the other halves, spoiled programs, structures and `Option` next to bytes, machine code (there is none).
+Not tested: spoiled programs, planted mistakes, structures and `Option` next to bytes, machine code (there is none).
 
 Refused, valid in Lean: `a * b / c`, `a <<< b >>> c`, `a / b <<< c` without parentheses; `3 <<< b`; an expression of numbers alone where its type comes later (`let y := 3; y + b`); a shift behind a number in a `++`; `let` inside parentheses.
 Left out: `b.toNat`, `UInt8` in a structure or an enum, `min`, `max`, `~~~`.
