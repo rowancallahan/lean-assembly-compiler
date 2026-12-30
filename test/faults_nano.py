@@ -41,7 +41,7 @@ faults = {
   "mkdir: its date": ("j == 16 || j == 18 || j == 24", "j == 16 || j == 18", "mkdir"),
 }
 def one(a):
-    i, (n, (x, y, *more)) = a; harm = [k for k in more if isinstance(k, int)]; ops = [k for k in more if isinstance(k, str)]; p = f"{O}/fault{i}"; assert text.count(x) == 1, (n, text.count(x)); open(p + ".lean", "w").write(text.replace(x, y))
+    i, (n, (x, y, *more)) = a; harm = [k for k in more if isinstance(k, int)]; ops = [k for k in more if isinstance(k, str)]; p = f"{O}/fault{i}"; assert text.count(x) == 1, (n, text.count(x)); open(p + ".change", "w").write(text.replace(x, y)); open(p + ".lean", "wb").write(subprocess.run([H + "/../files/nano/text.sh", p + ".change"], capture_output=True, check=True).stdout)
     for q in [O + "/nanorun", V + "/B2.bin", p + ".lean", p + ".rv", "1024"], [O + "/nanorun", O + "/jx86.bin", p + ".rv", p + ".x86", "1024"]: subprocess.run(q, capture_output=True); assert os.path.getsize(q[3]), ("nano refuses", n)
     r = subprocess.run([H + "/crash.py", C + "/files_run", "1500", "1"], capture_output=True, text=True, env=os.environ | {"JOBS": "1", "ONLY": "1", "NANO": f"{O}/host {p}.x86"} | ({"HARM": str(harm[0])} if harm else {}) | ({"OPS": ops[0]} if ops else {})); w = [l for l in r.stdout.splitlines() if l.startswith("FAIL")] or r.stderr.splitlines()[-1:]; return n, r.returncode, w[0][:110] if w else ""
 faults = {n: f for n, f in faults.items() if not sys.argv[4:] or n == "nothing" or any(w in n for w in sys.argv[4:])}

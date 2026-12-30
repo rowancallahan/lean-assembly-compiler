@@ -60,7 +60,7 @@ theorem good_eq (hx : x.length < 2 ^ 42) (m : Nat) : ∀ (p w : UInt64) (l : Lis
         · simp
         · simpa using i
       · simp
-theorem fine_eq (hx : x.length < 2 ^ 42) (m : Nat) : ∀ (p e : UInt64) (l : List Name), l.length ≤ m → (∀ a ∈ l, a.length = 11) → At x p.toNat l.flatten → e.toNat = p.toNat + 11 * l.length → Change.fine m x p e ≠ 0 → l.all fineB = true := by
+theorem fine_eq (hx : x.length < 2 ^ 42) (m : Nat) : ∀ (p e : UInt64) (l : List Name), l.length ≤ m → (∀ a ∈ l, a.length = 11) → At x p.toNat l.flatten → e.toNat = p.toNat + 11 * l.length → Change.okay m x p e ≠ 0 → l.all fineB = true := by
   induction m with
   | zero => intro p e l h _ _ _ _; rw [List.eq_nil_of_length_eq_zero (by omega : l.length = 0)]; rfl
   | succ m ih =>
@@ -79,7 +79,7 @@ theorem fine_eq (hx : x.length < 2 ^ 42) (m : Nat) : ∀ (p e : UInt64) (l : Lis
       have g1 := good_eq hx 8 p 0 (c.take 8) (by simp; omega) t1 (.inl rfl)
       have g2 := good_eq hx 3 (p + 8) 0 (c.drop 8) (by simp; omega) t2 (.inl rfl)
       rw [show ((0 : UInt64) == 1) = false from rfl, goodL_false] at g1 g2
-      unfold Change.fine at hf; rw [if_pos (by rw [Fat.lt']; omega)] at hf
+      unfold Change.okay at hf; rw [if_pos (by rw [Fat.lt']; omega)] at hf
       split at hf
       · exact absurd rfl hf
       rename_i h32; split at hf
@@ -128,13 +128,13 @@ theorem Bad.tree {b : Buf} (h : Bad b) (x f) : Change.tree x f b = Change.stop 1
   have h' := h.set (i := 0) (by decide) (by decide) 3
   unfold Change.tree; rw [h'.plan]; dsimp only; rw [if_pos (by rw [beq_iff_eq, u64_nat]; exact h'.1)]
 theorem Base.after (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N) {d : Buf}
-    (h : sound n D V = true ∧ op.path ≠ [] ∧ Change.fine 256 x 256 (Change.bat x) ≠ 0 ∧ d.length = 64 + V.top ∧ Const n D V op (nb d) ∧ Change.m x = Change.look x (Change.tAB x) 0 (Change.g x 10) d) : Walked x n D V op d := by
+    (h : sound n D V = true ∧ op.path ≠ [] ∧ Change.okay 256 x 256 (Change.bat x) ≠ 0 ∧ d.length = 64 + V.top ∧ Const n D V op (nb d) ∧ Change.m x = Change.look x (Change.tAB x) 0 (Change.g x 10) d) : Walked x n D V op d := by
   obtain ⟨a, b, c, d, e, f⟩ := h; obtain ⟨l, l1, l2, l3, l4⟩ := names_flat B.sent
   have hx' : x.length < 2 ^ 42 := by omega
   refine ⟨⟨N, list, marks, rest, S, cN⟩, hx, a, b, l4 (fine_eq hx' 256 256 (Change.bat x) l l3 l2 ?_ ?_ c), d, e, f⟩
   · rw [← l1]; exact S.at_names
   · rw [(S.places hx').2.1, l1, Fat.flat_len l l2]; rfl
-attribute [local irreducible] Change.look Change.plan Change.load Change.out Change.fine Change.tAB Change.seen Change.tree Change.dir Change.nums
+attribute [local irreducible] Change.look Change.plan Change.load Change.out Change.okay Change.tAB Change.seen Change.tree Change.dir Change.nums
 theorem code_no {k : Nat} (h : nr x 0 = k) (w : UInt64) (hw : w.toNat ≠ k) : ¬ (Change.g x 0 == w) = true := by rw [beq_iff_eq, u64_nat]; intro e; exact hw (e.symm.trans h)
 theorem code_yes {k : Nat} (h : nr x 0 = k) (w : UInt64) (hw : w.toNat = k) : (Change.g x 0 == w) = true := by rw [beq_iff_eq, u64_nat, hw]; exact h
 theorem spread_len (f : Nat → Nat) (k : Nat) (t : List Nat) : (t.flatMap fun a => List.range' (f a) k).length = t.length * k := by

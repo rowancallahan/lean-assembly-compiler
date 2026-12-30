@@ -15,7 +15,7 @@ F=$N/Testing/programs/drivers; { echo "import Tools"; echo "namespace Fat"; cat 
 for p in drive swap; do { echo "import Tools"; echo "namespace ${p^}"; cat nano/$p.lean; echo "end ${p^}"; } | put Program${p^}.lean; done
 { echo "import Tools"; echo "namespace Parse"; cat nano/parse.lean; echo "end Parse"; } | put ProgramParse.lean
 { echo "import Tools"; echo "namespace Tree"; cat nano/tree.lean; echo "end Tree"; } | put ProgramTree.lean
-{ echo "import Tools"; echo "namespace Change"; cat files/nano/change.lean; echo "end Change"; } | put ProgramChange.lean
+{ echo "import ProgramWanted"; echo "namespace Change"; echo "open Wanted (wanted)"; cat files/nano/change.lean; echo "end Change"; } | put ProgramChange.lean
 { echo "import ProgramPath"; echo "namespace Wanted"; echo "open Path"; cat files/nano/wanted.lean; echo "end Wanted"; } | put ProgramWanted.lean
 for p in hex sha256sum cmp du help; do { echo "import Tools"; echo "namespace Tool.$p"; cat nano/$p.lean; echo "end Tool.$p"; } | put Program${p^}.lean; done
 { echo "import ProgramDir"; echo "set_option maxRecDepth 100000"; echo "namespace Dir.Long"; sed -n '/^\/-! ### Sectors/,/^\/-- `nx` never/p' code/dir_room.txt | sed '$d; s/NanoUser\.\(di\|zer\|zs\|ent\|ens\|wr\|cl\|dry\)\b/Dir.\1/g; s/NanoUser\./Fat./g'; echo "end Dir.Long"; } | put Chains.lean      # no cluster twice: the same proof as in code/, about our functions

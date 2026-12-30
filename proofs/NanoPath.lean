@@ -88,7 +88,7 @@ theorem Scan.same {a c P b b'} (H : Scan D a c P b) (dk : ∀ j ∈ moved, nb b'
   rcases H with L | ⟨X, z, Y, e, O⟩
   · exact .inl ⟨L.lives, by rw [dk 32 (by decide), dk 33 (by decide)]; exact L.on, by rw [dk 37 (by decide)]; exact L.count, by rw [dk 38 (by decide)]; exact L.piece, by rw [dk 48 (by decide)]; exact L.runs, hits L.hits, rooms L.rooms⟩
   · exact .inr ⟨X, z, Y, e, O.lives, O.zero, by rw [dk 32 (by decide)]; exact O.on, hits O.hits, rooms O.rooms, by rw [dk 33 (by decide), dk 34 (by decide), dk 35 (by decide), dk 36 (by decide)]; exact O.next⟩
-attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.fine Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
+attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.okay Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
 /-- **A round asks for clusters**: what the next one finds. `d` is the buffer in front of the list -/
 theorem lists_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
     {d : Buf} {todo : List Nat} (T : Tail V d todo) (t0 : todo ≠ []) (few : todo.length * V.per ≤ 512) (oks : ∀ c ∈ todo, ok V c) {p : Nat} (d0 : nb d 0 = p) (hp : p = 4 ∨ p = 6) (cd : Const n D V op (nb d)) {l : UInt64} (ll : l.toNat = todo.length)

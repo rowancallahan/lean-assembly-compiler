@@ -53,7 +53,7 @@ theorem round_five (x : List UInt8) (h : nr x 0 = 5) : Change.m x = if Change.g 
     Change.last x (Change.tAB x) (Change.wants x + Change.g x 17) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)) := by
   have e : Change.g x 0 = 5 := (u64_nat _ _).2 h
   have k : ∀ i : UInt64, i ≠ 5 → (Change.g x 0 == i) = false := fun i hi => by rw [e, Bool.eq_false_iff, ne_eq, beq_iff_eq]; exact fun q => hi q.symm
-  unfold Change.m; dsimp only; rw [k 0 (by decide), k 1 (by decide), k 2 (by decide), k 3 (by decide), k 4 (by decide), k 6 (by decide)]; simp only [Bool.false_eq_true, if_false]
+  unfold Change.m; dsimp only; rw [k 0 (by decide), k 1 (by decide), k 2 (by decide), k 3 (by decide), k 4 (by decide), k 6 (by decide), show (Change.g x 0 != 5) = false by rw [bne, e]; rfl]; simp only [Bool.false_eq_true, if_false]
 theorem vol_per {b : List UInt8} (h : vol b = some V) : V.per ≤ 128 := by
   unfold vol at h; dsimp only at h; split at h
   · rename_i c; injection h with h; subst h; dsimp only; have := c.2.2.2.2.1; simp only [List.mem_cons, List.not_mem_nil, or_false] at this; omega

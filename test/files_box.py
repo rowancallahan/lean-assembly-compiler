@@ -6,7 +6,7 @@
 3. `broken`: the disk reports an error (blkdebug): at a read: nothing is written, and the user reads why; at a write or a flush in the middle: nothing more is written, the user reads that it was not finished, and it is the old tree or the new one. QEMU does not pass on a flush if nothing was written since the last one, so on a disk that refuses every flush the first command learns it behind its first group; the next one learns it at its first question, and writes nothing.
 4. `cut`: QEMU is killed (kill -9) at a random moment, CUTS times, with a disk that is made slow for writes: the image must be the old one with the first k orders, for some k; old tree or new; and some of these disks are started again from the firmware, and `ls` and `cat` show the same tree.
 The machines of 3 and 4, and of 2 with SATA, begin with the state of one that waits for its first command. UNPROVEN test glue."""
-import collections, os, random, shutil, signal, struct, subprocess, sys, tempfile, time
+import collections, os, random, shutil, signal, socket, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); O, C = map(os.path.abspath, sys.argv[1:3]); CUTS = int(sys.argv[3]) if len(sys.argv) > 3 else 60; SEED = int(sys.argv[4]) if len(sys.argv) > 4 else 1
 sys.path[:0] = [H, H + "/../sandbox", os.path.join(H, "../../nano/Testing/programs/drivers")]
@@ -55,7 +55,11 @@ def box(img, kind, state=None, log=None, more="", bug=None):      # Machine with
     return m
 def until_running(self):
     t = time.time()
-    while not os.path.exists(self.d + "/monitor"): assert time.time() - t < 10; time.sleep(.01)      # it comes a little after the file for the text
+    while True:      # QEMU listens a little after the file for the text is there
+        assert time.time() - t < 10
+        try:
+            with socket.socket(socket.AF_UNIX) as s: s.connect(self.d + "/monitor"); break
+        except (FileNotFoundError, ConnectionRefusedError): time.sleep(.01)
     while "running" not in self.monitor("info status"):
         assert time.time() - t < 30
         if "completed" in self.monitor("info migrate"): self.monitor("cont")
@@ -73,11 +77,11 @@ def shown(T):
         m.until("$ ")
         for line, want in [(HERE + "save note.txt hello from the sandbox", ""), ("r:3 cat note.txt", "hello from the sandbox\n"), (HERE + "add note.txt a second line", ""), (HERE + "mkdir sub", ""), (HERE + "cp note.txt sub/copy.txt", ""), (HERE + "mv note.txt n.txt", ""), ("r:3 ls", "37 N.TXT\ndir SUB/\n"),
             ("r:3 cat sub/copy.txt", "hello from the sandbox\na second line\n"), (HERE + "rmdir sub", bad), (HERE + "rm sub/copy.txt", ""), (HERE + "rmdir sub/", ""), (HERE + "rm n.txt", ""), ("r:3 ls", ""), (HERE + "rm n.txt", bad), (HERE + "save a.b.c x", "this cannot be a name here: up to 8 letters, perhaps a dot and up to 3\n" + no),
-            (HERE + "mkdir d", ""), (HERE + "save x y", ""), (HERE + "mv x d/x", "a file gets another name only in its directory; else: cp, then rm\n" + no), ("w:3 save x z", "the system refused: the workspace must be in r: and in w:\n" + no), ("save x z", "no workspace: type r:3 w:3 in front, for example\n" + no), ("r:3 cat x", "y\n"), (HERE + "save", "a name is missing\n" + no), (HERE + "touch empty", ""), ("r:3 cat empty", ""), (HERE + "touch x", ""), ("r:3 cat x", "y\n"), (HERE + "touch d", bad)]:
+            (HERE + "mkdir d", ""), (HERE + "save x y", ""), (HERE + "rm x d", "more words than names\n" + no), (HERE + "mv x y z", "more words than names\n" + no), (HERE + "rm", "a name is missing\n" + no), (HERE + "cp x", "a name is missing\n" + no), (HERE + "rm x" + "/a" * 40 + " ", "nothing changed: no such file or directory, or not possible with it\n" + no), ("r:3 cat x", "y\n"), (HERE + "mv x d/x", "a file gets another name only in its directory; else: cp, then rm\n" + no), ("w:3 save x z", "the system refused: the workspace must be in r: and in w:\n" + no), ("save x z", "no workspace: type r:3 w:3 in front, for example\n" + no), ("r:3 cat x", "y\n"), (HERE + "save", "a name is missing\n" + no), (HERE + "touch empty", ""), ("r:3 cat empty", ""), (HERE + "touch x", ""), ("r:3 cat x", "y\n"), (HERE + "touch d", bad)]:
             got = m.do(line); assert got == want, (line, got, want)
             if line.endswith("rm sub/copy.txt"): m.monitor(f"screendump {T}/s.ppm"); time.sleep(.3); _, wh, _, b = open(T + "/s.ppm", "rb").read().split(b"\n", 3); png(O + "/files.png", *map(int, wh.split()), b)
     finally: m.stop()
-    assert tree(get(img)) == {(): None, (crash.raw("D"),): None, (crash.raw("X"),): b"y\n", (crash.raw("EMPTY"),): b""}; return "ok   a session of 26 commands; OUT/files.png"
+    assert tree(get(img)) == {(): None, (crash.raw("D"),): None, (crash.raw("X"),): b"y\n", (crash.raw("EMPTY"),): b""}; return "ok   a session of 32 commands; OUT/files.png"
 def ide(T):      # a disk in the old IDE mode: the sandbox answers 2 to each write and flush
     img = T + "/ide"; shutil.copy(T + "/disk", img); b = open(img, "rb").read(); m = Machine(img, board="pc", drive=["-blockdev", "driver=file,node-name=l,filename=" + img, "-device", "ide-hd,drive=l"])
     try:

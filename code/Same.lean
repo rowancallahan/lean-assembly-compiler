@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Lean
-/-! `same A B m`: two copies of a program, in the namespaces A and B, have the same function `m`: theorems `A.f.same : A.f = B.f`, a function after those that it calls. If there is already a theorem `A.f.same`, its right side is taken. What is not in B, pieces of a library, is looked for in `Fat` and outside of all namespaces. Only the kernel's word counts: a wrong proof is refused. -/
+/-! `same A B m`: two copies of a program, in the namespaces A and B, have the same function `m`: theorems `A.f.same : A.f = B.f`, a function after those that it calls. If there is already a theorem `A.f.same`, its right side is taken. What is not in B, pieces of a library, is looked for in `Fat`, `Path`, `Wanted` and outside of all namespaces. Only the kernel's word counts: a wrong proof is refused. -/
 namespace Same
 open Lean Meta
 /-- the functions of the source, without what Lean adds to them -/
@@ -16,7 +16,7 @@ partial def same (a b : Name) (n : Name) : MetaM Unit := do
   let env ← getEnv; let thm := n ++ `same
   if env.contains thm then return
   let fs := (used env a n).toList.filter (· != n); for f in fs do same a b f
-  let env ← getEnv; let other := fun f : Name => (env.find? (f ++ `same)).get!.type.appArg!; let mine := mkConst (([b, `Fat, .anonymous].map (n.replacePrefix a)).find? env.contains).get!; let ty := (← getConstInfo n).type; let v := open' env a n ((← getConstInfo n).value!)
+  let env ← getEnv; let other := fun f : Name => (env.find? (f ++ `same)).get!.type.appArg!; let mine := mkConst (([b, `Fat, `Path, `Wanted, .anonymous].map (n.replacePrefix a)).find? env.contains).get!; let ty := (← getConstInfo n).type; let v := open' env a n ((← getConstInfo n).value!)
   -- in the value, one function after the other is changed for the other copy's
   let mut e := v; let mut p ← mkEqRefl (mkConst n)
   for f in fs do

@@ -9,7 +9,7 @@ H=$(cd "$(dirname "$0")" && pwd) L=$(cd "$2" && pwd) G=$(cd "$3" && pwd)/Testing
 export MORE=$C:$C/change.d:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
 need() { case " $all " in *" $1 "*) return 0;; esac; for i in $(sed -n 's/^import //p' "$L/$1.lean"); do [ ! -f "$L/$i.lean" ] || need "$i"; done; all+=" $1"; }
-all=; for f in CarryBegin Sandbox Machine Moves; do need $f; done; mine="Part Sem86 Bytes Change86 Carry86 Saved86"
+all=; for f in CarryTyped Sandbox Machine Moves; do need $f; done; mine="Part Sem86 Bytes Change86 Carry86 Saved86"
 for f in $all; do case $f in Tools) put Tools.lean < "$C/Tools.lean";; *) put $f.lean < "$L/$f.lean";; esac; done; for f in $mine; do put $f.lean < "$H/$f.lean"; done; put one.sh < "$H/../one.sh"
 all+="$(printf ' %s' $mine)"
 # Lean takes the first module with a name, and does not say so if a proof was made with another one

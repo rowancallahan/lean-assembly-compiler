@@ -2,7 +2,7 @@
 import Carry86
 import Sandbox
 /-! # An operation on the files in a partition, and a power cut: the old tree or the new one, and nothing outside has changed
-Here the promise of the library (`safe`, proofs/Safe.lean), its machine code (`carried86`, Carry86.lean) and the rules of the sandbox (`serve`, spec/Sandbox.lean) come together. -/
+Here the promise of the library (`safe`, proofs/Safe.lean), its machine code (`typed86`, Carry86.lean) and the rules of the sandbox (`serve`, spec/Sandbox.lean) come together. -/
 namespace Carry
 open Proven.Top Proven.Top.Alloc X86K Code Asm JT NanoMain
 open Files hiding places
@@ -140,6 +140,26 @@ theorem stop_more {D D' : Files.Disk} {l : List Order} (h : Stop D l D') (r : Li
   | now => exact .now ..
   | some D ws rest D' a b => rw [List.append_assoc]; exact .some _ _ _ _ a b
   | later D ws rest D' a _ ih => rw [List.append_assoc]; exact .later _ _ _ _ a ih
+theorem stop_nil {D D' : Files.Disk} (h : Stop D [] D') : D' = D := by
+  generalize e : ([] : List Order) = l at h
+  cases h with
+  | now => rfl
+  | some _ ws rest _ a _ => have : ws = [] := (List.append_eq_nil_iff.1 e.symm).1; subst this; exact funext fun b => (a b).resolve_right (by simp)
+  | later _ ws rest _ _ _ => simp at e
+/-- a flush before all writes changes nothing -/
+theorem stop_flush {D D' : Files.Disk} {l : List Order} (h : Stop D (.flush :: l) D') : Stop D l D' := by
+  generalize e : Order.flush :: l = k at h
+  cases h with
+  | now => exact .now ..
+  | some _ ws rest _ a nf =>
+    cases ws with
+    | nil => have : D' = D := funext fun b => (a b).resolve_right (by simp)
+             subst this; exact .now ..
+    | cons o ws => simp only [List.cons_append, List.cons.injEq] at e; exact absurd (by simp [← e.1]) nf
+  | later _ ws rest _ nf h =>
+    cases ws with
+    | nil => simp only [List.nil_append, List.cons.injEq, true_and] at e; subst e; exact h
+    | cons o ws => simp only [List.cons_append, List.cons.injEq] at e; exact absurd (by simp [← e.1]) nf
 theorem out_flush {p : Sandbox.Space} {l : List Order} : .flush ∈ l.map (out p) ↔ .flush ∈ l := by
   rw [List.mem_map]; constructor
   · rintro ⟨x, h, e⟩; cases x with
@@ -188,45 +208,44 @@ theorem stop_view {p : Sandbox.Space} {d d' : Nat → List UInt8} {l' : List Ord
       obtain ⟨i1, i2⟩ := ih rfl fun b x h => inside b x (List.mem_append_right _ (.tail _ h))
       rw [done_view] at i1
       exact ⟨.later _ _ _ _ (fun h => nf (out_flush.2 h)) i1, fun b hb => (i2 b hb).trans (done_out (fun b x h => inside b x (List.mem_append_left _ h)) hb d)⟩
-/-- the process as run.S hands it over to rounds.lean, for the operation `op` on the partition `p` of the disk `d` -/
-structure Handed (E : Env) (comp : CompiledA) (d : Nat → List UInt8) (p : Sandbox.Space) (op : Op) (s : X86KState) : Prop where
+/-- the process as run.S hands it over to rounds.lean, for the typed command `cmd` with its `words`, on the partition `p` of the disk `d`; `old`: for `cp`, the content of the first file -/
+structure Handed (E : Env) (comp : CompiledA) (d : Nat → List UInt8) (p : Sandbox.Space) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) : Prop where
   room : Room s
   loaded : Loaded E comp s.code
   pc : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT
-  given : Given E p.count op (memOf s)
+  given : Typed E p.count old cmd words (cpuOf s)
   first : E.first = p.first
   disk : E.disk = view d p
-/-- **`save`, `add`, `rm`, `mv`, `mkdir`, `rmdir` with `r:3 w:3`, and the power is cut at any moment: the tree of partition 3 is the old one or the new one, and every block outside of it is as it was.**
+/-- **A command is typed, `save`, `add`, `rm`, `mv`, `mkdir`, `rmdir`, `touch` or `cp`, with `r:3 w:3`, and the power is cut at any moment: the tree of partition 3 is the old one, or the one after the operation that the typed words mean (`wanted` in spec/Wanted.lean); and every block outside of it is as it was.** If the words are unclear, it is the old one.
 `d`: the disk before. The process has the rights to read and to write the partition `p` and no others, and from the state `s` on, that run.S hands over, the machine code runs, for any number of steps. `os`: what it has asked the disk for until then, also what is not answered yet. `d'`: what the disk may have after the cut.
 What it does NOT say:
 - `Stop` is assumed of the disk: a sector is written wholly or not at all, and other blocks stay as they are. If a cut can damage the blocks beside the one that is written, in the same physical sector (`Dark` in proofs/Cut.lean), the first half is FALSE: the damaged neighbour may hold a file or the table. The second half holds then, too, if the partition begins and ends with a physical sector: `typed_only` in proofs/Settled.lean.
 - That `sys` does what `serve` says for these requests (`Served`), is not joined to it here.
-- That run.S makes `op` from the typed words, and the state `Handed`, is not proved.
+- That run.S makes the state `Handed`: it copies the words, with the number of the command in front, and three addresses; and, for `cp`, that `old` is what is in the first file. `touch` is one run with `touch`, and if there is no such file, a second one with `save`; this speaks of one run.
 - That the code comes to an end is not proved; nor is it said here that it writes at all. With `w:3` alone it cannot read, and changes nothing.
 That there is such a beginning, and an answer to each request: `handed_some`, `served_some`. -/
-theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sandbox.Space} {op : Op} {s : X86KState} {w : Sandbox.World} {n : Nat} {os : List Order}
-    (full : ∀ b, (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (sent : Sent p.count op) (handed : Handed E comp d p op s) (rights : w.procs = [⟨[p], [p]⟩]) (disk : w.disk = d)
+theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sandbox.Space} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {s : X86KState} {w : Sandbox.World} {n : Nat} {os : List Order}
+    (full : ∀ b, (d b).length = 512) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (handed : Handed E comp d p old cmd words s) (rights : w.procs = [⟨[p], [p]⟩]) (disk : w.disk = d)
     (asked : Asked E n w s os) (cut : Stop d os d') :
-    ((tree (view d' p) = tree (view d p)) ∨ (tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := by
+    ((tree (view d' p) = tree (view d p)) ∨ (∃ (op : Op), wanted old cmd words = .ok op ∧ tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := by
   have fullE : Full E.disk := by rw [handed.disk]; exact fun i => full _
-  have G := carried86 fullE sent handed.room handed.loaded handed.pc handed.given n
+  have G := typed86 fullE range handed.room handed.loaded handed.pc handed.given n
   obtain ⟨l, rfl, good⟩ := (asked_good (fun _ _ h => h.1) handed.first handed.given.count fits asked handed.loaded G (Nat.le_refl _) (.inl rfl)).2 rfl rights (by rw [disk, handed.disk]; rfl)
-  rw [List.nil_append, handed.disk] at good
-  rcases good with rfl | ⟨os, h, r, rfl⟩
-  · have : ∀ b, d' b = d b := fun b => by
-      generalize e : List.map (out p) [] = l at cut
-      cases cut with
-      | now => rfl
-      | some _ ws rest _ a _ => have : ws = [] := (List.append_eq_nil_iff.1 e.symm).1; subst this; exact (a b).resolve_right (by simp)
-      | later _ ws rest _ _ _ => simp at e
-    exact ⟨.inl (by rw [show d' = d from funext this]), fun b _ => this b⟩
-  · obtain ⟨c1, c2⟩ := stop_view cut rfl fun b x m => (inside _ _ _ _ _ _ (fun i => full _) h (List.mem_append_left _ m)).2.1
-    exact ⟨safe _ _ _ _ _ (fun i => full _) h (stop_more c1 r), c2⟩
+  rw [List.nil_append] at good
+  have still : d' = d → ((tree (view d' p) = tree (view d p)) ∨ (∃ (op : Op), wanted old cmd words = .ok op ∧ tree (view d' p) = op.after (tree (view d p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d b) := fun e => by subst e; exact ⟨.inl rfl, fun _ _ => rfl⟩
+  rcases good with rfl | ⟨l, rfl, good⟩
+  · exact still (stop_nil cut)
+  have cut := stop_flush (show Stop d (.flush :: l.map (out p)) d' from cut)
+  rcases good with rfl | ⟨os, ⟨op, hw, h⟩, r, rfl⟩
+  · exact still (stop_nil cut)
+  · rw [handed.disk] at h
+    obtain ⟨c1, c2⟩ := stop_view cut rfl fun b x m => (inside _ _ _ _ _ _ (fun i => full _) h (List.mem_append_left _ m)).2.1
+    exact ⟨(safe _ _ _ _ _ (fun i => full _) h (stop_more c1 r)).imp id fun e => ⟨op, hw, e⟩, c2⟩
 /-! ## The assumptions can be met -/
-/-- for each disk, partition and operation there is a state as run.S is to hand it over, if nano's compiler takes the text and what it gives is not longer than 16 MiB -/
-theorem handed_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {op : Op} {comp : CompiledA} (sent : Sent p.count op) (long : op.data.length ≤ 2097152) (made : compileNanoX86 (SrcC.mk text) = some comp) (short : comp.code.length ≤ 0x1000000) :
-    ∃ (E : Env) (s : X86KState), Handed E comp d p op s := by
-  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, g⟩ := state_some some_state p.first (view d p) sent long made short
+/-- for each disk, partition and typed line of less than 1 MiB there is a state as run.S is to hand it over, if nano's compiler takes the text and what it gives is not longer than 16 MiB -/
+theorem handed_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : p.count < 2 ^ 32) (room : old.length ≤ 2097152) (small : (lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (short : comp.code.length ≤ 0x1000000) :
+    ∃ (E : Env) (s : X86KState), Handed E comp d p old cmd words s := by
+  obtain ⟨E, s, ⟨a, b⟩, r, l, pc, g⟩ := state_some some_state p.first (view d p) range room small ends made short
   exact ⟨E, s, r, l, pc, g, a, b⟩
 /-- and each request that the code makes can be answered: with 0, and with anything else -/
 theorem served_some {E : Env} {w : Sandbox.World} {p : Sandbox.Space} {s : X86KState} {a : Ask} (room : Room s) (rights : w.procs = [⟨[p], [p]⟩]) (full : ∀ b, (w.disk b).length = 512) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64)

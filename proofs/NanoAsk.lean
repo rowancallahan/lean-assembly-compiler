@@ -4,7 +4,7 @@ import NanoWay
 namespace Files
 open Fat (At le Vol ok first vol isDir cluster)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List UInt8}
-attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.fine Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
+attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.okay Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
 /-- `ask`: the next round is the last one, and it has the four sectors -/
 theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
     {b : Buf} (bl : b.length = 64 + V.top) (cb : Const' n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :

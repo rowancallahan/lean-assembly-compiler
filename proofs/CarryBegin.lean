@@ -4,7 +4,7 @@ import CarryRounds
 namespace Carry
 open Code Base Asm Files
 variable {E : Env} {data : List UInt8} {n : Nat} {op : Op} {Good : List Order → Prop} {Q : World → Prop}
-/-- **what run.S hands over**: the numbers at `V` and the content (`Home`), and at `NAMES` how many names the path has, and the names, for `rename` the new one behind them -/
+/-- **an operation, as it is to be carried out**: the numbers at `V` and the content (`Home`), and at `NAMES` how many names the path has, and the names, for `rename` the new one behind them -/
 structure Given (E : Env) (n : Nat) (op : Op) (m : Mem) : Prop where
   home : Home E op.data op.code m
   count : E.count = n
@@ -21,7 +21,7 @@ theorem slice_set {m : Mem} {a k i : Nat} {L w : List UInt8} (h : slice m a k = 
   have t := slice_write m (a + i) w; rw [hw] at t
   rw [e, t, slice_other _ _ _ _ _ (by omega), slice_other _ _ _ _ _ (by omega), List.append_assoc]
 def zeroCode : List Ins := [.st 7 0 0, .lea 7 7 8, .cmp 7 2, .jcc below 20]
-theorem at_code : prog = [.num 3 Rounds.V, .num 7 Rounds.INPUT, .num 2 (Rounds.INPUT + 256), .num 0 0, .lab 20] ++ behind 20 := by decide +kernel
+theorem at_code : behind Rounds.begin = [.num 3 Rounds.V, .num 7 Rounds.INPUT, .num 2 (Rounds.INPUT + 256), .num 0 0, .lab 20] ++ behind 20 := by decide +kernel
 theorem at_20 : behind 20 = zeroCode ++ (behind 20).drop 4 := by decide +kernel
 theorem zero_ok {o f k} (j : Nat) : ∀ {c : Cpu}, Given E n op c.mem → Sent n op → j < 32 → c.reg 3 = 2196766720 → c.reg 0 = 0 → c.reg 2 = 2185232640 → (c.reg 7).toNat = 2185232384 + (248 - 8 * j) → slice c.mem 2185232384 (248 - 8 * j) = List.replicate (248 - 8 * j) 0 →
     (∀ c' : Cpu, Given E n op c'.mem → c'.reg 3 = 2196766720 → slice c'.mem 2185232384 256 = List.replicate 256 0 → Leads E Good Q ⟨(behind 20).drop 4, c', o, f, k⟩) → Leads E Good Q ⟨behind 20, c, o, f, k⟩ := by
@@ -69,7 +69,7 @@ theorem first_input (s : Sent n op) : ((List.replicate 256 (0 : UInt8)).take 0 +
   simp [Files.num, List.replicate, List.range, List.range.loop]
 /-- **the beginning**: the first input is that of `begin'` -/
 theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c' : Cpu, Home E op.data op.code c'.mem → (c'.reg 12).toNat = 2185232640 + op.names.length → slice c'.mem 2185232384 (256 + op.names.length) = begin' n op → Leads E Good Q ⟨behind Rounds.round, c', o, f, k⟩) :
-    Leads E Good Q ⟨prog, c, o, f, k⟩ := by
+    Leads E Good Q ⟨behind Rounds.begin, c, o, f, k⟩ := by
   have nl := names_low s; have few := s.few; have dl := s.data; have rg := s.range
   have c32 : op.code < 2 ^ 32 := by have := code_lt op; omega
   rw [at_code]; apply does; steps []
@@ -117,18 +117,18 @@ theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c'
     exact tail _ rfl (by simp) (by simp) (by simp only [reduceIte]; rw [UInt64.toNat_add, mul, ln]; simp only [UInt64.reduceToNat]; omega)
   · rw [if_neg y] at ln
     exact tail _ rfl (by simp) (by simp) (by simp only [Nat.reduceEqDiff, reduceIte]; rw [mul, ln]; omega)
-/-- **The machine code of the rounds does one operation as Lean's library says it.** It begins with what run.S hands over (`Given`), on a workspace with the blocks `E.disk`; the nano program is one that gives what `Change.m` says, or gives up; the system answers as in `Reply`. Then, however many runs of the nano program are looked at:
+/-- **The machine code of the rounds does one operation as Lean's library says it.** It begins at `begin` with the operation (`Given`), on a workspace with the blocks `E.disk`; the nano program is one that gives what `Change.m` says, or gives up; the system answers as in `Reply`. Then, however many runs of the nano program are looked at:
 - each write and each flush that it asks for is the next one of the orders of `change`, in their order (`Fine`); so what may be on the disk if everything stops is what `Stop` says of the beginning of these orders;
 - it asks for nothing after an answer that is not 0, and for no block outside of the workspace;
 - if it ends with 0, all orders of `change` are done; if with 1 to 6, nothing was written. -/
 theorem carried (hD : Full E.disk) (s : Sent n op) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n op c.mem) (k : Nat) :
-    Leads E (Fine fun os => change n E.disk op = .ok os) (Last E fun os => change n E.disk op = .ok os) ⟨prog, c, [], false, k⟩ := by
+    Leads E (Fine fun os => change n E.disk op = .ok os) (Last E fun os => change n E.disk op = .ok os) ⟨behind Rounds.begin, c, [], false, k⟩ := by
   have nl := names_low s
   refine begin_ok G s fun c' H h12 sl => ?_
   refine rounds_ok (x := begin' n op) k (fun j os e h => part_strikes P hD s h) H h12 (by omega) (by omega) ?_
   rw [show 2185232640 + op.names.length - 2185232384 = 256 + op.names.length by omega]; exact sl
 /-! ## The assumptions can be met -/
-/-- for each operation there is a memory as run.S hands it over -/
+/-- for each operation there is a memory as it is wanted -/
 theorem given_some (E : Env) (op : Op) (s : Sent n op) (hn : E.count = n) (h : op.data.length ≤ 2097152) : ∃ m, Given E n op m := by
   have nl := names_low s; have rg := s.range
   let m0 : Mem := fun _ => 0

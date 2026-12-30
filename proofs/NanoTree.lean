@@ -77,12 +77,12 @@ structure Trees (x : List UInt8) (n : Nat) (D : Disk) (V : Vol) (op : Op) : Prop
     Walk D V (Change.load x) L o G Z Q ∧ list = waits o ++ G.flatMap flagged
 theorem div_per (B : Base n D V op) : 512 / V.per ≠ 0 ∧ 512 / V.per * V.per ≤ 512 := by
   have := B.per; have pos := B.fits.per; exact ⟨fun h => by have := (Nat.div_eq_zero_iff).1 h; omega, Nat.div_mul_le_self _ _⟩
-attribute [local irreducible] Change.look Change.plan Change.load Change.out Change.fine Change.tAB Change.seen
+attribute [local irreducible] Change.look Change.plan Change.load Change.out Change.okay Change.tAB Change.seen
 /-- **What `tree` does**: it asks for more clusters, or the disk is sound and the path begins -/
 theorem tree_next (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
     {b : Buf} {L o Z Q} (W : Walk D V b L o [] Z Q) (w : waits o = []) (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) (h : Change.m x = Change.tree x (Change.tAB x) b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
     (∃ x', Trees x' n D V op ∧ Run k x') ∨
-    (sound n D V = true ∧ op.path ≠ [] ∧ Change.fine 256 x 256 (Change.bat x) ≠ 0 ∧ ∃ d : Buf, d.length = 64 + V.top ∧ Const n D V op (nb d) ∧ Change.m x = Change.look x (Change.tAB x) 0 (Change.g x 10) d) := by
+    (sound n D V = true ∧ op.path ≠ [] ∧ Change.okay 256 x 256 (Change.bat x) ≠ 0 ∧ ∃ d : Buf, d.length = 64 + V.top ∧ Const n D V op (nb d) ∧ Change.m x = Change.look x (Change.tAB x) 0 (Change.g x 10) d) := by
   have hx' : x.length < 2 ^ 42 := by omega
   have Vw := B.view S hx cN; have tp := B.checked.top; have per := B.per
   obtain ⟨dp0, dp1⟩ := div_per B

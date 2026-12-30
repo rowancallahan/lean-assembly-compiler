@@ -6,7 +6,7 @@ import Path
 /-! # nano = Lean: files/nano/wanted.lean says what spec/Wanted.lean says -/
 namespace Files
 /-- the byte for each command -/
-def Cmd.byte : Cmd → UInt8 | save => 0 | add => 1 | rm => 2 | mv => 3 | mkdir => 4 | rmdir => 5 | touch => 6 | cp => 7
+def Cmd.byte : Cmd → UInt8 | save => 16 | add => 17 | rm => 18 | mv => 19 | mkdir => 20 | rmdir => 21 | touch => 22 | cp => 23
 def Unclear.code : Unclear → Nat | missing => 10 | name => 11 | elsewhere => 12 | many => 13 | long => 14
 /-- the input: the command, then the words, a 0 behind each -/
 def lineIn (k : UInt8) (l : List _root_.Text) : List UInt8 := k :: l.flatMap (· ++ [0])
@@ -20,34 +20,32 @@ def outOf (c : Cmd) : Except Unclear Op → List UInt8
 /-! ## Pieces -/
 section
 open Path (number_eq names_count write_eq upto_eq same8)
-theorem w4_eq (o : List UInt8) (a : UInt64) : Wanted.w4 o a = o ++ num 4 a.toNat := by
-  rw [← four_num]; simp only [Wanted.w4, _root_.put, List.append_assoc, List.cons_append, List.nil_append, List.append_cancel_left_eq, List.cons.injEq, and_true]
+theorem w4_eq (o : List UInt8) (a : UInt64) : Wanted.fou o a = o ++ num 4 a.toNat := by
+  rw [← four_num]; simp only [Wanted.fou, _root_.put, List.append_assoc, List.cons_append, List.nil_append, List.append_cancel_left_eq, List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.1 <;> simp [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
 theorem no_eq (r : UInt64) : Wanted.no r = answer r.toNat [] [] := by unfold Wanted.no answer; rw [w4_eq, w4_eq]; simp
-theorem copied (n : Nat) : ∀ (y l : List UInt8) (i e : UInt64) (o : List UInt8), Seg y i e l → l.length ≤ n → Wanted.copy n y i e o = o ++ l := by
+theorem copied (n : Nat) : ∀ (y l : List UInt8) (i e : UInt64) (o : List UInt8), Seg y i e l → l.length ≤ n → Wanted.cop n y i e o = o ++ l := by
   induction n with
-  | zero => intro y l i e o _ h; rw [List.eq_nil_of_length_eq_zero (l := l) (by omega)]; simp [Wanted.copy]
+  | zero => intro y l i e o _ h; rw [List.eq_nil_of_length_eq_zero (l := l) (by omega)]; simp [Wanted.cop]
   | succ n ih =>
-    intro y l i e o h hl; unfold Wanted.copy; cases l with
+    intro y l i e o h hl; unfold Wanted.cop; cases l with
     | nil => rw [if_neg h.nil]; simp
     | cons b l => obtain ⟨h1, h2, h3, _⟩ := h.cons; rw [if_pos h1, h2, ih y l _ _ _ h3 (by simpa using hl)]; simp [_root_.put]
-theorem same_eq (n : Nat) : ∀ (y z a b : List UInt8) (i e : UInt64), Seg y i e a → Seg z i e b → a.length ≤ n → (Wanted.same' n y z i e == 0) = decide (a ≠ b) := by
+theorem same_part (n : Nat) : ∀ (y a b : List UInt8) (d i e i' e' : UInt64), Seg y i e a → Seg y i' e' b → i' = i + d → a.length = b.length → a.length ≤ n → (Wanted.same' n y d i e == 0) = decide (a ≠ b) := by
   induction n with
-  | zero =>
-    intro y z a b i e h g hl; have := h.le; have := g.le
-    rw [List.eq_nil_of_length_eq_zero (l := a) (by omega), List.eq_nil_of_length_eq_zero (l := b) (by omega)]; rfl
+  | zero => intro y a b d i e i' e' _ _ _ l hl; rw [List.eq_nil_of_length_eq_zero (l := a) (by omega), List.eq_nil_of_length_eq_zero (l := b) (by omega)]; rfl
   | succ n ih =>
-    intro y z a b i e h g hl; have h' := h.le; have g' := g.le; unfold Wanted.same'
+    intro y a b d i e i' e' h g q l hl; unfold Wanted.same'
     cases a with
-    | nil => rw [if_neg h.nil, List.eq_nil_of_length_eq_zero (l := b) (by simp at h'; omega)]; rfl
+    | nil => rw [if_neg h.nil, List.eq_nil_of_length_eq_zero (l := b) (by simpa using l.symm)]; rfl
     | cons c a =>
       cases b with
-      | nil => simp at h' g'; omega
-      | cons d b =>
+      | nil => simp at l
+      | cons f b =>
         obtain ⟨h1, h2, h3, _⟩ := h.cons; obtain ⟨_, g2, g3, _⟩ := g.cons
-        rw [if_pos h1, h2, g2, same8]; by_cases q : c = d
-        · subst q; simp only [decide_true, if_true]; rw [ih _ _ _ _ _ _ h3 g3 (by simpa using hl)]; simp
-        · simp [q]
+        rw [if_pos h1, h2, ← q, g2, same8]; by_cases z : c = f
+        · subst z; simp only [decide_true, if_true]; rw [ih _ _ _ _ _ _ _ _ h3 g3 (by rw [q]; ac_rfl) (by simpa using l) (by simpa using hl)]; simp
+        · simp [z]
 /-- the content, letter by letter -/
 def conv : List UInt8 → List UInt8
   | [] => []
@@ -97,12 +95,12 @@ theorem number_word (t r : List UInt8) : Volumes.number (t ++ 0 :: r) = ((Volume
 variable {x : List UInt8}
 theorem word_eq {i j : UInt64} {t r : List UInt8} (hx : x.length < 2 ^ 20) (hi : 1 ≤ i.toNat) (h : Seg x i j t) (h0 : Seg x j (len x) (0 :: r)) (f : Bool) :
     match path? f t with
-    | none => Wanted.count x i j (if f then 1 else 0) = 0
-    | some l => (Wanted.count x i j (if f then 1 else 0)).toNat = l.length ∧ 0 < l.length ∧ l.length < 2 ^ 20 ∧ (∀ b ∈ l, b.length = 11) ∧ ∀ o, Path.write (len' x) x (Wanted.beg x i j) (Wanted.fin x j) o = o ++ l.flatten := by
+    | none => Wanted.many x i j (if f then 1 else 0) = 0
+    | some l => (Wanted.many x i j (if f then 1 else 0)).toNat = l.length ∧ 0 < l.length ∧ l.length < 2 ^ 20 ∧ (∀ b ∈ l, b.length = 11) ∧ ∀ o, Path.write (len' x) x (Wanted.beg x i j) (Wanted.til x j) o = o ++ l.flatten := by
   obtain ⟨n1, n2, n3⟩ := number_eq (h.join h0)
   rw [number_word] at n1 n2 n3; dsimp only at n1 n2 n3
   have pl := Path.number_len t; have hle := h.le
-  unfold path? Volumes.meaning Wanted.count Wanted.beg; dsimp only
+  unfold path? Volumes.meaning Wanted.many Wanted.beg; dsimp only
   generalize hN : Volumes.number t = N at *; obtain ⟨K, p⟩ := N; dsimp only at *
   generalize Path.number 4 x i 0 = k at *
   have k0 : (k == 0) = decide (K = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, n1]; rfl
@@ -166,7 +164,7 @@ theorem word_eq {i j : UInt64} {t r : List UInt8} (hx : x.length < 2 ^ 20) (hi :
     | none => rw [y] at c; exact c
     | some l => rw [y] at c; obtain ⟨c1, c2, c3, c4⟩ := c; exact ⟨by rw [c1]; simp, c2, by omega, c4, fun o => write_eq (len' x) t l x b e o s fu (by omega) y⟩
   have j1 : (j - 1).toNat = j.toNat - 1 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simp; omega))]; rfl
-  unfold Wanted.fin; rw [last, b0]
+  unfold Wanted.til; rw [last, b0]
   by_cases h3 : p.getLast? = some 47
   · rw [if_pos h3]; simp only [h3, decide_true, if_true]
     have lt : j - 1 < j := by rw [lt64, j1]; omega
@@ -213,7 +211,7 @@ theorem one_eq {i j : UInt64} {t r : List UInt8} (hx : x.length < 2 ^ 20) (hi : 
   | none => rw [y] at w; rw [w]; exact no_eq 11
   | some l =>
     rw [y] at w; obtain ⟨w1, w2, _, w4, w5⟩ := w; dsimp only
-    generalize Wanted.count x i j (if f then 1 else 0) = a at *
+    generalize Wanted.many x i j (if f then 1 else 0) = a at *
     rw [if_neg (by rw [beq_iff_eq]; rintro rfl; simp at w1; omega)]
     by_cases big : 255 < l.length
     · rw [if_pos ((long_iff w1).2 big), if_pos big]; exact no_eq 14
@@ -236,7 +234,7 @@ theorem two_eq {i j k m : UInt64} {t u r s : List UInt8} (hx : x.length < 2 ^ 20
       | .ok p, .ok q => if p.dropLast = q.dropLast then answer 3 (block p (q.getLastD [])) [] else answer 12 [] [] := by
   have w := word_eq hx hi h h0 false; have z := word_eq hx hk g g0 false; rw [pathOf_eq, pathOf_eq]; unfold Wanted.two; dsimp only
   simp only [Bool.false_eq_true, if_false] at w z
-  generalize Wanted.count x i j 0 = a at *; generalize Wanted.count x k m 0 = b at *
+  generalize Wanted.many x i j 0 = a at *; generalize Wanted.many x k m 0 = b at *
   cases y : path? false t with
   | none => rw [y] at w; rw [w]; exact no_eq 11
   | some p =>
@@ -257,7 +255,7 @@ theorem two_eq {i j k m : UInt64} {t u r s : List UInt8} (hx : x.length < 2 ^ 20
       rotate_left
       · rw [if_pos (by rw [bne_iff_ne]; rintro rfl; omega), if_neg (fun e => n (by have := congrArg List.length e; simp at this; omega))]; exact no_eq 12
       have ab : a = b := UInt64.toNat_inj.1 (by omega)
-      rw [if_neg (by rw [bne_iff_ne]; simp [ab]), w5, z5, List.nil_append, List.nil_append]
+      rw [if_neg (by rw [bne_iff_ne]; simp [ab]), w5, z5, List.nil_append]
       have pe : p = p.dropLast ++ [p.getLastD []] := by rw [List.getLastD_eq_getLast?, List.getLast?_eq_some_getLast (List.length_pos_iff.1 w2)]; exact (List.dropLast_concat_getLast _).symm
       have qe : q = q.dropLast ++ [q.getLastD []] := by rw [List.getLastD_eq_getLast?, List.getLast?_eq_some_getLast (List.length_pos_iff.1 z2)]; exact (List.dropLast_concat_getLast _).symm
       have pf : p.flatten = p.dropLast.flatten ++ p.getLastD [] := by conv => lhs; rw [pe]
@@ -270,19 +268,27 @@ theorem two_eq {i j k m : UInt64} {t u r s : List UInt8} (hx : x.length < 2 ^ 20
       have ql : q.flatten.length = 11 * q.length := Fat.flat_len q z4
       have pd : p.dropLast.flatten.length = 11 * (p.length - 1) := by rw [Fat.flat_len _ p4, List.length_dropLast]
       have qd : q.dropLast.flatten.length = 11 * (q.length - 1) := by rw [Fat.flat_len _ q4, List.length_dropLast]
-      have e : (11 * a - 11).toNat = 11 * (p.length - 1) := by
-        have : (11 * a).toNat = 11 * p.length := by rw [UInt64.toNat_mul, w1]; simp only [UInt64.reduceToNat]; omega
-        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [this]; simp; omega)), this]; simp only [UInt64.reduceToNat]; omega
-      have P := Seg.all p.flatten (by omega); have Q := Seg.all q.flatten (by omega)
-      have cut : ∀ {y b c : List UInt8}, Seg y 0 (len y) y → y = b ++ c → b.length = 11 * (p.length - 1) → Seg y 0 (11 * a - 11) b ∧ Seg y (11 * a - 11) (len y) c := by
-        intro y b c h e1 e2; obtain ⟨k, k1, k2⟩ := (h.of_eq e1).append
-        have : k = 11 * a - 11 := UInt64.toNat_inj.1 (by have := k1.le; rw [e]; simp at this; omega)
+      have d1 : (11 * a).toNat = 11 * p.length := by rw [UInt64.toNat_mul, w1]; simp only [UInt64.reduceToNat]; omega
+      generalize 11 * a = d at *
+      have d2 : (d + d).toNat = 22 * p.length := by rw [UInt64.toNat_add, d1]; omega
+      have eleven : (11 : UInt64).toNat = 11 := rfl
+      have e : (d - 11).toNat = 11 * (p.length - 1) := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [d1, eleven]; omega)), d1, eleven]; omega
+      have e2 : (d + d - 11).toNat = 22 * p.length - 11 := by rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [d2, eleven]; omega)), d2, eleven]
+      have Y := Seg.all (p.flatten ++ q.flatten) (by rw [List.length_append]; omega)
+      generalize hy : p.flatten ++ q.flatten = y at *
+      have at' : ∀ {s f : UInt64} {b c : List UInt8}, Seg y s f (b ++ c) → ∀ m : UInt64, m.toNat = s.toNat + b.length → Seg y s m b ∧ Seg y m f c := by
+        intro s f b c h m e; obtain ⟨k, k1, k2⟩ := h.append
+        have : k = m := UInt64.toNat_inj.1 (by have := k1.le; omega)
         subst this; exact ⟨k1, k2⟩
-      obtain ⟨P1, _⟩ := cut P pf pd; obtain ⟨Q1, Q2⟩ := cut Q qf (by omega)
-      rw [same_eq (len' p.flatten) _ _ _ _ _ _ P1 Q1 P1.fuel]
+      obtain ⟨P, Q⟩ := at' (Y.of_eq hy.symm) d (by rw [d1, pl]; simp)
+      obtain ⟨P1, _⟩ := at' (P.of_eq pf) (d - 11) (by rw [e, pd]; simp)
+      obtain ⟨Q1, Q2⟩ := at' (Q.of_eq qf) (d + d - 11) (by rw [e2, qd, d1]; omega)
+      have l1 : (q.getLastD []).length = 11 := by have := congrArg List.length qf; rw [List.length_append] at this; omega
+      have en : len y = d + d := UInt64.toNat_inj.1 (by have := Q2.le; rw [d2]; omega)
+      rw [en] at Q2
+      rw [same_part (len' y) _ _ _ d _ _ _ _ P1 Q1 (by simp) (by omega) P1.fuel]
       by_cases same : p.dropLast = q.dropLast
       · rw [if_neg (by simp [same]), if_pos same, copied _ _ _ _ _ _ P P.fuel, copied _ _ _ _ _ _ Q2 Q2.fuel, head_eq _ _ _ (by omega) (by decide), w1]
-        have l1 : (q.getLastD []).length = 11 := by have := congrArg List.length qf; rw [List.length_append] at this; omega
         simp only [answer, block, List.length_cons, List.length_append, l1, pl, List.append_assoc, List.singleton_append, List.append_nil]
         rw [show 1 + 11 * p.length + (11 : UInt64).toNat = 11 * p.length + 11 + 1 by simp; omega]; rfl
       · rw [if_pos (by simp only [ne_eq, decide_eq_true_eq]; exact fun e => same (flat_inj _ _ p4 q4 (by simp [n]) e)), if_neg same]; exact no_eq 12
@@ -296,11 +302,11 @@ theorem first_word {i : UInt64} {w r : List UInt8} (h : Seg x i (len x) (w ++ 0 
 theorem outs {k : Nat} (hk : k < 256) {b d : List UInt8} : rd (answer k b d) 0 = UInt64.ofNat k := by
   unfold answer num rd; simp; apply UInt64.toNat_inj.1; simp; omega
 /-- **nano = Lean**: the program gives the operation that is meant, or the reason why it is unclear -/
-theorem wanted_eq (old : List UInt8) (c : Cmd) (l : List _root_.Text) (hl : ∀ w ∈ l, 0 ∉ w) (hx : (lineIn c.byte l).length < 2 ^ 20) : Wanted.m (lineIn c.byte l) = outOf c (wanted old c l) := by
+theorem wanted_eq (old : List UInt8) (c : Cmd) (l : List _root_.Text) (hl : ∀ w ∈ l, 0 ∉ w) (hx : (lineIn c.byte l).length < 2 ^ 20) : Wanted.wanted (lineIn c.byte l) = outOf c (wanted old c l) := by
   generalize ex : lineIn c.byte l = x at *
   have A := Seg.all x (by omega); have A' := A.of_eq ex.symm; unfold lineIn at A'
   obtain ⟨_, r0, B, _⟩ := A'.cons; rw [UInt64.zero_add] at B
-  unfold Wanted.m; dsimp only; rw [r0]
+  unfold Wanted.wanted; dsimp only; rw [r0]
   cases l with
   | nil =>
     have : len x ≤ 1 := by have := B.le; rw [UInt64.le_iff_toNat_le]; simp at this; simp; omega
@@ -336,45 +342,45 @@ theorem wanted_eq (old : List UInt8) (c : Cmd) (l : List _root_.Text) (hl : ∀ 
         simp [answer, oneOut]
     cases c with
     | save =>
-      rw [show Cmd.save.byte.toUInt64 = 0 from rfl]
+      rw [show Cmd.save.byte.toUInt64 - 16 = 0 from rfl]
       simp only [show (((0 : UInt64) ≤ 1) = True) by simp, show ((0 : UInt64) == 3) = false by decide, show ((0 : UInt64) == 7) = false by decide, show ((0 : UInt64) == 10) = false by decide, show ((0 : UInt64) == 9) = false by decide, show ((0 : UInt64) == 8) = false by decide, show ((0 : UInt64) == 6) = false by decide, show ((0 : UInt64) == 4) = false by decide, show ((0 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if (rd (Wanted.one x 0 1 1 j) 0 == 0) = true then Wanted.line (len' x) x (j + 1) (len x) (Wanted.one x 0 1 1 j) else Wanted.one x 0 1 1 j) = _
       rw [saves 0 (by decide)]; simp only [wanted]; cases pathOf true w <;> rfl
     | add =>
-      rw [show Cmd.add.byte.toUInt64 = 1 from rfl]
+      rw [show Cmd.add.byte.toUInt64 - 16 = 1 from rfl]
       simp only [show (((1 : UInt64) ≤ 1) = True) by simp, show ((1 : UInt64) == 3) = false by decide, show ((1 : UInt64) == 7) = false by decide, show ((1 : UInt64) == 10) = false by decide, show ((1 : UInt64) == 9) = false by decide, show ((1 : UInt64) == 8) = false by decide, show ((1 : UInt64) == 6) = false by decide, show ((1 : UInt64) == 4) = false by decide, show ((1 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if (rd (Wanted.one x 1 1 1 j) 0 == 1) = true then Wanted.line (len' x) x (j + 1) (len x) (Wanted.one x 1 1 1 j) else Wanted.one x 1 1 1 j) = _
       rw [saves 1 (by decide)]; simp only [wanted]; cases pathOf true w <;> rfl
     | rm =>
-      rw [show Cmd.rm.byte.toUInt64 = 2 from rfl]
+      rw [show Cmd.rm.byte.toUInt64 - 16 = 2 from rfl]
       simp only [show (((2 : UInt64) ≤ 1) = False) by simp, show ((2 : UInt64) == 3) = false by decide, show ((2 : UInt64) == 7) = false by decide, show ((2 : UInt64) == 10) = false by decide, show ((2 : UInt64) == 9) = false by decide, show ((2 : UInt64) == 8) = false by decide, show ((2 : UInt64) == 6) = false by decide, show ((2 : UInt64) == 4) = false by decide, show ((2 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if j + 1 < len x then Wanted.no 13 else Wanted.one x 2 1 1 j) = _
       cases l with
       | nil => rw [if_neg (by rw [more]; simp), O1]; simp only [wanted]; cases pathOf true w <;> rfl
       | cons v l => rw [if_pos (more.2 (by simp))]; exact no_eq 13
     | mkdir =>
-      rw [show Cmd.mkdir.byte.toUInt64 = 4 from rfl]
+      rw [show Cmd.mkdir.byte.toUInt64 - 16 = 4 from rfl]
       simp only [show (((4 : UInt64) ≤ 1) = False) by simp, show ((4 : UInt64) == 3) = false by decide, show ((4 : UInt64) == 7) = false by decide, show ((4 : UInt64) == 10) = false by decide, show ((4 : UInt64) == 9) = false by decide, show ((4 : UInt64) == 8) = false by decide, show ((4 : UInt64) == 6) = false by decide, show ((4 : UInt64) == 4) = true by decide, show ((4 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if j + 1 < len x then Wanted.no 13 else Wanted.one x 4 0 1 j) = _
       cases l with
       | nil => rw [if_neg (by rw [more]; simp), O0]; simp only [wanted]; cases pathOf false w <;> rfl
       | cons v l => rw [if_pos (more.2 (by simp))]; exact no_eq 13
     | rmdir =>
-      rw [show Cmd.rmdir.byte.toUInt64 = 5 from rfl]
+      rw [show Cmd.rmdir.byte.toUInt64 - 16 = 5 from rfl]
       simp only [show (((5 : UInt64) ≤ 1) = False) by simp, show ((5 : UInt64) == 3) = false by decide, show ((5 : UInt64) == 7) = false by decide, show ((5 : UInt64) == 10) = false by decide, show ((5 : UInt64) == 9) = false by decide, show ((5 : UInt64) == 8) = false by decide, show ((5 : UInt64) == 6) = false by decide, show ((5 : UInt64) == 4) = false by decide, show ((5 : UInt64) == 5) = true by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if j + 1 < len x then Wanted.no 13 else Wanted.one x 5 0 1 j) = _
       cases l with
       | nil => rw [if_neg (by rw [more]; simp), O0]; simp only [wanted]; cases pathOf false w <;> rfl
       | cons v l => rw [if_pos (more.2 (by simp))]; exact no_eq 13
     | touch =>
-      rw [show Cmd.touch.byte.toUInt64 = 6 from rfl]
+      rw [show Cmd.touch.byte.toUInt64 - 16 = 6 from rfl]
       simp only [show (((6 : UInt64) ≤ 1) = False) by simp, show ((6 : UInt64) == 3) = false by decide, show ((6 : UInt64) == 7) = false by decide, show ((6 : UInt64) == 10) = false by decide, show ((6 : UInt64) == 9) = false by decide, show ((6 : UInt64) == 8) = false by decide, show ((6 : UInt64) == 6) = true by decide, show ((6 : UInt64) == 4) = false by decide, show ((6 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if j + 1 < len x then Wanted.no 13 else Wanted.one x 1 1 1 j) = _
       cases l with
       | nil => rw [if_neg (by rw [more]; simp), O1]; simp only [wanted]; cases pathOf true w <;> rfl
       | cons v l => rw [if_pos (more.2 (by simp))]; exact no_eq 13
     | mv =>
-      rw [show Cmd.mv.byte.toUInt64 = 3 from rfl]
+      rw [show Cmd.mv.byte.toUInt64 - 16 = 3 from rfl]
       simp only [show (((3 : UInt64) ≤ 1) = False) by simp, show ((3 : UInt64) == 3) = true by decide, show ((3 : UInt64) == 7) = false by decide, show ((3 : UInt64) == 10) = false by decide, show ((3 : UInt64) == 9) = false by decide, show ((3 : UInt64) == 8) = false by decide, show ((3 : UInt64) == 6) = false by decide, show ((3 : UInt64) == 4) = false by decide, show ((3 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if len x ≤ j + 1 then Wanted.no 10 else if Path.upto (len' x) x 0 (j + 1) (len x) + 1 < len x then Wanted.no 13 else Wanted.two x 1 j (j + 1) (Path.upto (len' x) x 0 (j + 1) (len x))) = _
       cases l with
@@ -393,7 +399,7 @@ theorem wanted_eq (old : List UInt8) (c : Cmd) (l : List _root_.Text) (hl : ∀ 
             | ok q => simp only [bind, Except.bind]; split <;> rfl
         | cons _ _ => rw [if_pos (Z.pos (by simp))]; exact no_eq 13
     | cp =>
-      rw [show Cmd.cp.byte.toUInt64 = 7 from rfl]
+      rw [show Cmd.cp.byte.toUInt64 - 16 = 7 from rfl]
       simp only [show (((7 : UInt64) ≤ 1) = False) by simp, show ((7 : UInt64) == 3) = false by decide, show ((7 : UInt64) == 7) = true by decide, show ((7 : UInt64) == 10) = false by decide, show ((7 : UInt64) == 9) = false by decide, show ((7 : UInt64) == 8) = false by decide, show ((7 : UInt64) == 6) = false by decide, show ((7 : UInt64) == 4) = false by decide, show ((7 : UInt64) == 5) = false by decide, Bool.or_false, Bool.or_true, Bool.true_or, Bool.false_or, Bool.false_eq_true, if_false, if_true]
       show (if len x ≤ j + 1 then Wanted.no 10 else if Path.upto (len' x) x 0 (j + 1) (len x) + 1 < len x then Wanted.no 13 else Wanted.one x 6 1 (j + 1) (Path.upto (len' x) x 0 (j + 1) (len x))) = _
       cases l with

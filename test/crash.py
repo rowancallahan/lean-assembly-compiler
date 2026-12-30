@@ -306,6 +306,11 @@ def edges(path):      # the largest file, the longest directory: 65536 places, a
         if "PROC" in os.environ:      # a disk that does not say when a block is written: nothing is written there
             open(T + "/i", "wb").write(base(1, 1024)); open(T + "/d", "wb").write(b"x\n"); r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{o} {T}/i A {a} {T}/o{i}\n" for i, (o, a) in enumerate([("write", T + "/d"), ("append", T + "/d"), ("delete", "-"), ("rename", "B"), ("mkdir", "-"), ("rmdir", "-")])), capture_output=True, text=True, env=os.environ | {"NOFLUSH": "1"})
             assert r.stdout == "noflush\n" * 6 and not any(os.path.getsize(f"{T}/o{i}") for i in range(6)), ("a disk without flush", r)
+            # lines that mean nothing: nothing is changed. `K` followed by 256 names was once taken for K, because their number was one byte
+            d = base(1, 1024); f = Fat(d); d[f.at(2):f.at(2) + 32] = b"K          \x20" + bytes(20); open(T + "/i", "wb").write(d); long = lambda n: "K" + "/A" * n
+            odd = [(f"{o} {T}/i {p} {a}", w) for o in ("delete", "rmdir", "mkdir", "touch", "cat", "ls") for p, a, w in (("K", "B", "many"), (long(255), "-", "deep"), (long(256), "-", "deep"), ("2:K", "-", "illegal"), ("!", "-", "missing" if o != "ls" else "ok"))] + [(f"{o} {T}/i {p} {a}", w) for o in ("rename", "cp") for p, a, w in (("K", "!", "missing"), ("K", long(256), "deep"), (long(256), "K", "deep"), ("!", "!", "missing"))]
+            r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{l} {T}/o{i}\n" for i, (l, _) in enumerate(odd)), capture_output=True, text=True); assert r.returncode == 0 and r.stdout.split() == [w for _, w in odd] and not any(os.path.getsize(f"{T}/o{i}") for i, (l, w) in enumerate(odd) if w != "ok"), ("lines that mean nothing", [(a[0][:90], a[1], b) for a, b in zip(odd, r.stdout.split()) if a[1] != b], r.stderr[-300:])
+            open(T + "/i", "wb").write(base(1, 1024))
             # each request for the disk fails once, in each operation; the host knows the right answer
             def lay(op, name, data):
                 open(T + "/d", "wb").write(data); r = subprocess.run([path], input=f"{op} {T}/i {name} {T}/d {T}/o\n", capture_output=True, text=True); assert r.stdout == "ok\n", r; o = open(T + "/o", "rb").read(); x = bytearray(open(T + "/i", "rb").read()); i = 0

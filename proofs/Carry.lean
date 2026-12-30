@@ -63,6 +63,8 @@ structure Reply (E : Env) (log : List Order) (c : Cpu) (a : Ask) (c' : Cpu) : Pr
   read : ∀ b, a = .read b → But c.mem c'.mem (c.reg 6).toNat 512 ∧ (c'.reg 0 = 0 → slice c'.mem (c.reg 6).toNat 512 = done E.disk log b)
   other : (∀ b, a ≠ .read b) → c'.mem = c.mem
 /-! ## A run -/
+/-- where the nano program comes back to: in a round, and with what is wanted -/
+def Backs (n : Nat) : Prop := n = Rounds.back ∨ n = 41
 /-- the code to come, registers and memory; the orders that were given and answered with 0; was there another answer; how many runs of the nano program are looked at -/
 structure World where
   code : List Ins
@@ -80,8 +82,8 @@ inductive Leads (E : Env) (Good : List Order → Prop) (Q : World → Prop) : Wo
   | ask {l c o k r n a} : c.reg r = E.gate → c.reg 15 = place n → isPlace n → Asks E c a → Good (o ++ a.orders) →
       (∀ c', Reply E o c a c' → Leads E Good Q ⟨behind n, c', if c'.reg 0 = 0 then o ++ a.orders else o, c'.reg 0 ≠ 0, k⟩) → Leads E Good Q ⟨.jr r :: l, c, o, false, k⟩
   | last {l c o f r} : c.reg r = E.nano → Leads E Good Q ⟨.jr r :: l, c, o, f, 0⟩
-  | run {l c o f k r n} : c.reg r = E.nano → n ≤ 1048576 → c.reg 7 = UInt64.ofNat Rounds.INPUT → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat Rounds.WORK → c.reg 4 = UInt64.ofNat Rounds.TOP → c.reg 8 = UInt64.ofNat Rounds.OUTPUT → c.reg 15 = place Rounds.back →
-      (∀ c', Gave (E.prog (slice c.mem Rounds.INPUT n)) Rounds.OUTPUT c.mem c' → Leads E Good Q ⟨behind Rounds.back, c', o, f, k⟩) → Leads E Good Q ⟨.jr r :: l, c, o, f, k + 1⟩
+  | run {l c o f k r n b} : Backs b → c.reg r = E.nano → n ≤ 1048576 → c.reg 7 = UInt64.ofNat Rounds.INPUT → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat Rounds.WORK → c.reg 4 = UInt64.ofNat Rounds.TOP → c.reg 8 = UInt64.ofNat Rounds.OUTPUT → c.reg 15 = place b →
+      (∀ c', Gave (E.prog (slice c.mem Rounds.INPUT n)) Rounds.OUTPUT c.mem c' → Leads E Good Q ⟨behind b, c', o, f, k⟩) → Leads E Good Q ⟨.jr r :: l, c, o, f, k + 1⟩
 /-! ## Walking through it, as in proofs/Pieces.lean -/
 variable {E : Env} {Good : List Order → Prop} {Q : World → Prop}
 def Does (E : Env) (Good : List Order → Prop) (Q : World → Prop) (rest : List Ins) (o : List Order) (f : Bool) (k : Nat) : Out → Prop
@@ -113,14 +115,14 @@ theorem at_copy : behind Rounds.copy = copyCode ++ (behind Rounds.copy).drop cop
 theorem at_32 : behind 32 = [.jr 15] ++ (behind 32).drop 1 := by decide +kernel
 /-- registers 0, 1, 6 and 7 may differ -/
 def Like (c c' : Cpu) : Prop := ∀ i, i ≠ 0 → i ≠ 1 → i ≠ 6 → i ≠ 7 → c'.reg i = c.reg i
-theorem copy_ok {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (hx : (c.reg 6).toNat = x) (hy : (c.reg 7).toNat = y) (hn : (c.reg 1).toNat = n) (r : can x n) (w : can y n) (d : y ≤ x ∨ x + n ≤ y ∨ y + n ≤ x)
-    (go : ∀ c', Like c c' → c'.mem = write c.mem y (slice c.mem x n) → (c'.reg 7).toNat = y + n → Leads E Good Q ⟨behind L, c', o, f, k⟩) : Leads E Good Q ⟨behind Rounds.copy, c, o, f, k⟩ := by
+theorem copy_both {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (hx : (c.reg 6).toNat = x) (hy : (c.reg 7).toNat = y) (hn : (c.reg 1).toNat = n) (r : can x n) (w : can y n) (d : y ≤ x ∨ x + n ≤ y ∨ y + n ≤ x)
+    (go : ∀ c', Like c c' → c'.mem = write c.mem y (slice c.mem x n) → (c'.reg 7).toNat = y + n → (c'.reg 6).toNat = x + n → Leads E Good Q ⟨behind L, c', o, f, k⟩) : Leads E Good Q ⟨behind Rounds.copy, c, o, f, k⟩ := by
   induction n generalizing x y c with
   | zero =>
     have e : c.reg 1 = 0 := UInt64.toNat_inj.1 hn
     rw [at_copy]; apply does; unfold copyCode; steps [e]
     refine ⟨by decide +kernel, ?_⟩; rw [at_32]; apply does; steps []
-    exact .back h15 hL (go _ (fun _ _ _ _ _ => rfl) (by show c.mem = _; simp [slice, write_nil]) (by simpa using hy))
+    exact .back h15 hL (go _ (fun _ _ _ _ _ => rfl) (by show c.mem = _; simp [slice, write_nil]) (by simpa using hy) (by simpa using hx))
   | succ n ih =>
     have e : c.reg 1 ≠ 0 := fun e => by rw [e] at hn; simp at hn
     rw [at_copy]; apply does; unfold copyCode; unfold can at r w
@@ -132,7 +134,10 @@ theorem copy_ok {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (h
     refine ⟨by decide +kernel, ?_⟩
     refine ih (x := x + 1) (y := y + 1) (by exact h15) (add_nat hx 1 (by simp; omega)) (add_nat hy 1 (by simp; omega)) ?_ (by unfold can; omega) (by unfold can; omega) (by omega) ?_
     · show (c.reg 1 + 18446744073709551615).toNat = n; rw [UInt64.toNat_add, hn]; simp only [UInt64.reduceToNat]; omega
-    · intro c' l m z; refine go c' (fun i a b c' d => by rw [l i a b c' d]; simp [a, b, c', d]) ?_ (by omega)
+    · intro c' l m z z'; refine go c' (fun i a b c' d => by rw [l i a b c' d]; simp [a, b, c', d]) ?_ (by omega) (by omega)
       rw [m]; simp only
       rw [slice_other _ _ _ _ _ (by simp only [List.length_cons, List.length_nil]; omega), Nat.add_comm n 1, slice_append, slice_one, ← write_append]; rfl
+theorem copy_ok {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (hx : (c.reg 6).toNat = x) (hy : (c.reg 7).toNat = y) (hn : (c.reg 1).toNat = n) (r : can x n) (w : can y n) (d : y ≤ x ∨ x + n ≤ y ∨ y + n ≤ x)
+    (go : ∀ c', Like c c' → c'.mem = write c.mem y (slice c.mem x n) → (c'.reg 7).toNat = y + n → Leads E Good Q ⟨behind L, c', o, f, k⟩) : Leads E Good Q ⟨behind Rounds.copy, c, o, f, k⟩ :=
+  copy_both h15 hL hx hy hn r w d fun c' l m z _ => go c' l m z
 end Carry

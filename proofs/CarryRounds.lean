@@ -37,7 +37,7 @@ theorem rounds_ok (k : Nat) : ∀ {c x q}, Sure E data T x → Home E data op c.
     have now : Fine T [] := .inl rfl
     rw [at_round]; apply does; unfold startCode; steps [a]
     have n6 : (c.reg 12 - 2185232384).toNat = q - 2185232384 := by rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, h12]; exact q1), h12]; rfl
-    refine .run (n := q - 2185232384) (by simp) (by omega) (by simp; rfl) (by simp only [Nat.reduceEqDiff, reduceIte]; exact ofNat_nat _ _ n6) (by simp; rfl) (by simp; rfl) (by simp; rfl) (by simp) fun c' R => ?_
+    refine .run (n := q - 2185232384) (.inl rfl) (by simp) (by omega) (by simp; rfl) (by simp only [Nat.reduceEqDiff, reduceIte]; exact ofNat_nat _ _ n6) (by simp; rfl) (by simp; rfl) (by simp; rfl) (by simp) fun c' R => ?_
     simp only [Rounds.INPUT, Rounds.OUTPUT] at R; rw [sl] at R
     rw [at_back]; apply does; unfold gotCode
     cases hp : E.prog x with

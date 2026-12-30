@@ -207,9 +207,9 @@ def good : Nat → List UInt8 → UInt64 → UInt64 → UInt64
     let a := rd x p;
     if a == 32 then good n x (p + 1) 1 else
     if w == 1 then 0 else if ltr a == 1 then good n x (p + 1) 0 else 0
-def fine : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+def okay : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, p, e => 1
-  | n + 1, x, p, e => if p < e then (if rd x p == 32 then 0 else if good 8 x p 0 == 1 && good 3 x (p + 8) 0 == 1 then fine n x (p + 11) e else 0) else 1
+  | n + 1, x, p, e => if p < e then (if rd x p == 32 then 0 else if good 8 x p 0 == 1 && good 3 x (p + 8) 0 == 1 then okay n x (p + 11) e else 0) else 1
 /- ---- the last round -/
 -- take k free clusters from c on; p: the one before in this chain, or 0; w: the first is for the directory. A word of the buffer: 8 * number + 5: this number goes into the table; + 6: the same, but later; 4: becomes free, later
 def take : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
@@ -421,7 +421,7 @@ def tree (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
   let d := plan 2048 x f (512 / bget b 4) (bset b 0 3);
   let l := bsize d - 64 - bget d 9;
   if bget d 40 == 1 then stop 1 else
-  if l == 0 then (if g x 3 == 0 then stop 3 else if fine 256 x 256 (bat x) == 0 then stop 3 else look x f 0 (g x 10) d)
+  if l == 0 then (if g x 3 == 0 then stop 3 else if okay 256 x 256 (bat x) == 0 then stop 3 else look x f 0 (g x 10) d)
   else out x l (bset d 15 l)
 -- the first sector
 def boot (x : List UInt8) : Bytes :=
@@ -458,6 +458,6 @@ def m (x : List UInt8) : List UInt8 :=
   else if r == 6 then
     let b := lefts 512 x 0 (512 * g x 4) (load x);
     if bget b 56 == 1 then stop 3 else if bget b 13 == 1 || bget b 12 == 0 then ask2 x b else more x f b
-  else if g x 47 == 2 || g x 47 == 3 || g x 47 == 5 then gone x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
+  else if r != 5 then wanted x else if g x 47 == 2 || g x 47 == 3 || g x 47 == 5 then gone x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
   if g x 47 == 1 && wants x == need (g x 22) (g x 4) then fits x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
   last x f (wants x + g x 17) (zeros 65536 (g x 9) (nums 64 x 0 bnew))
