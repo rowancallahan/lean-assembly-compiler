@@ -33,7 +33,12 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 1 11 192, 
   ("sys: a process runs with the page tables of the next one", (S, "rcd x 9 (pRC x i) (tAB x i) 0 o", "rcd x 9 (pRC x i) (tAB x (i + 1)) 0 o")),
   ("sys: one record more, behind the order to run `sys`", (S, "run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o)))", "cp x a 512 n (run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))))")),
   ("sys: zeros whose length is no multiple of 8", (S, "zer x 0x1308000 0x30110", "zer x 0x1308000 0x3010F")),
-  ("sys: 13 goes beyond the window of BOSS", (S, "0x9000 4096", "0x9000 8192"))]
+  ("sys: 13 goes beyond the window of BOSS", (S, "0x9000 4096", "0x9000 8192")),
+  ("letters: `8-20` is one block too short", (S, "then ends x p - a + 1 else 0", "then ends x p - a else 0")),
+  ("letters: `20-8` is not refused", (S, " && a ≤ ends x p && ends x p ≤ g x 10", " && ends x p ≤ g x 10")),
+  ("letters: a range beyond the end of the disk", (S, " && ends x p ≤ g x 10 then", " then")),
+  ("letters: a partition beyond the end of the disk", (S, " && a + l4 x (pt x (rd x p - 48) + 12) ≤ g x 10 + 1 then", " then")),
+  ("letters: a ninth right", (S, "z == 0 || k == 8 then", "z == 0 || k == 9 then"))]
 def place(s, name, f, old, new):
     assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
 def one(i):
@@ -47,7 +52,7 @@ def one(i):
     real = [h for h in dict.fromkeys(hit) if not re.match(r"\w+\.(at_|open_)", h)]
     return bool(real), f"{'ok   noticed' if real else 'BAD  NOT NOTICED'}: {name}   {', '.join(real[:4]) if real else 'only: ' + ', '.join(hit[:4])}"
 if __name__ == "__main__":
-    assert O != W and os.path.exists(O + "/March.olean"), "check.sh LEANDIR first"; os.makedirs(W)
+    assert O != W and os.path.exists(O + "/Letters.olean"), "check.sh LEANDIR first"; os.makedirs(W)
     for name, *places in L:      # each has its place, before the first one runs
         for f, old, new in places: place(open(f"{O}/{f}.lean").read(), name, f, old, new)
     only = [int(a) for a in sys.argv[3:]] or range(len(L)); bad = 0

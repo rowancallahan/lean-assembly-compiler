@@ -1,0 +1,67 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+import Sandbox
+/-! # What a typed line means: `r:3 w:8-20 NAME WORDS`
+First the rights, one word each, in any order: `r:` to read, `w:` to write; then the name of the program; what follows is for the program. Behind `r:` or `w:` stands `8-20`, the blocks 8 to 20, both with them; or one digit, 1 to 4: all blocks of this partition.
+That sys.lean reads it so is proved in proofs/Letters.lean. -/
+namespace Sandbox
+abbrev Word := List UInt8
+/-- what the disk says: where its partitions lie (by their numbers, 1 to 4), and its last block -/
+structure Layout where
+  part : Nat → Space
+  last : Nat
+def digit (c : UInt8) : Prop := (48 ≤ c) ∧ (c ≤ 57)
+instance (c : UInt8) : Decidable (digit c) := inferInstanceAs (Decidable (_ ∧ _))
+def value (w : Word) : Nat := w.foldl (fun a c => a * 10 + (c.toNat - 48)) 0
+/-- 1 to 12 digits, and nothing else -/
+def number (w : Word) : Option Nat := if (w ≠ []) ∧ (w.length ≤ 12) ∧ (∀ c ∈ w, digit c) then some (value w) else none
+/-- the blocks that `8-20` or `3` names; `none`: refused. The first block must not lie behind the last one, nor the last one behind the end of the disk; a partition must have a block, and end on the disk. The kind that the table gives for a partition is not looked at -/
+def blocks (l : Layout) (w : Word) : Option Space :=
+  match w.dropWhile (· ≠ 45) with      -- 45: `-`; what stands before the first one, and behind it
+  | [] => do
+    let n ← number w
+    if (w.length = 1) ∧ (1 ≤ n) ∧ (n ≤ 4) ∧ (0 < (l.part n).count) ∧ ((l.part n).first + (l.part n).count ≤ l.last + 1) then some (l.part n) else none
+  | _ :: b => do
+    let i ← number (w.takeWhile (· ≠ 45))
+    let j ← number b
+    if (i ≤ j) ∧ (j ≤ l.last) then some ⟨i, j - i + 1⟩ else none
+/-- a word speaks of a right if its second letter is `:` -/
+def ofRight : Word → Bool
+  | _ :: c :: _ => c == 58
+  | _ => false
+/-- the rights at the beginning of a line, added to `k`, and the words behind them; `none`: one of them is refused. At most 8 of each -/
+def rights (l : Layout) : List Word → Rights → Option (Rights × List Word)
+  | w :: ws, k =>
+    if ofRight w then
+      match blocks l (w.drop 2) with
+      | none => none
+      | some s =>
+        if (w.head? = some 114) ∧ (k.read.length < 8) then rights l ws ⟨k.read ++ [s], k.write⟩ else      -- 114: `r`
+        if (w.head? = some 119) ∧ (k.write.length < 8) then rights l ws ⟨k.read, k.write ++ [s]⟩ else none      -- 119: `w`
+    else some (k, w :: ws)
+  | [], k => some (k, [])
+/-- letters, figures, `_` and `-` -/
+def letter (c : UInt8) : Prop := ((97 ≤ c) ∧ (c ≤ 122)) ∨ ((65 ≤ c) ∧ (c ≤ 90)) ∨ (digit c) ∨ (c = 95) ∨ (c = 45)
+instance (c : UInt8) : Decidable (letter c) := inferInstanceAs (Decidable (_ ∨ _))
+/-- the name of a program: 1 to 8 letters; or these, a dot, and 1 to 3 more -/
+def name (w : Word) : Prop :=
+  let a := w.takeWhile (· ≠ 46)      -- 46: `.`
+  (a ≠ []) ∧ (a.length ≤ 8) ∧ (∀ c ∈ a, letter c) ∧
+  (match w.dropWhile (· ≠ 46) with
+    | [] => True
+    | _ :: b => (b ≠ []) ∧ (b.length ≤ 3) ∧ (∀ c ∈ b, letter c))
+instance (w : Word) : Decidable (name w) := by unfold name; dsimp only; split <;> infer_instance
+inductive Meaning where
+  | badRight      -- the sentence about `r:` and `w:`
+  | badName       -- the sentence about names
+  | runs (k : Rights) (name : Word) (input : List Word)
+/-- **what the words of a line mean**, before the limits of the disk are looked at -/
+def meaning (l : Layout) (ws : List Word) : Meaning :=
+  match rights l ws ⟨[], []⟩ with
+  | none => .badRight
+  | some (_, []) => .badName
+  | some (k, w :: ws) => if name w then .runs k w ws else .badName
+/-- where a partition lies, as an old partition table (MBR) in block 0 of the disk says -/
+def table (b : Block) (k : Nat) : Space :=
+  let n := fun i => (b.getD i 0).toNat + 256 * (b.getD (i + 1) 0).toNat + 65536 * (b.getD (i + 2) 0).toNat + 16777216 * (b.getD (i + 3) 0).toNat
+  ⟨n (446 + 16 * (k - 1) + 8), n (446 + 16 * (k - 1) + 12)⟩
+end Sandbox
