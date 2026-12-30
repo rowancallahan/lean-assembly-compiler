@@ -63,6 +63,14 @@ theorem Here.parts (H : Here n D V d t mine l) {P old Q} (e : (ends D V mine).fi
   all_goals have cnt := List.nodup_iff_count.1 (H.single.sublist s) a
   · simp only [List.count_append, List.flatten_append] at cnt ⊢; omega
   · have := List.count_pos_iff.2 m; have := List.count_pos_iff.2 q; simp only [List.count_append, List.flatten_append] at *; omega
+/-- the clusters of a file: in use, each once, not those of the directory -/
+theorem Here.old (H : Here n D V d t mine l) (W : Found D V mine a X Y p) (ha : a ∉ dots) {old} (ho : own D V (row D p) = some old) : old.Nodup ∧ old ⊆ l ∧ ∀ c ∈ old, c ∉ mine := by
+  obtain ⟨_, P, Q, e, _⟩ := H.in_place W ha (qs := []) (new := [0xE5]) (fun _ m => by simp at m) (fun _ m => by simp at m) (by simp) (gone_kind (by rw [H.row_len W.at_p]; omega)).1
+  rw [List.filter_cons_of_pos (counts_of W.listed (W.name ▸ ha))] at e; change _ = P ++ [row D p] ++ Q at e
+  obtain ⟨fO, _, _, o1, _, s, s', s2⟩ := H.parts e
+  have : fO = [old] := by simp [ho] at o1; exact o1.symm
+  subst this
+  exact ⟨by simpa using (List.nodup_append.1 s).1, fun c m => s' (by simp [m]), fun c m => s2 c (by simp [m])⟩
 theorem alone {P Q : List (List UInt8)} {e : List UInt8} (h : those a (P ++ [e] ++ Q) = [e]) (n : e.take 11 = a) : those a P = [] ∧ those a Q = [] := by
   rw [those_append, those_append, show those a [e] = [e] by simp [those, n]] at h
   have := congrArg List.length h; simp only [List.length_append, List.length_singleton] at this
