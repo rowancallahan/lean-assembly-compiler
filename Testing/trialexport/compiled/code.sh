@@ -1,16 +1,16 @@
 #!/bin/bash
-# TRIAL: code.sh riscv|arm|x86 USER.lean [OUTDIR]: for small programs (up to about 1,000 bytes of nano text): the theorem about the user's own `m` on the real machine model, about the
+# TRIAL: code.sh riscv|arm|x86 USER.lean [OUTDIR]: for small programs (up to about 600 bytes of nano text): the theorem about the user's own `m` on the real machine model, about the
 # literal bytes of OUTDIR/USER.bin. As ../join/join.sh, without its hypothesis `compiled`: Lean's kernel evaluates nano's compile function on the text
 # (README.md). Needs `lake build` in ../join/riscv, arm or x86. MAXKB: memory for the evaluation (default: 80 % of what is free). Exit 4: too big for it.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); [ $# -ge 2 ] || { echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2; }
 T=$1; U=$(readlink -f "$2"); N=$(basename "$U" .lean); O=${3:-$PWD/$N.$T}; mkdir -p "$O"; O=$(readlink -f "$O"); R=$H/../../..
 export ELAN_TOOLCHAIN=${ELAN_TOOLCHAIN:-$(cat "$H/../lean-toolchain")}   # in a folder without lean-toolchain elan would take the machine's default Lean, or none
-case $T in riscv) MODS="PT CE" CE=CE THM=NanoMain.C_correctLO COMP=compileC PER=11000;; arm) MODS="PT CE CE70 CEarm" CE=CEarm THM=Proven.Apc.Blocks.C_correct_native_release_armDM COMP=compileNano PER=12500;;
-  x86) MODS="PT CE CE70 CEx86" CE=CEx86 THM=X86K.C_correct_release_x86K COMP=X86K.compileNanoX86 PER=14500;; *) echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2;; esac
+case $T in riscv) MODS="PT CE" CE=CE THM=NanoMain.C_correctLO COMP=compileC PER=18500;; arm) MODS="PT CE CE70 CEarm" CE=CEarm THM=Proven.Apc.Blocks.C_correct_native_release_armDM COMP=compileNano PER=19000;;
+  x86) MODS="PT CE CE70 CEx86" CE=CEx86 THM=X86K.C_correct_release_x86K COMP=X86K.compileNanoX86 PER=22500;; *) echo "usage: code.sh riscv|arm|x86 USER.lean [OUTDIR]" >&2; exit 2;; esac
 # the text, the theorem for the compile function's result, the RISC-V file N.bin, which is run on 50 inputs
 NORUN= "$H/../join/join.sh" "$T" "$U" "$O" > "$O/join.out"
-B=$(stat -c %s "$O/$N.nano"); NEED=$((700000 + B * PER)); FREE=$(awk '/MemAvailable/ {print int($2 * 0.8)}' /proc/meminfo); MAX=${MAXKB:-$FREE}
+B=$(stat -c %s "$O/$N.nano"); NEED=$((300000 + B * PER)); FREE=$(awk '/MemAvailable/ {print int($2 * 0.8)}' /proc/meminfo); MAX=${MAXKB:-$FREE}
 if [ "$NEED" -gt "$MAX" ]; then
   echo "code.sh: $2 is too big: evaluating nano's compiler on its text ($B bytes) in Lean's kernel needs about $((NEED / 1000000)) GB, and $((MAX / 1000000)) GB may be used. join.sh gives the theorem with the hypothesis \`compiled\`" >&2; exit 4
 fi
