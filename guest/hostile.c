@@ -28,6 +28,20 @@ static void asks(void) {
   MORE("code that is not ours", q.code = (void *)0x100000); MORE("too much code", q.code = (void *)0x88000000; q.code_size = 0x1FF001); MORE("the sum gets small", q.code_size = ~0ull);
   say(bad ? "BAD\n" : "all refused\n"); finish(bad);
 }
+/* 16 MiB with `rep`, again and again, so that many interrupts come in the middle: then the counters, the other registers and each byte must be right */
+static unsigned char copy[1 << 24];
+static void rep(void) {
+  uint64_t n = sizeof copy; for (uint64_t i = 0; i < n; i++) OUTPUT[i] = (unsigned char)(i * 167 >> 7);
+  for (int k = 1; k <= 12; k++) {
+    uint64_t c = n - (uint64_t)k, s = (uint64_t)OUTPUT + (uint64_t)k, d = (uint64_t)copy, bad_ = 0;
+    __asm__ volatile("mov $0x1111, %%r8d\n mov $0x2222, %%r9d\n mov $0x3333, %%r15d\n movq %%r8, %%xmm5\n rep movsb\n movq %%xmm5, %%rax\n xor %%r8, %%rax\n mov %%rax, %3\n xor $0x1111, %%r8\n or %%r8, %3\n xor $0x2222, %%r9\n or %%r9, %3\n xor $0x3333, %%r15\n or %%r15, %3"
+      : "+c"(c), "+S"(s), "+D"(d), "=&b"(bad_) :: "rax", "r8", "r9", "r15", "xmm5", "memory", "cc");
+    must(c == 0 && bad_ == 0); must(s == (uint64_t)OUTPUT + n && d == (uint64_t)copy + n - (uint64_t)k); must(!memcmp(copy, OUTPUT + k, n - (uint64_t)k));
+    c = n; d = (uint64_t)copy + n - 1; __asm__ volatile("std\n rep stosb\n cld" : "+c"(c), "+D"(d) : "a"(k) : "memory", "cc");      /* from the end to the beginning */
+    must(c == 0 && d == (uint64_t)copy - 1); for (uint64_t i = 0; i < n; i++) must(copy[i] == k);
+  }
+  say("rep is right\n"); finish(0);
+}
 static uint64_t number(const char *s) { uint64_t n = 0; for (; *s; s++) { must(*s >= '0' && *s <= '9'); n = n * 10 + (uint64_t)(*s - '0'); } return n; }
 static volatile int more = 1;
 static int eat(int n) { volatile char b[4096]; b[0] = (char)n; return more ? eat(n + 1) + b[0] : 0; }
@@ -51,6 +65,13 @@ int main(int argc, char **argv) {
   IS("look") { say_number(*(volatile unsigned char *)n); say("\n"); }
   IS("poke") *(volatile unsigned char *)n = 0x90;
   IS("rights") ((volatile Rights *)RIGHTS)->writes = 8;
+  /* over the border of its memory with `rep`: 100 bytes are its own, the others are not */
+  uint64_t c = 200, s = (uint64_t)page, d = 0x8AC00000 - 100;
+  IS("repmovs") __asm__ volatile("rep movsb" : "+c"(c), "+S"(s), "+D"(d) :: "memory");
+  IS("repstos") __asm__ volatile("rep stosb" : "+c"(c), "+D"(d) : "a"(0x90) : "memory");
+  IS("repread") __asm__ volatile("rep movsb" : "+c"(c), "+S"(d), "+D"(s) :: "memory");
+  IS("repdown") { d = 0x80000000 + 99; __asm__ volatile("std\n rep stosb\n cld" : "+c"(c), "+D"(d) : "a"(0x90) : "memory", "cc"); }
+  IS("rep") rep();
   IS("data") { page[0] = 0xC3; ((void (*)(void))page)(); }      /* code in the work memory */
   IS("stack") say_number(eat(0));
   IS("loop") for (;;) __asm__ volatile("");

@@ -1,6 +1,8 @@
 # How to run a program made by another compiler
 Any raw machine code of 1 byte to 1 MiB runs in the sandbox; what it can do is limited by the rights that are typed, not by who made it. **Nothing in this folder is proved or trusted:** a mistake here breaks the program, not the system.
 
+![ordinary programs, and one that wants out](screen.png)
+
 1. Write `prog.c` with `#include "guest.h"` and an ordinary `main(argc, argv)`; `argv[1]` is the first typed word. In Rust: `#![no_std]`, see `count.rs`.
 2. `guest/build.sh PROG prog.c` (gcc), `CC=clang guest/build.sh PROG prog.c -mavx2`, or `guest/build.sh PROG prog.rs`. Out comes a raw file for address 0x80000000.
 3. Copy it into the first directory of partition 1, on another computer; the name has up to 8 letters. For an image: `mcopy -i IMAGE@@1M PROG ::/PROG`.
@@ -19,6 +21,6 @@ Any raw machine code of 1 byte to 1 MiB runs in the sandbox; what it can do is l
 
 **What does not work:** ELF files; a libc, files by name, `malloc`; more than 1 MiB of code and constants; threads, signals, `fork`; C++ constructors and thread variables (`guest.ld` refuses them); code made at run time (a JIT); reading the keyboard; a clock by request; the network; more than 10 seconds for one command. The typed line has at most 200 letters: a longer input must lie in blocks that the program may read, as for `r:2 TINY`.
 
-**What the theorems say of such a program.** They speak of all lists of bytes, so of these, too; what they rest on stands in `SANDBOX.md`. One gap concerns compilers: `Crossed` (`code/Crossing.lean`) does not speak of an interrupt in the middle of an instruction with `rep`. `build.sh` tells gcc to make none, and says it if there is one. The programs run with it as well; that is seen, not proved.
+**What the theorems say of such a program.** They speak of all lists of bytes, so of these, too; what they rest on, and which instructions the model of ring 3 knows, stands in `SANDBOX.md`. An interrupt or a fault in the middle of an instruction with `rep` is in it (`code/Rep.lean`).
 
-**The examples:** `hello.c`; `block.c` reads and writes a block; `tiny.c`, an interpreter for a small language, with functions, loops and a memory; `count.rs`; `hostile.c`, which wants out: blocks without a right, bad addresses, other requests, a program with more rights than its own, privileged instructions, `int n`, the address of the gate, code in the work memory, an endless loop. In QEMU each was refused or stopped, and the disk was as before.
+**The examples:** `hello.c`; `block.c` reads and writes a block; `tiny.c`, an interpreter for a small language, with functions, loops and a memory; `count.rs`; `hostile.c`, which wants out: blocks without a right, bad addresses, other requests, a program with more rights than its own, privileged instructions, `int n`, the address of the gate, code in the work memory, `rep movsb` over the border of its memory, an endless loop. In QEMU each was refused or stopped, and the disk was as before.

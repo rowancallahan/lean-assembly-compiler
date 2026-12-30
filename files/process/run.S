@@ -151,7 +151,7 @@ print:                              /* rsi bytes at rdi */
   sub r13, rsi
   jmp 1b
 2: ret
-/* ---- rcx bytes from rsi to rdi, which must not overlap; rsi and rdi are behind them at the end, rcx is 0, r9 is lost. No `rep movsb`: an interrupt can come in its middle, and the theorems (code/Crossing.lean) speak only of interrupts between two instructions; build.sh looks that there is none */
+/* ---- rcx bytes from rsi to rdi, which must not overlap; rsi and rdi are behind them at the end, rcx is 0, r9 is lost. No `rep movsb`: an interrupt can come in its middle; the theorems allow that now (code/Rep.lean), but it is simpler without; build.sh looks that there is none */
 copy:
   cmp rcx, 8
   jb 2f

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """test.py OUT: after sandbox/build.sh: the programs of this folder, made by gcc, by clang and by rustc, in the sandbox in QEMU. After each command the whole disk is compared with what it must be. Only disk images.
 UNPROVEN test glue."""
-import os, re, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); O = os.path.abspath(sys.argv[1]); sys.path.insert(0, H + "/../sandbox"); import disk, texts
 from machine import Machine
@@ -56,7 +56,9 @@ def hostile(t, c):
         g = [int(x, 16) for x in re.findall(r"0x([0-9a-f]{8})", b.m.monitor(f"xp /4wx {idt + 16 * 128:#x}"))]; gate = g[0] & 0xFFFF | g[1] & 0xFFFF0000 | g[2] << 32; assert len(g) == 4 and g[1] >> 8 & 0xFF == 0xEE, g      # a gate that ring 3 may call
         for a in (gate, gate + 1, idt, 0x100000, 0x7FFFFFF0, 0xFEE00000, 0): b.do(f"{e}jump {a}", T[12]); b.do(f"{e}look {a}", T[10]); b.do(f"{e}poke {a}", T[11])
         b.do(e + "sidt", re.compile("(sidt says .*\n)?(" + re.escape(T[12]) + "|" + re.escape(T[13]) + ")"))
-        b.do(f"{e}jump {1 << 63}", re.compile(re.escape(T[13]) + "|" + re.escape(T[12]))); b.do(f"{e}poke {0x80000000}", T[11]); b.do(f"{e}poke {0x81000000}", T[11]); b.do(e + "rights", T[11]); b.do(e + "data", T[12]); b.do(e + "stack", re.compile(re.escape(T[10]) + "|" + re.escape(T[11])))
+        b.do(f"{e}jump {1 << 63}", re.compile(re.escape(T[13]) + "|" + re.escape(T[12]))); b.do(f"{e}poke {0x80000000}", T[11]); b.do(f"{e}poke {0x81000000}", T[11]); b.do(e + "rights", T[11]); b.do(e + "data", T[12]); b.do(e + "repmovs", T[11]); b.do(e + "repstos", T[11]); b.do(e + "repread", T[10]); b.do(e + "repdown", T[11])
+        s = time.time(); b.do(e + "rep", "rep is right\n"); s = time.time() - s; assert s > 1, s; print(f"ok   {s:.1f} seconds in `rep` and the looks at what it did", flush=True)      # with a timer of 10 ms or so: some hundred interrupts
+        b.do(e + "stack", re.compile(re.escape(T[10]) + "|" + re.escape(T[11])))
         b.do(e + "loud", re.compile(r"\.+\n?" + re.escape(T[8]))); b.do(f"{c}hello again", "hello again\n42 8390656\n")
     finally: b.m.stop()
 with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(2) as p:

@@ -6,7 +6,7 @@ import Asking
 /-! # A command on files, on the machine: `sys`, the page tables and the process together -/
 namespace Joined
 open Proven.Top X86K Flat
-open Box.X64 (Fetch Choice cpuOf pcOf why go go_run Room Mine view view_get)
+open Box.X64 (Fetch Choice cpuOf pcOf why go go_run part once Room Mine view view_get)
 open Files (Order Cmd Op Stop done tree wanted)
 /-! ## The process, as the memory of `sys` shows it -/
 /-- where the process has data: the 16 MiB, the work memory; and what it may only read, the typed words and the 2 MiB with its code and its rights -/
@@ -184,6 +184,49 @@ theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {q : Bo
     obtain ⟨K2, u2, o2, H2, k2, G2⟩ := ih nt G1 H1 (by rw [k1.1]; exact R) h2
     exact ⟨K2, u2, o2, H2, k1.trans k2, G2⟩
 end
+theorem no_rep_w {op : Operation .W64} {n : Nat} {x : X86Dec} (h : x86W op n = some x) (o : once (.regular .W64 .W64 op) = none) : once x.instr = none := by
+  unfold x86W at h; injection h with h; rw [← h]; exact o
+theorem no_rep_alu {op : UInt8} {a b : Reg .W64} {o : Operation .W64} (h : x86Alu op a b = some o) : once (.regular .W64 .W64 o) = none := by
+  unfold x86Alu at h; repeat' split at h
+  all_goals first | (injection h with h; rw [← h]; rfl) | cases h
+theorem no_rep_2 {pc : Int64} {r : UInt8} {l : List UInt8} {x : X86Dec} (h : x86Decode.x86DecodeMem2 pc r l = some x) : once x.instr = none := by
+  unfold x86Decode.x86DecodeMem2 at h; dsimp only at h; repeat' split at h
+  all_goals first | exact no_rep_w h rfl | cases h
+theorem no_rep_m {pc : Int64} {r : UInt8} {l : List UInt8} {x : X86Dec} (h : x86Decode.x86DecodeMem pc r l = some x) : once x.instr = none := by
+  unfold x86Decode.x86DecodeMem at h; repeat' split at h
+  all_goals first | exact no_rep_2 h | exact no_rep_w h rfl | cases h
+/-- nano's decoder knows no instruction with `rep` -/
+theorem no_rep {pc : Int64} {l : List UInt8} {x : X86Dec} (h : x86Decode pc l = some x) : once x.instr = none := by
+  unfold x86Decode at h; dsimp only at h; repeat' split at h
+  all_goals first | exact no_rep_m h | exact no_rep_w h rfl | (rename_i a; exact no_rep_w h (no_rep_alu a)) | (injection h with h; rw [← h]; rfl) | cases h
+section
+variable {E : Carry.Env} {Good : List Order → Prop} {Q : X86KState → List Order → Bool → Prop} {P : List Order → Bool → Prop}
+/-- **no instruction of these programs is left half done**: until the process comes to `stop` it stands at one that nano's decoder reads, or at `int`; so an interrupt comes between two instructions. For programs with `rep` it can come in the middle of one, and `Crossed` says so -/
+theorem whole {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {q z : Box.X64.Sys} {c : Nat → Choice} {stop : UInt64} (hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = stop) (I : Ints fetch) {n k : Nat}
+    {K : X86KState} {u : Nat} {h : Nat → UInt64} (nc : ¬ Comes p.tables fetch c stop n z) (H : Here E Good Q P K u h) (hz : Flat.Held p K z) (R : Reads fetch K.code) (r : part p.tables fetch c n k z = some q) : go p.tables fetch c n z = some q := by
+  refine (Box.X64.part_whole r fun z1 h1 l i m f => ?_).2
+  obtain ⟨K1, u1, o1, H1, k1, G1⟩ := came hp g hQ I n nc H hz R h1
+  have seen : ∀ (a : UInt64) (b : UInt8), K1.code a = some b → (view z1.real p.tables)[a.toBitVec]? = some b := fun a b y => by
+    obtain ⟨g', g1, g2, _, g4⟩ := H1.code a b y
+    rw [view_get, Box.box_tables p hp g _ H1.tables _ (BitVec.isLt _), show a.toBitVec.toNat = a.toNat from rfl, g1]; simp only [g2, if_true, g4]
+  obtain ⟨k', lk, os, f0, G, _⟩ := G1 1 o1 (fun j _ => by rw [Nat.zero_add])
+  cases e : x86KStep (tuned K1 o1 u1) with
+  | none =>
+    exfalso
+    rcases goes_stuck G (by omega) e with q | ⟨_, pc, int, _⟩
+    · exact nc (.last h1 (by unfold at_; rw [← H1.pc]; exact hQ (tuned K1 o1 u1) _ _ q))
+    · have c0 := int 0 (by decide)
+      have pc' : UInt64.ofBitVec K1.core.pc.toBitVec = E.gate := pc
+      have := seen _ _ c0; rw [show E.gate + (0 : Nat).toUInt64 = UInt64.ofBitVec K1.core.pc.toBitVec by rw [pc']; exact UInt64.add_zero _, show (UInt64.ofBitVec K1.core.pc.toBitVec).toBitVec = z1.pc.toBitVec by rw [H1.pc]] at this
+      rw [I _ _ this] at f; cases f
+  | some t =>
+    unfold x86KStep tuned at e; dsimp only at e
+    cases d : x86Decode K1.core.pc (x86Fetch K1.code (UInt64.ofBitVec K1.core.pc.toBitVec)) with
+    | none => rw [d] at e; cases e
+    | some x =>
+      have := R (view z1.real p.tables) K1.core.pc x (fun a b y => seen a b (by rw [k1.1]; exact y)) (by rw [← k1.1]; exact d)
+      rw [H1.pc, f] at this; injection this with this; injection this with _ this; injection this with this _; rw [this]; exact no_rep d
+end
 /-! ## An answer of `sys` is an answer of `serve` -/
 theorem reg_at {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) {k : Nat} (hk : k < 16) : ((Carry.cpuOf K).reg k).toNat = Sys.kept m 0 k := by
   have e : (Carry.cpuOf K).reg k = Box.X64.reg m (Sys.PRC 0) k := by
@@ -321,15 +364,16 @@ theorem int_here {p : Box.Places} (hp : Room p) (g : p.Good) {K : X86KState} {q 
 theorem nine {fetch : Fetch} {K : X86KState} {v u : Sys.State} {w : Nat} {h : Nat → UInt64} {stop : UInt64} (hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Q s o f → UInt64.ofBitVec s.core.pc.toBitVec = stop) (H : Here E Good Q P K w h) (hK : At K v.mem False) (R : Reads fetch K.code) (I : Ints fetch) (T : Paged v.mem) (N : Nine' fetch stop (Sys.PRC 0) v u) :
     ∃ K' w' h', At K' u.mem (Asking u) ∧ Keeps K K' ∧ Here E Good Q P K' w' h' ∧ (Asking u → Stuck K') ∧ (UInt64.ofBitVec K'.core.pc.toBitVec ≠ stop) := by
   obtain ⟨c, n, z, q, X, nc⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
-  obtain ⟨K', w', h', H1, H2, H3⟩ := came hs hg hQ I n nc H (at_held hK X.cpu X.pc X.before T.2.2) R X.steps
-  exact ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (X.asks a).1, fun e => nc (.last X.steps (by unfold at_; rw [← H1.pc]; exact e))⟩
+  obtain ⟨k, st⟩ := X.steps; have hz := at_held hK X.cpu X.pc X.before T.2.2; have st := whole hs hg hQ I nc H hz R st
+  obtain ⟨K', w', h', H1, H2, H3⟩ := came hs hg hQ I n nc H hz R st
+  exact ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (X.asks a).1, fun e => nc (.last st (by unfold at_; rw [← H1.pc]; exact e))⟩
 /-- record 9 changes the context and the memory of its process, nothing else -/
 theorem nine_keeps {fetch : Fetch} {v u : Sys.State} (T : Paged v.mem) (N : Nine fetch (Sys.PRC 0) v u) : (∀ (i : Nat), i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → u.mem i = v.mem i) ∧ u.disk = v.disk := by
   obtain ⟨c, n, z, q, X⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
   refine ⟨fun i hi o => ?_, X.disk⟩
   have ld : Box.Loaded (Sys.pl (Sys.real v.mem) (Sys.n8 v.mem (Sys.CEL + 56)) 0) z.real := fun k hk => by rw [← Sys.tb_eq, ← T.2.2 k hk, X.before _ (by unfold Sys.TAB; omega), ← Nat.add_assoc]; rfl
-  rw [X.after i (by omega) o, X.before i (by omega), ← go_run X.steps]
-  exact Box.X64.box_safe hs hg fetch c n z ld _ (by unfold Box.X64.Writable Sys.pl Sys.MEM; dsimp only; omega)
+  obtain ⟨k, st⟩ := X.steps; rw [X.after i (by omega) o, X.before i (by omega)]
+  exact Box.X64.walk_safe hs hg (Box.X64.part_walk st) ld _ (by unfold Box.X64.Writable Sys.pl Sys.MEM; dsimp only; omega)
 /-- **what the disk has been told, in the words of `saved`**: `l` are the orders `o` of the process, on the partition `p`. `f`: the disk has not said yes to one of them; then `l` may have that one more -/
 structure Fit (E : Carry.Env) (Good : List Order → Prop) (p : Sandbox.Space) (disk : Nat → List UInt8) (l o : List Order) (f : Bool) : Prop where
   good : Good o
@@ -456,7 +500,7 @@ inductive Line (N : Nat → Sys.State → Sys.State → Prop) (d : Nat) (b : Sys
   | start : Line N d b b []
   | round {s t l l'} : Line N d b s l → (Sys.phase s = 8 ∨ Sys.phase s = 11 ∨ Sys.phase s = 12) → Sys.Log N d (Sys.m s.next) s t l' → Line N d b t (l ++ l')
 /-- **where it begins**: the process was at `K` at some moment of a run in ring 3, any number of steps ago, and `b` is the machine right behind this run -/
-def FirstRun (fetch : Fetch) (K : X86KState) (b : Sys.State) (R : (Nat → Choice) → Nat → Box.X64.Sys → Prop) : Prop := ∃ (c : Nat → Choice) (n : Nat) (z q : Box.X64.Sys), (R c n z) ∧ Flat.Held (Sys.pl (Sys.real b.mem) (Sys.n8 b.mem (Sys.CEL + 56)) 0) K z ∧ (go (Sys.real b.mem + Sys.TAB 0) fetch c n z = some q) ∧
+def FirstRun (fetch : Fetch) (K : X86KState) (b : Sys.State) (R : (Nat → Choice) → Nat → Box.X64.Sys → Prop) : Prop := ∃ (c : Nat → Choice) (n : Nat) (z q : Box.X64.Sys), (R c n z) ∧ Flat.Held (Sys.pl (Sys.real b.mem) (Sys.n8 b.mem (Sys.CEL + 56)) 0) K z ∧ (∃ (k : Nat), part (Sys.real b.mem + Sys.TAB 0) fetch c n k z = some q) ∧
   (cpuOf b.mem (Sys.PRC 0) = q.cpu) ∧ (pcOf b.mem (Sys.PRC 0) = if Asking b then q.pc + 2 else q.pc) ∧ (∀ (i : Nat), i < 0x4000000 → b.mem (Sys.MEM 0 + i) = q.real (Sys.real b.mem + (Sys.MEM 0 + i))) ∧ (Asking b → (view q.real (Sys.real b.mem + Sys.TAB 0))[q.pc.toBitVec]? = some 0xCD)
 /-- the same, and in this run the process has not come to its end `stop` -/
 def Begins (fetch : Fetch) (stop : UInt64) (K : X86KState) (b : Sys.State) : Prop := FirstRun fetch K b fun c n z => ¬ Comes (Sys.real b.mem + Sys.TAB 0) fetch c stop n z
@@ -473,6 +517,7 @@ theorem line (hQ : ∀ (s : X86KState) (o : List Order) (f : Bool), Q s o f → 
     have pg := hX _ W.runs.1.inv.more 0 (by decide)
     obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) pg.1 (Sys.n8_lt _ _) pg.2.1
     have h0 : Here E Good Q (Fit E Good p (b.disk d) []) K 0 (fun _ => 0) := fun k o _ => ⟨k, Nat.le_refl _, [], false, free o 0 k, g0, fun _ => ⟨rfl, disk0.symm⟩, [], rfl, g0⟩
+    obtain ⟨k, st⟩ := st; have st := whole hs hg hQ I nc h0 H R st
     obtain ⟨K', u', h', H1, H2, H3⟩ := came hs hg hQ I n nc h0 H R st
     · exact .inr ⟨W, K', H2.1, held_at H1 c1 c2 c3, room.kept H2.1 H2.2, by rw [H2.1]; exact loaded, by rw [H2.1]; exact R, ⟨u', h', H3⟩, fun a => int_here hs hg H1 (int a), fun e => nc (.last st (by unfold at_; rw [← H1.pc]; exact e))⟩
   | @round s t l l' _ f g ih =>
