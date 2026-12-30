@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # A language for the prompt: draft
-**The screen does not use it yet.** `Shell.lean` (268 lines) says which lines are accepted and what they do. The owner accepted it on 2026-12-30, with the points under (d); they are not in the draft yet.
+**The screen does not use it yet.** `Shell.lean` (319 lines) says which lines are accepted and what they do. The owner accepted it on 2026-12-30, with the points under (d). They are in it now; the owner has not seen that text yet.
 
 **Proved** so far:
 - `Shell.file_never_runs` (`proofs/Never.lean`): whatever is on the disks, in the names there and in what the tools give, each tool that runs is one of ours, and its name stands in the typed text, letter next to letter, quotes left out. About the draft, not yet about a program.
@@ -16,7 +16,7 @@
     for f in *.TXT; do if grep -q rent "$f"; then echo "$f"; wc < "$f"; fi; done
     x=NOTES; cat "$x/A.TXT" | head -n 3 && echo ok || echo "status $?"
 
-**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; where a line more is wanted, bash does not accept the text either; 94 texts that must be refused, 19 that want a line more, 23 that must go. `test/faults_shell.sh` plants 23 mistakes; each is noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing. Smoosh showed a fourth, see (e).
+**Tested, not proved** (`test/shell.py`): random scripts against bash 5.2.21, two of three hostile. The same tools, words, inputs, order and last status; a script that a limit stops has done until then what bash does; where a line more is wanted, bash does not accept the text either; fixed texts that must be refused, that want a line more, that must go, and that must be stopped, each limit at least once. `test/faults_shell.sh` plants mistakes; each must be noticed. They found three mistakes of the draft while it was written: `in""` was taken for `in`; `<<` was refused too late; a check did nothing. Smoosh showed a fourth, see (e).
 bash is run with `LC_ALL=C` and without its interactive parts (history, comments).
 
 ## (a) What is in, what is not
@@ -65,7 +65,7 @@ bash's column was tried; Smoosh's was read in its text; the standard's is from m
 7. `step`: a program without a stack has to read nested `if` and `for`. Its proof is the largest part of the work. Not estimated yet.
 
 ## (d) Decided by the owner, 2026-12-30
-Accepted as suggested; the review of the finished specification is still to come.
+Accepted as suggested. How the draft now says them, and what had to be chosen for it (**chosen**), is below; the review is still to come.
 1. **At most 1,000 tools run for one script**, then it stops and says so. Every script ends without it too, but `for x in *; do for y in *; do for z in *; ..` in a directory of 1000 names would start a thousand million.
 2. **A file whose name is an option.** With a file called `-F` in the directory, `grep rent *` takes its name for an option, in bash too: whoever names the files changes what a tool does. So: when a `*` or `?` finds a name that begins with `-` and nothing stands in front of it, the script stops, and the message says to write `/*` (with several disks `1:/*`). Not `./*`: our paths do not know `.`. That covers `"$f"` too, because a name gets into a variable only through a `*`. `x=-n; head "$x" 3`, where the option is typed, still works. What ran before the stop is the same as in bash.
 3. **A tool or a variable that is not known** is refused before anything runs.
@@ -75,6 +75,17 @@ Accepted as suggested; the review of the finished specification is still to come
 7. **A name with a mark** is typed in `'..'` here, `cat 'M\x9aLLER.TXT'`, because a `\` outside of quotes is refused. What a `*` finds needs no quotes.
 
 8. **A limit for the work of a whole script**, about 30 seconds on a slow disk, counted in something that does not depend on the machine; and **60,000 bytes** for the text, the variables and the names that a `*` finds. Both are defaults, one constant each. `parse` can make up to twice as many bytes as were typed (30,000 words of one letter: 90,007).
+
+### How the draft says it
+- **A stop.** `run` gives the new state, or a reason and the state so far: what the script did before stays, the status is 2, nothing behind it runs. **Chosen:** if a limit is met inside of a pipeline, that whole pipeline gives nothing, also not its first tools.
+- **1,000 tools:** counted when a pipeline begins, all its tools at once.
+- **A name with `-`:** the whole found word must begin with it. So `d/*` may find `d/-F`. **Chosen:** also `-*`, where the `-` was typed, stops when it finds a name. The message does not show the name, because it comes from the disk.
+- **60,000 bytes** (`room`), each for itself: the text of a script; the words of one tool or one `for`, each with one byte more; all variables with their names.
+- **The work** (`mostWork`, 2^28): a tool counts 65,536, its input, its output and the files that it read; a word with `*` 65,536 and the names in the directory; `x=word` and `for` 1,000 each, because a loop can also go round without any tool. **Chosen**, not measured yet: that this is about 30 seconds. It is to be measured with the programs, and the number changed then.
+- **Messages:** each pipeline keeps the messages of all its tools. A file after `<` that is not there gives one, and status 1.
+- **Several files** are a matter of what a tool does with its words, so nothing in `Shell.lean` speaks of them. Not written yet: the table that says which words of which tool are files, and what the screen shows if one of them is not there. bash's tools go on with the others and write the message to another place; ours cannot. **To be chosen.**
+
+**What the limit of 60,000 bytes does not solve:** `printf` may write its format again for each argument, so 60,000 bytes of words can give up to 900 million bytes. It has to count its output before it writes, or get a smaller limit.
 
 ## (e) Compared with Smoosh
 Read at the commit named in (a), and compared for: the order of expansion, quotes, cutting into fields, `;`, pipes, `&&`, `||`, `if`, `for`, `<`, status. By reading, by one session; not a proof, and Smoosh was not run.

@@ -202,20 +202,41 @@ def read (tools old : List Text) (l : Text) : Res Cmd := do
   .ok c
 
 /-! ## The meaning -/
+/-- what a tool gives: what `$?` is then, its output, a message, and how many bytes of files it had to read -/
+structure Gave where
+  status : UInt8
+  output : Text
+  said : Text := []
+  work : Nat := 0
 /-- what is outside: what a tool gives for its words, the first one its name, and its input; the files; the names in a directory, which is `[]` or ends in `/` -/
 structure World where
-  tool : List Text → Option Text → UInt8 × Text
+  tool : List Text → Option Text → Gave
   file : Text → Option Text
   names : Text → List Text
-/-- a pipeline that ran: for each tool its words, as they were in the end; the status and the output of the last one -/
+/-- a pipeline that ran: for each tool its words, as they were in the end; the status and the output of the last one; the messages of all -/
 structure Ran where
   words : List (List Text)
   status : UInt8
   output : Text
+  said : Text
+/-- `tools`, `work`: how many tools the script ran so far, and how much work that was. `stopped`: why the last script did not get to its end, if it did not -/
 structure State where
   vars : List (Text × Text)
   status : UInt8
   ran : List Ran
+  tools : Nat := 0
+  work : Nat := 0
+  stopped : Option Text := none
+/-! ### The limits: one number each -/
+/-- so many tools for one script -/
+def mostTools : Nat := 1000
+/-- so many bytes, each: a script; the words of one tool or of one `for`, with the names that a `*` finds; all variables with their names -/
+def room : Nat := 60000
+/-- So much work for one script. It is counted in bytes that are read and made, and does not depend on the machine: a tool counts `look`, its input and its output; a word with a `*` counts `look` and the names in the directory; `x=word` and a `for` count 1000. About 30 seconds with a slow disk. -/
+def mostWork : Nat := 2 ^ 28
+def look : Nat := 65536
+def size (l : List Text) : Nat := (l.map (·.length + 1)).sum
+
 def value (s : State) (w : Word) : List (UInt8 × Bool) := w.flatMap fun
   | .quote => []
   | .lit b q => [(b, q)]
@@ -229,40 +250,70 @@ def fits : List (UInt8 × Bool) → Text → Bool
   | (63, false) :: p, t => match t with | [] => false | _ :: t => fits p t
   | (a, _) :: p, t => match t with | [] => false | b :: t => a = b ∧ fits p t
 def before : Text → Text → Bool | [], _ => true | _, [] => false | a :: s, b :: t => a < b ∨ (a = b ∧ before s t)
-/-- One word becomes the names that fit, in the order of their bytes; if there are none, it stays as it is. A name that begins with a dot is only found by a dot. -/
-def expand (W : World) (s : State) (w : Word) : List Text :=
-  if noStar w then [flat s w] else
+/-- a word up to its last `/`, and the pattern behind it -/
+def cut (s : State) (w : Word) : Text × List (UInt8 × Bool) :=
   let v := value s w
   let p := (v.reverse.takeWhile (·.1 ≠ 47)).reverse
-  let dir := (v.map (·.1)).take (v.length - p.length)
+  ((v.map (·.1)).take (v.length - p.length), p)
+/-- The names that a word with `*` or `?` finds, in the order of their bytes. A name that begins with a dot is only found by a dot. -/
+def found (W : World) (s : State) (w : Word) : List Text :=
+  if noStar w then [] else
+  let (dir, p) := cut s w
   let found := (W.names dir).filter fun n => fits p n ∧ (n.head? = some 46 → (p.head?.map (·.1)) = some 46)
-  if found = [] then [flat s w] else (found.mergeSort before).map (dir ++ ·)
-/-- the tools of a pipeline, one after the other; a file that is not there: status 1, and the tool does not run -/
-def pipe (W : World) (s : State) (inp : Option Text) : List Simple → List (List Text) × UInt8 × Text
-  | [] => ([], 0, inp.getD [])
-  | c :: l =>
-    let ws := c.words.flatMap (expand W s)
-    let (st, out) := match c.file with
-      | none => W.tool ws inp
-      | some f => match W.file (flat s f) with | some i => W.tool ws (some i) | none => (1, [])
-    if l.isEmpty then ([ws], st, out) else
-    let (r, st, out) := pipe W s (some out) l
-    (ws :: r, st, out)
+  (found.mergeSort before).map (dir ++ ·)
+/-- One word becomes the names that it finds; if there are none, it stays as it is. -/
+def expand (W : World) (s : State) (w : Word) : List Text := if found W s w = [] then [flat s w] else found W s w
+/-- **The words of one tool, or of a `for`**, and how much work it was to find them. Or why the script stops here: a name on a disk must not become an option of a tool. -/
+def words (W : World) (s : State) (l : List Word) : Except Text (List Text × Nat) :=
+  let ws := l.flatMap (expand W s)
+  if l.any fun w => (found W s w).any (·.head? = some 45) then .error (txt "a name that begins with - was found; write /* for *")
+  else if room < size ws then .error (txt "too many words")
+  else .ok (ws, size ws + ((l.filter (¬ noStar ·)).map fun w => look + size (W.names (cut s w).1)).sum)
+/-- the tools of a pipeline, one after the other, and how much work it was; a file that is not there: status 1, and the tool does not run -/
+def pipe (W : World) (s : State) (inp : Option Text) : List Simple → Except Text (Ran × Nat)
+  | [] => .ok (⟨[], 0, inp.getD [], []⟩, 0)
+  | c :: l => do
+    let (ws, k) ← words W s c.words
+    let (g, i) := match c.file with
+      | none => (W.tool ws inp, inp.getD [])
+      | some f => match W.file (flat s f) with
+        | some i => (W.tool ws (some i), i)
+        | none => (⟨1, [], flat s f ++ txt ": there is no such file", 0⟩, [])
+    let k := k + look + i.length + g.work + g.output.length
+    if l.isEmpty then .ok (⟨[ws], g.status, g.output, g.said⟩, k) else
+    let (r, k') ← pipe W s (some g.output) l
+    .ok (⟨ws :: r.words, r.status, r.output, g.said ++ r.said⟩, k + k')
+/-- the end of a command: it went through; or the script stops, for this reason, and all that it did before stays -/
+abbrev End := Except (Text × State) State
+def pay (s : State) (n : Nat) : End := if mostWork < s.work + n then .error (txt "too much work for one script", s) else .ok { s with work := s.work + n }
+def set (s : State) (x w : Text) : End :=
+  let vars := (x, w) :: s.vars.filter (·.1 ≠ x)
+  if room < size (vars.map (·.1)) + size (vars.map (·.2)) then .error (txt "too much in the variables", s) else .ok { s with vars := vars }
 /-- **What a command does.** It always ends: there is no `while`. -/
-def run (W : World) : Cmd → State → State
-  | .pipe l, s => let (ws, st, out) := pipe W s none l; { s with status := st, ran := s.ran ++ [⟨ws, st, out⟩] }
-  | .set x w, s => { s with vars := (x, flat s w) :: s.vars, status := 0 }
-  | .then' a b, s => run W b (run W a s)
-  | .and a b, s => let s := run W a s; if s.status = 0 then run W b s else s
-  | .or a b, s => let s := run W a s; if s.status = 0 then s else run W b s
-  | .cond c a b, s => let s := run W c s; if s.status = 0 then run W a s else run W b s
-  | .each x l a, s => let ws := l.flatMap (expand W s)
-    if ws = [] then { s with status := 0 } else ws.foldl (fun s w => run W a { s with vars := (x, w) :: s.vars }) s
-  | .nothing, s => { s with status := 0 }
-  | .blank, s => s      -- also the status stays
-/-- What the lines typed so far do to a session; `none`: a line more is wanted. after a line that is refused the status is 2, as in bash after a line that it cannot read -/
-def step (W : World) (tools : List Text) (s : State) (l : Text) : Option State := match read tools (s.vars.map (·.1)) l with
-  | .ok c => some (run W c s)
-  | .no _ => some { s with status := 2 }
+def run (W : World) : Cmd → State → End
+  | .pipe l, s => if mostTools < s.tools + l.length then .error (txt "more than 1000 tools for one script", s) else match pipe W s none l with
+    | .error why => .error (why, s)
+    | .ok (r, k) => pay { s with status := r.status, ran := s.ran ++ [r], tools := s.tools + l.length } k
+  | .set x w, s => do let s ← pay s 1000; set { s with status := 0 } x (flat s w)
+  | .then' a b, s => do let s ← run W a s; run W b s
+  | .and a b, s => do let s ← run W a s; if s.status = 0 then run W b s else .ok s
+  | .or a b, s => do let s ← run W a s; if s.status = 0 then .ok s else run W b s
+  | .cond c a b, s => do let s ← run W c s; if s.status = 0 then run W a s else run W b s
+  | .each x l a, s => match words W s l with
+    | .error why => .error (why, s)
+    | .ok (ws, k) => do
+      let s ← pay s (1000 + k)
+      if ws = [] then .ok { s with status := 0 } else ws.foldlM (fun s w => do let s ← set s x w; run W a s) s
+  | .nothing, s => .ok { s with status := 0 }
+  | .blank, s => .ok s      -- also the status stays
+/-- What the lines typed so far do to a session; `none`: a line more is wanted. After a line that is refused, and after a script that was stopped, the status is 2, as in bash after a line that it cannot read. -/
+def step (W : World) (tools : List Text) (s : State) (l : Text) : Option State :=
+  let s := { s with tools := 0, work := 0, stopped := none }
+  if room < l.length then some { s with status := 2, stopped := some (txt "too long") } else
+  match read tools (s.vars.map (·.1)) l with
+  | .ok c => match run W c s with
+    | .ok s => some s
+    | .error (why, s) => some { s with status := 2, stopped := some why }
+  | .no why => some { s with status := 2, stopped := some why }
   | .more => none
 end Shell

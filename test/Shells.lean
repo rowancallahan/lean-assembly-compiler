@@ -12,10 +12,10 @@ def walk (fs : List (Text × Text)) (p : Text) : Option Text := (p.splitOn 47).f
   | some d => if c = [] ∨ c = [46] then some d
     else if c = [46, 46] then some ((d.dropLast.reverse.dropWhile (· ≠ 47)).reverse)
     else let q := (if d = [] then [47] else d) ++ c; if (fs.lookup (q ++ [47])).isSome then some (q ++ [47]) else none
-def cut (p : Text) : Text × Text := let f := (p.reverse.takeWhile (· ≠ 47)).reverse; (p.take (p.length - f.length), f)
+def cutPath (p : Text) : Text × Text := let f := (p.reverse.takeWhile (· ≠ 47)).reverse; (p.take (p.length - f.length), f)
 def world (fs : List (Text × Text)) : World where
-  tool ws i := let n := (ws.head?.bind fun w => w.getLast?).getD 48; (n - 48, [n, 91] ++ ws.tail.flatMap measured ++ [93] ++ measured (i.getD []) ++ [10])
-  file p := (walk fs (cut p).1).bind fun d => if (cut p).2 = [] then none else fs.lookup ((if d = [] then [47] else d) ++ (cut p).2)
+  tool ws i := let n := (ws.head?.bind fun w => w.getLast?).getD 48; ⟨n - 48, [n, 91] ++ ws.tail.flatMap measured ++ [93] ++ measured (i.getD []) ++ [10], [], 0⟩
+  file p := (walk fs (cutPath p).1).bind fun d => if (cutPath p).2 = [] then none else fs.lookup ((if d = [] then [47] else d) ++ (cutPath p).2)
   names d := match walk fs d with
     | none => []
     | some d => let d := if d = [] then [47] else d
@@ -31,12 +31,13 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
     if a.trimAscii.isEmpty then break
     let b ← h.getLine
     fs := fs ++ [(unhex a.trimAscii.toString, unhex b.trimAscii.toString)]
-  let tools := [txt "p0", txt "p1", txt "p2", txt "p7"]; let l := unhex l.trimAscii.toString; let s := step (world fs) tools ⟨[], 3, []⟩ l
+  let tools := [txt "p0", txt "p1", txt "p2", txt "p7"]; let l := unhex l.trimAscii.toString; let s := step (world fs) tools { vars := [], status := 3, ran := [] } l
   for old in [[], [txt "x", txt "y1"]] do IO.print s!"{out (read tools old l).code} "      -- what parse has to answer
   match read tools [] l, s with
+  | _, some { stopped := some [116, 111, 111, 32, 108, 111, 110, 103], .. } => IO.println s!"no 2 {out (txt "too long")}"      -- the text, whatever parse says
   | .more, none => IO.println "more"
   | .no w, some s => IO.println s!"no {s.status} {out w}"
-  | .ok _, some s => IO.println s!"ok {s.status} {out (s.ran.flatMap (·.output))}."
+  | .ok _, some s => let o := out (s.ran.flatMap (·.output)); IO.println (match s.stopped with | none => s!"ok {s.status} {o}." | some why => s!"stop {s.status} {o}. {out why}")
   | _, _ => throw (.userError "read and step do not agree")
   loop h
 def main : IO Unit := do loop (← IO.getStdin)
