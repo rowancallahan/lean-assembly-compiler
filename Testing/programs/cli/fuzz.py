@@ -6,7 +6,7 @@ packages ncal, sharutils are often not installed). A tool whose real program is 
 import multiprocessing, os, random, re, shutil, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); R = random.Random()
 E = dict(os.environ, LC_ALL="C", PATH=os.environ.get("REF", "") + ":" + os.environ["PATH"])
-def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E); return p.stdout, p.returncode
+def sh(a, i): p = subprocess.run(a, input=i, capture_output=True, env=E, timeout=4); return p.stdout, p.returncode
 SMALL = False; LINES = ("sort", "tsort")  # these keep the lines' places in a buffer
 def data(alphabets=None):
     k = R.choice([0, 1, 2, 5, 30, 200] + ([] if SMALL else [2000])) if SMALL or R.random() < .97 else R.choice([20000, 200000])
@@ -37,10 +37,67 @@ T["tr1"] = (lambda: ([one(), one()], [], data()), lambda a, f: ["tr"] + a)
 def _(): i = data(); return ["".join(R.choices([c, "*", "?", c + "*"], [6, 1, 2, 1])[0] for c in cut(i))], [], i
 @tool("cat")
 def _(): return ([], [], data()) if R.random() < .3 else ([], [data() for _ in range(R.randint(1, 4))], b"")
-@tool("grep", lambda a, f: ["grep", "-aF"] + a)
+# patterns. k: 0 basic, 1 extended. Left out, because POSIX leaves it open and GNU does something of its own: back-references, a repetition with nothing before it in -E
+CLASS = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
+def bracket(A):
+    def item():
+        r = R.random(); c = R.choice(A)
+        if r < .15: return "[:%s:]" % R.choice(CLASS)
+        if r < .2: return R.choice(["[.%s.]", "[=%s=]"]) % R.choice(A + "-]^")
+        if r < .45: d = R.choice(A); return min(c, d) + "-" + max(c, d) if min(c, d) not in "[-" and max(c, d) != "]" else c
+        return c if c not in "]-[^" else "a"
+    return "[" + R.choice(["", "", "^"]) + R.choice(["", "", "", "]", "-", "[a"]) + "".join(item() for _ in range(R.randint(1, 3))) + R.choice(["", "", "", "-"]) + "]"
+def pat(k, A, n):  # a pattern of about n characters over the letters A
+    e = "" if k else "\\"
+    def atom(n):
+        r = R.random()
+        if n > 1 and r < .35: return e + "(" + alt(n - 1) + e + ")"
+        if r < .45: return "."
+        if r < .55: return bracket(A)
+        if r < .6: return R.choice(["\\w", "\\W", "\\s", "\\S"])
+        c = R.choice(A); return "\\" + c if c in ".[\\*^$" or k and c in "()|+?{}" else c
+    def rep(n):
+        if R.random() < .06: return R.choice(["\\<", "\\>", "\\b", "\\B"])
+        p = atom(n)
+        while R.random() < .3:
+            lo = R.choice([0, 1, 2, 3, 5]); p += R.choice(["*", "*", e + "+", e + "?", e + "{%d" % lo + R.choice(["", ",", ",%d" % (lo + R.randint(0, 3))]) + e + "}", e + "{,2" + e + "}"])
+        return p
+    def seq(n): return (R.choice(["^", ""]) if R.random() < .2 else "") + "".join(rep(n // 2) for _ in range(R.randint(1, max(1, min(n, 4))))) + "$" * (R.random() < .1)
+    def alt(n): return (e + "|").join(seq(n) if R.random() < .95 else "" for _ in range(R.choice([1, 1, 1, 2, 3])))
+    return alt(n)
+def soup(k):  # anything, but nothing where GNU is alone; what is refused must be refused by both
+    w = "".join(R.choice(["a", "b", "ab", "A", "1", " ", "_", ".", "*", "[", "]", "[a", "[^", "-", "^", "$", "\\(", "\\)", "(", ")", "|", "\\|", "{", "}", "\\{", "\\}", "{1}", "{1,2}", "\\{1,2\\}", "1,", "+", "?", "\\+", "\\?", "[:alpha:]", "[[:digit:]", "[[:foo:]]", ":]", "[.", ".]", "\\", "\\.", "\\*", "\\w", "\\<"]) for _ in range(R.randint(1, 7)))
+    if re.search(r"\\[1-9]", w): return soup(k)
+    if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
+    return w
+def gtext(A): return "\n".join("".join(R.choices(A, k=R.choice([0, 1, 2, 3, 5, 8, 20]))) for _ in range(R.choice([0, 1, 2, 5, 12]))).encode() + b"\n" * (R.random() < .8)
+LOG = ["2026-12-30 07:41:35 ERROR db: timeout after 30s (host=10.0.0.7)", "2026-12-30 07:41:36 info http: GET /index.html 200", "def main(argv):", "    return x[0] + y_1", "#include <stdio.h>", "", "user@example.com, other.name@mail.example.org", "The quick brown fox", "the the end", "int a = 5; /* note */", "PATH=/usr/bin:/bin", "a.b.c", "3.14", "-v is an option", "\ttabbed line  "]
+def gnu_only(o, P):  # [:a:] and, with -i, a range such as [_-a] are errors for GNU: it folds the ends of the range first
+    e = lambda i: subprocess.run(["grep", *o, *(["-i"] if i else []), *sum((["-e", p] for p in P), [])], input=b"", capture_output=True, env=E).stderr
+    a = e(False); return b"class syntax" in a or b"range end" not in a and b"range end" in e(True)
+USES = [("", "ERROR"), ("i", "error"), ("E", "^(def|int) "), ("", "^#include"), ("E", "[0-9]+\\.[0-9]+"), ("", "[0-9]\\{4\\}-[0-9][0-9]"), ("E", "[[:alnum:]._]+@[[:alnum:].]+"), ("w", "the"), ("iw", "the"), ("", "^$"), ("v", "^$"), ("vE", "^[[:space:]]*(#|$)"), ("F", "a.b"), ("F", "x[0]"), ("x", "a.b.c"), ("E", "(GET|POST) /[^ ]* (200|404)"),
+        ("", "\\<[A-Z][a-z]*\\>"), ("E", "^.{12,}$"), ("", "\\.html"), ("c", "e"), ("n", "o.*e"), ("E", "\\(.*\\)$"), ("", "/\\*.*\\*/"), ("E", "\\b[a-z]{3}\\b"), ("e", "-v"), ("", "[ \t]$"), ("E", "colou?r|qu?i"), ("h", "main"), ("H", "main"), ("l", "main"), ("q", "main"), ("F", "a.b\nquick"), ("", "fox\nend")]
+@tool("grep", lambda a, f: ["grep", "-a"] + a + f)
 def _():
-    i = data(); w = cut(i); w = w.swapcase() if R.random() < .2 else i.split(b"\n")[0][:30].decode("latin1").replace("\0", "").lstrip("-") if R.random() < .2 and i.isascii() else w
-    o = bad(some("-v", "-c", "-i", "-x", "-n", "-q", "-vi", "-F"), ["-Q"]); return [l for l in o if w or l != "-c"] + [w], [], i  # GNU prints no number for -vc and an empty word
+    if R.random() < .33:  # ordinary use
+        o, w = R.choice(USES); f = lambda: "\n".join(R.choices(LOG, k=R.randint(1, 12))).encode() + b"\n"
+        a = some("-n", "-c", "-v")[:1] if not set(o) & set("cnlqv") else []
+        a += ["-" + o] if o else []; i = f()
+        return a + [w], [f() for _ in range(R.choice([0, 1, 1, 2, 3]))], i
+    k = R.choice([0, 1]); A = R.choice(["ab", "ab", "abAB", "aB_ -", "ab01.", "a^$*", "ab(){}|+?", "[]-a\\"])
+    fixed = R.random() < .08; many = R.random() < .15
+    one = lambda: "".join(R.choices(A, k=R.randint(0, 3))) if fixed else pat(k, A, R.choice([1, 2, 4, 8])) if R.random() < .75 else soup(k)
+    P = [one() for _ in range(R.randint(1, 3) if many else 1)]
+    if R.random() < .05: P[0] += "\n" + one()
+    # with [.x.] or [=x=] GNU uses the matcher of glibc, which is wrong for groups: printf 'a\\nb\\n' | grep -c '[[.x.]]\\|\\(^b*\\)\\+' says 1, without the brackets 2
+    if not fixed and any(re.search(r"\[[.=]", p) and "(" in p for p in P): return T["grep"][0]()
+    if not fixed and "[" in "".join(P) and gnu_only(["-E"] * k, P): return T["grep"][0]()
+    o = some("-v", "-n", "-i", "-w", "-x") if R.random() < .5 else []; o += [R.choice(["-c", "-l", "-q", "-s", "-H", "-h", "-G" if k == 0 and not fixed else "-s"])] if R.random() < .4 else []
+    if "-w" in o and "-x" not in o and (fixed or True) and any(re.search(r"\*|\?|\{0|\{,|\||\\[<>bBWS]|^$|\n|\^|\$|^\(?\)?$|\(\\?\)", p) for p in P): o.remove("-w")
+    o = [l for l in o if P != [""] or l != "-c"]
+    a = bad(["-F"] if fixed else ["-E"] if k else [], ["-Q"]) + o
+    a += sum((val("-e", p) for p in P), []) if many else (["--"] if P[0][:1] == "-" else []) + P
+    return a, [gtext(A) if R.random() < .9 else data() for _ in range(R.choice([0, 0, 1, 2]))], gtext(A) if R.random() < .9 else data()
 @tool("uniq")
 def _(): return bad(some("-c", "-d", "-u", "-cd")[:2]), [], data()
 def sorted_text(): i = data(); return b"\n".join(sorted(i.split(b"\n"))) + b"\n" * R.randint(0, 1)
@@ -213,13 +270,16 @@ def missing(t):
     f = T[t][1]; return isinstance(f, str) and not shutil.which(f, path=E["PATH"])
 def one_tool(t):
     if missing(t): return f"{t}: SKIPPED, the real program is not here"
-    full = good = big = 0; R.seed(SEED + t)
+    full = good = big = slow = 0; R.seed(SEED + t)
     with tempfile.TemporaryDirectory() as d:
         for k in range(N):
-            a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); ref = real(t, a, names, fs, i); full += len(ref[0]) > 0; good += ref[1] == 0
+            a, fs, i = T[t][0](); names = files(d, fs); me = sh([f"{D}/{t}"] + a + names, i); 
+            try: ref = real(t, a, names, fs, i)
+            except subprocess.TimeoutExpired: slow += 1; assert slow < 1 + N // 100; continue  # ours was in time
+            full += len(ref[0]) > 0; good += ref[1] == 0
             if me[1] == 3 and (len(ref[0]) >= 1 << 20 or t in LINES and i.count(b"\n") > 100000): big += 1; continue  # a clean stop: a buffer of a nano program is full
             assert CHECKS[t](i, me, ref) if t in CHECKS else me == ref, f"{t} {a} files {[f[:200] for f in fs]} on {i[:300]!r}:\n{me[0][:300]!r} {me[1]}, REAL:\n{ref[0][:300]!r} {ref[1]}"
-    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "")
+    assert full > N // 4 or t in ("true", "false", "test", "pathchk", "expr", "printf"), (t, full); return f"{t}: {N} runs equal, {full} with output, {good} with status 0" + (f", {big} too big, stopped" if big else "") + (f", {slow} times the real one took over 4 s, ours did not" if slow else "")
 CHECK = """
 def unhex (s : String) : List UInt8 := let c := s.toList.map (fun c => (if c.isDigit then c.toNat - 48 else c.toNat - 87)); go c
 where go : List Nat → List UInt8 | a :: b :: t => (a * 16 + b).toUInt8 :: go t | _ => []
