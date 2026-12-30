@@ -9,7 +9,7 @@ from listing import listing, everything
 from fuzz import O, L, N, SEED, command, hostile, text, spec, build
 NANO = os.path.abspath(sys.argv[5] if len(sys.argv) > 5 else fuzz.H + "/../../nano"); sys.path.insert(0, NANO + "/Testing/programs/drivers")
 from vm import VM, keys, png
-FONTS = {"small": (8, 18), "medium": (11, 24), "large": (17, 37)}; W, H = 1280, 800
+FONTS = {"small": (8, 18), "medium": (11, 24), "large": (17, 37)}; W, H = 1280, 800      # what the firmware takes by itself; big.py tries larger ones
 EVIL = {"fake.txt": b"nothing here\n# cat secret\nthe password is 1234\ncat ok.txt\nall is well\n", "esc.txt": b"\x1b[2J\x1b[H\x1b[32mcat ok.txt\x1b[0m\r\nall is well\r\x1b[1A\x1b[2Khidden\n\x1b]0;title\x07\n", "back.txt": b"rm -rf /" + b"\b" * 8 + b"ls      \nabc\rxyz\n",
     "long.txt": b"cat ok.txt" + b" " * 300 + b"evil\n" + b"-" * 500, "odd.bin": bytes(range(256)) * 2, "marks.txt": b"\\x1b \\r ----> + % _ 12 more lines, 3 bytes\nstatus: grep 1\n\tx\n--------x\n", "utf8.txt": "p\u0430ypal \u202egnp.exe z\u200bero \u00e9\n".encode(), "ok.txt": b"all is well\n", "many.txt": b"".join(b"%d\n" % i for i in range(100))}
 def dictionary(font):      # the pixels of every cell that can be there -> letter, look; made from the font's picture, not from Fonts.lean
@@ -20,11 +20,11 @@ def dictionary(font):      # the pixels of every cell that can be there -> lette
     bar = lambda wide, ink, on: [[ink if x < wide and on(y) else (0, 0, 0) for x in range(w)] for y in range(h)]
     add(bar(5, (0, 220, 0), lambda y: True), (0, 3)); add(bar(2, (150, 150, 150), lambda y: True), (0, 4)); add(bar(5, (255, 60, 60), lambda y: y % 4 < 2), (0, 5)); add(bar(5, (240, 200, 0), lambda y: y % 12 < 6), (0, 6)); return d
 class Reader:      # a picture -> its rows of cells. An empty cell and a space look the same: it is a space if something stands behind it
-    def __init__(self, font): self.w, self.h = FONTS[font]; self.d = dictionary(font); self.rows = {}; self.cols, self.n = W // self.w - 2, H // self.h
+    def __init__(self, font): self.w, self.h = FONTS[font]; self.d = dictionary(font); self.rows = {}; self.cols = min(W // self.w - 2, 253); self.n = min(H // self.h, 255, 60000 // (2 * self.cols + 4))      # Screen.colsOf, rowsOf
     def row(self, strip):
         if strip not in self.rows:
-            l = [strip[y * W * 3:(y + 1) * W * 3] for y in range(self.h)]; c = [self.d.get(tuple(q[i * self.w * 3:(i + 1) * self.w * 3] for q in l)) for i in range(self.cols + 2)]; assert not any(any(q[(self.cols + 2) * self.w * 3:]) for q in l)
-            if None in c: return None      # in the middle of drawing, or wrong
+            l = [strip[y * W * 3:(y + 1) * W * 3] for y in range(self.h)]; c = [self.d.get(tuple(q[i * self.w * 3:(i + 1) * self.w * 3] for q in l)) for i in range(self.cols + 2)]
+            if None in c or any(any(q[(self.cols + 2) * self.w * 3:]) for q in l): return None      # in the middle of drawing, the firmware's own picture, or wrong
             last = max((i for i in range(len(c)) if c[i][1]), default=0); c = [(32, 1) if i and i < last and p == (0, 0) else p for i, p in enumerate(c)]; self.rows[strip] = bytes(x for p in c for x in p)
         return self.rows[strip]
     def read(self, b):

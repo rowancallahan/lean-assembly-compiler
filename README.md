@@ -28,6 +28,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/disks.py OUT LEAN 1000          # sessions on up to three bad disks: that second reading says what is there, the specification what is shown
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
+    test/big.py OUT LEAN ../nano         # the same on screens of 3840 x 2160 and 1920 x 1200
     test/evil.py OUT LEAN                # after start/build.sh: bad disks beside a good one, in QEMU
     test/start.py OUT ../nano            # after qemu.py: does the base start the programs as the theorem wants it?
     test/font.sh OUT LEAN                # the font in the .efi files is the one of the theorem

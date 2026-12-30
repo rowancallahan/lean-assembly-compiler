@@ -169,9 +169,8 @@ def screen (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let j := rd x 409;
   if f == 0 || j == 0 || 1 < l4 x 396 || 65536 < w || 65536 < h || l4 x 400 < w * h || w < l4 x 384 * 4 || l4 x 384 / f < 47 || h / j < 16 then halt x o else
   let c := least x (l4 x 384 / f - 2) 253;
-  let r := least x (h / j) 255;
+  let r := least x (least x (h / j) 255) (30000 / (c + 2));      -- the rows have at most 60000 bytes; below them the screen stays black
   let s := 10 + r * (c + 2) * 2;
-  if 60010 < s then halt x o else
   dev x 0 (l4 x 404) s (wipe 1024 x 0 h w (pk x (sTA x) (c + r * 256 + 83886080)
     (ce x 5 c (ce x 6 r (ce x 7 s (ce x 31 1 (ce x 33 f (ce x 34 j (ce x 35 w (ce x 36 (1 - l4 x 396) (ce x 42 (l4 x 404) o)))))))))))
 def device (x : List UInt8) (o : List UInt8) : List UInt8 :=

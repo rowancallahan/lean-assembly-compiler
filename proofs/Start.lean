@@ -47,7 +47,7 @@ structure Booted (O : Outside) (S : Display) (devs : List Device) (w : Mem) : Pr
   first : ∀ i (h : i < devs.length) l, 512 ≤ devs[i].bytes → O.fetch i 0 devs[i].bytes = some l → l.take 512 = devs[i].sector 0
   same : ∀ i (h : i < devs.length), devs[i].bytes = 512 → ∀ s n l, O.fetch i s (n * 512) = some l → l = (List.range' s n).flatMap devs[i].sector
 /-- how `drive` divides the screen -/
-def Display.look (S : Display) : Look := ⟨(min (S.wide / S.w.toNat - 2) 253).toUInt8, (min (S.high / S.h.toNat) 255).toUInt8, S.w, S.h, S.font, S.order = 0, 4 * S.step, S.high⟩
+def Display.look (S : Display) : Look := ⟨(Screen.colsOf S.wide S.w.toNat).toUInt8, (Screen.rowsOf S.wide S.high S.w.toNat S.h.toNat).toUInt8, S.w, S.h, S.font, S.order = 0, 4 * S.step, S.high⟩
 theorem m_start (c : Cells) (v : List UInt8) (h : c 4 = 0) : Drive.m (seen c v) = Drive.nxt (seen c v) 1 (Drive.iNF (seen c v)) 26 (Drive.cp (seen c v) (Drive.fNT (seen c v)) (Drive.iNF (seen c v) + 24) 2 []) := by phase h
 theorem m_screen (c : Cells) (v : List UInt8) (h : c 4 = 1) : Drive.m (seen c v) = Drive.screen (seen c v) [] := by phase h
 theorem m_device (c : Cells) (v : List UInt8) (h : c 4 = 2) : Drive.m (seen c v) = Drive.device (seen c v) [] := by phase h
@@ -189,9 +189,6 @@ theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) 
   split at hr
   · exact (halts _ hr).elim
   rename_i q
-  split at hr
-  · exact (halts _ hr).elim
-  rename_i q2
   have wt := S.w.toNat_lt; have ht := S.h.toNat_lt
   have w4 : (pw * 4).toNat = 4 * S.step := by rw [UInt64.toNat_mul, a3, show UInt64.toNat 4 = 4 from rfl]; omega
   have p4 : (px * 4).toNat = 4 * S.wide := by rw [UInt64.toNat_mul, a1, show UInt64.toNat 4 = 4 from rfl]; omega
@@ -203,22 +200,22 @@ theorem screen_ok {O S devs w0 n s c out} (R : Ours O) (B : Booted O S devs w0) 
   have dw2 : S.wide / S.w.toNat ≤ S.wide := Nat.div_le_self _ _
   have dh2 : S.high / S.h.toNat ≤ S.high := Nat.div_le_self _ _
   have t8 : ∀ m : Nat, m < 256 → m.toUInt8.toNat = m := fun m h => by simp [Nat.toUInt8]; omega
-  have Lc : S.look.c.toNat = min (S.wide / S.w.toNat - 2) 253 := t8 _ (by omega)
-  have Lr : S.look.r.toNat = min (S.high / S.h.toNat) 255 := t8 _ (by omega)
+  have Lc : S.look.c.toNat = min (S.wide / S.w.toNat - 2) 253 := t8 _ (by unfold Screen.colsOf; omega)
+  have Lr : S.look.r.toNat = min (min (S.high / S.h.toNat) 255) (30000 / (S.look.c.toNat + 2)) := by rw [Lc]; exact t8 _ (by unfold Screen.rowsOf; omega)
+  have r1 : 117 ≤ 30000 / (S.look.c.toNat + 2) := (Nat.le_div_iff_mul_le (by omega)).2 (by omega)
+  have r2 : S.look.r.toNat * (S.look.c.toNat + 2) ≤ 30000 := Nat.le_trans (Nat.mul_le_mul_right _ (show _ ≤ 30000 / (S.look.c.toNat + 2) by omega)) (Nat.div_mul_le_self _ _)
   have cn : (Drive.least (seen c v) (px / S.w.toUInt64 - 2) 253).toNat = S.look.c.toNat := by
     have d : (px / S.w.toUInt64).toNat = S.wide / S.w.toNat := by rw [UInt64.toNat_div, a1, UInt8.toNat_toUInt64]
     rw [least_nat, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by rw [d]; show 2 ≤ _; omega)), d, Lc]; rfl
-  have rn : (Drive.least (seen c v) (ph / S.h.toUInt64) 255).toNat = S.look.r.toNat := by
-    rw [least_nat, UInt64.toNat_div, a2, UInt8.toNat_toUInt64, Lr]; rfl
   have ce : Drive.least (seen c v) (px / S.w.toUInt64 - 2) 253 = S.look.c.toUInt64 := UInt64.toNat_inj.1 (by rw [cn, UInt8.toNat_toUInt64])
-  have re : Drive.least (seen c v) (ph / S.h.toUInt64) 255 = S.look.r.toUInt64 := UInt64.toNat_inj.1 (by rw [rn, UInt8.toNat_toUInt64])
-  rw [ce, re] at q2 hr
+  have c2 : (S.look.c.toUInt64 + 2).toNat = S.look.c.toNat + 2 := by rw [UInt64.toNat_add, UInt8.toNat_toUInt64, show UInt64.toNat 2 = 2 from rfl]; omega
+  have re : Drive.least (seen c v) (Drive.least (seen c v) (ph / S.h.toUInt64) 255) (30000 / (S.look.c.toUInt64 + 2)) = S.look.r.toUInt64 := UInt64.toNat_inj.1 (by
+    rw [least_nat, least_nat, UInt64.toNat_div, UInt64.toNat_div, c2, a2, UInt8.toNat_toUInt64, UInt8.toNat_toUInt64, Lr, show UInt64.toNat 30000 = 30000 by simp only [UInt64.reduceToNat], show UInt64.toNat 255 = 255 from rfl])
+  rw [ce, re] at hr
   have lc := S.look.c.toNat_lt; have lr := S.look.r.toNat_lt
   have mm : S.look.r.toNat * (S.look.c.toNat + 2) ≤ 255 * 255 := Nat.mul_le_mul (by omega) (by omega)
   have sz : (10 + S.look.r.toUInt64 * (S.look.c.toUInt64 + 2) * 2).toNat = 10 + S.look.r.toNat * (S.look.c.toNat + 2) * 2 := by
-    have e1 : (S.look.c.toUInt64 + 2).toNat = S.look.c.toNat + 2 := by rw [UInt64.toNat_add, UInt8.toNat_toUInt64, show UInt64.toNat 2 = 2 from rfl]; omega
-    rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_mul, e1, UInt8.toNat_toUInt64, show UInt64.toNat 2 = 2 from rfl, show UInt64.toNat 10 = 10 from rfl]; omega
-  rw [lt64, sz, show UInt64.toNat 60010 = 60010 by simp only [UInt64.reduceToNat]] at q2
+    rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_mul, c2, UInt8.toNat_toUInt64, show UInt64.toNat 2 = 2 from rfl, show UInt64.toNat 10 = 10 from rfl]; omega
   have K : S.look.Ok := by
     have rowe : S.look.r.toNat * S.look.row = S.look.r.toNat * (S.look.c.toNat + 2) * 2 := by unfold Look.row Look.cells; rw [Nat.mul_left_comm, Nat.mul_comm]
     refine ⟨by omega, by show 0 < S.w.toNat; omega, by show 0 < S.h.toNat; omega, B.font'.1, B.font'.2, ?_, ?_, ?_, by rw [rowe]; omega⟩

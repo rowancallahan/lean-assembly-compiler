@@ -27,6 +27,9 @@ inductive Line where
 structure Screen where
   (cols rows w h : Nat)
   font : UInt8 → Nat → Nat → Nat
+/-- How much of a display with `wide` x `high` pixels is used: two more columns are for the bar, and there are no more rows than have room in 60000 bytes, two for each cell. The rest of it stays black. -/
+def Screen.colsOf (wide w : Nat) : Nat := min (wide / w - 2) 253
+def Screen.rowsOf (wide high w h : Nat) : Nat := min (min (high / h) 255) (30000 / (colsOf wide w + 2))
 
 /-! ## Typing -/
 /-- One key: Backspace takes the last character away, a visible character or a space is added, up to 200; every other key does nothing. -/
