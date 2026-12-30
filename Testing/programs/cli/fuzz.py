@@ -257,12 +257,14 @@ def _():
 # sed. Left out: what only GNU has (first~step, addr,+N, \d065, s///I, ..), and what this one refuses though POSIX has it: \1 in a pattern, { }, y, a, i, c, N, G, H, b, t, w, r, n, l, x
 SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$/d", "/^#/d", "/^[ \t]*$/d;s/^[ \t]*//", "s/[ \t]*$//", "1d", "$d", "2,3d", "1!d", "$!d", "2q", "/fox/q", "/def/,/return/!d", "s/  */ /g", "s/.*/\"&\"/", "s/^/    /", "s|/usr/bin|/opt|g", "s,/,\\,,g", "s/\\//|/g", "s/@.*//;s/^.*, //", "/ERROR/s/after/in/", "s/the/THE/2", "s/o/0/2g",
     "/info/!s/^/- /", "$=", "/the/=", "s/[a-z][a-z]*/<&>/g", "s/[^,]*,//", "s/a/b/;s/b/c/;s/c/d/", "s/$/\\n/", "1,/^$/d", "/^$/,$d", "s/e/E/gp", "s/\\t/    /g", "s/:.*//", "s/\\./\\n/g", "s/[^\\/]*$//", "s/\\<./[&]/g", "s/x*$/!/", "s/[[:space:]][[:space:]]*/_/g", "s/[()]//g", "\\,/,s/a/A/", "s/\\([a-z]*\\.\\)\\{1,\\}/&&/", "s/^.*=//\ns/[:;]/ /g", "s/[/]/x/", "s/[a/b/", "/[/p", "s/[[:digit:]/x/", "s/a/\\/", "s/a", "s/a/b/x", "/a", "2,",
-    "s/\\([a-z]*\\) \\([a-z]*\\)/\\2 \\1/", "s/^\\([^=]*\\)=\\(.*\\)$/\\2=\\1/", "s/\\([0-9]\\{4\\}\\)-\\([0-9][0-9]\\)-\\([0-9][0-9]\\)/\\3.\\2.\\1/g", "s/\\(.\\)\\(.\\)/\\2\\1/g", "s/^\\([A-Z][A-Z]*\\) *\\(.*\\)$/\\2 [\\1]/", "s/.*\"\\([^\"]*\\)\".*/\\1/", "s/\\(.*\\)\\/\\(.*\\)/dir=\\1 file=\\2/", "s/\\([a-z]\\)\\([a-z]*\\)/\\2\\1ay/g", "s/^\\([^:]*\\):\\([^:]*\\)/\\2:\\1/;s/a/A/2", "s/\\(the\\) \\(.\\)/\\1 \\1 \\2/2p", "s/\\(a\\)/\\2/", "s/a/\\1/", "s/\\(a/\\1/", "s/\\([a-z]*\\)$/<\\1>/", "s/\\([ \t]*\\)\\(.\\)/\\1- \\2/"]
+    "s/\\([a-z]*\\) \\([a-z]*\\)/\\2 \\1/", "s/^\\([^=]*\\)=\\(.*\\)$/\\2=\\1/", "s/\\([0-9]\\{4\\}\\)-\\([0-9][0-9]\\)-\\([0-9][0-9]\\)/\\3.\\2.\\1/g", "s/\\(.\\)\\(.\\)/\\2\\1/g", "s/^\\([A-Z][A-Z]*\\) *\\(.*\\)$/\\2 [\\1]/", "s/.*\"\\([^\"]*\\)\".*/\\1/", "s/\\(.*\\)\\/\\(.*\\)/dir=\\1 file=\\2/", "s/\\([a-z]\\)\\([a-z]*\\)/\\2\\1ay/g", "s/^\\([^:]*\\):\\([^:]*\\)/\\2:\\1/;s/a/A/2", "s/\\(the\\) \\(.\\)/\\1 \\1 \\2/2p", "s/\\(a\\)/\\2/", "s/a/\\1/", "s/\\(a/\\1/", "s/\\([a-z]*\\)$/<\\1>/", "s/\\([ \t]*\\)\\(.\\)/\\1- \\2/",
+    "1!G;h;$!d", "$!N;s/\\n/ /", "G", "n;d", "$!N;$!d", "y/abcdefghijklmnopqrstuvwxyz/ABCDEFGHIJKLMNOPQRSTUVWXYZ/", "/^$/{N;/^\\n$/d\n}", "1{h;d\n}\n/ERROR/{G;s/\\n/ <- /\n}", "/ERROR/{\n  s/ERROR/error/ # loud\n  s/$/ !/\n}", "1i\\\nthe top\n$a\\\nthe end", "1i the top", "$a the end", "/fox/c\\\nno fox", "2,3c gone", "/def/a\\\n    pass\\\n", "# a comment\n/^#/d", "#n\n/the/p", "#n\n$=", "$!{h;d\n}\nx;G", "x;p;x", "/info/{n;s/^/> /;}", "/ERROR/!{s/^/  /;p\n}", "H;$!d;x;s/\\n/,/g", "/int/{p;p;d}", "y/ /\\n/", "/the/{x;/the/!{x;h;p;x\n};x}", "N;N;s/\\n/+/g", "y,/,\\,,"]
 SED_E = ["s/([a-z.]+)@([a-z.]+)/\\2 at \\1/g", "s/^([^ ]+) +([^ ]+)/\\2 \\1/", "s/(ERROR|info)(.*)/\\1:\\2/", "s/([0-9]+)\\.([0-9]+)/\\1,\\2/g", "s/(a)(b)?/[\\2]/g", "s/[0-9]+/N/g", "s/(ERROR|info)/[&]/", "/^(def|int) /d", "s/^[^ ]+ +//", "/colou?r|qu?i/!d", "s/[a-z]+@[a-z.]+/MAIL/g", "s/(the ?)+/a /"]
 # the corners: a script and pieces of lines that tell a right reading from a wrong one
 SED_NEXT = [0]  # the traps come in order, so that each has its turn
 SED_TRAPS = [("s/[\\/]/x/g", "a\\b/c \\ /"), ("s/[^\\/]/x/g", "a\\b/c"), ("s/[\\]/x/g", "a\\b/c]"), ("s/[\\\\n]/x/g", "a\\bn"), ("s/b/\\n/;s/[\\n]/x/g", "a\\bn"), ("s,[\\,],x,g", "a\\b,c"), ("s/[\\w]/x/g", "a\\bw"), ("s/[a\\]b]/x/g", "a\\b]"), ("s/[\\t]/x/g", "a\tt\\"), ("s/[]/]/x/g", "a]b/c"), ("s/[^]/]/x/g", "a]b/c"), ("s/[[:alpha:]/]/x/g", "a]:/1"), ("s/[[.:.]/]/x/g", "a:/]"), ("s/[a]/]/x/g", "a/]"), ("s/x[[:digit:]]*]/y/", "x12]3]"), ("s/[[:digit:]]:]/y/", "1:]"),
-    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("$!d;p;q", "1 2"), ("$!d;p;q", "1"), ("$!d;p;q", "2"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1")]
+    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("$!d;p;q", "1 2"), ("$!d;p;q", "1"), ("$!d;p;q", "2"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1"), ("$!N;p", "1 2"), ("N;=;p", "1"), ("2,3c\\\nx", "1 2 3"), ("2,3!c x", "1 2"), ("$!N;2,3c x", "1 2"), ("/1/,/2/c x", "1 2"), ("$,$c x", "1 2"), ("/1/,$c x", "1 2"), ("$,1c x", "1"), ("1,/1/c x", "1"), ("a x\nn;p", "1 2"), ("a x\nN;p", "1 2"), ("a x\ni y\nq", "1"), ("a x\nd", "1"), ("$!n;2,3p", "1 2"), ("n;1,3p", "1 2"), ("2{n;n;p}", "1 2"), ("y/11/ab/", "1 2"), ("y/1\\/2/a\\nb/", "12/"), ("y/1/ab/", "1"),
+    ("G;x;p", "1 2"), ("1h;2g", "1 2"), ("H;x", "1"), ("$!{h;d};x;G", "1 2"), ("1!{1p;2{p}}", "1 2"), ("1{2{p};p};p", "1 2"), ("{p}}", "1"), ("{p", "1"), ("1}", "1"), ("{p}p", "1"), ("p;}", "1"), ("p#x;d", "1"), ("1#x", "1"), ("#n\np", "1"), ("#n", "1"), ("#nn\np", "1"), (" #n\np", "1"), ("a", "1"), ("a\\\n", "1"), ("a\\\n  x\\\n  y\np", "1"), ("a\\  x", "1"), ("a \\  x", "1"), ("i x}", "1"), ("1{i x\n}", "1"), ("a x\\ny\\\\z\\t", "1"), ("y/1", "1"), ("y///", "1"), ("1,2q", "1"), ("1,2n", "1"), ("h;H;H;x;s/\\n/-/2", "1 2")]
 STACKED = [r"(^\^?|\\[(|]\^?)\\\{|(\*|\\[+?<>bB]|\})(\*|\\[+?{])", r"([*+?}^$]|\\[<>bB])[*+?{]"]  # a**, a\{2\}*, \{2\} at the start: POSIX leaves them open, glibc refuses some; grep's fuzzer has them
 CLOSED = r"\[\^?\]?(\[:\w*:\]|[^]])*\]"  # [ ] with its end
 def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.|\[:\w*:\]", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
@@ -363,15 +365,25 @@ def _():
     def command():
         a = "" if R.random() < .5 else addr() if R.random() < .5 else addr() + sp() + "," + sp() + addr()
         a += sp() + ("!" + sp() if R.random() < .2 else ""); r = R.random()
-        if r < .4: return a + ("q" if r < .04 and a.count(",") == 0 else R.choice("dpp="))
+        if r < .16: return a + R.choice("nNhHgGxxGN")
+        if r < .22: return a + "{" + sp() + joined([command() for _ in range(R.choice([0, 1, 2, 2, 3]))]) + R.choice(["", "", ";", "\n"]) + "}"
+        if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "z"
+        if r < .31: c = ["\\n", "\\\\", "\\t", "/", "a", "b", "c", "1", " ", "&", "\\&", "]", "\\/"]; z = R.choice("///,|"); c = [w for w in c if z not in w or w == "\\" + z]; j = R.randint(0, 4); return a + "y" + z + "".join(R.choices(c, k=j)) + z + "".join(R.choices(c, k=j if R.random() < .95 else 2)) + z
+        if r < .33: return (a if R.random() < .1 and re.search(r"[0-9$/\\]", a) else "") + "#" + R.choice(["", " x", "n", "p;p", "}"])
+        if r < .55: return a + ("q" if r < .36 and a.count(",") == 0 else R.choice("dpp="))
         z, p = fenced(); new = "".join(R.choice(["", "x", "&", "&&", "\\&", "\\n", "\\t", "\\\\", "\\" + z, "b", "a", " ", "\\\n", "."]) for _ in range(R.randint(0, 4)))
         new = "".join(c for c in re.findall(r"\\.|.", new, re.S) if c != z); F = some("g", "p", R.choice("12345")) if R.random() < .6 else []; R.shuffle(F)
         return a + "s" + z + p + z + new + z + "".join(F)
-    S = lambda: sp() + "".join(command() + sp() + R.choice([";", " ; ", "\n", ";\n", ";;"]) for _ in range(R.choice([0, 0, 0, 1, 2, 4]))) + command()
+    def joined(C):  # a text and a comment go up to the end of the line
+        o = ""
+        for c in C: o += c + sp() + (R.choice(["\n", "\n", "\n\n", ";"]) if re.search(r"[aic#]", c) else R.choice([";", " ; ", "\n", ";\n", ";;"]))
+        return o.rstrip(" ;\n") if R.random() < .7 and not o.rstrip(" ;\n").endswith("\\") else o
+    S = lambda: sp() + joined([command() for _ in range(R.choice([1, 1, 1, 2, 3, 5]))])
     w = [S() for _ in range(R.choice([2, 3]) if R.random() < .15 else 1)]
-    if any("\\n" in l or "\\\n" in l for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
+    if any("\\n" in l or "\\\n" in l or re.search("[NGHx]", l) for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
     if R.random() < .04: w[0] = w[0][:R.randint(0, len(w[0]))]
     if R.random() < .03: w[0] += R.choice(["p", "!", " d", ",", "/", ")"])
+    w[-1] = w[-1].rstrip("\\")  # GNU takes a \ at the end of all
     a = bad(some("-n") + ["-E"] * k, ["-Q"]); a += sum((val("-e", l) for l in w), []) if len(w) > 1 or w[0][:1] == "-" else w
     t = lambda: gtext(A) if R.random() < .93 else data()
     return a, ends([t() for _ in range(R.choice([0, 0, 0, 1, 2, 3]))]), t()
@@ -563,6 +575,7 @@ def _():
     if R.random() < .27: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 800 runs have all of them
     elif R.random() < .03: p = "BEGIN { print (n < 9), (n < s), (s == 0), n + 1; if (n) print s }"; a = ["-v", "n=" + w(), "-v", "s=" + w()]
     elif R.random() < .03: p = "{ print ($0 < 9), ($0 == 10), (y = $0) < 9; x = $0 } END { print (x < 9), ($0 < 9) }"; a = []; f = lambda: "".join(w() + "\n" for _ in range(6)).encode()  # is a whole line a number?
+    elif R.random() < .03: p = R.choice(["/a/, /b/", "$0 == \"a\", /b/ { print NR }", "/a/, /b/; /b/, /a/ { print NR }", "/a/, NR == 3"]); a = []; f = lambda: "".join(R.choice("aabbc") + "\n" for _ in range(R.randint(4, 9))).encode()  # a range ends and begins again
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
