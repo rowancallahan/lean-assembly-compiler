@@ -84,7 +84,7 @@ theorem free_text {cs : List Nat} (I : Nat → UInt64 → Prop) {data full : Lis
   exact r j c h hj (by omega) (spare_ok (mem c m)) hI
 /-- **The last round of the nano program gives the orders of Lean's library**, or the same reason: too little space, or a directory that cannot get longer -/
 theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = true) {op : Op} {w : Spot} (hw : seek D V op.path = .ok w) (E : Ends x n D V op w)
-    (few : ∀ s i p m, w.found = some (s, i) → op = .append p m → le s.e 28 4 + m.length ≤ most) (few' : op.data.length ≤ most)
+    (few : ∀ s i p m, w.found = some (s, i) → op = .append p m → le s.e 28 4 + m.length ≤ most) (few' : op.data.length ≤ most) (there : ∀ p, op = .append p [] → w.found ≠ none)
     (r : ∀ r, writes D V op w = .error r → r = .full ∨ r = .crowded) : Tell D op.data (Change.m x) (writes D V op w) := by
   have W := E.view; have F := E.four; have tp := W.top; have per := vol_per hV
   obtain ⟨pe, fp, ⟨l, H⟩, fd⟩ := seek_here hD hV tp hs hw
@@ -145,7 +145,9 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
         | nil => simp at hj
         | cons a t => simpa using hj
       rw [hc', ← E.up]; exact mkdir_right W per E.code j6 ok' h
-    | append p m => cases r _ rfl with | inl h => cases h | inr h => cases h
+    | append p m => cases m with
+      | nil => exact absurd fn (there p rfl)
+      | cons => cases r _ rfl with | inl h => cases h | inr h => cases h
     | delete p => cases r _ rfl with | inl h => cases h | inr h => cases h
     | rename p q => cases r _ rfl with | inl h => cases h | inr h => cases h
     | rmdir p => cases r _ rfl with | inl h => cases h | inr h => cases h

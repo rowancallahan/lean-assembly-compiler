@@ -501,7 +501,7 @@ theorem head_ok {s : X86KState} {n : Nat} (hn : n < 2 ^ 64) (pc : UInt64.ofBitVe
     unfold head; refine congrArg some ?_; rw [List.getElem_append_right (by rw [l1]; omega)]; simp only [l1, Nat.add_sub_cancel_left]
   obtain ⟨s2, e2, c1, c2, c3⟩ := i_jmp s1 4081 ⟨_, by rw [p1]; exact fetch_app (by rw [l2]; decide) next⟩
   exact ⟨s2, runs_trans (runs_one e1) (runs_one e2), c1.trans sm.code, by rw [c2, sm.dmem], by rw [c3, show s1.core.pc = Int64.ofNat 0x8000000A from Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)]; decide +kernel, fun k hk => by rw [c2]; exact r k hk⟩
-/-- **where such a process stands**: at its first instruction, and the first two are these; or at the first of rounds.lean, with the number of the command in r10. So run.S starts it for `cp`, and `save` for `touch` -/
+/-- **where such a process stands**: at its first instruction, and the first two are these; or at the first of rounds.lean, with the number of the command in r10. So run.S starts it for `cp` -/
 def Starts (cmd : Cmd) (s : X86KState) : Prop :=
   (UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.byte.toNat)) ∨ (UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ rg s.core.data 10 = UInt64.ofNat cmd.byte.toNat)
 theorem Starts.runs {cmd : Cmd} {s : X86KState} (h : Starts cmd s) :

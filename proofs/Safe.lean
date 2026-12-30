@@ -76,7 +76,14 @@ theorem writes_safe (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
         refine ⟨dir_prepared H.fits ht fa (c3 c (by simp)) _, ?_⟩
         have := H.fits.per; rw [List.length_append, fresh_len (by decide), fresh_len (by decide)]; simp; omega) h
       change Safe n D V gs (put (tree D) p (some .dir)); rw [pe]; exact this
-    | append p m => cases h
+    | append p m =>
+      cases m with
+      | cons => cases h
+      | nil =>
+        dsimp only at h; rw [if_pos rfl] at h; change p = p.dropLast ++ [w.a] at pe
+        have := H.make fa free (by decide) (by decide) (N := some (.file [])) (fun cs c1 c2 c3 => ⟨file_prepared H.fits ht fa c2 c3 c1 (by decide), by rw [c1]; exact clusters_enough H.fits.per _⟩) h
+        have T : tree D p = none := by have := H.tree_name da free []; change tree D (p.dropLast ++ [w.a]) = _ at this; rw [pe, this]; simp
+        unfold Op.after; dsimp only; rw [T]; dsimp only; rw [if_pos rfl, pe]; exact this
     | delete p => cases h
     | rename p q => cases h
     | rmdir p => cases h
@@ -211,6 +218,7 @@ theorem writes_some {n : Nat} {D : Disk} {V : Vol} (F : Fits n D V) {op : Op} {w
   have rm : ∀ s ps old, ∃ g ∈ remove D V s ps old, g ≠ [] := fun s ps old => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by simp⟩
   unfold writes at h; split at h
   · exact mk W.a h
+  · split at h; exact mk W.a h; cases h
   · exact mk W.a h
   · unfold renamed at h; split at h
     · cases h

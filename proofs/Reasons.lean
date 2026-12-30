@@ -150,7 +150,14 @@ theorem writes_reason (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 
     cases op with
     | write p data => exact make_reason H (Nat.le_refl _) h
     | mkdir p => exact make_reason H (Nat.le_refl _) h
-    | append p m => injection h with h; subst h; exact .inl fun g => by obtain ⟨_, _, g⟩ := g; cases T.symm.trans g
+    | append p m =>
+      cases m with
+      | nil =>
+        have p1 := H.fits.per; have p2 : 0 < V.per * 512 := by omega
+        have z : clusters V ([] : List UInt8).length = 0 := by unfold clusters; exact Nat.div_eq_of_lt (by simp only [List.length_nil]; omega)
+        have nd : clusters V ([] : List UInt8).length + 1 ≤ (Op.append p []).need D V := by rw [z]; unfold Op.need; dsimp only; generalize (match tree D p with | some (.file old) => clusters V (old.length + ([] : List UInt8).length) | _ => 0) = k; omega
+        dsimp only at h; rw [if_pos rfl] at h; exact make_reason H nd h
+      | cons => injection h with h; subst h; exact .inl fun g => by rcases g.2 with ⟨_, g⟩ | ⟨g, _⟩; cases T.symm.trans g; cases g
     | delete p => injection h with h; subst h; exact .inl fun g => by obtain ⟨_, _, g⟩ := g; cases T.symm.trans g
     | rename p q => injection h with h; subst h; exact .inl fun g => g.2.2.2.1 T
     | rmdir p => injection h with h; subst h; exact .inl fun g => by cases T.symm.trans g.2.1
@@ -170,7 +177,7 @@ theorem writes_reason (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 
         · exact swap_reason hV (Nat.le_succ _) h
     | append p m =>
       dsimp only at h; split at h
-      · rename_i dd; injection h with h; subst h; exact .inl fun g => by obtain ⟨_, _, g⟩ := g; change tree D p = _ at T; rw [T, if_pos dd] at g; cases g
+      · rename_i dd; injection h with h; subst h; exact .inl fun g => by change tree D p = _ at T; rw [if_pos dd] at T; rcases g.2 with ⟨_, g⟩ | ⟨_, g⟩ <;> cases T.symm.trans g
       · rename_i nd; change tree D p = _ at T; rw [if_neg nd] at T
         split at h
         · rename_i o; exact absurd o hown

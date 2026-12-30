@@ -360,6 +360,7 @@ theorem writes_good {op w gs} (W : Sought n D V w) (h : writes D V op w = .ok gs
   have P : ∀ i, ∀ p ∈ pieces w.a (slots D V w.dir) i, Placed n p := fun i p m => L p (pieces_mem m)
   unfold writes at h; split at h
   · exact make_good F W.dir W.a h
+  · split at h; exact make_good F W.dir W.a h; cases h
   · exact make_good F W.dir W.a h
   · rename_i q s i hf; have S := L s (W.found s i hf)
     unfold renamed at h; split at h

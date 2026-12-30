@@ -21,7 +21,7 @@
 .set vLast, 48
 .set vName, 56                /* which name of a path */
 .set vWrote, 64               /* 1 as soon as a block was written */
-.set vAgain, 72               /* 1 in the second run of rounds.lean, for cp and touch. 80, 88, 96 and 104 are rounds.lean's own */
+.set vAgain, 72               /* 1 in the second run of rounds.lean, for cp. 80, 88, 96 and 104 are rounds.lean's own */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
@@ -84,15 +84,6 @@ ended:
 #else
   cmp qword ptr [rcx + 8], 0
   je norights
-#endif
-#if defined(IS_touch)
-  cmp r8, 3                         /* `add` nothing found no such file: it is a new one, so `save` nothing. An old file is never emptied. This happens once: `save` does not end with 3 */
-  jne 1f
-  cmp qword ptr [rbx + vAgain], 0
-  jne 1f
-  inc qword ptr [rbx + vAgain]
-  begin 0
-1:
 #endif
   test r8, r8
   jnz failed

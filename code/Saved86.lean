@@ -221,7 +221,7 @@ structure Handed (E : Env) (comp : CompiledA) (d : Nat → List UInt8) (p : Sand
 What it does NOT say:
 - `Stop` is assumed of the disk: a sector is written wholly or not at all, and other blocks stay as they are. If a cut can damage the blocks beside the one that is written, in the same physical sector (`Dark` in proofs/Cut.lean), the first half is FALSE: the damaged neighbour may hold a file or the table. The second half holds then, too, if the partition begins and ends with a physical sector: `typed_only` in proofs/Settled.lean.
 - That `sys` does what `serve` says for these requests (`Served`): this is in `joined`, Joined86.lean.
-- That the state is `Handed`: that the program file is in the memory, and that `sys` has put the words, the rights and the registers where SANDBOX.md says. For `cp` also that run.S has read the first file, `old`, and starts rounds.lean again. `touch` is one run with `touch`, and if there is no such file, a second one with `save`; this speaks of one run.
+- That the state is `Handed`: that the program file is in the memory, and that `sys` has put the words, the rights and the registers where SANDBOX.md says. For `cp` also that run.S has read the first file, `old`, and starts rounds.lean again.
 - That the code comes to an end is not proved; nor is it said here that it writes at all. With `w:3` alone it cannot read, and changes nothing.
 That there is such a beginning, and an answer to each request: `handed_some`, `served_some`. -/
 theorem saved {E : Env} {comp : CompiledA} {d d' : Nat → List UInt8} {p : Sandbox.Space} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {s : X86KState} {w : Sandbox.World} {n : Nat} {os : List Order}

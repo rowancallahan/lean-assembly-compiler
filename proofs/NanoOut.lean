@@ -20,7 +20,7 @@ structure Outs (V : Vol) (b : Buf) (N : Nat → Nat) (l : Nat) : Prop where
   few : l ≤ 1024
   phase : nb b 0 ≠ 2 ∧ nb b 0 < 2 ^ 32
   three : nb b 3 = N 3
-  op : nb b 47 = N 47
+  op : nb b 47 < 2 ^ 32 ∧ (nb b 47 = 3 ↔ N 47 = 3)
   list : nb b 15 = l
   top : nb b 9 = V.top
   tab : nb b 11 = N 11
@@ -43,7 +43,7 @@ theorem out_next (tp : V.top ≤ 65536) (per : V.per ≤ 128) {N : Nat → Nat} 
   have o : ∀ i a, nb b i = a → a < 2 ^ 32 → ofBuf b i = a := fun i a e h => by unfold ofBuf; rw [e, Nat.mod_eq_of_lt h]
   have o0 : ofBuf b 0 = nb b 0 := o 0 _ rfl O.phase.2
   have T : St (bytesOf (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ++ (readsOf V b l.toNat).flatMap D) (ofBuf b) names (listOf V b l.toNat) (marksOf V b) tab ((readsOf V b l.toNat).flatMap D) :=
-    ⟨rfl, fun i _ => lm i, by rw [o 3 _ O.three (S.low 3 (by decide)), o 47 _ O.op (S.low 47 (by decide))]; exact S.named, by unfold listOf; rw [List.length_map, List.length_range', o 15 _ O.list (by omega)],
+    ⟨rfl, fun i _ => lm i, by rw [o 3 _ O.three (S.low 3 (by decide))]; simp only [(show ofBuf b 47 = 3 ↔ N 47 = 3 by unfold ofBuf; rw [Nat.mod_eq_of_lt O.op.1]; exact O.op.2)]; exact S.named, by unfold listOf; rw [List.length_map, List.length_range', o 15 _ O.list (by omega)],
       fun a m => by obtain ⟨j, _, rfl⟩ := List.mem_map.1 m; exact Nat.mod_lt _ (by decide), by rw [o0, if_neg O.phase.1, o 9 _ O.top (by omega)]; simp [marksOf], by rw [o 11 _ O.tab (S.low 11 (by decide))]; exact tl⟩
   have lenT := T.length; rw [List.length_append] at lenT
   have ll : (listOf V b l.toNat).length = l.toNat := by simp [listOf]

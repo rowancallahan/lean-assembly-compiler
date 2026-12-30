@@ -165,7 +165,8 @@ def expected(f, op, p, data, q):      # the answer, and whether the directory mu
     if op == "rmdir": return "illegal" if not folder or f.inside[p] else "ok", 0
     if op == "delete": return "illegal" if not there or folder else "ok", 0
     if op == "append":
-        if not there or folder: return "illegal", 0
+        if folder or not there and data: return "illegal", 0
+        if not there: return expected(f, "write", p, data, q)      # nothing behind a file that is not there: an empty file
         z = len(f.tree[p]); size = f.per * 512
         if z + len(data) > 900000: return "tooLong", 0
         k = -(-(z + len(data)) // size); return "ok" if k == -(-z // size) or k <= f.free() else "full", 0
@@ -178,7 +179,7 @@ def fsck(path, ok):
     assert not bad, bad; assert ok < 2 or r.returncode == 0, l
 def after(op, t, p, data, q):      # the new tree
     if op in ("write", "mkdir"): return {**t, p: data if op == "write" else None}
-    if op == "append": return {**t, p: t[p] + data}
+    if op == "append": return {**t, p: t.get(p, b"") + data}
     if op == "rename": return {q + a[len(p):] if a[:len(p)] == p else a: b for a, b in t.items()}
     return {a: b for a, b in t.items() if a != p}
 def front(f, p):      # the pieces of the long name in front of an entry
@@ -201,6 +202,7 @@ def session(server, other, proc, seed, T, say):
         if R.random() < .08: k = R.randrange(11); p = p[:-1] + (p[-1][:k] + bytes([R.choice(b"\"*+,./:;<=>?[\\]|" + b"az {`~!\x7f\x80\0)-9@Z^#")]) + p[-1][k + 1:],)
         q = p[:-1] + (R.choice([raw("NEW.TXT"), raw(name(R)), R.choice(files or [p])[-1], R.choice(twins or [p])[-1], p[-1]]),); q = q if R.random() < .97 else q + q; q = q if R.random() < .9 else R.choice([a for a in dirs if len(a) == len(q) - 1] or [q[:-1]]) + q[-1:]; q = q if R.random() < .97 else q[:-1] + (b"A.B     TXT",)
         data = R.randbytes(R.choice([0, 1, 512, 513, 4096, R.randrange(3000), R.randrange(20000)]))
+        if op == "append" and R.random() < .3: data = b""; p = p if R.random() < .3 else R.choice(dirs) + (raw(R.choice(["NEW.TXT", name(R)])),)      # so `touch` makes a file
         if proc and data: data = data.replace(b"\0", b"0")[:-1] + b"\n"      # it is typed: one long word
         source = R.choice([a for a in files if f.tree[a] is not None and not any(map(ODD, a)) and b"/" not in b"".join(a)] or [None]) if proc and op == "write" and R.random() < .5 else None
         if source: data = f.tree[source]
@@ -215,8 +217,8 @@ def session(server, other, proc, seed, T, say):
             assert got != "ok" or open(out, "rb").read() == open(out + "3", "rb").read(), "the process gives other orders"
             k = R.choice([1, 2, R.randrange(3, 40), -1, -2, -3, -4, -R.randrange(5, 12), -R.randrange(12, 50)]); r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "4", str(k)); x = open(out + "4", "rb").read()      # the k-th request for the disk fails (-k: the k-th write or flush), and all later ones
             assert (r == got if r not in ("noflush", "error", "unsure") else got == "ok" and open(out, "rb").read().startswith(x) if r == "unsure" else not x), ("an error of the disk", k, r); say["an error of the disk: " + (r if r in ("noflush", "error", "unsure") else "too late")] += 1
-            if R.random() < .3:      # touch: append nothing, and if there is no such file, write nothing
-                open(dat + "0", "wb").close(); r = ask("append", img, typed(p), dat + "0", out + "5"); r = ask("write", img, typed(p), dat + "0", out + "5") if r == "illegal" else r
+            if R.random() < .3:      # touch: append nothing
+                open(dat + "0", "wb").close(); r = ask("append", img, typed(p), dat + "0", out + "5")
                 y = run("touch", img, typed(p), "-", out + "6"); assert y == r and (y != "ok" or open(out + "5", "rb").read() == open(out + "6", "rb").read()), ("touch", y, "Lean says", r); say["touch " + r + (" new" if r == "ok" and p not in f.tree else "")] += 1
             for a in [] if f.why else R.sample(sorted(f.twice), min(2, len(f.twice))):
                 if not any(map(ODD, a)) and b"/" not in b"".join(a): r = run("cat", img, typed(a), "-", out + "3"); assert r == "nothing", ("cat of a name that stands twice", r); say["cat refuses two"] += 1
@@ -224,6 +226,7 @@ def session(server, other, proc, seed, T, say):
         want, grow = expected(f, op, p, data, q); assert open(img, "rb").read() == before; assert got == want, (op, got, want, f.why, typed(p)); say[op + " " + got] += 1
         if got != "ok": continue
         if op == "write" and p not in f.tree: say["new"] += 1
+        if op == "append" and p not in f.tree: say["append makes a file"] += 1
         if grow: say["grown"] += 1
         o = open(out, "rb").read(); groups = [[]]; i = 0
         while i < len(o):

@@ -29,7 +29,7 @@ def put (t : Tree) (p : Path) (x : Option Node) : Tree := fun q => if q = p then
 /-- the tree afterwards -/
 def Op.after (t : Tree) : Op → Tree
   | write p data => put t p (some (.file data))
-  | append p more => match t p with | some (.file old) => put t p (some (.file (old ++ more))) | _ => t
+  | append p more => match t p with | some (.file old) => put t p (some (.file (old ++ more))) | none => if more = [] then put t p (some (.file [])) else t | _ => t
   | delete p | rmdir p => put t p none
   | mkdir p => put t p (some .dir)
   | rename p q => fun r => if q <+: r then t (p ++ r.drop q.length) else if p <+: r then none else t r
@@ -43,7 +43,8 @@ def place (t : Tree) (p : Path) : Prop := p ≠ [] ∧ t p.dropLast = some .dir 
 /-- when an operation is allowed -/
 def Op.legal (t : Tree) : Op → Prop
   | write p _ => place t p ∧ t p ≠ some .dir
-  | append p _ | delete p => place t p ∧ ∃ old, t p = some (.file old)
+  | append p more => place t p ∧ ((∃ old, t p = some (.file old)) ∨ (more = [] ∧ t p = none))      -- nothing behind a file that is not there: an empty file, as `touch` wants it
+  | delete p => place t p ∧ ∃ old, t p = some (.file old)
   | rename p q => place t p ∧ place t q ∧ p.dropLast = q.dropLast ∧ t p ≠ none ∧ t q = none
   | mkdir p => place t p ∧ t p = none
   | rmdir p => place t p ∧ t p = some .dir ∧ ∀ a l, t (p ++ a :: l) = none

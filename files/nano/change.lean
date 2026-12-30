@@ -398,7 +398,7 @@ def more (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
   let d := plan1 512 x f (512 / bget b 4) b;
   let l := bsize d - 64 - bget d 9;
   out x l (bset d 15 l)
--- the directory of name i was read
+-- the directory of name i was read. append of nothing, and the name is not there: from here on it is write of nothing
 def chosen (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
   let i := bget b 16;
   let k := bget b 18;
@@ -406,7 +406,7 @@ def chosen (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
   if i + 1 == g x 3 then
     let w := g x 47;
     let d := bget b 23 &&& 16;
-    if k == 0 then (if w == 0 || w == 4 then ask x (pick (bset b 54 0)) else stop 3) else
+    if k == 0 then (if w == 0 || w == 4 then ask x (pick (bset b 54 0)) else if w == 1 && bget b 2 == 0 then ask x (pick (bset (bset b 47 0) 54 0)) else stop 3) else
     if w == 4 then stop 3 else
     if w == 3 then (if 1 < bget b 55 then stop 2 else if bget b 55 == 1 || same 11 x (256 + 11 * i) (nam x) == 1 then stop 3 else ask2 x b) else
     if w == 5 then (if d == 0 then stop 3 else

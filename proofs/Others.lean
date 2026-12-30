@@ -314,7 +314,10 @@ theorem writes_fair (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
     cases op with
     | write p data => exact ⟨[], .inl rfl, H.make_fair (fine_len fa) h⟩
     | mkdir p => exact ⟨[], .inl rfl, H.make_fair (fine_len fa) h⟩
-    | append p m => cases h
+    | append p m =>
+      cases m with
+      | nil => dsimp only at h; rw [if_pos rfl] at h; exact ⟨[], .inl rfl, H.make_fair (fine_len fa) h⟩
+      | cons => cases h
     | delete p => cases h
     | rename p q => cases h
     | rmdir p => cases h

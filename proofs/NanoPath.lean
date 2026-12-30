@@ -106,7 +106,7 @@ theorem lists_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks
   have lw : ∀ a, ok V a → low31 a = a := fun a h => by have := h.2; unfold low31; omega
   have O : Outs V (bset d 15 l) N l.toNat := by
     refine ⟨by rw [set_len, ll]; exact dl, by omega, by rw [k15 0 (by decide), d0]; omega, by rw [cv.2.2.1, cN'.2.2.1], ?_, by rw [v15, ll], cv.2.2.2.2.2.2.2.2.1, by rw [cv.2.2.2.2.2.2.2.2.2.2.1, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun h5 => absurd h5 p5, fun _ j hj => ?_, fun h5 => absurd h5 p5⟩
-    · rw [cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+    · rw [cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]; exact ⟨Nat.lt_trans (code_lt op) (by decide), Iff.rfl⟩
     · rw [ll] at hj; rw [item j hj]
       have m : todo.getD j 0 ∈ todo := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj
       have g := oks _ m; have en := B.fits.end' _ g; have rn := B.sent.range; have q := g.2

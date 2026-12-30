@@ -5,8 +5,8 @@ namespace Files
 open Fat (At le Vol ok first vol isDir cluster)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List UInt8}
 attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.okay Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
-/-- `ask`: the next round is the last one, and it has the four sectors -/
-theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
+/-- `ask`: the next round is the last one, and it has the four sectors. The operation may have become another one, with the same names -/
+theorem ask_out (B : Base n D V op) {op0 : Op} (len : op0.path.length = op.path.length) (three : op.code = 3 ↔ op0.code = 3) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op0 N)
     {b : Buf} (bl : b.length = 64 + V.top) (cb : Const' n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
     ∃ x' N' marks', St x' N' op.names [] marks' (tabOf D V) ([N' 19, N' 34, N' 41, N' 54].flatMap D) ∧ N' 0 = 5 ∧ (∀ j < 64, j ≠ 0 → j ≠ 15 → N' j = nb b j) ∧ Const' n D V op N' ∧ x'.length < 2 ^ 21 ∧ Run k x' := by
   have tp := B.checked.top; have per := B.per
@@ -21,8 +21,8 @@ theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
   have cv := cf.val; have cN' := cN.val
   have s3 : nb f 3 = op.path.length := cv.2.2.1; have s9 : nb f 9 = V.top := cv.2.2.2.2.2.2.2.2.1; have s11 : nb f 11 = (V.top + 127) / 128 := cv.2.2.2.2.2.2.2.2.2.2.1; have s47 : nb f 47 = op.code := cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   have O : Outs V f N (UInt64.toNat 0) := by
-    refine ⟨by rw [fl]; rfl, by decide, by rw [f0]; decide, by rw [s3, cN'.2.2.1], ?_, f15, s9, by rw [s11, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun _ => rfl, fun h => absurd f0 h, fun _ => ?_⟩
-    · rw [s47, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+    refine ⟨by rw [fl]; rfl, by decide, by rw [f0]; decide, by rw [s3, cN'.2.2.1, len], ?_, f15, s9, by rw [s11, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun _ => rfl, fun h => absurd f0 h, fun _ => ?_⟩
+    · rw [s47, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]; exact ⟨Nat.lt_trans (code_lt op) (by decide), three⟩
     · rw [fk 19 (by decide) (by decide), fk 34 (by decide) (by decide), fk 41 (by decide) (by decide), fk 54 (by decide) (by decide)]
       exact ⟨Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide)⟩
   obtain ⟨S', R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'

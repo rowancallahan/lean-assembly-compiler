@@ -3,7 +3,7 @@ import Files
 /-! # What is typed, and which operation it means: `save a.txt some words`
 The words of the line are given, without the rights and without the name of the command. A path means what `meaning` in Volumes.lean says, on a machine with one disk. -/
 namespace Files
-/-- the commands that change files. `touch` is `add` without words, and if there is no such file, `save` without words (files/process/run.S); `cp a b` writes to `b` what is in `a` -/
+/-- the commands that change files. `touch` is `add` without words: if there is no such file, an empty one is made, and an old file stays as it is; `cp a b` writes to `b` what is in `a` -/
 inductive Cmd | save | add | rm | mv | mkdir | rmdir | touch | cp
 inductive Unclear
   | missing      -- a name is missing

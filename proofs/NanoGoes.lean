@@ -29,7 +29,7 @@ theorem ask_one (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
     {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {b : Buf} (R : Ready n D V op b) (one : OneB D V (op.path.getD i []) i t s X (nb b))
     (sp : op.code = 2 ∨ op.code = 3 ∨ op.code = 5 → Spots X (s.sector, s.at') (min 20 (nb b 49)) (nb b 34) (nb b 54)) (h : Change.m x = Change.ask x b) {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) :
     ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ Run k x' := by
-  obtain ⟨x', N', marks', S', n0, e, cN', hx2, r'⟩ := ask_out B S hx cN R.long R.nums.but R.lows h h'
+  obtain ⟨x', N', marks', S', n0, e, cN', hx2, r'⟩ := ask_out B rfl Iff.rfl S hx cN R.long R.nums.but R.lows h h'
   obtain ⟨Y, pl⟩ := H.at'
   refine ⟨x', one_ends B S' n0 cN' hx2 H.last (by rw [e 16 (by decide) (by decide) (by decide)]; exact one.b16) (fun _ => by rw [e 17 (by decide) (by decide) (by decide)]; exact R.nums.val.2.2.2.2.2.2.2.2.2.2.2.1) (by rw [e 18 (by decide) (by decide) (by decide)]; exact one.b18) (by rw [e 57 (by decide) (by decide) (by decide)]; exact one.up) (fun s' j q => ?_) (fun q => by cases q), r'⟩
   injection q with q; injection q with q1 q2; subst q1; subst q2

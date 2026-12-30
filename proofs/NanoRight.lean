@@ -6,7 +6,7 @@ namespace Files
 open Fat (Vol)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List UInt8}
 theorem paths_end (B : Base n D V op) (fine : op.path.all fineB = true) (ofine : ∀ p q, op = .rename p q → fineB (q.getLastD []) = true) {Run : Nat → List UInt8 → Prop} [Runs D data Run] (k : Nat) : ∀ (x : List UInt8) (i t : Nat) (done list R : List Nat),
-    Paths x n D V op i t done list R → Run k x → ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
+    Paths x n D V op i t done list R → Run k x → ∃ x' k' w op', SameAs D V op op' ∧ Agrees x' n D V op' w ∧ Run k' x' := by
   induction k with
   | zero => intro x _ _ _ _ _ _ h; exact run_zero h
   | succ k ih =>
@@ -16,6 +16,11 @@ theorem paths_end (B : Base n D V op) (fine : op.path.all fineB = true) (ofine :
       · exact chosen_last B fine ofine G en h
       · obtain ⟨x', _, _, _, a, b⟩ := chosen_next B fine G en h
         exact ih x' _ _ _ _ _ a b
+/-- the operation that the last round does has the same orders in Lean's library -/
+theorem SameAs.same {op op' : Op} (T : SameAs D V op op') {w : Spot} (hw : seek D V op'.path = .ok w) : op'.path = op.path ∧ op'.data = op.data ∧ writes D V op w = writes D V op' w := by
+  rcases T with rfl | ⟨p, rfl, rfl, f⟩
+  · exact ⟨rfl, rfl, rfl⟩
+  · refine ⟨rfl, rfl, ?_⟩; unfold writes; rw [f w hw]; dsimp only; rw [if_pos rfl]
 /-- **Each run that is not a refusal comes to a round whose answer is Lean's orders and the end** -/
 theorem run_ends {Run : Nat → List UInt8 → Prop} [Runs D op.data Run] (hD : Full D) (h : Sent n op) {k : Nat} (hr : Run k (begin' n op)) : ∃ x k gs, Run (k + 1) x ∧ Tell D op.data (Change.m x) (.ok gs) ∧ change n D op = .ok (orders gs) := by
   cases k with
@@ -33,11 +38,14 @@ theorem run_ends {Run : Nat → List UInt8 → Prop} [Runs D op.data Run] (hD : 
       have g10 : (Change.g x 10).toNat = V.root := (S.nr (by omega) (i := 10) (by decide)).trans cN.val.2.2.2.2.2.2.2.2.2.1
       obtain ⟨mine, l, H⟩ := here_of B W.sound (d := []) (t := V.root) (by simp) rfl
       obtain ⟨x, list, R, P, r4⟩ := look_next B S hx cN (i := 0) (List.length_pos_iff.2 W.path) (by rw [List.take_zero]; rfl) (by rw [List.take_zero]; exact H) W.long W.nums rfl g10 W.next r3
-      obtain ⟨x, k, w, A, r5⟩ := paths_end B W.fine.1 W.fine.2.2 _ x _ _ _ _ _ P r4
+      obtain ⟨x, k, w, op', tu, A, r5⟩ := paths_end B W.fine.1 W.fine.2.2 _ x _ _ _ _ _ P r4
       cases k with
       | zero => exact run_zero r5
       | succ k =>
-        have T := (last_round hD C.vol W.sound A.seek A.ends A.size A.all A.rest)
+        obtain ⟨tp', td, tw⟩ := tu.same A.seek
+        have T := (last_round hD C.vol W.sound A.seek A.ends A.size A.all A.there A.rest)
+        rw [td, ← tw] at T
+        have sk := A.seek; rw [tp'] at sk
         have ne := W.path
         have ea : early op = none := by
           unfold early; cases op with
@@ -47,12 +55,12 @@ theorem run_ends {Run : Nat → List UInt8 → Prop} [Runs D op.data Run] (hD : 
         have tp : ¬ wide < V.top := Nat.not_lt.2 C.top
         cases hw : writes D V op w with
         | error r =>
-          rw [hw] at T; exfalso; rcases A.rest r hw with q | q <;> subst q
+          rw [hw] at T; exfalso; rcases A.rest r (by rw [← tw]; exact hw) with q | q <;> subst q
           · exact stop_not (Run := Run) T (by decide) r5
           · exact stop_not (Run := Run) T (by decide) r5
         | ok gs =>
           rw [hw] at T; refine ⟨x, k, gs, r5, T, ?_⟩
-          unfold change; rw [ea]; dsimp only; rw [C.vol]; dsimp only; rw [if_neg tp, if_neg (by rw [W.sound]; simp), if_neg (by rw [W.fine.2.1]; simp), A.seek]; dsimp only; rw [hw]
+          unfold change; rw [ea]; dsimp only; rw [C.vol]; dsimp only; rw [if_neg tp, if_neg (by rw [W.sound]; simp), if_neg (by rw [W.fine.2.1]; simp), sk]; dsimp only; rw [hw]
 /-! ## Two ways to run the program -/
 /-- the way of `rounds` -/
 def Gives (D : Disk) (data : List UInt8) (os : List Order) (k : Nat) (x : List UInt8) : Prop := rounds Change.m D data k x = some (.ok os)
@@ -132,5 +140,5 @@ def both (D : Disk) (op : Op) : Option (Nat × Disk) := match rounds Change.m D 
 def all' (D : Disk) : List Op → List Nat
   | [] => []
   | op :: l => match both D op with | none => [0] | some (k, D') => k :: all' D' l
-#guard all' tiny [.write [nA] [66], .append [nA] [67], .rename [nA] [nB], .delete [nB], .mkdir [nB], .write [nB, nA] [], .delete [nB, nA], .rmdir [nB]] = [5, 4, 2, 4, 5, 2, 2, 4]
+#guard all' tiny [.append [nA] [], .append [nA] [67], .delete [nA], .write [nA] [66], .append [nA] [67], .rename [nA] [nB], .delete [nB], .mkdir [nB], .write [nB, nA] [], .delete [nB, nA], .rmdir [nB]] = [2, 5, 4, 5, 4, 2, 4, 5, 2, 2, 4]
 end Files

@@ -12,6 +12,9 @@ structure Agrees (x : List UInt8) (n : Nat) (D : Disk) (V : Vol) (op : Op) (w : 
   size : ∀ s i p m, w.found = some (s, i) → op = .append p m → le s.e 28 4 + m.length ≤ most
   all : op.data.length ≤ most
   rest : ∀ r, writes D V op w = .error r → r = .full ∨ r = .crowded
+  there : ∀ p, op = .append p [] → w.found ≠ none
+/-- which operation the last round does: the same one; but if nothing shall go behind a file that is not there, it is `write` of nothing -/
+def SameAs (D : Disk) (V : Vol) (op op' : Op) : Prop := op' = op ∨ ∃ p, op = .append p [] ∧ op' = .write p [] ∧ ∀ w, seek D V p = .ok w → w.found = none
 theorem make_err {dir : List Nat} {a : Name} {mark : UInt8} {size k : Nat} {dat : Nat → List UInt8} {r : Reason} (h : make D V dir a mark size k dat = .error r) : r = .full ∨ r = .crowded := by
   have en : ∀ {e new data}, enter D V dir a e new data = .error r → r = .full ∨ r = .crowded := fun {e new data} h => by
     unfold enter at h; dsimp only at h; split at h
@@ -59,7 +62,7 @@ attribute [local irreducible] Change.look Change.ask Change.ask2 Change.more Cha
 def lastName (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
   let w := Change.g x 47
   let d := bget b 23 &&& 16
-  if bget b 18 == 0 then (if w == 0 || w == 4 then Change.ask x (Change.pick (bset b 54 0)) else Change.stop 3) else
+  if bget b 18 == 0 then (if w == 0 || w == 4 then Change.ask x (Change.pick (bset b 54 0)) else if w == 1 && bget b 2 == 0 then Change.ask x (Change.pick (bset (bset b 47 0) 54 0)) else Change.stop 3) else
   if w == 4 then Change.stop 3 else
   if w == 3 then (if 1 < bget b 55 then Change.stop 2 else if bget b 55 == 1 || Change.same 11 x (256 + 11 * bget b 16) (Change.nam x) == 1 then Change.stop 3 else Change.ask2 x b) else
   if w == 5 then (if d == 0 then Change.stop 3 else Change.more x f (bset (bset (bset b 0 6) 12 (bget b 21 + 1)) 13 0)) else
@@ -99,45 +102,81 @@ theorem closing (B : Base n D V op) (fine : op.path.all fineB = true) {i t : Nat
   rename_i k1; rw [Fat.lt', bget_nb] at k1; simp only [UInt64.reduceToNat] at k1
   rw [if_pos (by rw [beq_iff_eq, u64_nat, i1, g3]; exact en)] at m
   exact ⟨hx, Rb, da, fun f e => sk e, G.nums.val.2.1, isk, by omega, m⟩
-theorem chosen_free (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (k0 : nb b 18 = 0)
-    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
+/-- the name is not there: a place for it, and the last round begins, for the operation `op'` -/
+theorem free_ends (B : Base n D V op) {op' : Op} (B' : Base n D V op') (T : SameAs D V op op') (cd : op'.code = 0 ∨ op'.code = 4) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (k0 : nb b 18 = 0)
+    {c : Buf} (cl : c.length = b.length) (c47 : nb c 47 = op'.code) (kc : ∀ j, j ≠ 54 → j ≠ 47 → nb c j = nb b j) (cs : Small c) (m : Change.m x = Change.ask x (Change.pick c))
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op' w ∧ Run k' x' := by
+  have pe : op'.path = op.path := by rcases T with rfl | ⟨p, rfl, rfl, _⟩ <;> rfl
+  have nm : op'.names = op.names := by rcases T with rfl | ⟨p, rfl, rfl, _⟩ <;> rfl
+  have sec : ∀ j, j ≠ 47 → second n D V op' j = second n D V op j := by
+    rcases T with rfl | ⟨p, rfl, rfl, _⟩
+    · exact fun _ _ => rfl
+    · intro j hj; unfold second oneth zeroth; simp only [if_neg hj]; rfl
+  have three : op'.code = 3 ↔ op.code = 3 := by rcases T with rfl | ⟨p, rfl, rfl, _⟩; exact Iff.rfl; simp [Op.code]
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
-  obtain ⟨hx, Rb, da, sk, g2, isk, b1, m⟩ := C
+  obtain ⟨hx, Rb, da, sk, g2, isk, b1, _⟩ := C
   obtain ⟨l, H⟩ := G.here; have bl := G.long
   obtain ⟨o18, o55⟩ := G.scan.often
-  have R54 := Rb.set (i := 54) (v := 0) (by decide) (by decide)
-  unfold lastName at m; dsimp only at m; rw [isk, isk, isk, isk, isk, isk] at m; simp only [UInt64.reduceToNat] at m
-  rw [if_pos (by rw [beq_iff_eq, u64_nat]; exact k0)] at m
   have em : named D V mine (op.path.getD i []) = [] := List.eq_nil_of_length_eq_zero (by omega)
-  have cd : op.code = 0 ∨ op.code = 4 := Classical.byContradiction fun q => by
-    rw [if_neg (by simpa using q)] at m; exact absurd h' (stop_not m (by decide))
-  rw [if_pos (by simpa using cd)] at m
-  have k54 : ∀ j, j ≠ 54 → nb (bset b 54 0) j = nb b j := fun j hj => nb_other _ (by simpa using hj) _
-  obtain ⟨P, pl, pk, ps⟩ := Scan.place B.fits H.mine_single (run_ok _ _ _ H.run) (by rw [set_len]; omega) (G.scan.free (b' := bset b 54 0) k0 fun j _ h => k54 j h) (by rw [k54 17 (by decide)]; exact G.nums.val.2.2.2.2.2.2.2.2.2.2.2.1) (by rw [k54 33 (by decide), k54 39 (by decide)]; exact G.last)
-  generalize Change.pick (bset b 54 0) = f at P pl pk ps m
-  have fk : ∀ j, j ∉ [17, 19, 20, 27, 54] → nb f j = nb b j := fun j hj => by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hj; rw [pk j (by simp [hj]), k54 j hj.2.2.2.2]
-  have cf : Const' n D V op (nb f) := fun j hj => by
+  obtain ⟨P, pl, pk, ps⟩ := Scan.place B.fits H.mine_single (run_ok _ _ _ H.run) (by rw [cl]; omega) (G.scan.free (b' := c) k0 fun j q h => kc j h (by rintro rfl; revert q; decide)) (by rw [kc 17 (by decide) (by decide)]; exact G.nums.val.2.2.2.2.2.2.2.2.2.2.2.1) (by rw [kc 33 (by decide) (by decide), kc 39 (by decide) (by decide)]; exact G.last)
+  generalize Change.pick c = f at P pl pk ps m
+  have fk : ∀ j, j ∉ [17, 19, 20, 27, 54, 47] → nb f j = nb b j := fun j hj => by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hj; rw [pk j (by simp [hj]), kc j hj.2.2.2.2.1 hj.2.2.2.2.2]
+  have cf : Const' n D V op' (nb f) := fun j hj => by
     show (if j = 17 then 0 else nb f j) = _; by_cases q : j = 17
     · subst q; rfl
-    · rw [if_neg q, fk j (by revert q; revert hj; revert j; decide)]; exact G.nums j hj
-  obtain ⟨x', N', marks', S', n0, e, cN', hx2, h''⟩ := ask_out B S hx cN (by rw [pl, set_len]; exact bl) cf (ps R54.lows) m h'
+    · rw [if_neg q]; by_cases q2 : j = 47
+      · subst q2; rw [pk 47 (by decide), c47]; rfl
+      · rw [fk j (by revert q2; revert q; revert hj; revert j; decide), sec j q2]; exact G.nums j hj
+  rw [← nm] at S
+  obtain ⟨x', N', marks', S', n0, e, cN', hx2, h''⟩ := ask_out B' (by rw [pe]) three S hx cN (by rw [pl, cl]; exact bl) cf (ps cs) m h'
   have g : ∀ {j : UInt64}, j.toNat < 64 → j.toNat ≠ 0 → j.toNat ≠ 15 → nr x' j = nb f j.toNat := fun h h1 h2 => (S'.nr (by omega) h).trans (e _ h h1 h2)
-  have E := one_ends B (f := none) (mine := mine) (t := t) S' n0 cN' hx2 en (by rw [e 16 (by decide) (by decide) (by decide), fk 16 (by decide)]; exact G.which) (fun q => by cases q) (by rw [e 18 (by decide) (by decide) (by decide), fk 18 (by decide)]; exact k0)
+  have E := one_ends B' (f := none) (mine := mine) (t := t) S' n0 cN' hx2 (by rw [pe]; exact en) (by rw [e 16 (by decide) (by decide) (by decide), fk 16 (by decide)]; exact G.which) (fun q => by cases q) (by rw [e 18 (by decide) (by decide) (by decide), fk 18 (by decide)]; exact k0)
     (by rw [e 57 (by decide) (by decide) (by decide), fk 57 (by decide)]; exact G.up) (fun _ _ q => by cases q) fun _ => by
-      refine ⟨by rw [g (j := 17) (by decide) (by decide) (by decide)]; exact P.long, ?_, ?_⟩
+      rw [pe]; refine ⟨by rw [g (j := 17) (by decide) (by decide) (by decide)]; exact P.long, ?_, ?_⟩
       · rw [g (j := 19) (by decide) (by decide) (by decide), g (j := 20) (by decide) (by decide) (by decide), g (j := 27) (by decide) (by decide) (by decide), g (j := 33) (by decide) (by decide) (by decide), g (j := 34) (by decide) (by decide) (by decide), g (j := 35) (by decide) (by decide) (by decide), g (j := 36) (by decide) (by decide) (by decide)]; exact P.here
       · rw [g (j := 37) (by decide) (by decide) (by decide), g (j := 39) (by decide) (by decide) (by decide)]; exact P.full
   have W := sk none em
-  refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ q => by cases q), ?_, fun r q => ?_⟩, h''⟩
-  · cases op with
-    | write p dat => exact B.size rfl
+  refine ⟨x', k, _, ⟨E, by rw [pe]; exact W, (fun _ _ _ _ q => by cases q), ?_, fun r q => ?_, fun p q => ?_⟩, h''⟩
+  · cases op' with
+    | write p dat => exact B'.size rfl
     | mkdir p => exact Nat.zero_le _
     | _ => simp [Op.code] at cd
-  · cases op with
+  · cases op' with
     | write p dat => unfold writes at q; dsimp only at q; exact make_err q
     | mkdir p => unfold writes at q; dsimp only at q; exact make_err q
     | _ => simp [Op.code] at cd
-
+  · subst q; simp [Op.code] at cd
+theorem chosen_free (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (k0 : nb b 18 = 0)
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w op', SameAs D V op op' ∧ Agrees x' n D V op' w ∧ Run k' x' := by
+  obtain ⟨hx, Rb, da, sk, g2, isk, b1, m⟩ := id C
+  have R54 := Rb.set (i := 54) (v := 0) (by decide) (by decide)
+  unfold lastName at m; dsimp only at m; rw [isk, isk, isk, isk, isk, isk] at m; simp only [UInt64.reduceToNat] at m
+  rw [if_pos (by rw [beq_iff_eq, u64_nat]; exact k0)] at m
+  have k54 : ∀ j, j ≠ 54 → nb (bset b 54 0) j = nb b j := fun j hj => nb_other _ (by simpa using hj) _
+  by_cases cd : op.code = 0 ∨ op.code = 4
+  · rw [if_pos (by simpa using cd)] at m
+    obtain ⟨x', k', w, a, r⟩ := free_ends B B (.inl rfl) cd G C en k0 (c := bset b 54 0) (set_len ..) (by rw [k54 47 (by decide)]; exact Rb.nums.val.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2) (fun j h _ => k54 j h) R54.lows m h'
+    exact ⟨x', k', w, op, .inl rfl, a, r⟩
+  · rw [if_neg (by simpa using cd)] at m; split at m
+    · rename_i q; simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, u64_nat, bget_nb] at q; obtain ⟨q1, q2⟩ := q
+      cases op with
+      | append p dat =>
+        have d0 : dat = [] := List.eq_nil_of_length_eq_zero (g2.symm.trans q2)
+        subst d0
+        have B' : Base n D V (.write p []) := by
+          obtain ⟨a1, ⟨a2, a3, a4, a5, a6⟩, a7, a8, _⟩ := B
+          refine ⟨a1, ⟨a2, a3, fun _ _ q => (by cases q), a5, a6⟩, a7, fun j hj => ?_, fun _ => Nat.zero_le _⟩
+          by_cases q : j = 47
+          · subst q; exact (by decide : 0 < 2 ^ 32)
+          · have := a8 j hj; revert this; unfold second oneth zeroth; simp only [if_neg q]; exact id
+        have em : named D V mine ((Op.append p []).path.getD i []) = [] := by
+          have := G.scan.often.1; exact List.eq_nil_of_length_eq_zero (by omega)
+        have T : SameAs D V (.append p []) (.write p []) := .inr ⟨p, rfl, rfl, fun w hw => by have := sk none em; cases (show seek D V p = _ from this).symm.trans hw; rfl⟩
+        have n47 : nb (bset b 47 0) 47 = 0 := by simp [nbs, set_len, G.long]
+        obtain ⟨x', k', w, a, r⟩ := free_ends B B' T (.inl rfl) G C en k0 (c := bset (bset b 47 0) 54 0) (by simp only [set_len]) (by rw [nb_other _ (by decide)]; exact n47) (fun j h h2 => by rw [nb_other _ (by simpa using h), nb_other _ (by simpa using h2)]) ((Rb.lows.set _ (by decide)).set _ (by decide)) m h'
+        exact ⟨x', k', w, _, T, a, r⟩
+      | _ => simp [Op.code] at q1
+    · exact absurd h' (stop_not m (by decide))
 theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (C : Closing x n D V op i t b mine) (en : i + 1 = op.path.length) (ofine : ∀ p q, op = .rename p q → fineB (q.getLastD []) = true) (nr : op.code ≠ 5) (k18 : nb b 18 = 1)
     {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
   obtain ⟨N, list, marks, rest, S, cN⟩ := G.ex
@@ -172,7 +211,7 @@ theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat}
     have c55 : nb b 55 = 0 := by have : nb b 55 ≠ 1 := fun q => c2 (.inl q)
                                  omega
     obtain ⟨x', E, h''⟩ := ask2_one B S hx cN St' Rb K m h'
-    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_⟩, h''⟩
+    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_, fun _ _ => by simp⟩, h''⟩
     have o : (named D V mine (new.getLastD [])).length = 0 := by rw [← c55, o55]; rfl
     unfold writes renamed at q; dsimp only at q; rw [if_neg (by rw [ofine _ _ rfl]; decide), if_neg (by omega), if_neg (by omega)] at q; cases q
   | rmdir p => exact absurd rfl nr
@@ -188,7 +227,7 @@ theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat}
       rw [Fat.lt', UInt64.toNat_add, bget_nb, bget_nb, show UInt64.toNat 22 = 22 from rfl, show UInt64.toNat 2 = 2 from rfl, n22, g2] at c2
       have := Fat.le_lt s.e 4 28; have := B.sent.data; have e : (Op.append p more).data.length = more.length := rfl; simp only [UInt64.reduceToNat] at c2; unfold most; omega
     obtain ⟨x', E, h''⟩ := ask_one B S hx cN St' R54 K54 (by simp [Op.code]) m h'
-    refine ⟨x', k, _, ⟨E, W, fun s' i' p' m' q1 q2 => ?_, by show more.length ≤ _; omega, fun r q => ?_⟩, h''⟩
+    refine ⟨x', k, _, ⟨E, W, fun s' i' p' m' q1 q2 => ?_, by show more.length ≤ _; omega, fun r q => ?_, fun _ _ => by simp⟩, h''⟩
     · injection q1 with q1; injection q1 with q1 _; subst q1; injection q2 with _ q2; subst q2; exact sz
     · unfold writes at q; dsimp only at q; rw [if_neg c1] at q; split at q
       · contradiction
@@ -201,7 +240,7 @@ theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat}
     · exact absurd h' (stop_not m (by decide))
     rename_i c1; rw [bne_iff_ne, ne_eq, Classical.not_not, d16] at c1
     obtain ⟨x', E, h''⟩ := ask2_one B S hx cN St' Rb K m h'
-    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_⟩, h''⟩
+    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_, fun _ _ => by simp⟩, h''⟩
     unfold writes at q; dsimp only at q; rw [if_neg c1] at q; split at q
     · contradiction
     · cases q
@@ -211,7 +250,7 @@ theorem chosen_there (B : Base n D V op) {i t : Nat} {b : Buf} {mine : List Nat}
     · exact absurd h' (stop_not m (by decide))
     rename_i c1; rw [bne_iff_ne, ne_eq, Classical.not_not, d16] at c1
     obtain ⟨x', E, h''⟩ := ask_one B S hx cN St' R54 K54 (by simp [Op.code]) m h'
-    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), B.size rfl, fun r q => ?_⟩, h''⟩
+    refine ⟨x', k, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), B.size rfl, fun r q => ?_, fun _ _ => by simp⟩, h''⟩
     unfold writes at q; dsimp only at q; rw [if_neg c1] at q; split at q
     · contradiction
     · exact swap_err q
@@ -256,18 +295,19 @@ theorem chosen_rmdir {p : Path} (B : Base n D V (.rmdir p)) {i t : Nat} {b : Buf
     rw [nb_other _ (by rintro rfl; revert hj; decide), nb_other _ (by rintro rfl; revert hj; decide), nb_other _ (by rintro rfl; revert hj; decide)]
   obtain ⟨x', list', R', G', h''⟩ := goes_out B S hx cN (done := []) (R := mine2) hr ne R6 (by simp [nbs, set_len, bl]) (by simp [nbs, set_len, bl]) (K.same k6) ⟨cluster s.e, C, by rw [if_neg ne, ← c21]; simp [nbs, set_len, bl]⟩ (by simp [Files.places]) (by simp [Files.places]) m h'
   obtain ⟨⟨old, o1, o2⟩, x2, k2, E, h3⟩ := goes_end B St' k x' _ _ _ G' h''
-  refine ⟨x2, k2, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_⟩, h3⟩
+  refine ⟨x2, k2, _, ⟨E, W, (fun _ _ _ _ _ q => by cases q), Nat.zero_le _, fun r q => ?_, fun _ _ => by simp⟩, h3⟩
   unfold writes at q; dsimp only at q; rw [if_pos c1] at q; unfold emptied at q; rw [all_rows _ _ _ o1, o1] at q; dsimp only at q
   rw [if_neg] at q
   · cases q
   · rw [List.any_eq_true]; rintro ⟨r, r1, r2⟩; exact o2 r r1 (by simpa [Keeps] using r2)
 theorem chosen_last (B : Base n D V op) (fine : op.path.all fineB = true) (ofine : ∀ p q, op = .rename p q → fineB (q.getLastD []) = true) {i t : Nat} {b : Buf} {mine : List Nat} (G : Got x n D V op i b t mine) (en : i + 1 = op.path.length)
-    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w, Agrees x' n D V op w ∧ Run k' x' := by
+    {Run : Nat → List UInt8 → Prop} [Runs D data Run] {k : Nat} (h' : Run (k + 1) x) : ∃ x' k' w op', SameAs D V op op' ∧ Agrees x' n D V op' w ∧ Run k' x' := by
   have C := closing B fine G en h'
   have b1 := C.once
   by_cases k0 : nb b 18 = 0
   · exact chosen_free B G C en k0 h'
-  · cases op with
+  · have same : (∃ x' k' w, Agrees x' n D V op w ∧ Run k' x') → ∃ x' k' w op', SameAs D V op op' ∧ Agrees x' n D V op' w ∧ Run k' x' := fun ⟨x', k', w, a, r⟩ => ⟨x', k', w, op, .inl rfl, a, r⟩
+    apply same; cases op with
     | rmdir p => exact chosen_rmdir B G C en (by omega) h'
     | _ => exact chosen_there B G C en ofine (by simp [Op.code]) (by omega) h'
 end Files

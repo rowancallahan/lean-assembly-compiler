@@ -37,7 +37,10 @@ theorem writes_legal (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 6
     cases op with
     | write p data => exact ⟨pl, by change tree D p = none at T; rw [T]; simp⟩
     | mkdir p => exact ⟨pl, T⟩
-    | append p m => cases h
+    | append p m =>
+      cases m with
+      | nil => exact ⟨pl, .inr ⟨rfl, T⟩⟩
+      | cons => cases h
     | delete p => cases h
     | rename p q => cases h
     | rmdir p => cases h
@@ -52,7 +55,7 @@ theorem writes_legal (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 6
     | append p m =>
       dsimp only at h; split at h
       · cases h
-      · rename_i nd; exact ⟨pl, body D V s.e, by change tree D p = _ at T; rw [T, if_neg nd]⟩
+      · rename_i nd; exact ⟨pl, .inl ⟨body D V s.e, by change tree D p = _ at T; rw [T, if_neg nd]⟩⟩
     | delete p =>
       dsimp only at h; split at h
       · cases h

@@ -147,7 +147,7 @@ theorem tree_next (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks
         · have o1 := oc a (by simp [g2]); have q := o1.2; rw [show low31 a = a by unfold low31; omega]; exact ⟨by omega, o1⟩
     have O : Outs V (bset d 15 l) N l.toNat := by
       refine ⟨by rw [set_len, ll]; exact dl, by omega, by rw [k15 0 (by decide), d0]; decide, by rw [cv.2.2.1, cN'.2.2.1], ?_, by rw [v15, ll], cv.2.2.2.2.2.2.2.2.1, by rw [cv.2.2.2.2.2.2.2.2.2.2.1, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun h5 => ?_, fun _ j hj => ?_, fun h5 => ?_⟩
-      · rw [cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+      · rw [cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]; exact ⟨Nat.lt_trans (code_lt op) (by decide), Iff.rfl⟩
       · rw [k15 0 (by decide), d0] at h5; cases h5
       · rw [ll] at hj; rw [item j hj]
         have m : todo.getD j 0 ∈ todo := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj

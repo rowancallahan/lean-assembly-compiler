@@ -27,8 +27,6 @@ faults = {      # R: in rounds.lean, else in run.S
   "a disk without flush is written": R(".num 8 15, .cmpi 0 0, .jcc unequal ended", ".num 8 15"),
   "no question before the first write": R(".st 3 104 10, .num 2 5, .mov 0 2, .adr 15 45, .ld 1 3 80, .jr 1, .lab 45, .num 8 15, .cmpi 0 0, .jcc unequal ended", ".st 3 104 10"),
   "touch: an old file becomes empty": ("#define FIRST 6\n", "#define FIRST 0\n"),
-  "touch: no second try": ("  begin 0\n", ""),
-  "touch: tried again for each reason": ("  jne 1f\n  cmp qword ptr [rbx + vAgain], 0", "  cmp qword ptr [rbx + vAgain], 0"),
   "a reason is taken for an operation": R(".cmpi 10 8, .jcc atLeast ended", ".cmpi 10 99, .jcc atLeast ended"),
   "the names one byte too short": R(".num 7 NAMES, ", ".num 7 NAMES, .lea 1 1 minus1, ", "rename"),
   "the content one byte too short": R(".sub 1 6, .st 3 16 1", ".sub 1 6, .lea 1 1 minus1, .st 3 16 1"),

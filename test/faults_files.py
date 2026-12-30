@@ -44,6 +44,7 @@ faults = {
   "rename onto a file that is there": ("if (named D V w.dir b).length = 1 then", "if false then", "rename"),
   "rename from another directory": ("p.dropLast ≠ q.dropLast ∨ ", "", "rename"),
   "a new directory is in itself": ("(if w.up = V.root then 0 else w.up)", "f", "mkdir"),
+  "append makes a file for each content": ("if more = [] then make", "if true then make", "append"),
   "append: the old chain goes on": ("if clusters V data.length ≠ old.length then", "if false then", "append"),
   "append: the old bytes of the sector are lost": ("(sectors (data.drop (512 * k)) n)", "(sectors more n)", "append"),
   "append: the size first": (".ok [g, [(s.sector, patch (D s.sector) (32 * s.at') (points s.e (cluster s.e) data.length))]]", ".ok [[(s.sector, patch (D s.sector) (32 * s.at') (points s.e (cluster s.e) data.length))], g]", "append"),

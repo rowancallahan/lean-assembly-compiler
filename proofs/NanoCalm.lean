@@ -213,6 +213,7 @@ theorem change_calm {op : Op} {os : List Order} (hD : Full D) (h : change n D op
     cases op <;> dsimp only at h
     case write => exact make_calm F hV hd al h
     case mkdir => exact make_calm F hV hd al h
+    case append => split at h; exact make_calm F hV hd al h; cases h
     all_goals cases h
   · have sm : (s, i) ∈ named D V w.dir w.a := by rw [em]; simp
     obtain ⟨X, Y, Wf, _, se⟩ := named_found sm
