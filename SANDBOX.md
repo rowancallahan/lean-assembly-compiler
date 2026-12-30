@@ -2,17 +2,34 @@
 # The sandbox: any machine code from the disk, with rights that are given to it
 Separate from the trusted screen, where a file never runs: nothing of that one is changed or weakened. Rules: `spec/Sandbox.lean`; code: `sandbox/`.
 
-You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 64 MiB of its own; it may read the blocks of partition 2 and write those of 3 (`r:100-199`: blocks). Without `r:` and `w:` it may only print.
-It asks with `int 0x80`, number in rax; answer in rax: 0 yes, 1 refused. All other registers stay.
+![a program, refusals, a stop by Ctrl-C](sandbox/screen.png)
 
+You type `r:2 w:3 NAME WORDS`: NAME, a file on partition 1, runs in ring 3 with 64 MiB of its own; it may read the blocks of partition 2 and write those of 3 (`r:100-199`: blocks). Without `r:` and `w:` it may only print.
+
+## The target
+For every list of bytes as code, every input, rights r typed at the start, any end (finished, time, a key, a mistake):
+1. each block that r does not allow to write is unchanged;
+2. nothing that the program learns depends on a block that r does not allow to read;
+3. afterwards the system is in its start state again: so the same holds for the next program, for ever.
+
+This is `Claim` in the spec. **It is proved there for the rules (`claim`, `proofs/Confined.lean`), not yet for the machine.** `never_beyond_the_limits`: a block outside of the limits never changes, whatever is typed and whatever runs.
+The backbone is one state, `Safe`: the system waits for a command, no process is there. For the machine three things have to be shown: the start makes it; every step of any code in ring 3 keeps what is outside of its four areas (`box_safe`); every answer of the system keeps the table of rights within the limits.
+
+## Limits: rights that nobody can go beyond
+Block 1 of the disk has a table: what may be read and written at most, by anything that ever runs. It is written on another computer: `sandbox/disk.py IMAGE r:0-92159 w:83968-92159`. It is read once at the start. What is typed must lie within it. No request changes it. Whatever it says, nothing up to the end of partition 1 can be written: the system itself, this table and the partitions stand there. A table that says otherwise, or goes beyond the disk: the machine does not start.
+Rights are given at the start only; `grant` in `sys.lean` is the place where a change would go.
+
+## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, 1 refused; all other registers stay
 | rax | |
 |---|---|
 | 0 | finish, status rdi (its low byte) |
 | 1, 2 | read, write block rdi (512 bytes, counted from the start of the disk) to, from address rsi |
 | 3 | print rsi bytes, at most 4096, at rdi |
 | 4 | start another process: rdi points to 304 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count; numbers of 8 bytes. The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
+| 5 | flush: when it returns, all blocks written before are on the disk. Refused without any `w:` |
 
-At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is.
+At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
+Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.
 
 ## Pieces
 | there already | new |
@@ -22,29 +39,46 @@ At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000
 | `box_safe`, `box_blind` about these tables | `sys.lean`: all decisions; `show.lean`, `words.lean`: text |
 
 ## Beside the firmware, whose drivers stay in use
-* **Interrupts, timer.** In ring 3 our own gates are loaded. An interrupt of a device (32 and more, not 128) ends up in `sys`; it goes to the firmware as `int n` with the firmware's own tables, stack and gates: its handler runs as if the interrupt had come there, and tells the controller itself. So its clock, keyboard and disk go on, and we need no driver for a timer. A process cannot fake one: `int n` from ring 3 works for 128 only.
-* **Page tables.** Three sets: the firmware's; ours (entry.S: the firmware's, and our window in place of the third gigabyte); one for each process: its four areas, and one page of 2 MiB, BOSS, for ring 0 only, with the gates and `ring.S`, at the same address in all three.
-* **The firmware's memory.** All of ours comes from AllocatePages, so the firmware leaves it alone; no process sees any of the firmware's.
+* **Interrupts, timer.** In ring 3 our own gates are loaded. An interrupt of a device (32 and more, not 128) ends up in `sys`; it goes to the firmware as `int n` with the firmware's own tables, stack and gates: its handler runs as if the interrupt had come there, and tells the controller itself. We need no driver for a timer.
+* **Who raised it?** Gate 128 is the only one that ring 3 may call. `int n` with another n gives fault 13 with an error code, never gate n; so what arrives at gate 32 or above came from the hardware. All 256 were tried. A program can wait for an interrupt, but it cannot choose which, nor make one. Numbers below 32 are faults, the NMI and the machine check: they stop the program, and the firmware does not see them. If a firmware used 128 for a device, that interrupt would be taken for a request.
+* **What the firmware does meanwhile:** its timer handler runs its own events (keyboard, console), in ring 0 with its own tables. Its memory is not in the tables of a process, also not read only: `info mem` of QEMU lists what ring 3 reaches, the four areas and nothing else, and for ring 0 one page of 2 MiB, BOSS.
+* **Page tables.** Three sets: the firmware's; ours (entry.S: the firmware's, and our window in place of the third gigabyte); one for each process: its four areas and BOSS, which has the gates and `ring.S`, at the same address in all three. All of our memory comes from AllocatePages, so the firmware leaves it alone.
 * **Time.** The processor's clock at each trap: 10 seconds for a command. Ctrl-C is looked for every 50 ms. Both need the firmware's timer interrupt to go on.
-* **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates. If the firmware uses a task state, PCID or five levels of tables, the machine stops at the start.
+* **Switches.** Changed for good: no syscall, no sysenter, pages can be not executable. Only for ring 3: cr0, cr4 (no clock, SMEP, SMAP, UMIP), segments, gates; debug registers are off. If the firmware uses a task state, PCID or five levels of tables, the machine stops at the start.
+* **What a program leaves behind:** flags, x87, SSE, AVX, MXCSR and segments are set anew before the system goes on; the next program gets zeros and the state after a reset (`mark`, `x87`, then `clean` in the tests), and zeros in all of its memory.
 * **Which disk.** Only one whose first block begins with `SANDBOX DISK` (an old partition table, MBR, in the same block); two of them, or none: STOP. So no other disk is ever written.
 
-## Proved (`./check.sh`), about the Lean source of `sys.lean`
-* `Confined.lean`, about the rules alone: `never_written`, `nothing_leaks`.
-* `Guarded.lean`: `only_with_a_right`: whatever the input of `sys` is, an order to write a block stands in its output only if the running process asked for this block and has the right to write it, by the table in the input. `reads`, `writes`, `starts`: if the addresses are good, a request is answered as `serve` does.
-* Not yet: that the table in the input is the one that `sys` wrote before (the base keeps it), and that a process is given only the block that was read. So the chain from `serve` to the disk is not closed.
+## Known mistakes of processors and systems
+| | |
+|---|---|
+| `mov ss` holds back a debug exception (CVE-2018-8897) | debug registers off in ring 3; `mvss` tried |
+| fault at `iretq` itself (CVE-2014-9322), espfix | code and stack segment are our constants, the address is one that the hardware saved in ring 3; no 16-bit segment, no local table. Forged frames, far jumps, calls and returns are tried: all stopped, or harmless |
+| FPU state (CVE-2018-3665); AMD leaves the place of the last x87 instruction | saved and loaded at once at each switch; `fninit` before |
+| Meltdown, L1TF, MDS | BOSS holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
+| Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
+| NMI, machine check | in ring 3: the program is stopped (NMI tried). In the few instructions of the switch: a reset of the machine is possible; nothing is written by it |
+
+## Time (a plan; nothing of it is a theorem, only the clock is built)
+"Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
+* A refusal looks only at the number of the block and the table, never at the block. Keep it so.
+* Clocks that are left: a loop that counts, the time of its own requests, the interrupts.
+* To come: between two programs clear caches, branch predictor and buffers as far as the processor offers it; a slot of fixed length for a program that runs over something secret. See Ge, Yarom, Chothia, Heiser, "Time Protection" (EuroSys 2019). Only one core runs.
+
+## Proved about the Lean source of `sys.lean` (`./check.sh`, `proofs/Guarded.lean`)
+* `only_with_a_right`: whatever the input of `sys` is, an order to write a block stands in its output only if the running process asked for this block and has the right to write it, by the table in the input.
+* `reads`, `writes`, `starts`: if the addresses are good, a request is answered as `serve` does. `grants`: what was typed becomes the rights of process 0 only if it is within the limits.
+* **Not yet:** that the tables in the input are the ones that `sys` wrote before (the base keeps them); the table of limits as it is read at the start; that a process sees only the blocks that it read. So the chain from `serve` to the disk is not closed.
 
 ## Trusted, not proved
-`ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: leaks through time and caches, errors of the processor, devices that write to memory by themselves.
+`ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.
 * An error of the disk stops the machine, and so does one of the text output (seen in QEMU: a serial port that nobody reads). The spec has no such errors.
-* Rights are checked against the size of the disk only when they are typed.
 
 ## Order
-Done: programs run, read and write blocks, start others; hostile tests. The theorems about `sys` above. Next: the state between two runs of `sys` - the join with `box_safe`.
+Next: the state between two runs of `sys` - the join with `box_safe` - the section Time.
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
-    sandbox/test.py OUT ../nano 120      # in QEMU, about 80 s: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
+    sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed

@@ -2,10 +2,11 @@
 -- sys: the system. Started again and again by the base (base.lean), which does what the records say, one after the other. Every decision is made here.
 -- Input: 64 cells of 8 bytes, low one first; then the bytes that were asked for (from 512 on). Output: records a b c k of 4 bytes each:
 --   1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read block b + 2^32 * c of disk a to bLK   5 wait for a key   6 write block b + 2^32 * c of disk a, from bLK   7 halt
---   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b. The last one is always 3 with program 0, this one, or 7
+--   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it. The last one is always 3 with program 0, this one, or 7
 -- Cells: 1 length of the last output, 2 the key; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 what to add for a real address, 9 our disk, 10 its last block
---   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it
+--   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1
 -- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (ring.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
+-- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
 -- stdin: yes
 def oUT (x : List UInt8) : UInt64 := 0x200000
 def cEL (x : List UInt8) : UInt64 := 0x1200000
@@ -14,6 +15,8 @@ def wRD (x : List UInt8) : UInt64 := 0x131FF00
 def bLK (x : List UInt8) : UInt64 := 0x1320000
 def lIN (x : List UInt8) : UInt64 := 0x1321000
 def pRC (x : List UInt8) (i : UInt64) : UInt64 := 0x1330000 + i * 2048
+def nEW (x : List UInt8) : UInt64 := 0x1338000
+def lIM (x : List UInt8) : UInt64 := 0x1338110
 def tAB (x : List UInt8) (i : UInt64) : UInt64 := 0x1340000 + i * 16384
 def eND (x : List UInt8) : UInt64 := 0x1370000
 def aSK (x : List UInt8) : UInt64 := 0x1400000
@@ -92,10 +95,10 @@ def name (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   let d := dot 256 x p e;
   let t := if d < e then d + 1 else e;
   if p == e || d == p || p + 8 < d || t + 3 < e || (d < e && t == e) || fine 256 x p d == 0 || fine 256 x t e == 0 then bad x 6 o else
-  ask x 12 (ce x 17 (l4 x (pt x 1 + 8)) (ce x 18 (e + 1 - 512) (ce x 19 (512 + g x 13 - (e + 1))
+  nxt x 17 (nEW x) 544 (ce x 17 (l4 x (pt x 1 + 8)) (ce x 18 (e + 1 - 512) (ce x 19 (512 + g x 13 - (e + 1))
     (pk x (aSK x) (1 + four x p d 0 * 256 + at' x p d 4 * 1099511627776 + at' x p d 5 * 281474976710656 + at' x p d 6 * 72057594037927936)
       (pk x (aSK x + 8) (at' x p d 7 + at' x t e 0 * 256 + at' x t e 1 * 65536 + at' x t e 2 * 16777216) o)))))
--- r and w: how many rights so far; those of process 0 are written
+-- r and w: how many rights so far; they are written to nEW
 def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, p, r, w, o => bad x 3 o
   | n + 1, x, p, r, w, o =>
@@ -104,11 +107,11 @@ def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 
       let z := many x (p + 2) e;
       let k := if rd x p == 114 then r else w;
       if (rd x p != 114 && rd x p != 119) || z == 0 || k == 8 then bad x 3 o else
-      let a := pRC x 0 + 1040 + (if rd x p == 114 then 0 else 128) + 16 * k;
+      let a := nEW x + 16 + (if rd x p == 114 then 0 else 128) + 16 * k;
       let q := pk x (a + 8) z (pk x a (begins x (p + 2) e) o);
       if rd x p == 114 then rights n x (e + 1) (r + 1) w q else rights n x (e + 1) r (w + 1) q
-    else name x p (pk x (pRC x 0 + 1032) w (pk x (pRC x 0 + 1024) r o))
-def line (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 6 (wRD x) 768 (load x 0 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (wRD x) 256 o))))
+    else name x p (pk x (nEW x + 8) w (pk x (nEW x) r o))
+def line (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 6 (wRD x) 768 (load x 0 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o)))))
 /- ---- a process -/
 -- process i goes on; afterwards we see its registers (from 512 on) and its rights (from 704 on)
 def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 464 (rcd x 9 (pRC x i) (tAB x i) 0 o)
@@ -116,7 +119,7 @@ def reg (x : List UInt8) (i r s : UInt64) (o : List UInt8) : List UInt8 := pk x 
 -- process i begins: its memory is ready, its input has n bytes. All other registers are 0
 def begin' (x : List UInt8) (i n : UInt64) (o : List UInt8) : List UInt8 :=
   go x i (ce x 14 i (reg x i 16 0x80000000 (reg x i 15 0x801FF000 (reg x i 8 0x82000000 (reg x i 7 0x81000000 (reg x i 6 n (reg x i 4 0x8AC00000 (reg x i 2 0x88000000 (reg x i 0 0x8AC00000
-    (pk x (pRC x i + 24) 0x1F80 (zer x (pRC x i) 1024 (cp x (eND x) (mEM x i + 0x1FF000) 64 o))))))))))))
+    (pk x (pRC x i + 24) 0x1F80 (zer x (pRC x i) 1024 (cp x (pRC x i + 1024) (mEM x i + 0x1FF100) 272 (cp x (eND x) (mEM x i + 0x1FF000) 64 o)))))))))))))
 def fat (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := rd x 512;
   if k == 0 then bad x 4 o else
@@ -135,8 +138,7 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
     else o
 def program (x : List UInt8) (o : List UInt8) : List UInt8 :=
   begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 o)))))
-/- ---- what a process asks. Its registers are at 512, its rights at 704 -/
-def rg (x : List UInt8) (r : UInt64) : UInt64 := l8 x (512 + 8 * r)
+/- ---- the checks -/
 -- is block b in one of the k spaces from p on?
 def may : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, p, k, b => 0
@@ -149,6 +151,11 @@ def inside : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
 def part : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, p, k, s, j => 0
   | n + 1, x, p, k, s, j => if j == 0 then 1 else if inside 9 x p k s == 1 then part n x p k (s + 16) (j - 1) else 0
+-- the rights that were typed, at 512, become those of process 0 if they are a part of the limits, at 784
+def grant (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  if l8 x 512 ≤ 8 && l8 x 520 ≤ 8 && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1 && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else bad x 7 o
+/- ---- what a process asks. Its registers are at 512, its rights at 704 -/
+def rg (x : List UInt8) (r : UInt64) : UInt64 := l8 x (512 + 8 * r)
 -- do the n bytes at a lie in the z bytes at p?
 def lies (x : List UInt8) (a n p z : UInt64) : UInt64 := if p ≤ a && a - p ≤ z && n ≤ z - (a - p) then 1 else 0
 -- where the n bytes at a of process i are in our memory; 0 if they are not in one area of its own. w: 1 if it wants to have them written
@@ -181,7 +188,8 @@ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
      if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x 1 o) else
   if k == 4 then
     (let p := spot x i a 304 0;
-     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x 1 o)
+     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x 1 o) else
+  if k == 5 then (if l8 x 712 == 0 then answer x 1 o else answer x 0 (rcd x 14 (g x 9) 0 0 o))
   else answer x 1 o
 -- another process. At 976: where its code is and how long, where its input is and how long, its rights as in our own table
 def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
@@ -213,7 +221,8 @@ def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3 then 
 def tables (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   let r := g x 8 + 0x8E000000;
   nxt x 1 0 0 (ce x 11 i (run x 4 50 (pk x 48 5632 (pk x 40 (rev8 x (r + mEM x i + 0x1400000)) (pk x 32 (rev8 x (r + mEM x i + 0x400000)) (pk x 24 (rev8 x (r + mEM x i + 0x200000)) (pk x 16 (rev8 x (r + mEM x i)) (pk x 8 (rev8 x (g x 7)) (pk x 0 (rev8 x (r + tAB x i)) o)))))))))
-def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 32 * i) 24 (ce x 11 i o) else if g x 9 == 0xFFFFFFFF then halt x o else prompt x (say x 2 0 7 o)
+def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 32 * i) 24 (ce x 11 i o) else if g x 9 == 0xFFFFFFFF then halt x o else
+  nxt x 18 (bLK x) 544 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o)))))
 def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
   if g x 1 != 16384 then halt x o else
@@ -222,17 +231,22 @@ def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   nxt x 2 0 0 (run x 5 24 (pk x 16 (rev8 x (g x 7 + 0x4000)) (pk x 8 (rev8 x (g x 7 + 0x21000)) (pk x 0 (rev8 x (g x 7 + 0x8100)) q))))
 def gates (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if g x 1 != 4256 then halt x o else nxt x 16 0 0 (ce x 11 0 (ce x 9 0xFFFFFFFF (rcd x 13 (oUT x + 160) 0x9000 4096 (rcd x 13 (oUT x + 56) 0x8100 104 (rcd x 13 (oUT x) 0x8000 56 o)))))
+-- block 1, at 512: `SANDBOX LIMITS` and two 0, then the limits. Whatever they say: nothing outside of the disk (the space at 1024), and nothing to write up to the end of partition 1 (the space at 1040), where the system itself, this table and the partitions stand
+def limits (x : List UInt8) (o : List UInt8) : List UInt8 :=
+  if l8 x 512 == 0x20584F42444E4153 && l8 x 520 == 0x5354494D494C && l8 x 528 ≤ 8 && l8 x 536 ≤ 8 && part 9 x 1024 1 544 (l8 x 528) == 1 && part 9 x 1040 1 672 (l8 x 536) == 1 then
+    prompt x (say x 2 0 7 (cp x (bLK x + 16) (lIM x) 272 o))
+  else halt x (say x 19 0 12 o)
 -- only a whole disk with blocks of 512 bytes, which is there and may be written
 def dev (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if rd x 517 != 0 && rd x 518 == 0 && rd x 519 == 0 && l4 x 524 == 512 then nxt x 14 (bLK x) 512 (rcd x 4 (g x 11) 0 0 (ce x 22 (l8 x 528) o)) else disk x (g x 11 + 1) o
 def mark (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
   if l8 x 512 == 0x20584F42444E4153 && l4 x 520 == 0x4B534944 then
-    (if g x 9 != 0xFFFFFFFF || rd x 1022 != 0x55 || rd x 1023 != 0xAA then halt x o else nxt x 16 0 0 (ce x 11 (i + 1) (ce x 9 i (ce x 10 (g x 22) o))))
+    (if g x 9 != 0xFFFFFFFF || rd x 1022 != 0x55 || rd x 1023 != 0xAA || l4 x 966 < 2 || g x 22 < l4 x 966 + l4 x 970 then halt x o else nxt x 16 0 0 (ce x 23 (l4 x 966 + l4 x 970) (ce x 11 (i + 1) (ce x 9 i (ce x 10 (g x 22) o)))))
   else disk x (i + 1) o
 def m (x : List UInt8) : List UInt8 :=
   let f := g x 4;
   if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 == 3 then bad x 9 [] else asks x []) else if f == 10 then child x [] else
   if f == 3 then key x [] else if f == 4 then line x [] else if f == 6 then rights 17 x 512 0 0 [] else if f == 5 then fat x [] else if f == 7 then more x [] else if f == 9 then program x [] else
   if f == 0 then nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 []) else if f == 15 then tables x 0 [] else if f == 1 then made x [] else if f == 2 then gates x [] else
-  if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else halt x []
+  if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else halt x []

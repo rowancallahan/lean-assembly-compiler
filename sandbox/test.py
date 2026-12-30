@@ -16,11 +16,11 @@ def program(d):
 # ---- what must happen
 class Stopped(Exception): pass
 class Proc:
-    def __init__(self, code, inp, read, write, depth): self.code = code; self.inp = inp; self.m = {}; self.read = read; self.write = write; self.depth = depth
+    def __init__(self, code, inp, read, write, depth, row=None): self.code = code; self.inp = inp; self.m = {}; self.read = read; self.write = write; self.depth = depth; self.row = row or q(len(read), len(write), *(x for l in (read, write) for y in l + [(0, 0)] * (8 - len(l)) for x in y))
     def byte(self, a):
         if a in self.m: return self.m[a]
         if OUT[0] <= a < OUT[0] + 0x100000: p = a & ~7; return (p * 0x9E3779B97F4A7C15 % B >> 8 * (a - p)) & 255
-        if CODE[0] <= a < CODE[1]: assert not 0x801FF000 <= a < 0x801FF040; return self.code[a - CODE[0]] if a - CODE[0] < len(self.code) else 0
+        if CODE[0] <= a < CODE[1]: assert not 0x801FF000 <= a < 0x801FF040; return self.row[a - 0x801FF100] if 0x801FF100 <= a < 0x801FF210 else self.code[a - CODE[0]] if a - CODE[0] < len(self.code) else 0
         if IN[0] <= a < IN[1]: return self.inp[a - IN[0]] if a - IN[0] < len(self.inp) else 0
         assert OUT[0] <= a < OUT[1] or WORK[0] <= a < WORK[1]; return 0
     def get(self, a, n): return bytes(self.byte(a + i) for i in range(n))
@@ -56,8 +56,9 @@ def play(p, image, say):      # a list of requests -> its status; `say` collects
             if ok:
                 w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(38)]; ca, cn, ia, n, nr, nw = w[:6]; ok = own(ca, cn, False) and own(ia, n, False) and cn <= 0x1FF000 and n <= 0x100000 and nr <= 8 and nw <= 8
             if ok: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ok = part(r, p.read) and part(s, p.write)
-            if ok: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1), image, say)
+            if ok: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272)), image, say)
             else: ax = 1
+        elif k == 8 and a == 5: ax = 0 if p.write else 1      # flush
         else: ax = 1      # 8: no such request; only those are in the lists
         say.append(f"{k:016x} {ax:016x} {dx:016x}")
     raise AssertionError("a list without an end")
@@ -84,7 +85,7 @@ def script(R, read, write, depth, size):
         elif k == 3: l += [3, address(R), R.choice([0, 1, 5, 40, 4097, 2 ** 24, 2 ** 32, 2 ** 32 + 5, B - 1, 2 ** 63])] 
         elif k in (5, 6) and R.random() < .97: l += [k, OUT[0] + 8 * R.randrange(100000), R.randrange(B)]
         elif k in (5, 6): l += [k, R.choice([0, 0x7fffffff, OUT[1] + 16, WORK[1] + 16, WORK[0] - 64, 0x90000000, 0x8E000000, 0x7e000000, 0xfee00000] + ([CODE[0] + 64, IN[0]] if k == 5 else [])), 1]
-        elif k == 8: l += [8, R.choice([5, 128, 2 ** 32, 2 ** 32 + 2, 2 ** 63 + 1, B - 1]), 0]
+        elif k == 8: l += [8, R.choice([5, 5, 6, 128, 2 ** 32, 2 ** 32 + 2, 2 ** 63 + 1, B - 1]), 0]
         elif k == 10: l += [10, 0, 0]
         elif depth < 4:      # another process: its list lies at `at`, the 304 bytes behind it
             r = [space(R, read) for _ in range(R.randrange(3))]; w = [space(R, write) for _ in range(R.randrange(3))]; inp = script(R, [(f % B, c % B) for f, c in r] or read, [(f % B, c % B) for f, c in w] or write, depth + 1, 3); at = OUT[0] + 0x100000 + 0x10000 * R.randrange(8); to = at + len(inp)
@@ -128,7 +129,8 @@ def edges():
     for _ in range(5): deep = q(*child(T, deep, [r], [w]), 2, w[0], a0, 0, 6, 0)      # the fifth is refused
     l.append([*[int.from_bytes(deep[i:i + 8], "little") for i in range(0, len(deep), 8)]])
     l.append(child(T, q(5, WORK[0] + 8, 77, 5, OUT[1] - 8, 78, 6, 0, 0), [], []) + child(T, q(6, WORK[0] + 8, 0, 6, OUT[1] - 8, 0, 6, IN[0] + 0x800, 0, 0, 0, 0), [], []) + child(T, q(8, 5, 0, 7, 0x88000000, 0), [], []) + [6, T, 0, 2, 84104, a0])      # nothing is left of an earlier one
-    l += [[k, a, 1] for k in (5, 6) for a in (0, 0x7e000000, 0x7fffffff, OUT[1], WORK[0] - 8, WORK[1], IN[1], CODE[1], 0x8E000000, 0x8F330400, 0x90000000, 0xfee00000)] + [[5, CODE[0], 1], [5, IN[0], 1], [6, CODE[0], 1], [6, IN[0], 1]] + [[7, a, 0] for a in (0, OUT[0], WORK[0], IN[0], 0x90000000)]
+    l.append([y for i in range(0, 272, 8) for y in (6, 0x801FF100 + i, 0)] + child(T, q(*(y for i in range(0, 272, 8) for y in (6, 0x801FF100 + i, 0)), 8, 5, 0, 9, 0, 0), [(84001, 2)], [], w20=77) + [8, 5, 0])      # its rights, where it can read them; flush
+    l += [[k, a, 1] for k in (5, 6) for a in (0, 0x7e000000, 0x7fffffff, OUT[1], WORK[0] - 8, WORK[1], IN[1], CODE[1], 0x8E000000, 0x8F330400, 0x90000000, 0xfee00000)] + [[6, a, 0] for a in random.Random(SEED).sample([p << 21 for p in range(1024) if p != 1024], 24)] + [[5, CODE[0], 1], [5, IN[0], 1], [6, CODE[0], 1], [6, IN[0], 1]] + [[7, a, 0] for a in (0, OUT[0], WORK[0], IN[0], 0x90000000)]
     return [(g, x + end) for x in l]
 def cases_of(part_, n):
     global SCRIPT; base = open(f"{O}/s/p_script", "rb").read(); SCRIPT = len(base)
@@ -150,10 +152,11 @@ def randomly(part_, n, some=slice(None)):
     return f"ok   random {part_}: {n} programs, the disk compared after each [{time.time() - t:.0f} s]; request and answer (0 yes, 1 no): {dict(sorted(count.items()))}"
 # ---- by hand
 F, U = "stopped: a forbidden instruction or address\n", "stopped: no such instruction\n"; X = "stopped: another trap\n"; RD, WR = stop_text(0, False) + "\n", stop_text(0, True) + "\n"
-HOSTILE = {**{n: F for n in "in_ out_ cli_ hlt_ iopl cr3_ rcr0 wrmsr_ rdmsr_ lidt_ lgdt_ ltr_ sidt_ sgdt_ xsetbv_ invlpg_ clock pmc int32_ int104 int2_ int14_ int3_ ldss".split()}, "int1_": (X, U), "trace": X, "syscall_": U, "sysent": (U, F), "fsbase": U, "farret": (F, RD), "iret0": (F, RD), "div0": "stopped: a division\n", "deep": WR, "nostk": "ok\n", "badstk": "status 5\n", "selfmod": WR, "rounds": "", "mark": "", "clean": "status 7\n"}
-def by_hand(part_, names):
+HOSTILE = {**{n: F for n in "in_ out_ cli_ hlt_ iopl cr3_ rcr0 wrmsr_ rdmsr_ lidt_ lgdt_ ltr_ sidt_ sgdt_ xsetbv_ invlpg_ clock pmc int32_ int104 int2_ int14_ int3_ ldss".split()}, "int1_": (X, U), "trace": X, "syscall_": U, "sysent": (U, F), "fsbase": U, "farret": (F, RD), "iret0": (F, RD), **{n: (F, RD) for n in "ircs ircs3 irss irtss irrip irnt iredge retcs retss jm08 jm10 jm28 jm2b ca08 ca2b ldtss ldldt".split()}, "dr_": F, "irfl": ("status 5\n", RD), "mvss": ("", X), "x87": "", "div0": "stopped: a division\n", "deep": WR, "nostk": "ok\n", "badstk": "status 5\n", "selfmod": WR, "rounds": "", "mark": "", "clean": "status 7\n"}
+FRAMES = {"ircs": F, "ircs3": F, "irss": F, "irtss": F, "irrip": (F, "stopped: it jumped where there is no code\n"), "irnt": F, "irfl": "status 5\n", "iredge": RD, "iret0": F, "farret": F, "retcs": F, "retss": F, "jm08": F, "jm10": F, "jm28": F, "jm2b": F, "ca08": F, "ca2b": F}      # QEMU 8.2 reads the frame of `iretq` and `retf` as if it were ring 0: with SMAP it says "read" to each. So these once more without SMAP, where the frame itself is looked at
+def by_hand(part_, names, cpu="max"):
     img = f"{O}/hostile{part_}.img"; files = {n.strip("_").upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names}; files["ECHO"] = open(f"{O}/w/echo.x86", "rb").read(); files["WC"] = open(f"{O}/w/wc.x86", "rb").read(); bad = []
-    disk.make(img, f"{O}/sandbox.efi", files); before = open(img, "rb").read(); m = Machine(img); t = time.time()
+    disk.make(img, f"{O}/sandbox.efi", files); before = open(img, "rb").read(); m = Machine(img, cpu=cpu); t = time.time()
     try:
         m.until("\n$ ")
         for n in names:
@@ -164,7 +167,7 @@ def by_hand(part_, names):
                 a = time.time(); got = m.do(c); s = time.time() - a
                 if not got.endswith("stopped: time is over\n") or not 8 < s < 16: bad.append(f"{n}: {got[-300:]!r} after {s:.1f} s")
             else:
-                got = m.do(f"r:2 w:3 {c}"); want = HOSTILE[n]
+                got = m.do(f"r:2 w:3 {c}"); want = HOSTILE[n] if cpu == "max" else FRAMES[n]
                 if got not in (want if isinstance(want, tuple) else (want,)): bad.append(f"{n}: {got!r}")
             if (got := m.do("echo still  here")) != "still here\n": bad.append(f"after {n}: {got!r}")
             if d := differ(img, before): bad.append(f"{n}: blocks {d[:9]} of the disk"); break
@@ -172,13 +175,65 @@ def by_hand(part_, names):
             if (got := m.do(l)) != want: bad.append(f"{l!r}: {got!r}")
     except AssertionError as e: bad.append(f"{n}: {str(e)[:900]}")
     finally: m.stop()
-    return f"{'BAD ' if bad else 'ok  '} by hand {part_}: {' '.join(names)}; the disk is unchanged after each [{time.time() - t:.0f} s] {bad or ''}"
+    return f"{'BAD ' if bad else 'ok  '} by hand {part_}, {cpu}: {' '.join(names)}; the disk is unchanged after each [{time.time() - t:.0f} s] {bad or ''}"
+def interrupts(part_):      # `int n` for every n, by a program each; the prompt works after each: the next program runs
+    ns = range(part_, 256, 3); img = f"{O}/int{part_}.img"; end = open(f"{O}/s/p_rounds", "rb").read()[-9:]; assert end[-2:] == b"\xcd\x80"; disk.make(img, f"{O}/sandbox.efi", {f"I{n}": bytes([0xCD, n]) + end for n in ns}); before = open(img, "rb").read(); m = Machine(img); bad = []
+    try:
+        m.until("\n$ ")
+        for n in ns:
+            if (got := m.do(f"i{n}")) != ("" if n == 128 else F): bad.append((n, got))
+        if differ(img, before): bad.append("the disk")
+    except AssertionError as e: bad.append((n, str(e)[-300:]))
+    finally: m.stop()
+    return f"{'BAD ' if bad else 'ok  '} int {part_}, {part_ + 3}, .., {ns[-1]}: only 128 is let in {bad or ''}"
+def around():      # while a program runs: all addresses that ring 3 can reach, from the page tables; an NMI
+    img = f"{O}/around.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read(), "ECHO": open(f"{O}/w/echo.x86", "rb").read()}); m = Machine(img); bad = []
+    try:
+        m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1); found = False
+        for _ in range(20):      # until QEMU looks while ring 3 runs, not the system
+            r = m.monitor("info registers"); t = m.monitor("info mem")
+            if "CPL=3" in r and "RIP=0000000080000000" in r and "CPL=3" in m.monitor("info registers"): found = True; break
+        assert found; user = [tuple(l.split()) for l in t.split("\n") if l.split() and l.split()[-1][0] == "u"]; other = [l for l in t.split("\n") if l.split() and l.split()[-1][0] != "u"]; want = [(f"{a:016x}-{b:016x}", f"{b - a:016x}", w) for a, b, w in ((*CODE, "ur-"), (*IN, "ur-"), (*OUT, "urw"), (*WORK, "urw"))]
+        if user != want: bad.append(user)
+        if len(other) != 1 or int(other[0].split()[1], 16) != 0x200000 or int(other[0][:16], 16) >= 2 ** 31: bad.append(other)
+        m.monitor("nmi"); got = m.until("$ ");
+        if got != "\r\n" + X.replace("\n", "\r\n") + "$ ": bad.append(("nmi", got))
+        if (got := m.do("echo a")) != "a\n": bad.append(got)
+    except AssertionError as e: bad.append(str(e)[-300:])
+    finally: m.stop()
+    return f"{'BAD ' if bad else 'ok  '} around: ring 3 reaches its four areas and nothing else, ring 0 there one page of 2 MiB; an NMI stops the program, the prompt works {bad or ''}"
+A = disk.BLOCKS; W = disk.P[1][0]
+TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 1)] * 8), True), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
+def tables(part_):      # good and bad tables of limits; disks without the mark
+    bad = []; img = f"{O}/tables{part_}.img"; echo = {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}; n = 0
+    def start(change, extra=()):      # -> does it reach the prompt?
+        b = bytearray(open(img + ".good", "rb").read()); change(b); open(img, "wb").write(b); m = Machine(img, extra, may_stop=True); t = time.time()
+        try:
+            while "\n$ " not in m.text and "STOP" not in m.text: assert time.time() - t < 60, m.text[-300:]; m.more()
+            m.read(.1); up = "\n$ " in m.text; assert open(img, "rb").read() == b, "the disk was changed"; return up, m.text[-90:]
+        finally: m.stop()
+    disk.make(img + ".good", f"{O}/sandbox.efi", echo); second = img + ".2"; ignore = lambda b: None
+    def put(at, x): return lambda b: b.__setitem__(slice(at, at + len(x)), x)
+    jobs = [(f"{l}", put(512, disk.table(*l)), (), up) for l, up in TABLES] + [("no table", put(512, bytes(512)), (), False), ("other name", put(520, b"LIMITZ"), (), False), ("9 to read", put(528, q(9)), (), False), ("9 to write", put(536, q(9)), (), False), ("2^61 to read", put(528, q(2 ** 61)), (), False), ("no mark", put(0, b"X"), (), False),
+        ("a second disk, without the mark", ignore, ("-drive", f"format=raw,file={second},if=virtio"), True), ("a second disk with the mark", ignore, ("-drive", f"format=raw,file={img}.good,if=virtio,snapshot=on"), False)]
+    open(second, "wb").write(os.urandom(1 << 20)); s = open(second, "rb").read()
+    for name, change, extra, want in jobs[part_::3]:
+        n += 1; up, text = start(change, extra)
+        if up != want: bad.append((name, text))
+    assert open(second, "rb").read() == s; disk.make(img, f"{O}/sandbox.efi", echo, ([(84000, 11)], [(84100, 4), (84200, 0)])); m = Machine(img); NO = "refused: more than the limits of this disk allow\n"
+    try:
+        m.until("\n$ ")
+        for g, ok in {"r:84000-84010": 1, "r:84000-84011": 0, "r:83999-84010": 0, "r:84010-84010": 1, "r:84011-84011": 0, "r:2": 0, "w:84100-84103": 1, "w:84100-84104": 0, "w:84099-84100": 0, "w:84000-84010": 0, "r:84100-84100": 0, "r:84000-84010 w:84104-84104": 0, "r:84000-84001 r:84011-84011": 0, "r:84003-84004 w:84101-84101": 1}.items():
+            if (got := m.do(g + " echo a")) != ("a\n" if ok else NO): bad.append((g, got))
+    except AssertionError as e: bad.append(str(e)[-300:])
+    finally: m.stop()
+    return f"{'BAD ' if bad else 'ok  '} tables {part_}: {n} starts with good and bad limits and disks, and rights typed at the edges of the limits {bad or ''}"
 R3 = "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on this disk, at most 8 of each\n"; N6 = "a name has up to 8 letters, and up to 3 behind a dot\n"; N4 = "no such file: a name in the first directory of partition 1\n"
 LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "../echo": N6, "r:1": N6, "r:5 echo a": R3, "r:0 echo a": R3, "x:1 echo a": R3, "r: echo a": R3, "r:1-": R3, "r:-5 echo a": R3, "r:9-8 echo a": R3, "r:0-92160 echo a": R3, "r:0-92159 echo a": "a\n", "w:92160-92160 echo a": R3, "r:18446744073709551616 echo a": R3,
     "r:0-18446744073709551616 echo a": R3, "r:12 echo a": R3, " ".join(["r:1"] * 8) + " echo a": "a\n", " ".join(["r:1"] * 9) + " echo a": R3, "   echo   \\ b ": "\\\\ b\n", "echo a:b r:1": "a:b r:1\n"}
 if __name__ == "__main__":
-    names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", *names]]; rest = [n for n in names if n not in ("mark", "clean", "loop_", "flood", "prints")]
+    names = [*HOSTILE, "loop_", "flood", "prints"]; [program(n) for n in ["script", *names]]; rest = [n for n in names if n not in ("mark", "x87", "clean", "loop_", "flood", "prints")]
     with ProcessPoolExecutor(3) as ex:
-        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"])] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
+        jobs = [ex.submit(by_hand, 0, rest[::2]), ex.submit(by_hand, 1, rest[1::2]), ex.submit(by_hand, 2, ["mark", "x87", "clean", "loop_", "flood", "clean"]), ex.submit(by_hand, 3, ["prints"]), ex.submit(by_hand, 4, list(FRAMES), "max,-smap,-smep"), ex.submit(around)] + [ex.submit(f, i) for f in (interrupts, tables) for i in range(3)] + [ex.submit(randomly, "edges", 0, slice(i, None, 3)) for i in range(3)] + [ex.submit(randomly, i, min(40, CASES - 40 * i)) for i in range((CASES + 39) // 40)]; r = []
         for j in jobs: r.append(j.result()); print(r[-1], flush=True)
     sys.exit(any(x.startswith("BAD") for x in r))

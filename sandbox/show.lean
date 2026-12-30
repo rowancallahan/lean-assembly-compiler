@@ -21,6 +21,10 @@ def t4 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa3120 (lit 8 
 def t5 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6d6172 (lit 8 x 0x676f727020612072 (lit 8 x 0x6f6620676e6f6c20 (lit 8 x 0x6f6f742073692065 (lit 8 x 0x6c69662073696874 o))))
 -- 'a name has up to 8 letters, and up to 3 behind a dot\n'
 def t6 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa746f6420 (lit 8 x 0x6120646e69686562 (lit 8 x 0x2033206f74207075 (lit 8 x 0x20646e61202c7372 (lit 8 x 0x657474656c203820 (lit 8 x 0x6f74207075207361 (lit 8 x 0x6820656d616e2061 o))))))
+-- 'refused: more than the limits of this disk allow\n'
+def t7 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa (lit 8 x 0x776f6c6c61206b73 (lit 8 x 0x6964207369687420 (lit 8 x 0x666f207374696d69 (lit 8 x 0x6c20656874206e61 (lit 8 x 0x68742065726f6d20 (lit 8 x 0x3a64657375666572 o))))))
+-- 'block 1 has no good table of limits\n'
+def t19 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa737469 (lit 8 x 0x6d696c20666f2065 (lit 8 x 0x6c62617420646f6f (lit 8 x 0x67206f6e20736168 (lit 8 x 0x2031206b636f6c62 o))))
 -- 'stopped: time is over\n'
 def t8 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7265766f20 (lit 8 x 0x736920656d697420 (lit 8 x 0x3a646570706f7473 o))
 -- 'stopped by Ctrl-C\n'
@@ -48,6 +52,8 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 4 then t4 x o else
   if k == 5 then t5 x o else
   if k == 6 then t6 x o else
+  if k == 7 then t7 x o else
+  if k == 19 then t19 x o else
   if k == 8 then t8 x o else
   if k == 9 then t9 x o else
   if k == 10 then t10 x o else

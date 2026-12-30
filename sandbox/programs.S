@@ -252,6 +252,111 @@ list:
   iretq
 1:
 #endif
+.macro back cs, ss, flags, rip, rsp      /* iretq with a frame made by hand */
+  movabs rax, \rsp
+  mov ecx, \ss
+  push rcx
+  push rax
+  mov ecx, \flags
+  push rcx
+  mov ecx, \cs
+  push rcx
+  movabs rax, \rip
+  push rax
+  iretq
+.endm
+#ifdef ircs
+  back 0x08, 0x10, 0x202, 0x80000000, 0x88001000
+#endif
+#ifdef ircs3
+  back 0x0B, 0x13, 0x202, 0x80000000, 0x88001000
+#endif
+#ifdef irss
+  back 0x23, 0x10, 0x202, 0x80000000, 0x88001000
+#endif
+#ifdef irtss
+  back 0x2B, 0x1B, 0x202, 0x80000000, 0x88001000
+#endif
+#ifdef irrip
+  back 0x23, 0x1B, 0x202, 0x800000000000, 0x88001000
+#endif
+#ifdef irnt
+  push 0x4202
+  popfq
+  back 0x23, 0x1B, 0x202, 0x80000000, 0x88001000
+#endif
+#ifdef irfl
+  back 0x23, 0x1B, 0x3000, "offset 1f", 0x88001000      /* all ports, no interrupts: neither is given */
+1: pushfq
+  pop rax
+  and eax, 0x3200
+  cmp eax, 0x200
+  jne 2f
+  finish 5
+2: finish 6
+#endif
+#ifdef iredge
+  mov rsp, 0x8ABFFFF0
+  iretq
+#endif
+#ifdef retcs
+  push 0x0B
+  push 0
+  retfq
+#endif
+#ifdef retss
+  push 0x2B
+  push 0
+  retfq
+#endif
+.macro far way, sel
+  mov qword ptr [r8], 0
+  mov word ptr [r8 + 8], \sel
+  rex.w \way fword ptr [r8]
+.endm
+#ifdef jm08
+  far jmp, 0x08
+#endif
+#ifdef jm10
+  far jmp, 0x10
+#endif
+#ifdef jm28
+  far jmp, 0x28
+#endif
+#ifdef jm2b
+  far jmp, 0x2B
+#endif
+#ifdef ca08
+  far call, 0x08
+#endif
+#ifdef ca2b
+  far call, 0x2B
+#endif
+#ifdef ldtss
+  mov eax, 0x2B
+  mov ds, eax
+#endif
+#ifdef ldldt
+  mov eax, 7                        /* there is no local table */
+  mov ds, eax
+#endif
+#ifdef mvss
+  mov eax, 0x1B                     /* `mov ss` holds back a debug exception until behind the next instruction (CVE-2018-8897) */
+  pushfq
+  or qword ptr [rsp], 0x100
+  popfq
+  mov ss, eax
+  int 0x80
+#endif
+#ifdef dr_
+  mov dr7, rax
+#endif
+#ifdef x87
+  fld1                              /* leaves the place of its last instruction */
+  fldz
+  fdivp
+  finish 0
+#endif
 #ifdef ldss
   mov eax, 0x10                     /* the data segment of ring 0 */
   mov ss, eax
@@ -344,7 +449,8 @@ list:
   empty 0x88000000, 0x8AC00000
   empty 0x81000000, 0x81200000
   empty 0x80001000, 0x801FF000
-  empty 0x801FF040, 0x80200000
+  empty 0x801FF040, 0x801FF100
+  empty 0x801FF210, 0x80200000
   stmxcsr [r8]
   cmp dword ptr [r8], 0x1f80
   jne 1f

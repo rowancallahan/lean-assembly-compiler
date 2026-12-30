@@ -104,22 +104,25 @@ theorem r9_m (a b c) (h : Made x o) : Made x (rcd x 9 a b c o) := by k_
 theorem r10_m (a b c) (h : Made x o) : Made x (rcd x 10 a b c o) := by k_
 theorem r12_m (a b c) (h : Made x o) : Made x (rcd x 12 a b c o) := by k_
 theorem r13_m (a b c) (h : Made x o) : Made x (rcd x 13 a b c o) := by k_
+theorem r14_m (a b c) (h : Made x o) : Made x (rcd x 14 a b c o) := by k_
 end
 /-- one step: a function whose lemma is there, or a case -/
 syntax "made" : tactic
-macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
 section
 variable {x o : List UInt8}
 theorem nxt_m (f a n) (h : Made x o) : Made x (nxt x f a n o) := by unfold nxt; made
 theorem say_m (k a c) (h : Made x o) : Made x (say x k a c o) := by unfold say; made
 theorem raw_m (a n c) (h : Made x o) : Made x (raw x a n c o) := by unfold raw; made
-macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
 theorem prompt_m (h : Made x o) : Made x (prompt x o) := by unfold prompt; made
 theorem bad_m (k) (h : Made x o) : Made x (bad x k o) := by unfold bad; exact prompt_m (say_m _ _ _ h)
 theorem ask_m (n) (h : Made x o) : Made x (ask x n o) := by unfold ask; made
 theorem go_m (i) (h : Made x o) : Made x (go x i o) := by unfold go; made
 theorem reg_m (i r s) (h : Made x o) : Made x (reg x i r s o) := pk_m _ _ h
-macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | split))
+macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
+theorem grant_m (h : Made x o) : Made x (grant x o) := by unfold grant; made
+theorem limits_m (h : Made x o) : Made x (limits x o) := by unfold limits; made
 theorem begin_m (i n) (h : Made x o) : Made x (begin' x i n o) := by unfold begin'; made
 theorem key_m (h : Made x o) : Made x (key x o) := by unfold key; dsimp only; made
 theorem name_m (p) (h : Made x o) : Made x (name x p o) := by unfold name; dsimp only; split <;> made
@@ -164,6 +167,10 @@ theorem asks_m (h : Made x o) : Made x (asks x o) := by
   · split
     · made
     · exact answer_m _ h
+  split
+  · split
+    · exact answer_m _ h
+    · exact answer_m _ (r14_m _ _ _ h)
   · exact answer_m _ h
 theorem child_m (h : Made x o) : Made x (child x o) := by
   unfold child; dsimp only; split
@@ -206,7 +213,7 @@ end
 theorem ite_m {x a b : List UInt8} {c : Prop} [Decidable c] (h : Made x a) (k : Made x b) : Made x (if c then a else b) := by split <;> assumption
 theorem m_made (x : List UInt8) : Made x (m x) := by
   have h := nil_m x; unfold m; dsimp only
-  repeat' (first | with_reducible exact left_m h | with_reducible exact resume_m h | with_reducible exact asks_m h | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact halt_m h | with_reducible apply ite_m)
+  repeat' (first | with_reducible exact left_m h | with_reducible exact resume_m h | with_reducible exact asks_m h | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact grant_m h | with_reducible exact limits_m h | with_reducible exact halt_m h | with_reducible apply ite_m)
 /-! ## What the base reads in the output -/
 /-- number `j` (0 to 3) of record `n`, as the base reads it -/
 def field (o : List UInt8) (n j : Nat) : Nat := let b := fun i => (o.getD (16 * n + 4 * j + i) 0).toNat; b 0 + 256 * b 1 + 65536 * b 2 + 16777216 * b 3
@@ -274,9 +281,25 @@ theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w wh
           (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x 1 o) := by
   obtain ⟨s1, s2, s3, s4, s5, s6⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
   have e := part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by have := h.2.2; omega) (by omega)
-  rw [show Sandbox.serve w who (.start (wanted x)) = if (Sandbox.part (wanted x).read (rights' x).read) ∧ (Sandbox.part (wanted x).write (rights' x).write) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  rw [show Sandbox.serve w who (.start (wanted x)) = if (wanted x).within (rights' x) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   delta child; extract_lets i c n p q
   refine pick ⟨fun q => ?_, fun q => ?_⟩ rfl
   · simp only [Bool.and_eq_true, beq_iff_eq] at q; exact ⟨e.1 q.1.2, f.1 q.2⟩
   · simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨s1, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1⟩, f.2 q.2⟩
+/-! ## What is typed -/
+/-- what was typed, and the limits of the disk, in the input of `grant` -/
+def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656⟩
+def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928⟩
+/-- the rights that were typed become those of process 0 only if they are within the limits -/
+theorem grants (x o : List UInt8) (h1 : (l8 x 784).toNat ≤ 8) (h2 : (l8 x 792).toNat ≤ 8) :
+    grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else bad x 7 o := by
+  have key : ∀ {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d], (c ↔ d) → (if c then yes else no) = (if d then yes else no) := by
+    intro yes no c d _ _ e; by_cases q : c
+    · rw [if_pos q, if_pos (e.1 q)]
+    · rw [if_neg q, if_neg (mt e.2 q)]
+  delta grant; refine key ?_; simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; constructor
+  · rintro ⟨⟨⟨a, b⟩, c⟩, d⟩; have a' := UInt64.le_iff_toNat_le.1 a; have b' := UInt64.le_iff_toNat_le.1 b; simp only [UInt64.reduceToNat] at a' b'
+    exact ⟨a, b, (part_iff 9 x 800 (l8 x 784) 528 (l8 x 512) (by omega) (by omega)).1 c, (part_iff 9 x 928 (l8 x 792) 656 (l8 x 520) (by omega) (by omega)).1 d⟩
+  · rintro ⟨a, b, c, d⟩; have a' := UInt64.le_iff_toNat_le.1 a; have b' := UInt64.le_iff_toNat_le.1 b; simp only [UInt64.reduceToNat] at a' b'
+    exact ⟨⟨⟨a, b⟩, (part_iff 9 x 800 (l8 x 784) 528 (l8 x 512) (by omega) (by omega)).2 c⟩, (part_iff 9 x 928 (l8 x 792) 656 (l8 x 520) (by omega) (by omega)).2 d⟩
 end Sys

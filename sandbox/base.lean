@@ -11,7 +11,7 @@ def REC : Nat := 0x80800000        -- the records, 2 MiB
 def BUF : Nat := 0x80A00000        -- one block
 def V : Nat := 0x80B00000          -- our own numbers, 8 bytes each, see below; from V + 0x1000 on copies of what the firmware has in its memory
 def HANDLES : Nat := V + 0x10000
-def DEV : Nat := V + 0x20000       -- for each disk 32 bytes: `this`, its number, its functions `read` and `write`
+def DEV : Nat := V + 0x20000       -- for each disk 64 bytes: `this`, its number, its functions `read`, `write` and `flush`
 def WORK : Nat := 0x81000000
 def TOP : Nat := 0x8E000000
 def W : Nat := 0x8E000000          -- the memory of sys.lean: 32 MiB, and behind it four processes of 64 MiB
@@ -36,6 +36,7 @@ def forward := 12
 def zero := 13
 def poll := 14
 def boss := 15
+def flush := 17
 def look := 16      -- a key has been read, or not
 /-- call the gate; `l`: a new label -/
 def gate (l : Nat) : List Ins := [.adr 15 l, .ld 14 11 32, .jr 14, .lab l] ++ vars
@@ -54,7 +55,7 @@ def start : List Ins := List.flatten [
   [.ld 2 11 24], peek 100 (V + 0x1000) 384,
   [.num 1 0, .num 2 0, .num 8 0, .num 9 0, .ld 0 11 (0x1000 + 256)], gate 101,      -- no watchdog
   [.ld 2 11 40], peek 102 (V + 0x2000) 104, [.ld 0 11 0x2040, .st 11 88 0, .ld 2 11 0x2030, .st 11 72 2], peek 103 (V + 0x2100) 24, [.ld 0 11 0x2108, .st 11 56 0, .ld 0 11 0x2110, .st 11 64 0],
-  [.ld 2 11 88], peek 104 (V + 0x2100) 48, [.ld 0 11 0x2108, .st 11 80 0, .ld 0 11 0x2128, .st 11 120 0],
+  [.ld 2 11 88], peek 104 (V + 0x2100) 56, [.ld 0 11 0x2108, .st 11 80 0, .ld 0 11 0x2128, .st 11 120 0, .ld 1 11 88, .ld 0 11 0x2130], gate 119,      -- an empty screen
   -- BOSS: 4 MiB below 2 GiB, in it a multiple of 2 MiB
   [.num 0 0x7FFFFFFF, .st 11 144 0], real 9 (V + 144), [.num 1 1, .num 2 2, .num 8 1024, .ld 0 11 (0x1000 + 40)], gate 120, good, [.ld 1 11 144, .num 0 0x1FFFFF, .add 1 0, .shr 1 21, .shl 1 21, .st 11 112 1],
   real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121,
@@ -67,16 +68,16 @@ def start : List Ins := List.flatten [
   [.ld 8 11 136, .num 3 (W + 0x1300000), .st 3 0 8, .cmpi 8 1001, .jcc atLeast stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
   [.shl 1 3, .num 3 HANDLES, .add 3 1, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 108, good,
   [.ld 2 11 160], peek 109 (V + 0x2200) 48, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 32,
-  [.ld 1 11 152, .shl 1 5, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0],
-  [.num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0],      -- a disk for sys: 24 bytes of what the firmware says about it
+  [.ld 1 11 152, .shl 1 6, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0],
+  [.ld 1 11 152, .shl 1 5, .num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0],      -- a disk for sys: 24 bytes of what the firmware says about it
   [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
   -- the first record: `sys`, on 512 bytes
   [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
 /-- a and the length c, both below 2^32, lie in W? -/
 def inside (a c : Reg) : List Ins := [.mov 0 a, .add 0 c, .cmpi 0 (SIZE + 1), .jcc atLeast stop]
 /-- disk r8, block rcx + 2^32 * rdx: the first arguments of its functions; rbx: its place in DEV -/
-def device : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 5, .num 3 DEV, .add 3 8, .mov 8 2, .shl 8 32, .or 8 1, .ld 1 3 0, .ld 2 3 8, .num 9 512] ++ real 10 BUF
-def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss)]
+def device : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop, .shl 8 6, .num 3 DEV, .add 3 8, .mov 8 2, .shl 8 32, .or 8 1, .ld 1 3 0, .ld 2 3 8, .num 9 512] ++ real 10 BUF
+def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush)]
 def base : List Ins := List.flatten [
   -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
   [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
@@ -93,6 +94,8 @@ def base : List Ins := List.flatten [
   -- 4 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. An error of a disk stops the machine
   [.lab load], device, [.ld 0 3 16], gate 207, good, [.num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 loop, .jmp move],
   [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, good, [.jmp loop],
+  -- 14: disk a: all that was written is to be on it
+  [.lab flush], device, [.ld 0 3 32], gate 217, good, [.jmp loop],
   -- 5: wait for a key; 12: look for one. 0 if there is none
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 210, [.lab poll], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 211,
   [.ld 1 11 104, .shl 1 32, .shr 1 48, .cmpi 0 0, .jcc equal look, .num 1 0, .lab look, .num 3 (W + 0x1200010), .st 3 0 1, .jmp loop],

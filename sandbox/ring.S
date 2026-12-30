@@ -115,6 +115,8 @@ enter:
   push rax
   push 0x23
   push [rbx + 8 * 16]
+  mov eax, 0x400                    /* no debug registers */
+  mov dr7, rax
   mov eax, 7
   xor edx, edx
   xrstor [rip + boss + CTX]
@@ -128,6 +130,7 @@ enter:
   mov rcx, [rbx + 8 * 1]
   mov rax, [rbx]
   mov rbx, [rbx + 8 * 3]
+  verw [rip + data]                 /* clears the buffers of some processors; the flags come with iretq */
   iretq
 trap:                               /* on the stack: number, error code, rip, cs, flags, rsp, ss */
   push rbx
@@ -161,6 +164,7 @@ trap:                               /* on the stack: number, error code, rip, cs
   mov eax, 7
   xor edx, edx
   xsave [rip + boss + CTX]
+  fninit                            /* AMD: xrstor alone would leave the place of the last x87 instruction */
   xrstor [rip + clean]              /* the process may have changed how numbers are rounded */
   mov rax, [rip + cr4_old]
   mov cr4, rax
@@ -203,6 +207,7 @@ cr4_old: .quad 0
 cr4_new: .quad 0
 cs_old: .quad 0
 ss_old: .quad 0
+data: .quad 0x10
 gdt_old: .quad 0, 0
 idt_old: .quad 0, 0
 gdt_new: .short 7 * 8 - 1
