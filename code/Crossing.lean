@@ -67,7 +67,7 @@ theorem go_loaded {p : Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {c : N
     | none => rw [f] at e; cases e
     | some t => rw [f] at e; exact ih (step_loaded hp g h f) e
 /-! ## Record 9 -/
-/-- **what is assumed of ring.S and the processor, for one record 9 of process `j`**: a run in ring 3 of `n` whole steps, from the machine `p` to `q`. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it.
+/-- **what is assumed of ring.S and the processor, for one record 9 of process `j`**: a run in ring 3 of `n` whole steps, from the machine `p` to `q`. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it. If the number is 128, these two bytes stand there (`asks`): no device uses that number for an interrupt of its own, and there is no prefix in front (`66 CD 80` is an `int 0x80` of three bytes).
 Not true if an interrupt comes in the middle of an instruction with `rep`, or of another that the processor can leave half done: then the registers are of a state between two steps -/
 structure Crossed (j : Nat) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p q : Sys) (s t : _root_.Sys.State) : Prop where
   cpu : p.cpu = cpuOf s.mem (Sys.PRC j)
@@ -77,6 +77,7 @@ structure Crossed (j : Nat) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p q 
   after : ∀ (i : Nat), i < 0x12000000 → (i < Sys.PRC j ∨ Sys.PRC j + 1024 ≤ i) → t.mem i = q.real (_root_.Sys.real s.mem + i)
   cpu' : cpuOf t.mem (Sys.PRC j) = q.cpu
   pc' : pcOf t.mem (Sys.PRC j) = if why t.mem (Sys.PRC j) = 128 then q.pc + 2 else q.pc
+  asks : why t.mem (Sys.PRC j) = 128 → ((view q.real (_root_.Sys.real s.mem + Sys.TAB j))[q.pc.toBitVec]? = some 0xCD) ∧ ((view q.real (_root_.Sys.real s.mem + Sys.TAB j))[q.pc.toBitVec + 1]? = some 0x80)
   beyond : ∀ (i : Nat), 0x12000000 ≤ i → t.mem i = s.mem i
   disk : t.disk = s.disk
   next : t.next = s.next
