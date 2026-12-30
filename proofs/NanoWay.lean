@@ -15,8 +15,18 @@ theorem at_flat {p : Nat} : ∀ {l : List Name} {i : Nat} {r : List UInt8}, (∀
       have := A.sub 11 (l.flatten ++ r).length (by rw [List.length_append (as := a), al]; omega); rw [List.drop_left' al, List.take_length] at this
       have := ih (fun a m => h a (by simp [m])) (by simpa using hi) this
       rw [show p + 11 * (i + 1) = p + 11 + 11 * i by omega]; exact this
+/-- `Const`, but the number 17 may be 1: the directory gets longer -/
+def Const' (n : Nat) (D : Disk) (V : Vol) (op : Op) (f : Nat → Nat) : Prop := Const n D V op fun i => if i = 17 then 0 else f i
+theorem Const.but {f : Nat → Nat} (c : Const n D V op f) : Const' n D V op f := fun i hi => by
+  show (if i = 17 then 0 else f i) = _; split
+  · rename_i h; subst h; exact (c 17 (by decide)).symm.trans c.val.2.2.2.2.2.2.2.2.2.2.2.1 |>.symm.trans rfl
+  · exact c i hi
+theorem Const'.low {f : Nat → Nat} (c : Const' n D V op f) (l : ∀ i ∈ fixed, second n D V op i < 2 ^ 32) : Const' n D V op fun i => f i % 2 ^ 32 := fun i h => by
+  have := c i h; dsimp only at this ⊢; split
+  · rename_i q; rw [if_pos q] at this; exact this
+  · rename_i q; rw [if_neg q] at this; rw [this, Nat.mod_eq_of_lt (l i h)]
 /-- the names that the program compares with -/
-theorem names_in (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks tab rest : List UInt8} (S : St x N op.names list marks tab rest) (hx : x.length < 2 ^ 42) (cN : Const n D V op N) {i : Nat} (hi : i < op.path.length) {q : UInt64} (hq : q.toNat = 256 + 11 * i) :
+theorem names_in' (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks tab rest : List UInt8} (S : St x N op.names list marks tab rest) (hx : x.length < 2 ^ 42) (cN : Const' n D V op N) {i : Nat} (hi : i < op.path.length) {q : UInt64} (hq : q.toNat = 256 + 11 * i) :
     Names x q (op.path.getD i []) op.newName := by
   have A := S.at_names; have nm := B.sent.names
   have ln : (op.path.getD i []).length = 11 := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; exact nm _ (List.getElem_mem hi)
@@ -25,11 +35,19 @@ theorem names_in (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks 
   cases op with
   | rename p q =>
     refine .inr ⟨_, rfl, r47, (B.sent.other p q rfl).2.2, ?_⟩
-    rw [(S.places hx).1, cN.val.2.2.1]
+    rw [(S.places hx).1, show N 3 = (Op.rename p q).path.length from cN.val.2.2.1]
     have l := Fat.flat_len _ nm
     have := A.sub (11 * p.length) (q.getLastD []).length (by unfold Op.names; rw [List.length_append, l]; exact Nat.le_refl _)
     unfold Op.names at this; rw [show 11 * p.length = 11 * (Op.rename p q).path.length from rfl, List.drop_left' l] at this; unfold Op.extra at this; rw [List.take_length] at this; exact this
   | _ => exact .inl ⟨rfl, by rw [r47]; simp [Op.code]⟩
+theorem names_in (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks tab rest : List UInt8} (S : St x N op.names list marks tab rest) (hx : x.length < 2 ^ 42) (cN : Const n D V op N) {i : Nat} (hi : i < op.path.length) {q : UInt64} (hq : q.toNat = 256 + 11 * i) :
+    Names x q (op.path.getD i []) op.newName := names_in' B S hx cN.but hi hq
+theorem Base.view' (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (c : Const' n D V op N) : View x n D V := by
+  have hx' : x.length < 2 ^ 42 := by omega
+  have g := fun i h => S.nr hx' (i := i) h
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c17, c41, _⟩ := c.val
+  refine ⟨B.fits, hx, B.sent.range, B.checked.top, (g 4 (by decide)).trans c4, (g 5 (by decide)).trans c5, (g 6 (by decide)).trans c6, B.checked.copies, (g 7 (by decide)).trans c7, (g 8 (by decide)).trans c8, (g 9 (by decide)).trans c9, (g 11 (by decide)).trans c11, ?_⟩
+  have := S.at_table; rw [← (S.places hx').2.2.2.1] at this; exact this
 theorem bget_eq {b b' : Buf} {i : UInt64} (h : nb b' i.toNat = nb b i.toNat) : bget b' i = bget b i := UInt64.toNat_inj.1 h
 /-- the directory at a path that Lean finds -/
 theorem here_of (B : Base n D V op) (hs : sound n D V = true) {d : Path} {t : Nat} (cl : ∀ a ∈ d, a ∉ dots) (h : go D V d V.root = .ok t) : ∃ mine l, Here n D V d t mine l := by

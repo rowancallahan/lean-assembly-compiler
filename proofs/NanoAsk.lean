@@ -7,8 +7,8 @@ variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol} {op : Op} {data : List 
 attribute [local irreducible] Change.look Change.plan1 Change.load Change.out Change.fine Change.tAB Change.seen Change.tree Change.dir Change.nums Change.came Change.clear Change.sum Change.chosen
 /-- `ask`: the next round is the last one, and it has the four sectors -/
 theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks rest : List UInt8} (S : St x N op.names list marks (tabOf D V) rest) (hx : x.length < 2 ^ 21) (cN : Const n D V op N)
-    {b : Buf} (bl : b.length = 64 + V.top) (cb : Const n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
-    ∃ x' N' marks', St x' N' op.names [] marks' (tabOf D V) ([N' 19, N' 34, N' 41, N' 54].flatMap D) ∧ N' 0 = 5 ∧ (∀ j < 64, j ≠ 0 → j ≠ 15 → N' j = nb b j) ∧ Const n D V op N' ∧ x'.length < 2 ^ 21 ∧ rounds Change.m D data k x' = some r := by
+    {b : Buf} (bl : b.length = 64 + V.top) (cb : Const' n D V op (nb b)) (Sb : Small b) (h : Change.m x = Change.ask x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
+    ∃ x' N' marks', St x' N' op.names [] marks' (tabOf D V) ([N' 19, N' 34, N' 41, N' 54].flatMap D) ∧ N' 0 = 5 ∧ (∀ j < 64, j ≠ 0 → j ≠ 15 → N' j = nb b j) ∧ Const' n D V op N' ∧ x'.length < 2 ^ 21 ∧ rounds Change.m D data k x' = some r := by
   have tp := B.checked.top; have per := B.per
   unfold Change.ask at h
   generalize hf : bset (bset b 0 5) 15 0 = f at h
@@ -17,11 +17,12 @@ theorem ask_out (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
   have f0 : nb f 0 = 5 := by rw [← hf]; simp [nbs, set_len, bl]
   have f15 : nb f 15 = 0 := by rw [← hf]; simp [nbs, set_len, bl]
   have n3 : ∀ i ∈ fixed, i ≠ 0 ∧ i ≠ 15 ∧ i < 64 := by decide
-  have cf : Const n D V op (nb f) := fun i hi => by rw [fk i (n3 i hi).1 (n3 i hi).2.1]; exact cb i hi
+  have cf : Const' n D V op (nb f) := fun i hi => by show (if i = 17 then 0 else nb f i) = _; rw [fk i (n3 i hi).1 (n3 i hi).2.1]; exact cb i hi
   have cv := cf.val; have cN' := cN.val
+  have s3 : nb f 3 = op.path.length := cv.2.2.1; have s9 : nb f 9 = V.top := cv.2.2.2.2.2.2.2.2.1; have s11 : nb f 11 = (V.top + 127) / 128 := cv.2.2.2.2.2.2.2.2.2.2.1; have s47 : nb f 47 = op.code := cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   have O : Outs V f N (UInt64.toNat 0) := by
-    refine ⟨by rw [fl]; rfl, by decide, by rw [f0]; decide, by rw [cv.2.2.1, cN'.2.2.1], ?_, f15, cv.2.2.2.2.2.2.2.2.1, by rw [cv.2.2.2.2.2.2.2.2.2.2.1, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun _ => rfl, fun h => absurd f0 h, fun _ => ?_⟩
-    · rw [cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+    refine ⟨by rw [fl]; rfl, by decide, by rw [f0]; decide, by rw [s3, cN'.2.2.1], ?_, f15, s9, by rw [s11, cN'.2.2.2.2.2.2.2.2.2.2.1], cv.2.2.2.1, cv.2.2.2.2.2.2.2.1, fun _ => rfl, fun h => absurd f0 h, fun _ => ?_⟩
+    · rw [s47, cN'.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
     · rw [fk 19 (by decide) (by decide), fk 34 (by decide) (by decide), fk 41 (by decide) (by decide), fk 54 (by decide) (by decide)]
       exact ⟨Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide), Sb.all _ (by decide)⟩
   obtain ⟨S', _, R⟩ := out_next tp per S hx (by have := names_low B.sent; omega) O h h'
@@ -47,8 +48,8 @@ structure OneB (D : Disk) (V : Vol) (a : Name) (i t : Nat) (s : Slot) (X : List 
   b49 : N 49 = run' D a X
   up : N 57 = if t = V.root then 0 else t
 /-- **The last round, for a name that is there** -/
-theorem one_ends (B : Base n D V op) {N : Nat → Nat} {marks : List UInt8} (S : St x N op.names [] marks (tabOf D V) ([N 19, N 34, N 41, N 54].flatMap D)) (N0 : N 0 = 5) (cN : Const n D V op N) (hx : x.length < 2 ^ 21) {i t : Nat} (hi : i + 1 = op.path.length)
-    {mine : List Nat} {f : Option (Slot × Nat)} (b16 : N 16 = i) (b18 : N 18 = if f.isSome then 1 else 0) (up : N 57 = if t = V.root then 0 else t)
+theorem one_ends (B : Base n D V op) {N : Nat → Nat} {marks : List UInt8} (S : St x N op.names [] marks (tabOf D V) ([N 19, N 34, N 41, N 54].flatMap D)) (N0 : N 0 = 5) (cN : Const' n D V op N) (hx : x.length < 2 ^ 21) {i t : Nat} (hi : i + 1 = op.path.length)
+    {mine : List Nat} {f : Option (Slot × Nat)} (b16 : N 16 = i) (b17 : f.isSome = true → N 17 = 0) (b18 : N 18 = if f.isSome then 1 else 0) (up : N 57 = if t = V.root then 0 else t)
     (one : ∀ s j, f = some (s, j) → ∃ X Y, j = X.length ∧ s = slotOf D (s.sector, s.at') ∧ places V mine = X ++ (s.sector, s.at') :: Y ∧ OneB D V (op.path.getD i []) i t s X N ∧ (op.code = 2 ∨ op.code = 3 ∨ op.code = 5 → Spots X (s.sector, s.at') (min 20 (N 49)) (N 34) (N 54)))
     (none' : f = none → Place x D V mine (op.path.getD i [])) : Ends x n D V op ⟨op.path.getD i [], t, mine, f⟩ := by
   have hx' : x.length < 2 ^ 42 := by omega
@@ -57,7 +58,7 @@ theorem one_ends (B : Base n D V op) {N : Nat → Nat} {marks : List UInt8} (S :
   have q0 : (256 + 11 * Change.g x 16).toNat = 256 + 11 * i := by
     have : (Change.g x 16).toNat = i := (S.nr hx' (i := 16) (by decide)).trans b16
     rw [UInt64.toNat_add, UInt64.toNat_mul, this]; simp only [UInt64.reduceToNat]; omega
-  have Nm := names_in B S hx' cN (i := i) (by omega) q0
+  have Nm := names_in' B S hx' cN (i := i) (by omega) q0
   have A := S.at_rest; rw [← (S.places hx').2.2.2.2] at A
   have an := (ans_ge x).2; have hD := B.full
   have F : ([N 19, N 34, N 41, N 54].flatMap D) = D (N 19) ++ (D (N 34) ++ (D (N 41) ++ D (N 54))) := by simp
@@ -69,7 +70,7 @@ theorem one_ends (B : Base n D V op) {N : Nat → Nat} {marks : List UInt8} (S :
   rw [List.drop_left' (hD _), List.take_left' (hD _)] at s2
   rw [show 1024 = 512 + 512 from rfl, ← List.drop_drop, List.drop_left' (hD _), List.drop_left' (hD _), List.take_left' (hD _)] at s3
   rw [show 1536 = 512 + (512 + 512) from rfl, ← List.drop_drop, List.drop_left' (hD _), ← List.drop_drop, List.drop_left' (hD _), List.drop_left' (hD _), List.take_of_length_le (by rw [hD]; exact Nat.le_refl _)] at s4
-  refine ⟨B.view S hx cN, ⟨by rw [g (j := 19) (by decide)]; exact s1, by rw [g (j := 34) (by decide), ad _ (by decide)]; exact s2, by rw [g (j := 41) (by decide), ad _ (by decide)]; exact s3, by rw [g (j := 54) (by decide), ad _ (by decide)]; exact s4, (g (j := 41) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
+  refine ⟨B.view' S hx cN, ⟨by rw [g (j := 19) (by decide)]; exact s1, by rw [g (j := 34) (by decide), ad _ (by decide)]; exact s2, by rw [g (j := 41) (by decide), ad _ (by decide)]; exact s3, by rw [g (j := 54) (by decide), ad _ (by decide)]; exact s4, (g (j := 41) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.1⟩,
     (g (j := 0) (by decide)).trans N0, (g (j := 47) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, (g (j := 2) (by decide)).trans cv.2.1,
     ⟨(g (j := 44) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.2.1, (g (j := 45) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, (g (j := 46) (by decide)).trans cv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩, Nm.here, fun p q e => ?_, (g (j := 57) (by decide)).trans up, (g (j := 18) (by decide)).trans b18, fun s j e => ?_, fun s j e cd => ?_, none'⟩
   · rcases Nm.other with ⟨h, _⟩ | ⟨c, h, _, _, h4⟩
@@ -78,7 +79,7 @@ theorem one_ends (B : Base n D V op) {N : Nat → Nat} {marks : List UInt8} (S :
   · obtain ⟨X, Y, _, _, pl, O, _⟩ := one s j e
     have p16 : s.at' < 16 := (places_mem.1 (show (s.sector, s.at') ∈ places V mine by rw [pl]; simp)).2
     rw [g (j := 19) (by decide), g (j := 20) (by decide), g (j := 21) (by decide), g (j := 22) (by decide), g (j := 17) (by decide)]
-    exact ⟨by rw [show N (UInt64.toNat 19) = _ from O.at'.1, show N (UInt64.toNat 20) = _ from O.at'.2.1], by rw [show N (UInt64.toNat 20) = _ from O.at'.2.1]; exact p16, O.at'.2.2.1, O.at'.2.2.2, cv.2.2.2.2.2.2.2.2.2.2.2.1⟩
+    exact ⟨by rw [show N (UInt64.toNat 19) = _ from O.at'.1, show N (UInt64.toNat 20) = _ from O.at'.2.1], by rw [show N (UInt64.toNat 20) = _ from O.at'.2.1]; exact p16, O.at'.2.2.1, O.at'.2.2.2, b17 (by subst e; rfl)⟩
   · obtain ⟨X, Y, jl, _, pl, O, sp⟩ := one s j e
     rw [g (j := 49) (by decide), g (j := 34) (by decide), g (j := 54) (by decide)]
     refine ⟨?_, fun X' p' Y' e1 e2 => ?_⟩

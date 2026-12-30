@@ -29,9 +29,9 @@ theorem ask_one (B : Base n D V op) {N : Nat → Nat} {list : List Nat} {marks r
     {i t : Nat} {mine : List Nat} {s : Slot} {X : List (Nat × Nat)} (H : Stands D V op i mine s X) {b : Buf} (R : Ready n D V op b) (one : OneB D V (op.path.getD i []) i t s X (nb b))
     (sp : op.code = 2 ∨ op.code = 3 ∨ op.code = 5 → Spots X (s.sector, s.at') (min 20 (nb b 49)) (nb b 34) (nb b 54)) (h : Change.m x = Change.ask x b) {k : Nat} {r} (h' : rounds Change.m D data (k + 1) x = some r) :
     ∃ x', Ends x' n D V op ⟨op.path.getD i [], t, mine, some (s, X.length)⟩ ∧ rounds Change.m D data k x' = some r := by
-  obtain ⟨x', N', marks', S', n0, e, cN', hx2, r'⟩ := ask_out B S hx cN R.long R.nums R.lows h h'
+  obtain ⟨x', N', marks', S', n0, e, cN', hx2, r'⟩ := ask_out B S hx cN R.long R.nums.but R.lows h h'
   obtain ⟨Y, pl⟩ := H.at'
-  refine ⟨x', one_ends B S' n0 cN' hx2 H.last (by rw [e 16 (by decide) (by decide) (by decide)]; exact one.b16) (by rw [e 18 (by decide) (by decide) (by decide)]; exact one.b18) (by rw [e 57 (by decide) (by decide) (by decide)]; exact one.up) (fun s' j q => ?_) (fun q => by cases q), r'⟩
+  refine ⟨x', one_ends B S' n0 cN' hx2 H.last (by rw [e 16 (by decide) (by decide) (by decide)]; exact one.b16) (fun _ => by rw [e 17 (by decide) (by decide) (by decide)]; exact R.nums.val.2.2.2.2.2.2.2.2.2.2.2.1) (by rw [e 18 (by decide) (by decide) (by decide)]; exact one.b18) (by rw [e 57 (by decide) (by decide) (by decide)]; exact one.up) (fun s' j q => ?_) (fun q => by cases q), r'⟩
   injection q with q; injection q with q1 q2; subst q1; subst q2
   refine ⟨X, Y, rfl, H.slot, pl, ⟨by rw [e 16 (by decide) (by decide) (by decide)]; exact one.b16, by rw [e 18 (by decide) (by decide) (by decide)]; exact one.b18, ?_, by rw [e 49 (by decide) (by decide) (by decide)]; exact one.b49, by rw [e 57 (by decide) (by decide) (by decide)]; exact one.up⟩, ?_⟩
   · rw [e 19 (by decide) (by decide) (by decide), e 20 (by decide) (by decide) (by decide), e 21 (by decide) (by decide) (by decide), e 22 (by decide) (by decide) (by decide)]; exact one.at'
