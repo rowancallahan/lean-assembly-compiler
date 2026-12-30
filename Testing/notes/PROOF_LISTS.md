@@ -1,7 +1,7 @@
 # The proof tool for programs on lists: the plan
 
 2026-12-30, on LISTS step 2 (6c5b68f9). Today nano compiles these programs with its proved compiler, but no theorem says that nano's reading of the text is the user's own Lean function.
-Measured with `trialexport/listprogs.py`: **120 accepted programs, 1 proved, 0 wrong**. This is also true for lists taken apart (step 1: 52 of 53), not only for building.
+Measured with `trialexport/listprogs.py`: **121 accepted programs, 1 proved, 0 wrong**. This is also true for lists taken apart (step 1: 52 of 53), not only for building.
 
 **What nano does to a def.** `f : List UInt8 → A → R` becomes `f n x i a`: a count, a list and an index (`LstSpec`). If R is a list and the def builds, there is one more parameter `o`,
 the output so far, and `f` writes behind it (`BldSpec`). `%k %l %a %j %e` are nano's own copy loops.
@@ -19,10 +19,10 @@ A general lemma "proved once" exists (`lists/building/BldThm.lean`, `build`), bu
 **Tried** (`trialexport/lists_proto.lean`, 100 lines, by hand, 3 standard axioms): the step equations of 8 loops (upper case, reverse with `++ [b]`, first line, run lengths with state, sum, max, an `if`
 in the middle of a `++`, decimal digits) and a def that hands its input on: one `simp only` line with the same 10 rules proves all. The induction itself and the tool's part are not tried.
 
-| stage | what | of the 120 | lines (estimate) |
+| stage | what | of the 121 | lines (estimate) |
 |---|---|---|---|
 | 1 | `bytes`, `cut` and their rules; find `n x i` and `o` in nano's def by comparing the two types; make and prove the lemma; nano's copy loops; the last step | up to 98 | 250 Lean |
-| 2 | together with `Bool`, enums, structures, `Option` (`encU` for the other arguments, as today) | 9 more | 60 |
+| 2 | together with `Bool`, enums, structures, `Option` (`encU` for the other arguments, as today) | 10 more | 60 |
 | 3 | a list that the program built is read or copied (`let y := ..; y ++ y`, an accumulator that is returned): needs "y is shorter than 2^64", which holds because the run did not reach the capacity: the `PEv` form of the Nat mode | 13 more | 150, the uncertain part |
 
 Of the 60 ordinary programs nano takes 16: stage 1 covers 15, stage 2 the last one (`Bool` as a result). Each step 3a to 3f of LISTS.md then needs its rule here too, or its programs are not proved.
