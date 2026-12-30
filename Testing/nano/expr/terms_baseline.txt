@@ -39,3 +39,12 @@ floor full fuzz-feat 693 3461
 floor full fuzz-feat-mutants 262 1323
 floor full E 1 390
 floor full C 1 482
+179c5751aa0b %l unhandled ef76d1a376bd  # probes/narrow/p189
+179c5751aa0b %j unhandled ef76d1a376bd  # probes/narrow/p189
+179c5751aa0b %e unhandled ef76d1a376bd  # probes/narrow/p189
+179c5751aa0b m different e266e22436b6  # probes/narrow/p189
+4cb7c7e0b11d %l unhandled ef76d1a376bd  # probes/narrow/p206
+4cb7c7e0b11d %j unhandled ef76d1a376bd  # probes/narrow/p206
+4cb7c7e0b11d %e unhandled ef76d1a376bd  # probes/narrow/p206
+4cb7c7e0b11d m different 0a71e6eaaadc  # probes/narrow/p206
+e86f0ac20687 g different c38b8b2aee66  # probes/narrow/p266

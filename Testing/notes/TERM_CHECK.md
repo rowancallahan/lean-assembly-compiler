@@ -49,6 +49,11 @@ from an older green, so they accept fewer programs):
   runs both front ends on every text and fails if only the compiler accepts one (`Testing/nano/v2self/numrule/accept.py`).
   Since 2026-12-27 this is a theorem: `ExprSpec.emitXs_of_accept` (ACCEPT.md).
 
+* **9 known differences since lists can be built (step 2 of LISTS.md), the first ones in `terms_baseline.txt`.** They are in three programs of `probeset/narrow` that nano refused before:
+  p189 and p206 give back their input, p266 reads `[1, 2]`. nano copies the input with three hidden defs (`%l`, `%j`, `%e`) that have no Lean def, and writes `[1, 2]` as `put (put [] 1) 2`.
+  **For such programs this check says nothing:** it has no rule for them. The values agree with Lean on test inputs, and `lists/building/rules.py` tests these forms.
+  To do: prove once that the three hidden defs together give back their list, and use it as a rule, as for `@`. The full mode has not been run since step 2; it can find more programs of this kind.
+
 ## 2. What the normaliser does, and what is trusted
 
 Steps on Lean's side (`lean_expr.lean`, one copy; `terms_main.lean`):
