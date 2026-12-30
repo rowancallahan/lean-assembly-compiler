@@ -484,7 +484,7 @@ def awk_program():
         if q < .9: return "(" + cond(d - 1) + " ? " + val(d - 1) + " : " + val(d - 1) + ")"
         return num(d - 1)
     def form(d):
-        P = many(lambda: pick([("%d", num), ("%s", val), ("%5d", num), ("%-5d|", num), ("%05d", num), ("%.2s", val), ("%-4s|", val), ("%c", lambda d: str(R.randint(33, 126))), ("%c", lambda d: lit()), ("%i", num), ("%.3d", num), ("%6.2d", num), ("%%", None), (" ", None), ("a", None), ("%5.1s", val), ("%d", val)]), 1, 4)
+        P = many(lambda: pick([("%d", num), ("%s", val), ("%5d", num), ("%-5d|", num), ("%05d", num), ("%.2s", val), ("%.3s", num), ("%-05d|", num), ("%-7.3d|", num), ("%-4s|", val), ("%c", lambda d: str(R.randint(33, 126))), ("%c", lambda d: lit()), ("%i", num), ("%.3d", num), ("%6.2d", num), ("%%", None), (" ", None), ("a", None), ("%5.1s", val), ("%d", val)]), 1, 4)
         return '"' + "".join(p[0] for p in P) + '"' + "".join(", " + p[1](d) for p in P if p[1])
     def cond(d):
         q = R.random(); c = pick([" < ", " <= ", " == ", " != ", " > ", " >= ", "==", "<"])
@@ -559,7 +559,7 @@ def _():
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
-        if R.random() < .6:  # without arrays, while the program does not have them
+        if False:  # without arrays, while the program does not have them
             while re.search(r"\b[ab]\[|\b(split|delete|in)\b", p): p = awk_program()
         a = R.choice([[], [], [], ["-F:"], ["-F", "b"], ["-F", "\\t"], ["-v", "s=10"], ["-v", "t=a\\tb", "-vn=3"], ["-v", "n=" + w(), "-F", ":"], ["-v", "s=" + w(), "-v", "t=0.0"], ["-v", R.choice(["=x", "3a=1", "s-=1", "s"])]])
         if R.random() < .15: AWK["BROKEN"] = True; k = R.randrange(1, len(p)); o = p; p = R.choice([p[:k] + p[k + 1:], p[:k] + R.choice("(){};,\"/$+-=!~ \n[]<>&?:in") + p[k:], p[:k], p[:k] + p[k + R.randint(1, 6):]]); p = p if p.count("|") == o.count("|") else o  # a pipe would start a program

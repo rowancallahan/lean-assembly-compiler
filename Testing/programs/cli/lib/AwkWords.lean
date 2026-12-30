@@ -40,18 +40,18 @@ def shortWord (a : UInt64) : UInt64 :=
   if a == 512852847717 then 21 else  -- while
   if a == 25711 then 22 else  -- do
   if a == 6713202 then 23 else  -- for
-  if a == 26990 then 2 else  -- in
+  if a == 26990 then 24 else  -- in
   if a == 422826041707 then 25 else  -- break
   if a == 7165066978433856869 then 26 else  -- continue
   if a == 1852143732 then 27 else  -- next
   if a == 1702390132 then 28 else  -- exit
-  if a == 110386773062757 then 2 else  -- delete
+  if a == 110386773062757 then 29 else  -- delete
   if a == 482955849332 then 30 else  -- print
   if a == 123636697429094 then 31 else  -- printf
   if a == 119182899770472 then 64 else  -- length
   if a == 126948000101490 then 65 else  -- substr
   if a == 452823639416 then 66 else  -- index
-  if a == 495807392116 then 2 else  -- split
+  if a == 495807392116 then 74 else  -- split
   if a == 7566690 then 71 else  -- sub
   if a == 1735619938 then 72 else  -- gsub
   if a == 469786452840 then 70 else  -- match
@@ -167,7 +167,7 @@ def signAt (c d i : UInt64) : Sig :=
   if c == 36 then { k := 70, to := i + 1 } else
   if c == 93 then { k := 52, to := i + 1 } else
   if c == 126 then { k := 69, to := i + 1 } else
-  if c == 91 then { k := 2, to := i } else { k := 0, to := i }
+  if c == 91 then { k := 51, to := i + 1 } else { k := 0, to := i }
 -- behind these a / divides
 def valueEnds (p a : UInt64) : UInt64 := if p == 1 || p == 2 || p == 3 || p == 4 && a == 0 || p == 50 || p == 52 || p == 70 || p == 35 || p == 36 then 1 else 0
 def lineStop : Nat → Buf → UInt64 → UInt64 → UInt64

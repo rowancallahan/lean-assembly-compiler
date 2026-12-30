@@ -1,8 +1,8 @@
 -- awk: running the tree
--- A value is three numbers: 1 nothing, 2 the number a, 3 the text a .. b - 1 of h, 4 the same, from the input; 0 in the table of names: never set
+-- A value is three numbers: 1 nothing, 2 the number a, 3 the text a .. b - 1 of h, 4 the same, from the input; in the table of names also 0 never set and 5 an array
 -- h: all texts, then room in two halves of which one is in use. v, by number:
 --   0 where the free room begins, 1 where it ends, 2 the number of fields, 3 where they are (in h, three numbers each), 4 .. 5 the line, 6 the exit status
---   7 where the first half begins, 8 where the second, 9 the number in 0 above which `tidyUp` works, 11 the kind of the line: 1, 3 or 4, 10 where the numbers for ranges begin: 1 for a rule that is inside its range
+--   7 where the first half begins, 8 where the second, 9 the number in 0 above which `tidyUp` works, 11 the kind of the line: 1, 3 or 4, 10 where the numbers for ranges begin: 1 for a rule that is inside its range; 13, 14 the table of the arrays (lib/AwkTable.lean), it is behind them
 --   from 12 on the values of the names: NF (not used) NR FNR FS OFS ORS SUBSEP FILENAME RSTART RLENGTH CONVFMT OFMT, then the program's own
 structure Mem where
   v : Buf
@@ -77,8 +77,8 @@ def compareT (s : Mem) (o k a b l c d : UInt64) : Ans :=
   if r.e != 0 then r else ok3 r.s 2 (holds1 o (orderAt 1099511627776 r.s.h a b c d)) 0
 def compareR (s : Mem) (o k a b l c d : UInt64) : Ans := if isNumber s.h k a b == 1 && isNumber s.h l c d == 1 then compareN s o k a b l c d else compareT s o k a b l c d
 -- the value of the name k; of the field n, 0 is the line
-def getV (s : Mem) (k : UInt64) : Ans := if k == 0 then ok3 s 2 (bget s.v 2) 0 else let j : UInt64 := k * 3 + 12; if bget s.v j == 0 then ok3 s 1 0 0 else ok3 s (bget s.v j) (bget s.v (j + 1)) (bget s.v (j + 2))
-def textV (s : Mem) (k : UInt64) : Ans := let r := getV s k; let c := r.k; let a := r.a; let b := r.b; asText r.s c a b
+def getV (s : Mem) (k : UInt64) : Ans := if k == 0 then ok3 s 2 (bget s.v 2) 0 else let j : UInt64 := k * 3 + 12; if bget s.v j == 0 then ok3 s 1 0 0 else if bget s.v j == 5 then bad s 1 else ok3 s (bget s.v j) (bget s.v (j + 1)) (bget s.v (j + 2))
+def textV (s : Mem) (k : UInt64) : Ans := let r := getV s k; let c := r.k; let a := r.a; let b := r.b; if r.e != 0 then r else asText r.s c a b
 def getF (s : Mem) (n : UInt64) : Ans :=
   if isNeg n == 1 then bad s 5 else if n == 0 then ok3 s (bget s.v 11) (bget s.v 4) (bget s.v 5) else if bget s.v 2 < n then ok3 s 4 0 0 else
   let j : UInt64 := bget s.v 3 + (n * 3 - 3)
@@ -173,29 +173,32 @@ def splitP : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
 -- the line is the value k p q now, its fields stand at t .. u - 1
 def toLine (v h : Buf) (o : Bytes) (t u k p q : UInt64) : Ans :=
   ok3 { v := bset (bset (bset (bset (bset (bset v 0 u) 2 ((u - t) / 3)) 3 t) 4 p) 5 q) 11 k, h := h, o := o } 1 0 0
-def lineP (s : Mem) (k p q z : UInt64) : Ans :=
+-- the text p .. q - 1 in parts, three numbers each; they stand at a .. b - 1 of the answer, and nothing keeps them there. The text c .. d - 1 separates: a pattern if w is 1 or if it is longer than one byte
+def partsR (s : Mem) (p q w c d : UInt64) : Ans :=
+  if w == 1 || 1 < d - c then
+    let r := patR s c d
+    let z := r.a
+    if r.e != 0 then r else
+    let t := bget r.s.v 0
+    if p == q then ok3 r.s 0 t t else
+    let y := splitP 1099511627776 z p p p q t (bget r.s.v 1) r.s.v r.s.h
+    let u := y.t
+    if y.ok != 1 then bad { v := y.b, h := y.h, o := r.s.o } 21 else ok3 { v := y.b, h := y.h, o := r.s.o } 0 t u
+  else
   let t := bget s.v 0
-  if p == q then toLine s.v s.h s.o t t k p q else
-  let y := splitP 1099511627776 z p p p q t (bget s.v 1) s.v s.h
+  let y := splitR (if c == d then 1 else 0) (bget s.h c) p q t (bget s.v 1) s.h
   let u := y.t
-  if y.ok != 1 then bad { v := y.b, h := y.h, o := s.o } 21 else toLine y.b y.h s.o t u k p q
+  if y.ok == 0 then bad { v := s.v, h := y.h, o := s.o } 21 else ok3 { v := s.v, h := y.h, o := s.o } 0 t u
 -- the line is the value k p q
 def lineR (s : Mem) (k p q : UInt64) : Ans :=
   let r := textV s 3
   let a := r.a
   let b := r.b
   if r.e != 0 then r else
-  if 1 < b - a then
-    let r := patR r.s a b
-    let z := r.a
-    if r.e != 0 then r else lineP r.s k p q z
-  else
-  let c := bget r.s.h a
-  let t := bget r.s.v 0
-  let m := bget r.s.v 1
-  let y := splitR (if a == b then 1 else 0) c p q t m r.s.h
-  let u := y.t
-  if y.ok == 0 then bad { v := r.s.v, h := y.h, o := r.s.o } 21 else toLine r.s.v y.h r.s.o t u k p q
+  let r := partsR r.s p q 0 a b
+  let t := r.a
+  let u := r.b
+  if r.e != 0 then r else toLine r.s.v r.s.h r.s.o t u k p q
 def setF (s : Mem) (n k a b : UInt64) : Ans :=
   if isNeg n == 1 || 65536 < n then bad s 5 else
   if n == 0 then
@@ -215,7 +218,7 @@ def setNF (s : Mem) (k a b : UInt64) : Ans :=
   if isNeg n == 1 || 65536 < n then bad r.s 5 else
   let r := resizeR r.s n
   if r.e != 0 then r else rebuildR r.s
-def setV (s : Mem) (i k a b : UInt64) : Ans := if i != 0 then ok3 { v := put3 s.v (i * 3 + 12) k a b, h := s.h, o := s.o } 1 0 0 else setNF s k a b
+def setV (s : Mem) (i k a b : UInt64) : Ans := if i != 0 then if bget s.v (i * 3 + 12) == 5 then bad s 1 else ok3 { v := put3 s.v (i * 3 + 12) k a b, h := s.h, o := s.o } 1 0 0 else setNF s k a b
 -- the values i .. m - 1 of b: their texts move to t and on; those below c stay. ok is 0 if they reach e
 structure Moved where
   b : Buf
@@ -239,7 +242,7 @@ def moveF : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf �
     let d := bget h (i + 2)
     if bget h i < 3 || d ≤ c then moveF n (i + 3) m c e t h else
     if !(d - a < e - t) then { h := h, t := t, ok := 0 } else moveF n (i + 3) m c e (t + (d - a)) (again 1099511627776 a d t (bset (bset h (i + 1) t) (i + 2) (t + (d - a))))
--- only what is still in use moves into the other half: the names, the fields and the line. Not while values wait
+-- only what is still in use moves into the other half: the names, the elements of arrays, the fields and the line. Not while values wait
 def tidyUp (s : Mem) : Ans :=
   if bget s.v 0 ≤ bget s.v 9 then ok3 s 0 0 0 else
   let c := bget s.v 7
@@ -247,6 +250,10 @@ def tidyUp (s : Mem) : Ans :=
   let p : UInt64 := if bget s.v 1 == d then d else c
   let e : UInt64 := if p == c then d else bsize s.h
   let r := moveV 1099511627776 12 (bget s.v 10) c e p s.v s.h
+  let t := r.t
+  if r.ok == 0 then bad { v := r.b, h := r.h, o := s.o } 21 else
+  let i := bget r.b 14
+  let r := moveV 1099511627776 i (i + bget r.b 13 * 6) c e t r.b r.h
   let t := r.t
   if r.ok == 0 then bad { v := r.b, h := r.h, o := s.o } 21 else
   let f := bget r.b 3
@@ -292,5 +299,3 @@ def caseR (s : Mem) (g a b : UInt64) : Ans :=
   let p := bget s.v 0
   let q : UInt64 := p + (b - a)
   if hasRoom s.v (b - a) != 1 then bad s 21 else ok3 (heapTo s.v (mapCase 1099511627776 g a b p s.h) s.o q) 3 p q
-def getL (s : Mem) (k a : UInt64) : Ans := if k == 1 then getV s a else getF s a
-def setL (s : Mem) (k a c d e : UInt64) : Ans := if k == 1 then setV s a c d e else setF s a c d e

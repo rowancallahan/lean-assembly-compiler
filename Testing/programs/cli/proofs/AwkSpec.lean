@@ -315,6 +315,7 @@ inductive Flow where
   | cont
   | next
   | exit
+mutual
 def exec : Nat → Stmt → M Flow
   | 0, _ => stop .steps
   | n + 1, s => match s with
@@ -343,15 +344,7 @@ def exec : Nat → Stmt → M Flow
       | f => return f
     | .forIn x a b => do
       -- the keys that are there now
-      let rec go : List Bytes → M Flow
-        | [] => return .on
-        | k :: ks => do
-          setVar x (.str k)
-          match ← exec n b with
-          | .on | .cont => go ks
-          | .brk => return .on
-          | f => return f
-      go ((← getArray a).map (·.1))
+      rounds n x b ((← getArray a).map (·.1))
     | .brk => return .brk
     | .cont => return .cont
     | .next => return .next
@@ -362,6 +355,17 @@ def exec : Nat → Stmt → M Flow
       return .exit
     | .delete a none => do setArray a []; return .on
     | .delete a (some i) => do let k ← keyOf n i; setArray a ((← getArray a).filter (·.1 ≠ k)); return .on
+/-- `x` becomes one key after the other, and `b` is run for each -/
+def rounds : Nat → Bytes → Stmt → List Bytes → M Flow
+  | 0, _, _, _ => stop .steps
+  | _ + 1, _, _, [] => return .on
+  | n + 1, x, b, k :: ks => do
+    setVar x (.str k)
+    match ← exec n b with
+    | .on | .cont => rounds n x b ks
+    | .brk => return .on
+    | f => return f
+end
 
 /-! ### Rules -/
 /-- `begin`, `ends`, or the rules for a line; `k`: the number of the first one -/

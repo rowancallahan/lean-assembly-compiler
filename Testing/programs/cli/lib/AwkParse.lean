@@ -1,7 +1,7 @@
 -- awk: words into a tree. A node is four numbers: what it is, and three more, often the places of other nodes
 --   1 number a; 2 text a .. b - 1; 3 name a; 4 field a; 5 a = b, c: 0 or 1 + the operation; 6 a++ and the like, b: 1 if before it, c: 1 or -1; 7 a ? b : c; 8 a || b; 9 a && b; 10 !a
---   11 compare a and b, c: < <= == != >= >; 12 a b; 13 calculate a and b, c: + - * / % ^; 14 -a; 15 +a; 16 (a), for a name or a field; 17 the function a with the values b; 18 the pattern a .. b - 1; 19 a fits the pattern b, c: 1 if it must not; 20 a value a and more b; 21 no more
---   30 print a; 42 printf a; 31 a value; 32 a statement a and more b; 33 no more; 34 if a, b, else c; 35 while a, b, and c behind each round; 36 do a while b; 37 break; 38 continue; 39 next; 40 exit; 41 exit a
+--   11 compare a and b, c: < <= == != >= >; 12 a b; 13 calculate a and b, c: + - * / % ^; 14 -a; 15 +a; 16 (a), for a name or a field; 17 the function a with the values b; 18 the pattern a .. b - 1; 19 a fits the pattern b, c: 1 if it must not; 20 a value a and more b; 21 no more; 22 the element of the array a with the key b; 23 is the key b in the array a?
+--   30 print a; 42 printf a; 31 a value; 32 a statement a and more b; 33 no more; 34 if a, b, else c; 35 while a, b, and c behind each round; 36 do a while b; 37 break; 38 continue; 39 next; 40 exit; 41 exit a; 43 delete from the array a the key b, 21 for all; 44 for (a in b) c
 -- ok: 0 the program is wrong, 1 fine, 3 too large; k is the node, i the word behind it
 structure Tree where
   t : Buf
@@ -16,14 +16,14 @@ def noNl : Nat → UInt64 → Buf → UInt64
   | 0, i, w => i
   | n + 1, i, w => if bget w i == 16 then noNl n (i + 3) w else i
 def skipNl (i : UInt64) (w : Buf) : UInt64 := noNl 1099511627776 i w
-def isPlace (t : Buf) (k : UInt64) : UInt64 := if bget t k == 3 || bget t k == 4 then 1 else 0
+def isPlace (t : Buf) (k : UInt64) : UInt64 := let c := bget t k; if c == 3 || c == 4 || c == 22 then 1 else 0
 -- 1 + the operation of an assignment, 1 for a plain =, 0 for no assignment
 def assignCode (c : UInt64) : UInt64 := if c == 71 then 1 else if 37 ≤ c && c ≤ 42 then c - 35 else 0
 -- 1 + the comparison
 def compareCode (gt c : UInt64) : UInt64 := if c == 62 then 1 else if c == 44 then 2 else if c == 43 then 3 else if c == 46 then 4 else if c == 45 then 5 else if c == 63 && gt == 1 then 6 else 0
 def beginsValue (c : UInt64) : UInt64 := if 1 ≤ c && c ≤ 4 || c == 70 || c == 49 || c == 35 || c == 36 then 1 else 0
 -- is d a number of values that the function f takes?
-def takes (f d : UInt64) : UInt64 := if f == 1 then (if d == 2 || d == 3 then 1 else 0) else if f == 2 || f == 6 then (if d == 2 then 1 else 0) else if f == 7 || f == 8 then (if d == 2 || d == 3 then 1 else 0) else if f == 9 || d == 1 then 1 else 0
+def takes (f d : UInt64) : UInt64 := if f == 1 || f == 10 then (if d == 2 || d == 3 then 1 else 0) else if f == 2 || f == 6 then (if d == 2 then 1 else 0) else if f == 7 || f == 8 then (if d == 2 || d == 3 then 1 else 0) else if f == 9 || d == 1 then 1 else 0
 -- 1 + the operation at level lv, 0 for none
 def rowCode (lv c : UInt64) : UInt64 := if lv == 7 then (if c == 55 then 1 else if c == 56 then 2 else 0) else if lv == 8 then (if c == 57 then 3 else if c == 58 then 4 else if c == 59 then 5 else 0) else 0
 -- the last node of a list of values, and one more value before a list
@@ -38,6 +38,14 @@ def valueAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
   | 0, m, gt, eq, lv, a, i, w, t => noTree t
   | n + 1, m, gt, eq, lv, a, i, w, t =>
     let c := bget w i
+    if m == 1 && lv == 3 && c == 24 && bget w (i + 3) == 3 then
+      let r := lastValue a i t
+      let b := r.k
+      if r.ok != 1 then r else
+      let r := node r.t (i + 6) 23 (bget w (i + 4)) b 0
+      let a := r.k
+      if r.ok != 1 then r else valueAt n 1 gt 0 3 a (i + 6) w r.t
+    else
     if m == 1 then
       let g := rowNode lv c
       if g == 0 then { t := t, i := i, k := a, ok := 1 } else
@@ -52,8 +60,8 @@ def valueAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
     let l : UInt64 := if m == 2 then 13 else lv
     let d := bget w (i + 3)
     if l == 9 && signNode c == 0 then valueAt n 0 gt eq 10 0 i w t else
-    if l == 12 && (c == 1 || c == 2 || c == 3 || c == 5) then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
-    if l == 12 && c != 70 && c != 49 && c != 4 then noTree t else
+    if l == 12 && (c == 1 || c == 2 || c == 3 && d != 51 || c == 5) then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
+    if l == 12 && c != 70 && c != 49 && c != 4 && c != 3 then noTree t else
     if l == 12 && c == 4 && bget w (i + 1) == 0 && (d != 49 || bget w (i + 6) == 50) then
       let r := node t (if d == 49 then i + 9 else i + 3) 21 0 0 0
       let b := r.k
@@ -80,8 +88,10 @@ def valueAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
     if l == 11 && isPlace r.t a != 1 then r else
     if l == 11 && (d == 35 || d == 36) then node r.t (j + 3) 6 a 0 (stepBy d) else
     if l == 12 && c == 70 then node r.t j 4 a 0 0 else
+    if l == 12 && c == 3 then (if d != 52 then noTree r.t else node r.t (j + 3) 22 (bget w (i + 1)) a 0) else
     if l == 12 && c == 49 then
       let u := bget r.t (a + 1)
+      if d == 50 && bget r.t (a + 3) != 1 && bget w (j + 3) == 24 && bget w (j + 6) == 3 then node r.t (j + 9) 23 (bget w (j + 7)) a 0 else
       if d != 50 || bget r.t (a + 3) != 1 then noTree r.t else
       if isPlace r.t u == 1 then node r.t (j + 3) 16 u 0 0 else { t := r.t, i := j + 3, k := u, ok := 1 }
     else if l == 12 then (if d != 50 || takes (bget w (i + 1)) (bget r.t (a + 3)) != 1 then noTree r.t else node r.t (j + 3) 17 (bget w (i + 1)) a 0) else
@@ -120,9 +130,23 @@ def printAt (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
   let r := valueAt n 2 1 0 0 0 (i + 3) w t
   let k := r.k
   let j := r.i
-  if r.ok == 1 && bget w j == 50 && bget r.t (k + 3) != 1 then { t := r.t, i := j + 3, k := k, ok := 1 } else
+  if r.ok == 1 && bget w j == 50 && bget r.t (k + 3) != 1 && bget w (j + 3) != 24 then { t := r.t, i := j + 3, k := k, ok := 1 } else
   if r.ok == 3 then r else valueAt n 2 0 0 0 0 i w r.t
+-- `delete a` and `delete a[b]`, from the name on
+def deleteAt (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
+  let a := bget w (i + 1)
+  if bget w i != 3 then noTree t else
+  if bget w (i + 3) != 51 then
+    let r := node t (i + 3) 21 0 0 0
+    let k := r.k
+    if r.ok != 1 then r else node r.t (i + 3) 43 a k 0
+  else
+  let r := valueAt n 2 1 0 0 0 (i + 6) w t
+  let k := r.k
+  let j := r.i
+  if r.ok != 1 then r else if bget w j != 52 then noTree r.t else node r.t (j + 3) 43 a k 0
 def simpleS (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
+  if bget w i == 29 then deleteAt n (i + 3) w t else
   if bget w i == 30 || bget w i == 31 then
     let g : UInt64 := if bget w i == 31 then 42 else 30
     let r := printAt n (i + 3) w t
@@ -184,6 +208,8 @@ def shortAt (n : Nat) (g o i : UInt64) (w t : Buf) : Tree :=
   let a := r.k
   let i := r.i
   if r.ok != 1 then r else ended1 (node r.t i 41 a 0 0) w
+-- 1 if `for (a in b)` stands here
+def isIn4 (i : UInt64) (w : Buf) : UInt64 := if bget w (i + 3) == 49 && bget w (i + 6) == 3 && bget w (i + 9) == 24 && bget w (i + 12) == 3 && bget w (i + 15) == 50 then 1 else 0
 -- m: 0 one statement; 1 statements up to the }; g: 1 if `next` is allowed; o: 1 inside a loop
 def stmtsAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Tree
   | 0, m, g, o, i, w, t => noTree t
@@ -194,6 +220,14 @@ def stmtsAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf �
     if c == 47 then stmtsAt n 1 g o (i + 3) w t else
     if m != 1 && c != 19 && c != 21 && c != 22 && c != 23 then shortAt n g o i w t else
     if c == 23 && bget w (i + 3) != 49 then noTree t else
+    if c == 23 && isIn4 i w == 1 then
+      let a := bget w (i + 7)
+      let b := bget w (i + 13)
+      let r := stmtsAt n 0 g 1 (skipNl (i + 18) w) w t
+      let s := r.k
+      let j := r.i
+      if r.ok != 1 then r else node r.t j 44 a b s
+    else
     let r := if m == 1 then stmtsAt n 0 g o i w t else if c == 22 then stmtsAt n 0 g 1 (skipNl (i + 3) w) w t else if c == 23 then head1 n (i + 6) w t else parens n (i + 3) w t
     let a := r.k
     let i := r.i

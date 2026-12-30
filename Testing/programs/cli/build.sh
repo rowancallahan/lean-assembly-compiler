@@ -9,7 +9,7 @@ all=; [ $# -gt 0 ] || all=1; [ $# -gt 0 ] || set -- $(cd "$H/tools" && ls *.lean
 one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; s=$O/w/$t.lean; rm -f "$O/w/$t".*
   opt() { sed -n "s/^-- $1: //p" "$f" | grep . || echo "$2"; }
   { for l in $(opt lib ""); do cat "$H/lib/$l.lean"; done; cat "$f"; } > "$s"
-  "$O/w/nanorun" "$V/B2.bin" "$s" "$O/w/$t.rv" 1024 2> "$O/w/$t.log" || true
+  "$O/w/nanorun" "$V/B2.bin" "$s" "$O/w/$t.rv" 1900 2> "$O/w/$t.log" || true
   [ -s "$O/w/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/w/$t.log")"; exit 1; }
   "$O/w/nanorun" "$O/w/jx86.bin" "$O/w/$t.rv" "$O/w/$t.x86" 1024 2> "$O/w/$t.xlog"; [ -s "$O/w/$t.x86" ]
   F=$(opt files 0); S=; case $F in after*) S=${F#after }; F=-2;; esac; L=$(opt status no); L=${L/first/1}; L=${L/last/2}; L=${L/reason/3}; yes() { grep -c "^-- $1: $2" "$f" || true; }

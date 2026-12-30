@@ -55,9 +55,9 @@ def replAt : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
     let v := j.t
     if j.ok != 1 then { h := j.h, b := r.b, t := v, k := k, ok := 0 } else
     if g == 1 then replAt n g z i y e 1 p q v m (k + 1) r.b j.h else restAt y e v m (k + 1) r.b j.h
--- in the place l, i (1 a name, 3 a field); p .. q - 1 is the new text
-def subR (s : Mem) (g d e p q l i : UInt64) : Ans :=
-  let r := getL s l i
+-- in the place l i j; p .. q - 1 is the new text
+def subR (s : Mem) (g d e p q l i j : UInt64) : Ans :=
+  let r := getL s l i j
   let c := r.k
   let a := r.a
   let b := r.b
@@ -75,5 +75,5 @@ def subR (s : Mem) (g d e p q l i : UInt64) : Ans :=
   let k := y.k
   if y.ok != 1 then bad { v := y.b, h := y.h, o := r.s.o } 21 else
   if k == 0 then ok3 { v := y.b, h := y.h, o := r.s.o } 2 0 0 else
-  let r := setL (heapTo y.b y.h r.s.o u) l i 3 t u 
+  let r := setL (heapTo y.b y.h r.s.o u) l i j 3 t u
   if r.e != 0 then r else ok3 r.s 2 k 0

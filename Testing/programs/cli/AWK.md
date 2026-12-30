@@ -103,6 +103,6 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
 
    `split` writes an array, so it goes with step 5. A pattern that takes more than 65,536 numbers is refused (specification too); all patterns of a run together may take about 1.5 million, then `there is no room left for texts`.
 4. `printf` and `sprintf`: **done** (AwkForm.lean 100 lines, proofs/MemForm.lean 640). A width or a precision over 65,536 is refused (specification too).
-5. Arrays, `split`, `for (k in a)`, `delete`, `in`.
+5. Arrays, `split`, `for (k in a)`, `delete`, `in`: the program has them (lib/AwkTable.lean) and the fuzzer finds no difference; **the proof is not adapted yet**, `prove.sh awk` fails until then. The last version with a proof is the commit "awk: printf and sprintf, proved".
 
 It will be the largest tool so far: I expect about 1000 lines of program and three to four times as much proof (`sed`: 250 lines of spec).

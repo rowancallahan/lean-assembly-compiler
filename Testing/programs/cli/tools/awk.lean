@@ -1,5 +1,5 @@
 -- awk [-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]
--- lib: Text Args AllOpts Say Files Lit Class Pat Read ReadIn First Whole Heap AwkText AwkPat AwkWords AwkParse AwkRun AwkFind AwkForm AwkEval AwkReason
+-- lib: Text Args AllOpts Say Files Lit Class Pat Read ReadIn First Whole Heap AwkText AwkPat AwkWords AwkParse AwkRun AwkTable AwkFind AwkForm AwkEval AwkReason
 -- stdin: no
 -- args: count
 -- files: after - F:v:
@@ -44,7 +44,7 @@ def blockLoop : Nat → UInt64 → UInt64 → Buf → Buf → Mem → Ans
     if r.e != 0 || f == 4 then r else blockLoop n c (j + 4) t l r.s
 -- one more in the variable k
 def count1 (s : Mem) (k : UInt64) : Ans :=
-  let r := placeNum s 1 k
+  let r := placeNum s 1 k 0
   let a := r.a
   if r.e != 0 then r else
   let r := calcR r.s 0 a 1
@@ -160,11 +160,11 @@ def ownV (v : Buf) : Buf :=
   let v := push3 (push3 (push3 (push3 (push3 (push3 v 0 0 0) 2 0 0) 2 0 0) 3 0 1) 3 0 1) 3 1 2
   push3 (push3 (push3 (push3 (push3 (push3 v 3 2 3) 1 0 0) 2 0 0) 2 0 0) 3 3 7) 3 3 7
 def ownH (h : Buf) : Buf := bset (bset (bset (bset (bset (bset (bset h 0 32) 1 10) 2 28) 3 37) 4 46) 5 54) 6 103
--- the state at the start: the names and the constants are there, r rules, constants up to u, and no patterns yet (`compile`)
+-- the state at the start: the names and the constants are there, r rules, no elements (room for 50000), constants up to u, and no patterns yet (`compile`)
 def stateV (v : Buf) (r u z : UInt64) : Buf :=
   let g := bsize v
   let c : UInt64 := u + (z - u) / 2
-  bpush (zerosN 1099511627776 r (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4)) 0
+  bpush (zerosN 1099511627776 (r + 300000) (bset (bset (bset (bset (bset (bset (bset (bset v 0 u) 1 c) 7 u) 8 c) 9 (u + (c - u) / 2)) 10 g) 11 4) 14 (g + r))) 0
 -- the arguments are in front of e, the options with their values in a, the program at p
 def start1 (x : List UInt8) (e p : UInt64) (a : Buf) : List UInt8 :=
   let i := argEnd (len' x) x p
