@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- drive: what the machine does next. It is started again and again by a small base (start/base.lean), which decides nothing: it does what the records say, one after the other. All that is large stays in the base's memory; here come only numbers and a few bytes.
--- Input: 48 cells of 8 bytes, low one first; then the bytes that were asked for (from 384 on). Cells: 0 the last program gave up, 1 the length of its output, 2 how many sectors could not be read, 3 the key; the others are ours, see below
+-- Input: 48 cells of 8 bytes, low one first; then the bytes that were asked for (from 384 on). Cells: 0 the last program gave up, 1 the length of its output, 2 how many sectors could not be read, and 2^32 more for each of a disk that was taken out, 3 the key; the others are ours, see below
 -- Output: records of 16 bytes, three numbers a b c of 4 bytes and a fourth: 1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read c bytes from sector b of device a to sEC   5 wait for a key
 --   6 + 256 * z: copy c lines of z bytes from a to the screen, from line b on   7 halt. The last record is always 3 with program 15, this one, or 7
 -- Three programs decide: `step`, `shell`, `call`; lib/Brain says how they speak. Their answers begin with records, which go on to the base as they are; then `drive` does what no program can do in one go: it finds a path on the disks, and draws
@@ -56,7 +56,7 @@ def back (x : List UInt8) (v : UInt64) (o : List UInt8) : List UInt8 :=
   let s := g x (if w == 0 then 7 else if w == 53 then 8 else 32);
   if 1048576 < 8 + s + v then halt x o else
   nxt x 4 (oUT x) 1024 (run x w (8 + s + v) (cp x (g x 40) (8 + s) v (cp x (if w == 0 then sTA x else if w == 53 then sSH x else sCA x) 8 s o)))
--- 2: it is not there, 3: it is too long; and a key
+-- 2: it is not there, 3: it is too long, 6: its disk was taken out; and a key
 def tell (x : List UInt8) (b n : UInt64) (o : List UInt8) : List UInt8 := back x 0 (pk x 0 (b + n * 4294967296) o)
 -- n bytes have come, they are at a
 def came (x : List UInt8) (a n : UInt64) (o : List UInt8) : List UInt8 := back x (least x n (g x 45)) (cp x (if n == 0 then a else a + n - 1) 1 (if n == 0 then 0 else 1) (pk x 0 (1 + n * 4294967296) o))
@@ -85,8 +85,8 @@ def tree (x : List UInt8) (y n : UInt64) (o : List UInt8) : List UInt8 :=
   if 1048576 < 7 + l + n then tell x 2 0 o else
   nxt x 19 (oUT x) 60000 (ce x 30 0 (run x 14 (7 + l + n) (cp x (tXT x) (7 + l) n (pk x (6 + l) 0 (cp x (tOD x) 6 l
     (pk x 0 (y + a / 256 * 256 + a % 256 * 65536 + r / 65536 * 16777216 + r / 256 % 256 * 4294967296 + r % 256 * 1099511627776) o))))))
--- nothing is there; c: the work so far
-def fail (x : List UInt8) (c : UInt64) (o : List UInt8) : List UInt8 := if g x 15 == 2 then tree x 0 0 (ce x 10 c o) else tell x 2 0 o
+-- nothing is there; c: the work so far. If the disk was taken out, nothing of what was read before is shown, of `find` neither
+def fail (x : List UInt8) (c : UInt64) (o : List UInt8) : List UInt8 := if 4294967295 < g x 2 then tell x (if g x 41 == 54 then 6 else 2) 0 o else if g x 15 == 2 then tree x 0 0 (ce x 10 c o) else tell x 2 0 o
 -- `find` begins with the directory of the path
 def begin' (x : List UInt8) (o : List UInt8) : List UInt8 :=
   dirs x (g x 12 + 1) (ce x 11 (g x 10 + 500000000) (ce x 26 999 (ce x 27 500000 (ce x 28 0 (pk x (tOD x + g x 12) 10 (cp x (pTH x) (tOD x) (g x 12) o))))))

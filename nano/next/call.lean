@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- call: runs a pipeline: each tool with its words, its files and its input. What it has to give is said in spec/Prompt.lean (`tool`), spec/Operands.lean (`gave`) and spec/Shell.lean (`pipe`). How it is called: lib/Brain
--- Events: from `shell` 5: the work that is allowed, and the words of the pipeline as `shell` makes them; 4: on with the next tool; 1, 2, 3: the file or the program that was asked for
+-- Events: from `shell` 5: the work that is allowed, and the words of the pipeline as `shell` makes them; 4: on with the next tool; 1, 2, 3: the file or the program that was asked for; 6: the disk of that file was taken out, then the whole pipeline gives nothing but this message
 -- State: 12 numbers of 4 bytes, in the order of the structure `C`, then the lengths of the other two; the words; some text of its own: for `grep` and `sed` the names of the files that are there, for `wc` 16 bytes for each: where its name is, and three counts
 -- Phase: 0 a tool begins, 1 the file behind `<`, 2 a run on nothing: are the options right? 3 a file, all go into one run, 5 a file, each has its run, 6 this run, 7 a directory, 8 the last tool is ready, 9 it is too much work
 --   4 the only run. What becomes of its status? 4 it is the tool's; 14 the same, and the input has the name `-`; 24 not all files were there; 34 it does not count
@@ -124,6 +124,7 @@ def wORDS : UInt64 := 64
 def app4 (n : UInt64) (o : Bytes) : Bytes := put (put (put (put o (n >>> 24)) (n >>> 16)) (n >>> 8)) n
 -- a message: the bytes i .. j - 1, and one of these
 def says (k : UInt64) (o : Bytes) : Bytes :=
+  if k == 10 then puts o ": this disk was taken out or changed; restart to read it\n" else
   if k == 0 then puts o ": not there, there twice, damaged or slow; several disks: 1:/PATH\n" else if k == 1 then puts o ": more than 900000 bytes\n" else
   if k == 2 then puts o "more than 250 words for one tool\n" else if k == 3 then puts o "- for the input is not known here\n" else if k == 4 then puts o "an input is wanted: a file, or |\n" else
   if k == 5 then puts o "two files are wanted\n" else if k == 6 then puts o "one file is wanted, and the patch as the input\n" else if k == 7 then puts o "only one file\n" else
@@ -369,6 +370,7 @@ def cost (h k n v : UInt64) : UInt64 := if h == 0 then look + (if v == 0 then 0 
 def event (x : List UInt8) (e k n l h : UInt64) (g : Buf) (s : C) : List UInt8 :=
   let v := s.ni
   if s.ph == 9 then out x e 0 0 0 s else
+  if k == 6 then after x e e (say x s.cu (if s.cu == 0 then 0 else past x s.cu - 1) 10 { s with ne := 0, ng := 0, st := 2 }) else
   if h == 0 then tool x e s else
   if h == 1 then (if k == 1 then start x e (n + 1) g { s with ni := n + 1 } else none' x e 1 (lacks x k s)) else
   if h == 7 then (if k == 1 then follow x e v 7 g { s with ne := s.ne + n } else follow x e v 7 g (lacks x k s)) else

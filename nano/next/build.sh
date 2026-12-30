@@ -27,9 +27,9 @@ b = ed(b, [("def SIZE : Nat := 0x2000000", "def SIZE : Nat := 0x5000000"), ("def
            (".num 8 (W + 0x200000)", ".num 8 (W + 0x2000000)"),
            # before each read the firmware is asked again what the device can do. If the disk was taken out, or it is another one, that read fails: the pointers of the start may lie in memory that the firmware has given back
            (".st 11 176 2, .mov 9 2, .mov 0 8, .shl 0 5, .num 3 DEV, .add 3 0, .mov 8 1, .ld 1 3 0, .ld 2 3 8], real 10 BUF,",
-            ".st 11 176 2, .st 11 224 8, .st 11 232 1, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 216, [.cmpi 0 0, .jcc unequal 217],\n"
+            ".st 11 176 2, .st 11 224 8, .st 11 232 1, .shl 8 3, .num 3 HANDLES, .add 3 8, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 216, [.cmpi 0 0, .jcc equal 218, .lab 217, .num 3 (W + 0x1200010), .ld 0 3 0, .num 1 4294967297, .add 0 1, .st 3 0 0, .jmp loop, .lab 218],\n"
             "  [.ld 0 11 224, .shl 0 5, .num 3 DEV, .add 3 0, .ld 0 11 160, .ld 1 3 0, .cmp 0 1, .jcc unequal 217, .ld 9 11 176, .ld 8 11 232, .ld 2 3 8], real 10 BUF,"),
-           ("[.cmpi 0 0, .jcc equal 208, .num 3 (W + 0x1200010)", "[.cmpi 0 0, .jcc equal 208, .lab 217, .num 3 (W + 0x1200010)")]); open(O + "/base.lean", "w").write(b)
+           ("[.cmpi 0 0, .jcc equal 208, .num 3 (W + 0x1200010)", "[.cmpi 0 0, .jcc equal 208, .num 3 (W + 0x1200010)")]); open(O + "/base.lean", "w").write(b)
 f = ed(f, [("OUT = 2 << 20", "OUT = 32 << 20"), ("0xA5, 64 << 20", "0xA5, 160 << 20")]); open(O + "/firm.c", "w").write(f); open(O + "/dot", "w").write("\1\1" + "".join(map(chr, range(32, 127))))
 P
 gcc -O2 -mno-red-zone -mgeneral-regs-only "$O/firm.c" -o "$O/host"

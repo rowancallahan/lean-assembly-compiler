@@ -29,7 +29,7 @@ def play(second):
         m.do("device_del", id="s0"); time.sleep(3)
         if second: m.do("blockdev-add", **node("n1", second)); m.do("device_add", driver="usb-storage", bus="x.0", id="s1", drive="n1"); time.sleep(6)
         say("ls 1:/"); b = say("cat 1:/WHO.TXT"); e = say("cat 2:/OK.TXT"); w, h, p = m.pixels(); png(f"{O}/{second}.png", w, h, p)
-        assert b.count("not there, there twice, damaged or slow") == 2 and not any(f"stick {s}" in b or f"ONLY{s}" in b for s in "BC") and "boot disk" in e, e
+        assert b.count("this disk was taken out or changed; restart to read it") == 2 and not any(f"stick {s}" in b or f"ONLY{s}" in b for s in "BC") and "boot disk" in e, e
         print(f"ok   the stick is taken out{', and ' + second + ' put in' if second else ''}: its number is dead, the other disk goes on", flush=True)
     finally: m.stop()
 for s in (None, "B", "C", "A"): play(s)

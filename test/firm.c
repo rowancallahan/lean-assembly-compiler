@@ -23,7 +23,9 @@ static E u64 copymem(u8 *d, const u8 *s, u64 n) { MUST(ours(d, n) || d >= screen
 static E u64 watchdog(u64 a, u64 b, u64 c, void *d) { MUST(!a && !b && !c && !d); return 0; }
 static const u8 blocks[16] = {0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}, graphics[16] = {0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a};
 static E u64 locate(u32 how, const u8 *id, void *key, u64 *n, void ***h) { MUST(how == 2 && !memcmp(id, blocks, 16) && !key && ours(n, 8) && ours(h, 8)); *n = ndev; *h = handles; return 0; }
-static E u64 handle(void *h, const u8 *id, void **b) { MUST(!memcmp(id, blocks, 16) && ours(b, 8)); u64 i = (u64)h - 1000; MUST(i < ndev); *b = &dev[i]; return 0; }
+static E u64 handle(void *h, const u8 *id, void **b) { MUST(!memcmp(id, blocks, 16) && ours(b, 8)); u64 i = (u64)h - 1000; MUST(i < ndev); *b = &dev[i];
+  static u64 asked; static long gone = -1; if (!asked) { char *g = getenv("GONE"); if (g) gone = atol(g); }      /* GONE=k: the first disk is taken out after k questions behind the start; below 0, from the first one on another stands there, whose reads must not come */
+  if (++asked > ndev && !i && getenv("GONE") && asked - ndev > (u64)labs(gone) - (gone < 0)) { if (gone >= 0) return 0x8000000000000002; *b = &dev[4000 - 1]; } return 0; }
 static struct { u32 ver, w, h, format, mask[4], stride; } info; static struct { u32 max, mode; void *info; u64 infosize; u8 *fb; u64 size; } mode; static struct { void *fn[3]; void *mode; } gop;
 static E u64 protocol(const u8 *id, void *reg, void **g) { MUST(!memcmp(id, graphics, 16) && !reg && ours(g, 8)); *g = &gop; return 0; }
 static E u64 readblocks(void *b, u32 id, u64 at, u64 n, u8 *to) {
