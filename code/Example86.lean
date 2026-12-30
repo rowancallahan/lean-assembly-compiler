@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Joined86
+import Machine86
 /-! # `joined` speaks of something: a machine that meets all its assumptions together
 The memory of `sys` is written down here, word by word: its cells, the limits, the table of rights and the context of process 0, the page tables and gates that nano's programs give, and the process, loaded and started. -/
 namespace Example
@@ -12,7 +12,7 @@ def byteOf (w : Nat → Nat) (i : Nat) : UInt8 := (w (i / 8) / 256 ^ (i % 8)).to
 def cells (k : Nat) : Nat := if k = 4 then 8 else if k = 7 then B else if k = 8 then R else 0
 /-- one space to read, the same one to write -/
 def rights (p : Sandbox.Space) (k : Nat) : Nat := if k = 0 ∨ k = 1 then 1 else if k = 2 ∨ k = 18 then p.first else if k = 3 ∨ k = 19 then p.count else 0
-def context (K : X86KState) (k : Nat) : Nat := if k < 16 then (rg K.core.data k).toNat else if k = 16 then K.core.pc.toBitVec.toNat else 0
+def context (K : X86KState) (k : Nat) : Nat := if k < 16 then (rg K.core.data k).toNat else if k = 16 then K.core.pc.toBitVec.toNat else if k = 18 then 32 else if k = 21 then 0x1B else 0      -- the clock has interrupted it, in ring 3
 def gates (i : Nat) : UInt8 := let l := Gat.m (Sys.ways B).write
   if i < 0x100 then l.getD i 0 else if i < 0x1000 then l.getD (56 + (i - 0x100)) 0 else l.getD (160 + (i - 0x1000)) 0
 noncomputable def process (K : X86KState) (i : Nat) : UInt8 :=
@@ -38,7 +38,7 @@ theorem context_lt (k : Nat) : context K k < 18446744073709551616 := by
   unfold context; repeat' split
   · exact UInt64.toNat_lt _
   · exact BitVec.isLt _
-  · decide
+  all_goals decide
 theorem rights_lt (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) (k : Nat) : rights p k < 18446744073709551616 := by
   unfold rights; repeat' split
   · decide
@@ -166,22 +166,121 @@ end
 /-- the processor with the registers of the context, and the memory of `sys` at its real address -/
 noncomputable def boxed (m : Sys.Mem) : Box.X64.Sys := ⟨Box.X64.cpuOf m (Sys.PRC 0), Box.X64.pcOf m (Sys.PRC 0), fun q => m (q - Sys.real m)⟩
 theorem boxed_real (m : Sys.Mem) (i : Nat) : m i = (boxed m).real (Sys.real m + i) := (congrArg m (Nat.add_sub_cancel_left (Sys.real m) i)).symm
+/-- the round that begins in the example: the clock has interrupted the process -/
+theorem next_short (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) {D : Nat → Nat → List UInt8} (full : ∀ (b : Nat), (D 0 b).length = 512) : (Sys.m (state p K D).next).length ≤ 2097152 := by
+  have N := now (K := K) f c full
+  have k18 : Sys.rg (state p K D).next 18 = 32 := UInt64.toNat_inj.1 ((Sys.rg_kept N.runs.1 (.inl (cell 4 (by decide))) N.first 18 (by decide)).trans (ctx 18 (by decide)))
+  have k21 : Sys.rg (state p K D).next 21 = 0x1B := UInt64.toNat_inj.1 ((Sys.rg_kept N.runs.1 (.inl (cell 4 (by decide))) N.first 21 (by decide)).trans (ctx 21 (by decide)))
+  have g15 : Sys.g (state p K D).next 15 = 0 := UInt64.toNat_inj.1 ((Sys.cell N.runs.1 15 (by decide)).trans (cell 15 (by decide)))
+  have g4 : (Sys.g (state p K D).next 4).toNat = (8 : UInt64).toNat := (Sys.cell N.runs.1 4 (by decide)).trans (cell 4 (by decide))
+  rw [Sys.m_8 g4]; unfold Sys.left; dsimp only; rw [k18, k21, g15]
+  rw [if_neg (by decide +kernel), if_neg (by decide +kernel), if_neg (by decide +kernel), if_neg (by rw [show ((0 : UInt64) != 0) = false from rfl, Bool.false_and]; decide), if_pos (by decide +kernel), if_pos (by decide +kernel)]
+  simp [Sys.nxt, Sys.run, Sys.cp, Sys.ce, Sys.pk, Sys.rcd, Sys.w4, put]
 /-- **There is a machine that meets all that `joined` assumes, all of it together**: for each disk with blocks of 512 bytes, each partition and each typed line, if nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB. It is the moment at which the process is to make its first instruction; no round has been made yet, and the power goes at once.
 That there are rounds from here on, with records that keep to `Obeys` and `Nine`, is not said; `sys` does them in QEMU. -/
 theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (fits : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
     {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) := by
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) ∧ (Sys.m b.next).length ≤ 2097152 := by
   obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range small ends made short
   obtain ⟨fetch, h1, h2⟩ := fetch_some K.code
   have a : At (plain K) (mem p (plain K)) False := at_plain t short
   have r := right (p := p) (K := plain K) 0 (by decide)
   have hz := at_held (q := boxed (mem p (plain K))) a rfl rfl (fun i _ => boxed_real _ i) r.2.2.1
   have na : ¬ Asking (state p (plain K) D) := fun h => by
-    have : Sys.n8 (mem p (plain K)) (Sys.PRC 0 + 832 + 8 * 18) = 0 := ctx 18 (by decide)
+    have : Sys.n8 (mem p (plain K)) (Sys.PRC 0 + 832 + 8 * 18) = 32 := ctx 18 (by decide)
     exact absurd (this.symm.trans h) (by decide)
   have bg : Begins fetch (plain K) (state p (plain K) D) :=
     ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), hz, rfl, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
   have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
-  exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], _, _, rfl, .nil _⟩, .now _ _⟩
+  have ns := next_short (K := plain K) (D := D) first (by omega) full
+  exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], Sys.m _, _, List.nil_append _, .nil _⟩, .now _ _, ns⟩
+/-! ## The base around it -/
+/-- the numbers of the base at V, and of the disks at DEV, which is V + 0x20000 -/
+def own [F : Sand.Firm] (z k : Nat) : Nat :=
+  if 16384 ≤ k then (if (k - 16384) % 8 = 0 then F.this ((k - 16384) / 8) else if (k - 16384) % 8 = 1 then F.id ((k - 16384) / 8) else if (k - 16384) % 8 = 2 then F.read ((k - 16384) / 8) else if (k - 16384) % 8 = 3 then F.write ((k - 16384) / 8) else (0 : UInt64)).toNat else
+  if k = 0 then Sand.Code.REC else if k = 27 then Sand.Code.REC + z else
+  (if k = 2 then F.add else if k = 4 then F.gate else if k = 6 then F.copy else if k = 7 then F.stroke else if k = 9 then F.keys else if k = 10 then F.say else if k = 11 then F.text else if k = 14 then F.boss else if k = 15 then F.colour else if k = 17 then UInt64.ofNat F.disks else if k = 524 then F.wait else if k = 531 then F.handle else (0 : UInt64)).toNat
+/-- **the memory of the base around any memory `m` of `sys`**, with the records `r` -/
+def around [P : Sand.Progs] [F : Sand.Firm] (m : Sys.Mem) (r : List UInt8) : Nat → UInt8 := fun a =>
+  if Sand.Code.W ≤ a then m (a - Sand.Code.W) else if Sand.Code.V ≤ a then byteOf (own r.length) (a - Sand.Code.V) else if Sand.Code.REC ≤ a then r.getD (a - Sand.Code.REC) 0 else if Sand.Code.TABLE ≤ a then byteOf (fun k => (P.at' k).toNat) (a - Sand.Code.TABLE) else 0
+theorem places' : Sand.Code.TABLE + 48 ≤ Sand.Code.REC ∧ Sand.Code.REC + 2097152 ≤ Sand.Code.V ∧ Sand.Code.V + 0x20000 + 38400 ≤ Sand.Code.W ∧ Sand.Code.DEV = Sand.Code.V + 0x20000 ∧ Sand.Code.V < 2 ^ 32 := by decide +kernel
+attribute [local irreducible] Sand.Code.V Sand.Code.W Sand.Code.REC Sand.Code.TABLE Sand.Code.DEV
+theorem ld8_words {f : Nat → Nat} {m : Nat → UInt8} {a k : Nat} {x : UInt64} (h : ∀ i, i < 8 → m (a + i) = byteOf f (8 * k + i)) (e : f k = x.toNat) : Asm.ld8 m a = x := by
+  have q : Sys.n8 m a = f k := Sys.n8_poke (fun i hi => by rw [h i hi]; unfold byteOf; rw [show (8 * k + i) / 8 = k by omega, show (8 * k + i) % 8 = i by omega]) (by rw [e]; exact x.toNat_lt)
+  have l : ∀ (b : Nat), Base.slice m b 8 = [m b, m (b + 1), m (b + 2), m (b + 3), m (b + 4), m (b + 5), m (b + 6), m (b + 7)] := fun b => rfl
+  refine UInt64.toNat_inj.1 (Eq.trans ?_ (q.trans e))
+  have b0 := (m a).toNat_lt; have b1 := (m (a + 1)).toNat_lt; have b2 := (m (a + 2)).toNat_lt; have b3 := (m (a + 3)).toNat_lt; have b4 := (m (a + 4)).toNat_lt; have b5 := (m (a + 5)).toNat_lt; have b6 := (m (a + 6)).toNat_lt; have b7 := (m (a + 7)).toNat_lt
+  unfold Asm.ld8; rw [l, UInt64.toNat_ofNat']; unfold Sys.n8 Base.nat8 Base.nat4; simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.reducePow]; omega
+section
+variable [P : Sand.Progs] [F : Sand.Firm] {m : Sys.Mem} {r : List UInt8}
+theorem around_own (short : r.length ≤ 2097152) (k : Nat) (x : UInt64) (a : Nat) (ha : a = Sand.Code.V + 8 * k) (hk : k < 21184) (e : own r.length k = x.toNat) : Asm.ld8 (around m r) a = x := by
+  refine ld8_words (f := own r.length) (k := k) (fun i hi => ?_) e
+  clear e; obtain ⟨p1, p2, p3, p4, p5⟩ := places'; subst ha
+  have q1 : ¬ Sand.Code.W ≤ Sand.Code.V + 8 * k + i := by omega
+  have q2 : Sand.Code.V ≤ Sand.Code.V + 8 * k + i := by rw [Nat.add_assoc]; exact Nat.le_add_right _ _
+  have q3 : Sand.Code.V + 8 * k + i - Sand.Code.V = 8 * k + i := by rw [Nat.add_assoc, Nat.add_sub_cancel_left]
+  simp only [around, if_neg q1, if_pos q2, q3]
+theorem around_rec (i : Nat) (hi : i < 2097152) : around m r (Sand.Code.REC + i) = r.getD i 0 := by
+  obtain ⟨p1, p2, p3, p4, p5⟩ := places'
+  have q1 : ¬ Sand.Code.W ≤ Sand.Code.REC + i := by omega
+  have q2 : ¬ Sand.Code.V ≤ Sand.Code.REC + i := by omega
+  have q3 : Sand.Code.REC ≤ Sand.Code.REC + i := Nat.le_add_right _ _
+  have q4 : Sand.Code.REC + i - Sand.Code.REC = i := Nat.add_sub_cancel_left _ _
+  simp only [around, if_neg q1, if_neg q2, if_pos q3, q4]
+theorem around_tab (k : Nat) (hk : k < 6) : Asm.ld8 (around m r) (Sand.Code.TABLE + 8 * k) = P.at' k := by
+  refine ld8_words (f := fun k => (P.at' k).toNat) (k := k) (fun i hi => ?_) rfl
+  obtain ⟨p1, p2, p3, p4, p5⟩ := places'
+  have q1 : ¬ Sand.Code.W ≤ Sand.Code.TABLE + 8 * k + i := by omega
+  have q2 : ¬ Sand.Code.V ≤ Sand.Code.TABLE + 8 * k + i := by omega
+  have q3 : ¬ Sand.Code.REC ≤ Sand.Code.TABLE + 8 * k + i := by omega
+  have q4 : Sand.Code.TABLE ≤ Sand.Code.TABLE + 8 * k + i := by rw [Nat.add_assoc]; exact Nat.le_add_right _ _
+  have q5 : Sand.Code.TABLE + 8 * k + i - Sand.Code.TABLE = 8 * k + i := by rw [Nat.add_assoc, Nat.add_sub_cancel_left]
+  simp only [around, if_neg q1, if_neg q2, if_neg q3, if_pos q4, q5]
+theorem own_disk (z i j : Nat) (hj : j < 4) : own (F := F) z (16384 + (8 * i + j)) = (if j = 0 then F.this i else if j = 1 then F.id i else if j = 2 then F.read i else if j = 3 then F.write i else (0 : UInt64)).toNat := by
+  have q1 : 16384 ≤ 16384 + (8 * i + j) := by omega
+  have q2 : (16384 + (8 * i + j) - 16384) % 8 = j := by omega
+  have q3 : (16384 + (8 * i + j) - 16384) / 8 = i := by omega
+  simp only [own, if_pos q1, q2, q3]
+end
+theorem addr {V D i j a : Nat} (p : D = V + 0x20000) (h : a = D + 64 * i + 8 * j) : a = V + 8 * (16384 + (8 * i + j)) := by omega
+theorem below64 {R V z : Nat} (p2 : R + 2097152 ≤ V) (p5 : V < 2 ^ 32) (s : z ≤ 2097152) : R < 2 ^ 64 ∧ R + z < 2 ^ 64 := by omega
+theorem index_lt {i j : Nat} (hi : i < 600) (hj : j < 4) : 16384 + (8 * i + j) < 21184 := by omega
+section
+variable [P : Sand.Progs] [F : Sand.Firm] {m : Sys.Mem} {r : List UInt8}
+theorem word_at (short : r.length ≤ 2097152) (k n : Nat) (x : UInt64) (hn : n = 8 * k) (h : k < 21184) (e : own r.length k = x.toNat) : Asm.ld8 (around m r) (Sand.Code.V + n) = x := around_own short k x _ (by rw [hn]) h e
+theorem word_disk (short : r.length ≤ 2097152) (i j a : Nat) (x : UInt64) (ha : a = Sand.Code.DEV + 64 * i + 8 * j) (hi : i < 600) (hj : j < 4) (e : (if j = 0 then F.this i else if j = 1 then F.id i else if j = 2 then F.read i else if j = 3 then F.write i else (0 : UInt64)) = x) : Asm.ld8 (around m r) a = x :=
+  around_own short (16384 + (8 * i + j)) x _ (addr places'.2.2.2.1 ha) (index_lt hi hj) (by rw [own_disk _ i j hj, e])
+theorem around_recs (short : r.length ≤ 2097152) : Base.slice (around m r) Sand.Code.REC r.length = r := by
+  refine List.ext_getElem (by simp [Base.slice]) fun i h1 h2 => ?_
+  simp only [Base.slice, List.getElem_map, List.getElem_range]
+  rw [around_rec i (Nat.lt_of_lt_of_le h2 short), List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]; rfl
+theorem around_view : m = Sand.view (around m r) := by
+  funext i; unfold Sand.view; simp only [around, if_pos (Nat.le_add_right Sand.Code.W i), Nat.add_sub_cancel_left]
+theorem num (n : Nat) (h : n < 2 ^ 64) : (UInt64.ofNat n).toNat = n := by rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt h
+theorem around_ptr (short : r.length ≤ 2097152) : (Asm.ld8 (around m r) Sand.Code.V = UInt64.ofNat Sand.Code.REC) ∧ (Asm.ld8 (around m r) (Sand.Code.V + 216) = UInt64.ofNat (Sand.Code.REC + r.length)) := by
+  obtain ⟨b1, b2⟩ := below64 places'.2.1 places'.2.2.2.2 short
+  have h0 := word_at (m := m) short 0 0 (UInt64.ofNat Sand.Code.REC) rfl (by decide) (by rw [num _ b1]; simp only [own, if_true, if_neg (show ¬ 16384 ≤ 0 by decide)])
+  have h27 := word_at (m := m) short 27 216 (UInt64.ofNat (Sand.Code.REC + r.length)) rfl (by decide) (by rw [num _ b2]; simp only [own, if_true, if_neg (show ¬ 16384 ≤ 27 by decide), if_neg (show ¬ 27 = 0 by decide)])
+  rw [Nat.add_zero] at h0; exact ⟨h0, h27⟩
+theorem around_home (few : F.disks ≤ 600) (short : r.length ≤ 2097152) : Sand.Home (around m r) := by
+  have o := fun k n x h => word_at (m := m) short k n x h
+  exact ⟨o 2 _ _ rfl (by decide) rfl, o 4 _ _ rfl (by decide) rfl, o 6 _ _ rfl (by decide) rfl, o 531 _ _ rfl (by decide) rfl, o 14 _ _ rfl (by decide) rfl, o 9 _ _ rfl (by decide) rfl, o 7 _ _ rfl (by decide) rfl, o 524 _ _ rfl (by decide) rfl, o 11 _ _ rfl (by decide) rfl,
+    o 10 _ _ rfl (by decide) rfl, o 15 _ _ rfl (by decide) rfl, o 17 _ _ rfl (by decide) rfl, few, fun i hi => have h := Nat.lt_of_lt_of_le hi few
+    ⟨word_disk short i 0 _ _ (Nat.add_zero _).symm h (by decide) rfl, word_disk short i 1 _ _ rfl h (by decide) rfl, word_disk short i 2 _ _ rfl h (by decide) rfl, word_disk short i 3 _ _ rfl h (by decide) rfl⟩⟩
+/-- for every state of `sys` with a round of at most 2 MiB there is a base at the head of its loop -/
+theorem fits_some (few : F.disks ≤ 600) (b : Sys.State) (short : (Sys.m b.next).length ≤ 2097152) : ∃ (c : Asm.Cpu), Fits b b.disk c :=
+  ⟨⟨fun _ => 0, none, around b.mem (Sys.m b.next)⟩, ⟨around_view, rfl, ⟨(around_ptr short).1, (around_ptr short).2, Nat.le_refl _, Nat.add_le_add_left short _, around_recs short, around_tab⟩, around_home few short⟩⟩
+end
+/-- for each way in which the processor takes its instructions there is a firmware with a ring.S that does what `Means` says -/
+theorem means_some (fetch : Box.X64.Fetch) : ∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600 := by
+  refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, Nat.zero_le _⟩
+  obtain ⟨i, e, h⟩ := h; obtain rfl := ctx_one e; exact h
+/-- **There is a machine that meets all that `machine_files` assumes, all of it together**, for each disk with blocks of 512 bytes, each partition and typed line, and each firmware with at most 600 disks (`F`) and programs of nano (`P`), where only `Means` is asked of `F` (`means_some`): the clock has interrupted the process before its first instruction, `sys` has not run yet since then, and the base stands at the head of its loop. If nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB -/
+theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (small' : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
+    {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
+    ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
+  obtain ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7⟩ := machine_some some_state D full p small' first range small ends made short
+  exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, means_some fetch, fun few => fits_some few b (h7.2.2.2)⟩
 end Example
