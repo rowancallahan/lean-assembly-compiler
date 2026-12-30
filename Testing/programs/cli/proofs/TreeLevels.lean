@@ -1,13 +1,20 @@
 -- uses: TreeRead
 /-! ### Values: one level of the program at a time -/
 macro "level" : tactic => `(tactic| (rw [valueAt]; simp (decide := true) only [Bool.and_eq_true, Bool.or_eq_true, false_and, true_and, and_true, and_false, false_or, or_false, true_or, or_true, if_true, if_false]))
-theorem valueAt_more (n : Nat) (gt eq lv a i : UInt64) (w t : Buf) : valueAt (n + 1) 1 gt eq lv a i w t =
+theorem valueAt_in (n : Nat) (gt eq a i : UInt64) (w t : Buf) (c : bget w i = 24) (d : bget w (i + 3) = 3) : valueAt (n + 1) 1 gt eq 3 a i w t =
+    let r := lastValue a i t
+    if r.ok != 1 then r else
+    let q := node r.t (i + 6) 23 (bget w (i + 4)) r.k 0
+    if q.ok != 1 then q else valueAt n 1 gt 0 3 q.k (i + 6) w q.t := by
+  rw [valueAt]; dsimp only; rw [c, d]; rfl
+theorem valueAt_more (n : Nat) (gt eq lv a i : UInt64) (w t : Buf) (no : (lv == 3 && bget w i == 24 && bget w (i + 3) == 3) = false) : valueAt (n + 1) 1 gt eq lv a i w t =
     let c := bget w i
     if rowNode lv c == 0 then { t := t, i := i, k := a, ok := 1 } else
     let r := valueAt n 0 gt (if lv < 5 then 1 else 0) (lv + 1) 0 (if lv == 6 then i else if lv < 3 then skipNl (i + 3) w else i + 3) w t
     if r.ok != 1 then r else
     let q := node r.t r.i (rowNode lv c) a r.k (if rowNode lv c == 13 then rowCode lv c - 1 else if c == 65 then 1 else 0)
-    if q.ok != 1 || lv == 4 then q else valueAt n 1 gt 0 lv q.k r.i w q.t := by rfl
+    if q.ok != 1 || lv == 4 then q else valueAt n 1 gt 0 lv q.k r.i w q.t := by
+  rw [valueAt]; dsimp only; rw [show ((1 : UInt64) == 1 && lv == 3 && bget w i == 24 && bget w (i + 3) == 3) = false by rw [← no]; simp [Bool.and_assoc]]; rfl
 theorem valueAt_list (n : Nat) (gt eq lv a i : UInt64) (w t : Buf) : valueAt (n + 1) 2 gt eq lv a i w t =
     let r := valueAt n 0 gt 1 0 0 i w t
     if r.ok != 1 then r else if bget w r.i != 54 then lastValue r.k r.i r.t else
@@ -50,8 +57,8 @@ theorem valueAt_11 (n : Nat) (gt eq a i : UInt64) (w t : Buf) : valueAt (n + 1) 
 theorem valueAt_12 (n : Nat) (gt eq a i : UInt64) (w t : Buf) : valueAt (n + 1) 0 gt eq 12 a i w t =
     let c := bget w i
     let d := bget w (i + 3)
-    if c == 1 || c == 2 || c == 3 || c == 5 then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
-    if c != 70 && c != 49 && c != 4 then noTree t else
+    if c == 1 || c == 2 || c == 3 && d != 51 || c == 5 then node t (i + 3) (if c == 5 then 18 else c) (bget w (i + 1)) (bget w (i + 2)) 0 else
+    if c != 70 && c != 49 && c != 4 && c != 3 then noTree t else
     if c == 4 && bget w (i + 1) == 0 && (d != 49 || bget w (i + 6) == 50) then
       let r := node t (if d == 49 then i + 9 else i + 3) 21 0 0 0
       if r.ok != 1 then r else node r.t r.i 17 0 r.k 0
@@ -60,7 +67,9 @@ theorem valueAt_12 (n : Nat) (gt eq a i : UInt64) (w t : Buf) : valueAt (n + 1) 
     if r.ok != 1 then r else
     let e := bget w r.i
     if c == 70 then node r.t r.i 4 r.k 0 0 else
+    if c == 3 then (if e != 52 then noTree r.t else node r.t (r.i + 3) 22 (bget w (i + 1)) r.k 0) else
     if c == 49 then
+      if e == 50 && bget r.t (r.k + 3) != 1 && bget w (r.i + 3) == 24 && bget w (r.i + 6) == 3 then node r.t (r.i + 9) 23 (bget w (r.i + 7)) r.k 0 else
       if e != 50 || bget r.t (r.k + 3) != 1 then noTree r.t else
       if isPlace r.t (bget r.t (r.k + 1)) == 1 then node r.t (r.i + 3) 16 (bget r.t (r.k + 1)) 0 0 else { t := r.t, i := r.i + 3, k := bget r.t (r.k + 1), ok := 1 }
     else if e != 50 || takes (bget w (i + 1)) (bget r.t (r.k + 3)) != 1 then noTree r.t else node r.t (r.i + 3) 17 (bget w (i + 1)) r.k 0 := by level

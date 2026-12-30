@@ -24,10 +24,10 @@ theorem assign_ok : ∀ p ∈ opCodes, assignCode p.2 = ((assignOp p.1).map fun 
 theorem compare_ok : ∀ gt : Bool, ∀ p ∈ opCodes, compareCode (b1 gt) p.2 = ((cmpOp gt p.1).map fun o => o.code + 1).getD 0 := by decide
 theorem begins_ok : ∀ p ∈ opCodes, (beginsValue p.2 == 1) = begins [.op p.1] := by decide
 theorem sign_ok : ∀ p ∈ opCodes, signNode p.2 = if p.1 = "-" then 14 else if p.1 = "+" then 15 else if p.1 = "!" then 10 else 0 := by decide
-theorem arity_ok (i : UInt64) (hi : i.toNat < 10) (f : String) (hf : fnCodes[i.toNat]? = some f) (d : UInt64) (hd : 1 ≤ d.toNat) : (takes i d == 1) = arity f d.toNat := by
+theorem arity_ok (i : UInt64) (hi : i.toNat < 11) (f : String) (hf : fnCodes[i.toNat]? = some f) (d : UInt64) (hd : 1 ≤ d.toNat) : (takes i d == 1) = arity f d.toNat := by
   have e : ∀ m : UInt64, (d == m) = decide (d.toNat = m.toNat) := by intro m; rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]
-  have hh : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 := by simp only [← UInt64.toNat_inj, UInt64.reduceToNat]; omega
-  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hf <;> simp only [takes, arity, e, UInt64.reduceToNat]
+  have hh : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 := by simp only [← UInt64.toNat_inj, UInt64.reduceToNat]; omega
+  rcases hh with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hf <;> simp only [takes, arity, e, UInt64.reduceToNat]
   · by_cases q : d.toNat = 1
     · simp [q]
     · have : ¬ d.toNat ≤ 1 := by omega
@@ -37,7 +37,7 @@ theorem arity_ok (i : UInt64) (hi : i.toNat < 10) (f : String) (hf : fnCodes[i.t
   all_goals (by_cases q : d.toNat = 1 <;> by_cases q2 : d.toNat = 2 <;> by_cases q' : d.toNat = 3 <;> simp [q, q2, q', hd])
 theorem row_or : ∀ p ∈ opCodes, rowNode 1 p.2 = if p.1 = "||" then 8 else 0 := by decide
 theorem row_and : ∀ p ∈ opCodes, rowNode 2 p.2 = if p.1 = "&&" then 9 else 0 := by decide
-theorem row_34 : ∀ p ∈ opCodes, rowNode 3 p.2 = 0 ∧ rowNode 4 p.2 = (if p.1 = "~" ∨ p.1 = "!~" then 19 else 0) ∧ p.1 ≠ "in" ∧ (p.2 == 65) = decide (p.1 = "!~") := by decide
+theorem row_34 : ∀ p ∈ opCodes, rowNode 3 p.2 = 0 ∧ rowNode 4 p.2 = (if p.1 = "~" ∨ p.1 = "!~" then 19 else 0) ∧ (p.2 == 65) = decide (p.1 = "!~") := by decide
 /-- only on level 4 the number of `!~` means something -/
 theorem row_65 : ∀ lv ∈ rows, lv ≠ 4 → rowNode lv 65 = 0 := by decide
 theorem row_cat : ∀ p ∈ opCodes, rowNode 6 p.2 = if begins [.op p.1] then 12 else 0 := by decide
@@ -55,6 +55,20 @@ def GoodM (names : List Bytes) (h w : Buf) (ws : List Word) (n : Nat) : Prop := 
 def GoodL (names : List Bytes) (h w : Buf) (ws : List Word) (n : Nat) : Prop := ∀ (gt : Bool) (i : UInt64) (l : List Word) (t : Buf), At ws i l → roomT t →
   Parsed ws (IsArgs names h) t (argsAt n gt l) (valueAt n 2 (b1 gt) 0 0 0 i w t)
 include W sh
+omit W sh in
+/-- the last value of a list -/
+theorem last_eq {i l t a x} (rm : roomT t) (hx : IsE names h t x a) (hl : At ws i l) : Parsed ws (IsArgs names h) t (some ([x], l)) (lastValue a i t) := by
+  rw [lastValue]
+  obtain ⟨g1, g2, g3⟩ := node_eq t i 21 0 0 0 rm
+  generalize node t i 21 0 0 0 = z at g1 g2 g3 ⊢
+  by_cases c : (z.ok != 1) = true
+  · rw [if_pos c]; exact ⟨g1, g2, by rcases g3 with g | g; exact .inr (.inr g); exact .inr (.inl g.1), fun y => by rcases g3 with g | g <;> simp_all, fun y => by simp_all⟩
+  · rw [if_neg c]
+    rcases g3 with g | ⟨_, g4, g5, _⟩
+    · rw [g] at c; exact absurd rfl c
+    refine (Parsed.node g2 hl fun T k g hT lt nd => ⟨?_, by simp, by simp; omega⟩).after g1
+    rw [IsL]; refine ⟨_, _, _, nd, rfl, hx.grow (g1.trans g) hT, ?_⟩
+    rw [IsL]; exact ⟨_, _, _, g5.grow g hT⟩
 theorem list_step {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) : GoodL names h w ws (n + 1) := by
   intro gt i l t a rm
   have sp : argsAt (n + 1) gt l = match exprAt n gt true 0 l with
@@ -83,17 +97,7 @@ theorem list_step {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) : Go
     split
     · rename_i h; cases h; exact absurd rfl q
     · rename_i h; cases h
-      rw [lastValue]
-      obtain ⟨g1, g2, g3⟩ := node_eq r.t r.i 21 0 0 0 rm
-      generalize node r.t r.i 21 0 0 0 = z at g1 g2 g3 ⊢
-      by_cases c : (z.ok != 1) = true
-      · rw [if_pos c]; exact ⟨g1, g2, by rcases g3 with g | g; exact .inr (.inr g); exact .inr (.inl g.1), fun y => by rcases g3 with g | g <;> simp_all, fun y => by simp_all⟩
-      · rw [if_neg c]
-        rcases g3 with g | ⟨_, g4, g5, _⟩
-        · rw [g] at c; exact absurd rfl c
-        refine (Parsed.node g2 hl fun T k g hT lt nd => ⟨?_, by simp, by simp; omega⟩).after g1
-        rw [IsL]; refine ⟨_, _, _, nd, rfl, hx.grow (g1.trans g) hT, ?_⟩
-        rw [IsL]; exact ⟨_, _, _, g5.grow g hT⟩
+      exact last_eq rm hx hl
     · rename_i h; cases h
 /-- a second value on the same level, a new node, and so on -/
 theorem two_step {n} (E : GoodE names h w ws n) (M : GoodM names h w ws n) (gt : Bool) (lv : Nat) (u a i j : UInt64) (e : Expr) (l : List Word) (t : Buf) (f : Expr → Expr) (g d : UInt64)
@@ -120,15 +124,18 @@ theorem more_step {n} (E : GoodE names h w ws n) (M : GoodM names h w ws n) : Go
   intro gt lv u a i e l t hu e1 l12 al rm he
   have K := al.kind W sh
   -- nothing follows
-  have stop : rowNode u (bget w i) = 0 → moreOf (n + 1) gt lv e l = some (e, l) → Parsed ws (IsE names h) t (moreOf (n + 1) gt lv e l) (valueAt (n + 1) 1 (b1 gt) 0 u a i w t) := by
-    intro h1 h2; rw [valueAt_more, h2]; dsimp only; rw [h1, if_pos (by decide)]; exact Parsed.same rm he al
+  have oin := al.isOp W sh "in" 24 (by decide)
+  have noin : ¬ (u = 3 ∧ l.head? = some (.op "in") ∧ (bget w (i + 3) == 3) = true) → (u == 3 && bget w i == 24 && bget w (i + 3) == 3) = false := by
+    intro H; rw [oin, Bool.eq_false_iff]; intro z; simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at z; exact H ⟨z.1.1, z.1.2, by rw [z.2]; rfl⟩
+  have stop : rowNode u (bget w i) = 0 → moreOf (n + 1) gt lv e l = some (e, l) → (H : ¬ (u = 3 ∧ l.head? = some (.op "in") ∧ (bget w (i + 3) == 3) = true) := by simp (decide := true)) → Parsed ws (IsE names h) t (moreOf (n + 1) gt lv e l) (valueAt (n + 1) 1 (b1 gt) 0 u a i w t) := by
+    intro h1 h2 H; rw [valueAt_more _ _ _ _ _ _ _ _ (noin H), h2]; dsimp only; rw [h1, if_pos (by decide)]; exact Parsed.same rm he al
   have go : ∀ (j : UInt64) (l' : List Word) (f : Expr → Expr) (g d : UInt64), rowNode u (bget w i) = g → u ≠ 4 → g ≠ 0 → (if g == 13 then rowCode u (bget w i) - 1 else 0) = d → (if u == 6 then i else if u < 3 then skipNl (i + 3) w else i + 3) = j → At ws j l' →
       moreOf (n + 1) gt lv e l = ((exprAt n gt (lv < 5) (lv + 1) l').bind fun (b, l) => moreOf n gt lv (f b) l) →
-      (∀ (T : Buf) (k b : UInt64) (x : Expr), Node T k g a b d → IsE names h T e a → IsE names h T x b → IsE names h T (f x) k) →
+      (∀ (T : Buf) (k b : UInt64) (x : Expr), Node T k g a b d → IsE names h T e a → IsE names h T x b → IsE names h T (f x) k) → (H : u ≠ 3 := by decide) →
       Parsed ws (IsE names h) t (moreOf (n + 1) gt lv e l) (valueAt (n + 1) 1 (b1 gt) 0 u a i w t) := by
-    intro j l' f g d h1 u4 h2 h3 h4 aj h5 h6
+    intro j l' f g d h1 u4 h2 h3 h4 aj h5 h6 u3
     have c65 : (bget w i == 65) = false := by rw [beq_eq_false_iff_ne]; intro z; rw [z, row_65 u hu u4] at h1; exact h2 h1.symm
-    rw [valueAt_more, h5]; dsimp only; rw [h1, if_neg (by simpa using h2), c65, if_neg (by decide : ¬ false = true), h3, h4]
+    rw [valueAt_more _ _ _ _ _ _ _ _ (noin fun z => u3 z.1), h5]; dsimp only; rw [h1, if_neg (by simpa using h2), c65, if_neg (by decide : ¬ false = true), h3, h4]
     have facts : u + 1 = (lv + 1).toUInt64 ∧ (if u < 5 then 1 else 0 : UInt64) = b1 (lv < 5) ∧ lv < 12 := by
       have hl : lv ∈ [1, 2, 3, 4, 6, 7, 8] := by
         have : u.toNat = lv := by rw [e1]; simp; omega
@@ -183,8 +190,31 @@ theorem more_step {n} (E : GoodE names h w ws n) (M : GoodM names h w ws n) : Go
     | fn _ _ c => exact stop (low 4 c (by decide) (by decide)) (by rw [moreOf.eq_def]; rfl)
   · cases K with
     | op s l c nx =>
-      obtain ⟨R1, R2, R3, R4⟩ := row_34 _ c; dsimp only at R1 R2 R3 R4
-      exact stop R1 (by rw [moreOf.eq_def]; dsimp only; split <;> first | rfl | (rename_i h _; injections; simp_all) | simp_all)
+      obtain ⟨R1, R2, R4⟩ := row_34 _ c; dsimp only at R1 R2 R4
+      by_cases q : s = "in"
+      · subst q
+        cases nx.kind W sh with
+        | name x l c3 cx nx2 =>
+          have c24 : bget w i = 24 := by simpa using oin
+          have i6 : i + 3 + 3 = i + 6 := by rw [UInt64.add_assoc]; rfl
+          have i4 : i + 3 + 1 = i + 4 := by rw [UInt64.add_assoc]; rfl
+          rw [i6] at nx2; rw [i4] at cx
+          rw [valueAt_in _ _ _ _ _ _ _ c24 c3, show moreOf (n + 1) gt 3 e (.op "in" :: .name x :: l) = moreOf n gt 3 (.isIn [e] x) l from rfl]
+          dsimp only
+          refine Parsed.step (last_eq rm he al) (fun z => by cases z) fun es l1 e1 hs _ rm1 => ?_
+          cases e1
+          have nd : Parsed ws (IsE names h) _ (some (.isIn [e] x, l)) (node (lastValue a i t).t (i + 6) 23 (bget w (i + 4)) (lastValue a i t).k 0) :=
+            Parsed.node rm1 nx2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, cx, hs.1.grow g hT, by simp⟩
+          refine Parsed.step nd (fun z => by cases z) fun y l2 e2 hy hl2 rm2 => ?_
+          cases e2
+          exact M gt 3 3 _ _ _ _ _ (by decide) rfl (by omega) nx2 rm2 hy
+        | none d => exact stop R1 rfl (by rw [d]; simp (decide := true))
+        | num _ _ d => exact stop R1 rfl (by rw [d]; simp (decide := true))
+        | str _ _ d => exact stop R1 rfl (by rw [d]; simp (decide := true))
+        | ere _ _ _ d => exact stop R1 rfl (by rw [d]; simp (decide := true))
+        | fn _ _ d => exact stop R1 rfl (by rw [d]; simp (decide := true))
+        | op _ _ d => exact stop R1 rfl (by have k16 := (opCodes_ok _ d).1; simp only at k16; rintro ⟨_, _, z⟩; rw [beq_iff_eq] at z; rw [z] at k16; exact absurd k16 (by decide))
+      exact stop R1 (by rw [moreOf.eq_def]; dsimp only; split <;> first | rfl | (rename_i h _; injections; simp_all) | simp_all) (by simp [q])
     | none c => exact stop (low 0 c (by decide) (by decide)) (by rw [moreOf.eq_def]; rfl)
     | num _ _ c => exact stop (low 1 c (by decide) (by decide)) (by rw [moreOf.eq_def]; rfl)
     | str _ _ c => exact stop (low 2 c (by decide) (by decide)) (by rw [moreOf.eq_def]; rfl)
@@ -193,11 +223,11 @@ theorem more_step {n} (E : GoodE names h w ws n) (M : GoodM names h w ws n) : Go
     | fn _ _ c => exact stop (low 4 c (by decide) (by decide)) (by rw [moreOf.eq_def]; rfl)
   · cases K with
     | op s l c nx =>
-      obtain ⟨R1, R2, R3, R4⟩ := row_34 _ c; dsimp only at R1 R2 R3 R4
+      obtain ⟨R1, R2, R4⟩ := row_34 _ c; dsimp only at R1 R2 R4
       have fit : ∀ no : Bool, rowNode 4 (bget w i) = 19 → (bget w i == 65) = no → moreOf (n + 1) gt 4 e (.op s :: l) = ((exprAt n gt true 5 l).map fun (b, l) => (.fits no e b, l)) →
           Parsed ws (IsE names h) t (moreOf (n + 1) gt 4 e (.op s :: l)) (valueAt (n + 1) 1 (b1 gt) 0 4 a i w t) := by
         intro no h1 h2 h3
-        rw [valueAt_more, h3]; dsimp only
+        rw [valueAt_more _ _ _ _ _ _ _ _ (noin fun z => absurd z.1 (by decide)), h3]; dsimp only
         rw [h1, h2, if_neg (by decide : ¬ ((19 : UInt64) == 0) = true), if_neg (by decide : ¬ ((19 : UInt64) == 13) = true),
           show valueAt n 0 (b1 gt) (if (4 : UInt64) < 5 then 1 else 0) (4 + 1) 0 (if ((4 : UInt64) == 6) = true then i else if (4 : UInt64) < 3 then skipNl (i + 3) w else i + 3) w t = valueAt n 0 (b1 gt) (b1 true) 5 0 (i + 3) w t from rfl]
         have p := E gt true 5 5 (i + 3) l t (by omega) rfl nx rm

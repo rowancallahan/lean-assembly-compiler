@@ -1,9 +1,9 @@
 -- uses: ReadNum
 /-! ## Reading words (lib/AwkWords.lean) is `wordsOf` of the specification
 ### Names -/
-def shortCodes : List (String × UInt64) := [("BEGIN", 17), ("END", 18), ("if", 19), ("else", 20), ("while", 21), ("do", 22), ("for", 23), ("in", 2), ("break", 25), ("continue", 26), ("next", 27), ("exit", 28), ("delete", 2), ("print", 30), ("printf", 31), ("length", 64), ("substr", 65), ("index", 66), ("split", 2), ("sub", 71), ("gsub", 72), ("match", 70), ("tolower", 67), ("toupper", 68), ("sprintf", 73), ("int", 69), ("function", 1), ("func", 1), ("getline", 1), ("nextfile", 1), ("system", 1), ("close", 1), ("fflush", 1), ("rand", 1), ("srand", 1), ("sin", 1), ("cos", 1), ("atan2", 1), ("exp", 1), ("log", 1), ("sqrt", 1), ("return", 1), ("ENVIRON", 1), ("ARGC", 1), ("ARGV", 1), ("RS", 1), ("RT", 1), ("FPAT", 1), ("BINMODE", 1), ("LINT", 1), ("PROCINFO", 1), ("SYMTAB", 1), ("FUNCTAB", 1), ("ERRNO", 1), ("ARGIND", 1), ("switch", 1), ("case", 1), ("default", 1), ("and", 1), ("or", 1), ("xor", 1), ("compl", 1), ("lshift", 1), ("rshift", 1), ("gensub", 1), ("asort", 1), ("asorti", 1), ("strftime", 1), ("systime", 1), ("mktime", 1), ("strtonum", 1), ("patsplit", 1), ("typeof", 1), ("isarray", 1), ("include", 1), ("load", 1), ("NF", 100), ("NR", 101), ("FNR", 102), ("FS", 103), ("OFS", 104), ("ORS", 105), ("SUBSEP", 106), ("FILENAME", 107), ("RSTART", 108), ("RLENGTH", 109), ("CONVFMT", 110), ("OFMT", 111)]
+def shortCodes : List (String × UInt64) := [("BEGIN", 17), ("END", 18), ("if", 19), ("else", 20), ("while", 21), ("do", 22), ("for", 23), ("in", 24), ("break", 25), ("continue", 26), ("next", 27), ("exit", 28), ("delete", 29), ("print", 30), ("printf", 31), ("length", 64), ("substr", 65), ("index", 66), ("split", 74), ("sub", 71), ("gsub", 72), ("match", 70), ("tolower", 67), ("toupper", 68), ("sprintf", 73), ("int", 69), ("function", 1), ("func", 1), ("getline", 1), ("nextfile", 1), ("system", 1), ("close", 1), ("fflush", 1), ("rand", 1), ("srand", 1), ("sin", 1), ("cos", 1), ("atan2", 1), ("exp", 1), ("log", 1), ("sqrt", 1), ("return", 1), ("ENVIRON", 1), ("ARGC", 1), ("ARGV", 1), ("RS", 1), ("RT", 1), ("FPAT", 1), ("BINMODE", 1), ("LINT", 1), ("PROCINFO", 1), ("SYMTAB", 1), ("FUNCTAB", 1), ("ERRNO", 1), ("ARGIND", 1), ("switch", 1), ("case", 1), ("default", 1), ("and", 1), ("or", 1), ("xor", 1), ("compl", 1), ("lshift", 1), ("rshift", 1), ("gensub", 1), ("asort", 1), ("asorti", 1), ("strftime", 1), ("systime", 1), ("mktime", 1), ("strtonum", 1), ("patsplit", 1), ("typeof", 1), ("isarray", 1), ("include", 1), ("load", 1), ("NF", 100), ("NR", 101), ("FNR", 102), ("FS", 103), ("OFS", 104), ("ORS", 105), ("SUBSEP", 106), ("FILENAME", 107), ("RSTART", 108), ("RLENGTH", 109), ("CONVFMT", 110), ("OFMT", 111)]
 def longCodes : List (String × UInt64) := [("FIELDWIDTHS", 1), ("IGNORECASE", 1), ("TEXTDOMAIN", 1), ("dcgettext", 1), ("dcngettext", 1), ("bindtextdomain", 1), ("namespace", 1)]
-def signCodes : List (String × UInt64) := [("&&", 33), ("||", 34), ("++", 35), ("--", 36), ("+=", 37), ("-=", 38), ("*=", 39), ("/=", 40), ("%=", 41), ("^=", 42), ("==", 43), ("<=", 44), (">=", 45), ("!=", 46), ("{", 47), ("}", 48), ("(", 49), (")", 50), ("]", 52), (";", 53), (",", 54), ("+", 55), ("-", 56), ("*", 57), ("/", 58), ("%", 59), ("^", 60), ("!", 61), ("<", 62), (">", 63), ("|", 66), ("?", 67), (":", 68), ("$", 70), ("=", 71), ("!~", 65), ("~", 69)]
+def signCodes : List (String × UInt64) := [("&&", 33), ("||", 34), ("++", 35), ("--", 36), ("+=", 37), ("-=", 38), ("*=", 39), ("/=", 40), ("%=", 41), ("^=", 42), ("==", 43), ("<=", 44), (">=", 45), ("!=", 46), ("{", 47), ("}", 48), ("(", 49), (")", 50), ("[", 51), ("]", 52), (";", 53), (",", 54), ("+", 55), ("-", 56), ("*", 57), ("/", 58), ("%", 59), ("^", 60), ("!", 61), ("<", 62), (">", 63), ("|", 66), ("?", 67), (":", 68), ("$", 70), ("=", 71), ("!~", 65), ("~", 69)]
 theorem fromBack {P : Bytes → Prop} (nil : P []) (snoc : ∀ l c, P l → P (l ++ [c])) (l : Bytes) : P l := by
   rw [← List.reverse_reverse l]; induction l.reverse with
   | nil => exact nil
@@ -86,9 +86,9 @@ theorem longWord_eq (w : Bytes) (a b : UInt64) (ha : a.toNat = key (w.take 8)) (
 def allCodes : List (String × UInt64) := shortCodes ++ longCodes
 def ownVars : List Bytes := ["NF", "NR", "FNR", "FS", "OFS", "ORS", "SUBSEP", "FILENAME", "RSTART", "RLENGTH", "CONVFMT", "OFMT"].map txt
 /-- the functions that are there, by number -/
-def fnCodes : List String := ["length", "substr", "index", "tolower", "toupper", "int", "match", "sub", "gsub", "sprintf"]
+def fnCodes : List String := ["length", "substr", "index", "tolower", "toupper", "int", "match", "sub", "gsub", "sprintf", "split"]
 /-- the words of the language that are there, by number -/
-def wordCodes : List (String × UInt64) := [("BEGIN", 17), ("END", 18), ("if", 19), ("else", 20), ("while", 21), ("do", 22), ("for", 23), ("break", 25), ("continue", 26), ("next", 27), ("exit", 28), ("print", 30), ("printf", 31)]
+def wordCodes : List (String × UInt64) := [("BEGIN", 17), ("END", 18), ("if", 19), ("else", 20), ("while", 21), ("do", 22), ("for", 23), ("in", 24), ("break", 25), ("continue", 26), ("next", 27), ("exit", 28), ("delete", 29), ("print", 30), ("printf", 31)]
 /-- what a name is for the specification -/
 def specName (w : Bytes) : Option (Option Word) := match functions.find? (txt · = w) with
   | some f => some (some (.fn f))
@@ -98,8 +98,8 @@ def specName (w : Bytes) : Option (Option Word) := match functions.find? (txt ·
 /-- the number c says that -/
 def NameOk (w : Bytes) (c : UInt64) : Prop := match specName w with
   | some none => c = 1
-  | some (some (.fn f)) => c = 2 ∨ fnCodes[c.toNat - 64]? = some f ∧ 64 ≤ c.toNat ∧ c.toNat < 74
-  | some (some (.op k)) => c = 2 ∨ (k, c) ∈ wordCodes ∧ 16 < c.toNat ∧ c.toNat < 64
+  | some (some (.fn f)) => fnCodes[c.toNat - 64]? = some f ∧ 64 ≤ c.toNat ∧ c.toNat < 75
+  | some (some (.op k)) => (k, c) ∈ wordCodes ∧ 16 < c.toNat ∧ c.toNat < 64
   | some (some _) => False
   | none => (c = 0 ∧ w ∉ ownVars) ∨ ownVars[c.toNat - 100]? = some w ∧ 100 ≤ c.toNat ∧ c.toNat < 112
 instance (w c) : Decidable (NameOk w c) := by unfold NameOk; split <;> infer_instance

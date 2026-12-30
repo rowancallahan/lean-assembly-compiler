@@ -5,8 +5,8 @@ def specSign (l : Bytes) : Option String := match signs.find? (fun s => (txt s).
   | some s => if s = "**" ∨ s = "**=" ∨ s = ">>" then none else some s
   | none => none
 def SignOk (g : Option String) (k len : UInt64) : Prop := match g with
-  | none => k = 0 ∨ k = 2
-  | some s => k = 2 ∨ (s, k) ∈ signCodes ∧ len.toNat = (txt s).length
+  | none => k = 0
+  | some s => (s, k) ∈ signCodes ∧ len.toNat = (txt s).length
 instance (g k n) : Decidable (SignOk g k n) := by unfold SignOk; split <;> infer_instance
 def firsts : List UInt8 := [42, 62, 38, 124, 43, 45, 47, 37, 94, 61, 60, 33, 123, 125, 40, 41, 59, 44, 63, 58, 36, 93, 91, 126]
 def seconds : List UInt8 := [42, 62, 38, 124, 43, 61, 45, 126]
@@ -86,7 +86,7 @@ theorem signAt_eq (c : UInt8) (t : Bytes) (i : UInt64) : SignOk (specSign (c :: 
             rfl
           · rfl
         rw [specSign, this]; exact e _
-      rw [this]; exact .inl (by rw [show (42 :: t).headD 0 = 42 from rfl]; decide)
+      rw [this, SignOk]; rw [show (42 :: t).headD 0 = 42 from rfl]; decide
     · -- the third byte does not matter, nor a second one that is in no sign
       have go : ∀ d : UInt8, ¬ (c = 42 ∧ d = 42) → ∀ t, (∀ s ∈ signs, (txt s).isPrefixOf (c :: t) = (txt s).isPrefixOf [c, d]) → SignOk (specSign (c :: t)) (signAt c.toUInt64 d.toUInt64 0).k (signAt c.toUInt64 d.toUInt64 0).to := by
         intro d hd t ht
@@ -138,4 +138,4 @@ theorem signAt_eq (c : UInt8) (t : Bytes) (i : UInt64) : SignOk (specSign (c :: 
       obtain ⟨a, ha, r, e⟩ := hf
       have : (a == c) = false := by rw [beq_eq_false_iff_ne]; intro r; exact hc (r ▸ ha)
       rw [e]; simp [List.isPrefixOf, this]
-    rw [this]; exact .inl rfl
+    rw [this]; exact rfl

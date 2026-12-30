@@ -1,6 +1,6 @@
 -- awk: the text of a program into words. A word is three numbers: what it is, and two more
 --   1 a number a, 2 a text a .. b - 1, 3 the name number a, 4 the function a, 5 a pattern a .. b - 1, from 16 on a sign or a word of the language; 0 is the end
--- 0 the program is wrong, 1 fine, 2 something this awk does not have yet, 3 too much text
+-- 0 the program is wrong or has something that this awk does not have, 1 fine, 3 too much text
 structure Cut3 where
   h : Buf
   t : UInt64
@@ -31,7 +31,7 @@ def unquote : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Cut3
 def packName : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, h, i, e, a => a
   | n + 1, h, i, e, a => if i < e then packName n h (i + 1) e (a * 256 + bget h i) else a
--- what a name is, from its first 8 bytes a and the next 8 b: 0 a name of the program's own, 1 one this awk does not have, 2 not yet, 16 .. a word of the language, 64 .. a function, 100 .. one of awk's own variables
+-- what a name is, from its first 8 bytes a and the next 8 b: 0 a name of the program's own, 1 one this awk does not have, 16 .. a word of the language, 64 .. a function, 100 .. one of awk's own variables
 def shortWord (a : UInt64) : UInt64 :=
   if a == 284630141262 then 17 else  -- BEGIN
   if a == 4542020 then 18 else  -- END
@@ -138,7 +138,7 @@ def nameCode (h : Buf) (i e : UInt64) : UInt64 :=
 def nameAt : Nat → Buf → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, h, i, e, k, w => k
   | n + 1, h, i, e, k, w => if k < bsize w then (if equalAt h i e (bget w k) (bget w (k + 1)) == 1 then k else nameAt n h i e (k + 2) w) else k
--- the sign at c, d and the length of it; 2 for one that is not there yet, 0 for none
+-- the sign at c, d and the length of it; 0 for none
 structure Sig where
   k : UInt64
   to : UInt64
@@ -202,7 +202,6 @@ def words3 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Bu
       let j := nameEnd 1099511627776 h i e
       let k := nameCode h i j
       if k == 1 then { h := h, t := t, w := w, nm := nm, ok := 0 } else
-      if k == 2 then { h := h, t := t, w := w, nm := nm, ok := 2 } else
       if k != 0 && k < 64 then words3 n j e t h (word3 w k 0 0) nm v else
       if 64 ≤ k && k < 100 then words3 n j e t h (word3 w 4 (k - 64) 0) nm v else
       if j < e && bget h j == 40 then { h := h, t := t, w := w, nm := nm, ok := 0 } else
@@ -223,4 +222,4 @@ def words3 : Nat → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Bu
         if k != 1 then { h := r.h, t := t, w := w, nm := nm, ok := k } else words3 n (j + 1) e t r.h (word3 w 5 (i + 1) j) nm r.v
       else
       let s := signAt c d i
-      if s.k == 0 || s.k == 2 then { h := h, t := t, w := w, nm := nm, ok := s.k } else words3 n s.to e t h (word3 w s.k 0 0) nm v
+      if s.k == 0 then { h := h, t := t, w := w, nm := nm, ok := 0 } else words3 n s.to e t h (word3 w s.k 0 0) nm v

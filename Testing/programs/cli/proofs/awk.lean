@@ -227,17 +227,10 @@ theorem start1_eq {x : List UInt8} {e p : UInt64} {o : Buf} {a : Bytes} {names f
   by_cases k1 : r.ok = 1
   rotate_left
   · rw [if_pos (by simpa using k1)]
-    have sm := W.small
-    have : r.ok = 0 ∨ r.ok = 2 ∨ r.ok = 3 := by
-      have ne : r.ok.toNat ≠ 1 := fun z => k1 (UInt64.toNat_inj.1 z)
-      rcases (by omega : r.ok.toNat = 0 ∨ r.ok.toNat = 2 ∨ r.ok.toNat = 3) with z | z | z
-      · exact .inl (UInt64.toNat_inj.1 z)
-      · exact .inr (.inl (UInt64.toNat_inj.1 z))
-      · exact .inr (.inr (UInt64.toNat_inj.1 z))
-    rcases this with z | z | z <;> rw [z]
-    · left; rw [program, W.refused z]; exact why1 _ _ _ _
-    · exact .inr (why20 _ _ _ _)
-    · exact .inr (why21 _ _ _ _)
+    rcases W.small with z | z | z
+    · rw [z]; left; rw [program, W.refused z]; exact why1 _ _ _ _
+    · exact absurd z k1
+    · rw [z]; exact .inr (why21 _ _ _ _)
   rw [if_neg (by simpa using k1)]
   obtain ⟨ws, own, w1, w2⟩ := W.fine k1
   rw [List.nil_append, List.nil_append] at w2

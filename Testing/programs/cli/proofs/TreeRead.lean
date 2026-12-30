@@ -50,7 +50,7 @@ inductive WKind (names : List Bytes) (h w : Buf) (ws : List Word) (i : UInt64) :
   | str (s l) : bget w i = 2 → Str h (bget w (i + 1)) (bget w (i + 2)) s → At ws (i + 3) l → WKind names h w ws i (.str s :: l)
   | ere (s p l) : bget w i = 5 → Str h (bget w (i + 1)) (bget w (i + 2)) s → awkPattern s = some p → At ws (i + 3) l → WKind names h w ws i (.ere s :: l)
   | name (x l) : bget w i = 3 → names[(bget w (i + 1)).toNat]? = some x → At ws (i + 3) l → WKind names h w ws i (.name x :: l)
-  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 10 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
+  | fn (f l) : bget w i = 4 → fnCodes[(bget w (i + 1)).toNat]? = some f → (bget w (i + 1)).toNat < 11 → At ws (i + 3) l → WKind names h w ws i (.fn f :: l)
   | op (s l) : (s, bget w i) ∈ opCodes → At ws (i + 3) l → WKind names h w ws i (.op s :: l)
 theorem At.kind {names h w ws i l} (W : Words names h w ws) (sh : Short w) (a : At ws i l) : WKind names h w ws i l := by
   cases l with
@@ -96,7 +96,7 @@ def assignCode' : Option Op → UInt64
   | none => 0
   | some o => o.code + 1
 mutual
-/-- the node k is the value; arrays are not there yet -/
+/-- the node k is the value -/
 def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .num n, k => ∃ a b d, Node T k 1 a b d ∧ IsNum a n
   | .str s, k => ∃ a b d, Node T k 2 a b d ∧ Str h a b s
@@ -114,10 +114,10 @@ def IsE (names : List Bytes) (h T : Buf) : Expr → UInt64 → Prop
   | .neg a, k => ∃ i j d, Node T k 14 i j d ∧ IsE names h T a i
   | .pos a, k => ∃ i j d, Node T k 15 i j d ∧ IsE names h T a i
   | .paren a, k => ∃ i j d, Node T k 16 i j d ∧ IsE names h T a i
-  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 10 ∧ arity f l.length ∧ IsL names h T l j
+  | .call f l, k => ∃ i j d, Node T k 17 i j d ∧ fnCodes[i.toNat]? = some f ∧ i.toNat < 11 ∧ arity f l.length ∧ IsL names h T l j
   | .ere p, k => ∃ a b d s, Node T k 18 a b d ∧ Str h a b s ∧ awkPattern s = some p
-  | .index _ _, _ => False
-  | .isIn _ _, _ => False
+  | .index x l, k => ∃ a b d, Node T k 22 a b d ∧ names[a.toNat]? = some x ∧ IsL names h T l b ∧ l ≠ []
+  | .isIn l x, k => ∃ a b d, Node T k 23 a b d ∧ names[a.toNat]? = some x ∧ IsL names h T l b ∧ l ≠ []
   | .fits no a b, k => ∃ i j, Node T k 19 i j (if no then 1 else 0) ∧ IsE names h T a i ∧ IsE names h T b j
 /-- the list of values from k on -/
 def IsL (names : List Bytes) (h T : Buf) : List Expr → UInt64 → Prop
@@ -153,22 +153,22 @@ theorem IsE.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32)
   | .paren a, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q⟩ := p; exact ⟨i, j, m, p.grow g hT, IsE.grow g hT a _ q⟩
   | .call _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, m, p, q, r, ar, s⟩ := p; exact ⟨i, j, m, p.grow g hT, q, r, ar, IsL.grow g hT l _ s⟩
   | .ere _, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, s, p, q⟩ := p; exact ⟨a, b, d, s, p.grow g hT, q⟩
-  | .index _ _, _, p => by rw [IsE] at p; exact p.elim
-  | .isIn _ _, _, p => by rw [IsE] at p; exact p.elim
+  | .index _ l, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, p, q, r, s⟩ := p; exact ⟨a, b, d, p.grow g hT, q, IsL.grow g hT l _ r, s⟩
+  | .isIn l _, _, p => by rw [IsE] at p ⊢; obtain ⟨a, b, d, p, q, r, s⟩ := p; exact ⟨a, b, d, p.grow g hT, q, IsL.grow g hT l _ r, s⟩
   | .fits _ a b, _, p => by rw [IsE] at p ⊢; obtain ⟨i, j, p, q, r⟩ := p; exact ⟨i, j, p.grow g hT, IsE.grow g hT a _ q, IsE.grow g hT b _ r⟩
 theorem IsL.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32) : ∀ (l : List Expr) (k : UInt64), IsL names h T l k → IsL names h T' l k
   | [], _, p => by rw [IsL] at p ⊢; obtain ⟨a, b, d, p⟩ := p; exact ⟨a, b, d, p.grow g hT⟩
   | e :: l, _, p => by rw [IsL] at p ⊢; obtain ⟨a, b, d, p, q, r, s⟩ := p; exact ⟨a, b, d, p.grow g hT, q, IsE.grow g hT e _ r, IsL.grow g hT l _ s⟩
 end
 theorem isPlace_eq {names h T e k} (p : IsE names h T e k) : (isPlace T k == 1) = isLeft e := by
-  have no : ∀ c : UInt64, (∃ a b d, Node T k c a b d) → c ≠ 3 → c ≠ 4 → (isPlace T k == 1) = false := by
-    rintro c ⟨a, b, d, _, h2, _⟩ h3 h4; rw [isPlace, h2]; simp [h3, h4]
+  have no : ∀ c : UInt64, (∃ a b d, Node T k c a b d) → c ≠ 3 ∧ c ≠ 22 → c ≠ 4 → (isPlace T k == 1) = false := by
+    rintro c ⟨a, b, d, _, h2, _⟩ ⟨h3, h5⟩ h4; rw [isPlace, h2]; simp [h3, h4, h5]
   cases e <;> rw [IsE] at p
   case num => obtain ⟨a, b, d, p, _⟩ := p; exact no 1 ⟨a, b, d, p⟩ (by decide) (by decide)
   case str => obtain ⟨a, b, d, p, _⟩ := p; exact no 2 ⟨a, b, d, p⟩ (by decide) (by decide)
   case ere => obtain ⟨a, b, d, s, p, _⟩ := p; exact no 18 ⟨a, b, d, p⟩ (by decide) (by decide)
   case name => obtain ⟨a, b, d, p, _⟩ := p; rw [isPlace, p.2.1]; rfl
-  case index => exact p.elim
+  case index => obtain ⟨a, b, d, p, _⟩ := p; rw [isPlace, p.2.1]; rfl
   case field => obtain ⟨a, b, d, p, _⟩ := p; rw [isPlace, p.2.1]; rfl
   case assign => obtain ⟨a, b, p, _⟩ := p; exact no 5 ⟨a, b, _, p⟩ (by decide) (by decide)
   case incr => obtain ⟨a, b, p, _⟩ := p; exact no 6 ⟨a, _, b, p⟩ (by decide) (by decide)
@@ -176,7 +176,7 @@ theorem isPlace_eq {names h T e k} (p : IsE names h T e k) : (isPlace T k == 1) 
   case or => obtain ⟨a, b, d, p, _⟩ := p; exact no 8 ⟨a, b, d, p⟩ (by decide) (by decide)
   case and => obtain ⟨a, b, d, p, _⟩ := p; exact no 9 ⟨a, b, d, p⟩ (by decide) (by decide)
   case not => obtain ⟨a, b, d, p, _⟩ := p; exact no 10 ⟨a, b, d, p⟩ (by decide) (by decide)
-  case isIn => exact p.elim
+  case isIn => obtain ⟨a, b, d, p, _⟩ := p; exact no 23 ⟨a, b, d, p⟩ (by decide) (by decide)
   case fits => obtain ⟨a, b, p, _⟩ := p; exact no 19 ⟨a, b, _, p⟩ (by decide) (by decide)
   case cmp => obtain ⟨a, b, p, _⟩ := p; exact no 11 ⟨a, b, _, p⟩ (by decide) (by decide)
   case cat => obtain ⟨a, b, d, p, _⟩ := p; exact no 12 ⟨a, b, d, p⟩ (by decide) (by decide)

@@ -6,10 +6,10 @@ structure Reading' (h w nm : Buf) (t : UInt64) (own : List Bytes) (ws : List Wor
   names : Names own h nm t.toNat
   room : t.toNat ≤ h.length ∧ h.length < 2 ^ 32
   whole : h.length = 2000000
-/-- what `words3` answers if `o` is what the specification reads: 0 it refuses the text too, 1 the words are there, 2 not there yet, 3 no room -/
+/-- what `words3` answers if `o` is what the specification reads: 0 it refuses the text too, 1 the words are there, 3 no room -/
 structure Worded (h : Buf) (t : UInt64) (own : List Bytes) (ws : List Word) (o : Option (List Word)) (r : Wds) : Prop where
   keep : Keep h r.h t.toNat h.length ∧ t.toNat ≤ r.t.toNat ∧ r.t.toNat ≤ h.length
-  small : r.ok.toNat ≤ 3
+  small : r.ok = 0 ∨ r.ok = 1 ∨ r.ok = 3
   sizes : r.w.length ≤ 2000003 ∧ r.nm.length ≤ 2000002
   refused : r.ok = 0 → o = none
   fine : r.ok = 1 → ∃ ws' own', o = some ws' ∧ Reading' r.h r.w r.nm r.t (own ++ own') (ws ++ ws')
@@ -21,8 +21,8 @@ theorem valueEnds_eq {names h c a b x} (p : IsWord names h c a b x) : (valueEnds
   | name x => rw [p.1]; rfl
   | fn f =>
     obtain ⟨rfl, h1, h2⟩ := p
-    have : ∀ i < 10, ∀ f, fnCodes[i]? = some f → (i = 0 ↔ f = "length") := by
-      intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
+    have : ∀ i < 11, ∀ f, fnCodes[i]? = some f → (i = 0 ↔ f = "length") := by
+      intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
     have := this a.toNat h2 f h1
     have a0 : a = 0 ↔ f = "length" := by rw [← this, ← UInt64.toNat_inj]; rfl
     by_cases q : a = 0
@@ -83,20 +83,20 @@ theorem getLast_word {names h w ws x} (p : Words names h w (ws ++ [x])) (hw : w.
 theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) (own : List Bytes) (ws : List Word), Str h i e l → e.toNat ≤ t.toNat → Cached 0 v → v.length < 2 ^ 22 → Reading' h w nm t own ws → w.length ≤ 2000003 → nm.length ≤ 2000002 →
     Worded h t own ws (wordsOf n ws.getLast? l) (words3 n i e t h w nm v) := by
   induction n with
-  | zero => intro i e t h w nm v l own ws _ _ _ _ st hw hnm; exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, st.room.1⟩, by show (0 : UInt64).toNat ≤ 3; decide, ⟨hw, hnm⟩, fun _ => rfl, fun r => absurd (show (0 : UInt64) = 1 from r) (by decide)⟩
+  | zero => intro i e t h w nm v l own ws _ _ _ _ st hw hnm; exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, st.room.1⟩, (.inl rfl), ⟨hw, hnm⟩, fun _ => rfl, fun r => absurd (show (0 : UInt64) = 1 from r) (by decide)⟩
   | succ n ih =>
     intro i e t h w nm v l own ws s he cv vl st hw hnm
     have rm := st.room
     obtain ⟨N, hN, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
     -- the ways to stop
-    have stop : ∀ (k : UInt64) (o : Option (List Word)), k ≠ 1 → k.toNat ≤ 3 → (k = 0 → o = none) → Worded h t own ws o ⟨h, t, w, nm, k⟩ := fun k o h1 h2 h3 =>
+    have stop : ∀ (k : UInt64) (o : Option (List Word)), k ≠ 1 → (k = 0 ∨ k = 1 ∨ k = 3) → (k = 0 → o = none) → Worded h t own ws o ⟨h, t, w, nm, k⟩ := fun k o h1 h2 h3 =>
       ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, h2, ⟨hw, hnm⟩, h3, fun r => absurd r h1⟩
     have swz := size_at w (by omega); have snz := size_at nm (by omega)
     rw [words3, hN]
     cases l with
     | nil =>
       rw [if_pos (by simp [s.nil.2])]
-      exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, by show (1 : UInt64).toNat ≤ 3; decide, ⟨hw, hnm⟩, fun r => absurd (show (1 : UInt64) = 0 from r) (by decide), fun _ => ⟨[], [], rfl, by simpa using st⟩⟩
+      exact ⟨⟨Keep.refl _ _ _, Nat.le_refl _, rm.1⟩, .inr (.inl rfl), ⟨hw, hnm⟩, fun r => absurd (show (1 : UInt64) = 0 from r) (by decide), fun _ => ⟨[], [], rfl, by simpa using st⟩⟩
     | cons c l =>
     obtain ⟨c1, c2, c3, c4⟩ := s.cons
     rw [if_neg (by simp [c1])]
@@ -164,7 +164,7 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) 
         rw [h1]; exact one q.h q.t q.i 2 t q.t (.str u) r (Q.keep.wide _ _ (Nat.le_refl _) Q.up.2) Q.up.1 Q.up.2 h3 ⟨rfl, h2⟩ (fun _ => Nat.le_refl _)
       · rw [if_pos (by simpa using z)]
         refine ⟨⟨Q.keep.wide _ _ (Nat.le_refl _) Q.up.2, Q.up.1, Q.up.2⟩, ?_, ⟨hw, hnm⟩, fun r => ?_, fun r => absurd r z⟩
-        · show q.ok.toNat ≤ 3; rcases Q.small with r | r | r <;> rw [r] <;> decide
+        · exact Q.small
         · rw [Q.refused r]
     rw [if_neg (by simpa using b5), isLet_eq]
     by_cases b6 : isLetter c = true
@@ -189,21 +189,19 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) 
         | some y => cases y with
           | fn f =>
             rw [NameOk, hs] at ok
-            rcases ok with rfl | ⟨o1, o2, o3⟩
-            · exact stop 2 _ (by decide) (by decide) (fun r => absurd r (by decide))
+            obtain ⟨o1, o2, o3⟩ := ok
             · have ne1 : ∀ d : UInt64, d.toNat < 64 → ¬ (k == d) = true := fun d hd q => by rw [beq_iff_eq] at q; subst q; omega
               dsimp only
-              rw [if_neg (ne1 1 (by decide)), if_neg (ne1 2 (by decide)), if_neg (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; omega), if_pos (by simp only [lt64, UInt64.le_iff_toNat_le, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; omega)]
+              rw [if_neg (ne1 1 (by decide)), if_neg (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; omega), if_pos (by simp only [lt64, UInt64.le_iff_toNat_le, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; omega)]
               have : (k - 64).toNat = k.toNat - 64 := sub_nat _ _ o2
               exact same j 4 (k - 64) 0 (.fn f) r g2 ⟨rfl, by rw [this]; exact o1, by rw [this]; omega⟩ (by decide)
           | op g =>
             rw [NameOk, hs] at ok
-            rcases ok with rfl | ⟨o1, o2, o3⟩
-            · exact stop 2 _ (by decide) (by decide) (fun r => absurd r (by decide))
+            obtain ⟨o1, o2, o3⟩ := ok
             · have ne1 : ∀ d : UInt64, d.toNat ≤ 16 → ¬ (k == d) = true := fun d hd q => by rw [beq_iff_eq] at q; subst q; omega
               have k0 : k ≠ 0 := fun q => ne1 0 (by decide) (by simp [q])
               dsimp only
-              rw [if_neg (ne1 1 (by decide)), if_neg (ne1 2 (by decide)), if_pos (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨by simpa using k0, by omega⟩)]
+              rw [if_neg (ne1 1 (by decide)), if_pos (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨by simpa using k0, by omega⟩)]
               exact same j k 0 0 (.op g) r g2 (by show (g, k) ∈ opCodes; simp [opCodes, o1]) (by rintro (q | q); exact ne1 2 (by decide) (by simp [q]); exact ne1 5 (by decide) (by simp [q]))
           | _ => rw [NameOk, hs] at ok; exact ok.elim
       | none =>
@@ -213,10 +211,10 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) 
           rw [beq_iff_eq] at q; subst q; rcases k3 with r | r; rw [r] at hd; exact absurd hd (by decide); omega
         dsimp only
         by_cases pq : r.head? = some 40
-        · rw [if_pos pq, if_neg (ne1 1 (by decide) (by decide)), if_neg (ne1 2 (by decide) (by decide)),
+        · rw [if_pos pq, if_neg (ne1 1 (by decide) (by decide)),
           if_neg (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; rintro ⟨q1, q2⟩; rcases k3 with r | r; simp [r] at q1; omega),
           if_neg (by simp only [lt64, UInt64.le_iff_toNat_le, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; rintro ⟨q1, q2⟩; rcases k3 with r | r; rw [r] at q1; exact absurd q1 (by decide); omega), if_pos (by simpa using pq)]; exact stop 0 _ (by decide) (by decide) (fun _ => rfl)
-        rw [if_neg pq, if_neg (ne1 1 (by decide) (by decide)), if_neg (ne1 2 (by decide) (by decide)),
+        rw [if_neg pq, if_neg (ne1 1 (by decide) (by decide)),
           if_neg (by simp only [lt64, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; rintro ⟨q1, q2⟩; rcases k3 with r | r; simp [r] at q1; omega),
           if_neg (by simp only [lt64, UInt64.le_iff_toNat_le, UInt64.reduceToNat, Bool.and_eq_true, decide_eq_true_eq]; rintro ⟨q1, q2⟩; rcases k3 with r | r; rw [r] at q1; exact absurd q1 (by decide); omega), if_neg (by simpa using pq)]
         rcases ok with ⟨rfl, o1⟩ | ⟨o1, o2, o3⟩
@@ -326,7 +324,7 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) 
             exact one' g.h g.v t (j + 1) 5 (i + 1) j (.ere u) r (C.cached n0).1 (C.size n0) ck (Nat.le_refl _) rm.1 (ck.str s2.cons.2.2.1 (.inl he)) ⟨rfl, ck.str s1 (.inl (by omega)), by simp [hp]⟩ (fun _ => by omega)
           · rw [show (g.ok != 1) = true by simpa using ok, if_pos rfl]
             refine ⟨⟨ck, Nat.le_refl _, rm.1⟩, ?_, ⟨hw, hnm⟩, fun r => ?_, fun r => absurd r ok⟩
-            · show g.ok.toNat ≤ 3; rcases C.small with r | r | r <;> rw [r] <;> decide
+            · exact C.small
             · rw [if_pos (by rw [C.refused r]; rfl)]
       rw [if_neg z, if_neg (by simpa using z)]
       obtain ⟨sg, sto⟩ := signAt_eq c l i
@@ -342,14 +340,10 @@ theorem words3_eq (n : Nat) : ∀ (i e t : UInt64) (h w nm v : Buf) (l : Bytes) 
       cases hs : specSign (c :: l) with
       | none =>
         rw [hs] at sg
-        have : (q.k == 0 || q.k == 2) = true := by rcases sg with r | r <;> simp [r]
-        rw [if_pos this]; rcases sg with r | r
-        · rw [r]; exact stop 0 _ (by decide) (by decide) (fun _ => rfl)
-        · rw [r]; exact stop 2 _ (by decide) (by decide) (fun r => absurd r (by decide))
+        rw [SignOk] at sg; rw [if_pos (by rw [sg]; rfl)]; exact stop 0 _ (by decide) (by decide) (fun _ => rfl)
       | some g =>
         rw [hs] at sg
-        rcases sg with r | ⟨r1, r2⟩
-        · rw [r, if_pos (by decide)]; exact stop 2 _ (by decide) (by decide) (fun r => absurd r (by decide))
+        obtain ⟨r1, r2⟩ := sg
         · have big : ∀ p ∈ signCodes, p.2 ≠ 0 ∧ p.2 ≠ 2 ∧ p.2 ≠ 5 := by decide
           have b := big _ r1
           have pre : (txt g).isPrefixOf (c :: l) = true := by

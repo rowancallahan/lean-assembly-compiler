@@ -135,7 +135,6 @@ def printAt (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
 -- `delete a` and `delete a[b]`, from the name on
 def deleteAt (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
   let a := bget w (i + 1)
-  if bget w i != 3 then noTree t else
   if bget w (i + 3) != 51 then
     let r := node t (i + 3) 21 0 0 0
     let k := r.k
@@ -146,7 +145,7 @@ def deleteAt (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
   let j := r.i
   if r.ok != 1 then r else if bget w j != 52 then noTree r.t else node r.t (j + 3) 43 a k 0
 def simpleS (n : Nat) (i : UInt64) (w t : Buf) : Tree :=
-  if bget w i == 29 then deleteAt n (i + 3) w t else
+  if bget w i == 29 && bget w (i + 3) == 3 then deleteAt n (i + 3) w t else
   if bget w i == 30 || bget w i == 31 then
     let g : UInt64 := if bget w i == 31 then 42 else 30
     let r := printAt n (i + 3) w t

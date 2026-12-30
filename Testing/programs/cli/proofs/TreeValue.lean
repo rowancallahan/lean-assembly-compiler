@@ -261,36 +261,53 @@ theorem level_11 {n} (E : GoodE names h w ws n) (gt eq : Bool) (i : UInt64) (l :
               have g1 := p2.grow
               rw [e2]; exact Parsed.node rm2 hl2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, nd, hx.grow (g1.trans g) hT, hb.grow g hT⟩
         | _ => rw [ds, dm, if_neg (by simp), show assignCode (bget w r.i) = 0 from A, if_pos (by simp), sp, e]; exact th
-theorem nowords : ∀ p ∈ opCodes, p.1 ≠ "[" ∧ p.1 ≠ "in" := by clear W sh; decide
-theorem length_ok : ∀ k < 10, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
-  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
-/-- words that are not there yet do not come -/
-theorem At.absent {i l} (a : At ws i l) : ∀ l', l ≠ .op "[" :: l' ∧ l ≠ .op "in" :: l' := by
-  intro l'; constructor
-  · rintro rfl; exact (nowords W sh _ (show ("[", bget w i) ∈ opCodes from (a.word W sh).1)).1 rfl
-  · rintro rfl; exact (nowords W sh _ (show ("in", bget w i) ∈ opCodes from (a.word W sh).1)).2 rfl
+theorem length_ok : ∀ k < 11, ∀ g, fnCodes[k]? = some g → (k = 0 ↔ g = "length") := by
+  clear W sh; intro i hi f hf; rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (cases hf; decide)
 theorem closing {i l} (a : At ws i l) : (bget w i != 50) = !decide (l.head? = some (.op ")")) := by rw [bne, a.isOp W sh ")" 50 (by decide)]
 theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt eq : Bool) (i : UInt64) (l : List Word) (t : Buf) (al : At ws i l) (rm : roomT t) :
     Parsed ws (IsE names h) t (exprAt (n + 1) gt eq 12 l) (valueAt (n + 1) 0 (b1 gt) (b1 eq) 12 0 i w t) := by
   rw [valueAt_12]; dsimp only
   cases al.kind W sh with
-  | none c => rw [c, if_neg (by decide), if_pos (by decide)]; exact Parsed.fail rm
-  | num m l c c1 nx => rw [c, if_pos (by decide)]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
-  | str s l c c1 nx => rw [c, if_pos (by decide)]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
+  | none c => rw [c, if_neg (by simp (decide := true)), if_pos (by decide)]; exact Parsed.fail rm
+  | num m l c c1 nx => rw [c, if_pos (by simp (decide := true))]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
+  | str s l c c1 nx => rw [c, if_pos (by simp (decide := true))]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
   | ere s p l c c1 c2 nx =>
     have : exprAt (n + 1) gt eq 12 (.ere s :: l) = some (.ere p, l) := by rw [exprAt]; rw [c2]; rfl
-    rw [c, if_pos (by decide), this]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, s, nd, c1, c2⟩
+    rw [c, if_pos (by simp (decide := true)), this]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, s, nd, c1, c2⟩
   | name x l c c1 nx =>
-    rw [c, if_pos (by decide)]
-    have : exprAt (n + 1) gt eq 12 (.name x :: l) = some (.name x, l) := by
-      have := fun l' => (nx.absent W sh l').1
-      rw [exprAt.eq_def]; dsimp only; split <;> simp_all
-    rw [this]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
+    have ob := nx.isOp W sh "[" 51 (by decide)
+    by_cases q : l.head? = some (.op "[")
+    rotate_left
+    · rw [c, if_pos (by rw [bne, ob]; simp [q])]
+      have : exprAt (n + 1) gt eq 12 (.name x :: l) = some (.name x, l) := by
+        have := fun l' (e : l = .op "[" :: l') => q (by rw [e]; rfl)
+        rw [exprAt.eq_def]; dsimp only; split <;> simp_all
+      rw [this]; exact Parsed.node rm nx fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1⟩
+    obtain ⟨l, rfl⟩ := headOp q
+    have nx2 := (nx.word W sh).2
+    rw [show i + 3 + 3 = i + 6 by rw [UInt64.add_assoc]; rfl] at nx2
+    rw [c, if_neg (by rw [bne, ob]; simp (decide := true)), if_neg (by decide), if_neg (by simp (decide := true)), if_neg (by simp (decide := true)),
+      if_neg (show ¬ ((3 : UInt64) == 70) = true by decide), if_neg (show ¬ ((3 : UInt64) == 49) = true by decide)]
+    simp only [show ((3 : UInt64) == 70) = false from rfl, show ((3 : UInt64) == 3) = true from rfl, Bool.false_eq_true, if_false, if_true]
+    have sp : exprAt (n + 1) gt eq 12 (.name x :: .op "[" :: l) = match argsAt n true l with
+        | some (i, .op "]" :: l) => some (.index x i, l)
+        | _ => none := rfl
+    have p : Parsed ws (IsArgs names h) t _ (valueAt n 2 1 0 0 0 (i + 6) w t) := L true _ l t nx2 rm
+    refine Parsed.step p (fun e => by rw [sp, e]) fun es l1 e hs hl rm1 => ?_
+    rw [bne, hl.isOp W sh "]" 52 (by decide)]
+    by_cases q : l1.head? = some (.op "]")
+    · obtain ⟨l1, rfl⟩ := headOp q
+      have sp2 : exprAt (n + 1) gt eq 12 (.name x :: .op "[" :: l) = some (.index x es, l1) := by rw [sp, e]; rfl
+      rw [sp2, if_neg (by simp)]
+      exact Parsed.node rm1 (hl.word W sh).2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, c1, hs.1.grow g hT, hs.2.1⟩
+    · rw [if_pos (by simp [q])]
+      have : exprAt (n + 1) gt eq 12 (.name x :: .op "[" :: l) = none := by rw [sp, e]; split <;> simp_all
+      rw [this]; exact Parsed.fail rm1
   | fn f l c c1 c2 nx =>
     have o1 := nx.isOp W sh "(" 49 (by decide)
     have f0 : (bget w (i + 1) == 0) = decide (f = "length") := by
       rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← length_ok W sh _ c2 f c1, ← UInt64.toNat_inj]; rfl
-    rw [c, if_neg (by decide), if_neg (by decide), f0, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 70) = false from rfl, show ((4 : UInt64) == 49) = false from rfl, bne, o1]
+    rw [c, if_neg (by simp (decide := true)), if_neg (by decide), f0, show ((4 : UInt64) == 3) = false from rfl, show ((4 : UInt64) == 4) = true from rfl, show ((4 : UInt64) == 70) = false from rfl, show ((4 : UInt64) == 49) = false from rfl, bne, o1]
     simp only [Bool.true_and, Bool.false_eq_true, if_false]
     -- without values
     have empty : ∀ (j : UInt64) (l' : List Word), f = "length" → At ws j l' → Parsed ws (IsE names h) t (some (.call "length" [], l')) (if ((node t j 21 0 0 0).ok != 1) = true then node t j 21 0 0 0 else node (node t j 21 0 0 0).t (node t j 21 0 0 0).i 17 0 (node t j 21 0 0 0).k 0) := by
@@ -405,29 +422,62 @@ theorem level_12 {n} (E : GoodE names h w ws n) (L : GoodL names h w ws n) (gt e
         have q : Parsed ws (IsArgs names h) t _ (valueAt n 2 1 0 0 0 (i + 3) w t) := L true _ l t nx rm
         refine Parsed.step q (fun e => by rw [sp, e]) fun es l1 e hs hl rm1 => ?_
         obtain ⟨cn, e0, es', q1, he⟩ := hs.count
-        generalize valueAt n 2 1 0 0 0 (i + 3) w t = r at hl rm1 cn he ⊢
+        generalize valueAt n 2 1 0 0 0 (i + 3) w t = r at hs hl rm1 cn he ⊢
         have cl := closing W sh hl
-        rw [bne] at cl; rw [cl]
+        have c50 := hl.isOp W sh ")" 50 (by decide)
         have c1 : (bget r.t (r.k + 3) == 1) = decide (es' = []) := by
           rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, cn, q1]; simp
-        rw [c1]
+        rw [bne] at cl; rw [cl, c50, c1]
         subst q1
         by_cases good : l1.head? = some (.op ")") ∧ es' = []
         · obtain ⟨g1, rfl⟩ := good
           obtain ⟨l1, rfl⟩ := headOp g1
           have : exprAt (n + 1) gt eq 12 (.op "(" :: l) = some (if isLeft e0 then .paren e0 else e0, l1) := by rw [sp, e]; rfl
-          rw [if_neg (by simp), isPlace_eq he, this]
+          rw [if_neg (by simp), if_neg (by simp), isPlace_eq he, this]
           cases isLeft e0 with
           | true => rw [if_pos rfl]; exact Parsed.node rm1 (hl.word W sh).2 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, he.grow g hT⟩
           | false => rw [if_neg (by decide)]; exact Parsed.same rm1 he (hl.word W sh).2
-        · have : exprAt (n + 1) gt eq 12 (.op "(" :: l) = none := by
-            rw [sp, e]; split
+        · have i6 : r.i + 3 + 3 = r.i + 6 := by rw [UInt64.add_assoc]; rfl
+          have i7 : r.i + 6 + 1 = r.i + 7 := by rw [UInt64.add_assoc]; rfl
+          have i9 : r.i + 6 + 3 = r.i + 9 := by rw [UInt64.add_assoc]; rfl
+          -- the refusal
+          have fail : (¬ ∃ a l2, l1 = .op ")" :: .op "in" :: .name a :: l2) → exprAt (n + 1) gt eq 12 (.op "(" :: l) = none := by
+            intro no; rw [sp, e]; split
             · rename_i a; simp only [Option.some.injEq, Prod.mk.injEq, List.cons.injEq] at a; exact absurd ⟨by rw [a.2]; rfl, a.1.2⟩ good
-            · rename_i a; simp only [Option.some.injEq, Prod.mk.injEq] at a; rw [a.2] at hl
-              exact absurd rfl ((hl.word W sh).2.absent W sh _).2
+            · rename_i a; simp only [Option.some.injEq, Prod.mk.injEq] at a; exact absurd ⟨_, _, a.2⟩ no
             · rfl
-          rw [if_pos (by simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not]; by_cases z : l1.head? = some (.op ")"); exact .inr fun y => good ⟨z, y⟩; exact .inl z), this]
-          exact Parsed.fail rm1
+          have bad : (!decide (l1.head? = some (.op ")")) || !decide (es' = [])) = true := by
+            simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not]; by_cases z : l1.head? = some (.op ")"); exact .inr fun y => good ⟨z, y⟩; exact .inl z
+          by_cases c0 : l1.head? = some (.op ")")
+          rotate_left
+          · rw [if_neg (by simp [c0]), if_pos bad, fail (by rintro ⟨a, l2, z⟩; exact c0 (by rw [z]; rfl))]; exact Parsed.fail rm1
+          obtain ⟨l1, rfl⟩ := headOp c0
+          have ne : ¬ es' = [] := fun z => good ⟨rfl, z⟩
+          have h2 := (hl.word W sh).2
+          have oin := h2.isOp W sh "in" 24 (by decide)
+          rw [oin]
+          by_cases c2 : l1.head? = some (.op "in")
+          rotate_left
+          · rw [if_neg (by simp [c2]), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z; exact c2 rfl)]; exact Parsed.fail rm1
+          obtain ⟨l1, rfl⟩ := headOp c2
+          have h3 := (h2.word W sh).2
+          rw [i6] at h3
+          cases h3.kind W sh with
+          | name a l2 k1 k2 h4 =>
+            rw [i7] at k2; rw [i9] at h4
+            rw [k1, if_pos (by simp [ne])]
+            have sp2 : exprAt (n + 1) gt eq 12 (.op "(" :: l) = some (.isIn (e0 :: es') a, l2) := by
+              obtain ⟨e2, es2, rfl⟩ : ∃ x y, es' = x :: y := by cases es' with | nil => exact absurd rfl ne | cons x y => exact ⟨x, y, rfl⟩
+              rw [sp, e]; rfl
+            rw [sp2]; exact Parsed.node rm1 h4 fun T k g hT _ nd => by rw [IsE]; exact ⟨_, _, _, nd, k2, hs.1.grow g hT, by simp⟩
+          | none d => rw [if_neg (by rw [d]; simp (decide := true)), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
+          | num _ _ d => rw [if_neg (by rw [d]; simp (decide := true)), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
+          | str _ _ d => rw [if_neg (by rw [d]; simp (decide := true)), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
+          | ere _ _ _ d => rw [if_neg (by rw [d]; simp (decide := true)), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
+          | fn _ _ d => rw [if_neg (by rw [d]; simp (decide := true)), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
+          | op _ _ d =>
+            have : (bget w (r.i + 6) == 3) = false := by have k16 := (opCodes_ok _ d).1; simp only at k16; rw [beq_eq_false_iff_ne]; intro z; rw [z] at k16; exact absurd k16 (by decide)
+            rw [if_neg (by rw [this]; simp), if_pos bad, fail (by rintro ⟨a, l2, z⟩; cases z)]; exact Parsed.fail rm1
       · simp only [p, decide_false, Bool.not_false, if_true]
         have : exprAt (n + 1) gt eq 12 (.op s :: l) = none := by rw [exprAt.eq_def]; dsimp only; split <;> simp_all
         rw [this]; exact Parsed.fail rm

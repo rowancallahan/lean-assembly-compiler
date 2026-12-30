@@ -153,7 +153,7 @@ def wholeR (x : List UInt8) (d i e : UInt64) (t l : Buf) (s : Mem) : Ans :=
   if f != 4 && reads1 1099511627776 0 l == 0 then r else
   let r := if f == 4 then r else fileLoop 1099511627776 x d i e e t l r.s
   if r.e != 0 then r else blockLoop 1099511627776 2 0 t l r.s
-def failed (ok : UInt64) : UInt64 := if ok == 0 then 1 else if ok == 2 then 20 else 21
+def failed (ok : UInt64) : UInt64 := if ok == 0 then 1 else 21
 def push3 (b : Buf) (k a c : UInt64) : Buf := bpush (bpush (bpush b k) a) c
 -- the values that awk's own names begin with; the texts are the first 7 of h: a blank, a newline, 28, %.6g
 def ownV (v : Buf) : Buf :=

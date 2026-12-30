@@ -138,15 +138,32 @@ theorem stmts_do (c : bget w i = 22) : stmtsAt (n + 1) 0 g o i w t =
     let r2 := parens n (overStop r.i w + 3) w r.t
     if r2.ok != 1 then r2 else ended1 (node r2.t r2.i 36 r.k r2.k 0) w := by
   rw [stmtsAt]; simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, c]; rfl
-theorem stmts_for (c : bget w i = 23) : stmtsAt (n + 1) 0 g o i w t =
+theorem stmts_in (c : bget w i = 23) (c2 : bget w (i + 3) = 49) (c3 : isIn4 i w = 1) : stmtsAt (n + 1) 0 g o i w t =
+    let r := stmtsAt n 0 g 1 (skipNl (i + 18) w) w t
+    if r.ok != 1 then r else node r.t r.i 44 (bget w (i + 7)) (bget w (i + 13)) r.k := by
+  rw [stmtsAt]; simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, c, c2, c3]; rfl
+theorem stmts_for (c : bget w i = 23) (c3 : bget w (i + 3) = 49 → isIn4 i w = 0) : stmtsAt (n + 1) 0 g o i w t =
     if bget w (i + 3) != 49 then noTree t else
     let r := head1 n (i + 6) w t
     if r.ok != 1 then r else let r2 := stmtsAt n 0 g 1 (skipNl r.i w) w r.t
     if r2.ok != 1 then r2 else forNode r2.t r2.i r.k r2.k := by
-  rw [stmtsAt]; simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, c]; rfl
+  rw [stmtsAt]; simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false, c]
+  by_cases q : bget w (i + 3) = 49
+  · simp only [c3 q, q]; rfl
+  · have : (bget w (i + 3) != 49) = true := by simpa using q
+    simp only [this]; rfl
 end
 section
 variable {names : List Bytes} {h w : Buf} {ws : List Word} (W : Words names h w ws) (sh : Short w)
+theorem At.isName {i l} (W : Words names h w ws) (sh : Short w) (a : At ws i l) (c : bget w i = 3) : ∃ x l', l = .name x :: l' ∧ names[(bget w (i + 1)).toNat]? = some x ∧ At ws (i + 3) l' := by
+  cases a.kind W sh with
+  | name x l c' c1 nx => exact ⟨x, l, rfl, c1, nx⟩
+  | none d => rw [d] at c; exact absurd c (by decide)
+  | num _ _ d => rw [d] at c; exact absurd c (by decide)
+  | str _ _ d => rw [d] at c; exact absurd c (by decide)
+  | ere _ _ _ d => rw [d] at c; exact absurd c (by decide)
+  | fn _ _ d => rw [d] at c; exact absurd c (by decide)
+  | op _ _ d => have k16 := (opCodes_ok _ d).1; simp only at k16; rw [c] at k16; exact absurd k16 (by decide)
 theorem IsHead.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32) (x k) (p : IsHead names h T x k) : IsHead names h T' x k := by
   obtain ⟨a, b, d, nd, p1, p2, p3⟩ := p; exact ⟨a, b, d, nd.grow g hT, p1.grow g hT, p2.grow g hT, p3.grow g hT⟩
 def GoodS (names : List Bytes) (h w : Buf) (ws : List Word) (n : Nat) : Prop := ∀ (g o : Bool) i l t, At ws i l → roomT t → Parsed ws (IsS names h) t (stmtAt g n o l) (stmtsAt n 0 (b1 g) (b1 o) i w t)
@@ -247,7 +264,46 @@ theorem statement_eq (n : Nat) (G : GoodS names h w ws n) (B : GoodB names h w w
         have := ended1_eq W sh (Parsed.node (Rel := IsS names h) (x := .doWhile x y) (c := 36) (d := 0) rm3 hl fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, hx.grow (p3.grow.trans g) hT, hy.grow g hT⟩)
         simpa using this
     by_cases q5 : s = "for"
-    · subst q5; rw [stmts_for _ _ _ _ _ _ (by simpa using j5)]; dsimp only
+    · subst q5
+      have a3 : ∀ j : UInt64, i + (j + 3) = i + j + 3 := fun j => (UInt64.add_assoc _ _ _).symm
+      have a1 : ∀ j : UInt64, i + (j + 1) = i + j + 1 := fun j => (UInt64.add_assoc _ _ _).symm
+      by_cases isin : ∃ x a l3, l = .op "(" :: .name x :: .op "in" :: .name a :: .op ")" :: l3
+      · obtain ⟨x, a, l3, rfl⟩ := isin
+        obtain ⟨w1, n1⟩ := nx.word W sh
+        rw [← a3 3, show (3 : UInt64) + 3 = 6 from rfl] at n1
+        obtain ⟨⟨w2, w2'⟩, n2⟩ := n1.word W sh
+        rw [← a3 6, show (6 : UInt64) + 3 = 9 from rfl] at n2
+        obtain ⟨w3, n3⟩ := n2.word W sh
+        rw [← a3 9, show (9 : UInt64) + 3 = 12 from rfl] at n3
+        obtain ⟨⟨w4, w4'⟩, n4⟩ := n3.word W sh
+        rw [← a3 12, show (12 : UInt64) + 3 = 15 from rfl] at n4
+        obtain ⟨w5, n5⟩ := n4.word W sh
+        rw [← a3 15, show (15 : UInt64) + 3 = 18 from rfl] at n5
+        rw [← a1 6, show (6 : UInt64) + 1 = 7 from rfl] at w2'
+        rw [← a1 12, show (12 : UInt64) + 1 = 13 from rfl] at w4'
+        have e1 : bget w (i + 3) = 49 := by simpa using nx.isOp W sh "(" 49 (by decide)
+        have e3 : bget w (i + 9) = 24 := by simpa using n2.isOp W sh "in" 24 (by decide)
+        have e5 : bget w (i + 15) = 50 := by simpa using n4.isOp W sh ")" 50 (by decide)
+        rw [stmts_in _ _ _ _ _ _ (by simpa using j5) e1 (by rw [isIn4, e1, w2, e3, w4, e5]; rfl)]; dsimp only
+        have sp : stmtAt g (n + 1) o (.op "for" :: .op "(" :: .name x :: .op "in" :: .name a :: .op ")" :: l3) = (stmtAt g n true (newlines l3)).map fun (b, l) => (.forIn x a b, l) := rfl
+        rw [sp]
+        refine Parsed.step (G g true _ _ _ (skipNl_eq W sh n5) rm) (fun e => by rw [e]; rfl) fun y l2 e hy hl rm2 => ?_
+        rw [e]; exact Parsed.node rm2 hl fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, w2', w4', hy.grow g hT⟩
+      rw [stmts_for _ _ _ _ _ _ (by simpa using j5) (by
+        intro e1; rw [isIn4]; refine if_neg fun z => isin ?_
+        simp only [Bool.and_eq_true, beq_iff_eq] at z; obtain ⟨⟨⟨⟨_, z2⟩, z3⟩, z4⟩, z5⟩ := z
+        obtain ⟨l, rfl⟩ := headOp (by simpa [e1] using (nx.isOp W sh "(" 49 (by decide)).symm)
+        have n1 := (nx.word W sh).2
+        rw [← a3 3, show (3 : UInt64) + 3 = 6 from rfl] at n1
+        obtain ⟨x, l, rfl, _, n2⟩ := n1.isName W sh z2
+        rw [← a3 6, show (6 : UInt64) + 3 = 9 from rfl] at n2
+        obtain ⟨l, rfl⟩ := headOp (by simpa [z3] using (n2.isOp W sh "in" 24 (by decide)).symm)
+        have n3 := (n2.word W sh).2
+        rw [← a3 9, show (9 : UInt64) + 3 = 12 from rfl] at n3
+        obtain ⟨a, l, rfl, _, n4⟩ := n3.isName W sh z4
+        rw [← a3 12, show (12 : UInt64) + 3 = 15 from rfl] at n4
+        obtain ⟨l, rfl⟩ := headOp (by simpa [z5] using (n4.isOp W sh ")" 50 (by decide)).symm)
+        exact ⟨x, a, l, rfl⟩)]; dsimp only
       have k := word_at W sh nx "(" 49 (by decide)
       rw [bne]
       cases ha : after' "(" l with
@@ -255,7 +311,6 @@ theorem statement_eq (n : Nat) (G : GoodS names h w ws n) (B : GoodB names h w w
         rw [ha] at k; rw [show (bget w (i + 3) == 49) = false from k, if_pos (by decide)]
         have : stmtAt g (n + 1) o (.op "for" :: l) = none := by
           rw [stmtAt.eq_def]; dsimp only; split <;> simp_all
-          cases ha
         rw [this]; exact Parsed.fail rm
       | some l2 =>
         rw [ha] at k; rw [k.1, if_neg (by decide)]
@@ -267,7 +322,7 @@ theorem statement_eq (n : Nat) (G : GoodS names h w ws n) (B : GoodB names h w w
         have sp : stmtAt g (n + 1) o (.op "for" :: .op "(" :: l2) = ((firstOf n l2).bind fun (i, l) => (testOf n (newlines l)).bind fun (c, l) => (stepOf n (newlines l)).map fun (s, l) => ((i, c, s), l)).bind fun (x, l) =>
             (stmtAt g n true (newlines l)).map fun (b, l) => (.block [x.1, .loop x.2.1 b x.2.2], l) := by
           have : stmtAt g (n + 1) o (.op "for" :: .op "(" :: l2) = (firstOf n l2).bind fun (i, l) => (testOf n (newlines l)).bind fun (c, l) => (stepOf n (newlines l)).bind fun (s, l) => (stmtAt g n true (newlines l)).map fun (b, l) => (.block [i, .loop c b s], l) := by
-            have ab := fun x l3 (q : l2 = .name x :: .op "in" :: l3) => ((q ▸ k.2 : At ws (i + 3 + 3) (.name x :: .op "in" :: l3)).word W sh).2.absent W sh l3
+            have ab := fun x a l3 (q : l2 = .name x :: .op "in" :: .name a :: .op ")" :: l3) => isin ⟨x, a, l3, by rw [q]⟩
             rw [stmtAt.eq_def]; dsimp only; split <;> simp_all
           rw [this]; simp only [Option.bind_assoc, Option.bind_map]; rfl
         rw [sp]

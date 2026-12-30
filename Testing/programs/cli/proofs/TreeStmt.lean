@@ -14,8 +14,9 @@ def IsS (names : List Bytes) (h T : Buf) : Stmt → UInt64 → Prop
   | .exit none, k => ∃ a b d, Node T k 40 a b d
   | .exit (some e), k => ∃ a b d, Node T k 41 a b d ∧ IsE names h T e a
   | .printf es, k => ∃ a b d, Node T k 42 a b d ∧ IsL names h T es a ∧ es ≠ []
-  | .forIn _ _ _, _ => False
-  | .delete _ _, _ => False
+  | .forIn x y b, k => ∃ i j d, Node T k 44 i j d ∧ names[i.toNat]? = some x ∧ names[j.toNat]? = some y ∧ IsS names h T b d
+  | .delete x none, k => ∃ a b d, Node T k 43 a b d ∧ names[a.toNat]? = some x ∧ IsL names h T [] b
+  | .delete x (some l), k => ∃ a b d, Node T k 43 a b d ∧ names[a.toNat]? = some x ∧ IsL names h T l b ∧ l ≠ []
 def IsB (names : List Bytes) (h T : Buf) : List Stmt → UInt64 → Prop
   | [], k => ∃ a b d, Node T k 33 a b d
   | x :: l, k => ∃ a b d, Node T k 32 a b d ∧ IsS names h T x a ∧ IsB names h T l b
@@ -34,8 +35,9 @@ theorem IsS.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32)
   | .exit none, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p⟩ := p; exact ⟨a, b, d, p.grow g hT⟩
   | .exit (some e), _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q⟩ := p; exact ⟨a, b, d, p.grow g hT, q.grow g hT⟩
   | .printf es, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p.grow g hT, q.grow g hT, r⟩
-  | .forIn _ _ _, _, p => by rw [IsS] at p; exact p.elim
-  | .delete _ _, _, p => by rw [IsS] at p; exact p.elim
+  | .forIn _ _ s, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r, z⟩ := p; exact ⟨a, b, d, p.grow g hT, q, r, IsS.grow g hT s _ z⟩
+  | .delete _ none, _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p.grow g hT, q, r.grow g hT⟩
+  | .delete _ (some _), _, p => by rw [IsS] at p ⊢; obtain ⟨a, b, d, p, q, r, z⟩ := p; exact ⟨a, b, d, p.grow g hT, q, r.grow g hT, z⟩
 theorem IsB.grow {names h} {T T' : Buf} (g : T <+: T') (hT : T'.length < 2 ^ 32) : ∀ (l : List Stmt) (k : UInt64), IsB names h T l k → IsB names h T' l k
   | [], _, p => by rw [IsB] at p ⊢; obtain ⟨a, b, d, p⟩ := p; exact ⟨a, b, d, p.grow g hT⟩
   | x :: l, _, p => by rw [IsB] at p ⊢; obtain ⟨a, b, d, p, q, r⟩ := p; exact ⟨a, b, d, p.grow g hT, IsS.grow g hT x _ q, IsB.grow g hT l _ r⟩
@@ -141,19 +143,67 @@ theorem printAt_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws
           rw [ha] at k; rw [show (bget w r.i == 50) = false from k]; simp only [Bool.false_and, Bool.and_false, Bool.false_eq_true, if_false]
           rw [if_neg (by decide)]; exact (plain r.t p.room).after p.grow
         | some l' =>
-          rw [ha] at k; rw [k.1]; dsimp only [Option.map_some]
-          by_cases one : es.length = 1
-          · rw [if_pos (.inl one), if_neg (by simp [one]), if_neg (by decide)]; exact (plain r.t p.room).after p.grow
-          · rw [if_neg, if_pos (by simp [one])]
-            · exact (Parsed.same p.room hs.1 k.2).after p.grow
-            · rintro (q | q)
-              · exact one q
-              · obtain ⟨l3, rfl⟩ := headOp q; exact (k.2.absent W sh l3).2 rfl
+          rw [ha] at k
+          have oin := k.2.isOp W sh "in" 24 (by decide)
+          rw [k.1, show (bget w (r.i + 3) != 24) = !decide (l'.head? = some (.op "in")) by rw [bne, oin]]; dsimp only [Option.map_some]
+          by_cases one : es.length = 1 ∨ l'.head? = some (.op "in")
+          · rw [if_pos one, if_neg (by rcases one with z | z <;> simp [z]), if_neg (by decide)]; exact (plain r.t p.room).after p.grow
+          · rw [if_neg one, if_pos (by simp only [not_or] at one; simp [one.1, one.2])]
+            exact (Parsed.same p.room hs.1 k.2).after p.grow
       · exact absurd r3 ‹_›
+theorem delete_eq (n : Nat) {i x l t} (c : names[(bget w (i + 1)).toNat]? = some x) (nx : At ws (i + 3) l) (rm : roomT t) : Parsed ws (IsS names h) t (simpleAt n (.op "delete" :: .name x :: l)) (deleteAt n i w t) := by
+  have ob := nx.isOp W sh "[" 51 (by decide)
+  rw [deleteAt]; dsimp only; rw [bne, ob]
+  by_cases q : l.head? = some (.op "[")
+  · obtain ⟨l, rfl⟩ := headOp q
+    have nx2 := (nx.word W sh).2
+    rw [show i + 3 + 3 = i + 6 by rw [UInt64.add_assoc]; rfl] at nx2
+    rw [if_neg (by simp)]
+    have sp : simpleAt n (.op "delete" :: .name x :: .op "[" :: l) = match argsAt n true l with
+        | some (i, .op "]" :: l) => some (.delete x (some i), l)
+        | _ => none := rfl
+    have p : Parsed ws (IsArgs names h) t _ (valueAt n 2 1 0 0 0 (i + 6) w t) := (value_eq W sh n).2.2 true _ l t nx2 rm
+    refine Parsed.step p (fun e => by rw [sp, e]) fun es l1 e hs hl rm1 => ?_
+    rw [bne, hl.isOp W sh "]" 52 (by decide)]
+    by_cases q : l1.head? = some (.op "]")
+    · obtain ⟨l1, rfl⟩ := headOp q
+      have sp2 : simpleAt n (.op "delete" :: .name x :: .op "[" :: l) = some (.delete x (some es), l1) := by rw [sp, e]; rfl
+      rw [sp2, if_neg (by simp)]
+      exact Parsed.node rm1 (hl.word W sh).2 fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, c, hs.1.grow g hT, hs.2.1⟩
+    · rw [if_pos (by simp [q])]
+      have : simpleAt n (.op "delete" :: .name x :: .op "[" :: l) = none := by rw [sp, e]; split <;> simp_all
+      rw [this]; exact Parsed.fail rm1
+  · rw [if_pos (by simp [q])]
+    have sp : simpleAt n (.op "delete" :: .name x :: l) = some (.delete x none, l) := by
+      have := fun l' (e : l = .op "[" :: l') => q (by rw [e]; rfl)
+      rw [simpleAt.eq_def]; split <;> simp_all
+    rw [sp]
+    have p : Parsed ws (IsL names h) t (some ([], l)) (node t (i + 3) 21 0 0 0) := Parsed.node rm nx fun T k g hT _ nd => by rw [IsL]; exact ⟨_, _, _, nd⟩
+    refine Parsed.step p (fun e => by cases e) fun y l1 e hy _ rm1 => ?_
+    cases e
+    exact Parsed.node rm1 nx fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, c, hy.grow g hT⟩
 theorem simple_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws (IsS names h) t (simpleAt n l) (simpleS n i w t) := by
   have k := al.isOp W sh "print" 30 (by decide)
   have k' := al.isOp W sh "printf" 31 (by decide)
-  rw [simpleS, k, k']
+  have kd := al.isOp W sh "delete" 29 (by decide)
+  rw [simpleS, k, k', kd]
+  by_cases del : ∃ x l2, l = .op "delete" :: .name x :: l2
+  · obtain ⟨x, l, rfl⟩ := del
+    have nx := (al.word W sh).2
+    obtain ⟨⟨c3, c4⟩, n2⟩ := nx.word W sh
+    rw [c3, if_pos (by simp)]; exact delete_eq W sh n c4 n2 rm
+  rw [if_neg (by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]; rintro ⟨a, b⟩
+    obtain ⟨l, rfl⟩ := headOp a
+    have nx := (al.word W sh).2
+    cases nx.kind W sh with
+    | name x l2 => exact del ⟨_, _, rfl⟩
+    | none d => rw [d] at b; exact absurd b (by decide)
+    | num _ _ d => rw [d] at b; exact absurd b (by decide)
+    | str _ _ d => rw [d] at b; exact absurd b (by decide)
+    | ere _ _ _ d => rw [d] at b; exact absurd b (by decide)
+    | fn _ _ d => rw [d] at b; exact absurd b (by decide)
+    | op _ _ d => have k16 := (opCodes_ok _ d).1; simp only at k16; rw [b] at k16; exact absurd k16 (by decide))]
   by_cases q : l.head? = some (.op "print")
   · obtain ⟨l, rfl⟩ := headOp q
     rw [if_pos (by simp), show decide ((Word.op "print" :: l).head? = some (.op "printf")) = false by simp]
@@ -180,12 +230,8 @@ theorem simple_eq (n : Nat) {i l t} (al : At ws i l) (rm : roomT t) : Parsed ws 
       exact Parsed.node rm1 hl fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, hs.grow g hT, by simp⟩
   · rw [if_neg (by simp [q, q'])]
     have : simpleAt n l = (exprAt n true true 0 l).map fun (e, l) => (.expr e, l) := by
-      have no : ∀ p ∈ opCodes, p.1 ≠ "delete" := by clear W sh; decide
-      cases al.kind W sh with
-      | op s l c nx =>
-        have := no _ c; dsimp only at this
-        rw [simpleAt.eq_def]; split <;> simp_all
-      | _ => rfl
+      have := fun x l2 (e : l = .op "delete" :: .name x :: l2) => del ⟨x, l2, e⟩
+      rw [simpleAt.eq_def]; split <;> simp_all
     rw [this]
     refine Parsed.step (value0 W sh n al rm) (fun e => by rw [e]; rfl) fun x l1 e hx hl rm1 => ?_
     rw [e]; exact Parsed.node rm1 hl fun T k g hT _ nd => by rw [IsS]; exact ⟨_, _, _, nd, hx.grow g hT⟩
