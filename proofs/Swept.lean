@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Onward
 /-! # The third point: at the prompt nothing is left of a command
-`prompt_blank`, and with it `End` (Alone.lean) and `blind` (Blind.lean): when a command has ended, in whatever way, then at the prompt all of the memory of `sys` and of the four processes is 0, but for what stands in `Stays`: what the start has found out, the limits, the page tables, and the text of the prompt itself. So the next command, and whoever types it, finds nothing of this one but what lies on the disk. -/
+`prompt_blank`, and with it `End` (Alone.lean) and `blind` (Blind.lean): when a command has ended, in whatever way, then at the prompt all of the memory of `sys` and of the four processes is 0, but for what stands in `Stays`: what the start has found out, the limits, the page tables, and the text of the prompt itself. So the next command, and whoever types it, finds nothing of this one but what lies on the disk.
+The disk is not in it, and may differ: what a program was allowed to write stays (`never` in Onward.lean says what cannot have changed). The letters on the screen stay, too. -/
 namespace Sys
 open Sandbox (Space Rights)
 /-- the places that are not 0 at the prompt, or may not be: the input of the next round (a copy of the cells), the text that was printed last (the prompt), the cells 0 to 2, 4 to 10 and 23 to 25, what the base has said about the disks, the limits, the page tables, the end piece for programs of nano -/
