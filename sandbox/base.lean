@@ -1,21 +1,22 @@
 /-! ## The base of the sandbox (GPL-2.0-only). build.sh puts the first part of start/base.lean, the assembler, in front of this text.
 It is started by start/entry.S like the base of the trusted screen, and decides nothing: it does what the records of `sys` say, one after the other. Interrupts are off except while the firmware or a process runs. -/
-/-! ### Where things lie: the window of 512 MiB from 0x80000000 on -/
-def TABLE : Nat := 0x80004000      -- the places of the programs
-def BLOCKS : Nat := 0x80004100     -- the firmware's name for disks, and `STOP` for the screen
-def WORD : Nat := 0x80004120
-def NAMES : Nat := 0x80004140      -- six more names of protocols, 16 bytes each, see `flush`
-def RING : Nat := 0x80008000       -- ring.S; from 0x3F00 on what ends a program of nano
+/-! ### Where things lie: the window of 512 MiB from START on (start/base.lean and entry.S say where that is) -/
+def TABLE : Nat := START + 0x4000      -- the places of the programs
+def BLOCKS : Nat := START + 0x4100     -- the firmware's name for disks, and `STOP` for the screen
+def WORD : Nat := START + 0x4120
+def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes each, see `flush`
+def DEAD : Nat := START + 0x41A0      -- `STOP: the disk does not answer`
+def RING : Nat := START + 0x8000       -- ring.S; from 0x3F00 on what ends a program of nano
 def RINGLEN : Nat := 0x5440
-def PROGRAMS : Nat := 0x80010000
-def REC : Nat := 0x80800000        -- the records, 2 MiB
-def BUF : Nat := 0x80A00000        -- one block
-def V : Nat := 0x80B00000          -- our own numbers, 8 bytes each, see below; from V + 0x1000 on copies of what the firmware has in its memory
+def PROGRAMS : Nat := START + 0x10000
+def REC : Nat := START + 0x800000        -- the records, 2 MiB
+def BUF : Nat := START + 0xA00000        -- one block
+def V : Nat := START + 0xB00000          -- our own numbers, 8 bytes each, see below; from V + 0x1000 on copies of what the firmware has in its memory
 def HANDLES : Nat := V + 0x10000
 def DEV : Nat := V + 0x20000       -- for each disk 64 bytes: `this`, its number, its functions `read`, `write` and `flush`
-def WORK : Nat := 0x81000000
-def TOP : Nat := 0x8E000000
-def W : Nat := 0x8E000000          -- the memory of sys.lean: 32 MiB, and behind it four processes of 64 MiB
+def WORK : Nat := START + 0x1000000
+def TOP : Nat := START + 0xE000000
+def W : Nat := START + 0xE000000          -- the memory of sys.lean: 32 MiB, and behind it four processes of 64 MiB
 def OWN : Nat := 0x2000000
 def SIZE : Nat := 0x12000000
 /-- V + ..: 0 the next record, 8 the program that runs, 216 the end of the records; from the registers of the entry: 16 what to add to a place here for its real address, 24 the boot services, 32 the gate, 40 the system table, 48 the firmware's CopyMem;
@@ -40,6 +41,7 @@ def boss := 15
 def flush := 17
 def glad := 18      -- cell 3 of sys: 0, the disk did it; 2, it did not
 def sad := 19
+def dead := 24
 def block := 20
 def ata := 21
 def scsi := 22
@@ -68,7 +70,7 @@ def start : List Ins := List.flatten [
   [.num 2 0x200000, .num 8 0, .ld 0 11 (0x1000 + 360)], gate 126, [.ld 1 11 112],
   real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121, [.ld 0 11 112, .lea 0 0 8], gate 127,      -- and `note` of ring.S sees the firmware's page tables
   -- how many ticks of the clock are 50 ms
-  clock 122, [.st 11 152 0, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 123, good, clock 124, [.ld 1 11 152, .sub 0 1, .num 3 (W + 0x1300000), .st 3 8 0, .ld 0 11 112, .st 3 16 0, .ld 0 11 16, .st 3 24 0],
+  clock 122, [.st 11 152 0, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 123, good, clock 124, [.ld 1 11 152, .sub 0 1, .num 3 (W + 0x1300000), .st 3 8 0, .ld 0 11 112, .st 3 16 0, .ld 0 11 16, .num 1 W, .add 0 1, .st 3 24 0],
   -- what ends a program of nano
   [.num 12 (RING + 0x3F00), .num 13 (W + 0x1370000), .num 14 64, .adr 10 125, .jmp move, .lab 125], vars,
   -- the disks: LocateHandleBuffer, then for each HandleProtocol
@@ -135,9 +137,9 @@ def base : List Ins := List.flatten [
   [.lab run, .cmpi 8 6, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
-  -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. An error of a disk stops the machine at 4; at 6, 14 and 15 it goes to cell 3, and the block is what the firmware has given of it, else zeros
+  -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and the block is what the firmware has given of it, else zeros
   [.lab load, .st 11 184 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], device, [.ld 0 3 16], gate 207,
-  [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 184, .cmpi 9 4, .jcc equal stop, .lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 184, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
+  [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 184, .cmpi 9 4, .jcc equal dead, .lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 184, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
   [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184, .ld 1 11 192, .ld 2 11 200], device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
   [.lab sad, .num 0 2, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
   flushes,
@@ -158,7 +160,7 @@ def base : List Ins := List.flatten [
   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
   [.lab 220, .cmpi 14 0, .jcc equal 221, .ldb 0 12 0, .stb 13 0 0, .lea 12 12 1, .lea 13 13 1, .num 0 1, .sub 14 0, .jmp 220, .lab 221, .jr 10],
   -- something is not as it must be: a word on the screen, and no more
-  [.lab stop], vars, real 2 WORD, [.ld 1 11 88, .ld 0 11 80], gate 222, [.lab 223, .jmp 223]]
+  [.lab dead], vars, real 2 DEAD, [.jmp 234, .lab stop], vars, real 2 WORD, [.lab 234, .ld 1 11 88, .ld 0 11 80], gate 222, [.lab 223, .jmp 223]]
 /-- the programs, in the order of sys.lean's numbers -/
 def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates"]
 def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
@@ -166,7 +168,7 @@ def up16 (n : Nat) : Nat := (n + 15) / 16 * 16
 def spots (a : Nat) : List (List UInt8) → List Nat | [] => [] | p :: ps => a :: spots (a + up16 p.length) ps
 /-- UEFI 2.10: the name of the protocol for disks; "STOP"; then the names for `flush`: a disk of virtio (OvmfPkg), DiskInfo (PI 1.8), device path, ATA pass-through, SCSI, USB -/
 def phrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [83, 0, 84, 0, 79, 0, 80, 0, 0, 0]) ++
-  [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75]
+  [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75] ++ "STOP: the disk does not answer".toList.flatMap (fun c => [c.toNat.toUInt8, 0]) ++ [0, 0]
 def image (ring : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
   pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ ps.flatMap fun p => pad (up16 p.length) p)))
 end Code

@@ -234,6 +234,7 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
         try:
             m.until("\n$ "); got = m.do("r:2 w:2 flushes")
             if got != want + "\n" and not (os.environ.get("BOARD") == "pc" and way == "ahci" and bug == "write" and got == "00000d\n"): bad.append((bug, got))      # pc: the firmware's driver for old IDE looks at the error too early, and says now and then that all is well
+            if bug == "write" and way == "usb": m.may_stop = True; m.send("flushes"); m.until("flushes"); m.send("\r"); m.until("STOP: the disk does not answer")      # the next command: the system itself cannot read its disk any more
             if bug: continue
             with open(log, "rb") as f:      # before QEMU ends: it flushes then, too
                 h = f.read(512); assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []

@@ -5,7 +5,7 @@ namespace Sys
 open Sandbox (Space Rights)
 /-- byte `k` of the tables of process `j`, to which `boxtables` said yes -/
 def Byte (R B j k : Nat) (b : UInt8) : Prop := ((tb R B j).length = 16384) ∧ (b = (tb R B j).getD k 0)
-/-- cells 7 and 8 tell where the memory is, and the first `n` page tables are there. `T`: what to add for a real address -/
+/-- cells 7 and 8 tell where the memory is, and the first `n` page tables are there. `T` is the real address, too -/
 def EQ (B T R n : Nat) (m : Mem) : Prop := (n8 m (CEL + 56) = B) ∧ (n8 m (CEL + 64) = T) ∧ (∀ (j k : Nat), j < n → k < 16384 → Byte R B j k (m (TAB j + k)))
 /-- a number of 4 bytes -/
 def p32 (b : List UInt8) (a : Nat) : Nat := (b.getD a 0).toNat + 256 * (b.getD (a + 1) 0).toNat + 65536 * (b.getD (a + 2) 0).toNat + 16777216 * (b.getD (a + 3) 0).toNat
@@ -78,20 +78,20 @@ theorem cell (G : Good E Z L D d s) (i : UInt64) (hi : i.toNat < 64) : (g s.next
   unfold g; rw [l8_look _ _ (by omega), e]; exact n8_congr fun j hj => by rw [G.cells _ (by omega)]; congr 1; omega
 /-- the state behind a question about process `i`: the answer is in the output area, if its length says so -/
 def Told (B R i : Nat) (m : Mem) : Prop := (n8 m (CEL + 88) = i) ∧ (n8 m (CEL + 8) = 16384 → ∀ (k : Nat), k < 16384 → Byte R B i k (m (0x200000 + k)))
-theorem asked_all (R B : Nat) (i : UInt64) (h7 : (g x 7).toNat = B) (h8 : (g x 8).toNat = T) (hR : R = (T + 0x8E000000) % 18446744073709551616) (hr : R + 0x12000000 < 18446744073709551616) (hi : i.toNat ≤ 3) (h : After o s (I E L D d Any)) :
+theorem asked_all (R B : Nat) (i : UInt64) (h7 : (g x 7).toNat = B) (h8 : (g x 8).toNat = T) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (hi : i.toNat ≤ 3) (h : After o s (I E L D d Any)) :
     After (tables x i o) s (fun t => (Good E True L D d t) ∧ (n8 t.mem (CEL + 32) = 1) ∧ (Told B R i.toNat t.mem)) := by
   let w := (pl R B i.toNat).write
-  have r : ∀ (a : UInt64) (v : Nat), a.toNat < 0x12000000 → v = R + a.toNat → (g x 8 + 0x8E000000 + a).toNat = v := by intro a v h1 h2; rw [UInt64.toNat_add, UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
+  have r : ∀ (a : UInt64) (v : Nat), a.toNat < 0x12000000 → v = R + a.toNat → (g x 8 + a).toNat = v := by intro a v h1 h2; rw [UInt64.toNat_add]; omega
   have m0 : (mEM x i).toNat = MEM i.toNat := by unfold MEM; num_
   have hm : MEM i.toNat ≤ 0xE000000 := by unfold MEM; omega
   have m1 : ∀ c : UInt64, c.toNat ≤ 0x1400000 → (mEM x i + c).toNat = MEM i.toNat + c.toNat := by intro c hc; rw [UInt64.toNat_add, m0]; omega
   have t0 : (tAB x i).toNat = TAB i.toNat := by unfold TAB; num_
   have ht : TAB i.toNat < 0x1350000 := by unfold TAB; omega
-  have a5 : (g x 8 + 0x8E000000 + mEM x i + 0x1400000).toNat = R + MEM i.toNat + 0x1400000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
-  have a4 : (g x 8 + 0x8E000000 + mEM x i + 0x400000).toNat = R + MEM i.toNat + 0x400000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
-  have a3 : (g x 8 + 0x8E000000 + mEM x i + 0x200000).toNat = R + MEM i.toNat + 0x200000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
-  have a2 : (g x 8 + 0x8E000000 + mEM x i).toNat = R + MEM i.toNat := r _ _ (by omega) (by rw [m0])
-  have a0 : (g x 8 + 0x8E000000 + tAB x i).toNat = R + TAB i.toNat := r _ _ (by omega) (by rw [t0])
+  have a5 : (g x 8 + mEM x i + 0x1400000).toNat = R + MEM i.toNat + 0x1400000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
+  have a4 : (g x 8 + mEM x i + 0x400000).toNat = R + MEM i.toNat + 0x400000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
+  have a3 : (g x 8 + mEM x i + 0x200000).toNat = R + MEM i.toNat + 0x200000 := by rw [UInt64.add_assoc]; exact r _ _ (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega) (by rw [m1 _ (by decide)]; simp only [UInt64.reduceToNat]; omega)
+  have a2 : (g x 8 + mEM x i).toNat = R + MEM i.toNat := r _ _ (by omega) (by rw [m0])
+  have a0 : (g x 8 + tAB x i).toNat = R + TAB i.toNat := r _ _ (by omega) (by rw [t0])
   have by8 : ∀ (n : Nat) (a : UInt64), (∀ j, j < 8 → w.getD (n + j) 0 = UInt8.ofNat (a.toNat / 256 ^ (7 - j))) → ∀ j, j < 8 → ((rev8 x a).toNat / 256 ^ j).toUInt8 = w.getD (n + j) 0 := fun n a h j hj => (rev8_byte x a j hj).trans (h j hj).symm
   have h0 : After o s (I E L D d (Asked w 0)) := weak h fun _ _ t ht => absurd ht (by omega)
   have k := piece (x := x) (a := 48) (v := 5632) 48 (by omega) rfl (fun j hj => by

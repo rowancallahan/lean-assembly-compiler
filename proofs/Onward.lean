@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Told
 /-! # From the start through every round
-`Stage`: what holds between two rounds: first the page tables come, then our disk is found, then its limits are read, then commands run for ever. `onward`: every round leads from a stage to a stage. `never`, `limits_hold`: what that means for the disks. The only assumption is `Obey` (Rounds.lean). -/
+`Stage`: what holds between two rounds: first the page tables come, then our disk is found, then its limits are read, then commands run for ever. `onward`: every round leads from a stage to a stage. `never`: what that means for the disks; over restarts and power cuts: `limits_hold` in Cut.lean. The only assumption is `Obey` (Rounds.lean). -/
 namespace Sys
 open Sandbox (Space Rights)
 section
@@ -45,7 +45,7 @@ theorem kept_table {i : UInt64} (hi : i.toNat ≤ 3) (G : Good (EQ B T R i.toNat
   · by_cases e : j = i.toNat
     · subst e; have q := k.2 h1 n hn; exact ⟨q.1, (g4 n hn).trans q.2⟩
     · rw [g3 _ (by unfold TAB; omega)]; exact c j n (by omega) hn
-theorem made_stage {i : Nat} (hR : R = (T + 0x8E000000) % 18446744073709551616) (hr : R + 0x12000000 < 18446744073709551616) (hi : i ≤ 3) (G : Good (EQ B T R i) True NO D d s) (k : Told B R i s.mem) : After (made s.next []) s (Stage B T R D) := by
+theorem made_stage {i : Nat} (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (hi : i ≤ 3) (G : Good (EQ B T R i) True NO D d s) (k : Told B R i s.mem) : After (made s.next []) s (Stage B T R D) := by
   have e : (g s.next 11).toNat = i := (cell G 11 (by decide)).trans k.1
   subst e; have c1 := cell G 1 (by decide)
   unfold made; dsimp only; split
@@ -185,6 +185,16 @@ theorem ite_e {a b : List UInt8} {c : Prop} [Decidable c] {Q : List UInt8 → Pr
   split
   · rename_i e; exact h e
   · exact k
+/-- what `sys` sees at 704, when a process has asked: its table, within the limits -/
+theorem row_of (G : Good E Z L D d s) (h14 : (g s.next 14).toNat ≤ 3) : (n8 s.mem (CEL + 32) = 8 ∨ n8 s.mem (CEL + 32) = 12 ∨ n8 s.mem (CEL + 32) = 10) → (((l8 s.next 704).toNat ≤ 8) ∧ ((l8 s.next 712).toNat ≤ 8)) ∧ ((rights' s.next).within L) := by
+  have c14 : (g s.next 14).toNat = n8 s.mem (CEL + 112) := cell G 14 (by decide)
+  intro f; have sh : ∀ j, j < 272 → look s.next (704 + j) = s.mem (ROW (g s.next 14).toNat + j) := by
+    intro j hj; have := G.shown (192 + j) (by unfold shows; rcases f with f | f | f <;> rw [f] <;> simp <;> omega)
+    rw [show 704 + j = 512 + (192 + j) by omega, this, c14]; congr 1; unfold ROW shows; rcases f with f | f | f <;> rw [f] <;> simp <;> omega
+  obtain ⟨r1, r2⟩ := G.inv.rows _ (show (g s.next 14).toNat < 4 by omega); obtain ⟨e, f'⟩ := from_input (m := look s.next) (x := s.next) (a := 704) (b := 704) (fun _ _ => rfl) ((table_congr (fun i hi => (sh i hi).symm) r1).2)
+  have q1 := l8_look s.next 704 (by decide); have q2 := l8_look s.next 712 (by decide); have n1 : (l8 s.next 704).toNat ≤ 8 := by rw [q1]; exact f'.1
+  have n2 : (l8 s.next 712).toNat ≤ 8 := by rw [q2]; exact f'.2
+  refine ⟨⟨n1, n2⟩, ?_⟩; have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1; unfold rights'; rw [t]; have := (table_congr (fun i hi => (sh i hi).symm) r1).1; exact this ▸ r2
 /-- while commands run: everything stays -/
 theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (G : Good E False L D d s) : After (m s.next) s (Good E False L D d) := by
   have c14 : (g s.next 14).toNat = n8 s.mem (CEL + 112) := cell G 14 (by decide)
@@ -195,14 +205,7 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   have w : After [] s (I E L D d (who (g s.next 14))) := after_nil ⟨G.inv, c14.symm⟩
   have a : After [] s (I E L D d Any) := any w
   have ph : ∀ f : UInt64, (g s.next 4 == f) = true → n8 s.mem (CEL + 32) = f.toNat := by intro f e; rw [← c4, beq_iff_eq.1 e]
-  have row : (n8 s.mem (CEL + 32) = 8 ∨ n8 s.mem (CEL + 32) = 12 ∨ n8 s.mem (CEL + 32) = 10) → (((l8 s.next 704).toNat ≤ 8) ∧ ((l8 s.next 712).toNat ≤ 8)) ∧ ((rights' s.next).within L) := by
-    intro f; have sh : ∀ j, j < 272 → look s.next (704 + j) = s.mem (ROW (g s.next 14).toNat + j) := by
-      intro j hj; have := G.shown (192 + j) (by unfold shows; rcases f with f | f | f <;> rw [f] <;> simp <;> omega)
-      rw [show 704 + j = 512 + (192 + j) by omega, this, c14]; congr 1; unfold ROW shows; rcases f with f | f | f <;> rw [f] <;> simp <;> omega
-    obtain ⟨r1, r2⟩ := G.inv.rows _ (show (g s.next 14).toNat < 4 by omega); obtain ⟨e, f'⟩ := from_input (m := look s.next) (x := s.next) (a := 704) (b := 704) (fun _ _ => rfl) ((table_congr (fun i hi => (sh i hi).symm) r1).2)
-    have q1 := l8_look s.next 704 (by decide); have q2 := l8_look s.next 712 (by decide); have n1 : (l8 s.next 704).toNat ≤ 8 := by rw [q1]; exact f'.1
-    have n2 : (l8 s.next 712).toNat ≤ 8 := by rw [q2]; exact f'.2
-    refine ⟨⟨n1, n2⟩, ?_⟩; have t := (table_look s.next 704 712 720 848 rfl rfl rfl (by decide) n1 n2).1; unfold rights'; rw [t]; have := (table_congr (fun i hi => (sh i hi).symm) r1).1; exact this ▸ r2
+  have row := row_of G h14
   let F : List UInt8 → Prop := fun o => After o s (Good E False L D d)
   have none' : ∀ f : UInt64, (g s.next 4 == f) = true → starting f.toNat → False := fun f e h => G.early (by rw [ph f e]; exact h)
   show F (m s.next); delta m; extract_lets f0
@@ -264,7 +267,7 @@ theorem m_14 {x : List UInt8} (h : (g x 4).toNat = ((14 : UInt64)).toNat) : m x 
 theorem m_16 {x : List UInt8} (h : (g x 4).toNat = ((16 : UInt64)).toNat) : m x = disk x (g x 11) [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((16 : UInt64) == 8) = true by decide), if_neg (show ¬ ((16 : UInt64) == 11) = true by decide), if_neg (show ¬ ((16 : UInt64) == 12) = true by decide), if_neg (show ¬ ((16 : UInt64) == 10) = true by decide), if_neg (show ¬ ((16 : UInt64) == 3) = true by decide), if_neg (show ¬ ((16 : UInt64) == 4) = true by decide), if_neg (show ¬ ((16 : UInt64) == 6) = true by decide), if_neg (show ¬ ((16 : UInt64) == 5) = true by decide), if_neg (show ¬ ((16 : UInt64) == 7) = true by decide), if_neg (show ¬ ((16 : UInt64) == 9) = true by decide), if_neg (show ¬ ((16 : UInt64) == 0) = true by decide), if_neg (show ¬ ((16 : UInt64) == 15) = true by decide), if_neg (show ¬ ((16 : UInt64) == 1) = true by decide), if_neg (show ¬ ((16 : UInt64) == 2) = true by decide), if_neg (show ¬ ((16 : UInt64) == 13) = true by decide), if_neg (show ¬ ((16 : UInt64) == 14) = true by decide), if_pos (show ((16 : UInt64) == 16) = true by decide)]
 theorem m_18 {x : List UInt8} (h : (g x 4).toNat = ((18 : UInt64)).toNat) : m x = limits x [] := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((18 : UInt64) == 8) = true by decide), if_neg (show ¬ ((18 : UInt64) == 11) = true by decide), if_neg (show ¬ ((18 : UInt64) == 12) = true by decide), if_neg (show ¬ ((18 : UInt64) == 10) = true by decide), if_neg (show ¬ ((18 : UInt64) == 3) = true by decide), if_neg (show ¬ ((18 : UInt64) == 4) = true by decide), if_neg (show ¬ ((18 : UInt64) == 6) = true by decide), if_neg (show ¬ ((18 : UInt64) == 5) = true by decide), if_neg (show ¬ ((18 : UInt64) == 7) = true by decide), if_neg (show ¬ ((18 : UInt64) == 9) = true by decide), if_neg (show ¬ ((18 : UInt64) == 0) = true by decide), if_neg (show ¬ ((18 : UInt64) == 15) = true by decide), if_neg (show ¬ ((18 : UInt64) == 1) = true by decide), if_neg (show ¬ ((18 : UInt64) == 2) = true by decide), if_neg (show ¬ ((18 : UInt64) == 13) = true by decide), if_neg (show ¬ ((18 : UInt64) == 14) = true by decide), if_neg (show ¬ ((18 : UInt64) == 16) = true by decide), if_pos (show ((18 : UInt64) == 18) = true by decide)]
 /-- **every round leads from a stage to a stage** -/
-theorem onward (hR : R = (T + 0x8E000000) % 18446744073709551616) (hr : R + 0x12000000 < 18446744073709551616) (h : Stage B T R D s) : After (m s.next) s (Stage B T R D) := by
+theorem onward (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (h : Stage B T R D s) : After (m s.next) s (Stage B T R D) := by
   have c4 : ∀ {E Z L d}, Good E Z L D d s → (g s.next 4).toNat = n8 s.mem (CEL + 32) := fun G => cell G 4 (by decide)
   cases h with
   | begins G f hB hT => rw [m_0 ((c4 G).trans f)]; exact zero_stage G hB hT
@@ -283,8 +286,8 @@ end
 inductive Rounds : State → State → Prop where
   | none (s) : Rounds s s
   | more {s t u} : Rounds s t → Round t u → Rounds s u
-/-- the real address of the memory of `sys`, from the number that the base gives -/
-def Real (s : State) : Nat := (n8 s.mem 0x1300018 + 0x8E000000) % 18446744073709551616
+/-- the real address of the memory of `sys`, as the base gives it -/
+def Real (s : State) : Nat := n8 s.mem 0x1300018
 /-- how the base starts `sys`: the cells and the tables of rights are zero, and so is the input; the memory does not go over the end of the addresses -/
 def Start (s : State) : Prop := (∀ (i : Nat), (0x1200000 ≤ i ∧ i < 0x1200200) ∨ ((Kept i) ∧ (¬ Extra i)) → s.mem i = 0) ∧ (∀ (i : Nat), look s.next i = 0) ∧ (Real s + 0x12000000 < 18446744073709551616)
 theorem start_good {s : State} (h : Start s) : Good (fun _ => True) True NO s.disk 0 s := by
@@ -320,17 +323,4 @@ theorem never {s t : State} (h : Rounds s t) (b : Start s) (e c : Nat) : (t.disk
     by_cases q : e = d % 4294967296 ∧ Sandbox.may L.write c
     · obtain ⟨q1, q2⟩ := q; subst q1; exact Or.inr ⟨o, by rw [← l]; exact q2, w c q2⟩
     · exact Or.inl (G.inv.disk e c (by by_cases r : e = d % 4294967296; exact Or.inr fun h => q ⟨r, h⟩; exact Or.inl r))
-/-- any number of starts, each with any number of rounds; between two of them nobody else changes a disk -/
-inductive Lives (D : Nat → Nat → List UInt8) : (Nat → Nat → List UInt8) → Prop where
-  | none : Lives D D
-  | more {s t} : Lives D s.disk → Start s → Rounds s t → Lives D t.disk
-/-- **The limits hold over any number of starts**: blocks 0 and 1 of a disk never change, so what it allows never changes either. -/
-theorem limits_hold {D D' : Nat → Nat → List UInt8} (h : Lives D D') (e c : Nat) : (D' e c = D e c) ∨ (Allowed (D e 0) (D e 1) c) := by
-  induction h generalizing c with
-  | none => exact Or.inl rfl
-  | @more s t _ b r ih =>
-    have low : ∀ c, c < 2 → s.disk e c = D e c := fun c hc => (ih c).resolve_right fun ⟨o, _, w⟩ => by have := o.2.2; unfold behind at w; omega
-    rcases never r b e c with q | q
-    · rw [q]; exact ih c
-    · rw [low 0 (by omega), low 1 (by omega)] at q; exact Or.inr q
 end Sys

@@ -18,7 +18,7 @@ def places():      # every instruction from `enter` to `iretq`, from `trap` to t
     l = subprocess.run(["objdump", "-d", "-M", "intel", O + "/s/ring.o"], check=True, capture_output=True, text=True).stdout.split("\n"); on = False; r = []
     for x in l:
         if m := re.match(r"[0-9a-f]+ <(\w+)>:", x): on = m[1] in ("enter", "trap")
-        elif on and (m := re.match(r"\s*([0-9a-f]+):\s+(?:[0-9a-f]{2} )+\s*(\S.*)", x)): r.append((int(m[1], 16), re.sub(r"\s+", " ", m[2])))
+        elif on and (m := re.match(r"\s*([0-9a-f]+):\s+(?:[0-9a-f]{2} )+\s*(\S.*)", x)): r.append((int(m[1], 16), re.sub(r"\s+", " ", m[2]))); on = r[-1][1] != "jmp r15"      # behind it only what fills up
     assert sum("iretq" in t for _, t in r) == 2; return r
 def boss(img):      # where it lies: the one page of ring 0 while ring 3 runs
     m = Machine(img)

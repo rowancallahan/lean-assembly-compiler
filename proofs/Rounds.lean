@@ -28,7 +28,7 @@ def pl (R B j : Nat) : Box.Places := ⟨R + TAB j, B, R + MEM j, R + MEM j + 0x2
 @[irreducible] def tb (R B j : Nat) : List UInt8 := Box.m (pl R B j).write
 theorem tb_eq (R B j : Nat) : tb R B j = Box.m (pl R B j).write := by unfold tb; rfl
 /-- the real address of the memory of `sys`, from cell 8 -/
-def real (m : Mem) : Nat := (n8 m (CEL + 64) + 0x8E000000) % 18446744073709551616
+def real (m : Mem) : Nat := n8 m (CEL + 64)
 /-- `boxtables` said yes to the places of process j, and its page tables lie where they must, for the memory that the cells 7 and 8 name -/
 def Right (m : Mem) (j : Nat) : Prop := (real m + 0x12000000 < 18446744073709551616) ∧ ((tb (real m) (n8 m (CEL + 56)) j).length = 16384) ∧ (∀ (k : Nat), k < 16384 → m (TAB j + k) = (tb (real m) (n8 m (CEL + 56)) j).getD k 0)
 /-- what record a b c of kind k may do; kinds that are not here stop the machine -/
