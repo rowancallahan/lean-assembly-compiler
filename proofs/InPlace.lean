@@ -52,16 +52,17 @@ theorem Here.in_place (H : Here n D V d t mine l) (W : Found D V mine a X Y p) (
     · exact sg.2.1.1 m
   have := rows_change (row D) (row (set D p.1 (switched D p qs new))) (X := X) (Y := Y) (p := p) W.before (fun q m => rq q (by rw [W.places]; simp at m ⊢; grind) (pn q m)) W.live (by rw [rp]; exact lv)
   unfold ends; rw [W.places]; rw [rp] at this; exact this
-theorem Here.parts (H : Here n D V d t mine l) {P old Q} (e : (ends D V mine).filter counts = P ++ old ++ Q) : ∃ fO kO lO, old.mapM (own D V) = some fO ∧ Kin D V (subs old) kO lO ∧ (fO.flatten ++ lO).Nodup ∧ fO.flatten ++ lO ⊆ l := by
+theorem Here.parts (H : Here n D V d t mine l) {P old Q} (e : (ends D V mine).filter counts = P ++ old ++ Q) : ∃ fO kO lO, old.mapM (own D V) = some fO ∧ Kin D V (subs old) kO lO ∧ (fO.flatten ++ lO).Nodup ∧ fO.flatten ++ lO ⊆ l ∧ ∀ c ∈ fO.flatten ++ lO, c ∉ mine := by
   obtain ⟨_, _, files, kk, lk, _, s, g1, g2, rfl⟩ := H.at
   rw [e] at g1 g2; rw [subs_append, subs_append] at g2
   obtain ⟨x, fQ, x1, x2, rfl⟩ := (mapM_append _ _ _ _).1 g1
   obtain ⟨fP, y, y1, y2, rfl⟩ := (mapM_append _ _ _ _).1 x1
   obtain ⟨_, _, _, _, z1, _, rfl, rfl⟩ := Kin.split _ g2
   obtain ⟨_, _, _, _, _, u2, rfl, rfl⟩ := Kin.split _ z1
-  refine ⟨y, _, _, y2, u2, List.nodup_iff_count.2 fun a => ?_, fun a m => s.subset (by simp only [List.flatten_append, List.mem_append] at m ⊢; grind)⟩
-  have cnt := List.nodup_iff_count.1 (H.single.sublist s) a
-  simp only [List.count_append, List.flatten_append] at cnt ⊢; omega
+  refine ⟨y, _, _, y2, u2, List.nodup_iff_count.2 fun a => ?_, fun a m => s.subset (by simp only [List.flatten_append, List.mem_append] at m ⊢; grind), fun a m q => ?_⟩
+  all_goals have cnt := List.nodup_iff_count.1 (H.single.sublist s) a
+  · simp only [List.count_append, List.flatten_append] at cnt ⊢; omega
+  · have := List.count_pos_iff.2 m; have := List.count_pos_iff.2 q; simp only [List.count_append, List.flatten_append] at *; omega
 theorem alone {P Q : List (List UInt8)} {e : List UInt8} (h : those a (P ++ [e] ++ Q) = [e]) (n : e.take 11 = a) : those a P = [] ∧ those a Q = [] := by
   rw [those_append, those_append, show those a [e] = [e] by simp [those, n]] at h
   have := congrArg List.length h; simp only [List.length_append, List.length_singleton] at this

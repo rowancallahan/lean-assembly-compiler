@@ -78,7 +78,7 @@ theorem Here.remove (H : Here n D V d t mine l) {s : Slot} (W : Found D V mine a
   have sub : fO.flatten ++ lO ⊆ l := by
     have := H.in_place W ha (qs := []) (new := [0xE5]) (fun _ m => by simp at m) (fun _ m => by simp at m) (by simp) (gone_kind (by rw [H.row_len W.at_p]; omega)).1
     obtain ⟨_, P, Q, e, _⟩ := this; rw [List.filter_cons_of_pos (counts_of W.listed (W.name ▸ ha))] at e
-    obtain ⟨_, _, _, o1', o2', _, s⟩ := H.parts e
+    obtain ⟨_, _, _, o1', o2', _, s, _⟩ := H.parts e
     have := o1.symm.trans o1'; injection this with e; subst e; obtain ⟨rfl, rfl⟩ := o2.det o2'; exact s
   have K : ∀ c ∈ l, Keep D (carry D (unknown D V)) V c := H.idle_keep I (carry_part D _)
   have gk := gone_kind (e := row D (s.sector, s.at')) (by rw [H.row_len W.at_p]; omega)
@@ -102,6 +102,72 @@ theorem Here.remove (H : Here n D V d t mine l) {s : Slot} (W : Found D V mine a
     obtain ⟨T, _, H', _⟩ := H2.cleaned W.places bf2 (fo2 ps f1) (E := D) (g := table D V (old.map (·, 0)))
       (table_idle H2.fits ok2 z0 H.full (fun c m => ((S3 c (ok2 c m)).trans (S1 c (hl2 c m).1)).symm) ko) (table_good H2.fits H.full z0 fun x m => (ko x m).1)
       (fun k ne ⟨q, q1, q2⟩ => by unfold set; rw [if_neg ne, ← q2]; exact (S2 q (by rw [W.places]; simp [q1])).symm) P'
+    exact ⟨T, H'.sound⟩
+/-! ## Another name -/
+theorem those_mid {a : Name} {P es Q : List (List UInt8)} (h : those a P = []) (h' : those a Q = []) : those a (P ++ es ++ Q) = those a es := by rw [those_append, those_append, h, h']; simp
+theorem those_one {a : Name} {e : List UInt8} (h : e.take 11 = a) : those a [e] = [e] := by simp [those, h]
+theorem prefix_len {d r : Path} {a : Name} (h : d ++ [a] <+: r) : ∃ s, r = d ++ a :: s := by obtain ⟨s, rfl⟩ := h; exact ⟨s, by simp⟩
+/-- **An entry gets a free name**, a file or a directory with all that is below it -/
+theorem Here.rename (H : Here n D V d t mine l) {s : Slot} (W : Found D V mine a X Y (s.sector, s.at')) (ha : a ∉ dots) (U : those a ((ends D V mine).filter counts) = [row D (s.sector, s.at')]) {ps} (f : Fore D X ps)
+    {b : Name} (fb : fineB b = true) (free : those b ((ends D V mine).filter counts) = []) : Safe n D V [(without D s ps b).1, (without D s ps b).2] (Op.after (Files.tree D) (.rename (d ++ [a]) (d ++ [b]))) := by
+  rw [without_eq]; dsimp only
+  generalize hp : (s.sector, s.at') = p at *
+  have ps1 : s.sector = p.1 := by rw [← hp]
+  rw [ps1]
+  have l32 := H.row_len W.at_p; have lb := fine_len fb; have db := fine_dots fb
+  obtain ⟨k1, k2, k3, k4, k5, k6⟩ := named_kind l32 fb
+  have cn : [patch (row D p) 0 b].filter counts = [patch (row D p) 0 b] := by rw [List.filter_cons_of_pos (counts_of (k2 W.listed) (by rw [k4]; exact db))]; rfl
+  have f' := f.sub (qs := ps.filter (·.sector = p.1)) fun _ m => (List.mem_filter.1 m).1
+  have hs : ∀ x ∈ ps.filter (·.sector = p.1), x.sector = p.1 := fun _ m => by simpa using (List.mem_filter.1 m).2
+  obtain ⟨_, P', Q', e, _⟩ := H.in_place W ha f' hs (by omega : b.length ≤ 32) k1
+  rw [List.filter_cons_of_pos (counts_of W.listed (W.name ▸ ha))] at e
+  change _ = P' ++ [row D p] ++ Q' at e
+  obtain ⟨fO, kO, lO, o1, o2, sg, sub, dis⟩ := H.parts e
+  have ow : own D V (patch (row D p) 0 b) = own D V (row D p) := by unfold own; simp only [k3, k5, k6]
+  have sb : subs [patch (row D p) 0 b] = subs [row D p] := by
+    unfold subs; by_cases q : isDir (row D p)
+    · rw [List.filter_cons_of_pos (by simpa using k3.2 q), List.filter_cons_of_pos (by simpa using q)]; simp [k5]
+    · rw [List.filter_cons_of_neg (by simpa using fun g => q (k3.1 g)), List.filter_cons_of_neg (by simpa using q)]
+  have n1 : [patch (row D p) 0 b].mapM (own D V) = some fO := by rw [← o1]; simp [ow]
+  obtain ⟨⟨l2, H2, m2, L⟩, bf2, fo2, P, Q, u1, u2, e1, e2⟩ := H.replace W ha U f' hs (by omega : b.length ≤ 32) k1 o1 o2 (by rw [cn]; exact n1) (by rw [cn, sb]; exact o2) sg (fun _ m => .inl m) (ns := [a, b]) (by simp) (by rw [cn]; simp [k4])
+  have S4 := (H.sector W.at_p (H.switched_len W f' (by omega : b.length ≤ 32))).2.2.2
+  have z2 : ∀ k, k ≠ p.1 → D k = set D p.1 (switched D p (ps.filter (·.sector = p.1)) b) k := fun k ne => by unfold set; rw [if_neg ne]
+  generalize hD2 : set D p.1 (switched D p (ps.filter (·.sector = p.1)) b) = D2 at H2 bf2 fo2 L e2 S4 z2
+  have Kp : ∀ c ∈ fO.flatten ++ lO, Keep D D2 V c := fun c m => S4 c (H.busy c (sub m)).1 (dis c m)
+  have ab : a ≠ b := by rintro rfl; rw [U] at free; cases free
+  refine .last H.sound ?_ fun D' P' => ?_
+  · rw [hD2]; funext r; unfold Op.after; dsimp only
+    rw [e1, those_append, those_append] at free
+    have fr : those b P = [] ∧ those b Q = [] := by
+      have := congrArg List.length free; simp only [List.length_append, List.length_nil] at this
+      exact ⟨List.length_eq_zero_iff.1 (by omega), List.length_eq_zero_iff.1 (by omega)⟩
+    by_cases h : d <+: r
+    · obtain ⟨r, rfl⟩ := h; cases r with
+      | nil => rw [List.append_nil, if_neg, if_neg, H.tree_dir, H2.tree_dir] <;> intro h <;> have := h.length_le <;> rw [List.length_append, List.length_singleton] at this <;> omega
+      | cons c r =>
+        by_cases cb : c = b
+        · subst cb
+          have dr : d ++ [a] ++ (d ++ c :: r).drop (d ++ [c]).length = d ++ a :: r := by rw [show d ++ c :: r = (d ++ [c]) ++ r by simp, List.drop_left]; simp
+          rw [if_pos ⟨r, by simp⟩, dr, H.tree_name ha U, H2.tree_name db (es := [patch (row D p) 0 c]) (by rw [e2, cn, those_mid fr.1 fr.2, those_one k4])]
+          congr 1; simp only [k3, k5]
+          have t1 : ∀ g : isDir (row D p), look D2 V r (cluster (row D p)) = look D V r (cluster (row D p)) := fun g => by
+            have : subs [row D p] = [cluster (row D p)] := by unfold subs; rw [List.filter_cons_of_pos (by simpa using g)]; rfl
+            rw [this] at o2; exact look_same r o2 fun x m => Kp x (by simp [m])
+          have t2 : body D2 V (patch (row D p) 0 c) = body D V (row D p) := by
+            obtain ⟨g, g1, g2⟩ := mapM_mem _ _ _ o1 (row D p) (by simp)
+            have : body D V (patch (row D p) 0 c) = body D V (row D p) := by unfold body; rw [ow, k6]
+            rw [← this]; exact body_same (ow.trans g2) fun x m => Kp x (List.mem_append_left _ (List.mem_flatten.2 ⟨g, g1, m⟩))
+          by_cases g : isDir (row D p)
+          · simp only [if_pos g, t1 g]
+          · simp only [if_neg g, t2]
+        · rw [if_neg (fun h => by obtain ⟨s, e⟩ := prefix_len h; simp at e; exact cb e.1)]
+          by_cases ca : c = a
+          · subst ca; rw [if_pos ⟨r, by simp⟩, H2.tree_name ha (es := []) (by rw [e2, cn, those_mid u1 u2, those_none (by simpa [k4] using Ne.symm ab)])]; simp
+          · rw [if_neg (fun h => by obtain ⟨s, e⟩ := prefix_len h; simp at e; exact ca e.1)]
+            exact L _ (.inr ⟨c, r, rfl, by simp [ca, cb]⟩)
+    · rw [if_neg (fun g => h ((List.prefix_append _ _).trans g)), if_neg (fun g => h ((List.prefix_append _ _).trans g))]; exact L _ (.inl h)
+  · rw [hD2] at P' ⊢
+    obtain ⟨T, _, H', _⟩ := H2.cleaned W.places bf2 (fo2 ps f) (E := D) (g := []) (by simp) .nil (fun k ne _ => z2 k ne) P'
     exact ⟨T, H'.sound⟩
 end
 end Files
