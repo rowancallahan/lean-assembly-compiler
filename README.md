@@ -26,6 +26,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/fuzz.py OUT LEAN 1000           # the programs against the specification, run by Lean; two of three sessions are hostile
     test/listing.py OUT 1000             # `ls` and `cat` on damaged and hostile disks, against a second reading of FAT32
     test/disks.py OUT LEAN 1000          # sessions on up to three bad disks: that second reading says what is there, the specification what is shown
+    test/stops.py OUT                    # records just outside the bounds, made by hand: the base must stop
     test/slow.py OUT                     # disks made to cost time, or to stop the machine
     test/qemu.py OUT LEAN 10             # the real thing: keys in, picture read back
     test/big.py OUT LEAN ../nano         # the same on screens of 3840 x 2160 and 1920 x 1200

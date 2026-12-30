@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """gate.py OUTDIR NANO: does the gate of entry.S do what is assumed of it, and do the functions of the firmware that base.lean calls through it?
 The machine of QEMU is stopped each time the base calls the gate, when the function begins, and when the gate comes back; registers, all 64 MiB of the window that are in use, the screen's memory and the disk are compared with the contract: what the function gets, and that nothing else than its result has changed. Needs start.py's things, built with MAIN=entry.S. UNPROVEN test glue."""
-import os, re, sys, threading
+import os, re, sys, threading, time
 O = os.path.abspath(sys.argv[1]); sys.path.insert(0, os.path.abspath(sys.argv[2]) + "/Testing/programs/drivers")
 from vm import VM, keys
 from gdb import Debugger
@@ -15,6 +15,10 @@ def real(a, n): f = m.d + "/mem"; m.do("pmemsave", val=a, size=n, filename=f); r
 def state(): x = d.monitor("info registers"); return int(re.search(r"CR3=(\w+)", x)[1], 16), int(re.search(r"RFL=(\w+)", x)[1], 16) >> 9 & 1      # its tables; are interrupts on?
 def to(a): d.ok(b"Z1,%x,1" % a); d.go(); r = d.regs(); assert r[16] == a, (hex(a), hex(r[16])); d.ok(b"z1,%x,1" % a); return r
 KEYS = "cat ok.txt\nfind | sort\n "
+def press(n):      # QEMU throws away a key that is sent while its debugger has stopped the machine; so the last one is let go again first
+    while not m.do("query-status")["running"]: time.sleep(.001)
+    if n > 1: [m.down(k, False) for k in keys(KEYS[n - 2])]
+    m.key(keys(KEYS[n - 1]))
 try:
     d.ask(b"?"); to(WINDOW); image = open(O + "/gen/small/image", "rb").read(); assert d.read(WINDOW, 0x3000) == image[:0x3000]
     add, boot, gate, system, copy = (int.from_bytes(d.read(V + k, 8), "little") for k in (16, 24, 32, 40, 48)); mem = WINDOW + add & (1 << 64) - 1; first = real(mem, USED)
@@ -31,7 +35,7 @@ try:
         if look:
             e = to(f); theirs, on = state(); assert on and theirs != ours and (e[2], e[3], e[8], e[9]) == a[:4] and e[7] % 16 == 8, "the function starts as the firmware wants it"
             assert int.from_bytes(d.read(e[7] + 40, 8), "little") == a[4], "its fifth argument"
-        if name == "WaitForEvent": threading.Timer(.3, lambda: m.key(keys(KEYS[n - 1]))).start()      # one key each time the base waits for one
+        if name == "WaitForEvent": threading.Timer(.3, press, [n]).start()      # one key each time the base waits for one
         e = to(back); assert e[15] == back
         if look:
             assert state() == (ours, 0); after = real(mem, USED); ok = e[0] == 0

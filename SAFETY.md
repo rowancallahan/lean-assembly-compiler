@@ -62,7 +62,7 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 | `list` or `tree` gives up | **no, for all disks** (`Entries.Long.m_len` and `Tree.Long.m_len`, `proofs/Lengths.lean`; `finding_ends`, `proofs/Below.lean`); it would not stop the machine |
 | `fat`, `dir`, `path` or `once` gives up | **no, for all disks** (`fat'` and so on in `Ours`, proved in `code/x86.sh`); it would not stop the machine |
 | a tool gives up | yes, when its output is too long or `sort` gets too many lines. That does not stop the machine: a message |
-| a record of `drive` is out of bounds, or `drive` meets something that it does not expect | **no, for all disks and all keys** (`goes_on`) |
+| a record of `drive` is out of bounds, or `drive` meets something that it does not expect | **no, for all disks and all keys** (`goes_on`). That the base would stop is tested with records made by hand (`test/stops.py`) |
 
 **It goes on** (`goes_on`, `code/Image.lean`, for the bytes of the base on the model of x86-64; `always_waits`, `proofs/Whole.lean`, for the records). If none of the reasons above that belong to the start is there, then the machine reaches the first wait for a key, and after each key the next one, for the first 2^44 keys, whatever is on the disks and whatever is typed. So it neither stops nor runs in a circle for ever. Conditions:
 - the base starts as described (`Assumed`), so `entry.S` with its own `STOP: start` is before this theorem;
