@@ -26,11 +26,13 @@ theorem fitsR_eq {c s st a b d e w u} (S : State c s st) (no : Bool) (t1 : Str s
   refine Sim.ok rfl S2 ⟨g1.trans g2, ?_⟩
   cases (firstMatch p w 0).isSome <;> cases no <;> exact ⟨rfl, by decide, by decide⟩
 theorem rnames : ownVars[8]? = some (txt "RSTART") ∧ ownVars[9]? = some (txt "RLENGTH") ∧ txt "RSTART" ≠ txt "NF" ∧ txt "RLENGTH" ≠ txt "NF" := by decide
-theorem setVar_eq {c s st x y} (S : State c s st) (nx : ¬ x = txt "NF") : setVar x y st = .ok ((), { st with vars := store st.vars x y }) := by
+theorem not5 {c s st i x} (S : State c s st) (h : c.names[i]? = some x) (i0 : 0 < i) (i12 : i < 12) : s.at (12 + 3 * i) ≠ 5 := fun e => by
+  have := (S.arrays.kinds _ _ i0 h).1; rw [S.plain h i12, e] at this; exact absurd this (by decide)
+theorem setVar_eq {c s st x y i} (S : State c s st) (h : c.names[i]? = some x) (i12 : i < 12) (nx : ¬ x = txt "NF") : setVar x y st = .ok ((), { st with vars := store st.vars x y }) := by
   show (if x = txt "NF" then _ else (do if (look (← get).arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y }) : M Unit) st = _
   rw [if_neg nx]
   show (if (look st.arrays x).isSome then stop .program else modify fun s => { s with vars := store s.vars x y } : M Unit) st = _
-  rw [show look st.arrays x = none by rw [S.arrays]; rfl]; rfl
+  rw [S.plain h i12]; rfl
 theorem matchR_eq {c s st a b d e w u} (S : State c s st) (t1 : Str s.h a b w) (l1 : Live s a b) (t2 : Str s.h d e u) (l2 : Live s d e) :
     Sim c (matchR s a b d e) ((needed (awkPattern u) st).bind fun (p, st) =>
       let v : Int × Int := match firstMatch p w 0 with | some (i, j) => (i + 1, j - i) | none => (0, -1)
@@ -62,9 +64,9 @@ theorem matchR_eq {c s st a b d e w u} (S : State c s st) (t1 : Str s.h a b w) (
   have rn := rnames
   have n8 : c.names[(8 : UInt64).toNat]? = some (txt "RSTART") := by show c.names[8]? = _; rw [L1.names12 (by decide)]; exact rn.1
   have n9 : c.names[(9 : UInt64).toNat]? = some (txt "RLENGTH") := by show c.names[9]? = _; rw [L1.names12 (by decide)]; exact rn.2.1
-  obtain ⟨S3, g3⟩ := S2.setv (k := 2) (a := i) (b := 0) (y := .num v.1) n8 (by decide) ⟨rfl, nums.1⟩
-  obtain ⟨S4, g4⟩ := S3.setv (k := 2) (a := j) (b := 0) (y := .num v.2) n9 (by decide) ⟨rfl, nums.2⟩
-  rw [setVar_eq S2 rn.2.2.1]; dsimp only [Except.bind]; rw [setVar_eq S3 rn.2.2.2]; dsimp only [Except.bind]
+  obtain ⟨S3, g3⟩ := S2.setv (k := 2) (a := i) (b := 0) (y := .num v.1) n8 (by decide) ⟨rfl, nums.1⟩ (not5 S2 n8 (by decide) (by decide))
+  obtain ⟨S4, g4⟩ := S3.setv (k := 2) (a := j) (b := 0) (y := .num v.2) n9 (by decide) ⟨rfl, nums.2⟩ (not5 S3 n9 (by decide) (by decide))
+  rw [setVar_eq S2 n8 (by decide) rn.2.2.1]; dsimp only [Except.bind]; rw [setVar_eq S3 n9 (by decide) rn.2.2.2]; dsimp only [Except.bind]
   exact Sim.ok rfl S4 ⟨(((g1.trans g2).trans g3).trans g4), rfl, nums.1⟩
 /-! ### The new text -/
 theorem Keep.str2 {h h' : Buf} {a b : Nat} (k : Keep h h' a b) {i e l} (s : Str h i e l) (q : e.toNat ≤ a) : Str h' i e l := k.str s (.inl q)
@@ -284,8 +286,8 @@ theorem replaceFrom_le (P : Pat) (r w : Bytes) (all : Bool) (n : Nat) : ∀ a u,
 def putNew (all : Bool) (x : Left) (P : Pat) (r w : Bytes) (st : Awk) : Except Reason (Val × Awk) :=
   let (w', k) := replaceFrom P r w all (2 * w.length + 2) 0 false
   (if k ≠ 0 then x.set (.str w') st else .ok ((), st)).bind fun (_, st) => .ok (.num k, st)
-theorem subR_eq {c s st d e p q l i u r} {x : Left} (S : State c s st) (all : Bool) (hx : IsLeft c l i x) (t1 : Str s.h d e u) (l1 : Live s d e) (t2 : Str s.h p q r) (l2 : Live s p q) :
-    Sim c (subR s (if all then 1 else 0) d e p q l i) ((x.get st).bind fun (y, st) => (needed (awkPattern u) st).bind fun (P, st) => putNew all x P r y.text st) (Gives s) := by
+theorem subR_eq {c s st d e p q l i j u r} {x : Left} (S : State c s st) (all : Bool) (hx : IsLeft c s l i j x) (t1 : Str s.h d e u) (l1 : Live s d e) (t2 : Str s.h p q r) (l2 : Live s p q) :
+    Sim c (subR s (if all then 1 else 0) d e p q l i j) ((x.get st).bind fun (y, st) => (needed (awkPattern u) st).bind fun (P, st) => putNew all x P r y.text st) (Gives s) := by
   rw [subR]; dsimp only
   refine Sim.step (getL_eq S hx) fun y st1 _ _ S1 ⟨g1, V⟩ => ?_
   dsimp only
@@ -293,7 +295,7 @@ theorem subR_eq {c s st d e p q l i u r} {x : Left} (S : State c s st) (all : Bo
   rw [e1]
   refine Sim.step (asText_eq S1 V) fun w st2 e2 _ S2 ⟨g2, _, t3, l3⟩ => ?_
   cases e2
-  generalize asText (getL s l i).s (getL s l i).k (getL s l i).a (getL s l i).b = f at S2 g2 t3 l3 ⊢
+  generalize asText (getL s l i j).s (getL s l i j).k (getL s l i j).a (getL s l i j).b = f at S2 g2 t3 l3 ⊢
   have g12 := g1.trans g2
   dsimp only
   refine Sim.pat S2 (g12.keep.str t1 (.inl (l1.below S.laid))) (l1.grow g12) fun P _ S3 g3 sl => ?_
@@ -337,4 +339,4 @@ theorem subR_eq {c s st d e p q l i u r} {x : Left} (S : State c s st) (all : Bo
     have vl := S4.laid.vsize
     unfold Mem.p; rw [heapTo, at_set _ _ _ _ _ _ (by show 0 < z.b.length; exact Nat.lt_of_le_of_lt (Nat.zero_le _) vl)]; rfl
   have V5 : IsV (heapTo z.b z.h v.s.o z.t) 3 (v.s.at 0) z.t (.str o.1) := ⟨rfl, r1, .inr ⟨by rw [(g4.trans g5).lo]; exact hf.1, by rw [p5]; exact Nat.le_refl _⟩⟩
-  exact Sim.step (setL_eq S5 hx V5) fun _ st6 _ _ S6 g6 => Sim.ok rfl S6 ⟨g15.trans g6, rfl, kn⟩
+  exact Sim.step (setL_eq S5 (hx.grow S g15) V5) fun _ st6 _ _ S6 g6 => Sim.ok rfl S6 ⟨g15.trans g6, rfl, kn⟩

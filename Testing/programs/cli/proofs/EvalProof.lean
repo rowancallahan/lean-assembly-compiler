@@ -16,17 +16,6 @@ structure Evals (c : Ctx) (n : Nat) : Prop where
   pat : ∀ e k s st, State c s st → IsE c.names c.c c.t e k → Sim c (evalR n 6 k c.t s) (patAt' n e st) (fun s' _ a b o => ∃ w, o = awkPattern w ∧ Grow s s' ∧ Str s'.h a b w ∧ Live s' a b)
   stmt : ∀ x k s st, State c s st → IsS c.names c.c c.t x k → Sim c (evalR n 5 k c.t s) (exec n x st) (fun _ k _ _ f => k = f.code)
   block : ∀ l k s st, State c s st → IsB c.names c.c c.t l k → Sim c (evalR n 5 k c.t s) (exec n (.block l) st) (fun _ k _ _ f => k = f.code)
-theorem getV_fine (s k) : (getV s k).e = 0 := by rw [getV]; split; rfl; dsimp only; split <;> rfl
-theorem textV_any {c s st k x} (S : State c s st) (h : c.names[k.toNat]? = some x) : Sim c (textV s k) ((getVar x st).bind fun (y, st) => .ok (y.text, st)) (GivesT s) := by
-  have p := getV_eq S h
-  rw [getVar_eq S] at p ⊢
-  rw [textV]
-  rcases p with e | e | ⟨e1, S1, g, V⟩
-  · rw [getV_fine] at e; cases e
-  · rw [getV_fine] at e; cases e
-  · exact (asText_eq S1 V).mono fun x ⟨g2, r⟩ => ⟨g.trans g2, r⟩
-/-- the length of a text is a number -/
-theorem len_num {h a b w} (s : Str h a b w) (hh : h.length < 2 ^ 32) : IsNum (b - a) (w.length : Int) := by have := s.len; have := s.le; exact ⟨by omega, by omega⟩
 theorem truth_eq {s k a b x} {c : Ctx} (L : Laid c s) (V : IsV s k a b x) : IsV s 2 (isTrue1 s.h k a b) 0 (truth x.isTrue) := by rw [isTrue1_eq L V]; exact ⟨rfl, truth_num _⟩
 theorem not_eq {s k a b x} {c : Ctx} (L : Laid c s) (V : IsV s k a b x) : IsV s 2 (1 - isTrue1 s.h k a b) 0 (truth !x.isTrue) := by
   rw [isTrue1_eq L V]; cases x.isTrue <;> exact ⟨rfl, by decide, by decide⟩

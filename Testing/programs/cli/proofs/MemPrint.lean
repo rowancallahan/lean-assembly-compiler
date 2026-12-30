@@ -44,14 +44,15 @@ theorem outVal_eq {c s k a b x} (L : Laid c s) (V : (k = 0 ∧ x = .none) ∨ Is
     by_cases q : k' < 0
     · rw [if_pos (by simpa using q)] at sz ⊢; rw [if_pos q, outNum_eq 20 _ _ (lim _) (by decide), sz]; simp [put]
     · rw [if_neg (by simpa using q)] at sz ⊢; rw [if_neg q, outNum_eq 20 _ _ (lim _) (by decide), sz]
-theorem outName_eq {c s st} (S : State c s st) (i : UInt64) {x : Bytes} (i0 : 0 < i.toNat) (h : c.names[i.toNat]? = some x) (o : Bytes) : outName s.v s.h i o = o ++ (st.val x).text := by
+theorem outName_eq {c s st} (S : State c s st) (i : UInt64) {x : Bytes} (i0 : 0 < i.toNat) (h : c.names[i.toNat]? = some x) (i12 : i.toNat < 12) (o : Bytes) : outName s.v s.h i o = o ++ (st.val x).text := by
   have L := S.laid
   have few := names_few L; have kl := (L.name h).1
   have c0 := name_cell kl few.1 0 (by decide); have c1 := name_cell kl few.1 1 (by decide); have c2 := name_cell kl few.1 2 (by decide)
   rw [show i * 3 + 12 + 0 = i * 3 + 12 by simp] at c0
   rw [outName]
   rw [bget_at' s _ _ c0, bget_at' s _ _ c1, bget_at' s _ _ c2]
-  exact outVal_eq L (S.vars _ _ i0 h) o
+  have k5 : s.at (12 + 3 * i.toNat) ≠ 5 := fun e => by have := (S.arrays.kinds _ _ i0 h).1; rw [S.plain h i12, e] at this; exact absurd this (by decide)
+  exact outVal_eq L ((S.vars _ _ i0 h).imp (fun z => ⟨z.1.resolve_right k5, z.2⟩) id) o
 /-- values that wait: four numbers each, the last one says where the next one is -/
 def Wait (s : Mem) : List Val → UInt64 → Prop
   | [], j => j = 0
@@ -78,7 +79,7 @@ theorem outList_eq {c s st} (S : State c s st) (xs : List Val) : ∀ (n : Nat) (
     | nil => rw [if_pos (by simpa using (show bget s.h (j + 3) = 0 from h3))]; rfl
     | cons y ys =>
       rw [if_neg (by simp only [beq_iff_eq]; intro e; have := h3.1; rw [e] at this; exact absurd this (Nat.not_lt_zero _)), ih n _ _ h3 (by simpa using hn),
-        outName_eq S 4 (by decide) (by rw [S.laid.names12 (by decide)]; exact nm.1)]
+        outName_eq S 4 (by decide) (by rw [S.laid.names12 (by decide)]; exact nm.1) (by decide)]
       show _ = o ++ (x.text ++ _ ++ _); simp
 theorem Wait.length {s} : ∀ (xs : List Val) (j : UInt64), Wait s xs j → xs.length ≤ s.p
   | [], _, _ => Nat.zero_le _
@@ -114,7 +115,7 @@ theorem waitR_eq {c s st k a b x xs j} (S : State c s st) (V : IsV s k a b x) (W
   · show Wait _ xs (bget (bset _ _ _) _); rw [c3]; exact W.grow L g1
 /-- only the output changes -/
 theorem State.print {c s st} (S : State c s st) (o : Bytes) : State c { v := s.v, h := s.h, o := s.o ++ o } { st with out := st.out ++ o } :=
-  ⟨⟨S.laid.hsize, S.laid.cached, S.laid.few, S.laid.named, S.laid.low, S.laid.mid, S.laid.half, S.laid.flags, S.laid.consts, S.laid.zero⟩, S.vars, S.arrays, S.count, S.fields, S.line, by show s.o ++ o = st.out ++ o; rw [S.out], S.status, S.open'⟩
+  ⟨⟨S.laid.hsize, S.laid.cached, S.laid.few, S.laid.named, S.laid.low, S.laid.mid, S.laid.half, S.laid.flags, S.laid.consts, S.laid.zero⟩, S.vars, S.arrays.keep S.laid ⟨Keep.refl _ _ _, ⟨rfl, rfl, rfl⟩, Nat.le_refl _⟩ (fun _ _ _ => rfl), S.count, S.fields, S.line, by show s.o ++ o = st.out ++ o; rw [S.out], S.status, S.open'⟩
 theorem doneR_eq {c s st o o'} (S : State c s st) (e : o' = s.o ++ o) : Sim c (doneR s.v s.h o') (.ok ((), { st with out := st.out ++ o })) (fun _ k _ _ _ => k = 0) := by subst e; exact tidyUp_eq (S.print o)
 /-- only the exit status changes -/
 theorem State.exit {c s st a n} (S : State c s st) (h : IsNum a n) : State c (setCell s 6 (a % 256)) { st with status := (n % 256).natAbs } := by
@@ -126,7 +127,7 @@ theorem State.exit {c s st a n} (S : State c s st) (h : IsNum a n) : State c (se
   have p2 : (setCell s 6 (a % 256)).p = s.p := by unfold Mem.p; rw [A]; rfl
   have a6 : (a % 256).toNat = (n % 256).natAbs := by rw [UInt64.toNat_mod]; obtain ⟨h1, h2⟩ := h; simp only [UInt64.reduceToNat]; omega
   refine ⟨⟨L.hsize, L.cached.set _ _ (by simp only [UInt64.reduceToNat]; omega), by rw [setCell, bset_len]; exact L.few, L.named, by rw [A]; exact L.low, by rw [A]; exact L.mid, by rw [g.lo, p2, A, A]; exact L.half, by rw [A]; exact L.flags, L.consts, by rw [A]; exact L.zero⟩,
-    fun j z j0 hz => ?_, S.arrays, by rw [A, A, p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, S.out, by rw [A]; exact ⟨a6, by show (n % 256).natAbs < 256; omega⟩, fun j hj => ?_⟩
+    fun j z j0 hz => ?_, S.arrays.keep L g (fun k _ _ => by rw [A, if_neg (by omega)]), by rw [A, A, p2, g.lo]; exact S.count, fun j z hz => ?_, ?_, S.out, by rw [A]; exact ⟨a6, by show (n % 256).natAbs < 256; omega⟩, fun j hj => ?_⟩
   · rw [A, A, A, if_neg (by omega), if_neg (by omega), if_neg (by omega)]; exact (S.vars j z j0 hz).imp id fun V => V.grow L g
   · rw [hh, A 3, if_neg (by decide)]; exact (S.fields j z hz).grow L g
   · obtain ⟨w, h1, h2, h3⟩ := S.line; rw [hh, A, A, A, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; exact ⟨w, h1, h2, h3.grow g⟩
