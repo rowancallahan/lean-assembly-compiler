@@ -1,0 +1,264 @@
+/- Nano/Lexer/BldSpec: the BUILDING stage of the desugaring (after `LstSpec.lst`; Testing/notes/LISTS.md, step 2), on token words.  A def whose result is written with `::`, `++`, `[e]` or a rest `t`
+gets one more parameter, the output so far `%o`, and writes behind it.  PROTOTYPE: no code and no proof yet. -/
+import Nano.Lexer.PrjSpec
+import Nano.Lexer.CtrSpec
+namespace BldSpec
+open DsSpec FunSpec CtrSpec
+abbrev W := List UInt64
+
+/-- the name `%c` -/
+def nm (c : UInt64) : W := [14, 1, 37, 1, c, 0]
+def O : W := nm 111                                                                -- `%o`: the output so far
+def P : W := nm 112                                                                -- `%p`: a list that is the value of a `let`
+def V : W := nm 118                                                                -- `%v`: an element
+def B : W := nm 98                                                                 -- `%b ( rd x i )`: the first byte itself (from `LstSpec`)
+def T : W := nm 116                                                                -- `%t n x ( i + 1 )`: the rest itself (from `LstSpec`)
+def C : W := nm 99                                                                 -- `%c ( e )`: `( e ).toUInt8` (from `PrjSpec`)
+def APP : W := nm 97                                                               -- `%a r o`: `o ++ r`, `r` a built list
+def API : W := nm 106                                                              -- `%j x o`: `o ++ x`, `x` the input
+def CAT : W := nm 107
+def CAI : W := nm 108
+def NIL : W := nm 101                                                              -- `%e`: a new list
+def ZERO : W := [5, 0, 0, 0, 0, 0, 0, 0, 0]
+def ONE : W := [5, 1, 0, 0, 0, 0, 0, 0, 0]
+def TOU8 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]     -- `.toUInt8`
+def LET : UInt64 := 2
+def PUT : UInt64 := 42
+
+/-- `w.toUInt8`: the name `w` -/
+def toU8 (a : W) : Option W := if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 17 < a.length then some (a.take (a.length - 17) ++ [0]) else none
+
+/-- a name of the def `ds` that builds -/
+abbrev Defs := List W
+/-- context: the building defs, the name of the input (`[]`: none) -/
+structure Cx where
+  ds : Defs
+  inp : W
+  self : W := []
+
+/-- THE SHIFT RULE.  Lean reads the parts of a `++` without the expected type.  A numeral as an element has then no type yet, and Lean refuses a shift by a number behind it
+(`[1] ++ [(c >>> 4).toUInt8]`: "typeclass instance problem is stuck"; `1 :: (c >>> 4).toUInt8 :: y` is fine).  So nano refuses every shift there.
+`nsh`: in the part of `ts` up to `z`, to an `else` or `|` that belongs to something around it, or to the end: a shift stands behind a numeral element, and a `++` is there too; or a `match` stands
+behind a `++` (Lean refuses `y ++ match a with ..` without parentheses).  `p`: 2 a `++` was seen, 1 a `let` value, which counts as one for the shifts; `n`: such a numeral was seen; `s`: such a shift; `i`: open `if`s; `d`: open parentheses -/
+def nsh (z : UInt64) : Nat → W → Bool → Bool → Nat → Nat → Nat → Bool
+  | 0, _, _, _, _, _, _ => true
+  | f + 1, ts, n, s, p, i, d => match splitTok ts with
+    | none => s && p != 0
+    | some (a, r) =>
+      if d = 0 ∧ (if a = [34] then i = 0 else a = [z] ∨ a = [18]) then s && p != 0
+      else if p = 2 ∧ a = MATCH then true
+      else nsh z f r (n || (a.head? == some 5 && (r.head? == some 86 || r.head? == some 15 || r.head? == some 31))) (s || (n && (a == [28] || a == [29]))) (if a = [87] then 2 else p)
+        (if a = [32] then i + 1 else if a = [34] then i - 1 else i) (if a = [6] then d + 1 else if a = [7] then d - 1 else d)
+
+/-- `::`, `++`, a list with elements, or a rest `t` occurs, `k` words before the end -/
+def has (k : Nat) : Nat → W → Bool
+  | 0, _ => false
+  | f + 1, ts => if ts.length ≤ k then false else match splitTok ts with
+    | some (a, r) => a == [86] || a == [87] || a == T || a == B || a == C || (a == [30] && r.head? != some 31) || has k f r
+    | none => false
+/-- a list that is built in a `let` must show its type: numerals and `[]` alone leave it open in Lean (`let y := [10]`, `let z := [] ++ []`), and what comes later may close it as a list of `Nat`.
+So the first word that is no numeral, `[]`, `[`, `,`, `]`, `::` or `++` must be a name, a `put` or an element -/
+def typed (k : Nat) : Nat → W → Bool
+  | 0, _ => false
+  | f + 1, ts => if ts.length ≤ k then false else match splitTok ts with
+    | some (a, r) => if a.head? = some 5 ∨ a = [30] ∨ a = [31] ∨ a = [15] ∨ a = [86] ∨ a = [87] then typed k f r
+      else a.head? == some 14 || a == [PUT] || (a == [6] && (T.isPrefixOf r || B.isPrefixOf r || C.isPrefixOf r))
+    | none => false
+
+/-- a `++` stands behind the part that starts here, before the word `z`, an `else`, `|`, `;` or `)` around it (`d`: open parentheses) -/
+def plus (z : UInt64) : Nat → W → Nat → Bool
+  | 0, _, _ => false
+  | f + 1, ts, d => match splitTok ts with
+    | none => false
+    | some (a, r) => if d = 0 ∧ a = [87] then true else if d = 0 ∧ (a = [z] ∨ a = [34] ∨ a = [18] ∨ a = [13] ∨ a = [7]) then false
+      else plus z f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d)
+
+/-- the start of an element: a number, `w.toUInt8`, `( %b ..`, `( %c ..` -/
+def isE (ts : W) : Bool := match splitTok ts with
+  | some (a, r) => a.head? == some 5 || (toU8 a).isSome || (a == [6] && (B.isPrefixOf r || C.isPrefixOf r))
+  | none => false
+/-- the words of `ts` before its last `k` -/
+def sl (ts : W) (k : Nat) : W := ts.take (ts.length - k)
+/-- a number, `w.toUInt8` or `b` as the argument of a `put`, and the rest -/
+def simple (ts : W) : Option (W × W) := (splitTok ts).bind fun (a, r) =>
+  if a.head? = some 5 then some (a, r) else match toU8 a with
+  | some w => some (w, r)
+  | none => if a = [6] ∧ B.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => (sl (r.drop 6) (r1.length + 1), r1) else none
+/-- a word behind which no operand starts: a name, a number, a prim -/
+def fnW (a : W) : Bool := (a.head? == some 14 && a != WITH) || a.head? == some 5 || [39, 40, 41, 42, 43, 44, 45, 46, 47, 111, 112].contains (a.headD 0)
+
+/-- an argument that is one word: a name, a number, `bnew`, `true`, `false` -/
+def atom (a : W) : Bool := a.head? == some 5 || (a.head? == some 14 && a != MATCH && a != WITH) || a == [43] || a == [111] || a == [112]
+/-- an argument starts here -/
+def argS (ts : W) : Bool := match splitTok ts with
+  | some (a, _) => atom a || a == [30] || a == [6]
+  | none => false
+
+/-- THE REWRITE of a part of a text, and the rest.  `m`, the mode:
+0 `R`: a result place, behind `%o`; `let`s may be written.  4: the arms `| p => R ..` of a `match` there
+5 the elements `e, .., e ]`, each a `let` behind the name `q`
+6 a sequence `A ++ E :: B ..` in `let`s behind the name `q`; the last part stands behind the words `p` (`let z :=`)
+1 `Q`: any other place, one step behind the list `q`
+3 the arguments of a call.  7: the list argument of a `put`, behind `q`
+2 `V`: a value up to the word `z` outside parentheses (0: to the end); `q`: `[]` where an operand can start -/
+def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
+  | 0, _, _, _, _, _ => none
+  | f + 1, 0, z, _, _, ts => (splitTok ts).bind fun (a, r) =>
+    if a = [LET] then                                                              -- `let p := e; R`
+      (upto 9 (r.length + 1) r 0).bind fun (p, r1) => if r1.head? ≠ some 9 ∨ has r1.length (r.length + 1) r then none else
+      let v := r1.tail
+      (upto 13 (v.length + 1) v 0).bind fun (_, e) =>
+      if nsh 13 (v.length + 1) v false false 1 0 0 then none else
+      (splitTok v).bind fun (y, v1) => let cp := y = cx.inp ∧ v1.head? = some 13          -- `let z := x;`
+      if has e.length (v.length + 1) v ∨ cp then
+        if ¬cp ∧ typed e.length (v.length + 1) v = false then none else
+        let own := y.head? = some 14 ∧ y ≠ cx.inp ∧ v1.head? = some 87                    -- `y ++ ..`: the list `y` itself goes on
+        (tr cx f 6 13 P ([LET] ++ p ++ [9]) (if own then v1.tail else v)).bind fun (w, r2) => if r2.head? ≠ some 13 then none else
+        (tr cx f 0 z [] [] r2.tail).map fun (w', r3) => ([LET] ++ P ++ [9] ++ (if own then y else NIL) ++ [13] ++ w ++ [13] ++ w', r3)
+      else (tr cx f 2 13 [] [] v).bind fun (w, r2) => (tr cx f 0 z [] [] r2.tail).map fun (w', r3) => ([LET] ++ p ++ [9] ++ w ++ [13] ++ w', r3)
+    else if a = [32] then                                                          -- `if c then R else R`
+      (tr cx f 2 33 [] [] r).bind fun (w, r1) => (tr cx f 0 34 [] [] r1.tail).bind fun (w1, r2) => if r2.head? ≠ some 34 then none else
+      (tr cx f 0 z [] [] r2.tail).map fun (w2, r3) => ([32] ++ w ++ [33] ++ w1 ++ [34] ++ w2, r3)
+    else if a = MATCH then                                                         -- `match u with | p => R | p => R`
+      (tr cx f 2 18 [] [] r).bind fun (w, r1) => (tr cx f 4 z [] [] r1).map fun (w', r2) => (MATCH ++ w ++ w', r2)
+    else if nsh z (ts.length + 1) ts false false 0 0 0 then none
+    else if isE ts then                                                            -- `e :: R`
+      (tr cx f 8 z O [] ts).bind fun (w, r1) => if r1.head? ≠ some 86 then none else (tr cx f 0 z [] [] r1.tail).map fun (w', r2) => (w ++ w', r2)
+    else if a = [30] ∧ r.head? ≠ some 31 then                                      -- `[e, .., e]`
+      (tr cx f 5 z O [] r).bind fun (w, r1) => if r1.head? = some 87 then (tr cx f 0 z [] [] r1.tail).map fun (w', r2) => (w ++ w', r2) else some (w ++ O, r1)
+    else if a = [6] ∧ T.isPrefixOf r = false then (PrjSpec.close (r.length + 1) r 0).bind fun r0 =>
+      if r0.head? = some 87 then                                                   -- `( A ++ B ) ++ R`
+        (tr cx f 6 7 O ([LET] ++ O ++ [9]) r).bind fun (w, r1) => if r1.head? ≠ some 7 ∨ r1.tail.head? ≠ some 87 then none else (tr cx f 0 z [] [] r1.tail.tail).map fun (w', r2) => (w ++ [13] ++ w', r2)
+      else (tr cx f 0 7 [] [] r).bind fun (w, r1) => if r1.head? ≠ some 7 then none else some ([6] ++ w ++ [7], r1.tail)
+    else if plus z (ts.length + 1) ts 0 then
+      (tr cx f 1 z O [] ts).bind fun (w, r1) => if r1.head? ≠ some 87 then none else (tr cx f 0 z [] [] r1.tail).map fun (w', r2) => ([LET] ++ O ++ [9] ++ w ++ [13] ++ w', r2)
+    else (tr cx f 1 z O [] ts).bind fun (w, r1) => if r1.head? = some 87 then none else some (w, r1)
+  | f + 1, 4, z, _, _, ts =>
+    if ts.head? ≠ some 18 then none else (upto 19 (ts.length + 1) ts 0).bind fun (p, r) => if r.head? ≠ some 19 ∨ has r.length (ts.length + 1) ts then none else
+    (tr cx f 0 z [] [] r.tail).bind fun (w, r1) => if r1.head? = some 18 then (tr cx f 4 z [] [] r1).map fun (w', r2) => (p ++ [19] ++ w ++ w', r2) else some (p ++ [19] ++ w, r1)
+  | f + 1, 8, _, q, _, ts =>                                                        -- one element
+    if ts.head? = some 6 ∧ C.isPrefixOf ts.tail then (tr cx f 2 7 [] [] (ts.drop 7)).bind fun (w, r) =>
+      if r.head? = some 7 then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else none
+    else (simple ts).map fun (e, r) => ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
+  | f + 1, 5, z, q, _, ts =>
+    (tr cx f 8 z q [] ts).bind fun (w, r) => if r.head? = some 31 then some (w, r.tail) else if r.head? = some 15 then (tr cx f 5 z q [] r.tail).map fun (w', r1) => (w ++ w', r1) else none
+  | f + 1, 6, z, q, p, ts =>
+    if isE ts then (tr cx f 8 z q [] ts).bind fun (w, r1) => if r1.head? ≠ some 86 then none else (tr cx f 6 z q p r1.tail).map fun (w', r2) => (w ++ w', r2)
+    else if ts.head? = some 30 ∧ ts.tail.head? ≠ some 31 then
+      (tr cx f 5 z q [] ts.tail).bind fun (w, r1) => if r1.head? = some 87 then (tr cx f 6 z q p r1.tail).map fun (w', r2) => (w ++ w', r2) else some (w ++ p ++ q, r1)
+    else if plus z (ts.length + 1) ts 0 then
+      (tr cx f 1 z q [] ts).bind fun (w, r1) => if r1.head? ≠ some 87 then none else (tr cx f 6 z q p r1.tail).map fun (w', r2) => ([LET] ++ q ++ [9] ++ w ++ [13] ++ w', r2)
+    else (tr cx f 1 z q [] ts).bind fun (w, r1) => if r1.head? = some 87 then none else some (p ++ w, r1)
+  | f + 1, 1, z, q, _, ts => (splitTok ts).bind fun (a, r) =>
+    if a = [30] then if r.head? = some 31 then some (q, r.tail) else               -- `[]`, `[e]`
+      (simple r).bind fun (e, r1) => if r1.head? = some 31 then some ([6, PUT] ++ q ++ e ++ [7], r1.tail) else none
+    else if a = [6] then
+      if T.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => ([6] ++ CAI ++ sl (r.drop 6) (r1.length + 1) ++ q ++ [7], r1)
+      else (tr cx f 1 7 q [] r).bind fun (w, r1) => if r1.head? = some 7 then some ([6] ++ w ++ [7], r1.tail) else none
+    else if a = [32] then                                                          -- the last branch takes everything: `else B ++ C` is no `Q`
+      (tr cx f 2 33 [] [] r).bind fun (w, r1) => (tr cx f 1 34 q [] r1.tail).bind fun (w1, r2) => if r2.head? ≠ some 34 then none else
+      (tr cx f 1 z q [] r2.tail).bind fun (w2, r3) => if r3.head? = some 87 then none else some ([32] ++ w ++ [33] ++ w1 ++ [34] ++ w2, r3)
+    else if a = [PUT] then (tr cx f 7 0 q [] r).bind fun (w, r1) => (tr cx f 3 0 [] [] r1).map fun (w', r2) => ([PUT] ++ w ++ w', r2)
+    else if a.head? = some 14 then 
+      if cx.ds.contains a then if a = cx.self ∧ q ≠ O then none else (tr cx f 3 0 [] [] r).map fun (w, r1) => (a ++ w ++ q, r1)
+      else if argS r then (tr cx f 3 0 [] [] r).map fun (w, r1) => (APP ++ [6] ++ a ++ w ++ [7] ++ q, r1)
+      else some ((if a = cx.inp then API else APP) ++ a ++ q, r)
+    else none
+  | f + 1, 7, _, q, _, ts => (splitTok ts).bind fun (a, r) =>
+    if a = [6] then (tr cx f 1 7 q [] r).bind fun (w, r1) => if r1.head? = some 7 then some ([6] ++ w ++ [7], r1.tail) else none
+    else if a = [30] ∧ r.head? = some 31 then some (q, r.tail)
+    else if a.head? = some 14 then some ([6] ++ (if a = cx.inp then API else APP) ++ a ++ q ++ [7], r) else none
+  | f + 1, 3, z, _, _, ts => match splitTok ts with
+    | none => some ([], ts)
+    | some (a, r) =>
+      if atom a then
+        if cx.ds.contains a then none else (tr cx f 3 z [] [] r).map fun (w, r1) => (a ++ w, r1)
+      else if a = [30] then if r.head? = some 31 then (tr cx f 3 z [] [] r.tail).map fun (w, r1) => ([30, 31] ++ w, r1)
+        else (tr cx f 1 0 [30, 31] [] ts).bind fun (w, r1) => (tr cx f 3 z [] [] r1).map fun (w', r2) => (w ++ w', r2)
+      else if a = [6] then (tr cx f 2 7 [] [] r).bind fun (w, r1) => if r1.head? ≠ some 7 then none else (tr cx f 3 z [] [] r1.tail).map fun (w', r2) => ([6] ++ w ++ [7] ++ w', r2)
+      else some ([], ts)
+  | f + 1, _, z, q, _, ts => if ts = [] then (if z = 0 then some ([], []) else none) else (splitTok ts).bind fun (a, r) =>
+    if a = [z] then some ([], ts)
+    else if a = [7] ∨ a = [86] ∨ a = [87] ∨ a = [31] then none
+    else if a = [6] then (tr cx f 2 7 [] [] r).bind fun (w, r1) => if r1.head? ≠ some 7 then none else (tr cx f 2 z [1] [] r1.tail).map fun (w', r2) => ([6] ++ w ++ [7] ++ w', r2)
+    else if a = [30] then if r.head? = some 31 then (tr cx f 2 z [1] [] r.tail).map fun (w', r2) => ([30, 31] ++ w', r2)
+      else (tr cx f 1 z [30, 31] [] ts).bind fun (w, r1) => (tr cx f 2 z [1] [] r1).map fun (w', r2) => (w ++ w', r2)
+    else if cx.ds.contains a then                                                  -- `g args`
+      if q ≠ [] ∨ a = cx.self then none else (tr cx f 3 0 [] [] r).bind fun (w, r1) => (tr cx f 2 z [1] [] r1).map fun (w', r2) => ([6] ++ a ++ w ++ [30, 31, 7] ++ w', r2)
+    else if q = [] ∧ a.head? = some 14 ∧ r.head? = some 87 then                     -- `y ++ Q`
+      (tr cx f 1 z a [] r.tail).bind fun (w, r1) => (tr cx f 2 z [1] [] r1).map fun (w', r2) => ([6] ++ w ++ [7] ++ w', r2)
+    else (tr cx f 2 z (if fnW a then [1] else []) [] r).map fun (w, r1) => (a ++ w, r1)
+
+/-- `( x : T )` -/
+def bnd (x T : W) : W := [6] ++ x ++ [8] ++ T ++ [7]
+/-- `def k ( %n : Nat ) ( %x : T ) ( %i : UInt64 ) ( %o : Bytes ) : Bytes := match %n with | 0 => %o | %n + 1 => k %n %x ( %i + 1 ) ( put %o ( rd %x %i ) )` -/
+def cat (k T : W) : W := let N := nm 110; let X := nm 120; let I := nm 105
+  [1] ++ k ++ bnd N [35] ++ bnd X T ++ bnd I [3] ++ bnd O [4] ++ [8, 37, 38, 9] ++ MATCH ++ N ++ WITH ++ [18] ++ ZERO ++ [19] ++ O ++ [18] ++ N ++ [10] ++ ONE ++ [19] ++ k ++ N ++ X ++ [6] ++ I ++ [10] ++ ONE ++ [7, 6, PUT] ++ O ++ [6, 40] ++ X ++ I ++ [7, 7]
+/-- `def a ( %x : T ) ( %o : Bytes ) : List UInt8 := k ( len' %x ) %x 0 %o` -/
+def app (a k T : W) : W := let X := nm 120
+  [1] ++ a ++ bnd X T ++ bnd O [4] ++ [8, 37, 38, 9] ++ k ++ [6, 39] ++ X ++ [7] ++ X ++ ZERO ++ O
+/-- the defs that a building text needs, in front of it -/
+def pre : W := cat CAT [4] ++ cat CAI [37, 38] ++ app APP CAT [4] ++ app API CAI [37, 38] ++ [1] ++ NIL ++ [8, 37, 38, 9, 30, 31]
+
+/-- the input's name: the first group `( x : List UInt8 )`, if no `( y : Bytes )` stands before it -/
+def inp : Nat → W → W
+  | 0, _ => []
+  | f + 1, ts => match splitTok ts with
+    | some (a, r) => if a.head? = some 14 ∧ r.take 3 = [8, 37, 38] then a else if a.head? = some 14 ∧ r.take 2 = [8, 4] then [] else inp f r
+    | none => []
+/-- the name `x` stands alone behind a `:=`, `then`, `else`, `=>` or `;` (`p`: the word before `ts`): a list that must be copied, also if nothing else is built -/
+def bare (x : W) : Nat → UInt64 → W → Bool
+  | 0, _, _ => false
+  | f + 1, p, ts => match splitTok ts with
+    | some (a, r) => (x != [] && a == x && [9, 33, 34, 19, 13].contains p && (r == [] || [34, 18, 13].contains (r.headD 0))) || bare x f (if a.length = 1 then a.headD 0 else 0) r
+    | none => false
+def isL (T : W) : Bool := T == [37, 38] || T == [4]
+/-- the words after the last `→` outside parentheses, `[]` if there is none -/
+def last : Nat → W → W → W
+  | 0, _, l => l
+  | f + 1, c, l => match upto 17 (c.length + 1) c 0 with | some (_, 17 :: r) => last f r r | _ => l
+/-- the name of `m` -/
+def M : W := [14, 1, 109, 0]
+/-- a def, `ts` the words after its name (without what comes behind the def): the new words, and whether it got the output -/
+def form (ds : Defs) (n ts : W) : Option (W × Bool) :=
+  let F := 8 * ts.length + 16
+  (upto 9 (ts.length + 1) ts 0).bind fun (h, e) => (upto 8 (ts.length + 1) ts 0).bind fun (g, c) => (if c = [] then some ([], []) else upto 18 (c.length + 1) c 0).bind fun (t, b) =>
+  let cx : Cx := ⟨ds, inp (ts.length + 1) (if e = [] then g else h), []⟩
+  let all := (tr cx F 2 0 [] [] ts).map fun (w, _) => (w, false)
+  let bs := has 0 (ts.length + 1) ts || bare cx.inp (ts.length + 1) 0 ts
+  if bs = false then all
+  else if n = M then
+    if e = [] then none else
+    (tr cx F 0 0 [] [] e.tail).bind fun (w, r) => if r = [] then some (h ++ [9, LET] ++ O ++ [9] ++ NIL ++ [13] ++ w, false) else none
+  else if e ≠ [] ∧ (b = [] ∨ b.length < e.length) then
+    if isL (h.drop (g.length + 1)) = false then all else
+    let cx := { cx with ds := ds ++ [n], self := n }
+    (tr cx F 0 0 [] [] e.tail).bind fun (w, r) => if r = [] then some (g ++ bnd O [4] ++ h.drop g.length ++ [9] ++ w, true) else none
+  else let l := last (t.length + 1) t []
+    if isL l = false then all else
+    (arms { cx with ds := ds ++ [n], self := n } F b).map fun w => (g ++ t.take (t.length - l.length) ++ [4, 17] ++ l ++ w, true)
+where
+  /-- the clauses `| p, .. => R` of an equation: each gets the pattern `%o` -/
+  arms (cx : Cx) : Nat → W → Option W
+    | 0, _ => none
+    | f + 1, b => if b.head? ≠ some 18 then none else (upto 19 (b.length + 1) b 0).bind fun (p, r) => if r.head? ≠ some 19 ∨ has r.length (b.length + 1) b then none else
+      (tr cx (8 * r.length + 16) 0 0 [] [] r.tail).bind fun (w, r1) => if r1 = [] then some (p ++ [15] ++ O ++ [19] ++ w) else (arms cx f r1).map (p ++ [15] ++ O ++ [19] ++ w ++ ·)
+/-- a def has a list that must be copied -/
+def anyBare : Nat → W → Bool
+  | 0, _ => false
+  | f + 1, ts => if ts = [] then false else match (if ts.head? = some 1 then upto 1 (ts.length + 1) ts.tail 0 else upto 1 (ts.length + 1) ts 0) with
+    | some (d, r) => bare (inp (d.length + 1) d) (d.length + 1) 0 d || anyBare f r
+    | none => false
+/-- one declaration after the other -/
+def go : Nat → Defs → W → Option W
+  | 0, _, _ => none
+  | f + 1, ds, ts => if ts = [] then some [] else
+    if ts.head? = some 1 then (splitTok ts.tail).bind fun (n, r) => (upto 1 (ts.length + 1) r 0).bind fun (d, r') =>
+      (form ds n d).bind fun (w, b) => (go f (if b then ds ++ [n] else ds) r').map ([1] ++ n ++ w ++ ·)
+    else (upto 1 (ts.length + 1) ts 0).bind fun (d, r') => (go f ds r').map (d ++ ·)
+/-- **the stage**: a text that builds nothing is unchanged -/
+def bld (ts : W) : Option W :=
+  if has 0 (ts.length + 1) ts = false ∧ anyBare (ts.length + 1) ts = false then some ts
+  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 2 ^ 24 ∧ has 0 (o.length + 1) o = false then some (pre ++ o) else none
+
+end BldSpec

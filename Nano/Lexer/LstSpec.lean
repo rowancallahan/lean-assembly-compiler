@@ -68,6 +68,8 @@ def body (ds : Defs) (x b t : W) (k : Nat) : Nat → List Nat → W → Option W
       else (body ds x b t k f q.tail r).map ([6, 39] ++ a ++ [7] ++ a ++ ZERO ++ ·)
     else if a.head? = some 14 then
       if toU b ts = true then (body ds x b t k f q r).map ([6, 40] ++ X ++ I ++ [7] ++ ·)
+      else if a = b then (body ds x b t k f q r).map ([6, 14, 1, 37, 1, 98, 0, 6, 40] ++ X ++ I ++ [7, 7] ++ ·)
+      else if a = t ∧ t ≠ WILD then (body ds x b t k f q r).map ([6, 14, 1, 37, 1, 116, 0] ++ N ++ X ++ [6] ++ I ++ [10] ++ ONE ++ [7, 7] ++ ·)
       else if hid x ts = true ∨ hid b ts = true ∨ hid t ts = true then none
       else match ds.lookup a with
         | none => (body ds x b t k f q r).map (a ++ ·)
@@ -181,6 +183,6 @@ def go : Nat → Defs → W → Option W
 /-- **the list stage**: a text without `::` is unchanged; no `::` and fewer than 2^24 words out -/
 def lst (ts : W) : Option W :=
   if has (ts.length + 1) ts = false then some ts
-  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 2 ^ 24 ∧ has (o.length + 1) o = false then some o else none
+  else (go (ts.length + 1) [] ts).bind fun o => if o.length < 2 ^ 24 then some o else none
 
 end LstSpec
