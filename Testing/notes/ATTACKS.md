@@ -88,3 +88,40 @@ Wrong values: 0. Stops for lack of memory in loops whose lists all die: 0.
 | ordinary and list programs, values against an older compiler (22e13773; with `Bytes` 183015fb), 7 inputs | 8,994 | 7,663 | 7,082 the same, 581 where the older one runs out of memory and this one runs through; it accepts exactly what 183015fb accepts |
 
 Would `frees.py` notice a wrong free? With the compiler's own check switched off and one mistake planted (`freecontrol.py`): four that free too early or twice give 18 to 77 wrong programs, no mistake gives 0. With the check on, such a mistake costs memory, not a value.
+
+## The merged compiler (3ead5591)
+Wrong values: 0. Wrong accepts: one hole, older than all versions tested (green 22e13773 has it, too).
+
+**The hole: stray words.** After the dots stage an enum is a list of names without `|`, so a name that follows is read as one more constructor.
+(A) Behind an enum the rule forbids a name, but `Bool` is still a word of its own there and becomes a name later: `| red | blue Bool`, `deriving BEq Bool`.
+(B) A text that uses `Bool` or `true` gets the enum of `Bool` in front, and names that stand first in the text become its constructors; only the text's very first word was looked at, so `section` / `foo bar` / `end` and `namespace Nn7` / `foo` pass.
+The rule (`Nano/Lexer/DotSpec.lean`) and the code agree, so no proof is contradicted: the rule was wrong. Repaired in the text batch. It was found by the complete set `own` only after enums and sections were among the base programs. `stray` and `every` look for such words now.
+
+| test | programs | accepted | wrong |
+|---|---|---|---|
+| `stops.py`: the 85, the forms of a last read | 3,077 | 2,575 | 0 |
+| `frees.py`, 200 and 5,000 rounds | 20,300 | 11,276 | 0 |
+| `optforms.py`: `a%b`, `(8 : UInt64)`, `if` with `[]`, more than 100 matches and structures | 160,583 | 53,060 | 0 |
+| `names`, `pipes` | 107,054 | 96,679 | 0 |
+| `known`, `newbytes`, `built` | 86,408 | 5,646 | 0 |
+| the complete sets against 183015fb (`lost.py`): nothing lost; changed code to Lean, at most 6,000 per set, `own` in full | about 5.5 million | | 9, the hole |
+| `stray` | 166,280 | 3,612 | 3,182, the hole |
+| `every` | 114,016 | 752 | 202, the hole |
+
+Values against the older compilers, 7,663 programs: 7,082 the same, 581 older ones out of memory, 0 different. Frees: of 176,883 accepted programs none is compiled without them (`nofallback.py`).
+Big texts (`bigtext.py`, 584): 131 compile, 361 refused, 0 out of work memory (142 before), 41 with a full list, 51 without an answer in 60 s.
+
+## 60 of the 822 unnoticed trials, one by one
+Drawn with `sample.py 60 20261230`; one line each in `sixty.tsv`. nano itself is right in all 60; the question is why breaking the comparison is not noticed.
+
+| | trials |
+|---|---|
+| a real gap: a program that shows it exists, our sets did not have it | 15 |
+| a second check refuses the same programs, shown by breaking both | 4 |
+| a second check refuses them, hand-written programs tried | 19 |
+| no effect on the result | 7 |
+| accepts more, which is right in Lean | 2 |
+| inference of ownership only: the proved check behind it decides | 5 |
+| not decided: about 29,000 changed programs show nothing, no second check found | 8 |
+
+So about a quarter of the 822 are gaps in the programs, not in the compiler. Of the 15, 6 are names one letter off a reserved word, 1 is a reserved name for a structure, 3 are operators beside `|>`, 5 stand alone. `names` and `pipes` are made after them.
