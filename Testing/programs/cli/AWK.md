@@ -63,6 +63,7 @@ mawk 1.3.4, gawk 5.2.1 and original-awk (2023-11-27) are asked; what two of them
 * `print length / 2` divides (mawk begins a pattern there).
 * `a[i++] = i++`: the real awks disagree about which side comes first; here the key does.
 * A backslash in a pattern before one of `` !#%&,-:;=@_~`` or a blank changes nothing, as in the three real ones. `\<`, `\>`, `\'`, `` \` `` and other letters are refused: gawk gives them a meaning.
+* `/+/`: a repetition with nothing in front of it is open in POSIX. gawk looks for a `+`, mawk and original-awk refuse it; here it finds the empty text, as in GNU `grep -E`.
 * A range that goes backwards (`[z-a]`) is refused; gawk does too, mawk and original-awk take it.
 * A backslash before another letter (`"\q"`), `\x41`, `0x10` and `**` are refused: the answers differ.
 * An empty FS makes every byte a field.
