@@ -26,10 +26,10 @@ def loop_():      # `loop`: the number V, and the place of the next record
 def back_():      # behind the firmware's read: the number V, and 0 as the answer
     image = open(f"{O}/s/image", "rb").read(); p = b"\x49\xbb" + (START + V).to_bytes(8, "little") + b"\x49\x89\x84\x23\xc0\0\0\0"; assert image.count(p) == 1; return START + image.find(p)
 def programs():      # name -> rights, code: many reads, writes and flushes, allowed and refused, at odd places; four processes, one starting the next, each with requests before and after; and some of the random ones of test.py
-    base = open(f"{O}/s/p_script", "rb").read(); test.SCRIPT = len(base); q, out, work = test.q, test.OUT, test.WORK; r, w, g = (84000, 10), (84100, 5), "r:84000-84009 w:84100-84104"
-    io = [y for i in range(24) for y in (1, 84000 + i * 7 % 11, (out[0] + 4097 * i + 1, work[1] - 512 - 513 * i)[i % 2], 2, 84100 + i * 5 % 6, out[0] + 4097 * (i // 2 * 2) + 1 + i % 3, *((8, 5, 0) if i % 3 == 0 else ()))]
+    base = open(f"{O}/s/p_script", "rb").read(); test.SCRIPT = len(base); q, out, work = test.q, test.OUT, test.WORK; r, w, g = (84000, 10), (84104, 8), "r:84000-84009 w:84104-84111"
+    io = [y for i in range(24) for y in (1, 84000 + i * 7 % 11, (out[0] + 4097 * i + 1, work[1] - 512 - 513 * i)[i % 2], 2, 84104 + i * 5 % 9, out[0] + 4097 * (i // 2 * 2) + 1 + i % 3, *((8, 5, 0) if i % 3 == 0 else ()))]
     deep = [1, 84003, out[0] + 5, 2, 84104, out[0] + 5, 6, 0, 0]
-    for j in range(3): deep = [1, 84001 + j, out[0] + 9 * j + 1, *test.child(out[0] + 0x100000, q(*deep), [r], [w]), 2, 84101 + j, out[0] + 9 * j + 1, 8, 5, 0, 1, 84101 + j, work[0] + 3, 3, out[0], 5]
+    for j in range(3): deep = [1, 84001 + j, out[0] + 9 * j + 1, *test.child(out[0] + 0x100000, q(*deep), [r], [w]), 2, 84105 + j, out[0] + 9 * j + 1, 8, 5, 0, 1, 84105 + j, work[0] + 3, 3, out[0], 5]
     return {"IO": (g, base + q(*io, 9, 0, 0)), "DEEP": (g, base + q(*deep, 9, 0, 0))} | {f"T{i}": (c[0], c[1]) for i, c in enumerate(test.cases_of("obey", 8))}
 def main():
     t = tempfile.mkdtemp(prefix="obey", dir="/dev/shm"); img, img2, runs = f"{t}/disk", f"{t}/second", f"{t}/runs"; os.mkdir(runs)
@@ -66,7 +66,7 @@ def main():
                 if a != 0: may = [(OUT, n), (CEL + 8, 8)]
                 assert seen.setdefault((a, x), y) == y, bad("another output for the same input")
             elif k in (4, 15, 6, 14):
-                e = INF + 32 + 32 * a; assert a < u8(CEL + 40) or u8(CEL + 40) == 0, bad("no such disk"); assert w[e + 6] == 0, bad("a partition, not a whole disk"); f = {92159: 0, 2047: 1}[u8(e + 16)]; q = (b + (c << 32)) * 512; said = u8(CEL + 24)
+                e = INF + 32 + 48 * a; assert a < u8(CEL + 40) or u8(CEL + 40) == 0, bad("no such disk"); assert w[e + 6] == 0, bad("a partition, not a whole disk"); f = {92159: 0, 2047: 1}[u8(e + 16)]; q = (b + (c << 32)) * 512; said = u8(CEL + 24)
                 if k in (4, 15): may = [(BLK, 512)] + [(CEL + 24, 8)] * (k == 15); assert (not w[BLK:BLK + 512].any() if fails else np.array_equal(w[BLK:BLK + 512], d0[f][q:q + 512])), bad("not the block")
                 else: may = [(CEL + 24, 8)]
                 assert k == 4 or said == 2 * fails, bad("the disk says something else")
@@ -90,5 +90,5 @@ def main():
         for n, ((a, x), y) in enumerate(seen.items()): open(f"{runs}/{n}.{NAMES[a]}.in", "wb").write(x); open(f"{runs}/{n}.{NAMES[a]}.out", "wb").write(y)
         subprocess.run(["bash", f"{H}/again.sh", t, N], check=True)
     finally: m.stop(); subprocess.run(["rm", "-r", "--", t], check=True)
-LINES = ["", "echo a b", "nothere", "r:0-92159 w:83968-92159 script x", "mark", "r:84000-84010 w:84100-84103 flushes r:2 w:2 flushes", "r:1-0 echo", "ech\bho \\ a:b", "x87"]
+LINES = ["", "echo a b", "nothere", "r:0-92159 w:83968-92159 script x", "mark", "r:84000-84010 w:84104-84111 flushes r:2 w:2 flushes", "r:1-0 echo", "ech\bho \\ a:b", "x87"]
 if __name__ == "__main__": main()

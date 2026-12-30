@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Onward
 /-! # Power cuts
-The first point does not need whole rounds: the machine may go off between any two records, and also while a block is being written, for `Obey` says of such a block nothing but that no other one changes. -/
+The first point does not need whole rounds: the machine may go off between any two records, and also while a block is being written. What we assume then about the disk is `Dark`. -/
 namespace Sys
 open Sandbox (Space Rights)
 /-- some of the records of a round, from the first one on -/
@@ -42,8 +42,45 @@ theorem part_disk {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat �
   have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
   have r := row_of G (by rw [cell G 14 (by decide)]; exact G.inv.who) (w.elim (fun w => Or.inl (by rw [← c4, w]; rfl)) (fun w => Or.inr (Or.inl (by rw [← c4, w]; rfl))))
   exact Sandbox.may_part _ _ _ r.2.2 m
-/-- **`never`, also in the middle of a round** -/
-theorem never_cut {s t u : State} (h : Rounds s t) (b : Start s) (p : Part t u) (e c : Nat) : (u.disk e c = s.disk e c) ∨ (Allowed (s.disk e 0) (s.disk e 1) c) := by
+/-! ## What a power cut may damage
+A disk whose physical sectors are larger than a block reads a whole sector, changes a block of it and writes it again. If the power is cut then, all its blocks may be damaged; and as long as nothing was flushed, this may be the sector of any earlier order. We assume that nothing else is damaged. -/
+/-- blocks `q` and `c` lie in the same physical sector; `l`: the first block that begins one, `z`: how many blocks it has -/
+def Near (l z q c : Nat) : Prop := ((l ≤ q) ∧ (l ≤ c) ∧ ((c - l) / z = (q - l) / z)) ∨ ((q < l) ∧ (c < l))
+/-- in the round that begins in `s` there is an order to write block `q` of disk `e` -/
+def Order (s : State) (e q : Nat) : Prop := ∃ (n : Nat), (16 * n < (m s.next).length) ∧ (field (m s.next) n 3 = 6) ∧ (field (m s.next) n 0 = e) ∧ (field (m s.next) n 1 + 4294967296 * field (m s.next) n 2 = q)
+/-- in some round after `s` -/
+def Sent (s : State) (e q : Nat) : Prop := ∃ (w : State), (Rounds s w) ∧ (Order w e q)
+/-- **The power is cut** in the round that begins in `t`: some of its records are done; each block is as it was then, or it lies in the physical sector of a block for which there was an order (`F`). `M`: the memory at the start, with what the firmware said about the sectors -/
+def Dark (M : Mem) (F : Nat → Nat → Prop) (t u : State) : Prop := ∃ (w : State), (Part t w) ∧ (∀ (e c : Nat), (u.disk e c = w.disk e c) ∨ (∃ (q : Nat), (F e q) ∧ (Near (lowOf M e) (perOf M e) q c)))
+theorem dark_part {M : Mem} {F : Nat → Nat → Prop} {t u : State} (h : Part t u) : Dark M F t u := ⟨u, h, fun _ _ => Or.inl rfl⟩
+theorem near_may {l z q c : Nat} {sp : List Space} (w : Whole l z sp) (h : Sandbox.may sp q) (n : Near l z q c) : Sandbox.may sp c := by
+  refine whole_near w h fun k => ?_; rcases n with n | n
+  · exact n.2
+  · omega
+/-- an order to write is one for our disk, and for a block that the limits allow -/
+theorem order_may {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} (G : Good E Z L D d s) {e q : Nat} (h : Order s e q) : (e = d % 4294967296) ∧ (Sandbox.may L.write q) := by
+  obtain ⟨n, h1, h2, h3, h4⟩ := h; obtain ⟨w, _, a, b, c⟩ := only_with_a_right s.next n h1 h2
+  have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
+  have r := row_of G (by rw [cell G 14 (by decide)]; exact G.inv.who) (w.elim (fun w => Or.inl (by rw [← c4, w]; rfl)) (fun w => Or.inr (Or.inl (by rw [← c4, w]; rfl))))
+  refine ⟨?_, by rw [← h4, a]; exact Sandbox.may_part _ _ _ r.2.2 b⟩
+  rw [← h3, c, cell G 9 (by decide), show CEL + 8 * (9 : UInt64).toNat = CEL + 72 from rfl, G.inv.ours]
+/-- all blocks of the physical sector of an order are blocks that the disk itself allows -/
+theorem sent_allowed {s : State} (b : Start s) {e q c : Nat} (h : Sent s e q) (n : Near (lowOf s.mem e) (perOf s.mem e) q c) : Allowed (s.disk e 0) (s.disk e 1) c := by
+  obtain ⟨w, r, o⟩ := h
+  cases always r b with
+  | begins G => exact absurd (order_may G o).2 (no_may q)
+  | first d G => exact absurd (order_may G o).2 (no_may q)
+  | tables d i _ G => exact absurd (order_may G o).2 (no_may q)
+  | gates d G => exact absurd (order_may G o).2 (no_may q)
+  | search d G => exact absurd (order_may G o).2 (no_may q)
+  | mark d G => exact absurd (order_may G o).2 (no_may q)
+  | limits d G => exact absurd (order_may G o).2 (no_may q)
+  | runs d L G ow l w W q6 =>
+    obtain ⟨e1, e2⟩ := order_may G o; have ed : e = d := by omega
+    subst ed; rw [show e % 4294967296 = e by omega] at ow l w
+    have k := near_may W e2 n; exact ⟨ow, by rw [← l]; exact k, w c k⟩
+/-- `never`, also in the middle of a round -/
+theorem never_part {s t u : State} (h : Rounds s t) (b : Start s) (p : Part t u) (e c : Nat) : (u.disk e c = s.disk e c) ∨ (Allowed (s.disk e 0) (s.disk e 1) c) := by
   have k := never h b e c
   cases always h b with
   | begins G => exact k.imp (fun k => (part_disk G p e c (Or.inr (no_may c))).trans k) id
@@ -57,10 +94,16 @@ theorem never_cut {s t u : State} (h : Rounds s t) (b : Start s) (p : Part t u) 
     by_cases q : e = d % 4294967296 ∧ Sandbox.may L.write c
     · obtain ⟨q1, q2⟩ := q; subst q1; exact Or.inr ⟨o, by rw [← l]; exact q2, w c q2⟩
     · exact k.imp (fun k => (part_disk G p e c (by by_cases r : e = d % 4294967296; exact Or.inr fun h => q ⟨r, h⟩; exact Or.inl r)).trans k) id
+/-- **`never`, also when the power is cut**, and the physical sectors of the disk that were being written are damaged -/
+theorem never_cut {s t u : State} (h : Rounds s t) (b : Start s) (p : Dark s.mem (Sent s) t u) (e c : Nat) : (u.disk e c = s.disk e c) ∨ (Allowed (s.disk e 0) (s.disk e 1) c) := by
+  obtain ⟨w, p, k⟩ := p
+  rcases k e c with k | ⟨q, k1, k2⟩
+  · rw [k]; exact never_part h b p e c
+  · exact Or.inr (sent_allowed b k1 k2)
 /-- any number of starts, each with any number of rounds and a part of one more: then the power is gone, or somebody turns the machine off. Between two starts nobody else changes a disk -/
 inductive Lives (D : Nat → Nat → List UInt8) : (Nat → Nat → List UInt8) → Prop where
   | none : Lives D D
-  | more {s t u} : Lives D s.disk → Start s → Rounds s t → Part t u → Lives D u.disk
+  | more {s t u} : Lives D s.disk → Start s → Rounds s t → Dark s.mem (Sent s) t u → Lives D u.disk
 /-- **The limits hold over any number of starts and power cuts**: blocks 0 and 1 of a disk never change, so what it allows never changes either. -/
 theorem limits_hold {D D' : Nat → Nat → List UInt8} (h : Lives D D') (e c : Nat) : (D' e c = D e c) ∨ (Allowed (D e 0) (D e 1) c) := by
   induction h generalizing c with

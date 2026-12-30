@@ -9,7 +9,7 @@ sys.argv[3:] = []; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))
 import disk
 from obey import O, START, REC, V, W, SIZE, Gdb, programs, loop_
 from machine import Machine
-READ = range(84000, 84010); WRITE = range(84100, 84105); FORBIDDEN = [b for b in range(83968, disk.BLOCKS) if b not in READ and all(not f <= b < f + 8 for f, _ in disk.P)]
+READ = range(84000, 84010); WRITE = range(84104, 84112); FORBIDDEN = [b for b in range(83968, disk.BLOCKS) if b not in READ and all(not f <= b < f + 8 for f, _ in disk.P)]
 def machine(t, mode, img, name, *more):
     return Machine(None, ("-icount", f"shift=auto,rr={mode},rrfile={t}/run", "-machine", "memory-backend=ram", "-object", f"memory-backend-file,id=ram,size=2G,mem-path={t}/ram{name},share=on", *more), mem="2G", board="q35", drive=("-drive", f"file={img},format=raw,if=none,id=d0", "-drive", "driver=blkreplay,if=none,image=d0,id=d1", "-device", "ide-hd,drive=d1"))
 def play(t, img, name, total):      # yields for each record: itself, and a hash of what has changed

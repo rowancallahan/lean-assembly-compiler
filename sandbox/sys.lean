@@ -4,7 +4,7 @@
 --   1 copy c bytes from a to b   2 write the 8 bytes b c to a   3 run program a on b bytes at 0   4 read block b + 2^32 * c of disk a to bLK   5 wait for a key   6 write block b + 2^32 * c of disk a, from bLK   7 halt
 --   8 print the letters at a in colour b   9 run a process: context a, page tables b   10 give interrupt a to the firmware   11 make c bytes from a zero   12 look for a key   13 copy c bytes from a to BOSS + b   14 all that was written to disk a is to be on it   16 the base makes zero what it has left itself   15 as 4. 6, 14 and 15 put 0 into cell 3, or 2 if the disk reports an error or cannot be asked; at 4 the machine stops then. The last one is always 3 with program 0, this one, or 7
 -- Cells: 1 length of the last output, 2 the key, 3 what the disk said; the others are ours: 4 what comes next, 5 how many disks, 6 clock ticks in 50 ms, 7 where BOSS is, 8 the real address of all this memory, 9 our disk, 10 its last block
---   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is
+--   11 a counter, 12 length of the line, 13 of its words, 14 the process that runs (0 to 3; its starter is the one before), 15 the clock at its start, 16 at the last look for a key, 17 first block of the partition with the programs, 18 where the input of the program begins among the words, 19 its length, 20 length of the question to `fat`, 21 the block for it, 22 the last block of a disk that is looked at, 23 the first block behind partition 1, 24 whether a disk that is looked at is in the old IDE mode (1), 25 whether ours is, 28 its first block that begins a physical sector, 29 how many blocks such a sector has
 -- A process i, 0 to 3: its memory of 64 MiB at mEM (code 2 MiB, input 2, output 16, work 44: as boxtables wants it), and 2048 bytes at pRC: context (ring.S), and at 1024 its rights: how many spaces it may read, how many it may write (8 bytes each), 8 spaces to read, 8 to write: first block and count, 8 bytes each
 -- lIM: the limits of the disk, in the same form: read once from block 1 at the start. nEW: the rights that were typed; they become those of process 0 only in `grant`. A change of rights while a process runs would go there, too; there is none
 -- stdin: yes
@@ -48,7 +48,7 @@ def say (x : List UInt8) (k a c : UInt64) (o : List UInt8) : List UInt8 := rcd x
 def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 (16 + n) (cp x a 16 n (pk x 0 0 o)))
 /- ---- the command line -/
 -- before each prompt all that a command can have left becomes 0: the question and the output of the last program; what the disk said; the counters and the process that ran; the line, the words, the block, the contexts and tables of rights; the question to `fat` and the memory of all four processes. What stays: what the start has found out about the machine and the disk, the limits, the page tables
-def clean (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 16 0 0 0 (zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110 (zer x (cEL x + 208) 304 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o))))))
+def clean (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 16 0 0 0 (zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110 (zer x (cEL x + 240) 272 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o))))))
 def prompt (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 0 (say x 1 0 10 (clean x o))))
 def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x (say x k 0 12 o)
 def key (x : List UInt8) (o : List UInt8) : List UInt8 :=
@@ -155,9 +155,15 @@ def inside : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
 def part : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, p, k, s, j => 0
   | n + 1, x, p, k, s, j => if j == 0 then 1 else if inside 9 x p k s == 1 then part n x p k (s + 16) (j - 1) else 0
+-- do the k spaces from p on begin and end where a physical sector of the disk does? l: the first block that begins one, z: how many blocks it has. A disk whose sectors are larger than a block reads, changes and writes a whole one; if the power is cut then, its other blocks may be damaged, too
+def whole : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, p, k, l, z => 0
+  | n + 1, x, p, k, l, z => if k == 0 then 1 else if z != 0 && l ≤ l8 x p && (l8 x p - l) % z == 0 && l8 x (p + 8) % z == 0 then whole n x (p + 16) (k - 1) l z else 0
 -- the rights that were typed, at 512, become those of process 0 if they are a part of the limits, at 784
 def grant (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  if l8 x 512 ≤ 8 && l8 x 520 ≤ 8 && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1 && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else bad x 7 o
+  if l8 x 512 ≤ 8 && l8 x 520 ≤ 8 && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1 && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1 then
+    (if whole 9 x 656 (l8 x 520) (g x 28) (g x 29) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 29) 12 o))
+  else bad x 7 o
 /- ---- what a process asks. Its registers are at 512, its rights at 704 -/
 def rg (x : List UInt8) (r : UInt64) : UInt64 := l8 x (512 + 8 * r)
 -- do the n bytes at a lie in the z bytes at p?
@@ -228,8 +234,8 @@ def resume (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 2 == 3 then 
 def tables (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 :=
   let r := g x 8;
   nxt x 1 0 0 (ce x 11 i (run x 4 50 (pk x 48 5632 (pk x 40 (rev8 x (r + mEM x i + 0x1400000)) (pk x 32 (rev8 x (r + mEM x i + 0x400000)) (pk x 24 (rev8 x (r + mEM x i + 0x200000)) (pk x 16 (rev8 x (r + mEM x i)) (pk x 8 (rev8 x (g x 7)) (pk x 0 (rev8 x (r + tAB x i)) o)))))))))
-def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 32 * i) 32 (ce x 11 i o) else if g x 9 == 0xFFFFFFFF then halt x o else
-  nxt x 18 (bLK x) 544 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o)))))
+def disk (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := if i < g x 5 then nxt x 13 (iNF x + 32 + 48 * i) 32 (ce x 11 i o) else if 600 ≤ g x 9 then halt x o else
+  nxt x 18 (bLK x) 560 (cp x (iNF x + 64 + 48 * g x 9) (bLK x + 544) 16 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o))))))
 def made (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 11;
   if g x 1 != 16384 || 3 < i then halt x o else
@@ -240,10 +246,12 @@ def gates (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if g x 1 != 4256 then halt x o else nxt x 16 0 0 (ce x 11 0 (ce x 9 0xFFFFFFFF (rcd x 13 (oUT x + 160) 0x9000 4096 (rcd x 13 (oUT x + 56) 0x8100 104 (rcd x 13 (oUT x) 0x8000 56 o)))))
 -- the firmware's driver for the old IDE mode may miss an error (base.lean)
 def note (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 25 == 1 then say x 20 0 14 o else o
--- block 1, at 512: `SANDBOX LIMITS` and two 0, then the limits. Whatever they say: nothing outside of the disk (the space at 1024), and nothing to write up to the end of partition 1 (the space at 1040), where the system itself, this table and the partitions stand
+-- block 1, at 512: `SANDBOX LIMITS` and two 0, then the limits. Whatever they say: nothing outside of the disk (the space at 1024), and nothing to write up to the end of partition 1 (the space at 1040), where the system itself, this table and the partitions stand; and each space to write must be whole physical sectors, of which the firmware tells at 1056 and 1064, at least 8 blocks: some firmware says 0 or 1 where the disk has more
 def limits (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if l8 x 512 == 0x20584F42444E4153 && l8 x 520 == 0x5354494D494C && l8 x 528 ≤ 8 && l8 x 536 ≤ 8 && part 9 x 1024 1 544 (l8 x 528) == 1 && part 9 x 1040 1 672 (l8 x 536) == 1 then
-    prompt x (note x (say x 2 0 7 (cp x (bLK x + 16) (lIM x) 272 o)))
+    (let l := if l4 x 1064 == 0 then 0 else l8 x 1056 % l4 x 1064;
+    let z := if l4 x 1064 < 8 then 8 else l4 x 1064;
+    if whole 9 x 672 (l8 x 536) l z == 1 then prompt x (note x (say x 2 0 7 (cp x (bLK x + 16) (lIM x) 272 (ce x 28 l (ce x 29 z o))))) else halt x (say x 21 z 12 o))
   else halt x (say x 19 0 12 o)
 -- only a whole disk with blocks of 512 bytes, which is there and may be written
 def dev (x : List UInt8) (o : List UInt8) : List UInt8 :=

@@ -70,8 +70,8 @@ def Few (m : Mem) (a : Nat) : Prop := (n8 m a ≤ 8) ∧ (n8 m (a + 8) ≤ 8)
 def LIM : Nat := 0x1338110
 def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
-/-- the page tables, the cells 7, 8 and 23, and what lies in BOSS -/
-def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
+/-- the page tables, the cells 7, 8, 23, 28 and 29, what the base says about the disks, and what lies in BOSS -/
+def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000E0 ≤ i ∧ i < 0x12000F0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
 /-- `E`: what is known about these; `L`: the limits; `D`: the disks at the start; `d`: our disk -/
 structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
   limit : (table s.mem LIM = L) ∧ (Few s.mem LIM)
@@ -84,7 +84,7 @@ structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (
   disk : ∀ (e b : Nat), (e ≠ d % 4294967296 ∨ ¬ Sandbox.may L.write b) → s.disk e b = D e b
 def look (x : List UInt8) : Mem := fun i => x.getD i 0
 /-- what the input shows behind the cells, by phase `f` and process `i`: from where, how much -/
-def shows (f i : Nat) : Nat × Nat := if f = 8 ∨ f = 12 then (PRC i + 832, 464) else if f = 10 then (PRC i + 832, 768) else if f = 17 then (NEW, 544) else if f = 18 then (BLK, 544) else if f = 14 then (BLK, 512) else (0, 0)
+def shows (f i : Nat) : Nat × Nat := if f = 8 ∨ f = 12 then (PRC i + 832, 464) else if f = 10 then (PRC i + 832, 768) else if f = 17 then (NEW, 544) else if f = 18 then (BLK, 560) else if f = 14 then (BLK, 512) else (0, 0)
 def starting (f : Nat) : Prop := f = 0 ∨ f = 1 ∨ f = 2 ∨ f = 13 ∨ f = 14 ∨ f = 15 ∨ f = 16 ∨ f = 18
 /-- `Z` holds as long as the start goes on -/
 structure Good (E : Mem → Prop) (Z : Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where

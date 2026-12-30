@@ -39,6 +39,11 @@ begin:
   jc 9f
   bt r9, 7                          /* global pages: `mov cr3` would leave old ones in place of our window */
   jc 9f
+  bt r9, 23                         /* CET: shadow stacks */
+  jc 9f
+  bt r9, 18                         /* XSAVE as entry.S has it; else `xsetbv` is no instruction */
+  jnc 9f
+  mov [rip + cr4_seen], r9
   and r9d, 64                       /* machine checks as the firmware has them */
   or r9d, 0x40624                   /* TSD: no clock in ring 3; PAE, SSE, XSAVE. All else is off, also global pages */
   mov eax, 7
@@ -78,6 +83,17 @@ note:
   ret
 
 enter:
+  mov rax, cr4
+  cmp rax, [rip + cr4_seen]         /* has the firmware changed it since `begin`? */
+  jne 9f
+  mov r8, rdx
+  mov r9, rcx
+  mov eax, 7
+  xor ecx, ecx
+  xor edx, edx
+  xsetbv                            /* x87, SSE, AVX and no more, also if the firmware has changed it: ring 3 has no registers that we do not keep */
+  mov rdx, r8
+  mov rcx, r9
   mov [rip + from], r15
   mov [rip + home], rcx
   cld                               /* forward: `rep movsq` goes up */
@@ -209,6 +225,9 @@ trap:                               /* on the stack: number, error code, rip, cs
   mov r15, [rip + from]
   jmp r15
 
+9: mov qword ptr [rcx + REGS + 8 * 18], 8         /* for `sys` this is a double fault: STOP */
+  jmp r15
+
 .balign 64
 clean: .fill 24, 1, 0
   .long 0x1F80
@@ -221,6 +240,7 @@ cr3_old: .quad 0
 cr3_theirs: .quad 0
 cr4_old: .quad 0
 cr4_new: .quad 0
+cr4_seen: .quad 0
 cs_old: .quad 0
 ss_old: .quad 0
 data: .quad 0x10

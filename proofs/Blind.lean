@@ -6,7 +6,7 @@ Two machines side by side, with the same memory of `sys` and of the processes, w
 namespace Sys
 open Sandbox (Space Rights)
 /-- the `n` bytes from `a` on have nothing of the page tables, nor of the cells 7, 8 and 23 -/
-def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
+def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x12000E0 ∨ 0x12000F0 ≤ a) ∧ (a + n ≤ 0x1300000 ∨ 0x1308000 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
 /-- what we want of a record: an order to read a block is for our disk, and `K` allows it; it leaves the page tables alone; a process runs with its own ones -/
 def Fit (K : Rights) (x : List UInt8) (r : Rec) : Prop := ((r.1 = 4 ∨ r.1 = 15) → (r.2.1 = g x 9) ∧ (r.2.2.2 = r.2.2.1 >>> 32) ∧ (Sandbox.may K.read r.2.2.1.toNat)) ∧
   (r.1 = 1 → Free (r.2.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ ((r.1 = 2 → Free (r.2.1.toNat % 4294967296) 8)) ∧ (r.1 = 11 → (Free (r.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ (r.2.2.2.toNat % 4294967296 % 8 = 0)) ∧
@@ -39,7 +39,7 @@ theorem fetch_t {s : UInt64} (m : Sandbox.may K.read s.toNat) (h : Tame K x o) :
 theorem nxt_t (f a) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (nxt x f a n o) := run_t _ _ (cp_t _ (by fr_) (cp_t _ (by fr_) (ce_t _ (by fr_) h)))
 theorem say_t (k a c) (h : Tame K x o) : Tame K x (say x k a c o) := else_t (by decide) (run_t _ _ (pk_t _ (by fr_) (pk_t _ (by fr_) h)))
 theorem raw_t (a c) {n : UInt64} (hn : n.toNat ≤ 4096) (h : Tame K x o) : Tame K x (raw x a n c o) := else_t (by decide) (run_t _ _ (cp_t _ (by fr_) (pk_t _ (by fr_) h)))
-theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := else_t (by decide) (zer_t (show Free 0x1400000 0x10C00000 from by unfold Free; omega) (zer_t (show Free 0x1308000 0x30110 from by unfold Free; omega) (zer_t (show Free 0x12000D0 304 from by unfold Free; omega) (zer_t (show Free 0x1200058 96 from by unfold Free; omega) (zer_t (show Free 0x1200018 8 from by unfold Free; omega) (zer_t (show Free 0 0x1200000 from by unfold Free; omega) h))))))
+theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := else_t (by decide) (zer_t (show Free 0x1400000 0x10C00000 from by unfold Free; omega) (zer_t (show Free 0x1308000 0x30110 from by unfold Free; omega) (zer_t (show Free 0x12000F0 272 from by unfold Free; omega) (zer_t (show Free 0x1200058 96 from by unfold Free; omega) (zer_t (show Free 0x1200018 8 from by unfold Free; omega) (zer_t (show Free 0 0x1200000 from by unfold Free; omega) h))))))
 theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ (clean_t h))))
 theorem bad_t (k) (h : Tame K x o) : Tame K x (bad x k o) := prompt_t (say_t _ _ _ h)
 theorem go_t {i : UInt64} (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K x (go x i o) :=
@@ -308,8 +308,8 @@ theorem typed_rights (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 17) :
   have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
   have sh : ∀ j, j < 544 → look s.next (512 + j) = s.mem (NEW + j) := by intro j hj; rw [G.shown j (by unfold shows; rw [f]; simp; omega)]; unfold shows; rw [f]; simp
   have a : After [] s (I E L D d (fun m => ∀ j, j < 272 → m (NEW + j) = look s.next (512 + j))) := after_nil ⟨G.inv, fun j hj => (sh j (by omega)).symm⟩
-  rw [m_17 (c4.trans f)]; unfold grant; split
-  · rename_i e; simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at e; obtain ⟨⟨⟨e1, e2⟩, e3⟩, e4⟩ := e
+  rw [m_17 (c4.trans f)]; unfold grant; split; split
+  · rename_i e _; simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at e; obtain ⟨⟨⟨e1, e2⟩, e3⟩, e4⟩ := e
     have n1 := UInt64.le_iff_toNat_le.1 e1; have n2 := UInt64.le_iff_toNat_le.1 e2; simp only [UInt64.reduceToNat] at n1 n2
     obtain ⟨t1, t2⟩ := table_look s.next 512 520 528 656 rfl rfl rfl (by decide) n1 n2
     have tl : ∀ i, i < 272 → s.mem (LIM + i) = look s.next (784 + i) := by intro i hi; rw [show 784 + i = 512 + (272 + i) by omega, sh _ (by omega)]; congr 1; unfold LIM NEW; omega
@@ -325,6 +325,7 @@ theorem typed_rights (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 17) :
       rw [show (pRC s.next 0 + 1024).toNat % 4294967296 = ROW 0 from rfl, show (nEW s.next).toNat % 4294967296 = NEW from rfl] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
       intro j hj _; have : j = 0 := by omega
       subst this; obtain ⟨f1, f2⟩ := from_input (fun j hj => (g4 j hj).trans (r j hj)) t2; refine ⟨f2, ?_⟩; rw [f1]; unfold typed; rw [t1]; exact ⟨Sandbox.part_self _, Sandbox.part_self _⟩
+  · exact prompt_l (say_a (any a))
   · exact bad_l a
 /-- the file is looked for, round after round: the table stays -/
 theorem loading (G : Good E False L D d s) (f : n8 s.mem (CEL + 32) = 5 ∨ n8 s.mem (CEL + 32) = 7) (h : Loads K s) : After (m s.next) s (Loads K) := by

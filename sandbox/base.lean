@@ -82,12 +82,13 @@ def start : List Ins := List.flatten [
   [.num 12 (RING + 0x3F00), .num 13 (W + 0x1370000), .num 14 64, .adr 10 125, .jmp move, .lab 125], vars,
   -- the disks: LocateHandleBuffer, then for each HandleProtocol
   real 2 BLOCKS, real 9 (V + 136), real 10 (V + 144), [.num 1 2, .num 8 0, .ld 0 11 (0x1000 + 312)], gate 105, good,
-  [.ld 8 11 136, .num 3 (W + 0x1300000), .st 3 0 8, .cmpi 8 1001, .jcc atLeast stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
+  [.ld 8 11 136, .num 3 (W + 0x1300000), .st 3 0 8, .cmpi 8 601, .jcc atLeast stop, .shl 8 3, .ld 2 11 144], real 1 HANDLES, [.ld 0 11 48], gate 106, [.num 0 0, .st 11 152 0, .lab 107, .ld 1 11 152, .ld 0 11 136, .cmp 1 0, .jcc atLeast 110],
   [.shl 1 3, .num 3 HANDLES, .add 3 1, .ld 1 3 0], real 2 BLOCKS, real 8 (V + 160), [.ld 0 11 (0x1000 + 152)], gate 108, good,
-  [.ld 2 11 160], peek 109 (V + 0x2200) 48, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 32,
+  [.ld 2 11 160], peek 109 (V + 0x2200) 48, [.ld 2 11 0x2208], peek 111 (V + 0x2300) 48,
   [.ld 1 11 152, .shl 1 6, .num 3 DEV, .add 3 1, .ld 0 11 160, .st 3 0 0, .ld 0 11 0x2300], low 0, [.st 3 8 0, .ld 0 11 0x2218, .st 3 16 0, .ld 0 11 0x2220, .st 3 24 0, .ld 0 11 0x2228, .st 3 32 0],
-  [.ld 1 11 152, .shl 1 5, .num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0],      -- a disk for sys: 24 bytes of what the firmware says about it
-  [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .shl 1 5, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- and 8 more: 1 if it is in the old IDE mode
+  [.ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .ld 0 11 0x2300, .st 3 0 0, .ld 0 11 0x2308, .st 3 8 0, .ld 0 11 0x2318, .st 3 16 0,      -- a disk for sys: 24 bytes of what the firmware says about it
+    .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131],      -- at 32 its first block that begins a physical sector, at 40 how many blocks such a sector has: known from revision 2.1 of the protocol on (UEFI 2.10, 13.9), else zeros
+  [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- at 24: 1 if it is in the old IDE mode
   [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
   -- the first record: `sys`, on 512 bytes
   [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]

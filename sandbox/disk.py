@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """disk.py: makes a disk image for the sandbox: `SANDBOX DISK` in the first block, four partitions: 1 FAT32 with sandbox.efi and the programs, 2 to 4 workspaces, every block of them filled with bytes that name it. Needs mtools."""
 import hashlib, os, subprocess
-P = [(2048, 81920), (83968, 2048), (86016, 2048), (90112, 1)]; BLOCKS = 92160      # first block and count; 88064 to 90111 belong to nobody
+P = [(2048, 81920), (83968, 2048), (86016, 2048), (90112, 8)]; BLOCKS = 92160      # first block and count; 88064 to 90111 belong to nobody
 ALL = ([(0, BLOCKS)], [(83968, BLOCKS - 83968)])
 fill = lambda b: hashlib.sha512(b"%d" % b).digest() * 8
 def table(read, write):      # block 1: what may be read and written at most, by anything that ever runs from this disk

@@ -102,7 +102,7 @@ def grants(R):
     for c in "r", "w":
         for _ in range(R.choice([0, 1, 1, 2, 3])):
             if R.random() < .3: k = R.randrange(2, 5); l.append((c, str(k), disk.P[k - 1]))
-            else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); l.append((c, f"{a}-{a + n - 1}", (a, n)))
+            else: a = R.randrange(83968, 90100); n = R.choice([1, 2, 3, 50, 1000]); a, n = (a, n) if c == "r" else (a // 8 * 8, n * 8); l.append((c, f"{a}-{a + n - 1}", (a, n)))
     R.shuffle(l); return " ".join(f"{c}:{t}" for c, t, _ in l), [s for c, _, s in l if c == "r"], [s for c, _, s in l if c == "w"]
 def differ(img, want):
     b = open(img, "rb").read(); return [] if b == want else [i for i in range(len(want) // 512) if b[i * 512:i * 512 + 512] != want[i * 512:i * 512 + 512]] or ["length"]
@@ -112,11 +112,11 @@ def child(at, inp, read, write, **o):      # pokes a request for another process
     for k, x in o.items(): w[int(k[1:])] = x
     b = q(*w) + inp; return [y for i in range(0, len(b), 8) for y in (5, at + i, int.from_bytes(b[i:i + 8], "little"))] + [4, at, 0]
 def edges():
-    r, w = (84000, 10), (84100, 5); g = ("r:84000-84009 w:84100-84104 r:84200-84200 w:84300-84301", [r, (84200, 1)], [w, (84300, 2)]); a0 = OUT[0] + 0x1000; T = OUT[0] + 0x100000; l = []; end = [9, 0, 0]
-    bs = [b for f, n in (r, w, (84200, 1), (84300, 2)) for b in (f - 1, f, f + n - 1, f + n)]; l.append([y for b in bs for y in (1, b, a0)]); l.append([y for b in bs for y in (2, b, a0 + b % 7 * 512)])
-    l.append([y for b in (84000, 84100) for t in range(20, 64) for k in (1, 2) for y in (k, b + 2 ** t, a0)]); l.append([y for b in (0, 1, 2048, 92159, 92160, B - 1, B - 84100, B - 84000, 2 ** 32 - 1) for k in (1, 2) for y in (k, b, a0)])
+    r, w = (84000, 10), (84104, 8); g = ("r:84000-84009 w:84104-84111 r:84200-84200 w:84304-84311", [r, (84200, 1)], [w, (84304, 8)]); a0 = OUT[0] + 0x1000; T = OUT[0] + 0x100000; l = []; end = [9, 0, 0]
+    bs = [b for f, n in (r, w, (84200, 1), (84304, 8)) for b in (f - 1, f, f + n - 1, f + n)]; l.append([y for b in bs for y in (1, b, a0)]); l.append([y for b in bs for y in (2, b, a0 + b % 7 * 512)])
+    l.append([y for b in (84000, 84104) for t in range(20, 64) for k in (1, 2) for y in (k, b + 2 ** t, a0)]); l.append([y for b in (0, 1, 2048, 92159, 92160, B - 1, B - 84104, B - 84000, 2 ** 32 - 1) for k in (1, 2) for y in (k, b, a0)])
     at = [x % B for e in (*OUT, *WORK, *CODE, *IN) for d in (-1, 0, 1, -511, -512, -513) for x in (e + d, e + d + 2 ** 32)] + [0, 1, B - 1, B - 511, B - 512, B - 513, 2 ** 63, 2 ** 47, 0x90000000, 0x8E000000, 0x8F330000, 0x7e000000, 0xfee00000]
-    for k, b in (1, 84000), (2, 84100): l.append([y for a in at if quiet(a) for y in (k, b, a)])
+    for k, b in (1, 84000), (2, 84104): l.append([y for a in at if quiet(a) for y in (k, b, a)])
     ns = (0, 1, 4096, 4097, 2 ** 32, 2 ** 32 + 1, 2 ** 63, B - 1, B - 0x82000000, B - 0x82000000 + 8); l.append([y for n in ns for y in (3, CODE[0] + 0x20000, n)]); l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a, n in ((e - 8, 8), (e - 8, 9), (e, 0), (e + 1, 0), (e, 1), (e - 1, 1), (e - 1, 2), (e - 8, B - 8), (e - 8, B - e + 8)) for y in (3, a, n)])
     l.append([y for e in (OUT[1], WORK[1], CODE[1], IN[1]) for a in (e - 304, e - 303, e) for y in (4, a, 0)] + [4, 0, 0, 4, B - 304, 0, 4, B - 8, 0, 4, 0x8F330500, 0])
     inp = q(2, w[0], a0, 1, r[0], a0, 1, w[0], a0, 2, r[0], a0, 0, 7, 0)
@@ -252,13 +252,14 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
         img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read()}); open(log, "wb").truncate(1 << 28)
         d = ["-blockdev", f"driver=file,node-name=f,filename={img}", "-blockdev", f"driver=file,node-name=g,filename={log}"]
         if bug:
-            with open(img + ".conf", "w") as f: f.write(f'[inject-error]\nevent = "none"\niotype = "{bug}"\nerrno = "5"\n' + ("" if bug == "flush" else f'sector = "{84000 if bug == "read" else 84100}"\n'))
+            with open(img + ".conf", "w") as f: f.write(f'[inject-error]\nevent = "none"\niotype = "{bug}"\nerrno = "5"\n' + ("" if bug == "flush" else f'sector = "{84000 if bug == "read" else 84104}"\n'))
             d += ["-blockdev", f"driver=blkdebug,node-name=b,image=f,config={img}.conf"]
         m = Machine(img, drive=[*d, "-blockdev", f"driver=blklogwrites,node-name=l,file={'b' if bug else 'f'},log=g", *WAYS[way]], **({"board": "pc"} if way == "ide" else {}))
         try:
             hello = m.until("\n$ "); got = m.do("r:2 w:2 flushes")
             if ("old IDE: read only, and a read error may show as zeros" in hello) != (way == "ide"): bad.append(hello[-300:])
             if got != want + "\n": bad.append((bug, got))
+            if not bug and (got := m.do("w:84104-84107 flushes")) != SECTOR + "8\n": bad.append(got)      # some firmware says 1: we take 8 at least
             if bug == "write" and way == "usb": m.may_stop = True; m.send("flushes"); m.until("flushes"); m.send("\r"); m.until("STOP: the disk does not answer")      # the next command: the system itself cannot read its disk any more
             if bug: continue
             with open(log, "rb") as f:      # before QEMU ends: it flushes then, too
@@ -266,12 +267,12 @@ def disks(way):      # what a disk of this kind gets, as QEMU writes it down (bl
                 if way == "ide" and h == bytes(512): continue      # nothing was written, and no flush: QEMU has not even begun its list
                 assert h[:8] == bytes.fromhex("7268737766736a00"), h[:8]; size = int.from_bytes(h[24:28], "little"); at = size; seen = []
                 for _ in range(int.from_bytes(h[16:24], "little")): f.seek(at); a, n, k = (int.from_bytes(f.read(8), "little") for _ in range(3)); assert k & 12 == 0; at += size + n * size; seen += [a * size // 512] * (n > 0) + ["flush"] * (k & 1)
-            if seen != ([] if way == "ide" else [84100, "flush", 84101, "flush"]): bad.append(seen)
+            if seen != ([] if way == "ide" else [84104, "flush", 84105, "flush"]): bad.append(seen)
         except AssertionError as e: bad.append((bug, str(e)[-300:]))
         finally: m.stop(); os.remove(log)
     return f"{'BAD ' if bad else 'ok  '} disk {way}: " + ("writing and flush are refused, and nothing reaches it" if way == "ide" else "a flush reaches it, at its place; an error of the disk comes to the program, and the prompt works") + f" {bad or ''}"
 A = disk.BLOCKS; W = disk.P[1][0]
-TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 1)] * 8), True), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
+TABLES = [(([(0, A)], [(W, A - W)]), True), (([], []), True), (([(A, 0)], [(W, 8)] * 8), True), (([], [(W + 8, 16), (A - 8, 8)]), True), (([], [(W, 1)]), False), (([], [(W, 12)]), False), (([], [(W + 4, 8)]), False), (([], [(W, 8), (W + 9, 7)]), False), (([(0, A + 1)], []), False), (([(1, A)], []), False), (([(5, B - 1)], []), False), (([(5, B - 5)], []), False), (([], [(W - 1, 1)]), False), (([], [(0, 1)]), False), (([], [(1, 1)]), False), (([], [(W, 5), (W - 1, 5)]), False), (([], [(W, A - W + 1)]), False), (([], [(W + 1, B - 1)]), False), (([], [(2, 0)]), False)]
 def tables(part_):      # good and bad tables of limits; disks without the mark
     bad = []; img = f"{O}/tables{part_}.img"; echo = {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}; n = 0
     def start(change, extra=()):      # -> does it reach the prompt?
@@ -288,14 +289,25 @@ def tables(part_):      # good and bad tables of limits; disks without the mark
     for name, change, extra, want in jobs[part_::3]:
         n += 1; up, text = start(change, extra)
         if up != want: bad.append((name, text))
-    assert open(second, "rb").read() == s; disk.make(img, f"{O}/sandbox.efi", echo, ([(84000, 11)], [(84100, 4), (84200, 0)])); m = Machine(img); NO = "refused: more than the limits of this disk allow\n"
+    assert open(second, "rb").read() == s; disk.make(img, f"{O}/sandbox.efi", echo, ([(84000, 11)], [(84104, 8), (84200, 0)])); m = Machine(img); NO = "refused: more than the limits of this disk allow\n"
     try:
         m.until("\n$ ")
-        for g, ok in {"r:84000-84010": 1, "r:84000-84011": 0, "r:83999-84010": 0, "r:84010-84010": 1, "r:84011-84011": 0, "r:2": 0, "w:84100-84103": 1, "w:84100-84104": 0, "w:84099-84100": 0, "w:84000-84010": 0, "r:84100-84100": 0, "r:84000-84010 w:84104-84104": 0, "r:84000-84001 r:84011-84011": 0, "r:84003-84004 w:84101-84101": 1}.items():
-            if (got := m.do(g + " echo a")) != ("a\n" if ok else NO): bad.append((g, got))
+        for g, ok in {"r:84000-84010": 1, "r:84000-84011": 0, "r:83999-84010": 0, "r:84010-84010": 1, "r:84011-84011": 0, "r:2": 0, "w:84104-84111": 1, "w:84104-84112": 0, "w:84103-84104": 0, "w:84104-84107": 2, "w:84108-84111": 2, "w:84104-84111 w:84105-84112": 0, "w:84104-84111 w:84105-84111": 2, "w:84000-84010": 0, "r:84104-84104": 0, "r:84000-84010 w:84112-84112": 0, "r:84000-84001 r:84011-84011": 0, "r:84003-84004 w:84104-84111": 1}.items():
+            if (got := m.do(g + " echo a")) != (NO, "a\n", SECTOR + "8\n")[ok]: bad.append((g, got))
     except AssertionError as e: bad.append(str(e)[-300:])
     finally: m.stop()
+    if part_ == 0:      # a disk that says that its sectors have 64 blocks
+        for limits, up in (disk.ALL, True), (([], [(84104, 8)]), False), (([], [(84032, 64)]), True):
+            disk.make(img, f"{O}/sandbox.efi", echo, limits); m = Machine(img, may_stop=True, drive=["-drive", f"file={img},if=none,id=l,format=raw", "-device", "ahci,id=a", "-device", "ide-hd,drive=l,bus=a.0,physical_block_size=32768"]); t = time.time()
+            try:
+                while "\n$ " not in m.text and "STOP" not in m.text: assert time.time() - t < 60, m.text[-300:]; m.more()
+                m.read(.1); got = "\n$ " in m.text; told = SECTOR + "64" in m.text
+                if got != up or told == up: bad.append((limits, m.text[-300:]))
+                if up: m.until("\n$ "); got = [m.do(g + " echo a") for g in ("w:84032-84095", "w:84032-84039", "w:84040-84103")]; got == ["a\n", SECTOR + "64\n", SECTOR + "64\n" if limits == disk.ALL else NO] or bad.append(got)
+            except AssertionError as e: bad.append(str(e)[-300:])
+            finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} tables {part_}: {n} starts with good and bad limits and disks, and rights typed at the edges of the limits {bad or ''}"
+SECTOR = "refused: w: must be whole sectors of this disk; blocks in a sector: "
 R3 = "a right is r: or w: and a partition 1 to 4 or two blocks like 100-199 on this disk, at most 8 of each\n"; N6 = "a name has up to 8 letters, and up to 3 behind a dot\n"; N4 = "no such file: a name in the first directory of partition 1\n"
 LINES = {"nothere": N4, "efi": N4, "echo.": N6, "123456789": N6, "a.1234": N6, "../echo": N6, "r:1": N6, "r:5 echo a": R3, "r:0 echo a": R3, "x:1 echo a": R3, "r: echo a": R3, "r:1-": R3, "r:-5 echo a": R3, "r:9-8 echo a": R3, "r:0-92160 echo a": R3, "r:0-92159 echo a": "a\n", "w:92160-92160 echo a": R3, "r:18446744073709551616 echo a": R3,
     "r:0-18446744073709551616 echo a": R3, "r:12 echo a": R3, " ".join(["r:1"] * 8) + " echo a": "a\n", " ".join(["r:1"] * 9) + " echo a": R3, "   echo   \\ b ": "\\\\ b\n", "echo a:b r:1": "a:b r:1\n"}

@@ -5,8 +5,8 @@ import Onward
 The disk is not in it, and may differ: what a program was allowed to write stays (`never` in Onward.lean says what cannot have changed). The letters on the screen stay, too. -/
 namespace Sys
 open Sandbox (Space Rights)
-/-- the places that are not 0 at the prompt, or may not be: the input of the next round (a copy of the cells), the text that was printed last (the prompt), the cells 0 to 2, 4 to 10 and 23 to 25, what the base has said about the disks, the limits, the page tables, the end piece for programs of nano -/
-def Stays (m : Mem) (i : Nat) : Prop := (i < 512) ∨ (0x200000 ≤ i ∧ i < 0x200000 + n8 m (CEL + 8)) ∨ (0x1200000 ≤ i ∧ i < 0x1200018) ∨ (0x1200020 ≤ i ∧ i < 0x1200058) ∨ (0x12000B8 ≤ i ∧ i < 0x12000D0) ∨ (0x1200200 ≤ i ∧ i < 0x1308000) ∨ (0x1338110 ≤ i ∧ i < 0x1400000)
+/-- the places that are not 0 at the prompt, or may not be: the input of the next round (a copy of the cells), the text that was printed last (the prompt), the cells 0 to 2, 4 to 10 and 23 to 29, what the base has said about the disks, the limits, the page tables, the end piece for programs of nano -/
+def Stays (m : Mem) (i : Nat) : Prop := (i < 512) ∨ (0x200000 ≤ i ∧ i < 0x200000 + n8 m (CEL + 8)) ∨ (0x1200000 ≤ i ∧ i < 0x1200018) ∨ (0x1200020 ≤ i ∧ i < 0x1200058) ∨ (0x12000B8 ≤ i ∧ i < 0x12000F0) ∨ (0x1200200 ≤ i ∧ i < 0x1308000) ∨ (0x1338110 ≤ i ∧ i < 0x1400000)
 def Blank (m : Mem) : Prop := ∀ (i : Nat), i < 0x12000000 → ¬ Stays m i → m i = 0
 section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {P : Mem → Prop}

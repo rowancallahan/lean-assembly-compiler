@@ -253,12 +253,13 @@ theorem child_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
     · intro m hm; rw [a1]; obtain ⟨f1, f2⟩ := from_input hm.2 t2; exact ⟨f2, by rw [f1]; exact hw⟩
   · exact answer_a hE h14 (weak h fun _ q => q.1)
 theorem grant_a (hn : ((l8 x 784).toNat ≤ 8) ∧ ((l8 x 792).toNat ≤ 8)) (hl : limit x = L) (h : After o s (I E L D d (fun m => ∀ j, j < 272 → m (NEW + j) = look x (512 + j)))) : After (grant x o) s (Good E Z L D d) := by
-  rw [grants x o hn.1 hn.2]; split
-  · rename_i e; obtain ⟨e1, e2, e3⟩ := e; have n1 := UInt64.le_iff_toNat_le.1 e1; have n2 := UInt64.le_iff_toNat_le.1 e2; simp only [UInt64.reduceToNat] at n1 n2
+  rw [grants x o hn.1 hn.2]; split; split
+  · rename_i e _; obtain ⟨e1, e2, e3⟩ := e; have n1 := UInt64.le_iff_toNat_le.1 e1; have n2 := UInt64.le_iff_toNat_le.1 e2; simp only [UInt64.reduceToNat] at n1 n2
     obtain ⟨t1, t2⟩ := table_look x 512 520 528 656 rfl rfl rfl (by decide) n1 n2
     refine ask_a (by decide) (row_a 0 (by omega) (show (pRC x 0 + 1024).toNat = ROW 0 from rfl) h fun m hm => ?_)
     have a1 : (nEW x).toNat % 4294967296 = NEW := rfl
     rw [a1]; obtain ⟨f1, f2⟩ := from_input hm t2; refine ⟨f2, ?_⟩; rw [f1]; rw [hl] at e3; unfold typed at e3; rw [t1] at e3; exact e3
+  · exact prompt_a (say_a (any h))
   · exact bad_a h
 end
 end Sys

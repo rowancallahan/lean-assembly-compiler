@@ -463,7 +463,7 @@ list:
 1: finish 1
 #endif
 #ifdef flushes
-/* writes block 84100, flushes, writes 84101, flushes, reads 84000: prints the five answers, then `z` if what was read begins with 8 bytes 0, else `d` */
+/* writes block 84104, flushes, writes 84105, flushes, reads 84000: prints the five answers, then `z` if what was read begins with 8 bytes 0, else `d` */
 .macro ask k a b
   mov eax, \k
   mov edi, \a
@@ -476,9 +476,9 @@ list:
   mov r12, r8
   lea rbx, [r8 + 2048]
   mov dword ptr [r12], 0x31313131
-  ask 2 84100 0
+  ask 2 84104 0
   ask 5 0 0
-  ask 2 84101 0
+  ask 2 84105 0
   ask 5 0 0
   ask 1 84000 512
   cmp qword ptr [r12 + 512], 1

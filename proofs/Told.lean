@@ -5,8 +5,8 @@ namespace Sys
 open Sandbox (Space Rights)
 /-- byte `k` of the tables of process `j`, to which `boxtables` said yes -/
 def Byte (R B j k : Nat) (b : UInt8) : Prop := ((tb R B j).length = 16384) ∧ (b = (tb R B j).getD k 0)
-/-- cells 7 and 8 tell where the memory is, and the first `n` page tables are there. `T` is the real address, too -/
-def EQ (B T R n : Nat) (m : Mem) : Prop := (n8 m (CEL + 56) = B) ∧ (n8 m (CEL + 64) = T) ∧ (∀ (j k : Nat), j < n → k < 16384 → Byte R B j k (m (TAB j + k)))
+/-- cells 7 and 8 tell where the memory is, and the first `n` page tables are there; and what the base said about the disks is as it was at the start, `M`. `T` is the real address, too -/
+def EQ (M : Mem) (B T R n : Nat) (m : Mem) : Prop := (n8 m (CEL + 56) = B) ∧ (n8 m (CEL + 64) = T) ∧ (∀ (j k : Nat), j < n → k < 16384 → Byte R B j k (m (TAB j + k))) ∧ (∀ (i : Nat), 0x1300000 ≤ i → i < 0x1308000 → m i = M i)
 /-- a number of 4 bytes -/
 def p32 (b : List UInt8) (a : Nat) : Nat := (b.getD a 0).toNat + 256 * (b.getD (a + 1) 0).toNat + 65536 * (b.getD (a + 2) 0).toNat + 16777216 * (b.getD (a + 3) 0).toNat
 /-- the first block behind partition 1, as block 0 says: its first block and its length -/
@@ -14,18 +14,36 @@ def behind (b : List UInt8) : Nat := p32 b 454 + p32 b 458
 /-- a disk of ours: block 0 begins with `SANDBOX DISK`, and partition 1 does not begin at block 0 or 1 -/
 def Ours (b : List UInt8) : Prop := (n8 (look b) 0 = 0x20584F42444E4153) ∧ (p32 b 8 = 0x4B534944) ∧ (2 ≤ p32 b 454)
 /-- the disk that is block after block `D (d % 2^32)`; no disk yet: 4294967295 -/
-def ED (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (EQ B T R 4 m) ∧ (EG B m) ∧ ((d = 4294967295) ∨ ((n8 m (CEL + 184) = behind (D (d % 4294967296) 0)) ∧ (Ours (D (d % 4294967296) 0))))
+def ED (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (EQ M B T R 4 m) ∧ (EG B m) ∧ ((d = 4294967295) ∨ ((n8 m (CEL + 184) = behind (D (d % 4294967296) 0)) ∧ (Ours (D (d % 4294967296) 0))))
+/-- 4 bytes of the memory -/
+def q32 (m : Mem) (a : Nat) : Nat := (m a).toNat + 256 * (m (a + 1)).toNat + 65536 * (m (a + 2)).toNat + 16777216 * (m (a + 3)).toNat
+/-- what the base says about disk `d` (`M`: the memory at the start): the first block that begins a physical sector (less than such a sector has: for NVMe the firmware says 1 of 1); how many blocks such a sector has, at least 8, because some firmware says 0 or 1 where the disk has more -/
+def lowOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) = 0 then 0 else n8 M (0x1300040 + 48 * d) % q32 M (0x1300048 + 48 * d)
+def perOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) < 8 then 8 else q32 M (0x1300048 + 48 * d)
+/-- the same in the cells 28 and 29, when the limits are in force -/
+def EL (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 224) = lowOf M d) ∧ (n8 m (CEL + 232) = perOf M d)
 /-- what `boxgates` wrote stays where it is -/
 theorem eg_same {B : Nat} {m m' : Mem} (h : ∀ (i : Nat), (0x20008000 ≤ i ∧ i < 0x2000A000) → m' i = m i) : EG B m → EG B m' := by
   intro ⟨a, b, c⟩; refine ⟨fun k hk => (h _ ?_).trans (a k hk), fun k hk => (h _ ?_).trans (b k hk), fun k hk => (h _ ?_).trans (c k hk)⟩ <;> unfold ways BOS <;> dsimp only <;> omega
 theorem eg_last {B : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EG B m → EG B m' := fun _ _ h => eg_same fun i hi => h i (by unfold Extra; omega)
-theorem eq_last {B T R n : Nat} (hn : n ≤ 4) : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EQ B T R n m → EQ B T R n m' := by
-  intro m m' h ⟨a, b, c⟩; refine ⟨?_, ?_, fun j k hj hk => ?_⟩
+theorem eq_last {M : Mem} {B T R n : Nat} (hn : n ≤ 4) : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EQ M B T R n m → EQ M B T R n m' := by
+  intro m m' h ⟨a, b, c, e⟩; refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (h i (by unfold Extra; omega)).trans (e i h1 h2)⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact b
   · rw [h _ (by unfold Extra TAB; omega)]; exact c j k hj hk
-theorem ed_last {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → ED D B T R d m → ED D B T R d m' := by
+theorem ed_last {D : Nat → Nat → List UInt8} {M : Mem} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → ED M D B T R d m → ED M D B T R d m' := by
   intro m m' h ⟨a, k, b⟩; refine ⟨eq_last (by omega) m m' h a, eg_last m m' h k, b.imp id fun e => ⟨?_, e.2⟩⟩; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact e.1
+/-- the cells 28 and 29 are not among what `ED` speaks of -/
+theorem ed_same {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} {m m' : Mem} (h : ∀ (i : Nat), (i < 0x12000E0 ∨ 0x12000F0 ≤ i) → m' i = m i) : ED M D B T R d m → ED M D B T R d m' := by
+  intro ⟨⟨a, b, c, e⟩, k, q⟩
+  refine ⟨⟨?_, ?_, fun j k hj hk => by rw [h (TAB j + k) (by unfold TAB; omega)]; exact c j k hj hk, fun i h1 h2 => (h i (by omega)).trans (e i h1 h2)⟩, eg_same (fun i hi => h i (by omega)) k, q.imp id fun e => ⟨?_, e.2⟩⟩
+  · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact a
+  · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact b
+  · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact e.1
+theorem el_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EL M D B T R d m → EL M D B T R d m' := by
+  intro m m' h ⟨a, b, c⟩; refine ⟨ed_last m m' h a, ?_, ?_⟩
+  · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact b
+  · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact c
 abbrev NO : Rights := ⟨[], []⟩
 theorem no_may (b : Nat) : ¬ Sandbox.may NO.write b := by rintro ⟨_, m, _⟩; simp at m
 /-! ## One question to `boxtables` -/
@@ -66,7 +84,7 @@ theorem rev8_byte (x : List UInt8) (a : UInt64) (i : Nat) (h : i < 8) : ((rev8 x
     generalize a.toNat / 256 ^ 4 % 256 = c4 at *; generalize a.toNat / 256 ^ 5 % 256 = c5 at *; generalize a.toNat / 256 ^ 6 % 256 = c6 at *; generalize a.toNat / 256 ^ 7 % 256 = c7 at *
     simp only [Nat.reducePow]; clear hi lo e b q0 q1 q2 q3 q4 q5 q6 q7 l; omega
 section
-variable {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {B T R : Nat} {E : Mem → Prop} {Z : Prop} {L : Rights}
+variable {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {M : Mem} {B T R : Nat} {E : Mem → Prop} {Z : Prop} {L : Rights}
 /-- the first `n` bytes of the question are there -/
 def Asked (w : List UInt8) (n : Nat) (m : Mem) : Prop := ∀ (t : Nat), t < n → m t = w.getD t 0
 theorem piece {w : List UInt8} {a v : UInt64} (n : Nat) (hn : n ≤ 48) (ha : a.toNat = n) (hv : ∀ i, i < 8 → (v.toNat / 256 ^ i).toUInt8 = w.getD (n + i) 0) (h : After o s (I E L D d (Asked w n))) : After (pk x a v o) s (I E L D d (Asked w (n + 8))) := by

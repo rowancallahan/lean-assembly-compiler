@@ -74,6 +74,38 @@ theorem inside_iff (n : Nat) : ∀ (x : List UInt8) (p k s : UInt64), k.toNat �
       split
       · rename_i c; exact ⟨fun _ => Or.inl (key.1 c), fun _ => rfl⟩
       · rename_i c; rw [ih _ _ _ _ (by omega)]; exact ⟨Or.inr, fun q => q.resolve_left fun d => c (key.2 d)⟩
+/-- every space begins and ends where a physical sector does: `l` the first block that begins one, `z` how many blocks it has -/
+def Whole (l z : Nat) (sp : List Space) : Prop := ∀ s ∈ sp, (l ≤ s.first) ∧ ((s.first - l) % z = 0) ∧ (s.count % z = 0)
+theorem whole_of (n : Nat) : ∀ (x : List UInt8) (p k l z : UInt64), k.toNat < n → whole n x p k l z = 1 → Whole l.toNat z.toNat (spaces k.toNat x p) := by
+  induction n with
+  | zero => intro x p k l z h; omega
+  | succ n ih =>
+    intro x p k l z h e; unfold whole at e; split at e
+    · rename_i k0; rw [beq_iff_eq] at k0; subst k0; intro s hs; simp [spaces] at hs
+    · rename_i hk; have hk' : k ≠ 0 := by simpa using hk
+      obtain ⟨e1, _⟩ := pred_nat k hk'
+      split at e
+      · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at c; obtain ⟨⟨⟨_, c1⟩, c2⟩, c3⟩ := c
+        have r := ih x (p + 16) (k - 1) l z (by omega) e
+        rw [show k.toNat = (k - 1).toNat + 1 by omega, spaces]; intro s hs; rcases List.mem_cons.1 hs with q | q
+        · subst q; dsimp only
+          have d2 := congrArg UInt64.toNat c2; have d3 := congrArg UInt64.toNat c3
+          rw [UInt64.toNat_mod, UInt64.toNat_sub_of_le _ _ c1] at d2; rw [UInt64.toNat_mod] at d3
+          exact ⟨UInt64.le_iff_toNat_le.1 c1, d2, d3⟩
+        · exact r s q
+      · simp at e
+/-- blocks of one physical sector are allowed together -/
+theorem whole_near {l z q c : Nat} {sp : List Space} (w : Whole l z sp) (h : Sandbox.may sp q) (n : l ≤ q → (l ≤ c) ∧ ((c - l) / z = (q - l) / z)) : Sandbox.may sp c := by
+  obtain ⟨s, hs, h1, h2⟩ := h; obtain ⟨w1, w2, w3⟩ := w s hs; obtain ⟨n1, n2⟩ := n (by omega)
+  refine ⟨s, hs, ?_⟩
+  rcases Nat.eq_zero_or_pos z with rfl | zp
+  · simp at w3; omega
+  · obtain ⟨f, hf⟩ := Nat.dvd_of_mod_eq_zero w2; obtain ⟨k, hk⟩ := Nat.dvd_of_mod_eq_zero w3
+    have a1 : f ≤ (q - l) / z := (Nat.le_div_iff_mul_le zp).2 (by rw [Nat.mul_comm]; omega)
+    have a2 : (q - l) / z < f + k := (Nat.div_lt_iff_lt_mul zp).2 (by rw [Nat.mul_comm, Nat.mul_add]; omega)
+    rw [← n2] at a1 a2
+    have b1 := (Nat.le_div_iff_mul_le zp).1 a1; have b2 := (Nat.div_lt_iff_lt_mul zp).1 a2
+    rw [Nat.mul_comm] at b1 b2; rw [Nat.mul_add] at b2; constructor <;> omega
 theorem part_iff (n : Nat) : ∀ (x : List UInt8) (p k s j : UInt64), k.toNat ≤ 9 → j.toNat < n → (part n x p k s j = 1 ↔ Sandbox.part (spaces j.toNat x s) (spaces k.toNat x p)) := by
   induction n with
   | zero => intro x p k s j _ h; omega
@@ -129,7 +161,9 @@ theorem grant_m (h : Made W x o) : Made W x (grant x o) := by unfold grant; made
 theorem note_m (h : Made W x o) : Made W x (note x o) := by unfold note; made
 theorem limits_m (h : Made W x o) : Made W x (limits x o) := by
   unfold limits; split
-  · exact prompt_m (note_m (say_m _ _ _ (cp_m _ _ _ h)))
+  · extract_lets l z; split
+    · refine prompt_m (note_m ?_); refine say_m _ _ _ ?_; refine cp_m _ _ _ ?_; refine ce_m _ _ ?_; refine ce_m _ _ ?_; exact h
+    · exact halt_m (say_m _ _ _ h)
   · exact halt_m (say_m _ _ _ h)
 theorem begin_m (i n) (h : Made W x o) : Made W x (begin' x i n o) := by unfold begin'; made
 theorem key_m (h : Made W x o) : Made W x (key x o) := by unfold key; dsimp only; made
@@ -253,13 +287,13 @@ theorem field_at (l : List Rec) : ∀ (n : Nat) (h : n < l.length), (field (l.fl
       rw [q 0 (by omega), q 1 (by omega), q 2 (by omega), q 3 (by omega)]; exact ih n (by simpa using h)
 /-- **Whatever the input is: if record `n` of the output is an order to write (6), then the process that runs has asked for this (rax = 2), the block is the one in its rdi, it has the right to write it, and the disk is ours.** -/
 theorem only_with_a_right (x : List UInt8) (n : Nat) (h : 16 * n < (m x).length) (k : field (m x) n 3 = 6) :
-    (rg x 0 = 2) ∧ (field (m x) n 1 + 4294967296 * field (m x) n 2 = (rg x 7).toNat) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat) ∧ (field (m x) n 0 = (g x 9).toNat % 4294967296) := by
+    (Asking x) ∧ (rg x 0 = 2) ∧ (field (m x) n 1 + 4294967296 * field (m x) n 2 = (rg x 7).toNat) ∧ (Sandbox.may (rights' x).write (rg x 7).toNat) ∧ (field (m x) n 0 = (g x 9).toNat % 4294967296) := by
   obtain ⟨l, e, hl⟩ := m_made x; rw [e] at h k ⊢
   have len : ∀ l : List Rec, (l.flatMap enc).length = 16 * l.length := by intro l; induction l with | nil => rfl | cons r l ih => rw [List.flatMap_cons, List.length_append, enc_length, ih, List.length_cons]; omega
   rw [len] at h; have hn : n < l.length := by omega
   obtain ⟨f0, f1, f2, f3⟩ := field_at l n hn; obtain ⟨s, f⟩ := hl _ (List.getElem_mem hn)
   have k6 : l[n].1 = 6 := UInt64.toNat_inj.1 (by rw [f3] at k; simp only [UInt64.reduceToNat]; omega)
-  obtain ⟨_, a, b, c, d, r⟩ := f k6; refine ⟨d, ?_, r, by rw [f0, a]⟩
+  obtain ⟨w, a, b, c, d, r⟩ := f k6; refine ⟨w, d, ?_, r, by rw [f0, a]⟩
   rw [f1, f2, b, c, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := (rg x 7).toNat_lt; omega
 /-! ## The answers are those of `serve` -/
 /-- the process in the input is number `who` of the world -/
@@ -308,9 +342,10 @@ theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w wh
 /-- what was typed, and the limits of the disk, in the input of `grant` -/
 def typed (x : List UInt8) : Rights := ⟨spaces (l8 x 512).toNat x 528, spaces (l8 x 520).toNat x 656⟩
 def limit (x : List UInt8) : Rights := ⟨spaces (l8 x 784).toNat x 800, spaces (l8 x 792).toNat x 928⟩
-/-- the rights that were typed become those of process 0 only if they are within the limits -/
+/-- the rights that were typed become those of process 0 only if they are within the limits, and those to write are whole physical sectors -/
 theorem grants (x o : List UInt8) (h1 : (l8 x 784).toNat ≤ 8) (h2 : (l8 x 792).toNat ≤ 8) :
-    grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else bad x 7 o := by
+    grant x o = if (l8 x 512 ≤ 8) ∧ (l8 x 520 ≤ 8) ∧ ((typed x).within (limit x)) then
+      (if whole 9 x 656 (l8 x 520) (g x 28) (g x 29) == 1 then ask x 12 (cp x (nEW x) (pRC x 0 + 1024) 272 o) else prompt x (say x 21 (g x 29) 12 o)) else bad x 7 o := by
   have key : ∀ {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d], (c ↔ d) → (if c then yes else no) = (if d then yes else no) := by
     intro yes no c d _ _ e; by_cases q : c
     · rw [if_pos q, if_pos (e.1 q)]

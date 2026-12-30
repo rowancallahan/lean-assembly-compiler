@@ -45,6 +45,8 @@ def t15 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa6e6f69 (lit
 def t16 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa7061727420 (lit 8 x 0x726568746f6e6120 (lit 8 x 0x3a646570706f7473 o))
 -- 'status '
 def t17 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0x20737574617473 o
+-- 'refused: w: must be whole sectors of this disk; blocks in a sector: '
+def t21 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0x203a726f (lit 8 x 0x746365732061206e (lit 8 x 0x6920736b636f6c62 (lit 8 x 0x203b6b7369642073 (lit 8 x 0x69687420666f2073 (lit 8 x 0x726f746365732065 (lit 8 x 0x6c6f687720656220 (lit 8 x 0x7473756d203a7720 (lit 8 x 0x3a64657375666572 o))))))))
 -- 'old IDE: read only, and a read error may show as zeros\n'
 def t20 (x : List UInt8) (o : List UInt8) : List UInt8 := lit 8 x 0xa736f72657a20 (lit 8 x 0x736120776f687320 (lit 8 x 0x79616d20726f7272 (lit 8 x 0x6520646165722061 (lit 8 x 0x20646e61202c796c (lit 8 x 0x6e6f206461657220 (lit 8 x 0x3a45444920646c6f o))))))
 def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
@@ -66,6 +68,7 @@ def text (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 :=
   if k == 15 then t15 x o else
   if k == 16 then t16 x o else
   if k == 17 then t17 x o else
+  if k == 21 then t21 x o else
   if k == 20 then t20 x o else o
 -- end of texts
 def hex (x : List UInt8) (a : UInt64) : UInt64 := if a < 10 then 48 + a else 87 + a
@@ -78,5 +81,5 @@ def raw : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
   | n + 1, x, i, o => if i < len x then raw n x (i + 1) (one x (rd x i) o) else o
 def m (x : List UInt8) : List UInt8 :=
   let k := rd x 0;
-  put (put (if k == 0 then raw (len' x) x 16 [] else if k == 17 then put (put (put (put (dec 3 x (rd x 8 + rd x 9 * 256) (text x 17 [])) 13) 0) 10) 0 else
+  put (put (if k == 0 then raw (len' x) x 16 [] else if k == 17 || k == 21 then put (put (put (put (dec 3 x (rd x 8 + rd x 9 * 256) (text x k [])) 13) 0) 10) 0 else
     if k == 18 then put (put (put (put (put (put [] 8) 0) 32) 0) 8) 0 else text x k []) 0) 0
