@@ -44,6 +44,7 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     files/process/build.sh OUT; gcc -O2 test/process_host.c -o OUT/p/host      # after nano/build.sh: the commands for the sandbox, and a host that runs them under Linux
     PROC="OUT/p/host OUT/p" test/crash.py LEAN/files_run 1500      # the same, and these processes ask for the same writes as Lean
     test/faults_process.py LEAN OUT      # planted mistakes in files/process/run.S and rounds.lean must be noticed
+    test/program_files.py OUT      # broken program files, in QEMU: each is refused, and nothing is written; 1 minute
     test/files_obey.py OUT LEAN ../nano      # `Obey`, record by record, while commands on files run; 25 minutes
     test/files_box.py OUT LEAN 72      # after sandbox/build.sh, in QEMU, in the sandbox: a session, what the disk gets, errors of the disk, and kill -9 at random moments
     test/files_groups.py LEAN/files_run DIR      # which writes share 4096 bytes with something in use
