@@ -1,0 +1,223 @@
+/- Nano/Lexer/U8Spec: the BYTE stage of the desugaring (`U8Spec.byte`; Testing/notes/UINT8.md), the last one, right in front of the parser: the type `UInt8`.  PROTOTYPE: rules only, no code, no proof.
+A `UInt8` is held as the `UInt64` with the same value.  The stage knows the type of every name, refuses a `UInt8` where another type must stand, and writes `UInt64` for `UInt8`.
+LAZY MASKS.  The low 8 bits of `+ - * <<< &&& ||| ^^^` depend on the low 8 bits of the operands alone.  So only the end of an expression is cut: `( E ) &&& 255`, if E has a `+ - * <<<`; every variable,
+argument, result, field of a pair and operand of a comparison is below 256.  `/ % >>>` need operands below 256: with `*` or `<<<` in front in the same term they are refused (write parentheses).
+A shift amount counts mod 8, a number mod 256, as in Lean.
+MARKS from the stages before (no text can write them), each in front of one operand:  `%b w`: the UInt8 of a word known to be below 256;  `%c w`: `(w).toUInt8`;  `%d e`: `(e).toUInt64`, e a UInt8;
+`%u e`: the same where Lean knows from outside that e is a UInt8 (an element of a list);  `%t e`: e as a UInt8 (`let y : UInt8 := e`).
+`E &&& 255` also hides the type outside from E: the number rule never passes one into an operand, and Lean does not know one in `(E).toUInt8` either. -/
+import Nano.Lexer.DotSpec
+namespace U8Spec
+open DsSpec
+abbrev W := List UInt64
+def nm (c : UInt64) : W := [14, 1, 37, 1, c, 0]
+def MB : W := nm 98
+def MC : W := nm 99
+def MD : W := nm 100
+def MU : W := nm 117
+def MT : W := nm 116
+def AT : W := [14, 1, 64, 0]
+def num (n : UInt64) : W := [5, n &&& 255, 0, 0, 0, 0, 0, 0, 0]
+/-- types as words: a byte, a pair `6 A 16 B 7`, `3`: all others (the parser tells them apart) -/
+def U : W := [38]
+def O : W := [3]
+
+/-- `UInt8` or a mark occurs -/
+def has : Nat → W → Bool
+  | 0, _ => false
+  | f + 1, ts => match splitTok ts with
+    | some (a, r) => (a == [38]) || (a == [37] && has f r.tail) || (a != [37] && (a == MB || a == MC || a == MD || a == MU || a == MT || has f r))
+    | none => false
+
+mutual
+/-- a type: what it is, its new words, the rest -/
+def tyA : Nat → W → Option (W × W × W)
+  | 0, _ => none
+  | f + 1, ts => (splitTok ts).bind fun (a, r) =>
+    if a = [6] then (ty f r).bind fun (k, w, r1) => if r1.head? = some 7 then some (k, [6] ++ w ++ [7], r1.tail) else none
+    else if a = [37] then if r.head? = some 38 then some (O, [37, 38], r.tail) else none
+    else if a = [38] then some (U, [3], r) else some (O, a, r)
+def ty : Nat → W → Option (W × W × W)
+  | 0, _ => none
+  | f + 1, ts => (tyA f ts).bind fun (k, w, r) =>
+    if r.head? = some 16 then (ty f r.tail).map fun (k1, w1, r1) => ([6] ++ k ++ [16] ++ k1 ++ [7], w ++ [16] ++ w1, r1) else some (k, w, r)
+end
+
+abbrev Env := List (W × W)
+abbrev Defs := List (W × (List W × W))
+/-- how many arguments a prim has -/
+def prim (a : W) : Option Nat := match a with
+  | [39] | [41] | [44] => some 1 | [40] | [42] | [45] | [47] => some 2 | [46] => some 3 | _ => none
+def isOp (a : W) : Bool := match a with | [10] | [11] | [12] | [22] | [24] | [25] | [26] | [27] | [28] | [29] => true | _ => false
+def isCmp (a : W) : Bool := a == [20] || a == [23] || a == [60]
+/-- the parts of a pair type -/
+def fstT (k : W) : Option (W × W) := if k.head? ≠ some 6 then none else
+  let rec go : Nat → W → Nat → W → Option (W × W)
+    | 0, _, _, _ => none
+    | f + 1, a, d, x :: r => if x = 16 ∧ d = 0 then some (a, r.dropLast) else go f (a ++ [x]) (if x = 6 then d + 1 else if x = 7 then d - 1 else d) r
+    | _, _, _, [] => none
+  go k.length [] 0 k.tail
+
+/-! ### the type of an expression, from its first part that has one; `[]`: plain numbers only -/
+mutual
+def inf : Nat → Defs → Env → W → Option (W × W)
+  | 0, _, _, _ => none
+  | f + 1, ds, env, ts =>
+    if ts.head? = some 32 then (inf f ds env ts.tail).bind fun (_, r) => (inf f ds env r.tail).bind fun (_, r1) => (inf f ds env r1.tail).bind fun (k, r2) => (inf f ds env r2.tail).map fun (k', r3) => (if k = [] then k' else k, r3)
+    else if ts.head? = some 2 then if ts.tail.head? = some 6 then
+        (splitTok (ts.drop 2)).bind fun (a, r) => (splitTok r.tail).bind fun (b, r1) => (inf f ds env (r1.drop 2)).bind fun (k, r2) => (fstT k).bind fun (ka, kb) => inf f ds ((b, kb) :: (a, ka) :: env) r2.tail
+      else (splitTok ts.tail).bind fun (a, r) => (inf f ds env r.tail).bind fun (k, r2) => inf f ds ((a, if k = [] then O else k) :: env) r2.tail
+    else (infO f ds env ts).bind fun (k, r) => (splitTok (r ++ [0])).bind fun (a, _) => if isOp a then (inf f ds env r.tail).map fun (k', r1) => (if k = [] then k' else k, r1) else some (k, r)
+/-- one operand -/
+def infO : Nat → Defs → Env → W → Option (W × W)
+  | 0, _, _, _ => none
+  | f + 1, ds, env, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 5 then some ([], r)
+    else if a = MB ∨ a = MC ∨ a = MT then (infO f ds env r).map fun (_, r1) => (U, r1)
+    else if a = MD ∨ a = MU then (infO f ds env r).map fun (_, r1) => (O, r1)
+    else if a.head? = some 14 then match env.lookup a with
+      | some k => some (k, r)
+      | none => (ds.lookup a).bind fun (ps, k) => (args f ds env ps.length r).map fun r1 => (k, r1)
+    else if a = [6] then (inf f ds env r).bind fun (k, r1) => if r1.head? = some 15 then (tup f ds env r1.tail).map fun (k', r2) => ([6] ++ (if k = [] then O else k) ++ [16] ++ k' ++ [7], r2) else if r1.head? = some 7 then some (k, r1.tail) else none
+    else if a = [30] then some (O, r.tail)
+    else if a = [43] then some (O, r)
+    else (prim a).bind fun n => (args f ds env n r).map fun r1 => (O, r1)
+def tup : Nat → Defs → Env → W → Option (W × W)
+  | 0, _, _, _ => none
+  | f + 1, ds, env, ts => (inf f ds env ts).bind fun (k, r) => let k := if k = [] then O else k
+    if r.head? = some 15 then (tup f ds env r.tail).map fun (k', r1) => ([6] ++ k ++ [16] ++ k' ++ [7], r1) else if r.head? = some 7 then some (k, r.tail) else none
+def args : Nat → Defs → Env → Nat → W → Option W
+  | 0, _, _, _, _ => none
+  | _ + 1, _, _, 0, ts => some ts
+  | f + 1, ds, env, n + 1, ts => (atomR f ds env ts).bind (args f ds env n)
+/-- the words after one argument -/
+def atomR : Nat → Defs → Env → W → Option W
+  | 0, _, _, _ => none
+  | f + 1, ds, env, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 14 ∨ a.head? = some 5 ∨ a = [43] then some r else if a = [30] then some r.tail else if a = [6] then (infO f ds env ts).map (·.2) else none
+end
+
+/-- state of a run of operators: an operator that can leave 0 .. 255 was there; one in this term of `* / % <<< >>>`; `<<<` in this run of shifts; the last one of `/ %` in this term -/
+structure St where
+  any : Bool := false
+  term : Bool := false
+  sh : Bool := false
+  dv : Bool := false
+
+/-- the next operator; `none`: an operand of `/ % >>>` that may not be below 256 -/
+def next (s : St) (a : W) : Option St := match a with
+  | [10] | [11] => some { any := true }
+  | [22] | [26] | [27] => some { any := s.any }
+  | [12] => some { any := true, term := true }
+  | [24] | [25] => if s.term then none else some { s with dv := true, sh := false }
+  | [28] => if s.dv then none else some { any := true, term := true, sh := true, dv := false }
+  | _ => if s.sh then none else some s
+
+mutual
+/-- **the rewrite of an expression that must have the type `k`** -/
+def ex : Nat → Defs → Env → W → W → Option (W × W)
+  | 0, _, _, _, _ => none
+  | f + 1, ds, env, k, ts =>
+    if ts.head? = some 32 then
+      (inf f ds env ts.tail).bind fun (ka, r) => (inf f ds env r.tail).bind fun (kb, _) => let c := if ka ≠ [] then ka else if kb ≠ [] then kb else O
+      if c ≠ U ∧ c ≠ O then none else
+      (ex f ds env c ts.tail).bind fun (wa, r) => (splitTok r).bind fun (o, r) => if isCmp o = false then none else (ex f ds env c r).bind fun (wb, r1) => if r1.head? ≠ some 33 then none else
+      (ex f ds env k r1.tail).bind fun (w1, r2) => if r2.head? ≠ some 34 then none else (ex f ds env k r2.tail).map fun (w2, r3) => ([32] ++ wa ++ o ++ wb ++ [33] ++ w1 ++ [34] ++ w2, r3)
+    else if ts.head? = some 2 then if ts.tail.head? = some 6 then
+        (splitTok (ts.drop 2)).bind fun (a, r) => (splitTok r.tail).bind fun (b, r1) => (inf f ds env (r1.drop 2)).bind fun (kv, _) => (fstT kv).bind fun (ka, kb) =>
+        (ex f ds env kv (r1.drop 2)).bind fun (wv, r2) => if r2.head? ≠ some 13 then none else (ex f ds ((b, kb) :: (a, ka) :: env) k r2.tail).map fun (w, r3) => ([2, 6] ++ a ++ [15] ++ b ++ [7, 9] ++ wv ++ [13] ++ w, r3)
+      else (splitTok ts.tail).bind fun (a, r) => if r.head? ≠ some 9 then none else (inf f ds env r.tail).bind fun (kv, _) => let kv := if kv = [] then O else kv
+        (ex f ds env kv r.tail).bind fun (wv, r2) => if r2.head? ≠ some 13 then none else (ex f ds ((a, kv) :: env) k r2.tail).map fun (w, r3) => ([2] ++ a ++ [9] ++ wv ++ [13] ++ w, r3)
+    else (run f ds env k {} ts).map fun (w, s, r) => (if s.any && k == U then [6] ++ w ++ [7, 26] ++ num 255 else w, r)
+/-- operands and operators -/
+def run : Nat → Defs → Env → W → St → W → Option (W × St × W)
+  | 0, _, _, _, _, _ => none
+  | f + 1, ds, env, k, s, ts => (opd f ds env k ts).bind fun (w, r) => (splitTok (r ++ [0])).bind fun (a, _) =>
+    if isOp a = false then some (w, s, r) else if k ≠ U then (if k ≠ O then none else (run f ds env k s r.tail).map fun (w', s', r1) => (w ++ a ++ w', s', r1))
+    else (next s a).bind fun s1 =>
+      if a = [28] ∨ a = [29] then                                                     -- the amount: mod 8
+        (opd f ds env U r.tail).bind fun (v, r1) => let v := if v.head? = some 5 then num (v.getD 1 0 &&& 7) else [6] ++ v ++ [26] ++ num 7 ++ [7]
+        (more f ds env s1 r1).map fun (w', s', r2) => (w ++ a ++ v ++ w', s', r2)
+      else (run f ds env k s1 r.tail).map fun (w', s', r1) => (w ++ a ++ w', s', r1)
+/-- behind a shift amount: the end, or an operator and more -/
+def more : Nat → Defs → Env → St → W → Option (W × St × W)
+  | 0, _, _, _, _ => none
+  | f + 1, ds, env, s, r => (splitTok (r ++ [0])).bind fun (a, _) =>
+    if isOp a = false then some ([], s, r) else (next s a).bind fun s1 =>
+      if a = [28] ∨ a = [29] then (opd f ds env U r.tail).bind fun (v, r1) => let v := if v.head? = some 5 then num (v.getD 1 0 &&& 7) else [6] ++ v ++ [26] ++ num 7 ++ [7]
+        (more f ds env s1 r1).map fun (w', s', r2) => (a ++ v ++ w', s', r2)
+      else (run f ds env U s1 r.tail).map fun (w', s', r1) => (a ++ w', s', r1)
+/-- one operand of the type `k` -/
+def opd : Nat → Defs → Env → W → W → Option (W × W)
+  | 0, _, _, _, _ => none
+  | f + 1, ds, env, k, ts => (splitTok ts).bind fun (a, r) =>
+    if a = MB then if k ≠ U then none else at1 f ds env O r
+    else if a = MC then if k ≠ U then none else (infO f ds env r).bind fun (kv, _) => if kv ≠ O then none else (at1 f ds env O r).map fun (w, r1) => ([6] ++ w ++ [26] ++ num 255 ++ [7], r1)
+    else if a = MD then if k ≠ O then none else (infO f ds env r).bind fun (kv, _) => if kv ≠ U then none else (at1 f ds env U r).map fun (w, r1) => if r.head? = some 14 ∨ ([6] ++ MB).isPrefixOf r then (w, r1) else ([6] ++ w ++ [26] ++ num 255 ++ [7], r1)
+    else if a = MU then if k ≠ O then none else at1 f ds env U r
+    else if a = MT then if k ≠ U then none else (at1 f ds env U r).map fun (w, r1) => (AT ++ w, r1)
+    else if a.head? = some 14 ∧ (env.lookup a).isNone then (ds.lookup a).bind fun (ps, kr) => if kr ≠ k then none else (argsE f ds env ps r).map fun (w, r1) => (a ++ w, r1)
+    else match prim a with
+      | some n => if k ≠ O then none else (argsE f ds env (List.replicate n O) r).map fun (w, r1) => (a ++ w, r1)
+      | none => at1 f ds env k ts
+def argsE : Nat → Defs → Env → List W → W → Option (W × W)
+  | 0, _, _, _, _ => none
+  | _ + 1, _, _, [], ts => some ([], ts)
+  | f + 1, ds, env, p :: ps, ts => (at1 f ds env p ts).bind fun (w, r) => (argsE f ds env ps r).map fun (w', r1) => (w ++ w', r1)
+/-- one argument of the type `k` -/
+def at1 : Nat → Defs → Env → W → W → Option (W × W)
+  | 0, _, _, _, _ => none
+  | f + 1, ds, env, k, ts => (splitTok ts).bind fun (a, r) =>
+    if a.head? = some 5 then if k = U then some (num (a.getD 1 0), r) else if k = O then some (a, r) else none
+    else if a.head? = some 14 then match env.lookup a with
+      | some kv => if kv = k then some (a, r) else none
+      | none => (ds.lookup a).bind fun (ps, kr) => if ps = [] ∧ kr = k then some (a, r) else none
+    else if a = [30] then if k = O ∧ r.head? = some 31 then some ([30, 31], r.tail) else none
+    else if a = [43] then if k = O then some (a, r) else none
+    else if a = [6] then
+      match (fstT k).bind fun (ka, kb) => (ex f ds env ka r).bind fun (w, r1) => if r1.head? = some 15 then (tupE f ds env kb r1.tail).map fun (w', r2) => ([6] ++ w ++ [15] ++ w' ++ [7], r2) else none with
+      | some x => some x
+      | none => (ex f ds env k r).bind fun (w, r1) => if r1.head? = some 7 then some ([6] ++ w ++ [7], r1.tail) else none
+    else none
+def tupE : Nat → Defs → Env → W → W → Option (W × W)
+  | 0, _, _, _, _ => none
+  | f + 1, ds, env, k, ts =>
+    match (fstT k).bind fun (ka, kb) => (ex f ds env ka ts).bind fun (w, r1) => if r1.head? = some 15 then (tupE f ds env kb r1.tail).map fun (w', r2) => (w ++ [15] ++ w', r2) else none with
+    | some x => some x
+    | none => (ex f ds env k ts).bind fun (w, r1) => if r1.head? = some 7 then some (w, r1.tail) else none
+end
+
+/-- the binder groups: names with types, the new words, the rest -/
+def bnds : Nat → W → List W → Option (List (W × W) × W × W)
+  | 0, _, _ => none
+  | f + 1, ts, _ => if ts.head? ≠ some 6 then some ([], [], ts) else
+    let rec ids : Nat → W → List W → List W × W
+      | 0, ts, l => (l, ts)
+      | g + 1, ts, l => match splitTok ts with | some (a, r) => if a.head? = some 14 then ids g r (l ++ [a]) else (l, ts) | none => (l, ts)
+    let (l, r) := ids f ts.tail []
+    if r.head? ≠ some 8 then none else (ty f r.tail).bind fun (k, w, r1) => if r1.head? ≠ some 7 then none else
+    (bnds f r1.tail []).map fun (e, w', r2) => (l.map (·, k) ++ e, [6] ++ l.flatten ++ [8] ++ w ++ [7] ++ w', r2)
+/-- `T → .. → R` -/
+def arr : Nat → W → Option (List W × W × W)
+  | 0, _ => none
+  | f + 1, ts => (ty f ts).bind fun (k, w, r) => if r.head? = some 17 then (arr f r.tail).map fun (l, w', r1) => (k :: l, w ++ [17] ++ w', r1) else some ([k], w, r)
+/-- the patterns of a clause up to its `=>` -/
+def pats : Nat → List W → Env → W → Option (Env × W × W)
+  | 0, _, _, _ => none
+  | f + 1, ks, env, ts => (splitTok ts).bind fun (a, r) => let env := if a.head? = some 14 then (a, ks.headD O) :: env else env
+    let (p, r) := if r.head? = some 10 then (a ++ r.take 10, r.drop 10) else (a, r)
+    if r.head? = some 19 then some (env, p ++ [19], r.tail) else if r.head? = some 15 then (pats f ks.tail env r.tail).map fun (e, w, r1) => (e, p ++ [15] ++ w, r1) else none
+def clauses : Nat → Defs → Env → List W → W → W → Option (W × W)
+  | 0, _, _, _, _, _ => none
+  | f + 1, ds, env, ks, k, ts => if ts.head? ≠ some 18 then some ([], ts) else
+    (pats f ks env ts.tail).bind fun (e, w, r) => (ex f ds e k r).bind fun (w1, r1) => (clauses f ds env ks k r1).map fun (w2, r2) => ([18] ++ w ++ w1 ++ w2, r2)
+def go : Nat → Defs → W → Option W
+  | 0, _, _ => none
+  | f + 1, ds, ts => if ts = [] then some [] else if ts.head? ≠ some 1 ∧ ts.head? ≠ some 21 then none else
+    (splitTok ts.tail).bind fun (n, r) => (bnds f r []).bind fun (bs, w, r1) => if r1.head? ≠ some 8 then none else (arr f r1.tail).bind fun (l, w1, r2) =>
+    let k := l.getLastD O; let ks := l.dropLast; let ds := ds ++ [(n, (bs.map (·.2) ++ ks, k))]
+    (if ks = [] then if r2.head? ≠ some 9 then none else (ex f ds bs.reverse k r2.tail).map fun (w2, r3) => ([9] ++ w2, r3) else clauses f ds bs.reverse ks k r2).bind fun (w2, r3) =>
+    (go f ds r3).map (ts.take 1 ++ n ++ w ++ [8] ++ w1 ++ w2 ++ ·)
+/-- **the byte stage**: a text without `UInt8` and without a mark is unchanged -/
+def byte (ts : W) : Option W := if has (ts.length + 1) ts = false then some ts else (go (4 * ts.length + 8) [] ts).bind fun o => if o.length < 2 ^ 24 then some o else none
+end U8Spec
