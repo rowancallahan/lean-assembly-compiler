@@ -5,8 +5,7 @@ It takes the place of the middle of `Session.lean`: reading a command, running i
 namespace Prompt
 open Shell (State Gave World Ran)
 /-! ## A tool on the disk -/
-/-- `printf` may have so many bytes of words: it writes its text again for each -/
-def printfRoom : Nat := 1000
+def printfRoom : Nat := Shell.mostPrintf
 def file (D : Disk) (p : Text) : Except Text Text := match D p with
   | none => .error sayFile
   | some t => if t.length ≤ Operands.limit then .ok t else .error Operands.sayBig

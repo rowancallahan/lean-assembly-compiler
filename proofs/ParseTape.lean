@@ -310,7 +310,7 @@ theorem tools_code {tools} (ht : ∀ a ∈ tools, ToolOk a) (c : Cmd) : ∀ r, F
   have s1 : ∀ (b : UInt8) r, b ≠ 21 → toolsL (knT tools) (b :: r) = toolsL (knT tools) r := fun b r h => tools_skip _ [b] (by simpa using Ne.symm h) r
   induction c with
   | pipe l =>
-    intro r h; simp only [Cmd.code, Cmd.tools, List.append_assoc]
+    intro r h; replace h := h.2; simp only [Cmd.code, Cmd.tools, List.append_assoc]
     induction l with
     | nil => simpa using s1 22 r (by decide)
     | cons c l ih => rw [List.flatMap_cons, List.append_assoc, tools_simple ht (h c (by simp)), ih fun x hx => h x (by simp [hx]), List.filterMap_cons]
@@ -377,7 +377,7 @@ theorem gives_code (x u : List UInt8) (hx : Shell.isName x = true) (c : Cmd) : �
     rcases hb with rfl | rfl <;> simp
   induction c with
   | pipe l =>
-    intro r h; simp only [Cmd.code, Cmd.sets, List.append_assoc]
+    intro r h; replace h := h.2; simp only [Cmd.code, Cmd.sets, List.append_assoc]
     induction l with
     | nil => simpa using s1 22 r (by decide) (by decide)
     | cons c l ih => rw [List.flatMap_cons, List.append_assoc, gives_simple _ (h c (by simp)), ih fun x hx => h x (by simp [hx])]; rfl
@@ -436,7 +436,7 @@ theorem vars_code (c : Cmd) : ∀ r, FineC c → varsL ok (c.code ++ r) = (c.rea
   have s1 : ∀ (b : UInt8) r, b ≠ 3 → varsL ok (b :: r) = varsL ok r := fun b r h => vars_skip _ [b] (by simpa using Ne.symm h) r
   induction c with
   | pipe l =>
-    intro r h; simp only [Cmd.code, Cmd.reads, List.append_assoc]
+    intro r h; replace h := h.2; simp only [Cmd.code, Cmd.reads, List.append_assoc]
     induction l with
     | nil => simpa using s1 22 r (by decide)
     | cons c l ih => rw [List.flatMap_cons, List.append_assoc, vars_simple hQ (h c (by simp)), ih fun x hx => h x (by simp [hx])]; simp [Bool.and_assoc]
@@ -562,7 +562,7 @@ theorem stars_code (c : Cmd) : ∀ r, FineC c → starsL false (c.code ++ r) = (
   have s1 : ∀ (b : UInt8) r, calm b → starsL false (b :: r) = starsL false r := fun b r h => stars_skip [b] (by simpa using h) r
   induction c with
   | pipe l =>
-    intro r h; simp only [Cmd.code, Cmd.starOk, List.append_assoc]
+    intro r h; replace h := h.2; simp only [Cmd.code, Cmd.starOk, List.append_assoc]
     induction l with
     | nil => simpa using s1 22 r (by simp [calm])
     | cons c l ih => rw [List.flatMap_cons, List.append_assoc, stars_simple (h c (by simp)), ih fun x hx => h x (by simp [hx])]; simp [Bool.and_assoc]

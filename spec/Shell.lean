@@ -230,7 +230,7 @@ structure State where
   held : Nat := 0
   long : Nat := 0
   stopped : Option Text := none
-/-! ### The limits: one number each -/
+/-! ### The limits: all that the shell has, one number each; drafts, for the owner -/
 /-- so many tools for one script -/
 def mostTools : Nat := 1000
 /-- so many bytes, each: a script; the words of one pipeline, or of one `for`, with the names that a `*` finds; the words of all `for`s that are not at their end; all variables with their names -/
@@ -239,6 +239,12 @@ def room : Nat := 60000
 def mostWork : Nat := 2 ^ 26
 def look : Nat := 65536
 def small : Nat := 1000
+/-- so many bytes may a file have, and what a tool gives; else a message, status 2 -/
+def mostBytes : Nat := 900000
+/-- so many words may one run of a tool have -/
+def mostWords : Nat := 250
+/-- `printf` may have so many bytes of words: it writes its text again for each -/
+def mostPrintf : Nat := 1000
 def reading (t : Text) : Nat := look + 8 * t.length
 def size (l : List Text) : Nat := (l.map (·.length + 1)).sum
 def sizeVars (l : List (Text × Text)) : Nat := size (l.map (·.1)) + size (l.map (·.2))

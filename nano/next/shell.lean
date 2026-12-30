@@ -196,7 +196,7 @@ def on (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 :=
     let b := if len b == n then put b 47 else b
     answer (want (len b - n) cOL (cp (bODY + n) pTH (len b - n) (who 53 n rAW 0 (save n)))) b else
   ends x k s
-def goes (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 := on x t e l (go 268435456 x t e l s)
+def goes (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 := on x t e l (go 536870912 x t e l s)
 -- after the word with a *: the rest of the words
 def rest (x : List UInt8) (t e l : UInt64) (s : S) : List UInt8 :=
   if room < len s.r then ends x 5 s else goes x t e l (rowed x t l (row (len' x) x s))
@@ -216,7 +216,7 @@ def line (x : List UInt8) (t : UInt64) (s : S) : List UInt8 :=
   let b := put (state x 1 l t t (len x) 1 { s with tl := 0, wk := 0 }) 10      -- the tape is l bytes: the text and the new line
   let n := len b
   let b := put (cut (len' x) x t (len x) (named (len' v) v 0 (nil0 (len' a) a 0 b))) 10
-  answer (exec 51 (len b - n) (cp (bODY + n) 0 (len b - n) (who 53 n rAW 180000 (save n)))) b
+  answer (exec 51 (len b - n) (cp (bODY + n) 0 (len b - n) (who 53 n rAW 360003 (save n)))) b
 -- `parse` said no: its reason is i .. e - 1. Or it wants a line more: the text, t .. e - 1, is kept
 def refused (x : List UInt8) (i e : UInt64) (s : S) : List UInt8 :=
   let b := state x 0 0 0 0 0 0 { s with st := 2 }

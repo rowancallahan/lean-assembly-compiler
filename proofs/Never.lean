@@ -337,7 +337,7 @@ theorem run_only (W : World) (P : Text → Prop) (c : Cmd) : Parse.FineC c → (
     rw [run]; split; · exact .same rfl
     refine left_bind (f := Prod.snd) (P := Only P s) (.same (allWords_ran W l s 0)) fun a h1 => ?_
     have K := all_only W P l s 0 a (fun c hc => by
-      obtain ⟨w, ws, e⟩ := List.exists_cons_of_ne_nil (fc c hc).2.1
+      obtain ⟨w, ws, e⟩ := List.exists_cons_of_ne_nil (fc.2 c hc).2.1
       obtain ⟨n, hn⟩ := h w (List.mem_filterMap.2 ⟨c, hc, by rw [e]; rfl⟩); exact ⟨w, ws, n, e, hn⟩) h1
     have e : a.2.ran = s.ran := by have := allWords_ran W l s 0; rw [h1] at this; exact this
     refine left_bind (f := id) (P := Only P s) (.same ((pay_ran a.2 _).trans e)) fun s1 h2 => ?_

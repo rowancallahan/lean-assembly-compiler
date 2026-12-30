@@ -57,8 +57,8 @@ def play(name, font, imgs, drives, fs, ks, R):      # starts the machine, presse
             seen += 1
             if i == len(ks): break
             n = min(R.randrange(1, 9), len(ks) - i)
-            while sum(4 if k in (2, 6) or len(keys(chr(k).replace("\r", "\n"))) > 1 else 2 for k in ks[i:i + n]) > 16: n -= 1      # QEMU's keyboard holds 16 bytes and drops the others without a word: 2 for a key, 4 with Ctrl or Shift
-            [m.key(["ctrl", chr(k + 96)] if k in (2, 6) else keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
+            while sum(4 if k in (2, 3, 6) or len(keys(chr(k).replace("\r", "\n"))) > 1 else 2 for k in ks[i:i + n]) > 16: n -= 1      # QEMU's keyboard holds 16 bytes and drops the others without a word: 2 for a key, 4 with Ctrl or Shift
+            [m.key(["ctrl", chr(k + 96)] if k in (2, 3, 6) else keys(chr(k).replace("\r", "\n"))) for k in ks[i:i + n]]; i += n
         png(f"{O}/{name}.png", w, h, b)
     finally: m.stop()
     if hash() != before: return f"BAD  {name}: a disk was changed"

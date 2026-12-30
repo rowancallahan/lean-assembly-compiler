@@ -44,6 +44,8 @@ nano is needed as a worktree at its fixed commit: `git worktree add --detach ../
     test/glob.py OUT LEAN 6000           # behind prompt.py: nano/glob.lean, which finds the names for `*`, against its specification
     nano/next/build.sh OUT2 NEXT TOOLS   # the shell, not in the image yet: with a nano at c472249e, and nano's branch with more tools at 14cec1c0
     test/screens.py OUT2 LEAN 1000       # its programs under Linux against spec/Prompt.lean, a picture for each key; OUT2/operands is that of operands.py
+    test/faults_next.sh OUT2 LEAN NEXT TOOLS   # planted mistakes in these programs must be noticed
+    test/screens_qemu.py OUT2 LEAN 14 1 NEXT   # the same on a machine, one and two disks; first nano/next/build.sh with EFI=1. PICTURES=1: the two below
     test/operands.py OUT LEAN 6000       # for the shell: tools with several files, against the real tools
     test/prompt.py OUT LEAN 8000         # behind it: whole scripts with the tools (spec/Prompt.lean) against bash with the real ones
     test/shell.py OUT LEAN 3000          # the draft of a shell (spec/SHELL.md, not on the screen yet) against the real bash, and nano/parse.lean against the draft; then test/faults_shell.sh OUT LEAN
@@ -72,6 +74,11 @@ What there is to type, and three of the tools, in QEMU, not edited:
 
 ![help](pictures/help.png)
 ![cal, cut, nl, od, expr](pictures/tools.png)
+
+The shell, which is not in the image yet (`spec/SHELL.md`): blue is a command that ran, red hatched why a line is refused. Of its programs only `parse`, `glob` and `shell` have a theorem.
+
+![for, if, a pipe](pictures/shell.png)
+![refused lines](pictures/refused.png)
 
 ## First scope
 Reading only: the 46 tools, `ls`, `find`, `du`, `file`, a command line with `<` and `|`. Raw sectors, keyboard and screen through the UEFI firmware first; files are found by our own proved FAT32 reader. Nothing here writes to a disk.

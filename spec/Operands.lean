@@ -92,10 +92,10 @@ def more : List (Text × Tool) := [
   (txt "tr", More.tr.spec),
   (txt "tsort", fun args files inp => fromHead (More.tsort.m (More.tsort.block args files inp)))]
 /-- the most that a tool gets or gives -/
-def limit : Nat := 900000
+def limit : Nat := Shell.mostBytes
 def sayBig : Text := txt ": more than 900000 bytes"
 /-- the most words that a tool gets, files among them; one byte of its input says how many there are -/
-def mostWords : Nat := 250
+def mostWords : Nat := Shell.mostWords
 def no (said : String) : Shell.Gave := ⟨2, [], txt said ++ [10], 0⟩
 def big (n : Text) (work : Nat) : Shell.Gave := ⟨2, [], n ++ sayBig ++ [10], work⟩
 def ofPair (r : UInt8 × Text) (work : Nat) : Shell.Gave := ⟨r.1, r.2, [], work⟩

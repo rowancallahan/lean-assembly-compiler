@@ -168,14 +168,14 @@ class Fine (A : Type) where fine : A → Prop
 def OkW (w : Word) : Prop := ∀ p ∈ w, Ok p
 def FineS (c : Simple) : Prop := (∀ w ∈ c.words, OkW w) ∧ c.words ≠ [] ∧ ∀ f, c.file = some f → OkW f ∧ Shell.noStar f = true
 def FineC : Shell.Cmd → Prop
-  | .pipe l => ∀ c ∈ l, FineS c
+  | .pipe l => l ≠ [] ∧ ∀ c ∈ l, FineS c
   | .set x w => Shell.isName x = true ∧ OkW w
   | .then' a b | .and a b | .or a b => FineC a ∧ FineC b
   | .cond c a b => FineC c ∧ FineC a ∧ FineC b
   | .each x l a => Shell.isName x = true ∧ (∀ w ∈ l, OkW w) ∧ FineC a
   | _ => True
 instance : Fine Shell.Cmd := ⟨FineC⟩
-instance : Fine (List Simple) := ⟨fun l => ∀ c ∈ l, FineS c⟩
+instance : Fine (List Simple) := ⟨fun l => l ≠ [] ∧ ∀ c ∈ l, FineS c⟩
 /-- how the program says what comes of reading: `r` for `s`, whose tape would be `c` -/
 def Got [Fine A] (t : List UInt8) (r : List UInt8 × UInt64) (c : A → List UInt8) (o : List UInt8) : Res (A × List Tok) → Prop
   | .ok (a, ts) => r.1 = o ++ c a ∧ Rest t r.2 (toks ts) ∧ (∀ a ∈ ts, GoodT a) ∧ Fine.fine a

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """screens.py OUTDIR LEANDIR N [SEED]: after nano/next/build.sh and operands.py, with OUTDIR/operands from there. Random sessions with the shell: the compiled programs under Linux (firm.c, with the base of the firmware) against spec/Prompt.lean, run by Lean: every picture, before the first key and after each. Two of three are hostile: files, directories and keys as an attacker would choose them. UNPROVEN test glue"""
-import collections, os, random, subprocess, sys, tempfile
+import collections, os, pickle, random, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import fuzz, prompt
 O, L, N, SEED = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1
@@ -42,6 +42,13 @@ def fixed():      # each limit, and one more
     yield T("for a in 0 1 2 3 4 5 6 7 8 9; do for b in 0 1 2 3 4 5 6 7 8 9; do for c in 0 1 2 3 4 5 6 7 8 9; do true; done; done; done; echo no", 'echo "$?"')      # 1000 tools, and the next one
     yield T("x=0123456789", 'for y in 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5; do x="$x$x"; done', 'echo "$x" | wc -c', 'echo "$?"'); yield T("x=" + "a" * 190, 'x="$x$x$x$x$x$x$x$x$x$x"', 'y="$x$x$x$x$x$x$x$x$x$x"', 'echo "$y$y$y$x" | wc -c', 'echo "$y$y$y$y" | wc -c', "for z in 1 2 3; do echo \"$y\" \"$y\" | wc; done")
     yield T("for a in 1 2 3 4 5 6 7 8 9; do for b in 1 2 3 4 5 6 7 8 9; do for c in 1 2 3 4 5 6 7 8 9; do for d in 1 2 3 4 5 6 7 8 9; do for e in 1 2 3 4 5 6 7 8 9; do x=1; done; done; done; done; done", 'echo "$?" "$a$b$c$d$e"')
+    big = lambda v, n: [f"{v}=" + '"' + "$x" * 80 + '"', f"{v}=" + '"' + "b" * (n % 190) + f"${v}" + "$x" * (n // 190 - 80) + '"']      # a value of n letters
+    yield T("x=" + "a" * 190, *big("y", 19997), 'echo "$y$y$y"cc', 'echo "$?"', 'echo "$y$y$y"ccc', 'echo "$?"', *big("z", 19981), 'for f in a "$y" "$y"; do for g in b "$z"; do echo "$g" | wc -c; done; done', 'for f in a "$y" "$y"; do for g in b "$z"a; do echo "$g" | wc -c; done; done', 'false; for g in; do true; done; echo "$?"')
+    yield T("x=" + "a" * 190, *big("y", 29000), *big("z", 29000), *big("w", 1797), 'v="$w"a', 'echo "$v" | wc -c')      # the variables: 2 bytes more for each
+    for n in (249, 250, 251): yield 90, 40, {**F, "/": b"".join(b"0 F%d\n" % i for i in range(n))}, sh("echo * | wc", 'echo "$?"', "printf a * | wc", 'echo "$?"', 'grep x *; echo "$?"')      # so many words
+    yield T("if false; then if true; then echo a; else echo b; fi; echo c; else if false; then echo d; else echo e; fi; fi", "true || if true; then echo f; else echo g; fi; echo h", 'x="' + "ab" * 50 + '"', *[f'printf "%s." "$x$x$x$x$x$x$x$x$x"{"c" * n} | wc -c' for n in (95, 96)])
+    yield 60, 20, {**F, "A.TXT": ln(900000), "B.TXT": ln(9)}, sh(*[f"cat {w}; echo \"$?\"" for w in ("nix A.TXT B.TXT", "nix A.TXT", "A.TXT B.TXT")])
+    yield T("for a in 1 2 3 4 5 6 7 8 9; do for b in 1 2 3 4 5 6 7 8 9; do for c in 1 2 3 4 5 6 7 8 9; do for d in * *; do x=$a$b$c; done; done; done; done".replace("$a$b$c", '"$a$b$c"'), 'echo "$x"')      # how much a directory counts
     yield 60, 20, {**F, "A.TXT": ln(900000), "B.TXT": ln(9)}, sh("cat A.TXT A.TXT", "cat A.TXT | wc", "cat A.TXT B.TXT | wc", "wc A.TXT B.TXT", "grep -c line A.TXT B.TXT", "grep line A.TXT | wc -c", "cat A.TXT | head -n 1", "hex A.TXT B.TXT", "sort A.TXT | uniq", "for x in 1 2 3 4 5 6 7 8 9; do cat A.TXT | wc; done", "cat A.TXT") + b"\6\6\2\2"
     yield 60, 20, {**F, "A.TXT": ln(900001)}, sh("cat A.TXT", "wc < A.TXT", "wc B.TXT A.TXT", "cat *"); yield 60, 20, {**F, "/": ln(900001)}, sh("ls", "echo *", "echo A"); yield 60, 20, {**F, "/": b"1 " + b"\n1 ".join(b"F%05d.TXT" % i for i in range(6000)) + b"\n"}, sh("echo * | wc", "echo F000* | wc", "echo F00* | wc", "ls | wc")
     for c, r in (253, 117), (115, 255), (47, 255): yield c, r, {**F, "A.TXT": ln(900000), "B.TXT": (b"\x01" * 700 + b"\n") * 1283}, sh("cat A.TXT") + b"\6\2" + sh("cat A.TXT" + " nix" * 45, "cat B.TXT") + b"\6"
@@ -56,17 +63,25 @@ def spec(c):
     try: r = subprocess.run([O + "/operands/screens"], input="\n".join([bytes([cols, rows, len(fs)]).hex()] + [h(x) for n, b in fs.items() for x in (n, b)] + [k.hex(), "", ""]), capture_output=True, text=True, timeout=SLOW)
     except subprocess.TimeoutExpired: return None
     assert r.returncode == 0, r.stderr[-300:]; return list(map(int, r.stdout.split()))
+def kept(C):      # KEEP=FILE: what the specification says is written there, or read: for planted mistakes in the programs
+    f = os.environ.get("KEEP"); h = hash(tuple((c[0], c[1], c[3], *c[2].items()) for c in C))
+    if f and os.path.exists(f): l = pickle.load(open(f, "rb")); assert l[0] == h, "KEEP is for other sessions"; return l[1]
+    build()
+    with ThreadPoolExecutor(os.cpu_count()) as p: l = list(p.map(spec, C))
+    if f: pickle.dump((h, l), open(f, "wb"))
+    return l
 def build():
     D = O + "/operands"; E = {**os.environ, "LEAN_PATH": D + ":" + L}; run = lambda *a, c=None: subprocess.run(a, cwd=c, env=E, check=True)
     lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip()))
     for m, s in {"Shell": H + "/../spec", "Operands": H + "/../spec", "Prompt": H + "/../spec", "Screens": H}.items(): run("lean", "-Dlinter.all=false", "-DmaxRecDepth=100000", "-o", f"{D}/{m}.olean", "-c", f"{D}/{m}.c", f"{m}.lean", c=s); run(lean + "/leanc", "-O1", "-c", "-o", f"{D}/{m}.o", f"{D}/{m}.c")
     run(lean + "/leanc", "-o", D + "/screens", *(f"{D}/{f}" for f in sorted(os.listdir(D)) if f[-2:] == ".o" and f not in ("Operand.o", "Glob.o", "Globs.o", "Prompts.o")))
 if __name__ == "__main__":
-    build(); C = (list(fixed()) if "ONLY" not in os.environ and "QUICK" not in os.environ else []) + [case(i) for i in range(N)]; C = C if "ONLY" not in os.environ else [C[int(os.environ["ONLY"])]]; bad = slow = 0
+    C = (list(fixed()) if "ONLY" not in os.environ and "QUICK" not in os.environ else []) + [case(i) for i in range(N)]; C = C if "ONLY" not in os.environ else [C[int(os.environ["ONLY"])]]; bad = slow = 0
     with ThreadPoolExecutor(os.cpu_count()) as p:
-        for i, (c, (a, code, err), b) in enumerate(zip(C, p.map(ours, C), p.map(spec, C))):
+        for i, (c, (a, code, err), b) in enumerate(zip(C, p.map(ours, C), kept(C))):
             if b is None: slow += 1; print(f"     case {i}: the specification takes more than {SLOW} s, not compared; the programs end with {code}", flush=True); assert code == 0, err; continue
             if code == 0 and a == b: continue
+            if "KEEP" in os.environ: print("noticed, case", i); sys.exit(1)
             j = next((j for j, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b))); bad += 1
             if bad < 8: print(f"BAD  case {i}, picture {j} of {len(b)}: {c[0]}x{c[1]}, exit {code} {err!r}, keys {c[3][:j]!r}, files { {n: (f[:60], len(f)) for n, f in c[2].items()} }", flush=True)
     print("BAD " if bad else "ok  ", f"{len(C)} sessions, {sum(len(c[3]) + 1 for c in C)} pictures, {bad} not as the specification, {slow} not compared"); assert slow * 20 < len(C); sys.exit(bad > 0)

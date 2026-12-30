@@ -268,9 +268,9 @@ theorem go_eq (n : Nat) :
           · rw [if_pos q1, if_pos (h2.end'.2 (by rw [q1]; rfl))]; exact rfl
           · rw [if_neg q1, if_neg fun z => q1 (toks_nil.1 (h2.end'.1 z))]
             have := i0 _ _ (o ++ d.code) h2 (drop_good (fun a ha => g1 a (by simp [ha])) _) q1
-            exact Got.map (fun l => d :: l) this (fun _ _ => rfl) (fun l => by simp [pipeCode]) (fun l fl => by intro x hx; rcases List.mem_cons.1 hx with rfl | hx; exact fd; exact fl x hx)
+            exact Got.map (fun l => d :: l) this (fun _ _ => rfl) (fun l => by simp [pipeCode]) (fun l fl => ⟨by simp, by intro x hx; rcases List.mem_cons.1 hx with rfl | hx; exact fd; exact fl.2 x hx⟩)
         · rw [if_neg q, if_neg (by cases r with | nil => simp [first] | cons a r => cases a <;> simp_all [first])]
-          exact ⟨by simp [put, pipeCode], h1, g1, by intro x hx; rw [List.mem_singleton.1 hx]; exact fd⟩
+          exact ⟨by simp [put, pipeCode], h1, g1, by simp, by intro x hx; rw [List.mem_singleton.1 hx]; exact fd⟩
     · -- a command
       intro ts p o h g
       rw [go, if_neg (by decide), if_pos (by rfl)]

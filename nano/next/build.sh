@@ -29,3 +29,11 @@ f = ed(f, [("OUT = 2 << 20", "OUT = 32 << 20"), ("0xA5, 64 << 20", "0xA5, 160 <<
 P
 gcc -O2 -mno-red-zone -mgeneral-regs-only "$O/firm.c" -o "$O/host"
 lean --run "$O/base.lean" "$O/w" "$O/dot" > "$O/image.new"; mv "$O/image.new" "$O/w/image"
+# EFI=1: also OUTDIR/small.efi, as start/build.sh makes it
+[ -z "${EFI:-}" ] || { s=small; mkdir -p "$O/gen/$s"; python3 - "$N/Testing/programs/drivers/fonts/$s.pgm" "$O/$s.font" <<'P'
+import sys
+magic, wh, top, b = open(sys.argv[1], "rb").read().split(b"\n", 3); w, h = map(int, wh.split()); assert (magic, top, w % 95, len(b)) == (b"P5", b"255", 0, w * h); c = w // 95
+open(sys.argv[2], "wb").write(bytes([c, h]) + b"".join(b[y * w + i * c:y * w + i * c + c] for i in range(95) for y in range(h)))
+P
+lean --run "$O/base.lean" "$O/w" "$O/$s.font" "$O/gen/$s/prep" > "$O/gen/$s/image"
+x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O/gen/$s" "$H/../../start/entry.S" -o "$O/$s.efi"; echo "$O/$s.efi: $(stat -c %s "$O/$s.efi") bytes"; }
