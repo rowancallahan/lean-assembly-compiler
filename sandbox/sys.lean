@@ -72,7 +72,7 @@ def num : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
 def wend : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, p => p
   | n + 1, x, p => if rd x p == 0 then p else wend n x (p + 1)
--- partition k: its entry in the table of the first block
+-- partition k: its entry in the table of the first block: at 4 its kind, 0: there is none; at 8 its first block, at 12 how many
 def pt (x : List UInt8) (k : UInt64) : UInt64 := 768 + 446 + 16 * (k - 1)
 -- the word at p, behind r: or w:, that ends at e: its first block; its last one, if it has a `-`; its count, 0 if it is not good
 def begins (x : List UInt8) (p e : UInt64) : UInt64 := let d := digits 12 x p; if d == e then l4 x (pt x (rd x p - 48) + 8) else num 12 x p d 0
@@ -82,7 +82,7 @@ def many (x : List UInt8) (p e : UInt64) : UInt64 :=
   let a := begins x p e;
   if d == p then 0 else
   if d == e then
-    (if d == p + 1 && 49 ≤ rd x p && rd x p ≤ 52 && a + l4 x (pt x (rd x p - 48) + 12) ≤ g x 10 + 1 then l4 x (pt x (rd x p - 48) + 12) else 0) else
+    (if d == p + 1 && 49 ≤ rd x p && rd x p ≤ 52 && rd x (pt x (rd x p - 48) + 4) != 0 && a + l4 x (pt x (rd x p - 48) + 12) ≤ g x 10 + 1 then l4 x (pt x (rd x p - 48) + 12) else 0) else
   if rd x d == 45 && digits 12 x (d + 1) == e && d + 1 < e && a ≤ ends x p && ends x p ≤ g x 10 then ends x p - a + 1 else 0
 -- a letter of a name: 0 if it is none
 def letter (x : List UInt8) (c : UInt64) : UInt64 := if 97 ≤ c && c ≤ 122 then c - 32 else if (65 ≤ c && c ≤ 90) || (48 ≤ c && c ≤ 57) || c == 95 || c == 45 then c else 0

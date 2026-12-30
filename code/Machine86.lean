@@ -77,7 +77,7 @@ theorem went {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
-  · exact (Sand.does_disk A H (by rw [hk]; exact q4)).mono (asked (by omega))
+  · exact (Sand.does_disk A H (by rw [hk]; exact q4) fun _ => trivial).mono (asked (by omega))
   rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10) with q5 | q5
   · exact (Sand.does_keys A H (by rw [hk]; exact q5)).mono (asked (by omega))
   rcases Classical.em (k = 14) with q14 | q14

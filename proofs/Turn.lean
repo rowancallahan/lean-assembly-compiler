@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Kin
+import TreeKin
 /-! # One directory changes, and nothing else: what becomes of the tree and of the clusters in use. -/
 namespace Files
 open Fat

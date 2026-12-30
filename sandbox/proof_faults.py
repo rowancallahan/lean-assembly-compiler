@@ -38,7 +38,13 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 1 11 192, 
   ("letters: `20-8` is not refused", (S, " && a ≤ ends x p && ends x p ≤ g x 10", " && ends x p ≤ g x 10")),
   ("letters: a range beyond the end of the disk", (S, " && ends x p ≤ g x 10 then", " then")),
   ("letters: a partition beyond the end of the disk", (S, " && a + l4 x (pt x (rd x p - 48) + 12) ≤ g x 10 + 1 then", " then")),
-  ("letters: a ninth right", (S, "z == 0 || k == 8 then", "z == 0 || k == 9 then"))]
+  ("letters: a ninth right", (S, "z == 0 || k == 8 then", "z == 0 || k == 9 then")),
+  ("letters: a deleted partition counts", (S, " && rd x (pt x (rd x p - 48) + 4) != 0", "")),
+  ("keys: Backspace takes two letters away", (S, "ce x 12 (n - 1)", "ce x 12 (n - 2)")),
+  ("keys: a letter lands one place too far", (S, "(pk x (lIN x + n) k o)", "(pk x (lIN x + n + 1) k o)")),
+  ("keys: the 201st letter counts", (S, "k ≤ 126 && n < 200", "k ≤ 126 && n < 201")),
+  ("sys: a read without a look at the rights", (S, "p != 0 && may 9 x 720 (l8 x 704) a == 1", "p != 0")),
+  ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
 def place(s, name, f, old, new):
     assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
 def one(i):

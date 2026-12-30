@@ -1,124 +1,121 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Unseen
-/-! # The tree of a disk by its structure. `Kin ds dirs l`: the directories `ds` and all below them are `dirs`, and they use the clusters `l`. It says the same as `uses`, without its queue. `look`: what is at a path, read from the entries that count. -/
-namespace Files
-open Fat
-attribute [local irreducible] Dir.all Fat.find run
-/-- the directories among some entries -/
-def subs (es : List (List UInt8)) : List Nat := (es.filter fun e => isDir e).map cluster
-theorem subs_append (a b) : subs (a ++ b) = subs a ++ subs b := by simp [subs]
-inductive Kin (D : Disk) (V : Vol) : List Nat → List Nat → List Nat → Prop
-  | nil : Kin D V [] [] []
-  | cons {c rest mine es files k lk r lr} : run D V 4096 c = some mine → Dir.all D V 4096 c = some es → (es.filter counts).mapM (own D V) = some files →
-      Kin D V (subs (es.filter counts)) k lk → Kin D V rest r lr → Kin D V (c :: rest) (c :: (k ++ r)) (mine ++ files.flatten ++ lk ++ lr)
+import March
+import Typed
+import Enter
+/-! # Two machines: what a program can learn from the base
+Two machines stand at the same instruction, with the same registers and the same memory (that of `sys`, of the processes, and of the base). A command runs with the rights `K`. Their disks may differ in every block that `K` does not allow to read. `machine_blind`: after each record, up to the prompt or a stop, they are at the same instruction again with the same registers and the same memory; so nothing that a program ever sees depends on such a block.
+**What is assumed** stands in `Pair`: how two machines go on side by side. The code of the base and nano's programs do the same if registers and memory are the same: that is how a processor works. A call of the firmware is the same question in both. Then the answer is the same, too: the registers and all bytes of our memory after it, also what a failed read leaves in the buffer, which key it is, and whether the disk reports an error. This is assumed only if, for a read, the block that is asked for is the same on both disks: that this is so must be proved at each call. After a write each block that was the same on both disks still is. For ring 3 (`ring`), the memory after it is the same: that is nano's `box_blind`, see code/Ring3.lean.
+So these are not covered: firmware whose answer to one question depends on another block than the one that was asked for, for example on what lies in a cache of its own; and time. -/
+set_option autoImplicit false
+namespace Sand
+open Base Asm
+open _root_.Code (Ins below atLeast equal unequal)
+variable [P : Progs] [F : Firm]
+/-- **two machines side by side**, at `l` with `c`, the one with the disks `d`, the other with `e`; the rules are those of `Flows` -/
+inductive Pair (T : Disks → Disks → List Ins → Cpu → Prop) : Disks → Disks → List Ins → Cpu → Prop
+  | now {d e l c} : T d e l c → Pair T d e l c
+  | code {U : List Ins → Cpu → Prop} {d e l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Pair T d e l c) → Pair T d e l c
+  /-- the same question; a block that is asked for is the same in both; so the answer `c'` is the same -/
+  | call {d e l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks (fun i q => d i q = e i q) c →
+      (∀ (d' e' : Disks) (c' : Cpu), Reply d c d' c' → Reply e c e' c' → (∀ (i q : Nat), d i q = e i q → d' i q = e' i q) → Pair T d' e' (behind n) c') → Pair T d e (.jr 14 :: l) c
+  | far {d e l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Pair T d e l { c with cmp := none } → Pair T d e (.st b n s :: l) c
+  | ring {d e l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Pair T d e (behind n) c') → Pair T d e (.jr 14 :: l) c
+theorem Pair.mono {T T' : Disks → Disks → List Ins → Cpu → Prop} {d e : Disks} {l : List Ins} {c : Cpu} (h : Pair T d e l c) (w : ∀ (d e : Disks) (l : List Ins) (c : Cpu), T d e l c → T' d e l c) : Pair T' d e l c := by
+  induction h with
+  | now h => exact .now (w _ _ _ _ h)
+  | code L _ ih => exact .code L ih
+  | call g g' p a _ ih => exact .call g g' p a ih
+  | far h1 h2 _ ih => exact .far h1 h2 ih
+  | ring a b h1 h2 h3 h4 h5 h6 h7 _ ih => exact .ring a b h1 h2 h3 h4 h5 h6 h7 ih
+/-- **what one machine does, two do side by side**, if all that may be read is the same on both disks -/
+theorem Flows.pair [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) :
+    ∀ (e : Disks), (∀ (i q : Nat), S.may i q → d i q = e i q) → Pair (fun d' e' l' c' => (T d' l' c') ∧ (∀ (i q : Nat), d i q = e i q → d' i q = e' i q)) d e l c := by
+  induction h with
+  | now h => exact fun e _ => .now ⟨h, fun _ _ q => q⟩
+  | code L _ ih => exact fun e s => .code L fun l c u => ih l c u e s
+  | call g14 g15 p a _ ih =>
+    intro e s; refine .call g14 g15 p ?_ fun d' e' c' R _ k => ?_
+    · cases a with
+      | read i q h1 h2 h3 => exact .read i q h1 h2 (s _ _ h3)
+      | write i q h1 h2 => exact .write i q h1 h2
+      | handle x h1 h2 h3 => exact .handle x h1 h2 h3
+      | copy x n h1 h2 h3 h4 => exact .copy x n h1 h2 h3 h4
+      | give a b n h1 h2 h3 h4 h5 h6 h7 => exact .give a b n h1 h2 h3 h4 h5 h6 h7
+      | wait h1 h2 h3 h4 => exact .wait h1 h2 h3 h4
+      | stroke h1 h2 h3 => exact .stroke h1 h2 h3
+      | say h1 h2 => exact .say h1 h2
+      | colour h1 h2 => exact .colour h1 h2
+      | flush n l h1 h2 h3 => exact .flush n l h1 h2 h3
+      | forward n h1 h2 => exact .forward n h1 h2
+    · refine Pair.mono (ih d' c' R e' fun i q m => k i q (s i q m)) fun d1 e1 l1 c1 h => ⟨h.1, fun i q m => h.2 i q (k i q m)⟩
+  | far h1 h2 _ ih => exact fun e s => .far h1 h2 (ih e s)
+  | ring a b h1 h2 h3 h4 h5 h6 h7 _ ih => exact fun e s => .ring a b h1 h2 h3 h4 h5 h6 h7 fun c' m9 k => ih c' m9 k e s
+/-- the record that stands at some place in an output is one of its records -/
+theorem at_record {l : List Sys.Rec} {o r : List UInt8} (h : l.flatMap Sys.enc = o ++ r) (q : o.length % 16 = 0) (l16 : 16 ≤ r.length) : ∃ x ∈ l, r.take 16 = Sys.enc x := by
+  have n := congrArg List.length h; rw [Sys.records_length, List.length_append] at n
+  have lt : o.length / 16 < l.length := by omega
+  have e : l.flatMap Sys.enc = (l.take (o.length / 16)).flatMap Sys.enc ++ (l.drop (o.length / 16)).flatMap Sys.enc := by rw [← List.flatMap_append, List.take_append_drop]
+  have e2 := (List.append_inj (h.symm.trans e) (by rw [Sys.records_length, List.length_take]; omega)).2
+  rw [List.drop_eq_getElem_cons lt, List.flatMap_cons] at e2
+  exact ⟨_, List.getElem_mem lt, by rw [e2, List.take_append_of_le_length (by rw [Sys.enc_length]; omega), List.take_of_length_le (by rw [Sys.enc_length]; omega)]⟩
 section
-variable {D : Disk} {V : Vol}
-theorem Kin.append {a ka la} (h : Kin D V a ka la) {b kb lb} (g : Kin D V b kb lb) : Kin D V (a ++ b) (ka ++ kb) (la ++ lb) := by
-  induction h with
-  | nil => exact g
-  | cons h1 h2 h3 h4 _ _ ih => simpa [List.append_assoc] using Kin.cons h1 h2 h3 h4 ih
-theorem Kin.split : ∀ (a : List Nat) {b k l}, Kin D V (a ++ b) k l → ∃ ka la kb lb, Kin D V a ka la ∧ Kin D V b kb lb ∧ k = ka ++ kb ∧ l = la ++ lb
-  | [], _, k, l, h => ⟨[], [], k, l, .nil, h, rfl, rfl⟩
-  | c :: a, _, _, _, h => by
-    cases h with
-    | cons h1 h2 h3 h4 h5 =>
-      obtain ⟨ka, la, kb, lb, i1, i2, rfl, rfl⟩ := Kin.split a h5
-      exact ⟨_, _, kb, lb, .cons h1 h2 h3 h4 i1, i2, by simp, by simp⟩
-theorem Kin.det {a k l} (h : Kin D V a k l) : ∀ {k' l'}, Kin D V a k' l' → k = k' ∧ l = l' := by
-  induction h with
-  | nil => intro k' l' g; cases g; exact ⟨rfl, rfl⟩
-  | cons h1 h2 h3 _ _ i4 i5 =>
-    intro k' l' g; cases g with
-    | cons g1 g2 g3 g4 g5 =>
-      have := h1.symm.trans g1; injection this with e1; subst e1
-      have := h2.symm.trans g2; injection this with e2; subst e2
-      have := h3.symm.trans g3; injection this with e3; subst e3
-      obtain ⟨rfl, rfl⟩ := i4 g4; obtain ⟨rfl, rfl⟩ := i5 g5; exact ⟨rfl, rfl⟩
-/-! ## The same as `uses` -/
-theorem uses_kin : ∀ (n : Nat) (ds l), uses D V n ds = some l → ∃ k l', Kin D V ds k l' ∧ l.Perm l' ∧ k.length ≤ n := by
-  intro n; induction n with
-  | zero => intro ds l h; cases ds with
-    | nil => simp only [uses, Option.some.injEq] at h; subst h; exact ⟨[], [], .nil, .refl _, Nat.le_refl _⟩
-    | cons d t => simp [uses] at h
-  | succ n ih => intro ds l h; cases ds with
-    | nil => simp only [uses, Option.some.injEq] at h; subst h; exact ⟨[], [], .nil, .refl _, Nat.zero_le _⟩
-    | cons c t =>
-      obtain ⟨mine, es, files, more, a1, a2, a3, a4, rfl⟩ := (uses_cons D V _ _ _ _).1 h
-      obtain ⟨k, l', K, p, z⟩ := ih _ _ a4
-      obtain ⟨ka, la, kb, lb, i1, i2, rfl, rfl⟩ := Kin.split t K
-      refine ⟨_, _, .cons a1 a2 a3 i2 i1, ?_, by simp at z ⊢; omega⟩
-      rw [List.append_assoc (mine ++ files.flatten)]; exact (p.trans List.perm_append_comm).append_left _
-theorem kin_uses : ∀ (n : Nat) (ds k l), Kin D V ds k l → k.length ≤ n → ∃ l', uses D V n ds = some l' ∧ l'.Perm l := by
-  intro n; induction n with
-  | zero => intro ds k l h z; cases h with
-    | nil => exact ⟨[], by simp [uses], .refl _⟩
-    | cons => simp at z
-  | succ n ih => intro ds k l h z; cases h with
-    | nil => exact ⟨[], by simp [uses], .refl _⟩
-    | cons h1 h2 h3 h4 h5 =>
-      obtain ⟨m, m1, m2⟩ := ih _ _ _ (h5.append h4) (by simp at z ⊢; omega)
-      refine ⟨_, (uses_cons D V _ _ _ _).2 ⟨_, _, _, m, h1, h2, h3, m1, rfl⟩, ?_⟩
-      rw [List.append_assoc (_ ++ _)]; exact (m2.trans List.perm_append_comm).append_left _
-/-! ## Its clusters -/
-theorem run_head {k c r} (h : run D V k c = some r) : ∃ t, r = c :: t := by
-  cases k with
-  | zero => unfold run at h; cases h
-  | succ k => unfold run at h; split at h
-              · split at h
-                · injection h with h; exact ⟨[], h.symm⟩
-                · simp only [Option.map_eq_some_iff] at h; obtain ⟨t, _, rfl⟩ := h; exact ⟨t, rfl⟩
-              · cases h
-theorem Kin.busy {ds k l} (h : Kin D V ds k l) : ∀ c ∈ l, ok V c ∧ Fat.after D V c ≠ 0 := by
-  obtain ⟨l', u, p⟩ := kin_uses _ _ _ _ h (Nat.le_refl _)
-  exact fun c m => uses_busy _ _ _ u c (p.mem_iff.2 m)
-theorem Kin.short {ds k l} (h : Kin D V ds k l) : k.length ≤ l.length := by
-  induction h with
-  | nil => exact Nat.le_refl _
-  | cons h1 _ _ _ _ i4 i5 => obtain ⟨t, rfl⟩ := run_head h1; simp; omega
-theorem single_length : ∀ (n : Nat) (l : List Nat), l.Nodup → (∀ c ∈ l, c < n) → l.length ≤ n
-  | 0, l, _, h => by cases l with
-    | nil => simp
-    | cons a t => exact absurd (h a (by simp)) (by omega)
-  | n + 1, l, h, k => by
-    have a := single_length n (l.erase n) (h.erase _) fun c m => by
-      have := (List.Nodup.mem_erase_iff h).1 m; have := k c this.2; omega
-    rw [List.length_erase] at a; split at a <;> omega
-theorem Kin.few {ds k l} (h : Kin D V ds k l) (s : l.Nodup) : k.length ≤ V.top := Nat.le_trans h.short (single_length _ _ s fun c m => (h.busy c m).1.2)
-/-- a directory below, with its own part of the clusters -/
-theorem Kin.mem {ds k l} (h : Kin D V ds k l) : ∀ c ∈ k, ∃ k' l', Kin D V [c] k' l' ∧ l'.Sublist l ∧ k'.Sublist k := by
-  induction h with
-  | nil => intro c m; simp at m
-  | cons h1 h2 h3 h4 h5 i4 i5 =>
-    intro c m; rcases List.mem_cons.1 m with rfl | m
-    · refine ⟨_, _, .cons h1 h2 h3 h4 .nil, ?_, ?_⟩
-      · rw [List.append_nil]; exact List.sublist_append_left _ _
-      · rw [List.append_nil]; exact (List.sublist_append_left _ _).cons₂ _
-    · rcases List.mem_append.1 m with m | m
-      · obtain ⟨k', l', a, b, d⟩ := i4 c m
-        exact ⟨k', l', a, (b.trans (List.sublist_append_right _ _)).trans (List.sublist_append_left _ _), (d.trans (List.sublist_append_left _ _)).cons _⟩
-      · obtain ⟨k', l', a, b, d⟩ := i5 c m
-        exact ⟨k', l', a, b.trans (List.sublist_append_right _ _), (d.trans (List.sublist_append_right _ _)).cons _⟩
+variable {E : Sys.Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {o' : Nat} {s t : Sys.State} {d e : Disks} {c : Cpu}
+/-- **while a command runs with the rights `K`, the base is told to read only blocks of our disk that `K` allows** -/
+theorem reads_typed (R : Sys.Runs E L K D o' t) (f : Sys.running (Sys.phase t)) {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (l16 : 16 ≤ r.length) (k : nat4 r 12 = 4 ∨ nat4 r 12 = 15) :
+    (nat4 r 0 = o' % 4294967296) ∧ (Sandbox.may K.read (nat4 r 4 + 4294967296 * nat4 r 8)) := by
+  obtain ⟨h14, _, w⟩ := Sys.seen R f; have G := R.1
+  have c4 : (Sys.g t.next 4).toNat = Sys.n8 t.mem (Sys.CEL + 32) := Sys.cell G 4 (by decide)
+  obtain ⟨l, el, hl⟩ := Sys.run_tame (K := K) (x := t.next) h14 (by rw [c4]; exact f) (fun n n' => (w (by rw [← c4]; exact n) (by rw [← c4]; exact n')).2.2)
+  obtain ⟨⟨k', a, b, n⟩, hq, er⟩ := at_record (el.symm.trans H.whole) H.even l16
+  obtain ⟨lt, fit, _⟩ := hl _ hq; dsimp only at lt fit
+  obtain ⟨e3, e0, e1, e2⟩ := Sys.field_enc k' a b n; rw [← er] at e0 e1 e2 e3
+  rw [field_nat r 3 (by decide)] at e3; rw [field_nat r 0 (by decide)] at e0; rw [field_nat r 1 (by decide)] at e1; rw [field_nat r 2 (by decide)] at e2; simp only [Nat.reduceMul] at e0 e1 e2 e3
+  have k4 : k' = 4 ∨ k' = 15 := k.imp (fun k => UInt64.toNat_inj.1 (by show k'.toNat = 4; omega)) (fun k => UInt64.toNat_inj.1 (by show k'.toNat = 15; omega))
+  obtain ⟨f1, f2, f3⟩ := fit k4
+  have g9 : (Sys.g t.next 9).toNat = o' := (Sys.cell G 9 (by decide)).trans G.inv.ours
+  have eb : nat4 r 4 + 4294967296 * nat4 r 8 = b.toNat := by
+    rw [show nat4 r 4 = _ from e1, show nat4 r 8 = _ from e2, f2, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := b.toNat_lt; omega
+  exact ⟨by rw [show nat4 r 0 = _ from e0, f1, g9], by rw [eb]; exact f3⟩
+/-- the same in both: each block of disk `i` that `K` allows to read -/
+def Agree (K : Sandbox.Rights) (i : Nat) (d e : Disks) : Prop := ∀ (q : Nat), Sandbox.may K.read q → d (i % 4294967296) q = e (i % 4294967296) q
+/-- after each of the next `n` records, up to the prompt or a stop: both machines stand at the same instruction with the same registers and the same memory (that is what `Pair` says of `l` and `c`), and the blocks that `K` allows to read are still the same -/
+def Kin [Progs] [Firm] (s : Sys.State) (K : Sandbox.Rights) (i : Nat) : Nat → Disks → Disks → List Ins → Cpu → Prop
+  | 0, d, e, _, _ => Agree K i d e
+  | n + 1, d, e, l, c => (Agree K i d e) ∧ (Pair (fun d' e' l' c' => ((Over l') ∧ (Agree K i d' e')) ∨ ((l' = behind Code.loop) ∧ (((Agree K i d' e') ∧ (Prompt s d' c')) ∨ (Kin s K i n d' e' l' c')))) d e l c)
+theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m → ∀ (j : Nat), j < 4 → Sys.Right m j) (n : Nat) :
+    ∀ (d e : Disks) (c : Cpu) (t : Sys.State) (o r : List UInt8) (p : Nat), Sys.Runs E L K D o' t → Sys.running (Sys.phase t) → Head s d c t o r p → Agree K o' d e → Kin s K o' n d e (behind Code.loop) c := by
+  induction n with
+  | zero => intro d e c t o r p _ _ _ a; exact a
+  | succ n ih =>
+    intro d e c t o r p R f H a; refine ⟨a, ?_⟩
+    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q)⟩
+    have F1 := step (S := S) b box H fun k => reads_typed R f H (by
+      rcases Nat.lt_or_ge r.length 16 with lt | ge
+      · have := H.even'; have : r = [] := List.eq_nil_of_length_eq_zero (by omega)
+        subst this; rcases k with k | k <;> exact absurd k (by decide)
+      · exact ge) k
+    refine (F1.pair e fun i q m => by rw [m.1]; exact a q m.2).mono ?_
+    rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
+    rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩
+    · exact .inl ⟨h, a'⟩
+    · refine .inr ⟨rfl, ?_⟩; rcases v with rfl | ⟨x, rfl, rfl, rfl⟩
+      · exact .inr (ih _ _ _ _ _ _ _ R f H' a')
+      · have R' := Sys.runs_on hE R f u x
+        rcases R'.2 with g | g
+        · exact .inl ⟨a', u, H', g.1⟩
+        · exact .inr (ih _ _ _ _ _ _ _ R' g.1 H' a')
 end
-/-! ## What is at a path -/
-section
-variable (D : Disk) (V : Vol)
-/-- the bytes of a file, from its entry -/
-def body (e : List UInt8) : List UInt8 := (((own D V e).getD []).flatMap (Fat.bytes D V)).take (le e 28 4)
-/-- the entries that count, with this name -/
-def those (a : Name) (es : List (List UInt8)) : List (List UInt8) := es.filter fun e => decide (e.take 11 = a)
-def look : Path → Nat → Option Node
-  | [], _ => some .dir
-  | a :: t, c => match (Dir.all D V 4096 c).map fun es => those a (es.filter counts) with
-    | some [e] => if isDir e then look t (cluster e) else if t = [] then some (.file (body D V e)) else none
-    | _ => none
-end
-theorem look_cons {D V} {a : Name} {t : Path} {c : Nat} {es} (h : Dir.all D V 4096 c = some es) : look D V (a :: t) c = match those a (es.filter counts) with
-    | [e] => if isDir e then look D V t (cluster e) else if t = [] then some (.file (body D V e)) else none
-    | _ => none := by
-  rw [look, h]; simp only [Option.map_some]
-  generalize those a (es.filter counts) = x
-  match x with
-  | [] => rfl
-  | [e] => rfl
-  | _ :: _ :: _ => rfl
-end Files
+/-- **Nothing that a program learns from the base depends on a block that it may not read.** `s`: `sys` has started. In state `t` (17) the typed rights are given; `u`: a round of the same command, in which a program runs. The machine is anywhere in it, between two records. A second one has the same registers and the same memory, and its disks `e` are the same in the blocks of our disk that the typed rights allow to read; all other blocks may differ. Then for any number of records, up to the prompt or a stop: after each one both are at the same instruction, with the same registers and the same memory, and those blocks are the same -/
+theorem machine_blind {s t u : Sys.State} {d e : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (rt : Sys.Rounds s t) (f : Sys.phase t = 17) (h : Sys.Through t u) (run : Sys.running (Sys.phase u)) (H : Head s d c u o r p)
+    (a : Agree (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) d e) (n : Nat) : Kin s (Sys.typed t.next) (Sys.n8 t.mem (Sys.CEL + 72)) n d e (behind Code.loop) c := by
+  have f' : Sys.n8 t.mem (Sys.CEL + 32) = 17 := f
+  obtain ⟨i, L, G⟩ := Sys.started b rt (by rw [f']; unfold Sys.starting; decide)
+  have hE : ∀ (m : Sys.Mem), Sys.EL s.mem s.disk (Sys.n8 s.mem 0x1300010) (Sys.n8 s.mem 0x1300018) (Sys.Real s) i m → ∀ (j : Nat), j < 4 → Sys.Right m j := fun m h => Sys.right_of (D := s.disk) (d := i) b.2.2.2 rfl b.2.2.1 m h.1
+  rw [G.inv.ours] at a ⊢
+  rcases (Sys.stands hE G f' h).1 with rfl | ⟨_, l⟩ | R
+  · exact absurd run (by rw [f]; unfold Sys.running; decide)
+  · exfalso; unfold Sys.running Sys.phase at run; rcases l with l | ⟨l, _⟩
+    · omega
+    · unfold Sys.finding at l; omega
+  · exact kin_part b box hE n _ _ _ _ _ _ _ R run H a
+end Sand
