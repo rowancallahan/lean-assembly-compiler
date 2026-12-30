@@ -75,7 +75,7 @@ def m (x : List UInt8) : List UInt8 :=
   match x with
   | [] => []
   | a :: b => b
-=== line 4: this type is not supported, or a field or constructor does not fit it
+=== line 4: this type is not supported, or a field or constructor does not fit it, or it has more than 255 constructors
 structure P where
   a : UInt64
   b : UInt64
@@ -187,72 +187,466 @@ def m (x : List UInt8) : List UInt8 := puts [] "a\0"
 === line 2: a character can only be written as `'a'.val.toUInt64` or `'a'.toNat`, with an ASCII character
 def f (a : UInt64) : UInt64 := a
 def m (x : List UInt8) : List UInt8 := put [] 'a'
-=== line 64: this is the 63rd constant text: a program can have at most 62
--- one text in each line
-def f0 (o : Bytes) : List UInt8 := puts o "0"
-def f1 (o : Bytes) : List UInt8 := puts o "1"
-def f2 (o : Bytes) : List UInt8 := puts o "2"
-def f3 (o : Bytes) : List UInt8 := puts o "3"
-def f4 (o : Bytes) : List UInt8 := puts o "4"
-def f5 (o : Bytes) : List UInt8 := puts o "5"
-def f6 (o : Bytes) : List UInt8 := puts o "6"
-def f7 (o : Bytes) : List UInt8 := puts o "7"
-def f8 (o : Bytes) : List UInt8 := puts o "8"
-def f9 (o : Bytes) : List UInt8 := puts o "9"
-def f10 (o : Bytes) : List UInt8 := puts o "10"
-def f11 (o : Bytes) : List UInt8 := puts o "11"
-def f12 (o : Bytes) : List UInt8 := puts o "12"
-def f13 (o : Bytes) : List UInt8 := puts o "13"
-def f14 (o : Bytes) : List UInt8 := puts o "14"
-def f15 (o : Bytes) : List UInt8 := puts o "15"
-def f16 (o : Bytes) : List UInt8 := puts o "16"
-def f17 (o : Bytes) : List UInt8 := puts o "17"
-def f18 (o : Bytes) : List UInt8 := puts o "18"
-def f19 (o : Bytes) : List UInt8 := puts o "19"
-def f20 (o : Bytes) : List UInt8 := puts o "20"
-def f21 (o : Bytes) : List UInt8 := puts o "21"
-def f22 (o : Bytes) : List UInt8 := puts o "22"
-def f23 (o : Bytes) : List UInt8 := puts o "23"
-def f24 (o : Bytes) : List UInt8 := puts o "24"
-def f25 (o : Bytes) : List UInt8 := puts o "25"
-def f26 (o : Bytes) : List UInt8 := puts o "26"
-def f27 (o : Bytes) : List UInt8 := puts o "27"
-def f28 (o : Bytes) : List UInt8 := puts o "28"
-def f29 (o : Bytes) : List UInt8 := puts o "29"
-def f30 (o : Bytes) : List UInt8 := puts o "30"
-def f31 (o : Bytes) : List UInt8 := puts o "31"
-def f32 (o : Bytes) : List UInt8 := puts o "32"
-def f33 (o : Bytes) : List UInt8 := puts o "33"
-def f34 (o : Bytes) : List UInt8 := puts o "34"
-def f35 (o : Bytes) : List UInt8 := puts o "35"
-def f36 (o : Bytes) : List UInt8 := puts o "36"
-def f37 (o : Bytes) : List UInt8 := puts o "37"
-def f38 (o : Bytes) : List UInt8 := puts o "38"
-def f39 (o : Bytes) : List UInt8 := puts o "39"
-def f40 (o : Bytes) : List UInt8 := puts o "40"
-def f41 (o : Bytes) : List UInt8 := puts o "41"
-def f42 (o : Bytes) : List UInt8 := puts o "42"
-def f43 (o : Bytes) : List UInt8 := puts o "43"
-def f44 (o : Bytes) : List UInt8 := puts o "44"
-def f45 (o : Bytes) : List UInt8 := puts o "45"
-def f46 (o : Bytes) : List UInt8 := puts o "46"
-def f47 (o : Bytes) : List UInt8 := puts o "47"
-def f48 (o : Bytes) : List UInt8 := puts o "48"
-def f49 (o : Bytes) : List UInt8 := puts o "49"
-def f50 (o : Bytes) : List UInt8 := puts o "50"
-def f51 (o : Bytes) : List UInt8 := puts o "51"
-def f52 (o : Bytes) : List UInt8 := puts o "52"
-def f53 (o : Bytes) : List UInt8 := puts o "53"
-def f54 (o : Bytes) : List UInt8 := puts o "54"
-def f55 (o : Bytes) : List UInt8 := puts o "55"
-def f56 (o : Bytes) : List UInt8 := puts o "56"
-def f57 (o : Bytes) : List UInt8 := puts o "57"
-def f58 (o : Bytes) : List UInt8 := puts o "58"
-def f59 (o : Bytes) : List UInt8 := puts o "59"
-def f60 (o : Bytes) : List UInt8 := puts o "60"
-def f61 (o : Bytes) : List UInt8 := puts o "61"
-def f62 (o : Bytes) : List UInt8 := puts o "62"
-def m (x : List UInt8) : List UInt8 := f0 []
+=== line 127: this is the 127th constant text: a program can have at most 126
+def a0 (o : Bytes) : List UInt8 := puts o "t0"
+def a1 (o : Bytes) : List UInt8 := puts o "t1"
+def a2 (o : Bytes) : List UInt8 := puts o "t2"
+def a3 (o : Bytes) : List UInt8 := puts o "t3"
+def a4 (o : Bytes) : List UInt8 := puts o "t4"
+def a5 (o : Bytes) : List UInt8 := puts o "t5"
+def a6 (o : Bytes) : List UInt8 := puts o "t6"
+def a7 (o : Bytes) : List UInt8 := puts o "t7"
+def a8 (o : Bytes) : List UInt8 := puts o "t8"
+def a9 (o : Bytes) : List UInt8 := puts o "t9"
+def a10 (o : Bytes) : List UInt8 := puts o "t10"
+def a11 (o : Bytes) : List UInt8 := puts o "t11"
+def a12 (o : Bytes) : List UInt8 := puts o "t12"
+def a13 (o : Bytes) : List UInt8 := puts o "t13"
+def a14 (o : Bytes) : List UInt8 := puts o "t14"
+def a15 (o : Bytes) : List UInt8 := puts o "t15"
+def a16 (o : Bytes) : List UInt8 := puts o "t16"
+def a17 (o : Bytes) : List UInt8 := puts o "t17"
+def a18 (o : Bytes) : List UInt8 := puts o "t18"
+def a19 (o : Bytes) : List UInt8 := puts o "t19"
+def a20 (o : Bytes) : List UInt8 := puts o "t20"
+def a21 (o : Bytes) : List UInt8 := puts o "t21"
+def a22 (o : Bytes) : List UInt8 := puts o "t22"
+def a23 (o : Bytes) : List UInt8 := puts o "t23"
+def a24 (o : Bytes) : List UInt8 := puts o "t24"
+def a25 (o : Bytes) : List UInt8 := puts o "t25"
+def a26 (o : Bytes) : List UInt8 := puts o "t26"
+def a27 (o : Bytes) : List UInt8 := puts o "t27"
+def a28 (o : Bytes) : List UInt8 := puts o "t28"
+def a29 (o : Bytes) : List UInt8 := puts o "t29"
+def a30 (o : Bytes) : List UInt8 := puts o "t30"
+def a31 (o : Bytes) : List UInt8 := puts o "t31"
+def a32 (o : Bytes) : List UInt8 := puts o "t32"
+def a33 (o : Bytes) : List UInt8 := puts o "t33"
+def a34 (o : Bytes) : List UInt8 := puts o "t34"
+def a35 (o : Bytes) : List UInt8 := puts o "t35"
+def a36 (o : Bytes) : List UInt8 := puts o "t36"
+def a37 (o : Bytes) : List UInt8 := puts o "t37"
+def a38 (o : Bytes) : List UInt8 := puts o "t38"
+def a39 (o : Bytes) : List UInt8 := puts o "t39"
+def a40 (o : Bytes) : List UInt8 := puts o "t40"
+def a41 (o : Bytes) : List UInt8 := puts o "t41"
+def a42 (o : Bytes) : List UInt8 := puts o "t42"
+def a43 (o : Bytes) : List UInt8 := puts o "t43"
+def a44 (o : Bytes) : List UInt8 := puts o "t44"
+def a45 (o : Bytes) : List UInt8 := puts o "t45"
+def a46 (o : Bytes) : List UInt8 := puts o "t46"
+def a47 (o : Bytes) : List UInt8 := puts o "t47"
+def a48 (o : Bytes) : List UInt8 := puts o "t48"
+def a49 (o : Bytes) : List UInt8 := puts o "t49"
+def a50 (o : Bytes) : List UInt8 := puts o "t50"
+def a51 (o : Bytes) : List UInt8 := puts o "t51"
+def a52 (o : Bytes) : List UInt8 := puts o "t52"
+def a53 (o : Bytes) : List UInt8 := puts o "t53"
+def a54 (o : Bytes) : List UInt8 := puts o "t54"
+def a55 (o : Bytes) : List UInt8 := puts o "t55"
+def a56 (o : Bytes) : List UInt8 := puts o "t56"
+def a57 (o : Bytes) : List UInt8 := puts o "t57"
+def a58 (o : Bytes) : List UInt8 := puts o "t58"
+def a59 (o : Bytes) : List UInt8 := puts o "t59"
+def a60 (o : Bytes) : List UInt8 := puts o "t60"
+def a61 (o : Bytes) : List UInt8 := puts o "t61"
+def a62 (o : Bytes) : List UInt8 := puts o "t62"
+def a63 (o : Bytes) : List UInt8 := puts o "t63"
+def a64 (o : Bytes) : List UInt8 := puts o "t64"
+def a65 (o : Bytes) : List UInt8 := puts o "t65"
+def a66 (o : Bytes) : List UInt8 := puts o "t66"
+def a67 (o : Bytes) : List UInt8 := puts o "t67"
+def a68 (o : Bytes) : List UInt8 := puts o "t68"
+def a69 (o : Bytes) : List UInt8 := puts o "t69"
+def a70 (o : Bytes) : List UInt8 := puts o "t70"
+def a71 (o : Bytes) : List UInt8 := puts o "t71"
+def a72 (o : Bytes) : List UInt8 := puts o "t72"
+def a73 (o : Bytes) : List UInt8 := puts o "t73"
+def a74 (o : Bytes) : List UInt8 := puts o "t74"
+def a75 (o : Bytes) : List UInt8 := puts o "t75"
+def a76 (o : Bytes) : List UInt8 := puts o "t76"
+def a77 (o : Bytes) : List UInt8 := puts o "t77"
+def a78 (o : Bytes) : List UInt8 := puts o "t78"
+def a79 (o : Bytes) : List UInt8 := puts o "t79"
+def a80 (o : Bytes) : List UInt8 := puts o "t80"
+def a81 (o : Bytes) : List UInt8 := puts o "t81"
+def a82 (o : Bytes) : List UInt8 := puts o "t82"
+def a83 (o : Bytes) : List UInt8 := puts o "t83"
+def a84 (o : Bytes) : List UInt8 := puts o "t84"
+def a85 (o : Bytes) : List UInt8 := puts o "t85"
+def a86 (o : Bytes) : List UInt8 := puts o "t86"
+def a87 (o : Bytes) : List UInt8 := puts o "t87"
+def a88 (o : Bytes) : List UInt8 := puts o "t88"
+def a89 (o : Bytes) : List UInt8 := puts o "t89"
+def a90 (o : Bytes) : List UInt8 := puts o "t90"
+def a91 (o : Bytes) : List UInt8 := puts o "t91"
+def a92 (o : Bytes) : List UInt8 := puts o "t92"
+def a93 (o : Bytes) : List UInt8 := puts o "t93"
+def a94 (o : Bytes) : List UInt8 := puts o "t94"
+def a95 (o : Bytes) : List UInt8 := puts o "t95"
+def a96 (o : Bytes) : List UInt8 := puts o "t96"
+def a97 (o : Bytes) : List UInt8 := puts o "t97"
+def a98 (o : Bytes) : List UInt8 := puts o "t98"
+def a99 (o : Bytes) : List UInt8 := puts o "t99"
+def a100 (o : Bytes) : List UInt8 := puts o "t100"
+def a101 (o : Bytes) : List UInt8 := puts o "t101"
+def a102 (o : Bytes) : List UInt8 := puts o "t102"
+def a103 (o : Bytes) : List UInt8 := puts o "t103"
+def a104 (o : Bytes) : List UInt8 := puts o "t104"
+def a105 (o : Bytes) : List UInt8 := puts o "t105"
+def a106 (o : Bytes) : List UInt8 := puts o "t106"
+def a107 (o : Bytes) : List UInt8 := puts o "t107"
+def a108 (o : Bytes) : List UInt8 := puts o "t108"
+def a109 (o : Bytes) : List UInt8 := puts o "t109"
+def a110 (o : Bytes) : List UInt8 := puts o "t110"
+def a111 (o : Bytes) : List UInt8 := puts o "t111"
+def a112 (o : Bytes) : List UInt8 := puts o "t112"
+def a113 (o : Bytes) : List UInt8 := puts o "t113"
+def a114 (o : Bytes) : List UInt8 := puts o "t114"
+def a115 (o : Bytes) : List UInt8 := puts o "t115"
+def a116 (o : Bytes) : List UInt8 := puts o "t116"
+def a117 (o : Bytes) : List UInt8 := puts o "t117"
+def a118 (o : Bytes) : List UInt8 := puts o "t118"
+def a119 (o : Bytes) : List UInt8 := puts o "t119"
+def a120 (o : Bytes) : List UInt8 := puts o "t120"
+def a121 (o : Bytes) : List UInt8 := puts o "t121"
+def a122 (o : Bytes) : List UInt8 := puts o "t122"
+def a123 (o : Bytes) : List UInt8 := puts o "t123"
+def a124 (o : Bytes) : List UInt8 := puts o "t124"
+def a125 (o : Bytes) : List UInt8 := puts o "t125"
+def a126 (o : Bytes) : List UInt8 := puts o "t126"
+def m (x : List UInt8) : List UInt8 := a0 []
+=== line 65: `match` does not fit here: each constructor of the type needs one case, none has two, and `_` is the last; with more than 62 constructors the cases stand in the order of the declaration
+inductive T where
+  | c0
+  | c1
+  | c2
+  | c3
+  | c4
+  | c5
+  | c6
+  | c7
+  | c8
+  | c9
+  | c10
+  | c11
+  | c12
+  | c13
+  | c14
+  | c15
+  | c16
+  | c17
+  | c18
+  | c19
+  | c20
+  | c21
+  | c22
+  | c23
+  | c24
+  | c25
+  | c26
+  | c27
+  | c28
+  | c29
+  | c30
+  | c31
+  | c32
+  | c33
+  | c34
+  | c35
+  | c36
+  | c37
+  | c38
+  | c39
+  | c40
+  | c41
+  | c42
+  | c43
+  | c44
+  | c45
+  | c46
+  | c47
+  | c48
+  | c49
+  | c50
+  | c51
+  | c52
+  | c53
+  | c54
+  | c55
+  | c56
+  | c57
+  | c58
+  | c59
+  | c60
+  | c61
+  | c62
+def g (t : T) : UInt64 := match t with
+  | .c0 => 0
+  | .c1 => 1
+  | .c2 => 2
+  | .c3 => 3
+  | .c4 => 4
+  | .c6 => 5
+  | .c5 => 6
+  | .c7 => 7
+  | .c8 => 8
+  | .c9 => 9
+  | .c10 => 10
+  | .c11 => 11
+  | .c12 => 12
+  | .c13 => 13
+  | .c14 => 14
+  | .c15 => 15
+  | .c16 => 16
+  | .c17 => 17
+  | .c18 => 18
+  | .c19 => 19
+  | .c20 => 20
+  | .c21 => 21
+  | .c22 => 22
+  | .c23 => 23
+  | .c24 => 24
+  | .c25 => 25
+  | .c26 => 26
+  | .c27 => 27
+  | .c28 => 28
+  | .c29 => 29
+  | .c30 => 30
+  | .c31 => 31
+  | .c32 => 32
+  | .c33 => 33
+  | .c34 => 34
+  | .c35 => 35
+  | .c36 => 36
+  | .c37 => 37
+  | .c38 => 38
+  | .c39 => 39
+  | .c40 => 40
+  | .c41 => 41
+  | .c42 => 42
+  | .c43 => 43
+  | .c44 => 44
+  | .c45 => 45
+  | .c46 => 46
+  | .c47 => 47
+  | .c48 => 48
+  | .c49 => 49
+  | .c50 => 50
+  | .c51 => 51
+  | .c52 => 52
+  | .c53 => 53
+  | .c54 => 54
+  | .c55 => 55
+  | .c56 => 56
+  | .c57 => 57
+  | .c58 => 58
+  | .c59 => 59
+  | .c60 => 60
+  | .c61 => 61
+  | .c62 => 62
+def m (x : List UInt8) : List UInt8 := put [] (g .c0)
+=== accepted
+inductive T where
+  | c0
+  | c1
+  | c2
+  | c3
+  | c4
+  | c5
+  | c6
+  | c7
+  | c8
+  | c9
+  | c10
+  | c11
+  | c12
+  | c13
+  | c14
+  | c15
+  | c16
+  | c17
+  | c18
+  | c19
+  | c20
+  | c21
+  | c22
+  | c23
+  | c24
+  | c25
+  | c26
+  | c27
+  | c28
+  | c29
+  | c30
+  | c31
+  | c32
+  | c33
+  | c34
+  | c35
+  | c36
+  | c37
+  | c38
+  | c39
+  | c40
+  | c41
+  | c42
+  | c43
+  | c44
+  | c45
+  | c46
+  | c47
+  | c48
+  | c49
+  | c50
+  | c51
+  | c52
+  | c53
+  | c54
+  | c55
+  | c56
+  | c57
+  | c58
+  | c59
+  | c60
+  | c61
+  | c62
+def g (t : T) : UInt64 := match t with
+  | .c0 => 0
+  | .c1 => 1
+  | .c2 => 2
+  | .c3 => 3
+  | .c4 => 4
+  | .c5 => 5
+  | .c6 => 6
+  | .c7 => 7
+  | .c8 => 8
+  | .c9 => 9
+  | .c10 => 10
+  | .c11 => 11
+  | .c12 => 12
+  | .c13 => 13
+  | .c14 => 14
+  | .c15 => 15
+  | .c16 => 16
+  | .c17 => 17
+  | .c18 => 18
+  | .c19 => 19
+  | .c20 => 20
+  | .c21 => 21
+  | .c22 => 22
+  | .c23 => 23
+  | .c24 => 24
+  | .c25 => 25
+  | .c26 => 26
+  | .c27 => 27
+  | .c28 => 28
+  | .c29 => 29
+  | .c30 => 30
+  | .c31 => 31
+  | .c32 => 32
+  | .c33 => 33
+  | .c34 => 34
+  | .c35 => 35
+  | .c36 => 36
+  | .c37 => 37
+  | .c38 => 38
+  | .c39 => 39
+  | .c40 => 40
+  | .c41 => 41
+  | .c42 => 42
+  | .c43 => 43
+  | .c44 => 44
+  | .c45 => 45
+  | .c46 => 46
+  | .c47 => 47
+  | .c48 => 48
+  | .c49 => 49
+  | .c50 => 50
+  | .c51 => 51
+  | .c52 => 52
+  | .c53 => 53
+  | .c54 => 54
+  | .c55 => 55
+  | .c56 => 56
+  | .c57 => 57
+  | .c58 => 58
+  | .c59 => 59
+  | .c60 => 60
+  | .c61 => 61
+  | .c62 => 62
+def m (x : List UInt8) : List UInt8 := put [] (g .c0)
+=== accepted
+inductive T where
+  | c0
+  | c1
+  | c2
+  | c3
+  | c4
+  | c5
+  | c6
+  | c7
+  | c8
+  | c9
+  | c10
+  | c11
+  | c12
+  | c13
+  | c14
+  | c15
+  | c16
+  | c17
+  | c18
+  | c19
+  | c20
+  | c21
+  | c22
+  | c23
+  | c24
+  | c25
+  | c26
+  | c27
+  | c28
+  | c29
+  | c30
+  | c31
+  | c32
+  | c33
+  | c34
+  | c35
+  | c36
+  | c37
+  | c38
+  | c39
+  | c40
+  | c41
+  | c42
+  | c43
+  | c44
+  | c45
+  | c46
+  | c47
+  | c48
+  | c49
+  | c50
+  | c51
+  | c52
+  | c53
+  | c54
+  | c55
+  | c56
+  | c57
+  | c58
+  | c59
+  | c60
+  | c61
+  | c62
+def g (t : T) : UInt64 := match t with
+  | .c0 => 0
+  | .c1 => 1
+  | .c2 => 2
+  | _ => 3
+def m (x : List UInt8) : List UInt8 := put [] (g .c0)
 === line 3: `y` is not known here
 def f (o : Bytes) : List UInt8 := puts o "a b c"
 def g (o : Bytes) : List UInt8 := puts (puts o "d") "e"

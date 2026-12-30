@@ -32,6 +32,7 @@ CODE = {"dead": ("Typ", "if w == 35 then t26 (t26 (t314 0 (t219 47 1 o)) 7) 7", 
 # NO TEST HERE SHOWS THAT THE RULE IS NEEDED FOR THEM.  It is kept because the design decides it for all types alike.  The programs, by their scrutinee:
 SCRUT = ("TypSpec", "¬ (m = 2 ∧ isM ss s.c = true)", "¬ (m = 2 ∧ isE ss s.c = true)")
 MORE = ["match (if a < b then S.circle (b + 1) else S.dot) with", "match (if a < b then S.circle 3 else S.rect 1 (b + 1)) with"]
+ORDER = ("TypSpec", "(62 < nc ss c ∧ i ≠ seen.length)", "(63 < nc ss c ∧ i ≠ seen.length)")   # with 63 constructors the cases stand in any order; the code then disagrees with the rules
 def build(n, exe, src, f, a, b): return both.plant(O, src, n, exe, f, a, b)
 def rules(n):
     D, ck = build(n, "check", R, *RULES[n])
@@ -40,6 +41,9 @@ def rules(n):
     for a in (["../v2self/fuzz/wordtok.py", ck, D + "/w"],) if n in ("percent", "four", "funany", "start", "ltneg", "colneq") else (["attack.py", ck, D + "/a"], ["user.py", ck, D + "/s", "sums", "37"], ["user.py", ck, D + "/g", "grid", "97"]):
         q = subprocess.run([sys.executable, H + "/" + a[0]] + a[1:], capture_output=True, text=True); assert "BAD" in q.stdout or q.returncode == 0, q.stderr[-1500:]
         if q.returncode: return f"found by {a[0]} {' '.join(a[3:])}"
+def order(n):
+    D, ck = build(n, "check", R, *ORDER); q = subprocess.run([sys.executable, H + "/../enumnative/many.py", ck, D + "/m"], env={**os.environ, "QUICK": "1"}, capture_output=True, text=True); assert "BAD: must be refused" in q.stdout or q.returncode == 0, q.stderr[-1500:]
+    return "found by many.py" if q.returncode else None
 def code(n):
     D, co = build(n, "code", R, *CODE[n]); L = [p for d in ("attack", "sums") for p in sorted(glob.glob(f"{O}/{d}/p*"))][:600]; assert L; open(D + "/l", "w").write("".join(x + "\n" for x in L))
     k = subprocess.run([co, D + "/l"], capture_output=True, text=True, check=True).stdout.count("DIFFERS"); return f"found by code.lean: {k} texts differ" if k else None
@@ -50,7 +54,9 @@ def scrut():
     more = [T[i] for i in range(len(T)) if B[i][1].startswith("ok") and not A[i][1].startswith("ok")]; got = sorted(m for m in MORE for t in more if m in t)
     if len(more) != len(MORE) or got != sorted(MORE): print("\n".join(more)); return None
     return f"as written down: {len(more)} programs more, all with Lean's values"
-bad = 0; names = sys.argv[2:] or [*RULES, *CODE, "scrut"]
+bad = 0; names = sys.argv[2:] or [*RULES, *CODE, "order", "scrut"]
+done = O + "/plants.done"; old = open(done).read().split() if os.environ.get("RESUME") == "1" and os.path.exists(done) else []; open(done, "w").write("".join(n + "\n" for n in old))   # RESUME=1: the ones found before are left out
 for n in names:
-    r = rules(n) if n in RULES else code(n) if n in CODE else scrut(); print(f"plant {n}: {r or 'NOT FOUND'}", flush=True); bad += not r; shutil.rmtree(f"{O}/plant_{n}")
+    if n in old: print(f"plant {n}: found in an earlier run"); continue
+    r = rules(n) if n in RULES else code(n) if n in CODE else order(n) if n == "order" else scrut(); print(f"plant {n}: {r or 'NOT FOUND'}", flush=True); bad += not r; open(done, "a").write(n + "\n" if r else ""); shutil.rmtree(f"{O}/plant_{n}")
 print(f"plant: {len(names)} planted mistakes, {bad} not as expected"); sys.exit(1 if bad else 0)

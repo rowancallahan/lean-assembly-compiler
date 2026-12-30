@@ -187,12 +187,14 @@ def ctr? (ss : List S) (env : List (W × Nat)) (e : Nat) (a : W) : Option (Nat �
     (row ss c).bind fun s => (s.ctrs.findIdx? fun y => y == x).map fun i => (c, i)
   | _ => none
 
+/-- the number of constructors -/
+def nc (ss : List S) (c : Nat) : Nat := match row ss c with | some s => s.ctrs.length | none => 0
 /-- the constructors `C.red | .green … then` of an arm of a match on type `c`: their numbers in front of the ones `seen` before,
-none of them twice, each with one word 8 per field; and the rest -/
+none of them twice, each with one word 8 per field; and the rest.  With more than 62 constructors the arms stand in the order of the declaration -/
 def arm (ss : List S) (env : List (W × Nat)) (c : Nat) : Nat → List Nat → W → Option (List Nat × W)
   | 0, _, _ => none
   | f + 1, seen, ts => (name ts).bind fun (a, r) => (ctr? ss env c a).bind fun (c', i) =>
-    if c' ≠ c ∨ seen.contains i = true ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i then none else
+    if c' ≠ c ∨ (seen.contains i = true ∨ (62 < nc ss c ∧ i ≠ seen.length)) ∨ (r.takeWhile (· == 8)).length ≠ arity ss c i then none else
     match r.dropWhile (· == 8) with
     | 33 :: r1 => some (i :: seen, r1)
     | 18 :: r1 => arm ss env c f (i :: seen) r1
@@ -666,7 +668,7 @@ def top : Nat → List S → List D → W → Option W
       if NameSpec.rootNames.contains (NameSpec.nm n.tail) then none else
       match r with
       | w :: r1 => (ctrF ss (r1.length + 1) r1).bind fun (cs, r2) =>
-        if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 62 < cs.length ∨ ctrsOk (cs.map (·.1)) = false then none else
+        if (w ≠ WHE ∧ w ≠ 116 ∧ w ≠ 118) ∨ cs = [] ∨ 255 < cs.length ∨ ctrsOk (cs.map (·.1)) = false then none else
         let s := if cs.all (·.2.isEmpty) then mkE n (cs.map (·.1)) (w != WHE) else mkM ss n cs
         (top f (addT ss s) ds r2).map (defT ss s r2 ++ ·)
       | [] => none

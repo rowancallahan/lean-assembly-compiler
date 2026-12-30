@@ -21,7 +21,7 @@ open Lean Elab Command Term Meta Tactic
 namespace NanoEnum
 
 /-- `enum_cases x` / `enum_cases x from a to b`: one goal per value of `x`, with `x` replaced by the literal. -/
-syntax (name := enumCases) "enum_cases " term (" from " num " to " num)? : tactic
+syntax (name := enumCases) "enum_cases " term (" from " num &" to " num)? : tactic
 
 private def orChain (x : Term) (vals : List Nat) : MacroM Term := do
   match vals.reverse with

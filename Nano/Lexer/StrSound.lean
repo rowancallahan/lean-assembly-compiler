@@ -289,8 +289,7 @@ theorem t260_app : ∀ (n : Nat) (a : UInt64) (o : W), t260 n a o = o ++ t260 n 
   | 0, _, o => by simp [t260]
   | n + 1, a, o => by simp only [t260, t260_app n _ (bpush o _), t260_app n _ (bpush [] _)]; simp [bpush]
 theorem t260_in (n : Nat) (a : UInt64) (o x : W) : t260 n a (o ++ x) = o ++ t260 n a x := by rw [t260_app, t260_app n a x, List.append_assoc]
-theorem k_LW (o : W) : t26 (t260 2 111 (t260 7 18506995690914817 (t260 7 252518253379984386 o))) 5 = o ++ LW ++ [5] := by
-  rw [t260_app 2, t260_app 7 _ (t260 7 _ o), t260_app 7 _ o, show LW = t260 7 252518253379984386 [] ++ t260 7 18506995690914817 [] ++ t260 2 111 [] by decide]; simp [bpush]
+theorem k_LW (o : W) : t260 7 4187013561719814 o = o ++ LW := by rw [t260_app, show LW = t260 7 4187013561719814 [] by decide]
 theorem k_ON (o : W) : t260 4 29098510 o = o ++ ON := by rw [t260_app, show ON = t260 4 29098510 [] by decide]
 theorem k_ARG (o : W) : t260 7 990797690600686094 (t260 7 3694432352476166 o) = o ++ ARG := by
   rw [t260_app 7, t260_app 7 _ o, show ARG = t260 7 3694432352476166 [] ++ t260 7 990797690600686094 [] by decide]; simp
@@ -309,18 +308,38 @@ theorem i11_eq (o : W) : i11 o = o ++ MID := by
     rwa [List.append_nil] at this
   rw [this, show MID = i11 [] by decide]
 
-theorem i19_eq (t : W) (ht : M24 t) (r : W) : ∀ (n f : Nat) (p : UInt64) (w o : W), In t p w r → w.length ≤ n → w.length ≤ f → i19 n t p o = o ++ lets f w
+theorem i27_eq (e : UInt64) (he : e.toNat < 2 ^ 24) : ∀ (n f : Nat) (p : UInt64) (w o : W), p.toNat < 2 ^ 25 → (p.toNat + 2 * w.length = e.toNat ∨ (w = [] ∧ e.toNat ≤ p.toNat)) → w.length ≤ n → w.length ≤ f →
+    i27 n p e o = o ++ opens f w
+  | 0, f, p, w, o, _, _, h1, h2 => by
+    have : w = [] := List.eq_nil_of_length_eq_zero (by omega)
+    subst this; cases f <;> simp [i27, opens]
+  | n + 1, f, p, w, o, hp, h, h1, h2 => by
+    unfold i27
+    by_cases hw : w = []
+    · subst hw
+      rw [ite_eq_right (by rw [UInt64.lt_iff_toNat_lt]; simp at h; omega)]; cases f <;> simp [opens]
+    have hl : 1 ≤ w.length := by cases w <;> simp at hw ⊢
+    have h' : p.toNat + 2 * w.length = e.toNat := h.resolve_right fun x => hw x.1
+    obtain ⟨f, rfl⟩ : ∃ k, f = k + 1 := ⟨f - 1, by omega⟩
+    have p1 : (p + 64).toNat = p.toNat + 64 := by rw [UInt64.toNat_add]; simp; omega
+    rw [ite_eq_left (by rw [UInt64.lt_iff_toNat_lt]; omega), i27_eq e he n f (p + 64) (w.drop 32) _ (by omega) ?_ (by simp; omega) (by simp; omega), k_LW]
+    · conv => rhs; unfold opens
+      rw [ite_eq_right hw]; simp
+    · by_cases c : 32 ≤ w.length
+      · left; rw [p1, List.length_drop]; omega
+      · right; exact ⟨List.drop_eq_nil_of_le (by omega), by omega⟩
+theorem i19_eq (t : W) (ht : M24 t) (r : W) : ∀ (n f : Nat) (p : UInt64) (w o : W), In t p w r → w.length ≤ n → w.length ≤ f → i19 n t p o = o ++ blocks f w
   | 0, f, p, w, o, h, h1, h2 => by
     have : w = [] := List.eq_nil_of_length_eq_zero (by omega)
-    subst this; cases f <;> simp [i19, lets]
+    subst this; cases f <;> simp [i19, blocks]
   | n + 1, f, p, w, o, h, h1, h2 => by
     unfold i19
     rcases in_step ht h with ⟨rfl, g⟩ | ⟨b, w', hw, g, -, -⟩
-    · rw [ite_eq_right (by simpa using g)]; cases f <;> simp [lets]
+    · rw [ite_eq_right (by simpa using g)]; cases f <;> simp [blocks]
     · rw [ite_eq_left (by simp [g])]
       have hl : 1 ≤ w.length := by rw [hw]; simp
       obtain ⟨f, rfl⟩ : ∃ k, f = k + 1 := ⟨f - 1, by omega⟩
-      obtain ⟨p1, e1, h1'⟩ := i18_eq t ht r 8 p w (t26 (t260 2 111 (t260 7 18506995690914817 (t260 7 252518253379984386 o))) 5) h
+      obtain ⟨p1, e1, h1'⟩ := i18_eq t ht r 8 p w (t26 o 5) h
       rw [e1]; simp only
       obtain ⟨p2, e2, h2'⟩ := i18_eq t ht r 8 p1 _ (t26 _ 5) h1'
       rw [e2]; simp only
@@ -328,8 +347,8 @@ theorem i19_eq (t : W) (ht : M24 t) (r : W) : ∀ (n f : Nat) (p : UInt64) (w o 
       rw [e3]; simp only
       obtain ⟨p4, e4, h4'⟩ := i18_eq t ht r 8 p3 _ (t26 _ 5) h3'
       rw [e4]; simp only
-      rw [i19_eq t ht r n f p4 _ _ h4' (by simp only [List.length_drop]; omega) (by simp only [List.length_drop]; omega), k_LW]
-      conv => rhs; unfold lets
+      rw [i19_eq t ht r n f p4 _ _ h4' (by simp only [List.length_drop]; omega) (by simp only [List.length_drop]; omega)]
+      conv => rhs; unfold blocks
       rw [ite_eq_right (by rw [hw]; simp)]
       simp only [num, List.drop_drop, bpush, List.append_assoc, List.cons_append, List.nil_append]
 
@@ -355,10 +374,14 @@ theorem i20_eq (t : W) (ht : M24 t) : ∀ (n m : Nat) (i k : UInt64) (o : W) (l 
           have hl : w.length ≤ t.length := by
             have := txt_len hw; simp at this; omega
           have p1 := add1 (p := i) (by omega)
+          have e1 : (i12 t i - 1).toNat = i.toNat + 1 + 2 * w.length := by
+            have := txt_len hw; simp only [List.length_drop] at this
+            have := ht
+            rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; simp; omega)]; simp; omega
           have I : In t (i + 1) w (t.drop (i12 t i).toNat) := by
             refine ⟨?_, by rw [p1]; exact hw⟩
             apply Decidable.byContradiction; intro n; rw [List.drop_eq_nil_of_le (by omega)] at hw; cases hw
-          rw [i20_eq t ht n m _ (k + 1) _ l' b (by omega) h1, k_ON, i19_eq t ht _ 16777216 w.length (i + 1) w _ I (by omega) (Nat.le_refl _), i16_eq]
+          rw [i20_eq t ht n m _ (k + 1) _ l' b (by omega) h1, i19_eq t ht _ 16777216 w.length (i + 1) w _ I (by omega) (Nat.le_refl _), k_ON, i27_eq _ (by rw [e1]; have h24 : t.length < 2 ^ 24 := ht; have := txt_len hw; simp only [List.length_drop] at this; omega) 16777216 w.length (i + 1) w _ (by omega) (.inl (by rw [e1]; omega)) (by omega) (Nat.le_refl _), i16_eq]
           simp [arms, bpush]
         · exact absurd c w.1
       · rw [ite_eq_right (by simpa using c)]
@@ -414,23 +437,32 @@ theorem i21_eq (t : W) (ht : M24 t) : ∀ (n m : Nat) (i k : UInt64) (o : W) (l 
       rw [List.drop_eq_nil_of_le (by omega)] at h ⊢; exact ⟨[], rfl, by simp⟩
 
 /-! ### the lengths -/
-theorem lets_len : ∀ (f : Nat) (w : W), (lets f w).length ≤ 54 * w.length
-  | 0, w => by simp [lets]
+theorem opens_len : ∀ (f : Nat) (w : W), (opens f w).length ≤ 7 * w.length
+  | 0, w => by simp [opens]
   | f + 1, w => by
-    unfold lets; split
+    unfold opens; split
     · simp
     · rename_i h
-      have := lets_len f (w.drop 32)
+      have := opens_len f (w.drop 32)
+      have hw : 1 ≤ w.length := by cases w <;> simp at h ⊢
+      simp only [List.length_append, List.length_drop, show LW.length = 7 from rfl] at this ⊢; omega
+theorem blocks_len : ∀ (f : Nat) (w : W), (blocks f w).length ≤ 37 * w.length
+  | 0, w => by simp [blocks]
+  | f + 1, w => by
+    unfold blocks; split
+    · simp
+    · rename_i h
+      have := blocks_len f (w.drop 32)
       have hw : 1 ≤ w.length := by cases w <;> simp at h ⊢
       have n : ∀ w : W, (num w).length = 9 := fun w => by simp [num]
-      simp only [List.length_append, n, List.length_cons, List.length_drop, show LW.length = 16 from rfl] at this ⊢; omega
+      simp only [List.length_append, n, List.length_cons, List.length_drop] at this ⊢; omega
 /-- the words of the texts -/
 def sz (l : List W) : Nat := (l.map fun w => w.length + 1).sum
 theorem sz_cons (w : W) (l : List W) : sz (w :: l) = w.length + 1 + sz l := by simp [sz]
 theorem arms_len : ∀ (l : List W) (k : UInt64), (arms l k).length ≤ 54 * sz l
   | [], _ => by simp [arms, sz]
   | w :: l, k => by
-    have := arms_len l (k + 1); have := lets_len w.length w
+    have := arms_len l (k + 1); have := opens_len w.length w; have := blocks_len w.length w
     simp only [arms, sz_cons, List.length_append, List.length_cons, show ON.length = 4 from rfl, show (ctr k).length = 6 from rfl] at this ⊢; omega
 theorem ctrs_len : ∀ (n : Nat) (k : UInt64), (ctrs n k).length = 7 * n
   | 0, _ => rfl
@@ -604,13 +636,19 @@ theorem num_Fr {w : W} (h : ∀ c ∈ w, c.toNat < 256) : Fr (num w) := fun u hu
   rcases List.mem_append.1 this with h1 | h1
   · exact h _ h1
   · rw [(List.mem_replicate.1 h1).2]; decide
-theorem lets_Fr : ∀ (f : Nat) (w : W), (∀ c ∈ w, c.toNat < 256) → Fr (lets f w)
+theorem opens_Fr : ∀ (f : Nat) (w : W), Fr (opens f w)
+  | 0, _ => .nil
+  | f + 1, w => by
+    unfold opens; split
+    · exact .nil
+    · exact (chk_Fr 9 LW (by decide)).app (opens_Fr f _)
+theorem blocks_Fr : ∀ (f : Nat) (w : W), (∀ c ∈ w, c.toNat < 256) → Fr (blocks f w)
   | 0, _, _ => .nil
   | f + 1, w, h => by
     have d : ∀ n, ∀ c ∈ w.drop n, c.toNat < 256 := fun n c hc => h c (List.mem_of_mem_drop hc)
-    unfold lets; split
+    unfold blocks; split
     · exact .nil
-    · exact (((((chk_Fr 9 LW (by decide)).app (num_Fr h)).app (num_Fr (d 8))).app (num_Fr (d 16))).app (num_Fr (d 24))).app (Fr.cons (by decide) (lets_Fr f _ (d 32)))
+    · exact ((((num_Fr h).app (num_Fr (d 8))).app (num_Fr (d 16))).app (num_Fr (d 24))).app (Fr.cons (by decide) (blocks_Fr f _ (d 32)))
 theorem arms_Fr : ∀ (l : List W) (k : UInt64), (∀ w ∈ l, ∀ c ∈ w, c.toNat < 256) → k.toNat + l.length ≤ 128 → Fr (arms l k)
   | [], _, _, _ => .nil
   | w :: l, k, h, hk => by
@@ -619,7 +657,7 @@ theorem arms_Fr : ∀ (l : List W) (k : UInt64), (∀ w ∈ l, ∀ c ∈ w, c.to
     have := arms_Fr l (k + 1) (fun w hw => h w (by simp [hw])) (by omega)
     unfold arms
     have a := (Fr.cons (k := 18) (by decide) (Fr.cons (k := 108) (by decide) (ctr_Fr k (by omega)))).app
-      (Fr.cons (k := 19) (by decide) (((lets_Fr w.length w (h w (by simp))).app (chk_Fr 9 ON (by decide))).app this))
+      (Fr.cons (k := 19) (by decide) ((((opens_Fr w.length w).app (chk_Fr 9 ON (by decide))).app (blocks_Fr w.length w (h w (by simp)))).app this))
     simpa only [List.append_assoc, List.cons_append] using a
 
 /-- whole tokens, none of them a text, `String` or `puts` -/

@@ -5,7 +5,8 @@ H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + "/../../
 P = {  # name: (file, old, new)
  "ident": ("StrSpec", "  [6, 14, 1, 34, 1, 105, 0, 14, 1, 34, 1, 84, 0, 55]", "  [6, 14, 1, 34, 1, 84, 0, 55]"),   # a text is a bare constructor; not found: a constructor in parentheses is no pattern either; see BACKUP
  "word": ("StrSpec", "num w ++ num (w.drop 8) ++", "num w ++ num (w.drop 7) ++"),
- "last": ("StrSpec", "13 :: lets f (w.drop 32)", "13 :: lets f (w.drop 33)"),
+ "last": ("StrSpec", "7 :: blocks f (w.drop 32)", "7 :: blocks f (w.drop 33)"),
+ "open": ("StrSpec", "LW ++ opens f (w.drop 32)", "LW ++ opens f (w.drop 31)"),   # one `(` too many when a block is full
  "order": ("StrSpec", "(body f r' (k + 1)).map (ARG ++ ctr k", "(body f r' (k + 1)).map (ARG ++ ctr (if k = 2 then 1 else k)"),   # the second text is the first
  "limit": ("Lex2Spec", "hexDig a < 8 then", "hexDig a < 16 then"),   # `\\x80` is one byte here and two in Lean
  "tab": ("Lex2Spec", "else if e = 116 then some (9, r)", "else if e = 116 then some (11, r)"),

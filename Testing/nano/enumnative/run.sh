@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # enumnative/run.sh OUTDIR [SEED] : enums and `Bool` in nano's front end (Testing/notes/ENUM_DESIGN.md, BOOL_DESIGN.md) against REAL Lean, against its rules, and in the binary B2.bin.  UNPROVEN test glue.
-# cases.py (one program per rule and trap), names.py (binders whose name also means something else), mut.py (random changes), grid.py (every combination; EVERY=n: every n-th), values.py (every type of value in every place, named or not, read or not), then the same for `Bool` (../boolnative: cases.py, mut.py, real.py), for `==` with `deriving` (../enumeq: cases.py, mix.py: with the short forms of structures, mut.py, grid.py; clash.py: names that `deriving` makes), then binary.py on all their texts.
+# cases.py (one program per rule and trap), names.py (binders whose name also means something else), mut.py (random changes), grid.py (every combination; EVERY=n: every n-th), values.py (every type of value in every place, named or not, read or not), then the same for `Bool` (../boolnative: cases.py, mut.py, real.py), for `==` with `deriving` (../enumeq: cases.py, mix.py: with the short forms of structures, mut.py, grid.py; clash.py: names that `deriving` makes), then binary.py on all their texts; many.py: up to 256 constructors, 128 texts and 105 KB of text.
 set -euo pipefail
 O=$(mkdir -p "$1" && cd "$1" && pwd); SEED=${2:-1}; H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd); cd "$R"
 pkg() { mkdir -p "$O/$1"; cp lean-toolchain "$O/$1/"
@@ -24,4 +24,5 @@ run egrid env EVERY="$((3 * ${EVERY:-7}))" python3 "$H/../enumeq/grid.py" "$CH" 
 run clash python3 "$H/../enumeq/clash.py" "$O/nanorun" "$O/clash"
 run breal python3 "$H/../boolnative/real.py" "$CH" "$O/breal" "${EVERY:-7}"
 for d in cases names mut grid bcases bmut ecases emix emut egrid breal/facts breal/names breal/grid; do echo "== binary: $d"; python3 "$H/binary.py" "$CH" "$CO" "$O/nanorun" "$O/$d"; done
+run many python3 "$H/many.py" "$CH" "$O/many" "$O/nanorun" Testing/nano/v2self/B2.bin "$SEED"
 echo "enumnative: OK"

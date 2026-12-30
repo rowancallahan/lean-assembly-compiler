@@ -1,6 +1,15 @@
 # Plan: more than 62 constructors, more constant text, places of unnamed lists
 
-Plan only, nothing built (2026-12-30). Compiler of 5d84c48b, 796,516 bytes. **M** measured, **E** estimate.
+Compiler of 5d84c48b, 796,516 bytes. **M** measured, **E** estimate.
+
+**Sections 1 and 2 are built** (+880 bytes in the compiler). What came out differently from the plan:
+* **Constructors: 255 at most.** The proof of the zeros of a constructor (`t314_ok`) goes through its numbers one by one; 255 is one byte. Up to 62 any order of the cases, above it the order of the declaration.
+* **Texts: 126,** as many as one byte names; two bytes were not needed for the tools that asked.
+* **One text: 32,672 bytes** (M; 1,021 calls inside each other, the parser's limit). **All together: about 100,000** (M: 126 of 800, 4 of 26,176; 3,276 blocks of 32 bytes and texts: what the parser's store holds).
+* **Not solved: many constructors with fields.** A value has places for the fields of all constructors, and every case that names a field takes that many again: 61 constructors, 27 of them with together 33 fields, each case written out, need 1,289 places (M); a def has 250. With one field in every constructor 13 are accepted and 14 need 282 places (M).
+* Tests: `Testing/nano/enumnative/many.py`; planted mistakes `order` (optionnative) and `open` (texts). `why` names each limit.
+
+Section 3 is a plan only.
 
 ## 1. More than 62 constructors
 **Where the limit comes from.** While the types stage reads a `match`, it keeps one number per open match whose bits say which constructors had their arm. The rule itself (`TypSpec.arm`) keeps a list; only the line `62 < cs.length` is there because of the code.

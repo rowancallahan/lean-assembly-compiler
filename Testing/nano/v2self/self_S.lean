@@ -3239,23 +3239,27 @@ def i17 : Nat → UInt64 → UInt64 → Buf → Buf
 def i18 : Nat → Buf → UInt64 → Buf → UInt64 × Buf
   | 0, t, p, o => (p, o)
   | n + 1, t, p, o => if bget t p == 1 then i18 n t (p + 2) (t26 o (bget t (p + 1))) else i18 n t p (t26 o 0)
--- `let o := "w o a b c d ;` for each 32 bytes of the text at p
+-- `( "w` for each 32 bytes between p and e
+def i27 : Nat → UInt64 → UInt64 → Buf → Buf
+  | 0, p, e, o => o
+  | n + 1, p, e, o => if p < e then i27 n (p + 64) e (t260 7 4187013561719814 o) else o
+-- `a b c d )` for each 32 bytes of the text at p
 def i19 : Nat → Buf → UInt64 → Buf → Buf
   | 0, t, p, o => o
   | n + 1, t, p, o =>
     if bget t p == 1 then
-      let (p1, o1) := i18 8 t p (t26 (t260 2 111 (t260 7 18506995690914817 (t260 7 252518253379984386 o))) 5);
+      let (p1, o1) := i18 8 t p (t26 o 5);
       let (p2, o2) := i18 8 t p1 (t26 o1 5);
       let (p3, o3) := i18 8 t p2 (t26 o2 5);
       let (p4, o4) := i18 8 t p3 (t26 o3 5);
-      i19 n t p4 (t26 o4 13)
+      i19 n t p4 (t26 o4 7)
     else o
 -- the arms: `| ."k => .. o` for the texts from i on
 def i20 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, k, o => o
   | n + 1, t, i, k, o =>
     if i < bsize t then
-      (if bget t i == 88 then i20 n t (i12 t i) (k + 1) (t260 4 29098510 (i19 16777216 t (i + 1) (t26 (i16 k (t26 (t26 o 18) 108)) 19)))
+      (if bget t i == 88 then i20 n t (i12 t i) (k + 1) (i19 16777216 t (i + 1) (t260 4 29098510 (i27 16777216 (i + 1) (i12 t i - 1) (t26 (i16 k (t26 (t26 o 18) 108)) 19))))
        else i20 n t (i12 t i) k o)
     else o
 -- the program: a text is `( "i "T . "k )`, `String` is `"T`, `puts` is `"p`
@@ -3497,15 +3501,21 @@ def t381 : Nat → Buf → UInt64 → UInt64
   | n + 1, t, i => if bget t i == 8 then t381 n t (i + 1) else i
 def t382 (t : Buf) (i : UInt64) : UInt64 := t381 16777216 t (t0 t i)
 
--- the constructors of an arm from i up to `then`: the position after it (0: reject), and the bits m with theirs
+-- WHICH CONSTRUCTORS HAD THEIR ARM is one number m.  A type with up to 62: a bit for each, the arms in any order; with more: how many, the arms in the order of the declaration.
+-- i23: how many constructors the type c has; i24: 0 if the arm of number x may come behind m; i25: m with it; i26: m with all
+def i23 (u : Buf) (c : UInt64) : UInt64 := (bget u (c + 11) - bget u (c + 10)) >>> 1
+def i24 (n x m : UInt64) : UInt64 := if n < 63 then (m >>> x) &&& 1 else if x == m then 0 else 1
+def i25 (n x m : UInt64) : UInt64 := if n < 63 then m ||| (k1 <<< x) else m + 1
+def i26 (n : UInt64) : UInt64 := if n < 63 then (k1 <<< n) - 1 else n
+-- the constructors of an arm from i up to `then`: the position after it (0: reject), and m with theirs
 def t313 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 × UInt64
   | 0, t, u, h, c, i, m => (0, m)
   | n + 1, t, u, h, c, i, m =>
     let j := t382 t i;
     let (d, x) := t312 t u h c (i + 1);
-    let y := (m >>> x) &&& 1;
+    let y := i24 (i23 u c) x m;
     let k := if bget t i == 14 then (if d == 0 then 0 else if d == c then (if y == 0 then (if t372 u c x + (j - t0 t i) * 2 == t372 u c (x + 1) then bget t j else 0) else 0) else 0) else 0;
-    let a := m ||| (k1 <<< x);
+    let a := i25 (i23 u c) x m;
     if k == 33 then (j + 1, a) else if k == 18 then t313 n t u h c (j + 1) a else (0, m)
 
 -- the number of the constructor of the scrutinee `$` of type c: `$`, or its first field; `== $ then`
@@ -3533,7 +3543,7 @@ def t318 (t u : Buf) (s c i m p : UInt64) (o : Buf) : Buf × Buf :=
   let l := bget u (s + 7);
   let (j, a) := t313 16777216 t u h c i m;
   let o1 := if p == 0 then o else t26 o 34;
-  let f := (k1 <<< ((bget u (c + 11) - bget u (c + 10)) >>> 1)) - 1;
+  let f := i26 (i23 u c);
   if a == f then
     (if p == 0 then t210 u s h e 0 j else t209 u s 6 p 0 0 e l j, o1)
   else
@@ -4035,7 +4045,7 @@ def t253 : Nat → Buf → Buf → UInt64 → UInt64 → Buf → Buf → Buf
         let b := bsize u1;
         let w := bget t j;
         let k := if (if w == 106 then k1 else if w == 116 then 1 else if w == 118 then 1 else 0) == 1 then if j4 t (i + 2) == 1 then 0
-          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if bsize z == 2 then 0 else if 126 < bsize z then 0 else r else 0;
+          else if j9 (j1 16777216 t (i + 2) 0) == 1 then 0 else if bsize z == 2 then 0 else if 512 < bsize z then 0 else r else 0;
         let u2 := if b == a + 2 then t321 h (i + 2) (if w == 106 then 3 else 4) z u1 else t252 t h (i + 2) a b 1 z u1;
         let (u3, o3) := t389 t (bsize u2 - 13) k u2 o;
         t253 n t y0 (bsize u3 - 13) k u3 o3

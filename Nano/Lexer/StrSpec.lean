@@ -8,7 +8,7 @@ that matches on it.  All hidden names start with the byte `"`, which no name in 
     def "w (o : Bytes) (a b c d : UInt64) : List UInt8 := let o := "b 8 a o; let o := "b 8 b o; ..; o
     inductive "T where | "1 | "2 ..
     def "i (s : "T) : "T := s
-    def "p (o : Bytes) (s : "T) : List UInt8 := match s with | ."1 => let o := "w o 1 2 3 4; ..; o | ..
+    def "p (o : Bytes) (s : "T) : List UInt8 := match s with | ."1 => ("w ("w o 1 2 3 4) 5 6 7 8) | ..
 
 where the numbers of a text are its bytes, eight in each, the first byte lowest, filled with 0 (no text has the byte 0): `words_bytes`.  The types stage then refuses a
 text where no `String` may stand, and more texts than an enum has constructors.  A text in the program becomes `("i "T."k)`, `"i` the identity on `"T`: a call is
@@ -43,9 +43,9 @@ def PN : List UInt64 :=
 /-- `( "i "T .` -/
 def ARG : List UInt64 :=
   [6, 14, 1, 34, 1, 105, 0, 14, 1, 34, 1, 84, 0, 55]
-/-- `let o := "w o` -/
+/-- `( "w` -/
 def LW : List UInt64 :=
-  [2, 14, 1, 111, 0, 9, 14, 1, 34, 1, 119, 0, 14, 1, 111, 0]
+  [6, 14, 1, 34, 1, 119, 0]
 /-- the name `o` -/
 def ON : List UInt64 :=
   [14, 1, 111, 0]
@@ -64,15 +64,19 @@ def ctrs : Nat → UInt64 → List UInt64
   | 0, _ => []
   | n + 1, k => 18 :: ctr k ++ ctrs n (k + 1)
 
-/-- a text as numbers: 8 bytes each, filled with 0, in blocks of 32 bytes: `let o := "w o a b c d ;` for each block -/
+/-- a text as numbers: 8 bytes each, filled with 0, in blocks of 32 bytes: `( "w` for each block, then `o`, then `a b c d )` for each block.
+One call in another, not one `let` after another: a `let` takes a place of the def, and a def has 250 -/
 def num (w : List UInt64) : List UInt64 := 5 :: (w ++ List.replicate 8 0).take 8
-def lets : Nat → List UInt64 → List UInt64
+def opens : Nat → List UInt64 → List UInt64
   | 0, _ => []
-  | f + 1, w => if w = [] then [] else LW ++ num w ++ num (w.drop 8) ++ num (w.drop 16) ++ num (w.drop 24) ++ 13 :: lets f (w.drop 32)
-/-- the arms `| ."k => lets o` -/
+  | f + 1, w => if w = [] then [] else LW ++ opens f (w.drop 32)
+def blocks : Nat → List UInt64 → List UInt64
+  | 0, _ => []
+  | f + 1, w => if w = [] then [] else num w ++ num (w.drop 8) ++ num (w.drop 16) ++ num (w.drop 24) ++ 7 :: blocks f (w.drop 32)
+/-- the arms `| ."k => ( "w .. o a b c d ) ..` -/
 def arms : List (List UInt64) → UInt64 → List UInt64
   | [], _ => []
-  | w :: l, k => 18 :: 108 :: ctr k ++ 19 :: lets w.length w ++ ON ++ arms l (k + 1)
+  | w :: l, k => 18 :: 108 :: ctr k ++ 19 :: opens w.length w ++ ON ++ blocks w.length w ++ arms l (k + 1)
 
 /-- the program itself: the k-th text (from `k`), `String` 89 and `puts` 122 -/
 def body : Nat → List UInt64 → UInt64 → Option (List UInt64)

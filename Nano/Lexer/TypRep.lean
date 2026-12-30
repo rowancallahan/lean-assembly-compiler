@@ -58,7 +58,7 @@ def cends : Nat → List W → List Nat → List (W × Nat)
 def knd (s : S) : UInt64 := if s.ctrs = [] then 0 else if s.flds = [] then (if s.eq then 4 else 3) else if s.opt then 2 else 1
 /-- what the row `p` says about constructors.  The type template of an enum is the one of the plain types, at 1; that of another type does not stand before 24 -/
 def EnR (t u : Buf) (p : UInt64) (s : S) : Prop := ∃ a a0 f e : UInt64,
-  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 62 ∧
+  At u (p.toNat + 4) [a] ∧ At u (p.toNat + 6) [a0] ∧ At u (p.toNat + 10) [f, e, knd s] ∧ 10 ≤ f.toNat ∧ Rows (CtrR t) u f e (cends a.toNat s.ctrs s.ars) ∧ s.ctrs.length ≤ 255 ∧
   (if s.flds = [] then s.ctrs ≠ [] ∧ a0 = 1 else 24 ≤ a0.toNat) ∧ (s.ctrs ≠ [] → s.flds.tail.length = s.ars.sum) ∧ (s.eq = true → s.flds = []) ∧ (s.opt = true → s.ctrs ≠ [] ∧ s.flds ≠ [])
 /-- the rows of the plain types and of the structures -/
 structure World (t : Buf) (ss : List S) (P : List UInt64) (u : Buf) : Prop where
