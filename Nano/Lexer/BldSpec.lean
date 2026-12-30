@@ -1,5 +1,5 @@
 /- Nano/Lexer/BldSpec: the BUILDING stage of the desugaring (after `LstSpec.lst`; Testing/notes/LISTS.md, step 2), on token words.  A def whose result is written with `::`, `++`, `[e]` or a rest `t`
-gets one more parameter, the output so far `%q`, and writes behind it.  PROTOTYPE: no code and no proof yet. -/
+gets one more parameter, the output so far `%q`, and writes behind it.  Code `C.t430`; proof `t430_sound` (BldTop.lean), whole tokens `bld_tokWF` (BldTok.lean). -/
 import Nano.Lexer.PrjSpec
 import Nano.Lexer.CtrSpec
 namespace BldSpec

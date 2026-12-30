@@ -55,36 +55,42 @@ What stays out: lists of anything but bytes, `fun` as an argument, `reverse`, vi
 A view never outlives its list: every use of `t` names the list itself, so the last use of a view is a use of the list, and the stage frees it after that. A view cannot be stored, returned or put in a field; in step 2 returning `t` copies its bytes into the output.
 A def's first `List UInt8` is the input and a built list is written `Bytes`, as before; a def used for both is written twice.
 
-## Step 2, building: the plan (nothing of it is in the compiler yet)
-A def whose result has `::`, `++`, `[e]` or a bare `t` gets one more parameter, the output so far, `%o`. It is written once, from left to right, and has one owner.
+## Step 2, building (on branch keep_round1_lists; the generated files are not made anew yet, so the branch does not build)
+Rules: `Nano/Lexer/BldSpec.lean`. Code: `t400` to `t437` in `Dsg.lean`, the stage is `t430`, between the list stage and the definition forms. Token 87 is `++`.
+Proved, on Lean's three standard axioms: where the code gives a result, the rules give the same (`BldSpec.t430_sound`), it stays below 2^24 words, and it is whole tokens without `::` and `++` (`BldSpec.bld_tokWF`); so the whole desugaring meets its rules (`DsSpec.t10_sound`).
+**Not proved:** that the rules mean what Lean means. That rests on the tests below, and on Lean theorems for the output loop alone (`Testing/nano/lists/building/BldThm.lean`).
+
+A def whose result has `::`, `++`, `[e]` or a bare `t` gets one more parameter, the output so far, `%q`. It is written once, from left to right, and has one owner.
 
 | the user writes, at a place that gives the result | the parser gets |
 |---|---|
-| `e :: R` | `let %o := put %o e; R` |
-| `A ++ R` | `let %o := A'; R`, where `A'` is `A` written behind `%o` |
-| `[]` | `%o` |
-| `g a t` | `g a %n %x (%i + 1) %o` |
-| `t`; a name `y` | one copy, byte by byte, behind `%o` |
+| `e :: R` | `let %q := put %q e; R` |
+| `A ++ R` | `let %q := A'; R`, where `A'` is `A` written behind `%q` |
+| `[]` | `%q` |
+| `g a t` | `g a %n %x (%i + 1) %q` |
+| `t`; a name `y` | one copy, byte by byte, behind `%q` |
 
 A call from outside gets a new empty list.
 
 ### Grammar
     R  ::=  Q  |  E :: R  |  A ++ R  |  if c then R else R  |  let y := e; R  |  let y := A ++ R; R  |  match u with | p => R ..  |  ( R )
     A  ::=  [E, .., E]  |  Q
-    Q  ::=  []  |  [E]  |  g args  |  y  |  t  |  ( Q )  |  if c then Q else Q
+    Q  ::=  []  |  [E, .., E]  |  g args  |  y  |  t  |  ( Q )  |  if c then Q else Q
     E  ::=  b  |  a number  |  w.toUInt8  |  ( u ).toUInt8
 
 `R`: the result of a def, its arms and branches, the body of a `let`. `Q`: every other place, so an argument, the left side of `++`, a branch of an `if` in parentheses. `( u ).toUInt8` only in an `R`. `g`: a def that builds a list; `y`: a list; `w`: a `UInt64` variable; `u`: a `UInt64` expression.
-In `let y := A ++ R` the list ends with a `Q`. nano is meant to refuse `(E :: R) ++ R` with the parentheses, and `m` cannot take its own list apart.
+In `let y := A ++ R` the list ends with a `Q`. `(A ++ B) ++ C` is read; `m` cannot take its own list apart.
 The difference between `R` and `Q` is an old limit: nano refuses a `let` inside the value of a `let` or inside an argument.
 
 ### Refused, valid in Lean
 * `let r := f t; ..` inside `f`: every level would keep its own output. Measured: out of memory at 70 bytes with 1 GiB. The case `let r := f t; e :: r`, `r` used once and last, is to become `e :: f t`.
 * `f t (b :: a)` with a list `a` that the program built: a full copy for every byte. Measured: 2.5 s for 3,000 bytes. `f t (a ++ [b])` is fine (`put a b`), and so is `rev t ++ [b]`.
-* `b + 1` as an element (`UInt8` is no type yet, step 4), two or more elements in a `Q`, lists of anything but bytes.
+* `b + 1` as an element (`UInt8` is no type yet, step 4), lists of anything but bytes.
+* A list that is built in a `let` inside an argument or a condition: `let z := [11]` is open there in Lean, so nano refuses every such list.
+* A `match` behind a `++` without parentheses (Lean refuses it too).
 
 ### Where nano could read something else than Lean
-* `(5 - 7).toUInt8` is 0 in Lean (a `Nat`); `put o (5 - 7)` writes 254 (**M**). So the element is bound first, `let %v := 5 - 7; put %o %v`, and nano refuses that.
+* `(5 - 7).toUInt8` is 0 in Lean (a `Nat`); `put o (5 - 7)` writes 254 (**M**). So the element is bound first, `let %v := 5 - 7; put %q %v`, and nano refuses that.
 * `300 :: t` is the byte 44 in both.
 * **A shift behind a numeral.** Lean reads the parts of a `++`, and a `let` value without a type, without knowing that they are bytes. `[1] ++ [(c >>> 4).toUInt8]` and `let z := [1, (c >>> 4).toUInt8]; ..` are refused by Lean, `1 :: (c >>> 4).toUInt8 :: y` is fine (**M**: 33 forms with 18 expressions each). nano refuses every shift behind a numeral element there.
 * **A `let` with numerals only.** `let y := [10]; ..` is open in Lean until something decides, and a later shift by a number decides for `Nat`; `let z := [] ++ []` stays open. nano wants a byte, a name or a call in such a list.
@@ -94,5 +100,15 @@ The difference between `R` and `Q` is an old limit: nano refuses a `let` inside 
 ### Measured on the target, written by hand (1 MiB of input)
 `e :: f t`, `f t ++ [e]`, a copy of `t`: about 0.5 s each, in 128 MB of work memory. More than 2^21 bytes of output stop the program with -2, as before.
 
-### The rules as a prototype
-They run, without code and without proof, and are not on this branch yet. 65 cases by hand and 9,600 random programs with the last version, two thirds of them spoiled: 0 wrong accepts, 0 wrong values. Earlier versions had wrong accepts of the two kinds above; the random programs found them. About half of the right programs are refused, many of them by older rules (arithmetic on numerals only, a program whose `m` is just `x`).
+### Names
+The names the stage writes are `%` and a letter: `%q` the output, `%p` the list value of a `let`, `%v` an element, `%a %j %k %l %e` the helper defs, `%b %r %c` marks from the stages before it. `%`, `%t`, `%f` and `%o` belong to `Bool` and `Option` (`DotSpec`): the first version used `%t` and `%o` too and refused every program with a list and a `Bool`.
+The helper defs stand right before the first `def`, behind the declarations: `Option`'s declaration must come first.
+`w.toUInt8` with one of nano's own words as `w` (`put.toUInt8`) is no element (`BldSpec.RES`).
+
+### Tested (not proved)
+* The rules against Lean: every program with up to three operations of the forms (125,758 different programs, 36,002 accepted): 0 wrong. Run before the last repairs: `_` as an expression in an arm, the names, nano's own words, the size check, the text in front of the first def.
+* Code against rules, word for word: 2,490 programs, 0 different.
+* The finished machine code against Lean: 90 cases, 900 random programs (two thirds spoiled) and 16 with structures, enums, `Bool` and `Option`: 230 accepted, 0 wrong values, 0 out of memory, 0 compiled without frees.
+* The compiler compiles itself to a fixed point: 848,512 bytes on RISC-V, together with the constant texts.
+* Not run yet for step 2: ARM, x86, the gate, any headline.
+* The proof found what no test had: `_` in the body of `| _ :: t => ..` was read as the byte, and the output's size was checked before the helper defs were added.
