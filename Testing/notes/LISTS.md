@@ -130,6 +130,11 @@ In the main theorem a `UInt8` stands as a `UInt64` below 256. That this is the u
 The proof tool (`Testing/trialexport`) proves lists written with their elements (`[a, b]`). It has no theorem yet for list patterns with a result list
 (`| b :: t => b :: f t`: nano's def has the output as one more parameter) and for `x ++ [33]`; both give a clear error of the tool, no theorem.
 
+**Longer patterns (`a :: b :: t`), a question before building.** `f t` then makes the count smaller by two; nano's loop takes one step at a time and has no subtraction on `Nat` (both tried: refused). What nano takes today:
+`| %n + 1 => if %i + 1 < len %x then .. f %n %x (%i + 2) .. else ..`. The count is then only an upper bound, and the index says where the list ends.
+So every list def that such a `t` is handed to must test the index and not the count: else it would read behind the end, where `rd` gives 0. That changes the rule of step 1 and its theorem (`LstThm.loop_eq`), and costs one comparison for each step.
+To decide: test the index in all list defs, or only in those that get such a `t`.
+
 **Long lists written out.** `[0, .., 249]` is refused (250 elements): each element becomes a `let` and takes one of the 250 places in the frame. Two ways out, compared before anything is built (sizes measured on programs written by hand):
 
 | | now | plain elements nested: `put (put %q 1) 2` | constants packed, as a constant text |
