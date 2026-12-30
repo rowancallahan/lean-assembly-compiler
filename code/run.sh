@@ -49,4 +49,4 @@ X
   grep -qx "'code_computes' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$H/${p}_room.txt" ] || echo ", no list gets over the limit${E:+ if $E}") [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum strings cmp du help parse swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean") parse} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

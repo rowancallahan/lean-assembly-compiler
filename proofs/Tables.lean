@@ -88,12 +88,14 @@ structure Mid (p : Spots) (c c' : Cpu) : Prop where
   tab : c'.reg 14 = UInt64.ofNat p.tab
 theorem lie (p : Spots) (h : p.P % 4096 = 0) : p.P ≤ p.win ∧ p.win ≤ p.P + 0x1FF000 ∧ p.win % 0x200000 = 0 ∧ p.tab = p.win + 0x20000000 := ⟨by unfold Spots.win; omega, by unfold Spots.win; omega, by unfold Spots.win; omega, rfl⟩
 attribute [irreducible] Spots.win Spots.tab
+/-- the firmware's first entry is there, and its memory is not encrypted -/
+def Plain (e : UInt64) : Prop := e.toNat % 2 = 1 ∧ e &&& UInt64.ofNat HIGH = 0
 def third : List Ins := [.lea 0 14 0x1003, .st 14 0 0, .lea 0 14 0x2003, .st 14 0x1010 0, .lea 0 12 0x83, .num 1 0x200000, .lea 10 14 0x2800, .lab 4] ++ to 4
 /-- the two tables of the firmware are copied -/
 theorem copied {p : Spots} {D : Nat} {c : Cpu} (F : p.Fits own c.mem D) (h4 : c.reg 4 = UInt64.ofNat p.S) (h7 : (c.reg 7).toNat / 4096 % 2 ^ 40 * 4096 = p.C)
     (got : c.reg 0 = 0 → ld8 c.mem (p.S + 64) = UInt64.ofNat p.P)
     (stop : ∀ c', c'.reg 3 = c.reg 3 → c'.reg 13 = c.reg 13 → (∀ a, a < p.P ∨ p.P + PAGES * 4096 ≤ a → c'.mem a = c.mem a) → Gets own Q (to 9) c')
-    (k : ∀ c', c.reg 0 = 0 → (ld8 c.mem p.C).toNat % 2 = 1 → Mid p c c' → c'.reg 9 = UInt64.ofNat (p.tab + 0x2000) → But c.mem c'.mem p.tab 0x2000 → (∀ i < 512, ld8 c'.mem (p.tab + 8 * i) = ld8 c.mem (p.C + 8 * i)) → (∀ i < 512, ld8 c'.mem (p.tab + 0x1000 + 8 * i) = ld8 c.mem (D + 8 * i)) → Gets own Q third c') : Gets own Q second c := by
+    (k : ∀ c', c.reg 0 = 0 → Plain (ld8 c.mem p.C) → Mid p c c' → c'.reg 9 = UInt64.ofNat (p.tab + 0x2000) → But c.mem c'.mem p.tab 0x2000 → (∀ i < 512, ld8 c'.mem (p.tab + 8 * i) = ld8 c.mem (p.C + 8 * i)) → (∀ i < 512, ld8 c'.mem (p.tab + 0x1000 + 8 * i) = ld8 c.mem (D + 8 * i)) → Gets own Q third c') : Gets own Q second c := by
   obtain ⟨page, low, new, ⟨n1, n2, n3⟩, ⟨a1, a2, a3, a4⟩, says, ⟨s1, s2, s3⟩, ⟨t1, t2, t3, t4⟩, first, ⟨b1, b2, b3⟩⟩ := F
   have eP : PAGES = 131587 := rfl
   simp only [Spots.Away, eP, Nat.reduceMul, Nat.reduceAdd, Nat.reducePow] at low new a3 s2 t3 t4 first b2 stop a4 s3 b3 n3
@@ -122,11 +124,15 @@ theorem copied {p : Spots} {D : Nat} {c : Cpu} (F : p.Fits own c.mem D) (h4 : c.
   have o1 : ∀ i < 512, ld8 c2.mem (p.tab + 8 * i) = ld8 c.mem (p.C + 8 * i) := fun i hi => by rw [m2, ld_in _ _ _ _ _ _ (by omega)]
   have x0 := o1 0 (by decide); simp only [Nat.mul_zero, Nat.add_zero] at x0
   have a14 : c2.addr 14 0 = p.tab := addr_at g14 (by decide) (by omega)
-  refine .ld (by rw [a14]; exact new.sub (by omega) (by omega)) (.op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => ?_) fun h => ?_))))
+  refine .ld (by rw [a14]; exact new.sub (by omega) (by omega)) (.op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => ?_) fun h => (.op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => ?_) fun h' => ?_))))))))
+  · exact stop _ (q 3 (by decide)) (q 13 (by decide)) fun a ha => B2 a (by omega)
   · exact stop _ (q 3 (by decide)) (q 13 (by decide)) fun a ha => B2 a (by omega)
   have odd : (ld8 c.mem p.C).toNat % 2 = 1 := by
     have : ¬ (ld8 c2.mem (c2.addr 14 0) <<< UInt64.ofNat 63 = 0) := h
     rw [a14, x0, odd_bit] at this; omega
+  have high : ld8 c.mem p.C &&& UInt64.ofNat HIGH = 0 := by
+    replace h' : ¬ holds unequal (UInt64.ofNat HIGH &&& ld8 c2.mem (c2.addr 14 0)) (off 0) := h'
+    rw [a14, x0, UInt64.and_comm] at h'; simpa [holds, unequal, off] using h'
   obtain ⟨hD, d1, d2⟩ := first odd
   iterate 3 refine .op rfl ?_
   -- the second one
@@ -141,7 +147,7 @@ theorem copied {p : Spots} {D : Nat} {c : Cpu} (F : p.Fits own c.mem D) (h4 : c.
   clear k3
   have B3 : But c2.mem c3.mem (p.tab + 0x1000) 4096 := by rw [m3]; exact but _ _ _ _ (slice_len ..)
   have o2 : ∀ i < 512, ld8 c3.mem (p.tab + 0x1000 + 8 * i) = ld8 c.mem (D + 8 * i) := fun i hi => by rw [m3, ld_in _ _ _ _ _ _ (by omega), ld_but B2 (by omega)]
-  refine k c3 z0 odd ⟨fun i hi => q i (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at *; omega), g12, g14⟩ (e9'.trans (by congr 1)) (fun i hi => by rw [B3 i (by omega), B2 i (by omega)]) (fun i hi => by rw [ld_but B3 (by omega), o1 i hi]) o2
+  refine k c3 z0 ⟨odd, high⟩ ⟨fun i hi => q i (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at *; omega), g12, g14⟩ (e9'.trans (by congr 1)) (fun i hi => by rw [B3 i (by omega), B2 i (by omega)]) (fun i hi => by rw [ld_but B3 (by omega), o1 i hi]) o2
 def sixth : List Ins := [.lea 8 3 (minus GATE), .lea 10 14 (0x3000 + GATE), .lab 6] ++ to 6
 set_option maxHeartbeats 1000000 in
 /-- the window's own table, and the two entries that lead to it -/
@@ -271,7 +277,7 @@ theorem lasts {p : Spots} {c c9 : Cpu} (M : Mid p c c9) (h6 : c.reg 6 = UInt64.o
 theorem builds {p : Spots} {D : Nat} {c : Cpu} (F : p.Fits own c.mem D) (h3 : c.reg 3 = UInt64.ofNat p.A) (h4 : c.reg 4 = UInt64.ofNat p.S) (h6 : c.reg 6 = UInt64.ofNat p.B) (h7 : (c.reg 7).toNat / 4096 % 2 ^ 40 * 4096 = p.C)
     (got : c.reg 0 = 0 → ld8 c.mem (p.S + 64) = UInt64.ofNat p.P)
     (stop : ∀ c', c'.reg 3 = c.reg 3 → c'.reg 13 = c.reg 13 → (∀ a, a < p.P ∨ p.P + PAGES * 4096 ≤ a → c'.mem a = c.mem a) → Gets own Q (to 9) c')
-    (fin : ∀ l c', c.reg 0 = 0 → (ld8 c.mem p.C).toNat % 2 = 1 → Ready p c c' → p.Made c.mem c'.mem D (c.reg 7) → Q (.jr 8 :: l) c') : Gets own Q second c := by
+    (fin : ∀ l c', c.reg 0 = 0 → Plain (ld8 c.mem p.C) → Ready p c c' → p.Made c.mem c'.mem D (c.reg 7) → Q (.jr 8 :: l) c') : Gets own Q second c := by
   obtain ⟨w1, w3, _, w2⟩ := lie p F.page
   have eP : PAGES = 131587 := rfl
   have n3 := F.size.2.2; have b2 := F.boot.2.1; simp only [Spots.Away, eP] at b2
@@ -289,6 +295,8 @@ theorem builds {p : Spots} {D : Nat} {c : Cpu} (F : p.Fits own c.mem D) (h3 : c.
   · rw [u1 _ (by omega) (by omega), v4 i hi]
   · rw [u1 _ (by omega) (by omega), v5 i hi]
 /-! ## The first piece -/
+theorem masked {m x : UInt64} (h : ¬ holds unequal (m &&& x) (off 0)) : x &&& m = 0 := by rw [UInt64.and_comm]; simpa [holds, unequal, off] using h
+theorem equals {x y : UInt64} (h : ¬ holds unequal x y) : x = y := by simpa [holds, unequal] using h
 /-- AllocatePages is asked for: `PAGES` pages of LoaderCode, the last byte below 2^31, the place wanted in the word at 64 of the stack. And the processor has XSAVE and AVX, four levels of tables, no PCID -/
 structure Asked (p : Spots) (c c' : Cpu) : Prop where
   mem : c'.mem = write c.mem (p.S + 64) (word (UInt64.ofNat 0x7FFFFFFF))
@@ -296,29 +304,34 @@ structure Asked (p : Spots) (c c' : Cpu) : Prop where
   call : c'.reg 0 = ld8 c.mem (p.B + 40) ∧ c'.reg 1 = 1 ∧ c'.reg 2 = 1 ∧ c'.reg 8 = UInt64.ofNat PAGES ∧ c'.reg 9 = UInt64.ofNat (p.S + 64)
   boot : c'.reg 6 = UInt64.ofNat p.B
   keep : ∀ i ∈ [3, 4, 5, 7, 13], c'.reg i = c.reg i
-  can : c.reg 1 &&& 0x14000000 = 0x14000000 ∧ c.reg 5 &&& 0x21000 = 0
+  can : c.reg 1 &&& UInt64.ofNat 0x14000000 = UInt64.ofNat 0x14000000 ∧ c.reg 5 &&& UInt64.ofNat 0x821000 = 0 ∧ c.reg 7 &&& UInt64.ofNat HIGH = 0
+/-- the three looks at the start, with any three numbers: afterwards two registers have changed, no memory -/
+theorem looks {rest : List Ins} (x y z : Nat) {c : Cpu} (stop : ∀ c', c'.reg 3 = c.reg 3 → c'.reg 13 = c.reg 13 → c'.mem = c.mem → Gets own Q (to 9) c')
+    (k : ∀ c1, c1.mem = c.mem → (∀ i, i ≠ 0 → i ≠ 1 → c1.reg i = c.reg i) → c.reg 1 &&& UInt64.ofNat x = UInt64.ofNat x → c.reg 5 &&& UInt64.ofNat y = 0 → c.reg 7 &&& UInt64.ofNat z = 0 → Gets own Q rest c1) :
+    Gets own Q ([.num 0 x, .and 1 0, .cmp 1 0, .jcc unequal 9, .num 0 y, .and 0 5, .cmpi 0 0, .jcc unequal 9, .num 0 z, .and 0 7, .cmpi 0 0, .jcc unequal 9] ++ rest) c := by
+  refine .op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => stop _ rfl rfl rfl) fun x1 => ?_)))
+  refine .op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => stop _ rfl rfl rfl) fun x2 => ?_)))
+  refine .op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => stop _ rfl rfl rfl) fun x3 => ?_)))
+  exact k _ rfl (fun i i0 i1 => by simp [Cpu.set, i0, i1]) (equals x1) (masked x2) (masked x3)
 theorem asks {p : Spots} {c : Cpu} (h3 : c.reg 3 = UInt64.ofNat p.A) (h4 : c.reg 4 = UInt64.ofNat p.S) (h13 : c.reg 13 = UInt64.ofNat p.T) (a : 144 ≤ p.A) (s : can own (p.S + 64) 8) (s' : p.S + 72 < 2 ^ 64)
     (t : can own (p.T + 96) 8) (t' : p.T + 104 < 2 ^ 64) (t2 : p.T + 104 ≤ p.S + 64 ∨ p.S + 72 ≤ p.T + 96) (e : ld8 c.mem (p.T + 96) = UInt64.ofNat p.B) (b : can own (p.B + 40) 8) (b' : p.B + 48 < 2 ^ 64) (b2 : p.B + 48 ≤ p.S + 64 ∨ p.S + 72 ≤ p.B + 40)
     (stop : ∀ c', c'.reg 3 = c.reg 3 → c'.reg 13 = c.reg 13 → c'.mem = c.mem → Gets own Q (to 9) c')
     (fin : ∀ l c', Asked p c c' → Q (.jr 14 :: l) c') : Gets own Q (prep1 BACK ++ second) c := by
-  have aS : c.addr 4 64 = p.S + 64 := addr_at h4 (by decide) (by omega)
-  have aT : c.addr 13 96 = p.T + 96 := addr_at h13 (by decide) (by omega)
   have mT : ld8 (write c.mem (p.S + 64) (word (UInt64.ofNat 0x7FFFFFFF))) (p.T + 96) = UInt64.ofNat p.B := by rw [ld_other' _ _ _ _ (by omega), e]
   have mB : ld8 (write c.mem (p.S + 64) (word (UInt64.ofNat 0x7FFFFFFF))) (p.B + 40) = ld8 c.mem (p.B + 40) := ld_other' _ _ _ _ (by omega)
   generalize hw : word (UInt64.ofNat 0x7FFFFFFF) = w at *
-  unfold prep1
-  refine .op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => stop _ rfl rfl rfl) fun x1 => ?_)))
-  refine .op rfl (.op rfl (.op rfl (.jcc rfl (fun _ => stop _ rfl rfl rfl) fun x2 => ?_)))
-  refine .op rfl (.st (by change can own (c.addr 4 64) 8; rw [aS]; exact s) ?_)
+  refine looks 0x14000000 0x821000 HIGH (rest := [.num 0 0x7FFFFFFF, .st 4 64 0, .num 1 1, .num 2 1, .num 8 PAGES, .lea 9 4 64, .ld 6 13 96, .ld 0 6 40, .lea 15 3 BACK, .lea 14 3 (minus STUB), .jr 14] ++ second) stop fun c1 m1 q1 f1 f2 f3 => ?_
+  have aS' : c1.addr 4 64 = p.S + 64 := addr_at ((q1 4 (by decide) (by decide)).trans h4) (by decide) (by omega)
+  refine .op rfl (.st (by change can own (c1.addr 4 64) 8; rw [aS']; exact s) ?_)
   iterate 4 refine .op rfl ?_
   have ex : ∀ c' : Cpu, c'.mem = write c.mem (p.S + 64) w → c'.reg 13 = c.reg 13 → c'.addr 13 96 = p.T + 96 ∧ ld8 c'.mem (c'.addr 13 96) = UInt64.ofNat p.B := fun c' e1 e2 => by
     have : c'.addr 13 96 = p.T + 96 := addr_at (e2.trans h13) (by decide) (by omega)
     exact ⟨this, by rw [this, e1, mT]⟩
-  have M : write c.mem (c.addr 4 64) (word (UInt64.ofNat 0x7FFFFFFF)) = write c.mem (p.S + 64) w := by rw [aS, hw]
+  have M : write c1.mem (c1.addr 4 64) (word (UInt64.ofNat 0x7FFFFFFF)) = write c.mem (p.S + 64) w := by rw [aS', hw, m1]
   generalize h5 : (Cpu.set _ 9 _) = c5
   have m5 : c5.mem = write c.mem (p.S + 64) w := by rw [← h5]; exact M
-  have q5 : ∀ i ∈ [3, 4, 5, 7, 13], c5.reg i = c.reg i := fun i hi => by rw [← h5]; simp only [List.mem_cons, List.not_mem_nil, or_false] at hi; rcases hi with rfl | rfl | rfl | rfl | rfl <;> rfl
-  have r5 : c5.reg 1 = 1 ∧ c5.reg 2 = 1 ∧ c5.reg 8 = UInt64.ofNat PAGES ∧ c5.reg 9 = UInt64.ofNat (p.S + 64) := by rw [← h5]; exact ⟨rfl, rfl, rfl, lea_at h4 (by decide)⟩
+  have q5 : ∀ i ∈ [3, 4, 5, 7, 13], c5.reg i = c.reg i := fun i hi => by rw [← h5]; simp only [List.mem_cons, List.not_mem_nil, or_false] at hi; rcases hi with rfl | rfl | rfl | rfl | rfl <;> exact q1 _ (by decide) (by decide)
+  have r5 : c5.reg 1 = 1 ∧ c5.reg 2 = 1 ∧ c5.reg 8 = UInt64.ofNat PAGES ∧ c5.reg 9 = UInt64.ofNat (p.S + 64) := by rw [← h5]; exact ⟨rfl, rfl, rfl, lea_at ((q1 4 (by decide) (by decide)).trans h4) (by decide)⟩
   clear h5 M
   obtain ⟨y1, y2⟩ := ex c5 m5 (q5 13 (by decide))
   refine .ld (by rw [y1]; exact t) ?_
@@ -340,15 +353,14 @@ theorem asks {p : Spots} {c : Cpu} (h3 : c.reg 3 = UInt64.ofNat p.A) (h4 : c.reg
   have r6 : c7.reg 6 = UInt64.ofNat p.B := by rw [← z6, ← h7]; rfl
   clear h7
   have e3 := (q6 3 (by decide)).trans ((q5 3 (by decide)).trans h3)
-  refine .here (fin _ _ ⟨by rw [m7, m6, hw], ⟨?_, by rw [r15]; exact lea_at e3 small.1⟩, ⟨r0, ?_, ?_, ?_, ?_⟩, r6, fun i hi => ?_, ?_, ?_⟩)
+  refine .here (fin _ _ ⟨by rw [m7, m6, hw], ⟨?_, by rw [r15]; exact lea_at e3 small.1⟩, ⟨r0, ?_, ?_, ?_, ?_⟩, r6, fun i hi => ?_, ?_, ?_, ?_⟩)
   · rw [r14, e3]; exact off_minus (by decide) (by decide) a
   · rw [q7 1 (by decide) (by decide) (by decide) (by decide)]; exact r5.1
   · rw [q7 2 (by decide) (by decide) (by decide) (by decide)]; exact r5.2.1
   · rw [q7 8 (by decide) (by decide) (by decide) (by decide)]; exact r5.2.2.1
   · rw [q7 9 (by decide) (by decide) (by decide) (by decide)]; exact r5.2.2.2
   · rw [← q5 i hi]; simp only [List.mem_cons, List.not_mem_nil, or_false] at hi; exact q7 i (by omega) (by omega) (by omega) (by omega)
-  · replace x1 : ¬ holds unequal (c.reg 1 &&& UInt64.ofNat 0x14000000) (UInt64.ofNat 0x14000000) := x1
-    simpa [holds, unequal] using x1
-  · replace x2 : ¬ holds unequal (UInt64.ofNat 0x21000 &&& c.reg 5) (off 0) := x2
-    rw [UInt64.and_comm]; simpa [holds, unequal, off] using x2
+  · exact f1
+  · exact f2
+  · exact f3
 end Early

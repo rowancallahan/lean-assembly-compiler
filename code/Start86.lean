@@ -60,9 +60,9 @@ theorem prep_asks {p : Spots} {own n s c} (H : Here own p.A n 0 s) (R : Has s c)
 /-- **the second piece.** AllocatePages has answered with rax, and the place `P` in the word on the stack. Then the next instruction is the first one of the gate's copy, at 64 in it, the registers are what entry.S and the base want, and the memory is as `Made` says: the tables (`window_shown`, `others_same`), the gate, the image; or `STOP: start` -/
 theorem prep_builds {p : Spots} {own n D s c} (H : Here own p.A n BACK s) (R : Has s c) (V : Voice p own c.mem) (F : p.Fits own c.mem D) (h3 : c.reg 3 = UInt64.ofNat p.A) (h4 : c.reg 4 = UInt64.ofNat p.S) (h6 : c.reg 6 = UInt64.ofNat p.B) (h7 : (c.reg 7).toNat / 4096 % 2 ^ 40 * 4096 = p.C) (h13 : c.reg 13 = UInt64.ofNat p.T)
     (got : c.reg 0 = 0 → ld8 c.mem (p.S + 64) = UInt64.ofNat p.P) :
-    ∃ s' c', Runs x86K s s' ∧ Has s' c' ∧ ((UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat (p.tab + 0x3000 + FIRST) ∧ (ld8 c.mem p.C).toNat % 2 = 1 ∧ Ready p c c' ∧ p.Made c.mem c'.mem D (c.reg 7)) ∨ (UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat (p.A - STUB) ∧ Stops p c c')) := by
+    ∃ s' c', Runs x86K s s' ∧ Has s' c' ∧ ((UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat (p.tab + 0x3000 + FIRST) ∧ Plain (ld8 c.mem p.C) ∧ Ready p c c' ∧ p.Made c.mem c'.mem D (c.reg 7)) ∨ (UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat (p.A - STUB) ∧ Stops p c c')) := by
   let c0 : Cpu := { c with cmp := none }
-  let Q : List Ins → Cpu → Prop := fun l c' => (∃ r, l = .jr 8 :: r ∧ (ld8 c.mem p.C).toNat % 2 = 1 ∧ Ready p c c' ∧ p.Made c.mem c'.mem D (c.reg 7)) ∨ ∃ r, l = .jr 14 :: r ∧ Stops p c c'
+  let Q : List Ins → Cpu → Prop := fun l c' => (∃ r, l = .jr 8 :: r ∧ Plain (ld8 c.mem p.C) ∧ Ready p c c' ∧ p.Made c.mem c'.mem D (c.reg 7)) ∨ ∃ r, l = .jr 14 :: r ∧ Stops p c c'
   have g : Gets own Q second c0 := builds (c := c0) F h3 h4 h6 h7 got (fun c' e3 e13 m => halt_same (c := c0) V F.mine.1 h3 h13 e3 e13 m fun l c'' S => .inr ⟨l, rfl, S.goes, S.call⟩) fun l c' _ o R' M => .inl ⟨l, rfl, o, ⟨R'.goes, R'.base, R'.add, R'.gate, R'.boot, R'.copy, R'.system, R'.avx, R'.cr4⟩, M⟩
   obtain ⟨s1, l, c', r1, i, z⟩ := gets_ok g (s := s) ⟨H.room, ⟨_, _, at_two, H.next⟩, R.regs, R.mem, fun _ _ h => by cases h⟩
   rcases z with ⟨r, rfl, o, R', M⟩ | ⟨r, rfl, S⟩

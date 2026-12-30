@@ -122,7 +122,7 @@ theorem fills5 {rest} (at' : to 5 = [.st 9 0 0, .lea 9 9 8, .cmp 9 10, .jcc belo
     · show holds 2 (c.reg 9 + off 8) (c.reg 10); rw [lea_at h9 (by decide), h10]
       simp only [holds, if_true, UInt64.lt_iff_toNat_lt, UInt64.toNat_ofNat']; omega
 /-! ## The code in pieces -/
-theorem from2 : to 2 = [.ld 0 8 0, .st 9 0 0, .lea 8 8 8, .lea 9 9 8, .cmp 9 10, .jcc below 2] ++ ([.ld 8 14 0, .mov 0 8, .shl 0 63, .cmpi 0 0, .jcc equal 9, .and 8 11, .lea 10 14 0x2000, .lab 3] ++ to 3) := by decide +kernel
+theorem from2 : to 2 = [.ld 0 8 0, .st 9 0 0, .lea 8 8 8, .lea 9 9 8, .cmp 9 10, .jcc below 2] ++ ([.ld 8 14 0, .mov 0 8, .shl 0 63, .cmpi 0 0, .jcc equal 9, .num 0 HIGH, .and 0 8, .cmpi 0 0, .jcc unequal 9, .and 8 11, .lea 10 14 0x2000, .lab 3] ++ to 3) := by decide +kernel
 theorem from3 : to 3 = [.ld 0 8 0, .st 9 0 0, .lea 8 8 8, .lea 9 9 8, .cmp 9 10, .jcc below 3] ++ ([.lea 0 14 0x1003, .st 14 0 0, .lea 0 14 0x2003, .st 14 0x1010 0, .lea 0 12 0x83, .num 1 0x200000, .lea 10 14 0x2800, .lab 4] ++ to 4) := by decide +kernel
 theorem from4 : to 4 = [.st 9 0 0, .add 0 1, .lea 9 9 8, .cmp 9 10, .jcc below 4] ++ ([.num 0 0, .lea 10 14 0x3000, .lab 5] ++ to 5) := by decide +kernel
 theorem from5 : to 5 = [.st 9 0 0, .lea 9 9 8, .cmp 9 10, .jcc below 5] ++ ([.lea 8 3 (minus GATE), .lea 10 14 (0x3000 + GATE), .lab 6] ++ to 6) := by decide +kernel

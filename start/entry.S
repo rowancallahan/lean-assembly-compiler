@@ -7,7 +7,7 @@
 .text
 .globl efi_main
 efi_main:
-  sub rsp, 88                       /* a multiple of 16; room for the functions of the firmware and one number */
+  sub rsp, 88                       /* makes rsp a multiple of 16 again; room for the functions of the firmware, the fifth argument at 32 and a number of prep at 64 */
   mov r13, rdx                      /* the system table */
   mov eax, 1
   cpuid

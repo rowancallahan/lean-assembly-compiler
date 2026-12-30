@@ -14,9 +14,8 @@ one() { set -euo pipefail; p=$1; N=$(cat "$D/$p.d/name"); s=$(date +%s)
   if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"
     E=$(sed -n 's/.*_fits .*(out : \(.*\)) : .*NoCap.*/\1/p' "$H/${p}_room.txt" 2> /dev/null | sed "s/) (few : .*//; s/\bx\b/input/g; s/(\([A-Za-z]*\.\)*m input)/($N.m input)/")      # what else the room wants
     if [ -n "$E" ]; then C="$C (out : $E)" cap="$cap out"; w=" out"; else w=; fi; [ $p != sort ] || { C="$C (few : (input.drop 1).count 10 ≤ 100000)" cap="$cap few" w="$w few"; }; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
-  # its field of `Meant`, word for word from System.lean, and its number, which must be its place in base.lean's list
-  F=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p : //p"); [ -n "$F" ]; k=$(sed 's/.*(src \([0-9]*\)).*/\1/' <<< "$F"); [ "$(sed -n 's/^def names .*:= \[\(.*\)\]$/\1/p' "$H/../start/base.lean" | tr -d '" ' | cut -d, -f$((k + 1)))" = $p ] || { echo "BAD  $p: its place"; exit 1; }
-  F2=$(sed -n '/^structure Meant/,/^theorem/p' "$H/System.lean" | sed -n "s/^  $p' : //p"); T="on_x86 gives field${F2:+ answers}"      # and the second one
+  # its line in proofs/Shelf.lean, word for word: the function, and for which inputs it answers; which line it is
+  S=$H/../proofs/Shelf.lean; read -r k F OK < <(sed -n '/^def shelf /,/\]$/s/^  ⟨"\(.*\)", \([^ ]*\), \(.*\)⟩.$/\1 \2 \3/p' "$S" | awk -v p=$p '$1 == p { $1 = NR - 1; print }'); [ -n "$OK" ]; T="on_x86 gives field"
   cat > "$D/x86_$p.lean" <<X
 import End_$p
 import Sem86
@@ -29,21 +28,16 @@ theorem on_x86 (code : CompiledA) (input : List UInt8) (start : x86K.State) (cal
 /-- **what the code for $p gives is what \`$N.m\` says**: its part of \`Bytes.Meant\` in code/System.lean -/
 theorem gives (comp : CompiledA) (x l : List UInt8) (h : Bytes.semOf NanoUser.nano.src comp x = some l) : l = $N.m x := by
   rw [← NanoUser.m.same]; exact Bytes.gives_of NanoUser.nano.computes NanoUser.nano.reads h
-open Bytes in
-/-- the field of \`Meant\` itself, if this is the text -/
-theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F := by
-  rw [this]; exact fun x l h => gives _ x l h
-$([ -z "$F2" ] || cat <<Y
-open Bytes in
-/-- **$p gives up only if its output is over nano's limit, or never**: the other field of \`Meant\` -/
-theorem answers (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : $F2 := by
-  rw [this]; intro made x hx out$([ $p != sort ] || echo ' few'); rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x $([ $p = path ] && echo out || echo hx)$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
-Y
-)
+open Bytes
+$(sed -n '/^def short /p; /^def always /p' "$S")
+/-- **its part of \`Bytes.Meant\`, if this is the text**: what it gives is right, and when it does not give up -/
+theorem field (src : Nat → List UInt8) (comp : Nat → CompiledA) (this : src $k = NanoUser.nano.src) : (∀ x l, semOf (src $k) (comp $k) x = some l → l = $F x) ∧ AnswersIf (src $k) (comp $k) ($OK) := by
+  rw [this]; refine ⟨fun x l h => gives _ x l h, fun made x hx out => ?_⟩$([ $p != sort ] || printf '\n  obtain ⟨out, few⟩ := out')
+  rw [gives_all NanoUser.nano.computes NanoUser.nano.reads hx (${p}_fits x $([ $p = path ] && echo out || echo hx)$w) (by rw [Space.gen_space made]; exact Nat.le_trans (NanoUser.nano.work_memory x) (by decide))]; exact Option.some_ne_none _
 $(for t in $T; do echo "#print axioms $t"; done)
 X
   cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean x86_$p.lean > "$D/x86_$p.out" 2>&1 || true
   [ "$(cat "$D/x86_$p.out")" = "$(printf "'%s' depends on axioms: [propext, Classical.choice, Quot.sound]\n" $T)" ] || { head -c 1500 "$D/x86_$p.out"; echo "BAD  $p"; exit 1; }
   echo "ok   $p: ${T// /, } [$(($(date +%s) - s)) s]"; }
 export -f one
-echo ${ONLY:-cat echo once fat list path pixels wc head tail sort grep hex dir tree sha256sum strings cmp du help swap drive step} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'
+echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean")} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

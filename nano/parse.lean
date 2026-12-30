@@ -252,9 +252,11 @@ def say (x : List UInt8) (c : UInt64) (o : List UInt8) : List UInt8 :=
   if c == 22 then lit 8 x 0x7374657320676e69 (lit 8 x 0x68746f6e20746168 (lit 8 x 0x7420656d616e2061 o)) else
   if c == 23 then lit 8 x 0x3f20 (lit 8 x 0x726f202a20646e69 (lit 8 x 0x68656220656c6261 (lit 8 x 0x69726176206f6e20 (lit 8 x 0x646e61202f206f6e o)))) else
   if 255 < c then lit 8 x 0x272e2e27 (lit 8 x 0x20666f2065646973 (lit 8 x 0x6e6920796c6e6f20 (put o (c >>> 8)))) else lit 8 x 0x6465 (lit 8 x 0x746e617720736920 (wish x c o))
--- the tape for the words and signs t, if its tools and names are known and its stars allowed. n: how deep. (A function of its own, with n as an argument: else nano's proof tool runs out of memory, NANO_WISHES.md)
-def tape (n : Nat) (x : List UInt8) (v : UInt64) (t : Bytes) : List UInt8 :=
-  let (o, e) := go n t 4 0 (put [] 0);
+-- (a function of its own, with nothing else in it: else nano's proof tool runs out of memory, and the bound for the work memory needs the number here; NANO_WISHES.md)
+def all (t : Bytes) : List UInt8 × UInt64 := go 4000 t 4 0 (put [] 0)
+-- the tape for the words and signs t, if its tools and names are known and its stars allowed
+def tape (x : List UInt8) (v : UInt64) (t : Bytes) : List UInt8 :=
+  let (o, e) := all t;
   if e == 8589934592 then put [] 2 else
   if 4294967296 ≤ e then say x (e >>> 32) (put [] 1) else
   if e < len t then say x 16 (put [] 1) else
@@ -267,4 +269,4 @@ def m (x : List UInt8) : List UInt8 :=
   let (t, r) := lex (len' x) x s 0 0 0 [];
   if r == 8589934592 then put [] 2 else
   if r != 0 then say x (r >>> 32) (put [] 1) else
-  if len t ≤ lines (len' t) t 0 then put [] 0 else tape 4000 x v t
+  if len t ≤ lines (len' t) t 0 then put [] 0 else tape x v t
