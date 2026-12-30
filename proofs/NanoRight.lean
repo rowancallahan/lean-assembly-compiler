@@ -58,4 +58,16 @@ theorem nano_right (hD : Full D) (h : Sent n op) {k : Nat} {os : List Order} (hr
     (∃ t, os = t ++ [.flush]) ∧ ∀ s b, .write s b ∈ os → 0 < s ∧ s < n ∧ b.length = 512 :=
   have c := nano_orders hD h hr
   ⟨right.does n D op os hD c, fun D' s => ⟨right.safe n D op os D' hD c s, right.goes_on n D op os D' hD c s⟩, right.settled n D op os hD c, fun s b m => right.inside n D op os s b hD c m⟩
+/-! ## The assumption can be met: the program runs here, on the small disk of proofs/Inside.lean and on the disks after it. Computed by Lean's interpreter at each check, not by the kernel, for which it is too long -/
+def nA : Name := [65, 32, 32, 32, 32, 32, 32, 32, 84, 88, 84]
+def nB : Name := [66, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32]
+/-- the program and the library give the same orders: how many; then the disk after them -/
+def both (D : Disk) (op : Op) : Option (Nat × Disk) := match rounds Change.m D op.data 20 (begin' 6 op), change 6 D op with
+  | some (.ok os), .ok os' => if os.map (fun | .write s b => (s, b) | .flush => (0, [])) = os'.map (fun | .write s b => (s, b) | .flush => (0, [])) then some (os.length, done D os) else none
+  | _, _ => none
+/-- one operation after the other: how many orders each -/
+def all' (D : Disk) : List Op → List Nat
+  | [] => []
+  | op :: l => match both D op with | none => [0] | some (k, D') => k :: all' D' l
+#guard all' tiny [.write [nA] [66], .append [nA] [67], .rename [nA] [nB], .delete [nB], .mkdir [nB], .write [nB, nA] [], .delete [nB, nA], .rmdir [nB]] = [5, 4, 2, 4, 5, 2, 2, 4]
 end Files
