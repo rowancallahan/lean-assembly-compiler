@@ -46,7 +46,7 @@ Lists of anything but bytes, `fun` as an argument, `reverse`, `drop`, `take`, vi
 | bytes | step 1 about 20 KB (E: the counter stage, the most similar, is 6.0 KB of source, and nano makes 2.6 bytes from one); steps 1 to 5 about 70 KB (E), so about 825,000 without OPTION's part. Warning at 900,000 |
 | compile time | one scan for `::` in a text without lists, below 0.5 % (E); step 1 is dropped or changed above 3 % |
 | proof | step 1 about 1,200 lines (E: counter stage 990) |
-| work memory | `b.toUInt64 + s t` keeps 64 bytes per byte of input: 65 MB for 1 MiB. In the accumulator form 17 MB, all of it the output (M) |
+| work memory | `b.toUInt64 + s t` keeps 64 bytes per byte of input: 65 MB for 1 MiB. In the accumulator form 17 MB (M) |
 
 ## Tests, from the first day
 Generator against Lean: two thirds hostile, one third ordinary. Counted each time: wrong accepts, wrong values, refused though valid, out of memory, compiled without frees (must be 0). Planted mistakes: index off by one, count not passed on, arms exchanged, `b` taken as a `UInt64`, a hidden `t`.
