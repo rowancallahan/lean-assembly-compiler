@@ -18,7 +18,7 @@ theorem write_right (W : View x n D V) (per : V.per ≤ 128) (op : nr x 47 = 0) 
   rw [rcd_num, ← h1]; unfold piece; rw [← h3]
   exact ⟨_, rfl, tells_text (by rw [h1]; omega) (by rw [h3]; exact t_small per hj hi), by simp [num_len]⟩
 /-! ## append: the old content, then the new one -/
-theorem blocks_get (hD : Full D) (S : List Nat) : ∀ q r, r < 512 → (S.flatMap D).getD (512 * q + r) 0 = match S[q]? with | some s => (D s).getD r 0 | none => 0 := by
+theorem block_byte (hD : Full D) (S : List Nat) : ∀ q r, r < 512 → (S.flatMap D).getD (512 * q + r) 0 = match S[q]? with | some s => (D s).getD r 0 | none => 0 := by
   induction S with
   | nil => intro q r _; simp
   | cons s S ih =>
@@ -52,7 +52,7 @@ def joined (x : List UInt8) (D : Disk) (V : Vol) (old : List Nat) (data : List U
 theorem joined_get (hD : Full D) {old : List Nat} (sz : nr x 22 ≤ old.length * V.per * 512) (data : List UInt8) {j i r c : Nat} (hj : old[j]? = some c) (hi : i < V.per) (hr : r < 512) :
     512 * (j * V.per + i) + r < nr x 22 → (joined x D V old data).getD (512 * (j * V.per + i) + r) 0 = (D (first V c + i)).getD r 0 := by
   intro h; have l : (old.flatMap (Fat.bytes D V)).length = old.length * V.per * 512 := by rw [flat_two, flat_len hD, flat_range]
-  unfold joined; rw [get_app, List.length_take, l, if_pos (by omega), get_take, if_pos h, flat_two, blocks_get hD _ _ _ hr, secs_get _ _ _ _ hj hi]
+  unfold joined; rw [get_app, List.length_take, l, if_pos (by omega), get_take, if_pos h, flat_two, block_byte hD _ _ _ hr, secs_get _ _ _ _ hj hi]
 theorem joined_new (hD : Full D) {old : List Nat} (sz : nr x 22 ≤ old.length * V.per * 512) (data : List UInt8) {k : Nat} (h : nr x 22 ≤ k) : (joined x D V old data).getD k 0 = data.getD (k - nr x 22) 0 := by
   have l : (old.flatMap (Fat.bytes D V)).length = old.length * V.per * 512 := by rw [flat_two, flat_len hD, flat_range]
   unfold joined; rw [get_app, List.length_take, l, if_neg (by omega), Nat.min_eq_left sz]
