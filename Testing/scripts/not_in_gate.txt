@@ -33,6 +33,7 @@ Testing/nano/lists/building/ex.py | tool | by hand: every small expression with 
 Testing/nano/lists/building/handpairs.py | tool | by hand: list forms with a hand-written memory routine on three targets; needs built modules of Main/ (its header)
 Testing/nano/lists/uint8/facts.lean | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
 Testing/nano/lists/uint8/fuzz.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+Testing/nano/lists/uint8/machine.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
 Testing/nano/lists/uint8/plant.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
 Testing/nano/lists/uint8/small.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
 Testing/nano/memory/byhand/show.lean | tool | prints what an entry of a table of routines needs for a program (MEMORY_INTERFACE.md), no verdict
