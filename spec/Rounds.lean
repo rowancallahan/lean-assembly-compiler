@@ -62,6 +62,18 @@ def strikes (m : List UInt8 → List UInt8) (D : Disk) (data : List UInt8) : Nat
     | (_, [], .over 0) => some ([], .over 0)
     | (_, [], _) => none
     | (_, os, e) => some (os, e)
+/-- the same for the machine code, which may give up in a round (a list or the input gets too long for it): then nothing of this round is done, and it is the end -/
+def strikes' (p : List UInt8 → Option (List UInt8)) (D : Disk) (data : List UInt8) : Nat → List UInt8 → Option (List Order × After)
+  | 0, _ => none
+  | n + 1, x => match p x with
+    | none => none
+    | some o =>
+      let s := le o 0 4
+      match act D data o.length (o.drop (4 + s)) with
+      | (l, [], .more) => strikes' p D data n ((o.drop 4).take s ++ l.flatMap D)
+      | (_, [], .over 0) => some ([], .over 0)
+      | (_, [], _) => none
+      | (_, os, e) => some (os, e)
 /-- the first state: for a workspace of `n` sectors -/
 def begin' (n : Nat) (op : Op) : List UInt8 :=
   let (k, z) := match op with | .write _ b => (0, b.length) | .append _ b => (1, b.length) | .delete _ => (2, 0) | .rename _ _ => (3, 0) | .mkdir _ => (4, 0) | .rmdir _ => (5, 0)
