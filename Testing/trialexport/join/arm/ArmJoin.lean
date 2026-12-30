@@ -27,7 +27,7 @@ theorem on_arm_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : 
     (loaded : LoaderMaps ArmDMExecutable ArmDMWritable start call code.code) :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith armDM oomFlag start call finish)) ∨
     ((¬ NoCap src input) ∧ (∃ finish, StopsWith armDM capStatus start call finish)) ∨
-    (((f input).length ≤ 2 ^ 21) ∧
+    (((f input).length ≤ call.workLength / 8) ∧
       (((f input).length ≤ call.outputLength) → (∃ finish, EndsWith armDM start call (f input) finish))) :=
   h armDM (fun s call code _ => LoaderMaps ArmDMExecutable ArmDMWritable s call code) compileNano Proven.Apc.Blocks.C_outcome_native_release_armDM code input start call
     ⟨compiled, started, loaded⟩

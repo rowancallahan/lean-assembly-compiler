@@ -11,7 +11,7 @@ namespace NatTrial
 started run does one of three things:
 * it has less work memory than the program needs on this input, and stops cleanly with status -1 and output length 0;
 * the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -2 and output length 0;
-* `f input` has at most 2^21 bytes and, if it fits the output block, the run ends normally with exactly `f input` there. -/
+* `f input` has at most an eighth of the work block's bytes and, if it fits the output block, the run ends normally with exactly `f input` there. -/
 def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
   ∀ (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop) (compile : SrcC → Option CompiledA),
     CompileOutcome machine ld compile →
@@ -20,7 +20,7 @@ def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
         (ld startState call compiled.code input)) →
       ((call.workLength < memoryNeeded compiled input) ∧ (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
       ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
-      (((f input).length ≤ 2 ^ 21) ∧
+      (((f input).length ≤ call.workLength / 8) ∧
         (((f input).length ≤ call.outputLength) → (∃ finishState, EndsWith machine startState call (f input) finishState)))
 
 theorem namesOK {src o} (h : emitXs src = .ok o) : NamesOK (progOf o) := by
