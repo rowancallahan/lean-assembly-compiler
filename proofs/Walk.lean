@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Scan
+import Many
 /-! # nano/step.lean finds the tool, the words and the file on the tape -/
 namespace Step
 /-- what stands on the tape from an item on -/
@@ -204,11 +205,13 @@ theorem named_eq (t : Text) : ∀ (n : Nat) (x : List UInt8) (p q s : UInt64), S
         · rw [if_pos hb, ih t x _ q _ h3 (fun d hd => hl d (by simp [hd])) h0 (fun d hd => hs d (by simp [hd])) (by simpa using hn)]; simp [hb]
         · rw [if_neg hb]; simp [hb]
 /-- **the tools, by their numbers**: the first one is 1. The same order in `tool` of nano/step.lean and in `table` of Loop.lean -/
-def names : List Text := [txt "cat", txt "echo", txt "grep", txt "head", txt "sort", txt "wc", txt "tail", txt "hex", txt "sha256sum", txt "strings", txt "cmp", txt "du", txt "help"]
+def names : List Text := [txt "cat", txt "echo", txt "grep", txt "head", txt "sort", txt "wc", txt "tail", txt "hex", txt "sha256sum", txt "strings", txt "cmp", txt "du", txt "help", txt "basename", txt "cal", txt "dirname", txt "expr", txt "false", txt "test", txt "true", txt "asa", txt "cksum", txt "cut", txt "dd", txt "expand", txt "fold", txt "iconv", txt "nl", txt "od", txt "unexpand", txt "uniq", txt "uuencode"]
 /-- the number of a tool; 0: there is none with this name -/
 def number (t : Text) : UInt64 := UInt64.ofNat ((names.idxOf t + 1) % (names.length + 1))
 theorem number_none {t : Text} (h : t ∉ names) : number t = 0 := by unfold number; rw [List.idxOf_eq_length h, Nat.mod_self]; rfl
-theorem tool_all {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) : tool x p = if t = txt "ls" then 14 else if t = txt "find" then 15 else number t := by
+theorem tool_all {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) : tool x p = if t = txt "ls" then 254 else if t = txt "find" then 255 else number t := by
+  have key9 : ∀ (s : UInt64) (w : Text), letters 9 s = w → (∀ b ∈ w, 32 ≤ b) → w.length < 9 → (named 9 x p s = 1 ↔ t = w) := fun s w e1 e2 e3 => by
+    have := named_eq t 9 x p q s h hl h0 (by rw [e1]; exact e2) (by rw [e1]; exact e3); rw [e1] at this; exact this
   have key : ∀ (s : UInt64) (w : Text), letters 8 s = w → (∀ b ∈ w, 32 ≤ b) → w.length < 8 → (named 8 x p s = 1 ↔ t = w) := fun s w e1 e2 e3 => by
     have := named_eq t 8 x p q s h hl h0 (by rw [e1]; exact e2) (by rw [e1]; exact e3); rw [e1] at this; exact this
   have sha : (rd x p == 115 && named 9 x (p + 1) 0x6d75733635326168 == 1) = true ↔ t = txt "sha256sum" := by
@@ -222,17 +225,17 @@ theorem tool_all {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) 
       have key := named_eq t 9 x (p + 1) q 0x6d75733635326168 h.cons.2.2.1 (fun d hd => hl d (by simp [hd])) h0 (by rw [e]; decide) (by rw [e]; decide)
       rw [e] at key; rw [key, h.cons.2.1, show (115 : UInt64) = (115 : UInt8).toUInt64 from rfl, u8c, show txt "sha256sum" = 115 :: txt "ha256sum" by decide +kernel, List.cons.injEq]
   unfold tool; simp only [sha]; simp only [beq_iff_eq]
-  simp only [key 0x746163 (txt "cat") (by decide +kernel) (by decide) (by decide), key 0x6f686365 (txt "echo") (by decide +kernel) (by decide) (by decide), key 0x70657267 (txt "grep") (by decide +kernel) (by decide) (by decide), key 0x64616568 (txt "head") (by decide +kernel) (by decide) (by decide), key 0x646e6966 (txt "find") (by decide +kernel) (by decide) (by decide), key 0x74726f73 (txt "sort") (by decide +kernel) (by decide) (by decide), key 0x6377 (txt "wc") (by decide +kernel) (by decide) (by decide), key 0x6c696174 (txt "tail") (by decide +kernel) (by decide) (by decide), key 0x73676e69727473 (txt "strings") (by decide +kernel) (by decide) (by decide), key 0x706d63 (txt "cmp") (by decide +kernel) (by decide) (by decide), key 0x7564 (txt "du") (by decide +kernel) (by decide) (by decide), key 0x706c6568 (txt "help") (by decide +kernel) (by decide) (by decide), key 0x786568 (txt "hex") (by decide +kernel) (by decide) (by decide), key 0x736c (txt "ls") (by decide +kernel) (by decide) (by decide)]
+  simp only [key 0x746163 (txt "cat") (by decide +kernel) (by decide) (by decide), key 0x6f686365 (txt "echo") (by decide +kernel) (by decide) (by decide), key 0x70657267 (txt "grep") (by decide +kernel) (by decide) (by decide), key 0x64616568 (txt "head") (by decide +kernel) (by decide) (by decide), key 0x646e6966 (txt "find") (by decide +kernel) (by decide) (by decide), key 0x74726f73 (txt "sort") (by decide +kernel) (by decide) (by decide), key 0x6377 (txt "wc") (by decide +kernel) (by decide) (by decide), key 0x6c696174 (txt "tail") (by decide +kernel) (by decide) (by decide), key 0x73676e69727473 (txt "strings") (by decide +kernel) (by decide) (by decide), key 0x706d63 (txt "cmp") (by decide +kernel) (by decide) (by decide), key 0x7564 (txt "du") (by decide +kernel) (by decide) (by decide), key 0x706c6568 (txt "help") (by decide +kernel) (by decide) (by decide), key 0x786568 (txt "hex") (by decide +kernel) (by decide) (by decide), key 0x617361 (txt "asa") (by decide +kernel) (by decide) (by decide), key 0x6d75736b63 (txt "cksum") (by decide +kernel) (by decide) (by decide), key 0x747563 (txt "cut") (by decide +kernel) (by decide) (by decide), key 0x6464 (txt "dd") (by decide +kernel) (by decide) (by decide), key 0x646e61707865 (txt "expand") (by decide +kernel) (by decide) (by decide), key 0x646c6f66 (txt "fold") (by decide +kernel) (by decide) (by decide), key 0x766e6f6369 (txt "iconv") (by decide +kernel) (by decide) (by decide), key 0x6c6e (txt "nl") (by decide +kernel) (by decide) (by decide), key 0x646f (txt "od") (by decide +kernel) (by decide) (by decide), key9 0x646e617078656e75 (txt "unexpand") (by decide +kernel) (by decide) (by decide), key 0x71696e75 (txt "uniq") (by decide +kernel) (by decide) (by decide), key9 0x65646f636e657575 (txt "uuencode") (by decide +kernel) (by decide) (by decide), key9 0x656d616e65736162 (txt "basename") (by decide +kernel) (by decide) (by decide), key 0x6c6163 (txt "cal") (by decide +kernel) (by decide) (by decide), key 0x656d616e726964 (txt "dirname") (by decide +kernel) (by decide) (by decide), key 0x72707865 (txt "expr") (by decide +kernel) (by decide) (by decide), key 0x65736c6166 (txt "false") (by decide +kernel) (by decide) (by decide), key 0x74736574 (txt "test") (by decide +kernel) (by decide) (by decide), key 0x65757274 (txt "true") (by decide +kernel) (by decide) (by decide), key 0x736c (txt "ls") (by decide +kernel) (by decide) (by decide)]
   by_cases c : t = txt "ls"
   · subst c; decide
   by_cases c' : t = txt "find"
   · subst c'; decide
   simp only [if_neg c, if_neg c']
   by_cases n : t ∈ names
-  · exact (by decide +kernel : ∀ t ∈ names, (if t = txt "cat" then 1 else if t = txt "echo" then 2 else if t = txt "grep" then 3 else if t = txt "head" then 4 else if t = txt "sort" then 5 else if t = txt "wc" then 6 else if t = txt "tail" then 7 else if t = txt "hex" then 8 else if t = txt "sha256sum" then 9 else if t = txt "strings" then 10 else if t = txt "cmp" then 11 else if t = txt "du" then 12 else if t = txt "help" then 13 else 0 : UInt64) = number t) t n
+  · exact (by decide +kernel : ∀ t ∈ names, (if t = txt "cat" then 1 else if t = txt "echo" then 2 else if t = txt "grep" then 3 else if t = txt "head" then 4 else if t = txt "sort" then 5 else if t = txt "wc" then 6 else if t = txt "tail" then 7 else if t = txt "hex" then 8 else if t = txt "sha256sum" then 9 else if t = txt "strings" then 10 else if t = txt "cmp" then 11 else if t = txt "du" then 12 else if t = txt "help" then 13 else if t = txt "basename" then 14 else if t = txt "cal" then 15 else if t = txt "dirname" then 16 else if t = txt "expr" then 17 else if t = txt "false" then 18 else if t = txt "test" then 19 else if t = txt "true" then 20 else if t = txt "asa" then 21 else if t = txt "cksum" then 22 else if t = txt "cut" then 23 else if t = txt "dd" then 24 else if t = txt "expand" then 25 else if t = txt "fold" then 26 else if t = txt "iconv" then 27 else if t = txt "nl" then 28 else if t = txt "od" then 29 else if t = txt "unexpand" then 30 else if t = txt "uniq" then 31 else if t = txt "uuencode" then 32 else 0 : UInt64) = number t) t n
   · rw [number_none n]; simp only [names, List.mem_cons, List.not_mem_nil, or_false, not_or] at n; simp [n]
 theorem tool_eq {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : ¬ Lists t) : tool x p = number t := by rw [tool_all h hl h0, if_neg (fun z => hn (.inl z)), if_neg (fun z => hn (.inr z))]
-theorem tool_ls {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : Lists t) : 13 < tool x p ∧ (tool x p == 15) = decide (t = txt "find") := by rw [tool_all h hl h0]; rcases hn with rfl | rfl <;> decide
+theorem tool_ls {x p q t} (h : Seg x p q t) (hl : Letters t) (h0 : rd x q < 4) (hn : Lists t) : 253 < tool x p ∧ (tool x p == 255) = decide (t = txt "find") := by rw [tool_all h hl h0]; rcases hn with rfl | rfl <;> decide
 theorem number_cases (t : Text) : number t = 0 ∨ t ∈ names := by by_cases h : t ∈ names; exact .inr h; exact .inl (number_none h)
 /-- what holds for the names, and where there is none, holds always -/
 theorem by_name {P : Text → Prop} (h : ∀ t ∈ names, P t) (h0 : ∀ t, number t = 0 → t ∉ names → P t) (t : Text) : P t := by
@@ -245,8 +248,9 @@ theorem filed_one (t : Text) : (filed (number t) == 1) = decide (OfFiles t) ∧ 
 theorem files_number {t : Text} (h : OfFiles t) : number t ≠ 0 ∧ number t ≠ 2 ∧ number t ≠ 5 ∧ ¬ Lists t := by rcases h with rfl | rfl <;> decide +kernel
 theorem number_echo (t : Text) : number t = 2 ↔ t = txt "echo" :=
   by_name (P := fun t => number t = 2 ↔ t = txt "echo") (by decide +kernel) (fun t h c => by rw [h]; exact ⟨fun z => absurd z (by decide), fun z => absurd (by rw [z]; decide) c⟩) t
-theorem number_late (t : Text) : 11 < number t ↔ t = txt "du" ∨ t = txt "help" :=
-  by_name (P := fun t => 11 < number t ↔ t = txt "du" ∨ t = txt "help") (by decide +kernel) (fun t h c => by rw [h]; exact ⟨fun z => absurd z (by decide), fun z => absurd (by rcases z with z | z <;> rw [z] <;> decide) c⟩) t
-theorem not_eight (t : Text) : ¬ 13 < number t := by_name (P := fun t => ¬ 13 < number t) (by decide +kernel) (fun t h _ => by rw [h]; decide) t
+theorem number_late (t : Text) : (11 < number t ∧ number t < 21) ↔ t = txt "du" ∨ t ∈ alone :=
+  by_name (P := fun t => (11 < number t ∧ number t < 21) ↔ t = txt "du" ∨ t ∈ alone) (by decide +kernel) (fun t h c => by
+    rw [h]; exact ⟨fun z => absurd z.1 (by decide), fun z => absurd ((by decide +kernel : ∀ t ∈ txt "du" :: alone, t ∈ names) t (List.mem_cons.2 z)) c⟩) t
+theorem not_eight (t : Text) : ¬ 253 < number t := by_name (P := fun t => ¬ 253 < number t) (by decide +kernel) (fun t h _ => by rw [h]; decide) t
 theorem not_ls {t : Text} (h : number t ≠ 0) : ¬ Lists t := by rintro (rfl | rfl) <;> exact h (by decide)
 end Step

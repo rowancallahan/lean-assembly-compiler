@@ -193,7 +193,7 @@ theorem next_room {F : Firm} {a b : Real} (e : Next F a b) (R : Room a.cpu) : Ro
     exact ⟨fun x hx i hi => by rw [c]; exact R.base x hx i hi, fun y hy => by rw [d]; exact R.own y hy⟩
   | gate _ G => exact ⟨fun x hx i hi => by rw [G.code]; exact R.base x hx i hi, fun y hy => by rw [G.there]; exact R.own y hy⟩
 /-- **the list `Assumed` can be met**, for every disk and all keys, by the firmware `toy`, whatever the registers hold. What stays open are `made`, `same` and `meant`: that nano's compiler, as a function in Lean, gives this code for these texts, and what the texts mean -/
-theorem assumed_met (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {w h font ps src comp} (letters : font.length = 95 * w.toNat * h.toNat) (fits : Fits (w :: h :: font) ps) (made : ∀ k < 23, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (same : ∀ k (q : k < ps.length), ps[k] = (comp k).code) (meant : Meant src comp) :
+theorem assumed_met (disk : Nat → UInt8) (keys : List UInt64) (s0 : X86KState) {w h font ps src comp} (letters : font.length = 95 * w.toNat * h.toNat) (fits : Fits (w :: h :: font) ps) (made : ∀ k < MANY, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (same : ∀ k (q : k < ps.length), ps[k] = (comp k).code) (meant : Meant src comp) :
     Assumed (toy disk keys) (sectors disk) w h font ps src comp (startOf (toy disk keys) (w :: h :: font) ps s0) :=
   ⟨toy_apart, toy_disks, letters, fits, made, same, meant, entered_met _ _ _ s0 fits (show (0x30000 : UInt64).toNat < START by decide)⟩
 /-- **and it runs**: with this firmware there is a run of every length, so `trusted_screen` speaks of something. (Where it is after so many steps is not said) -/
@@ -237,14 +237,14 @@ theorem toy_writes (disk : Nat → UInt8) (keys : List UInt64) (i : Nat) : ¬ Ni
   · exact absurd (q.trans n6) (by decide)
   · exact absurd (q.trans n7) (by decide)
   · exact absurd (q.trans (show T.reads j = T.reads 0 from rfl |>.trans n8)) (by decide)
-/-- the letters and the programs can fit: 23 programs of up to 700 000 bytes each, with any font of up to 65536 bytes -/
-theorem fits_met {font : List UInt8} {ps : List (List UInt8)} (c : ps.length = 23) (f : font.length ≤ 65536) (l : ∀ p ∈ ps, p.length ≤ 700000) : Fits font ps := by
+/-- the letters and the programs can fit: the programs, each of up to 700 000 bytes, with any font of up to 65536 bytes -/
+theorem fits_met {font : List UInt8} {ps : List (List UInt8)} (c : ps.length = MANY) (f : font.length ≤ 65536) (l : ∀ p ∈ ps, p.length ≤ 700000) : Fits font ps := by
   refine ⟨c, f, ?_⟩
   have flat : ∀ q : List (List UInt8), (∀ p ∈ q, p.length ≤ 700000) → (q.flatMap fun p => pad (up16 p.length) p).length ≤ 700016 * q.length := by
     intro q; induction q with
     | nil => intro _; exact Nat.zero_le _
     | cons p q ih => intro h; have u := up_le p.length; have := h p (by simp); have := ih fun x hx => h x (by simp [hx]); rw [List.flatMap_cons, List.length_append, pad_len _ _ u.1, List.length_cons]; have : up16 p.length ≤ 700015 := (by unfold up16; omega); omega
   have := flat ps l; rw [c] at this
-  have t : (tables font ps).length = 192 := by simp only [tables, List.length_append, flat8, spots_len, c, le8_len]
-  unfold image; rw [List.length_append, List.length_append, List.length_append, List.length_append, pad_len _ _ base_len, show (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap Code.le8 ++ Code.le8 font.length)).length = _ from pad_len (BLOCKS - TABLE) (tables font ps) (by rw [t]; decide), pad_len (FONTS - BLOCKS) phrases (by decide), pad_len 0x11000 font (by omega)]; gap
+  have t : (tables font ps).length = BLOCKS - TABLE := tables_len' c
+  rw [image_is, List.length_append, List.length_append, List.length_append, List.length_append, pad_len _ _ base_len, t, pad_len (FONTS - BLOCKS) phrases (by decide), pad_len 0x11000 font (by omega)]; gap
 end Bytes

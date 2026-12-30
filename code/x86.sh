@@ -11,8 +11,8 @@ export LEAN_PATH=$D:$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/bui
 (cd "$H" && lean -o "$D/Sem86.olean" Sem86.lean)
 one() { set -euo pipefail; p=$1; N=$(cat "$D/$p.d/name"); s=$(date +%s)
   A="(started : StartCorrect x86K start call code.code input) (mapped : LoaderMaps X86Executable X86Writable start call code.code)"
-  if [ -f "$H/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"
-    E=$(sed -n 's/.*_fits .*(out : \(.*\)) : .*NoCap.*/\1/p' "$H/${p}_room.txt" 2> /dev/null | sed "s/) (few : .*//; s/\bx\b/input/g; s/(\([A-Za-z]*\.\)*m input)/($N.m input)/")      # what else the room wants
+  if [ -f "$D/room/${p}_room.txt" ]; then C="(small : input.length ≤ $([ $p = path ] && echo '2 ^ 17' || echo '2 ^ 20'))" cap="${p}_fits input small"
+    E=$(sed -n 's/.*_fits .*(out : \(.*\)) : .*NoCap.*/\1/p' "$D/room/${p}_room.txt" 2> /dev/null | sed "s/) (few : .*//; s/\bx\b/input/g; s/(\([A-Za-z]*\.\)*m input)/($N.m input)/")      # what else the room wants
     if [ -n "$E" ]; then C="$C (out : $E)" cap="$cap out"; w=" out"; else w=; fi; [ $p != sort ] || { C="$C (few : (input.drop 1).count 10 ≤ 100000)" cap="$cap few" w="$w few"; }; else C="(capacity : NoCap NanoUser.nano.src input)" cap=capacity; fi
   # its line in proofs/Shelf.lean, word for word: the function, and for which inputs it answers; which line it is
   S=$H/../proofs/Shelf.lean; read -r k F OK < <(sed -n '/^def shelf /,/\]$/s/^  ⟨"\(.*\)", \([^ ]*\), \(.*\)⟩.$/\1 \2 \3/p' "$S" | awk -v p=$p '$1 == p { $1 = NR - 1; print }'); [ -n "$OK" ]; T="on_x86 gives field"

@@ -134,7 +134,7 @@ theorem after_holds {w c} (h : Holds w c) (r : Option (List UInt8)) (hr : ∀ l,
     · exact ((Kept.low _ _ _ (by simp [OUT]; omega)).trans (Kept.cell _ 0 _ (by decide))).trans (Kept.cell _ 1 _ (by decide))
     · intro l' q; cases q
       rw [slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_other _ _ _ _ _ (.inl (by simp [OUT, CELLS]; omega)), slice_write]
-theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (h23 : low a < 23) (hb : low b ≤ 1048576) (hr : Comes O n s (Base.rcd 3 a b 0 ++ r) out) :
+theorem run_prog {O n s c out r} (hS : Short O) (h : Holds s.mem c) (a b : UInt64) (ha : low a ≠ 15) (h23 : low a < MANY) (hb : low b ≤ 1048576) (hr : Comes O n s (Base.rcd 3 a b 0 ++ r) out) :
     ∃ k < n, ∃ s', (let o := O.program (low a) (slice s.mem 0 (low b)); Holds s'.mem (ran c o) ∧ ∀ l, o = some l → slice s'.mem OUT l.length = l) ∧ Kept 4194304 s.mem s'.mem ∧ s'.drawn = s.drawn ∧ Comes O k s' r out := by
   have hr := run_run ha h23 hb hr
   obtain ⟨a1, a2, a3⟩ := after_holds h (O.program (low a) (slice s.mem 0 (low b))) (fun l q => hS _ _ _ q)

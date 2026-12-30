@@ -21,7 +21,7 @@ structure Home (F : Firm) (P : Progs) (m : Mem) : Prop where
   devs : ld8 m (V + 136) = UInt64.ofNat F.devs
   waits : ld8 m (V + 4192) = F.fn 96
   dev : ∀ i < F.devs, ld8 m (DEV + 32 * i) = F.block i ∧ (ld8 m (DEV + 32 * i + 8)).toNat = F.w4 (F.media i) ∧ ld8 m (DEV + 32 * i + 16) = F.reads i
-  table : ∀ k < 23, ld8 m (TABLE + 8 * k) = P.at' k
+  table : ∀ k < MANY, ld8 m (TABLE + 8 * k) = P.at' k
   few : F.devs ≤ 4000 ∧ F.step ≤ 16384 ∧ F.high ≤ 65536
 theorem Home.move {F P m m'} (h : Home F P m) (e : ∀ i, Steady i → m' i = m i) : Home F P m' := by
   have g : ∀ a x, ld8 m a = x → a + 8 ≤ Code.W ∨ (V + 16 ≤ a ∧ a + 8 ≤ V + 96) ∨ (V + 112 ≤ a ∧ a + 8 ≤ V + 144) ∨ V + 4096 ≤ a → ld8 m' a = x := fun a x h q => by

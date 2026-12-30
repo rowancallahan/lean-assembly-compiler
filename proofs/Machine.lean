@@ -170,6 +170,6 @@ inductive Leads (F : Firm) (P : Progs) (Good : List Screen → Prop) (Q : World 
   | back {l c s t r n} : c.reg r = place n → isPlace n → Leads F P Good Q ⟨behind n, c, s, t⟩ → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩
   | gate {l c s t r n} : c.reg r = F.gate → c.reg 15 = place n → isPlace n → (c.reg 0 = F.fn 96 → Good (s :: t)) → Asks F c →
       (∀ c' s', Reply F c s (if c.reg 0 = F.fn 96 then s :: t else t).length c' s' → Leads F P Good Q ⟨behind n, c', s', if c.reg 0 = F.fn 96 then s :: t else t⟩) → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩
-  | run {l c s t r n o k} : k < 23 → c.reg r = P.at' k → n ≤ 1048576 → c.reg 7 = UInt64.ofNat Code.W → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat WORK → c.reg 4 = UInt64.ofNat TOP → c.reg 8 = UInt64.ofNat o →
+  | run {l c s t r n o k} : k < MANY → c.reg r = P.at' k → n ≤ 1048576 → c.reg 7 = UInt64.ofNat Code.W → c.reg 6 = UInt64.ofNat n → c.reg 2 = UInt64.ofNat WORK → c.reg 4 = UInt64.ofNat TOP → c.reg 8 = UInt64.ofNat o →
       o = Code.W + 0x200000 ∨ o = REC → c.reg 15 = place Code.back → (∀ c', Ran P k n o c c' → Leads F P Good Q ⟨behind Code.back, c', s, t⟩) → Leads F P Good Q ⟨.jr r :: l, c, s, t⟩
 end Asm

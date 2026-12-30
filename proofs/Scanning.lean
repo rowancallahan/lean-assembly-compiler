@@ -127,9 +127,9 @@ theorem one_device (A : F.Apart) {font i c s t} (h11 : c.reg 11 = UInt64.ofNat V
   apply does; unfold s107b; walk [h11, hz, hl, a, g, d]
   refine ⟨fun _ => ?_, by omega⟩
   have no : F.fn 152 ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 108 rfl rfl (by decide +kernel) no (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c1 s1 R => ?_
-  obtain ⟨m1, e, R1⟩ := R.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
-  have ok : F.able → c1.reg 0 = 0 := fun y => R.able y (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147492096 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) (.inr (.inl rfl))
+  refine call 108 rfl rfl (by decide +kernel) no (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147493888 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) fun c1 s1 R => ?_
+  obtain ⟨m1, e, R1⟩ := R.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147493888 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)
+  have ok : F.able → c1.reg 0 = 0 := fun y => R.able y (.open' i (V + 160) rfl hi (by show F.w8 _ = _; simp) (by show (2147493888 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) K.know.load.disks (by show (2200961184 : UInt64) + F.add = _; unfold Firm.real; nums; rfl) (by decide)) (.inr (.inl rfl))
   subst e; unfold But at m1; nums at m1 R1
   have K1 : Rows F P font i c1.mem := K.but (fun x h => m1 x (by nums at h; omega)) (by omega)
   rw [at_108]; apply does; unfold s108

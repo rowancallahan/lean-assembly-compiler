@@ -10,8 +10,7 @@ def rest1 (D : Disk) (inp : Option Text) (c : Command) : Except Text (UInt8 × T
   | .ok R => if fits c.tool inp R.2 then .ok R else .error (c.tool ++ sayBig)
 theorem number_sort (n : Text) : number n = 5 ↔ n = txt "sort" := by
   constructor
-  · intro h; have hm := ((lookup_eq n).2 (by rw [h]; decide)).1; simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] at h ⊢ <;> revert h <;> decide +kernel
+  · intro h; exact (by decide +kernel : ∀ t ∈ names, number t = 5 → t = txt "sort") n ((lookup_eq n).2 (by rw [h]; decide)).1 h
   · intro h; rw [h]; decide +kernel
 /-- only `sort` looks at its input -/
 theorem fits_eq (n : Text) (inp : Option Text) (out i : Text) (k : UInt64) (hk : number n = k) (h : k ≠ 5 ∨ i = inp.getD []) : fits n inp out = (out.length ≤ limit ∧ ¬(k = 5 ∧ 100000 < i.count 10)) := by

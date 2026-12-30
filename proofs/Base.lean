@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import ProgramDrive
+import Many
 /-! # The base: what it does with the records of nano/drive.lean, as Lean definitions. That the machine code of start/base.lean does this is proved in Turns.lean and code/. -/
 namespace Base
 /-- the memory of the base: 32 MiB, a byte at each place -/
@@ -31,7 +32,7 @@ def obey (O : Outside) (s : State) (r : List UInt8) : Next :=
   else if k = 1 then if (a + c ≤ size ∧ b + c ≤ size) ∧ (a + c ≤ b ∨ b + c ≤ a) then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
   else if k = 2 then if a + 8 ≤ size then .go { s with mem := write s.mem a ((r.drop 4).take 8) } else .stop
   else if k = 3 then
-    if b ≤ 1048576 ∧ a < 23 then
+    if b ≤ 1048576 ∧ a < MANY then
       if a = 15 then match O.program 15 (slice s.mem 0 b) with | some (x :: l) => .again s (x :: l) | _ => .stop
       else match O.program a (slice s.mem 0 b) with
         | none => .go { s with mem := cell (cell s.mem 0 1) 1 0 }
@@ -139,7 +140,7 @@ theorem run_drive {O n s b r l out} (h1 : low b ≤ 1048576) (p : O.program 15 (
   rw [obeys, (take_rcd ..).1, (take_rcd ..).2, obey, n1, n2, n4, if_neg (by rw [rcd_len]; decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos ⟨h1, by decide⟩, if_pos (by decide), p]; cases l with | nil => exact absurd rfl hl | cons x l => rfl
 /-- what a program leaves: the cells 0, it gave up, and 1, how long its output is; and the output -/
 def after (w : Mem) : Option (List UInt8) → Mem | none => cell (cell w 0 1) 1 0 | some l => cell (cell (write w OUT l) 0 0) 1 l.length
-theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h23 : low a < 23) (h1 : low b ≤ 1048576) (h : Comes O n s (rcd 3 a b 0 ++ r) out) :
+theorem run_run {O n s a b r out} (ha : low a ≠ 15) (h23 : low a < MANY) (h1 : low b ≤ 1048576) (h : Comes O n s (rcd 3 a b 0 ++ r) out) :
     Comes O (n - 1) { s with mem := after s.mem (O.program (low a) (slice s.mem 0 (low b))) } r out := by
   obtain ⟨n1, n2, _, n4⟩ := rcd_nat 3 a b 0
   refine h.next fun k => ?_

@@ -208,17 +208,17 @@ theorem from_loop {S : Display} {devs : List Device} {w0 : Mem} (A : F.Apart) (R
 def Meant (src : Nat → List UInt8) (comp : Nat → Alloc.CompiledA) : Prop :=
   ∀ k, (h : k < shelf.length) → (∀ x l, semOf (src k) (comp k) x = some l → l = shelf[k].m x) ∧ AnswersIf (src k) (comp k) shelf[k].ok
 theorem ours {code} (hP : Programs P src comp code) (M : Meant src comp) : Ours (outside F P) := by
-  have e : ∀ k < 23, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
+  have e : ∀ k < MANY, ∀ x, (outside F P).program k x = semOf (src k) (comp k) x := fun k h x => by show P.sem k x = _; rw [hP.sem k h]
   have g : ∀ k, (h : k < shelf.length) → ∀ x l, (outside F P).program k x = some l → l = shelf[k].m x := fun k h x l q => (M k h).1 x l (by rw [← e k h]; exact q)
   have a : ∀ k, (h : k < shelf.length) → ∀ x : List UInt8, x.length ≤ 1048576 → shelf[k].ok x → (outside F P).program k x ≠ none := fun k h x hx o => by rw [e k h]; exact (M k h).2 (hP.made k h) x hx o
-  have w : ∀ {k}, k < 23 → k < shelf.length := fun h => h
+  have w : ∀ {k}, k < MANY → k < shelf.length := fun h => h
   refine ⟨fun x hx => by
       cases h : (outside F P).program 15 x with
       | none => exact absurd h (a 15 (w (by decide)) x hx trivial)
       | some l => rw [g 15 (w (by decide)) x l h]; rfl, fun k x l h => ?_, g 0 (w (by decide)), g 8 (w (by decide)), g 9 (w (by decide)), g 10 (w (by decide)), g 11 (w (by decide)), g 12 (w (by decide)), g 13 (w (by decide)), g 14 (w (by decide)), g 16 (w (by decide)),
     a 0 (w (by decide)), a 9 (w (by decide)), fun x hx => a 16 (w (by decide)) x hx trivial, fun x hx => a 8 (w (by decide)) x hx trivial, fun x hx => a 10 (w (by decide)) x hx trivial, fun x hx => a 11 (w (by decide)) x (Nat.le_trans hx (by decide)) hx,
     fun x hx => a 13 (w (by decide)) x hx trivial, fun x hx => a 12 (w (by decide)) x hx trivial, a 14 (w (by decide)), fun k x k1 k13 hx => ?_⟩
-  · by_cases hk : k < 23
+  · by_cases hk : k < MANY
     · exact semOf_short (hP.made k hk) (by rw [← e k hk]; exact h)
     · rw [show (outside F P).program k x = none from hP.none k (by omega) x] at h; cases h
   · obtain ⟨hp, t1, t2⟩ := tools k k1 k13

@@ -136,7 +136,7 @@ structure Asked (r : Option (List UInt8)) (q : List UInt8) (p k t c' : UInt64) (
   tables : c 22 = t
   prog : c 23 = p
   que : slice w QUE q.length = q
-theorem ask_ok {O n s c x out q} (R : Ours O) (p k t ca : UInt64) (hp : low p ≠ 15) (hp' : low p < 23) (H : Holds s.mem c) (S : Sees x c) (hq : slice s.mem QUE q.length = q) (hl : q.length < 2097152) (hr : Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out) :
+theorem ask_ok {O n s c x out q} (R : Ours O) (p k t ca : UInt64) (hp : low p ≠ 15) (hp' : low p < MANY) (H : Holds s.mem c) (S : Sees x c) (hq : slice s.mem QUE q.length = q) (hl : q.length < 2097152) (hr : Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out) :
     if c 11 < ca ∨ 1048576 < q.length then Comes O n s (Drive.fail x ca []) out else
       ∃ m < n, ∃ s1 c1, Goes O m out s1 c1 (slice s1.mem OUT 8) ∧ s1.drawn = s.drawn ∧ Asked (O.program (low p) q) q p (k + 1) t (ca + k * k + 90 * t * k) s1.mem c1 ∧ (∀ i, 4194304 ≤ i → i < CELLS ∨ CELLS + 384 ≤ i → s1.mem i = s.mem i) ∧
         (∀ i, i ∉ [0, 1, 4, 10, 20, 21, 22, 23] → c1 i = c i) := by
@@ -412,7 +412,7 @@ theorem rounds_ok {O L M st cmd lim v out p} (K : L.Ok) (R : Ours O) (T : Steady
     (hcmd : 0 < cmd.toNat ∧ cmd.toNat < 2 ^ 55) (hp : p = 8 ∨ p = 10) (f : Nat) : ∀ {n s c x q k t ca C}, Holds s.mem c → Reads L M s.drawn st cmd lim v C s.mem c → Sees x c → c 2 = 0 → slice s.mem QUE q.length = q → q.length < 2097152 → 1048576 < q.length + 516 * f →
       Comes O n s (Drive.ask x p (UInt64.ofNat q.length) k t ca []) out → Rounded O L M st cmd lim v n out s c (rounds O M lim v p f q k t ca C) := by
   have hp15 : low p ≠ 15 := by rcases hp with rfl | rfl <;> decide
-  have hp23 : low p < 23 := by rcases hp with rfl | rfl <;> decide
+  have hp23 : low p < MANY := by rcases hp with rfl | rfl <;> decide
   induction f with
   | zero =>
     intro n s c x q k t ca C H Rd S h2 hq hl hf hr

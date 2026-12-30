@@ -20,5 +20,23 @@ The theorems say that the programs do what these definitions say. Whether that i
 | `sort` | `sort.lean` there | 13 |
 | `strings` | `strings.lean` there | 15 |
 | `wc` | `wc.lean` there | 19 |
+| `asa` | `asa.lean` there | 10 |
+| `basename` | `basename.lean` there | 11 |
+| `cal` | `cal.lean` there | 23 |
+| `cksum` | `cksum.lean` there | 15 |
+| `cut` | `cut.lean` there | 36 |
+| `dd` | `dd.lean` there | 17 |
+| `dirname` | `dirname.lean` there | 7 |
+| `expand` | `expand.lean` there | 14 |
+| `expr` | `expr.lean` there | 38 |
+| `fold` | `fold.lean` there | 22 |
+| `iconv` | `iconv.lean` there | 8 |
+| `nl` | `nl.lean` there | 17 |
+| `od` | `od.lean` there | 41 |
+| `test` | `test.lean` there | 24 |
+| `unexpand` | `unexpand.lean` there | 29 |
+| `uniq` | `uniq.lean` there | 13 |
+| `uuencode` | `uuencode.lean` there | 6 |
+| `true`, `false` | `true.lean`, `false.lean` there | 1 |
 | lines, options and numbers, which the tools share | the definitions in `Text.lean`, `Opts.lean`, `Num.lean`, `Number.lean`, `Skip.lean`, `Print.lean`, `Sort.lean` there | |
 | the letters | `fonts.py` makes them from nano's font files | |

@@ -203,11 +203,11 @@ def open' (x : List UInt8) (n : UInt64) (o : List UInt8) : List UInt8 :=
   let q := cp x (oUT x + 9) (pTH x) n (ce x 32 (b4 x 389) (ce x 9 (g x 9 + 1) (ce x 10 0 (ce x 11 1000000000 o))));
   if 254 < n || 900000 < b4 x 389 then halt x q else
   if 1 < n && rd x (392 + n) == 47 && rd x (391 + n) == 47 then look x (n - 1) 1 1048576 (tXT x) q else look x n 0 (b4 x 389) (eVE x + 1) q
--- `step` wants a tool: its number, and its input, of n bytes. The tools 8 to 13 are the programs 17 to 22
+-- `step` wants a tool: its number, and its input, of n bytes. The tools from 8 on are the programs from 17 on. Whether there is one is for the base to say
 def start (x : List UInt8) (n : UInt64) (o : List UInt8) : List UInt8 :=
   let t := rd x 389;
   let q := ce x 8 n (ce x 41 t (cp x (oUT x + 6) (eVE x) n o));
-  if t == 0 || 13 < t || 1048576 < n then halt x q else if t == 5 then nxt x 5 (eVE x + 1) 60000 (ce x 30 1 (ce x 40 0 q)) else tool x t n q
+  if t == 0 || 246 < t || 1048576 < n then halt x q else if t == 5 then nxt x 5 (eVE x + 1) 60000 (ce x 30 1 (ce x 40 0 q)) else tool x t n q
 -- `step` has answered: a byte, what is wanted; 4 bytes, the length of what belongs to it; that; its state
 def wants (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := rd x 384;

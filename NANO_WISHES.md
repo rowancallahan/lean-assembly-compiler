@@ -128,3 +128,13 @@ Memory is the proved bound for every input (`work_memory`); 16777216 of it is on
 Of the proofs two files needed a change: `code/Reads.lean`, because nano's reader has one stage more and wants a text to begin with a declaration; `code/Sem86.lean`, because `ev_sem` has a new condition (`κC < 2 ^ 64`).
 
 What stays: text constants (`help`, `cmp`, `du`, the messages of `step`), the counter as an argument, input up to 1 MiB, bounds at each sum.
+
+## Nineteen of nano's own tools on the screen (cdec48c6)
+| wish | smallest example | what happened |
+|---|---|---|
+| the proof tool must not take words away | `structure Chr where`, `  c : UInt64`, `  to : UInt64` | `tr` compiles, but in `check` mode its text is not read: `unexpected token 'to'`. `Nano/Base/Enum.lean` has a tactic with `" to "` in its syntax, and with this every `to` is a keyword where it is imported. So `tr` is not here yet |
+| `check` in less memory | `od` (32 KB of code), `cut` (28 KB) | with the text as a proof they need more than the 12 GB that `prove.sh` allows, where two run at a time; with `NANO_TEXT=skip` and our own reader of the text (`code/Reads.lean`) both pass, `od` in 147 s |
+| a tool's proof should also hold in a namespace | `_root_.one` in `proofs/test.lean`, and `theorem IsAt.one` in it, used as `h.one` | all tools stand in one Lean file here, each in its own namespace, because their names are the same (`m`, `spec`, `go`); `spec/tools.sh` changes these two names |
+| the capacity of lists by itself | any of the nineteen | the table for `Keep.lean` follows from the heads of the functions: `code/room.py` writes it, without a person, for all but the ones with buffers. So nano could prove by itself: "if the output is short enough, no list on the way was too long" |
+| nothing is thrown away before the end | `go` in `tools/printf.lean`: a wrong number after some rounds gives `put [] 1` | what was written so far is gone, so its length is not bounded by the output: `printf 'xxx..%d' 1 2 3 .. z` grows with the square of the input and answers with one byte. For the capacity of lists the words need a bound, which the screen has (a line of 200 bytes) but nano's theorem does not know. So `printf` waits for the shell, and so does `tr`: a set like `[:alpha:][:alpha:]..` makes 256 numbers of 9 bytes |
+| a theorem that says which output | `tsort` | several orders are right, and the theorem says that the output is one of them. The specification of the screen is a function, so `tsort` waits too |

@@ -136,14 +136,14 @@ theorem look_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.
 def Due (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ ¬ OfFiles c.tool ∧ c.tool ≠ txt "echo" ∧ c.cmd.args ≠ []
 instance (f : Bool) (c : ICmd) : Decidable (Due f c) := inferInstanceAs (Decidable (_ ∧ _))
 /-- it comes first, wants an input and has none: it stands for two commands -/
-def Begins (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ (c.tool = txt "du" ∨ c.tool = txt "help")
+def Begins (first : Bool) (c : ICmd) : Prop := first = true ∧ c.cmd.file = none ∧ (c.tool = txt "du" ∨ c.tool ∈ alone)
 instance (f : Bool) (c : ICmd) : Decidable (Begins f c) := inferInstanceAs (Decidable (_ ∧ _))
 theorem begins_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) :
-    (k == 0 && decide (11 < number c.tool) && rd x (seek (len' x) x 2 (after x a)) != 2) = decide (Begins o.isNone c) := by
+    (k == 0 && decide (11 < number c.tool) && decide (number c.tool < 21) && rd x (seek (len' x) x 2 (after x a)) != 2) = decide (Begins o.isNone c) := by
   have h1 := (look_eq h c is hl ok).1
   have h4 : k = 0 ↔ o.isNone = true := by rw [hi.flag]; cases o <;> simp
   rw [Bool.eq_iff_iff]; simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, decide_eq_true_eq]
-  rw [h4, ne_eq (rd x _), h1, number_late]
+  rw [h4, ne_eq (rd x _), h1, and_assoc (a := o.isNone = true), number_late]
   constructor
   · rintro ⟨⟨q1, q2⟩, q4⟩; exact ⟨q1, Classical.not_not.1 q4, q2⟩
   · rintro ⟨q1, q4, q2⟩; exact ⟨⟨q1, q2⟩, fun z => z q4⟩
@@ -423,7 +423,7 @@ theorem item_whole {x p z k t its cs} (h : Seg x p z (k :: t ++ back its cs)) (h
   obtain ⟨h1, _, _, _⟩ := item_step h hz ht
   obtain ⟨q, g1, g2⟩ := Seg.append (a := k :: t) h
   have := g1.cons.2.2.1; rw [Seg.end_unique h1 this]; exact g1
-theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 15) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
+theorem dirs_eq (w9 : UInt64) (tl : Text) (hw : (w9 == 255) = decide (tl = txt "find")) (its : List (Bool × Text)) : ∀ (n : Nat) (x : List UInt8) (p z : UInt64) (cs : List ICmd) (o : List UInt8), Seg x p z (back its cs) → rd x z = 0 → Its its → its.length ≤ n → dirs n x w9 p o = o ++ encItems (its.map (slash1 tl)) := by
   induction its with
   | nil =>
     intro n x p z cs o h hz _ _
@@ -549,14 +549,14 @@ theorem named2_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : 
 def beginI : List ICmd → List ICmd
   | [] => []
   | c :: l => if c.cmd.file = none ∧ c.tool = txt "du" then ⟨txt "find", c.items⟩ :: ⟨c.tool, []⟩ :: l
-    else if c.cmd.file = none ∧ c.tool = txt "help" then ⟨txt "echo", []⟩ :: c :: l else c :: l
+    else if c.cmd.file = none ∧ c.tool ∈ alone then ⟨txt "echo", []⟩ :: c :: l else c :: l
 /-- **`du` and `help`** without an input get their first command, and then it goes on -/
 theorem begin_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t.line = tapeOf (c :: is)) (ok : Ok c) {o : Option Text} {i e k : UInt64} (hi : Inp x o i e k) (q : Begins o.isNone c) :
     cmd x s a d b i e g k = output 4 [] { t with line := tapeOf (beginI (c :: is)) } := by
   have F := first_eq h c is hl ok.tool
   have hz := h.line0
   have fuel := fuel_items F.items
-  have hls : ¬ Lists c.tool := by rcases q.2.2 with q | q <;> rw [q] <;> decide
+  have hls : ¬ Lists c.tool := by rcases q.2.2 with q | q; rw [q]; decide; exact (by decide +kernel : ∀ t ∈ alone, ¬ Lists t) _ q
   have hno : tool x (a + 1) = number c.tool := tool_eq F.tool ok.tool F.small hls
   obtain ⟨d1, _⟩ := dd_sub h
   unfold cmd; simp only [hno]
@@ -576,6 +576,7 @@ theorem begin_eq (h : Here x ev t s a d b g) (c : ICmd) (is : List ICmd) (hl : t
     simp [put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "find" = [102, 105, 110, 100] by decide, show txt "du" = [100, 117] by decide]
   · have whole := h.line.of_eq hl
     rw [← d1] at whole
-    rw [y, if_neg (by decide), copy_all whole, beginI, if_neg (fun z => absurd (y.symm.trans z.2) (by decide)), if_pos ⟨q.2.1, y⟩]
+    have y2 : ¬ number c.tool = 12 ∧ c.tool ≠ txt "du" := (by decide +kernel : ∀ t ∈ alone, ¬ number t = 12 ∧ t ≠ txt "du") _ y
+    rw [if_neg (by simpa using y2.1), copy_all whole, beginI, if_neg (fun z => y2.2 z.2), if_pos ⟨q.2.1, y⟩]
     simp [put, output, St.bytes, tapeOf, ICmd.enc, encItems, show txt "echo" = [101, 99, 104, 111] by decide]
 end Step

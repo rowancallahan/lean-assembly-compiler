@@ -64,11 +64,11 @@ Later, if the marks are in the way: a command `plain` that hides them, with a ba
 6. Then the C, piece by piece. Done: there is none left but in the tests.
 
 ## Theorem 6, how far it is
-`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cdec48c6) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 23 programs, `on_x86`:
+`code/run.sh` applies nano's proof tool (`Testing/trialexport`, at nano's commit cdec48c6) to the text of each program, `code/x86.sh` joins the result with nano's theorem about its compiler for x86-64 on Kraken's model. Proved for all 42 programs in the image, `on_x86`:
 
 > If nano's compiler for x86-64 gives `code` for this text, and `code` is started as described with enough memory, it ends with exactly what our Lean function gives for the input.
 
 Missing:
 1. That the bytes in the `.efi` file are this `code`, as a theorem. For a text above about 1000 bytes the kernel cannot run the compiler. `ASSUMPTIONS.md` says how it was tested.
-2. Capacity: that no list gets longer than 2^21 bytes is proved for all 23 programs, for `hex`, `strings`, `grep`, `sort`, `step` and `pixels` under the condition that the output does not (and `sort` has at most 100000 lines). `step` and `pixels` meet it in every session (`never_too_long`, `show_ok`); for the four tools `ASSUMPTIONS.md` says what happens if they do not.
+2. Capacity: that no list gets longer than 2^21 bytes is proved for all 42 programs in the image, for the tools (not `cat`, `echo`, `cmp`, `du`, `head`, `tail`, `wc`, `sha256sum`), `step` and `pixels` under the condition that the output does not (and `sort` has at most 100000 lines). `step` and `pixels` meet it in every session (`never_too_long`, `show_ok`); for the tools `ASSUMPTIONS.md` says what happens if they do not.
 3. That the code is started as described. For `start/base.lean` it is proved from its bytes (`called`, `code/Calls86.lean`), and with it the whole way from the first instruction to the screen: `trusted_screen`, `code/Image.lean`; and that the machine does not stop by itself, but comes to the next wait for a key after each one: `goes_on`, there. What is left there is assembly of about 120 lines and the firmware: `ASSUMPTIONS.md`.

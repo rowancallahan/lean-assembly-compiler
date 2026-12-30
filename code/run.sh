@@ -14,11 +14,11 @@ own() { lean --tstack=400000 -DmaxRecDepth=100000 -o $1.olean $1.lean > $1.log 2
 cp "$H"/{Same,Space,Grow,Keep,Reads}.lean "$L"/Program{Step,Pixels,Path,List,Fat,Dir,Once,Tree,Drive,Swap,Hex,Sha256sum,Cmp,Du,Help,Parse}.lean "$L"/{Chains,Lengths}.lean "$D/"; cd "$D"; for f in Same Space Grow Keep Reads Tools ProgramFat ProgramStep ProgramPixels ProgramPath ProgramList ProgramDir ProgramOnce ProgramTree ProgramDrive ProgramSwap ProgramHex ProgramSha256sum ProgramCmp ProgramDu ProgramHelp ProgramParse Chains Lengths; do own $f; done; cd "$H"
 one() { set -euo pipefail; p=$1; s=$(date +%s); mkdir -p "$D/$p.d"
   case $p in list) N=Entries I=Lengths;; tree) N=Tree I=Lengths;; step|pixels|path|dir|fat|once|drive|swap|parse) N=${p^} I=Program${p^};; hex|sha256sum|cmp|du|help) N=Tool.$p I=Program${p^};; *) N=Tool.$p I=Tools;; esac
-  k=$("$H/key.py" "$D" "$O/w/$p.lean" $I "$(git -C "$G" rev-parse HEAD)" "$H/run.sh" "$H/opt.txt" $(ls "$H/${p}_room.txt" 2> /dev/null)); if [ -z "${FULL:-}" ] && [ -s "$D/$p.d/End_$p.olean" ] && [ "$(cat "$D/$p.key" 2> /dev/null)" = "$k" ]; then echo "ok   $p: proved before, nothing has changed"; exit 0; fi; rm -f "$D/$p.key"
-  if [ $p = step ] || [ $p = drive ] || [ $p = parse ]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
+  k=$("$H/key.py" "$D" "$O/w/$p.lean" $I "$(git -C "$G" rev-parse HEAD)" "$H/run.sh" "$H/opt.txt" $(ls "$D/room/${p}_room.txt" 2> /dev/null)); if [ -z "${FULL:-}" ] && [ -s "$D/$p.d/End_$p.olean" ] && [ "$(cat "$D/$p.key" 2> /dev/null)" = "$k" ]; then echo "ok   $p: proved before, nothing has changed"; exit 0; fi; rm -f "$D/$p.key"
+  if [[ " step drive parse cut od help " = *" $p "* ]]; then export NANO_TEXT=skip; S="_if_read NanoUser.nano.reads" T=Text; else S= T=P; fi
   SECS=1500 "$G/prove.sh" check "$O/w/$p.lean" "$D/$p.d" > "$D/$p.log" 2>&1 || { grep -a "error\|FAIL\|PANIC" "$D/$p.log" | head -5; echo "BAD  $p"; exit 1; }
   if [ $T = Text ]; then printf 'import P_%s\nimport Reads\ntext_is_read NanoUser.nano "%s"\n' $p "$O/w/$p.lean" > "$D/$p.d/Text_$p.lean"; (cd "$D/$p.d"; LEAN_PATH=$LEAN_PATH:. lean --tstack=400000 -DmaxRecDepth=100000 -DmaxHeartbeats=0 -DElab.async=false -o Text_$p.olean Text_$p.lean) || { echo "BAD  $p: its text"; exit 1; }; fi
-  E=$([ ! -f "$H/${p}_room.txt" ] || sed -n 's/.*_fits .*(out : \(.*\)) : .*NoCap.*/\1/p' "$H/${p}_room.txt" | sed "s/) (few : .*//; s/\bx\b/input/g; s/(\([A-Za-z]*\.\)*m input)/($N.m input)/"); W= w=; [ -z "$E" ] || { W="(out : $E) " w=" out"; }; [ $p != sort ] || { W="$W(few : (input.drop 1).count 10 ≤ 100000) " w="$w few"; }
+  E=$([ ! -f "$D/room/${p}_room.txt" ] || sed -n 's/.*_fits .*(out : \(.*\)) : .*NoCap.*/\1/p' "$D/room/${p}_room.txt" | sed "s/) (few : .*//; s/\bx\b/input/g; s/(\([A-Za-z]*\.\)*m input)/($N.m input)/"); W= w=; [ -z "$E" ] || { W="(out : $E) " w=" out"; }; [ $p != sort ] || { W="$W(few : (input.drop 1).count 10 ≤ 100000) " w="$w few"; }
   echo $N > "$D/$p.d/name"; cat > "$D/$p.lean" <<X
 import $I
 import ${T}_$p
@@ -34,7 +34,7 @@ theorem code_computes : Trial.CodeComputesLoaded NanoUser.nano.src $N.m := NanoU
 text_is NanoUser.nano.src "$O/w/$p.lean"
 #print axioms code_computes
 work_memory_of NanoUser.nano
-$([ ! -f "$H/${p}_room.txt" ] || { tail -n +2 "$H/${p}_room.txt"; cat <<Y
+$([ ! -f "$D/room/${p}_room.txt" ] || { tail -n +2 "$D/room/${p}_room.txt"; cat <<Y
 open ExprSpec NanoMain Proven.Top Proven.Top.Alloc in
 /-- **$p, with no condition on lists but \`out\`, if there is one, and for \`sort\` that it has at most 100000 lines, and with a number for the memory.** \`space\`: the compiler reports nano's work bound, as nano's own do. -/
 theorem runs (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (correct : CompileCorrectLoaded machine executable writable compile)
@@ -47,9 +47,11 @@ Y
 })
 X
   cd "$D"; LEAN_PATH=$LEAN_PATH:$D/$p.d lean --tstack=400000 -DmaxRecDepth=100000 -o "$D/$p.d/End_$p.olean" $p.lean > "$D/$p.out" 2>&1 || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
-  [ ! -f "$H/${p}_room.txt" ] || grep -qx "'runs' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
+  [ ! -f "$D/room/${p}_room.txt" ] || grep -qx "'runs' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   grep -qx "'code_computes' depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$D/$p.out" || { head -c 900 "$D/$p.out"; echo "BAD  $p"; exit 1; }
   echo "$k" > "$D/$p.key"
-  echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$H/${p}_room.txt" ] || echo ", no list gets over the limit${E:+ if $E}") [$(($(date +%s) - s)) s]"; }
+  echo "ok   $p: code computes $N.m$(sed -n 's/^\(.*: \)\?\(work memory: .*\)/, \2 for every input/p' "$D/$p.out")$([ ! -f "$D/room/${p}_room.txt" ] || echo ", no list gets over the limit${E:+ if $E}") [$(($(date +%s) - s)) s]"; }
 export -f one
+# the sizes of a program's lists: its own file here, or else room.py's, if it is in Shelf.lean
+rm -rf "$D/room"; mkdir "$D/room"; cp "$H"/*_room.txt "$D/room/"; sed -n 's/^  ⟨"\(.*\)", \([^ ]*\), .*/\1 \2/p' "$H/../proofs/Shelf.lean" | while read -r p m; do [ -f "$D/room/${p}_room.txt" ] || "$H/room.py" $p "$O/w/$p.lean" $m > "$D/room/${p}_room.txt"; done
 echo ${ONLY:-$(sed -n 's/^  ⟨"\(.*\)", .*/\1/p' "$H/../proofs/Shelf.lean") parse} | tr ' ' '\n' | xargs -P ${JOBS:-2} -I{} bash -c 'one {}'

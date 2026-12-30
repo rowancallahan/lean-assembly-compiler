@@ -368,7 +368,7 @@ theorem show_ok {O L g n s c v out old d a} (R : Ours O) (K : L.Ok) (G : Grid L 
       simp only [effect, Act.on, l0, l7, l9, lF, lN, lf, lz, l7f, l7z, sf, sg, hw3, q3]; rfl
     have fine : allFine O (s.mem, c) [.pk 0 hd8, .cp (0x1340000 + 2) 7 f, .cp 0x1360000 (7 + f) z, .prog 9 (7 + f + z), .ce 38 e, .ce 30 y, .ce 40 m] :=
       ⟨⟨.inr (by rw [l0]; decide), by show low 0 + 8 ≤ _; decide⟩, ⟨.inr (by rw [l7, lf]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lF, l7, lf]; simp only [FONT, size]; omega⟩,
-        ⟨.inr (by rw [l7f, lz]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lN, l7f, lz]; simp only [NEW, size]; omega⟩, ⟨by show low 9 ≠ 15 ∧ low 9 < 23; rw [l9]; decide, by show low _ ≤ _; rw [l7z]; omega⟩,
+        ⟨.inr (by rw [l7f, lz]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lN, l7f, lz]; simp only [NEW, size]; omega⟩, ⟨by show low 9 ≠ 15 ∧ low 9 < MANY; rw [l9]; decide, by show low _ ≤ _; rw [l7z]; omega⟩,
         ⟨by show UInt64.toNat 38 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 30 < 48; decide, trivial⟩, ⟨by show UInt64.toNat 40 < 48; decide, trivial⟩, trivial⟩
     obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R _ H fine (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
     rw [ef] at g1 g3; dsimp only at g1 g3
@@ -422,7 +422,7 @@ theorem around_ok {O n s c v out l y m e} (R : Ours O) (hr : Goes O n out s c v)
   have ef : effect O (s.mem, c) [.cp 0x200000 0 (c 1), .prog 16 (c 1)] = (after (write s.mem 0 l) (O.program 16 l), ran c (O.program 16 l)) := by
     rw [act2, Act.on, Act.on, l0, lO, l1, l16, A.out]; dsimp only; rw [show slice (write s.mem 0 l) 0 l.length = l from slice_write ..]
   obtain ⟨k, hk, s1, g1, g3, g4⟩ := run_part (d := s.drawn) R [.cp 0x200000 0 (c 1), .prog 16 (c 1)] H
-    ⟨⟨.inr (by rw [l0, l1]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lO, l0, l1]; simp only [OUT, size]; omega⟩, ⟨by show low 16 ≠ 15 ∧ low 16 < 23; rw [l16]; decide, by show low _ ≤ _; rw [l1]; exact hl⟩, trivial⟩ (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
+    ⟨⟨.inr (by rw [l0, l1]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lO, l0, l1]; simp only [OUT, size]; omega⟩, ⟨by show low 16 ≠ 15 ∧ low 16 < MANY; rw [l16]; decide, by show low _ ≤ _; rw [l1]; exact hl⟩, trivial⟩ (seen c v) _ 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   rw [ef] at g1 g3; dsimp only at g1 g3
   have sh := R.short 16 l
   have never := R.swap' l hl

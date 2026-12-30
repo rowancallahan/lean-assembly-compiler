@@ -55,7 +55,7 @@ theorem round {Good : List Screen → Prop} {Q : World → Prop} (A : F.Apart) {
     · unfold obey; dsimp only; rw [if_neg l16, if_neg (by omega), if_neg (by omega), if_pos q]
       rcases h with h | ⟨h, e⟩
       · rw [if_neg h]
-      · by_cases b : nat4 (r.take 16) 4 ≤ 1048576 ∧ nat4 (r.take 16) 0 < 23
+      · by_cases b : nat4 (r.take 16) 4 ≤ 1048576 ∧ nat4 (r.take 16) 0 < MANY
         · rw [if_pos b, if_pos h]; show (match P.sem _ _ with | some (x :: l) => _ | _ => _) = _
           split
           · rename_i x l z; exact absurd z (e x l)

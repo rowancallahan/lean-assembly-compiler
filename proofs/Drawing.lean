@@ -23,7 +23,7 @@ theorem drew_next {w z y M sc0 sc j} (h : Drew w z y M sc0 sc j) (hz : z ≤ w) 
     · rw [if_pos c, if_pos (by omega)]
     · rw [if_neg c, if_neg (by omega)]
 theorem drew_all {d : List (Nat × Nat × List UInt8)} {z y n sc0 sc} {m : Mem} {a : Nat} (h : Drew (4 * F.step) z y (fun i => m (a + i)) sc0 sc n) (s : Shows F d sc0) : Shows F ((z, y, slice m a (n * z)) :: d) sc := by
-  intro Y X b hY hX e; rw [h Y X hX]; simp only [lit, slice_len] at e
+  intro Y X b hY hX e; rw [h Y X hX]; simp only [Base.lit, slice_len] at e
   have q : X < z → ((Y - y) * z + X < n * z ↔ Y - y < n) := fun hx => ⟨fun h => by
     apply Decidable.byContradiction; intro c; have := Nat.mul_le_mul_right z (show n ≤ Y - y by omega); omega,
     fun h => by have := Nat.mul_le_mul_right z (show Y - y + 1 ≤ n from h); rw [Nat.add_mul] at this; omega⟩

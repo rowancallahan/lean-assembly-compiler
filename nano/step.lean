@@ -141,7 +141,26 @@ def tool (x : List UInt8) (p : UInt64) : UInt64 :=
   if named 8 x p 0x64616568 == 1 then 4 else if named 8 x p 0x74726f73 == 1 then 5 else if named 8 x p 0x6377 == 1 then 6 else
   if named 8 x p 0x6c696174 == 1 then 7 else if named 8 x p 0x786568 == 1 then 8 else if rd x p == 115 && named 9 x (p + 1) 0x6d75733635326168 == 1 then 9 else
   if named 8 x p 0x73676e69727473 == 1 then 10 else if named 8 x p 0x706d63 == 1 then 11 else if named 8 x p 0x7564 == 1 then 12 else if named 8 x p 0x706c6568 == 1 then 13 else
-  if named 8 x p 0x736c == 1 then 14 else if named 8 x p 0x646e6966 == 1 then 15 else 0
+  if named 9 x p 0x656d616e65736162 == 1 then 14 else
+  if named 8 x p 0x6c6163 == 1 then 15 else
+  if named 8 x p 0x656d616e726964 == 1 then 16 else
+  if named 8 x p 0x72707865 == 1 then 17 else
+  if named 8 x p 0x65736c6166 == 1 then 18 else
+  if named 8 x p 0x74736574 == 1 then 19 else
+  if named 8 x p 0x65757274 == 1 then 20 else
+  if named 8 x p 0x617361 == 1 then 21 else
+  if named 8 x p 0x6d75736b63 == 1 then 22 else
+  if named 8 x p 0x747563 == 1 then 23 else
+  if named 8 x p 0x6464 == 1 then 24 else
+  if named 8 x p 0x646e61707865 == 1 then 25 else
+  if named 8 x p 0x646c6f66 == 1 then 26 else
+  if named 8 x p 0x766e6f6369 == 1 then 27 else
+  if named 8 x p 0x6c6e == 1 then 28 else
+  if named 8 x p 0x646f == 1 then 29 else
+  if named 9 x p 0x646e617078656e75 == 1 then 30 else
+  if named 8 x p 0x71696e75 == 1 then 31 else
+  if named 9 x p 0x65646f636e657575 == 1 then 32 else
+  if named 8 x p 0x736c == 1 then 254 else if named 8 x p 0x646e6966 == 1 then 255 else 0
 -- the words of `cat` and `cmp` are files
 def filed (t : UInt64) : UInt64 := if t == 1 || t == 11 then 1 else 0
 /- ---- the state: s where it begins, a the line or tape, d the statuses, b the text's length, g the rows of cells -/
@@ -203,7 +222,7 @@ def done (x : List UInt8) (s d i e g : UInt64) : List UInt8 :=
   let q := out (len' x) x c i e n (close x s g i e n);
   if d < t then pad x c p (drw (len' x) x c 5 d t t 7 (lit 8 x c 5 0 0x3a737574617473 (put (put q 0) 5))) else q
 -- `ls` and `find`: the words and files at p, a / behind each word that has none, and for `find`, t = 15, one more; and the command as one of `cat`, without words: of / or //
-def twice (x : List UInt8) (t : UInt64) (o : List UInt8) : List UInt8 := if t == 15 then put o 47 else o
+def twice (x : List UInt8) (t : UInt64) (o : List UInt8) : List UInt8 := if t == 255 then put o 47 else o
 def dirs : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, t, p, o => o
   | n + 1, x, t, p, o =>
@@ -230,8 +249,8 @@ def cmd (x : List UInt8) (s a d b i e g h : UInt64) : List UInt8 :=
   let n := after x a;
   let q := seek (len' x) x 1 n;
   let r := seek (len' x) x 2 n;
-  if 13 < t then ls x t s n d q else
-  if h == 0 && 11 < t && rd x r != 2 then begin x t s a n d else
+  if 253 < t then ls x t s n d q else
+  if h == 0 && 11 < t && t < 21 && rd x r != 2 then begin x t s a n d else
   if h == 0 && filed t == 0 && t != 2 && rd x r != 2 && rd x q == 1 then named2 x s a (final (len' x) x q) else
   if t == 0 then sayT x c (wide (len' x) x (a + 1) n 0) (lead x c (a + 1) n (fresh x s g [])) else
   if h == 0 && rd x r == 2 then file x s a b g r 900000 i i 3 else

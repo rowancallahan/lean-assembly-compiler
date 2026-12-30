@@ -164,7 +164,7 @@ theorem told_ok (l : List UInt8) : (told l).Ok := ⟨rfl, fun _ => rfl⟩
 def act (T : Nat → List UInt8 → Option Told) (M : Four) (a b c k : Nat) (p : List UInt8) : Option (Option (Four × Option (List UInt8))) :=
   if k = 1 then if (a + c ≤ Base.size ∧ b + c ≤ Base.size) ∧ (a + c ≤ b ∨ b + c ≤ a) then some (some (M.put b c fun i => M.get a c (a + (i - b)), none)) else none
   else if k = 2 then if a + 8 ≤ Base.size then some (some (M.put a 8 fun i => p.getD (i - a) 0, none)) else none
-  else if k = 3 then if b ≤ 1048576 ∧ a < 23 then (T a (slice (M.get 0 b) 0 b)).bind fun o =>
+  else if k = 3 then if b ≤ 1048576 ∧ a < MANY then (T a (slice (M.get 0 b) 0 b)).bind fun o =>
       if a = 15 then (match o.l with | [] => none | x :: l => some (some (M, some (x :: l))))
       else some (some (((M.put OUT o.n fun i => o.f (i - OUT)).put (CELLS + 8 * 0) 8 fun i => (eight 0).getD (i - (CELLS + 8 * 0)) 0).put (CELLS + 8 * 1) 8 fun i => (eight o.n).getD (i - (CELLS + 8 * 1)) 0, none)) else none
   else if k = 4 then if c ≤ 65536 ∧ a = 0 then some (some (M.put SEC c fun _ => 0, none)) else none
@@ -176,7 +176,7 @@ def obeyed (O : Outside) (s : State) (a b c k : Nat) (p : List UInt8) : Next :=
   if k = 1 then if (a + c ≤ Base.size ∧ b + c ≤ Base.size) ∧ (a + c ≤ b ∨ b + c ≤ a) then .go { s with mem := write s.mem b (slice s.mem a c) } else .stop
   else if k = 2 then if a + 8 ≤ Base.size then .go { s with mem := write s.mem a p } else .stop
   else if k = 3 then
-    if b ≤ 1048576 ∧ a < 23 then
+    if b ≤ 1048576 ∧ a < MANY then
       if a = 15 then match O.program 15 (slice s.mem 0 b) with | some (x :: l) => .again s (x :: l) | _ => .stop
       else match O.program a (slice s.mem 0 b) with
         | none => .go { s with mem := cell (cell s.mem 0 1) 1 0 }

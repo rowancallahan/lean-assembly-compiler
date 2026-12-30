@@ -6,12 +6,12 @@ namespace Bytes
 open Proven.Top Proven.Top.Alloc X86K Code Asm JT NanoMain ExprSpec
 /-- **the 23 programs in the memory**: `src k` is the text, `comp k` what nano's compiler makes of it, and its bytes lie at `P.at' k`, behind the base's own code and tables and before its memory -/
 structure Programs (P : Progs) (src : Nat → List UInt8) (comp : Nat → CompiledA) (code : UInt64 → Option UInt8) : Prop where
-  made : ∀ k < 23, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
-  sem : ∀ k < 23, P.sem k = semOf (src k) (comp k)
-  none : ∀ k, 23 ≤ k → ∀ x, P.sem k x = none
-  low : ∀ k < 23, FONTS + 0x11000 ≤ (P.at' k).toNat ∧ (P.at' k).toNat % 4 = 0
-  high : ∀ k < 23, (P.at' k).toNat + (comp k).code.length ≤ Code.W
-  bytes : ∀ k < 23, ∀ i (h : i < (comp k).code.length), code (P.at' k + i.toUInt64) = some (comp k).code[i]
+  made : ∀ k < MANY, compileNanoX86 (SrcC.mk (src k)) = some (comp k)
+  sem : ∀ k < MANY, P.sem k = semOf (src k) (comp k)
+  none : ∀ k, MANY ≤ k → ∀ x, P.sem k x = none
+  low : ∀ k < MANY, FONTS + 0x11000 ≤ (P.at' k).toNat ∧ (P.at' k).toNat % 4 = 0
+  high : ∀ k < MANY, (P.at' k).toNat + (comp k).code.length ≤ Code.W
+  bytes : ∀ k < MANY, ∀ i (h : i < (comp k).code.length), code (P.at' k + i.toUInt64) = some (comp k).code[i]
 theorem parsed {src comp} (h : compileNanoX86 (SrcC.mk src) = some comp) : ∃ p, pOf src = some p := by
   unfold compileNanoX86 compileGen at h; split at h
   · rename_i hc
@@ -52,7 +52,7 @@ structure Called (c : Cpu) (n o : Nat) : Prop where
 theorem Called.own {c n o} (h : Called c n o) : ∀ a, (Code.W ≤ a ∧ a < Code.W + n) ∨ (o ≤ a ∧ a < o + 2097152) ∨ (WORK ≤ a ∧ a < WORK + (TOP - WORK)) → Own a := fun a q => by
   have := h.small; have := h.place; simp only [Own, canRead, TABLE, FONTS, Code.W, LIMIT, WORK, TOP, REC] at *; omega
 theorem place_nat : (place back).toNat = lab back := by unfold place; exact un _ (by have := back_low; simp only [START, TABLE] at this; exact Nat.lt_of_lt_of_le (by omega : lab Code.back < 0x80002000) (by decide))
-theorem started {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs P src comp s.code) (hk : k < 23) (r : ∀ k < 16, rg s.core.data k = c.reg k) (m : memOf s = c.mem) (pc : UInt64.ofBitVec s.core.pc.toBitVec = P.at' k) (C : Called c n o) :
+theorem started {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs P src comp s.code) (hk : k < MANY) (r : ∀ k < 16, rg s.core.data k = c.reg k) (m : memOf s = c.mem) (pc : UInt64.ofBitVec s.core.pc.toBitVec = P.at' k) (C : Called c n o) :
     let s0 := alone s (P.at' k).toNat (comp k).code.length
     StartCorrect x86K s0 (callOf n o) (comp k).code (Base.slice c.mem Code.W n) ∧ LoaderMaps (machine := x86K) X86Executable X86Writable s0 (callOf n o) (comp k).code := by
   intro s0
@@ -129,7 +129,7 @@ theorem cb (l : List UInt8) (o : Nat) (s : Proven.Top.MachineState) (h : readMem
       | succ i => have := ih (k + 1) h2 i (by simpa using q); rw [show k + (i + 1) = k + 1 + i by omega]; exact this
   intro i q; unfold readMemory at h; rw [List.range_eq_range'] at h; have := g l 0 h i q; rwa [Nat.zero_add] at this
 /-- **a call of a program**, on all of the memory: it comes back to the label `back`, and what it has done is `Ran` -/
-theorem called {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs P src comp s.code) (hk : k < 23) (r : ∀ k < 16, rg s.core.data k = c.reg k) (m : memOf s = c.mem) (pc : UInt64.ofBitVec s.core.pc.toBitVec = P.at' k) (C : Called c n o) :
+theorem called {s : X86KState} {P src comp c k n o} (h : Room s) (hP : Programs P src comp s.code) (hk : k < MANY) (r : ∀ k < 16, rg s.core.data k = c.reg k) (m : memOf s = c.mem) (pc : UInt64.ofBitVec s.core.pc.toBitVec = P.at' k) (C : Called c n o) :
     ∃ s', Runs x86K s s' ∧ s'.code = s.code ∧ Is s' (behind back) (cpuOf s') ∧ Ran P k n o c (cpuOf s') := by
   obtain ⟨sc, lm⟩ := started h hP hk r m pc C
   have oo : (UInt64.ofNat o).toNat = o := un _ (by have := C.place; simp only [Code.W, REC] at this; omega)

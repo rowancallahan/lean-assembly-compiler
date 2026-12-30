@@ -22,7 +22,7 @@ def Act.drawn (w : Mem × Cells) : Act → List (Nat × Nat × List UInt8)
 def Act.fine (O : Outside) (w : Mem × Cells) : Act → Prop
   | .cp _ b n => CELLS + 384 ≤ low b ∨ low b + low n ≤ CELLS
   | .pk a _ => CELLS + 384 ≤ low a ∨ low a + 8 ≤ CELLS
-  | .ce i _ => i.toNat < 48 | .prog p _ => low p ≠ 15 ∧ low p < 23
+  | .ce i _ => i.toNat < 48 | .prog p _ => low p ≠ 15 ∧ low p < MANY
   | .load d s n => (∀ l, O.fetch (low d) (low s) (low n) = some l → l.length = low n) ∧ low d < O.devs
   | .draw z _ y n => z.toNat < 16777216 ∧ z.toNat ≤ O.wide ∧ low y + low n ≤ O.high
 /-- so that the base does it and does not stop: all lies inside of the memory, nothing is copied onto itself, and no input is too long -/

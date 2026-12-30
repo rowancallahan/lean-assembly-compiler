@@ -73,14 +73,14 @@ theorem m_lines (c : Cells) (v : List UInt8) (h : c 4 = 5) : Drive.m (seen c v) 
 def answer (t : UInt8) (blk : List UInt8) : List UInt8 := if (program t blk).length - (if t = 2 then 0 else 1) ≤ 900000 ∧ ¬(t = 5 ∧ 100000 < (blk.drop 1).count 10) then 2 :: program t blk else [1]
 theorem act2 {O W a b} : effect O W [a, b] = b.on O (a.on O W) := rfl
 /-- **a tool**: its input lies at the place of the event -/
-theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht : 1 ≤ t) (ht' : t ≤ 13) (m : UInt64) (blk : List UInt8) (h : Holds s.mem c) (H : Holding P st s.mem c) (h41 : c 41 = t.toUInt64)
+theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht : 1 ≤ t) (ht' : t ≤ TOOLS) (m : UInt64) (blk : List UInt8) (h : Holds s.mem c) (H : Holding P st s.mem c) (h41 : c 41 = t.toUInt64)
     (hm : m.toNat = blk.length) (hb : slice s.mem EV blk.length = blk) (hl : blk.length ≤ 1048576) (h5 : ¬(t = 5 ∧ 100000 < (blk.drop 1).count 10)) (F : Fit (answer t blk) st)
     (hr : Comes O n s (Drive.tool x t.toUInt64 m []) out) : Then O P n out s.drawn (call (answer t blk) st) := by
   unfold Drive.tool at hr
   rw [nxt_app, eVE_eq, cp_0, run_b] at hr
-  have t7 : 1 ≤ t.toNat ∧ t.toNat ≤ 13 := ⟨UInt8.le_iff_toNat_le.1 ht, UInt8.le_iff_toNat_le.1 ht'⟩
+  have t7 : 1 ≤ t.toNat ∧ t.toNat ≤ TOOLS := ⟨UInt8.le_iff_toNat_le.1 ht, UInt8.le_iff_toNat_le.1 ht'⟩
   have t15 : Step.place t ≠ 15 := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
-  have t23 : Step.place t < 23 := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
+  have t23 : Step.place t < MANY := by unfold Step.place; split <;> rename_i c <;> simp only [UInt8.lt_iff_toNat_lt, UInt8.reduceToNat] at c <;> omega
   have t0 : low (if t.toUInt64 < 8 then t.toUInt64 else t.toUInt64 + 9) = Step.place t := by
     have e : (t.toUInt64 < 8) ↔ t < 8 := by rw [lt64, UInt8.lt_iff_toNat_lt]; simp
     unfold Step.place low; by_cases c : t < 8
@@ -91,7 +91,7 @@ theorem tool_ok {O n s c x out P st} (R : Ours O) (hP : Calm P) (t : UInt8) (ht 
   have l0 : low 0 = 0 := rfl
   have lE : low 0x1500000 = EV := rfl
   obtain ⟨k, hk, s1, ⟨g1, g2⟩, g3, g4⟩ := run_part (d := s.drawn) R [.cp 0x1500000 0 m, .prog pt m] h
-    ⟨⟨.inr (by rw [l0, m0]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lE, l0, m0]; simp only [EV, size]; omega⟩, ⟨by show low _ ≠ 15 ∧ low _ < 23; rw [t0]; exact ⟨t15, t23⟩, by show low m ≤ _; rw [m0]; exact hl⟩, trivial⟩ x 6 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
+    ⟨⟨.inr (by rw [l0, m0]; simp only [CELLS]; omega), by show (low _ + low _ ≤ _ ∧ low _ + low _ ≤ _) ∧ (low _ + low _ ≤ low _ ∨ low _ + low _ ≤ low _); rw [lE, l0, m0]; simp only [EV, size]; omega⟩, ⟨by show low _ ≠ 15 ∧ low _ < MANY; rw [t0]; exact ⟨t15, t23⟩, by show low m ≤ _; rw [m0]; exact hl⟩, trivial⟩ x 6 0 0 (by decide) (by decide) (.inl rfl) (.inl rfl) hr
   have e : effect O (s.mem, c) [.cp 0x1500000 0 m, .prog pt m] = (after (write s.mem 0 blk) (O.program (Step.place t) blk), ran c (O.program (Step.place t) blk)) := by
     rw [act2, Act.on, Act.on, l0, lE, m0, t0, hb]; dsimp only
     rw [show slice (write s.mem 0 blk) 0 blk.length = blk from slice_write ..]

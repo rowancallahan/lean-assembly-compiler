@@ -38,7 +38,26 @@ def table : List Item := [
   ⟨.input, Tool.strings.m, Tool.strings.spec, fun a i h => Tool.strings.strings_correct a [] i rfl h⟩,
   ⟨.files, Tool.cmp.m, Cmp.spec, Tool.cmp.cmp_correct⟩,
   ⟨.input, Tool.du.m, Du.spec, fun a i h => Tool.du.du_correct a [] i rfl h⟩,
-  ⟨.input, Tool.help.m, fun args _ _ => if args = [] then (0, helpText) else (1, []), fun a i h => Tool.help.help_correct a [] i rfl h⟩]
+  ⟨.input, Tool.help.m, fun args _ _ => if args = [] then (0, helpText) else (1, []), fun a i h => Tool.help.help_correct a [] i rfl h⟩,
+  ⟨.input, Tool.basename.m, Tool.basename.spec, fun a i h => Tool.basename.basename_correct a [] i rfl h⟩,
+  ⟨.input, Tool.cal.m, Tool.cal.spec, fun a i h => Tool.cal.cal_correct a [] i rfl h⟩,
+  ⟨.input, Tool.dirname.m, Tool.dirname.spec, fun a i h => Tool.dirname.dirname_correct a [] i rfl h⟩,
+  ⟨.input, Tool.expr.m, Tool.expr.spec, fun a i h => Tool.expr.expr_correct a [] i rfl h⟩,
+  ⟨.input, Tool.false.m, Tool.false.spec, fun a i h => Tool.false.false_correct _ a [] i⟩,
+  ⟨.input, Tool.test.m, Tool.test.spec, fun a i h => Tool.test.test_correct a [] i rfl h⟩,
+  ⟨.input, Tool.true.m, Tool.true.spec, fun a i h => Tool.true.true_correct _ a [] i⟩,
+  ⟨.input, Tool.asa.m, Tool.asa.spec, fun a i h => Tool.asa.asa_correct a [] i rfl h⟩,
+  ⟨.input, Tool.cksum.m, Tool.cksum.spec, fun a i h => Tool.cksum.cksum_correct a [] i rfl h⟩,
+  ⟨.input, Tool.cut.m, Tool.cut.spec, fun a i h => Tool.cut.cut_correct a [] i rfl h⟩,
+  ⟨.input, Tool.dd.m, Tool.dd.spec, fun a i h => Tool.dd.dd_correct a [] i rfl h⟩,
+  ⟨.input, Tool.expand.m, Tool.expand.spec, fun a i h => Tool.expand.expand_correct a [] i rfl h⟩,
+  ⟨.input, Tool.fold.m, Tool.fold.spec, fun a i h => Tool.fold.fold_correct a [] i rfl h⟩,
+  ⟨.input, Tool.iconv.m, Tool.iconv.spec, fun a i h => Tool.iconv.iconv_correct a [] i rfl h⟩,
+  ⟨.input, Tool.nl.m, Tool.nl.spec, fun a i h => Tool.nl.nl_correct a [] i rfl h⟩,
+  ⟨.input, Tool.od.m, Tool.od.spec, fun a i h => Tool.od.od_correct a [] i rfl h⟩,
+  ⟨.input, Tool.unexpand.m, Tool.unexpand.spec, fun a i h => Tool.unexpand.unexpand_correct a [] i rfl h⟩,
+  ⟨.input, Tool.uniq.m, Tool.uniq.spec, fun a i h => Tool.uniq.uniq_correct a [] i rfl h⟩,
+  ⟨.input, Tool.uuencode.m, Tool.uuencode.spec, fun a i h => Tool.uuencode.uuencode_correct a [] i rfl h⟩]
 theorem table_long : table.length = names.length := rfl
 def nobody : Item := ⟨.plain, fun _ => [], fun _ _ _ => (0, []), fun _ _ _ => rfl⟩
 /-- the tools by their numbers: the programs themselves, as Lean functions -/
@@ -73,7 +92,7 @@ theorem output_whole (k : UInt8) (p : List UInt8) (t : St) (h : p.length < 2 ^ 3
 structure Takes (D : Disk) (o : List UInt8) : Prop where
   output : o.length ≤ 2097152
   next : 4 + (reply D o).length + (state o).length ≤ 1048576
-  tool : kind o = 2 → (payload o).length ≤ 1048577 ∧ 1 ≤ (payload o).getD 0 0 ∧ (payload o).getD 0 0 ≤ 13
+  tool : kind o = 2 → (payload o).length ≤ 1048577 ∧ 1 ≤ (payload o).getD 0 0 ∧ (payload o).getD 0 0 ≤ TOOLS
   file : kind o = 1 → big4 (payload o) ≤ 900000 ∧ (payload o).length ≤ 258
   whole : 5 + big4 (o.drop 1) ≤ o.length
   kinds : kind o = 0 ∨ (kind o = 1 ∧ 4 ≤ (payload o).length) ∨ (kind o = 2 ∧ 1 ≤ (payload o).length) ∨ kind o = 4
@@ -113,7 +132,7 @@ structure Small (t : St) : Prop where
 theorem input_len (ev : List UInt8) (t : St) : (input ev t).length = 14 + ev.length + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [input, St.bytes, size4]; omega
 theorem St.bytes_len (t : St) : t.bytes.length = 10 + t.line.length + t.said.length + t.text.length + t.grid.length := by simp [St.bytes, size4]; omega
 /-- a round is so, if its state is `Small`, and the event and the text are not too long together -/
-theorem takes {D : Disk} {k : UInt8} {p : List UInt8} {t : St} (S : Small t) (hk : k = 0 ∨ (k = 1 ∧ 4 ≤ p.length) ∨ k = 2 ∨ k = 4) (hp : p.length ≤ 1000001) (hr : (reply D (output k p t)).length + t.text.length ≤ 902100) (h1 : k = 1 → big4 p ≤ 900000 ∧ p.length ≤ 258) (h2 : k = 2 → 1 ≤ p.getD 0 0 ∧ p.getD 0 0 ≤ 13) : Takes D (output k p t) := by
+theorem takes {D : Disk} {k : UInt8} {p : List UInt8} {t : St} (S : Small t) (hk : k = 0 ∨ (k = 1 ∧ 4 ≤ p.length) ∨ k = 2 ∨ k = 4) (hp : p.length ≤ 1000001) (hr : (reply D (output k p t)).length + t.text.length ≤ 902100) (h1 : k = 1 → big4 p ≤ 900000 ∧ p.length ≤ 258) (h2 : k = 2 → 1 ≤ p.getD 0 0 ∧ p.getD 0 0 ≤ TOOLS) : Takes D (output k p t) := by
   obtain ⟨a, b, c⟩ := output_parts k p t (by omega)
   have := S.line; have := S.said; have := S.text; have := S.grid; have := t.bytes_len
   exact ⟨by simp only [output, List.length_append, List.length_cons, size4, List.length_nil]; omega, by rw [c]; omega, fun q => by rw [b]; exact ⟨by omega, h2 (a.symm.trans q)⟩, fun q => by rw [b]; exact h1 (a.symm.trans q),
@@ -247,15 +266,9 @@ theorem reach_tool (D : Disk) {t c is} (N : Now t c is) (hn : number c.tool ≠ 
     · rw [hb, if_neg q, if_neg q]
       exact program_eq _ hmem args files inp h1 h2 h (fun z => q ((number_echo _).2 z))
   have h0 : number c.tool = 2 → (toolOf (number c.tool) args files inp).1 = 0 := fun q => by rw [q]; rfl
-  have hk : ((number c.tool).toUInt8 = 2) = (number c.tool = 2) := by
-    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
-    rcases hmem with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
-  have hk13 : 1 ≤ (number c.tool).toUInt8 ∧ (number c.tool).toUInt8 ≤ 13 := by
-    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
-    rcases hmem with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
-  have hk5 : ((number c.tool).toUInt8 = 5) = (number c.tool = 5) := by
-    simp only [names, List.mem_cons, List.not_mem_nil, or_false] at hmem
-    rcases hmem with q | q | q | q | q | q | q | q | q | q | q | q | q <;> rw [q] <;> decide +kernel
+  have hk : ((number c.tool).toUInt8 = 2) = (number c.tool = 2) := (by decide +kernel : ∀ t ∈ names, ((number t).toUInt8 = 2) = (number t = 2)) _ hmem
+  have hk13 : 1 ≤ (number c.tool).toUInt8 ∧ (number c.tool).toUInt8 ≤ TOOLS := (by decide +kernel : ∀ t ∈ names, 1 ≤ (number t).toUInt8 ∧ (number t).toUInt8 ≤ TOOLS) _ hmem
+  have hk5 : ((number c.tool).toUInt8 = 5) = (number c.tool = 5) := (by decide +kernel : ∀ t ∈ names, ((number t).toUInt8 = 5) = (number t = 5)) _ hmem
   have hc : (number c.tool = 5 ∧ 100000 < (blk.drop 1).count 10) = (number c.tool = 5 ∧ 100000 < inp.count 10) := by
     by_cases q : number c.tool = 5
     · have w0 : ∀ l : List Text, (∀ w ∈ l, 10 ∉ w) → (words l).count 10 = 0 := by

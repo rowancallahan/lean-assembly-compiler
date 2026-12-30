@@ -47,9 +47,9 @@ theorem num_BUF : BUF = 2199912448 := rfl
 theorem num_HANDLES : HANDLES = 2201026560 := rfl
 theorem num_DEV : DEV = 2201092096 := rfl
 theorem num_TABLE : TABLE = 2147491840 := rfl
-theorem num_BLOCKS : BLOCKS = 2147492096 := rfl
-theorem num_GRAPHICS : GRAPHICS = 2147492112 := rfl
-theorem num_WORD : WORD = 2147492128 := rfl
+theorem num_BLOCKS : BLOCKS = 2147493888 := rfl
+theorem num_GRAPHICS : GRAPHICS = 2147493904 := rfl
+theorem num_WORD : WORD = 2147493920 := rfl
 theorem num_FONTS : FONTS = 2147495936 := rfl
 theorem num_WORK : WORK = 2281701376 := rfl
 theorem num_TOP : TOP = 2684354560 := rfl
@@ -83,7 +83,7 @@ theorem dead (A : F.Apart) {c s t} (h : Voice F c.mem) (hq : ∀ c s, Q ⟨behin
   obtain ⟨h1, h2, h3, h4⟩ := h; nums at h1 h2 h3 h4
   rw [at_stop]; apply does; unfold stopCode; walk [h1, h2, h3, h4]
   have no : F.w8 (F.output + 8) ≠ F.fn 96 := fun e => A.1 (by rw [← e]; simp)
-  refine call 214 rfl rfl (by decide +kernel) no (.say rfl rfl (by show (2147492128 : UInt64) + F.add = _; unfold Firm.real; nums; rfl)) fun c' s' _ => ?_
+  refine call 214 rfl rfl (by decide +kernel) no (.say rfl rfl (by show (2147493920 : UInt64) + F.add = _; unfold Firm.real; nums; rfl)) fun c' s' _ => ?_
   rw [at_214]; apply does; walk []
   exact .here (hq _ _)
 end Asm

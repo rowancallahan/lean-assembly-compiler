@@ -75,20 +75,39 @@ def parse (l : Text) : Option (List Command) :=
 abbrev Tool := List Text → List Text → Text → UInt8 × Text
 /-- What can be typed, how, and what it is for. Without a tool: `ls` and `find`, see `Lists`. `h` is what `help` shows: this list. -/
 def table (h : Text) : List (Text × Text × Option Tool) := [
+  (txt "asa", txt " FILE: as a printer would, which reads the first character of each line as a command", some Tool.asa.spec),
+  (txt "basename", txt " PATH: its last name; a second word is taken off its end", some Tool.basename.spec),
+  (txt "cal", txt " 12 2026: a month", some Tool.cal.spec),
   (txt "cat", txt " FILE ..: the files, one after the other", some Tool.cat.spec),
+  (txt "cksum", txt " FILE: the checksum of POSIX and the number of bytes", some Tool.cksum.spec),
   (txt "cmp", txt " FILE FILE: the first place where two files differ", some Cmp.spec),
+  (txt "cut", txt " -f 2 FILE: the second field of each line; -d C between them is C, -b 1-9 bytes", some Tool.cut.spec),
+  (txt "dd", txt " bs=16 skip=2 count=1 FILE: blocks of 16 bytes, from the third on, one", some Tool.dd.spec),
+  (txt "dirname", txt " PATH: the path without its last name", some Tool.dirname.spec),
   (txt "du", txt " DIR ..: how many bytes are in the files below", some Du.spec),
   (txt "echo", txt " WORD ..: the words", some fun args _ _ => (0, Tool.echo.join args ++ [10])),
+  (txt "expand", txt " FILE: spaces for tabs; -t 4 up to every fourth column", some Tool.expand.spec),
+  (txt "expr", txt " A + B: a number; - '*' / %, = != '<' compare", some Tool.expr.spec),
+  (txt "false", txt ": status 1", some Tool.false.spec),
   (txt "find", txt " DIR ..: all that is below", none),
+  (txt "fold", txt " FILE: lines cut at column 80; -w 40, -s behind a space", some Tool.fold.spec),
   (txt "grep", txt " WORD FILE: the lines with WORD; -v without it, -i also aBc, -n numbers", some Tool.grep.spec),
   (txt "head", txt " FILE: the first 10 lines; -n 5 lines, -c 5 bytes", some Tool.head.spec),
   (txt "help", txt ": this list", some fun args _ _ => if args = [] then (0, h) else (1, [])),
   (txt "hex", txt " FILE: every byte as a number", some Hex.spec),
+  (txt "iconv", txt " -f LATIN1 -t UTF-8 FILE: only these two", some Tool.iconv.spec),
   (txt "ls", txt " DIR ..: the files and directories there", none),
+  (txt "nl", txt " FILE: with a number before each line; -b a also before empty ones", some Tool.nl.spec),
+  (txt "od", txt " FILE: 16 bytes to a line as numbers; -t x1, -c as letters", some Tool.od.spec),
   (txt "sha256sum", txt " FILE: the hash SHA-256", some Fips.spec),
   (txt "sort", txt " FILE: the lines in order; -r backwards, -u each only once", some Tool.sort.spec),
   (txt "strings", txt " FILE: the pieces of 4 or more letters; -n 9 or more", some Tool.strings.spec),
   (txt "tail", txt " FILE: the last 10 lines; -n 5 lines, -n +5 from line 5 on, -c 5 bytes", some Tool.tail.spec),
+  (txt "test", txt " A = B: status 0 if it is so, 1 if not; -lt -gt -eq for numbers", some Tool.test.spec),
+  (txt "true", txt ": status 0", some Tool.true.spec),
+  (txt "unexpand", txt " FILE: tabs for spaces at the beginning of a line; -a everywhere", some Tool.unexpand.spec),
+  (txt "uniq", txt " FILE: equal lines in a row only once; -c how many", some Tool.uniq.spec),
+  (txt "uuencode", txt " NAME FILE: a file as text; -m base64", some Tool.uuencode.spec),
   (txt "wc", txt " FILE: how many lines, words, bytes; -l -w -c only one of them", some Tool.wc.spec)]
 def helpText : Text := (table []).flatMap (fun (n, s, _) => n ++ s ++ [10]) ++
   txt "TOOL .. | TOOL ..: what the first one gives is the input of the second one\nTOOL .. < FILE: the file is the input\n'A B': one word\nCtrl-F, Ctrl-B: the next page of a long output, the one before\n"
@@ -137,11 +156,13 @@ def run (D : Disk) (before : Option Text) : List Command → Except Text (Text �
     let (last, said) ← run D (some out) l
     .ok (last, (if s = 0 then [] else [32] ++ c.tool ++ [32] ++ digits s.toNat) ++ said)
 
-/-- Two tools that take an input stand for two commands if they come first and have none: `du DIR ..` for `find DIR .. | du`, `help` for `echo | help`. -/
+/-- the tools that look only at their words -/
+def alone : List Text := [txt "help", txt "basename", txt "cal", txt "dirname", txt "expr", txt "false", txt "test", txt "true"]
+/-- `du DIR ..` stands for `find DIR .. | du` if it comes first and has no input; and a tool that looks only at its words gets one that says nothing: `cal 12 2026` for `echo | cal 12 2026`. -/
 def begin : List Command → List Command
   | [] => []
   | c :: l => if c.file = none ∧ c.tool = txt "du" then { c with tool := txt "find" } :: { c with args := [] } :: l
-    else if c.file = none ∧ c.tool = txt "help" then ⟨txt "echo", [], none⟩ :: c :: l else c :: l
+    else if c.file = none ∧ c.tool ∈ alone then ⟨txt "echo", [], none⟩ :: c :: l else c :: l
 
 /-! ## A line as cells: every byte has a look of its own. `dim` is a colour that only the screen program uses. -/
 structure Cell where

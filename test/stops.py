@@ -17,7 +17,7 @@ def run(d, records, says=None):      # True: it has come to the key; False: STOP
 # what, just inside, just outside
 CASES = [("a record of a kind that is not there", r(2), r(7)), ("a copy over itself, forwards", r(1, 0x500000, 0x500010, 16), r(1, 0x500000, 0x50000F, 16)), ("a copy over itself, backwards", r(1, 0x500010, 0x500000, 16), r(1, 0x50000F, 0x500000, 16)),
     ("a copy from behind the memory", r(1, SIZE - 16, 0, 16), r(1, SIZE - 15, 0, 16)), ("a copy to behind the memory", r(1, 0x500000, SIZE - 16, 16), r(1, 0x500000, SIZE - 15, 16)), ("8 bytes behind the memory", r(2, SIZE - 8), r(2, SIZE - 7)),
-    ("a program that is not there", r(3, 22), r(3, 23)), ("too long an input", r(3, 22, 1 << 20), r(3, 22, (1 << 20) + 1)), ("a disk that is not there", r(4, 0, 0, 512), r(4, 1, 0, 512)), ("too large a piece of a disk", r(4, 0, 0, 65536), r(4, 0, 0, 65536 + 512)),
+    ("a program that is not there", r(3, 41), r(3, 42)), ("too long an input", r(3, 41, 1 << 20), r(3, 41, (1 << 20) + 1)), ("a disk that is not there", r(4, 0, 0, 512), r(4, 1, 0, 512)), ("too large a piece of a disk", r(4, 0, 0, 65536), r(4, 0, 0, 65536 + 512)),
     ("a line longer than the screen's", r(6 + 256 * PITCH, 0x400000, 0, 1), r(6 + 256 * (PITCH + 4), 0x400000, 0, 1)), ("a line below the screen", r(6 + 256 * 8, 0x400000, HIGH - 1, 1), r(6 + 256 * 8, 0x400000, HIGH, 1)), ("points from behind the memory", r(6 + 256 * 8, SIZE - 8, 0, 1), r(6 + 256 * 8, SIZE - 7, 0, 1))]
 with tempfile.TemporaryDirectory() as d:
     open(d + "/disk", "wb").write(bytes(1 << 20))

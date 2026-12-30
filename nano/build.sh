@@ -13,4 +13,4 @@ one() { set -euo pipefail; f=$1; t=$(basename "$f" .lean); s=$O/$t.lean
   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }
   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
 export -f one
-printf '%s\n' "$H"/*.lean "$C"/tools/{cat,echo,grep,head,sort,strings,tail,wc}.lean "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'
+printf '%s\n' "$H"/*.lean $(sed -n 's/^TOOLS="\(.*\)"/\1/p' "$H/../spec/tools.sh" | tr " " "\n" | sed "s|.*|$C/tools/&.lean|") "$N/Testing/programs/drivers/nano/fat.lean" | xargs -P 4 -I{} bash -c 'one {}'
