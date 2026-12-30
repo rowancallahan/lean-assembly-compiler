@@ -24,10 +24,14 @@
 * **Functions:** `length substr index split sub gsub match tolower toupper sprintf int`. `printf`: `%d %i %s %c %%` with width, `-`, `0` and precision.
 * Patterns are the ones of `grep -E` (`lib/Read`, `lib/First`, longest match proved), with awk's rule for a backslash inside `[ ]`.
 
-## Out
-* An operand `NAME=TEXT` between the files (it is taken as the name of a file, and the launcher stops), `-v NF=..`, `ARGV`, `ARGC`.
-* `getline`, `system`, pipes, `print > file`, `close`, `fflush`, `ENVIRON`, `RS` other than a newline, `srand rand sin cos atan2 exp log sqrt`, `-f`.
-* Functions of one's own: second step. The interpreter gets a call stack anyway, so they should fit in later.
+## Missing against POSIX
+On purpose (this awk reads its input and writes one output, nothing else): `getline`, `system`, pipes, `print > file`, `close`, `ENVIRON`.
+Not there; the program is refused at the start, unless it says otherwise:
+* functions of one's own (`function f(x)`);
+* numbers that are not whole, and with them `sin cos atan2 exp log sqrt`, `rand srand`; `CONVFMT` and `OFMT` may be set and change nothing;
+* `printf`: `%o %x %X %u %e %f %g`, the signs `+`, blank and `#`, and `*` as a width (the run stops when it gets there);
+* `RS` (a line always ends with a newline), `ARGC`, `ARGV`;
+* `-f PROGRAMFILE`; an operand `NAME=TEXT` between the files (it is taken as the name of a file, and the launcher stops); `-v NF=..`.
 
 ## Numbers
 The owner's decision (2026-12-30): **whole numbers only, from -2^53 to 2^53.** There the real awks, which use floating point, are exact too, so all agree. What would leave this range stops the run with status 2 and a reason:

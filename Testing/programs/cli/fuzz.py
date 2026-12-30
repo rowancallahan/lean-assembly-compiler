@@ -260,8 +260,9 @@ SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$
     "s/\\([a-z]*\\) \\([a-z]*\\)/\\2 \\1/", "s/^\\([^=]*\\)=\\(.*\\)$/\\2=\\1/", "s/\\([0-9]\\{4\\}\\)-\\([0-9][0-9]\\)-\\([0-9][0-9]\\)/\\3.\\2.\\1/g", "s/\\(.\\)\\(.\\)/\\2\\1/g", "s/^\\([A-Z][A-Z]*\\) *\\(.*\\)$/\\2 [\\1]/", "s/.*\"\\([^\"]*\\)\".*/\\1/", "s/\\(.*\\)\\/\\(.*\\)/dir=\\1 file=\\2/", "s/\\([a-z]\\)\\([a-z]*\\)/\\2\\1ay/g", "s/^\\([^:]*\\):\\([^:]*\\)/\\2:\\1/;s/a/A/2", "s/\\(the\\) \\(.\\)/\\1 \\1 \\2/2p", "s/\\(a\\)/\\2/", "s/a/\\1/", "s/\\(a/\\1/", "s/\\([a-z]*\\)$/<\\1>/", "s/\\([ \t]*\\)\\(.\\)/\\1- \\2/"]
 SED_E = ["s/([a-z.]+)@([a-z.]+)/\\2 at \\1/g", "s/^([^ ]+) +([^ ]+)/\\2 \\1/", "s/(ERROR|info)(.*)/\\1:\\2/", "s/([0-9]+)\\.([0-9]+)/\\1,\\2/g", "s/(a)(b)?/[\\2]/g", "s/[0-9]+/N/g", "s/(ERROR|info)/[&]/", "/^(def|int) /d", "s/^[^ ]+ +//", "/colou?r|qu?i/!d", "s/[a-z]+@[a-z.]+/MAIL/g", "s/(the ?)+/a /"]
 # the corners: a script and pieces of lines that tell a right reading from a wrong one
+SED_NEXT = [0]  # the traps come in order, so that each has its turn
 SED_TRAPS = [("s/[\\/]/x/g", "a\\b/c \\ /"), ("s/[^\\/]/x/g", "a\\b/c"), ("s/[\\]/x/g", "a\\b/c]"), ("s/[\\\\n]/x/g", "a\\bn"), ("s/b/\\n/;s/[\\n]/x/g", "a\\bn"), ("s,[\\,],x,g", "a\\b,c"), ("s/[\\w]/x/g", "a\\bw"), ("s/[a\\]b]/x/g", "a\\b]"), ("s/[\\t]/x/g", "a\tt\\"), ("s/[]/]/x/g", "a]b/c"), ("s/[^]/]/x/g", "a]b/c"), ("s/[[:alpha:]/]/x/g", "a]:/1"), ("s/[[.:.]/]/x/g", "a:/]"), ("s/[a]/]/x/g", "a/]"), ("s/x[[:digit:]]*]/y/", "x12]3]"), ("s/[[:digit:]]:]/y/", "1:]"),
-    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1")]
+    ("3d;/1/,3p", "1 2 11"), ("3d;/1/,3!p", "1 2 11"), ("/1/,2p", "1 2"), ("2d;/1/,2p", "1 2"), ("2d;/1/,2!=", "1 2"), ("2d;1,2p", "1 2"), ("3d;1,3!p", "1 2"), ("/1/,/1/p", "1 2"), ("2d;2,3p", "1"), ("2,4d;2,3p", "1"), ("2d;2,/1/p", "1 2"), ("2!d;/2/,1p", "2"), ("s/1/x/2p", "11 111 1"), ("s/1/x/1p2", "1"), ("s/1/x/2g3", "1"), ("s/1/x/0", "1"), ("s/1/x/01", "1"), ("s/1*/x/2g", "11211 2"), ("s/1*/x/g", "11211 2 "), ("s/^1*/x/g", "11 21"), ("s/1*$/x/g", "2111 11 2"), ("s/$/x/g;s/^/y/g", "1 2"), ("2q", "1"), ("$q;p", "1"), ("p;q", "1"), ("$!d;p;q", "1 2"), ("$!d;p;q", "1"), ("$!d;p;q", "2"), ("s/2/&\\&\\\\/", "2 1"), ("$!d;=", "1")]
 STACKED = [r"(^\^?|\\[(|]\^?)\\\{|(\*|\\[+?<>bB]|\})(\*|\\[+?{])", r"([*+?}^$]|\\[<>bB])[*+?{]"]  # a**, a\{2\}*, \{2\} at the start: POSIX leaves them open, glibc refuses some; grep's fuzzer has them
 CLOSED = r"\[\^?\]?(\[:\w*:\]|[^]])*\]"  # [ ] with its end
 def open_b(p): return "[" in re.sub(CLOSED, "x", re.sub(r"\\.|\[:\w*:\]", "x", p))  # a [ without its ]: the pattern then goes on far into the script; SED_USES has some
@@ -340,8 +341,8 @@ def _():
         return some("-n") + [R.choice(["-E", "-r"])] * e + (sum((["-e", l] for l in w), []) if len(w) > 1 else w), [f() for _ in range(R.choice([0, 1, 1, 2]))], f()
     if R.random() < .25: return sed_groups()
     if R.random() < .25:
-        w, L = R.choice(SED_TRAPS); f = lambda: "\n".join(R.choices(L.split(" ") + L.split(" ") + [""], k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .5)
-        return some("-n") + [w], ends([f() for _ in range(R.choice([0, 0, 1, 2]))]), f()
+        w, L = SED_TRAPS[SED_NEXT[0] % len(SED_TRAPS)]; SED_NEXT[0] += 1; f = lambda: "\n".join(R.choices(L.split(" ") + L.split(" ") + [""], k=R.randint(0, 6))).encode() + b"\n" * (R.random() < .5)
+        return (["-n"] if w == "$!d;p;q" else some("-n")) + [w], ends([f() for _ in range(R.choice([0, 0, 1, 2]))]), f()
     k = R.choice([0, 0, 1]); P = []; A = R.choice(["ab", "ab", "aB_ -", "ab01.", "a^$*", "ab/,", "ab(){}|+?", "ab&"])
     def pattern():
         if R.random() < .15:
