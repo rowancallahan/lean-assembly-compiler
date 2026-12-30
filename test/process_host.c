@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // process_host DIR: runs the programs of files/process/ under Linux as the sandbox would (SANDBOX.md there): the same addresses, a workspace that begins at block 777 of its disk; each `int 0x80` is caught by ptrace and answered here, none reaches Linux.
 // Lines on stdin as for files_host: `OP IMAGE PATH ARGUMENT OUT`, OP write append delete rename mkdir rmdir: the writes and flushes go to OUT, the answer is ok or the reason. `cat IMAGE PATH - OUT`, `ls ..`: what is printed goes to OUT. `cp IMAGE FROM TO OUT` is a write.
+// The first flush, before any write, only asks whether there is one: it must come, and is not in OUT. With NOFLUSH in the environment it is refused: then the answer must be noflush, or a refusal that comes earlier, and nothing is written.
 // Any request that the program should not make is an error here: another number, an address that is not its own, a block outside of its workspace, more than 2 seconds or 100000 requests. UNPROVEN test glue.
 #define _GNU_SOURCE
 #include <assert.h>
@@ -41,7 +42,7 @@ int main(int argc, char **argv) {
             struct rlimit t = {2, 2}; assert(setrlimit(RLIMIT_CPU, &t) == 0 && ptrace(PTRACE_TRACEME, 0, 0, 0) == 0); mprotect((void *)A[0].at, A[0].size, PROT_READ | PROT_EXEC); mprotect((void *)A[1].at, A[1].size, PROT_READ); raise(SIGSTOP);
             __asm__ volatile("mov %0, %%rsi\n mov $0x81000000, %%edi\n mov $0x82000000, %%r8d\n mov $0x88000000, %%edx\n mov $0x8AC00000, %%eax\n mov %%rax, %%rsp\n mov $0x80000000, %%ecx\n jmp *%%rcx" : : "r"(len) : "rdi", "r8", "rdx", "rax", "rcx", "rsi", "memory");
         }
-        int s, end = -1, asked = 0; assert(waitpid(pid, &s, 0) == pid && WIFSTOPPED(s) && WSTOPSIG(s) == SIGSTOP); u64 *W = calloc(blocks, sizeof *W); u8 *last = 0; u64 nw = 0; (void)last;
+        int s, end = -1, asked = 0, first = 1; const int no = getenv("NOFLUSH") != 0; assert(waitpid(pid, &s, 0) == pid && WIFSTOPPED(s) && WSTOPSIG(s) == SIGSTOP); u64 *W = calloc(blocks, sizeof *W); u8 *last = 0; u64 nw = 0; (void)last;
         while (end < 0) {
             assert(++asked < 100000);
             assert(ptrace(PTRACE_SYSEMU, pid, 0, 0) == 0 && waitpid(pid, &s, 0) == pid); struct user_regs_struct r; if (!WIFSTOPPED(s) || WSTOPSIG(s) != SIGTRAP) { if (WIFSTOPPED(s)) { ptrace(PTRACE_GETREGS, pid, 0, &r); fprintf(stderr, "signal %d at %llx: %s", WSTOPSIG(s), r.rip, line); kill(pid, SIGKILL); } abort(); }
@@ -50,15 +51,17 @@ int main(int argc, char **argv) {
             if (k == 1 || k == 2) {
                 assert(a >= AT && a - AT < blocks && own(b, 512, k == 1)); a -= AT;
                 if (k == 1) { assert(!W[a]); memcpy((void *)b, D + 512 * a, 512); }      // it never reads what it wrote: files_host could not show that
-                else { assert(op < 7); W[a] = ++nw; u8 h[5] = {1, a, a >> 8, a >> 16, a >> 24}; assert(fwrite(h, 1, 5, o) == 5 && fwrite((void *)b, 1, 512, o) == 512); }
+                else { assert(op < 7 && !first && !no); W[a] = ++nw; u8 h[5] = {1, a, a >> 8, a >> 16, a >> 24}; assert(fwrite(h, 1, 5, o) == 5 && fwrite((void *)b, 1, 512, o) == 512); }
             } else if (k == 3) { assert(b <= 4096 && own(a, b, 0) && said + b < sizeof text); memcpy(text + said, (void *)a, b); said += b; }
-            else if (k == 5) { assert(op < 7); putc(0, o); memset(W, 0, blocks * sizeof *W); } else { fprintf(stderr, "request %lu\n", k); abort(); }
+            else if (k == 5) {
+                assert(op < 7); if (no) { assert(first); r.rax = 1; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0); first = 0; continue; }
+                if (first) first = 0; else putc(0, o); memset(W, 0, blocks * sizeof *W); } else { fprintf(stderr, "request %lu\n", k); abort(); }
             r.rax = 0; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0);
         }
         kill(pid, SIGKILL); assert(waitpid(pid, &s, 0) == pid); free(W); munmap(D, size); for (int i = 0; i < 4; i++) munmap((void *)A[i].at, A[i].size);
         if (op > 6 && !end) assert(fwrite(text, 1, said, o) == said);
-        assert(fclose(o) == 0); static const struct { const char *begin, *why; } T[] = {{"nothing changed: this disk is damaged", "damaged"}, {"nothing changed: this name stands twice", "twice"}, {"nothing changed: no such file", "illegal"}, {"nothing changed: not enough", "full"}, {"nothing changed: this directory cannot", "crowded"}, {"nothing changed: the file has more", "tooLong"}, {"too long", "tooLong"}, {"this cannot be a name", "illegal"}, {"a file gets another name only", "illegal"}, {"no such file or directory", "nothing"}};
-        if (!end) puts("ok"); else { text[said] = 0; int i = 0; while (i < 10 && strncmp(text, T[i].begin, strlen(T[i].begin))) i++; if (i == 10) { fprintf(stderr, "it said: %s", text); abort(); } puts(T[i].why); }
+        assert(fclose(o) == 0); static const struct { const char *begin, *why; } T[] = {{"nothing changed: this disk is damaged", "damaged"}, {"nothing changed: this name stands twice", "twice"}, {"nothing changed: no such file", "illegal"}, {"nothing changed: not enough", "full"}, {"nothing changed: this directory cannot", "crowded"}, {"nothing changed: the file has more", "tooLong"}, {"too long", "tooLong"}, {"this cannot be a name", "illegal"}, {"a file gets another name only", "illegal"}, {"no such file or directory", "nothing"}, {"nothing changed: this disk does not say", "noflush"}};
+        if (!end) puts("ok"); else { text[said] = 0; int i = 0; while (i < 11 && strncmp(text, T[i].begin, strlen(T[i].begin))) i++; if (i == 11) { fprintf(stderr, "it said: %s", text); abort(); } puts(T[i].why); }
         fflush(stdout);
     }
 }

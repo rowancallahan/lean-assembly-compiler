@@ -3,7 +3,7 @@
 # build.sh OUT [TEXT [TO]]: TEXT in place of run.S, OUT/TO in place of OUT/p, for planted mistakes. After nano/build.sh and files/nano/build.sh: OUT/p/save add rm mv mkdir rmdir cp cat ls, programs for the sandbox (branch keep_round1_sandbox), each run.S with the nano programs that it needs. gcc and ld only assemble and link. UNPROVEN GLUE.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); R=$(realpath "${2:-$(dirname "$0")/run.S}"); O=$(mkdir -p "$1/${3:-p}" && cd "$1/${3:-p}" && pwd)
-cp "$O"/../w/{path,fat,dir,list}.x86 "$O/../f/change.x86" "$O"
+cp "$O"/../w/{path,fat,dir,list,once}.x86 "$O/../f/change.x86" "$O"
 python3 - "$H/../Change.lean" > "$O/reasons.inc" <<'P'
 import re, sys      # the sentences of Reason.text, in the order of the numbers of change.lean
 t = open(sys.argv[1]).read(); d = dict(re.findall(r'^  \| \.(\w+) => "([^"\\]*)"$', t[t.index("def Reason.text"):], re.M)); l = ["damaged", "twice", "illegal", "full", "crowded", "tooLong"]; assert sorted(d) == sorted(l), d

@@ -213,6 +213,8 @@ def session(server, other, proc, seed, T, say):
             def run(*l): proc.stdin.write(" ".join(l) + "\n"); proc.stdin.flush(); return proc.stdout.readline().strip()
             r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "3"); assert r == got, ("the process says", r, "Lean says", got, words, source); say["same in the process"] += 1; say["cp"] += source is not None
             assert got != "ok" or open(out, "rb").read() == open(out + "3", "rb").read(), "the process gives other orders"
+            for a in [] if f.why else R.sample(sorted(f.twice), min(2, len(f.twice))):
+                if not any(map(ODD, a)) and b"/" not in b"".join(a): r = run("cat", img, typed(a), "-", out + "3"); assert r == "nothing", ("cat of a name that stands twice", r); say["cat refuses two"] += 1
             if source: r = run("cat", img, typed(source), "-", out + "3"); assert r == "tooLong" if len(data) > 900000 else r == "ok" and open(out + "3", "rb").read() == data, ("cat", r)
         want, grow = expected(f, op, p, data, q); assert open(img, "rb").read() == before; assert got == want, (op, got, want, f.why, typed(p)); say[op + " " + got] += 1
         if got != "ok": continue
@@ -296,6 +298,9 @@ def edges(path):      # the largest file, the longest directory: 65536 places, a
                 for k in range(2): struct.pack_into("<I", d, (f.table + k * f.long) * 512 + 4 * c, x)
             for i in range(n * 128): a = f.at(cs[i // 128]) + i % 128 * 32; d[a:a + 32] = b"%08d   \x20" % i + bytes(20)
             d[a:a + 1] = last; assert not Fat(d).why; return d
+        if "PROC" in os.environ:      # a disk that does not say when a block is written: nothing is written there
+            open(T + "/i", "wb").write(base(1, 1024)); open(T + "/d", "wb").write(b"x\n"); r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{o} {T}/i A {a} {T}/o{i}\n" for i, (o, a) in enumerate([("write", T + "/d"), ("append", T + "/d"), ("delete", "-"), ("rename", "B"), ("mkdir", "-"), ("rmdir", "-")])), capture_output=True, text=True, env=os.environ | {"NOFLUSH": "1"})
+            assert r.stdout == "noflush\n" * 6 and not any(os.path.getsize(f"{T}/o{i}") for i in range(6)), ("a disk without flush", r)
         d = base(8, 4096); got = [run(d, 900000), run(d, 900001), run(full(512, b"9"), 1), run(full(512, b"\xe5"), 1), run(full(511, b"9"), 1), run(wide(65536), 900000), run(wide(65537), 1)]; assert got == ["ok", "tooLong", "crowded", "ok", "ok", "ok", "tooLong"], got
 if __name__ == "__main__":
     edges(os.path.abspath(sys.argv[1])); n = int(sys.argv[2]); seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1; path = os.path.abspath(sys.argv[1]); say = collections.Counter(); bad = []

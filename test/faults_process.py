@@ -22,6 +22,9 @@ faults = {
   "mv: from another directory": ("  repe cmpsb\n  jne elsewhere\n", "  add rsi, rcx\n", "rename"),
   "add as save": ("  mov eax, 1\n#else", "  xor eax, eax\n#else"),
   "cp: a cluster too few": ("  jae 3f\n  mov edi, [rbp]\n", "  jae 3f\n  add rbp, 4\n  mov edi, [rbp]\n"),
+  "a disk without flush is written": ("  jnz noflush\n", ""),
+  "no question before the first write": ("  mov eax, 5                        /* before", "  mov eax, 99                        /* before"),
+  "cat: equal names": ("  mov edx, mOut\n  cmp byte ptr [rdx], 1\n  jne nothing\n  inc", "  mov edx, mOut\n  inc"),
   "no new line": ("  mov al, 10\n", "  mov al, 32\n"),
 }
 faults = {n: f for n, f in faults.items() if not sys.argv[3:] or n == "nothing" or any(w in n for w in sys.argv[3:])}; bad = [(n, text.count(x)) for n, (x, *_) in faults.items() if text.count(x) != 1]; assert not bad, bad

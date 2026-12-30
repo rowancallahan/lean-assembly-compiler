@@ -85,9 +85,11 @@ def entries(log):      # the log of blklogwrites, as Linux's dm-log-writes has i
     return l
 def logged(T, w, i, seed, kind):
     R = random.Random(seed); op = OPS[i]; D = tempfile.mkdtemp(dir=T); img, log = D + "/disk", D + "/log"; shutil.copy(T + "/disk", img); open(log, "wb").close(); m = box(img, kind, None if kind == "nvme" else T + "/state", log)
-    try: kind == "nvme" and m.until("$ "); assert m.do(HERE + op[0]) == "", op; m.p.kill()      # not stopped in peace: then QEMU would flush
+    try: kind == "nvme" and m.until("$ "); assert m.do(HERE + op[0]) == "", op; m.p.kill()      #  not stopped in peace: then QEMU would flush
     finally: m.stop()
-    l = [x and (x[0] - FIRST, x[1]) for x in entries(log)]; want = orders(w, op, D); assert all(0 <= x[0] < COUNT for x in l if x), "a block outside of the workspace"
+    l = [x and (x[0] - FIRST, x[1]) for x in entries(log)]
+    if l[0] is None: l.pop(0)      # the program asks once before it writes; QEMU may leave it out, as there is nothing to flush
+    want = orders(w, op, D); assert all(0 <= x[0] < COUNT for x in l if x), "a block outside of the workspace"
     if kind == "sata": want = [x for x in want if x]; assert None not in l, "a flush reached a SATA disk: this firmware is better than we thought"
     assert l == want, (op[0], kind, "not the orders of Lean", [x and x[0] for x in l], [x and x[0] for x in want]); assert get(img) == after(w, want); old, new = tree(w), tree(after(w, want)); n = neither = start = 0
     for e in [k for k, x in enumerate(l) if x is None] or [len(l)]:

@@ -20,6 +20,7 @@
 .set vStack, 32
 .set vWord, 40
 .set vLast, 48
+.set vName, 56                /* which name of a path */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
@@ -48,6 +49,9 @@ start:
   mov [rbx + vFirst], rax
   mov [rbx + vCount], rcx
   call path                         /* the first word */
+#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+  call once
+#endif
 #if defined(IS_cat)
   call contents
   mov edi, mNew
@@ -138,6 +142,10 @@ start:
 change:
   mov ebx, mV
   mov r9d, eax
+  mov eax, 5                        /* before anything is written: does this disk say when a block is really there? */
+  int 0x80
+  test rax, rax
+  jnz noflush
   mov edi, mIn
   xor eax, eax
   mov ecx, 32
@@ -251,7 +259,7 @@ flush:                              /* 4 */
   mov eax, 5
   int 0x80
   test rax, rax
-  jnz refused
+  jnz unsure
   jmp record
 over:                               /* 5: a is 0, or the number of the reason */
   test r8d, r8d
@@ -362,6 +370,46 @@ path:
   rep movsb
   ret
 #if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+/* ---- each name of the path must stand exactly once in its directory; which of two it is, nobody could see. The path is kept at mNames + 4096 */
+once:
+  mov esi, mNames
+  mov edi, mNames + 4096
+  mov ecx, 2816
+  rep movsb
+  mov dword ptr [rbx + vName], 0
+1: mov eax, [rbx + vName]
+  mov esi, mNames + 4096
+  mov edi, mNames
+  mov ecx, 2816
+  rep movsb
+  mov edx, mNames
+  cmp al, [rdx]
+  je 2f
+  mov [rdx], al                     /* the directory before name number al */
+  lea rcx, [rip + dir_code]
+  call ask
+  lea ecx, [esi - 1]
+  cmp ecx, mFull - 11
+  ja toolong
+  push rcx
+  imul esi, dword ptr [rbx + vName], 11
+  add esi, mNames + 4096 + 1
+  mov edi, mIn
+  mov ecx, 11
+  rep movsb
+  pop rcx
+  lea r8, [rcx + 11]
+  mov esi, mOut + 1
+  rep movsb
+  mov rsi, r8
+  lea rcx, [rip + once_code]
+  call nano
+  mov edx, mOut
+  cmp byte ptr [rdx], 1
+  jne nothing
+  inc dword ptr [rbx + vName]
+  jmp 1b
+2: ret
 /* ---- fat and dir: they are asked again and again, each time with one block more. rcx: the code. Afterwards their answer, rsi bytes, is at mOut */
 ask:
   push rcx
@@ -449,6 +497,10 @@ exit:
   xor eax, eax
   int 0x80
 norights: say t_rights
+#if !defined(IS_cat) && !defined(IS_ls)
+noflush: say t_noflush
+unsure: say t_unsure
+#endif
 usage: say t_usage
 noname: say t_name
 nothing: say t_nothing
@@ -463,9 +515,11 @@ refused:
   jmp exit
 elsewhere: say t_else
 t_rights: .asciz "no workspace: type r:3 w:3 in front, for example\n"
+t_noflush: .asciz "nothing changed: this disk does not say when a block is really written. A power cut could cost the old file and the new one\n"
+t_unsure: .asciz "stopped: the disk could not say that all is written. The file is the old one or the new one\n"
 t_usage: .asciz "a name is missing\n"
 t_name: .asciz "this cannot be a name here: up to 8 letters, perhaps a dot and up to 3\n"
-t_nothing: .asciz "no such file or directory, or damaged\n"
+t_nothing: .asciz "no such file or directory, or damaged, or a name of it stands twice\n"
 t_long: .asciz "too long\n"
 t_broken: .asciz "stopped: a record that makes no sense\n"
 t_else: .asciz "a file gets another name only in its directory; else: cp, then rm\n"
@@ -484,7 +538,10 @@ code path
 #if defined(IS_cat) || defined(IS_cp)
 code fat
 #endif
-#ifdef IS_ls
+#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
 code dir
+code once
+#endif
+#ifdef IS_ls
 code list
 #endif

@@ -26,9 +26,9 @@
 5. **The first table counts**, as for our reader; both are written. After a stop they can differ, but whoever reads the second one also finds the old or the new tree.
 6. **Behind the end of a directory there can be old rubbish.** A new entry in the place of the end mark would bring it to life. So the next entry gets the end mark first: in the same sector, or in step 1.
 
-**Assumed of the disk:** a sector is written wholly or not at all; behind a flush all earlier writes are there; without one, any of them in any order (`Stop`). A half-written sector matters only in the switch; there FAT32 has no answer. A disk that lies about flush breaks the promise.
+**Assumed of the disk:** a sector is written wholly or not at all; behind a flush all earlier writes are there, that is: **a disk that reports the flush as done has done it**; without one, any of them in any order (`Stop`). A half-written sector matters only in the switch; there FAT32 has no answer. A disk that lies about flush breaks the promise.
 
-**Flush does not arrive everywhere.** The common firmware EDK2 drops it for SATA and USB disks and answers "done" (`AtaBlockIoFlushBlocks`: "return directly"; seen in QEMU, `test/files_box.py`); for NVMe and virtio it arrives. Without it our promise holds only if the disk keeps the order of the writes by itself: otherwise 15 of 40 subsets of the writes of `save` over an old file left neither the old nor the new tree. Open; it has to be solved in the sandbox.
+**Flush does not arrive everywhere.** The common firmware EDK2 drops it for SATA and USB disks and answers "done" (`AtaBlockIoFlushBlocks`: "return directly"; seen in QEMU, `test/files_box.py`); for NVMe and virtio it arrives. Without it our promise holds only if the disk keeps the order of the writes by itself: otherwise 15 of 40 subsets of the writes of `save` over an old file left neither the old nor the new tree. Decided: the sandbox sends the flush itself, through the firmware's pass-through, and answers with an error where that is not possible. Each command asks for one flush before its first write; if it is refused, nothing is written, and the user reads why. No writing with a weaker promise. (The sandbox's part is not there yet: with 10c20bcf a SATA disk still seems to be able to.)
 
 **The price:** a changed file needs room for the old and the new one together.
 
@@ -36,7 +36,7 @@
 
 **The program runs in rounds.** In: a state and the sectors it asked for. Out: the state and records: read, write these bytes, write from the content, write the first bytes of another sector and then the content (for `append`: so the old bytes do not go through the program either), flush, the end and its reason. The head of `files/nano/change.lean` says it exactly. Whoever carries the records out (now `test/files_host.c`) decides nothing. In the sandbox this is `files/process/run.S`, a little assembly in the process itself: it runs with the rights that were typed, so a mistake in it stays in the workspace.
 
-**It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`; unlike the trusted screen, `cat` does not look whether a name stands twice.
+**It runs in the sandbox** (branch `keep_round1_sandbox`, 10c20bcf): `r:3 w:3 save a.txt some words`, `add`, `cp`, `mv` (only in one directory), `rm`, `mkdir`, `rmdir`; `r:3 cat a.txt`, `r:3 ls sub`. `cat` and `ls` use the proved `fat`, `dir` and `list`. A path is refused if one of its names stands twice (`once`), as on the trusted screen.
 
 ![save, add, cp, mv and ls in the sandbox](files/screen.png) It needs no nano that frees memory: 44 MiB of work memory are enough, what a process of the sandbox has.
 
