@@ -43,6 +43,3 @@ theorem stdin_at {args fs inp} (hf : fs.length = 0) (h : Fine args fs inp) : Seg
   have := (block_at h).2.1; rw [List.length_eq_zero_iff.1 hf] at *; exact this
 /-- the option `c` was given -/
 def has (c : UInt8) (l : List (UInt8 × List UInt8)) : Bool := (valueOf c l).isSome
-theorem bit (b : Bool) : ((if b then 1 else 0 : UInt64) == 1) = b := by cases b <;> rfl
-theorem bit' (b : Bool) : ((if b then 1 else 0 : UInt64) = 1) = (b = true) := by cases b <;> simp
-theorem bit0 (b : Bool) : ((if b then 1 else 0 : UInt64) = 0) = (b = false) := by cases b <;> simp

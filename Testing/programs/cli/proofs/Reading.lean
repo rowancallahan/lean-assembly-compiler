@@ -16,15 +16,18 @@ def inWord (c : Option UInt8) : Bool := c.any wordC
 def Pat.atStart : Pat := .place fun a _ => a.isNone
 def Pat.atEnd : Pat := .place fun _ b => b.isNone
 /-! ### `[ ]` -/
-/-- one character: itself, or `[.c.]` or `[=c=]` -/
+/-- `c`, then the sign `d` again, then `]` -/
+def closedBy (d : UInt8) : List UInt8 → Option (UInt8 × List UInt8)
+  | c :: d' :: z :: l => if c ≠ 10 ∧ d' = d ∧ z = 93 then some (c, l) else none
+  | _ => none
+/-- one character: itself, or `[.c.]` or `[=c=]`; no newline -/
 def oneIn : List UInt8 → Option (UInt8 × List UInt8)
-  | 91 :: 58 :: _ => none
-  | 91 :: 46 :: c :: 46 :: 93 :: l => if c = 10 then none else some (c, l)
-  | 91 :: 46 :: _ => none
-  | 91 :: 61 :: c :: 61 :: 93 :: l => if c = 10 then none else some (c, l)
-  | 91 :: 61 :: _ => none
-  | c :: l => if c = 10 then none else some (c, l)
   | [] => none
+  | c :: l =>
+    if c = 10 then none else
+    if c ≠ 91 then some (c, l) else match l with
+    | [] => some (91, [])
+    | d :: r => if d = 58 then none else if d = 46 ∨ d = 61 then closedBy d r else some (91, d :: r)
 def orSet (s : Bytewise) : Option (Bytewise × List UInt8) → Option (Bytewise × List UInt8) := Option.map fun r => (fun c => s c || r.1 c, r.2)
 /-- what stands behind a `-`, if that is not the `]` -/
 def rangeEnd : List UInt8 → Option (List UInt8)
@@ -68,15 +71,25 @@ def bounds (l : List UInt8) : Nat × Option Nat × List UInt8 × Bool :=
   | _ => (lo, some lo, r, r.length = l.length)
 def ordered (lo : Nat) (hi : Option Nat) : Bool := hi.all (lo ≤ ·)
 def one' (fold : Bool) (c : UInt8) (l : List UInt8) : Option (Sign' × List UInt8) := some (.one (.set (cased fold (· == c))), l)
+/-- what stands behind a `}`, in a basic pattern `\}` -/
+def behindBrace : Kind → List UInt8 → Option (List UInt8)
+  | .extended, 125 :: r => some r
+  | .basic, 92 :: 125 :: r => some r
+  | _, _ => none
 /-- behind `{`: in an extended pattern it is a plain `{` if no bounds and `}` follow -/
 def times' (k : Kind) (fold : Bool) (l : List UInt8) : Option (Sign' × List UInt8) :=
   let (lo, hi, r, nothing) := bounds l
-  match k, r with
-  | .extended, 125 :: r => if nothing || !ordered lo hi then none else some (.times lo hi, r)
-  | .extended, _ => one' fold 123 l
-  | _, 92 :: 125 :: r => if nothing || !ordered lo hi then none else some (.times lo hi, r)
-  | _, _ => none
+  match behindBrace k r with
+  | some r => if nothing || !ordered lo hi then none else some (.times lo hi, r)
+  | none => if k = .extended then one' fold 123 l else none
 def set' (neg : Bool) (s : Bytewise) (l : List UInt8) : Option (Sign' × List UInt8) := some (.one (.set fun c => s c != neg), l)
+/-- behind `[` or `[^` -/
+def bracket (fold neg : Bool) (l : List UInt8) : Option (Sign' × List UInt8) := match inBrackets fold (l.length + 1) true l with
+  | some (s, l) => set' neg s l
+  | none => none
+def behindOpen (fold : Bool) : List UInt8 → Option (Sign' × List UInt8)
+  | 94 :: l => bracket fold true l
+  | l => bracket fold false l
 /-- behind a backslash. `\1` to `\9` are refused -/
 def escape (k : Kind) (fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
   | [] => none
@@ -110,9 +123,7 @@ def sign' (k : Kind) (fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' ×
     if c = 10 then (if d = 0 then some (.bar, l) else none) else
     if k = .plain then one' fold c l else
     if c = 46 then some (.one (.set fun _ => true), l) else
-    if c = 91 then (match l with
-      | 94 :: l => match inBrackets fold (l.length + 1) true l with | some (s, l) => set' true s l | none => none
-      | l => match inBrackets fold (l.length + 1) true l with | some (s, l) => set' false s l | none => none) else
+    if c = 91 then behindOpen fold l else
     if c = 92 then escape k fold d s l else
     if k = .basic then
       if c = 42 ∧ s = 0 then some (.times 0 none, l) else
@@ -150,5 +161,5 @@ def room : Pat → Nat
   | .set _ | .place _ => 9
   | .seq p q | .alt p q => room p + room q
   | .rep p lo none => lo * room p + room p + 3
-  | .rep p _ (some 0) => room p + 8
-  | .rep p lo (some hi) => lo * room p + (hi - lo) * (room p + 3)
+  | .rep p _ (some 0) => room p + 10
+  | .rep p lo (some hi) => lo * room p + (hi - lo) * (room p + 5)

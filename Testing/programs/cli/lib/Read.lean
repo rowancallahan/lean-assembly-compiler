@@ -63,17 +63,17 @@ structure Sign where
   a : UInt64
   c : UInt64
   to : UInt64
--- { at i - 1; k is 1 for extended patterns
+-- behind { and a to c, at h; z is 1 if there was nothing; in an extended pattern (k is 1) it is a plain { if no } follows
+def timesEnd (x : List UInt8) (k i e a c h z : UInt64) : Sign :=
+  if k == 1 then
+    (if h < e && rd x h == 125 then (if z == 1 || c < a then { t := 0, a := 0, c := 0, to := 0 } else { t := 6, a := a, c := c, to := h + 1 }) else { t := 7, a := 123, c := 0, to := i }) else
+  if h + 1 < e && rd x h == 92 && rd x (h + 1) == 125 && z == 0 && a ≤ c then { t := 6, a := a, c := c, to := h + 2 } else { t := 0, a := 0, c := 0, to := 0 }
 def times (x : List UInt8) (k i e : UInt64) : Sign :=
   let p := digits1 (len' x) x i e 0
-  let j : UInt64 := p.to
-  let g : UInt64 := if j < e && rd x j == 44 then 1 else 0
-  let q := digits1 (len' x) x (j + g) e 0
-  let h : UInt64 := q.to
-  let c : UInt64 := if g == 0 then p.c else if h == j + 1 then 2199023255552 else q.c
-  if k == 1 then
-    (if h < e && rd x h == 125 then (if h == i || c < p.c then { t := 0, a := 0, c := 0, to := 0 } else { t := 6, a := p.c, c := c, to := h + 1 }) else { t := 7, a := 123, c := 0, to := i }) else
-  if h + 1 < e && rd x h == 92 && rd x (h + 1) == 125 && h != i && p.c ≤ c then { t := 6, a := p.c, c := c, to := h + 2 } else { t := 0, a := 0, c := 0, to := 0 }
+  if p.to < e && rd x p.to == 44 then
+    let q := digits1 (len' x) x (p.to + 1) e 0
+    timesEnd x k i e p.c (if q.to == p.to + 1 then 2199023255552 else q.c) q.to 0
+  else timesEnd x k i e p.c p.c p.to (if p.to == i then 1 else 0)
 -- k: 0 basic, 1 extended, 2 plain text; d: how many ( are open; s: 2 at the start, 1 behind a ^ there
 def sign (x : List UInt8) (k d s i e : UInt64) : Sign :=
   if !(i < e) then { t := if d == 0 then 1 else 0, a := 0, c := 0, to := i } else
@@ -142,7 +142,7 @@ def more : Nat → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf
   | 0, p, q, k, g, b => b
   | n + 1, p, q, k, g, b => if k == 0 then b else let h : UInt64 := bsize b; more n p q (k - 1) g (after h (loose g (dup 65536 p q b)))
 -- the length of a pattern a to c times, if it is s once, each with 4 more
-def timesLen (s a c : UInt64) : UInt64 := if c == 2199023255552 then a * s + s + 3 else if c == 0 then s + 8 else a * s + (c - a) * (s + 3)
+def timesLen (s a c : UInt64) : UInt64 := if c == 2199023255552 then a * s + s + 3 else if c == 0 then s + 10 else a * s + (c - a) * (s + 5)
 -- the last pattern, from p on, a to c times
 def repeated (p a c : UInt64) (b : Buf) : Buf :=
   let q : UInt64 := bsize b
