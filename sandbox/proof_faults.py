@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""proof_faults.py LEANDIR WORK: after check.sh LEANDIR: a mistake is planted in a copy of what Lean checks, one at a time, and a proof must break.
+A mistake in the machine code of the base is planted in the proof's own text of that piece, too: else only the line would break that says `this is the code` (at_.., open_..), and that says nothing about the reasoning. So a mistake counts as noticed only if another theorem breaks."""
+import os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+O, W = (os.path.abspath(a) for a in sys.argv[1:3]); B, S = "SandCode", "ProgramSys"
+# name; then for each place: file, old, new
+L = [("base: another block (its two halves changed places)", (B, ".ld 1 11 192, .ld 2 11 200], device", ".ld 1 11 200, .ld 2 11 192], device"), ("Disks", ".ld 1 11 192, .ld 2 11 200], Code.device", ".ld 1 11 200, .ld 2 11 192], Code.device")),
+  ("base: another block (the high half is lost)", (B, ".shl 8 32, .or 8 1, .ld 1 3 0", ".shl 8 33, .or 8 1, .ld 1 3 0")),
+  ("base: another disk (the table of disks is read with a wrong step)", (B, ".jcc atLeast stop, .shl 8 6, .num 3 DEV", ".jcc atLeast stop, .shl 8 5, .num 3 DEV")),
+  ("base: a write goes to the function that reads", (B, "device, [.ld 0 3 24], gate 209", "device, [.ld 0 3 16], gate 209"), ("Disks", "[.ld 0 3 24, .adr 15 209", "[.ld 0 3 16, .adr 15 209")),
+  ("base: the block that is written is another part of the memory", (B, ".num 12 (W + 0x1320000), .num 13 BUF", ".num 12 (W + 0x1320200), .num 13 BUF"), ("Disks", ".num 12 (Code.W + 0x1320000), .num 13 Code.BUF", ".num 12 (Code.W + 0x1320200), .num 13 Code.BUF")),
+  ("base: an error of a write is called good", (B, "gate 209, sure, [.jmp glad]", "gate 209, [.jmp glad]"), ("Disks", "def code209 : List Ins := List.flatten [Code.vars, [.cmpi 0 0, .jcc unequal Code.sad, .jmp", "def code209 : List Ins := List.flatten [Code.vars, [.jmp")),
+  ("base: a record is left out", (B, ".shr 9 32, .lea 3 3 16", ".shr 9 32, .lea 3 3 32"), ("Does", ".shr 9 32, .lea 3 3 16", ".shr 9 32, .lea 3 3 32")),
+  ("base: one record more, behind the last one", (B, ".lea 9 3 16, .ld 0 11 216", ".lea 9 3 0, .ld 0 11 216"), ("Does", ".lea 9 3 16, .ld 0 11 216", ".lea 9 3 0, .ld 0 11 216")),
+  ("base: no stop at the end of the records", (B, ".cmp 0 9, .jcc below stop, .ld 8 3 0", ".cmp 0 9, .ld 8 3 0"), ("Does", ".cmp 0 9, .jcc below Code.stop, .ld 8 3 0", ".cmp 0 9, .ld 8 3 0")),
+  ("base: no stop for a number that is written outside", (B, "[.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop,", "[.lab poke,"), ("Does", "[.cmpi 8 (Code.SIZE - 8 + 1), .jcc atLeast Code.stop,", "[")),
+  ("base: that stop is one byte too late", (B, ".cmpi 8 (SIZE - 8 + 1)", ".cmpi 8 (SIZE - 8 + 2)"), ("Does", ".cmpi 8 (Code.SIZE - 8 + 1)", ".cmpi 8 (Code.SIZE - 8 + 2)")),
+  ("base: no stop for a disk that is not there", (B, "def device : List Ins := [.ld 0 11 136, .cmp 8 0, .jcc atLeast stop,", "def device : List Ins := [.ld 0 11 136,")),
+  ("base: no stop after a program that did not end well", (B, "[.lab 204, .cmpi 7 0, .jcc unequal stop,", "[.lab 204,"), ("Called", "def code204 : List Ins := [.cmpi 7 0, .jcc unequal Code.stop,", "def code204 : List Ins := [")),
+  # not here: `enter` without its stops for places outside; no proof breaks, for sys never gives such a record (`orders` in proofs/Neat.lean)
+  ("base: ring.S gets the page tables at their address in the window, not at the real one", (B, ".mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8", ".mov 2 1, .add 2 0, .ld 0 11 16, .mov 1 8"), ("Rings", ".mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8", ".mov 2 1, .add 2 0, .ld 0 11 16, .mov 1 8")),
+  ("base: the marks of the processor stay in the page tables", (B, "0xFFFFFFFFFFFFFF9F", "0xFFFFFFFFFFFFFFFF"), ("Rings", ".num 1 0xFFFFFFFFFFFFFF9F, .lab 225", ".num 1 0xFFFFFFFFFFFFFFFF, .lab 225")),
+  ("base, start: the first record asks for more than the zeros at 0", (B, ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0"), ("Began", ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0")),
+  ("sys: a write without a look at the rights", (S, "p != 0 && may 9 x 848 (l8 x 712) a == 1", "p != 0")),
+  ("sys: a write is looked at with the rights to read", (S, "may 9 x 848 (l8 x 712) a == 1", "may 9 x 720 (l8 x 704) a == 1")),
+  ("sys: the block behind the one that was asked for", (S, "told x (store x a (", "told x (store x (a + 1) (")),
+  ("sys: another disk", (S, "rcd x 6 (g x 9) s", "rcd x 6 (g x 11) s")),
+  ("sys: typed rights beyond the limits", (S, " && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1", "")),
+  ("sys: limits on partition 1", (S, "part 9 x 1040 1 672", "part 9 x 1024 1 672")),
+  ("sys: a process gives more rights than it has", (S, " && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1", "")),
+  ("sys: a process runs with the page tables of the next one", (S, "rcd x 9 (pRC x i) (tAB x i) 0 o", "rcd x 9 (pRC x i) (tAB x (i + 1)) 0 o")),
+  ("sys: one record more, behind the order to run `sys`", (S, "run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o)))", "cp x a 512 n (run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o))))")),
+  ("sys: zeros whose length is no multiple of 8", (S, "zer x 0x1308000 0x30110", "zer x 0x1308000 0x3010F")),
+  ("sys: 13 goes beyond the window of BOSS", (S, "0x9000 4096", "0x9000 8192")),
+  ("letters: `8-20` is one block too short", (S, "then ends x p - a + 1 else 0", "then ends x p - a else 0")),
+  ("letters: `20-8` is not refused", (S, " && a ≤ ends x p && ends x p ≤ g x 10", " && ends x p ≤ g x 10")),
+  ("letters: a range beyond the end of the disk", (S, " && ends x p ≤ g x 10 then", " then")),
+  ("letters: a partition beyond the end of the disk", (S, " && a + l4 x (pt x (rd x p - 48) + 12) ≤ g x 10 + 1 then", " then")),
+  ("letters: a ninth right", (S, "z == 0 || k == 8 then", "z == 0 || k == 9 then"))]
+def place(s, name, f, old, new):
+    assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
+def one(i):
+    name, *places = L[i]; d = f"{W}/fault{i}"; shutil.copytree(O, d)
+    for f, old, new in places:
+        s = place(open(f"{d}/{f}.lean").read(), name, f, old, new); open(f"{d}/{f}.lean", "w").write(s)
+    r = subprocess.run(["make", "-s", "-k", "-j1"], cwd=d, capture_output=True, text=True); t = r.stdout + r.stderr; hit = []
+    for m in re.finditer(r"^(\w+)\.ax\.lean:(\d+):\d+: error", t, re.M):
+        above = open(f"{d}/{m[1]}.lean").read().split("\n")[:int(m[2])]; n = next((q[1] for l in reversed(above) if (q := re.match(r"(?:private )?(?:theorem|def|instance|macro) ([\w.']+)", l))), "?"); hit.append(f"{m[1]}.{n}")
+    shutil.rmtree(d); assert (r.returncode != 0) == bool(hit), (name, r.returncode, t[-3000:])
+    real = [h for h in dict.fromkeys(hit) if not re.match(r"\w+\.(at_|open_)", h)]
+    return bool(real), f"{'ok   noticed' if real else 'BAD  NOT NOTICED'}: {name}   {', '.join(real[:4]) if real else 'only: ' + ', '.join(hit[:4])}"
+if __name__ == "__main__":
+    assert O != W and os.path.exists(O + "/Letters.olean"), "check.sh LEANDIR first"; os.makedirs(W)
+    for name, *places in L:      # each has its place, before the first one runs
+        for f, old, new in places: place(open(f"{O}/{f}.lean").read(), name, f, old, new)
+    only = [int(a) for a in sys.argv[3:]] or range(len(L)); bad = 0
+    with ThreadPoolExecutor(2) as pool:
+        for good, line in pool.map(one, only): print(line, flush=True); bad += not good
+    print(f"{len(only) - bad} of {len(only)} noticed"); assert bad == 0

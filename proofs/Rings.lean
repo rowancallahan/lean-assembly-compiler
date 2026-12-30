@@ -68,7 +68,7 @@ theorem clean_ok {n x : Nat} {c : Cpu} (h1 : c.reg 1 = 0xFFFFFFFFFFFFFF9F) (h3 :
       · rw [if_pos z, if_pos (by omega)]
       · rw [if_neg z, if_neg (by omega)]
 /-- what comes of record 9: the machine stops, or the memory of `sys` is as `ring` says, and nothing else has changed -/
-def Rang (r : List UInt8) (p : Nat) (m : Mem) (d d' : Disks) (l : List Ins) (c : Cpu) : Prop := (l = behind Code.stop) ∨
+def Rang (r : List UInt8) (p : Nat) (m : Mem) (d d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Home c.mem) ∧ (d' = d) ∧ (F.ring (nat4 r 0) (nat4 r 4) (view m) (view c.mem)))
 /-- **record 9**: `free`: in what `ring` leaves, the page tables have no marks -/
 theorem enter_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu} (h : Got r p m c) (H : Home c.mem) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
@@ -113,12 +113,13 @@ theorem does_ring {r : List UInt8} {p : Nat} {d : Disks} {c : Cpu} (h : At r p c
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.enter) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 9 Code.enter (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with u | ⟨rfl, g⟩
-  · exact .now (.inl u)
+  · exact .now (.inl ⟨u, rfl⟩)
   · exact enter_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) ha hb free
 theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) (w : ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flows T' d l c := by
   induction h with
   | now h => exact .now (w _ _ _ h)
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
+  | far a b _ ih => exact .far a b ih
   | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
 end Sand

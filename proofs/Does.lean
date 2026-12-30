@@ -100,8 +100,8 @@ structure At [P : Progs] (r : List UInt8) (p : Nat) (c : Cpu) : Prop where
   hi : p + r.length ≤ Code.REC + 2097152
   recs : slice c.mem p r.length = r
   tab : ∀ (k : Nat), k < 6 → ld8 c.mem (Code.TABLE + 8 * k) = P.at' k
-/-- what one record must not touch of the base's own numbers -/
-def Own (m m' : Mem) : Prop := ∀ (i : Nat), (Code.V + 16 ≤ i ∧ i < Code.V + 184) → m' i = m i
+/-- what one record must not touch of the base's own numbers: those of the machine, the firmware's functions, the disks -/
+def Own (m m' : Mem) : Prop := ∀ (i : Nat), (Code.V + 16 ≤ i ∧ i < Code.V + 184) ∨ (Code.V + 4096 ≤ i ∧ i < Code.V + 8192) ∨ (Code.V + 131072 ≤ i ∧ i < Code.V + 169472) → m' i = m i
 /-- a record is read: its four numbers, and the next one is next; the memory of `sys` is as before -/
 structure Got [P : Progs] (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
   at' : At (r.drop 16) (p + 16) c

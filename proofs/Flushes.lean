@@ -105,7 +105,7 @@ theorem out_sad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n
 theorem out_glad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.glad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
   rw [at_glad]; apply does; walk []; exact tell14 T (by exact h)
-theorem out_stop : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl rfl))
+theorem out_stop : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl⟩))
 theorem out_exit {x : Nat} (hx : x ∈ ex) (g : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Z c1.mem) : Leads (Out r p m d c n ex Y Z) (behind x) c1 := .now (.inr (.inr ⟨x, hx, rfl, g, h, z⟩))
 theorem out_call {k : Nat} (g : c1.reg 14 = F.gate) (g' : c1.reg 15 = place k) (h : Inv c c1.mem) (q : Command k c1.mem) (y : Y c1.mem) : Leads (Out r p m d c (some k) ex Y Z) (.jr 14 :: (.lab k :: behind k)) c1 := .now (.inr (.inl ⟨k, rfl, rfl, g, g', h, q, y⟩))
 end
@@ -438,6 +438,6 @@ theorem does_flush (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows 
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine .code (U := fun l c1 => (l = behind Code.stop) ∨ ((l = behind Code.flush) ∧ (Got r p c.mem c1))) (reads h (fun _ _ => .now (.inl rfl)) fun c1 lr g => picks 14 Code.flush (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with u | ⟨rfl, g⟩
-  · exact .now (.inl u)
+  · exact .now (.inl ⟨u, rfl⟩)
   · exact flush_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k
 end Sand

@@ -138,7 +138,7 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] {fetch : Fetch} (means : Means F
       exact o j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
     rw [hb, same, r3 i hi, Sys.tb_eq]; exact Sand.tables_clean _ hs hg i hi
   · rintro d' l c' (e | ⟨e, a, b, rfl, q⟩)
-    · exact .inl e
+    · exact .inl e.1
     · rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
       exact .inr ⟨e, a, b, rfl, ⟨f, n, p, q, fun x => w d' x⟩, fun x => crossed_obeys hj (w d' x)⟩
 end Box.X64
