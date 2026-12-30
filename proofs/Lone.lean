@@ -58,7 +58,7 @@ theorem m_one (x : List UInt8) : One x (m x) := by
   have h : More False [] := nil_n
   unfold m; dsimp only
   refine ite_lone (left_lone h) (ite_lone (resume_lone h) (ite_lone (ite_lone (.inl (quit_n h)) (asks_lone h)) (ite_lone (child_lone h) ?_)))
-  refine ite_lone (.inl (key_n h)) (ite_lone (.inl (line_n h)) (ite_lone (.inl (rights_n _ _ _ _ _ h)) (ite_lone (.inl (fat_n h)) (ite_lone (.inl (more_n h)) (ite_lone (program_lone h) ?_)))))
+  refine ite_lone (.inl (key_n h)) (ite_lone (.inl (line_n h)) (ite_lone (.inl (again_n h)) (ite_lone (.inl (fat_n h)) (ite_lone (.inl (more_n h)) (ite_lone (program_lone h) ?_)))))
   exact .inl (ite_n (fun _ => nxt_n (cp_n h)) (ite_n (fun _ => tables_n h) (ite_n (fun _ => made_n h) (ite_n (fun _ => gates_n h) (ite_n (fun _ => dev_n h) (ite_n (fun _ => mark_n h) (ite_n (fun _ => disk_n h) (ite_n (fun _ => limits_n h) (ite_n (fun _ => grant_n h) (ite_n (fun _ => settled_n h) (halt_n h)))))))))))
 /-- so what stands behind a record 9 is known, and before it there is none -/
 theorem only_nine {x o c r : List UInt8} (e : m x = o ++ (c ++ r)) (q : o.length % 16 = 0) (lc : c.length = 16) (k : field c 0 3 = 9) : ∃ (i : UInt64), (More False o) ∧ (c = enc (9, pRC x i, tAB x i, 0)) ∧ (m x = go x i o) := by

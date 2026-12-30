@@ -71,11 +71,12 @@ theorem rights_a (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r.toNat ≤ 
         · exact bad_a h
         · rename_i q; simp only [Bool.or_eq_true, beq_iff_eq, not_or] at q; exact ih _ _ _ _ hr (up w hw q.2) (key w 128 hw q.2 (Or.inr rfl))
     · exact name_a (pk_ (pk_ (any h)))
+theorem again_a (h : After o s (I E L D d Any)) : After (again x o) s (Good E Z L D d) := by unfold again; exact ite_a (rights_a _ _ _ _ _ (by decide) (by decide) h) (halt_a h)
 theorem line_a (h : After o s (I E L D d P)) : After (line x o) s (Good E Z L D d) := by
   unfold line; split
   · exact halt_a h
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; have q' := q.2
-    plain_ (r4_a (ce_ (cp_ (zer_ (zer_ (any h))))) (by st_))
+    plain_ (r4_a (cp_ (cp_ (r4_a (ce_ (cp_ (zer_ (zer_ (any h))))) (by st_)))) (by st_))
 theorem fat_a (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d P)) : After (fat x o) s (Good E Z L D d) := by
   unfold fat; dsimp only; split
   · exact bad_a h

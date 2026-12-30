@@ -293,7 +293,7 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   refine ite_e (Q := F) ?_ ?_
   · intro e; exact (line_a w)
   refine ite_e (Q := F) ?_ ?_
-  · intro e; exact (rights_a _ _ _ _ _ (by decide) (by decide) a)
+  · intro e; exact (again_a a)
   refine ite_e (Q := F) ?_ ?_
   · intro e; exact (fat_a h1 w)
   refine ite_e (Q := F) ?_ ?_

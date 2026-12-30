@@ -177,4 +177,82 @@ theorem ring_met {s : X86KState} (R : Room s) (idle : ∀ (a b : Nat) (m : Sys.M
   obtain ⟨s', h1, _, h3⟩ := window_met R Code.REC [] 0 (Nat.le_refl _) (by decide)
   have m : memOf s' = memOf s := by rw [h3]; exact write_nil _ _
   exact ⟨s', ⟨h1, m⟩, h1, fun a b _ => ⟨view (memOf s), idle a b _, fun x _ => by show memOf s' x = _; rw [m]; rfl, fun i _ => by show view (memOf s') i = _; rw [m], fun i _ => by show view (memOf s') _ &&& _ = _; rw [m]⟩⟩
+/-! ## A firmware with partitions, and a write that succeeds
+The firmware has a handle for each partition, too: what is written to the whole disk is then different under both. `h` is what each handle would read; the model (`Disks`) sees only the whole disks. -/
+open Classical in
+/-- what the model sees of it -/
+noncomputable def seen (h : Disks) : Disks := fun e q => if (Boots.firm (B := B)).whole e then h e q else []
+/-- the handles are named apart: the write function of disk `i` is none of the others that are called, and only disk `i` has this place -/
+structure Named (B : Boots) (i : Nat) : Prop where
+  read : ∀ (j : Nat), B.w8 (B.block i + 32) ≠ B.w8 (B.block j + 24)
+  others : ∀ f ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], B.w8 (B.block i + 32) ≠ f
+  forward : ∀ (n : Nat), n < 256 → B.w8 (B.block i + 32) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000
+  this : ∀ (j : Nat), B.block i = B.block j → i = j
+/-- **a write that succeeds has an answer that `Gate` allows, although it changes what a partition shows**: `a` is the handle of a partition of disk `i` that begins at block `o`; after the write the firmware's own contents `h'` still agree in both handles, and the model sees just the one block -/
+theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h : Disks} (N : Named B i) (cl : Calls i q (cpuOf s)) (g0 : (cpuOf s).reg 0 = (Boots.firm (B := B)).write i) (g15 : (cpuOf s).reg 15 = place 209)
+    (ne : a ≠ i) (part : ¬ (Boots.firm (B := B)).whole a) (alias' : ∀ (b : Nat), h a b = h i (b + o)) :
+    ∃ (r' : Real) (h' : Disks), (Gate ⟨s, seen h⟩ r') ∧ (r'.disks = seen h') ∧ (rg r'.cpu.core.data 0 = 0) ∧ (h' i q.toNat = Base.slice (memOf s) Code.BUF 512) ∧ (∀ (b : Nat), h' a b = h' i (b + o)) := by
+  classical
+  obtain ⟨s', k1, k2, k3⟩ := window_met R Code.REC [] 0 (Nat.le_refl _) (by decide)
+  have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [k3]; exact write_nil _ _
+  let v : List UInt8 := Base.slice (memOf s) Code.BUF 512
+  have vl : v.length = 512 := Base.slice_len _ _ _
+  let h' : Disks := fun e b => if e = i ∧ b = q.toNat then v else if e = a ∧ b + o = q.toNat then v else h e b
+  have wh : (Boots.firm (B := B)).whole i := cl.1
+  have at' : seen h' i q.toNat = v := by unfold seen; rw [if_pos wh]; show (if _ then _ else _) = _; rw [if_pos ⟨rfl, rfl⟩]
+  have off : ∀ (e b : Nat), (e ≠ i ∨ b ≠ q.toNat) → seen h' e b = seen h e b := fun e b x => by
+    unfold seen; split
+    · rename_i w; show (if _ then _ else if _ then _ else _) = _
+      rw [if_neg (by omega), if_neg fun y => part (by rw [← y.1]; exact w)]
+    · rfl
+  have f : ∀ g ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], ¬ (cpuOf s).reg 0 = g := fun g hg e => N.others g hg (g0.symm.trans e)
+  have one : ∀ {j : Nat} {q' : UInt64}, Calls j q' (cpuOf s) → (j = i) ∧ (q' = q) := fun c' => by
+    obtain ⟨_, _, _, a1, _, a2, _⟩ := cl; obtain ⟨_, _, _, b1, _, b2, _⟩ := c'; exact ⟨(N.this _ (a1.symm.trans b1)).symm, b2.symm.trans a2⟩
+  refine ⟨⟨s', seen h'⟩, h', ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, rfl, k2, ?_, ?_⟩
+  · exact fun j _ _ e => absurd (g0.symm.trans e) (N.read j)
+  · intro j q' c' _; obtain ⟨rfl, rfl⟩ := one c'
+    refine ⟨m, off, fun _ => at', fun e b l => ?_⟩
+    by_cases x : e = j ∧ b = q'.toNat
+    · rw [x.1, x.2]; exact (congrArg List.length at').trans vl
+    · exact (congrArg List.length (off e b (by omega))).trans l
+  · exact fun _ e => absurd e (f (B.fn 152) (by simp))
+  · exact fun _ _ e => absurd e (f (B.copy) (by simp))
+  · exact fun _ _ _ e => absurd e (f (B.copy) (by simp))
+  · exact fun e => absurd e (f (B.fn 96) (by simp))
+  · exact fun e => absurd e (f (B.w8 (B.keys + 8)) (by simp))
+  · exact fun e => absurd e (f (B.w8 (B.text + 8)) (by simp))
+  · exact fun e => absurd e (f (B.w8 (B.text + 40)) (by simp))
+  · intro n l e1 e2; exfalso; have e := g15.symm.trans e2; revert e; revert e1; unfold Sites; simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false]
+    rintro (⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩) <;> decide +kernel
+  · exact fun n hn e => absurd (g0.symm.trans e) (N.forward n hn)
+  · exact fun _ _ e => absurd e (f _ (by simp))
+  · exact fun _ _ e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun e => absurd e (f _ (by simp))
+  · exact fun _ _ e => absurd e (f _ (by simp))
+  · exact fun _ e => absurd e (f _ (by simp))
+  · intro w; exfalso; cases w with
+    | look _ _ e _ _ _ _ => exact f _ (by simp) e
+    | peek _ _ e _ _ _ => exact f _ (by simp) e
+    | dog e _ _ _ _ => exact f _ (by simp) e
+    | clear e _ => exact f _ (by simp) e
+    | room e _ _ _ _ _ => exact f _ (by simp) e
+    | zero e _ _ _ => exact f _ (by simp) e
+    | put e _ _ _ => exact f _ (by simp) e
+    | note e => exact f _ (by simp) e
+    | stall e _ => exact f _ (by simp) e
+    | devs e _ _ _ _ _ _ => exact f _ (by simp) e
+    | open' _ _ e _ _ _ _ => exact f _ (by simp) e
+    | ask _ e _ _ => exact f _ (by simp) e
+  · show (if _ then _ else _) = _; rw [if_pos ⟨rfl, rfl⟩]
+  · intro b; show (if _ then _ else if _ then _ else _) = (if _ then _ else if _ then _ else _)
+    rw [if_neg fun x => ne x.1]; by_cases x : b + o = q.toNat
+    · rw [if_pos ⟨rfl, x⟩, if_pos ⟨rfl, x⟩]
+    · rw [if_neg fun y => x y.2, if_neg fun y => x y.2, if_neg fun y => ne y.1.symm]; exact alias' b
 end Sand.Bytes

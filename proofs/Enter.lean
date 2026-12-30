@@ -141,7 +141,7 @@ theorem enter_round (G : Good E Z L D d s) (f : n8 s.mem (CEL + 32) = 3) (k : n8
   exact ⟨v, (n8_congr fun j hj => k _ (by simp; omega) (by omega)).trans q.1, fun i hi => (k _ (by unfold OUT; simp; omega) (by have := q.2.2.1; unfold OUT; omega)).trans (q.2.1 i hi), q.2.2.1, (n8_congr fun j hj => k _ (by simp; omega) (by omega)).trans q.2.2.2⟩
 /-- **the round behind it**: `sys` asks for block 0 of our disk, and the next round sees the words, from 512 on, and this block, from 768 on -/
 theorem line_round {w : List UInt8} {e : Nat} (G : Good E Z L D d s) (f : n8 s.mem (CEL + 32) = 4) (h : Split w e s.mem) (w0 : 0 < w.length) (w2 : w.length ≤ 256) :
-    After (m s.next) s (fun t => (n8 t.mem (CEL + 32) = 6) ∧ (n8 t.mem (CEL + 80) = e) ∧ (t.next.length = 1280) ∧ (∀ (i : Nat), i < 256 → look t.next (512 + i) = w.getD i 0) ∧ (∀ (i : Nat), i < 512 → look t.next (768 + i) = (s.disk (d % 4294967296) 0).getD i 0) ∧ (∀ (i : Nat), i < 256 → t.mem (0x131FF00 + i) = w.getD i 0) ∧ (n8 t.mem (CEL + 104) = w.length - 1)) := by
+    After (m s.next) s (fun t => (n8 t.mem (CEL + 32) = 6) ∧ (n8 t.mem (CEL + 80) = e) ∧ (t.next.length = 2064) ∧ (∀ (i : Nat), i < 256 → look t.next (512 + i) = w.getD i 0) ∧ (∀ (i : Nat), i < 512 → look t.next (768 + i) = (s.disk (d % 4294967296) 0).getD i 0) ∧ (∀ (i : Nat), i < 256 → t.mem (0x131FF00 + i) = w.getD i 0) ∧ (n8 t.mem (CEL + 104) = w.length - 1)) := by
   have c : ∀ (i : UInt64), i.toNat < 64 → (g s.next i).toNat = n8 s.mem (CEL + 8 * i.toNat) := fun i hi => cell G i hi
   have c1 : (g s.next 1).toNat = w.length := (c 1 (by decide)).trans h.1
   have c9 : (g s.next 9).toNat = d := (c 9 (by decide)).trans G.inv.ours
@@ -174,11 +174,18 @@ theorem line_round {w : List UInt8} {e : Nat} (G : Good E Z L D d s) (f : n8 s.m
     rw [ea] at h v; exact ⟨⟨fun i hi => (h _ (by omega)).trans (q.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.2⟩, v.trans (by rw [UInt64.toNat_sub]; simp only [UInt64.reduceToNat]; omega)⟩
   have hd : After (ce x 13 (n - 1) (cp x (oUT x) (wRD x) n (zer x (nEW x) 272 (zer x (wRD x) 256 [])))) s (fun t => t.disk = s.disk) :=
     disk_st (disk_st (disk_st (disk_st (after_nil rfl) (by decide)) (by decide)) (by decide)) (by decide)
-  have h5 := load_st (x := x) (b := 0) (Q := W') (R := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (fun t ht => ⟨h4 t ht, hd t ht⟩) fun m m' q h g => by
+  have keep : ∀ (a l : Nat) (m m' : Mem), 20054016 ≤ a → a + l ≤ 20056064 → W' m → (∀ (i : Nat), (i < a ∨ a + l ≤ i) → m' i = m i) → W' m' := fun a l m m' lo hi q h =>
+    ⟨⟨fun i hi => (h _ (by omega)).trans (q.1.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.1.2⟩, (n8_congr fun j hj => h _ (by omega)).trans q.2⟩
+  have k1 := load_st (x := x) (b := 1) (Q := W') (R := W') (fun t ht => ⟨h4 t ht, hd t ht⟩) fun m m' q h _ => by rw [e4] at h; exact keep _ _ m m' (by decide) (by decide) q h
+  have k2 := cp_st (x := x) (a := bLK x) (b := bLK x + 512) (n := 512) (Q := W') (R := W') k1 fun m m' q h _ => by simp only [bLK] at h; exact keep 20054528 512 m m' (by decide) (by decide) q h
+  have k3 := cp_st (x := x) (a := lIM x) (b := bLK x + 1024) (n := 272) (Q := W') (R := W') k2 fun m m' q h _ => by simp only [bLK] at h; exact keep 20055040 272 m m' (by decide) (by decide) q h
+  have hd : After (cp x (lIM x) (bLK x + 1024) 272 (cp x (bLK x) (bLK x + 512) 512 (load x 1 (ce x 13 (n - 1) (cp x (oUT x) (wRD x) n (zer x (nEW x) 272 (zer x (wRD x) 256 []))))))) s (fun t => t.disk = s.disk) :=
+    disk_st (disk_st (disk_st hd (by decide)) (by decide)) (by decide)
+  have h5 := load_st (x := x) (b := 0) (Q := W') (R := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (fun t ht => ⟨k3 t ht, hd t ht⟩) fun m m' q h g => by
     rw [c9, e4] at g; rw [e4] at h; exact ⟨⟨⟨fun i hi => (h _ (by omega)).trans (q.1.1 i hi), (n8_congr fun j hj => h _ (by omega)).trans q.1.2⟩, (n8_congr fun j hj => h _ (by omega)).trans q.2⟩, g⟩
-  refine after_mono (nxt_st (f := 6) (a := wRD x) (n := 768) (Q := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (by decide) (.inr (by simp only [wRD]; decide)) h5) fun t h => ?_
+  refine after_mono (nxt_st (f := 6) (a := wRD x) (n := 1552) (Q := fun m => (W' m) ∧ (∀ (i : Nat), i < 512 → m (20054016 + i) = (s.disk (d % 4294967296) 0).getD i 0)) (by decide) (.inr (by simp only [wRD]; decide)) h5) fun t h => ?_
   obtain ⟨m, ⟨⟨q, q13⟩, b⟩, v, k, nx, g⟩ := h; simp only [wRD, UInt64.reduceToNat, Nat.reduceAdd] at v k nx g
-  have lk : ∀ (i : Nat), i < 1280 → look t.next i = t.mem i := fun i hi => by rw [nx]; exact slice_look _ _ _ hi
+  have lk : ∀ (i : Nat), i < 2064 → look t.next i = t.mem i := fun i hi => by rw [nx]; exact slice_look _ _ _ hi
   refine ⟨v, (n8_congr fun j hj => k _ (by omega) (by omega)).trans q.2, by rw [nx]; simp [slice], fun i hi => ?_, fun i hi => ?_, fun i hi => (k _ (by omega) (by omega)).trans (q.1 i hi), (n8_congr fun j hj => k _ (by omega) (by omega)).trans q13⟩
   · rw [lk _ (by omega), g i (by omega)]; exact q.1 i hi
   · rw [lk _ (by omega), show 768 + i = 512 + (256 + i) by omega, g (256 + i) (by omega), show 20053760 + (256 + i) = 20054016 + i by omega]; exact b i hi
@@ -265,7 +272,7 @@ theorem typed_line {b s t u v : State} (B : Start b) (r : Rounds b s) (f : phase
     | .runs k _ _ => (phase v = 17) ∧ (typed v.next = k)
     | _ => phase v = 3 := by
   obtain ⟨d, L, q, _, _, f6, g10, here, pl, same, _⟩ := line_there B r f key n0 n2 z r1 r2
-  have R := line_means (x := u.next) (s := u) (by rw [g10]; exact big) f6 here pl
+  have R := line_means (x := u.next) (s := u) (by rw [g10]; exact big) (m_6 f6 r3) here pl
   rw [same] at R; cases e : Sandbox.line (layoutOf s) (lineOf s) with
   | badRight => rw [e] at R; obtain ⟨o, R⟩ := R; unfold Round at r3; rw [R] at r3; exact bad_phase 3 v r3
   | badName => rw [e] at R; obtain ⟨o, R⟩ := R; unfold Round at r3; rw [R] at r3; exact bad_phase 6 v r3

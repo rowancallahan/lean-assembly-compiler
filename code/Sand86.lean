@@ -339,6 +339,13 @@ theorem Goes.next (aw : Away C) {r : Real} (g : Goes W Q r) (hc : r.cpu.code = C
     | gate p' _ => exact absurd (p'.symm.trans p) aw.two
     | enter p' _ => exact absurd (p'.symm.trans p) aw.three
     | begun _ E => exact ⟨g _ E, refl _⟩
+/-- a state of the run in which `A` is false, and no end before it or in it: then `Until` is false. (See proofs/CanFail.lean) -/
+theorem Until.fails {n k : Nat} {p : Nat → Real} {A E : Real → Prop} (h : k ≤ n) (a : ¬ A (p k)) (e : ∀ (j : Nat), j ≤ k → ¬ E (p j)) : ¬ Until n p A E := by
+  rintro (g | ⟨m, _, h2, h3⟩)
+  · exact a (g k h)
+  · rcases Nat.lt_or_ge k m with lt | ge
+    · exact a (h3 k lt)
+    · exact e m ge h2
 theorem Until.join {n k : Nat} {p : Nat → Real} {A E : Real → Prop} (h : k ≤ n) (a : ∀ (j : Nat), j < k → A (p j)) (g : Until (n - k) (fun j => p (k + j)) A E) : Until n p A E := by
   rcases g with g | ⟨m, h1, h2, h3⟩
   · refine .inl fun j hj => ?_; rcases Nat.lt_or_ge j k with lt | ge

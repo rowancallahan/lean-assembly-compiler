@@ -178,6 +178,7 @@ theorem rights_m (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Made W x o �
                  · repeat' split
                    all_goals first | with_reducible exact bad_m _ h | with_reducible exact ih _ _ _ _ (pk_m _ _ (pk_m _ _ h))
                  · exact name_m _ (pk_m _ _ (pk_m _ _ h))
+theorem again_m (h : Made W x o) : Made W x (again x o) := by unfold again; split; exact rights_m _ _ _ _ _ h; exact halt_m h
 theorem line_m (h : Made W x o) : Made W x (line x o) := by unfold line; made
 theorem fat_m (h : Made W x o) : Made W x (fat x o) := by unfold fat; dsimp only; made
 theorem more_m (h : Made W x o) : Made W x (more x o) := by unfold more; dsimp only; made
@@ -268,7 +269,7 @@ theorem ite_w {x a b : List UInt8} {c : Prop} [Decidable c] (h : c → Made W x 
 theorem m_made (x : List UInt8) : Made (Asking x) x (m x) := by
   have h := nil_m (W := Asking x) x; unfold m; dsimp only
   refine ite_w (fun e => left_m (Or.inl (beq_iff_eq.1 e)) h) (ite_w (fun _ => resume_m h) (ite_w (fun e => ite_m (quit_m _ h) (asks_m (Or.inr (beq_iff_eq.1 e)) h)) ?_))
-  repeat' (first | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact rights_m _ _ _ _ _ h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact grant_m h | with_reducible exact settled_m h | with_reducible exact limits_m h | with_reducible exact halt_m h | with_reducible apply ite_m)
+  repeat' (first | with_reducible exact bad_m _ h | with_reducible exact child_m h | with_reducible exact key_m h | with_reducible exact line_m h | with_reducible exact again_m h | with_reducible exact fat_m h | with_reducible exact more_m h | with_reducible exact program_m h | with_reducible exact nxt_m _ _ _ (cp_m _ _ _ h) | with_reducible exact tables_m _ h | with_reducible exact made_m h | with_reducible exact gates_m h | with_reducible exact dev_m h | with_reducible exact mark_m h | with_reducible exact disk_m _ h | with_reducible exact grant_m h | with_reducible exact settled_m h | with_reducible exact limits_m h | with_reducible exact halt_m h | with_reducible apply ite_m)
 /-! ## What the base reads in the output -/
 /-- number `j` (0 to 3) of record `n`, as the base reads it -/
 def field (o : List UInt8) (n j : Nat) : Nat := let b := fun i => (o.getD (16 * n + 4 * j + i) 0).toNat; b 0 + 256 * b 1 + 65536 * b 2 + 16777216 * b 3
