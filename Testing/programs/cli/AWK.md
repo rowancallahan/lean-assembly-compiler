@@ -31,12 +31,15 @@ Not there; the program is refused at the start, unless it says otherwise:
 * numbers that are not whole, and with them `sin cos atan2 exp log sqrt`, `rand srand`; `CONVFMT` and `OFMT` may be set and change nothing;
 * `printf`: `%o %x %X %u %e %f %g`, the signs `+`, blank and `#`, and `*` as a width (the run stops when it gets there);
 * `RS` (a line always ends with a newline), `ARGC`, `ARGV`;
+* a program with nothing but `BEGIN` waits for the end of its input all the same: the launcher reads everything before the program starts (`< /dev/null` helps);
 * `-f PROGRAMFILE`; an operand `NAME=TEXT` between the files (it is taken as the name of a file, and the launcher stops); `-v NF=..`.
 
 ## Numbers
 The owner's decision (2026-12-30): **whole numbers only, from -2^53 to 2^53.** There the real awks, which use floating point, are exact too, so all agree. What would leave this range stops the run with status 2 and a reason:
 
     awk: 7 / 2 is not a whole number; this awk calculates with whole numbers only
+
+What was printed before such a stop is thrown away, with every stop: the text that goes out is either the output or the reason.
 
 `int(7 / 2)`, `int("3.9")` and `printf "%d", "3.9"` are allowed: 3, exactly. So a number never comes out wrong without a word, but averages and prices do not work. A field `3.14` can be printed and compared as a text, not calculated with.
 

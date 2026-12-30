@@ -559,6 +559,7 @@ def _():
     f = lambda: ("\n".join(R.choices(LOG, k=R.randint(0, 12)) if R.random() < .3 else [line() for _ in range(R.randint(0, 6))]) + "\n" * (R.random() < .8)).encode()
     if R.random() < .27: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 800 runs have all of them
     elif R.random() < .03: p = "BEGIN { print (n < 9), (n < s), (s == 0), n + 1; if (n) print s }"; a = ["-v", "n=" + w(), "-v", "s=" + w()]
+    elif R.random() < .03: p = "{ print ($0 < 9), ($0 == 10), (y = $0) < 9; x = $0 } END { print (x < 9), ($0 < 9) }"; a = []; f = lambda: "".join(w() + "\n" for _ in range(6)).encode()  # is a whole line a number?
     elif R.random() < .33: p = R.choice(AWK_USES); AWK["SORT"] = " in " in p; a = []
     else:
         p = awk_program()
