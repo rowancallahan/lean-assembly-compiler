@@ -13,10 +13,11 @@ def FULL : Nat := 0x100000
 def ONE : Nat := 0x82600000        -- one block
 def NEW : Nat := 0x82700000        -- the content
 def NAMES : Nat := 0x82900000      -- how many in one byte, then the names, 11 bytes each; for `rename` the new one behind them
-def V : Nat := 0x82F00000          -- numbers of 8 bytes: 0 the first block of the workspace, 8 how many it has, 16 the length of the content, 48 the length of the words, 64 1 as soon as a block was written, 80 where `int 0x80` is, 88 where `change` is, 96 where to go at the end, 104 the operation. For `cp` run.S has put the length of the first file to 16, else there is the 0 of `sys`
+def V : Nat := 0x82F00000          -- numbers of 8 bytes: 0 the first block of the workspace, 8 how many it has, 16 the length of the content, 48 the length of the words, 64 1 as soon as a block was written, 80 where `int 0x80` is, 88 where `change` is, 96 where to go at the end, 104 the operation. 16 is the 0 of `sys` until a content is there
 def GATE : Nat := 0x80000010       -- in run.S, always at these places: `int 0x80` and `jmp r15`; where to go at the end; and the nano program `change`
 def STOP : Nat := 0x80000018
 def NANO : Nat := 0x80002000
+def TYPED : Nat := 0x81000000      -- from `sys`, read only: the words
 def RIGHTS : Nat := 0x801FF100     -- from `sys`, read only: how many spaces to read, how many to write, 8 spaces to read, 8 to write
 def WORK : Nat := 0x88000000
 def TOP : Nat := 0x8AC00000
@@ -37,18 +38,23 @@ def fresh := 13
 def flush := 14
 def over := 15
 def both := 16
+def load := 17
+def got := 18
 def begin := 40
 def minus1 : Nat := 0xFFFFFFFF
 def code : List Ins := List.flatten [
   -- a process begins: r10 is the number of the command, r7 and r6 are where the typed words are and how long they are, a 0 behind each. The three places, the length and the workspace, the first space to write, go to V. If there is none, the system refuses each request
   [.num 3 V, .num 0 GATE, .st 3 80 0, .num 0 NANO, .st 3 88 0, .num 0 STOP, .st 3 96 0, .st 3 48 6, .num 2 RIGHTS, .ld 0 2 144, .st 3 0 0, .ld 0 2 152, .st 3 8 0],
   -- the number, and behind it the words, to INPUT
-  [.cmpi 6 (FULL - 1), .jcc atLeast long, .num 1 INPUT, .stb 1 0 10, .mov 1 6, .mov 6 7, .num 7 (INPUT + 1), .adr 15 46, .jmp copy, .lab 46, .num 1 INPUT, .mov 6 7, .sub 6 1],
+  [.lab 48, .cmpi 6 (FULL - 1), .jcc atLeast long, .num 1 INPUT, .stb 1 0 10, .mov 1 6, .mov 6 7, .num 7 (INPUT + 1), .adr 15 46, .jmp copy, .lab 46, .num 1 INPUT, .mov 6 7, .sub 6 1],
   -- what is wanted? The nano program says it, for the words at INPUT, r6 bytes
   [.lab 47, .num 3 V, .num 7 INPUT, .num 2 WORK, .num 4 TOP, .num 8 OUTPUT, .adr 15 41, .ld 1 3 88, .jr 1, .even],
   -- its answer: a number, r10; how many bytes the names have, they; the content up to r14
   [.lab 41, .num 3 V, .cmpi 7 2, .jcc atLeast long, .num 5 OUTPUT, .mov 14 5, .add 14 6, .ld 10 5 0, .mov 1 10], low 10, [.shr 1 32, .mov 8 10, .cmpi 10 8, .jcc atLeast ended],
-  [.lea 6 5 8, .num 7 NAMES, .adr 15 42, .jmp copy, .lab 42, .num 8 0, .cmpi 10 7, .jcc equal ended, .cmpi 10 6, .jcc unequal 43, .num 10 0, .jmp 44],
+  [.lea 6 5 8, .num 7 NAMES, .adr 15 42, .jmp copy, .lab 42, .num 8 0, .cmpi 10 7, .jcc unequal 49],
+  -- 7: only names were asked for. For `cp`, 26, it is the first file: it is read (6), and nothing is written
+  [.num 7 INPUT, .ldb 1 7 0, .cmpi 1 26, .jcc unequal ended, .num 10 6, .st 3 104 10, .jmp begin],
+  [.lab 49, .cmpi 10 6, .jcc unequal 43, .num 10 0, .jmp 44],
   [.lab 43, .mov 1 14, .sub 1 6, .st 3 16 1, .num 7 NEW, .adr 15 44, .jmp copy],
   -- before anything is written: does this disk say when a block is really there?
   [.lab 44, .st 3 104 10, .num 2 5, .mov 0 2, .adr 15 45, .ld 1 3 80, .jr 1, .lab 45, .num 8 15, .cmpi 0 0, .jcc unequal ended],
@@ -65,7 +71,7 @@ def code : List Ins := List.flatten [
   [.num 7 INPUT, .adr 15 23, .jmp copy, .lab 23, .mov 12 7],
   -- the next record: r8 a, r9 b, r10 c, r11 the kind
   [.lab record, .cmp 5 14, .jcc equal round, .lea 0 5 16, .cmp 14 0, .jcc below broken, .ld 8 5 0, .mov 9 8], low 8, [.shr 9 32, .ld 10 5 8, .mov 11 10], low 10, [.shr 11 32, .mov 5 0],
-  [.cmpi 11 1, .jcc equal read, .cmpi 11 2, .jcc equal write, .cmpi 11 3, .jcc equal fresh, .cmpi 11 4, .jcc equal flush, .cmpi 11 5, .jcc equal over, .cmpi 11 6, .jcc equal both, .jmp broken],
+  [.cmpi 11 1, .jcc equal read, .cmpi 11 2, .jcc equal write, .cmpi 11 3, .jcc equal fresh, .cmpi 11 4, .jcc equal flush, .cmpi 11 5, .jcc equal over, .cmpi 11 6, .jcc equal both, .cmpi 11 7, .jcc equal load, .cmpi 11 8, .jcc equal got, .jmp broken],
   -- 1: block a goes behind the state
   [.lab read, .num 0 (INPUT + FULL - 512 + 1), .cmp 12 0, .jcc atLeast broken, .mov 6 12, .num 2 1, .adr 13 24, .jmp ask, .lab 24, .lea 12 12 512, .jmp record],
   -- 2: block a, its bytes follow
@@ -78,6 +84,10 @@ def code : List Ins := List.flatten [
   [.lab fill, .num 7 ONE, .add 7 10, .num 1 512, .sub 1 10, .ld 2 3 16, .num 6 NEW, .add 6 11],
   [.lab 27, .cmpi 1 0, .jcc equal 29, .num 0 0, .cmp 11 2, .jcc atLeast 28, .ldb 0 6 0, .lab 28, .stb 7 0 0, .lea 6 6 1, .lea 7 7 1, .lea 11 11 1, .lea 1 1 minus1, .jmp 27],
   [.lab 29, .num 6 ONE, .num 2 2, .adr 13 25, .jmp ask],
+  -- 7: block a goes behind the content
+  [.lab load, .ld 6 3 16, .cmpi 6 (0x200000 - 512 + 1), .jcc atLeast broken, .num 0 NEW, .add 6 0, .num 2 1, .adr 13 50, .jmp ask, .lab 50, .ld 0 3 16, .lea 0 0 512, .st 3 16 0, .jmp record],
+  -- 8: the first file of `cp` is read, a bytes; now the second name (23), from the typed words on
+  [.lab got, .ld 0 3 16, .cmp 0 8, .jcc below broken, .st 3 16 8, .num 10 23, .ld 6 3 48, .num 7 TYPED, .jmp 48],
   -- 4
   [.lab flush, .num 2 5, .mov 0 2, .adr 15 30, .ld 1 3 80, .jr 1, .lab 30, .cmpi 0 0, .jcc equal record, .jmp no],
   -- 5: a is 0, or the number of the reason

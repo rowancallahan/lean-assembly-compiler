@@ -46,12 +46,13 @@ def exec : List Ins → Cpu → Out
     | .lab _ => exec l c
     | .even => .bad
 /-! ## The outside -/
-/-- the nano program; three addresses: where `int 0x80` is, the nano program, the end; the workspace: its first block and how many; what was in its blocks before -/
+/-- the nano program; three addresses: where `int 0x80` is, the nano program, the end; the workspace: its first block and how many; what was in its blocks before; the typed words, a 0 behind each -/
 structure Env where
   prog : List UInt8 → Option (List UInt8)
   (gate nano stop : UInt64)
   (first count : Nat)
   disk : Files.Disk
+  said : List UInt8
 /-- a request, in the words of spec/Sandbox.lean; the blocks are counted from the beginning of the workspace -/
 inductive Ask | read (b : Nat) | write (b : Nat) (x : List UInt8) | flush
 /-- what the registers say when the system is called: rax the request, rdi the block of the disk, rsi the place of its bytes. Another request must not be made, and no block outside of the workspace -/

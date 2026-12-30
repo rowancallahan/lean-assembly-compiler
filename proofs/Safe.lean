@@ -64,6 +64,7 @@ theorem writes_safe (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
     have free := named_free (D := D) (V := V) da em
     unfold writes at h; rw [fn] at h
     cases op with
+    | read p => cases h
     | write p data =>
       dsimp only at h; change p = p.dropLast ++ [w.a] at pe
       have z : data.length < 2 ^ 32 := by unfold early at ea; dsimp only at ea; split at ea <;> simp at ea; rename_i q; unfold most at q; omega
@@ -100,6 +101,7 @@ theorem writes_safe (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
       · rw [H.tree_name da U, ← se]; simp [nd]
     unfold writes at h; rw [fs] at h
     cases op with
+    | read p => cases h
     | write p data =>
       dsimp only at h; change p = p.dropLast ++ [w.a] at pe
       have z : data.length < 2 ^ 32 := by unfold early at ea; dsimp only at ea; split at ea <;> simp at ea; rename_i q; unfold most at q; omega
@@ -217,6 +219,7 @@ theorem writes_some {n : Nat} {D : Disk} {V : Vol} (F : Fits n D V) {op : Op} {w
     · exact en (fresh_len al _ _ _) (fun _ m => spare_ok m) h
   have rm : ∀ s ps old, ∃ g ∈ remove D V s ps old, g ≠ [] := fun s ps old => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by simp⟩
   unfold writes at h; split at h
+  · cases h
   · exact mk W.a h
   · split at h; exact mk W.a h; cases h
   · exact mk W.a h

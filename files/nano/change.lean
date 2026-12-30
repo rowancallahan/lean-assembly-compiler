@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- change: one operation on the files of a workspace. The orders are those of files/Change.lean. It touches no disk: it is started in rounds, and whoever starts it does what the records say.
--- Input: the state, then the sectors that were asked for, 512 bytes each. The first state: 64 numbers of 4 bytes, all 0 but 1 the sectors of the workspace, 2 the length of the content, 3 how many names the path has, 47 the operation: 0 write, 1 append, 2 delete, 3 rename, 4 mkdir, 5 rmdir; then the names, 11 bytes each, for rename also the new one
--- Output: 4 bytes: the length of the state; the state; records of 16 bytes, numbers a b c k: 1 read sector a   2 write sector a, its 512 bytes follow   3 write sector a from byte b on of the content, zeros behind its end   4 flush   6 write sector a: the first c bytes of sector b, then the content from its beginning, then zeros   5 the end: a is 0, or why not: 1 damaged 2 twice 3 illegal 4 full 5 crowded 6 tooLong
+-- Input: the state, then the sectors that were asked for, 512 bytes each. The first state: 64 numbers of 4 bytes, all 0 but 1 the sectors of the workspace, 2 the length of the content, 3 how many names the path has, 47 the operation: 0 write, 1 append, 2 delete, 3 rename, 4 mkdir, 5 rmdir, 6 read: nothing changes, it gives the content of the file; then the names, 11 bytes each, for rename also the new one
+-- Output: 4 bytes: the length of the state; the state; records of 16 bytes, numbers a b c k: 1 read sector a   2 write sector a, its 512 bytes follow   3 write sector a from byte b on of the content, zeros behind its end   4 flush   6 write sector a: the first c bytes of sector b, then the content from its beginning, then zeros   5 the end: a is 0, or why not: 1 damaged 2 twice 3 illegal 4 full 5 crowded 6 tooLong   7 sector a goes behind what is there of the content   8 the end of a read: of the content only the first a bytes are the file
 -- The state: 64 numbers, the names, the clusters that are read (+ 2^31: a directory begins), a byte for each cluster (0 not used, 1 used, 2 a directory to look at), the table
 -- Numbers: 0 what came: 0 nothing, 1 the first sector, 2 the table, 3 directories of the whole tree, 4 the directory of the path, 5 the last sectors, 6 the directory that shall go. 1 to 3 see above
 --   4 sectors in a cluster, 5 first sector of the table, 6 how many tables, 7 how long, 8 first sector of the clusters, 9 clusters end below this, 10 the root, 11 sectors of the table that we have
@@ -372,6 +372,14 @@ def last (x : List UInt8) (f k : UInt64) (b : Buf) : Bytes :=
       let q := if y == 1 then sect 512 x (a + 512) 0 999 0 c (rcd o 2 (g x 34) 0) else o;
       let r := if k == 0 && known x (a + 1024) == 0 && y == 0 then q else rcd q 4 0 0;
       fin (rcd (sect 512 x a 0 (32 * g x 20) (if g x 27 == 1 && g x 33 == 1 && g x 34 == g x 19 then 32 * g x 35 else 999) c (rcd r 2 (g x 19) 0)) 4 0 0)
+-- read: k sectors, from sector j of cluster c on; then the end
+def gets : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Bytes → Bytes
+  | 0, x, f, c, j, k, o => o
+  | n + 1, x, f, c, j, k, o =>
+    if k == 0 then o else
+    let p := rcd o 7 (g x 8 + (c - 2) * g x 4 + j) 0;
+    if j + 1 == g x 4 then gets n x f (nx x f c) 0 (k - 1) p else gets n x f c (j + 1) (k - 1) p
+def send (x : List UInt8) (f : UInt64) : Bytes := rcd (gets 2048 x f (g x 21) 0 ((g x 22 + 511) / 512) (w4 [] 0)) 8 (g x 22) 0
 /- ---- the rounds -/
 -- a new name goes to the place at 24, else the one at 28, else the directory gets longer (17)
 def pick (b : Buf) : Buf :=
@@ -413,7 +421,7 @@ def chosen (x : List UInt8) (f : UInt64) (b : Buf) : Bytes :=
       let c := bget b 21 + 1;
       more x f (bset (bset (bset b 0 6) 12 c) 13 0)) else
     if d != 0 then stop 3 else
-    if w == 1 then (if 900000 < bget b 22 + bget b 2 then stop 6 else ask x (bset b 54 0)) else if w == 2 then ask2 x b else ask x (bset b 54 0)
+    if w == 1 || w == 6 then (if 900000 < bget b 22 + bget b 2 then stop 6 else ask x (bset b 54 0)) else if w == 2 then ask2 x b else ask x (bset b 54 0)
   else if k == 0 then stop 3 else if bget b 23 &&& 16 == 0 then stop 3 else
   let c := bget b 21;
   look x f (i + 1) c b
@@ -458,6 +466,6 @@ def m (x : List UInt8) : List UInt8 :=
   else if r == 6 then
     let b := lefts 512 x 0 (512 * g x 4) (load x);
     if bget b 56 == 1 then stop 3 else if bget b 13 == 1 || bget b 12 == 0 then ask2 x b else more x f b
-  else if r != 5 then wanted x else if g x 47 == 2 || g x 47 == 3 || g x 47 == 5 then gone x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
+  else if r != 5 then wanted x else if g x 47 == 6 then send x f else if g x 47 == 2 || g x 47 == 3 || g x 47 == 5 then gone x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
   if g x 47 == 1 && wants x == need (g x 22) (g x 4) then fits x f (zeros 65536 (g x 9) (nums 64 x 0 bnew)) else
   last x f (wants x + g x 17) (zeros 65536 (g x 9) (nums 64 x 0 bnew))

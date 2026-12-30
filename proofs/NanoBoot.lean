@@ -23,7 +23,7 @@ theorem Sent.length {op : Op} (h : Sent n op) : op.names.length = 11 * op.path.l
 /-- the numbers of the first state -/
 def zeroth (n : Nat) (op : Op) (i : Nat) : Nat := if i = 1 then n else if i = 2 then op.data.length else if i = 3 then op.path.length else if i = 47 then op.code else 0
 theorem four_num (a : Nat) : ([.ofNat a, .ofNat (a / 256), .ofNat (a / 65536), .ofNat (a / 16777216)] : List UInt8) = num 4 a := by simp [num, Nat.div_div_eq_div_mul]
-theorem code_lt (op : Op) : op.code < 6 := by cases op <;> exact Nat.lt_of_sub_pos (by simp [Op.code])
+theorem code_lt (op : Op) : op.code < 7 := by cases op <;> exact Nat.lt_of_sub_pos (by simp [Op.code])
 theorem begin_st {op : Op} (h : Sent n op) : St (begin' n op) (zeroth n op) op.names [] [] [] [] := by
   refine ⟨?_, fun i _ => ?_, by rw [h.length]; rfl, rfl, by simp, rfl, rfl⟩
   · unfold begin' bytesOf Op.names; simp only [List.flatMap_nil, List.append_nil, List.append_assoc]

@@ -10,9 +10,9 @@ structure Given (E : Env) (n : Nat) (op : Op) (m : Mem) : Prop where
   count : E.count = n
   many : m 2190475264 = UInt8.ofNat op.path.length
   names : slice m 2190475265 op.names.length = op.names
-theorem Given.write {m a l} (h : Given E n op m) (s : Sent n op) (d : a + l.length ≤ 2187329536) : Given E n op (Base.write m a l) := by
+theorem Given.write {m a l} (h : Given E n op m) (s : Sent n op) (d : 2166358016 ≤ a ∧ a + l.length ≤ 2187329536) : Given E n op (Base.write m a l) := by
   have := names_low s
-  exact ⟨h.home.write (.inl (by omega)), h.count, by rw [write_off _ _ _ _ (by omega)]; exact h.many, by rw [slice_other _ _ _ _ _ (by omega)]; exact h.names⟩
+  exact ⟨h.home.write (.inl ⟨d.1, by omega⟩), h.count, by rw [write_off _ _ _ _ (by omega)]; exact h.many, by rw [slice_other _ _ _ _ _ (by omega)]; exact h.names⟩
 /-- 8 bytes in the middle of a slice -/
 theorem slice_set {m : Mem} {a k i : Nat} {L w : List UInt8} (h : slice m a k = L) (hw : w.length = 8) (hi : i + 8 ≤ k) : slice (write m (a + i) w) a k = L.take i ++ w ++ L.drop (i + 8) := by
   subst h; rw [slice_take _ _ _ _ (by omega), slice_drop _ _ _ _ hi]
@@ -31,7 +31,7 @@ theorem zero_ok {o f k} (j : Nat) : ∀ {c : Cpu}, Given E n op c.mem → Sent n
     have h7 : (c.reg 7).toNat = 2185232632 := h7
     have e : c.reg 7 + 8 = 2185232640 := by apply UInt64.toNat_inj.1; rw [UInt64.toNat_add, h7]; rfl
     rw [at_20]; apply does; unfold zeroCode; steps [h7, h0, h2, e]
-    refine go _ (G.write s (by rw [word_len]; omega)) (by simpa using h3) ?_
+    refine go _ (G.write s ⟨by omega, by rw [word_len]; omega⟩) (by simpa using h3) ?_
     have := slice_write c.mem 2185232632 (word 0); rw [word_len] at this
     show slice (Base.write c.mem 2185232632 (word 0)) 2185232384 (248 + 8) = _
     rw [slice_append, this, slice_other _ _ _ _ _ (by omega), z]; rfl
@@ -42,7 +42,7 @@ theorem zero_ok {o f k} (j : Nat) : ∀ {c : Cpu}, Given E n op c.mem → Sent n
     have e := add_nat h7 8 (by simp; omega)
     have lt : c.reg 7 + 8 < 2185232640 := by rw [UInt64.lt_iff_toNat_lt, e]; simp only [UInt64.reduceToNat]; omega
     rw [at_20]; apply does; unfold zeroCode; steps [h7, h0, h2, a1, a2, lt]
-    refine ⟨by decide +kernel, ih (G.write s (by rw [word_len]; omega)) s (by omega) (by simpa using h3) (by simpa using h0) (by simpa using h2) (by simp only [reduceIte]; rw [e]; simp only [UInt64.reduceToNat]; omega) ?_ go⟩
+    refine ⟨by decide +kernel, ih (G.write s ⟨by omega, by rw [word_len]; omega⟩) s (by omega) (by simpa using h3) (by simpa using h0) (by simpa using h2) (by simp only [reduceIte]; rw [e]; simp only [UInt64.reduceToNat]; omega) ?_ go⟩
     have := slice_write c.mem (2185232384 + (248 - 8 * (j + 1))) (word 0); rw [word_len] at this
     simp only
     rw [show 248 - 8 * j = (248 - 8 * (j + 1)) + 8 by omega, slice_append, this, slice_other _ _ _ _ _ (by omega), z, show word 0 = List.replicate 8 0 from rfl, List.replicate_append_replicate]
@@ -78,7 +78,7 @@ theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c'
   have a1 := G1.home.count; rw [G1.count] at a1; have h1 := high_zero rg
   apply does; unfold blockCode; steps [h3, a1, h1]
   have w1 := word_two (x := UInt64.ofNat n <<< 32) (a := 0) (b := n) (by decide) rg (by rw [shl_nat rg]; omega)
-  have G2 := G1.write (a := 2185232384) (l := word (UInt64.ofNat n <<< 32)) s (by rw [word_len]; omega)
+  have G2 := G1.write (a := 2185232384) (l := word (UInt64.ofNat n <<< 32)) s ⟨by omega, by rw [word_len]; omega⟩
   have z2 := slice_set (i := 0) z (word_len (UInt64.ofNat n <<< 32)) (by decide); rw [w1] at z2 G2
   generalize hm : write c1.mem 2185232384 (word (UInt64.ofNat n <<< 32)) = m2
   rw [← w1] at z2 G2; simp only [Nat.add_zero] at z2; rw [hm] at z2 G2; rw [w1] at z2
@@ -87,14 +87,14 @@ theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c'
   apply does; unfold longCode'; steps [h3, a2, h2, mn, mn']
   have p32 : op.path.length < 2 ^ 32 := by omega
   have w3 := word_two (x := (UInt64.ofNat op.path.length <<< 32) ||| UInt64.ofNat op.data.length) dl p32 (or_nat dl p32)
-  have G3 := G2.write (a := 2185232392) (l := word ((UInt64.ofNat op.path.length <<< 32) ||| UInt64.ofNat op.data.length)) s (by rw [word_len]; omega)
+  have G3 := G2.write (a := 2185232392) (l := word ((UInt64.ofNat op.path.length <<< 32) ||| UInt64.ofNat op.data.length)) s ⟨by omega, by rw [word_len]; omega⟩
   have z3 := slice_set (i := 8) z2 (word_len ((UInt64.ofNat op.path.length <<< 32) ||| UInt64.ofNat op.data.length)) (by decide)
   generalize hm3 : write m2 2185232392 (word ((UInt64.ofNat op.path.length <<< 32) ||| UInt64.ofNat op.data.length)) = m3 at G3 ⊢
   rw [show 2185232384 + 8 = 2185232392 from rfl, hm3, w3] at z3
   have a3 := G3.home.op
   apply does; unfold opCode; steps [h3, a3]
   have w4 := word_two (x := UInt64.ofNat op.code <<< 32) (a := 0) (b := op.code) (by decide) c32 (by rw [shl_nat c32]; omega)
-  have G4 := G3.write (a := 2185232568) (l := word (UInt64.ofNat op.code <<< 32)) s (by rw [word_len]; omega)
+  have G4 := G3.write (a := 2185232568) (l := word (UInt64.ofNat op.code <<< 32)) s ⟨by omega, by rw [word_len]; omega⟩
   have z4 := slice_set (i := 184) z3 (word_len (UInt64.ofNat op.code <<< 32)) (by decide)
   generalize hm4 : write m3 2185232568 (word (UInt64.ofNat op.code <<< 32)) = m4 at G4 ⊢
   rw [show 2185232384 + 184 = 2185232568 from rfl, hm4, w4] at z4
@@ -107,7 +107,7 @@ theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c'
     simp only at m2; rw [m] at m2; rw [G4.names] at m2
     rw [at_22]; apply does; steps []
     refine go _ ?_ (by simpa using r7) ?_
-    · simp only; rw [m2]; exact G4.home.write (.inl (by omega))
+    · simp only; rw [m2]; exact G4.home.write (.inl ⟨by omega, by omega⟩)
     · simp only; rw [m2, slice_append, slice_other _ _ _ _ _ (by omega), show 2185232384 + 256 = 2185232640 from rfl, slice_write, z4]; exact first_input s
   have mul : (11 * UInt64.ofNat op.path.length).toNat = 11 * op.path.length := by rw [UInt64.toNat_mul, UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat]; omega
   have k3 : UInt64.ofNat op.code = 3 ↔ op.code = 3 := by rw [← UInt64.toNat_inj, UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat]; omega
@@ -121,25 +121,36 @@ theorem begin_ok {c o f k} (G : Given E n op c.mem) (s : Sent n op) (go : ∀ c'
 - each write and each flush that it asks for is the next one of the orders of `change`, in their order (`Fine`); so what may be on the disk if everything stops is what `Stop` says of the beginning of these orders;
 - it asks for nothing after an answer that is not 0, and for no block outside of the workspace;
 - if it ends with 0, all orders of `change` are done; if with 1 to 6, nothing was written. -/
-theorem carried (hD : Full E.disk) (s : Sent n op) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n op c.mem) (k : Nat) :
+theorem carried (hD : Full E.disk) (s : Sent n op) (nr6 : op.code ≠ 6) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n op c.mem) (k : Nat) :
     Leads E (Fine fun os => change n E.disk op = .ok os) (Last E fun os => change n E.disk op = .ok os) ⟨behind Rounds.begin, c, [], false, k⟩ := by
   have nl := names_low s
   refine begin_ok G s fun c' H h12 sl => ?_
-  refine rounds_ok (x := begin' n op) k (fun j os e h => part_strikes P hD s h) H h12 (by omega) (by omega) ?_
+  refine rounds_ok (R := fun _ => False) (fun _ h => h) (fun _ h => h) (fun _ _ _ h => h.elim) (x := begin' n op) k (fun j os e h => .inl (part_strikes P hD s nr6 h)) H h12 (by omega) (by omega) ?_
   rw [show 2185232640 + op.names.length - 2185232384 = 256 + op.names.length by omega]; exact sl
+/-- **For `read` it asks for no write and no flush**, and either it ends with a reason, or it goes on at 48 with the content of the file that the tree has at this name -/
+theorem reads {p : Path} (hD : Full E.disk) (s : Sent n (.read p)) (P : Follows E.prog Change.m) {c : Cpu} (G : Given E n (.read p) c.mem) (g : Good []) (q : ∀ w, Ended E w → w.cpu.reg 8 ≠ 0 → w.log = [] → Q w)
+    (go : ∀ k x c', tree E.disk p = some (.file x) → Again E x 6 c' → Leads E Good Q ⟨behind 48, c', [], false, k⟩) (k : Nat) : Leads E Good Q ⟨behind Rounds.begin, c, [], false, k⟩ := by
+  have nl := names_low s
+  have none' : ∀ {L}, Fine (fun _ => False) L → L = [] := fun h => h.elim id fun ⟨_, h, _⟩ => h.elim
+  refine begin_ok G s fun c' H h12 sl => ?_
+  refine rounds_ok (T := fun _ => False) (R := fun x => tree E.disk p = some (.file x)) (fun L h => none' h ▸ g) (fun w ⟨e, z, _, f⟩ => q w e (fun r => z r) (none' f)) go (x := begin' n (.read p)) k
+    (fun j os e h => .inr (by obtain ⟨x, a, b, _, d⟩ := part_reads P hD s h; exact ⟨a, x, b, d⟩)) H h12 (by omega) (by omega) ?_
+  rw [show 2185232640 + (Op.read p).names.length - 2185232384 = 256 + (Op.read p).names.length by omega]; exact sl
 /-! ## The assumptions can be met -/
 /-- for each operation there is a memory as it is wanted -/
-theorem given_some (E : Env) (op : Op) (s : Sent n op) (hn : E.count = n) (h : op.data.length ≤ 2097152) : ∃ m, Given E n op m := by
+theorem given_some (E : Env) (op : Op) (s : Sent n op) (hn : E.count = n) (h : op.data.length ≤ 2097152) (ft : E.said.length + 1 < 2 ^ 20) : ∃ m, Given E n op m := by
   have nl := names_low s; have rg := s.range
-  let m0 : Mem := fun _ => 0
+  let m0 : Mem := write (fun _ => 0) 2164260864 E.said
   let m1 := write (write (write m0 2188378112 op.data) 2190475264 [UInt8.ofNat op.path.length]) 2190475265 op.names
   let m2 := write (write (write (write m1 2196766720 (word (UInt64.ofNat E.first))) 2196766728 (word (UInt64.ofNat E.count))) 2196766736 (word (UInt64.ofNat op.data.length))) 2196766800 (word E.gate)
-  let m3 := write (write (write m2 2196766808 (word E.nano)) 2196766816 (word E.stop)) 2196766824 (word (UInt64.ofNat op.code))
+  let m3 := write (write (write (write m2 2196766808 (word E.nano)) 2196766816 (word E.stop)) 2196766824 (word (UInt64.ofNat op.code))) 2196766768 (word (UInt64.ofNat E.said.length))
   have low : ∀ i, i < 2196766720 → m3 i = m1 i := fun i hi => by
     simp only [m3, m2]; repeat rw [write_off _ _ _ _ (by rw [word_len]; omega)]
-  refine ⟨m3, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun i hi => ?_, h, by omega⟩, hn, ?_, ?_⟩
+  refine ⟨m3, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun i hi => ?_, ?_, ?_, ft, h, by omega⟩, hn, ?_, ?_⟩
   iterate 7 simp only [m3, m2]; simp [ld_same, ld_other']
   · rw [low _ (by omega)]; simp only [m1]; rw [write_off _ _ _ _ (by omega), write_off _ _ _ _ (by simp only [List.length_singleton]; omega)]; unfold Base.write; rw [if_pos (by omega), Nat.add_sub_cancel_left]
+  · simp only [m3, m2]; simp [ld_same]
+  · rw [slice_congr fun i _ _ => low i (by omega)]; simp only [m1]; rw [slice_other _ _ _ _ _ (by omega), slice_other _ _ _ _ _ (by simp only [List.length_singleton]; omega), slice_other _ _ _ _ _ (by omega)]; exact slice_write ..
   · rw [low _ (by omega)]; simp only [m1]; rw [write_off _ _ _ _ (by omega)]; simp [Base.write]
   · rw [slice_congr fun i _ _ => low i (by omega)]; exact slice_write ..
 /-- each request may be answered with 0, and with anything else -/

@@ -163,6 +163,7 @@ def emptied (D : Disk) (V : Vol) (w : Spot) (s : Slot) (i : Nat) : Except Reason
   | _, _ => .error .damaged
 def writes (D : Disk) (V : Vol) (op : Op) (w : Spot) : Except Reason (List Writes) :=
   match op, w.found with
+  | .read _, _ => .error .illegal
   | .write _ data, none => make D V w.dir w.a 0x20 data.length (clusters V data.length) fun _ => data
   | .append _ more, none => if more = [] then make D V w.dir w.a 0x20 ([] : List UInt8).length (clusters V ([] : List UInt8).length) fun _ => [] else .error .illegal      -- as `write` of nothing: so `touch` is one operation, and it never empties an old file
   | .mkdir _, none => make D V w.dir w.a 0x10 0 1 fun f => fresh (dots.getD 0 []) 0x10 f 0 ++ fresh (dots.getD 1 []) 0x10 (if w.up = V.root then 0 else w.up) 0
@@ -180,6 +181,7 @@ def writes (D : Disk) (V : Vol) (op : Op) (w : Spot) : Except Reason (List Write
 def early : Op → Option Reason
   | .write _ data => if most < data.length then some .tooLong else none
   | .rename p q => if p.dropLast ≠ q.dropLast ∨ p = [] ∨ q = [] then some .illegal else none
+  | .read _ => some .illegal
   | _ => none
 /-- the new name of `rename` is a fine one -/
 def Op.typed : Op → Bool | .rename _ q => q.all fineB | _ => true

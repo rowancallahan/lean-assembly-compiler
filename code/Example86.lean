@@ -169,10 +169,10 @@ theorem boxed_real (m : Sys.Mem) (i : Nat) : m i = (boxed m).real (Sys.real m + 
 /-- **There is a machine that meets all that `joined` assumes, all of it together**: for each disk with blocks of 512 bytes, each partition and each typed line, if nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB. It is the moment at which the process is to make its first instruction; no round has been made yet, and the power goes at once.
 That there are rounds from here on, with records that keep to `Obeys` and `Nine`, is not said; `sys` does them in QEMU. -/
 theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (fits : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
-    {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (room : old.length ≤ 2097152) (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
+    {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
-      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p old cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) := by
-  obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range room small ends made short
+      Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) := by
+  obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range small ends made short
   obtain ⟨fetch, h1, h2⟩ := fetch_some K.code
   have a : At (plain K) (mem p (plain K)) False := at_plain t short
   have r := right (p := p) (K := plain K) 0 (by decide)
@@ -182,6 +182,6 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
     exact absurd (this.symm.trans h) (by decide)
   have bg : Begins fetch (plain K) (state p (plain K) D) :=
     ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), hz, rfl, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
-  have hd : Carry.Handed E comp (D 0) p old cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.starts, H.given, H.first, H.disk⟩
+  have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
   exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], _, _, rfl, .nil _⟩, .now _ _⟩
 end Example

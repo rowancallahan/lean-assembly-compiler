@@ -50,7 +50,7 @@ theorem root_here (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 6553
   obtain ⟨k, l, K, s⟩ := sound_kin hs; have K' := K
   cases K' with
   | @cons _ _ m _ _ _ _ _ _ h1 _ _ _ _ => exact ⟨m, _, full, hV, hs, ht, ⟨_, K⟩, s, rfl, h1, by simp⟩
-theorem legal_place {t : Tree} {op : Op} (h : op.legal t) : place t op.path := by cases op <;> exact h.1
+theorem legal_place {t : Tree} {op : Op} (h : op.legal t) : place t op.path := by cases op <;> first | exact h.1 | exact h.elim
 theorem named_length {dir : List Nat} {a : Name} : (named D V dir a).length = ((ends D V dir).filter fun e => Dir.listed e ∧ e.take 11 = a).length := by rw [← named_those, List.length_map]
 theorem seek_reason (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65536) (hs : sound n D V = true) {op : Op} {x : Reason} (h : seek D V op.path = .error x) {most wide : Nat} : Because most wide n D op x := by
   unfold seek at h; split at h
@@ -148,6 +148,7 @@ theorem writes_reason (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 
   · have T : tree D op.path = none := by rw [pe, H.tree_name da (named_free da em)]; simp
     unfold writes at h; rw [fn] at h
     cases op with
+    | read p => cases ea
     | write p data => exact make_reason H (Nat.le_refl _) h
     | mkdir p => exact make_reason H (Nat.le_refl _) h
     | append p m =>
@@ -169,6 +170,7 @@ theorem writes_reason (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 
       obtain ⟨_, _, _, _, _, _, _, g1, _⟩ := H.at; obtain ⟨_, _, g⟩ := mapM_mem _ _ _ g1 s.e me; rw [g]; simp
     unfold writes at h; rw [fs] at h
     cases op with
+    | read p => cases ea
     | write p data =>
       dsimp only at h; split at h
       · rename_i dd; injection h with h; subst h; exact .inl fun g => g.2 (by change tree D p = _ at T; rw [T, if_pos dd])
@@ -239,6 +241,7 @@ theorem reasons (n : Nat) (D : Disk) (op : Op) (r : Reason) (hD : ∀ i, (D i).l
   unfold change at h; split at h
   · rename_i x ea; injection h with h; subst h
     cases op with
+    | read p => cases ea; exact .inl fun g => g.elim
     | write p data => unfold early at ea; dsimp only at ea; split at ea <;> simp at ea; subst ea; rename_i q; exact .inr ⟨p, data, .inl rfl, q⟩
     | rename p q =>
       unfold early at ea; dsimp only at ea; split at ea <;> simp at ea; subst ea; rename_i k
@@ -259,6 +262,7 @@ theorem reasons (n : Nat) (D : Disk) (op : Op) (r : Reason) (hD : ∀ i, (D i).l
           split at h
           · rename_i ty; injection h with h; subst h
             cases op with
+            | read p => exact absurd rfl ty
             | rename p q => exact .inl fun g => ty (List.all_eq_true.2 fun a m => fine_iff.1 (g.2.1.2.2 a m))
             | write p data => exact absurd rfl ty
             | append p m => exact absurd rfl ty

@@ -413,5 +413,22 @@ theorem wanted_eq (old : List UInt8) (c : Cmd) (l : List _root_.Text) (hl : ∀ 
           have := one_eq hx (by omega) V V0 6 true; simp only [if_true] at this
           rw [if_neg Z.nil, this]; simp only [wanted]; cases pathOf true v <;> rfl
         | cons _ _ => rw [if_pos (Z.pos (by simp))]; exact no_eq 13
+/-- the same for the first name of `cp`, command 26: the path, or the reason why it is unclear -/
+theorem first_eq (l : List _root_.Text) (hl : ∀ w ∈ l, 0 ∉ w) (hx : (lineIn 26 l).length < 2 ^ 20) : Wanted.wanted (lineIn 26 l) = oneOut 7 (first l) := by
+  generalize ex : lineIn 26 l = x at *
+  have A := Seg.all x (by omega); have A' := A.of_eq ex.symm; unfold lineIn at A'
+  obtain ⟨_, r0, B, _⟩ := A'.cons; rw [UInt64.zero_add] at B
+  unfold Wanted.wanted; dsimp only; rw [r0]
+  cases l with
+  | nil =>
+    have : len x ≤ 1 := by have := B.le; rw [UInt64.le_iff_toNat_le]; simp at this; simp; omega
+    rw [if_pos this]; exact no_eq 10
+  | cons w l =>
+    rw [List.flatMap_cons, List.append_assoc, List.singleton_append] at B
+    obtain ⟨W, W0, R, tn⟩ := first_word B (hl w (by simp))
+    rw [if_neg (by have := B.le; rw [UInt64.le_iff_toNat_le]; simp at this; simp; omega)]
+    generalize Path.upto (len' x) x 0 1 (len x) = j at *
+    have O := one_eq (t := w) (r := l.flatMap (· ++ [0])) hx (by simp) W W0 7 true; simp only [if_true] at O
+    exact O
 end
 end Files

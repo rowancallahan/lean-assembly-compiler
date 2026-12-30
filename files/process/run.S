@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-only
-   The commands on files, as processes of the sandbox. rounds.lean does it from the first instruction on: it copies the typed words, lets the nano program say what is wanted (spec/Wanted.lean), asks the system for blocks and carries out the records of files/nano/change.lean. This piece only starts it, says how it ended, and for cat, ls and cp reads the file, with the nano programs fat, dir, once and list.
+   The commands on files, as processes of the sandbox. rounds.lean does it from the first instruction on: it copies the typed words, lets the nano program say what is wanted (spec/Wanted.lean), asks the system for blocks and carries out the records of files/nano/change.lean. This piece only starts it, says how it ended, and for cat and ls reads the file, with the nano programs fat, dir, once and list.
    It runs in ring 3 with the rights that were typed. A mistake here can damage the workspace, and nothing else.
    One command for each file: WHAT is save, add, touch, rm, mv, mkdir, rmdir, cp, cat or ls. The workspace is the first space of `w:`, for cat and ls the first of `r:`.
    At the start (SANDBOX.md): rdi the words, a 0 behind each, rsi their length. int 0x80 changes rax only; a nano program changes everything. */
 .intel_syntax noprefix
-.set mTyped,  0x81000000      /* the typed words */
 .set mRights, 0x801FF100      /* how many to read, how many to write, 8 spaces to read, 8 to write */
 .set mOut,    0x82000000      /* what a nano program gives */
 .set mIn,     0x82400000      /* what it gets: at most 1 MiB */
@@ -18,21 +17,13 @@
 .set vLong, 16
 .set vBack, 24
 .set vStack, 32
-.set vLast, 48
 .set vName, 56                /* which name of a path */
 .set vWrote, 64               /* 1 as soon as a block was written */
-.set vAgain, 72               /* 1 in the second run of rounds.lean, for cp. 80, 88, 96 and 104 are rounds.lean's own */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
   lea rdi, [rip + \text]
   jmp fail
-.endm
-.macro begin number                 /* the command with this number (files/nano/wanted.lean), with all typed words, from the beginning to the end; then on at `ended` */
-  mov edi, mTyped
-  mov rsi, [rbx + vLast]
-  mov r10d, 16 + \number
-  jmp rounds
 .endm
 #if defined(IS_save)
 #define FIRST 0
@@ -87,14 +78,7 @@ ended:
 #endif
   test r8, r8
   jnz failed
-#if defined(IS_cp)
-  cmp qword ptr [rbx + vAgain], 0
-  jne good
-  inc qword ptr [rbx + vAgain]
-  call once                         /* the first name is in mNames */
-  call contents
-  begin 7
-#elif defined(IS_cat)
+#if defined(IS_cat)
   call once
   call contents
   mov edi, mNew
@@ -138,7 +122,7 @@ unable:                             /* the system answered rax to request r2: no
   jmp unsure                        /* nobody knows whether this block is there */
 /* ---- the system: block rdi of the workspace to or from rsi */
 /* Every answer but 0 means: not done. 1: no right to it, 2: the disk reports an error. Then nothing more is written, so the disk is as after a power cut at this place */
-#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+#if defined(IS_cat) || defined(IS_ls)
 get:                                /* only before anything is written */
   cmp rdi, [rbx + vCount]
   jae broken
@@ -204,7 +188,7 @@ nano:
   cmp rdi, 1                        /* 1: nothing came out */
   ja toolong
   jmp [rbx + vBack]
-#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+#if defined(IS_cat) || defined(IS_ls)
 /* ---- each name of the path must stand exactly once in its directory; which of two it is, nobody could see. The path is kept at mNames + 4096 */
 once:
   mov esi, mNames
@@ -279,7 +263,7 @@ ask:
 2: pop rcx
   ret
 #endif
-#if defined(IS_cat) || defined(IS_cp)
+#if defined(IS_cat)
 contents:                           /* the file at mNames goes to mNew, its length to vLong */
   lea rcx, [rip + fat_code]
   call ask
@@ -373,10 +357,10 @@ rounds: .incbin "rounds.bin"
 .endm
 .org 0x2000                         /* `NANO` in rounds.lean */
 code change
-#if defined(IS_cat) || defined(IS_cp)
+#if defined(IS_cat)
 code fat
 #endif
-#if defined(IS_cat) || defined(IS_cp) || defined(IS_ls)
+#if defined(IS_cat) || defined(IS_ls)
 code dir
 code once
 #endif

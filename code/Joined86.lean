@@ -479,35 +479,31 @@ theorem stop_last {d0 d' : Files.Disk} {l : List Order} (h : Stop d0 (l ++ [.flu
     · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at e; obtain ⟨rfl, e⟩ := List.append_inj' e rfl
       have e := (List.cons.inj (List.append_cancel_left e)).1; subst e; exact .later _ _ _ _ nf (ih (by rw [List.concat_eq_append]))
 /-- **What a power cut leaves**: the tree of the partition is the old one, or the one after the operation that was typed; and no block outside of it has changed -/
-def Kept (d0 d' : Nat → List UInt8) (p : Sandbox.Space) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) : Prop :=
-  ((tree (Carry.view d' p) = tree (Carry.view d0 p)) ∨ (∃ (op : Op), wanted old cmd words = .ok op ∧ tree (Carry.view d' p) = op.after (tree (Carry.view d0 p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d0 b)
-/-- what `typed86` says of its end -/
-def Last (E : Carry.Env) (n : Nat) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) (o : List Order) : Prop :=
-  UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Carry.Meant E n old cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush]) ∧
-    ∀ u, wanted old cmd words = .error u → o = [] ∧ (rg s.core.data 8 = UInt64.ofNat u.code ∨ rg s.core.data 8 = 8)
-/-- **rounds.lean has come to its end, and had asked for the orders `l` until then**: they are good ones, too; and register 8 says what has happened. 0: the words mean an operation, and all its orders are done; 1 to 6: refused, nothing is written -/
-def Over (E : Carry.Env) (n : Nat) (p : Sandbox.Space) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) (l : List Order) : Prop := ∃ (s : X86KState) (o l1 : List Order),
-  UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E n old cmd words) l1 ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Carry.Meant E n old cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush])
-theorem good_kept {E : Carry.Env} {d0 d' : Nat → List UInt8} {p : Sandbox.Space} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} (full : ∀ (b : Nat), (d0 b).length = 512) (disk : E.disk = Carry.view d0 p) {l : List Order} (good : Carry.Early (Carry.Meant E p.count old cmd words) l) (cut : Stop d0 (l.map (Carry.out p)) d') : Kept d0 d' p old cmd words := by
-  have still : d' = d0 → Kept d0 d' p old cmd words := fun e => by subst e; exact ⟨.inl rfl, fun _ _ => rfl⟩
+def Kept (d0 d' : Nat → List UInt8) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) : Prop :=
+  ((tree (Carry.view d' p) = tree (Carry.view d0 p)) ∨ (∃ (old : List UInt8) (op : Op), Files.Copied (tree (Carry.view d0 p)) cmd words old ∧ wanted old cmd words = .ok op ∧ tree (Carry.view d' p) = op.after (tree (Carry.view d0 p)))) ∧ (∀ (b : Nat), ¬ p.has b → d' b = d0 b)
+/-- **rounds.lean has come to its end, and had asked for the orders `l` until then**: they are good ones, too; and register 8 says what has happened. 0: the words mean an operation, and all its orders are done; 1 to 6: refused, nothing is written; `cp` may not have come to the flush, if it was the first file -/
+def Over (E : Carry.Env) (n : Nat) (p : Sandbox.Space) (cmd : Cmd) (words : List _root_.Text) (l : List Order) : Prop := ∃ (s : X86KState) (o l1 : List Order),
+  UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E n cmd words) l1 ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Carry.Meant E n cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush] ∨ (cmd = .cp ∧ o = []))
+theorem good_kept {E : Carry.Env} {d0 d' : Nat → List UInt8} {p : Sandbox.Space} {cmd : Cmd} {words : List _root_.Text} (full : ∀ (b : Nat), (d0 b).length = 512) (disk : E.disk = Carry.view d0 p) {l : List Order} (good : Carry.Early (Carry.Meant E p.count cmd words) l) (cut : Stop d0 (l.map (Carry.out p)) d') : Kept d0 d' p cmd words := by
+  have still : d' = d0 → Kept d0 d' p cmd words := fun e => by subst e; exact ⟨.inl rfl, fun _ _ => rfl⟩
   rcases good with rfl | ⟨l, rfl, good⟩
   · exact still (Carry.stop_nil cut)
   have cut := Carry.stop_flush (show Stop d0 (.flush :: l.map (Carry.out p)) d' from cut)
-  rcases good with rfl | ⟨os, ⟨op, hw, h⟩, r, rfl⟩
+  rcases good with rfl | ⟨os, ⟨old, op, cd, hw, h⟩, r, rfl⟩
   · exact still (Carry.stop_nil cut)
-  · rw [disk] at h
+  · rw [disk] at h cd
     obtain ⟨c1, c2⟩ := Carry.stop_view cut rfl fun b x m => (Files.inside _ _ _ _ _ _ (fun i => full _) h (List.mem_append_left _ m)).2.1
-    exact ⟨(Files.safe _ _ _ _ _ (fun i => full _) h (Carry.stop_more c1 r)).imp id fun e => ⟨op, hw, e⟩, c2⟩
+    exact ⟨(Files.safe _ _ _ _ _ (fun i => full _) h (Carry.stop_more c1 r)).imp id fun e => ⟨old, op, cd, hw, e⟩, c2⟩
 /-- **A command on files on the machine, and the power is cut at any moment.** `save`, `add`, `rm`, `mv`, `mkdir`, `rmdir`, `touch` or `cp` runs as process 0 of the sandbox, behind its page tables, interrupted as often as one likes, and `sys` answers it: after the cut the partition has the old tree, or the one after the operation that the typed words mean, and all else on the disk is as it was. Or the piece rounds.lean had come to its end before (`Over`).
 `b`: the machine right behind the run in ring 3 in which the process has begun (`Begins`), with its program file loaded and started by `sys` (`Handed`); `s`: the rounds later (`Line`), and `l` what the disk has been told in them; `l'`: what it has been told in the round that is cut, the order under way included (`Cut`); if the command is over, there is none. -/
-theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b s : Sys.State} {l l' : List Order} {d' : Nat → List UInt8}
+theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b s : Sys.State} {l l' : List Order} {d' : Nat → List UInt8}
     (hd : d < 4294967296) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L Kr D d p b)
-    (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p old cmd words K) (begins : Begins fetch K b)
+    (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p cmd words K) (begins : Begins fetch K b)
     (r : Line (Nine fetch) d b s l) (last : (Sys.phase s ≠ 19 ∧ Sys.Cut (Nine fetch) d (Sys.m s.next) s l') ∨ l' = []) (cut : Stop (b.disk d) (l ++ l') d') :
-    Kept (b.disk d) d' p old cmd words ∨ (∃ l0 l1, l ++ l' = l0 ++ l1 ∧ Over E p.count p old cmd words l0) := by
+    Kept (b.disk d) d' p cmd words ∨ (∃ l0 l1, l ++ l' = l0 ++ l1 ∧ Over E p.count p cmd words l0) := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => now.full _
-  have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count old cmd words)) (Last E p.count old cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.starts handed.given k
-  have ov : ∀ {l}, EndedIn E (Carry.Early (Carry.Meant E p.count old cmd words)) (Last E p.count old cmd words) p l → ∃ l0 l1, l = l0 ++ l1 ∧ Over E p.count p old cmd words l0 := fun ⟨l0, l2, _, e, s, o, f, ⟨q1, q2, q3, _⟩, F⟩ => by
+  have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.begins handed.given k
+  have ov : ∀ {l}, EndedIn E (Carry.Early (Carry.Meant E p.count cmd words)) (Carry.Final E p.count cmd words) p l → ∃ l0 l1, l = l0 ++ l1 ∧ Over E p.count p cmd words l0 := fun ⟨l0, l2, _, e, s, o, f, ⟨q1, q2, q3, _⟩, F⟩ => by
     obtain ⟨l1, e1, g1⟩ := F.all; exact ⟨l0, l2, e, s, o, l1, q1, e1, g1, q2, q3⟩
   rcases line handed.first handed.given.many fits hd hX ints now begins handed.room handed.loaded reads (.inl rfl) handed.disk G r with e | ⟨p19, l0, l1, rfl, rfl, g1⟩ | ⟨W, K', V⟩
   · obtain ⟨l0, l1, e, o⟩ := ov e; exact .inr ⟨l0, l1 ++ l', by rw [e, List.append_assoc], o⟩
@@ -515,7 +511,7 @@ theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat �
     · exact absurd p19 n
     · rw [List.append_nil] at cut; exact .inl (good_kept now.full handed.disk g1 (stop_last cut))
   · obtain ⟨u, h, H⟩ := V.here
-    have told : ∃ l1, l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E p.count old cmd words) l1 := by
+    have told : ∃ l1, l = l1.map (Carry.out p) ∧ Carry.Early (Carry.Meant E p.count cmd words) l1 := by
       obtain ⟨_, _, _, _, _, F⟩ := H 0 h (fun j _ => by rw [Nat.zero_add]); exact F.all
     have c : (l' = [] ∨ l' = [.flush]) ∨ (Asking s ∧ ((∃ q, Sys.request s.mem 0 = some q ∧ l' = Sys.ordered q) ∨ Sys.request s.mem 0 = none)) := by
       rcases last with ⟨_, c⟩ | rfl
@@ -558,10 +554,10 @@ theorem fetch_some (code : UInt64 → Option UInt8) : ∃ fetch : Fetch, Reads f
 theorem areas {x : Nat} (h : Carry.sees x 1 ∨ (Rounds.WORK ≤ x ∧ x < Rounds.TOP)) : Data x := by
   unfold Data; unfold Carry.sees Carry.can Rounds.WORK Rounds.TOP at h; omega
 /-- for each disk, partition and typed line there is a process that is loaded and started, behind any good page tables of `sys`, if the nano program ends within its 2 MiB of code -/
-theorem process_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (range : p.count < 2 ^ 32) (room : old.length ≤ 2097152) (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w)
+theorem process_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (range : p.count < 2 ^ 32) (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w)
     (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) {R B : Nat} {real : Nat → UInt8} (hp : Room (Sys.pl R B 0)) (g : (Sys.pl R B 0).Good) (tables : Box.Loaded (Sys.pl R B 0) real) :
-    ∃ (E : Carry.Env) (K : X86KState) (z : Box.X64.Sys), Carry.Handed E comp d p old cmd words K ∧ Flat.Held (Sys.pl R B 0) K z := by
-  obtain ⟨E, K, H, t1, t2⟩ := Carry.handed_some some_state d p range room small ends made short
+    ∃ (E : Carry.Env) (K : X86KState) (z : Box.X64.Sys), Carry.Handed E comp d p cmd words K ∧ Flat.Held (Sys.pl R B 0) K z := by
+  obtain ⟨E, K, H, t1, t2⟩ := Carry.handed_some some_state d p range small ends made short
   obtain ⟨z, hz⟩ := Flat.held_some (K := K) hp g tables
     (fun x hx => have ⟨_, _, k⟩ := place_data (areas (t1 x hx)); ⟨_, k, rfl⟩) (t2.2) (fun a ha => ⟨_, place_code (by have := t2.1 a ha; omega), rfl, rfl⟩)
   exact ⟨E, K, z, H, hz⟩

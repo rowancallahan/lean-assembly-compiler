@@ -222,6 +222,7 @@ theorem change_calm {op : Op} {os : List Order} (hD : Full D) (h : change n D op
     have sf : ¬Free D s.sector := (busy_not_free F hV (hd c c1).1 c2 c3).2 (hd c c1).2
     unfold writes at h; rw [fs] at h
     cases op with
+    | read p => cases h
     | mkdir p => cases h
     | rename p q =>
       dsimp only at h; unfold renamed at h; split at h

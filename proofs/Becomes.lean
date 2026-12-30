@@ -35,6 +35,7 @@ theorem writes_legal (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 6
   · have T : tree D op.path = none := by rw [pe, H.tree_name da (named_free da em)]; simp
     unfold writes at h; rw [fn] at h
     cases op with
+    | read p => cases h
     | write p data => exact ⟨pl, by change tree D p = none at T; rw [T]; simp⟩
     | mkdir p => exact ⟨pl, T⟩
     | append p m =>
@@ -48,6 +49,7 @@ theorem writes_legal (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 6
     have T : tree D op.path = if isDir s.e then some .dir else some (.file (body D V s.e)) := by rw [pe, H.tree_name da U]; simp [look]
     unfold writes at h; rw [fs] at h
     cases op with
+    | read p => cases h
     | write p data =>
       dsimp only at h; split at h
       · cases h

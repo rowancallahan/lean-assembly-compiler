@@ -35,6 +35,9 @@ faults = {
   "rename: the name is there": ("bget b 55 == 1 ||", "false ||", "rename"),
   "rename: the name is there twice": ("if 1 < bget b 55 then stop 2", "if 9 < bget b 55 then stop 2", "rename", 3),
   "append: the next old cluster": ("then nx x f h else h", "then h + 1 else h", "append"),
+  "read: a sector too few": ("0 ((g x 22 + 511) / 512) (w4 [] 0)", "0 (g x 22 / 512) (w4 [] 0)", "write"),
+  "read: always the same cluster": ("gets n x f (nx x f c) 0 (k - 1) p", "gets n x f c 0 (k - 1) p", "write"),
+  "read: whole sectors": ("8 (g x 22) 0", "8 ((g x 22 + 511) / 512 * 512) 0", "write"),
   "append of nothing makes no file": ("else if w == 1 && bget b 2 == 0 then", "else if w == 9 then", "append"),
   "append makes a file for each content": ("else if w == 1 && bget b 2 == 0 then", "else if w == 1 then", "append"),
   "append of nothing goes on as append": ("(bset (bset b 47 0) 54 0)", "(bset b 54 0)", "append"),
@@ -46,7 +49,9 @@ faults = {
 def one(a):
     i, (n, (x, y, *more)) = a; harm = [k for k in more if isinstance(k, int)]; ops = [k for k in more if isinstance(k, str)]; p = f"{O}/fault{i}"; assert text.count(x) == 1, (n, text.count(x)); open(p + ".change", "w").write(text.replace(x, y)); open(p + ".lean", "wb").write(subprocess.run([H + "/../files/nano/text.sh", p + ".change"], capture_output=True, check=True).stdout)
     for q in [O + "/nanorun", V + "/B2.bin", p + ".lean", p + ".rv", "1024"], [O + "/nanorun", O + "/jx86.bin", p + ".rv", p + ".x86", "1024"]: subprocess.run(q, capture_output=True); assert os.path.getsize(q[3]), ("nano refuses", n)
-    r = subprocess.run([H + "/crash.py", C + "/files_run", "1500", "1"], capture_output=True, text=True, env=os.environ | {"JOBS": "1", "ONLY": "1", "NANO": f"{O}/host {p}.x86"} | ({"HARM": str(harm[0])} if harm else {}) | ({"OPS": ops[0]} if ops else {})); w = [l for l in r.stdout.splitlines() if l.startswith("FAIL")] or r.stderr.splitlines()[-1:]; return n, r.returncode, w[0][:110] if w else ""
+    proc = {}
+    if n.startswith("read"): subprocess.run([H + "/../files/process/build.sh", O[:-2], H + "/../files/process/run.S", f"r{i}"], check=True, capture_output=True, env=os.environ | {"CHANGE": p + ".x86"}); proc = {"PROC": f"{O[:-2]}/p/host {O[:-2]}/r{i}"}      # only `cp` reads; OUT/p/host as for faults_process.py
+    r = subprocess.run([H + "/crash.py", C + "/files_run", "1500", "1"], capture_output=True, text=True, env=os.environ | {"JOBS": "1", "ONLY": "1", "NANO": f"{O}/host {p}.x86"} | proc | ({"HARM": str(harm[0])} if harm else {}) | ({"OPS": ops[0]} if ops else {})); w = [l for l in r.stdout.splitlines() if l.startswith("FAIL")] or r.stderr.splitlines()[-1:]; return n, r.returncode, w[0][:110] if w else ""
 faults = {n: f for n, f in faults.items() if not sys.argv[4:] or n == "nothing" or any(w in n for w in sys.argv[4:])}
 rs = []; assert all(text.count(f[0]) == 1 for f in faults.values()), [(n, text.count(f[0])) for n, f in faults.items() if text.count(f[0]) != 1]
 with ThreadPoolExecutor(4) as x:

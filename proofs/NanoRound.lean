@@ -5,7 +5,7 @@ import Others
 namespace Files
 open Fat (At le Vol ok first cluster isDir vol)
 variable {x : List UInt8} {n : Nat} {D : Disk} {V : Vol}
-def Op.code : Op → Nat | .write _ _ => 0 | .append _ _ => 1 | .delete _ => 2 | .rename _ _ => 3 | .mkdir _ => 4 | .rmdir _ => 5
+def Op.code : Op → Nat | .write _ _ => 0 | .append _ _ => 1 | .delete _ => 2 | .rename _ _ => 3 | .mkdir _ => 4 | .rmdir _ => 5 | .read _ => 6
 /-- are these pieces of the name `a` -/
 def pieceB (a : Name) (s : Slot) : Bool := decide (s.e.getD 0 0 ≠ 0xE5 ∧ Dir.piece s.e = true ∧ s.e.getD 13 0 = Dir.sumOf a)
 /-- **What the state says when the last round begins**: the volume, the table, the last four sectors, and the place in the directory -/
@@ -47,13 +47,13 @@ theorem pieces_take (a : Name) {mine : List Nat} {X Y : List (Nat × Nat)} {p : 
   conv => lhs; rw [this]
   rw [List.take_take, List.map_take]
 attribute [local irreducible] Change.gone Change.fits Change.last Change.zeros Change.nums Change.tAB Change.ans Change.need
-/-- which last round -/
-theorem round_five (x : List UInt8) (h : nr x 0 = 5) : Change.m x = if Change.g x 47 == 2 || Change.g x 47 == 3 || Change.g x 47 == 5 then Change.gone x (Change.tAB x) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)) else
+/-- which last round; `read` has its own, `round_send` in NanoSend.lean -/
+theorem round_five (x : List UInt8) (h : nr x 0 = 5) (n6 : (Change.g x 47 == 6) = false) : Change.m x = if Change.g x 47 == 2 || Change.g x 47 == 3 || Change.g x 47 == 5 then Change.gone x (Change.tAB x) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)) else
     if Change.g x 47 == 1 && Change.wants x == Change.need (Change.g x 22) (Change.g x 4) then Change.fits x (Change.tAB x) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)) else
     Change.last x (Change.tAB x) (Change.wants x + Change.g x 17) (Change.zeros 65536 (Change.g x 9) (Change.nums 64 x 0 bnew)) := by
   have e : Change.g x 0 = 5 := (u64_nat _ _).2 h
   have k : ∀ i : UInt64, i ≠ 5 → (Change.g x 0 == i) = false := fun i hi => by rw [e, Bool.eq_false_iff, ne_eq, beq_iff_eq]; exact fun q => hi q.symm
-  unfold Change.m; dsimp only; rw [k 0 (by decide), k 1 (by decide), k 2 (by decide), k 3 (by decide), k 4 (by decide), k 6 (by decide), show (Change.g x 0 != 5) = false by rw [bne, e]; rfl]; simp only [Bool.false_eq_true, if_false]
+  unfold Change.m; dsimp only; rw [k 0 (by decide), k 1 (by decide), k 2 (by decide), k 3 (by decide), k 4 (by decide), k 6 (by decide), show (Change.g x 0 != 5) = false by rw [bne, e]; rfl, n6]; simp only [Bool.false_eq_true, if_false]
 theorem vol_per {b : List UInt8} (h : vol b = some V) : V.per ≤ 128 := by
   unfold vol at h; dsimp only at h; split at h
   · rename_i c; injection h with h; subst h; dsimp only; have := c.2.2.2.2.1; simp only [List.mem_cons, List.not_mem_nil, or_false] at this; omega
@@ -85,7 +85,7 @@ theorem free_text {cs : List Nat} (I : Nat → UInt64 → Prop) {data full : Lis
 /-- **The last round of the nano program gives the orders of Lean's library**, or the same reason: too little space, or a directory that cannot get longer -/
 theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = true) {op : Op} {w : Spot} (hw : seek D V op.path = .ok w) (E : Ends x n D V op w)
     (few : ∀ s i p m, w.found = some (s, i) → op = .append p m → le s.e 28 4 + m.length ≤ most) (few' : op.data.length ≤ most) (there : ∀ p, op = .append p [] → w.found ≠ none)
-    (r : ∀ r, writes D V op w = .error r → r = .full ∨ r = .crowded) : Tell D op.data (Change.m x) (writes D V op w) := by
+    (nr6 : op.code ≠ 6) (r : ∀ r, writes D V op w = .error r → r = .full ∨ r = .crowded) : Tell D op.data (Change.m x) (writes D V op w) := by
   have W := E.view; have F := E.four; have tp := W.top; have per := vol_per hV
   obtain ⟨pe, fp, ⟨l, H⟩, fd⟩ := seek_here hD hV tp hs hw
   have fa : fineB w.a = true := fp _ (by rw [pe]; simp)
@@ -98,8 +98,8 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
   have a1 : Change.ans x + 512 ≠ 0 := by rw [ne_eq, u64_nat, UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
   obtain ⟨z44, z45, z46⟩ := E.zero
   have ms : most = 900000 := rfl
-  rw [round_five x E.round]
   have isk : ∀ k : UInt64, (Change.g x 47 == k) = decide (op.code = k.toNat) := fun k => by rw [Bool.eq_iff_iff, beq_iff_eq, u64_nat, g47, decide_eq_true_iff]
+  rw [round_five x E.round (by rw [isk]; exact decide_eq_false nr6)]
   have w0 : Change.wants x = if op.code = 4 then 1 else Change.need ((if op.code = 1 then Change.g x 22 else 0) + Change.g x 2) (Change.g x 4) := by
     unfold Change.wants; rw [isk, isk]; simp only [decide_eq_true_eq, UInt64.reduceToNat]
   rw [isk, isk, isk, isk]; simp only [UInt64.reduceToNat]
@@ -125,6 +125,7 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
         rw [k1] at this; exact this
     unfold writes at r ⊢; rw [fn] at r ⊢
     cases op with
+    | read p => exact absurd rfl nr6
     | write p data =>
       dsimp only at r ⊢; simp only [Op.code, Nat.reduceEqDiff, decide_false, Bool.or_false, Bool.false_and, Bool.false_eq_true, if_false] at *
       refine both (I := fun _ _ => True) ⟨by rw [isk]; rfl, by rw [isk]; exact g2⟩ ?_ ?_ fun cs k hc => free_text _ (hc.imp And.left And.left) tp trivial fun j c h _ hj hc _ => ⟨write_right W per E.code hj hc h, fun _ _ => trivial⟩
@@ -163,6 +164,7 @@ theorem last_round (hD : Full D) (hV : vol (D 0) = some V) (hs : sound n D V = t
       rw [← Xi] at c ⊢; exact ⟨by rw [pieces_take w.a Wf.places, ← c], by have := sp X _ Y Wf.places Xi; rwa [r1] at this⟩
     unfold writes at r ⊢; rw [fs] at r ⊢
     cases op with
+    | read p => exact absurd rfl nr6
     | mkdir p => exact bad (r _ rfl) (by simp) (by simp)
     | rename p q =>
       simp only [Op.code, Nat.reduceEqDiff, decide_false, decide_true, Bool.or_false, Bool.or_true, Bool.true_or, if_true]

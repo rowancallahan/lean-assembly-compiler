@@ -4,7 +4,7 @@ import Carry
 namespace Carry
 open Code Base Asm Files
 variable {E : Env} {Good : List Order → Prop} {Q : World → Prop}
-/-- the numbers that the first piece has put at `V`, and the content; none of them ever changes -/
+/-- the numbers that the first piece has put at `V`, the content, and the typed words. They stay, but for `read`, which puts more behind the content -/
 structure Home (E : Env) (data : List UInt8) (op : Nat) (m : Mem) : Prop where
   first : ld8 m 2196766720 = UInt64.ofNat E.first
   count : ld8 m 2196766728 = UInt64.ofNat E.count
@@ -14,17 +14,21 @@ structure Home (E : Env) (data : List UInt8) (op : Nat) (m : Mem) : Prop where
   stop : ld8 m 2196766816 = E.stop
   op : ld8 m 2196766824 = UInt64.ofNat op
   new : ∀ i < data.length, m (2188378112 + i) = data.getD i 0
+  much : ld8 m 2196766768 = UInt64.ofNat E.said.length
+  said : slice m 2164260864 E.said.length = E.said
+  fit : E.said.length + 1 < 2 ^ 20
   room : data.length ≤ 2097152
   all : E.count < 2 ^ 63
-/-- where these lie -/
-def Steady (i : Nat) : Prop := (2188378112 ≤ i ∧ i < 2190475264) ∨ (2196766720 ≤ i ∧ i < 2196766744) ∨ (2196766800 ≤ i ∧ i < 2196766832)
-theorem Home.move {data op m m'} (h : Home E data op m) (e : ∀ i, Steady i → m' i = m i) : Home E data op m' := by
-  have g : ∀ b x, ld8 m b = x → (∀ i, b ≤ i → i < b + 8 → Steady i) → ld8 m' b = x := fun b x h s => by rw [← h]; exact ld_congr fun i i1 i2 => e i (s i i1 i2)
-  have r := h.room
-  exact ⟨g _ _ h.first fun i _ _ => .inr (.inl (by omega)), g _ _ h.count fun i _ _ => .inr (.inl (by omega)), g _ _ h.long fun i _ _ => .inr (.inl (by omega)), g _ _ h.gate fun i _ _ => .inr (.inr (by omega)), g _ _ h.nano fun i _ _ => .inr (.inr (by omega)),
-    g _ _ h.stop fun i _ _ => .inr (.inr (by omega)), g _ _ h.op fun i _ _ => .inr (.inr (by omega)), fun i hi => by rw [e _ (.inl (by omega))]; exact h.new i hi, r, h.all⟩
-theorem Home.write {data op m a l} (h : Home E data op m) (d : a + l.length ≤ 2188378112 ∨ (2190475264 ≤ a ∧ a + l.length ≤ 2196766720) ∨ (2196766744 ≤ a ∧ a + l.length ≤ 2196766800)) : Home E data op (Base.write m a l) :=
-  h.move fun i hi => write_off _ _ _ _ (by unfold Steady at hi; omega)
+/-- where these lie; the content has `z` bytes -/
+def Steady (z i : Nat) : Prop := (2188378112 ≤ i ∧ i < 2188378112 + z) ∨ (2196766720 ≤ i ∧ i < 2196766744) ∨ (2196766768 ≤ i ∧ i < 2196766776) ∨ (2196766800 ≤ i ∧ i < 2196766832) ∨ (2164260864 ≤ i ∧ i < 2166358016)
+theorem Home.move {data op m m'} (h : Home E data op m) (e : ∀ i, Steady data.length i → m' i = m i) : Home E data op m' := by
+  have g : ∀ b x, ld8 m b = x → (∀ i, b ≤ i → i < b + 8 → Steady data.length i) → ld8 m' b = x := fun b x h s => by rw [← h]; exact ld_congr fun i i1 i2 => e i (s i i1 i2)
+  have r := h.room; have ft := h.fit
+  exact ⟨g _ _ h.first fun i _ _ => .inr (.inl (by omega)), g _ _ h.count fun i _ _ => .inr (.inl (by omega)), g _ _ h.long fun i _ _ => .inr (.inl (by omega)), g _ _ h.gate fun i _ _ => .inr (.inr (.inr (.inl (by omega)))), g _ _ h.nano fun i _ _ => .inr (.inr (.inr (.inl (by omega)))),
+    g _ _ h.stop fun i _ _ => .inr (.inr (.inr (.inl (by omega)))), g _ _ h.op fun i _ _ => .inr (.inr (.inr (.inl (by omega)))), fun i hi => by rw [e _ (.inl (by omega))]; exact h.new i hi,
+    g _ _ h.much fun i _ _ => .inr (.inr (.inl (by omega))), by rw [slice_congr fun i _ _ => e i (.inr (.inr (.inr (.inr (by omega)))))]; exact h.said, ft, r, h.all⟩
+theorem Home.write {data op m a l} (h : Home E data op m) (d : (2166358016 ≤ a ∧ a + l.length ≤ 2188378112) ∨ (2190475264 ≤ a ∧ a + l.length ≤ 2196766720) ∨ (2196766776 ≤ a ∧ a + l.length ≤ 2196766800)) : Home E data op (Base.write m a l) :=
+  h.move fun i hi => write_off _ _ _ _ (by have := h.room; unfold Steady at hi; omega)
 /-! ## The end -/
 /-- it goes to the address of the end -/
 def Ended (E : Env) (w : World) : Prop := ∃ r l, w.code = .jr r :: l ∧ w.cpu.reg r = E.stop
@@ -56,7 +60,7 @@ theorem at_31 : behind 31 = [.cmpi 0 0, .jcc unequal Rounds.no, .jr 13] ++ (behi
 /-- registers 0, 1, 7 and 15 may differ -/
 def Same (c c' : Cpu) : Prop := ∀ i, i ≠ 0 → i ≠ 1 → i ≠ 7 → i ≠ 15 → c'.reg i = c.reg i
 /-- block `b`, to or from `a`; then on at `L` -/
-theorem ask_ok {data op c o k b a L} (h : Home E data op c.mem) (h3 : c.reg 3 = 2196766720) (h8 : (c.reg 8).toNat = b) (h6 : (c.reg 6).toNat = a) (ha : can a 512) (free : a + 512 ≤ 2188378112) (h13 : c.reg 13 = place L) (hL : isPlace L)
+theorem ask_ok {data op c o k b a L} (h : Home E data op c.mem) (h3 : c.reg 3 = 2196766720) (h8 : (c.reg 8).toNat = b) (h6 : (c.reg 6).toNat = a) (ha : can a 512) (free : a + 512 ≤ 2188378112 ∨ (2188378112 + data.length ≤ a ∧ a + 512 ≤ 2190475264)) (h13 : c.reg 13 = place L) (hL : isPlace L)
     (kind : (c.reg 2 = 1 ∧ (∀ c', Same c c' → But c.mem c'.mem a 512 → slice c'.mem a 512 = done E.disk o b → b < E.count → Leads E Good Q ⟨behind L, c', o, false, k⟩)) ∨
       (c.reg 2 = 2 ∧ Good (o ++ [.write b (slice c.mem a 512)]) ∧ ∀ c', Same c c' → c'.mem = c.mem → b < E.count → Leads E Good Q ⟨behind L, c', o ++ [.write b (slice c.mem a 512)], false, k⟩))
     (now : Good o) (q : ∀ w, Ended E w → (w.cpu.reg 8 = 7 ∨ w.cpu.reg 8 = 9) → w.log = o → Q w) : Leads E Good Q ⟨behind Rounds.ask, c, o, false, k⟩ := by
@@ -80,7 +84,7 @@ theorem ask_ok {data op c o k b a L} (h : Home E data op c.mem) (h3 : c.reg 3 = 
   rcases kind with ⟨h2, go⟩ | ⟨h2, g, go⟩
   · refine .ask (n := 31) (a := .read b) (by simp) (by simp) (by decide +kernel) (.read (a := a) (by simp [h2]) lt (by simpa using e7) (by simpa using e6) ha) (by simpa [Ask.orders] using now) fun c' R => ?_
     have rd := R.read b rfl; simp only [Nat.reduceEqDiff, reduceIte, h6] at rd
-    refine back _ c' _ (by intro i a b c d; simp [a, b, c, d]) (by rfl) R (h.move fun i hi => rd.1 i (by unfold Steady at hi; omega)) fun z y => ?_
+    refine back _ c' _ (by intro i a b c d; simp [a, b, c, d]) (by rfl) R (h.move fun i hi => rd.1 i (by have := h.room; unfold can at ha; unfold Steady at hi; omega)) fun z y => ?_
     simp only [Ask.orders, List.append_nil]
     exact go _ (fun i a b c d => by rw [show ({ c' with cmp := y } : Cpu).reg i = c'.reg i from rfl, R.regs i a]; simp [a, b, c, d]) rd.1 (rd.2 z) lt
   · refine .ask (n := 31) (a := .write b (slice c.mem a 512)) (by simp) (by simp) (by decide +kernel) (.write (a := a) (by simp [h2]) lt (by simpa using e7) (by simpa using e6) ha) g fun c' R => ?_
@@ -113,7 +117,7 @@ theorem fill_loop {data op o f k} (n : Nat) : ∀ {c y i}, Home E data op c.mem 
       have w2 : y ≤ 2197815295 := by omega
       rw [at_28]; apply does; unfold byteCode; steps [s, h7, w1, w2, m]
       refine ⟨by decide +kernel, ih (y := y + 1) (i := i + 1) ?_ (by simpa [s] using h2) (add_nat h11 1 (by simp; omega)) (by omega) (add_nat h6 1 (by simp; omega)) (add_nat h7 1 (by simp; omega)) ?_ (by omega) (by omega) ?_⟩
-      · exact h.write (.inl (by simp; omega))
+      · exact h.write (.inl ⟨by omega, by simp; omega⟩)
       · show (c.reg 1 + 18446744073709551615).toNat = n; rw [UInt64.toNat_add, h1]; simp only [UInt64.reduceToNat]; omega
       · intro c' l m'; refine go c' (fun j a b c' d e => by rw [l j a b c' d e]; simp [a, b, c', d, e, s]) ?_
         rw [m']; simp only

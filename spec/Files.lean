@@ -25,6 +25,7 @@ inductive Op
   | rename (p q : Path)      -- a file or a directory, to a free name in the same directory
   | mkdir (p : Path)
   | rmdir (p : Path)
+  | read (p : Path)      -- no operation of the library, which refuses it. The nano program gives the content of the file for it, for `cp`
 def put (t : Tree) (p : Path) (x : Option Node) : Tree := fun q => if q = p then x else t q
 /-- the tree afterwards -/
 def Op.after (t : Tree) : Op → Tree
@@ -32,6 +33,7 @@ def Op.after (t : Tree) : Op → Tree
   | append p more => match t p with | some (.file old) => put t p (some (.file (old ++ more))) | none => if more = [] then put t p (some (.file [])) else t | _ => t
   | delete p | rmdir p => put t p none
   | mkdir p => put t p (some .dir)
+  | read _ => t
   | rename p q => fun r => if q <+: r then t (p ++ r.drop q.length) else if p <+: r then none else t r
 /-- a letter that FAT allows in a short name: visible, no small one, and none of these 16 -/
 def letter (b : UInt8) : Prop := 32 < b ∧ b < 127 ∧ ¬(97 ≤ b ∧ b ≤ 122) ∧ b ∉ txt "\"*+,./:;<=>?[\\]|"
@@ -47,6 +49,7 @@ def Op.legal (t : Tree) : Op → Prop
   | delete p => place t p ∧ ∃ old, t p = some (.file old)
   | rename p q => place t p ∧ place t q ∧ p.dropLast = q.dropLast ∧ t p ≠ none ∧ t q = none
   | mkdir p => place t p ∧ t p = none
+  | read _ => False
   | rmdir p => place t p ∧ t p = some .dir ∧ ∀ a l, t (p ++ a :: l) = none
 /-! ## A disk that may be changed: nothing in it is used twice -/
 open Fat Dir in
@@ -111,7 +114,7 @@ def Because (most wide n : Nat) (D : Disk) (op : Op) : Reason → Prop
   | .full => ∃ V, Fat.vol (D 0) = some V ∧ free D V < op.need D V
   | .crowded => ∃ p es, Dir.inside D p = some es ∧ 65535 ≤ es.length
   | .tooLong => (∃ V, Fat.vol (D 0) = some V ∧ wide < V.top) ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length
-def Op.path : Op → Path | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p => p
+def Op.path : Op → Path | .write p _ | .append p _ | .delete p | .rename p _ | .mkdir p | .rmdir p | .read p => p
 open Fat in
 /-- the rows of a directory with the clusters `cs`, in their order: sector, number in it, the 32 bytes -/
 def rows (D : Disk) (V : Vol) (cs : List Nat) : List (Nat × Nat × List UInt8) := cs.flatMap fun c => (List.range' (first V c) V.per).flatMap fun s => (entries (D s)).zipIdx.map fun (e, i) => (s, i, e)

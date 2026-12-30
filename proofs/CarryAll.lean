@@ -25,7 +25,7 @@ theorem fill_ok {c p b q o k m i s} (A : Spot' E data op c p b q) (h8 : (c.reg 8
   · show (2187329536 + c.reg 10).toNat = _; rw [UInt64.toNat_add, h10]; simp only [UInt64.reduceToNat]; omega
   · show (512 - c.reg 10).toNat = _; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, h10]; exact m1), h10]; rfl
   simp only at mm
-  have H : Home E data op c'.mem := by rw [mm]; exact A.home.write (.inl (by rw [some_len]; omega))
+  have H : Home E data op c'.mem := by rw [mm]; exact A.home.write (.inl ⟨by omega, by rw [some_len]; omega⟩)
   have r : ∀ j, j ≠ 0 → j ≠ 1 → j ≠ 2 → j ≠ 6 → j ≠ 7 → j ≠ 11 → c'.reg j = c.reg j := fun j a b d e f g => by rw [s' j a b e f g]; simp [a, b, d, e, f, g]
   have sl : slice c'.mem 2187329536 512 = slice c.mem 2187329536 m ++ some' data i (512 - m) := by
     have w := slice_write c.mem (2187329536 + m) (some' data i (512 - m)); rw [some_len] at w
@@ -99,23 +99,23 @@ theorem Fine.ahead {T : List Order → Prop} {L os : List Order} {e : After} (h 
   by_cases z : L = []
   · exact .inl z
   · exact .inr ⟨_, (h (by simp [z])).2, List.prefix_append ..⟩
-/-- **the records `b`, after the orders `L`.** `act` says what comes of them; if there is any order, all of them are right ones (`T`), and then it is over -/
-theorem records {inp : List UInt8} {k : Nat} (m : Nat) : ∀ {b c p q L l1 os1 e1}, Spot' E data op c p b q → b.length ≤ m → act (done E.disk L) data m b = (l1, os1, e1) → (L ++ os1 ≠ [] → e1 = .over 0 ∧ T (L ++ os1)) → (L ++ os1 = [] → e1 = .over 0 → T []) →
+/-- **the records `b`, after the orders `L`.** `act` says what comes of them; if there is any order, all of them are right ones (`T`), and then it is over. Without orders, the content of a file may come of them, a right one (`R`), and then it goes on at 48 -/
+theorem records {R : List UInt8 → Prop} (tg : ∀ L, Fine T L → Good L) (tq : ∀ w, Last E T w → Q w) {inp : List UInt8} {k : Nat} (cont : ∀ x c', R x → Again E x op c' → Leads E Good Q ⟨behind 48, c', [], false, k⟩) (m : Nat) : ∀ {data b c p q L l1 os1 e1}, Spot' E data op c p b q → b.length ≤ m → act (done E.disk L) data m b = (l1, os1, e1) → (L ++ os1 ≠ [] → e1 = .over 0 ∧ T (L ++ os1)) → (L ++ os1 = [] → e1 = .over 0 → T []) → (∀ x, e1 = .got x → R x) → e1 ≠ .lost →
     (L = [] → slice c.mem 2185232384 (q - 2185232384) = inp) →
-    (L ++ os1 = [] → e1 = .more → ∀ c' q', Home E data op c'.mem → c'.reg 3 = 2196766720 → (c'.reg 12).toNat = q' → 2185232384 ≤ q' → q' ≤ 2186280960 → slice c'.mem 2185232384 (q' - 2185232384) = inp ++ l1.flatMap E.disk → Leads E (Fine T) (Last E T) ⟨behind Rounds.round, c', [], false, k⟩) →
-    Leads E (Fine T) (Last E T) ⟨behind Rounds.record, c, L, false, k⟩ := by
+    (L ++ os1 = [] → e1 = .more → ∀ c' q', Home E data op c'.mem → c'.reg 3 = 2196766720 → (c'.reg 12).toNat = q' → 2185232384 ≤ q' → q' ≤ 2186280960 → slice c'.mem 2185232384 (q' - 2185232384) = inp ++ l1.flatMap E.disk → Leads E Good Q ⟨behind Rounds.round, c', [], false, k⟩) →
+    Leads E Good Q ⟨behind Rounds.record, c, L, false, k⟩ := by
   induction m generalizing inp with
   | zero =>
-    intro b c p q L l1 os1 e1 A lb h ok un i next
+    intro data b c p q L l1 os1 e1 A lb h ok un _ _ i next
     have : b = [] := List.eq_nil_of_length_eq_zero (by omega)
     subst this; cases h; simp only [List.append_nil] at ok un next
     have L0 : L = [] := by apply Classical.byContradiction; intro z; cases (ok z).1
     subst L0
-    exact record_ok A (fun _ z => next rfl trivial _ q (by exact A.home) (by exact A.r3) (by exact A.r12) A.q1 A.q2 (by simpa using i rfl)) (fun w e r l _ => .big e (.inl r) l (.inl rfl)) fun c' ln => by simp at ln
+    exact record_ok A (fun _ z => next rfl trivial _ q (by exact A.home) (by exact A.r3) (by exact A.r12) A.q1 A.q2 (by simpa using i rfl)) (fun w e r l _ => tq w (.big e (.inl r) l (.inl rfl))) fun c' ln => by simp at ln
   | succ m ih =>
-    intro b c p q L l1 os1 e1 A lb h ok un i next
+    intro data b c p q L l1 os1 e1 A lb h ok un gx ls i next
     have now : Fine T L := .ahead ok
-    have bad : ∀ w, Ended E w → (w.cpu.reg 8 = 7 ∨ w.cpu.reg 8 = 9) → w.log = L → Last E T w := fun w e r l => .big e (r.elim .inl fun r => .inr (.inr r)) l now
+    have bad : ∀ w, Ended E w → (w.cpu.reg 8 = 7 ∨ w.cpu.reg 8 = 9) → w.log = L → Q w := fun w e r l => tq w <| .big e (r.elim .inl fun r => .inr (.inr r)) l now
     refine record_ok A (fun e z => ?_) (fun w e r l _ => bad w e (.inl r) l) fun c' ln mm N n which => ?_
     · subst e; cases h; simp only [List.append_nil] at ok un next
       have L0 : L = [] := by apply Classical.byContradiction; intro z; cases (ok z).1
@@ -126,34 +126,36 @@ theorem records {inp : List UInt8} {k : Nat} (m : Nat) : ∀ {b c p q L l1 os1 e
     have un' : act (done E.disk L) data (m + 1) b = match record (done E.disk L) data b with
         | none => ([], [], .broken)
         | some (.stop r, _) => ([], [], .over r)
+        | some (.got z, _) => if z ≤ data.length then ([], [], .got (data.take z)) else ([], [], .broken)
+        | some (.load s, t) => if data.length + 512 ≤ 2097152 then (let (l, os, e) := act (done E.disk L) (data ++ done E.disk L s) m t; (l, os, if e = .more then .lost else e)) else ([], [], .broken)
         | some (.read s, t) => let (l, os, e) := act (done E.disk L) data m t; (s :: l, os, e)
         | some (.order o, t) => let (l, os, e) := act (done (done E.disk L) [o]) data m t; (l, o :: os, e) := by rw [← hb]; rfl
     rw [un'] at h
     -- behind an order
-    have order : ∀ (o : Order) (t : List UInt8), t.length ≤ m → record (done E.disk L) data b = some (.order o, t) → Fine T (L ++ [o]) ∧ ∀ c' p', Spot' E data op c' p' t q → Leads E (Fine T) (Last E T) ⟨behind Rounds.record, c', L ++ [o], false, k⟩ := by
+    have order : ∀ (o : Order) (t : List UInt8), t.length ≤ m → record (done E.disk L) data b = some (.order o, t) → Good (L ++ [o]) ∧ ∀ c' p', Spot' E data op c' p' t q → Leads E Good Q ⟨behind Rounds.record, c', L ++ [o], false, k⟩ := by
       intro o t lt rc; rw [rc] at h; dsimp only at h
       generalize h2 : act (done (done E.disk L) [o]) data m t = r at h; obtain ⟨l2, os2, e2⟩ := r; cases h
       rw [← done_append] at h2
       have ok' : (L ++ [o]) ++ os2 ≠ [] → e2 = .over 0 ∧ T ((L ++ [o]) ++ os2) := fun _ => by have := ok (by simp); simpa using this
-      exact ⟨.ahead ok', fun c' p' A' => ih (inp := []) A' lt h2 ok' (fun z => by simp at z) (fun z => by simp at z) fun z => by simp at z⟩
+      exact ⟨tg _ (.ahead ok'), fun c' p' A' => ih (inp := []) A' lt h2 ok' (fun z => by simp at z) gx ls (fun z => by simp at z) fun z => by simp at z⟩
     have lt : (b.drop 16).length ≤ m := by rw [List.length_drop]; omega
     have sh : ¬ b.length < 16 := by omega
-    rcases which with ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩
+    rcases which with ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩ | ⟨rfl, w⟩
     · -- read
       have rc : record (done E.disk L) data b = some (.read (le b 0 4), b.drop 16) := by simp only [record, if_neg sh, w]
       rw [rc] at h; dsimp only at h
       generalize h2 : act (done E.disk L) data m (b.drop 16) = r at h; obtain ⟨l2, os2, e2⟩ := r; cases h
-      refine read_ok N now bad fun c'' A' s => ?_
-      refine ih (inp := slice c''.mem 2185232384 (q + 512 - 2185232384)) A' lt h2 ok un (fun _ => rfl) fun z e c3 q3 g1 g2 g3 g4 g5 g6 => next z e c3 q3 g1 g2 g3 g4 g5 ?_
+      refine read_ok N (tg _ now) bad fun c'' A' s => ?_
+      refine ih (inp := slice c''.mem 2185232384 (q + 512 - 2185232384)) A' lt h2 ok un gx ls (fun _ => rfl) fun z e c3 q3 g1 g2 g3 g4 g5 g6 => next z e c3 q3 g1 g2 g3 g4 g5 ?_
       obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.1 z
       rw [g6, s, mm, i rfl]; simp [done]
     · -- write
       have rc : 512 ≤ (b.drop 16).length → record (done E.disk L) data b = some (.order (.write (le b 0 4) ((b.drop 16).take 512)), (b.drop 16).drop 512) := fun g => by
         simp only [record, if_neg sh, w, if_neg (show ¬ (b.drop 16).length < 512 by omega)]
-      exact write_ok N (fun g => (order _ _ (by rw [List.length_drop]; omega) (rc g)).1) now bad fun c'' g A' => (order _ _ (by rw [List.length_drop]; omega) (rc g)).2 _ _ A'
+      exact write_ok N (fun g => (order _ _ (by rw [List.length_drop]; omega) (rc g)).1) (tg _ now) bad fun c'' g A' => (order _ _ (by rw [List.length_drop]; omega) (rc g)).2 _ _ A'
     · -- content
       have O := order _ _ lt (show record (done E.disk L) data b = some (.order (.write (le b 0 4) (cutTo 512 (data.drop (le b 4 4)))), b.drop 16) by simp only [record, if_neg sh, w])
-      exact fresh_ok N O.1 now bad fun c'' A' => O.2 _ _ A'
+      exact fresh_ok N O.1 (tg _ now) bad fun c'' A' => O.2 _ _ A'
     · -- flush
       have O := order _ _ lt (show record (done E.disk L) data b = some (.order .flush, b.drop 16) by simp only [record, if_neg sh, w])
       exact flush_ok N.at' O.1 bad fun c'' A' => O.2 _ _ A'
@@ -163,7 +165,7 @@ theorem records {inp : List UInt8} {k : Nat} (m : Nat) : ∀ {b c p q L l1 os1 e
       refine over_ok N fun w e r l => ?_
       rcases r with r | r
       · exact bad w e (.inl r) l
-      refine ⟨e, fun z => ?_, fun z _ => ?_, l ▸ now⟩
+      refine tq w ⟨e, fun z => ?_, fun z _ => ?_, l ▸ now⟩
       · rw [z] at r; have r : le b 0 4 = 0 := r.symm
         rw [r] at ok un; rw [l]; by_cases q : L = []
         · rw [q]; exact un q rfl
@@ -172,5 +174,21 @@ theorem records {inp : List UInt8} {k : Nat} (m : Nat) : ∀ {b c p q L l1 os1 e
         have := (ok q).1; injection this with this; exact z (UInt64.toNat_inj.1 (by rw [r, this]; rfl))
     · -- old bytes and content
       have O := order _ _ lt (show record (done E.disk L) data b = some (.order (.write (le b 0 4) (cutTo 512 ((done E.disk L (le b 4 4)).take (le b 8 4) ++ data))), b.drop 16) by simp only [record, if_neg sh, w])
-      exact both_ok N O.1 now bad fun c'' A' => O.2 _ _ A'
+      exact both_ok N O.1 (tg _ now) bad fun c'' A' => O.2 _ _ A'
+    · -- a block behind the content
+      have rc : record (done E.disk L) data b = some (.load (le b 0 4), b.drop 16) := by simp only [record, if_neg sh, w]
+      rw [rc] at h; dsimp only at h
+      refine load_ok N (tg _ now) bad fun c'' lt' A' => ?_
+      rw [if_pos lt'] at h
+      generalize h2 : act (done E.disk L) (data ++ done E.disk L (le b 0 4)) m (b.drop 16) = r at h; obtain ⟨l2, os2, e2⟩ := r; cases h
+      have nm : e2 ≠ .more := fun z => ls (by rw [if_pos z])
+      simp only [if_neg nm] at ok un gx ls
+      exact ih (inp := slice c''.mem 2185232384 (q - 2185232384)) A' lt h2 ok un gx ls (fun _ => rfl) fun _ z => absurd z nm
+    · -- the content is a file
+      have rc : record (done E.disk L) data b = some (.got (le b 0 4), b.drop 16) := by simp only [record, if_neg sh, w]
+      rw [rc] at h; dsimp only at h
+      refine got_ok N (fun w e r l => bad w e (.inl r) l) fun c'' z A' => ?_
+      rw [if_pos z] at h; cases h
+      have L0 : L = [] := by apply Classical.byContradiction; intro z; have := (ok (by simpa using z)).1; cases this
+      subst L0; exact cont _ _ (gx _ rfl) A'
 end Carry

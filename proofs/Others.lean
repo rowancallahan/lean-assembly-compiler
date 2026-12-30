@@ -312,6 +312,7 @@ theorem writes_fair (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
   rcases fd with ⟨fn, em⟩ | ⟨s, i, fs, em⟩
   · unfold writes at h; rw [fn] at h
     cases op with
+    | read p => cases h
     | write p data => exact ⟨[], .inl rfl, H.make_fair (fine_len fa) h⟩
     | mkdir p => exact ⟨[], .inl rfl, H.make_fair (fine_len fa) h⟩
     | append p m =>
@@ -336,6 +337,7 @@ theorem writes_fair (full : Full D) (hV : vol (D 0) = some V) (ht : V.top ≤ 65
         · exact wf x (List.mem_append_right _ mx)
     unfold writes at h; rw [fs] at h
     cases op with
+    | read p => cases h
     | write p data =>
       dsimp only at h; split at h
       · cases h

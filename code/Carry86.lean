@@ -222,14 +222,14 @@ theorem far_ok {s r l c} (h : Is s (.jr r :: l) c) : ∃ s', x86K.step s = some 
   obtain ⟨s', e, e1, e2, e3⟩ := i_jmpR s r ok hf
   exact ⟨s', e, e1, e2, e3.trans (h.regs r ok)⟩
 /-! ## A run of the nano program -/
-theorem back_low {b : Nat} (h : Backs b) : 0x80000000 ≤ lab b ∧ lab b + 4 ≤ 0x800016FE ∧ lab b % 4 = 0 := by rcases h with rfl | rfl <;> (unfold lab prog; decide +kernel)
+theorem back_low {b : Nat} (h : Backs b) : 0x80000000 ≤ lab b ∧ lab b + 4 ≤ 0x800017E2 ∧ lab b % 4 = 0 := by rcases h with rfl | rfl <;> (unfold lab prog; decide +kernel)
 /-- the registers and the memory of a state of Kraken -/
 def cpuOf (s : X86KState) : Cpu := ⟨fun k => if k < 16 then rg s.core.data k else 0, none, memOf s⟩
 /-- what else is in the memory of the process: the bytes that nano's compiler makes of files/nano/change.lean, behind rounds.lean; and `int 0x80` and `jmp r15` at the gate -/
 structure Loaded (E : Env) (comp : CompiledA) (code : UInt64 → Option UInt8) : Prop where
   made : compileNanoX86 (SrcC.mk text) = some comp
   prog : E.prog = coded
-  low : 0x800016FE ≤ E.nano.toNat ∧ E.nano.toNat % 4 = 0
+  low : 0x800017E2 ≤ E.nano.toNat ∧ E.nano.toNat % 4 = 0
   high : E.nano.toNat + comp.code.length ≤ 0x801FF000
   bytes : ∀ i (h : i < comp.code.length), code (E.nano + i.toUInt64) = some comp.code[i]
   gate : ∀ i (h : i < 5), code (E.gate + i.toUInt64) = some ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[i]
@@ -501,33 +501,28 @@ theorem head_ok {s : X86KState} {n : Nat} (hn : n < 2 ^ 64) (pc : UInt64.ofBitVe
     unfold head; refine congrArg some ?_; rw [List.getElem_append_right (by rw [l1]; omega)]; simp only [l1, Nat.add_sub_cancel_left]
   obtain ⟨s2, e2, c1, c2, c3⟩ := i_jmp s1 4081 ⟨_, by rw [p1]; exact fetch_app (by rw [l2]; decide) next⟩
   exact ⟨s2, runs_trans (runs_one e1) (runs_one e2), c1.trans sm.code, by rw [c2, sm.dmem], by rw [c3, show s1.core.pc = Int64.ofNat 0x8000000A from Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)]; decide +kernel, fun k hk => by rw [c2]; exact r k hk⟩
-/-- **where such a process stands**: at its first instruction, and the first two are these; or at the first of rounds.lean, with the number of the command in r10. So run.S starts it for `cp` -/
-def Starts (cmd : Cmd) (s : X86KState) : Prop :=
-  (UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.byte.toNat)) ∨ (UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ rg s.core.data 10 = UInt64.ofNat cmd.byte.toNat)
-theorem Starts.runs {cmd : Cmd} {s : X86KState} (h : Starts cmd s) :
-    ∃ s' : X86KState, Runs x86K s s' ∧ s'.code = s.code ∧ s'.core.data.dmem = s.core.data.dmem ∧ UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ ∀ k < 16, rg s'.core.data k = if k = 10 then UInt64.ofNat cmd.byte.toNat else rg s.core.data k := by
-  rcases h with ⟨pc, first⟩ | ⟨pc, r⟩
-  · exact head_ok (by have := cmd.byte.toNat_lt; omega) pc first
-  · exact ⟨s, .stop, rfl, rfl, pc, fun k _ => by split; · rename_i e; rw [e]; exact r
-                                                 · rfl⟩
+/-- **how it ends**, as `Told` in proofs/CarryTyped.lean: 0 in r8, the words mean an operation, and all its orders are done; 1 to 6, nothing was written, and `cp` may not have come to the flush, if it was the first file; unclear words, it has asked for no write and no flush, and r8 says why, or 8. For `cp` it may also be a reason of the first file -/
+structure Final (E : Env) (n : Nat) (cmd : Cmd) (words : List _root_.Text) (s : X86KState) (o : List Order) : Prop where
+  ended : UInt64.ofBitVec s.core.pc.toBitVec = E.stop
+  done : rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Meant E n cmd words os
+  none : rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush] ∨ (cmd = .cp ∧ o = [])
+  why : ∀ u, wanted [] cmd words = .error u → o = [] ∧ (cmd ≠ .cp → rg s.core.data 8 = UInt64.ofNat u.code ∨ rg s.core.data 8 = 8)
 /-- **The bytes of rounds.lean, with the bytes that nano's compiler makes of files/nano/change.lean, do what is typed**, on Kraken's x86-64, from the first instruction of the process on, with what `sys` gives it (`Fresh`). Whatever the system answers (`After`), and however many runs of the nano program are looked at:
-- they ask for a flush first, and then each write and each flush is the next one of the orders of `change`, for the operation that `wanted` says, with its bytes, in their order, and in the workspace; if the words are unclear, for nothing at all;
+- they ask for a flush first, and then each write and each flush is the next one of the orders of `change`, for the operation that `wanted` says, with its bytes, in their order, and in the workspace; if the words are unclear, for no write and no flush. For `cp` they read the first file before; what they copy is its content in the tree of the workspace (`Copied`);
 - they ask for nothing after an answer that is not 0;
-- if they come to the end with 0 in r8, the words mean an operation, and all its orders are done; if with 1 to 6, nothing was written; if the words are unclear, r8 is the reason, or 8.
+- how they end: `Final`.
 That they come to the end is not said. That there is such a beginning, and an answer to each request: `state_some`, `after_some`. -/
-theorem typed86 {E : Env} {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (hD : Full E.disk) (range : n < 2 ^ 32) {s : X86KState} (room : Room s) (loaded : Loaded E comp s.code) (starts : Starts cmd s) (given : Fresh E n old words (cpuOf s)) (k : Nat) :
-    Goes E (Early (Meant E n old cmd words))
-      (fun s o => UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Meant E n old cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush]) ∧
-        ∀ u, wanted old cmd words = .error u → o = [] ∧ (rg s.core.data 8 = UInt64.ofNat u.code ∨ rg s.core.data 8 = 8)) s [] false k := by
+theorem typed86 {E : Env} {n : Nat} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (hD : Full E.disk) (range : n < 2 ^ 32) {s : X86KState} (room : Room s) (loaded : Loaded E comp s.code) (pc : UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000) (first : CodeAt s 0x80000000 (head cmd.start.toNat)) (given : Fresh E n words (cpuOf s)) (k : Nat) :
+    Goes E (Early (Meant E n cmd words)) (Final E n cmd words) s [] false k := by
   have P : Follows E.prog Change.m := by rw [loaded.prog]; exact coded_part
-  obtain ⟨s1, r1, c1, d1, p1, g1⟩ := starts.runs
+  obtain ⟨s1, r1, c1, d1, p1, g1⟩ := head_ok (by have := cmd.start.toNat_lt; omega) pc first
   have m1 : memOf s1 = memOf s := by unfold memOf; rw [d1]
   have h : Is s1 prog (cpuOf s1) := ⟨room.kept c1 fun x => by rw [d1], ⟨[], Rounds.AT, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)⟩, cpuOf_reg s1, rfl, fun a b h => by cases h⟩
   have rr : ∀ k < 16, k ≠ 10 → (cpuOf s1).reg k = (cpuOf s).reg k := fun k hk ne => (cpuOf_reg _ k hk).symm.trans ((g1 k hk).trans ((if_neg ne).trans (cpuOf_reg _ k hk)))
-  have F : Fresh E n old words (cpuOf s1) := by
+  have F : Fresh E n words (cpuOf s1) := by
     have m1 : (cpuOf s1).mem = (cpuOf s).mem := m1
-    obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4, b5, b6⟩ := given
-    exact ⟨a1, a2, a3, by rw [rr 7 (by decide) (by decide)]; exact a4, by rw [rr 6 (by decide) (by decide)]; exact a5, by rw [m1]; exact a6, a7, a8, by rw [m1]; exact a9, by rw [m1]; exact b1, b2, b3, by rw [m1]; exact b4, by rw [m1]; exact b5, b6⟩
+    obtain ⟨a1, a2, a3, sa, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4⟩ := given
+    exact ⟨a1, a2, a3, sa, by rw [rr 7 (by decide) (by decide)]; exact a4, by rw [rr 6 (by decide) (by decide)]; exact a5, by rw [m1]; exact a6, a7, a8, by rw [m1]; exact a9, by rw [m1]; exact b1, b2, b3, by rw [m1]; exact b4⟩
   refine .runs r1 ((goes (comp := comp) (spoken_typed hD P range F ((cpuOf_reg _ 10 (by decide)).symm.trans ((g1 10 (by decide)).trans (if_pos rfl))) k) (by rw [c1]; exact loaded) h).on fun s o ⟨w, ⟨⟨r, l, e, st⟩, z1, z2, z3⟩, lg, i, _⟩ => ?_)
   rw [e] at i; obtain ⟨s', a, _, c2, c3⟩ := far_ok i
   have r8 : rg s'.core.data 8 = w.cpu.reg 8 := by rw [c2]; exact i.regs 8 (by decide)
@@ -563,18 +558,18 @@ theorem mem_some (f : BitVec 64 → Option UInt8) : ∃ m : DataMem, ∀ x : Bit
   obtain ⟨m, h⟩ := this (2 ^ 64); exact ⟨m, fun x => by rw [h, if_pos x.isLt]⟩
 /-- the bytes that this file speaks of are those that `lean --run files/process/rounds.lean` writes -/
 theorem all_bytes : all.flatMap (fun x => x.2.bytes lab x.1) = Rounds.bytes Rounds.code := by unfold all lab prog; rfl
-theorem all_length : (Rounds.bytes Rounds.code).length = 1790 := by decide +kernel
-theorem image : ∀ x ∈ all, 0x80001000 ≤ x.1 ∧ x.1 + (x.2.bytes lab x.1).length ≤ 0x800016FE ∧ ((Rounds.bytes Rounds.code).drop (x.1 - 0x80001000)).take (x.2.bytes lab x.1).length = x.2.bytes lab x.1 := by unfold all lab prog; decide +kernel
+theorem all_length : (Rounds.bytes Rounds.code).length = 2018 := by decide +kernel
+theorem image : ∀ x ∈ all, 0x80001000 ≤ x.1 ∧ x.1 + (x.2.bytes lab x.1).length ≤ 0x800017E2 ∧ ((Rounds.bytes Rounds.code).drop (x.1 - 0x80001000)).take (x.2.bytes lab x.1).length = x.2.bytes lab x.1 := by unfold all lab prog; decide +kernel
 /-- the code of such a process: the beginning, `int 0x80` and `jmp r15`, rounds.lean, the nano program -/
 def coding (cmd : Cmd) (nano : List UInt8) (a : Nat) : Option UInt8 :=
-  if 0x80002000 ≤ a then nano[a - 0x80002000]? else if 0x80001000 ≤ a then (Rounds.bytes Rounds.code)[a - 0x80001000]? else if 0x80000010 ≤ a then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[a - 0x80000010]? else if 0x80000000 ≤ a then (head cmd.byte.toNat)[a - 0x80000000]? else none
+  if 0x80002000 ≤ a then nano[a - 0x80002000]? else if 0x80001000 ≤ a then (Rounds.bytes Rounds.code)[a - 0x80001000]? else if 0x80000010 ≤ a then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[a - 0x80000010]? else if 0x80000000 ≤ a then (head cmd.start.toNat)[a - 0x80000000]? else none
 /-- it has no data but the 16 MiB, the work memory, its rights and the typed words, no code behind `n` bytes of nano's program, and never both at one address -/
 def Tight (s : X86KState) (n : Nat) : Prop := (∀ (x : BitVec 64), (s.core.data.dmem[x]?).isSome → sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP)) ∧ (∀ (a : UInt64), (s.code a).isSome → 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80002000 + n) ∧ (∀ a < 2 ^ 64, (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome → s.code (UInt64.ofNat a) = none)
 /-- **for each typed line of less than 1 MiB there is a state of Kraken as `typed86` wants it**, if nano's compiler takes the text and what it gives fits in front of the rights -/
-theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (room : old.length ≤ 2097152) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x100000) :
-    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.byte.toNat) ∧ Fresh E n old words (cpuOf s) ∧ Tight s comp.code.length := by
-  let E : Env := ⟨coded, UInt64.ofNat Rounds.GATE, UInt64.ofNat Rounds.NANO, UInt64.ofNat Rounds.STOP, first, n, D⟩
-  obtain ⟨c, G⟩ := fresh_some E old words rfl rfl rfl (by show n < _; omega) room small ends
+theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x100000) :
+    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.start.toNat) ∧ Fresh E n words (cpuOf s) ∧ Tight s comp.code.length := by
+  let E : Env := ⟨coded, UInt64.ofNat Rounds.GATE, UInt64.ofNat Rounds.NANO, UInt64.ofNat Rounds.STOP, first, n, D, spoken words⟩
+  obtain ⟨c, G⟩ := fresh_some E words rfl rfl rfl rfl (by show n < _; omega) small ends
   generalize hm : c.mem = m at *
   obtain ⟨d, hd⟩ := mem_some fun x => if sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP) then some (m x.toNat) else none
   let s : X86KState := { some_state with code := fun x => coding cmd comp.code x.toNat, core := { some_state.core with pc := Int64.ofNat 0x80000000, data := { some_state.core.data with dmem := d, regs := (some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (spoken words).length).toBitVec).set64 (x86Reg 7) (0x81000000 : UInt64).toBitVec } } }
@@ -582,7 +577,7 @@ theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : 
     show d[BitVec.ofNat 64 a]? = _; rw [hd]; simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
   have mm : ∀ a, sees a 1 → memOf s a = m a := fun a o => by
     unfold memOf; rw [if_pos o, ds a (by unfold sees can at o; omega), if_pos (.inl o)]; rfl
-  have hl : (head cmd.byte.toNat).length = 15 := by unfold head; rw [List.length_append, show (bs (C.e103 (bpush [] 233) 4081)).length = 5 by decide +kernel]; rfl
+  have hl : (head cmd.start.toNat).length = 15 := by unfold head; rw [List.length_append, show (bs (C.e103 (bpush [] 233) 4081)).length = 5 by decide +kernel]; rfl
   have len := all_length
   have low : ∀ a, ¬ (0x80000000 ≤ a ∧ a < 0x80002000 + comp.code.length) → coding cmd comp.code a = none := fun a h => by
     unfold coding; split
@@ -604,10 +599,10 @@ theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : 
     show coding _ _ (UInt64.ofNat Rounds.GATE + i.toUInt64).toNat = _; unfold coding; rw [e, if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
   · have e : ((0x80000000 : UInt64) + i.toUInt64).toNat = 0x80000000 + i := by rw [show (0x80000000 : UInt64) = UInt64.ofNat 0x80000000 from rfl, add_off]; exact un _ (by omega)
     show coding _ _ _ = _; unfold coding; rw [e, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem hi
-  · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4, b5, b6⟩ := G; rw [hm] at a6 a9 b1 b4 b5
+  · obtain ⟨a1, a2, a3, sa, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4⟩ := G; rw [hm] at a6 a9 b1 b4
     have rr := fun k (hk : k < 16) => (rgs (some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (spoken words).length).toBitVec) 7 k (by decide) hk (0x81000000 : UInt64).toBitVec)
     have num8 : ∀ b x, (∀ i, b ≤ i → i < b + 8 → sees i 1) → ld8 m b = x → ld8 (memOf s) b = x := fun b x o h => by rw [← h]; exact ld_congr fun i i1 i2 => mm i (o i i1 i2)
-    refine ⟨a1, a2, a3, ?_, ?_, (Base.slice_congr fun i i1 i2 => mm i (by unfold sees; omega)).trans a6, a7, a8, num8 _ _ (fun i i1 i2 => by unfold sees; omega) a9, num8 _ _ (fun i i1 i2 => by unfold sees; omega) b1, b2, b3, num8 _ _ (fun i i1 i2 => by unfold sees can; omega) b4, fun i hi => (mm _ (by unfold sees can; omega)).trans (b5 i hi), b6⟩
+    refine ⟨a1, a2, a3, sa, ?_, ?_, (Base.slice_congr fun i i1 i2 => mm i (by unfold sees; omega)).trans a6, a7, a8, num8 _ _ (fun i i1 i2 => by unfold sees; omega) a9, num8 _ _ (fun i i1 i2 => by unfold sees; omega) b1, b2, b3, num8 _ _ (fun i i1 i2 => by unfold sees can; omega) b4⟩
     · rw [← cpuOf_reg _ 7 (by decide)]; exact (rr 7 (by decide)).trans (if_pos rfl)
     · rw [← cpuOf_reg _ 6 (by decide)]; exact (rr 6 (by decide)).trans ((if_neg (by decide)).trans ((rgs some_state.core.data.regs 6 6 (by decide) (by decide) _).trans (if_pos rfl)))
   · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 hx; have e : d[x]? = some b := e; rw [hd] at e; exact Classical.byContradiction fun z => by rw [if_neg z] at e; cases e

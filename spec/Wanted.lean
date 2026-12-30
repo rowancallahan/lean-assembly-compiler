@@ -30,6 +30,12 @@ def wanted (old : List UInt8) : Cmd → List Text → Except Unclear Op
   | .mkdir, [a] => do .ok (.mkdir (← pathOf false a))
   | .rmdir, [a] => do .ok (.rmdir (← pathOf false a))
   | _, _ => .error .many
+/-- `cp` reads the first file before it looks at the second name -/
+def first : List Text → Except Unclear Path
+  | [] => .error .missing
+  | a :: _ => pathOf true a
+/-- what `cp` copies: the content of the first file, in the tree `T` -/
+def Copied (T : Tree) (c : Cmd) (l : List Text) (old : List UInt8) : Prop := c = .cp → ∃ p, first l = .ok p ∧ T p = some (.file old)
 /-! ## Checks of these definitions -/
 def example' (c : Cmd) (l : List String) : Except Unclear Op := wanted [] c (l.map txt)
 theorem typed_save : example' .save ["a.txt", "two", "words"] = .ok (.write [txt "A       TXT"] (txt "two words\n")) := by rfl
