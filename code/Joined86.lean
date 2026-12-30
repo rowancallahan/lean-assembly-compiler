@@ -254,8 +254,8 @@ theorem answered_at {E : Carry.Env} {K : X86KState} {s v : Sys.State} {d : Nat} 
 /-- it stands at an `int 0x80` -/
 def Asking (s : Sys.State) : Prop := why s.mem (Sys.PRC 0) = 128
 instance (s : Sys.State) : Decidable (Asking s) := inferInstanceAs (Decidable (_ = _))
-/-- **assumed of record 9 for process 0** (ring.S and the processor): `Crossed`; and if the context says 128, an `int` stands where the run has stopped -/
-def Nine (fetch : Fetch) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, Box.X64.Crossed 0 fetch c n z q s t ∧ (Asking t → (view q.real (Sys.real s.mem + Sys.TAB 0))[q.pc.toBitVec]? = some 0xCD)
+/-- **assumed of record 9 for process 0**: `Crossed`. From `Means`, the one assumption about ring.S and the processor, `does_ring9` (Crossing.lean) proves it for the machine code of the base -/
+def Nine (fetch : Fetch) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, Box.X64.Crossed 0 fetch c n z q s t
 /-- the page tables of process 0 lie where they must -/
 def Paged (m : Sys.Mem) : Prop := (Sys.real m + 0x12000000 < 18446744073709551616) ∧ ((Sys.tb (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) 0).length = 16384) ∧ (∀ (k : Nat), k < 16384 → m (Sys.TAB 0 + k) = (Sys.tb (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) 0).getD k 0)
 theorem Paged.still {m m' : Sys.Mem} (h : Paged m) (e : ∀ (i : Nat), (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x1340000 ≤ i ∧ i < 0x1350000) → m' i = m i) : Paged m' := by
@@ -281,13 +281,13 @@ theorem int_here {p : Box.Places} (hp : Room p) (g : p.Good) {K : X86KState} {q 
 /-- **record 9**: from the context before it to the context behind it -/
 theorem nine {fetch : Fetch} {K : X86KState} {v u : Sys.State} {w : Nat} {h : Nat → UInt64} (H : Here E Good Q P K w h) (hK : At K v.mem False) (R : Reads fetch K.code) (I : Ints fetch) (T : Paged v.mem) (N : Nine fetch (Sys.PRC 0) v u) :
     Ended Q P ∨ ∃ K' w' h', At K' u.mem (Asking u) ∧ Keeps K K' ∧ Here E Good Q P K' w' h' ∧ (Asking u → Stuck K') := by
-  obtain ⟨c, n, z, q, X, int⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
+  obtain ⟨c, n, z, q, X⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
   rcases came hs hg H (at_held hK X.cpu X.pc X.before T.2.2) R I X.steps with e | ⟨K', w', h', H1, H2, H3⟩
   · exact .inl e
-  · exact .inr ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (int a)⟩
+  · exact .inr ⟨K', w', h', held_at H1 X.cpu' X.pc' fun i hi => X.after _ (by unfold Sys.MEM; omega) (by unfold Sys.MEM Sys.PRC; omega), H2, H3, fun a => int_here hs hg H1 (X.asks a).1⟩
 /-- record 9 changes the context and the memory of its process, nothing else -/
 theorem nine_keeps {fetch : Fetch} {v u : Sys.State} (T : Paged v.mem) (N : Nine fetch (Sys.PRC 0) v u) : (∀ (i : Nat), i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → u.mem i = v.mem i) ∧ u.disk = v.disk := by
-  obtain ⟨c, n, z, q, X, _⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
+  obtain ⟨c, n, z, q, X⟩ := N rfl; obtain ⟨hs, hg⟩ := Box.X64.places_good (by decide : 0 < 4) T.1 (Sys.n8_lt _ _) T.2.1
   refine ⟨fun i hi o => ?_, X.disk⟩
   have ld : Box.Loaded (Sys.pl (Sys.real v.mem) (Sys.n8 v.mem (Sys.CEL + 56)) 0) z.real := fun k hk => by rw [← Sys.tb_eq, ← T.2.2 k hk, X.before _ (by unfold Sys.TAB; omega), ← Nat.add_assoc]; rfl
   rw [X.after i (by omega) o, X.before i (by omega), ← go_run X.steps]
