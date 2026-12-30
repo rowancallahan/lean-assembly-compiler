@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Volumes
-/-! # Changing files: what a right library does. Proved of files/Change.lean so far, for all six operations: `safe`, `goes_on`, `settled`, `inside`, and of `does` the tree afterwards (proofs/Safe.lean, proofs/Inside.lean). Not yet: that an accepted operation was legal, and `reasons`.
+/-! # Changing files: what a right library does. Proved of files/Change.lean, for all six operations: all of `Right` (`right` in proofs/Reasons.lean).
 The library gets a range of `n` sectors, numbered from 0, and an operation. It answers with a list of orders, or with a reason and no orders. What a disk means is what our proved reader says. The plan: FILES.md. -/
 namespace Files
 abbrev Disk := Nat → List UInt8
@@ -107,7 +107,7 @@ def Because (most wide n : Nat) (D : Disk) (op : Op) : Reason → Prop
   | .full => ∃ V, Fat.vol (D 0) = some V ∧ free D V < op.need D V
   | .crowded => ∃ p es, Dir.inside D p = some es ∧ 65535 ≤ es.length
   | .tooLong => (∃ V, Fat.vol (D 0) = some V ∧ wide < V.top) ∨ ∃ p b, (op = .write p b ∨ ∃ old m, op = .append p m ∧ tree D p = some (.file old) ∧ b = old ++ m) ∧ most < b.length
-/-- **What we want to prove.** For every disk whose sectors have 512 bytes, also a hostile one. -/
+/-- **What a right library does.** For every disk whose sectors have 512 bytes, also a hostile one. -/
 structure Right (most wide : Nat) (L : Library) : Prop where
   /-- (1) after it the reader gives the new content for this name, and the same as before for every other -/
   does : ∀ n D op os, (∀ i, (D i).length = 512) → L n D op = .ok os → op.legal (tree D) ∧ tree (done D os) = op.after (tree D)
