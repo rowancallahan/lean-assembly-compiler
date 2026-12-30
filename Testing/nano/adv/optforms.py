@@ -25,8 +25,10 @@ def typed():
          "bget (bpush bnew a) {v}", "bget (bpush (bpush bnew {v}) b) 0", "rd (put (put [] a) b) {v}", "rd (put [] {v}) 0", "len (put [] {v}) + {v}", "let o := put (put [] {v}) (a * 300); rd o 0 + rd o {v} * 2", "u (put [] {v}) {v}", "let s : S := ⟨{v}, put [] {v}⟩; s.n + rd s.l {v}", "let s : S := { n := {v}, l := put [] b }; rd s.l 0 - s.n", "lb {v} (put [] {v}) {v}", "let o := if a < b then put [] {v} else []; rd o 0 + {v}", "let c := K.one {v}; match c with | .one x => x | .no => {v}", "match some {v} with | some x => x | none => b"]
     H1 = L1 + "def f (x : UInt64) : UInt64 := x * 3 + 1\ndef nn (k : Nat) (x : UInt64) : UInt64 := if k < 3 then x else x + 1\ndef u (o : Bytes) (x : UInt64) : UInt64 := rd o x + len o\nstructure S where\n  n : UInt64\n  l : Bytes\ninductive K where\n  | no | one (x : UInt64)\ndef lb : Nat → Bytes → UInt64 → UInt64\n  | 0, o, k => k + rd o k + len o\n  | n + 1, o, k => lb n (put o k) (k + (1 : UInt64))\n"
     for v in V:
-        for e in E: P.setdefault(H1 + out(e.replace("{v}", v)), (e, v))
-        P.setdefault(f"def g (a b : UInt64) : UInt64 := {v}\n" + M, v); P.setdefault(f"def z : Nat := {v}\n" + L1 + out("lo z a"), v); P.setdefault(f"def z : UInt64 := {v}\n" + out("z + a"), v)
+        big = re.search(r"\d{10}|-1|~~~", v)   # no loop runs that often, in Lean neither
+        for e in E:
+            if not (big and re.search(r"\blo |\blb ", e)): P.setdefault(H1 + out(e.replace("{v}", v)), (e, v))
+        P.setdefault(f"def g (a b : UInt64) : UInt64 := {v}\n" + M, v); P.setdefault(f"def z : Nat := {v}\n" + (out("a") if big else L1 + out("lo z a")), v); P.setdefault(f"def z : UInt64 := {v}\n" + out("z + a"), v)
     return P
 def nil():
     T = ("Bytes", "List UInt8", "Buf"); C = "a < b|a == 3 && b < 9|rd i 2 < 5|len i < 3|true|!(a == b)|rd q 0 < b".split("|"); P = {}

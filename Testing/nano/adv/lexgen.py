@@ -385,7 +385,7 @@ def part(f, every=1, first=0):
     P = globals()[f](every, first) if f in RAND else globals()[f](); L = [p for p in P if p not in SAME][0 if f in RAND else first::1 if f in RAND else every]; return judge(f, L, [P[p] for p in L])
 SAME = set(BASE["small"] + BASE["wide"]); PARTS = "words known wordsym root notword symbols own near trivia spaces numbers clash cut ops deep arms types auto big chars splice".split(); RAND = ("chars", "splice")
 if __name__ == "__main__":
-    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built"], __doc__; seed = int(os.environ.get("SEED", 1))
+    a = sys.argv[1] if sys.argv[1:] else "gate"; assert a in ("gate", "full") or a in PARTS + ["newbytes", "built", "names", "pipes"], __doc__; seed = int(os.environ.get("SEED", 1))
     if a == "gate": bad = [f for f, e in (("words", 1), ("known", 1), ("wordsym", 1), ("root", 7), ("notword", 5), ("symbols", 199), ("own", 499), ("near", 5), ("trivia", 211), ("spaces", 29), ("numbers", 23), ("clash", 41), ("cut", 7), ("ops", 29), ("deep", 5), ("arms", 23), ("types", 31), ("auto", 5), ("big", 37)) if part(f, e, seed % e)] + [f for f in RAND if part(f, 3000, seed)]
     elif a == "full": bad = [f for f in PARTS if f not in RAND and part(f)] + [f for f in RAND if part(f, 100000, seed)]
     else: bad = [a] if part(a, *map(int, sys.argv[2:4])) else []

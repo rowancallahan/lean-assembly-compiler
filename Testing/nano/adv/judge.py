@@ -8,7 +8,7 @@ TOK = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*|0x[0-9a
 def comp(t): r = subprocess.run([H + "/shim", H + "/cur.x86"], input=t.encode(), capture_output=True); assert r.returncode >= 0, (r.returncode, t); return r.stdout if r.returncode == 0 else b""
 def value(c):
     o = []; f = f"{W}/v{os.getpid()}"; open(f + "c", "wb").write(c)
-    for i in INS: open(f + "i", "wb").write(bytes(json.loads(i))); open(f + "o", "wb").close(); subprocess.run([H + "/nanorun", f + "c", f + "i", f + "o", "1024"], capture_output=True); o.append(list(open(f + "o", "rb").read()))
+    for i in INS: open(f + "i", "wb").write(bytes(json.loads(i))); open(f + "o", "wb").close(); subprocess.run([H + "/nanorun", f + "c", f + "i", f + "o", "1024"], capture_output=True, timeout=600); o.append(list(open(f + "o", "rb").read()))
     return o
 def nano(t): c = comp(t); return value(c) if c else None
 def lean(f, s, sec): open(f, "w").write(s); return subprocess.run(["lean", "-DmaxErrors=1000000", f], capture_output=True, text=True, env=ENV, timeout=sec).stdout
