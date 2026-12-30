@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""obey.py OUT NANO [LINE ..]: is `Obey` (proofs/Rounds.lean), which the proofs assume, true of the running machine? QEMU stops before each record; then all of the memory of `sys` (288 MiB) and all blocks of both disks are compared with what they were before the record, and with what `Obey` allows it to do.
+Each run of a program of nano (record 3) is done once more by Lean, on the same bytes: the output must be the same. So for these records `Twin` (proofs/Blind.lean) is tested, too: the output comes from the input alone.
+Not tested here: `Twin` for ring 3 (code/Ring3.lean proves that on Kraken), and what a disk does that reports errors (test.py). Needs numpy, and 2.5 GiB in /dev/shm."""
+import collections, os, socket, struct, subprocess, sys, tempfile, time
+import numpy as np
+H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); O = os.path.abspath(sys.argv[1]); N = os.path.abspath(sys.argv[2]); LINE = sys.argv[3:]; del sys.argv[3:]      # test.py reads them, too
+import disk, test
+from machine import Machine
+START = 0x80000000; REC, V, W, SIZE = 0x800000, 0xB00000, 0xE000000, 0x12000000; CEL, BLK, INF, OUT = 0x1200000, 0x1320000, 0x1300000, 0x200000
+NAMES = ["sys", "show", "words", "fat", "boxtables", "boxgates"]; TAB = [0x1340000 + 16384 * j for j in range(4)]; MEM = [0x2000000 + 0x4000000 * j for j in range(4)]
+class Gdb:      # as much of GDB's protocol as we need
+    def __init__(self, path): self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(60); self.s.connect(path); self.b = b""
+    def answer(self):
+        while True:
+            i = self.b.find(b"$"); j = self.b.find(b"#", i)
+            if i >= 0 and j >= 0 and len(self.b) >= j + 3: r = self.b[i + 1:j]; self.b = self.b[j + 3:]; self.s.sendall(b"+"); return r
+            d = self.s.recv(65536); assert d, "QEMU has gone"; self.b += d
+    def ask(self, q): self.s.sendall(b"$" + q + b"#%02x" % (sum(q) % 256)); return self.answer()
+    def read8(self, a): r = self.ask(b"m%x,8" % a); assert len(r) == 16, r; return int.from_bytes(bytes.fromhex(r.decode()), "little")
+def ranges(d):      # sorted places of words -> pieces, for a message
+    return [hex(int(i) * 8) for i in d[:6]]
+def main():
+    image = open(f"{O}/s/image", "rb").read(); p = b"\x49\xbb" + (START + V).to_bytes(8, "little") + b"\x49\x8b\x9c\x23" + bytes(4); at = image.find(p); assert at >= 0 and image.count(p) == 1      # `loop`: the number V, and the place of the next record
+    t = tempfile.mkdtemp(prefix="obey", dir="/dev/shm"); img, img2, runs = f"{t}/disk", f"{t}/second", f"{t}/runs"; os.mkdir(runs)
+    names = ("mark", "script", "flushes", "x87"); [test.program(n) for n in names]
+    disk.make(img, f"{O}/sandbox.efi", {n.upper(): open(f"{O}/s/p_{n}", "rb").read() for n in names} | {"ECHO": open(f"{O}/w/echo.x86", "rb").read()}); open(img2, "wb").write(os.urandom(1 << 20))
+    m = Machine(img, ("-machine", "memory-backend=ram", "-object", f"memory-backend-file,id=ram,size=2G,mem-path={t}/ram,share=on", "-gdb", f"unix:{t}/gdb,server=on,wait=off", "-drive", f"format=raw,file={img2},if=virtio"), mem="2G", board="q35")
+    lines = LINE or LINES; keys = collections.deque("".join(l + "\r" for l in lines)); count = collections.Counter(); seen = {}; kinds9 = collections.Counter()
+    try:
+        z = time.time()
+        while not os.path.exists(f"{t}/gdb"): assert time.time() - z < 10; time.sleep(.02)
+        g = Gdb(f"{t}/gdb"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + at)); assert r == b"OK", r
+        ram = np.memmap(f"{t}/ram", np.uint8, "r"); D = [np.memmap(f, np.uint8, "r") for f in (img, img2)]; r = g.ask(b"c"); assert r[:1] in b"TS", r
+        add = g.read8(START + V + 16); base = (START + add) % 2 ** 64; w = ram[base + W:base + W + SIZE]; now = w.view(np.uint64); s = np.array(w); old = s.view(np.uint64); d0 = [np.array(d) for d in D]; u8 = lambda a: int.from_bytes(w[a:a + 8].tobytes(), "little"); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little"); next_ = bytes(512)
+        while True:
+            i = own(V) - START; end = own(V + 216) - START; assert REC <= i < end <= REC + 0x200000 and (i - REC) % 16 == 0, ("the records have ended", hex(i), hex(end))
+            a, b, c, k = struct.unpack("<4I", ram[base + i:base + i + 16].tobytes()); count[k] += 1; name = f"record {sum(count.values())}: {k} {a:#x} {b:#x} {c:#x}"; assert k != 7, "sys has stopped: " + m.text[-200:]
+            if k == 5:
+                if not keys: break
+                m.send(keys.popleft())
+            while (own(V) - START, own(V + 216) - START) == (i, end):      # one step first: else it stops at the same place at once. If the clock interrupts this step, it comes here again, and the record has not begun
+                for q in (b"s", b"c"): r = g.ask(q); assert r[:1] in b"TS", r
+            ch = np.nonzero(now != old)[0]; may = []; bad = lambda why: (name, why, ranges(ch))
+            if k == 1: may = [(b, c)]; assert np.array_equal(w[b:b + c], s[a:a + c]), bad("not the copy")
+            elif k == 2: may = [(a, 8)]; assert u8(a) == b + (c << 32), bad("not the number")
+            elif k == 3:
+                x = s[:b].tobytes(); n = own(V + 216) - START - REC if a == 0 else u8(CEL + 8); assert n <= (0x200000 if a == 0 else 0x1000000); y = (ram[base + REC:base + REC + n] if a == 0 else w[OUT:OUT + n]).tobytes()
+                if a != 0: may = [(OUT, n), (CEL + 8, 8)]
+                assert seen.setdefault((a, x), y) == y, bad("another output for the same input")
+            elif k in (4, 15, 6, 14):
+                e = INF + 32 + 32 * a; assert a < u8(CEL + 40) or u8(CEL + 40) == 0, bad("no such disk"); assert w[e + 6] == 0, bad("a partition, not a whole disk"); f = {92159: 0, 2047: 1}[u8(e + 16)]; q = (b + (c << 32)) * 512; said = u8(CEL + 24)
+                if k in (4, 15): may = [(BLK, 512)] + [(CEL + 24, 8)] * (k == 15); assert np.array_equal(w[BLK:BLK + 512], d0[f][q:q + 512]), bad("not the block")
+                else: may = [(CEL + 24, 8)]
+                assert k == 4 or said == 0, bad("the disk says no")
+                if k == 6: assert np.array_equal(D[f][q:q + 512], s[BLK:BLK + 512]), bad("not written"); d0[f][q:q + 512] = s[BLK:BLK + 512]
+            elif k in (5, 12): may = [(CEL + 16, 8)]
+            elif k in (8, 10, 13, 16): pass
+            elif k == 9: j = TAB.index(b); kinds9[j] += 1; may = [(a, 1024), (MEM[j], 0x4000000)]
+            elif k == 11: may = [(a, c)]; assert not w[a:a + c].any(), bad("not zero")
+            else: assert False, bad("a kind that nobody knows")
+            at8 = ch * 8; whole = np.zeros(len(ch), bool)
+            for lo, n in may: whole |= (at8 >= lo) & (at8 + 8 <= lo + n)
+            for q in at8[~whole][:4096]:      # words at the edges, byte by byte: a place that must not change ends the test, so more than a few cannot come
+                assert all(w[z] == s[z] or any(lo <= z < lo + n for lo, n in may) for z in range(int(q), int(q) + 8)), bad(f"changed outside of {may}: {int(q):#x}")
+            assert (~whole).sum() <= 4096
+            assert all(np.array_equal(x, y) for x, y in zip(D, d0)), bad("a block of a disk has changed that must not")
+            old[ch] = now[ch]
+            if os.environ.get("SHOW"): print(f"{time.time() - z:.2f}", name, len(ch), flush=True)
+        text = m.o.read(); print(f"ok   {sum(count.values())} records, each as Obey says: {dict(sorted(count.items()))}; ring 3 as process: {dict(kinds9)}", flush=True)
+        for n, ((a, x), y) in enumerate(seen.items()): open(f"{runs}/{n}.{NAMES[a]}.in", "wb").write(x); open(f"{runs}/{n}.{NAMES[a]}.out", "wb").write(y)
+        subprocess.run(["bash", f"{H}/again.sh", t, N], check=True)
+    finally: m.stop(); subprocess.run(["rm", "-r", "--", t], check=True)
+LINES = ["", "echo a b", "nothere", "r:0-92159 w:83968-92159 script x", "mark", "r:84000-84010 w:84100-84103 flushes r:2 w:2 flushes", "r:1-0 echo", "ech\bho \\ a:b", "x87"]
+if __name__ == "__main__": main()

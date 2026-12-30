@@ -91,6 +91,8 @@ About ring 3, on Kraken's x86-64 (`code/ring3.sh`, `code/Ring3.lean`): `obeys`: 
 
 **Kraken knows nothing of the bits "accessed" and "dirty"**: a processor writes them into the page tables while a process runs, so there the tables change, and `Obey` would be false for record 9. `base.lean` therefore makes them 0 again after each run. That these bits do not change where an address leads is assumed (Intel SDM 3A, 4.8). Found by reading the RAM of the machine (`left` in `test.py`), not by a proof.
 
+**`Obey` is tested as it is written** (`sandbox/obey.py`): QEMU stops before each record, and all 288 MiB and all blocks of two disks are compared with what the record may change. Lean runs nano's programs once more on the same inputs, and must give the same outputs. A disk in `Obey` is a whole disk: the firmware offers each partition as one more, which `sys` leaves alone.
+
 ## Trusted, not proved
 `ring.S`, `entry.S`, the firmware and its drivers, `base.lean` (a proof like that of the trusted screen's base is possible), that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
@@ -104,5 +106,6 @@ Next: `Obey` for `base.lean`, whose machine code can be looked at as that of the
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
+    sandbox/obey.py OUT ../nano          # `Obey`, record by record; needs numpy, some minutes
     sandbox/faults.py OUT ../nano        # planted mistakes must be noticed; 7 minutes
     ./check.sh LEAN ../nano; code/ring3.sh OUT LEAN ../nano      # the proofs; the second needs Kraken

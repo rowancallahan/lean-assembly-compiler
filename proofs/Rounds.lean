@@ -7,7 +7,7 @@ What follows from it for the disks: `never` and `limits_hold` (Onward.lean). -/
 namespace Sys
 open Sandbox (Space Rights)
 abbrev Mem := Nat → UInt8
-/-- the memory of `sys` and of the processes (from W on in base.lean); the disks: disk, block, its bytes; the input of the next round -/
+/-- the memory of `sys` and of the processes (from W on in base.lean); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
 structure State where
   mem : Mem
   disk : Nat → Nat → List UInt8
