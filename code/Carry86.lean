@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Bytes
 import Change86
-import CarryTyped
+import CarryStart
 /-! # rounds.lean and the nano program from their bytes, on Kraken's x86-64
 From code/Bytes.lean and code/Calls86.lean at 933a89a72, for another program and another memory; what does not speak of the base is taken from there and not repeated. Every instruction is Kraken's, also those of the nano program and `jmp r15` behind `int 0x80`. Only `int 0x80` itself is not: Kraken does not know it, and what it does is `After`. -/
 namespace Carry
@@ -37,15 +37,15 @@ def fine (p : Nat) : Ins → Bool
 theorem checked : ∀ x ∈ all, x.2.bytes lab x.1 = nano x.1 x.2 ∧ fine x.1 x.2 := by unfold all lab prog; decide +kernel
 /-! ## The memory -/
 /-- the memory of the process as the small machine sees it -/
-def memOf (s : X86KState) : Mem := fun a => if can a 1 then (s.core.data.dmem[BitVec.ofNat 64 a]?).getD 0 else 0
+def memOf (s : X86KState) : Mem := fun a => if sees a 1 then (s.core.data.dmem[BitVec.ofNat 64 a]?).getD 0 else 0
 /-- the flags after a comparison -/
 def Flags (s : X86KState) (c : Cpu) : Prop := ∀ a b, c.cmp = some (a, b) → s.core.data.status.cf = decide (a.toNat < b.toNat) ∧ s.core.data.status.zf = (a == b)
-/-- **the bytes of rounds.lean lie where they should; the 16 MiB and the work memory of the nano program are there; where the code is, there is no data** (Kraken keeps the two apart) -/
+/-- **the bytes of rounds.lean lie where they should; the 16 MiB, the work memory of the nano program, the rights and the typed words are there; where the code is, there is no data** (Kraken keeps the two apart) -/
 structure Room (s : X86KState) : Prop where
   base : ∀ x ∈ all, CodeAt s (UInt64.ofNat x.1) (x.2.bytes lab x.1)
-  own : ∀ a, can a 1 → (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome
+  own : ∀ a, sees a 1 → (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome
   work : ∀ a, Rounds.WORK ≤ a → a < Rounds.TOP → (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome
-  bare : ∀ a, 0x80000000 ≤ a → a < 0x82000000 → s.core.data.dmem[BitVec.ofNat 64 a]? = none
+  bare : ∀ a, 0x80000000 ≤ a → a < 0x82000000 → ¬ sees a 1 → s.core.data.dmem[BitVec.ofNat 64 a]? = none
 /-- Kraken's state `s` is the state of the abstract machine: the code to come, registers, memory, what was compared -/
 structure Is (s : X86KState) (l : List Ins) (c : Cpu) : Prop where
   room : Room s
@@ -61,7 +61,7 @@ theorem Is.fetch {s i l c} (h : Is s (i :: l) c) : ∃ p, s.core.pc = Int64.ofNa
                                          exact this _ m
   refine ⟨p, h2, ⟨_, by rw [h2, pc_nat]; exact fetch_app le k⟩, f, pre ++ [(p, i)], ?_⟩
   rw [h1, places, ← e, len_same lab (fun _ => 0)]; simp
-theorem dm {s : X86KState} (h : Room s) {a : Nat} (o : can a 1) : s.core.data.dmem[BitVec.ofNat 64 a]? = some (memOf s a) := by
+theorem dm {s : X86KState} (h : Room s) {a : Nat} (o : sees a 1) : s.core.data.dmem[BitVec.ofNat 64 a]? = some (memOf s a) := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 (h.own a o); simp only [memOf, o, if_true, hx, Option.getD_some]
 /-- a step that changes registers only -/
 theorem Is.regs' {s s' l l' c c'} {pre : List (Nat × Ins)} {p : Nat} (h : Is s l c) (e1 : s'.code = s.code) (e2 : s'.core.data.dmem = s.core.data.dmem) (q : all = pre ++ places p l') (e3 : s'.core.pc = Int64.ofNat p) (r : ∀ k < 16, rg s'.core.data k = c'.reg k) (m : c'.mem = c.mem) (f : Flags s' c') : Is s' l' c' :=
@@ -75,15 +75,15 @@ theorem Is.puts {s s' i l c p n a} {pre : List (Nat × Ins)} {b : List UInt8} (h
     (m : ∀ x < 2 ^ 64, s'.core.data.dmem[BitVec.ofNat 64 x]? = if a ≤ x ∧ x < a + b.length then some (b.getD (x - a) 0) else s.core.data.dmem[BitVec.ofNat 64 x]?) : Is s' l (c.put a b) := by
   have w1 := w.1; have w2 := w.2
   have some' : ∀ x < 2 ^ 64, (s.core.data.dmem[BitVec.ofNat 64 x]?).isSome → (s'.core.data.dmem[BitVec.ofNat 64 x]?).isSome := fun x hx g => by rw [m x hx]; split; rfl; exact g
-  refine ⟨⟨fun x hx i hi => by rw [e]; exact h.room.base x hx i hi, fun x o => some' x (by have := o.2; omega) (h.room.own x o), fun x o1 o2 => some' x (by simp only [Rounds.TOP] at o2; omega) (h.room.work x o1 o2), fun x o1 o2 => by rw [m x (by omega), if_neg (by omega)]; exact h.room.bare x o1 o2⟩, ⟨_, _, q, by rw [e2, hp]; simp [Int64.ofNat_add]⟩, fun k hk => ?_, ?_, fun a b h => by cases h⟩
+  refine ⟨⟨fun x hx i hi => by rw [e]; exact h.room.base x hx i hi, fun x o => some' x (by unfold sees can at o; omega) (h.room.own x o), fun x o1 o2 => some' x (by simp only [Rounds.TOP] at o2; omega) (h.room.work x o1 o2), fun x o1 o2 o3 => by rw [m x (by omega), if_neg (by omega)]; exact h.room.bare x o1 o2 o3⟩, ⟨_, _, q, by rw [e2, hp]; simp [Int64.ofNat_add]⟩, fun k hk => ?_, ?_, fun a b h => by cases h⟩
   · have : rg s'.core.data k = rg s.core.data k := by unfold rg; rw [r]
     rw [this, h.regs k hk]; rfl
   · show _ = Base.write c.mem a b; rw [← h.mem]; funext x; unfold memOf Base.write
-    by_cases hx : can x 1
-    · simp only [hx, if_true]; rw [m x (by have := hx.2; omega)]; split <;> rfl
-    · simp only [hx, if_false]; rw [if_neg (by unfold can at hx; omega)]
+    by_cases hx : sees x 1
+    · simp only [hx, if_true]; rw [m x (by unfold sees can at hx; omega)]; split <;> rfl
+    · simp only [hx, if_false]; rw [if_neg (by unfold sees can at hx; omega)]
 /-! ## The instructions -/
-theorem own1 {a n : Nat} (o : can a n) (k : Nat) (h : k < n) : can (a + k) 1 := by unfold can at *; omega
+theorem own1 {a n : Nat} (o : sees a n) (k : Nat) (h : k < n) : sees (a + k) 1 := by unfold sees can at *; omega
 /-- a jump to a label -/
 theorem Is.jumps {s s' l c n} (h : Is s l c) (e1 : s'.code = s.code) (e2 : s'.core.data = s.core.data) (pl : isPlace n) (e3 : s'.core.pc = Int64.ofNat (lab n)) : Is s' (behind n) c := by
   obtain ⟨q, hq⟩ := Option.isSome_iff_exists.1 (by unfold isPlace at pl; exact pl)
@@ -136,14 +136,14 @@ theorem one {s i l c} (h : Is s (i :: l) c) (nj : ∀ r, i ≠ .jr r) : One s i 
     refine .inl ⟨_, fun _ => rfl, s', runs_one e, h.regs' sm.code sm.dmem q (by rw [sm.pc, hp]; exact (Int64.ofNat_add ..).symm) (fun k hk => (r k hk).trans (h.regs k hk)) rfl fun x y g => ?_⟩
     cases g; rw [← h.regs _ ok.1, ← ok.2]; exact ⟨f1, f2⟩
   | ld d b n =>
-    simp only [fine, decide_eq_true_eq] at ok; by_cases o : can (c.addr b n) 8
+    simp only [fine, decide_eq_true_eq] at ok; by_cases o : sees (c.addr b n) 8
     · have e0 : rg s.core.data b + sx n.toUInt64 = c.reg b + off n := by rw [h.regs _ ok.2.1, ok.2.2]
       obtain ⟨s', e, sm, r⟩ := i_load s d b n.toUInt64 (ld8 c.mem (c.addr b n)) ok.1 ok.2.1 (fun k hk => by
         rw [e0, addr_nat (a := c.addr b n) rfl, dm h.room (own1 o k hk), h.mem]; exact congrArg some (byte_of _ _ k hk)) hf
       exact .set (fun _ => by rw [exec, if_pos o]) ⟨s', e, h.sets hp sm q r⟩
     · exact .inr (.inl fun _ => by rw [exec, if_neg o])
   | ldb d b n =>
-    simp only [fine, decide_eq_true_eq] at ok; by_cases o : can (c.addr b n) 1
+    simp only [fine, decide_eq_true_eq] at ok; by_cases o : sees (c.addr b n) 1
     · have e0 : (rg s.core.data b).toBitVec + (sx n.toUInt64).toBitVec = BitVec.ofNat 64 (c.addr b n) := by rw [h.regs _ ok.2.1, ok.2.2]; unfold Cpu.addr; apply BitVec.eq_of_toNat_eq; simp
       obtain ⟨s', e, sm, r⟩ := i_movzx s d b n.toUInt64 (c.mem (c.addr b n)) ok.1 ok.2.1 (by rw [e0, dm h.room o, h.mem]) hf
       exact .set (fun _ => by rw [exec, if_pos o]) ⟨s', e, h.sets hp sm q r⟩
@@ -152,7 +152,7 @@ theorem one {s i l c} (h : Is s (i :: l) c) (nj : ∀ r, i ≠ .jr r) : One s i 
     simp only [fine, decide_eq_true_eq] at ok; by_cases o : can (c.addr b n) 8
     · have e0 : (rg s.core.data b).toBitVec + (sx n.toUInt64).toBitVec = (c.reg b + off n).toBitVec := by rw [h.regs _ ok.2.1, ok.2.2]; exact (UInt64.toBitVec_add ..).symm
       obtain ⟨s', e, e1, e2, e3, e4⟩ := i_store s d b n.toUInt64 ok.1 ok.2.1 (fun k hk => by
-        rw [e0, addr_nat (a := c.addr b n) rfl, dm h.room (own1 o k hk)]; rfl) hf
+        rw [e0, addr_nat (a := c.addr b n) rfl, dm h.room (own1 (.inl o) k hk)]; rfl) hf
       refine .inl ⟨_, fun _ => by rw [exec, if_pos o], s', runs_one e, h.puts hp e1 e2 q e3 (by rw [Base.word_len]; exact o) fun x hx => ?_⟩
       have ins := inside x hx (c.reg b + off n) 8 rfl (by have := o.2; unfold Cpu.addr at this; omega)
       rw [e4, store8_get, e0, Base.word_len, h.regs _ ok.1]
@@ -167,7 +167,7 @@ theorem one {s i l c} (h : Is s (i :: l) c) (nj : ∀ r, i ≠ .jr r) : One s i 
     · have e0 : (rg s.core.data b).toBitVec + (sx n.toUInt64).toBitVec = (c.reg b + off n).toBitVec := by rw [h.regs _ ok.2.1, ok.2.2]; exact (UInt64.toBitVec_add ..).symm
       obtain ⟨s', e, e1, e2, e3, e4⟩ := i_stb s d b n.toUInt64 ok.1 ok.2.1 (by
         have := addr_nat (z := c.reg b + off n) (a := c.addr b n) rfl 0; simp only [Nat.add_zero] at this
-        rw [e0, show (c.reg b + off n).toBitVec = BitVec.ofNat 64 (c.addr b n) by rw [← this]; simp, dm h.room o]; rfl) hf
+        rw [e0, show (c.reg b + off n).toBitVec = BitVec.ofNat 64 (c.addr b n) by rw [← this]; simp, dm h.room (.inl o)]; rfl) hf
       refine .inl ⟨_, fun _ => by rw [exec, if_pos o], s', runs_one e, h.puts hp e1 e2 q e3 o fun x hx => ?_⟩
       have ins := inside x hx (c.reg b + off n) 1 rfl (by have := o.2; unfold Cpu.addr at this; omega)
       rw [e4, store1_get, e0, h.regs _ ok.1]
@@ -222,15 +222,15 @@ theorem far_ok {s r l c} (h : Is s (.jr r :: l) c) : ∃ s', x86K.step s = some 
   obtain ⟨s', e, e1, e2, e3⟩ := i_jmpR s r ok hf
   exact ⟨s', e, e1, e2, e3.trans (h.regs r ok)⟩
 /-! ## A run of the nano program -/
-theorem back_low {b : Nat} (h : Backs b) : 0x80000000 ≤ lab b ∧ lab b + 4 ≤ 0x8000163E ∧ lab b % 4 = 0 := by rcases h with rfl | rfl <;> (unfold lab prog; decide +kernel)
+theorem back_low {b : Nat} (h : Backs b) : 0x80000000 ≤ lab b ∧ lab b + 4 ≤ 0x800016FE ∧ lab b % 4 = 0 := by rcases h with rfl | rfl <;> (unfold lab prog; decide +kernel)
 /-- the registers and the memory of a state of Kraken -/
 def cpuOf (s : X86KState) : Cpu := ⟨fun k => if k < 16 then rg s.core.data k else 0, none, memOf s⟩
 /-- what else is in the memory of the process: the bytes that nano's compiler makes of files/nano/change.lean, behind rounds.lean; and `int 0x80` and `jmp r15` at the gate -/
 structure Loaded (E : Env) (comp : CompiledA) (code : UInt64 → Option UInt8) : Prop where
   made : compileNanoX86 (SrcC.mk text) = some comp
   prog : E.prog = coded
-  low : 0x8000163E ≤ E.nano.toNat ∧ E.nano.toNat % 4 = 0
-  high : E.nano.toNat + comp.code.length ≤ 0x82000000
+  low : 0x800016FE ≤ E.nano.toNat ∧ E.nano.toNat % 4 = 0
+  high : E.nano.toNat + comp.code.length ≤ 0x801FF000
   bytes : ∀ i (h : i < comp.code.length), code (E.nano + i.toUInt64) = some comp.code[i]
   gate : ∀ i (h : i < 5), code (E.gate + i.toUInt64) = some ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[i]
 /-- the machine with nothing loaded but the nano program -/
@@ -261,9 +261,9 @@ theorem cb (l : List UInt8) (o : Nat) (s : Proven.Top.MachineState) (h : readMem
 /-- the memory that a run of the nano program needs -/
 def Own (a : Nat) : Prop := can a 1 ∨ (Rounds.WORK ≤ a ∧ a < Rounds.TOP)
 theorem Own.lo {a} (o : Own a) : 0x82000000 ≤ a ∧ a < 0x8AC00000 := by simp only [Own, can, Rounds.WORK, Rounds.TOP] at o; omega
-theorem Room.is {s} (h : Room s) {a} (o : Own a) : (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome := o.elim (h.own a) fun o => h.work a o.1 o.2
+theorem Room.is {s} (h : Room s) {a} (o : Own a) : (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome := o.elim (fun o => h.own a (.inl o)) fun o => h.work a o.1 o.2
 /-- what this machine shows of it -/
-theorem shows {s : X86KState} {p n : Nat} (hp : p + n ≤ 0x82000000) {a : Nat} (o : 0x82000000 ≤ a ∧ a < 2 ^ 64) : (x86K.observe (alone s p n)).memory (UInt64.ofNat a) = s.core.data.dmem[BitVec.ofNat 64 a]? ∧ (alone s p n).code (UInt64.ofNat a) = none := by
+theorem shows {s : X86KState} {p n : Nat} {a : Nat} (o : p + n ≤ a ∧ a < 2 ^ 64) : (x86K.observe (alone s p n)).memory (UInt64.ofNat a) = s.core.data.dmem[BitVec.ofNat 64 a]? ∧ (alone s p n).code (UInt64.ofNat a) = none := by
   have g : (alone s p n).code (UInt64.ofNat a) = none := by
     show (if _ then _ else _) = _; rw [if_neg]; rw [un a o.2]; omega
   refine ⟨?_, g⟩
@@ -289,7 +289,7 @@ theorem started {s : X86KState} {E : Env} {comp : CompiledA} {c : Cpu} {b n : Na
   have cd : ∀ i (hi : i < comp.code.length), s0.code (E.nano + i.toUInt64) = some comp.code[i] := fun i q => by
     have e : (E.nano + i.toUInt64).toNat = E.nano.toNat + i := by rw [UInt64.toNat_add]; simp; omega
     show (if _ then _ else _) = _; rw [if_pos (by rw [e]; omega)]; exact hP.bytes i q
-  have sh := fun a (o : Own a) => shows (s := s) hi (a := a) (by have := o.lo; omega)
+  have sh := fun a (o : Own a) => shows (s := s) (p := E.nano.toNat) (n := comp.code.length) (a := a) (by have := o.lo; omega)
   have on : ∀ a, (Rounds.INPUT ≤ a ∧ a < Rounds.INPUT + n) ∨ (Rounds.OUTPUT ≤ a ∧ a < Rounds.OUTPUT + 2097152) ∨ (Rounds.WORK ≤ a ∧ a < Rounds.WORK + (Rounds.TOP - Rounds.WORK)) → Own a := fun a q => by
     simp only [Own, can, Rounds.INPUT, Rounds.OUTPUT, Rounds.WORK, Rounds.TOP] at *; omega
   refine ⟨⟨trivial, ?_, ?_, len.symm, by rw [len]; exact sm, ?_, ?_, ?_, ?_, ?_, ?_, by rw [pcn]; exact lo.2, ?_, (by decide : (UInt64.ofNat Rounds.WORK).toNat % 8 = 0), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
@@ -298,7 +298,7 @@ theorem started {s : X86KState} {E : Env} {comp : CompiledA} {c : Cpu} {b n : Na
   · refine read_mem _ _ _ fun i q => ?_
     rw [len] at q; rw [show (callOf b n).inputAddress = UInt64.ofNat Rounds.INPUT from rfl, add_off]
     have o' : can (Rounds.INPUT + i) 1 := by simp only [can, Rounds.INPUT]; omega
-    rw [(sh _ (.inl o')).1, dm h o', m]; simp [Base.slice]
+    rw [(sh _ (.inl o')).1, dm h (.inl o'), m]; simp [Base.slice]
   · exact (r 15 (by decide)).trans C.back
   · exact (r 7 (by decide)).trans C.input
   · rw [len]; exact (r 6 (by decide)).trans C.length
@@ -311,7 +311,7 @@ theorem started {s : X86KState} {E : Env} {comp : CompiledA} {c : Cpu} {b n : Na
   · show (match s0.code (place b) with | some b => some b | none => s.core.data.dmem[(place b).toBitVec]?) = none
     have g : s0.code (place b) = none := by show (if _ then _ else _) = _; rw [if_neg]; rw [pl]; omega
     rw [g]; dsimp only
-    rw [show (place b).toBitVec = BitVec.ofNat 64 (lab b) by rw [← pl]; simp]; exact h.bare _ bl.1 (by omega)
+    rw [show (place b).toBitVec = BitVec.ofNat 64 (lab b) by rw [← pl]; simp]; exact h.bare _ bl.1 (by omega) (by unfold sees can; omega)
   · rw [pcn]; intro b hb; simp only [Call.blocks, callOf, List.mem_cons, List.not_mem_nil, or_false] at hb
     show 0x80000000 ≤ _ ∧ _ ≤ 0xC0000000
     rcases hb with rfl | rfl | rfl | rfl <;> dsimp only
@@ -355,21 +355,21 @@ theorem called {s : X86KState} {E : Env} {comp : CompiledA} {c : Cpu} {b n : Nat
     obtain ⟨s', g1, g2, g3, g4, g5⟩ := P0.runs e1
     have dm1 : ∀ a : BitVec 64, s'.core.data.dmem[a]? = s1.core.data.dmem[a]? := fun a => by rw [g2.data a]; simp
     have d0 : ∀ a : BitVec 64, s0.core.data.dmem[a]? = s.core.data.dmem[a]? := fun a => by subst hs0; rfl
-    have R' : Room s' := ⟨fun x hx i q => by rw [g4]; exact h.base x hx i q, fun a q => by rw [dm1, g5, d0]; exact h.own a q, fun a q q' => by rw [dm1, g5, d0]; exact h.work a q q', fun a q q' => by rw [← Option.not_isSome_iff_eq_none, dm1, g5, d0, h.bare a q q']; simp⟩
+    have R' : Room s' := ⟨fun x hx i q => by rw [g4]; exact h.base x hx i q, fun a q => by rw [dm1, g5, d0]; exact h.own a q, fun a q q' => by rw [dm1, g5, d0]; exact h.work a q q', fun a q q' q3 => by rw [← Option.not_isSome_iff_eq_none, dm1, g5, d0, h.bare a q q' q3]; simp⟩
     refine ⟨s', g1, g4, ⟨land R' (by rcases C.known with rfl | rfl <;> decide +kernel) (by rw [g2.pc]; exact e2) (cpuOf_reg _) rfl rfl, by rw [g2.pc]; exact e2⟩, ?_, fun k hk => ?_⟩
     · show memOf s' = _; rw [← m]; funext a; unfold memOf Base.write
-      by_cases hl : can a 1
-      rotate_left; simp only [hl, if_false]; rw [if_neg (by simp only [can, Rounds.OUTPUT] at *; omega)]
+      by_cases hl : sees a 1
+      rotate_left; simp only [hl, if_false]; rw [if_neg (by simp only [sees, can, Rounds.OUTPUT] at *; omega)]
       simp only [hl, if_true]; rw [dm1]
-      have lo : 0x82000000 ≤ a ∧ a < 2 ^ 64 := by unfold can at hl; omega
-      have cn : s1.code (UInt64.ofNat a) = none := by rw [g3]; subst hs0; exact (shows hi lo).2
+      have lo : E.nano.toNat + comp.code.length ≤ a ∧ a < 2 ^ 64 := by unfold sees can at hl; omega
+      have cn : s1.code (UInt64.ofNat a) = none := by rw [g3]; subst hs0; exact (shows lo).2
       have ob : (x86K.observe s1).memory (UInt64.ofNat a) = s1.core.data.dmem[BitVec.ofNat 64 a]? := by show (match s1.code _ with | some b => some b | none => _) = _; rw [cn]; rfl
       have an := un a lo.2
       rw [← ob]; split
       · rename_i q; have := cb l Rounds.OUTPUT _ e3 (a - Rounds.OUTPUT) (by omega); rw [show Rounds.OUTPUT + (a - Rounds.OUTPUT) = a by omega] at this; rw [this]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show a - Rounds.OUTPUT < l.length by omega)]
       · rename_i q
-        rw [e4 _ (by unfold Outside; rw [an]; dsimp only; rw [un _ (by decide)]; omega) (by unfold Outside; rw [an]; left; unfold can at hl; exact Nat.lt_of_lt_of_le (by omega : a < 0x83000000) (by decide))]
-        subst hs0; rw [(shows hi lo).1]
+        rw [e4 _ (by unfold Outside; rw [an]; dsimp only; rw [un _ (by decide)]; omega) (by unfold Outside; rw [an]; left; unfold sees can at hl; exact Nat.lt_of_lt_of_le (by omega : a < 0x83000000) (by decide))]
+        subst hs0; rw [(shows lo).1]
     · show (if k < 16 then _ else _) = (if k < 16 then _ else _); rw [if_pos hk, if_pos hk]; unfold rg; rw [g2.regs]
   rw [hP.prog]
   rcases code_ends comp hP.made (Base.slice c.mem Rounds.INPUT n) s0 (callOf b n) sc lm (by show 33555255 ≤ Rounds.TOP - Rounds.WORK; decide) (by show 2 ^ 21 ≤ 2097152; decide) with ⟨s1, hc, len, e1, e2, e3, e4, e5, e6, _⟩ | ⟨s1, hc, e1, e2, e3, e4, e5, _⟩
@@ -405,7 +405,7 @@ theorem gate_ok {E : Env} {comp : CompiledA} {s : X86KState} (hP : Loaded E comp
   rw [show E.gate + 2 + i.toUInt64 = E.gate + (i + 2).toUInt64 by apply UInt64.toNat_inj.1; simp only [UInt64.toNat_add]; simp; omega, this]
   rcases i with _ | _ | _ | i <;> first | rfl | omega
 theorem Room.kept {s s'} (h : Room s) (c : s'.code = s.code) (d : ∀ x : BitVec 64, (s'.core.data.dmem[x]?).isSome = (s.core.data.dmem[x]?).isSome) : Room s' :=
-  ⟨fun x hx i q => by rw [c]; exact h.base x hx i q, fun a q => by rw [d]; exact h.own a q, fun a q q' => by rw [d]; exact h.work a q q', fun a q q' => by rw [← Option.not_isSome_iff_eq_none, d, h.bare a q q']; simp⟩
+  ⟨fun x hx i q => by rw [c]; exact h.base x hx i q, fun a q => by rw [d]; exact h.own a q, fun a q q' => by rw [d]; exact h.work a q q', fun a q q' q3 => by rw [← Option.not_isSome_iff_eq_none, d, h.bare a q q' q3]; simp⟩
 /-- what the system sees in the registers -/
 theorem Asks.as {E : Env} {c c' : Cpu} {a} (h : Asks E c a) (r : ∀ k < 16, c'.reg k = c.reg k) (m : c'.mem = c.mem) : Asks E c' a := by
   cases h with
@@ -484,18 +484,51 @@ theorem Goes.on {E Good} {Q Q' : X86KState → List Order → Prop} (h : ∀ s o
   | ask a b c d _ ih => exact .ask a b c d ih
   | last a => exact .last a
   | nano a b c _ ih => exact .nano a b c ih
-/-- **The bytes of rounds.lean, with the bytes that nano's compiler makes of files/nano/change.lean, do what is typed**, on Kraken's x86-64. They begin with what run.S hands over (`Typed`). Whatever the system answers (`After`), and however many runs of the nano program are looked at:
+/-! ## The first two instructions, which differ from command to command -/
+/-- `movabs r10, n` and `jmp` to rounds.lean, at 0x80000000, in each program of run.S -/
+def head (n : Nat) : List UInt8 := ([rex 1 0 10, (0xB8 + 10 % 8).toUInt8] ++ le8 n) ++ bs (C.e103 (bpush [] 233) 4081)
+theorem head_ok {s : X86KState} {n : Nat} (hn : n < 2 ^ 64) (pc : UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000) (h : CodeAt s 0x80000000 (head n)) :
+    ∃ s' : X86KState, Runs x86K s s' ∧ s'.code = s.code ∧ s'.core.data.dmem = s.core.data.dmem ∧ UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ ∀ k < 16, rg s'.core.data k = if k = 10 then UInt64.ofNat n else rg s.core.data k := by
+  have l1 : ([rex 1 0 10, (0xB8 + 10 % 8).toUInt8] ++ le8 n).length = 10 := rfl
+  have l2 : (bs (C.e103 (bpush [] 233) 4081)).length = 5 := by decide +kernel
+  have p0 : s.core.pc = Int64.ofNat 0x80000000 := Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 pc)
+  have part : CodeAt s 0x80000000 ([rex 1 0 10, (0xB8 + 10 % 8).toUInt8] ++ le8 n) := fun i hi => by
+    rw [h i (by unfold head; rw [List.length_append]; omega)]; unfold head; exact congrArg some (List.getElem_append_left hi)
+  obtain ⟨s1, e1, sm, r⟩ := i_num s 10 n (by decide) hn ⟨_, by rw [pc]; exact fetch_app (by rw [l1]; decide) part⟩
+  have p1 : UInt64.ofBitVec s1.core.pc.toBitVec = 0x8000000A := by rw [sm.pc, p0]; decide +kernel
+  have next : CodeAt s1 0x8000000A (bs (C.e103 (bpush [] 233) 4081)) := fun i hi => by
+    rw [sm.code, show (0x8000000A : UInt64) + i.toUInt64 = 0x80000000 + (10 + i).toUInt64 by apply UInt64.toNat_inj.1; simp only [UInt64.toNat_add]; simp; omega, h (10 + i) (by unfold head; rw [List.length_append, l1]; omega)]
+    unfold head; refine congrArg some ?_; rw [List.getElem_append_right (by rw [l1]; omega)]; simp only [l1, Nat.add_sub_cancel_left]
+  obtain ⟨s2, e2, c1, c2, c3⟩ := i_jmp s1 4081 ⟨_, by rw [p1]; exact fetch_app (by rw [l2]; decide) next⟩
+  exact ⟨s2, runs_trans (runs_one e1) (runs_one e2), c1.trans sm.code, by rw [c2, sm.dmem], by rw [c3, show s1.core.pc = Int64.ofNat 0x8000000A from Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)]; decide +kernel, fun k hk => by rw [c2]; exact r k hk⟩
+/-- **where such a process stands**: at its first instruction, and the first two are these; or at the first of rounds.lean, with the number of the command in r10. So run.S starts it for `cp`, and `save` for `touch` -/
+def Starts (cmd : Cmd) (s : X86KState) : Prop :=
+  (UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.byte.toNat)) ∨ (UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ rg s.core.data 10 = UInt64.ofNat cmd.byte.toNat)
+theorem Starts.runs {cmd : Cmd} {s : X86KState} (h : Starts cmd s) :
+    ∃ s' : X86KState, Runs x86K s s' ∧ s'.code = s.code ∧ s'.core.data.dmem = s.core.data.dmem ∧ UInt64.ofBitVec s'.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ ∀ k < 16, rg s'.core.data k = if k = 10 then UInt64.ofNat cmd.byte.toNat else rg s.core.data k := by
+  rcases h with ⟨pc, first⟩ | ⟨pc, r⟩
+  · exact head_ok (by have := cmd.byte.toNat_lt; omega) pc first
+  · exact ⟨s, .stop, rfl, rfl, pc, fun k _ => by split; · rename_i e; rw [e]; exact r
+                                                 · rfl⟩
+/-- **The bytes of rounds.lean, with the bytes that nano's compiler makes of files/nano/change.lean, do what is typed**, on Kraken's x86-64, from the first instruction of the process on, with what `sys` gives it (`Fresh`). Whatever the system answers (`After`), and however many runs of the nano program are looked at:
 - they ask for a flush first, and then each write and each flush is the next one of the orders of `change`, for the operation that `wanted` says, with its bytes, in their order, and in the workspace; if the words are unclear, for nothing at all;
 - they ask for nothing after an answer that is not 0;
 - if they come to the end with 0 in r8, the words mean an operation, and all its orders are done; if with 1 to 6, nothing was written; if the words are unclear, r8 is the reason, or 8.
 That they come to the end is not said. That there is such a beginning, and an answer to each request: `state_some`, `after_some`. -/
-theorem typed86 {E : Env} {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (hD : Full E.disk) (range : n < 2 ^ 32) {s : X86KState} (room : Room s) (loaded : Loaded E comp s.code) (pc : UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT) (given : Typed E n old cmd words (cpuOf s)) (k : Nat) :
+theorem typed86 {E : Env} {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (hD : Full E.disk) (range : n < 2 ^ 32) {s : X86KState} (room : Room s) (loaded : Loaded E comp s.code) (starts : Starts cmd s) (given : Fresh E n old words (cpuOf s)) (k : Nat) :
     Goes E (Early (Meant E n old cmd words))
       (fun s o => UInt64.ofBitVec s.core.pc.toBitVec = E.stop ∧ (rg s.core.data 8 = 0 → ∃ os, o = .flush :: os ∧ Meant E n old cmd words os) ∧ (rg s.core.data 8 ≠ 0 → (rg s.core.data 8).toNat ≤ 6 → o = [.flush]) ∧
         ∀ u, wanted old cmd words = .error u → o = [] ∧ (rg s.core.data 8 = UInt64.ofNat u.code ∨ rg s.core.data 8 = 8)) s [] false k := by
   have P : Follows E.prog Change.m := by rw [loaded.prog]; exact coded_part
-  have h : Is s prog (cpuOf s) := ⟨room, ⟨[], Rounds.AT, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 pc)⟩, cpuOf_reg s, rfl, fun a b h => by cases h⟩
-  refine (goes (typed hD P range given k) loaded h).on fun s o ⟨w, ⟨⟨r, l, e, st⟩, z1, z2, z3⟩, lg, i, _⟩ => ?_
+  obtain ⟨s1, r1, c1, d1, p1, g1⟩ := starts.runs
+  have m1 : memOf s1 = memOf s := by unfold memOf; rw [d1]
+  have h : Is s1 prog (cpuOf s1) := ⟨room.kept c1 fun x => by rw [d1], ⟨[], Rounds.AT, rfl, Int64.toBitVec_inj.1 (UInt64.toBitVec_inj.2 p1)⟩, cpuOf_reg s1, rfl, fun a b h => by cases h⟩
+  have rr : ∀ k < 16, k ≠ 10 → (cpuOf s1).reg k = (cpuOf s).reg k := fun k hk ne => (cpuOf_reg _ k hk).symm.trans ((g1 k hk).trans ((if_neg ne).trans (cpuOf_reg _ k hk)))
+  have F : Fresh E n old words (cpuOf s1) := by
+    have m1 : (cpuOf s1).mem = (cpuOf s).mem := m1
+    obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4, b5, b6⟩ := given
+    exact ⟨a1, a2, a3, by rw [rr 7 (by decide) (by decide)]; exact a4, by rw [rr 6 (by decide) (by decide)]; exact a5, by rw [m1]; exact a6, a7, a8, by rw [m1]; exact a9, by rw [m1]; exact b1, b2, b3, by rw [m1]; exact b4, by rw [m1]; exact b5, b6⟩
+  refine .runs r1 ((goes (comp := comp) (spoken_typed hD P range F ((cpuOf_reg _ 10 (by decide)).symm.trans ((g1 10 (by decide)).trans (if_pos rfl))) k) (by rw [c1]; exact loaded) h).on fun s o ⟨w, ⟨⟨r, l, e, st⟩, z1, z2, z3⟩, lg, i, _⟩ => ?_)
   rw [e] at i; obtain ⟨s', a, _, c2, c3⟩ := far_ok i
   have r8 : rg s'.core.data 8 = w.cpu.reg 8 := by rw [c2]; exact i.regs 8 (by decide)
   exact ⟨s', runs_one a, c3.trans st, by rw [r8, ← lg]; exact z1, by rw [r8, ← lg]; exact z2, by rw [r8, ← lg]; exact z3⟩
@@ -530,71 +563,78 @@ theorem mem_some (f : BitVec 64 → Option UInt8) : ∃ m : DataMem, ∀ x : Bit
   obtain ⟨m, h⟩ := this (2 ^ 64); exact ⟨m, fun x => by rw [h, if_pos x.isLt]⟩
 /-- the bytes that this file speaks of are those that `lean --run files/process/rounds.lean` writes -/
 theorem all_bytes : all.flatMap (fun x => x.2.bytes lab x.1) = Rounds.bytes Rounds.code := by unfold all lab prog; rfl
-theorem all_length : (Rounds.bytes Rounds.code).length = 1598 := by decide +kernel
-theorem image : ∀ x ∈ all, 0x80001000 ≤ x.1 ∧ x.1 + (x.2.bytes lab x.1).length ≤ 0x8000163E ∧ ((Rounds.bytes Rounds.code).drop (x.1 - 0x80001000)).take (x.2.bytes lab x.1).length = x.2.bytes lab x.1 := by unfold all lab prog; decide +kernel
-/-- it has no data but the 16 MiB and the work memory, and no code behind `n` bytes of nano's program -/
-def Tight (s : X86KState) (n : Nat) : Prop := (∀ (x : BitVec 64), (s.core.data.dmem[x]?).isSome → can x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP)) ∧ (∀ (a : UInt64), (s.code a).isSome → 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80001700 + n)
-/-- **for each typed line of less than 1 MiB there is a state of Kraken as `typed86` wants it**, if nano's compiler takes the text and what it gives fits in front of the output -/
-theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (room : old.length ≤ 2097152) (small : (lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x1000000) :
-    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = UInt64.ofNat Rounds.AT ∧ Typed E n old cmd words (cpuOf s) ∧ Tight s comp.code.length := by
-  let E : Env := ⟨coded, 0x80000100, 0x80001700, 0x80000200, first, n, D⟩
-  obtain ⟨c, G⟩ := typed_some E old cmd words (by show n < _; omega) room small ends
+theorem all_length : (Rounds.bytes Rounds.code).length = 1790 := by decide +kernel
+theorem image : ∀ x ∈ all, 0x80001000 ≤ x.1 ∧ x.1 + (x.2.bytes lab x.1).length ≤ 0x800016FE ∧ ((Rounds.bytes Rounds.code).drop (x.1 - 0x80001000)).take (x.2.bytes lab x.1).length = x.2.bytes lab x.1 := by unfold all lab prog; decide +kernel
+/-- the code of such a process: the beginning, `int 0x80` and `jmp r15`, rounds.lean, the nano program -/
+def coding (cmd : Cmd) (nano : List UInt8) (a : Nat) : Option UInt8 :=
+  if 0x80002000 ≤ a then nano[a - 0x80002000]? else if 0x80001000 ≤ a then (Rounds.bytes Rounds.code)[a - 0x80001000]? else if 0x80000010 ≤ a then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[a - 0x80000010]? else if 0x80000000 ≤ a then (head cmd.byte.toNat)[a - 0x80000000]? else none
+/-- it has no data but the 16 MiB, the work memory, its rights and the typed words, no code behind `n` bytes of nano's program, and never both at one address -/
+def Tight (s : X86KState) (n : Nat) : Prop := (∀ (x : BitVec 64), (s.core.data.dmem[x]?).isSome → sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP)) ∧ (∀ (a : UInt64), (s.code a).isSome → 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80002000 + n) ∧ (∀ a < 2 ^ 64, (s.core.data.dmem[BitVec.ofNat 64 a]?).isSome → s.code (UInt64.ofNat a) = none)
+/-- **for each typed line of less than 1 MiB there is a state of Kraken as `typed86` wants it**, if nano's compiler takes the text and what it gives fits in front of the rights -/
+theorem state_some (some_state : X86KState) (first : Nat) (D : Files.Disk) {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : CompiledA} (range : n < 2 ^ 32) (room : old.length ≤ 2097152) (small : (spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (SrcC.mk text) = some comp) (fits : comp.code.length ≤ 0x100000) :
+    ∃ (E : Env) (s : X86KState), (E.first = first ∧ E.disk = D) ∧ Room s ∧ Loaded E comp s.code ∧ UInt64.ofBitVec s.core.pc.toBitVec = 0x80000000 ∧ CodeAt s 0x80000000 (head cmd.byte.toNat) ∧ Fresh E n old words (cpuOf s) ∧ Tight s comp.code.length := by
+  let E : Env := ⟨coded, UInt64.ofNat Rounds.GATE, UInt64.ofNat Rounds.NANO, UInt64.ofNat Rounds.STOP, first, n, D⟩
+  obtain ⟨c, G⟩ := fresh_some E old words rfl rfl rfl (by show n < _; omega) room small ends
   generalize hm : c.mem = m at *
-  obtain ⟨d, hd⟩ := mem_some fun x => if can x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP) then some (m x.toNat) else none
-  let code : UInt64 → Option UInt8 := fun x => if 0x80001700 ≤ x.toNat then comp.code[x.toNat - 0x80001700]? else if 0x80001000 ≤ x.toNat then (Rounds.bytes Rounds.code)[x.toNat - 0x80001000]? else if 0x80000100 ≤ x.toNat then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[x.toNat - 0x80000100]? else none
-  let s : X86KState := { some_state with code := code, core := { some_state.core with pc := Int64.ofNat Rounds.AT, data := { some_state.core.data with dmem := d, regs := some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (lineIn cmd.byte words).length).toBitVec } } }
-  have ds : ∀ a < 2 ^ 64, s.core.data.dmem[BitVec.ofNat 64 a]? = if can a 1 ∨ (Rounds.WORK ≤ a ∧ a < Rounds.TOP) then some (m a) else none := fun a ha => by
+  obtain ⟨d, hd⟩ := mem_some fun x => if sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP) then some (m x.toNat) else none
+  let s : X86KState := { some_state with code := fun x => coding cmd comp.code x.toNat, core := { some_state.core with pc := Int64.ofNat 0x80000000, data := { some_state.core.data with dmem := d, regs := (some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (spoken words).length).toBitVec).set64 (x86Reg 7) (0x81000000 : UInt64).toBitVec } } }
+  have ds : ∀ a < 2 ^ 64, s.core.data.dmem[BitVec.ofNat 64 a]? = if sees a 1 ∨ (Rounds.WORK ≤ a ∧ a < Rounds.TOP) then some (m a) else none := fun a ha => by
     show d[BitVec.ofNat 64 a]? = _; rw [hd]; simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
-  have mm : ∀ a, 0x82000000 ≤ a → a < 0x83000000 → memOf s a = m a := fun a h1 h2 => by
-    have o : can a 1 := ⟨h1, h2⟩
-    unfold memOf; rw [if_pos o, ds a (by omega), if_pos (.inl o)]; rfl
-  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 => ?_⟩, ⟨made, rfl, (by decide : 0x8000163E ≤ (0x80001700 : UInt64).toNat ∧ (0x80001700 : UInt64).toNat % 4 = 0), by show (0x80001700 : UInt64).toNat + _ ≤ _; simp; omega, fun i h => ?_, fun i h => ?_⟩, rfl, ?_, fun x hx => ?_, fun a ha => ?_⟩
+  have mm : ∀ a, sees a 1 → memOf s a = m a := fun a o => by
+    unfold memOf; rw [if_pos o, ds a (by unfold sees can at o; omega), if_pos (.inl o)]; rfl
+  have hl : (head cmd.byte.toNat).length = 15 := by unfold head; rw [List.length_append, show (bs (C.e103 (bpush [] 233) 4081)).length = 5 by decide +kernel]; rfl
+  have len := all_length
+  have low : ∀ a, ¬ (0x80000000 ≤ a ∧ a < 0x80002000 + comp.code.length) → coding cmd comp.code a = none := fun a h => by
+    unfold coding; split
+    · exact List.getElem?_eq_none (by omega)
+    repeat (split; · omega)
+    rfl
+  refine ⟨E, s, ⟨rfl, rfl⟩, ⟨fun x hx i hi => ?_, fun a o => ?_, fun a o1 o2 => ?_, fun a o1 o2 o3 => ?_⟩, ⟨made, rfl, by show _ ≤ (UInt64.ofNat Rounds.NANO).toNat ∧ (UInt64.ofNat Rounds.NANO).toNat % 4 = 0; decide, by show (UInt64.ofNat Rounds.NANO).toNat + _ ≤ _; rw [un _ (by decide)]; simp only [Rounds.NANO]; omega, fun i h => ?_, fun i h => ?_⟩, (by decide +kernel : UInt64.ofBitVec (Int64.ofNat 0x80000000).toBitVec = 0x80000000), fun i hi => ?_, ?_, fun x hx => ?_, fun a ha => ?_, fun a ha h => ?_⟩
   · obtain ⟨g1, g2, g3⟩ := image x hx
     have e : (UInt64.ofNat x.1 + i.toUInt64).toNat = x.1 + i := by rw [add_off]; exact un _ (by omega)
-    show (if _ then _ else _) = _; rw [e, if_neg (by omega), if_pos (by omega)]
+    show coding _ _ _ = _; unfold coding; rw [e, if_neg (by omega), if_pos (by omega)]
     have := congrArg (·[i]?) g3; rw [List.getElem?_take_of_lt hi, List.getElem?_drop, List.getElem?_eq_getElem hi] at this
     rw [← this, show x.1 + i - 0x80001000 = x.1 - 0x80001000 + i by omega]
-  · rw [ds a (by have := o.2; omega), if_pos (.inl o)]; rfl
+  · rw [ds a (by unfold sees can at o; omega), if_pos (.inl o)]; rfl
   · rw [ds a (by simp only [Rounds.TOP] at o2; omega), if_pos (.inr ⟨o1, o2⟩)]; rfl
-  · rw [ds a (by omega), if_neg]; simp only [can, Rounds.WORK, Rounds.TOP]; omega
-  · have e : ((0x80001700 : UInt64) + i.toUInt64).toNat = 0x80001700 + i := by rw [show (0x80001700 : UInt64) = UInt64.ofNat 0x80001700 from rfl, add_off]; exact un _ (by omega)
-    show (if _ then _ else _) = _; rw [show E.nano = 0x80001700 from rfl, e, if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
-  · have e : ((0x80000100 : UInt64) + i.toUInt64).toNat = 0x80000100 + i := by rw [show (0x80000100 : UInt64) = UInt64.ofNat 0x80000100 from rfl, add_off]; exact un _ (by omega)
-    show (if _ then _ else _) = _; rw [show E.gate = 0x80000100 from rfl, e, if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
-  · obtain ⟨o0, H⟩ := G.home; have ln := H.room; have li := G.line; rw [hm] at H li
-    have r6 : (cpuOf s).reg 6 = UInt64.ofNat (lineIn cmd.byte words).length := by
-      rw [← cpuOf_reg _ 6 (by decide)]; exact (rgs some_state.core.data.regs 6 6 (by decide) (by decide) _).trans (if_pos rfl)
-    have num8 : ∀ b x, 0x82000000 ≤ b → b + 8 ≤ 0x83000000 → ld8 m b = x → ld8 (memOf s) b = x := fun b x b1 b2 h => by rw [← h]; exact ld_congr fun i i1 i2 => mm i (by omega) (by omega)
-    exact ⟨⟨o0, num8 _ _ (by decide) (by decide) H.first, num8 _ _ (by decide) (by decide) H.count, num8 _ _ (by decide) (by decide) H.long, num8 _ _ (by decide) (by decide) H.gate, num8 _ _ (by decide) (by decide) H.nano, num8 _ _ (by decide) (by decide) H.stop, num8 _ _ (by decide) (by decide) H.op,
-      fun i hi => (mm _ (by omega) (by omega)).trans (H.new i hi), H.room, H.all⟩, G.count, (Base.slice_congr fun i i1 i2 => mm i (by omega) (by omega)).trans li, r6, small, ends⟩
+  · rw [ds a (by omega), if_neg]; rintro (z | z); exact o3 z; simp only [Rounds.WORK, Rounds.TOP] at z; omega
+  · have e : (UInt64.ofNat Rounds.NANO + i.toUInt64).toNat = 0x80002000 + i := by rw [add_off]; exact un _ (by simp only [Rounds.NANO]; omega)
+    show coding _ _ (UInt64.ofNat Rounds.NANO + i.toUInt64).toNat = _; unfold coding; rw [e, if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
+  · have e : (UInt64.ofNat Rounds.GATE + i.toUInt64).toNat = 0x80000010 + i := by rw [add_off]; exact un _ (by simp only [Rounds.GATE]; omega)
+    show coding _ _ (UInt64.ofNat Rounds.GATE + i.toUInt64).toNat = _; unfold coding; rw [e, if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem h
+  · have e : ((0x80000000 : UInt64) + i.toUInt64).toNat = 0x80000000 + i := by rw [show (0x80000000 : UInt64) = UInt64.ofNat 0x80000000 from rfl, add_off]; exact un _ (by omega)
+    show coding _ _ _ = _; unfold coding; rw [e, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]; exact List.getElem?_eq_getElem hi
+  · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4, b5, b6⟩ := G; rw [hm] at a6 a9 b1 b4 b5
+    have rr := fun k (hk : k < 16) => (rgs (some_state.core.data.regs.set64 (x86Reg 6) (UInt64.ofNat (spoken words).length).toBitVec) 7 k (by decide) hk (0x81000000 : UInt64).toBitVec)
+    have num8 : ∀ b x, (∀ i, b ≤ i → i < b + 8 → sees i 1) → ld8 m b = x → ld8 (memOf s) b = x := fun b x o h => by rw [← h]; exact ld_congr fun i i1 i2 => mm i (o i i1 i2)
+    refine ⟨a1, a2, a3, ?_, ?_, (Base.slice_congr fun i i1 i2 => mm i (by unfold sees; omega)).trans a6, a7, a8, num8 _ _ (fun i i1 i2 => by unfold sees; omega) a9, num8 _ _ (fun i i1 i2 => by unfold sees; omega) b1, b2, b3, num8 _ _ (fun i i1 i2 => by unfold sees can; omega) b4, fun i hi => (mm _ (by unfold sees can; omega)).trans (b5 i hi), b6⟩
+    · rw [← cpuOf_reg _ 7 (by decide)]; exact (rr 7 (by decide)).trans (if_pos rfl)
+    · rw [← cpuOf_reg _ 6 (by decide)]; exact (rr 6 (by decide)).trans ((if_neg (by decide)).trans ((rgs some_state.core.data.regs 6 6 (by decide) (by decide) _).trans (if_pos rfl)))
   · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 hx; have e : d[x]? = some b := e; rw [hd] at e; exact Classical.byContradiction fun z => by rw [if_neg z] at e; cases e
-  · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 ha; have e : (if 0x80001700 ≤ a.toNat then comp.code[a.toNat - 0x80001700]? else if 0x80001000 ≤ a.toNat then (Rounds.bytes Rounds.code)[a.toNat - 0x80001000]? else if 0x80000100 ≤ a.toNat then ([0xCD, 0x80, 0x41, 0xFF, 0xE7] : List UInt8)[a.toNat - 0x80000100]? else none) = some b := e
-    split at e
-    · have := (List.getElem?_eq_some_iff.1 e).1; omega
-    split at e
-    · omega
-    split at e
-    · omega
-    · cases e
+  · obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 ha; have e : coding cmd comp.code a.toNat = some b := e; exact Classical.byContradiction fun z => by rw [low _ z] at e; cases e
+  · rw [ds a ha] at h; split at h
+    · rename_i z; show coding _ _ (UInt64.ofNat a).toNat = none; rw [un a ha]; refine low a ?_
+      simp only [sees, can, Rounds.WORK, Rounds.TOP] at z; omega
+    · cases h
 /-- **each request can be answered, with 0 and with anything else** -/
 theorem after_some {E : Env} {o : List Order} {s : X86KState} {a : Ask} (room : Room s) (x : UInt64) (asks : Asks E (cpuOf s) a) (h : ∀ b, a = .read b → (done E.disk o b).length = 512) : ∃ s', After E o s a s' ∧ (cpuOf s').reg 0 = x := by
   obtain ⟨c', R, r0⟩ := reply_some (E := E) (o := o) (c := cpuOf s) (a := a) x h
-  obtain ⟨d, hd⟩ := mem_some fun y => if can y.toNat 1 then some (c'.mem y.toNat) else s.core.data.dmem[y]?
+  obtain ⟨d, hd⟩ := mem_some fun y => if sees y.toNat 1 then some (c'.mem y.toNat) else s.core.data.dmem[y]?
   let s' : X86KState := { s with core := { s.core with pc := s.core.pc + 2, data := { s.core.data with dmem := d, regs := s.core.data.regs.set64 (x86Reg 0) x.toBitVec } } }
   have rr : ∀ k < 16, rg s'.core.data k = if k = 0 then x else rg s.core.data k := fun k hk => rgs s.core.data.regs 0 k (by decide) hk x.toBitVec
-  have out : ∀ y, ¬ can y 1 → c'.mem y = 0 := fun y hy => by
+  have out : ∀ y, ¬ sees y 1 → c'.mem y = 0 := fun y hy => by
     have z : (cpuOf s).mem y = 0 := if_neg hy
     cases asks with
     | read e1 e2 e3 e4 e5 =>
       rename_i b a; rw [← z]; refine (R.read b rfl).1 y ?_
       have : ((cpuOf s).reg 6).toNat = a := by rw [e4]; exact un _ (by have := e5.2; omega)
-      rw [this]; unfold can at *; omega
+      rw [this]; unfold sees can at *; omega
     | write _ _ _ _ _ => rw [R.other (by simp)]; exact z
     | flush _ => rw [R.other (by simp)]; exact z
   have mm : (cpuOf s').mem = c'.mem := by
-    funext y; show (if can y 1 then (d[BitVec.ofNat 64 y]?).getD 0 else 0) = _
-    by_cases hy : can y 1
-    · have : (BitVec.ofNat 64 y).toNat = y := by have := hy.2; simp; omega
+    funext y; show (if sees y 1 then (d[BitVec.ofNat 64 y]?).getD 0 else 0) = _
+    by_cases hy : sees y 1
+    · have : (BitVec.ofNat 64 y).toNat = y := by unfold sees can at hy; simp; omega
       rw [if_pos hy, hd, this, if_pos hy]; rfl
     · rw [if_neg hy, out y hy]
   have r0' : (cpuOf s').reg 0 = x := by rw [← cpuOf_reg _ 0 (by decide), rr 0 (by decide)]; rfl

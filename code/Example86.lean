@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Joined86
 /-! # `joined` speaks of something: a machine that meets all its assumptions together
-The memory of `sys` is written down here, word by word: its cells, the limits, the table of rights and the context of process 0, the page tables and gates that nano's programs give, and the process as run.S is to hand it over. -/
+The memory of `sys` is written down here, word by word: its cells, the limits, the table of rights and the context of process 0, the page tables and gates that nano's programs give, and the process, loaded and started. -/
 namespace Example
 open Proven.Top X86K Joined
 open Files (Cmd)
@@ -16,7 +16,7 @@ def context (K : X86KState) (k : Nat) : Nat := if k < 16 then (rg K.core.data k)
 def gates (i : Nat) : UInt8 := let l := Gat.m (Sys.ways B).write
   if i < 0x100 then l.getD i 0 else if i < 0x1000 then l.getD (56 + (i - 0x100)) 0 else l.getD (160 + (i - 0x1000)) 0
 noncomputable def process (K : X86KState) (i : Nat) : UInt8 :=
-  if i < 0x200000 then (K.code (UInt64.ofNat (0x80000000 + i))).getD 0 else if i < 0x400000 then 0 else if i < 0x1400000 then (K.core.data.dmem[BitVec.ofNat 64 (0x82000000 + (i - 0x400000))]?).getD 0 else (K.core.data.dmem[BitVec.ofNat 64 (0x88000000 + (i - 0x1400000))]?).getD 0
+  if i < 0x200000 then ((K.code (UInt64.ofNat (0x80000000 + i))).or K.core.data.dmem[BitVec.ofNat 64 (0x80000000 + i)]?).getD 0 else if i < 0x400000 then (K.core.data.dmem[BitVec.ofNat 64 (0x81000000 + (i - 0x200000))]?).getD 0 else if i < 0x1400000 then (K.core.data.dmem[BitVec.ofNat 64 (0x82000000 + (i - 0x400000))]?).getD 0 else (K.core.data.dmem[BitVec.ofNat 64 (0x88000000 + (i - 0x1400000))]?).getD 0
 noncomputable def mem (p : Sandbox.Space) (K : X86KState) : Sys.Mem := fun i =>
   if 0x1200000 ≤ i ∧ i < 0x1200200 then byteOf cells (i - 0x1200000)
   else if 0x1330340 ≤ i ∧ i < 0x1330400 then byteOf (context K) (i - 0x1330340)
@@ -118,9 +118,9 @@ theorem now (f : p.first < 18446744073709551616) (c : p.count < 1844674407370955
   · exact absurd (c4.symm.trans h) (by decide)
   · exact absurd (c4.symm.trans h) (by decide)
 /-- the bytes of the process, seen through `lay` -/
-theorem data_at {x : Nat} (h : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000)) : mem p K (Sys.lay 0 x) = (K.core.data.dmem[BitVec.ofNat 64 x]?).getD 0 := by
+theorem data_at {x : Nat} (h : Data x) (c : K.code (UInt64.ofNat x) = none) : mem p K (Sys.lay 0 x) = (K.core.data.dmem[BitVec.ofNat 64 x]?).getD 0 := by
   unfold mem Sys.lay Sys.MEM
-  rcases h with h | h
+  rcases h with h | h | h | h
   · rw [if_neg (show ¬ x < 0x81000000 by omega), if_neg (show ¬ x < 0x82000000 by omega), if_pos (show x < 0x83000000 by omega)]
     rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
     unfold process; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]
@@ -129,11 +129,18 @@ theorem data_at {x : Nat} (h : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x8800
     rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
     unfold process; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
     exact congrArg (fun i => (K.core.data.dmem[BitVec.ofNat 64 i]?).getD 0) (by omega)
-theorem code_at {x : Nat} (h : 0x80000000 ≤ x ∧ x < 0x80200000) : mem p K (Sys.lay 0 x) = (K.code (UInt64.ofNat x)).getD 0 := by
+  · rw [if_pos (show x < 0x81000000 by omega)]
+    rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+    unfold process; rw [if_pos (by omega), show 0x80000000 + (0x2000000 + 0x4000000 * 0 + (x - 0x80000000) - 0x2000000) = x by omega, c]; rfl
+  · rw [if_neg (show ¬ x < 0x81000000 by omega), if_pos (show x < 0x82000000 by omega)]
+    rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
+    unfold process; rw [if_neg (by omega), if_pos (by omega)]
+    exact congrArg (fun i => (K.core.data.dmem[BitVec.ofNat 64 i]?).getD 0) (by omega)
+theorem code_at {x : Nat} (h : 0x80000000 ≤ x ∧ x < 0x80200000) {b : UInt8} (c : K.code (UInt64.ofNat x) = some b) : mem p K (Sys.lay 0 x) = b := by
   unfold mem Sys.lay Sys.MEM
   rw [if_pos (show x < 0x81000000 by omega)]
   rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]
-  unfold process; rw [if_pos (by omega)]; exact congrArg (fun i => (K.code (UInt64.ofNat i)).getD 0) (by omega)
+  unfold process; rw [if_pos (by omega), show 0x80000000 + (0x2000000 + 0x4000000 * 0 + (x - 0x80000000) - 0x2000000) = x by omega, c]; rfl
 /-- no wide register has a value, and no flag is set -/
 def plain (K : X86KState) : X86KState := { K with core := { K.core with data := { regs := K.core.data.regs, dmem := K.core.data.dmem } } }
 theorem at_plain {n : Nat} (t : Carry.Tight K n) (hn : n ≤ 0x100000) : At (plain K) (mem p (plain K)) False := by
@@ -152,20 +159,20 @@ theorem at_plain {n : Nat} (t : Carry.Tight K n) (hn : n ≤ 0x100000) : At (pla
     rfl
   · rw [if_neg (fun z => z)]; unfold Box.X64.pcOf; rw [show Sys.n8 (mem p (plain K)) (Sys.PRC 0 + 960) = _ from ctx (p := p) (K := plain K) 16 (by decide)]
     show Int64.ofNat K.core.pc.toBitVec.toNat = K.core.pc; exact Int64.toBitVec_inj.1 (by simp)
-  · have a := areas (t.1 x (by rw [e]; rfl)); refine ⟨a, ?_⟩; rw [data_at a, BitVec.ofNat_toNat, BitVec.setWidth_eq, e]; rfl
-  · have q := t.2 a (by rw [e]; rfl); have q : 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80200000 := by omega
-    refine ⟨q, ?_⟩; rw [code_at q, UInt64.ofNat_toNat, e]; rfl
+  · have a := areas (t.1 x (by rw [e]; rfl)); refine ⟨a, ?_⟩; rw [data_at a (t.2.2 _ x.isLt (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, e]; rfl)), BitVec.ofNat_toNat, BitVec.setWidth_eq, e]; rfl
+  · have q := t.2.1 a (by rw [e]; rfl); have q : 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80200000 := by omega
+    exact ⟨q, code_at q (by rw [UInt64.ofNat_toNat]; exact e)⟩
 end
 /-- the processor with the registers of the context, and the memory of `sys` at its real address -/
 noncomputable def boxed (m : Sys.Mem) : Box.X64.Sys := ⟨Box.X64.cpuOf m (Sys.PRC 0), Box.X64.pcOf m (Sys.PRC 0), fun q => m (q - Sys.real m)⟩
 theorem boxed_real (m : Sys.Mem) (i : Nat) : m i = (boxed m).real (Sys.real m + i) := (congrArg m (Nat.add_sub_cancel_left (Sys.real m) i)).symm
-/-- **There is a machine that meets all that `joined` assumes, all of it together**: for each disk with blocks of 512 bytes, each partition and each typed line, if nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB. It is the moment at which run.S hands over; no round has been made yet, and the power goes at once.
+/-- **There is a machine that meets all that `joined` assumes, all of it together**: for each disk with blocks of 512 bytes, each partition and each typed line, if nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB. It is the moment at which the process is to make its first instruction; no round has been made yet, and the power goes at once.
 That there are rounds from here on, with records that keep to `Obeys` and `Nine`, is not said; `sys` does them in QEMU. -/
 theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (fits : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
-    {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (room : old.length ≤ 2097152) (small : (Files.lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
+    {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (room : old.length ≤ 2097152) (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w) (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) :
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
       Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p old cmd words K ∧ Begins fetch K b ∧ Line (Nine fetch) 0 b b [] ∧ Sys.Cut (Nine fetch) 0 (Sys.m b.next) b [] ∧ Files.Stop (b.disk 0) ([] ++ []) (b.disk 0) := by
-  obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range room small ends made (by omega)
+  obtain ⟨E, K, H, t⟩ := Carry.handed_some some_state (D 0) p range room small ends made short
   obtain ⟨fetch, h1, h2⟩ := fetch_some K.code
   have a : At (plain K) (mem p (plain K)) False := at_plain t short
   have r := right (p := p) (K := plain K) 0 (by decide)
@@ -175,6 +182,6 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
     exact absurd (this.symm.trans h) (by decide)
   have bg : Begins fetch (plain K) (state p (plain K) D) :=
     ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), hz, rfl, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
-  have hd : Carry.Handed E comp (D 0) p old cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.given, H.first, H.disk⟩
+  have hd : Carry.Handed E comp (D 0) p old cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.starts, H.given, H.first, H.disk⟩
   exact ⟨known (mem p (plain K)), ⟨[p], [p]⟩, ⟨[p], [p]⟩, fetch, E, plain K, state p (plain K) D, rfl, fun m h j hj => Sys.right_last hj h (right j hj), now first (by omega) full, h1, h2, hd, bg, .start, .inl ⟨[], _, _, rfl, .nil _⟩, .now _ _⟩
 end Example

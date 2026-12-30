@@ -21,8 +21,9 @@ def names(piece):      # the instructions of a piece that is all code
 # in the middle of these the processor can be interrupted, and code/Crossing.lean does not speak of that. For run.S see the grep above; rounds.bin has zeros between its instructions, and each of these is proved to be one of Kraken's (code/Carry86.lean)
 for piece in "change.x86 fat.x86 dir.x86 once.x86 list.x86".split():
     l = names(piece); bad = [x for x in l if re.search(r"\brep|\b(movs|stos|lods|scas|cmps|ins|outs)\b|\(bad\)", x)]; assert not bad, (piece, bad[:3])
-rounds, change = open("rounds.bin", "rb").read(), open("change.x86", "rb").read(); assert len(rounds) == 1598, "all_length in code/Carry86.lean says another number"
+rounds, change = open("rounds.bin", "rb").read(), open("change.x86", "rb").read(); assert len(rounds) == 1790, "all_length in code/Carry86.lean says another number"
 for name in "save add touch rm mv mkdir rmdir cp cat ls".split():
     b = open(name, "rb").read(); at = b.index(change)
-    assert b[0x1000:0x1000 + len(rounds)] == rounds and at >= 0x163E and at % 4 == 0 and at + len(change) <= 0x2000000 and bytes([0xCD, 0x80, 0x41, 0xFF, 0xE7]) in b[:0x1000], name
+    assert b[0x1000:0x1000 + len(rounds)] == rounds and at == 0x2000 and at + len(change) <= 0x1FF000 and b[0x10:0x15] == bytes([0xCD, 0x80, 0x41, 0xFF, 0xE7]) and b[:2] == bytes([0x49, 0xBA]) and b[10] == 0xE9 and 15 + int.from_bytes(b[11:15], 'little') == 0x1000, name
+    assert int.from_bytes(b[2:10], 'little') == 16 + {'save': 0, 'add': 1, 'touch': 6, 'rm': 2, 'mv': 3, 'mkdir': 4, 'rmdir': 5, 'cp': 10, 'cat': 8, 'ls': 9}[name], name
 P

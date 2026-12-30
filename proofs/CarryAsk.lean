@@ -4,7 +4,7 @@ import Carry
 namespace Carry
 open Code Base Asm Files
 variable {E : Env} {Good : List Order → Prop} {Q : World → Prop}
-/-- the numbers that run.S has put at `V`, and the content; none of them ever changes -/
+/-- the numbers that the first piece has put at `V`, and the content; none of them ever changes -/
 structure Home (E : Env) (data : List UInt8) (op : Nat) (m : Mem) : Prop where
   first : ld8 m 2196766720 = UInt64.ofNat E.first
   count : ld8 m 2196766728 = UInt64.ofNat E.count

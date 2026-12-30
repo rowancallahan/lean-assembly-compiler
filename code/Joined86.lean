@@ -9,31 +9,35 @@ open Proven.Top X86K Flat
 open Box.X64 (Fetch Choice cpuOf pcOf why go go_run Room Mine view view_get)
 open Files (Order Cmd Op Stop done tree wanted)
 /-! ## The process, as the memory of `sys` shows it -/
+/-- where the process has data: the 16 MiB, the work memory; and what it may only read, the typed words and the 2 MiB with its code and its rights -/
+def Data (x : Nat) : Prop := (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000) ∨ (0x80000000 ≤ x ∧ x < 0x80200000) ∨ (0x81000000 ≤ x ∧ x < 0x81200000)
 /-- **the flat machine `K` is process 0 as the memory `m` of `sys` shows it**: the registers in its context, its data and its code. `asks`: it stands at an `int 0x80`, and the context says: behind it -/
 structure At (K : X86KState) (m : Sys.Mem) (asks : Prop) [Decidable asks] : Prop where
   cpu : { K.core.data with dmem := ∅ } = cpuOf m (Sys.PRC 0)
   pc : pcOf m (Sys.PRC 0) = if asks then K.core.pc + 2 else K.core.pc
-  data : ∀ (x : BitVec 64) (b : UInt8), K.core.data.dmem[x]? = some b → ((0x82000000 ≤ x.toNat ∧ x.toNat < 0x83000000) ∨ (0x88000000 ≤ x.toNat ∧ x.toNat < 0x8AC00000)) ∧ m (Sys.lay 0 x.toNat) = b
+  data : ∀ (x : BitVec 64) (b : UInt8), K.core.data.dmem[x]? = some b → Data x.toNat ∧ m (Sys.lay 0 x.toNat) = b
   code : ∀ (a : UInt64) (b : UInt8), K.code a = some b → (0x80000000 ≤ a.toNat ∧ a.toNat < 0x80200000) ∧ m (Sys.lay 0 a.toNat) = b
-theorem place_data {R B x : Nat} (h : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000)) : Box.allowed (Sys.pl R B 0) x = some ⟨R + Sys.lay 0 x, true, true, false⟩ := by
+theorem place_data {R B x : Nat} (h : Data x) : ∃ (w e : Bool), Box.allowed (Sys.pl R B 0) x = some ⟨R + Sys.lay 0 x, true, w, e⟩ := by
   unfold Box.allowed Sys.pl Sys.lay; dsimp only
-  rcases h with h | h
-  · rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; simp only [Nat.add_assoc]
-  · rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]; simp only [Nat.add_assoc]
+  rcases h with h | h | h | h
+  · refine ⟨true, false, ?_⟩; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; simp only [Nat.add_assoc]
+  · refine ⟨true, false, ?_⟩; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]; simp only [Nat.add_assoc]
+  · refine ⟨false, true, ?_⟩; rw [if_pos (by omega), if_pos (by omega)]; simp only [Nat.add_assoc]
+  · refine ⟨false, false, ?_⟩; rw [if_neg (by omega), if_pos (by omega), if_neg (by omega), if_pos (by omega)]; simp only [Nat.add_assoc]
 theorem place_code {R B x : Nat} (h : 0x80000000 ≤ x ∧ x < 0x80200000) : Box.allowed (Sys.pl R B 0) x = some ⟨R + Sys.lay 0 x, true, false, true⟩ := by
   unfold Box.allowed Sys.pl Sys.lay; dsimp only; rw [if_pos (by omega), if_pos (by omega)]; simp only [Nat.add_assoc]
-theorem data_place {R B x : Nat} {y : Box.Page} (h : Box.allowed (Sys.pl R B 0) x = some y) (u : y.user = true) (w : y.write = true) : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000) := by
-  unfold Box.allowed Sys.pl at h; dsimp only at h; repeat' split at h
+theorem data_place {R B x : Nat} {y : Box.Page} (h : Box.allowed (Sys.pl R B 0) x = some y) (u : y.user = true) : Data x := by
+  unfold Data; unfold Box.allowed Sys.pl at h; dsimp only at h; repeat' split at h
   all_goals first
     | exact absurd h (by simp only [reduceCtorEq, not_false_eq_true])
-    | (have z := Option.some.inj h; subst z; first | exact absurd w Bool.false_ne_true | exact absurd u Bool.false_ne_true | omega)
+    | (have z := Option.some.inj h; subst z; first | exact absurd u Bool.false_ne_true | omega)
 theorem code_place {R B x : Nat} {y : Box.Page} (h : Box.allowed (Sys.pl R B 0) x = some y) (u : y.user = true) (w : y.exec = true) : 0x80000000 ≤ x ∧ x < 0x80200000 := by
   unfold Box.allowed Sys.pl at h; dsimp only at h; repeat' split at h
   all_goals first
     | exact absurd h (by simp only [reduceCtorEq, not_false_eq_true])
     | (have z := Option.some.inj h; subst z; first | exact absurd w Bool.false_ne_true | exact absurd u Bool.false_ne_true | omega)
-theorem lay_in {x : Nat} (h : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000) ∨ (0x80000000 ≤ x ∧ x < 0x80200000)) : ∃ i < 0x4000000, Sys.lay 0 x = Sys.MEM 0 + i := by
-  refine ⟨Sys.lay 0 x - Sys.MEM 0, ?_, ?_⟩ <;> unfold Sys.lay Sys.MEM <;> repeat' split
+theorem lay_in {x : Nat} (h : Data x) : ∃ i < 0x4000000, Sys.lay 0 x = Sys.MEM 0 + i := by
+  unfold Data at h; refine ⟨Sys.lay 0 x - Sys.MEM 0, ?_, ?_⟩ <;> unfold Sys.lay Sys.MEM <;> repeat' split
   all_goals omega
 /-- the machine behind the page tables that starts with the context is `Held` -/
 theorem at_held {K : X86KState} {m : Sys.Mem} {q : Box.X64.Sys} (h : At K m False) (cpu : q.cpu = cpuOf m (Sys.PRC 0)) (pc : q.pc = pcOf m (Sys.PRC 0)) (real : ∀ (i : Nat), i < 0x12000000 → m i = q.real (Sys.real m + i))
@@ -41,24 +45,24 @@ theorem at_held {K : X86KState} {m : Sys.Mem} {q : Box.X64.Sys} (h : At K m Fals
   refine ⟨h.cpu.trans cpu.symm, ?_, fun k hk => ?_, fun x b e => ?_, fun a b e => ?_⟩
   · have := h.pc; rw [if_neg (fun z => z)] at this; rw [pc, this]
   · rw [← Sys.tb_eq, ← tables k hk, real _ (by unfold Sys.TAB; omega), ← Nat.add_assoc]; rfl
-  · obtain ⟨p, e⟩ := h.data x b e; obtain ⟨i, hi, l⟩ := lay_in (p.elim .inl (.inr ∘ .inl))
-    exact ⟨_, place_data p, rfl, rfl, by dsimp only; rw [← e, real _ (by rw [l]; unfold Sys.MEM; omega)]⟩
-  · obtain ⟨p, e⟩ := h.code a b e; obtain ⟨i, hi, l⟩ := lay_in (.inr (.inr p))
+  · obtain ⟨p, e⟩ := h.data x b e; obtain ⟨i, hi, l⟩ := lay_in p; obtain ⟨_, _, k⟩ := place_data p
+    exact ⟨_, k, rfl, by dsimp only; rw [← e, real _ (by rw [l]; unfold Sys.MEM; omega)]⟩
+  · obtain ⟨p, e⟩ := h.code a b e; obtain ⟨i, hi, l⟩ := lay_in (.inr (.inr (.inl p)))
     exact ⟨_, place_code p, rfl, rfl, by dsimp only; rw [← e, real _ (by rw [l]; unfold Sys.MEM; omega)]⟩
 /-- and what it comes to is in the context again -/
 theorem held_at {K : X86KState} {m : Sys.Mem} {q : Box.X64.Sys} {R B : Nat} {asks : Prop} [Decidable asks] (h : Flat.Held (Sys.pl R B 0) K q) (cpu : cpuOf m (Sys.PRC 0) = q.cpu) (pc : pcOf m (Sys.PRC 0) = if asks then q.pc + 2 else q.pc)
     (real : ∀ (i : Nat), i < 0x4000000 → m (Sys.MEM 0 + i) = q.real (R + (Sys.MEM 0 + i))) : At K m asks := by
   refine ⟨h.cpu.trans cpu.symm, by rw [pc, h.pc], fun x b e => ?_, fun a b e => ?_⟩
-  · obtain ⟨y, h1, h2, h3, h4⟩ := h.data x b e; have p := data_place h1 h2 h3; rw [place_data p] at h1; have z := Option.some.inj h1; subst z
-    obtain ⟨i, hi, l⟩ := lay_in (p.elim .inl (.inr ∘ .inl)); exact ⟨p, by rw [← h4, l, real i hi]⟩
+  · obtain ⟨y, h1, h2, h4⟩ := h.data x b e; have p := data_place h1 h2; obtain ⟨_, _, k⟩ := place_data p; rw [k] at h1; have z := Option.some.inj h1; subst z
+    obtain ⟨i, hi, l⟩ := lay_in p; exact ⟨p, by rw [← h4, l, real i hi]⟩
   · obtain ⟨y, h1, h2, h3, h4⟩ := h.code a b e; have p := code_place h1 h2 h3; rw [place_code p] at h1; have z := Option.some.inj h1; subst z
-    obtain ⟨i, hi, l⟩ := lay_in (.inr (.inr p)); exact ⟨p, by rw [← h4, l, real i hi]⟩
+    obtain ⟨i, hi, l⟩ := lay_in (.inr (.inr (.inl p))); exact ⟨p, by rw [← h4, l, real i hi]⟩
 /-- nothing that belongs to the process has changed -/
 theorem At.still {K : X86KState} {m m' : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) (e : ∀ (i : Nat), Sys.Fixed i → m' i = m i) : At K m' asks := by
   obtain ⟨c1, c2⟩ := Box.X64.cpuOf_congr (m := m) (m' := m') (a := Sys.PRC 0) fun i hi => e _ (by unfold Sys.Fixed Sys.PRC; omega)
-  have g : ∀ {x}, (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000) ∨ (0x80000000 ≤ x ∧ x < 0x80200000) → m' (Sys.lay 0 x) = m (Sys.lay 0 x) := fun p => by
+  have g : ∀ {x}, Data x → m' (Sys.lay 0 x) = m (Sys.lay 0 x) := fun p => by
     obtain ⟨i, hi, l⟩ := lay_in p; exact e _ (by rw [l]; unfold Sys.Fixed Sys.MEM; omega)
-  exact ⟨h.cpu.trans c1.symm, c2.trans h.pc, fun x b k => ⟨(h.data x b k).1, by rw [g ((h.data x b k).1.elim .inl (.inr ∘ .inl)), (h.data x b k).2]⟩, fun a b k => ⟨(h.code a b k).1, by rw [g (.inr (.inr (h.code a b k).1)), (h.code a b k).2]⟩⟩
+  exact ⟨h.cpu.trans c1.symm, c2.trans h.pc, fun x b k => ⟨(h.data x b k).1, by rw [g (h.data x b k).1, (h.data x b k).2]⟩, fun a b k => ⟨(h.code a b k).1, by rw [g (.inr (.inr (.inl (h.code a b k).1))), (h.code a b k).2]⟩⟩
 /-! ## What `typed86` says, along a run -/
 section
 variable {E : Carry.Env} {Good : List Order → Prop} {Q : X86KState → List Order → Prop}
@@ -103,16 +107,16 @@ def Ints (fetch : Fetch) : Prop := ∀ (mem : DataMem) (pc : Int64), mem[pc.toBi
 theorem int_stuck (pc : Int64) (l : List UInt8) : x86Decode pc (0xCD :: l) = none := by
   rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, l⟩⟩⟩⟩ <;> rfl
 /-- no step is missing in a run that is there -/
-theorem go_steps {cr3 : Nat} {fetch : Fetch} {n : Nat} : ∀ {c : Nat → Choice} {z q : Box.X64.Sys} {i : Nat}, go cr3 fetch c n z = some q → i < n → ∃ c' t, Box.X64.step cr3 fetch c' (Box.X64.run cr3 fetch (fun k => c (k + (n - i))) i z) = some t := by
+theorem go_steps {cr3 : Nat} {fetch : Fetch} {n : Nat} : ∀ {c : Nat → Choice} {z q : Box.X64.Sys} {i : Nat}, go cr3 fetch c n z = some q → i < n → ∃ t, Box.X64.step cr3 fetch (c (n - i - 1)) (Box.X64.run cr3 fetch (fun k => c (k + (n - i))) i z) = some t := by
   induction n with
   | zero => intro _ _ _ _ _ h; omega
   | succ n ih =>
     intro c z q i h hi; unfold go at h; obtain ⟨t, h1, h2⟩ := Option.bind_eq_some_iff.1 h
     cases i with
-    | zero => exact ⟨_, t, h1⟩
+    | zero => exact ⟨t, h1⟩
     | succ i =>
-      obtain ⟨c', t', h3⟩ := ih h2 (show i < n by omega)
-      refine ⟨c', t', ?_⟩; unfold Box.X64.run; rw [show i + (n + 1 - (i + 1)) = n by omega, h1]; rw [show n + 1 - (i + 1) = n - i by omega]; exact h3
+      obtain ⟨t', h3⟩ := ih h2 (show i < n by omega)
+      refine ⟨t', ?_⟩; rw [show n + 1 - (i + 1) - 1 = n - i - 1 by omega]; unfold Box.X64.run; rw [show i + (n + 1 - (i + 1)) = n by omega, h1]; rw [show n + 1 - (i + 1) = n - i by omega]; exact h3
 section
 variable {E : Carry.Env} {Good : List Order → Prop} {Q : X86KState → List Order → Prop} {P : List Order → Bool → Prop}
 /-- **what is known when the process is at `K`**, after `u` values of its oracle: `typed86` goes on from there, for as long as one likes, and `P` holds of the orders until now -/
@@ -131,8 +135,9 @@ theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {K : X8
     rcases goes_steps G (E' o u (by rwa [Nat.zero_add] at w2)) with ⟨s, qs⟩ | ⟨k'', l, G'⟩
     · exact absurd ⟨s, o1, f, qs, hP⟩ e
     · exact ⟨k'', by omega, o1, f, G', hP⟩
-  rcases st with rfl | ⟨m, h', st⟩
+  rcases st with rfl | ⟨l, z⟩ | ⟨m, h', st⟩
   · refine ⟨K', _, _, ?_, cd, go'⟩; rw [← go_run r]; simpa using H'
+  · obtain ⟨t, w⟩ := go_steps r l; rw [z] at w; cases w
   · by_cases hi : i = n
     · subst hi; refine ⟨K', _, _, ?_, cd, go'⟩; rw [← go_run r]; simpa using H'
     · -- the flat machine is stuck at an `int`, and there the other one has made a step
@@ -142,7 +147,7 @@ theorem came {p : Box.Places} (hp : Room p) (g : p.Good) {fetch : Fetch} {K : X8
       have s0 := st o (u + u2) (fun j hj => by simp only [o]; rw [if_neg (by omega)]; congr 1; omega)
       rcases goes_stuck G (by omega) s0 with ⟨s, qs⟩ | ⟨_, pc, int, _⟩
       · exact e ⟨s, o1, f, qs, hP⟩
-      · obtain ⟨c', t, w⟩ := go_steps r (show i < n by omega)
+      · obtain ⟨t, w⟩ := go_steps r (show i < n by omega)
         have c0 := int 0 (by decide); obtain ⟨y, y1, y2, _, y4⟩ := H'.code _ _ c0
         have pc' : (UInt64.ofBitVec K'.core.pc.toBitVec) = E.gate := pc
         have a0 : E.gate + (0 : Nat).toUInt64 = UInt64.ofBitVec K'.core.pc.toBitVec := by rw [pc']; exact UInt64.add_zero _
@@ -171,11 +176,11 @@ theorem cpu_rax {m m' : Sys.Mem} {a : Nat} (h : ∀ (i : Nat), i < 1024 → (i <
 theorem lay_can {a i : Nat} (h : Carry.can a 512) (hi : i < 512) : Sys.lay 0 (a + i) = Sys.lay 0 a + i := by
   unfold Carry.can at h; unfold Sys.lay; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; omega
 /-- the bytes that the process sees are those in the memory of `sys` -/
-theorem mem_at {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) (room : Carry.Room K) {a : Nat} (c : Carry.can a 1) : Carry.memOf K a = m (Sys.lay 0 a) := by
-  have := (h.data _ _ (Carry.dm room c)).2; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold Carry.can at c; omega)] at this; exact this.symm
+theorem mem_at {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) (room : Carry.Room K) {a : Nat} (c : Carry.sees a 1) : Carry.memOf K a = m (Sys.lay 0 a) := by
+  have := (h.data _ _ (Carry.dm room c)).2; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold Carry.sees Carry.can at c; omega)] at this; exact this.symm
 theorem slice_at {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) (room : Carry.Room K) {a : Nat} (c : Carry.can a 512) : Base.slice (Carry.memOf K) a 512 = Sys.slice m (Sys.lay 0 a) 512 := by
   unfold Base.slice Sys.slice; refine List.map_congr_left fun i hi => ?_; have hi := List.mem_range.1 hi
-  rw [← lay_can c hi]; exact mem_at h room (by unfold Carry.can at c ⊢; omega)
+  rw [← lay_can c hi]; exact mem_at h room (by unfold Carry.sees; unfold Carry.can at c ⊢; omega)
 /-- what `sys` finds in the context is what the process asks for; so it never asks for anything else -/
 theorem same_request {E : Carry.Env} {K : X86KState} {m : Sys.Mem} {asks : Prop} [Decidable asks] (h : At K m asks) (room : Carry.Room K) {a : Carry.Ask} (A : Carry.Asks E (Carry.cpuOf K) a) : Sys.request m 0 = Carry.request K ∧ Sys.request m 0 ≠ none := by
   have k0 := reg_at h (k := 0) (by decide); have k6 := reg_at h (k := 6) (by decide); have k7 := reg_at h (k := 7) (by decide)
@@ -230,12 +235,15 @@ theorem answered_at {E : Carry.Env} {K : X86KState} {s v : Sys.State} {d : Nat} 
   have r0 : ((Carry.cpuOf K').reg 0).toNat = Sys.kept v.mem 0 0 := reg_at at' (by decide)
   have k6 := reg_at h (k := 6) (by decide)
   have bytes : ∀ x, ((∃ b, q = .read b) → (x < Sys.kept s.mem 0 6 ∨ Sys.kept s.mem 0 6 + 512 ≤ x)) → Carry.memOf K' x = Carry.memOf K x := fun x o => by
-    by_cases c : Carry.can x 1
-    · rw [mem_at at' room' c, mem_at h room c]; unfold Carry.can at c
+    by_cases c : Carry.sees x 1
+    · rw [mem_at at' room' c, mem_at h room c]; unfold Carry.sees Carry.can at c
       refine V.mem _ ?_ ?_ fun hr => ?_
-      · unfold Sys.Fixed Sys.lay Sys.MEM; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]; omega
-      · unfold Sys.lay Sys.MEM Sys.PRC; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega)]; omega
-      · have c' := buf hr; have o := o hr; unfold Carry.can at c'; unfold Sys.lay; rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), if_neg (by omega), if_neg (by omega), if_pos (by omega)]; omega
+      · unfold Sys.Fixed Sys.lay Sys.MEM; repeat' split
+        all_goals omega
+      · unfold Sys.lay Sys.MEM Sys.PRC; repeat' split
+        all_goals omega
+      · have c' := buf hr; have o := o hr; unfold Carry.can at c'; unfold Sys.lay; repeat' split
+        all_goals omega
     · unfold Carry.memOf; rw [if_neg c, if_neg c]
   refine ⟨K', at', ⟨rfl, rfl, fun i hi => ?_, there, fun b hb x o => ?_, fun no => funext fun x => bytes x fun ⟨b, hb⟩ => absurd hb (no b), fun e => ?_⟩, r0, ⟨rfl, there⟩, fun i f hi o => V.mem i f (by omega) fun hr => ?_⟩
   · show (if i < 16 then rg K'.core.data i else 0) = (if i < 16 then rg K.core.data i else 0)
@@ -491,17 +499,17 @@ theorem good_kept {E : Carry.Env} {d0 d' : Nat → List UInt8} {p : Sandbox.Spac
     obtain ⟨c1, c2⟩ := Carry.stop_view cut rfl fun b x m => (Files.inside _ _ _ _ _ _ (fun i => full _) h (List.mem_append_left _ m)).2.1
     exact ⟨(Files.safe _ _ _ _ _ (fun i => full _) h (Carry.stop_more c1 r)).imp id fun e => ⟨op, hw, e⟩, c2⟩
 /-- **A command on files on the machine, and the power is cut at any moment.** `save`, `add`, `rm`, `mv`, `mkdir`, `rmdir`, `touch` or `cp` runs as process 0 of the sandbox, behind its page tables, interrupted as often as one likes, and `sys` answers it: after the cut the partition has the old tree, or the one after the operation that the typed words mean, and all else on the disk is as it was. Or the piece rounds.lean had come to its end before (`Over`).
-`b`: the machine right behind the run in ring 3 in which run.S has handed over (`Begins`, `Handed`); `s`: the rounds later (`Line`), and `l` what the disk has been told in them; `l'`: what it has been told in the round that is cut, the order under way included (`Cut`); if the command is over, there is none. -/
+`b`: the machine right behind the run in ring 3 in which the process has begun (`Begins`), with its program file loaded and started by `sys` (`Handed`); `s`: the rounds later (`Line`), and `l` what the disk has been told in them; `l'`: what it has been told in the round that is cut, the order under way included (`Cut`); if the command is over, there is none. -/
 theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch} {E : Carry.Env} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {b s : Sys.State} {l l' : List Order} {d' : Nat → List UInt8}
     (hd : d < 4294967296) (fits : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L Kr D d p b)
     (reads : Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk d) p old cmd words K) (begins : Begins fetch K b)
     (r : Line (Nine fetch) d b s l) (last : (Sys.phase s ≠ 19 ∧ Sys.Cut (Nine fetch) d (Sys.m s.next) s l') ∨ l' = []) (cut : Stop (b.disk d) (l ++ l') d') :
     Kept (b.disk d) d' p old cmd words ∨ (∃ l0 l1, l ++ l' = l0 ++ l1 ∧ Over E p.count p old cmd words l0) := by
   have fullE : Files.Full E.disk := by rw [handed.disk]; exact fun i => now.full _
-  have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count old cmd words)) (Last E p.count old cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.pc handed.given k
+  have G : ∀ (o : Nat → UInt64) (u k : Nat), Carry.Goes E (Carry.Early (Carry.Meant E p.count old cmd words)) (Last E p.count old cmd words) (tuned K o u) [] false k := fun o u k => Carry.typed86 (s := tuned K o u) fullE range ⟨handed.room.base, handed.room.own, handed.room.work, handed.room.bare⟩ handed.loaded handed.starts handed.given k
   have ov : ∀ {l}, EndedIn E (Carry.Early (Carry.Meant E p.count old cmd words)) (Last E p.count old cmd words) p l → ∃ l0 l1, l = l0 ++ l1 ∧ Over E p.count p old cmd words l0 := fun ⟨l0, l2, _, e, s, o, f, ⟨q1, q2, q3, _⟩, F⟩ => by
     obtain ⟨l1, e1, g1⟩ := F.all; exact ⟨l0, l2, e, s, o, l1, q1, e1, g1, q2, q3⟩
-  rcases line handed.first handed.given.count fits hd hX ints now begins handed.room handed.loaded reads (.inl rfl) handed.disk G r with e | ⟨p19, l0, l1, rfl, rfl, g1⟩ | ⟨W, K', V⟩
+  rcases line handed.first handed.given.many fits hd hX ints now begins handed.room handed.loaded reads (.inl rfl) handed.disk G r with e | ⟨p19, l0, l1, rfl, rfl, g1⟩ | ⟨W, K', V⟩
   · obtain ⟨l0, l1, e, o⟩ := ov e; exact .inr ⟨l0, l1 ++ l', by rw [e, List.append_assoc], o⟩
   · rcases last with ⟨n, _⟩ | rfl
     · exact absurd p19 n
@@ -530,7 +538,7 @@ theorem joined {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat �
       · obtain ⟨_, _, o1, a', F, As, gd, _⟩ := M u h H 0 h (fun j _ => by rw [Nat.zero_add])
         obtain ⟨sr, no⟩ := same_request V.at' V.room As
         rcases c with ⟨q, hq, rfl⟩ | c
-        · obtain ⟨q', e1, e2, _⟩ := Carry.serve_in (w := ⟨⟨[p], [p]⟩, s.disk d, [⟨[p], [p]⟩]⟩) rfl handed.first handed.given.count fits As
+        · obtain ⟨q', e1, e2, _⟩ := Carry.serve_in (w := ⟨⟨[p], [p]⟩, s.disk d, [⟨[p], [p]⟩]⟩) rfl handed.first handed.given.many fits As
           have : q = q' := Option.some.inj ((hq.symm.trans sr).trans e1); subst this
           have oq : Sys.ordered q = a'.orders.map (Carry.out p) := by rw [← e2]; cases q <;> rfl
           rw [(F.clean rfl).1, oq, ← List.map_append] at cut
@@ -547,14 +555,14 @@ theorem fetch_some (code : UInt64 → Option UInt8) : ∃ fetch : Fetch, Reads f
   cases y : code (UInt64.ofBitVec pc.toBitVec) with
   | none => rw [y] at e; cases e
   | some b => rw [y] at e; cases Option.some.inj ((a _ _ y).symm.trans cd); exact absurd (e.symm.trans (int_stuck _ _)) (by simp)
-theorem areas {x : Nat} (h : Carry.can x 1 ∨ (Rounds.WORK ≤ x ∧ x < Rounds.TOP)) : (0x82000000 ≤ x ∧ x < 0x83000000) ∨ (0x88000000 ≤ x ∧ x < 0x8AC00000) := by
-  unfold Carry.can Rounds.WORK Rounds.TOP at h; omega
-/-- for each disk, partition and typed line there is a process as run.S is to hand it over, behind any good page tables of `sys`, if the nano program ends within its 2 MiB of code -/
-theorem process_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (range : p.count < 2 ^ 32) (room : old.length ≤ 2097152) (small : (Files.lineIn cmd.byte words).length < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w)
+theorem areas {x : Nat} (h : Carry.sees x 1 ∨ (Rounds.WORK ≤ x ∧ x < Rounds.TOP)) : Data x := by
+  unfold Data; unfold Carry.sees Carry.can Rounds.WORK Rounds.TOP at h; omega
+/-- for each disk, partition and typed line there is a process that is loaded and started, behind any good page tables of `sys`, if the nano program ends within its 2 MiB of code -/
+theorem process_some (some_state : X86KState) (d : Nat → List UInt8) (p : Sandbox.Space) {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {comp : Proven.Top.Alloc.CompiledA} (range : p.count < 2 ^ 32) (room : old.length ≤ 2097152) (small : (Carry.spoken words).length + 1 < 2 ^ 20) (ends : ∀ w ∈ words, 0 ∉ w)
     (made : compileNanoX86 (NanoMain.SrcC.mk Files.text) = some comp) (short : comp.code.length ≤ 0x100000) {R B : Nat} {real : Nat → UInt8} (hp : Room (Sys.pl R B 0)) (g : (Sys.pl R B 0).Good) (tables : Box.Loaded (Sys.pl R B 0) real) :
     ∃ (E : Carry.Env) (K : X86KState) (z : Box.X64.Sys), Carry.Handed E comp d p old cmd words K ∧ Flat.Held (Sys.pl R B 0) K z := by
-  obtain ⟨E, K, H, t1, t2⟩ := Carry.handed_some some_state d p range room small ends made (by omega)
+  obtain ⟨E, K, H, t1, t2⟩ := Carry.handed_some some_state d p range room small ends made short
   obtain ⟨z, hz⟩ := Flat.held_some (K := K) hp g tables
-    (fun x hx => ⟨_, place_data (areas (t1 x hx)), rfl, rfl⟩) (fun a ha => ⟨_, place_code (by have := t2 a ha; omega), rfl, rfl⟩)
+    (fun x hx => have ⟨_, _, k⟩ := place_data (areas (t1 x hx)); ⟨_, k, rfl⟩) (t2.2) (fun a ha => ⟨_, place_code (by have := t2.1 a ha; omega), rfl, rfl⟩)
   exact ⟨E, K, z, H, hz⟩
 end Joined

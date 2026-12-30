@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import BaseCode
 /-! # One command on the files, as machine code: which operation is meant (`wanted` in spec/Wanted.lean), and what `strikes'` in spec/Strikes.lean says
-In the language of start/base.lean, so only instructions that nano's decoder for Kraken knows. It lies at `AT` in each program of run.S that changes files; run.S copies the typed words to `INPUT`, begins at the first byte with their length in rsi, and gets back a number.
+In the language of start/base.lean, so only instructions that nano's decoder for Kraken knows. It lies at `AT` in each program of run.S that changes files; two instructions of run.S begin the process, put the number of the command into r10 and jump to the first byte here; run.S gets back a number at `STOP`.
 It leaves this code at three places only, with `jr`: to the nano program `change`; to two instructions of run.S, `int 0x80` and `jmp r15` (the request in rax, what it is about in rdi and rsi; it changes rax only); and to the end. It has no stack.
 `lean --run` writes the bytes. -/
 namespace Rounds
@@ -13,7 +13,11 @@ def FULL : Nat := 0x100000
 def ONE : Nat := 0x82600000        -- one block
 def NEW : Nat := 0x82700000        -- the content
 def NAMES : Nat := 0x82900000      -- how many in one byte, then the names, 11 bytes each; for `rename` the new one behind them
-def V : Nat := 0x82F00000          -- numbers of 8 bytes: 0 the first block of the workspace, 8 how many it has, 16 the length of the content, 64 1 as soon as a block was written, 80 where `int 0x80` is, 88 where `change` is, 96 where to go at the end, 104 the operation. run.S gives 0, 8, 80, 88, 96, and for `cp` 16
+def V : Nat := 0x82F00000          -- numbers of 8 bytes: 0 the first block of the workspace, 8 how many it has, 16 the length of the content, 48 the length of the words, 64 1 as soon as a block was written, 80 where `int 0x80` is, 88 where `change` is, 96 where to go at the end, 104 the operation. For `cp` run.S has put the length of the first file to 16, else there is the 0 of `sys`
+def GATE : Nat := 0x80000010       -- in run.S, always at these places: `int 0x80` and `jmp r15`; where to go at the end; and the nano program `change`
+def STOP : Nat := 0x80000018
+def NANO : Nat := 0x80002000
+def RIGHTS : Nat := 0x801FF100     -- from `sys`, read only: how many spaces to read, how many to write, 8 spaces to read, 8 to write
 def WORK : Nat := 0x88000000
 def TOP : Nat := 0x8AC00000
 /-! labels. At the end r8 is 0: done, 1 to 6: the reason of the nano program, 7: its output makes no sense, 8: too long, 9: the system answered rax, and not 0, to request r2, 10 to 14: `Unclear` in spec/Wanted.lean, 15: the disk does not say when a block is written -/
@@ -36,8 +40,12 @@ def both := 16
 def begin := 40
 def minus1 : Nat := 0xFFFFFFFF
 def code : List Ins := List.flatten [
+  -- a process begins: r10 is the number of the command, r7 and r6 are where the typed words are and how long they are, a 0 behind each. The three places, the length and the workspace, the first space to write, go to V. If there is none, the system refuses each request
+  [.num 3 V, .num 0 GATE, .st 3 80 0, .num 0 NANO, .st 3 88 0, .num 0 STOP, .st 3 96 0, .st 3 48 6, .num 2 RIGHTS, .ld 0 2 144, .st 3 0 0, .ld 0 2 152, .st 3 8 0],
+  -- the number, and behind it the words, to INPUT
+  [.cmpi 6 (FULL - 1), .jcc atLeast long, .num 1 INPUT, .stb 1 0 10, .mov 1 6, .mov 6 7, .num 7 (INPUT + 1), .adr 15 46, .jmp copy, .lab 46, .num 1 INPUT, .mov 6 7, .sub 6 1],
   -- what is wanted? The nano program says it, for the words at INPUT, r6 bytes
-  [.num 3 V, .num 7 INPUT, .num 2 WORK, .num 4 TOP, .num 8 OUTPUT, .adr 15 41, .ld 1 3 88, .jr 1, .even],
+  [.lab 47, .num 3 V, .num 7 INPUT, .num 2 WORK, .num 4 TOP, .num 8 OUTPUT, .adr 15 41, .ld 1 3 88, .jr 1, .even],
   -- its answer: a number, r10; how many bytes the names have, they; the content up to r14
   [.lab 41, .num 3 V, .cmpi 7 2, .jcc atLeast long, .num 5 OUTPUT, .mov 14 5, .add 14 6, .ld 10 5 0, .mov 1 10], low 10, [.shr 1 32, .mov 8 10, .cmpi 10 8, .jcc atLeast ended],
   [.lea 6 5 8, .num 7 NAMES, .adr 15 42, .jmp copy, .lab 42, .num 8 0, .cmpi 10 7, .jcc equal ended, .cmpi 10 6, .jcc unequal 43, .num 10 0, .jmp 44],

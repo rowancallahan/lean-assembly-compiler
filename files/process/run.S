@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-only
-   The commands on files, as processes of the sandbox. This piece copies the typed words, and rounds.lean does the rest: it lets the nano program say what is wanted (spec/Wanted.lean), asks the system for blocks and carries out the records of files/nano/change.lean. For cat, ls and cp this piece also reads the file, with the nano programs fat, dir, once and list.
+   The commands on files, as processes of the sandbox. rounds.lean does it from the first instruction on: it copies the typed words, lets the nano program say what is wanted (spec/Wanted.lean), asks the system for blocks and carries out the records of files/nano/change.lean. This piece only starts it, says how it ended, and for cat, ls and cp reads the file, with the nano programs fat, dir, once and list.
    It runs in ring 3 with the rights that were typed. A mistake here can damage the workspace, and nothing else.
    One command for each file: WHAT is save, add, touch, rm, mv, mkdir, rmdir, cp, cat or ls. The workspace is the first space of `w:`, for cat and ls the first of `r:`.
    At the start (SANDBOX.md): rdi the words, a 0 behind each, rsi their length. int 0x80 changes rax only; a nano program changes everything. */
 .intel_syntax noprefix
+.set mTyped,  0x81000000      /* the typed words */
 .set mRights, 0x801FF100      /* how many to read, how many to write, 8 spaces to read, 8 to write */
 .set mOut,    0x82000000      /* what a nano program gives */
 .set mIn,     0x82400000      /* what it gets: at most 1 MiB */
@@ -12,89 +13,103 @@
 .set mV,      0x82F00000      /* our numbers; our stack ends here */
 .set mWork,   0x88000000
 .set mEnd,    0x8AC00000
-.set vFirst, 0                /* mV + ..: first block of the workspace, how many it has, length of the content, where to go on after a nano program, our stack, the words, their length */
+.set vFirst, 0                /* mV + ..: first block of the workspace, how many it has, length of the content, where to go on after a nano program, our stack, the length of the words */
 .set vCount, 8
 .set vLong, 16
 .set vBack, 24
 .set vStack, 32
-.set vWord, 40
 .set vLast, 48
 .set vName, 56                /* which name of a path */
 .set vWrote, 64               /* 1 as soon as a block was written */
-.set vAsk, 80                 /* for rounds.lean, which says the same numbers: where `int 0x80` is, the code of `change`, the end */
-.set vCode, 88
-.set vEnd, 96
+.set vAgain, 72               /* 1 in the second run of rounds.lean, for cp and touch. 80, 88, 96 and 104 are rounds.lean's own */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
   lea rdi, [rip + \text]
   jmp fail
 .endm
-.macro does number                  /* the command with this number (files/nano/wanted.lean), with all typed words, from the beginning to the end; then r8 is 0, or the reason why not */
-  mov al, 16 + \number
-  lea rcx, [rip + 9f]
-  jmp typed
-9: mov ebx, mV
-  mov rsp, rbx
+.macro begin number                 /* the command with this number (files/nano/wanted.lean), with all typed words, from the beginning to the end; then on at `ended` */
+  mov edi, mTyped
+  mov rsi, [rbx + vLast]
+  mov r10d, 16 + \number
+  jmp rounds
 .endm
-.macro must number
-  does \number
-  test r8, r8
-  jnz failed
-.endm
+#if defined(IS_save)
+#define FIRST 0
+#elif defined(IS_add)
+#define FIRST 1
+#elif defined(IS_rm)
+#define FIRST 2
+#elif defined(IS_mv)
+#define FIRST 3
+#elif defined(IS_mkdir)
+#define FIRST 4
+#elif defined(IS_rmdir)
+#define FIRST 5
+#elif defined(IS_touch)
+#define FIRST 6
+#elif defined(IS_cp)
+#define FIRST 10
+#elif defined(IS_cat)
+#define FIRST 8
+#elif defined(IS_ls)
+#define FIRST 9
+#else
+#error which command?
+#endif
 .text
-start:
+start:                              /* these three pieces lie where rounds.lean says: the beginning, GATE and STOP */
+  movabs r10, 16 + FIRST
+  jmp rounds
+.org 0x10
+ask_system:                         /* for rounds.lean: the request in rax, then on at r15 */
+  int 0x80
+  jmp r15
+.org 0x18
+  jmp ended
+/* ---- the end of rounds.lean: r8 is 0, or the reason why not; for 9 rax is the answer of the system and rdx the request. All else is lost */
+ended:
   mov ebx, mV
   mov rsp, rbx
-  mov [rbx + vWord], rdi
-  mov [rbx + vLast], rsi
-  mov edx, mRights
+  mov ecx, mRights
 #if defined(IS_cat) || defined(IS_ls)
-  cmp qword ptr [rdx], 0
+  cmp qword ptr [rcx], 0
   je norights
-  mov rax, [rdx + 16]
-  mov rcx, [rdx + 24]
-#else
-  cmp qword ptr [rdx + 8], 0
-  je norights
-  mov rax, [rdx + 144]
-  mov rcx, [rdx + 152]
-#endif
-  mov [rbx + vFirst], rax
-  mov [rbx + vCount], rcx
-#if defined(IS_save)
-  must 0
-#elif defined(IS_add)
-  must 1
-#elif defined(IS_rm)
-  must 2
-#elif defined(IS_mv)
-  must 3
-#elif defined(IS_mkdir)
-  must 4
-#elif defined(IS_rmdir)
-  must 5
-#elif defined(IS_touch)
-  does 6                            /* add nothing; if that is not possible, save nothing: an old file is never emptied */
-  cmp r8, 3                         /* no such file: it is a new one */
-  jne 1f
-  does 0
-1: test r8, r8
+  test r8, r8
   jnz failed
-#elif defined(IS_cp)
-  must 10                           /* the first name, into mNames */
-  call once
+  mov rax, [rcx + 16]               /* they only read: the first space of `r:` */
+  mov [rbx + vFirst], rax
+  mov rax, [rcx + 24]
+  mov [rbx + vCount], rax
+#else
+  cmp qword ptr [rcx + 8], 0
+  je norights
+#endif
+#if defined(IS_touch)
+  cmp r8, 3                         /* `add` nothing found no such file: it is a new one, so `save` nothing. An old file is never emptied. This happens once: `save` does not end with 3 */
+  jne 1f
+  cmp qword ptr [rbx + vAgain], 0
+  jne 1f
+  inc qword ptr [rbx + vAgain]
+  begin 0
+1:
+#endif
+  test r8, r8
+  jnz failed
+#if defined(IS_cp)
+  cmp qword ptr [rbx + vAgain], 0
+  jne good
+  inc qword ptr [rbx + vAgain]
+  call once                         /* the first name is in mNames */
   call contents
-  must 7
+  begin 7
 #elif defined(IS_cat)
-  must 8
   call once
   call contents
   mov edi, mNew
   mov rsi, [rbx + vLong]
   call print
 #elif defined(IS_ls)
-  must 9
   call once
   lea rcx, [rip + dir_code]
   call ask
@@ -111,31 +126,8 @@ start:
   call nano
   mov edi, mOut
   call print
-#else
-#error which command?
 #endif
   jmp good
-/* ---- the command al: it and the words go to mIn; at the end rounds.lean jumps to rcx. It gets three addresses; every other register and the stack are lost */
-typed:
-  mov [rbx + vEnd], rcx
-  lea rcx, [rip + ask_system]
-  mov [rbx + vAsk], rcx
-  lea rcx, [rip + change_code]
-  mov [rbx + vCode], rcx
-  mov edi, mIn
-  mov [rdi], al
-  inc rdi
-  mov rsi, [rbx + vWord]
-  mov rcx, [rbx + vLast]
-  cmp rcx, mFull - 1
-  jae toolong
-  call copy
-  mov esi, edi
-  sub esi, mIn
-  jmp rounds
-ask_system:                         /* for rounds.lean: the request in rax, then on at r15 */
-  int 0x80
-  jmp r15
 failed:                             /* r8: see rounds.lean */
   cmp r8, 9
   je unable
@@ -388,6 +380,7 @@ rounds: .incbin "rounds.bin"
 .balign 16
 \name\()_code: .incbin "\name\().x86"
 .endm
+.org 0x2000                         /* `NANO` in rounds.lean */
 code change
 #if defined(IS_cat) || defined(IS_cp)
 code fat

@@ -16,6 +16,10 @@ instance (n) : Decidable (isPlace n) := by unfold isPlace; infer_instance
 /-- the memory of the process that it reads and writes: 16 MiB. The work memory of the nano program is another piece -/
 def can (a n : Nat) : Prop := 0x82000000 ≤ a ∧ a + n ≤ 0x83000000
 instance (a n) : Decidable (can a n) := inferInstanceAs (Decidable (_ ∧ _))
+/-- what it reads: this, and what `sys` gives it read only: its rights (272 bytes) and the typed words -/
+def sees (a n : Nat) : Prop := can a n ∨ (0x801FF100 ≤ a ∧ a + n ≤ 0x801FF210) ∨ (0x81000000 ≤ a ∧ a + n ≤ 0x81200000)
+instance (a n) : Decidable (sees a n) := inferInstanceAs (Decidable (_ ∨ _))
+theorem can.sees {a n : Nat} (h : can a n) : sees a n := .inl h
 def exec : List Ins → Cpu → Out
   | [], c => .through c
   | i :: l, c => match i with
@@ -32,8 +36,8 @@ def exec : List Ins → Cpu → Out
     | .lea d b n => exec l (c.set d (c.reg b + off n))
     | .cmp d s => exec l { c with cmp := some (c.reg d, c.reg s) }
     | .cmpi d n => exec l { c with cmp := some (c.reg d, off n) }
-    | .ld d b n => if can (c.addr b n) 8 then exec l (c.set d (ld8 c.mem (c.addr b n))) else .bad
-    | .ldb d b n => if can (c.addr b n) 1 then exec l (c.set d (c.mem (c.addr b n)).toUInt64) else .bad
+    | .ld d b n => if sees (c.addr b n) 8 then exec l (c.set d (ld8 c.mem (c.addr b n))) else .bad
+    | .ldb d b n => if sees (c.addr b n) 1 then exec l (c.set d (c.mem (c.addr b n)).toUInt64) else .bad
     | .st b n s => if can (c.addr b n) 8 then exec l (c.put (c.addr b n) (word (c.reg s))) else .bad
     | .stb b n s => if can (c.addr b n) 1 then exec l (c.put (c.addr b n) [(c.reg s).toUInt8]) else .bad
     | .jcc k n => match c.cmp with | some (a, b) => if holds k a b then .goes n c else exec l c | none => .bad
@@ -108,7 +112,7 @@ macro "steps" "[" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (
   try simp only [Code.low, List.flatten_cons, List.flatten_nil, List.cons_append, List.nil_append, List.append_nil]
   try numb
   simp only [exec, Cpu.set, Cpu.put, Cpu.addr, Nat.reduceEqDiff, reduceIte]
-  simp [off, can, below, atLeast, equal, unequal, holds2, holds3, holds4, holds5, does_if, does_goes, does_far, does_through, does_bad, ld_same, ld_other', $ts,*]))
+  simp [off, sees, can, below, atLeast, equal, unequal, holds2, holds3, holds4, holds5, does_if, does_goes, does_far, does_through, does_bad, ld_same, ld_other', $ts,*]))
 /-! ## `copy`: r1 bytes from r6 to r7, then on at r15 -/
 def copyCode : List Ins := [.cmpi 1 0, .jcc equal 32, .ldb 0 6 0, .stb 7 0 0, .lea 6 6 1, .lea 7 7 1, .lea 1 1 Rounds.minus1, .jmp Rounds.copy]
 theorem at_copy : behind Rounds.copy = copyCode ++ (behind Rounds.copy).drop copyCode.length := by decide +kernel
@@ -135,6 +139,29 @@ theorem copy_both {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) 
     refine ih (x := x + 1) (y := y + 1) (by exact h15) (add_nat hx 1 (by simp; omega)) (add_nat hy 1 (by simp; omega)) ?_ (by unfold can; omega) (by unfold can; omega) (by omega) ?_
     · show (c.reg 1 + 18446744073709551615).toNat = n; rw [UInt64.toNat_add, hn]; simp only [UInt64.reduceToNat]; omega
     · intro c' l m z z'; refine go c' (fun i a b c' d => by rw [l i a b c' d]; simp [a, b, c', d]) ?_ (by omega) (by omega)
+      rw [m]; simp only
+      rw [slice_other _ _ _ _ _ (by simp only [List.length_cons, List.length_nil]; omega), Nat.add_comm n 1, slice_append, slice_one, ← write_append]; rfl
+/-- the same from the typed words, which nobody can write -/
+theorem copy_in {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (hx : (c.reg 6).toNat = x) (hy : (c.reg 7).toNat = y) (hn : (c.reg 1).toNat = n) (r : 0x81000000 ≤ x ∧ x + n ≤ 0x81200000) (w : can y n)
+    (go : ∀ c', Like c c' → c'.mem = write c.mem y (slice c.mem x n) → (c'.reg 7).toNat = y + n → Leads E Good Q ⟨behind L, c', o, f, k⟩) : Leads E Good Q ⟨behind Rounds.copy, c, o, f, k⟩ := by
+  induction n generalizing x y c with
+  | zero =>
+    have e : c.reg 1 = 0 := UInt64.toNat_inj.1 hn
+    rw [at_copy]; apply does; unfold copyCode; steps [e]
+    refine ⟨by decide +kernel, ?_⟩; rw [at_32]; apply does; steps []
+    exact .back h15 hL (go _ (fun _ _ _ _ _ => rfl) (by show c.mem = _; simp [slice, write_nil]) (by simpa using hy))
+  | succ n ih =>
+    have e : c.reg 1 ≠ 0 := fun e => by rw [e] at hn; simp at hn
+    rw [at_copy]; apply does; unfold copyCode; unfold can at w
+    have r1 : 2164260864 ≤ x := by omega
+    have r2 : x ≤ 2166358015 := by omega
+    have w1 : 2181038080 ≤ y := by omega
+    have w2 : y ≤ 2197815295 := by omega
+    steps [e, hx, hy, r1, r2, w1, w2]
+    refine ⟨by decide +kernel, ?_⟩
+    refine ih (x := x + 1) (y := y + 1) (by exact h15) (add_nat hx 1 (by simp; omega)) (add_nat hy 1 (by simp; omega)) ?_ (by omega) (by unfold can; omega) ?_
+    · show (c.reg 1 + 18446744073709551615).toNat = n; rw [UInt64.toNat_add, hn]; simp only [UInt64.reduceToNat]; omega
+    · intro c' l m z; refine go c' (fun i a b c' d => by rw [l i a b c' d]; simp [a, b, c', d]) ?_ (by omega)
       rw [m]; simp only
       rw [slice_other _ _ _ _ _ (by simp only [List.length_cons, List.length_nil]; omega), Nat.add_comm n 1, slice_append, slice_one, ← write_append]; rfl
 theorem copy_ok {n x y L c o f k} (h15 : c.reg 15 = place L) (hL : isPlace L) (hx : (c.reg 6).toNat = x) (hy : (c.reg 7).toNat = y) (hn : (c.reg 1).toNat = n) (r : can x n) (w : can y n) (d : y ≤ x ∨ x + n ≤ y ∨ y + n ≤ x)

@@ -97,7 +97,7 @@ namespace Carry
 open Code Base Asm Files
 variable {E : Env} {n : Nat} {old : List UInt8} {cmd : Cmd} {words : List _root_.Text} {Good : List Order → Prop} {Q : World → Prop}
 /-! ## The memory -/
-/-- **what run.S hands over**: the words with the number of the command at `INPUT`, their length in rsi; and at `V` the workspace, three addresses, and for `cp` the content of the first file, which is at `NEW` -/
+/-- **what the first piece hands over** (`Fresh`, CarryStart.lean): the words with the number of the command at `INPUT`, their length in rsi; and at `V` the workspace, three addresses, and for `cp` the content of the first file, which is at `NEW` -/
 structure Typed (E : Env) (n : Nat) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) (c : Cpu) : Prop where
   home : ∃ o, Home E old o c.mem
   count : E.count = n
@@ -122,7 +122,7 @@ def namesCode : List Ins := [.lea 6 5 8, .num 7 Rounds.NAMES, .adr 15 42, .jmp R
 def whichCode : List Ins := [.num 8 0, .cmpi 10 7, .jcc equal Rounds.ended, .cmpi 10 6, .jcc unequal 43, .num 10 0, .jmp 44]
 def newCode : List Ins := [.mov 1 14, .sub 1 6, .st 3 16 1, .num 7 Rounds.NEW, .adr 15 44, .jmp Rounds.copy]
 def mayCode : List Ins := [.st 3 104 10, .num 2 5, .mov 0 2, .adr 15 45, .ld 1 3 80, .jr 1]
-theorem at_prog : prog = callCode ++ prog.drop 8 := by decide +kernel
+theorem at_47 : behind 47 = callCode ++ (behind 47).drop 8 := by decide +kernel
 theorem at_41 : behind 41 = saidCode ++ (namesCode ++ (behind 41).drop 18) := by decide +kernel
 theorem at_42 : behind 42 = whichCode ++ (behind 42).drop 7 := by decide +kernel
 theorem at_43 : behind 43 = newCode ++ (behind 43).drop 6 := by decide +kernel
@@ -143,9 +143,9 @@ theorem may_ok {op : Op} {c : Cpu} {k o} (H : Home E op.data o c.mem) (h3 : c.re
 /-- **from the words to the operation**: it is the one that `wanted` says, or the end comes with the reason, and nothing was written -/
 theorem typed_ok (P : Follows E.prog Change.m) {c : Cpu} {k : Nat} (T : Typed E n old cmd words c) (range : n < 2 ^ 32)
     (bad : ∀ w, Ended E w → (w.cpu.reg 8 = 8 ∨ (w.cpu.reg 8 = 15 ∧ ∃ op, wanted old cmd words = .ok op) ∨ ∃ u, wanted old cmd words = .error u ∧ w.cpu.reg 8 = UInt64.ofNat u.code) → w.log = [] → Q w)
-    (g : ∀ op, wanted old cmd words = .ok op → Good [.flush]) (go : ∀ op c', wanted old cmd words = .ok op → Sent n op → Given E n op c'.mem → Leads E Good Q ⟨behind Rounds.begin, c', [.flush], false, k⟩) : Leads E Good Q ⟨prog, c, [], false, k + 1⟩ := by
+    (g : ∀ op, wanted old cmd words = .ok op → Good [.flush]) (go : ∀ op c', wanted old cmd words = .ok op → Sent n op → Given E n op c'.mem → Leads E Good Q ⟨behind Rounds.begin, c', [.flush], false, k⟩) : Leads E Good Q ⟨behind 47, c, [], false, k + 1⟩ := by
   obtain ⟨o0, H⟩ := T.home; have a := H.nano; have h6 := T.length; have sm := T.small; have line := T.line
-  rw [at_prog]; apply does; unfold callCode; steps [a]
+  rw [at_47]; apply does; unfold callCode; steps [a]
   refine .run (n := (lineIn cmd.byte words).length) (b := 41) (.inr rfl) (by simp) (by omega) (by simp; rfl) (by simpa using h6) (by simp; rfl) (by simp; rfl) (by simp; rfl) (by simp) fun c' R => ?_
   simp only [Rounds.INPUT, Rounds.OUTPUT] at R; rw [line] at R
   rw [at_41]; apply does; unfold saidCode
@@ -270,16 +270,16 @@ theorem Leads.after {Good' : List Order → Prop} {Q' : World → Prop} {pre : L
 def Meant (E : Env) (n : Nat) (old : List UInt8) (cmd : Cmd) (words : List _root_.Text) (os : List Order) : Prop := ∃ op, wanted old cmd words = .ok op ∧ change n E.disk op = .ok os
 /-- what may have been asked for until now: nothing; or a flush and then a beginning of these orders -/
 def Early (T : List Order → Prop) (l : List Order) : Prop := l = [] ∨ ∃ l', l = .flush :: l' ∧ Fine T l'
-/-- **The machine code does what is typed.** It begins with the typed words (`Typed`), on a workspace with the blocks `E.disk`. Whatever the system answers, and however many runs of the nano program are looked at:
+/-- **The machine code does what is typed.** It begins with the typed words where the first piece has put them (`Typed`), on a workspace with the blocks `E.disk`. Whatever the system answers, and however many runs of the nano program are looked at:
 - it asks for no write if the words are unclear; else for a flush, and then for the orders of `change` for the operation that `wanted` says, in their order;
 - if it ends with 0, the words mean an operation, and all of its orders are done; if with 1 to 6, nothing was written; if the words are unclear, it ends with the reason, or with 8 (too long for the nano program). -/
 theorem typed (hD : Full E.disk) (P : Follows E.prog Change.m) (range : n < 2 ^ 32) {c : Cpu} (T : Typed E n old cmd words c) (k : Nat) :
     Leads E (Early (Meant E n old cmd words)) (fun w => Ended E w ∧ (w.cpu.reg 8 = 0 → ∃ os, w.log = .flush :: os ∧ Meant E n old cmd words os) ∧ (w.cpu.reg 8 ≠ 0 → (w.cpu.reg 8).toNat ≤ 6 → w.log = [.flush]) ∧
-      ∀ u, wanted old cmd words = .error u → w.log = [] ∧ (w.cpu.reg 8 = UInt64.ofNat u.code ∨ w.cpu.reg 8 = 8)) ⟨prog, c, [], false, k⟩ := by
+      ∀ u, wanted old cmd words = .error u → w.log = [] ∧ (w.cpu.reg 8 = UInt64.ofNat u.code ∨ w.cpu.reg 8 = 8)) ⟨behind 47, c, [], false, k⟩ := by
   cases k with
   | zero =>
     obtain ⟨o0, H⟩ := T.home; have a := H.nano
-    rw [at_prog]; apply does; unfold callCode; steps [a]
+    rw [at_47]; apply does; unfold callCode; steps [a]
     exact .last (by simp)
   | succ k =>
     refine typed_ok P T range (fun w e r l => ⟨e, fun z => ?_, fun _ z => ?_, fun u hu => ⟨l, ?_⟩⟩) (fun op _ => .inr ⟨[], rfl, .inl rfl⟩) fun op c' hw s G => ?_
