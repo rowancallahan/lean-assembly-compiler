@@ -190,7 +190,7 @@ theorem modeC (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
     have k87 := (head_drop t _ 87 (by decide)).1 (C87.1 C0).2.2
     obtain ⟨r0, r1, r2, r3, r4⟩ := at_c L h0 (by decide) (by decide) k87
     have ip : 0 < i.toNat := Nat.pos_of_ne_zero (fun c => i0 (UInt64.toNat_inj.1 c))
-    have LQ := lq_pack L ip a1 a2
+    have LQ := lq_pack L ip (Nat.le_of_lt a1) a2
     rw [sA] at LQ
     have I := G f 1 z (i * 4294967296 + t147 t i) 0 (t147 t i + 1) (t26 o 6) A [] (.inr (.inr (.inl ⟨.inl rfl, LQ, rfl⟩))) z5 z14 (by omega) (by simp [rk]; omega)
     generalize t415 n t s 1 z (i * 4294967296 + t147 t i) 0 (t147 t i + 1) (t26 o 6) = q1 at *

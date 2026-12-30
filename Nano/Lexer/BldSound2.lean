@@ -111,7 +111,7 @@ theorem t406_eq (L : t.length < 16777216) (i : UInt64) : (t406 t i == 1) = isE (
 /-- the word `q` stands for the words `w` -/
 def Lq (t : Buf) (q : UInt64) (w : W) : Prop :=
   (q = 2 ∧ w = O) ∨ (q = 3 ∧ w = P) ∨ (q = 4 ∧ w = [30, 31]) ∨
-  (4 < q.toNat ∧ (q >>> 32).toNat < (q &&& 4294967295).toNat ∧ (q &&& 4294967295).toNat ≤ t.length ∧ w = slice t (q >>> 32).toNat (q &&& 4294967295).toNat)
+  (4 < q.toNat ∧ (q >>> 32).toNat ≤ (q &&& 4294967295).toNat ∧ (q &&& 4294967295).toNat ≤ t.length ∧ w = slice t (q >>> 32).toNat (q &&& 4294967295).toNat)
 
 theorem pack {u v : UInt64} (hu : u.toNat < 16777216) (hv : v.toNat < 16777216) : (u * 4294967296 + v) >>> 32 = u ∧ (u * 4294967296 + v) &&& 4294967295 = v ∧ (u * 4294967296 + v).toNat = u.toNat * 4294967296 + v.toNat := by
   have m : (u * 4294967296 + v).toNat = u.toNat * 4294967296 + v.toNat := by
@@ -120,7 +120,7 @@ theorem pack {u v : UInt64} (hu : u.toNat < 16777216) (hv : v.toNat < 16777216) 
   · rw [← UInt64.toNat_inj, UInt64.toNat_shiftRight, m]; simp [Nat.shiftRight_eq_div_pow]; omega
   · rw [← UInt64.toNat_inj, UInt64.toNat_and, m, show (4294967295 : UInt64).toNat = 2 ^ 32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
 
-theorem lq_pack {u v : UInt64} (L : t.length < 16777216) (hu : 0 < u.toNat) (huv : u.toNat < v.toNat) (hv : v.toNat ≤ t.length) : Lq t (u * 4294967296 + v) (slice t u.toNat v.toNat) := by
+theorem lq_pack {u v : UInt64} (L : t.length < 16777216) (hu : 0 < u.toNat) (huv : u.toNat ≤ v.toNat) (hv : v.toNat ≤ t.length) : Lq t (u * 4294967296 + v) (slice t u.toNat v.toNat) := by
   obtain ⟨p1, p2, p3⟩ := pack (u := u) (v := v) (by omega) (by omega)
   refine .inr (.inr (.inr ⟨by rw [p3]; omega, ?_, ?_, ?_⟩)) <;> simp only [p1, p2] <;> first | exact huv | exact hv
 
