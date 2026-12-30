@@ -380,7 +380,7 @@ theorem looksNum_eq {h i e l} (s : Str h i e l) (hh : h.length < 2 ^ 32) : looks
   have := readNum_eq s hh
   rw [looksNum, looksNumber]
   obtain ⟨n, hn, n40⟩ : ∃ n, 1099511627776 = n ∧ 2 ^ 32 ≤ n := ⟨_, rfl, by decide⟩
-  rw [hn]; simp only
+  rw [hn]
   cases hd : decimal l with
   | none => rw [hd] at this; rw [show (readNum h i e).got = 0 from this]; rfl
   | some p =>
