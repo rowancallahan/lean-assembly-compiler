@@ -1,264 +1,380 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Kept
-/-! # Commands and processes: each function of sandbox/sys.lean that runs after the start keeps the tables, the limits and the disks (`Good`). The start and the theorem over all rounds: Onward.lean -/
-namespace Sys
-open Sandbox (Space Rights)
-/-- places and lengths: numbers -/
-macro "num_" : tactic => `(tactic| (simp only [oUT, cEL, iNF, wRD, bLK, lIN, pRC, nEW, lIM, tAB, eND, aSK, mEM, Clear, ROW, PRC, UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_sub, UInt64.reduceToNat, Nat.reduceMod, Nat.reduceMul, Nat.reduceAdd, Nat.reducePow] at *; omega))
-theorem still_who' {i : UInt64} {a n : Nat} (c : a + n ≤ 0x1200070 ∨ 0x1200078 ≤ a) : Still (who i) a n := fun m m' h p => by
-  unfold who at *; rw [n8_same (m := m) fun j h1 h2 => h j (by unfold CEL at h1 h2; omega)]; exact p
-macro "st_" : tactic => `(tactic| first | exact still_any _ _ | (apply still_who'; first | decide | num_))
-def High (P : Mem → Prop) : Prop := ∀ m m' : Mem, (∀ i, (0x1200028 ≤ i) → m' i = m i) → P m → P m'
-theorem high_any : High Any := fun _ _ _ _ => trivial
-theorem high_who (i : UInt64) : High (who i) := fun m m' h p => by unfold who at *; rw [n8_same (m := m) fun j h1 h2 => h j (by unfold CEL at h1; omega)]; exact p
-section
-variable {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8} {P : Mem → Prop}
-/-- a phase that sees only the cells -/
-theorem plain {f a n : UInt64} (h : After o s (I E L D d P)) (q : High P) (hf : f.toNat < 4294967296) (hn : n.toNat ≤ 16777216) (hs : ∀ i, (shows f.toNat i).2 = 0) (he : starting f.toNat → Z) : After (nxt x f a n o) s (Good E Z L D d) :=
-  nxt_a h q hf hn (fun i _ _ _ _ => Or.inl (hs i)) he
-macro "plain_" h:term : tactic => `(tactic| exact plain $h (by first | exact high_any | exact high_who _) (by decide) (by first | decide | num_) (by intro i; rfl) (by first | assumption | (intro e; exact absurd e (by unfold starting; decide))))
-theorem ce_a {i v : UInt64} (h : After o s (I E L D d P)) (c : Clear ((cEL x + 8 * i).toNat % 4294967296) 8) (q : Still P ((cEL x + 8 * i).toNat % 4294967296) 8) : After (ce x i v o) s (I E L D d P) := pk_a h c q
-macro "ce_" h:term : term => `(ce_a $h (by num_) (by st_))
-macro "pk_" h:term : term => `(pk_a $h (by num_) (by st_))
-macro "cp_" h:term : term => `(cp_a $h (by num_) (by st_))
-macro "zer_" h:term : term => `(zer_a $h (by num_) (by st_))
-macro "run_" h:term : term => `(run_a (by decide) $h (by st_))
-theorem say_a {k a c : UInt64} (h : After o s (I E L D d Any)) : After (say x k a c o) s (I E L D d Any) := r8_a (run_ (pk_ (pk_ h)))
-theorem raw_a {a n c w : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (I E L D d (who w))) : After (raw x a n c o) s (I E L D d (who w)) := r8_a (run_ (cp_ (pk_ h)))
-theorem any {Q : Mem → Prop} (h : After o s (I E L D d Q)) : After o s (I E L D d Any) := weak h fun _ _ => trivial
-theorem prompt_a (h : After o s (I E L D d P)) : After (prompt x o) s (Good E Z L D d) := by unfold prompt; plain_ (r5_a (ce_ (say_a (any (clean_a h)))) (by st_))
-theorem bad_a {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Good E Z L D d) := by unfold bad; exact prompt_a (say_a (any h))
-theorem key_a {w : UInt64} (h : After o s (I E L D d (who w))) : After (key x o) s (Good E Z L D d) := by
-  unfold key; dsimp only; split
-  · split
-    · exact prompt_a (raw_a (by decide) (ce_ h))
-    · split
-      · exact halt_a h
-      · rename_i q; have q' : (g x 12).toNat ≤ 200 := by rw [UInt64.lt_iff_toNat_lt] at q; simp only [UInt64.reduceToNat] at q; omega
-        plain_ (run_ (cp_ (raw_a (by decide) (ce_ h))))
-  split
-  · plain_ (r5_a (ce_ (say_a (any h))) (by st_))
-  split
-  · rename_i q; simp only [Bool.and_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; have q' := q.2
-    plain_ (r5_a (ce_ (raw_a (by decide) (pk_ h))) (by st_))
-  · plain_ (r5_a h (by st_))
-theorem ask_a {n : UInt64} (hn : n.toNat ≤ 1000516) (h : After o s (I E L D d P)) : After (ask x n o) s (Good E Z L D d) := by unfold ask; plain_ (run_ (cp_ (ce_ (any h))))
-theorem ite_a {a b : List UInt8} {c : Prop} [Decidable c] {Q : State → Prop} (h : After a s Q) (k : After b s Q) : After (if c then a else b) s Q := by split <;> assumption
-theorem name_a {p : UInt64} (h : After o s (I E L D d P)) : After (name x p o) s (Good E Z L D d) := by
-  delta name; extract_lets e f t; refine ite_a (bad_a h) ?_
-  refine nxt_a (P := Any) (ce_ (ce_ (ce_ (pk_ (pk_ (any h)))))) high_any (by decide) (by decide) (fun i _ m _ _ => Or.inr ⟨?_, by num_, by num_⟩) (fun e => absurd e (by unfold starting; decide)); rfl
-theorem rights_a (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r.toNat ≤ 8 → w.toNat ≤ 8 → After o s (I E L D d Any) → After (rights n x p r w o) s (Good E Z L D d) := by
+import ParseTape
+import ParseSize
+/-! # A file never runs (for the draft spec/Shell.lean)
+Whatever is on the disks and whatever the tools give: each tool that runs is one of ours, and its name stands in the typed text, letter next to letter, if the quotes are left out. -/
+namespace Shell
+/-- a text without its quotes -/
+def noQuotes (t : Text) : Text := t.filter fun b => b ≠ 34 ∧ b ≠ 39
+/-- the letters of a word; and does it consist of letters alone? -/
+def lits (w : Word) : Text := noQuotes (w.filterMap fun | .lit b _ => some b | _ => none)
+def clean (w : Word) : Prop := ∀ p ∈ w, p = .quote ∨ ∃ b q, p = .lit b q
+theorem noQuotes_app (a b) : noQuotes (a ++ b) = noQuotes a ++ noQuotes b := List.filter_append ..
+theorem lits_app (a b) : lits (a ++ b) = lits a ++ lits b := by simp [lits, noQuotes]
+theorem infix_suffix {a b c : Text} (h : a <:+: b) (h' : b <:+ c) : a <:+: c := h.trans h'.isInfix
+theorem suffix_noQuotes {a b : Text} (h : a <:+ b) : noQuotes a <:+ noQuotes b := h.filter _
+/-- where the letters of a word come from: from the text that is still to be read, or from the open word and that text -/
+def From (W : Word) (w : Word) (t : Text) : Prop := lits W <:+: noQuotes t ∨ clean w ∧ lits W <:+: lits w ++ noQuotes t
+theorem from_later {W t t'} (h : From W [] t') (s : t' <:+ t) (w) : From W w t := by
+  rcases h with h | ⟨-, h⟩
+  · exact .inl (infix_suffix h (suffix_noQuotes s))
+  · exact .inl (infix_suffix (by simpa [lits, noQuotes] using h) (suffix_noQuotes s))
+theorem from_var {W w p t t'} (h : From W (w ++ [p]) t') (hp : p ≠ .quote ∧ ∀ b q, p ≠ .lit b q) (s : t' <:+ t) : From W w t := by
+  rcases h with h | ⟨h, -⟩
+  · exact .inl (infix_suffix h (suffix_noQuotes s))
+  · rcases h p (by simp) with q | ⟨b, q, e⟩; exact absurd q hp.1; exact absurd e (hp.2 b q)
+theorem from_lit {W w b q t} (h : From W (w ++ [.lit b q]) t) : From W w (b :: t) := by
+  rcases h with h | ⟨h, k⟩
+  · exact .inl (infix_suffix h (suffix_noQuotes (List.suffix_cons b t)))
+  · refine .inr ⟨fun p hp => h p (by simp [hp]), ?_⟩
+    rw [lits_app, List.append_assoc] at k; rw [show b :: t = [b] ++ t from rfl, noQuotes_app]; exact k
+theorem from_quote {W w b t} (h : From W (w ++ [.quote]) t) (hb : b = 34 ∨ b = 39) : From W w (b :: t) := by
+  have e : noQuotes (b :: t) = noQuotes t := by rcases hb with rfl | rfl <;> rfl
+  rcases h with h | ⟨h, k⟩
+  · exact .inl (e ▸ h)
+  · refine .inr ⟨fun p hp => h p (by simp [hp]), ?_⟩
+    rw [lits_app] at k; rw [e]; simpa [lits, noQuotes] using k
+theorem from_end {W w b t} (h : From W w t) (hb : b = 34 ∨ b = 39) : From W w (b :: t) := by
+  have e : noQuotes (b :: t) = noQuotes t := by rcases hb with rfl | rfl <;> rfl
+  unfold From; rw [e]; exact h
+theorem quote_chars : ∀ b : UInt8, (Char.ofNat b.toNat = '\'' → b = 39) ∧ (Char.ofNat b.toNat = '"' → b = 34) := by
+  have : ∀ k : Fin 256, (Char.ofNat (UInt8.ofFin k).toNat = '\'' → UInt8.ofFin k = 39) ∧ (Char.ofNat (UInt8.ofFin k).toNat = '"' → UInt8.ofFin k = 34) := by decide +kernel
+  exact fun b => this b.toFin
+/-- each word that is letters alone stands in the text -/
+theorem lex_from (n : Nat) : ∀ (m : Mode) (w : Option Word) (t : Text) (ts : List Tok), lex n m w t = .ok ts → ∀ W, .word W ∈ ts → clean W → From W (w.getD []) t := by
   induction n with
-  | zero => intro p r w o _ _ h; unfold rights; exact bad_a h
+  | zero => intro m w t ts h; simp [lex, said] at h
   | succ n ih =>
-    intro p r w o hr hw h; unfold rights; dsimp only; split
-    · have key : ∀ (k t : UInt64), k.toNat ≤ 8 → ¬ (k = 8) → t = 0 ∨ t = 128 → ∀ {z b : UInt64}, After (pk x (nEW x + 16 + t + 16 * k + 8) z (pk x (nEW x + 16 + t + 16 * k) b o)) s (I E L D d Any) := by
-        intro k t hk hk8 ht z b; have : k.toNat ≠ 8 := fun e => hk8 (UInt64.toNat_inj.1 e)
-        rcases ht with e | e <;> subst e <;> exact pk_ (pk_ (any h))
-      have up : ∀ (k : UInt64), k.toNat ≤ 8 → ¬ (k = 8) → (k + 1).toNat ≤ 8 := by
-        intro k hk hk8; have : k.toNat ≠ 8 := fun e => hk8 (UInt64.toNat_inj.1 e); num_
-      split
-      · rename_i e; split
-        · exact bad_a h
-        · rename_i q; simp only [Bool.or_eq_true, beq_iff_eq, not_or] at q; exact ih _ _ _ _ (up r hr q.2) hw (key r 0 hr q.2 (Or.inl rfl))
-      · rename_i e; split
-        · exact bad_a h
-        · rename_i q; simp only [Bool.or_eq_true, beq_iff_eq, not_or] at q; exact ih _ _ _ _ hr (up w hw q.2) (key w 128 hw q.2 (Or.inr rfl))
-    · exact name_a (pk_ (pk_ (any h)))
-theorem line_a (h : After o s (I E L D d P)) : After (line x o) s (Good E Z L D d) := by
-  unfold line; split
-  · exact halt_a h
-  · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; have q' := q.2
-    plain_ (r4_a (ce_ (cp_ (zer_ (zer_ (any h))))) (by st_))
-theorem fat_a (h1 : (g x 1).toNat ≤ 16777216) (h : After o s (I E L D d P)) : After (fat x o) s (Good E Z L D d) := by
-  unfold fat; dsimp only; split
-  · exact bad_a h
-  split
-  · split
-    · exact bad_a h
-    · plain_ (r4_a (ce_ (any h)) (by st_))
-  split
-  · exact bad_a h
-  · exact plain (any h) high_any (by decide) h1 (by intro i; rfl) (fun e => absurd e (by unfold starting; decide))
-theorem more_a (h : After o s (I E L D d P)) : After (more x o) s (Good E Z L D d) := by
-  unfold more; dsimp only; split
-  · exact halt_a h
-  · rename_i q; have q' : (g x 20).toNat ≤ 1000000 := by rw [UInt64.lt_iff_toNat_lt] at q; simp only [UInt64.reduceToNat] at q; omega
-    exact ask_a (by num_) (cp_ (pk_ (any h)))
-/-- the places of process `i` -/
-theorem at_row {i : UInt64} (hi : i.toNat ≤ 3) : (pRC x i + 1024).toNat = ROW i.toNat := by num_
-theorem go_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (who i))) : After (go x i o) s (Good E Z L D d) := by
-  have h1 : After (rcd x 9 (pRC x i) (tAB x i) 0 o) s (I E L D d (who i)) := by
-    refine after_rcd h fun t u ⟨v, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
-    have e1 : (pRC x i).toNat % 4294967296 = PRC i.toNat := by num_
-    have e2 : (tAB x i).toNat % 4294967296 = TAB i.toNat := by unfold TAB; num_
-    rw [e1, e2] at g3; have z := g3 i.toNat (by omega) rfl (hE _ v.more _ (by omega))
-    have k : ∀ j, Kept j → u.mem j = t.mem j := fun j hj => z j (by unfold Kept Extra at hj; unfold PRC; omega) (by unfold Kept Extra at hj; unfold MEM; omega)
-    exact ⟨inv_of v g1 k, by unfold who at *; rw [n8_same (m := t.mem) fun j h1 h2 => k j (by unfold Kept; unfold CEL at h1 h2; omega)]; exact p⟩
-  unfold go; refine nxt_a h1 (high_who i) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
-  have e' : j = i.toNat := e.symm.trans p
-  refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC i.toNat + 832, 464) = _; congr 1; num_
-theorem reg_a {i r v w : UInt64} (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : After o s (I E L D d (who w))) : After (reg x i r v o) s (I E L D d (who w)) := pk_ h
-theorem reg_a' {i r v : UInt64} (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : After o s (I E L D d Any)) : After (reg x i r v o) s (I E L D d Any) := pk_ h
-theorem begin_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {i n : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d Any)) : After (begin' x i n o) s (Good E Z L D d) := by
-  unfold begin'; refine go_a hE hi (who_a (P := Any) hi ?_)
-  refine reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) (reg_a' hi (by decide) ?_)))))))
-  have h1 : After (cp x (pRC x i + 1024) (mEM x i + 0x1FF100) 272 (cp x (eND x) (mEM x i + 0x1FF000) 64 o)) s (I E L D d Any) := cp_ (cp_ h)
-  have h2 : After (zer x (pRC x i) 1024 (cp x (pRC x i + 1024) (mEM x i + 0x1FF100) 272 (cp x (eND x) (mEM x i + 0x1FF000) 64 o))) s (I E L D d Any) := zer_ h1
-  exact pk_ h2
-theorem file_a (n : Nat) : ∀ (p q j a e : UInt64) (o : List UInt8), 0x2000000 ≤ a.toNat → e.toNat ≤ 0x2100000 → After o s (I E L D d Any) → After (file n x p q j a e o) s (I E L D d Any) := by
+    intro m w t ts h W hW cW
+    have fl : ∀ t, .word W ∈ flush w → From W (w.getD []) t := by
+      intro t h; cases w with
+      | none => simp [flush] at h
+      | some v => simp [flush] at h; subst h; exact .inr ⟨cW, (List.prefix_append _ _).isInfix⟩
+    cases t with
+    | nil => cases m with
+             | plain => simp only [lex, Res.ok.injEq] at h; subst h; exact fl _ hW
+             | _ => simp [lex] at h
+    | cons b t =>
+      have tl : t.tail <:+ b :: t := (List.tail_suffix t).trans (List.suffix_cons b t)
+      have op : ∀ (o : List Tok) (t' : Text), t' <:+ b :: t → (∀ W, .word W ∉ o) → (lex n .plain none t' >>= fun r => Res.ok (flush w ++ o ++ r)) = .ok ts → From W (w.getD []) (b :: t) := by
+        intro o t' s ho h
+        cases e : lex n .plain none t' with
+        | ok r =>
+          rw [e] at h; have h : flush w ++ o ++ r = ts := Res.ok.inj h
+          subst h; rcases List.mem_append.1 hW with q | q
+          · rcases List.mem_append.1 q with q | q; exact fl _ q; exact absurd q (ho W)
+          · exact from_later (ih .plain none t' r e W q cW) s _
+        | more => rw [e] at h; cases h
+        | no _ => rw [e] at h; cases h
+      cases m with
+      | single =>
+        rw [lex] at h; split at h
+        · rename_i q; exact from_end (ih _ _ _ _ h W hW cW) (.inr q)
+        · exact from_lit (ih _ _ _ _ h W hW cW)
+      | double =>
+        rw [lex] at h; dsimp only at h; split at h
+        · rename_i q; exact from_end (ih _ _ _ _ h W hW cW) (.inl ((quote_chars b).2 q))
+        split at h; · cases h
+        split at h
+        · split at h
+          · exact from_var (ih _ _ _ _ h W hW cW) (by simp) tl
+          · generalize hu : (if t.head? = some 123 then t.tail else t) = u at h
+            have su : u <:+ b :: t := by subst hu; split; exact tl; exact List.suffix_cons b t
+            generalize u.takeWhile letter = x at h
+            split at h; · cases h
+            split at h; · cases h
+            have sd := (List.drop_suffix x.length u).trans su
+            refine from_var (ih _ _ _ _ h W hW cW) (by simp) ?_
+            split; exact (List.tail_suffix _).trans sd; exact sd
+        · exact from_lit (ih _ _ _ _ h W hW cW)
+      | plain =>
+        rw [lex] at h; dsimp only at h
+        split at h; · exact op [] t (List.suffix_cons b t) (by simp) h
+        split at h; · exact op [.line] t (List.suffix_cons b t) (by simp) h
+        split at h; · exact op [.semi] t (List.suffix_cons b t) (by simp) h
+        split at h
+        · split at h; exact op [.or] _ tl (by simp) h; exact op [.pipe] t (List.suffix_cons b t) (by simp) h
+        split at h
+        · split at h; exact op [.and] _ tl (by simp) h; cases h
+        split at h
+        · split at h; cases h; split at h; cases h; exact op [.less] t (List.suffix_cons b t) (by simp) h
+        split at h; · rename_i q; exact from_quote (ih _ _ _ _ h W hW cW) (.inr ((quote_chars b).1 q))
+        split at h; · rename_i q; exact from_quote (ih _ _ _ _ h W hW cW) (.inl ((quote_chars b).2 q))
+        split at h; · exact from_lit (ih _ _ _ _ h W hW cW)
+        split at h <;> cases h
+/-! ## The names of the tools are words of the text -/
+open Parse (ok_bind isWord_cons)
+theorem tail_in {ts : List Tok} {a} (h : a ∈ ts.tail) : a ∈ ts := List.mem_of_mem_tail h
+theorem lines_in {ts : List Tok} {a} (h : a ∈ lines ts) : a ∈ ts := (List.dropWhile_sublist _).mem h
+theorem want_in {s ts r a} (h : want s ts = .ok r) (ha : a ∈ r) : a ∈ ts := by
+  rw [want] at h; split at h; cases h; split at h; cases h; exact tail_in ha; cases h
+theorem simple_in (n : Nat) : ∀ (ts : List Tok) (c d : Simple) (r : List Tok), ts.length ≤ n → simple c ts = .ok (d, r) → (∀ w ∈ d.words, w ∈ c.words ∨ .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts := by
   induction n with
-  | zero => intro p q j a e o _ _ h; unfold file; exact h
+  | zero => intro ts c d r hn h
+            have : ts = [] := List.eq_nil_of_length_eq_zero (by omega)
+            subst this; rw [simple] at h; split at h; cases h; cases h; exact ⟨fun w hw => .inl hw, fun a ha => ha⟩; all_goals (intros; contradiction)
   | succ n ih =>
-    intro p q j a e o ha he h; unfold file; split
-    · rename_i c; have c' := UInt64.lt_iff_toNat_lt.1 c; split
-      · exact ih _ _ _ _ _ _ ha he h
-      · refine ih _ _ _ _ _ _ (by num_) he (cp_a (r4_a h (by st_)) ?_ (still_any _ _))
-        have : (if e - a < 512 then e - a else (512 : UInt64)).toNat ≤ 512 := by
-          split
-          · rename_i q; have := UInt64.lt_iff_toNat_lt.1 q; simp only [UInt64.reduceToNat] at this; omega
-          · decide
-        unfold Clear; omega
-    · exact h
-theorem program_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h : After o s (I E L D d P)) : After (program x o) s (Good E Z L D d) := by
-  unfold program; split
-  · exact halt_a h
-  · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_a hE (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (any h))))))
-theorem answer_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (answer x r o) s (Good E Z L D d) := by unfold answer; exact go_a hE h14 (reg_a h14 (by decide) h)
-theorem told_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (told x o) s (Good E Z L D d) := by unfold told; exact go_a hE h14 (cp_ h)
-theorem over_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (over x r o) s (Good E Z L D d) := by
-  unfold over; dsimp only; split
-  · split
-    · exact prompt_a h
-    · exact prompt_a (say_a (any h))
-  · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
-    have hi : (g x 14 - 1).toNat ≤ 3 := by num_
-    exact go_a hE hi (who_a hi (reg_a' hi (by decide) (reg_a' hi (by decide) (any h))))
-/-- where `spot` says yes, it is in the memory of process `i` -/
-theorem spot_in {i a n w : UInt64} (hi : i.toNat ≤ 3) (h : spot x i a n w ≠ 0) : (0x2000000 ≤ (spot x i a n w).toNat) ∧ ((spot x i a n w).toNat + n.toNat ≤ 0x12000000) := by
-  have l : ∀ (p z : UInt64), (lies x a n p z == 1) = true → (p.toNat ≤ a.toNat) ∧ (a.toNat + n.toNat ≤ p.toNat + z.toNat) := by
-    intro p z e; unfold lies at e; split at e
-    · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq] at c; obtain ⟨⟨c1, c2⟩, c3⟩ := c
-      have d1 := UInt64.le_iff_toNat_le.1 c1; have d2 := UInt64.le_iff_toNat_le.1 c2; have d3 := UInt64.le_iff_toNat_le.1 c3
-      rw [UInt64.toNat_sub_of_le _ _ c2] at d3; rw [UInt64.toNat_sub_of_le _ _ c1] at d2 d3; omega
-    · simp at e
-  unfold spot at h ⊢; split
-  · rename_i c; have := l _ _ c; num_
-  split
-  · rename_i c; have := l _ _ c; num_
-  split
-  · rename_i c1 c2 c; rw [if_neg c1, if_neg c2, if_pos c] at h; exact absurd rfl h
-  split
-  · rename_i c; have := l _ _ c; num_
-  split
-  · rename_i c; have := l _ _ c; num_
-  · rename_i c1 c2 c3 c4 c5; rw [if_neg c1, if_neg c2, if_neg c3, if_neg c4, if_neg c5] at h; exact absurd rfl h
-theorem store_a {b : UInt64} (hd : (g x 9).toNat = d) (hb : Sandbox.may L.write b.toNat) (h : After o s (I E L D d P)) (q : Still P (CEL + 24) 8) : After (store x b o) s (I E L D d P) := by
-  refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey] at g; obtain ⟨g1, g2, g3⟩ := g
-  have k := inv_of (u := { u with disk := t.disk }) i rfl fun j hj => g1 j (by unfold Kept Extra at hj; unfold CEL; omega)
-  refine ⟨⟨k.limit, k.rows, k.who, k.long, k.ours, k.more, k.last, fun e c he => ?_⟩, q _ _ g1 p⟩
-  rw [g3 e c ?_]; exact i.disk e c he
-  rcases he with q | q
-  · left; rw [hd]; exact q
-  · right; intro e; apply q; rw [e]; have : b.toNat % 4294967296 + 4294967296 * ((b >>> 32).toNat % 4294967296) = b.toNat := by
-      rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := b.toNat_lt; omega
-    simp only [UInt64.toNat_shiftRight] at this ⊢; first | (rw [this]; exact hb) | (simp only [UInt64.reduceToNat, Nat.reduceMod] at this ⊢; rw [this]; exact hb)
-theorem fetch_a {b : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) (q' : Still P (CEL + 24) 8) : After (fetch x b o) s (I E L D d P) := r15_a h q q'
-theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (asks x o) s (Good E Z L D d) := by
-  unfold asks; dsimp only; split
-  · exact over_a hE h14 h
-  split
-  · split
-    · rename_i c; simp only [Bool.and_eq_true, bne_iff_ne] at c; have p := spot_in h14 c.1; simp only [UInt64.reduceToNat] at p
-      exact told_a hE h14 (cp_a (fetch_a h (by st_) (by st_)) (by unfold Clear; simp only [UInt64.reduceToNat, Nat.reduceMod]; omega) (still_who' (by omega)))
-    · exact answer_a hE h14 h
-  split
-  · split
-    · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c
-      exact told_a hE h14 (store_a hd (Sandbox.may_part _ _ _ hr.2 (may_of 9 _ _ _ _ c.2)) (cp_ h) (by st_))
-    · exact answer_a hE h14 h
-  split
-  · split
-    · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq] at c; exact answer_a hE h14 (raw_a (by simpa using UInt64.le_iff_toNat_le.1 c.2) h)
-    · exact answer_a hE h14 h
-  split
-  · split
-    · refine nxt_a (P := who (g x 14)) (cp_ h) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
-      have e' : j = (g x 14).toNat := e.symm.trans p
-      refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 768) = _; congr 1; num_
-    · exact answer_a hE h14 h
-  split
-  · split
-    · exact answer_a hE h14 h
-    · exact told_a hE h14 (r14_a h (by st_))
-  · exact answer_a hE h14 h
-theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (left x o) s (Good E Z L D d) := by
-  have q : After (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) s (I E L D d (who (g x 14))) := by
-    split
-    · exact ce_ (ce_ h)
-    · exact h
-  unfold left; dsimp only; split
-  · exact halt_a h
-  split
-  · exact go_a hE h14 h
-  split
-  · unfold say; exact over_a hE h14 (r8_a (run_ (pk_ (pk_ h))))
-  split
-  · apply bad_a (P := who (g x 14)); split
-    · exact q
-    · exact r10_a q
-  split
-  · plain_ (r12_a (r10_a q) (by st_))
-  split
-  · refine nxt_a (P := who (g x 14)) (r12_a (ce_ q) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
-    have e' : j = (g x 14).toNat := e.symm.trans p
-    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 464) = _; congr 1; num_
-  · exact asks_a hE h14 hd hr q
-theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (resume x o) s (Good E Z L D d) := by
-  unfold resume; split
-  · exact bad_a h
-  · exact go_a hE h14 h
-/-! ## Where a table comes in -/
-theorem table_look (x : List UInt8) (p q r t : UInt64) (hq : q.toNat = p.toNat + 8) (hr : r.toNat = p.toNat + 16) (ht : t.toNat = p.toNat + 144) (hp : p.toNat ≤ 4096) (h1 : (l8 x p).toNat ≤ 8) (h2 : (l8 x q).toNat ≤ 8) :
-    ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by
-  have e1 := l8_look x p (by omega); have e2 := l8_look x q (by omega); rw [hq] at e2
-  refine ⟨?_, by unfold Few; omega⟩; unfold table; rw [spaces_look _ x r (by omega), spaces_look _ x t (by omega), e1, e2, hr, ht]
-theorem from_input {m : Mem} {x : List UInt8} {a b : Nat} (h : ∀ j, j < 272 → m (a + j) = look x (b + j)) (f : Few (look x) b) : (table m a = table (look x) b) ∧ (Few m a) := by
-  obtain ⟨e, g⟩ := table_congr (m := look x) (m' := m) (a := b) (a' := a) (fun i hi => (h i hi).symm) f; exact ⟨e.symm, g⟩
-theorem within_trans {a b c : Rights} (h : a.within b) (k : b.within c) : a.within c := ⟨Sandbox.part_trans _ _ _ h.1 k.1, Sandbox.part_trans _ _ _ h.2 k.2⟩
-theorem child_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L)
-    (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : After (child x o) s (Good E Z L D d) := by
-  delta child; extract_lets i c n p q; split
-  · rename_i e; simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq] at e; obtain ⟨⟨⟨⟨⟨⟨⟨⟨e0, e1⟩, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩ := e
-    have hi : i.toNat < 3 := UInt64.lt_iff_toNat_lt.1 e0; have n3 := UInt64.le_iff_toNat_le.1 e3; have n4 := UInt64.le_iff_toNat_le.1 e4; have n5 := UInt64.le_iff_toNat_le.1 e5; have n6 := UInt64.le_iff_toNat_le.1 e6
-    simp only [UInt64.reduceToNat] at n3 n4 n5 n6
-    have w1 := (part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by omega) (by omega)).1 e7; have w2 := (part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by omega) (by omega)).1 e8
-    obtain ⟨t1, t2⟩ := table_look x 1008 1016 1024 1152 rfl rfl rfl (by decide) n5 n6
-    have hw : (table (look x) 1008).within L := by have : (wanted x).within L := within_trans (b := rights' x) ⟨w1, w2⟩ hr; unfold wanted at this; rw [t1] at this; exact this
-    have i1 : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
-    have z : ∀ a n : Nat, 0x2000000 ≤ a → Still (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))) a n := by
-      intro a n ha m m' hm ⟨p1, p2⟩; refine ⟨still_who' (Or.inr (by omega)) m m' hm p1, fun j hj => ?_⟩; rw [hm _ (Or.inl (by unfold PRC; omega))]; exact p2 j hj
-    have m1 : (mEM x (i + 1)).toNat = 0x2000000 + (i.toNat + 1) * 0x4000000 := by unfold mEM; rw [UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
-    have m2 : (mEM x (i + 1) + 0x200000).toNat = 0x2200000 + (i.toNat + 1) * 0x4000000 := by rw [UInt64.toNat_add, m1]; simp only [UInt64.reduceToNat]; omega
-    have a1 : (pRC x i + 1328).toNat % 4294967296 = PRC i.toNat + 1328 := by unfold pRC PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
-    refine begin_a hE (by omega) (row_a (i.toNat + 1) (by omega) ?_ (cp_a (cp_a (zer_a h ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_ (z _ _ ?_)) ?_)
-    · unfold pRC ROW PRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul, i1]; simp only [UInt64.reduceToNat]; omega
-    · rw [m1]; simp only [UInt64.reduceToNat]; unfold Clear; omega
-    · rw [m1]; omega
-    · rw [m1]; unfold Clear; omega
-    · rw [m1]; omega
-    · rw [m2]; unfold Clear; omega
-    · rw [m2]; omega
-    · intro m hm; rw [a1]; obtain ⟨f1, f2⟩ := from_input hm.2 t2; exact ⟨f2, by rw [f1]; exact hw⟩
-  · exact answer_a hE h14 (weak h fun _ q => q.1)
-theorem grant_a (hn : ((l8 x 784).toNat ≤ 8) ∧ ((l8 x 792).toNat ≤ 8)) (hl : limit x = L) (h : After o s (I E L D d (fun m => ∀ j, j < 272 → m (NEW + j) = look x (512 + j)))) : After (grant x o) s (Good E Z L D d) := by
-  rw [grants x o hn.1 hn.2]; split
-  · rename_i e; obtain ⟨e1, e2, e3⟩ := e; have n1 := UInt64.le_iff_toNat_le.1 e1; have n2 := UInt64.le_iff_toNat_le.1 e2; simp only [UInt64.reduceToNat] at n1 n2
-    obtain ⟨t1, t2⟩ := table_look x 512 520 528 656 rfl rfl rfl (by decide) n1 n2
-    refine ask_a (by decide) (row_a 0 (by omega) (show (pRC x 0 + 1024).toNat = ROW 0 from rfl) h fun m hm => ?_)
-    have a1 : (nEW x).toNat % 4294967296 = NEW := rfl
-    rw [a1]; obtain ⟨f1, f2⟩ := from_input hm t2; refine ⟨f2, ?_⟩; rw [f1]; rw [hl] at e3; unfold typed at e3; rw [t1] at e3; exact e3
-  · exact bad_a h
-end
-end Sys
+    intro ts c d r hn h
+    have stop : (if c.words = [] then said "a tool is wanted" else Res.ok (c, ts)) = .ok (d, r) → (∀ w ∈ d.words, w ∈ c.words ∨ .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts := by
+      intro h; split at h; cases h; cases h; exact ⟨fun w hw => .inl hw, fun a ha => ha⟩
+    cases ts with
+    | nil => exact stop (by simpa [simple] using h)
+    | cons a ts =>
+      cases a with
+      | word x =>
+        rw [simple] at h
+        obtain ⟨I, J⟩ := ih ts { c with words := c.words ++ [x] } d r (by simpa using hn) h
+        refine ⟨fun w hw => ?_, fun a ha => by simp [J a ha]⟩
+        rcases I w hw with q | q
+        · rcases List.mem_append.1 q with q | q; exact .inl q; rw [List.mem_singleton.1 q]; exact .inr (by simp)
+        · exact .inr (by simp [q])
+      | less =>
+        cases ts with
+        | nil => cases h
+        | cons a ts =>
+          cases a with
+          | word x =>
+            rw [simple] at h; split at h; cases h
+            obtain ⟨I, J⟩ := ih ts { c with file := some x } d r (by simp at hn; omega) h
+            exact ⟨fun w hw => (I w hw).imp id fun q => by simp [q], fun a ha => by simp [J a ha]⟩
+          | _ => cases h
+      | _ => exact stop (by simpa [simple] using h)
+theorem list_in (n : Nat) :
+    (∀ ts l r, pipeline n ts = .ok (l, r) → (∀ w ∈ (Cmd.pipe l).tools, .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts) ∧
+    (∀ ts c r, command n ts = .ok (c, r) → (∀ w ∈ c.tools, .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts) ∧
+    (∀ ts c r, branch n ts = .ok (c, r) → (∀ w ∈ c.tools, .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts) ∧
+    (∀ ts a c r, chain n a ts = .ok (c, r) → (∀ w ∈ c.tools, w ∈ a.tools ∨ .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts) ∧
+    (∀ ts c r, list n ts = .ok (c, r) → (∀ w ∈ c.tools, .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts) := by
+  induction n with
+  | zero => exact ⟨fun _ _ _ h => (by cases h), fun ts _ _ h => (by cases ts <;> cases h), fun _ _ _ h => (by cases h), fun _ _ _ _ h => (by cases h), fun _ _ _ h => (by cases h)⟩
+  | succ n ih =>
+    obtain ⟨i0, i1, i2, i3, i4⟩ := ih
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro ts l r h
+      rw [pipeline] at h; obtain ⟨⟨d, r1⟩, h1, h⟩ := ok_bind h; dsimp only at h
+      obtain ⟨I, J⟩ := simple_in _ ts _ d r1 (Nat.le_refl _) h1
+      have hd : ∀ w, d.words.head? = some w → .word w ∈ ts := fun w hw => (I w (List.mem_of_mem_head? hw)).resolve_left (by simp)
+      split at h
+      · split at h; cases h
+        obtain ⟨⟨l1, r2⟩, h2, h⟩ := ok_bind h; cases h
+        obtain ⟨A, B⟩ := i0 _ _ _ h2
+        refine ⟨fun w hw => ?_, fun a ha => J a (tail_in (lines_in (B a ha)))⟩
+        obtain ⟨c, hc, e⟩ := List.mem_filterMap.1 hw
+        rcases List.mem_cons.1 hc with rfl | hc
+        · exact hd w e
+        · exact J _ (tail_in (lines_in (A w (List.mem_filterMap.2 ⟨c, hc, e⟩))))
+      · cases h; refine ⟨fun w hw => ?_, J⟩
+        obtain ⟨c, hc, e⟩ := List.mem_filterMap.1 hw; rw [List.mem_singleton.1 hc] at e; exact hd w e
+    · intro ts c r h
+      cases ts with
+      | nil => cases h
+      | cons a ts =>
+        rw [command.eq_def] at h; dsimp only at h
+        have pl : (pipeline n (a :: ts) >>= fun x => Res.ok (Cmd.pipe x.1, x.2)) = .ok (c, r) → (∀ w ∈ c.tools, .word w ∈ a :: ts) ∧ ∀ x ∈ r, x ∈ a :: ts := by
+          intro h; obtain ⟨⟨l, r1⟩, h1, h⟩ := ok_bind h; cases h; exact i0 _ _ _ h1
+        have tl : ∀ {x}, x ∈ (a :: ts).tail → x ∈ a :: ts := tail_in
+        split at h
+        · obtain ⟨A, B⟩ := i2 _ _ _ h; exact ⟨fun w hw => tail_in (A w hw), fun x hx => tail_in (B x hx)⟩
+        split at h
+        · revert tl h; generalize (a :: ts).tail = u; intro tl h
+          split at h
+          · rename_i x t
+            split at h
+            · rename_i xs qb
+              split at h; cases h
+              obtain ⟨t3, h3, h⟩ := ok_bind h
+              split at h; cases h
+              split at h; cases h
+              obtain ⟨t4, h4, h⟩ := ok_bind h
+              obtain ⟨⟨b, t5⟩, h5, h⟩ := ok_bind h
+              obtain ⟨t6, h6, h⟩ := ok_bind h
+              have h := Res.ok.inj h
+              obtain ⟨A, B⟩ := i4 _ _ _ h5
+              have up : ∀ x, x ∈ t4 → x ∈ a :: ts := fun x hx => tl (List.mem_cons_of_mem _ (want_in h3 (List.mem_of_mem_drop (tail_in (lines_in (want_in h4 hx))))))
+              have e1 : c.tools = b.tools := (congrArg (Cmd.tools ∘ Prod.fst) h).symm
+              have e2 : r = t6 := (congrArg Prod.snd h).symm
+              rw [e1, e2]; exact ⟨fun w hw => up _ (A w hw), fun x hx => up x (B x (want_in h6 hx))⟩
+            · cases h
+          · cases h
+          · cases h
+        split at h; cases h
+        split at h; cases h
+        split at h
+        · rename_i w u e; cases e
+          split at h
+          · split at h; cases h
+            split at h
+            · cases h
+            · cases h
+            · cases h
+            · cases h; exact ⟨fun w hw => (by cases hw), fun x hx => List.mem_cons_of_mem _ hx⟩
+          · exact pl h
+        · exact pl h
+    · intro ts c r h
+      rw [branch] at h
+      obtain ⟨⟨c1, t1⟩, h1, h⟩ := ok_bind h; obtain ⟨t2, h2, h⟩ := ok_bind h; obtain ⟨⟨a, t3⟩, h3, h⟩ := ok_bind h
+      obtain ⟨A1, B1⟩ := i4 _ _ _ h1; obtain ⟨A3, B3⟩ := i4 _ _ _ h3
+      have u2 : ∀ x ∈ t2, x ∈ ts := fun x hx => B1 x (want_in h2 hx)
+      have u3 : ∀ x ∈ t3, x ∈ ts := fun x hx => u2 x (B3 x hx)
+      have three : ∀ b : Cmd, (∀ w ∈ b.tools, .word w ∈ ts) → ∀ w ∈ (Cmd.cond c1 a b).tools, .word w ∈ ts := by
+        intro b hb w hw; simp only [Cmd.tools, List.mem_append] at hw; rcases hw with (q | q) | q; exact A1 w q; exact u2 _ (A3 w q); exact hb w q
+      dsimp only at h
+      split at h
+      · obtain ⟨⟨b, t4⟩, h4, h⟩ := ok_bind h; cases h
+        obtain ⟨A, B⟩ := i2 _ _ _ h4
+        exact ⟨three b fun w hw => u3 _ (tail_in (A w hw)), fun x hx => u3 x (tail_in (B x hx))⟩
+      split at h
+      · obtain ⟨⟨b, t4⟩, h4, h⟩ := ok_bind h; obtain ⟨t5, h5, h⟩ := ok_bind h; cases h
+        obtain ⟨A, B⟩ := i4 _ _ _ h4
+        exact ⟨three b fun w hw => u3 _ (tail_in (A w hw)), fun x hx => u3 x (tail_in (B x (want_in h5 hx)))⟩
+      · obtain ⟨t5, h5, h⟩ := ok_bind h; cases h
+        exact ⟨three .nothing (fun w hw => by cases hw), fun x hx => u3 x (want_in h5 hx)⟩
+    · intro ts a c r h
+      have two : ∀ (x : Tok) (u : List Tok) (F : Cmd → Cmd → Cmd), ts = x :: u → (∀ b, (F a b).tools = a.tools ++ b.tools) → (command n (lines u) >>= fun y => chain n (F a y.1) y.2) = .ok (c, r) → (∀ w ∈ c.tools, w ∈ a.tools ∨ .word w ∈ ts) ∧ ∀ a ∈ r, a ∈ ts := by
+        intro x u F e hF h; obtain ⟨⟨b, t1⟩, h1, h⟩ := ok_bind h
+        obtain ⟨A, B⟩ := i1 _ _ _ h1; obtain ⟨A', B'⟩ := i3 _ _ _ _ h; subst e
+        have up : ∀ y ∈ t1, y ∈ x :: u := fun y hy => List.mem_cons_of_mem _ (lines_in (B y hy))
+        refine ⟨fun w hw => ?_, fun y hy => up y (B' y hy)⟩
+        rcases A' w hw with q | q
+        · rw [hF] at q; exact (List.mem_append.1 q).imp id fun q => List.mem_cons_of_mem _ (lines_in (A w q))
+        · exact .inr (up _ q)
+      cases ts with
+      | nil => cases h; exact ⟨fun w hw => .inl hw, fun a ha => ha⟩
+      | cons x ts =>
+        cases x with
+        | and => exact two _ ts .and rfl (fun b => rfl) h
+        | or => exact two _ ts .or rfl (fun b => rfl) h
+        | _ => cases h; exact ⟨fun w hw => .inl hw, fun a ha => ha⟩
+    · intro ts c r h
+      rw [list] at h
+      obtain ⟨⟨a, t1⟩, h1, h⟩ := ok_bind h; obtain ⟨⟨a2, t2⟩, h2, h⟩ := ok_bind h
+      obtain ⟨A1, B1⟩ := i1 _ _ _ h1; obtain ⟨A2, B2⟩ := i3 _ _ _ _ h2
+      have u2 : ∀ x ∈ t2, x ∈ ts := fun x hx => lines_in (B1 x (B2 x hx))
+      have w2 : ∀ w ∈ a2.tools, .word w ∈ ts := fun w hw => (A2 w hw).elim (fun q => lines_in (A1 w q)) fun q => lines_in (B1 _ q)
+      dsimp only at h
+      split at h; · cases h; exact ⟨w2, u2⟩
+      split at h
+      · split at h; · cases h; exact ⟨w2, fun x hx => u2 x (tail_in (lines_in hx))⟩
+        obtain ⟨⟨b, t3⟩, h3, h⟩ := ok_bind h; cases h
+        obtain ⟨A, B⟩ := i4 _ _ _ h3
+        exact ⟨fun w hw => (List.mem_append.1 hw).elim (w2 w) fun q => u2 _ (tail_in (lines_in (A w q))), fun x hx => u2 x (tail_in (lines_in (B x hx)))⟩
+      · cases h
+/-! ## What runs -/
+/-- the name `n` is one of ours, and stands in the typed text `l` -/
+def Typed (tools : List Text) (l : Text) (n : Text) : Prop := n ∈ tools ∧ n <:+: noQuotes l
+/-- all that ran since `s`: each tool's name is typed -/
+def Only (P : Text → Prop) (s s' : State) : Prop := ∃ ran, s'.ran = s.ran ++ ran ∧ ∀ r ∈ ran, ∀ ws ∈ r.words, ∃ n, ws.head? = some n ∧ P n
+theorem Only.same {P s s'} (h : s'.ran = s.ran) : Only P s s' := ⟨[], by simp [h], by simp⟩
+theorem Only.trans {P s s1 s2} (h : Only P s s1) (h' : Only P s1 s2) : Only P s s2 := by
+  obtain ⟨a, e, ha⟩ := h; obtain ⟨b, e', hb⟩ := h'
+  exact ⟨a ++ b, by rw [e', e, List.append_assoc], fun r hr => (List.mem_append.1 hr).elim (ha r) (hb r)⟩
+/-- a word whose letters are fixed: it is `n` in every state -/
+def Fixed (w : Word) (n : Text) : Prop := noStar w = true ∧ ∀ s, flat s w = n
+theorem pipe_only (W : World) (P : Text → Prop) (s : State) (l : List Simple) : ∀ inp, (∀ c ∈ l, ∃ w ws n, c.words = w :: ws ∧ Fixed w n ∧ P n) → ∀ ws ∈ (pipe W s inp l).1, ∃ n, ws.head? = some n ∧ P n := by
+  induction l with
+  | nil => intro inp _ ws h; simp [pipe] at h
+  | cons c l ih =>
+    intro inp h
+    obtain ⟨w, wr, n, hw, ⟨f1, f2⟩, pn⟩ := h c (by simp)
+    have one : (c.words.flatMap (expand W s)).head? = some n := by rw [hw, List.flatMap_cons, expand, if_pos f1, f2]; rfl
+    intro ws hx
+    rw [pipe] at hx; dsimp only at hx
+    split at hx
+    · rw [List.mem_singleton.1 hx]; exact ⟨n, one, pn⟩
+    · rcases List.mem_cons.1 hx with q | q
+      · rw [q]; exact ⟨n, one, pn⟩
+      · exact ih _ (fun c hc => h c (by simp [hc])) ws q
+theorem run_only (W : World) (P : Text → Prop) (c : Cmd) : Parse.FineC c → (∀ w ∈ c.tools, ∃ n, Fixed w n ∧ P n) → ∀ s, Only P s (run W c s) := by
+  induction c with
+  | pipe l =>
+    intro fc h s
+    have k := pipe_only W P s l none fun c hc => by
+      obtain ⟨w, ws, e⟩ := List.exists_cons_of_ne_nil (fc c hc).2.1
+      obtain ⟨n, hn⟩ := h w (List.mem_filterMap.2 ⟨c, hc, by rw [e]; rfl⟩); exact ⟨w, ws, n, e, hn⟩
+    rw [run]; refine ⟨[_], rfl, fun r hr => ?_⟩; rw [List.mem_singleton.1 hr]; exact k
+  | set x w => intro _ _ s; exact .same rfl
+  | then' a b ha hb => intro f h s; exact (ha f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s).trans (hb f.2 (fun w hw => h w (by simp [Cmd.tools, hw])) _)
+  | and a b ha hb =>
+    intro f h s; have A := ha f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s; have B := hb f.2 (fun w hw => h w (by simp [Cmd.tools, hw]))
+    rw [run]; split; exact A.trans (B _); exact A
+  | or a b ha hb =>
+    intro f h s; have A := ha f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s; have B := hb f.2 (fun w hw => h w (by simp [Cmd.tools, hw]))
+    rw [run]; split; exact A; exact A.trans (B _)
+  | cond c a b hc ha hb =>
+    intro f h s; have C := hc f.1 (fun w hw => h w (by simp [Cmd.tools, hw])) s; have A := ha f.2.1 (fun w hw => h w (by simp [Cmd.tools, hw])); have B := hb f.2.2 (fun w hw => h w (by simp [Cmd.tools, hw]))
+    rw [run]; split; exact C.trans (A _); exact C.trans (B _)
+  | each x l a ha =>
+    intro f h s; have A := ha f.2.2 h
+    rw [run]; split
+    · exact .same rfl
+    · generalize l.flatMap (expand W s) = ws
+      have : ∀ s, Only P s (ws.foldl (fun s w => run W a { s with vars := (x, w) :: s.vars }) s) := by
+        induction ws with
+        | nil => intro s; exact .same rfl
+        | cons w ws ih => intro s; rw [List.foldl_cons]; exact (Only.trans (s1 := { s with vars := (x, w) :: s.vars }) (.same rfl) (A _)).trans (ih _)
+      exact this s
+  | nothing => intro _ _ s; exact .same rfl
+  | blank => intro _ _ s; exact .same rfl
+/-- a word that is the name of a tool -/
+theorem named_fixed (w : Word) : ∀ n : Text, (∀ b ∈ n, letter b = true) → w.filterMap (fun | .quote => none | .lit b _ => some (some b) | _ => some none) = n.map some → Fixed w n ∧ clean w ∧ lits w = n := by
+  have nq : ∀ b : UInt8, letter b = true → b ≠ 42 ∧ b ≠ 63 ∧ b ≠ 34 ∧ b ≠ 39 := fun b => (by decide +kernel : ∀ k : Fin 256, letter (UInt8.ofFin k) = true → UInt8.ofFin k ≠ 42 ∧ UInt8.ofFin k ≠ 63 ∧ UInt8.ofFin k ≠ 34 ∧ UInt8.ofFin k ≠ 39) b.toFin
+  induction w with
+  | nil => intro n _ h; cases n with
+           | nil => exact ⟨⟨rfl, fun _ => rfl⟩, by simp [clean], rfl⟩
+           | cons b n => cases h
+  | cons p w ih =>
+    intro n hn h
+    cases p with
+    | quote =>
+      obtain ⟨⟨a, b⟩, c, d⟩ := ih n hn h
+      exact ⟨⟨a, b⟩, fun p hp => (List.mem_cons.1 hp).elim (fun q => .inl q) (c p), d⟩
+    | lit b q =>
+      cases n with
+      | nil => cases h
+      | cons x n =>
+        have h : some b :: w.filterMap _ = some x :: n.map some := h
+        obtain ⟨h1, h2⟩ := List.cons.inj h; cases h1
+        obtain ⟨⟨a, k⟩, c, d⟩ := ih n (fun b hb => hn b (by simp [hb])) h2
+        have z := nq b (hn b (by simp))
+        refine ⟨⟨?_, fun s => ?_⟩, ?_, ?_⟩
+        · have : noStar (.lit b q :: w) = ((q || (b ≠ 42 ∧ b ≠ 63 : Bool)) && noStar w) := by simp [noStar]
+          rw [this, a]; simp [z.1, z.2.1]
+        · show b :: flat s w = _; rw [k]
+        · exact fun p hp => (List.mem_cons.1 hp).elim (fun e => .inr ⟨b, q, e⟩) (c p)
+        · rw [show (Piece.lit b q :: w) = [.lit b q] ++ w from rfl, lits_app, d]; simp [lits, noQuotes, z.2.2.1, z.2.2.2]
+    | var x => cases n <;> cases h
+    | status => cases n <;> cases h
+/-- **A file never runs.** `W` is all that is outside: the files, the names on the disks, what the tools give. Whatever it is: every tool that runs because of the typed text `l` is one of `tools`, and its name stands in `l`, letter next to letter, quotes left out. No name comes from a file, from a name on a disk or from the output of a tool. -/
+theorem file_never_runs (W : World) (tools : List Text) (s s' : State) (l : Text) (ht : ∀ a ∈ tools, Parse.ToolOk a) (hl : Parse.Typed l) (hb : l.length < 2 ^ 28) (h : step W tools s l = some s') : Only (Typed tools l) s s' := by
+  rw [step] at h
+  cases hr : read tools (s.vars.map (·.1)) l with
+  | more => rw [hr] at h; cases h
+  | no why => rw [hr] at h; cases h; exact .same rfl
+  | ok c =>
+    rw [hr] at h; cases h
+    rw [read] at hr; unfold deep at hr; revert hr; generalize (4000 : Nat) = fuel; intro hr
+    obtain ⟨ts, h1, hr⟩ := ok_bind hr
+    split at hr
+    · cases hr; exact .same rfl
+    obtain ⟨⟨c1, r⟩, h2, hr⟩ := ok_bind hr
+    obtain ⟨gs, sz⟩ := Parse.lex_good _ .plain none l ts hl (fun z => absurd rfl z) Parse.good_nil h1
+    have fine : Parse.FineC c1 := by
+      have G := (Parse.go_eq (t := Parse.toks ts) fuel).2.2.2.2 ts 0 [] ⟨by simp only [Parse.opn, List.length_nil] at sz; omega, by simp, by simp⟩ gs
+      rw [h2] at G; exact G.2.2.2
+    dsimp only at hr
+    split at hr; · cases hr
+    split at hr; · cases hr
+    rename_i hn
+    split at hr; · cases hr
+    split at hr; · cases hr
+    cases hr
+    have hn := Decidable.not_not.1 hn
+    refine run_only W _ c fine (fun w hw => ?_) s
+    obtain ⟨n, n1, n2⟩ := List.any_eq_true.1 (List.all_eq_true.1 hn w hw)
+    obtain ⟨F, C, E⟩ := named_fixed w n (ht n n1).2 (of_decide_eq_true n2)
+    refine ⟨n, F, n1, ?_⟩
+    have K := lex_from _ .plain none l ts h1 w (((list_in fuel).2.2.2.2 ts c r h2).1 w hw) C
+    rw [← E]; rcases K with K | ⟨-, K⟩
+    · exact K
+    · simpa [lits, noQuotes] using K
+end Shell

@@ -12,7 +12,7 @@ IMAGE = O + "/gen/small/image"      # of base.lean
 PLACES = [int.from_bytes(open(IMAGE, "rb").read()[0x2000 + 8 * k:0x2008 + 8 * k], "little") for k in range(23)]      # where programs begin: base.lean's table says it
 KEPT = (3, 7)      # rbx, rsp, as the debugger counts them
 code = {os.path.basename(f)[:-4]: open(f, "rb").read() for f in glob.glob(O + "/w/*.x86") if not f.endswith("/jx86.x86")}
-need = set(code) - {"swap"}      # swap: only for a screen that wants red first
+need = set(code) - {"swap", "parse"}      # swap: only for a screen that wants red first; parse: not in the image yet
 TYPED = "ls | sort | head | tail | grep a | hex | sha256sum | strings | wc\ncat ok.txt\nfind\necho a\ndu\nhelp\ncmp ok.txt ok.txt\n"      # each program once
 V, START, QUIET = 0x83300000, 0x80000000, 30; sent, came, down, last = "", "", [], "nothing"
 def go():

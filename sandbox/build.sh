@@ -14,7 +14,7 @@ one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
 export -f one
 printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean | xargs -P 4 -I{} bash -c 'one {}'
 gcc -c "$H/ring.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
-{ sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; cat "$H/base.lean"; } > "$O/base.lean"
-lean --run "$O/base.lean" "$O" "$O/ring.bin" > "$O/image"
+{ sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; sed '/^-- PREP$/,$d' "$H/base.lean"; sed -n '/^namespace Prep$/,/^end Prep$/p' "$H/../start/base.lean"; sed -n '/^-- PREP$/,$p' "$H/base.lean"; } > "$O/base.lean"
+lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" > "$O/image"
 x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,-e,efi_main -Wa,-I,"$O" "$H/../start/entry.S" -o "$O/../sandbox.efi"
 python3 -c 'import sys; e, i = (open(f, "rb").read() for f in sys.argv[1:]); assert e.count(i) == 1' "$O/../sandbox.efi" "$O/image"; echo "sandbox.efi: $(stat -c %s "$O/../sandbox.efi") bytes"

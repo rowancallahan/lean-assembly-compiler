@@ -31,7 +31,7 @@ REFUSED = ["p0 ~", "x=~", "x=a:~", "p0 a=~", "p0 a:~/b", "p0 $x", "x=1; p0 $x", 
     "while p0; do p1; done", "until p0; do p1; done", "case a in a) p0;; esac", "select x in a; do p0; done", "function f { p0; }", "f() { p0; }", "time p0", "x=1 p0", "x+=1", "X=1", "PATH=", "IFS=a", "x=1 | p0", "for X in a; do p0; done", "for x; do p0; done", "for x in a; do p0; done | p1", "if p0; then p1; fi < a.txt", "eval p0", "source a.txt", ". a.txt", "exec p0", "exit", "cd d", "./a.txt", "a.txt", "d/e.txt", "x=p0; \"$x\"", "*", "p? a", "'p0 a'", "if p0; then p1; fi p0", "p0;; p1", "; p0", "| p0", "&& p0", "p0; fi", "if; then p0; fi", "for x in a; do done", "p0 */a", "p0 *\"$?\"", "break", "export x=1", "alias p0=p1", "coproc p0", "'if' p0; then p0; fi", '"if" p0; then p0; fi', "x''=a", "for x in'' a; do p0; done", "for 'x' in a; do p0; done", "p0 | x=1", "p0\t1", "p0 \xc3\xa9"]
 WANTS = ["p0 |", "p0 &&", "p0 ||\n", "if p0", "if", "if p0;", "if p0; then", "if p0; then p1", "if p0; then p1; else", "if p0; then p1; elif p2", "for x in a b", "for x in a; do", "for x in a; do p0", "p0 'a", "p0 \"a", "p0 'a\n\n", "for x in a; do if p0; then p1; fi", "p0 | p1 |", "if p0; then p0; 'fi'"]      # a line more is wanted
 GOES = ["", "\n \n", "p0 \"$?\"", "x=\"$?\"; p0 \"$x$?\"", "p0 | p0 \"$?\"", "for x in \"$?\"; do p0 \"$x\"; done", "p0", "p0 *", "for f in *; do p0 \"$f\" a; done", "p0 ./*", "\n\np0\n", "'p0' a", "x=1", "x=", "p0;", "if p0; then p1; fi", "for x in; do p0; done", "for x in a b; do p0 \"$x\"; done; p1 \"$x\"", "p0 if then fi", "p1 && p0 || p2; p0 \"$?\"", "p0 a.t* d/*", "if p1; then p0; elif p0; then p2; else p7; fi", "p0 | p1 < a.txt | p2 '$x' \"'\""]      # and these go: too much refused is a mistake too
-FIXED = [(t, "no") for t in REFUSED] + [(t, "more") for t in WANTS] + [(t, "ok") for t in GOES]
+FIXED = [(t, "no") for t in REFUSED] + [(t, "more") for t in WANTS] + [(t, "ok") for t in GOES + ["az=a; for zz9_ in z Z 0 9; do p0 \"$az${zz9_}\"; done", "p0;" * 1500, "if p0; then " * 300 + "p1" + "; fi" * 300]] + [("p0;" * 4100, "no")]
 def case(i):
     R = random.Random(f"{SEED}/{i}"); s = script(R, []); k = i % 3
     if k:      # hostile: something else at any place, a piece cut out or doubled, or the end cut off
@@ -50,7 +50,7 @@ def bash(c, go=True):
         check = x(s, b"-n"); r = x(STUB.encode() + b"\n(exit 3)\n" + s) if go and check.returncode == 0 else None      # -n: only read, nothing runs
         return (r.returncode, r.stdout) if r else None, check.stderr, check.returncode
 def build():
-    D = O + "/shell"; os.makedirs(D, exist_ok=True); lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Hex": L, "Sha256": L, "Cmp": L, "Du": L, "Session": L, "Shell": D, "Shells": H}
+    D = O + "/shell"; os.makedirs(D, exist_ok=True); lean = os.path.dirname(os.path.realpath(subprocess.run(["which", "lean"], capture_output=True, text=True).stdout.strip())); src = {"Tools": L, "Hex": L, "Sha256": L, "Cmp": L, "Du": L, "Session": L, "Shell": D, "ShellTape": H + "/../spec", "Shells": H}
     t = open(SPEC).read(); f = os.environ.get("FAULT", " ==> ").split(" ==> "); assert not f[0] or t.count(f[0]) == 1, (f[0], t.count(f[0])); t = t.replace(*f) if f[0] else t; open(D + "/Shell.lean", "w").write(t)
     E = {**os.environ, "LEAN_PATH": D + ":" + L}; run = lambda *a, c=None: subprocess.run(a, cwd=c, env=E, check=True)
     run("lean", "-Dlinter.all=false", "-o", D + "/Shell.olean", "Shell.lean", c=D)
@@ -62,7 +62,7 @@ def build():
 if __name__ == "__main__":
     exe = build(); N += len(FIXED); C = [(t.encode("latin1") + b"\n", {b"a.txt": b"p7\n", b"-F": b"", b"d/e.txt": b""}) for t, _ in FIXED] + [case(i) for i in range(N - len(FIXED))]
     r = subprocess.run([exe], input="".join(s.hex() + "\n" + "".join(f"{n.hex()}\n{b.hex()}\n" for n, b in paths(fs).items()) + "\n" for s, fs in C), capture_output=True, text=True); assert r.returncode == 0, r.stderr[-500:]
-    A = [l.split(" ") for l in r.stdout.split("\n")[:-1]]; assert len(A) == N, (len(A), N); seen = collections.Counter(); why = collections.Counter()
+    A = [l.split(" ") for l in r.stdout.split("\n")[:-1]]; T = [a[:2] for a in A]; A = [a[2:] for a in A]; assert len(A) == N, (len(A), N); seen = collections.Counter(); why = collections.Counter()
     for (s, w), a in zip(FIXED, A): assert a[0] == w, ("not as wanted", s, w, a)
     with ThreadPoolExecutor(8) as p: B = list(p.map(lambda c, a: bash(c, a[0] == "ok"), C, A))      # what is refused is only read by bash, it does not run
     for c, a, (b, err, bad) in zip(C, A, B):
@@ -75,4 +75,11 @@ if __name__ == "__main__":
     for l in ("fi", "p0 a )", "p0 | | p1", "if p0; fi", "; p0", "p0 <(else", "p0 $(fi)"):      # and at the prompt of bash: the status that the next line sees. (A mistake inside of <(..) gives 127 with -c, but 2 here)
         x = subprocess.run(["/bin/bash", "--norc", "--noprofile", "-i"], input=f'{l}\necho "=$?"\n'.encode(), env={"LC_ALL": "C"}, capture_output=True, timeout=20); assert b"=2\n" in x.stdout, (l, x)
     assert seen["ok"] > N / 4 and seen["more"] > N / 100, seen
-    print(f"ok   {N} scripts, {dict(seen)}: what is accepted does the same in bash; refused: {dict(why.most_common(12))}")
+    def compiled(i):      # nano/parse.lean, compiled, on the same texts: with no variable set, and with x and y1
+        for old, want in zip((b"\0", b"x\0y1\0\0"), T[i]):
+            with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
+                open(d + "/i", "wb").write(b"p0\0p1\0p2\0p7\0\0" + old + C[i][0]); p = subprocess.run([O + "/w/nanorun", O + "/w/parse.rv", d + "/i", d + "/o", "1024"], capture_output=True, timeout=60)
+                assert p.returncode == 0 and open(d + "/o", "rb").read().hex() == want, ("parse is not as the specification", C[i], old, p.stderr, want)
+    if "FAULT" not in os.environ:      # a mistake planted in the specification is for bash to find
+        with ThreadPoolExecutor(8) as p: list(p.map(compiled, range(N)))
+    print(f"ok   {N} scripts, nano's parse answers as the specification, {dict(seen)}: what is accepted does the same in bash; refused: {dict(why.most_common(12))}")

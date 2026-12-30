@@ -104,7 +104,7 @@ enter:
   lea rax, [rip + boss + GATES]
   mov [rip + idt_new + 2], rax
   lgdt [rip + gdt_new]              /* segments and gates first, as long as the firmware's tables show both sets: an NMI after `mov cr3` must find gates that are there */
-  lidt [rip + idt_new]              /* one instruction in which an NMI finds new segments and old gates: assumed not to happen */
+  lidt [rip + idt_new]              /* up to here an NMI is a reset: entry.S has left an empty table of gates */
   mov cr3, rdx                      /* the tables of the process; no global pages, so nothing of the old ones stays in the TLB */
   mov rax, [rip + cr4_new]
   mov cr4, rax                      /* cr4_new, see `begin`: no clock for ring 3; ring 0 neither runs nor touches its pages by mistake */
@@ -182,11 +182,11 @@ trap:                               /* on the stack: number, error code, rip, cs
   mov rax, [rip + cr4_old]
   mov cr4, rax                      /* the firmware's cr4: its handlers may want what we have switched off */
   mov rax, [rip + cr3_theirs]
-  mov cr3, rax                      /* the firmware's own tables: its segments and gates may lie where our tables show the window. BOSS and its gates are in all of them */
+  mov cr3, rax                      /* the firmware's own tables: its segments may lie where our tables show the window. BOSS and its gates are in all of them */
   mov rax, [rip + cr0_old]
   mov cr0, rax                      /* the firmware's cr0 */
-  lgdt [rip + gdt_old]              /* the firmware's segments, for its handlers; up to the next instruction an NMI finds new segments and old gates, as above */
-  lidt [rip + idt_old]              /* the firmware's gates: from here on an NMI is the firmware's */
+  lgdt [rip + gdt_old]              /* the firmware's segments, for its handlers; for one instruction an NMI finds these and our gates: `sys` stops then, or it is a reset */
+  lidt [rip + idt_old]              /* what was there at `enter`: the empty table of entry.S; from here on an NMI is a reset */
   mov eax, [rip + ss_old]
   mov ds, eax                       /* data segment of the firmware */
   mov es, eax                       /* data segment of the firmware */

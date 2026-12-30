@@ -71,8 +71,8 @@ theorem nam_count (n : Nat) : ∀ (x : List UInt8) (i e s : UInt64) (o : List UI
     · omega
 theorem full_count (x : List UInt8) (p : UInt64) (o : List UInt8) : (full x p o).length = o.length + (fullS x p).toNat ∧ (fullS x p).toNat ≤ 45 := by
   unfold full fullS; dsimp only
-  have a := nam_count 8 x p (las 8 x p (p + 8) p) 0 o (by decide); simp only [UInt64.reduceToNat] at a
-  generalize nam 8 x p (las 8 x p (p + 8) p) o = q at a ⊢; generalize namS 8 x p (las 8 x p (p + 8) p) 0 = r at a ⊢; split
+  have a := nam_count 8 x p (las 8 x p (p + 8) (p + 1)) 0 o (by decide); simp only [UInt64.reduceToNat] at a
+  generalize nam 8 x p (las 8 x p (p + 8) (p + 1)) o = q at a ⊢; generalize namS 8 x p (las 8 x p (p + 8) (p + 1)) 0 = r at a ⊢; split
   · have e : (r + 1).toNat = r.toNat + 1 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
     have := nam_count 3 x (p + 8) (las 3 x (p + 8) (p + 11) (p + 8)) (r + 1) (put q 46) (by omega); rw [e] at this; simp only [put, List.length_append, List.length_singleton] at this ⊢; omega
   · omega
@@ -641,7 +641,7 @@ namespace Path.Long
 theorem caps_len (k : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (caps k x i e o).length = o.length + k := by
   induction k with
   | zero => intro x i e o; rfl
-  | succ k ih => intro x i e o; rw [caps]; split <;> (rw [ih]; (try split) <;> simp [put] <;> omega)
+  | succ k ih => intro x i e o; rw [caps]; (repeat' split) <;> (rw [ih]; simp [put]; omega)
 theorem write_len (n : Nat) : ∀ (x : List UInt8) (i e : UInt64) (o : List UInt8), (write n x i e o).length ≤ o.length + 11 * n := by
   induction n with
   | zero => intro x i e o; exact Nat.le_refl _

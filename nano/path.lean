@@ -9,24 +9,40 @@ def l4 (x : List UInt8) (p : UInt64) : UInt64 := rd x p + rd x (p + 1) * 256 + r
 def upto : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, c, i, e => i
   | n + 1, x, c, i, e => if i < e then (if rd x i == c then i else upto n x c (i + 1) e) else i
--- 1 if all bytes are visible, and none is a \
-def vis : Nat → List UInt8 → UInt64 → UInt64 → UInt64
-  | 0, x, i, e => 1
-  | n + 1, x, i, e => if i < e then (if 32 < rd x i && rd x i < 127 && rd x i != 92 then vis n x (i + 1) e else 0) else 1
--- 1 if i .. e - 1 is a name: up to 8 letters, perhaps a dot and up to 3
+-- 1 if `ls` shows this byte of a short name as it is, 0 if as a mark: `\x` and two digits. a .. z and " ' * . / : < > ? \ | are marks
+def own (b : UInt64) : UInt64 :=
+  if b ≤ 32 || 126 < b || (97 ≤ b && b ≤ 122) || b == 34 || b == 39 || b == 42 || b == 46 || b == 47 || b == 58 || b == 60 || b == 62 || b == 63 || b == 92 || b == 124 then 0 else 1
+-- a mark, `\x9a`: the byte that `ls` shows so, from the three letters behind the \; or 256 and more
+def digit (c : UInt64) : UInt64 := if 48 ≤ c && c ≤ 57 then c - 48 else if 97 ≤ c && c ≤ 102 then c - 87 else 256
+def mark (c a b : UInt64) : UInt64 :=
+  let k := digit a * 16 + digit b;
+  if c == 120 && own k == 0 then k else 256
+-- how many bytes the letters i .. e - 1 stand for, with a in front; 99 if `ls` shows one of them otherwise, or a \ begins no mark
+def cnt : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, a => a
+  | n + 1, x, i, e, a =>
+    if i < e then
+      (if rd x i == 92 then (if i + 3 < e && mark (rd x (i + 1)) (rd x (i + 2)) (rd x (i + 3)) < 256 then cnt n x (i + 4) e (a + 1) else 99)
+       else if own (rd x i) == 1 || (97 ≤ rd x i && rd x i ≤ 122) then cnt n x (i + 1) e (a + 1) else 99)
+    else a
+-- 1 if i .. e - 1 is a name: up to 8 bytes, perhaps a dot and up to 3
 def fine (x : List UInt8) (i e : UInt64) : UInt64 :=
   let d := upto (len' x) x 46 i e;
-  if i < d && d < i + 9 && e < d + 5 && upto (len' x) x 46 (d + 1) e == (if d < e then e else d + 1) then vis (len' x) x i e else 0
+  if i < d && upto (len' x) x 46 (d + 1) e == (if d < e then e else d + 1) && cnt (len' x) x i d 0 < 9 && cnt (len' x) x (d + 1) e 0 < 4 then 1 else 0
 -- how many names, divided by /, are in i .. e - 1; 0 if one of them is none
 def names : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, a => 0
   | n + 1, x, i, e, a =>
     let j := upto (len' x) x 47 i e;
     if fine x i j == 1 then (if j < e then names n x (j + 1) e (a + 1) else a + 1) else 0
--- k bytes: i .. e - 1 in capitals, then spaces
+-- k bytes: what i .. e - 1 stands for, in capitals, then spaces
 def caps : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, i, e, o => o
-  | k + 1, x, i, e, o => if i < e then caps k x (i + 1) e (if 97 ≤ rd x i && rd x i ≤ 122 then put o (rd x i - 32) else put o (rd x i)) else caps k x i e (put o 32)
+  | k + 1, x, i, e, o =>
+    if i < e then
+      (if rd x i == 92 then caps k x (i + 4) e (put o (mark (rd x (i + 1)) (rd x (i + 2)) (rd x (i + 3))))
+       else caps k x (i + 1) e (if 97 ≤ rd x i && rd x i ≤ 122 then put o (rd x i - 32) else put o (rd x i)))
+    else caps k x i e (put o 32)
 def write : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, i, e, o => o
   | n + 1, x, i, e, o =>

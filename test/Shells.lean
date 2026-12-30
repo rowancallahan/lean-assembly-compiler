@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Shell
+import ShellTape
 /-! For shell.py: runs spec/Shell.lean on cases. UNPROVEN test glue. A case: the text; the files, each a name and its bytes; an empty line. A name that ends in / is a directory. In hex. The tools are p0, p1, p2, p7: each gives its words and its input, with their lengths, and its number as status. -/
 open Shell
 def unhex (s : String) : Text := let d (c : Char) : Nat := if c.toNat < 58 then c.toNat - 48 else c.toNat - 87
@@ -32,6 +32,7 @@ partial def loop (h : IO.FS.Stream) : IO Unit := do
     let b ← h.getLine
     fs := fs ++ [(unhex a.trimAscii.toString, unhex b.trimAscii.toString)]
   let tools := [txt "p0", txt "p1", txt "p2", txt "p7"]; let l := unhex l.trimAscii.toString; let s := step (world fs) tools ⟨[], 3, []⟩ l
+  for old in [[], [txt "x", txt "y1"]] do IO.print s!"{out (read tools old l).code} "      -- what parse has to answer
   match read tools [] l, s with
   | .more, none => IO.println "more"
   | .no w, some s => IO.println s!"no {s.status} {out w}"

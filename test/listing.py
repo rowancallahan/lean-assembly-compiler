@@ -4,7 +4,16 @@
 import os, random, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from reader import reads
-def name83(s): a, _, b = s.upper().partition("."); return a.encode().ljust(8) + b.encode().ljust(3)
+def look(b): return b"%c" % b if 32 < b < 127 and chr(b) not in "\"'*./:<>?\\|" and not 97 <= b <= 122 else b"\\x%02x" % b      # a byte of a short name in `ls`
+def name83(s):      # the 11 bytes that a typed name stands for; b"" if for none: each byte must be typed as `ls` shows it, small letters for capitals
+    def raw(p):
+        out = b""
+        while p:
+            m = re.match(r"\\x([0-9a-f][0-9a-f])", p); c, k = (int(m[1], 16), 4) if m else (ord(p[0].upper()), 1)
+            if look(c) != p[:k].upper().encode() and look(c) != p[:k].encode(): return None
+            out += bytes([c]); p = p[k:]
+        return out
+    a, dot, b = s.partition("."); a, b = raw(a), raw(b); return a.ljust(8) + b.ljust(3) if a and b is not None and len(a) < 9 and len(b) < 4 else b""
 def checksum(name):      # ChkSum of the specification
     s = 0
     for b in name: s = ((s & 1) << 7 | s >> 1) + b & 255
@@ -25,7 +34,6 @@ def refused(img):      # why it is not opened
     return "its sectors are not 512 bytes long" if n(11, 2) != 512 else "it claims more sectors than it has" if n(32, 4) * 512 > img.size else None
 def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, or None: not there or damaged
     n = lambda a, k: int.from_bytes(img[a:a + k], "little"); per, first, tab, total = img[13], n(14, 2), n(36, 4), n(32, 4); data = first + img[16] * tab
-    if "\\" in path: return None      # no such name can be typed
     if n(510, 2) != 0xAA55 or n(11, 2) != 512 or n(17, 2) or n(22, 2) or per not in (1, 2, 4, 8, 16, 32, 64, 128) or data >= total or not img[16]: return None
     top = min((total - data) // per + 2, tab * 128, 0x0FFFFFF7)
     def entries(c):      # up to the end; the last thing given is True if the end was found, False if the disk is damaged
@@ -62,7 +70,6 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
         return out[:size]
     es = list(entries(c)); out = b""
     if es.pop() is False: return None
-    byte = lambda b: b"%c" % b if 32 < b < 127 and b not in b"./\\" and not 97 <= b <= 122 else b"\\x%02x" % b
     front, lost = [], 0      # the pieces of a long name directly in front, all with one sum
     for e in es:
         if e[0] != 0xE5 and e[11] & 0x3F == 0x0F:
@@ -70,7 +77,7 @@ def listing(img, path):      # path: "/", "sub/", "a/b/", or a file. The text, o
             front.append(e); continue
         if not shown(e) or front and front[-1][13] != checksum(e[:11]): lost += len(front); front = []
         if not shown(e): continue
-        a, x = e[:8].rstrip(b" "), e[8:11].rstrip(b" "); t = b"".join(map(byte, a)) + (b"." + b"".join(map(byte, x)) if x else b"")
+        a, x = e[:8].rstrip(b" ") or b" ", e[8:11].rstrip(b" "); t = b"".join(map(look, a)) + (b"." + b"".join(map(look, x)) if x else b"")
         out += (b"dir " + t + b"/" if e[11] & 16 else b"%d " % int.from_bytes(e[28:32], "little") + t) + longname(front) + b"\n"; front = []
     lost += len(front); out += b"%d pieces of long names belong to nothing\n" % lost if lost else b""
     return out if len(out) <= 900000 else BIG
@@ -158,6 +165,11 @@ def names(R, b, big=False):      # directories full of long names; big: one with
         for i, c in enumerate(where):
             b[data + (c - 2) * per:data + (c - 1) * per] = all_[i * per:(i + 1) * per]; b[table + 4 * c:table + 4 * c + 4] = struct.pack("<I", where[i + 1] if i + 1 < len(where) else 0x0FFFFFFF)
         if big: return
+def odd(R, b, a, o):      # a short name for the entry at a that deceives, or is hard to type; o: another one
+    return R.choice([bytes(b[o:o + 11]), bytes(b[a:a + 11]).lower(), b"F0      TXT", b"f0      txt", b"a       TXT", b"\\X41    TXT", b"\\X41    TXT", b"F0 .TXT    ", b"        TXT", b"F0/F0   TXT", b"\xe2\x80\xaeF0  TXT", b"\x05F0     TXT", b"12 A TXT \n\r", b"..         ", b"1:/F0   TXT", b"1:F0    TXT", b"F0:     TXT", b"DON'T   TXT", b"F0|WC   TXT", b"F0<F1      ", b"*       TXT", b"F?      TXT", b" F0     T T", b"           ", b"        X  ", b"M\x9aLLER  TXT", b"A\0B     TXT", b"F0\x08\x08\x08\x08  TXT", b"\x1b[2J    TXT", b"A\\X41   TXT", b"F0      TXT"[:R.randrange(1, 9)] + bytes(R.randrange(256) for _ in range(11)), bytes(R.randrange(1, 256) for _ in range(11))][:None])[:11]
+def renamed(R, b):      # directories with many such names
+    n = lambda a, k: int.from_bytes(b[a:a + k], "little"); data = n(14, 2) * 512 + b[16] * n(36, 4) * 512; es = [a for a in range(data, data + 40 * 512, 32) if b[a] not in (0, 0xE5, 0x2E) and b[a + 11] in (0x10, 0x20)]
+    for a in R.sample(es, max(1, len(es) * R.choice([1, 3, 6]) // 8)): b[a:a + 11] = odd(R, b, a, R.choice(es))
 def attack(R, b):      # somebody who knows FAT32: loops, directories in themselves, sizes that lie, files that share clusters, names that deceive
     n = lambda a, k: int.from_bytes(b[a:a + k], "little"); table = n(14, 2) * 512; data = table + b[16] * n(36, 4) * 512; per = b[13] * 512
     es = [a for a in range(data, data + 40 * 512, 32) if b[a] not in (0, 0xE5, 0x2E) and b[a + 11] in (0x10, 0x20)]; first = lambda a: n(a + 20, 2) << 16 | n(a + 26, 2)
@@ -181,7 +193,7 @@ def attack(R, b):      # somebody who knows FAT32: loops, directories in themsel
         elif k == 3: put(a + 28, 4, R.choice([0, 1, n(a + 28, 4) + 1, n(a + 28, 4) - 1, n(a + 28, 4) + 512, 900000, 900001, 2 ** 31, 2 ** 32 - 1]))
         elif k == 4: to(a, first(o))
         elif k == 5 and chain: put(table + 4 * R.choice(chain), 4, first(o))
-        else: b[a:a + 11] = R.choice([b[o:o + 11], bytes(b[a:a + 11]).lower(), b"F0      TXT", b"f0      txt", b"a       TXT", b"\\X41    TXT", b"\\X41    TXT", b"F0 .TXT    ", b"        TXT", b"F0/F0   TXT", b"\xe2\x80\xaeF0  TXT", b"\x05F0     TXT", b"12 A TXT \n\r", b"..         ", b"1:/F0   TXT"])
+        else: b[a:a + 11] = odd(R, b, a, o)
 def twin(R, b, path):      # a second entry beside one that the path names: the same name, or nearly; or one that does not count, because it is deleted or a label
     want = [x for x in (name83(s) for s in path.split("/") if s) if x]
     at = [a for a in range(16 * 512, len(b) - 32, 32) if bytes(b[a:a + 11]) in want and b[a + 11] in (0x10, 0x20)]
@@ -220,11 +232,20 @@ def one(i):
     R = random.Random(f"{SEED}/{i}"); ls = LONG or R.random() < .5; path = R.choice(["/", "/", "many/", "many/", "sub/", "sub/deep/", "nix/", "many/nix/", "sub/deep/deep/", R.choice(NAMES[i % len(BASE)]) + "/"] if ls else NAMES[i % len(BASE)] * (R.random() < .9) + ["sub/deep/deep/f0.txt", "\\x41.txt", "many/\\x41.txt"])
     find = ls and R.random() < .4
     with tempfile.TemporaryDirectory(dir="/dev/shm") as d:
-        b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin, names, names, names]); k = names if LONG else k; big = k is names and i % 40 == 0
+        b = bytearray(BASE[i % len(BASE)]); k = R.choice([attack, attack, damage, twin, renamed, renamed, names, names, names]); k = R.choice([names, names, renamed]) if LONG else k; big = k is names and i % 40 == 0
         if big: ls = True; path = "/"
         k(R, b, path) if k is twin else k(R, b, big) if big else k(R, b)
         if "\\" in path:      # a file with this name
             for a in [m.start() for m in re.finditer(rb"F\d+ +(TXT|A  |C  ) ", b)][::3]: b[a:a + 11] = b"\\X41    TXT"
+        if R.random() < .4 and not big and not refused(Disk(b)):      # a name as `ls` shows it on this very disk, or nearly
+            at = R.choice(["", "", "many/", "sub/"]); some = [l.split(b" ")[:2] for l in (listing(Disk(b), at or "/") or b"").split(b"\n") if l.count(b" ") and b"pieces" not in l]; odd = [l for l in some if b"\\" in l[1]]
+            if some:
+                what, name = R.choice(odd if odd and R.random() < .8 else some); path = at + name.decode()
+                if R.random() < .15: q = R.randrange(len(at), len(path)); path = path[:q] + ("\\x%02x" % ord(path[q]) if path[q] not in "\\/." else path[q]) + path[q + 1:]      # another spelling of a letter: refused
+                if what == b"dir": ls = True
+                elif ls: ls = find = False
+                if "\\" in path and R.random() < .2: q = path.index("\\"); path = R.choice([path[:q] + "\\x" + path[q + 2:].upper(), path[:q + 3], path[:q + 1] + path[q:], path[:q] + path[q + 1:], path[:q + 1] + "X" + path[q + 2:]])
+                path = path if what != b"dir" or path[-1] == "/" else path + "/"
         with open(d + "/img", "wb") as f: f.write(b); f.truncate(Disk.size)
         b = Disk(b); why = refused(b); fail, say = "", None
         if R.random() < .15:      # a disk with sectors that cannot be read. Then the answer may be right, or that it is not there, but nothing else
@@ -240,7 +261,7 @@ def one(i):
     if want is None or fail and l == [(5, lost, "")]: return "unreadable" if want is not None else why or False if l == [(5, lost, "")] else (i, cmd, l, want)
     if want is BIG: return True if l == [(5, path.encode() + b": more than 900000 bytes, or for sort 100000 lines", "")] else (i, cmd, l, len(want))
     got = b"".join(t + b"\n" * (e != "%") for bar, t, e in l if bar == 4); rest = want[len(got):]      # the text; and how much of it is not shown
-    if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes: Ctrl-F" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []): return why or (bool(want) if ls else "a file")
+    if want.startswith(got) and [x for x in l if x[0] != 4] == ([(6, b"%d more lines, %d bytes: Ctrl-F" % (rest.count(b"\n") + (rest[-1:] != b"\n"), len(rest)), "")] if rest else []): return why or (bool(want) if ls else "a file with a mark in its name" if "\\" in path else "a file")
     return "unreadable" if fail and find and any(x[1].endswith(b" not looked into: cannot be opened, or takes too long") for x in l) else (i, cmd, l, want)
 if __name__ == "__main__":
     O, N, SEED = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1; LONG = sys.argv[4:] == ["long"]; BASE = []
@@ -251,4 +272,4 @@ if __name__ == "__main__":
     for x in p.map(one, range(N)):
         if isinstance(x, tuple): p.shutdown(cancel_futures=True); sys.exit(f"BAD  {x}"[:3000])
         r.append(x)
-    print(f"ok   {N} disks: {r.count(True)} listings, {r.count("a file")} files, {r.count(False)} not there or empty, as the second reading says; {r.count("unreadable")} with an unreadable sector; not opened: { {w: r.count(w) for w in r if isinstance(w, str) and w[:2] in ("it", "no")} }")
+    print(f"ok   {N} disks: {r.count(True)} listings, {r.count("a file")} files, {r.count("a file with a mark in its name")} with a mark in the name, {r.count(False)} not there or empty, as the second reading says; {r.count("unreadable")} with an unreadable sector; not opened: { {w: r.count(w) for w in r if isinstance(w, str) and w[:2] in ("it", "no")} }")

@@ -12,7 +12,12 @@ gdb = O + "/gate.sock"; os.path.exists(gdb) and os.remove(gdb); disk = open(O + 
 m = VM(O, ["-drive", "format=raw,file=" + O + "/small.img", "-chardev", "socket,path=" + gdb + ",server=on,wait=off,id=g", "-gdb", "chardev:g"]); d = Debugger(gdb); seen = {}; full = 0
 u = lambda b, a, n=8: int.from_bytes(b[a:a + n], "little")
 def real(a, n): f = m.d + "/mem"; m.do("pmemsave", val=a, size=n, filename=f); return bytearray(open(f, "rb").read())
-def state(): x = d.monitor("info registers"); return int(re.search(r"CR3=(\w+)", x)[1], 16), int(re.search(r"RFL=(\w+)", x)[1], 16) >> 9 & 1      # its tables; are interrupts on?
+def state():      # its tables; are interrupts on? Under ours the table for interrupts is empty, under the firmware's it is the firmware's
+    global handlers; x = d.monitor("info registers"); idt = re.search(r"IDT=\s*(\w+) (\w+)", x); idt = int(idt[1], 16), int(idt[2], 16); c = int(re.search(r"CR3=(\w+)", x)[1], 16); f = int(re.search(r"RFL=(\w+)", x)[1], 16) >> 9 & 1
+    if not f: assert idt == (0, 0), ("a table for interrupts under our tables", idt)
+    else: handlers = handlers or idt; assert idt == handlers and idt[1], ("not the firmware's table for interrupts", idt)
+    return c, f
+handlers = None
 def to(a): d.ok(b"Z1,%x,1" % a); d.go(); r = d.regs(); assert r[16] == a, (hex(a), hex(r[16])); d.ok(b"z1,%x,1" % a); return r
 KEYS = "cat ok.txt\nfind | sort\n "
 def press(n):      # QEMU throws away a key that is sent while its debugger has stopped the machine; so the last one is let go again first

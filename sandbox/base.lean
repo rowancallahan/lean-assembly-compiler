@@ -183,14 +183,16 @@ def phrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 
   [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75] ++ "STOP: the disk does not answer".toList.flatMap (fun c => [c.toNat.toUInt8, 0]) ++ [0, 0]
 def image (ring : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
   pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ ps.flatMap fun p => pad (up16 p.length) p)))
+-- PREP
 end Code
-/-- CODEDIR RING > IMAGE -/
+/-- CODEDIR RING PREP > IMAGE; PREP: what runs before the base (`Prep` in start/base.lean) -/
 def main (a : List String) : IO Unit := do
-  let [dir, ring] := a | throw (.userError "CODEDIR RING")
+  let [dir, ring, prep] := a | throw (.userError "CODEDIR RING PREP")
   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
   let ring ← bytes ring; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image ring ps
   let labs := (Code.start ++ Code.base).filterMap fun i => match i with | .lab n => some n | _ => none
   assert! labs.eraseDups.length == labs.length      -- no label twice
   assert! ((Code.start ++ Code.base).all fun i => match i with | .jmp l | .jcc _ l | .adr _ l => labs.contains l | _ => true)
   assert! ps.length == 6 && ring.length == Code.RINGLEN && a.length ≤ Code.REC - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
-  (← IO.getStdout).write ⟨a.toArray⟩
+  let a := Code.pad ((a.length + 7) / 8 * 8) a; let p := Code.Prep.prepBytes a.length; assert! p.length == Code.Prep.PREP
+  IO.FS.writeBinFile prep ⟨p.toArray⟩; (← IO.getStdout).write ⟨a.toArray⟩

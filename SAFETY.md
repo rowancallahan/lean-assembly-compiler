@@ -31,6 +31,7 @@ What can still mislead, all of it known and none of it hidden by the screen:
 4. **Letters that look alike**, `0` and `O`, `1` and `l`. Letters of other alphabets do not: they are shown as `\xd0\xb0`.
 5. **Only FAT32 is seen.** Other partitions, a disk's free space, what is behind the end of a file in its last cluster, and deleted files are not shown, and nothing says that they are there.
 6. **`find` may stop early**, and always says so: a directory that it did not look into has a line, and `stopped here` stands at the end if there are more than 500000 bytes or 1000 directories. `.` and `..` are never looked into.
+   **A mark in a typed name**, `cat M\x9aLLER.TXT`, is four letters on the screen, and stays so. It becomes a byte only in `Volumes.name`, where the name is compared with those on the disk; `Session.lean`, which says what is on the screen, does not know marks. So a typed `\x08` cannot take back a letter, and a typed `\x2f` cuts no path. A `\` that begins no mark of `ls`, also `\x41` or `\x9A`, is refused with the message for a file that is not there.
 7. **Dates and attributes** (hidden, system) are not shown.
    **A long name is a claim of the disk:** `88 PHOTO~1.EXE long 'photo.jpg'`. It opens nothing, and it can be the name of another file: `9 EVIL.TXT long 'OK.TXT'`. The name to type is the one without quotes. Letters that are not ASCII are marks, `\u00fc`. Two entries may have the same long name; nothing says so. `find | grep OK.TXT` also gives lines in which only the long name has it.
 8. **A disk can cost time.** Each path gets about 10 seconds of work, `find` behind its first directory about 4 more; then it says `slow`, or that a directory was not looked into (`test/slow.py`). These are estimates made under Linux. A disk that answers slowly, or whose errors take the firmware long, costs more. The screen shows nothing meanwhile.
@@ -46,7 +47,7 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 **Every reason to stop**, read from `entry.S`, `base.lean` and `drive.lean`. A stop is a word on the screen and nothing more; no input is lost but the session.
 
 *At the start, before anything can be typed.* These depend on the machine, not on what a disk holds:
-- `STOP: start` (`entry.S`): no AVX, page tables of five levels, or not 514 MiB of memory at one place.
+- `STOP: start` (`prep` in `base.lean`): no AVX or XSAVE, page tables of five levels, PCID, or not 514 MiB of memory at one place below 2 GiB. Tested each, but five levels: `test/entry.py`.
 - `STOP` (`base.lean`): the firmware knows no disk at all, or more than 4000; it has no screen, or says a mistake when asked for them; a line of the screen has more than 65536 bytes, or the screen more than 65536 lines.
 - `STOP` (`drive`): the pixels are of a kind that we do not know; fewer than 45 columns or 16 rows. No screen is too big for the rows: only as many are used as have room in 60000 bytes, and below them it stays black (`Screen.rowsOf`, `spec/Session.lean`). With the small font and 3840 x 2160 points these are 117 of 120. Until 2026-12-30 such a screen ended here.
 
@@ -66,7 +67,7 @@ This way of looking found four mistakes on 2026-12-29, all repaired: `ls` showed
 | a record of `drive` is out of bounds, or `drive` meets something that it does not expect | **no, for all disks and all keys** (`goes_on`). That the base would stop is tested with records made by hand (`test/stops.py`) |
 
 **It goes on** (`goes_on`, `code/Image.lean`, for the bytes of the base on the model of x86-64; `always_waits`, `proofs/Whole.lean`, for the records). If none of the reasons above that belong to the start is there, then the machine reaches the first wait for a key, and after each key the next one, for the first 2^44 keys, whatever is on the disks and whatever is typed. So it neither stops nor runs in a circle for ever. Conditions:
-- the base starts as described (`Assumed`), so `entry.S` with its own `STOP: start` is before this theorem;
+- the base starts as described (`Assumed`), so `entry.S` and `prep` with their `STOP: start` are before this theorem;
 - the firmware answers the three questions of the start without an error, and knows 1 to 4000 disks; the screen is one that `drive` takes (`Able`, `Suits`);
 - each call of the firmware comes back, with an answer that its contract allows.
 

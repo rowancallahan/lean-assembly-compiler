@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """sweep.py OUT nmi|mce [EVERY [FIRST]]: after test.py: an NMI, or an error of the hardware, at each instruction of the way into ring 3 and back (ring.S), one machine for each. It must never go on as if nothing had been: STOP, the firmware's own handler, or a reset. Which, and where, is counted. MEM and BOARD as in machine.py. UNPROVEN test glue."""
-import os, re, socket, subprocess, sys, time
+import os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import disk
-from machine import Machine
+from machine import Machine, reach
 O = os.path.abspath(sys.argv[1]); WHAT = {"nmi": "nmi", "mce": "mce 0 1 0xbe00000000000000 0x4 0 0"}[sys.argv[2]]; EVERY = int(sys.argv[3]) if len(sys.argv) > 3 else 1; FIRST = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 class Gdb:      # as little of its protocol as is needed
-    def __init__(self, path): self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(40); self.s.connect(path); self.b = b""
+    def __init__(self, path): self.s = reach(path); self.s.settimeout(40); self.b = b""
     def put(self, c): self.s.sendall(b"$" + c.encode() + b"#%02x" % (sum(c.encode()) % 256))
     def get(self):
         while not (m := re.search(rb"\$([^#]*)#..", self.b)): d = self.s.recv(4096); assert d, "the machine has ended"; self.b += d

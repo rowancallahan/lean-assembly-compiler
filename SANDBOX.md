@@ -84,7 +84,7 @@ It lies at BOSS, zero but for it and the gates. Read by somebody else at faa0f88
 | FPU state (CVE-2018-3665); AMD leaves the place of the last x87 instruction | saved and loaded at once at each switch; `fninit` before |
 | Meltdown, L1TF, MDS | BOSS is made zero at the start and holds only the registers of the process that runs, no block of the disk; `verw` before ring 3. The rest is assumed |
 | Zenbleed (CVE-2023-20593), Reptar (CVE-2023-23583), Spectre | assumed: repaired by microcode, or not used |
-| NMI, machine check | both stop the machine (tried in ring 3). Two instructions are left where they reset it, between `lgdt` and `lidt`, on the way in and on the way out; nothing is written by it. And one more gap, for the whole time that the base runs: our tables show the window where some firmware has its gates (above 2 GiB); an NMI then resets the machine, too. It needs another place for the window, in `entry.S` |
+| NMI, machine check | in ring 3 both stop the machine, with `STOP`. While the base runs, under our page tables, there is no gate at all (`entry.S` loads an empty table): both are a certain reset, and never a jump through our data. While the firmware works, its own handler has them. Nothing is written by them, and a write that was cut off is covered by `never_cut` |
 
 ## Time (a plan; nothing of it is a theorem, only the clock is built)
 "Not read" is about what the processor gives to the program, not about how long things take or what is in its caches. No part of the safety rests on a secret (no token, no hidden address): what leaks through time can reveal data, but never raise a right.
