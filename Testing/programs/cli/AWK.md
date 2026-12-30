@@ -16,7 +16,7 @@
 
 ## Numbers: the one decision for the owner
 Real awk calculates with 64-bit floating point. Three ways:
-1. **Whole numbers only, exact up to 2^53 (my proposal for now).** There the real awk is exact too, so both agree. Everything that would leave this stops the run with status 2 and no output: `7 / 2`, `"3.14" + 1`, `%f`. `int(7 / 2)` is allowed, it is exact. Wrong results are impossible, but averages and prices do not work.
+1. **Whole numbers only, exact up to 2^53 (my proposal for now).** There the real awk is exact too, so both agree. Everything that would leave this stops the run with status 2 and no output: `7 / 2`, `"3.14" + 1`, `%f`. `int(7 / 2)` is allowed, it is exact. So a number never comes out wrong without a word, but averages and prices do not work.
 2. Whole numbers and exact fractions with a fixed number of decimals, `%.2f` printed right. Averages work; some last digits differ from the real awk.
 3. True floating point, written in whole-number steps and proved against a definition in Lean. The same answers as the real awk, but a project of its own: reading and printing (`%.6g`) are harder than adding.
 
