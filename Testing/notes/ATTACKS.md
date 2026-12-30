@@ -118,8 +118,8 @@ In the tables: programs / accepted / wrong. **4cb2be54** against 3ead5591, the c
 
 | 5d84c48b | programs | accepted | wrong |
 |---|---|---|---|
-| `listforms.py`: `[]` and `b :: t` in heads and in `match`, three deep, with other arguments, names, one word changed, stray words, long lists, many rounds | 501,157 | 11,696 | 0 |
-| `textforms.py`: every character, lengths, places, the borders of a text, names, one word changed, stray words | 408,950 | 10,974 | 0 |
+| `listforms.py`: `[]` and `b :: t` in heads and in `match`, three deep, with other arguments, names, one word changed, stray words, long lists, many rounds | 499,226 | 11,616 | 0 |
+| `textforms.py`: every character, lengths, places, the borders of a text, names, one word changed, stray words | 408,952 | 10,974 | 0 |
 | `bothforms.py`: texts and list patterns in one program | 394,274 | 6,819 | 0 |
 | `small.py`: ALL programs up to a size: `put`, `prop`, `bool` | 288,906 | 75,759 | 0 |
 | `holes.py`: every two names or numbers replaced by `_` | 226,139 | 350 | 0 |
