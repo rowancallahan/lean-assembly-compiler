@@ -2,6 +2,10 @@
 """The sandbox in QEMU, for the tests: keys go in and text comes out at the serial port, which the firmware serves beside keyboard and screen. The text goes to a file: a socket that is not read in time gives the firmware an error, and then the machine stops. UNPROVEN test glue."""
 import os, re, shutil, socket, subprocess, tempfile, time
 F = os.environ.get("OVMF", "/usr/share/OVMF")
+def reach(path):      # a socket to QEMU, which has the file a moment before it listens
+    s = socket.socket(socket.AF_UNIX); t = time.time()
+    while s.connect_ex(path): assert time.time() - t < 10, path; time.sleep(.02)
+    return s
 class Machine:
     def __init__(self, img, extra=(), mem=os.environ.get("MEM", "2G"), may_stop=False, cpu="max", drive=None, board=os.environ.get("BOARD", "q35")):      # drive: other arguments for the disk
         self.may_stop = may_stop

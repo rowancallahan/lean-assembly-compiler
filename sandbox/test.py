@@ -7,7 +7,7 @@ import os, random, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import disk
-from machine import Machine
+from machine import Machine, reach
 O = os.path.abspath(sys.argv[1]); CASES = int(sys.argv[3]) if len(sys.argv) > 3 else 120; SEED = sys.argv[4] if len(sys.argv) > 4 else "1"
 B = 2 ** 64; OUT, WORK, CODE, IN = (0x82000000, 0x83000000), (0x88000000, 0x8AC00000), (0x80000000, 0x80200000), (0x81000000, 0x81200000)
 q = lambda *l: b"".join((n % B).to_bytes(8, "little") for n in l)
@@ -234,10 +234,10 @@ def hardware(what):      # an NMI, or an error of the hardware, while a program 
     finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} {what[:3]} while a program runs: the machine stops {bad or ''}"
 def unread():      # a program prints without end, and nobody reads the serial port: the firmware reports errors; the prompt must come back
-    import socket
     img = f"{O}/unread.img"; disk.make(img, f"{O}/sandbox.efi", {"PRINTS": open(f"{O}/s/p_prints", "rb").read(), "ECHO": open(f"{O}/w/echo.x86", "rb").read()}); d = f"{O}/unread.serial"; os.path.exists(d) and os.remove(d); bad = []
-    m = Machine(img, ("-chardev", f"socket,id=t,path={d},server=on,wait=off", "-device", "isa-serial,chardev=t"), may_stop=True); s = socket.socket(socket.AF_UNIX); s.connect(d)      # a second port, never read
+    m = Machine(img, ("-chardev", f"socket,id=t,path={d},server=on,wait=off", "-device", "isa-serial,chardev=t"), may_stop=True)
     try:
+        s = reach(d)      # a second port, never read
         m.until("\n$ "); got = m.do("prints", 90)
         if not got.endswith("stopped: time is over\n"): bad.append(got[-200:])
         if (got := m.do("echo a")) != "a\n": bad.append(got)

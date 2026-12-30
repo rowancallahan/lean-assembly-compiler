@@ -3,15 +3,15 @@
 """obey.py OUT NANO [LINE ..]: is `Obey` (proofs/Rounds.lean), which the proofs assume, true of the running machine? QEMU stops before each record; then all of the memory of `sys` (288 MiB) and all blocks of both disks are compared with what they were before the record, and with what `Obey` allows it to do.
 Each run of a program of nano (record 3) is done once more by Lean, on the same bytes: the output must be the same. So for these records `Twin` (proofs/Blind.lean) is tested, too: the output comes from the input alone.
 Not tested here: `Twin` for ring 3 (code/Ring3.lean proves that on Kraken), and what a disk does that reports errors (test.py). Needs numpy, and 2.5 GiB in /dev/shm."""
-import collections, os, socket, struct, subprocess, sys, tempfile, time
+import collections, os, struct, subprocess, sys, tempfile, time
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); O = os.path.abspath(sys.argv[1]); N = os.path.abspath(sys.argv[2]); LINE = sys.argv[3:]; del sys.argv[3:]      # test.py reads them, too
 import disk, test
-from machine import Machine
+from machine import Machine, reach
 START = 0x80000000; REC, V, W, SIZE = 0x800000, 0xB00000, 0xE000000, 0x12000000; CEL, BLK, INF, OUT = 0x1200000, 0x1320000, 0x1300000, 0x200000
 NAMES = ["sys", "show", "words", "fat", "boxtables", "boxgates"]; TAB = [0x1340000 + 16384 * j for j in range(4)]; MEM = [0x2000000 + 0x4000000 * j for j in range(4)]
 class Gdb:      # as much of GDB's protocol as we need
-    def __init__(self, path): self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(60); self.s.connect(path); self.b = b""
+    def __init__(self, path): self.s = reach(path); self.s.settimeout(60); self.b = b""
     def answer(self):
         while True:
             i = self.b.find(b"$"); j = self.b.find(b"#", i)
@@ -30,7 +30,6 @@ def main():
     lines = LINE or LINES; keys = collections.deque("".join(l + "\r" for l in lines)); count = collections.Counter(); seen = {}; kinds9 = collections.Counter()
     try:
         z = time.time()
-        while not os.path.exists(f"{t}/gdb"): assert time.time() - z < 10; time.sleep(.02)
         g = Gdb(f"{t}/gdb"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + at)); assert r == b"OK", r
         ram = np.memmap(f"{t}/ram", np.uint8, "r"); D = [np.memmap(f, np.uint8, "r") for f in (img, img2)]; r = g.ask(b"c"); assert r[:1] in b"TS", r
         add = g.read8(START + V + 16); base = (START + add) % 2 ** 64; w = ram[base + W:base + W + SIZE]; now = w.view(np.uint64); s = np.array(w); old = s.view(np.uint64); d0 = [np.array(d) for d in D]; u8 = lambda a: int.from_bytes(w[a:a + 8].tobytes(), "little"); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little"); next_ = bytes(512)
