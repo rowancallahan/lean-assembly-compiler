@@ -162,8 +162,9 @@ def by_hand(part_, names, cpu="max"):
         for n in names:
             c = n.strip("_")
             if n in ("loop_", "flood", "prints"):
-                a = time.time(); [m.send(c[i]) or m.until(c[i]) for i in range(len(c))]; m.send("\r"); m.read(1.5); m.send("\3"); got = m.until("$ "); s = time.time() - a
-                if not got.endswith("stopped by Ctrl-C\r\n$ ") or s > 6: bad.append(f"{n}: {got[-300:]!r} after {s:.1f} s")
+                for wait in (1.5, .3, .77, 1.1, .52, 1.31) if n == "prints" else (1.5,):      # `prints` is nearly always in the firmware: a system that looks for the key only when an interrupt comes in ring 3 stops it now and then, by chance
+                    a = time.time(); [m.send(c[i]) or m.until(c[i]) for i in range(len(c))]; m.send("\r"); m.read(wait); m.send("\3"); got = m.until("$ "); s = time.time() - a
+                    if not got.endswith("stopped by Ctrl-C\r\n$ ") or s > wait + 3: bad.append(f"{n}: {got[-60:]!r} after {s:.1f} s")
                 a = time.time(); got = m.do(c); s = time.time() - a
                 if not got.endswith("stopped: time is over\n") or not 8 < s < 16: bad.append(f"{n}: {got[-300:]!r} after {s:.1f} s")
             else:
