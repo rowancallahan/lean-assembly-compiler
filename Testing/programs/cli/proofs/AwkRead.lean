@@ -169,6 +169,10 @@ def arity (f : String) (n : Nat) : Bool := match f with
   | "index" | "match" => n = 2
   | "sprintf" => 1 ≤ n
   | _ => n = 1
+/-- `++` or `--` -/
+def stepSign : List Word → Option (Int × List Word)
+  | .op s :: l => if s = "++" then some (1, l) else if s = "--" then some (-1, l) else none
+  | _ => none
 mutual
 def exprAt : Nat → Bool → Bool → Nat → List Word → Part Expr
   | 0, _, _, _, _ => none
@@ -191,10 +195,9 @@ def exprAt : Nat → Bool → Bool → Nat → List Word → Part Expr
     | 10 => match exprAt n gt eq 11 l with
       | some (a, .op "^" :: l) => (exprAt n gt false 9 l).map fun (b, l) => (.calc' .pow a b, l)
       | r => r
-    | 11 => match l with
-      | .op "++" :: l => (exprAt n gt false 12 l).bind fun (x, l) => if isLeft x then some (.incr true 1 x, l) else none
-      | .op "--" :: l => (exprAt n gt false 12 l).bind fun (x, l) => if isLeft x then some (.incr true (-1) x, l) else none
-      | l => match exprAt n gt false 12 l with
+    | 11 => match stepSign l with
+      | some (d, l) => (exprAt n gt false 12 l).bind fun (x, l) => if isLeft x then some (.incr true d x, l) else none
+      | none => match exprAt n gt false 12 l with
         | some (x, .op s :: l) => if !isLeft x then some (x, .op s :: l) else
           if s = "++" then some (.incr false 1 x, l) else if s = "--" then some (.incr false (-1) x, l) else match (if eq then assignOp s else none) with
           | some o => (exprAt n gt true 0 l).map fun (e, l) => (.assign o x e, l)
@@ -215,15 +218,10 @@ def exprAt : Nat → Bool → Bool → Nat → List Word → Part Expr
         | some ([e], .op ")" :: l) => some (if isLeft e then .paren e else e, l)
         | some (i, .op ")" :: .op "in" :: .name a :: l) => some (.isIn i a, l)
         | _ => none
-      | .fn "length" :: l => match l with
-        | .op "(" :: .op ")" :: l => some (.call "length" [], l)
-        | .op "(" :: l => match argsAt n true l with
-          | some ([e], .op ")" :: l) => some (.call "length" [e], l)
-          | _ => none
-        | l => some (.call "length" [], l)
-      | .fn f :: .op "(" :: l => match argsAt n true l with
+      | .fn f :: .op "(" :: l => if f = "length" ∧ l.head? = some (.op ")") then some (.call "length" [], l.tail) else match argsAt n true l with
         | some (es, .op ")" :: l) => if arity f es.length then some (.call f es, l) else none
         | _ => none
+      | .fn f :: l => if f = "length" then some (.call "length" [], l) else none
       | _ => none
     -- 1, 2, 3, 4, 6, 7, 8: a row, from the left
     | lv => (exprAt n gt (eq || lv < 5) (lv + 1) l).bind fun (a, l) => moreOf n gt lv a l
