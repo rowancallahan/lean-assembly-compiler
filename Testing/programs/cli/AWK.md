@@ -114,6 +114,6 @@ Limits that follow: program, files and output as for the other tools (1 MiB in, 
    | `split` | `lib/AwkTable` | `MemPieces` |
 
    Every element is looked for from the start of the table (a hash saves the comparison of the texts, not the walk). At most 50,000 elements in all arrays together, the keys that loops still have to come to included; then `there is no room left for texts`. POSIX leaves the order of `for (k in a)` open; here it is the order in which the elements came, in the specification too.
-   Open: a theorem that says when there is room.
+   **Not proved, and left so:** when there is room. A program that always says "no room" would satisfy the theorem; that ordinary programs run is tested. `room.py OUTDIR` runs 29 of them on inputs of up to 0.8 MB, each must print what gawk prints.
 
 It is the largest tool so far.

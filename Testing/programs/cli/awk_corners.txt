@@ -313,3 +313,5 @@ BEGIN { a[1]; a[2]; a[3]; for (k in a) break; for (k in a) n++; print n; for (k 
 BEGIN { FS = ":"; $0 = "a:"; print NF; $0 = ":"; print NF; $0 = "a:b"; print NF, $2; $0 = ""; print NF; print split("x,", p, ","), split(",", p, ","), split("", p, ",") }
 ===
 BEGIN { i = 1; a[i++] += 5; print i, a[1]; $0 = "p q r"; j = 1; $(j++) = "z"; print j, $0; n = split("1 2 3", b); k = 1; b[k++]++; ++b[k++]; print k, b[1], b[2], b[3]; m = 1; s = "xx"; c[1] = "aa"; sub(/a/, m++, c[1]); print m, c[1]; t = 0; print length(t++ ""), t; printf "%d %d\n", t++, 7; print t }
+===
+BEGIN { a = ("xab" ~ "ab"); b = ("xa" ~ "a"); c = ("xb" ~ "a"); d = ("xa" ~ "ab"); print a, b, c, d; s = "aab"; n = gsub("aab", "x", s); t = "aab"; m = gsub("aa", "y", t); u = "aab"; k = gsub("a", "z", u); print n, s, m, t, k, u }

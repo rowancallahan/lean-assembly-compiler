@@ -89,7 +89,7 @@ For all: options come before the operands, `--` ends them; if an option is given
 ### `awk`
 The language, the plan and what is missing: [AWK.md](AWK.md). 
 * **What is proved** (`awk_correct`): output, status and reason are what `spec` says, for all programs, options and files, wrong ones too; or the program stops with status 2 and says `there is no room left for texts`.
-* **What is not proved:** *when* it stops like that. A program that always does would satisfy the theorem too. The fuzzer shows that ordinary programs run: a stop counts as a difference there.
+* **What is not proved:** *when* it stops like that. A program that always does would satisfy the theorem too. That ordinary programs run is only tested: a stop counts as a difference in the fuzzer, and `room.py OUTDIR` runs 29 programs on inputs of up to 0.8 MB.
 * **Limits:** 50,000 elements in all arrays together, each one looked for from the start (30,000 lines with 7919 different keys: 3.3 s); about 1,000,000 cells for all texts and fields alive at once, a cell for each byte and three for each field (there are two such halves; between lines what is still used moves into the other one); fields can be set up to `$65536`; 2^40 steps; about 1.4 MB of output, as for all tools here.
 * 0.9 MB of text: `{ print $2 }` 0.34 s, `{ s += $3 }` 0.27 s, `{ $2 = NR } 1` 0.37 s, `/error/` 0.7 s, `{ gsub(/o/, "0") } 1` 1 s, `-F` with a pattern 1.2 s; 3,000,000 rounds of an empty loop 12 s. Measured, not proved.
 
