@@ -213,19 +213,18 @@ theorem g309 (ms : List Fn) (G : Fn) (h : ms[268]? = some G) (e : G [.w 16777216
   simp [PC.b293, ev, evL, NanoMain.val, prim, setSlots, h, e, bind, Except.bind, pure, Except.pure]
 theorem X309 : F [] 293 PC.d293 [.b []] = .ok [.b []] := g309 _ _ (cal 268 293 PC.d268 rfl) X279
 
-/-! the building stage on no tokens: `t402` (no `::`, no `++`) and `t423` (no bare rest), both push-free, give 0, so `t430` returns its input -/
+/-! the building stage on no tokens: `t402` (no `::`, no `++`; push-free) and `t423` (no bare rest; its loop stops at once) give 0, so `t430` returns its input -/
 theorem X402 : F [] 296 PC.d296 [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 0] := by
   have h := exact (ok_296 [] _ (by decide) (good 296 (by decide)) 16777216 [] 0 0 (by decide)) (quiet [] 296 (by decide) (by decide) _)
   have e : C.t402 16777216 [] 0 0 = 0 := by decide
   simpa [enc, Enc.enc, e, F] using h
 theorem X423 : F [] 324 PC.d324 [.w 16777216, .b [], .w 0] = .ok [.w 0] := by
-  have h := exact (ok_324 [] _ (by decide) (good 324 (by decide)) 16777216 [] 0 (by decide)) (quiet [] 324 (by decide) (by decide) _)
-  have e : C.t423 16777216 [] 0 = 0 := by decide
-  simpa [enc, Enc.enc, e, F] using h
+  simp only [F, defMean, PC.d324]
+  simp [PC.z324, PC.s324, ev, evL, NanoMain.val, prim, setSlots, loopRun_big, List.replicate, bind, Except.bind, pure, Except.pure]
 theorem g430 (ms : List Fn) (G H : Fn) (h : ms[296]? = some G) (e : G [.w 16777216, .b [], .w 0, .w 0] = .ok [.w 0])
     (h' : ms[324]? = some H) (e' : H [.w 16777216, .b [], .w 0] = .ok [.w 0]) : defMean [] κC ms PC.d331 [.b []] = .ok [.b []] := by
   simp only [defMean, PC.d331]
-  simp [PC.b331, ev, evL, NanoMain.val, prim, setSlots, h, e, h', e', bind, Except.bind, pure, Except.pure]
+  simp [PC.b331, ev, evL, NanoMain.val, prim, h, e, h', e', bind, Except.bind, pure, Except.pure]
 theorem X430 : F [] 331 PC.d331 [.b []] = .ok [.b []] := g430 _ _ _ (cal 296 331 PC.d296 rfl) X402 (cal 324 331 PC.d324 rfl) X423
 
 theorem g28 (ms : List Fn) (G46 G352 G97 G309 G430 G128 : Fn) (h430 : ms[331]? = some G430) (e430 : G430 [.b []] = .ok [.b []]) (h309 : ms[293]? = some G309) (e309 : G309 [.b []] = .ok [.b []]) (h352 : ms[267]? = some G352) (e352 : G352 [.b []] = .ok [.b []]) (h46 : ms[135]? = some G46) (e46 : G46 [.w 16777216, .b [], .w 0] = .ok [.w 1])
