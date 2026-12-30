@@ -215,6 +215,9 @@ def session(server, other, proc, seed, T, say):
             assert got != "ok" or open(out, "rb").read() == open(out + "3", "rb").read(), "the process gives other orders"
             k = R.choice([1, 2, R.randrange(3, 40), -1, -2, -3, -4, -R.randrange(5, 12), -R.randrange(12, 50)]); r = run(*(["cp", img, typed(source), typed(p)] if source else words), out + "4", str(k)); x = open(out + "4", "rb").read()      # the k-th request for the disk fails (-k: the k-th write or flush), and all later ones
             assert (r == got if r not in ("noflush", "error", "unsure") else got == "ok" and open(out, "rb").read().startswith(x) if r == "unsure" else not x), ("an error of the disk", k, r); say["an error of the disk: " + (r if r in ("noflush", "error", "unsure") else "too late")] += 1
+            if R.random() < .3:      # touch: append nothing, and if there is no such file, write nothing
+                open(dat + "0", "wb").close(); r = ask("append", img, typed(p), dat + "0", out + "5"); r = ask("write", img, typed(p), dat + "0", out + "5") if r == "illegal" else r
+                y = run("touch", img, typed(p), "-", out + "6"); assert y == r and (y != "ok" or open(out + "5", "rb").read() == open(out + "6", "rb").read()), ("touch", y, "Lean says", r); say["touch " + r + (" new" if r == "ok" and p not in f.tree else "")] += 1
             for a in [] if f.why else R.sample(sorted(f.twice), min(2, len(f.twice))):
                 if not any(map(ODD, a)) and b"/" not in b"".join(a): r = run("cat", img, typed(a), "-", out + "3"); assert r == "nothing", ("cat of a name that stands twice", r); say["cat refuses two"] += 1
             if source: r = run("cat", img, typed(source), "-", out + "3"); assert r == "tooLong" if len(data) > 900000 else r == "ok" and open(out + "3", "rb").read() == data, ("cat", r)
@@ -311,9 +314,9 @@ def edges(path):      # the largest file, the longest directory: 65536 places, a
                     else: i += 1
                 open(T + "/i", "wb").write(x)
             lay("write", "OLD", b"a" * 2999 + b"\n"); lay("mkdir", "E", b""); open(T + "/d", "wb").write(b"b" * 1499 + b"\n")
-            for op, p, a in ("write", "OLD", T + "/d"), ("append", "OLD", T + "/d"), ("delete", "OLD", "-"), ("rename", "OLD", "B"), ("mkdir", "F", "-"), ("rmdir", "E", "-"), ("cp", "OLD", "C"):
+            for op, p, a in ("write", "OLD", T + "/d"), ("append", "OLD", T + "/d"), ("delete", "OLD", "-"), ("rename", "OLD", "B"), ("mkdir", "F", "-"), ("rmdir", "E", "-"), ("cp", "OLD", "C"), ("touch", "OLD", "-"), ("touch", "NEW", "-"):
                 r = subprocess.run(os.environ["PROC"].split(), input="".join(f"{op} {T}/i {p} {a} {T}/o {k}\n" for k in range(1, 121)), capture_output=True, text=True); l = r.stdout.split(); assert r.returncode == 0 and len(l) == 120, ("an error of the disk", op, r.stderr[-300:])
-                n = l.index("ok"); assert 8 < n < 120 and set(l[n:]) == {"ok"} and set(l[:n]) == {"noflush", "error", "unsure"} and l[n - 1] == "unsure", (op, l)
+                n = l.index("ok"); assert 6 < n < 120 and set(l[n:]) == {"ok"} and set(l[:n]) == {"noflush", "error", "unsure"} and l[n - 1] == "unsure", (op, l)
         d = base(8, 4096); got = [run(d, 900000), run(d, 900001), run(full(512, b"9"), 1), run(full(512, b"\xe5"), 1), run(full(511, b"9"), 1), run(wide(65536), 900000), run(wide(65537), 1)]; assert got == ["ok", "tooLong", "crowded", "ok", "ok", "ok", "tooLong"], got
 if __name__ == "__main__":
     edges(os.path.abspath(sys.argv[1])); n = int(sys.argv[2]); seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1; path = os.path.abspath(sys.argv[1]); say = collections.Counter(); bad = []

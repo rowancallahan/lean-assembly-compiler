@@ -61,7 +61,7 @@ def until_running(self):
         if "completed" in self.monitor("info migrate"): self.monitor("cont")
         time.sleep(.02)
 def prepare(T):      # the disk, the workspace, and the state of a machine that waits
-    names = "save add rm mv mkdir rmdir cp cat ls".split(); img = T + "/disk"; disk.make(img, O + "/sandbox.efi", {n: open(f"{O}/p/{n}", "rb").read() for n in names}, ([(FIRST, COUNT)], [(FIRST, COUNT)])); w = workspace(T); put(img, w)
+    names = "save add touch rm mv mkdir rmdir cp cat ls".split(); img = T + "/disk"; disk.make(img, O + "/sandbox.efi", {n: open(f"{O}/p/{n}", "rb").read() for n in names}, ([(FIRST, COUNT)], [(FIRST, COUNT)])); w = workspace(T); put(img, w)
     for kind in "sata", "virtio":      # QEMU cannot save a machine with NVMe
         m = box(img, kind)
         try: m.until("$ "); m.monitor("stop"); m.monitor(f'migrate "exec:cat > {T}/state.{kind}"'); assert "completed" in m.monitor("info migrate")
@@ -73,11 +73,19 @@ def shown(T):
         m.until("$ ")
         for line, want in [(HERE + "save note.txt hello from the sandbox", ""), ("r:3 cat note.txt", "hello from the sandbox\n"), (HERE + "add note.txt a second line", ""), (HERE + "mkdir sub", ""), (HERE + "cp note.txt sub/copy.txt", ""), (HERE + "mv note.txt n.txt", ""), ("r:3 ls", "37 N.TXT\ndir SUB/\n"),
             ("r:3 cat sub/copy.txt", "hello from the sandbox\na second line\n"), (HERE + "rmdir sub", bad), (HERE + "rm sub/copy.txt", ""), (HERE + "rmdir sub/", ""), (HERE + "rm n.txt", ""), ("r:3 ls", ""), (HERE + "rm n.txt", bad), (HERE + "save a.b.c x", "this cannot be a name here: up to 8 letters, perhaps a dot and up to 3\n" + no),
-            (HERE + "mkdir d", ""), (HERE + "save x y", ""), (HERE + "mv x d/x", "a file gets another name only in its directory; else: cp, then rm\n" + no), ("w:3 save x z", "the system refused: the workspace must be in r: and in w:\n" + no), ("save x z", "no workspace: type r:3 w:3 in front, for example\n" + no), ("r:3 cat x", "y\n"), (HERE + "save", "a name is missing\n" + no), (HERE + "save empty", ""), ("r:3 cat empty", "")]:
+            (HERE + "mkdir d", ""), (HERE + "save x y", ""), (HERE + "mv x d/x", "a file gets another name only in its directory; else: cp, then rm\n" + no), ("w:3 save x z", "the system refused: the workspace must be in r: and in w:\n" + no), ("save x z", "no workspace: type r:3 w:3 in front, for example\n" + no), ("r:3 cat x", "y\n"), (HERE + "save", "a name is missing\n" + no), (HERE + "touch empty", ""), ("r:3 cat empty", ""), (HERE + "touch x", ""), ("r:3 cat x", "y\n"), (HERE + "touch d", bad)]:
             got = m.do(line); assert got == want, (line, got, want)
             if line.endswith("rm sub/copy.txt"): m.monitor(f"screendump {T}/s.ppm"); time.sleep(.3); _, wh, _, b = open(T + "/s.ppm", "rb").read().split(b"\n", 3); png(O + "/files.png", *map(int, wh.split()), b)
     finally: m.stop()
-    assert tree(get(img)) == {(): None, (crash.raw("D"),): None, (crash.raw("X"),): b"y\n", (crash.raw("EMPTY"),): b""}; return "ok   a session of 24 commands; OUT/files.png"
+    assert tree(get(img)) == {(): None, (crash.raw("D"),): None, (crash.raw("X"),): b"y\n", (crash.raw("EMPTY"),): b""}; return "ok   a session of 26 commands; OUT/files.png"
+def ide(T):      # a disk in the old IDE mode: the sandbox answers 2 to each write and flush
+    img = T + "/ide"; shutil.copy(T + "/disk", img); b = open(img, "rb").read(); m = Machine(img, board="pc", drive=["-blockdev", "driver=file,node-name=l,filename=" + img, "-device", "ide-hd,drive=l"])
+    try:
+        m.until("$ ")
+        for c in "save A.TXT x", "touch NEW", "rm A.TXT": got = m.do(HERE + c); assert got == "nothing changed: this disk does not say when a block is really written. A power cut could cost the old file and the new one\nstatus 1\n", (c, got)
+        assert m.do("r:3 cat A.TXT") == "first\n" * 200
+    finally: m.stop()
+    assert open(img, "rb").read() == b; return "ok   the old IDE mode: nothing is written, and the user reads why"
 def entries(log):      # the log of blklogwrites, as Linux's dm-log-writes has it
     b = open(log, "rb").read(); magic, version, n, z = struct.unpack_from("<QQQI", b); assert magic == 0x6A736677736872 and version == 1 and z == 512; at = z; l = []
     for _ in range(n):
@@ -145,7 +153,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as T:
         w = prepare(T); say = collections.Counter(); bad = 0; n = 0
         with ProcessPoolExecutor(3) as x:
-            jobs = [x.submit(shown, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, k) for k, l in (("sata", range(len(OPS))), ("usb", (1, 4))) for i in l] + [x.submit(broken, T, w, i, SEED + i, k) for i, k in ((1, "sata"), (2, "virtio"), (4, "sata"), (8, "virtio"), (10, "sata"))]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
+            jobs = [x.submit(shown, T), x.submit(ide, T)] + [x.submit(logged, T, w, i, SEED, "nvme") for i in range(len(OPS))] + [x.submit(logged, T, w, i, SEED, k) for k, l in (("sata", range(len(OPS))), ("usb", (1, 4))) for i in l] + [x.submit(broken, T, w, i, SEED + i, k) for i, k in ((1, "sata"), (2, "virtio"), (4, "sata"), (8, "virtio"), (10, "sata"))]; cuts = [x.submit(cut, T, w, range(SEED + i, SEED + CUTS, 6)) for i in range(6)]
             for j in jobs:
                 try: r = j.result(); print(r, flush=True)
                 except AssertionError as e: bad += 1; print("BAD ", str(e)[:600], flush=True)

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only
    The commands on files, as processes of the sandbox: this piece asks the system for blocks and carries out the records of files/nano/change.lean. Every decision is made by nano programs: change, path (what a name means), fat, dir, list.
    It runs in ring 3 with the rights that were typed. A mistake here can damage the workspace, and nothing else.
-   One command for each file: WHAT is save, add, rm, mv, mkdir, rmdir, cp, cat or ls. The workspace is the first space of `w:`, for cat and ls the first of `r:`.
+   One command for each file: WHAT is save, add, touch, rm, mv, mkdir, rmdir, cp, cat or ls. The workspace is the first space of `w:`, for cat and ls the first of `r:`.
    At the start (SANDBOX.md): rdi the words, a 0 behind each, rsi their length. int 0x80 changes rax only; a nano program changes everything. */
 .intel_syntax noprefix
 .set mRights, 0x801FF100      /* how many to read, how many to write, 8 spaces to read, 8 to write */
@@ -22,6 +22,7 @@
 .set vLast, 48
 .set vName, 56                /* which name of a path */
 .set vWrote, 64               /* 1 as soon as a block was written */
+.set vNew, 72                 /* touch: 1 if the second try is made */
 .set mMost, 900000
 .set mFull, 1048576
 .macro say text
@@ -104,6 +105,8 @@ start:
 #else
   xor eax, eax
 #endif
+#elif defined(IS_touch)
+  mov eax, 1                        /* add nothing; if that is not possible, save nothing: an old file is never emptied */
 #elif defined(IS_rm)
   mov eax, 2
 #elif defined(IS_mv)
@@ -147,6 +150,7 @@ change:
   int 0x80
   test rax, rax
   jnz noflush
+begin:
   mov edi, mIn
   xor eax, eax
   mov ecx, 32
@@ -267,6 +271,16 @@ over:                               /* 5: a is 0, or the number of the reason */
   jz good
   cmp r8d, 6
   ja broken
+#ifdef IS_touch
+  cmp r8d, 3                        /* no such file: it is a new one */
+  jne 1f
+  cmp qword ptr [rbx + vNew], 0
+  jne 1f
+  mov qword ptr [rbx + vNew], 1
+  xor r9d, r9d
+  jmp begin
+1:
+#endif
   lea rdx, [rip + reasons]
   movsxd rdi, dword ptr [rdx + 4 * r8 - 4]
   add rdi, rdx
