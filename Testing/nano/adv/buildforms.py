@@ -6,7 +6,7 @@ uses    a built list used again: after a copy, twice, in a structure, an `if`, b
 lines   a line break in front of every token, the next one at column 0 to 13
 muts, stray   as listforms.py, on programs that build lists
 rounds  300 rounds that build and drop lists: nothing may run out of 1 GB
-As lexgen.py: 0 wrong.  After prep.sh."""
+The complete small set of these forms is small.py build.  As lexgen.py: 0 wrong.  After prep.sh."""
 import itertools, random, re, sys
 import lexgen as X
 import listforms as L
